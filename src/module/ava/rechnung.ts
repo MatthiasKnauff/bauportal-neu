@@ -205,7 +205,7 @@ export function vertragsbedingungenText(lv: Werte = {}): Record<string, string> 
 /** Position der Ausschreibung (nicht Teil eines Nachtrags) – nur sie stehen im Preisspiegel und in der GAEB-Ausgabe. */
 export const ausgeschrieben = (p: E) => !p.werte.nachtrag;
 /** Stände, die in die Prognose eingehen: beauftragt sicher, angemeldet bis geprüft als offen; abgelehnt nicht. */
-export const NACHTRAG_OFFEN = ['angemeldet', 'angeboten', 'geprueft', ''];
+export const NACHTRAG_OFFEN = ['angemeldet', 'angeboten', 'geprueft', 'strittig', ''];
 /** Betrag eines Nachtrags netto vor Nachlass: Menge × EP seiner Positionen – ohne Positionen der eingetragene Betrag (Pauschale). */
 export function nachtragNetto(nachtrag: E, positionen: E[]): number {
   const eigene = positionen.filter((p) => p.werte.nachtrag === nachtrag.id && zaehlt(p));

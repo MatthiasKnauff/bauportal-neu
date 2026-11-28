@@ -10,7 +10,7 @@ import { spaltenwahl, zusatzMessen } from './baukasten/spalten';
 import { zeilenwahl } from './baukasten/zeilenwahl';
 import { Klappe, Ordner } from './baukasten/baum';
 import { Spaltenfeld } from './baukasten/spaltenfeld';
-import { For, Show, createEffect, createMemo, createResource, createSignal, onCleanup, onMount, untrack } from 'solid-js';
+import { For, Show, createEffect, createMemo, createResource, createSelector, createSignal, onCleanup, onMount, untrack } from 'solid-js';
 import { unwrap } from 'solid-js/store';
 import type { Vorlage as KernVorlage, Zeile } from '../kern/befehl';
 import type { Wert } from '../kern/modell';
@@ -561,7 +561,7 @@ export function Balkenplan(p: Mitte) {
     setMarkiert(v.id);
     if (!schreiben() || erg().termine.get(v.id)?.gruppe && art !== 'link') return;
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
-    setZiehen({ id: v.id, art, x0: svgX(e.clientX), dx: 0, y, yMaus: y, teil });
+    setZiehen({ id: v.id, art, x0: svgX(e.clientX), dx: 0, y, yMaus: svgY(e), teil });
     mitrollen(e.clientX);
   };
   // Auf freier Fläche ziehen: neue Leistung vom ersten bis zum letzten überstrichenen Tag – unter der Zeile, in der gezogen wird
@@ -666,9 +666,13 @@ export function Balkenplan(p: Mitte) {
     });
   };
   // Vorschau beim Ziehen: die ganze Leistung (teil null) oder nur ein Teil einer unterbrochenen – verschoben bzw. eine Kante
-  const verschiebung = (id: string) => { const g = ziehen(); return g && g.id === id && g.art === 'schieben' && g.teil == null ? tageAus(g.dx) * px() : 0; };
-  const verlaengerung = (id: string) => { const g = ziehen(); return g && g.id === id && g.art === 'dauer' && g.teil == null ? tageAus(g.dx) * px() : 0; };
+  // Beim Ziehen hängt jede Zeile nur an „wird diese gezogen?“ – sonst rechnete bei jeder Mausbewegung jede Zeile neu und die
+  // Vorschau (auch die Linie einer neuen Verknüpfung) käme der Maus nicht nach
+  const istGezogen = createSelector(() => ziehen()?.id ?? '');
+  const verschiebung = (id: string) => { if (!istGezogen(id)) return 0; const g = ziehen(); return g && g.id === id && g.art === 'schieben' && g.teil == null ? tageAus(g.dx) * px() : 0; };
+  const verlaengerung = (id: string) => { if (!istGezogen(id)) return 0; const g = ziehen(); return g && g.id === id && g.art === 'dauer' && g.teil == null ? tageAus(g.dx) * px() : 0; };
   const teilVersatz = (id: string, k: number, letzter: boolean): { x: number; w: number } => {
+    if (!istGezogen(id)) return { x: 0, w: 0 };
     const g = ziehen(); if (!g || g.id !== id) return { x: 0, w: 0 };
     const D = tageAus(g.dx) * px();
     if (g.teil == null) return g.art === 'schieben' ? { x: D, w: 0 } : g.art === 'dauer' && letzter ? { x: 0, w: D } : g.art === 'anfang' && k === 0 ? { x: D, w: -D } : { x: 0, w: 0 };
@@ -808,7 +812,7 @@ export function Balkenplan(p: Mitte) {
                         <Show when={beschriftung().m && xEnde(tt().s, tt().f) - x(tt().s) >= 30}>
                           <text x={x(tt().s) + verschiebung(v.id) + 3} y={y() + 19} class="bzp-pct">{beschrift(v, beschriftung().m)}</text>
                         </Show>
-                        <rect x={xEnde(tt().s, tt().f) + verschiebung(v.id) + verlaengerung(v.id) + teilVersatz(v.id, tt().abschnitte.length - 1, true).w * Number(ziehen()?.teil != null) - 5} y={y() + 4} width={10} height={22} class="bzp-griff" onPointerDown={(e) => startZiehen(e, v, 'dauer', y(), tt().abschnitte.length > 1 ? tt().abschnitte.length - 1 : null)}><title>Ziehen ändert die Dauer</title></rect>
+                        <rect x={xEnde(tt().s, tt().f) + verschiebung(v.id) + verlaengerung(v.id) + teilVersatz(v.id, tt().abschnitte.length - 1, true).w * Number(istGezogen(v.id) && ziehen()?.teil != null) - 5} y={y() + 4} width={10} height={22} class="bzp-griff" onPointerDown={(e) => startZiehen(e, v, 'dauer', y(), tt().abschnitte.length > 1 ? tt().abschnitte.length - 1 : null)}><title>Ziehen ändert die Dauer</title></rect>
                       </Show>
                     }>
                       <path d={`M${x(tt().s)},${y() + 9} H${xEnde(tt().s, tt().f)} v10 l-5,-4 H${x(tt().s) + 5} l-5,4 z`} class="bzp-gruppe" />
@@ -825,11 +829,11 @@ export function Balkenplan(p: Mitte) {
               );
             }}</For>
             <For each={pfeilListe()}>{(a) => <g class="bzp-pfeil" classList={{ kritisch: kritisch() && a.kritisch }} onContextMenu={(e) => linkMenue(e, a.id)}>
-              <path d={a.d} /><path d={a.links ? `M${a.x2},${a.yb} l-6,-4 v8 z` : `M${a.x2},${a.yb} l6,-4 v8 z`} class="bzp-spitze" />
+              <path d={a.d} /><path d={a.links ? `M${a.x2},${a.yb} l-7,-4.5 v9 z` : `M${a.x2},${a.yb} l7,-4.5 v9 z`} class="bzp-spitze" />
             </g>}</For>
             {/* Vorschau beim Aufziehen: folgt der Maus (bei jeder Bewegung neu gerechnet, nicht nur beim ersten Schritt) */}
             <Show when={ziehen()?.art === 'neu' && Math.abs(ziehen()!.dx) >= px()}>{(_) => { const f = () => { const g = ziehen(); return g ? aufgezogen(g) : { t0: achse().t0, t1: achse().t0 }; }; return <rect x={(f().t0 - achse().t0) * px()} y={(ziehen()?.y ?? 0) + 5} width={(f().t1 - f().t0 + 1) * px()} height={H - 10} rx={3} class="bzp-aufziehen" />; }}</Show>
-            <Show when={ziehen()?.art === 'link' && erg().termine.get(ziehen()!.id)}>{(tg) => { const t = () => (ziehen()?.teil != null && tg().abschnitte[ziehen()!.teil!]) || tg(); return <line x1={xEnde(t().s, t().f) + 9} y1={(ziehen()?.y ?? 0) + H / 2} x2={xEnde(t().s, t().f) + 9 + (ziehen()?.dx ?? 0)} y2={ziehen()?.yMaus ?? 0} class="bzp-zieh" />; }}</Show>
+            <Show when={ziehen()?.art === 'link' && erg().termine.get(ziehen()!.id)}>{(tg) => { const t = () => (ziehen()?.teil != null && tg().abschnitte[ziehen()!.teil!]) || tg(); return <line x1={xEnde(t().s, t().f) + 9} y1={(ziehen()?.y ?? 0) + H / 2} x2={(ziehen()?.x0 ?? 0) + (ziehen()?.dx ?? 0)} y2={ziehen()?.yMaus ?? 0} class="bzp-zieh" />; }}</Show>
           </svg>
           <div class="bzp-zeilen" style={{ top: `${KOPF}px`, width: `${breiteT() + breiteR()}px` }}>
             <For each={sichtbar()}>{(v) => {

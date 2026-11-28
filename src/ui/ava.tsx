@@ -27,6 +27,10 @@ import { druckOeffnen, verzeichnisDrucken } from './druck';
 import { LvListe } from './lvliste';
 import { allePositionenVon, angeboteVon, aufmassStand, epVon, gaebAusgeben, gpMit, lvZahlen, name, positionenVon, preiseVon } from './avadaten';
 import { rechenweg } from '../kern/rechenweg';
+import { gliederungZahlen } from '../module/ava/gliederung';
+import { UST, lvEp } from '../module/ava/rechnung';
+import { karteOeffnen } from './kartendialog';
+import { positionZeigen } from './lvzeigen';
 import { zahlText } from './lvbearbeiten';
 import { DokumentListe, dokumenteAblegen, setAblageZiel } from './dokumentablage';
 import { OrdnerFenster, groesse } from './dateien';
@@ -83,6 +87,87 @@ export function LvUeberblick(p: { lv: Zeile }): JSX.Element {
         <Show when={darf('lv_position', 'schreiben')}><button type="button" class="knopf klein" title="X83/X86: Positionen mit diesem LV abgleichen · X84: ein Angebot mit Preisen einlesen" onClick={() => gaebEinlesen(String(p.lv.werte.projekt), p.lv.id)}>GAEB einlesen …</button></Show>
       </div>
     </div>
+  );
+}
+
+/** Karte der Projektzeile im LV (wie bisher „Details“ am Projekt): Kostenrahmen bzw. Prognose · beauftragt · abgerechnet,
+ *  Budget und Leistungsfortschritt als Balken, wie viele LVs wo stehen, Rechnungen zu prüfen, gelb nur bei naher Abgabe oder
+ *  Prognose über dem Kostenrahmen. */
+export function ProjektUeberblick(p: { projekt: Zeile; heftzwecke?: JSX.Element }): JSX.Element {
+  const lvs = createMemo(() => lebende('lv').filter((l) => l.werte.projekt === p.projekt.id && !l.werte.archiviert && l.werte.status !== 'aufgehoben'));
+  const d = createMemo(() => {
+    let prognose = 0, auftrag = 0, leistung = 0, abgerechnet = 0; const stufen = [0, 0, 0, 0], warn: string[] = [];
+    for (const l of lvs()) {
+      const z = lvZahlen(l.id), ang = angeboteVon(l.id), lage = lvLage(l.werte, allePositionenVon(l.id), ang, { vergeben: !!z.auftrag, abgerechnet: z.abgerechnet, heute: heute() });
+      stufen[Math.min(lage.stufe, 2)]!++;
+      prognose += z.auftrag ? z.stand.aktuell + z.stand.offen : z.bestes ?? z.schaetzung;
+      if (z.auftrag) { auftrag += z.stand.aktuell; leistung += z.leistung; }
+      abgerechnet += z.abgerechnet;
+      for (const w of lage.warnungen) if (w.startsWith('Abgabe')) warn.push(`${w.replace('Abgabe', `Abgabe „${[l.werte.nummer, l.werte.name].filter(Boolean).join(' ')}“`)}`);
+    }
+    const rahmen = zahl(p.projekt.werte.kostenrahmen) / (1 + UST);
+    if (rahmen && prognose > rahmen) warn.push(`Prognose ${Math.round(prognose - rahmen).toLocaleString('de-DE')} € über dem Kostenrahmen`);
+    const ids = new Set(lvs().map((l) => l.id));
+    const offen = lebende('rechnung').filter((r) => ids.has(String(r.werte.lv)) && (r.werte.status ?? 'offen') === 'offen');
+    return { prognose, auftrag, leistung, abgerechnet, stufen, warn, rahmen, zuPruefen: offen.length, erste: offen[0]?.id };
+  });
+  const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
+  const e0 = (n: number) => `${Math.round(n).toLocaleString('de-DE')} €`;
+  const balken = (titel: string, a: number, b: number, text: string) => <Show when={b > 0}>
+    <div class="lvu-balken"><div><span>{titel}</span><span>{text}</span></div><div class="lvu-spur"><i classList={{ ueber: a > b }} style={{ width: `${Math.min(100, pct(a, b))}%` }} /></div></div></Show>;
+  return (
+    <div class="karte"><div class="karte-kopf"><h2>{[p.projekt.werte.nummer, p.projekt.werte.name].filter(Boolean).join(' ')}</h2>{p.heftzwecke}</div>
+      <div class="karte-inhalt lv-ueberblick">
+        <div class="lvu-kacheln">
+          <div><small>{d().rahmen ? 'Kostenrahmen netto' : 'Prognose'}</small><b>{e0(d().rahmen || d().prognose)}</b></div>
+          <div><small>beauftragt</small><b>{d().auftrag ? e0(d().auftrag) : '–'}</b></div>
+          <div><small>abgerechnet</small><b>{d().abgerechnet ? e0(d().abgerechnet) : '–'}</b></div>
+        </div>
+        {balken('Budget ausgeschöpft (Prognose)', d().prognose, d().rahmen, `${pct(d().prognose, d().rahmen)} %`)}
+        <Show when={!d().rahmen}><p class="still-text klein-text">Ohne Kostenrahmen in den Projektdaten steht hier die Prognose aus den LVs.</p></Show>
+        {balken('Leistungsfortschritt', d().leistung, d().auftrag, `${e0(d().leistung)} · ${pct(d().leistung, d().auftrag)} %`)}
+        <dl class="angaben">
+          <dt>LVs in Ausschreibung</dt><dd>{d().stufen[0]}</dd>
+          <dt>in Vergabe (Angebote da)</dt><dd>{d().stufen[1]}</dd>
+          <dt>beauftragt</dt><dd>{d().stufen[2]}</dd>
+          <dt>Rechnungen zu prüfen</dt><dd><Show when={d().zuPruefen} fallback="0"><button type="button" class="verweis" onClick={() => springeZu('rechnung', d().erste!, { modul: 'ava', ansicht: 'rechnungen' })}><b>{d().zuPruefen}</b></button></Show></dd>
+        </dl>
+        <Show when={d().warn.length}><p class="lvu-warn" role="note">{d().warn.join(' · ')}</p></Show>
+        <div class="reihe"><button type="button" class="knopf klein" onClick={() => karteOeffnen({ objekt: 'projekt', id: p.projekt.id, titel: 'Projektdaten' })}>Projektdaten …</button></div>
+      </div>
+    </div>
+  );
+}
+
+/** Karte eines Gliederungspunkts oben (wie bisher „Details“ am Titel): Summe, Anteil am LV, Positionen, die teuersten (Klick zeigt
+ *  sie), Leistungsfortschritt aus dem Aufmaß, Kostengruppen und was fehlt – vergeben mit den Preisen des Auftrags. */
+export function GliederungUeberblick(p: { titel: Zeile }): JSX.Element {
+  const lvId = () => String(p.titel.werte.lv ?? '');
+  const vergeben = createMemo(() => !!lvZahlen(lvId()).auftrag);
+  const g = createMemo(() => gliederungZahlen(p.titel.id, allePositionenVon(lvId()), vergeben() ? epVon(lvId()) : lvEp, vergeben() ? aufmassStand(lvId()) : undefined));
+  const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
+  const e0 = (n: number) => `${Math.round(n).toLocaleString('de-DE')} €`;
+  const pos = (id: string) => sicht.lv_position?.[id]?.werte;
+  const kg = (id: string) => String(sicht.kostengruppe?.[id]?.werte.nummer ?? '?');
+  const warn = () => [g().ohneMenge ? `${g().ohneMenge} ${g().ohneMenge === 1 ? 'Position' : 'Positionen'} ohne Menge` : '', g().ohnePreis ? `${g().ohnePreis} ohne ${vergeben() ? 'Auftragspreis' : 'Einheitspreis'}` : ''].filter(Boolean);
+  return (
+    <Show when={p.titel.werte.art === 'titel'}><div class="lv-ueberblick">
+      <div class="lvu-kacheln">
+        <div><small>Summe</small><b>{g().summe ? e0(g().summe) : '–'}</b></div>
+        <div><small>Anteil am LV</small><b>{g().lvSumme ? `${pct(g().summe, g().lvSumme)} %` : '–'}</b></div>
+        <div><small>Positionen</small><b>{g().positionen}</b></div>
+      </div>
+      <Show when={g().teuerste.length}><ul class="lvu-liste">
+        <For each={g().teuerste.slice(0, 4)}>{(x) => <li><button type="button" class="verweis" title="Im LV zeigen" onClick={() => positionZeigen(x.id, 'lv')}>{String(pos(x.id)?.oz ?? '')} {String(pos(x.id)?.kurztext ?? '').slice(0, 40)}</button><span>{e0(x.gp)}</span></li>}</For>
+        <Show when={g().teuerste.length > 4}><li class="still-text">und {g().teuerste.length - 4} weitere</li></Show>
+      </ul></Show>
+      <Show when={vergeben() && g().summe > 0}>
+        <div class="lvu-balken"><div><span>Leistungsfortschritt (Aufmaß)</span><span>{e0(g().aufgemessen)} · {pct(g().aufgemessen, g().summe)} %</span></div>
+          <div class="lvu-spur"><i classList={{ ueber: g().aufgemessen > g().summe }} style={{ width: `${Math.min(100, pct(g().aufgemessen, g().summe))}%` }} /></div></div>
+      </Show>
+      <Show when={g().kostengruppen.length}><dl class="angaben"><dt>Kostengruppen</dt><dd>{g().kostengruppen.map(([k, n]) => `${kg(k)} (${n})`).join(', ')}</dd></dl></Show>
+      <Show when={warn().length}><p class="lvu-warn" role="note">{warn().join(' · ')}</p></Show>
+    </div></Show>
   );
 }
 
@@ -254,6 +339,13 @@ export function Kostenkontrolle(p: Mitte): JSX.Element {
     if (f.name !== 'abweichung') return <span class="zahl">{n == null ? '–' : eur(n)}</span>;
     return n == null ? <span /> : <span class="zahl" classList={{ 'gefahr-text': n > 0, 'gut-text': n < 0 }}>{`${n > 0 ? '+' : ''}${eur(n)}`} <small>{`${n > 0 ? '+' : ''}${(z.werte.prozent as number).toFixed(1).replace('.', ',')} %`}</small></span>;
   };
+  // wie bisher „Export“: die Tabelle als Excel (Zahlen als Zahlen)
+  const excel = () => {
+    const F = KOSTENKONTROLLE.felder, kopf = F.map((f) => f.titel);
+    const Z = zeilen().map((z) => F.map((f) => { const w = z.werte[f.name]; return typeof w === 'number' ? w : String(w ?? ''); }));
+    herunterladen(new Blob([xlsxSchreiben([kopf, ...Z], 'Kostenkontrolle')], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `Kostenkontrolle ${heute()}.xlsx`);
+  };
+  createEffect(() => p.setKnoepfe([{ titel: 'Export', zeichen: 'export', gruppe: 'Datei', rechts: true, gesperrt: !zeilen().length, tun: excel }]));
   return (
     <div class="preisspiegel-flaeche">
       <p class="still-text klein-text">Alle Vergabeeinheiten des Projekts: Schätzung im LV, bestes Angebot, Auftrag und beauftragte Nachträge (nach Nachlass), anerkannte Abrechnung. Klick öffnet das LV.</p>

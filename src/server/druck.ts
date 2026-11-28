@@ -77,11 +77,22 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
     }
     // Berechnete Blöcke: was ihre Druckquellen brauchen, einmal lesen (als der Benutzer) – gerechnet wird wie im Browser
     const geholt = new Map<string, { id: string; werte: Werte }[]>();
-    for (const b of alleBloecke(a)) if (b.art === 'berechnet') for (const x of DRUCKQUELLEN[b.quelle]?.braucht ?? []) {
+    const braucht = alleBloecke(a).flatMap((b) => (b.art === 'berechnet' ? DRUCKQUELLEN[b.quelle]?.braucht ?? [] : []));
+    for (const x of braucht) {
+      if (x.aus) continue;
       const wert = x.fest ?? String(x.wert === 'id' ? objektId : werte[x.wert] ?? ''), k = `${x.objekt}|${x.feld}|${wert}`;
       if (geholt.has(k) || !wert) continue;
       const ziel = register.modell(x.objekt); if (!ziel) continue;
       geholt.set(k, (await c.query(`select * from ${tabelle(ziel.name)} where ${x.feld === 'id' ? 'id' : spalte(x.feld)} = $1 and not geloescht`, [wert])).rows.map((z) => ({ id: z.id as string, werte: werteAus(ziel, z) })));
+    }
+    // danach, was aus schon geholten Einträgen folgt (z. B. die Firmen der Angebote) – je Wert abgelegt wie oben
+    for (const x of braucht) {
+      if (!x.aus) continue;
+      const ziel = register.modell(x.objekt); if (!ziel) continue;
+      const werteAusGeholt = [...new Set([...geholt].filter(([k]) => k.startsWith(`${x.aus.objekt}|`)).flatMap(([, z]) => z.map((y) => String(y.werte[x.aus!.feld] ?? ''))).filter(Boolean))];
+      const neu = werteAusGeholt.filter((w) => !geholt.has(`${x.objekt}|${x.feld}|${w}`)); if (!neu.length) continue;
+      const zeilen = (await c.query(`select * from ${tabelle(ziel.name)} where ${x.feld === 'id' ? 'id' : spalte(x.feld)} = any($1) and not geloescht`, [neu])).rows.map((z) => ({ id: z.id as string, werte: werteAus(ziel, z) }));
+      for (const w of neu) geholt.set(`${x.objekt}|${x.feld}|${w}`, zeilen.filter((z) => (x.feld === 'id' ? z.id : String(z.werte[x.feld] ?? '')) === w));
     }
     const projekt = m.projektFeld && m.projektFeld !== 'id' ? namen.get(`projekt:${werte[m.projektFeld]}`) ?? '' : '';
     const buero = werteAus(register.modell('buero')!, (await c.query('select * from o_buero where id = $1', [BUERO_ID])).rows[0]);

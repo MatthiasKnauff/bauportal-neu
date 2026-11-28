@@ -5,8 +5,7 @@
 import { For, Show, createEffect, createMemo, createSignal, useContext, type JSX } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Wert } from '../kern/modell';
-import { geprueft as istGeprueft, ketteVon, nachAufmass, neueGesperrt, pruefFrist, pruefung, rechnungTitel, standAus, zeilenBis, zeilenSumme } from '../module/ava/aufmass';
-import { RECHNUNGSARTEN } from '../module/ava/beipackzettel';
+import { geprueft as istGeprueft, ketteVon, nachAufmass, pruefFrist, pruefung, rechnungTitel, standAus, zeilenBis, zeilenSumme } from '../module/ava/aufmass';
 import { bedingungenAus, gp, istZuschlag, leiter, strafeVorschlag, zaehlt, zahl } from '../module/ava/rechnung';
 import { angeboteVon, gpMit, lvZahlen, name } from './avadaten';
 import { Aufmasspruefung, AufmassKarte, RechnungsLeiste } from './aufmasspruefung';
@@ -17,13 +16,12 @@ import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { spaltenwahl } from './baukasten/spalten';
 import { Spaltenfeld } from './baukasten/spaltenfeld';
-import { zeigeMenue } from './baukasten/kontextmenue';
 import type { Knopf } from './baukasten/menueleiste';
 import { AppUmgebung } from './baukasten/rahmen';
 import { druckOeffnen } from './druck';
 import { eur, lvZeiger, setLvZeiger } from './lvbearbeiten';
 import { LvListe } from './lvliste';
-import { abschliessen, aufmassVon, epVon, leistungJetzt, rechnungenVon, setRechnungWahl, zeilenDer, zuruecknehmbar, zuruecknehmen } from './rechnungpruefen';
+import { abschliessen, aufmassVon, epVon, leistungJetzt, neueRechnung, rechnungenVon, setRechnungWahl, zeilenDer, zuruecknehmbar, zuruecknehmen } from './rechnungpruefen';
 import { rechnungEinlesen } from './rechnungeinlesen';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht, wirksameWerte } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
@@ -39,22 +37,6 @@ const setze = (r: Zeile, werte: Record<string, Wert>, titel: string) => ausfuehr
 function RFeld(p: { r: Zeile; n: string; titel?: string; offen?: boolean }): JSX.Element {
   const f = () => (p.titel ? { ...feld(p.n), titel: p.titel } : feld(p.n));
   return <FeldEingabe feld={f()} wert={p.r.werte[p.n] ?? null} gesperrt={p.offen ? !darf('rechnung', 'schreiben') : !darfSchreiben(p.r)} onWert={(w) => setze(p.r, { [p.n]: w }, f().titel)} />;
-}
-
-/** Neue Rechnung (Menü am Knopf): offene Rechnung derselben Kette erst prüfen – sie baut auf ihr auf. */
-export function neueRechnung(e: MouseEvent, lv: Zeile, danach: (id: string) => void): void {
-  const R = rechnungenVon(lv.id), auftrag = angeboteVon(lv.id).find((a) => a.werte.beauftragt === true);
-  const arten = RECHNUNGSARTEN.filter((a) => (lv.werte.ohne_lv ? a.wert === 'einzel' || a.wert === 'stundenlohn' : a.wert !== 'einzel'));
-  zeigeMenue(e, arten.map((a) => {
-    const grund = neueGesperrt(R, a.wert);
-    return { titel: grund ? `${a.titel} – gesperrt` : a.titel, tun: () => {
-      if (grund) { hinweis(grund); return; }
-      const id = neueKennung(), vor = [...R].reverse().find((x) => x.werte.art === a.wert);
-      ausfuehren({ objekt: 'rechnung', art: 'anlegen', objektId: id, werte: { projekt: lv.werte.projekt ?? null, lv: lv.id, firma: auftrag?.werte.bieter ?? null, art: a.wert, status: 'offen', eingang: heute(),
-        ...(a.wert === 'abschlag' || a.wert === 'schluss' || a.wert === 'nachtrag' ? { pruefweg: String(vor?.werte.pruefweg ?? 'aufmass') } : {}) } }, `Neue ${a.titel}`);
-      danach(id);
-    } };
-  }));
 }
 
 /** 1 – Kopf: Nummer, Datum, Eingang, gefordert, Prüffrist. */

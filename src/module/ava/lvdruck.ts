@@ -1,0 +1,74 @@
+// Ausdrucke eines ganzen LV außer dem LV selbst (wie bisher „Drucken ▾“): Preisspiegel und Massenermittlung (alle Aufmaßzeilen);
+// dazu die Leistungen eines Nachtrags mit Preisen für die Nachtragsempfehlung.
+// Reine Rechnung als Druckquellen – im Browser aus der Sicht, auf dem Server aus der Datenbank.
+import type { Werte } from '../../kern/modell';
+import type { Druckquelle, DruckTabelle, Hole } from '../../kern/druck';
+import { istText } from '../../kern/lvarten';
+import { beitrag } from './aufmass';
+import { nachOz, wertung, zaehlt, zahl } from './rechnung';
+
+type E = { id: string; werte: Werte };
+const zt = (n: number | null | undefined) => (n == null ? '' : n.toLocaleString('de-DE', { maximumFractionDigits: 3 }));
+const eur = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** Preisspiegel: je Position die EP der Bieter:innen nebeneinander (der günstigste mit ◆), unten Summe, nach Nachlass und Rang. */
+export function preisspiegelTabelle(positionen: E[], angebote: E[], preise: E[], firma: (kontakt: string) => string): DruckTabelle[] {
+  const P = nachOz(positionen.filter((q) => !q.werte.nachtrag));
+  const A = [...angebote].sort((a, b) => firma(String(a.werte.bieter)).localeCompare(firma(String(b.werte.bieter)), 'de'));
+  if (!A.length) return [];
+  const ep = new Map(preise.map((x) => [`${x.werte.angebot}:${x.werte.position}`, x.werte.ep == null || x.werte.ep === '' ? null : zahl(x.werte.ep)]));
+  const preis = (a: string, q: string) => ep.get(`${a}:${q}`) ?? null;
+  const w = new Map(wertung(P, A, preis).map((x) => [x.angebot, x]));
+  const zeilen: DruckTabelle['zeilen'] = [];
+  for (const q of P) {
+    if (q.werte.art === 'titel') { zeilen.push({ zellen: [String(q.werte.oz ?? ''), String(q.werte.kurztext ?? ''), '', '', ...A.map(() => '')], art: 'titel' }); continue; }
+    if (istText(q.werte.art)) continue;
+    const e = A.map((a) => preis(a.id, q.id)), min = Math.min(...e.filter((x): x is number => x != null));
+    zeilen.push({ zellen: [String(q.werte.oz ?? ''), String(q.werte.kurztext ?? ''), zt(zahl(q.werte.menge)), String(q.werte.einheit ?? ''),
+      ...e.map((x) => (x == null ? '–' : `${x === min && A.length > 1 ? '◆ ' : ''}${eur(x)}`))], art: zaehlt(q) ? undefined : 'hinweis' });
+  }
+  const leer = ['', '', ''];
+  zeilen.push({ zellen: [...leer, 'Summe netto', ...A.map((a) => eur(w.get(a.id)?.netto ?? 0))], art: 'summe' });
+  zeilen.push({ zellen: [...leer, 'nach Nachlass', ...A.map((a) => (a.werte.ausgeschlossen === true ? 'ausgeschlossen' : eur(w.get(a.id)?.nachLass ?? 0)))] });
+  zeilen.push({ zellen: [...leer, 'Rang', ...A.map((a) => { const x = w.get(a.id); return x?.rang ? String(x.rang) : ''; })] });
+  if (A.some((a) => w.get(a.id)?.fehlend)) zeilen.push({ zellen: [...leer, 'Positionen ohne Preis', ...A.map((a) => String(w.get(a.id)?.fehlend || ''))], art: 'hinweis' });
+  return [{ spalten: [{ titel: 'OZ' }, { titel: 'Kurztext' }, { titel: 'Menge', rechts: true }, { titel: 'EH' }, ...A.map((a) => ({ titel: `EP ${firma(String(a.werte.bieter))}`, rechts: true }))], zeilen }];
+}
+
+/** Massenermittlung des ganzen LV: alle Aufmaßzeilen nach OZ, mit Rechenweg und Menge; je Position die Summe. */
+export function massenTabelle(positionen: E[], aufmass: E[]): DruckTabelle[] {
+  const P = nachOz(positionen), zeilen: DruckTabelle['zeilen'] = [];
+  for (const q of P) {
+    const Z = aufmass.filter((z) => z.werte.position === q.id).sort((a, b) => String(a.werte.datum ?? '').localeCompare(String(b.werte.datum ?? '')));
+    if (!Z.length) continue;
+    zeilen.push({ zellen: [String(q.werte.oz ?? ''), String(q.werte.kurztext ?? ''), '', '', '', ''], art: 'titel' });
+    let summe = 0;
+    for (const z of Z) { const b = beitrag(z); if (b != null) summe += b;
+      zeilen.push({ zellen: ['', String(z.werte.datum ?? ''), String(z.werte.ort ?? ''), String(z.werte.rechenweg ?? ''), b == null ? '?' : zt(b), String(q.werte.einheit ?? '')] }); }
+    zeilen.push({ zellen: ['', '', '', `Summe ${String(q.werte.oz ?? '')}`, zt(Math.round(summe * 1000) / 1000), String(q.werte.einheit ?? '')], art: 'summe' });
+  }
+  return zeilen.length ? [{ spalten: [{ titel: 'OZ' }, { titel: 'Datum' }, { titel: 'Ort / Bauteil' }, { titel: 'Rechenweg' }, { titel: 'Menge', rechts: true }, { titel: 'EH' }], zeilen }] : [];
+}
+
+/** Leistungen eines Nachtrags mit ihren Preisen (Nachtragsempfehlung): OZ, Kurztext, Menge, EP, GP und die Summe. */
+export function nachtragsTabelle(positionen: E[]): DruckTabelle[] {
+  const P = nachOz(positionen.filter((q) => !istText(q.werte.art)));
+  if (!P.length) return [];
+  let summe = 0;
+  const zeilen: DruckTabelle['zeilen'] = P.map((q) => { const e = q.werte.ep == null || q.werte.ep === '' ? null : zahl(q.werte.ep), g = e == null || !zaehlt(q) ? null : Math.round(zahl(q.werte.menge) * e * 100) / 100;
+    if (g) summe += g;
+    return { zellen: [String(q.werte.oz ?? ''), String(q.werte.kurztext ?? ''), zt(zahl(q.werte.menge)), String(q.werte.einheit ?? ''), e == null ? '' : eur(e), g == null ? '' : eur(g)] }; });
+  zeilen.push({ zellen: ['', 'Summe netto laut Positionen', '', '', '', eur(Math.round(summe * 100) / 100)], art: 'summe' });
+  return [{ spalten: [{ titel: 'OZ' }, { titel: 'Leistung' }, { titel: 'Menge', rechts: true }, { titel: 'EH' }, { titel: 'EP €', rechts: true }, { titel: 'GP €', rechts: true }], zeilen }];
+}
+
+const firmaVon = (hole: Hole) => (k: string) => String(hole('kontakt', 'id', k)[0]?.werte.name ?? 'Bieter:in');
+export const DRUCKQUELLEN: Record<string, Druckquelle> = {
+  'ava.preisspiegel': { braucht: [{ objekt: 'lv_position', feld: 'lv', wert: 'id' }, { objekt: 'angebot', feld: 'lv', wert: 'id' }, { objekt: 'angebot_preis', feld: 'projekt', wert: 'projekt' },
+    { objekt: 'kontakt', feld: 'id', aus: { objekt: 'angebot', feld: 'bieter' } }],
+  tabellen: (hole, lv) => { const A = hole('angebot', 'lv', lv.id), ids = new Set(A.map((a) => a.id));
+    return preisspiegelTabelle(hole('lv_position', 'lv', lv.id), A, hole('angebot_preis', 'projekt', String(lv.werte.projekt ?? '')).filter((x) => ids.has(String(x.werte.angebot))), firmaVon(hole)); } },
+  'ava.massenermittlung': { braucht: [{ objekt: 'lv_position', feld: 'lv', wert: 'id' }, { objekt: 'aufmass', feld: 'lv', wert: 'id' }],
+    tabellen: (hole, lv) => massenTabelle(hole('lv_position', 'lv', lv.id), hole('aufmass', 'lv', lv.id)) },
+  'ava.nachtragspositionen': { braucht: [{ objekt: 'lv_position', feld: 'nachtrag', wert: 'id' }], tabellen: (hole, nt) => nachtragsTabelle(hole('lv_position', 'nachtrag', nt.id)) },
+};

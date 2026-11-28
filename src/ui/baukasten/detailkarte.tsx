@@ -3,7 +3,7 @@
 import { Kartenrahmen } from './kartenrahmen';
 import { For, Show, createEffect, createMemo, createSignal, untrack, type JSX } from 'solid-js';
 import { createStore } from 'solid-js/store';
-import { Eingabefehler, gilt, leerwert, pruefeWerte, type Feld, type ObjektModell, type Wert, type Werte } from '../../kern/modell';
+import { Eingabefehler, artTitelVon, gilt, leerwert, pruefeWerte, type Feld, type ObjektModell, type Wert, type Werte } from '../../kern/modell';
 import type { Zeile } from '../../kern/befehl';
 import { ausfuehren, ausfuehrenMehrere, ebenenWerte, objektname, rueckgaengig, verlauf } from '../unterbau/abgleich';
 import { geerbt, wirksam } from '../../kern/erben';
@@ -106,12 +106,12 @@ export function Detailkarte(p: {
       const felder = () => <For each={g.felder}>{(f) => <><FeldEingabe feld={f} breit={f.name === p.modell.anzeigeFeld} wert={p.zeile.werte[f.name] ?? null} erbe={erbe(f)} fehler={fehler[f.name]} gesperrt={!schreiben()} herkunft={p.zeile.herkunft?.[f.name]} objekt={p.modell.name} zusammenhang={p.zeile.werte} onWert={(w, herkunft) => aendern(f, w, herkunft)} />{p.einschub?.[f.name]?.(p.zeile)}</>}</For>;
       return <>{p.modell.eingeklappt?.includes(g.titel)
         ? <details class="feldgruppe" data-gruppe={g.titel} open={p.gruppe === g.titel || undefined}><summary>{g.titel}</summary><div class="feldgruppe-inhalt">{felder()}</div></details>
-        : <fieldset data-gruppe={g.titel}><Show when={g.titel}><legend>{g.titel}</legend></Show>{felder()}</fieldset>}{p.einschub?.[g.titel]?.(p.zeile)}</>;
+        : <fieldset data-gruppe={g.titel}><Show when={g.titel}><legend>{g.titel === p.modell.titel ? artTitelVon(p.modell, p.zeile.werte) : g.titel}</legend></Show>{felder()}</fieldset>}{p.einschub?.[g.titel]?.(p.zeile)}</>;
     }}</For>
     {p.zusatz?.(p.zeile)}
     <Show when={!schreiben()}><p class="still-text klein-text">Du kannst diese Angaben ansehen, aber nicht ändern.</p></Show>
     <Show when={p.onZu && !p.modell.einzeln && darf(p.modell.name, 'loeschen')}>
-      <div class="karte-fuss"><button class="knopf gefahr" onClick={() => loesche(p.modell, p.zeile)}>{p.modell.titel} löschen</button></div>
+      <div class="karte-fuss"><button class="knopf gefahr" onClick={() => loesche(p.modell, p.zeile)}>{artTitelVon(p.modell, p.zeile.werte)} löschen</button></div>
     </Show>
     <Show when={p.bestaetigen && p.onZu}>
       <Show when={frage()} fallback={<div class="fenster-knoepfe karte-bestaetigen">

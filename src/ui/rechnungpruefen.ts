@@ -4,12 +4,15 @@
 import { createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
-import { aktuelleRechnung, geprueft as istGeprueft, ketteVon, nachAufmass, reihe, standAus, vorige, zeilenBis } from '../module/ava/aufmass';
+import { aktuelleRechnung, geprueft as istGeprueft, ketteVon, nachAufmass, neueGesperrt, reihe, standAus, vorige, zeilenBis } from '../module/ava/aufmass';
+import { RECHNUNGSARTEN } from '../module/ava/beipackzettel';
+import { zeigeMenue } from './baukasten/kontextmenue';
+import { neueKennung } from './unterbau/api';
 import { NUR_BEAUFTRAGTE, abrechenbar, leistungAus } from '../module/ava/freigabe';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { angeboteVon, epVon } from './avadaten';
 export { epVon };
-import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { hinweis } from './unterbau/meldungen';
 
 /** Gewählte Rechnung (Aufmaßprüfung, Rechnungen) – sonst die offene. */
@@ -66,3 +69,19 @@ export function aufmassVon(lvId: () => string | undefined) {
 
 /** Die gewählte Rechnung eines LV – sonst die offene (Aufmaßprüfung, Rechnungen, Karte rechts). */
 export function gewaehlteRechnung(lvId: string): Zeile | null { const R = rechnungenVon(lvId); return R.find((x) => x.id === rechnungWahl()) ?? aktuelleRechnung(R); }
+
+/** Neue Rechnung (Menü am Knopf): offene Rechnung derselben Kette erst prüfen – sie baut auf ihr auf. */
+export function neueRechnung(e: MouseEvent, lv: Zeile, danach: (id: string) => void): void {
+  const R = rechnungenVon(lv.id), auftrag = angeboteVon(lv.id).find((a) => a.werte.beauftragt === true);
+  const arten = RECHNUNGSARTEN.filter((a) => (lv.werte.ohne_lv ? a.wert === 'einzel' || a.wert === 'stundenlohn' : a.wert !== 'einzel'));
+  zeigeMenue(e, arten.map((a) => {
+    const grund = neueGesperrt(R, a.wert);
+    return { titel: grund ? `${a.titel} – gesperrt` : a.titel, tun: () => {
+      if (grund) { hinweis(grund); return; }
+      const id = neueKennung(), vor = [...R].reverse().find((x) => x.werte.art === a.wert);
+      ausfuehren({ objekt: 'rechnung', art: 'anlegen', objektId: id, werte: { projekt: lv.werte.projekt ?? null, lv: lv.id, firma: auftrag?.werte.bieter ?? null, art: a.wert, status: 'offen', eingang: new Date().toLocaleDateString('sv'),
+        ...(a.wert === 'abschlag' || a.wert === 'schluss' || a.wert === 'nachtrag' ? { pruefweg: String(vor?.werte.pruefweg ?? 'aufmass') } : {}) } }, `Neue ${a.titel}`);
+      danach(id);
+    } };
+  }));
+}

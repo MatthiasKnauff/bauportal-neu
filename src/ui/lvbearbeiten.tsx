@@ -9,7 +9,7 @@ import { Spaltenfeld } from './baukasten/spaltenfeld';
 import { zeilenZiehen } from './baukasten/zeilenzug';
 import { passt, suchworte } from '../module/ava/suche';
 import { avaSuchtext } from './avasuche';
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createRoot, createSignal, onCleanup, onMount, untrack, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import type { Wert } from '../kern/modell';
 import { ebeneAendern, gaebPruefung, gliederungEinfuegen, lvZeilen, mitUnterzeilen, maskeBeispiel, maskeLesen, maskePruefen, maskeSchreiben, positionEinfuegen, einfuegeStelle, nummerieren, verschieben, type LvZeile, type OzMaske } from '../module/ava/lvbaum';
@@ -27,7 +27,7 @@ import { lvFolge, lvVon, lvWaehlen } from './avakopf';
 import { druckOeffnen } from './druck';
 import { springeZu } from './sprung';
 import { positionZeigen, setZuZeigen, zuZeigen } from './lvzeigen';
-import { epVon, gaebAusgeben, gpMit, nachtragAnlegen, nachtragNeu } from './avadaten';
+import { allePositionenVon, epVon, gaebAusgeben, gaebX86Ausgeben, gpMit, nachtragAnlegen, nachtragNeu } from './avadaten';
 import { gaebEinlesen } from './uebernahme';
 import { LvExcelFenster, lvExcelAusgeben, lvExcelEinlesen } from './lvexcel';
 import { LvAusDateiFenster, lvAusDatei } from './lvausdatei';
@@ -38,7 +38,8 @@ import type { Knopf } from './baukasten/menueleiste';
 import { spaltenwahl, zusatzMessen } from './baukasten/spalten';
 import { Zeichen } from './baukasten/zeichen';
 import { zeilenwahl } from './baukasten/zeilenwahl';
-import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, rueckgaengig, sicht } from './unterbau/abgleich';
+import { eigenesLoeschen } from './baukasten/detailkarte';
 import { LvArchiv } from './lvliste';
 import { darf, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
@@ -77,6 +78,9 @@ export const zahlAus = (t: string): number | null | string => (!t.trim() ? null 
 const FREI = new Set<string>();   // freigeschaltete vergebene LVs – bis zum Neuladen
 /** Die markierte Zeile – rechts steht dann ihre Karte (Eigenschaften der Position, wie im bisherigen Bauportal). */
 export const [lvZeiger, setLvZeiger] = createSignal<string | null>(null);
+/** Die Projektzeile im LV ist gewählt – rechts steht dann der Überblick des Projekts (wie bisher „Details“ am Projekt). */
+export const [projektKarte, setProjektKarte] = createSignal(false);
+createRoot(() => createEffect(() => { if (lvZeiger()) setProjektKarte(false); }));
 // Blättern in der Karte (wie bisher „3 von 35“): durch die Positionen in der Reihenfolge, die der Baum gerade zeigt
 const [lvReihe, setLvReihe] = createSignal<string[]>([]);
 
@@ -86,6 +90,33 @@ export const lvBlaettern = () => {
 };
 const aendern = (id: string, werte: Record<string, Wert>, titel: string) => ausfuehren({ objekt: 'lv_position', art: 'aendern', objektId: id, werte }, titel);
 const positionenDes = (lv: string, mitNachtraegen: boolean) => lebende('lv_position').filter((x) => x.werte.lv === lv && (mitNachtraegen || !x.werte.nachtrag));
+/** Export und Drucken eines LV (wie bisher in jeder Ansicht gleich): X83, Excel, nach der Vergabe X86; LV, Preisspiegel, Massenermittlung. */
+export function lvDateiKnoepfe(l: Zeile): Knopf[] {
+  const pos = allePositionenVon(l.id), vergeben = l.werte.status === 'vergeben' || l.werte.status === 'abgerechnet';
+  const angebote = lebende('angebot').some((a) => a.werte.lv === l.id), aufmass = lebende('aufmass').some((a) => a.werte.lv === l.id);
+  return [
+    { titel: 'Export', zeichen: 'export', gruppe: 'Datei', rechts: true, gesperrt: !pos.length, tun: (e: MouseEvent) => zeigeMenue(e, [
+      { titel: 'GAEB X83 – an die Bieter:innen', hinweis: 'ohne Preise', tun: () => gaebAusgeben(l) }, { titel: 'Excel zum Ausfüllen', tun: () => lvExcelAusgeben(l) },
+      { titel: 'GAEB X86 – Auftrags-LV', hinweis: vergeben ? 'mit Auftragspreisen und Nachträgen' : 'erst nach der Vergabe', gesperrt: !vergeben, tun: () => gaebX86Ausgeben(l) }]) },
+    { titel: 'Drucken', zeichen: 'drucken', gruppe: 'Datei', rechts: true, tun: (e: MouseEvent) => zeigeMenue(e, [
+      { titel: 'LV drucken …', tun: () => druckOeffnen('ava.lv', l.id) },
+      { titel: 'Preisspiegel …', hinweis: angebote ? undefined : 'erst mit Angeboten', gesperrt: !angebote, tun: () => druckOeffnen('ava.preisspiegel', l.id) },
+      { titel: 'Massenermittlung …', hinweis: aufmass ? undefined : 'erst mit Aufmaß', gesperrt: !aufmass, tun: () => druckOeffnen('ava.massenermittlung', l.id) }]) },
+  ];
+}
+const lvGesperrt = (l: Zeile | undefined) => !!l && (l.werte.status === 'vergeben' || l.werte.status === 'abgerechnet') && !FREI.has(l.id);
+/** Zeilen eines LV löschen – im Baum wie in der Karte: ein Gliederungspunkt nimmt alles darunter mit; beauftragte LVs erst nach „Freischalten“. */
+function zeilenLoeschen(ids: string[]): boolean {
+  const lvId = String(sicht.lv_position?.[ids[0] ?? '']?.werte.lv ?? ''), l = sicht.lv?.[lvId];
+  if (!l || !ids.length || !darf('lv_position', 'loeschen')) return false;
+  if (lvGesperrt(l)) { hinweis('Beauftragt – die Positionen sind Vertragsinhalt. Zum Löschen erst im LV das Bearbeiten freischalten.'); return false; }
+  const alle = new Set(ids);
+  for (const z of lvZeilen(positionenDes(lvId, true))) if (z.eltern && alle.has(z.eltern)) alle.add(z.id);
+  ausfuehrenMehrere([...alle].map((id) => ({ objekt: 'lv_position', art: 'loeschen' as const, objektId: id })), alle.size === 1 ? 'Zeile löschen' : `${alle.size} Zeilen löschen`);
+  hinweis(`${alle.size === 1 ? 'Zeile' : `${alle.size} Zeilen`} gelöscht.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
+  return true;
+}
+eigenesLoeschen.lv_position = (z) => { if (zeilenLoeschen([z.id]) && lvZeiger() === z.id) setLvZeiger(null); };
 
 // ---------- die Spalten des LV (LV bearbeiten) ----------
 const kgNummer = (id: unknown) => String(sicht.kostengruppe?.[String(id ?? '')]?.werte.nummer ?? '');
@@ -123,6 +154,7 @@ export interface LvBaumProps {
   menue?: (pos: Zeile) => Menuepunkt[];   // weitere Punkte im Kontextmenü (vorne)
   fuss?: FussZeile[];                 // Zeilen unter der Tabelle (Summen, Nachlass, Wertung …)
   ohneHinweise?: boolean;             // Hinweistexte nicht zeigen (Preisspiegel)
+  nur?: () => ((pos: Zeile) => boolean) | null;   // nur diese Positionen zeigen (mit ihren Gliederungspunkten), z. B. „nur mit Aufmaß in dieser Rechnung“
   bezeichnung?: { darf: (pos: Zeile) => boolean; setzen: (pos: Zeile, text: string) => void };   // Bezeichnung ohne „struktur“ ändern (z. B. Nachtrag in den Aufträgen)
   oben?: (lv: Zeile) => JSX.Element;  // über der Tabelle (z. B. Hinweise)
   ansicht?: 'lv' | 'aufmass';         // welche Ansicht das ist – „… zeigen“ aus dem Kontextmenü markiert die Position nur hier
@@ -135,7 +167,13 @@ export const LvBearbeiten = (m: Mitte) => <LvBaum m={m} spalten={() => LV_SPALTE
 
 export function LvBaum(p: LvBaumProps): JSX.Element {
   const lv = () => lvVon(p.m);
-  const positionen = createMemo(() => (lv() ? positionenDes(lv()!.id, !!p.mitNachtraegen).filter((x) => !p.ohneHinweise || !istHinweis(x.werte.art)) : []));
+  const positionen = createMemo(() => {
+    if (!lv()) return [];
+    const alle = positionenDes(lv()!.id, !!p.mitNachtraegen).filter((x) => !p.ohneHinweise || !istHinweis(x.werte.art)), nur = p.nur?.();
+    if (!nur) return alle;
+    const P = new Set(alle.filter((q) => q.werte.art !== 'titel' && nur(q))), oz = [...P].map((q) => String(q.werte.oz ?? ''));
+    return alle.filter((q) => (q.werte.art === 'titel' ? oz.some((o) => o.startsWith(`${String(q.werte.oz ?? '')}.`)) : P.has(q)));
+  });
   const zeilen = createMemo(() => lvZeilen(positionen()));
   createEffect(() => setLvReihe(zeilen().filter((z) => !z.titel).map((z) => z.id)));
   const nachZeile = createMemo(() => new Map(zeilen().map((z) => [z.id, z])));   // Zeilen über ihre Kennung – die Darstellung hängt an der Kennung, nicht am Objekt (sonst ginge ein offenes Feld bei jedem Abgleich verloren)
@@ -161,7 +199,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   const [frei, setFrei] = createSignal(0);
   const maske = () => maskeLesen(lv()?.werte.oz_maske);
   const vergeben = () => lv()?.werte.status === 'vergeben' || lv()?.werte.status === 'abgerechnet';
-  const gesperrt = () => { frei(); return vergeben() && !FREI.has(lv()?.id ?? ''); };
+  const gesperrt = () => { frei(); return lvGesperrt(lv()); };
   const schreiben = () => darf('lv_position', 'schreiben') && !gesperrt();
   const wahl = zeilenwahl({ reihe: () => zeilen().map((z) => z.id), sichtbar: () => sichtbar().map((z) => z.id), onZeiger: (id) => { setLvZeiger(id); if (id && !p.m.gewaehlt() && lv()) p.m.onWahl(lv()!.id); } });
   // „Im Leistungsverzeichnis / in der Aufmaßprüfung zeigen“ (Kontextmenü): das LV der Position wählen, die Zeile markieren und zeigen
@@ -261,13 +299,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     if (mit) hinweis(`${mit === 1 ? 'Die Position steht' : `Die ${mit} Positionen stehen`} jetzt unter ${oz.get(id)} – rückgängig mit Strg+Z.`);
     setLvZu(false); wahl.setMarkiert(id); queueMicrotask(() => bearbeiten(id, 'kurztext', undefined, true));
   };
-  const loeschen = () => {
-    const ids = new Set(wahl.gewaehlt()); if (!p.struktur || !ids.size || !darf('lv_position', 'loeschen') || gesperrt()) return;
-    for (const z of zeilen()) if (z.eltern && ids.has(z.eltern)) ids.add(z.id);   // ein Titel nimmt alles darunter mit
-    ausfuehrenMehrere([...ids].map((id) => ({ objekt: 'lv_position', art: 'loeschen' as const, objektId: id })), ids.size === 1 ? 'Zeile löschen' : `${ids.size} Zeilen löschen`);
-    hinweis(`${ids.size === 1 ? 'Zeile' : `${ids.size} Zeilen`} gelöscht.`);
-    wahl.setMarkiert(null);
-  };
+  const loeschen = () => { if (p.struktur && zeilenLoeschen(wahl.gewaehlt())) wahl.setMarkiert(null); };
   const [numFenster, setNumFenster] = createSignal(false);
   const neuNummerieren = (m: OzMaske) => {
     const n = nummerieren(zeilen(), m), alt = String(lv()?.werte.oz_maske ?? ''), neuM = maskeSchreiben(m);
@@ -351,9 +383,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
       ...(darf('lv_position', 'schreiben') ? [{ titel: 'Import', zeichen: 'import', gruppe: 'Datei', rechts: true, tun: (e: MouseEvent) => zeigeMenue(e, [
         { titel: 'GAEB (X83, X84 Angebot, X86) …', tun: () => gaebEinlesen(String(lv()!.werte.projekt), lv()!.id) }, { titel: 'Excel / CSV …', tun: () => lvExcelEinlesen(lv()!) },
         { titel: 'PDF, Scan, Foto oder Word …', tun: () => lvAusDatei(lv()!) }]) }] : []),
-      { titel: 'Export', zeichen: 'export', gruppe: 'Datei', rechts: true, gesperrt: !zeilen().length, tun: (e: MouseEvent) => zeigeMenue(e, [
-        { titel: 'GAEB X83', tun: () => gaebAusgeben(lv()!) }, { titel: 'Excel', tun: () => lvExcelAusgeben(lv()!) }]) },
-      { titel: 'Drucken', zeichen: 'drucken', gruppe: 'Datei', rechts: true, tun: () => druckOeffnen('ava.lv', lv()!.id) }] : []),
+      ...lvDateiKnoepfe(lv()!)] : []),
     // wie bisher: Archivieren nimmt das LV aus den Listen (Angebote, Aufmaß, Rechnungen bleiben), Zurückholen stellt es wieder dazu
     ...(p.struktur && lv() && darf('lv', 'schreiben') ? [{ titel: lv()!.werte.archiviert ? 'Zurückholen' : 'Archivieren', zeichen: lv()!.werte.archiviert ? 'zurueckholen' : 'archiv', gruppe: 'Datei', rechts: true,
       tun: () => { const l = lv()!, an = !l.werte.archiviert; ausfuehren({ objekt: 'lv', art: 'aendern', objektId: l.id, werte: { archiviert: an } }, `LV „${String(l.werte.name ?? '')}“ ${an ? 'archivieren' : 'zurückholen'}`); } }] : []),
@@ -407,7 +437,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   const langtexteDarin = (id: string, auf: boolean) => { const ids = mitUnterzeilen(zeilen(), id).filter((x) => !x.titel).map((x) => x.id); const n = new Set(lang()); for (const x of ids) if (auf) n.add(x); else n.delete(x); setLang(n); };
   const nachtragAus = (q: Zeile) => {
     const ep = epVon(lv()!.id)(q), oz = String(q.werte.oz ?? ''), k = String(q.werte.kurztext ?? '');
-    const n = nachtragAnlegen(lv()!, `Nachtrag zu ${oz} ${k}`.trim(), { kurztext: `wie Pos. ${oz}, jedoch …`, langtext: q.werte.langtext ?? '', einheit: q.werte.einheit ?? '', menge: null, ep, bezug: q.id });
+    const n = nachtragAnlegen(lv()!, `Nachtrag zu ${oz} ${k}`.trim(), [{ kurztext: `wie Pos. ${oz}, jedoch …`, langtext: q.werte.langtext ?? '', einheit: q.werte.einheit ?? '', menge: null, ep, bezug: q.id }]);
     hinweis(`Nachtrag ${n.nr} aus Position ${oz} angelegt (EP des Auftrags übernommen) – Bezeichnung und Menge in der Zeile eintragen, Stand in der Karte.`);
     if (n.position) eigenschaften(n.position);
   };
@@ -415,11 +445,11 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     e.preventDefault(); if (!wahl.istGewaehlt(z.id)) wahl.setMarkiert(z.id);
     const q = nachId(z.id), mehrere = wahl.gewaehlt().length > 1, bau = !!p.struktur && schreiben();   // vergeben und nicht freigeschaltet: nichts an der Gliederung
     const neuUnter = (darin: boolean): Menuepunkt => ({ titel: darin ? 'Neu darin' : 'Neu darunter', unter: [
-      { titel: 'Position', tun: () => neu(false) }, { titel: 'Hinweistext', tun: () => neu(false, 'hinweis') }, { titel: 'Gliederungspunkt', tun: () => (darin ? gliederung() : neu(true)) }] });
+      { titel: 'Position', kuerzel: darin ? undefined : 'Einfg', tun: () => neu(false) }, { titel: 'Hinweistext', tun: () => neu(false, 'hinweis') }, { titel: 'Gliederungspunkt', kuerzel: darin ? undefined : 'Alt+Einfg', tun: () => (darin ? gliederung() : neu(true)) }] });
     const artUnter: Menuepunkt = { titel: 'Art', gesperrt: !artZeilen().length, unter: ARTEN_MENUE.map(([w, t]) => ({ titel: `${t} (${ART_KURZ[w]})`, an: !mehrere && q?.werte.art === w, tun: () => artSetzen(w, t) })) };
-    const ablage: Menuepunkt[] = p.struktur ? [{ titel: z.titel && !mehrere ? 'Kopieren (mit Inhalt)' : 'Kopieren', tun: () => kopieren() },
-      ...(bau ? [{ titel: z.titel && !mehrere ? 'Ausschneiden (mit Inhalt)' : 'Ausschneiden', tun: () => kopieren(true) }, { titel: 'Einfügen darunter', tun: einfuegen }] : [])] : [];
-    const weg: Menuepunkt[] = bau && darf('lv_position', 'loeschen') ? [{ titel: mehrere ? `${wahl.gewaehlt().length} Zeilen löschen` : z.titel ? 'Gliederungspunkt mit Inhalt löschen' : istHinweis(q?.werte.art) ? 'Hinweistext löschen' : 'Position löschen', gefahr: true, tun: loeschen }] : [];
+    const ablage: Menuepunkt[] = p.struktur ? [{ titel: z.titel && !mehrere ? 'Kopieren (mit Inhalt)' : 'Kopieren', kuerzel: 'Strg+C', tun: () => kopieren() },
+      ...(bau ? [{ titel: z.titel && !mehrere ? 'Ausschneiden (mit Inhalt)' : 'Ausschneiden', kuerzel: 'Strg+X', tun: () => kopieren(true) }, { titel: 'Einfügen darunter', kuerzel: 'Strg+V', tun: einfuegen }] : [])] : [];
+    const weg: Menuepunkt[] = bau && darf('lv_position', 'loeschen') ? [{ titel: mehrere ? `${wahl.gewaehlt().length} Zeilen löschen` : z.titel ? 'Gliederungspunkt mit Inhalt löschen' : istHinweis(q?.werte.art) ? 'Hinweistext löschen' : 'Position löschen', kuerzel: 'Entf', gefahr: true, tun: loeschen }] : [];
     const zeigen: Menuepunkt[] = !p.struktur && q && !z.titel ? [{ titel: 'Im Leistungsverzeichnis zeigen', tun: () => positionZeigen(q.id, 'lv') }] : [];
     const auftrag: Menuepunkt[] = vergeben() && q && !z.titel && !istHinweis(q.werte.art) ? [{ titel: 'Auftrag', unter: [
       ...(!q.werte.nachtrag && darf('nachtrag', 'schreiben') ? [{ titel: 'Nachtrag aus dieser Position', tun: () => nachtragAus(q) }] : []),
@@ -427,7 +457,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     zeigeMenue(e, mehrere ? [...ablage, ...(bau ? [artUnter] : []), ...weg]
       : z.titel ? [
         { titel: 'Eigenschaften …', tun: () => eigenschaften(z.id) },
-        ...(bau ? [{ titel: 'Umbenennen', tun: () => bearbeiten(z.id, 'kurztext', undefined, true) }, neuUnter(true)] : []),
+        ...(bau ? [{ titel: 'Umbenennen', kuerzel: 'F2', tun: () => bearbeiten(z.id, 'kurztext', undefined, true) }, neuUnter(true)] : []),
         ...ablage,
         { titel: 'Langtexte darin zeigen', tun: () => langtexteDarin(z.id, true) },
         { titel: zu().has(z.id) ? 'Aufklappen' : 'Zuklappen', tun: () => umschalten(z.id) },
@@ -540,10 +570,10 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
           </div>
           <div class="lvt-zeilen">
             <Show when={zug()}>{(g) => <div class="lvt-ziel" style={{ top: `${g().y - 1}px` }} />}</Show>
-            <OrdnerZeile ebene={0} offen klasse="lvt-projekt" klick={() => {}} text={<><b>{[projekt()?.werte.nummer, projekt()?.werte.name].filter(Boolean).join(' ')}</b><span class="lvt-zahl">{lvs().length}</span></>}
+            <OrdnerZeile ebene={0} offen klasse={`lvt-projekt${projektKarte() && p.struktur ? ' gewaehlt' : ''}`} klick={() => { if (!p.struktur) return; wahl.setMarkiert(null); setLvZeiger(null); setProjektKarte(true); p.m.onOeffnen(); }} text={<><b>{[projekt()?.werte.nummer, projekt()?.werte.name].filter(Boolean).join(' ')}</b><span class="lvt-zahl">{lvs().length}</span></>}
               summe={(s) => summeText(s, lvs().flatMap((l) => positionenDes(l.id, !!p.mitNachtraegen)))} />
             <For each={vorher()}>{LvOrdner}</For>
-            <OrdnerZeile ebene={1} offen={!lvZu()} klasse="lvt-lv offen" dbl={() => springeZu('lv', lv()!.id, { modul: 'ava', ansicht: 'lvs' })} klick={() => { if (lvZeiger() || wahl.markiert()) { wahl.setMarkiert(null); setLvZeiger(null); p.m.onWahl(lv()!.id); } else setLvZu(!lvZu()); }}
+            <OrdnerZeile ebene={1} offen={!lvZu()} klasse="lvt-lv offen" dbl={() => springeZu('lv', lv()!.id, { modul: 'ava', ansicht: 'lvs' })} klick={() => { if (projektKarte()) { setProjektKarte(false); p.m.onWahl(lv()!.id); } else if (lvZeiger() || wahl.markiert()) { wahl.setMarkiert(null); setLvZeiger(null); p.m.onWahl(lv()!.id); } else setLvZu(!lvZu()); }}
               text={<><b>{lvTitel(lv()!)}</b><span class="lvt-still">{lvHinweis(lv()!)}</span>
                 <Show when={p.struktur && vergeben()}><button type="button" class="lvt-sperre" onClick={(e) => { e.stopPropagation(); freischalten(); }} title={gesperrt() ? 'Beauftragt – Positionen sind Vertragsinhalt. Klick schaltet das Bearbeiten frei.' : 'Bearbeiten freigeschaltet – Klick sperrt wieder'}>{gesperrt() ? '🔒' : '🔓'}</button></Show></>}
               summe={(s) => summeText(s, positionen())} />

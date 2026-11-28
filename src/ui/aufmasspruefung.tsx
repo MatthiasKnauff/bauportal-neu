@@ -7,13 +7,13 @@ import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { beitrag, geprueft as istGeprueft, ketteVon, mehrmenge, nachAufmass, pruefung, rechnungTitel, vorige, zeileAus } from '../module/ava/aufmass';
-import { abschliessen, aufmassVon, setRechnungWahl, zuruecknehmbar, zuruecknehmen } from './rechnungpruefen';
+import { abschliessen, aufmassVon, neueRechnung, setRechnungWahl, zuruecknehmbar, zuruecknehmen } from './rechnungpruefen';
 import { gp, istZuschlag, lvMenge, zaehlt, zahl } from '../module/ava/rechnung';
 import { gpMit } from './avadaten';
 import { AufmassEinlesen } from './aufmasseinlesen';
 import { lvVon } from './avakopf';
 import type { Mitte } from './baukasten/anpassung';
-import { LV_SPALTEN, LvBaum, eur, lvSpalteLesen, zahlAus, zahlText, type BaumSpalte, type FussZeile } from './lvbearbeiten';
+import { LV_SPALTEN, LvBaum, eur, lvSpalteLesen, setLvZeiger, zahlAus, zahlText, type BaumSpalte, type FussZeile } from './lvbearbeiten';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { nachtragAnlegen } from './avadaten';
 import { darf, neueKennung } from './unterbau/api';
@@ -107,10 +107,23 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
     ...(a.r() && darf('rechnung', 'schreiben') ? [a.fest() ? { titel: 'Prüfung zurücknehmen', zeichen: 'zurueck', gruppe: 'Prüfen', gesperrt: !zuruecknehmbar(a.r()!), tun: () => zuruecknehmen(a.r()!) }
       : { titel: 'Prüfung abschließen', zeichen: 'haken', gruppe: 'Prüfen', tun: () => abschliessen(a.r()!) }] : []),
     ...(a.r() && schreiben() ? [{ titel: 'Mengen der Firma', zeichen: 'datei_runter', gruppe: 'Übernehmen', tun: uebernehmen }] : []),
+    // wie bisher: nur die Positionen mit Aufmaß in der gewählten Rechnung zeigen
+    ...(a.r() && nachAufmass(a.r()!) ? [{ titel: 'Alle Positionen', zeichen: 'liste', gruppe: 'Zeigen', an: !nurRechnung(), tun: () => setNurRechnung(false) },
+      { titel: `nur in ${RART[String(a.r()!.werte.art)] ?? 'Rechnung'}`, zeichen: 'aufmass', gruppe: 'Zeigen', an: nurRechnung(), tun: () => setNurRechnung(true) }] : []),
   ];
+  const [nurRechnung, setNurRechnung] = createSignal(false);
+  const mitAufmass = () => { const r = a.r(); if (!nurRechnung() || !r) return null;
+    const ids = new Set(lebende('aufmass').filter((z) => z.werte.lv === lvId() && (z.werte.rechnung === r.id || (!z.werte.rechnung && !istGeprueft(r)))).map((z) => String(z.werte.position)));
+    return (q: Zeile) => ids.has(q.id); };
+  // Neu (wie bisher in der Leiste): Rechnung, und Leistungen außerhalb des LV gleich als Nachtrag – das Aufmaß dann darunter
+  const neuKnoepfe = () => (lv() && a.auftrag() && darf('rechnung', 'schreiben') ? [
+    { titel: 'Rechnung', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: (e: MouseEvent) => neueRechnung(e, lv()!, setRechnungWahl) },
+    ...(darf('nachtrag', 'schreiben') ? [{ titel: 'Position (Nachtrag)', zeichen: 'nachtrag', gruppe: 'Neu', tun: () => { const n = nachtragAnlegen(lv()!, 'Nachtrag', [{ kurztext: 'Neue Nachtragsposition', einheit: 'Stk', menge: null, ep: null }]);
+      setLvZeiger(n.position!); hinweis(`Nachtrag ${n.nr} mit einer Position angelegt – Bezeichnung und EP unter „Aufträge“, das Aufmaß hier rechts.`); } },
+      { titel: 'Gliederungspunkt (Nachtrag)', zeichen: 'gruppe_neu', gruppe: 'Neu', tun: () => { const n = nachtragAnlegen(lv()!, 'Neuer Nachtrag'); setLvZeiger(n.titel); hinweis(`Nachtrag ${n.nr} angelegt – Positionen darunter unter „Aufträge“.`); } }] : [])] : []);
   const positionen = () => lebende('lv_position').filter((q) => q.werte.lv === lv()?.id);
   return (
-    <LvBaum m={m} spalten={spalten} speicher={`bp_spalten_aufmass_${kum() ? 'k' : 'e'}`} ansicht="aufmass" mitNachtraegen ohneHinweise knoepfe={knoepfe} fuss={fuss()}
+    <LvBaum m={m} spalten={spalten} speicher={`bp_spalten_aufmass_${kum() ? 'k' : 'e'}`} ansicht="aufmass" mitNachtraegen ohneHinweise knoepfe={() => [...neuKnoepfe(), ...knoepfe()]} nur={mitAufmass} fuss={fuss()}
       oben={() => (<>
         <RechnungsLeiste rechnungen={a.rechnungen()} gewaehlt={a.r()} onWahl={setRechnungWahl} leer="Noch keine Rechnung – unter „Rechnungen“ anlegen. Das Aufmaß lässt sich schon „laufend“ erfassen.">
           <Show when={a.r() && lv()}><span class="am-einlesen"><AufmassEinlesen lv={lv()!} rechnung={a.r()!} positionen={positionen()} mengen={a.firma()} /></span></Show>
@@ -163,8 +176,8 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
       <Show when={mehr()}><div class="am-balken" classList={{ rot: mehr() === 'rot' }} title={mehr() === 'rot' ? 'deutlich mehr als im LV: neuer Preis kann verlangt werden (VOB/B § 2 Abs. 3)' : 'mehr als im LV'}><i style={{ width: `${Math.min(100, pct()! - 100) }%` }} /></div></Show>
       <Show when={!q().werte.nachtrag && stand() > menge() && menge() > 0 && darf('nachtrag', 'schreiben') && sicht.lv?.[String(q().werte.lv)]}>
         <p class="still-text klein-text">Mehrmenge {zahlText(stand() - menge())} {String(q().werte.einheit ?? '')} über der LV-Menge.{' '}
-          <button type="button" class="knopf klein" onClick={() => { const n = nachtragAnlegen(sicht.lv![String(q().werte.lv)]!, `Mehrmenge ${String(q().werte.oz ?? '')} ${String(q().werte.kurztext ?? '')}`.trim(), {
-            kurztext: String(q().werte.kurztext ?? ''), langtext: q().werte.langtext ?? null, einheit: q().werte.einheit ?? null, menge: Math.round((stand() - menge()) * 1000) / 1000, ep: a.ep(q()), kostengruppe: q().werte.kostengruppe ?? null });
+          <button type="button" class="knopf klein" onClick={() => { const n = nachtragAnlegen(sicht.lv![String(q().werte.lv)]!, `Mehrmenge ${String(q().werte.oz ?? '')} ${String(q().werte.kurztext ?? '')}`.trim(), [{
+            kurztext: String(q().werte.kurztext ?? ''), langtext: q().werte.langtext ?? null, einheit: q().werte.einheit ?? null, menge: Math.round((stand() - menge()) * 1000) / 1000, ep: a.ep(q()), kostengruppe: q().werte.kostengruppe ?? null }]);
             hinweis(`Nachtrag ${n.nr} für die Mehrmenge angelegt (Stand „angemeldet“) – unter „Aufträge“ weiter bearbeiten.`); }}>Nachtrag für die Mehrmenge</button></p>
       </Show>
       <table class="am-zeilen">

@@ -7,7 +7,7 @@ import { neueKennung } from './unterbau/api';
 import { auftragsstand, ausgeschrieben, naechsterNachtrag, type Auftragsstand, gp, gpVon, istZuschlag, lvEp, lvMenge, nachKennung, nachOz, summeGeschaetzt, wertung, zaehlt, zahl } from '../module/ava/rechnung';
 import { abgerechnetAus, standAus, zeilenBis } from '../module/ava/aufmass';
 import { epAus } from '../module/ava/freigabe';
-import { lvAlsX83 } from '../module/ava/gaeb';
+import { lvAlsX83, lvAlsX86 } from '../module/ava/gaeb';
 import { herunterladen } from './baukasten/herunterladen';
 import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 
@@ -49,6 +49,13 @@ export function lvZahlen(lvId: string): LvZahlen {
   };
 }
 
+/** Das Auftrags-LV als GAEB X86 herunterladen (wie bisher nach der Vergabe): Preise des Auftrags, Nachträge außer abgelehnten. */
+export function gaebX86Ausgeben(lv: Zeile): void {
+  const projekt = sicht.projekt?.[String(lv.werte.projekt)]?.werte;
+  const weg = new Set(lebende('nachtrag').filter((n) => n.werte.lv === lv.id && n.werte.stand === 'abgelehnt').map((n) => n.id));
+  const x = lvAlsX86(lv.werte, allePositionenVon(lv.id).filter((q) => !weg.has(String(q.werte.nachtrag ?? ''))), [projekt?.nummer, projekt?.name].filter(Boolean).join(' '), epVon(lv.id));
+  herunterladen(x.xml, x.name, 'application/xml');
+}
 /** Das LV als GAEB-Datei herunterladen: X83 Angebotsaufforderung (ohne Preise). */
 export function gaebAusgeben(lv: Zeile): void {
   const projekt = sicht.projekt?.[String(lv.werte.projekt)]?.werte;
@@ -68,14 +75,15 @@ export function nachtragNeu(lv: Zeile, name: string): { id: string; nr: string; 
   return { id, nr, befehl: { objekt: 'nachtrag', art: 'anlegen', objektId: id, werte: { projekt: lv.werte.projekt ?? null, lv: lv.id, nummer: nr, name, stand: 'angemeldet', angemeldet: new Date().toLocaleDateString('sv') } } };
 }
 
-/** Nachtrag anlegen (Aufträge, Aufmaßprüfung, Kontextmenü einer Position): „N1“ mit Gliederungspunkt, auf Wunsch gleich mit einer Position darunter. */
-export function nachtragAnlegen(lv: Zeile, name: string, position?: Record<string, Wert>): { nr: string; id: string; titel: string; position?: string } {
-  const { id, nr, befehl } = nachtragNeu(lv, name), titel = neueKennung(), pos = position ? neueKennung() : undefined;
+/** Nachtrag anlegen (Aufträge, Aufmaßprüfung, Kontextmenü einer Position, Nachtragsangebot): „N1“ mit Gliederungspunkt, auf Wunsch
+ *  gleich mit Positionen darunter und eigenen Angaben zum Nachtrag (z. B. Stand „angeboten“) – ein Schritt zum Rückgängigmachen. */
+export function nachtragAnlegen(lv: Zeile, name: string, positionen: Record<string, Wert>[] = [], angaben: Record<string, Wert> = {}): { nr: string; id: string; titel: string; position?: string } {
+  const { id, nr, befehl } = nachtragNeu(lv, name), titel = neueKennung(), ids = positionen.map(() => neueKennung());
   const p = lv.werte.projekt ?? null;
   ausfuehrenMehrere([
-    befehl,
+    { ...befehl, werte: { ...befehl.werte, ...angaben } },
     { objekt: 'lv_position', art: 'anlegen', objektId: titel, werte: { projekt: p, lv: lv.id, nachtrag: id, oz: nr, art: 'titel', kurztext: name } },
-    ...(position ? [{ objekt: 'lv_position', art: 'anlegen' as const, objektId: pos!, werte: { projekt: p, lv: lv.id, nachtrag: id, oz: `${nr}.0010`, art: 'normal', ...position } }] : []),
+    ...positionen.map((x, i) => ({ objekt: 'lv_position', art: 'anlegen' as const, objektId: ids[i]!, werte: { projekt: p, lv: lv.id, nachtrag: id, oz: `${nr}.${String((i + 1) * 10).padStart(4, '0')}`, art: 'normal', ...x } })),
   ], `Nachtrag ${nr}`);
-  return { nr, id, titel, position: pos };
+  return { nr, id, titel, position: ids[0] };
 }

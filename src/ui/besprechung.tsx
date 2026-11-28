@@ -71,17 +71,21 @@ export function besprechungOeffnen(angebot: Zeile): void {
 }
 /** Bauvertrag zum beauftragten Angebot öffnen – fehlt er, einmal aus Auftrag und Protokoll anlegen (danach ein eigenes Schriftstück). */
 export function bauvertragOeffnen(angebot: Zeile): void {
+  const id = bauvertragVon(angebot);
+  if (id) springeZu('bauvertrag', id, { projekt: String(angebot.werte.projekt), modul: 'ava', ansicht: 'bauvertraege' });
+}
+/** Der Bauvertrag zum beauftragten Angebot – fehlt er, aus Auftrag und Protokoll anlegen. Auch das Auftragsschreiben ist dieser Vertrag (als Brief). */
+export function bauvertragVon(angebot: Zeile): string | undefined {
   const da = lebende('bauvertrag').find((b) => b.werte.angebot === angebot.id);
-  const oeffnen = (id: string) => springeZu('bauvertrag', id, { projekt: String(angebot.werte.projekt), modul: 'ava', ansicht: 'bauvertraege' });
-  if (da) { oeffnen(da.id); return; }
-  if (!darf('bauvertrag', 'schreiben')) return;
+  if (da) return da.id;
+  if (!darf('bauvertrag', 'schreiben')) return undefined;
   const id = neueKennung(), a = angebot.werte, q = quellen(a), protokoll = lebende('besprechung').find((b) => b.werte.angebot === angebot.id);
   const werte = vertragAusDaten({ agArt: 'unternehmen', projekt: q.projekt, bauherr: q.bauherr, bieter: q.bieter, lv: q.lv, angebot: a, gewerkName: q.gewerkName, summe: lvZahlen(String(a.lv)).haupt, protokoll: protokoll?.werte });
   ausfuehrenMehrere([
     { objekt: 'bauvertrag', art: 'anlegen', objektId: id, werte: { projekt: a.projekt ?? null, lv: a.lv ?? null, angebot: angebot.id, datum: new Date().toLocaleDateString('sv') } },
     { objekt: 'bauvertrag', art: 'aendern', objektId: id, werte, herkunft: 'daten' },
   ], 'Bauvertrag anlegen');
-  oeffnen(id);
+  return id;
 }
 
 /** An der Karte des Angebots: Angebotsbesprechung und (nach der Vergabe) Bauvertrag – anlegen oder öffnen. */

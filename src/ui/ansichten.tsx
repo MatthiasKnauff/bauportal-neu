@@ -40,7 +40,8 @@ import { ansehen } from './baukasten/ansehen';
 import { Preisspiegel, psAngebot, setPsAngebot } from './preisspiegel';
 import { Auftraege } from './auftraege';
 import { AufmassKarte, Aufmasspruefung } from './aufmasspruefung';
-import { LvBearbeiten, lvBlaettern, lvZeiger, setLvZeiger } from './lvbearbeiten';
+import { NUR_PRUEFABLAUF, NachtragOben, pruefablaufFuer } from './nachtragsakte';
+import { LvBearbeiten, lvBlaettern, lvZeiger, projektKarte, setLvZeiger } from './lvbearbeiten';
 import { Updates, katalogZuruecksetzen } from './updates';
 import { AufbauAnsicht } from './aufbau';
 import { Altdaten } from './altdaten';
@@ -49,7 +50,7 @@ import { gesamtdicke, uWert } from '../module/gebaeudemodell/bauphysik';
 import { Unterliste } from './baukasten/unterliste';
 import { Gebaeude3d } from './gebaeude3d';
 import { Kopierquelle, kopierquelleOffen } from './kopierquelle';
-import { AngebotSumme, AuftragKarte, Kostenkontrolle, Nachverfolgen, Versand, LvUeberblick, MengeAusRechenweg, PositionBilder, PositionSumme, ZuschlagAuf } from './ava';
+import { AngebotSumme, AuftragKarte, GliederungUeberblick, ProjektUeberblick, Kostenkontrolle, Nachverfolgen, Versand, LvUeberblick, MengeAusRechenweg, PositionBilder, PositionSumme, ZuschlagAuf } from './ava';
 import { RechnungLeiter, Rechnungen } from './rechnungen';
 import { AvaHandy } from './avahandy';
 import { planDerVersion } from './plandaten';
@@ -497,7 +498,8 @@ const ANPASSUNG: Record<string, Anpassung> = {
   meldung: { kartenZusatz: (z) => <Show when={z.werte.bild === true}><img class="meldung-bild" src={`/api/meldung/${z.id}/bild`} alt="Bildschirmfoto zur Meldung" /></Show> },
   // Ausschreibung: Summen in den Karten
   lv: { kartenOben: (z) => <LvUeberblick lv={z} />, kartenEinschub: { vergabenummer: (z) => <VergabenummerVorschlag lv={z} /> } },
-  lv_position: { kartenZusatz: (z) => PositionSumme({ pos: z }), kartenEinschub: { ep: (z) => <ZuschlagAuf pos={z} />, mengen_rechenweg: (z) => <MengeAusRechenweg pos={z} />, langtext: (z) => <PositionBilder pos={z} /> }, neuVorgabe: (vorh, schon) => {
+  nachtrag: { kartenOben: (z) => <NachtragOben nachtrag={z} /> },
+  lv_position: { kartenOben: (z) => <GliederungUeberblick titel={z} />, kartenZusatz: (z) => PositionSumme({ pos: z }), kartenEinschub: { ep: (z) => <ZuschlagAuf pos={z} />, mengen_rechenweg: (z) => <MengeAusRechenweg pos={z} />, langtext: (z) => <PositionBilder pos={z} /> }, neuVorgabe: (vorh, schon) => {
     // im Nachtrag: dessen Nummer vorne (N1.0010, N1.0020 …), sonst hinter der letzten Position der Ausschreibung
     const nt = schon.nachtrag ? sicht.nachtrag?.[String(schon.nachtrag)] : undefined;
     if (nt) { const eigene = vorh.filter((x) => x.werte.nachtrag === nt.id); return { art: 'normal', oz: eigene.length ? naechsteOz(eigene) : `${String(nt.werte.nummer || 'N')}.0010` }; }
@@ -568,7 +570,7 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
   'bauzeitenplan.beteiligte': { mitte: (m) => <GewerkeFirmen {...m} />, neuTitel: 'Gewerk', detailsHinweis: 'Eine Zeile mit Firma anklicken – hier steht dann der Eintrag der Projektbeteiligten. Firma, Vergabe und Notiz direkt in der Tabelle.' },
   'ava.lv': { mitte: (m) => <LvBearbeiten {...m} />, neuTitel: 'LV',
     detailsHinweis: 'Eine Zeile anklicken – hier stehen dann alle Angaben der Position (Kurz- und Langtext, Menge, Einheit, Preis), direkt änderbar.',
-    details: (lv, heftzwecke, standard) => { if (kopierquelleOffen()) return <Kopierquelle ziel={lv} heftzwecke={heftzwecke()} />; const z = lvZeiger() ? sicht.lv_position?.[lvZeiger()!] : undefined; return z && !z.geloescht ? <Detailkarte modell={modell('lv_position')} {...karteVon('lv_position')} zeile={z} blaettern={lvBlaettern()} heftzwecke={heftzwecke()} onZu={() => setLvZeiger(null)} verborgen={['projekt', 'lv', 'reihe']} /> : standard(); } },
+    details: (lv, heftzwecke, standard) => { if (kopierquelleOffen()) return <Kopierquelle ziel={lv} heftzwecke={heftzwecke()} />; if (projektKarte() && sicht.projekt?.[String(lv.werte.projekt)]) return <ProjektUeberblick projekt={sicht.projekt[String(lv.werte.projekt)]!} heftzwecke={heftzwecke()} />; const z = lvZeiger() ? sicht.lv_position?.[lvZeiger()!] : undefined; return z && !z.geloescht ? <Detailkarte modell={modell('lv_position')} {...karteVon('lv_position')} zeile={z} blaettern={lvBlaettern()} heftzwecke={heftzwecke()} onZu={() => setLvZeiger(null)} verborgen={['projekt', 'lv', 'reihe']} /> : standard(); } },
   'ava.preisspiegel': { mitte: (m) => <Preisspiegel {...m} />, ohneNeu: true,
     details: (_, heftzwecke, standard) => { const q = lvZeiger() ? sicht.lv_position?.[lvZeiger()!] : undefined; const a = psAngebot() ? sicht.angebot?.[psAngebot()!] : undefined;
       return q && !q.geloescht ? <Detailkarte modell={modell('lv_position')} {...karteVon('lv_position')} zeile={q} blaettern={lvBlaettern()} heftzwecke={heftzwecke()} onZu={() => setLvZeiger(null)} verborgen={['projekt', 'lv', 'reihe']} />
@@ -576,7 +578,9 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
     detailsHinweis: 'Links ein Leistungsverzeichnis wählen. Preise direkt in der Tabelle eintragen; „Vergeben an …“ beauftragt das Angebot.' },
   'ava.auftraege': { mitte: (m) => <Auftraege {...m} />, ohneNeu: true,
     detailsHinweis: 'Eine Position anklicken – hier steht dann ihre Karte. Ohne Auswahl: der Auftrag mit Nachträgen, Summen und Sicherheiten.',
-    details: (z, heftzwecke) => { const q = lvZeiger() ? sicht.lv_position?.[lvZeiger()!] : undefined; return q && !q.geloescht ? <Detailkarte modell={modell('lv_position')} {...karteVon('lv_position')} zeile={q} blaettern={lvBlaettern()} heftzwecke={heftzwecke()} onZu={() => setLvZeiger(null)} verborgen={['projekt', 'lv', 'reihe']} /> : <div class="karte"><div class="karte-kopf">{heftzwecke()}</div><AuftragKarte lv={z} /></div>; } },
+    details: (z, heftzwecke) => { const q = lvZeiger() ? sicht.lv_position?.[lvZeiger()!] : undefined; const n = q && q.werte.art === 'titel' && q.werte.nachtrag ? sicht.nachtrag?.[String(q.werte.nachtrag)] : undefined;
+      if (n && !n.geloescht) return <Detailkarte modell={modell('nachtrag')} {...karteVon('nachtrag')} zeile={n} heftzwecke={heftzwecke()} onZu={() => setLvZeiger(null)} verborgen={['projekt', 'lv', ...(pruefablaufFuer(String(n.werte.lv)) ? [] : NUR_PRUEFABLAUF)]} />;
+      return q && !q.geloescht ? <Detailkarte modell={modell('lv_position')} {...karteVon('lv_position')} zeile={q} blaettern={lvBlaettern()} heftzwecke={heftzwecke()} onZu={() => setLvZeiger(null)} verborgen={['projekt', 'lv', 'reihe']} /> : <div class="karte"><div class="karte-kopf">{heftzwecke()}</div><AuftragKarte lv={z} /></div>; } },
   'ava.rechnungen': { mitte: (m) => <Rechnungen {...m} />, ohneNeu: true,
     detailsHinweis: 'Links ein vergebenes LV wählen, oben eine Rechnung – hier stehen dann alle ihre Angaben (auch Zahlung und Prüfvermerk).',
     details: (z, heftzwecke, standard) => { const r = z ? gewaehlteRechnung(z.id) : null; return r ? <Detailkarte modell={modell('rechnung')} zeile={r} heftzwecke={heftzwecke()} onZu={() => setRechnungWahl(null)} verborgen={['projekt', 'lv']} /> : standard(); } },

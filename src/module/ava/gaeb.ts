@@ -149,11 +149,18 @@ export function gaebSchreiben(lv: { projekt: string; name: string; nummer: strin
 
 /** Das LV als GAEB X83 für die Bieter:innen (ohne Preise, ohne Nachträge) – derselbe Weg für „Herunterladen“ und den Anhang beim Versand. */
 export function lvAlsX83(lv: Werte, positionen: { id: string; werte: Werte }[], projekt: string): { xml: string; name: string } {
-  const pos = nachOz(positionen.filter((x) => !x.werte.nachtrag));
-  const oz = new Map(pos.map((x) => [x.id, String(x.werte.oz ?? '')]));
+  return lvAlsGaeb(lv, positionen.filter((x) => !x.werte.nachtrag), projekt, '83');
+}
+/** Auftrags-LV (X86, wie bisher nach der Vergabe): die Positionen mit den Preisen des Auftrags, Nachträge dabei – welche, gibt der Aufrufer. */
+export function lvAlsX86(lv: Werte, positionen: { id: string; werte: Werte }[], projekt: string, ep: (q: { id: string; werte: Werte }) => number | null): { xml: string; name: string } {
+  return lvAlsGaeb(lv, positionen, projekt, '86', ep);
+}
+function lvAlsGaeb(lv: Werte, positionen: { id: string; werte: Werte }[], projekt: string, dp: '83' | '86', ep?: (q: { id: string; werte: Werte }) => number | null): { xml: string; name: string } {
+  const pos = nachOz(positionen);
+  const oz = new Map(pos.map((x) => [x.id, String(x.werte.oz ?? '')])), preis = new Map(pos.map((x) => [String(x.werte.oz ?? ''), ep?.(x) ?? null]));
   const posten = pos.map((x): Omit<GaebPosten, 'kennung'> => ({ oz: String(x.werte.oz ?? ''), art: (x.werte.art || 'normal') as GaebPosten['art'], kurztext: String(x.werte.kurztext ?? ''),
     langtext: String(x.werte.langtext ?? ''), menge: x.werte.menge == null ? null : Number(x.werte.menge), einheit: String(x.werte.einheit ?? ''), ep: null,
     ...(istZuschlag(x.werte.art) ? { zuschlagAuf: zuschlagAuf(x.werte).map((id) => oz.get(id) ?? '').filter(Boolean) } : {}) }));
-  return { xml: gaebSchreiben({ projekt, name: String(lv.name ?? ''), nummer: String(lv.nummer ?? '') }, posten, '83'),
-    name: `${[lv.nummer, lv.name].filter(Boolean).join(' ') || 'LV'}.X83` };
+  return { xml: gaebSchreiben({ projekt, name: String(lv.name ?? ''), nummer: String(lv.nummer ?? '') }, posten, dp, dp === '83' ? undefined : (o) => preis.get(o) ?? null),
+    name: `${[lv.nummer, lv.name].filter(Boolean).join(' ') || 'LV'}.X${dp}` };
 }

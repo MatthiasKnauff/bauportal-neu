@@ -67,6 +67,9 @@ export interface ObjektModell {
   eigenFeld?: string;
   /** Abschnitte der Karte, die zunächst zugeklappt sind (z. B. „Firma / Rechnung“ bei Adressen). */
   eingeklappt?: string[];
+  /** Name der Art eines Eintrags nach einem seiner Felder (z. B. Positionen mit art = titel heißen „Gliederungspunkt“) – in der Karte
+   *  (Abschnitt, der wie das Objekt heißt, und Löschen). Ohne Treffer gilt „titel“. */
+  artTitel?: { feld: string; titel: Record<string, string> };
   felder: Feld[];
   /** Wer darf was – Vorgabe ab Werk. Das Büro kann sie in der Verwaltung ändern. Administrator:innen dürfen immer alles. */
   rechte: Record<Rechtart, string[]>;
@@ -79,6 +82,9 @@ export interface ObjektModell {
   /** Felder mit „erbt“ nehmen leer den Wert dieser Ebenen (z. B. Ausschreibungsdaten: LV ← Projekt ← Büro). */
   erben?: Erben;
 }
+
+/** Name der Art eines Eintrags (Stellschraube „artTitel“), sonst der Titel des Objekts. */
+export const artTitelVon = (m: ObjektModell, w: Werte): string => (m.artTitel && m.artTitel.titel[String(w[m.artTitel.feld] ?? '')]) || m.titel;
 
 export class Eingabefehler extends Error {
   constructor(public felder: Record<string, string>, text?: string) {
@@ -102,6 +108,7 @@ export function pruefeModell(m: ObjektModell): void {
   }
   for (const f of m.felder) for (const k of [...(f.gleich ?? []), ...(f.ki?.aus ?? [])]) if (!gesehen.has(k)) throw new Error(`Feld fehlt: ${m.name}.${f.name} → ${k}`);
   for (const f of m.felder) for (const k of Object.keys(f.wenn ?? {})) if (!gesehen.has(k)) throw new Error(`Bedingung auf unbekanntes Feld: ${m.name}.${f.name} → ${k}`);
+  if (m.artTitel && !gesehen.has(m.artTitel.feld)) throw new Error(`Feld der Art fehlt: ${m.name}.${m.artTitel.feld}`);
   for (const k of m.ersatzName ?? []) if (!gesehen.has(k)) throw new Error(`Ersatzname auf unbekanntes Feld: ${m.name}.${k}`);
   if (m.eigenFeld && m.felder.find((f) => f.name === m.eigenFeld)?.ziel !== 'benutzer') throw new Error(`Eigenfeld muss auf Benutzer verweisen: ${m.name}.${m.eigenFeld}`);
   if (!gesehen.has(m.anzeigeFeld)) throw new Error(`Anzeigefeld fehlt: ${m.name}.${m.anzeigeFeld}`);

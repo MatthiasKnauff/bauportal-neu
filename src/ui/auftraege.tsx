@@ -1,7 +1,7 @@
 // Aufträge (wie im bisherigen Bauportal): derselbe LV-Baum wie im LV und im Preisspiegel (Baustein in lvbearbeiten.tsx), mit den
 // Spalten des Auftrags – EP Auftrag (beauftragtes Angebot, bei Nachträgen ihr eigener EP), EP der Schätzung zum Vergleich, GP und
 // abgerechnet (geprüfte Mengen × EP Auftrag). Nachträge stehen als Gliederungspunkt „N1 …“ mit ihren Positionen im Baum.
-// Oben: Nachtrag (Gliederungspunkt, Position), Vertrag (Bauvertrag, Vergabe aufheben). Rechts die Karte des Auftrags.
+// Oben: Nachtrag (Gliederungspunkt, Position), Vertrag (Protokoll, Bauvertrag, Auftragsschreiben, Vergabe aufheben). Rechts die Karte des Auftrags.
 import { createMemo, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { standAus, zeilenBis } from '../module/ava/aufmass';
@@ -9,8 +9,12 @@ import { istZuschlag, lvMenge, naechsteOz, zaehlt, zahl } from '../module/ava/re
 import { angeboteVon, gpMit, lvZahlen, nachtragAnlegen, preiseVon } from './avadaten';
 import { lvVon } from './avakopf';
 import type { Mitte } from './baukasten/anpassung';
-import { LV_SPALTEN, LvBaum, lvSpalteLesen, eur, lvZeiger, setLvZeiger, zahlAus, zahlText, type BaumSpalte, type FussZeile } from './lvbearbeiten';
-import { bauvertragOeffnen } from './besprechung';
+import { LV_SPALTEN, LvBaum, lvDateiKnoepfe, lvSpalteLesen, eur, lvZeiger, setLvZeiger, zahlAus, zahlText, type BaumSpalte, type FussZeile } from './lvbearbeiten';
+import { bauvertragOeffnen, bauvertragVon, besprechungOeffnen } from './besprechung';
+import { vergabeAufheben } from './preisspiegel';
+import { druckOeffnen } from './druck';
+import { NachtragsangebotFenster, nachtragsangebotEinlesen } from './nachtragsangebot';
+import { pruefablaufFuer } from './nachtragsakte';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
@@ -79,13 +83,21 @@ export function Auftraege(m: Mitte): JSX.Element {
   const bauvertrag = () => { if (auftrag()) bauvertragOeffnen(auftrag()!); };
   const knoepfe = () => [
     ...(darf('nachtrag', 'schreiben') ? [{ titel: 'Gliederungspunkt', zeichen: 'gruppe_neu', gruppe: 'Nachtrag', gesperrt: !auftrag(), tun: ntGliederung },
-      { titel: 'Position', zeichen: 'neu', gruppe: 'Nachtrag', gesperrt: !auftrag() || !nachtraege().length, tun: ntPosition }] : []),
-    ...(auftrag() ? [{ titel: 'Bauvertrag', zeichen: 'vertrag', gruppe: 'Vertrag', tun: bauvertrag }] : []),
+      { titel: 'Position', zeichen: 'neu', gruppe: 'Nachtrag', gesperrt: !auftrag() || !nachtraege().length, tun: ntPosition },
+      { titel: 'Nachtragsangebot', zeichen: 'import', gruppe: 'Übernehmen', gesperrt: !auftrag(), tun: () => nachtragsangebotEinlesen(lv()!) }] : []),
+    ...(auftrag() ? [{ titel: 'Protokoll', zeichen: 'protokoll', gruppe: 'Vertrag', tun: () => besprechungOeffnen(auftrag()!) },
+      { titel: 'Bauvertrag', zeichen: 'vertrag', gruppe: 'Vertrag', tun: bauvertrag },
+      { titel: 'Auftragsschreiben', zeichen: 'brief', gruppe: 'Vertrag', tun: () => { const id = bauvertragVon(auftrag()!); if (id) druckOeffnen('ava.auftragsschreiben', id); } },
+      ...(darf('lv', 'schreiben') ? [{ titel: 'Vergabe aufheben', zeichen: 'zurueck', gruppe: 'Vertrag', tun: () => vergabeAufheben(lv()!) }] : [])] : []),
+    // Nachträge einfach oder mit Prüfablauf (wie bisher je Projekt) – gilt für alle LVs des Projekts, die nichts eigenes haben
+    ...(lv() && auftrag() && darf('projekt', 'schreiben') ? (['einfach', 'pruefung'] as const).map((w) => ({ titel: w === 'einfach' ? 'einfach' : 'mit Prüfablauf', zeichen: w === 'einfach' ? 'liste' : 'pruefung', gruppe: 'Nachträge',
+      an: pruefablaufFuer(lv()!.id) === (w === 'pruefung'), tun: () => ausfuehren({ objekt: 'projekt', art: 'aendern', objektId: String(lv()!.werte.projekt), werte: { lv_nachtrag_ablauf: w } }, `Nachträge ${w === 'einfach' ? 'einfach' : 'mit Prüfablauf'}`) })) : []),
+    ...(lv() ? lvDateiKnoepfe(lv()!) : []),
   ];
   // Bezeichnung eines Nachtrags (Gliederungspunkt) ist sein Name – beides ändert sich zusammen
   const bezeichnung = { darf: (q: Zeile) => nt(q), setzen: (q: Zeile, t: string) => ausfuehrenMehrere([
     { objekt: 'lv_position', art: 'aendern', objektId: q.id, werte: { kurztext: t } },
     ...(q.werte.art === 'titel' ? [{ objekt: 'nachtrag', art: 'aendern' as const, objektId: String(q.werte.nachtrag), werte: { name: t } }] : [])], 'Bezeichnung') };
-  return <LvBaum m={m} spalten={spalten} speicher="bp_spalten_auftraege" mitNachtraegen knoepfe={knoepfe} fuss={fuss()} bezeichnung={bezeichnung}
-    oben={() => (auftrag() ? undefined : <p class="hinweis-kasten lvt-hinweis-oben">Dieses LV ist noch nicht vergeben – unter „Angebote & Preisspiegel“ mit „Vergeben …“ beauftragen. Nachträge gibt es erst mit Auftrag.</p>)} />;
+  return <><NachtragsangebotFenster /><LvBaum m={m} spalten={spalten} speicher="bp_spalten_auftraege" mitNachtraegen knoepfe={knoepfe} fuss={fuss()} bezeichnung={bezeichnung}
+    oben={() => (auftrag() ? undefined : <p class="hinweis-kasten lvt-hinweis-oben">Dieses LV ist noch nicht vergeben – unter „Angebote & Preisspiegel“ mit „Vergeben …“ beauftragen. Nachträge gibt es erst mit Auftrag.</p>)} /></>;
 }

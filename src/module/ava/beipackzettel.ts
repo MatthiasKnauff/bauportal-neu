@@ -7,6 +7,7 @@ import type { ObjektModell } from '../../kern/modell';
 import { ALLE } from '../../kern/rechte';
 import { GRUNDLAGEN } from './besprechung';
 import { AG_ARTEN } from './vertrag';
+import { NACHTRAGSABLAEUFE } from './nachtragsablauf';
 import { vorgabeFelder } from '../../kern/erben';
 import { ABGABEORTE, AUFFORDERUNGEN, AUSTAUSCHFORMATE, ENERGIE, NACHUNTERNEHMER, NACHWEISE, RECHNUNGSSTELLUNG, UHRZEITEN, VERGABEARTEN, VEREINBARUNGEN, ZAHLUNGSFRISTEN } from './ausschreibungsdaten';
 
@@ -82,6 +83,9 @@ export const lv: ObjektModell = {
     { name: 'vb_nachweise', titel: 'Nachweise', art: 'auswahl', optionen: NACHWEISE, eigeneWerte: true, erbt: true, gruppe: 'Vertragsbedingungen' },
     { name: 'vb_nachunternehmer', titel: 'Nachunternehmer', art: 'auswahl', optionen: NACHUNTERNEHMER, eigeneWerte: true, erbt: true, gruppe: 'Vertragsbedingungen' },
     { name: 'vb_energie', titel: 'Energie- / Medienkosten', art: 'auswahl', optionen: ENERGIE, eigeneWerte: true, erbt: true, gruppe: 'Vertragsbedingungen' },
+    // Nachträge (wie bisher je Projekt umschaltbar): einfach (Stand und Betrag) oder mit Prüfablauf (Akte, drei Beträge, Fristen,
+    // Nachtragsempfehlung) – leer überall: ab der Auftragssumme, die das Büro für den Prüfablauf festlegt (module/ava/nachtragsablauf.ts)
+    { name: 'nachtrag_ablauf', titel: 'Nachträge', art: 'auswahl', optionen: NACHTRAGSABLAEUFE, erbt: true, gruppe: 'Vertragsbedingungen' },
     { name: 'bauabzug', titel: 'Bauabzugsteuer einbehalten (§ 48 EStG)', art: 'ja_nein', kartenBreite: 3, gruppe: 'Vertragsbedingungen' },
     { name: 'freistellung_bis', titel: 'Freistellungsbescheinigung gültig bis', art: 'datum', kartenBreite: 3, gruppe: 'Vertragsbedingungen' },
     // Ausführung
@@ -109,6 +113,7 @@ export const POSITIONSARTEN = [
 
 export const lvPosition: ObjektModell = {
   name: 'lv_position', titel: 'Position', titelMehrzahl: 'Positionen', anzeigeFeld: 'kurztext', ersatzName: ['oz'], sortierFeld: 'oz',
+  artTitel: { feld: 'art', titel: { titel: 'Gliederungspunkt', hinweis: 'Hinweistext', vorbemerkung: 'Vorbemerkung' } },
   projektFeld: 'projekt', rechte,
   felder: [
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
@@ -258,7 +263,7 @@ export const NACHTRAGSGRUENDE = [
 ];
 export const NACHTRAGSSTAENDE = [
   { wert: 'angemeldet', titel: 'angemeldet' }, { wert: 'angeboten', titel: 'Angebot liegt vor' }, { wert: 'geprueft', titel: 'geprüft' },
-  { wert: 'beauftragt', titel: 'beauftragt' }, { wert: 'abgelehnt', titel: 'abgelehnt' },
+  { wert: 'strittig', titel: 'strittig – angeordnet (§ 650b BGB)' }, { wert: 'beauftragt', titel: 'beauftragt' }, { wert: 'abgelehnt', titel: 'abgelehnt' },
 ];
 /** Nachtrag zu einem vergebenen LV (wie im bisherigen Bauportal: ein eigener Gliederungspunkt, die Positionen darunter). */
 export const nachtrag: ObjektModell = {
@@ -276,6 +281,18 @@ export const nachtrag: ObjektModell = {
     { name: 'beauftragt_am', spalte: true, titel: 'beauftragt am', art: 'datum', gruppe: 'Termine' },
     { name: 'betrag', spalte: true, titel: 'Betrag netto in € (ohne Positionen)', art: 'zahl', gruppe: 'Betrag' },   // nur ohne Positionen (Pauschale)
     { name: 'begruendung', titel: 'Begründung', art: 'langtext', gruppe: 'Notiz' },
+    // Prüfablauf (wie bisher die Akte eines Nachtrags): Anlass, Ankündigung, drei Beträge, Prüfvermerk, Bauzeit, Fristen mit Erinnerung
+    { name: 'anlass', titel: 'Anlass (Anordnung, Vorgang, Besprechung …)', art: 'text', gruppe: 'Prüfablauf' },
+    { name: 'vor_ausfuehrung', titel: 'vor der Ausführung angekündigt (§ 2 Abs. 6 VOB/B)', art: 'ja_nein', kartenBreite: 6, gruppe: 'Prüfablauf' },
+    { name: 'angeboten_betrag', spalte: true, titel: 'angeboten (Firma) netto €', art: 'zahl', kartenBreite: 2, gruppe: 'Prüfablauf' },
+    { name: 'geprueft_betrag', spalte: true, titel: 'geprüft (Bauleitung) netto €', art: 'zahl', kartenBreite: 2, gruppe: 'Prüfablauf' },
+    { name: 'beauftragt_betrag', spalte: true, titel: 'beauftragt netto € (leer: aus den Positionen)', art: 'zahl', kartenBreite: 2, gruppe: 'Prüfablauf' },
+    { name: 'pruefvermerk', titel: 'Prüfvermerk', art: 'langtext', gruppe: 'Prüfablauf' },
+    { name: 'bauzeit', titel: 'Auswirkung auf die Bauzeit in Arbeitstagen', art: 'zahl', kartenBreite: 3, gruppe: 'Prüfablauf' },
+    { name: 'frist_angebot', spalte: true, titel: 'Frist Nachtragsangebot der Firma', art: 'datum', kartenBreite: 2, gruppe: 'Fristen' },
+    { name: 'frist_pruefung', spalte: true, titel: 'Frist Prüfung', art: 'datum', kartenBreite: 2, gruppe: 'Fristen' },
+    { name: 'frist_bauherr', spalte: true, titel: 'Frist Entscheidung Bauherr:in', art: 'datum', kartenBreite: 2, gruppe: 'Fristen' },
+    { name: 'erinnern', titel: 'Erinnert wird', art: 'verweis', ziel: 'benutzer', verborgen: true },
   ],
 };
 
@@ -442,6 +459,7 @@ export const ava: Beipackzettel = {
     { objekt: 'projekt', felder: vorgabeFelder(lv, 'Ausschreibung (alle LVs)'), eingeklappt: ['Ausschreibung (alle LVs)'], erben: { praefix: '', ebenen: [{ objekt: 'buero', titel: 'vom Büro' }] } },
     { objekt: 'buero', felder: [...vorgabeFelder(lv, 'Vorgaben für Ausschreibungen'),
       // Grundlagen der Angebotsbesprechung als Vorgabe des Büros (wie bisher „als Vorgabe des Büros merken“) – leer: ab Werk
+      { name: 'nachtrag_grenze', titel: 'Nachträge mit Prüfablauf ab Auftragssumme netto in € (leer: nie automatisch)', art: 'zahl', gruppe: 'Vorgaben für Ausschreibungen' },
       ...GRUNDLAGEN.map(([n, t]): ObjektModell['felder'][number] => ({ name: `bv_${n}`, titel: t, art: 'text', gruppe: 'Vorgaben für Angebotsbesprechungen' }))],
       eingeklappt: ['Vorgaben für Ausschreibungen', 'Vorgaben für Angebotsbesprechungen'] },
   ],
@@ -524,6 +542,38 @@ export const ava: Beipackzettel = {
       { id: 'positionen', art: 'lv', objekt: 'lv_position', ueber: 'lv', ohne: 'nachtrag', titel: 'Leistungen', bilder: { objekt: 'dokument', bezug: 'bezug' } },
       { id: 'unterschrift', art: 'unterschriften', parteien: ['Bieter:in (Firma, Stempel, Unterschrift)'] },
       { id: 'tueren', art: 'berechnet', quelle: 'ava.tueranlage', titel: 'Anlage: Fenster- & Türliste' },   // nur, wenn Positionen aus einer Türliste stammen
+    ],
+  }, {
+    // Preisspiegel (wie bisher unter „Drucken ▾“): die EP aller Bieter:innen nebeneinander, unten Summe, nach Nachlass, Rang
+    id: 'ava.preisspiegel', titel: 'Preisspiegel', objekt: 'lv',
+    dateiname: 'Preisspiegel {nummer} {name}', fuss: '{buero} · Preisspiegel {nummer} {name}', rolle: 'lv',
+    bloecke: [
+      { id: 'kopf', art: 'briefkopf' },
+      { id: 'titel', art: 'titel', text: 'Preisspiegel', unter: '{nummer} {name}' },
+      { id: 'preise', art: 'berechnet', quelle: 'ava.preisspiegel', titel: 'Einheitspreise der Bieter:innen (◆ günstigster)' },
+    ],
+  }, {
+    // Massenermittlung des ganzen LV (wie bisher): alle Aufmaßzeilen je Position mit Rechenweg und Summe
+    id: 'ava.massenermittlung', titel: 'Massenermittlung', objekt: 'lv',
+    dateiname: 'Massenermittlung {nummer} {name}', fuss: '{buero} · Massenermittlung {nummer} {name}', rolle: 'lv',
+    bloecke: [
+      { id: 'kopf', art: 'briefkopf' },
+      { id: 'titel', art: 'titel', text: 'Massenermittlung', unter: '{nummer} {name}' },
+      { id: 'massen', art: 'berechnet', quelle: 'ava.massenermittlung', titel: 'Aufmaß' },
+    ],
+  }, {
+    // Nachtragsempfehlung für die Bauherr:in (wie bisher beim Prüfablauf): Anlass, Grundlage, Beträge, Prüfvermerk, Leistungen, Entscheidung
+    id: 'ava.nachtragsempfehlung', titel: 'Nachtragsempfehlung', objekt: 'nachtrag',
+    dateiname: 'Nachtragsempfehlung {nummer} {name}', fuss: '{buero} · Nachtragsempfehlung {nummer}', rolle: 'lv',
+    bloecke: [
+      { id: 'kopf', art: 'briefkopf' },
+      { id: 'titel', art: 'titel', text: 'Nachtragsempfehlung', unter: '{nummer} {name}' },
+      { id: 'angaben', art: 'felder', titel: 'Nachtrag', felder: ['lv', 'grund', 'anlass', 'angemeldet', 'vor_ausfuehrung', 'angebot_vom', 'bauzeit'] },
+      { id: 'betraege', art: 'felder', titel: 'Beträge netto', felder: ['angeboten_betrag', 'geprueft_betrag'] },
+      { id: 'vermerk', art: 'text', feld: 'pruefvermerk', titel: 'Prüfvermerk' },
+      { id: 'positionen', art: 'berechnet', quelle: 'ava.nachtragspositionen', titel: 'Leistungen' },
+      { id: 'empfehlung', art: 'absatz', text: 'Nach unserer Prüfung empfehlen wir, den Nachtrag in der geprüften Höhe zu beauftragen.' },
+      { id: 'unterschrift', art: 'unterschriften', parteien: ['Geprüft (Bauleitung)', 'Entscheidung (Bauherr:in)'] },
     ],
   }, {
     id: 'ava.bauvertrag', titel: 'Bauvertrag', objekt: 'bauvertrag',

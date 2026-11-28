@@ -27,6 +27,16 @@ const heute = () => new Date().toLocaleDateString('sv');
 export const [psAngebot, setPsAngebot] = createSignal<string | null>(null);
 const nurLesen = (id: string, aus = false) => lvSpalteLesen(id, aus);
 
+/** Vergabe aufheben (Preisspiegel und Aufträge): das LV steht wieder in der Ausschreibung, die Angebote sind wieder änderbar –
+ *  nicht, solange Rechnungen am Auftrag hängen. */
+export function vergabeAufheben(lv: Zeile): void {
+  const a = angeboteVon(lv.id).find((x) => x.werte.beauftragt === true); if (!a) return;
+  const n = lebende('rechnung').filter((r) => r.werte.lv === lv.id).length;
+  if (n) { hinweis(`Zu diesem Auftrag gibt es schon ${n} ${n === 1 ? 'Rechnung' : 'Rechnungen'} – erst dort löschen, dann die Vergabe aufheben.`, { art: 'fehler' }); return; }
+  ausfuehrenMehrere([{ objekt: 'angebot', art: 'aendern', objektId: a.id, werte: { beauftragt: false, auftragsdatum: null } }, { objekt: 'lv', art: 'aendern', objektId: lv.id, werte: { status: 'versendet' } }], `Vergabe an ${name(a.werte.bieter)} aufheben`);
+  hinweis(`Die Beauftragung von ${name(a.werte.bieter)} ist aufgehoben – das LV steht wieder in der Ausschreibung, die Angebote sind wieder änderbar.`);
+}
+
 export function Preisspiegel(m: Mitte): JSX.Element {
   const lv = () => lvVon(m);
   const vergeben = () => ['vergeben', 'abgerechnet'].includes(String(lv()?.werte.status ?? ''));
@@ -83,13 +93,7 @@ export function Preisspiegel(m: Mitte): JSX.Element {
   // ---------- Vergabe ----------
   const [vergabe, setVergabe] = createSignal<Zeile | null>(null);
   const [bieterOffen, setBieterOffen] = createSignal(false);
-  const rechnungen = () => (lv() ? lebende('rechnung').filter((r) => r.werte.lv === lv()!.id).length : 0);
-  const aufheben = () => {
-    const a = ang().find((x) => x.werte.beauftragt === true); if (!a || !lv()) return;
-    if (rechnungen()) { hinweis(`Zu diesem Auftrag gibt es schon ${rechnungen()} ${rechnungen() === 1 ? 'Rechnung' : 'Rechnungen'} – erst dort löschen, dann die Vergabe aufheben.`, { art: 'fehler' }); return; }
-    ausfuehrenMehrere([{ objekt: 'angebot', art: 'aendern', objektId: a.id, werte: { beauftragt: false, auftragsdatum: null } }, { objekt: 'lv', art: 'aendern', objektId: lv()!.id, werte: { status: 'versendet' } }], `Vergabe an ${name(a.werte.bieter)} aufheben`);
-    hinweis(`Die Beauftragung von ${name(a.werte.bieter)} ist aufgehoben – das LV steht wieder in der Ausschreibung, die Angebote sind wieder änderbar.`);
-  };
+  const aufheben = () => { if (lv()) vergabeAufheben(lv()!); };
   // Nicht vergeben (wie bisher mit Grund und Tag) – noch einmal: zurücknehmen, das LV steht wieder in der Vergabe
   const nichtVergeben = (grund: string) => { if (lv()) ausfuehren({ objekt: 'lv', art: 'aendern', objektId: lv()!.id, werte: { status: 'aufgehoben', nicht_vergeben_grund: grund, nicht_vergeben_am: heute() } }, 'Nicht vergeben'); hinweis('Das LV wird nicht vergeben – es zählt nicht mehr für Budget, Prognose und To-dos. Die Angebote bleiben erhalten.'); };
   const nichtVergebenZurueck = () => { if (lv()) ausfuehren({ objekt: 'lv', art: 'aendern', objektId: lv()!.id, werte: { status: ang().length ? 'angebote' : 'versendet', nicht_vergeben_grund: '', nicht_vergeben_am: '' } }, '„Nicht vergeben“ zurücknehmen'); hinweis('„Nicht vergeben“ zurückgenommen.'); };

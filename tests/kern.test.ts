@@ -1255,6 +1255,11 @@ test('GAEB DA XML: schreiben und wieder lesen (X83 ohne, X84 mit Preisen)', asyn
   assert.equal(lv.posten[1]!.langtext, 'Dispersionsfarbe, zweimal\nWeiß & matt', 'Langtext mit Absätzen und Sonderzeichen');
   const x84 = g.gaebLesen(g.gaebSchreiben({ projekt: 'Haus A', name: 'Malerarbeiten', nummer: '034' }, posten, '84', (oz) => ({ '01.0010': 7.5, '02.0010': 280 } as Record<string, number>)[oz] ?? null));
   assert.deepEqual(x84.posten.filter((x) => x.ep != null).map((x) => [x.oz, x.ep]), [['01.0010', 7.5], ['02.0010', 280]], 'X84: Einheitspreise');
+  // X86 Auftrags-LV: Preise des Auftrags, Nachträge dabei
+  const P = (id: string, oz: string, w: Werte = {}) => ({ id, werte: { oz, art: 'normal', kurztext: id, menge: 1, einheit: 'St', ...w } as Werte });
+  const x86 = g.lvAlsX86({ nummer: '034', name: 'Maler' }, [P('t', '01', { art: 'titel' }), P('a', '01.0010'), P('n', 'N1.0010', { nachtrag: 'nt1' })], 'Haus A', (q) => ({ a: 7.5, n: 50 } as Record<string, number>)[q.id] ?? null);
+  assert.equal(x86.name, '034 Maler.X86');
+  assert.deepEqual(g.gaebLesen(x86.xml).posten.filter((x) => x.ep != null).map((x) => [x.oz, x.ep]), [['01.0010', 7.5], ['N1.0010', 50]], 'X86: Auftragspreise mit Nachtrag');
   assert.throws(() => g.gaebLesen('<foo/>'), /GAEB/);
   // Bieterangaben (V9): Antworten in den Bieter-Ergänzungen – „Angeboten“ gehört zur Frage davor
   const mit = g.gaebSchreiben({ projekt: 'A', name: 'M', nummer: '1' }, [{ oz: '01', art: 'titel', kurztext: 'T', langtext: '', menge: null, einheit: '', ep: null }, { oz: '01.0010', art: 'normal', kurztext: 'W', langtext: 'Farbe [[Bieter: Fabrikat]]\nTyp [[Bieter: Typ | Caparol X]]', menge: 1, einheit: 'm2', ep: null }], '84', () => 5);
@@ -1673,6 +1678,59 @@ test('LV als Baum: Ebenen aus der OZ, Nummerieren, neue OZ', async () => {
   assert.equal(neueOz(z, { nach: 't3', titel: false }), '02.0005');       // erste in Titel 02, vor 0010
   assert.equal(neueOz(z, { nach: 't3', titel: true }), '03');             // Titel hinter Titel 02
   assert.equal(titelSumme(z, 't1', (id) => ({ p1: 10, p2: 5, p3: 2.5, p4: 99 } as Record<string, number>)[id] ?? null), 17.5);
+});
+
+test('LV: Zahlen eines Gliederungspunkts (wie bisher „Details“ am Titel)', async () => {
+  const { gliederungZahlen } = await import('../src/module/ava/gliederung');
+  const P = (id: string, oz: string, w: Record<string, unknown> = {}) => ({ id, werte: { oz, art: 'normal', ...w } as Werte });
+  const alle = [P('t1', '01', { art: 'titel' }), P('p1', '01.0010', { menge: 10, ep: 5, kostengruppe: 'kg1' }), P('p2', '01.0020', { menge: 0, ep: 3, kostengruppe: 'kg1' }),
+    P('p3', '01.0030', { menge: 2, art: 'bedarf', ep: 100 }), P('h1', '01.0040', { art: 'hinweis' }), P('p4', '01.0050', { menge: 4, kostengruppe: 'kg2' }),
+    P('t2', '02', { art: 'titel' }), P('p5', '02.0010', { menge: 1, ep: 150 })];
+  const ep = (q: { werte: Record<string, unknown> }) => (q.werte.ep == null ? null : Number(q.werte.ep));
+  const g = gliederungZahlen('t1', alle, ep, new Map([['p1', 4]]));
+  assert.equal(g.summe, 50);                  // Bedarfsposition ohne Gesamtpreis zählt nicht, Hinweistext ist keine Position
+  assert.equal(g.lvSumme, 200);
+  assert.equal(g.positionen, 4);
+  assert.deepEqual(g.teuerste, [{ id: 'p1', gp: 50 }]);
+  assert.equal(g.aufgemessen, 20);            // 4 × 5
+  assert.deepEqual(g.kostengruppen, [['kg1', 2], ['kg2', 1]]);
+  assert.equal(g.ohneMenge, 1);               // p2
+  assert.equal(g.ohnePreis, 1);               // p4
+});
+
+test('Nachträge: einfach oder mit Prüfablauf, Fristen mit Erinnerung, Abschlag bei Anordnung', async () => {
+  const n = await import('../src/module/ava/nachtragsablauf');
+  assert.equal(n.mitPruefablauf('pruefung', null, 0), true);
+  assert.equal(n.mitPruefablauf('einfach', 1000, 50000), false);
+  assert.equal(n.mitPruefablauf('', 20000, 19999), false);
+  assert.equal(n.mitPruefablauf(null, 20000, 20000), true);     // ab der Grenze des Büros
+  assert.equal(n.mitPruefablauf(null, null, 1e9), false);
+  const e = { nummer: 'N2', name: 'Spachteln', stand: 'angemeldet', frist_angebot: '2026-12-05', frist_bauherr: '2026-12-20', erinnern: 'u1' } as Werte;
+  const r = n.nachtragsErinnerung(e, 'frist_angebot', 'M-001 Haus', '034 Maler');
+  assert.equal(r?.faellig, '2026-12-05');
+  assert.match(r!.betreff, /Nachtragsangebot der Firma „N2 Spachteln“/);
+  assert.equal(n.nachtragsErinnerung(e, 'frist_pruefung', '', ''), null);                              // keine Frist
+  assert.equal(n.nachtragsErinnerung({ ...e, stand: 'angeboten' }, 'frist_angebot', '', ''), null);    // Stufe erreicht
+  assert.ok(n.nachtragsErinnerung({ ...e, stand: 'angeboten' }, 'frist_bauherr', '', ''));
+  assert.equal(n.nachtragsErinnerung({ ...e, erinnern: null }, 'frist_angebot', '', ''), null);        // niemand zu erinnern
+  assert.equal(n.strittigerAbschlag(1250), 1000);
+});
+
+test('Ausdrucke des LV: Preisspiegel, Massenermittlung, Leistungen eines Nachtrags', async () => {
+  const d = await import('../src/module/ava/lvdruck');
+  const P = (id: string, oz: string, w: Werte = {}) => ({ id, werte: { oz, art: 'normal', kurztext: id, menge: 10, einheit: 'm', ...w } as Werte });
+  const pos = [P('t', '01', { art: 'titel' }), P('a', '01.0010'), P('b', '01.0020'), P('n', 'N1.0010', { nachtrag: 'nt', ep: 5, menge: 4 })];
+  const ang = [{ id: 'A', werte: { bieter: 'k1' } as Werte }, { id: 'B', werte: { bieter: 'k2', nachlass: 10 } as Werte }];
+  const pr = [['A', 'a', 2], ['A', 'b', 3], ['B', 'a', 1], ['B', 'b', 4]].map(([an, q, ep], i) => ({ id: `p${i}`, werte: { angebot: an, position: q, ep } as Werte }));
+  const t = d.preisspiegelTabelle(pos, ang, pr, (k) => ({ k1: 'Abel', k2: 'Bau' } as Record<string, string>)[k]!)[0]!;
+  assert.deepEqual(t.spalten.slice(4).map((x) => x.titel), ['EP Abel', 'EP Bau']);
+  assert.deepEqual(t.zeilen.find((z) => z.zellen[0] === '01.0010')!.zellen.slice(4), ['2,00', '◆ 1,00']);   // der günstigste markiert
+  assert.ok(!t.zeilen.some((z) => z.zellen[0] === 'N1.0010'), 'Nachträge nicht im Preisspiegel');
+  assert.deepEqual(t.zeilen.find((z) => z.zellen[3] === 'Rang')!.zellen.slice(4), ['2', '1']);              // beide 50 €, Bau nach 10 % Nachlass 45 €
+  const m = d.massenTabelle(pos, [{ id: 'z1', werte: { position: 'a', datum: '2026-11-02', ort: 'EG', rechenweg: '2*3' } }, { id: 'z2', werte: { position: 'a', datum: '2026-11-03', ort: 'OG', rechenweg: '+ 4' } }])[0]!;
+  assert.deepEqual(m.zeilen.filter((z) => z.art === 'summe').map((z) => z.zellen[4]), ['10']);
+  const n = d.nachtragsTabelle(pos.filter((q) => q.werte.nachtrag === 'nt'))[0]!;
+  assert.deepEqual(n.zeilen.map((z) => z.zellen[5]), ['20,00', '20,00']);
 });
 
 test('LV: Zeilen an eine andere Stelle ziehen', async () => {
@@ -2546,6 +2604,29 @@ test('Bautagebuch: Erinnerung zur Frist wartet im Postausgang und folgt dem Eint
     const zwei = randomUUID();
     await tun(db, l.mit, { objekt: 'bericht_eintrag', art: 'anlegen', objektId: zwei, werte: { projekt: p, bericht: b, art: 'weisung', text: 'Gerüst umbauen', frist: '2026-12-04' } });
     assert.deepEqual((await db.query("select an from o_nachricht where quelle = $1 and stand = 'wartet' order by an", [`bericht_eintrag|${zwei}`])).rows.map((z) => z.an), ['bau@buero.de', 'mit@buero.de']);
+  } finally { await weg(); }
+});
+
+test('Nachtrag mit Prüfablauf: Fristen warten als Erinnerung und fallen mit der Stufe weg', async () => {
+  const { db, weg } = await frischeDb();
+  try {
+    const l = await leute(db);
+    await tun(db, SYSTEM, { objekt: 'benutzer', art: 'aendern', objektId: l.leitung.id, werte: { email: 'leitung@buero.de' } });
+    const p = randomUUID(), lv = randomUUID(), nt = randomUUID();
+    await tun(db, l.leitung, { objekt: 'projekt', art: 'anlegen', objektId: p, werte: { nummer: 'P-8', name: 'Schule' } });
+    await tun(db, l.leitung, { objekt: 'lv', art: 'anlegen', objektId: lv, werte: { projekt: p, nummer: '034', name: 'Maler' } });
+    await tun(db, l.leitung, { objekt: 'nachtrag', art: 'anlegen', objektId: nt, werte: { projekt: p, lv, nummer: 'N1', name: 'Spachteln', stand: 'angemeldet', frist_angebot: '2026-12-05', frist_bauherr: '2026-12-20' } });
+    const n = async (f: string) => (await db.query("select an, faellig, stand, betreff, text from o_nachricht where quelle = $1", [`nachtrag|${nt}|${f}`])).rows;
+    let a = await n('frist_angebot');
+    assert.equal(a.length, 1); assert.equal(a[0].an, 'leitung@buero.de'); assert.equal(a[0].faellig, '2026-12-05'); assert.equal(a[0].stand, 'wartet');
+    assert.match(a[0].text, /P-8 Schule – 034 Maler – Nachtrag N1 Spachteln/);
+    assert.equal((await n('frist_bauherr')).length, 1);
+    assert.equal((await n('frist_pruefung')).length, 0, 'ohne Frist keine Erinnerung');
+    await tun(db, l.leitung, { objekt: 'nachtrag', art: 'aendern', objektId: nt, werte: { stand: 'angeboten' } });
+    a = await n('frist_angebot'); assert.equal(a[0].stand, 'verworfen', 'Angebot liegt vor: Frist erledigt');
+    assert.equal((await n('frist_bauherr'))[0].stand, 'wartet');
+    await tun(db, l.leitung, { objekt: 'nachtrag', art: 'loeschen', objektId: nt });
+    assert.equal((await n('frist_bauherr'))[0].stand, 'verworfen', 'gelöscht: verworfen');
   } finally { await weg(); }
 });
 

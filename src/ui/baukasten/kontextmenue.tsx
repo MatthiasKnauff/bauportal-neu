@@ -8,6 +8,7 @@ export interface Menuepunkt {
   unter?: Menuepunkt[];      // Untermenü (▸): ersetzt das Menü an derselben Stelle – so bleibt jedes bei höchstens 9 Punkten
   zeichen?: string;          // kleines Zeichen davor (z. B. im Hilfemenü wie bisher 📖 ✨ 💬)
   hinweis?: string;          // leiser Zusatz hinter dem Titel (z. B. „neu für dich“)
+  kuerzel?: string;          // Tastenkürzel rechts (wie bisher: Doppelklick, Strg+C, Entf …) – nur Anzeige, die Taste gilt im Bereich selbst
 }
 const [menue, setMenue] = createSignal<{ x: number; y: number; punkte: Menuepunkt[] } | null>(null);
 
@@ -41,7 +42,7 @@ export function Kontextmenue() {
         <For each={m().punkte}>{(p) => (
           <button role="menuitem" classList={{ gefahr: p.gefahr, an: p.an }} aria-haspopup={p.unter ? 'menu' : undefined} disabled={p.gesperrt}
             onClick={() => { if (p.unter) { oeffnen(m().x, m().y, p.unter); return; } zu(); p.tun?.(); }}>
-            <Show when={p.zeichen}><span class="km-zeichen" aria-hidden="true">{p.zeichen}</span></Show>{p.an ? '✓ ' : ''}{p.titel}{p.unter ? ' ▸' : ''}<Show when={p.hinweis}> <small class="km-hinweis">{p.hinweis}</small></Show></button>
+            <Show when={p.zeichen}><span class="km-zeichen" aria-hidden="true">{p.zeichen}</span></Show>{p.an ? '✓ ' : ''}{p.titel}{p.unter ? ' ▸' : ''}<Show when={p.hinweis}> <small class="km-hinweis">{p.hinweis}</small></Show><Show when={p.kuerzel}><small class="km-kuerzel">{p.kuerzel}</small></Show></button>
         )}</For>
       </div>
     )}</Show>
