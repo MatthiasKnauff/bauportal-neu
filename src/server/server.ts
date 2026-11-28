@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { KONTO_FELDER } from '../module/verwaltung/beipackzettel';
 import { logoRouten } from './logo';
 import { meldungRouten, meldungsregelnAnmelden } from './meldung';
+import { liveRouten } from './live';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import cookie from '@fastify/cookie';
 import statisch from '@fastify/static';
@@ -241,6 +242,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   netzRouten(app, { db, nurAngemeldet });
   logoRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   meldungRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
+  liveRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   avaRouten(app, { db, register, nurAngemeldet });
   assistentRouten(app, { db, register, nurAngemeldet });
   druckRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });

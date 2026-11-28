@@ -46,7 +46,8 @@ export async function ruf<T>(pfad: string, body?: unknown): Promise<T> {
   finally { clearTimeout(uhr); if (lange) setWartetLange((n) => n - 1); }
 }
 
-async function rufOhneUhr<T>(pfad: string, body?: unknown): Promise<T> {
+/** Wie ruf, aber ohne Warte-Hinweis – für das regelmäßige Abfragen im Hintergrund (z. B. Live-Hilfe), das nie „wartet“. */
+export async function rufOhneUhr<T>(pfad: string, body?: unknown): Promise<T> {
   let r: Response;
   try {
     // Dateien gehen als Ganzes, alles andere als JSON

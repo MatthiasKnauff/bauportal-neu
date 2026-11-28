@@ -6,9 +6,10 @@ import { ERSATZ, desktopGewaehlt, desktopWaehlen, handy, handyPlus, handyleisteP
 import { Projektwahl } from './projektwahl';
 import { For, Match, Show, Switch, createEffect, createMemo, createSignal, onCleanup, onMount, untrack } from 'solid-js';
 import { createStore } from 'solid-js/store';
-import { MERKER, Netzfehler, Serverfehler, darf, ich, istAdmin, merkeZustand, modell, ruf, setZustand, wartetLange, zustand, type Zustand } from './unterbau/api';
+import { MERKER, Netzfehler, Serverfehler, darf, darfBereich, ich, istAdmin, merkeZustand, modell, ruf, setZustand, wartetLange, zustand, type Zustand } from './unterbau/api';
 import { abgelaufen, geraetLeeren, lage, letzteSchritte, rueckgaengig, rueckgaengigBis, sicht, starte, verlauf, wartendAnzahl, wiederholen } from './unterbau/abgleich';
 import { MeldenFenster, meineFragen } from './melden';
+import { LiveHelfen, LiveTeilen, liveOffen, teiltGerade } from './live';
 import { WasIstNeu, neuFuerMich } from './wasistneu';
 import { Scheinwerfer, type Schritt } from './baukasten/scheinwerfer';
 import { Verlauf } from './baukasten/verlauf';
@@ -221,7 +222,13 @@ function Portal() {
   // Was ist neu (wie bisher): nach dem Anmelden einmal von selbst, wenn es für dich Neues gibt – sonst über „?“ und das Benutzermenü
   const [wasNeu, setWasNeu] = createSignal(false);
   // „?“ wie bisher als Menü: Hilfe zu dieser App · Was ist neu · Frage stellen · Erkenntnis fürs Wiki · Fehler melden
-  const [melden, setMelden] = createSignal<'fehler' | 'frage' | null>(null);
+  const [melden, setMelden] = createSignal<'fehler' | 'frage' | 'live' | null>(null);
+  // Live-Hilfe (wie bisher): Helfende (Bereich „System“) sehen am „?“, wer gerade wartet – nur für sie wird nachgesehen
+  const [helfen, setHelfen] = createSignal(false);
+  const [wartende, setWartende] = createSignal(0);
+  const helfer = () => darfBereich('system');
+  onMount(() => { const sehen = () => { if (helfer() && document.visibilityState === 'visible') void liveOffen().then((l) => setWartende(l.filter((x) => !x.helfer).length), () => undefined); };
+    sehen(); const uhr = setInterval(sehen, 20_000); onCleanup(() => clearInterval(uhr)); });
   const [antworten, setAntworten] = createSignal(0);
   const antwortenZaehlen = () => { void meineFragen().then((l) => setAntworten(l.filter((f) => f.antwort && !f.gelesen).length)).catch(() => undefined); };
   onMount(antwortenZaehlen);
@@ -230,7 +237,9 @@ function Portal() {
     { zeichen: '✨', titel: 'Was ist neu', hinweis: neuAnzahl() ? `${neuAnzahl()} neu für dich` : undefined, tun: () => setWasNeu(true) },
     { zeichen: '💬', titel: 'Frage stellen', hinweis: antworten() ? `${antworten()} ${antworten() === 1 ? 'Antwort' : 'Antworten'}` : 'Nachricht mit Foto ans Büro', tun: () => setMelden('frage') },
     { zeichen: '💡', titel: 'Erkenntnis fürs Wiki', hinweis: 'kommt mit der Wiki-App', gesperrt: true },
+    { zeichen: '🖥️', titel: 'Live-Hilfe', hinweis: teiltGerade() ? 'du teilst gerade' : 'Bildschirm teilen – das Büro schaut mit', gesperrt: teiltGerade(), tun: () => setMelden('live') },
     { zeichen: '🐞', titel: 'Fehler melden', hinweis: 'kurz beschreiben, gern mit Bildschirmfoto', tun: () => setMelden('fehler') },
+    ...(helfer() ? [{ zeichen: '🛟', titel: 'Live-Hilfe geben', hinweis: wartende() ? `${wartende()} ${wartende() === 1 ? 'wartet' : 'warten'}` : 'gerade wartet niemand', tun: () => setHelfen(true) }] : []),
   ];
   const [rundgang, setRundgang] = createSignal<Schritt[] | null>(null);
   const [aeltere, setAeltere] = createSignal<string | null>(null);   // Rückgängig ▾ → „Ältere Stände …“ der Objektart der Ansicht
@@ -316,7 +325,7 @@ function Portal() {
       <Kopfleiste marke="Bauportal" aktuell={modul()?.modul.name} onStart={() => { setModulId(''); setAnsichtId(''); }}
         status={{ text: status(), art: lage() === 'getrennt' ? 'getrennt' : wartendAnzahl() > 0 ? 'wartet' : 'gut' }}
         projekt={<Show when={projekte().length || darf('projekt', 'schreiben')}><Projektwahl kartenZusatz={kartenZusatz('projekt')} /></Show>}
-        onSuche={() => setSuche(true)} hilfe={hilfeMenue} hilfeNeu={neuAnzahl() + antworten()}
+        onSuche={() => setSuche(true)} hilfe={hilfeMenue} hilfeNeu={neuAnzahl() + antworten() + wartende()}
         apps={module().map((m) => ({ id: m.modul.id, titel: m.modul.name, zeichen: m.modul.zeichen }))} projektName={projektId() && sicht.projekt?.[projektId()!] ? String(sicht.projekt[projektId()!]!.werte.name ?? '') : ''} onApp={(id) => oeffne(id)}
         benutzer={ich().name} menueFuss={`${String(sicht.rolle?.[ich().rolle]?.werte.titel ?? '')} · Version ${z().version}`}
         benutzerMenue={[{ titel: 'Mein Konto · Kennwort …', tun: () => oeffne('verwaltung', 'konto') }, { titel: 'Darstellung …', tun: () => oeffne('verwaltung', 'darstellung') }, { titel: 'Abmelden', tun: abmelden }]} />
@@ -354,6 +363,8 @@ function Portal() {
           : <button classList={{ an: k === 'start' ? !modulId() : modulId() === k }} onClick={() => (k === 'suche' ? setSuche(true) : oeffne(k === 'start' ? '' : k))}><Symbol name={k} />{platzTitel(k)}</button>)}</For>
       </nav>
       <Show when={suche()}><Suche onTreffer={springe} onZu={() => setSuche(false)} seiten={seiten()} onSeite={zurSeite} /></Show>
+      <LiveTeilen />
+      <Show when={helfen()}><LiveHelfen onZu={() => { setHelfen(false); setWartende(0); }} /></Show>
       <Show when={melden()}>{(art) => <MeldenFenster art={art()} app={modul()?.modul.name ?? ''} version={z().version}
         projekt={projektId() && sicht.projekt?.[projektId()!] ? [sicht.projekt[projektId()!]!.werte.nummer, sicht.projekt[projektId()!]!.werte.name].filter(Boolean).join(' ') : ''}
         onZu={() => { setMelden(null); antwortenZaehlen(); }} onGelesen={antwortenZaehlen} />}</Show>

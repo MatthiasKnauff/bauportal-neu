@@ -197,7 +197,7 @@ export const nachricht: ObjektModell = {
 
 // Fehler melden und Frage stellen (wie bisher am „?“): jede:r darf melden – angelegt vom Server (/api/meldung), lesen und
 // antworten nur, wer den Bereich „System“ sieht. Das Bildschirmfoto liegt verkleinert in kern_meldung_bild, nicht hier.
-export const MELDUNG_STAENDE = [{ wert: 'neu', titel: 'neu' }, { wert: 'in_arbeit', titel: 'in Arbeit' }, { wert: 'beantwortet', titel: 'beantwortet' }, { wert: 'erledigt', titel: 'erledigt' }];
+export const MELDUNG_STAENDE = [{ wert: 'neu', titel: 'neu' }, { wert: 'in_arbeit', titel: 'in Arbeit' }, { wert: 'beantwortet', titel: 'beantwortet' }, { wert: 'erledigt', titel: 'erledigt' }, { wert: 'beendet', titel: 'beendet (Live-Hilfe)' }];
 export const meldung: ObjektModell = {
   name: 'meldung',
   titel: 'Meldung',
@@ -206,11 +206,13 @@ export const meldung: ObjektModell = {
   sortierFeld: 'zeit',
   rechte: { lesen: [], schreiben: [], loeschen: [] },
   felder: [
-    { name: 'art', titel: 'Art', art: 'auswahl', inListe: true, breite: 110, kartenBreite: 2, gruppe: 'Meldung', optionen: [{ wert: 'fehler', titel: 'Fehler' }, { wert: 'frage', titel: 'Frage' }] },
+    { name: 'art', titel: 'Art', art: 'auswahl', inListe: true, breite: 110, kartenBreite: 2, gruppe: 'Meldung', optionen: [{ wert: 'fehler', titel: 'Fehler' }, { wert: 'frage', titel: 'Frage' }, { wert: 'live', titel: 'Live-Hilfe' }] },
     { name: 'kurz', titel: 'Kurz', art: 'text', inListe: true, breite: 320, gruppe: 'Meldung' },
     { name: 'text', titel: 'Beschreibung', art: 'langtext', gruppe: 'Meldung' },
     { name: 'stand', titel: 'Stand', art: 'auswahl', optionen: MELDUNG_STAENDE, inListe: true, breite: 120, kartenBreite: 2, gruppe: 'Meldung' },
     { name: 'antwort', titel: 'Antwort (sieht, wer gefragt hat)', art: 'langtext', gruppe: 'Antwort' },
+    { name: 'helfer', titel: 'Geholfen hat', art: 'verweis', ziel: 'benutzer', gruppe: 'Antwort', wenn: { art: ['live'] } },
+    { name: 'verlauf', titel: 'Chat der Live-Hilfe', art: 'langtext', gruppe: 'Antwort', wenn: { art: ['live'] } },
     { name: 'von', titel: 'Von', art: 'verweis', ziel: 'benutzer', inListe: true, breite: 160, gruppe: 'Herkunft' },
     { name: 'zeit', titel: 'Gemeldet am', art: 'text', inListe: true, breite: 150, gruppe: 'Herkunft' },
     { name: 'app', titel: 'App', art: 'text', inListe: true, breite: 140, gruppe: 'Herkunft' },

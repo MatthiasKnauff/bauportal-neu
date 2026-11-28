@@ -10,7 +10,7 @@ const an = await seite('anna', 'anna-kennwort-1');
 await an.getByRole('button', { name: 'Hilfe und Änderungen' }).click();
 const punkte = await an.locator('.kontextmenue [role=menuitem]').allInnerTexts();
 console.log('     ' + punkte.map((x) => x.replace(/\s+/g, ' ').trim()).join(' | '));
-ok(punkte.length === 5 && /Hilfe zu dieser App/.test(punkte[0]) && /Was ist neu/.test(punkte[1]) && /Frage stellen/.test(punkte[2]) && /Wiki/.test(punkte[3]) && /Fehler melden/.test(punkte[4]), 'Menü am „?“ wie bisher (5 Punkte)');
+ok(punkte.length === 6 && /Hilfe zu dieser App/.test(punkte[0]) && /Was ist neu/.test(punkte[1]) && /Frage stellen/.test(punkte[2]) && /Wiki/.test(punkte[3]) && /Live-Hilfe/.test(punkte[4]) && /Fehler melden/.test(punkte[5]), 'Menü am „?“ wie bisher (6 Punkte mit Live-Hilfe)');
 await an.screenshot({ path: '/tmp/vergleich/neu-hilfemenue.png' });
 await an.getByRole('menuitem', { name: /Fehler melden/ }).click();
 let d = an.getByRole('dialog', { name: 'Fehler melden' }); await d.waitFor();

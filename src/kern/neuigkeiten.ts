@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-11-29-live-hilfe', zeit: '2026-11-29T01:00', titel: 'Live-Hilfe: Bildschirm teilen',
+    text: 'Am „?“ gibt es wie bisher „Live-Hilfe“: kurz schreiben, worum es geht, dann diesen Tab teilen. Wer im Büro hilft (Bereich System), sieht am „?“ unter „Live-Hilfe geben“, wer wartet, schaut zu, zeigt mit einem roten Zeiger und schreibt im Chat. Beenden geht jederzeit oben in der roten Leiste; der Chat bleibt an der Meldung unter Verwaltung → Fehler & Fragen.' },
   { id: '2026-11-28-nt-pruefablauf', zeit: '2026-11-28T23:00', stand: '01a1988', app: 'ava', ansicht: 'auftraege', ziel: '[role=toolbar][aria-label="Menüleiste"] [aria-label="mit Prüfablauf"]', titel: 'Nachträge mit Prüfablauf',
     text: 'Unter „Aufträge“ wie bisher umschaltbar: einfach oder mit Prüfablauf (gilt fürs Projekt; im Büro einstellbar: ab welcher Auftragssumme automatisch). Klick auf einen Nachtrag zeigt seine Akte: Stufen, Anlass, Ankündigung, angeboten · geprüft · beauftragt, Prüfvermerk, Bauzeit und drei Fristen mit Erinnerung, „strittig“ mit 80 % Abschlag (§ 650c BGB) und die Nachtragsempfehlung zum Drucken.' },
   { id: '2026-11-28-auftraege-leiste', zeit: '2026-11-28T23:00', stand: '01a1988', app: 'ava', ansicht: 'auftraege', ziel: '[role=toolbar][aria-label="Menüleiste"] [aria-label="Nachtragsangebot"]', titel: 'Aufträge: Nachtragsangebot, Protokoll, Auftragsschreiben',

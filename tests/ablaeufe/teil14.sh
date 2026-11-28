@@ -8,6 +8,7 @@ lauf; timeout 300 node ava.mjs >/dev/null 2>&1; for s in bsp bspdruck; do r=$(ti
 lauf; r=$(timeout 300 node rechte.mjs 2>&1); n=$(echo "$r" | grep -cE '^FEHLT|Error'); echo "rechte: $n"; [ $n != 0 ] && echo "$r" | grep -v "^\s*at " | grep -E '^FEHLT|Error|waiting for' | head -3
 lauf; r=$(timeout 300 node wasneu.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo "wasneu: $n"
 lauf; r=$(timeout 300 node hilfemenue.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo "hilfemenue: $n"
+lauf; r=$(timeout 300 node livehilfe.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo "livehilfe: $n"
 lauf; r=$(timeout 300 node adrneu.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo "adrneu: $n"
 lauf; timeout 300 node ava.mjs >/dev/null 2>&1; r=$(timeout 400 node lvneu.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo "lvneu: $n"; [ $n != 0 ] && echo "$r" | grep -E "^FEHLT|Error" | head -3
 lauf; timeout 250 node bzp.mjs >/dev/null 2>&1; r=$(timeout 300 node bzppfeil.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo "bzppfeil: $n"

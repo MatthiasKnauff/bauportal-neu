@@ -1935,3 +1935,22 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 #ablauf-spitze path { fill: var(--text-still); }
 .ablauf-zieh { stroke: var(--akzent); stroke-dasharray: 4 3; }
 .ablauf-fuss { padding: 6px 12px; border-top: 1px solid var(--rand); margin: 0; }
+
+/* Live-Hilfe (ui/live.tsx): rote Leiste der Teilenden, roter Zeiger, kleiner Chat; beim Helfen das Bild mit Chat daneben */
+.live-leiste { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 3000; display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 14px;
+  background: var(--flaeche); border: 2px solid var(--gefahr); border-radius: calc(10px * var(--rund)); box-shadow: 0 6px 24px rgba(0,0,0,.18); font-size: 14px; }
+.live-zeiger { position: absolute; z-index: 3001; pointer-events: none; } .live-zeiger.fest { position: fixed; }
+.live-zeiger i { display: block; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; border: 3px solid var(--gefahr); background: color-mix(in srgb, var(--gefahr) 25%, transparent);
+  animation: live-puls 1.2s ease-out 2; }
+.live-zeiger span { position: absolute; left: 16px; top: 6px; white-space: nowrap; background: var(--gefahr); color: #fff; padding: 2px 8px; border-radius: 6px; font-size: 13px; }
+@keyframes live-puls { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--gefahr) 60%, transparent); } to { box-shadow: 0 0 0 18px transparent; } }
+.live-chat { display: flex; flex-direction: column; gap: 6px; min-width: 0; } .live-chat .reihe input { flex: 1; min-width: 0; }
+.live-chat.schwebend { position: fixed; right: 16px; bottom: 16px; z-index: 3000; width: 300px; padding: 10px; background: var(--flaeche); border: 1px solid var(--rand);
+  border-radius: calc(10px * var(--rund)); box-shadow: 0 6px 24px rgba(0,0,0,.18); }
+.live-verlauf { max-height: 240px; overflow: auto; display: grid; align-content: start; gap: 6px; font-size: 13px; } .live-verlauf p { margin: 0; padding: 4px 8px; border-radius: 8px; background: var(--grund); }
+.live-verlauf p.helfer { background: color-mix(in srgb, var(--akzent) 12%, transparent); } .live-verlauf small { color: var(--text-still); }
+.live-zuschauen { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 12px; min-height: 60vh; } .live-zuschauen .live-verlauf { max-height: none; flex: 1; }
+.live-bild { display: flex; flex-direction: column; gap: 8px; min-width: 0; } .live-bild .reihe input { flex: 1; min-width: 0; }
+.live-bildrahmen { position: relative; align-self: flex-start; max-width: 100%; } .live-bildrahmen img { display: block; max-width: 100%; max-height: 64vh; cursor: crosshair; border: 1px solid var(--rand); }
+.live-stand { font-size: 12px; font-weight: 600; color: var(--gefahr); } .live-stand.aus { color: var(--text-still); }
+.live-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; } .live-liste .knopf { width: 100%; text-align: left; height: auto; padding: 8px 12px; }

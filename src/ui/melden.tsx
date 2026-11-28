@@ -6,6 +6,7 @@ import { For, Show, createResource, createSignal, onCleanup, onMount } from 'sol
 import { Dialog } from './baukasten/dialog';
 import { ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { liveStarten } from './live';
 
 // die letzten Fehler dieser Seite (für die Meldung) – nur Text, höchstens 20
 const FEHLER: string[] = [];
@@ -42,7 +43,7 @@ async function aufnehmen(): Promise<string> {
   } finally { strom.getTracks().forEach((t) => t.stop()); }
 }
 
-export function MeldenFenster(p: { art: 'fehler' | 'frage'; app: string; projekt: string; version: string; onZu: () => void; onGelesen?: () => void }) {
+export function MeldenFenster(p: { art: 'fehler' | 'frage' | 'live'; app: string; projekt: string; version: string; onZu: () => void; onGelesen?: () => void }) {
   const [text, setText] = createSignal('');
   const [bild, setBild] = createSignal('');
   const [laeuft, setLaeuft] = createSignal(false);
@@ -60,6 +61,7 @@ export function MeldenFenster(p: { art: 'fehler' | 'frage'; app: string; projekt
   onMount(() => document.addEventListener('paste', einfuegen, true));
   onCleanup(() => document.removeEventListener('paste', einfuegen, true));
   const senden = async () => {
+    if (p.art === 'live') { setLaeuft(true); if (await liveStarten(text(), kontext(), p.app, p.projekt)) p.onZu(); else setLaeuft(false); return; }
     if (text().trim().length < 3) { hinweis(p.art === 'frage' ? 'Bitte kurz schreiben, worum es geht.' : 'Bitte kurz beschreiben, was passiert ist.', { art: 'fehler' }); return; }
     setLaeuft(true);
     try {
@@ -72,18 +74,19 @@ export function MeldenFenster(p: { art: 'fehler' | 'frage'; app: string; projekt
   // gezeigte Antworten gelten als gelesen
   const gelesen = (f: MeineFrage) => { if (f.antwort && !f.gelesen) void ruf(`/api/meldung/${f.id}/gelesen`, {}).then(() => p.onGelesen?.()).catch(() => undefined); return true; };
   return (
-    <Dialog titel={p.art === 'frage' ? 'Frage stellen' : 'Fehler melden'} breite={600} onAbbrechen={p.onZu} geaendert={() => !!text().trim() || !!bild()}
-      knoepfe={<><button class="knopf" onClick={p.onZu}>Abbrechen</button><button class="knopf haupt" disabled={laeuft()} onClick={() => void senden()}>{laeuft() ? 'wird gesendet …' : p.art === 'frage' ? 'Frage senden' : 'Melden'}</button></>}>
+    <Dialog titel={p.art === 'frage' ? 'Frage stellen' : p.art === 'live' ? 'Live-Hilfe' : 'Fehler melden'} breite={600} onAbbrechen={p.onZu} geaendert={() => !!text().trim() || !!bild()}
+      knoepfe={<><button class="knopf" onClick={p.onZu}>Abbrechen</button><button class="knopf haupt" disabled={laeuft()} onClick={() => void senden()}>{laeuft() ? 'wird gesendet …' : p.art === 'frage' ? 'Frage senden' : p.art === 'live' ? 'Bildschirm teilen' : 'Melden'}</button></>}>
       <div class="melden" style={{ visibility: versteckt() ? 'hidden' : undefined }}
         onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); ausDatei(e.dataTransfer?.files[0]); }}>
-        <div class="feld"><label for="melden-text">{p.art === 'frage' ? 'Worum geht es? Die Helfer im Büro antworten hier und per Mail.' : 'Was ist passiert – und was hättest du erwartet?'}</label>
+        <div class="feld"><label for="melden-text">{p.art === 'frage' ? 'Worum geht es? Die Helfer im Büro antworten hier und per Mail.' : p.art === 'live' ? 'Worum geht es? (kurz, gern leer lassen)' : 'Was ist passiert – und was hättest du erwartet?'}</label>
           <textarea id="melden-text" rows={5} maxLength={8000} value={text()} onInput={(e) => setText(e.currentTarget.value)} ref={(el) => queueMicrotask(() => el.focus())}
             placeholder={p.art === 'frage' ? 'z. B. Wie lege ich im LV eine Bedarfsposition an?' : 'z. B. Ich habe im LV auf „Speichern“ geklickt, dann war die Position weg.'} /></div>
-        <div class="melden-bild">
+        <Show when={p.art === 'live'}><p class="still-text">Nach „Bildschirm teilen“ fragt der Browser, was geteilt wird – am besten <b>diesen Tab</b>. Wer im Büro hilft, sieht deine Ansicht, zeigt mit einem roten Zeiger und schreibt dir. Beenden kannst du jederzeit oben in der roten Leiste.</p></Show>
+        <Show when={p.art !== 'live'}>        <div class="melden-bild">
           <button class="knopf" onClick={async () => { setVersteckt(true); const b = await aufnehmen(); setVersteckt(false); if (b) setBild(b); }}>📷 Diese Ansicht aufnehmen</button>
           <label class="knopf">🖼 Bild wählen<input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => ausDatei(e.currentTarget.files?.[0])} /></label>
           <span class="still-text klein-text">oder ein Bild mit Strg+V einfügen</span>
-        </div>
+        </div></Show>
         <Show when={bild()}><div class="melden-vorschau"><img src={bild()} alt="Bildschirmfoto" /><button class="knopf klein" aria-label="Bild entfernen" onClick={() => setBild('')}>✕</button></div></Show>
         <details class="melden-kontext"><summary class="still-text">Was automatisch mitgeschickt wird</summary><pre>{kontext()}</pre>
           <p class="still-text klein-text">Keine Eingaben aus Feldern. Die Meldung sieht nur, wer in der Verwaltung den Bereich „System“ hat.</p></details>
