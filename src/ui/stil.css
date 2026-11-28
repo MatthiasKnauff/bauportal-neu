@@ -548,7 +548,8 @@ td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb,
 .bzp-flaeche.zeilen-linie .bzp-streifen.gewaehlt { fill: transparent; stroke: var(--gefahr); stroke-dasharray: 4 3; }
 .bzp-pfeil path { fill: none; stroke: color-mix(in srgb, var(--text) 65%, var(--text-still)); stroke-width: 1.8; } .bzp-pfeil .bzp-spitze { fill: color-mix(in srgb, var(--text) 65%, var(--text-still)); stroke: none; }
 .bzp-pfeil.kritisch path { stroke: var(--gefahr); } .bzp-pfeil.kritisch .bzp-spitze { fill: var(--gefahr); }
-.bzp-zieh { stroke: var(--akzent); stroke-width: 1.8; stroke-dasharray: 4 3; }
+.bzp-zieh { stroke: var(--akzent); stroke-width: 1.8; stroke-dasharray: 4 3; pointer-events: none; } .bzp-zieh-spitze { fill: var(--akzent); }
+.bzp-zielzeile { fill: color-mix(in srgb, var(--akzent) 12%, transparent); stroke: var(--akzent); stroke-width: 1; pointer-events: none; }
 .bzp-leer { padding: 8px 12px; }
 .plandruck { display: flex; gap: 16px; min-height: 0; height: 100%; width: 100%; }
 .plandruck-optionen { width: 260px; flex: none; overflow: auto; display: flex; flex-direction: column; gap: 8px; }

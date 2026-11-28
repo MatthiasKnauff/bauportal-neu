@@ -24,7 +24,7 @@ export const NEUIGKEITEN: Neuigkeit[] = [
   { id: '2026-11-28-lv-details', zeit: '2026-11-28T23:00', app: 'ava', ansicht: 'lv', titel: 'LV: Details zum Projekt und zum Gliederungspunkt',
     text: 'Klick auf die Projektzeile zeigt rechts den Überblick (Kostenrahmen, beauftragt, abgerechnet, wie viele LVs wo stehen, Rechnungen zu prüfen); ein Gliederungspunkt zeigt Summe, Anteil am LV, die teuersten Positionen und was fehlt. Im Kontextmenü stehen die Tastenkürzel. Aufmaßprüfung: Neu Rechnung und Nachtrag in der Leiste, „nur in dieser Rechnung“ zeigen.' },
   { id: '2026-11-28-bzp-pfeile', zeit: '2026-11-28T23:00', app: 'bauzeitenplan', ansicht: 'plan', titel: 'Verknüpfungen kräftiger',
-    text: 'Die Pfeile der Verknüpfungen sind kräftiger gezeichnet. Beim Ziehen einer neuen Verknüpfung bleibt das Linienende genau am Mauszeiger und hängt nicht mehr nach.' },
+    text: 'Die Pfeile der Verknüpfungen sind kräftiger gezeichnet. Beim Ziehen einer neuen Verknüpfung hat die Linie schon eine Spitze, die genau am Mauszeiger bleibt; die Zeile darunter ist blau markiert – dort loslassen, und die Verknüpfung steht.' },
   { id: '2026-11-28-mitglied', zeit: '2026-11-28T21:00', stand: '1f86369', app: 'verwaltung', ansicht: 'projekte', titel: 'Fehler behoben: Projekt blieb nach Entfernen der Mitgliedschaft sichtbar',
     text: 'Wurde jemandem die Mitgliedschaft entzogen, stand das Projekt bei ihr/ihm noch in der Liste, bis die Seite neu geladen war. Jetzt verschwindet es sofort.' },
   { id: '2026-11-28-bsp-vorlage', zeit: '2026-11-28T20:00', stand: '5e603a0', app: 'ava', ansicht: 'besprechungen', titel: 'Angebotsbesprechung wie dein Protokoll',

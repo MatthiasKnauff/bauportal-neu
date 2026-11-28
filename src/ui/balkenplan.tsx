@@ -770,7 +770,8 @@ export function Balkenplan(p: Mitte) {
           </div>
           <svg class="bzp-balken" width={breiteR()} height={flaechenZeilen() * H} style={{ left: `${breiteT()}px`, top: `${KOPF}px` }}
             onPointerDown={aufziehen} onPointerMove={bewegen} onPointerUp={loslassen}>
-            <defs><pattern id="bzp-schraffur" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--gefahr-hell)" /><line x1="0" y1="0" x2="0" y2="6" stroke="var(--gefahr)" stroke-width="2" /></pattern></defs>
+            <defs><pattern id="bzp-schraffur" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--gefahr-hell)" /><line x1="0" y1="0" x2="0" y2="6" stroke="var(--gefahr)" stroke-width="2" /></pattern>
+              <marker id="bzp-zieh-spitze" viewBox="0 0 8 9" refX="8" refY="4.5" markerWidth="8" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L8,4.5 L0,9 z" class="bzp-zieh-spitze" /></marker></defs>
             <For each={freieTage()}>{(f) => <rect x={f.x} y={0} width={px()} height="100%" class={f.feiertag ? 'bzp-feiertag' : 'bzp-wochenende'}>{f.feiertag ? <title>{f.feiertag}</title> : null}</rect>}</For>
             <For each={sichtbar()}>{(v, i) => <rect x={0} y={i() * H} width="100%" height={H} class="bzp-streifen" classList={{ gewaehlt: v.id === markiert() || istGewaehlt(v.id), band: i() % 2 === 1 }} />}</For>
             <line x1={heute()} x2={heute()} y1={0} y2="100%" class="bzp-heute" />
@@ -833,7 +834,10 @@ export function Balkenplan(p: Mitte) {
             </g>}</For>
             {/* Vorschau beim Aufziehen: folgt der Maus (bei jeder Bewegung neu gerechnet, nicht nur beim ersten Schritt) */}
             <Show when={ziehen()?.art === 'neu' && Math.abs(ziehen()!.dx) >= px()}>{(_) => { const f = () => { const g = ziehen(); return g ? aufgezogen(g) : { t0: achse().t0, t1: achse().t0 }; }; return <rect x={(f().t0 - achse().t0) * px()} y={(ziehen()?.y ?? 0) + 5} width={(f().t1 - f().t0 + 1) * px()} height={H - 10} rx={3} class="bzp-aufziehen" />; }}</Show>
-            <Show when={ziehen()?.art === 'link' && erg().termine.get(ziehen()!.id)}>{(tg) => { const t = () => (ziehen()?.teil != null && tg().abschnitte[ziehen()!.teil!]) || tg(); return <line x1={xEnde(t().s, t().f) + 9} y1={(ziehen()?.y ?? 0) + H / 2} x2={(ziehen()?.x0 ?? 0) + (ziehen()?.dx ?? 0)} y2={ziehen()?.yMaus ?? 0} class="bzp-zieh" />; }}</Show>
+            <Show when={ziehen()?.art === 'link' && erg().termine.get(ziehen()!.id)}>{(tg) => { const t = () => (ziehen()?.teil != null && tg().abschnitte[ziehen()!.teil!]) || tg(); return <line x1={xEnde(t().s, t().f) + 9} y1={(ziehen()?.y ?? 0) + H / 2} x2={(ziehen()?.x0 ?? 0) + (ziehen()?.dx ?? 0)} y2={ziehen()?.yMaus ?? 0} class="bzp-zieh" marker-end="url(#bzp-zieh-spitze)" />; }}</Show>
+            {/* beim Verknüpfen: die Zeile unter der Spitze ist das Ziel – losgelassen wird dort, wo die Spitze steht */}
+            <Show when={ziehen()?.art === 'link' && sichtbar()[Math.floor((ziehen()?.yMaus ?? -1) / H)]?.id !== ziehen()?.id && sichtbar()[Math.floor((ziehen()?.yMaus ?? -1) / H)]}>
+              <rect x={0} y={Math.floor((ziehen()?.yMaus ?? 0) / H) * H} width={breiteR()} height={H} class="bzp-zielzeile" /></Show>
           </svg>
           <div class="bzp-zeilen" style={{ top: `${KOPF}px`, width: `${breiteT() + breiteR()}px` }}>
             <For each={sichtbar()}>{(v) => {
