@@ -10,7 +10,7 @@ set -e
 HIER=$(cd "$(dirname "$0")" && pwd)
 export BP_REPO=$(cd "$HIER/../.." && pwd)
 mkdir -p /tmp/pruef
-cp "$HIER"/*.mjs "$HIER"/*.sh "$HIER"/dateien/* /tmp/pruef/
+cp "$HIER"/*.mjs "$HIER"/*.sh "$HIER"/dateien/* /tmp/pruef/; echo "$BP_REPO" > /tmp/pruef/bp_repo.txt
 cd /tmp/pruef
 if [ -n "$1" ]; then bash frisch.sh >/dev/null 2>&1; node f2.mjs >/dev/null 2>&1; node "$1"; exit; fi
 timeout 3500 bash teil14.sh

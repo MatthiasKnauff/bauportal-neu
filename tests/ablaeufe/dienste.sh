@@ -1,6 +1,6 @@
 #!/bin/sh
 # Hilfsdienste für die Abläufe (falls nicht schon da) und der Katalog-Kanal
-D="${BP_REPO:?BP_REPO setzen (lauf.sh)}/dienste"
+D="${BP_REPO:-$(cat /tmp/pruef/bp_repo.txt)}/dienste"
 for x in "dateidienst 8090" "ifcdienst 8091" "druckdienst 8092" "kidienst 8093"; do
   set -- $x
   curl -s -o /dev/null localhost:$2/health && continue

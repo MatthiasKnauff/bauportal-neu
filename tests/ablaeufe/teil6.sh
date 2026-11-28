@@ -11,5 +11,5 @@ lauf; timeout 300 node tueren.mjs >/dev/null 2>&1; echo "tuerexcel: $(timeout 30
 lauf; timeout 300 node bautagebuch.mjs >/dev/null 2>&1; echo "btfoto: $(timeout 300 node btfoto.mjs 2>&1 | grep -cE '^FEHLT|Error')"
 lauf; timeout 250 node bautagebuch.mjs >/dev/null 2>&1; timeout 250 node bzp.mjs >/dev/null 2>&1; echo "rollen: $(timeout 300 node rollen.mjs 2>&1 | grep -cE '^FEHLT|Error') rollen2: $(timeout 300 node rollen2.mjs 2>&1 | grep -cE '^FEHLT|Error')"
 lauf; echo "ablrollen: $(timeout 300 node ablrollen.mjs 2>&1 | grep -cE '^FEHLT|Error')"
-bash frisch.sh >/dev/null 2>&1; cd "$BP_REPO"; timeout 500 npm run test:klick 2>&1 | tail -1
+bash frisch.sh >/dev/null 2>&1; cd "${BP_REPO:-$(cat /tmp/pruef/bp_repo.txt)}"; timeout 500 npm run test:klick 2>&1 | tail -1
 echo TEIL6-FERTIG

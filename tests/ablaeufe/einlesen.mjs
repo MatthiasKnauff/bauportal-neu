@@ -13,7 +13,7 @@ await d.getByRole('button', { name: 'Anlegen' }).click(); await d.waitFor({ stat
 await a.getByRole('button', { name: 'Karten' }).click(); await a.locator('.kachelliste-eintrag').first().waitFor();
 const vorher = await a.locator('.kachelliste-eintrag').count();
 const [w] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('button', { name: 'Einlesen …' }).click()]);
-await w.setFiles((process.env.BP_REPO ?? '/home/claude/bauportal-neu') + '/tests/daten/adressen.xlsx');
+await w.setFiles((process.env.BP_REPO ?? (await import('node:fs')).readFileSync('/tmp/pruef/bp_repo.txt', 'utf8').trim()) + '/tests/daten/adressen.xlsx');
 d = a.getByRole('dialog', { name: /Adressen einlesen/ }); await d.waitFor();
 ok(await d.locator('.einlesen-spalte').count() === 8, 'acht Spalten zum Zuordnen');
 ok((await d.locator('.einlesen-spalte').first().innerText()).includes('Firma / Name'), 'Firma → Firma / Name vorgeschlagen');

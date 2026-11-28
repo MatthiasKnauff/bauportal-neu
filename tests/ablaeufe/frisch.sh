@@ -1,6 +1,6 @@
 #!/bin/sh
 # frische Datenbank und frisch gestartetes Programm für die Abläufe
-cd "${BP_REPO:?BP_REPO setzen (lauf.sh)}"
+BP_REPO=${BP_REPO:-$(cat /tmp/pruef/bp_repo.txt)}; cd "$BP_REPO"
 pg_isready -h /tmp/pg -p 5433 >/dev/null || { su postgres -c "/usr/lib/postgresql/16/bin/pg_ctl -D /tmp/pg/data -o '-p 5433 -k /tmp/pg' -l /tmp/pg/log start" >/dev/null 2>&1; sleep 2; }
 /tmp/pruef/dienste.sh
 pkill -f "dist/server.mjs"; sleep 1
