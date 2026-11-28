@@ -1,0 +1,16 @@
+#!/bin/sh
+# Klickabläufe (Walkthroughs) – der volle Durchlauf vor jedem Push (etwa 60 Minuten), Ergebnis „name: Anzahl Fehler“ je Ablauf.
+# Die Abläufe arbeiten in /tmp/pruef (Bilder, Downloads, Protokolle landen dort); dieses Skript legt sie dorthin und startet sie.
+#   bash tests/ablaeufe/lauf.sh            – alles (teil14.sh)
+#   bash tests/ablaeufe/lauf.sh bzp.mjs    – ein einzelner Ablauf auf frischer Datenbank
+# Voraussetzungen: npm run build; PostgreSQL auf Port 5433 (Socket /tmp/pg); Playwright mit Chromium;
+# Python für die Hilfsdienste (dienste/); Katalog-Kanal als Ordner in KATALOG_KANAL_DIR (oder /tmp/pruef/kanal.txt);
+# für Ablage und IFC die Pfade in /tmp/pruef/smb.txt bzw. /tmp/pruef/ifc.txt.
+set -e
+HIER=$(cd "$(dirname "$0")" && pwd)
+export BP_REPO=$(cd "$HIER/../.." && pwd)
+mkdir -p /tmp/pruef
+cp "$HIER"/*.mjs "$HIER"/*.sh "$HIER"/dateien/* /tmp/pruef/
+cd /tmp/pruef
+if [ -n "$1" ]; then bash frisch.sh >/dev/null 2>&1; node f2.mjs >/dev/null 2>&1; node "$1"; exit; fi
+timeout 3500 bash teil14.sh

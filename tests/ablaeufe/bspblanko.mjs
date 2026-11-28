@@ -1,0 +1,24 @@
+// Angebotsbesprechung blanko (wie bisher): Kopf, Bieter:in, Angebot stehen drin, Gesprächsfelder als Linien; Papier-Zeile an der Karte – läuft nach ava.mjs
+import { chromium } from 'playwright';
+const B = 'http://localhost:8000';
+const br = await chromium.launch(); const fehler = [];
+const a = await (await br.newContext({ viewport: { width: 1388, height: 806 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.kacheln').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+const S = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
+const lv = S.lv.find((x) => !x.geloescht && /Maler/.test(x.werte.name)), an = S.angebot.find((x) => !x.geloescht && x.werte.lv === lv.id);
+const id = crypto.randomUUID();
+const rr = await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'besprechung', art: 'anlegen', objektId: id, werte: { projekt: lv.werte.projekt, lv: lv.id, angebot: an.id, bieter: 'Farben Abel GmbH', gewerke: 'Malerarbeiten', rechtsform: 'GmbH, Essen', ergebnis: 'Alles klar' } }] } }); 
+const r = await a.request.post(B + '/api/druck/pdf', { data: { ausdruck: 'ava.besprechung_blanko', objekt: id } });
+const fs = await import('node:fs'), { execFileSync } = await import('node:child_process');
+fs.writeFileSync('/tmp/pruef/bspblanko.pdf', await r.body());
+const t = execFileSync('pdftotext', ['-layout', '/tmp/pruef/bspblanko.pdf', '-']).toString();
+ok(/Farben Abel GmbH/.test(t) && /Malerarbeiten/.test(t), 'Blanko: Bieter:in und Angebot stehen drin');
+ok(!/GmbH, Essen/.test(t) && !/Alles klar/.test(t) && /Rechtsform/.test(t) && /Ergebnis/.test(t), 'Blanko: Gesprächsfelder sind Linien, nicht die Einträge');
+const r2 = await a.request.post(B + '/api/druck/pdf', { data: { ausdruck: 'ava.besprechung', objekt: id } });
+fs.writeFileSync('/tmp/pruef/bsp.pdf', await r2.body());
+const t2 = execFileSync('pdftotext', ['-layout', '/tmp/pruef/bsp.pdf', '-']).toString();
+ok(/GmbH, Essen/.test(t2) && /Alles klar/.test(t2) && /Bauherr:in/.test(t2) && /Architekt:in/.test(t2) && /Bestandteil des Vertrages/.test(t2), 'Protokoll: mit Einträgen und Unterschriften');
+ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
+await br.close();

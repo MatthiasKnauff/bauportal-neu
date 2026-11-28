@@ -1,0 +1,66 @@
+// Mehrere LVs auf einmal (wie bisher): Häkchen an zwei LVs → Firma × LV, eine Mail je Firma mit allen ihren LVs; ＋ fragt eine Firma auch für ein LV an.
+// Dazu: Kachel „Nachverfolgen“ auf der Startseite, „Kopie an mich“ an die eigene Adresse, sonst ans Büro – läuft nach ava.mjs
+import { chromium } from 'playwright';
+const B = 'http://localhost:8000';
+const br = await chromium.launch(); const fehler = [];
+const a = await (await br.newContext({ viewport: { width: 1388, height: 806 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.kacheln').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+ok(await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Nachverfolgen$/ }) }).count() === 1, 'Kachel „Nachverfolgen“ auf der Startseite');
+const snap = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
+let S = await snap();
+const l1 = S.lv.find((x) => !x.geloescht && S.angebot.some((g) => !g.geloescht && g.werte.lv === x.id));
+const l2 = S.lv.find((x) => !x.geloescht && x.id !== l1.id && x.werte.projekt === l1.werte.projekt && !x.werte.archiviert);
+ok(!!l2, 'zweites LV im Projekt');
+const b1 = S.angebot.filter((x) => !x.geloescht && x.werte.lv === l1.id), beide = b1[0].werte.bieter;
+const nurZwei = S.kontakt.find((x) => !x.geloescht && x.werte.art === 'firma' && !b1.some((y) => y.werte.bieter === x.id))?.id;
+await a.request.post(B + '/api/befehle', { data: { befehle: [beide, nurZwei].map((k) => ({ id: crypto.randomUUID(), gesehen: 0, objekt: 'angebot', art: 'anlegen', objektId: crypto.randomUUID(), werte: { projekt: l2.werte.projekt, lv: l2.id, bieter: k } })) } });
+S = await snap(); const b2 = S.angebot.filter((x) => !x.geloescht && x.werte.lv === l2.id);
+await a.request.post(B + '/api/befehle', { data: { befehle: [
+  ...[...b1, ...b2].map((x) => ({ id: crypto.randomUUID(), gesehen: 0, objekt: 'angebot', art: 'aendern', objektId: x.id, werte: { angeschrieben: null, rueckmeldung: 'offen' } })),
+  ...[...new Set([...b1, ...b2].map((x) => x.werte.bieter))].map((k, i) => ({ id: crypto.randomUUID(), gesehen: 0, objekt: 'kontakt', art: 'aendern', objektId: k, werte: { email: `firma${i}@beispiel.de` } })),
+  { id: crypto.randomUUID(), gesehen: 0, objekt: 'lv', art: 'aendern', objektId: l1.id, werte: { abgabe: '2026-12-10', rueckmeldung_bis: '2026-12-01' } },
+  { id: crypto.randomUUID(), gesehen: 0, objekt: 'lv', art: 'aendern', objektId: l2.id, werte: { abgabe: '2026-12-14', rueckmeldung_bis: '2026-12-01' } }] } });
+await a.waitForTimeout(800);
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click(); await a.waitForTimeout(600);
+await a.getByRole('tab', { name: 'Versand & Rücklauf' }).click(); await a.waitForTimeout(500);
+const name = (l) => [l.werte.nummer, l.werte.name].filter(Boolean).join(' ');
+await a.getByRole('checkbox', { name: `${name(l1)} mitverschicken` }).check();
+await a.getByRole('checkbox', { name: `${name(l2)} mitverschicken` }).check(); await a.waitForTimeout(400);
+ok(/Gemeinsamer Versand · 2 LVs/.test(await a.locator('.vm').innerText()), 'zwei Häkchen: gemeinsamer Versand');
+{ const w = await a.locator('.vm .ps-rollen, .vm table').first().evaluate((e) => (e.closest('[class*=rollen]') ?? e.parentElement).scrollWidth - (e.closest('[class*=rollen]') ?? e.parentElement).clientWidth); ok(w <= 1, `ohne waagerechtes Rollen (${w} px)`); }
+await a.screenshot({ path: '/tmp/pruef/mehrlv.png' });
+const kName = S.kontakt.find((x) => x.id === beide).werte.name;
+// ＋ : eine Firma, die nur in LV 2 steht, auch für LV 1 anfragen
+if (nurZwei) {
+  const zeile = a.locator('.vm tbody tr', { hasText: S.kontakt.find((x) => x.id === nurZwei).werte.name }).first();
+  await zeile.getByRole('button', { name: '＋' }).click(); await a.waitForTimeout(400);
+  S = await snap(); ok(S.angebot.some((x) => !x.geloescht && x.werte.lv === l1.id && x.werte.bieter === nurZwei), '＋ fragt die Firma auch für das andere LV an');
+}
+await a.locator('.vm').getByRole('button', { name: /senden \(2 LVs\)/ }).click();
+const d = a.getByRole('dialog').filter({ hasText: '2 LVs' }).last(); await d.waitFor();
+ok(/Anhänge je Firma/.test(await d.innerText()), 'Dialog: Anhänge je Firma');
+{ const bk = await d.getByRole('checkbox', { name: 'Kopie an mich' }).evaluate((e) => [e.disabled, e.closest('label').title]);
+  const bueroMail = S.buero?.find((x) => x.id === '00000000-0000-4000-8000-0000000b0e01')?.werte.email ?? '';
+  ok(bueroMail.includes('@') ? !bk[0] && bk[1].includes(bueroMail) : bk[0], '„Kopie an mich“ ohne eigene E-Mail: ans Büro (' + (bueroMail || 'keine Büroadresse – gesperrt') + ')'); }
+await d.getByRole('button', { name: /In den Postausgang/ }).click(); await a.waitForTimeout(900);
+S = await snap();
+const mail = S.nachricht.filter((x) => !x.geloescht && x.werte.an === `firma${[...new Set([...b1, ...b2].map((x) => x.werte.bieter))].indexOf(beide)}@beispiel.de`);
+ok(mail.length === 1, `eine Mail für die Firma in beiden LVs (${mail.length})`);
+const m = mail[0]?.werte ?? {};
+ok(String(m.anhaenge).includes(`x83|${l1.id}`) && String(m.anhaenge).includes(`x83|${l2.id}`), 'mit beiden LVs im Anhang');
+ok([`LV ${name(l1)} und LV ${name(l2)}`, `LV ${name(l2)} und LV ${name(l1)}`].some((t) => m.text?.includes(t)) && /10\.12\.2026 \(LV /.test(m.text) && /14\.12\.2026 \(LV /.test(m.text) && !/\{/.test(m.text), 'Text: beide LVs, Abgabe je LV, keine Platzhalter übrig');
+ok(S.angebot.filter((x) => !x.geloescht && x.werte.bieter === beide && [l1.id, l2.id].includes(x.werte.lv)).every((x) => x.werte.angeschrieben), 'angeschrieben je LV');
+// Kopie an mich: E-Mail in Verwaltung → Benutzer
+const ich = S.benutzer.find((x) => x.werte.anmeldename === 'mk');
+await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'benutzer', art: 'aendern', objektId: ich.id, werte: { email: 'mk@beispiel.de' } }] } });
+await a.waitForTimeout(600);
+await a.locator('.vm').getByRole('button', { name: /senden \(2 LVs\)/ }).click();
+const d2 = a.getByRole('dialog').filter({ hasText: '2 LVs' }).last(); await d2.waitFor();
+ok(/mk@beispiel\.de/.test(await d2.getByRole('checkbox', { name: 'Kopie an mich' }).evaluate((e) => e.closest('label').title)), '„Kopie an mich“ an die eigene Adresse');
+await d2.getByRole('button', { name: 'Abbrechen' }).click();
+await a.locator('.vm').getByRole('button', { name: 'Auswahl aufheben' }).click(); await a.waitForTimeout(300);
+ok(await a.locator('.vm').count() === 0, 'Auswahl aufheben: zurück zum einzelnen LV');
+ok(!fehler.length, 'keine Fehler ' + fehler.join(' | '));
+await br.close();

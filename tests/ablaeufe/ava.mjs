@@ -1,0 +1,181 @@
+// Ausschreibung: LV mit Positionen, zwei Bieter:innen, Preise im Preisspiegel, Rang, Vergabe; Summen in der Karte
+import { chromium } from 'playwright';
+const B = 'http://localhost:8000';
+const r = await fetch(B + '/api/anmelden', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ anmeldename: 'mk', kennwort: 'ein-langes-kennwort' }) });
+const cookie = r.headers.get('set-cookie').split(';')[0];
+const id = () => crypto.randomUUID();
+const projekt = (await (await fetch(B + '/api/schnappschuss', { headers: { cookie } })).json()).objekte.projekt[0].id;
+const an = (objekt, werte, objektId = id()) => ({ id: id(), art: 'anlegen', gesehen: 0, objekt, objektId, werte });
+const lv = id(), k1 = id(), k2 = id(), p1 = id(), p2 = id();
+const bef = [an('kontakt', { name: 'Maler Kunz', art: 'firma' }, k1), an('kontakt', { name: 'Farben Abel', art: 'firma' }, k2),
+  an('lv', { projekt, nummer: '034', name: 'Malerarbeiten', status: 'bearbeitung' }, lv),
+  an('lv_position', { projekt, lv, oz: '01', art: 'titel', kurztext: 'Innenwände' }),
+  an('lv_position', { projekt, lv, oz: '01.0010', art: 'normal', kurztext: 'Wände streichen', menge: 200, einheit: 'm²', ep: 8 }, p1),
+  an('lv_position', { projekt, lv, oz: '01.0020', art: 'normal', kurztext: 'Decken streichen', menge: 80, einheit: 'm²', ep: 10 }, p2),
+  an('lv_position', { projekt, lv, oz: '01.0030', art: 'bedarf', kurztext: 'Risse schließen', menge: 10, einheit: 'm', ep: 20 }),
+  an('rechnung', { projekt, lv, firma: k1, art: 'abschlag', nummer: 'R-1', datum: '2026-05-01', geprueft: 1000, einbehalt: 5, status: 'geprueft' }),
+  an('rechnung', { projekt, lv, firma: k1, art: 'abschlag', nummer: 'R-2', datum: '2026-06-01', betrag: 2000, einbehalt: 5, status: 'offen' })];
+const a0 = await fetch(B + '/api/befehle', { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ befehle: bef }) }); if (!a0.ok) throw new Error(await a0.text());
+const br = await chromium.launch(); const fehler = [];
+const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
+const a = await (await br.newContext({ viewport: { width: 1600, height: 950 } })).newPage(); a.on('pageerror', (e) => { fehler.push(e.message); console.log('JSFEHLER', e.stack.split('\n').slice(0,8).join(' | ')); });
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.kacheln').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click();
+// Hilfen für den LV-Baum: Zeile nach OZ/Text, Zelle nach Spaltenkopf, Wert eintragen
+const baumZeile = (text) => a.locator('.lvt-zeilen .lvt-zeile[data-id]', { hasText: text }).first();
+const spalteNr = async (kopf) => (await a.locator('.lvt-kopf .lvt-zelle').allInnerTexts()).findIndex((x) => x.trim().startsWith(kopf));
+const zelle = async (text, kopf) => baumZeile(text).locator('.lvt-zelle').nth(await spalteNr(kopf));
+const eintragen = async (text, kopf, wert) => { const z = await zelle(text, kopf); await z.dblclick(); const e = a.locator('.lvt-edit'); await e.fill(wert); await e.press('Enter'); await a.waitForTimeout(150); if (await a.locator('.lvt-edit').count()) await a.locator('.lvt-edit').press('Escape'); };
+const eintragenTab = async (text, kopf, wert) => { const z = await zelle(text, kopf); await z.dblclick(); const e = a.locator('.lvt-edit'); await e.fill(wert); await e.press('Tab'); await a.keyboard.press('Escape'); };
+const lvOeffnen = async (name) => { const r = a.locator('.lvt-lv:not(.offen)', { hasText: name }); if (await r.count()) await r.first().click(); await a.waitForTimeout(300); };
+const k = a.locator('.platz-rechts .karte');
+await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click(); await lvOeffnen('Malerarbeiten');
+await k.waitFor();
+console.log('     Karte: ' + (await k.innerText()).replace(/\s+/g, ' ').slice(0, 200));
+ok(/Schätzung\s*2\.400 €/.test(await k.innerText()), 'LV-Karte rechts: Summe geschätzt ohne Bedarfsposition (200×8 + 80×10)');
+const oz = (await a.locator('.lvt-zeilen .lvt-zeile[data-id] .lvt-oz').allInnerTexts()).map((x) => x.trim());
+ok(oz.join(',') === '01,01.0010,01.0020,01.0030', 'Positionen nach OZ im Baum: ' + oz.join(','));
+ok(/Schätzung\s*2\.400 €/.test(await a.locator('.kennzahlen').innerText()), 'Kennzahl Schätzung in der Leiste');
+// neue Position unter der markierten: nächste OZ
+await baumZeile('01.0030').click(); await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Position', exact: true }).click();
+await a.locator('.lvt-edit').waitFor(); await a.keyboard.press('Escape');
+ok((await a.locator('.lvt-zeilen .lvt-zeile[data-id] .lvt-oz').allInnerTexts()).map((x) => x.trim()).includes('01.0040'), 'neue Position: OZ 01.0040');
+await a.keyboard.press('Delete'); await a.waitForTimeout(300);
+// Preisspiegel: zwei Bieter:innen, Preise in den Spalten
+await a.getByRole('tab', { name: 'Angebote & Preisspiegel' }).click(); await a.locator('.lvt-tabelle').waitFor();
+for (const n of ['Maler Kunz', 'Farben Abel']) {
+  await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Bieter:in' }).click();
+  const d = a.getByRole('dialog', { name: 'Bieter:in hinzufügen' }); await d.locator('.auswahlliste-knopf').click(); await a.getByRole('option', { name: new RegExp('^' + n) }).click();
+  await d.getByRole('button', { name: 'Hinzufügen' }).click(); await a.locator('.lvt-kopf .ps-kopf-bieter', { hasText: n }).waitFor();
+}
+ok(await a.locator('.lvt-kopf .ps-kopf-bieter').count() === 2, 'zwei Bieter:innen im Preisspiegel');
+await eintragen('01.0010', 'Maler Kunz', '7,50'); await eintragen('01.0020', 'Maler Kunz', '9');
+await eintragen('01.0010', 'Farben Abel', '7'); await eintragen('01.0020', 'Farben Abel', '12');
+await a.waitForTimeout(400);
+const fuss = await a.locator('.lvt-fuss').innerText();
+console.log('     ' + fuss.replace(/\s+/g, ' '));
+ok(/2\.220,00/.test(fuss) && /2\.360,00/.test(fuss), 'Summen: Kunz 2.220, Abel 2.360');
+ok(/Rang 1/.test(fuss) && /Rang 2/.test(fuss), 'Rang');
+ok(await a.locator('.lvt-zelle.guenstig').count() === 2, 'je Position das günstigste markiert');
+const vNr = await spalteNr('Maler Kunz');
+await a.locator('.lvt-fuss .lvt-zeile').last().locator('.lvt-zelle').nth(vNr).getByRole('button', { name: 'Vergeben …' }).click();
+await a.getByRole('dialog', { name: 'Vergeben' }).getByRole('button', { name: 'Vergeben' }).click();
+await a.locator('.lvt-fuss .pille', { hasText: 'beauftragt' }).waitFor();
+ok(true, 'Vergeben: beauftragt');
+await a.screenshot({ path: '/tmp/pruef/ava.png' });
+await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click(); await a.locator('.lvt-lv.offen').click(); await a.waitForTimeout(200); await k.waitFor();
+const kt = await k.innerText(); console.log('     Karte: ' + kt.replace(/\s+/g, ' ').slice(-260));
+ok(/Auftrag\s*2\.220 €\s*Maler Kunz/.test(kt) && /vergeben/.test(await a.locator('.lvt-lv.offen').innerText()), 'LV: vergeben, Auftrag in der Karte');
+// GAEB: X83 ausgeben (Leiste „Export“), als neues LV wieder einlesen (Neu → LV → aus GAEB); X84 (Angebot) zum LV (Preisspiegel → Import)
+const leisteM = a.getByRole('toolbar', { name: 'Menüleiste' });
+const [dl] = await Promise.all([a.waitForEvent('download'), (async () => { await leisteM.getByRole('button', { name: 'Export' }).click(); await a.getByRole('menuitem', { name: 'GAEB X83' }).click(); })()]);
+const x83 = await (await import('node:fs/promises')).readFile(await dl.path(), 'utf8');
+ok(/<DP>83<\/DP>/.test(x83) && /Wände streichen/.test(x83) && !/<UP>/.test(x83) && /^034 Malerarbeiten\.X83$/.test(dl.suggestedFilename()), 'X83 ausgeben: ' + dl.suggestedFilename());
+const fs = await import('node:fs/promises');
+await fs.writeFile('/tmp/pruef/test.X83', x83.replace('<LblBoQ>Malerarbeiten</LblBoQ>', '<LblBoQ>Maler aus GAEB</LblBoQ>'));
+await leisteM.getByRole('button', { name: 'LV', exact: true }).click();
+const nd = a.getByRole('dialog', { name: 'Neues Leistungsverzeichnis' }); await nd.getByRole('radio', { name: /GAEB/ }).check();
+const [w1] = await Promise.all([a.waitForEvent('filechooser'), nd.getByRole('button', { name: 'Datei wählen …' }).click()]);
+await w1.setFiles('/tmp/pruef/test.X83');
+const dlg = a.getByRole('dialog'); await dlg.getByText(/Neues LV „Maler aus GAEB“/).waitFor();
+await dlg.getByRole('button', { name: 'Übernehmen' }).click(); await a.getByText('„test.X83“ ist übernommen.').waitFor();
+await lvOeffnen('Maler aus GAEB'); await a.locator('.lvt-lv.offen').click(); await a.waitForTimeout(300);
+ok(/Positionen\s*3/.test(await k.innerText()) && /Schätzung\s*–/.test(await k.innerText()), 'X83 eingelesen: neues LV mit drei Positionen (ohne Preise)');
+// X84: Preise einer neuen Bieter:in zum ersten LV
+const x84 = x83.replace('<DP>83</DP>', '<DP>84</DP>').replace('<DP>84</DP>', '<DP>84</DP><CTR><Address><Name1>Pinsel &amp; Co</Name1></Address></CTR>')
+  .replace(/(RNoPart="0010">.*?<QU>[^<]*<\/QU>)/s, '$1<UP>6.80</UP>').replace(/(RNoPart="0020">.*?<QU>[^<]*<\/QU>)/s, '$1<UP>9.50</UP>');
+await fs.writeFile('/tmp/pruef/test.X84', x84);
+await lvOeffnen('Malerarbeiten');
+await a.getByRole('tab', { name: 'Angebote & Preisspiegel' }).click(); await a.locator('.lvt-tabelle').waitFor();
+await leisteM.getByRole('button', { name: 'Import' }).click();
+const [w2] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('menuitem', { name: 'GAEB-Angebot (X84) …' }).click()]);
+await w2.setFiles('/tmp/pruef/test.X84');
+await dlg.getByText(/Angebot von Pinsel & Co \(neu in den Adressen\): 2 Preise/).waitFor();
+await dlg.getByRole('button', { name: 'Übernehmen' }).click(); await a.getByText('„test.X84“ ist übernommen.').waitFor();
+await a.locator('.lvt-kopf .ps-kopf-bieter', { hasText: 'Pinsel & Co' }).waitFor();
+ok(/2\.120,00/.test(await a.locator('.lvt-fuss').innerText()), 'X84 eingelesen: Angebot im Preisspiegel (200×6,80 + 80×9,50 = 2.120)');
+// Rechnungen: Rechenleiter bis zum Zahlbetrag
+await a.getByRole('tab', { name: 'Rechnungen' }).click(); await a.locator('.lv-liste-lv', { hasText: 'Malerarbeiten' }).click();
+await a.locator('.am-rechnung', { hasText: 'R-2' }).click(); await a.locator('.re-karte').waitFor();
+ok(/2\. Abschlagsrechnung/.test(await a.locator('.re-karte h2').innerText()), 'Karte: „2. Abschlagsrechnung“');
+await a.locator('.re-karte').getByRole('radio', { name: /Ohne Aufmaß/ }).click(); await a.waitForTimeout(200);
+const lt = await a.locator('.re-karte .ava-leiter').innerText();
+ok(/Zahlbetrag\s*1\.130,50 €/.test(lt) && /bisherige Zahlungen netto\s*-950,00 €/.test(lt), 'Rechenleiter (ohne Aufmaß, angefordert): 2.000 − 5 % − bisherige 950 netto = 950 + USt = 1.130,50 – ' + lt.replace(/\s+/g, ' '));
+await a.locator('.re-karte').getByRole('radio', { name: /Nach Aufmaß/ }).click(); await a.waitForTimeout(200);
+ok(/Leistungsstand netto \(Prüfung\)\s*0,00/.test(await a.locator('.re-karte .ava-leiter').innerText()), 'nach Aufmaß: Leistungsstand aus dem (noch leeren) Aufmaß');
+// Aufträge: Sicherheiten des Auftrags
+await a.getByRole('tab', { name: 'Aufträge' }).click(); await a.waitForTimeout(300);
+const si = await a.locator('.ava-sicherheiten').innerText();
+ok(/Vertragserfüllung\s*5 % Einbehalt/.test(si) && /Abnahme\s*noch nicht/.test(si) && /4 Jahre ab Abnahme/.test(si), 'Aufträge: Sicherheiten (Vorgabe 5 % Einbehalt, 4 Jahre)');
+// Aufmaßprüfung je Rechnung: offen ist R-2; lt. Firma ↔ aufgemessen, mal EP des Auftrags (Maler Kunz: 7,50 / 9,00)
+await a.getByRole('tab', { name: 'Aufmaßprüfung' }).click(); await a.locator('.am-leiste').waitFor(); await lvOeffnen('Malerarbeiten');
+ok(/R-1/.test(await a.locator('.am-leiste').innerText()) && /R-2/.test(await a.locator('.am-rechnung.an').innerText()), 'Leiste der Rechnungen: R-2 (offen) gewählt');
+{ const z = await zelle('01.0010', 'lt. Firma'); await z.dblclick(); await a.locator('.lvt-edit').fill('210'); await a.locator('.lvt-edit').press('Enter'); await a.waitForTimeout(200); }
+ok(await a.locator('.lvt-zeile[data-id]', { has: a.locator('.lvt-edit') }).filter({ hasText: '01.0020' }).count() === 1, 'Enter: eine Zeile tiefer, gleich weitertippen');
+await a.locator('.lvt-edit').fill('80'); await a.locator('.lvt-edit').press('Enter'); await a.waitForTimeout(150); if (await a.locator('.lvt-edit').count()) await a.locator('.lvt-edit').press('Escape');
+await eintragen('01.0010', 'aufgemessen', 'Wand: 10*12 + 10*8'); await a.waitForTimeout(300);
+ok((await (await zelle('01.0010', 'aufgemessen')).innerText()).trim() === '200', '01.0010 aufgemessen 200 (Rechenweg)');
+const pz = async (oz) => (await baumZeile(oz).locator('.lvt-zelle[data-spalte="pruef"]').innerText()).trim();
+ok(await pz('01.0010') === '✗' && await pz('01.0020') === '○', '01.0010: 210 laut Firma, 200 geprüft → ✗; 01.0020 noch offen ○');
+let amf = await a.locator('.lvt-fuss').innerText();
+ok(/1\.500,00/.test(amf) && /2\.295,00/.test(amf), 'Leistungsstand geprüft 1.500, laut Firma 2.295 – ' + amf.replace(/\s+/g, ' '));
+await leisteM.getByRole('button', { name: 'Mengen der Firma' }).click(); await a.waitForTimeout(300);
+ok(await pz('01.0010') === '✓' && await pz('01.0020') === '✓', 'Mengen der Firma übernommen → ✓');
+ok(/2\.295,00\s[\s\S]*2\.295,00/.test(await a.locator('.lvt-fuss').innerText()), 'Leistungsstand geprüft = laut Firma 2.295');
+await baumZeile('01.0010').click(); await a.locator('.am-karte').waitFor();
+{ const orte = await a.locator('.am-zeilen input[aria-label="Ort"]').evaluateAll((l) => l.map((e) => e.value)); const wege = await a.locator('.am-zeilen input[aria-label="Rechenweg"]').evaluateAll((l) => l.map((e) => e.value));
+  ok(orte.length === 2 && orte[1] === 'lt. Firma' && wege[0] === 'Wand: 10*12 + 10*8' && wege[1] === '+ 10', 'Karte: eigene Zeile mit Rechenweg und Zeile „lt. Firma“ +10 – ' + JSON.stringify([orte, wege])); }
+{ const z = await zelle('01.0010', 'aufgemessen'); await z.dblclick(); await a.locator('.lvt-edit').fill('10*'); await a.locator('.lvt-edit').press('Enter'); await a.waitForTimeout(200); }
+ok(await a.locator('.hinweis.fehler').count() >= 1, 'unlesbarer Rechenweg: Meldung'); await a.keyboard.press('Escape');
+await a.screenshot({ path: '/tmp/pruef/aufmass.png' });
+// Aufträge und Nachträge: N1 mit einer Position (4 × 50 = 200), Auftrag nach Nachlass 2.220 (Kunz, ohne Nachlass)
+const nt = id();
+const a1 = await fetch(B + '/api/befehle', { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ befehle: [
+  an('nachtrag', { projekt, lv, nummer: 'N1', name: 'Zusätzliche Spachtelarbeiten', stand: 'angeboten' }, nt),
+  an('lv_position', { projekt, lv, nachtrag: nt, oz: 'N1.0010', art: 'normal', kurztext: 'Spachteln Q3', menge: 4, einheit: 'm²', ep: 50 })] }) }); if (!a1.ok) throw new Error(await a1.text());
+await a.getByRole('tab', { name: 'Aufträge' }).click();
+await a.locator('.lvt-tabelle').waitFor(); await a.waitForTimeout(500);
+let af = await a.locator('.lvt-fuss').innerText();
+await a.locator('.lvt-lv.offen').first().click(); await a.waitForTimeout(300);
+ok(/Auftrag aktuell[^\n]*\s2\.220,00/.test(af) && /Prognose[^\n]*\s2\.420,00/.test(af), 'Auftrag 2.220, Prognose mit offenem N1: 2.420');
+await a.getByRole('button', { name: /^Stand N1/ }).click(); await a.getByRole('option', { name: 'beauftragt' }).click();
+await a.waitForTimeout(300);
+af = await a.locator('.lvt-fuss').innerText();
+ok(/Auftrag aktuell[^\n]*\s2\.420,00/.test(af), 'N1 beauftragt: Auftrag aktuell 2.420');
+{ const z = await zelle('Spachteln', 'EP Auftrag'); await z.dblclick(); await a.waitForTimeout(200); const ed = a.locator('.lvt-edit'); if (await ed.count()) { await ed.fill('60'); await ed.press('Enter'); } await a.waitForTimeout(300); if (await a.locator('.lvt-edit').count()) await a.locator('.lvt-edit').press('Escape');
+  ok(/50,00/.test(await z.innerText()) && /beauftragt – Vertragsinhalt/.test(await a.locator('body').innerText()), 'beauftragter Nachtrag gesperrt: EP bleibt 50'); }
+await leisteM.getByRole('button', { name: 'Gliederungspunkt' }).click();
+await a.locator('.lvt-zeilen .lvt-oz', { hasText: /^N2$/ }).waitFor();
+ok(/Spachteln Q3/.test(await a.locator('.lvt-tabelle').innerText()), 'Nachtrag N2 als Gliederungspunkt, Nachtragsposition im Baum der Aufträge');
+await a.getByRole('tab', { name: 'Angebote & Preisspiegel' }).click(); await a.locator('.lvt-tabelle').waitFor();
+ok(!(await a.locator('.lvt-tabelle').innerText()).includes('Spachteln'), 'Nachtragsposition nicht im Preisspiegel');
+await a.getByRole('tab', { name: 'Aufmaßprüfung' }).click(); await a.locator('.am-leiste').waitFor();
+ok(await baumZeile('Spachteln').count() === 1, 'Nachtragsposition im Aufmaß');
+await a.getByRole('tab', { name: 'Aufträge' }).click(); await a.locator('.lvt-tabelle').waitFor();
+await a.screenshot({ path: '/tmp/pruef/auftraege.png' });
+// Versand & Rücklauf: Abel und Kunz haben abgegeben (im Preisspiegel eingetragen), Pinsel & Co kam per X84 – noch offen
+await a.getByRole('tab', { name: 'Versand & Rücklauf' }).click();
+await a.locator('.lv-liste-lv', { hasText: 'Malerarbeiten' }).click();
+await a.locator('table.versand').waitFor();
+let vz = await a.locator('.vr-zahlen').innerText();
+ok(/abgegeben 2/.test(vz) && /offen 1/.test(vz), 'Zähler: 2 abgegeben, 1 offen – ' + vz.replace(/\s+/g, ' '));
+await a.getByRole('button', { name: /^Rückmeldung Pinsel & Co/ }).click(); await a.getByRole('option', { name: 'will abgeben' }).click();
+await a.waitForTimeout(200);
+ok(/wollen abgeben 1/.test(await a.locator('.vr-zahlen').innerText()), 'Rückmeldung: will abgeben');
+await a.locator('table.versand tr', { hasText: 'Pinsel & Co' }).getByRole('button', { name: /Rückmeldung/ }).click(); await a.getByRole('option', { name: 'Angebot abgegeben' }).click();
+await a.waitForTimeout(200);
+ok(/abgegeben 3/.test(await a.locator('.vr-zahlen').innerText()), 'Angebot eingegangen: 3 abgegeben');
+await a.screenshot({ path: '/tmp/pruef/versand.png' });
+// Kostenkontrolle: Schätzung 2.400, bestes 2.120 (Pinsel & Co aus X84), Auftrag 2.220, Nachträge 200, abgerechnet 1.000 (geprüft), offen 1.420, Abw. +20 (+0,8 %)
+await a.getByRole('tab', { name: 'Kostenkontrolle' }).click();
+await a.locator('.platz-mitte table.tabelle').waitFor();
+const kk = await a.locator('.platz-mitte table.tabelle tbody tr', { hasText: 'Malerarbeiten' }).innerText();
+console.log('     ' + kk.replace(/\s+/g, ' '));
+ok(/2\.400,00\s+2\.120,00\s+2\.220,00\s+200,00\s+1\.000,00\s+1\.420,00\s+\+20,00\s+\+0,8 %/.test(kk), 'Kostenkontrolle: eine Zeile je LV mit allen Zahlen');
+await a.locator('.platz-mitte table.tabelle tbody tr', { hasText: 'Malerarbeiten' }).click();
+await a.locator('.karte h2', { hasText: 'Malerarbeiten' }).first().waitFor();
+ok(/Nachträge\s*\+ 200 €/.test(await a.locator('.karte').innerText()), 'Klick öffnet das LV; Karte mit Nachträgen');
+await a.screenshot({ path: '/tmp/pruef/kostenkontrolle.png' });
+ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
+await br.close();

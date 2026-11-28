@@ -1,0 +1,23 @@
+// Terminplan: Ein-/Ausklapp-Symbol an den Sammelzeilen – läuft nach bzp.mjs
+import { chromium } from 'playwright';
+const zu = async (s, n) => { await s.locator('.kopf .marke').click(); await s.locator('.kachel').filter({ has: s.locator('strong', { hasText: new RegExp('^' + n + '$') }) }).click(); };
+const br = await chromium.launch(); const fehler = [];
+const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
+const a = await (await br.newContext({ viewport: { width: 1500, height: 900 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.kacheln').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+await zu(a, 'Bauzeitenplan'); await a.waitForTimeout(1500);
+await a.screenshot({ path: '/tmp/pruef/bzpklapp.png' });
+const info = await a.evaluate(() => [...document.querySelectorAll('[role=row], .gl-zeile, .bzp-zeile')].slice(0, 30).map((r) => ({ t: r.textContent.trim().slice(0, 40), klappe: !!r.querySelector('.klappe'), gruppe: r.className })));
+const g = info.filter((x) => /gruppe/.test(x.gruppe));
+ok(g.length > 0 && g.every((x) => x.klappe), `jede Sammelzeile hat das Klapp-Symbol (${g.length})`);
+const zeilen = async () => a.locator('.bzp-links.bzp-zeile:not(.bzp-neu)').count();
+const vorher = await zeilen();
+const k = a.locator('.bzp-links.bzp-zeile.gruppe .klappe').first();
+ok(await k.getAttribute('aria-expanded') === 'true' || !(await k.evaluate((e) => e.classList.contains('zu'))), 'offen: ▼');
+await k.click(); await a.waitForTimeout(300);
+ok(await zeilen() < vorher && await k.evaluate((e) => e.classList.contains('zu')), `zugeklappt: Kinder weg, Symbol ▶ (${vorher} → ${await zeilen()})`);
+await k.click(); await a.waitForTimeout(300);
+ok(await zeilen() === vorher, 'wieder auf: alle Zeilen da');
+ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
+await br.close();

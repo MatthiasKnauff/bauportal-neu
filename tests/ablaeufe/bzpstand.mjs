@@ -1,0 +1,24 @@
+// Bauzeitenplan (nach bzp.mjs): Version → Rechtsklick „Ältere Stände …“ → auf einen früheren Stand; Rückgängig holt den heutigen zurück
+import { chromium } from 'playwright';
+const B = 'http://localhost:8000';
+const br = await chromium.launch(); const fehler = [];
+const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
+const a = await (await br.newContext({ viewport: { width: 1388, height: 806 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+const snap = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
+const plan = async () => JSON.stringify((await snap()).vorgang.filter((x) => !x.geloescht).map((x) => [x.id, x.werte.name, x.werte.dauer]).sort());
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.kacheln').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Bauzeitenplan$/ }) }).click(); await a.waitForTimeout(800);
+const vorher = await plan();
+await a.locator('.versionswahl .auswahlliste-knopf').click({ button: 'right' });
+await a.getByRole('menuitem', { name: 'Ältere Stände …' }).click();
+const d = a.getByRole('dialog', { name: /Ältere Stände – Bauzeitenplan/ }); await d.waitFor(); await a.waitForTimeout(800);
+const n = await d.locator('.verlauf-liste li').count();
+ok(n > 3, `ältere Stände: ${n} Änderungen der Version`);
+await d.getByRole('button', { name: 'Auf diesen Stand' }).nth(Math.min(5, n - 2)).click(); await a.waitForTimeout(800);
+const damals = await plan();
+ok(damals !== vorher, 'auf einen früheren Stand gebracht');
+await a.keyboard.press('Control+z'); await a.waitForTimeout(800);
+ok(await plan() === vorher, 'Rückgängig: wieder der heutige Stand');
+ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
+await br.close();

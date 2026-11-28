@@ -1,0 +1,68 @@
+import { chromium } from 'playwright';
+const zu = async (s, n) => { await s.locator('.kopf .marke').click(); await s.locator('.kachel').filter({ has: s.locator('strong', { hasText: new RegExp('^' + n + '$') }) }).click(); };
+const br = await chromium.launch(); const fehler = [];
+const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
+const a = await (await br.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+a.on('pageerror', (e) => fehler.push('JS: ' + e.message));
+await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.kacheln').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+const B = 'http://localhost:8000';
+const snap = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
+const befehl = (objekt, objektId, werte) => a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt, art: 'aendern', objektId, werte }] } });
+await zu(a, 'Ausschreibung'); await a.getByRole('tab', { name: 'Angebote & Preisspiegel' }).click();
+await a.locator('.ansicht-kopf .kopf-lv .auswahlliste-knopf').click(); await a.getByRole('listbox', { name: 'Leistungsverzeichnis' }).getByRole('option', { name: /Malerarbeiten/ }).click(); await a.waitForTimeout(300);   // oben das LV wählen: die Liste zeigt seine Angebote
+await a.locator('.lvt-kopf .ps-kopf-bieter', { hasText: 'Kunz' }).first().click();
+await a.locator('.karte').getByRole('button', { name: 'Angebotsbesprechung anlegen' }).click();
+const k = a.locator('.platz-rechts .karte');
+await k.getByLabel('Vertragsstrafe').waitFor();
+ok(/Kunz/.test(await k.getByLabel('Bieter:in / AN').inputValue()), 'Protokoll angelegt, Bieter:in aus den Adressen');
+{ const kl = await k.getByLabel('Klärungen zum Angebot').inputValue(); ok(/Pos\. 01\.0030 Risse schließen: Bedarfsposition|Ohne Preis/.test(kl), 'Klärungspunkte aus dem Preisspiegel: ' + kl.replace(/\s+/g, ' ').slice(0, 160)); }
+ok(await k.getByLabel('Vertragsstrafe').inputValue() === 'keine', 'Vertragsgrundlagen ab Werk');
+{ const su = await k.getByLabel('Angebotssumme nach Prüfung').inputValue(); ok(/^€ [\d.]+,\d\d netto zuzüglich MwSt\. \(brutto € [\d.]+,\d\d\)$/.test(su), 'Angebotssumme nach Prüfung wie bisher: ' + su); }
+ok(await k.locator('.herkunft-daten').count() >= 5, 'Felder tragen „aus den Daten“');
+await a.screenshot({ path: '/tmp/pruef/bsp-1.png' });
+// von Hand: Nachlass; dann ändert sich das Angebot – Hinweis statt Überschreiben
+await k.getByLabel('Nachlass').fill('5 % (verhandelt)'); await k.getByLabel('Nachlass').press('Tab'); await a.waitForTimeout(300);
+const s = await snap(); const ang = s.angebot.find((x) => !x.geloescht && x.id === s.besprechung[0].werte.angebot); const lv = s.lv.find((x) => x.id === ang.werte.lv);
+await befehl('angebot', ang.id, { nachlass: 4 }); await befehl('lv', lv.id, { bindefrist: '2027-01-15' });
+await a.locator('.bsp-hinweis').waitFor({ timeout: 10000 });
+ok(/Nachlass.*4 %/.test(await a.locator('.bsp-hinweis').innerText()), 'Hinweis: Nachlass von Hand geändert, in den Daten jetzt 4 %');
+ok(/Gültigkeit/.test(await a.locator('.bsp-zeile').first().innerText()), 'Gültigkeit folgt den Daten (Aktualisieren)');
+await a.locator('.bsp-zeile').first().getByRole('button', { name: 'Aktualisieren' }).click(); await a.waitForTimeout(300);
+ok(await k.getByLabel('Gültigkeit').inputValue() === 'ja, gebunden bis 15.01.2027', 'Gültigkeit aktualisiert');
+await a.locator('.bsp-hinweis').getByRole('button', { name: 'Behalten' }).click(); await a.waitForTimeout(300);
+ok(await a.locator('.bsp-hinweis').count() === 0 && await k.getByLabel('Nachlass').inputValue() === '5 % (verhandelt)', 'Behalten: eigene Angabe bleibt, kein Hinweis mehr');
+ok(await a.getByRole('button', { name: /Drucken/ }).count() >= 1, 'Drucken / PDF an der Karte');
+// Abschließen: Angaben aus dem Gespräch gehen (mit Haken) in Adressen und LV – ein Rückgängig für alles
+await k.getByLabel('Rechtsform / Sitz').fill('GmbH, Sitz Essen, HRB 4711'); await k.getByLabel('Rechtsform / Sitz').press('Tab');
+await k.getByLabel('Mitarbeiter:innen', { exact: true }).fill('ca. 14'); await k.getByLabel('Mitarbeiter:innen', { exact: true }).press('Tab'); await a.waitForTimeout(300);
+ok(await a.locator('.bsp-abgleich').getByRole('button', { name: 'Blanko drucken' }).count() === 1 && await a.locator('.bsp-abgleich').getByRole('button', { name: 'Einlesen …' }).count() === 1, 'Karte: Papier – Blanko drucken · Einlesen');
+await a.locator('.bsp-abgleich').getByRole('button', { name: 'Abschließen …' }).click();
+const da = a.getByRole('dialog', { name: 'Angebotsbesprechung abschließen' }); await da.waitFor();
+const dt = await da.innerText();
+ok(/Sitz \/ Registergericht/.test(dt) && /Handelsregister/.test(dt) && /HRB 4711/.test(dt) && /Mitarbeiter:innen/.test(dt), 'Abschließen: Firmenangaben fürs Adressbuch – ' + dt.replace(/\s+/g, ' ').slice(0, 200));
+await da.getByRole('checkbox').nth(1).uncheck();
+await da.getByRole('button', { name: 'Abschließen' }).click(); await a.waitForTimeout(400);
+ok(/Abgeschlossen/.test(await a.locator('.bsp-abgleich').innerText()), 'abgeschlossen');
+{ const s2 = await snap(); const an = s2.angebot.find((x) => x.id === s2.besprechung[0].werte.angebot); const kt = s2.kontakt.find((x) => x.id === an.werte.bieter);
+  ok(kt.werte.hrb === 'HRB 4711' && kt.werte.mitarbeiter === 14 && kt.werte.rechtsform !== 'X', 'in den Adressen: HRB und Mitarbeiter:innen – ' + JSON.stringify([kt.werte.rechtsform, kt.werte.sitz, kt.werte.hrb, kt.werte.mitarbeiter])); }
+// Bauvertrag: an der Karte des beauftragten Angebots, aus Auftrag und Protokoll
+await a.getByRole('tab', { name: 'Angebote & Preisspiegel' }).click();
+if (!(await a.locator('.lvt-kopf .ps-kopf-bieter.gewaehlt', { hasText: 'Kunz' }).count())) await a.locator('.lvt-kopf .ps-kopf-bieter', { hasText: 'Kunz' }).first().click();
+await a.locator('.karte').getByRole('button', { name: 'Bauvertrag anlegen' }).click();
+const v = a.locator('.platz-rechts .karte');
+await v.getByLabel('§ 2 Vertragsbestandteile').waitFor();
+const best = await v.getByLabel('§ 2 Vertragsbestandteile').inputValue();
+ok(/2\. das Protokoll der Angebotsbesprechung vom/.test(best) && /VOB\/B/.test(best), 'Bauvertrag: Bestandteile mit Protokoll und VOB/B');
+const verg = await v.getByLabel('§ 3 Vergütung').inputValue(); ok(/Vorläufige Auftragssumme: [\d.]+,\d\d €/.test(verg), 'Vergütung mit der Auftragssumme: ' + verg.slice(-90));
+ok(/Kunz/.test(await v.getByRole('textbox', { name: /^Auftragnehmer:in/ }).inputValue()), 'Auftragnehmer:in aus den Adressen');
+await a.locator('.platz-mitte tbody tr:not([aria-hidden])').first().waitFor(); const zl = await a.locator('.platz-mitte tbody tr:not([aria-hidden])').allInnerTexts(); ok(zl.length === 1 && /Malerarbeiten/.test(zl[0]), 'unter Bauverträge gelistet: ' + zl.join(' | ').replace(/\s+/g, ' '));
+// Auftragsschreiben: derselbe Vertrag als Brief – Anrede mit Gegenstand, Abschnitte ohne §
+await v.getByRole('button', { name: /Drucken \/ PDF – Auftragsschreiben/ }).click();
+const ds = a.getByRole('dialog', { name: /Auftragsschreiben/ }); await ds.waitFor(); await a.waitForTimeout(400);
+const bs = await ds.locator('.druck-blatt > div').evaluate((el) => el.shadowRoot?.textContent ?? '');
+ok(/Sehr geehrte Damen und Herren/.test(bs) && /den Auftrag über: \S/.test(bs), 'Auftragsschreiben: Anrede mit dem Gegenstand');
+ok(/Vergütung/.test(bs) && !/§ 3/.test(bs) && /Mit freundlichen Grüßen/.test(bs), 'Auftragsschreiben: Abschnitte ohne §, mit Gruß');
+await ds.getByRole('button', { name: 'Schließen' }).click().catch(() => ds.getByRole('button', { name: 'Abbrechen' }).click());
+ok(!fehler.length, 'keine Fehler ' + fehler.join(' | '));
+await br.close();

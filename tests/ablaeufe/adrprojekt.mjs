@@ -1,0 +1,22 @@
+// Adressen: Reiter „Projekte“ – Projekt dazunehmen und lösen
+import { chromium } from 'playwright';
+const B = 'http://localhost:8000';
+const br = await chromium.launch(); const fehler = [];
+const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
+const a = await (await br.newContext({ viewport: { width: 1600, height: 950 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.kacheln').waitFor();
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Adressen$/ }) }).click();
+await a.locator('tr', { hasText: 'Dachdeckerei Beispiel' }).first().click();
+await a.getByRole('tab', { name: /^Projekte/ }).click();
+const k = a.locator('.platz-rechts');
+await k.getByRole('button', { name: /Projektliste dazunehmen/ }).click(); await a.getByRole('option', { name: /Musterprojekt/ }).click(); await a.waitForTimeout(300);
+ok(await k.locator('.kontakt-projekte li', { hasText: 'Musterprojekt' }).count() === 1, 'Projekt dazugenommen');
+ok((await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte.projekt.filter((x) => !x.geloescht).length === 1, 'aus der vorhandenen Projektliste – kein neues Projekt');
+ok(await a.locator('.auswahlliste-neu').count() === 0, 'kein „neu anlegen“ in der Liste');
+await k.getByRole('button', { name: /Vom Projekt lösen/ }).click(); await a.waitForTimeout(300);
+ok(await k.locator('.kontakt-projekte li').count() === 0, 'vom Projekt gelöst');
+await a.keyboard.press('Control+z'); await a.waitForTimeout(300);
+ok(await k.locator('.kontakt-projekte li').count() === 1, 'Rückgängig: wieder beteiligt');
+ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
+await br.close();

@@ -1,0 +1,21 @@
+// Design einfügen (shadcn-Format) auf der Seite Darstellung
+import { chromium } from 'playwright';
+const B = 'http://localhost:8000'; const fehler = []; const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
+const br = await chromium.launch(); const a = await br.newPage({ viewport: { width: 1500, height: 900 } }); a.on('pageerror', (e) => fehler.push(e.message));
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.kacheln').waitFor();
+const v = (n) => a.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim(), n);
+await a.locator('.kopf-person').click(); await a.getByRole('menuitem', { name: /Darstellung/ }).click();
+const d = a.locator('.darstellung'); await d.waitFor();
+await d.getByRole('radiogroup', { name: 'Hell oder dunkel' }).getByRole('radio', { name: 'Dunkel', exact: true }).click(); await a.waitForTimeout(200);
+ok(await v('grund') === '#15181d', 'Dunkel wirkt sofort');
+await d.getByRole('radiogroup', { name: 'Hell oder dunkel' }).getByRole('radio', { name: 'Hell', exact: true }).click();
+await d.getByRole('button', { name: /Design einfügen/ }).click();
+await d.getByLabel('Name des Designs').fill('Rose');
+await d.getByLabel('Theme (CSS)').fill(':root { --background: #fff7f8; --card: #ffffff; --primary: #e11d48; --primary-foreground: #fff; --radius: 1rem; --font-sans: "Space Grotesk", sans-serif; } .dark { --background: #1a0b10; --primary: #fb7185; }');
+await d.getByRole('button', { name: 'Übernehmen' }).click();
+await d.getByRole('radio', { name: /Rose/ }).waitFor(); await a.waitForTimeout(300);
+ok(await v('akzent') === '#e11d48' && await v('rund') === '2', 'eingefügtes Theme gilt sofort (Farbe, Ecken)');
+await a.reload(); await a.locator('.kopf').waitFor(); await a.waitForTimeout(800);
+ok(await v('akzent') === '#e11d48', 'nach Neuladen: Design bleibt (am Server gemerkt)');
+ok(!fehler.length, fehler.length ? fehler.join('\n') : 'keine JavaScript-Fehler'); await br.close();

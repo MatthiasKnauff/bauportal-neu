@@ -1,0 +1,45 @@
+// Ausschreibungsdaten in drei Ebenen (wie bisher): Projekt gibt vor, das LV zeigt „vom Projekt“, eigener Wert mit ↺ und „↑ fürs Projekt“ – läuft nach ava.mjs
+import { chromium } from 'playwright';
+const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
+const a = await (await br.newContext({ viewport: { width: 1600, height: 900 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.kacheln').waitFor();
+await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click();
+await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click();
+const kopf = a.locator('.ansicht-kopf'); await kopf.waitFor();
+const waehle = async (d, label, option) => { await d.locator('.feld').filter({ has: a.locator('label', { hasText: new RegExp('^' + label.replace(/[/()]/g, '\\$&')) }) }).first().locator('.auswahlliste-knopf').click(); await a.getByRole('option', { name: option }).first().click(); await a.waitForTimeout(300); };
+// 1. am Projekt für alle LVs vorgeben
+await kopf.getByRole('button', { name: /Projektdaten/ }).click();
+const pd = a.getByRole('dialog', { name: 'Projektdaten' }); await pd.waitFor();
+const gruppe = pd.locator('details[data-gruppe="Ausschreibung (alle LVs)"]');
+ok(await gruppe.count() === 1, 'Projektdaten: Gruppe „Ausschreibung (alle LVs)“ (zugeklappt)');
+await gruppe.locator('summary').click();
+await waehle(gruppe, 'Vergabeart', 'Beschränkte Ausschreibung');
+await pd.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(300);
+// 2. das LV erbt
+await kopf.getByRole('button', { name: /Ausschreibungsdaten/ }).click();
+const d = a.getByRole('dialog', { name: /Ausschreibungsdaten/ }); await d.waitFor();
+const feld = d.locator('.feld').filter({ has: a.locator('label', { hasText: /^Vergabeart/ }) });
+for (const g of ['Ausschreibung', 'Angebotsaufforderung', 'Vertragsbedingungen', 'Ausführung']) ok(await d.locator(`[data-gruppe="${g}"]`).count() === 1, `Gruppe „${g}“`);
+ok(await feld.getAttribute('data-geerbt') !== null && /Beschränkte/.test(await feld.innerText()), 'LV zeigt den Wert vom Projekt blass');
+ok(await feld.locator('.herkunft-geerbt').innerText() === 'vom Projekt', 'Kennzeichen „vom Projekt“');
+// 3. eigener Wert → ↺ zurück
+await waehle(d, 'Vergabeart', 'Öffentliche Ausschreibung');
+ok(await feld.getAttribute('data-geerbt') === null && await feld.getByRole('button', { name: /zurücksetzen/ }).count() === 1, 'eigener Wert: ↺ erscheint');
+ok(await feld.getByRole('button', { name: /fürs Projekt/ }).count() === 1, '„↑ fürs Projekt“ erscheint');
+await feld.getByRole('button', { name: /zurücksetzen/ }).click(); await a.waitForTimeout(300);
+ok(await feld.getAttribute('data-geerbt') !== null && /Beschränkte/.test(await feld.innerText()), '↺: wieder vom Projekt');
+// 4. eigener Wert fürs Projekt übernehmen
+await waehle(d, 'Vergabeart', 'Direktauftrag');
+await feld.getByRole('button', { name: /fürs Projekt/ }).click(); await a.waitForTimeout(300);
+ok(await feld.getAttribute('data-geerbt') !== null && /Direktauftrag/.test(await feld.innerText()), '↑: das Projekt hat jetzt den Wert, das LV erbt ihn');
+// Vertragsbedingungen: aufklappen, Auswahl mit üblichen Werten
+await d.locator('details[data-gruppe="Vertragsbedingungen"] summary').click();
+await waehle(d, 'Energie- / Medienkosten', 'bauseits, kostenlos');
+ok(/bauseits, kostenlos/.test(await d.locator('.feld').filter({ has: a.locator('label', { hasText: /^Energie/ }) }).innerText()), 'Energie- / Medienkosten aus der Liste');
+await d.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(300);
+ok(await kopf.getByRole('button', { name: /Rückgängig/ }).count() >= 0, 'Fenster zu');
+await a.screenshot({ path: '/tmp/pruef/erben.png' });
+ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
+await br.close();

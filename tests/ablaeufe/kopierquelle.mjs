@@ -1,0 +1,49 @@
+// Kopierquelle (wie bisher): rechts ein anderes LV des Projekts, Titel anhaken bringt alles darunter mit, „← Übernehmen“ unter die markierte Zeile – läuft nach ava.mjs
+import { chromium } from 'playwright';
+const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
+const a = await (await br.newContext({ viewport: { width: 1600, height: 900 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.kacheln').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click();
+await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click(); await a.waitForTimeout(300);
+{ const r = a.locator('.lvt-lv:not(.offen)', { hasText: 'Maler aus GAEB' }); if (await r.count()) await r.first().click(); await a.waitForTimeout(400); }
+const zeilen = a.locator('.lvt-lv.offen ~ .lvt-zeilen .lvt-zeile[data-id], .lvt-zeilen .lvt-zeile[data-id]');
+const vorher = await a.locator('.lvt-zeile[data-id]').count();
+await a.locator('.lvt-zeile', { hasText: 'Wände streichen' }).first().click(); await a.waitForTimeout(200);
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Kopierquelle' }).click();
+const kq = a.locator('.kopierquelle'); await kq.waitFor();
+ok(/dieses Projekt/.test(await kq.locator('.auswahlliste-knopf').first().innerText()), 'Quelle: dieses Projekt vorgewählt');
+await kq.locator('.auswahlliste-knopf').nth(1).click(); await a.getByRole('option', { name: /Malerarbeiten/ }).first().click(); await a.waitForTimeout(300);
+const n = await kq.locator('.kq-zeile').count();
+ok(n > 1, `Zeilen des anderen LV: ${n}`);
+await kq.locator('.kq-zeile:not(.titel)').nth(2).locator('input').check();
+const gew = Number((/(\d+) Position/.exec(await kq.locator('.kq-fuss').innerText()) ?? [])[1]);
+ok(gew === 1, `eine Position gewählt: ${gew}`);
+await kq.getByRole('button', { name: '← Übernehmen' }).click(); await a.waitForTimeout(600);
+const nachher = await a.locator('.lvt-zeile[data-id]').count();
+ok(nachher === vorher + 1, `im LV eingefügt: ${vorher} → ${nachher} Zeilen`);
+const texte = await a.locator('.lvt-zeile[data-id]').allInnerTexts(), i = texte.findIndex((t) => /Wände streichen/.test(t));
+ok(i >= 0 && /Risse/.test(texte[i + 1] ?? '') && /Decken/.test(texte[i + 2] ?? ''), 'Position direkt unter der markierten Zeile eingefügt');
+// ein Titel kommt hinter den Titel der markierten Position (Titel und Positionen nicht gemischt)
+await a.keyboard.press('Control+z'); await a.waitForTimeout(400);
+await kq.locator('.kq-zeile.titel').first().locator('input').check(); await kq.getByRole('button', { name: '← Übernehmen' }).click(); await a.waitForTimeout(600);
+ok((await a.locator('.lvt-zeile[data-id]').allInnerTexts()).some((t) => /^\s*02\s+Innenwände/.test(t)), 'Titel als 02 hinter dem Titel der markierten Position');
+await a.keyboard.press('Control+z'); await a.waitForTimeout(400);
+ok(await a.locator('.lvt-zeile[data-id]').count() === vorher, 'ein Rückgängig nimmt alles zurück');
+// Ziehen: eine Position aus der Kopierquelle auf die untere Hälfte von „Decken streichen“
+await a.keyboard.press('Control+z'); await a.waitForTimeout(400);
+{ const q = kq.locator('.kq-zeile:not(.titel)').first(), z = a.locator('.lvt-zeile', { hasText: 'Decken streichen' }).first();
+  const bq = await q.boundingBox(), bz = await z.boundingBox();
+  await a.mouse.move(bq.x + 120, bq.y + bq.height / 2); await a.mouse.down(); await a.mouse.move(bq.x + 100, bq.y + 30, { steps: 4 });
+  await a.mouse.move(bz.x + 200, bz.y + bz.height * 0.75, { steps: 8 }); await a.waitForTimeout(100);
+  ok(await a.locator('.lvt-ziel').count() === 1, 'beim Ziehen: Einfügelinie im LV');
+  await a.mouse.up(); await a.waitForTimeout(500); }
+{ const t = await a.locator('.lvt-zeile[data-id]').allInnerTexts(), i = t.findIndex((x) => /Decken streichen/.test(x));
+  ok(t.length === vorher + 1 && /Wände streichen/.test(t[i + 1] ?? ''), 'gezogen: unter „Decken streichen“ eingefügt'); }
+// Positionsdatenbank
+await kq.locator('.auswahlliste-knopf').first().click(); await a.getByRole('option', { name: /Positionsdatenbank/ }).click();
+ok(await kq.getByRole('searchbox').count() === 1, 'Positionsdatenbank: Suchfeld');
+await kq.getByRole('button', { name: /Kopierquelle schließen|Schließen/ }).first().click().catch(() => {});
+await a.screenshot({ path: '/tmp/pruef/kopierquelle.png' });
+ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
+await br.close();

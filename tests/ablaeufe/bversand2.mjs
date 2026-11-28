@@ -1,0 +1,76 @@
+// Versand wie bisher je Firma aufklappbar: Ansprechperson (E-Mail, Anrede), Telefonnotizen, angerufen, zugesagt bis, einzeln senden,
+// „n noch nicht angeschrieben“, Text für dieses LV merken; Nachverfolgen über alle Projekte mit Filter und „✉ erinnern“ – läuft nach ava.mjs
+import { chromium } from 'playwright';
+const B = 'http://localhost:8000';
+const br = await chromium.launch(); const fehler = [];
+const a = await (await br.newContext({ viewport: { width: 1388, height: 806 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.kacheln').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+const snap = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
+let S = await snap();
+const lv = S.lv.find((x) => !x.geloescht && /Maler/.test(x.werte.name));
+const ang = S.angebot.filter((x) => !x.geloescht && x.werte.lv === lv.id);
+const k0 = ang[0].werte.bieter;
+await a.request.post(B + '/api/befehle', { data: { befehle: [
+  ...ang.map((x) => ({ id: crypto.randomUUID(), gesehen: 0, objekt: 'angebot', art: 'aendern', objektId: x.id, werte: { angeschrieben: null, eingang: null, beauftragt: false, rueckmeldung: 'offen' } })),
+  ...ang.map((x, i) => ({ id: crypto.randomUUID(), gesehen: 0, objekt: 'kontakt', art: 'aendern', objektId: x.werte.bieter, werte: { email: `bieter${i}@beispiel.de` } })),
+  { id: crypto.randomUUID(), gesehen: 0, objekt: 'kontaktweg', art: 'anlegen', objektId: crypto.randomUUID(), werte: { kontakt: k0, art: 'person', anrede: 'Frau', wert: 'Petra Kalk', email: 'kalk@beispiel.de', bezeichnung: 'Kalkulation' } },
+  { id: crypto.randomUUID(), gesehen: 0, objekt: 'lv', art: 'aendern', objektId: lv.id, werte: { status: 'versendet', abgabe: '2026-12-10', rueckmeldung_bis: '2026-12-01' } }] } });
+await a.waitForTimeout(800);
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click(); await a.waitForTimeout(600);
+await a.getByRole('tab', { name: 'Versand & Rücklauf' }).click(); await a.waitForTimeout(500);
+await a.locator('.lv-liste-lv', { hasText: 'Malerarbeiten' }).first().click(); await a.waitForTimeout(300);
+ok(/noch nicht angeschrieben/.test(await a.locator('.vr-jetzt').innerText()), 'Hinweis „n noch nicht angeschrieben“');
+const name0 = S.kontakt.find((x) => x.id === k0).werte.name;
+const zeile = a.locator('table.versand tbody tr', { hasText: name0 }).first();
+await zeile.locator('.vr-auf').click(); await a.waitForTimeout(200);
+const det = a.locator('tr.vr-det').first();
+await det.getByRole('button', { name: /Firma allgemein|Ansprechperson/ }).first().click(); await a.getByRole('option', { name: /Petra Kalk/ }).click(); await a.waitForTimeout(300);
+S = await snap(); let an = S.angebot.find((x) => x.id === ang[0].id);
+ok(an.werte.ansprechpartner === 'Petra Kalk' && an.werte.an_email === 'kalk@beispiel.de', 'Ansprechperson wählen: Name und ihre E-Mail');
+ok(/kalk@beispiel\.de/.test(await zeile.innerText()), 'Zeile zeigt „An“');
+{ const b = await a.locator('.ps-rollen').first().evaluate((e) => e.scrollWidth - e.clientWidth); ok(b <= 1, `Versand ohne waagerechtes Rollen (${b} px)`); await a.screenshot({ path: '/tmp/pruef/bversand2a.png' }); }
+ok((await det.getByLabel('Anrede').getAttribute('placeholder')) === 'Sehr geehrte Frau Kalk,', 'Anrede aus der Ansprechperson');
+await det.getByRole('textbox', { name: 'Telefonnotiz' }).fill('Rückruf zugesagt'); await det.getByRole('textbox', { name: 'Telefonnotiz' }).press('Enter'); await a.waitForTimeout(300);
+await det.getByRole('button', { name: '📞 angerufen' }).click(); await a.waitForTimeout(300);
+S = await snap(); const N = S.telefonnotiz.filter((x) => x.werte.angebot === ang[0].id && !x.geloescht);
+ok(N.length === 2 && N.some((x) => x.werte.text === 'angerufen') && N.every((x) => x.werte.wer && /T\d\d:\d\d$/.test(x.werte.zeit)), `Telefonnotizen mit Zeit und Name (${N.length})`);
+ok(/☎/.test(await zeile.innerText()), 'zuletzt: ☎');
+// einzeln senden: Dialog nur für diese Firma, an die Ansprechperson, mit ihrer Anrede
+await det.getByRole('button', { name: /jetzt senden/ }).click();
+const d = a.getByRole('dialog').filter({ hasText: 'Angebotsanfrage' }).last(); await d.waitFor();
+const dt = await d.innerText();
+ok(/Sehr geehrte Frau Kalk,/.test(dt) && !/bieter1@/.test(dt), 'Einzeln senden: nur diese Firma, Anrede der Ansprechperson');
+await d.getByLabel('Text', { exact: true }).fill((await d.getByLabel('Text', { exact: true }).inputValue()).replace('Mit freundlichen Grüßen', 'Wir freuen uns auf Ihr Angebot.\n\nMit freundlichen Grüßen'));
+await d.getByRole('button', { name: /In den Postausgang/ }).click(); await a.waitForTimeout(800);
+S = await snap();
+const m = S.nachricht.filter((x) => !x.geloescht && x.werte.quelle === `angebot|${ang[0].id}`);
+ok(m.length === 1 && m[0].werte.an === 'kalk@beispiel.de' && /^Sehr geehrte Frau Kalk,/.test(m[0].werte.text), 'Mail an die Ansprechperson');
+const lv1 = S.lv.find((x) => x.id === lv.id);
+ok(/Wir freuen uns/.test(lv1.werte.versand_texte || '') && /\{abgabe\}/.test(lv1.werte.versand_texte || ''), 'Text für dieses LV gemerkt (mit Platzhaltern)');
+ok(S.angebot.find((x) => x.id === ang[0].id).werte.angeschrieben, 'angeschrieben am gesetzt');
+// auch für ein anderes LV anfragen
+const vorher = S.angebot.filter((x) => !x.geloescht && x.werte.bieter === k0).length;
+await det.getByRole('button', { name: /Auch anfragen/ }).click(); await a.getByRole('option').first().click(); await a.waitForTimeout(400);
+S = await snap(); ok(S.angebot.filter((x) => !x.geloescht && x.werte.bieter === k0).length === vorher + 1, 'Auch anfragen für ein weiteres LV');
+// Stand „will abgeben“ → zugesagt bis
+await zeile.getByRole('button', { name: /Rückmeldung/ }).first().click(); await a.getByRole('option', { name: 'will abgeben' }).click(); await a.waitForTimeout(300);
+ok(await det.getByText('Abgabe zugesagt bis').count() === 1, 'will abgeben: „zugesagt bis“');
+// Nachverfolgen: alle Projekte, LV-Zeile, erinnern nur diese Firma
+await a.getByRole('tab', { name: 'Nachverfolgen' }).click(); await a.waitForTimeout(600);
+await a.getByRole('radio', { name: 'alle', exact: true }).click(); await a.waitForTimeout(300);
+const nv = a.locator('.nv-lv', { hasText: 'Malerarbeiten' }).first();
+ok(await nv.count() === 1 && /Rücklauf 0\//.test(await nv.innerText()), 'Nachverfolgen: LV-Zeile mit Rücklauf');
+ok(/laufend 1/.test(await a.locator('.nv-kopf').innerText()), 'Filter mit Anzahl');
+await nv.getByRole('button', { name: '✉ erinnern' }).first().click();
+const e = a.getByRole('dialog').filter({ hasText: 'erinnern' }).last(); await e.waitFor();
+ok((await e.innerText()).includes(name0) && /Erinnerung/.test(await e.getByLabel('Betreff').inputValue()), 'erinnern: nur diese Firma');
+await e.getByRole('button', { name: 'Abbrechen' }).click();
+await a.locator('.nv-lv .ps-rollen').first().evaluate((e) => { e.scrollLeft = 0; }); await a.screenshot({ path: '/tmp/pruef/bversand2.png' });
+const breit = await a.locator('.nv-lv .ps-rollen').first().evaluate((e) => e.scrollWidth - e.clientWidth); ok(breit <= 1, `Nachverfolgen ohne waagerechtes Rollen (${breit} px)`);
+await a.locator('.nv-kopf input[type=search]').fill('gibtsnicht'); await a.waitForTimeout(200);
+ok(/Nichts in dieser Auswahl/.test(await a.locator('.nachverfolgen').innerText()), 'Suche filtert');
+
+ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
+await br.close();

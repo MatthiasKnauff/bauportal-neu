@@ -1,0 +1,12 @@
+import { chromium } from 'playwright';
+const br = await chromium.launch(); const fehler = [];
+const c = await br.newContext({ viewport: { width: 1500, height: 950 } }); const a = await c.newPage();
+a.on('pageerror', (e) => fehler.push('JS: ' + e.message));
+await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.kacheln').waitFor();
+await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+await a.locator('.projektkacheln').waitFor();
+console.log('     ' + (await a.locator('.projektkachel strong').allInnerTexts()).join(' | '));
+await a.screenshot({ path: '/tmp/pruef/start-2.png', fullPage: true });
+await a.locator('.projektkachel').first().click(); await a.locator('.bzp').waitFor(); console.log('ok   Kachel öffnet den Bauzeitenplan');
+console.log(fehler.length ? fehler.join('\n') : 'keine JavaScript-Fehler'); await br.close();

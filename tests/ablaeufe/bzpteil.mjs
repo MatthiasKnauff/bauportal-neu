@@ -1,0 +1,40 @@
+// Bauzeitenplan: Leistungen eintippen, Dauer/Vorgänger, Gruppe, Balken ziehen, verknüpfen, Strg+Z
+import { chromium } from 'playwright';
+const zu = async (s, n) => { await s.locator('.kopf .marke').click(); await s.locator('.kachel').filter({ has: s.locator('strong', { hasText: new RegExp('^' + (n === 'Projekte' ? 'Verwaltung' : n) + '$') }) }).click(); if (n === 'Projekte') await s.getByRole('tab', { name: 'Projekte', exact: true }).click(); };
+const B = 'http://localhost:8000';
+const br = await chromium.launch(); const fehler = [];
+const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
+const c = await br.newContext({ viewport: { width: 1500, height: 950 } }); const a = await c.newPage();
+a.on('response', (r) => { if (r.status() === 409) console.log('     409:', r.url(), r.request().postData()?.slice(0, 300)); });
+a.on('pageerror', (e) => fehler.push('JS: ' + e.message)); a.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) fehler.push('Konsole: ' + m.text()); });
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.kacheln').waitFor();
+await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+await zu(a, 'Bauzeitenplan');
+await a.locator('.bzp-zeile').first().waitFor();
+const zeilen = a.locator('.bzp-zeilen .bzp-zeile:not(.bzp-neu)');
+const zelle = (z, s) => zeilen.nth(z).locator('.bzp-zelle').nth(s);
+const setze = async (z, s, text) => { await zelle(z, s).click(); await a.keyboard.press('F2'); await a.keyboard.press('Control+A'); await a.keyboard.type(text); await a.keyboard.press('Enter'); };
+// Mauerwerk EG (2 Wochen) in der Mitte unterbrechen – Kontextmenü am Balken
+await a.locator('.bzp-vorgang').nth(2).locator('.bzp-balken-teil').first().scrollIntoViewIfNeeded();
+const mw = await a.locator('.bzp-vorgang').nth(2).locator('.bzp-balken-teil').first().boundingBox();
+await a.mouse.click(mw.x + mw.width / 2, mw.y + mw.height / 2, { button: 'right' });
+await a.screenshot({ path: '/tmp/pruef/bzpteil-menue.png' }); await a.getByRole('menuitem', { name: /Hier unterbrechen/ }).click({ timeout: 5000 });
+await a.waitForTimeout(300);
+const teile = a.locator('.bzp-vorgang').nth(2).locator('.bzp-balken-teil');
+ok(await teile.count() === 2, 'Mauerwerk EG ist geteilt: ' + await teile.count() + ' Teile');
+const punkt1 = a.locator('.bzp-vorgang').nth(2).locator('.bzp-punkt').filter({ has: a.locator('title', { hasText: 'Teil 1' }) });
+ok(await punkt1.count() === 1, 'jeder frühere Teil hat seinen Verbindungspunkt');
+await punkt1.scrollIntoViewIfNeeded(); const p = await punkt1.boundingBox();
+const ziel = await a.locator('.bzp-vorgang').nth(5).locator('.bzp-balken-teil').first().boundingBox();
+await a.mouse.move(p.x + p.width / 2, p.y + p.height / 2); await a.mouse.down(); await a.mouse.move(ziel.x + 5, ziel.y + ziel.height / 2, { steps: 8 }); await a.mouse.up();
+await a.waitForTimeout(300);
+await zelle(2, 1).click();   // markiert: ihre Pfeile werden gezeigt
+await a.waitForTimeout(200);
+const t1 = await teile.nth(0).boundingBox();
+const starts = await a.locator('.bzp-pfeil path').evaluateAll((l) => l.map((x) => Number(/^M([\d.]+)/.exec(x.getAttribute('d') ?? '')?.[1])));
+const svg = await a.locator('.bzp-balken').boundingBox();
+ok(starts.some((s) => Math.abs(svg.x + s - (t1.x + t1.width)) < 3), `Pfeil beginnt am Ende von Teil 1 (Pfeile ab x: ${starts.join(', ')})`);
+await a.screenshot({ path: '/tmp/pruef/bzpteil.png' });
+ok(!fehler.length, 'keine Fehler ' + fehler.join(' | '));
+await br.close();

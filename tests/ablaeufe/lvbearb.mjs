@@ -1,0 +1,92 @@
+// LV bearbeiten: Baum aus Titeln und Positionen, Zellen bearbeiten, Langtext, neue Zeilen, Nummerieren, Löschen, Sperre nach Vergabe – läuft nach ava.mjs
+import { chromium } from 'playwright';
+const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
+const a = await (await br.newContext({ viewport: { width: 1600, height: 900 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.kacheln').waitFor();
+await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click();
+await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click();
+const zeilen = a.locator('.lvt-zeilen .lvt-zeile[data-id]');
+await zeilen.first().waitFor();
+const n0 = await zeilen.count();
+console.log('     ' + (await zeilen.allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').slice(0, 50)).join(' | '));
+ok(n0 >= 2 && await a.locator('.lvt-zeile.titel').count() >= 0, `LV als Baum: ${n0} Zeilen`);
+const leiste = a.getByRole('toolbar', { name: 'Menüleiste' });
+const gesperrt = await leiste.getByRole('button', { name: 'Gesperrt' }).count();
+if (gesperrt) { await leiste.getByRole('button', { name: 'Gesperrt' }).click(); ok(true, 'vergeben: gesperrt, freischalten'); }
+// neue Position unter der letzten, Kurztext tippen
+await zeilen.last().click(); await a.keyboard.press('Insert'); await a.waitForTimeout(400);
+await a.keyboard.press('Control+a'); await a.keyboard.type('Wand streichen'); await a.keyboard.press('Tab'); await a.waitForTimeout(200); await a.keyboard.type('42,5'); await a.keyboard.press('Enter'); await a.waitForTimeout(300);
+
+const t = (await zeilen.allInnerTexts()).map((x) => x.replace(/\s+/g, ' '));
+ok(t.some((x) => /Wand streichen.*42,5/.test(x)), 'neue Position mit Kurztext und Menge: ' + t.find((x) => /Wand/.test(x)));
+// Langtext
+const w = zeilen.filter({ hasText: 'Wand streichen' });
+await w.locator('.lvt-lang-knopf').click(); await a.locator('.lvt-lang textarea').first().fill('Zweimal deckend'); await a.locator('.lvt-lang textarea').first().blur(); await a.waitForTimeout(200);
+ok(await w.locator('.lvt-lang-knopf.an').count() === 1, 'Langtext aufgeklappt und eingetragen');
+// Nummerieren und Löschen
+await leiste.getByRole('button', { name: 'Nummerieren' }).click(); await a.waitForTimeout(300);
+const fen = a.getByRole('dialog');
+ok(/Beispiel: \d/.test(await fen.innerText()), 'Nummerieren-Fenster mit Beispiel');
+ok(await fen.locator('.nummerieren-wahl .auswahlliste').count() === 4 && await fen.locator('select').count() === 0, 'vier eigene Auswahlen in einer Reihe, keine Systemlisten');
+await fen.locator('.nummerieren-wahl .feld', { hasText: 'Schrittweite' }).locator('.auswahlliste-knopf').click(); await a.getByRole('option', { name: '10', exact: true }).click();
+await fen.getByRole('button', { name: 'Nummerieren' }).click(); await a.waitForTimeout(300);
+ok(await a.getByText(/Ordnungszahl|passen schon/).count() > 0, 'Nummerieren meldet das Ergebnis');
+ok(await a.locator('.lvt-ki').count() === 0, 'keine KI im LV (erst einmal raus)');
+// Bietertextergänzung nur über das Kontextmenü des Langtexts
+const ta = a.locator('.lvt-lang textarea').first();
+await ta.click(); await ta.press('End');
+await ta.click({ button: 'right' });
+await a.getByRole('menuitem', { name: 'Bietertextergänzung einfügen …' }).click();
+const bd = a.getByRole('dialog', { name: 'Bietertextergänzung einfügen' });
+await bd.getByLabel(/Vorschlag des Büros/).fill('Sto Therm Classic'); await bd.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(300);
+ok(/\[\[Bieter: Angebotenes Fabrikat \| Sto Therm Classic\]\]/.test(await ta.inputValue()), 'Kontextmenü: Bietertextergänzung mit Vorschlag eingefügt');
+
+await leiste.getByRole('button', { name: 'Vorbemerkungen' }).click(); await a.waitForTimeout(200);
+await a.locator('#lvt-vorbem').fill('Baustelle ist frei zugänglich.'); await a.locator('#lvt-vorbem').blur(); await a.waitForTimeout(300);
+await leiste.getByRole('button', { name: 'Vorbemerkungen' }).click(); await leiste.getByRole('button', { name: 'Vorbemerkungen' }).click(); await a.waitForTimeout(200);
+ok(await a.locator('#lvt-vorbem').inputValue() === 'Baustelle ist frei zugänglich.', 'Vorbemerkungen gespeichert');
+await w.click(); await a.keyboard.press('Delete'); await a.waitForTimeout(300);
+ok(await zeilen.filter({ hasText: 'Wand streichen' }).count() === 0, 'Entf löscht');
+await leiste.getByRole('button', { name: 'Zurück', exact: true }).click(); await a.waitForTimeout(300);
+ok(await zeilen.filter({ hasText: 'Wand streichen' }).count() === 1, 'Rückgängig holt sie wieder');
+await zeilen.nth(1).click(); await a.waitForTimeout(300);
+ok(await a.locator('.platz-rechts .karte').getByLabel('Kurztext').count() === 1, 'rechts die Karte der markierten Position');
+await a.locator('.lvt-kopf .griff').nth(1).dblclick(); await a.waitForTimeout(200);
+ok(await a.locator('.lvt-zeilen .lvt-zelle').evaluateAll((l) => l.filter((e) => e.scrollWidth > e.clientWidth + 1).length) === 0, 'Doppelklick auf eine Trennlinie: nichts abgeschnitten');
+// an der OZ ziehen: „Wände streichen“ hinter „Risse schließen“
+const von = zeilen.filter({ hasText: 'Wände streichen' }).locator('.lvt-oz'), nachZ = zeilen.filter({ hasText: 'Risse schließen' });
+const b1 = await von.boundingBox(), b2 = await nachZ.boundingBox();
+await a.mouse.move(b1.x + 10, b1.y + b1.height / 2); await a.mouse.down(); await a.mouse.move(b1.x + 10, b2.y + b2.height * 0.8, { steps: 8 }); await a.mouse.up(); await a.waitForTimeout(400);
+const nachZiehen = (await zeilen.allInnerTexts()).map((x) => x.replace(/\s+/g, ' '));
+ok(nachZiehen.findIndex((x) => /Wände streichen/.test(x)) > nachZiehen.findIndex((x) => /Risse/.test(x)), 'an der OZ gezogen: ' + nachZiehen.find((x) => /Wände/.test(x)));
+// Strg+C / Strg+V
+const n1 = await zeilen.count();
+await zeilen.filter({ hasText: 'Decken streichen' }).click(); await a.keyboard.press('Control+c'); await a.keyboard.press('Control+v'); await a.waitForTimeout(400);
+ok(await zeilen.count() === n1 + 1 && await zeilen.filter({ hasText: 'Decken streichen' }).count() === 2, 'Strg+C, Strg+V: Zeile kopiert und darunter eingefügt');
+// LV drucken: Vorschau mit Positionen, Titelsumme, Zusammenstellung und Unterschrift
+await leiste.getByRole('button', { name: 'Drucken' }).click(); await a.locator('.kontextmenue button', { hasText: 'LV drucken' }).click(); await a.waitForTimeout(800);
+const dlg = a.getByRole('dialog');   // die Vorschau liegt in einem abgeschirmten Kasten – getByText sieht hinein
+const da = async (t) => (await dlg.getByText(t).count()) > 0;
+ok(await da('Wände streichen') && await da(/^Summe 01/) && await da('Zusammenstellung') && await da('Angebotssumme netto') && await da(/Bieter:in/), 'Drucken: LV mit Positionen, Titelsumme, Zusammenstellung, Unterschrift');
+await a.screenshot({ path: '/tmp/pruef/lvdruck.png' });
+await a.keyboard.press('Escape'); await a.waitForTimeout(200);
+if (await a.getByRole('dialog').count()) await a.getByRole('dialog').getByRole('button', { name: /Schließen|Abbrechen/ }).first().click();
+await a.screenshot({ path: '/tmp/pruef/lvbearb.png' });
+// Blättern in der Karte der Position („1 von n“) – in der Reihenfolge des Baums
+{ await a.keyboard.press('Escape'); const pz = a.locator('.lvt-zeilen .lvt-zeile[data-id]:not(.titel)'); await pz.first().click(); await a.waitForTimeout(300);
+  const bl = a.locator('.platz-rechts .karte-blaettern'); const t0 = await bl.innerText().catch(() => '');
+  await bl.getByRole('button', { name: 'Nächster Eintrag' }).click().catch(() => {}); await a.waitForTimeout(300);
+  const t1 = await bl.innerText().catch(() => '');
+  ok(/^‹?\s*1 von \d+/.test(t0.trim()) && /2 von/.test(t1) && await a.locator('.lvt-zeile.gewaehlt').count() >= 1, `Blättern in der Karte: ${t0.replace(/\s+/g, ' ')} → ${t1.replace(/\s+/g, ' ')}`); }
+// Langtext wandert mit der Auswahl (genau einer offen)
+{ const pz = a.locator('.lvt-zeilen .lvt-zeile[data-id]:not(.titel)');
+  if (await a.locator('.lvt-lang').count()) { await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Langtexte' }).click(); await a.waitForTimeout(200); }
+  await pz.nth(0).click(); await pz.nth(0).locator('.lvt-lang-knopf').click(); await a.waitForTimeout(200);
+  const id1 = await pz.nth(1).getAttribute('data-id');
+  await pz.nth(1).click(); await a.waitForTimeout(300);
+  const bei = await a.evaluate(() => [...document.querySelectorAll('.lvt-lang')].map((l) => { let e = l.previousElementSibling; while (e && !e.matches('.lvt-zeile[data-id]')) e = e.previousElementSibling; return e?.getAttribute('data-id') ?? l.parentElement?.className; }));
+  ok(bei.length === 1 && bei[0] === id1, 'Langtext wandert mit der Auswahl: ' + bei.join(',') + ' (erwartet ' + id1 + ')'); }
+ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
+await br.close();

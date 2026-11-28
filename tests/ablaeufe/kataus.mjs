@@ -1,0 +1,23 @@
+// Leistungskatalog: Aus Projekten … übernimmt Leistungen der Pläne als eigene; Import-Knopf da – läuft nach bzp.mjs
+import { chromium } from 'playwright';
+const B = 'http://localhost:8000';
+const br = await chromium.launch(); const fehler = []; const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
+const a = await (await br.newContext({ viewport: { width: 1500, height: 900 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.kacheln').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+await a.locator('.kachel', { has: a.locator('strong', { hasText: /^Bauzeitenplan$/ }) }).click(); await a.waitForTimeout(1200);
+await a.locator('.platz-links').getByRole('tab', { name: 'Leistungskatalog' }).click(); await a.waitForTimeout(800);
+const leiste = a.getByRole('toolbar', { name: 'Menüleiste' });
+ok(await leiste.getByRole('button', { name: 'Import' }).count() === 1, 'Import (Excel/CSV) in der Menüleiste');
+const zahl = async () => parseInt((await a.locator('.menueleiste, [role=toolbar]').first().innerText()).match(/(\d+) Leistungskatalog/)?.[1] ?? '0');
+const n0 = await zahl();
+await leiste.getByRole('button', { name: 'Aus Projekten …' }).click();
+const d = a.getByRole('dialog', { name: 'Leistungen aus Projekten übernehmen' }); await d.waitFor();
+const zeilen = await d.locator('tbody tr').count();
+console.log('     ' + (await d.locator('tbody').innerText()).split('\n').slice(0, 4).join(' | '));
+ok(zeilen >= 3 && /Mauerwerk EG/.test(await d.innerText()), `Vorschläge aus dem Plan: ${zeilen}`);
+await a.screenshot({ path: '/tmp/vergleich/neu-kat-ausprojekten.png' });
+await d.getByRole('button', { name: 'alle wählen' }).click(); await d.getByRole('button', { name: /übernehmen$/ }).click(); await a.waitForTimeout(800);
+ok(await zahl() === n0 + zeilen, `im Katalog: ${n0} → ${await zahl()}`);
+ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
+await br.close();

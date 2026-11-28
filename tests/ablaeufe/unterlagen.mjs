@@ -1,0 +1,53 @@
+// Versand: Unterlagen wie bisher – vom Rechner dazu, je Datei „mitschicken“, GAEB an/aus; die Mail nimmt genau diese mit – läuft nach ava.mjs
+import { chromium } from 'playwright';
+import fs from 'node:fs';
+const B = 'http://localhost:8000';
+const br = await chromium.launch(); const fehler = [];
+const a = await (await br.newContext({ viewport: { width: 1388, height: 806 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.kacheln').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+const snap = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
+let S = await snap();
+const lv = S.lv.find((x) => !x.geloescht && /Maler/.test(x.werte.name));
+const ang = S.angebot.filter((x) => !x.geloescht && x.werte.lv === lv.id);
+await a.request.post(B + '/api/befehle', { data: { befehle: [
+  ...ang.map((x) => ({ id: crypto.randomUUID(), gesehen: 0, objekt: 'angebot', art: 'aendern', objektId: x.id, werte: { angeschrieben: null, eingang: null, beauftragt: false } })),
+  ...ang.map((x, i) => ({ id: crypto.randomUUID(), gesehen: 0, objekt: 'kontakt', art: 'aendern', objektId: x.werte.bieter, werte: { email: `bieter${i}@beispiel.de` } })),
+  { id: crypto.randomUUID(), gesehen: 0, objekt: 'lv', art: 'aendern', objektId: lv.id, werte: { status: 'versendet' } }] } });
+fs.copyFileSync('/tmp/pruef/skizze.png', '/tmp/pruef/Detail Sockel.png');
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click(); await a.waitForTimeout(600);
+await a.getByRole('tab', { name: 'Versand & Rücklauf' }).click(); await a.waitForTimeout(500);
+await a.locator('.lv-liste-lv', { hasText: 'Malerarbeiten' }).first().click(); await a.waitForTimeout(300);
+const u = a.locator('.vr-unterlagen');
+ok(/2 Dateien/.test(await u.locator('h3').innerText()), 'ab Werk: PDF und X83');
+await u.locator('input[type=file]').setInputFiles('/tmp/pruef/Detail Sockel.png');
+const d = a.getByRole('dialog').filter({ hasText: 'Ablegen' }).last(); await d.getByText('gehört zu: LV').waitFor({ timeout: 20000 });
+ok(/Unterlage für die Bieter:innen/.test(await d.innerText()), 'vom Rechner: Art „Unterlage für die Bieter:innen“');
+await d.getByRole('button', { name: 'Ablegen', exact: true }).click(); await a.waitForTimeout(1200);
+ok(/3 Dateien/.test(await u.locator('h3').innerText()) && /Detail Sockel/.test(await u.innerText()), 'Unterlage steht in der Liste');
+ok(/Detail Sockel[\s\S]*\d+ (KB|B|MB)/.test(await u.innerText()), 'mit Größe');
+// hineinziehen: wird Unterlage dieses LV (wie bisher)
+const png = fs.readFileSync('/tmp/pruef/skizze.png').toString('base64');
+await a.evaluate(async (b64) => {
+  const f = new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'Gezogen.png', { type: 'image/png' });
+  const dt = new DataTransfer(); dt.items.add(f);
+  for (const t of ['dragenter', 'dragover', 'drop']) window.dispatchEvent(new DragEvent(t, { dataTransfer: dt, bubbles: true, cancelable: true }));
+}, png);
+const d2 = a.getByRole('dialog').filter({ hasText: 'Ablegen' }).last(); await d2.getByText('gehört zu: LV').waitFor({ timeout: 20000 });
+await d2.getByRole('button', { name: 'Ablegen', exact: true }).click(); await a.waitForTimeout(1200);
+ok(/4 Dateien/.test(await u.locator('h3').innerText()) && /Gezogen/.test(await u.innerText()), 'hineingezogen: Unterlage des LV');
+await u.locator('.vr-datei', { hasText: 'Gezogen' }).getByRole('checkbox').uncheck(); await a.waitForTimeout(300);
+await u.locator('.vr-datei', { hasText: '.x83' }).getByRole('checkbox').uncheck(); await a.waitForTimeout(300);
+ok(/2 Dateien/.test(await u.locator('h3').innerText()), 'GAEB aus');
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'An Bieter:innen senden' }).click();
+const m = a.getByRole('dialog', { name: 'Angebotsanfrage an Bieter:innen' }); await m.waitFor();
+const t = await m.innerText();
+ok(/\.pdf/.test(t) && /Detail Sockel\.png/.test(t) && !/\.X83/.test(t), 'Mail-Dialog: PDF und Unterlage, ohne X83');
+await m.getByRole('button', { name: /In den Postausgang/ }).click(); await a.waitForTimeout(800);
+S = await snap();
+const doc = S.dokument.find((x) => !x.geloescht && x.werte.bezug === lv.id);
+const n = S.nachricht.find((x) => !x.geloescht && String(x.werte.quelle).startsWith('angebot|'));
+ok(n && n.werte.anhaenge.includes(`dokument|${doc.id}`) && !n.werte.anhaenge.includes('x83|'), 'Nachricht: Unterlage als Anhang, ohne X83');
+ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
+await br.close();

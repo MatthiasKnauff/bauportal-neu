@@ -1,0 +1,38 @@
+// Angebotsbesprechung: „Im Ordner suchen“ (wie bisher) – Treffer im Projektordner, Zuordnen hängt die Datei ans Protokoll – läuft nach ava.mjs (Test-Dateiserver)
+import { chromium } from 'playwright';
+import fs from 'node:fs';
+const B = 'http://localhost:8000', SMB = fs.readFileSync('/tmp/pruef/smb.txt', 'utf8').trim();
+const br = await chromium.launch(); const fehler = [];
+const a = await (await br.newContext({ viewport: { width: 1388, height: 806 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.kacheln').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+const snap = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
+let S = await snap();
+const bef = (b) => a.request.post(B + '/api/befehle', { data: { befehle: b.map((x) => ({ id: crypto.randomUUID(), gesehen: 0, ...x })) } });
+const lv = S.lv.find((x) => !x.geloescht && /Maler/.test(x.werte.name)), an = S.angebot.find((x) => !x.geloescht && x.werte.lv === lv.id);
+const firma = S.kontakt.find((x) => x.id === an.werte.bieter).werte.name;
+await bef([{ objekt: 'ablage', art: 'aendern', objektId: '00000000-0000-4000-8000-0000000ab1a6', werte: { freigabe: '\\\\127.0.0.1:4456\\projekte', benutzer: 'bauportal' } },
+  { objekt: 'projekt', art: 'aendern', objektId: lv.werte.projekt, werte: { ordner: '2026-01 Musterprojekt' } }]);
+await a.request.post(B + '/api/ablage/kennwort', { data: { kennwort: 'geheim-geheim' } });
+const dir = `${SMB}/2026-01 Musterprojekt/04 Ausschreibung/Maler`; fs.mkdirSync(dir, { recursive: true });
+fs.writeFileSync(`${dir}/Angebotsbesprechung ${firma} unterschrieben.pdf`, '%PDF-1.4\n%%EOF\n');
+fs.writeFileSync(`${dir}/Notizen.txt`, 'x');
+const id = crypto.randomUUID();
+await bef([{ objekt: 'besprechung', art: 'anlegen', objektId: id, werte: { projekt: lv.werte.projekt, lv: lv.id, angebot: an.id, stand: 'entwurf', bieter: firma } }]);
+await a.waitForTimeout(600);
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click(); await a.waitForTimeout(600);
+await a.getByRole('tab', { name: 'Angebote & Preisspiegel' }).click();
+await a.locator('.ansicht-kopf .kopf-lv .auswahlliste-knopf').click(); await a.getByRole('listbox', { name: 'Leistungsverzeichnis' }).getByRole('option', { name: /Malerarbeiten/ }).click(); await a.waitForTimeout(300);
+await a.locator('.lvt-kopf .ps-kopf-bieter', { hasText: firma.split(' ')[0] }).first().click();
+await a.locator('.karte').getByRole('button', { name: 'Angebotsbesprechung öffnen' }).click(); await a.waitForTimeout(800);
+const z = a.locator('.bsp-abgleich');
+await z.getByRole('button', { name: 'Im Ordner suchen' }).click();
+await z.locator('.bsp-funde').waitFor({ timeout: 20000 });
+ok(/Angebotsbesprechung .* unterschrieben\.pdf/.test(await z.locator('.bsp-funde').innerText()) && !/Notizen/.test(await z.locator('.bsp-funde').innerText()), 'Treffer: das unterschriebene Protokoll');
+await z.locator('.bsp-funde').getByRole('button', { name: 'Zuordnen' }).first().click(); await a.waitForTimeout(800);
+S = await snap();
+const d = S.dokument.find((x) => !x.geloescht && x.werte.bezug === id);
+ok(d && d.werte.ort === 'ablage' && /unterschrieben\.pdf$/.test(d.werte.pfad), 'Zuordnen: Datei gehört zum Protokoll, bleibt im Projektordner');
+ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
+await br.close();

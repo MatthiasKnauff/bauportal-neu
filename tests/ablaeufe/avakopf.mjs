@@ -1,0 +1,48 @@
+// AVA: Kopf des LV und Ablauf (Abfolge-Leiste) über allen Ansichten; das gewählte LV gilt in allen Ansichten – läuft nach ava.mjs
+import { chromium } from 'playwright';
+const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
+const a = await (await br.newContext({ viewport: { width: 1600, height: 900 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.kacheln').waitFor();
+await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click();
+await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click();
+const kopf = a.locator('.ansicht-kopf'), ab = a.getByRole('list', { name: 'Abfolge' });
+await kopf.waitFor();
+ok(await kopf.locator('.kopf-lv .auswahlliste-knopf').innerText() !== '', 'Kopf zeigt das LV: ' + await kopf.locator('.kopf-lv .auswahlliste-knopf').innerText());
+ok(await kopf.getByRole('button', { name: /^Stand:/ }).count() === 1, 'Stand zum Umstellen (eigene Auswahl)');
+ok(await kopf.getByRole('button', { name: /Projektdaten/ }).count() === 1 && await kopf.getByRole('button', { name: /Ausschreibungsdaten/ }).count() === 1, 'Projektdaten und Ausschreibungsdaten');
+const titel = (await ab.locator('li').allInnerTexts()).map((x) => x.replace(/\d+\s*/, '').trim());
+ok(titel.join('|') === 'LV|Versand & Rücklauf|Angebote|Besprechung|Vergabe|Aufmaß|Abrechnung' || titel.includes('nicht vergeben'), 'sieben Schritte: ' + titel.join(' · '));
+ok(await ab.locator('[aria-current="step"]').innerText().then((x) => /LV/.test(x)), 'LV bearbeiten = Schritt „LV“');
+console.log('     Stand: ' + await ab.locator('li.aktiv').innerText().then((x) => x.replace(/\s+/g, ' ')));
+// zweites LV wählen (falls da), dann über die Abfolge zum Preisspiegel: dasselbe LV
+const lvs = a.locator('.platz-links [role="option"], .platz-links .seitenliste button');
+const name1 = await kopf.locator('.kopf-lv .auswahlliste-knopf').innerText();
+await ab.getByRole('button', { name: /Angebote/ }).click(); await a.waitForTimeout(400);
+ok(await a.getByRole('tab', { name: 'Angebote & Preisspiegel', selected: true }).count() === 1 || await a.locator('[role="tab"][aria-selected="true"]').innerText().then((x) => /Preisspiegel/.test(x)), 'Klick auf „Angebote“ öffnet den Preisspiegel');
+ok(await kopf.locator('.kopf-lv .auswahlliste-knopf').innerText() === name1, 'dasselbe LV im Preisspiegel');
+ok(await ab.locator('[aria-current="step"]').innerText().then((x) => /Angebote/.test(x)), 'hier = Angebote');
+await ab.getByRole('button', { name: /Besprechung/ }).click(); await a.waitForTimeout(400);
+ok(await kopf.locator('.kopf-lv .auswahlliste-knopf').innerText() === name1, 'auch in der Angebotsbesprechung (andere Objektart) dasselbe LV');
+const breit = await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+ok(breit, 'kein waagerechter Scrollbalken');
+await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click(); await a.waitForTimeout(300);
+// Ausschreibungsdaten wie bisher als Fenster über der Ansicht: man bleibt im LV; Abbrechen nimmt Änderungen mit Rückfrage zurück
+ok(await kopf.getByRole('button', { name: 'Archivieren' }).count() === 0, 'kein Archivieren mehr im Kopf');
+await kopf.getByRole('button', { name: /Ausschreibungsdaten/ }).click();
+const d = a.getByRole('dialog', { name: /Ausschreibungsdaten/ }); await d.waitFor();
+ok(await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true, selected: true }).count() === 1, 'Fenster über dem LV – die Ansicht bleibt');
+const nr = d.getByLabel('LV-Nr.'); const alt = await nr.inputValue();
+await nr.fill(alt + '-X'); await nr.blur(); await a.waitForTimeout(300);
+await d.getByRole('button', { name: 'Abbrechen' }).click();
+ok(await a.getByText('Änderungen verwerfen?').count() === 1, 'Abbrechen fragt nach');
+await a.getByRole('button', { name: 'Verwerfen' }).click(); await a.waitForTimeout(500);
+ok(await d.count() === 0 && !(await kopf.locator('.kopf-lv .auswahlliste-knopf').innerText()).includes('-X'), 'verworfen: LV-Nr. wie vorher');
+await kopf.getByRole('button', { name: /Projektdaten/ }).click();
+const pd = a.getByRole('dialog', { name: 'Projektdaten' }); await pd.waitFor();
+await pd.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(200);
+ok(await pd.count() === 0, 'Projektdaten als Fenster, OK schließt');
+await a.screenshot({ path: '/tmp/pruef/avakopf.png' });
+ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
+await br.close();

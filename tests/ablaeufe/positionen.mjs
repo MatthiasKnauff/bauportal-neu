@@ -1,0 +1,56 @@
+// Baudaten: Positionsdatenbank über den Katalog-Kanal einspielen, nachschlagen (Baum, Suche, Blättern), Gebäudekennwerte und Kostenrahmen
+import { chromium } from 'playwright';
+const zu = async (s, n) => { await s.locator('.kopf .marke').click(); await s.locator('.kachel').filter({ has: s.locator('strong', { hasText: new RegExp('^' + n + '$') }) }).click(); };
+const br = await chromium.launch(); const fehler = [];
+const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
+const c = await br.newContext({ viewport: { width: 1500, height: 950 } }); const a = await c.newPage();
+a.on('pageerror', (e) => fehler.push('JS: ' + e.message));
+await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.kacheln').waitFor();
+// Einspielen über Verwaltung → Updates
+await zu(a, 'Verwaltung'); await a.getByRole('tab', { name: 'Updates', exact: true }).click();
+for (const titel of ['Positionsdatenbank', 'Gebäudekennwerte (NHK 2010)', 'Baupreisindex']) {
+  const kasten = a.locator('.update-kasten').filter({ has: a.getByRole('heading', { name: titel, exact: true }) });
+  const t0 = Date.now();
+  await kasten.getByRole('button', { name: 'Einspielen' }).click();
+  const d = a.getByRole('dialog'); await d.getByRole('button', { name: 'Übernehmen' }).and(a.locator(':not([disabled])')).waitFor({ timeout: 120000 });
+  await d.getByRole('button', { name: 'Übernehmen' }).click();
+  await d.waitFor({ state: 'detached', timeout: 120000 });
+  console.log(`     ${titel}: eingespielt in ${Date.now() - t0} ms`);
+}
+// Nachschlagen
+await zu(a, 'Baudaten'); await a.getByRole('tab', { name: 'Positionen', exact: true }).click();
+await a.getByText(/70\.780 Positionen/).waitFor({ timeout: 30000 });
+ok(true, 'Positionen: alle 70.780 da, ohne sie aufs Gerät zu laden');
+const Z = 'tbody tr:not([aria-hidden])';
+ok(await a.locator(Z).count() > 10, 'Tabelle zeigt die ersten Positionen');
+let t0 = Date.now(); await a.getByLabel('Suchen', { exact: true }).fill('kalksandstein 17,5');
+await a.waitForFunction(() => /^\d[\d.]* Positionen?$/.test(document.querySelector('.zaehler')?.textContent ?? '') && !/70\.780/.test(document.querySelector('.zaehler')?.textContent ?? ''));
+console.log(`     Suche „kalksandstein 17,5“: ${await a.locator('.zaehler').innerText()} in ${Date.now() - t0} ms`);
+ok(Number((await a.locator('.zaehler').innerText()).split(' ')[0].replace('.', '')) > 0, 'Suche nach Wortanfängen findet Positionen');
+await a.getByLabel('Suchen', { exact: true }).fill('012.02');
+await a.waitForTimeout(800);
+ok((await a.locator(Z).first().innerText()).includes('012.02'), 'Suche nach Nummer');
+await a.getByLabel('Suchen', { exact: true }).fill('');
+await a.getByText(/70\.780 Positionen/).waitFor();
+// Baum: Sammlung → Leistungsbereich
+await a.getByRole('treeitem', { name: /^Positionen/ }).click();
+await a.waitForTimeout(800);
+ok(!/70\.780/.test(await a.locator('.zaehler').innerText()), `Baum: Sammlung „Positionen“ (${await a.locator('.zaehler').innerText()})`);
+// Blättern: ans Ende rollen holt die nächste Seite
+const hoehe = () => a.locator('.tabelle-rollen').first().evaluate((el) => el.scrollHeight);
+const vorher = await hoehe();
+await a.locator('.tabelle-rollen').first().evaluate((el) => { el.scrollTop = el.scrollHeight; el.dispatchEvent(new Event('scroll')); });
+await a.waitForFunction((v) => document.querySelector('.tabelle-rollen').scrollHeight > v, vorher, { timeout: 10000 }).catch(() => {});
+const nachher = await hoehe();
+ok(nachher > vorher, 'Rollen ans Ende lädt die nächste Seite');
+await a.locator(Z).first().click();
+await a.locator('.karte').getByText('Grundtext').first().waitFor();
+ok(true, 'Klick zeigt die Position rechts mit Langtext');
+await a.screenshot({ path: '/tmp/pruef/positionen.png' });
+// Gebäudekennwerte
+await a.getByRole('tab', { name: 'Gebäudekennwerte', exact: true }).click();
+await a.getByText(/77 Gebäudekennwerte/).waitFor();
+ok(true, 'Gebäudekennwerte: 77 Einträge');
+ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
+await br.close();

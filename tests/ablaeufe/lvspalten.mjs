@@ -1,0 +1,26 @@
+// Spaltenwahl im LV-Baum (wie in jeder Tabelle): Rechtsklick auf den Kopf – Aufmaß: GP Auftrag, %, KG … einschalten – läuft nach ava.mjs
+import { chromium } from 'playwright';
+const B = 'http://localhost:8000';
+const br = await chromium.launch(); const fehler = [];
+const a = await (await br.newContext({ viewport: { width: 1388, height: 806 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.kacheln').waitFor(); await a.locator('.projektwahl-knopf').click().catch(() => {});
+await a.getByRole('option', { name: /Musterprojekt/ }).click().catch(async () => { await a.keyboard.press('Escape'); });
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click(); await a.waitForTimeout(600);
+await a.getByRole('tab', { name: 'Aufmaßprüfung' }).click(); await a.waitForTimeout(600);
+await a.locator('.lvt-lv', { hasText: 'Malerarbeiten' }).first().click().catch(() => {}); await a.waitForTimeout(500);
+const kopf = a.locator('.lvt-kopf');
+const titel = async () => (await kopf.locator('[role="columnheader"]').allInnerTexts()).map((x) => x.trim()).filter(Boolean);
+ok(!(await titel()).includes('GP Auftrag'), 'ab Werk ohne „GP Auftrag“: ' + (await titel()).join('|'));
+await kopf.click({ button: 'right' });
+const f = a.getByRole('dialog', { name: 'Spalten' }); await f.waitFor();
+const namen = await f.locator('label').allInnerTexts();
+ok(['GP Auftrag', 'EP Schätzung', 'Mehr/Minder', '%', 'Prognose', 'KG', 'Art'].every((n) => namen.some((x) => x.trim() === n)), 'zur Wahl wie bisher: ' + namen.map((x) => x.trim()).join(', '));
+await f.getByLabel('GP Auftrag').check(); await a.keyboard.press('Escape'); await a.waitForTimeout(300);
+ok((await titel()).includes('GP Auftrag'), 'GP Auftrag eingeschaltet');
+ok(await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'kein waagerechter Scrollbalken');
+await f.waitFor({ state: 'detached' }).catch(() => {});
+await kopf.click({ button: 'right' }); await a.getByRole('dialog', { name: 'Spalten' }).getByLabel('GP Auftrag').uncheck(); await a.keyboard.press('Escape');
+ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
+await br.close();
