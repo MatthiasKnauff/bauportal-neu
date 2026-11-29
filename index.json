@@ -62,6 +62,16 @@
    "sha256": "962f75b95c6e6d366c0066dbad2f58a40383137a246b4bee6dad6e06381de5f5"
   },
   {
+   "id": "vorbemerkungen",
+   "titel": "Vorbemerkungen (Muster)",
+   "beschreibung": "70 kompakte Mustertexte für Leistungsverzeichnisse: Allgemeine Vorbemerkungen, Baubeschreibung, Besondere und Zusätzliche Technische Vertragsbedingungen, je Leistungsbereich die technischen Vorbemerkungen.",
+   "version": 1,
+   "stand": "2026-11",
+   "quelle": "Eigene Texte des Bauportals (GK3) – Normen und VOB nur mit Nummer und Kurzbezeichnung, knapp in eigenen Worten",
+   "datei": "vorbemerkungen/vorbemerkungen-1.json",
+   "sha256": "cf9eed8abd81a5dba76e96812e88a5e74c649a851e32ac6fd2020e2ffdfc39e2"
+  },
+  {
    "id": "positionen",
    "titel": "Positionsdatenbank",
    "beschreibung": "70780 Leistungspositionen mit Kurz- und Langtext, Einheit, Kostengruppe nach DIN 276 und Preisspanne – für Kostenschätzung und Ausschreibung. Liegt nur am Server und wird seitenweise gesucht.",

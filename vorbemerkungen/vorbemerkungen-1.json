@@ -1,0 +1,638 @@
+{
+ "id": "vorbemerkungen",
+ "version": 1,
+ "stand": "2026-11",
+ "quelle": "Eigene Texte des Bauportals (GK3) – Normen und VOB nur mit Nummer und Kurzbezeichnung, knapp in eigenen Worten",
+ "eintraege": [
+  {
+   "schluessel": "avb",
+   "werte": {
+    "nummer": "AVB",
+    "titel": "Allgemeine Vorbemerkungen",
+    "text": "Allgemeine Vorbemerkungen\n\n1 Vertragsgrundlagen\nEs gelten in dieser Reihenfolge: das Auftragsschreiben mit Verhandlungsprotokoll, die Leistungsbeschreibung mit den Plänen, die Besonderen und Zusätzlichen Vertragsbedingungen, die VOB/C (ATV DIN 18299 ff.) und die VOB/B, jeweils in der bei Angebotsabgabe geltenden Fassung. Innerhalb der Leistungsbeschreibung geht die auf dieses Bauvorhaben bezogene, speziellere Angabe der allgemeineren vor. Unklarheiten oder Widersprüche bitte vor Angebotsabgabe schriftlich mitteilen.\n\n2 Preise\nDie Einheitspreise enthalten alle Leistungen der Position einschließlich der Nebenleistungen nach Abschnitt 4.1 der jeweiligen ATV. Besondere Leistungen nach Abschnitt 4.2 sind nur enthalten, wenn sie als Position oder in der Positionsbeschreibung ausdrücklich genannt sind; sonst werden sie nach § 2 VOB/B vergütet. Genannte Fabrikate gelten als Beispiel mit dem Zusatz „oder gleichwertig“; ein anderes Fabrikat ist im Angebot zu benennen, die Gleichwertigkeit ist auf Anforderung nachzuweisen. Alle Preise netto zuzüglich Umsatzsteuer.\n\n3 Baustelle\nDie Baustelle kann nach Absprache besichtigt werden. Was der Auftraggeber bereitstellt (Zufahrt, Lagerflächen, Strom, Wasser, Sanitär, Gerüste, Hebezeuge), steht in den projektbezogenen Angaben; alles andere bringt der Auftragnehmer selbst mit. Der Auftragnehmer hält seinen Arbeitsbereich sauber und entsorgt seine Abfälle und Verpackungen laufend. Die Vorgaben des Sicherheits- und Gesundheitsschutzplans und der Baustellenordnung sind einzuhalten.\n\n4 Ausführung\nMaße und Vorleistungen sind vor Beginn am Bau zu prüfen; Bedenken sind schriftlich vor der Ausführung anzuzeigen (§ 4 Abs. 3 VOB/B). Werk- und Montagepläne, Muster und Datenblätter sind vorzulegen, soweit die Leistungsbeschreibung sie verlangt, und vor der Ausführung freigeben zu lassen. Die Arbeiten sind mit den anderen Gewerken abzustimmen. Die eigene Leistung ist bis zur Abnahme zu schützen (§ 4 Abs. 5 VOB/B).\n\n5 Termine\nEs gelten die Vertragsfristen und der Bauzeitenplan des Auftraggebers. Behinderungen sind unverzüglich schriftlich anzuzeigen (§ 6 Abs. 1 VOB/B).\n\n6 Änderungen und zusätzliche Leistungen\nGeänderte oder zusätzliche Leistungen sind vor Beginn der Ausführung anzukündigen und mit einem Nachtragsangebot auf Grundlage der Urkalkulation zu belegen (§ 2 Abs. 5 und 6 VOB/B; ohne VOB/B gelten §§ 650b, 650c BGB). Stundenlohnarbeiten werden nur nach vorheriger Anordnung vergütet; die Stundenzettel sind wöchentlich vorzulegen (§ 15 Abs. 3 VOB/B).\n\n7 Aufmaß und Abrechnung\nAbgerechnet wird nach Abschnitt 5 der jeweiligen ATV. Das Aufmaß wird gemeinsam genommen; wo die Ausführung den Plänen entspricht, darf nach Plänen abgerechnet werden. Rechnungen sind prüfbar mit den Positionsnummern der Leistungsbeschreibung und den Aufmaßblättern einzureichen, auf Wunsch zusätzlich als GAEB-Datei.\n\n8 Unterlagen und Abnahme\nVor der Abnahme übergibt der Auftragnehmer die Nachweise, die zur Leistung gehören: Leistungserklärungen, Prüf- und Messprotokolle, Bestandspläne, Bedienungs- und Wartungsanleitungen sowie Fotos verdeckter Bauteile. Die Abnahme erfolgt förmlich (§ 12 Abs. 4 VOB/B).\n\nProjektbezogene Angaben (nach Abschnitt 0 der ATV DIN 18299)\n0.1 Baustelle\n– Lage, Zufahrt, Lagerflächen: [ ]\n– Vom Auftraggeber gestellt (Strom, Wasser, Sanitär, Container): [ ]\n– Gerüste und Hebezeuge (wer stellt, wie lange): [ ]\n– Baugrund, Grundwasser, Schadstoffe, Gutachten: [ ]\n– Nachbarschaft, Leitungen, Schutz von Bäumen und Flächen: [ ]\n– SiGeKo, SiGe-Plan, Baustellenordnung: [ ]\n0.2 Ausführung\n– Bauzeit, Zwischentermine, Arbeitszeiten: [ ]\n– Bauen im Bestand oder unter Betrieb, Schutz vorhandener Bauteile: [ ]\n– Werkplanung, Bemusterung, Freigaben: [ ]\n0.3 Abweichungen von den ATV: [ ]\n0.4 Nebenleistungen und Besondere Leistungen, die gesondert vergütet werden: [ ]\n0.5 Abrechnungseinheiten, wenn abweichend: [ ]",
+    "reihe": 1
+   }
+  },
+  {
+   "schluessel": "bb",
+   "werte": {
+    "nummer": "BB",
+    "titel": "Baubeschreibung (Muster)",
+    "text": "Bauvorhaben\n– Bezeichnung: [Bauvorhaben], [Straße, PLZ Ort], Flurstück [Nr.]\n– Bauherr/Auftraggeber: [Name, Anschrift]; vertreten durch: [Architekt/Projektsteuerer]\n– Art der Maßnahme: [Neubau/Umbau/Sanierung/Erweiterung] eines [Gebäudetyp] mit [Geschosse], BGF ca. [m²]\n– Konstruktion in Kürze: [Gründung, Tragwerk, Dach, Fassade, Ausbau, TGA]\n\nLage und Zugänglichkeit\n– Zufahrt über [Straße]; zulässige Fahrzeuge bis [t] Gesamtgewicht, Durchfahrtshöhe [m]\n– Lager- und Arbeitsflächen gemäß Baustelleneinrichtungsplan [Plan-Nr.]; darüber hinaus keine Flächen verfügbar\n– Nutzung öffentlicher Verkehrsflächen nur mit verkehrsrechtlicher Anordnung; Beantragung durch [AN/AG]\n– Nachbarbebauung: [Abstände, empfindliche Nutzungen wie Schule, Klinik, Tierhaltung]\n\nBestand und Baugrund\n– Baugrundgutachten [Verfasser, Datum]; Homogenbereiche und Grundwasserstand siehe dort\n– Bekannte Leitungen und Anlagen: [Spartenpläne]; Erkundung vor Erdarbeiten durch den AN\n– Schadstoffe: [Gutachten/keine Erkenntnisse]; Kampfmittel: [Freigabe/Erkundung erforderlich]\n– Bestandsgebäude bleiben [in Betrieb/geräumt]; Betriebsabläufe des Nutzers sind zu berücksichtigen\n\nOrganisation der Baustelle\n– Bauzeit: [Beginn] bis [Fertigstellung]; Zwischentermine siehe BVB und Terminplan\n– Arbeitszeiten: werktags [7–19 Uhr]; lärmintensive Arbeiten nur [Zeitfenster]\n– Baustrom und Bauwasser: Übergabepunkte [Ort]; Verbrauchskosten [Zähler/Umlage nach BVB]\n– Sanitär- und Aufenthaltseinrichtungen: [vom AG gestellt/vom AN vorzuhalten]\n– SiGe-Koordinator: [Name]; SiGe-Plan und Baustellenordnung sind Vertragsbestandteil\n– Weitere Unternehmer arbeiten zeitgleich; gegenseitige Rücksichtnahme und Abstimmung über die Bauleitung\n\nPlanungsgrundlagen\n– Baugenehmigung [Az., Datum] mit Auflagen; Brandschutzkonzept [Verfasser, Datum]\n– Statik und Positionspläne [Verfasser]; Wärmeschutz-/Energienachweis (GModG); Schallschutznachweis\n– Ausführungspläne gemäß Planliste [Stand]; maßgebend sind die zur Ausführung freigegebenen Pläne\n– Maße sind vor Beginn am Bau zu prüfen; Widersprüche sind vor Ausführung der Bauleitung zu melden",
+    "reihe": 2
+   }
+  },
+  {
+   "schluessel": "bvb",
+   "werte": {
+    "nummer": "BVB",
+    "titel": "Besondere Vertragsbedingungen (Muster)",
+    "text": "Vertragsgrundlagen\n– Rangfolge bei Widersprüchen gemäß VOB/B § 1 Abs. 2: Leistungsbeschreibung, diese BVB, ZVB, ZTV, VOB/C, VOB/B\n– Pläne und Gutachten laut Anlagenverzeichnis [Liste]; Angebotsunterlagen des AN nur, soweit ausdrücklich einbezogen\n\nAusführungsfristen (VOB/B § 5)\n– Beginn: [Datum oder binnen 12 Werktagen nach Aufforderung]; Fertigstellung: [Datum]\n– Verbindliche Zwischenfristen (Vertragsfristen): [Meilensteine mit Datum]; alle übrigen Termine des Bauzeitenplans sind Kontrollfristen\n– Behinderungen sind unverzüglich schriftlich anzuzeigen (§ 6 Abs. 1); Witterung, mit der bei Angebotsabgabe zu rechnen war, gilt nicht als Behinderung\n\nVertragsstrafe (VOB/B § 11)\n– Bei schuldhafter Überschreitung der Fertigstellungsfrist [und der Zwischenfristen …]: [0,2] % der Nettoauftragssumme je Werktag\n– Insgesamt höchstens [5] % der Nettoabrechnungssumme; Zwischenfrist-Strafen werden angerechnet; Vorbehalt bis zur Schlusszahlung\n\nSicherheiten (VOB/B § 17)\n– Vertragserfüllung: [5] % der Nettoauftragssumme, Bürgschaft eines in der EU zugelassenen Kreditinstituts, Vorlage binnen [18] Werktagen nach Auftrag\n– Mängelansprüche: [3] % der Nettoabrechnungssumme; ablösbar durch Bürgschaft; Rückgabe nach [Ablauf von 2 Jahren/Ende der Verjährungsfrist]\n\nAbrechnung und Zahlung (VOB/B §§ 14, 16)\n– Aufmaße möglichst gemeinsam; prüfbare Rechnungen mit Mengenberechnung, Plänen und Positionsbezug, [digital als PDF und GAEB X31]\n– Abschlagszahlungen nach Leistungsstand; Schlussrechnung innerhalb der Frist nach § 14 Abs. 3\n– Freistellungsbescheinigung nach § 48b EStG ist vor der ersten Zahlung vorzulegen\n\nNachträge und Stundenlohn (VOB/B §§ 2, 15)\n– Mehrvergütung für zusätzliche Leistungen ist vor Ausführung anzukündigen; Nachtragsangebote auf Basis der Urkalkulation\n– Stundenlohnarbeiten nur nach ausdrücklicher Anordnung vor Beginn; Stundenlohnzettel [werktäglich] zur Bescheinigung vorlegen\n– Verrechnungssätze: [gemäß Angebot/LB 091]\n\nAbnahme und Mängelansprüche (VOB/B §§ 12, 13)\n– Förmliche Abnahme mit Protokoll; Teilabnahmen nur für [Bauteile]; technische Zustandsfeststellungen sind keine Abnahme\n– Verjährungsfrist für Mängelansprüche: [4 Jahre nach § 13 Abs. 4 / abweichend … Jahre für …]; für wartungsbedürftige Anlagenteile gilt § 13 Abs. 4 Nr. 2\n– Mit der Schlussrechnung zu übergeben: Bestands- und Revisionsunterlagen gemäß ZVB\n\nSonstiges\n– Nachunternehmer nur mit vorheriger schriftlicher Zustimmung des AG (§ 4 Abs. 8)\n– Betriebshaftpflicht mit mindestens [Summe] € für Personen- und [Summe] € für Sach-/Vermögensschäden; Nachweis vor Beginn\n– Einhaltung von MiLoG, AEntG und [Tariftreue-/Vergabegesetz des Landes]; Bautagebuch ist [wöchentlich] vorzulegen",
+    "reihe": 3
+   }
+  },
+  {
+   "schluessel": "zvb",
+   "werte": {
+    "nummer": "ZVB",
+    "titel": "Zusätzliche Technische Vertragsbedingungen (Muster)",
+    "text": "Allgemeines\n– Alle Leistungen sind nach den allgemein anerkannten Regeln der Technik, der VOB/C und den behördlichen Auflagen auszuführen\n– Herstellervorgaben (Verarbeitungsrichtlinien, Zulassungen) gelten ergänzend; Abweichungen nur nach schriftlicher Freigabe\n\nBauprodukte und Bemusterung\n– Nur Produkte mit erforderlichem Verwendbarkeitsnachweis (CE mit Leistungserklärung, abZ/aBG, aBP oder vorhabenbezogene Bauartgenehmigung)\n– Fabrikats- und Typangaben sind im Angebot zu nennen; „gleichwertig“ ist vom Bieter nachzuweisen\n– Muster und Musterflächen nach Anforderung der Bauleitung vor Bestellung; freigegebene Muster sind verbindlich\n\nPlanung des AN und Prüfpflichten\n– Werkstatt-, Montage- und Detailpläne rechtzeitig zur Freigabe vorlegen [Vorlauf … Werktage]; Freigabe entbindet nicht von der Verantwortung des AN\n– Vorleistungen und Unterlagen vor Beginn prüfen; Bedenken schriftlich vor Ausführung mitteilen (VOB/B § 4 Abs. 3)\n– Maße am Bau nehmen; Maßtoleranzen nach DIN 18202, sofern nicht erhöhte Anforderungen vereinbart sind\n– Schlitze, Durchbrüche und Befestigungen in tragenden Bauteilen nur nach Freigabe durch den Tragwerksplaner\n\nBrandschutz, Schall- und Wärmeschutz\n– Durchdringungen von Bauteilen mit Feuerwiderstand nur mit zugelassenen Abschottungen; Kennzeichnung am Bauteil und Fotodokumentation\n– Übereinstimmungserklärungen des Errichters für Bauarten sind je Bauteil zu übergeben\n– Schallbrücken und Wärmebrücken sind zu vermeiden; Anschlüsse luftdicht nach Planung ausführen\n\nBaustellenbetrieb\n– Arbeitsschutz nach SiGe-Plan und Baustellenordnung; Heißarbeiten nur mit Erlaubnisschein\n– Staub- und Lärmschutz so, dass angrenzende Nutzungen möglichst wenig gestört werden\n– Arbeitsbereiche täglich aufräumen; eigene Abfälle getrennt nach GewAbfV sammeln und entsorgen, sofern nicht anders geregelt\n– Eigene Leistungen bis zur Abnahme vor Beschädigung und Verschmutzung schützen (VOB/B § 4 Abs. 5)\n\nDokumentation\n– Prüf-, Mess- und Inbetriebnahmeprotokolle, Leistungserklärungen, Produktdatenblätter, Wartungs- und Bedienungsanleitungen\n– Bestands-/Revisionspläne in [PDF und DWG/IFC], gegliedert nach Gewerk und Geschoss; Übergabe spätestens zur Abnahme\n– Einweisung des Betreibers mit Teilnehmerprotokoll, soweit technische Anlagen betroffen sind",
+    "reihe": 4
+   }
+  },
+  {
+   "schluessel": "000",
+   "werte": {
+    "nummer": "000",
+    "titel": "Baustelleneinrichtung",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18299 Allgemeine Regelungen für Bauarbeiten jeder Art\n– Baustellenverordnung (BaustellV) und Arbeitsstättenverordnung mit ASR\n– DGUV Vorschrift 38 Bauarbeiten\n– RSA 21 für Sicherungsmaßnahmen im öffentlichen Verkehrsraum\n\nAusführung\n– Einrichtung nach abgestimmtem Baustelleneinrichtungsplan; Änderungen nur mit Zustimmung der Bauleitung\n– Bauzaun, Zugänge und Beschilderung so, dass Unbefugte ferngehalten und Verkehrswege frei bleiben\n– Anschlüsse für Baustrom und Bauwasser über geprüfte Verteiler bzw. Zähler; Prüfnachweise auf Verlangen vorlegen\n– Vorhandene Flächen, Leitungen und Bäume vor Beginn gemeinsam dokumentieren und während der Bauzeit schützen\n– Nach Räumung Ausgangszustand wiederherstellen; Schäden sind zu beseitigen\n\nNebenleistungen (ohne eigene Position)\n– Einrichten und Räumen der eigenen Arbeitsstelle mit Geräten, Werkzeugen und Kleingerät\n– Vorhalten der eigenen Unterkünfte für die Arbeitskräfte, soweit nicht vom AG gestellt\n– Unfallverhütung und Sicherung der eigenen Arbeitsstellen\n\nBesondere Leistungen (gesondert vergütet)\n– Einrichtungen, die anderen Unternehmern oder dem AG zur Verfügung gestellt werden (z. B. Baukran, Büro der Bauleitung)\n– Bauzaun, Baustraßen, Baustellenbeleuchtung und Verkehrssicherung, soweit in eigenen Positionen ausgeschrieben\n– Vorhalten über die vereinbarte Bauzeit hinaus, wenn der AN die Verlängerung nicht zu vertreten hat\n\nAbrechnung\n– Einrichten und Räumen jeweils pauschal; Vorhalten je Woche bzw. Monat ab Betriebsbereitschaft\n– Bauzaun und Verkehrssicherung nach Länge bzw. Stück und Vorhaltedauer\n\nHinweis für Planer\nLage von Kran, Lager- und Containerflächen im BE-Plan [Plan-Nr.] festlegen und angeben, wer Baustrom und Bauwasser bezahlt.",
+    "reihe": 5
+   }
+  },
+  {
+   "schluessel": "001",
+   "werte": {
+    "nummer": "001",
+    "titel": "Gerüstarbeiten",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18451 Gerüstarbeiten\n– DIN EN 12811-1 Temporäre Konstruktionen für Bauwerke – Arbeitsgerüste\n– DIN EN 12810-1 Fassadengerüste aus vorgefertigten Bauteilen\n– DIN 4420-1 Schutzgerüste\n– TRBS 2121 Teil 1 Gefährdung von Beschäftigten durch Absturz bei der Verwendung von Gerüsten\n– Aufbau- und Verwendungsanleitung bzw. Zulassung des Gerüstsystems\n\nAusführung\n– Last- und Breitenklasse, Belaghöhen und Wandabstand nach Angabe im LV und Bedarf der nutzenden Gewerke\n– Verankerung nach Aufbauanleitung; Netze oder Planen nur mit Nachweis für die erhöhte Windlast\n– Untergrund auf Tragfähigkeit prüfen; Lastverteilung, Abstand zu Baugruben und Leitungen beachten\n– Prüfung nach Fertigstellung und Kennzeichnung mit Gerüstkarte; Prüfprotokoll an die Bauleitung\n– Umbauten nur durch den Gerüstersteller\n– Ankerlöcher nach Abbau fachgerecht schließen\n\nNebenleistungen (ohne eigene Position)\n– Prüfen und Kennzeichnen des Gerüsts nach dem Aufbau\n– Vorhalten während der vereinbarten Grundstandzeit\n– Erforderliche Verankerungen, Verstrebungen und Seitenschutz an der Belagfläche\n\nBesondere Leistungen (gesondert vergütet)\n– Gebrauchsüberlassung über die Grundstandzeit hinaus\n– Umbauten auf Anordnung, Konsolen, Überbrückungen, Schutzdächer, Treppentürme, Netze und Planen\n– Prüfungen für andere Nutzer und Gerüstabnahmen durch Sachverständige\n\nAbrechnung\n– Flächengerüste nach Länge und Höhe der eingerüsteten Fläche nach den Regeln der ATV; Öffnungen werden übermessen\n– Gebrauchsüberlassung je Flächeneinheit und Woche über die Grundstandzeit hinaus; Zusatzbauteile nach Stück oder Länge\n\nHinweis für Planer\nGrundstandzeit, Lastklasse sowie Anforderungen der Folgegewerke (z. B. WDVS-Abstand) im LV angeben.",
+    "reihe": 6
+   }
+  },
+  {
+   "schluessel": "002",
+   "werte": {
+    "nummer": "002",
+    "titel": "Erdarbeiten",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18300 Erdarbeiten\n– DIN EN 1997-1 mit DIN 1054 Geotechnische Bemessung\n– DIN 4124 Baugruben und Gräben – Böschungen, Verbau, Arbeitsraumbreiten\n– DIN 18196 Bodenklassifikation für bautechnische Zwecke\n– DIN 18134 Plattendruckversuch\n– Ersatzbaustoffverordnung (ErsatzbaustoffV) für Verwertung und Einbau mineralischer Stoffe\n\nAusführung\n– Böden sind nach Homogenbereichen gemäß Baugrundgutachten beschrieben; Abweichungen unverzüglich melden\n– Vor Beginn Leitungen und Kampfmittelfreiheit klären; in Leitungsnähe von Hand schachten\n– Planum mit Gefälle und gegen Aufweichen geschützt herstellen; Gründungssohlen nicht auflockern\n– Verfüllung lagenweise mit geeignetem Boden; Verdichtung nach geforderten Werten nachweisen\n– Bei Funden (Denkmal, Kampfmittel, auffälliger Boden) Arbeiten einstellen und AG informieren\n\nNebenleistungen (ohne eigene Position)\n– Feststellen des Zustands angrenzender Flächen und Bauwerke vor Beginn\n– Eigenüberwachung der Verdichtung im üblichen Umfang\n– Sichern gegen Oberflächenwasser, mit dem normalerweise zu rechnen ist\n\nBesondere Leistungen (gesondert vergütet)\n– Verbau, Wasserhaltung und Bodenaustausch\n– Beseitigen von Hindernissen, Bauwerksresten und Leitungen, die nicht angegeben waren\n– Entsorgung von Boden mit Schadstoffbelastung sowie Deklarationsanalysen über das vereinbarte Maß hinaus\n\nAbrechnung\n– Abtrag und Aushub nach Raummaß im Abtragszustand anhand von Aufmaß oder Profilen\n– Arbeitsräume und Böschungen nur in dem nach DIN 4124 bzw. LV zulässigen Umfang\n– Verfüllung nach Raummaß im verdichteten Zustand; Abfuhr nach Raummaß oder Gewicht laut LV\n\nHinweis für Planer\nBaugrundgutachten mit Homogenbereichen und Angaben zur Verwertung des Aushubs beifügen: [Gutachten].",
+    "reihe": 7
+   }
+  },
+  {
+   "schluessel": "003",
+   "werte": {
+    "nummer": "003",
+    "titel": "Landschaftsbauarbeiten",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18320 Landschaftsbauarbeiten\n– DIN 18915 Bodenarbeiten im Landschaftsbau\n– DIN 18916 Pflanzen und Pflanzarbeiten\n– DIN 18917 Rasen und Saatarbeiten\n– DIN 18919 Entwicklungs- und Unterhaltungspflege von Grünflächen\n– DIN 18920 Schutz von Bäumen, Pflanzenbeständen und Vegetationsflächen bei Baumaßnahmen\n– FLL-Gütebestimmungen für Baumschulpflanzen und Regel-Saatgut-Mischungen\n\nAusführung\n– Vegetationstragschicht nur bei geeigneter Bodenfeuchte bearbeiten; Verdichtungen vor Auftrag beseitigen\n– Pflanzarbeiten in der Vegetationsruhe bzw. zu den fachlich geeigneten Pflanzzeiten\n– Pflanzqualität und Herkunft auf Verlangen nachweisen; Anlieferung frisch, Wurzeln vor Austrocknung schützen\n– Bäume verankern und Stammschutz anbringen, soweit vorgesehen\n– Schutzzonen bestehender Bäume einhalten; Wurzelbereich nicht befahren, nicht lagern\n– Fertigstellungspflege bis zum abnahmefähigen Zustand\n\nNebenleistungen (ohne eigene Position)\n– Wässern während der Pflanzarbeiten und Fertigstellungspflege\n– Entfernen von Steinen, Wurzeln und Unrat aus der Bearbeitungsschicht im üblichen Umfang\n– Bodenuntersuchungen zur Eignungsfeststellung in üblichem Umfang\n\nBesondere Leistungen (gesondert vergütet)\n– Entwicklungspflege und Unterhaltungspflege nach Abnahme\n– Bodenverbesserung über das ausgeschriebene Maß, Baumschutzmaßnahmen nach DIN 18920\n– Ersatz von Pflanzen, deren Ausfall der AN nicht zu vertreten hat\n\nAbrechnung\n– Flächen in der Abwicklung; Pflanzen nach Stück, Hecken nach Länge\n– Pflegegänge je Durchgang bzw. Fläche und Pflegejahr laut LV\n\nHinweis für Planer\nDauer der Entwicklungspflege und Anzahl der Pflegegänge festlegen: [Jahre/Gänge].",
+    "reihe": 8
+   }
+  },
+  {
+   "schluessel": "006",
+   "werte": {
+    "nummer": "006",
+    "titel": "Spezialtiefbauarbeiten",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18301 Bohrarbeiten, DIN 18303 Verbauarbeiten, DIN 18304 Ramm-, Rüttel- und Pressarbeiten\n– DIN EN 1997-1 mit DIN 1054 sowie Empfehlungen des Arbeitskreises Baugruben (EAB) und Pfähle (EA-Pfähle)\n– DIN EN 1536 Bohrpfähle, DIN EN 1538 Schlitzwände, DIN EN 12063 Spundwandkonstruktionen\n– DIN EN 1537 Verpressanker\n– DIN 4123 Ausschachtungen, Gründungen und Unterfangungen im Bereich bestehender Gebäude\n– DIN 4150-3 Erschütterungen im Bauwesen – Einwirkungen auf bauliche Anlagen\n\nAusführung\n– Ausführung nach geprüfter Statik und Ausführungsplanung; Verfahren und Geräte vor Beginn benennen\n– Leitungen und Nachbarbebauung vorher erkunden; Beweissicherung abstimmen\n– Abweichungen vom erwarteten Baugrund sofort melden und dokumentieren\n– Protokolle je Pfahl, Anker, Lamelle bzw. Bohle (Tiefen, Mengen, Zeiten, Besonderheiten)\n– Prüfungen (z. B. Ankerprüfungen, Integritätsprüfungen) nach Norm bzw. Statik und LV\n– Verformungen nach Messprogramm überwachen\n\nNebenleistungen (ohne eigene Position)\n– Herstellen des Arbeitsplanums für die eigenen Geräte im üblichen Umfang\n– Führen der Herstellprotokolle und Einmessen der Ansatzpunkte nach vorgegebenen Achsen\n\nBesondere Leistungen (gesondert vergütet)\n– Probebelastungen, Erschütterungsmessungen und Beweissicherungsverfahren\n– Beseitigen von Hindernissen im Baugrund, Rückbau von Verbau und Ankern\n– Mehrverbrauch an Beton oder Verpressgut über das vereinbarte Maß\n\nAbrechnung\n– Pfähle und Bohrungen nach Länge von Arbeitsebene bzw. Kappebene bis Fußpunkt laut LV\n– Wände nach Fläche in der Ansicht; Anker nach Stück und Länge; Gerät für Vorhalten nach Zeit\n\nHinweis für Planer\nBaugrundgutachten, Statik und Messprogramm für Nachbarbebauung beifügen: [Unterlagen].",
+    "reihe": 9
+   }
+  },
+  {
+   "schluessel": "008",
+   "werte": {
+    "nummer": "008",
+    "titel": "Wasserhaltungsarbeiten",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18305 Wasserhaltungsarbeiten\n– Wasserhaushaltsgesetz und wasserrechtliche Erlaubnis für Entnahme und Einleitung\n– DIN EN 1997-1 mit DIN 1054 Geotechnische Bemessung\n– DIN 4124 Baugruben und Gräben\n– Entwässerungssatzung bzw. Einleitbedingungen des Netzbetreibers\n\nAusführung\n– Wasserhaltung nach Bemessung so betreiben, dass die Baugrubensohle trocken und standsicher bleibt\n– Absenkziel und Wasserstände regelmäßig messen und protokollieren; Fördermengen über Zähler erfassen\n– Ausfallsicherheit durch Reservepumpen bzw. Notstrom nach LV; Störungsalarm einrichten\n– Einleitung nur über Absetzbecken bzw. Aufbereitung nach den Auflagen der Erlaubnis\n– Setzungen benachbarter Bauwerke durch Grundwasserabsenkung beobachten\n– Rückbau so, dass Brunnen und Lanzen dauerhaft verschlossen werden\n\nNebenleistungen (ohne eigene Position)\n– Ableiten von Oberflächen- und Sickerwasser in offener Wasserhaltung im üblichen Umfang, soweit nicht ausgeschrieben\n– Überwachen und Warten der eigenen Anlagen während der Betriebszeit\n\nBesondere Leistungen (gesondert vergütet)\n– Wasseranalysen, Reinigungsanlagen und Gebühren für Einleitung\n– Betrieb über die vereinbarte Dauer hinaus und Vorhalten von Reservegerät auf Anordnung\n– Beweissicherung an Nachbarbebauung\n\nAbrechnung\n– Einrichten und Räumen pauschal bzw. je Brunnen; Betrieb je Betriebsstunde oder Tag laut LV\n– Fördermengen nach Zählerstand, Leitungen nach Länge\n\nHinweis für Planer\nGrundwasserstände, Durchlässigkeit und Einleitstelle aus Gutachten angeben: [Werte].",
+    "reihe": 10
+   }
+  },
+  {
+   "schluessel": "009",
+   "werte": {
+    "nummer": "009",
+    "titel": "Entwässerungskanalarbeiten",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18306 Entwässerungskanalarbeiten\n– DIN EN 1610 Einbau und Prüfung von Abwasserleitungen und -kanälen\n– DIN 1986-100 Entwässerungsanlagen für Gebäude und Grundstücke\n– DIN EN 752 Entwässerungssysteme außerhalb von Gebäuden\n– DWA-A 139 Einbau und Prüfung von Abwasserleitungen und -kanälen\n– DIN 4124 Baugruben und Gräben\n\nAusführung\n– Rohrauflager und Leitungszone nach Planung und Rohrherstellervorgaben; Steine im Bettungsbereich vermeiden\n– Gefälle und Höhen vor Verfüllung prüfen und aufmessen\n– Anschlüsse an Bestandskanäle nur mit Zustimmung des Netzbetreibers\n– Dichtheitsprüfung (Luft oder Wasser) nach DIN EN 1610 abschnittsweise, mit Protokoll\n– Kamerabefahrung mit Zustandsbewertung nach LV vor Abnahme\n– Bestandsplan mit Lage, Höhen und Materialien übergeben\n\nNebenleistungen (ohne eigene Position)\n– Schützen der Rohrenden gegen Verschmutzung und Eindringen von Wasser\n– Einmessen und Kennzeichnen der Anschlüsse für Folgegewerke\n\nBesondere Leistungen (gesondert vergütet)\n– Wasserhaltung, Verbau und Kreuzungen von Fremdleitungen, soweit nicht in eigenen Positionen enthalten\n– Wiederholungsprüfungen wegen Mängeln Dritter\n– Stilllegen und Verdämmen von Bestandsleitungen\n\nAbrechnung\n– Leitungen nach Länge in der Rohrachse; Formstücke werden übermessen und gesondert nach Stück vergütet, soweit ausgeschrieben\n– Schächte nach Stück mit Tiefenstaffel; Prüfungen nach Abschnitt bzw. Länge\n\nHinweis für Planer\nNetzbetreiber, Anschlusspunkte und Prüfverfahren angeben: [Angaben des Planers].",
+    "reihe": 11
+   }
+  },
+  {
+   "schluessel": "010",
+   "werte": {
+    "nummer": "010",
+    "titel": "Drän- und Versickerungsarbeiten",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18308 Drän- und Versickerungsarbeiten\n– DIN 4095 Dränung zum Schutz baulicher Anlagen\n– DWA-A 138 Anlagen zur Versickerung von Niederschlagswasser\n– DIN 1986-100 Entwässerungsanlagen für Gebäude und Grundstücke\n– DIN EN 13252 Geotextilien für Dränanlagen\n\nAusführung\n– Dränung nur dort, wo Planung und Gutachten sie vorsehen; Ableitung des Dränwassers muss gesichert sein\n– Filterstabilität zwischen Boden, Filter und Dränschicht beachten; Geotextilien überlappen\n– Dränleitungen mit Gefälle verlegen; Spül- und Kontrollschächte an Richtungswechseln nach Planung\n– Versickerungsanlagen erst nach Abschluss staubintensiver Arbeiten in Betrieb nehmen bzw. vor Feinteileintrag schützen\n– Durchlässigkeit des Untergrunds bei Versickerung vor Ausführung bestätigen lassen\n– Spülung vor Abnahme und Bestandsdokumentation\n\nNebenleistungen (ohne eigene Position)\n– Abdecken offener Rohrenden und Schächte während der Bauzeit\n– Erstspülung der fertigen Leitungen\n\nBesondere Leistungen (gesondert vergütet)\n– Bodengutachterliche Versickerungsversuche\n– Austausch verschlämmter Filterschichten, wenn Dritte die Verschmutzung verursacht haben\n\nAbrechnung\n– Leitungen nach Länge in der Achse; Formstücke übermessen\n– Filter- und Sickerschichten nach Raummaß oder Fläche laut LV; Schächte und Rigolen nach Stück bzw. Raummaß\n\nHinweis für Planer\nBemessung nach DWA-A 138 und wasserrechtliche Erlaubnis beifügen: [Unterlagen].",
+    "reihe": 12
+   }
+  },
+  {
+   "schluessel": "011",
+   "werte": {
+    "nummer": "011",
+    "titel": "Abscheideranlagen, Kleinkläranlagen",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18306 Entwässerungskanalarbeiten (bzw. DIN 18381 innerhalb von Gebäuden)\n– DIN EN 858-1/-2 und DIN 1999-100 Abscheideranlagen für Leichtflüssigkeiten\n– DIN EN 1825-1/-2 und DIN 4040-100 Abscheideranlagen für Fette\n– DIN EN 12566 Kleinkläranlagen\n– DIN 1986-100 Entwässerungsanlagen für Gebäude und Grundstücke\n– Allgemeine bauaufsichtliche Zulassung des Anlagentyps\n\nAusführung\n– Größe und Typ nach Bemessung und Zulassung; Einbau nach Einbauanleitung des Herstellers\n– Auftriebssicherheit bei Grundwasser nachweisen bzw. nach Herstellervorgabe sichern\n– Abdeckungen in der Belastungsklasse der Verkehrsfläche\n– Lüftungsleitungen und Probenahmeschacht nach Planung\n– Dichtheitsprüfung und Inbetriebnahme mit Protokoll; Einweisung des Betreibers\n– Unterlagen für Generalinspektion bzw. behördliche Abnahme übergeben\n\nNebenleistungen (ohne eigene Position)\n– Erstbefüllung mit Wasser zur Inbetriebnahme\n– Betriebstagebuch und Wartungsanleitung übergeben\n\nBesondere Leistungen (gesondert vergütet)\n– Wartungsvertrag und Generalinspektion vor Inbetriebnahme durch Sachkundige\n– Auftriebssicherungen und Betonumhüllungen, soweit nicht im Anlagenpreis enthalten\n\nAbrechnung\n– Anlagen nach Stück je Nenngröße einschließlich Zubehör laut LV\n– Aushub und Verfüllung nach den Regeln der Erdarbeiten\n\nHinweis für Planer\nAbwasserart, Bemessungsgrößen und Auflagen der Wasserbehörde angeben: [Angaben des Planers].",
+    "reihe": 13
+   }
+  },
+  {
+   "schluessel": "012",
+   "werte": {
+    "nummer": "012",
+    "titel": "Mauerarbeiten",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18330 Mauerarbeiten\n– DIN EN 1996-1-1 und DIN EN 1996-2 mit Nationalen Anhängen (Bemessung und Ausführung)\n– DIN EN 771 Festlegungen für Mauersteine\n– DIN EN 998-2 Mauermörtel\n– DIN 4108 Wärmeschutz und DIN 4109 Schallschutz im Hochbau\n– DIN 18202 Toleranzen im Hochbau\n\nAusführung\n– Steine, Mörtel und Verband nach Statik und Planung; Überbindemaß einhalten\n– Keine Ausführung bei Frost; frisches Mauerwerk vor Regen, Frost und schneller Austrocknung schützen\n– Horizontale Abdichtung und Trennlagen nach Planung, bevor aufgemauert wird\n– Schlitze und Aussparungen möglichst im Verband herstellen; nachträgliches Fräsen nur in den zulässigen Grenzen\n– Anschlüsse an Stahlbeton nach Statik (Anker, Gleitlager, Bewegungsfugen)\n– Wärmebrückenarme Ausbildung von Stürzen und Deckenauflagern nach Detail\n\nNebenleistungen (ohne eigene Position)\n– Herstellen von Aussparungen und Schlitzen während des Aufmauerns nach Plan\n– Vorhalten der Arbeitsgerüste bis 2 m Arbeitshöhe\n– Anlegen der Schichten und Höhenmarken nach vorhandenem Meterriss\n\nBesondere Leistungen (gesondert vergütet)\n– Nachträgliches Herstellen von Schlitzen und Durchbrüchen\n– Stürze, Ringanker und Bewehrung im Mauerwerk, soweit gesondert ausgeschrieben\n– Schutzmaßnahmen gegen außergewöhnliche Witterung\n\nAbrechnung\n– Mauerwerk nach Fläche oder Raummaß laut LV mit Abzug von Öffnungen nur oberhalb der in der ATV festgelegten Einzelgrößen\n– Stürze, Anker und Formsteine nach Stück bzw. Länge\n\nHinweis für Planer\nSteinart, Rohdichte- und Festigkeitsklasse sowie Schallschutzanforderungen je Wandtyp angeben.",
+    "reihe": 14
+   }
+  },
+  {
+   "schluessel": "013",
+   "werte": {
+    "nummer": "013",
+    "titel": "Beton- und Stahlbetonarbeiten",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18331 Beton- und Stahlbetonarbeiten\n– DIN EN 1992-1-1 mit Nationalem Anhang (Bemessung)\n– DIN EN 206 mit DIN 1045-2 (Beton – Festlegung, Eigenschaften)\n– DIN EN 13670 mit DIN 1045-3 (Ausführung von Tragwerken)\n– DIN 488 Betonstahl\n– DAfStb-Richtlinie Wasserundurchlässige Bauwerke aus Beton und DIN 18202 Toleranzen\n\nAusführung\n– Ausführung nach geprüfter Statik und freigegebenen Schal- und Bewehrungsplänen\n– Überwachungsklasse nach DIN 1045-3 einhalten; ab Klasse 2 Überwachung durch eine anerkannte Stelle\n– Bewehrung vor dem Betonieren durch die Bauleitung bzw. den Prüfer abnehmen lassen\n– Betonieren nur bei geeigneter Witterung; Nachbehandlung nach Norm und Protokoll\n– Einbauteile, Aussparungen und Leerrohre der Fachgewerke nach Planung lagegenau einbauen\n– Betonierprotokolle, Lieferscheine und Prüfergebnisse laufend übergeben\n\nNebenleistungen (ohne eigene Position)\n– Eigenüberwachung nach DIN 1045-3 im geforderten Umfang\n– Einbau von Einbauteilen, die vom AG oder anderen Unternehmern beigestellt werden, sofern nicht gesondert ausgeschrieben\n– Bindedraht und übliche Abstandhalter\n\nBesondere Leistungen (gesondert vergütet)\n– Sichtbetonanforderungen über die Normanforderung, Musterflächen\n– Fremdüberwachung, Erstprüfungen und Bohrkernentnahmen über den Normumfang\n– Nachträgliche Durchbrüche und Kernbohrungen\n\nAbrechnung\n– Beton nach Raummaß aus Planmaßen; Öffnungen und Aussparungen nur oberhalb der Einzelgrößen der ATV abziehen\n– Schalung nach Fläche der geschalten Betonfläche; Bewehrung nach Gewicht aus Stahllisten (Nenngewicht)\n\nHinweis für Planer\nExpositionsklassen, Sichtbetonklassen und WU-Beanspruchungsklasse je Bauteil festlegen.",
+    "reihe": 15
+   }
+  },
+  {
+   "schluessel": "014",
+   "werte": {
+    "nummer": "014",
+    "titel": "Natur-, Betonwerksteinarbeiten",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18332 Naturwerksteinarbeiten bzw. DIN 18333 Betonwerksteinarbeiten\n– DIN EN 12058 Natursteinprodukte – Bodenplatten und Stufen\n– DIN EN 1469 Natursteinprodukte – Bekleidungsplatten\n– DIN EN 13748 Terrazzoplatten\n– DIN 18516-3 Außenwandbekleidungen hinterlüftet – Naturwerkstein\n– DIN 51130 Prüfung der rutschhemmenden Eigenschaft und DIN 18202\n\nAusführung\n– Untergrund auf Ebenheit, Festigkeit, Feuchte und Rissfreiheit prüfen\n– Verlegeart (Dick-, Mittel- oder Dünnbett) und Mörtel nach Steinart und Herstellerempfehlung; verfärbungsempfindliche Steine beachten\n– Bewegungs- und Randfugen nach Fugenplan; Bauwerksfugen übernehmen\n– Rutschhemmung bzw. Oberflächenbearbeitung nach LV; Muster vor Bestellung\n– Verankerungen von Bekleidungen nach Zulassung bzw. Statik in nichtrostendem Stahl\n– Belag bis zur Begehbarkeit absperren, danach schützen\n\nNebenleistungen (ohne eigene Position)\n– Reinigen nach dem Verfugen\n– Anarbeiten an angrenzende Bauteile bei geraden Schnitten\n\nBesondere Leistungen (gesondert vergütet)\n– Imprägnierungen, Steinpflege und Schutzabdeckungen über die Bauzeit des eigenen Gewerks\n– Schräg- und Rundschnitte, Gehrungen, Profilierungen\n– Ausgleich unebener Untergründe über die Toleranz hinaus\n\nAbrechnung\n– Flächen nach Fläche in der Ansicht bzw. Draufsicht; Aussparungen nur oberhalb der Einzelgröße der ATV abziehen\n– Stufen, Fensterbänke und Abdeckungen nach Stück oder Länge\n\nHinweis für Planer\nGesteinsart, Herkunft, Format, Oberfläche und Rutschhemmklasse je Bereich angeben.",
+    "reihe": 16
+   }
+  },
+  {
+   "schluessel": "016",
+   "werte": {
+    "nummer": "016",
+    "titel": "Zimmer- und Holzbauarbeiten",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18334 Zimmer- und Holzbauarbeiten\n– DIN EN 1995-1-1 mit Nationalem Anhang (Bemessung)\n– DIN 68800-1/-2 Holzschutz – Allgemeines und vorbeugende bauliche Maßnahmen\n– DIN 4074-1 bzw. DIN EN 14081-1 Festigkeitssortierung von Bauholz\n– DIN EN 14080 Brettschichtholz und Balkenschichtholz\n– DIN 4108-3 Klimabedingter Feuchteschutz\n\nAusführung\n– Holzfeuchte beim Einbau nach Norm bzw. LV; Holz trocken lagern und vor Niederschlag schützen\n– Abbund nach freigegebenen Plänen; Verbindungsmittel nach Statik\n– Holzschutz vorrangig konstruktiv; chemischer Schutz nur, wenn Gebrauchsklasse und Planung ihn verlangen\n– Luft- und Winddichtheitsebenen lückenlos und dauerhaft anschließen\n– Brandschutzanforderungen an Bauteile und Anschlüsse nach Brandschutzkonzept\n– Maßtoleranzen nach DIN 18202; Bauteile vor dem Montieren der Folgegewerke abnehmen\n\nNebenleistungen (ohne eigene Position)\n– Verbindungsmittel wie Nägel, Schrauben und Bolzen, soweit nicht als Stahlteil ausgeschrieben\n– Vorhalten von Hebezeug für die eigene Montage im üblichen Umfang\n\nBesondere Leistungen (gesondert vergütet)\n– Stahlformteile, Anker und Sonderverbinder, soweit gesondert ausgeschrieben\n– Luftdichtheitsmessung und Feuchtemessungen über die Eigenüberwachung hinaus\n– Hobeln, Fasen und Oberflächenbehandlung, wenn nicht beschrieben\n\nAbrechnung\n– Hölzer nach Länge bzw. Raummaß laut LV in den Nennquerschnitten; maßgebend ist die größte Länge des Einzelholzes\n– Schalungen, Bekleidungen und Dämmungen nach Fläche; Öffnungen nur oberhalb der Einzelgröße der ATV abziehen\n\nHinweis für Planer\nFestigkeitsklassen, Nutzungsklassen und Gebrauchsklasse des Holzschutzes angeben.",
+    "reihe": 17
+   }
+  },
+  {
+   "schluessel": "017",
+   "werte": {
+    "nummer": "017",
+    "titel": "Stahlbauarbeiten",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18335 Stahlbauarbeiten\n– DIN EN 1090-1/-2 Ausführung von Stahltragwerken mit Konformitätsnachweis\n– DIN EN 1993-1-1 mit Nationalem Anhang (Bemessung)\n– DIN EN ISO 3834 Qualitätsanforderungen an das Schmelzschweißen\n– DIN EN ISO 12944 Korrosionsschutz durch Beschichtungssysteme\n– DIN EN ISO 1461 Feuerverzinkung\n\nAusführung\n– Ausführungsklasse (EXC) nach Planung; Zertifikat des Herstellers für diese Klasse vorlegen\n– Werkstattzeichnungen und Montageplanung zur Freigabe; Prüfstatik beachten\n– Ankerschrauben und Fußplatten vor Montage aufmessen; Abweichungen melden\n– Schweißarbeiten auf der Baustelle nur mit Schweißaufsicht und Erlaubnisschein\n– Montagestabilität bis zum Abschluss der Aussteifung sichern\n– Werkstoffzeugnisse, Schweißprotokolle und Leistungserklärung übergeben\n\nNebenleistungen (ohne eigene Position)\n– Ausrichten und Unterfüttern der Bauteile bis zum Vergießen\n– Ausbessern von Montageschäden am Korrosionsschutz\n– Verbindungsmittel und Kleinteile der Konstruktion\n\nBesondere Leistungen (gesondert vergütet)\n– Vergießen der Fußplatten, soweit nicht Teil der Position\n– Brandschutzbeschichtungen und Beschichtungen über den beschriebenen Umfang\n– Probebelastungen und zusätzliche Prüfungen durch Dritte\n\nAbrechnung\n– Nach Gewicht aus den Stücklisten der freigegebenen Werkstattzeichnungen mit Nenngewichten; Zuschläge nur nach ATV\n– Verbindungen, Kleinteile und Montagehilfen nach den Regeln der ATV\n\nHinweis für Planer\nAusführungsklasse, Korrosivitätskategorie und Feuerwiderstand der Bauteile angeben.",
+    "reihe": 18
+   }
+  },
+  {
+   "schluessel": "018",
+   "werte": {
+    "nummer": "018",
+    "titel": "Abdichtungsarbeiten",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18336 Abdichtungsarbeiten\n– DIN 18533 Abdichtung von erdberührten Bauteilen\n– DIN 18534 Abdichtung von Innenräumen\n– DIN 18535 Abdichtung von Behältern und Becken\n– DIN 18532 Abdichtung von befahrbaren Verkehrsflächen aus Beton\n– Verarbeitungsrichtlinien und Prüfzeugnisse der Abdichtungshersteller\n\nAusführung\n– Wassereinwirkungsklasse und Rissklasse nach Planung; Bauart und Schichtdicken danach wählen\n– Untergrund prüfen: tragfähig, sauber, ausreichend trocken, Kanten gefast, Kehlen ausgebildet\n– Verarbeitung nur bei zulässigen Untergrund- und Lufttemperaturen; vor Regen und Frost schützen\n– Durchdringungen, Fugen und Übergänge mit systemzugehörigen Bauteilen\n– Schichtdicken (z. B. bei PMBC) messen und protokollieren; Durchtrocknung vor Verfüllung prüfen\n– Schutzschichten zeitnah nach Freigabe aufbringen; Abdichtung nicht beschädigen lassen\n\nNebenleistungen (ohne eigene Position)\n– Reinigen des Untergrunds von losen Teilen und Staub\n– Eigenüberwachung mit Schichtdickenkontrolle\n– Abdecken fertiger Abdichtungen bis zum Einbau der Schutzschicht im eigenen Arbeitsablauf\n\nBesondere Leistungen (gesondert vergütet)\n– Untergrundvorbehandlung über das übliche Maß (Ausgleich, Schleifen, Trocknen)\n– Schutzschichten, Dämmungen und Dränagen, soweit nicht in der Position enthalten\n– Prüfungen durch Sachverständige\n\nAbrechnung\n– Flächen nach abgedichteter Fläche; Öffnungen und Durchdringungen nur oberhalb der Einzelgröße der ATV abziehen\n– Kehlen, Fugen und Anschlüsse nach Länge; Einbauteile nach Stück\n\nHinweis für Planer\nWassereinwirkungsklasse, Rissklasse und Nutzungsklasse je Bauteil angeben.",
+    "reihe": 19
+   }
+  },
+  {
+   "schluessel": "020",
+   "werte": {
+    "nummer": "020",
+    "titel": "Dachdeckungsarbeiten",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18338 Dachdeckungs- und Dachabdichtungsarbeiten\n– Regelwerk des Deutschen Dachdeckerhandwerks (ZVDH) mit Fachregeln für Dachdeckungen\n– DIN EN 1991-1-4 mit Nationalem Anhang (Windlasten) für die Windsogsicherung\n– DIN 4108-3 Klimabedingter Feuchteschutz\n– DIN 4426 Sicherheitseinrichtungen zur Instandhaltung\n\nAusführung\n– Regeldachneigung des Deckmaterials beachten; bei Unterschreitung Zusatzmaßnahmen nach Fachregel\n– Unterdeckung bzw. Unterspannung nach Anforderungsklasse und Planung\n– Befestigung bzw. Windsogsicherung nach Berechnung oder Fachregel\n– Lattung nach Deckmaterial; Konterlattung für Hinterlüftung\n– Anschlüsse an Kamine, Gauben und Durchdringungen regensicher und dauerhaft\n– Absturzsicherung während der Arbeiten nach DGUV; Sicherheitshaken bzw. Anschlagpunkte nach Planung\n\nNebenleistungen (ohne eigene Position)\n– Zuschneiden und Anpassen an Kehlen, Grate und Ortgänge im üblichen Umfang\n– Lattenprüfung auf Maßhaltigkeit vor dem Decken\n– Lagern von Reservedeckmaterial nur, wenn vereinbart\n\nBesondere Leistungen (gesondert vergütet)\n– Schneefanggitter, Laufanlagen, Dachausstiege und Sicherheitshaken\n– Formziegel und Sonderformate über die Regelausführung\n– Rückbau und Entsorgung der Altdeckung\n\nAbrechnung\n– Dachflächen nach Fläche in der Dachebene; Aussparungen nur oberhalb der Einzelgröße der ATV abziehen\n– Grate, Firste, Kehlen, Ortgänge und Traufen nach Länge; Einbauteile nach Stück\n\nHinweis für Planer\nDeckmaterial, Farbe, Anforderungsklasse der Unterdeckung und Windzone angeben.",
+    "reihe": 20
+   }
+  },
+  {
+   "schluessel": "021",
+   "werte": {
+    "nummer": "021",
+    "titel": "Dachabdichtungsarbeiten",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18338 Dachdeckungs- und Dachabdichtungsarbeiten\n– DIN 18531 Abdichtung von Dächern sowie Balkonen, Loggien und Laubengängen\n– Fachregel für Abdichtungen – Flachdachrichtlinie des ZVDH\n– DIN EN 12056-3 und DIN 1986-100 Dachentwässerung einschließlich Notentwässerung\n– DIN EN 1991-1-4 mit Nationalem Anhang (Windlasten)\n– DIN 4108-2/-3 Mindestwärmeschutz und Feuchteschutz\n\nAusführung\n– Untergrund vor Beginn prüfen: tragfähig, trocken, eben, mit planmäßigem Gefälle\n– Dampfsperre, Dämmung und Abdichtung als abgestimmtes System nach Herstellerangaben\n– Anschlusshöhen an aufgehende Bauteile und Türen nach Fachregel bzw. Detail\n– Lagesicherheit gegen Windsog nachweisen (Auflast, Verklebung oder mechanische Befestigung)\n– Abläufe und Notüberläufe nach Bemessung; Dachfläche bei Arbeitsende regensicher schließen\n– Abdichtung bei Übergabe an Folgegewerke dokumentieren; Schutz gegen Beschädigung\n\nNebenleistungen (ohne eigene Position)\n– Reinigen des Untergrunds und Voranstrich, soweit systembedingt\n– Tägliche provisorische Abschlüsse\n– Eigenüberwachung der Nähte\n\nBesondere Leistungen (gesondert vergütet)\n– Dichtheitsprüfungen (z. B. Leckortung) durch Dritte\n– Schutzlagen und Belag bei genutzten Dachflächen, Dachbegrünung\n– Rückbau und Entsorgung vorhandener Schichten\n\nAbrechnung\n– Flächen nach abgedichteter Dachfläche; Aussparungen nur oberhalb der Einzelgröße der ATV abziehen\n– An- und Abschlüsse nach Länge; Abläufe, Durchdringungen und Lichtkuppeln nach Stück\n\nHinweis für Planer\nAnwendungsklasse, Gefälle, Nutzung (z. B. begrünt, begehbar) und Brandverhalten (harte Bedachung) angeben.",
+    "reihe": 21
+   }
+  },
+  {
+   "schluessel": "022",
+   "werte": {
+    "nummer": "022",
+    "titel": "Klempnerarbeiten",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18339 Klempnerarbeiten\n– Fachregeln des Klempnerhandwerks (ZVSHK) und Fachregel für Metallarbeiten im Dachdeckerhandwerk\n– DIN EN 612 Hängedachrinnen und Regenfallrohre aus Metallblech\n– DIN EN 1462 Rinnenhalter für Hängedachrinnen\n– DIN EN 12056-3 und DIN 1986-100 Dachentwässerung\n\nAusführung\n– Werkstoffe untereinander verträglich wählen; Kontaktkorrosion durch Trennlagen vermeiden\n– Wärmedehnung durch Dehnungsausgleicher und Schiebenähte berücksichtigen\n– Rinnen mit Gefälle zu den Abläufen; Befestigungsabstände nach Fachregel\n– Anschlüsse an Abdichtungen und Putz dauerhaft regensicher ausführen\n– Kanten und Schnittflächen entgraten; Oberflächen vor Beschädigung schützen\n– Abstimmung mit Dachdecker, Fassade und Gerüst über Reihenfolge und Anschlüsse\n\nNebenleistungen (ohne eigene Position)\n– Anpassen an Kehlen, Ecken und Durchdringungen im üblichen Umfang\n– Befestigungsmittel und Haften\n\nBesondere Leistungen (gesondert vergütet)\n– Rinnenheizungen, Laubfangkörbe und Sonderformteile\n– Schneefang und Laufanlagen\n– Rückbau vorhandener Bauteile\n\nAbrechnung\n– Rinnen, Rohre, Abdeckungen und Anschlüsse nach Länge in der Achse; Formteile übermessen\n– Endstücke, Stutzen, Bögen und Kleinteile nach Stück, soweit ausgeschrieben\n\nHinweis für Planer\nWerkstoff, Materialdicke, Zuschnitt und Oberfläche je Bauteil angeben.",
+    "reihe": 22
+   }
+  },
+  {
+   "schluessel": "023",
+   "werte": {
+    "nummer": "023",
+    "titel": "Putz- und Stuckarbeiten, Wärmedämmsysteme",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18350 Putz- und Stuckarbeiten sowie DIN 18345 Wärmedämm-Verbundsysteme\n– DIN EN 13914-1/-2 Planung, Zubereitung und Ausführung von Außen- und Innenputzen\n– DIN 18550-1/-2 Ergänzende Festlegungen zu Putzen\n– DIN EN 998-1 Putzmörtel und DIN EN 13279-1 Gipsputze\n– DIN 55699 Anwendung und Verarbeitung von WDVS\n– Zulassung bzw. Bauartgenehmigung des WDVS; DIN 18202 Toleranzen\n\nAusführung\n– Putzgrund auf Tragfähigkeit, Saugverhalten, Feuchte und Ebenheit prüfen; Vorbehandlung nach Herstellerangabe\n– Nicht bei Frost bzw. unter der vom Hersteller genannten Mindesttemperatur arbeiten\n– Oberflächenqualität nach vereinbarter Qualitätsstufe (Q1–Q4) bzw. Struktur nach Muster\n– WDVS nur als zugelassenes System; Brandschutzmaßnahmen (z. B. Brandriegel) nach Zulassung und Konzept\n– Anschlüsse an Fenster, Dächer und Durchdringungen schlagregendicht mit Systemprofilen\n– Frische Putzflächen vor Schlagregen, Sonne und Wind schützen\n\nNebenleistungen (ohne eigene Position)\n– Schützen angrenzender Bauteile vor Verunreinigung\n– Kanten- und Eckschutzprofile im üblichen Umfang, soweit nicht gesondert ausgeschrieben\n– Beiputzen in geringem Umfang während der eigenen Arbeiten\n\nBesondere Leistungen (gesondert vergütet)\n– Putzträger, Bewehrung über Rissbereiche und Ausgleichsputz über die Toleranz hinaus\n– Beiputzarbeiten nach Abschluss der eigenen Leistung\n– Laibungen, Faschen, Gesimse und Profile mit eigener Position\n\nAbrechnung\n– Wand- und Deckenflächen nach Fläche; Öffnungen bis 2,5 m² Einzelgröße werden übermessen\n– Laibungen bei abgezogenen Öffnungen nach Länge oder Fläche gesondert; Profile nach Länge\n\nHinweis für Planer\nQualitätsstufe, Putzsystem, Dämmstoff und Brandschutzklasse des WDVS angeben.",
+    "reihe": 23
+   }
+  },
+  {
+   "schluessel": "024",
+   "werte": {
+    "nummer": "024",
+    "titel": "Fliesen- und Plattenarbeiten",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18352 Fliesen- und Plattenarbeiten\n– DIN 18157-1 Ausführung keramischer Bekleidungen im Dünnbettverfahren\n– DIN EN 14411 Keramische Fliesen und Platten\n– DIN EN 12004-1 Mörtel und Klebstoffe für Fliesen und Platten\n– DIN 18534 Abdichtung von Innenräumen (Verbundabdichtung)\n– DIN 51130 und DIN 51097 Rutschhemmung; DIN 18202 Toleranzen\n\nAusführung\n– Untergrund prüfen: Ebenheit, Festigkeit, Belegreife (Restfeuchte), Fugen und Risse\n– Verbundabdichtung nach Wassereinwirkungsklasse mit Dichtbändern an Ecken und Durchdringungen\n– Fugenbild nach Verlegeplan bzw. Absprache; Bewegungs- und Randfugen ausbilden\n– Großformate mit geeignetem Kleber und Verfahren hohlraumarm verlegen\n– Elastische Anschlussfugen als Wartungsfugen ausführen; Hinweis an den AG\n– Flächen bis zur Belastbarkeit sperren, danach schützen\n\nNebenleistungen (ohne eigene Position)\n– Reinigen des Untergrunds und Haftgrund, soweit systembedingt\n– Abschließende Reinigung des Belags\n– Zuschnitte an geraden Anschlüssen\n\nBesondere Leistungen (gesondert vergütet)\n– Ausgleich von Untergrundunebenheiten über die Toleranz hinaus\n– Bohrungen und Ausschnitte für Installationen, Profile und Sockel, soweit gesondert ausgeschrieben\n– Imprägnierung und Schutzabdeckungen\n\nAbrechnung\n– Flächen nach Fläche; Aussparungen bis 0,1 m² Einzelgröße werden übermessen\n– Sockel, Kanten, Profile und Fugen nach Länge; Ausschnitte nach Stück\n\nHinweis für Planer\nFormat, Rutschhemmung, Fugenbreite und Wassereinwirkungsklasse je Raum angeben.",
+    "reihe": 24
+   }
+  },
+  {
+   "schluessel": "025",
+   "werte": {
+    "nummer": "025",
+    "titel": "Estricharbeiten",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18353 Estricharbeiten\n– DIN 18560 Estriche im Bauwesen (Teile 1–4 und 7)\n– DIN EN 13813 Estrichmörtel und Estrichmassen\n– DIN EN 1264-4 Fußbodenheizung – Installation\n– DIN 4109 Schallschutz und DIN 18202 Toleranzen\n\nAusführung\n– Untergrund und Rohdecke auf Ebenheit, Höhenlage und Sauberkeit prüfen; Höhenbezug festlegen\n– Randdämmstreifen vollständig; Schall- und Wärmebrücken vermeiden\n– Estrichart, Festigkeits- und Biegezugklasse sowie Nenndicke nach Nutzlast und LV\n– Fugenplan mit Bewegungs- und Scheinfugen, abgestimmt mit Bodenleger und Heizungsbauer\n– Heizestrich: Funktionsheizen mit Protokoll; Belegreifheizen nach Absprache\n– Zugluft und direkte Sonneneinstrahlung beim Erhärten vermeiden; Begehbarkeit beachten\n\nNebenleistungen (ohne eigene Position)\n– Abdecken der Dämmschicht mit Trennlage bzw. Folie nach Norm\n– Herstellen der Höhenmarken auf Grundlage des Meterrisses\n– Anarbeiten an Türzargen und aufgehende Bauteile\n\nBesondere Leistungen (gesondert vergütet)\n– Belegreifheizen, CM-Messungen über den Eigenbedarf hinaus\n– Schleifen und Grundieren für den Folgebelag\n– Ausgleichsschüttungen und zusätzliche Dämmlagen\n\nAbrechnung\n– Estrich und Dämmung nach Fläche; Aussparungen nur oberhalb der Einzelgröße der ATV abziehen\n– Randstreifen und Fugen nach Länge; Mehrdicken nach Fläche und cm\n\nHinweis für Planer\nBelag, Nutzlast, Fußbodenheizung und Schallschutzanforderung je Raum angeben.",
+    "reihe": 25
+   }
+  },
+  {
+   "schluessel": "026",
+   "werte": {
+    "nummer": "026",
+    "titel": "Fenster, Außentüren",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18355 Tischlerarbeiten bzw. DIN 18360 Metallbauarbeiten\n– DIN EN 14351-1 Fenster und Außentüren – Produktnorm\n– Leitfaden zur Planung und Ausführung der Montage von Fenstern und Haustüren (RAL-Gütegemeinschaft)\n– DIN 4108-2/-7 Wärmeschutz und Luftdichtheit\n– DIN 18008 Glas im Bauwesen\n– DIN EN 1627 Einbruchhemmung; DIN 18040 Barrierefreies Bauen\n\nAusführung\n– Öffnungsmaße vor Fertigung am Bau nehmen; Abweichungen von der Planung melden\n– Befestigung lastabtragend nach Herstellerangabe und statischem Erfordernis\n– Anschlussfuge dreiebenig: innen luftdicht, Mitte gedämmt, außen schlagregendicht\n– Bodenschwellen und Türanschlüsse abgestimmt mit Abdichtung und Barrierefreiheit\n– Beschläge einstellen; Funktionsprüfung bei Übergabe\n– Schutzfolien und Schutz der Oberflächen bis zur Abnahme\n\nNebenleistungen (ohne eigene Position)\n– Befestigungsmittel und Einstellen der Beschläge\n– Übergabe von Pflege- und Wartungsanleitungen\n\nBesondere Leistungen (gesondert vergütet)\n– Fensterbänke innen und außen, Rollladenkästen und Insektenschutz, soweit gesondert\n– Erhöhte Sicherheits- und Schallschutzklassen über die Beschreibung\n– Ausbau und Entsorgung von Altfenstern\n\nAbrechnung\n– Elemente nach Stück mit Angabe der Rahmenaußenmaße oder nach Fläche laut LV\n– Anschlussfugen nach Länge, soweit nicht im Elementpreis enthalten\n\nHinweis für Planer\nUw-Wert, Schall-, Einbruch- und Schlagregenklasse je Element in der Fensterliste angeben.",
+    "reihe": 26
+   }
+  },
+  {
+   "schluessel": "027",
+   "werte": {
+    "nummer": "027",
+    "titel": "Tischlerarbeiten",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18355 Tischlerarbeiten\n– DIN 18101 Türen für den Wohnungsbau – Maße\n– DIN 68706-1 Innentüren aus Holz und Holzwerkstoffen\n– DIN EN 942 Holz in Tischlerarbeiten\n– Verwendbarkeitsnachweise für Feuer- und Rauchschutzabschlüsse\n– DIN 18040-1/-2 Barrierefreies Bauen\n\nAusführung\n– Maße am Bau nehmen; Werkstattzeichnungen und Muster vor Fertigung freigeben lassen\n– Holzfeuchte und Klimabedingungen vor Einbau prüfen; Einbau erst nach Abschluss nasser Arbeiten\n– Brand- und Rauchschutztüren nur nach Zulassung einbauen; Kennzeichnung und Übereinstimmungserklärung\n– Schall- und Klimaklassen der Türen nach Türliste\n– Einbauten an Installationen und Wände anpassen; Befestigung abgestimmt mit Trockenbau\n– Oberflächen bis zur Abnahme schützen\n\nNebenleistungen (ohne eigene Position)\n– Befestigungsmittel, Einstellen der Beschläge und Funktionsprüfung\n– Anpassen an vorhandene Maßtoleranzen innerhalb DIN 18202\n\nBesondere Leistungen (gesondert vergütet)\n– Bauaufmaß bei nicht maßhaltigen Bestandsöffnungen\n– Sonderbeschläge, Feststellanlagen und Elektrozubehör\n– Ausbau vorhandener Türen und Einbauten\n\nAbrechnung\n– Türen und Einbauten nach Stück; Bekleidungen und Leisten nach Länge\n– Arbeitsplatten und Verkleidungen nach Länge bzw. Fläche laut LV\n\nHinweis für Planer\nTürliste mit Maßen, Anschlag, Klassen (Brand, Schall, Klima) und Beschlägen beifügen.",
+    "reihe": 27
+   }
+  },
+  {
+   "schluessel": "028",
+   "werte": {
+    "nummer": "028",
+    "titel": "Parkett-, Holzpflasterarbeiten",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18356 Parkett- und Holzpflasterarbeiten\n– DIN EN 13489 Mehrschichtparkettelemente\n– DIN EN 14342 Holzfußböden – Eigenschaften\n– DIN 18560 Estriche (Belegreife des Untergrunds)\n– Merkblätter der TKB bzw. des Zentralverbands Parkett und Fußbodentechnik\n– DIN 18202 Toleranzen im Hochbau\n\nAusführung\n– Untergrund prüfen: Restfeuchte (CM-Messung), Festigkeit, Ebenheit, Risse, Randdämmstreifen\n– Raumklima vor und während der Verlegung nach Herstellerangabe (Temperatur, Luftfeuchte)\n– Bei Fußbodenheizung Aufheizprotokoll und Belegreife des Estrichs vorlegen lassen\n– Randabstand für Quellen und Schwinden einhalten; Fugen nach Raumgröße\n– Oberflächenbehandlung nach Muster; Pflegeanleitung übergeben\n– Belag bis zur Abnahme vor Feuchte und Schmutz schützen\n\nNebenleistungen (ohne eigene Position)\n– Prüfen des Untergrunds einschließlich CM-Messung im üblichen Umfang\n– Reinigen des Untergrunds von groben Verunreinigungen\n– Erstpflege nach Herstellerangabe\n\nBesondere Leistungen (gesondert vergütet)\n– Schleifen und Spachteln des Untergrunds über die Toleranz hinaus\n– Sockelleisten, Profile und Übergangsschienen, soweit gesondert\n– Schutzabdeckungen für die Bauzeit anderer Gewerke\n\nAbrechnung\n– Flächen nach verlegter Fläche; Aussparungen nur oberhalb der Einzelgröße der ATV abziehen\n– Leisten und Profile nach Länge; Stufen nach Stück\n\nHinweis für Planer\nHolzart, Sortierung, Aufbau, Verlegemuster und Oberflächenbehandlung angeben.",
+    "reihe": 28
+   }
+  },
+  {
+   "schluessel": "029",
+   "werte": {
+    "nummer": "029",
+    "titel": "Beschlagarbeiten",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18357 Beschlagarbeiten\n– DIN EN 1906 Türdrücker und Türknäufe\n– DIN EN 1303 Schließzylinder\n– DIN EN 1154 Türschließer\n– DIN EN 179 Notausgangsverschlüsse und DIN EN 1125 Paniktürverschlüsse\n– DIN 18273 Türdrückergarnituren für Feuer- und Rauchschutztüren\n\nAusführung\n– Beschläge passend zu Türtyp, Gewicht und Nutzungshäufigkeit wählen\n– Fluchttürbeschläge nur in zugelassener Kombination mit Schloss und Tür\n– Bei Brand- und Rauchschutztüren nur zugelassene Beschläge; Zulassung der Tür beachten\n– Schließanlage nach Schließplan; Übergabe der Schlüssel mit Quittung und Sicherungskarte\n– Montage maßgenau und funktionsgerecht; Einstellen von Schließern\n– Oberflächen schützen; Funktionsprüfung mit Protokoll\n\nNebenleistungen (ohne eigene Position)\n– Befestigungsmittel und Einstellen\n– Übergabe von Wartungshinweisen\n\nBesondere Leistungen (gesondert vergütet)\n– Erstellen und Pflegen des Schließplans\n– Elektrische Komponenten (Motorschlösser, Türöffner) und deren Anschluss\n– Nachbestellungen von Schlüsseln\n\nAbrechnung\n– Beschläge nach Stück bzw. Garnitur; Schließanlagen nach Zylinder und Schlüssel\n\nHinweis für Planer\nSchließplan, Fluchtwegfunktionen und Brandschutzanforderungen je Tür angeben.",
+    "reihe": 29
+   }
+  },
+  {
+   "schluessel": "030",
+   "werte": {
+    "nummer": "030",
+    "titel": "Rollladenarbeiten, Sonnenschutz",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18358 Rollladenarbeiten\n– DIN EN 13659 Abschlüsse außen und Außenjalousien\n– DIN EN 13561 Markisen\n– DIN EN 13120 Abschlüsse innen\n– DIN 4108-2 Sommerlicher Wärmeschutz\n\nAusführung\n– Windwiderstandsklasse nach Einbausituation und Windzone\n– Einbaumaße und Befestigung am Bau prüfen; Abstimmung mit Fenster, WDVS und Putz\n– Führungsschienen lot- und fluchtgerecht; Behänge leichtgängig\n– Elektrische Antriebe und Steuerungen mit Elektro und Gebäudeautomation abstimmen\n– Windwächter bzw. Sensorik nach Planung; Funktionsprüfung mit Protokoll\n– Bedien- und Wartungsanleitungen übergeben\n\nNebenleistungen (ohne eigene Position)\n– Befestigungsmittel und Einstellen der Endlagen\n– Funktionsprüfung bei Übergabe\n\nBesondere Leistungen (gesondert vergütet)\n– Steuerungen, Sensoren und Gebäudeautomationsanbindung\n– Elektroanschluss, soweit nicht beschrieben\n– Ausbau vorhandener Anlagen\n\nAbrechnung\n– Anlagen nach Stück mit Größenangabe oder nach Fläche des Behangs laut LV\n– Führungsschienen und Blenden nach Länge, soweit gesondert\n\nHinweis für Planer\nBehangart, Farbe, Bedienung und Windklasse je Fenster angeben.",
+    "reihe": 30
+   }
+  },
+  {
+   "schluessel": "031",
+   "werte": {
+    "nummer": "031",
+    "titel": "Metallbauarbeiten",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18360 Metallbauarbeiten\n– DIN EN 1090-1/-2/-3 Ausführung von Stahl- und Aluminiumtragwerken\n– DIN 18065 Gebäudetreppen\n– DIN EN 1991-1-1 mit Nationalem Anhang (Horizontallasten auf Geländer)\n– DIN EN 13241 Tore und DIN EN 16034 Feuer- und Rauchschutzeigenschaften\n– DIN EN ISO 12944 bzw. DIN EN ISO 1461 Korrosionsschutz\n\nAusführung\n– Maße am Bau nehmen; Werkstattzeichnungen zur Freigabe vorlegen\n– Tragende Bauteile nur mit Zertifizierung nach DIN EN 1090 in der geforderten Ausführungsklasse\n– Absturzsicherungen nach Landesbauordnung (Höhe, Öffnungen, Leiterwirkung) ausführen\n– Befestigungen mit zugelassenen Dübeln und Ankern; Randabstände beachten\n– Kontaktkorrosion zwischen unterschiedlichen Metallen vermeiden\n– Oberflächen bis zur Abnahme schützen; Leistungserklärungen übergeben\n\nNebenleistungen (ohne eigene Position)\n– Befestigungsmittel und Kleinteile\n– Ausbessern von Montageschäden an Beschichtungen\n\nBesondere Leistungen (gesondert vergütet)\n– Statische Berechnungen und Prüfungen für Sonderkonstruktionen\n– Antriebe, Steuerungen und Elektroanschluss bei Toren\n– Beschichtungen über die beschriebene Ausführung\n\nAbrechnung\n– Bauteile nach Stück, Länge oder Gewicht laut LV\n– Geländer nach Länge in der Achse des Handlaufs\n\nHinweis für Planer\nAusführungsklasse, Oberfläche, Korrosivitätskategorie und Lastannahmen angeben.",
+    "reihe": 31
+   }
+  },
+  {
+   "schluessel": "032",
+   "werte": {
+    "nummer": "032",
+    "titel": "Verglasungsarbeiten",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18361 Verglasungsarbeiten\n– DIN 18008 Glas im Bauwesen (Teile 1–5)\n– DIN EN 1279 Mehrscheiben-Isolierglas\n– DIN EN 12150 Einscheibensicherheitsglas und DIN EN 14449 Verbund-Sicherheitsglas\n– DIN 18545 Abdichten von Verglasungen mit Dichtstoffen\n– Technische Richtlinien des Glaserhandwerks\n\nAusführung\n– Glasaufbau nach Anforderungen an Absturzsicherung, Verletzungsschutz, Wärme- und Schallschutz\n– Absturzsichernde und Überkopfverglasungen nur nach DIN 18008 bzw. mit Nachweis\n– Verklotzung und Glasfalz nach Richtlinie; Falzraum belüftet\n– Verträglichkeit von Dichtstoffen und Randverbund sicherstellen\n– Kennzeichnung von Sicherheitsglas sichtbar; Markierung großer Glasflächen nach Bedarf\n– Gläser bis zur Abnahme vor Beschädigung schützen\n\nNebenleistungen (ohne eigene Position)\n– Klotzung, Dichtprofile und Befestigungsleisten\n– Entfernen von Etiketten\n\nBesondere Leistungen (gesondert vergütet)\n– Bauteilversuche und Sondernachweise\n– Sicherheitsmarkierungen und Folien\n– Bruchersatz bei Fremdverschulden\n\nAbrechnung\n– Glas nach Fläche des kleinsten umschriebenen Rechtecks; Mindestabrechnungsflächen nach ATV\n– Formscheiben und Sonderzuschnitte nach Stück bzw. mit Zuschlag laut LV\n\nHinweis für Planer\nGlasaufbau, Ug-Wert, Sicherheitsanforderung und Einbaulage je Element angeben.",
+    "reihe": 32
+   }
+  },
+  {
+   "schluessel": "033",
+   "werte": {
+    "nummer": "033",
+    "titel": "Baureinigungsarbeiten",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18299 Allgemeine Regelungen für Bauarbeiten jeder Art\n– Reinigungs- und Pflegeanleitungen der Hersteller der jeweiligen Oberflächen\n– Richtlinien des Bundesinnungsverbands des Gebäudereiniger-Handwerks\n– Gefahrstoffverordnung (GefStoffV) für Reinigungsmittel\n\nAusführung\n– Reinigungsmittel und -verfahren auf das Material abstimmen; empfindliche Flächen vorher testen\n– Bauzwischenreinigungen nach Abruf der Bauleitung; Bauendreinigung vor Übergabe\n– Fenster und Glas einschließlich Rahmen innen und außen nach LV\n– Schutzfolien und Etiketten entfernen, soweit beauftragt\n– Schäden vor Beginn dokumentieren; beschädigte Oberflächen nicht weiterbehandeln\n– Abnahme der Reinigung gemeinsam mit der Bauleitung\n\nNebenleistungen (ohne eigene Position)\n– Wasser- und Stromentnahme an vorhandenen Anschlüssen\n– Entsorgung der Reinigungsabfälle\n\nBesondere Leistungen (gesondert vergütet)\n– Beseitigen grober Verschmutzungen durch andere Gewerke, sofern nicht deren Pflicht\n– Erstpflege von Bodenbelägen und Sonderreinigungen\n– Hubarbeitsbühnen und Gerüste für große Höhen\n\nAbrechnung\n– Flächen nach gereinigter Grundfläche bzw. Ansichtsfläche; Glas nach Fläche oder Stück laut LV\n\nHinweis für Planer\nDie grobe Reinigung des eigenen Arbeitsbereichs bleibt Pflicht jedes Gewerks; dies in allen LVs festhalten.",
+    "reihe": 33
+   }
+  },
+  {
+   "schluessel": "034",
+   "werte": {
+    "nummer": "034",
+    "titel": "Maler- und Lackierarbeiten",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18363 Maler- und Lackierarbeiten\n– DIN EN 13300 Beschichtungsstoffe für Wände und Decken innen\n– DIN EN 1062-1 Beschichtungsstoffe für Mauerwerk und Beton außen\n– BFS-Merkblätter des Bundesausschusses Farbe und Sachwertschutz\n– Merkblatt Nr. 2 des Bundesverbands der Gipsindustrie (Qualitätsstufen Q1–Q4)\n\nAusführung\n– Untergrund auf Tragfähigkeit, Feuchte, Saugfähigkeit und Verunreinigung prüfen; Bedenken schriftlich\n– Mindesttemperaturen und Luftfeuchte nach Herstellerangabe; nicht bei Nebel, Frost oder direkter Sonne außen\n– Beschichtungssystem aufeinander abgestimmt; Nassabriebklasse und Glanzgrad nach LV\n– Farbtöne nach Musterfläche festlegen lassen\n– Angrenzende Bauteile abdecken und abkleben\n– Lackierte Flächen vor Staub und Beschädigung schützen\n\nNebenleistungen (ohne eigene Position)\n– Abdecken und Abkleben angrenzender Bauteile\n– Entfernen loser Teile und Staub vom Untergrund\n– Kleine Ausbesserungen des Untergrunds vor dem Beschichten\n\nBesondere Leistungen (gesondert vergütet)\n– Spachtelarbeiten in Flächen, Grundierungen über das systembedingte Maß\n– Entfernen alter Beschichtungen und Tapeten\n– Musterflächen über die erste hinaus\n\nAbrechnung\n– Wand- und Deckenflächen nach Fläche; Öffnungen bis 2,5 m² Einzelgröße werden übermessen\n– Laibungen bei abgezogenen Öffnungen gesondert; Kleinteile wie Heizkörper oder Rohre nach Stück oder Länge\n\nHinweis für Planer\nQualitätsstufe des Untergrunds, Beschichtungssystem und Farbtonkonzept angeben.",
+    "reihe": 34
+   }
+  },
+  {
+   "schluessel": "035",
+   "werte": {
+    "nummer": "035",
+    "titel": "Korrosionsschutzarbeiten an Stahl- und Aluminiumbauten",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18364 Korrosionsschutzarbeiten an Stahl- und Aluminiumbauten\n– DIN EN ISO 12944 Korrosionsschutz durch Beschichtungssysteme (Teile 1–9)\n– DIN EN ISO 8501-1 Visuelle Beurteilung der Oberflächenreinheit\n– DIN EN ISO 1461 Feuerverzinkung\n– DIN 55633 Pulverbeschichtung von Stahlbauten\n– DIN EN ISO 2808 Bestimmung der Schichtdicke\n\nAusführung\n– Korrosivitätskategorie und Schutzdauer bestimmen Systemwahl und Sollschichtdicke\n– Oberflächenvorbereitung auf den geforderten Reinheitsgrad; Rauheit nach System\n– Beschichten nur bei ausreichendem Abstand zum Taupunkt und geeigneter Oberflächentemperatur\n– Kanten, Schweißnähte und Schrauben gesondert vorlegen (Kantenschutz)\n– Schichtdicken messen und protokollieren; Kontrollflächen nach Norm\n– Klima- und Arbeitsprotokolle laufend führen\n\nNebenleistungen (ohne eigene Position)\n– Messungen der Klimabedingungen und Schichtdicken im Rahmen der Eigenüberwachung\n– Abdecken angrenzender Bauteile\n\nBesondere Leistungen (gesondert vergütet)\n– Strahlen auf höhere Reinheitsgrade und Schadstoffbeseitigung bei Altbeschichtungen\n– Einhausungen und Absaugungen\n– Prüfungen durch Dritte\n\nAbrechnung\n– Nach beschichteter Fläche oder Gewicht der Konstruktion laut LV; Kleinteile nach Stück\n\nHinweis für Planer\nKorrosivitätskategorie, Schutzdauer und Farbton nach RAL angeben.",
+    "reihe": 35
+   }
+  },
+  {
+   "schluessel": "036",
+   "werte": {
+    "nummer": "036",
+    "titel": "Bodenbelagarbeiten",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18365 Bodenbelagarbeiten\n– DIN EN 14041 Elastische, textile und Laminat-Bodenbeläge – wesentliche Eigenschaften\n– DIN EN ISO 10874 Klassifizierung nach Nutzung\n– DIN 18560 Estriche (Belegreife des Untergrunds)\n– TKB-Merkblätter zur Untergrundvorbereitung und Verlegung\n– DIN 18202 Toleranzen im Hochbau\n\nAusführung\n– Untergrund prüfen: Restfeuchte (CM-Messung), Festigkeit, Ebenheit, Risse, Temperatur\n– Bei Fußbodenheizung Aufheizprotokoll anfordern; Belegreife erst danach\n– Raumklima während Verlegung und Aushärtung nach Herstellerangabe\n– Spachtelmasse und Klebstoff als abgestimmtes, emissionsarmes System\n– Nähte nach Herstellerangabe verschweißen oder versiegeln; Fugen des Untergrunds übernehmen\n– Belag bis zur Abnahme abdecken bzw. schützen\n\nNebenleistungen (ohne eigene Position)\n– Prüfen des Untergrunds einschließlich CM-Messung im üblichen Umfang\n– Reinigen des Untergrunds von groben Verunreinigungen\n– Erstreinigung nach Verlegung\n\nBesondere Leistungen (gesondert vergütet)\n– Schleifen, Grundieren und Spachteln über das übliche Maß\n– Sockelleisten, Kantenprofile und Treppenkanten, soweit gesondert\n– Schutzabdeckungen für Folgegewerke\n\nAbrechnung\n– Flächen nach verlegter Fläche; Aussparungen nur oberhalb der Einzelgröße der ATV abziehen\n– Sockel und Profile nach Länge; Stufen nach Stück\n\nHinweis für Planer\nBelagart, Nutzungsklasse, Brandverhalten und Ableitfähigkeit je Raum angeben.",
+    "reihe": 36
+   }
+  },
+  {
+   "schluessel": "037",
+   "werte": {
+    "nummer": "037",
+    "titel": "Tapezierarbeiten",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18366 Tapezierarbeiten\n– DIN EN 233 Wandbekleidungen in Rollen – Tapeten\n– DIN EN 259-1 Wandbekleidungen in Rollen – Strapazierfähige Wandbekleidungen\n– BFS-Merkblätter\n– Merkblatt Nr. 2 des Bundesverbands der Gipsindustrie (Qualitätsstufen)\n\nAusführung\n– Untergrund auf Tragfähigkeit, Feuchte, Ebenheit und Saugfähigkeit prüfen\n– Kleister bzw. Kleber nach Tapetenart; Raumklima nach Herstellerangabe\n– Muster- und Rapportbild beachten; nur Rollen derselben Anfertigung je Raum\n– Nähte stoßen und andrücken; keine Überlappungen ohne Vereinbarung\n– Schalter und Steckdosen nur nach Freischalten durch den Elektriker umarbeiten\n– Angrenzende Bauteile schützen\n\nNebenleistungen (ohne eigene Position)\n– Abdecken angrenzender Bauteile\n– Vorbehandlung des Untergrunds durch Grundierung im üblichen Umfang\n\nBesondere Leistungen (gesondert vergütet)\n– Entfernen alter Tapeten und Spachteln des Untergrunds\n– Makulatur oder Renoviervlies, soweit gesondert\n\nAbrechnung\n– Wand- und Deckenflächen nach Fläche; Öffnungen bis 2,5 m² Einzelgröße werden übermessen\n– Laibungen bei abgezogenen Öffnungen gesondert nach Länge bzw. Fläche\n\nHinweis für Planer\nTapetenart, Rapport und Qualitätsstufe des Untergrunds angeben.",
+    "reihe": 37
+   }
+  },
+  {
+   "schluessel": "038",
+   "werte": {
+    "nummer": "038",
+    "titel": "Vorgehängte hinterlüftete Fassaden",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18351 Vorgehängte hinterlüftete Fassaden\n– DIN 18516-1 Außenwandbekleidungen hinterlüftet – Anforderungen und Prüfgrundsätze\n– DIN EN 1991-1-4 mit Nationalem Anhang (Windlasten)\n– Zulassungen bzw. Bauartgenehmigungen für Unterkonstruktion und Bekleidung\n– Muster-Verwaltungsvorschrift Technische Baubestimmungen (Brandschutz der Fassade)\n– Fachregeln des Fachverbands Baustoffe und Bauteile für vorgehängte hinterlüftete Fassaden (FVHF)\n\nAusführung\n– Verankerungsgrund prüfen; Dübel nach Zulassung und Auszugswerten am Bauwerk\n– Unterkonstruktion mit thermischer Trennung; Wärmebrücken gering halten\n– Dämmung lückenlos und dicht gestoßen; Winddichtung nach Planung\n– Hinterlüftungsquerschnitte und Zu-/Abluftöffnungen freihalten; Insektenschutz\n– Brandsperren bzw. Brandschutzmaßnahmen nach Konzept und Zulassung\n– Fugenbild nach Fassadenplan; Musterfläche vor Serienfertigung\n\nNebenleistungen (ohne eigene Position)\n– Befestigungsmittel, Fugenprofile und Einmessen\n– Statische Nachweise für Standardbefestigung nach Systemangaben\n\nBesondere Leistungen (gesondert vergütet)\n– Auszugsversuche, Sonderstatik und Bauteilprüfungen\n– Fensteranschlüsse, Laibungen und Attikaabdeckungen, soweit gesondert\n– Gerüste über die Vorhaltung für das eigene Gewerk\n\nAbrechnung\n– Bekleidung nach Fläche in der Ansicht; Öffnungen nur oberhalb der Einzelgröße der ATV abziehen\n– Laibungen, Ecken und Abschlüsse nach Länge\n\nHinweis für Planer\nBekleidungsmaterial, Fugenbild, Dämmstoff, Gebäudeklasse und Brandschutzanforderungen angeben.",
+    "reihe": 38
+   }
+  },
+  {
+   "schluessel": "039",
+   "werte": {
+    "nummer": "039",
+    "titel": "Trockenbauarbeiten",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18340 Trockenbauarbeiten\n– DIN 18181 Gipsplatten im Hochbau – Verarbeitung\n– DIN 18183-1 Trennwände und Vorsatzschalen aus Gipsplatten mit Metallunterkonstruktion\n– DIN 18168-1 Gipsplatten-Deckenbekleidungen und Unterdecken\n– DIN 4102-4 bzw. Klassifizierung nach DIN EN 13501-2 (Feuerwiderstand)\n– DIN 4109 Schallschutz; Merkblatt Nr. 2 Bundesverband der Gipsindustrie (Q1–Q4)\n\nAusführung\n– Montage erst bei geschlossener Gebäudehülle und geeignetem Raumklima\n– Anschlüsse an Rohbau gleitend bzw. schalltechnisch entkoppelt nach System\n– Brand- und Schallschutzwände nur als nachgewiesenes System; Kennzeichnung und Übereinstimmungserklärung\n– Installationen und Revisionsöffnungen mit TGA abstimmen; Beplankung erst nach Freigabe\n– Verspachtelung nach vereinbarter Qualitätsstufe\n– Ebenheit und Lotabweichung nach DIN 18202\n\nNebenleistungen (ohne eigene Position)\n– Abstimmen und Anzeichnen der Wandachsen auf Grundlage vorhandener Achsen\n– Dämmstreifen an Anschlüssen nach Systemvorgabe\n– Verspachtelung in Qualitätsstufe Q2, soweit nichts anderes vereinbart\n\nBesondere Leistungen (gesondert vergütet)\n– Ausschnitte und Verstärkungen für Einbauten, Revisionsöffnungen\n– Höhere Qualitätsstufen (Q3, Q4)\n– Schließen von Öffnungen nach Installation anderer Gewerke\n\nAbrechnung\n– Wände und Decken nach Fläche; Öffnungen bis 2,5 m² Einzelgröße werden übermessen\n– Anschlüsse, Ecken und Kanten nach Länge; Ausschnitte nach Stück\n\nHinweis für Planer\nWandtypen mit Feuerwiderstand, Schalldämmmaß und Beplankung in einer Wandtypenliste festlegen.",
+    "reihe": 39
+   }
+  },
+  {
+   "schluessel": "040",
+   "werte": {
+    "nummer": "040",
+    "titel": "Wärmeversorgungsanlagen – Betriebseinrichtungen",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18380 Heizanlagen und zentrale Wassererwärmungsanlagen\n– Gebäudemodernisierungsgesetz (GModG, bis 28.07.2026 Gebäudeenergiegesetz GEG)\n– DIN EN 12828 Planung von Warmwasser-Heizungsanlagen\n– VDI 2035 Vermeidung von Schäden in Warmwasser-Heizanlagen\n– DVGW-Arbeitsblatt G 600 (TRGI) bei Gasfeuerstätten; 1. BImSchV\n– DIN EN 13384 Abgasanlagen – Berechnung\n\nAusführung\n– Aufstellung nach Herstellerangaben, Feuerungsverordnung und Abstandsregeln; Zugänglichkeit für Wartung\n– Füll- und Ergänzungswasser nach VDI 2035 aufbereiten und protokollieren\n– Sicherheitstechnische Ausrüstung nach DIN EN 12828 vollständig\n– Abgasführung und Verbrennungsluft vor Inbetriebnahme mit dem Schornsteinfeger abstimmen\n– Inbetriebnahme mit Einregulierung, Funktionsprüfung und Messprotokoll\n– Revisionsunterlagen mit Bestandsplänen, Prüfprotokollen, Datenblättern und Wartungsanleitungen; Einweisung des Betreibers\n\nNebenleistungen (ohne eigene Position)\n– Erstbefüllung, Entlüftung und Probebetrieb\n– Abstimmung der Schnittstellen zu Elektro und Gebäudeautomation\n\nBesondere Leistungen (gesondert vergütet)\n– Fundamente, Schallentkopplung und Einbringhilfen über das übliche Maß\n– Abnahme durch Sachverständige und Gebühren\n– Wartung während der Gewährleistung\n\nAbrechnung\n– Geräte und Anlagenteile nach Stück einschließlich Zubehör laut LV\n\nHinweis für Planer\nHeizlast nach DIN EN 12831, Wärmeerzeuger und Systemtemperaturen angeben.",
+    "reihe": 40
+   }
+  },
+  {
+   "schluessel": "041",
+   "werte": {
+    "nummer": "041",
+    "titel": "Wärmeversorgungsanlagen – Leitungen, Armaturen, Heizflächen",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18380 Heizanlagen und zentrale Wassererwärmungsanlagen\n– DIN EN 12828 Planung von Warmwasser-Heizungsanlagen\n– DIN EN 442 Radiatoren und Konvektoren\n– DIN EN 1264 Flächenheizung und -kühlung\n– GModG Anlage 8 (Dämmung von Rohrleitungen)\n– VDI 2035 Heizungswasser\n\nAusführung\n– Leitungsführung mit Gefälle zu Entlüftungs- und Entleerungsstellen; Längenausdehnung berücksichtigen\n– Befestigungen schallentkoppelt; Brandabschottungen nach Zulassung\n– Druckprobe vor Verdecken und Dämmen mit Protokoll\n– Spülen der Anlage vor Inbetriebnahme\n– Hydraulischer Abgleich mit dokumentierten Einstellwerten\n– Revisionsunterlagen mit Bestandsplänen, Prüfprotokollen, Datenblättern und Wartungsanleitungen; Einweisung des Betreibers\n\nNebenleistungen (ohne eigene Position)\n– Befestigungsmaterial im üblichen Umfang\n– Druckprobe, Spülen und Entlüften\n– Anzeichnen von Schlitzen und Durchbrüchen\n\nBesondere Leistungen (gesondert vergütet)\n– Herstellen von Schlitzen und Durchbrüchen\n– Dämmung der Leitungen, soweit gesondert (siehe LB 047)\n– Demontage und Wiedermontage von Heizkörpern für andere Gewerke\n\nAbrechnung\n– Rohrleitungen nach Länge in der Achse; Formstücke und Armaturen übermessen, Armaturen nach Stück\n– Heizflächen nach Stück; Flächenheizung nach Fläche\n\nHinweis für Planer\nSystemtemperaturen, Rohrwerkstoffe und Heizflächen nach Raumbuch angeben.",
+    "reihe": 41
+   }
+  },
+  {
+   "schluessel": "042",
+   "werte": {
+    "nummer": "042",
+    "titel": "Gas- und Wasseranlagen – Leitungen, Armaturen",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18381 Gas-, Wasser- und Entwässerungsanlagen innerhalb von Gebäuden\n– DIN EN 806 und DIN 1988 Technische Regeln für Trinkwasser-Installationen\n– Trinkwasserverordnung (TrinkwV)\n– DVGW-Arbeitsblatt W 551 Legionellenwachstum und VDI/DVGW 6023 Hygiene\n– DVGW-Arbeitsblatt G 600 (TRGI) für Gasinstallationen\n\nAusführung\n– Nur Werkstoffe und Bauteile mit Eignung für Trinkwasser; Mischinstallationen nur zulässig kombinieren\n– Hygiene: Rohrenden verschließen, Stagnation vermeiden, Inbetriebnahme kurz vor Nutzung\n– Warmwasser- und Zirkulationstemperaturen nach Planung; Kaltwasser vor Erwärmung schützen\n– Druckprüfung und Spülen nach Norm bzw. ZVSHK-Merkblatt mit Protokoll\n– Gasleitungen mit Belastungs- und Dichtheitsprüfung nach TRGI\n– Revisionsunterlagen mit Bestandsplänen, Prüfprotokollen, Datenblättern und Wartungsanleitungen; Einweisung des Betreibers\n\nNebenleistungen (ohne eigene Position)\n– Druckprüfung und Spülen\n– Befestigungsmaterial im üblichen Umfang\n\nBesondere Leistungen (gesondert vergütet)\n– Trinkwasseruntersuchungen durch akkreditierte Labore\n– Schlitze, Durchbrüche und Dämmung, soweit gesondert\n– Provisorische Bauwasserversorgung\n\nAbrechnung\n– Rohrleitungen nach Länge in der Achse; Formstücke übermessen; Armaturen nach Stück\n\nHinweis für Planer\nLeitungsführung, Rohrwerkstoff und Hygienekonzept (z. B. Spülpläne) angeben.",
+    "reihe": 42
+   }
+  },
+  {
+   "schluessel": "044",
+   "werte": {
+    "nummer": "044",
+    "titel": "Abwasseranlagen – Leitungen, Abläufe",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18381 Gas-, Wasser- und Entwässerungsanlagen innerhalb von Gebäuden\n– DIN EN 12056 Schwerkraftentwässerungsanlagen innerhalb von Gebäuden\n– DIN 1986-100 Entwässerungsanlagen für Gebäude und Grundstücke\n– DIN EN 1610 Einbau und Prüfung von Abwasserleitungen (Grundleitungen)\n– DIN 4109 Schallschutz im Hochbau\n\nAusführung\n– Gefälle, Belüftung und Reinigungsöffnungen nach Bemessung\n– Rückstauschutz unterhalb der Rückstauebene nach Planung\n– Schallschutz durch geeignete Rohre und entkoppelte Befestigung\n– Brandabschottungen nach Zulassung; Kennzeichnung\n– Dichtheitsprüfung von Grund- und Sammelleitungen mit Protokoll\n– Revisionsunterlagen mit Bestandsplänen, Prüfprotokollen, Datenblättern und Wartungsanleitungen; Einweisung des Betreibers\n\nNebenleistungen (ohne eigene Position)\n– Verschließen offener Rohrenden\n– Befestigungsmaterial im üblichen Umfang\n– Dichtheitsprüfung\n\nBesondere Leistungen (gesondert vergütet)\n– Kamerabefahrung\n– Schlitze und Durchbrüche\n– Anschluss an Bestandsleitungen mit Sanierung\n\nAbrechnung\n– Rohrleitungen nach Länge in der Achse; Formstücke übermessen; Abläufe nach Stück\n\nHinweis für Planer\nEntwässerungsverfahren, Rückstauebene und Schallschutzanforderungen angeben.",
+    "reihe": 43
+   }
+  },
+  {
+   "schluessel": "045",
+   "werte": {
+    "nummer": "045",
+    "titel": "Gas-, Wasser- und Entwässerungsanlagen – Ausstattung, Elemente",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18381 Gas-, Wasser- und Entwässerungsanlagen innerhalb von Gebäuden\n– DIN 18040-1/-2 Barrierefreies Bauen\n– DIN EN 997 WC-Becken und DIN EN 14688 Waschbecken\n– DIN EN 817 Mechanisch einstellbare Mischer\n– DIN 4109 Schallschutz im Hochbau\n\nAusführung\n– Montageelemente nach Herstellerangabe und mit schalltechnischer Entkoppelung\n– Montagehöhen und Bewegungsflächen nach Planung, bei Barrierefreiheit nach DIN 18040\n– Objekte erst nach Abschluss der Fliesen- und Malerarbeiten montieren\n– Silikonfugen als Wartungsfugen; Hinweis an AG\n– Funktionsprüfung aller Objekte; Armaturen einregulieren\n– Objekte bis zur Abnahme schützen\n\nNebenleistungen (ohne eigene Position)\n– Befestigungs- und Dichtmaterial\n– Funktionsprüfung und Erstreinigung\n\nBesondere Leistungen (gesondert vergütet)\n– Zusatzausstattung wie Spiegel, Halte- und Stützgriffe, soweit gesondert\n– Demontage vorhandener Objekte\n\nAbrechnung\n– Objekte und Elemente nach Stück einschließlich Zubehör laut LV\n\nHinweis für Planer\nObjektliste mit Fabrikat, Montagehöhen und Barrierefreiheit je Raum beifügen.",
+    "reihe": 44
+   }
+  },
+  {
+   "schluessel": "046",
+   "werte": {
+    "nummer": "046",
+    "titel": "Gas-, Wasser- und Entwässerungsanlagen – Betriebseinrichtungen",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18381 Gas-, Wasser- und Entwässerungsanlagen innerhalb von Gebäuden\n– DIN EN 12050 Abwasserhebeanlagen\n– DIN EN 13564 Rückstauverschlüsse\n– DIN 1988-500 Druckerhöhungsanlagen\n– DIN EN 806-2 und DVGW W 551 Trinkwassererwärmung und Legionellenschutz\n\nAusführung\n– Aufstellung zugänglich für Bedienung und Wartung; Schall- und Schwingungsentkopplung\n– Hebeanlagen mit Rückstauschleife über die Rückstauebene\n– Druckerhöhung und Trinkwassererwärmung nach Bemessung\n– Elektroanschluss und Störmeldung mit Elektro bzw. GA abstimmen\n– Inbetriebnahme mit Funktionsprüfung und Protokoll\n– Revisionsunterlagen mit Bestandsplänen, Prüfprotokollen, Datenblättern und Wartungsanleitungen; Einweisung des Betreibers\n\nNebenleistungen (ohne eigene Position)\n– Erstbefüllung und Probebetrieb\n– Einstellen der Schalt- und Regelwerte\n\nBesondere Leistungen (gesondert vergütet)\n– Wartungsverträge\n– Fundamente und Einbringöffnungen über das übliche Maß\n\nAbrechnung\n– Anlagen nach Stück einschließlich Zubehör laut LV\n\nHinweis für Planer\nFörderhöhen, Volumenströme und Aufstellräume angeben.",
+    "reihe": 45
+   }
+  },
+  {
+   "schluessel": "047",
+   "werte": {
+    "nummer": "047",
+    "titel": "Dämm- und Brandschutzarbeiten an technischen Anlagen",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18421 Dämm- und Brandschutzarbeiten an technischen Anlagen\n– DIN 4140 Dämmarbeiten an betriebs- und haustechnischen Anlagen\n– VDI 2055 Wärme- und Kälteschutz\n– GModG Anlage 8 (Mindestdämmung von Rohrleitungen)\n– Muster-Leitungsanlagen-Richtlinie (MLAR)\n– Zulassungen bzw. Bauartgenehmigungen der Abschottungen\n\nAusführung\n– Dämmung erst nach erfolgreicher Druckprobe und Freigabe\n– Kältedämmung diffusionsdicht und durchgehend; Stöße verkleben\n– Abschottungen nur nach Zulassung; Abstände zwischen Abschottungen einhalten\n– Kennzeichnungsschilder und Übereinstimmungserklärungen je Abschottung\n– Ummantelungen an Formteilen sauber anpassen\n– Fotodokumentation der Brandschutzmaßnahmen vor Verschließen\n\nNebenleistungen (ohne eigene Position)\n– Befestigungs- und Klebematerial\n– Kennzeichnung\n\nBesondere Leistungen (gesondert vergütet)\n– Ummantelungen aus Blech, soweit gesondert\n– Abschottungen in Bestandsbauteilen mit Sanierung\n– Rückbau vorhandener Dämmung\n\nAbrechnung\n– Dämmung von Rohrleitungen nach Länge in der Achse; Formstücke und Armaturen nach den Regeln der ATV (z. B. nach Stück)\n– Abschottungen nach Stück je Größe\n\nHinweis für Planer\nDämmdicken, Brandschutzanforderungen und Abschottungssysteme angeben.",
+    "reihe": 46
+   }
+  },
+  {
+   "schluessel": "049",
+   "werte": {
+    "nummer": "049",
+    "titel": "Feuerlöschanlagen, Feuerlöschgeräte",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18381 Gas-, Wasser- und Entwässerungsanlagen innerhalb von Gebäuden\n– DIN 14462 Löschwassereinrichtungen\n– DIN 1988-600 Trinkwasser-Installationen in Verbindung mit Feuerlösch- und Brandschutzanlagen\n– DIN EN 12845 bzw. VdS CEA 4001 Sprinkleranlagen\n– DIN EN 671 Wandhydranten und DIN EN 3 tragbare Feuerlöscher\n– ASR A2.2 Maßnahmen gegen Brände\n\nAusführung\n– Bemessung und Ausführung nach Brandschutzkonzept und Auflagen der Feuerwehr\n– Trennung zum Trinkwasser nach DIN 1988-600\n– Druck- und Funktionsprüfung mit Protokoll\n– Prüfung durch Sachverständige vor Inbetriebnahme, soweit gefordert\n– Kennzeichnung nach ASR A1.3 bzw. DIN EN ISO 7010\n– Revisionsunterlagen mit Bestandsplänen, Prüfprotokollen, Datenblättern und Wartungsanleitungen; Einweisung des Betreibers\n\nNebenleistungen (ohne eigene Position)\n– Druckprüfung und Spülen\n– Kennzeichnung\n\nBesondere Leistungen (gesondert vergütet)\n– Sachverständigenprüfung und Gebühren\n– Wartung und Instandhaltung\n\nAbrechnung\n– Leitungen nach Länge in der Achse; Geräte und Hydranten nach Stück\n\nHinweis für Planer\nLöschwasserbedarf, Anlagenart und Schutzbereiche angeben.",
+    "reihe": 47
+   }
+  },
+  {
+   "schluessel": "053",
+   "werte": {
+    "nummer": "053",
+    "titel": "Niederspannungsanlagen – Kabel/Leitungen, Verlegesysteme, Installationsgeräte",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18382 Nieder- und Mittelspannungsanlagen mit Nennspannungen bis 36 kV\n– DIN VDE 0100 Errichten von Niederspannungsanlagen\n– DIN VDE 0100-600 Erstprüfungen\n– DIN 18015 Elektrische Anlagen in Wohngebäuden\n– TAB des Netzbetreibers\n– Muster-Leitungsanlagen-Richtlinie (MLAR)\n\nAusführung\n– Verlegung nach Planung; Installationszonen nach DIN 18015-3 beachten\n– Funktionserhalt und Brandschutz von Leitungsanlagen nach MLAR\n– Kennzeichnung von Leitungen und Verteilungen\n– Erstprüfung mit Messprotokollen vor Inbetriebnahme\n– Abstimmung mit Trockenbau, Haustechnik und Gebäudeautomation\n– Revisionsunterlagen mit Bestandsplänen, Prüfprotokollen, Datenblättern und Wartungsanleitungen; Einweisung des Betreibers\n\nNebenleistungen (ohne eigene Position)\n– Befestigungsmaterial\n– Erstprüfung und Messprotokolle\n\nBesondere Leistungen (gesondert vergütet)\n– Schlitze und Durchbrüche\n– Brandschutzabschottungen, soweit gesondert\n– Provisorische Baustromanlagen\n\nAbrechnung\n– Kabel und Leitungen nach Länge; Verlegesysteme nach Länge; Geräte nach Stück\n\nHinweis für Planer\nNetzform, Anschlussleistung und Raumbuch mit Ausstattung je Raum angeben.",
+    "reihe": 48
+   }
+  },
+  {
+   "schluessel": "055",
+   "werte": {
+    "nummer": "055",
+    "titel": "Ersatzstromversorgungsanlagen",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18382 Nieder- und Mittelspannungsanlagen mit Nennspannungen bis 36 kV\n– DIN VDE 0100-551 Niederspannungs-Stromerzeugungseinrichtungen\n– DIN VDE 0100-560 Einrichtungen für Sicherheitszwecke\n– DIN 6280-13 Stromerzeugungsaggregate für Sicherheitszwecke\n– DIN EN 62040 Unterbrechungsfreie Stromversorgungssysteme\n– AwSV für Kraftstoffbehälter\n\nAusführung\n– Aufstellung nach Herstellerangabe; Abgas, Zu- und Abluft sowie Schallschutz\n– Kraftstofflagerung nach Wasserrecht; Auffangwannen\n– Netzumschaltung mit Netzbetreiber und Verteilung abstimmen\n– Probebetrieb unter Last mit Protokoll\n– Prüfung durch Sachverständige, soweit gefordert\n– Revisionsunterlagen mit Bestandsplänen, Prüfprotokollen, Datenblättern und Wartungsanleitungen; Einweisung des Betreibers\n\nNebenleistungen (ohne eigene Position)\n– Erstbefüllung mit Betriebsstoffen\n– Probebetrieb\n\nBesondere Leistungen (gesondert vergütet)\n– Sachverständigenprüfung\n– Wartungsverträge\n– Kraftstoff für Probebetriebe über das übliche Maß\n\nAbrechnung\n– Anlagen nach Stück einschließlich Zubehör laut LV\n\nHinweis für Planer\nLeistung, Überbrückungszeit und Verbraucher angeben.",
+    "reihe": 49
+   }
+  },
+  {
+   "schluessel": "063",
+   "werte": {
+    "nummer": "063",
+    "titel": "Gefahrenmeldeanlagen",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18382 Nieder- und Mittelspannungsanlagen mit Nennspannungen bis 36 kV\n– DIN 14675-1 Brandmeldeanlagen – Aufbau und Betrieb\n– DIN VDE 0833 Gefahrenmeldeanlagen für Brand, Einbruch und Überfall\n– DIN EN 54 Brandmeldeanlagen\n– DIN EN 50131 Einbruchmeldeanlagen\n– Technische Anschlussbedingungen der Feuerwehr\n\nAusführung\n– Ausführung nur durch nach DIN 14675 zertifizierte Fachfirmen\n– Melderanordnung nach Konzept und Norm\n– Brandfallsteuerungen mit anderen Gewerken abstimmen\n– Funktionsprüfung und Abnahme mit Feuerwehr bzw. Sachverständigem\n– Feuerwehrlaufkarten und Dokumentation\n– Revisionsunterlagen mit Bestandsplänen, Prüfprotokollen, Datenblättern und Wartungsanleitungen; Einweisung des Betreibers\n\nNebenleistungen (ohne eigene Position)\n– Befestigungsmaterial\n– Programmierung im üblichen Umfang\n– Funktionsprüfung\n\nBesondere Leistungen (gesondert vergütet)\n– Sachverständigenprüfung\n– Aufschaltung und Gebühren\n– Wartungsverträge\n\nAbrechnung\n– Geräte und Melder nach Stück; Leitungen nach Länge\n\nHinweis für Planer\nSchutzumfang, Alarmierung und Brandfallsteuerungen angeben.",
+    "reihe": 50
+   }
+  },
+  {
+   "schluessel": "070",
+   "werte": {
+    "nummer": "070",
+    "titel": "Gebäudeautomation",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18386 Gebäudeautomation\n– VDI 3814 Gebäudeautomation (Planung, Ausführung, Datenpunktlisten)\n– DIN EN ISO 16484 Systeme der Gebäudeautomation (u. a. BACnet in Teil 5)\n– DIN EN ISO 52120-1 Einfluss der Gebäudeautomation auf die Energieeffizienz\n– VDI 3813 Raumautomation\n– GModG (Anforderungen an Gebäudeautomation in Nichtwohngebäuden)\n\nAusführung\n– Funktionen nach freigegebener Funktionsbeschreibung und Datenpunktliste; Adressierung nach Kennzeichnungsschlüssel des AG\n– Schnittstellen und Protokolle zu Heizung, Lüftung, Kälte, Elektro und Sonnenschutz frühzeitig abstimmen\n– Schaltschränke mit Stromlaufplänen, Reserve und Kennzeichnung\n– Punkt-zu-Punkt-Test, Funktionsprüfung je Anlage und Übergabe der Datenpunkte an die Managementebene\n– Mitwirkung an integralen Tests der Brandfallsteuerungen\n– Software, Parametrierung und Zugangsdaten vollständig übergeben; IT-Sicherheit nach Vorgabe des Betreibers\n\nNebenleistungen (ohne eigene Position)\n– Programmierung und Parametrierung der beschriebenen Funktionen\n– Inbetriebnahme, Punkt-zu-Punkt-Test und Einweisung\n– Dokumentation nach VDI 3814\n\nBesondere Leistungen (gesondert vergütet)\n– Optimierung im Betrieb (Monitoring) über die Inbetriebnahme hinaus\n– Lizenzen, Fernzugänge und Wartungsverträge, soweit gesondert\n– Anbindung von Fremdanlagen, deren Schnittstellen nicht beschrieben sind\n\nAbrechnung\n– Hardware nach Stück; Datenpunkte nach Stück je Art; Software und Bedienebene pauschal oder je Lizenz laut LV\n– Leitungen nach Länge, soweit nicht in LB 053 enthalten\n\nHinweis für Planer\nFunktionsbeschreibung, Datenpunktliste, GA-Effizienzklasse und Kennzeichnungsschlüssel beifügen.",
+    "reihe": 51
+   }
+  },
+  {
+   "schluessel": "075",
+   "werte": {
+    "nummer": "075",
+    "titel": "Raumlufttechnische Anlagen",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18379 Raumlufttechnische Anlagen\n– DIN EN 16798-3 Lüftung von Nichtwohngebäuden\n– DIN 1946-6 Lüftung von Wohnungen\n– VDI 6022 Blatt 1 Hygieneanforderungen an RLT-Anlagen\n– DIN EN 12599 Prüf- und Messverfahren für die Übergabe\n– Muster-Lüftungsanlagen-Richtlinie (M-LüAR); DIN EN 1507 und DIN EN 12237 Dichtheit von Luftleitungen\n\nAusführung\n– Luftleitungen bis zur Montage verschlossen lagern und während der Bauzeit offene Enden abdecken (Hygiene)\n– Brandschutzklappen und Abschottungen nur nach Zulassung; Zugänglichkeit für Wartung\n– Revisionsöffnungen nach VDI 6022 und Planung\n– Schall- und Schwingungsentkopplung an Geräten und Leitungen\n– Einregulierung der Volumenströme mit Messprotokoll; Funktions- und Leistungsprüfung nach DIN EN 12599\n– Hygieneerstinspektion nach VDI 6022 vor Übergabe; Revisionsunterlagen mit Einweisung\n\nNebenleistungen (ohne eigene Position)\n– Verschließen und Reinigen der Luftleitungen im eigenen Arbeitsablauf\n– Erstfilterung während des Probebetriebs\n– Einregulierung und Messprotokolle\n\nBesondere Leistungen (gesondert vergütet)\n– Dichtheitsprüfungen über den vereinbarten Umfang, Reinigung nach Verschmutzung durch Dritte\n– Ersatzfilter für Baubetrieb, Wartungsverträge\n– Brandschutzklappen-Ansteuerung, soweit nicht beschrieben\n\nAbrechnung\n– Luftleitungen nach Fläche der Abwicklung bzw. runde Leitungen nach Länge laut LV; Formstücke nach den Regeln der ATV\n– Geräte, Klappen und Luftdurchlässe nach Stück\n\nHinweis für Planer\nLuftmengen, Hygieneanforderungen, Dichtheitsklasse und Brandschutzkonzept angeben.",
+    "reihe": 52
+   }
+  },
+  {
+   "schluessel": "078",
+   "werte": {
+    "nummer": "078",
+    "titel": "Kälteanlagen für raumlufttechnische Anlagen",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18379 Raumlufttechnische Anlagen\n– DIN EN 378 Kälteanlagen und Wärmepumpen – Sicherheit und Umwelt\n– F-Gas-Verordnung (EU) 2024/573 und Chemikalien-Klimaschutzverordnung\n– DIN EN 14511 Leistungsbestimmung von Klimageräten und Wärmepumpen\n– Druckgeräterichtlinie bzw. Betriebssicherheitsverordnung\n\nAusführung\n– Kältemittel und Füllmenge nach Planung und Sicherheitsanforderungen der Aufstellräume\n– Ausführung nur durch zertifiziertes Personal und zertifizierte Betriebe\n– Festigkeits- und Dichtheitsprüfung sowie Evakuieren vor Befüllung mit Protokoll\n– Kondensatableitung und Schallschutz der Außengeräte nach Planung\n– Inbetriebnahme mit Leistungsmessung; Logbuch nach F-Gas-Vorgaben anlegen\n– Revisionsunterlagen mit Bestandsplänen, Prüfprotokollen, Datenblättern und Wartungsanleitungen; Einweisung des Betreibers\n\nNebenleistungen (ohne eigene Position)\n– Erstbefüllung mit Kältemittel\n– Dichtheitsprüfung und Probebetrieb\n\nBesondere Leistungen (gesondert vergütet)\n– Wartungsverträge und wiederkehrende Dichtheitskontrollen\n– Prüfung durch zugelassene Überwachungsstellen\n– Fundamente und Schallschutzeinhausungen\n\nAbrechnung\n– Anlagen nach Stück; Kältemittelleitungen nach Länge in der Achse\n\nHinweis für Planer\nKälteleistung, Kältemittel und Aufstellorte angeben.",
+    "reihe": 53
+   }
+  },
+  {
+   "schluessel": "050",
+   "werte": {
+    "nummer": "050",
+    "titel": "Blitzschutz- und Erdungsanlagen, Überspannungsschutz",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18384 Blitzschutzanlagen\n– DIN EN 62305-1 bis -4 (VDE 0185-305) Blitzschutz\n– DIN 18014 Fundamenterder – Planung, Ausführung und Dokumentation\n– DIN VDE 0100-540 Erdungsanlagen und Schutzleiter\n– DIN VDE 0100-443 und DIN VDE 0100-534 Überspannungsschutz\n\nAusführung\n– Blitzschutzklasse nach Risikobewertung bzw. Vorgabe der Planung; Fangeinrichtungen und Ableitungen danach anordnen\n– Fundament- bzw. Ringerder vor dem Betonieren einbauen, Durchgangsmessung durchführen und mit Fotos dokumentieren\n– Anschlussfahnen an Potentialausgleichsschiene und Messstellen dauerhaft korrosionsgeschützt herausführen\n– Trennungsabstände zu leitfähigen Installationen einhalten oder Näherungen fachgerecht verbinden\n– Abdichtungen und Dachhaut beim Befestigen nicht durchdringen; Halter mit Dachdecker abstimmen\n– Abschlussprüfung mit Erdungsmessung und Prüfbericht; Bestandsplan mit Erdern und Messstellen\n\nNebenleistungen (ohne eigene Position)\n– Befestigungsmaterial und Verbindungsklemmen\n– Durchgangs- und Erdungsmessungen sowie Prüfbericht für die eigene Anlage\n– Kennzeichnung der Trennstellen\n\nBesondere Leistungen (gesondert vergütet)\n– Risikobewertung, Blitzschutzplanung und Prüfung durch Sachverständige\n– Erdungsmessungen für Anlagen Dritter, Tiefenerder bei schlechtem Erdwiderstand\n– Überspannungsschutzgeräte, soweit nicht ausdrücklich beschrieben\n\nAbrechnung\n– Leitungen und Erder nach Länge; Fangstangen, Klemmen, Messstellen und Schutzgeräte nach Stück\n\nHinweis für Planer\nBlitzschutzklasse und Schnittstellen zu Rohbau (Fundamenterder) und Dach angeben.",
+    "reihe": 54
+   }
+  },
+  {
+   "schluessel": "058",
+   "werte": {
+    "nummer": "058",
+    "titel": "Leuchten und Lampen",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18382 Nieder- und Mittelspannungsanlagen mit Nennspannungen bis 36 kV\n– DIN EN 12464-1 Beleuchtung von Arbeitsstätten in Innenräumen, DIN EN 12464-2 im Freien\n– ASR A3.4 Beleuchtung und Sichtverbindung\n– DIN EN 60598 Leuchten\n– DIN VDE 0100-559 Leuchten und Beleuchtungsanlagen\n\nAusführung\n– Leuchtentyp, Lichtfarbe und Farbwiedergabe nach Lichtplanung; Musterleuchte vor Bestellung\n– Deckeneinbauleuchten mit Trockenbau und Lüftung koordinieren (Raster, Einbautiefe, Abstand zu Klappen)\n– Brandschutz beachten: Einbauleuchten in Decken mit Feuerwiderstand nur mit geeigneter Abdeckung bzw. Zulassung\n– Befestigung tragfähig; Leuchten über 5 kg bzw. Pendelleuchten mit eigener Abhängung\n– Adressierung und Gruppierung für Lichtsteuerung nach Planung; Funktionstest je Raum\n– Leuchten bis zur Abnahme staubfrei halten; Leuchtmittel- und Treiberdaten übergeben\n\nNebenleistungen (ohne eigene Position)\n– Befestigungsmaterial und Anschluss an vorhandene Auslässe\n– Funktionsprüfung und Reinigung bei Übergabe\n\nBesondere Leistungen (gesondert vergütet)\n– Lichtberechnungen und Messungen der Beleuchtungsstärke\n– Programmierung von Lichtmanagementsystemen über die Grundfunktion\n– Zusätzliche Abhängungen, Tragschienen und Montage in großen Höhen\n\nAbrechnung\n– Leuchten nach Stück einschließlich Leuchtmittel und Betriebsgerät; Lichtbänder nach Länge laut LV\n\nHinweis für Planer\nLeuchtenliste mit Typ, Lichtfarbe, Schutzart und Steuerung je Raum beifügen.",
+    "reihe": 55
+   }
+  },
+  {
+   "schluessel": "059",
+   "werte": {
+    "nummer": "059",
+    "titel": "Sicherheitsbeleuchtungsanlagen",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18382 Nieder- und Mittelspannungsanlagen mit Nennspannungen bis 36 kV\n– DIN EN 1838 Angewandte Lichttechnik – Notbeleuchtung\n– DIN VDE V 0108-100-1 Sicherheitsbeleuchtungsanlagen\n– DIN EN 50171 Zentrale Stromversorgungssysteme\n– DIN EN 60598-2-22 Leuchten für Notbeleuchtung\n– DIN EN ISO 7010 und ASR A1.3 Sicherheitskennzeichnung\n\nAusführung\n– Anordnung von Rettungszeichen- und Sicherheitsleuchten nach Brandschutzkonzept und Flucht- und Rettungsplan\n– Stromversorgung (Einzelbatterie oder zentrale Anlage) mit geforderter Nennbetriebsdauer\n– Leitungen zu Unterverteilungen mit Funktionserhalt nach MLAR; Stromkreise brandabschnittsweise\n– Überwachungs- und Prüfeinrichtung einrichten; Prüfbuch anlegen\n– Erstprüfung mit Messung der Beleuchtungsstärke an Rettungswegen und Protokoll\n– Prüfung durch Prüfsachverständige vor Inbetriebnahme, soweit bauordnungsrechtlich gefordert\n\nNebenleistungen (ohne eigene Position)\n– Befestigungsmaterial und Kennzeichnung der Stromkreise\n– Funktionsprüfung und Erstbefüllung des Prüfbuchs\n\nBesondere Leistungen (gesondert vergütet)\n– Sachverständigenprüfung und Gebühren\n– Wartungsverträge und wiederkehrende Prüfungen\n– Anpassen an geänderte Rettungswegplanung nach Auftragserteilung\n\nAbrechnung\n– Leuchten, Geräte und Batterieanlagen nach Stück; Leitungen nach Länge\n\nHinweis für Planer\nSystemart, Nennbetriebsdauer und Rettungswegplan angeben.",
+    "reihe": 56
+   }
+  },
+  {
+   "schluessel": "061",
+   "werte": {
+    "nummer": "061",
+    "titel": "Kommunikationsnetze",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18382 Nieder- und Mittelspannungsanlagen mit Nennspannungen bis 36 kV\n– DIN EN 50173 Anwendungsneutrale Kommunikationskabelanlagen\n– DIN EN 50174-1 bis -3 Installation von Kommunikationsverkabelung\n– DIN EN 50310 Potentialausgleich und Erdung für Gebäude mit Einrichtungen der Informationstechnik\n– DIN EN 50346 Prüfung installierter Verkabelung\n\nAusführung\n– Übertragungsklasse (Kupfer) bzw. Faserkategorie (LWL) durchgängig mit Komponenten eines Systems\n– Biegeradien, Zugkräfte und Trennabstände zu Energieleitungen nach DIN EN 50174-2 einhalten\n– Brandabschottungen bei Durchführungen; Kabelwege mit Belegungsreserve\n– Einheitliche Kennzeichnung von Dosen, Patchfeldern und Kabeln nach Beschriftungskonzept des AG\n– Abnahmemessung aller Strecken (Permanent Link) mit Messprotokoll als Datei\n– Bestandsdokumentation mit Belegungsplänen und Schrankansichten\n\nNebenleistungen (ohne eigene Position)\n– Befestigungsmaterial, Beschriftung und Abnahmemessung\n– Potentialausgleich der Verteilerschränke\n\nBesondere Leistungen (gesondert vergütet)\n– Aktive Netzwerkkomponenten und deren Konfiguration\n– Verteilerschränke und Patchkabel, soweit gesondert\n– Nachmessungen wegen Beschädigungen durch Dritte\n\nAbrechnung\n– Kabel nach Länge; Anschlussdosen, Patchfelder und Spleiße nach Stück\n\nHinweis für Planer\nÜbertragungsklasse, Lage der Verteiler und Beschriftungskonzept angeben.",
+    "reihe": 57
+   }
+  },
+  {
+   "schluessel": "062",
+   "werte": {
+    "nummer": "062",
+    "titel": "Kommunikationsanlagen, Türsprech- und Rufanlagen",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18382 Nieder- und Mittelspannungsanlagen mit Nennspannungen bis 36 kV\n– DIN VDE 0834-1/-2 Rufanlagen in Krankenhäusern, Pflegeheimen und ähnlichen Einrichtungen\n– DIN EN 62820 Gebäudesprechanlagen\n– DIN EN 60728 Kabelnetze für Fernseh- und Tonsignale\n– DIN 18040 Barrierefreies Bauen (Zwei-Sinne-Prinzip)\n\nAusführung\n– Anlagenaufbau und Funktionen nach Funktionsbeschreibung; Komponenten eines Systems\n– Montagehöhen von Sprechstellen und Bedienelementen nach Planung, bei Barrierefreiheit optisch und akustisch\n– Schnittstellen zu Zutrittskontrolle, Türöffnern, Netzwerk und Telefonanlage abstimmen\n– Rufanlagen nach DIN VDE 0834 mit Überwachung und Störmeldung; Zimmerzuordnung nach Raumbuch\n– Antennen- und Verteilanlagen mit Pegelmessung an allen Anschlussdosen\n– Funktionsprüfung je Teilnehmer, Einweisung und Dokumentation\n\nNebenleistungen (ohne eigene Position)\n– Befestigungsmaterial und Grundprogrammierung\n– Funktionsprüfung und Messprotokolle\n\nBesondere Leistungen (gesondert vergütet)\n– Erweiterte Programmierung, Software-Lizenzen und Anbindung an Fremdsysteme\n– Wartungsverträge\n\nAbrechnung\n– Zentralen, Sprech- und Rufstellen nach Stück; Leitungen nach Länge\n\nHinweis für Planer\nFunktionsumfang, Teilnehmerzahl und Schnittstellen angeben.",
+    "reihe": 58
+   }
+  },
+  {
+   "schluessel": "064",
+   "werte": {
+    "nummer": "064",
+    "titel": "Zutrittskontroll- und Zeiterfassungsanlagen",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18382 Nieder- und Mittelspannungsanlagen mit Nennspannungen bis 36 kV\n– DIN EN 60839-11-1 Zutrittskontrollanlagen\n– VdS 2358 Richtlinien für Zutrittskontrollanlagen\n– DIN EN 13637 Elektrisch gesteuerte Fluchttüranlagen\n– DSGVO und BDSG für die Verarbeitung personenbezogener Daten\n\nAusführung\n– Ausführung nach Tür- und Berechtigungskonzept; Leser, Zentralen und Türkomponenten aufeinander abgestimmt\n– Fluchtwegfunktionen dürfen nicht beeinträchtigt werden; Fluchttüren nur mit zugelassener Steuerung\n– Brandfallsteuerung und Freischaltung mit Brandmeldeanlage abstimmen\n– Daten verschlüsselt übertragen; Zugangsdaten und Rechte nach Vorgabe des Betreibers\n– Datenschutz und Mitbestimmung (Zeiterfassung) vor Inbetriebnahme durch den AG geklärt\n– Funktionsprüfung je Tür, Einweisung und Dokumentation\n\nNebenleistungen (ohne eigene Position)\n– Befestigungsmaterial und Grundprogrammierung\n– Funktionsprüfung\n\nBesondere Leistungen (gesondert vergütet)\n– Anlage von Berechtigungen und Personaldaten\n– Software-Lizenzen, Ausweismedien und Wartungsverträge\n– Schnittstellen zu Personal- oder Lohnsoftware\n\nAbrechnung\n– Leser, Zentralen und Terminals nach Stück; Leitungen nach Länge; Lizenzen nach Stück\n\nHinweis für Planer\nTürliste mit Zutrittsfunktionen, Fluchtwegfunktion und Ausweistechnik beifügen.",
+    "reihe": 59
+   }
+  },
+  {
+   "schluessel": "069",
+   "werte": {
+    "nummer": "069",
+    "titel": "Aufzüge",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18385 Förderanlagen, Aufzugsanlagen, Fahrtreppen und Fahrsteige\n– DIN EN 81-20 und DIN EN 81-50 Sicherheitsregeln für Personen- und Lastenaufzüge\n– DIN EN 81-70 Zugänglichkeit für Personen einschließlich Personen mit Behinderungen\n– DIN EN 81-72 Feuerwehraufzüge und DIN EN 81-73 Verhalten im Brandfall\n– Aufzugsrichtlinie 2014/33/EU und Betriebssicherheitsverordnung (BetrSichV)\n\nAusführung\n– Schachtmaße, Schachtgrube, Schachtkopf und Lotabweichung vor Fertigung prüfen; Abweichungen melden\n– Anforderungen an Rohbau (Ankerschienen, Montagehaken, Türöffnungen) rechtzeitig übergeben\n– Zwei-Wege-Notrufsystem mit ständig besetzter Stelle\n– Brandfallsteuerung und Schnittstellen zu BMA und Gebäudeautomation abstimmen\n– Prüfung vor Inbetriebnahme durch eine zugelassene Überwachungsstelle\n– Konformitätserklärung, Prüfbescheinigung, Betriebsanleitung und Notbefreiungsanleitung übergeben\n\nNebenleistungen (ohne eigene Position)\n– Montagegerüst im Schacht für die eigene Montage\n– Einweisung des Betreibers und Befreiungsunterweisung\n\nBesondere Leistungen (gesondert vergütet)\n– Wartung und Notrufaufschaltung nach Übergabe\n– Bauzeitliche Nutzung durch andere Gewerke\n– Prüfgebühren der Überwachungsstelle, soweit gesondert\n\nAbrechnung\n– Anlagen nach Stück einschließlich Zubehör laut LV; Zusatzausstattungen nach Stück\n\nHinweis für Planer\nNennlast, Förderhöhe, Haltestellen, Kabinenmaße und Brandfallanforderungen angeben.",
+    "reihe": 60
+   }
+  },
+  {
+   "schluessel": "080",
+   "werte": {
+    "nummer": "080",
+    "titel": "Straßen, Wege, Plätze",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18315 Oberbauschichten ohne Bindemittel und DIN 18318 Pflasterdecken, Plattenbeläge, Einfassungen\n– ZTV E-StB 17 Erdarbeiten im Straßenbau\n– ZTV SoB-StB 20 Schichten ohne Bindemittel\n– ZTV Pflaster-StB 20 Pflasterdecken, Plattenbeläge und Einfassungen\n– RStO 12 Standardisierung des Oberbaus\n– DIN 18134 Plattendruckversuch; DIN 18040-3 Barrierefreiheit im Verkehrsraum\n\nAusführung\n– Planum und Tragschichten mit geforderten Verformungsmoduln; Nachweis mit Plattendruckversuch\n– Gefälle und Höhen nach Planung; Wasserabfluss sicherstellen\n– Bettung und Fugenmaterial nach Regelwerk; Pflaster nicht auf zu hoher Bettung\n– Einfassungen auf Fundament mit Rückenstütze\n– Ebenheit mit Messlatte prüfen; Fugen vollständig füllen\n– Bestandsplan mit Höhen übergeben\n\nNebenleistungen (ohne eigene Position)\n– Eigenüberwachung der Verdichtung\n– Anarbeiten an Einbauten mit geraden Schnitten\n\nBesondere Leistungen (gesondert vergütet)\n– Prüfungen durch Dritte\n– Passsteine und Schnitte an Rundungen\n– Entsorgung von Altbelägen\n\nAbrechnung\n– Flächen nach Fläche; Aussparungen nur oberhalb der Einzelgröße der ATV abziehen\n– Einfassungen nach Länge; Einbauten nach Stück\n\nHinweis für Planer\nBelastungsklasse nach RStO, Belagart und Entwässerung angeben.",
+    "reihe": 61
+   }
+  },
+  {
+   "schluessel": "081",
+   "werte": {
+    "nummer": "081",
+    "titel": "Betonerhaltungsarbeiten",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18349 Betonerhaltungsarbeiten\n– Technische Regel Instandhaltung von Betonbauwerken (TR Instandhaltung, DIBt)\n– DIN EN 1504 Produkte und Systeme für Schutz und Instandsetzung von Betontragwerken\n– DAfStb-Richtlinie Schutz und Instandsetzung von Betonbauteilen (soweit vereinbart)\n– ZTV-ING Teil 3 Massivbau (bei Ingenieurbauwerken)\n\nAusführung\n– Instandsetzung nach Instandhaltungsplan des sachkundigen Planers\n– Ausführung nur durch Betriebe mit Nachweis der Qualifikation (z. B. SIVV-Schein der Bauleitung)\n– Untergrundvorbereitung bis zum tragfähigen Beton; Bewehrung freilegen und entrosten nach Vorgabe\n– Haftzugfestigkeit, Carbonatisierungstiefe bzw. Chloridgehalt nach Prüfplan prüfen\n– Witterungsbedingungen und Taupunktabstand bei Beschichtungen beachten\n– Ausführungsprotokolle mit Klimadaten und Materialverbrauch führen\n\nNebenleistungen (ohne eigene Position)\n– Eigenüberwachung nach Prüfplan\n– Abdecken angrenzender Bauteile\n\nBesondere Leistungen (gesondert vergütet)\n– Zusätzliche Untersuchungen durch Dritte\n– Einhausungen und Staubabsaugung\n– Mehrmengen bei unvorhersehbaren Schäden\n\nAbrechnung\n– Flächen nach Fläche; Fehlstellen nach Fläche und Tiefe; Bewehrungsergänzungen nach Gewicht oder Länge\n\nHinweis für Planer\nInstandhaltungsplan mit Schadenskartierung und Prüfplan beifügen.",
+    "reihe": 62
+   }
+  },
+  {
+   "schluessel": "082",
+   "werte": {
+    "nummer": "082",
+    "titel": "Bekämpfender Holzschutz",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18363 Maler- und Lackierarbeiten (Holzschutzarbeiten)\n– DIN 68800-4 Holzschutz – Bekämpfungs- und Sanierungsmaßnahmen gegen holzzerstörende Pilze und Insekten\n– DIN 68800-1 Holzschutz – Allgemeines\n– WTA-Merkblätter zum Holzschutz\n– Biozidprodukte-Verordnung (EU) 528/2012 und GefStoffV\n\nAusführung\n– Bekämpfung erst nach Befund durch Sachkundige mit Bestimmung des Schädlings\n– Ursachen (Feuchte) vorrangig beseitigen; chemische Mittel nur so viel wie nötig\n– Heißluftverfahren mit Temperaturmessung und Protokoll\n– Schutzmittel nur mit Zulassung und für den Anwendungsbereich\n– Arbeitsschutz und Lüftung nach Sicherheitsdatenblatt\n– Kennzeichnung behandelter Bauteile und Bericht an den AG\n\nNebenleistungen (ohne eigene Position)\n– Absperren des Arbeitsbereichs\n– Dokumentation der Maßnahmen\n\nBesondere Leistungen (gesondert vergütet)\n– Rückbau befallener Bauteile und Entsorgung\n– Gutachten Dritter\n– Nachkontrollen über den vereinbarten Umfang\n\nAbrechnung\n– Behandelte Flächen nach Fläche; Hölzer nach Länge; Heißluftverfahren nach Raummaß oder pauschal laut LV\n\nHinweis für Planer\nBefund und Sanierungskonzept beifügen: [Gutachten].",
+    "reihe": 63
+   }
+  },
+  {
+   "schluessel": "083",
+   "werte": {
+    "nummer": "083",
+    "titel": "Sanierungsarbeiten an schadstoffhaltigen Bauteilen",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18459 Abbruch- und Rückbauarbeiten\n– Gefahrstoffverordnung (GefStoffV)\n– TRGS 519 Asbest – Abbruch-, Sanierungs- und Instandhaltungsarbeiten\n– TRGS 521 Abbruch-, Sanierungs- und Instandhaltungsarbeiten mit alter Mineralwolle\n– TRGS 524 Schutzmaßnahmen bei Tätigkeiten in kontaminierten Bereichen\n– TRGS 551 Teer und andere Pyrolyseprodukte\n\nAusführung\n– Arbeiten nach Schadstoffgutachten und Arbeitsplan; Anzeige an die Behörde fristgerecht\n– Sachkundiges Personal nach TRGS; Aufsichtführender vor Ort\n– Schwarzbereich mit Unterdruck, Schleusen und Messprotokollen\n– Getrennte Erfassung, Verpackung und Kennzeichnung der Abfälle\n– Freimessung nach Sanierung durch unabhängige Stelle\n– Entsorgungsnachweise und Abschlussbericht übergeben\n\nNebenleistungen (ohne eigene Position)\n– Arbeitsplan und Gefährdungsbeurteilung\n– Persönliche Schutzausrüstung\n– Reinigen des Arbeitsbereichs\n\nBesondere Leistungen (gesondert vergütet)\n– Freimessungen\n– Entsorgung und Deponiekosten, soweit gesondert\n– Zusätzliche Untersuchungen\n\nAbrechnung\n– Flächen nach Fläche; Bauteile nach Stück oder Länge; Abfälle nach Gewicht laut Wiegeschein\n\nHinweis für Planer\nSchadstoffgutachten und Mengenermittlung beifügen.",
+    "reihe": 64
+   }
+  },
+  {
+   "schluessel": "084",
+   "werte": {
+    "nummer": "084",
+    "titel": "Abbruch- und Rückbauarbeiten",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18459 Abbruch- und Rückbauarbeiten\n– DGUV Vorschrift 38 Bauarbeiten\n– Kreislaufwirtschaftsgesetz (KrWG) und Gewerbeabfallverordnung (GewAbfV)\n– DIN 4150-2/-3 Erschütterungen im Bauwesen (Menschen in Gebäuden, bauliche Anlagen)\n– AVV Baulärm\n– Bauordnungsrechtliche Abbruchgenehmigung bzw. -anzeige\n\nAusführung\n– Abbruchanweisung mit Reihenfolge und Verfahren vor Beginn vorlegen; bei Teilabbruch Standsicherheit der verbleibenden Bauteile nachweisen lassen\n– Schadstofferkundung abgeschlossen; belastete Bauteile werden vorab nach LB 083 ausgebaut\n– Ver- und Entsorgungsleitungen vor Beginn durch die Versorger stilllegen lassen\n– Rückbau selektiv, damit Abfälle sortenrein getrennt und verwertet werden können\n– Staub durch Benetzen mindern; Lärm- und Erschütterungsgrenzen gegenüber Nachbarn einhalten\n– Bauteile, die erhalten bleiben, schützen; Schnitt- und Trennflächen sauber herstellen\n\nNebenleistungen (ohne eigene Position)\n– Sichern der Abbruchstelle und Absperren der Gefahrenbereiche\n– Laden, Zwischenlagern und Sortieren der Abbruchmassen auf der Baustelle\n– Beseitigen von Staub und Schutt im Arbeitsbereich\n\nBesondere Leistungen (gesondert vergütet)\n– Beweissicherung an Nachbarbauwerken und Erschütterungsmessungen\n– Abfangen, Unterfangen und Abstützen verbleibender Bauteile\n– Transport und Entsorgung, soweit in LB 087 ausgeschrieben\n\nAbrechnung\n– Nach Raummaß des umbauten Raums, nach Fläche, Länge oder Stück laut LV\n– Abfälle nach Gewicht laut Wiegeschein, soweit Entsorgung enthalten ist\n\nHinweis für Planer\nAbbruchumfang mit Plänen, Schadstoffgutachten und zu erhaltenden Bauteilen beifügen.",
+    "reihe": 65
+   }
+  },
+  {
+   "schluessel": "087",
+   "werte": {
+    "nummer": "087",
+    "titel": "Abfallentsorgung, Verwertung und Beseitigung",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18299 Allgemeine Regelungen für Bauarbeiten jeder Art\n– Kreislaufwirtschaftsgesetz (KrWG) und Gewerbeabfallverordnung (GewAbfV)\n– Nachweisverordnung (NachwV) und Abfallverzeichnis-Verordnung (AVV)\n– Ersatzbaustoffverordnung (ErsatzbaustoffV) und Deponieverordnung (DepV)\n– LAGA PN 98 Richtlinie für die Probenahme\n\nAusführung\n– Abfälle bereits an der Anfallstelle nach Abfallschlüsseln getrennt halten; Getrennthaltung dokumentieren\n– Beprobung und Deklarationsanalyse nach Vorgabe des Entsorgers bzw. der Behörde\n– Entsorgung nur über zugelassene Beförderer und Anlagen; Annahmebedingungen vorher klären\n– Gefährliche Abfälle mit elektronischem Nachweisverfahren; Erzeugernummer des AG verwenden\n– Wiegescheine und Übernahmescheine je Fuhre zeitnah an die Bauleitung\n– Verwertung hat Vorrang vor Beseitigung; Ersatzbaustoffe nur mit Klassifizierung\n\nNebenleistungen (ohne eigene Position)\n– Bereitstellen und Wechseln der Behälter im vereinbarten Umfang\n– Zusammenstellen der Entsorgungsdokumentation\n\nBesondere Leistungen (gesondert vergütet)\n– Analysen, Gutachten und behördliche Gebühren\n– Zwischenlager mit Abdeckung und Sonderbehälter für gefährliche Abfälle\n– Annahmekosten der Anlagen, soweit nicht im Einheitspreis enthalten\n\nAbrechnung\n– Nach Gewicht laut Wiegeschein; ersatzweise nach Raummaß oder Behälter laut LV\n– Behältergestellung nach Stück und Standzeit\n\nHinweis für Planer\nAbfallarten, voraussichtliche Mengen und Analysenergebnisse aus dem Gutachten angeben.",
+    "reihe": 66
+   }
+  },
+  {
+   "schluessel": "090",
+   "werte": {
+    "nummer": "090",
+    "titel": "Baulogistik",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18299 Allgemeine Regelungen für Bauarbeiten jeder Art\n– Baustellenverordnung (BaustellV) und SiGe-Plan\n– Straßenverkehrs-Ordnung (StVO) mit verkehrsrechtlicher Anordnung und RSA 21\n– Betriebssicherheitsverordnung (BetrSichV) für Krane und Hebezeuge\n– DGUV Vorschrift 52 Krane\n\nAusführung\n– Logistikkonzept mit Anlieferzonen, Zeitfenstern, Lager- und Pufferflächen vor Beginn abstimmen\n– Anlieferungen aller Gewerke über ein Buchungssystem bzw. die Logistikleitung koordinieren\n– Zugangskontrolle mit Ausweisen und Unterweisungsnachweis; Besucherregelung\n– Kranbelegung und Hebevorgänge planen; Kranführer und Anschläger mit Befähigung\n– Zufahrten und öffentliche Flächen sauber halten; Reifenreinigung bei Bedarf\n– Anlieferungen, Störungen und Belegungen täglich dokumentieren\n\nNebenleistungen (ohne eigene Position)\n– Abstimmung der eigenen Anlieferungen mit der Logistikleitung\n– Entladen und Verteilen eigener Stoffe auf der Baustelle\n\nBesondere Leistungen (gesondert vergütet)\n– Logistikpersonal, Einweiser und Torposten\n– Zusätzliche Lagerflächen, Hebezeuge und Bauaufzüge für andere Gewerke\n– Verlängerte Vorhaltung durch Bauzeitverlängerung, die der AN nicht zu vertreten hat\n\nAbrechnung\n– Einrichten pauschal; Betrieb und Personal nach Zeit (Stunde, Woche, Monat) laut LV\n\nHinweis für Planer\nLogistikkonzept, verfügbare Flächen und Anlieferzeiten beifügen: [Plan-Nr.].",
+    "reihe": 67
+   }
+  },
+  {
+   "schluessel": "091",
+   "werte": {
+    "nummer": "091",
+    "titel": "Stundenlohnarbeiten",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/B § 2 Abs. 10 und § 15 Stundenlohnarbeiten\n– Mindestlohngesetz (MiLoG) und Arbeitnehmer-Entsendegesetz (AEntG)\n– Einschlägige Tarifverträge (z. B. Bundesrahmentarifvertrag Bau)\n\nAusführung\n– Vergütet werden nur Stundenlohnarbeiten, die vor Beginn ausdrücklich als solche vereinbart bzw. angeordnet wurden\n– Beginn der Arbeiten der Bauleitung vorher anzeigen, damit eine Kontrolle möglich ist\n– Stundenlohnzettel je nach Vereinbarung werktäglich oder wöchentlich vorlegen: Datum, Ort, Tätigkeit, Namen, Qualifikation, Stunden, Geräte und Stoffe\n– Der AG gibt die Zettel bescheinigt zurück; Einwendungen innerhalb von 6 Werktagen, sonst gelten sie als anerkannt\n– Stundenlohnrechnungen alsbald nach Abschluss, längstens in Abständen von 4 Wochen einreichen\n– Leistungen, die durch Einheitspreise erfasst sind, nicht als Stundenlohn abrechnen\n\nNebenleistungen (ohne eigene Position)\n– Kleingeräte und Werkzeuge, An- und Abfahrt innerhalb des Arbeitstages\n– Aufsicht durch Vorarbeiter im üblichen Umfang\n\nBesondere Leistungen (gesondert vergütet)\n– Stoffe nach Nachweis zum vereinbarten Zuschlag\n– Maschinen und Geräte nach Einsatzstunden\n– Zuschläge für angeordnete Nacht-, Sonn- und Feiertagsarbeit\n\nAbrechnung\n– Nach bescheinigten Stundenlohnzetteln mit den vereinbarten Verrechnungssätzen je Qualifikation\n\nHinweis für Planer\nStundensätze je Qualifikation (Facharbeiter, Helfer, Meister) und Zuschläge im LV abfragen.",
+    "reihe": 68
+   }
+  },
+  {
+   "schluessel": "098",
+   "werte": {
+    "nummer": "098",
+    "titel": "Witterungsschutzmaßnahmen",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18299 Allgemeine Regelungen für Bauarbeiten jeder Art und die ATV des jeweiligen Gewerks\n– VOB/B § 4 Abs. 5 (Schutz der Leistung) und § 6 Abs. 2 (Witterung als Behinderung)\n– DIN EN 12811-1 und Aufbauanleitung des Gerüsts bei Einhausungen\n– DIN EN 1991-1-4 mit Nationalem Anhang (Windlasten)\n\nAusführung\n– Mit der für Ort und Jahreszeit üblichen Witterung ist zu rechnen; sie begründet keine Behinderung\n– Einhausungen, Planen und Notdächer gegen Wind sichern; Lasten auf Gerüst und Bauwerk nachweisen\n– Beheizung und Trocknung nur mit sicherer Abgasführung und Brandschutz; CO-Gefahr in geschlossenen Räumen beachten\n– Frische Bauteile (Beton, Mörtel, Putz, Estrich) vor Frost, Regen und schnellem Austrocknen schützen\n– Mindesttemperaturen der Hersteller einhalten; Temperaturen und Feuchte im Bautagebuch dokumentieren\n– Schutzmaßnahmen nach Wegfall der Gefahr zurückbauen; Wasserschäden sofort melden\n\nNebenleistungen (ohne eigene Position)\n– Schutz der eigenen Leistung gegen Witterung, mit der normalerweise zu rechnen ist (z. B. Abdecken, Sichern gegen Tagwasser)\n– Beseitigen von Schnee und Eis im eigenen Arbeitsbereich\n\nBesondere Leistungen (gesondert vergütet)\n– Einhausungen, Notdächer, Winterbaumaßnahmen und Beheizung auf Anordnung\n– Bautrocknung zur Beschleunigung\n– Schutzmaßnahmen gegen außergewöhnliche Witterung\n\nAbrechnung\n– Einhausungen nach Fläche und Vorhaltezeit; Beheizung und Trocknung nach Betriebszeit bzw. Gerät und Tag; Energie nach Zähler\n\nHinweis für Planer\nZeiträume und Bauteile, für die Winterbau vorgesehen ist, angeben: [Angaben des Planers].",
+    "reihe": 69
+   }
+  },
+  {
+   "schluessel": "099",
+   "werte": {
+    "nummer": "099",
+    "titel": "Allgemeine Leistungen, Schutzmaßnahmen, Winterbau",
+    "text": "Geltende Regeln (in der bei Vertragsschluss gültigen Fassung)\n– VOB/C ATV DIN 18299 Allgemeine Regelungen für Bauarbeiten jeder Art\n– VOB/B § 4 Abs. 5 Schutz der Leistung\n– DIN 18920 Schutz von Bäumen, Pflanzenbeständen und Vegetationsflächen\n– AVV Baulärm und Landesimmissionsschutzrecht\n– Brandschutzordnung und Baustellenordnung des Vorhabens\n\nAusführung\n– Bestand (Böden, Treppen, Türen, Aufzüge, Fassaden) vor Beginn gemeinsam dokumentieren und wirksam schützen\n– Staubschutzwände und Schleusen bei Arbeiten in genutzten Gebäuden; Unterdruck, wo gefordert\n– Baumschutz mit Zaun bzw. Stammschutz; Wurzelbereich freihalten\n– Provisorische Abschlüsse von Öffnungen gegen Witterung, Einbruch und Absturz\n– Winterbau: Frostschutz für Leitungen und Bauteile, Räumen der Verkehrswege\n– Schutzmaßnahmen bis zum vereinbarten Zeitpunkt vorhalten, dann rückstandsfrei entfernen\n\nNebenleistungen (ohne eigene Position)\n– Schutz der eigenen Leistungen bis zur Abnahme\n– Abdecken von Bauteilen gegen Verschmutzung durch die eigenen Arbeiten\n– Sichern der eigenen Arbeitsstellen\n\nBesondere Leistungen (gesondert vergütet)\n– Schutzmaßnahmen, die anderen Gewerken oder dem Nutzer dienen\n– Besondere Schutzmaßnahmen auf Verlangen des AG über das übliche Maß\n– Vorhalten über die vereinbarte Dauer hinaus\n\nAbrechnung\n– Schutzabdeckungen und Wände nach Fläche; Absperrungen nach Länge; Vorhalten nach Zeit laut LV\n\nHinweis für Planer\nZu schützende Bestandsbereiche und Nutzungen während der Bauzeit angeben.",
+    "reihe": 70
+   }
+  }
+ ]
+}
