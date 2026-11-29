@@ -204,7 +204,6 @@ main { flex: 1; min-height: 0; display: flex; }
   .fenster.gross .fenster-inhalt { display: block; overflow: auto; padding-bottom: 12px; }
   .druck { display: block; } .druck-blatt { overflow: visible; padding: 8px; margin-bottom: 14px; } .druck-seite { width: auto; overflow: visible; }
 }
-}
 .fenster h2 { padding: 18px 20px 0; }
 .fenster-titel { cursor: move; user-select: none; touch-action: none; }
 @media (max-width: 820px) { .fenster-titel { cursor: default; } .fenster.gross { resize: none; min-width: 0; } }
