@@ -67,13 +67,13 @@ const h = await (await br.newContext({ viewport: { width: 390, height: 800 }, st
 h.on('pageerror', (e) => fehler.push('JS(Handy): ' + e.message));
 await h.goto(B); await h.locator('.kachel', { has: h.locator('strong', { hasText: /^Adressen$/ }) }).click();
 await h.locator('.kachelliste-eintrag').first().waitFor(); ok(true, 'Handy: Adressen zuerst als Kacheln');
-await h.getByRole('button', { name: 'Tabelle', exact: true }).click(); await h.locator(Z).first().waitFor();
+ok(await h.getByRole('button', { name: 'Tabelle', exact: true }).count() === 0, 'Handy: nur Karten, keine Tabelle');
 ok(!(await h.locator('.platz-links').isVisible()), 'Handy: Baum zunächst nicht im Weg');
-await h.getByRole('button', { name: 'Gliederung', exact: true }).click();
+await h.getByRole('button', { name: 'Weitere Befehle' }).click(); await h.getByRole('menuitem', { name: 'Gliederung' }).click();   // am Handy in „⋯“
 await oeffne(h.locator('.platz-links'), 'Art'); await h.locator('.platz-links').getByRole('button', { name: /^Behörden/ }).click();
 await h.getByText(/^1 von/).waitFor({ state: 'attached' });
-ok(await h.locator(Z).count() === 1, 'Handy: Baum als eigener Schritt, danach die gefilterte Liste');
-await h.locator(Z).first().click();
+ok(await h.locator('.kachelliste-eintrag').count() === 1, 'Handy: Baum als eigener Schritt, danach die gefilterte Liste');
+await h.locator('.kachelliste-eintrag').first().click();
 await h.locator('.karte').getByLabel('Telefon').waitFor();
 await h.screenshot({ path: '/tmp/pruef/r-4.png' });
 console.log(fehler.length ? 'Fehler:\n' + fehler.join('\n') : 'keine JavaScript-Fehler');

@@ -1,7 +1,9 @@
 // Baustein „Menüleiste“: ein Band wie im bisherigen Bauportal – Knöpfe mit Symbol über dem Text, in Gruppen mit kleiner
 // Überschrift. Ganz links immer RÜCKGÄNGIG, in der Mitte die Suche der Ansicht (FINDEN), rechts Ausgabe und Teilen.
-// Für jede App gleich aufgebaut. Am Handy: nur Symbole, darunter die Ansichten als Reiter (links ist dort kein Platz).
-import { HOECHSTENS, zeigeMenue } from './kontextmenue';
+// Für jede App gleich aufgebaut. Am Handy eine Zeile (29.11.2026): links die Ansicht als Auswahl („Berichte ▾“), Zurück, die
+// Knöpfe mit amHandy, die Lupe – alles Weitere in „⋯“ (Kontextmenü, höchstens 9 Punkte).
+import { HOECHSTENS, zeigeMenue, zeigeMenueUnter, type Menuepunkt } from './kontextmenue';
+import { handy } from '../unterbau/geraet';
 import { For, Show, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
 import { Zeichen, istZeichen } from './zeichen';
 
@@ -19,6 +21,7 @@ export interface Knopf {
   rot?: boolean;               // in Rot (Löschen) – wie im bisherigen Bauportal
   handyPlus?: boolean;         // am Handy das ＋ unten in der Leiste (sonst der Hauptknopf)
   nurHandy?: boolean;          // nur am Handy (dort ohnehin unten als ＋) – nicht in der Menüleiste
+  amHandy?: boolean;           // am Handy sichtbar in der Leiste (sonst dort in „⋯“) – nur für das, was man unterwegs ständig braucht
   inhalt?: () => JSX.Element;  // statt eines Knopfs ein eigenes Element in der Gruppe (z. B. die Fortschrittsstufen im Bauzeitenplan); tun bleibt dann ungenutzt
 }
 
@@ -46,7 +49,66 @@ function Gruppe(p: { titel: string; children: JSX.Element; class?: string }) {
   return <div class={`band-gruppe ${p.class ?? ''}`} role="group" aria-label={p.titel || undefined}><div class="band-inhalt">{p.children}</div><Show when={p.titel}><div class="band-titel">{p.titel}</div></Show></div>;
 }
 
-export function Menueleiste(p: { rueckgaengig?: Rueckgaengig; reiter?: Reiter[]; aktiv?: string; onReiter?: (id: string) => void; knoepfe?: Knopf[]; children?: JSX.Element; mitteTitel?: string; ende?: JSX.Element }) {   // ende: ganz rechts (Heftzwecke); mitteTitel: Name der Mitte (ab Werk „Finden“)
+type MenueleisteP = { rueckgaengig?: Rueckgaengig; reiter?: Reiter[]; aktiv?: string; onReiter?: (id: string) => void; knoepfe?: Knopf[]; children?: JSX.Element; mitteTitel?: string; ende?: JSX.Element };   // ende: ganz rechts (Heftzwecke); mitteTitel: Name der Mitte (ab Werk „Finden“)
+export function Menueleiste(p: MenueleisteP) {
+  return <Show when={handy()} fallback={<Band {...p} />}><HandyLeiste {...p} /></Show>;
+}
+
+/** Mehr als 9 Punkte: nach Überschrift (Gruppe bzw. Abschnitt) in Untermenüe – so bleibt jedes Menü bei höchstens 9. */
+function gebuendelt(l: { gruppe: string; punkt: Menuepunkt }[]): Menuepunkt[] {
+  if (l.length <= HOECHSTENS) return l.map((x) => x.punkt);
+  const aus: Menuepunkt[] = [];
+  for (const x of l) { if (!x.gruppe) { aus.push(x.punkt); continue; } const g = aus.find((y) => y.titel === x.gruppe && y.unter); if (g) g.unter!.push(x.punkt); else aus.push({ titel: x.gruppe, unter: [x.punkt] }); }
+  return aus.map((y) => (y.unter?.length === 1 ? y.unter[0]! : y));
+}
+
+/** Am Handy: eine Zeile – Ansicht ▾ · Zurück · wenige Knöpfe · Lupe · ⋯ (wie im bisherigen Bauportal „Kontakte ▾“ und „»“). */
+function HandyLeiste(p: MenueleisteP) {
+  let mitte: HTMLDivElement | undefined, mehrKnopf!: HTMLButtonElement;
+  const [suche, setSuche] = createSignal(false);       // die Mitte enthält ein Suchfeld → nur die Lupe, das Feld klappt auf
+  const [sucheAuf, setSucheAuf] = createSignal(false);
+  const [gesucht, setGesucht] = createSignal(false);   // im Suchfeld steht etwas – die Lupe zeigt es an
+  const pruefen = () => { const f = mitte?.querySelector('input'); setSuche(!!f); setGesucht(!!f?.value); };
+  onMount(() => { if (!mitte) return; pruefen(); const mo = new MutationObserver(pruefen); mo.observe(mitte, { childList: true, subtree: true }); mitte.addEventListener('input', pruefen);
+    // das Suchfeld bleibt offen, solange etwas darin steht (man sieht, wonach gefiltert ist) – leer klappt es beim Verlassen wieder zur Lupe
+    mitte.addEventListener('focusout', () => setTimeout(() => { pruefen(); if (!gesucht() && !mitte!.contains(document.activeElement)) setSucheAuf(false); }, 150)); onCleanup(() => mo.disconnect()); });
+  const aufmachen = () => { setSucheAuf(true); queueMicrotask(() => mitte?.querySelector('input')?.focus()); };
+  const sichtbar = () => (p.knoepfe ?? []).filter((k) => !k.nurHandy && (k.amHandy || k.inhalt));
+  const imMehr = () => (p.knoepfe ?? []).filter((k) => !k.nurHandy && !k.amHandy && !k.inhalt);
+  const punkt = (k: Knopf): Menuepunkt => ({ titel: k.titel, gefahr: k.rot, gesperrt: k.gesperrt, an: k.an,
+    tun: () => { const r = mehrKnopf.getBoundingClientRect(); k.tun(new MouseEvent('click', { clientX: r.left, clientY: r.bottom })); } });
+  const mehrPunkte = (): Menuepunkt[] => {
+    const r = p.rueckgaengig, l: { gruppe: string; punkt: Menuepunkt }[] = [];
+    if (r) {
+      l.push({ gruppe: 'Rückgängig', punkt: { titel: 'Wieder', gesperrt: !r.vor(), tun: r.onVor } });
+      const letzte = r.letzte?.(HOECHSTENS) ?? [];
+      if (letzte.length) l.push({ gruppe: 'Rückgängig', punkt: { titel: 'Letzte Schritte', unter: letzte.map((t, i) => ({ titel: i ? `${t} (und ${i} danach)` : t, tun: () => r.onBis!(i + 1) })) } });
+    }
+    for (const k of imMehr()) l.push({ gruppe: k.gruppe ?? '', punkt: punkt(k) });
+    return gebuendelt(l);
+  };
+  const ansichten = (): Menuepunkt[] => gebuendelt((p.reiter ?? []).map((r) => ({ gruppe: r.abschnitt ?? '', punkt: { titel: r.titel, an: r.id === p.aktiv, tun: () => p.onReiter?.(r.id) } })));
+  return (
+    <div class="menueleiste menueleiste-handy" classList={{ 'suche-auf': sucheAuf() }} role="toolbar" aria-label="Menüleiste">
+      <Show when={(p.reiter?.length ?? 0) > 1}>
+        <button type="button" class="mh-ansicht" aria-haspopup="menu" aria-label="Ansicht wählen" onClick={(e) => zeigeMenueUnter(e.currentTarget, ansichten())}>
+          <span>{p.reiter!.find((r) => r.id === p.aktiv)?.titel ?? 'Ansicht'}</span> ▾</button>
+      </Show>
+      <span class="mh-luecke" />
+      <Show when={p.rueckgaengig}>{(r) => <Bandknopf k={{ titel: 'Zurück', zeichen: 'zurueck', gesperrt: !r().zurueck(), tun: r().onZurueck }} />}</Show>
+      <For each={sichtbar()}>{(k) => <Bandknopf k={k} />}</For>
+      <Show when={p.children}>
+        <div class="menue-mitte mh-mitte" classList={{ 'mh-versteckt': suche() && !sucheAuf() }} ref={mitte}>{p.children}</div>
+        <Show when={suche() && !sucheAuf()}><Bandknopf k={{ titel: 'Suchen', zeichen: 'suche', an: gesucht() || undefined, tun: aufmachen }} /></Show>
+      </Show>
+      <Show when={mehrPunkte().length}>
+        <button type="button" class="band-knopf mh-mehr" ref={mehrKnopf} aria-label="Weitere Befehle" title="Weitere Befehle" aria-haspopup="menu" onClick={(e) => zeigeMenueUnter(e.currentTarget, mehrPunkte())}>⋯</button>
+      </Show>
+    </div>
+  );
+}
+
+function Band(p: MenueleisteP) {
   const links = () => (p.knoepfe ?? []).filter((k) => !k.rechts), rechts = () => (p.knoepfe ?? []).filter((k) => k.rechts);
   // Reicht der Platz nicht – wie im bisherigen Bauportal: erst kleiner Text unter den Symbolen, dann nur Symbole (Text als Hinweis),
   // dann wandern die hinteren Gruppen links in „»“ (aufklappen). Nie waagerecht rollen. Gemerkt wird, wie breit die Leiste in der
@@ -92,11 +154,6 @@ export function Menueleiste(p: { rueckgaengig?: Rueckgaengig; reiter?: Reiter[];
       </Show>
       <Show when={p.children}><Gruppe titel={p.mitteTitel ?? 'Finden'} class="band-mitte"><div class="menue-mitte">{p.children}</div></Gruppe></Show>
       <For each={gruppen(rechts())}>{(g) => <Gruppe titel={g.titel}><For each={g.knoepfe}>{(k) => <Bandknopf k={k} />}</For></Gruppe>}</For>
-      <Show when={(p.reiter?.length ?? 0) > 1}>
-        <div class="menue-reiter nur-schmal-flex" role="tablist" aria-label="Ansichten">
-          <For each={p.reiter}>{(r) => <button role="tab" aria-selected={p.aktiv === r.id} classList={{ aktiv: p.aktiv === r.id }} onClick={() => p.onReiter?.(r.id)}>{r.titel}</button>}</For>
-        </div>
-      </Show>
       {p.ende}
     </div>
   );

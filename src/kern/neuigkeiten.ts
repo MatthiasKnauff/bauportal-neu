@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-29-post-verlauf', zeit: '2026-11-29T19:30', app: 'post', ansicht: 'verlauf', titel: 'Post & Vorgänge: Verlauf',
+  { id: '2026-11-29-handy', zeit: '2026-11-29T20:00', titel: 'Handy: bildschirmfüllend und aufgeräumt',
+    text: 'Am Handy reicht jede App jetzt bis zur Leiste unten und über die ganze Breite – kein grauer Rand mehr. Die Menüleiste ist nur noch eine Zeile: links die Ansicht zum Auswählen („Berichte ▾“), rechts Zurück, die Lupe (das Suchfeld klappt erst beim Tippen auf) und „⋯“ mit allen weiteren Befehlen. Listen erscheinen am Handy immer als Karten, auch dort, wo es bisher nur eine Tabelle gab (z. B. Mängel, Vorgänge).' },
+  { id: '2026-11-29-post-verlauf', zeit: '2026-11-29T19:30', stand: 'fdaa2d7', app: 'post', ansicht: 'verlauf', titel: 'Post & Vorgänge: Verlauf',
     text: 'Wie bisher „Verlauf“: was mit wem hin und her ging – Vorgänge, Rügen und gesendete Nachrichten des Projekts in einer Liste. Auswahl Alles · Vorgänge · Rügen · Nachrichten, „nur meine“, Suche, Spalten wählen und sortieren, Export als CSV. Ein Vorgang öffnet seine Karte, eine Nachricht ihr eigenes Fenster.' },
   { id: '2026-11-29-raster-linien', zeit: '2026-11-29T18:45', stand: '2150b87', app: 'bautagebuch', titel: 'Ausdrucke: senkrechte Linien in Tabellen genau übereinander',
     text: 'In Kästen mit Kopfzeile (z. B. Datum · Uhrzeit · Wetter · Bauleitung im Bautagebuch) standen die senkrechten Linien von Kopf- und Wertezeile leicht versetzt. Jetzt haben die Spalten feste Breiten und stehen genau übereinander – in der Vorschau und im PDF.' },

@@ -26,7 +26,7 @@ import { AppUmgebung, Rahmen, type RahmenSteuer } from './baukasten/rahmen';
 import { Tabelle, sortieren, type ExcelBedienung, type Sortierung, type TabellenSteuer } from './baukasten/tabelle';
 import { wertAusText } from '../kern/werttext';
 import { Auswahlliste } from './baukasten/auswahlliste';
-import { Kacheln } from './baukasten/kacheln';
+import { Kacheln, Standardkarte } from './baukasten/kacheln';
 import { Auswahlleiste, auswahlAnlegen, auswahlMenue, type AuswahlBefehl } from './baukasten/auswahl';
 import { feldSetzenOeffnen } from './baukasten/feldsetzen';
 import { Dialog } from './baukasten/dialog';
@@ -70,6 +70,11 @@ export function ObjektAnsicht(p: {
   const [sort, setSortRoh] = createSignal<Sortierung>((() => { try { return JSON.parse(localStorage.getItem(SORT) ?? 'null') ?? { feld: m.sortierFeld ?? m.anzeigeFeld, ab: false }; } catch { return { feld: m.sortierFeld ?? m.anzeigeFeld, ab: false }; } })());
   const setSort = (x: Sortierung) => { setSortRoh(x); try { localStorage.setItem(SORT, JSON.stringify(x)); } catch { /* ohne Speicher gilt es bis zum Neuladen */ } };
   const [kacheln, setKacheln] = createSignal(!!a.kachel && (() => { try { const x = localStorage.getItem(FORM); return x ? x === 'kacheln' : !!a.kachelnZuerst || handy(); } catch { return false; } })());
+  // Am Handy immer Karten (Entscheidung 29.11.2026): ohne eigene Kachel des Moduls die Standardkarte aus dem Beipackzettel
+  const listenKarte = (z: Zeile) => <Standardkarte titel={objektname(m, z.werte)} zeilen={spaltenFuer(m).sichtbare().filter((f) => f.name !== m.anzeigeFeld)
+    .map((f) => ({ titel: f.titel, text: anzeige(f, roh(z).werte[f.name]) })).filter((x) => x.text).slice(0, 4)} />;
+  const kachelInhalt = () => a.kachel ?? (handy() ? listenKarte : undefined);
+  const alsKarten = () => !!kachelInhalt() && (handy() || kacheln());
   const formWechseln = () => { setKacheln(!kacheln()); try { localStorage.setItem(FORM, kacheln() ? 'kacheln' : 'tabelle'); } catch { /* ohne Speicher gilt es bis zum Neuladen */ } };
   let rahmen!: RahmenSteuer, tabelle!: TabellenSteuer, suchfeld!: HTMLInputElement, wurzel!: HTMLDivElement;
 
@@ -173,7 +178,7 @@ export function ObjektAnsicht(p: {
   const mitteP = { alle: lebend, zeilen, fest, gewaehlt, onWahl: setGewaehlt, onOeffnen: insErsteFeld, setReihe, setKnoepfe: setMitteKnoepfe, setNeu: (f: () => void) => { mitteNeu = f; }, detailsZeigen: () => rahmen.detailsZeigen() };
   // Blättern in der Karte: in der Reihenfolge, die die Mitte gerade zeigt
   const blaettern = () => {
-    const ids = (!kacheln() && reihe()) || kachelZeilen().map((z) => z.id);
+    const ids = (!alsKarten() && reihe()) || kachelZeilen().map((z) => z.id);
     const i = ids.indexOf(gewaehlt() ?? '');
     return i < 0 ? undefined : { nr: i + 1, anzahl: ids.length, onSchritt: (s: -1 | 1) => { const n = ids[i + s]; if (n) setGewaehlt(n); } };
   };
@@ -182,13 +187,13 @@ export function ObjektAnsicht(p: {
   // Von Haus aus in jeder Liste, die man ändern darf: Haken, Leiste unten mit „Gemeinsam bearbeiten …“ und Excel
   const mitAuswahl = !!a.auswahl || (!a.mitte && !m.einzeln && darf(m.name, 'schreiben'));
   const auswahl = mitAuswahl ? auswahlAnlegen() : undefined;
-  const reiheJetzt = () => ((!kacheln() && reihe()) || kachelZeilen().map((z) => z.id));
+  const reiheJetzt = () => ((!alsKarten() && reihe()) || kachelZeilen().map((z) => z.id));
   // Excel: eine echte .xlsx (Zahlen und Daten rechnen in Excel weiter), Name wie die Liste mit Datum
   const excelSpeichern = (zeilen: (string | number | Date | null)[][]) =>
     herunterladen(new Blob([xlsxSchreiben(zeilen, m.titelMehrzahl)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `${m.titelMehrzahl} ${new Date().toLocaleDateString('sv')}.xlsx`);
   const excel = (ids: string[]) => {
     const menge = new Set(ids);
-    const zeilen = tabelle && !kacheln() ? tabelle.alsZeilen(menge) : (() => { const sp = spaltenFuer(m).sichtbare(); return [sp.map((f) => f.titel), ...lebend().filter((z) => menge.has(z.id)).map((z) => sp.map((f) => excelWert(f, roh(z).werte[f.name])))]; })();
+    const zeilen = tabelle && !alsKarten() ? tabelle.alsZeilen(menge) : (() => { const sp = spaltenFuer(m).sichtbare(); return [sp.map((f) => f.titel), ...lebend().filter((z) => menge.has(z.id)).map((z) => sp.map((f) => excelWert(f, roh(z).werte[f.name])))]; })();
     excelSpeichern(zeilen);
   };
   // Verwendet = ein anderes Objekt verweist darauf (außer eigenen Unterzeilen wie den Kontaktwegen, deren Verweis verborgen ist)
@@ -238,7 +243,9 @@ export function ObjektAnsicht(p: {
   if (auswahl) { createEffect(() => document.documentElement.classList.toggle('auswahl-an', auswahl.anzahl() > 0)); onCleanup(() => document.documentElement.classList.remove('auswahl-an')); }
   // Gelöschte fallen aus der Auswahl
   if (auswahl) createEffect(() => { const da = new Set(lebend().map((z) => z.id)); untrack(() => { for (const id of auswahl.ids()) if (!da.has(id)) auswahl.umschalten(id); }); });
-  const leer = () => lebend().length ? 'Kein Treffer für diese Auswahl.' : `Noch keine ${m.titelMehrzahl}.${darf(m.name, 'schreiben') ? ` Mit „+ ${m.titel}“ legst du den ersten Eintrag an.` : ''}`;
+  // der Knopf zum Anlegen, wie er in der Menüleiste heißt (eigener Hauptknopf des Moduls, sonst „Neu“ mit dem Titel) – am Handy das ＋ unten
+  const neuKnopf = () => (a.ohneNeu ? a.knoepfe?.(fest()).find((k) => k.haupt)?.titel : darf(m.name, 'schreiben') ? `+ ${a.neuTitel ?? m.titel}` : undefined);
+  const leer = () => lebend().length ? 'Kein Treffer für diese Auswahl.' : `Noch keine ${m.titelMehrzahl}.${neuKnopf() ? ` Mit ${handy() ? '＋ unten' : `„${neuKnopf()}“`} legst du den ersten Eintrag an.` : ''}`;
 
   // weitere Reiter rechts neben „Details“ (Stellschraube detailsReiter): mit gewähltem Eintrag stehen sie an seiner Karte (wie ihre eigenen Reiter),
   // ohne Wahl am Hinweis „Details“ – nie zwei Karten ineinander. Am Handy sind Details ein eigener Schritt: dort nur mit Wahl oder gewünschtem Reiter.
@@ -260,19 +267,19 @@ export function ObjektAnsicht(p: {
           ...(darf(m.name, 'schreiben') && !a.ohneNeu ? [{ titel: a.neuTitel ?? m.titel, zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => (a.mitte && mitteNeu ? mitteNeu() : neuStart()) }] : []),
           ...(a.knoepfe?.(fest()) ?? []),
           ...(a.mitte ? mitteKnoepfe() : []),
-          ...(a.kachel ? [{ titel: 'Karten', zeichen: 'kacheln', gruppe: 'Ansicht', an: kacheln(), tun: () => { if (!kacheln()) formWechseln(); } },
+          ...(a.kachel && !handy() ? [{ titel: 'Karten', zeichen: 'kacheln', gruppe: 'Ansicht', an: kacheln(), tun: () => { if (!kacheln()) formWechseln(); } },
             { titel: 'Tabelle', zeichen: 'tabelle', gruppe: 'Ansicht', an: !kacheln(), tun: () => { if (kacheln()) formWechseln(); } }] : []),
           // Spalten wählen: Rechtsklick auf den Tabellenkopf (kein eigener Knopf – Entscheidung 27.11.2026)
-          ...(a.mitte || kacheln() ? [] : [{ titel: 'Excel', zeichen: 'export', gruppe: 'Datei', rechts: true, tun: () => excelSpeichern(tabelle.alsZeilen()) }]),
+          ...(a.mitte || alsKarten() ? [] : [{ titel: 'Excel', zeichen: 'export', gruppe: 'Datei', rechts: true, tun: () => excelSpeichern(tabelle.alsZeilen()) }]),
           ...(verzeichnis() ? [{ titel: 'Drucken', zeichen: 'drucken', gruppe: 'Datei', rechts: true, tun: () => drucken() }] : []),
         ]}
         menueMitteTitel={a.menueMitte ? '' : undefined}
         menueMitte={a.menueMitte ? a.menueMitte(mitteP) : <>
           <Show when={arten().length} fallback={
             <input ref={suchfeld} class="suche" type="search" placeholder={`${m.titelMehrzahl} durchsuchen`} aria-label="Suchen" value={suche()} onInput={(e) => setSuche(e.currentTarget.value)}
-              onKeyDown={(e) => { if ((e.key === 'ArrowDown' || e.key === 'Enter') && tabelle && !kacheln()) { e.preventDefault(); tabelle.fokus(); tabelle.ersteWaehlen(); } }} />}>
+              onKeyDown={(e) => { if ((e.key === 'ArrowDown' || e.key === 'Enter') && tabelle && !alsKarten()) { e.preventDefault(); tabelle.fokus(); tabelle.ersteWaehlen(); } }} />}>
             <Filtersuche ref={(el) => (suchfeld = el)} text={suche()} onText={setSuche} arten={arten()} ids={() => lebend().map((z) => z.id)} onNehmen={nimm} platzhalter={`${m.titelMehrzahl} durchsuchen und filtern`}
-              onWeiter={() => { if (tabelle && !kacheln()) { tabelle.fokus(); tabelle.ersteWaehlen(); } }} />
+              onWeiter={() => { if (tabelle && !alsKarten()) { tabelle.fokus(); tabelle.ersteWaehlen(); } }} />
           </Show>
           <span class="zaehler">{zeilen().length === lebend().length ? `${lebend().length} ${lebend().length === 1 ? m.titel : m.titelMehrzahl}` : `${zeilen().length} von ${lebend().length}`}</span>
         </>}
@@ -284,7 +291,7 @@ export function ObjektAnsicht(p: {
         baum={a.links ? a.links(mitteP) : lfs.length ? <><div class="filter-dazu"><Filtersuche text={dazuText()} onText={setDazuText} arten={arten()} ids={() => lebend().map((z) => z.id)} onNehmen={nimm} onEnthaelt={(art, t) => setBed(enthaeltDazu(bed(), art, t))} onWeiter={() => undefined} platzhalter="Filter hinzufügen: Gewerk, Projekt, Ort …" name="Filter hinzufügen" /></div><Filterkaesten bedingung={bed()} arten={arten()} onAendern={setBed} /><Show when={baumFelder.length}><Baum titel={`Gliederung ${m.titelMehrzahl}`} knoten={knoten()} gewaehlt={ast()} onWahl={setAst} symbol={a.baumSymbol} /></Show><Seitenliste art="filter" name="Filter" abschnitte={linksAbschnitte()} aktiv={linksAn} nicht={linksNicht} onWahl={linksWahl} /></>
           : baumFelder.length ? <><Filterkaesten bedingung={bed()} arten={arten()} onAendern={setBed} /><Baum titel={`Gliederung ${m.titelMehrzahl}`} knoten={knoten()} gewaehlt={ast()} onWahl={setAst} symbol={a.baumSymbol} /></>
           : bed().gruppen.length ? <Filterkaesten bedingung={bed()} arten={arten()} onAendern={setBed} /> : undefined}
-        inhalt={a.mitte ? a.mitte(mitteP) : a.leer && !lebend().length ? a.leer(fest(), () => neuStart()) : kacheln() && a.kachel ?
+        inhalt={a.mitte ? a.mitte(mitteP) : a.leer && !lebend().length ? a.leer(fest(), () => neuStart()) : alsKarten() ?
           <div class="kachel-flaeche">
             {/* wie im bisherigen Bauportal: über den Karten die Zahl und die Sortierung */}
             <div class="kachel-sortierung">
@@ -292,7 +299,7 @@ export function ObjektAnsicht(p: {
               <Auswahlliste titel="Sortieren nach" wert={sort().feld} optionen={m.felder.filter((f) => f.inListe && !f.verborgen).map((f) => ({ wert: f.name, titel: f.titel }))} onWert={(f) => setSort({ feld: f, ab: false })} />
               <button type="button" class="knopf klein still" aria-label={sort().ab ? 'absteigend – umkehren' : 'aufsteigend – umkehren'} title="Richtung umkehren" onClick={() => setSort({ ...sort(), ab: !sort().ab })}>{sort().ab ? '↓' : '↑'}</button>
             </div>
-            <Kacheln zeilen={kachelZeilen()} gewaehlt={gewaehlt()} leer={leer()} inhalt={a.kachel} breite={a.kachelBreite} onWahl={setGewaehlt} onOeffnen={() => rahmen.detailsZeigen()}
+            <Kacheln zeilen={kachelZeilen()} gewaehlt={gewaehlt()} leer={leer()} inhalt={kachelInhalt()!} breite={a.kachelBreite} onWahl={setGewaehlt} onOeffnen={() => rahmen.detailsZeigen()}
               auswahl={auswahl} auswahlMenue={auswahl ? (e) => auswahlMenue(auswahl, auswahlBefehle(), e) : undefined} name={(z) => objektname(m, z.werte)} />
           </div> :
           <div class="tabelle-mit-reitern">

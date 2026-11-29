@@ -387,10 +387,6 @@ main { flex: 1; min-height: 0; display: flex; }
 .band-eigen { align-self: center; padding: 0 2px; }
 .nur-schmal-flex { display: none !important; }
 /* Die Reiter machen die Seite nie breiter als den Bildschirm: Reicht der Platz nicht, lässt sich die Reihe schieben. */
-.menue-reiter { display: flex; gap: 2px; align-self: stretch; margin: -6px 8px -6px 0; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.menue-reiter::-webkit-scrollbar { display: none; }
-.menue-reiter button { flex: none; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; background: transparent; cursor: pointer; white-space: nowrap; }
-.menue-reiter button.aktiv { border-bottom-color: var(--akzent); color: var(--akzent); font-weight: 600; }
 .menue-mitte { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
 .plaetze { flex: 1; min-height: 0; display: flex; gap: 0; padding: 6px 12px 12px; }   /* oben schmal: Menüleiste und Inhalt rücken zusammen */
 
@@ -447,7 +443,7 @@ main { flex: 1; min-height: 0; display: flex; }
   .plaetze { padding: 0; gap: 0; } .platz-links, .platz-mitte { border-radius: 0; border-left: 0; border-right: 0; }
   .platz-links { display: none; } .plaetze.baum-offen .platz-links { display: flex; flex: 1; width: auto; } .plaetze.baum-offen .platz-mitte { display: none; }
   .plaetze.mit-details .platz-mitte, .plaetze.mit-details .platz-links { display: none; } .platz-rechts { flex: 1; }
-  .menueleiste { flex-wrap: wrap; margin: 0; border-radius: 0; border-width: 0 0 1px; min-height: 0; } .menue-reiter { margin: 0; align-self: auto; min-height: 36px; order: 9; flex: 1 1 100%; }   /* Handy: Reiter als eigene Zeile unter den Knöpfen */
+  .menueleiste { margin: 0; border-radius: 0; border-width: 0 0 1px; min-height: 0; }
   .nur-schmal-flex { display: flex !important; } .band-titel, .band-knopf .band-text { display: none; } .band-knopf { min-width: 38px; min-height: 38px; } .band-gruppe { border-right: 0; padding: 0 2px; } .band-mitte { flex: none; min-width: 0; }
 }
 .menue-verlauf { display: flex; gap: 2px; padding-right: 8px; margin-right: 4px; border-right: 1px solid var(--rand); }
@@ -1884,8 +1880,10 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
   #app { min-height: 100dvh; }
   .kopf { position: sticky; top: 0; z-index: 60; }
   .handyleiste { position: sticky; bottom: 0; z-index: 60; }
-  main { flex: 1 0 auto; display: block; min-height: 0; }
-  .ansicht, .rahmen, .plaetze, .platz-mitte, .platz-links, .kachel-flaeche { flex: none; min-height: auto; height: auto; overflow: visible; }
+  /* … und reicht mindestens bis zur Leiste unten, über die ganze Breite: die Plätze stehen untereinander und wachsen mit (nie kleiner als ihr Inhalt) */
+  main { flex: 1 0 auto; display: flex; flex-direction: column; min-height: 0; }
+  .ansicht, .rahmen, .plaetze, .platz-mitte, .platz-links, .platz-rechts, .kachel-flaeche { flex: 1 0 auto; min-height: auto; height: auto; overflow: visible; }
+  .plaetze { flex-direction: column; }
   /* seitlich abschneiden, ohne einen eigenen Rollkasten zu machen – sonst zoomt das Handy die Seite heraus, wenn etwas breiter ist */
   #app, .portal, .ansicht, .rahmen, .plaetze, .platz-mitte { overflow-x: clip; max-width: 100vw; }
   .kachelliste, .kachel-flaeche > .kachelliste { height: auto; overflow: visible; }
@@ -2022,3 +2020,18 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .handy-liste { list-style: none; margin: 6px 0 10px; padding: 0; display: grid; gap: 4px; } .handy-liste li { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .handy-liste li.aus b { text-decoration: line-through; color: var(--text-still); }
 
+
+/* Menüleiste am Handy: eine Zeile – Ansicht ▾ links, rechts Zurück, wenige Knöpfe, Lupe, ⋯ (Baustein Menüleiste) */
+.menueleiste.menueleiste-handy { flex-wrap: nowrap; align-items: center; gap: 2px; padding: 4px 6px; }
+.menueleiste-handy .band-knopf { flex: none; min-width: 40px; min-height: 40px; } .menueleiste-handy .band-knopf .band-text { display: none; }
+.mh-ansicht { display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 60%; min-height: 40px; padding: 0 8px; border: 0; border-radius: calc(8px * var(--rund)); background: transparent; color: var(--text); font: inherit; font-weight: 600; font-size: 16px; cursor: pointer; }
+.mh-ansicht span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mh-luecke { flex: 1; }
+.mh-mitte { flex: 0 1 auto; min-width: 0; overflow: hidden; } .mh-mitte .zaehler { display: none; }
+.mh-mitte.mh-versteckt { display: none; }
+.mh-mehr { font-size: 20px; font-weight: 700; color: var(--text-still); }
+.menueleiste-handy.suche-auf > :not(.mh-mitte) { display: none; }
+.menueleiste-handy.suche-auf .mh-mitte { flex: 1; } .menueleiste-handy.suche-auf .mh-mitte .suche, .menueleiste-handy.suche-auf .mh-mitte .filtersuche { width: 100%; }
+/* Standardkarte (Baustein Kacheln): Name, darunter die ersten Spalten mit kleiner Überschrift */
+.standardkarte { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.standardkarte span { display: flex; gap: 8px; font-size: 14px; } .standardkarte small { flex: none; width: 34%; color: var(--text-still); font-size: 12px; padding-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

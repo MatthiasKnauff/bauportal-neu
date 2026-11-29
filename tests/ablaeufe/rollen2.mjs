@@ -10,11 +10,11 @@ await m.evaluate(() => scrollTo(0, 3000)); await m.waitForTimeout(300);
 const kopf = await m.locator('.kopf').boundingBox(), leiste = await m.locator('.handyleiste').boundingBox();
 ok(kopf.y === 0 && Math.round(leiste.y + leiste.height) === 760, `Kopf oben und Leiste unten bleiben stehen (Kopf ${kopf.y}, Leiste bis ${leiste.y + leiste.height})`);
 await m.screenshot({ path: '/tmp/pruef/rollen-adressen-mitte.png' });
-// als Tabelle: Seite rollt, die letzten Zeilen werden gezeichnet
-await m.getByRole('button', { name: /Tabelle/ }).first().click(); await m.waitForTimeout(500);
+// am Handy gibt es keine Tabelle (29.11.2026) – die Karten reichen bis ganz unten
+ok(await m.getByRole('button', { name: /Tabelle/ }).count() === 0, 'am Handy kein Umschalter zur Tabelle');
 await m.evaluate(() => scrollTo(0, document.scrollingElement.scrollHeight)); await m.waitForTimeout(400);
-ok(await m.locator('td', { hasText: 'Testfirma 59' }).count() >= 1 || await m.locator('tr', { hasText: 'Testfirma 59' }).count() >= 1, 'Tabelle am Handy: ganz unten stehen die letzten Zeilen');
-ok(await m.evaluate(() => document.scrollingElement.scrollHeight > innerHeight + 100), 'Seite rollt auch als Tabelle');
+ok(await m.locator('.kachelliste-eintrag', { hasText: 'Testfirma 59' }).isVisible(), 'Karten am Handy: ganz unten steht der letzte Eintrag');
+ok(await m.evaluate(() => document.scrollingElement.scrollHeight > innerHeight + 100), 'die Seite rollt');
 await m.screenshot({ path: '/tmp/pruef/rollen-tabelle.png' });
 ok(await m.evaluate(() => innerWidth) === 390, 'Seite nicht herausgezoomt (so breit wie das Handy)');
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));

@@ -562,16 +562,16 @@ export function Berichtsseite(p: Mitte) {
   // Menüleiste wie im bisherigen Bauportal: NEU Eintrag, Foto, Mangel, Diktieren · BERICHT Schritt für Schritt, Löschen · AUSGABE PDF
   createEffect(() => {
     const b = bericht();
-    p.setKnoepfe([{ titel: 'Standort', zeichen: 'standort', gruppe: 'Finden', tun: () => void projektNachStandort() }, ...(b ? [
+    p.setKnoepfe([{ titel: 'Standort', zeichen: 'standort', gruppe: 'Finden', amHandy: true, tun: () => void projektNachStandort() }, ...(b ? [
       // am Handy das ＋ unten: Blatt mit den Abschnitten (Foto, Notiz, Mangel …)
       ...(darf('bericht_eintrag', 'schreiben') ? [{ titel: 'Foto, Notiz, Mangel … hinzufügen', zeichen: 'neu', gruppe: 'Neu', nurHandy: true, handyPlus: true, tun: () => heuteHolen(() => setHinzu(true)) }] : []),
       ...(darf('bericht_eintrag', 'schreiben') ? [{ titel: 'Eintrag', zeichen: 'notiz', gruppe: 'Neu', tun: () => heuteHolen(() => neuIn.get('notiz')?.()) }] : []),
       ...(darf('foto', 'schreiben') ? [{ titel: 'Foto', zeichen: 'foto', gruppe: 'Neu', tun: () => heuteHolen(() => neuIn.get('fotos')?.()) }] : []),
       ...(darf('bericht_eintrag', 'schreiben') ? [{ titel: 'Mangel', zeichen: 'mangel', gruppe: 'Neu', tun: () => heuteHolen(() => neuIn.get('mangel')?.()) },
         { titel: 'Diktieren', zeichen: 'diktieren', gruppe: 'Neu', tun: () => heuteHolen(() => werkzeuge.diktat?.()) },
-        { titel: 'Schritt für Schritt', zeichen: 'schrittweise', gruppe: 'Bericht', tun: () => heuteHolen(() => werkzeuge.schritte?.()) }] : []),
+        { titel: 'Schritt für Schritt', zeichen: 'schrittweise', gruppe: 'Bericht', amHandy: true, tun: () => heuteHolen(() => werkzeuge.schritte?.()) }] : []),
       ...(darf('tagesbericht', 'loeschen') ? [{ titel: 'Löschen', zeichen: 'loeschen', rot: true, gruppe: 'Bericht', tun: () => loesche(modell('tagesbericht'), b) }] : []),
-      ...ausdrucke('tagesbericht').map((a) => ({ titel: 'PDF', zeichen: 'pdf', gruppe: 'Ausgabe', rechts: true, tun: () => druckOeffnen(a.id, b.id) })),
+      ...ausdrucke('tagesbericht').map((a) => ({ titel: 'PDF', zeichen: 'pdf', gruppe: 'Ausgabe', rechts: true, amHandy: true, tun: () => druckOeffnen(a.id, b.id) })),
       // wie bisher „Teilen → Senden“: der Bericht als PDF per Mail an Beteiligte
       ...ausdrucke('tagesbericht').slice(0, 1).map((a) => ({ titel: 'Senden', zeichen: 'senden', gruppe: 'Teilen', rechts: true, tun: () => perMailSenden(a.id, b.id) })),
     ] : [])]);

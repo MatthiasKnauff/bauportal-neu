@@ -24,3 +24,14 @@ export function Kacheln(p: { zeilen: Zeile[]; gewaehlt: string | null; leer: str
     </div>
   );
 }
+
+/** Standardkarte: für Einträge ohne eigene Kachel des Moduls (am Handy, wo es keine Tabelle gibt) – Name fett, darunter
+ *  die ersten Spalten der Tabelle mit kleiner Überschrift. Was drinsteht, kommt aus dem Beipackzettel (Spalten in der Liste). */
+export function Standardkarte(p: { titel: string; zeilen: { titel: string; text: string }[] }) {
+  return (
+    <div class="standardkarte">
+      <strong>{p.titel}</strong>
+      <For each={p.zeilen}>{(x) => <span><small>{x.titel}</small>{x.text}</span>}</For>
+    </div>
+  );
+}
