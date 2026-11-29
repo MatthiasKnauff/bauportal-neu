@@ -57,6 +57,7 @@ export function Detailkarte(p: {
   heftzwecke?: JSX.Element;   // Heftzwecke der Seitenleiste (vom Rahmen) – mit ihr auch „In eigenem Fenster“
   zusatz?: (z: Zeile) => JSX.Element;
   reiter?: (z: Zeile) => { titel: string; inhalt: () => JSX.Element }[];   // weitere Reiter neben den Angaben (z. B. Projekte eines Kontakts)
+  reiterGewaehlt?: string | null; onReiterGewaehlt?: (titel: string | null) => void;   // von außen: welcher Reiter gilt (Titel; null = die Angaben)
   symbole?: Partial<Record<'schliessen' | 'zuklappen' | 'fenster', string>>;
   verborgen?: string[];                    // Felder, die der Zusammenhang schon festlegt (Projekt, Version)
   oben?: (z: Zeile) => JSX.Element;        // über den Angaben (z. B. Anrufen, E-Mail, Route beim Kontakt)
@@ -131,7 +132,9 @@ export function Detailkarte(p: {
           <span>{b().nr} von {b().anzahl}</span>
           <button class="knopf klein still" aria-label="Nächster Eintrag" disabled={b().nr >= b().anzahl} onClick={() => b().onSchritt(1)}>›</button>
         </div>); }}</Show>}
-      reiter={reiterListe().length ? [{ titel: p.modell.titel, inhalt: angaben }, ...reiterListe()] : undefined} reiterWahl={reiter()} onReiterWahl={setReiter}>
+      reiter={reiterListe().length ? [{ titel: p.modell.titel, inhalt: angaben }, ...reiterListe()] : undefined}
+      reiterWahl={p.onReiterGewaehlt ? 1 + reiterListe().findIndex((r) => r.titel === p.reiterGewaehlt) : reiter()}
+      onReiterWahl={(i) => (p.onReiterGewaehlt ? p.onReiterGewaehlt(i ? reiterListe()[i - 1]?.titel ?? null : null) : setReiter(i))}>
       {angaben()}
     </Kartenrahmen>
   );

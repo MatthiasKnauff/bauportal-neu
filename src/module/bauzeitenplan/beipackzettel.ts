@@ -110,6 +110,15 @@ export const leistungsvorlage: ObjektModell = {
   ],
 };
 /** Regeln des Assistenten: Abschnitte, Gebäudetypen, Bauweisen, Gebäudearten und Maßnahmen – Daten, kein Programm. */
+// Eigene Vorlagen des Planungsassistenten (wie bisher „Vorlage speichern … / Vorlage laden ▾“): Bauweise, Auswahl, Dauern und Faktor –
+// für alle Projekte des Büros; Größe und Baubeginn bleiben beim Laden die des Projekts.
+export const planvorlage: ObjektModell = {
+  name: 'planvorlage', titel: 'Vorlage des Planungsassistenten', titelMehrzahl: 'Vorlagen des Planungsassistenten', anzeigeFeld: 'name', rechte,
+  felder: [
+    { name: 'name', titel: 'Name der Vorlage', art: 'text', pflicht: true, inListe: true, breite: 320, gruppe: 'Vorlage' },
+    { name: 'daten', titel: 'Angaben', art: 'langtext', verborgen: true },
+  ],
+};
 export const planregel: ObjektModell = {
   name: 'planregel', titel: 'Regel des Planungsassistenten', titelMehrzahl: 'Regeln des Planungsassistenten', anzeigeFeld: 'name', rechte: katalogRechte,
   felder: [
@@ -147,7 +156,7 @@ export const bauzeitenplan: Beipackzettel = {
   version: '0.2.0',
   beschreibung: 'Balkenplan eines Projekts: Leistungen mit Dauer in Arbeitstagen, Verknüpfungen, Gruppen, Unterbrechungen, Arbeitskalender mit Feiertagen, kritischer Weg – in benannten Versionen.',
   braucht: ['projekte', 'kataloge', 'adressen'],
-  objekte: [zeitplan, freierTag, vorgang, verknuepfung, soll, leistungsvorlage, planregel],
+  objekte: [zeitplan, freierTag, vorgang, verknuepfung, soll, leistungsvorlage, planregel, planvorlage],
   ansichten: [
     { id: 'plan', titel: 'Balkenplan', abschnitt: 'Terminplan', zeichen: 'plan', objekt: 'vorgang', brauchtProjekt: true, hilfe: `Links die Leistungen, rechts die Balken. Anfang und Ende rechnet das Bauportal aus Projektanfang, Arbeitswoche, Feiertagen und den Vorgängern.
 

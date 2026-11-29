@@ -580,19 +580,45 @@ td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb,
 @media (max-width: 760px) { .plandruck { flex-direction: column; } .plandruck-optionen { width: auto; } }
 .planliste { list-style: none; margin: 8px 0 0; padding: 0; max-height: 340px; overflow: auto; border-top: 1px solid var(--rand); }
 .planliste li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--rand); font-size: 14px; }
-.planassistent { display: flex; gap: 16px; height: 100%; min-height: 0; width: 100%; }
-.pa-angaben { width: 300px; flex: none; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
-.pa-angaben fieldset { border: 1px solid var(--rand); border-radius: calc(8px * var(--rund)); padding: 6px 10px 10px; display: flex; flex-direction: column; gap: 5px; }
-.pa-angaben legend { font-weight: 600; font-size: 13px; }
-.pa-leistungen { flex: 1; min-width: 0; overflow: auto; }
-.pa-leistungen h3 { margin: 14px 0 4px; font-size: 14px; }
-.pa-weitere { display: inline-flex; margin-left: 12px; }
-.pa-liste { list-style: none; margin: 0; padding: 0; }
-.pa-liste li { display: grid; grid-template-columns: minmax(0, 1fr) 180px 100px; align-items: center; gap: 8px; padding: 3px 0; border-bottom: 1px solid var(--rand); }
-.pa-liste li.aus { opacity: .6; }
-.pa-dauer { width: 56px; min-height: 26px; border: 1px solid var(--rand-stark); border-radius: calc(6px * var(--rund)); padding: 0 4px; text-align: right; }
-@media (max-width: 760px) { .planassistent { flex-direction: column; } .pa-angaben { width: auto; } .pa-liste li { grid-template-columns: 1fr 70px; } .pa-liste li > .klein-text { display: none; } }
-.pa-dauerzelle { white-space: nowrap; font-size: 13px; color: var(--text-still); }
+/* Planungsassistent (Reiter „Planung“ rechts, wie im bisherigen Bauportal) */
+.pa { display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+.pa h3 { margin: 2px 0 0; font-size: 16px; }
+.pa .pa-n { font-size: 12px; color: var(--text-still); }
+.pa .pa-h { margin: 0; font-size: 13px; color: var(--text-still); line-height: 1.4; }
+.pa .pa-h b { color: var(--text); }
+.pa .pa-um { align-self: flex-start; }
+.pa-dots { display: flex; gap: 5px; flex-wrap: wrap; }
+.pa-dots button { width: 22px; height: 8px; padding: 0; border: 0; border-radius: calc(4px * var(--rund)); background: var(--rand); cursor: pointer; }
+.pa-dots button.ok { background: var(--gut); }
+.pa-dots button.cur { background: var(--akzent); }
+.pa-inhalt { display: flex; flex-direction: column; gap: 8px; }
+.pa-nav { display: flex; gap: 8px; align-items: center; }
+.pa-nav > span { flex: 1; }
+.pa-fl { font-size: 12px; color: var(--text-still); border-top: 1px solid var(--rand); padding-top: 8px; }
+.pa-sec { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--rand); padding-top: 10px; }
+.pa-sec h4 { margin: 0; font-size: 15px; }
+.pa-lk { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 13px; }
+.pa-lk input { width: 56px; text-align: right; }
+.pa-q { position: sticky; top: 0; z-index: 2; width: 100%; box-sizing: border-box; }
+.pa-ph { border: 1px solid var(--rand); border-radius: calc(8px * var(--rund)); padding: 4px 10px; }
+.pa-ph summary { display: flex; gap: 8px; align-items: center; cursor: pointer; min-height: 30px; }
+.pa-ph summary b { flex: 1; font-size: 13px; }
+.pa-z { display: inline-block; min-width: 1.4em; text-align: center; border-radius: 1em; padding: 0 .5em; font-size: 12px; background: var(--still-hell); }
+.pa-l { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 3px 0; font-size: 13px; cursor: pointer; }
+.pa-l.aus { opacity: .65; }
+.pa-l.ziel { box-shadow: 0 -2px 0 var(--akzent); }
+.pa-grip { cursor: grab; color: var(--text-still); user-select: none; }
+.pa-l i { font-style: normal; font-size: 12px; color: var(--text-still); white-space: nowrap; }
+.pa-dz { white-space: nowrap; font-size: 12px; color: var(--text-still); }
+.pa-d { width: 52px; min-height: 24px; text-align: right; border: 1px solid var(--rand-stark); border-radius: calc(6px * var(--rund)); padding: 0 4px; }
+.pa-d.mod { background: #fff4c2; }
+.pa-eg { display: flex; flex-direction: column; gap: 4px; border-top: 1px dashed var(--rand); padding-top: 8px; font-size: 13px; }
+.pa-ez { display: flex; gap: 8px; align-items: baseline; } .pa-ez span { flex: 1; }
+.pa-ei { display: flex; gap: 6px; flex-wrap: wrap; } .pa-ei input { flex: 1 1 10rem; min-width: 0; } .pa-ei input.k { flex: 0 0 4.5rem; }
+.pa-eig { font-size: 11px; border: 1px solid var(--rand); border-radius: 1em; padding: 0 .4em; margin-left: 4px; }
+.pa-t { border-collapse: collapse; font-size: 13px; } .pa-t th { text-align: left; font-weight: 600; font-size: 12px; color: var(--text-still); padding: 2px 8px 2px 0; }
+.pa-t td { padding: 2px 8px 2px 0; } .pa-t input { width: 90px; }
+.pa-vs { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--rand); } .pa-vs span { flex: 1; }
 .bzp-woche.frei { fill: var(--gefahr); }
 .bzp-pct { font-size: 9px; fill: rgba(0,0,0,.65); pointer-events: none; }
 .bzp-status { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 5px 12px; border-top: 1px solid var(--rand); font-size: 12px; color: var(--text-still); background: var(--still-hell); }
@@ -1931,7 +1957,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .netz-liste button { display: grid; gap: 2px; width: 100%; text-align: left; padding: 6px 8px; border-radius: calc(6px * var(--rund)); }
 .netz-liste button:hover { background: var(--still-hell); }
 /* Feld-Stellschraube „kacheln“ (wie bisher die Gebäudeart im Assistenten): Wahl als Kacheln mit Zeichen und Beschreibung */
-.auswahl-kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; }
+.auswahl-kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 6px; }   /* wie bisher (10,5 rem): rechts in der Seite zwei nebeneinander */
 .auswahl-kacheln button { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: center; text-align: left; padding: 8px 10px; border: 1px solid var(--rand); border-radius: calc(10px * var(--rund)); background: var(--flaeche); color: var(--text); cursor: pointer; font: inherit; }
 .auswahl-kacheln button:hover:not(:disabled) { border-color: var(--akzent); }
 .auswahl-kacheln button.aktiv { border-color: var(--akzent); background: var(--akzent-hell); box-shadow: inset 0 0 0 1px var(--akzent); }

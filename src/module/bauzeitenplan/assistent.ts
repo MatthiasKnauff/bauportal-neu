@@ -27,6 +27,9 @@ export interface Angaben {
   mengen?: Partial<Mengen>;                // aus dem Gebäudemodell, wenn bekannt (sonst aus Fläche und Geschossen überschlagen)
   auswahl?: string[];                      // von Hand gewählte Leistungen (sonst die Empfehlung)
   dauern?: Record<string, number>;         // von Hand gesetzte Dauern
+  reihenfolge?: string[];                  // von Hand gezogene Reihenfolge der Leistungen (wie bisher ⠿ ziehen)
+  eigene?: Eigene[];                       // eigene Leistungen je Abschnitt (wie bisher „＋ Leistung“ im Abschnitt)
+  faktor?: number;                         // Bauzeit-Faktor für alle Überschläge (z. B. 1,2 = 20 % länger); von Hand gesetzte Dauern bleiben
 }
 
 const sp = (x: unknown) => String(x ?? '').split(/\s+/).filter(Boolean);
@@ -115,8 +118,22 @@ export function bauart(k: Katalog, a: Pick<Angaben, 'geb' | 'mass' | 'ber' | 'de
   };
 }
 
+export interface Eigene { id: string; n: string; ph: string; d: number; gw: string }
+/** Eigene Leistungen in den Katalog dieses Plans: feste Dauer, hinter der letzten Leistung ihres Abschnitts (nicht gewählte werden überbrückt). */
+function mitEigenen(k: Katalog, eigene: Eigene[] | undefined): Katalog {
+  if (!eigene?.length) return k;
+  const leistungen = new Map(k.leistungen);
+  for (const e of eigene) {
+    const vor = [...leistungen.values()].filter((l) => l.ph === e.ph && !l.id.startsWith('eigen:')).sort((x, y) => y.reihe - x.reihe)[0];
+    leistungen.set(e.id, { id: e.id, n: e.n, ph: e.ph, gw: e.gw, din: '', sc: 'bau', d: Math.max(1, Math.round(e.d)), fix: true, ms: false, bz: '', lw: null, kmax: null, w: false,
+      a: vor ? [{ id: vor.id, art: 'ea', abstand: 0 }] : [{ id: 'start', art: 'ea', abstand: 0 }], nb: false, req: '', info: 'eigene Leistung', reihe: (vor?.reihe ?? 0) + 0.5 });
+  }
+  return { ...k, leistungen };
+}
+
 /** Der Assistent für eine Bauart: Fragen zur Bauweise, Auswahl, Dauern, Plan. */
-export function assistent(k: Katalog, a: Angaben) {
+export function assistent(k0: Katalog, a: Angaben) {
+  const k = mitEigenen(k0, a.eigene);
   const p = bauart(k, a);
   if (!p) return null;
   const like = (types: string[]) => (p.like ?? []).some((t) => types.includes(t));
@@ -179,7 +196,12 @@ export function assistent(k: Katalog, a: Angaben) {
   const flaeche = a.flaeche || p.area || k.ref.bau, einheiten = Math.max(1, Math.round(a.einheiten || p.units || 1)), geschosse = Math.max(1, Math.round(a.geschosse || p.floors || 1)), dg = a.dg || p.dg || 'kalt';
   const mengen: Mengen = { ...geo(flaeche, geschosse, dg), ...Object.fromEntries(Object.entries(a.mengen ?? {}).filter(([, v]) => Number(v) > 0)) } as Mengen;
   const erwFlaeche = p.erw === 'aufstock' ? Math.round(flaeche / geschosse) : p.erw === 'anbau' ? Math.round(flaeche * 0.3) : p.erw === 'beides' ? Math.round(flaeche * 0.3 + flaeche / geschosse) : 0;
+  // Bauzeit-Faktor (wie bisher): auf jeden Überschlag, nicht auf Meilensteine und von Hand gesetzte Dauern (auch die eigener Leistungen)
   function rechenweg(l: KLeistung): { d: number; weg: string } {
+    const r = ueberschlag(l), f = a.faktor && a.faktor > 0 ? a.faktor : 1;
+    return f === 1 || l.ms || l.id.startsWith('eigen:') ? r : { d: Math.max(1, Math.round(r.d * f)), weg: `${r.weg} × ${String(f).replace('.', ',')} Bauzeit-Faktor` };
+  }
+  function ueberschlag(l: KLeistung): { d: number; weg: string } {
     if (l.ms) return { d: 0, weg: 'Meilenstein' };
     if (l.fix || p!.noScale) return { d: Math.max(1, Math.round(l.d)), weg: 'feste Dauer' };
     const base = k.leistungen.get(l.id);
@@ -198,7 +220,8 @@ export function assistent(k: Katalog, a: Angaben) {
   const dauer = (id: string) => { const l = leistung(id); if (!l) return 1; if (l.ms) return 0; const h = a.dauern?.[id]; return h != null && h >= 0 ? Math.round(h) : rechenweg(l).d; };
 
   const auswahl = () => new Set((a.auswahl ?? empfehlung()).filter((x) => k.leistungen.has(x)));
-  const reihe = (id: string) => k.leistungen.get(id)?.reihe ?? 9999;
+  const stelle = new Map((a.reihenfolge ?? []).map((id, i) => [id, i]));
+  const reihe = (id: string) => stelle.has(id) ? stelle.get(id)! : 100000 + (k.leistungen.get(id)?.reihe ?? 9999);
   const namen = Array.from({ length: einheiten }, (_, i) => {
     const og = i ? `${i}.OG` : 'EG';
     switch (p.naming) { case 'whg': return `Wohnung ${i + 1}`; case 'gesch': return `Wohnung ${og}`; case 'ge': return og; default: return `Einheit ${i + 1}`; }
@@ -300,7 +323,7 @@ export function assistent(k: Katalog, a: Angaben) {
   }
 
   const fragen = k.bauweisen.filter((g) => lebt(g) && !p.fest?.[g.k]).map((g) => ({ k: g.k, ph: g.ph, n: g.n, wert: wahl(g.k), optionen: optionen(g).map((o) => ({ k: o.k, n: o.n })) })).filter((g) => g.optionen.length > 1);
-  return { bauart: p, fragen, empfehlung, angebot: () => (p.opt === '*' ? [...k.leistungen.keys()] : p.opt), auswahl, leistung, dauer, rechenweg, plan, einheiten, namen, flaeche, geschosse, mengen };
+  return { bauart: p, reihe, fragen, empfehlung, angebot: () => (p.opt === '*' ? [...k.leistungen.keys()] : [...p.opt, ...(a.eigene ?? []).map((e) => e.id)]), auswahl, leistung, dauer, rechenweg, plan, einheiten, namen, flaeche, geschosse, mengen };
 }
 
 /** Gebäudemodell → Angaben des Assistenten (Gebäudeart, Maßnahmen, Bereiche, Bauweise, Größe, Mengen aus den Bauteilen). */

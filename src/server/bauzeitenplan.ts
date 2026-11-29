@@ -43,6 +43,9 @@ export const plandaten = (l: Awaited<ReturnType<typeof planLaden>>): Plandaten =
 const optionen = (o: unknown): Druckoptionen => ({ ...STANDARD, ...((o && typeof o === 'object' ? o : {}) as Partial<Druckoptionen>) });
 const dateiname = (l: Awaited<ReturnType<typeof planLaden>>) => `Bauzeitenplan ${l.projektName} ${l.versionName} ${new Date().toLocaleDateString('sv')}.pdf`.replace(/[\\/:*?"<>|]+/g, '-');
 
+/** Notizen je Abschnitt des Planungsassistenten bleiben beim Übernehmen erhalten (sie stehen nur am Kalender, nicht in den Angaben). */
+function alteNotizen(json: unknown): unknown { try { return (JSON.parse(String(json || '{}')) as { notizen?: unknown }).notizen; } catch { return undefined; } }
+
 export function bauzeitenplanRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; umgebung: string; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
   app.post('/api/bauzeitenplan/pdf', { preHandler: e.nurAngemeldet }, async (req, reply) => {
     const b = (req.body ?? {}) as { version?: string; optionen?: unknown };
@@ -140,7 +143,7 @@ export function assistentRouten(app: FastifyInstance, e: { db: Db; register: Mod
       };
       const r = await planUebernehmen(c, e.register, { projekt: v.projekt, version: b.version! }, alt, 'assistent:');
       // die Angaben bleiben am Kalender der Version – der Assistent öffnet beim nächsten Mal mit ihnen
-      const merk = JSON.stringify({ geb: a.geb, mass: a.mass, ber: a.ber, denkmal: a.denkmal, flaeche: a.flaeche, einheiten: a.einheiten, geschosse: a.geschosse, dg: a.dg, takt: a.takt, wahl: a.wahl, auswahl: a.auswahl, dauern: a.dauern });
+      const merk = JSON.stringify({ geb: a.geb, mass: a.mass, ber: a.ber, denkmal: a.denkmal, flaeche: a.flaeche, einheiten: a.einheiten, geschosse: a.geschosse, dg: a.dg, takt: a.takt, wahl: a.wahl, auswahl: a.auswahl, dauern: a.dauern, faktor: a.faktor, eigene: a.eigene, reihenfolge: a.reihenfolge, notizen: alteNotizen(zp?.assistent) });
       const zpBefehl = r.liste.find((x) => x.objekt === 'zeitplan');
       if (zpBefehl?.werte) zpBefehl.werte.assistent = merk;
       else if (zp && zp.assistent !== merk) r.liste.unshift({ id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'zeitplan', art: 'aendern', objektId: zp.id, werte: { assistent: merk } });
@@ -165,5 +168,9 @@ function angabenPruefen(x: Angaben): Angaben {
     flaeche: zahl(x.flaeche), einheiten: Math.min(200, zahl(x.einheiten)), geschosse: Math.min(60, zahl(x.geschosse)), dg: String(x.dg ?? '').slice(0, 10), takt: x.takt === 'parallel' ? 'parallel' : 'versetzt',
     wahl: obj(x.wahl, (w) => String(w).slice(0, 20)), mengen: obj(x.mengen, zahl) as Angaben['mengen'],
     ...(Array.isArray(x.auswahl) ? { auswahl: liste(x.auswahl) } : {}), ...(x.dauern ? { dauern: obj(x.dauern, zahl) } : {}),
+    ...(Array.isArray(x.reihenfolge) ? { reihenfolge: liste(x.reihenfolge) } : {}),
+    ...(zahl(x.faktor) > 0 ? { faktor: Math.min(5, Math.max(0.2, zahl(x.faktor))) } : {}),
+    ...(Array.isArray(x.eigene) ? { eigene: x.eigene.slice(0, 100).filter((e) => e && typeof e === 'object' && typeof e.id === 'string' && e.id.startsWith('eigen:') && typeof e.n === 'string' && e.n.trim())
+      .map((e) => ({ id: e.id.slice(0, 60), n: e.n.trim().slice(0, 120), ph: String(e.ph ?? '').slice(0, 60), d: Math.min(999, Math.max(1, Math.round(zahl(e.d)) || 1)), gw: String(e.gw ?? '').slice(0, 60) })) } : {}),
   };
 }

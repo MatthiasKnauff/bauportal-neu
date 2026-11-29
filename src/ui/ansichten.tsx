@@ -38,6 +38,7 @@ import { AlleDateien, DateienAnsicht, OrdnerFenster } from './dateien';
 import { BauzeitenplanHandy } from './planhandy';
 import { assistentStarten, ifcEinlesen } from './uebernahme';
 import { druckOeffnen, layoutOeffnen } from './druck';
+import { Planung, planungsReiter, setPlanungsReiter } from './planung';
 import { LayoutBearbeiten } from './layouteditor';
 import { handy } from './unterbau/geraet';
 import { ansehen } from './baukasten/ansehen';
@@ -575,6 +576,9 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
     ...(darf('leistungsvorlage', 'schreiben') ? [{ titel: 'Import', zeichen: 'datei_hoch', gruppe: 'Datei', rechts: true, tun: () => tabelleEinlesen({ modell: modell('leistungsvorlage'),
       felder: modell('leistungsvorlage').felder.filter((f) => !f.verborgen && f.name !== 'kennung'), fest: { kennung: '' }, vorschau: ['name', 'abschnitt', 'gewerk', 'dauer'] }) }] : []),
   ] },
+  // wie bisher: rechts neben „Details“ der Reiter „Planung“ mit dem Planungsassistenten
+  'bauzeitenplan.plan': { detailsReiter: (m) => ({ reiter: [{ titel: 'Planung', inhalt: () => <Planung projekt={String(m.fest().projekt ?? '')} version={String(m.fest().version ?? '')} /> }], wahl: planungsReiter, onWahl: setPlanungsReiter }),
+    detailsHinweis: 'Im Plan eine Leistung anklicken – hier stehen dann Bezeichnung, Gewerk, Firma, Termine, Fortschritt und Abhängigkeiten, direkt änderbar.' },
   'bauzeitenplan.ablauf': { mitte: (m) => <PlanAblauf {...m} />, ohneNeu: true, detailsHinweis: 'Eine Kiste anklicken – hier steht dann ihre erste Leistung.' },
   'bauzeitenplan.beteiligte': { mitte: (m) => <GewerkeFirmen {...m} />, neuTitel: 'Gewerk', detailsHinweis: 'Eine Zeile mit Firma anklicken – hier steht dann der Eintrag der Projektbeteiligten. Firma, Vergabe und Notiz direkt in der Tabelle.' },
   'ava.lv': { mitte: (m) => <LvBearbeiten {...m} />, neuTitel: 'LV',

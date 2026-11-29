@@ -33,7 +33,7 @@ import type { Mitte } from './baukasten/anpassung';
 import { hinweis } from './unterbau/meldungen';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { PlanDrucken } from './plandruck';
-import { PlanAssistent } from './planassistent';
+import { setPlanungsReiter } from './planung';
 import { holen, merken } from './unterbau/speicher';
 import { herunterladen } from './baukasten/herunterladen';
 import { csvAus, mspdiAus, planJsonAus } from '../module/bauzeitenplan/austausch';
@@ -103,7 +103,6 @@ export function Balkenplan(p: Mitte) {
   const [darstellung, setDarstellung] = createSignal(false);
   const [satz, setSatz] = createSignal(false);
   const [drucken, setDrucken] = createSignal(false);
-  const [assi, setAssi] = createSignal(false);
   // Export als Datei (im Browser erzeugt) und Plan aus einer Datei einlesen (Vorschau wie jede Übernahme)
   const titel = () => { const pr = sicht.projekt?.[z().projekt]?.werte; return `Bauzeitenplan ${[pr?.nummer, pr?.name].filter(Boolean).join(' ')} ${sicht.version?.[z().version]?.werte.name ?? ''}`.trim(); };
   const speichern = (inhalt: string, endung: string, typ: string) => herunterladen(inhalt, `${titel()} ${new Date().toLocaleDateString('sv')}.${endung}`, typ);
@@ -140,7 +139,7 @@ export function Balkenplan(p: Mitte) {
       { titel: 'Unterbrechen', zeichen: 'unterbrechen', gruppe: 'Planen', an: teilen(), gesperrt: !vorgaenge().length, tun: () => setTeilen(!teilen()) },
       { titel: 'Aufräumen', zeichen: 'aufraeumen', gruppe: 'Planen', gesperrt: !links().length, tun: aufraeumen },
       { titel: 'In einem Satz', zeichen: 'satz', gruppe: 'Planen', gesperrt: !vorgaenge().length, tun: () => setSatz(true) },   // wie bisher „Fragen und Antworten“: „Fliesen 1 Woche später“ …
-      { titel: 'Assistent', zeichen: 'assistent', gruppe: 'Planen', tun: () => setAssi(true) },
+      { titel: 'Assistent', zeichen: 'assistent', gruppe: 'Planen', tun: () => { setPlanungsReiter('Planung'); p.detailsZeigen?.(); } },
       { titel: 'Auto', zeichen: 'ablauf', gruppe: 'Planen', an: autom(), tun: () => setAutom(!autom()) }] : []),
     // Fortschritt der gewählten Leistungen: Stufen und Schieber (Baustein Prozent) wie bisher (bei einer Gruppe: alle Leistungen darunter)
     ...(schreiben() ? [{ titel: fortschrittIds().length ? `Fortschritt ${fortschrittJetzt()} %` : 'Fortschritt – erst eine Leistung markieren', gruppe: 'Fortschritt', tun: () => {},
@@ -903,7 +902,6 @@ export function Balkenplan(p: Mitte) {
           <input type="range" min={0} max={ZOOM.length - 1} step={1} value={zoom()} aria-label="Zoom der Zeitachse" onInput={(e) => setZoom(Number(e.currentTarget.value))} />
           <Zeichen name="groesser" groesse={14} /></label>
       </div>
-      <Show when={assi()}><PlanAssistent projekt={z().projekt} version={z().version} gespeichert={String(zp()?.werte.assistent ?? '')} onZu={() => setAssi(false)} /></Show>
       <Show when={drucken()}><PlanDrucken plan={plan()} projekt={z().projekt} version={z().version} onZu={() => setDrucken(false)} /></Show>
       <Show when={!vorgaenge().length}><p class="still-text bzp-leer">Noch keine Leistungen. Mit „✦ Assistent“ entsteht ein Plan aus dem Gebäudemodell – oder unten in „+ Neue Leistung“ tippen: Dauer „5“, „2w“; Vorgänger „3;4AA+2t“.</p></Show>
       <Show when={satz()}><PlanSatz vorgaenge={vorgaenge()} links={links()} plan={plan()} probe={probe} zu={zu()} neu={neueKennung} onAusfuehren={(b, t) => tun(b, t)} onZu={() => setSatz(false)} /></Show>

@@ -1,9 +1,10 @@
 // Die übliche Ansicht eines Objekts: Sie baut nichts selbst, sondern setzt die fertigen Bausteine
 // in den Rahmen – Baum links, Tabelle in die Mitte, Detailkarte rechts – und verbindet sie.
 import { herunterladen } from './baukasten/herunterladen';
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack, useContext, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, untrack, useContext, type JSX } from 'solid-js';
 import { sprungAbholen } from './sprung';
 import { unwrap } from 'solid-js/store';
+import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { Eingabefehler, leerwert, pruefeWerte, type ObjektModell, type Werte } from '../kern/modell';
 import { enthaeltDazu, satz, werteIn } from '../kern/filterbedingung';
 import { objektFilter } from './baukasten/objektfilter';
@@ -169,7 +170,7 @@ export function ObjektAnsicht(p: {
       hinweis(`${ids.length} ${ids.length === 1 ? 'Zeile' : 'Zeilen'} gelöscht.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } }); } : undefined,
   });
   let mitteNeu: (() => void) | undefined;   // wie die eigene Mitte neu anlegt, falls sie das selbst regelt
-  const mitteP = { alle: lebend, zeilen, fest, gewaehlt, onWahl: setGewaehlt, onOeffnen: insErsteFeld, setReihe, setKnoepfe: setMitteKnoepfe, setNeu: (f: () => void) => { mitteNeu = f; } };
+  const mitteP = { alle: lebend, zeilen, fest, gewaehlt, onWahl: setGewaehlt, onOeffnen: insErsteFeld, setReihe, setKnoepfe: setMitteKnoepfe, setNeu: (f: () => void) => { mitteNeu = f; }, detailsZeigen: () => rahmen.detailsZeigen() };
   // Blättern in der Karte: in der Reihenfolge, die die Mitte gerade zeigt
   const blaettern = () => {
     const ids = (!kacheln() && reihe()) || kachelZeilen().map((z) => z.id);
@@ -239,8 +240,17 @@ export function ObjektAnsicht(p: {
   if (auswahl) createEffect(() => { const da = new Set(lebend().map((z) => z.id)); untrack(() => { for (const id of auswahl.ids()) if (!da.has(id)) auswahl.umschalten(id); }); });
   const leer = () => lebend().length ? 'Kein Treffer für diese Auswahl.' : `Noch keine ${m.titelMehrzahl}.${darf(m.name, 'schreiben') ? ` Mit „+ ${m.titel}“ legst du den ersten Eintrag an.` : ''}`;
 
+  // weitere Reiter rechts neben „Details“ (Stellschraube detailsReiter): mit gewähltem Eintrag stehen sie an seiner Karte (wie ihre eigenen Reiter),
+  // ohne Wahl am Hinweis „Details“ – nie zwei Karten ineinander. Am Handy sind Details ein eigener Schritt: dort nur mit Wahl oder gewünschtem Reiter.
+  const hinweisRechts = a.detailsHinweis ?? `${a.mitte ? 'Einen Eintrag' : 'Eine Zeile'} anklicken – hier stehen dann alle Angaben, direkt änderbar.`;
+  const reiterRechts = a.detailsReiter?.(mitteP);
+  if (reiterRechts) createEffect(on(gewaehlt, (g) => { if (g) reiterRechts.onWahl(null); }, { defer: true }));
+  const hinweisMitReitern = () => { const r = reiterRechts!, l = [{ titel: 'Details', inhalt: () => <p class="still-text">{hinweisRechts}</p> }, ...r.reiter];
+    return <Kartenrahmen label="Details" klasse="karte-hinweis" reiter={l} reiterWahl={Math.max(0, l.findIndex((x) => x.titel === r.wahl()))} onReiterWahl={(i) => r.onWahl(i ? l[i]!.titel : null)}
+      heftzwecke={rahmen.heftzweckeRechts()} titel={handy() ? 'Details' : undefined} onZu={handy() ? () => r.onWahl(null) : undefined} />; };
   // die Karte, die rechts steht (eine Ansicht mit eigenen Details kann sie mitbenutzen)
-  const standardKarte = () => <Show when={karte()}>{(z) => <Detailkarte modell={m} zeile={z()} blaettern={blaettern()} onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} zusatz={a.kartenZusatz} oben={a.kartenOben} einschub={a.kartenEinschub} reiter={a.kartenReiter} symbole={a.kartenSymbole} verborgen={Object.keys(fest())} />}</Show>;
+  const standardKarte = () => <Show when={karte()}>{(z) => <Detailkarte modell={m} zeile={z()} blaettern={blaettern()} onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} zusatz={a.kartenZusatz} oben={a.kartenOben} einschub={a.kartenEinschub} reiter={reiterRechts ? (z) => [...(a.kartenReiter?.(z) ?? []), ...reiterRechts.reiter] : a.kartenReiter}
+    reiterGewaehlt={reiterRechts?.wahl()} onReiterGewaehlt={reiterRechts?.onWahl} symbole={a.kartenSymbole} verborgen={Object.keys(fest())} />}</Show>;
   return (
     <div class="ansicht" ref={wurzel} onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented && (e.target as HTMLElement).closest('.karte')) { e.preventDefault(); tabelle?.fokus(); } }}>
       <Rahmen schluessel={p.schluessel} steuer={(s) => (rahmen = s)}
@@ -311,8 +321,9 @@ export function ObjektAnsicht(p: {
           </div>
         }
         detailsTitel={(karte() && objektname(m, karte()!.werte)) || m.titel}
-        detailsHinweis={a.detailsHinweis ?? `${a.mitte ? 'Einen Eintrag' : 'Eine Zeile'} anklicken – hier stehen dann alle Angaben, direkt änderbar.`}
-        details={karte() ? (a.details ? a.details(karte()!, () => rahmen.heftzweckeRechts(), standardKarte) : standardKarte()) : undefined} />
+        detailsHinweis={hinweisRechts}
+        details={karte() ? (a.details ? a.details(karte()!, () => rahmen.heftzweckeRechts(), standardKarte) : standardKarte())
+          : reiterRechts && (!handy() || reiterRechts.wahl()) ? hinweisMitReitern() : undefined} />
       <Show when={schwebZeile()}>{(z) => <Schwebefenster titel={objektname(m, z().werte) || m.titel} onZu={() => { setSchwebend(null); tabelle?.fokus(); }}>
         <Detailkarte modell={m} zeile={z()} ohneKopf ohneRahmen onZu={() => setSchwebend(null)} zusatz={a.kartenZusatz} oben={a.kartenOben} einschub={a.kartenEinschub} reiter={a.kartenReiter} symbole={a.kartenSymbole} verborgen={Object.keys(fest())} />
       </Schwebefenster>}</Show>

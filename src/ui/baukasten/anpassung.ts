@@ -1,6 +1,7 @@
 // Stellschrauben: Hier steht, was ein Modul an den fertigen Bausteinen verändern darf.
 // Ein Modul baut nichts über einen Baustein drüber – es stellt nur an diesen vorgesehenen Stellen.
 // Fehlt eine Stellschraube, kommt sie HIER dazu (und gilt dann für alle Module), nicht im Modul.
+import type { KartenReiter } from './kartenrahmen';
 import type { AuswahlBefehl } from './auswahl';
 import type { Spaltensatz } from './spalten';
 /** Was der Baustein für die Auswahl bereitstellt: Excel, Drucken (wo es ein Verzeichnis gibt), ein Feld für alle setzen. */
@@ -22,6 +23,7 @@ export interface Mitte {
   onOeffnen: () => void;                // Karte zeigen, ins erste Feld
   setReihe: (ids: string[]) => void;    // Reihenfolge, in der die Mitte die Einträge zeigt – danach blättert die Karte
   setKnoepfe: (k: Knopf[]) => void;
+  detailsZeigen?: () => void;           // die rechte Seite zeigen, wenn sie eingeklappt ist (z. B. „Assistent“ → Reiter „Planung“)
   setNeu: (f: () => void) => void;      // „Neu“ in der Menüleiste legt so an (z. B. Balkenplan: unterhalb der markierten Leistung)     // Befehle der Mitte für die Menüleiste (z. B. Kritischer Weg, Zoom im Balkenplan)
 }
 
@@ -80,6 +82,9 @@ export interface Anpassung {
   details?: (z: Zeile, heftzwecke: () => JSX.Element, standard: () => JSX.Element) => JSX.Element | undefined;   // heftzwecke: die eine Heftzwecke der rechten Seite (in den eigenen Kopf setzen); standard: die Karte, die sonst stünde
   /** Was rechts steht, solange nichts gewählt ist (Vorgabe: „Einen Eintrag anklicken …“). */
   detailsHinweis?: string;
+  /** Weitere Reiter rechts neben „Details“ (wie bisher im Bauzeitenplan „Planung“) – auch ohne gewählten Eintrag da; wahl/onWahl: welcher gilt.
+   *  Wird ein Eintrag gewählt, springt die Ansicht auf „Details“. */
+  detailsReiter?: (p: Mitte) => { reiter: KartenReiter[]; wahl: () => string | null; onWahl: (titel: string | null) => void };   // wahl: Titel des Reiters, null = Details
   // --- Baum (links) ---
   /** Zeichen vor einem Knoten im Baum. */
   baumSymbol?: (k: Knoten) => string | undefined;
