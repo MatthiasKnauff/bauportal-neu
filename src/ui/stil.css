@@ -132,6 +132,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .nur-schmal { display: none; }
 
 .fenster-hinter { position: fixed; inset: 0; z-index: 50; background: rgba(28,28,26,.35); display: flex; align-items: flex-start; justify-content: center; padding: max(16px, 8vh) 16px 16px; }   /* oben fest: wächst der Inhalt (z. B. andere KI-Art), springt das Fenster nicht */
+.fenster-hinter.ueber-ansehen { z-index: 210; }   /* .ansehen liegt bei 200 */
 .fenster { width: 100%; max-width: 460px; max-height: 100%; display: flex; flex-direction: column; background: var(--flaeche); border-radius: calc(14px * var(--rund)); box-shadow: 0 20px 60px rgba(0,0,0,.25); }
 .fenster.breit { max-width: 680px; }
 .fenster.gross { width: min(1180px, 100%); max-width: 100%; height: 100%; resize: both; overflow: hidden; min-width: 420px; min-height: 320px; }   /* Ecke unten rechts: Größe ändern */
@@ -199,10 +200,15 @@ main { flex: 1; min-height: 0; display: flex; }
 .druck-blatt { flex: 1; min-width: 0; overflow: auto; background: var(--still); border-radius: calc(10px * var(--rund)); padding: 14px; }
 .druck-seite { width: 280px; flex: none; overflow: auto; display: flex; flex-direction: column; gap: 12px; }
 .druck-seite h3 { font-size: 14px; margin: 0; }
+.druck-karte { display: flex; flex-direction: column; gap: 8px; }
+.skizze-werkzeug { display: flex; flex-direction: column; gap: 10px; }
 /* schmal (Handy): erst das ganze Blatt, darunter das Einstellen – das Fenster rollt als Ganzes */
 @media (max-width: 900px) {
   .fenster.gross .fenster-inhalt { display: block; overflow: auto; padding-bottom: 12px; }
-  .druck { display: block; } .druck-blatt { overflow: visible; padding: 8px; margin-bottom: 14px; } .druck-seite { width: auto; overflow: visible; }
+  .druck { display: block; } .druck-blatt { overflow: visible; padding: 8px; margin-bottom: 14px; }
+  /* E1: unten die Leiste mit den Arten, die Einstellungen als Blatt von unten */
+  .druck-seite { width: auto; position: sticky; bottom: 0; max-height: 46vh; overflow: auto; background: var(--flaeche); border-radius: calc(14px * var(--rund)) calc(14px * var(--rund)) 0 0; box-shadow: 0 -4px 16px rgba(0,0,0,.12); padding: 10px 12px; }
+  .druck-arten { order: 99; position: sticky; bottom: -10px; background: var(--flaeche); padding: 6px 0; }
 }
 .fenster h2 { padding: 18px 20px 0; }
 .fenster-titel { cursor: move; user-select: none; touch-action: none; }
@@ -821,6 +827,11 @@ td.aktiv-zelle { outline: 2px solid var(--akzent); outline-offset: -2px; }
 .bt-pdf { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; }
 .pdf-ansicht { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px; background: var(--still); border-radius: calc(8px * var(--rund)); }
 .pdf-seite { flex: none; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
+.pdf-blatt { flex: none; position: relative; line-height: 0; }
+.pdf-ebene { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.pdf-ansicht.skizzieren { cursor: crosshair; touch-action: none; }
+.ansehen-skizze { position: absolute; right: 12px; top: 56px; width: 250px; max-height: calc(100% - 70px); overflow: auto; background: var(--flaeche); color: var(--text); border-radius: calc(10px * var(--rund)); padding: 12px; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+@media (max-width: 900px) { .ansehen-skizze { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 46vh; border-radius: calc(14px * var(--rund)) calc(14px * var(--rund)) 0 0; } }
 /* Baustein Kartenrahmen: ohneRahmen – steht schon in einer Fläche und füllt sie; ohneInhaltRand – Inhalt bis an den Rand; Heftzwecke in der Reiterzeile */
 .karte.ohne-rahmen { flex: 1; min-height: 0; width: auto; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
 .karte-inhalt.ohne-rand { padding: 0; border-width: 0; display: flex; flex-direction: column; min-height: 0; }

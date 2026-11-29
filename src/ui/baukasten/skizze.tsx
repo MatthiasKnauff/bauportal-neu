@@ -1,0 +1,137 @@
+// Baustein „Skizze“: Skizzieren über einem Ausdruck oder einer PDF-Seite (E3/E4/E5, 27.11.2026): jeder Strich ist ein Eintrag „skizzenstrich“ –
+// Rückgängig wie überall, und wer gleichzeitig dieselbe Seite offen hat, sieht die Striche über den Abgleich.
+// Gezeichnet wird mit denselben Bausteinen wie im PDF (kern/skizze.ts).
+import { Show } from 'solid-js';
+import { EIN_TIPP, FARBEN, FORMEN, FORM_TITEL, ZWEI_PUNKTE, angeheftet, aufSeite, strichLinien, strichPfad, type Form, type Strich } from '../../kern/skizze';
+import { ausfuehren, ausfuehrenMehrere, lebende } from '../unterbau/abgleich';
+import { ich, neueKennung } from '../unterbau/api';
+import { FeldEingabe } from './feld';
+
+const ZEICHEN: Record<Form, string> = { stift: '✏️', marker: '🖍', pfeil: '↗', rechteck: '▭', kreis: '⭕', haken: '✔️', kreuz: '✖', text: 'T' };
+
+export interface Werkzeug { form: Form; farbe: string; text: string }
+export const WERKZEUG_AB_WERK: Werkzeug = { form: 'stift', farbe: FARBEN[0]!, text: '' };
+
+/** Die Striche auf einem Ziel, älteste zuerst. */
+export const striche = (ziel: string) => lebende('skizzenstrich').filter((z) => z.werte.ziel === ziel).sort((a, b) => String(a.werte.zeit).localeCompare(String(b.werte.zeit)) || a.id.localeCompare(b.id));
+
+export function strichSpeichern(projekt: string, ziel: string, anker: string, s: Strich): void {
+  ausfuehren({ objekt: 'skizzenstrich', art: 'anlegen', objektId: neueKennung(), werte: {
+    projekt, ziel, anker, form: s.form, farbe: s.farbe, punkte: JSON.stringify(s.punkte.map(([x, y]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10])),
+    text: s.text ?? null, von: ich().id, zeit: new Date().toISOString() } }, 'Skizzieren');
+}
+
+/** Die Werkzeugleiste: Form, Farbe, Text – und den eigenen letzten Strich wieder weg. */
+export function Skizzenwerkzeug(p: { ziel: string; wert: Werkzeug; onWert: (w: Werkzeug) => void }) {
+  const eigene = () => striche(p.ziel).filter((z) => z.werte.von === ich().id);
+  const weg = () => { const l = eigene().at(-1); if (l) ausfuehren({ objekt: 'skizzenstrich', art: 'loeschen', objektId: l.id }, 'Strich löschen'); };
+  // wie bisher: „alle eigenen“ – die Striche der anderen bleiben; Rückgängig holt sie in einem Schritt zurück
+  const alleWeg = () => { const l = eigene(); if (l.length) ausfuehrenMehrere(l.map((z) => ({ objekt: 'skizzenstrich', art: 'loeschen' as const, objektId: z.id })), `${l.length} eigene Striche löschen`); };
+  return (
+    <div class="skizze-werkzeug">
+      <FeldEingabe feld={{ name: 'form', titel: 'Werkzeug', art: 'auswahl', kacheln: true, optionen: FORMEN.map((f) => ({ wert: f, titel: FORM_TITEL[f], zeichen: ZEICHEN[f] })) }}
+        wert={p.wert.form} onWert={(w) => p.onWert({ ...p.wert, form: (w as Form) || 'stift' })} />
+      <FeldEingabe feld={{ name: 'farbe', titel: 'Farbe', art: 'auswahl', optionen: [{ wert: FARBEN[0]!, titel: 'Rot' }, { wert: FARBEN[1]!, titel: 'Blau' }, { wert: FARBEN[2]!, titel: 'Schwarz' }] }}
+        wert={p.wert.farbe} onWert={(w) => p.onWert({ ...p.wert, farbe: String(w || FARBEN[0]) })} />
+      <Show when={p.wert.form === 'text'}>
+        <FeldEingabe feld={{ name: 'text', titel: 'Text (dann auf die Stelle tippen)', art: 'text' }} wert={p.wert.text} onWert={(w) => p.onWert({ ...p.wert, text: String(w ?? '') })} />
+      </Show>
+      <button class="knopf still" disabled={!eigene().length} onClick={weg}>Meinen letzten Strich löschen</button>
+      <button class="knopf still" disabled={eigene().length < 2} onClick={alleWeg}>Alle meine Striche löschen</button>
+      <p class="still-text klein-text">Die Skizze liegt als eigene Ebene auf dem Ausdruck und bleibt, wenn er sich ändert. Wer die Seite gerade offen hat, sieht sie sofort.</p>
+    </div>
+  );
+}
+
+/** Zeichnen auf einer Fläche (auch durch eine Schatten-Wurzel hindurch): der Anker ist das nächste Element mit data-ziel/data-stelle,
+ *  die Maße ab seiner linken oberen Ecke in Einheiten des Ziels – beim Ausdruck mm, bei PDF-Seiten Tausendstel der Seitenbreite.
+ *  jePx: wie viele Einheiten ein Bildschirmpunkt gerade ist; einheit: eine Einheit als CSS-Länge im Anker; dicke: Linie in Einheiten. */
+export function zeichnenAn(flaeche: HTMLElement, p: { an: () => boolean; werkzeug: () => Werkzeug; jePx: (anker: Element) => number; einheit: (anker: Element) => string; dicke: number; onStrich: (anker: string, s: Strich) => void }): () => void {
+  let lauf: { el: Element; anker: string; punkte: [number, number][]; svg: SVGSVGElement; id: number } | null = null;
+  const ankerVon = (ev: PointerEvent): { el: Element; anker: string } | null => {
+    const start = ev.composedPath()[0] as Element | undefined;
+    const ziel = start?.closest?.('[data-ziel]:not([data-ziel="blatt"])'), stelle = start?.closest?.('[data-stelle]:not([data-stelle="seite"])');
+    // das nähere von beiden: eine Position in der LV-Tabelle vor der Tabelle selbst
+    const el = ziel && (!stelle || stelle.contains(ziel)) ? ziel : stelle ?? start?.closest?.('[data-ziel="blatt"]');
+    if (!el) return null;
+    return { el, anker: el.hasAttribute('data-ziel') ? `ziel:${el.getAttribute('data-ziel')}` : `stelle:${el.getAttribute('data-stelle')}` };
+  };
+  const punkt = (ev: PointerEvent, el: Element): [number, number] => { const r = el.getBoundingClientRect(), k = p.jePx(el); return [(ev.clientX - r.left) * k, (ev.clientY - r.top) * k]; };
+  const zeigen = () => {
+    if (!lauf) return;
+    const w = p.werkzeug();
+    lauf.svg.innerHTML = strichPfad({ form: w.form, farbe: w.farbe, punkte: lauf.punkte, text: w.text }, p.dicke);
+  };
+  const runter = (ev: PointerEvent) => {
+    if (!p.an() || ev.button > 0) return;
+    const a = ankerVon(ev);
+    if (!a) return;
+    ev.preventDefault();
+    const w = p.werkzeug();
+    if (w.form === 'text' && !w.text.trim()) return;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 1 1'); svg.setAttribute('class', 'skizze');
+    const e = p.einheit(a.el);   // wie ankerSvg: eine Einheit des Ziels breit, der Strich ragt darüber hinaus
+    svg.setAttribute('style', `position:absolute;left:0;top:0;width:${e};height:${e};overflow:visible;pointer-events:none`);
+    // für die Dauer des Zeichnens: der Anker trägt den Strich (wie im Ausdruck selbst, [data-skizze])
+    a.el.setAttribute('data-skizze', '');
+    a.el.appendChild(svg);
+    lauf = { ...a, punkte: [punkt(ev, a.el)], svg, id: ev.pointerId };
+    flaeche.setPointerCapture(ev.pointerId);
+    zeigen();
+  };
+  const bewegt = (ev: PointerEvent) => {
+    if (!lauf || ev.pointerId !== lauf.id) return;
+    const f = p.werkzeug().form;
+    if (EIN_TIPP.includes(f)) return;
+    const q = punkt(ev, lauf.el);
+    if (ZWEI_PUNKTE.includes(f)) lauf.punkte = [lauf.punkte[0]!, q];
+    else { const l = lauf.punkte.at(-1)!; if (Math.hypot(q[0] - l[0], q[1] - l[1]) > 0.4) lauf.punkte.push(q); }
+    zeigen();
+  };
+  const hoch = (ev: PointerEvent) => {
+    if (!lauf || ev.pointerId !== lauf.id) return;
+    const l = lauf, w = p.werkzeug();
+    lauf = null;
+    l.svg.remove();
+    const kurz = ZWEI_PUNKTE.includes(w.form) && l.punkte.length < 2;
+    if (!kurz) p.onStrich(l.anker, { form: w.form, farbe: w.farbe, punkte: l.punkte, ...(w.form === 'text' ? { text: w.text.trim() } : {}) });
+  };
+  flaeche.addEventListener('pointerdown', runter);
+  flaeche.addEventListener('pointermove', bewegt);
+  flaeche.addEventListener('pointerup', hoch);
+  flaeche.addEventListener('pointercancel', hoch);
+  return () => { flaeche.removeEventListener('pointerdown', runter); flaeche.removeEventListener('pointermove', bewegt); flaeche.removeEventListener('pointerup', hoch); flaeche.removeEventListener('pointercancel', hoch); };
+}
+
+/** Ein PDF mit den Strichen darauf (E4: „PDF herunterladen“ mit Skizze) – auf dem Gerät, als Linien im PDF (nicht als Bild),
+ *  auf jeder Seite unten der Vermerk „kommentiert am …“. Die Datei im Projektordner bleibt, wie sie ist. */
+export async function pdfMitSkizze(daten: Uint8Array, zeilen: { werte: Record<string, unknown> }[]): Promise<Uint8Array> {
+  const { PDFDocument, StandardFonts, rgb, degrees } = await import('pdf-lib');
+  const dok = await PDFDocument.load(daten, { ignoreEncryption: true });
+  const schrift = await dok.embedFont(StandardFonts.Helvetica);
+  const farbe = (hex: string) => rgb(parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255);
+  // Helvetica kennt nur WinAnsi: Umlaute ja, anderes wird zum Fragezeichen
+  const lesbar = (t: string) => t.replace(/[^\x20-\x7e\u00a0-\u00ff€]/g, '?');
+  const seiten = dok.getPages(), striche = angeheftet(zeilen);
+  const zeit = new Date().toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  seiten.forEach((seite, i) => {
+    const hier = striche.filter((x) => x.anker === `ziel:seite:${i + 1}`);
+    if (!hier.length) return;
+    const c = seite.getCropBox(), box = { x: c.x, y: c.y, breite: c.width, hoehe: c.height }, r = seite.getRotation().angle;
+    const s = ((r % 180 === 0 ? c.width : c.height) / 1000);   // pt je Tausendstel der gezeigten Breite
+    for (const { strich } of hier) {
+      const f = farbe(strich.farbe);
+      for (const zug of strichLinien(strich, 2.5)) for (let k = 1; k < zug.length; k++) {
+        const [a, b] = [aufSeite(zug[k - 1]!, box, r), aufSeite(zug[k]!, box, r)];
+        const marker = strich.form === 'marker';
+        seite.drawLine({ start: { x: a[0], y: a[1] }, end: { x: b[0], y: b[1] }, thickness: (marker ? 15 : 2.5) * s, color: f, lineCap: 1, opacity: marker ? 0.35 : 1 });
+      }
+      if (strich.form === 'text' && strich.text) { const [x, y] = aufSeite(strich.punkte[0]!, box, r); seite.drawText(lesbar(strich.text), { x, y, size: 17.5 * s, font: schrift, color: f, rotate: degrees(r) }); }
+    }
+    // unten links (wie gezeigt): die Höhe der Seite in Tausendsteln ihrer gezeigten Breite
+    const [x, y] = aufSeite([12, ((r % 180 === 0 ? c.height : c.width) / s) - 10], box, r);
+    seite.drawText(lesbar(`kommentiert am ${zeit} (Skizze aus dem Bauportal)`), { x, y, size: Math.max(6, 12 * s), font: schrift, color: rgb(0.88, 0.2, 0.17), rotate: degrees(r) });
+  });
+  return dok.save();
+}

@@ -9,7 +9,9 @@ import { handy } from '../unterbau/geraet';
 
 export function Dialog(p: { titel: string; children: JSX.Element; knoepfe: JSX.Element; onAbbrechen?: () => void; geaendert?: () => boolean; breit?: boolean; gross?: boolean;
   /** Stellschraube: feste Breite in px (höchstens der Bildschirm), z. B. „Arbeitszeit & Feiertage“ wie bisher 860 */
-  breite?: number }) {
+  breite?: number;
+  /** Stellschraube: über der Vollbild-Ansicht „Ansehen“ (z. B. eine Rückfrage, die von dort kommt) */
+  ueberAnsehen?: boolean }) {
   let kasten!: HTMLDivElement;
   const [frage, setFrage] = createSignal<(() => void) | null>(null);
   const [versatz, setVersatz] = createSignal({ x: 0, y: 0 });
@@ -49,7 +51,7 @@ export function Dialog(p: { titel: string; children: JSX.Element; knoepfe: JSX.E
   onCleanup(() => document.removeEventListener('keydown', taste, true));
   return (
     <Portal>
-      <div class="fenster-hinter">
+      <div class="fenster-hinter" classList={{ 'ueber-ansehen': p.ueberAnsehen }}>
         <div class="fenster" classList={{ breit: p.breit, gross: p.gross }} role="dialog" aria-modal="true" aria-label={p.titel} tabindex="-1" ref={kasten}
           style={{ translate: `${versatz().x}px ${versatz().y}px`, ...(p.breite ? { 'max-width': `min(${p.breite}px, 100%)` } : {}) }}>
           <h2 class="fenster-titel" onPointerDown={ziehen} title="Zum Verschieben ziehen">{p.titel}</h2>

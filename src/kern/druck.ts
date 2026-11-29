@@ -6,6 +6,7 @@
 import { zumDrucken } from './textergaenzung';
 import type { Feld, ObjektModell, Wert, Werte } from './modell';
 import { nachOz } from './oz';
+import { skizzenEinsetzen, type Angeheftet } from './skizze';
 import { istHinweis, istZuschlag, mengeVon, merktext, nachKennung, zaehltZurSumme, zuschlagAuf } from './lvarten';
 
 export type Druckblock =
@@ -207,6 +208,7 @@ export const platzhalter = (m: ObjektModell): string[] => ['buero', 'projekt', .
 export const CSS = (schrift: number) => `
   .seite { font: ${schrift}pt/1.4 Arial, "Liberation Sans", Helvetica, sans-serif; color: #111; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .seite * { box-sizing: border-box; }
+  [data-skizze] { position: relative; }
   .briefkopf { display: flex; justify-content: space-between; align-items: center; gap: 12mm; padding-bottom: 3mm; border-bottom: .4mm solid #111; margin-bottom: 7mm; }
   .briefkopf .logo { max-height: 16mm; max-width: 45mm; object-fit: contain; margin-right: -6mm; }
   .briefkopf .buero { flex: 1; }
@@ -352,13 +354,13 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
     if (b.art === 'kasten') {
       const k = d.modell(b.objekt), zeilen = d.kinder(b.id);
       if (!zeilen.length && !bearbeiten && !b.immer && e[`${b.id}.leer`] !== 'ja') return '';
-      const eintrag = (z: Werte) => {
+      const eintrag = (z: Werte, id: string) => {
         const q = b.quellen.find((x) => Object.entries(x.wenn).every(([n, w]) => z[n] === w))!;
         const vorne = q.vorne ? einsetzen(q.vorne, k, d, z) : '', text = sicher(einsetzen(q.text, k, d, z));
         const fertig = b.erledigt && z[b.erledigt];
-        return `<p>${vorne ? `<b>${sicher(vorne)}</b> ` : ''}${fertig ? `<s>${text}</s> (erledigt)` : text}</p>`;
+        return `<p data-ziel="${k.name}:${id}">${vorne ? `<b>${sicher(vorne)}</b> ` : ''}${fertig ? `<s>${text}</s> (erledigt)` : text}</p>`;
       };
-      return huelle(b.id, 'kasten', `<h2 data-stelle="${b.id}">${sicher(einsetzen(e[`${b.id}.titel`] || b.titel, m, d))}</h2><div class="kasteninhalt">${zeilen.map((z) => eintrag(z.werte)).join('')}<p class="frei">&nbsp;</p></div>`);
+      return huelle(b.id, 'kasten', `<h2 data-stelle="${b.id}">${sicher(einsetzen(e[`${b.id}.titel`] || b.titel, m, d))}</h2><div class="kasteninhalt">${zeilen.map((z) => eintrag(z.werte, z.id)).join('')}<p class="frei">&nbsp;</p></div>`);
     }
     if (b.art === 'briefkopf') {
       const anschrift = [d.buero.strasse, [d.buero.plz, d.buero.ort].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
@@ -392,7 +394,7 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
       // schmale Spalten: alles außer langen Texten und Verweisen
       const schmal = (f: Feld) => (f.art === 'langtext' || f.art === 'text' || f.art === 'verweis' ? '' : ' schmal');
       const kopf = spalten.map((f) => `<th class="${aus(`${b.id}.${f.name}`) ? 'aus' : ''}${schmal(f)}" data-stelle="${b.id}.${f.name}">${sicher(e[`${b.id}.${f.name}.titel`] || ab(f))}</th>`).join('');
-      const rumpf = zeilen.map(({ werte: z }) => `<tr>${spalten.map((f) => `<td class="${aus(`${b.id}.${f.name}`) ? 'aus' : ''}${schmal(f)}">${sicher(f.art === 'ja_nein' ? (wert(z, f) ? '✓' : '') : feldtext(f, wert(z, f), d.verweis))}</td>`).join('')}</tr>`).join('');
+      const rumpf = zeilen.map(({ id, werte: z }) => `<tr data-ziel="${k.name}:${id}">${spalten.map((f) => `<td class="${aus(`${b.id}.${f.name}`) ? 'aus' : ''}${schmal(f)}">${sicher(f.art === 'ja_nein' ? (wert(z, f) ? '✓' : '') : feldtext(f, wert(z, f), d.verweis))}</td>`).join('')}</tr>`).join('');
       const frei = b.art === 'liste' && b.leerzeile && !zeilen.length ? `<tr class="frei">${spalten.map(() => '<td>&nbsp;</td>').join('')}</tr>` : '';
       const titel = e[`${b.id}.titel`] || b.titel;
       return huelle(b.id, `liste${zeilen.length ? '' : ' leer'}`, `${titel ? `<h2>${sicher(titel)}</h2>` : ''}<table><thead><tr>${kopf}</tr></thead><tbody>${rumpf || (frei ? '' : `<tr><td colspan="${spalten.length}">–</td></tr>`)}${frei}</tbody></table>`);
@@ -409,7 +411,7 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
       if (!bilder.length && !bearbeiten) return '';
       const spalten = e[`${b.id}.spalten`] || String(b.spalten ?? 2), unter = b.unter ? einsetzen(b.unter, m, d) : '';
       return huelle(b.id, `bilder${bilder.length ? '' : ' leer'}${spalten === '1' ? ' eins' : spalten === '3' ? ' drei' : ''}${b.neueSeite ? ' neueseite' : ''}`, `<h2>${sicher(e[`${b.id}.titel`] || b.titel)}</h2>${unter ? `<div class="unter bildunter">${sicher(unter)}</div>` : ''}<div class="bildraster">${
-        bilder.map((z, i) => `<figure><img src="${sicher(d.bild(z.id))}" alt=""><figcaption>${b.nummern ? `<b>Foto ${i + 1}</b> ` : ''}${sicher(String(z.werte[b.beschriftung] ?? ''))}</figcaption></figure>`).join('') || '–'}</div>`);
+        bilder.map((z, i) => `<figure data-ziel="${b.objekt}:${z.id}"><img src="${sicher(d.bild(z.id))}" alt=""><figcaption>${b.nummern ? `<b>Foto ${i + 1}</b> ` : ''}${sicher(String(z.werte[b.beschriftung] ?? ''))}</figcaption></figure>`).join('') || '–'}</div>`);
     }
     if (b.art === 'absatz') return huelle(b.id, 'absatz', `<p>${sicher(einsetzen(e[`${b.id}.text`] || b.text, m, d))}</p>`);
     if (b.linien) return huelle(b.id, 'textblock linien', `<h2>${sicher(e[`${b.id}.titel`] || b.titel || feld(b.feld).titel)}</h2>${'<span class="linie"></span>'.repeat(b.linien)}`);
@@ -432,7 +434,7 @@ function bilderJe(eintraege: { id: string; werte: Werte }[], quelle: { objekt: s
   return je;
 }
 
-function lvTabelle(b: { id: string; titel: string }, eintraege: { id: string; werte: Werte }[], e: Einstellungen, bilder?: Map<string, string[]>): string {
+function lvTabelle(b: { id: string; titel: string; objekt: string }, eintraege: { id: string; werte: Werte }[], e: Einstellungen, bilder?: Map<string, string[]>): string {
   const preise = e[`${b.id}.preise`] === 'ja', nurKurz = e[`${b.id}.kurz`] === 'ja';
   const z = nachOz(eintraege), alle = nachKennung(eintraege);
   const leer = '<span class="leer"></span>';
@@ -450,14 +452,14 @@ function lvTabelle(b: { id: string; titel: string }, eintraege: { id: string; we
   for (const { id, werte: w } of z) {
     const oz = String(w.oz ?? ''), art = String(w.art ?? 'normal'), ebene = oz.split('.').length;
     const kurz = sicher(String(w.kurztext ?? '')), lang = nurKurz ? '' : zumDrucken(String(w.langtext ?? '').trim());
-    if (art === 'titel') { schliessen(ebene); offen.push({ oz, text: String(w.kurztext ?? ''), ebene, summe: 0 }); zeilen.push(`<tr class="lv-titel"><td class="oz">${sicher(oz)}</td><td colspan="5">${kurz}</td></tr>`); continue; }
-    if (istHinweis(art)) { zeilen.push(`<tr><td class="oz">${sicher(oz)}</td><td colspan="5"><div class="kurz">${kurz}</div>${lang ? `<div class="lang">${sicher(lang)}</div>` : ''}</td></tr>`); continue; }
+    if (art === 'titel') { schliessen(ebene); offen.push({ oz, text: String(w.kurztext ?? ''), ebene, summe: 0 }); zeilen.push(`<tr class="lv-titel" data-ziel="${b.objekt}:${id}"><td class="oz">${sicher(oz)}</td><td colspan="5">${kurz}</td></tr>`); continue; }
+    if (istHinweis(art)) { zeilen.push(`<tr data-ziel="${b.objekt}:${id}"><td class="oz">${sicher(oz)}</td><td colspan="5"><div class="kurz">${kurz}</div>${lang ? `<div class="lang">${sicher(lang)}</div>` : ''}</td></tr>`); continue; }
     // Zuschlagsposition: Satz in % auf die GP ihrer Positionen (kern/lvarten.ts) – als Menge die Summe / 100
     const zu = istZuschlag(art), menge = zu ? mengeVon({ id: '', werte: w }, alle, (y) => zahlVon(y.werte.menge), (y) => zahlVon(y.werte.ep)) : zahlVon(w.menge);
     const ep = zahlVon(w.ep), gp = Math.round(menge * ep * 100) / 100, zaehlt = zaehltZurSumme(w), merk = merktext(w);
     if (zaehlt) { if (offen.length) offen[offen.length - 1]!.summe += gp; else gesamt += gp; }
     const umbruch = [w.neue_seite_vor === true ? 'vor' : '', w.neue_seite_nach === true ? 'nach' : ''].filter(Boolean).map((k) => `seite-${k}`).join(' ');
-    zeilen.push(`<tr${umbruch ? ` class="${umbruch}"` : ''}><td class="oz">${sicher(oz)}</td><td><div class="kurz">${kurz}${w.schwerpunkt === true ? ' [S]' : ''}</div>${lang ? `<div class="lang">${sicher(lang)}</div>` : ''}${!nurKurz && bilder?.get(id) ? `<div class="lv-bilder">${bilder.get(id)!.join('')}</div>` : ''}${merk ? `<div class="merk">${merk}</div>` : ''}</td>`
+    zeilen.push(`<tr${umbruch ? ` class="${umbruch}"` : ''} data-ziel="${b.objekt}:${id}"><td class="oz">${sicher(oz)}</td><td><div class="kurz">${kurz}${w.schwerpunkt === true ? ' [S]' : ''}</div>${lang ? `<div class="lang">${sicher(lang)}</div>` : ''}${!nurKurz && bilder?.get(id) ? `<div class="lv-bilder">${bilder.get(id)!.join('')}</div>` : ''}${merk ? `<div class="merk">${merk}</div>` : ''}</td>`
       + `<td class="zahl">${zu ? `auf ${zuschlagAuf(w).length} Pos.` : w.menge != null && w.menge !== '' ? sicher(menge.toLocaleString('de', { maximumFractionDigits: 3 })) : ''}</td><td>${zu ? '%' : sicher(String(w.einheit ?? ''))}</td>`
       + `<td class="betrag">${preise ? (ep ? geld(ep) : '') : leer}</td><td class="betrag">${zaehlt ? (preise ? geld(gp) : leer) : ''}</td></tr>`);
   }
@@ -477,10 +479,11 @@ export const fusszeile = (a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Einste
 export const dateiname = (a: Ausdruck, m: ObjektModell, d: Druckdaten) => (einsetzen(a.dateiname, m, d).replace(/[\\/:*?"<>|]+/g, '-') || a.titel) + '.pdf';
 
 /** Die ganze Seite für das PDF: A4, Ränder, Fußzeile mit Seitenzahl auf jeder Seite. Lädt nichts von außen. */
-export function druckSeite(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Einstellungen): string { return druckSeiten(a, m, [d], e); }
+/** skizze: die Striche, die über diesem Ausdruck liegen (kern/skizze.ts) – nur, wenn sie mitgedruckt werden sollen. */
+export function druckSeite(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Einstellungen, skizze: Angeheftet[] = []): string { return druckSeiten(a, m, [d], e, [skizze]); }
 
 /** Mehrere Einträge in einem PDF (z. B. ausgewählte Tagesberichte): jeder beginnt auf einer neuen Seite und hat seine eigene Fußzeile. */
-export function druckSeiten(a: Ausdruck, m: ObjektModell, alle: Druckdaten[], e: Einstellungen): string {
+export function druckSeiten(a: Ausdruck, m: ObjektModell, alle: Druckdaten[], e: Einstellungen, skizzen: Angeheftet[][] = []): string {
   const schrift = '8pt Arial, "Liberation Sans", Helvetica, sans-serif';
   const v = vorlageVon(a, e), r = v.rand;
   const seiten = alle.map((d, i) => `@page s${i} { @bottom-left { content: "${fusszeile(a, m, d, e).replace(/[\\"]/g, '\\$&').replace(/\n/g, '\\A ')}"; font: ${schrift}; color: #444; white-space: pre; } }`).join('\n  ');
@@ -490,5 +493,5 @@ export function druckSeiten(a: Ausdruck, m: ObjektModell, alle: Druckdaten[], e:
   ${seiten}
   html, body { margin: 0; padding: 0; }
   .seite + .seite { break-before: page; }
-  ${CSS(schriftgroesse(e))}</style></head><body>${alle.map((d, i) => `<div class="seite${v.stil ? ` ${v.stil}` : ''}" style="page: s${i}">${druckInhalt(a, m, d, e)}</div>`).join('')}</body></html>`;
+  ${CSS(schriftgroesse(e))}</style></head><body>${alle.map((d, i) => skizzenEinsetzen(`<div class="seite${v.stil ? ` ${v.stil}` : ''}" data-ziel="blatt" style="page: s${i}">${druckInhalt(a, m, d, e)}</div>`, skizzen[i] ?? [])).join('')}</body></html>`;
 }

@@ -3,7 +3,9 @@ import type { Ablagerolle } from '../../kern/ablageordner';
 import type { Beipackzettel } from '../../kern/modul';
 import type { ObjektModell } from '../../kern/modell';
 import { ALLE } from '../../kern/rechte';
+import { FORMEN, FORM_TITEL } from '../../kern/skizze';
 
+const SKIZZIEREN = ['bueroleitung', 'bauleitung', 'mitarbeiter'];
 const rechte = { lesen: ALLE, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung'] };
 
 /** Ein abgelegtes Dokument (PDF, Scan, Foto): Das Original liegt im Projektordner (auf dem Testserver im Speicher des Bauportals),
@@ -21,6 +23,24 @@ export const dokument: ObjektModell = {
     { name: 'quelle', titel: 'Aus dem Eingangsordner', art: 'text', verborgen: true },
     { name: 'bezug_objekt', titel: 'Gehört zu (Art)', art: 'text', verborgen: true },
     { name: 'bezug', titel: 'Gehört zu', art: 'text', verborgen: true },
+  ],
+};
+
+/** Ein Strich einer Skizze (E3/E4, 27.11.2026): eigene Ebene über einem Ausdruck oder einer PDF-Datei, je Strich ein Eintrag mit
+ *  Absender und Zeit – so gilt Rückgängig je Strich und mehrere skizzieren gleichzeitig über den Abgleich. Maße: kern/skizze.ts. */
+export const skizzenstrich: ObjektModell = {
+  name: 'skizzenstrich', titel: 'Skizzenstrich', titelMehrzahl: 'Skizzenstriche', anzeigeFeld: 'form', sortierFeld: 'zeit', projektFeld: 'projekt',
+  rechte: { lesen: ALLE, schreiben: SKIZZIEREN, loeschen: SKIZZIEREN },
+  felder: [
+    { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
+    { name: 'ziel', titel: 'Skizziert auf', art: 'text', pflicht: true, inListe: true, breite: 240 },
+    { name: 'anker', titel: 'Hängt an', art: 'text', pflicht: true },
+    { name: 'form', titel: 'Form', art: 'auswahl', inListe: true, breite: 100, optionen: FORMEN.map((f) => ({ wert: f, titel: FORM_TITEL[f] })) },
+    { name: 'farbe', titel: 'Farbe', art: 'text' },
+    { name: 'punkte', titel: 'Punkte', art: 'langtext', verborgen: true },
+    { name: 'text', titel: 'Text', art: 'text' },
+    { name: 'von', titel: 'Von', art: 'verweis', ziel: 'benutzer', inListe: true, breite: 160 },
+    { name: 'zeit', titel: 'Zeit', art: 'text', inListe: true, breite: 150 },
   ],
 };
 
@@ -76,7 +96,7 @@ export const dateien: Beipackzettel = {
   version: '0.1.0',
   beschreibung: 'Der Projektordner auf dem Dateiserver: durchblättern, ansehen, herunterladen.',
   braucht: ['projekte'],
-  objekte: [dokument, ablageregel, ablagewahl],
+  objekte: [dokument, ablageregel, ablagewahl, skizzenstrich],
   ablagerollen: ABLAGEROLLEN,
   // Arten ohne eigene App (Entscheidung E2, 27.11.2026) – „Schaden / Versicherung“ bleibt Sonstiges Dokument mit Ordnerwahl
   dokumentarten: [

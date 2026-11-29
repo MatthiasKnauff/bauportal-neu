@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-29-handy-anmeldung', zeit: '2026-11-29T03:00', app: 'verwaltung', ansicht: 'konto', titel: 'Handy-Anmeldung (Passkey)',
+  { id: '2026-11-29-pdf-ansicht', zeit: '2026-11-29T05:00', app: 'bautagebuch', titel: 'Eine PDF-Ansicht: Ansehen · Bearbeiten · Skizzieren',
+    text: 'In jeder Druckvorschau oben rechts: „Bearbeiten“ – ein Klick auf einen Eintrag im Ausdruck (z. B. eine LV-Position oder einen Mangel) öffnet seine Karte, was du änderst, steht sofort im Ausdruck; Überschriften, Kopf und Fuß stellen wie bisher den Ausdruck ein. „Skizzieren“ – wie bisher Stift, Marker, Pfeil, Rechteck, Kreis, Haken, Kreuz und Text in Rot, Blau oder Schwarz; die Skizze liegt als eigene Ebene darauf, bleibt, wenn sich der Ausdruck ändert, und wer die Seite offen hat, sieht sie sofort. Beim PDF fragt das Bauportal „mit Skizze?“. Auch PDFs im Projektordner (Pläne, fremde PDFs) lassen sich beim Ansehen mit ✏️ skizzieren.' },
+  { id: '2026-11-29-handy-anmeldung', zeit: '2026-11-29T03:00', stand: 'c70ade6', app: 'verwaltung', ansicht: 'konto', titel: 'Handy-Anmeldung (Passkey)',
     text: 'Außerhalb des Büronetzes bestätigst du die Anmeldung am PC mit dem Handy: QR-Code mit der Kamera scannen, Face ID oder Fingerabdruck – fertig. Der PC wird 30 Tage gemerkt. Einrichten einmal unter Mein Konto → „Handy einrichten“. Die Verwaltung schaltet es je Rolle (bzw. je Person) ein, das Büronetz steht in den Bürodaten; Geräte lassen sich an der Karte der Person sperren.' },
   { id: '2026-11-29-live-hilfe', zeit: '2026-11-29T01:00', titel: 'Live-Hilfe: Bildschirm teilen',
     text: 'Am „?“ gibt es wie bisher „Live-Hilfe“: kurz schreiben, worum es geht, dann diesen Tab teilen. Wer im Büro hilft (Bereich System), sieht am „?“ unter „Live-Hilfe geben“, wer wartet, schaut zu, zeigt mit einem roten Zeiger und schreibt im Chat. Beenden geht jederzeit oben in der roten Leiste; der Chat bleibt an der Meldung unter Verwaltung → Fehler & Fragen.' },

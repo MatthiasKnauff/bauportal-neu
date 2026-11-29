@@ -2695,3 +2695,35 @@ test('Büronetz: Adressen und CIDR-Bereiche (Handy-Anmeldung)', async () => {
   assert.deepEqual(netzeLesen('192.168.1.0/33 abc 1.2.3.4').fehler, ['192.168.1.0/33', 'abc']);
 });
 
+
+test('Skizze: Striche lesen, als SVG zeichnen und an ihren Anker im Ausdruck setzen', async () => {
+  const { strichLesen, skizzenEinsetzen } = await import('../src/kern/skizze');
+  assert.equal(strichLesen({ punkte: 'kaputt' }), null);
+  assert.equal(strichLesen({ punkte: '[]' }), null);
+  const s = strichLesen({ form: 'stift', farbe: 'red;x', punkte: '[[0,0],[5,2],["a",1]]' })!;
+  assert.deepEqual(s.punkte, [[0, 0], [5, 2]]);
+  assert.equal(s.farbe, '#e0322b', 'unbekannte Farbe wird zur ersten');
+  const t = strichLesen({ form: 'text', farbe: '#111111', punkte: '[[1,1]]', text: '<b>' })!;
+  const html = '<div data-stelle="kopf">K</div><table><tr data-ziel="lv_position:7"><td>P</td></tr></table>';
+  const neu = skizzenEinsetzen(html, [{ anker: 'ziel:lv_position:7', strich: s }, { anker: 'ziel:lv_position:7', strich: t }, { anker: 'ziel:fehlt:1', strich: s }]);
+  assert.match(neu, /<tr data-ziel="lv_position:7" data-skizze><svg class="skizze"/);
+  assert.equal((neu.match(/<svg/g) ?? []).length, 1, 'je Anker ein SVG, fehlende Anker fallen weg');
+  assert.match(neu, /&lt;b&gt;/);
+  assert.match(neu, /<div data-stelle="kopf">K<\/div>/);
+});
+
+test('Skizze auf PDF-Seiten: Punkte der Anzeige auf die (auch gedrehte) Seite, Formen als Linien', async () => {
+  const { aufSeite, strichLinien } = await import('../src/kern/skizze');
+  const box = { x: 0, y: 0, breite: 600, hoehe: 400 };
+  assert.deepEqual(aufSeite([0, 0], box, 0), [0, 400], 'oben links');
+  assert.deepEqual(aufSeite([1000, 0], box, 0), [600, 400]);
+  // gedreht um 90°: angezeigt ist die Seite 400 breit; oben links der Anzeige ist unten links der Seite
+  assert.deepEqual(aufSeite([0, 0], box, 90), [0, 0]);
+  assert.deepEqual(aufSeite([1000, 0], box, 90), [0, 400]);
+  assert.deepEqual(aufSeite([0, 0], box, 270), [600, 400]);
+  assert.deepEqual(aufSeite([0, 0], box, 180), [600, 0]);
+  assert.deepEqual(aufSeite([0, 0], { ...box, x: 10, y: 20 }, 0), [10, 420], 'CropBox mit Versatz');
+  const k = strichLinien({ form: 'kreis', farbe: '#111111', punkte: [[0, 0], [10, 20]] }, 1)[0]!;
+  assert.equal(k.length, 49); assert.deepEqual(k[0], [10, 10]);
+  assert.equal(strichLinien({ form: 'haken', farbe: '#111111', punkte: [[5, 5]] }, 1)[0]!.length, 3);
+});

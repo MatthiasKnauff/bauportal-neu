@@ -54,5 +54,23 @@ await a.locator('.am-rechnung', { hasText: 'AR-2026/17' }).click();
 await a.locator('.karte-reiter').getByRole('tab', { name: /Dokumente \(1\)/ }).click();
 ok(await a.locator('.dok-kachel img').count() === 1, 'Karte der Rechnung: Reiter „Dokumente“ mit Vorschau');
 await a.screenshot({ path: '/tmp/pruef/dok-2.png' });
+// Skizze auf dem PDF (E3/E4): ✏️ beim Ansehen, ein Strich je Zug auf der Seite, „mit Skizze?“ beim Herunterladen
+await a.locator('.dok-kachel').first().click();
+const an = a.getByRole('dialog', { name: /^Ansehen:/ }); await an.locator('.pdf-blatt canvas').first().waitFor();
+await an.getByRole('button', { name: /Skizzieren/ }).click();
+const sb = await an.locator('.pdf-blatt').first().boundingBox();
+await a.mouse.move(sb.x + sb.width * 0.3, sb.y + sb.height * 0.3); await a.mouse.down();
+for (let i = 1; i <= 6; i++) await a.mouse.move(sb.x + sb.width * 0.3 + i * 15, sb.y + sb.height * 0.3 + (i % 2) * 8);
+await a.mouse.up(); await a.waitForTimeout(800);
+const st = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte.skizzenstrich?.filter((x) => !x.geloescht) ?? [];
+ok(st.length === 1 && st[0].werte.anker === 'ziel:seite:1' && /^datei:/.test(st[0].werte.ziel), 'Strich auf Seite 1 des Dokuments: ' + st[0]?.werte.ziel);
+ok(await an.locator('.pdf-ebene path').count() === 1, 'die Ebene zeigt ihn');
+const [lad] = await Promise.all([a.waitForEvent('download'), (async () => {
+  await an.getByRole('button', { name: 'Herunterladen' }).click();
+  const f = a.getByRole('dialog', { name: 'Mit Skizze?' }); await f.waitFor(); await f.getByRole('button', { name: 'Mit Skizze' }).click(); })()]);
+ok(/mit Skizze\)\.pdf$/.test(lad.suggestedFilename()), 'PDF mit Skizze: ' + lad.suggestedFilename());
+const pf = await lad.path(); const inhalt = readFileSync(pf);
+ok(inhalt.subarray(0, 5).toString() === '%PDF-' && inhalt.length > readFileSync('/tmp/pruef/scan-rechnung.pdf').length, 'gültiges PDF, größer als das Original');
+await an.getByRole('button', { name: 'Schließen' }).click();
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

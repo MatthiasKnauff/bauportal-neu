@@ -3,6 +3,7 @@
 // Die Dateien bleiben auf dem Dateiserver und werden nicht ins Gerät geholt – diese Ansicht braucht Verbindung.
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { dateiZeigen } from './baukasten/ansehen';
+import { dateiZiel } from '../kern/skizze';
 import { For, Show, createEffect, createMemo, createSignal, on, type JSX } from 'solid-js';
 import { createStore } from 'solid-js/store';
 import type { Zeile } from '../kern/befehl';
@@ -130,7 +131,9 @@ export function DateienAnsicht() {
   const adresse = (name: string, laden = false) => `/api/ablage/datei?projekt=${projekt()!.id}&pfad=${encodeURIComponent(pfad() ? `${pfad()}/${name}` : name)}${laden ? '&laden=1' : ''}`;
   const oeffne = (z: Zeile) => { const e = eintrag(z.id); if (!e) return; if (e.ordner) gehe(pfad() ? `${pfad()}/${e.name}` : e.name); else zeigen(e.name); };
   // Fotos und PDFs im Fenster des Bauportals ansehen (mit ‹ › durch die übrigen im Ordner), alles andere herunterladen – nie ein neuer Tab
-  const zeigen = (name: string) => dateiZeigen((ordner[pfad()] ?? []).filter((x) => !x.ordner).map((x) => ({ name: x.name, url: adresse(x.name), laden: adresse(x.name, true) })), name);
+  // Skizze auf PDFs (E3): Ziel ist der Pfad im Projektordner
+  const skizze = (name: string) => ({ projekt: projekt()!.id, ziel: dateiZiel(pfad() ? `${pfad()}/${name}` : name) });
+  const zeigen = (name: string) => dateiZeigen((ordner[pfad()] ?? []).filter((x) => !x.ordner).map((x) => ({ name: x.name, url: adresse(x.name), laden: adresse(x.name, true), skizze: skizze(x.name) })), name);
 
   const krumen = () => pfad().split('/').filter(Boolean);
   const leer = (text: string) => <div class="mitte"><p class="still-text">{text}</p></div>;
@@ -248,7 +251,7 @@ export function AlleDateien() {
     werte: { name: d.name, ordner: d.ordner, art: endung(d.name).toUpperCase() || 'Datei', groesse: d.groesse, geaendert: d.geaendert } })));
   const datei = createMemo(() => alle().find((d) => d.pfad === gewaehlt()));
   const adresse = (pfad: string, laden = false) => `/api/ablage/datei?projekt=${projekt()!.id}&pfad=${encodeURIComponent(pfad)}${laden ? '&laden=1' : ''}`;
-  const zeigen = (pfad: string) => dateiZeigen(zeilen().map((z) => ({ name: z.id, url: adresse(z.id), laden: adresse(z.id, true) })), pfad);
+  const zeigen = (pfad: string) => dateiZeigen(zeilen().map((z) => ({ name: z.id, url: adresse(z.id), laden: adresse(z.id, true), skizze: { projekt: projekt()!.id, ziel: dateiZiel(z.id) } })), pfad);
   const leer = (text: string) => <div class="mitte"><p class="still-text">{text}</p></div>;
   return (
     <Show when={projekt()} fallback={<Rahmen schluessel="dateien.alle" inhalt={leer('Bitte oben ein Projekt wählen.')} />}>
