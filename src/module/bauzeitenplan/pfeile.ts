@@ -4,7 +4,7 @@ import type { L } from './bearbeiten';
 import type { Termin } from './rechnung';
 
 export type Pfeilmodus = 'markiert' | 'kritisch' | 'alle' | 'keine';
-export interface Pfeil { id: string; d: string; kritisch: boolean; x2: number; yb: number; links: boolean }
+export interface Pfeil { id: string; d: string; kritisch: boolean; x2: number; yb: number; links: boolean; zuMarkiert: 'vor' | 'nach' | '' }   // zuMarkiert: Verknüpfung zum Vorgänger bzw. Nachfolger der gewählten Leistung
 
 /** zeile: Vorgang → sichtbare Zeile; x/xEnde: Arbeitstag → Bildpunkt (Anfang bzw. Ende eines Abschnitts); h: Zeilenhöhe. */
 export function pfeilWege(links: L[], termine: Map<string, Termin>, zeile: Map<string, number>, modus: Pfeilmodus | string, markiert: string | null,
@@ -20,6 +20,6 @@ export function pfeilWege(links: L[], termine: Map<string, Termin>, zeile: Map<s
       const vonEnde = l.art === 'ea' || l.art === 'ee', nachEnde = l.art === 'ee' || l.art === 'ae';
       const x1 = vonEnde ? g.xEnde(a.s, a.f) : g.x(a.s), x2 = nachEnde ? g.xEnde(b.s, b.f) : g.x(b.s);
       const knick = vonEnde ? x1 + 6 : x1 - 6, rein = nachEnde ? x2 + 6 : x2 - 6;
-      return { id: l.id, d: `M${x1},${ya} H${knick} V${yb} H${rein} L${x2},${yb}`, kritisch: !!(t.get(l.von)!.kritisch && t.get(l.nach)!.kritisch), x2, yb, links: !nachEnde };
+      return { id: l.id, d: `M${x1},${ya} H${knick} V${yb} H${rein} L${x2},${yb}`, kritisch: !!(t.get(l.von)!.kritisch && t.get(l.nach)!.kritisch), x2, yb, links: !nachEnde, zuMarkiert: markiert && l.nach === markiert ? 'vor' : markiert && l.von === markiert ? 'nach' : '' };
     });
 }

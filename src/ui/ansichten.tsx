@@ -1,7 +1,7 @@
 // Ansichten der Module. Die Ansicht eines Objekts kommt von selbst (ObjektAnsicht: Baum, Tabelle, Detailkarte im Rahmen).
 // Hier steht nur, was ein Modul darüber hinaus zeigt – und was es an den Bausteinen über die Stellschrauben einstellt.
 import { MeineUnterschrift } from './baukasten/unterschrift';
-import { EinleitungDerArt, vorgangVorgabe } from './post';
+import { EinleitungDerArt, AusDemBautagebuch, setNeuWahlOffen, vorgangVorgabe } from './post';
 import { HandyGeraete } from './handy';
 import { FeldEingabe } from './baukasten/feld';
 import { MeinPostfach } from './versand';
@@ -515,7 +515,9 @@ const ANPASSUNG: Record<string, Anpassung> = {
   angebot: { kartenZusatz: (z) => <><AngebotSumme angebot={z} /><BesprechungKnopf angebot={z} /></> },
   // Post & Vorgänge: neu von heute und von mir; der Satz der Art im Schreiben an die Firma
   drucklayout: { kartenZusatz: (z) => <LayoutBearbeiten layout={z} oeffnen={layoutOeffnen} objektVon={(id) => zustand()!.module.flatMap((x) => x.ausdrucke ?? []).find((x) => x.id === id)?.objekt} /> },
-  postvorgang: { neuVorgabe: () => vorgangVorgabe(), kartenEinschub: { einleitung: (z) => <EinleitungDerArt z={z} /> } },
+  // wie bisher „＋ Neu …“: erst wählen, was angelegt wird (Vorgang, Nachricht, Schreiben nach VOB/B)
+  postvorgang: { neuVorgabe: () => vorgangVorgabe(), ohneNeu: true, kartenEinschub: { einleitung: (z) => <EinleitungDerArt z={z} />, text: (z) => <AusDemBautagebuch z={z} /> },
+    knoepfe: (f) => (darf('postvorgang', 'schreiben') && f.projekt ? [{ titel: 'Neu …', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => setNeuWahlOffen(String(f.projekt)) }] : []) },
   besprechung: { kartenOben: (z) => <BesprechungAbgleich z={z} />, kartenEinschub: { [GRUNDLAGEN[GRUNDLAGEN.length - 1]![0]]: (z) => <GrundlagenMerken z={z} /> } },
   rechnung: { kartenZusatz: (z) => <RechnungLeiter rechnung={z} />,
     knoepfe: (z) => (darf('rechnung', 'schreiben') ? [{ titel: 'E-Rechnung einlesen …', zeichen: 'datei_hoch', gruppe: 'Austausch', tun: () => rechnungEinlesen(String(z.projekt)) }] : []) },

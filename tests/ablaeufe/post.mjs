@@ -1,5 +1,5 @@
-// Post & Vorgänge (Teil 1): Vorgang festhalten – neu mit Datum und „von mir“, Art Anordnung, Satz der VOB/B einsetzen, als Schreiben drucken
-// – läuft nach f2.mjs
+// Post & Vorgänge: „Neu …“ wie bisher – Vorgang festhalten (Datum, „von mir“), Anordnung mit dem Satz der VOB/B (Projekt eingesetzt), als Schreiben drucken;
+// Mängelrüge vor Abnahme mit Frist, Kündigungsandrohung und den offenen Mängeln der Firma aus dem Bautagebuch – läuft nach f2.mjs und bautagebuch.mjs
 import { chromium } from 'playwright';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
@@ -11,22 +11,39 @@ const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).jso
 ok(await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Post & Vorgänge$/ }) }).count() === 1, 'Kachel Post & Vorgänge');
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Post & Vorgänge$/ }) }).click(); await a.waitForTimeout(800);
 const leiste = a.getByRole('toolbar', { name: 'Menüleiste' });
-await leiste.getByRole('button', { name: 'Vorgang', exact: true }).click();
-const d = a.getByRole('dialog'); await d.waitFor();
-await d.getByLabel('Betreff').fill('Schalung Decke über EG nachbessern');
-await d.getByRole('button', { name: 'Anlegen' }).click(); await d.waitFor({ state: 'detached' }); await a.waitForTimeout(500);
-let v = (await S()).postvorgang.find((x) => !x.geloescht && x.werte.betreff === 'Schalung Decke über EG nachbessern');
+const neu = async (titel) => { await leiste.getByRole('button', { name: 'Neu …' }).click(); const d = a.getByRole('dialog', { name: 'Neu anlegen' }); await d.waitFor();
+  await d.getByRole('radio', { name: new RegExp(titel) }).click(); await d.waitFor({ state: 'detached' }); await a.waitForTimeout(800); };
+ok(await leiste.getByRole('button', { name: 'Vorgang', exact: true }).count() === 0, 'statt „+ Vorgang“ wie bisher „Neu …“');
+await neu('Vorgang festhalten');
+let v = (await S()).postvorgang.find((x) => !x.geloescht);
+const k = a.locator('.platz-rechts');
+ok(await k.getByLabel('Betreff').count() === 1, 'der neue Vorgang steht gleich in seiner Karte');
+await k.getByLabel('Betreff').fill('Schalung Decke über EG nachbessern'); await k.getByLabel('Betreff').blur(); await a.waitForTimeout(400);
+v = (await S()).postvorgang.find((x) => x.id === v.id);
 ok(v && v.werte.art === 'gespraech' && /^\d{4}-\d{2}-\d{2}$/.test(v.werte.datum ?? '') && v.werte.von, 'neu: Gesprächsnotiz von heute, von mir');
 // Art Anordnung: der Satz der VOB/B lässt sich einsetzen
 await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'postvorgang', art: 'aendern', objektId: v.id, werte: { art: 'anordnung', text: 'Die Schalung ist bis Freitag nachzubessern.' } }] } });
 await a.waitForTimeout(800);
-const k = a.locator('.platz-rechts');
 await k.getByRole('button', { name: /Satz zur Art einsetzen/ }).click(); await a.waitForTimeout(500);
 v = (await S()).postvorgang.find((x) => x.id === v.id);
-ok(/§ 4 Abs\. 1 Nr\. 3 VOB\/B/.test(v.werte.einleitung ?? ''), 'Satz der Anordnung eingesetzt');
+ok(/§ 4 Abs\. 1 Nr\. 3 VOB\/B/.test(v.werte.einleitung ?? '') && /Musterprojekt/.test(v.werte.einleitung) && !/\{projekt\}/.test(v.werte.einleitung) && /^Sehr geehrte/.test(v.werte.einleitung), 'Satz der Anordnung mit Anrede und Projekt eingesetzt');
 await k.getByRole('button', { name: /Drucken \/ PDF/ }).click();
 const p = a.getByRole('dialog', { name: /Druckvorschau/ }); await p.waitFor();
 const html = await a.evaluate(() => document.querySelector('.druck-blatt div')?.shadowRoot?.innerHTML ?? '');
 ok(/Anordnung/.test(html) && /§ 4 Abs\. 1 Nr\. 3/.test(html) && /bis Freitag/.test(html), 'Schreiben an die Firma: Art, Satz der VOB/B, Text');
+await p.getByRole('button', { name: 'Schließen' }).click();
+// Mängelrüge vor Abnahme
+await neu('Mängelrüge vor Abnahme');
+const r4 = (await S()).postvorgang.find((x) => !x.geloescht && x.werte.art === 'ruege4');
+const in14 = new Date(Date.now() + 14 * 864e5).toLocaleDateString('sv');
+ok(r4 && r4.werte.frist === in14 && /§ 4 Abs\. 7/.test(r4.werte.einleitung) && /Kündigung|entziehen/.test(r4.werte.einleitung), 'Rüge: Frist in zwei Wochen, Satz mit Kündigungsandrohung');
+const firma = (await S()).bericht_eintrag.find((e) => !e.geloescht && e.werte.art === 'mangel' && e.werte.firma && !e.werte.erledigt);
+ok(!!firma, 'im Bautagebuch ein offener Mangel mit Firma');
+await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'postvorgang', art: 'aendern', objektId: r4.id, werte: { firma: firma.werte.firma } }] } });
+await a.waitForTimeout(800);
+await k.getByRole('button', { name: /Offene Mängel der Firma aus dem Bautagebuch übernehmen/ }).click(); await a.waitForTimeout(500);
+ok(((await S()).postvorgang.find((x) => x.id === r4.id).werte.text ?? '').includes(firma.werte.text), 'offene Mängel der Firma in den Sachverhalt übernommen');
+await k.getByRole('checkbox', { name: /Kündigungsandrohung/ }).uncheck().catch(async () => { await k.getByLabel(/Kündigungsandrohung/).click(); }); await a.waitForTimeout(400);
+ok(await k.getByRole('button', { name: /Satz zur Art einsetzen/ }).count() === 1, 'ohne Kündigungsandrohung: neuer Satz zum Einsetzen');
 ok(fehler.length === 0, 'keine Fehler auf der Seite: ' + fehler.join(' | '));
 await br.close();

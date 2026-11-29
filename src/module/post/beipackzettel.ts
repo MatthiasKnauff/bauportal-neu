@@ -15,7 +15,16 @@ export const VORGANGSARTEN: { wert: string; titel: string; satz: string }[] = [
   { wert: 'bedenken', titel: 'Bedenken (§ 4 Abs. 3 VOB/B)', satz: 'zum Bauvorhaben {projekt} halten wir folgende Bedenken gegen die vorgesehene Art der Ausführung fest:' },
   { wert: 'begehung', titel: 'Begehung', satz: 'anbei das Protokoll der Begehung zum Bauvorhaben {projekt}:' },
   { wert: 'sonst', titel: 'Sonstiges', satz: '' },
+  // Schreiben an Firmen nach VOB/B (wie bisher, Mustertexte aus dem bisherigen Bauportal); {frist} wird eingesetzt
+  { wert: 'ruege4', titel: 'Mängelrüge vor Abnahme (§ 4 Abs. 7 VOB/B)', satz: 'bei der Ausführung Ihrer Leistungen zum Bauvorhaben {projekt} wurden die nachfolgend aufgeführten Mängel festgestellt. Gemäß § 4 Abs. 7 Satz 1 VOB/B sind Sie verpflichtet, mangelhafte Leistungen auf eigene Kosten durch mangelfreie zu ersetzen. Wir fordern Sie auf, die Mängel bis zum {frist} vollständig zu beseitigen und uns die Beseitigung schriftlich anzuzeigen.' },
+  { wert: 'ruege13', titel: 'Mängelrüge nach Abnahme (§ 13 Abs. 5 VOB/B)', satz: 'an den von Ihnen ausgeführten und abgenommenen Leistungen zum Bauvorhaben {projekt} sind die nachfolgend aufgeführten Mängel aufgetreten. Gemäß § 13 Abs. 5 Nr. 1 VOB/B verlangen wir hiermit schriftlich die Beseitigung dieser Mängel auf Ihre Kosten. Wir setzen Ihnen hierzu eine Frist bis zum {frist}. Bitte teilen Sie uns umgehend mit, wann Sie mit den Arbeiten beginnen, und zeigen Sie uns die Beseitigung schriftlich an, damit wir sie gemeinsam abnehmen können.\n\nKommen Sie dieser Aufforderung nicht innerhalb der Frist nach, werden wir die Mängel gemäß § 13 Abs. 5 Nr. 2 VOB/B auf Ihre Kosten durch ein anderes Unternehmen beseitigen lassen. Wir weisen darauf hin, dass der Anspruch auf Beseitigung der gerügten Mängel mit Zugang dieses Schreibens neu zu verjähren beginnt (§ 13 Abs. 5 Nr. 1 Satz 2 VOB/B). Weitere Ansprüche, insbesondere nach § 13 Abs. 6 und 7 VOB/B, bleiben vorbehalten.' },
+  { wert: 'terminruege', titel: 'Terminrüge (§ 5 Abs. 3/4 VOB/B)', satz: 'zum Bauvorhaben {projekt} stellen wir fest, dass die Ausführung Ihrer Leistungen hinter dem vereinbarten Bauablauf zurückbleibt bzw. die Baustelle nicht ausreichend besetzt ist (siehe unten). Gemäß § 5 Abs. 3 VOB/B fordern wir Sie auf, unverzüglich Abhilfe zu schaffen und die Arbeiten bis zum {frist} so zu fördern, dass die vereinbarten Termine eingehalten werden. Nach fruchtlosem Ablauf der Frist behalten wir uns die Rechte aus § 5 Abs. 4 VOB/B vor, insbesondere Schadensersatz nach § 6 Abs. 6 VOB/B und die Entziehung des Auftrags nach § 8 Abs. 3 VOB/B.' },
 ];
+/** Rügen: mit Frist (ab Werk zwei Wochen) und den Mängeln bzw. Ausfällen der Firma aus dem Bautagebuch. */
+export const RUEGEN = ['ruege4', 'ruege13', 'terminruege'];
+/** Mängelrüge vor Abnahme: Kündigungsandrohung (wie bisher an/aus) – der Satz danach. */
+export const KUENDIGUNG = { ja: ' Wir erklären bereits jetzt, dass wir Ihnen nach fruchtlosem Ablauf dieser Frist den Auftrag für die betroffenen Leistungen gemäß § 4 Abs. 7 Satz 3 i. V. m. § 8 Abs. 3 VOB/B entziehen und die Mängel auf Ihre Kosten durch ein anderes Unternehmen beseitigen lassen werden. Ansprüche auf Ersatz eines entstehenden Schadens (§ 4 Abs. 7 Satz 2 VOB/B) und weitere Rechte bleiben vorbehalten.',
+  nein: ' Nach fruchtlosem Ablauf der Frist behalten wir uns die Rechte aus § 4 Abs. 7 VOB/B vor. Ansprüche auf Ersatz eines entstehenden Schadens (§ 4 Abs. 7 Satz 2 VOB/B) und weitere Rechte bleiben vorbehalten.' };
 
 const rechte = { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung'] };
 
@@ -31,7 +40,8 @@ export const postvorgang: ObjektModell = {
     { name: 'firma', titel: 'Firma / Beteiligte:r', art: 'verweis', ziel: 'kontakt', inListe: true, breite: 220, gruppe: 'Vorgang' },
     { name: 'person', titel: 'Gesprochen mit', art: 'text', spalte: true, breite: 160, gruppe: 'Vorgang' },
     { name: 'betreff', titel: 'Betreff', art: 'text', inListe: true, breite: 320, gruppe: 'Vorgang' },
-    { name: 'text', titel: 'Was war', art: 'langtext', gruppe: 'Vorgang' },
+    { name: 'text', titel: 'Sachverhalt', art: 'langtext', gruppe: 'Vorgang' },
+    { name: 'kuendigung', titel: 'Mit Kündigungsandrohung (§ 8 Abs. 3 VOB/B)', art: 'ja_nein', gruppe: 'Schreiben an die Firma', wenn: { art: ['ruege4'] } },
     // Satz im Schreiben an die Firma – ab Werk der Satz der Art (VORGANGSARTEN), änderbar
     { name: 'einleitung', titel: 'Einleitung im Schreiben an die Firma', art: 'langtext', gruppe: 'Schreiben an die Firma' },
     { name: 'frist', titel: 'Frist (bis wann)', art: 'datum', spalte: true, breite: 110, gruppe: 'Folgen' },
@@ -63,7 +73,7 @@ export const post: Beipackzettel = {
       { id: 'titel', art: 'titel', text: '{art}', unter: '{projekt}' },
       { id: 'angaben', art: 'felder', felder: ['datum', 'uhrzeit', 'firma', 'person', 'betreff', 'frist'] },
       { id: 'einleitung', art: 'absatz', text: '{einleitung}' },
-      { id: 'text', art: 'text', feld: 'text', titel: 'Was war' },
+      { id: 'text', art: 'text', feld: 'text', titel: 'Sachverhalt' },
     ],
   }],
 };

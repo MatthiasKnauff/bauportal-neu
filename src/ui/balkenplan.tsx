@@ -245,22 +245,22 @@ export function Balkenplan(p: Mitte) {
 
   // Zeitachse: vom Montag vor dem Anfang bis vier Wochen nach dem Ende – und mindestens so weit, dass sie die sichtbare Fläche füllt
   const [sichtBreite, setSichtBreite] = createSignal(0);
-  const achse = createMemo(() => {
-    const k = kal(), t = [...erg().termine.values()];
-    let a = k.tag(0), e = k.tag(Math.max(1, erg().ende));
-    for (const x of t) { a = Math.min(a, k.tag(x.s)); e = Math.max(e, k.tag(Math.max(x.s, x.f - 1))); }
-    a -= 7 + wochentag(a - 7);
-    const fuellen = Math.ceil((sichtBreite() - spalten().reduce((n, c) => n + c.breite, 0)) / px());
-    return { t0: a, t1: Math.max(e + 28, a + fuellen) };
-  });
-  const x = (w: number) => (kal().tag(w) - achse().t0) * px();
-  const xEnde = (s: number, f: number) => (f > s ? (kal().tag(f - 1) + 1 - achse().t0) * px() : x(s));
   const breiteL = () => spalten().reduce((s, c) => s + c.breite, 0);
   const breiteR = () => (achse().t1 - achse().t0 + 1) * px();
   // Tabelle | Diagramm wie bisher: die Trennung lässt sich ziehen (je Gerät gemerkt), die Tabelle rollt in ihrem Teil waagerecht
   const [teilWunsch, setTeilWunsch] = createSignal<number>(holen('bzp.teil', 0));
   createEffect(() => merken('bzp.teil', teilWunsch()));
   const breiteT = () => Math.max(120, Math.min(breiteL(), teilWunsch() || Math.round(sichtBreite() * 0.6), sichtBreite() - 160));
+  const achse = createMemo(() => {
+    const k = kal(), t = [...erg().termine.values()];
+    let a = k.tag(0), e = k.tag(Math.max(1, erg().ende));
+    for (const x of t) { a = Math.min(a, k.tag(x.s)); e = Math.max(e, k.tag(Math.max(x.s, x.f - 1))); }
+    a -= 7 + wochentag(a - 7);
+    const fuellen = Math.ceil((sichtBreite() - breiteT()) / px());   // neben dem sichtbaren Tabellenteil (seine übrigen Spalten rollen darin), nicht neben allen Spalten
+    return { t0: a, t1: Math.max(e + 28, a + fuellen) };
+  });
+  const x = (w: number) => (kal().tag(w) - achse().t0) * px();
+  const xEnde = (s: number, f: number) => (f > s ? (kal().tag(f - 1) + 1 - achse().t0) * px() : x(s));
   const [tabX, setTabX] = createSignal(0);
   const tabXMax = () => Math.max(0, breiteL() - breiteT());
   createEffect(() => { if (tabX() > tabXMax()) setTabX(tabXMax()); });
@@ -828,7 +828,7 @@ export function Balkenplan(p: Mitte) {
                 )}</Show>
               );
             }}</For>
-            <For each={pfeilListe()}>{(a) => <g class="bzp-pfeil" classList={{ kritisch: kritisch() && a.kritisch }} onContextMenu={(e) => linkMenue(e, a.id)}>
+            <For each={pfeilListe()}>{(a) => <g class="bzp-pfeil" classList={{ kritisch: kritisch() && a.kritisch, vor: a.zuMarkiert === 'vor', nach: a.zuMarkiert === 'nach' }} onContextMenu={(e) => linkMenue(e, a.id)}>
               <path d={a.d} /><path d={a.links ? `M${a.x2},${a.yb} l-7,-4.5 v9 z` : `M${a.x2},${a.yb} l7,-4.5 v9 z`} class="bzp-spitze" />
             </g>}</For>
             {/* Vorschau beim Aufziehen: folgt der Maus (bei jeder Bewegung neu gerechnet, nicht nur beim ersten Schritt) */}

@@ -2183,7 +2183,10 @@ test('Bauzeitenplan: Änderung am Master in die Kopien (nur wo die Kopie noch wi
   const { pfeilWege } = await import('../src/module/bauzeitenplan/pfeile');
   const t = new Map([['a', { s: 0, f: 2, kritisch: true, abschnitte: [] }], ['b', { s: 2, f: 4, kritisch: true, abschnitte: [] }]]) as never;
   const p = pfeilWege([{ id: 'l', von: 'a', nach: 'b', art: 'ea', abstand: 0 }], t, new Map([['a', 0], ['b', 1]]), 'kritisch', null, { x: (w) => w * 10, xEnde: (_s, f) => f * 10, h: 30 });
-  assert.deepEqual(p, [{ id: 'l', d: 'M20,15 H26 V45 H14 L20,45', kritisch: true, x2: 20, yb: 45, links: true }]);
+  assert.deepEqual(p, [{ id: 'l', d: 'M20,15 H26 V45 H14 L20,45', kritisch: true, x2: 20, yb: 45, links: true, zuMarkiert: '' }]);
+  // zur gewählten Leistung: die Verknüpfung zu ihrem Vorgänger bzw. Nachfolger (wie bisher blau bzw. orange)
+  const m = (id: string) => pfeilWege([{ id: 'l', von: 'a', nach: 'b', art: 'ea', abstand: 0 }], t, new Map([['a', 0], ['b', 1]]), 'alle', id, { x: (w) => w * 10, xEnde: (_s, f) => f * 10, h: 30 })[0]!.zuMarkiert;
+  assert.equal(m('b'), 'vor'); assert.equal(m('a'), 'nach');
   assert.deepEqual(pfeilWege([{ id: 'l', von: 'a', nach: 'b', art: 'ea', abstand: 0 }], t, new Map([['a', 0], ['b', 1]]), 'keine', null, { x: (w) => w, xEnde: (_s, f) => f, h: 30 }), []);
 });
 

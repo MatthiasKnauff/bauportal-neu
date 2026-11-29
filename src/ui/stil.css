@@ -562,9 +562,11 @@ td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb,
 .bzp-flaeche.zeilen-linie .bzp-zeile.gewaehlt, .bzp-flaeche.zeilen-linie .bzp-zeile.gewaehlt .bzp-zelle { background: var(--flaeche); }
 .bzp-flaeche.zeilen-linie .bzp-zeile.gewaehlt { outline: 1px dashed var(--gefahr); outline-offset: -1px; }
 .bzp-flaeche.zeilen-linie .bzp-streifen.gewaehlt { fill: transparent; stroke: var(--gefahr); stroke-dasharray: 4 3; }
-.bzp-pfeil path { fill: none; stroke: color-mix(in srgb, var(--text) 65%, var(--text-still)); stroke-width: 1.8; } .bzp-pfeil .bzp-spitze { fill: color-mix(in srgb, var(--text) 65%, var(--text-still)); stroke: none; }
-.bzp-pfeil.kritisch path { stroke: var(--gefahr); } .bzp-pfeil.kritisch .bzp-spitze { fill: var(--gefahr); }
-.bzp-zieh { stroke: var(--akzent); stroke-width: 1.8; stroke-dasharray: 4 3; pointer-events: none; } .bzp-zieh-spitze { fill: var(--akzent); }
+/* Verknüpfungen wie bisher: dunkelblau (#1f3864); zur gewählten Leistung die Vorgänger blau, die Nachfolger orange und kräftiger */
+.bzp-pfeil { --pfeil: #1f3864; } .bzp-pfeil.kritisch { --pfeil: var(--gefahr); } .bzp-pfeil.vor { --pfeil: #1e6fd9; } .bzp-pfeil.nach { --pfeil: #e8710a; }
+.bzp-pfeil path { fill: none; stroke: var(--pfeil); stroke-width: 1.8; } .bzp-pfeil .bzp-spitze { fill: var(--pfeil); stroke: none; }
+.bzp-pfeil.vor path, .bzp-pfeil.nach path { stroke-width: 2.4; }
+.bzp-zieh { stroke: #f08a00; stroke-width: 2; stroke-dasharray: 5 3; pointer-events: none; } .bzp-zieh-spitze { fill: #f08a00; }   /* wie bisher orange */
 .bzp-zielzeile { fill: color-mix(in srgb, var(--akzent) 12%, transparent); stroke: var(--akzent); stroke-width: 1; pointer-events: none; }
 .bzp-leer { padding: 8px 12px; }
 .plandruck { display: flex; gap: 16px; min-height: 0; height: 100%; width: 100%; }
