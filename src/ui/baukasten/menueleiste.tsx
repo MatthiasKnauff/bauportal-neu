@@ -21,7 +21,8 @@ export interface Knopf {
   rot?: boolean;               // in Rot (Löschen) – wie im bisherigen Bauportal
   handyPlus?: boolean;         // am Handy das ＋ unten in der Leiste (sonst der Hauptknopf)
   nurHandy?: boolean;          // nur am Handy (dort ohnehin unten als ＋) – nicht in der Menüleiste
-  amHandy?: boolean;           // am Handy sichtbar in der Leiste (sonst dort in „⋯“) – nur für das, was man unterwegs ständig braucht
+  amHandy?: boolean | 'betont'; // am Handy sichtbar in der Leiste (sonst dort in „⋯“) – nur was man unterwegs ständig braucht; betont: gefüllt mit Text (wie bisher „PDF“)
+  handyLinks?: boolean;        // nur am Handy: steht links statt „Ansicht ▾“ (mit inhalt, z. B. die Wahl des Berichts) – Ansicht und Zurück wandern dann in „⋯“
   inhalt?: () => JSX.Element;  // statt eines Knopfs ein eigenes Element in der Gruppe (z. B. die Fortschrittsstufen im Bauzeitenplan); tun bleibt dann ungenutzt
 }
 
@@ -38,7 +39,7 @@ const NEU = /^Neu\b/;
 function Bandknopf(p: { k: Knopf; neu?: boolean }) {
   if (p.k.inhalt) return <div class="band-eigen" title={p.k.titel}>{p.k.inhalt()}</div>;
   return (
-    <button type="button" class="band-knopf" classList={{ haupt: p.k.haupt, an: p.k.an, rot: p.k.rot, 'band-neu': p.neu && p.k.zeichen !== 'neu' }} disabled={p.k.gesperrt} aria-label={p.k.titel} aria-pressed={p.k.an === undefined ? undefined : p.k.an}
+    <button type="button" class="band-knopf" classList={{ haupt: p.k.haupt, an: p.k.an, rot: p.k.rot, 'band-neu': p.neu && p.k.zeichen !== 'neu', betont: p.k.amHandy === 'betont' }} disabled={p.k.gesperrt} aria-label={p.k.titel} aria-pressed={p.k.an === undefined ? undefined : p.k.an}
       title={p.k.titel} onClick={(e) => p.k.tun(e)}>
       <Show when={p.k.zeichen && istZeichen(p.k.zeichen)} fallback={<span class="band-zeichen-text">{p.k.zeichen ?? ''}</span>}><Zeichen name={p.k.zeichen as never} groesse={20} /></Show>
       <span class="band-text">{p.k.titel}</span>
@@ -73,12 +74,16 @@ function HandyLeiste(p: MenueleisteP) {
     // das Suchfeld bleibt offen, solange etwas darin steht (man sieht, wonach gefiltert ist) – leer klappt es beim Verlassen wieder zur Lupe
     mitte.addEventListener('focusout', () => setTimeout(() => { pruefen(); if (!gesucht() && !mitte!.contains(document.activeElement)) setSucheAuf(false); }, 150)); onCleanup(() => mo.disconnect()); });
   const aufmachen = () => { setSucheAuf(true); queueMicrotask(() => mitte?.querySelector('input')?.focus()); };
-  const sichtbar = () => (p.knoepfe ?? []).filter((k) => !k.nurHandy && (k.amHandy || k.inhalt));
-  const imMehr = () => (p.knoepfe ?? []).filter((k) => !k.nurHandy && !k.amHandy && !k.inhalt);
+  const linksEigen = () => (p.knoepfe ?? []).find((k) => k.handyLinks && k.inhalt);
+  const sichtbar = () => (p.knoepfe ?? []).filter((k) => !k.nurHandy && !k.handyLinks && (k.amHandy || k.inhalt));
+  const imMehr = () => (p.knoepfe ?? []).filter((k) => !k.nurHandy && !k.handyLinks && !k.amHandy && !k.inhalt);
   const punkt = (k: Knopf): Menuepunkt => ({ titel: k.titel, gefahr: k.rot, gesperrt: k.gesperrt, an: k.an,
     tun: () => { const r = mehrKnopf.getBoundingClientRect(); k.tun(new MouseEvent('click', { clientX: r.left, clientY: r.bottom })); } });
   const mehrPunkte = (): Menuepunkt[] => {
     const r = p.rueckgaengig, l: { gruppe: string; punkt: Menuepunkt }[] = [];
+    // links steht etwas Eigenes: die Ansichten und Zurück stehen dann vorn im Menü
+    if (linksEigen() && (p.reiter?.length ?? 0) > 1) l.push({ gruppe: '', punkt: { titel: 'Ansicht', unter: ansichten() } });
+    if (linksEigen() && r) l.push({ gruppe: 'Rückgängig', punkt: { titel: 'Zurück', gesperrt: !r.zurueck(), tun: r.onZurueck } });
     if (r) {
       l.push({ gruppe: 'Rückgängig', punkt: { titel: 'Wieder', gesperrt: !r.vor(), tun: r.onVor } });
       const letzte = r.letzte?.(HOECHSTENS) ?? [];
@@ -90,12 +95,13 @@ function HandyLeiste(p: MenueleisteP) {
   const ansichten = (): Menuepunkt[] => gebuendelt((p.reiter ?? []).map((r) => ({ gruppe: r.abschnitt ?? '', punkt: { titel: r.titel, an: r.id === p.aktiv, tun: () => p.onReiter?.(r.id) } })));
   return (
     <div class="menueleiste menueleiste-handy" classList={{ 'suche-auf': sucheAuf() }} role="toolbar" aria-label="Menüleiste">
-      <Show when={(p.reiter?.length ?? 0) > 1}>
+      <Show when={linksEigen()}>{(k) => <div class="mh-links" title={k().titel}>{k().inhalt!()}</div>}</Show>
+      <Show when={!linksEigen() && (p.reiter?.length ?? 0) > 1}>
         <button type="button" class="mh-ansicht" aria-haspopup="menu" aria-label="Ansicht wählen" onClick={(e) => zeigeMenueUnter(e.currentTarget, ansichten())}>
           <span>{p.reiter!.find((r) => r.id === p.aktiv)?.titel ?? 'Ansicht'}</span> ▾</button>
       </Show>
       <span class="mh-luecke" />
-      <Show when={p.rueckgaengig}>{(r) => <Bandknopf k={{ titel: 'Zurück', zeichen: 'zurueck', gesperrt: !r().zurueck(), tun: r().onZurueck }} />}</Show>
+      <Show when={!linksEigen() && p.rueckgaengig}>{(r) => <Bandknopf k={{ titel: 'Zurück', zeichen: 'zurueck', gesperrt: !r().zurueck(), tun: r().onZurueck }} />}</Show>
       <For each={sichtbar()}>{(k) => <Bandknopf k={k} />}</For>
       <Show when={p.children}>
         <div class="menue-mitte mh-mitte" classList={{ 'mh-versteckt': suche() && !sucheAuf() }} ref={mitte}>{p.children}</div>
@@ -109,7 +115,7 @@ function HandyLeiste(p: MenueleisteP) {
 }
 
 function Band(p: MenueleisteP) {
-  const links = () => (p.knoepfe ?? []).filter((k) => !k.rechts), rechts = () => (p.knoepfe ?? []).filter((k) => k.rechts);
+  const links = () => (p.knoepfe ?? []).filter((k) => !k.rechts && !k.handyLinks), rechts = () => (p.knoepfe ?? []).filter((k) => k.rechts && !k.handyLinks);
   // Reicht der Platz nicht – wie im bisherigen Bauportal: erst kleiner Text unter den Symbolen, dann nur Symbole (Text als Hinweis),
   // dann wandern die hinteren Gruppen links in „»“ (aufklappen). Nie waagerecht rollen. Gemerkt wird, wie breit die Leiste in der
   // größeren Form war; erst wenn wieder so viel Platz ist, kehrt sie zurück. Stufe 3 + n: n Gruppen in „»“.

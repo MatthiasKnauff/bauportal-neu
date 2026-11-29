@@ -6,14 +6,14 @@ import { Dialog } from './dialog';
 export interface Schritt { titel: string; inhalt: () => JSX.Element }
 
 /** wahl: Schritte auslassen (wie bisher „Schritte wählen“ ⚙ je Benutzer:in) – aus: die Titel der ausgelassenen, setzen: speichert sie. */
-export function Schrittweise(p: { knopf: string; titel: string; schritte: Schritt[]; steuer?: (oeffnen: () => void) => void;
+export function Schrittweise(p: { knopf: string; titel: string; schritte: Schritt[]; steuer?: (oeffnen: () => void, waehlen: () => void) => void;
   wahl?: { aus: () => string[]; setzen: (aus: string[]) => void } }) {   // mit steuer: Knopf steht woanders (Menüleiste)
   const [nr, setNr] = createSignal<number | null>(null);
   const [waehlen, setWaehlen] = createSignal(false);
   const gezeigt = () => { const aus = new Set(p.wahl?.aus() ?? []), l = p.schritte.filter((x) => !aus.has(x.titel)); return l.length ? l : p.schritte; };
   const s = () => gezeigt()[Math.min(nr() ?? 0, gezeigt().length - 1)]!;
   const letzter = () => (nr() ?? 0) >= gezeigt().length - 1;
-  p.steuer?.(() => { setWaehlen(false); setNr(0); });
+  p.steuer?.(() => { setWaehlen(false); setNr(0); }, () => { setWaehlen(true); setNr(0); });   // waehlen: gleich „Schritte wählen“ (⚙ neben dem Knopf)
   const umschalten = (titel: string) => { const aus = new Set(p.wahl!.aus()); if (aus.has(titel)) aus.delete(titel); else if (gezeigt().length > 1) aus.add(titel); p.wahl!.setzen([...aus]); };
   return (
     <>

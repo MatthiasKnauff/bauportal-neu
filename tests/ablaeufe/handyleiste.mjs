@@ -20,12 +20,13 @@ await zu('Bautagebuch');
 m = await masse();
 ok(m.leiste < 60, `Bautagebuch: eine Zeile (${Math.round(m.leiste)} px)`);
 ok(await L.getByRole('button', { name: 'PDF' }).isVisible() && await L.getByRole('button', { name: 'Standort' }).isVisible(), 'draußen: PDF und Standort (wie bisher)');
+ok(/Nr\. 1/.test(await L.locator('.mh-links').innerText()), 'links in der Leiste: der Bericht zum Wechseln (wie bisher)');
+ok(await h.getByRole('button', { name: 'Bericht Schritt für Schritt' }).isVisible(), 'groß: Bericht Schritt für Schritt');
 ok(!(await L.getByRole('button', { name: 'Löschen' }).isVisible().catch(() => false)), 'Löschen nicht in der Leiste');
 await L.getByRole('button', { name: 'Weitere Befehle' }).click();
 ok(await h.getByRole('menuitem', { name: 'Löschen' }).count() === 1 && await h.getByRole('menuitem', { name: 'Senden' }).count() === 1, '⋯: Löschen und Senden im Menü');
 ok(await h.locator('.kontextmenue button').count() <= 9, 'höchstens 9 Punkte');
-await h.keyboard.press('Escape');
-await L.getByRole('button', { name: 'Ansicht wählen' }).click();
+await h.getByRole('menuitem', { name: /^Ansicht/ }).click();   // im Bautagebuch steht links der Bericht – die Ansichten in „⋯“
 await h.getByRole('menuitem', { name: 'Mängel' }).click(); await h.waitForTimeout(800);
 ok(/Mängel/.test(await L.getByRole('button', { name: 'Ansicht wählen' }).innerText()), 'Ansicht ▾ zeigt die gewählte Ansicht');
 ok(await h.locator('.standardkarte').count() >= 1 && await h.locator('table').count() === 0, 'Mängel als Karten statt Tabelle');

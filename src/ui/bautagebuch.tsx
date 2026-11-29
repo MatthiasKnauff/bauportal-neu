@@ -386,7 +386,7 @@ function wetterAutomatisch(b: () => Zeile) {
 }
 
 /** „Schritt für Schritt“ durch einen Bericht – am Handy auf der Baustelle. */
-function Schritte(p: { bericht: Zeile; steuer?: (oeffnen: () => void) => void }) {
+function Schritte(p: { bericht: Zeile; steuer?: (oeffnen: () => void, waehlen: () => void) => void }) {
   const m = modell('tagesbericht');
   const felder = (gruppe: string) => () => (
     <div class="schritt-felder">
@@ -408,7 +408,7 @@ function Schritte(p: { bericht: Zeile; steuer?: (oeffnen: () => void) => void })
 
 // Werkzeuge des Berichts (Diktieren, Schritt für Schritt) stehen wie im bisherigen Bauportal in der Menüleiste;
 // ihre Fenster hängen hier am Bericht – geöffnet über die gemeldeten Funktionen.
-interface Werkzeuge { diktat?: () => void; schritte?: () => void }
+interface Werkzeuge { diktat?: () => void; schritte?: () => void; schritteWaehlen?: () => void }
 function Kopf(p: { bericht: Zeile; werkzeuge: Werkzeuge }) {
   const m = modell('tagesbericht');
   const w = () => p.bericht.werte;
@@ -453,7 +453,7 @@ function Kopf(p: { bericht: Zeile; werkzeuge: Werkzeuge }) {
         <Show when={schreiben()}><KopfStift gruppe="Wetter" name="Wetter bearbeiten" titel="Wetter bearbeiten" /></Show>
       </div>
       <Show when={bearbeiten() && bearbeitenBei() === 'Wetter'}><KopfFelder bericht={p.bericht} gruppe="Wetter" /></Show>
-      <Show when={darf('bericht_eintrag', 'schreiben')}><span class="bt-werkzeuge"><Diktieren bericht={p.bericht} steuer={(f) => (p.werkzeuge.diktat = f)} /><Schritte bericht={p.bericht} steuer={(f) => (p.werkzeuge.schritte = f)} /></span></Show>
+      <Show when={darf('bericht_eintrag', 'schreiben')}><span class="bt-werkzeuge"><Diktieren bericht={p.bericht} steuer={(f) => (p.werkzeuge.diktat = f)} /><Schritte bericht={p.bericht} steuer={(f, w) => { p.werkzeuge.schritte = f; p.werkzeuge.schritteWaehlen = w; }} /></span></Show>
     </section>
     <div class="bt-stand">
       <Verlauf objekt="tagesbericht" id={p.bericht.id} unter={[{ objekt: 'bericht_eintrag', feld: 'bericht' }, { objekt: 'foto', feld: 'bericht' }]} zurueck={darf('tagesbericht', 'schreiben') ? { ohne: ['foto'], hinweis: 'Fotos bleiben' } : undefined}
@@ -562,16 +562,20 @@ export function Berichtsseite(p: Mitte) {
   // Menüleiste wie im bisherigen Bauportal: NEU Eintrag, Foto, Mangel, Diktieren · BERICHT Schritt für Schritt, Löschen · AUSGABE PDF
   createEffect(() => {
     const b = bericht();
-    p.setKnoepfe([{ titel: 'Standort', zeichen: 'standort', gruppe: 'Finden', amHandy: true, tun: () => void projektNachStandort() }, ...(b ? [
+    p.setKnoepfe([
+      // am Handy wie bisher ganz links in der Leiste: der Bericht zum Wechseln (Nr. · Datum)
+      ...(b && handy() ? [{ titel: 'Bericht wählen', handyLinks: true, tun: () => undefined, inhalt: () => <Auswahlliste titel="Bericht wählen" aussehen="titel" wert={b.id} onWert={(w) => p.onWahl(w)}
+        optionen={neuesteZuerst(p.alle()).map((z) => ({ wert: z.id, titel: `Nr. ${String(z.werte.nummer ?? '')} · ${datumText(z.werte.datum)}` }))} /> }] : []),
+      { titel: 'Standort', zeichen: 'standort', gruppe: 'Finden', amHandy: true, tun: () => void projektNachStandort() }, ...(b ? [
       // am Handy das ＋ unten: Blatt mit den Abschnitten (Foto, Notiz, Mangel …)
       ...(darf('bericht_eintrag', 'schreiben') ? [{ titel: 'Foto, Notiz, Mangel … hinzufügen', zeichen: 'neu', gruppe: 'Neu', nurHandy: true, handyPlus: true, tun: () => heuteHolen(() => setHinzu(true)) }] : []),
       ...(darf('bericht_eintrag', 'schreiben') ? [{ titel: 'Eintrag', zeichen: 'notiz', gruppe: 'Neu', tun: () => heuteHolen(() => neuIn.get('notiz')?.()) }] : []),
       ...(darf('foto', 'schreiben') ? [{ titel: 'Foto', zeichen: 'foto', gruppe: 'Neu', tun: () => heuteHolen(() => neuIn.get('fotos')?.()) }] : []),
       ...(darf('bericht_eintrag', 'schreiben') ? [{ titel: 'Mangel', zeichen: 'mangel', gruppe: 'Neu', tun: () => heuteHolen(() => neuIn.get('mangel')?.()) },
         { titel: 'Diktieren', zeichen: 'diktieren', gruppe: 'Neu', tun: () => heuteHolen(() => werkzeuge.diktat?.()) },
-        { titel: 'Schritt für Schritt', zeichen: 'schrittweise', gruppe: 'Bericht', amHandy: true, tun: () => heuteHolen(() => werkzeuge.schritte?.()) }] : []),
+        { titel: 'Schritt für Schritt', zeichen: 'schrittweise', gruppe: 'Bericht', tun: () => heuteHolen(() => werkzeuge.schritte?.()) }] : []),
       ...(darf('tagesbericht', 'loeschen') ? [{ titel: 'Löschen', zeichen: 'loeschen', rot: true, gruppe: 'Bericht', tun: () => loesche(modell('tagesbericht'), b) }] : []),
-      ...ausdrucke('tagesbericht').map((a) => ({ titel: 'PDF', zeichen: 'pdf', gruppe: 'Ausgabe', rechts: true, amHandy: true, tun: () => druckOeffnen(a.id, b.id) })),
+      ...ausdrucke('tagesbericht').map((a) => ({ titel: 'PDF', zeichen: 'pdf', gruppe: 'Ausgabe', rechts: true, amHandy: 'betont' as const, tun: () => druckOeffnen(a.id, b.id) })),
       // wie bisher „Teilen → Senden“: der Bericht als PDF per Mail an Beteiligte
       ...ausdrucke('tagesbericht').slice(0, 1).map((a) => ({ titel: 'Senden', zeichen: 'senden', gruppe: 'Teilen', rechts: true, tun: () => perMailSenden(a.id, b.id) })),
     ] : [])]);
@@ -593,9 +597,14 @@ export function Berichtsseite(p: Mitte) {
         return (<>
           <Show when={handy() ? fokus() : null} keyed fallback={<>
             {/* am Handy wie bisher: der Bericht oben zum Wechseln (Nr. · Datum), die Liste links ist dort zugeklappt */}
-            <Show when={handy()}><div class="bt-wahl-handy"><Auswahlliste titel="Bericht wählen" aussehen="titel" wert={id} onWert={(w) => p.onWahl(w)}
-              optionen={neuesteZuerst(p.alle()).map((z) => ({ wert: z.id, titel: `Nr. ${String(z.werte.nummer ?? '')} · ${datumText(z.werte.datum)}` }))} /></div></Show>
             <Kopf bericht={b()} werkzeuge={werkzeuge} />
+            {/* am Handy wie bisher: groß „Bericht Schritt für Schritt“, daneben ⚙ Schritte wählen */}
+            <Show when={handy() && darf('bericht_eintrag', 'schreiben')}>
+              <div class="bt-schritt-handy">
+                <button type="button" class="knopf bt-schritt-knopf" onClick={() => heuteHolen(() => werkzeuge.schritte?.())}><Zeichen name="schrittweise" groesse={18} /> Bericht Schritt für Schritt</button>
+                <button type="button" class="knopf" aria-label="Schritte wählen" title="Schritte wählen" onClick={() => werkzeuge.schritteWaehlen?.()}><Zeichen name="einstellungen" groesse={18} /></button>
+              </div>
+            </Show>
             <Show when={darf('bericht_eintrag', 'lesen')}>
               <Show when={handy()} fallback={<For each={ABSCHNITTE}>{(a) => <Abschnitt a={a} bericht={b()} inhalt={l[a.id]!} />}</For>}>
                 <div class="bt-kacheln">

@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-29-handy', zeit: '2026-11-29T20:00', titel: 'Handy: bildschirmfüllend und aufgeräumt',
+  { id: '2026-11-29-bt-handy', zeit: '2026-11-29T20:50', app: 'bautagebuch', titel: 'Bautagebuch am Handy wie bisher',
+    text: 'Oben links steht wieder der Bericht zum Wechseln (Nr. · Datum), daneben Standort, ein deutlicher PDF-Knopf und die Lupe. Unter dem Bericht groß „Bericht Schritt für Schritt“ mit ⚙ zum Wählen der Schritte. Die Ansichten (Mängel, Zu erledigen …) und Zurück stehen im Bautagebuch unter „⋯“.' },
+  { id: '2026-11-29-handy', zeit: '2026-11-29T20:00', stand: '1df0f49', titel: 'Handy: bildschirmfüllend und aufgeräumt',
     text: 'Am Handy reicht jede App jetzt bis zur Leiste unten und über die ganze Breite – kein grauer Rand mehr. Die Menüleiste ist nur noch eine Zeile: links die Ansicht zum Auswählen („Berichte ▾“), rechts Zurück, die Lupe (das Suchfeld klappt erst beim Tippen auf) und „⋯“ mit allen weiteren Befehlen. Listen erscheinen am Handy immer als Karten, auch dort, wo es bisher nur eine Tabelle gab (z. B. Mängel, Vorgänge).' },
   { id: '2026-11-29-post-verlauf', zeit: '2026-11-29T19:30', stand: 'fdaa2d7', app: 'post', ansicht: 'verlauf', titel: 'Post & Vorgänge: Verlauf',
     text: 'Wie bisher „Verlauf“: was mit wem hin und her ging – Vorgänge, Rügen und gesendete Nachrichten des Projekts in einer Liste. Auswahl Alles · Vorgänge · Rügen · Nachrichten, „nur meine“, Suche, Spalten wählen und sortieren, Export als CSV. Ein Vorgang öffnet seine Karte, eine Nachricht ihr eigenes Fenster.' },
