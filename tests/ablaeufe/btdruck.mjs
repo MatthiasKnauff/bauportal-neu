@@ -10,7 +10,7 @@ await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Bautag
 await a.locator('.bt-kopf').waitFor(); await a.waitForTimeout(500);
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'PDF', exact: true }).click();
 const d = a.getByRole('dialog', { name: /Druckvorschau/ }); await d.waitFor();
-const blatt = () => a.evaluate(() => document.querySelector('.druck-blatt div').shadowRoot.innerHTML);
+const blatt = () => a.evaluate(() => document.querySelector('.druck-blatt-wurzel').shadowRoot.innerHTML);
 const mitFoto = d.getByRole('switch', { name: 'mit Fotos' });
 ok(await mitFoto.count() === 1 && (await mitFoto.getAttribute('aria-checked')) === 'true', '„mit Fotos“ ab Werk an');
 const fotoTeil = async () => /data-stelle="(a_|c_)?fotos"/.test(await blatt());

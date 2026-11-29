@@ -29,7 +29,7 @@ v = (await S()).postvorgang.find((x) => x.id === v.id);
 ok(/§ 4 Abs\. 1 Nr\. 3 VOB\/B/.test(v.werte.einleitung ?? '') && /Musterprojekt/.test(v.werte.einleitung) && !/\{projekt\}/.test(v.werte.einleitung) && /^Sehr geehrte/.test(v.werte.einleitung), 'Satz der Anordnung mit Anrede und Projekt eingesetzt');
 await k.getByRole('button', { name: /Drucken \/ PDF/ }).click();
 const p = a.getByRole('dialog', { name: /Druckvorschau/ }); await p.waitFor();
-const html = await a.evaluate(() => document.querySelector('.druck-blatt div')?.shadowRoot?.innerHTML ?? '');
+const html = await a.evaluate(() => document.querySelector('.druck-blatt-wurzel')?.shadowRoot?.innerHTML ?? '');
 ok(/Anordnung/.test(html) && /§ 4 Abs\. 1 Nr\. 3/.test(html) && /bis Freitag/.test(html), 'Schreiben an die Firma: Art, Satz der VOB/B, Text');
 await p.getByRole('button', { name: 'Schließen' }).click();
 // Mängelrüge vor Abnahme

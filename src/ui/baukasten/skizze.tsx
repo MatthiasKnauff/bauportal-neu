@@ -2,7 +2,7 @@
 // Rückgängig wie überall, und wer gleichzeitig dieselbe Seite offen hat, sieht die Striche über den Abgleich.
 // Gezeichnet wird mit denselben Bausteinen wie im PDF (kern/skizze.ts).
 import { Show, createEffect, createSignal, on, onCleanup, onMount } from 'solid-js';
-import { EIN_TIPP, FARBEN, FORM_TITEL, WERKZEUGE, ZWEI_PUNKTE, angeheftet, aufSeite, strichLinien, strichPfad, type Angeheftet, type Form, type Strich } from '../../kern/skizze';
+import { EIN_TIPP, FARBEN, FORM_TITEL, WERKZEUGE, ZWEI_PUNKTE, angeheftet, aufSeite, strichGruppe, strichLinien, strichPfad, type Angeheftet, type BildAdresse, type Form, type Strich } from '../../kern/skizze';
 import { ausfuehren, ausfuehrenMehrere, lebende } from '../unterbau/abgleich';
 import { ich, neueKennung, rufOhneUhr } from '../unterbau/api';
 import { hinweis } from '../unterbau/meldungen';
@@ -83,97 +83,103 @@ export function Skizzenwerkzeug(p: { ziel: string; wert: Werkzeug; onWert: (w: W
   );
 }
 
-/** Zeichnen auf einer Fläche (auch durch eine Schatten-Wurzel hindurch): der Anker ist das nächste Element mit data-ziel/data-stelle,
- *  die Maße ab seiner linken oberen Ecke in Einheiten des Ziels – beim Ausdruck mm, bei PDF-Seiten Tausendstel der Seitenbreite.
- *  jePx: wie viele Einheiten ein Bildschirmpunkt gerade ist; einheit: eine Einheit als CSS-Länge im Anker; dicke: Linie in Einheiten. */
-export function zeichnenAn(flaeche: HTMLElement, p: { an: () => boolean; werkzeug: () => Werkzeug; jePx: (anker: Element) => number; einheit: (anker: Element) => string; dicke: number; onStrich: (anker: string, s: Strich) => void;
-  onZeigen?: (anker: string, x: number, y: number) => void }): () => void {
-  let lauf: { el: Element; anker: string; punkte: [number, number][]; svg: SVGSVGElement; id: number } | null = null;
-  const ankerVon = (ev: PointerEvent): { el: Element; anker: string } | null => {
-    const start = ev.composedPath()[0] as Element | undefined;
-    const ziel = start?.closest?.('[data-ziel]:not([data-ziel="blatt"])'), stelle = start?.closest?.('[data-stelle]:not([data-stelle="seite"])');
-    // das nähere von beiden: eine Position in der LV-Tabelle vor der Tabelle selbst
-    const el = ziel && (!stelle || stelle.contains(ziel)) ? ziel : stelle ?? start?.closest?.('[data-ziel="blatt"]');
-    if (!el) return null;
-    return { el, anker: el.hasAttribute('data-ziel') ? `ziel:${el.getAttribute('data-ziel')}` : `stelle:${el.getAttribute('data-stelle')}` };
+/** Die Zeichenebene (29.11.2026, ganz neu): eine eigene Ebene ÜBER dem Blatt – das Blatt selbst (Ausdruck, PDF-Seiten) wird beim Skizzieren
+ *  nie angefasst oder neu gezeichnet. Gespeicherte Striche, die Zeiger der anderen und der Strich, der gerade entsteht, liegen hier; jeder
+ *  Strich hängt wie bisher an einem Anker im Blatt (data-ziel/data-stelle) und wandert mit, wenn sich das Blatt ändert. Gezeichnet wird mit
+ *  allen Zwischenpunkten der Maus (getCoalescedEvents), einmal je Bild. Maße ab der linken oberen Ecke des Ankers in seinen Einheiten
+ *  (Ausdruck mm, PDF-Seite Tausendstel der Breite); jePx: Einheiten je Bildschirmpunkt; dicke: Linie in Einheiten.
+ *  Die Ebene liegt im selben (positionierten) Kasten wie das Blatt; stand: ändert sich, wenn das Blatt neu gezeichnet ist. */
+export function Skizzenebene(p: { an: () => boolean; werkzeug: () => Werkzeug; striche: () => Angeheftet[]; zeiger?: () => Angeheftet[]; stand?: () => unknown;
+  jePx: (anker: Element) => number; dicke: number; bild?: BildAdresse; onStrich: (anker: string, s: Strich) => void; onZeigen?: (anker: string, x: number, y: number) => void }) {
+  let ebene!: HTMLDivElement, fest!: SVGGElement, live!: SVGGElement;
+  const [mass, setMass] = createSignal(0);   // Größe der Ebene: danach die Lage der Anker neu messen
+  onMount(() => { const ro = new ResizeObserver(() => setMass((n) => n + 1)); ro.observe(ebene); onCleanup(() => ro.disconnect()); });
+  // Anker im Blatt finden – auch durch abgeschirmte Kästen hindurch (die Druckvorschau steht in einer Schatten-Wurzel)
+  const blatt = (): ParentNode => { const k = ebene.parentElement!; const h = [...k.children].find((c) => c !== ebene && (c as HTMLElement).shadowRoot) as HTMLElement | undefined; return h?.shadowRoot ?? k; };
+  const ankerEl = (anker: string): Element | null => { const [art, ...r] = anker.split(':'), wert = r.join(':').replace(/"/g, '\\"'); return blatt().querySelector(art === 'ziel' ? `[data-ziel="${wert}"]` : `[data-stelle="${wert}"]`); };
+  const lage = (el: Element) => { const o = ebene.getBoundingClientRect(), r = el.getBoundingClientRect(); return { x: r.left - o.left, y: r.top - o.top, s: 1 / p.jePx(el) }; };
+  // gespeicherte Striche und Zeiger: neu nur, wenn sich Striche, Blatt oder Größe ändern – nie beim Zeichnen
+  createEffect(() => {
+    void mass(); void p.stand?.();
+    const alle = [...p.striche(), ...(p.zeiger?.() ?? [])], je = new Map<string, Angeheftet[]>();
+    for (const x of alle) je.set(x.anker, [...(je.get(x.anker) ?? []), x]);
+    let html = '';
+    for (const [anker, l] of je) { const el = ankerEl(anker); if (!el) continue; const g = lage(el);
+      html += `<g transform="translate(${g.x.toFixed(1)} ${g.y.toFixed(1)}) scale(${g.s})">${l.map((x) => strichGruppe(x, p.dicke, p.bild)).join('')}</g>`; }
+    fest.innerHTML = html;
+  });
+  // Antippen: welcher Anker liegt unter dem Finger? (die Ebene kurz durchlässig, dann im Blatt nachsehen)
+  const ankerUnter = (x: number, y: number): { el: Element; anker: string } | null => {
+    ebene.style.pointerEvents = 'none';
+    let el = document.elementFromPoint(x, y);
+    while (el && (el as HTMLElement).shadowRoot) { const innen = (el as HTMLElement).shadowRoot!.elementFromPoint(x, y); if (!innen || innen === el) break; el = innen; }
+    ebene.style.pointerEvents = '';
+    const ziel = el?.closest?.('[data-ziel]:not([data-ziel="blatt"])'), stelle = el?.closest?.('[data-stelle]:not([data-stelle="seite"])');
+    const a = ziel && (!stelle || stelle.contains(ziel)) ? ziel : stelle ?? el?.closest?.('[data-ziel="blatt"]');   // das nähere von beiden
+    return a ? { el: a, anker: a.hasAttribute('data-ziel') ? `ziel:${a.getAttribute('data-ziel')}` : `stelle:${a.getAttribute('data-stelle')}` } : null;
   };
-  const punkt = (ev: PointerEvent, el: Element): [number, number] => { const r = el.getBoundingClientRect(), k = p.jePx(el); return [(ev.clientX - r.left) * k, (ev.clientY - r.top) * k]; };
-  const zeigen = () => {
-    if (!lauf) return;
-    const w = p.werkzeug();
-    if (w.form !== 'auswahl') lauf.svg.innerHTML = strichPfad({ form: w.form, farbe: w.farbe, punkte: lauf.punkte, text: w.text }, p.dicke);
+  const punkt = (x: number, y: number, el: Element): [number, number] => { const r = el.getBoundingClientRect(), k = p.jePx(el); return [(x - r.left) * k, (y - r.top) * k]; };
+  let lauf: { el: Element; anker: string; punkte: [number, number][]; id: number } | null = null, bild = 0, zuletztGezeigt = 0;
+  const zeigen = () => {   // einmal je Bild: nur der eine Strich, der gerade entsteht
+    if (bild) return;
+    bild = requestAnimationFrame(() => { bild = 0; if (!lauf) { live.innerHTML = ''; return; } const w = p.werkzeug(), g = lage(lauf.el);
+      if (w.form === 'auswahl') return;
+      live.setAttribute('transform', `translate(${g.x} ${g.y}) scale(${g.s})`);
+      live.innerHTML = strichPfad({ form: w.form, farbe: w.farbe, punkte: lauf.punkte, text: w.text, bild: w.bild }, p.dicke, p.bild); });
   };
-  // Auswählen: Antippen nimmt den obersten Strich unter dem Finger (Umschalt: dazu/weg), Aufziehen nimmt alle im Rahmen
+  // Auswählen: Antippen nimmt den obersten Strich (Umschalt: dazu/weg), Aufziehen alle im Rahmen – nur Striche der Skizze
   let zug: { x: number; y: number; id: number; rahmen: HTMLDivElement; dazu: boolean } | null = null;
-  const striche = () => [...((flaeche.shadowRoot ?? flaeche).querySelectorAll('[data-strich]'))] as Element[];
   const runter = (ev: PointerEvent) => {
     if (!p.an() || ev.button > 0) return;
-    if (p.werkzeug().form === 'auswahl') {
-      ev.preventDefault();
-      const rahmen = document.createElement('div'); rahmen.className = 'skizze-auswahlrahmen'; document.body.appendChild(rahmen);
-      zug = { x: ev.clientX, y: ev.clientY, id: ev.pointerId, rahmen, dazu: ev.shiftKey || ev.ctrlKey || ev.metaKey };
-      flaeche.setPointerCapture(ev.pointerId);
-      return;
-    }
-    const a = ankerVon(ev);
-    if (!a) return;
     ev.preventDefault();
     const w = p.werkzeug();
-    if (w.form === 'auswahl' || (w.form === 'text' && !w.text.trim()) || (w.form === 'bild' && !w.bild)) return;
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('viewBox', '0 0 1 1'); svg.setAttribute('class', 'skizze');
-    const e = p.einheit(a.el);   // wie ankerSvg: eine Einheit des Ziels breit, der Strich ragt darüber hinaus
-    svg.setAttribute('style', `position:absolute;left:0;top:0;width:${e};height:${e};overflow:visible;pointer-events:none`);
-    // für die Dauer des Zeichnens: der Anker trägt den Strich (wie im Ausdruck selbst, [data-skizze])
-    a.el.setAttribute('data-skizze', '');
-    a.el.appendChild(svg);
-    lauf = { ...a, punkte: [punkt(ev, a.el)], svg, id: ev.pointerId };
-    flaeche.setPointerCapture(ev.pointerId);
-    zeigen();
+    if (w.form === 'auswahl') {
+      const rahmen = document.createElement('div'); rahmen.className = 'skizze-auswahlrahmen'; document.body.appendChild(rahmen);
+      zug = { x: ev.clientX, y: ev.clientY, id: ev.pointerId, rahmen, dazu: ev.shiftKey || ev.ctrlKey || ev.metaKey };
+      ebene.setPointerCapture(ev.pointerId); return;
+    }
+    if ((w.form === 'text' && !w.text.trim()) || (w.form === 'bild' && !w.bild)) return;
+    const a = ankerUnter(ev.clientX, ev.clientY); if (!a) return;
+    lauf = { ...a, punkte: [punkt(ev.clientX, ev.clientY, a.el)], id: ev.pointerId };
+    ebene.setPointerCapture(ev.pointerId); zeigen();
   };
   const bewegt = (ev: PointerEvent) => {
     if (zug && ev.pointerId === zug.id) {
       const l = Math.min(zug.x, ev.clientX), o = Math.min(zug.y, ev.clientY);
-      Object.assign(zug.rahmen.style, { left: `${l}px`, top: `${o}px`, width: `${Math.abs(ev.clientX - zug.x)}px`, height: `${Math.abs(ev.clientY - zug.y)}px` });
-      return;
+      Object.assign(zug.rahmen.style, { left: `${l}px`, top: `${o}px`, width: `${Math.abs(ev.clientX - zug.x)}px`, height: `${Math.abs(ev.clientY - zug.y)}px` }); return;
     }
-    if (p.onZeigen && p.an()) { const a = lauf ?? ankerVon(ev); if (a) { const q = punkt(ev, a.el); p.onZeigen(a.anker, q[0], q[1]); } }
+    // der eigene Zeiger für die anderen (gesendet wird ohnehin nur alle 300 ms) – auch ohne zu zeichnen, dann höchstens alle 100 ms nachgesehen
+    if (p.onZeigen && p.an() && (lauf || Date.now() - zuletztGezeigt > 100)) { zuletztGezeigt = Date.now(); const a = lauf ?? ankerUnter(ev.clientX, ev.clientY); if (a) { const q = punkt(ev.clientX, ev.clientY, a.el); p.onZeigen(a.anker, q[0], q[1]); } }
     if (!lauf || ev.pointerId !== lauf.id) return;
-    const f = p.werkzeug().form;
-    if (f === 'auswahl' || EIN_TIPP.includes(f)) return;
-    const q = punkt(ev, lauf.el);
-    if (ZWEI_PUNKTE.includes(f)) lauf.punkte = [lauf.punkte[0]!, q];
-    else { const l = lauf.punkte.at(-1)!; if (Math.hypot(q[0] - l[0], q[1] - l[1]) > 0.4) lauf.punkte.push(q); }
+    const f = p.werkzeug().form; if (f === 'auswahl' || EIN_TIPP.includes(f)) return;
+    if (ZWEI_PUNKTE.includes(f)) lauf.punkte = [lauf.punkte[0]!, punkt(ev.clientX, ev.clientY, lauf.el)];
+    else for (const e of ev.getCoalescedEvents?.() ?? [ev]) { const q = punkt(e.clientX, e.clientY, lauf.el), l = lauf.punkte.at(-1)!; if (Math.hypot(q[0] - l[0], q[1] - l[1]) > 0.25 * p.dicke) lauf.punkte.push(q); }
     zeigen();
   };
   const hoch = (ev: PointerEvent) => {
     if (zug && ev.pointerId === zug.id) {
       const z = zug; zug = null; z.rahmen.remove();
       const r = { l: Math.min(z.x, ev.clientX), o: Math.min(z.y, ev.clientY), r: Math.max(z.x, ev.clientX), u: Math.max(z.y, ev.clientY) };
-      const getippt = r.r - r.l < 5 && r.u - r.o < 5, toleranz = 6;
-      const treffer = getippt
-        ? striche().filter((el) => { const b = el.getBoundingClientRect(); return ev.clientX >= b.left - toleranz && ev.clientX <= b.right + toleranz && ev.clientY >= b.top - toleranz && ev.clientY <= b.bottom + toleranz; }).slice(-1)
-        : striche().filter((el) => { const b = el.getBoundingClientRect(); return b.left < r.r && b.right > r.l && b.top < r.u && b.bottom > r.o; });
+      const getippt = r.r - r.l < 5 && r.u - r.o < 5, t = 6, alle = [...fest.querySelectorAll('[data-strich]')];
+      const treffer = getippt ? alle.filter((el) => { const b = el.getBoundingClientRect(); return ev.clientX >= b.left - t && ev.clientX <= b.right + t && ev.clientY >= b.top - t && ev.clientY <= b.bottom + t; }).slice(-1)
+        : alle.filter((el) => { const b = el.getBoundingClientRect(); return b.left < r.r && b.right > r.l && b.top < r.u && b.bottom > r.o; });
       const ids = treffer.map((el) => el.getAttribute('data-strich')!).filter(Boolean);
-      if (z.dazu) { const n = new Set(auswahl()); for (const id of ids) { if (n.has(id) && getippt) n.delete(id); else n.add(id); } setAuswahl(n); }
-      else setAuswahl(new Set(ids));
+      if (z.dazu) { const n = new Set(auswahl()); for (const id of ids) { if (n.has(id) && getippt) n.delete(id); else n.add(id); } setAuswahl(n); } else setAuswahl(new Set(ids));
       return;
     }
     if (!lauf || ev.pointerId !== lauf.id) return;
-    const l = lauf, w = p.werkzeug();
-    lauf = null;
-    l.svg.remove();
+    const l = lauf, w = p.werkzeug(); lauf = null; zeigen();
     if (w.form === 'auswahl') return;
-    const kurz = ZWEI_PUNKTE.includes(w.form) && l.punkte.length < 2;
     // Unterschrift: der Kasten beginnt an der angetippten Stelle (Maß wie die Linien: beim Ausdruck rund 50 × 18 mm)
     if (w.form === 'bild') { const [x, y] = l.punkte[0]!; p.onStrich(l.anker, { form: 'bild', farbe: w.farbe, punkte: [[x, y - p.dicke * 15], [x + p.dicke * 83, y + p.dicke * 15]], text: w.text, bild: w.bild }); return; }
-    if (!kurz) p.onStrich(l.anker, { form: w.form, farbe: w.farbe, punkte: l.punkte, ...(w.form === 'text' ? { text: w.text.trim() } : {}) });
+    if (!(ZWEI_PUNKTE.includes(w.form) && l.punkte.length < 2)) p.onStrich(l.anker, { form: w.form, farbe: w.farbe, punkte: l.punkte, ...(w.form === 'text' ? { text: w.text.trim() } : {}) });
   };
-  flaeche.addEventListener('pointerdown', runter);
-  flaeche.addEventListener('pointermove', bewegt);
-  flaeche.addEventListener('pointerup', hoch);
-  flaeche.addEventListener('pointercancel', hoch);
-  return () => { flaeche.removeEventListener('pointerdown', runter); flaeche.removeEventListener('pointermove', bewegt); flaeche.removeEventListener('pointerup', hoch); flaeche.removeEventListener('pointercancel', hoch); };
+  return (
+    <div class="skizzenebene" classList={{ an: p.an(), auswahl: p.werkzeug().form === 'auswahl' }} ref={ebene} style={{ 'touch-action': p.an() ? 'none' : 'auto' }}
+      onPointerDown={runter} onPointerMove={bewegt} onPointerUp={hoch} onPointerCancel={hoch} aria-hidden="true">
+      <svg class="skizzenebene-svg"><g ref={fest} /><g ref={live} /></svg>
+    </div>
+  );
 }
 
 /** Ein PDF mit den Strichen darauf (E4: „PDF herunterladen“ mit Skizze) – auf dem Gerät, als Linien im PDF (nicht als Bild),
@@ -229,7 +235,7 @@ export function gemeinsam(ziel: string): { zeiger: () => Zeiger[]; zeigen: (anke
   const [zeiger, setZeiger] = createSignal<Zeiger[]>([]);
   let offen: { anker: string; x: number; y: number } | null = null, zuletzt = 0, aus = false;
   const senden = async (z?: { anker: string; x: number; y: number } | { anker: '' }) => {
-    try { const r = await rufOhneUhr<{ zeiger: Zeiger[] }>('/api/skizze/zeiger', { ziel, ...(z ?? {}) }); if (!aus) setZeiger(r.zeiger); }
+    try { const r = await rufOhneUhr<{ zeiger: Zeiger[] }>('/api/skizze/zeiger', { ziel, ...(z ?? {}) }); if (!aus) setZeiger((alt) => (JSON.stringify(alt) === JSON.stringify(r.zeiger) ? alt : r.zeiger)); }   // nur bei Änderung – sonst zeichnete jede Antwort neu
     catch { /* ohne Netz: keine Zeiger, die Striche kommen über den Abgleich nach */ }
   };
   const takt = setInterval(() => { if (offen && Date.now() - zuletzt > 300) { zuletzt = Date.now(); const z = offen; offen = null; void senden(z); } else if (Date.now() - zuletzt > 1000) { zuletzt = Date.now(); void senden(); } }, 150);

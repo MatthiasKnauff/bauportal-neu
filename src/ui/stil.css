@@ -566,7 +566,7 @@ td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb,
 .bzp-pfeil { --pfeil: #1f3864; } .bzp-pfeil.kritisch { --pfeil: var(--gefahr); } .bzp-pfeil.vor { --pfeil: #1e6fd9; } .bzp-pfeil.nach { --pfeil: #e8710a; }
 .bzp-pfeil path { fill: none; stroke: var(--pfeil); stroke-width: 1.8; } .bzp-pfeil .bzp-spitze { fill: var(--pfeil); stroke: none; }
 .bzp-pfeil.vor path, .bzp-pfeil.nach path { stroke-width: 2.4; }
-.bzp-zieh { stroke: #f08a00; stroke-width: 2; stroke-dasharray: 5 3; pointer-events: none; } .bzp-zieh-spitze { fill: #f08a00; }   /* wie bisher orange */
+.bzp-zieh { stroke: #f08a00; stroke-width: 2; stroke-dasharray: 5 3; pointer-events: none; }   /* wie bisher orange, ohne Spitze (die Maus ist das Ende) */
 .bzp-zielzeile { fill: color-mix(in srgb, var(--akzent) 12%, transparent); stroke: var(--akzent); stroke-width: 1; pointer-events: none; }
 .bzp-leer { padding: 8px 12px; }
 .plandruck { display: flex; gap: 16px; min-height: 0; height: 100%; width: 100%; }
@@ -863,12 +863,16 @@ td.aktiv-zelle { outline: 2px solid var(--akzent); outline-offset: -2px; }
 .schlagworte-vorschlaege small { color: var(--text-still); }
 .bt-rechts-leer { padding: 12px 16px; }
 .bt-pdf { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; }
-.pdf-ansicht { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px; background: var(--still); border-radius: calc(8px * var(--rund)); }
+.pdf-ansicht { flex: 1; min-height: 0; overflow: auto; padding: 8px; background: var(--still); border-radius: calc(8px * var(--rund)); }
+.pdf-seiten { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .pdf-seite { flex: none; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
 .pdf-blatt { flex: none; position: relative; line-height: 0; }
-.pdf-ebene { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.pdf-ansicht.skizzieren { cursor: crosshair; touch-action: none; }
-.ansehen-skizze { position: absolute; right: 12px; top: 56px; width: 250px; max-height: calc(100% - 70px); overflow: auto; background: var(--flaeche); color: var(--text); border-radius: calc(10px * var(--rund)); padding: 12px; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+.druck-blatt-kasten { position: relative; }
+/* Zeichenebene der Skizze: über dem Blatt bzw. den PDF-Seiten, nur beim Skizzieren greifbar */
+.skizzenebene { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.skizzenebene.an { pointer-events: auto; cursor: crosshair; } .skizzenebene.an.auswahl { cursor: default; }
+.skizzenebene-svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
+.ansehen-skizze { position: absolute; z-index: 3; right: 12px; top: 56px; width: 250px; max-height: calc(100% - 70px); overflow: auto; background: var(--flaeche); color: var(--text); border-radius: calc(10px * var(--rund)); padding: 12px; box-shadow: 0 4px 18px rgba(0,0,0,.3); }   /* über der Zeichenebene (z-index 2) */
 @media (max-width: 900px) { .ansehen-skizze { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 46vh; border-radius: calc(14px * var(--rund)) calc(14px * var(--rund)) 0 0; } }
 /* Baustein Kartenrahmen: ohneRahmen – steht schon in einer Fläche und füllt sie; ohneInhaltRand – Inhalt bis an den Rand; Heftzwecke in der Reiterzeile */
 .karte.ohne-rahmen { flex: 1; min-height: 0; width: auto; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
@@ -2017,3 +2021,4 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 @media (max-width: 560px) { .handy-qr { grid-template-columns: 1fr; } }
 .handy-liste { list-style: none; margin: 6px 0 10px; padding: 0; display: grid; gap: 4px; } .handy-liste li { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .handy-liste li.aus b { text-decoration: line-through; color: var(--text-still); }
+

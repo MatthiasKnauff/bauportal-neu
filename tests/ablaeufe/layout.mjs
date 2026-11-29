@@ -14,7 +14,7 @@ await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name
 const d = a.getByRole('dialog', { name: /Druckvorschau/ }); await d.waitFor();
 const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
 const blatt = (f) => a.evaluate(f);
-const innen = () => blatt(() => document.querySelector('.druck-blatt div').shadowRoot.innerHTML);
+const innen = () => blatt(() => document.querySelector('.druck-blatt-wurzel').shadowRoot.innerHTML);
 
 // Art „Layout“ wählen, Layout anlegen
 await d.getByRole('radio', { name: 'Layout', exact: true }).click();
@@ -26,7 +26,7 @@ ok((await S()).druckeinstellung.some((x) => !x.geloescht && x.werte.stelle === '
 
 // Textfeld anlegen, Inhalt mit Platzhalter
 await d.getByRole('button', { name: '+ Text' }).click(); await a.waitForTimeout(500);
-ok(await blatt(() => !!document.querySelector('.druck-blatt div').shadowRoot.querySelector('.lf.gewaehlt')), 'neues Feld steht im Blatt, gewählt');
+ok(await blatt(() => !!document.querySelector('.druck-blatt-wurzel').shadowRoot.querySelector('.lf.gewaehlt')), 'neues Feld steht im Blatt, gewählt');
 const inhalt = d.locator('.layout-feld textarea').first();
 await inhalt.fill('Bauleitung {buero} am {heute}'); await inhalt.blur(); await a.waitForTimeout(600);
 const heute = new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -34,13 +34,13 @@ ok((await innen()).includes(heute), 'Platzhalter {heute} ersetzt: ' + heute);
 
 // im Blatt ziehen: 1-mm-Raster
 const vorher = JSON.parse((await S()).drucklayout.find((x) => x.id === lid).werte.felder)[0];
-const k = await blatt(() => { const r = document.querySelector('.druck-blatt div').shadowRoot.querySelector('.lf.gewaehlt').getBoundingClientRect(); return { x: r.x + 20, y: r.y + 5, r: r.right, b: r.bottom }; });
+const k = await blatt(() => { const r = document.querySelector('.druck-blatt-wurzel').shadowRoot.querySelector('.lf.gewaehlt').getBoundingClientRect(); return { x: r.x + 20, y: r.y + 5, r: r.right, b: r.bottom }; });
 await a.mouse.move(k.x, k.y); await a.mouse.down(); await a.mouse.move(k.x + 60, k.y + 40, { steps: 6 }); await a.mouse.up(); await a.waitForTimeout(600);
 let nachher = JSON.parse((await S()).drucklayout.find((x) => x.id === lid).werte.felder)[0];
 ok(nachher.x > vorher.x && nachher.y > vorher.y, `verschoben: ${vorher.x}/${vorher.y} → ${nachher.x}/${nachher.y}`);
 ok(Number.isInteger(nachher.x) && Number.isInteger(nachher.y), 'auf ganze mm');
 // an der Ecke: Größe
-const e = await blatt(() => { const r = document.querySelector('.druck-blatt div').shadowRoot.querySelector('.lf.gewaehlt').getBoundingClientRect(); return { x: r.right - 3, y: r.bottom - 3 }; });
+const e = await blatt(() => { const r = document.querySelector('.druck-blatt-wurzel').shadowRoot.querySelector('.lf.gewaehlt').getBoundingClientRect(); return { x: r.right - 3, y: r.bottom - 3 }; });
 await a.mouse.move(e.x, e.y); await a.mouse.down(); await a.mouse.move(e.x + 50, e.y + 20, { steps: 6 }); await a.mouse.up(); await a.waitForTimeout(600);
 const groesser = JSON.parse((await S()).drucklayout.find((x) => x.id === lid).werte.felder)[0];
 ok(groesser.w > nachher.w && groesser.h > nachher.h && groesser.x === nachher.x, `Größe an der Ecke: ${nachher.w}×${nachher.h} → ${groesser.w}×${groesser.h}`);

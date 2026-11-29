@@ -15,6 +15,12 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-11-29-skizze-ebene', zeit: '2026-11-29T18:00', titel: 'Skizzieren neu gebaut: flüssig, ohne Aussetzer',
+    text: 'Die Skizze liegt jetzt auf einer eigenen Zeichenebene über dem Ausdruck bzw. den PDF-Seiten. Das Blatt wird beim Zeichnen nie neu aufgebaut (vorher etwa jede Sekunde – dabei ging der Strich verloren), und jeder Strich bekommt alle Zwischenpunkte der Maus.' },
+  { id: '2026-11-29-ansehen-bearbeiten', zeit: '2026-11-29T18:00', titel: 'Druckvorschau: bearbeiten direkt in „Ansehen“',
+    text: 'Keine eigene Art „Bearbeiten“ mehr: in der normalen Ansicht einen Wert anklicken und tippen (Enter übernimmt, Esc verwirft), einen Eintrag anklicken öffnet seine Karte, Überschriften, Kopf und Fuß stellen den Ausdruck ein. Daneben Skizzieren und Layout.' },
+  { id: '2026-11-29-bzp-verknuepfen', zeit: '2026-11-29T18:00', app: 'bauzeitenplan', ansicht: 'plan', titel: 'Verknüpfen: Linie bleibt an der Maus',
+    text: 'Wie im bisherigen Bauportal wird die Linie beim Ziehen direkt gesetzt, ohne Spitze. Behoben: am Rand rollt der Plan mit – dabei blieb das Linienende bisher um den Rollweg zurück.' },
   { id: '2026-11-29-post-neu-ruegen', zeit: '2026-11-29T17:00', app: 'post', ansicht: 'vorgaenge', ziel: '[role=toolbar][aria-label="Menüleiste"] [aria-label="Neu …"]', titel: 'Post & Vorgänge: „Neu …“ und Schreiben nach VOB/B',
     text: 'Wie bisher „Neu …“: Nachricht, Vorgang festhalten, Mängelrüge vor Abnahme (§ 4 Abs. 7, mit oder ohne Kündigungsandrohung), Mängelrüge nach Abnahme (§ 13 Abs. 5), Terminrüge (§ 5 Abs. 3/4) – mit den Mustertexten von bisher, Frist ab Werk in zwei Wochen. Bei Rügen holt ein Knopf die offenen Mängel bzw. die Ausfälle der Firma aus dem Bautagebuch in den Sachverhalt. Behoben: im Schreiben stand statt des Projekts „{projekt}“.' },
   { id: '2026-11-29-bzp-pfeile-achse', zeit: '2026-11-29T17:00', app: 'bauzeitenplan', ansicht: 'plan', titel: 'Bauzeitenplan: Pfeile wie bisher, Zeitachse füllt die Fläche',

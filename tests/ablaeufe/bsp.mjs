@@ -60,7 +60,7 @@ await a.locator('.platz-mitte tbody tr:not([aria-hidden])').first().waitFor(); c
 // Auftragsschreiben: derselbe Vertrag als Brief – Anrede mit Gegenstand, Abschnitte ohne §
 await v.getByRole('button', { name: /Drucken \/ PDF – Auftragsschreiben/ }).click();
 const ds = a.getByRole('dialog', { name: /Auftragsschreiben/ }); await ds.waitFor(); await a.waitForTimeout(400);
-const bs = await ds.locator('.druck-blatt > div').evaluate((el) => el.shadowRoot?.textContent ?? '');
+const bs = await ds.locator('.druck-blatt-wurzel').evaluate((el) => el.shadowRoot?.textContent ?? '');
 ok(/Sehr geehrte Damen und Herren/.test(bs) && /den Auftrag über: \S/.test(bs), 'Auftragsschreiben: Anrede mit dem Gegenstand');
 ok(/Vergütung/.test(bs) && !/§ 3/.test(bs) && /Mit freundlichen Grüßen/.test(bs), 'Auftragsschreiben: Abschnitte ohne §, mit Gruß');
 await ds.getByRole('button', { name: 'Schließen' }).click().catch(() => ds.getByRole('button', { name: 'Abbrechen' }).click());

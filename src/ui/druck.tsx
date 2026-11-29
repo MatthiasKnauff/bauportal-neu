@@ -14,9 +14,9 @@ import { FeldEingabe } from './baukasten/feld';
 import { hinweis } from './unterbau/meldungen';
 import { mailSchreiben } from './versand';
 import { Detailkarte } from './baukasten/detailkarte';
-import { angeheftet, druckZiel, skizzenEinsetzen } from '../kern/skizze';
+import { angeheftet, druckZiel } from '../kern/skizze';
 import { LAYOUT_CSS, Layouteditor, layoutWahl } from './layouteditor';
-import { Skizzenwerkzeug, WERKZEUG_AB_WERK, auswahl, gemeinsam, nachStrich, strichSpeichern, striche, zeichnenAn, zeigerAlsStriche, type Zeiger } from './baukasten/skizze';
+import { Skizzenwerkzeug, WERKZEUG_AB_WERK, auswahl, gemeinsam, nachStrich, Skizzenebene, strichSpeichern, striche, zeigerAlsStriche, type Zeiger } from './baukasten/skizze';
 
 /** Was ein Verzeichnis drucken kann: z. B. die Auswahl, die gefilterte Liste, alle – je mit Einträgen in ihrer Reihenfolge. */
 /** Das Büro-Logo in der Vorschau – die Adresse ändert sich mit seinem Stand (dann lädt der Browser es neu). */
@@ -133,9 +133,10 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   const m = modell(a.objekt);
   const einstellen = () => darf('druckeinstellung', 'schreiben');
   const [stelle, setStelle] = createSignal('seite');
-  // Eine Ansicht, vier Arten (E1, 27.11.2026; Layout 29.11.2026): Ansehen · Bearbeiten (die Daten selbst, Kopf/Fuß/Überschriften: die Druckeinstellungen) · Skizzieren · Layout (wer die Druckeinstellungen ändern darf)
   const einzeln = !a.verzeichnis && !p.mehrere;
-  const [modus, setModus] = createSignal<'ansehen' | 'bearbeiten' | 'skizzieren' | 'layout'>(p.layout && einzeln && einstellen() ? 'layout' : p.unterschreiben?.length && einzeln ? 'skizzieren' : einstellen() || einzeln ? 'bearbeiten' : 'ansehen');
+  // Eine Ansicht (29.11.2026, wie gewünscht): in „Ansehen“ wird zugleich bearbeitet – Werte direkt ändern, Eintrag anklicken öffnet seine Karte,
+  // Überschriften, Kopf und Fuß einstellen; dazu Skizzieren und (für die Büroleitung) Layout
+  const [modus, setModus] = createSignal<'ansehen' | 'skizzieren' | 'layout'>(p.layout && einzeln && einstellen() ? 'layout' : p.unterschreiben?.length && einzeln ? 'skizzieren' : 'ansehen');
   const [karte, setKarte] = createSignal<{ objekt: string; id: string } | null>(null);
   const [werkzeug, setWerkzeug] = createSignal(WERKZEUG_AB_WERK);
   const ziel = druckZiel(a.id, p.objekt);
@@ -143,7 +144,6 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   // gemeinsam (E5): beim Skizzieren die Zeiger der anderen auf diesem Ausdruck
   const [mit, setMit] = createSignal<{ zeiger: () => Zeiger[]; zeigen: (anker: string, x: number, y: number) => void } | null>(null);
   createEffect(() => { if (modus() !== 'skizzieren') { setMit(null); return; } setMit(gemeinsam(ziel)); onCleanup(() => setMit(null)); });
-  const ebene = () => [...skizze().map((x) => ({ ...x, gewaehlt: !!x.id && auswahl().has(x.id) })), ...zeigerAlsStriche(mit()?.zeiger() ?? [], 1.4)];
   const [frageSkizze, setFrageSkizze] = createSignal<((mit: boolean) => void) | null>(null);
   /** „mit Skizze?“ (E4) – nur, wenn auf dem Ausdruck skizziert wurde */
   const mitSkizzeFragen = (tun: (mit: boolean) => void) => (skizze().length ? setFrageSkizze(() => tun) : tun(false));
@@ -175,6 +175,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   const blattMass = () => { const d = daten(); return papier(a, e(), d ? { ...d, papier: papierNachInhalt(a, mitTeilen(), d, DRUCKQUELLEN) } : undefined); };
   const vorlage = () => vorlageVon(a, e(), daten()?.layout);
   onMount(() => { const b = new ResizeObserver(() => setBreite(blatt.parentElement!.clientWidth)); b.observe(blatt.parentElement!); onCleanup(() => b.disconnect()); });
+  const [gezeichnet, setGezeichnet] = createSignal(0);   // das Blatt ist neu gezeichnet
   const [neuZeichnen, setNeuZeichnen] = createSignal(0);   // nach „Esc“ beim direkten Bearbeiten: den alten Stand wieder zeigen
   createEffect(() => {
     void neuZeichnen();
@@ -186,18 +187,18 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
       .seite { flex: 1; }
       .aus { opacity: .3; text-decoration: line-through; }
       .leer { opacity: .45; }
-      ${modus() === 'skizzieren' ? '.bogen { cursor: crosshair; }' : ''}
       ${modus() === 'layout' ? LAYOUT_CSS : ''}
-      ${modus() === 'bearbeiten' && einzeln ? '[data-ziel]:not([data-ziel="blatt"]) { cursor: pointer; } [data-ziel]:not([data-ziel="blatt"]):hover { background: #eef3fd; } .feldwert { cursor: text; border-radius: 2px; } .feldwert:hover { background: #fff4c2; box-shadow: 0 0 0 1px #e0b100; } .feldwert[contenteditable] { background: #fffbe6; box-shadow: 0 0 0 2px #2a5bd7; outline: none; white-space: pre-wrap; } .seite span.feldwert:empty::before { content: "\\2003"; }' : ''}
-      ${modus() === 'bearbeiten' && einstellen() ? '[data-stelle] { cursor: pointer; border-radius: 2px; } [data-stelle]:hover { outline: 1.5px dashed #2a5bd7; outline-offset: 2px; } [data-stelle].gewaehlt { outline: 2px solid #2a5bd7; outline-offset: 2px; }' : ''}
-    </style><div class="bogen">${skizzenEinsetzen(`<div class="seite${vorlage().stil ? ` ${vorlage().stil}` : ''}" data-ziel="blatt">${druckInhalt(a, m, d, mitTeilen(), modus() === 'bearbeiten' && einstellen() && !ohne().length, modus() === 'bearbeiten' && einzeln)}</div>`, ebene())}<div class="fuss" data-stelle="seite">${fusszeile(a, m, d, mitTeilen()).replace(/[&<>]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[x]!)}&nbsp;</div></div>`;
-    if (modus() === 'bearbeiten' && !karte()) wurzel.querySelector(`[data-stelle="${stelle()}"]`)?.classList.add('gewaehlt');
+      ${modus() === 'ansehen' && einzeln ? '[data-ziel]:not([data-ziel="blatt"]) { cursor: pointer; } [data-ziel]:not([data-ziel="blatt"]):hover { background: #eef3fd; } .feldwert { cursor: text; border-radius: 2px; } .feldwert:hover { background: #fff4c2; box-shadow: 0 0 0 1px #e0b100; } .feldwert[contenteditable] { background: #fffbe6; box-shadow: 0 0 0 2px #2a5bd7; outline: none; white-space: pre-wrap; } .seite span.feldwert:empty::before { content: "\\2003"; }' : ''}
+      ${modus() === 'ansehen' && einstellen() ? '[data-stelle] { cursor: pointer; border-radius: 2px; } [data-stelle]:hover { outline: 1.5px dashed #2a5bd7; outline-offset: 2px; } [data-stelle].gewaehlt { outline: 2px solid #2a5bd7; outline-offset: 2px; }' : ''}
+    </style><div class="bogen"><div class="seite${vorlage().stil ? ` ${vorlage().stil}` : ''}" data-ziel="blatt">${druckInhalt(a, m, d, mitTeilen(), modus() === 'ansehen' && einstellen() && !ohne().length, modus() === 'ansehen' && einzeln)}</div><div class="fuss" data-stelle="seite">${fusszeile(a, m, d, mitTeilen()).replace(/[&<>]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[x]!)}&nbsp;</div></div>`;
+    if (modus() === 'ansehen' && !karte()) wurzel.querySelector(`[data-stelle="${stelle()}"]`)?.classList.add('gewaehlt');
+    setGezeichnet((n) => n + 1);   // die Zeichenebene misst die Anker neu
     if (modus() === 'layout' && layoutWahl()) wurzel.querySelector(`[data-layoutfeld="${layoutWahl()}"]`)?.classList.add('gewaehlt');
   });
   // Bearbeiten (E2): ein Eintrag im Ausdruck (Position, Zeile, Foto) öffnet seine Detailkarte; Überschriften, Kopf und Fuß
   // die Druckeinstellungen; daneben der Eintrag, der gedruckt wird
   const klick = (ev: MouseEvent) => {
-    if (modus() !== 'bearbeiten') return;
+    if (modus() !== 'ansehen') return;
     const start = ev.composedPath()[0] as Element | undefined;
     // ein Wert aus den Daten: gleich hier im Ausdruck ändern (die Karte rechts öffnet ein Klick neben den Wert – sie würde sonst den Fokus nehmen)
     const wert = start?.closest?.('[data-feld]');
@@ -243,11 +244,6 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   };
   /** mm des Blatts je Bildschirmpunkt (die Vorschau ist auf die Breite gezoomt) */
   const jePx = () => { const b = blatt.shadowRoot?.querySelector('.bogen'); return b ? blattMass().breite / b.getBoundingClientRect().width : 1; };
-  // Skizzieren: auf dem Blatt zeichnen – ein Strich je Zug, Maße in mm des Blatts
-  onMount(() => onCleanup(zeichnenAn(blatt, { an: () => modus() === 'skizzieren', werkzeug,
-    jePx,
-    einheit: () => '1mm', dicke: 0.6,
-    onStrich: (anker, s) => { strichSpeichern(projektId(), ziel, anker, s); setWerkzeug(nachStrich(werkzeug())); }, onZeigen: (anker, x, y) => mit()?.zeigen(anker, x, y) })));
 
   const setzen = (s: string, wert: string) => {
     const alt = da()[s];
@@ -290,19 +286,24 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
     <Dialog titel={`${a.titel}${p.mehrere ? ` – ${p.mehrere.length} in einem PDF, Vorschau des ersten` : ' – Druckvorschau'}`} gross onAbbrechen={() => setOffen(null)}
       knoepfe={<><button class="knopf" onClick={() => setOffen(null)}>Schließen</button><Show when={a.rolle && !p.mehrere}><button class="knopf" disabled={laeuft() || !daten() || test()} title={test() ? 'Der Testserver darf den Dateiserver nur lesen – ablegen geht auf dem Produktivserver' : ''} onClick={ablegen}>Im Projektordner ablegen</button></Show><Show when={projektId() && !p.mehrere && !a.verzeichnis}><button class="knopf" disabled={laeuft() || !daten()} onClick={perMail}>Per Mail senden …</button></Show><button class="knopf" disabled={laeuft() || !daten()} onClick={pdf}>PDF herunterladen</button><button class="knopf haupt" disabled={laeuft() || !daten()} onClick={drucken}>{laeuft() ? 'PDF wird erzeugt …' : 'Drucken'}</button></>}>
       <div class="druck">
-        <div class="druck-blatt" onClick={klick}><div ref={blatt} style={{ 'touch-action': modus() === 'skizzieren' ? 'none' : 'auto' }} /></div>
+        <div class="druck-blatt" onClick={klick}><div class="druck-blatt-kasten"><div ref={blatt} class="druck-blatt-wurzel" />
+          {/* Skizzieren: eine eigene Ebene über dem Blatt – das Blatt wird beim Zeichnen nie neu aufgebaut; Maße in mm des Blatts */}
+          <Show when={einzeln}><Skizzenebene an={() => modus() === 'skizzieren'} werkzeug={werkzeug} striche={() => skizze().map((x) => ({ ...x, gewaehlt: !!x.id && auswahl().has(x.id) }))}
+            zeiger={() => zeigerAlsStriche(mit()?.zeiger() ?? [], 1.4)} stand={gezeichnet} jePx={jePx} dicke={0.6}
+            onStrich={(anker, s) => { strichSpeichern(projektId(), ziel, anker, s); setWerkzeug(nachStrich(werkzeug())); }} onZeigen={(anker, x, y) => mit()?.zeigen(anker, x, y)} /></Show>
+        </div></div>
         <Show when={einzeln || einstellen() || (p.umfaenge?.length ?? 0) > 1 || a.teile?.length}>
           <div class="druck-seite">
             <Show when={einzeln}>
               <div class="druck-arten">
-                <FeldEingabe feld={{ name: 'modus', titel: 'Ansicht', art: 'auswahl', optionen: [{ wert: 'ansehen', titel: 'Ansehen' }, { wert: 'bearbeiten', titel: 'Bearbeiten' },
+                <FeldEingabe feld={{ name: 'modus', titel: 'Ansicht', art: 'auswahl', optionen: [{ wert: 'ansehen', titel: 'Ansehen' },
                   ...(darf('skizzenstrich', 'schreiben') && projektId() ? [{ wert: 'skizzieren', titel: 'Skizzieren' }] : []),
                   ...(einstellen() && darf('drucklayout', 'schreiben') ? [{ wert: 'layout', titel: 'Layout' }] : [])] }}
                   wert={modus()} onWert={(w) => { setModus((w as 'ansehen') || 'ansehen'); setKarte(null); }} />
               </div>
             </Show>
             <Show when={modus() === 'skizzieren'}><Skizzenwerkzeug ziel={ziel} wert={werkzeug()} onWert={setWerkzeug} reihe={p.unterschreiben} /></Show>
-            <Show when={modus() === 'bearbeiten' && karte() ? sicht[karte()!.objekt]?.[karte()!.id] : undefined}>{(z) => (
+            <Show when={modus() === 'ansehen' && karte() ? sicht[karte()!.objekt]?.[karte()!.id] : undefined}>{(z) => (
               <div class="druck-karte">
                 <Detailkarte modell={modell(karte()!.objekt)} zeile={z()} verborgen={['projekt']} onZu={() => setKarte(null)} />
                 <p class="still-text klein-text">Was du hier änderst, steht sofort im Ausdruck – Rückgängig wie überall.</p>
@@ -320,8 +321,11 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
                 <For each={p.umfaenge}>{(u, i) => <button type="button" role="radio" aria-checked={umfangNr() === i()} classList={{ aktiv: umfangNr() === i() }} onClick={() => setUmfangNr(i())}>{u.titel} <span class="still-text">({u.ids.length})</span></button>}</For>
               </div>
             </Show>
-            <Show when={modus() === 'bearbeiten' && einstellen()}>
-            <p class="still-text klein-text">Klick in der Vorschau an, was du ändern willst: einen Eintrag (z. B. eine Position) für seine Daten, Überschriften, Kopf und Fuß für den Ausdruck. Die Einstellungen gelten für alle {a.titel === m.titel ? m.titelMehrzahl : `Ausdrucke „${a.titel}“`} des Büros; Rückgängig wie überall.</p>
+            <Show when={modus() === 'ansehen' && einzeln}>
+              <p class="still-text klein-text">Direkt in der Vorschau ändern: einen Wert anklicken und tippen (Enter übernimmt, Esc verwirft), einen Eintrag anklicken öffnet seine Karte{einstellen() ? ', Überschriften, Kopf und Fuß stellen den Ausdruck ein' : ''}.</p>
+            </Show>
+            <Show when={modus() === 'ansehen' && einstellen()}>
+            <p class="still-text klein-text">Die Einstellungen gelten für alle {a.titel === m.titel ? m.titelMehrzahl : `Ausdrucke „${a.titel}“`} des Büros; Rückgängig wie überall.</p>
             <h3>{schrauben().titel}</h3>
             <For each={schrauben().felder}>{(f) => <FeldEingabe feld={f} wert={wertVon(f)} onWert={(w) => wertSetzen(f, w)} />}</For>
             <Show when={schrauben().felder.some((f) => f.art === 'text' && /\{/.test(f.vorgabe ?? ''))}>

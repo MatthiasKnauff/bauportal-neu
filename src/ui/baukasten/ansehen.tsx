@@ -8,8 +8,8 @@ import { Dialog } from './dialog';
 import { darf, ruf, zustand } from '../unterbau/api';
 import { base64 } from './bilder';
 import { hinweis } from '../unterbau/meldungen';
-import { angeheftet, strichGruppe, strichPfad } from '../../kern/skizze';
-import { Skizzenwerkzeug, WERKZEUG_AB_WERK, auswahl, gemeinsam, nachStrich, pdfMitSkizze, strichSpeichern, striche, zeichnenAn, zeigerAlsStriche, type Zeiger } from './skizze';
+import { angeheftet } from '../../kern/skizze';
+import { Skizzenwerkzeug, WERKZEUG_AB_WERK, auswahl, gemeinsam, nachStrich, pdfMitSkizze, Skizzenebene, strichSpeichern, striche, zeigerAlsStriche, type Zeiger } from './skizze';
 
 /** skizze: auf dieses PDF lässt sich skizzieren (E3, 27.11.2026) – die Striche liegen als eigene Ebene darauf (Ziel, Projekt). */
 export interface Ansehbar { url: string; name: string; typ: 'bild' | 'pdf'; skizze?: { projekt: string; ziel: string } }
@@ -38,13 +38,10 @@ export function Ansehen() {
   const aufDatei = () => (skizze() ? striche(skizze()!.ziel) : []);
   const [mit, setMit] = createSignal<{ zeiger: () => Zeiger[]; zeigen: (anker: string, x: number, y: number) => void } | null>(null);
   createEffect(() => { const s = skizze(); if (!skizzieren() || !s) { setMit(null); return; } setMit(gemeinsam(s.ziel)); onCleanup(() => setMit(null)); });
-  const zeigerAufSeite = (nr: number) => zeigerAlsStriche((mit()?.zeiger() ?? []).filter((z) => z.anker === `ziel:seite:${nr}`), 6).map((x) => strichPfad(x.strich, 2.5)).join('');
-  const ebene = (nr: number) => zeigerAufSeite(nr) + angeheftet(aufDatei().filter((z) => z.werte.anker === `ziel:seite:${nr}`)).map((x) => strichGruppe({ ...x, gewaehlt: !!x.id && auswahl().has(x.id) }, 2.5)).join('');
-  const flaeche = (el: HTMLDivElement) => {
-    createEffect(() => el.classList.toggle('skizzieren', skizzieren()));
-    onCleanup(zeichnenAn(el, { an: skizzieren, werkzeug, dicke: 2.5, jePx: (a) => 1000 / a.getBoundingClientRect().width, einheit: (a) => `${a.getBoundingClientRect().width / 1000}px`,
-      onStrich: (anker, st) => { const s = skizze(); if (s) strichSpeichern(s.projekt, s.ziel, anker, st); setWerkzeug(nachStrich(werkzeug())); }, onZeigen: (anker, x, y) => mit()?.zeigen(anker, x, y) }));
-  };
+  // Skizzieren: die Zeichenebene über den Seiten (Maße in Tausendsteln der Seitenbreite) – die Seiten selbst werden nie neu gezeichnet
+  const zeichenebene = () => <Skizzenebene an={skizzieren} werkzeug={werkzeug} dicke={2.5} jePx={(a) => 1000 / a.getBoundingClientRect().width}
+    striche={() => angeheftet(aufDatei()).map((x) => ({ ...x, gewaehlt: !!x.id && auswahl().has(x.id) }))} zeiger={() => zeigerAlsStriche(mit()?.zeiger() ?? [], 6)}
+    onStrich={(anker, st) => { const s = skizze(); if (s) strichSpeichern(s.projekt, s.ziel, anker, st); setWerkzeug(nachStrich(werkzeug())); }} onZeigen={(anker, x, y) => mit()?.zeigen(anker, x, y)} />;
   const [frage, setFrage] = createSignal(false);
   const taste = (e: KeyboardEvent) => {
     if (!reihe()) return;
@@ -95,7 +92,7 @@ export function Ansehen() {
           <button class="knopf still auf-dunkel ohne-rand" aria-label="Schließen" title="Schließen (Esc)" onClick={zu}><Zeichen name="schliessen" groesse={20} /></button>
         </div>
         <div class="ansehen-inhalt">
-          <Show when={jetzt()!.typ === 'bild'} fallback={<Show when={pdf()} fallback={<p class="still-text">PDF wird geladen …</p>}>{(b) => <PdfAnsicht inhalt={b()} titel={jetzt()!.name} ebene={skizze() ? ebene : undefined} flaeche={skizze() ? flaeche : undefined} />}</Show>}>
+          <Show when={jetzt()!.typ === 'bild'} fallback={<Show when={pdf()} fallback={<p class="still-text">PDF wird geladen …</p>}>{(b) => <PdfAnsicht inhalt={b()} titel={jetzt()!.name} darueber={skizze() ? zeichenebene() : undefined} />}</Show>}>
             <img src={jetzt()!.url} alt={jetzt()!.name} />
           </Show>
           <Show when={skizzieren() && skizze()}>{(s) => <div class="ansehen-skizze"><Skizzenwerkzeug ziel={s().ziel} wert={werkzeug()} onWert={setWerkzeug} />

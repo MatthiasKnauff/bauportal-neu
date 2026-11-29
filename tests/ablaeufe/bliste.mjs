@@ -10,13 +10,13 @@ await a.getByRole('tab', { name: 'Versand & Rücklauf' }).click(); await a.waitF
 const r = a.locator('.lv-liste-lv', { hasText: 'Malerarbeiten' }); if (await r.count()) await r.first().click(); await a.waitForTimeout(300);
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Bieterliste' }).click(); await a.locator('.kontextmenue').getByRole('menuitem', { name: /Drucken/ }).click();
 const d = a.getByRole('dialog', { name: /Bieterliste/ }); await d.waitFor(); await a.waitForTimeout(500);
-const bogen = () => d.locator('.druck-blatt > div').evaluate((el) => el.shadowRoot?.textContent ?? '');
+const bogen = () => d.locator('.druck-blatt-wurzel').evaluate((el) => el.shadowRoot?.textContent ?? '');
 const t = await bogen();
 ok(/Bieterliste/.test(t) && /LV .*Maler/.test(t), 'Bieterliste mit LV im Titel');
 ok(/Abel/.test(t), 'Bieter:in Abel in der Liste');
-const kopf = () => d.locator('.druck-blatt > div').evaluate((el) => [...el.shadowRoot.querySelectorAll('.liste th')].map((x) => x.textContent));
+const kopf = () => d.locator('.druck-blatt-wurzel').evaluate((el) => [...el.shadowRoot.querySelectorAll('.liste th')].map((x) => x.textContent));
 const k0 = await kopf(); ok(k0.includes('Telefon') && k0.includes('E-Mail'), 'Telefon und E-Mail der Firma als Spalten – ' + k0.join('|'));
-await d.locator('.druck-blatt > div').evaluate((el) => el.shadowRoot.querySelector('.liste h2').click());
+await d.locator('.druck-blatt-wurzel').evaluate((el) => el.shadowRoot.querySelector('.liste h2').click());
 const sw = d.locator('.spaltenwahl-druck'); await sw.waitFor();
 await sw.getByRole('checkbox', { name: 'Bieter:in · Ort', exact: true }).check(); await a.waitForTimeout(300);
 const k1 = await kopf(); ok(k1.at(-1) === 'Ort', 'Spalte Ort der Firma dazu – ' + k1.join('|'));

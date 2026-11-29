@@ -58,7 +58,7 @@ ok((txt.match(/BEGIN:VCARD/g) ?? []).length === 2 && /Kontakte \(2\)\.vcf/.test(
 // Drucken: Auswahl als Adressverzeichnis
 await leiste.getByRole('button', { name: /^Ausgeben/ }).click(); await a.getByRole('menuitem', { name: /Drucken/ }).click();
 const df = a.getByRole('dialog', { name: /Adressverzeichnis/ }); await df.waitFor(); await a.waitForTimeout(400);
-const bogen = await df.locator('.druck-blatt > div').evaluate((el) => el.shadowRoot?.textContent ?? '');
+const bogen = await df.locator('.druck-blatt-wurzel').evaluate((el) => el.shadowRoot?.textContent ?? '');
 ok(/Adressverzeichnis/.test(bogen) && /2 Kontakte · Auswahl \(2\)/.test(bogen) && /W3 Elektro/.test(bogen) && !/W1 Maler/.test(bogen), 'Drucken der Auswahl: Vorschau mit genau den gewählten');
 const [pdf] = await Promise.all([a.waitForEvent('download'), df.getByRole('button', { name: 'PDF herunterladen' }).click()]);
 ok(/^Adressverzeichnis .*\.pdf$/.test(pdf.suggestedFilename()), 'PDF: ' + pdf.suggestedFilename());
@@ -80,21 +80,21 @@ ok(!(await leiste.isVisible()), 'Esc hebt auf');
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByLabel('Suchen und filtern').fill('Maler'); await a.waitForTimeout(300);
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Drucken' }).click();
 const d2 = a.getByRole('dialog', { name: /Adressverzeichnis/ }); await d2.waitFor(); await a.waitForTimeout(400);
-const b2 = await d2.locator('.druck-blatt > div').evaluate((el) => el.shadowRoot?.textContent ?? '');
+const b2 = await d2.locator('.druck-blatt-wurzel').evaluate((el) => el.shadowRoot?.textContent ?? '');
 ok(/2 Kontakte · Text „Maler“/.test(b2), 'Drucken in der Menüleiste: gefilterte Liste mit Filterbeschreibung');
-const bb = await d2.locator('.druck-blatt > div').evaluate((el) => { const b = el.shadowRoot.querySelector('.bogen'); return b.offsetWidth > b.offsetHeight; });
+const bb = await d2.locator('.druck-blatt-wurzel').evaluate((el) => { const b = el.shadowRoot.querySelector('.bogen'); return b.offsetWidth > b.offsetHeight; });
 ok(bb, 'Adressverzeichnis im Querformat');
 const umf = d2.getByRole('radiogroup', { name: 'Was drucken' });
 ok(await umf.getByRole('radio').count() === 2, 'Was drucken: gefilterte Liste oder alle');
 await umf.getByRole('radio', { name: /^Alle/ }).click(); await a.waitForTimeout(300);
-const b3 = await d2.locator('.druck-blatt > div').evaluate((el) => el.shadowRoot?.textContent ?? '');
+const b3 = await d2.locator('.druck-blatt-wurzel').evaluate((el) => el.shadowRoot?.textContent ?? '');
 ok(/W3 Elektro/.test(b3) && /W1 Maler/.test(b3), 'Alle: auch die nicht gefilterten im Verzeichnis');
 // Spalten frei wählen: Überschrift des Verzeichnisses anklicken
-await d2.locator('.druck-blatt > div').evaluate((el) => el.shadowRoot.querySelector('[data-stelle="liste"] h2, .liste h2').click());
+await d2.locator('.druck-blatt-wurzel').evaluate((el) => el.shadowRoot.querySelector('[data-stelle="liste"] h2, .liste h2').click());
 const sw = d2.locator('.spaltenwahl-druck'); await sw.waitFor();
 await sw.getByRole('checkbox', { name: 'Mobil', exact: true }).uncheck(); await a.waitForTimeout(200);
 await sw.getByRole('checkbox', { name: 'Art', exact: true }).check(); await a.waitForTimeout(300);
-const kopf = await d2.locator('.druck-blatt > div').evaluate((el) => [...el.shadowRoot.querySelectorAll('.liste th')].map((t) => t.textContent));
+const kopf = await d2.locator('.druck-blatt-wurzel').evaluate((el) => [...el.shadowRoot.querySelectorAll('.liste th')].map((t) => t.textContent));
 ok(!kopf.includes('Mobil') && kopf.at(-1) === 'Art', 'Spalten wählen: Mobil weg, Art hinten dran – ' + kopf.join('|'));
 // Fenster verschieben und Größe ändern
 const f0 = await d2.boundingBox(); const t = await d2.locator('.fenster-titel').boundingBox();

@@ -561,6 +561,14 @@ export function Balkenplan(p: Mitte) {
     if (!schreiben() || erg().termine.get(v.id)?.gruppe && art !== 'link') return;
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     setZiehen({ id: v.id, art, x0: svgX(e.clientX), dx: 0, y, yMaus: svgY(e), teil });
+    // Verknüpfen wie bisher: Bewegen und Loslassen hört das Fenster – der Punkt, an dem gezogen wird, kann beim Neuzeichnen ersetzt werden
+    // (dann ginge die Zeigerbindung verloren und die Linie bliebe stehen)
+    if (art === 'link') {
+      mausY = e.clientY; linkZeigen(e.clientX, e.clientY);
+      const zieh = (m: PointerEvent) => { mausX = m.clientX; mausY = m.clientY; linkZeigen(m.clientX, m.clientY); };
+      const los = (u: PointerEvent) => { removeEventListener('pointermove', zieh); removeEventListener('pointerup', los); loslassen(u); };
+      addEventListener('pointermove', zieh); addEventListener('pointerup', los);
+    }
     mitrollen(e.clientX);
   };
   // Auf freier Fläche ziehen: neue Leistung vom ersten bis zum letzten überstrichenen Tag – unter der Zeile, in der gezogen wird
@@ -578,8 +586,22 @@ export function Balkenplan(p: Mitte) {
   const svgY = (e: PointerEvent) => e.clientY - (flaeche.querySelector('.bzp-balken') as SVGElement).getBoundingClientRect().top;
   // Gezogen wird in Koordinaten der Balkenfläche: rollt sie mit, wandert der Balken weiter
   const svgX = (clientX: number) => clientX - (flaeche.querySelector('.bzp-balken') as SVGElement).getBoundingClientRect().left;
-  let mausX = 0;
-  const bewegen = (e: PointerEvent) => { mausX = e.clientX; const g = ziehen(); if (g) setZiehen({ ...g, dx: svgX(e.clientX) - g.x0, yMaus: svgY(e) }); };
+  let mausX = 0, mausY = 0;
+  // Verknüpfen wie im bisherigen Bauportal: die Linie wird bei jeder Mausbewegung direkt im Bild gesetzt – kein Zustand, nichts wird neu
+  // berechnet oder gezeichnet; nur die Zielzeile darunter wird markiert. Losgelassen zählt, wo die Maus steht.
+  let linkLinie!: SVGLineElement, linkZiel!: SVGRectElement;
+  const linkZeigen = (clientX: number, clientY: number) => {
+    const g = ziehen(); if (!g || g.art !== 'link') return;
+    const r = linkLinie.ownerSVGElement!.getBoundingClientRect(), mx = clientX - r.left, my = clientY - r.top;
+    linkLinie.setAttribute('x2', String(mx)); linkLinie.setAttribute('y2', String(my));
+    const zeile = Math.floor(my / H), ziel = sichtbar()[zeile];
+    if (ziel && ziel.id !== g.id) { linkZiel.setAttribute('y', String(zeile * H)); linkZiel.style.display = ''; } else linkZiel.style.display = 'none';
+  };
+  const bewegen = (e: PointerEvent) => {
+    mausX = e.clientX; const g = ziehen(); if (!g) return;
+    if (g.art === 'link') return;   // das Fenster hört (startZiehen)
+    setZiehen({ ...g, dx: svgX(e.clientX) - g.x0, yMaus: svgY(e) });
+  };
   /** Am Rand der Fläche rollt sie beim Ziehen mit – sonst ginge es nur so weit, wie gerade zu sehen ist. */
   const mitrollen = (start: number) => {
     mausX = start;
@@ -587,14 +609,14 @@ export function Balkenplan(p: Mitte) {
       const g = ziehen(); if (!g) return;
       const r = flaeche.getBoundingClientRect(), links = Math.max(r.left, r.left + breiteT() - flaeche.scrollLeft), RAND = 40;
       const d = mausX > r.right - RAND ? Math.ceil((mausX - (r.right - RAND)) / 3) : mausX < links + RAND ? -Math.ceil((links + RAND - mausX) / 3) : 0;
-      if (d) { const vor = flaeche.scrollLeft; flaeche.scrollLeft += d; if (flaeche.scrollLeft !== vor) setZiehen({ ...g, dx: svgX(mausX) - g.x0 }); }
+      if (d) { const vor = flaeche.scrollLeft; flaeche.scrollLeft += d; if (flaeche.scrollLeft !== vor) { if (g.art === 'link') linkZeigen(mausX, mausY); else setZiehen({ ...g, dx: svgX(mausX) - g.x0 }); } }
       requestAnimationFrame(schritt);
     };
     requestAnimationFrame(schritt);
   };
   const loslassen = (e: PointerEvent) => {
     const g = ziehen();
-    setZiehen(null);
+    setZiehen(null); linkZiel.style.display = 'none';
     if (!g) return;
     if (g.art === 'neu') {
       if (Math.abs(g.dx) < px()) return;   // nur geklickt
@@ -836,12 +858,11 @@ export function Balkenplan(p: Mitte) {
           </svg>
           {/* Verknüpfen: Linie mit Spitze und Zielzeile auf eigener Ebene über den Balken – bei jeder Mausbewegung wird nur sie neu
               gezeichnet, nicht die ganze Balkenfläche (sonst hängt die Spitze bei großen Plänen der Maus nach) */}
+          {/* Verknüpfen: Linie und Zielzeile werden beim Ziehen direkt gesetzt (linkZeigen) – hier nur Anfang und Sichtbarkeit */}
           <svg class="bzp-zieh-ebene" width={breiteR()} height={flaechenZeilen() * H} style={{ left: `${breiteT()}px`, top: `${KOPF}px` }} aria-hidden="true">
-            <defs><marker id="bzp-zieh-spitze" viewBox="0 0 8 9" refX="8" refY="4.5" markerWidth="8" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L8,4.5 L0,9 z" class="bzp-zieh-spitze" /></marker></defs>
-            <Show when={ziehen()?.art === 'link' && erg().termine.get(ziehen()!.id)}>{(tg) => { const t = () => (ziehen()?.teil != null && tg().abschnitte[ziehen()!.teil!]) || tg(); return <line x1={xEnde(t().s, t().f) + 9} y1={(ziehen()?.y ?? 0) + H / 2} x2={(ziehen()?.x0 ?? 0) + (ziehen()?.dx ?? 0)} y2={ziehen()?.yMaus ?? 0} class="bzp-zieh" marker-end="url(#bzp-zieh-spitze)" />; }}</Show>
-            {/* beim Verknüpfen: die Zeile unter der Spitze ist das Ziel – losgelassen wird dort, wo die Spitze steht */}
-            <Show when={ziehen()?.art === 'link' && sichtbar()[Math.floor((ziehen()?.yMaus ?? -1) / H)]?.id !== ziehen()?.id && sichtbar()[Math.floor((ziehen()?.yMaus ?? -1) / H)]}>
-              <rect x={0} y={Math.floor((ziehen()?.yMaus ?? 0) / H) * H} width={breiteR()} height={H} class="bzp-zielzeile" /></Show>
+            <rect ref={linkZiel} x={0} width={breiteR()} height={H} class="bzp-zielzeile" style={{ display: 'none' }} />
+            <Show when={ziehen()?.art === 'link' && erg().termine.get(ziehen()!.id)}>{(tg) => { const t = () => (ziehen()?.teil != null && tg().abschnitte[ziehen()!.teil!]) || tg();
+              return <line ref={linkLinie} x1={xEnde(t().s, t().f) + 9} y1={(ziehen()?.y ?? 0) + H / 2} class="bzp-zieh" />; }}</Show>
           </svg>
           <div class="bzp-zeilen" style={{ top: `${KOPF}px`, width: `${breiteT() + breiteR()}px` }}>
             <For each={sichtbar()}>{(v) => {
