@@ -16,6 +16,7 @@ export const rolle: ObjektModell = {
     { name: 'titel', titel: 'Name der Rolle', art: 'text', pflicht: true, eindeutig: true, inListe: true },
     { name: 'erklaerung', titel: 'Erklärung', art: 'text', inListe: true },
     { name: 'alle_projekte', titel: 'Sieht alle Projekte (auch ohne Mitgliedschaft)', art: 'ja_nein' },
+    { name: 'handy_anmeldung', titel: 'Außerhalb des Büronetzes mit dem Handy bestätigen (Passkey)', art: 'ja_nein' },
     { name: 'kennung', titel: 'Kennung ab Werk', art: 'text', verborgen: true },   // „admin“, „bueroleitung“ … – leer bei selbst angelegten
   ],
 };
@@ -31,6 +32,7 @@ export const benutzer: ObjektModell = {
     { name: 'anmeldename', titel: 'Anmeldename', art: 'text', pflicht: true, eindeutig: true, klein: true, inListe: true, breite: 220, gruppe: 'Benutzer' },
     { name: 'rolle', titel: 'Rolle', art: 'verweis', ziel: 'rolle', pflicht: true, inListe: true, breite: 170, gruppe: 'Benutzer' },
     { name: 'gesperrt', titel: 'Gesperrt (kann sich nicht anmelden)', art: 'ja_nein', inListe: true, breite: 110, gruppe: 'Benutzer' },
+    { name: 'handy_anmeldung', titel: 'Handy-Anmeldung außerhalb des Büronetzes', art: 'auswahl', gruppe: 'Anmeldung', optionen: [{ wert: 'rolle', titel: 'wie bei der Rolle eingestellt' }, { wert: 'an', titel: 'immer (auch wenn die Rolle sie nicht verlangt)' }, { wert: 'aus', titel: 'nie (nur Kennwort)' }] },
     { name: 'email', titel: 'E-Mail (z. B. für „Kopie an mich“)', art: 'email', spalte: true, breite: 220, gruppe: 'Benutzer' },
     // wie bisher je Benutzer:in (Mein Konto): wer an Fristen erinnert wird, die man selbst setzt
     { name: 'erinnerung', titel: 'Erinnerungen zur Frist', art: 'auswahl', alsListe: true, gruppe: 'Benutzer',
@@ -73,6 +75,7 @@ export const buero: ObjektModell = {
   felder: [
     { name: 'name', titel: 'Name des Büros', art: 'text', gruppe: 'Büro' },
     { name: 'kurzname', titel: 'Kurzname (z. B. „Zu erledigen von GK3“ im Tagesbericht)', art: 'text', gruppe: 'Büro' },
+    { name: 'buero_netze', titel: 'Büronetz – hier reicht das Kennwort (IP-Bereiche, z. B. 192.168.131.0/24, mehrere mit Komma)', art: 'langtext', gruppe: 'Anmeldung' },
     { name: 'bundesland', titel: 'Bundesland (Vorgabe, je Bauantrag änderbar)', art: 'auswahl', gruppe: 'Büro',
       optionen: [{ wert: '', titel: 'noch nicht gewählt' }, ...BUNDESLAENDER.map((b) => ({ wert: b, titel: b }))] },
     { name: 'strasse', titel: 'Straße und Hausnummer', art: 'text', gruppe: 'Anschrift' },

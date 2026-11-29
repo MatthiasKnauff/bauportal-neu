@@ -10,6 +10,7 @@ import { MERKER, Netzfehler, Serverfehler, darf, darfBereich, ich, istAdmin, mer
 import { abgelaufen, geraetLeeren, lage, letzteSchritte, rueckgaengig, rueckgaengigBis, sicht, starte, verlauf, wartendAnzahl, wiederholen } from './unterbau/abgleich';
 import { MeldenFenster, meineFragen } from './melden';
 import { LiveHelfen, LiveTeilen, liveOffen, teiltGerade } from './live';
+import { AnmeldungAmHandy, HandyBestaetigen, HandyEinrichten, type HandyVorgang } from './handy';
 import { WasIstNeu, neuFuerMich } from './wasistneu';
 import { Scheinwerfer, type Schritt } from './baukasten/scheinwerfer';
 import { Verlauf } from './baukasten/verlauf';
@@ -70,6 +71,9 @@ export function App() {
     <>
       <Show when={zustand()?.umgebung === 'test'}><div class="banner">Testserver – wird {zustand()!.version}</div></Show>
       <Switch fallback={<div class="mitte"><p class="still-text">{stoerung() || 'Bauportal wird geladen …'}</p><Show when={stoerung()}><button class="knopf" onClick={laden}>Erneut versuchen</button></Show></div>}>
+        {/* Handy: Seiten hinter den QR-Codes der Handy-Anmeldung – auch ohne Anmeldung am Handy */}
+        <Match when={zustand() && handyLink.anmelden}><HandyBestaetigen token={handyLink.anmelden!} /></Match>
+        <Match when={zustand() && handyLink.einrichten}><HandyEinrichten token={handyLink.einrichten!} /></Match>
         <Match when={zustand() && !zustand()!.eingerichtet}><Einrichtung /></Match>
         <Match when={zustand() && (!zustand()!.benutzer || abgelaufen())}><Anmeldung hinweis={abgelaufen() ? 'Deine Anmeldung ist abgelaufen. Deine Änderungen im Gerät bleiben erhalten.' : ''} /></Match>
         <Match when={bereit() && einzelkarte}><Kartenfenster objekt={einzelkarte![0]!} id={einzelkarte![1]!} /></Match>
@@ -170,14 +174,19 @@ function Einrichtung() {
   );
 }
 
+const handyLink = (() => { const q = new URLSearchParams(location.search); return { anmelden: q.get('handy'), einrichten: q.get('handy-einrichten') }; })();
+
 function Anmeldung(p: { hinweis: string }) {
+  // außerhalb des Büronetzes kommt nach dem Kennwort der QR-Code für das Handy (ui/handy.tsx)
+  const [handy, setHandy] = createSignal<HandyVorgang | null>(null);
   return (
     <div class="mitte">
-      <Formular titel="Bauportal" text={p.hinweis || undefined} knopf="Anmelden" pfad="/api/anmelden" onFertig={() => location.reload()}
+      <Show when={handy()} keyed fallback={
+      <Formular titel="Bauportal" text={p.hinweis || undefined} knopf="Anmelden" pfad="/api/anmelden" onFertig={(a) => { const h = (a as { handy?: HandyVorgang }).handy; if (h) setHandy(h); else location.reload(); }}
         felder={[
           { name: 'anmeldename', titel: 'Anmeldename', auto: 'username' },
           { name: 'kennwort', titel: 'Kennwort', typ: 'password', auto: 'current-password' },
-        ]} />
+        ]} />}>{(v) => <AnmeldungAmHandy v={v} onZurueck={() => setHandy(null)} />}</Show>
     </div>
   );
 }

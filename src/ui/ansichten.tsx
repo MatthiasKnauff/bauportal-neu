@@ -1,5 +1,6 @@
 // Ansichten der Module. Die Ansicht eines Objekts kommt von selbst (ObjektAnsicht: Baum, Tabelle, Detailkarte im Rahmen).
 // Hier steht nur, was ein Modul darüber hinaus zeigt – und was es an den Bausteinen über die Stellschrauben einstellt.
+import { HandyGeraete } from './handy';
 import { FeldEingabe } from './baukasten/feld';
 import { MeinPostfach } from './versand';
 import { BesprechungAbgleich, BesprechungKnopf, GrundlagenMerken } from './besprechung';
@@ -444,6 +445,7 @@ function MeinKonto() {
     <p class="still-text klein-text">Setzt du im Bautagebuch eine Frist (Mangel, Aufgabe, Weisung), kommt am Tag der Frist eine Erinnerung – gebündelt über den Postausgang.{String(sicht.benutzer?.[ich().id]?.werte.email ?? '').includes('@') ? '' : ' Dafür fehlt noch deine E-Mail-Adresse (Verwaltung → Benutzer).'}</p>
     <FeldEingabe feld={modell('benutzer').felder.find((f) => f.name === 'erinnerung')!} wert={sicht.benutzer?.[ich().id]?.werte.erinnerung ?? ''}
       onWert={(w) => void ruf('/api/konto/einstellung', { feld: 'erinnerung', wert: w ?? '' }).then(() => hinweis('Gespeichert.'), (e: Error) => hinweis(e.message, { art: 'fehler' }))} />
+    <HandyGeraete einrichten />
     <MeinPostfach />
   </section>} />;
 }
@@ -530,7 +532,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
   ki_anbindung: { kartenZusatz: (z) => <KiEinrichten anbindung={z} /> },
   pruefzugang: { kartenZusatz: (z) => <PruefSchluessel zugang={z} /> },
   benutzer: {
-    kartenZusatz: (z) => <KennwortSetzen benutzer={z} />,
+    kartenZusatz: (z) => <><KennwortSetzen benutzer={z} /><HandyGeraete benutzer={z.id} /></>,
     zelle: (f, z) => (f.name === 'gesperrt' && z.werte.gesperrt ? <span class="marke-gesperrt">gesperrt</span> : undefined),
   },
 };

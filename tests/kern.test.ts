@@ -2680,3 +2680,18 @@ test('Was ist neu: Einträge gültig (App und Ansicht gibt es), Neues je Person,
   assert.deepEqual(neuFuer(L, '2026-11-27T10:00', jetzt).map((n) => n.id), ['c'], 'danach: was nach dem Gesehenen kam');
   assert.equal(neuesteZeit(L), '2026-11-28T09:00');
 });
+
+test('Büronetz: Adressen und CIDR-Bereiche (Handy-Anmeldung)', async () => {
+  const { imNetz, netzeLesen } = await import('../src/kern/netz');
+  const a = '192.168.131.0/24, 10.0.0.5\n172.16.0.0/12';
+  assert.equal(imNetz('192.168.131.77', a), true);
+  assert.equal(imNetz('::ffff:192.168.131.1', a), true);
+  assert.equal(imNetz('192.168.132.1', a), false);
+  assert.equal(imNetz('10.0.0.5', a), true);
+  assert.equal(imNetz('10.0.0.6', a), false);
+  assert.equal(imNetz('172.31.255.1', a), true);
+  assert.equal(imNetz('2001:db8::1', a), false, 'IPv6 gehört nie dazu');
+  assert.equal(imNetz('192.168.131.7', ''), false, 'leer: kein Büronetz');
+  assert.deepEqual(netzeLesen('192.168.1.0/33 abc 1.2.3.4').fehler, ['192.168.1.0/33', 'abc']);
+});
+

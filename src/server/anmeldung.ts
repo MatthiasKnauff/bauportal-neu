@@ -119,7 +119,8 @@ export async function sitzungAnlegen(db: Db, benutzerId: string): Promise<string
   return token;
 }
 
-export async function anmelden(db: Db, anmeldename: unknown, kennwort: unknown): Promise<{ benutzer: Benutzer; token: string } | null> {
+/** Anmeldename und Kennwort prüfen – die Sitzung legt der Aufrufer an (außerhalb des Büronetzes erst nach der Bestätigung am Handy). */
+export async function anmelden(db: Db, anmeldename: unknown, kennwort: unknown): Promise<Benutzer | null> {
   const r = await db.query(
     `select b.id, b.name, b.anmeldename, b.rolle, (b.rolle = '${ADMIN_ROLLE}') as admin, k.kennwort from o_benutzer b left join kern_kennwort k on k.benutzer_id = b.id
      where b.anmeldename = $1 and ${AKTIV}`, [String(anmeldename ?? '').trim().toLowerCase()]);
@@ -128,7 +129,7 @@ export async function anmelden(db: Db, anmeldename: unknown, kennwort: unknown):
   const ok = await passt(String(kennwort ?? ''), z?.kennwort ?? 'scrypt$AAAAAAAAAAAAAAAAAAAAAA==$' + 'A'.repeat(86) + '==');
   if (!z?.kennwort || !ok) return null;
   if (String(z.kennwort).startsWith(ALT)) await db.query('update kern_kennwort set kennwort = $2, geaendert = now() where benutzer_id = $1', [z.id, await hash(String(kennwort))]);   // ab jetzt im eigenen Format
-  return { benutzer: { id: z.id, name: z.name, anmeldename: z.anmeldename, rolle: z.rolle, admin: z.admin }, token: await sitzungAnlegen(db, z.id) };
+  return { id: z.id, name: z.name, anmeldename: z.anmeldename, rolle: z.rolle, admin: z.admin };
 }
 
 export const SITZUNG_TAGE = 30;

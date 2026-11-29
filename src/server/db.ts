@@ -184,6 +184,10 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
         zuletzt timestamptz not null default now()
       );
       alter table kern_sitzung drop constraint if exists kern_sitzung_benutzer_id_fkey;
+      -- Handy-Anmeldung (server/handy.ts): Passkeys der Handys und gemerkte PCs (30 Tage)
+      create table if not exists kern_passkey (id text primary key, benutzer_id uuid not null, schluessel bytea not null, zaehler bigint not null default 0,
+        transports text, name text, angelegt timestamptz not null default now(), zuletzt timestamptz, gesperrt boolean not null default false);
+      create table if not exists kern_geraet (token_hash text primary key, benutzer_id uuid not null, bis timestamptz not null);
       create table if not exists kern_befehl (
         seq bigserial primary key,
         id uuid not null unique,

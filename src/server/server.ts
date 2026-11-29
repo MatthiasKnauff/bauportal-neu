@@ -7,6 +7,7 @@ import { KONTO_FELDER } from '../module/verwaltung/beipackzettel';
 import { logoRouten } from './logo';
 import { meldungRouten, meldungsregelnAnmelden } from './meldung';
 import { liveRouten } from './live';
+import { GERAET_COOKIE, anmeldungAmHandy, brauchtHandy, handyRouten } from './handy';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import cookie from '@fastify/cookie';
 import statisch from '@fastify/static';
@@ -170,8 +171,10 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
       return reply.code(401).send({ fehler: 'Anmeldename oder Kennwort stimmt nicht' });
     }
     fehlversuche.delete(schluessel);
-    setzeCookie(req, reply, ok.token);
-    return { benutzer: ok.benutzer };
+    // außerhalb des Büronetzes erst nach der Bestätigung am Handy (server/handy.ts)
+    if (await brauchtHandy(db, ok, req.ip, req.cookies[GERAET_COOKIE])) return { handy: await anmeldungAmHandy(db, ok, req) };
+    setzeCookie(req, reply, await anm.sitzungAnlegen(db, ok.id));
+    return { benutzer: ok };
   });
 
   app.post('/api/abmelden', async (req, reply) => {
@@ -242,6 +245,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   netzRouten(app, { db, nurAngemeldet });
   logoRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   meldungRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
+  handyRouten(app, { db, nurAngemeldet, sitzungSetzen: async (req, reply, id) => { setzeCookie(req, reply, await anm.sitzungAnlegen(db, id)); } });
   liveRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   avaRouten(app, { db, register, nurAngemeldet });
   assistentRouten(app, { db, register, nurAngemeldet });

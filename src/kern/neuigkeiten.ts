@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-11-29-handy-anmeldung', zeit: '2026-11-29T03:00', app: 'verwaltung', ansicht: 'konto', titel: 'Handy-Anmeldung (Passkey)',
+    text: 'Außerhalb des Büronetzes bestätigst du die Anmeldung am PC mit dem Handy: QR-Code mit der Kamera scannen, Face ID oder Fingerabdruck – fertig. Der PC wird 30 Tage gemerkt. Einrichten einmal unter Mein Konto → „Handy einrichten“. Die Verwaltung schaltet es je Rolle (bzw. je Person) ein, das Büronetz steht in den Bürodaten; Geräte lassen sich an der Karte der Person sperren.' },
   { id: '2026-11-29-live-hilfe', zeit: '2026-11-29T01:00', titel: 'Live-Hilfe: Bildschirm teilen',
     text: 'Am „?“ gibt es wie bisher „Live-Hilfe“: kurz schreiben, worum es geht, dann diesen Tab teilen. Wer im Büro hilft (Bereich System), sieht am „?“ unter „Live-Hilfe geben“, wer wartet, schaut zu, zeigt mit einem roten Zeiger und schreibt im Chat. Beenden geht jederzeit oben in der roten Leiste; der Chat bleibt an der Meldung unter Verwaltung → Fehler & Fragen.' },
   { id: '2026-11-28-nt-pruefablauf', zeit: '2026-11-28T23:00', stand: '01a1988', app: 'ava', ansicht: 'auftraege', ziel: '[role=toolbar][aria-label="Menüleiste"] [aria-label="mit Prüfablauf"]', titel: 'Nachträge mit Prüfablauf',
