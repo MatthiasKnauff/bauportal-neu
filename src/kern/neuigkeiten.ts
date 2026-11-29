@@ -15,15 +15,17 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-29-skizze-ebene', zeit: '2026-11-29T18:00', titel: 'Skizzieren neu gebaut: flüssig, ohne Aussetzer',
+  { id: '2026-11-29-raster-linien', zeit: '2026-11-29T18:45', app: 'bautagebuch', titel: 'Ausdrucke: senkrechte Linien in Tabellen genau übereinander',
+    text: 'In Kästen mit Kopfzeile (z. B. Datum · Uhrzeit · Wetter · Bauleitung im Bautagebuch) standen die senkrechten Linien von Kopf- und Wertezeile leicht versetzt. Jetzt haben die Spalten feste Breiten und stehen genau übereinander – in der Vorschau und im PDF.' },
+  { id: '2026-11-29-skizze-ebene', zeit: '2026-11-29T18:00', stand: '00bbcfd', titel: 'Skizzieren neu gebaut: flüssig, ohne Aussetzer',
     text: 'Die Skizze liegt jetzt auf einer eigenen Zeichenebene über dem Ausdruck bzw. den PDF-Seiten. Das Blatt wird beim Zeichnen nie neu aufgebaut (vorher etwa jede Sekunde – dabei ging der Strich verloren), und jeder Strich bekommt alle Zwischenpunkte der Maus.' },
-  { id: '2026-11-29-ansehen-bearbeiten', zeit: '2026-11-29T18:00', titel: 'Druckvorschau: bearbeiten direkt in „Ansehen“',
+  { id: '2026-11-29-ansehen-bearbeiten', zeit: '2026-11-29T18:00', stand: '00bbcfd', titel: 'Druckvorschau: bearbeiten direkt in „Ansehen“',
     text: 'Keine eigene Art „Bearbeiten“ mehr: in der normalen Ansicht einen Wert anklicken und tippen (Enter übernimmt, Esc verwirft), einen Eintrag anklicken öffnet seine Karte, Überschriften, Kopf und Fuß stellen den Ausdruck ein. Daneben Skizzieren und Layout.' },
-  { id: '2026-11-29-bzp-verknuepfen', zeit: '2026-11-29T18:00', app: 'bauzeitenplan', ansicht: 'plan', titel: 'Verknüpfen: Linie bleibt an der Maus',
+  { id: '2026-11-29-bzp-verknuepfen', zeit: '2026-11-29T18:00', stand: '00bbcfd', app: 'bauzeitenplan', ansicht: 'plan', titel: 'Verknüpfen: Linie bleibt an der Maus',
     text: 'Wie im bisherigen Bauportal wird die Linie beim Ziehen direkt gesetzt, ohne Spitze. Behoben: am Rand rollt der Plan mit – dabei blieb das Linienende bisher um den Rollweg zurück.' },
-  { id: '2026-11-29-post-neu-ruegen', zeit: '2026-11-29T17:00', app: 'post', ansicht: 'vorgaenge', ziel: '[role=toolbar][aria-label="Menüleiste"] [aria-label="Neu …"]', titel: 'Post & Vorgänge: „Neu …“ und Schreiben nach VOB/B',
+  { id: '2026-11-29-post-neu-ruegen', zeit: '2026-11-29T17:00', stand: '5c3aa8f', app: 'post', ansicht: 'vorgaenge', ziel: '[role=toolbar][aria-label="Menüleiste"] [aria-label="Neu …"]', titel: 'Post & Vorgänge: „Neu …“ und Schreiben nach VOB/B',
     text: 'Wie bisher „Neu …“: Nachricht, Vorgang festhalten, Mängelrüge vor Abnahme (§ 4 Abs. 7, mit oder ohne Kündigungsandrohung), Mängelrüge nach Abnahme (§ 13 Abs. 5), Terminrüge (§ 5 Abs. 3/4) – mit den Mustertexten von bisher, Frist ab Werk in zwei Wochen. Bei Rügen holt ein Knopf die offenen Mängel bzw. die Ausfälle der Firma aus dem Bautagebuch in den Sachverhalt. Behoben: im Schreiben stand statt des Projekts „{projekt}“.' },
-  { id: '2026-11-29-bzp-pfeile-achse', zeit: '2026-11-29T17:00', app: 'bauzeitenplan', ansicht: 'plan', titel: 'Bauzeitenplan: Pfeile wie bisher, Zeitachse füllt die Fläche',
+  { id: '2026-11-29-bzp-pfeile-achse', zeit: '2026-11-29T17:00', stand: '5c3aa8f', app: 'bauzeitenplan', ansicht: 'plan', titel: 'Bauzeitenplan: Pfeile wie bisher, Zeitachse füllt die Fläche',
     text: 'Verknüpfungen wieder dunkelblau; zur gewählten Leistung die Vorgänger blau und die Nachfolger orange und kräftiger, die Linie beim Verknüpfen orange wie bisher. Blendet man die Details aus, reicht die Zeitachse jetzt bis an den rechten Rand (vorher blieb ein weißer Streifen).' },
   { id: '2026-11-29-planungsassistent', zeit: '2026-11-29T16:00', stand: '0c35f15', app: 'bauzeitenplan', ansicht: 'plan', ziel: '[role=toolbar][aria-label="Menüleiste"] [aria-label="Assistent"]', titel: 'Planungsassistent wie bisher: Reiter „Planung“',
     text: 'Der Assistent steht wieder rechts neben „Details“ als Reiter „Planung“ – Schritt für Schritt (acht Punkte, Zurück/Weiter) oder alles auf einer Seite: Aus dem Gebäudemodell · Was wird gebaut? (Kacheln) · Größe mit Geschossen · Bauweise · Über dem obersten Geschoss · Leistungen · Baubeginn · Was daraus entsteht. Bei den Leistungen: Abschnitte mit n / m, Suche, Weitere Leistungen, Dauer von Hand, Bauzeit-Faktor, eigene Leistung je Abschnitt, Reihenfolge ziehen (⠿), Vorlage speichern/laden, Notizen je Abschnitt. Die Angaben stehen am Gebäude im Gebäudemodell – alle Apps lesen dort.' },

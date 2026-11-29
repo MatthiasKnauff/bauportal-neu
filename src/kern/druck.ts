@@ -323,7 +323,7 @@ export const CSS = (schrift: number) => `
   .raster { border: .3mm solid #4a5056; border-radius: 1mm; margin-bottom: 4mm; break-inside: avoid; overflow: hidden; }
   .rasterzeile { display: flex; }
   .rasterzeile + .rasterzeile { border-top: .2mm solid #4a5056; }
-  .raster .zelle { padding: 1.2mm 2.5mm; min-width: 0; }
+  .raster .zelle { padding: 1.2mm 2.5mm; min-width: 0; box-sizing: border-box; }
   .raster .zelle + .zelle { border-left: .2mm solid #4a5056; }
   .raster .zelle.grau { background: #eef0f2; }
   .raster small { display: block; color: #6b7177; font-size: .7em; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
@@ -409,13 +409,16 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
       return huelle(b.id, 'formkopf', `<span class="formtitel" data-stelle="${b.id}.text">${sicher(einsetzen(e[`${b.id}.text`] || b.text, m, d))}</span>${rechts}`);
     }
     if (b.art === 'raster') {
-      const zelle = (c: RasterZelle, mitTitel: boolean, klasse = '') => {
+      // Spaltenbreite fest in Prozent der Zeile (Rand und Innenabstand eingerechnet): sonst teilte jede Zeile nur den Platz nach Abzug ihrer
+      // eigenen Innenabstände auf – Kopf- und Wertezeile wurden verschieden breit und die senkrechten Linien standen versetzt
+      const breite = (c: RasterZelle, z: RasterZeile) => `flex: 0 0 ${(((c.breite ?? 1) / z.zellen.reduce((n, x) => n + (x.breite ?? 1), 0)) * 100).toFixed(4)}%`;
+      const zelle = (c: RasterZelle, mitTitel: boolean, z: RasterZeile, klasse = '') => {
         const unter = (c.unter ?? []).map((t) => einsetzen(t, m, d, d.werte, haupt)).filter(Boolean).join(' · ');
-        return `<div class="zelle${klasse}${c.gross ? ' gross' : ''}${c.grau ? ' grau' : ''}${c.mitte ? ' mitte' : ''}" style="flex: ${c.breite ?? 1} 1 0">${mitTitel ? `<small>${sicher(c.titel)}</small>` : ''}<span>${sicher(einsetzen(c.text, m, d, d.werte, haupt)) || '&nbsp;'}</span>${unter ? `<em>${sicher(unter)}</em>` : ''}</div>`;
+        return `<div class="zelle${klasse}${c.gross ? ' gross' : ''}${c.grau ? ' grau' : ''}${c.mitte ? ' mitte' : ''}" style="${breite(c, z)}">${mitTitel ? `<small>${sicher(c.titel)}</small>` : ''}<span>${sicher(einsetzen(c.text, m, d, d.werte, haupt)) || '&nbsp;'}</span>${unter ? `<em>${sicher(unter)}</em>` : ''}</div>`;
       };
       return huelle(b.id, 'raster', b.zeilen.map((z) => z.kopf === 'zeile'
-        ? `<div class="rasterzeile kopfzeile">${z.zellen.map((c) => `<div class="zelle" style="flex: ${c.breite ?? 1} 1 0">${sicher(c.titel)}</div>`).join('')}</div><div class="rasterzeile">${z.zellen.map((c) => zelle(c, false)).join('')}</div>`
-        : `<div class="rasterzeile${z.kopf === 'links' ? ' links' : ''}">${z.zellen.map((c) => zelle(c, true)).join('')}</div>`).join(''));
+        ? `<div class="rasterzeile kopfzeile">${z.zellen.map((c) => `<div class="zelle" style="${breite(c, z)}">${sicher(c.titel)}</div>`).join('')}</div><div class="rasterzeile">${z.zellen.map((c) => zelle(c, false, z)).join('')}</div>`
+        : `<div class="rasterzeile${z.kopf === 'links' ? ' links' : ''}">${z.zellen.map((c) => zelle(c, true, z)).join('')}</div>`).join(''));
     }
     if (b.art === 'haken') {
       if (b.gross) return huelle(b.id, 'haken gross', b.felder.map((n) => `<span><small>${sicher(feld(n).titel)}</small><i class="kaestchen${d.werte[n] ? ' an' : ''}">${d.werte[n] ? '✓' : ''}</i></span>`).join(''));
