@@ -5,6 +5,7 @@ import { rollenregelnAnmelden } from './bereich';
 import { randomUUID } from 'node:crypto';
 import { KONTO_FELDER } from '../module/verwaltung/beipackzettel';
 import { logoRouten } from './logo';
+import { bildRouten } from './bild';
 import { meldungRouten, meldungsregelnAnmelden } from './meldung';
 import { liveRouten } from './live';
 import { skizzeRouten } from './skizze';
@@ -245,6 +246,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   ifcRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   netzRouten(app, { db, nurAngemeldet });
   logoRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
+  bildRouten(app, { db, nurAngemeldet });
   meldungRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   handyRouten(app, { db, nurAngemeldet, sitzungSetzen: async (req, reply, id) => { setzeCookie(req, reply, await anm.sitzungAnlegen(db, id)); } });
   liveRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });

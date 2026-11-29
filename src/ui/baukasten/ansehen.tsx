@@ -8,8 +8,8 @@ import { Dialog } from './dialog';
 import { darf, ruf, zustand } from '../unterbau/api';
 import { base64 } from './bilder';
 import { hinweis } from '../unterbau/meldungen';
-import { strichLesen as strichLesenZeile, strichPfad } from '../../kern/skizze';
-import { Skizzenwerkzeug, WERKZEUG_AB_WERK, gemeinsam, pdfMitSkizze, strichSpeichern, striche, zeichnenAn, zeigerAlsStriche, type Zeiger } from './skizze';
+import { angeheftet, strichGruppe, strichPfad } from '../../kern/skizze';
+import { Skizzenwerkzeug, WERKZEUG_AB_WERK, auswahl, gemeinsam, nachStrich, pdfMitSkizze, strichSpeichern, striche, zeichnenAn, zeigerAlsStriche, type Zeiger } from './skizze';
 
 /** skizze: auf dieses PDF lässt sich skizzieren (E3, 27.11.2026) – die Striche liegen als eigene Ebene darauf (Ziel, Projekt). */
 export interface Ansehbar { url: string; name: string; typ: 'bild' | 'pdf'; skizze?: { projekt: string; ziel: string } }
@@ -39,11 +39,11 @@ export function Ansehen() {
   const [mit, setMit] = createSignal<{ zeiger: () => Zeiger[]; zeigen: (anker: string, x: number, y: number) => void } | null>(null);
   createEffect(() => { const s = skizze(); if (!skizzieren() || !s) { setMit(null); return; } setMit(gemeinsam(s.ziel)); onCleanup(() => setMit(null)); });
   const zeigerAufSeite = (nr: number) => zeigerAlsStriche((mit()?.zeiger() ?? []).filter((z) => z.anker === `ziel:seite:${nr}`), 6).map((x) => strichPfad(x.strich, 2.5)).join('');
-  const ebene = (nr: number) => zeigerAufSeite(nr) + aufDatei().filter((z) => z.werte.anker === `ziel:seite:${nr}`).map((z) => { const st = strichLesenZeile(z.werte); return st ? strichPfad(st, 2.5) : ''; }).join('');
+  const ebene = (nr: number) => zeigerAufSeite(nr) + angeheftet(aufDatei().filter((z) => z.werte.anker === `ziel:seite:${nr}`)).map((x) => strichGruppe({ ...x, gewaehlt: !!x.id && auswahl().has(x.id) }, 2.5)).join('');
   const flaeche = (el: HTMLDivElement) => {
     createEffect(() => el.classList.toggle('skizzieren', skizzieren()));
     onCleanup(zeichnenAn(el, { an: skizzieren, werkzeug, dicke: 2.5, jePx: (a) => 1000 / a.getBoundingClientRect().width, einheit: (a) => `${a.getBoundingClientRect().width / 1000}px`,
-      onStrich: (anker, st) => { const s = skizze(); if (s) strichSpeichern(s.projekt, s.ziel, anker, st); }, onZeigen: (anker, x, y) => mit()?.zeigen(anker, x, y) }));
+      onStrich: (anker, st) => { const s = skizze(); if (s) strichSpeichern(s.projekt, s.ziel, anker, st); setWerkzeug(nachStrich(werkzeug())); }, onZeigen: (anker, x, y) => mit()?.zeigen(anker, x, y) }));
   };
   const [frage, setFrage] = createSignal(false);
   const taste = (e: KeyboardEvent) => {

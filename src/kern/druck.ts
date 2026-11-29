@@ -6,7 +6,7 @@
 import { zumDrucken } from './textergaenzung';
 import type { Feld, ObjektModell, Wert, Werte } from './modell';
 import { nachOz } from './oz';
-import { skizzenEinsetzen, type Angeheftet } from './skizze';
+import { skizzenEinsetzen, type Angeheftet, type BildAdresse } from './skizze';
 import { istHinweis, istZuschlag, mengeVon, merktext, nachKennung, zaehltZurSumme, zuschlagAuf } from './lvarten';
 
 export type Druckblock =
@@ -96,8 +96,35 @@ export function ohneTeile(a: Ausdruck, ohne: string[]): Einstellungen {
   return Object.fromEntries((a.teile ?? []).filter((t) => ohne.includes(t.titel)).flatMap((t) => t.bloecke.map((b) => [`${b}.aus`, 'ja'])));
 }
 
-/** Die gewählte Vorlage eines Ausdrucks: Blöcke, Fußzeile, Stil, Ränder. */
-export function vorlageVon(a: Ausdruck, e: Einstellungen): { bloecke: Druckblock[]; fuss: string; stil?: 'formular'; rand: Rand } {
+// Layouts des Büros (Layouteditor, entschieden 29.11.2026): je Ausdruck benannte Layouts auf Grundlage einer Vorlage – Felder der
+// Seite frei auf einem mm-Raster (Logo, Absender, Empfänger, Datum, Betreff …, je ein Platzhalter-Text), darunter fließt der Inhalt
+// ab „inhaltOben“, seine Blöcke in eigener Reihenfolge. Gewählt wie eine Vorlage: Stelle „seite.vorlage“ = „layout:<Kennung>“.
+export interface Layoutfeld {
+  id: string; art: 'text' | 'logo' | 'linie';
+  inhalt?: string;               // Text mit Platzhaltern ({datum}, {projekt.ort}, {eigen.gruss} …)
+  x: number; y: number; w: number; h: number;   // mm ab der linken oberen Ecke des Papiers
+  groesse?: number; fett?: boolean; ausrichtung?: 'links' | 'mitte' | 'rechts';
+  seiten?: 'erste' | 'alle';
+}
+export interface Layout { id: string; name: string; grundlage: string; felder: Layoutfeld[]; inhaltOben?: number; reihenfolge?: string[] }
+export const LAYOUT = 'layout:';
+/** Ein gespeichertes Layout (Werte des Eintrags „drucklayout“) – Unlesbares fällt weg. */
+export function layoutAus(id: string, w: Werte): Layout {
+  let felder: Layoutfeld[] = [];
+  try { const f = JSON.parse(String(w.felder ?? '[]')); if (Array.isArray(f)) felder = f.filter((x) => x && typeof x.id === 'string' && ['text', 'logo', 'linie'].includes(x.art) && [x.x, x.y, x.w, x.h].every((n) => typeof n === 'number' && Number.isFinite(n))); } catch { /* leer */ }
+  const oben = Number(w.inhalt_oben);
+  return { id, name: String(w.name ?? ''), grundlage: String(w.grundlage ?? ''), felder, inhaltOben: Number.isFinite(oben) && oben > 0 ? oben : undefined,
+    reihenfolge: String(w.reihenfolge ?? '').split(',').filter(Boolean) };
+}
+
+/** Die gewählte Vorlage eines Ausdrucks: Blöcke, Fußzeile, Stil, Ränder – mit einem Layout des Büros auf dessen Grundlage, die Blöcke in seiner Reihenfolge. */
+export function vorlageVon(a: Ausdruck, e: Einstellungen, layout?: Layout): { bloecke: Druckblock[]; fuss: string; stil?: 'formular'; rand: Rand; layout?: Layout } {
+  const l = layout && e['seite.vorlage'] === LAYOUT + layout.id ? layout : undefined;
+  if (l) {
+    const g = vorlageVon(a, { ...e, 'seite.vorlage': l.grundlage });
+    const reihe = l.reihenfolge ?? [], platz = (b: Druckblock) => { const i = reihe.indexOf(b.id); return i < 0 ? reihe.length : i; };
+    return { ...g, bloecke: [...g.bloecke].sort((x, y) => platz(x) - platz(y)), layout: l };
+  }
   const v = a.vorlagen?.find((x) => x.id === e['seite.vorlage']);
   const r = { oben: RAND.oben, links: RAND.seite, rechts: RAND.seite, unten: RAND.unten, ...(v ? v.rand : a.rand) };
   return v ? { bloecke: v.bloecke, fuss: v.fuss ?? a.fuss, stil: v.stil, rand: r } : { bloecke: a.bloecke, fuss: a.fuss, stil: a.stil, rand: r };
@@ -120,7 +147,7 @@ export const papier = (a: Ausdruck, e: Einstellungen, d?: Druckdaten) =>
   FORMATE.find((f) => f.wert === e['seite.format']) ?? FORMATE.find((f) => f.wert === d?.papier) ?? FORMATE.find((f) => f.wert === a.format) ?? FORMATE[0]!;
 /** Papier nach dem Inhalt: der erste berechnete Block, dessen Druckquelle eins vorschlägt (und bei dem es nicht abgeschaltet ist). */
 export function papierNachInhalt(a: Ausdruck, e: Einstellungen, d: Druckdaten, quellen: Record<string, Druckquelle>): Format | undefined {
-  for (const b of vorlageVon(a, e).bloecke) {
+  for (const b of vorlageVon(a, e, d.layout).bloecke) {
     const q = b.art === 'berechnet' ? quellen[b.quelle]?.papier : undefined;
     if (q && e[`${b.id}.papier.aus`] !== 'ja') { const f = q.wenn(d.berechnet?.(b.id) ?? []); if (f) return f; }
   }
@@ -164,6 +191,9 @@ export interface Druckdaten {
   projektwerte?: Werte;                            // das Projekt des Objekts (Platzhalter {projekt.feld})
   berechnet?: (blockId: string) => DruckTabelle[];  // die Tabellen eines berechneten Blocks
   papier?: Format;                                 // Papier nach dem Inhalt (Druckquelle), wenn das Büro keins fest eingestellt hat
+  id?: string;                                     // Kennung des gedruckten Eintrags (direkt Bearbeiten in der Vorschau)
+  layout?: Layout;                                 // das Layout des Büros, wenn „seite.vorlage“ eines wählt
+  variablen?: Record<string, string>;              // eigene Variablen des Büros: {eigen.name} → ihr Text (mit Platzhaltern)
 }
 export const SCHRIFT: Record<string, { titel: string; pt: number }> = { klein: { titel: 'klein', pt: 9 }, normal: { titel: 'normal', pt: 10.5 }, gross: { titel: 'groß', pt: 12 } };
 /** Seitenränder in mm – in der Vorschau der Rand des Blatts, im PDF der Rand der Seite. */
@@ -199,20 +229,34 @@ const WOCHENTAGE = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', '
  * durch Felder des Büros bzw. Projekts, {datum:wochentag} durch den Wochentag. {a|b}: der erste Platzhalter mit Wert.
  * [ … ] fällt weg, wenn ein Platzhalter darin leer ist (z. B. „[ (bis {frist})]“). werte: ab Werk die des gedruckten Objekts.
  */
-export function einsetzen(vorlage: string, m: ObjektModell, d: Druckdaten, werte: Werte = d.werte): string {
+// Direkt bearbeiten in der Vorschau (29.11.2026): Werte aus den Daten tragen eine Marke (Objekt, Kennung, Feld) – am Ende von
+// druckInhalt wird daraus <span class="feldwert" data-feld="…">; das PDF bekommt sie nie. Zeichen aus dem privaten Bereich von Unicode,
+// damit das Maskieren (sicher) sie nicht berührt.
+const M_AUF = '\uE000', M_MITTE = '\uE001', M_ZU = '\uE002';
+const BEARBEITBAR = new Set(['text', 'langtext', 'zahl', 'datum', 'telefon', 'email']);
+export interface Marke { objekt: string; id: string }
+const markiert = (marke: Marke | undefined, f: Feld | undefined, inhalt: string) =>
+  marke && f && BEARBEITBAR.has(f.art) && !f.verborgen ? `${M_AUF}${marke.objekt}:${marke.id}:${f.name}${M_MITTE}${inhalt}${M_ZU}` : inhalt;
+const markenAufloesen = (html: string) => html.replace(/\uE000([^\uE001]*)\uE001([^\uE002]*)\uE002/g, (_g, ziel: string, inhalt: string) => `<span class="feldwert" data-feld="${ziel}">${inhalt}</span>`);
+
+/** marke: Werte des Eintrags als direkt bearbeitbar kennzeichnen (nur in der Vorschau, nur eigene Felder). */
+export function einsetzen(vorlage: string, m: ObjektModell, d: Druckdaten, werte: Werte = d.werte, marke?: Marke): string {
   const eins = (k: string): string => {
     const [name, form] = k.split(':') as [string, string | undefined];
     if (name === 'buero') return String(d.buero.name ?? '');
     if (name === 'projekt') return d.projekt;
     if (d.extra && name in d.extra) return d.extra[name]!;
+    if (name === 'heute') return new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Berlin' });   // Datum des Ausdrucks (z. B. im Briefkopf)
     const [ebene, feldname] = name.includes('.') ? name.split('.') as [string, string] : ['', name];
     if (ebene === 'buero') return String(d.buero[feldname] ?? '');
+    if (ebene === 'eigen') return einsetzen(d.variablen?.[feldname] ?? '', m, { ...d, variablen: {} }, werte);   // eine Ebene tief – keine Schleifen
     const mm = ebene === 'projekt' ? d.modell('projekt') : m, ww = ebene === 'projekt' ? d.projektwerte ?? {} : werte;
     const f = mm?.felder.find((x) => x.name === feldname);
     if (!f) return '';
     if (form === 'wochentag') { const t = String(ww[feldname] ?? ''); return /^\d{4}-\d{2}-\d{2}/.test(t) ? WOCHENTAGE[new Date(`${t.slice(0, 10)}T12:00:00Z`).getUTCDay()]! : ''; }
     const v = ww[feldname];
-    return v == null || v === '' ? '' : feldtext(f, v, d.verweis);   // leer bleibt leer (nicht der Titel der leeren Auswahl, z. B. „keine Angabe“)
+    const t = v == null || v === '' ? '' : feldtext(f, v, d.verweis);   // leer bleibt leer (nicht der Titel der leeren Auswahl, z. B. „keine Angabe“)
+    return t && !ebene && !form ? markiert(marke, f, t) : t;
   };
   const wert = (k: string) => k.split('|').map(eins).find((x) => x !== '') ?? '';
   return vorlage.replace(/\[([^\[\]]*\{[^\[\]]*)\]/g, (_g, innen: string) => ([...innen.matchAll(/\{([a-z0-9_.:|]+)\}/g)].every((x) => wert(x[1]!) !== '') ? innen : ''))
@@ -225,6 +269,11 @@ export const platzhalter = (m: ObjektModell): string[] => ['buero', 'projekt', .
 export const CSS = (schrift: number) => `
   .seite { font: ${schrift}pt/1.4 Arial, "Liberation Sans", Helvetica, sans-serif; color: #111; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .seite * { box-sizing: border-box; }
+  .seite { position: relative; }
+  .lf { position: absolute; overflow: hidden; line-height: 1.25; }
+  .lf-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .lf-linie { border-top: .3mm solid #111; height: 0 !important; }
+  @media print { .lf.alle { position: fixed; } }
   [data-skizze] { position: relative; }
   .briefkopf { display: flex; justify-content: space-between; align-items: center; gap: 12mm; padding-bottom: 3mm; border-bottom: .4mm solid #111; margin-bottom: 7mm; }
   .briefkopf .logo { max-height: 16mm; max-width: 45mm; object-fit: contain; margin-right: -6mm; }
@@ -345,20 +394,24 @@ export const CSS = (schrift: number) => `
  * Der Inhalt der Seite. bearbeiten = true (Vorschau mit Einstellen): Ausgeblendetes bleibt blass sichtbar,
  * damit man es wieder einschalten kann; leere Textblöcke stehen als Platzhalter da.
  */
-export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Einstellungen, bearbeiten = false): string {
+/** werte: Werte aus den Daten direkt bearbeitbar kennzeichnen (Vorschau, Art „Bearbeiten“). */
+export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Einstellungen, bearbeiten = false, werte = false): string {
+  const haupt: Marke | undefined = werte && d.id ? { objekt: m.name, id: d.id } : undefined;
+  const marke = (objekt: string, id: string): Marke | undefined => (werte ? { objekt, id } : undefined);
   const aus = (stelle: string) => e[`${stelle}.aus`] === 'ja';
   const huelle = (stelle: string, klasse: string, innen: string, tag = 'div') =>
     aus(stelle) && !bearbeiten ? '' : `<${tag} class="${klasse}${aus(stelle) ? ' aus' : ''}" data-stelle="${stelle}">${innen}</${tag}>`;
   const feld = (name: string) => m.felder.find((f) => f.name === name)!;
-  const teile = vorlageVon(a, e).bloecke.map((b) => {
+  const vorlage = vorlageVon(a, e, d.layout);
+  const teile = vorlage.bloecke.map((b) => {
     if (b.art === 'formularkopf') {
       const rechts = d.logo ? `<img class="logo" src="${sicher(d.logo)}" alt="">` : `<b>${sicher(String(d.buero.name ?? ''))}</b>`;
       return huelle(b.id, 'formkopf', `<span class="formtitel" data-stelle="${b.id}.text">${sicher(einsetzen(e[`${b.id}.text`] || b.text, m, d))}</span>${rechts}`);
     }
     if (b.art === 'raster') {
       const zelle = (c: RasterZelle, mitTitel: boolean, klasse = '') => {
-        const unter = (c.unter ?? []).map((t) => einsetzen(t, m, d)).filter(Boolean).join(' · ');
-        return `<div class="zelle${klasse}${c.gross ? ' gross' : ''}${c.grau ? ' grau' : ''}${c.mitte ? ' mitte' : ''}" style="flex: ${c.breite ?? 1} 1 0">${mitTitel ? `<small>${sicher(c.titel)}</small>` : ''}<span>${sicher(einsetzen(c.text, m, d)) || '&nbsp;'}</span>${unter ? `<em>${sicher(unter)}</em>` : ''}</div>`;
+        const unter = (c.unter ?? []).map((t) => einsetzen(t, m, d, d.werte, haupt)).filter(Boolean).join(' · ');
+        return `<div class="zelle${klasse}${c.gross ? ' gross' : ''}${c.grau ? ' grau' : ''}${c.mitte ? ' mitte' : ''}" style="flex: ${c.breite ?? 1} 1 0">${mitTitel ? `<small>${sicher(c.titel)}</small>` : ''}<span>${sicher(einsetzen(c.text, m, d, d.werte, haupt)) || '&nbsp;'}</span>${unter ? `<em>${sicher(unter)}</em>` : ''}</div>`;
       };
       return huelle(b.id, 'raster', b.zeilen.map((z) => z.kopf === 'zeile'
         ? `<div class="rasterzeile kopfzeile">${z.zellen.map((c) => `<div class="zelle" style="flex: ${c.breite ?? 1} 1 0">${sicher(c.titel)}</div>`).join('')}</div><div class="rasterzeile">${z.zellen.map((c) => zelle(c, false)).join('')}</div>`
@@ -373,7 +426,7 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
       if (!zeilen.length && !bearbeiten && !b.immer && e[`${b.id}.leer`] !== 'ja') return '';
       const eintrag = (z: Werte, id: string) => {
         const q = b.quellen.find((x) => Object.entries(x.wenn).every(([n, w]) => z[n] === w))!;
-        const vorne = q.vorne ? einsetzen(q.vorne, k, d, z) : '', text = sicher(einsetzen(q.text, k, d, z));
+        const vorne = q.vorne ? einsetzen(q.vorne, k, d, z) : '', text = sicher(einsetzen(q.text, k, d, z, marke(k.name, id)));
         const fertig = b.erledigt && z[b.erledigt];
         return `<p data-ziel="${k.name}:${id}">${vorne ? `<b>${sicher(vorne)}</b> ` : ''}${fertig ? `<s>${text}</s> (erledigt)` : text}</p>`;
       };
@@ -394,7 +447,7 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
       const mitWert = (n: string) => bearbeiten || linie(n) || feld(n).art === 'ja_nein' || (d.werte[n] !== '' && d.werte[n] != null && feldtext(feld(n), d.werte[n], d.verweis) !== '');
       const kopf = b.titel ? `<h2>${sicher(e[`${b.id}.titel`] || b.titel)}</h2>` : '';
       if (kopf && !b.felder.some(mitWert)) return '';   // Überschrift ohne Angaben darunter steht nicht im Ausdruck
-      return huelle(b.id, `felder${b.einspaltig ? ' einspaltig' : ''}`, kopf + b.felder.filter(mitWert).map((n) => huelle(`${b.id}.${n}`, 'zeile', `<dt>${sicher(e[`${b.id}.${n}.titel`] || feld(n).titel)}</dt><dd>${linie(n) ? '<span class="linie"></span>' : sicher(feld(n).art === 'ja_nein' ? (d.werte[n] ? 'Ja' : 'Nein') : feldtext(feld(n), d.werte[n], d.verweis)) || '–'}</dd>`)).join(''), 'dl');
+      return huelle(b.id, `felder${b.einspaltig ? ' einspaltig' : ''}`, kopf + b.felder.filter(mitWert).map((n) => huelle(`${b.id}.${n}`, 'zeile', `<dt>${sicher(e[`${b.id}.${n}.titel`] || feld(n).titel)}</dt><dd>${linie(n) ? '<span class="linie"></span>' : markiert(haupt, feld(n), sicher(feld(n).art === 'ja_nein' ? (d.werte[n] ? 'Ja' : 'Nein') : feldtext(feld(n), d.werte[n], d.verweis)) || (haupt && BEARBEITBAR.has(feld(n).art) ? '&nbsp;' : '–'))}</dd>`)).join(''), 'dl');
     }
     if (b.art === 'unterschriften') {
       return huelle(b.id, 'unterschriften', b.parteien.map((t) => `<div><span class="linie"></span><small>Ort, Datum · ${sicher(einsetzen(t, m, d))}</small></div>`).join(''));
@@ -411,12 +464,12 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
       // schmale Spalten: alles außer langen Texten und Verweisen
       const schmal = (f: Feld) => (f.art === 'langtext' || f.art === 'text' || f.art === 'verweis' ? '' : ' schmal');
       const kopf = spalten.map((f) => `<th class="${aus(`${b.id}.${f.name}`) ? 'aus' : ''}${schmal(f)}" data-stelle="${b.id}.${f.name}">${sicher(e[`${b.id}.${f.name}.titel`] || ab(f))}</th>`).join('');
-      const rumpf = zeilen.map(({ id, werte: z }) => `<tr data-ziel="${k.name}:${id}">${spalten.map((f) => `<td class="${aus(`${b.id}.${f.name}`) ? 'aus' : ''}${schmal(f)}">${sicher(f.art === 'ja_nein' ? (wert(z, f) ? '✓' : '') : feldtext(f, wert(z, f), d.verweis))}</td>`).join('')}</tr>`).join('');
+      const rumpf = zeilen.map(({ id, werte: z }) => `<tr data-ziel="${k.name}:${id}">${spalten.map((f) => `<td class="${aus(`${b.id}.${f.name}`) ? 'aus' : ''}${schmal(f)}">${f.name.includes('.') ? sicher(feldtext(f, wert(z, f), d.verweis)) : markiert(marke(k.name, id), f, sicher(f.art === 'ja_nein' ? (wert(z, f) ? '✓' : '') : feldtext(f, wert(z, f), d.verweis)))}</td>`).join('')}</tr>`).join('');
       const frei = b.art === 'liste' && b.leerzeile && !zeilen.length ? `<tr class="frei">${spalten.map(() => '<td>&nbsp;</td>').join('')}</tr>` : '';
       const titel = e[`${b.id}.titel`] || b.titel;
       return huelle(b.id, `liste${zeilen.length ? '' : ' leer'}`, `${titel ? `<h2>${sicher(titel)}</h2>` : ''}<table><thead><tr>${kopf}</tr></thead><tbody>${rumpf || (frei ? '' : `<tr><td colspan="${spalten.length}">–</td></tr>`)}${frei}</tbody></table>`);
     }
-    if (b.art === 'lv') return huelle(b.id, 'lv', lvTabelle(b, d.kinder(b.id), e, b.bilder ? bilderJe(d.kinder(`${b.id}.bilder`), b.bilder, d) : undefined));
+    if (b.art === 'lv') return huelle(b.id, 'lv', lvTabelle(b, d.kinder(b.id), e, b.bilder ? bilderJe(d.kinder(`${b.id}.bilder`), b.bilder, d) : undefined, werte ? d.modell(b.objekt) : undefined));
     if (b.art === 'berechnet') {
       const T = d.berechnet?.(b.id) ?? [];
       if (!T.length && !bearbeiten) return '';
@@ -430,13 +483,27 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
       return huelle(b.id, `bilder${bilder.length ? '' : ' leer'}${spalten === '1' ? ' eins' : spalten === '3' ? ' drei' : ''}${b.neueSeite ? ' neueseite' : ''}`, `<h2>${sicher(e[`${b.id}.titel`] || b.titel)}</h2>${unter ? `<div class="unter bildunter">${sicher(unter)}</div>` : ''}<div class="bildraster">${
         bilder.map((z, i) => `<figure data-ziel="${b.objekt}:${z.id}"><img src="${sicher(d.bild(z.id))}" alt=""><figcaption>${b.nummern ? `<b>Foto ${i + 1}</b> ` : ''}${sicher(String(z.werte[b.beschriftung] ?? ''))}</figcaption></figure>`).join('') || '–'}</div>`);
     }
-    if (b.art === 'absatz') return huelle(b.id, 'absatz', `<p>${sicher(einsetzen(e[`${b.id}.text`] || b.text, m, d))}</p>`);
+    if (b.art === 'absatz') return huelle(b.id, 'absatz', `<p>${sicher(einsetzen(e[`${b.id}.text`] || b.text, m, d, d.werte, haupt))}</p>`);
     if (b.linien) return huelle(b.id, 'textblock linien', `<h2>${sicher(e[`${b.id}.titel`] || b.titel || feld(b.feld).titel)}</h2>${'<span class="linie"></span>'.repeat(b.linien)}`);
     const text = String(d.werte[b.feld] ?? '');
     if (!text && !bearbeiten && e[`${b.id}.leer`] !== 'ja') return '';   // leere Abschnitte fallen weg, wenn nicht anders eingestellt
-    return huelle(b.id, `textblock${text ? '' : ' leer'}`, `<h2>${sicher(e[`${b.id}.titel`] || b.titel || feld(b.feld).titel)}</h2><p>${sicher(text) || '–'}</p>`);
+    return huelle(b.id, `textblock${text ? '' : ' leer'}`, `<h2>${sicher(e[`${b.id}.titel`] || b.titel || feld(b.feld).titel)}</h2><p>${markiert(haupt, feld(b.feld), sicher(text) || (haupt ? '&nbsp;' : '–'))}</p>`);
   });
-  return teile.join('');
+  const html = (vorlage.layout ? layoutFelder(vorlage.layout, vorlage.rand, m, d, haupt) : '') + teile.join('');
+  return werte ? markenAufloesen(html) : html;
+}
+
+/** Die Felder eines Layouts auf der Seite (mm ab dem Papierrand, die Seite beginnt am Rand des Satzspiegels) und der Abstand,
+ *  ab dem der Inhalt fließt. Felder „auf allen Seiten“ stehen im PDF auf jeder Seite (position: fixed beim Drucken). */
+function layoutFelder(l: Layout, r: Rand, m: ObjektModell, d: Druckdaten, haupt?: Marke): string {
+  const felder = l.felder.map((f) => {
+    const stil = `left:${f.x - r.links}mm;top:${f.y - r.oben}mm;width:${f.w}mm;height:${f.h}mm;font-size:${f.groesse ?? 10}pt;${f.fett ? 'font-weight:700;' : ''}${f.ausrichtung && f.ausrichtung !== 'links' ? `text-align:${f.ausrichtung === 'mitte' ? 'center' : 'right'};` : ''}`;
+    const innen = f.art === 'logo' ? (d.logo ? `<img src="${sicher(d.logo)}" alt="">` : '')
+      : f.art === 'linie' ? '' : (f.inhalt ?? '').split('\n').map((z) => sicher(einsetzen(z, m, d, d.werte, haupt))).filter(Boolean).join('<br>');
+    return `<div class="lf lf-${f.art}${f.seiten === 'alle' ? ' alle' : ''}" data-layoutfeld="${sicher(f.id)}" style="${stil}">${innen}</div>`;
+  }).join('');
+  const abstand = Math.max(0, (l.inhaltOben ?? r.oben) - r.oben);
+  return `<div class="layoutfelder">${felder}</div>${abstand ? `<div class="layout-abstand" style="height:${abstand}mm"></div>` : ''}`;
 }
 
 // ------------------------------------------------------------------ Leistungsverzeichnis
@@ -451,7 +518,9 @@ function bilderJe(eintraege: { id: string; werte: Werte }[], quelle: { objekt: s
   return je;
 }
 
-function lvTabelle(b: { id: string; titel: string; objekt: string }, eintraege: { id: string; werte: Werte }[], e: Einstellungen, bilder?: Map<string, string[]>): string {
+/** k: Modell der Positionen – dann sind Kurz- und Langtext, Menge und Einheit direkt bearbeitbar (Vorschau). */
+function lvTabelle(b: { id: string; titel: string; objekt: string }, eintraege: { id: string; werte: Werte }[], e: Einstellungen, bilder?: Map<string, string[]>, k?: ObjektModell): string {
+  const mk = (id: string, feld: string, inhalt: string) => markiert(k ? { objekt: b.objekt, id } : undefined, k?.felder.find((f) => f.name === feld), inhalt);
   const preise = e[`${b.id}.preise`] === 'ja', nurKurz = e[`${b.id}.kurz`] === 'ja';
   const z = nachOz(eintraege), alle = nachKennung(eintraege);
   const leer = '<span class="leer"></span>';
@@ -468,16 +537,16 @@ function lvTabelle(b: { id: string; titel: string; objekt: string }, eintraege: 
   };
   for (const { id, werte: w } of z) {
     const oz = String(w.oz ?? ''), art = String(w.art ?? 'normal'), ebene = oz.split('.').length;
-    const kurz = sicher(String(w.kurztext ?? '')), lang = nurKurz ? '' : zumDrucken(String(w.langtext ?? '').trim());
+    const kurz = mk(id, 'kurztext', sicher(String(w.kurztext ?? ''))), lang = nurKurz ? '' : zumDrucken(String(w.langtext ?? '').trim());
     if (art === 'titel') { schliessen(ebene); offen.push({ oz, text: String(w.kurztext ?? ''), ebene, summe: 0 }); zeilen.push(`<tr class="lv-titel" data-ziel="${b.objekt}:${id}"><td class="oz">${sicher(oz)}</td><td colspan="5">${kurz}</td></tr>`); continue; }
-    if (istHinweis(art)) { zeilen.push(`<tr data-ziel="${b.objekt}:${id}"><td class="oz">${sicher(oz)}</td><td colspan="5"><div class="kurz">${kurz}</div>${lang ? `<div class="lang">${sicher(lang)}</div>` : ''}</td></tr>`); continue; }
+    if (istHinweis(art)) { zeilen.push(`<tr data-ziel="${b.objekt}:${id}"><td class="oz">${sicher(oz)}</td><td colspan="5"><div class="kurz">${kurz}</div>${lang ? `<div class="lang">${mk(id, 'langtext', sicher(lang))}</div>` : ''}</td></tr>`); continue; }
     // Zuschlagsposition: Satz in % auf die GP ihrer Positionen (kern/lvarten.ts) – als Menge die Summe / 100
     const zu = istZuschlag(art), menge = zu ? mengeVon({ id: '', werte: w }, alle, (y) => zahlVon(y.werte.menge), (y) => zahlVon(y.werte.ep)) : zahlVon(w.menge);
     const ep = zahlVon(w.ep), gp = Math.round(menge * ep * 100) / 100, zaehlt = zaehltZurSumme(w), merk = merktext(w);
     if (zaehlt) { if (offen.length) offen[offen.length - 1]!.summe += gp; else gesamt += gp; }
     const umbruch = [w.neue_seite_vor === true ? 'vor' : '', w.neue_seite_nach === true ? 'nach' : ''].filter(Boolean).map((k) => `seite-${k}`).join(' ');
-    zeilen.push(`<tr${umbruch ? ` class="${umbruch}"` : ''} data-ziel="${b.objekt}:${id}"><td class="oz">${sicher(oz)}</td><td><div class="kurz">${kurz}${w.schwerpunkt === true ? ' [S]' : ''}</div>${lang ? `<div class="lang">${sicher(lang)}</div>` : ''}${!nurKurz && bilder?.get(id) ? `<div class="lv-bilder">${bilder.get(id)!.join('')}</div>` : ''}${merk ? `<div class="merk">${merk}</div>` : ''}</td>`
-      + `<td class="zahl">${zu ? `auf ${zuschlagAuf(w).length} Pos.` : w.menge != null && w.menge !== '' ? sicher(menge.toLocaleString('de', { maximumFractionDigits: 3 })) : ''}</td><td>${zu ? '%' : sicher(String(w.einheit ?? ''))}</td>`
+    zeilen.push(`<tr${umbruch ? ` class="${umbruch}"` : ''} data-ziel="${b.objekt}:${id}"><td class="oz">${sicher(oz)}</td><td><div class="kurz">${kurz}${w.schwerpunkt === true ? ' [S]' : ''}</div>${lang ? `<div class="lang">${mk(id, 'langtext', sicher(lang))}</div>` : ''}${!nurKurz && bilder?.get(id) ? `<div class="lv-bilder">${bilder.get(id)!.join('')}</div>` : ''}${merk ? `<div class="merk">${merk}</div>` : ''}</td>`
+      + `<td class="zahl">${zu ? `auf ${zuschlagAuf(w).length} Pos.` : w.menge != null && w.menge !== '' ? mk(id, 'menge', sicher(menge.toLocaleString('de', { maximumFractionDigits: 3 }))) : ''}</td><td>${zu ? '%' : mk(id, 'einheit', sicher(String(w.einheit ?? '')))}</td>`
       + `<td class="betrag">${preise ? (ep ? geld(ep) : '') : leer}</td><td class="betrag">${zaehlt ? (preise ? geld(gp) : leer) : ''}</td></tr>`);
   }
   schliessen(1);
@@ -492,17 +561,17 @@ function lvTabelle(b: { id: string; titel: string; objekt: string }, eintraege: 
 export const schriftgroesse = (e: Einstellungen) => (SCHRIFT[e['seite.schrift'] ?? ''] ?? SCHRIFT.normal!).pt;
 /** Fußzeile links – legt die Vorlage fest (nicht die Druckvorschau, 27.11.2026); eine Zeile je Zeile der Vorlage (z. B. darunter die Anschrift des Büros). */
 export const fusszeile = (a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Einstellungen) =>
-  vorlageVon(a, e).fuss.split('\n').map((z) => einsetzen(z, m, d)).filter(Boolean).join('\n');
+  vorlageVon(a, e, d.layout).fuss.split('\n').map((z) => einsetzen(z, m, d)).filter(Boolean).join('\n');
 export const dateiname = (a: Ausdruck, m: ObjektModell, d: Druckdaten) => (einsetzen(a.dateiname, m, d).replace(/[\\/:*?"<>|]+/g, '-') || a.titel) + '.pdf';
 
 /** Die ganze Seite für das PDF: A4, Ränder, Fußzeile mit Seitenzahl auf jeder Seite. Lädt nichts von außen. */
 /** skizze: die Striche, die über diesem Ausdruck liegen (kern/skizze.ts) – nur, wenn sie mitgedruckt werden sollen. */
-export function druckSeite(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Einstellungen, skizze: Angeheftet[] = []): string { return druckSeiten(a, m, [d], e, [skizze]); }
+export function druckSeite(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Einstellungen, skizze: Angeheftet[] = [], bild?: BildAdresse): string { return druckSeiten(a, m, [d], e, [skizze], bild); }
 
 /** Mehrere Einträge in einem PDF (z. B. ausgewählte Tagesberichte): jeder beginnt auf einer neuen Seite und hat seine eigene Fußzeile. */
-export function druckSeiten(a: Ausdruck, m: ObjektModell, alle: Druckdaten[], e: Einstellungen, skizzen: Angeheftet[][] = []): string {
+export function druckSeiten(a: Ausdruck, m: ObjektModell, alle: Druckdaten[], e: Einstellungen, skizzen: Angeheftet[][] = [], bild?: BildAdresse): string {
   const schrift = '8pt Arial, "Liberation Sans", Helvetica, sans-serif';
-  const v = vorlageVon(a, e), r = v.rand;
+  const v = vorlageVon(a, e, alle[0]?.layout), r = v.rand;
   const seiten = alle.map((d, i) => `@page s${i} { @bottom-left { content: "${fusszeile(a, m, d, e).replace(/[\\"]/g, '\\$&').replace(/\n/g, '\\A ')}"; font: ${schrift}; color: #444; white-space: pre; } }`).join('\n  ');
   return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"><title>${sicher(a.titel)}</title><style>
   @page { size: ${papier(a, e, alle[0]).breite}mm ${papier(a, e, alle[0]).hoehe}mm; margin: ${r.oben}mm ${r.rechts}mm ${r.unten}mm ${r.links}mm;
@@ -510,5 +579,5 @@ export function druckSeiten(a: Ausdruck, m: ObjektModell, alle: Druckdaten[], e:
   ${seiten}
   html, body { margin: 0; padding: 0; }
   .seite + .seite { break-before: page; }
-  ${CSS(schriftgroesse(e))}</style></head><body>${alle.map((d, i) => skizzenEinsetzen(`<div class="seite${v.stil ? ` ${v.stil}` : ''}" data-ziel="blatt" style="page: s${i}">${druckInhalt(a, m, d, e)}</div>`, skizzen[i] ?? [])).join('')}</body></html>`;
+  ${CSS(schriftgroesse(e))}</style></head><body>${alle.map((d, i) => skizzenEinsetzen(`<div class="seite${v.stil ? ` ${v.stil}` : ''}" data-ziel="blatt" style="page: s${i}">${druckInhalt(a, m, d, e)}</div>`, skizzen[i] ?? [], bild)).join('')}</body></html>`;
 }

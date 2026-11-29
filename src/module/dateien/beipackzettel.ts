@@ -39,6 +39,7 @@ export const skizzenstrich: ObjektModell = {
     { name: 'farbe', titel: 'Farbe', art: 'text' },
     { name: 'punkte', titel: 'Punkte', art: 'langtext', verborgen: true },
     { name: 'text', titel: 'Text', art: 'text' },
+    { name: 'bild', titel: 'Unterschrift (Bild)', art: 'text', verborgen: true },
     { name: 'von', titel: 'Von', art: 'verweis', ziel: 'benutzer', inListe: true, breite: 160 },
     { name: 'zeit', titel: 'Zeit', art: 'text', inListe: true, breite: 150 },
   ],

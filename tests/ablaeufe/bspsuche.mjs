@@ -34,5 +34,39 @@ await z.locator('.bsp-funde').getByRole('button', { name: 'Zuordnen' }).first().
 S = await snap();
 const d = S.dokument.find((x) => !x.geloescht && x.werte.bezug === id);
 ok(d && d.werte.ort === 'ablage' && /unterschrieben\.pdf$/.test(d.werte.pfad), 'Zuordnen: Datei gehört zum Protokoll, bleibt im Projektordner');
+
+// Digital unterschreiben (wie bisher): erst ich, dann die Bieter:in – je zeichnen und antippen; danach mit Skizze in den Projektordner
+const zeichnen = async (u) => { const cb = await u.locator('canvas').boundingBox(); await a.mouse.move(cb.x + 30, cb.y + cb.height * 0.6); await a.mouse.down();
+  for (let i = 1; i <= 10; i++) await a.mouse.move(cb.x + 30 + i * 24, cb.y + cb.height * (0.6 - (i % 2) * 0.2)); await a.mouse.up(); };
+await z.getByRole('button', { name: 'Digital unterschreiben' }).click();
+const dv = a.getByRole('dialog', { name: /Druckvorschau/ }); await dv.waitFor();
+let u = a.getByRole('dialog', { name: 'Unterschreiben' }); await u.waitFor();
+ok((await u.getByRole('radio', { name: /^Ich/ }).getAttribute('aria-checked')) === 'true', 'zuerst unterschreibe ich');
+if (await u.getByRole('radio', { name: 'Hier zeichnen' }).count()) await u.getByRole('radio', { name: 'Hier zeichnen' }).click();
+await zeichnen(u); await u.getByRole('button', { name: 'Weiter: Stelle antippen' }).click(); await u.waitFor({ state: 'detached' });
+const bl = await a.locator('.druck-blatt').boundingBox();
+await a.mouse.click(bl.x + bl.width * 0.3, bl.y + 300); await a.waitForTimeout(800);
+u = a.getByRole('dialog', { name: 'Unterschreiben' }); await u.waitFor();
+ok((await u.getByLabel(/^Name/).inputValue()) === firma, 'dann die Bieter:in, mit Namen: ' + firma);
+await zeichnen(u); await u.getByRole('button', { name: 'Weiter: Stelle antippen' }).click(); await u.waitFor({ state: 'detached' });
+await a.mouse.click(bl.x + bl.width * 0.6, bl.y + 300); await a.waitForTimeout(800);
+S = await snap();
+const sig = (S.skizzenstrich ?? []).filter((x) => !x.geloescht && x.werte.form === 'bild' && x.werte.ziel === `druck:ava.besprechung:${id}`);
+ok(sig.length === 2 && sig.some((x) => x.werte.text.startsWith(firma)), 'zwei Unterschriften als Ebene, eine mit dem Namen der Bieter:in');
+const seit = Date.now() - 1000;   // der Test-Dateiserver bleibt zwischen den Läufen stehen: neu ist, was jetzt geschrieben wird
+await dv.getByRole('button', { name: 'Im Projektordner ablegen' }).click();
+const ms = a.getByRole('dialog', { name: 'Mit Skizze?' }); await ms.waitFor(); await ms.getByRole('button', { name: 'Mit Skizze' }).click();
+let neuDatei;
+for (let i = 0; i < 40 && !neuDatei; i++) { await a.waitForTimeout(500); neuDatei = fs.readdirSync(SMB, { recursive: true }).map(String).find((f) => /Angebotsbesprechung.*\.pdf$/.test(f) && !/unterschrieben|kommentiert/.test(f) && fs.statSync(`${SMB}/${f}`).mtimeMs > seit); }
+ok(!!neuDatei && fs.statSync(`${SMB}/${neuDatei}`).size > 5000, 'unterschriebenes Protokoll im Projektordner: ' + neuDatei);
+await dv.getByRole('button', { name: 'Schließen' }).click();
+
+// „In den Plan übernehmen“ mit echtem Projektordner: neben den Plan, „… kommentiert am …“, der Plan bleibt
+const plan = '04 Ausschreibung/Maler/Angebotsbesprechung ' + firma + ' unterschrieben.pdf';
+const kr = await a.request.post(B + '/api/ablage/kommentiert', { data: { projekt: lv.werte.projekt, pfad: plan, inhalt: Buffer.from('%PDF-1.4\n% kommentiert\n%%EOF\n').toString('base64') } });
+const kj = await kr.json();
+let da = false; for (let i = 0; i < 20 && !da; i++) { da = !!kj.pfad && fs.existsSync(`${dir}/${kj.pfad.split('/').pop()}`); if (!da) await a.waitForTimeout(250); }   // der Test-Dateiserver schreibt beim Schließen
+ok(kr.ok() && /kommentiert am \d\d\.\d\d\.\d{4}( \(\d+\))?\.pdf$/.test(kj.pfad ?? '') && da, 'kommentiertes PDF neben dem Plan: ' + kj.pfad);
+ok(fs.readFileSync(`${dir}/Angebotsbesprechung ${firma} unterschrieben.pdf`, 'utf8').startsWith('%PDF-1.4\n%%EOF'), 'der Plan selbst bleibt unverändert');
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

@@ -32,6 +32,8 @@ export function Dialog(p: { titel: string; children: JSX.Element; knoepfe: JSX.E
   const abbrechen = (tun: () => void) => { if (p.geaendert?.()) setFrage(() => tun); else tun(); };
   const taste = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || !p.onAbbrechen) return;
+    // Wird gerade direkt im Inhalt geschrieben (z. B. ein Wert im Ausdruck), verwirft Esc dort – nicht das ganze Fenster
+    if ((e.composedPath()[0] as HTMLElement | undefined)?.isContentEditable) return;
     e.stopPropagation();
     if (frage()) setFrage(null); else abbrechen(p.onAbbrechen);
   };

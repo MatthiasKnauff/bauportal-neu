@@ -15,7 +15,21 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-29-plan-uebernehmen', zeit: '2026-11-29T07:00', app: 'dateien', titel: 'Skizze in den Plan übernehmen',
+  { id: '2026-11-29-layouteditor', zeit: '2026-11-29T12:00', app: 'verwaltung', ansicht: 'vorlagen', titel: 'Layouteditor: eigene Layouts für Ausdrucke',
+    text: 'In der Druckvorschau gibt es die Art „Layout“ (für die Büroleitung): „Eigenes Layout anlegen“ baut auf der Vorlage auf, die gerade gilt. Felder (Text mit Platzhaltern wie {buero}, {projekt.ort}, {heute} oder eigenen Variablen, Logo, Linie) frei aufs Blatt legen, im Blatt ziehen (Raster 1 mm, mit Umschalt frei) und an der Ecke größer ziehen; festlegen, wo der Inhalt beginnt und in welcher Reihenfolge seine Teile kommen. Alle Layouts stehen unter Verwaltung → Vorlagen („Layout bearbeiten …“), eigene Variablen unter Verwaltung → Eigene Variablen. Übertrag auf Folgeseiten kommt als Nächstes.' },
+  { id: '2026-11-29-post-vorgaenge', zeit: '2026-11-29T11:00', app: 'post', ansicht: 'vorgaenge', titel: 'Post & Vorgänge (Anfang): Vorgänge mit VOB-Einleitung',
+    text: 'Neue App „Post & Vorgänge“: Vorgänge je Projekt (Behinderungsanzeige, Bedenken, Mängelrüge, Mahnung, Abnahme …) mit Firma, Frist und erledigt. Je nach Art steht der passende Satz nach VOB/B schon als Einleitung da und lässt sich ändern; über „⎙ Drucken / PDF“ an der Karte wird daraus ein Schreiben. Verlauf, „Alles offen“ und Posteingang folgen.' },
+  { id: '2026-11-29-direkt-bearbeiten', zeit: '2026-11-29T11:00', titel: 'Felder direkt im Ausdruck bearbeiten',
+    text: 'In der Druckvorschau unter „Bearbeiten“ lassen sich Texte, Zahlen und Daten direkt im Ausdruck ändern – anklicken, tippen, Enter (beim Langtext Strg+Enter), Esc verwirft. Die Änderung geht sofort in die Daten zurück, z. B. Kurztext und Menge einer LV-Position.' },
+  { id: '2026-11-29-skizze-auswahl', zeit: '2026-11-29T11:00', titel: 'Skizze: Auswählen und einzeln löschen',
+    text: 'Beim Skizzieren gibt es „Auswählen ⬚“: einzelne Markierungen anklicken oder mit einem Rahmen mehrere fassen (Umschalt fügt hinzu), dann „Ausgewählte löschen“ oder Entf. Gelöscht werden nur eigene Markierungen – nie etwas aus dem PDF selbst.' },
+  { id: '2026-11-29-vorbemerkungen', zeit: '2026-11-29T11:00', app: 'ava', ansicht: 'lv', titel: 'Vorbemerkung aus den Baudaten',
+    text: 'Im LV wie bisher: bei den Vorbemerkungen „+ aus den Baudaten einfügen …“ (auch im Kontextmenü) – rund 70 Muster-Vorbemerkungen nach Gewerk. Stellen in [eckigen Klammern] anpassen. Die Sammlung steht unter Baudaten → Vorbemerkungen.' },
+  { id: '2026-11-29-kleinigkeiten', zeit: '2026-11-29T11:00', app: 'bauzeitenplan', ansicht: 'plan', titel: 'Pfeilspitze folgt der Maus · Plus-Zeichen ohne weißen Fleck',
+    text: 'Beim Ziehen einer Verknüpfung im Bauzeitenplan bleibt die Spitze jetzt auch bei großen Plänen am Mauszeiger. Das „+“ an den Neu-Knöpfen der Menüleisten hat keinen weißen Hintergrund mehr.' },
+  { id: '2026-11-29-unterschreiben', zeit: '2026-11-29T10:00', titel: 'Unterschreiben auf Ausdrucken und PDFs',
+    text: 'Wie bisher „✍ Unterschreiben“: in der Druckvorschau (z. B. Angebotsbesprechung) oder beim Ansehen eines PDFs unter Skizzieren. Mit Maus oder Finger zeichnen oder die gespeicherte nehmen – auch für jemand anderen am Gerät (z. B. die Bieter:in), dann mit ihrem Namen. Danach auf die Stelle tippen; Name und Datum stehen darunter, im PDF kommt die Unterschrift mit. Die eigene Unterschrift hinterlegst du unter Mein Konto.' },
+  { id: '2026-11-29-plan-uebernehmen', zeit: '2026-11-29T07:00', stand: '3dea86c', app: 'dateien', titel: 'Skizze in den Plan übernehmen',
     text: 'Beim Skizzieren auf einem Plan unter „Pläne und Dateien“: „In den Plan übernehmen“ legt ein PDF mit den Kommentaren neben den Plan – „<Plan> kommentiert am TT.MM.JJJJ.pdf“, ohne neuen Planindex. Der Plan selbst bleibt unverändert. Auf dem Testserver gesperrt (er darf den Dateiserver nur lesen).' },
   { id: '2026-11-29-papier-zeiger', zeit: '2026-11-29T06:00', stand: '66ded13', titel: 'Druck: A4/A3 hoch/quer · Zeiger der anderen beim Skizzieren',
     text: 'In der Druckvorschau unter Bearbeiten → Einstellungen der Seite wie bisher das Papier: A4 oder A3, hoch oder quer. Der Preisspiegel kommt ab 7 Bieter:innen von selbst auf A3 quer (abschaltbar am Preisspiegel). Wer gleichzeitig auf demselben Ausdruck oder PDF skizziert, sieht die Zeiger der anderen mit Namen.' },

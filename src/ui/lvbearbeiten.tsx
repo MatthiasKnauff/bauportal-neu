@@ -309,6 +309,14 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     hinweis(n.size ? `${n.size} Ordnungszahl${n.size === 1 ? '' : 'en'} neu vergeben.` : 'OZ-Maske gemerkt – die Ordnungszahlen passen schon.');
   };
   const [vorbem, setVorbem] = createSignal(false);
+  // Vorbemerkung aus den Baudaten (wie bisher): Titel und Text ans Ende, dann ans Projekt anpassen (Angaben in [eckigen Klammern])
+  let vbWahl: HTMLSpanElement | undefined;
+  const vorbemerkungAnhaengen = (id: string) => {
+    const v = sicht.vorbemerkung?.[id], l = lv(); if (!v || !l) return;
+    const alt = String(l.werte.vorbemerkungen ?? '').trim();
+    ausfuehren({ objekt: 'lv', art: 'aendern', objektId: l.id, werte: { vorbemerkungen: `${alt ? `${alt}\n\n` : ''}${String(v.werte.titel ?? '')}\n\n${String(v.werte.text ?? '').trim()}` } }, 'Vorbemerkung einfügen');
+    hinweis(`„${String(v.werte.titel ?? '')}“ eingefügt – bitte ans Projekt anpassen (Angaben in [eckigen Klammern]).`);
+  };
   // ---------- Zeilen ziehen (an der OZ greifen) und Zwischenablage (Strg+C/X/V) ----------
   const ozSetzen = (neu: Map<string, string>, titel: string) => { if (neu.size) ausfuehrenMehrere([...neu].map(([id, oz]) => ({ objekt: 'lv_position', art: 'aendern' as const, objektId: id, werte: { oz } })), titel); };
   // Ziehen (Baustein Zeilen ziehen): die ganze Zeile ist der Griff, mehrere gewählte wandern zusammen, Strg kopiert,
@@ -550,8 +558,13 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
       <Show when={p.struktur && neuFenster() && projektId()}><NeuesLv projekt={projektId()!} onZu={() => setNeuFenster(false)} onFertig={(id, weg) => { lvWaehlen(p.m, id); setLvZu(false); if (weg === 'modell') setModellFenster(true); }} /></Show>
       <Show when={lv()} fallback={<p class="still-text">Noch kein Leistungsverzeichnis – oben unter Neu „LV“ anlegen.</p>}>
         <Show when={p.struktur && vorbem()}>
-          <div class="lvt-vorbem"><label for="lvt-vorbem">Vorbemerkungen</label>
+          <div class="lvt-vorbem"><div class="reihe"><label for="lvt-vorbem">Vorbemerkungen</label>
+            <Show when={darf('lv', 'schreiben') && !gesperrt() && lebende('vorbemerkung').length}>
+              <span ref={vbWahl} class="lvt-vbwahl"><Auswahlliste titel="Vorbemerkung aus den Baudaten" platzhalter="+ aus den Baudaten einfügen …" wert={null}
+                optionen={lebende('vorbemerkung').sort((x, y) => Number(x.werte.reihe ?? 0) - Number(y.werte.reihe ?? 0)).map((v) => ({ wert: v.id, titel: [v.werte.nummer, v.werte.titel].filter(Boolean).join(' ') }))}
+                onWert={(id) => vorbemerkungAnhaengen(id)} /></span></Show></div>
             <textarea id="lvt-vorbem" rows={6} value={String(lv()!.werte.vorbemerkungen ?? '')} readOnly={!darf('lv', 'schreiben') || gesperrt()} placeholder="Vorbemerkungen zum LV – gelten für alle Positionen (Baustelle, Ausführung, Abrechnung …)"
+              onContextMenu={(e) => { if (darf('lv', 'schreiben') && !gesperrt() && vbWahl) zeigeMenue(e, [{ titel: 'Vorbemerkung aus den Baudaten …', tun: () => vbWahl!.querySelector('button')?.click() }]); }}
               onChange={(e) => ausfuehren({ objekt: 'lv', art: 'aendern', objektId: lv()!.id, werte: { vorbemerkungen: e.currentTarget.value } }, 'Vorbemerkungen')} /></div>
         </Show>
         <Show when={treffer()}><p class="still-text klein-text lvt-treffer">{[...treffer()!].filter((id) => !zeilen().find((z) => z.id === id)?.titel).length} Treffer für „{suche().trim()}“ in diesem LV</p></Show>

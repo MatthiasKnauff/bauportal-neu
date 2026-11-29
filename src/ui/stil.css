@@ -202,6 +202,15 @@ main { flex: 1; min-height: 0; display: flex; }
 .druck-seite h3 { font-size: 14px; margin: 0; }
 .druck-karte { display: flex; flex-direction: column; gap: 8px; }
 .skizze-werkzeug { display: flex; flex-direction: column; gap: 10px; }
+.skizze-auswahlrahmen { position: fixed; z-index: 300; border: 1.5px dashed #2a5bd7; background: rgba(42, 91, 215, .08); pointer-events: none; }
+/* Baustein Unterschrift: Zeichenfeld hell mit Linie, wie auf Papier */
+.unterschrift { display: flex; flex-direction: column; gap: 12px; }
+.unterschrift-feld { position: relative; background: #fff; border: 1px solid var(--rand-stark); border-radius: calc(10px * var(--rund)); aspect-ratio: 3 / 1; }
+.unterschrift-feld canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.unterschrift-linie { position: absolute; left: 8%; right: 8%; bottom: 24%; border-bottom: 1px solid #b9bec7; pointer-events: none; }
+.unterschrift-feld .knopf { position: absolute; right: 8px; top: 8px; }
+.unterschrift-meine { display: block; max-width: 100%; max-height: 120px; background: #fff; border: 1px solid var(--rand); border-radius: calc(8px * var(--rund)); }
+.meine-unterschrift { display: flex; flex-direction: column; gap: 10px; max-width: 560px; }
 /* schmal (Handy): erst das ganze Blatt, darunter das Einstellen – das Fenster rollt als Ganzes */
 @media (max-width: 900px) {
   .fenster.gross .fenster-inhalt { display: block; overflow: auto; padding-bottom: 12px; }
@@ -348,7 +357,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .band-knopf { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 46px; min-height: 46px; padding: 3px 6px; border: 0; border-radius: calc(8px * var(--rund)); background: transparent; color: var(--text); cursor: pointer; font: inherit; }
 .band-knopf .zeichen { color: var(--akzent); }
 .band-knopf { position: relative; }
-.band-knopf.band-neu::after { content: '+'; position: absolute; top: 1px; left: calc(50% + 4px); width: 13px; height: 13px; border-radius: 50%; background: var(--flaeche); color: var(--akzent); font-weight: 900; font-size: 13px; line-height: 12px; text-align: center; }
+.band-knopf.band-neu::after { content: '+'; position: absolute; top: 1px; left: calc(50% + 4px); width: 13px; height: 13px; color: var(--akzent); font-weight: 900; font-size: 13px; line-height: 12px; text-align: center; }
 .band-knopf.band-neu:disabled::after { opacity: .6; }
 .band-knopf.rot:not(:disabled), .band-knopf.rot:not(:disabled) .zeichen { color: var(--gefahr); }
 .band-knopf .band-text { font-size: 12px; white-space: nowrap; }
@@ -532,6 +541,7 @@ td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb,
 .bzp-eingabe { width: 100%; height: 26px; border: 1px solid var(--akzent); border-radius: calc(4px * var(--rund)); padding: 0 4px; font-size: 13px; }
 .bzp-neu { color: var(--text-still); cursor: text; }
 .bzp-balken { position: absolute; z-index: 1; user-select: none; }
+.bzp-zieh-ebene { position: absolute; z-index: 3; pointer-events: none; will-change: transform; }
 .bzp-streifen { fill: transparent; } .bzp-streifen.gewaehlt { fill: var(--akzent-hell); opacity: .6; }
 .bzp-wochenende { fill: var(--still-hell); } .bzp-feiertag { fill: var(--gefahr-hell); }
 .bzp-heute { stroke: var(--gefahr); stroke-dasharray: 4 3; }
@@ -1120,6 +1130,13 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .spaltenwahl-druck { display: flex; flex-direction: column; gap: 2px; }
 .spaltenwahl-druck .spalte-zeile { display: flex; align-items: center; gap: 4px; }
 .spaltenwahl-druck .spalte-zeile label { flex: 1; display: flex; gap: 6px; align-items: center; min-height: 30px; cursor: pointer; }
+.layouteditor { display: flex; flex-direction: column; gap: 6px; }
+.layouteditor .layout-neu { display: flex; gap: 6px; flex-wrap: wrap; }
+.layouteditor .layout-feld { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--rand); border-radius: calc(8px * var(--rund)); }
+.layouteditor .layout-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.layouteditor .layout-chips .chip { font-size: 12px; padding: 2px 8px; }
+.layouteditor .layout-masse { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; }
+.layouteditor .spalte-zeile { display: flex; align-items: center; gap: 4px; min-height: 30px; } .layouteditor .spalte-zeile span { flex: 1; }
 
 /* Bautagebuch: Anwesende laut Bauzeitenplan und Fortschritt je Firma */
 .soll { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1.5px dashed color-mix(in srgb, var(--akzent) 45%, var(--rand)); border-radius: calc(10px * var(--rund)); background: color-mix(in srgb, var(--akzent) 4%, var(--flaeche)); }

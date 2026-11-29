@@ -1,5 +1,7 @@
 // Ansichten der Module. Die Ansicht eines Objekts kommt von selbst (ObjektAnsicht: Baum, Tabelle, Detailkarte im Rahmen).
 // Hier steht nur, was ein Modul darüber hinaus zeigt – und was es an den Bausteinen über die Stellschrauben einstellt.
+import { MeineUnterschrift } from './baukasten/unterschrift';
+import { EinleitungDerArt, vorgangVorgabe } from './post';
 import { HandyGeraete } from './handy';
 import { FeldEingabe } from './baukasten/feld';
 import { MeinPostfach } from './versand';
@@ -35,7 +37,8 @@ import { ObjektAnsicht } from './objektansicht';
 import { AlleDateien, DateienAnsicht, OrdnerFenster } from './dateien';
 import { BauzeitenplanHandy } from './planhandy';
 import { assistentStarten, ifcEinlesen } from './uebernahme';
-import { druckOeffnen } from './druck';
+import { druckOeffnen, layoutOeffnen } from './druck';
+import { LayoutBearbeiten } from './layouteditor';
 import { handy } from './unterbau/geraet';
 import { ansehen } from './baukasten/ansehen';
 import { Preisspiegel, psAngebot, setPsAngebot } from './preisspiegel';
@@ -446,6 +449,7 @@ function MeinKonto() {
     <FeldEingabe feld={modell('benutzer').felder.find((f) => f.name === 'erinnerung')!} wert={sicht.benutzer?.[ich().id]?.werte.erinnerung ?? ''}
       onWert={(w) => void ruf('/api/konto/einstellung', { feld: 'erinnerung', wert: w ?? '' }).then(() => hinweis('Gespeichert.'), (e: Error) => hinweis(e.message, { art: 'fehler' }))} />
     <HandyGeraete einrichten />
+    <MeineUnterschrift />
     <MeinPostfach />
   </section>} />;
 }
@@ -508,6 +512,9 @@ const ANPASSUNG: Record<string, Anpassung> = {
     return { art: 'normal', oz: naechsteOz(vorh.filter((x) => x.werte.lv === schon.lv && !x.werte.nachtrag)) };
   } },
   angebot: { kartenZusatz: (z) => <><AngebotSumme angebot={z} /><BesprechungKnopf angebot={z} /></> },
+  // Post & Vorgänge: neu von heute und von mir; der Satz der Art im Schreiben an die Firma
+  drucklayout: { kartenZusatz: (z) => <LayoutBearbeiten layout={z} oeffnen={layoutOeffnen} objektVon={(id) => zustand()!.module.flatMap((x) => x.ausdrucke ?? []).find((x) => x.id === id)?.objekt} /> },
+  postvorgang: { neuVorgabe: () => vorgangVorgabe(), kartenEinschub: { einleitung: (z) => <EinleitungDerArt z={z} /> } },
   besprechung: { kartenOben: (z) => <BesprechungAbgleich z={z} />, kartenEinschub: { [GRUNDLAGEN[GRUNDLAGEN.length - 1]![0]]: (z) => <GrundlagenMerken z={z} /> } },
   rechnung: { kartenZusatz: (z) => <RechnungLeiter rechnung={z} />,
     knoepfe: (z) => (darf('rechnung', 'schreiben') ? [{ titel: 'E-Rechnung einlesen …', zeichen: 'datei_hoch', gruppe: 'Austausch', tun: () => rechnungEinlesen(String(z.projekt)) }] : []) },

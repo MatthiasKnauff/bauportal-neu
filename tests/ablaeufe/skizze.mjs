@@ -96,6 +96,56 @@ ok(gesehen, 'Bernds Zeiger mit Namen in der Vorschau');
 await a.mouse.move(x + 50, y + 40); await a.mouse.move(x + 60, y + 42); await a.waitForTimeout(700);
 ok(((await (await zeig()).json()).zeiger ?? []).length === 1, 'Bernd sieht den Zeiger von mk');
 
+// Unterschreiben (wie bisher ✍): zeichnen, als meine speichern, an eine Stelle tippen – Bild als Ebene, im PDF mit Name und Datum
+await d.getByRole('button', { name: '✍ Unterschreiben …' }).click();
+const u = a.getByRole('dialog', { name: 'Unterschreiben' }); await u.waitFor();
+const cb = await u.locator('canvas').boundingBox();
+await a.mouse.move(cb.x + 40, cb.y + cb.height * 0.6); await a.mouse.down();
+for (let i = 1; i <= 12; i++) await a.mouse.move(cb.x + 40 + i * 25, cb.y + cb.height * (0.6 - (i % 3) * 0.12));
+await a.mouse.up();
+await u.getByRole('switch', { name: /Als meine Unterschrift speichern/ }).click();
+await u.getByRole('button', { name: 'Weiter: Stelle antippen' }).click(); await u.waitFor({ state: 'detached' });
+ok(/auf die Stelle tippen/.test(await d.innerText()), 'Hinweis: Stelle antippen');
+await a.mouse.click(x - 50, y + 120); await a.waitForTimeout(800);
+const us = (await striche()).filter((z) => z.werte.form === 'bild');
+ok(us.length === 1 && /^[0-9a-f-]{36}$/.test(us[0].werte.bild) && / · /.test(us[0].werte.text ?? ''), 'Unterschrift als Ebene mit Name und Datum: ' + us[0]?.werte.text);
+ok(/<image href="\/api\/bild\//.test(await blatt()), 'die Vorschau zeigt die Unterschrift');
+ok((await a.request.get(B + '/api/bild/' + us[0]?.werte.bild)).headers()['content-type'] === 'image/png', 'Bild abrufbar');
+ok((await a.request.get(B + '/api/konto/unterschrift')).ok(), 'als meine Unterschrift gespeichert');
+ok(/Unterschreiben …/.test(await d.innerText()), 'danach wieder der Stift');
+// für eine andere Person (z. B. Bieter:in): immer selbst zeichnen, „meine“ steht dann nicht zur Wahl
+await d.getByRole('button', { name: '✍ Unterschreiben …' }).click(); await u.waitFor();
+ok(await u.getByRole('radio', { name: 'Meine gespeicherte' }).waitFor({ timeout: 5000 }).then(() => true, () => false), 'meine gespeicherte zur Wahl');
+await u.getByRole('radio', { name: 'Jemand anderes hier am Gerät' }).click();
+await u.getByLabel(/^Name/).fill('Bieter Kunz');
+ok(await u.getByRole('radio', { name: 'Meine gespeicherte' }).count() === 0 && await u.locator('canvas').count() === 1, 'fremde Unterschrift: zeichnen, mit Namen');
+await u.getByRole('button', { name: 'Abbrechen' }).click();
+const [pq] = await Promise.all([a.waitForRequest((z) => z.url().endsWith('/api/druck/pdf')), (async () => {
+  await d.getByRole('button', { name: 'PDF herunterladen' }).click();
+  const f = a.getByRole('dialog', { name: 'Mit Skizze?' }); await f.waitFor(); await f.getByRole('button', { name: 'Mit Skizze' }).click(); })()]);
+const pdfU = await a.request.post(B + '/api/druck/pdf', { data: pq.postDataJSON() });
+ok(pdfU.ok() && (await pdfU.body()).length > 3000, 'PDF mit Unterschrift');
+await a.request.post(B + '/api/konto/unterschrift/weg', { data: {} });
+
+// Auswählen (nur Striche der Skizze): antippen → gestrichelter Rahmen, Entf löscht; Rahmen aufziehen nimmt mehrere, „Ausgewählte löschen“
+const zahl0 = (await striche()).length;
+await d.getByRole('radio', { name: /^Stift/ }).click();
+for (const dy of [320, 360]) { await a.mouse.move(x + 60, y + dy); await a.mouse.down(); for (let i = 1; i <= 5; i++) await a.mouse.move(x + 60 + i * 15, y + dy + (i % 2) * 4); await a.mouse.up(); await a.waitForTimeout(400); }
+ok((await striche()).length === zahl0 + 2, 'zwei Striche zum Auswählen');
+await d.getByRole('radio', { name: 'Auswählen' }).click();
+await a.mouse.click(x + 90, y + 322); await a.waitForTimeout(300);
+ok((await blatt()).match(/class="skizze-wahl"/g)?.length === 1, 'antippen: ein Strich mit Rahmen');
+await a.keyboard.press('Delete'); await a.waitForTimeout(500);
+ok((await striche()).length === zahl0 + 1, 'Entf löscht ihn');
+await a.keyboard.press('Control+z'); await a.waitForTimeout(500);
+ok((await striche()).length === zahl0 + 2, 'Rückgängig holt ihn zurück');
+await a.mouse.move(x + 40, y + 305); await a.mouse.down(); await a.mouse.move(x + 160, y + 380, { steps: 5 }); await a.mouse.up(); await a.waitForTimeout(300);
+ok((await blatt()).match(/class="skizze-wahl"/g)?.length === 2, 'Rahmen aufziehen: genau die beiden ausgewählt');
+await d.getByRole('button', { name: /^Ausgewählte löschen/ }).click(); await a.waitForTimeout(500);
+ok((await striche()).length === zahl0, 'Ausgewählte gelöscht');
+await a.mouse.click(x - 300, y + 30); await a.waitForTimeout(300);
+ok(!/class="skizze-wahl"/.test(await blatt()), 'ins Leere getippt: nichts ausgewählt, nichts vom PDF');
+
 // aufräumen: die Striche dieses Ablaufs weg
 await d.getByRole('button', { name: 'Alle meine Striche löschen' }).click(); await a.waitForTimeout(600);
 ok((await striche()).length === vorher, 'aufgeräumt');

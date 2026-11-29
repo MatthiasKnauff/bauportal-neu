@@ -7,10 +7,11 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import { angeheftet, druckZiel } from '../kern/skizze';
-import { papierNachInhalt, alleBloecke, ohneTeile, dateiname, druckSeite, druckSeiten, listenfolge, passt, verzeichnisSpalten, type Druckdaten, type Einstellungen } from '../kern/druck';
+import { bilderDaten } from './bild';
+import { LAYOUT, layoutAus, papierNachInhalt, alleBloecke, ohneTeile, dateiname, druckSeite, druckSeiten, listenfolge, passt, verzeichnisSpalten, type Druckdaten, type Einstellungen } from '../kern/druck';
 import { KENNUNG, type ObjektModell, type Werte } from '../kern/modell';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
-import { alsBenutzer, spalte, tabelle, type Absender, type Db } from './db';
+import { alsBenutzer, spalte, tabelle, type Absender, type Db, type Verbindung } from './db';
 import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
 import { logoDaten } from './logo';
 import { Dienstfehler, ablageHindernis, ablegen, ordnerZurRolle, platzhalterAus } from './ablage';
@@ -19,6 +20,14 @@ import type { Benutzer } from './anmeldung';
 /** Zeile aus der Datenbank -> Werte des Modells (Zahlen kommen als Text an). */
 export const werteAus = (m: ObjektModell, z: Record<string, unknown> | undefined): Werte =>
   Object.fromEntries(m.felder.map((f) => [f.name, f.art === 'zahl' && z?.[f.name] != null ? Number(z[f.name]) : ((z?.[f.name] ?? null) as Werte[string])]));
+
+/** Das gewählte Layout des Büros („seite.vorlage“ = layout:<id>) und die eigenen Variablen – so wie der Benutzer sie sehen darf. */
+async function layoutLaden(c: Verbindung, register: Modulregister, e: Einstellungen): Promise<Pick<Druckdaten, 'layout' | 'variablen'>> {
+  const w = e['seite.vorlage'] ?? '', lm = register.modell('drucklayout')!, vm = register.modell('druckvariable')!;
+  const z = w.startsWith(LAYOUT) ? (await c.query(`select * from ${tabelle(lm.name)} where id = $1 and not geloescht`, [w.slice(LAYOUT.length)])).rows[0] : undefined;
+  const variablen = Object.fromEntries((await c.query(`select * from ${tabelle(vm.name)} where not geloescht`)).rows.map((r) => werteAus(vm, r)).map((v) => [String(v.name ?? '').trim(), String(v.text ?? '')]));
+  return { layout: z ? layoutAus(z.id as string, werteAus(lm, z)) : undefined, variablen };
+}
 
 export async function seiteBauen(db: Db, register: Modulregister, wer: Absender, ausdruckId: string, objektId: string, ohne: string[] = [], mitSkizze = false): Promise<{ html: string; name: string; projekt: string | null; projektordner: string | null; ordner: string; d: Druckdaten; e: Einstellungen }> {
   const a = register.ausdrucke.find((x) => x.id === ausdruckId);
@@ -116,16 +125,18 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
     const ordner = rolle && projektId ? await ordnerZurRolle(c, rolle, { projekt: projektId }, await platzhalterAus(c, register, m.name, objektId, werte, String(pz?.nummer ?? ''))) : '';
     // die Skizze über diesem Ausdruck (eigene Ebene) – nur auf Wunsch, so wie der Benutzer sie sehen darf
     const skizze = mitSkizze ? angeheftet((await c.query('select * from o_skizzenstrich where ziel = $1 and not geloescht order by zeit, id', [druckZiel(a.id, objektId)])).rows.map((z) => ({ werte: werteAus(register.modell('skizzenstrich')!, z) }))) : [];
-    return { werte, buero, projekt, namen, kinder, e, bildIds, projektId, projektordner, projektwerte, geholt, ordner, skizze };
+    return { werte, buero, projekt, namen, kinder, e, bildIds, projektId, projektordner, projektwerte, geholt, ordner, skizze, lay: await layoutLaden(c, register, e) };
   });
   // Im PDF steckt das Vorschaubild selbst – der Druckdienst lädt nichts nach
   const bilder = new Map<string, string>();
   if (t.bildIds.length) for (const v of (await db.query('select id, bild from kern_vorschau where id = any($1)', [t.bildIds])).rows) bilder.set(v.id, `data:image/jpeg;base64,${(v.bild as Buffer).toString('base64')}`);
-  const d: Druckdaten = { werte: t.werte, buero: t.buero, logo: await logoDaten(db), projekt: t.projekt, projektwerte: t.projektwerte, verweis: (ziel, id) => t.namen.get(`${ziel}:${id}`) ?? '', kinder: (id) => t.kinder.get(id) ?? [], modell: (o) => register.modell(o)!, bild: (id) => bilder.get(id) ?? '',
+  const d: Druckdaten = { ...t.lay, werte: t.werte, buero: t.buero, logo: await logoDaten(db), projekt: t.projekt, projektwerte: t.projektwerte, verweis: (ziel, id) => t.namen.get(`${ziel}:${id}`) ?? '', kinder: (id) => t.kinder.get(id) ?? [], modell: (o) => register.modell(o)!, bild: (id) => bilder.get(id) ?? '',
     berechnet: (blockId) => { const b = alleBloecke(a).find((x) => x.id === blockId); const q = b?.art === 'berechnet' ? DRUCKQUELLEN[b.quelle] : undefined;
       return q ? q.tabellen((o, f, w) => t.geholt.get(`${o}|${f}|${w}`) ?? [], { id: objektId, werte: t.werte }) : []; } };
   d.papier = papierNachInhalt(a, t.e, d, DRUCKQUELLEN);   // z. B. Preisspiegel ab 7 Bieter:innen A3 quer
-  return { html: druckSeite(a, m, d, t.e, t.skizze), name: dateiname(a, m, d), projekt: t.projektId, projektordner: t.projektordner, ordner: t.ordner, d, e: t.e };
+  // Unterschriften der Skizze: das Bild selbst ins PDF
+  const unterschriften = await bilderDaten(db, t.skizze.flatMap((x) => (x.strich.bild ? [x.strich.bild] : [])));
+  return { html: druckSeite(a, m, d, t.e, t.skizze, (id) => unterschriften.get(id) ?? ''), name: dateiname(a, m, d), projekt: t.projektId, projektordner: t.projektordner, ordner: t.ordner, d, e: t.e };
 }
 
 /** Mehrere Einträge in einem PDF (z. B. ausgewählte Tagesberichte) – jeder wie einzeln gedruckt, nacheinander. */
@@ -160,9 +171,9 @@ export async function verzeichnisBauen(db: Db, register: Modulregister, wer: Ben
       if (v.length) for (const z of (await c.query(`select * from ${tabelle(ziel.name)} where id = any($1)`, [v])).rows) ziele.set(`${ziel.name}:${z.id}`, werteAus(ziel, z));
     }
     const buero = werteAus(register.modell('buero')!, (await c.query('select * from o_buero where id = $1', [BUERO_ID])).rows[0]);
-    return { zeilen, ziele, buero, e };
+    return { zeilen, ziele, buero, e, lay: await layoutLaden(c, register, e) };
   });
-  const d: Druckdaten = { werte: {}, buero: t.buero, logo: await logoDaten(db), projekt: '', verweis: (ziel, id) => String(t.ziele.get(`${ziel}:${id}`)?.[register.modell(ziel)!.anzeigeFeld] ?? ''), zielwerte: (ziel, id) => t.ziele.get(`${ziel}:${id}`), modell: (o) => register.modell(o)!, bild: () => '',
+  const d: Druckdaten = { ...t.lay, werte: {}, buero: t.buero, logo: await logoDaten(db), projekt: '', verweis: (ziel, id) => String(t.ziele.get(`${ziel}:${id}`)?.[register.modell(ziel)!.anzeigeFeld] ?? ''), zielwerte: (ziel, id) => t.ziele.get(`${ziel}:${id}`), modell: (o) => register.modell(o)!, bild: () => '',
     kinder: (id) => (a.bloecke.find((b) => b.id === id)?.art === 'verzeichnis' ? t.zeilen : []),
     extra: { anzahl: `${t.zeilen.length} ${t.zeilen.length === 1 ? m.titel : m.titelMehrzahl}`, filter: filter.slice(0, 500), datum: new Date().toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' }) } };
   return { html: druckSeite(a, m, d, t.e), name: dateiname(a, m, d) };

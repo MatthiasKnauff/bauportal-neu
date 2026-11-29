@@ -65,6 +65,14 @@ await a.mouse.up(); await a.waitForTimeout(800);
 const st = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte.skizzenstrich?.filter((x) => !x.geloescht) ?? [];
 ok(st.length === 1 && st[0].werte.anker === 'ziel:seite:1' && /^datei:/.test(st[0].werte.ziel), 'Strich auf Seite 1 des Dokuments: ' + st[0]?.werte.ziel);
 ok(await an.locator('.pdf-ebene path').count() === 1, 'die Ebene zeigt ihn');
+// Unterschrift auf dem PDF (zeichnen, antippen) – kommt mit ins heruntergeladene PDF
+await an.getByRole('button', { name: '✍ Unterschreiben …' }).click();
+const uf = a.getByRole('dialog', { name: 'Unterschreiben' }); await uf.waitFor();
+const ub = await uf.locator('canvas').boundingBox();
+await a.mouse.move(ub.x + 30, ub.y + ub.height * 0.6); await a.mouse.down(); for (let i = 1; i <= 10; i++) await a.mouse.move(ub.x + 30 + i * 22, ub.y + ub.height * (0.6 - (i % 2) * 0.2)); await a.mouse.up();
+await uf.getByRole('button', { name: 'Weiter: Stelle antippen' }).click(); await uf.waitFor({ state: 'detached' });
+await a.mouse.click(sb.x + sb.width * 0.25, sb.y + sb.height * 0.4); await a.waitForTimeout(800);
+ok(await an.locator('.pdf-ebene image').count() === 1, 'Unterschrift auf der Seite');
 const [lad] = await Promise.all([a.waitForEvent('download'), (async () => {
   await an.getByRole('button', { name: 'Herunterladen' }).click();
   const f = a.getByRole('dialog', { name: 'Mit Skizze?' }); await f.waitFor(); await f.getByRole('button', { name: 'Mit Skizze' }).click(); })()]);

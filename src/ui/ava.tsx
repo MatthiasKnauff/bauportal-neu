@@ -1,5 +1,6 @@
 // Ausschreibung in der Oberfläche: Summen in den Karten (LV, Position) und der Preisspiegel – Positionen mit den Preisen
 // aller Bieter:innen nebeneinander, das günstigste je Position markiert, unten Summe, Nachlass, Rang und „Vergeben an …“.
+import { dateiZeigen } from './baukasten/ansehen';
 import { gewerkPasst } from '../module/ava/gewerkpasst';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
@@ -435,7 +436,7 @@ function Unterlagen(p: { lv: Zeile; stand: string }): JSX.Element {
         <div class="vr-datei"><Zeichen name="dateien" groesse={16} /><span><b>{String(d.werte.name ?? '')}</b><small>{d.werte.ort === 'ablage' ? 'im Projektordner' : 'im Bauportal'}{d.werte.groesse ? ` · ${groesse(Number(d.werte.groesse))}` : ''} · {String(d.werte.art ?? '')}</small></span>
           <label class="vr-mit"><input type="checkbox" disabled={!schreiben()} checked={!ohne().has(d.id)} onChange={() => umschalten(d.id)} /> mitschicken</label>
           <span class="vr-stand">{zuletzt() && String(d.werte.eingang ?? '') > zuletzt() ? 'neu seit dem letzten Versand' : zuletzt() ? `verschickt am ${datum(zuletzt())}` : 'noch nicht verschickt'}</span>
-          <a class="knopf klein" href={`/api/dokument/original/${d.id}`} target="_blank" rel="noopener">Ansehen</a></div>)}</For>
+          <button type="button" class="knopf klein" onClick={() => dateiZeigen([{ name: String(d.werte.name ?? 'Dokument'), url: `/api/dokument/original/${d.id}`, laden: `/api/dokument/original/${d.id}` }], String(d.werte.name ?? 'Dokument'))}>Ansehen</button></div>)}</For>
       <Show when={darf('dokument', 'schreiben')}>
         <div class="reihe vr-dazu">
           <button type="button" class="knopf klein" title="Dateien vom Rechner (oder hierher ziehen) – sie werden im Ordner der Ausschreibung abgelegt" onClick={() => wahl.click()}>Vom Rechner …</button>

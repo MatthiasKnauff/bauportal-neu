@@ -19,7 +19,8 @@ import { protokollSuchen, type Fund } from '../module/ava/protokollsuche';
 import { aktuelleVersion, planDerVersion } from './plandaten';
 import { springeZu } from './sprung';
 import { hinweis } from './unterbau/meldungen';
-import { druckOeffnen } from './druck';
+import { druckOeffnen, unterschreibenOeffnen } from './druck';
+import { dateiZeigen } from './baukasten/ansehen';
 import { dokumenteAblegen } from './dokumentablage';
 
 const kurz = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
@@ -203,13 +204,15 @@ function PapierZeile(p: { z: Zeile }) {
   };
   return <div class="bsp-zeile"><span class="still-text klein-text">Auf Papier: Blanko für die Baustelle, ausgefülltes Blatt zurück ins Bauportal.</span>
     <span class="reihe"><button type="button" class="knopf klein" onClick={() => druckOeffnen('ava.besprechung_blanko', p.z.id)}>Blanko drucken</button>
+      <Show when={darf('skizzenstrich', 'schreiben')}><button type="button" class="knopf klein" title="Am Tablet oder Handy vor Ort: erst du, dann die Bieter:in – danach „Im Projektordner ablegen“ mit Skizze"
+        onClick={() => unterschreibenOeffnen('ava.besprechung', p.z.id, ['', String(p.z.werte.bieter ?? '').split('\n')[0]?.trim() || 'Bieter:in'])}>Digital unterschreiben</button></Show>
       <Show when={darf('dokument', 'schreiben')}><button type="button" class="knopf klein" title="Ausgefülltes, unterschriebenes Blatt als Scan oder Foto einlesen" onClick={() => wahl.click()}>Einlesen …</button>
         <Show when={ordner()}><button type="button" class="knopf klein" title="Im Projektordner nach dem unterschriebenen Protokoll suchen" onClick={() => void suchen()}>Im Ordner suchen</button></Show>
         <input ref={wahl} type="file" accept=".pdf,image/*" hidden onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; if (f.length) dokumenteAblegen(f, { zu: { objekt: 'besprechung', id: p.z.id, titel: titel(), art: 'protokoll' } }); }} /></Show></span>
     <Show when={funde()}>{(f) => <div class="bsp-funde">
       <Show when={f().length} fallback={<span class="still-text klein-text">Nichts Passendes im Projektordner gefunden.</span>}>
         <For each={f()}>{(x) => <div class="reihe"><span class="bsp-fund" title={x.pfad}>{x.name}<small class="still-text"> · {x.pfad.split('/').slice(0, -1).join('/')}</small></span>
-          <a class="knopf klein" href={`/api/ablage/datei?projekt=${projekt()}&pfad=${encodeURIComponent(x.pfad)}`} target="_blank" rel="noopener">Ansehen</a>
+          <button type="button" class="knopf klein" onClick={() => dateiZeigen([{ name: x.name, url: `/api/ablage/datei?projekt=${projekt()}&pfad=${encodeURIComponent(x.pfad)}`, laden: `/api/ablage/datei?projekt=${projekt()}&pfad=${encodeURIComponent(x.pfad)}&laden=1` }], x.name)}>Ansehen</button>
           <button type="button" class="knopf klein haupt" onClick={() => void zuordnen(x)}>Zuordnen</button></div>}</For></Show>
       <button type="button" class="knopf klein" onClick={() => setFunde(null)}>Schließen</button></div>}</Show></div>;
 }

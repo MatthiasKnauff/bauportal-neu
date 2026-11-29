@@ -240,6 +240,37 @@ export const druckeinstellung: ObjektModell = {
   ],
 };
 
+// Layouts des Büros (Layouteditor, entschieden 29.11.2026): je Ausdruck benannte Layouts – Felder der Seite (JSON, kern/druck.ts
+// Layoutfeld), ab wo der Inhalt fließt, Reihenfolge seiner Blöcke. Bearbeitet in der Druckvorschau (Art „Layout“) und unter Verwaltung → Vorlagen.
+export const drucklayout: ObjektModell = {
+  name: 'drucklayout',
+  titel: 'Layout',
+  titelMehrzahl: 'Layouts',
+  anzeigeFeld: 'name',
+  rechte: { lesen: ALLE, schreiben: ['bueroleitung'], loeschen: ['bueroleitung'] },
+  felder: [
+    { name: 'name', titel: 'Name', art: 'text', pflicht: true, inListe: true, breite: 240, gruppe: 'Layout' },
+    { name: 'ausdruck', titel: 'Ausdruck', art: 'text', pflicht: true, inListe: true, breite: 240, gruppe: 'Layout' },
+    { name: 'grundlage', titel: 'Auf Grundlage der Vorlage', art: 'text', spalte: true, gruppe: 'Layout' },
+    { name: 'inhalt_oben', titel: 'Inhalt beginnt auf Seite 1 bei (mm von oben)', art: 'zahl', gruppe: 'Layout' },
+    { name: 'felder', titel: 'Felder', art: 'langtext', verborgen: true },
+    { name: 'reihenfolge', titel: 'Reihenfolge der Blöcke', art: 'text', verborgen: true },
+  ],
+};
+
+// Eigene Variablen des Büros: {eigen.<name>} in jedem Layout und jedem Text des Druckwerks – fester Text oder aus Platzhaltern.
+export const druckvariable: ObjektModell = {
+  name: 'druckvariable',
+  titel: 'Eigene Variable',
+  titelMehrzahl: 'Eigene Variablen',
+  anzeigeFeld: 'name',
+  rechte: { lesen: ALLE, schreiben: ['bueroleitung'], loeschen: ['bueroleitung'] },
+  felder: [
+    { name: 'name', titel: 'Name (als {eigen.name})', art: 'text', pflicht: true, inListe: true, breite: 200, gruppe: 'Variable' },
+    { name: 'text', titel: 'Text (auch mit Platzhaltern, z. B. {buero.ort}, {heute})', art: 'langtext', inListe: true, breite: 420, gruppe: 'Variable' },
+  ],
+};
+
 // KI-Anbindungen: die KI im Büro (Ollama) und KIs außerhalb. Der Zugangsschlüssel steht nicht hier (und nie im
 // Protokoll), sondern verschlüsselt in der Datenbank. Einrichten dürfen nur Administrator:innen; Gäste nutzen keine KI.
 export const KI_ARTEN = [
@@ -343,12 +374,12 @@ export const verwaltung: Beipackzettel = {
   version: '0.1.0',
   beschreibung: 'Benutzer, Rollen und Rechte, Bürodaten, Ablage, KI, Updates, Aufbau und Prüf-KI.',
   braucht: [],
-  objekte: [rolle, benutzer, recht, buero, ablage, mailserver, postfach, nachricht, meldung, druckeinstellung, ki_anbindung, pruefzugang, pruefrat, design, designWahl],
+  objekte: [rolle, benutzer, recht, buero, ablage, mailserver, postfach, nachricht, meldung, druckeinstellung, drucklayout, druckvariable, ki_anbindung, pruefzugang, pruefrat, design, designWahl],
   abgesetzt: ['Für mich'],   // wie im bisherigen Bauportal: „Für mich – <Name>“ farbig abgesetzt
   // Bereiche der Verwaltung (wie bisher je Rolle „– · sehen · ändern“, Entscheidung 28.11.2026); ab Werk nur Administrator:innen
   bereiche: [
     { id: 'mitarbeiter', titel: 'Benutzer & Rechte', erklaerung: 'Benutzer:innen, Rollen und Rechte – ändern nur Administrator:innen', stufen: 2 },
-    { id: 'buero', titel: 'Büro & Standort', erklaerung: 'Name, Anschrift, Logo, Bundesland, Einstellungen fürs ganze Büro', stufen: 3, objekte: ['buero'] },
+    { id: 'buero', titel: 'Büro & Standort', erklaerung: 'Name, Anschrift, Logo, Bundesland, Einstellungen fürs ganze Büro', stufen: 3, objekte: ['buero', 'drucklayout', 'druckvariable'] },
     { id: 'ablage', titel: 'Ablage & Server', erklaerung: 'Verbindung zum Dateiserver, Ordner der Projektordner', stufen: 3, objekte: ['ablage'] },
     { id: 'mail', titel: 'Mail & Versand', erklaerung: 'Mailserver, Absender, Bündeln der Erinnerungen', stufen: 3, objekte: ['mailserver'] },
     { id: 'postausgang', titel: 'Postausgang', erklaerung: 'alle Mails des Bauportals ansehen', stufen: 2 },
@@ -367,6 +398,10 @@ export const verwaltung: Beipackzettel = {
     { id: 'rechte', titel: 'Rollen & Rechte', abschnitt: 'Einstellungen', zeichen: 'schluessel', bereich: 'mitarbeiter', hilfe: 'Wer darf was: je Rolle und App „an · nur lesen · aus“, aufklappbar je Art von Eintrag sehen, ändern, löschen. Unter „Wer darf was?“ Ausnahmen für einzelne Personen (＋ zusätzlich, − entzogen). Unter „Verwaltung“ je Rolle, welche Bereiche der Verwaltung sie sehen oder ändern darf. Rollen lassen sich anlegen (als Kopie einer vorhandenen), umbenennen und löschen, solange niemand sie hat.' },
     { id: 'ablage', titel: 'Ablage & Server', abschnitt: 'Einstellungen', zeichen: 'dateien', bereich: 'ablage', einstellungen: 'ablage', hilfe: 'Verbindung zum Dateiserver (Freigabe, Benutzer, Kennwort) für Pläne & Dateien und die Projektordner.' },
     { id: 'mail', titel: 'Mail & Versand', abschnitt: 'Einstellungen', zeichen: 'senden', bereich: 'mail', einstellungen: 'mailserver', hilfe: 'Die zentrale Versandstelle: Mailserver (SMTP, Kennwort), Absender und wie zurückhaltend Erinnerungen gebündelt werden.' },
+    { id: 'vorlagen', titel: 'Vorlagen', abschnitt: 'Büro', zeichen: 'drucken', objekt: 'drucklayout', baum: ['ausdruck'], bereich: 'buero',
+      hilfe: 'Die Layouts der Ausdrucke: je Ausdruck benannte Layouts mit frei verschiebbaren Feldern (Logo, Absender, Empfänger, Datum, Betreff …) und dem Bereich, in dem der Inhalt fließt. „Layout bearbeiten“ öffnet den Ausdruck mit dem jüngsten Eintrag als Muster; dasselbe geht in jeder Druckvorschau unter „Layout“. Gewählt wird ein Layout wie eine Vorlage unter „Einstellungen der Seite“.' },
+    { id: 'variablen', titel: 'Eigene Variablen', abschnitt: 'Büro', zeichen: 'liste', objekt: 'druckvariable', bereich: 'buero',
+      hilfe: 'Texte, die in jedem Ausdruck als {eigen.name} stehen können – z. B. {eigen.bank} für die Bankverbindung oder {eigen.gruss} für die Grußformel. Auch mit Platzhaltern wie {buero.ort} oder {datum}.' },
     { id: 'postausgang', titel: 'Postausgang', abschnitt: 'Büro', zeichen: 'senden', objekt: 'nachricht', baum: ['stand'], bereich: 'postausgang', hilfe: 'Alle Mails des Bauportals – was wartet, was verschickt ist, was nicht ging. Nichts verlässt das Bauportal an dieser Stelle vorbei.' },
     { id: 'ki', titel: 'KI', abschnitt: 'Einstellungen', zeichen: 'assistent', objekt: 'ki_anbindung', bereich: 'ki' },
     { id: 'ratschlaege', titel: 'Ratschläge', abschnitt: 'Prüfung', zeichen: 'liste_aufgaben', objekt: 'pruefrat', bereich: 'pruefung', baum: ['stand'] },

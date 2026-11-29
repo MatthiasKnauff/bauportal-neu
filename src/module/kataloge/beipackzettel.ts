@@ -84,6 +84,25 @@ export const baupreisindex: ObjektModell = {
   ],
 };
 
+// Vorbemerkungen (wie bisher „Vorbemerkung aus den Baudaten“): kompakte Mustertexte – Allgemeine Vorbemerkungen, Baubeschreibung,
+// Vertragsbedingungen und je Leistungsbereich die technischen Vorbemerkungen; im LV angehängt und dort ans Projekt angepasst
+// (Angaben in [eckigen Klammern]). Eigene Texte des Bauportals; das Büro kann sie ändern und eigene anlegen.
+export const vorbemerkung: ObjektModell = {
+  name: 'vorbemerkung',
+  titel: 'Vorbemerkung',
+  titelMehrzahl: 'Vorbemerkungen',
+  anzeigeFeld: 'titel',
+  sortierFeld: 'reihe',
+  rechte: { lesen: ALLE, schreiben: ['bueroleitung'], loeschen: ['bueroleitung'] },
+  felder: [
+    { name: 'nummer', titel: 'Nr. / Kürzel', art: 'text', inListe: true, breite: 90, kartenBreite: 1, gruppe: 'Vorbemerkung' },
+    { name: 'titel', titel: 'Titel', art: 'text', pflicht: true, inListe: true, breite: 380, gruppe: 'Vorbemerkung' },
+    { name: 'text', titel: 'Text', art: 'langtext', gruppe: 'Vorbemerkung' },
+    { name: 'reihe', titel: 'Reihenfolge', art: 'zahl', verborgen: true },
+    { name: 'kennung', titel: 'Kennung im Katalog', art: 'text', gruppe: 'Aus dem Katalog' },
+  ],
+};
+
 // Positionsdatenbank: Leistungspositionen mit Kurz- und Langtext, Einheit, Kostengruppe und Preisspanne – für Kostenschätzung und
 // Ausschreibung. Gegliedert nach Sammlung → Leistungsbereich → Gruppe. Liegt nur am Server und wird seitenweise gesucht.
 const preis = (name: string, titel: string) => ({ name, titel, art: 'zahl' as const, inListe: true, breite: 72, gruppe: 'Preis (netto, je Einheit)' });
@@ -137,11 +156,13 @@ export const kataloge: Beipackzettel = {
   version: '0.1.0',
   beschreibung: 'Gewerke nach VOB/C, Kostengruppen nach DIN 276, Gebäudekennwerte mit Baupreisindex und später die Positionsdatenbank – Nachschlagelisten für alle Apps, auf Knopfdruck aktualisierbar.',
   braucht: [],
-  objekte: [gewerk, kostengruppe, gebaeudekennwert, baupreisindex],
+  objekte: [gewerk, kostengruppe, gebaeudekennwert, baupreisindex, vorbemerkung],
   nachschlagen: [position],
   ansichten: [{ id: 'gewerke', titel: 'Gewerke', abschnitt: 'Kataloge', zeichen: 'katalog', objekt: 'gewerk', baum: ['bereich'] }, { id: 'kostengruppen', titel: 'Kostengruppen', abschnitt: 'Kataloge', zeichen: 'kataloge', objekt: 'kostengruppe', baum: ['hauptgruppe'] },
     { id: 'positionen', titel: 'Positionen', abschnitt: 'Kosten', zeichen: 'liste', nachschlag: 'position', hilfe: 'Die Positionsdatenbank des Bauportals: rund 70.000 Leistungspositionen mit Kurz- und Langtext, Einheit, Kostengruppe nach DIN 276 und Preisspanne (netto, Preisstand siehe Position). Links nach Sammlung, Leistungsbereich und Gruppe, oben die Suche über Nummer und Texte. Die Positionen kommen über den Katalog-Kanal (Verwaltung → Updates) und lassen sich hier nur lesen.' },
     { id: 'kennwerte', titel: 'Gebäudekennwerte', abschnitt: 'Kosten', zeichen: 'baudaten', objekt: 'gebaeudekennwert', baum: ['hauptgruppe'], hilfe: KENNWERT_HILFE },
+    { id: 'vorbemerkungen', titel: 'Vorbemerkungen', abschnitt: 'Kataloge', zeichen: 'bericht', objekt: 'vorbemerkung',
+      hilfe: 'Kompakte Mustertexte für Leistungsverzeichnisse: Allgemeine Vorbemerkungen, Baubeschreibung, Vertragsbedingungen und je Leistungsbereich die technischen Vorbemerkungen. Im LV unter „Vorbemerkungen“ mit „aus den Baudaten einfügen“ angehängt und dort ans Projekt angepasst (Angaben in [eckigen Klammern]). Was das Büro ändert, bleibt bei einer Aktualisierung des Katalogs erhalten.' },
     { id: 'baupreisindex', titel: 'Baupreisindex', abschnitt: 'Kosten', zeichen: 'baudaten', objekt: 'baupreisindex', hilfe: 'Baupreisindex des Statistischen Bundesamts für den Neubau (einschließlich Umsatzsteuer), Basis 2021 = 100. Damit rechnet das Bauportal Kennwerte von ihrem Kostenstand auf heute hoch: Kennwert × Index heute ÷ Index im Jahr des Kostenstands. Neue Quartalswerte kommen über den Katalog-Kanal; ein Büro kann sie auch selbst eintragen.' }],
-  kataloge: [{ id: 'gewerke', titel: 'Gewerke nach VOB/C', objekt: 'gewerk' }, { id: 'kostengruppen', titel: 'Kostengruppen nach DIN 276', objekt: 'kostengruppe' }, { id: 'gebaeudekennwerte', titel: 'Gebäudekennwerte (NHK 2010)', objekt: 'gebaeudekennwert' }, { id: 'baupreisindex', titel: 'Baupreisindex', objekt: 'baupreisindex' }, { id: 'positionen', titel: 'Positionsdatenbank', nachschlag: 'position' }],
+  kataloge: [{ id: 'gewerke', titel: 'Gewerke nach VOB/C', objekt: 'gewerk' }, { id: 'kostengruppen', titel: 'Kostengruppen nach DIN 276', objekt: 'kostengruppe' }, { id: 'gebaeudekennwerte', titel: 'Gebäudekennwerte (NHK 2010)', objekt: 'gebaeudekennwert' }, { id: 'baupreisindex', titel: 'Baupreisindex', objekt: 'baupreisindex' }, { id: 'vorbemerkungen', titel: 'Vorbemerkungen (Muster)', objekt: 'vorbemerkung' }, { id: 'positionen', titel: 'Positionsdatenbank', nachschlag: 'position' }],
 };
