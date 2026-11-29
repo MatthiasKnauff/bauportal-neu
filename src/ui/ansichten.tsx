@@ -1,7 +1,7 @@
 // Ansichten der Module. Die Ansicht eines Objekts kommt von selbst (ObjektAnsicht: Baum, Tabelle, Detailkarte im Rahmen).
 // Hier steht nur, was ein Modul darüber hinaus zeigt – und was es an den Bausteinen über die Stellschrauben einstellt.
 import { MeineUnterschrift } from './baukasten/unterschrift';
-import { EinleitungDerArt, AusDemBautagebuch, setNeuWahlOffen, vorgangVorgabe } from './post';
+import { EinleitungDerArt, AusDemBautagebuch, setNeuWahlOffen, PostVerlauf, vorgangVorgabe } from './post';
 import { HandyGeraete } from './handy';
 import { FeldEingabe } from './baukasten/feld';
 import { MeinPostfach } from './versand';
@@ -601,6 +601,7 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
     details: (z, heftzwecke, standard) => { const r = z ? gewaehlteRechnung(z.id) : null; return r ? <Detailkarte modell={modell('rechnung')} zeile={r} heftzwecke={heftzwecke()} onZu={() => setRechnungWahl(null)} verborgen={['projekt', 'lv']} /> : standard(); } },
   'ava.versand': { mitte: (m) => <Versand {...m} />, ohneNeu: true,
     detailsHinweis: 'Ein Leistungsverzeichnis in der Liste wählen. Bieter:innen oben mit „Bieter:in“ dazunehmen; Rückmeldung, Nachfassen und Eingang direkt in der Tabelle.' },
+  'post.verlauf': { mitte: (m) => <PostVerlauf {...m} />, ohneNeu: true, detailsHinweis: 'Einen Vorgang anklicken – hier steht dann seine Karte; eine Nachricht öffnet sich im eigenen Fenster.' },
   'ava.nachverfolgen': { mitte: (m) => <Nachverfolgen {...m} />, detailsHinweis: 'Ein LV in der Tabelle anklicken – hier steht dann seine Karte.' },
   'ava.kostenkontrolle': { mitte: (m) => <Kostenkontrolle {...m} />, detailsHinweis: 'Eine Zeile anklicken – hier steht dann das Leistungsverzeichnis mit seinen Summen.' },
   'ava.aufmass': { mitte: (m) => <Aufmasspruefung {...m} />, ohneNeu: true,

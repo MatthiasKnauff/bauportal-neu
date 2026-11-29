@@ -45,5 +45,15 @@ await k.getByRole('button', { name: /Offene Mängel der Firma aus dem Bautagebuc
 ok(((await S()).postvorgang.find((x) => x.id === r4.id).werte.text ?? '').includes(firma.werte.text), 'offene Mängel der Firma in den Sachverhalt übernommen');
 await k.getByRole('checkbox', { name: /Kündigungsandrohung/ }).uncheck().catch(async () => { await k.getByLabel(/Kündigungsandrohung/).click(); }); await a.waitForTimeout(400);
 ok(await k.getByRole('button', { name: /Satz zur Art einsetzen/ }).count() === 1, 'ohne Kündigungsandrohung: neuer Satz zum Einsetzen');
+// Verlauf: Vorgänge und Rügen (und gesendete Nachrichten) in einer Liste, nach Art, als CSV
+await a.locator('.platz-links').getByText('Verlauf', { exact: true }).click(); await a.waitForTimeout(800);
+const vl = a.locator('.post-verlauf');
+ok(await vl.locator('tbody tr:not([aria-hidden])').count() >= 2, `Verlauf: ${await vl.locator('tbody tr:not([aria-hidden])').count()} Einträge`);
+await vl.getByRole('radio', { name: /^Rügen/ }).click(); await a.waitForTimeout(300);
+ok(await vl.locator('tbody tr:not([aria-hidden])').count() === 1 && /Mängelrüge/.test(await vl.locator('tbody').innerText()), 'nur Rügen: die Mängelrüge');
+const [dl] = await Promise.all([a.waitForEvent('download'), leiste.getByRole('button', { name: 'Export CSV' }).click()]);
+ok(/Verlauf .*\.csv$/.test(dl.suggestedFilename()), 'Export als CSV: ' + dl.suggestedFilename());
+await vl.locator('tbody tr:not([aria-hidden])').first().click(); await a.waitForTimeout(400);
+ok(await a.locator('.platz-rechts').getByLabel('Betreff').count() === 1, 'Klick auf einen Vorgang zeigt seine Karte');
 ok(fehler.length === 0, 'keine Fehler auf der Seite: ' + fehler.join(' | '));
 await br.close();

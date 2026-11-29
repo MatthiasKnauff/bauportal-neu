@@ -1,11 +1,15 @@
 // Post & Vorgänge in der Oberfläche: was ein Vorgang ab Werk mitbringt (Datum, wer, Satz der Art), der Satz im Schreiben an die Firma,
 // „Neu …“ wie bisher (Vorgang festhalten, Nachricht, Schreiben nach VOB/B) und die Mängel bzw. Ausfälle der Firma aus dem Bautagebuch.
-import { For, Show, createSignal } from 'solid-js';
+import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
-import type { Werte } from '../kern/modell';
+import type { ObjektModell, Werte } from '../kern/modell';
 import { KUENDIGUNG, RUEGEN, VORGANGSARTEN } from '../module/post/beipackzettel';
 import { ausfuehren, lebende, sicht, verweisname } from './unterbau/abgleich';
-import { darf, ich, neueKennung } from './unterbau/api';
+import { darf, ich, modell, neueKennung } from './unterbau/api';
+import { Tabelle, type Sortierung, type TabellenSteuer } from './baukasten/tabelle';
+import { inEigenemFenster } from './baukasten/detailkarte';
+import { herunterladen } from './baukasten/herunterladen';
+import type { Mitte } from './baukasten/anpassung';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { mailSchreiben } from './versand';
@@ -98,5 +102,53 @@ export function NeuWahl() {
           wert={null} onWert={(w) => { if (w) neu(String(w)); }} />}</For>
       </Dialog>
     </Show>
+  );
+}
+
+// ---------- Verlauf (wie bisher): was mit wem hin und her ging – Vorgänge und gesendete Nachrichten eines Projekts in einer Liste ----------
+// Gezeigt mit dem Baustein Tabelle (Spaltenwahl, Sortieren, Filterzeile); die Zeilen sind ein Blick auf zwei Objektarten, kein eigenes Objekt.
+const VERLAUF: ObjektModell = { name: 'postverlauf', titel: 'Eintrag', titelMehrzahl: 'Verlauf', anzeigeFeld: 'betreff', rechte: { lesen: [], schreiben: [], loeschen: [] }, felder: [
+  { name: 'datum', titel: 'Datum', art: 'datum', inListe: true, breite: 110 },
+  { name: 'art', titel: 'Art', art: 'text', inListe: true, breite: 220 },
+  { name: 'mit', titel: 'Mit wem', art: 'text', inListe: true, breite: 220 },
+  { name: 'betreff', titel: 'Betreff', art: 'text', inListe: true, breite: 360 },
+  { name: 'von', titel: 'Von', art: 'text', inListe: true, breite: 160 },
+  { name: 'stand', titel: 'Stand', art: 'text', inListe: true, breite: 130 },
+] };
+const VERLAUF_ARTEN = [{ k: 'alle', titel: 'Alles' }, { k: 'vorgang', titel: 'Vorgänge' }, { k: 'ruege', titel: 'Rügen' }, { k: 'nachricht', titel: 'Nachrichten' }] as const;
+
+export function PostVerlauf(p: Mitte): JSX.Element {
+  const [art, setArt] = createSignal<(typeof VERLAUF_ARTEN)[number]['k']>('alle'), [nurMeine, setNurMeine] = createSignal(false), [such, setSuch] = createSignal('');
+  const [sortierung, setSortierung] = createSignal<Sortierung>({ feld: 'datum', ab: true });
+  let steuer: TabellenSteuer | undefined;
+  const projekt = () => String(p.fest().projekt ?? '');
+  const artTitel = (a: unknown) => VORGANGSARTEN.find((x) => x.wert === a)?.titel ?? String(a ?? '');
+  const zeilen = createMemo((): (Zeile & { quelle: 'postvorgang' | 'nachricht'; ruege: boolean; meins: boolean })[] => [
+    ...lebende('postvorgang').filter((v) => v.werte.projekt === projekt()).map((v) => ({ ...v, quelle: 'postvorgang' as const, ruege: RUEGEN.includes(String(v.werte.art)), meins: v.werte.von === ich().id,
+      werte: { datum: v.werte.datum ?? null, art: artTitel(v.werte.art), mit: [v.werte.firma && verweisname('kontakt', String(v.werte.firma)), v.werte.person].filter(Boolean).join(' · '), betreff: v.werte.betreff ?? '',
+        von: v.werte.von ? verweisname('benutzer', String(v.werte.von)) : '', stand: v.werte.erledigt ? 'erledigt' : v.werte.frist ? `Frist ${String(v.werte.frist).split('-').reverse().join('.')}` : '' } })),
+    ...lebende('nachricht').filter((n) => n.werte.projekt === projekt()).map((n) => ({ ...n, quelle: 'nachricht' as const, ruege: false, meins: false,
+      werte: { datum: String(n.werte.verschickt_am || n.werte.faellig || '').slice(0, 10) || null, art: 'Nachricht', mit: n.werte.kontakt ? verweisname('kontakt', String(n.werte.kontakt)) : String(n.werte.an ?? ''),
+        betreff: n.werte.betreff ?? '', von: '', stand: modell('nachricht').felder.find((f) => f.name === 'stand')?.optionen?.find((o) => o.wert === n.werte.stand)?.titel ?? '' } })),
+  ]);
+  const gezeigt = () => { const q = such().trim().toLowerCase(); return zeilen().filter((z) => (art() === 'alle' || (art() === 'nachricht' ? z.quelle === 'nachricht' : art() === 'ruege' ? z.ruege : z.quelle === 'postvorgang'))
+    && (!nurMeine() || z.meins) && (!q || Object.values(z.werte).join(' ').toLowerCase().includes(q))); };
+  const oeffnen = (id: string | null) => { const z = zeilen().find((x) => x.id === id); if (!z) return p.onWahl(null); if (z.quelle === 'postvorgang') p.onWahl(z.id); else inEigenemFenster(modell('nachricht'), z.id); };
+  // Export wie bisher als CSV (für Excel: Semikolon, mit BOM)
+  const exportieren = () => { const z = steuer?.alsZeilen() ?? []; herunterladen('﻿' + z.map((r) => r.map((w) => `"${String(w instanceof Date ? w.toLocaleDateString('de-DE') : w ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n'),
+    `Verlauf ${verweisname('projekt', projekt())}.csv`, 'text/csv;charset=utf-8'); };
+  p.setKnoepfe([{ titel: 'Export CSV', zeichen: 'export', gruppe: 'Datei', tun: exportieren }]);
+  return (
+    <div class="post-verlauf">
+      <div class="nv-kopf">
+        <div class="auswahl klein" role="radiogroup" aria-label="Was zeigen">
+          <For each={VERLAUF_ARTEN}>{(a) => <button type="button" role="radio" aria-checked={art() === a.k} classList={{ aktiv: art() === a.k }} onClick={() => setArt(a.k)}>
+            {a.titel} {zeilen().filter((z) => a.k === 'alle' || (a.k === 'nachricht' ? z.quelle === 'nachricht' : a.k === 'ruege' ? z.ruege : z.quelle === 'postvorgang')).length}</button>}</For></div>
+        <label class="vr-nur"><input type="checkbox" checked={nurMeine()} onChange={(e) => setNurMeine(e.currentTarget.checked)} /> nur meine</label>
+        <input type="search" class="nv-such" placeholder="Firma, Betreff, Art …" aria-label="Im Verlauf suchen" value={such()} onInput={(e) => setSuch(e.currentTarget.value)} />
+      </div>
+      <Tabelle modell={VERLAUF} zeilen={gezeigt()} gewaehlt={p.gewaehlt()} onWahl={oeffnen} sort={sortierung} onSort={setSortierung} steuer={(s) => (steuer = s)}
+        leer={zeilen().length ? 'Nichts in dieser Auswahl.' : 'Mit diesem Projekt ging noch nichts hin und her – „Neu …“ unter Vorgänge legt etwas an.'} />
+    </div>
   );
 }

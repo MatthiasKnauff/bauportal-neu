@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-29-raster-linien', zeit: '2026-11-29T18:45', app: 'bautagebuch', titel: 'Ausdrucke: senkrechte Linien in Tabellen genau übereinander',
+  { id: '2026-11-29-post-verlauf', zeit: '2026-11-29T19:30', app: 'post', ansicht: 'verlauf', titel: 'Post & Vorgänge: Verlauf',
+    text: 'Wie bisher „Verlauf“: was mit wem hin und her ging – Vorgänge, Rügen und gesendete Nachrichten des Projekts in einer Liste. Auswahl Alles · Vorgänge · Rügen · Nachrichten, „nur meine“, Suche, Spalten wählen und sortieren, Export als CSV. Ein Vorgang öffnet seine Karte, eine Nachricht ihr eigenes Fenster.' },
+  { id: '2026-11-29-raster-linien', zeit: '2026-11-29T18:45', stand: '2150b87', app: 'bautagebuch', titel: 'Ausdrucke: senkrechte Linien in Tabellen genau übereinander',
     text: 'In Kästen mit Kopfzeile (z. B. Datum · Uhrzeit · Wetter · Bauleitung im Bautagebuch) standen die senkrechten Linien von Kopf- und Wertezeile leicht versetzt. Jetzt haben die Spalten feste Breiten und stehen genau übereinander – in der Vorschau und im PDF.' },
   { id: '2026-11-29-skizze-ebene', zeit: '2026-11-29T18:00', stand: '00bbcfd', titel: 'Skizzieren neu gebaut: flüssig, ohne Aussetzer',
     text: 'Die Skizze liegt jetzt auf einer eigenen Zeichenebene über dem Ausdruck bzw. den PDF-Seiten. Das Blatt wird beim Zeichnen nie neu aufgebaut (vorher etwa jede Sekunde – dabei ging der Strich verloren), und jeder Strich bekommt alle Zwischenpunkte der Maus.' },
