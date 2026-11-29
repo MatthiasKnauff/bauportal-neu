@@ -9,7 +9,7 @@ export function Kacheln(p: { zeilen: Zeile[]; gewaehlt: string | null; leer: str
   auswahl?: Auswahl; auswahlMenue?: (e: MouseEvent) => void; name?: (z: Zeile) => string }) {
   const reihe = () => p.zeilen.map((z) => z.id);
   return (
-    <div class="kachelliste" style={p.breite ? { '--kachel-breite': `${p.breite}px` } : undefined}>
+    <div class="kachelliste" style={p.breite ? { '--kachel-breite': `calc(${p.breite} * var(--px))` } : undefined}>
       <Show when={p.zeilen.length} fallback={<p class="leer">{p.leer}</p>}>
         <For each={p.zeilen}>{(z) => { const lang = langTippen(p.auswahl, z.id); return (
           <div class="kachelliste-eintrag" classList={{ an: z.id === p.gewaehlt, markiert: !!p.auswahl?.hat(z.id), 'mit-haken': !!p.auswahl }} role="button" tabindex="0" aria-pressed={z.id === p.gewaehlt}

@@ -3,7 +3,6 @@
 import { createSignal } from 'solid-js';
 import { createStore } from 'solid-js/store';
 import type { Feld, ObjektModell } from '../../kern/modell';
-import { inCss } from '../unterbau/design';
 
 interface Stand { reihenfolge: string[]; aus: string[]; breiten: Record<string, number> }
 /** Was eine Spalte mindestens hat; „fest“ = lässt sich nicht ausblenden (z. B. Nr. und Leistung im Balkenplan). */
@@ -113,8 +112,8 @@ export function spaltenwahl<S extends Spaltenart>(schluessel: string, moeglich: 
       e.preventDefault(); e.stopPropagation();
       vorher?.(); kante = true;
       const start = e.clientX, b0 = this_.breite(spalte(n));
-      const bewegt = (x: PointerEvent) => this_.setzeBreite(n, b0 + inCss(x.clientX - start), false);   // Mausweg in CSS-Maßen (Schriftgröße · Dichte)
-      const fertig = (x: PointerEvent) => { kante = false; this_.setzeBreite(n, b0 + inCss(x.clientX - start), true); removeEventListener('pointermove', bewegt); removeEventListener('pointerup', fertig); };
+      const bewegt = (x: PointerEvent) => this_.setzeBreite(n, b0 + x.clientX - start, false);
+      const fertig = (x: PointerEvent) => { kante = false; this_.setzeBreite(n, b0 + x.clientX - start, true); removeEventListener('pointermove', bewegt); removeEventListener('pointerup', fertig); };
       addEventListener('pointermove', bewegt); addEventListener('pointerup', fertig);
     },
   };

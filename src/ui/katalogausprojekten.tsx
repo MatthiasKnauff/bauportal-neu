@@ -54,7 +54,7 @@ function Fenster() {
         <p><button type="button" class="link-knopf" onClick={() => setGewaehlt(gewaehlt().size === vorschlaege().length ? new Set() : new Set(vorschlaege().map((_, i) => i)))}>{gewaehlt().size === vorschlaege().length ? 'keine' : 'alle'} wählen</button></p>
         <div class="einlesen-liste">
           <table class="einlesen-tabelle">
-            <thead><tr><th style={{ width: '32px' }} /><th>Leistung</th><th>Abschnitt</th><th>Gewerk</th><th style={{ width: '70px' }}>Dauer</th><th>aus</th></tr></thead>
+            <thead><tr><th style={{ width: 'calc(32 * var(--px))' }} /><th>Leistung</th><th>Abschnitt</th><th>Gewerk</th><th style={{ width: 'calc(70 * var(--px))' }}>Dauer</th><th>aus</th></tr></thead>
             <tbody><For each={vorschlaege()}>{(x, i) => (
               <tr><td><input type="checkbox" checked={gewaehlt().has(i())} aria-label={`${x.name} übernehmen`} onChange={() => umschalten(i())} /></td>
                 <td>{x.name}</td><td>{x.abschnitt}</td><td>{x.gewerk}</td><td>{x.dauer} AT</td><td class="still-text klein-text">{[...x.projekte].join(', ')}</td></tr>

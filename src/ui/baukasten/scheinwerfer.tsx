@@ -2,7 +2,6 @@
 // in einer Karte daneben – Schritt für Schritt (Zurück · Weiter · Fertig). Die Stelle ist eine CSS-Auswahl; erscheint sie erst nach dem
 // Wechsel in die App, wartet der Scheinwerfer bis zu drei Sekunden auf sie, sonst steht die Karte in der Mitte.
 import { For, Show, createEffect, createSignal, onCleanup } from 'solid-js';
-import { inCss } from '../unterbau/design';
 
 export interface Schritt { titel: string; text: string; ziel?: string; ueber?: string }
 
@@ -11,8 +10,7 @@ export function Scheinwerfer(p: { schritte: Schritt[]; onZu: () => void }) {
   const [rahmen, setRahmen] = createSignal<DOMRect | null>(null);
   const s = () => p.schritte[nr()]!;
   let suche = 0, el: Element | null = null;
-  // Lage in CSS-Maßen (Schriftgröße · Dichte): Licht und Karte schweben fest über der Seite
-  const messen = () => { const r = el && el.isConnected ? el.getBoundingClientRect() : null; setRahmen(r ? new DOMRect(inCss(r.left), inCss(r.top), inCss(r.width), inCss(r.height)) : null); };
+  const messen = () => setRahmen(el && el.isConnected ? el.getBoundingClientRect() : null);
   createEffect(() => {
     const ziel = s().ziel; el = null; setRahmen(null); cancelAnimationFrame(suche);
     if (!ziel) return;
@@ -24,8 +22,8 @@ export function Scheinwerfer(p: { schritte: Schritt[]; onZu: () => void }) {
   onCleanup(() => { cancelAnimationFrame(suche); removeEventListener('resize', messen); removeEventListener('scroll', messen, true); });
   // Karte neben der Stelle: darunter, sonst darüber; ohne Stelle in der Mitte
   const karte = () => { const r = rahmen(); if (!r) return undefined;
-    const unten = r.bottom + 14 + 220 < inCss(innerHeight);
-    return { left: `${Math.max(12, Math.min(inCss(innerWidth) - 492, r.left))}px`, top: unten ? `${r.bottom + 14}px` : `${Math.max(12, r.top - 234)}px` }; };
+    const unten = r.bottom + 14 + 220 < innerHeight;
+    return { left: `${Math.max(12, Math.min(innerWidth - 492, r.left))}px`, top: unten ? `${r.bottom + 14}px` : `${Math.max(12, r.top - 234)}px` }; };
   const letzter = () => nr() === p.schritte.length - 1;
   return (
     <div class="scheinwerfer" role="dialog" aria-modal="true" aria-label={s().titel}>

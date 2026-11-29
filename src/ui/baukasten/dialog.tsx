@@ -6,7 +6,6 @@ import type { JSX } from 'solid-js';
 import { Show, createSignal, onCleanup, onMount } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { handy } from '../unterbau/geraet';
-import { inCss } from '../unterbau/design';
 
 export function Dialog(p: { titel: string; children: JSX.Element; knoepfe: JSX.Element; onAbbrechen?: () => void; geaendert?: () => boolean; breit?: boolean; gross?: boolean;
   /** Stellschraube: feste Breite in px (höchstens der Bildschirm), z. B. „Arbeitszeit & Feiertage“ wie bisher 860 */
@@ -24,7 +23,7 @@ export function Dialog(p: { titel: string; children: JSX.Element; knoepfe: JSX.E
     const bewegt = (x: PointerEvent) => {
       const dx = Math.min(innerWidth - 80 - r0.left, Math.max(80 - r0.right, x.clientX - start.x));
       const dy = Math.min(innerHeight - 40 - r0.top, Math.max(-r0.top, x.clientY - start.y));
-      setVersatz({ x: v0.x + inCss(dx), y: v0.y + inCss(dy) });   // Mausweg in CSS-Maßen
+      setVersatz({ x: v0.x + dx, y: v0.y + dy });
     };
     const fertig = () => { removeEventListener('pointermove', bewegt); removeEventListener('pointerup', fertig); };
     addEventListener('pointermove', bewegt); addEventListener('pointerup', fertig);
@@ -56,7 +55,7 @@ export function Dialog(p: { titel: string; children: JSX.Element; knoepfe: JSX.E
     <Portal>
       <div class="fenster-hinter" classList={{ 'ueber-ansehen': p.ueberAnsehen }}>
         <div class="fenster" classList={{ breit: p.breit, gross: p.gross }} role="dialog" aria-modal="true" aria-label={p.titel} tabindex="-1" ref={kasten}
-          style={{ translate: `${versatz().x}px ${versatz().y}px`, ...(p.breite ? { 'max-width': `min(${p.breite}px, 100%)` } : {}) }}>
+          style={{ translate: `${versatz().x}px ${versatz().y}px`, ...(p.breite ? { 'max-width': `min(calc(${p.breite} * var(--px)), 100%)` } : {}) }}>
           <h2 class="fenster-titel" onPointerDown={ziehen} title="Zum Verschieben ziehen">{p.titel}</h2>
           <div class="fenster-inhalt">{p.children}</div>
           {/* Die Knöpfe bleiben im Fenster (nur verdeckt), damit „Verwerfen“ den gedrückten Knopf danach wirklich auslöst */}

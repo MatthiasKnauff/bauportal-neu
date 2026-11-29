@@ -37,7 +37,7 @@ export function GruppierenFenster(p: { v: GV[]; l: L[]; zu: Record<string, Wert>
         <b>Vorschau</b>
         <div class="grp-vorschau" role="tree" aria-label="Vorschau der Gliederung">
           <For each={vorschau()}>{(x) => (
-            <div class="grp-zeile" classList={{ gruppe: x.gruppe }} role="treeitem" style={{ 'padding-left': `${8 + x.ebene * 18}px` }}>
+            <div class="grp-zeile" classList={{ gruppe: x.gruppe }} role="treeitem" style={{ 'padding-left': `calc(${8 + x.ebene * 18} * var(--px))` }}>
               {x.name}
             </div>
           )}</For>

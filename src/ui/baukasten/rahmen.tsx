@@ -10,7 +10,6 @@ import { Abfolgeleiste, type Schritt } from './abfolgeleiste';
 import { Menueleiste, type Knopf, type Reiter, type Rueckgaengig } from './menueleiste';
 import { handy, handystufe, nurAnsehen, setHandyPlus } from '../unterbau/geraet';
 import { zustand } from '../unterbau/api';
-import { inCss } from '../unterbau/design';
 
 /** Was das Portal jeder Ansicht mitgibt: die Reiter der App und Rückgängig/Wiederholen. */
 export const AppUmgebung = createContext<{ reiter: () => Reiter[]; aktiv: () => string; onReiter: (id: string) => void; rueckgaengig: Rueckgaengig;
@@ -28,7 +27,7 @@ function Griff(p: { titel: string; wert: number; min: number; max: number; werk:
     e.preventDefault();
     const start = e.clientX, w0 = p.wert, el = e.currentTarget as HTMLElement;
     el.setPointerCapture(e.pointerId); el.classList.add('zieht');
-    const bewegen = (m: PointerEvent) => p.onWert(klemmen(w0 + inCss(m.clientX - start) * p.richtung));   // Mausweg in CSS-Maßen
+    const bewegen = (m: PointerEvent) => p.onWert(klemmen(w0 + (m.clientX - start) * p.richtung));
     const los = () => { el.removeEventListener('pointermove', bewegen); el.removeEventListener('pointerup', los); el.classList.remove('zieht'); p.onFertig(p.wert); };
     el.addEventListener('pointermove', bewegen); el.addEventListener('pointerup', los);
   };

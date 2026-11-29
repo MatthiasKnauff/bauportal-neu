@@ -138,7 +138,7 @@ function LvPositionen(p: { lv: Zeile; lang: string | null; setLang: (id: string 
               <Show when={!istHinweis(q.werte.art)}><span class="mv-zeile"><span>{zt(q.werte.menge)} {String(q.werte.einheit ?? '')}{ep()(q) != null ? ` × ${eur(ep()(q)!)}` : ''}</span><b>{ep()(q) != null && zaehlt(q) ? eur(gpMit(q, lvMenge, ep())) : ''}</b></span></Show>
               <Show when={p.lang === q.id && q.werte.langtext}><p class="mv-lang">{String(q.werte.langtext)}</p></Show>
             </div>}>
-            <h3 class="mv-gliederung" style={{ 'padding-left': `${(String(q.werte.oz ?? '').split('.').length - 1) * 12}px` }} onClick={() => klappe(q.id)}>
+            <h3 class="mv-gliederung" style={{ 'padding-left': `calc(${(String(q.werte.oz ?? '').split('.').length - 1) * 12} * var(--px))` }} onClick={() => klappe(q.id)}>
               <span class="klappe" classList={{ zu: p.zu.has(q.id) }} aria-hidden="true" />{String(q.werte.oz ?? '')} {String(q.werte.kurztext ?? '')}<span class="mv-summe">{(() => { const s = summe(unter(q)); return s ? eur0(s) : ''; })()}</span></h3>
           </Show>
         </Show>)}</For>

@@ -44,7 +44,6 @@ import { LvArchiv } from './lvliste';
 import { darf, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { istHinweis } from '../kern/lvarten';
-import { inCss } from './unterbau/design';
 
 /** Eine Spalte des LV-Baums (die erste, „Bezeichnung“, bringt der Baustein selbst mit). */
 export interface BaumSpalte {
@@ -328,7 +327,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   const zielUnter = (ev: PointerEvent): { nach: string | null; y: number } | null => {
     const r = zeileUnter(ev); if (!r || !flaeche.contains(r)) return null;
     const b = r.getBoundingClientRect(), unten = ev.clientY > b.top + b.height / 2, l = sichtbar(), i = l.findIndex((z) => z.id === r.dataset.id);
-    return { nach: unten ? r.dataset.id! : l[i - 1]?.id ?? null, y: inCss((unten ? b.bottom : b.top) - flaeche.getBoundingClientRect().top) + flaeche.scrollTop };
+    return { nach: unten ? r.dataset.id! : l[i - 1]?.id ?? null, y: (unten ? b.bottom : b.top) - flaeche.getBoundingClientRect().top + flaeche.scrollTop };
   };
   if (p.struktur) {
     setLvZielfeld({ ziel: zielUnter, zug: (z) => setZug(z ? { ids: [], ...z } : null), ablegen: (a, nach) => einfuegenAblage(a, nach), rollen: () => flaeche });
@@ -508,7 +507,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
       <For each={spalten()}>{(s) => (
         <div class="lvt-zelle" classList={{ rechts: !!s.rechts }} style={{ width: `${s.breite}px` }}>
           <Show when={s.id === 'kurztext'} fallback={z.summe(s)}>
-            <span class="lvt-baum" style={{ 'padding-left': `${z.ebene * 16}px` }}><Klappe zu={!z.offen} onKlick={z.klick} /><Ordner offen={z.offen} />{z.text}</span>
+            <span class="lvt-baum" style={{ 'padding-left': `calc(${z.ebene * 16} * var(--px))` }}><Klappe zu={!z.offen} onKlick={z.klick} /><Ordner offen={z.offen} />{z.text}</span>
           </Show>
         </div>)}</For>
       <Show when={p.struktur}><div class="lvt-zelle lvt-aktionen" /></Show>
@@ -598,7 +597,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
                    <div class={`lvt-zelle ${(!z().titel && nachId(id) && s.klasse?.(nachId(id)!)) || ''}`} role="gridcell" data-spalte={s.id} title={(!z().titel && nachId(id) && s.hinweis?.(nachId(id)!)) || undefined} classList={{ rechts: !!s.rechts, zeiger: wahl.markiert() === z().id && spalte() === s.id, ed: bearbeitbar(z(), s.id), 'mit-hinweis': !z().titel && !!nachId(id) && !!s.hinweis?.(nachId(id)!) }} style={{ width: `${s.breite}px` }}
                     onClick={() => setSpalte(s.id)} onDblClick={() => bearbeiten(z().id, s.id)}>
                     <Show when={edit()?.id === z().id && (edit()?.spalte === s.id || (s.id === 'kurztext' && edit()?.spalte === 'oz'))} fallback={
-                      s.id === 'kurztext' ? <span class="lvt-baum" style={{ 'padding-left': `${(z().ebene + 2) * 16}px` }}>
+                      s.id === 'kurztext' ? <span class="lvt-baum" style={{ 'padding-left': `calc(${(z().ebene + 2) * 16} * var(--px))` }}>
                         <Show when={z().titel} fallback={<button type="button" class="lvt-lang-knopf" classList={{ an: lang().has(z().id) || !!nachId(z().id)?.werte.langtext }} title="Langtext" onClick={(e) => { e.stopPropagation(); umschaltenLang(z().id); }}>¶</button>}>
                           <Klappe zu={zu().has(z().id)} onKlick={() => umschalten(z().id)} /></Show>
                         <Show when={z().titel} fallback={Art(nachId(id))}><Zeichen name="gliederung" groesse={14} /></Show>
@@ -611,7 +610,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
                 <Show when={p.struktur}><div class="lvt-zelle lvt-aktionen" role="gridcell" onClick={(e) => e.stopPropagation()}>{Aktionen(z())}</div></Show>
               </div>
               <Show when={!z().titel && lang().has(z().id)}>
-                <div class="lvt-lang" style={{ 'padding-left': `${(z().ebene + 2) * 16 + 40}px` }}>
+                <div class="lvt-lang" style={{ 'padding-left': `calc(${(z().ebene + 2) * 16 + 40} * var(--px))` }}>
                   <textarea rows={5} value={String(nachId(z().id)?.werte.langtext ?? '')} readOnly={!p.struktur || !schreiben()} placeholder="Langtext – Leistungsbeschreibung, Material, Fabrikat, Ausführung, Abrechnung"
                     aria-label={`Langtext ${z().oz}`} onChange={(e) => aendern(z().id, { langtext: e.currentTarget.value }, 'Langtext')}
                     onContextMenu={(e) => { if (p.struktur && schreiben()) langtextMenue(e, e.currentTarget, (t) => aendern(z().id, { langtext: t }, 'Bietertextergänzung')); }} />

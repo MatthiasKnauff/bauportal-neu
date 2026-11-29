@@ -11,7 +11,6 @@ import type { Mitte } from './baukasten/anpassung';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { ausfuehrenMehrere, geaendert, sicht } from './unterbau/abgleich';
 import { darf, neueKennung, ruf } from './unterbau/api';
-import { lokal } from './unterbau/design';
 
 const B = 210, HK = 92, LUECKE_X = 70, LUECKE_Y = 30;
 const datum = (iso: string) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(2, 4)}` : '');
@@ -69,7 +68,7 @@ export function PlanAblauf(p: Mitte) {
   // Ziehen vom Punkt einer Kiste auf eine andere: verknüpft die zuletzt endende Leistung des einen mit der zuerst beginnenden des anderen
   const [zug, setZug] = createSignal<{ von: string; x: number; y: number } | null>(null);
   let flaeche!: SVGSVGElement;
-  const punkt = (e: PointerEvent) => lokal(e.clientX, e.clientY, flaeche);
+  const punkt = (e: PointerEvent) => { const r = flaeche.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   const verknuepfen = (a: string, b: string) => {
     const ta = teile().find((t) => t.name === a), tb = teile().find((t) => t.name === b); if (!ta || !tb) return;
     const T = plan().erg.termine;

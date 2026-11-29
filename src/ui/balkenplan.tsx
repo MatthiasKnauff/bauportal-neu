@@ -38,13 +38,14 @@ import { holen, merken } from './unterbau/speicher';
 import { herunterladen } from './baukasten/herunterladen';
 import { csvAus, mspdiAus, planJsonAus } from '../module/bauzeitenplan/austausch';
 import { vorschauZeigen, type Vorschau } from './uebernahme';
-import { inCss, lokal, massstab } from './unterbau/design';
+import { masz } from './unterbau/design';
 import { SollFesthalten, SollZurueck } from './sollfenster';
 import { sollLesen, vergleichen, type SollZeile } from '../module/bauzeitenplan/soll';
 import { handy as geraetHandy } from './unterbau/geraet';
 import { dateiWaehlen } from './baukasten/dateiwahl';
 
-const H = 30, KOPF = 46;
+// Zeilen- und Kopfhöhe wie in stil.css (.bzp-zeile, .bzp-kopf) – mit dem Maßstab der Oberfläche (Schriftgröße · Dichte)
+const H = () => masz(30), KOPF = () => masz(46);
 type Spalte = { id: 'nr' | 'name' | 'dauer' | 'anfang' | 'ende' | 'vorg' | 'gewerk' | 'pct'; titel: string; breite: number; rechts?: boolean };
 const SPALTEN: Spalte[] = [
   { id: 'nr', titel: 'Nr.', breite: 40, rechts: true }, { id: 'name', titel: 'Leistung', breite: 260 }, { id: 'dauer', titel: 'Dauer', breite: 70, rechts: true },
@@ -273,7 +274,7 @@ export function Balkenplan(p: Mitte) {
   const teilerZiehen = (e: PointerEvent) => {
     if (e.button !== 0) return; e.preventDefault();
     const el = e.currentTarget as HTMLElement, x0 = e.clientX, w0 = breiteT(); el.setPointerCapture(e.pointerId);
-    el.onpointermove = (m) => setTeilWunsch(Math.round(w0 + inCss(m.clientX - x0)));
+    el.onpointermove = (m) => setTeilWunsch(Math.round(w0 + m.clientX - x0));
     el.onpointerup = () => { el.onpointermove = null; el.onpointerup = null; };
   };
 
@@ -290,16 +291,16 @@ export function Balkenplan(p: Mitte) {
   // Die Balkenfläche reicht immer bis unten: auch unter der letzten Leistung lässt sich eine neue aufziehen (sie kommt ans Ende)
   const [sichtHoehe, setSichtHoehe] = createSignal(0);
   onMount(() => { const ro = new ResizeObserver(() => { setSichtHoehe(flaeche.clientHeight); setSichtBreite(flaeche.clientWidth); }); ro.observe(flaeche); onCleanup(() => ro.disconnect()); });
-  const flaechenZeilen = () => Math.max(sichtbar().length + 1, Math.floor((sichtHoehe() - KOPF) / H));
+  const flaechenZeilen = () => Math.max(sichtbar().length + 1, Math.floor((sichtHoehe() - KOPF()) / H()));
   const zeileIndex = () => sichtbar().findIndex((v) => v.id === markiert());
   const waehle = (i: number) => {
     const l = sichtbar();
     if (!l.length) return;
     const k = Math.max(0, Math.min(l.length - 1, i));
     setMarkiert(l[k]!.id);
-    const y = KOPF + k * H;
-    if (y < flaeche.scrollTop + KOPF) flaeche.scrollTop = y - KOPF;
-    else if (y + H > flaeche.scrollTop + flaeche.clientHeight) flaeche.scrollTop = y + H - flaeche.clientHeight;
+    const y = KOPF() + k * H();
+    if (y < flaeche.scrollTop + KOPF()) flaeche.scrollTop = y - KOPF();
+    else if (y + H() > flaeche.scrollTop + flaeche.clientHeight) flaeche.scrollTop = y + H() - flaeche.clientHeight;
   };
   // Doppelklick auf eine Trennlinie im Kopf: alle Spalten passend zum Inhalt (wie in jeder Tabelle); Einrückung, Klappe und Ordner gemessen
   const spaltenPassend = () => {
@@ -575,28 +576,28 @@ export function Balkenplan(p: Mitte) {
   // Auf freier Fläche ziehen: neue Leistung vom ersten bis zum letzten überstrichenen Tag – unter der Zeile, in der gezogen wird
   const aufziehen = (e: PointerEvent) => {
     if (e.button !== 0 || !schreiben() || (e.target as Element).closest('.bzp-balken-teil, .bzp-meilenstein, .bzp-griff, .bzp-punkt')) return;
-    const p = lokal(e.clientX, e.clientY, e.currentTarget as SVGElement);
+    const r = (e.currentTarget as SVGElement).getBoundingClientRect();
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
-    setZiehen({ id: '', art: 'neu', x0: svgX(e.clientX), dx: 0, y: Math.floor(p.y / H) * H, yMaus: p.y, xs: p.x });
+    setZiehen({ id: '', art: 'neu', x0: svgX(e.clientX), dx: 0, y: Math.floor((e.clientY - r.top) / H()) * H(), yMaus: e.clientY - r.top, xs: e.clientX - r.left });
     mitrollen(e.clientX);
   };
   const aufgezogen = (g: { x0: number; dx: number; y: number; xs?: number }) => {
     const a = Math.min(g.xs!, g.xs! + g.dx), b = Math.max(g.xs!, g.xs! + g.dx);
     return { t0: achse().t0 + Math.floor(a / px()), t1: achse().t0 + Math.floor(b / px()) };
   };
-  const svgY = (e: PointerEvent) => lokal(e.clientX, e.clientY, flaeche.querySelector('.bzp-balken')!).y;
+  const svgY = (e: PointerEvent) => e.clientY - (flaeche.querySelector('.bzp-balken') as SVGElement).getBoundingClientRect().top;
   // Gezogen wird in Koordinaten der Balkenfläche: rollt sie mit, wandert der Balken weiter
-  const svgX = (clientX: number) => lokal(clientX, 0, flaeche.querySelector('.bzp-balken')!).x;
+  const svgX = (clientX: number) => clientX - (flaeche.querySelector('.bzp-balken') as SVGElement).getBoundingClientRect().left;
   let mausX = 0, mausY = 0;
   // Verknüpfen wie im bisherigen Bauportal: die Linie wird bei jeder Mausbewegung direkt im Bild gesetzt – kein Zustand, nichts wird neu
   // berechnet oder gezeichnet; nur die Zielzeile darunter wird markiert. Losgelassen zählt, wo die Maus steht.
   let linkLinie!: SVGLineElement, linkZiel!: SVGRectElement;
   const linkZeigen = (clientX: number, clientY: number) => {
     const g = ziehen(); if (!g || g.art !== 'link') return;
-    const { x: mx, y: my } = lokal(clientX, clientY, linkLinie.ownerSVGElement!);
+    const r = linkLinie.ownerSVGElement!.getBoundingClientRect(), mx = clientX - r.left, my = clientY - r.top;
     linkLinie.setAttribute('x2', String(mx)); linkLinie.setAttribute('y2', String(my));
-    const zeile = Math.floor(my / H), ziel = sichtbar()[zeile];
-    if (ziel && ziel.id !== g.id) { linkZiel.setAttribute('y', String(zeile * H)); linkZiel.style.display = ''; } else linkZiel.style.display = 'none';
+    const zeile = Math.floor(my / H()), ziel = sichtbar()[zeile];
+    if (ziel && ziel.id !== g.id) { linkZiel.setAttribute('y', String(zeile * H())); linkZiel.style.display = ''; } else linkZiel.style.display = 'none';
   };
   const bewegen = (e: PointerEvent) => {
     mausX = e.clientX; const g = ziehen(); if (!g) return;
@@ -608,7 +609,7 @@ export function Balkenplan(p: Mitte) {
     mausX = start;
     const schritt = () => {
       const g = ziehen(); if (!g) return;
-      const r = flaeche.getBoundingClientRect(), links = Math.max(r.left, r.left + (breiteT() - flaeche.scrollLeft) * massstab()), RAND = 40;
+      const r = flaeche.getBoundingClientRect(), links = Math.max(r.left, r.left + breiteT() - flaeche.scrollLeft), RAND = 40;
       const d = mausX > r.right - RAND ? Math.ceil((mausX - (r.right - RAND)) / 3) : mausX < links + RAND ? -Math.ceil((links + RAND - mausX) / 3) : 0;
       if (d) { const vor = flaeche.scrollLeft; flaeche.scrollLeft += d; if (flaeche.scrollLeft !== vor) { if (g.art === 'link') linkZeigen(mausX, mausY); else setZiehen({ ...g, dx: svgX(mausX) - g.x0 }); } }
       requestAnimationFrame(schritt);
@@ -623,13 +624,13 @@ export function Balkenplan(p: Mitte) {
       if (Math.abs(g.dx) < px()) return;   // nur geklickt
       const k = kal(), { t0, t1 } = aufgezogen(g), w0 = k.arbeitstag(t0), w1 = k.arbeitstag(t1 + 1);
       // Aufgezogen heißt: genau dort – ohne automatische Verknüpfung, die den Anfang wieder verschieben würde
-      return neuDarunter({ anfang_nicht_vor: isoAus(k.tag(w0)), dauer: Math.max(1, w1 - w0) }, sichtbar()[g.y / H]?.id ?? vorgaenge()[vorgaenge().length - 1]?.id, false);
+      return neuDarunter({ anfang_nicht_vor: isoAus(k.tag(w0)), dauer: Math.max(1, w1 - w0) }, sichtbar()[g.y / H()]?.id ?? vorgaenge()[vorgaenge().length - 1]?.id, false);
     }
     const v = vorgaenge().find((x) => x.id === g.id), t = erg().termine.get(g.id);
     if (!v || !t) return;
     const k = kal(), name = String(v.werte.name ?? '');
     if (g.art === 'link') {
-      const ziel = sichtbar()[Math.floor(svgY(e) / H)];
+      const ziel = sichtbar()[Math.floor(svgY(e) / H())];
       if (!ziel || ziel.id === v.id) return;
       // Ziel bei einem geteilten Vorgang: der Teil unter der Maus (oder der nächste) – sonst der ganze Vorgang
       const zt = erg().termine.get(ziel.id), mx = svgX(e.clientX);
@@ -672,7 +673,7 @@ export function Balkenplan(p: Mitte) {
   const zeileDruecken = (e: PointerEvent, id: string) => {
     if (e.button !== 0 || !schreiben() || edit() || (e.target as Element).closest('input, .klappe, button')) return;
     const liste = (e.currentTarget as HTMLElement).parentElement!;
-    const stelle = (m: PointerEvent) => Math.max(0, Math.min(sichtbar().length, Math.round(lokal(m.clientX, m.clientY, liste).y / H)));
+    const stelle = (m: PointerEvent) => Math.max(0, Math.min(sichtbar().length, Math.round((m.clientY - liste.getBoundingClientRect().top) / H())));
     // derselbe Baustein wie im LV: Schwelle, mehrere gewählte, Strg kopiert, Esc bricht ab
     zeilenZiehen<number>({
       start: e,
@@ -703,7 +704,7 @@ export function Balkenplan(p: Mitte) {
   };
 
   // ---------- Pfeile ----------
-  const pfeilListe = createMemo(() => pfeilWege(L_(), erg().termine, new Map(sichtbar().map((v, i) => [v.id, i])), pfeile(), markiert(), { x, xEnde, h: H }));
+  const pfeilListe = createMemo(() => pfeilWege(L_(), erg().termine, new Map(sichtbar().map((v, i) => [v.id, i])), pfeile(), markiert(), { x, xEnde, h: H() }));
   const linkMenue = (e: MouseEvent, id: string) => {
     if (!schreiben()) return;
     const l = links().find((x) => x.id === id);
@@ -775,8 +776,8 @@ export function Balkenplan(p: Mitte) {
       <div class="bzp-rahmen">
       <div class="bzp-flaeche" classList={{ teilen: teilen(), 'zeilen-band': zeilenArt() === 'band', 'zeilen-linie': zeilenArt() === 'linie' }} ref={flaeche} tabIndex={0} onKeyDown={taste} aria-label="Balkenplan" role="grid"
         style={{ '--bzp-t': `${breiteT()}px`, '--bzp-tx': `${-tabX()}px` }}
-        onWheel={(e) => { if (e.ctrlKey) { e.preventDefault(); zoomBei(e.clientX, e.deltaY < 0 ? 1 : -1); } else if (lokal(e.clientX, e.clientY, flaeche).x < breiteT()) tabRollen(e); }}>
-        <div class="bzp-innen" style={{ width: `${breiteT() + breiteR()}px`, height: `${KOPF + flaechenZeilen() * H}px` }}>
+        onWheel={(e) => { if (e.ctrlKey) { e.preventDefault(); zoomBei(e.clientX, e.deltaY < 0 ? 1 : -1); } else if (e.clientX - flaeche.getBoundingClientRect().left < breiteT()) tabRollen(e); }}>
+        <div class="bzp-innen" style={{ width: `${breiteT() + breiteR()}px`, height: `${KOPF() + flaechenZeilen() * H()}px` }}>
           <div class="bzp-kopf" style={{ width: `${breiteT() + breiteR()}px` }}>
             <div class="bzp-links bzp-kopfzellen" onContextMenu={(e) => { e.preventDefault(); setSpaltenFeld({ x: e.clientX, y: e.clientY }); }}>
               <For each={spalten()}>{(s) => (
@@ -785,21 +786,21 @@ export function Balkenplan(p: Mitte) {
                   <Show when={!schmal()}><i class="griff" aria-hidden="true" title="Ziehen: Breite ändern · Doppelklick: alle Spalten passend zum Inhalt" onPointerDown={(e) => spw.breiteZiehen(e, s.id)} onDblClick={(e) => { e.stopPropagation(); spaltenPassend(); }} /></Show>
                 </div>)}</For>
             </div>
-            <svg class="bzp-achse" width={breiteR()} height={KOPF}>
-              <For each={kopf().monate}>{(m) => <><line x1={m.x} x2={m.x} y1={0} y2={KOPF} class="bzp-linie" /><text x={m.x + 4} y={16} class={kopf().tage ? "bzp-woche-oben" : "bzp-monat"}>{m.w > 50 ? m.t : ''}</text></>}</For>
-              <For each={kopf().unten}>{(u) => <><line x1={u.x} x2={u.x} y1={24} y2={KOPF} class="bzp-linie" /><text x={kopf().tage ? u.x + px() / 2 : u.x + 3} y={39} class="bzp-woche" classList={{ frei: !!u.frei }} text-anchor={kopf().tage ? 'middle' : 'start'}>{u.t}</text></>}</For>
+            <svg class="bzp-achse" width={breiteR()} height={KOPF()}>
+              <For each={kopf().monate}>{(m) => <><line x1={m.x} x2={m.x} y1={0} y2={KOPF()} class="bzp-linie" /><text x={m.x + 4} y={16} class={kopf().tage ? "bzp-woche-oben" : "bzp-monat"}>{m.w > 50 ? m.t : ''}</text></>}</For>
+              <For each={kopf().unten}>{(u) => <><line x1={u.x} x2={u.x} y1={24} y2={KOPF()} class="bzp-linie" /><text x={kopf().tage ? u.x + px() / 2 : u.x + 3} y={39} class="bzp-woche" classList={{ frei: !!u.frei }} text-anchor={kopf().tage ? 'middle' : 'start'}>{u.t}</text></>}</For>
             </svg>
           </div>
-          <svg class="bzp-balken" width={breiteR()} height={flaechenZeilen() * H} style={{ left: `${breiteT()}px`, top: `${KOPF}px` }}
+          <svg class="bzp-balken" width={breiteR()} height={flaechenZeilen() * H()} style={{ left: `${breiteT()}px`, top: `${KOPF()}px` }}
             onPointerDown={aufziehen} onPointerMove={bewegen} onPointerUp={loslassen}>
             <defs><pattern id="bzp-schraffur" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--gefahr-hell)" /><line x1="0" y1="0" x2="0" y2="6" stroke="var(--gefahr)" stroke-width="2" /></pattern>
 </defs>
             <For each={freieTage()}>{(f) => <rect x={f.x} y={0} width={px()} height="100%" class={f.feiertag ? 'bzp-feiertag' : 'bzp-wochenende'}>{f.feiertag ? <title>{f.feiertag}</title> : null}</rect>}</For>
-            <For each={sichtbar()}>{(v, i) => <rect x={0} y={i() * H} width="100%" height={H} class="bzp-streifen" classList={{ gewaehlt: v.id === markiert() || istGewaehlt(v.id), band: i() % 2 === 1 }} />}</For>
+            <For each={sichtbar()}>{(v, i) => <rect x={0} y={i() * H()} width="100%" height={H()} class="bzp-streifen" classList={{ gewaehlt: v.id === markiert() || istGewaehlt(v.id), band: i() % 2 === 1 }} />}</For>
             <line x1={heute()} x2={heute()} y1={0} y2="100%" class="bzp-heute" />
             <For each={sichtbar()}>{(v, i) => {
               const t = (): Termin | undefined => erg().termine.get(v.id);
-              const y = () => i() * H;
+              const y = () => i() * H();
               const fb = () => balkenFarbe(v.werte, farben());
               return (
                 <Show when={t()}>{(tt) => (
@@ -809,7 +810,7 @@ export function Balkenplan(p: Mitte) {
                         <path d={`M${x(tt().s) + verschiebung(v.id)},${y() + 7} l8,8 l-8,8 l-8,-8 z`} class="bzp-meilenstein" onPointerDown={(e) => startZiehen(e, v, 'schieben', y())} />}>
                         <For each={tt().abschnitte}>{(a, k) => (
                           <>
-                            <Show when={k() > 0}><line x1={xEnde(tt().abschnitte[k() - 1]!.s, tt().abschnitte[k() - 1]!.f) + verschiebung(v.id)} x2={x(a.s) + verschiebung(v.id)} y1={y() + H / 2} y2={y() + H / 2} class="bzp-pause" /></Show>
+                            <Show when={k() > 0}><line x1={xEnde(tt().abschnitte[k() - 1]!.s, tt().abschnitte[k() - 1]!.f) + verschiebung(v.id)} x2={x(a.s) + verschiebung(v.id)} y1={y() + H() / 2} y2={y() + H() / 2} class="bzp-pause" /></Show>
                             {(() => { const geteilt = () => tt().abschnitte.length > 1, o = () => teilVersatz(v.id, k(), k() === tt().abschnitte.length - 1), links = () => x(a.s) + o().x, breite = () => Math.max(2, xEnde(a.s, a.f) - x(a.s) + o().w);
                               return <>
                                 <rect x={links()} y={y() + 8} rx={3} height={14} width={breite()}
@@ -840,10 +841,10 @@ export function Balkenplan(p: Mitte) {
                     }>
                       <path d={`M${x(tt().s)},${y() + 9} H${xEnde(tt().s, tt().f)} v10 l-5,-4 H${x(tt().s) + 5} l-5,4 z`} class="bzp-gruppe" />
                     </Show>
-                    <Show when={schreiben()}><circle cx={xEnde(tt().s, tt().f) + verschiebung(v.id) + verlaengerung(v.id) + 9} cy={y() + H / 2} r={6} class="bzp-punkt" onPointerDown={(e) => startZiehen(e, v, 'link', y(), tt().abschnitte.length > 1 ? tt().abschnitte.length - 1 : null)}><title>Auf eine andere Leistung ziehen: verknüpfen</title></circle>
+                    <Show when={schreiben()}><circle cx={xEnde(tt().s, tt().f) + verschiebung(v.id) + verlaengerung(v.id) + 9} cy={y() + H() / 2} r={6} class="bzp-punkt" onPointerDown={(e) => startZiehen(e, v, 'link', y(), tt().abschnitte.length > 1 ? tt().abschnitte.length - 1 : null)}><title>Auf eine andere Leistung ziehen: verknüpfen</title></circle>
                       {/* geteilte Leistung: auch jeder frühere Teil hat seinen Punkt – Pfeile gehen von und zu jedem Teil */}
                       <For each={tt().abschnitte.length > 1 ? tt().abschnitte.slice(0, -1) : []}>{(a, k) => (
-                        <circle cx={xEnde(a.s, a.f) + verschiebung(v.id) + 4} cy={y() + H / 2 - 9} r={5} class="bzp-punkt" onPointerDown={(e) => startZiehen(e, v, 'link', y(), k())}><title>{`Teil ${k() + 1} auf eine andere Leistung ziehen: verknüpfen`}</title></circle>
+                        <circle cx={xEnde(a.s, a.f) + verschiebung(v.id) + 4} cy={y() + H() / 2 - 9} r={5} class="bzp-punkt" onPointerDown={(e) => startZiehen(e, v, 'link', y(), k())}><title>{`Teil ${k() + 1} auf eine andere Leistung ziehen: verknüpfen`}</title></circle>
                       )}</For></Show>
                     <text x={xEnde(tt().s, tt().f) + verschiebung(v.id) + verlaengerung(v.id) + 18} y={y() + 19} class="bzp-text">{beschrift(v, beschriftung().r)}<Show when={vgl()?.je.get(v.id)}>{(g) => <Show when={g().art === 'neu' || g().tage}><tspan class="bzp-soll-text" classList={{ spaet: g().tage > 0, frueh: g().tage < 0 }}>{g().art === 'neu' ? '  neu' : `  ${g().tage > 0 ? '+' : ''}${g().tage} T`}</tspan></Show>}</Show></text>
                     <Show when={beschriftung().l}><text x={x(tt().s) + verschiebung(v.id) - 6} y={y() + 19} class="bzp-text bzp-text-links">{beschrift(v, beschriftung().l)}</text></Show>
@@ -855,17 +856,17 @@ export function Balkenplan(p: Mitte) {
               <path d={a.d} /><path d={a.links ? `M${a.x2},${a.yb} l-7,-4.5 v9 z` : `M${a.x2},${a.yb} l7,-4.5 v9 z`} class="bzp-spitze" />
             </g>}</For>
             {/* Vorschau beim Aufziehen: folgt der Maus (bei jeder Bewegung neu gerechnet, nicht nur beim ersten Schritt) */}
-            <Show when={ziehen()?.art === 'neu' && Math.abs(ziehen()!.dx) >= px()}>{(_) => { const f = () => { const g = ziehen(); return g ? aufgezogen(g) : { t0: achse().t0, t1: achse().t0 }; }; return <rect x={(f().t0 - achse().t0) * px()} y={(ziehen()?.y ?? 0) + 5} width={(f().t1 - f().t0 + 1) * px()} height={H - 10} rx={3} class="bzp-aufziehen" />; }}</Show>
+            <Show when={ziehen()?.art === 'neu' && Math.abs(ziehen()!.dx) >= px()}>{(_) => { const f = () => { const g = ziehen(); return g ? aufgezogen(g) : { t0: achse().t0, t1: achse().t0 }; }; return <rect x={(f().t0 - achse().t0) * px()} y={(ziehen()?.y ?? 0) + 5} width={(f().t1 - f().t0 + 1) * px()} height={H() - 10} rx={3} class="bzp-aufziehen" />; }}</Show>
           </svg>
           {/* Verknüpfen: Linie mit Spitze und Zielzeile auf eigener Ebene über den Balken – bei jeder Mausbewegung wird nur sie neu
               gezeichnet, nicht die ganze Balkenfläche (sonst hängt die Spitze bei großen Plänen der Maus nach) */}
           {/* Verknüpfen: Linie und Zielzeile werden beim Ziehen direkt gesetzt (linkZeigen) – hier nur Anfang und Sichtbarkeit */}
-          <svg class="bzp-zieh-ebene" width={breiteR()} height={flaechenZeilen() * H} style={{ left: `${breiteT()}px`, top: `${KOPF}px` }} aria-hidden="true">
-            <rect ref={linkZiel} x={0} width={breiteR()} height={H} class="bzp-zielzeile" style={{ display: 'none' }} />
+          <svg class="bzp-zieh-ebene" width={breiteR()} height={flaechenZeilen() * H()} style={{ left: `${breiteT()}px`, top: `${KOPF()}px` }} aria-hidden="true">
+            <rect ref={linkZiel} x={0} width={breiteR()} height={H()} class="bzp-zielzeile" style={{ display: 'none' }} />
             <Show when={ziehen()?.art === 'link' && erg().termine.get(ziehen()!.id)}>{(tg) => { const t = () => (ziehen()?.teil != null && tg().abschnitte[ziehen()!.teil!]) || tg();
-              return <line ref={linkLinie} x1={xEnde(t().s, t().f) + 9} y1={(ziehen()?.y ?? 0) + H / 2} class="bzp-zieh" />; }}</Show>
+              return <line ref={linkLinie} x1={xEnde(t().s, t().f) + 9} y1={(ziehen()?.y ?? 0) + H() / 2} class="bzp-zieh" />; }}</Show>
           </svg>
-          <div class="bzp-zeilen" style={{ top: `${KOPF}px`, width: `${breiteT() + breiteR()}px` }}>
+          <div class="bzp-zeilen" style={{ top: `${KOPF()}px`, width: `${breiteT() + breiteR()}px` }}>
             <For each={sichtbar()}>{(v) => {
               const t = () => erg().termine.get(v.id);
               return (
@@ -876,7 +877,7 @@ export function Balkenplan(p: Mitte) {
                       onClick={() => setSpalte(s.id)} onDblClick={(e) => { if (BEARBEITBAR.has(s.id) && schreiben()) { e.stopPropagation(); bearbeiten(v.id, s.id); } }}>
                       <Show when={edit()?.id === v.id && edit()?.spalte === s.id} fallback={
                         s.id === 'name'
-                          ? <span class="bzp-name" style={{ 'padding-left': `${Number(v.werte.ebene ?? 0) * 16}px` }}>
+                          ? <span class="bzp-name" style={{ 'padding-left': `calc(${Number(v.werte.ebene ?? 0) * 16} * var(--px))` }}>
                               <Show when={t()?.gruppe} fallback={<i class="klappe-platz" />}><Klappe zu={eingeklappt().has(v.id)} onKlick={() => umschalten(v.id)} /><Ordner offen={!eingeklappt().has(v.id)} /></Show>
                               <Show when={!t()?.gruppe}><i class="bzp-farbe" style={{ background: balkenFarbe(v.werte, farben()) }} /></Show>
                               {wert(v, 'name')}
@@ -890,7 +891,7 @@ export function Balkenplan(p: Mitte) {
                 </div>
               );
             }}</For>
-            <Show when={zeilenZug()}>{(z) => <div class="bzp-zug-linie" classList={{ kopie: z().kopie }} style={{ top: `${z().ziel * H - 1}px`, width: `${breiteT()}px` }}><span>{z().kopie ? `+ ${anzahlText(z().ids.length)} kopieren` : `${anzahlText(z().ids.length)} hierher`}</span></div>}</Show>
+            <Show when={zeilenZug()}>{(z) => <div class="bzp-zug-linie" classList={{ kopie: z().kopie }} style={{ top: `${z().ziel * H() - 1}px`, width: `${breiteT()}px` }}><span>{z().kopie ? `+ ${anzahlText(z().ids.length)} kopieren` : `${anzahlText(z().ids.length)} hierher`}</span></div>}</Show>
             <Show when={schreiben()}>
               <div class="bzp-links bzp-zeile bzp-neu" onClick={() => bearbeiten('neu', 'name')}>
                 <div class="bzp-zelle" style={{ width: `${spalten()[0]!.breite}px` }} />
@@ -965,7 +966,7 @@ function UmlegenFenster(p: { posten: { id: string; dauer: number; ziel: string |
         <button class="knopf haupt" onClick={() => p.onLos(p.posten.map((x, i) => ({ dauer: x.dauer, ziel: ziele()[i] || null })))}>Dauer umlegen</button></span></>}>
       <p>{p.posten.length === 1 ? 'Die Leistung wird' : `${p.posten.length} Leistungen werden`} gelöscht – zusammen <b>{summe()} T</b> Arbeit. Soll sich die Gesamtzeit verkürzen oder wird die Dauer auf die Hauptleistung umgelegt?</p>
       <table class="einlesen-tabelle">
-        <thead><tr><th>Gelöschte Leistung</th><th style={{ width: '80px' }}>Dauer</th><th>Dauer umlegen auf</th></tr></thead>
+        <thead><tr><th>Gelöschte Leistung</th><th style={{ width: 'calc(80 * var(--px))' }}>Dauer</th><th>Dauer umlegen auf</th></tr></thead>
         <tbody><For each={p.posten}>{(x, i) => (
           <tr><td>{name(x.id)}</td><td>{x.dauer} T</td>
             <td><Auswahlliste titel={`${name(x.id)}: Dauer umlegen auf`} wert={ziele()[i()] ?? ''} optionen={optionen()} onWert={(w: string) => setZiele(ziele().map((z, k) => (k === i() ? w : z)))} /></td></tr>

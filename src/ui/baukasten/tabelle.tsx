@@ -15,10 +15,11 @@ import { Spaltenfeld } from './spaltenfeld';
 import { Haken, KopfHaken, auswahlKlick, langTippen, type Auswahl } from './auswahl';
 import { objektname } from '../unterbau/abgleich';
 import { handy } from '../unterbau/geraet';
-import { inCss } from '../unterbau/design';
+import { masz } from '../unterbau/design';
 
 const vergleich = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
-const ZEILENHOEHE = 37;
+/** Zeilenhöhe wie in stil.css (.tabelle td) – mit dem Maßstab der Oberfläche */
+const ZEILENHOEHE = () => masz(37);
 /** Diese Feldarten lassen sich in der Zelle schreiben; Ja/Nein schaltet der Doppelklick um. Alles andere öffnet die Karte. */
 const IN_ZELLE = ['text', 'zahl', 'datum', 'email', 'telefon'];
 
@@ -197,8 +198,8 @@ export function Tabelle(p: {
   ]; };
   onMount(() => { const los = () => { if (ziehen === 'fuellen' && fuellZiel() !== null) ausfuellen('unten', true, fuellZiel()!); ziehen = null; setFuellZiel(null); };
     document.addEventListener('pointerup', los); onCleanup(() => document.removeEventListener('pointerup', los)); });
-  const NUMMER = 38;   // Spalte mit der Zeilennummer
-  const nummer = () => (p.zeilenNummern ? NUMMER : 0);
+  const NUMMER = () => masz(38);   // Spalte mit der Zeilennummer
+  const nummer = () => (p.zeilenNummern ? NUMMER() : 0);
   // Sortierung: eigene, oder von außen geführt (Stellschraube sort/onSort – z. B. gemeinsam mit den Kacheln derselben Ansicht)
   const [eigen, setEigen] = createSignal<Sortierung>({ feld: m.sortierFeld ?? m.anzeigeFeld, ab: false });
   const sort = () => p.sort?.() ?? eigen();
@@ -217,14 +218,14 @@ export function Tabelle(p: {
   const sortiert = createMemo(() => (p.reihenfolgeFest ? p.zeilen : sortieren(p.zeilen, m, sort())));
   createEffect(() => p.onReihe?.(sortiert().map((z) => z.id)));
   const fenster = createMemo(() => {
-    const von = Math.max(0, Math.floor(rollen().oben / ZEILENHOEHE) - 8);
-    const bis = Math.min(sortiert().length, Math.ceil((rollen().oben + rollen().hoehe) / ZEILENHOEHE) + 8);
+    const von = Math.max(0, Math.floor(rollen().oben / ZEILENHOEHE()) - 8);
+    const bis = Math.min(sortiert().length, Math.ceil((rollen().oben + rollen().hoehe) / ZEILENHOEHE()) + 8);
     return { von, bis, teil: sortiert().slice(von, bis) };
   });
   createEffect(() => { const f = fenster(); if (p.onEnde && sortiert().length && f.bis >= sortiert().length - 20) untrack(() => p.onEnde!()); });
   const reihe = () => sortiert().map((z) => z.id);
-  const HAKEN = 34;   // Spalte für die Haken der Auswahl
-  const haken = () => (p.auswahl ? HAKEN : 0);   // feste Breite – schmaler werden nur die Spalten
+  const HAKEN = () => masz(34);   // Spalte für die Haken der Auswahl
+  const haken = () => (p.auswahl ? HAKEN() : 0);   // feste Breite – schmaler werden nur die Spalten
   const summe = createMemo(() => gezeigt().reduce((s, f) => s + (istStreifen(f) ? 18 : spalten.breite(f)), 0));
   // Voreingestellt passen die Spalten in den Platz: zu breite werden alle im selben Verhältnis schmaler – kein waagerechtes Rollen.
   // Hat der Benutzer Breiten gezogen, gelten sie genau wie in Excel; wird die Tabelle breiter als der Platz, rollt sie waagerecht.
@@ -240,14 +241,14 @@ export function Tabelle(p: {
   const waehle = (z: Zeile | undefined) => {
     if (!z) return;
     p.onWahl(z.id);
-    const oben = sortiert().indexOf(z) * ZEILENHOEHE, kopf = kopfHoehe();
+    const oben = sortiert().indexOf(z) * ZEILENHOEHE(), kopf = kopfHoehe();
     if (handy()) return;   // am Handy rollt die Seite – angetippt wird ohnehin, was zu sehen ist; nichts springt
     if (oben < kasten.scrollTop) kasten.scrollTop = oben;
-    else if (oben + ZEILENHOEHE + kopf > kasten.scrollTop + kasten.clientHeight) kasten.scrollTop = oben + ZEILENHOEHE + kopf - kasten.clientHeight;
+    else if (oben + ZEILENHOEHE() + kopf > kasten.scrollTop + kasten.clientHeight) kasten.scrollTop = oben + ZEILENHOEHE() + kopf - kasten.clientHeight;
   };
   onMount(() => {
     // am Handy rollt die ganze Seite (wie bisher): die sichtbaren Zeilen rechnen mit dem Fenster statt mit dem eigenen Kasten
-    const seite = () => { if (handy()) setRollen({ oben: Math.max(0, inCss(-kasten.getBoundingClientRect().top)), hoehe: inCss(innerHeight) }); };
+    const seite = () => { if (handy()) setRollen({ oben: Math.max(0, -kasten.getBoundingClientRect().top), hoehe: innerHeight }); };
     addEventListener('scroll', seite, { passive: true }); addEventListener('resize', seite); seite();
     onCleanup(() => { removeEventListener('scroll', seite); removeEventListener('resize', seite); });
     const b = new ResizeObserver(() => { if (!handy()) setRollen((r) => ({ ...r, hoehe: kasten.clientHeight })); setPlatz(kasten.clientWidth); });
@@ -274,7 +275,7 @@ export function Tabelle(p: {
     }
     const l = sortiert();
     const i = l.findIndex((z) => z.id === p.gewaehlt);
-    const seite = Math.max(1, Math.floor(kasten.clientHeight / ZEILENHOEHE) - 2);
+    const seite = Math.max(1, Math.floor(kasten.clientHeight / ZEILENHOEHE()) - 2);
     const schritt: Record<string, number> = { ArrowDown: i + 1, ArrowUp: i - 1, PageDown: i + seite, PageUp: i - seite, Home: 0, End: l.length - 1 };
     if (e.key in schritt) { e.preventDefault(); waehle(l[Math.max(0, Math.min(l.length - 1, schritt[e.key]!))]); }
     else if (e.key === 'Enter' && l[i] && p.onOeffnen) { e.preventDefault(); p.onOeffnen(l[i]); }
@@ -357,7 +358,7 @@ export function Tabelle(p: {
         onCut={(e) => { if (!p.excel || !bereich() || inArbeit()) return; e.preventDefault(); e.clipboardData?.setData('text/plain', kopieren()); leeren(); }}
         onPaste={(e) => { if (!p.excel || !bereich() || inArbeit()) return; e.preventDefault(); einfuegen(e.clipboardData?.getData('text/plain') ?? ''); }} onScroll={() => { if (!handy()) setRollen({ oben: kasten.scrollTop, hoehe: kasten.clientHeight }); }}>
         <table class="tabelle" classList={{ "mit-gruppen": !!p.gruppenKopf }} style={{ width: `${breite()}px` }}>
-          <colgroup><Show when={p.auswahl}><col style={{ width: `${HAKEN}px` }} /></Show><Show when={p.zeilenNummern}><col style={{ width: `${NUMMER}px` }} /></Show><For each={gezeigt()}>{(f) => <col style={{ width: `${spaltenbreite(f)}px` }} />}</For></colgroup>
+          <colgroup><Show when={p.auswahl}><col style={{ width: `${HAKEN()}px` }} /></Show><Show when={p.zeilenNummern}><col style={{ width: `${NUMMER()}px` }} /></Show><For each={gezeigt()}>{(f) => <col style={{ width: `${spaltenbreite(f)}px` }} />}</For></colgroup>
           <thead>
           <Show when={p.gruppenKopf}>
             <tr class="gruppenkopf">
@@ -388,7 +389,7 @@ export function Tabelle(p: {
           </Show>
           </thead>
           <tbody>
-            <tr aria-hidden="true" style={{ height: `${fenster().von * ZEILENHOEHE}px` }} />
+            <tr aria-hidden="true" style={{ height: `${fenster().von * ZEILENHOEHE()}px` }} />
             <For each={fenster().teil}>{(z, i) => { const lang = langTippen(p.auswahl, z.id); return (
               <tr classList={{ ...p.zeilenKlasse?.(z), gewaehlt: istGewaehlt(z.id), markiert: !!p.auswahl?.hat(z.id) }}
                 onClick={(e) => { if (lang.schlucken(e)) return; if ((!p.excel || (e.target as Element).closest('.haken-zelle')) && auswahlKlick(p.auswahl, e, z.id, reihe)) return; p.onWahl(z.id); }}
@@ -415,7 +416,7 @@ export function Tabelle(p: {
                   </td>
                 )}</For>
               </tr>); }}</For>
-            <tr aria-hidden="true" style={{ height: `${(sortiert().length - fenster().bis) * ZEILENHOEHE}px` }} />
+            <tr aria-hidden="true" style={{ height: `${(sortiert().length - fenster().bis) * ZEILENHOEHE()}px` }} />
           </tbody>
           <Show when={p.fuss ?? (p.summe ? spaltenSumme() : summenSpalten().length && sortiert().length > 1 ? summenZeile() : undefined)}>{(fuss) => <tfoot>{fuss()}</tfoot>}</Show>
         </table>

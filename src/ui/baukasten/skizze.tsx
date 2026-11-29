@@ -8,7 +8,6 @@ import { ich, neueKennung, rufOhneUhr } from '../unterbau/api';
 import { hinweis } from '../unterbau/meldungen';
 import { FeldEingabe } from './feld';
 import { UnterschriftFenster } from './unterschrift';
-import { massstab } from '../unterbau/design';
 
 const ZEICHEN: Record<Form, string> = { stift: '✏️', marker: '🖍', pfeil: '↗', rechteck: '▭', kreis: '⭕', haken: '✔️', kreuz: '✖', text: 'T', bild: '✍' };
 
@@ -98,8 +97,7 @@ export function Skizzenebene(p: { an: () => boolean; werkzeug: () => Werkzeug; s
   // Anker im Blatt finden – auch durch abgeschirmte Kästen hindurch (die Druckvorschau steht in einer Schatten-Wurzel)
   const blatt = (): ParentNode => { const k = ebene.parentElement!; const h = [...k.children].find((c) => c !== ebene && (c as HTMLElement).shadowRoot) as HTMLElement | undefined; return h?.shadowRoot ?? k; };
   const ankerEl = (anker: string): Element | null => { const [art, ...r] = anker.split(':'), wert = r.join(':').replace(/"/g, '\\"'); return blatt().querySelector(art === 'ziel' ? `[data-ziel="${wert}"]` : `[data-stelle="${wert}"]`); };
-  // in Maßen der Ebene: Bildschirm-Abstände durch ihren Maßstab (Schriftgröße · Dichte als zoom), sonst sitzen Striche daneben
-  const lage = (el: Element) => { const o = ebene.getBoundingClientRect(), r = el.getBoundingClientRect(), z = massstab(ebene); return { x: (r.left - o.left) / z, y: (r.top - o.top) / z, s: 1 / p.jePx(el) / z }; };
+  const lage = (el: Element) => { const o = ebene.getBoundingClientRect(), r = el.getBoundingClientRect(); return { x: r.left - o.left, y: r.top - o.top, s: 1 / p.jePx(el) }; };
   // gespeicherte Striche und Zeiger: neu nur, wenn sich Striche, Blatt oder Größe ändern – nie beim Zeichnen
   createEffect(() => {
     void mass(); void p.stand?.();
@@ -148,7 +146,7 @@ export function Skizzenebene(p: { an: () => boolean; werkzeug: () => Werkzeug; s
   const bewegt = (ev: PointerEvent) => {
     if (zug && ev.pointerId === zug.id) {
       const l = Math.min(zug.x, ev.clientX), o = Math.min(zug.y, ev.clientY);
-      const z = massstab(zug.rahmen); Object.assign(zug.rahmen.style, { left: `${l / z}px`, top: `${o / z}px`, width: `${Math.abs(ev.clientX - zug.x) / z}px`, height: `${Math.abs(ev.clientY - zug.y) / z}px` }); return;
+      Object.assign(zug.rahmen.style, { left: `${l}px`, top: `${o}px`, width: `${Math.abs(ev.clientX - zug.x)}px`, height: `${Math.abs(ev.clientY - zug.y)}px` }); return;
     }
     // der eigene Zeiger für die anderen (gesendet wird ohnehin nur alle 300 ms) – auch ohne zu zeichnen, dann höchstens alle 100 ms nachgesehen
     if (p.onZeigen && p.an() && (lauf || Date.now() - zuletztGezeigt > 100)) { zuletztGezeigt = Date.now(); const a = lauf ?? ankerUnter(ev.clientX, ev.clientY); if (a) { const q = punkt(ev.clientX, ev.clientY, a.el); p.onZeigen(a.anker, q[0], q[1]); } }

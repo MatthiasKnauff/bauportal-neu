@@ -93,7 +93,7 @@ export function Kopierquelle(p: { ziel: Zeile; heftzwecke?: JSX.Element }): JSX.
           <Show when={sichtbar().length} fallback={<p class="still-text">{lvId() ? 'Dieses LV hat noch keine Zeilen.' : 'In diesem Projekt gibt es kein anderes LV.'}</p>}>
             <For each={sichtbar()}>{(z) => {
               const q = () => nachId().get(z.id)?.werte ?? {};
-              return <div role="listitem" class="kq-zeile" classList={{ titel: z.titel, an: gewaehlt().has(z.id) }} style={{ 'padding-left': `${z.ebene * 14 + 4}px` }} onClick={() => umschalten(z.id)} onPointerDown={(e) => ziehen(e, z.id)}>
+              return <div role="listitem" class="kq-zeile" classList={{ titel: z.titel, an: gewaehlt().has(z.id) }} style={{ 'padding-left': `calc(${z.ebene * 14 + 4} * var(--px))` }} onClick={() => umschalten(z.id)} onPointerDown={(e) => ziehen(e, z.id)}>
                 <input type="checkbox" checked={gewaehlt().has(z.id)} aria-label={z.titel ? 'Titel mit allem darunter wählen' : 'Position wählen'} onClick={(e) => e.stopPropagation()} onChange={() => umschalten(z.id)} />
                 <Show when={z.titel} fallback={<i class="klappe-platz" />}><Klappe zu={zu().has(z.id)} onKlick={() => { const n = new Set(zu()); if (n.has(z.id)) n.delete(z.id); else n.add(z.id); setZu(n); }} /><Ordner offen={!zu().has(z.id)} /></Show>
                 <span class="kq-oz">{z.oz}</span><span class="kq-text" title={String(q().langtext ?? '')}>{String(q().kurztext ?? '')}</span>

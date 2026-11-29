@@ -94,7 +94,7 @@ export function ArbeitszeitFenster(p: { onZu: () => void }): JSX.Element {
             </div></div>
           <h3 class="az-titel">Eigene freie Tage</h3>
           <table class="tabelle schmal az-frei">
-            <colgroup><col style={{ width: '170px' }} /><col style={{ width: '170px' }} /><col /><col style={{ width: '56px' }} /><col style={{ width: '40px' }} /></colgroup>
+            <colgroup><col style={{ width: 'calc(170 * var(--px))' }} /><col style={{ width: 'calc(170 * var(--px))' }} /><col /><col style={{ width: 'calc(56 * var(--px))' }} /><col style={{ width: 'calc(40 * var(--px))' }} /></colgroup>
             <thead><tr><th>Von</th><th>Bis</th><th>Bezeichnung</th><th title="jedes Jahr wiederholen">jährl.</th><th /></tr></thead>
             <tbody>
               <For each={frei()} fallback={<tr><td colSpan={5} class="still-text">Noch keine – unten „+ freie Tage“ oder eine Vorlage wählen.</td></tr>}>{(f, i) => (

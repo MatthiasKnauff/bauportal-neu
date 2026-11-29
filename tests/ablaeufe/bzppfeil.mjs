@@ -19,7 +19,15 @@ ok(sw >= 1.7, `Verknüpfungen kräftiger (Strichbreite ${sw})`);
 // beim Ziehen einer neuen Verknüpfung bleibt das Linienende an der Maus – gemessen, wo es auf dem Bildschirm steht; auch bei
 // Schriftgröße 90 % (CSS-zoom: vorher blieb die Linie dort um ein Zehntel des Wegs zurück)
 for (const zoom of ['', '0.9']) {
-  await a.evaluate((z) => { document.documentElement.style.zoom = z; }, zoom); await a.waitForTimeout(300);
+  if (zoom) {   // Schriftgröße 90 % wie eingestellt (Verwaltung → Darstellung), dann zurück in den Plan
+    await zu(a, 'Verwaltung'); await a.getByRole('tab', { name: 'Darstellung' }).click().catch(() => a.getByText('Darstellung', { exact: true }).first().click());
+    await a.getByLabel('Schriftgröße in Prozent').fill('90'); await a.waitForTimeout(500);
+    ok(await a.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--px').trim() === '0.9px' && !document.documentElement.style.zoom), 'Schriftgröße 90 %: Maßstab --px, kein zoom');
+    await zu(a, 'Bauzeitenplan'); await a.locator('.bzp-zeile').first().waitFor(); await a.waitForTimeout(500);
+    const hoehe = await a.locator('.bzp-zeilen .bzp-zeile').first().evaluate((e) => e.getBoundingClientRect().height);
+    const streifen = await a.locator('.bzp-streifen').first().evaluate((e) => e.getBoundingClientRect().height);
+    ok(Math.abs(hoehe - 27) < 0.6 && Math.abs(streifen - hoehe) < 0.6, `Zeilen und Balkenfläche gleich hoch (${hoehe.toFixed(1)} / ${streifen.toFixed(1)} px)`);
+  }
   const punkt = a.locator('.bzp-vorgang').nth(1).locator('.bzp-punkt').first();
   await punkt.scrollIntoViewIfNeeded(); const p = await punkt.boundingBox();
   await a.mouse.move(p.x + p.width / 2, p.y + p.height / 2); await a.mouse.down();
@@ -29,5 +37,8 @@ for (const zoom of ['', '0.9']) {
   ok(!!ende && Math.abs(ende.x - zx) < 2 && Math.abs(ende.y - zy) < 2, `Linienende am Mauszeiger${zoom ? ' bei 90 %' : ''} (${ende ? `${Math.round(ende.x - zx)}/${Math.round(ende.y - zy)} px daneben` : 'keine Linie'})`);
   await a.keyboard.press('Escape'); await a.mouse.move(p.x + p.width / 2, p.y + p.height / 2); await a.mouse.up(); await a.waitForTimeout(300);
 }
+// zurück auf 100 %
+await zu(a, 'Verwaltung'); await a.getByRole('tab', { name: 'Darstellung' }).click().catch(() => a.getByText('Darstellung', { exact: true }).first().click());
+await a.getByLabel('Schriftgröße in Prozent').fill('100'); await a.waitForTimeout(300);
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

@@ -15,8 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-29-zoom-maus', zeit: '2026-11-29T22:00', app: 'bauzeitenplan', titel: 'Ziehen genau an der Maus – auch bei kleinerer Schrift',
-    text: 'Mit einer Schriftgröße unter oder über 100 % blieben die Linie beim Verknüpfen im Bauzeitenplan, Striche beim Skizzieren, gezogene Balken und Spaltenbreiten um einen Teil des Wegs hinter der Maus zurück. Jetzt sitzt alles genau am Zeiger.' },
+  { id: '2026-11-29-zoom-maus', zeit: '2026-11-29T23:00', app: 'bauzeitenplan', titel: 'Schriftgröße neu: ein Maßstab für alles – Ziehen genau an der Maus',
+    text: 'Die Schriftgröße (Darstellung) vergrößert oder verkleinert jetzt alle Maße der Oberfläche direkt, statt die Seite zu zoomen. Dadurch sitzen die Linie beim Verknüpfen im Bauzeitenplan, Striche beim Skizzieren, gezogene Balken und Spaltenbreiten bei jeder Schriftgröße genau an der Maus (vorher bei 90 % um ein Zehntel daneben). Breiten, die du selbst ziehst (Spalten, Bereiche links/rechts), bleiben, wie du sie eingestellt hast.' },
   { id: '2026-11-29-ecken', zeit: '2026-11-29T21:40', stand: 'b028b91', titel: 'Darstellung: Ecken nur für Rahmen, Auswahlknöpfe wieder rund',
     text: 'Die Einstellung „Ecken“ (runder, eckiger) gilt jetzt nur noch für Rahmen – Bereiche, Karten, Kacheln, Fenster. Knöpfe, Felder und Menüs bleiben immer gleich. Auswahlknöpfe sind wie bisher ganz rund (Pillen), die gewählte Möglichkeit fett. Der Knopf „Dicht wie bisher“ ist weg.' },
   { id: '2026-11-29-ausdruck-ohne-bearbeiten', zeit: '2026-11-29T21:30', stand: 'b028b91', titel: 'Ausdrucke: kein Bearbeiten mehr in der Vorschau',

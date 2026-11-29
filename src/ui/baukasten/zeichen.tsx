@@ -36,7 +36,7 @@ const innen = (n: Zeichenname) => inhalt.get(n) ?? (inhalt.set(n, ZEICHEN[n].map
 
 export function Zeichen(p: { name: Zeichenname; groesse?: number; class?: string; titel?: string }): JSX.Element {
   return (
-    <svg class={`zeichen ${p.class ?? ''}`} width={p.groesse ?? 18} height={p.groesse ?? 18} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    <svg class={`zeichen ${p.class ?? ''}`} width={p.groesse ?? 18} height={p.groesse ?? 18} style={{ '--g': String(p.groesse ?? 18) }} viewBox="0 0 24 24" fill="none" stroke="currentColor"
       stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden={p.titel ? undefined : 'true'} role={p.titel ? 'img' : undefined}
       aria-label={p.titel} innerHTML={innen(p.name)} />
   );

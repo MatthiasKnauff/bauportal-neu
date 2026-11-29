@@ -46,26 +46,21 @@ export function designBeobachten() {
 export function schriftUndStil(w: Record<string, unknown>, ziel: HTMLElement = document.documentElement) {
   const s = SCHRIFTWAHL.find(([k]) => k && k === w.schrift);
   if (s) ziel.style.setProperty('--schrift', s[2]);
-  ziel.style.zoom = String(schriftmass(w.schriftmass) / 100);
+  ziel.style.setProperty('--px', `${schriftmass(w.schriftmass) / 100}px`);   // Maßstab aller Maße (stil.css: calc(N * var(--px))), kein zoom
+  if (ziel === document.documentElement) setMass(schriftmass(w.schriftmass) / 100);
   for (const x of STIL) { const v = String(w[x.feld] ?? ''); if (v) ziel.dataset[x.feld] = v; else delete ziel.dataset[x.feld]; }
 }
 
-/** Maßstab der Oberfläche: Schriftgröße · Dichte wirkt als CSS-zoom am <html>. Bildschirm-Koordinaten (clientX/Y,
- *  getBoundingClientRect, innerWidth) sind damit gezoomt, CSS-Maße und SVG-Einheiten im Inhalt nicht – wer aus der Maus eine
- *  Lage, Breite oder Linie macht, rechnet mit inCss() bzw. lokal() um (sonst bleibt z. B. bei 90 % die Linie um ein Zehntel zurück). */
-export const massstab = (el?: Element): number => (el as { currentCSSZoom?: number } | undefined)?.currentCSSZoom ?? (Number(document.documentElement.style.zoom) || 1);   // el: Zoom genau dort (auch verschachtelt)
-export const inCss = (px: number): number => px / massstab();
-/** Punkt des Bildschirms in CSS-Maßen ab der linken oberen Ecke von el. */
-export const lokal = (clientX: number, clientY: number, el: Element): { x: number; y: number } => {
-  const r = el.getBoundingClientRect(), z = massstab(el);
-  return { x: (clientX - r.left) / z, y: (clientY - r.top) / z };
-};
+/** Maßstab der Oberfläche für Maße, die im Code stehen und zu CSS-Maßen passen müssen (Zeilenhöhen, Symbolgrößen): masz(30) = 30 × Maßstab. */
+const [mass, setMass] = createSignal(1);
+export { mass };
+export const masz = (px: number): number => px * mass();
+
 /** Schwebendes Element (position: fixed) an eine Stelle des Bildschirms legen, ganz im Bild (gemessen): rechts oder unten
- *  zu lang → hineingerückt. Bildschirm-Koordinaten rein, CSS-Maße hinaus (Maßstab der Oberfläche). */
-export function fixLage(el: HTMLElement, clientX: number, clientY: number): void {
-  const z = massstab(el);
-  el.style.left = `${clientX / z}px`; el.style.top = `${clientY / z}px`;
+ *  zu lang → hineingerückt. Sonst wird die Seite breiter, und das Handy zoomt sie heraus. */
+export function fixLage(el: HTMLElement, x: number, y: number): void {
+  el.style.left = `${x}px`; el.style.top = `${y}px`;
   const r = el.getBoundingClientRect();
-  if (r.right > innerWidth - 8) el.style.left = `${Math.max(8, innerWidth - 8 - r.width) / z}px`;
-  if (r.bottom > innerHeight - 8) el.style.top = `${Math.max(8, innerHeight - 8 - r.height) / z}px`;
+  if (r.right > innerWidth - 8) el.style.left = `${Math.max(8, innerWidth - 8 - r.width)}px`;
+  if (r.bottom > innerHeight - 8) el.style.top = `${Math.max(8, innerHeight - 8 - r.height)}px`;
 }

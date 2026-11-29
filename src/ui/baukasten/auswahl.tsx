@@ -7,7 +7,6 @@ import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import { HOECHSTENS, zeigeMenue, type Menuepunkt } from './kontextmenue';
 import { handy } from '../unterbau/geraet';
 import { Zeichen } from './zeichen';
-import { inCss } from '../unterbau/design';
 
 export interface Auswahl {
   ids: () => Set<string>;
@@ -107,7 +106,7 @@ function ziehen(e: PointerEvent, leiste: HTMLElement) {
   const bewegt = (m: PointerEvent) => {
     // im Bild bleiben: höchstens bis an den Rand des Fensters
     const dx = Math.max(-r0.left, Math.min(innerWidth - r0.right, m.clientX - start.x)), dy = Math.max(-r0.top, Math.min(innerHeight - r0.bottom, m.clientY - start.y));
-    setVerschub({ x: v0.x + inCss(dx), y: v0.y + inCss(dy) });   // Mausweg in CSS-Maßen
+    setVerschub({ x: v0.x + dx, y: v0.y + dy });
   };
   const fertig = () => { removeEventListener('pointermove', bewegt); removeEventListener('pointerup', fertig); };
   addEventListener('pointermove', bewegt); addEventListener('pointerup', fertig);

@@ -51,7 +51,7 @@ export function Baum(p: {
     <div class="baum" role="tree" aria-label={p.titel} tabindex="0" onKeyDown={taste}>
       <For each={sichtbar()}>{(x) => (
         <div role="treeitem" aria-selected={p.gewaehlt === x.k.id} aria-expanded={eltern(x.k) ? !zu().has(x.k.id) : undefined}
-          class="baum-zeile" classList={{ gewaehlt: p.gewaehlt === x.k.id }} style={{ 'padding-left': `${6 + x.tiefe * 16}px` }} onClick={() => p.onWahl(x.k.id)}>
+          class="baum-zeile" classList={{ gewaehlt: p.gewaehlt === x.k.id }} style={{ 'padding-left': `calc(${6 + x.tiefe * 16} * var(--px))` }} onClick={() => p.onWahl(x.k.id)}>
           <Show when={eltern(x.k)} fallback={<i class="klappe-platz" />}>
             <Klappe still zu={zu().has(x.k.id)} onKlick={() => klappe(x.k.id)} />
           </Show>
