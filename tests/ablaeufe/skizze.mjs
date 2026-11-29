@@ -99,5 +99,11 @@ ok(((await (await zeig()).json()).zeiger ?? []).length === 1, 'Bernd sieht den Z
 // aufräumen: die Striche dieses Ablaufs weg
 await d.getByRole('button', { name: 'Alle meine Striche löschen' }).click(); await a.waitForTimeout(600);
 ok((await striche()).length === vorher, 'aufgeräumt');
+// „In den Plan übernehmen“: nur PDFs; ohne eingerichtete Ablage oder Projektordner eine klare Meldung statt Ablegen
+const pid = s.werte.projekt;
+const k1 = await a.request.post(B + '/api/ablage/kommentiert', { data: { projekt: pid, pfad: 'Pläne/Grundriss.pdf', inhalt: Buffer.from('kein pdf').toString('base64') } });
+ok(k1.status() === 400, 'Übernehmen: nur ein PDF');
+const k2 = await a.request.post(B + '/api/ablage/kommentiert', { data: { projekt: pid, pfad: 'Pläne/Grundriss.pdf', inhalt: Buffer.from('%PDF-1.4 x').toString('base64') } });
+ok(k2.status() === 409 && /Ablage|Ordner|Testserver/.test((await k2.json()).fehler ?? ''), 'Übernehmen ohne Ablage: ' + (await k2.json().catch(() => ({}))).fehler);
 ok(fehler.length === 0, 'keine Fehler auf der Seite: ' + fehler.join(' | '));
 await br.close();

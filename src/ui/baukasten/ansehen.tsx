@@ -5,7 +5,8 @@ import { Show, createEffect, createResource, createSignal, onCleanup, onMount } 
 import { PdfAnsicht } from './pdfansicht';
 import { Zeichen } from './zeichen';
 import { Dialog } from './dialog';
-import { darf } from '../unterbau/api';
+import { darf, ruf, zustand } from '../unterbau/api';
+import { base64 } from './bilder';
 import { hinweis } from '../unterbau/meldungen';
 import { strichLesen as strichLesenZeile, strichPfad } from '../../kern/skizze';
 import { Skizzenwerkzeug, WERKZEUG_AB_WERK, gemeinsam, pdfMitSkizze, strichSpeichern, striche, zeichnenAn, zeigerAlsStriche, type Zeiger } from './skizze';
@@ -64,6 +65,20 @@ export function Ansehen() {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([neu as BlobPart], { type: 'application/pdf' })); a.download = j.name.replace(/\.pdf$/i, ' (mit Skizze).pdf'); a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   };
+  // „In den Plan übernehmen“ (E3): das PDF mit den Kommentaren neben den Plan im Projektordner – nur für Dateien dort
+  const planPfad = () => { const z = skizze()?.ziel ?? ''; return z.startsWith('datei:') && !z.startsWith('datei:dokument/') ? z.slice(6) : ''; };
+  const test = () => zustand()?.umgebung === 'test';
+  const [laeuft, setLaeuft] = createSignal(false);
+  const uebernehmen = async () => {
+    const s = skizze(), b = pdf(); if (!s || !b) return;
+    setLaeuft(true);
+    try {
+      const neu = await pdfMitSkizze(new Uint8Array(await b.arrayBuffer()), aufDatei());
+      const r = await ruf<{ pfad: string }>('/api/ablage/kommentiert', { projekt: s.projekt, pfad: planPfad(), inhalt: await base64(new Blob([neu as BlobPart])) });
+      hinweis(`Neben den Plan gelegt: ${r.pfad}`);
+    } catch (err) { hinweis((err as Error).message, { art: 'fehler' }); }
+    finally { setLaeuft(false); }
+  };
   return (
     <Show when={reihe() && jetzt()}>{(_) => (
       <div class="ansehen" role="dialog" aria-modal="true" aria-label={`Ansehen: ${jetzt()!.name}`}
@@ -83,7 +98,9 @@ export function Ansehen() {
           <Show when={jetzt()!.typ === 'bild'} fallback={<Show when={pdf()} fallback={<p class="still-text">PDF wird geladen …</p>}>{(b) => <PdfAnsicht inhalt={b()} titel={jetzt()!.name} ebene={skizze() ? ebene : undefined} flaeche={skizze() ? flaeche : undefined} />}</Show>}>
             <img src={jetzt()!.url} alt={jetzt()!.name} />
           </Show>
-          <Show when={skizzieren() && skizze()}>{(s) => <div class="ansehen-skizze"><Skizzenwerkzeug ziel={s().ziel} wert={werkzeug()} onWert={setWerkzeug} /></div>}</Show>
+          <Show when={skizzieren() && skizze()}>{(s) => <div class="ansehen-skizze"><Skizzenwerkzeug ziel={s().ziel} wert={werkzeug()} onWert={setWerkzeug} />
+            <Show when={planPfad()}><button class="knopf" disabled={laeuft() || !aufDatei().length || test()} title={test() ? 'Der Testserver darf den Dateiserver nur lesen – übernehmen geht auf dem Produktivserver' : 'Ein PDF mit den Kommentaren neben den Plan legen (kein neuer Planindex)'}
+              onClick={() => void uebernehmen()}>{laeuft() ? 'Wird übernommen …' : 'In den Plan übernehmen'}</button></Show></div>}</Show>
         </div>
         <Show when={frage()}>
           <Dialog titel="Mit Skizze?" ueberAnsehen onAbbrechen={() => setFrage(false)} knoepfe={<>

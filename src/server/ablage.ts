@@ -281,6 +281,23 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; umgebung: string
     } catch (err) { return melde(reply, err); }
   });
 
+  // Skizze „in den Plan übernehmen“ (E3, entschieden 29.11.2026): das PDF mit den Kommentaren neben den Plan –
+  // „<Plan> kommentiert am TT.MM.JJJJ.pdf“, kein neuer Planindex; der Plan selbst bleibt, wie er ist
+  app.post('/api/ablage/kommentiert', { preHandler: e.nurAngemeldet, bodyLimit: 80 * 1024 * 1024 }, async (req, reply) => {
+    const b = (req.body ?? {}) as { projekt?: string; pfad?: string; inhalt?: string };
+    const daten = Buffer.from(String(b.inhalt ?? ''), 'base64'), pfad = sauber(String(b.pfad ?? ''));
+    if (daten.subarray(0, 5).toString() !== '%PDF-' || !/\.pdf$/i.test(pfad)) return reply.code(400).send({ fehler: 'Übernehmen geht nur mit einem PDF' });
+    try {
+      const ordner = await projektordner(req.benutzer!, b.projekt);
+      const hindernis = await ablageHindernis(db, e.umgebung, ordner);
+      if (hindernis) return reply.code(409).send({ fehler: hindernis });
+      const teile = pfad.split('/'), datei = teile.pop()!;
+      const tag = new Date().toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric' });
+      const wo = await ablegen(db, { umgebung: e.umgebung, projekt: String(b.projekt), projektordner: ordner, unterordner: teile.join('/'), name: `${datei.replace(/\.pdf$/i, '')} kommentiert am ${tag}.pdf`, daten });
+      return { pfad: wo.pfad };
+    } catch (err) { return melde(reply, err); }
+  });
+
   app.get('/api/ablage/datei', { preHandler: e.nurAngemeldet }, async (req, reply) => {
     const q = req.query as { projekt?: string; pfad?: string; laden?: string };
     try {

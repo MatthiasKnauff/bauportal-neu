@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-29-papier-zeiger', zeit: '2026-11-29T06:00', titel: 'Druck: A4/A3 hoch/quer · Zeiger der anderen beim Skizzieren',
+  { id: '2026-11-29-plan-uebernehmen', zeit: '2026-11-29T07:00', app: 'dateien', titel: 'Skizze in den Plan übernehmen',
+    text: 'Beim Skizzieren auf einem Plan unter „Pläne und Dateien“: „In den Plan übernehmen“ legt ein PDF mit den Kommentaren neben den Plan – „<Plan> kommentiert am TT.MM.JJJJ.pdf“, ohne neuen Planindex. Der Plan selbst bleibt unverändert. Auf dem Testserver gesperrt (er darf den Dateiserver nur lesen).' },
+  { id: '2026-11-29-papier-zeiger', zeit: '2026-11-29T06:00', stand: '66ded13', titel: 'Druck: A4/A3 hoch/quer · Zeiger der anderen beim Skizzieren',
     text: 'In der Druckvorschau unter Bearbeiten → Einstellungen der Seite wie bisher das Papier: A4 oder A3, hoch oder quer. Der Preisspiegel kommt ab 7 Bieter:innen von selbst auf A3 quer (abschaltbar am Preisspiegel). Wer gleichzeitig auf demselben Ausdruck oder PDF skizziert, sieht die Zeiger der anderen mit Namen.' },
   { id: '2026-11-29-pdf-ansicht', zeit: '2026-11-29T05:00', stand: '081053c', app: 'bautagebuch', titel: 'Eine PDF-Ansicht: Ansehen · Bearbeiten · Skizzieren',
     text: 'In jeder Druckvorschau oben rechts: „Bearbeiten“ – ein Klick auf einen Eintrag im Ausdruck (z. B. eine LV-Position oder einen Mangel) öffnet seine Karte, was du änderst, steht sofort im Ausdruck; Überschriften, Kopf und Fuß stellen wie bisher den Ausdruck ein. „Skizzieren“ – wie bisher Stift, Marker, Pfeil, Rechteck, Kreis, Haken, Kreuz und Text in Rot, Blau oder Schwarz; die Skizze liegt als eigene Ebene darauf, bleibt, wenn sich der Ausdruck ändert, und wer die Seite offen hat, sieht sie sofort. Beim PDF fragt das Bauportal „mit Skizze?“. Auch PDFs im Projektordner (Pläne, fremde PDFs) lassen sich beim Ansehen mit ✏️ skizzieren.' },
