@@ -46,7 +46,7 @@ ok(await feld.inputValue() === 'Wird verworfen' && /1 Foto dabei/.test(await mg.
 await feld.press('Escape');
 ok(await feld.inputValue() === '', 'Esc verwirft ebenso');
 // Kopf bearbeiten: Enter übernimmt und schließt
-await a.getByRole('button', { name: 'Wetter bearbeiten' }).click();
+await a.getByRole('button', { name: 'Kopfdaten bearbeiten' }).click();
 const tf = a.getByLabel(/Temperatur/).first(); await tf.fill('17'); await tf.press('Enter'); await a.waitForTimeout(500);
 ok(await a.getByLabel(/Temperatur/).count() === 0, 'Enter schließt die Felder im Kopf');
 ok(/17 °C/.test(await a.locator('.bt-wetter').innerText()), 'und der Wert ist übernommen');

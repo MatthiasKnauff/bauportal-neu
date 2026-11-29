@@ -436,9 +436,10 @@ function Kopf(p: { bericht: Zeile; werkzeuge: Werkzeuge }) {
             <Show when={baustelle()}><span class="bt-adresse" title="Baustelle"><Zeichen name="standort" groesse={15} />{baustelle()}</span></Show>
           </p>
         </div>
-        <Show when={schreiben()}><KopfStift gruppe="Bericht" name="Kopfdaten bearbeiten" titel="Kopfdaten bearbeiten: Nummer, Datum, Uhrzeit, Bauleitung" /></Show>
+        {/* ein Stift für den ganzen Kopf (29.11.2026: vorher je einer für Kopfdaten und Wetter – derselbe Zweck) */}
+        <Show when={schreiben()}><KopfStift gruppe="Kopf" name="Kopfdaten bearbeiten" titel="Kopfdaten bearbeiten: Nummer, Datum, Uhrzeit, Bauleitung, Wetter" /></Show>
       </div>
-      <Show when={bearbeiten() && bearbeitenBei() === 'Bericht'}><KopfFelder bericht={p.bericht} gruppe="Bericht" /></Show>
+      <Show when={bearbeiten() && bearbeitenBei() === 'Kopf'}><KopfFelder bericht={p.bericht} gruppen={['Bericht', 'Wetter']} /></Show>
       <div class="bt-kopf-zeile bt-wetter">
         <div class="bt-wetter-inhalt">
         <span><Zeichen name="wetter" groesse={16} /> {wetter().join(' · ') || 'kein Wetter eingetragen'}</span>
@@ -450,9 +451,7 @@ function Kopf(p: { bericht: Zeile; werkzeuge: Werkzeuge }) {
           )}</For>
         </span>
         </div>
-        <Show when={schreiben()}><KopfStift gruppe="Wetter" name="Wetter bearbeiten" titel="Wetter bearbeiten" /></Show>
       </div>
-      <Show when={bearbeiten() && bearbeitenBei() === 'Wetter'}><KopfFelder bericht={p.bericht} gruppe="Wetter" /></Show>
       <Show when={darf('bericht_eintrag', 'schreiben')}><span class="bt-werkzeuge"><Diktieren bericht={p.bericht} steuer={(f) => (p.werkzeuge.diktat = f)} /><Schritte bericht={p.bericht} steuer={(f, w) => { p.werkzeuge.schritte = f; p.werkzeuge.schritteWaehlen = w; }} /></span></Show>
     </section>
     <div class="bt-stand">
@@ -475,9 +474,9 @@ function KopfStift(p: { gruppe: string; name: string; titel: string }) {
     onClick={() => { if (an()) setBearbeiten(false); else { setBearbeitenBei(p.gruppe); setBearbeiten(true); } }}>{an() ? '✓' : <Zeichen name="bearbeiten" groesse={18} />}</button>;
 }
 /** Die Felder einer Gruppe des Tagesberichts direkt im Bericht – dieselbe Detailkarte, nur diese Gruppe. */
-function KopfFelder(p: { bericht: Zeile; gruppe: string }) {
+function KopfFelder(p: { bericht: Zeile; gruppen: string[] }) {
   return <div class="bt-kopf-felder" onKeyDown={(e) => { const t = e.target as HTMLElement; if ((e.key === 'Enter' && t.tagName === 'INPUT') || e.key === 'Escape') { e.preventDefault(); t.blur(); setBearbeiten(false); } }}>
-    <Detailkarte modell={modell('tagesbericht')} zeile={p.bericht} ohneKopf ohneRahmen nurGruppen={[p.gruppe]} verborgen={['projekt']} /></div>;
+    <Detailkarte modell={modell('tagesbericht')} zeile={p.bericht} ohneKopf ohneRahmen nurGruppen={p.gruppen} verborgen={['projekt']} /></div>;
 }
 const KURZ: Record<string, string> = { aufgeraeumt: 'aufgeräumt', masskontrolle: 'Maßkontrolle', fotodoku: 'Fotos', firmen_angesprochen: 'Firmen angesprochen' };
 const kurz = (f: Feld) => KURZ[f.name] ?? f.titel;

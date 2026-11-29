@@ -84,12 +84,12 @@ ok(await a.locator('.bt-rechts .karte').getByLabel('Text').count() >= 1, 'Eintra
 await a.locator('.bt-rechts .karte').getByLabel('Text').first().focus(); await a.keyboard.press('Escape');   // angeheftet: kein Kreuz, Esc schließt
 // Bericht bearbeiten
 await k.getByRole('button', { name: 'Kopfdaten bearbeiten' }).click();
-ok(await k.locator('.bt-kopf-felder').getByLabel('Uhrzeit').count() === 1 && await k.locator('.bt-kopf-felder').getByLabel('Wetter').count() === 0, 'Stift: Kopfdaten direkt im Bericht (nur die Gruppe Bericht)');
+ok(await k.locator('.bt-kopf-felder').getByLabel('Uhrzeit').count() === 1 && await k.locator('.bt-kopf-felder').getByLabel('Temperatur in °C').count() === 1, 'ein Stift: Kopfdaten und Wetter direkt im Bericht');
+ok(await k.locator('.bt-stift').count() === 1, 'nur ein Stift im Kopf');
 ok(await a.locator('.bt-rechts').getByRole('button', { name: /schließen|Schließen/ }).count() === 0, 'rechts kein ×');
 await k.getByRole('button', { name: 'Übernehmen' }).click(); await a.waitForTimeout(200);
 ok(await k.locator('.bt-kopf-felder').count() === 0, '✓ übernimmt und schließt');
-await k.getByRole('button', { name: 'Wetter bearbeiten' }).click();
-ok(await k.locator('.bt-kopf-felder').getByLabel('Temperatur in °C').count() === 1, 'Stift am Wetter: Wetterfelder im Bericht');
+await k.getByRole('button', { name: 'Kopfdaten bearbeiten' }).click();
 await k.locator('.bt-kopf-felder').getByLabel('Temperatur in °C').fill('12'); await a.keyboard.press('Enter'); await a.waitForTimeout(300);
 ok(await k.locator('.bt-kopf-felder').count() === 0 && /12 °C/.test(await k.locator('.bt-wetter').innerText()), 'Enter übernimmt: 12 °C im Kopf');
 await a.screenshot({ path: '/tmp/pruef/bt-seite.png' });

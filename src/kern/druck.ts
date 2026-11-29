@@ -229,18 +229,7 @@ const WOCHENTAGE = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', '
  * durch Felder des Büros bzw. Projekts, {datum:wochentag} durch den Wochentag. {a|b}: der erste Platzhalter mit Wert.
  * [ … ] fällt weg, wenn ein Platzhalter darin leer ist (z. B. „[ (bis {frist})]“). werte: ab Werk die des gedruckten Objekts.
  */
-// Direkt bearbeiten in der Vorschau (29.11.2026): Werte aus den Daten tragen eine Marke (Objekt, Kennung, Feld) – am Ende von
-// druckInhalt wird daraus <span class="feldwert" data-feld="…">; das PDF bekommt sie nie. Zeichen aus dem privaten Bereich von Unicode,
-// damit das Maskieren (sicher) sie nicht berührt.
-const M_AUF = '\uE000', M_MITTE = '\uE001', M_ZU = '\uE002';
-const BEARBEITBAR = new Set(['text', 'langtext', 'zahl', 'datum', 'telefon', 'email']);
-export interface Marke { objekt: string; id: string }
-const markiert = (marke: Marke | undefined, f: Feld | undefined, inhalt: string) =>
-  marke && f && BEARBEITBAR.has(f.art) && !f.verborgen ? `${M_AUF}${marke.objekt}:${marke.id}:${f.name}${M_MITTE}${inhalt}${M_ZU}` : inhalt;
-const markenAufloesen = (html: string) => html.replace(/\uE000([^\uE001]*)\uE001([^\uE002]*)\uE002/g, (_g, ziel: string, inhalt: string) => `<span class="feldwert" data-feld="${ziel}">${inhalt}</span>`);
-
-/** marke: Werte des Eintrags als direkt bearbeitbar kennzeichnen (nur in der Vorschau, nur eigene Felder). */
-export function einsetzen(vorlage: string, m: ObjektModell, d: Druckdaten, werte: Werte = d.werte, marke?: Marke): string {
+export function einsetzen(vorlage: string, m: ObjektModell, d: Druckdaten, werte: Werte = d.werte): string {
   const eins = (k: string): string => {
     const [name, form] = k.split(':') as [string, string | undefined];
     if (name === 'buero') return String(d.buero.name ?? '');
@@ -256,7 +245,7 @@ export function einsetzen(vorlage: string, m: ObjektModell, d: Druckdaten, werte
     if (form === 'wochentag') { const t = String(ww[feldname] ?? ''); return /^\d{4}-\d{2}-\d{2}/.test(t) ? WOCHENTAGE[new Date(`${t.slice(0, 10)}T12:00:00Z`).getUTCDay()]! : ''; }
     const v = ww[feldname];
     const t = v == null || v === '' ? '' : feldtext(f, v, d.verweis);   // leer bleibt leer (nicht der Titel der leeren Auswahl, z. B. „keine Angabe“)
-    return t && !ebene && !form ? markiert(marke, f, t) : t;
+    return t;
   };
   const wert = (k: string) => k.split('|').map(eins).find((x) => x !== '') ?? '';
   return vorlage.replace(/\[([^\[\]]*\{[^\[\]]*)\]/g, (_g, innen: string) => ([...innen.matchAll(/\{([a-z0-9_.:|]+)\}/g)].every((x) => wert(x[1]!) !== '') ? innen : ''))
@@ -395,9 +384,7 @@ export const CSS = (schrift: number) => `
  * damit man es wieder einschalten kann; leere Textblöcke stehen als Platzhalter da.
  */
 /** werte: Werte aus den Daten direkt bearbeitbar kennzeichnen (Vorschau, Art „Bearbeiten“). */
-export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Einstellungen, bearbeiten = false, werte = false): string {
-  const haupt: Marke | undefined = werte && d.id ? { objekt: m.name, id: d.id } : undefined;
-  const marke = (objekt: string, id: string): Marke | undefined => (werte ? { objekt, id } : undefined);
+export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Einstellungen, bearbeiten = false): string {
   const aus = (stelle: string) => e[`${stelle}.aus`] === 'ja';
   const huelle = (stelle: string, klasse: string, innen: string, tag = 'div') =>
     aus(stelle) && !bearbeiten ? '' : `<${tag} class="${klasse}${aus(stelle) ? ' aus' : ''}" data-stelle="${stelle}">${innen}</${tag}>`;
@@ -413,8 +400,8 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
       // eigenen Innenabstände auf – Kopf- und Wertezeile wurden verschieden breit und die senkrechten Linien standen versetzt
       const breite = (c: RasterZelle, z: RasterZeile) => `flex: 0 0 ${(((c.breite ?? 1) / z.zellen.reduce((n, x) => n + (x.breite ?? 1), 0)) * 100).toFixed(4)}%`;
       const zelle = (c: RasterZelle, mitTitel: boolean, z: RasterZeile, klasse = '') => {
-        const unter = (c.unter ?? []).map((t) => einsetzen(t, m, d, d.werte, haupt)).filter(Boolean).join(' · ');
-        return `<div class="zelle${klasse}${c.gross ? ' gross' : ''}${c.grau ? ' grau' : ''}${c.mitte ? ' mitte' : ''}" style="${breite(c, z)}">${mitTitel ? `<small>${sicher(c.titel)}</small>` : ''}<span>${sicher(einsetzen(c.text, m, d, d.werte, haupt)) || '&nbsp;'}</span>${unter ? `<em>${sicher(unter)}</em>` : ''}</div>`;
+        const unter = (c.unter ?? []).map((t) => einsetzen(t, m, d)).filter(Boolean).join(' · ');
+        return `<div class="zelle${klasse}${c.gross ? ' gross' : ''}${c.grau ? ' grau' : ''}${c.mitte ? ' mitte' : ''}" style="${breite(c, z)}">${mitTitel ? `<small>${sicher(c.titel)}</small>` : ''}<span>${sicher(einsetzen(c.text, m, d)) || '&nbsp;'}</span>${unter ? `<em>${sicher(unter)}</em>` : ''}</div>`;
       };
       return huelle(b.id, 'raster', b.zeilen.map((z) => z.kopf === 'zeile'
         ? `<div class="rasterzeile kopfzeile">${z.zellen.map((c) => `<div class="zelle" style="${breite(c, z)}">${sicher(c.titel)}</div>`).join('')}</div><div class="rasterzeile">${z.zellen.map((c) => zelle(c, false, z)).join('')}</div>`
@@ -429,7 +416,7 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
       if (!zeilen.length && !bearbeiten && !b.immer && e[`${b.id}.leer`] !== 'ja') return '';
       const eintrag = (z: Werte, id: string) => {
         const q = b.quellen.find((x) => Object.entries(x.wenn).every(([n, w]) => z[n] === w))!;
-        const vorne = q.vorne ? einsetzen(q.vorne, k, d, z) : '', text = sicher(einsetzen(q.text, k, d, z, marke(k.name, id)));
+        const vorne = q.vorne ? einsetzen(q.vorne, k, d, z) : '', text = sicher(einsetzen(q.text, k, d, z));
         const fertig = b.erledigt && z[b.erledigt];
         return `<p data-ziel="${k.name}:${id}">${vorne ? `<b>${sicher(vorne)}</b> ` : ''}${fertig ? `<s>${text}</s> (erledigt)` : text}</p>`;
       };
@@ -450,7 +437,7 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
       const mitWert = (n: string) => bearbeiten || linie(n) || feld(n).art === 'ja_nein' || (d.werte[n] !== '' && d.werte[n] != null && feldtext(feld(n), d.werte[n], d.verweis) !== '');
       const kopf = b.titel ? `<h2>${sicher(e[`${b.id}.titel`] || b.titel)}</h2>` : '';
       if (kopf && !b.felder.some(mitWert)) return '';   // Überschrift ohne Angaben darunter steht nicht im Ausdruck
-      return huelle(b.id, `felder${b.einspaltig ? ' einspaltig' : ''}`, kopf + b.felder.filter(mitWert).map((n) => huelle(`${b.id}.${n}`, 'zeile', `<dt>${sicher(e[`${b.id}.${n}.titel`] || feld(n).titel)}</dt><dd>${linie(n) ? '<span class="linie"></span>' : markiert(haupt, feld(n), sicher(feld(n).art === 'ja_nein' ? (d.werte[n] ? 'Ja' : 'Nein') : feldtext(feld(n), d.werte[n], d.verweis)) || (haupt && BEARBEITBAR.has(feld(n).art) ? '&nbsp;' : '–'))}</dd>`)).join(''), 'dl');
+      return huelle(b.id, `felder${b.einspaltig ? ' einspaltig' : ''}`, kopf + b.felder.filter(mitWert).map((n) => huelle(`${b.id}.${n}`, 'zeile', `<dt>${sicher(e[`${b.id}.${n}.titel`] || feld(n).titel)}</dt><dd>${linie(n) ? '<span class="linie"></span>' : sicher(feld(n).art === 'ja_nein' ? (d.werte[n] ? 'Ja' : 'Nein') : feldtext(feld(n), d.werte[n], d.verweis)) || '–'}</dd>`)).join(''), 'dl');
     }
     if (b.art === 'unterschriften') {
       return huelle(b.id, 'unterschriften', b.parteien.map((t) => `<div><span class="linie"></span><small>Ort, Datum · ${sicher(einsetzen(t, m, d))}</small></div>`).join(''));
@@ -467,12 +454,12 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
       // schmale Spalten: alles außer langen Texten und Verweisen
       const schmal = (f: Feld) => (f.art === 'langtext' || f.art === 'text' || f.art === 'verweis' ? '' : ' schmal');
       const kopf = spalten.map((f) => `<th class="${aus(`${b.id}.${f.name}`) ? 'aus' : ''}${schmal(f)}" data-stelle="${b.id}.${f.name}">${sicher(e[`${b.id}.${f.name}.titel`] || ab(f))}</th>`).join('');
-      const rumpf = zeilen.map(({ id, werte: z }) => `<tr data-ziel="${k.name}:${id}">${spalten.map((f) => `<td class="${aus(`${b.id}.${f.name}`) ? 'aus' : ''}${schmal(f)}">${f.name.includes('.') ? sicher(feldtext(f, wert(z, f), d.verweis)) : markiert(marke(k.name, id), f, sicher(f.art === 'ja_nein' ? (wert(z, f) ? '✓' : '') : feldtext(f, wert(z, f), d.verweis)))}</td>`).join('')}</tr>`).join('');
+      const rumpf = zeilen.map(({ id, werte: z }) => `<tr data-ziel="${k.name}:${id}">${spalten.map((f) => `<td class="${aus(`${b.id}.${f.name}`) ? 'aus' : ''}${schmal(f)}">${f.name.includes('.') ? sicher(feldtext(f, wert(z, f), d.verweis)) : sicher(f.art === 'ja_nein' ? (wert(z, f) ? '✓' : '') : feldtext(f, wert(z, f), d.verweis))}</td>`).join('')}</tr>`).join('');
       const frei = b.art === 'liste' && b.leerzeile && !zeilen.length ? `<tr class="frei">${spalten.map(() => '<td>&nbsp;</td>').join('')}</tr>` : '';
       const titel = e[`${b.id}.titel`] || b.titel;
       return huelle(b.id, `liste${zeilen.length ? '' : ' leer'}`, `${titel ? `<h2>${sicher(titel)}</h2>` : ''}<table><thead><tr>${kopf}</tr></thead><tbody>${rumpf || (frei ? '' : `<tr><td colspan="${spalten.length}">–</td></tr>`)}${frei}</tbody></table>`);
     }
-    if (b.art === 'lv') return huelle(b.id, 'lv', lvTabelle(b, d.kinder(b.id), e, b.bilder ? bilderJe(d.kinder(`${b.id}.bilder`), b.bilder, d) : undefined, werte ? d.modell(b.objekt) : undefined));
+    if (b.art === 'lv') return huelle(b.id, 'lv', lvTabelle(b, d.kinder(b.id), e, b.bilder ? bilderJe(d.kinder(`${b.id}.bilder`), b.bilder, d) : undefined));
     if (b.art === 'berechnet') {
       const T = d.berechnet?.(b.id) ?? [];
       if (!T.length && !bearbeiten) return '';
@@ -486,23 +473,23 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
       return huelle(b.id, `bilder${bilder.length ? '' : ' leer'}${spalten === '1' ? ' eins' : spalten === '3' ? ' drei' : ''}${b.neueSeite ? ' neueseite' : ''}`, `<h2>${sicher(e[`${b.id}.titel`] || b.titel)}</h2>${unter ? `<div class="unter bildunter">${sicher(unter)}</div>` : ''}<div class="bildraster">${
         bilder.map((z, i) => `<figure data-ziel="${b.objekt}:${z.id}"><img src="${sicher(d.bild(z.id))}" alt=""><figcaption>${b.nummern ? `<b>Foto ${i + 1}</b> ` : ''}${sicher(String(z.werte[b.beschriftung] ?? ''))}</figcaption></figure>`).join('') || '–'}</div>`);
     }
-    if (b.art === 'absatz') return huelle(b.id, 'absatz', `<p>${sicher(einsetzen(e[`${b.id}.text`] || b.text, m, d, d.werte, haupt))}</p>`);
+    if (b.art === 'absatz') return huelle(b.id, 'absatz', `<p>${sicher(einsetzen(e[`${b.id}.text`] || b.text, m, d))}</p>`);
     if (b.linien) return huelle(b.id, 'textblock linien', `<h2>${sicher(e[`${b.id}.titel`] || b.titel || feld(b.feld).titel)}</h2>${'<span class="linie"></span>'.repeat(b.linien)}`);
     const text = String(d.werte[b.feld] ?? '');
     if (!text && !bearbeiten && e[`${b.id}.leer`] !== 'ja') return '';   // leere Abschnitte fallen weg, wenn nicht anders eingestellt
-    return huelle(b.id, `textblock${text ? '' : ' leer'}`, `<h2>${sicher(e[`${b.id}.titel`] || b.titel || feld(b.feld).titel)}</h2><p>${markiert(haupt, feld(b.feld), sicher(text) || (haupt ? '&nbsp;' : '–'))}</p>`);
+    return huelle(b.id, `textblock${text ? '' : ' leer'}`, `<h2>${sicher(e[`${b.id}.titel`] || b.titel || feld(b.feld).titel)}</h2><p>${sicher(text) || '–'}</p>`);
   });
-  const html = (vorlage.layout ? layoutFelder(vorlage.layout, vorlage.rand, m, d, haupt) : '') + teile.join('');
-  return werte ? markenAufloesen(html) : html;
+  const html = (vorlage.layout ? layoutFelder(vorlage.layout, vorlage.rand, m, d) : '') + teile.join('');
+  return html;
 }
 
 /** Die Felder eines Layouts auf der Seite (mm ab dem Papierrand, die Seite beginnt am Rand des Satzspiegels) und der Abstand,
  *  ab dem der Inhalt fließt. Felder „auf allen Seiten“ stehen im PDF auf jeder Seite (position: fixed beim Drucken). */
-function layoutFelder(l: Layout, r: Rand, m: ObjektModell, d: Druckdaten, haupt?: Marke): string {
+function layoutFelder(l: Layout, r: Rand, m: ObjektModell, d: Druckdaten): string {
   const felder = l.felder.map((f) => {
     const stil = `left:${f.x - r.links}mm;top:${f.y - r.oben}mm;width:${f.w}mm;height:${f.h}mm;font-size:${f.groesse ?? 10}pt;${f.fett ? 'font-weight:700;' : ''}${f.ausrichtung && f.ausrichtung !== 'links' ? `text-align:${f.ausrichtung === 'mitte' ? 'center' : 'right'};` : ''}`;
     const innen = f.art === 'logo' ? (d.logo ? `<img src="${sicher(d.logo)}" alt="">` : '')
-      : f.art === 'linie' ? '' : (f.inhalt ?? '').split('\n').map((z) => sicher(einsetzen(z, m, d, d.werte, haupt))).filter(Boolean).join('<br>');
+      : f.art === 'linie' ? '' : (f.inhalt ?? '').split('\n').map((z) => sicher(einsetzen(z, m, d))).filter(Boolean).join('<br>');
     return `<div class="lf lf-${f.art}${f.seiten === 'alle' ? ' alle' : ''}" data-layoutfeld="${sicher(f.id)}" style="${stil}">${innen}</div>`;
   }).join('');
   const abstand = Math.max(0, (l.inhaltOben ?? r.oben) - r.oben);
@@ -522,8 +509,7 @@ function bilderJe(eintraege: { id: string; werte: Werte }[], quelle: { objekt: s
 }
 
 /** k: Modell der Positionen – dann sind Kurz- und Langtext, Menge und Einheit direkt bearbeitbar (Vorschau). */
-function lvTabelle(b: { id: string; titel: string; objekt: string }, eintraege: { id: string; werte: Werte }[], e: Einstellungen, bilder?: Map<string, string[]>, k?: ObjektModell): string {
-  const mk = (id: string, feld: string, inhalt: string) => markiert(k ? { objekt: b.objekt, id } : undefined, k?.felder.find((f) => f.name === feld), inhalt);
+function lvTabelle(b: { id: string; titel: string; objekt: string }, eintraege: { id: string; werte: Werte }[], e: Einstellungen, bilder?: Map<string, string[]>): string {
   const preise = e[`${b.id}.preise`] === 'ja', nurKurz = e[`${b.id}.kurz`] === 'ja';
   const z = nachOz(eintraege), alle = nachKennung(eintraege);
   const leer = '<span class="leer"></span>';
@@ -540,16 +526,16 @@ function lvTabelle(b: { id: string; titel: string; objekt: string }, eintraege: 
   };
   for (const { id, werte: w } of z) {
     const oz = String(w.oz ?? ''), art = String(w.art ?? 'normal'), ebene = oz.split('.').length;
-    const kurz = mk(id, 'kurztext', sicher(String(w.kurztext ?? ''))), lang = nurKurz ? '' : zumDrucken(String(w.langtext ?? '').trim());
+    const kurz = sicher(String(w.kurztext ?? '')), lang = nurKurz ? '' : zumDrucken(String(w.langtext ?? '').trim());
     if (art === 'titel') { schliessen(ebene); offen.push({ oz, text: String(w.kurztext ?? ''), ebene, summe: 0 }); zeilen.push(`<tr class="lv-titel" data-ziel="${b.objekt}:${id}"><td class="oz">${sicher(oz)}</td><td colspan="5">${kurz}</td></tr>`); continue; }
-    if (istHinweis(art)) { zeilen.push(`<tr data-ziel="${b.objekt}:${id}"><td class="oz">${sicher(oz)}</td><td colspan="5"><div class="kurz">${kurz}</div>${lang ? `<div class="lang">${mk(id, 'langtext', sicher(lang))}</div>` : ''}</td></tr>`); continue; }
+    if (istHinweis(art)) { zeilen.push(`<tr data-ziel="${b.objekt}:${id}"><td class="oz">${sicher(oz)}</td><td colspan="5"><div class="kurz">${kurz}</div>${lang ? `<div class="lang">${sicher(lang)}</div>` : ''}</td></tr>`); continue; }
     // Zuschlagsposition: Satz in % auf die GP ihrer Positionen (kern/lvarten.ts) – als Menge die Summe / 100
     const zu = istZuschlag(art), menge = zu ? mengeVon({ id: '', werte: w }, alle, (y) => zahlVon(y.werte.menge), (y) => zahlVon(y.werte.ep)) : zahlVon(w.menge);
     const ep = zahlVon(w.ep), gp = Math.round(menge * ep * 100) / 100, zaehlt = zaehltZurSumme(w), merk = merktext(w);
     if (zaehlt) { if (offen.length) offen[offen.length - 1]!.summe += gp; else gesamt += gp; }
     const umbruch = [w.neue_seite_vor === true ? 'vor' : '', w.neue_seite_nach === true ? 'nach' : ''].filter(Boolean).map((k) => `seite-${k}`).join(' ');
-    zeilen.push(`<tr${umbruch ? ` class="${umbruch}"` : ''} data-ziel="${b.objekt}:${id}"><td class="oz">${sicher(oz)}</td><td><div class="kurz">${kurz}${w.schwerpunkt === true ? ' [S]' : ''}</div>${lang ? `<div class="lang">${mk(id, 'langtext', sicher(lang))}</div>` : ''}${!nurKurz && bilder?.get(id) ? `<div class="lv-bilder">${bilder.get(id)!.join('')}</div>` : ''}${merk ? `<div class="merk">${merk}</div>` : ''}</td>`
-      + `<td class="zahl">${zu ? `auf ${zuschlagAuf(w).length} Pos.` : w.menge != null && w.menge !== '' ? mk(id, 'menge', sicher(menge.toLocaleString('de', { maximumFractionDigits: 3 }))) : ''}</td><td>${zu ? '%' : mk(id, 'einheit', sicher(String(w.einheit ?? '')))}</td>`
+    zeilen.push(`<tr${umbruch ? ` class="${umbruch}"` : ''} data-ziel="${b.objekt}:${id}"><td class="oz">${sicher(oz)}</td><td><div class="kurz">${kurz}${w.schwerpunkt === true ? ' [S]' : ''}</div>${lang ? `<div class="lang">${sicher(lang)}</div>` : ''}${!nurKurz && bilder?.get(id) ? `<div class="lv-bilder">${bilder.get(id)!.join('')}</div>` : ''}${merk ? `<div class="merk">${merk}</div>` : ''}</td>`
+      + `<td class="zahl">${zu ? `auf ${zuschlagAuf(w).length} Pos.` : w.menge != null && w.menge !== '' ? sicher(menge.toLocaleString('de', { maximumFractionDigits: 3 })) : ''}</td><td>${zu ? '%' : sicher(String(w.einheit ?? ''))}</td>`
       + `<td class="betrag">${preise ? (ep ? geld(ep) : '') : leer}</td><td class="betrag">${zaehlt ? (preise ? geld(gp) : leer) : ''}</td></tr>`);
   }
   schliessen(1);

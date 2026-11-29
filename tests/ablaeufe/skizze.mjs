@@ -63,14 +63,14 @@ const pdf = await a.request.post(B + '/api/druck/pdf', { data: tb });
 ok(pdf.ok() && (pdf.headers()['content-type'] ?? '').includes('pdf'), 'der Server macht das PDF mit Skizze');
 await a.waitForTimeout(1000);
 
-// in „Ansehen“: ein Eintrag im Ausdruck öffnet seine Detailkarte, eine Überschrift die Druckeinstellungen
+// in „Ansehen“: im Ausdruck wird nichts bearbeitet (29.11.2026) – ein Eintrag öffnet keine Karte, eine Überschrift die Druckeinstellungen
 await d.getByRole('radio', { name: 'Ansehen' }).click(); await a.waitForTimeout(300);
-await a.evaluate(() => { const w = document.querySelector('.druck-blatt-wurzel').shadowRoot; (w.querySelector('[data-ziel]:not([data-ziel="blatt"])') ?? w.querySelector('.seite .frei') ?? w.querySelector('.seite')).dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })); });
+await a.evaluate(() => { const w = document.querySelector('.druck-blatt-wurzel').shadowRoot; (w.querySelector('[data-ziel]:not([data-ziel="blatt"])') ?? w.querySelector('.seite')).dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })); });
 await a.waitForTimeout(400);
-ok(await d.locator('.druck-karte .detailkarte, .druck-karte [class*=karte]').count() > 0, 'Detailkarte des Eintrags in der Seitenleiste');
+ok(await d.locator('.detailkarte, [contenteditable]').count() === 0 && await a.evaluate(() => !document.querySelector('.druck-blatt-wurzel').shadowRoot.querySelector('[data-feld], [contenteditable]')), 'nichts zum Bearbeiten im Ausdruck');
 await a.evaluate(() => { const w = document.querySelector('.druck-blatt-wurzel').shadowRoot; w.querySelector('[data-stelle] h2, h2[data-stelle], .formtitel').dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })); });
 await a.waitForTimeout(300);
-ok(await d.locator('.druck-karte').count() === 0 && /Einstellungen gelten für alle/.test(await d.innerText()), 'Überschrift: die Druckeinstellungen');
+ok(/Einstellungen gelten für alle/.test(await d.innerText()), 'Überschrift: die Druckeinstellungen');
 
 // Papier wie bisher: A4/A3, hoch/quer – gilt für den Ausdruck, Rückgängig wie überall
 await d.getByRole('button', { name: 'Einstellungen der Seite' }).click();

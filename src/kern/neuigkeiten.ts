@@ -15,7 +15,13 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-29-bt-handy', zeit: '2026-11-29T20:50', app: 'bautagebuch', titel: 'Bautagebuch am Handy wie bisher',
+  { id: '2026-11-29-ecken', zeit: '2026-11-29T21:40', titel: 'Darstellung: Ecken nur für Rahmen, Auswahlknöpfe wieder rund',
+    text: 'Die Einstellung „Ecken“ (runder, eckiger) gilt jetzt nur noch für Rahmen – Bereiche, Karten, Kacheln, Fenster. Knöpfe, Felder und Menüs bleiben immer gleich. Auswahlknöpfe sind wie bisher ganz rund (Pillen), die gewählte Möglichkeit fett. Der Knopf „Dicht wie bisher“ ist weg.' },
+  { id: '2026-11-29-ausdruck-ohne-bearbeiten', zeit: '2026-11-29T21:30', titel: 'Ausdrucke: kein Bearbeiten mehr in der Vorschau',
+    text: 'Werte lassen sich in der Druckvorschau nicht mehr anklicken und ändern, ein Eintrag öffnet dort auch keine Karte mehr – geändert wird im Eintrag selbst. Skizzieren, Unterschreiben und (für die Büroleitung) die Druckeinstellungen bleiben.' },
+  { id: '2026-11-29-bt-ein-stift', zeit: '2026-11-29T21:30', app: 'bautagebuch', titel: 'Bautagebuch: ein Stift für den Kopf',
+    text: 'Oben im Tagesbericht gibt es nur noch einen Stift: Er öffnet Nummer, Datum, Uhrzeit, Bauleitung und Wetter zusammen.' },
+  { id: '2026-11-29-bt-handy', zeit: '2026-11-29T20:50', stand: 'c8338d1', app: 'bautagebuch', titel: 'Bautagebuch am Handy wie bisher',
     text: 'Oben links steht wieder der Bericht zum Wechseln (Nr. · Datum), daneben Standort, ein deutlicher PDF-Knopf und die Lupe. Unter dem Bericht groß „Bericht Schritt für Schritt“ mit ⚙ zum Wählen der Schritte. Die Ansichten (Mängel, Zu erledigen …) und Zurück stehen im Bautagebuch unter „⋯“.' },
   { id: '2026-11-29-handy', zeit: '2026-11-29T20:00', stand: '1df0f49', titel: 'Handy: bildschirmfüllend und aufgeräumt',
     text: 'Am Handy reicht jede App jetzt bis zur Leiste unten und über die ganze Breite – kein grauer Rand mehr. Die Menüleiste ist nur noch eine Zeile: links die Ansicht zum Auswählen („Berichte ▾“), rechts Zurück, die Lupe (das Suchfeld klappt erst beim Tippen auf) und „⋯“ mit allen weiteren Befehlen. Listen erscheinen am Handy immer als Karten, auch dort, wo es bisher nur eine Tabelle gab (z. B. Mängel, Vorgänge).' },
