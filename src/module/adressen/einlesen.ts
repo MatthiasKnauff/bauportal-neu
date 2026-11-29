@@ -1,6 +1,6 @@
-// Adressen einlesen (wie im bisherigen Bauportal): Spalten einer Tabelle den Feldern eines Kontakts zuordnen, je Zeile ein
-// Kontakt; schon vorhandene (gleicher Name oder gleiche E-Mail) werden erkannt – ergänzen, überspringen oder doppelt anlegen.
-// Reine Rechnung, im Browser und in den Tests gleich.
+// Adressen einlesen (wie im bisherigen Bauportal) mit dem Baustein „Tabelle einlesen“: was dafür eigen ist – an welchen
+// Spaltennamen die Felder eines Kontakts erkannt werden, der Name aus der Ansprechperson, schon vorhandene (gleicher Name oder
+// gleiche E-Mail). Reine Rechnung, im Browser und in den Tests gleich.
 import type { Werte } from '../../kern/modell';
 
 /** Felder, in die eine Spalte gehen kann – mit Spaltennamen, an denen sie erkannt werden (klein geschrieben). */
@@ -31,25 +31,15 @@ export function zuordnungVorschlagen(kopf: string[]): string[] {
   });
 }
 
-export type Aktion = 'neu' | 'ergaenzen' | 'ueberspringen' | 'doppelt';
-export interface Vorschlag { werte: Werte; vorhanden?: string; aktion: Aktion }
-
 const gleich = (a: unknown, b: unknown) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase() && String(a ?? '').trim() !== '';
 
-/** Aus den Zeilen Kontakte – und ob es sie schon gibt (gleicher Name oder gleiche E-Mail): dann „ergänzen“ vorgeschlagen. */
-export function kontakteAus(zeilen: string[][], zuordnung: string[], vorhanden: { id: string; werte: Werte }[]): Vorschlag[] {
-  return zeilen.map((z): Vorschlag => {
-    const werte: Werte = {};
-    zuordnung.forEach((f, i) => { const v = (z[i] ?? '').trim(); if (f && v) werte[f] = werte[f] ? `${String(werte[f])} ${v}` : v; });
-    if (!werte.name && werte.ansprechpartner) werte.name = werte.ansprechpartner;
-    if (werte.anrede) { const a = String(werte.anrede); if (/^herr/i.test(a)) werte.anrede = 'Herr'; else if (/^frau/i.test(a)) werte.anrede = 'Frau'; else delete werte.anrede; }
-    const da = vorhanden.find((k) => gleich(k.werte.name, werte.name) || (werte.email && gleich(k.werte.email, werte.email)));
-    const alle: Werte = { art: 'firma', ...werte };
-    return { werte: alle, vorhanden: da?.id, aktion: da ? 'ergaenzen' : 'neu' };
-  }).filter((v) => v.werte.name);
+/** Je Zeile: ohne Firma der Name der Ansprechperson; ganz ohne Namen fällt die Zeile weg. */
+export function kontaktNachbereiten(w: Werte): Werte | null {
+  const werte = { ...w };
+  if (!werte.name && werte.ansprechpartner) werte.name = werte.ansprechpartner;
+  return werte.name ? werte : null;
 }
 
-/** Ergänzen heißt: nur leere Felder füllen – was im Bauportal schon steht, bleibt. */
-export function ergaenzung(alt: Werte, neu: Werte): Werte {
-  return Object.fromEntries(Object.entries(neu).filter(([k, v]) => k !== 'art' && v !== '' && v != null && (alt[k] == null || alt[k] === '')));
-}
+/** Gibt es den Kontakt schon (gleicher Name oder gleiche E-Mail)? Dann wird „ergänzen“ vorgeschlagen. */
+export const vorhandenFinden = (vorhanden: { id: string; werte: Werte }[]) => (w: Werte): string | undefined =>
+  vorhanden.find((k) => gleich(k.werte.name, w.name) || (w.email && gleich(k.werte.email, w.email)))?.id;

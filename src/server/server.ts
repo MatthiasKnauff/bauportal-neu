@@ -7,6 +7,7 @@ import { KONTO_FELDER } from '../module/verwaltung/beipackzettel';
 import { logoRouten } from './logo';
 import { meldungRouten, meldungsregelnAnmelden } from './meldung';
 import { liveRouten } from './live';
+import { skizzeRouten } from './skizze';
 import { GERAET_COOKIE, anmeldungAmHandy, brauchtHandy, handyRouten } from './handy';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import cookie from '@fastify/cookie';
@@ -247,6 +248,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   meldungRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   handyRouten(app, { db, nurAngemeldet, sitzungSetzen: async (req, reply, id) => { setzeCookie(req, reply, await anm.sitzungAnlegen(db, id)); } });
   liveRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
+  skizzeRouten(app, { nurAngemeldet });
   avaRouten(app, { db, register, nurAngemeldet });
   assistentRouten(app, { db, register, nurAngemeldet });
   druckRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });

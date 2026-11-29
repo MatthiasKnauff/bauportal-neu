@@ -7,7 +7,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import { angeheftet, druckZiel } from '../kern/skizze';
-import { alleBloecke, ohneTeile, dateiname, druckSeite, druckSeiten, listenfolge, passt, verzeichnisSpalten, type Druckdaten, type Einstellungen } from '../kern/druck';
+import { papierNachInhalt, alleBloecke, ohneTeile, dateiname, druckSeite, druckSeiten, listenfolge, passt, verzeichnisSpalten, type Druckdaten, type Einstellungen } from '../kern/druck';
 import { KENNUNG, type ObjektModell, type Werte } from '../kern/modell';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { alsBenutzer, spalte, tabelle, type Absender, type Db } from './db';
@@ -124,6 +124,7 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
   const d: Druckdaten = { werte: t.werte, buero: t.buero, logo: await logoDaten(db), projekt: t.projekt, projektwerte: t.projektwerte, verweis: (ziel, id) => t.namen.get(`${ziel}:${id}`) ?? '', kinder: (id) => t.kinder.get(id) ?? [], modell: (o) => register.modell(o)!, bild: (id) => bilder.get(id) ?? '',
     berechnet: (blockId) => { const b = alleBloecke(a).find((x) => x.id === blockId); const q = b?.art === 'berechnet' ? DRUCKQUELLEN[b.quelle] : undefined;
       return q ? q.tabellen((o, f, w) => t.geholt.get(`${o}|${f}|${w}`) ?? [], { id: objektId, werte: t.werte }) : []; } };
+  d.papier = papierNachInhalt(a, t.e, d, DRUCKQUELLEN);   // z. B. Preisspiegel ab 7 Bieter:innen A3 quer
   return { html: druckSeite(a, m, d, t.e, t.skizze), name: dateiname(a, m, d), projekt: t.projektId, projektordner: t.projektordner, ordner: t.ordner, d, e: t.e };
 }
 

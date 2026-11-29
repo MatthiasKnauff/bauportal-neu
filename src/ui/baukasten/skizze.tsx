@@ -1,10 +1,10 @@
 // Baustein „Skizze“: Skizzieren über einem Ausdruck oder einer PDF-Seite (E3/E4/E5, 27.11.2026): jeder Strich ist ein Eintrag „skizzenstrich“ –
 // Rückgängig wie überall, und wer gleichzeitig dieselbe Seite offen hat, sieht die Striche über den Abgleich.
 // Gezeichnet wird mit denselben Bausteinen wie im PDF (kern/skizze.ts).
-import { Show } from 'solid-js';
-import { EIN_TIPP, FARBEN, FORMEN, FORM_TITEL, ZWEI_PUNKTE, angeheftet, aufSeite, strichLinien, strichPfad, type Form, type Strich } from '../../kern/skizze';
+import { Show, createSignal, onCleanup } from 'solid-js';
+import { EIN_TIPP, FARBEN, FORMEN, FORM_TITEL, ZWEI_PUNKTE, angeheftet, aufSeite, strichLinien, strichPfad, type Angeheftet, type Form, type Strich } from '../../kern/skizze';
 import { ausfuehren, ausfuehrenMehrere, lebende } from '../unterbau/abgleich';
-import { ich, neueKennung } from '../unterbau/api';
+import { ich, neueKennung, rufOhneUhr } from '../unterbau/api';
 import { FeldEingabe } from './feld';
 
 const ZEICHEN: Record<Form, string> = { stift: '✏️', marker: '🖍', pfeil: '↗', rechteck: '▭', kreis: '⭕', haken: '✔️', kreuz: '✖', text: 'T' };
@@ -46,7 +46,8 @@ export function Skizzenwerkzeug(p: { ziel: string; wert: Werkzeug; onWert: (w: W
 /** Zeichnen auf einer Fläche (auch durch eine Schatten-Wurzel hindurch): der Anker ist das nächste Element mit data-ziel/data-stelle,
  *  die Maße ab seiner linken oberen Ecke in Einheiten des Ziels – beim Ausdruck mm, bei PDF-Seiten Tausendstel der Seitenbreite.
  *  jePx: wie viele Einheiten ein Bildschirmpunkt gerade ist; einheit: eine Einheit als CSS-Länge im Anker; dicke: Linie in Einheiten. */
-export function zeichnenAn(flaeche: HTMLElement, p: { an: () => boolean; werkzeug: () => Werkzeug; jePx: (anker: Element) => number; einheit: (anker: Element) => string; dicke: number; onStrich: (anker: string, s: Strich) => void }): () => void {
+export function zeichnenAn(flaeche: HTMLElement, p: { an: () => boolean; werkzeug: () => Werkzeug; jePx: (anker: Element) => number; einheit: (anker: Element) => string; dicke: number; onStrich: (anker: string, s: Strich) => void;
+  onZeigen?: (anker: string, x: number, y: number) => void }): () => void {
   let lauf: { el: Element; anker: string; punkte: [number, number][]; svg: SVGSVGElement; id: number } | null = null;
   const ankerVon = (ev: PointerEvent): { el: Element; anker: string } | null => {
     const start = ev.composedPath()[0] as Element | undefined;
@@ -81,6 +82,7 @@ export function zeichnenAn(flaeche: HTMLElement, p: { an: () => boolean; werkzeu
     zeigen();
   };
   const bewegt = (ev: PointerEvent) => {
+    if (p.onZeigen && p.an()) { const a = lauf ?? ankerVon(ev); if (a) { const q = punkt(ev, a.el); p.onZeigen(a.anker, q[0], q[1]); } }
     if (!lauf || ev.pointerId !== lauf.id) return;
     const f = p.werkzeug().form;
     if (EIN_TIPP.includes(f)) return;
@@ -135,3 +137,30 @@ export async function pdfMitSkizze(daten: Uint8Array, zeilen: { werte: Record<st
   });
   return dok.save();
 }
+
+// Gemeinsam skizzieren (E5, wie bisher): wo die anderen gerade zeigen. Solange skizziert wird, meldet das Gerät etwa
+// dreimal je Sekunde den eigenen Zeiger (nur bei Bewegung) und holt jede Sekunde die der anderen.
+export interface Zeiger { von: string; name: string; anker: string; x: number; y: number }
+const ZEIGERFARBEN = ['#e5484d', '#2f7fe0', '#1f9d55', '#e08a00', '#8e4ec6', '#0e9aa7'];
+const farbeVon = (id: string) => ZEIGERFARBEN[[...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % ZEIGERFARBEN.length]!;
+
+/** Aufrufen, wenn das Skizzieren beginnt; die Rückgabe beendet es. zeiger: die der anderen; zeigen: den eigenen melden. */
+export function gemeinsam(ziel: string): { zeiger: () => Zeiger[]; zeigen: (anker: string, x: number, y: number) => void; ende: () => void } {
+  const [zeiger, setZeiger] = createSignal<Zeiger[]>([]);
+  let offen: { anker: string; x: number; y: number } | null = null, zuletzt = 0, aus = false;
+  const senden = async (z?: { anker: string; x: number; y: number } | { anker: '' }) => {
+    try { const r = await rufOhneUhr<{ zeiger: Zeiger[] }>('/api/skizze/zeiger', { ziel, ...(z ?? {}) }); if (!aus) setZeiger(r.zeiger); }
+    catch { /* ohne Netz: keine Zeiger, die Striche kommen über den Abgleich nach */ }
+  };
+  const takt = setInterval(() => { if (offen && Date.now() - zuletzt > 300) { zuletzt = Date.now(); const z = offen; offen = null; void senden(z); } else if (Date.now() - zuletzt > 1000) { zuletzt = Date.now(); void senden(); } }, 150);
+  const ende = () => { if (aus) return; aus = true; clearInterval(takt); setZeiger([]); void senden({ anker: '' }); };
+  onCleanup(ende);
+  return { zeiger, zeigen: (anker, x, y) => { offen = { anker, x, y }; }, ende };
+}
+
+/** Die Zeiger der anderen als Striche (Ring und Name in ihrer Farbe) – gezeichnet wie die Skizze. groesse: Ring in Einheiten des Ziels. */
+export const zeigerAlsStriche = (l: Zeiger[], groesse: number): Angeheftet[] => l.flatMap((z) => {
+  const farbe = farbeVon(z.von);
+  return [{ anker: z.anker, strich: { form: 'kreis' as const, farbe, punkte: [[z.x - groesse, z.y - groesse], [z.x + groesse, z.y + groesse]] as [number, number][] } },
+    { anker: z.anker, strich: { form: 'text' as const, farbe, punkte: [[z.x + groesse * 1.4, z.y + groesse * 2.6]] as [number, number][], text: z.name } }];
+});

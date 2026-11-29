@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-29-pdf-ansicht', zeit: '2026-11-29T05:00', app: 'bautagebuch', titel: 'Eine PDF-Ansicht: Ansehen · Bearbeiten · Skizzieren',
+  { id: '2026-11-29-papier-zeiger', zeit: '2026-11-29T06:00', titel: 'Druck: A4/A3 hoch/quer · Zeiger der anderen beim Skizzieren',
+    text: 'In der Druckvorschau unter Bearbeiten → Einstellungen der Seite wie bisher das Papier: A4 oder A3, hoch oder quer. Der Preisspiegel kommt ab 7 Bieter:innen von selbst auf A3 quer (abschaltbar am Preisspiegel). Wer gleichzeitig auf demselben Ausdruck oder PDF skizziert, sieht die Zeiger der anderen mit Namen.' },
+  { id: '2026-11-29-pdf-ansicht', zeit: '2026-11-29T05:00', stand: '081053c', app: 'bautagebuch', titel: 'Eine PDF-Ansicht: Ansehen · Bearbeiten · Skizzieren',
     text: 'In jeder Druckvorschau oben rechts: „Bearbeiten“ – ein Klick auf einen Eintrag im Ausdruck (z. B. eine LV-Position oder einen Mangel) öffnet seine Karte, was du änderst, steht sofort im Ausdruck; Überschriften, Kopf und Fuß stellen wie bisher den Ausdruck ein. „Skizzieren“ – wie bisher Stift, Marker, Pfeil, Rechteck, Kreis, Haken, Kreuz und Text in Rot, Blau oder Schwarz; die Skizze liegt als eigene Ebene darauf, bleibt, wenn sich der Ausdruck ändert, und wer die Seite offen hat, sieht sie sofort. Beim PDF fragt das Bauportal „mit Skizze?“. Auch PDFs im Projektordner (Pläne, fremde PDFs) lassen sich beim Ansehen mit ✏️ skizzieren.' },
   { id: '2026-11-29-handy-anmeldung', zeit: '2026-11-29T03:00', stand: 'c70ade6', app: 'verwaltung', ansicht: 'konto', titel: 'Handy-Anmeldung (Passkey)',
     text: 'Außerhalb des Büronetzes bestätigst du die Anmeldung am PC mit dem Handy: QR-Code mit der Kamera scannen, Face ID oder Fingerabdruck – fertig. Der PC wird 30 Tage gemerkt. Einrichten einmal unter Mein Konto → „Handy einrichten“. Die Verwaltung schaltet es je Rolle (bzw. je Person) ein, das Büronetz steht in den Bürodaten; Geräte lassen sich an der Karte der Person sperren.' },

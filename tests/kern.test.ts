@@ -1332,11 +1332,15 @@ test('Adressen einlesen: Spalten zuordnen, Vorhandenes erkennen, nur Leeres erg�
   const e = await import('../src/module/adressen/einlesen');
   assert.deepEqual(e.zuordnungVorschlagen(['Firma', 'Ansprechpartner', 'Straße', 'PLZ', 'Ort', 'Tel.', 'E-Mail', 'Gewerk', 'Sonstwas']),
     ['name', 'ansprechpartner', 'strasse', 'plz', 'ort', 'telefon', 'email', 'gewerk', '']);
-  const z = e.zuordnungVorschlagen(['Firma', 'Ort', 'E-Mail', 'Anrede']);
-  const v = e.kontakteAus([['Kunz GmbH', 'Essen', 'info@kunz.de', 'herr'], ['Neu AG', 'Bochum', '', 'Divers'], ['', '', '', '']], z,
-    [{ id: 'k1', werte: { name: 'kunz gmbh', ort: '', telefon: '0201' } }]);
-  assert.deepEqual(v.map((x) => [x.werte.name, x.aktion, x.vorhanden ?? null, x.werte.anrede ?? null]), [['Kunz GmbH', 'ergaenzen', 'k1', 'Herr'], ['Neu AG', 'neu', null, null]], 'leere Zeilen fallen weg');
-  assert.deepEqual(e.ergaenzung({ name: 'kunz gmbh', ort: '', telefon: '0201' }, v[0]!.werte), { ort: 'Essen', email: 'info@kunz.de', anrede: 'Herr' }, 'Name und Telefon bleiben, Leeres wird gefüllt');
+  assert.deepEqual(e.zuordnungVorschlagen(['Firma', 'Ort', 'E-Mail', 'Anrede']), ['name', 'ort', 'email', 'anrede']);
+  // je Zeile: Name aus der Ansprechperson, ohne Namen fällt sie weg; Vorhandenes am Namen oder an der E-Mail
+  assert.deepEqual(e.kontaktNachbereiten({ ansprechpartner: 'Eva Kunz', ort: 'Essen' }), { ansprechpartner: 'Eva Kunz', name: 'Eva Kunz', ort: 'Essen' });
+  assert.equal(e.kontaktNachbereiten({ ort: 'Essen' }), null, 'leere Zeilen fallen weg');
+  const finden = e.vorhandenFinden([{ id: 'k1', werte: { name: 'kunz gmbh', ort: '', telefon: '0201' } }, { id: 'k2', werte: { name: 'Maler', email: 'info@maler.de' } }]);
+  assert.equal(finden({ name: 'Kunz GmbH' }), 'k1'); assert.equal(finden({ name: 'Anders', email: 'INFO@maler.de' }), 'k2'); assert.equal(finden({ name: 'Neu AG' }), undefined);
+  const w = await import('../src/kern/werttext');
+  assert.deepEqual(w.nurLeereFuellen({ name: 'kunz gmbh', ort: '', telefon: '0201' }, { name: 'Kunz GmbH', ort: 'Essen', email: 'info@kunz.de', art: 'firma', telefon: '' }, ['art']),
+    { ort: 'Essen', email: 'info@kunz.de' }, 'Name und Telefon bleiben, Leeres wird gefüllt, der Zusammenhang nie');
 });
 
 test('Aufmaß: Rechenweg ohne eval, je Zeile ein Ansatz mit Beschriftung; Prüfstand', async () => {
@@ -2726,4 +2730,18 @@ test('Skizze auf PDF-Seiten: Punkte der Anzeige auf die (auch gedrehte) Seite, F
   const k = strichLinien({ form: 'kreis', farbe: '#111111', punkte: [[0, 0], [10, 20]] }, 1)[0]!;
   assert.equal(k.length, 49); assert.deepEqual(k[0], [10, 10]);
   assert.equal(strichLinien({ form: 'haken', farbe: '#111111', punkte: [[5, 5]] }, 1)[0]!.length, 3);
+});
+
+test('Druckwerk: Papier A4/A3 hoch/quer – eingestellt, nach dem Inhalt (Preisspiegel ab 7 Bieter:innen) oder ab Werk', async () => {
+  const { papier, papierNachInhalt } = await import('../src/kern/druck');
+  const { DRUCKQUELLEN } = await import('../src/module/druckquellen');
+  const a = { id: 'x', titel: 'Preisspiegel', objekt: 'lv', dateiname: '', fuss: '', bloecke: [{ id: 'p', art: 'berechnet', quelle: 'ava.preisspiegel', titel: 'P' }] } as never;
+  const tab = (n: number) => [{ spalten: Array.from({ length: 4 + n }, () => ({ titel: '' })), zeilen: [] }];
+  const d = (n: number) => ({ berechnet: () => tab(n) }) as never;
+  assert.equal(papier(a, {}).titel, 'A4 hoch');
+  assert.equal(papierNachInhalt(a, {}, d(6), DRUCKQUELLEN), undefined);
+  assert.equal(papierNachInhalt(a, {}, d(7), DRUCKQUELLEN), 'a3quer');
+  assert.equal(papierNachInhalt(a, { 'p.papier.aus': 'ja' }, d(7), DRUCKQUELLEN), undefined, 'abgeschaltet');
+  assert.equal(papier(a, {}, { papier: 'a3quer' } as never).breite, 420);
+  assert.equal(papier(a, { 'seite.format': 'quer' }, { papier: 'a3quer' } as never).titel, 'A4 quer', 'eingestellt geht vor');
 });

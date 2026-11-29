@@ -67,7 +67,9 @@ export const DRUCKQUELLEN: Record<string, Druckquelle> = {
   'ava.preisspiegel': { braucht: [{ objekt: 'lv_position', feld: 'lv', wert: 'id' }, { objekt: 'angebot', feld: 'lv', wert: 'id' }, { objekt: 'angebot_preis', feld: 'projekt', wert: 'projekt' },
     { objekt: 'kontakt', feld: 'id', aus: { objekt: 'angebot', feld: 'bieter' } }],
   tabellen: (hole, lv) => { const A = hole('angebot', 'lv', lv.id), ids = new Set(A.map((a) => a.id));
-    return preisspiegelTabelle(hole('lv_position', 'lv', lv.id), A, hole('angebot_preis', 'projekt', String(lv.werte.projekt ?? '')).filter((x) => ids.has(String(x.werte.angebot))), firmaVon(hole)); } },
+    return preisspiegelTabelle(hole('lv_position', 'lv', lv.id), A, hole('angebot_preis', 'projekt', String(lv.werte.projekt ?? '')).filter((x) => ids.has(String(x.werte.angebot))), firmaVon(hole)); },
+    // wie bisher: ab 7 Bieter:innen A3 quer (vier feste Spalten, dann eine je Bieter:in)
+    papier: { titel: 'Ab 7 Bieter:innen auf A3 quer', wenn: (t) => ((t[0]?.spalten.length ?? 0) - 4 >= 7 ? 'a3quer' : undefined) } },
   'ava.massenermittlung': { braucht: [{ objekt: 'lv_position', feld: 'lv', wert: 'id' }, { objekt: 'aufmass', feld: 'lv', wert: 'id' }],
     tabellen: (hole, lv) => massenTabelle(hole('lv_position', 'lv', lv.id), hole('aufmass', 'lv', lv.id)) },
   'ava.nachtragspositionen': { braucht: [{ objekt: 'lv_position', feld: 'nachtrag', wert: 'id' }], tabellen: (hole, nt) => nachtragsTabelle(hole('lv_position', 'nachtrag', nt.id)) },

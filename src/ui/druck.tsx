@@ -3,7 +3,7 @@
 // Die Vorschau entsteht auf dem Gerät aus den Daten, die schon da sind – sofort und auch ohne Netz.
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
 import { DRUCKQUELLEN } from '../module/druckquellen';
-import { CSS, SCHRIFT, alleBloecke, dateiname, druckInhalt, ohneTeile, passt, vorlageVon, fusszeile, listenfolge, platzhalter, querformat, schriftgroesse, spaltenFeld, verweisSpalten, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
+import { CSS, FORMATE, SCHRIFT, papier, papierNachInhalt, alleBloecke, dateiname, druckInhalt, ohneTeile, passt, vorlageVon, fusszeile, listenfolge, platzhalter, schriftgroesse, spaltenFeld, verweisSpalten, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
 import type { Feld, ObjektModell, Wert } from '../kern/modell';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { ausfuehren, lebende, sicht, verweisname } from './unterbau/abgleich';
@@ -14,7 +14,7 @@ import { hinweis } from './unterbau/meldungen';
 import { mailSchreiben } from './versand';
 import { Detailkarte } from './baukasten/detailkarte';
 import { angeheftet, druckZiel, skizzenEinsetzen } from '../kern/skizze';
-import { Skizzenwerkzeug, WERKZEUG_AB_WERK, strichSpeichern, striche, zeichnenAn } from './baukasten/skizze';
+import { Skizzenwerkzeug, WERKZEUG_AB_WERK, gemeinsam, strichSpeichern, striche, zeichnenAn, zeigerAlsStriche, type Zeiger } from './baukasten/skizze';
 
 /** Was ein Verzeichnis drucken kann: z. B. die Auswahl, die gefilterte Liste, alle – je mit Einträgen in ihrer Reihenfolge. */
 /** Das Büro-Logo in der Vorschau – die Adresse ändert sich mit seinem Stand (dann lädt der Browser es neu). */
@@ -42,6 +42,7 @@ function stellschrauben(a: Ausdruck, m: ObjektModell, stelle: string): { titel: 
   if (blockId === 'seite') return { titel: 'Seite', felder: [
     ...(a.vorlagen?.length ? [{ name: 'vorlage', titel: 'Layout', art: 'auswahl' as const, alsListe: true, stelle: 'seite.vorlage', vorgabe: '',
       optionen: [{ wert: '', titel: a.vorlageTitel ?? 'Standard' }, ...a.vorlagen.map((v) => ({ wert: v.id, titel: v.titel }))] }] : []),
+    { name: 'format', titel: 'Papier', art: 'auswahl', optionen: FORMATE.map((f) => ({ wert: f.wert, titel: f.titel })), stelle: 'seite.format', vorgabe: a.format ?? 'hoch' },
     { name: 'schrift', titel: 'Schriftgröße', art: 'auswahl', optionen: Object.entries(SCHRIFT).map(([wert, s]) => ({ wert, titel: s.titel })), stelle: 'seite.schrift', vorgabe: 'normal' }] };
   const b = alleBloecke(a).find((x) => x.id === blockId)!;
   if (b.art === 'formularkopf') return { titel: 'Überschrift', felder: [{ name: 'text', titel: 'Überschrift', art: 'text', stelle: `${b.id}.text`, vorgabe: b.text }, zeigen(b.id)] };
@@ -68,8 +69,9 @@ function stellschrauben(a: Ausdruck, m: ObjektModell, stelle: string): { titel: 
     { name: 'titel', titel: 'Überschrift des Abschnitts', art: 'text', stelle: `${b.id}.titel`, vorgabe: b.titel }, zeigen(b.id),
     { name: 'preise', titel: 'Mit den geschätzten Preisen (sonst leer zum Ausfüllen)', art: 'ja_nein', stelle: `${b.id}.preise` },
     { name: 'kurz', titel: 'Nur Kurztexte (ohne Langtexte)', art: 'ja_nein', stelle: `${b.id}.kurz` }] };
-  if (b.art === 'berechnet') return { titel: b.titel, felder: [
-    { name: 'titel', titel: 'Überschrift des Abschnitts', art: 'text', stelle: `${b.id}.titel`, vorgabe: b.titel }, zeigen(b.id)] };
+  if (b.art === 'berechnet') { const q = DRUCKQUELLEN[b.quelle]?.papier; return { titel: b.titel, felder: [
+    { name: 'titel', titel: 'Überschrift des Abschnitts', art: 'text', stelle: `${b.id}.titel`, vorgabe: b.titel }, zeigen(b.id),
+    ...(q ? [{ name: 'papier', titel: q.titel, art: 'ja_nein' as const, stelle: `${b.id}.papier.aus` }] : [])] }; }
   if (b.art === 'liste' || b.art === 'verzeichnis') return { titel: b.titel, felder: [
     { name: 'titel', titel: 'Überschrift des Abschnitts', art: 'text', stelle: `${b.id}.titel`, vorgabe: b.titel }, zeigen(b.id),
     { name: 'leer', titel: 'Auch zeigen, wenn nichts eingetragen ist', art: 'ja_nein', stelle: `${b.id}.leer` }] };
@@ -118,6 +120,10 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   const [werkzeug, setWerkzeug] = createSignal(WERKZEUG_AB_WERK);
   const ziel = druckZiel(a.id, p.objekt);
   const skizze = createMemo(() => (einzeln ? angeheftet(striche(ziel)) : []));
+  // gemeinsam (E5): beim Skizzieren die Zeiger der anderen auf diesem Ausdruck
+  const [mit, setMit] = createSignal<{ zeiger: () => Zeiger[]; zeigen: (anker: string, x: number, y: number) => void } | null>(null);
+  createEffect(() => { if (modus() !== 'skizzieren') { setMit(null); return; } setMit(gemeinsam(ziel)); onCleanup(() => setMit(null)); });
+  const ebene = () => [...skizze(), ...zeigerAlsStriche(mit()?.zeiger() ?? [], 1.4)];
   const [frageSkizze, setFrageSkizze] = createSignal<((mit: boolean) => void) | null>(null);
   /** „mit Skizze?“ (E4) – nur, wenn auf dem Ausdruck skizziert wurde */
   const mitSkizzeFragen = (tun: (mit: boolean) => void) => (skizze().length ? setFrageSkizze(() => tun) : tun(false));
@@ -143,7 +149,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   let blatt!: HTMLDivElement;
   // Das Blatt passt sich der Breite an – nie ein waagerechter Rollbalken
   const [breite, setBreite] = createSignal(0);
-  const quer = () => querformat(a, e());
+  const blattMass = () => { const d = daten(); return papier(a, e(), d ? { ...d, papier: papierNachInhalt(a, mitTeilen(), d, DRUCKQUELLEN) } : undefined); };
   const vorlage = () => vorlageVon(a, e());
   onMount(() => { const b = new ResizeObserver(() => setBreite(blatt.parentElement!.clientWidth)); b.observe(blatt.parentElement!); onCleanup(() => b.disconnect()); });
   createEffect(() => {
@@ -151,14 +157,14 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
     const wurzel = blatt.shadowRoot ?? blatt.attachShadow({ mode: 'open' });
     if (!d) { wurzel.innerHTML = ''; return; }
     wurzel.innerHTML = `<style>${CSS(schriftgroesse(mitTeilen()))}
-      .bogen { zoom: ${breite() ? Math.min(1, (breite() - 28) / (quer() ? 1123 : 794)) : 1}; box-sizing: border-box; width: ${quer() ? '297mm' : '210mm'}; min-height: ${quer() ? '210mm' : '297mm'}; margin: 0 auto; padding: ${vorlage().rand.oben}mm ${vorlage().rand.rechts}mm ${vorlage().rand.unten}mm ${vorlage().rand.links}mm; background: #fff; box-shadow: 0 2px 14px rgba(0,0,0,.18); display: flex; flex-direction: column; }
+      .bogen { zoom: ${breite() ? Math.min(1, (breite() - 28) / (blattMass().breite / 25.4 * 96)) : 1}; box-sizing: border-box; width: ${blattMass().breite}mm; min-height: ${blattMass().hoehe}mm; margin: 0 auto; padding: ${vorlage().rand.oben}mm ${vorlage().rand.rechts}mm ${vorlage().rand.unten}mm ${vorlage().rand.links}mm; background: #fff; box-shadow: 0 2px 14px rgba(0,0,0,.18); display: flex; flex-direction: column; }
       .seite { flex: 1; }
       .aus { opacity: .3; text-decoration: line-through; }
       .leer { opacity: .45; }
       ${modus() === 'skizzieren' ? '.bogen { cursor: crosshair; }' : ''}
       ${modus() === 'bearbeiten' && einzeln ? '[data-ziel]:not([data-ziel="blatt"]) { cursor: pointer; } [data-ziel]:not([data-ziel="blatt"]):hover { background: #eef3fd; }' : ''}
       ${modus() === 'bearbeiten' && einstellen() ? '[data-stelle] { cursor: pointer; border-radius: 2px; } [data-stelle]:hover { outline: 1.5px dashed #2a5bd7; outline-offset: 2px; } [data-stelle].gewaehlt { outline: 2px solid #2a5bd7; outline-offset: 2px; }' : ''}
-    </style><div class="bogen">${skizzenEinsetzen(`<div class="seite${vorlage().stil ? ` ${vorlage().stil}` : ''}" data-ziel="blatt">${druckInhalt(a, m, d, mitTeilen(), modus() === 'bearbeiten' && einstellen() && !ohne().length)}</div>`, skizze())}<div class="fuss" data-stelle="seite">${fusszeile(a, m, d, mitTeilen()).replace(/[&<>]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[x]!)}&nbsp;</div></div>`;
+    </style><div class="bogen">${skizzenEinsetzen(`<div class="seite${vorlage().stil ? ` ${vorlage().stil}` : ''}" data-ziel="blatt">${druckInhalt(a, m, d, mitTeilen(), modus() === 'bearbeiten' && einstellen() && !ohne().length)}</div>`, ebene())}<div class="fuss" data-stelle="seite">${fusszeile(a, m, d, mitTeilen()).replace(/[&<>]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[x]!)}&nbsp;</div></div>`;
     if (modus() === 'bearbeiten' && !karte()) wurzel.querySelector(`[data-stelle="${stelle()}"]`)?.classList.add('gewaehlt');
   });
   // Bearbeiten (E2): ein Eintrag im Ausdruck (Position, Zeile, Foto) öffnet seine Detailkarte; Überschriften, Kopf und Fuß
@@ -176,9 +182,9 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   };
   // Skizzieren: auf dem Blatt zeichnen – ein Strich je Zug, Maße in mm des Blatts
   onMount(() => onCleanup(zeichnenAn(blatt, { an: () => modus() === 'skizzieren', werkzeug,
-    jePx: () => { const b = blatt.shadowRoot?.querySelector('.bogen'); return b ? (quer() ? 297 : 210) / b.getBoundingClientRect().width : 1; },
+    jePx: () => { const b = blatt.shadowRoot?.querySelector('.bogen'); return b ? blattMass().breite / b.getBoundingClientRect().width : 1; },
     einheit: () => '1mm', dicke: 0.6,
-    onStrich: (anker, s) => strichSpeichern(projektId(), ziel, anker, s) })));
+    onStrich: (anker, s) => strichSpeichern(projektId(), ziel, anker, s), onZeigen: (anker, x, y) => mit()?.zeigen(anker, x, y) })));
 
   const setzen = (s: string, wert: string) => {
     const alt = da()[s];

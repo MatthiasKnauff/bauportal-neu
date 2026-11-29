@@ -30,7 +30,6 @@ import { Uebernahmefenster } from './uebernahme';
 import { Aufraeumen } from './aufraeumen';
 import { TabelleEinlesen } from './baukasten/tabelleeinlesen';
 import { KatalogAusProjekten } from './katalogausprojekten';
-import { AdressenEinlesen } from './adresseneinlesen';
 import { RechnungEinlesen } from './rechnungeinlesen';
 import { DokumentAblage } from './dokumentablage';
 import { KontaktAuswahlFenster } from './kontaktauswahl';
@@ -83,7 +82,6 @@ export function App() {
       <Kontextmenue />
       <Uebernahmefenster />
       <Aufraeumen />
-      <AdressenEinlesen />
       <TabelleEinlesen />
       <KatalogAusProjekten />
       <RechnungEinlesen />

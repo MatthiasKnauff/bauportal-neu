@@ -63,7 +63,9 @@ export type Hole = (objekt: string, feld: string, wert: string) => { id: string;
  *  selbst; „fest“: ein fester Wert, z. B. die Kennung des Büros; „aus“: die Werte eines Felds der schon geholten Einträge eines
  *  anderen Objekts, z. B. die Firmen der Angebote) und wie sie daraus rechnet. */
 export interface Druckquelle { braucht: ({ objekt: string; feld: string; wert: string; fest?: never; aus?: never } | { objekt: string; feld: string; fest: string; wert?: never; aus?: never }
-  | { objekt: string; feld: string; aus: { objekt: string; feld: string }; wert?: never; fest?: never })[]; tabellen: (hole: Hole, eintrag: { id: string; werte: Werte }) => DruckTabelle[] }
+  | { objekt: string; feld: string; aus: { objekt: string; feld: string }; wert?: never; fest?: never })[]; tabellen: (hole: Hole, eintrag: { id: string; werte: Werte }) => DruckTabelle[];
+  /** Papier nach dem Inhalt (wie bisher „Ab 7 Bieter:innen auf A3 quer“) – abschaltbar je Ausdruck unter „<block>.papier.aus“ */
+  papier?: { titel: string; wenn: (t: DruckTabelle[]) => Format | undefined } }
 
 export interface Ausdruck {
   id: string;              // eindeutig, z. B. "bautagebuch.tagesbericht"
@@ -79,7 +81,7 @@ export interface Ausdruck {
    *  Platzhalter dann: {anzahl}, {filter}, {datum}, {buero}. */
   verzeichnis?: boolean;
   /** Hoch- oder Querformat ab Werk (einstellbar: Stelle „seite.format“). */
-  format?: 'hoch' | 'quer';
+  format?: Format;
   /** Weitere Vorlagen zur Wahl (Stelle „seite.vorlage“); ab Werk gilt die des Ausdrucks selbst (bloecke, fuss, stil, rand) mit dem Namen vorlageTitel. */
   vorlagen?: Vorlage[];
   vorlageTitel?: string;
@@ -109,7 +111,21 @@ export function passt(b: Druckblock, w: Werte): boolean {
 }
 
 /** Querformat? Die Einstellung des Büros geht vor, sonst gilt, was der Ausdruck ab Werk hat. */
-export const querformat = (a: Ausdruck, e: Einstellungen) => (e['seite.format'] || a.format || 'hoch') === 'quer';
+/** Papier wie im bisherigen Bauportal: A4 oder A3, hoch oder quer – ab Werk je Ausdruck, das Büro stellt es unter „Seite“ um. */
+export type Format = 'hoch' | 'quer' | 'a3' | 'a3quer';
+export const FORMATE: { wert: Format; titel: string; breite: number; hoehe: number }[] = [
+  { wert: 'hoch', titel: 'A4 hoch', breite: 210, hoehe: 297 }, { wert: 'quer', titel: 'A4 quer', breite: 297, hoehe: 210 },
+  { wert: 'a3', titel: 'A3 hoch', breite: 297, hoehe: 420 }, { wert: 'a3quer', titel: 'A3 quer', breite: 420, hoehe: 297 }];
+export const papier = (a: Ausdruck, e: Einstellungen, d?: Druckdaten) =>
+  FORMATE.find((f) => f.wert === e['seite.format']) ?? FORMATE.find((f) => f.wert === d?.papier) ?? FORMATE.find((f) => f.wert === a.format) ?? FORMATE[0]!;
+/** Papier nach dem Inhalt: der erste berechnete Block, dessen Druckquelle eins vorschlägt (und bei dem es nicht abgeschaltet ist). */
+export function papierNachInhalt(a: Ausdruck, e: Einstellungen, d: Druckdaten, quellen: Record<string, Druckquelle>): Format | undefined {
+  for (const b of vorlageVon(a, e).bloecke) {
+    const q = b.art === 'berechnet' ? quellen[b.quelle]?.papier : undefined;
+    if (q && e[`${b.id}.papier.aus`] !== 'ja') { const f = q.wenn(d.berechnet?.(b.id) ?? []); if (f) return f; }
+  }
+  return undefined;
+}
 /** Die Spalten eines Verzeichnisses: wie eingestellt (Stelle „<block>.spalten“, Feldnamen mit Komma) oder ab Werk. */
 /** Feld einer Verzeichnis-Spalte: ein eigenes Feld („telefon“) oder ein Feld des verwiesenen Eintrags („bieter.telefon“). */
 export function spaltenFeld(m: ObjektModell, name: string, modell: (o: string) => ObjektModell | undefined): Feld | undefined {
@@ -147,6 +163,7 @@ export interface Druckdaten {
   extra?: Record<string, string>;                  // weitere Platzhalter (Verzeichnis: anzahl, filter, datum)
   projektwerte?: Werte;                            // das Projekt des Objekts (Platzhalter {projekt.feld})
   berechnet?: (blockId: string) => DruckTabelle[];  // die Tabellen eines berechneten Blocks
+  papier?: Format;                                 // Papier nach dem Inhalt (Druckquelle), wenn das Büro keins fest eingestellt hat
 }
 export const SCHRIFT: Record<string, { titel: string; pt: number }> = { klein: { titel: 'klein', pt: 9 }, normal: { titel: 'normal', pt: 10.5 }, gross: { titel: 'groß', pt: 12 } };
 /** Seitenränder in mm – in der Vorschau der Rand des Blatts, im PDF der Rand der Seite. */
@@ -488,7 +505,7 @@ export function druckSeiten(a: Ausdruck, m: ObjektModell, alle: Druckdaten[], e:
   const v = vorlageVon(a, e), r = v.rand;
   const seiten = alle.map((d, i) => `@page s${i} { @bottom-left { content: "${fusszeile(a, m, d, e).replace(/[\\"]/g, '\\$&').replace(/\n/g, '\\A ')}"; font: ${schrift}; color: #444; white-space: pre; } }`).join('\n  ');
   return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"><title>${sicher(a.titel)}</title><style>
-  @page { size: A4${querformat(a, e) ? ' landscape' : ''}; margin: ${r.oben}mm ${r.rechts}mm ${r.unten}mm ${r.links}mm;
+  @page { size: ${papier(a, e, alle[0]).breite}mm ${papier(a, e, alle[0]).hoehe}mm; margin: ${r.oben}mm ${r.rechts}mm ${r.unten}mm ${r.links}mm;
     @bottom-right { content: "Seite " counter(page) " von " counter(pages); font: ${schrift}; color: #444; } }
   ${seiten}
   html, body { margin: 0; padding: 0; }

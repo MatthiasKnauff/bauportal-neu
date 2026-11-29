@@ -4,6 +4,11 @@
 import type { Feld, Wert } from './modell';
 import { datumAusText } from './datum';
 
+/** Ergänzen beim Einlesen: nur leere Felder füllen – was schon steht, bleibt. ohne: Felder, die nie überschrieben werden (der Zusammenhang). */
+export function nurLeereFuellen(alt: Record<string, unknown>, neu: Record<string, Wert>, ohne: string[] = []): Record<string, Wert> {
+  return Object.fromEntries(Object.entries(neu).filter(([k, v]) => !ohne.includes(k) && v !== '' && v != null && (alt[k] == null || alt[k] === '')));
+}
+
 const JA = /^(x|ja|j|1|✓|✔|true|wahr|yes)$/i;
 
 /** Text → Wert des Felds; '' löscht. Liefert null, wenn der Text nicht passt (z. B. „abc“ in einer Zahl). */

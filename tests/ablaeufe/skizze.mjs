@@ -70,12 +70,33 @@ await a.evaluate(() => { const w = document.querySelector('.druck-blatt div').sh
 await a.waitForTimeout(300);
 ok(await d.locator('.druck-karte').count() === 0 && /Klick in der Vorschau an/.test(await d.innerText()), 'Überschrift: die Druckeinstellungen');
 
+// Papier wie bisher: A4/A3, hoch/quer – gilt für den Ausdruck, Rückgängig wie überall
+await d.getByRole('button', { name: 'Einstellungen der Seite' }).click();
+await d.getByRole('radio', { name: 'A3 quer' }).click(); await a.waitForTimeout(400);
+const breiteMm = () => a.evaluate(() => getComputedStyle(document.querySelector('.druck-blatt div').shadowRoot.querySelector('.bogen')).width);
+ok(Math.abs(parseFloat(await breiteMm()) - 420 / 25.4 * 96) < 2, 'A3 quer: das Blatt ist 420 mm breit');
+await d.getByRole('radio', { name: 'A4 hoch' }).click(); await a.waitForTimeout(300);
+ok(Math.abs(parseFloat(await breiteMm()) - 210 / 25.4 * 96) < 2, 'zurück auf A4 hoch');
+
 // Ansehen: Klicks ändern nichts
 await d.getByRole('radio', { name: 'Ansehen' }).click();
 ok(!/Klick in der Vorschau an/.test(await d.innerText()), 'Ansehen ohne Einstellen');
 
-// aufräumen: die Striche dieses Ablaufs weg
+// gemeinsam (E5): Bernd zeigt auf denselben Ausdruck – sein Zeiger mit Namen erscheint, solange skizziert wird
 await d.getByRole('radio', { name: 'Skizzieren' }).click();
+const bernd = await (await br.newContext()).request;
+ok((await bernd.post(B + '/api/anmelden', { data: { anmeldename: 'bernd', kennwort: 'bernd-kennwort-1' } })).ok(), 'Bernd angemeldet');
+const zeig = () => bernd.post(B + '/api/skizze/zeiger', { data: { ziel: s.werte.ziel, anker: s.werte.anker, x: 20, y: 5 } });
+const zr = await (await zeig()).json();
+ok(Array.isArray(zr.zeiger), 'Zeiger-Schnittstelle antwortet');
+await a.mouse.move(x + 30, y + 30); await a.mouse.move(x + 40, y + 35);
+let gesehen = false;
+for (let i = 0; i < 10 && !gesehen; i++) { await zeig(); await a.waitForTimeout(400); gesehen = />Bernd</.test(await blatt()); }
+ok(gesehen, 'Bernds Zeiger mit Namen in der Vorschau');
+await a.mouse.move(x + 50, y + 40); await a.mouse.move(x + 60, y + 42); await a.waitForTimeout(700);
+ok(((await (await zeig()).json()).zeiger ?? []).length === 1, 'Bernd sieht den Zeiger von mk');
+
+// aufräumen: die Striche dieses Ablaufs weg
 await d.getByRole('button', { name: 'Alle meine Striche löschen' }).click(); await a.waitForTimeout(600);
 ok((await striche()).length === vorher, 'aufgeräumt');
 ok(fehler.length === 0, 'keine Fehler auf der Seite: ' + fehler.join(' | '));
