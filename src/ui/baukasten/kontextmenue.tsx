@@ -1,5 +1,6 @@
 // Baustein „Kontextmenü“: kurzes Menü an der Maus – höchstens 9 Punkte (Regel seit 27.11.2026, vorher 6), überall gleich.
 import { For, Show, createEffect, createSignal, onCleanup } from 'solid-js';
+import { fixLage } from '../unterbau/design';
 
 export const HOECHSTENS = 9;
 export interface Menuepunkt {
@@ -27,15 +28,6 @@ function oeffnen(x: number, y: number, punkte: Menuepunkt[]): void {
   setMenue({ x: Math.min(x, innerWidth - 250), y: Math.min(y, innerHeight - p.length * 38 - 16), punkte: p });
 }
 
-/** Ganz im Bild halten (gemessen, nicht geschätzt): ragt das Menü über den Rand – lange Titel, Knopf am rechten Rand –,
- *  rückt es hinein. Sonst wird die Seite breiter, und das Handy zoomt sie heraus (Kopf und Leiste stehen dann mitten im Bild). */
-function imBild(el: HTMLElement, x: number, y: number): void {
-  el.style.left = `${x}px`; el.style.top = `${y}px`;
-  const r = el.getBoundingClientRect();
-  if (r.right > innerWidth - 8) el.style.left = `${Math.max(8, innerWidth - 8 - r.width)}px`;
-  if (r.bottom > innerHeight - 8) el.style.top = `${Math.max(8, innerHeight - 8 - r.height)}px`;
-}
-
 export function Kontextmenue() {
   const zu = () => setMenue(null);
   // Esc schließt nur das Menü – nicht zugleich, was darunter auf Esc hört (z. B. die Auswahl)
@@ -47,7 +39,7 @@ export function Kontextmenue() {
   onCleanup(() => { document.removeEventListener('mousedown', draussen); document.removeEventListener('keydown', taste, true); window.removeEventListener('blur', zu); });
   return (
     <Show when={menue()}>{(m) => (
-      <div class="kontextmenue" role="menu" onContextMenu={(e) => e.preventDefault()} ref={(el) => createEffect(() => imBild(el, m().x, m().y))}>
+      <div class="kontextmenue" role="menu" onContextMenu={(e) => e.preventDefault()} ref={(el) => createEffect(() => fixLage(el, m().x, m().y))}>   {/* ganz im Bild – sonst wird die Seite breiter und das Handy zoomt heraus */}
         <For each={m().punkte}>{(p) => (
           <button role="menuitem" classList={{ gefahr: p.gefahr, an: p.an }} aria-haspopup={p.unter ? 'menu' : undefined} disabled={p.gesperrt}
             onClick={() => { if (p.unter) { oeffnen(m().x, m().y, p.unter); return; } zu(); p.tun?.(); }}>

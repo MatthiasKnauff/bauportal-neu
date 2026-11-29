@@ -44,6 +44,7 @@ import { LvArchiv } from './lvliste';
 import { darf, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { istHinweis } from '../kern/lvarten';
+import { inCss } from './unterbau/design';
 
 /** Eine Spalte des LV-Baums (die erste, „Bezeichnung“, bringt der Baustein selbst mit). */
 export interface BaumSpalte {
@@ -327,7 +328,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   const zielUnter = (ev: PointerEvent): { nach: string | null; y: number } | null => {
     const r = zeileUnter(ev); if (!r || !flaeche.contains(r)) return null;
     const b = r.getBoundingClientRect(), unten = ev.clientY > b.top + b.height / 2, l = sichtbar(), i = l.findIndex((z) => z.id === r.dataset.id);
-    return { nach: unten ? r.dataset.id! : l[i - 1]?.id ?? null, y: (unten ? b.bottom : b.top) - flaeche.getBoundingClientRect().top + flaeche.scrollTop };
+    return { nach: unten ? r.dataset.id! : l[i - 1]?.id ?? null, y: inCss((unten ? b.bottom : b.top) - flaeche.getBoundingClientRect().top) + flaeche.scrollTop };
   };
   if (p.struktur) {
     setLvZielfeld({ ziel: zielUnter, zug: (z) => setZug(z ? { ids: [], ...z } : null), ablegen: (a, nach) => einfuegenAblage(a, nach), rollen: () => flaeche });

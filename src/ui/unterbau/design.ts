@@ -49,3 +49,23 @@ export function schriftUndStil(w: Record<string, unknown>, ziel: HTMLElement = d
   ziel.style.zoom = String(schriftmass(w.schriftmass) / 100);
   for (const x of STIL) { const v = String(w[x.feld] ?? ''); if (v) ziel.dataset[x.feld] = v; else delete ziel.dataset[x.feld]; }
 }
+
+/** Maßstab der Oberfläche: Schriftgröße · Dichte wirkt als CSS-zoom am <html>. Bildschirm-Koordinaten (clientX/Y,
+ *  getBoundingClientRect, innerWidth) sind damit gezoomt, CSS-Maße und SVG-Einheiten im Inhalt nicht – wer aus der Maus eine
+ *  Lage, Breite oder Linie macht, rechnet mit inCss() bzw. lokal() um (sonst bleibt z. B. bei 90 % die Linie um ein Zehntel zurück). */
+export const massstab = (el?: Element): number => (el as { currentCSSZoom?: number } | undefined)?.currentCSSZoom ?? (Number(document.documentElement.style.zoom) || 1);   // el: Zoom genau dort (auch verschachtelt)
+export const inCss = (px: number): number => px / massstab();
+/** Punkt des Bildschirms in CSS-Maßen ab der linken oberen Ecke von el. */
+export const lokal = (clientX: number, clientY: number, el: Element): { x: number; y: number } => {
+  const r = el.getBoundingClientRect(), z = massstab(el);
+  return { x: (clientX - r.left) / z, y: (clientY - r.top) / z };
+};
+/** Schwebendes Element (position: fixed) an eine Stelle des Bildschirms legen, ganz im Bild (gemessen): rechts oder unten
+ *  zu lang → hineingerückt. Bildschirm-Koordinaten rein, CSS-Maße hinaus (Maßstab der Oberfläche). */
+export function fixLage(el: HTMLElement, clientX: number, clientY: number): void {
+  const z = massstab(el);
+  el.style.left = `${clientX / z}px`; el.style.top = `${clientY / z}px`;
+  const r = el.getBoundingClientRect();
+  if (r.right > innerWidth - 8) el.style.left = `${Math.max(8, innerWidth - 8 - r.width) / z}px`;
+  if (r.bottom > innerHeight - 8) el.style.top = `${Math.max(8, innerHeight - 8 - r.height) / z}px`;
+}

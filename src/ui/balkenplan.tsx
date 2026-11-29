@@ -38,6 +38,7 @@ import { holen, merken } from './unterbau/speicher';
 import { herunterladen } from './baukasten/herunterladen';
 import { csvAus, mspdiAus, planJsonAus } from '../module/bauzeitenplan/austausch';
 import { vorschauZeigen, type Vorschau } from './uebernahme';
+import { inCss, lokal, massstab } from './unterbau/design';
 import { SollFesthalten, SollZurueck } from './sollfenster';
 import { sollLesen, vergleichen, type SollZeile } from '../module/bauzeitenplan/soll';
 import { handy as geraetHandy } from './unterbau/geraet';
@@ -272,7 +273,7 @@ export function Balkenplan(p: Mitte) {
   const teilerZiehen = (e: PointerEvent) => {
     if (e.button !== 0) return; e.preventDefault();
     const el = e.currentTarget as HTMLElement, x0 = e.clientX, w0 = breiteT(); el.setPointerCapture(e.pointerId);
-    el.onpointermove = (m) => setTeilWunsch(Math.round(w0 + m.clientX - x0));
+    el.onpointermove = (m) => setTeilWunsch(Math.round(w0 + inCss(m.clientX - x0)));
     el.onpointerup = () => { el.onpointermove = null; el.onpointerup = null; };
   };
 
@@ -574,25 +575,25 @@ export function Balkenplan(p: Mitte) {
   // Auf freier Fläche ziehen: neue Leistung vom ersten bis zum letzten überstrichenen Tag – unter der Zeile, in der gezogen wird
   const aufziehen = (e: PointerEvent) => {
     if (e.button !== 0 || !schreiben() || (e.target as Element).closest('.bzp-balken-teil, .bzp-meilenstein, .bzp-griff, .bzp-punkt')) return;
-    const r = (e.currentTarget as SVGElement).getBoundingClientRect();
+    const p = lokal(e.clientX, e.clientY, e.currentTarget as SVGElement);
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
-    setZiehen({ id: '', art: 'neu', x0: svgX(e.clientX), dx: 0, y: Math.floor((e.clientY - r.top) / H) * H, yMaus: e.clientY - r.top, xs: e.clientX - r.left });
+    setZiehen({ id: '', art: 'neu', x0: svgX(e.clientX), dx: 0, y: Math.floor(p.y / H) * H, yMaus: p.y, xs: p.x });
     mitrollen(e.clientX);
   };
   const aufgezogen = (g: { x0: number; dx: number; y: number; xs?: number }) => {
     const a = Math.min(g.xs!, g.xs! + g.dx), b = Math.max(g.xs!, g.xs! + g.dx);
     return { t0: achse().t0 + Math.floor(a / px()), t1: achse().t0 + Math.floor(b / px()) };
   };
-  const svgY = (e: PointerEvent) => e.clientY - (flaeche.querySelector('.bzp-balken') as SVGElement).getBoundingClientRect().top;
+  const svgY = (e: PointerEvent) => lokal(e.clientX, e.clientY, flaeche.querySelector('.bzp-balken')!).y;
   // Gezogen wird in Koordinaten der Balkenfläche: rollt sie mit, wandert der Balken weiter
-  const svgX = (clientX: number) => clientX - (flaeche.querySelector('.bzp-balken') as SVGElement).getBoundingClientRect().left;
+  const svgX = (clientX: number) => lokal(clientX, 0, flaeche.querySelector('.bzp-balken')!).x;
   let mausX = 0, mausY = 0;
   // Verknüpfen wie im bisherigen Bauportal: die Linie wird bei jeder Mausbewegung direkt im Bild gesetzt – kein Zustand, nichts wird neu
   // berechnet oder gezeichnet; nur die Zielzeile darunter wird markiert. Losgelassen zählt, wo die Maus steht.
   let linkLinie!: SVGLineElement, linkZiel!: SVGRectElement;
   const linkZeigen = (clientX: number, clientY: number) => {
     const g = ziehen(); if (!g || g.art !== 'link') return;
-    const r = linkLinie.ownerSVGElement!.getBoundingClientRect(), mx = clientX - r.left, my = clientY - r.top;
+    const { x: mx, y: my } = lokal(clientX, clientY, linkLinie.ownerSVGElement!);
     linkLinie.setAttribute('x2', String(mx)); linkLinie.setAttribute('y2', String(my));
     const zeile = Math.floor(my / H), ziel = sichtbar()[zeile];
     if (ziel && ziel.id !== g.id) { linkZiel.setAttribute('y', String(zeile * H)); linkZiel.style.display = ''; } else linkZiel.style.display = 'none';
@@ -607,7 +608,7 @@ export function Balkenplan(p: Mitte) {
     mausX = start;
     const schritt = () => {
       const g = ziehen(); if (!g) return;
-      const r = flaeche.getBoundingClientRect(), links = Math.max(r.left, r.left + breiteT() - flaeche.scrollLeft), RAND = 40;
+      const r = flaeche.getBoundingClientRect(), links = Math.max(r.left, r.left + (breiteT() - flaeche.scrollLeft) * massstab()), RAND = 40;
       const d = mausX > r.right - RAND ? Math.ceil((mausX - (r.right - RAND)) / 3) : mausX < links + RAND ? -Math.ceil((links + RAND - mausX) / 3) : 0;
       if (d) { const vor = flaeche.scrollLeft; flaeche.scrollLeft += d; if (flaeche.scrollLeft !== vor) { if (g.art === 'link') linkZeigen(mausX, mausY); else setZiehen({ ...g, dx: svgX(mausX) - g.x0 }); } }
       requestAnimationFrame(schritt);
@@ -671,7 +672,7 @@ export function Balkenplan(p: Mitte) {
   const zeileDruecken = (e: PointerEvent, id: string) => {
     if (e.button !== 0 || !schreiben() || edit() || (e.target as Element).closest('input, .klappe, button')) return;
     const liste = (e.currentTarget as HTMLElement).parentElement!;
-    const stelle = (m: PointerEvent) => Math.max(0, Math.min(sichtbar().length, Math.round((m.clientY - liste.getBoundingClientRect().top) / H)));
+    const stelle = (m: PointerEvent) => Math.max(0, Math.min(sichtbar().length, Math.round(lokal(m.clientX, m.clientY, liste).y / H)));
     // derselbe Baustein wie im LV: Schwelle, mehrere gewählte, Strg kopiert, Esc bricht ab
     zeilenZiehen<number>({
       start: e,
@@ -774,7 +775,7 @@ export function Balkenplan(p: Mitte) {
       <div class="bzp-rahmen">
       <div class="bzp-flaeche" classList={{ teilen: teilen(), 'zeilen-band': zeilenArt() === 'band', 'zeilen-linie': zeilenArt() === 'linie' }} ref={flaeche} tabIndex={0} onKeyDown={taste} aria-label="Balkenplan" role="grid"
         style={{ '--bzp-t': `${breiteT()}px`, '--bzp-tx': `${-tabX()}px` }}
-        onWheel={(e) => { if (e.ctrlKey) { e.preventDefault(); zoomBei(e.clientX, e.deltaY < 0 ? 1 : -1); } else if (e.clientX - flaeche.getBoundingClientRect().left < breiteT()) tabRollen(e); }}>
+        onWheel={(e) => { if (e.ctrlKey) { e.preventDefault(); zoomBei(e.clientX, e.deltaY < 0 ? 1 : -1); } else if (lokal(e.clientX, e.clientY, flaeche).x < breiteT()) tabRollen(e); }}>
         <div class="bzp-innen" style={{ width: `${breiteT() + breiteR()}px`, height: `${KOPF + flaechenZeilen() * H}px` }}>
           <div class="bzp-kopf" style={{ width: `${breiteT() + breiteR()}px` }}>
             <div class="bzp-links bzp-kopfzellen" onContextMenu={(e) => { e.preventDefault(); setSpaltenFeld({ x: e.clientX, y: e.clientY }); }}>

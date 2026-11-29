@@ -3,6 +3,7 @@
 // die selbst rollt, würde sie sonst abgeschnitten. Reicht der Platz unter dem Knopf nicht, klappt sie nach oben auf.
 import { For, Show, createMemo, createSignal, onCleanup } from 'solid-js';
 import { Portal } from 'solid-js/web';
+import { inCss } from '../unterbau/design';
 
 export interface Option { wert: string; titel: string; anzahl?: number }   // anzahl: rechts neben dem Titel (z. B. Treffer eines Filterwerts)
 
@@ -31,7 +32,8 @@ export function Auswahlliste(p: { id?: string; optionen: Option[]; wert: string 
   const messen = () => {
     const r = wurzel.getBoundingClientRect(), unten = innerHeight - r.bottom - 8, oben = r.top - 8;
     const nachOben = unten < 220 && oben > unten;
-    setLage({ links: r.left, breite: Math.max(r.width, 220), hoehe: Math.min(360, nachOben ? oben : unten), ...(nachOben ? { unten: innerHeight - r.top + 4 } : { oben: r.bottom + 4 }) });
+    // Bildschirm-Maße → CSS-Maße (Schriftgröße · Dichte), die Liste schwebt fest über allem
+    setLage({ links: inCss(r.left), breite: Math.max(inCss(r.width), 220), hoehe: Math.min(360, inCss(nachOben ? oben : unten)), ...(nachOben ? { unten: inCss(innerHeight - r.top + 4) } : { oben: inCss(r.bottom + 4) }) });
   };
   const passt = (o: Option) => o.titel.toLowerCase().includes(suche().toLowerCase());
   const nahe = createMemo(() => (suche() ? p.optionen.filter(passt) : p.optionen));

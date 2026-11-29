@@ -6,6 +6,7 @@ import { HOECHSTENS, zeigeMenue, zeigeMenueUnter, type Menuepunkt } from './kont
 import { handy } from '../unterbau/geraet';
 import { For, Show, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
 import { Zeichen, istZeichen } from './zeichen';
+import { inCss } from '../unterbau/design';
 
 export interface Reiter { id: string; titel: string; abschnitt?: string; zeichen?: string; abgesetzt?: boolean }
 export interface Rueckgaengig { zurueck: () => boolean; vor: () => boolean; onZurueck: () => void; onVor: () => void;
@@ -149,7 +150,7 @@ function Band(p: MenueleisteP) {
       <For each={sichtbar()}>{(g) => <Gruppe titel={g.titel}><For each={g.knoepfe}>{(k) => <Bandknopf k={k} neu={NEU.test(g.titel)} />}</For></Gruppe>}</For>
       <Show when={weg() > 0}>
         <button type="button" class="band-mehr" aria-label="Weitere Befehle" title="Weitere Befehle" aria-expanded={!!mehrAuf()} aria-haspopup="true"
-          onClick={(e) => { if (mehrAuf()) { setMehrAuf(null); return; } const r = e.currentTarget.getBoundingClientRect(); setMehrAuf({ x: Math.max(8, Math.min(r.left, innerWidth - 568)), y: r.bottom + 4 }); }}>»</button>
+          onClick={(e) => { if (mehrAuf()) { setMehrAuf(null); return; } const r = e.currentTarget.getBoundingClientRect(); setMehrAuf({ x: inCss(Math.max(8, Math.min(r.left, innerWidth - 568))), y: inCss(r.bottom + 4) }); }}>»</button>
         <Show when={mehrAuf()}>{(o) => (
           <div class="band-mehr-fenster" role="group" aria-label="Weitere Befehle" style={{ left: `${o().x}px`, top: `${o().y}px` }}
             ref={(el) => { const zu = (ev: Event) => { if (!el.contains(ev.target as Node) && !(ev.target as Element).closest?.('.band-mehr')) setMehrAuf(null); }; queueMicrotask(() => document.addEventListener('pointerdown', zu)); onCleanup(() => document.removeEventListener('pointerdown', zu)); }}

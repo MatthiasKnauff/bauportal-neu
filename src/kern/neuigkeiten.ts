@@ -15,11 +15,13 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-29-ecken', zeit: '2026-11-29T21:40', titel: 'Darstellung: Ecken nur für Rahmen, Auswahlknöpfe wieder rund',
+  { id: '2026-11-29-zoom-maus', zeit: '2026-11-29T22:00', app: 'bauzeitenplan', titel: 'Ziehen genau an der Maus – auch bei kleinerer Schrift',
+    text: 'Mit einer Schriftgröße unter oder über 100 % blieben die Linie beim Verknüpfen im Bauzeitenplan, Striche beim Skizzieren, gezogene Balken und Spaltenbreiten um einen Teil des Wegs hinter der Maus zurück. Jetzt sitzt alles genau am Zeiger.' },
+  { id: '2026-11-29-ecken', zeit: '2026-11-29T21:40', stand: 'b028b91', titel: 'Darstellung: Ecken nur für Rahmen, Auswahlknöpfe wieder rund',
     text: 'Die Einstellung „Ecken“ (runder, eckiger) gilt jetzt nur noch für Rahmen – Bereiche, Karten, Kacheln, Fenster. Knöpfe, Felder und Menüs bleiben immer gleich. Auswahlknöpfe sind wie bisher ganz rund (Pillen), die gewählte Möglichkeit fett. Der Knopf „Dicht wie bisher“ ist weg.' },
-  { id: '2026-11-29-ausdruck-ohne-bearbeiten', zeit: '2026-11-29T21:30', titel: 'Ausdrucke: kein Bearbeiten mehr in der Vorschau',
+  { id: '2026-11-29-ausdruck-ohne-bearbeiten', zeit: '2026-11-29T21:30', stand: 'b028b91', titel: 'Ausdrucke: kein Bearbeiten mehr in der Vorschau',
     text: 'Werte lassen sich in der Druckvorschau nicht mehr anklicken und ändern, ein Eintrag öffnet dort auch keine Karte mehr – geändert wird im Eintrag selbst. Skizzieren, Unterschreiben und (für die Büroleitung) die Druckeinstellungen bleiben.' },
-  { id: '2026-11-29-bt-ein-stift', zeit: '2026-11-29T21:30', app: 'bautagebuch', titel: 'Bautagebuch: ein Stift für den Kopf',
+  { id: '2026-11-29-bt-ein-stift', zeit: '2026-11-29T21:30', stand: 'b028b91', app: 'bautagebuch', titel: 'Bautagebuch: ein Stift für den Kopf',
     text: 'Oben im Tagesbericht gibt es nur noch einen Stift: Er öffnet Nummer, Datum, Uhrzeit, Bauleitung und Wetter zusammen.' },
   { id: '2026-11-29-bt-handy', zeit: '2026-11-29T20:50', stand: 'c8338d1', app: 'bautagebuch', titel: 'Bautagebuch am Handy wie bisher',
     text: 'Oben links steht wieder der Bericht zum Wechseln (Nr. · Datum), daneben Standort, ein deutlicher PDF-Knopf und die Lupe. Unter dem Bericht groß „Bericht Schritt für Schritt“ mit ⚙ zum Wählen der Schritte. Die Ansichten (Mängel, Zu erledigen …) und Zurück stehen im Bautagebuch unter „⋯“.' },

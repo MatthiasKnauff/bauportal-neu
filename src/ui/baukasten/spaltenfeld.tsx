@@ -2,6 +2,7 @@
 // Gilt für jede Tabelle: die aus dem Datenmodell (Baustein Tabelle) und die des Balkenplans.
 import { For, onCleanup, onMount } from 'solid-js';
 import type { Spaltenwahl } from './spalten';
+import { fixLage } from '../unterbau/design';
 
 /** Das kleine Feld „Spalten“: Häkchen zum Zeigen, Griff ⋮⋮ zum Verschieben (oder Alt+↑/↓), „Standard“ – wie im bisherigen Bauportal. */
 export function Spaltenfeld(p: { spalten: Spaltenwahl; ort: { x: number; y: number }; onZu: () => void }) {
@@ -9,16 +10,13 @@ export function Spaltenfeld(p: { spalten: Spaltenwahl; ort: { x: number; y: numb
   const draussen = (e: PointerEvent) => { if (!feld.contains(e.target as Node)) p.onZu(); };
   const taste = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); p.onZu(); } };
   onMount(() => {
-    // im Fenster halten
-    const r = feld.getBoundingClientRect();
-    feld.style.left = `${Math.max(8, Math.min(p.ort.x, innerWidth - r.width - 8))}px`;
-    feld.style.top = `${Math.max(8, Math.min(p.ort.y, innerHeight - r.height - 8))}px`;
+    fixLage(feld, p.ort.x, p.ort.y);   // im Fenster halten
     feld.querySelector<HTMLElement>('input')?.focus();
     document.addEventListener('pointerdown', draussen, true); document.addEventListener('keydown', taste, true);
   });
   onCleanup(() => { document.removeEventListener('pointerdown', draussen, true); document.removeEventListener('keydown', taste, true); });
   return (
-    <div class="spaltenfeld" ref={feld} role="dialog" aria-label="Spalten" style={{ left: `${p.ort.x}px`, top: `${p.ort.y}px` }}>
+    <div class="spaltenfeld" ref={feld} role="dialog" aria-label="Spalten">
       <div class="spaltenfeld-kopf"><strong>Spalten</strong><button class="knopf klein still" aria-label="Spalten schließen" onClick={p.onZu}>×</button></div>
       <ul>
         <For each={p.spalten.alle()}>{(f) => (

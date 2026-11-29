@@ -4,6 +4,7 @@
 // mit „unter“ öffnet es sich stattdessen immer unter dem Element, zu dem es gehört (wie eine Auswahlliste).
 import { onCleanup, onMount, type JSX } from 'solid-js';
 import { Portal } from 'solid-js/web';
+import { inCss } from '../unterbau/design';
 
 interface Lage { x: number; y: number; b?: number; h?: number }
 
@@ -17,11 +18,12 @@ export function Schwebefenster(p: { titel: string; onZu: () => void; children: J
   };
   const speichern = () => {
     const r = feld.getBoundingClientRect();
-    try { localStorage.setItem(merk, JSON.stringify({ x: Math.round(r.left), y: Math.round(r.top), b: Math.round(r.width), h: Math.round(r.height) })); } catch { /* gesperrt */ }
+    try { localStorage.setItem(merk, JSON.stringify({ x: Math.round(r.left), y: Math.round(r.top), b: Math.round(inCss(r.width)), h: Math.round(inCss(r.height)) })); } catch { /* gesperrt */ }
   };
+  /** x, y: Stelle auf dem Bildschirm – gesetzt in CSS-Maßen (Schriftgröße · Dichte) */
   const setzen = (x: number, y: number) => {
-    feld.style.left = `${Math.max(0, Math.min(innerWidth - 120, x))}px`;
-    feld.style.top = `${Math.max(0, Math.min(innerHeight - 40, y))}px`;
+    feld.style.left = `${inCss(Math.max(0, Math.min(innerWidth - 120, x)))}px`;
+    feld.style.top = `${inCss(Math.max(0, Math.min(innerHeight - 40, y)))}px`;
   };
   const ziehen = (e: PointerEvent) => {
     if ((e.target as HTMLElement).closest('button, input')) return;
@@ -35,9 +37,9 @@ export function Schwebefenster(p: { titel: string; onZu: () => void; children: J
   const taste = (e: KeyboardEvent) => { if (e.key === 'Escape' && feld.contains(document.activeElement) && !e.defaultPrevented) { e.stopPropagation(); p.onZu(); } };
   onMount(() => {
     const l = gemerkt();
-    feld.style.width = `${Math.min(innerWidth - 20, l.b ?? p.breite ?? 460)}px`;
-    if (l.h ?? p.hoehe) feld.style.height = `${Math.min(innerHeight - 20, (l.h ?? p.hoehe)!)}px`;
-    if (p.unter) { const r = p.unter.getBoundingClientRect(); setzen(Math.min(r.left, innerWidth - feld.offsetWidth - 10), r.bottom + 4); }
+    feld.style.width = `${Math.min(inCss(innerWidth - 20), l.b ?? p.breite ?? 460)}px`;
+    if (l.h ?? p.hoehe) feld.style.height = `${Math.min(inCss(innerHeight - 20), (l.h ?? p.hoehe)!)}px`;
+    if (p.unter) { const r = p.unter.getBoundingClientRect(); setzen(Math.min(r.left, innerWidth - feld.getBoundingClientRect().width - 10), r.bottom + 4); }
     else setzen(Math.min(l.x, innerWidth - 140), l.y);
     document.addEventListener('keydown', taste, true);
     // Größe an der Ecke geändert (CSS resize): merken

@@ -6,6 +6,7 @@ import type { JSX } from 'solid-js';
 import { Show, createSignal, onCleanup, onMount } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { handy } from '../unterbau/geraet';
+import { inCss } from '../unterbau/design';
 
 export function Dialog(p: { titel: string; children: JSX.Element; knoepfe: JSX.Element; onAbbrechen?: () => void; geaendert?: () => boolean; breit?: boolean; gross?: boolean;
   /** Stellschraube: feste Breite in px (höchstens der Bildschirm), z. B. „Arbeitszeit & Feiertage“ wie bisher 860 */
@@ -23,7 +24,7 @@ export function Dialog(p: { titel: string; children: JSX.Element; knoepfe: JSX.E
     const bewegt = (x: PointerEvent) => {
       const dx = Math.min(innerWidth - 80 - r0.left, Math.max(80 - r0.right, x.clientX - start.x));
       const dy = Math.min(innerHeight - 40 - r0.top, Math.max(-r0.top, x.clientY - start.y));
-      setVersatz({ x: v0.x + dx, y: v0.y + dy });
+      setVersatz({ x: v0.x + inCss(dx), y: v0.y + inCss(dy) });   // Mausweg in CSS-Maßen
     };
     const fertig = () => { removeEventListener('pointermove', bewegt); removeEventListener('pointerup', fertig); };
     addEventListener('pointermove', bewegt); addEventListener('pointerup', fertig);

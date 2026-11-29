@@ -16,14 +16,18 @@ await a.locator('.bzp-zeile').first().waitFor(); await a.waitForTimeout(500);
 await a.locator('.bzp-zeilen .bzp-zeile:not(.bzp-neu)').nth(2).locator('.bzp-zelle').nth(1).click(); await a.waitForTimeout(400);
 const sw = await a.locator('.bzp-pfeil path').first().evaluate((e) => parseFloat(getComputedStyle(e).strokeWidth)).catch(() => 0);
 ok(sw >= 1.7, `Verknüpfungen kräftiger (Strichbreite ${sw})`);
-// beim Ziehen einer neuen Verknüpfung bleibt das Linienende an der Maus
-const punkt = a.locator('.bzp-vorgang').nth(1).locator('.bzp-punkt').first();
-await punkt.scrollIntoViewIfNeeded(); const p = await punkt.boundingBox();
-await a.mouse.move(p.x + p.width / 2, p.y + p.height / 2); await a.mouse.down();
-const zx = p.x + 160, zy = p.y + 120;
-await a.mouse.move(zx, zy, { steps: 6 }); await a.waitForTimeout(100);
-const ende = await a.locator('line.bzp-zieh').evaluate((l) => { const r = l.ownerSVGElement.getBoundingClientRect(); return { x: r.left + l.x2.baseVal.value, y: r.top + l.y2.baseVal.value }; }).catch(() => null);
-ok(!!ende && Math.abs(ende.x - zx) < 3 && Math.abs(ende.y - zy) < 3, `Linienende am Mauszeiger (${ende ? `${Math.round(ende.x - zx)}/${Math.round(ende.y - zy)} px daneben` : 'keine Linie'})`);
-await a.keyboard.press('Escape'); await a.mouse.move(p.x + p.width / 2, p.y + p.height / 2); await a.mouse.up();
+// beim Ziehen einer neuen Verknüpfung bleibt das Linienende an der Maus – gemessen, wo es auf dem Bildschirm steht; auch bei
+// Schriftgröße 90 % (CSS-zoom: vorher blieb die Linie dort um ein Zehntel des Wegs zurück)
+for (const zoom of ['', '0.9']) {
+  await a.evaluate((z) => { document.documentElement.style.zoom = z; }, zoom); await a.waitForTimeout(300);
+  const punkt = a.locator('.bzp-vorgang').nth(1).locator('.bzp-punkt').first();
+  await punkt.scrollIntoViewIfNeeded(); const p = await punkt.boundingBox();
+  await a.mouse.move(p.x + p.width / 2, p.y + p.height / 2); await a.mouse.down();
+  const zx = p.x + 260, zy = p.y + 120;
+  await a.mouse.move(zx, zy, { steps: 6 }); await a.waitForTimeout(100);
+  const ende = await a.locator('line.bzp-zieh').evaluate((l) => { const m = l.getScreenCTM(); return { x: m.a * l.x2.baseVal.value + m.e, y: m.d * l.y2.baseVal.value + m.f }; }).catch(() => null);
+  ok(!!ende && Math.abs(ende.x - zx) < 2 && Math.abs(ende.y - zy) < 2, `Linienende am Mauszeiger${zoom ? ' bei 90 %' : ''} (${ende ? `${Math.round(ende.x - zx)}/${Math.round(ende.y - zy)} px daneben` : 'keine Linie'})`);
+  await a.keyboard.press('Escape'); await a.mouse.move(p.x + p.width / 2, p.y + p.height / 2); await a.mouse.up(); await a.waitForTimeout(300);
+}
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

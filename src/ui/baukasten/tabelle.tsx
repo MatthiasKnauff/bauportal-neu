@@ -15,6 +15,7 @@ import { Spaltenfeld } from './spaltenfeld';
 import { Haken, KopfHaken, auswahlKlick, langTippen, type Auswahl } from './auswahl';
 import { objektname } from '../unterbau/abgleich';
 import { handy } from '../unterbau/geraet';
+import { inCss } from '../unterbau/design';
 
 const vergleich = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
 const ZEILENHOEHE = 37;
@@ -246,7 +247,7 @@ export function Tabelle(p: {
   };
   onMount(() => {
     // am Handy rollt die ganze Seite (wie bisher): die sichtbaren Zeilen rechnen mit dem Fenster statt mit dem eigenen Kasten
-    const seite = () => { if (handy()) setRollen({ oben: Math.max(0, -kasten.getBoundingClientRect().top), hoehe: innerHeight }); };
+    const seite = () => { if (handy()) setRollen({ oben: Math.max(0, inCss(-kasten.getBoundingClientRect().top)), hoehe: inCss(innerHeight) }); };
     addEventListener('scroll', seite, { passive: true }); addEventListener('resize', seite); seite();
     onCleanup(() => { removeEventListener('scroll', seite); removeEventListener('resize', seite); });
     const b = new ResizeObserver(() => { if (!handy()) setRollen((r) => ({ ...r, hoehe: kasten.clientHeight })); setPlatz(kasten.clientWidth); });

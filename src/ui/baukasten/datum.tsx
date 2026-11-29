@@ -6,6 +6,7 @@ import { Portal } from 'solid-js/web';
 import { DATUM_VORSCHLAEGE, datumAusText, datumPlus, datumText, isoVon, type DatumVorschlag } from '../../kern/datum';
 import type { Werte } from '../../kern/modell';
 import { Zeichen } from './zeichen';
+import { inCss } from '../unterbau/design';
 
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 
@@ -32,7 +33,7 @@ export function Datumsfeld(p: {
     if (p.gesperrt) return;
     const r = knopf.getBoundingClientRect();
     setMonat((/^\d{4}-\d{2}/.test(p.wert) ? p.wert : heute()).slice(0, 7));
-    setOffen({ x: Math.max(8, Math.min(r.right - 236, innerWidth - 244)), y: r.bottom + 290 > innerHeight ? Math.max(8, r.top - 290) : r.bottom + 4 });
+    setOffen({ x: inCss(Math.max(8, Math.min(r.right - 236, innerWidth - 244))), y: inCss(r.bottom + 290 > innerHeight ? Math.max(8, r.top - 290) : r.bottom + 4) });   // in CSS-Maßen
   };
   const nimm = (iso: string) => { setOffen(null); melden(iso); feld.focus(); };
   const blaettern = (d: number) => { const [j, m] = monat().split('-').map(Number) as [number, number]; setMonat(isoVon(new Date(j, m - 1 + d, 1)).slice(0, 7)); };
