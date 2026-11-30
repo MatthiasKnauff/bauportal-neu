@@ -35,11 +35,11 @@
    "id": "planregeln",
    "titel": "Regeln des Planungsassistenten",
    "beschreibung": "11 Gebäudetypen, 17 Bauweisen, Gebäudearten, Maßnahmen und Bereiche: was der Assistent vorschlägt.",
-   "version": 1,
+   "version": 2,
    "stand": "2026-11",
    "quelle": "Leistungskatalog des bisherigen Bauportals (Planungsassistent der Gantt-App, Stand 25.11.2026); Richtwerte, im Plan änderbar",
-   "datei": "planregeln/planregeln-1.json",
-   "sha256": "ffc7b63518ef86efc9ea66e06ef748d3cd4c732acfe519cc4c8c5d587b987207"
+   "datei": "planregeln/planregeln-2.json",
+   "sha256": "eba85f848e097bb0eaaed0dea1bc8cc66cac51e68d53343e074c1e8960c6b229"
   },
   {
    "id": "gebaeudekennwerte",
