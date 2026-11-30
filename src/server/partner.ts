@@ -2,7 +2,8 @@
 // ohne Anmeldung (/partner/<Schlüssel>), mit Ablaufdatum und jederzeit zurückziehbar. Streng getrennt vom übrigen Programm: kein
 // Cookie, keine Sitzung, nur Lesen – der Link zeigt genau das, was seine Freigabe nennt. Gelesen wird als System; ob jemand die
 // Freigabe anlegen durfte, entschied die Datenbank beim Anlegen (Rechte am Objekt „freigabe“).
-// Stufe 1: Bauzeitenplan (mitlaufend oder fester Stand, Fortschritt, Meilensteine, nur ein Gewerk) – als Seite und als PDF.
+// Bauzeitenplan (mitlaufend oder fester Stand, Fortschritt, Meilensteine, nur ein Gewerk) – als Seite und als PDF; Pläne, Dokumente
+// und Fotos: ausgewählte Dateien aus dem Projektordner zum Ansehen und Herunterladen (Stufe 2).
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
@@ -10,9 +11,10 @@ import type { Werte } from '../kern/modell';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { STANDARD, planDruck, type Plandaten } from '../module/bauzeitenplan/druck';
 import { planAus } from '../module/bauzeitenplan/plan';
-import { freigabeOptionen, planFuerPartner, type Planquelle } from '../module/projekte/freigabe';
+import { freigabeDateien, freigabeOptionen, planFuerPartner, type Planquelle } from '../module/projekte/freigabe';
 import { SYSTEM, tabelle, type Db } from './db';
 import { pdfAus, werteAus } from './druck';
+import { Dienstfehler, originalLesen, vorschauAusAblage } from './ablage';
 import { logoDaten } from './logo';
 import { ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
 
@@ -20,7 +22,7 @@ const SCHLUESSEL = /^[A-Za-z0-9_-]{24,64}$/;
 const sicher = (t: string) => t.replace(/[&<>"']/g, (z) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[z]!);
 const datum = (iso: string) => (iso ? iso.slice(0, 10).split('-').reverse().join('.') : '');
 
-interface Gefunden { id: string; f: Werte; projektName: string; buero: string }
+interface Gefunden { id: string; f: Werte; projektName: string; buero: string; ordner: string | null }
 
 /** Die Freigabe zu einem Schlüssel – nur, wenn sie gilt (nicht gelöscht, nicht zurückgezogen, nicht abgelaufen, Projekt nicht archiviert). */
 async function freigabeZu(db: Db, register: Modulregister, s: string): Promise<Gefunden | null> {
@@ -29,10 +31,10 @@ async function freigabeZu(db: Db, register: Modulregister, s: string): Promise<G
   if (!z) return null;
   const f = werteAus(register.modell('freigabe')!, z), heute = new Date().toLocaleDateString('sv');
   if (f.zurueckgezogen === true || (f.gueltig_bis && String(f.gueltig_bis).slice(0, 10) < heute)) return null;
-  const p = (await db.query("select nummer, name from o_projekt where id = $1 and not geloescht and coalesce(status, '') <> 'archiviert'", [f.projekt])).rows[0];
+  const p = (await db.query("select nummer, name, ordner from o_projekt where id = $1 and not geloescht and coalesce(status, '') <> 'archiviert'", [f.projekt])).rows[0];
   if (!p) return null;
   const buero = String((await db.query('select name from o_buero where id = $1', [BUERO_ID])).rows[0]?.name ?? '');
-  return { id: String(z.id), f, projektName: [p.nummer, p.name].filter(Boolean).join(' · '), buero };
+  return { id: String(z.id), f, projektName: [p.nummer, p.name].filter(Boolean).join(' · '), buero, ordner: (p.ordner as string | null) || null };
 }
 
 /** Geöffnet: höchstens stündlich ein Befehl „zuletzt geöffnet“ (im Protokoll vom System). */
@@ -63,18 +65,32 @@ async function plandaten(db: Db, register: Modulregister, g: Gefunden): Promise<
 const OPTIONEN = { ...STANDARD, format: 'A3', quer: true, pfeile: 'keine' as const };
 
 const seite = (titel: string, innen: string) => `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-src 'self'"><title>${sicher(titel)}</title>
+<meta name="robots" content="noindex, nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; frame-src 'self'"><title>${sicher(titel)}</title>
 <style>body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#1e1e1e;background:#f6f6f3}
 header{display:flex;gap:14px;align-items:center;padding:12px 18px;background:#fff;border-bottom:1px solid #e2e2dc}header img{max-height:38px;max-width:150px}
 header div{flex:1;min-width:0}header b{display:block;font-size:17px}header small{color:#666}
 main{padding:14px 18px}.knopf{display:inline-block;padding:7px 14px;border:1px solid #cfcfc8;border-radius:999px;background:#fff;color:inherit;text-decoration:none}
-iframe{width:100%;height:calc(100vh - 140px);border:1px solid #e2e2dc;background:#fff;margin-top:10px}.leer{max-width:520px;margin:60px auto;text-align:center;color:#555}</style></head><body>${innen}</body></html>`;
+iframe{width:100%;height:calc(100vh - 140px);border:1px solid #e2e2dc;background:#fff;margin-top:10px}
+.dateien{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}.datei{background:#fff;border:1px solid #e2e2dc;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.datei .bild{height:150px;display:flex;align-items:center;justify-content:center;background:#f3f3f0;border-radius:6px;color:#888;font-weight:600}.datei img{max-width:100%;max-height:150px;object-fit:contain}.datei b{overflow-wrap:anywhere;font-weight:600}.datei div.k{display:flex;gap:6px;flex-wrap:wrap}.leer{max-width:520px;margin:60px auto;text-align:center;color:#555}</style></head><body>${innen}</body></html>`;
 
 function antwort(reply: FastifyReply, code: number, html: string, art = 'text/html; charset=utf-8') {
   return reply.code(code).header('content-type', art).header('cache-control', 'no-store').header('x-robots-tag', 'noindex, nofollow')
     .header('referrer-policy', 'no-referrer').header('x-frame-options', 'SAMEORIGIN').header('x-content-type-options', 'nosniff').send(html);
 }
 const UNGUELTIG = seite('Link gilt nicht', '<p class="leer"><b>Dieser Link gilt nicht (mehr).</b><br>Bitte beim Büro nachfragen – vielleicht ist er abgelaufen oder wurde zurückgezogen.</p>');
+
+const BILD = /\.(pdf|jpe?g|png|webp|gif|tiff?)$/i, ZEIGBAR = /\.(pdf|jpe?g|png|webp|gif)$/i;
+const endung = (n: string) => (n.includes('.') ? n.split('.').pop()!.toLowerCase() : '');
+const INHALTSART: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
+
+/** Die i-te freigegebene Datei – nur, was die Freigabe nennt, nur aus dem Projektordner. */
+async function dateiDer(db: Db, register: Modulregister, s: string, i: string) {
+  const g = await freigabeZu(db, register, s);
+  if (!g || g.f.inhalt === 'bauzeitenplan' || !g.ordner || !/^\d{1,4}$/.test(i)) return null;
+  const d = freigabeDateien(g.f)[Number(i)];
+  return d ? { g, d } : null;
+}
 
 export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nachBefehlen: () => void }): void {
   const { db, register } = e;
@@ -84,9 +100,30 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     await geoeffnet(db, register, g, e.nachBefehlen);
     const logo = await logoDaten(db), s = sicher((req.params as { s: string }).s);
     const kopf = `<header>${logo ? `<img src="${sicher(logo)}" alt="">` : ''}<div><b>${sicher(g.buero)}</b><small>${sicher(g.projektName)}${g.f.gueltig_bis ? ` · gültig bis ${datum(String(g.f.gueltig_bis))}` : ''}</small></div></header>`;
-    if (g.f.inhalt !== 'bauzeitenplan') return antwort(reply, 200, seite(g.projektName, `${kopf}<p class="leer">Diese Freigabe kommt mit dem nächsten Ausbau des Partnerportals.</p>`));
+    if (g.f.inhalt !== 'bauzeitenplan') {   // Pläne, Dokumente und Fotos: die freigegebenen Dateien aus dem Projektordner
+      const L = freigabeDateien(g.f);
+      const karten = L.map((d, i) => `<div class="datei"><div class="bild">${BILD.test(d.name) ? `<img src="/partner/${s}/vorschau/${i}" alt="" loading="lazy">` : sicher(endung(d.name).toUpperCase() || 'Datei')}</div>
+        <b>${sicher(d.name)}</b><div class="k">${ZEIGBAR.test(d.name) ? `<a class="knopf" href="/partner/${s}/datei/${i}" target="_blank" rel="noopener">Ansehen</a>` : ''}<a class="knopf" href="/partner/${s}/datei/${i}?laden=1">Herunterladen</a></div></div>`).join('');
+      return antwort(reply, 200, seite(g.projektName, `${kopf}<main><h2>${g.f.inhalt === 'plaene' ? 'Pläne' : 'Dokumente und Fotos'}</h2>${L.length ? `<div class="dateien">${karten}</div>` : '<p>Keine Dateien.</p>'}</main>`));
+    }
     return antwort(reply, 200, seite(`Bauzeitenplan ${g.projektName}`, `${kopf}<main><a class="knopf" href="/partner/${s}/pdf">PDF herunterladen</a>
       <iframe src="/partner/${s}/plan" title="Bauzeitenplan"></iframe></main>`));
+  });
+  app.get('/partner/:s/datei/:i', async (req, reply) => {
+    const q = req.params as { s: string; i: string }, x = await dateiDer(db, register, q.s, q.i);
+    if (!x) return antwort(reply, 404, UNGUELTIG);
+    try {
+      const strom = await originalLesen(db, { projekt: String(x.g.f.projekt), projektordner: x.g.ordner, ort: 'ablage', pfad: x.d.pfad });
+      const art = INHALTSART[endung(x.d.name)], laden = (req.query as { laden?: string }).laden;
+      return reply.header('content-type', art ?? 'application/octet-stream').header('content-disposition', `${art && !laden ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(x.d.name)}`)
+        .header('cache-control', 'no-store').header('x-content-type-options', 'nosniff').header('x-robots-tag', 'noindex, nofollow').send(strom);
+    } catch (err) { if (err instanceof Dienstfehler) return antwort(reply, err.status, UNGUELTIG); throw err; }
+  });
+  app.get('/partner/:s/vorschau/:i', async (req, reply) => {
+    const q = req.params as { s: string; i: string }, x = await dateiDer(db, register, q.s, q.i);
+    if (!x || !BILD.test(x.d.name)) return reply.code(404).send();
+    try { return reply.header('content-type', 'image/jpeg').header('cache-control', 'no-store').header('x-content-type-options', 'nosniff').send(await vorschauAusAblage(db, x.g.ordner!, x.d.pfad, 400)); }
+    catch { return reply.code(404).send(); }
   });
   app.get('/partner/:s/plan', async (req, reply) => {
     const g = await freigabeZu(db, register, (req.params as { s: string }).s);

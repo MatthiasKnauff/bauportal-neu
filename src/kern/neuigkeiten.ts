@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-30-partnerportal', zeit: '2026-11-30T07:30', stand: 'NEU', app: 'bauzeitenplan', ansicht: 'plan', titel: 'Partnerportal: Bauzeitenplan freigeben',
+  { id: '2026-11-30-partner-dateien', zeit: '2026-11-30T08:30', stand: 'NEU', app: 'dateien', titel: 'Partnerportal: Dateien freigeben',
+    text: 'In „Pläne und Dateien“ an einer Datei „Freigeben …“ (auch im Kontextmenü): weitere Dateien aus dem Projektordner dazunehmen, Link je Person anlegen. Die Partner:in sieht genau diese Dateien mit Vorschau, kann sie ansehen und herunterladen – ohne Anmeldung, mit Ablaufdatum, jederzeit zurückziehbar.' },
+  { id: '2026-11-30-partnerportal', zeit: '2026-11-30T07:30', stand: 'c8ef51c', app: 'bauzeitenplan', ansicht: 'plan', titel: 'Partnerportal: Bauzeitenplan freigeben',
     text: 'Im Bauzeitenplan unter „Freigeben“ bekommt jede Person (Bauherr:in, Fachplaner:in, Firma) einen persönlichen Link – ohne Anmeldung, nur zum Ansehen, mit Ablaufdatum und jederzeit zurückziehbar. Mitlaufend (immer der aktuelle Stand der gültigen Version) oder fester Stand, Fortschritt und Meilensteine an/aus, auf Wunsch nur ein Gewerk; mit PDF. In der Liste: Kopieren, Senden, Öffnen, Zurückziehen, wann zuletzt geöffnet. Pläne zum Scribbeln sowie Dokumente und Fotos folgen.' },
   { id: '2026-11-30-erinnerung', zeit: '2026-11-30T04:30', stand: '4205e8c', app: 'post', ansicht: 'verlauf', titel: 'Post & Vorgänge: Neue Erinnerung, Abnahmen im Verlauf',
     text: 'Unter „Neu …“ gibt es wieder die Erinnerung: woran, Notiz, Projekt, wann (morgen, +1 Woche, +2 Wochen) und an wen – sie kommt am gewählten Tag per Mail, gebündelt über die zentrale Versandstelle. Im Verlauf stehen jetzt auch die Abnahmen (mit Nachträgen und Stand), mit eigener Auswahl „Abnahmen“.' },

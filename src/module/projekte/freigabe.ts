@@ -31,3 +31,12 @@ export function neuerSchluessel(): string {
   const b = new Uint8Array(24); crypto.getRandomValues(b);
   return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
+
+/** Freigegebene Dateien (Pläne, Dokumente, Fotos): Pfade im Projektordner – nichts mit „..“, nichts Leeres. */
+export interface FreigabeDatei { pfad: string; name: string }
+export function freigabeDateien(f: Werte): FreigabeDatei[] {
+  let l: unknown = [];
+  try { l = JSON.parse(String(f.ziel || '[]')); } catch { return []; }
+  return (Array.isArray(l) ? l : []).filter((d): d is FreigabeDatei => !!d && typeof d.pfad === 'string' && typeof d.name === 'string' && !!d.pfad && !d.pfad.split(/[\\/]+/).includes('..'))
+    .map((d) => ({ pfad: d.pfad, name: d.name }));
+}

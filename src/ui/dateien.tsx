@@ -1,6 +1,7 @@
 // Modul „Pläne und Dateien“: der Ordner des gewählten Projekts auf dem Dateiserver.
 // Setzt nur fertige Bausteine in den Rahmen: Baum (Ordner) | Tabelle (Inhalt) | Details (Datei).
 // Die Dateien bleiben auf dem Dateiserver und werden nicht ins Gerät geholt – diese Ansicht braucht Verbindung.
+import { freigeben } from './freigaben';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { dateiZeigen } from './baukasten/ansehen';
 import { dateiZiel } from '../kern/skizze';
@@ -11,7 +12,7 @@ import type { ObjektModell } from '../kern/modell';
 import { sicht } from './unterbau/abgleich';
 import { LEER, artWeg, erfuellt, hat, umschalten, werteIn, type Bedingung } from '../kern/filterbedingung';
 import { Filterkaesten, Filtersuche, type FilterArt } from './baukasten/filterkaesten';
-import { ruf } from './unterbau/api';
+import { darf, ruf } from './unterbau/api';
 import { Baum, type Knoten } from './baukasten/baum';
 import { Dialog } from './baukasten/dialog';
 import { Rahmen, type RahmenSteuer } from './baukasten/rahmen';
@@ -135,6 +136,8 @@ export function DateienAnsicht() {
   const skizze = (name: string) => ({ projekt: projekt()!.id, ziel: dateiZiel(pfad() ? `${pfad()}/${name}` : name) });
   const zeigen = (name: string) => dateiZeigen((ordner[pfad()] ?? []).filter((x) => !x.ordner).map((x) => ({ name: x.name, url: adresse(x.name), laden: adresse(x.name, true), skizze: skizze(x.name) })), name);
 
+  // Partnerportal: diese Datei (weitere lassen sich im Fenster dazunehmen) per persönlichem Link freigeben
+  const dateiFreigeben = (name: string) => freigeben({ projekt: projekt()!.id, inhalt: 'dokumente', titel: 'Dokumente und Fotos', dateien: [{ pfad: pfad() ? `${pfad()}/${name}` : name, name }] });
   const krumen = () => pfad().split('/').filter(Boolean);
   const leer = (text: string) => <div class="mitte"><p class="still-text">{text}</p></div>;
 
@@ -162,6 +165,7 @@ export function DateienAnsicht() {
               zeilenMenue={(z) => (z.werte.art === 'Ordner' ? [{ titel: 'Öffnen', tun: () => oeffne(z) }] : [
                 { titel: 'Öffnen', tun: () => oeffne(z) },
                 { titel: 'Herunterladen', tun: () => { location.href = adresse(z.id, true); } },
+                ...(darf('freigabe', 'schreiben') ? [{ titel: 'Freigeben …', tun: () => dateiFreigeben(z.id) }] : []),
               ])} />
             </Show>
           </Show>
@@ -169,13 +173,14 @@ export function DateienAnsicht() {
         detailsTitel={datei()?.name}
         details={datei() ? <DateiKarte name={datei()!.name} groesse={datei()!.groesse} geaendert={datei()!.geaendert} ordner={pfad()} adresse={(laden) => adresse(datei()!.name, laden)}
           vorschau={vorschauAdresse(projekt()!.id, pfad() ? `${pfad()}/${datei()!.name}` : datei()!.name, datei()!.geaendert, 640)}
+          freigeben={darf('freigabe', 'schreiben') ? () => dateiFreigeben(datei()!.name) : undefined}
           onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} /> : undefined} />
     </Show>
   );
 }
 
 /** Karte einer Datei rechts: Vorschau bei Bildern, Angaben, Öffnen und Herunterladen – in beiden Ansichten gleich. */
-function DateiKarte(p: { name: string; groesse: number; geaendert: string; ordner: string; adresse: (laden?: boolean) => string; vorschau: string; onZu: () => void; heftzwecke: JSX.Element }) {
+function DateiKarte(p: { name: string; groesse: number; geaendert: string; ordner: string; adresse: (laden?: boolean) => string; vorschau: string; onZu: () => void; heftzwecke: JSX.Element; freigeben?: () => void }) {
   const [fehlt, setFehlt] = createSignal(false);
   return (
     <Kartenrahmen label={`Datei ${p.name}`} titel={p.name} onZu={p.onZu} heftzwecke={p.heftzwecke}>
@@ -189,6 +194,7 @@ function DateiKarte(p: { name: string; groesse: number; geaendert: string; ordne
         <div class="reihe">
           <a class="knopf haupt" href={p.adresse()} onClick={(e) => { e.preventDefault(); dateiZeigen([{ name: p.name, url: p.adresse(), laden: p.adresse(true) }], p.name); }}>Öffnen</a>
           <a class="knopf" href={p.adresse(true)}>Herunterladen</a>
+          <Show when={p.freigeben}><button type="button" class="knopf" onClick={() => p.freigeben!()}>Freigeben …</button></Show>
         </div>
         <p class="still-text klein-text">Das Original liegt auf dem Dateiserver und bleibt dort.</p>
     </Kartenrahmen>
