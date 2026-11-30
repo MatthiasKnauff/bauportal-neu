@@ -1,12 +1,14 @@
 // App Bauantrag in der Oberfläche (wie bisher): Schritte als Abfolge oben, je Schritt die Angaben mit Herkunft. Jede Angabe steht dort, wo
 // sie hingehört (Antrag, Projekt, Adressen, Konto, Büro) – geändert wird sie dort, mit denselben Bausteinen wie überall (Feldeingabe,
 // Detailkarte-Raster, Auswahlliste). Leere Felder zeigen, was die Quellen vorschlagen (wie das Erben). Gerechnet: module/bauantrag/antrag.ts.
-import { For, Show, createMemo, createResource, createSignal, useContext, type JSX } from 'solid-js';
+import { For, Show, createMemo, createResource, createSignal, onCleanup, useContext, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { gilt, type Feld, type Wert } from '../kern/modell';
 import { ANTRAG_FELDER, BAUVORLAGEN, SCHRITTE, ZIEL_OBJEKT, bvStand, erkennen, fehlt, giltFeld, nachFrist, vorschlaege, type AntragFeld, type Datei, type SchrittId, type Ziel } from '../module/bauantrag/antrag';
 import { BV_STAENDE, WEGE } from '../module/bauantrag/beipackzettel';
-import { anlageFuer, ausfuellen, type Antragswerte, type Formularfeld } from '../module/bauantrag/formular';
+import { PLATZ_FELDER, anlageFuer, ausfuellen, falt, platzText, texte, type Antragswerte, type Formularfeld, type Platzierung } from '../module/bauantrag/formular';
+import { Dialog } from './baukasten/dialog';
+import { PdfAnsicht } from './baukasten/pdfansicht';
 import { dateiWaehlen } from './baukasten/dateiwahl';
 import { mailSchreiben } from './versand';
 import { base64 } from './baukasten/bilder';
@@ -233,6 +235,67 @@ function antragswerte(d: ReturnType<typeof antragDaten>, bv: string[]): Antragsw
   };
 }
 const felderVon = (v: Zeile): Formularfeld[] => { try { return JSON.parse(String(v.werte.felder ?? '[]')) as Formularfeld[]; } catch { return []; } };
+const platzierungenVon = (v: Zeile): Platzierung[] => { try { return JSON.parse(String(v.werte.platzierungen ?? '[]')) as Platzierung[]; } catch { return []; } };
+
+/** Platzieren (wie bisher): Werte auf einen Vordruck ohne Formularfelder setzen – wählen, was, dann auf die Stelle klicken; ✕ nimmt es weg.
+ *  Gilt für den Vordruck (in jedem Antrag); gedruckt wird der jeweilige Wert des Antrags. */
+function Platzieren(p: { vordruck: Zeile; onZu: () => void }): JSX.Element {
+  const [pdf] = createResource(() => p.vordruck.id, async (id) => { const r = await fetch(`/api/vordruck/${id}`); if (!r.ok) throw new Error('Vordruck nicht lesbar'); return r.blob(); });
+  const [was, setWas] = createSignal('bh_name'), [text, setText] = createSignal(''), [groesse, setGroesse] = createSignal(10);
+  const liste = () => platzierungenVon(sicht.vordruck?.[p.vordruck.id] ?? p.vordruck);
+  const speichern = (l: Platzierung[], titel: string) => ausfuehren({ objekt: 'vordruck', art: 'aendern', objektId: p.vordruck.id, werte: { platzierungen: JSON.stringify(l) } }, titel);
+  const titelVon = (x: Platzierung) => (x.feld.startsWith('a:') || x.feld === 'frei' ? x.text ?? '' : PLATZ_FELDER.find((f) => f.wert === x.feld)?.titel ?? x.feld);
+  const setzen = (e: MouseEvent) => {
+    const blatt = (e.target as HTMLElement).closest<HTMLElement>('[data-ziel^="seite:"]'); if (!blatt) return;
+    const r = blatt.getBoundingClientRect(), seite = Number(blatt.dataset.ziel!.slice(6));
+    const w = was(), t = text().trim();
+    if ((w === 'frei' || w === 'angabe') && !t) { hinweis(w === 'frei' ? 'Erst den Text eintragen.' : 'Erst die Bezeichnung der Angabe eintragen.'); return; }
+    const neu: Platzierung = { id: neueKennung(), feld: w === 'angabe' ? `a:${falt(t).replace(/ /g, '_').slice(0, 70)}` : w, ...(w === 'frei' || w === 'angabe' ? { text: t } : {}),
+      seite, x: Math.round(((e.clientX - r.left) / r.width) * 10000) / 10000, y: Math.round(((e.clientY - r.top) / r.height) * 10000) / 10000, groesse: groesse() };
+    speichern([...liste(), neu], 'Wert platzieren');
+  };
+  // Marken über den Seiten: Lage aus den Seiten (neu gemessen, wenn sich die Breite ändert oder Seiten fertig gezeichnet sind)
+  const [takt, setTakt] = createSignal(0);
+  let ebene!: HTMLDivElement;
+  // erst wenn das PDF geladen ist, gibt es die Ebene über den Seiten – dann die Seiten beobachten
+  const beobachten = (el: HTMLDivElement) => {
+    ebene = el;
+    queueMicrotask(() => {
+      const c = el.parentElement; if (!c) return;
+      const ro = new ResizeObserver(() => setTakt(takt() + 1)), mo = new MutationObserver(() => setTakt(takt() + 1));
+      ro.observe(c); mo.observe(c, { subtree: true, attributes: true, attributeFilter: ['style'] });
+      onCleanup(() => { ro.disconnect(); mo.disconnect(); });
+    });
+  };
+  const lage = (x: Platzierung) => {
+    void takt();
+    const b = ebene?.parentElement?.querySelector<HTMLElement>(`[data-ziel="seite:${x.seite}"]`); if (!b) return { display: 'none' };
+    return { left: `${b.offsetLeft + x.x * b.offsetWidth}px`, top: `${b.offsetTop + x.y * b.offsetHeight}px`, 'font-size': `${x.groesse * (b.offsetWidth / 595)}pt` };
+  };
+  return (
+    <Dialog titel={`Platzieren – ${String(p.vordruck.werte.titel ?? '')}`} gross onAbbrechen={p.onZu} knoepfe={<button type="button" class="knopf haupt" onClick={p.onZu}>Fertig</button>}>
+      <div class="ba-platz">
+        <div class="ba-platz-wahl">
+          <div class="feld"><label>Was setzen?</label>
+            <Auswahlliste titel="Was setzen" wert={was()} optionen={[...PLATZ_FELDER, { wert: 'angabe', titel: 'Angabe (gilt im ganzen Projekt) …' }]} onWert={(w) => setWas(w || 'bh_name')} /></div>
+          <Show when={was() === 'frei' || was() === 'angabe'}>
+            <div class="feld"><label>{was() === 'frei' ? 'Text' : 'Bezeichnung der Angabe'}</label><input type="text" value={text()} onInput={(e) => setText(e.currentTarget.value)} /></div>
+          </Show>
+          <div class="feld"><label>Schriftgröße (pt)</label><input type="text" inputMode="decimal" value={String(groesse())} onChange={(e) => setGroesse(Math.min(30, Math.max(5, Number(e.currentTarget.value.replace(',', '.')) || 10)))} /></div>
+          <p class="still-text klein-text">Dann auf die Stelle im Vordruck klicken (links unten am Text). {liste().length} platziert.</p>
+        </div>
+        <div class="ba-platz-pdf" onClick={setzen}>
+          <Show when={pdf()} fallback={<p class="still-text">{pdf.error ? 'Der Vordruck lässt sich nicht laden.' : 'Vordruck wird geladen …'}</p>}>{(b) => (
+            <PdfAnsicht inhalt={b()} titel="Vordruck" darueber={<div class="ba-platz-ebene" ref={beobachten}>
+              <For each={liste()}>{(x) => <span class="ba-platz-marke" style={lage(x)} title={titelVon(x)} onClick={(e) => e.stopPropagation()}>{titelVon(x)}
+                <button type="button" aria-label={`${titelVon(x)} entfernen`} onClick={() => speichern(liste().filter((y) => y.id !== x.id), 'Platzierung entfernen')}>✕</button></span>}</For>
+            </div>} />
+          )}</Show>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
 
 /** Vordrucke eines Antrags: die des Landes, der Vorschlag zum Verfahren, die gewählten, die Angaben und die Werte je Vordruck. */
 function vordruckWahl(p: Mitte, d: ReturnType<typeof antragDaten>) {
@@ -245,11 +308,14 @@ function vordruckWahl(p: Mitte, d: ReturnType<typeof antragDaten>) {
   const angaben = createMemo(() => Object.fromEntries(lebende('vordruck_angabe').filter((x) => x.werte.projekt === projektId()).map((x) => [txt(x.werte.schluessel), txt(x.werte.wert)])));
   const W = createMemo(() => antragswerte(d, bv().filter((b) => b.stand === 'da').map((b) => b.schluessel)));
   const werteVon = (v: Zeile) => ausfuellen(felderVon(v), W(), angaben(), v.id);
-  return { bv, land, desLandes, vorschlag, gewaehlt, angaben, W, werteVon };
+  /** Platzierte Werte (Vordrucke ohne Formularfelder) als Texte an ihrer Stelle. */
+  const stempelVon = (v: Zeile) => { const T = texte(W()); return platzierungenVon(v).map((x) => ({ seite: x.seite, x: x.x, y: x.y, groesse: x.groesse, text: platzText(x, T, angaben(), W().heute) })).filter((x) => x.text); };
+  return { bv, land, desLandes, vorschlag, gewaehlt, angaben, W, werteVon, stempelVon };
 }
 
 function Vordrucke(p: Mitte): JSX.Element {
-  const d = antragDaten(p), { land, desLandes, vorschlag, gewaehlt, W, angaben } = vordruckWahl(p, d);
+  const d = antragDaten(p), { land, desLandes, vorschlag, gewaehlt, W, angaben, stempelVon } = vordruckWahl(p, d);
+  const [platzieren, setPlatzieren] = createSignal<Zeile | null>(null);
   const umschalten = (id: string) => {
     const neu = gewaehlt().includes(id) ? gewaehlt().filter((x) => x !== id) : [...gewaehlt(), id];
     d.schreiben('antrag', modell('bauantrag').felder.find((f) => f.name === 'vordrucke')!, neu.join(','));
@@ -262,7 +328,7 @@ function Vordrucke(p: Mitte): JSX.Element {
   const ansehen = async (v: Zeile) => {
     const fenster = window.open('', '_blank');
     try {
-      const r = await fetch(`/api/vordruck/${v.id}/ausfuellen`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ werte: ausfuellen(felderVon(v), W(), angaben(), v.id).werte }) });
+      const r = await fetch(`/api/vordruck/${v.id}/ausfuellen`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ werte: ausfuellen(felderVon(v), W(), angaben(), v.id).werte, stempel: stempelVon(v) }) });
       if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { fehler?: string }).fehler ?? 'Der Vordruck lässt sich nicht ausfüllen');
       const url = URL.createObjectURL(await r.blob());
       if (fenster) fenster.location.href = url; else window.open(url, '_blank');
@@ -288,13 +354,16 @@ function Vordrucke(p: Mitte): JSX.Element {
             <For each={desLandes()}>{(v) => {
               const an = () => gewaehlt().includes(v.id);
               const f = createMemo(() => ausfuellen(felderVon(v), W(), angaben(), v.id));
-              const offen = () => f().angaben.filter((x) => !x.amt);
+              // Angaben: Formularfelder ohne Antragswert und platzierte Angaben (Vordrucke ohne Felder)
+              const offen = () => [...f().angaben.filter((x) => !x.amt), ...platzierungenVon(v).filter((x) => x.feld.startsWith('a:') && !f().angaben.some((y) => y.schluessel === x.feld))
+                .filter((x, i, l) => l.findIndex((y) => y.feld === x.feld) === i).map((x) => ({ schluessel: x.feld, titel: x.text ?? x.feld, feld: { name: x.feld, tu: x.text ?? '', typ: 'text' as const, an: '', zustaende: [], radio: false }, wert: angaben()[x.feld] ?? '', amt: false }))];
               return (
                 <li class="ba-vorlage" classList={{ gewaehlt: an() }}>
                   <div class="ba-vorlage-kopf">
                     <button type="button" role="switch" aria-checked={an()} class="schalter" classList={{ aktiv: an() }} disabled={!darf('bauantrag', 'schreiben')} aria-label={`${txt(v.werte.titel)} im Antrag`} onClick={() => umschalten(v.id)}><span /></button>
                     <b>{v.werte.nr ? `Anlage ${txt(v.werte.nr)} – ` : ''}{txt(v.werte.titel)}</b>
                     <small class="still-text">{v.id === vorschlag()?.id ? 'passt zum Verfahren · ' : ''}{felderVon(v).length} Felder, {f().zugeordnet} aus dem Antrag{v.werte.fassung ? ` · Fassung ${txt(v.werte.fassung).split('-').reverse().join('.')}` : ''}</small>
+                    <Show when={darf('vordruck', 'schreiben')}><button type="button" class="knopf klein" title="Werte auf den Vordruck setzen – für Vordrucke ohne Formularfelder" onClick={() => setPlatzieren(v)}>Platzieren …{platzierungenVon(v).length ? ` (${platzierungenVon(v).length})` : ''}</button></Show>
                     <button type="button" class="knopf klein" onClick={() => void ansehen(v)}>Ausgefüllt ansehen</button>
                   </div>
                   <Show when={an() && offen().length}>
@@ -311,6 +380,7 @@ function Vordrucke(p: Mitte): JSX.Element {
           </ul>
         </Show>
       </Show>
+      <Show when={platzieren()}>{(v) => <Platzieren vordruck={v()} onZu={() => setPlatzieren(null)} />}</Show>
     </div>
   );
 }
@@ -338,7 +408,7 @@ function Paket(p: Mitte): JSX.Element {
   const entwurf = () => txt(d.wirksam('antrag', 'stand')) === 'entwurf';
   const erstellen = () => void PDF_OEFFNEN('/api/bauantrag/paket', {
     antrag: d.a()?.id, entwurf: entwurf(),
-    vordrucke: vordrucke().filter((x) => an(`v:${x.id}`)).map((x) => ({ id: x.id, werte: v.werteVon(x).werte })),
+    vordrucke: vordrucke().filter((x) => an(`v:${x.id}`)).map((x) => ({ id: x.id, werte: v.werteVon(x).werte, stempel: v.stempelVon(x) })),
     dateien: dateien().filter((x) => an(`d:${x.pfad}`)).map((x) => x.pfad),
   }, 'Das Paket ließ sich nicht erstellen');
   const zeile = (k: string, titel: string, unter?: string, fest?: boolean) => (

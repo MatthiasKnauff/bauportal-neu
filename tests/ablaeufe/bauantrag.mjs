@@ -48,6 +48,25 @@ ok(pdf.ok() && (await pdf.body()).subarray(0, 4).toString() === '%PDF', 'ausgef�
 const [antw] = await Promise.all([a.waitForResponse((r) => r.url().endsWith('/ausfuellen')), a.waitForEvent('popup'), vz.getByRole('button', { name: 'Ausgefüllt ansehen' }).click()]);
 ok(antw.ok() && antw.headers()['content-type'] === 'application/pdf', 'Ausgefüllt ansehen holt das ausgefüllte PDF in ein neues Fenster');
 for (const p of a.context().pages()) if (p !== a) await p.close();
+// 4c. Statistikbogen ohne Formularfelder: hochladen, Gemarkung platzieren, ausgefüllt steht sie im PDF
+const [wahl2] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: /Vordruck hochladen/ }).click()]);
+await wahl2.setFiles(new URL('../daten/statistikbogen_leer.pdf', import.meta.url).pathname); await a.waitForTimeout(2500);
+const sb = a.locator('.ba-vordrucke .ba-vorlage', { hasText: 'statistikbogen' });
+ok(await sb.count() === 1 && await a.locator('.ba-hinweis').count() === 0, 'Statistikbogen hochgeladen, Hinweis weg');
+await sb.getByRole('button', { name: /Platzieren/ }).click();
+const pd = a.getByRole('dialog', { name: /Platzieren/ }); await pd.locator('canvas').first().waitFor(); await a.waitForTimeout(800);
+await pd.locator('.auswahlliste-knopf').first().click(); await a.getByRole('option', { name: 'Gemarkung', exact: true }).click();
+const cv = await pd.locator('[data-ziel="seite:1"]').boundingBox();
+await a.mouse.click(cv.x + cv.width * 0.3, cv.y + cv.height * 0.1); await a.waitForTimeout(600);
+ok(await pd.locator('.ba-platz-marke').count() === 1, 'Platzieren: Marke auf der Seite');
+await pd.getByRole('button', { name: 'Fertig' }).click();
+const sbv = ((await S()).vordruck ?? []).find((x) => /statistikbogen/.test(x.werte.titel));
+const pl = JSON.parse(sbv.werte.platzierungen);
+ok(pl.length === 1 && pl[0].feld === 'gemarkung' && pl[0].seite === 1 && pl[0].x > 0.25 && pl[0].x < 0.35, 'Platzierung gespeichert (Gemarkung, Seite 1, Lage)');
+const sbpdf = await a.request.post(`${B}/api/vordruck/${sbv.id}/ausfuellen`, { data: { werte: {}, stempel: [{ seite: 1, x: 0.3, y: 0.1, text: 'Altenessen', groesse: 10 }] } });
+const fs0 = await import('node:fs'); fs0.writeFileSync('/tmp/ba_stat.pdf', await sbpdf.body());
+const { execSync } = await import('node:child_process');
+ok(sbpdf.ok() && /Altenessen/.test(execSync('pdftotext /tmp/ba_stat.pdf -').toString()), 'eingedruckt: Gemarkung steht im PDF');
 // 5. Bauvorlagen: Statik wird nachgereicht bis …
 await abf.getByRole('button', { name: /Bauvorlagen/ }).click(); await a.waitForTimeout(600);
 const st = a.locator('.ba-vorlage', { hasText: 'Standsicherheitsnachweis' });

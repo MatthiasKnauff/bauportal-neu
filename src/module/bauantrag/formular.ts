@@ -152,3 +152,38 @@ export function ausfuellen(F: Formularfeld[], W: Antragswerte, angaben: Record<s
   }
   return { werte, zugeordnet: Object.keys(Z).length + Object.keys(K).length, angaben: offen };
 }
+
+// ---------- Platzieren (wie bisher): Werte auf Vordrucke ohne Formularfelder setzen, z. B. den Statistikbogen ----------
+/** Eine Platzierung: was (Antragswert, Angabe „a:…“, „datum“, „kreuz“ oder „frei“ mit eigenem Text) und wo – x/y als Anteil der Seite
+ *  (0–1, y von oben), Schriftgröße in pt. Gilt für den Vordruck (dieselbe Datei), also in jedem Antrag. */
+export interface Platzierung { id: string; feld: string; text?: string; seite: number; x: number; y: number; groesse: number }
+export const PLATZ_FELDER: { wert: string; titel: string }[] = [
+  { wert: 'bh_name', titel: 'Bauherrschaft – Name' }, { wert: 'bh_strasse', titel: 'Bauherrschaft – Straße' }, { wert: 'bh_plzort', titel: 'Bauherrschaft – PLZ Ort' },
+  { wert: 'ev_name', titel: 'Entwurfsverfasser:in – Name' }, { wert: 'ev_strasse', titel: 'Entwurfsverfasser:in – Straße' }, { wert: 'ev_plzort', titel: 'Entwurfsverfasser:in – PLZ Ort' },
+  { wert: 'ev_kammernr', titel: 'Kammer und Mitgliedsnummer' }, { wert: 'ev_tel', titel: 'Entwurfsverfasser:in – Telefon' }, { wert: 'ev_mail', titel: 'Entwurfsverfasser:in – E-Mail' },
+  { wert: 'behoerde', titel: 'Bauaufsichtsbehörde' }, { wert: 'gs_strasse', titel: 'Grundstück – Straße' }, { wert: 'gs_hausnr', titel: 'Grundstück – Hausnummer' },
+  { wert: 'gs_ort', titel: 'Grundstück – Ort' }, { wert: 'gs_adresse', titel: 'Grundstück – Anschrift' }, { wert: 'gemarkung', titel: 'Gemarkung' }, { wert: 'flur', titel: 'Flur' },
+  { wert: 'flurstueck', titel: 'Flurstück(e)' }, { wert: 'bezeichnung', titel: 'Bezeichnung des Vorhabens' }, { wert: 'rohbau', titel: 'Rohbaukosten' },
+  { wert: 'herstellung', titel: 'Herstellungskosten' }, { wert: 'ort_datum_ev', titel: 'Ort, Datum' },
+  { wert: 'datum', titel: 'Datum (heute)' }, { wert: 'kreuz', titel: 'Kreuz ✗' }, { wert: 'frei', titel: 'fester Text …' }];
+
+/** Der Text einer Platzierung aus den Werten des Antrags und den Angaben des Projekts. */
+export function platzText(p: Platzierung, T: Record<string, string>, angaben: Record<string, string>, heute: string): string {
+  if (p.feld === 'kreuz') return '✗';
+  if (p.feld === 'frei') return p.text ?? '';
+  if (p.feld === 'datum') return datum(heute);
+  if (p.feld.startsWith('a:')) return angaben[p.feld] ?? '';
+  return T[p.feld] ?? '';
+}
+
+const html = (t: string) => t.replace(/[&<>"]/g, (z) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[z]!);
+/** Eine Seite je Vordruckseite (gleiche Größe), darauf die Texte an ihrer Stelle – ohne Hintergrund; der Dateidienst legt sie auf. */
+export function ueberlageHtml(seiten: [number, number][], stempel: { seite: number; x: number; y: number; text: string; groesse: number }[]): string {
+  const S = seiten.length ? seiten : [[595.28, 841.89] as [number, number]];
+  const css = S.map(([b, h], i) => `@page s${i + 1}{size:${b}pt ${h}pt;margin:0}.s${i + 1}{page:s${i + 1};width:${b}pt;height:${h}pt}`).join('');
+  const seite = (n: number) => stempel.filter((s) => s.seite === n && s.text).map((s) =>
+    `<div style="left:${(s.x * 100).toFixed(3)}%;top:${(s.y * 100).toFixed(3)}%;font-size:${s.groesse}pt">${html(s.text)}</div>`).join('');
+  return `<!doctype html><html><head><meta charset="utf-8"><style>${css}html,body{margin:0;background:transparent}section{position:relative;overflow:hidden;break-after:page}
+section:last-child{break-after:auto}section div{position:absolute;transform:translateY(-80%);font-family:Arial,Helvetica,sans-serif;color:#000;white-space:pre}</style></head><body>${
+    S.map((_, i) => `<section class="s${i + 1}">${seite(i + 1)}</section>`).join('')}</body></html>`;
+}

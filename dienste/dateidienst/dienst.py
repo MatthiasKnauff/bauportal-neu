@@ -576,6 +576,7 @@ def schreiben(a: Ablegen, x_schluessel: str | None = Header(default=None)):
 class Formular(BaseModel):
     inhalt: str                          # PDF als Base64
     werte: dict[str, str | bool] = {}    # Feldname → Text; Kästchen: true/false oder Zustand („/4“)
+    ueberlagen: str | None = None        # PDF als Base64: Seite n wird auf Seite n gelegt (eingedruckte Werte bei Vordrucken ohne Felder)
 
 
 def _formular_pdf(inhalt: str) -> bytes:
@@ -617,7 +618,9 @@ def formular_felder(a: Formular, x_schluessel: str | None = Header(default=None)
     _pruefe(x_schluessel)
     daten = _formular_pdf(a.inhalt)
     try:
-        return {"felder": formularfelder(daten)}
+        from pypdf import PdfReader
+        seiten = [[round(float(x.mediabox.width), 2), round(float(x.mediabox.height), 2)] for x in PdfReader(io.BytesIO(daten)).pages]
+        return {"felder": formularfelder(daten), "seiten": seiten}
     except Exception as e:  # noqa: BLE001 – kaputtes oder verschlüsseltes PDF
         raise Fehler(f"Die Felder des Vordrucks lassen sich nicht lesen ({type(e).__name__})", 422) from e
 
@@ -627,7 +630,7 @@ def formular_fuellen(a: Formular, x_schluessel: str | None = Header(default=None
     """Vordruck mit den Werten ausfüllen (wie bisher: Felder bleiben ausfüllbar, Leser zeichnen die Werte selbst)."""
     _pruefe(x_schluessel)
     daten = _formular_pdf(a.inhalt)
-    from pypdf import PdfReader, PdfWriter
+    from pypdf import PdfReader, PdfWriter, Transformation
     from pypdf.generic import BooleanObject, NameObject
     try:
         felder = {f["name"]: f for f in formularfelder(daten)}
@@ -650,6 +653,13 @@ def formular_fuellen(a: Formular, x_schluessel: str | None = Header(default=None
             w._root_object["/AcroForm"][NameObject("/NeedAppearances")] = BooleanObject(True)
         except Exception:  # noqa: BLE001 – Formular ohne AcroForm
             pass
+        if a.ueberlagen:
+            oben = PdfReader(io.BytesIO(_formular_pdf(a.ueberlagen))).pages
+            for i, s in enumerate(w.pages):
+                if i < len(oben):
+                    o = oben[i]
+                    f = min(float(s.mediabox.width) / float(o.mediabox.width), float(s.mediabox.height) / float(o.mediabox.height))
+                    s.merge_transformed_page(o, Transformation().scale(f, f).translate(float(s.mediabox.left), float(s.mediabox.bottom)))
         aus = io.BytesIO(); w.write(aus)
     except Fehler:
         raise

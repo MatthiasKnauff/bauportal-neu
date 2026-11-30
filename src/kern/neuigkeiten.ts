@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-30-bauantrag-4', zeit: '2026-11-30T21:00', stand: 'NEU', app: 'bauantrag', ansicht: 'bauvorlagen', titel: 'Bauantrag: Nachfrage, Sperre, Statistikbogen',
+  { id: '2026-11-30-bauantrag-5', zeit: '2026-11-30T15:10', stand: 'NEU', app: 'bauantrag', ansicht: 'vordrucke', titel: 'Bauantrag: Werte platzieren',
+    text: 'Vordrucke ohne Formularfelder (z. B. der Statistikbogen): „Platzieren …“ öffnet den Vordruck – wählen, was hingehört (Bauherrschaft, Gemarkung, Datum, Kreuz, fester Text oder eine Angabe), dann auf die Stelle klicken. Beim Ausfüllen und im Antragspaket werden die Werte des jeweiligen Antrags eingedruckt.' },
+  { id: '2026-11-30-bauantrag-4', zeit: '2026-11-30T21:00', stand: 'aaeb157', app: 'bauantrag', ansicht: 'bauvorlagen', titel: 'Bauantrag: Nachfrage, Sperre, Statistikbogen',
     text: 'Bei „wird nachgereicht“ mit Lieferant:in: „✉ Jetzt nachfragen …“ bereitet die Mail vor (geht über den Postausgang, nie von selbst). Eingereichte Anträge stehen fest – Änderungen als neue Version „Änderung“ oder Stand zurück auf Entwurf. Fehlt der Statistikbogen, erklärt „Vordrucke“, wo es ihn gibt. Herstellungskosten schlägt der Antrag aus dem Kostenrahmen der Projektdaten vor.' },
   { id: '2026-11-30-bauantrag-3', zeit: '2026-11-30T20:30', stand: '98085f3', app: 'bauantrag', ansicht: 'pruefen', titel: 'Bauantrag: Antragspaket und Einreichen',
     text: 'Unter „Prüfen & Einreichen“ entsteht das Antragspaket als ein PDF: Anschreiben an die Bauaufsicht mit Anlagenliste (Änderung und Ergänzung nennen den Ursprung mit Datum und Aktenzeichen), die ausgefüllten Vordrucke und die Bauvorlagen aus dem Projektordner – anhaken, was hinein soll. Solange der Antrag Entwurf ist, trägt jede Seite den Aufdruck ENTWURF. „Als eingereicht vermerken“ hält Weg, Datum und Aktenzeichen fest; jede Einreichung steht im Verlauf. Das Anschreiben ist ein Ausdruck des Druckwerks – im Layout anpassbar.' },

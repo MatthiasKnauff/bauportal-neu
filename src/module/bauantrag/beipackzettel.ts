@@ -75,6 +75,8 @@ export const vordruck: ObjektModell = {
     { name: 'datei', titel: 'Datei (Prüfsumme)', art: 'text', verborgen: true },
     { name: 'dateiname', titel: 'Dateiname', art: 'text', spalte: true, breite: 220, gruppe: 'Vordruck' },
     { name: 'felder', titel: 'Formularfelder', art: 'langtext', verborgen: true },
+    { name: 'seiten', titel: 'Seitengrößen (pt)', art: 'text', verborgen: true },
+    { name: 'platzierungen', titel: 'Platzierte Werte', art: 'langtext', verborgen: true },   // für Vordrucke ohne Formularfelder (formular.ts Platzierung)
     { name: 'entfallen', titel: 'nicht mehr verwenden', art: 'ja_nein', spalte: true, breite: 90, gruppe: 'Vordruck' },
   ],
 };
