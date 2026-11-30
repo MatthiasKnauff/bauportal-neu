@@ -1,45 +1,12 @@
-// Planungsassistent fürs Gebäude: eine geführte Art, die Gebäudekarte des Gebäudemodells auszufüllen – Schritt für
-// Schritt statt alle Felder auf einmal. Es gibt keinen eigenen Speicher: jede Eingabe ist ein Befehl auf das Gebäude,
-// alle Apps lesen dort. Dieselben Schritte im Gebäudemodell und im Bauzeitenplan (dort kommt „Leistungen“ dazu).
-import { For, Show, createSignal } from 'solid-js';
+// Gebäudeteile (Bestand, Anbau, Aufstockung …) in der Gebäudekarte und im Reiter „Planung“. Die geführten Schritte zum Gebäude
+// sind der Reiter „Planung“ (ui/planung.tsx) – derselbe im Gebäudemodell und im Bauzeitenplan.
+import { Show, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
-import { gilt, type Feld } from '../kern/modell';
 import { modell } from './unterbau/api';
-import { darf } from './unterbau/api';
-import { Detailkarte, feldAendern } from './baukasten/detailkarte';
+import { Detailkarte } from './baukasten/detailkarte';
 import { Schwebefenster } from './baukasten/schwebefenster';
 import { Unterliste } from './baukasten/unterliste';
-import { FeldEingabe } from './baukasten/feld';
-import { Schrittweise, type Schritt } from './baukasten/schrittweise';
 import { sicht } from './unterbau/abgleich';
-
-// Abschnitt der Gebäudekarte → Frage des Assistenten (wie im bisherigen Bauportal)
-const FRAGEN: Record<string, string> = { Gebäude: 'Was wird gebaut?', Bestand: 'Am Bestand', Größe: 'Größe des Gebäudes', Bauweise: 'Bauweise und Dach', 'Technik und Ausbau': 'Technik und Ausbau' };
-
-/** Die Schritte für ein Gebäude – aus den Abschnitten seines Datenmodells (Felder mit Bedingung nur, wenn sie gelten). */
-export function gebaeudeSchritte(id: string): Schritt[] {
-  const m = modell('gebaeude');
-  const z = (): Zeile | undefined => sicht.gebaeude?.[id];
-  const abschnitte = [...new Set(m.felder.filter((f) => f.gruppe && FRAGEN[f.gruppe]).map((f) => f.gruppe!))];
-  return abschnitte.map((g) => ({
-    titel: FRAGEN[g]!,
-    inhalt: () => {
-      const felder = (): Feld[] => m.felder.filter((f) => f.gruppe === g && !f.verborgen && z() && gilt(f, z()!.werte, m));
-      return (
-        <div class="raster">
-          <For each={felder()}>{(f) => <FeldEingabe feld={f} wert={z()!.werte[f.name] ?? null} objekt="gebaeude" zusammenhang={z()!.werte} herkunft={z()!.herkunft?.[f.name]}
-            gesperrt={!darf('gebaeude', 'schreiben')} onWert={(w, h) => feldAendern(m, z()!, f, w, h)} />}</For>
-          {/* wie bisher bei „Was wird gebaut?“: die Gebäudeteile (Bestand, Anbau, Aufstockung …) gleich dazu */}
-          <Show when={g === 'Gebäude' && z()}><div class="ganz"><GebaeudeTeile gebaeude={z()!} /></div></Show>
-        </div>
-      );
-    },
-  }));
-}
-
-export function GebaeudeAssistent(p: { gebaeude: string; knopf?: string }) {
-  return <Schrittweise knopf={p.knopf ?? 'Planungsassistent – Schritt für Schritt'} titel="Planungsassistent" schritte={gebaeudeSchritte(p.gebaeude)} />;
-}
 
 /** Gebäudeteile in der Gebäudekarte: Bestand und Anbau, Aufstockung … – das Gebäude selbst ist der erste Teil.
  *  Ein Teil nennt nur, was bei ihm anders ist; Klick öffnet ihn im Schwebefenster. */

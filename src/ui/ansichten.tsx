@@ -11,7 +11,7 @@ import { GRUNDLAGEN } from '../module/ava/besprechung';
 import { BueroLogo } from './buerologo';
 import { KatalogListe, KatalogNetz } from './katalognetz';
 import { Darstellungsseite } from './designwahl';
-import { GebaeudeAssistent, GebaeudeTeile } from './gebaeudeschritte';
+import { GebaeudeTeile } from './gebaeudeschritte';
 import { Kostenrahmen } from './kostenrahmen';
 import { KontaktOben, Kontaktwege, mitAnsprechpartner } from './kontaktwege';
 import { Nachschlagen } from './baukasten/nachschlagen';
@@ -476,10 +476,13 @@ const ANPASSUNG: Record<string, Anpassung> = {
   // Gebäudemodell: in jeder seiner Ansichten lässt sich der Assistent starten und eine IFC-Datei einlesen
   ...Object.fromEntries(['bauteil', 'raum', 'geschoss', 'gebaeude'].map((o) => [o, {
     knoepfe: (z) => (darf('bauteil', 'schreiben') ? [{ titel: 'Assistent', zeichen: 'assistent', gruppe: 'Planen', tun: () => assistentStarten(String(z.projekt), String(z.version)) }, { titel: 'IFC einlesen', zeichen: 'datei_hoch', gruppe: 'Planen', tun: () => ifcEinlesen(String(z.projekt), String(z.version)) }] : []),
+    // derselbe Reiter „Planung“ wie im Bauzeitenplan (statt eigener Schritte): die Angaben zum Gebäude dieser Version, mit dem gültigen Bauzeitenplan auch Leistungen und Baubeginn
+    detailsReiter: (m) => ({ reiter: [{ titel: 'Planung', inhalt: () => <Planung projekt={String(m.fest().projekt ?? '')} gebaeudeVersion={String(m.fest().version ?? '')}
+      version={lebende('version').find((v) => v.werte.projekt === m.fest().projekt && v.werte.bereich === 'bauzeitenplan' && v.werte.gueltig)?.id} /> }], wahl: planungsReiter, onWahl: setPlanungsReiter }),
     // mehrere wählen und gemeinsam ändern (ein Feld für alle setzen), Excel der Auswahl
     // die Gebäudekarte: Assistent, Kostenrahmen und weitere Gebäudeteile
     ...(o === 'gebaeude' ? {
-      kartenZusatz: (z: Zeile) => <><GebaeudeAssistent gebaeude={z.id} /><Kostenrahmen gebaeude={z} /><GebaeudeTeile gebaeude={z} /></>,
+      kartenZusatz: (z: Zeile) => <><Kostenrahmen gebaeude={z} /><GebaeudeTeile gebaeude={z} /></>,
       // ohne Gebäude: wie im bisherigen Bauportal fragen, wie man beginnen will
       leer: (z: Record<string, string | number | boolean | null>, neu: () => void) => (
         <div class="mitte leer-seite">

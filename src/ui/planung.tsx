@@ -35,11 +35,16 @@ const SCHRITTE: { k: string; titel: string; fliesst: string }[] = [
 ];
 type Planteil = Pick<Angaben, 'takt' | 'auswahl' | 'dauern' | 'faktor' | 'eigene' | 'reihenfolge' | 'geschossweise'> & { notizen?: Record<string, string[]> };
 
-export function Planung(p: { projekt: string; version: string }) {
+/** version: die Version des Bauzeitenplans (ohne: nur die Angaben zum Gebäude, z. B. im Gebäudemodell ohne Bauzeitenplan);
+ *  gebaeudeVersion: im Gebäudemodell die Version, die man gerade sieht (sonst die gültige). */
+export function Planung(p: { projekt: string; version?: string; gebaeudeVersion?: string }) {
+  // im Gebäudemodell entfällt „Aus dem Gebäudemodell“; ohne Bauzeitenplan auch Leistungen und Baubeginn
+  const schritte = SCHRITTE.filter((x) => !(p.gebaeudeVersion && x.k === 'plaene') && (p.version || !['lst', 'start'].includes(x.k)));
+  const stelle = (k: string) => schritte.findIndex((x) => x.k === k);
   const katalog = createMemo(() => katalogAus(lebende('leistungsvorlage'), lebende('planregel')));
   const zp = () => lebende('zeitplan').find((z) => z.werte.version === p.version);
   // das Gebäude aus der gültigen Version des Gebäudemodells
-  const gmVersion = () => lebende('version').find((x) => x.werte.projekt === p.projekt && x.werte.bereich === 'gebaeudemodell' && x.werte.gueltig);
+  const gmVersion = () => lebende('version').find((x) => (p.gebaeudeVersion ? x.id === p.gebaeudeVersion : x.werte.projekt === p.projekt && x.werte.bereich === 'gebaeudemodell' && x.werte.gueltig));
   const geb = (): Zeile | undefined => { const v = gmVersion(); return v ? lebende('gebaeude').find((x) => x.werte.version === v.id) : undefined; };
   const bauteile = () => { const v = gmVersion(); return v ? lebende('bauteil').filter((x) => x.werte.version === v.id) : []; };
   const geschosse = () => { const v = gmVersion(); return v ? lebende('geschoss').filter((x) => x.werte.version === v.id && Number(x.werte.ebene) >= 0).length : 0; };
@@ -81,7 +86,7 @@ export function Planung(p: { projekt: string; version: string }) {
     </Show>;
   };
   const gruppe = (g: string, kacheln = true) => gm.felder.filter((f) => f.gruppe === g && !f.verborgen).map((f) => feld(f.name, kacheln));
-  const erstWaehlen = () => <><p class="pa-h">Bitte zuerst wählen, was gebaut wird.</p><div class="pa-nav"><button type="button" class="knopf" onClick={() => setNr(1)}>Zu „Was wird gebaut?“</button></div></>;
+  const erstWaehlen = () => <><p class="pa-h">Bitte zuerst wählen, was gebaut wird.</p><div class="pa-nav"><button type="button" class="knopf" onClick={() => setNr(stelle('type'))}>Zu „Was wird gebaut?“</button></div></>;
   const beschreibung = () => {
     const w = geb()?.werte; if (!w) return '';
     const t = (n: string) => { const f = feldVon(n), x = w[n]; return f.optionen?.find((o) => o.wert === x)?.titel ?? ''; };
@@ -92,6 +97,7 @@ export function Planung(p: { projekt: string; version: string }) {
 
   // Notizen zu einem Abschnitt (wie bisher unter Größe, Bauweise und Dach)
   const Notizen = (q: { k: string }) => {
+    if (!zp()) return null;   // Notizen stehen am Kalender des Bauzeitenplans
     const [text, setText] = createSignal('');
     const liste = () => plan().notizen?.[q.k] ?? [];
     const setzen = (l: string[]) => planSetzen({ notizen: { ...(plan().notizen ?? {}), [q.k]: l } }, 'Notiz ändern');
@@ -253,17 +259,22 @@ export function Planung(p: { projekt: string; version: string }) {
     return <>
       <p class="pa-h"><b>{beschreibung() || 'Noch keine Angaben'}</b>{zp()?.werte.anfang ? ` · Baubeginn ${String(zp()!.werte.anfang).slice(0, 10).split('-').reverse().join('.')}` : ''}</p>
       <p class="pa-h">Die Angaben stehen am Gebäude im Gebäudemodell – Kosten, Ausschreibung, Bauantrag und die anderen Apps lesen dort; Auswahl und Dauern der Leistungen stehen an dieser Version des Bauzeitenplans.</p>
-      <div class="pa-nav"><button type="button" class="knopf haupt" disabled={!as() || !gewaehlt().size || !darf('vorgang', 'schreiben')} onClick={erzeugen}>Bauzeitenplan aus den Angaben erzeugen ({gewaehlt().size})</button></div>
-      <div class="pa-nav"><button type="button" class="knopf" onClick={() => appOeffnen('gebaeudemodell')}>↗ Gebäudemodell</button></div>
+      <Show when={p.version} fallback={<p class="pa-h">Leistungen und Baubeginn kommen dazu, sobald es zu diesem Projekt einen Bauzeitenplan gibt.</p>}>
+        <div class="pa-nav"><button type="button" class="knopf haupt" disabled={!as() || !gewaehlt().size || !darf('vorgang', 'schreiben')} onClick={erzeugen}>Bauzeitenplan aus den Angaben erzeugen ({gewaehlt().size})</button></div>
+      </Show>
+      <div class="pa-nav">{p.gebaeudeVersion
+        ? <button type="button" class="knopf" onClick={() => appOeffnen('bauzeitenplan')}>↗ Bauzeitenplan</button>
+        : <button type="button" class="knopf" onClick={() => appOeffnen('gebaeudemodell')}>↗ Gebäudemodell</button>}</div>
     </>;
   };
 
   // ------------------------------------------------------------------ Schritt für Schritt · Alles auf einer Seite
   const [art, setArt] = createSignal(merk('sicht') === 'alles' ? 'alles' : 'schritt');
-  const [nr, setNrRoh] = createSignal(Number(merk(`schritt.${p.version}`)) || (geb() ? 1 : 0));
-  const setNr = (i: number) => { const n = Math.max(0, Math.min(SCHRITTE.length - 1, i)); setNrRoh(n); merk(`schritt.${p.version}`, String(n)); };
-  const s = () => SCHRITTE[nr()]!;
-  const fertigBis = (i: number) => i < nr() && (i === 0 || !!geb());
+  const merkSchritt = `schritt.${p.version ?? p.gebaeudeVersion ?? ''}`;
+  const [nr, setNrRoh] = createSignal(Math.min(schritte.length - 1, Number(merk(merkSchritt)) || (geb() ? Math.max(0, stelle('type')) : 0)));
+  const setNr = (i: number) => { const n = Math.max(0, Math.min(schritte.length - 1, i)); setNrRoh(n); merk(merkSchritt, String(n)); };
+  const s = () => schritte[nr()]!;
+  const fertigBis = (i: number) => i < nr() && (schritte[i]!.k === 'plaene' || !!geb());
   return (
     <div class="pa" data-pa-schritt={art() === 'alles' ? 'alles' : s().k}>
       <div class="auswahl pa-um" role="radiogroup" aria-label="Ansicht des Assistenten">
@@ -271,15 +282,15 @@ export function Planung(p: { projekt: string; version: string }) {
         <button type="button" role="radio" aria-checked={art() === 'alles'} classList={{ aktiv: art() === 'alles' }} onClick={() => { setArt('alles'); merk('sicht', 'alles'); }}>Alles auf einer Seite</button>
       </div>
       <Show when={art() === 'schritt'} fallback={
-        <For each={SCHRITTE.slice(1)}>{(x) => <section class="pa-sec" data-pa-sec={x.k}><h4>{x.titel}</h4>{inhalt(x.k)}</section>}</For>}>
+        <For each={schritte.filter((x) => x.k !== 'plaene')}>{(x) => <section class="pa-sec" data-pa-sec={x.k}><h4>{x.titel}</h4>{inhalt(x.k)}</section>}</For>}>
         <div class="pa-dots">
-          <For each={SCHRITTE}>{(x, i) => <button type="button" classList={{ cur: i() === nr(), ok: fertigBis(i()) }} title={x.titel} aria-label={x.titel} aria-current={i() === nr() ? 'step' : undefined} onClick={() => setNr(i())} />}</For>
+          <For each={schritte}>{(x, i) => <button type="button" classList={{ cur: i() === nr(), ok: fertigBis(i()) }} title={x.titel} aria-label={x.titel} aria-current={i() === nr() ? 'step' : undefined} onClick={() => setNr(i())} />}</For>
         </div>
-        <div><div class="pa-n">Schritt {nr() + 1} von {SCHRITTE.length} · {geb() ? 'gespeichert' : 'noch leer'}</div><h3>{s().titel}</h3></div>
+        <div><div class="pa-n">Schritt {nr() + 1} von {schritte.length} · {geb() ? 'gespeichert' : 'noch leer'}</div><h3>{s().titel}</h3></div>
         <div class="pa-inhalt"><Show when={s().k} keyed>{(k) => inhalt(k)}</Show></div>
         <div class="pa-nav pa-weiter">
           <button type="button" class="knopf" disabled={nr() === 0} onClick={() => setNr(nr() - 1)}>Zurück</button><span />
-          <Show when={nr() < SCHRITTE.length - 1} fallback={<button type="button" class="knopf haupt" onClick={() => setPlanungsReiter(null)}>Fertig</button>}>
+          <Show when={nr() < schritte.length - 1} fallback={<button type="button" class="knopf haupt" onClick={() => setPlanungsReiter(null)}>Fertig</button>}>
             <button type="button" class="knopf haupt" onClick={() => setNr(nr() + 1)}>{s().k === 'plaene' ? 'Überspringen' : 'Weiter'}</button>
           </Show>
         </div>
