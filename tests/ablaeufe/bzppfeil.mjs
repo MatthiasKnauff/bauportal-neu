@@ -35,6 +35,8 @@ for (const zoom of ['', '0.9']) {
   await a.mouse.move(zx, zy, { steps: 6 }); await a.waitForTimeout(100);
   const ende = await a.locator('line.bzp-zieh').evaluate((l) => { const m = l.getScreenCTM(); return { x: m.a * l.x2.baseVal.value + m.e, y: m.d * l.y2.baseVal.value + m.f }; }).catch(() => null);
   ok(!!ende && Math.abs(ende.x - zx) < 2 && Math.abs(ende.y - zy) < 2, `Linienende am Mauszeiger${zoom ? ' bei 90 %' : ''} (${ende ? `${Math.round(ende.x - zx)}/${Math.round(ende.y - zy)} px daneben` : 'keine Linie'})`);
+  ok(/bzp-zieh-spitze/.test(await a.locator('line.bzp-zieh').getAttribute('marker-end') ?? '') && await a.locator('#bzp-zieh-spitze path').count() === 1, 'gezogene Linie mit Spitze');
+  if (!zoom) await a.screenshot({ path: '/tmp/pruef/pfeil-zieh.png', clip: { x: p.x - 20, y: p.y - 40, width: 320, height: 200 } });
   await a.keyboard.press('Escape'); await a.mouse.move(p.x + p.width / 2, p.y + p.height / 2); await a.mouse.up(); await a.waitForTimeout(300);
 }
 // zurück auf 100 %

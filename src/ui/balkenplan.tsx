@@ -868,9 +868,10 @@ export function Balkenplan(p: Mitte) {
               gezeichnet, nicht die ganze Balkenfläche (sonst hängt die Spitze bei großen Plänen der Maus nach) */}
           {/* Verknüpfen: Linie und Zielzeile werden beim Ziehen direkt gesetzt (linkZeigen) – hier nur Anfang und Sichtbarkeit */}
           <svg class="bzp-zieh-ebene" width={breiteR()} height={flaechenZeilen() * H()} style={{ left: `${breiteT()}px`, top: `${KOPF()}px` }} aria-hidden="true">
+            <defs><marker id="bzp-zieh-spitze" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L8,4 L0,8 z" /></marker></defs>
             <rect ref={linkZiel} x={0} width={breiteR()} height={H()} class="bzp-zielzeile" style={{ display: 'none' }} />
             <Show when={ziehen()?.art === 'link' && erg().termine.get(ziehen()!.id)}>{(tg) => { const t = () => (ziehen()?.teil != null && tg().abschnitte[ziehen()!.teil!]) || tg();
-              return <line ref={linkLinie} x1={xEnde(t().s, t().f) + 9} y1={(ziehen()?.y ?? 0) + H() / 2} class="bzp-zieh" />; }}</Show>
+              return <line ref={linkLinie} x1={xEnde(t().s, t().f) + 9} y1={(ziehen()?.y ?? 0) + H() / 2} class="bzp-zieh" marker-end="url(#bzp-zieh-spitze)" />; }}</Show>
           </svg>
           <div class="bzp-zeilen" style={{ top: `${KOPF()}px`, width: `${breiteT() + breiteR()}px` }}>
             <For each={sichtbar()}>{(v) => {

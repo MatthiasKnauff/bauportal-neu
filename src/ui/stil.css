@@ -568,7 +568,8 @@ td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb,
 .bzp-pfeil { --pfeil: #1f3864; } .bzp-pfeil.kritisch { --pfeil: var(--gefahr); } .bzp-pfeil.vor { --pfeil: #1e6fd9; } .bzp-pfeil.nach { --pfeil: #e8710a; }
 .bzp-pfeil path { fill: none; stroke: var(--pfeil); stroke-width: 1.8; } .bzp-pfeil .bzp-spitze { fill: var(--pfeil); stroke: none; }
 .bzp-pfeil.vor path, .bzp-pfeil.nach path { stroke-width: 2.4; }
-.bzp-zieh { stroke: #f08a00; stroke-width: 2; stroke-dasharray: 5 3; pointer-events: none; }   /* wie bisher orange, ohne Spitze (die Maus ist das Ende) */
+.bzp-zieh { stroke: #f08a00; stroke-width: 2; stroke-dasharray: 5 3; pointer-events: none; }   /* wie bisher orange, mit Spitze an der Maus */
+#bzp-zieh-spitze path { fill: #f08a00; }
 .bzp-zielzeile { fill: color-mix(in srgb, var(--akzent) 12%, transparent); stroke: var(--akzent); stroke-width: 1; pointer-events: none; }
 .bzp-leer { padding: calc(8 * var(--px)) calc(12 * var(--px)); }
 .plandruck { display: flex; gap: calc(16 * var(--px)); min-height: 0; height: 100%; width: 100%; }
