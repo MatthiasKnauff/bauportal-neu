@@ -84,7 +84,7 @@ export function Detailkarte(p: {
   const ebenen = () => ebenenWerte(p.modell, p.zeile.werte);
   const wirksame = () => (p.modell.erben ? wirksam(p.modell, p.zeile.werte, ebenen()).werte : p.zeile.werte);
   // Gruppen nach Titel (Text) und Felder als Teile des Modells: eine Änderung zeichnet nichts neu (Fokus, offene Gruppen bleiben)
-  const gruppenListe = createMemo(() => gruppen(p.modell, wirksame(), p.verborgen).filter((g) => !p.nurGruppen || p.nurGruppen.includes(g.titel)));
+  const gruppenListe = createMemo(() => gruppen(p.modell, wirksame(), p.verborgen).filter((g) => (p.nurGruppen ? p.nurGruppen.includes(g.titel) : !p.modell.eigeneFenster?.includes(g.titel))));
   const gruppenTitel = createMemo(() => gruppenListe().map((g) => g.titel), undefined, { equals: (a, b) => a.length === b.length && a.every((x, i) => x === b[i]) });
   const erbe = (f: Feld) => {
     const e = p.modell.erben; if (!f.erbt || !e) return undefined;

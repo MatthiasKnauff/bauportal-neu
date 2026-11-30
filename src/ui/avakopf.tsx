@@ -24,6 +24,12 @@ export { setAktivesLv };
 /** Reihenfolge der LVs: nach Nummer, archivierte am Ende. */
 export const lvFolge = (a: Zeile, b: Zeile) => Number(!!a.werte.archiviert) - Number(!!b.werte.archiviert) || String(a.werte.nummer ?? '').localeCompare(String(b.werte.nummer ?? ''), 'de', { numeric: true });
 /** Das gewählte LV des Projekts – sonst sein erstes (nach Nummer). */
+/** Die Ausschreibungsdaten eines LV als Fenster über der Ansicht – nur die Abschnitte, die nur die Ausschreibung betreffen
+ *  (lv.eigeneFenster); Nummer, Bezeichnung, Gewerk usw. stehen in der Karte des LV. */
+export function ausschreibungsdatenOeffnen(z: { id: string; werte: Record<string, unknown> }): void {
+  karteOeffnen({ objekt: 'lv', id: z.id, titel: `Ausschreibungsdaten – LV ${[z.werte.nummer, z.werte.name].filter(Boolean).join(' ')}`, ohneOben: true, nurGruppen: modell('lv').eigeneFenster });
+}
+
 export function gewaehltesLv(): Zeile | undefined {
   const pr = projektId(), imProjekt = (z: Zeile | undefined) => (z && !z.geloescht && z.werte.projekt === pr ? z : undefined);
   return imProjekt(sicht.lv?.[aktivesLv() ?? ''])
@@ -63,7 +69,7 @@ function AvaKopf(p: Mitte): JSX.Element {
   /** Ausschreibungsdaten, die dieses LV anders hat als das Projekt (bzw. das Büro) – wie bisher als Zahl mit den Feldnamen als Hinweis. */
   const abweichend = () => { const z = lv(); if (!z) return []; const eb = ebenenWerte(m(), z.werte);
     return m().felder.filter((f) => f.erbt && !istLeer(z.werte[f.name]) && (() => { const g = geerbt(m(), f, eb); return !!g && String(g.wert) !== String(z.werte[f.name]); })()).map((f) => f.titel); };
-  const datenOeffnen = () => { const z = lv(); if (z) karteOeffnen({ objekt: 'lv', id: z.id, titel: `Ausschreibungsdaten – LV ${[z.werte.nummer, z.werte.name].filter(Boolean).join(' ')}`, ohneOben: true }); };
+  const datenOeffnen = () => { const z = lv(); if (z) ausschreibungsdatenOeffnen(z); };
   const app = useContext(AppUmgebung);
   const ansichtTitel = () => app?.reiter().find((r) => r.id === app.aktiv())?.titel ?? 'Ausschreibung';
   return (
@@ -80,7 +86,7 @@ function AvaKopf(p: Mitte): JSX.Element {
         </Show>
         {angaben().map(([k, w, t]) => <button type="button" class="kopf-angabe" title={t ? `Eigene Angaben dieses LV: ${t}` : 'Ausschreibungsdaten öffnen'} onClick={datenOeffnen}><small>{k}</small>{w}</button>)}
           <button type="button" class="knopf klein" title="Projektdaten: Bauherr:in, Baustelle, Beteiligte, Termine – gelten für alle Apps des Projekts" onClick={() => karteOeffnen({ objekt: 'projekt', id: String(z().werte.projekt), titel: 'Projektdaten' })}><Zeichen name="bearbeiten" groesse={14} /> Projektdaten</button>
-          <button type="button" class="knopf klein" title="Ausschreibungsdaten dieses LV: Vergabenummer, Fristen, Ausführung, Kostenansatz" onClick={() => karteOeffnen({ objekt: 'lv', id: z().id, titel: `Ausschreibungsdaten – LV ${[z().werte.nummer, z().werte.name].filter(Boolean).join(' ')}`, ohneOben: true })}><Zeichen name="bearbeiten" groesse={14} /> Ausschreibungsdaten</button>
+          <button type="button" class="knopf klein" title="Ausschreibungsdaten dieses LV: Vergabenummer, Fristen, Ausführung, Kostenansatz" onClick={datenOeffnen}><Zeichen name="bearbeiten" groesse={14} /> Ausschreibungsdaten</button>
         </span>
       </div>
     )}</Show>

@@ -67,6 +67,9 @@ export interface ObjektModell {
   eigenFeld?: string;
   /** Abschnitte der Karte, die zunächst zugeklappt sind (z. B. „Firma / Rechnung“ bei Adressen). */
   eingeklappt?: string[];
+  /** Abschnitte mit eigenem Fenster (z. B. die Ausschreibungsdaten am Projekt): Sie stehen nur dort (Karte mit nurGruppen), nicht noch
+   *  einmal in der allgemeinen Karte des Objekts – keine Doppelungen. */
+  eigeneFenster?: string[];
   /** Name der Art eines Eintrags nach einem seiner Felder (z. B. Positionen mit art = titel heißen „Gliederungspunkt“) – in der Karte
    *  (Abschnitt, der wie das Objekt heißt, und Löschen). Ohne Treffer gilt „titel“. */
   artTitel?: { feld: string; titel: Record<string, string> };

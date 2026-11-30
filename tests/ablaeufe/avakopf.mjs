@@ -33,12 +33,14 @@ ok(await kopf.getByRole('button', { name: 'Archivieren' }).count() === 0, 'kein 
 await kopf.getByRole('button', { name: /Ausschreibungsdaten/ }).click();
 const d = a.getByRole('dialog', { name: /Ausschreibungsdaten/ }); await d.waitFor();
 ok(await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true, selected: true }).count() === 1, 'Fenster über dem LV – die Ansicht bleibt');
-const nr = d.getByLabel('LV-Nr.'); const alt = await nr.inputValue();
+ok(await d.getByLabel('LV-Nr.').count() === 0 && await d.locator('[data-gruppe="Ausschreibung"]').count() === 1, 'nur die Ausschreibungsdaten – LV-Nr. usw. stehen in der Karte des LV');
+const nr = d.getByLabel('Vergabenummer'); const alt = await nr.inputValue();
 await nr.fill(alt + '-X'); await nr.blur(); await a.waitForTimeout(300);
 await d.getByRole('button', { name: 'Abbrechen' }).click();
 ok(await a.getByText('Änderungen verwerfen?').count() === 1, 'Abbrechen fragt nach');
 await a.getByRole('button', { name: 'Verwerfen' }).click(); await a.waitForTimeout(500);
-ok(await d.count() === 0 && !(await kopf.locator('.kopf-lv .auswahlliste-knopf').innerText()).includes('-X'), 'verworfen: LV-Nr. wie vorher');
+const lvJetzt = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte.lv.filter((x) => String(x.werte.vergabenummer ?? '').endsWith('-X'));
+ok(await d.count() === 0 && lvJetzt.length === 0, 'verworfen: Vergabenummer wie vorher');
 await kopf.getByRole('button', { name: /Projektdaten/ }).click();
 const pd = a.getByRole('dialog', { name: 'Projektdaten' }); await pd.waitFor();
 await pd.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(200);

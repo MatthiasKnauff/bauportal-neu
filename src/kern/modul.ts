@@ -55,7 +55,7 @@ export interface Dokumentart {
   /** Felder, an denen ein vorhandener Eintrag erkannt wird – dann wird er ergänzt statt neu angelegt (z. B. Angebot: LV und Bieter:in) */
   vorhanden?: string[];
 }
-export interface Ergaenzung { objekt: string; felder: Feld[]; eingeklappt?: string[]; erben?: Erben }
+export interface Ergaenzung { objekt: string; felder: Feld[]; eingeklappt?: string[]; eigeneFenster?: string[]; erben?: Erben }
 export type Handystufe = 'voll' | 'eigen' | 'ansicht' | 'lesen' | 'keine';
 
 /** Ein Katalog füllt ein Objekt (seine Einträge erkennt man an der Kennung, Feld „kennung“) – oder einen Nachschlag. */
@@ -142,7 +142,7 @@ export class Modulregister {
       const m = this.modelle.get(e.objekt);
       if (!m) throw new Error(`Modul „${z.id}“ ergänzt „${e.objekt}“, das fehlt`);
       if (e.erben && m.erben) throw new Error(`Modul „${z.id}“: „${e.objekt}“ erbt schon`);
-      const neu: ObjektModell = { ...m, felder: [...m.felder, ...e.felder], ...(e.eingeklappt ? { eingeklappt: [...(m.eingeklappt ?? []), ...e.eingeklappt] } : {}), ...(e.erben ? { erben: e.erben } : {}) };
+      const neu: ObjektModell = { ...m, felder: [...m.felder, ...e.felder], ...(e.eingeklappt ? { eingeklappt: [...(m.eingeklappt ?? []), ...e.eingeklappt] } : {}), ...(e.eigeneFenster ? { eigeneFenster: [...(m.eigeneFenster ?? []), ...e.eigeneFenster] } : {}), ...(e.erben ? { erben: e.erben } : {}) };
       pruefeModell(neu);
       this.modelle.set(m.name, neu);
       for (const [id, x] of this.zettel) if (x.objekte.includes(m)) this.zettel.set(id, { ...x, objekte: x.objekte.map((o) => (o === m ? neu : o)) });

@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-30-wahlknoepfe-gefuellt', zeit: '2026-11-30T12:30', stand: 'NEU', titel: 'Auswahlknöpfe: die Wahl ist ganz gefüllt',
+  { id: '2026-11-30-keine-doppelungen-ava', zeit: '2026-11-30T13:00', stand: 'NEU', app: 'ava', ansicht: 'lv', titel: 'Ausschreibung: keine Doppelungen mehr',
+    text: 'Was nur die Ausschreibung betrifft, steht nur noch unter „Ausschreibungsdaten“: In den Projektdaten gibt es den Abschnitt „Ausschreibung (alle LVs)“ nicht mehr, in der Karte des LV rechts stehen nur Nummer, Bezeichnung, Gewerk, Stand, Sicherheiten, Vorbemerkungen und Notiz – Vergabe, Fristen, Angebotsaufforderung, Vertragsbedingungen und Ausführung unter „Ausschreibungsdaten“ (auch per Doppelklick aufs LV).' },
+  { id: '2026-11-30-wahlknoepfe-gefuellt', zeit: '2026-11-30T12:30', stand: '9ad75dc', titel: 'Auswahlknöpfe: die Wahl ist ganz gefüllt',
     text: 'Bei Auswahlknöpfen (z. B. Hell · Dunkel, Schriftart, Alle · Mängel · Termine) ist der gewählte Knopf jetzt ganz in der Akzentfarbe gefüllt statt nur umrandet – überall im Bauportal gleich. Ein geerbter Wert bleibt blass angedeutet.' },
   { id: '2026-11-30-partner-handy', zeit: '2026-11-30T12:00', stand: '4364f59', app: 'bauzeitenplan', ansicht: 'plan', titel: 'Partnerportal: Bauzeitenplan am Handy',
     text: 'Öffnet jemand einen freigegebenen Bauzeitenplan am Handy, sieht sie oder er statt des großen Plans eine Liste wie im Bauportal am Handy: Zeitraum, wie lange noch, was gerade läuft, was in den nächsten 14 Tagen beginnt, danach und erledigt – mit Fortschritt nur, wenn er freigegeben ist. Das PDF gibt es weiter oben.' },

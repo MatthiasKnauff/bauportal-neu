@@ -9,14 +9,13 @@ await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has
 await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click();
 const kopf = a.locator('.ansicht-kopf'); await kopf.waitFor();
 const waehle = async (d, label, option) => { await d.locator('.feld').filter({ has: a.locator('label', { hasText: new RegExp('^' + label.replace(/[/()]/g, '\\$&')) }) }).first().locator('.auswahlliste-knopf').click(); await a.getByRole('option', { name: option }).first().click(); await a.waitForTimeout(300); };
-// 1. am Projekt für alle LVs vorgeben
+// 1. Projektdaten ohne Ausschreibungsdaten (keine Doppelung); am Projekt für alle LVs vorgeben (hier über den Befehl)
 await kopf.getByRole('button', { name: /Projektdaten/ }).click();
 const pd = a.getByRole('dialog', { name: 'Projektdaten' }); await pd.waitFor();
-const gruppe = pd.locator('details[data-gruppe="Ausschreibung (alle LVs)"]');
-ok(await gruppe.count() === 1, 'Projektdaten: Gruppe „Ausschreibung (alle LVs)“ (zugeklappt)');
-await gruppe.locator('summary').click();
-await waehle(gruppe, 'Vergabeart', 'Beschränkte Ausschreibung');
+ok(await pd.locator('[data-gruppe="Ausschreibung (alle LVs)"]').count() === 0 && await pd.getByText('Bauherr:in').count() > 0, 'Projektdaten: keine Ausschreibungsdaten darin');
 await pd.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(300);
+const pr = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte.projekt.find((x) => /Musterprojekt/.test(x.werte.name));
+await a.request.post('http://localhost:8000/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'projekt', art: 'aendern', objektId: pr.id, werte: { lv_vergabeart: 'Beschränkte Ausschreibung' } }] } }); await a.waitForTimeout(500);
 // 2. das LV erbt
 await kopf.getByRole('button', { name: /Ausschreibungsdaten/ }).click();
 const d = a.getByRole('dialog', { name: /Ausschreibungsdaten/ }); await d.waitFor();

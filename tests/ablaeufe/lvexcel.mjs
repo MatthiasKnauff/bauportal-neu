@@ -30,10 +30,12 @@ await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Aussch
 const leiste = a.getByRole('toolbar', { name: 'Menüleiste' });
 await a.getByRole('tab', { name: 'Leistungsverzeichnis' }).click();
 const rz = a.locator('.lvt-lv:not(.offen)', { hasText: 'Malerarbeiten' }); if (await rz.count()) await rz.first().click(); await a.waitForTimeout(300);
-{ const k = a.locator('.platz-rechts'); await k.getByRole('button', { name: 'übernehmen' }).first().waitFor({ timeout: 5000 }).catch(() => {});
+{ await a.locator('.ansicht-kopf').getByRole('button', { name: /Ausschreibungsdaten/ }).click();
+  const k = a.getByRole('dialog', { name: /Ausschreibungsdaten/ }); await k.getByRole('button', { name: 'übernehmen' }).first().waitFor({ timeout: 5000 }).catch(() => {});
   ok(/Vorschlag: M-001-034-20\d\d/.test(await k.innerText()), 'Vergabenummer vorgeschlagen (Schema {projekt}-{lv}-{jahr})');
   await k.getByRole('button', { name: 'übernehmen' }).first().click(); await a.waitForTimeout(300);
-  ok(/^M-001-034-20\d\d$/.test(await k.getByLabel('Vergabenummer').inputValue()), 'übernommen'); }
+  ok(/^M-001-034-20\d\d$/.test(await k.getByLabel('Vergabenummer').inputValue()), 'übernommen');
+  await k.getByRole('button', { name: 'OK' }).click(); await k.waitFor({ state: 'detached' }); }
 await leiste.getByRole('button', { name: 'Export' }).click();
 const [dl] = await Promise.all([a.waitForEvent('download'), a.getByRole('menuitem', { name: 'Excel' }).click()]);
 const pfad = '/tmp/pruef/' + dl.suggestedFilename(); await dl.saveAs(pfad);
@@ -66,6 +68,7 @@ await a.keyboard.press('Control+z'); await a.waitForTimeout(300);
   ok(s2.lv_position.filter((x) => !x.geloescht && x.werte.lv === lv2 && x.werte.art === 'normal').length === 2, 'ein Rückgängig für beide'); }
 // Doppelklick auf das LV: Ausschreibungsdaten
 await a.locator('.lvt-lv.offen').first().dblclick(); await a.waitForTimeout(600);
-ok(await a.getByRole('tab', { name: 'Leistungsverzeichnisse' }).count() + await a.locator('.platz-rechts', { hasText: 'Vergabenummer' }).count() > 0, 'Doppelklick aufs LV öffnet die Ausschreibungsdaten');
+ok(await a.getByRole('dialog', { name: /Ausschreibungsdaten/ }).getByLabel('Vergabenummer').count() === 1, 'Doppelklick aufs LV öffnet die Ausschreibungsdaten');
+await a.getByRole('dialog', { name: /Ausschreibungsdaten/ }).getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(300);
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();
