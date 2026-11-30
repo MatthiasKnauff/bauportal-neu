@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-30-baukasten', zeit: '2026-11-30T17:40', stand: 'NEU', app: 'gebaeudemodell', ansicht: 'aufbauten', titel: 'Aufbau aus dem Bauteil-Baukasten',
+  { id: '2026-11-30-handy-fenster', zeit: '2026-11-30T17:55', stand: 'NEU', titel: 'Handy: Fenster kompakt in der Mitte',
+    text: 'Fenster (z. B. der Tagesbericht Schritt für Schritt) stehen am Handy jetzt kompakt in der Mitte über Kopf und Leiste unten – so hoch wie ihr Inhalt, Zurück und Weiter immer sichtbar.' },
+  { id: '2026-11-30-baukasten', zeit: '2026-11-30T17:40', stand: '4e95e20', app: 'gebaeudemodell', ansicht: 'aufbauten', titel: 'Aufbau aus dem Bauteil-Baukasten',
     text: 'Der Bauteil-Baukasten des bisherigen Bauportals ist da (Baudaten → Bauteil-Baukasten, 489 Vorlagen; einmal unter Verwaltung → Updates einspielen). Im Gebäudemodell unter Aufbauten: „Aus dem Baukasten …“ – Vorlage wählen, je Schicht eine Option, der Preis je m² kommt live aus der Positionsdatenbank. Die Karte zeigt dann Preis und Kosten (× Menge der Bauteile), und das LV aus dem Gebäudemodell bekommt je Position den Text aus der Positionsdatenbank mit Menge × Faktor.' },
   { id: '2026-11-30-3d-breit', zeit: '2026-11-30T17:00', stand: '528deb0', app: 'gebaeudemodell', ansicht: 'modell3d', titel: '3D: Wände waagerecht auseinanderziehen',
     text: 'Neben ⇕ (Geschosse auseinander) gibt es in der 3D-Ansicht jetzt ⇔: Wände und Bauteile wandern waagerecht von der Mitte nach außen – so sieht man Innenwände und Ecken.' },

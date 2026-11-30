@@ -18,6 +18,12 @@ await d.waitFor();
 await d.locator('.auswahlliste-knopf').first().click(); await a.getByRole('option', { name: 'Regen' }).click();
 await d.getByLabel('Temperatur in °C').fill('7'); await d.getByLabel('Temperatur in °C').blur();
 await a.screenshot({ path: '/tmp/pruef/schritt-1.png' });
+{ // Handy: Fenster über Kopf und Leiste, kompakt in der Mitte, Knöpfe sichtbar
+  const f = await d.boundingBox(), w = await d.getByRole('button', { name: 'Weiter ›' }).boundingBox(), leiste = await a.locator('.handyleiste').boundingBox();
+  ok(f.y > 20 && f.y + f.height < 844 - 20, `Fenster kompakt in der Mitte (oben ${Math.round(f.y)}, Höhe ${Math.round(f.height)})`);
+  ok(Math.abs((f.y + f.height / 2) - 844 / 2) < 30, 'Fenster mittig');
+  ok(w.y + w.height <= f.y + f.height && (!leiste || await a.locator('.fenster-hinter').evaluate((el) => getComputedStyle(el).zIndex) > 60), 'Weiter-Knopf im Fenster und über der Leiste unten');
+}
 await d.getByRole('button', { name: 'Weiter ›' }).click();
 d = a.getByRole('dialog', { name: /Tagesbericht – Anwesende/ }); await d.waitFor();
 await d.getByRole('button', { name: 'Weiter ›' }).click();

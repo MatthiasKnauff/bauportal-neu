@@ -1903,6 +1903,10 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
   /* Tastatur offen (unterbau/geraet): Leiste unten weg, Fenster nur im sichtbaren Teil über der Tastatur */
   html.tastatur .handyleiste { display: none; }
   .fenster-hinter { top: var(--sicht-oben, 0px); bottom: auto; height: var(--sicht-h, 100dvh); }
+  /* Fenster am Handy (Wunsch 30.11.2026): über Kopf und Leiste unten (beide z-index 60), kompakt in der Mitte – so hoch wie der Inhalt,
+     höchstens der sichtbare Teil; rollt nur der Inhalt, Titel und Knöpfe bleiben sichtbar */
+  .fenster-hinter { z-index: 70; align-items: center; padding: calc(12 * var(--px)); }
+  .fenster.gross { height: auto; }
   /* Tabellen: so hoch wie ihre Zeilen, nur noch quer rollbar – welche Zeilen gezeichnet werden, rechnet sie mit dem Fenster */
   .tabelle-rollen, .tabelle-mit-reitern > .tabelle-rollen { flex: none; height: auto; min-height: 0; overflow-x: auto; overflow-y: hidden; }
 }
