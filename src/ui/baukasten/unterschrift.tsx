@@ -7,7 +7,7 @@ import { FeldEingabe } from './feld';
 import { ich, ruf } from '../unterbau/api';
 import { hinweis } from '../unterbau/meldungen';
 
-const pngSenden = async (pfad: string, png: Blob): Promise<{ id?: string }> => {
+export const pngSenden = async (pfad: string, png: Blob): Promise<{ id?: string }> => {
   const r = await fetch(pfad, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'image/png' }, body: png });
   const j = await r.json().catch(() => ({})) as { id?: string; fehler?: string };
   if (!r.ok) throw new Error(j.fehler ?? `Fehler ${r.status}`);

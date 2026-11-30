@@ -2219,3 +2219,22 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .po-datei { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: calc(8 * var(--px)); align-items: center; }
 .po-datei > span { overflow-wrap: anywhere; }
 @media (max-width: 820px) { .po-datei { grid-template-columns: 1fr; } }
+
+/* Verwaltung → Neuigkeiten-Mail (neumail.tsx) */
+.nm-li { display: flex; flex-direction: column; gap: calc(2 * var(--px)); padding: calc(8 * var(--px)); min-width: 0; }
+.nm-g { font-size: calc(12 * var(--px)); text-transform: uppercase; letter-spacing: .05em; color: var(--text-still); margin: calc(10 * var(--px)) 0 calc(4 * var(--px)); font-weight: 600; }
+.nm-e { display: flex; gap: calc(6 * var(--px)); align-items: flex-start; padding: calc(6 * var(--px)) calc(8 * var(--px)); border-radius: calc(calc(7 * var(--px)) * var(--rund)); cursor: pointer; min-width: 0; }
+.nm-e:hover { background: var(--still); }
+.nm-e.an { background: var(--akzent-hell); }
+.nm-e.weg { opacity: .55; }
+.nm-e > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.nm-e small { display: block; color: var(--text-still); font-size: calc(12 * var(--px)); }
+.nm-k { display: flex; flex: none; color: var(--text-still); }
+.nm-k button { border: 0; background: none; color: inherit; cursor: pointer; padding: 0 calc(3 * var(--px)); font: inherit; }
+.nm-k button:hover:not(:disabled) { color: var(--text); }
+.nm-k button:disabled { opacity: .3; cursor: default; }
+.nm-q { width: 100%; box-sizing: border-box; margin-bottom: calc(4 * var(--px)); }
+.nm-ed textarea, .nm-ed input { width: 100%; box-sizing: border-box; }
+.nm-bl { border: 1px solid var(--rand); border-radius: calc(calc(10 * var(--px)) * var(--rund)); padding: calc(12 * var(--px)); margin-top: calc(10 * var(--px)); background: var(--still-hell); }
+.nm-ch { display: flex; gap: calc(6 * var(--px)); align-items: center; flex-wrap: wrap; color: var(--text-still); margin-bottom: calc(8 * var(--px)); }
+.nm-vs { width: 100%; height: 100%; min-height: calc(560 * var(--px)); border: 0; background: #f1f3f6; display: block; }

@@ -11,6 +11,7 @@ import { originalLesen } from './ablage';
 import { BUERO, sender, type Sender } from './postfach';
 import { SYSTEM, alsBenutzer, tabelle, type Absender, type Db } from './db';
 import { pdfAus, seiteBauen, werteAus } from './druck';
+import { rundmailFuerVersand } from './rundmail';
 import { Ablehnung, ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
 
 
@@ -84,7 +85,8 @@ export async function versandLauf(db: Db, register: Modulregister, umgebung: str
           if (!wer) throw new Ablehnung('Wer die Nachricht angelegt hat, steht nicht im Protokoll – Anhänge entstehen nur mit deren Rechten');
           attachments = await anhaengeBauen(db, register, wer, p.anhaenge);
         }
-        await v.senden({ to: p.an, subject: p.betreff, text: p.text, attachments });
+        const gestaltet = p.quelle?.startsWith('rundmail|') ? await rundmailFuerVersand(db, register, p.quelle.split('|')[1]!) : null;   // HTML aus dem Stand beim Versand
+        await v.senden({ to: p.an, subject: p.betreff, text: p.text, attachments: [...attachments, ...(gestaltet?.anhaenge ?? [])], ...(gestaltet ? { html: gestaltet.html } : {}) });
         befehle.push(...stand(p.ids, { stand: 'verschickt', verschickt_am: zeit, fehler: '' }));
       } catch (e) { befehle.push(...stand(p.ids, { stand: 'fehler', fehler: (e as Error).message.slice(0, 300) })); }
     }

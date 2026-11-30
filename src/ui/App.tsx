@@ -17,6 +17,7 @@ import { MeldenFenster, meineFragen } from './melden';
 import { LiveHelfen, LiveTeilen, liveOffen, teiltGerade } from './live';
 import { AnmeldungAmHandy, HandyBestaetigen, HandyEinrichten, type HandyVorgang } from './handy';
 import { WasIstNeu, neuFuerMich } from './wasistneu';
+import { NEUIGKEITEN } from '../kern/neuigkeiten';
 import { Scheinwerfer, type Schritt } from './baukasten/scheinwerfer';
 import { Verlauf } from './baukasten/verlauf';
 import { WerDarfHier } from './rechte';
@@ -278,6 +279,19 @@ function Portal() {
     setWasNeu(true);
   });
   const oeffne = (id: string, ansichtId = '') => { setModulId(id); setAnsichtId(ansichtId); };
+  // Knopf „Im Bauportal ansehen“ der Neuigkeiten-Mail (kern/rundmail.ts): ?neu=<Neuigkeit> zeigt sie an ihrer Stelle, ?app=…&ansicht=… öffnet die App;
+  // danach steht die Adresse wieder ohne diese Angaben da (Neuladen springt nicht noch einmal)
+  onMount(() => {
+    const q = new URLSearchParams(location.search), nid = q.get('neu'), app = q.get('app'), ans = q.get('ansicht') ?? '';
+    if (!nid && !app) return;
+    for (const k of ['neu', 'app', 'ansicht']) q.delete(k);
+    history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : '') + location.hash);
+    const n = nid ? NEUIGKEITEN.find((x) => x.id === nid) : undefined;
+    if (n) {
+      if (n.app && module().some((m) => m.modul.id === n.app)) oeffne(n.app, n.ansicht ?? '');
+      setTimeout(() => setRundgang([{ titel: n.titel, text: n.text, ziel: n.ziel, ueber: `Was ist neu · ${n.zeit.slice(8, 10)}.${n.zeit.slice(5, 7)}.` }]), 600);
+    } else if (app && module().some((m) => m.modul.id === app)) oeffne(app, ans);
+  });
   // Treffer der Suche: Projekt und Version wählen, Ansicht öffnen, die Ansicht holt den Eintrag ab
   // Seiten und Einstellungen für die Suche – aus den Beipackzetteln (Titel, Abschnitt, Hilfe; bei Einstellungsobjekten die Felder)
   const seiten = createMemo((): Seite[] => module().flatMap(({ modul: z, ansichten }) => ansichten.flatMap((a) => {

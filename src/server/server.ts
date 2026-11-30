@@ -50,6 +50,7 @@ import { aufbauRouten, type Langsam } from './aufbau';
 import { altdatenRouten } from './altdaten';
 import { handbuchRouten } from './handbuch';
 import { versandRouten } from './versand';
+import { rundmailRouten } from './rundmail';
 import { planErinnerungRouten } from './planerinnerung';
 import { partnerRouten } from './partner';
 
@@ -247,6 +248,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
 
   ablageRouten(app, { db, umgebung: e.umgebung, nurAngemeldet });
   versandRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
+  rundmailRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   planErinnerungRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   partnerRouten(app, { db, register, nachBefehlen: () => void verteilen(), uiVerzeichnis: e.uiVerzeichnis });
   postfachRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });

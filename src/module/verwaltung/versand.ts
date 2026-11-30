@@ -4,7 +4,7 @@
 import type { Werte } from '../../kern/modell';
 
 type E = { id: string; werte: Werte };
-export interface Paket { an: string; ids: string[]; betreff: string; text: string; anhaenge?: Anhang[]; postfach: string /* '' = Büro */ }
+export interface Paket { an: string; ids: string[]; betreff: string; text: string; anhaenge?: Anhang[]; postfach: string /* '' = Büro */; quelle?: string /* „rundmail|<Kennung>“: gestaltete Mail */ }
 /** Anhang einer Nachricht – entsteht erst beim Versand aus dem dann aktuellen Stand, mit den Rechten der Person, die sie angelegt hat.
  *  Gespeichert je Zeile: „druck|<Ausdruck>|<Kennung>[|<weggelassene Teile, mit ; getrennt>]“ (PDF des Druckwerks), „x83|<LV>“ (LV als GAEB ohne Preise) oder
  *  „dokument|<Kennung>“ (ein abgelegtes Dokument – Plan, Datei aus dem Projektordner, vom Rechner – im Original). */
@@ -37,7 +37,7 @@ export function pakete(nachrichten: E[], jetzt: Date, e: Einstellung): { pakete:
   const { tag } = ortszeit(jetzt);
   const faellig = nachrichten.filter((n) => n.werte.stand === 'wartet' && String(n.werte.an ?? '').includes('@') && (!n.werte.faellig || String(n.werte.faellig) <= tag));
   const aus: Paket[] = faellig.filter((n) => n.werte.art !== 'erinnerung')
-    .map((n) => ({ an: String(n.werte.an), ids: [n.id], betreff: String(n.werte.betreff ?? ''), text: String(n.werte.text ?? ''), anhaenge: anhaengeVon(n.werte), postfach: String(n.werte.postfach ?? '') }));
+    .map((n) => ({ an: String(n.werte.an), ids: [n.id], betreff: String(n.werte.betreff ?? ''), text: String(n.werte.text ?? ''), anhaenge: anhaengeVon(n.werte), postfach: String(n.werte.postfach ?? ''), quelle: String(n.werte.quelle ?? '') }));
   const erinnerungen = faellig.filter((n) => n.werte.art === 'erinnerung');
   const lauf = erinnerungen.length ? buendelLauf(jetzt, e) : null;
   if (lauf) {

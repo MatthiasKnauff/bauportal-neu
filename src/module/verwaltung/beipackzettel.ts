@@ -202,6 +202,28 @@ export const nachricht: ObjektModell = {
   ],
 };
 
+// Neuigkeiten-Mail (wie im bisherigen Bauportal, 30.11.2026): Meldungen als gestaltete Mail an eine Adresse – je Person ein Entwurf,
+// verschickt wird über den Postausgang (Nachricht mit quelle „rundmail|<Kennung>“, das HTML entsteht beim Versand aus diesem Stand:
+// kern/rundmail.ts, server/rundmail.ts). Nur Administrator:innen (Entscheidung N-1).
+export const RUNDMAIL_STAENDE = [{ wert: 'entwurf', titel: 'Entwurf' }, { wert: 'verschickt', titel: 'verschickt' }];
+export const rundmail: ObjektModell = {
+  name: 'rundmail',
+  titel: 'Neuigkeiten-Mail',
+  titelMehrzahl: 'Neuigkeiten-Mails',
+  anzeigeFeld: 'betreff',
+  rechte: { lesen: [], schreiben: [], loeschen: [] },
+  felder: [
+    { name: 'betreff', titel: 'Betreff', art: 'text', inListe: true, breite: 300, gruppe: 'Mail' },
+    { name: 'an', titel: 'An (E-Mail)', art: 'email', inListe: true, breite: 220, gruppe: 'Mail' },
+    { name: 'einleitung', titel: 'Einleitung', art: 'langtext', gruppe: 'Mail' },
+    { name: 'meldungen', titel: 'Meldungen', art: 'langtext', verborgen: true },   // JSON, kern/rundmail.ts meldungenLesen
+    { name: 'von', titel: 'Von', art: 'verweis', ziel: 'benutzer', inListe: true, breite: 160, gruppe: 'Versand' },
+    { name: 'stand', titel: 'Stand', art: 'auswahl', optionen: RUNDMAIL_STAENDE, inListe: true, breite: 110, gruppe: 'Versand' },
+    { name: 'verschickt_am', titel: 'Verschickt am', art: 'text', inListe: true, breite: 150, gruppe: 'Versand' },
+    { name: 'adresse', titel: 'Adresse des Bauportals (für den Knopf in der Mail)', art: 'text', verborgen: true },
+  ],
+};
+
 // Fehler melden und Frage stellen (wie bisher am „?“): jede:r darf melden – angelegt vom Server (/api/meldung), lesen und
 // antworten nur, wer den Bereich „System“ sieht. Das Bildschirmfoto liegt verkleinert in kern_meldung_bild, nicht hier.
 export const MELDUNG_STAENDE = [{ wert: 'neu', titel: 'neu' }, { wert: 'in_arbeit', titel: 'in Arbeit' }, { wert: 'beantwortet', titel: 'beantwortet' }, { wert: 'erledigt', titel: 'erledigt' }, { wert: 'beendet', titel: 'beendet (Live-Hilfe)' }];
@@ -392,7 +414,7 @@ export const verwaltung: Beipackzettel = {
   version: '0.1.0',
   beschreibung: 'Benutzer, Rollen und Rechte, Bürodaten, Ablage, KI, Updates, Aufbau und Prüf-KI.',
   braucht: [],
-  objekte: [rolle, benutzer, recht, buero, ablage, mailserver, postfach, nachricht, meldung, druckeinstellung, drucklayout, druckvariable, stempel, ki_anbindung, pruefzugang, pruefrat, design, designWahl],
+  objekte: [rolle, benutzer, recht, buero, ablage, mailserver, postfach, nachricht, rundmail, meldung, druckeinstellung, drucklayout, druckvariable, stempel, ki_anbindung, pruefzugang, pruefrat, design, designWahl],
   abgesetzt: ['Für mich'],   // wie im bisherigen Bauportal: „Für mich – <Name>“ farbig abgesetzt
   // Bereiche der Verwaltung (wie bisher je Rolle „– · sehen · ändern“, Entscheidung 28.11.2026); ab Werk nur Administrator:innen
   bereiche: [
@@ -420,6 +442,7 @@ export const verwaltung: Beipackzettel = {
       hilfe: 'Die Layouts der Ausdrucke: je Ausdruck benannte Layouts mit frei verschiebbaren Feldern (Logo, Absender, Empfänger, Datum, Betreff …) und dem Bereich, in dem der Inhalt fließt. „Layout bearbeiten“ öffnet den Ausdruck mit dem jüngsten Eintrag als Muster; dasselbe geht in jeder Druckvorschau unter „Layout“. Gewählt wird ein Layout wie eine Vorlage unter „Einstellungen der Seite“.' },
     { id: 'variablen', titel: 'Eigene Variablen', abschnitt: 'Büro', zeichen: 'liste', objekt: 'druckvariable', bereich: 'buero',
       hilfe: 'Texte, die in jedem Ausdruck als {eigen.name} stehen können – z. B. {eigen.bank} für die Bankverbindung oder {eigen.gruss} für die Grußformel. Auch mit Platzhaltern wie {buero.ort} oder {datum}.' },
+    { id: 'neumail', titel: 'Neuigkeiten-Mail', abschnitt: 'Büro', zeichen: 'senden', bereich: 'system', hilfe: 'Neue Funktionen – oder solche, die es schon gibt („Schon gewusst?“) – als gestaltete Mail an eine Adresse schicken: links Meldungen aus „Was ist neu“ aufnehmen oder frei schreiben, in der Mitte Betreff, Einleitung und die gewählte Meldung (Schild, Überschrift, Erklärung, Bild, Schritte, Ziel des Knopfs), rechts die Vorschau. „Test an mich“ schickt sie erst an dich; verschickt wird über den Postausgang.' },
     { id: 'postausgang', titel: 'Postausgang', abschnitt: 'Büro', zeichen: 'senden', objekt: 'nachricht', baum: ['stand'], bereich: 'postausgang', hilfe: 'Alle Mails des Bauportals – was wartet, was verschickt ist, was nicht ging. Nichts verlässt das Bauportal an dieser Stelle vorbei.' },
     { id: 'ki', titel: 'KI', abschnitt: 'Einstellungen', zeichen: 'assistent', objekt: 'ki_anbindung', bereich: 'ki' },
     { id: 'ratschlaege', titel: 'Ratschläge', abschnitt: 'Prüfung', zeichen: 'liste_aufgaben', objekt: 'pruefrat', bereich: 'pruefung', baum: ['stand'] },
