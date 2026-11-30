@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-30-3d-mehrere', zeit: '2026-11-30T21:40', stand: 'NEU', app: 'gebaeudemodell', ansicht: 'modell3d', titel: '3D: mehrere Bauteile gemeinsam ändern',
+  { id: '2026-11-30-zutun-regeln', zeit: '2026-11-30T22:30', stand: 'NEU', app: 'post', ansicht: 'zutun', titel: 'Zu-tun-Regeln wie bisher',
+    text: 'Was „Alles offen“ und die Startseite zeigen, steht jetzt in 15 Regeln (Post & Vorgänge → Zu-tun-Regeln): je Regel an/aus, für wen, alle oder nur meine Projekte, Schwelle – z. B. Rechnungsprüfung ab 7 Tagen vor Fristende, Skonto ab 3 Tagen vorher. Neu dazu wie bisher: Skontofrist läuft ab, Vergabe vor Baubeginn, Leistungen ohne Firma, Tagesbericht fehlt (die letzten drei ab Werk aus). Unter Mein Konto → Zu tun weicht jede:r für sich ab. In „Alles offen“ rechts: „Später“ (morgen, nächsten Montag, in einer Woche) oder „Ausblenden“.' },
+  { id: '2026-11-30-3d-mehrere', zeit: '2026-11-30T21:40', stand: 'c09c5de', app: 'gebaeudemodell', ansicht: 'modell3d', titel: '3D: mehrere Bauteile gemeinsam ändern',
     text: 'Mit Strg-Klick gewählte Bauteile im 3D-Modell sind jetzt dieselbe Auswahl wie in der Tabelle: unten erscheint die Leiste „2 von … gewählt“, „Gemeinsam bearbeiten …“ ändert z. B. die Lage bei allen gewählten auf einmal (ein „Zurück“ nimmt es für alle zurück). Die Karte rechts bleibt die des zuerst angeklickten Bauteils.' },
   { id: '2026-11-30-fensterebene', zeit: '2026-11-30T21:00', stand: 'a47f967', titel: 'Rückfragen nicht mehr hinter der Karte',
     text: 'Fenster mit Knöpfen (z. B. „Projekt löschen“ → „Was soll gelöscht werden?“) liegen jetzt immer über einer Karte im eigenen Fenster. Die Karte im eigenen Fenster bleibt außerdem unten im Bild, sodass die Knöpfe an ihrem Ende erreichbar sind.' },

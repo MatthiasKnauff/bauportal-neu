@@ -1,0 +1,80 @@
+// Zu-tun-Regeln (wie bisher „automatische Aufgaben“): welche Hinweise „Alles offen“ und die Startseite zeigen – je Regel an/aus,
+// für wen, für welche Projekte (meine/alle) und ab welcher Schwelle. Das Büro stellt sie ein (Verwaltung → Zu-tun-Regeln), jede:r
+// kann für sich abweichen (Mein Konto); einzelne Punkte lassen sich je Person „später“ zeigen oder ausblenden.
+// Reine Rechnung – im Browser und in den Tests gleich.
+import type { Werte } from '../../kern/modell';
+import type { OffenPunkt } from './offen';
+
+export interface Regel {
+  key: string; titel: string; text: string; an: boolean;
+  /** Schwelle: „vorher“ = zeigen ab so vielen Tagen vor dem Datum des Punkts; sonst ein Wert, den die Regel selbst nutzt (Wochen, Arbeitstage). */
+  schwelle?: { titel: string; einheit: string; wert: number; vorher?: boolean };
+}
+
+export const ZUTUN_REGELN: Regel[] = [
+  { key: 'maengel', titel: 'Mängel, Weisungen, Zu erledigen', text: 'Aus den Tagesberichten, bis sie erledigt sind – mit abgelaufener Frist unter „Überfällig“', an: true },
+  { key: 'erinnerungen', titel: 'Fällige Erinnerungen', text: 'Offene Erinnerungen an mich, deren Termin erreicht ist', an: true, schwelle: { titel: 'Tage vorher', einheit: 'Tage', wert: 0, vorher: true } },
+  { key: 'rechnungen', titel: 'Rechnungsprüfung (VOB/B § 16)', text: 'Rechnungen in Prüfung – Frist 21 Tage (Abschlag) bzw. 30 Tage (Schluss) ab Eingang; Hinweis so viele Tage vor Ablauf', an: true, schwelle: { titel: 'Tage vor Fristende', einheit: 'Tage', wert: 7, vorher: true } },
+  { key: 'skonto', titel: 'Skontofrist läuft ab', text: 'Rechnungen mit Skonto, die noch nicht bezahlt sind – Hinweis so viele Tage vor Ablauf der Skontofrist', an: true, schwelle: { titel: 'Tage vor Ablauf', einheit: 'Tage', wert: 3, vorher: true } },
+  { key: 'nachtraege', titel: 'Nachträge ohne Entscheidung', text: 'Nachträge, die weder beauftragt noch abgelehnt sind', an: true },
+  { key: 'fristen', titel: 'Fristen der Vorgänge und Rügen', text: 'Vorgänge (Rüge, Anordnung, Bedenken …) mit Frist, bis sie erledigt sind', an: true },
+  { key: 'termine', titel: 'Firma erwartet, nicht da', text: 'Firma laut Bauzeitenplan auf der Baustelle erwartet, im Tagesbericht „nicht da“', an: true },
+  { key: 'terminruege', titel: 'Terminrüge vorschlagen', text: 'Firmen, die laut gültigem Bauzeitenplan so viele Arbeitstage im Verzug sind', an: true, schwelle: { titel: 'Arbeitstage Verzug', einheit: 'AT', wert: 5 } },
+  { key: 'vergabe', titel: 'Vergabe vor Baubeginn', text: 'Gewerk beginnt laut Bauzeitenplan bald, in der Ausschreibung ist dafür noch nichts vergeben', an: false, schwelle: { titel: 'Wochen vor Beginn', einheit: 'Wochen', wert: 6 } },
+  { key: 'firma', titel: 'Leistungen ohne Firma', text: 'Leistungen im Bauzeitenplan, die bald beginnen und noch keine Firma haben', an: false, schwelle: { titel: 'Tage vor Beginn', einheit: 'Tage', wert: 14 } },
+  { key: 'tagesbericht', titel: 'Tagesbericht fehlt', text: 'Laufende Baustelle (Firmen laut Bauzeitenplan da), aber seit so vielen Arbeitstagen kein Tagesbericht', an: false, schwelle: { titel: 'Arbeitstage', einheit: 'AT', wert: 3 } },
+  { key: 'nachreichen', titel: 'Bauvorlagen nachreichen', text: 'Bauvorlagen eines Bauantrags, die „wird nachgereicht“ sind – so viele Tage vor der Frist', an: true, schwelle: { titel: 'Tage vorher', einheit: 'Tage', wert: 7, vorher: true } },
+  { key: 'formulare', titel: 'Neue Bauantragsvordrucke', text: 'Ein amtlicher Vordruck ist neu oder hat eine neue Fassung – bis jemand ihn als gesehen abhakt', an: true },
+  { key: 'post', titel: 'Mails zu meinen Projekten', text: 'Mails aus dem Posteingang, die noch nicht erledigt sind (wie lange, steht unter Mein Konto → Posteingang)', an: true },
+  { key: 'wiki', titel: 'Wiki: Einträge prüfen', text: 'Wiki-Einträge, die ich fachlich prüfen soll', an: true },
+];
+const R = new Map(ZUTUN_REGELN.map((r) => [r.key, r]));
+
+export interface RegelStand { key: string; an: boolean; wert: number | null; fuer: string[]; projekte: 'meine' | 'alle'; eigen: boolean }
+type Z = { id: string; werte: Werte };
+const zahl = (x: unknown) => (x == null || x === '' || !Number.isFinite(Number(x)) ? null : Math.max(0, Math.min(365, Math.round(Number(x)))));
+
+/** Regeln, wie sie für mich gelten (ab Werk alle Projekte, die ich sehe – wie in „Alles offen“ bisher; „meine“ = Mitglied): ab Werk ← Büro (zutun_regel) ← eigene Abweichung (zutun_eigen, nur meine). Eigenes „an“ gilt auch,
+ *  wenn die Regel im Büro aus ist oder für andere eingestellt ist (wie bisher). */
+export function regelnFuer(buero: Z[], eigene: Z[]): Record<string, RegelStand> {
+  const b = new Map(buero.map((z) => [String(z.werte.regel), z.werte])), e = new Map(eigene.map((z) => [String(z.werte.regel), z.werte]));
+  return Object.fromEntries(ZUTUN_REGELN.map((r) => {
+    const w = b.get(r.key) ?? {}, x = e.get(r.key) ?? {};
+    const s: RegelStand = { key: r.key, an: typeof w.an === 'boolean' ? w.an : r.an, wert: r.schwelle ? (zahl(w.wert) ?? r.schwelle.wert) : null,
+      fuer: String(w.fuer ?? '').split(',').filter(Boolean), projekte: w.projekte === 'meine' ? 'meine' : 'alle', eigen: false };
+    if (typeof x.an === 'boolean') { s.an = x.an; if (x.an) s.fuer = []; s.eigen = true; }
+    if (r.schwelle && zahl(x.wert) != null) { s.wert = zahl(x.wert); s.eigen = true; }
+    if (x.projekte === 'alle' || x.projekte === 'meine') { s.projekte = x.projekte; s.eigen = true; }
+    return [r.key, s];
+  }));
+}
+
+/** Schwelle einer Regel für die Rechnung (z. B. Wochen vor Beginn) – ab Werk, wenn es die Regel nicht gibt. */
+export const wertVon = (rg: Record<string, RegelStand>, key: string) => rg[key]?.wert ?? R.get(key)?.schwelle?.wert ?? 0;
+
+const plusTage = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv'); };
+
+/** Was ich sehe: Regel an und für mich, Projekt passt (meine = Mitglied oder ohne Mitglieder), ab der Schwelle (Tage vorher),
+ *  nicht ausgeblendet und nicht zurückgestellt. Punkte ohne Regel (eigene Aufgaben) bleiben immer. */
+export function anwenden(punkte: OffenPunkt[], rg: Record<string, RegelStand>, o: { ich: string; heute: string; meine: (projekt: string) => boolean; zustand: Z[] }): OffenPunkt[] {
+  const z = new Map(o.zustand.map((x) => [String(x.werte.key), x.werte]));
+  return punkte.filter((p) => {
+    const s = p.regel ? rg[p.regel] : undefined;
+    if (s) {
+      if (!s.an || (s.fuer.length && !s.fuer.includes(o.ich))) return false;
+      if (s.projekte === 'meine' && p.projekt && !o.meine(p.projekt)) return false;
+      const r = R.get(p.regel!);
+      if (r?.schwelle?.vorher && p.faellig && p.faellig > plusTage(o.heute, s.wert ?? 0)) return false;
+    }
+    const st = z.get(p.key);
+    return !st || (st.aus !== true && !(String(st.bis ?? '') > o.heute));
+  });
+}
+
+/** Später zeigen: bis wann (morgen, nächster Montag, in einer Woche). */
+export function spaeterBis(heute: string, wie: 'morgen' | 'montag' | 'woche'): string {
+  if (wie === 'morgen') return plusTage(heute, 1);
+  if (wie === 'woche') return plusTage(heute, 7);
+  const tag = new Date(`${heute}T12:00:00`).getDay();
+  return plusTage(heute, ((8 - tag) % 7) || 7);
+}

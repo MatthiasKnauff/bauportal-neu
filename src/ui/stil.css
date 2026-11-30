@@ -2192,3 +2192,12 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .eigene-preise .karte-fuss { margin-top: calc(10 * var(--px)); display: flex; gap: calc(8 * var(--px)); flex-wrap: wrap; }
 .raster > .feld.breit { grid-column: 1 / -1; }
 .preis-heute .zahl-zeile { font-variant-numeric: tabular-nums; margin: 0; }
+/* Alles offen: später zeigen / ausblenden */
+.ao-spaeter { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); align-items: center; margin-top: calc(14 * var(--px)); }
+.ao-spaeter-unten { padding: 0 calc(16 * var(--px)) calc(12 * var(--px)); }
+/* Mein Konto → Zu tun */
+.zutun-regeln { width: 100%; border-collapse: collapse; font-size: calc(13 * var(--px)); }
+.zutun-regeln th, .zutun-regeln td { text-align: left; vertical-align: top; padding: calc(6 * var(--px)); border-bottom: 1px solid var(--rand); }
+.zutun-regeln td:nth-child(3) { min-width: calc(150 * var(--px)); }
+.zutun-schwelle input { width: calc(64 * var(--px)); }
+.zutun-zurueck { padding-left: calc(18 * var(--px)); }

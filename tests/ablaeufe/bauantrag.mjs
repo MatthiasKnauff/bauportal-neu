@@ -105,7 +105,10 @@ await abf.getByRole('button', { name: /Prüfen/ }).click(); await a.waitForTimeo
 // 7. Alles offen: Nachreichen mit Frist
 await a.getByTitle('Zur Startseite').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Post & Vorgänge$/ }) }).click(); await a.waitForTimeout(700);
 const n = a.locator('.ao-zeile', { hasText: 'Standsicherheitsnachweis' });
-ok(await n.count() === 1 && /15\.01\./.test(await n.innerText()), 'Alles offen: Nachreichen mit Frist');
+ok(await n.count() === 0, 'Alles offen: Nachreichen erst 7 Tage vor der Frist (Zu-tun-Regel wie bisher)');
+{ const r = ((await S()).zutun_regel ?? []).find((x) => x.werte.regel === 'nachreichen');
+  await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'zutun_regel', art: 'aendern', objektId: r.id, werte: { wert: 365 } }] } }); await a.waitForTimeout(600); }
+ok(await n.count() === 1 && /15\.01\./.test(await n.innerText()), 'Alles offen: Nachreichen mit Frist (Regel 365 Tage vorher)');
 await n.locator('.ao-inhalt').click(); await a.waitForTimeout(300);
 await a.locator('.platz-rechts').getByRole('button', { name: 'Öffnen' }).click(); await a.waitForTimeout(800);
 ok(await a.locator('.ba-vorlage').count() === 14, 'Öffnen führt zu den Bauvorlagen');

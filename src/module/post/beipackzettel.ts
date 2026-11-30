@@ -2,6 +2,7 @@
 // festgestellt wurde – je Vorgang ein Eintrag mit Art, Firma, Text und Dokumenten (Fotos, Scans über die Dokumentablage), auf Wunsch
 // als PDF an die Firma (per Mail über den Postausgang). Verlauf und „Alles offen“ bringt die Oberfläche mit.
 import type { Beipackzettel } from '../../kern/modul';
+import { ZUTUN_REGELN } from './zutun';
 import type { ObjektModell } from '../../kern/modell';
 import { MAILARTEN, RHYTHMEN } from './eingang';
 import { OHNE_GAST } from '../../kern/rechte';
@@ -38,14 +39,49 @@ export const postEinstellung: ObjektModell = {
     { name: 'plan_erinnern', titel: 'Erinnerungen aus den Bauzeitenplänen verschicken', art: 'ja_nein', gruppe: 'Erinnerungen aus dem Bauzeitenplan' },
     { name: 'vorlauf', titel: 'Vorlauf: so viele Tage vor dem ersten Einsatz einer Firma erinnern', art: 'zahl', kartenBreite: 3, gruppe: 'Erinnerungen aus dem Bauzeitenplan' },
     { name: 'luecke', titel: '„Wieder“ ab so vielen Tagen Pause – kürzere Pausen zählen als ein Einsatz', art: 'zahl', kartenBreite: 3, gruppe: 'Erinnerungen aus dem Bauzeitenplan' },
-    // „Alles offen“ und „Zu tun“ (offen.ts): welche Hinweise aus Bautagebuch und Bauzeitenplan dazukommen
-    { name: 'zutun_termine', titel: 'Termine: Firma laut Bauzeitenplan erwartet, im Bautagebuch nicht da', art: 'ja_nein', gruppe: 'Alles offen und „Zu tun“' },
-    { name: 'zutun_verzug', titel: 'Verzug laut Bauzeitenplan', art: 'ja_nein', gruppe: 'Alles offen und „Zu tun“' },
-    { name: 'verzug_ab', titel: 'Verzug zeigen ab so vielen Arbeitstagen Rückstand', art: 'zahl', kartenBreite: 3, gruppe: 'Alles offen und „Zu tun“' },
   ],
 };
-/** Ab Werk wie bisher: an, 7 Tage Vorlauf, 10 Tage Lücke; Termine und Verzug in „Alles offen“, Verzug ab 5 Arbeitstagen (Rügeschwelle). */
-export const POST_EINSTELLUNG_AB_WERK = { plan_erinnern: true, vorlauf: 7, luecke: 10, zutun_termine: true, zutun_verzug: true, verzug_ab: 5 };
+/** Ab Werk wie bisher: an, 7 Tage Vorlauf, 10 Tage Lücke. Was „Alles offen“ zeigt, steht in den Zu-tun-Regeln. */
+export const POST_EINSTELLUNG_AB_WERK = { plan_erinnern: true, vorlauf: 7, luecke: 10 };
+
+// Zu-tun-Regeln (wie bisher „automatische Aufgaben“, zutun.ts): je Regel eine Einstellung des Büros – an, für wen, welche Projekte,
+// Schwelle. Ab Werk angelegt (Grundausstattung); die Liste der Regeln steht im Programm.
+const REGEL_WAHL = ZUTUN_REGELN.map((r) => ({ wert: r.key, titel: r.titel }));
+export const zutunRegel: ObjektModell = {
+  name: 'zutun_regel', titel: 'Zu-tun-Regel', titelMehrzahl: 'Zu-tun-Regeln', anzeigeFeld: 'regel',
+  rechte: { lesen: OHNE_GAST, schreiben: ['bueroleitung'], loeschen: [] },
+  felder: [
+    { name: 'regel', titel: 'Regel', art: 'auswahl', optionen: REGEL_WAHL, pflicht: true, inListe: true, breite: 280 },
+    { name: 'an', titel: 'an', art: 'ja_nein', inListe: true, breite: 60 },
+    { name: 'wert', titel: 'Schwelle', art: 'zahl', inListe: true, breite: 90 },
+    { name: 'fuer', titel: 'für (leer: alle)', art: 'mehrfach', ziel: 'benutzer', inListe: true, breite: 220 },
+    { name: 'projekte', titel: 'Projekte', art: 'auswahl', inListe: true, breite: 150, optionen: [{ wert: 'meine', titel: 'meine (Mitglied)' }, { wert: 'alle', titel: 'alle, die ich sehe' }] },
+  ],
+};
+/** Eigene Abweichung von einer Regel des Büros (Mein Konto, „nur für mich“) – leer heißt „wie im Büro“. */
+export const zutunEigen: ObjektModell = {
+  name: 'zutun_eigen', titel: 'Eigene Zu-tun-Regel', titelMehrzahl: 'Eigene Zu-tun-Regeln', anzeigeFeld: 'regel', eigenFeld: 'benutzer',
+  rechte: { lesen: OHNE_GAST, schreiben: OHNE_GAST, loeschen: OHNE_GAST },
+  felder: [
+    { name: 'benutzer', titel: 'Für', art: 'verweis', ziel: 'benutzer', pflicht: true, verborgen: true },
+    { name: 'regel', titel: 'Regel', art: 'auswahl', optionen: REGEL_WAHL, pflicht: true },
+    { name: 'an', titel: 'an (leer: wie im Büro)', art: 'ja_nein' },
+    { name: 'wert', titel: 'Schwelle (leer: wie im Büro)', art: 'zahl' },
+    { name: 'projekte', titel: 'Projekte', art: 'auswahl', optionen: [{ wert: '', titel: 'wie im Büro' }, { wert: 'meine', titel: 'meine' }, { wert: 'alle', titel: 'alle' }] },
+  ],
+};
+/** Punkt aus „Alles offen“ für mich zurückgestellt (bis) oder ausgeblendet – je Person. */
+export const zutunZustand: ObjektModell = {
+  name: 'zutun_zustand', titel: 'Zurückgestellt', titelMehrzahl: 'Zurückgestellt', anzeigeFeld: 'key', eigenFeld: 'benutzer',
+  rechte: { lesen: OHNE_GAST, schreiben: OHNE_GAST, loeschen: OHNE_GAST },
+  felder: [
+    { name: 'benutzer', titel: 'Für', art: 'verweis', ziel: 'benutzer', pflicht: true, verborgen: true },
+    { name: 'key', titel: 'Punkt', art: 'text', pflicht: true },
+    { name: 'titel', titel: 'Titel', art: 'text' },
+    { name: 'bis', titel: 'später zeigen ab', art: 'datum' },
+    { name: 'aus', titel: 'ausgeblendet', art: 'ja_nein' },
+  ],
+};
 
 const rechte = { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung'] };
 
@@ -122,7 +158,7 @@ export const post: Beipackzettel = {
   beschreibung: 'Vorgänge auf der Baustelle festhalten (Telefonat, Gespräch, Anordnung, Behinderung, Bedenken, Begehung …), als PDF an die Firma und im Verlauf je Projekt und Kontakt.',
   braucht: ['projekte', 'adressen', 'dateien'],
   handy: 'voll',
-  objekte: [aufgabe, postvorgang, abnahme, abnahme_mangel, postEinstellung, eingang],
+  objekte: [aufgabe, postvorgang, abnahme, abnahme_mangel, postEinstellung, eingang, zutunRegel, zutunEigen, zutunZustand],
   // Posteingang je Person (Mein Konto): wann abgerufen wird, wie lange eine Mail in „Alles offen“ steht; der Stand setzt der Abruf
   ergaenzt: [{ objekt: 'benutzer', felder: [
     { name: 'eingang_rhythmus', titel: 'Postfach lesen', art: 'auswahl', alsListe: true, optionen: RHYTHMEN, gruppe: 'Posteingang' },
@@ -142,7 +178,9 @@ export const post: Beipackzettel = {
     { id: 'verlauf', titel: 'Verlauf', abschnitt: 'Post & Vorgänge', zeichen: 'verlauf', objekt: 'postvorgang', brauchtProjekt: true,
       hilfe: 'Was mit wem hin und her ging: Vorgänge, Rügen, Abnahmen und gesendete Nachrichten des Projekts in einer Liste – nach Art, Suche und „nur meine“, als CSV zum Weitergeben.' },
     { id: 'einstellungen', titel: 'Einstellungen', abschnitt: 'Einstellungen', zeichen: 'einstellungen', einstellungen: 'post_einstellung',
-      hilfe: 'Erinnerungen aus dem Bauzeitenplan (wie bisher): Kommt eine Firma zum ersten Mal auf die Baustelle, bekommt die Bauleitung des Projekts einige Tage vorher eine Erinnerung; Gewerke ohne Firma stehen zusammen in einer Erinnerung „Firma noch offen“. Verschickt wird gebündelt über die zentrale Versandstelle – Uhrzeit und Bündeln stehen unter Verwaltung → Mail & Versand.\n\n„Alles offen“ und „Zu tun“: ob Termine (Firma erwartet, nicht da) und Verzug laut Bauzeitenplan dazukommen und ab wie vielen Arbeitstagen Rückstand Verzug erscheint.' },
+      hilfe: 'Erinnerungen aus dem Bauzeitenplan (wie bisher): Kommt eine Firma zum ersten Mal auf die Baustelle, bekommt die Bauleitung des Projekts einige Tage vorher eine Erinnerung; Gewerke ohne Firma stehen zusammen in einer Erinnerung „Firma noch offen“. Verschickt wird gebündelt über die zentrale Versandstelle – Uhrzeit und Bündeln stehen unter Verwaltung → Mail & Versand.\n\nWas „Alles offen“ und „Zu tun“ zeigen, steht unter „Zu-tun-Regeln“.' },
+    { id: 'zutun', titel: 'Zu-tun-Regeln', abschnitt: 'Einstellungen', zeichen: 'einstellungen', objekt: 'zutun_regel',
+      hilfe: 'Wie bisher die automatischen Aufgaben: je Regel an oder aus, für wen (leer: alle), für welche Projekte (alle, die man sieht, oder nur die, in denen man Mitglied ist) und ab welcher Schwelle – z. B. Rechnungsprüfung 7 Tage vor Fristende, Vergabe 6 Wochen vor Baubeginn. Gilt fürs ganze Büro; jede:r kann unter Mein Konto für sich abweichen. Einzelne Punkte stellt man in „Alles offen“ rechts mit „Später“ zurück oder blendet sie aus.' },
   ],
   ausdrucke: [abnahmeAusdruck, {
     id: 'post.vorgang', titel: 'Vorgang', objekt: 'postvorgang', dateiname: '{art} {datum} {firma}', rolle: 'protokolle', vermerk: 'pdf',

@@ -1,3 +1,4 @@
+import type { Werte } from '../src/kern/modell';
 // „Alles offen“: eine Liste aus Aufgaben, Bautagebuch, Terminen, Verzug, Fristen und Erinnerungen – nach Zeit gegliedert.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -5,7 +6,7 @@ import { allesOffen, naechste, nachZeit, passtFilter } from '../src/module/post/
 
 const z = (id: string, werte: Record<string, unknown>) => ({ id, werte: werte as never });
 
-test('Alles offen: Quellen, Rügen ersetzen Termin und Verzug, Gliederung', () => {
+test('Alles offen: Quellen, Rügen ersetzen Termin und Verzug, Gliederung', async () => {
   const heute = '2026-11-30';   // Montag
   const q = {
     ich: { id: 'ich', email: 'Ich@Buero.de' }, heute,
@@ -55,10 +56,15 @@ test('Alles offen: Quellen, Rügen ersetzen Termin und Verzug, Gliederung', () =
   assert.ok(g[0]!.rot);
   assert.deepEqual(g[2]!.punkte.map((x) => x.key), ['a:a1']);   // bis Sonntag 06.12.
   assert.deepEqual(naechste(L, heute, 2).map((x) => x.key), ['a:a5', 't:p|f1']);
-  // Einstellungen: ohne Termine, Verzug erst ab 9 AT
-  const R = allesOffen({ ...q, regeln: { termine: false, verzug: true, verzugAb: 9 } });
+  // Zu-tun-Regeln: ohne Termine, Verzug erst ab 9 AT; Verzug aus
+  const zt = await import('../src/module/post/zutun');
+  const regel = (werte: Record<string, unknown>) => ({ id: String(werte.regel), werte: werte as Werte });
+  const an = (punkte: typeof L, buero: ReturnType<typeof regel>[], eigene: ReturnType<typeof regel>[] = []) => zt.anwenden(punkte, zt.regelnFuer(buero, eigene), { ich: 'ich', heute, meine: () => true, zustand: [] });
+  const R = an(allesOffen({ ...q, werte: { verzugAb: 9 } }), [regel({ regel: 'termine', an: false })]);
   assert.ok(!R.some((x) => x.art === 'termin') && !R.some((x) => x.key === 'v:p|f1'));
-  assert.ok(!allesOffen({ ...q, regeln: { termine: true, verzug: false, verzugAb: 0 } }).some((x) => x.art === 'verzug'));
+  assert.ok(!an(L, [regel({ regel: 'terminruege', an: false })]).some((x) => x.art === 'verzug'));
+  assert.ok(an(L, [regel({ regel: 'terminruege', an: false })], [regel({ regel: 'terminruege', an: true })]).some((x) => x.art === 'verzug'), 'eigenes „an“ gilt auch, wenn das Büro sie aus hat');
+  assert.ok(an(L, []).some((x) => x.key === 'a:a5'), 'eigene Aufgaben haben keine Regel – immer da');
 });
 
 test('Aufgabe: für wen, Erinnerung zur Fälligkeit, Mitteilung', async () => {
@@ -111,4 +117,41 @@ test('Alles offen: Mails stehen die eingestellten Tage, mit Aufgabe nicht doppel
   assert.deepEqual(m.map((x) => x.ziel.id), ['m1']);
   assert.equal(m[0]!.text, 'Krüger');
   assert.equal(allesOffen({ ...q, mailTage: 3 }).filter((x) => x.art === 'mail').length, 2);   // Do → Mo, Di, Mi (ohne Wochenende)
+});
+
+test('Zu-tun-Regeln: Skonto, Vergabe vor Baubeginn, Firma fehlt, Tagesbericht fehlt; Tage vorher, meine Projekte, später/ausgeblendet', async () => {
+  const { allesOffen, arbeitstageZwischen } = await import('../src/module/post/offen');
+  const zt = await import('../src/module/post/zutun');
+  const z = (id: string, w: Record<string, unknown>) => ({ id, werte: w as Werte });
+  const heute = '2026-12-01';   // Dienstag
+  const q = { ich: { id: 'ich', email: '' }, heute, aufgaben: [], eintraege: [], vorgaenge: [], nachrichten: [], verzug: [], name: (_o: string, id: string) => ({ g1: 'Rohbauarbeiten', k1: 'Bau GmbH' } as Record<string, string>)[id] ?? id,
+    berichte: { b1: z('b1', { projekt: 'p', datum: '2026-11-25' }) },
+    rechnungen: [z('r1', { projekt: 'p', lv: 'l1', firma: 'k1', nummer: '7', eingang: '2026-11-24', status: 'geprueft' }), z('r2', { projekt: 'p', lv: 'l1', eingang: '2026-11-24', bezahlt_am: '2026-11-30' })],
+    angebote: [z('a1', { lv: 'l1', beauftragt: true, skonto: 3, skonto_tage: 10, skonto_art: 'kt' })],
+    lvs: [z('l1', { projekt: 'p', gewerk: 'g1', name: 'Rohbau', status: 'vergeben' }), z('l2', { projekt: 'p', name: 'Dach', status: 'versendet' })],
+    leistungen: [{ projekt: 'p', id: 'v1', name: 'Mauern', gewerk: 'Rohbauarbeiten', firma: 'k1', anfang: '2026-12-20' }, { projekt: 'p', id: 'v2', name: 'Dachdecken', gewerk: 'Dach', firma: '', anfang: '2026-12-10' },
+      { projekt: 'p', id: 'v3', name: 'Estrich', gewerk: 'Estrich', firma: '', anfang: '2027-03-01' }],
+    laufend: [{ projekt: 'p', firma: 'k1' }],
+    werte: { vergabeWochen: 6, firmaTage: 14, berichtTage: 3 } };
+  const L = allesOffen(q), k = (key: string) => L.find((x) => x.key === key);
+  assert.equal(k('s:r1')?.faellig, '2026-12-04', 'Skonto 10 Kalendertage ab Eingang'); assert.match(k('s:r1')!.titel, /Skonto 3 % – Bau GmbH Nr\. 7/); assert.ok(!k('s:r2'), 'bezahlt');
+  assert.deepEqual(L.filter((x) => x.art === 'vergabe').map((x) => [x.titel, x.text]), [['Dach: vergeben vor Baubeginn 10.12.', 'LV versandt, noch nicht vergeben']], 'Rohbau ist vergeben, Estrich zu spät');
+  assert.deepEqual(L.filter((x) => x.art === 'firma').map((x) => x.titel), ['Firma fehlt: Dachdecken']);
+  assert.equal(arbeitstageZwischen('2026-11-25', heute), 4);
+  assert.equal(k('h:p')?.titel, 'Tagesbericht fehlt seit 25.11.');
+  assert.ok(!allesOffen({ ...q, werte: { ...q.werte, berichtTage: 5 } }).some((x) => x.art === 'bericht'), 'erst ab 5 Arbeitstagen');
+  // Regeln anwenden: Skonto erst 3 Tage vorher, Vergabe/Firma/Tagesbericht ab Werk aus
+  const rg = zt.regelnFuer([], []);
+  const an = (o: { meine?: (p: string) => boolean; zustand?: ReturnType<typeof z>[]; rg?: typeof rg } = {}) => zt.anwenden(L, o.rg ?? rg, { ich: 'ich', heute, meine: o.meine ?? (() => true), zustand: o.zustand ?? [] });
+  assert.ok(an().some((x) => x.key === 's:r1')); assert.ok(!an().some((x) => ['vergabe', 'firma', 'bericht'].includes(x.art)), 'ab Werk aus (wie bisher)');
+  const rg2 = zt.regelnFuer([z('x', { regel: 'skonto', an: true, wert: 1 }), z('y', { regel: 'vergabe', an: true })], []);
+  assert.ok(!an({ rg: rg2 }).some((x) => x.key === 's:r1'), 'Skonto erst 1 Tag vorher'); assert.ok(an({ rg: rg2 }).some((x) => x.art === 'vergabe'));
+  assert.ok(an({ meine: () => false }).some((x) => x.key === 's:r1'), 'ab Werk alle Projekte, die ich sehe');
+  assert.ok(!an({ meine: () => false, rg: zt.regelnFuer([z('x', { regel: 'skonto', projekte: 'meine' })], []) }).some((x) => x.key === 's:r1'), 'nur meine Projekte');
+  assert.ok(!an({ zustand: [z('t', { key: 's:r1', bis: '2026-12-02' })] }).some((x) => x.key === 's:r1'), 'später: bis morgen weg');
+  assert.ok(an({ zustand: [z('t', { key: 's:r1', bis: heute })] }).some((x) => x.key === 's:r1'), 'ab dem Tag wieder da');
+  assert.ok(!an({ zustand: [z('t', { key: 's:r1', aus: true })] }).some((x) => x.key === 's:r1'), 'ausgeblendet');
+  const nurFuer = zt.regelnFuer([z('x', { regel: 'skonto', fuer: 'andere' })], []);
+  assert.ok(!an({ rg: nurFuer }).some((x) => x.key === 's:r1'), 'nur für andere');
+  assert.equal(zt.spaeterBis(heute, 'montag'), '2026-12-07'); assert.equal(zt.spaeterBis(heute, 'morgen'), '2026-12-02');
 });

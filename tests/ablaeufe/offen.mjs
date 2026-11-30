@@ -15,7 +15,7 @@ const befehl = (objekt, art, objektId, werte) => ({ id: crypto.randomUUID(), ges
 const r = await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('benutzer', 'aendern', ich.id, { email: 'mk@buero.example' }),
   befehl('tagesbericht', 'anlegen', b, { projekt: pr.id, datum: tag(-3) }),
   befehl('bericht_eintrag', 'anlegen', m, { projekt: pr.id, bericht: b, art: 'mangel', text: 'Riss in der Wand Treppenhaus', frist: tag(-1) }),
-  befehl('nachricht', 'anlegen', e, { an: 'mk@buero.example', betreff: 'Erinnerung: Abnahme Fenster vorbereiten', text: 'Notiz', art: 'erinnerung', stand: 'wartet', faellig: tag(5), projekt: pr.id })] } });
+  befehl('nachricht', 'anlegen', e, { an: 'mk@buero.example', betreff: 'Erinnerung: Abnahme Fenster vorbereiten', text: 'Notiz', art: 'erinnerung', stand: 'wartet', faellig: tag(0), projekt: pr.id })] } });
 ok(r.ok(), 'Ausgangslage angelegt');
 await a.reload(); await a.locator('.kacheln').waitFor();
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
@@ -53,11 +53,11 @@ if (andere) {
 const firma = (await S()).kontakt.find((x) => !x.geloescht);
 await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('bericht_eintrag', 'anlegen', crypto.randomUUID(), { projekt: pr.id, bericht: b, art: 'anwesend', firma: firma.id, nicht_da: true })] } }); await a.waitForTimeout(700);
 ok(await liste.locator('.ao-zeile').filter({ hasText: '1 Tag nicht da' }).count() === 1, 'Termin: Firma nicht da steht da');
-const pe = ((await S()).post_einstellung ?? [])[0];
-ok(pe?.werte.zutun_termine === true && pe?.werte.verzug_ab === 5, 'Einstellungen ab Werk: Termine an, Verzug ab 5 AT');
-await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('post_einstellung', 'aendern', pe.id, { zutun_termine: false })] } }); await a.waitForTimeout(700);
-ok(await liste.locator('.ao-zeile').filter({ hasText: 'nicht da' }).count() === 0, 'Termine in den Einstellungen aus: weg');
-await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('post_einstellung', 'aendern', pe.id, { zutun_termine: true })] } }); await a.waitForTimeout(500);
+const rg = ((await S()).zutun_regel ?? []), rgl = (k) => rg.find((x) => x.werte.regel === k);
+ok(rg.length >= 15 && rgl('termine')?.werte.an === true && rgl('terminruege')?.werte.wert === 5 && rgl('vergabe')?.werte.an === false, 'Zu-tun-Regeln ab Werk (wie bisher): Termine an, Terminrüge ab 5 AT, Vergabe aus');
+await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('zutun_regel', 'aendern', rgl('termine').id, { an: false })] } }); await a.waitForTimeout(700);
+ok(await liste.locator('.ao-zeile').filter({ hasText: 'nicht da' }).count() === 0, 'Regel „Firma erwartet, nicht da“ aus: weg');
+await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('zutun_regel', 'aendern', rgl('termine').id, { an: true })] } }); await a.waitForTimeout(500);
 // Klick auf den Mangel: rechts die Karte des Eintrags
 await zeile('Riss in der Wand').locator('.ao-inhalt').click(); await a.waitForTimeout(400);
 ok(await a.getByText('Erledigung').count() > 0, 'rechts die Karte des Mangels');
@@ -96,14 +96,34 @@ ok(((await S()).aufgabe ?? []).filter((x) => !x.geloescht && x.werte.erledigt !=
 { const sch = await S(), pr = sch.projekt.find((x) => /Musterprojekt/.test(x.werte.name)), lv = { id: crypto.randomUUID() };
   {
     const rid = crypto.randomUUID();
-    await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'lv', art: 'anlegen', objektId: lv.id, werte: { projekt: pr.id, nummer: '9', name: 'Maler' } }, { id: crypto.randomUUID(), gesehen: 0, objekt: 'rechnung', art: 'anlegen', objektId: rid, werte: { projekt: pr.id, lv: lv.id, nummer: 'AR-7', art: 'abschlag', eingang: '2026-11-20', status: 'offen' } }] } });
+    await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'lv', art: 'anlegen', objektId: lv.id, werte: { projekt: pr.id, nummer: '9', name: 'Maler' } }, { id: crypto.randomUUID(), gesehen: 0, objekt: 'rechnung', art: 'anlegen', objektId: rid, werte: { projekt: pr.id, lv: lv.id, nummer: 'AR-7', art: 'abschlag', eingang: tag(-17), status: 'offen' } }] } });
     await a.waitForTimeout(800);
     const z = a.locator('.ao-zeile', { hasText: 'AR-7' });
-    ok(await z.count() === 1 && /11\.12\./.test(await z.innerText()), 'Rechnung in Prüfung mit Prüffrist 21 Tage ab Eingang');
+    ok(await z.count() === 1 && (await z.innerText()).includes(`${tag(4).slice(8, 10)}.${tag(4).slice(5, 7)}.`), 'Rechnung in Prüfung mit Prüffrist 21 Tage ab Eingang – ab 7 Tagen vor Fristende (Regel wie bisher)');
     await z.locator('.ao-inhalt').click(); await a.waitForTimeout(300);
     await a.locator('.platz-rechts').getByRole('button', { name: 'Öffnen' }).click(); await a.waitForTimeout(800);
     ok(await a.getByRole('tab', { name: 'Rechnungen', exact: true }).getAttribute('aria-selected') === 'true' || /Rechnungen/.test(await a.locator('.kopf').innerText()), 'Öffnen führt in die Rechnungen des LVs');
   }
 }
+// Später zeigen und ausblenden (je Person, wie bisher), wieder zeigen unter Mein Konto; eigene Abweichung „für mich aus“
+await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Post & Vorgänge$/ }) }).click(); await a.waitForTimeout(500);
+await a.getByRole('tab', { name: /Alles offen/ }).first().click(); await a.waitForTimeout(500);
+await liste.locator('.ao-zeile').filter({ hasText: 'nicht da' }).locator('.ao-inhalt').click();
+await a.locator('.platz-rechts').getByRole('button', { name: 'morgen' }).click(); await a.waitForTimeout(500);
+ok(await liste.locator('.ao-zeile').filter({ hasText: 'nicht da' }).count() === 0, 'Später: morgen – der Punkt ist bis dahin weg');
+await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Verwaltung$/ }) }).click();
+await a.getByRole('tab', { name: 'Mein Konto', exact: true }).click();
+const zr = a.locator('.zutun-zurueck'); await zr.waitFor();
+ok(/nicht da/.test(await zr.innerText()) && /bis /.test(await zr.innerText()), 'Mein Konto zeigt Zurückgestelltes: ' + (await zr.innerText()).replace(/\s+/g, ' '));
+await zr.getByRole('button', { name: 'wieder zeigen' }).click(); await a.waitForTimeout(400);
+const regeln = a.locator('.zutun-regeln'); ok(await regeln.locator('tbody tr').count() === 15, 'Mein Konto: alle 15 Regeln mit Büro-Stand und eigener Wahl');
+await regeln.locator('tr', { hasText: 'Firma erwartet, nicht da' }).locator('.auswahlliste-knopf').click(); await a.getByRole('option', { name: 'aus', exact: true }).click(); await a.waitForTimeout(400);
+ok(((await S()).zutun_eigen ?? []).some((x) => x.werte.regel === 'termine' && x.werte.an === false), 'eigene Abweichung „aus“ gespeichert (nur für mich)');
+await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Post & Vorgänge$/ }) }).click(); await a.waitForTimeout(500);
+await a.getByRole('tab', { name: /Alles offen/ }).first().click(); await a.waitForTimeout(500);
+ok(await liste.locator('.ao-zeile').filter({ hasText: 'nicht da' }).count() === 0, 'für mich aus: weg, obwohl das Büro die Regel an hat');
+await a.getByRole('tab', { name: 'Zu-tun-Regeln', exact: true }).click();
+ok(await a.locator('.platz-mitte tbody tr:not([aria-hidden])').count() === 15, 'Post & Vorgänge → Zu-tun-Regeln: 15 Regeln des Büros');
+await a.locator('.platz-mitte tbody tr:not([aria-hidden])').nth(8).click(); await a.waitForTimeout(300); await a.screenshot({ path: '/tmp/pruef/zutun.png' });
 ok(!fehler.length, 'keine JS-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
 await br.close();

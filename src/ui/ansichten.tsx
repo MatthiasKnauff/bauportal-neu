@@ -2,6 +2,8 @@
 // Hier steht nur, was ein Modul darüber hinaus zeigt – und was es an den Bausteinen über die Stellschrauben einstellt.
 import { BaukastenWahl, preisText } from './baukastenwahl';
 import { EigenePreise } from './eigenepreise';
+import { MeineZutunRegeln } from './zutunkonto';
+import { ZUTUN_REGELN } from '../module/post/zutun';
 import { ImportKatalogKarte, allplanKatalog, setEinlesenOffen } from './katalogeinlesen';
 import { aufbauPreis, teileLesen } from '../module/gebaeudemodell/baukasten';
 import { positionenZu } from './positionen';
@@ -484,6 +486,7 @@ function MeinKonto() {
     <p class="still-text klein-text">Mails zu deinen Projekten aus deinem Postfach (unten „Postfach“) – als Übersicht in „Alles offen“; Rechnungen, Nachträge, Angebote und Pläne gleich als Aufgabe mit Frist. Gelesen wird nur, nichts im Postfach geändert.</p>
     <For each={['eingang_rhythmus', 'eingang_uhrzeit', 'eingang_tage']}>{(n) => <FeldEingabe feld={modell('benutzer').felder.find((f) => f.name === n)!} wert={sicht.benutzer?.[ich().id]?.werte[n] ?? (n === 'eingang_rhythmus' ? 'tag' : n === 'eingang_uhrzeit' ? '08:00' : 1)}
       onWert={(w) => void ruf('/api/konto/einstellung', { feld: n, wert: w ?? '' }).then(() => hinweis('Gespeichert.'), (e: Error) => hinweis(e.message, { art: 'fehler' }))} />}</For>
+    <MeineZutunRegeln />
     <h3>Bauvorlage</h3>
     <p class="still-text klein-text">Für Bauanträge: bist du bauvorlageberechtigt, schlägt der Antrag dich als Entwurfsverfasser:in vor.</p>
     <For each={['bauvorlage', 'beruf', 'kammer', 'kammernr']}>{(n) => <FeldEingabe feld={modell('benutzer').felder.find((f) => f.name === n)!} wert={sicht.benutzer?.[ich().id]?.werte[n] ?? null}
@@ -505,6 +508,8 @@ const ANPASSUNG: Record<string, Anpassung> = {
   position: { kartenZusatz: (z) => <EigenePreise zeile={z} katalog /> },
   eigene_position: { kartenZusatz: (z) => <EigenePreise zeile={z} /> },
   importposition: { kartenZusatz: (z) => <EigenePreise zeile={z} katalog /> },
+  // Zu-tun-Regeln: worum es geht und was die Schwelle bedeutet (die Liste der Regeln steht im Programm – nichts anlegen)
+  zutun_regel: { kartenZusatz: (z) => { const r = ZUTUN_REGELN.find((x) => x.key === z.werte.regel); return <Show when={r}>{(x) => <p class="still-text">{x().text}{x().schwelle ? ` · Schwelle: ${x().schwelle!.titel} (${x().schwelle!.einheit}, ab Werk ${x().schwelle!.wert})` : ' · ohne Schwelle'}</p>}</Show>; } },
   importkatalog: { kartenZusatz: (z) => <Show when={darf('importkatalog', 'schreiben')}><ImportKatalogKarte katalog={z} /></Show> },
   projekt: {
     kachel: (z) => <ProjektKachel projekt={z} />,   // Projekte als Karten (wie im bisherigen Bauportal)
@@ -624,6 +629,7 @@ export function KarteImFensterZeigen() {
 }
 const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
   // Allplan-Kundenkataloge aus dem Baukasten (wie bisher „Allplan-Katalog“) – Ordner kukat1–5 für den Bürostandard
+  'post.zutun': { ohneNeu: true },
   'kataloge.bauteile': { knoepfe: () => [{ titel: 'Allplan-Katalog', zeichen: 'export', gruppe: 'Datei', rechts: true, tun: () => void allplanKatalog() }] },
   'kataloge.importe': { ohneNeu: true, knoepfe: () => (darf('importkatalog', 'schreiben') ? [{ titel: 'Katalog einlesen …', zeichen: 'datei_hoch', gruppe: 'Neu', haupt: true, tun: () => setEinlesenOffen({}) }] : []) },
   ...BAUANTRAG_MITTE,

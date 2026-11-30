@@ -6,7 +6,7 @@ import { verzeichnisDrucken } from './druck';
 import { allesOffen, nachZeit, naechste, passtFilter, OFFEN_FILTER, OFFEN_WORT, type OffenPunkt } from '../module/post/offen';
 import { laufendAm } from '../module/bautagebuch/soll';
 import { wikiStand } from '../module/wiki/wiki';
-import { POST_EINSTELLUNG_AB_WERK, POST_EINSTELLUNG_ID } from '../module/post/beipackzettel';
+import { anwenden, regelnFuer, spaeterBis, wertVon } from '../module/post/zutun';
 import { ausfuehren, lebende, sicht, verweisname } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung, ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
@@ -22,23 +22,48 @@ import { setNeuWahlOffen, vorgangAnlegen } from './post';
 const heute = () => new Date().toLocaleDateString('sv');
 const kurz = (iso: string) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.` : '');
 
-/** Alle offenen Punkte, die ich sehen darf – auf Wunsch nur eines Projekts. Verzug wird aus dem gültigen Bauzeitenplan gerechnet. */
+/** Die Zu-tun-Regeln, wie sie für mich gelten (Büro, dann meine Abweichungen). */
+export const meineRegeln = () => regelnFuer(lebende('zutun_regel'), lebende('zutun_eigen').filter((x) => x.werte.benutzer === ich().id));
+
+/** Alle offenen Punkte, die ich sehen darf – nach den Zu-tun-Regeln, ohne Zurückgestelltes; auf Wunsch nur eines Projekts.
+ *  Verzug, Leistungen und laufende Firmen kommen aus den gültigen Bauzeitenplänen. */
 export function offenePunkte(projekt?: string | null): OffenPunkt[] {
   const im = <T extends { werte: Record<string, unknown> }>(l: T[]) => (projekt ? l.filter((z) => z.werte.projekt === projekt) : l);
+  const rg = meineRegeln(), an = (k: string) => rg[k]?.an !== false;
   const projekte = projekt ? [projekt] : [...new Set(lebende('version').filter((v) => v.werte.bereich === 'bauzeitenplan' && v.werte.gueltig).map((v) => String(v.werte.projekt)))];
-  const verzug = darf('vorgang', 'lesen') && sicht.post_einstellung?.[POST_EINSTELLUNG_ID]?.werte.zutun_verzug !== false ? projekte.flatMap((pr) => {
+  const plaene = darf('vorgang', 'lesen') && (an('terminruege') || an('vergabe') || an('firma') || an('tagesbericht')) ? projekte.flatMap((pr) => {
     const v = planVersionen(pr).find((x) => x.werte.gueltig);
-    return v ? laufendAm(planDerVersion(v.id), heute()).map((l) => ({ projekt: pr, firma: l.firma, leistung: l.name, id: l.id, verzug: l.verzug })) : [];
+    return v ? [{ projekt: pr, plan: planDerVersion(v.id) }] : [];
   }) : [];
-  const e = { ...POST_EINSTELLUNG_AB_WERK, ...Object.fromEntries(Object.entries(sicht.post_einstellung?.[POST_EINSTELLUNG_ID]?.werte ?? {}).filter(([, v]) => v != null)) };
-  return allesOffen({ regeln: { termine: e.zutun_termine !== false, verzug: e.zutun_verzug !== false, verzugAb: Number(e.verzug_ab) || 0 }, ich: { id: ich().id, email: String(sicht.benutzer?.[ich().id]?.werte.email ?? '') }, heute: heute(),
+  const laufend = plaene.flatMap(({ projekt: pr, plan }) => laufendAm(plan, heute()).map((l) => ({ projekt: pr, firma: l.firma, leistung: l.name, id: l.id, verzug: l.verzug })));
+  const leistungen = plaene.flatMap(({ projekt: pr, plan }) => plan.reihe.flatMap((v) => {
+    const t = plan.erg.termine.get(v.id);
+    return t && !t.gruppe && t.anfang ? [{ projekt: pr, id: v.id, name: String(v.werte.name ?? ''), gewerk: String(v.werte.gewerk ?? ''), firma: String(v.werte.firma ?? ''), anfang: String(t.anfang) }] : [];
+  }));
+  const wert = (k: string) => (an(k) ? wertVon(rg, k) : undefined);
+  const meine = new Set(lebende('projekt_mitglied').filter((m) => m.werte.benutzer === ich().id).map((m) => String(m.werte.projekt)));
+  const mitMitgliedern = new Set(lebende('projekt_mitglied').map((m) => String(m.werte.projekt)));
+  const punkte = allesOffen({ werte: { verzugAb: wertVon(rg, 'terminruege'), vergabeWochen: wert('vergabe'), firmaTage: wert('firma'), berichtTage: wert('tagesbericht') },
+    ich: { id: ich().id, email: String(sicht.benutzer?.[ich().id]?.werte.email ?? '') }, heute: heute(),
     aufgaben: im(lebende('aufgabe')), eintraege: im(lebende('bericht_eintrag')), berichte: sicht.tagesbericht ?? {}, vorgaenge: im(lebende('postvorgang')),
-    nachrichten: im(lebende('nachricht')), verzug, name: verweisname,
+    nachrichten: im(lebende('nachricht')), verzug: laufend, laufend, leistungen, name: verweisname,
     rechnungen: darf('rechnung', 'schreiben') ? im(lebende('rechnung')) : [], nachtraege: darf('nachtrag', 'schreiben') ? im(lebende('nachtrag')) : [],
+    angebote: darf('angebot', 'lesen') ? im(lebende('angebot')) : [], lvs: darf('lv', 'lesen') ? im(lebende('lv')) : [],
     nachreichen: darf('bauvorlage', 'lesen') ? nachzureichen(projekt) : [],
     mails: im(lebende('eingang').filter((x) => x.werte.benutzer === ich().id)), mailTage: Number(sicht.benutzer?.[ich().id]?.werte.eingang_tage) || 1,
     vordrucke: projekt || !darf('vordruck', 'schreiben') ? [] : lebende('vordruck').filter((v) => ['neu', 'geaendert', 'entfallen'].includes(String(v.werte.abgleich ?? ''))).map((v) => ({ id: v.id, titel: `${v.werte.nr ? `Anlage ${String(v.werte.nr)} ` : ''}${String(v.werte.titel ?? '')}`.trim(), abgleich: String(v.werte.abgleich) })),
     wiki: projekt || !darf('wiki_pruefung', 'schreiben') ? [] : lebende('wiki_eintrag').filter((w) => !wikiStand(w, lebende('wiki_pruefung')).geprueft).map((w) => ({ id: w.id, titel: String(w.werte.titel ?? '') })) });
+  return anwenden(punkte, rg, { ich: ich().id, heute: heute(), meine: (pr) => meine.has(pr) || !mitMitgliedern.has(pr), zustand: lebende('zutun_zustand').filter((x) => x.werte.benutzer === ich().id) });
+}
+
+/** Später zeigen oder ausblenden (je Person, wie bisher) – nur Hinweise nach einer Zu-tun-Regel, eigene Aufgaben erledigt man. */
+export function zurueckstellen(x: OffenPunkt, w: { bis?: string; aus?: boolean }): void {
+  const da = lebende('zutun_zustand').find((z) => z.werte.benutzer === ich().id && z.werte.key === x.key);
+  const werte = { bis: w.bis ?? null, aus: w.aus === true };
+  if (da) ausfuehren({ objekt: 'zutun_zustand', art: 'aendern', objektId: da.id, werte }, w.aus ? `Ausgeblendet: ${x.titel}` : `Später: ${x.titel}`);
+  else ausfuehren({ objekt: 'zutun_zustand', art: 'anlegen', objektId: neueKennung(), werte: { benutzer: ich().id, key: x.key, titel: x.titel.slice(0, 200), ...werte } }, w.aus ? `Ausgeblendet: ${x.titel}` : `Später: ${x.titel}`);
+  setOffenWahl(null);
+  hinweis(w.aus ? 'Ausgeblendet – unter Mein Konto → Zu tun wieder zeigen.' : `Zurückgestellt bis ${w.bis!.split('-').reverse().join('.')}.`);
 }
 
 /** Ein Punkt öffnen: dorthin, wo er herkommt. */
@@ -62,6 +87,8 @@ export function punktOeffnen(x: OffenPunkt): void {
   } else if (x.ziel.objekt === 'vordruck') springeZu('vordruck', x.ziel.id, { modul: 'bauantrag', ansicht: 'alle_vordrucke' });
   else if (x.ziel.objekt === 'wiki_eintrag') springeZu('wiki_eintrag', x.ziel.id, { modul: 'wiki', ansicht: 'eintraege' });
   else if (x.ziel.objekt === 'nachricht') inEigenemFenster(modell('nachricht'), x.ziel.id);
+  else if (x.ziel.objekt === 'lv') springeZu('lv', x.ziel.id, { projekt, modul: 'ava' });
+  else if (x.ziel.objekt === 'projekt') { setProjektId(x.ziel.id); appOeffnen(x.art === 'bericht' ? 'bautagebuch' : 'ava'); }
   else springeZu('kontakt', x.ziel.id, { modul: 'adressen' });
 }
 
@@ -152,7 +179,7 @@ export function OffenDetails(p: { heftzwecke: () => JSX.Element }): JSX.Element 
   const karte = (objekt: string, id: string) => { const z = sicht[objekt]?.[id]; return z && !z.geloescht ? <Detailkarte modell={modell(objekt)} zeile={z} heftzwecke={p.heftzwecke()} onZu={() => setOffenWahl(null)} verborgen={['projekt']} /> : undefined; };
   return <Show when={x()}>{(w) => {
     const k = w().ziel.objekt === 'bericht_eintrag' || w().ziel.objekt === 'postvorgang' || w().ziel.objekt === 'nachricht' ? karte(w().ziel.objekt, w().ziel.id) : undefined;
-    return k ?? (
+    return k ? <>{k}<div class="ao-spaeter-unten"><Zurueckstellen x={w()} /></div></> : (
       <div class="karte"><div class="karte-kopf">{p.heftzwecke()}<h2>{w().titel}</h2></div>
         <div class="karte-inhalt">
           <p>{w().text}</p>
@@ -162,9 +189,25 @@ export function OffenDetails(p: { heftzwecke: () => JSX.Element }): JSX.Element 
             <Show when={(w().art === 'termin' || w().art === 'verzug') && w().projekt && darf('postvorgang', 'schreiben')}>
               <button type="button" class="knopf haupt" onClick={() => vorgangAnlegen(w().projekt, 'terminruege', { firma: w().firma ?? null })}>Terminrüge schreiben</button></Show>
           </div>
+          <Zurueckstellen x={w()} />
         </div>
       </div>);
   }}</Show>;
+}
+
+/** Später zeigen (morgen, nächster Montag, in einer Woche) oder ausblenden – für Hinweise nach einer Zu-tun-Regel. */
+function Zurueckstellen(p: { x: OffenPunkt }): JSX.Element {
+  return (
+    <Show when={p.x.regel && darf('zutun_zustand', 'schreiben')}>
+      <div class="ao-spaeter" role="group" aria-label="Später zeigen">
+        <span class="still-text">Später:</span>
+        <button type="button" class="knopf klein" onClick={() => zurueckstellen(p.x, { bis: spaeterBis(heute(), 'morgen') })}>morgen</button>
+        <button type="button" class="knopf klein" onClick={() => zurueckstellen(p.x, { bis: spaeterBis(heute(), 'montag') })}>nächsten Montag</button>
+        <button type="button" class="knopf klein" onClick={() => zurueckstellen(p.x, { bis: spaeterBis(heute(), 'woche') })}>in einer Woche</button>
+        <button type="button" class="knopf klein" onClick={() => zurueckstellen(p.x, { aus: true })}>Ausblenden</button>
+      </div>
+    </Show>
+  );
 }
 
 /** Startseite „Zu tun“: die nächsten Punkte aus „Alles offen“ – über alle Projekte, mit Projektname; der Kopf führt zur ganzen Liste. */

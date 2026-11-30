@@ -5,15 +5,16 @@
 import type { Werte } from '../../kern/modell';
 import { RUEGE_AB } from '../bautagebuch/soll';
 import { pruefFrist } from '../ava/aufmass';
+import { fristEnde } from '../ava/rechnung';
 import { NT_FRISTEN } from '../ava/nachtragsablauf';
 import { sichtbarBis } from './eingang';
 
-export type OffenArt = 'aufgabe' | 'mangel' | 'weisung' | 'termin' | 'verzug' | 'rechnung' | 'nachtrag' | 'nachreichen' | 'mail' | 'vordruck' | 'wiki' | 'erinnerung' | 'frist' | 'warte';
+export type OffenArt = 'aufgabe' | 'mangel' | 'weisung' | 'termin' | 'verzug' | 'rechnung' | 'skonto' | 'nachtrag' | 'vergabe' | 'firma' | 'bericht' | 'nachreichen' | 'mail' | 'vordruck' | 'wiki' | 'erinnerung' | 'frist' | 'warte';
 /** Auswahl oben in der Liste (wie bisher): „Alle“ ohne „Warte auf“. */
 export const OFFEN_FILTER: { k: 'alle' | OffenArt | 'bautagebuch'; titel: string }[] = [
   { k: 'alle', titel: 'Alle' }, { k: 'aufgabe', titel: 'Aufgaben' }, { k: 'mail', titel: 'Mails' }, { k: 'mangel', titel: 'Mängel' }, { k: 'weisung', titel: 'Weisungen' },
-  { k: 'termin', titel: 'Termine' }, { k: 'verzug', titel: 'Verzug' }, { k: 'frist', titel: 'Fristen' }, { k: 'rechnung', titel: 'Rechnungen' }, { k: 'nachtrag', titel: 'Nachträge' }, { k: 'nachreichen', titel: 'Nachreichen' }, { k: 'vordruck', titel: 'Vordrucke' }, { k: 'wiki', titel: 'Wiki' }, { k: 'erinnerung', titel: 'Erinnerungen' }, { k: 'warte', titel: 'Warte auf' }];
-export const OFFEN_WORT: Record<OffenArt, string> = { aufgabe: 'Aufgabe', mangel: 'Mangel', weisung: 'Weisung', termin: 'Termin', verzug: 'Verzug', rechnung: 'Rechnung', nachtrag: 'Nachtrag', nachreichen: 'Nachreichen', mail: 'Mail', vordruck: 'Vordruck', wiki: 'Wiki', erinnerung: 'Erinnerung', frist: 'Frist', warte: 'Warte auf' };
+  { k: 'termin', titel: 'Termine' }, { k: 'verzug', titel: 'Verzug' }, { k: 'frist', titel: 'Fristen' }, { k: 'rechnung', titel: 'Rechnungen' }, { k: 'skonto', titel: 'Skonto' }, { k: 'nachtrag', titel: 'Nachträge' }, { k: 'vergabe', titel: 'Vergabe' }, { k: 'firma', titel: 'Firma fehlt' }, { k: 'bericht', titel: 'Tagesbericht' }, { k: 'nachreichen', titel: 'Nachreichen' }, { k: 'vordruck', titel: 'Vordrucke' }, { k: 'wiki', titel: 'Wiki' }, { k: 'erinnerung', titel: 'Erinnerungen' }, { k: 'warte', titel: 'Warte auf' }];
+export const OFFEN_WORT: Record<OffenArt, string> = { aufgabe: 'Aufgabe', mangel: 'Mangel', weisung: 'Weisung', termin: 'Termin', verzug: 'Verzug', rechnung: 'Rechnung', skonto: 'Skonto', nachtrag: 'Nachtrag', vergabe: 'Vergabe', firma: 'Firma fehlt', bericht: 'Tagesbericht', nachreichen: 'Nachreichen', mail: 'Mail', vordruck: 'Vordruck', wiki: 'Wiki', erinnerung: 'Erinnerung', frist: 'Frist', warte: 'Warte auf' };
 
 export interface OffenPunkt {
   key: string;
@@ -25,6 +26,7 @@ export interface OffenPunkt {
   ziel: { objekt: string; id: string };   // wohin ein Klick führt
   haken?: { objekt: string; id: string; werte?: Werte };   // abhakbar: ab Werk Feld „erledigt“ dieses Objekts, sonst diese Werte (z. B. Vordruck „gesehen“)
   firma?: string;          // bei Termin und Verzug: die Firma (für die Terminrüge)
+  regel?: string;          // Zu-tun-Regel, nach der der Punkt erscheint (zutun.ts) – eigene Aufgaben haben keine
 }
 type Z = { id: string; werte: Werte };
 
@@ -45,8 +47,22 @@ export interface OffenQuellen {
   mailTage?: number;    // wie lange eine Mail steht (Tage ohne Wochenende)
   nachreichen?: { id: string; titel: string; projekt: string; frist: string; liefert: string; antrag: string }[];   // Bauvorlagen „wird nachgereicht“ (Frist schon gerechnet)   // Wiki-Einträge, die ich fachlich prüfen soll
   name: (objekt: string, id: string) => string;
-  regeln?: { termine: boolean; verzug: boolean; verzugAb: number };   // Einstellungen Post & Vorgänge; ab Werk: alles, Verzug ab der Rügeschwelle
+  /** Schwellen der Zu-tun-Regeln, die die Rechnung selbst braucht (an/aus, für wen und „Tage vorher“ wendet zutun.ts danach an) */
+  werte?: { verzugAb?: number; vergabeWochen?: number; firmaTage?: number; berichtTage?: number };
+  angebote?: Z[];       // für Skonto: Konditionen des beauftragten Angebots
+  lvs?: Z[];            // für Vergabe vor Baubeginn
+  leistungen?: { projekt: string; id: string; name: string; gewerk: string; firma: string; anfang: string }[];   // Leistungen der gültigen Bauzeitenpläne
+  laufend?: { projekt: string; firma: string }[];   // heute laufende Leistungen (für „Tagesbericht fehlt“)
 }
+
+const plus = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv'); };
+/** Arbeitstage (Mo–Fr) nach „von“ bis einschließlich „bis“. */
+export function arbeitstageZwischen(von: string, bis: string): number {
+  let n = 0;
+  for (let d = plus(von, 1); d <= bis; d = plus(d, 1)) { const t = new Date(`${d}T12:00:00`).getDay(); if (t !== 0 && t !== 6) n++; }
+  return n;
+}
+const falten = (t: unknown) => String(t ?? '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]/g, '');
 
 const erste = (t: unknown) => String(t ?? '').split('\n')[0]!.slice(0, 160);
 const tageText = (n: number) => `${String(n).replace('.', ',')} AT`;
@@ -54,7 +70,7 @@ const tageText = (n: number) => `${String(n).replace('.', ',')} AT`;
 /** Alle offenen Punkte. Was schon als Rüge mit Frist läuft (Terminrüge an die Firma, nicht erledigt), steht dort als Frist –
  *  Termine und Verzug derselben Firma kommen dann nicht noch einmal. */
 export function allesOffen(q: OffenQuellen): OffenPunkt[] {
-  const aus: OffenPunkt[] = [], r = q.regeln ?? { termine: true, verzug: true, verzugAb: RUEGE_AB };
+  const aus: OffenPunkt[] = [], w = q.werte ?? {}, verzugAb = w.verzugAb ?? RUEGE_AB;
   const firma = (id: unknown) => (id ? q.name('kontakt', String(id)) : '');
   for (const a of q.aufgaben) {
     if (a.werte.erledigt === true) continue;
@@ -72,7 +88,7 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
     aus.push({ key: `b:${e.id}`, art: art === 'aufgabe' ? 'aufgabe' : (art as OffenArt), titel: erste(e.werte.text) || (art === 'mangel' ? 'Mangel' : art === 'weisung' ? 'Weisung' : 'Zu erledigen'),
       projekt: String(e.werte.projekt ?? ''), faellig: frist,
       text: [firma(e.werte.firma), art === 'aufgabe' ? 'aus dem Bautagebuch' : '', frist && frist < q.heute ? 'Frist abgelaufen' : frist ? '' : 'ohne Frist'].filter(Boolean).join(' · '),
-      ziel: { objekt: 'bericht_eintrag', id: e.id }, haken: { objekt: 'bericht_eintrag', id: e.id } });
+      ziel: { objekt: 'bericht_eintrag', id: e.id }, haken: { objekt: 'bericht_eintrag', id: e.id }, regel: 'maengel' });
   }
   // laufende Terminrügen: je Projekt und Firma die neueste – Termine davor und Verzug sind damit „in Arbeit“
   const ruege = new Map<string, string>();
@@ -82,7 +98,7 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
   }
   const termine = new Map<string, { projekt: string; firma: string; tage: string[] }>();
   for (const e of q.eintraege) {
-    if (!r.termine || e.werte.art !== 'anwesend' || e.werte.nicht_da !== true || !e.werte.firma) continue;
+    if (e.werte.art !== 'anwesend' || e.werte.nicht_da !== true || !e.werte.firma) continue;
     const tag = String(q.berichte[String(e.werte.bericht)]?.werte.datum ?? ''), k = `${String(e.werte.projekt)}|${String(e.werte.firma)}`;
     if (!tag || (ruege.get(k) ?? '') >= tag) continue;
     (termine.get(k) ?? termine.set(k, { projekt: String(e.werte.projekt), firma: String(e.werte.firma), tage: [] }).get(k)!).tage.push(tag);
@@ -90,28 +106,40 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
   for (const [k, t] of termine) {
     t.tage.sort();
     aus.push({ key: `t:${k}`, art: 'termin', titel: `${firma(t.firma)} – ${t.tage.length} ${t.tage.length === 1 ? 'Tag' : 'Tage'} nicht da`, projekt: t.projekt, faellig: t.tage[0]!,
-      text: 'laut Bauzeitenplan erwartet, im Bautagebuch nicht da', ziel: { objekt: 'kontakt', id: t.firma }, firma: t.firma });
+      text: 'laut Bauzeitenplan erwartet, im Bautagebuch nicht da', ziel: { objekt: 'kontakt', id: t.firma }, firma: t.firma, regel: 'termine' });
   }
   const verzug = new Map<string, { projekt: string; firma: string; at: number; leistungen: string[]; id: string }>();
   for (const v of q.verzug) {
-    if (!r.verzug || !v.firma || v.verzug < r.verzugAb) continue;
+    if (!v.firma || v.verzug < verzugAb) continue;
     const k = `${v.projekt}|${v.firma}`;
     if (ruege.get(k) === '9999') continue;
     const g = verzug.get(k) ?? verzug.set(k, { projekt: v.projekt, firma: v.firma, at: 0, leistungen: [], id: v.id }).get(k)!;
     g.at = Math.max(g.at, v.verzug); g.leistungen.push(v.leistung);
   }
   for (const [k, g] of verzug) aus.push({ key: `v:${k}`, art: 'verzug', titel: `${firma(g.firma)} – ca. ${tageText(g.at)} im Verzug`, projekt: g.projekt, faellig: q.heute,
-    text: g.leistungen.slice(0, 3).join(', '), ziel: { objekt: 'vorgang', id: g.id }, firma: g.firma });
+    text: g.leistungen.slice(0, 3).join(', '), ziel: { objekt: 'vorgang', id: g.id }, firma: g.firma, regel: 'terminruege' });
   for (const v of q.vorgaenge) {
     if (!v.werte.frist || v.werte.erledigt === true) continue;
     aus.push({ key: `f:${v.id}`, art: 'frist', titel: erste(v.werte.betreff) || 'Vorgang mit Frist', projekt: String(v.werte.projekt ?? ''), faellig: String(v.werte.frist),
-      text: firma(v.werte.firma), ziel: { objekt: 'postvorgang', id: v.id }, haken: { objekt: 'postvorgang', id: v.id } });
+      text: firma(v.werte.firma), ziel: { objekt: 'postvorgang', id: v.id }, haken: { objekt: 'postvorgang', id: v.id }, regel: 'fristen' });
   }
   // Rechnungen in Prüfung: Frist nach VOB/B § 16 ab Eingang (Abschlag 21, Schluss 30 Tage) – bis sie geprüft sind
   for (const x of q.rechnungen ?? []) {
     if ((x.werte.status ?? 'offen') !== 'offen') continue;
     aus.push({ key: `r:${x.id}`, art: 'rechnung', titel: `${firma(x.werte.firma) || 'Rechnung'} – ${x.werte.nummer ? `Nr. ${x.werte.nummer}` : 'Rechnung'} prüfen`, projekt: String(x.werte.projekt ?? ''),
-      faellig: pruefFrist(x.werte.eingang, x.werte.art), text: [q.name('lv', String(x.werte.lv ?? '')), x.werte.eingang ? '' : 'Eingang fehlt – ohne Prüffrist'].filter(Boolean).join(' · '), ziel: { objekt: 'rechnung', id: x.id } });
+      faellig: pruefFrist(x.werte.eingang, x.werte.art), text: [q.name('lv', String(x.werte.lv ?? '')), x.werte.eingang ? '' : 'Eingang fehlt – ohne Prüffrist'].filter(Boolean).join(' · '), ziel: { objekt: 'rechnung', id: x.id }, regel: 'rechnungen' });
+  }
+  // Skonto (wie bisher): Satz und Frist aus dem beauftragten Angebot, ab Eingang – bis „bezahlt am“ eingetragen ist
+  const auftrag = new Map<string, Z>();
+  for (const a of q.angebote ?? []) if (a.werte.beauftragt === true) auftrag.set(String(a.werte.lv), a);
+  for (const x of q.rechnungen ?? []) {
+    const a = auftrag.get(String(x.werte.lv ?? '')), pct = Number(a?.werte.skonto) || 0, tage = Number(a?.werte.skonto_tage) || 0, ein = String(x.werte.eingang ?? '');
+    if (!a || !pct || !tage || !ein || x.werte.bezahlt_am || x.werte.status === 'bezahlt' || x.werte.art === 'sicherheit') continue;
+    const bis = fristEnde(ein, tage, String(a.werte.skonto_art ?? 'kt'));
+    if (bis < q.heute) continue;
+    aus.push({ key: `s:${x.id}`, art: 'skonto', titel: `Skonto ${String(pct).replace('.', ',')} % – ${firma(x.werte.firma) || 'Rechnung'}${x.werte.nummer ? ` Nr. ${String(x.werte.nummer)}` : ''}`, projekt: String(x.werte.projekt ?? ''),
+      faellig: bis, text: [q.name('lv', String(x.werte.lv ?? '')), (x.werte.status ?? 'offen') === 'offen' ? 'erst noch prüfen' : 'Freigabe an die Bauherrschaft, dann „bezahlt am“ eintragen'].filter(Boolean).join(' · '),
+      ziel: { objekt: 'rechnung', id: x.id }, regel: 'skonto' });
   }
   // Nachträge ohne Entscheidung (weder beauftragt noch abgelehnt): fällig zur nächsten Frist, die zum Stand noch gilt
   for (const x of q.nachtraege ?? []) {
@@ -119,26 +147,60 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
     if (st === 'beauftragt' || st === 'abgelehnt') continue;
     const f = NT_FRISTEN.filter((g) => !(g.erledigt as readonly string[]).includes(st) && x.werte[g.feld]).sort((a, b) => String(x.werte[a.feld]).localeCompare(String(x.werte[b.feld])))[0];
     aus.push({ key: `n:${x.id}`, art: 'nachtrag', titel: `${[x.werte.nummer, x.werte.name].filter(Boolean).join(' ') || 'Nachtrag'} – ${f ? f.titel : 'ohne Entscheidung'}`, projekt: String(x.werte.projekt ?? ''),
-      faellig: f ? String(x.werte[f.feld]) : '', text: [q.name('lv', String(x.werte.lv ?? '')), st === 'strittig' ? 'strittig' : ''].filter(Boolean).join(' · '), ziel: { objekt: 'nachtrag', id: x.id } });
+      faellig: f ? String(x.werte[f.feld]) : '', text: [q.name('lv', String(x.werte.lv ?? '')), st === 'strittig' ? 'strittig' : ''].filter(Boolean).join(' · '), ziel: { objekt: 'nachtrag', id: x.id }, regel: 'nachtraege' });
+  }
+  // Vergabe vor Baubeginn (wie bisher): ein Gewerk beginnt laut Bauzeitenplan in den nächsten Wochen, im AVA ist dafür nichts vergeben
+  // (vergeben, abgerechnet oder bewusst „nicht vergeben“ zählt als entschieden) – fällig zwei Wochen vor Beginn
+  if (w.vergabeWochen != null) {
+    const bis = plus(q.heute, w.vergabeWochen * 7), beginn = new Map<string, { projekt: string; gewerk: string; anfang: string }>();
+    for (const l of q.leistungen ?? []) {
+      if (!l.gewerk || l.anfang < q.heute || l.anfang > bis) continue;
+      const k = `${l.projekt}|${falten(l.gewerk)}`, b = beginn.get(k);
+      if (!b || l.anfang < b.anfang) beginn.set(k, { projekt: l.projekt, gewerk: l.gewerk, anfang: l.anfang });
+    }
+    for (const [k, b] of beginn) {
+      const f = falten(b.gewerk);
+      const lvs = (q.lvs ?? []).filter((x) => x.werte.projekt === b.projekt).filter((x) => { const g = falten(q.name('gewerk', String(x.werte.gewerk ?? ''))), n = falten(x.werte.name); return (!!g && (g.includes(f) || f.includes(g))) || n.includes(f); });
+      if (lvs.some((x) => ['vergeben', 'abgerechnet', 'aufgehoben'].includes(String(x.werte.status ?? '')) || (q.angebote ?? []).some((a) => a.werte.lv === x.id && a.werte.beauftragt === true))) continue;
+      const stand = !lvs.length ? 'noch kein LV in der Ausschreibung' : lvs.every((x) => (x.werte.status ?? 'bearbeitung') === 'bearbeitung') ? 'LV noch in Bearbeitung' : 'LV versandt, noch nicht vergeben';
+      aus.push({ key: `g:${k}`, art: 'vergabe', titel: `${b.gewerk}: vergeben vor Baubeginn ${b.anfang.slice(8, 10)}.${b.anfang.slice(5, 7)}.`, projekt: b.projekt, faellig: plus(b.anfang, -14) < q.heute ? q.heute : plus(b.anfang, -14),
+        text: stand, ziel: lvs[0] ? { objekt: 'lv', id: lvs[0].id } : { objekt: 'projekt', id: b.projekt }, regel: 'vergabe' });
+    }
+  }
+  // Leistungen ohne Firma (wie bisher), die in den nächsten Tagen beginnen
+  if (w.firmaTage != null) for (const l of q.leistungen ?? []) {
+    if (l.firma || l.anfang < q.heute || l.anfang > plus(q.heute, w.firmaTage)) continue;
+    aus.push({ key: `o:${l.id}`, art: 'firma', titel: `Firma fehlt: ${l.name || 'Leistung'}`, projekt: l.projekt, faellig: l.anfang, text: [l.gewerk, 'laut Bauzeitenplan'].filter(Boolean).join(' · '), ziel: { objekt: 'vorgang', id: l.id }, regel: 'firma' });
+  }
+  // Tagesbericht fehlt (wie bisher): Firmen laut Bauzeitenplan auf der Baustelle, seit so vielen Arbeitstagen kein Tagesbericht
+  if (w.berichtTage != null) {
+    const letzter = new Map<string, string>();
+    for (const b of Object.values(q.berichte)) if (b && !b.werte.geloescht) { const pr = String(b.werte.projekt ?? ''), d = String(b.werte.datum ?? ''); if (d <= q.heute && d > (letzter.get(pr) ?? '')) letzter.set(pr, d); }
+    for (const pr of new Set((q.laufend ?? []).filter((l) => l.firma).map((l) => l.projekt))) {
+      const l = letzter.get(pr);
+      if (l && arbeitstageZwischen(l, q.heute) < Math.max(1, w.berichtTage)) continue;
+      aus.push({ key: `h:${pr}`, art: 'bericht', titel: l ? `Tagesbericht fehlt seit ${l.slice(8, 10)}.${l.slice(5, 7)}.` : 'Noch kein Tagesbericht', projekt: pr, faellig: q.heute,
+        text: 'Firmen laut Bauzeitenplan auf der Baustelle', ziel: { objekt: 'projekt', id: pr }, regel: 'tagesbericht' });
+    }
   }
   // Mails (wie bisher „Mails als To-do“): stehen die eingestellten Tage; mit Prüfpflicht steht stattdessen die Aufgabe da
   for (const m of q.mails ?? []) {
     if (m.werte.erledigt === true || m.werte.aufgabe || sichtbarBis(String(m.werte.zeit ?? ''), q.mailTage ?? 1) <= q.heute) continue;
     aus.push({ key: `p:${m.id}`, art: 'mail', titel: erste(m.werte.betreff) || '(ohne Betreff)', projekt: String(m.werte.projekt ?? ''), faellig: '',
       text: [String(m.werte.von_name || m.werte.von || ''), String(m.werte.art ?? '') !== 'Nachricht' ? String(m.werte.art ?? '') : ''].filter(Boolean).join(' · '),
-      ziel: { objekt: 'eingang', id: m.id }, haken: { objekt: 'eingang', id: m.id } });
+      ziel: { objekt: 'eingang', id: m.id }, haken: { objekt: 'eingang', id: m.id }, regel: 'post' });
   }
   for (const b of q.nachreichen ?? []) aus.push({ key: `b:${b.id}`, art: 'nachreichen', titel: `${b.titel}${b.liefert ? ` – ${b.liefert}` : ''}`, projekt: b.projekt, faellig: b.frist,
-    text: `Bauantrag ${b.antrag}`.trim(), ziel: { objekt: 'bauvorlage', id: b.id } });
+    text: `Bauantrag ${b.antrag}`.trim(), ziel: { objekt: 'bauvorlage', id: b.id }, regel: 'nachreichen' });
   for (const v of q.vordrucke ?? []) aus.push({ key: `d:${v.id}`, art: 'vordruck', titel: `${v.titel} – ${v.abgleich === 'neu' ? 'neuer Vordruck' : v.abgleich === 'entfallen' ? 'nicht mehr veröffentlicht' : 'neue Fassung'}`,
-    projekt: '', faellig: '', text: 'Bauantrag · Haken: gesehen', ziel: { objekt: 'vordruck', id: v.id }, haken: { objekt: 'vordruck', id: v.id, werte: { abgleich: 'aktuell' } } });
-  for (const w of q.wiki ?? []) aus.push({ key: `w:${w.id}`, art: 'wiki', titel: `${w.titel || 'Eintrag'} – fachlich prüfen`, projekt: '', faellig: '', text: 'Wiki', ziel: { objekt: 'wiki_eintrag', id: w.id } });
+    projekt: '', faellig: '', text: 'Bauantrag · Haken: gesehen', ziel: { objekt: 'vordruck', id: v.id }, haken: { objekt: 'vordruck', id: v.id, werte: { abgleich: 'aktuell' } }, regel: 'formulare' });
+  for (const w of q.wiki ?? []) aus.push({ key: `w:${w.id}`, art: 'wiki', titel: `${w.titel || 'Eintrag'} – fachlich prüfen`, projekt: '', faellig: '', text: 'Wiki', ziel: { objekt: 'wiki_eintrag', id: w.id }, regel: 'wiki' });
   // Eine Erinnerung an einer Sache, die selbst in der Liste steht (Frist eines Mangels …), ist nur deren Datum – sie steht nicht noch einmal da.
   const mail = q.ich.email.trim().toLowerCase(), sachen = new Set(aus.map((x) => `${x.ziel.objekt}|${x.ziel.id}`));
   for (const n of q.nachrichten) {
     if (n.werte.art !== 'erinnerung' || n.werte.stand !== 'wartet' || !mail || String(n.werte.an ?? '').trim().toLowerCase() !== mail || sachen.has(String(n.werte.quelle ?? '').split('|').slice(0, 2).join('|'))) continue;
     aus.push({ key: `e:${n.id}`, art: 'erinnerung', titel: String(n.werte.betreff ?? '').replace(/^Erinnerung: /, '') || 'Erinnerung', projekt: String(n.werte.projekt ?? ''),
-      faellig: String(n.werte.faellig ?? '').slice(0, 10), text: erste(n.werte.text), ziel: { objekt: 'nachricht', id: n.id } });
+      faellig: String(n.werte.faellig ?? '').slice(0, 10), text: erste(n.werte.text), ziel: { objekt: 'nachricht', id: n.id }, regel: 'erinnerungen' });
   }
   return aus;
 }

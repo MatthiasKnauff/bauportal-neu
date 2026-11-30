@@ -7,6 +7,7 @@ import { SYSTEM, type Db } from './db';
 import { befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
 import { ABLAGE_ID, BUERO_ID, MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
 import { POST_EINSTELLUNG_AB_WERK, POST_EINSTELLUNG_ID } from '../module/post/beipackzettel';
+import { ZUTUN_REGELN } from '../module/post/zutun';
 import { VORINSTALLIERT } from '../kern/design';
 
 /** Aus einem Text immer dieselbe Kennung – so entsteht ein Eintrag auch bei mehreren Starts nur einmal. */
@@ -64,6 +65,14 @@ export async function grundausstattung(db: Db, register: Modulregister): Promise
   else {
     const fehlt = Object.fromEntries(Object.entries(POST_EINSTELLUNG_AB_WERK).filter(([k]) => pe[k] == null));
     if (Object.keys(fehlt).length) await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'post_einstellung', art: 'aendern', objektId: POST_EINSTELLUNG_ID, werte: fehlt, gesehen: ALLES_GESEHEN });
+  }
+  // Zu-tun-Regeln (wie bisher): je Regel einmal mit dem Stand ab Werk. Die früheren Einstellungen „Termine“, „Verzug“ und „Verzug ab“
+  // in Post & Vorgänge gehen dabei in die Regeln „Firma erwartet, nicht da“ und „Terminrüge vorschlagen“ über.
+  for (const r of ZUTUN_REGELN) {
+    const id = festeKennung(`zutun:${r.key}`);
+    if ((await db.query('select 1 from o_zutun_regel where id = $1', [id])).rowCount) continue;
+    const frueher = r.key === 'termine' ? { an: pe?.zutun_termine } : r.key === 'terminruege' ? { an: pe?.zutun_verzug, wert: pe?.verzug_ab == null ? undefined : Number(pe.verzug_ab) } : {};
+    await system('zutun_regel', id, { regel: r.key, an: typeof frueher.an === 'boolean' ? frueher.an : r.an, wert: 'wert' in frueher && frueher.wert != null ? frueher.wert : r.schwelle?.wert ?? null, projekte: 'alle' });
   }
   // Vorinstallierte Designs (die Farbschemen des bisherigen Bauportals): je einmal; was das Büro gelöscht oder geändert hat, bleibt so
   for (const v of VORINSTALLIERT) {
