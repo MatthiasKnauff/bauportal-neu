@@ -8,7 +8,11 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Modulregister } from '../kern/modul';
 import { KENNUNG } from '../kern/modell';
-import { nrRaten, ueberlageHtml } from '../module/bauantrag/formular';
+import { ERSATZ_NRW, QUELLE_NRW, anlagenLesen, fassungVon, nrRaten, ueberlageHtml } from '../module/bauantrag/formular';
+import { lookup } from 'node:dns/promises';
+import { SYSTEM } from './db';
+import { vorgangAusfuehren } from './protokoll';
+import type { Befehl } from '../kern/befehl';
 import { alsBenutzer, type Db } from './db';
 import { Dienstfehler, dienst, projektdateiLesen } from './ablage';
 import { pdfAus, seiteBauen } from './druck';
@@ -106,3 +110,82 @@ export function bauantragRouten(app: FastifyInstance, e: { db: Db; register: Mod
 /** Aufdruck „ENTWURF“: eine A4-Seite ohne Hintergrund, schräg und hell – liegt über jeder Seite des Pakets. */
 const ENTWURF = `<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:0}html,body{margin:0;height:297mm;width:210mm;background:transparent}
 div{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-35deg);font:700 120px Arial,sans-serif;color:rgba(200,30,30,.18);letter-spacing:12px}</style></head><body><div>ENTWURF</div></body></html>`;
+
+// ---------- Vordrucke aus dem Netz (GO 30.11.2026, wie bisher): NRW täglich von der AKNW-Seite ----------
+const NRW = 'Nordrhein-Westfalen';
+/** Nur https und nichts im eigenen Netz – der Server ruft die Seite ab, er darf dabei nichts Internes erreichbar machen. */
+async function sicher(url: string): Promise<void> {
+  const u = new URL(url);
+  if (u.protocol !== 'https:') throw new Error('nur https');
+  for (const a of await lookup(u.hostname, { all: true })) {
+    const ip = a.address;
+    if (/^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|0\.)/.test(ip) || ip === '::1' || /^f[cd]|^fe80/i.test(ip)) throw new Error('Adresse im eigenen Netz');
+  }
+}
+async function laden(url: string, grenze: number, holen: typeof fetch, pruefen = true): Promise<{ url: string; daten: Buffer }> {
+  if (pruefen) await sicher(url);
+  const r = await holen(url, { headers: { 'user-agent': 'Bauportal/1.0 (Formularpruefung)' }, signal: AbortSignal.timeout(30000) });
+  if (!r.ok) throw new Error(`Fehler ${r.status}`);
+  const daten = Buffer.from(await r.arrayBuffer());
+  if (daten.length > grenze) throw new Error('Datei zu groß');
+  return { url: r.url || url, daten };
+}
+const isoFassung = (f: string): string => { let m = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(f); if (m) return `${m[3]}-${m[2]}-${m[1]}`; m = /^(\d{2})\/(\d{4})$/.exec(f); return m ? `${m[2]}-${m[1]}-01` : ''; };
+
+export interface Abgleich { neu: string[]; geaendert: string[]; entfallen: string[]; fehler: string }
+/** Seite lesen, mit dem Bestand abgleichen, neue oder geänderte Vordrucke holen. Erster Abgleich: alles gilt als aktuell (keine Flut). */
+export async function vordruckeAbgleichen(db: Db, register: Modulregister, holen: typeof fetch = fetch, pruefen = true): Promise<Abgleich> {
+  const erg: Abgleich = { neu: [], geaendert: [], entfallen: [], fehler: '' };
+  const alt = (await db.query("select id, schluessel, url, datei, abgleich, nr, titel from o_vordruck where land = $1 and coalesce(url, '') <> '' and not geloescht", [NRW])).rows as { id: string; schluessel: string; url: string; datei: string; abgleich: string; nr: string; titel: string }[];
+  let A: ReturnType<typeof anlagenLesen> = [], seite = '', ziel = QUELLE_NRW;
+  try {
+    let s = await laden(QUELLE_NRW, 3 * 1024 * 1024, holen, pruefen); seite = s.daten.toString('utf8'); ziel = s.url; A = anlagenLesen(seite, ziel);
+    if (A.filter((a) => a.nr).length < 3) { s = await laden(ERSATZ_NRW, 3 * 1024 * 1024, holen, pruefen); seite = s.daten.toString('utf8'); ziel = s.url; A = anlagenLesen(seite, ziel); }
+  } catch (e) { erg.fehler = `Seite nicht erreichbar: ${(e as Error).message}`.slice(0, 300); return erg; }
+  if (!A.length) { erg.fehler = 'Auf der Seite wurden keine Vordrucke (PDF) gefunden.'; return erg; }
+  if (alt.length >= 4 && A.length < alt.length / 2) { erg.fehler = `Auf der Seite stehen nur noch ${A.length} statt bisher ${alt.length} Vordrucke – die Seite wurde wohl umgebaut.`; return erg; }
+  const erst = !alt.length, fassung = isoFassung(fassungVon(ziel, seite)) || new Date().toISOString().slice(0, 10);
+  const befehle: Befehl[] = [];
+  for (const a of A) {
+    const x = alt.find((y) => y.schluessel === a.schluessel);
+    if (x && x.url === a.url && x.datei) continue;   // unverändert
+    let pdf: Buffer;
+    try { pdf = (await laden(a.url, 15 * 1024 * 1024, holen, pruefen)).daten; } catch (e) { erg.fehler = `${erg.fehler} ${a.nr || a.titel}: ${(e as Error).message}`.slice(0, 300); continue; }
+    if (pdf.subarray(0, 4).toString() !== '%PDF') continue;
+    const sha = createHash('sha256').update(pdf).digest('hex');
+    if (x && x.datei === sha) continue;
+    let felder: unknown[] = [], seiten: unknown[] = [];
+    try { ({ felder, seiten } = (await (await dienst('/formular/felder', { inhalt: pdf.toString('base64') }, 120000)).json()) as { felder: unknown[]; seiten: unknown[] }); } catch { /* ohne Felder: platzieren */ }
+    mkdirSync(ordner(), { recursive: true });
+    if (!existsSync(datei(sha))) writeFileSync(datei(sha), pdf);
+    const werte = { land: NRW, nr: a.nr || nrRaten(a.titel, a.url), titel: a.titel.slice(0, 200), url: a.url, schluessel: a.schluessel, dateiname: a.url.split('/').pop()!.slice(0, 200),
+      datei: sha, felder: JSON.stringify(felder), seiten: JSON.stringify(seiten), fassung };
+    if (!x) { befehle.push({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'vordrucke', objekt: 'vordruck', art: 'anlegen', objektId: randomUUID(), werte: { ...werte, abgleich: erst ? 'aktuell' : 'neu' } }); if (!erst) erg.neu.push(a.nr || a.titel); }
+    else { befehle.push({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'vordrucke', objekt: 'vordruck', art: 'aendern', objektId: x.id, werte: { ...werte, abgleich: x.abgleich === 'neu' ? 'neu' : 'geaendert' } }); erg.geaendert.push(a.nr || a.titel); }
+  }
+  for (const x of alt) if (!A.some((a) => a.schluessel === x.schluessel) && x.abgleich !== 'entfallen') {
+    befehle.push({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'vordrucke', objekt: 'vordruck', art: 'aendern', objektId: x.id, werte: { abgleich: 'entfallen' } });
+    erg.entfallen.push(x.nr || x.titel);
+  }
+  if (befehle.length) await vorgangAusfuehren(db, register, SYSTEM, befehle);
+  return erg;
+}
+
+export function vordruckAbgleichRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>; nachBefehlen: () => void }): void {
+  let laeuft = false, zuletzt = '';
+  const lauf = async () => { if (laeuft) return null; laeuft = true; try { const r = await vordruckeAbgleichen(e.db, e.register); if (r.neu.length || r.geaendert.length || r.entfallen.length) e.nachBefehlen(); return r; } finally { laeuft = false; } };
+  app.post('/api/vordruck/abgleichen', { preHandler: e.nurAngemeldet }, async (req) => {
+    const darf = await alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query("select bp_darf('vordruck', 'schreiben', null) as d")).rows[0].d as boolean);
+    if (!darf) throw new Ablehnung('Dazu fehlt dir das Recht');
+    return (await lauf()) ?? { neu: [], geaendert: [], entfallen: [], fehler: 'Der Abgleich läuft gerade' };
+  });
+  // täglich um 5 Uhr (Berlin) – einmal am Tag
+  const takt = setInterval(() => {
+    const jetzt = new Date().toLocaleString('sv', { timeZone: 'Europe/Berlin' }), tag = jetzt.slice(0, 10);
+    if (jetzt.slice(11, 13) !== '05' || zuletzt === tag) return;
+    zuletzt = tag;
+    void lauf().catch((err) => console.error('Vordrucke:', err));
+  }, 10 * 60000);
+  takt.unref();
+  app.addHook('onClose', async () => { clearInterval(takt); });
+}

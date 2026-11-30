@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-30-posteingang', zeit: '2026-11-30T16:00', stand: 'NEU', app: 'post', ansicht: 'offen', titel: 'Posteingang: Mails zu deinen Projekten',
+  { id: '2026-11-30-bauantrag-6', zeit: '2026-11-30T16:45', stand: 'NEU', app: 'bauantrag', ansicht: 'vordrucke', titel: 'Bauantrag: Stand beim Einreichen, Vordrucke aus dem Netz',
+    text: 'Beim Einreichen hält der Antrag alle Angaben fest – ändert sich danach etwas in den Projektdaten, den Adressen oder am Büro, bleibt der eingereichte Antrag, wie er war. Die NRW-Vordrucke holt das Bauportal täglich um 5 Uhr von der Seite der Architektenkammer (oder mit „Aus dem Netz holen“); ein neuer Vordruck oder eine neue Fassung steht in „Alles offen“, bis jemand den Haken „gesehen“ setzt.' },
+  { id: '2026-11-30-posteingang', zeit: '2026-11-30T16:00', stand: '19f29ca', app: 'post', ansicht: 'offen', titel: 'Posteingang: Mails zu deinen Projekten',
     text: 'Das Bauportal liest dein Postfach (unter Mein Konto eingerichtet; das Büro-Postfach, wenn die Verwaltung es dir zuteilt) und ordnet die Mails deinen Projekten zu – nach Projektnummer, Firmen des Projekts und Stichworten. Sie stehen in „Alles offen“ unter „Mails“; Rechnungen, Nachträge, Angebote und Pläne werden gleich zur Aufgabe mit Frist (Prüfpflicht). Gelesen wird nach deinem Rhythmus (Mein Konto → Posteingang, ab Werk einmal am Tag um 8 Uhr) oder mit „Postfach lesen“. Gespeichert wird nur die Übersicht, im Postfach ändert sich nichts. Mit Microsoft 365 einmal neu „Mit Microsoft anmelden“, damit das Lesen erlaubt ist.' },
   { id: '2026-11-30-bauantrag-5', zeit: '2026-11-30T15:10', stand: 'fb5ec2d', app: 'bauantrag', ansicht: 'vordrucke', titel: 'Bauantrag: Werte platzieren',
     text: 'Vordrucke ohne Formularfelder (z. B. der Statistikbogen): „Platzieren …“ öffnet den Vordruck – wählen, was hingehört (Bauherrschaft, Gemarkung, Datum, Kreuz, fester Text oder eine Angabe), dann auf die Stelle klicken. Beim Ausfüllen und im Antragspaket werden die Werte des jeweiligen Antrags eingedruckt.' },

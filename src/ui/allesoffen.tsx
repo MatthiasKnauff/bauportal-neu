@@ -37,6 +37,7 @@ export function offenePunkte(projekt?: string | null): OffenPunkt[] {
     rechnungen: darf('rechnung', 'schreiben') ? im(lebende('rechnung')) : [], nachtraege: darf('nachtrag', 'schreiben') ? im(lebende('nachtrag')) : [],
     nachreichen: darf('bauvorlage', 'lesen') ? nachzureichen(projekt) : [],
     mails: im(lebende('eingang').filter((x) => x.werte.benutzer === ich().id)), mailTage: Number(sicht.benutzer?.[ich().id]?.werte.eingang_tage) || 1,
+    vordrucke: projekt || !darf('vordruck', 'schreiben') ? [] : lebende('vordruck').filter((v) => ['neu', 'geaendert', 'entfallen'].includes(String(v.werte.abgleich ?? ''))).map((v) => ({ id: v.id, titel: `${v.werte.nr ? `Anlage ${String(v.werte.nr)} ` : ''}${String(v.werte.titel ?? '')}`.trim(), abgleich: String(v.werte.abgleich) })),
     wiki: projekt || !darf('wiki_pruefung', 'schreiben') ? [] : lebende('wiki_eintrag').filter((w) => !wikiStand(w, lebende('wiki_pruefung')).geprueft).map((w) => ({ id: w.id, titel: String(w.werte.titel ?? '') })) });
 }
 
@@ -58,14 +59,15 @@ export function punktOeffnen(x: OffenPunkt): void {
     if (projekt && v) waehleVersion(projekt, 'bauantrag', v);
     if (projekt) setProjektId(projekt);
     appOeffnen('bauantrag', 'bauvorlagen');
-  } else if (x.ziel.objekt === 'wiki_eintrag') springeZu('wiki_eintrag', x.ziel.id, { modul: 'wiki', ansicht: 'eintraege' });
+  } else if (x.ziel.objekt === 'vordruck') springeZu('vordruck', x.ziel.id, { modul: 'bauantrag', ansicht: 'alle_vordrucke' });
+  else if (x.ziel.objekt === 'wiki_eintrag') springeZu('wiki_eintrag', x.ziel.id, { modul: 'wiki', ansicht: 'eintraege' });
   else if (x.ziel.objekt === 'nachricht') inEigenemFenster(modell('nachricht'), x.ziel.id);
   else springeZu('kontakt', x.ziel.id, { modul: 'adressen' });
 }
 
 /** Eine Zeile der Liste – dieselbe in Post & Vorgänge und auf der Startseite. */
 export function OffenZeile(p: { x: OffenPunkt; gewaehlt?: boolean; onKlick: () => void; mitProjekt?: boolean }): JSX.Element {
-  const erledigen = (e: Event) => { e.stopPropagation(); const h = p.x.haken!; ausfuehren({ objekt: h.objekt, art: 'aendern', objektId: h.id, werte: { erledigt: true } }, `Erledigt: ${p.x.titel}`); };
+  const erledigen = (e: Event) => { e.stopPropagation(); const h = p.x.haken!; ausfuehren({ objekt: h.objekt, art: 'aendern', objektId: h.id, werte: h.werte ?? { erledigt: true } }, `Erledigt: ${p.x.titel}`); };
   return (
     <div class="ao-zeile" role="listitem" classList={{ gewaehlt: !!p.gewaehlt, ueberfaellig: !!p.x.faellig && p.x.faellig < heute() }}>
       <Show when={p.x.haken} fallback={<span class="ao-haken leer" />}>

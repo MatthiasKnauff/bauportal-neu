@@ -97,6 +97,10 @@ ok(ant.werte.stand === 'eingereicht' && ant.werte.aktenzeichen === '63-0815/26' 
 ok(/Az\. 63-0815\/26/.test(await er.locator('.ba-verlauf').innerText()), 'Einreichung im Verlauf');
 await abf.getByRole('button', { name: /Grundstück/ }).click(); await a.waitForTimeout(300);
 ok(await a.locator('.ba-fest').count() === 1 && await a.locator('.ba-schritt .feld', { hasText: 'Gemarkung' }).locator('input').getAttribute('readonly') !== null, 'eingereicht: Angaben stehen fest');
+{ const prj = (await S()).projekt.find((x) => /Musterprojekt/.test(x.werte.name));
+  await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'projekt', art: 'aendern', objektId: prj.id, werte: { gemarkung: 'Borbeck' } }] } }); await a.waitForTimeout(600);
+  ok(await a.locator('.ba-schritt .feld', { hasText: 'Gemarkung' }).locator('input').inputValue() === 'Altenessen', 'eingereicht: Stand beim Einreichen gilt, auch wenn sich das Projekt ändert');
+  await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'projekt', art: 'aendern', objektId: prj.id, werte: { gemarkung: 'Altenessen' } }] } }); await a.waitForTimeout(300); }
 await abf.getByRole('button', { name: /Prüfen/ }).click(); await a.waitForTimeout(300);
 // 7. Alles offen: Nachreichen mit Frist
 await a.getByTitle('Zur Startseite').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Post & Vorgänge$/ }) }).click(); await a.waitForTimeout(700);

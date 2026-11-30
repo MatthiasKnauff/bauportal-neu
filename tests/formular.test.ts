@@ -38,3 +38,18 @@ test('Vordrucke: Felder an der Beschriftung, Kästchen, Angaben', () => {
   assert.deepEqual(s, ['a:anzahl_der_aufzuege', 'a:aktenzeichen_der_bauaufsicht', 'v:v1:text12']);
   assert.equal(a.angaben.find((x) => x.schluessel === 'a:aktenzeichen_der_bauaufsicht')!.amt, true);
 });
+
+test('Vordrucke aus dem Netz: PDF-Links je Anlage, Fassung', async () => {
+  const { anlagenLesen, fassungVon } = await import('../src/module/bauantrag/formular');
+  const seite = `<p>Am 1. September 2026 ist das neue Recht in Kraft getreten.</p>
+    <a href="/fileadmin/202609_Bauantragsformulare/anlage_i_1.pdf">Anlage I-1 Bauantrag (Baugenehmigungsverfahren)</a>
+    <a href="/fileadmin/202609_Bauantragsformulare/anlage_i_1.pdf">Anlage I-1 (PDF barrierefrei)</a>
+    <a href="https://www.aknw.de/fileadmin/202609_Bauantragsformulare/anlage_i_2.pdf"><span>Anlage I-2</span> Bauantrag vereinfachtes Verfahren</a>
+    <a href="/merkblatt.pdf">Merkblatt &amp; Hinweise</a><a href="/seite.html">keine PDF</a>`;
+  const A = anlagenLesen(seite, 'https://www.aknw.de/berufspraxis/x');
+  assert.deepEqual(A.map((a) => [a.schluessel, a.nr, a.titel]), [['I/1', 'I/1', 'Bauantrag (Baugenehmigungsverfahren)'], ['I/2', 'I/2', 'Bauantrag vereinfachtes Verfahren'],
+    ['https://www.aknw.de/merkblatt.pdf', '', 'Merkblatt & Hinweise']]);
+  assert.equal(A[0]!.url, 'https://www.aknw.de/fileadmin/202609_Bauantragsformulare/anlage_i_1.pdf');
+  assert.equal(fassungVon(A[0]!.url, seite), '09/2026');
+  assert.equal(fassungVon('https://x.de/a.pdf', 'Fassung vom 01.01.2027'), '01.01.2027');
+});

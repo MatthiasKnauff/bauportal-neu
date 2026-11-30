@@ -8,12 +8,12 @@ import { pruefFrist } from '../ava/aufmass';
 import { NT_FRISTEN } from '../ava/nachtragsablauf';
 import { sichtbarBis } from './eingang';
 
-export type OffenArt = 'aufgabe' | 'mangel' | 'weisung' | 'termin' | 'verzug' | 'rechnung' | 'nachtrag' | 'nachreichen' | 'mail' | 'wiki' | 'erinnerung' | 'frist' | 'warte';
+export type OffenArt = 'aufgabe' | 'mangel' | 'weisung' | 'termin' | 'verzug' | 'rechnung' | 'nachtrag' | 'nachreichen' | 'mail' | 'vordruck' | 'wiki' | 'erinnerung' | 'frist' | 'warte';
 /** Auswahl oben in der Liste (wie bisher): „Alle“ ohne „Warte auf“. */
 export const OFFEN_FILTER: { k: 'alle' | OffenArt | 'bautagebuch'; titel: string }[] = [
   { k: 'alle', titel: 'Alle' }, { k: 'aufgabe', titel: 'Aufgaben' }, { k: 'mail', titel: 'Mails' }, { k: 'mangel', titel: 'Mängel' }, { k: 'weisung', titel: 'Weisungen' },
-  { k: 'termin', titel: 'Termine' }, { k: 'verzug', titel: 'Verzug' }, { k: 'frist', titel: 'Fristen' }, { k: 'rechnung', titel: 'Rechnungen' }, { k: 'nachtrag', titel: 'Nachträge' }, { k: 'nachreichen', titel: 'Nachreichen' }, { k: 'wiki', titel: 'Wiki' }, { k: 'erinnerung', titel: 'Erinnerungen' }, { k: 'warte', titel: 'Warte auf' }];
-export const OFFEN_WORT: Record<OffenArt, string> = { aufgabe: 'Aufgabe', mangel: 'Mangel', weisung: 'Weisung', termin: 'Termin', verzug: 'Verzug', rechnung: 'Rechnung', nachtrag: 'Nachtrag', nachreichen: 'Nachreichen', mail: 'Mail', wiki: 'Wiki', erinnerung: 'Erinnerung', frist: 'Frist', warte: 'Warte auf' };
+  { k: 'termin', titel: 'Termine' }, { k: 'verzug', titel: 'Verzug' }, { k: 'frist', titel: 'Fristen' }, { k: 'rechnung', titel: 'Rechnungen' }, { k: 'nachtrag', titel: 'Nachträge' }, { k: 'nachreichen', titel: 'Nachreichen' }, { k: 'vordruck', titel: 'Vordrucke' }, { k: 'wiki', titel: 'Wiki' }, { k: 'erinnerung', titel: 'Erinnerungen' }, { k: 'warte', titel: 'Warte auf' }];
+export const OFFEN_WORT: Record<OffenArt, string> = { aufgabe: 'Aufgabe', mangel: 'Mangel', weisung: 'Weisung', termin: 'Termin', verzug: 'Verzug', rechnung: 'Rechnung', nachtrag: 'Nachtrag', nachreichen: 'Nachreichen', mail: 'Mail', vordruck: 'Vordruck', wiki: 'Wiki', erinnerung: 'Erinnerung', frist: 'Frist', warte: 'Warte auf' };
 
 export interface OffenPunkt {
   key: string;
@@ -23,7 +23,7 @@ export interface OffenPunkt {
   projekt: string;
   faellig: string;         // ISO-Datum oder ''
   ziel: { objekt: string; id: string };   // wohin ein Klick führt
-  haken?: { objekt: string; id: string };   // abhakbar: Feld „erledigt“ dieses Objekts
+  haken?: { objekt: string; id: string; werte?: Werte };   // abhakbar: ab Werk Feld „erledigt“ dieses Objekts, sonst diese Werte (z. B. Vordruck „gesehen“)
   firma?: string;          // bei Termin und Verzug: die Firma (für die Terminrüge)
 }
 type Z = { id: string; werte: Werte };
@@ -40,6 +40,7 @@ export interface OffenQuellen {
   rechnungen?: Z[];     // Rechnungen (nur wer prüfen darf)
   nachtraege?: Z[];     // Nachträge (nur wer sie bearbeiten darf)
   wiki?: { id: string; titel: string }[];
+  vordrucke?: { id: string; titel: string; abgleich: string }[];   // neue oder geänderte amtliche Vordrucke (bis „gesehen“)
   mails?: Z[];          // eigener Posteingang (nur, was noch nicht erledigt ist und keine Aufgabe hat)
   mailTage?: number;    // wie lange eine Mail steht (Tage ohne Wochenende)
   nachreichen?: { id: string; titel: string; projekt: string; frist: string; liefert: string; antrag: string }[];   // Bauvorlagen „wird nachgereicht“ (Frist schon gerechnet)   // Wiki-Einträge, die ich fachlich prüfen soll
@@ -129,6 +130,8 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
   }
   for (const b of q.nachreichen ?? []) aus.push({ key: `b:${b.id}`, art: 'nachreichen', titel: `${b.titel}${b.liefert ? ` – ${b.liefert}` : ''}`, projekt: b.projekt, faellig: b.frist,
     text: `Bauantrag ${b.antrag}`.trim(), ziel: { objekt: 'bauvorlage', id: b.id } });
+  for (const v of q.vordrucke ?? []) aus.push({ key: `d:${v.id}`, art: 'vordruck', titel: `${v.titel} – ${v.abgleich === 'neu' ? 'neuer Vordruck' : v.abgleich === 'entfallen' ? 'nicht mehr veröffentlicht' : 'neue Fassung'}`,
+    projekt: '', faellig: '', text: 'Bauantrag · Haken: gesehen', ziel: { objekt: 'vordruck', id: v.id }, haken: { objekt: 'vordruck', id: v.id, werte: { abgleich: 'aktuell' } } });
   for (const w of q.wiki ?? []) aus.push({ key: `w:${w.id}`, art: 'wiki', titel: `${w.titel || 'Eintrag'} – fachlich prüfen`, projekt: '', faellig: '', text: 'Wiki', ziel: { objekt: 'wiki_eintrag', id: w.id } });
   // Eine Erinnerung an einer Sache, die selbst in der Liste steht (Frist eines Mangels …), ist nur deren Datum – sie steht nicht noch einmal da.
   const mail = q.ich.email.trim().toLowerCase(), sachen = new Set(aus.map((x) => `${x.ziel.objekt}|${x.ziel.id}`));

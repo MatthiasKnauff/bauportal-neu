@@ -2815,3 +2815,32 @@ test('Posteingang: eigenes Postfach (Microsoft 365) lesen, zuordnen, Prüfpflich
     assert.match((await abrufen(db, register, { id: l.bau.id }, nein)).fehler[0] ?? '', /neu „Mit Microsoft anmelden“/);
   } finally { await weg(); }
 });
+
+test('Vordrucke aus dem Netz: erster Abgleich legt still an, danach neu und neue Fassung', async () => {
+  const { vordruckeAbgleichen } = await import('../src/server/bauantrag');
+  const { readFileSync } = await import('node:fs');
+  const pdf = readFileSync(new URL('./daten/anlage_i_2.pdf', import.meta.url)), pdf2 = Buffer.concat([pdf, Buffer.from('\n%anders')]);
+  let seite = '<a href="/f/a1.pdf">Anlage I-1 Bauantrag</a><a href="/f/a2.pdf">Anlage I-2 vereinfacht</a><a href="/f/a3.pdf">Anlage I-3 Freistellung</a>';
+  let pdfs: Record<string, Buffer> = { a1: pdf, a2: pdf, a3: pdf };
+  const netz: typeof fetch = async (url) => {
+    const u = String(url);
+    if (u.endsWith('.pdf')) { const k = u.split('/').pop()!.replace('.pdf', ''); return pdfs[k] ? new Response(new Uint8Array(pdfs[k])) : new Response('', { status: 404 }); }
+    return new Response(seite);
+  };
+  const { db, weg } = await frischeDb();
+  try {
+    const r1 = await vordruckeAbgleichen(db, register, netz, false);
+    const v = async () => (await db.query("select nr, abgleich from o_vordruck where land = 'Nordrhein-Westfalen' and not geloescht order by nr")).rows.map((x) => [x.nr, x.abgleich]);
+    assert.equal(r1.fehler, '', r1.fehler);
+    assert.deepEqual(await v(), [['I/1', 'aktuell'], ['I/2', 'aktuell'], ['I/3', 'aktuell']], 'erster Abgleich: still');
+    seite += '<a href="/f/a4.pdf">Anlage I-4 Werbeanlage</a>'; pdfs = { ...pdfs, a2: pdf2, a4: pdf };
+    const r2 = await vordruckeAbgleichen(db, register, netz, false);
+    assert.deepEqual([r2.neu, r2.geaendert], [['I/4'], []], 'gleiche Adresse: unverändert, ohne neues Laden');
+    seite = seite.replace('/f/a2.pdf', '/f/a2n.pdf'); pdfs = { ...pdfs, a2n: pdf2 };
+    const r3 = await vordruckeAbgleichen(db, register, netz, false);
+    assert.deepEqual(r3.geaendert, ['I/2']);
+    assert.deepEqual(await v(), [['I/1', 'aktuell'], ['I/2', 'geaendert'], ['I/3', 'aktuell'], ['I/4', 'neu']]);
+    const r4 = await vordruckeAbgleichen(db, register, async () => new Response('<p>Seite umgebaut</p>'), false);
+    assert.match(r4.fehler, /keine Vordrucke/);
+  } finally { await weg(); }
+});

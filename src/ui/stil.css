@@ -2112,6 +2112,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .ao-rechnung { background: #f3ecfb; color: #5b2e91; } .ao-nachtrag { background: #fdf0e2; color: #8a4b08; } .ao-wiki { background: #fff8d6; color: #6b5800; }
 .ao-nachreichen { background: #ede9fe; color: #5b21b6; }
 .ao-mail { background: #e0f2fe; color: #075985; }
+.ao-vordruck { background: #f3ecfb; color: #5b2e91; }
 .ao-datum { flex: none; font-style: normal; color: var(--text-still); white-space: nowrap; font-size: .9em; }
 .ao-zeile.ueberfaellig .ao-datum { color: var(--gefahr); font-weight: 600; }
 .zutun { margin-top: calc(28 * var(--px)); padding: calc(14 * var(--px)) calc(16 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(12 * var(--px)) * var(--rund)); background: var(--flaeche); }

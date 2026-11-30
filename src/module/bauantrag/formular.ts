@@ -187,3 +187,33 @@ export function ueberlageHtml(seiten: [number, number][], stempel: { seite: numb
 section:last-child{break-after:auto}section div{position:absolute;transform:translateY(-80%);font-family:Arial,Helvetica,sans-serif;color:#000;white-space:pre}</style></head><body>${
     S.map((_, i) => `<section class="s${i + 1}">${seite(i + 1)}</section>`).join('')}</body></html>`;
 }
+
+// ---------- Vordrucke aus dem Netz (wie bisher): NRW von der Seite der Architektenkammer, täglich abgeglichen ----------
+export const QUELLE_NRW = 'https://www.aknw.de/berufspraxis/planen-und-bauen/bauantragsformulare';
+export const ERSATZ_NRW = 'https://recht.nrw.de/taxonomy/term/33405';   // amtliche Anlagen der VV BauPrüfVO, wenn die AKNW-Seite nicht lesbar ist
+
+const entitaeten = (t: string) => t.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ')
+  .replace(/&#(\d+);/g, (_g, n: string) => String.fromCharCode(Number(n)));
+/** PDF-Links einer Seite: je Anlage (I/1 …) einer, sonst je Link – mit Nummer, Titel und Adresse. */
+export function anlagenLesen(seite: string, basis: string): { schluessel: string; nr: string; titel: string; url: string }[] {
+  const aus: { schluessel: string; nr: string; titel: string; url: string }[] = [], gesehen = new Map<string, number>();
+  for (const m of seite.matchAll(/<a\s[^>]*href="([^"]+\.pdf(?:\?[^"]*)?)"[^>]*>([\s\S]*?)<\/a>/gi)) {
+    let url: string; try { url = new URL(entitaeten(m[1]!), basis).toString(); } catch { continue; }
+    let text = entitaeten(m[2]!.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+    text = text.replace(/\s*\(?PDF\)?\s*(Nicht\s+)?[Bb]arrierefrei\s*$/, '').replace(/\s*\(\s*\)\s*$/, '').trim();
+    const a = /Anlage\s+([IVX]+)\s*[/-]\s*(\d+(?:\.\d+)*[a-z]?)/.exec(text);
+    const nr = a ? `${a[1]}/${a[2]}` : '', titel = a ? text.slice(a.index + a[0].length).replace(/^[\s–\-:]+/, '').trim() : text;
+    const k = nr || url, alt = gesehen.get(k);
+    if (alt !== undefined) { if (titel.length > aus[alt]!.titel.length) aus[alt]!.titel = titel; continue; }
+    gesehen.set(k, aus.length);
+    aus.push({ schluessel: k, nr, titel: titel || url.split('/').pop()!, url });
+  }
+  return aus;
+}
+/** Fassung aus Adresse oder Seite („01.09.2026“, „09/2026“). */
+export function fassungVon(url: string, seite: string): string {
+  let m = /\/(\d{2})(\d{2})(\d{4})-/.exec(url); if (m) return `${m[1]}.${m[2]}.${m[3]}`;
+  m = /\/(20\d{2})(\d{2})_Bauantragsformulare/.exec(url); if (m) return `${m[2]}/${m[1]}`;
+  m = /[Ff]assung vom\s*(\d{1,2}\.\d{1,2}\.\d{4})/.exec(seite); if (m) return m[1]!;
+  m = /Am\s+(\d{1,2}\.\s*\S+\s+\d{4})\s+ist\s+das/.exec(seite); return m ? m[1]! : '';
+}

@@ -78,6 +78,11 @@ export const vordruck: ObjektModell = {
     { name: 'seiten', titel: 'Seitengrößen (pt)', art: 'text', verborgen: true },
     { name: 'platzierungen', titel: 'Platzierte Werte', art: 'langtext', verborgen: true },   // für Vordrucke ohne Formularfelder (formular.ts Platzierung)
     { name: 'entfallen', titel: 'nicht mehr verwenden', art: 'ja_nein', spalte: true, breite: 90, gruppe: 'Vordruck' },
+    // aus dem Netz (wie bisher NRW täglich von der AKNW-Seite): Adresse, Stand des Abgleichs – „neu“/„geändert“ steht in „Alles offen“, bis jemand „gesehen“ drückt
+    { name: 'url', titel: 'Quelle (Adresse)', art: 'text', spalte: true, breite: 240, gruppe: 'Herkunft' },
+    { name: 'schluessel', titel: 'Kennung in der Quelle', art: 'text', verborgen: true },
+    { name: 'abgleich', titel: 'Stand', art: 'auswahl', spalte: true, breite: 110, gruppe: 'Herkunft', optionen: [{ wert: 'aktuell', titel: 'aktuell' },
+      { wert: 'neu', titel: 'neu' }, { wert: 'geaendert', titel: 'neue Fassung' }, { wert: 'entfallen', titel: 'nicht mehr veröffentlicht' }] },
   ],
 };
 /** Angabe eines Vordrucks, die nicht aus dem Antrag kommt (wie bisher): einmal eingetragen, gilt sie in jedem Vordruck mit derselben
@@ -102,6 +107,7 @@ export const einreichung: ObjektModell = {
     { name: 'aktenzeichen', titel: 'Aktenzeichen (falls schon bekannt)', art: 'text', kartenBreite: 3, gruppe: 'Einreichung' },
     { name: 'notiz', titel: 'Notiz', art: 'text', gruppe: 'Einreichung' },
     { name: 'von', titel: 'Von', art: 'verweis', ziel: 'benutzer', verborgen: true },
+    { name: 'stand_json', titel: 'Festgehaltener Stand', art: 'langtext', verborgen: true },   // die Angaben beim Einreichen (gelten, solange eingereicht)
   ],
 };
 

@@ -35,13 +35,27 @@ const gebaeude = () => {
   return g ? lebende('gebaeude').filter((x) => x.werte.version === g.id).map((x) => x.werte) : [];
 };
 
+/** Was beim Einreichen festgehalten wird: die wirksamen Angaben je „ziel.feld“ und die Werte für die Vordrucke. */
+interface Festgehalten { felder: Record<string, Wert>; werte: Antragswerte }
+
 /** Alles, was ein Schritt braucht: Einträge je Ziel, Vorschläge, wirksame Werte, Schreiben. */
 function antragDaten(p: Mitte) {
   const a = () => antragVon(p);
   const vs = () => vorschlaege({ projekt: projekt()?.werte ?? {}, antrag: a()?.werte ?? {}, buero: sicht.buero?.[BUERO_ID]?.werte ?? {},
     ich: { id: ich().id, werte: sicht.benutzer?.[ich().id]?.werte ?? {} }, gebaeude: gebaeude() });
   const eigen = (ziel: Ziel, feld: string): Wert | undefined => zeile(ziel)?.werte[feld];
-  const wirksam = (ziel: Ziel, feld: string): Wert | undefined => { const w = eigen(ziel, feld); return w === null || w === undefined || w === '' ? vs()[`${ziel}.${feld}`]?.wert : w; };
+  const lebend = (ziel: Ziel, feld: string): Wert | undefined => { const w = eigen(ziel, feld); return w === null || w === undefined || w === '' ? vs()[`${ziel}.${feld}`]?.wert : w; };
+  /** Stand beim Einreichen (GO 30.11.2026): solange der Antrag nicht Entwurf ist, gelten die Werte der letzten Einreichung – spätere
+   *  Änderungen im Projekt, in den Adressen oder am Büro ändern den eingereichten Antrag nicht. Der Stand selbst bleibt änderbar. */
+  const fest = (): Festgehalten | null => {
+    const z = a(); if (!z || txt(z.werte.stand || 'entwurf') === 'entwurf') return null;
+    const e = lebende('einreichung').filter((x) => x.werte.version === z.werte.version && x.werte.stand_json).sort((x, y) => txt(y.werte.datum).localeCompare(txt(x.werte.datum)))[0];
+    try { return e ? JSON.parse(String(e.werte.stand_json)) as Festgehalten : null; } catch { return null; }
+  };
+  const wirksam = (ziel: Ziel, feld: string): Wert | undefined => {
+    const f = fest(), k = `${ziel}.${feld}`;
+    return f && k in f.felder && !(ziel === 'antrag' && ['stand', 'aktenzeichen', 'eingereicht_am'].includes(feld)) ? f.felder[k] : lebend(ziel, feld);
+  };
   function zeile(ziel: Ziel): Zeile | undefined {
     if (ziel === 'antrag') return a();
     if (ziel === 'projekt') return projekt();
@@ -75,7 +89,7 @@ function antragDaten(p: Mitte) {
     const f = modell('bauantrag').felder.find((x) => x.name === af.feld)!;
     return gilt(f, { ...Object.fromEntries(['bezug', 'stand'].map((n) => [n, wirksam('antrag', n) ?? null])), ...a()?.werte });
   };
-  return { a, vs, zeile, wirksam, darfZiel, schreiben, giltA };
+  return { a, vs, zeile, wirksam, lebend, fest, darfZiel, schreiben, giltA };
 }
 
 // ---------- Bauvorlagen: Dateien im Projektordner (je Projekt einmal gelesen, „↻“ liest neu) ----------
@@ -146,8 +160,8 @@ function Angaben(p: Mitte & { schritt: SchrittId }): JSX.Element {
             <For each={felder().filter((a) => (a.abschnitt ?? '') === ab)}>{(a) => {
               const k = `${a.ziel}.${a.feld}`, f = feldVon(a);
               const v = () => vsM()[k];
-              return <FeldEingabe feld={f} wert={d.zeile(a.ziel)?.werte[a.feld] ?? null} objekt={ZIEL_OBJEKT[a.ziel]} zusammenhang={d.zeile(a.ziel)?.werte ?? { projekt: projektId() }}
-                erbe={v() ? { wert: v()!.wert, von: v()!.von } : undefined} gesperrt={!d.darfZiel(a.ziel, a.feld) || (eingereicht() && a.abschnitt !== 'Stand')}
+              return <FeldEingabe feld={f} wert={d.fest() ? d.wirksam(a.ziel, a.feld) ?? null : d.zeile(a.ziel)?.werte[a.feld] ?? null} objekt={ZIEL_OBJEKT[a.ziel]} zusammenhang={d.zeile(a.ziel)?.werte ?? { projekt: projektId() }}
+                erbe={v() && !d.fest() ? { wert: v()!.wert, von: v()!.von } : undefined} gesperrt={!d.darfZiel(a.ziel, a.feld) || (eingereicht() && a.abschnitt !== 'Stand')}
                 fehler={fehler()[k] ?? (d.zeile(a.ziel) || a.ziel === 'antrag' || felder().find((x) => x.ziel === a.ziel) !== a ? undefined : hinweisOhne(a.ziel) || undefined)}
                 onWert={(w) => setFehler({ ...fehler(), [k]: d.schreiben(a.ziel, modell(ZIEL_OBJEKT[a.ziel]).felder.find((x) => x.name === a.feld)!, w) })} />;
             }}</For>
@@ -219,6 +233,7 @@ function Bauvorlagen(p: Mitte): JSX.Element {
 const txt = (w: Wert | undefined) => (w === null || w === undefined ? '' : String(w));
 /** Die Werte des Antrags in den Teilen, in denen Vordrucke sie brauchen. */
 function antragswerte(d: ReturnType<typeof antragDaten>, bv: string[]): Antragswerte {
+  const f = d.fest(); if (f) return { ...f.werte, bauvorlagen: bv };
   const k = (id: Wert | undefined) => (id ? sicht.kontakt?.[String(id)]?.werte ?? {} : {});
   const bh = d.zeile('bauherr')?.werte ?? {}, ev = d.zeile('entwurf')?.werte ?? {}, bu = d.zeile('buero')?.werte ?? {};
   const W = (z: Ziel, f: string) => txt(d.wirksam(z, f)), zahl = (z: Ziel, f: string) => { const v = Number(d.wirksam(z, f)); return Number.isFinite(v) && d.wirksam(z, f) != null && d.wirksam(z, f) !== '' ? v : null; };
@@ -338,7 +353,11 @@ function Vordrucke(p: Mitte): JSX.Element {
     try { const r = await ruf<{ felder: number }>('/api/vordruck', { name: f.name, inhalt: await base64(f), land: land() }); hinweis(`Vordruck hochgeladen – ${r.felder} Formularfelder.`); }
     catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
   });
-  p.setKnoepfe(darf('vordruck', 'schreiben') ? [{ titel: 'Vordruck hochladen …', zeichen: 'datei_hoch', gruppe: 'Datei', tun: hochladen }] : []);
+  const abgleichen = () => void ruf<{ neu: string[]; geaendert: string[]; entfallen: string[]; fehler: string }>('/api/vordruck/abgleichen', {}).then((r) =>
+    hinweis(r.fehler || [r.neu.length ? `${r.neu.length} neu` : '', r.geaendert.length ? `${r.geaendert.length} mit neuer Fassung` : '', r.entfallen.length ? `${r.entfallen.length} nicht mehr veröffentlicht` : ''].filter(Boolean).join(' · ') || 'Die Vordrucke sind aktuell.', r.fehler ? { art: 'fehler' } : {}),
+  (e: Error) => hinweis(e.message, { art: 'fehler' }));
+  p.setKnoepfe(darf('vordruck', 'schreiben') ? [{ titel: 'Vordruck hochladen …', zeichen: 'datei_hoch', gruppe: 'Datei', tun: hochladen },
+    ...(land() === 'Nordrhein-Westfalen' ? [{ titel: 'Aus dem Netz holen', zeichen: 'aktualisieren', gruppe: 'Datei', tun: abgleichen }] : [])] : []);
   const kreuzFeld = (titel: string): Feld => ({ name: 'wert', titel, art: 'auswahl', optionen: [{ wert: '', titel: '–' }, { wert: 'ja', titel: 'angekreuzt' }, { wert: 'nein', titel: 'nicht angekreuzt' }] });
   return (
     <div class="blatt ba-vordrucke">
@@ -434,10 +453,14 @@ function Einreichen(p: Mitte): JSX.Element {
   const liste = () => lebende('einreichung').filter((x) => x.werte.version === p.fest().version).sort((a, b) => txt(b.werte.datum).localeCompare(txt(a.werte.datum)));
   const m = modell('einreichung'), f = (n: string) => m.felder.find((x) => x.name === n)!;
   const [w, setW] = createSignal<Record<string, Wert>>({ weg: 'papier', datum: new Date().toLocaleDateString('sv'), aktenzeichen: '', notiz: '' });
+  const bv = createMemo(bauvorlagenStand(p));
   const einreichen = () => {
     const a = d.a(); if (!a) return;
+    // Stand festhalten: was der Antrag in diesem Moment sagt (auch Projekt, Adressen, Büro) – gilt, solange er eingereicht ist
+    const festgehalten: Festgehalten = { felder: Object.fromEntries(ANTRAG_FELDER.map((x) => [`${x.ziel}.${x.feld}`, d.lebend(x.ziel, x.feld) ?? null])),
+      werte: antragswerte(d, bv().filter((b) => b.stand === 'da').map((b) => b.schluessel)) };
     ausfuehrenMehrere([
-      { objekt: 'einreichung', art: 'anlegen', objektId: neueKennung(), werte: { projekt: p.fest().projekt ?? null, version: p.fest().version ?? null, ...w(), von: ich().id } },
+      { objekt: 'einreichung', art: 'anlegen', objektId: neueKennung(), werte: { projekt: p.fest().projekt ?? null, version: p.fest().version ?? null, ...w(), von: ich().id, stand_json: JSON.stringify(festgehalten) } },
       { objekt: 'bauantrag', art: 'aendern', objektId: a.id, werte: { stand: 'eingereicht', eingereicht_am: w().datum ?? null, ...(txt(w().aktenzeichen) ? { aktenzeichen: txt(w().aktenzeichen) } : {}) } },
     ], 'Antrag einreichen');
     setW({ ...w(), notiz: '' });
