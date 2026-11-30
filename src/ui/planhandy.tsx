@@ -6,6 +6,7 @@ import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import type { Plan } from '../module/bauzeitenplan/plan';
 import type { Druckzeile } from '../module/bauzeitenplan/druck';
 import { isoAus, tagAus, wochentag } from '../module/bauzeitenplan/kalender';
+import { planJetzt } from '../module/bauzeitenplan/jetzt';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { karteOeffnen } from './kartendialog';
 import { firmaDesGewerks } from './gewerke';
@@ -42,23 +43,12 @@ export function BauzeitenplanHandy(): JSX.Element {
 export function PlanHandy(p: { plan: Plan; heute: string; onOeffnen: (id: string) => void; ansicht: Modus; onModus: (m: Modus) => void; version: JSX.Element }) {
   const blaetter = createMemo(() => p.plan.zeilen.filter((z) => !z.termin.gruppe));
   const h = () => p.heute;
-  const span = createMemo(() => {
-    const l = blaetter();
-    if (!l.length) return null;
-    const a = l.reduce((m, z) => (z.termin.anfang < m ? z.termin.anfang : m), l[0]!.termin.anfang), e = p.plan.erg.endeDatum;
-    // erledigt wie bisher: Mittel der Leistungen
-    return { a, e, t0: tagAus(a), t1: tagAus(e), pct: Math.round(l.reduce((s, z) => s + Math.min(100, z.fortschritt), 0) / l.length) };
-  });
-  const lage = () => { const s = span()!, t = tagAus(h()); return t > s.t1 ? 'abgeschlossen' : t < s.t0 ? `Beginn in ${s.t0 - t} Tagen` : `noch ${s.t1 - t} Tage`; };
+  // Jetzt wie bisher (module/bauzeitenplan/jetzt.ts) – dieselbe Rechnung wie auf der Partnerseite
+  const j = createMemo(() => planJetzt(p.plan.zeilen, p.plan.erg.endeDatum, h()));
+  const span = () => j().span, lage = () => j().lage;
   const fertig = (z: Druckzeile) => z.fortschritt >= 100;
-  const bis14 = () => isoAus(tagAus(h()) + 14);
   const nachAnfang = (l: Druckzeile[]) => [...l].sort((x, y) => (x.termin.anfang < y.termin.anfang ? -1 : 1));
-  // Jetzt wie bisher – dazu oben, was hinterherhängt (vorbei, aber nicht fertig)
-  const haengt = createMemo(() => blaetter().filter((z) => z.termin.ende < h() && !fertig(z) && z.termin.f > z.termin.s));
-  const laeuft = createMemo(() => blaetter().filter((z) => z.termin.anfang <= h() && z.termin.ende >= h() && !fertig(z)));
-  const bald = createMemo(() => nachAnfang(blaetter().filter((z) => z.termin.anfang > h() && z.termin.anfang <= bis14())));
-  const danach = createMemo(() => nachAnfang(blaetter().filter((z) => z.termin.anfang > bis14())));
-  const vorbei = createMemo(() => blaetter().filter((z) => z.termin.ende < h() || (fertig(z) && z.termin.anfang <= h())).sort((x, y) => (x.termin.ende > y.termin.ende ? -1 : 1)));
+  const haengt = () => j().haengt, laeuft = () => j().laeuft, bald = () => j().bald, danach = () => j().danach, vorbei = () => j().vorbei;
   const [auf, setAuf] = createSignal<Set<string>>(new Set());
   const klapp = (n: string) => { const s = new Set(auf()); if (s.has(n)) s.delete(n); else s.add(n); setAuf(s); };
   // Ablauf wie bisher: nach den Gruppen des Plans (oberste Ebene als Abschnitt, tiefere als Zwischenzeile)

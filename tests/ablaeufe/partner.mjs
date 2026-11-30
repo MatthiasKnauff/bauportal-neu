@@ -37,6 +37,14 @@ ok(r.status() === 200 && (await r.headerValue('cache-control')) === 'no-store' &
 const plan = async (s) => (await gast.request.get(`${B}/partner/${s}/plan`)).text();
 ok(/Rohbauarbeiten/.test(await plan(bauherr.werte.schluessel)) && /Elektro Rohinstallation/.test(await plan(bauherr.werte.schluessel)), 'Plan zu sehen');
 ok(!/Rohbauarbeiten/.test(await plan(elektro.werte.schluessel)) && /Elektro Rohinstallation/.test(await plan(elektro.werte.schluessel)), 'nur Elektro');
+// am Handy: der Plan als Liste wie im Bauportal am Handy („Jetzt“), ohne den großen Plan
+const handy = await (await br.newContext({ viewport: { width: 390, height: 800 }, isMobile: true })).newPage();
+await handy.goto(`${B}/partner/${bauherr.werte.schluessel}`);
+ok(await handy.locator('.jetzt').isVisible() && !(await handy.locator('iframe').isVisible()) && /Läuft gerade|Beginnt in den nächsten 14 Tagen/.test(await handy.locator('.jetzt').innerText())
+  && (await handy.locator('.jk').count()) + (await handy.locator('details').count()) > 0, 'am Handy: Liste „Jetzt“ statt des großen Plans');
+ok(await handy.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'am Handy: kein Querscrollen');
+await handy.screenshot({ path: '/tmp/pruef/partner-handy.png', fullPage: true });
+ok(!(await gast.locator('.jetzt').isVisible()) && await gast.locator('iframe').isVisible(), 'am großen Bildschirm der Plan');
 const pdf = await gast.request.get(`${B}/partner/${bauherr.werte.schluessel}/pdf`);
 ok(pdf.ok() && pdf.headers()['content-type'] === 'application/pdf', 'PDF ohne Anmeldung');
 // Plan ändern: mitlaufend sieht es, fester Stand nicht

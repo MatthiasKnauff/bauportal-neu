@@ -11,6 +11,8 @@ import type { Werte } from '../kern/modell';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { STANDARD, planDruck, type Plandaten } from '../module/bauzeitenplan/druck';
 import { planAus } from '../module/bauzeitenplan/plan';
+import { planJetzt } from '../module/bauzeitenplan/jetzt';
+import type { Druckzeile } from '../module/bauzeitenplan/druck';
 import { freigabeDateien, freigabeOptionen, planFuerPartner, type Planquelle } from '../module/projekte/freigabe';
 import { dateiZiel, strichLesen } from '../kern/skizze';
 import { readFileSync, existsSync } from 'node:fs';
@@ -75,7 +77,26 @@ header div{flex:1;min-width:0}header b{display:block;font-size:17px}header small
 main{padding:14px 18px}.knopf{display:inline-block;padding:7px 14px;border:1px solid #cfcfc8;border-radius:999px;background:#fff;color:inherit;text-decoration:none}
 iframe{width:100%;height:calc(100vh - 140px);border:1px solid #e2e2dc;background:#fff;margin-top:10px}
 .dateien{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}.datei{background:#fff;border:1px solid #e2e2dc;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px}
-.datei .bild{height:150px;display:flex;align-items:center;justify-content:center;background:#f3f3f0;border-radius:6px;color:#888;font-weight:600}.datei img{max-width:100%;max-height:150px;object-fit:contain}.datei b{overflow-wrap:anywhere;font-weight:600}.datei div.k{display:flex;gap:6px;flex-wrap:wrap}.leer{max-width:520px;margin:60px auto;text-align:center;color:#555}</style></head><body>${innen}</body></html>`;
+.datei .bild{height:150px;display:flex;align-items:center;justify-content:center;background:#f3f3f0;border-radius:6px;color:#888;font-weight:600}.datei img{max-width:100%;max-height:150px;object-fit:contain}.datei b{overflow-wrap:anywhere;font-weight:600}.datei div.k{display:flex;gap:6px;flex-wrap:wrap}.leer{max-width:520px;margin:60px auto;text-align:center;color:#555}
+.jetzt h3{margin:18px 0 6px;font-size:15px}.jetzt h3 span{color:#888;font-weight:400}.jk{display:block;background:#fff;border:1px solid #e2e2dc;border-left:4px solid #bbb;border-radius:8px;padding:8px 10px;margin:0 0 6px}
+.jk b{display:block;font-weight:600}.jk small{color:#666}.jk .l{position:relative;display:block;height:6px;background:#eee;border-radius:3px;margin-top:6px;overflow:hidden}.jk .l i{position:absolute;top:0;bottom:0;left:0;background:#4a8a4a}
+.jkopf{display:flex;flex-wrap:wrap;gap:4px 14px;color:#555;font-size:14px;margin:8px 0 4px}details summary{cursor:pointer;font-weight:600;margin:18px 0 6px}
+@media (max-width:760px){.nur-gross{display:none}}@media (min-width:761px){.nur-klein{display:none}}</style></head><body>${innen}</body></html>`;
+
+const kurzTag = (iso: string) => `${['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][new Date(`${iso}T12:00:00`).getDay()]} ${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
+/** Partnerseite am Handy: der Plan als Liste wie im Bauportal am Handy („Jetzt“) – nur ansehen. */
+function jetztHtml(zeilen: Druckzeile[], ende: string, heute: string, fortschritt: boolean): string {
+  const j = planJetzt(zeilen, ende, heute);
+  if (!j.span) return '<p>Noch keine Leistungen im Plan.</p>';
+  const karte = (z: Druckzeile) => { const ms = z.termin.f === z.termin.s;
+    return `<span class="jk" style="border-left-color:${sicher(z.farbe)}"><b>${sicher(z.name)}${ms ? ' · Meilenstein' : ''}</b><small>${ms ? kurzTag(z.termin.anfang) : `${kurzTag(z.termin.anfang)} – ${kurzTag(z.termin.ende)} · ${z.dauer} AT`}${z.gewerk ? ` · ${sicher(z.gewerk)}` : ''}</small>${fortschritt && !ms && z.fortschritt ? `<span class="l"><i style="width:${Math.min(100, z.fortschritt)}%"></i></span><small>${Math.min(100, z.fortschritt)} % erledigt</small>` : ''}</span>`; };
+  const abschnitt = (titel: string, l: Druckzeile[], leer: string, zu = false) => (zu ? (l.length ? `<details><summary>${titel} <span>${l.length}</span></summary>${l.map(karte).join('')}</details>` : '')
+    : `<h3>${titel} <span>${l.length}</span></h3>${l.length ? l.map(karte).join('') : `<p>${leer}</p>`}`);
+  return `<p class="jkopf"><span>${datum(j.span.a)} – ${datum(j.span.e)}</span><span>${j.lage}</span>${fortschritt ? `<span>${j.span.pct} % erledigt</span>` : ''}</p>`
+    // ohne geteilten Fortschritt lässt sich nicht sagen, was hinterherhängt
+    + (fortschritt && j.haengt.length ? abschnitt('Hängt hinterher', j.haengt, '') : '') + abschnitt('Läuft gerade', j.laeuft, 'Heute läuft nichts.')
+    + abschnitt('Beginnt in den nächsten 14 Tagen', j.bald, 'In den nächsten zwei Wochen beginnt nichts Neues.') + abschnitt('Danach', j.danach, '', true) + abschnitt('Erledigt / vorbei', j.vorbei, '', true);
+}
 
 function antwort(reply: FastifyReply, code: number, html: string, art = 'text/html; charset=utf-8') {
   return reply.code(code).header('content-type', art).header('cache-control', 'no-store').header('x-robots-tag', 'noindex, nofollow')
@@ -161,8 +182,11 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
         <b>${sicher(d.name)}</b><div class="k">${g.f.inhalt === 'plaene' && /\.pdf$/i.test(d.name) ? `<a class="knopf" href="/partner/${s}/skizze/${i}">Ansehen &amp; einzeichnen</a>` : ZEIGBAR.test(d.name) ? `<a class="knopf" href="/partner/${s}/datei/${i}" target="_blank" rel="noopener">Ansehen</a>` : ''}<a class="knopf" href="/partner/${s}/datei/${i}?laden=1">Herunterladen</a></div></div>`).join('');
       return antwort(reply, 200, seite(g.projektName, `${kopf}<main><h2>${g.f.inhalt === 'plaene' ? 'Pläne' : 'Dokumente und Fotos'}</h2>${L.length ? `<div class="dateien">${karten}</div>` : '<p>Keine Dateien.</p>'}</main>`));
     }
+    // am Handy wie im Bauportal „Jetzt“ (module/bauzeitenplan/jetzt.ts), am großen Bildschirm der Plan
+    const d = await plandaten(db, register, g);
     return antwort(reply, 200, seite(`Bauzeitenplan ${g.projektName}`, `${kopf}<main><a class="knopf" href="/partner/${s}/pdf">PDF herunterladen</a>
-      <iframe src="/partner/${s}/plan" title="Bauzeitenplan"></iframe></main>`));
+      <div class="nur-gross"><iframe src="/partner/${s}/plan" title="Bauzeitenplan" loading="lazy"></iframe></div>
+      <div class="nur-klein jetzt">${d ? jetztHtml(d.zeilen, d.ende, d.heute, freigabeOptionen(g.f).fortschritt) : '<p>Noch kein Bauzeitenplan.</p>'}</div></main>`));
   });
   app.get('/partner/:s/datei/:i', async (req, reply) => {
     const q = req.params as { s: string; i: string }, x = await dateiDer(db, register, q.s, q.i);
