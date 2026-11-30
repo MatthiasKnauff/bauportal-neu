@@ -7,7 +7,8 @@ import { allesOffen, nachZeit, naechste, passtFilter, OFFEN_FILTER, OFFEN_WORT, 
 import { laufendAm } from '../module/bautagebuch/soll';
 import { wikiStand } from '../module/wiki/wiki';
 import { anwenden, regelnFuer, spaeterBis, wertVon } from '../module/post/zutun';
-import { ausfuehren, lebende, sicht, verweisname } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgleich';
+import { vorschlag } from '../module/post/eingang';
 import { darf, ich, modell, neueKennung, ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { projektId, setProjektId, waehleVersion } from './projekt';
@@ -64,6 +65,20 @@ export function zurueckstellen(x: OffenPunkt, w: { bis?: string; aus?: boolean }
   else ausfuehren({ objekt: 'zutun_zustand', art: 'anlegen', objektId: neueKennung(), werte: { benutzer: ich().id, key: x.key, titel: x.titel.slice(0, 200), ...werte } }, w.aus ? `Ausgeblendet: ${x.titel}` : `Später: ${x.titel}`);
   setOffenWahl(null);
   hinweis(w.aus ? 'Ausgeblendet – unter Mein Konto → Zu tun wieder zeigen.' : `Zurückgestellt bis ${w.bis!.split('-').reverse().join('.')}.`);
+}
+
+/** Vorschlag zu einer Mail (wie bisher): antworten in zwei Tagen, Termin einen Tag vorher, Behinderung, Mangel – sonst nichts. */
+function mailVorschlag(id: string) {
+  const m = sicht.eingang?.[id]?.werte;
+  return m ? vorschlag({ betreff: String(m.betreff ?? ''), vorschau: String(m.vorschau ?? ''), von: String(m.von ?? ''), vonName: String(m.von_name ?? ''), zeit: String(m.zeit ?? '') }, String(m.art ?? 'Nachricht')) : null;
+}
+/** Aus der Mail eine Aufgabe für mich mit Frist; die Mail steht dann nicht mehr extra in der Liste (wie bei der Prüfpflicht). */
+function mailAufgabe(x: OffenPunkt, v: { titel: string; faellig: string; notiz: string }) {
+  const id = neueKennung();
+  ausfuehrenMehrere([{ objekt: 'aufgabe', art: 'anlegen', objektId: id, werte: { titel: v.titel, faellig: v.faellig, notiz: v.notiz, von: ich().id, personen: ich().id, projekt: x.projekt || null } },
+    { objekt: 'eingang', art: 'aendern', objektId: x.ziel.id, werte: { aufgabe: id } }], `Aufgabe aus der Mail: ${v.titel}`);
+  setOffenWahl(null);
+  hinweis(`Aufgabe angelegt – fällig am ${v.faellig.split('-').reverse().join('.')}.`);
 }
 
 /** Ein Punkt öffnen: dorthin, wo er herkommt. */
@@ -189,6 +204,8 @@ export function OffenDetails(p: { heftzwecke: () => JSX.Element }): JSX.Element 
             <Show when={(w().art === 'termin' || w().art === 'verzug') && w().projekt && darf('postvorgang', 'schreiben')}>
               <button type="button" class="knopf haupt" onClick={() => vorgangAnlegen(w().projekt, 'terminruege', { firma: w().firma ?? null })}>Terminrüge schreiben</button></Show>
           </div>
+          <Show when={w().ziel.objekt === 'eingang' && mailVorschlag(w().ziel.id)}>{(v) => (
+            <p class="ao-vorschlag"><button type="button" class="knopf" onClick={() => mailAufgabe(w(), v())}>Aufgabe: {v().titel} – bis {v().faellig.split('-').reverse().join('.')}</button></p>)}</Show>
           <Zurueckstellen x={w()} />
         </div>
       </div>);

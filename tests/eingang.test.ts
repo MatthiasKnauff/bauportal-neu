@@ -36,3 +36,17 @@ test('Posteingang: Prüfpflicht, Abrufzeit, wie lange sichtbar', () => {
   assert.equal(letzterTermin('hand', '08:00', '2026-11-30T14:10'), '');
   assert.equal(sichtbarBis('2026-11-27T10:00', 1), '2026-11-30');   // Freitag → bis Montag
 });
+
+test('Posteingang: Vorschlag wie bisher – antworten in zwei Tagen, Termin einen Tag vorher, Behinderung, Mangel', async () => {
+  const { vorschlag } = await import('../src/module/post/eingang');
+  const m = (betreff: string, vorschau = '') => ({ betreff, vorschau, von: 'mueller@bau.de', vonName: 'Müller', zeit: '2026-11-30T09:12:00' });
+  assert.deepEqual(vorschlag(m('Fensteranschluss', 'Könnten Sie uns bis Freitag die Details schicken?'), 'Nachricht')?.faellig, '2026-12-02');
+  assert.equal(vorschlag(m('Fensteranschluss', 'Bitte um Rückmeldung'), 'Nachricht')?.titel, 'Müller antworten: Fensteranschluss');
+  assert.equal(vorschlag(m('Lieferschein Beton', 'anbei der Lieferschein.'), 'Nachricht'), null, 'ohne Frage kein Vorschlag');
+  assert.equal(vorschlag(m('Einladung Baubesprechung am 10.12.', ''), 'Termin')?.faellig, '2026-12-09');
+  assert.equal(vorschlag(m('Termin 3.11.', ''), 'Termin'), null, 'vergangener Termin');
+  assert.equal(vorschlag(m('Bedenkenanzeige Abdichtung'), 'Behinderung')?.faellig, '2026-12-02');
+  assert.equal(vorschlag(m('Mängelmeldung Treppe'), 'Mangel')?.faellig, '2026-12-05');
+  assert.equal(vorschlag(m('Rechnung 7'), 'Rechnung'), null, 'Rechnungen gehen über die Prüfpflicht');
+  assert.match(vorschlag(m('Mängelmeldung Treppe'), 'Mangel')!.notiz, /von Müller \(mueller@bau\.de\), eingegangen 30\.11\.2026/);
+});

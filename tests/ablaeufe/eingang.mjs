@@ -20,6 +20,19 @@ ok(await z.count() === 1 && /Dachbau Krüger/.test(await z.innerText()), 'Mail i
 ok(await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Postfach lesen' }).count() === 1, 'Knopf „Postfach lesen“');
 await z.locator('.ao-haken').click(); await a.waitForTimeout(500);
 ok((await S()).eingang.find((x) => x.id === id).werte.erledigt === true && await a.locator('.ao-zeile', { hasText: 'Frage zur Dachrinne' }).count() === 0, 'Haken erledigt die Mail');
+// Vorschlag wie bisher: eine Frage → „antworten“ in zwei Tagen als Aufgabe
+const id2 = crypto.randomUUID();
+await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'eingang', art: 'anlegen', objektId: id2,
+  werte: { benutzer: mk.id, betreff: 'Fallrohr Nordseite', vorschau: 'Können Sie uns bis Freitag sagen, wo das Fallrohr hinkommt?', von_name: 'Dachbau Krüger', von: 'info@dachbau-krueger.de', zeit: new Date().toISOString(), art: 'Nachricht', projekt: pr.id, mail_id: 'test:2' } }] } });
+await a.waitForTimeout(600);
+await a.locator('.ao-zeile', { hasText: 'Fallrohr Nordseite' }).locator('.ao-inhalt').click();
+const vk = a.locator('.platz-rechts .ao-vorschlag button');
+ok(/Aufgabe: Dachbau Krüger antworten: Fallrohr Nordseite – bis /.test(await vk.innerText()), 'Vorschlag: ' + await vk.innerText());
+await vk.click(); await a.waitForTimeout(600);
+{ const s2 = await S(), m2 = s2.eingang.find((x) => x.id === id2), au = (s2.aufgabe ?? []).find((x) => x.id === m2.werte.aufgabe);
+  const in2 = new Date(Date.now() + 2 * 86400000).toLocaleDateString('sv');
+  ok(au && au.werte.faellig === in2 && au.werte.personen === mk.id, 'Aufgabe mit Frist in zwei Tagen, an der Mail vermerkt');
+  ok(await a.locator('.ao-zeile', { hasText: 'Fallrohr Nordseite' }).filter({ has: a.locator('.ao-mail') }).count() === 0 && await a.locator('.ao-zeile', { hasText: 'Fallrohr Nordseite' }).filter({ has: a.locator('.ao-aufgabe') }).count() === 1, 'statt der Mail steht die Aufgabe da'); }
 // Mein Konto: Rhythmus
 
 await a.getByRole('button', { name: /Matthias/ }).click(); await a.getByRole('menuitem', { name: 'Mein Konto · Kennwort …' }).click(); await a.waitForTimeout(500);

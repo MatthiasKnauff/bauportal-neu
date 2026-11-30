@@ -113,6 +113,29 @@ export function pruefpflicht(m: RohMail, art: string, eingang: string): { titel:
     notiz: [grund, `Frist bis ${de(faellig)} (Eingang ${de(eingang)})`, `Mail: ${m.betreff}`, `von ${wer} (${m.von})`, m.link].filter(Boolean).join('\n').slice(0, 4000) };
 }
 
+/** Erinnerung zu einer Mail vorschlagen (wie bisher, für Mails ohne Prüfpflicht): Fragen und Bitten um Rückmeldung → „antworten“ in
+ *  zwei Tagen; Behinderung/Bedenken in 2, Mängelmeldung in 5 Tagen; Termin mit Datum im Betreff oder Text → einen Tag vorher. Sonst null. */
+export function vorschlag(m: { betreff: string; vorschau: string; von: string; vonName: string; zeit: string }, art: string): { titel: string; faellig: string; notiz: string } | null {
+  const t0 = /^\d{4}-\d{2}-\d{2}/.test(m.zeit) ? m.zeit.slice(0, 10) : new Date().toISOString().slice(0, 10);
+  const wer = m.vonName || m.von || 'Absender', notiz = [`Mail: ${m.betreff}`, `von ${wer} (${m.von}), eingegangen ${de(t0)}`].join('\n');
+  const mit = (titel: string, faellig: string) => ({ titel: titel.slice(0, 200), faellig, notiz });
+  if (art === 'Behinderung') return mit(`Behinderungsanzeige/Bedenken von ${wer} beantworten`, plusTage(t0, 2));
+  if (art === 'Mangel') return mit(`Mängelmeldung von ${wer} nachgehen`, plusTage(t0, 5));
+  if (art === 'Termin') {
+    const d = /\b(\d{1,2})\.(\d{1,2})\.(\d{2,4})?/.exec(`${m.betreff} ${m.vorschau}`);
+    if (!d) return null;
+    let j = d[3] ? Number(d[3]) : Number(t0.slice(0, 4)); if (j < 100) j += 2000;
+    const tag = `${j}-${d[2]!.padStart(2, '0')}-${d[1]!.padStart(2, '0')}`;
+    if (Number.isNaN(Date.parse(`${tag}T12:00:00Z`)) || tag < t0) return null;
+    const vorher = plusTage(tag, -1);
+    return mit(`Termin: ${m.betreff}`, vorher < t0 ? t0 : vorher);
+  }
+  if (art !== 'Nachricht') return null;   // Rechnung, Nachtrag, Angebot, Plan: Prüfpflicht (Aufgabe mit Frist)
+  const t = falt(`${m.betreff} ${m.vorschau}`);
+  if (!/\?|bitte um (ruckmeldung|rueckmeldung|antwort|info|stellungnahme|bestatigung|bestaetigung|freigabe)|um (ruckmeldung|rueckmeldung)|konnten sie|koennten sie|konnen sie|koennen sie|wurden sie|wuerden sie|waren? sie|waeren? sie|bearbeitungsstand|wie ist der stand|teilen sie (uns|mir) mit|bitte (pruf|pruef|bestatig|bestaetig|melden|teilen|senden|schick)/.test(t)) return null;
+  return mit(`${wer} antworten: ${m.betreff || 'Mail'}`, plusTage(t0, 2));
+}
+
 // ---------- Wann abgerufen wird (je Person, wie bisher): einmal am Tag zur Uhrzeit, zweimal (Uhrzeit und 5 h später), stündlich 7–19 Uhr, nur von Hand
 export const RHYTHMEN = [{ wert: 'tag', titel: 'einmal am Tag' }, { wert: 'zweimal', titel: 'zweimal am Tag (5 Stunden später noch einmal)' },
   { wert: 'stuendlich', titel: 'stündlich (7–19 Uhr)' }, { wert: 'hand', titel: 'nur von Hand' }];
