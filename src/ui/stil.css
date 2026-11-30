@@ -2076,3 +2076,12 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .freigabe-link { border: 1px solid var(--rand); border-left: calc(4 * var(--px)) solid var(--akzent); border-radius: calc(calc(8 * var(--px)) * var(--rund)); padding: calc(8 * var(--px)) calc(10 * var(--px)); display: flex; flex-direction: column; gap: calc(6 * var(--px)); }
 .freigabe-link.aus { opacity: .6; border-left-color: #c33; }
 .freigabe-kopf { display: flex; flex-wrap: wrap; gap: calc(8 * var(--px)); align-items: baseline; }
+
+/* Partnerportal: Plan ansehen und einzeichnen (eigene Seite ohne Anmeldung) */
+.partner-plan { display: flex; flex-direction: column; height: 100vh; }
+.partner-kopf { display: flex; gap: calc(10 * var(--px)); align-items: center; padding: calc(8 * var(--px)) calc(14 * var(--px)); background: var(--flaeche); border-bottom: 1px solid var(--rand); }
+.partner-kopf b { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .partner-kopf .still-text { flex: 1; }
+.partner-flaeche { flex: 1; display: flex; min-height: 0; }
+.partner-pdf { flex: 1; overflow: auto; position: relative; background: var(--grund); }
+.partner-werkzeug { width: calc(300 * var(--px)); overflow: auto; padding: calc(10 * var(--px)); background: var(--flaeche); border-left: 1px solid var(--rand); }
+@media (max-width: 820px) { .partner-flaeche { flex-direction: column; } .partner-werkzeug { width: auto; border-left: 0; border-top: 1px solid var(--rand); max-height: 40vh; } }

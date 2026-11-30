@@ -41,15 +41,17 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
   const [o, setO] = createSignal<Freigabeoptionen>({ ...OPTIONEN_AB_WERK });
   const plan = a.inhalt === 'bauzeitenplan' ? a : null;
   const [dateien, setDateien] = createSignal<FreigabeDatei[]>(a.inhalt === 'bauzeitenplan' ? [] : a.dateien), [ordner, setOrdner] = createSignal(false);
+  const [einzeichnen, setEinzeichnen] = createSignal(a.inhalt === 'plaene');   // Pläne zum Scribbeln: PDFs mit Zeichenebene für die Partner:in
+  const inhalt = () => (plan ? 'bauzeitenplan' : einzeichnen() ? 'plaene' : 'dokumente');
   const schreiben = () => darf('freigabe', 'schreiben');
-  const liste = () => lebende('freigabe').filter((f) => f.werte.projekt === a.projekt && f.werte.inhalt === a.inhalt).sort((x, y) => String(y.werte.erstellt ?? '').localeCompare(String(x.werte.erstellt ?? '')));
+  const liste = () => lebende('freigabe').filter((f) => f.werte.projekt === a.projekt && (plan ? f.werte.inhalt === 'bauzeitenplan' : f.werte.inhalt === 'dokumente' || f.werte.inhalt === 'plaene')).sort((x, y) => String(y.werte.erstellt ?? '').localeCompare(String(x.werte.erstellt ?? '')));
   const anlegen = () => {
     const wer = (kontakt() ? verweisname('kontakt', kontakt()!) : '') || name().trim();
     if (!wer) { hinweis('Bitte wählen oder eintragen, für wen der Link ist.', { art: 'fehler' }); return; }
     if (!plan && !dateien().length) { hinweis('Bitte mindestens eine Datei wählen.', { art: 'fehler' }); return; }
     const fest = !!plan && art() === 'fest';
     ausfuehren({ objekt: 'freigabe', art: 'anlegen', objektId: neueKennung(), werte: {
-      projekt: a.projekt, name: wer, kontakt: kontakt(), inhalt: a.inhalt, ...(plan ? { art: art() } : {}), ziel: plan ? (fest ? plan.version : null) : JSON.stringify(dateien()),
+      projekt: a.projekt, name: wer, kontakt: kontakt(), inhalt: inhalt(), ...(plan ? { art: art() } : {}), ziel: plan ? (fest ? plan.version : null) : JSON.stringify(dateien()),
       stand: fest ? JSON.stringify(plan.stand()) : null, optionen: plan ? JSON.stringify(o()) : null, gueltig_bis: bis() || null, zurueckgezogen: false,
       schluessel: neuerSchluessel(), erstellt: new Date().toISOString() } }, `Freigabe für ${wer}`);
     setKontakt(null); setName('');
@@ -58,7 +60,7 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
   const kopieren = (s: string) => void navigator.clipboard.writeText(partnerLink(s)).then(() => hinweis('Link kopiert.'), () => hinweis(partnerLink(s)));
   const senden = (f: { werte: Record<string, Wert> }) => mailSchreiben({ titel: `${a.titel} senden`, projekt: a.projekt, ids: f.werte.kontakt ? [String(f.werte.kontakt)] : [],
     betreff: `${a.titel} ${verweisname('projekt', a.projekt)}`,
-    text: `{anrede}\n\nüber diesen Link sehen Sie ${plan ? `den ${a.titel} – ohne Anmeldung, ${f.werte.art === 'fest' ? 'im Stand vom ' + datum(f.werte.erstellt) : 'immer im aktuellen Stand'}` : `${a.inhalt === 'plaene' ? 'die Pläne' : 'die Dokumente und Fotos'} – ohne Anmeldung, zum Ansehen und Herunterladen`}${f.werte.gueltig_bis ? `, gültig bis ${datum(f.werte.gueltig_bis)}` : ''}:\n\n${partnerLink(String(f.werte.schluessel))}\n\nMit freundlichen Grüßen\n${String(sicht.buero?.[BUERO_ID]?.werte.name ?? '')}`,
+    text: `{anrede}\n\nüber diesen Link sehen Sie ${plan ? `den ${a.titel} – ohne Anmeldung, ${f.werte.art === 'fest' ? 'im Stand vom ' + datum(f.werte.erstellt) : 'immer im aktuellen Stand'}` : `${f.werte.inhalt === 'plaene' ? 'die Pläne – ohne Anmeldung, zum Ansehen und Einzeichnen' : 'die Dokumente und Fotos – ohne Anmeldung, zum Ansehen und Herunterladen'}`}${f.werte.gueltig_bis ? `, gültig bis ${datum(f.werte.gueltig_bis)}` : ''}:\n\n${partnerLink(String(f.werte.schluessel))}\n\nMit freundlichen Grüßen\n${String(sicht.buero?.[BUERO_ID]?.werte.name ?? '')}`,
     freieAdresse: true });
   return (
     <Dialog titel={`${a.titel} freigeben`} breit onAbbrechen={p.onZu} knoepfe={<button type="button" class="knopf" onClick={p.onZu}>Schließen</button>}>
@@ -86,6 +88,7 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
               <For each={dateien()}>{(d, i) => <div class="mail-datei"><span>{d.name} <small class="still-text">{d.pfad.includes('/') ? d.pfad.slice(0, d.pfad.lastIndexOf('/')) : ''}</small></span>
                 <button type="button" class="knopf klein still" aria-label={`${d.name} herausnehmen`} onClick={() => setDateien((l) => l.filter((_, j) => j !== i()))}>✕</button></div>}</For>
               <div class="knopf-reihe"><button type="button" class="knopf klein" onClick={() => setOrdner(true)}>Weitere aus dem Projektordner …</button></div>
+              <FeldEingabe feld={{ name: 'einzeichnen', titel: 'Pläne zum Einzeichnen (PDFs mit Skizze – die Striche sieht das Büro sofort)', art: 'ja_nein' }} wert={einzeichnen()} onWert={(w) => setEinzeichnen(!!w)} />
               <Show when={ordner()}><OrdnerFenster start="" datei={{ projekt: a.projekt, onDatei: (pfad) => { setOrdner(false); if (!dateien().some((x) => x.pfad === pfad)) setDateien((l) => [...l, { pfad, name: pfad.split('/').pop()! }]); } }}
                 onWahl={() => setOrdner(false)} onZu={() => setOrdner(false)} /></Show>
             </div>}>
@@ -100,7 +103,7 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
             const aus = () => f.werte.zurueckgezogen === true || (!!f.werte.gueltig_bis && String(f.werte.gueltig_bis).slice(0, 10) < new Date().toLocaleDateString('sv'));
             return <div class="freigabe-link" classList={{ aus: aus() }}>
               <div class="freigabe-kopf"><b>{String(f.werte.name ?? '')}</b>
-                <span class="pille">{plan ? (f.werte.art === 'fest' ? `fest · ${datum(f.werte.erstellt)}` : 'mitlaufend') : `${freigabeDateien(f.werte).length} Dateien`}</span>
+                <span class="pille">{plan ? (f.werte.art === 'fest' ? `fest · ${datum(f.werte.erstellt)}` : 'mitlaufend') : `${freigabeDateien(f.werte).length} Dateien${f.werte.inhalt === 'plaene' ? ' · zum Einzeichnen' : ''}`}</span>
                 <span class="still-text klein-text">{f.werte.zurueckgezogen === true ? 'zurückgezogen' : aus() ? `abgelaufen am ${datum(f.werte.gueltig_bis)}` : f.werte.gueltig_bis ? `gültig bis ${datum(f.werte.gueltig_bis)}` : 'ohne Ablauf'}
                   {f.werte.geoeffnet ? ` · zuletzt geöffnet ${datum(f.werte.geoeffnet)}` : ' · noch nicht geöffnet'}</span></div>
               <div class="knopf-reihe">

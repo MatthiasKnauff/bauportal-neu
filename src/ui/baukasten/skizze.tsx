@@ -31,8 +31,14 @@ export function strichSpeichern(projekt: string, ziel: string, anker: string, s:
 
 /** Die Werkzeugleiste: Form, Farbe, Text – und den eigenen letzten Strich wieder weg. */
 /** reihe: gleich der Reihe nach unterschreiben lassen ('' = ich, sonst der Name einer anderen Person am Gerät) – z. B. Bauleitung, dann Bieter:in. */
-export function Skizzenwerkzeug(p: { ziel: string; wert: Werkzeug; onWert: (w: Werkzeug) => void; reihe?: string[] }) {
-  const eigene = () => striche(p.ziel).filter((z) => z.werte.von === ich().id);
+/** ablage: woher die Striche kommen und wie eigene gelöscht werden, wenn nicht aus dem Abgleich (z. B. Partnerportal ohne Anmeldung) –
+ *  dann ohne Unterschrift und Stempel. */
+export interface Strichablage { striche: () => { id: string; werte: Record<string, unknown> }[]; eigen: (z: { werte: Record<string, unknown> }) => boolean; loeschen: (ids: string[]) => void }
+export function Skizzenwerkzeug(p: { ziel: string; wert: Werkzeug; onWert: (w: Werkzeug) => void; reihe?: string[]; ablage?: Strichablage }) {
+  const alle = () => (p.ablage ? p.ablage.striche() : striche(p.ziel));
+  const istEigen = (z: { werte: Record<string, unknown> }) => (p.ablage ? p.ablage.eigen(z) : z.werte.von === ich().id);
+  const loeschen = (ids: string[], titel: string) => { if (p.ablage) p.ablage.loeschen(ids); else ausfuehrenMehrere(ids.map((id) => ({ objekt: 'skizzenstrich', art: 'loeschen' as const, objektId: id })), titel); };
+  const eigene = () => alle().filter(istEigen);
   const [unterschreiben, setUnterschreiben] = createSignal(false);
   const [stempeln, setStempeln] = createSignal(false);
   const [rest, setRest] = createSignal([...(p.reihe ?? [])]);
@@ -41,15 +47,15 @@ export function Skizzenwerkzeug(p: { ziel: string; wert: Werkzeug; onWert: (w: W
   onMount(naechste);
   // ist eine Unterschrift gesetzt (Werkzeug wieder Stift), kommt die nächste der Reihe
   createEffect(on(() => p.wert.form, (f, vorher) => { if (vorher === 'bild' && f !== 'bild' && rest().length) naechste(); }, { defer: true }));
-  const weg = () => { const l = eigene().at(-1); if (l) ausfuehren({ objekt: 'skizzenstrich', art: 'loeschen', objektId: l.id }, 'Strich löschen'); };
+  const weg = () => { const l = eigene().at(-1); if (l) loeschen([l.id], 'Strich löschen'); };
   // wie bisher: „alle eigenen“ – die Striche der anderen bleiben; Rückgängig holt sie in einem Schritt zurück
-  const alleWeg = () => { const l = eigene(); if (l.length) ausfuehrenMehrere(l.map((z) => ({ objekt: 'skizzenstrich', art: 'loeschen' as const, objektId: z.id })), `${l.length} eigene Striche löschen`); };
+  const alleWeg = () => { const l = eigene(); if (l.length) loeschen(l.map((z) => z.id), `${l.length} eigene Striche löschen`); };
   // Auswählen: nur Striche dieser Skizze (nie Inhalte des PDFs); löschen lassen sich nur die eigenen
-  const gewaehlt = () => striche(p.ziel).filter((z) => auswahl().has(z.id));
-  const gewaehltEigene = () => gewaehlt().filter((z) => z.werte.von === ich().id);
+  const gewaehlt = () => alle().filter((z) => auswahl().has(z.id));
+  const gewaehltEigene = () => gewaehlt().filter(istEigen);
   const auswahlWeg = () => {
     const l = gewaehltEigene(), fremd = gewaehlt().length - l.length;
-    if (l.length) ausfuehrenMehrere(l.map((z) => ({ objekt: 'skizzenstrich', art: 'loeschen' as const, objektId: z.id })), l.length === 1 ? 'Strich löschen' : `${l.length} Striche löschen`);
+    if (l.length) loeschen(l.map((z) => z.id), l.length === 1 ? 'Strich löschen' : `${l.length} Striche löschen`);
     if (fremd) hinweis(`${fremd} ${fremd === 1 ? 'Strich ist' : 'Striche sind'} von jemand anderem – die bleiben.`);
     setAuswahl(new Set<string>());
   };
@@ -72,8 +78,8 @@ export function Skizzenwerkzeug(p: { ziel: string; wert: Werkzeug; onWert: (w: W
       <Show when={p.wert.form === 'text'}>
         <FeldEingabe feld={{ name: 'text', titel: 'Text (dann auf die Stelle tippen)', art: 'text' }} wert={p.wert.text} onWert={(w) => p.onWert({ ...p.wert, text: String(w ?? '') })} />
       </Show>
-      <Show when={p.wert.form === 'bild'} fallback={<><button class="knopf" onClick={() => setUnterschreiben(true)}>✍ Unterschreiben …</button>
-        <Show when={stempelListe().length}><button class="knopf" onClick={() => setStempeln(true)}>Stempel …</button></Show></>}>
+      <Show when={p.wert.form === 'bild'} fallback={<Show when={!p.ablage}><button class="knopf" onClick={() => setUnterschreiben(true)}>✍ Unterschreiben …</button>
+        <Show when={stempelListe().length}><button class="knopf" onClick={() => setStempeln(true)}>Stempel …</button></Show></Show>}>
         <p class="still-text">Jetzt auf die Stelle tippen, an die {p.wert.verhaeltnis ? 'der Stempel' : 'die Unterschrift'} kommt.</p>
         <button class="knopf still" onClick={() => p.onWert(nachStrich(p.wert))}>Doch nicht</button>
       </Show>

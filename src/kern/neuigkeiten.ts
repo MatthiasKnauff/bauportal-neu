@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-30-partner-dateien', zeit: '2026-11-30T08:30', stand: 'NEU', app: 'dateien', titel: 'Partnerportal: Dateien freigeben',
+  { id: '2026-11-30-partner-einzeichnen', zeit: '2026-11-30T09:30', stand: 'NEU', app: 'dateien', titel: 'Partnerportal: Pläne zum Einzeichnen',
+    text: 'Beim Freigeben von Dateien gibt es den Schalter „Pläne zum Einzeichnen“. Die Partner:in öffnet ein PDF dann mit „Ansehen & einzeichnen“ und zeichnet mit denselben Werkzeugen wie im Bauportal (Stift, Marker, Pfeil, Kreis, Haken, Text …) – ohne Anmeldung. Ihre Striche liegen als eigene Ebene auf dem Plan, das Büro sieht sie sofort (mit ihrem Namen), sie selbst sieht auch die Striche des Büros; löschen kann sie nur ihre eigenen.' },
+  { id: '2026-11-30-partner-dateien', zeit: '2026-11-30T08:30', stand: '36fbecf', app: 'dateien', titel: 'Partnerportal: Dateien freigeben',
     text: 'In „Pläne und Dateien“ an einer Datei „Freigeben …“ (auch im Kontextmenü): weitere Dateien aus dem Projektordner dazunehmen, Link je Person anlegen. Die Partner:in sieht genau diese Dateien mit Vorschau, kann sie ansehen und herunterladen – ohne Anmeldung, mit Ablaufdatum, jederzeit zurückziehbar.' },
   { id: '2026-11-30-partnerportal', zeit: '2026-11-30T07:30', stand: 'c8ef51c', app: 'bauzeitenplan', ansicht: 'plan', titel: 'Partnerportal: Bauzeitenplan freigeben',
     text: 'Im Bauzeitenplan unter „Freigeben“ bekommt jede Person (Bauherr:in, Fachplaner:in, Firma) einen persönlichen Link – ohne Anmeldung, nur zum Ansehen, mit Ablaufdatum und jederzeit zurückziehbar. Mitlaufend (immer der aktuelle Stand der gültigen Version) oder fester Stand, Fortschritt und Meilensteine an/aus, auf Wunsch nur ein Gewerk; mit PDF. In der Liste: Kopieren, Senden, Öffnen, Zurückziehen, wann zuletzt geöffnet. Pläne zum Scribbeln sowie Dokumente und Fotos folgen.' },

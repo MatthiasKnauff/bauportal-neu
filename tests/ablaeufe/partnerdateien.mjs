@@ -59,5 +59,33 @@ ok(p0.ok() && p0.headers()['content-type'] === 'application/pdf' && /inline/.tes
 ok(p1.ok() && /attachment/.test(p1.headers()['content-disposition']), 'Foto herunterladen');
 ok((await gast.request.get(`${B}/partner/${s}/vorschau/1`)).ok(), 'Vorschaubild');
 ok((await gast.request.get(`${B}/partner/${s}/datei/2`)).status() === 404, 'nichts darüber hinaus');
+// Stufe 3: Pläne zum Einzeichnen – Freigabe mit Schalter, Seite mit PDF und Zeichenebene, Striche mit der Freigabe als Absender
+await d.getByLabel('oder Name').fill('Statiker Berg');
+await d.getByRole('switch', { name: /Pläne zum Einzeichnen/ }).click();
+await d.getByRole('button', { name: 'Link anlegen' }).click(); await a.waitForTimeout(800);
+const fp = (await ruf('/api/schnappschuss')).d.objekte.freigabe.find((x) => !x.geloescht && x.werte.name === 'Statiker Berg');
+ok(fp?.werte.inhalt === 'plaene', 'Freigabe „Pläne zum Einzeichnen“');
+const sp = fp.werte.schluessel;
+await gast.goto(`${B}/partner/${sp}`);
+ok(await gast.getByRole('link', { name: /einzeichnen/ }).count() === 1, 'PDF mit „Ansehen & einzeichnen“, Foto ohne');
+// ein Strich des Büros auf demselben Plan
+const pfad = JSON.parse(fp.werte.ziel).find((x) => /\.pdf$/.test(x.name)).pfad;
+await bef({ objekt: 'skizzenstrich', art: 'anlegen', objektId: randomUUID(), werte: { projekt, ziel: `datei:${pfad}`, anker: 'ziel:seite:1', form: 'kreis', farbe: '#1d6fd6', punkte: '[[100,100],[200,160]]', zeit: new Date().toISOString() } });
+const nr = JSON.parse(fp.werte.ziel).findIndex((x) => /\.pdf$/.test(x.name));
+gast.on('pageerror', (e) => fehler.push(e.message));
+await gast.goto(`${B}/partner/${sp}/skizze/${nr}`); await gast.locator('.pdf-blatt').first().waitFor({ timeout: 30000 }); await gast.waitForTimeout(1500);
+ok(/Sie zeichnen als Statiker Berg/.test(await gast.locator('.partner-kopf').innerText()), 'Seite mit Plan, Name der Partner:in');
+ok(/<ellipse/.test(await gast.locator('.skizzenebene').innerHTML()), 'der Strich des Büros ist zu sehen');
+const r = await gast.locator('.pdf-blatt').first().boundingBox();
+await gast.mouse.move(r.x + 120, r.y + 120); await gast.mouse.down();
+for (let k = 1; k <= 8; k++) await gast.mouse.move(r.x + 120 + k * 15, r.y + 120 + (k % 2) * 12);
+await gast.mouse.up(); await gast.waitForTimeout(1200);
+const st = (await ruf('/api/schnappschuss')).d.objekte.skizzenstrich.filter((x) => !x.geloescht && x.werte.ziel === `datei:${pfad}`);
+const meiner = st.find((x) => x.werte.partner === fp.id), buero = st.find((x) => !x.werte.partner);
+ok(meiner && meiner.werte.form === 'stift' && !meiner.werte.von, 'Strich der Partner:in mit der Freigabe als Absender – im Büro sofort da');
+ok((await gast.request.delete(`${B}/partner/${sp}/striche/${nr}/${buero.id}`)).status() === 403, 'Striche des Büros lassen sich nicht löschen');
+await gast.getByRole('button', { name: 'Meinen letzten Strich löschen' }).click(); await gast.waitForTimeout(1200);
+ok(!(await ruf('/api/schnappschuss')).d.objekte.skizzenstrich.find((x) => x.id === meiner.id && !x.geloescht), 'eigenen Strich wieder gelöscht');
+ok((await gast.request.post(`${B}/partner/${s}/striche/0`, { data: { anker: 'ziel:seite:1', form: 'stift', punkte: [[1, 1], [2, 2]] } })).status() === 404, 'ohne „Einzeichnen“ keine Striche');
 ok(!fehler.length, 'keine JS-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
 await br.close();

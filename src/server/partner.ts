@@ -12,6 +12,9 @@ import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { STANDARD, planDruck, type Plandaten } from '../module/bauzeitenplan/druck';
 import { planAus } from '../module/bauzeitenplan/plan';
 import { freigabeDateien, freigabeOptionen, planFuerPartner, type Planquelle } from '../module/projekte/freigabe';
+import { dateiZiel, strichLesen } from '../kern/skizze';
+import { readFileSync, existsSync } from 'node:fs';
+import path from 'node:path';
 import { SYSTEM, tabelle, type Db } from './db';
 import { pdfAus, werteAus } from './druck';
 import { Dienstfehler, originalLesen, vorschauAusAblage } from './ablage';
@@ -92,8 +95,60 @@ async function dateiDer(db: Db, register: Modulregister, s: string, i: string) {
   return d ? { g, d } : null;
 }
 
-export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nachBefehlen: () => void }): void {
+export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nachBefehlen: () => void; uiVerzeichnis?: string }): void {
   const { db, register } = e;
+  // Pläne zum Scribbeln (Stufe 3): eine eigene kleine Seite (ui: partner.html) mit dem PDF und der Skizze – Striche der Partner:in
+  // tragen die Freigabe als Absender; sie sieht auch die Striche des Büros auf diesem Plan.
+  const fremd = (req: { headers: Record<string, unknown>; host: string }) => { const o = req.headers.origin; return typeof o === 'string' && new URL(o).host !== req.host; };
+  const scribbeln = async (s: string, i: string) => { const x = await dateiDer(db, register, s, i); return x && x.g.f.inhalt === 'plaene' && /\.pdf$/i.test(x.d.name) ? x : null; };
+  const strichSpalten = ['form', 'farbe', 'punkte', 'text', 'bild', 'anker', 'zeit'];
+  app.get('/partner/:s/skizze/:i', async (req, reply) => {
+    const q = req.params as { s: string; i: string }, x = await scribbeln(q.s, q.i);
+    const seiteHtml = e.uiVerzeichnis ? path.join(e.uiVerzeichnis, 'partner.html') : '';
+    if (!x || !seiteHtml || !existsSync(seiteHtml)) return antwort(reply, 404, UNGUELTIG);
+    return antwort(reply, 200, readFileSync(seiteHtml, 'utf8'));
+  });
+  app.get('/partner/:s/striche/:i', async (req, reply) => {
+    const q = req.params as { s: string; i: string }, x = await scribbeln(q.s, q.i);
+    if (!x) return reply.code(404).send({ fehler: 'Dieser Link gilt nicht (mehr)' });
+    const m = register.modell('skizzenstrich')!;
+    const zeilen = (await db.query('select * from o_skizzenstrich where projekt = $1 and ziel = $2 and not geloescht order by zeit, id', [x.g.f.projekt, dateiZiel(x.d.pfad)])).rows;
+    return reply.header('cache-control', 'no-store').send({ name: x.d.name, wer: String(x.g.f.name ?? ''), striche: zeilen.map((z) => { const w = werteAus(m, z);
+      return { id: String(z.id), eigen: w.partner === x.g.id, werte: Object.fromEntries(strichSpalten.map((k) => [k, w[k] ?? null])) }; }) });
+  });
+  app.post('/partner/:s/striche/:i', async (req, reply) => {
+    if (fremd(req)) return reply.code(403).send({ fehler: 'Aufruf von fremder Seite abgelehnt' });
+    const q = req.params as { s: string; i: string }, x = await scribbeln(q.s, q.i);
+    if (!x) return reply.code(404).send({ fehler: 'Dieser Link gilt nicht (mehr)' });
+    const b = (req.body ?? {}) as { anker?: string; form?: string; farbe?: string; punkte?: unknown; text?: string };
+    const anker = String(b.anker ?? ''), werte = { form: b.form, farbe: b.farbe, punkte: JSON.stringify(b.punkte ?? []), text: b.text };
+    const st = strichLesen(werte);
+    if (!st || st.form === 'bild' || !/^ziel:seite:\d{1,4}$/.test(anker) || st.punkte.length > 4000) return reply.code(400).send({ fehler: 'Dieser Strich lässt sich nicht speichern' });
+    const id = randomUUID();
+    await vorgangAusfuehren(db, register, SYSTEM, [{ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'partner', objekt: 'skizzenstrich', art: 'anlegen', objektId: id, werte: {
+      projekt: String(x.g.f.projekt), ziel: dateiZiel(x.d.pfad), anker, form: st.form, farbe: st.farbe, punkte: JSON.stringify(st.punkte.map(([a, c]) => [Math.round(a * 10) / 10, Math.round(c * 10) / 10])),
+      text: st.text ?? null, von: null, partner: x.g.id, zeit: new Date().toISOString() } }]);
+    e.nachBefehlen();
+    return { id };
+  });
+  app.delete('/partner/:s/striche/:i/:id', async (req, reply) => {
+    if (fremd(req)) return reply.code(403).send({ fehler: 'Aufruf von fremder Seite abgelehnt' });
+    const q = req.params as { s: string; i: string; id: string }, x = await scribbeln(q.s, q.i);
+    if (!x || !/^[0-9a-f-]{36}$/i.test(q.id)) return reply.code(404).send({ fehler: 'Dieser Link gilt nicht (mehr)' });
+    const z = (await db.query('select partner from o_skizzenstrich where id = $1 and not geloescht', [q.id])).rows[0];
+    if (!z || z.partner !== x.g.id) return reply.code(403).send({ fehler: 'Nur eigene Striche lassen sich löschen' });
+    await vorgangAusfuehren(db, register, SYSTEM, [{ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'partner', objekt: 'skizzenstrich', art: 'loeschen', objektId: q.id }]);
+    e.nachBefehlen();
+    return { ok: true };
+  });
+  // Bilder (Unterschriften, Stempel) auf diesem Plan – nur, wenn ein Strich des Plans darauf zeigt
+  app.get('/partner/:s/bild/:i/:id', async (req, reply) => {
+    const q = req.params as { s: string; i: string; id: string }, x = await scribbeln(q.s, q.i);
+    if (!x || !/^[0-9a-f-]{36}$/i.test(q.id)) return reply.code(404).send();
+    const r = (await db.query('select b.bild from kern_bild b where b.id = $1 and exists (select 1 from o_skizzenstrich s where s.bild = $1::text and s.projekt = $2 and s.ziel = $3 and not s.geloescht)', [q.id, x.g.f.projekt, dateiZiel(x.d.pfad)])).rows[0];
+    if (!r) return reply.code(404).send();
+    return reply.header('content-type', 'image/png').header('cache-control', 'no-store').header('x-content-type-options', 'nosniff').send(r.bild as Buffer);
+  });
   app.get('/partner/:s', async (req, reply) => {
     const g = await freigabeZu(db, register, (req.params as { s: string }).s);
     if (!g) return antwort(reply, 404, UNGUELTIG);
@@ -103,7 +158,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     if (g.f.inhalt !== 'bauzeitenplan') {   // Pläne, Dokumente und Fotos: die freigegebenen Dateien aus dem Projektordner
       const L = freigabeDateien(g.f);
       const karten = L.map((d, i) => `<div class="datei"><div class="bild">${BILD.test(d.name) ? `<img src="/partner/${s}/vorschau/${i}" alt="" loading="lazy">` : sicher(endung(d.name).toUpperCase() || 'Datei')}</div>
-        <b>${sicher(d.name)}</b><div class="k">${ZEIGBAR.test(d.name) ? `<a class="knopf" href="/partner/${s}/datei/${i}" target="_blank" rel="noopener">Ansehen</a>` : ''}<a class="knopf" href="/partner/${s}/datei/${i}?laden=1">Herunterladen</a></div></div>`).join('');
+        <b>${sicher(d.name)}</b><div class="k">${g.f.inhalt === 'plaene' && /\.pdf$/i.test(d.name) ? `<a class="knopf" href="/partner/${s}/skizze/${i}">Ansehen &amp; einzeichnen</a>` : ZEIGBAR.test(d.name) ? `<a class="knopf" href="/partner/${s}/datei/${i}" target="_blank" rel="noopener">Ansehen</a>` : ''}<a class="knopf" href="/partner/${s}/datei/${i}?laden=1">Herunterladen</a></div></div>`).join('');
       return antwort(reply, 200, seite(g.projektName, `${kopf}<main><h2>${g.f.inhalt === 'plaene' ? 'Pläne' : 'Dokumente und Fotos'}</h2>${L.length ? `<div class="dateien">${karten}</div>` : '<p>Keine Dateien.</p>'}</main>`));
     }
     return antwort(reply, 200, seite(`Bauzeitenplan ${g.projektName}`, `${kopf}<main><a class="knopf" href="/partner/${s}/pdf">PDF herunterladen</a>
