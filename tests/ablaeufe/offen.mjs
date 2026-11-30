@@ -92,5 +92,18 @@ await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Post &
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Neu …' }).click();
 const n = a.getByRole('dialog', { name: 'Neu anlegen' }); await n.getByRole('radio', { name: /^Aufgabe/ }).click(); await n.waitFor({ state: 'detached' }); await a.waitForTimeout(700);
 ok(((await S()).aufgabe ?? []).filter((x) => !x.geloescht && x.werte.erledigt !== true).length === 1 && await a.locator('.alles-offen').count() === 1, 'Neu … → Aufgabe legt an und zeigt „Alles offen“');
+// Rechnung in Prüfung: steht mit Prüffrist (VOB/B § 16) da, Klick führt in die Rechnungen des LVs
+{ const sch = await S(), pr = sch.projekt.find((x) => /Musterprojekt/.test(x.werte.name)), lv = { id: crypto.randomUUID() };
+  {
+    const rid = crypto.randomUUID();
+    await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'lv', art: 'anlegen', objektId: lv.id, werte: { projekt: pr.id, nummer: '9', name: 'Maler' } }, { id: crypto.randomUUID(), gesehen: 0, objekt: 'rechnung', art: 'anlegen', objektId: rid, werte: { projekt: pr.id, lv: lv.id, nummer: 'AR-7', art: 'abschlag', eingang: '2026-11-20', status: 'offen' } }] } });
+    await a.waitForTimeout(800);
+    const z = a.locator('.ao-zeile', { hasText: 'AR-7' });
+    ok(await z.count() === 1 && /11\.12\./.test(await z.innerText()), 'Rechnung in Prüfung mit Prüffrist 21 Tage ab Eingang');
+    await z.locator('.ao-inhalt').click(); await a.waitForTimeout(300);
+    await a.locator('.platz-rechts').getByRole('button', { name: 'Öffnen' }).click(); await a.waitForTimeout(800);
+    ok(await a.getByRole('tab', { name: 'Rechnungen', exact: true }).getAttribute('aria-selected') === 'true' || /Rechnungen/.test(await a.locator('.kopf').innerText()), 'Öffnen führt in die Rechnungen des LVs');
+  }
+}
 ok(!fehler.length, 'keine JS-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
 await br.close();

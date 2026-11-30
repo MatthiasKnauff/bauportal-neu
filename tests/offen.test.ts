@@ -83,3 +83,20 @@ test('Wiki: Prüfung gilt für die Fassung, Titel aus dem Text', async () => {
   assert.deepEqual(wikiStand({ id: 'e', werte: { titel: 'A', text: 'Text zwei' } }, p), { geprueft: false, frueher: true });
   assert.equal(titelAus('Bodentiefe Fenster brauchen eine Abdichtung. Sonst Wasser.'), 'Bodentiefe Fenster brauchen eine Abdichtung.');
 });
+
+test('Alles offen: Rechnungen in Prüfung, Nachträge ohne Entscheidung, Wiki zu prüfen', () => {
+  const q = { ich: { id: 'ich', email: 'ich@buero.de' }, heute: '2026-11-30', aufgaben: [], eintraege: [], berichte: {}, vorgaenge: [], verzug: [], name: (_o: string, id: string) => id,
+    rechnungen: [z('r1', { projekt: 'p', firma: 'f1', nummer: 'A-3', art: 'abschlag', eingang: '2026-11-20', status: 'offen', lv: 'lv1' }),
+      z('r2', { projekt: 'p', art: 'schluss', eingang: '2026-11-01', status: 'geprueft' }), z('r3', { projekt: 'p', art: 'schluss', status: 'offen' })],
+    nachtraege: [z('n1', { projekt: 'p', lv: 'lv1', nummer: 'N1', name: 'Mehrmengen', stand: 'angeboten', frist_angebot: '2026-11-01', frist_pruefung: '2026-12-04' }),
+      z('n2', { projekt: 'p', name: 'Zulage', stand: 'beauftragt' })],
+    wiki: [{ id: 'w1', titel: 'Abdichtung' }],
+    nachrichten: [z('e1', { art: 'erinnerung', stand: 'wartet', an: 'ich@buero.de', quelle: 'nachtrag|n1|frist_pruefung', betreff: 'Erinnerung: N1', faellig: '2026-12-04' })] };
+  const p = allesOffen(q);
+  const r = p.filter((x) => x.art === 'rechnung');
+  assert.deepEqual(r.map((x) => [x.ziel.id, x.faellig]), [['r1', '2026-12-11'], ['r3', '']]);
+  const n = p.filter((x) => x.art === 'nachtrag');
+  assert.equal(n.length, 1); assert.equal(n[0]!.faellig, '2026-12-04'); assert.match(n[0]!.titel, /N1 Mehrmengen – Nachtrag prüfen/);
+  assert.equal(p.filter((x) => x.art === 'erinnerung').length, 0);   // Erinnerung zur Frist des Nachtrags steht dort schon
+  assert.equal(p.filter((x) => x.art === 'wiki').length, 1);
+});

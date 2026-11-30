@@ -1,16 +1,18 @@
 // „Alles offen“ (wie bisher, eine Liste, zwei Orte): was zu erledigen ist – eigene Aufgaben, Mängel, Weisungen und „Zu erledigen“
 // aus dem Bautagebuch, Termine (Firma laut Plan erwartet, nicht da), Verzug laut Bauzeitenplan, Fristen der Vorgänge und Rügen,
-// fällige Erinnerungen. Post & Vorgänge zeigt die ganze Liste, die Startseite die nächsten Punkte daraus.
+// Rechnungen in Prüfung (Frist VOB/B § 16), Nachträge ohne Entscheidung, Wiki-Einträge zu prüfen, fällige Erinnerungen. Post & Vorgänge zeigt die ganze Liste, die Startseite die nächsten Punkte daraus.
 // Reine Rechnung – im Browser und in den Tests gleich.
 import type { Werte } from '../../kern/modell';
 import { RUEGE_AB } from '../bautagebuch/soll';
+import { pruefFrist } from '../ava/aufmass';
+import { NT_FRISTEN } from '../ava/nachtragsablauf';
 
-export type OffenArt = 'aufgabe' | 'mangel' | 'weisung' | 'termin' | 'verzug' | 'erinnerung' | 'frist' | 'warte';
+export type OffenArt = 'aufgabe' | 'mangel' | 'weisung' | 'termin' | 'verzug' | 'rechnung' | 'nachtrag' | 'wiki' | 'erinnerung' | 'frist' | 'warte';
 /** Auswahl oben in der Liste (wie bisher): „Alle“ ohne „Warte auf“. */
 export const OFFEN_FILTER: { k: 'alle' | OffenArt | 'bautagebuch'; titel: string }[] = [
   { k: 'alle', titel: 'Alle' }, { k: 'aufgabe', titel: 'Aufgaben' }, { k: 'mangel', titel: 'Mängel' }, { k: 'weisung', titel: 'Weisungen' },
-  { k: 'termin', titel: 'Termine' }, { k: 'verzug', titel: 'Verzug' }, { k: 'frist', titel: 'Fristen' }, { k: 'erinnerung', titel: 'Erinnerungen' }, { k: 'warte', titel: 'Warte auf' }];
-export const OFFEN_WORT: Record<OffenArt, string> = { aufgabe: 'Aufgabe', mangel: 'Mangel', weisung: 'Weisung', termin: 'Termin', verzug: 'Verzug', erinnerung: 'Erinnerung', frist: 'Frist', warte: 'Warte auf' };
+  { k: 'termin', titel: 'Termine' }, { k: 'verzug', titel: 'Verzug' }, { k: 'frist', titel: 'Fristen' }, { k: 'rechnung', titel: 'Rechnungen' }, { k: 'nachtrag', titel: 'Nachträge' }, { k: 'wiki', titel: 'Wiki' }, { k: 'erinnerung', titel: 'Erinnerungen' }, { k: 'warte', titel: 'Warte auf' }];
+export const OFFEN_WORT: Record<OffenArt, string> = { aufgabe: 'Aufgabe', mangel: 'Mangel', weisung: 'Weisung', termin: 'Termin', verzug: 'Verzug', rechnung: 'Rechnung', nachtrag: 'Nachtrag', wiki: 'Wiki', erinnerung: 'Erinnerung', frist: 'Frist', warte: 'Warte auf' };
 
 export interface OffenPunkt {
   key: string;
@@ -34,6 +36,9 @@ export interface OffenQuellen {
   vorgaenge: Z[];       // Vorgänge und Rügen (Post & Vorgänge)
   nachrichten: Z[];     // Postausgang (Erinnerungen)
   verzug: { projekt: string; firma: string; leistung: string; id: string; verzug: number }[];   // laufende Leistungen laut gültigem Bauzeitenplan
+  rechnungen?: Z[];     // Rechnungen (nur wer prüfen darf)
+  nachtraege?: Z[];     // Nachträge (nur wer sie bearbeiten darf)
+  wiki?: { id: string; titel: string }[];   // Wiki-Einträge, die ich fachlich prüfen soll
   name: (objekt: string, id: string) => string;
   regeln?: { termine: boolean; verzug: boolean; verzugAb: number };   // Einstellungen Post & Vorgänge; ab Werk: alles, Verzug ab der Rügeschwelle
 }
@@ -97,10 +102,25 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
     aus.push({ key: `f:${v.id}`, art: 'frist', titel: erste(v.werte.betreff) || 'Vorgang mit Frist', projekt: String(v.werte.projekt ?? ''), faellig: String(v.werte.frist),
       text: firma(v.werte.firma), ziel: { objekt: 'postvorgang', id: v.id }, haken: { objekt: 'postvorgang', id: v.id } });
   }
+  // Rechnungen in Prüfung: Frist nach VOB/B § 16 ab Eingang (Abschlag 21, Schluss 30 Tage) – bis sie geprüft sind
+  for (const x of q.rechnungen ?? []) {
+    if ((x.werte.status ?? 'offen') !== 'offen') continue;
+    aus.push({ key: `r:${x.id}`, art: 'rechnung', titel: `${firma(x.werte.firma) || 'Rechnung'} – ${x.werte.nummer ? `Nr. ${x.werte.nummer}` : 'Rechnung'} prüfen`, projekt: String(x.werte.projekt ?? ''),
+      faellig: pruefFrist(x.werte.eingang, x.werte.art), text: [q.name('lv', String(x.werte.lv ?? '')), x.werte.eingang ? '' : 'Eingang fehlt – ohne Prüffrist'].filter(Boolean).join(' · '), ziel: { objekt: 'rechnung', id: x.id } });
+  }
+  // Nachträge ohne Entscheidung (weder beauftragt noch abgelehnt): fällig zur nächsten Frist, die zum Stand noch gilt
+  for (const x of q.nachtraege ?? []) {
+    const st = String(x.werte.stand ?? 'angemeldet');
+    if (st === 'beauftragt' || st === 'abgelehnt') continue;
+    const f = NT_FRISTEN.filter((g) => !(g.erledigt as readonly string[]).includes(st) && x.werte[g.feld]).sort((a, b) => String(x.werte[a.feld]).localeCompare(String(x.werte[b.feld])))[0];
+    aus.push({ key: `n:${x.id}`, art: 'nachtrag', titel: `${[x.werte.nummer, x.werte.name].filter(Boolean).join(' ') || 'Nachtrag'} – ${f ? f.titel : 'ohne Entscheidung'}`, projekt: String(x.werte.projekt ?? ''),
+      faellig: f ? String(x.werte[f.feld]) : '', text: [q.name('lv', String(x.werte.lv ?? '')), st === 'strittig' ? 'strittig' : ''].filter(Boolean).join(' · '), ziel: { objekt: 'nachtrag', id: x.id } });
+  }
+  for (const w of q.wiki ?? []) aus.push({ key: `w:${w.id}`, art: 'wiki', titel: `${w.titel || 'Eintrag'} – fachlich prüfen`, projekt: '', faellig: '', text: 'Wiki', ziel: { objekt: 'wiki_eintrag', id: w.id } });
   // Eine Erinnerung an einer Sache, die selbst in der Liste steht (Frist eines Mangels …), ist nur deren Datum – sie steht nicht noch einmal da.
   const mail = q.ich.email.trim().toLowerCase(), sachen = new Set(aus.map((x) => `${x.ziel.objekt}|${x.ziel.id}`));
   for (const n of q.nachrichten) {
-    if (n.werte.art !== 'erinnerung' || n.werte.stand !== 'wartet' || !mail || String(n.werte.an ?? '').trim().toLowerCase() !== mail || sachen.has(String(n.werte.quelle ?? ''))) continue;
+    if (n.werte.art !== 'erinnerung' || n.werte.stand !== 'wartet' || !mail || String(n.werte.an ?? '').trim().toLowerCase() !== mail || sachen.has(String(n.werte.quelle ?? '').split('|').slice(0, 2).join('|'))) continue;
     aus.push({ key: `e:${n.id}`, art: 'erinnerung', titel: String(n.werte.betreff ?? '').replace(/^Erinnerung: /, '') || 'Erinnerung', projekt: String(n.werte.projekt ?? ''),
       faellig: String(n.werte.faellig ?? '').slice(0, 10), text: erste(n.werte.text), ziel: { objekt: 'nachricht', id: n.id } });
   }
