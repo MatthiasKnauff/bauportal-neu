@@ -58,7 +58,13 @@ export async function grundausstattung(db: Db, register: Modulregister): Promise
   // Versandstelle: zurückhaltend voreingestellt – Erinnerungen einmal am Tag um 07:00
   if (!(await db.query('select 1 from o_mailserver where id = $1', [MAILSERVER_ID])).rowCount) await system('mailserver', MAILSERVER_ID, { port: 587, sicherheit: 'starttls', buendeln: 'tag', uhrzeit: '07:00' });
   // Post & Vorgänge: Erinnerungen aus dem Bauzeitenplan wie bisher (an, 7 Tage Vorlauf, 10 Tage Lücke)
-  if (!(await db.query('select 1 from o_post_einstellung where id = $1', [POST_EINSTELLUNG_ID])).rowCount) await system('post_einstellung', POST_EINSTELLUNG_ID, POST_EINSTELLUNG_AB_WERK);
+  // Neue Einstellungen kommen mit ihrem Wert ab Werk dazu – was das Büro schon eingestellt hat, bleibt
+  const pe = (await db.query('select * from o_post_einstellung where id = $1', [POST_EINSTELLUNG_ID])).rows[0];
+  if (!pe) await system('post_einstellung', POST_EINSTELLUNG_ID, POST_EINSTELLUNG_AB_WERK);
+  else {
+    const fehlt = Object.fromEntries(Object.entries(POST_EINSTELLUNG_AB_WERK).filter(([k]) => pe[k] == null));
+    if (Object.keys(fehlt).length) await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'post_einstellung', art: 'aendern', objektId: POST_EINSTELLUNG_ID, werte: fehlt, gesehen: ALLES_GESEHEN });
+  }
   // Vorinstallierte Designs (die Farbschemen des bisherigen Bauportals): je einmal; was das Büro gelöscht oder geändert hat, bleibt so
   for (const v of VORINSTALLIERT) {
     const id = festeKennung(`design:${v.schluessel}`);

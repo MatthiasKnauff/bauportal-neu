@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-30-aufgabe-mail', zeit: '2026-11-30T11:00', stand: 'NEU', app: 'post', ansicht: 'offen', titel: 'Aufgaben: Mitteilung und Erinnerung per Mail',
+  { id: '2026-11-30-zutun-einstellungen', zeit: '2026-11-30T11:30', stand: 'NEU', app: 'post', ansicht: 'einstellungen', titel: 'Einstellungen für „Alles offen“',
+    text: 'Unter Post & Vorgänge → Einstellungen lässt sich wählen, ob Termine (Firma laut Bauzeitenplan erwartet, nicht da) und Verzug in „Alles offen“ und „Zu tun“ erscheinen und ab wie vielen Arbeitstagen Rückstand Verzug gezeigt wird (ab Werk: beides an, ab 5 Arbeitstagen).' },
+  { id: '2026-11-30-aufgabe-mail', zeit: '2026-11-30T11:00', stand: '763741b', app: 'post', ansicht: 'offen', titel: 'Aufgaben: Mitteilung und Erinnerung per Mail',
     text: 'Gibst du jemandem eine Aufgabe, bekommt sie oder er eine Mitteilung (gebündelt über die zentrale Versandstelle). Hat eine Aufgabe ein Fälligkeitsdatum, wartet für alle, für die sie ist, eine Erinnerung am Tag der Fälligkeit – erledigt, geändert oder gelöscht, ändert sie sich mit. In „Alles offen“ steht sie trotzdem nur einmal.' },
   { id: '2026-11-30-alles-offen', zeit: '2026-11-30T10:30', stand: 'b4f55f2', app: 'post', ansicht: 'offen', titel: 'Alles offen und „Zu tun“ auf der Startseite',
     text: 'In Post & Vorgänge steht unter „Alles offen“ eine Liste für alles, was zu erledigen ist: eigene Aufgaben, Mängel, Weisungen und „Zu erledigen“ aus dem Bautagebuch, Termine (Firma laut Plan erwartet, nicht da), Verzug laut Bauzeitenplan, Fristen der Vorgänge und Rügen, Erinnerungen – nach Zeit gegliedert (Überfällig, Heute, Diese Woche …). Oben wählen, was gezeigt wird, „Warte auf“ sind Aufgaben an andere; der Haken erledigt, rechts steht die Karte. „+ Neue Aufgabe“ und „Neu … → Aufgabe“ legen eigene Aufgaben an. Die Startseite zeigt unter „Zu tun“ die nächsten Punkte daraus.' },

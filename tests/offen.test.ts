@@ -55,6 +55,10 @@ test('Alles offen: Quellen, Rügen ersetzen Termin und Verzug, Gliederung', () =
   assert.ok(g[0]!.rot);
   assert.deepEqual(g[2]!.punkte.map((x) => x.key), ['a:a1']);   // bis Sonntag 06.12.
   assert.deepEqual(naechste(L, heute, 2).map((x) => x.key), ['a:a5', 't:p|f1']);
+  // Einstellungen: ohne Termine, Verzug erst ab 9 AT
+  const R = allesOffen({ ...q, regeln: { termine: false, verzug: true, verzugAb: 9 } });
+  assert.ok(!R.some((x) => x.art === 'termin') && !R.some((x) => x.key === 'v:p|f1'));
+  assert.ok(!allesOffen({ ...q, regeln: { termine: true, verzug: false, verzugAb: 0 } }).some((x) => x.art === 'verzug'));
 });
 
 test('Aufgabe: für wen, Erinnerung zur Fälligkeit, Mitteilung', async () => {

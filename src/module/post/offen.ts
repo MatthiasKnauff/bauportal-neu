@@ -35,6 +35,7 @@ export interface OffenQuellen {
   nachrichten: Z[];     // Postausgang (Erinnerungen)
   verzug: { projekt: string; firma: string; leistung: string; id: string; verzug: number }[];   // laufende Leistungen laut gültigem Bauzeitenplan
   name: (objekt: string, id: string) => string;
+  regeln?: { termine: boolean; verzug: boolean; verzugAb: number };   // Einstellungen Post & Vorgänge; ab Werk: alles, Verzug ab der Rügeschwelle
 }
 
 const erste = (t: unknown) => String(t ?? '').split('\n')[0]!.slice(0, 160);
@@ -43,7 +44,7 @@ const tageText = (n: number) => `${String(n).replace('.', ',')} AT`;
 /** Alle offenen Punkte. Was schon als Rüge mit Frist läuft (Terminrüge an die Firma, nicht erledigt), steht dort als Frist –
  *  Termine und Verzug derselben Firma kommen dann nicht noch einmal. */
 export function allesOffen(q: OffenQuellen): OffenPunkt[] {
-  const aus: OffenPunkt[] = [];
+  const aus: OffenPunkt[] = [], r = q.regeln ?? { termine: true, verzug: true, verzugAb: RUEGE_AB };
   const firma = (id: unknown) => (id ? q.name('kontakt', String(id)) : '');
   for (const a of q.aufgaben) {
     if (a.werte.erledigt === true) continue;
@@ -71,7 +72,7 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
   }
   const termine = new Map<string, { projekt: string; firma: string; tage: string[] }>();
   for (const e of q.eintraege) {
-    if (e.werte.art !== 'anwesend' || e.werte.nicht_da !== true || !e.werte.firma) continue;
+    if (!r.termine || e.werte.art !== 'anwesend' || e.werte.nicht_da !== true || !e.werte.firma) continue;
     const tag = String(q.berichte[String(e.werte.bericht)]?.werte.datum ?? ''), k = `${String(e.werte.projekt)}|${String(e.werte.firma)}`;
     if (!tag || (ruege.get(k) ?? '') >= tag) continue;
     (termine.get(k) ?? termine.set(k, { projekt: String(e.werte.projekt), firma: String(e.werte.firma), tage: [] }).get(k)!).tage.push(tag);
@@ -83,7 +84,7 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
   }
   const verzug = new Map<string, { projekt: string; firma: string; at: number; leistungen: string[]; id: string }>();
   for (const v of q.verzug) {
-    if (!v.firma || v.verzug < RUEGE_AB) continue;
+    if (!r.verzug || !v.firma || v.verzug < r.verzugAb) continue;
     const k = `${v.projekt}|${v.firma}`;
     if (ruege.get(k) === '9999') continue;
     const g = verzug.get(k) ?? verzug.set(k, { projekt: v.projekt, firma: v.firma, at: 0, leistungen: [], id: v.id }).get(k)!;

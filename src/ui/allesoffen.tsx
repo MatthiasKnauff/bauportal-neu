@@ -4,6 +4,7 @@
 import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import { allesOffen, nachZeit, naechste, passtFilter, OFFEN_FILTER, OFFEN_WORT, type OffenPunkt } from '../module/post/offen';
 import { laufendAm } from '../module/bautagebuch/soll';
+import { POST_EINSTELLUNG_AB_WERK, POST_EINSTELLUNG_ID } from '../module/post/beipackzettel';
 import { ausfuehren, lebende, sicht, verweisname } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung } from './unterbau/api';
 import { projektId } from './projekt';
@@ -21,11 +22,12 @@ const kurz = (iso: string) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.` :
 export function offenePunkte(projekt?: string | null): OffenPunkt[] {
   const im = <T extends { werte: Record<string, unknown> }>(l: T[]) => (projekt ? l.filter((z) => z.werte.projekt === projekt) : l);
   const projekte = projekt ? [projekt] : [...new Set(lebende('version').filter((v) => v.werte.bereich === 'bauzeitenplan' && v.werte.gueltig).map((v) => String(v.werte.projekt)))];
-  const verzug = darf('vorgang', 'lesen') ? projekte.flatMap((pr) => {
+  const verzug = darf('vorgang', 'lesen') && sicht.post_einstellung?.[POST_EINSTELLUNG_ID]?.werte.zutun_verzug !== false ? projekte.flatMap((pr) => {
     const v = planVersionen(pr).find((x) => x.werte.gueltig);
     return v ? laufendAm(planDerVersion(v.id), heute()).map((l) => ({ projekt: pr, firma: l.firma, leistung: l.name, id: l.id, verzug: l.verzug })) : [];
   }) : [];
-  return allesOffen({ ich: { id: ich().id, email: String(sicht.benutzer?.[ich().id]?.werte.email ?? '') }, heute: heute(),
+  const e = { ...POST_EINSTELLUNG_AB_WERK, ...Object.fromEntries(Object.entries(sicht.post_einstellung?.[POST_EINSTELLUNG_ID]?.werte ?? {}).filter(([, v]) => v != null)) };
+  return allesOffen({ regeln: { termine: e.zutun_termine !== false, verzug: e.zutun_verzug !== false, verzugAb: Number(e.verzug_ab) || 0 }, ich: { id: ich().id, email: String(sicht.benutzer?.[ich().id]?.werte.email ?? '') }, heute: heute(),
     aufgaben: im(lebende('aufgabe')), eintraege: im(lebende('bericht_eintrag')), berichte: sicht.tagesbericht ?? {}, vorgaenge: im(lebende('postvorgang')),
     nachrichten: im(lebende('nachricht')), verzug, name: verweisname });
 }

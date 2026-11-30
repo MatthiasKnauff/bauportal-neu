@@ -37,10 +37,14 @@ export const postEinstellung: ObjektModell = {
     { name: 'plan_erinnern', titel: 'Erinnerungen aus den Bauzeitenplänen verschicken', art: 'ja_nein', gruppe: 'Erinnerungen aus dem Bauzeitenplan' },
     { name: 'vorlauf', titel: 'Vorlauf: so viele Tage vor dem ersten Einsatz einer Firma erinnern', art: 'zahl', kartenBreite: 3, gruppe: 'Erinnerungen aus dem Bauzeitenplan' },
     { name: 'luecke', titel: '„Wieder“ ab so vielen Tagen Pause – kürzere Pausen zählen als ein Einsatz', art: 'zahl', kartenBreite: 3, gruppe: 'Erinnerungen aus dem Bauzeitenplan' },
+    // „Alles offen“ und „Zu tun“ (offen.ts): welche Hinweise aus Bautagebuch und Bauzeitenplan dazukommen
+    { name: 'zutun_termine', titel: 'Termine: Firma laut Bauzeitenplan erwartet, im Bautagebuch nicht da', art: 'ja_nein', gruppe: 'Alles offen und „Zu tun“' },
+    { name: 'zutun_verzug', titel: 'Verzug laut Bauzeitenplan', art: 'ja_nein', gruppe: 'Alles offen und „Zu tun“' },
+    { name: 'verzug_ab', titel: 'Verzug zeigen ab so vielen Arbeitstagen Rückstand', art: 'zahl', kartenBreite: 3, gruppe: 'Alles offen und „Zu tun“' },
   ],
 };
-/** Ab Werk wie bisher: an, 7 Tage Vorlauf, 10 Tage Lücke. */
-export const POST_EINSTELLUNG_AB_WERK = { plan_erinnern: true, vorlauf: 7, luecke: 10 };
+/** Ab Werk wie bisher: an, 7 Tage Vorlauf, 10 Tage Lücke; Termine und Verzug in „Alles offen“, Verzug ab 5 Arbeitstagen (Rügeschwelle). */
+export const POST_EINSTELLUNG_AB_WERK = { plan_erinnern: true, vorlauf: 7, luecke: 10, zutun_termine: true, zutun_verzug: true, verzug_ab: 5 };
 
 const rechte = { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung'] };
 
@@ -104,7 +108,7 @@ export const post: Beipackzettel = {
     { id: 'verlauf', titel: 'Verlauf', abschnitt: 'Post & Vorgänge', zeichen: 'verlauf', objekt: 'postvorgang', brauchtProjekt: true,
       hilfe: 'Was mit wem hin und her ging: Vorgänge, Rügen, Abnahmen und gesendete Nachrichten des Projekts in einer Liste – nach Art, Suche und „nur meine“, als CSV zum Weitergeben.' },
     { id: 'einstellungen', titel: 'Einstellungen', abschnitt: 'Einstellungen', zeichen: 'einstellungen', einstellungen: 'post_einstellung',
-      hilfe: 'Erinnerungen aus dem Bauzeitenplan (wie bisher): Kommt eine Firma zum ersten Mal auf die Baustelle, bekommt die Bauleitung des Projekts einige Tage vorher eine Erinnerung; Gewerke ohne Firma stehen zusammen in einer Erinnerung „Firma noch offen“. Verschickt wird gebündelt über die zentrale Versandstelle – Uhrzeit und Bündeln stehen unter Verwaltung → Mail & Versand.' },
+      hilfe: 'Erinnerungen aus dem Bauzeitenplan (wie bisher): Kommt eine Firma zum ersten Mal auf die Baustelle, bekommt die Bauleitung des Projekts einige Tage vorher eine Erinnerung; Gewerke ohne Firma stehen zusammen in einer Erinnerung „Firma noch offen“. Verschickt wird gebündelt über die zentrale Versandstelle – Uhrzeit und Bündeln stehen unter Verwaltung → Mail & Versand.\n\n„Alles offen“ und „Zu tun“: ob Termine (Firma erwartet, nicht da) und Verzug laut Bauzeitenplan dazukommen und ab wie vielen Arbeitstagen Rückstand Verzug erscheint.' },
   ],
   ausdrucke: [abnahmeAusdruck, {
     id: 'post.vorgang', titel: 'Vorgang', objekt: 'postvorgang', dateiname: '{art} {datum} {firma}', rolle: 'protokolle', vermerk: 'pdf',

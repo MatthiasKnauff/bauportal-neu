@@ -49,6 +49,15 @@ if (andere) {
   ok(await liste.getByRole('radio', { name: /^Warte auf 1/ }).count() === 1 && await zeile('Bemusterung').count() === 0, 'an andere gegeben: unter „Warte auf“, nicht in „Alle“');
   await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('aufgabe', 'loeschen', k, {})] } }); await a.waitForTimeout(400);
 } else ok(false, 'zweite Person für die Mitteilung');
+// Termin (Firma laut Plan erwartet, nicht da) – und in den Einstellungen abschaltbar
+const firma = (await S()).kontakt.find((x) => !x.geloescht);
+await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('bericht_eintrag', 'anlegen', crypto.randomUUID(), { projekt: pr.id, bericht: b, art: 'anwesend', firma: firma.id, nicht_da: true })] } }); await a.waitForTimeout(700);
+ok(await liste.locator('.ao-zeile').filter({ hasText: '1 Tag nicht da' }).count() === 1, 'Termin: Firma nicht da steht da');
+const pe = ((await S()).post_einstellung ?? [])[0];
+ok(pe?.werte.zutun_termine === true && pe?.werte.verzug_ab === 5, 'Einstellungen ab Werk: Termine an, Verzug ab 5 AT');
+await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('post_einstellung', 'aendern', pe.id, { zutun_termine: false })] } }); await a.waitForTimeout(700);
+ok(await liste.locator('.ao-zeile').filter({ hasText: 'nicht da' }).count() === 0, 'Termine in den Einstellungen aus: weg');
+await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('post_einstellung', 'aendern', pe.id, { zutun_termine: true })] } }); await a.waitForTimeout(500);
 // Klick auf den Mangel: rechts die Karte des Eintrags
 await zeile('Riss in der Wand').locator('.ao-inhalt').click(); await a.waitForTimeout(400);
 ok(await a.getByText('Erledigung').count() > 0, 'rechts die Karte des Mangels');
@@ -68,9 +77,9 @@ console.log(`     Haken: ${dauer} ms`);
 // Startseite: Zu tun
 await a.getByTitle('Zur Startseite').click(); await a.locator('.kacheln').waitFor();
 const zt = a.locator('.zutun'); await zt.waitFor();
-ok((await zt.innerText()).includes('Musterprojekt') && /2 offen/.test(await zt.innerText()) && (await zt.locator('.ao-zeile').filter({ hasText: 'Statik nachfordern' }).count()) === 1, 'Startseite „Zu tun“ zeigt die nächsten Punkte (mit Projekt)');
+ok((await zt.innerText()).includes('Musterprojekt') && /3 offen/.test(await zt.innerText()) && (await zt.locator('.ao-zeile').filter({ hasText: 'Statik nachfordern' }).count()) === 1, 'Startseite „Zu tun“ zeigt die nächsten Punkte (mit Projekt)');
 await zt.locator('.ao-zeile').filter({ hasText: 'Statik nachfordern' }).locator('.ao-haken').click(); await a.waitForTimeout(600);
-ok(((await S()).aufgabe ?? []).find((x) => x.id === auf[0].id)?.werte.erledigt === true && /1 offen/.test(await zt.innerText()), 'Haken auf der Startseite erledigt die Aufgabe');
+ok(((await S()).aufgabe ?? []).find((x) => x.id === auf[0].id)?.werte.erledigt === true && /2 offen/.test(await zt.innerText()), 'Haken auf der Startseite erledigt die Aufgabe');
 ok((await erin())[0]?.werte.stand === 'verworfen', 'erledigt: die Erinnerung ist verworfen');
 // Neu … → Aufgabe
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Post & Vorgänge$/ }) }).click(); await a.waitForTimeout(500);
