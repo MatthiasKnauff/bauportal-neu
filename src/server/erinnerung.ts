@@ -7,6 +7,7 @@ import type { Werte } from '../kern/modell';
 import { erinnerungFuer } from '../module/bautagebuch/erinnerung';
 import { NT_FRISTEN, nachtragsErinnerung } from '../module/ava/nachtragsablauf';
 import { regelAnmelden } from './protokoll';
+import { aufgabeErinnerung, aufgabeFuer, aufgabeMitteilung } from '../module/post/aufgabe';
 
 export function erinnerungsregelnAnmelden(): void {
   // Fristen der Nachtragsakte (Prüfablauf): je Frist eine wartende Erinnerung an die Person, die sie gesetzt hat – sie fällt weg,
@@ -25,6 +26,29 @@ export function erinnerungsregelnAnmelden(): void {
       for (const f of NT_FRISTEN) {
         const soll = an.length && b.art !== 'loeschen' ? nachtragsErinnerung(e, f.feld, [pr?.nummer, pr?.name].filter(Boolean).join(' '), [lv?.nummer, lv?.name].filter(Boolean).join(' ')) : null;
         aus.push(...await abgleichen(c, b, `nachtrag|${b.objektId}|${f.feld}`, soll, an, b.art === 'anlegen' || f.feld in (werte ?? {}) || 'erinnern' in (werte ?? {}), e.projekt ?? null));
+      }
+      return aus;
+    },
+  });
+  // Eigene Aufgaben (Post & Vorgänge): Mitteilung an alle, die sie neu bekommen (außer an mich selbst), Erinnerung zur Fälligkeit an alle,
+  // für die sie ist – ändert sich Fälligkeit, Personen oder Erledigt, ändert sich die wartende Erinnerung mit.
+  regelAnmelden('aufgabe', 'erinnerung', {
+    async nach(c, b, vorher, werte) {
+      if (b.art === 'aendern' && !werte) return [];
+      const quelle = `aufgabe|${b.objektId}`;
+      if (b.art === 'loeschen') return abgleichen(c, b, quelle, null, [], false, null);
+      const e = { ...(vorher as Werte | undefined), ...werte } as Werte;
+      const pr = e.projekt ? (await c.query('select nummer, name from o_projekt where id = $1', [e.projekt])).rows[0] : undefined, projekt = [pr?.nummer, pr?.name].filter(Boolean).join(' ');
+      const fuer = aufgabeFuer(e), mails = async (ids: string[]) => ids.length ? (await c.query('select email from o_benutzer where id = any($1) and not geloescht and not gesperrt', [ids])).rows
+        .map((z) => String(z.email ?? '').trim().toLowerCase()).filter((x) => x.includes('@')) : [];
+      const neu = b.art === 'anlegen' || 'faellig' in (werte ?? {}) || 'personen' in (werte ?? {}) || (werte?.erledigt === false && vorher?.erledigt === true);
+      const aus = await abgleichen(c, b, quelle, aufgabeErinnerung(e, projekt), [...new Set(await mails(fuer))], neu, e.projekt ?? null);
+      if (b.art === 'anlegen' || 'personen' in (werte ?? {})) {
+        const ich = String((await c.query('select bp_ich() as ich')).rows[0].ich ?? ''), vorherFuer = b.art === 'anlegen' ? [] : aufgabeFuer(vorher as Werte);
+        const dazu = fuer.filter((id) => id !== ich && !vorherFuer.includes(id));
+        const name = ich ? String((await c.query('select name from o_benutzer where id = $1', [ich])).rows[0]?.name ?? '') : '', m = aufgabeMitteilung(e, projekt, name);
+        for (const an of [...new Set(await mails(dazu))]) aus.push({ id: randomUUID(), objekt: 'nachricht', art: 'anlegen', objektId: randomUUID(), gesehen: b.gesehen,
+          werte: { an, betreff: m.betreff, text: m.text, art: 'mitteilung', stand: 'wartet', projekt: e.projekt ?? null, quelle: `${quelle}|neu` } });
       }
       return aus;
     },

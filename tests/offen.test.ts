@@ -56,3 +56,15 @@ test('Alles offen: Quellen, Rügen ersetzen Termin und Verzug, Gliederung', () =
   assert.deepEqual(g[2]!.punkte.map((x) => x.key), ['a:a1']);   // bis Sonntag 06.12.
   assert.deepEqual(naechste(L, heute, 2).map((x) => x.key), ['a:a5', 't:p|f1']);
 });
+
+test('Aufgabe: für wen, Erinnerung zur Fälligkeit, Mitteilung', async () => {
+  const { aufgabeErinnerung, aufgabeFuer, aufgabeMitteilung } = await import('../src/module/post/aufgabe');
+  assert.deepEqual(aufgabeFuer({ personen: 'a,b', von: 'c' }), ['a', 'b']);
+  assert.deepEqual(aufgabeFuer({ personen: '', von: 'c' }), ['c']);
+  assert.equal(aufgabeErinnerung({ titel: 'X' }, ''), null);
+  assert.equal(aufgabeErinnerung({ titel: 'X', faellig: '2026-12-01', erledigt: true }, ''), null);
+  const e = aufgabeErinnerung({ titel: 'Statik nachfordern', faellig: '2026-12-01', notiz: 'Büro Meier' }, 'A48 Tierheim')!;
+  assert.equal(e.faellig, '2026-12-01'); assert.equal(e.betreff, 'Aufgabe fällig: Statik nachfordern');
+  assert.equal(e.text, 'A48 Tierheim – Statik nachfordern\nFällig am 01.12.2026\nBüro Meier');
+  assert.match(aufgabeMitteilung({ titel: 'Bemusterung' }, 'A48', 'Matthias').text, /^Matthias hat dir eine Aufgabe gegeben \(A48\):\nBemusterung\n/);
+});

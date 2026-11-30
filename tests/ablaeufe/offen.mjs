@@ -33,6 +33,22 @@ const auf = ((await S()).aufgabe ?? []).filter((x) => !x.geloescht);
 ok(auf.length === 1 && auf[0].werte.titel === 'Statik nachfordern' && auf[0].werte.von === ich.id && auf[0].werte.personen === ich.id && auf[0].werte.projekt === pr.id, 'Aufgabe für mich im Projekt angelegt');
 ok(await zeile('Statik nachfordern').count() === 1, 'neue Aufgabe in der Liste (ohne Datum)');
 ok(await a.locator('aside, .details, .rechts').getByText('Was ist zu tun?').count() > 0, 'rechts die Karte der Aufgabe');
+// Fälligkeit setzen: Erinnerung wartet im Postausgang, steht aber nicht doppelt in der Liste; Aufgabe an jemand anderen: Mitteilung
+await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('aufgabe', 'aendern', auf[0].id, { faellig: tag(2) })] } }); await a.waitForTimeout(800);
+const erin = () => S().then((o) => (o.nachricht ?? []).filter((x) => !x.geloescht && x.werte.quelle === `aufgabe|${auf[0].id}`));
+let ae = await erin();
+ok(ae.length === 1 && ae[0].werte.stand === 'wartet' && ae[0].werte.an === 'mk@buero.example' && String(ae[0].werte.faellig).slice(0, 10) === tag(2) && /Aufgabe fällig: Statik/.test(ae[0].werte.betreff), 'Erinnerung zur Fälligkeit wartet');
+ok(await zeile('Statik nachfordern').count() === 1, 'Erinnerung steht nicht doppelt in der Liste');
+const andere = (await S()).benutzer.find((x) => x.id !== ich.id && !x.geloescht);
+if (andere) {
+  await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('benutzer', 'aendern', andere.id, { email: 'kollegin@buero.example' })] } });
+  const k = crypto.randomUUID();
+  await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('aufgabe', 'anlegen', k, { titel: 'Bemusterung vorbereiten', von: ich.id, personen: andere.id, projekt: pr.id })] } }); await a.waitForTimeout(800);
+  const mt = ((await S()).nachricht ?? []).filter((x) => x.werte.quelle === `aufgabe|${k}|neu`);
+  ok(mt.length === 1 && mt[0].werte.an === 'kollegin@buero.example' && mt[0].werte.art === 'mitteilung' && /Matthias hat dir eine Aufgabe gegeben/.test(mt[0].werte.text), 'Mitteilung an die Kollegin');
+  ok(await liste.getByRole('radio', { name: /^Warte auf 1/ }).count() === 1 && await zeile('Bemusterung').count() === 0, 'an andere gegeben: unter „Warte auf“, nicht in „Alle“');
+  await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('aufgabe', 'loeschen', k, {})] } }); await a.waitForTimeout(400);
+} else ok(false, 'zweite Person für die Mitteilung');
 // Klick auf den Mangel: rechts die Karte des Eintrags
 await zeile('Riss in der Wand').locator('.ao-inhalt').click(); await a.waitForTimeout(400);
 ok(await a.getByText('Erledigung').count() > 0, 'rechts die Karte des Mangels');
@@ -55,6 +71,7 @@ const zt = a.locator('.zutun'); await zt.waitFor();
 ok((await zt.innerText()).includes('Musterprojekt') && /2 offen/.test(await zt.innerText()) && (await zt.locator('.ao-zeile').filter({ hasText: 'Statik nachfordern' }).count()) === 1, 'Startseite „Zu tun“ zeigt die nächsten Punkte (mit Projekt)');
 await zt.locator('.ao-zeile').filter({ hasText: 'Statik nachfordern' }).locator('.ao-haken').click(); await a.waitForTimeout(600);
 ok(((await S()).aufgabe ?? []).find((x) => x.id === auf[0].id)?.werte.erledigt === true && /1 offen/.test(await zt.innerText()), 'Haken auf der Startseite erledigt die Aufgabe');
+ok((await erin())[0]?.werte.stand === 'verworfen', 'erledigt: die Erinnerung ist verworfen');
 // Neu … → Aufgabe
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Post & Vorgänge$/ }) }).click(); await a.waitForTimeout(500);
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Neu …' }).click();
