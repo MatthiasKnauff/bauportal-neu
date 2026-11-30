@@ -76,6 +76,9 @@ await er.getByRole('button', { name: 'Als eingereicht vermerken' }).click(); awa
 const ant = ((await S()).bauantrag ?? []).find((x) => !x.geloescht);
 ok(ant.werte.stand === 'eingereicht' && ant.werte.aktenzeichen === '63-0815/26' && ant.werte.eingereicht_am, 'Einreichen: Stand eingereicht, Datum und Aktenzeichen am Antrag');
 ok(/Az\. 63-0815\/26/.test(await er.locator('.ba-verlauf').innerText()), 'Einreichung im Verlauf');
+await abf.getByRole('button', { name: /Grundstück/ }).click(); await a.waitForTimeout(300);
+ok(await a.locator('.ba-fest').count() === 1 && await a.locator('.ba-schritt .feld', { hasText: 'Gemarkung' }).locator('input').getAttribute('readonly') !== null, 'eingereicht: Angaben stehen fest');
+await abf.getByRole('button', { name: /Prüfen/ }).click(); await a.waitForTimeout(300);
 // 7. Alles offen: Nachreichen mit Frist
 await a.getByTitle('Zur Startseite').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Post & Vorgänge$/ }) }).click(); await a.waitForTimeout(700);
 const n = a.locator('.ao-zeile', { hasText: 'Standsicherheitsnachweis' });

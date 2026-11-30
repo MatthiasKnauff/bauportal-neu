@@ -2159,3 +2159,5 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .ba-paket-zeile { display: flex; gap: calc(8 * var(--px)); align-items: baseline; }
 .ba-paket-fuss { display: flex; gap: calc(12 * var(--px)); align-items: center; margin-top: calc(6 * var(--px)); }
 .ba-verlauf { margin: 0; padding-left: calc(18 * var(--px)); }
+.ba-fest { margin: calc(10 * var(--px)) 0 0; padding: calc(6 * var(--px)) calc(10 * var(--px)); border-radius: calc(calc(6 * var(--px)) * var(--rund)); background: #eef7ee; color: #2e6b30; font-size: .92em; }
+.ba-hinweis { padding: calc(8 * var(--px)) calc(12 * var(--px)); border: 1px dashed var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); font-size: .92em; }

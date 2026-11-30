@@ -110,6 +110,7 @@ export function vorschlaege(q: Quellen): Record<string, { wert: Wert; von: strin
   setze('antrag.bezeichnung', q.projekt.beschreibung || q.projekt.name, 'aus den Projektdaten');
   setze('antrag.art', MASSNAHME_ART[String(q.projekt.massnahme ?? '')], 'aus der Maßnahme');
   setze('projekt.sonderbau', 'nein', 'ab Werk');
+  setze('antrag.herstellung', q.projekt.kostenrahmen, 'Kostenrahmen der Projektdaten');
   // Gebäudemodell (gültige Version): Summen über die Gebäude
   setze('projekt.bgf', summe(q.gebaeude, 'bgf'), 'Gebäudemodell');
   setze('projekt.bri', summe(q.gebaeude, 'bri'), 'Gebäudemodell');

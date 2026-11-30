@@ -8,6 +8,7 @@ import { ANTRAG_FELDER, BAUVORLAGEN, SCHRITTE, ZIEL_OBJEKT, bvStand, erkennen, f
 import { BV_STAENDE, WEGE } from '../module/bauantrag/beipackzettel';
 import { anlageFuer, ausfuellen, type Antragswerte, type Formularfeld } from '../module/bauantrag/formular';
 import { dateiWaehlen } from './baukasten/dateiwahl';
+import { mailSchreiben } from './versand';
 import { base64 } from './baukasten/bilder';
 import { BUERO_ID, KONTO_FELDER } from '../module/verwaltung/beipackzettel';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
@@ -131,17 +132,20 @@ function Angaben(p: Mitte & { schritt: SchrittId }): JSX.Element {
       optionen: [{ wert: '', titel: '–' }, ...lebende('version').filter((v) => v.werte.projekt === projektId() && v.werte.bereich === 'bauantrag' && v.id !== p.fest().version).map((v) => ({ wert: v.id, titel: String(v.werte.name ?? '') }))] };
     return anzeige;
   };
+  // eingereicht (wie bisher): die Angaben stehen fest – Änderungen als neue Version „Änderung“ oder Stand zurück auf Entwurf
+  const eingereicht = () => !!d.a() && txt(d.wirksam('antrag', 'stand')) !== 'entwurf';
   const hinweisOhne = (ziel: Ziel) => (ziel === 'bauherr' ? 'Erst oben die Bauherrschaft aus den Adressen wählen.' : ziel === 'entwurf' ? 'Erst die bauvorlageberechtigte Person wählen.' : '');
   return (
     <div class="blatt frei ba-schritt">
       <Kartenrahmen label={SCHRITTE.find((s) => s.id === p.schritt)!.titel} ohneKopf>
+        <Show when={eingereicht()}><p class="ba-fest">Der Antrag ist {modell('bauantrag').felder.find((f) => f.name === 'stand')!.optionen!.find((o) => o.wert === txt(d.wirksam('antrag', 'stand')))?.titel} – die Angaben stehen fest. Für Änderungen eine neue Version „Änderung“ anlegen oder unter „Verfahren“ den Stand zurück auf Entwurf stellen.</p></Show>
         <For each={abschnitte()}>{(ab) => (
           <fieldset data-gruppe={ab}><legend>{ab}</legend>
             <For each={felder().filter((a) => (a.abschnitt ?? '') === ab)}>{(a) => {
               const k = `${a.ziel}.${a.feld}`, f = feldVon(a);
               const v = () => vsM()[k];
               return <FeldEingabe feld={f} wert={d.zeile(a.ziel)?.werte[a.feld] ?? null} objekt={ZIEL_OBJEKT[a.ziel]} zusammenhang={d.zeile(a.ziel)?.werte ?? { projekt: projektId() }}
-                erbe={v() ? { wert: v()!.wert, von: v()!.von } : undefined} gesperrt={!d.darfZiel(a.ziel, a.feld)}
+                erbe={v() ? { wert: v()!.wert, von: v()!.von } : undefined} gesperrt={!d.darfZiel(a.ziel, a.feld) || (eingereicht() && a.abschnitt !== 'Stand')}
                 fehler={fehler()[k] ?? (d.zeile(a.ziel) || a.ziel === 'antrag' || felder().find((x) => x.ziel === a.ziel) !== a ? undefined : hinweisOhne(a.ziel) || undefined)}
                 onWert={(w) => setFehler({ ...fehler(), [k]: d.schreiben(a.ziel, modell(ZIEL_OBJEKT[a.ziel]).felder.find((x) => x.name === a.feld)!, w) })} />;
             }}</For>
@@ -194,6 +198,12 @@ function Bauvorlagen(p: Mitte): JSX.Element {
                   <FeldEingabe feld={feld('vorlauf')} wert={b.eintrag?.werte.vorlauf ?? null} gesperrt={!schreiben()} onWert={(w) => setzen(b.schluessel, b.eintrag, { vorlauf: w }, `${b.titel}: Tage vorher`)} />
                 </Show>
                 <Show when={nachFrist(b.eintrag?.werte ?? {}, beginnVon)}>{(fr) => <b class="ba-frist">Frist {kurz(fr())}</b>}</Show>
+                <Show when={b.eintrag?.werte.liefert}>
+                  {/* vorbereitete Nachfrage (wie bisher) – geht über den Postausgang, nie von selbst */}
+                  <div><button type="button" class="knopf klein" onClick={() => mailSchreiben({ titel: 'Nachfrage Bauvorlage', projekt: projektId() ?? undefined, ids: [String(b.eintrag!.werte.liefert)],
+                    betreff: `${b.titel} – ${String(projekt()?.werte.name ?? '')}`, quelle: () => `bauvorlage|${b.eintrag!.id}`,
+                    text: `{anrede}\n\nfür den Bauantrag ${String(projekt()?.werte.name ?? '')} fehlt uns noch: ${b.titel}.${nachFrist(b.eintrag!.werte, beginnVon) ? ` Bitte senden Sie uns die Unterlage bis zum ${kurz(nachFrist(b.eintrag!.werte, beginnVon))}.` : ''}\n\nMit freundlichen Grüßen\n${String(sicht.buero?.[BUERO_ID]?.werte.name ?? '')}` })}>✉ Jetzt nachfragen …</button></div>
+                </Show>
               </div>
             </Show>
           </li>
@@ -266,6 +276,12 @@ function Vordrucke(p: Mitte): JSX.Element {
   const kreuzFeld = (titel: string): Feld => ({ name: 'wert', titel, art: 'auswahl', optionen: [{ wert: '', titel: '–' }, { wert: 'ja', titel: 'angekreuzt' }, { wert: 'nein', titel: 'nicht angekreuzt' }] });
   return (
     <div class="blatt ba-vordrucke">
+      <Show when={land() && !desLandes().some((v) => /statist|erhebungsbogen/i.test(txt(v.werte.titel)))}>
+        {/* wie bisher: den leeren Statistikbogen erzeugen die Statistischen Ämter je Land – einmal herunterladen und hier hochladen */}
+        <div class="ba-hinweis"><b>Statistischer Erhebungsbogen</b> – für {land()} liegt er noch nicht vor. Auf der Seite der Statistischen Ämter das Land wählen,
+          „Leeren Erhebungsbogen für Baugenehmigung ausdrucken (PDF)“ → Ausführen, das PDF speichern und hier mit „Vordruck hochladen …“ hochladen – einmal fürs Büro.
+          {' '}<a href="https://bau.statistik-bw.de/baut/servlet/LaenderServlet" target="_blank" rel="noopener">Statistische Ämter öffnen ↗</a></div>
+      </Show>
       <Show when={land()} fallback={<p class="still-text">Erst unter „Verfahren“ das Bundesland wählen.</p>}>
         <Show when={desLandes().length} fallback={<p class="still-text">Für {land()} liegen noch keine Vordrucke vor. {darf('vordruck', 'schreiben') ? '„Vordruck hochladen …“ oben – einmal fürs Büro, danach in jedem Antrag.' : 'Das Büro lädt sie einmal hoch.'}</p>}>
           <ul class="ba-liste">
