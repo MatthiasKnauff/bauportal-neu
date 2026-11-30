@@ -2190,3 +2190,4 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .eigene-preise-tabelle td.zahl { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .eigene-preise-tabelle tr.notiert { cursor: pointer; } .eigene-preise-tabelle tr.notiert:hover { background: var(--akzent-hell); }
 .eigene-preise .karte-fuss { margin-top: calc(10 * var(--px)); display: flex; gap: calc(8 * var(--px)); flex-wrap: wrap; }
+.raster > .feld.breit { grid-column: 1 / -1; }

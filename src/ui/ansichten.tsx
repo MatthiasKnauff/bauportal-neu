@@ -2,6 +2,7 @@
 // Hier steht nur, was ein Modul darüber hinaus zeigt – und was es an den Bausteinen über die Stellschrauben einstellt.
 import { BaukastenWahl, preisText } from './baukastenwahl';
 import { EigenePreise } from './eigenepreise';
+import { ImportKatalogKarte, setEinlesenOffen } from './katalogeinlesen';
 import { aufbauPreis, teileLesen } from '../module/gebaeudemodell/baukasten';
 import { positionenZu } from './positionen';
 import { MeineUnterschrift } from './baukasten/unterschrift';
@@ -502,6 +503,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
   // Baudaten: eigene Preise unter jeder Position (Positionsdatenbank und eigene)
   position: { kartenZusatz: (z) => <EigenePreise zeile={z} katalog /> },
   eigene_position: { kartenZusatz: (z) => <EigenePreise zeile={z} /> },
+  importkatalog: { kartenZusatz: (z) => <Show when={darf('importkatalog', 'schreiben')}><ImportKatalogKarte katalog={z} /></Show> },
   projekt: {
     kachel: (z) => <ProjektKachel projekt={z} />,   // Projekte als Karten (wie im bisherigen Bauportal)
     kartenZusatz: (z) => <><OrdnerWahl projekt={z} /><Beteiligte projekt={z} /><Mitglieder projekt={z} /></>,
@@ -619,6 +621,7 @@ export function KarteImFensterZeigen() {
   }}</Show>;
 }
 const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
+  'kataloge.importe': { ohneNeu: true, knoepfe: () => (darf('importkatalog', 'schreiben') ? [{ titel: 'Katalog einlesen …', zeichen: 'datei_hoch', gruppe: 'Neu', haupt: true, tun: () => setEinlesenOffen({}) }] : []) },
   ...BAUANTRAG_MITTE,
   'bauzeitenplan.abhaengigkeiten': { mitte: (m) => <KatalogNetz {...m} />, links: (m) => <KatalogListe {...m} />, linksTitel: 'Leistungskatalog', detailsHinweis: 'Eine Leistung anklicken – hier steht dann ihre Karte.' },
   // wie bisher „↺ Zurücksetzen …“: Leistungen des Katalogs zurück auf den Stand ab Werk (eigene Einträge bleiben) – nur Administrator:innen

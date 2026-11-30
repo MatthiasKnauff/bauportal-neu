@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-30-eigene-positionen', zeit: '2026-11-30T18:30', stand: 'NEU', app: 'kataloge', ansicht: 'eigene', titel: 'Baudaten: eigene Positionen und eigene Preise',
+  { id: '2026-11-30-kataloge-einlesen', zeit: '2026-11-30T19:10', stand: 'NEU', app: 'kataloge', ansicht: 'importe', titel: 'Baudaten: Kataloge einlesen (GAEB, sirAdos, LV)',
+    text: 'Wie bisher „Import“: Baudaten → Kataloge einlesen → „Katalog einlesen …“ liest eine GAEB-Datei (X81–X86), eine sirAdos-Katalogdatei (*.ava) oder ein LV der Ausschreibung als Katalog des Büros ein – mit Name, Preisstand und Lizenz; gleicher Name ersetzt. Blättern unter „Eingelesene Kataloge“, ins LV über die Kopierquelle. Lizenzierte Daten bleiben in der Datenbank des Büros.' },
+  { id: '2026-11-30-eigene-positionen', zeit: '2026-11-30T18:30', stand: '345a0b8', app: 'kataloge', ansicht: 'eigene', titel: 'Baudaten: eigene Positionen und eigene Preise',
     text: 'Wie bisher: In der Karte einer Position (Baudaten → Positionen) „In eigene Positionen übernehmen“ und dort anpassen; „＋ Preis notieren“ hält einen eigenen Preis fest. Darunter stehen von selbst die Preise aus den Vergaben – Auftragspreis (mit Nachlass) und Median der Angebote, letzte 5 Jahre –, sobald eine Position aus den Baudaten ins LV kam und das LV beauftragt ist. Im LV findet die Kopierquelle jetzt auch „Eigene Positionen“.' },
   { id: '2026-11-30-handy-fenster', zeit: '2026-11-30T17:55', stand: '842542d', titel: 'Handy: Fenster kompakt in der Mitte',
     text: 'Fenster (z. B. der Tagesbericht Schritt für Schritt) stehen am Handy jetzt kompakt in der Mitte über Kopf und Leiste unten – so hoch wie ihr Inhalt, Zurück und Weiter immer sichtbar.' },

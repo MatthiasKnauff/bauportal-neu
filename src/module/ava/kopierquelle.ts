@@ -19,9 +19,10 @@ export function ablageAus(zeilen: LvZeile[], werteVon: (id: string) => Werte | u
   });
 }
 
-/** Positionen aus der Positionsdatenbank: Kurztext, Grund- und Folgetext, Einheit; Preis (Mittel) als Schätzung, wenn gewünscht. */
+/** Positionen aus der Positionsdatenbank (auch eigene und eingelesene): Kurztext, Grund- und Folgetext, Einheit; Preis (Mittel) als Schätzung,
+ *  wenn gewünscht. Die Nr. (eingelesene: „Katalog:Nr.“) geht mit – für die eigenen Preise aus Vergaben. */
 export function ablageAusKatalog(treffer: Werte[], o: { preise?: boolean } = {}): Ablage {
   return treffer.map((t, i) => ({ titel: false, oz: `k${String(i).padStart(5, '0')}`, werte: {
     art: 'normal', kurztext: String(t.kurz ?? '').slice(0, 300), langtext: [t.grundtext, t.langtext].map((x) => String(x ?? '').trim()).filter(Boolean).join('\n'),
-    menge: null, einheit: String(t.einheit ?? ''), ep: o.preise && t.ep_mittel != null && t.ep_mittel !== '' ? Number(t.ep_mittel) : null, kostengruppe: null, katalog: String(t.code ?? '') || null } }));
+    menge: null, einheit: String(t.einheit ?? ''), ep: o.preise && t.ep_mittel != null && t.ep_mittel !== '' ? Number(t.ep_mittel) : null, kostengruppe: null, katalog: String(t.kennung ?? t.code ?? '') || null } }));
 }

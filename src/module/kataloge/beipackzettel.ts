@@ -175,6 +175,38 @@ export const erfahrungspreis: ObjektModell = {
   ],
 };
 
+// Eingelesene Kataloge (wie bisher „Import“): je Katalog ein Eintrag mit Herkunft, Lizenz und Preisstand; die Positionen liegen
+// nur am Server (Nachschlag „importposition“) – eingelesen und gelöscht über /api/baudaten/import (server/importieren.ts).
+export const importkatalog: ObjektModell = {
+  name: 'importkatalog', titel: 'Eingelesener Katalog', titelMehrzahl: 'Eingelesene Kataloge', anzeigeFeld: 'name',
+  rechte: { lesen: OHNE_GAST, schreiben: ['bueroleitung'], loeschen: [] },   // löschen nur über „Katalog löschen …“ (mit den Positionen)
+  felder: [
+    { name: 'name', titel: 'Name', art: 'text', pflicht: true, eindeutig: true, inListe: true, breite: 260, gruppe: 'Katalog' },
+    { name: 'quelle', titel: 'eingelesen aus', art: 'text', inListe: true, breite: 220, gruppe: 'Katalog' },
+    { name: 'anzahl', titel: 'Positionen', art: 'zahl', inListe: true, breite: 100, kartenBreite: 2, gruppe: 'Katalog' },
+    { name: 'eingelesen', titel: 'eingelesen am', art: 'datum', inListe: true, breite: 110, kartenBreite: 2, gruppe: 'Katalog' },
+    { name: 'preisstand', titel: 'Preisstand (JJJJ-MM)', art: 'text', inListe: true, breite: 120, kartenBreite: 2, gruppe: 'Katalog' },
+    { name: 'lizenz', titel: 'Lizenz / Nutzungsbedingungen', art: 'langtext', gruppe: 'Katalog' },
+  ],
+};
+export const importposition: Nachschlag = {
+  name: 'importposition', titel: 'Position', titelMehrzahl: 'Positionen', anzeigeFeld: 'kurz',
+  gliederung: ['katalog', 'bereich', 'gruppe'], suche: ['code', 'kurz', 'langtext'],
+  felder: [
+    { name: 'katalog', titel: 'Katalog', art: 'text', gruppe: 'Gliederung' },
+    { name: 'bereich', titel: 'Leistungsbereich', art: 'text', gruppe: 'Gliederung' },
+    { name: 'gruppe', titel: 'Gruppe', art: 'text', gruppe: 'Gliederung' },
+    { name: 'code', titel: 'Nr.', art: 'text', inListe: true, breite: 150, gruppe: 'Position' },
+    { name: 'kurz', titel: 'Kurztext', art: 'text', inListe: true, breite: 460, gruppe: 'Position' },
+    { name: 'einheit', titel: 'Einheit', art: 'text', inListe: true, breite: 64, gruppe: 'Position' },
+    { name: 'kg', titel: 'KG', art: 'text', inListe: true, breite: 60, gruppe: 'Position' },
+    { name: 'langtext', titel: 'Langtext', art: 'langtext', gruppe: 'Langtext' },
+    preis('ep_von', 'von'), preis('ep_mittel', 'Mittel'), preis('ep_bis', 'bis'),
+    { name: 'preisstand', titel: 'Preisstand', art: 'text', gruppe: 'Preis (netto, je Einheit)' },
+    { name: 'kennung', titel: 'Kennung (Katalog:Nr.)', art: 'text', verborgen: true },   // geht als Nr. ins LV – Nummern verschiedener Kataloge bleiben getrennt
+  ],
+};
+
 // Bauteil-Baukasten: Vorlagen je Kostengruppe (3. Ebene) mit Schichten zur Auswahl. Jede Option hängt mit einem Mengenfaktor an
 // Positionen der Positionsdatenbank (Menge der Position je Einheit des Bauteils) – der Preis eines Aufbaus ist Σ Faktor × Einheitspreis.
 // Im Gebäudemodell wird aus einer Vorlage ein Aufbau; „aufbau“ hält Schichten und Optionen maschinenlesbar.
@@ -220,11 +252,13 @@ export const kataloge: Beipackzettel = {
   version: '0.1.0',
   beschreibung: 'Gewerke nach VOB/C, Kostengruppen nach DIN 276, Gebäudekennwerte mit Baupreisindex und später die Positionsdatenbank – Nachschlagelisten für alle Apps, auf Knopfdruck aktualisierbar.',
   braucht: [],
-  objekte: [gewerk, kostengruppe, gebaeudekennwert, baupreisindex, vorbemerkung, eigenePosition, erfahrungspreis],
-  nachschlagen: [position, bauteilvorlage],
+  objekte: [gewerk, kostengruppe, gebaeudekennwert, baupreisindex, vorbemerkung, eigenePosition, erfahrungspreis, importkatalog],
+  nachschlagen: [position, bauteilvorlage, importposition],
   ansichten: [{ id: 'gewerke', titel: 'Gewerke', abschnitt: 'Kataloge', zeichen: 'katalog', objekt: 'gewerk', baum: ['bereich'] }, { id: 'kostengruppen', titel: 'Kostengruppen', abschnitt: 'Kataloge', zeichen: 'kataloge', objekt: 'kostengruppe', baum: ['hauptgruppe'] },
     { id: 'positionen', titel: 'Positionen', abschnitt: 'Kosten', zeichen: 'liste', nachschlag: 'position', hilfe: 'Die Positionsdatenbank des Bauportals: rund 70.000 Leistungspositionen mit Kurz- und Langtext, Einheit, Kostengruppe nach DIN 276 und Preisspanne (netto, Preisstand siehe Position). Links nach Sammlung, Leistungsbereich und Gruppe, oben die Suche über Nummer und Texte. Die Positionen kommen über den Katalog-Kanal (Verwaltung → Updates) und lassen sich hier nur lesen.' },
     { id: 'eigene', titel: 'Eigene Positionen', abschnitt: 'Kosten', zeichen: 'liste', objekt: 'eigene_position', baum: ['bereich'], hilfe: 'Positionen des Büros: aus der Positionsdatenbank übernommen („In eigene Positionen übernehmen“ in der Karte einer Position) und angepasst, von Hand angelegt oder aus GAEB-Dateien und LVs eingelesen. Im LV über die Kopierquelle „Eigene Positionen“. Rechts in der Karte die eigenen Preise: Aufträge und der Median der Angebote aus den Vergaben (letzte 5 Jahre) und von Hand notierte.' },
+    { id: 'eingelesen', titel: 'Eingelesene Kataloge', abschnitt: 'Kosten', zeichen: 'liste', nachschlag: 'importposition', hilfe: 'Kataloge des Büros: eine GAEB-Datei (X81–X86, z. B. ein sirAdos-Export), eine sirAdos-Katalogdatei (*.ava) oder ein LV der Ausschreibung, je Katalog mit eigenem Namen. Links nach Katalog, Leistungsbereich und Gruppe; im LV über die Kopierquelle. Einlesen und Löschen unter „Kataloge einlesen“. Lizenzierte Daten bleiben im Büro – sie liegen nur in der Datenbank des Bauportals.' },
+    { id: 'importe', titel: 'Kataloge einlesen', abschnitt: 'Kosten', zeichen: 'liste', objekt: 'importkatalog', hilfe: 'Welche Kataloge eingelesen sind – mit Herkunft, Preisstand und Lizenz. „Katalog einlesen …“ oben liest eine GAEB-Datei, eine sirAdos-Datei (*.ava) oder ein LV ein; mit demselben Namen ersetzt es den Katalog.' },
     { id: 'preise', titel: 'Eigene Preise', abschnitt: 'Kosten', zeichen: 'liste', objekt: 'erfahrungspreis', hilfe: 'Von Hand notierte Preise je Position (Nr.). Die Preise aus den Vergaben rechnen sich selbst aus den beauftragten Angeboten und stehen in der Karte der Position.' },
     { id: 'bauteile', titel: 'Bauteil-Baukasten', abschnitt: 'Kosten', zeichen: 'bausteine', nachschlag: 'bauteilvorlage', hilfe: 'Bauteilvorlagen nach DIN 276 wie im bisherigen Bauportal: je Vorlage Schichten mit Optionen, jede Option mit Mengenfaktor an Positionen der Positionsdatenbank. Im Gebäudemodell wird daraus mit „Aus dem Baukasten …“ ein Aufbau – Preis, Kosten und LV-Positionen rechnen sich dann aus den Positionen. Die Vorlagen kommen über den Katalog-Kanal (Verwaltung → Updates).' },
     { id: 'kennwerte', titel: 'Gebäudekennwerte', abschnitt: 'Kosten', zeichen: 'baudaten', objekt: 'gebaeudekennwert', baum: ['hauptgruppe'], hilfe: KENNWERT_HILFE },

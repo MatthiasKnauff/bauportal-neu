@@ -167,6 +167,20 @@ def main() -> None:
         assert c.post("/formular/felder", json={"inhalt": base64.b64encode(b"kein pdf").decode()}, headers=k).status_code == 415
         r = c.post("/pdf/zusammen", json={"teile": [vd, vd], "aufdruck": vd}, headers=k)
         assert r.status_code == 200 and len(PdfReader(io.BytesIO(r.content)).pages) == 2, r.text
+        # Katalogdatei *.ava: Tabellen → Zeilen (die Access-Datei selbst ist lizenziert und liegt hier nicht)
+        t = "Mauerwerk aus Kalksandstein\nd = 17,5 cm"
+        lt = b"\xb1\x04" + b"\x00" * 12 + (len(t) | 0x20000).to_bytes(4, "little") + t.encode("utf-16-le") + b"\x00\x00"
+        L = {"id": [1, 2, 3, 4, 5], "idParent": [0, 1, 2, 2, 1], "Nr": [1, 1, 1, 2, 2], "Art": ["1", "2", "P", "T", "2"],
+             "OZ": ["012", "01", "0010", "0020", "02"], "Bez": ["Mauerarbeiten", "Wände", "KS-Mauerwerk 17,5", "Hinweis", "Leer"],
+             "Eh": ["", "", "m2", "", ""], "KG": [None, None, "331", None, None], "EP": [0, 0, 0, 0, 0], "LTextID": [None, None, 7, None, None], "Faktor": [None] * 5}
+        T = {"ID": [7], "txt4TT": ["gekürzt"], "LT": [lt]}
+        E = {"id": [1, 2, 3], "IDParent": [3, 3, 3], "Bem": ['"von"', '"mittel"', '"bis"'], "EP": [500000, 620000, 800000], "Eh": ["m2"] * 3, "Datum": ["2019-07-01"] * 3, "Deleted": [False] * 3}
+        zeilen, stand = dienst.katalog_zeilen(L, T, E, False)
+        assert [(z["art"], z["ebene"], z["oz"], z["kurz"]) for z in zeilen] == [("titel", 0, "012", "Mauerarbeiten"), ("titel", 1, "01", "Wände"),
+            ("position", 2, "01.0010", "KS-Mauerwerk 17,5"), ("titel", 1, "02", "Leer")], zeilen
+        p = zeilen[2]
+        assert p["lang"] == t and (p["ep_von"], p["ep_mittel"], p["ep_bis"]) == (50, 62, 80) and p["kg"] == "331" and stand == "2019-07", p
+        assert c.post("/katalog/ava", json={"name": "x.ava", "inhalt": base64.b64encode(b"keine access-datei").decode()}, headers=k).status_code == 422
         print("Dateidienst: alle Prüfungen bestanden")
 
 

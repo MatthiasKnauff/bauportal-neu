@@ -698,3 +698,132 @@ def pdf_zusammen(a: Paket, x_schluessel: str | None = Header(default=None)):
     except Exception as e:  # noqa: BLE001 – kaputtes oder verschlüsseltes PDF
         raise Fehler(f"Die PDFs lassen sich nicht zusammenfügen ({type(e).__name__})", 422) from e
     return Response(aus.getvalue(), media_type="application/pdf")
+
+
+# ---------- Katalogdatei *.ava (Access, z. B. sirAdos Positionen / Elemente) → Zeilen für Baudaten → Kataloge einlesen ----------
+# Wie im bisherigen Bauportal: Tabelle LV (sonst Ele) als Baum über idParent – Art 1 Gewerk, 2–4 Titel, P Position, T Text;
+# Langtext aus Texte.LT (sirAdos-Textformat), sonst die gekürzte Vorschau txt4TT; Preisspanne aus EPreise („von“/„mittel“/„bis“).
+# Gespeichert wird nichts; die Datei ist lizenziert und bleibt beim Büro.
+def _ktxt(v) -> str:
+    return (v or "").replace("\r\n", "\n").replace("\r", "\n").replace("\xa0", " ").strip() if isinstance(v, str) else ""
+
+
+def _sirados_lt(b) -> str | None:
+    """Langtext aus dem Feld LT: Kopf b1 04 …, ab Byte 14 Länge mit Kennung (Bit 17 = UTF-16), dann der Text. None, wenn es nicht so aussieht."""
+    if not isinstance(b, (bytes, bytearray)) or len(b) < 19 or b[:2] != b"\xb1\x04":
+        return None
+    v = int.from_bytes(b[14:18], "little")
+    n = v & 0x1FFFF
+    try:
+        t = bytes(b[18:18 + 2 * n]).decode("utf-16-le") if v & 0x20000 else bytes(b[18:18 + n]).decode("cp1252")
+    except UnicodeDecodeError:
+        return None
+    t = t.split("\x00", 1)[0].replace("\xad", "").replace("\x1f", "").replace("\xa0", " ")
+    if not t.strip() or sum(1 for ch in t if ch.isprintable() or ch in "\n\r\t") < 0.97 * len(t):
+        return None
+    return _ktxt(t)
+
+
+def katalog_zeilen(L: dict, T: dict, E: dict, elemente: bool) -> tuple[list[dict], str]:
+    """Tabellen (Spalte → Werte, wie access_parser sie liefert) → (Zeilen in Katalog-Reihenfolge, Preisstand JJJJ-MM)."""
+    texte = {}
+    ids, tt, lt = T.get("ID") or [], T.get("txt4TT") or [], T.get("LT") or []
+    for k, i in enumerate(ids):
+        voll = _sirados_lt(lt[k]) if k < len(lt) else None
+        texte[i] = voll if voll else (tt[k] if k < len(tt) else "")
+    preise: dict = {}
+    for i in range(len(E.get("id") or [])):
+        if (E.get("Deleted") or [False] * (i + 1))[i]:
+            continue
+        bem = (E["Bem"][i] or "").lower()
+        k = "von" if '"von"' in bem else "bis" if '"bis"' in bem else "mittel" if '"mittel"' in bem else None
+        if k:
+            p = preise.setdefault(E["IDParent"][i], {})
+            p[k] = (E["EP"][i] or 0) / 10000   # Access-Währung: 1/10000
+            p.setdefault("eh", E["Eh"][i] or "")
+            if E.get("Datum") and E["Datum"][i]:
+                p.setdefault("datum", str(E["Datum"][i])[:10])
+    spalten = ("id", "idParent", "Nr", "Art", "OZ", "Bez", "Eh", "KG", "EP", "LTextID", "Faktor")
+    zeilen = [{s: (L[s][i] if s in L and i < len(L[s]) else None) for s in spalten} for i in range(len(L.get("id") or []))]
+    kinder: dict = {}
+    for r in zeilen:
+        kinder.setdefault(r["idParent"], []).append(r)
+    for v in kinder.values():
+        v.sort(key=lambda r: (r["Nr"] or 0, r["id"]))
+    aus: list[dict] = []
+    stand = ""
+    gesehen: dict = {}
+
+    def pos(r, voll, ebene, erbe=None):
+        nonlocal stand
+        lang = _ktxt(texte.get(r["LTextID"])) if r["LTextID"] else ""
+        kurz = _ktxt(r["Bez"]) or (lang.split("\n", 1)[0][:200] if lang else "")
+        p = preise.get(r["id"], {})
+        stand = stand or p.get("datum", "")[:7]
+        ep = p.get("mittel") if p.get("mittel") is not None else ((r["EP"] or 0) / 10000 or None)
+        erbe = erbe or {}
+        if erbe.get("element") and not lang:   # Feinelement = Bestandteil des Elements
+            f = r.get("Faktor")
+            lang = f"Bestandteil von „{erbe['element']}“" + (f" – Menge: {str(round(f, 3)).replace('.', ',')} × Menge des Elements ({erbe.get('einheit') or ''})" if f else "")
+        aus.append({"art": "position", "ebene": ebene, "oz": voll, "kurz": kurz[:500], "lang": lang[:20000],
+                    "einheit": (_ktxt(r["Eh"]) or p.get("eh") or erbe.get("einheit") or "")[:12],
+                    "kg": re.sub(r"\D", "", str(r["KG"] or erbe.get("kg") or ""))[:3], "ep_von": p.get("von"), "ep_mittel": ep, "ep_bis": p.get("bis")})
+        return aus[-1]
+
+    def gehe(pid, oz_vor, ebene, erbe=None):
+        for r in kinder.get(pid, []):
+            art, oz = str(r["Art"] or ""), (r["OZ"] or "").strip()
+            voll = f"{oz_vor}.{oz}" if oz_vor and oz else oz or oz_vor
+            if art == "1":   # Gewerk; dasselbe ein zweites Mal = Altbau/Sanierung (Elemente)
+                n = gesehen[oz] = gesehen.get(oz, 0) + 1
+                aus.append({"art": "titel", "ebene": 0, "oz": oz if n == 1 else f"A{oz}", "kurz": _ktxt(r["Bez"]) or f"Gewerk {oz}"})
+                gehe(r["id"], "", 1)
+            elif art == "4" and elemente:   # Element: selbst eine Position, seine Feinelemente darunter
+                e = pos(r, voll, ebene)
+                gehe(r["id"], voll, ebene + 1, {"element": e["kurz"], "einheit": e["einheit"], "kg": e["kg"]})
+            elif art in ("2", "3", "4"):
+                aus.append({"art": "titel", "ebene": ebene, "oz": voll, "kurz": _ktxt(r["Bez"]) or f"Titel {oz}"})
+                gehe(r["id"], voll, ebene + 1)
+            elif art == "P":
+                pos(r, voll, ebene, erbe)
+            elif art != "T":   # Texte (Vorbemerkungen) gehören nicht in den Positionskatalog
+                gehe(r["id"], oz_vor, ebene, erbe)
+
+    gehe(0, "", 0)
+    return aus, stand
+
+
+class Katalog(BaseModel):
+    name: str
+    inhalt: str
+
+
+@app.post("/katalog/ava")
+def katalog_ava(a: Katalog, x_schluessel: str | None = Header(default=None)):
+    _pruefe(x_schluessel)
+    try:
+        daten = base64.b64decode(a.inhalt, validate=True)
+    except (binascii.Error, ValueError):
+        raise Fehler("Der Inhalt der Datei ist nicht lesbar") from None
+    import logging
+    import tempfile
+    logging.getLogger("access_parser").setLevel(logging.CRITICAL)
+    from access_parser import AccessParser
+    with tempfile.NamedTemporaryFile(suffix=".ava") as f:
+        f.write(daten)
+        f.flush()
+        try:
+            db = AccessParser(f.name)
+            if "Texte" not in db.catalog or ("LV" not in db.catalog and "Ele" not in db.catalog):
+                raise Fehler("Das ist kein Katalog (die Tabellen „LV“ bzw. „Ele“ und „Texte“ fehlen)", 422)
+            L, elemente = (db.parse_table("LV") if "LV" in db.catalog else {}), False
+            if not (L.get("id") or []) and "Ele" in db.catalog:
+                L, elemente = db.parse_table("Ele"), True
+            zeilen, stand = katalog_zeilen(L, db.parse_table("Texte"), db.parse_table("EPreise") if "EPreise" in db.catalog else {}, elemente)
+        except Fehler:
+            raise
+        except Exception as e:  # noqa: BLE001 – keine Access-Datei oder beschädigt
+            raise Fehler(f"Die Katalogdatei lässt sich nicht lesen ({type(e).__name__})", 422) from e
+    if not any(z["art"] == "position" for z in zeilen):
+        raise Fehler("Im Katalog stehen keine Positionen", 422)
+    return {"zeilen": zeilen, "stand": stand}

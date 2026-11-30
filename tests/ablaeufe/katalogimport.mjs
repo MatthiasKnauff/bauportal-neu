@@ -1,0 +1,49 @@
+// Baudaten → Kataloge einlesen: eine GAEB-Datei als Katalog des Büros, in „Eingelesene Kataloge“ blättern, neu einlesen ersetzt, löschen
+import { chromium } from 'playwright';
+import { execFileSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+const zu = async (s, n) => { await s.locator('.kopf .marke').click(); await s.locator('.kachel').filter({ has: s.locator('strong', { hasText: new RegExp('^' + n + '$') }) }).click(); };
+// GAEB X84 mit dem Programm selbst schreiben (wie ein Export aus einem anderen AVA-Programm)
+const x84 = execFileSync('npx', ['tsx', '-e', `import { gaebSchreiben } from './src/module/ava/gaeb'; const p = [{ oz: '01', art: 'titel', kurztext: 'Mauerarbeiten', langtext: '', menge: null, einheit: '', ep: null }, { oz: '01.0010', art: 'normal', kurztext: 'KS-Mauerwerk 17,5', langtext: 'Kalksandstein', menge: 1, einheit: 'm2', ep: null }, { oz: '02', art: 'titel', kurztext: 'Putz', langtext: '', menge: null, einheit: '', ep: null }, { oz: '02.0010', art: 'normal', kurztext: 'Innenputz Gips', langtext: '', menge: 1, einheit: 'm2', ep: null }]; process.stdout.write(gaebSchreiben({ projekt: 'Muster', name: 'Rohbau', nummer: '1' }, p, '84', (oz) => ({ '01.0010': 62.5, '02.0010': 21 })[oz] ?? null));`], { encoding: 'utf8' });
+writeFileSync('/tmp/pruef/Muster_Katalog_07-19.X84', x84);
+const br = await chromium.launch(); const fehler = [];
+const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
+const c = await br.newContext({ viewport: { width: 1500, height: 950 } }); const a = await c.newPage();
+a.on('pageerror', (e) => fehler.push('JS: ' + e.message));
+a.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_|EventSource/.test(m.text())) fehler.push('Konsole: ' + m.text()); });
+await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.kacheln').waitFor();
+await zu(a, 'Baudaten'); await a.getByRole('tab', { name: 'Kataloge einlesen', exact: true }).click();
+const einlesen = async (neu) => {
+  const d = a.getByRole('dialog');
+  const [w] = await Promise.all([a.waitForEvent('filechooser'), d.getByRole('button', { name: 'Datei wählen …' }).click()]); await w.setFiles('/tmp/pruef/Muster_Katalog_07-19.X84');
+  if (neu) ok(await d.getByLabel('Name des Katalogs').inputValue() === 'Muster Katalog 07-19', 'Name aus dem Dateinamen vorgeschlagen');
+  if (neu) { await d.getByLabel('Name des Katalogs').fill('Musterkatalog'); }
+  await d.getByRole('button', { name: 'Einlesen' }).click(); await d.waitFor({ state: 'detached' });
+};
+await a.getByRole('button', { name: 'Katalog einlesen …' }).click();
+await einlesen(true);
+await a.getByText(/2 Positionen in „Musterkatalog“ eingelesen/).waitFor();
+const Z = '.platz-mitte tbody tr:not([aria-hidden])';
+await a.locator(Z, { hasText: 'Musterkatalog' }).click();
+ok(/GAEB Muster_Katalog_07-19\.X84/.test(await a.locator(Z).first().innerText()) && /2019-07/.test(await a.locator(Z).first().innerText()), 'Eintrag mit Herkunft und Preisstand aus dem Dateinamen: ' + (await a.locator(Z).first().innerText()).replace(/\s+/g, ' '));
+await a.getByRole('button', { name: 'Neu einlesen …' }).click();
+await einlesen(false);
+await a.getByText(/der bisherige Stand ist ersetzt/).waitFor();
+ok(await a.locator(Z).count() === 1, 'neu einlesen ersetzt (kein zweiter Katalog)');
+await a.getByRole('tab', { name: 'Eingelesene Kataloge', exact: true }).click();
+await a.getByText(/^2 Positionen$/).waitFor();
+ok(await a.getByRole('treeitem', { name: /Musterkatalog/ }).count() === 1, 'Baum: Katalog → Leistungsbereich');
+await a.locator('tbody tr:not([aria-hidden])', { hasText: 'KS-Mauerwerk' }).click();
+ok(/62,5/.test(await a.locator('.platz-rechts').innerText()) || (await a.locator('.platz-rechts input').evaluateAll((l) => l.map((x) => x.value))).some((v) => /62[.,]5/.test(v)), 'Position mit Preis aus dem X84');
+await a.getByRole('tab', { name: 'Kataloge einlesen', exact: true }).click();
+await a.locator(Z, { hasText: 'Musterkatalog' }).click();
+await a.getByRole('button', { name: 'Katalog löschen …' }).click();
+await a.getByRole('dialog', { name: 'Katalog löschen?' }).getByRole('button', { name: 'Löschen' }).click();
+await a.getByText(/ist gelöscht/).waitFor();
+await a.getByRole('tab', { name: 'Eingelesene Kataloge', exact: true }).click();
+await a.getByText(/Noch keine Positionen|0 Positionen/).first().waitFor();
+ok(true, 'Löschen nimmt die Positionen mit');
+await a.screenshot({ path: '/tmp/pruef/katalogimport.png' });
+ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
+await br.close();

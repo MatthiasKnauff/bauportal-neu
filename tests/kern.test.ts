@@ -2033,6 +2033,27 @@ test('Eigene Preise: Auftrag und Median der Angebote aus den Vergaben, von Hand 
   assert.equal(e.erfahrungspreise({ positionen, angebote, preise, lvs: {}, hand }, '2026-11-30', () => null, '999').size, 0, 'nur eine Nr.');
 });
 
+test('Kataloge einlesen: GAEB X84 und LV → Katalog mit Leistungsbereich und Gruppe, gleiche Nr. getrennt, Preisstand aus dem Namen', async () => {
+  const g = await import('../src/module/ava/gaeb');
+  const k = await import('../src/module/kataloge/importieren');
+  const posten = [{ oz: '01', art: 'titel' as const, kurztext: 'Mauerarbeiten', langtext: '', menge: null, einheit: '', ep: null },
+    { oz: '01.01', art: 'titel' as const, kurztext: 'Wände', langtext: '', menge: null, einheit: '', ep: null },
+    { oz: '01.01.0010', art: 'normal' as const, kurztext: 'KS 17,5', langtext: 'Kalksandstein\nd = 17,5 cm', menge: 10, einheit: 'm2', ep: null },
+    { oz: '', art: 'hinweis' as const, kurztext: 'Hinweis', langtext: '', menge: null, einheit: '', ep: null },
+    { oz: '02', art: 'titel' as const, kurztext: 'Putz', langtext: '', menge: null, einheit: '', ep: null },
+    { oz: '02.0010', art: 'normal' as const, kurztext: 'Innenputz', langtext: '', menge: 5, einheit: 'qm', ep: null }];
+  const x84 = g.gaebLesen(g.gaebSchreiben({ projekt: 'A', name: 'Rohbau', nummer: '1' }, posten, '84', (oz) => ({ '01.01.0010': 62.5, '02.0010': 21 } as Record<string, number>)[oz] ?? null));
+  const e = k.katalogEintraege('sirAdos 2019', k.ausGaeb(x84.posten), '2019-07');
+  assert.deepEqual(e.map((x) => [x.schluessel, x.werte.bereich, x.werte.gruppe, x.werte.kurz, x.werte.einheit, x.werte.ep_mittel]), [
+    ['sirAdos 2019:01.01.0010', '01 Mauerarbeiten', '01.01 Wände', 'KS 17,5', 'm²', 62.5], ['sirAdos 2019:02.0010', '02 Putz', '', 'Innenputz', 'm²', 21]]);
+  assert.equal(e[0]!.werte.langtext, 'Kalksandstein\nd = 17,5 cm'); assert.equal(e[0]!.werte.kennung, 'sirAdos 2019:01.01.0010'); assert.equal(e[0]!.werte.preisstand, '2019-07');
+  assert.deepEqual(k.katalogEintraege('X', [{ art: 'position', ebene: 0, oz: '1', kurz: 'a' }, { art: 'position', ebene: 0, oz: '1', kurz: 'b' }]).map((x) => x.werte.code), ['1', "1'"]);
+  assert.equal(k.standAusName('sirAdos_Positionen_07-19.ava'), '2019-07'); assert.equal(k.standAusName('Rohbau.x83'), '');
+  const lv = k.ausLv([{ ebene: 0, titel: true, oz: '01', werte: { kurztext: 'Erdarbeiten', art: 'titel' } }, { ebene: 1, titel: false, oz: '01.0010', werte: { kurztext: 'Aushub', art: 'normal', einheit: 'm³', ep: 18 } },
+    { ebene: 1, titel: false, oz: '01.0020', werte: { kurztext: 'Text', art: 'hinweis' } }]);
+  assert.deepEqual(k.katalogEintraege('LV', lv).map((x) => [x.werte.bereich, x.werte.kurz, x.werte.ep_mittel]), [['01 Erdarbeiten', 'Aushub', 18]]);
+});
+
 test('Bietertextergänzung: im Langtext, im Ausdruck und in GAEB (TextComplement) hin und zurück', async () => {
   const t = await import('../src/kern/textergaenzung');
   const g = await import('../src/module/ava/gaeb');

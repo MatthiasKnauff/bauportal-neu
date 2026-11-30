@@ -4,3 +4,4 @@ smbprotocol>=1.14,<2
 pillow>=11,<13
 pypdfium2>=4.30,<6
 pypdf>=6.17,<8
+access-parser==0.0.6

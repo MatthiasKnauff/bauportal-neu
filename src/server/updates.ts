@@ -49,15 +49,18 @@ async function datei(t: Teil, id: string, version: number): Promise<Katalogdatei
   return d;
 }
 
-/** Nachschlag einspielen: ersetzt den ganzen bisherigen Stand (er kommt nur aus dem Kanal und wird nicht bearbeitet). */
-async function nachschlagEinspielen(db: Db, n: Nachschlag, eintraege: { schluessel: string; werte: Werte }[]): Promise<void> {
+/** Nachschlag einspielen: ersetzt den ganzen bisherigen Stand (er kommt nur aus dem Kanal und wird nicht bearbeitet).
+ *  Stellschraube `nur`: nur die Einträge mit diesem Wert in diesem Feld (z. B. ein eingelesener Katalog) – die übrigen bleiben, die neuen kommen hinten an. */
+export async function nachschlagEinspielen(db: Db, n: Nachschlag, eintraege: { schluessel: string; werte: Werte }[], nur?: { feld: string; wert: string }): Promise<void> {
   const c = await db.connect();
   try {
     await c.query('begin');
-    await c.query('delete from kern_nachschlag where name = $1', [n.name]);
+    if (nur) await c.query('delete from kern_nachschlag where name = $1 and werte->>$2 = $3', [n.name, nur.feld, nur.wert]);
+    else await c.query('delete from kern_nachschlag where name = $1', [n.name]);
+    const ab = nur ? Number((await c.query('select coalesce(max(reihe), -1) + 1 as r from kern_nachschlag where name = $1', [n.name])).rows[0].r) : 0;
     for (let i = 0; i < eintraege.length; i += 2000) {
       const teil = eintraege.slice(i, i + 2000).map((e, j) => ({
-        s: e.schluessel, r: i + j, p: n.gliederung.map((g) => String(e.werte[g] ?? '')),
+        s: e.schluessel, r: ab + i + j, p: n.gliederung.map((g) => String(e.werte[g] ?? '')),
         w: Object.fromEntries(n.felder.map((f) => [f.name, e.werte[f.name] ?? null])),
         t: n.suche.map((f) => String(e.werte[f] ?? '')).join(' '),
       }));

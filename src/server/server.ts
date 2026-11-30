@@ -36,6 +36,7 @@ import { assistentRouten as planAssistentRouten, bauzeitenplanRouten, planEinles
 import { kiRouten } from './ki';
 import { updateRouten } from './updates';
 import { nachschlagRouten } from './nachschlagen';
+import { baudatenImportRouten } from './baudatenimport';
 import { wetterRouten } from './wetter';
 import { katasterRouten } from './kataster';
 import { diktatRouten } from './diktat';
@@ -250,6 +251,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   partnerRouten(app, { db, register, nachBefehlen: () => void verteilen(), uiVerzeichnis: e.uiVerzeichnis });
   postfachRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
   ifcRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
+  baudatenImportRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   netzRouten(app, { db, nurAngemeldet });
   logoRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   bildRouten(app, { db, nurAngemeldet });
