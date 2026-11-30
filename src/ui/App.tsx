@@ -27,6 +27,7 @@ import { Suche, type Seite, type Treffer } from './suche';
 import { Hilfe } from './hilfe';
 import { Projektkacheln } from './startkacheln';
 import { ZuTun } from './allesoffen';
+import { ErkenntnisFenster, erkenntnisFesthalten } from './wiki';
 import { ruegeAusSuche } from './post';
 import { setSprung, springeZu, sprung } from './sprung';
 import { AppUmgebung } from './baukasten/rahmen';
@@ -98,7 +99,7 @@ export function App() {
       <MailAnAlleFenster />
       <KarteImFensterZeigen />
       <Druck />
-      <NeuWahl /><ErinnerungFenster /><FreigebenFenster />
+      <NeuWahl /><ErinnerungFenster /><FreigebenFenster /><ErkenntnisFenster />
       <AbnahmeVorOrt />
       <KiFenster />
       <Show when={wartetLange() > 0}><div class="warte" role="status">Einen Moment …</div></Show>
@@ -250,7 +251,7 @@ function Portal() {
     { zeichen: '📖', titel: 'Hilfe zu dieser App', tun: () => setHilfe(true) },
     { zeichen: '✨', titel: 'Was ist neu', hinweis: neuAnzahl() ? `${neuAnzahl()} neu für dich` : undefined, tun: () => setWasNeu(true) },
     { zeichen: '💬', titel: 'Frage stellen', hinweis: antworten() ? `${antworten()} ${antworten() === 1 ? 'Antwort' : 'Antworten'}` : 'Nachricht mit Foto ans Büro', tun: () => setMelden('frage') },
-    { zeichen: '💡', titel: 'Erkenntnis fürs Wiki', hinweis: 'kommt mit der Wiki-App', gesperrt: true },
+    ...(darf('wiki_eintrag', 'schreiben') ? [{ zeichen: '💡', titel: 'Erkenntnis fürs Wiki', hinweis: 'kurz festhalten – kommt ins Wiki zum Prüfen', tun: () => erkenntnisFesthalten(modul()?.modul.name ?? 'Startseite', projektId() ?? null) }] : []),
     { zeichen: '🖥️', titel: 'Live-Hilfe', hinweis: teiltGerade() ? 'du teilst gerade' : 'Bildschirm teilen – das Büro schaut mit', gesperrt: teiltGerade(), tun: () => setMelden('live') },
     { zeichen: '🐞', titel: 'Fehler melden', hinweis: 'kurz beschreiben, gern mit Bildschirmfoto', tun: () => setMelden('fehler') },
     ...(helfer() ? [{ zeichen: '🛟', titel: 'Live-Hilfe geben', hinweis: wartende() ? `${wartende()} ${wartende() === 1 ? 'wartet' : 'warten'}` : 'gerade wartet niemand', tun: () => setHelfen(true) }] : []),

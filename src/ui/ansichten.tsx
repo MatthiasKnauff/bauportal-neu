@@ -3,6 +3,7 @@
 import { MeineUnterschrift } from './baukasten/unterschrift';
 import { EinleitungDerArt, AusDemBautagebuch, setNeuWahlOffen, PostVerlauf, vorgangVorgabe } from './post';
 import { AllesOffen, OffenDetails, OffenSuche, offenGewaehlt } from './allesoffen';
+import { WikiPruefung, WikiTitel } from './wiki';
 import { HandyGeraete } from './handy';
 import { AbnahmeKnoepfe, abnahmeNeu } from './abnahme';
 import { FeldEingabe } from './baukasten/feld';
@@ -529,6 +530,9 @@ const ANPASSUNG: Record<string, Anpassung> = {
   // Abnahme vor Ort (wie bisher): oben in der Karte Stand, „Abnahme vor Ort öffnen“, PDF, Nachtrag; neu über „Abnahme vor Ort“
   abnahme: { ohneNeu: true, kartenOben: (z) => <AbnahmeKnoepfe z={z} />,
     knoepfe: (f) => (darf('abnahme', 'schreiben') && f.projekt ? [{ titel: 'Abnahme vor Ort', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => abnahmeNeu(String(f.projekt)) }] : []) },
+  // Wiki: Prüfung unter der Karte, „zu prüfen“ vor dem Titel in der Liste
+  wiki_eintrag: { kartenZusatz: (z) => <WikiPruefung z={z} />, zelle: (f, z) => (f.name === 'titel' ? <WikiTitel z={z} /> : undefined),
+    neuVorgabe: () => ({ von: ich().id, am: new Date().toLocaleDateString('sv') }) },
   postvorgang: { neuVorgabe: () => vorgangVorgabe(), ohneNeu: true, kartenEinschub: { einleitung: (z) => <EinleitungDerArt z={z} />, text: (z) => <AusDemBautagebuch z={z} /> },
     knoepfe: (f) => (darf('postvorgang', 'schreiben') && f.projekt ? [{ titel: 'Neu …', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => setNeuWahlOffen(String(f.projekt)) }] : []) },
   besprechung: { kartenOben: (z) => <BesprechungAbgleich z={z} />, kartenEinschub: { [GRUNDLAGEN[GRUNDLAGEN.length - 1]![0]]: (z) => <GrundlagenMerken z={z} /> } },

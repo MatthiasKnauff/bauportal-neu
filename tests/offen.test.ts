@@ -72,3 +72,14 @@ test('Aufgabe: für wen, Erinnerung zur Fälligkeit, Mitteilung', async () => {
   assert.equal(e.text, 'A48 Tierheim – Statik nachfordern\nFällig am 01.12.2026\nBüro Meier');
   assert.match(aufgabeMitteilung({ titel: 'Bemusterung' }, 'A48', 'Matthias').text, /^Matthias hat dir eine Aufgabe gegeben \(A48\):\nBemusterung\n/);
 });
+
+test('Wiki: Prüfung gilt für die Fassung, Titel aus dem Text', async () => {
+  const { fassung, titelAus, wikiStand } = await import('../src/module/wiki/wiki');
+  const e = { id: 'e', werte: { titel: 'A', text: 'Text  eins' } };
+  assert.equal(fassung(e.werte), fassung({ titel: 'A ', text: 'Text eins' }));
+  assert.deepEqual(wikiStand(e, []), { geprueft: false, frueher: false });
+  const p = [{ werte: { eintrag: 'e', fassung: fassung(e.werte), von: 'u', am: '2026-11-30' } }];
+  assert.equal(wikiStand(e, p).geprueft, true);
+  assert.deepEqual(wikiStand({ id: 'e', werte: { titel: 'A', text: 'Text zwei' } }, p), { geprueft: false, frueher: true });
+  assert.equal(titelAus('Bodentiefe Fenster brauchen eine Abdichtung. Sonst Wasser.'), 'Bodentiefe Fenster brauchen eine Abdichtung.');
+});

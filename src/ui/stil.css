@@ -2115,3 +2115,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .zutun-kopf { display: flex; align-items: baseline; gap: calc(12 * var(--px)); width: 100%; background: none; border: 0; padding: 0 0 calc(4 * var(--px)); cursor: pointer; color: inherit; font: inherit; text-align: left; }
 .zutun-kopf h2 { margin: 0; font-size: calc(17 * var(--px)); }
 .suche-erledigen { display: inline-block; margin-right: calc(6 * var(--px)); padding: 0 calc(5 * var(--px)); border-radius: calc(4 * var(--px)); font-size: .78em; font-weight: 600; background: var(--akzent-hell); color: var(--akzent); }
+/* Wiki: Stand der Prüfung */
+.wiki-pruefung { display: flex; flex-wrap: wrap; align-items: center; gap: calc(10 * var(--px)); }
+.wiki-stand { font-weight: 600; } .wiki-stand.offen { color: #8a5300; } .wiki-stand.gut { color: var(--gut); }
+.wiki-marke { display: inline-block; margin-right: calc(6 * var(--px)); padding: 0 calc(5 * var(--px)); border-radius: calc(4 * var(--px)); font-size: .78em; background: #fff4e0; color: #8a5300; }
