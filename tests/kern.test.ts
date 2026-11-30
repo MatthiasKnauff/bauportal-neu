@@ -1,6 +1,6 @@
 // Tests gegen eine echte Datenbank: Kern, Protokoll, Rechte, Versionen, Übernahme (IFC, Assistent, Kataloge),
 // Druckwerk, KI, Wetter, Fotos und der Server als Ganzes. Ohne grüne Tests baut die Pipeline kein Image.
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
@@ -42,11 +42,13 @@ import { createServer } from 'node:http';
 import { schaetzen } from '../src/module/gebaeudemodell/schaetzung';
 import { gebaeude as gebaeudeModell } from '../src/module/gebaeudemodell/beipackzettel';
 import { vorgangAusfuehren } from '../src/server/protokoll';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-process.env.DATEN_PFAD = mkdtempSync(path.join(tmpdir(), 'bp-daten-'));
+const DATEN = mkdtempSync(path.join(tmpdir(), 'bp-daten-'));
+process.env.DATEN_PFAD = DATEN;
+after(() => rmSync(DATEN, { recursive: true, force: true }));
 
 versionsregelnAnmelden(register);
 gebaeudemodellRegelnAnmelden();
@@ -2089,6 +2091,28 @@ test('Allplan-Katalog aus dem Baukasten: Standardelemente wie bisher, Textformat
   assert.equal(datei('kukat1/k33102.kat').split('\r\n')[3]!.trimEnd(), '331.02.001        331.02.001 KS 17,5, Gipsputz');
   assert.match(datei('kukat1/k33102.ktx'), /\r\n {18}1 m2 Gipsputz - Q2\r\n/);
   assert.ok(z.dateien.some((d) => d[0] === 'LIESMICH.txt'));
+});
+
+test('Schichtmaterialien: Familien aus dem Baukasten, alter Schlüssel S-…, Option nach Dicke, Allplan-Ebene k000', async () => {
+  const sc = await import('../src/module/kataloge/schichten');
+  const a = await import('../src/module/kataloge/allplan');
+  const v = { code: '331.02', kg: '331', name: 'Außenwand Mauerwerk', einheit: 'm²', aufbau: JSON.stringify({ fest: [], schichten: [
+    { name: 'Tragschicht', optionen: [{ k: 'KS 17,5', t: 'KS', teile: [['p1', 1]], std: true }, { k: 'KS 24', t: 'KS', teile: [['p5', 1]] }, { k: 'Hlz 36,5', t: 'Hlz', teile: [['p2', 1]], std: true }] },
+    { name: 'Innen', optionen: [{ k: 'Gipsputz', t: 'G', teile: [['p4', 1]] }, { k: '', t: 'ohne', teile: [] }] }] }) };
+  const P = { p1: { ep_mittel: 60, kurz: 'KS 17,5', einheit: 'm²' }, p5: { ep_mittel: 70, kurz: 'KS 24', einheit: 'm²' }, p2: { ep_mittel: 80, kurz: 'Hlz', einheit: 'm²' }, p4: { ep_mittel: 20, kurz: 'Gipsputz', einheit: 'm²' } };
+  const F = sc.schichtFamilien([v as Werte], P);
+  const ks = sc.familieZu('Mauerwerk KS', F)!;
+  assert.equal(ks.schluessel, 'Mauerwerk KS');
+  assert.equal(sc.familieZu('S-KS', F), ks, 'alter Schlüssel aus Allplan-Vorlagen');
+  assert.equal(sc.familieZu('Beton', F), null);
+  assert.deepEqual(sc.dickenVon(ks), [17.5, 24]);
+  assert.deepEqual(sc.optionFuer(ks, 25, '331').teile, [['p5', 1]], 'nächste Dicke');
+  assert.deepEqual(sc.optionFuer(ks, 15, '331').teile, [['p1', 1]]);
+  const z = a.allplanZip(a.standardelemente([v as Werte], P), P, { 331: 'Tragende Außenwände' }, F);
+  const datei = (n: string) => new TextDecoder('windows-1252').decode(z.dateien.find((d) => d[0] === n)![1]);
+  assert.match(datei('kukat1/KUKAT1.KAT'), /k000 +Schichtmaterialien/);
+  assert.match(datei('kukat1/k000.kat'), /k00001 +Mauerwerk/);
+  assert.match(datei('kukat1/k00001.kat'), /Mauerwerk KS +KS 17,5/);
 });
 
 test('Bietertextergänzung: im Langtext, im Ausdruck und in GAEB (TextComplement) hin und zurück', async () => {

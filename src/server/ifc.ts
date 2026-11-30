@@ -11,7 +11,9 @@ import { ASSISTENT, abgleicher, merken, versionPruefen, type Vorschau, type Zahl
 import { KEIN_KG_KATALOG, aufbautenAusPlan, kostengruppen, type AusBaukasten, type Schicht } from './gebaeudemodell';
 import type { Werte } from '../kern/modell';
 import { codeAusText, kombis } from '../module/kataloge/allplan';
-import { ausVorlage, vorlageLesen } from '../module/gebaeudemodell/baukasten';
+import { alleCodes, ausVorlage, optionText, vorlageLesen } from '../module/gebaeudemodell/baukasten';
+import { familieZu, optionFuer, schichtFamilien } from '../module/kataloge/schichten';
+import { createHash } from 'node:crypto';
 import { BAUTEILARTEN, kostengruppeNummer } from '../module/gebaeudemodell/beipackzettel';
 import type { Benutzer } from './anmeldung';
 import { netzDa, netzRechnen, netzSpeichern } from './netz';
@@ -56,9 +58,34 @@ async function baukastenLeser(db: Db, bauteile: Gelesen['bauteile']): Promise<(t
   };
 }
 
+/** Schichtmaterialien (Allplan-Katalog Ebene k000, z. B. „Mauerwerk KS“ oder alt „S-KS“) an den Schichten: je Schicht die Option des Baukastens
+ *  mit der nächsten Dicke (aus der Kostengruppe des Bauteils zuerst). Familien nur rechnen, wenn ein Schichtmaterial vorkommen kann. */
+async function schichtenLeser(db: Db, bauteile: Gelesen['bauteile']): Promise<(s: Schicht[], art: string, name: string) => AusBaukasten | null> {
+  if (!bauteile.some((b) => (b.schichten ?? []).filter((x) => x.dicke).length)) return () => null;
+  const vorlagen = (await db.query("select werte from kern_nachschlag where name = 'bauteilvorlage' order by reihe")).rows.map((r: { werte: Werte }) => r.werte);
+  if (!vorlagen.length) return () => null;
+  const codes = [...new Set(vorlagen.flatMap((v) => alleCodes(vorlageLesen(v.aufbau))))];
+  const pos = Object.fromEntries((await db.query("select werte from kern_nachschlag where name = 'position' and werte->>'code' = any($1::text[])", [codes])).rows.map((r: { werte: Werte }) => [String(r.werte.code), r.werte]));
+  const F = schichtFamilien(vorlagen, pos);
+  return (schichten, art, name) => {
+    const f = schichten.map((x) => familieZu(x.material, F));
+    if (!f.some(Boolean)) return null;
+    const kg = kostengruppeNummer(art, '', '') ?? null;
+    const ss = schichten.map((x, i) => {
+      const fam = f[i];
+      if (!fam) return { material: x.material, dicke: x.dicke, reihe: i + 1 } as Werte;
+      const o = optionFuer(fam, x.dicke, kg);
+      const opt = vorlagen.find((v) => v.code === o.vorlage) && vorlageLesen(vorlagen.find((v) => v.code === o.vorlage)!.aufbau).schichten[o.schicht]?.optionen[o.option];
+      return { material: `${fam.schluessel}: ${opt ? optionText(opt) : fam.text}`, dicke: x.dicke, teile: JSON.stringify(o.teile), reihe: i + 1 } as Werte;
+    });
+    const code = createHash('sha1').update(JSON.stringify([art, schichten.map((x) => [x.material.toLowerCase(), x.dicke])])).digest('hex').slice(0, 16);
+    return { code, aufbau: { name, einheit: 'm2' }, schichten: ss };
+  };
+}
+
 /** Vergleicht das Gelesene mit dem Modell einer Version und baut daraus die Befehle. */
 export async function planen(db: Db, register: Modulregister, wer: Benutzer, projekt: string, version: string, d: Gelesen): Promise<{ je: Record<string, Zahl>; hinweise: string[]; ohneGeschoss: number; befehle: number; liste: Befehl[] }> {
-  const baukasten = await baukastenLeser(db, d.bauteile);
+  const baukasten = await baukastenLeser(db, d.bauteile), schichten = await schichtenLeser(db, d.bauteile);
   return alsBenutzer(db, wer, async (c) => {
     await versionPruefen(c, projekt, version);
     // Der Plan ersetzt auch, was der Assistent geschätzt hat: Alles mit einer Kennung zählt zur Quelle „Plan“.
@@ -78,7 +105,7 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
     await abgleichen('raum', mitGeschoss.map((r) => ({ kennung: r.kennung, werte: { nummer: r.nummer, name: r.name, nutzung: r.nutzung, flaeche: r.flaeche, hoehe: r.hoehe, geschoss: ort.geschoss!.get(r.geschoss!)! } })), alles);
     // Aufbauten: gleiche Schichtfolge = ein Aufbau, den sich die Bauteile teilen
     const artTitel = (art: string) => BAUTEILARTEN.find((x) => x.wert === art)?.titel ?? art;
-    const ab = aufbautenAusPlan(d.bauteile, artTitel, baukasten);
+    const ab = aufbautenAusPlan(d.bauteile, artTitel, baukasten, schichten);
     await abgleichen('aufbau', ab.eintraege, alles);
     await abgleichen('aufbau_schicht', ab.schichten(() => ort.aufbau!), alles);
     const kg = await kostengruppen(c);

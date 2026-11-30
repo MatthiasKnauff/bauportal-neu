@@ -14,6 +14,7 @@ import { SYSTEM, alsBenutzer, type Db } from './db';
 import { ALLES_GESEHEN, Ablehnung, vorgangAusfuehren } from './protokoll';
 import { nachschlagEinspielen } from './updates';
 import { allplanZip, standardelemente } from '../module/kataloge/allplan';
+import { schichtFamilien } from '../module/kataloge/schichten';
 import { alleCodes, vorlageLesen } from '../module/gebaeudemodell/baukasten';
 
 const GRENZE = 200 * 1024 * 1024;
@@ -89,7 +90,7 @@ export function allplanRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: 
     const pos = Object.fromEntries((await e.db.query("select werte from kern_nachschlag where name = 'position' and werte->>'code' = any($1::text[])", [codes])).rows.map((r: { werte: Werte }) => [String(r.werte.code), r.werte]));
     if (!Object.keys(pos).length) throw new Ablehnung('Die Positionsdatenbank fehlt noch – Verwaltung → Updates → „Positionsdatenbank“ einspielen');
     const kgNamen = Object.fromEntries(vorlagen.map((v) => [String(v.kg), String(v.gruppe ?? '').replace(/^\d+\s*/, '')]));
-    const { zip } = allplanZip(standardelemente(vorlagen, pos), pos, kgNamen);
+    const { zip } = allplanZip(standardelemente(vorlagen, pos), pos, kgNamen, schichtFamilien(vorlagen, pos));
     return reply.header('content-type', 'application/zip').header('content-disposition', 'attachment; filename="allplan-bauteilkatalog.zip"').header('cache-control', 'private, no-store').send(Buffer.from(zip));
   });
 }

@@ -36,9 +36,10 @@ export function Gebaeude3d(p: Mitte) {
   };
   const wahl = (k: string | null, mehr: boolean) => {
     const z = k ? bt(k) : undefined;
+    if (mehr && !z) return;   // Strg-Klick daneben: die Auswahl bleibt (wie in der Tabelle)
     if (mehr && z && p.auswahl) {
       // das bisher angeklickte Bauteil gehört mit zur Auswahl
-      const g = p.gewaehlt(); if (g && !p.auswahl.hat(g)) p.auswahl.umschalten(g);
+      const g = p.gewaehlt(); if (g && g !== z.id && !p.auswahl.hat(g)) p.auswahl.umschalten(g);
       p.auswahl.umschalten(z.id);
       return;
     }

@@ -27,7 +27,7 @@ await a.getByLabel('Bauteile waagerecht auseinander').fill('0.5'); await a.waitF
 await a.waitForTimeout(800);
 { // Strg-Klick wählt im 3D-Modell dazu – dieselbe Auswahl wie in der Tabelle, „Gemeinsam bearbeiten“ ändert alle (Wunsch 30.11.2026)
   const cv = a.locator('.mitte-3d canvas').first();
-  // das Netz wird nach dem Einlesen nebenher gerechnet und kommt dann neu – klicken, bis die Mitte ein Bauteil trifft (Karte rechts)
+  // klicken, bis die Mitte ein Bauteil trifft (Karte rechts)
   for (let i = 0; i < 20 && !(await a.locator('.platz-rechts .karte').count()); i++) {
     const b = await cv.boundingBox(); await cv.click({ position: { x: b.width / 2, y: b.height / 2 } }); await a.waitForTimeout(500);
   }
@@ -35,10 +35,10 @@ await a.waitForTimeout(800);
   const r = await cv.boundingBox();
   const leiste = a.getByRole('toolbar', { name: 'Auswahl' });
   const anzahl = async () => ((await leiste.count()) ? Number((/^(\d+) von/.exec(await leiste.locator('b').innerText()) ?? [])[1] ?? 0) : 0);
-  outer: for (let y = 0.2; y <= 0.8; y += 0.05) for (let x = 0.2; x <= 0.8; x += 0.04) {
+  outer: for (let y = 0.1; y <= 0.9; y += 0.03) for (let x = 0.1; x <= 0.9; x += 0.025) {
     const vor = await anzahl(), pos = { x: r.width * x, y: r.height * y };
     await cv.click({ position: pos, modifiers: ['Control'] }); await a.waitForTimeout(120);
-    if (await anzahl() < vor) { await cv.click({ position: pos, modifiers: ['Control'] }); await a.waitForTimeout(120); }   // schon gewählt: Strg-Klick nimmt es ab – wieder dazu
+    if (await anzahl() < vor) { await cv.click({ position: pos, modifiers: ['Control'] }); await a.waitForTimeout(120); }   // schon in der Auswahl: Strg-Klick nimmt es ab – wieder dazu
     if (await anzahl() >= 2) break outer;
   }
   const n = await anzahl();

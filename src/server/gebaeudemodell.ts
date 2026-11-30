@@ -54,7 +54,9 @@ export function aufbauName(schichten: Schicht[], artTitel: string): string {
 /** Ein Aufbau aus dem Bauteil-Baukasten, den ein Material im Plan mit seinem Code nennt (Allplan-Katalog, z. B. „331.02.004 …“). */
 export interface AusBaukasten { code: string; aufbau: Werte; schichten: Werte[] }
 
-export function aufbautenAusPlan(bauteile: { kennung: string; art: string; schichten?: Schicht[] }[], artTitel: (art: string) => string, baukasten: (text: string) => AusBaukasten | null = () => null) {
+export function aufbautenAusPlan(bauteile: { kennung: string; art: string; schichten?: Schicht[] }[], artTitel: (art: string) => string, baukasten: (text: string) => AusBaukasten | null = () => null,
+  /** Schichtmaterialien aus dem Allplan-Katalog („Mauerwerk KS“ …): Aufbau aus den Schichten, je Schicht die Option mit der nächsten Dicke */
+  ausSchichten: (schichten: Schicht[], art: string, name: string) => AusBaukasten | null = () => null) {
   const aufbauten = new Map<string, { kennung: string; art: string; schichten: Schicht[] }>();
   const vomBaukasten = new Map<string, { art: string; b: AusBaukasten }>();
   const von = new Map<string, string>();   // Bauteil -> Aufbau
@@ -68,6 +70,13 @@ export function aufbautenAusPlan(bauteile: { kennung: string; art: string; schic
       continue;
     }
     const s = (b.schichten ?? []).filter((x) => x.material || x.dicke);
+    const sk = s.some((x) => x.dicke) ? ausSchichten(s, b.art, aufbauName(s, artTitel(b.art))) : null;
+    if (sk) {
+      const kennung = `ifc-schichten:${sk.code}`;
+      if (!vomBaukasten.has(kennung)) vomBaukasten.set(kennung, { art: b.art, b: sk });
+      von.set(b.kennung, kennung);
+      continue;
+    }
     if (!s.some((x) => x.dicke)) continue;   // ohne Dicken ist es kein Schichtaufbau, nur ein Material
     const kennung = 'ifc-aufbau:' + createHash('sha1').update(JSON.stringify([b.art, s.map((x) => [x.material.toLowerCase(), x.dicke])])).digest('hex').slice(0, 16);
     if (!aufbauten.has(kennung)) aufbauten.set(kennung, { kennung, art: b.art, schichten: s });

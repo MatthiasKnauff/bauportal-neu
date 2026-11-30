@@ -4,6 +4,7 @@ BP_REPO=${BP_REPO:-$(cat /tmp/pruef/bp_repo.txt)}; cd "$BP_REPO"
 pg_isready -h /tmp/pg -p 5433 >/dev/null || { su postgres -c "/usr/lib/postgresql/16/bin/pg_ctl -D /tmp/pg/data -o '-p 5433 -k /tmp/pg' -l /tmp/pg/log start" >/dev/null 2>&1; sleep 2; }
 /tmp/pruef/dienste.sh
 pkill -f "dist/server.mjs"; sleep 1
+rm -rf /tmp/bp-ablauf-daten; mkdir -p /tmp/bp-ablauf-daten
 psql -h /tmp/pg -p 5433 -U postgres -q -c "drop database if exists bp_dev" -c "create database bp_dev"
-WETTER_URL=http://127.0.0.1:8096/wetter WETTER_GEO_URL=http://127.0.0.1:8096 DATEN_PFAD=$(mktemp -d) DIENST_SCHLUESSEL=x DATEIDIENST_URL=http://127.0.0.1:8090 IFCDIENST_URL=http://127.0.0.1:8091 DRUCKDIENST_URL=http://127.0.0.1:8092 KIDIENST_URL=http://127.0.0.1:8093 KATALOG_KANAL=http://127.0.0.1:8094 UI_DIR=$PWD/dist/ui nohup node dist/server.mjs > /tmp/pruef/app.log 2>&1 &
+WETTER_URL=http://127.0.0.1:8096/wetter WETTER_GEO_URL=http://127.0.0.1:8096 DATEN_PFAD=/tmp/bp-ablauf-daten DIENST_SCHLUESSEL=x DATEIDIENST_URL=http://127.0.0.1:8090 IFCDIENST_URL=http://127.0.0.1:8091 DRUCKDIENST_URL=http://127.0.0.1:8092 KIDIENST_URL=http://127.0.0.1:8093 KATALOG_KANAL=http://127.0.0.1:8094 UI_DIR=$PWD/dist/ui nohup node dist/server.mjs > /tmp/pruef/app.log 2>&1 &
 sleep 4

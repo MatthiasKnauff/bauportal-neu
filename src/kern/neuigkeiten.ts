@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-30-mailvorschlag', zeit: '2026-11-30T23:10', stand: 'NEU', app: 'post', ansicht: 'offen', titel: 'Mail: Aufgabe vorschlagen (wie bisher)',
+  { id: '2026-12-01-schichtmaterialien', zeit: '2026-12-01T00:10', stand: 'NEU', app: 'gebaeudemodell', ansicht: 'aufbauten', titel: 'Allplan: Schichtmaterialien wie bisher',
+    text: 'Im Allplan-Katalog gibt es wieder die Ebene „Schichtmaterialien“ (z. B. „Mauerwerk KS“, auch die alten S-Schlüssel). Steht so ein Material an einer Schicht im Plan, wird beim IFC-Einlesen die passende Ausführung aus dem Baukasten mit der nächsten Dicke genommen – mit Preis. Im 3D-Modell bleibt die Auswahl bei Strg-Klick daneben stehen, und das gerade geöffnete Bauteil lässt sich mit Strg dazunehmen.' },
+  { id: '2026-11-30-mailvorschlag', zeit: '2026-11-30T23:10', stand: '57b3b04', app: 'post', ansicht: 'offen', titel: 'Mail: Aufgabe vorschlagen (wie bisher)',
     text: 'Eine Mail in „Alles offen“ anklicken: rechts steht ein Vorschlag – bei einer Frage oder Bitte um Rückmeldung „antworten“ in zwei Tagen, bei einem Termin mit Datum einen Tag vorher, bei Behinderung/Bedenken in 2, bei einer Mängelmeldung in 5 Tagen. Ein Klick macht daraus eine Aufgabe mit Frist; die Mail steht dann nicht mehr extra da.' },
   { id: '2026-11-30-zutun-regeln', zeit: '2026-11-30T22:30', stand: 'f3be998', app: 'post', ansicht: 'zutun', titel: 'Zu-tun-Regeln wie bisher',
     text: 'Was „Alles offen“ und die Startseite zeigen, steht jetzt in 15 Regeln (Post & Vorgänge → Zu-tun-Regeln): je Regel an/aus, für wen, alle oder nur meine Projekte, Schwelle – z. B. Rechnungsprüfung ab 7 Tagen vor Fristende, Skonto ab 3 Tagen vorher. Neu dazu wie bisher: Skontofrist läuft ab, Vergabe vor Baubeginn, Leistungen ohne Firma, Tagesbericht fehlt (die letzten drei ab Werk aus). Unter Mein Konto → Zu tun weicht jede:r für sich ab. In „Alles offen“ rechts: „Später“ (morgen, nächsten Montag, in einer Woche) oder „Ausblenden“.' },

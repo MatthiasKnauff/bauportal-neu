@@ -6,6 +6,7 @@
 import type { Werte } from '../../kern/modell';
 import { zip } from '../../kern/xlsx';
 import { optionText, preisVon, vorlageLesen, type Teil, type VorlageDaten } from '../gebaeudemodell/baukasten';
+import { SCHICHT_KATEGORIEN, dickenVon, type Familie } from './schichten';
 
 export const MAX_STD = 96;   // höchstens so viele Standardelemente je Vorlage (wie bisher)
 
@@ -105,6 +106,10 @@ Einrichten (einmal):
 3. Beim Bauteil unter Material/Qualitaet den Eintrag waehlen. Je Vorlage stehen nur die gaengigen Aufbauten
    drin; die genaue Ausfuehrung (Schichten) legt man spaeter im Gebaeudemodell mit "Aus dem Baukasten ..." fest.
 
+Mehrschichtige Bauteile: Ganz oben im Katalog stehen die Schichtmaterialien. Je Schicht eins waehlen;
+die Dicke nimmt das Bauportal aus der Allplan-Schicht. Beim IFC-Einlesen wird daraus der Aufbau zusammengesetzt.
+Ein ganzes Element (z. B. 331.01.001) in einer Schicht hat Vorrang.
+
 Rueckweg: Der Text beginnt mit dem Code (z. B. 331.02.004). Im IFC-Export steht er am Material bzw. an der
 Qualitaet; das Gebaeudemodell des Bauportals uebernimmt beim IFC-Import genau diesen Aufbau mit Preis.
 
@@ -113,7 +118,7 @@ Datei im selben Ordner (k331.kat -> Vorlagen, k33101.kat -> Eintraege). Immer de
 `;
 
 /** Die Kataloge als ZIP (Ordner kukat1–5 und LIESMICH.txt) und die Zahl der Einträge. */
-export function allplanZip(el: Element[], positionen: Record<string, Werte | undefined>, kgNamen: Record<string, string>): { zip: Uint8Array; anzahl: number; dateien: [string, Uint8Array][] } {
+export function allplanZip(el: Element[], positionen: Record<string, Werte | undefined>, kgNamen: Record<string, string>, familien: Map<string, Familie> = new Map()): { zip: Uint8Array; anzahl: number; dateien: [string, Uint8Array][] } {
   const dateien: [string, Uint8Array][] = [], uebersicht: string[] = [];
   let rest = [...el], anzahl = 0;
   const KOPF_I = ['*', 'REFNAM            KURZT', ''], KOPF_E = ['#', 'REFNAM            KURZT', ''], KOPF_T = ['#', 'REFNAM            LANGT', ''];
@@ -123,6 +128,30 @@ export function allplanZip(el: Element[], positionen: Record<string, Werte | und
     const sel = auswahl(hier).sort((a, b) => a.code.localeCompare(b.code, 'de', { numeric: true }));
     if (!sel.length) continue;
     const stamm = [...KOPF_I], kgs = new Map<string, Map<string, Element[]>>();
+    // Ebene 0 (Wände, Decken, Dächer): Schichtmaterialien für mehrschichtige Bauteile – die Dicke kommt aus der Allplan-Schicht
+    const fam = ['kukat1', 'kukat2', 'kukat3'].includes(k.id) ? [...familien.values()].filter((f) => [...f.kgs].some(k.passt)) : [];
+    if (fam.length) {
+      stamm.push(zeile('k000', 'Schichtmaterialien (je Schicht wählen, Dicke aus Allplan)'));
+      const gr = [...KOPF_I];
+      [...SCHICHT_KATEGORIEN.map(([g]) => g), 'Sonstiges'].forEach((gname, i) => {
+        const L = fam.filter((f) => f.gruppe === gname).sort((a, b) => b.haeufig - a.haeufig || (a.schluessel.toLowerCase() < b.schluessel.toLowerCase() ? -1 : a.schluessel.toLowerCase() > b.schluessel.toLowerCase() ? 1 : 0));
+        if (!L.length) return;
+        const dn = `k000${String(i + 1).padStart(2, '0')}`;
+        gr.push(zeile(dn, gname));
+        const kat = [...KOPF_E], ktx = [...KOPF_T];
+        for (const f of L) {
+          const dd = dickenVon(f);
+          kat.push(zeile(f.schluessel, f.text));
+          ktx.push(f.schluessel.padEnd(18));
+          const Z = [...umbrechen(`${f.name}: ${f.text}`), ...umbrechen('Dicke kommt aus der Allplan-Schicht.'),
+            ...(dd.length ? umbrechen(`Im Baukasten: ${dd.map((d) => String(d).replace('.', ',')).join(', ')} cm`) : []), ...umbrechen(`KG ${[...f.kgs].sort().join(', ')}`)];
+          ktx.push(...Z.map((x) => ' '.repeat(18) + x.slice(0, 40)));
+        }
+        dateien.push([`${k.id}/${dn}.kat`, datei(kat)], [`${k.id}/${dn}.ktx`, datei(ktx)]);
+      });
+      dateien.push([`${k.id}/k000.kat`, datei(gr)]);
+      anzahl += fam.length;
+    }
     for (const e of sel) { const g = kgs.get(e.code.slice(0, 3)) ?? kgs.set(e.code.slice(0, 3), new Map()).get(e.code.slice(0, 3))!; (g.get(e.vorlage) ?? g.set(e.vorlage, []).get(e.vorlage)!).push(e); }
     for (const [kg3, vorlagen] of kgs) {
       stamm.push(zeile(`k${kg3}`, `${kg3} ${kgNamen[kg3] ?? ''}`.trim()));

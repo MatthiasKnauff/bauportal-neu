@@ -76,5 +76,18 @@ await a.getByRole('tab', { name: 'Aufbauten', exact: true }).click();
 await a.locator(Z, { hasText: '331.02.004' }).first().click();
 await a.locator('.bk-preis').waitFor();
 ok(/Vorlage 331\.02/.test(await a.locator('.bk-preis').innerText()), 'IFC mit Code 331.02.004 am Material: Aufbau aus dem Baukasten mit Preis – ' + (await a.locator('.bk-preis').innerText()));
+// Schichtmaterial aus dem Allplan-Katalog (Ebene k000) an einer Schicht: Option des Baukastens mit der nächsten Dicke, mit Preis
+await zu(a, 'Gebäudemodell');
+{ const [w] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('button', { name: /IFC einlesen/ }).click()]); await w.setFiles(`${I}/haus-schichten.ifc`); }
+await a.getByRole('dialog').getByText(/Das würde sich ändern/).waitFor();
+await a.getByRole('dialog').getByRole('button', { name: 'Übernehmen' }).click();
+await a.getByText('„haus-schichten.ifc“ ist ins Gebäudemodell übernommen.').waitFor();
+await a.getByRole('tab', { name: 'Aufbauten', exact: true }).click();
+await a.locator(Z, { hasText: 'Mauerwerk KS' }).first().click();
+await a.locator('.bk-preis').waitFor();
+{ const werte = await a.locator('input').evaluateAll((L) => L.map((x) => x.value));
+  ok(werte.some((w) => /^Mauerwerk KS: /.test(w)), 'Schicht „Mauerwerk KS“ 24 cm wird zur Option aus dem Baukasten: ' + werte.find((w) => /^Mauerwerk KS/.test(w)));
+  ok(/Preis [\d,]+ €\/m²/.test(await a.locator('.bk-preis').innerText()), 'mit Preis: ' + (await a.locator('.bk-preis').innerText())); }
+await a.screenshot({ path: '/tmp/pruef/schichten.png' });
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();
