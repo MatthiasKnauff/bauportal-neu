@@ -10,7 +10,8 @@ import type { Modulregister } from '../kern/modul';
 import { KENNUNG } from '../kern/modell';
 import { nrRaten } from '../module/bauantrag/formular';
 import { alsBenutzer, type Db } from './db';
-import { Dienstfehler, dienst } from './ablage';
+import { Dienstfehler, dienst, projektdateiLesen } from './ablage';
+import { pdfAus, seiteBauen } from './druck';
 import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
 
 const GRENZE = 40 * 1024 * 1024;
@@ -64,4 +65,36 @@ export function bauantragRouten(app: FastifyInstance, e: { db: Db; register: Mod
       return reply.header('content-type', 'application/pdf').header('x-content-type-options', 'nosniff').header('cache-control', 'private, no-store').send(Buffer.from(await r.arrayBuffer()));
     } catch (err) { return fehler(reply, err); }
   });
+
+  /** Antragspaket als ein PDF (wie bisher): Anschreiben mit Anlagenliste (Druckwerk), die ausgefüllten Vordrucke, die Bauvorlagen aus dem
+   *  Projektordner (PDFs) – solange der Antrag Entwurf ist, mit dem Aufdruck ENTWURF auf jeder Seite. Abgelegt wird nichts. */
+  app.post('/api/bauantrag/paket', { preHandler: e.nurAngemeldet, bodyLimit: 4 * 1024 * 1024 }, async (req, reply) => {
+    const b = (req.body ?? {}) as { antrag?: string; vordrucke?: { id: string; werte: Record<string, unknown> }[]; dateien?: string[]; entwurf?: boolean };
+    if (!b.antrag || !KENNUNG.test(b.antrag)) throw new Ablehnung('Antrag fehlt');
+    try {
+      const a = await alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query('select projekt from o_bauantrag where id = $1 and not geloescht', [b.antrag])).rows[0] as { projekt?: string } | undefined);
+      if (!a?.projekt) throw new Ablehnung('Diesen Antrag gibt es nicht');
+      const teile: Buffer[] = [await pdfAus((await seiteBauen(e.db, e.register, req.benutzer!, 'bauantrag.anschreiben', b.antrag)).html)];
+      for (const v of (b.vordrucke ?? []).slice(0, 30)) {
+        if (!KENNUNG.test(v.id)) continue;
+        const r = await alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query('select datei from o_vordruck where id = $1 and not geloescht', [v.id])).rows[0] as { datei?: string } | undefined);
+        if (!r?.datei || !SHA.test(r.datei) || !existsSync(datei(r.datei))) continue;
+        const werte = Object.fromEntries(Object.entries(v.werte ?? {}).filter(([k, w]) => k.length < 300 && (typeof w === 'string' || typeof w === 'boolean')));
+        teile.push(Buffer.from(await (await dienst('/formular/fuellen', { inhalt: readFileSync(datei(r.datei)).toString('base64'), werte }, 120000)).arrayBuffer()));
+      }
+      const fehlen: string[] = [];
+      for (const pfad of (b.dateien ?? []).slice(0, 60)) {
+        if (!/\.pdf$/i.test(pfad)) { fehlen.push(pfad); continue; }
+        try { teile.push(await projektdateiLesen(e.db, req.benutzer!, a.projekt, pfad)); } catch { fehlen.push(pfad); }
+      }
+      const aufdruck = b.entwurf ? (await pdfAus(ENTWURF)).toString('base64') : undefined;
+      const r = await dienst('/pdf/zusammen', { teile: teile.map((t) => t.toString('base64')), aufdruck }, 300000);
+      return reply.header('content-type', 'application/pdf').header('x-content-type-options', 'nosniff').header('cache-control', 'private, no-store')
+        .header('x-fehlt', encodeURIComponent(fehlen.map((f) => f.split('/').pop()).join(', '))).send(Buffer.from(await r.arrayBuffer()));
+    } catch (err) { return fehler(reply, err); }
+  });
 }
+
+/** Aufdruck „ENTWURF“: eine A4-Seite ohne Hintergrund, schräg und hell – liegt über jeder Seite des Pakets. */
+const ENTWURF = `<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:0}html,body{margin:0;height:297mm;width:210mm;background:transparent}
+div{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-35deg);font:700 120px Arial,sans-serif;color:rgba(200,30,30,.18);letter-spacing:12px}</style></head><body><div>ENTWURF</div></body></html>`;

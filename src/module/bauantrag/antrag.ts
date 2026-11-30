@@ -6,7 +6,7 @@ import type { Wert, Werte } from '../../kern/modell';
 export type SchrittId = 'verfahren' | 'beteiligte' | 'grundstueck' | 'vorhaben' | 'vordrucke' | 'bauvorlagen' | 'pruefen';
 export const SCHRITTE: { id: SchrittId; titel: string }[] = [
   { id: 'verfahren', titel: 'Verfahren' }, { id: 'beteiligte', titel: 'Beteiligte' }, { id: 'grundstueck', titel: 'Grundstück' },
-  { id: 'vorhaben', titel: 'Vorhaben & Kenndaten' }, { id: 'vordrucke', titel: 'Vordrucke' }, { id: 'bauvorlagen', titel: 'Bauvorlagen' }, { id: 'pruefen', titel: 'Prüfen' }];
+  { id: 'vorhaben', titel: 'Vorhaben & Kenndaten' }, { id: 'vordrucke', titel: 'Vordrucke' }, { id: 'bauvorlagen', titel: 'Bauvorlagen' }, { id: 'pruefen', titel: 'Prüfen & Einreichen' }];
 
 /** Wo eine Angabe steht: am Antrag, am Projekt, an der Bauherrschaft (Adressen), an der Person der Entwurfsverfasser:in, am Büro. */
 export type Ziel = 'antrag' | 'projekt' | 'bauherr' | 'entwurf' | 'buero';

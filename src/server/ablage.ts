@@ -142,6 +142,13 @@ export async function originalLesen(db: Db, e: { projekt: string; projektordner:
   if (!existsSync(datei)) throw new Dienstfehler('Das Original liegt nicht mehr im Speicher des Bauportals', 404);
   return createReadStream(datei);
 }
+/** Eine Datei aus dem Projektordner als Ganzes (z. B. für das Antragspaket) – nur, wenn man das Projekt sehen darf. */
+export async function projektdateiLesen(db: Db, wer: Benutzer, projekt: string, pfad: string): Promise<Buffer> {
+  const z = await alsBenutzer(db, wer, async (c) => (await c.query('select ordner from o_projekt where id = $1 and not geloescht', [projekt])).rows[0]);
+  if (!z) throw new Dienstfehler('Das Projekt gibt es nicht oder du darfst es nicht sehen', 404);
+  if (!z.ordner) throw new Dienstfehler('Diesem Projekt ist noch kein Ordner auf dem Dateiserver zugeordnet', 409);
+  return Buffer.from(await (await dienst('/datei', { zugang: await zugang(db), pfad: sauber(z.ordner as string, pfad) }, 120000)).arrayBuffer());
+}
 /** Vorschaubild aus der Datenbank senden (Foto, Dokument) – wer es sehen darf, hat der Aufrufer geprüft. */
 export async function vorschauSenden(db: Db, reply: FastifyReply, id: string, darf: boolean): Promise<FastifyReply> {
   const bild = darf ? (await db.query('select bild from kern_vorschau where id = $1', [id])).rows[0]?.bild as Buffer | undefined : undefined;

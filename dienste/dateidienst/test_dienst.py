@@ -165,6 +165,8 @@ def main() -> None:
         g = PdfReader(io.BytesIO(r.content)).get_fields()
         assert g["Text1"].get("/V") == "Familie Muster" and g["KK1"].get("/V") == "/Yes", g
         assert c.post("/formular/felder", json={"inhalt": base64.b64encode(b"kein pdf").decode()}, headers=k).status_code == 415
+        r = c.post("/pdf/zusammen", json={"teile": [vd, vd], "aufdruck": vd}, headers=k)
+        assert r.status_code == 200 and len(PdfReader(io.BytesIO(r.content)).pages) == 2, r.text
         print("Dateidienst: alle Prüfungen bestanden")
 
 

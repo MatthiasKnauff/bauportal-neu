@@ -89,6 +89,20 @@ export const vordruckAngabe: ObjektModell = {
   ],
 };
 
+/** Einreichung eines Antrags (wie bisher, besprochen am 13.11.2026): Weg, Datum, Aktenzeichen, Notiz – jede steht im Verlauf des Antrags. */
+export const WEGE = [{ wert: 'papier', titel: 'auf Papier (Post oder persönlich)' }, { wert: 'bauportal', titel: 'über das Bauportal des Landes' }, { wert: 'email', titel: 'per E-Mail' }];
+export const einreichung: ObjektModell = {
+  name: 'einreichung', titel: 'Einreichung', titelMehrzahl: 'Einreichungen', anzeigeFeld: 'datum', sortierFeld: 'datum', projektFeld: 'projekt', versionsBereich: 'bauantrag', rechte,
+  felder: [
+    ...basis,
+    { name: 'weg', titel: 'Eingereicht', art: 'auswahl', optionen: WEGE, gruppe: 'Einreichung' },
+    { name: 'datum', titel: 'am', art: 'datum', pflicht: true, kartenBreite: 3, gruppe: 'Einreichung' },
+    { name: 'aktenzeichen', titel: 'Aktenzeichen (falls schon bekannt)', art: 'text', kartenBreite: 3, gruppe: 'Einreichung' },
+    { name: 'notiz', titel: 'Notiz', art: 'text', gruppe: 'Einreichung' },
+    { name: 'von', titel: 'Von', art: 'verweis', ziel: 'benutzer', verborgen: true },
+  ],
+};
+
 export const bauantragModul: Beipackzettel = {
   id: 'bauantrag',
   zeichen: 'bauantrag',
@@ -98,7 +112,7 @@ export const bauantragModul: Beipackzettel = {
   beschreibung: 'Bauantrag Schritt für Schritt aus dem, was das Bauportal schon weiß – mit Bauvorlagen und was noch fehlt.',
   braucht: ['projekte', 'adressen', 'verwaltung'],
   handy: 'ansicht',
-  objekte: [bauantrag, bauvorlage, vordruck, vordruckAngabe],
+  objekte: [bauantrag, bauvorlage, vordruck, vordruckAngabe, einreichung],
   versionen: [{ bereich: 'bauantrag', titel: 'Bauantrag', wege: ['kopie', 'leer', 'projekt'] }],
   // Bauvorlageberechtigung (wie bisher Mein Konto bzw. das Büro) und Netto-Raumfläche am Projekt
   ergaenzt: [
@@ -110,6 +124,19 @@ export const bauantragModul: Beipackzettel = {
     { objekt: 'buero', felder: [{ name: 'bauvorlage_von', titel: 'Bauvorlageberechtigte:r des Büros', art: 'verweis', ziel: 'benutzer', gruppe: 'Bauantrag' }] },
     { objekt: 'projekt', felder: [{ name: 'nrf', titel: 'Netto-Raumfläche NRF in m²', art: 'zahl', kartenBreite: 2, gruppe: 'Bauantrag' }] },
   ],
+  ausdrucke: [{
+    // Anschreiben mit Anlagenliste – erste Seiten des Antragspakets (Stufe 3)
+    id: 'bauantrag.anschreiben', titel: 'Anschreiben', objekt: 'bauantrag', rolle: 'baugenehmigung',
+    dateiname: 'Bauantrag {projekt} {heute}', fuss: '{buero} · {projekt}',
+    bloecke: [
+      { id: 'kopf', art: 'briefkopf' },
+      { id: 'an', art: 'berechnet', quelle: 'bauantrag.empfaenger', titel: '' },
+      { id: 'brief', art: 'berechnet', quelle: 'bauantrag.brief', titel: '' },
+      { id: 'anlagen', art: 'berechnet', quelle: 'bauantrag.anlagen', titel: 'Anlagen' },
+      { id: 'gruss', art: 'absatz', text: 'Mit freundlichen Grüßen' },
+      { id: 'ab', art: 'absatz', text: '{buero}' },
+    ],
+  }],
   ansichten: [
     { id: 'verfahren', titel: 'Verfahren', abschnitt: 'Antrag', zeichen: 'bauantrag', objekt: 'bauantrag', brauchtProjekt: true,
       hilfe: 'Mehrere Anträge eines Projekts sind Versionen (links oben): Hauptantrag, Änderung, Ergänzung. Oben führt die Abfolge durch die Schritte; rot mit Zahl heißt: dort fehlen noch Pflichtangaben.' },
@@ -123,8 +150,8 @@ export const bauantragModul: Beipackzettel = {
       hilfe: 'Die amtlichen Vordrucke des Landes, ausgefüllt aus dem Antrag. Vorgeschlagen ist, was zum Verfahren passt (NRW: Anlage I/1, I/2 oder I/3). Was kein Antragsfeld ist, steht darunter als „Angabe“ – einmal eingetragen, gilt sie in jedem Vordruck mit derselben Beschriftung, auch im nächsten Antrag. Neue Vordrucke lädt das Büro hier hoch.' },
     { id: 'bauvorlagen', titel: 'Bauvorlagen', abschnitt: 'Antrag', zeichen: 'dateien', objekt: 'bauantrag', brauchtProjekt: true,
       hilfe: 'Welche Unterlagen das Verfahren verlangt. Dateien im Projektordner werden am Namen erkannt. Je Vorlage: liegt vor · fehlt · wird nachgereicht · entfällt. Bei „wird nachgereicht“: wer liefert und bis wann – als Datum oder so viele Tage vor einer Leistung des Bauzeitenplans (die Frist wandert mit). Fristen stehen in „Alles offen“.' },
-    { id: 'pruefen', titel: 'Prüfen', abschnitt: 'Antrag', zeichen: 'pruefung', objekt: 'bauantrag', brauchtProjekt: true,
-      hilfe: 'Was vor dem Einreichen noch fehlt – mit Sprung an die Stelle.' },
+    { id: 'pruefen', titel: 'Prüfen & Einreichen', abschnitt: 'Antrag', zeichen: 'pruefung', objekt: 'bauantrag', brauchtProjekt: true,
+      hilfe: 'Was vor dem Einreichen noch fehlt – mit Sprung an die Stelle. Darunter das Antragspaket als ein PDF (Anschreiben mit Anlagenliste, Vordrucke, Bauvorlagen; als Entwurf mit Aufdruck ENTWURF) und das Einreichen mit Weg, Datum und Aktenzeichen – jede Einreichung steht im Verlauf.' },
     { id: 'alle_vordrucke', titel: 'Alle Vordrucke', abschnitt: 'Vorlagen', zeichen: 'kataloge', objekt: 'vordruck', baum: ['land'],
       hilfe: 'Die amtlichen Vordrucke des Büros je Bundesland. Hochladen in „Vordrucke“ eines Antrags; hier Anlage-Nummer, Titel und Fassung pflegen oder einen Vordruck ausmustern.' },
   ],

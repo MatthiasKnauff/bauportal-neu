@@ -61,6 +61,21 @@ const pt = await a.locator('.ba-pruefen').innerText();
 ok(/Bauvorlagen · \d+ fehlt/.test(pt) && !/Standsicherheitsnachweis/.test(pt) && /Gebäudeklasse/.test(pt), 'Prüfen: fehlende Angaben je Schritt, Nachgereichtes fehlt nicht');
 await a.locator('.ba-pruefen').getByRole('button', { name: 'Zu „Grundstück“' }).click(); await a.waitForTimeout(400);
 ok(await a.locator('.ba-schritt .feld', { hasText: 'Gemarkung' }).count() === 1, 'Sprung zum Schritt');
+// 6b. Paket als PDF (Entwurf: mit Aufdruck) und Einreichen
+await abf.getByRole('button', { name: /Prüfen/ }).click(); await a.waitForTimeout(400);
+const pk = a.locator('.ba-paket');
+ok(/Anschreiben mit Anlagenliste/.test(await pk.innerText()) && /Anlage I\/2/.test(await pk.innerText()), 'Paket: Anschreiben und gewählter Vordruck');
+const [pantw] = await Promise.all([a.waitForResponse((r) => r.url().endsWith('/api/bauantrag/paket')), a.waitForEvent('popup'), pk.getByRole('button', { name: 'Paket als PDF' }).click()]);
+const pbody = await pantw.body();
+ok(pantw.ok() && pbody.subarray(0, 4).toString() === '%PDF', `Paket als PDF (${Math.round(pbody.length / 1024)} KB)`);
+for (const p of a.context().pages()) if (p !== a) await p.close();
+const fs = await import('node:fs'); fs.writeFileSync('/tmp/ba_paket.pdf', pbody);
+const er = a.locator('.ba-einreichen');
+await er.locator('.feld', { hasText: 'Aktenzeichen' }).locator('input').fill('63-0815/26');
+await er.getByRole('button', { name: 'Als eingereicht vermerken' }).click(); await a.waitForTimeout(600);
+const ant = ((await S()).bauantrag ?? []).find((x) => !x.geloescht);
+ok(ant.werte.stand === 'eingereicht' && ant.werte.aktenzeichen === '63-0815/26' && ant.werte.eingereicht_am, 'Einreichen: Stand eingereicht, Datum und Aktenzeichen am Antrag');
+ok(/Az\. 63-0815\/26/.test(await er.locator('.ba-verlauf').innerText()), 'Einreichung im Verlauf');
 // 7. Alles offen: Nachreichen mit Frist
 await a.getByTitle('Zur Startseite').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Post & Vorgänge$/ }) }).click(); await a.waitForTimeout(700);
 const n = a.locator('.ao-zeile', { hasText: 'Standsicherheitsnachweis' });

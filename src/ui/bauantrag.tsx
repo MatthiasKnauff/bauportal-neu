@@ -5,12 +5,12 @@ import { For, Show, createMemo, createResource, createSignal, useContext, type J
 import type { Zeile } from '../kern/befehl';
 import { gilt, type Feld, type Wert } from '../kern/modell';
 import { ANTRAG_FELDER, BAUVORLAGEN, SCHRITTE, ZIEL_OBJEKT, bvStand, erkennen, fehlt, giltFeld, nachFrist, vorschlaege, type AntragFeld, type Datei, type SchrittId, type Ziel } from '../module/bauantrag/antrag';
-import { BV_STAENDE } from '../module/bauantrag/beipackzettel';
+import { BV_STAENDE, WEGE } from '../module/bauantrag/beipackzettel';
 import { anlageFuer, ausfuellen, type Antragswerte, type Formularfeld } from '../module/bauantrag/formular';
 import { dateiWaehlen } from './baukasten/dateiwahl';
 import { base64 } from './baukasten/bilder';
 import { BUERO_ID, KONTO_FELDER } from '../module/verwaltung/beipackzettel';
-import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung, ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { projektId } from './projekt';
@@ -224,19 +224,26 @@ function antragswerte(d: ReturnType<typeof antragDaten>, bv: string[]): Antragsw
 }
 const felderVon = (v: Zeile): Formularfeld[] => { try { return JSON.parse(String(v.werte.felder ?? '[]')) as Formularfeld[]; } catch { return []; } };
 
-function Vordrucke(p: Mitte): JSX.Element {
-  const d = antragDaten(p), bv = createMemo(bauvorlagenStand(p));
+/** Vordrucke eines Antrags: die des Landes, der Vorschlag zum Verfahren, die gewählten, die Angaben und die Werte je Vordruck. */
+function vordruckWahl(p: Mitte, d: ReturnType<typeof antragDaten>) {
+  const bv = createMemo(bauvorlagenStand(p));
   const land = () => txt(d.wirksam('antrag', 'bundesland'));
   const desLandes = createMemo(() => lebende('vordruck').filter((v) => v.werte.land === land() && v.werte.entfallen !== true)
     .sort((a, b) => txt(a.werte.nr).localeCompare(txt(b.werte.nr), 'de', { numeric: true }) || txt(b.werte.fassung).localeCompare(txt(a.werte.fassung))));
   const vorschlag = () => { const nr = anlageFuer(txt(d.wirksam('antrag', 'verfahren')), txt(d.wirksam('projekt', 'sonderbau')), txt(d.wirksam('antrag', 'verfahrensart'))); return desLandes().find((v) => v.werte.nr === nr); };
   const gewaehlt = () => { const g = txt(d.a()?.werte.vordrucke); return g ? g.split(',').filter(Boolean) : vorschlag() ? [vorschlag()!.id] : []; };
+  const angaben = createMemo(() => Object.fromEntries(lebende('vordruck_angabe').filter((x) => x.werte.projekt === projektId()).map((x) => [txt(x.werte.schluessel), txt(x.werte.wert)])));
+  const W = createMemo(() => antragswerte(d, bv().filter((b) => b.stand === 'da').map((b) => b.schluessel)));
+  const werteVon = (v: Zeile) => ausfuellen(felderVon(v), W(), angaben(), v.id);
+  return { bv, land, desLandes, vorschlag, gewaehlt, angaben, W, werteVon };
+}
+
+function Vordrucke(p: Mitte): JSX.Element {
+  const d = antragDaten(p), { land, desLandes, vorschlag, gewaehlt, W, angaben } = vordruckWahl(p, d);
   const umschalten = (id: string) => {
     const neu = gewaehlt().includes(id) ? gewaehlt().filter((x) => x !== id) : [...gewaehlt(), id];
     d.schreiben('antrag', modell('bauantrag').felder.find((f) => f.name === 'vordrucke')!, neu.join(','));
   };
-  const angaben = createMemo(() => Object.fromEntries(lebende('vordruck_angabe').filter((x) => x.werte.projekt === projektId()).map((x) => [txt(x.werte.schluessel), txt(x.werte.wert)])));
-  const W = createMemo(() => antragswerte(d, bv().filter((b) => b.stand === 'da').map((b) => b.schluessel)));
   const angabeSetzen = (schluessel: string, wert: string) => {
     const z = lebende('vordruck_angabe').find((x) => x.werte.projekt === projektId() && x.werte.schluessel === schluessel);
     if (z) ausfuehren({ objekt: 'vordruck_angabe', art: 'aendern', objektId: z.id, werte: { wert } }, 'Angabe im Vordruck');
@@ -293,6 +300,77 @@ function Vordrucke(p: Mitte): JSX.Element {
 }
 
 /** Prüfen: was vor dem Einreichen noch fehlt – je Schritt, mit Sprung dorthin. */
+const PDF_OEFFNEN = async (pfad: string, body: unknown, fehlerText: string) => {
+  const fenster = window.open('', '_blank');
+  try {
+    const r = await fetch(pfad, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { fehler?: string }).fehler ?? fehlerText);
+    const fehlt = decodeURIComponent(r.headers.get('x-fehlt') ?? '');
+    if (fehlt) hinweis(`Nicht im Paket (kein PDF oder nicht lesbar): ${fehlt}`);
+    const url = URL.createObjectURL(await r.blob());
+    if (fenster) fenster.location.href = url; else window.open(url, '_blank');
+  } catch (e) { fenster?.close(); hinweis((e as Error).message, { art: 'fehler' }); }
+};
+
+/** Antragspaket (wie bisher): was hinein soll – Anschreiben, Vordrucke, Bauvorlagen-Dateien –, als Entwurf mit Aufdruck. */
+function Paket(p: Mitte): JSX.Element {
+  const d = antragDaten(p), v = vordruckWahl(p, d);
+  const [aus, setAus] = createSignal<string[]>([]);   // abgewählt (je Sitzung)
+  const an = (k: string) => !aus().includes(k), schalten = (k: string) => setAus(an(k) ? [...aus(), k] : aus().filter((x) => x !== k));
+  const vordrucke = () => v.desLandes().filter((x) => v.gewaehlt().includes(x.id));
+  const dateien = () => v.bv().filter((b) => b.stand === 'da').flatMap((b) => b.dateien.filter((x) => /\.pdf$/i.test(x.pfad)).map((x) => ({ b, pfad: x.pfad })));
+  const entwurf = () => txt(d.wirksam('antrag', 'stand')) === 'entwurf';
+  const erstellen = () => void PDF_OEFFNEN('/api/bauantrag/paket', {
+    antrag: d.a()?.id, entwurf: entwurf(),
+    vordrucke: vordrucke().filter((x) => an(`v:${x.id}`)).map((x) => ({ id: x.id, werte: v.werteVon(x).werte })),
+    dateien: dateien().filter((x) => an(`d:${x.pfad}`)).map((x) => x.pfad),
+  }, 'Das Paket ließ sich nicht erstellen');
+  const zeile = (k: string, titel: string, unter?: string, fest?: boolean) => (
+    <label class="ba-paket-zeile"><input type="checkbox" checked={fest || an(k)} disabled={fest} onChange={() => schalten(k)} /> <span>{titel}{unter ? <small class="still-text"> · {unter}</small> : null}</span></label>);
+  return (
+    <section class="ba-paket"><h3>Antragspaket</h3>
+      <Show when={d.a()} fallback={<p class="still-text">Erst Angaben eintragen – dann entsteht der Antrag.</p>}>
+        {zeile('anschreiben', 'Anschreiben mit Anlagenliste', 'aus dem Druckwerk (Layout anpassbar)', true)}
+        <For each={vordrucke()}>{(x) => zeile(`v:${x.id}`, `${x.werte.nr ? `Anlage ${txt(x.werte.nr)} – ` : ''}${txt(x.werte.titel)}`, 'ausgefüllt')}</For>
+        <For each={dateien()}>{(x) => zeile(`d:${x.pfad}`, x.pfad.split('/').pop()!, x.b.titel)}</For>
+        <div class="ba-paket-fuss">
+          <button type="button" class="knopf haupt" onClick={erstellen}>Paket als PDF</button>
+          <Show when={entwurf()}><small class="still-text">Stand „Entwurf“: jede Seite trägt den Aufdruck ENTWURF.</small></Show>
+        </div>
+      </Show>
+    </section>
+  );
+}
+
+/** Einreichen (wie bisher): Weg, Datum, Aktenzeichen, Notiz – stellt den Antrag auf „eingereicht“; jede Einreichung steht im Verlauf. */
+function Einreichen(p: Mitte): JSX.Element {
+  const d = antragDaten(p);
+  const liste = () => lebende('einreichung').filter((x) => x.werte.version === p.fest().version).sort((a, b) => txt(b.werte.datum).localeCompare(txt(a.werte.datum)));
+  const m = modell('einreichung'), f = (n: string) => m.felder.find((x) => x.name === n)!;
+  const [w, setW] = createSignal<Record<string, Wert>>({ weg: 'papier', datum: new Date().toLocaleDateString('sv'), aktenzeichen: '', notiz: '' });
+  const einreichen = () => {
+    const a = d.a(); if (!a) return;
+    ausfuehrenMehrere([
+      { objekt: 'einreichung', art: 'anlegen', objektId: neueKennung(), werte: { projekt: p.fest().projekt ?? null, version: p.fest().version ?? null, ...w(), von: ich().id } },
+      { objekt: 'bauantrag', art: 'aendern', objektId: a.id, werte: { stand: 'eingereicht', eingereicht_am: w().datum ?? null, ...(txt(w().aktenzeichen) ? { aktenzeichen: txt(w().aktenzeichen) } : {}) } },
+    ], 'Antrag einreichen');
+    setW({ ...w(), notiz: '' });
+  };
+  return (
+    <section class="ba-einreichen"><h3>Einreichen</h3>
+      <Show when={d.a() && darf('einreichung', 'schreiben')}>
+        <div class="ba-nach">
+          <For each={['weg', 'datum', 'aktenzeichen', 'notiz']}>{(n) => <FeldEingabe feld={{ ...f(n), kartenBreite: undefined }} wert={w()[n] ?? null} sofort onWert={(x) => setW({ ...w(), [n]: x })} />}</For>
+        </div>
+        <div><button type="button" class="knopf haupt" disabled={!w().datum} onClick={einreichen}>Als eingereicht vermerken</button></div>
+      </Show>
+      <Show when={liste().length}>
+        <ul class="ba-verlauf"><For each={liste()}>{(x) => <li><b>{kurz(txt(x.werte.datum))}</b> {WEGE.find((g) => g.wert === x.werte.weg)?.titel ?? ''}{x.werte.aktenzeichen ? ` · Az. ${txt(x.werte.aktenzeichen)}` : ''}{x.werte.notiz ? ` · ${txt(x.werte.notiz)}` : ''}{x.werte.von ? <small class="still-text"> · {txt(sicht.benutzer?.[txt(x.werte.von)]?.werte.name)}</small> : null}</li>}</For></ul>
+      </Show>
+    </section>
+  );
+}
+
 function Pruefen(p: Mitte): JSX.Element {
   const app = useContext(AppUmgebung);
   const offen = createMemo(offenVon(p));
@@ -312,6 +390,8 @@ function Pruefen(p: Mitte): JSX.Element {
             <button type="button" class="knopf klein" onClick={() => app?.onReiter('bauvorlagen')}>Zu „Bauvorlagen“</button></section>
         </Show>
       </Show>
+      <Paket {...p} />
+      <Einreichen {...p} />
     </div>
   );
 }

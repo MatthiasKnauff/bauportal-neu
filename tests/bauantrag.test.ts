@@ -34,3 +34,16 @@ test('Bauantrag: was fehlt', () => {
   assert.equal(f.feld.length, ANTRAG_FELDER.filter((a) => a.pflicht && !a.nurBuero).length - 1);
   assert.deepEqual(f.bauvorlagen, ['statik']);   // nachgereicht fehlt nicht, Brandschutz ist keine Pflicht
 });
+
+test('Bauantrag: Anschreiben – Betreff nach Art des Antrags, Anlagen mit Stand', async () => {
+  const { brief, empfaenger } = await import('../src/module/bauantrag/anschreiben');
+  const p = { name: 'Haus M', strasse: 'Musterweg 1', plz: '45127', ort: 'Essen', gemarkung: 'Altenessen', flur: '3', flurstueck: '117' };
+  const b = brief({ antrag: { verfahren: 'baugenehmigung', bezug: 'neu' }, projekt: p, bauherr: { name: 'Familie Muster' },
+    bauvorlagen: [{ schluessel: 'lageplan', stand: 'da' }, { schluessel: 'statik', stand: 'nachgereicht' }, { schluessel: 'brandschutz', stand: 'entfaellt' }] });
+  assert.equal(b.betreff, 'Antrag auf Baugenehmigung');
+  assert.match(b.zeilen.join('\n'), /Grundstück: Musterweg 1, 45127 Essen · Gemarkung Altenessen, Flur 3, Flurstück 117/);
+  assert.deepEqual(b.anlagen.map((x) => [x.nr, x.titel, x.stand]), [[1, 'Antragsformular', 'liegt bei'], [2, 'Amtlicher Lageplan', 'liegt bei'], [3, 'Standsicherheitsnachweis', 'wird nachgereicht']]);
+  const e = brief({ antrag: { bezug: 'ergaenzung' }, projekt: p, ursprung: { eingereicht_am: '2026-10-01', aktenzeichen: '63-123/26' }, bauvorlagen: [{ schluessel: 'statik', stand: 'nachgereicht' }] });
+  assert.equal(e.betreff, 'Ergänzung zum Bauantrag vom 01.10.2026, Az. 63-123/26');
+  assert.deepEqual(empfaenger({ name: 'Stadt Essen – Bauaufsicht', strasse: 'Lindenallee 10', plz: '45127', ort: 'Essen' }), ['Stadt Essen – Bauaufsicht', 'Lindenallee 10', '45127 Essen']);
+});

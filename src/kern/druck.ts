@@ -58,7 +58,7 @@ export interface Vorlage { id: string; titel: string; bloecke: Druckblock[]; fus
 export interface Rand { oben: number; links: number; rechts: number; unten: number }
 
 /** Eine berechnete Tabelle: Spalten und Zeilen als fertiger Text (summe fett mit Linie, hinweis kursiv, titel als Zwischenzeile). */
-export interface DruckTabelle { titel?: string; spalten: { titel: string; rechts?: boolean }[]; zeilen: { zellen: string[]; art?: 'summe' | 'hinweis' | 'titel' }[] }
+export interface DruckTabelle { titel?: string; fliesstext?: boolean /* Zeilen als Absätze, ohne Linien (z. B. ein Brief) */; spalten: { titel: string; rechts?: boolean }[]; zeilen: { zellen: string[]; art?: 'summe' | 'hinweis' | 'titel' }[] }
 /** Einträge eines Objekts, deren Feld (oder „id“) den Wert hat. */
 export type Hole = (objekt: string, feld: string, wert: string) => { id: string; werte: Werte }[];
 /** Druckquelle eines Moduls: was sie braucht (Objekt, Feld, und welches Feld des gedruckten Eintrags den Wert liefert – „id“ für ihn
@@ -435,6 +435,7 @@ export const CSS = (schrift: number) => `
   .berechnet th { text-align: left; font-weight: 600; border-bottom: .4mm solid #111; padding: .8mm 1.2mm; }
   .berechnet td { border-bottom: .2mm solid #ccc; padding: .8mm 1.2mm; vertical-align: top; }
   .berechnet .rechts { text-align: right; white-space: nowrap; }
+  .berechnet table.fliess td { border: 0; padding: .7mm 0; }
   .berechnet tr.summe td { font-weight: 700; border-bottom: .4mm solid #111; }
   .berechnet tr.hinweis td { font-style: italic; color: #444; }
   .berechnet tr.titel td { font-weight: 700; padding-top: 2mm; }
@@ -529,7 +530,7 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
     if (b.art === 'berechnet') {
       const T = d.berechnet?.(b.id) ?? [];
       if (!T.length && !bearbeiten) return '';
-      return huelle(b.id, `berechnet${T.length ? '' : ' leer'}`, `<h2>${sicher(e[`${b.id}.titel`] || b.titel)}</h2>${T.map((t) => `${t.titel ? `<h3>${sicher(t.titel)}</h3>` : ''}<table>${t.spalten.some((x) => x.titel) ? `<thead><tr>${t.spalten.map((x) => `<th class="${x.rechts ? 'rechts' : ''}">${sicher(x.titel)}</th>`).join('')}</tr></thead>` : ''}<tbody>${
+      return huelle(b.id, `berechnet${T.length ? '' : ' leer'}`, `<h2>${sicher(e[`${b.id}.titel`] || b.titel)}</h2>${T.map((t) => `${t.titel ? `<h3>${sicher(t.titel)}</h3>` : ''}<table${t.fliesstext ? ' class="fliess"' : ''}>${t.spalten.some((x) => x.titel) ? `<thead><tr>${t.spalten.map((x) => `<th class="${x.rechts ? 'rechts' : ''}">${sicher(x.titel)}</th>`).join('')}</tr></thead>` : ''}<tbody>${
         t.zeilen.map((z) => `<tr class="${z.art ?? ''}">${z.zellen.map((c, i) => `<td class="${t.spalten[i]?.rechts ? 'rechts' : ''}">${sicher(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('') || '<p>–</p>'}`);
     }
     if (b.art === 'bilder') {

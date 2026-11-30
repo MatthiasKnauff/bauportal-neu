@@ -656,3 +656,35 @@ def formular_fuellen(a: Formular, x_schluessel: str | None = Header(default=None
     except Exception as e:  # noqa: BLE001
         raise Fehler(f"Der Vordruck lässt sich nicht ausfüllen ({type(e).__name__})", 422) from e
     return Response(aus.getvalue(), media_type="application/pdf")
+
+
+class Paket(BaseModel):
+    teile: list[str]                  # PDFs als Base64, in dieser Reihenfolge
+    aufdruck: str | None = None       # eine Seite (PDF als Base64), die auf jede Seite gelegt wird – z. B. ENTWURF
+
+
+@app.post("/pdf/zusammen")
+def pdf_zusammen(a: Paket, x_schluessel: str | None = Header(default=None)):
+    """Mehrere PDFs zu einem (Antragspaket), auf Wunsch mit einem Aufdruck auf jeder Seite – gespeichert wird nichts."""
+    _pruefe(x_schluessel)
+    from pypdf import PdfReader, PdfWriter, Transformation
+    teile = [_formular_pdf(t) for t in a.teile]
+    if not teile:
+        raise Fehler("Nichts zum Zusammenfügen")
+    try:
+        w = PdfWriter()
+        for t in teile:
+            w.append(PdfReader(io.BytesIO(t)))
+        if a.aufdruck:
+            oben = PdfReader(io.BytesIO(_formular_pdf(a.aufdruck))).pages[0]
+            ob, oh = float(oben.mediabox.width), float(oben.mediabox.height)
+            for s in w.pages:
+                sb, sh = float(s.mediabox.width), float(s.mediabox.height)
+                f = min(sb / ob, sh / oh)
+                s.merge_transformed_page(oben, Transformation().scale(f, f).translate(float(s.mediabox.left) + (sb - ob * f) / 2, float(s.mediabox.bottom) + (sh - oh * f) / 2))
+        aus = io.BytesIO(); w.write(aus)
+    except Fehler:
+        raise
+    except Exception as e:  # noqa: BLE001 – kaputtes oder verschlüsseltes PDF
+        raise Fehler(f"Die PDFs lassen sich nicht zusammenfügen ({type(e).__name__})", 422) from e
+    return Response(aus.getvalue(), media_type="application/pdf")
