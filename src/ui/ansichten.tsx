@@ -1,6 +1,7 @@
 // Ansichten der Module. Die Ansicht eines Objekts kommt von selbst (ObjektAnsicht: Baum, Tabelle, Detailkarte im Rahmen).
 // Hier steht nur, was ein Modul darüber hinaus zeigt – und was es an den Bausteinen über die Stellschrauben einstellt.
 import { BaukastenWahl, preisText } from './baukastenwahl';
+import { EigenePreise } from './eigenepreise';
 import { aufbauPreis, teileLesen } from '../module/gebaeudemodell/baukasten';
 import { positionenZu } from './positionen';
 import { MeineUnterschrift } from './baukasten/unterschrift';
@@ -498,6 +499,9 @@ const EIGENE: Record<string, () => JSX.Element> = { 'verwaltung.konto': MeinKont
 // Was die Module an den Bausteinen einstellen – nur über die vorgesehenen Stellschrauben (baukasten/anpassung.ts).
 // Mehrere wählen: ein Feld für alle setzen und die Auswahl als Excel – dazu kommt vom Baustein der Papierkorb
 const ANPASSUNG: Record<string, Anpassung> = {
+  // Baudaten: eigene Preise unter jeder Position (Positionsdatenbank und eigene)
+  position: { kartenZusatz: (z) => <EigenePreise zeile={z} katalog /> },
+  eigene_position: { kartenZusatz: (z) => <EigenePreise zeile={z} /> },
   projekt: {
     kachel: (z) => <ProjektKachel projekt={z} />,   // Projekte als Karten (wie im bisherigen Bauportal)
     kartenZusatz: (z) => <><OrdnerWahl projekt={z} /><Beteiligte projekt={z} /><Mitglieder projekt={z} /></>,
@@ -763,7 +767,7 @@ export function AnsichtZeigen(p: { modul: Beipackzettel; ansicht: Ansicht }) {
   const eigene = EIGENE[`${p.modul.id}.${p.ansicht.id}`];
   if (eigene) return eigene();
   if (p.ansicht.brauchtProjekt) return <ProjektAnsicht modul={p.modul} ansicht={p.ansicht} />;
-  if (p.ansicht.nachschlag) return <Nachschlagen schluessel={`${p.modul.id}.${p.ansicht.id}`} nachschlag={p.modul.nachschlagen!.find((n) => n.name === p.ansicht.nachschlag)!} />;
+  if (p.ansicht.nachschlag) return <Nachschlagen schluessel={`${p.modul.id}.${p.ansicht.id}`} nachschlag={p.modul.nachschlagen!.find((n) => n.name === p.ansicht.nachschlag)!} zusatz={kartenZusatz(p.ansicht.nachschlag)} />;
   return <ObjektAnsicht schluessel={`${p.modul.id}.${p.ansicht.id}`} modell={modell(p.ansicht.objekt!)} baum={p.ansicht.baum} linksFilter={p.ansicht.linksFilter} suchArten={p.ansicht.suchArten} anpassung={anpassung(p.ansicht.objekt!, `${p.modul.id}.${p.ansicht.id}`)} fest={p.ansicht.filter ? () => p.ansicht.filter! : undefined} />;
 }
 

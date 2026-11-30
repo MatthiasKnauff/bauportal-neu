@@ -2015,6 +2015,24 @@ test('Bauteil-Baukasten: Vorlage → Aufbau, Preis aus den Positionen, LV-Positi
   assert.equal(Math.round(pr.mittel * 100) / 100, 87.2);
 });
 
+test('Eigene Preise: Auftrag und Median der Angebote aus den Vergaben, von Hand notierte, 5 Jahre, Ausreißer', async () => {
+  const e = await import('../src/module/kataloge/erfahrung');
+  const z = (id: string, w: Record<string, unknown>) => ({ id, werte: w as Werte });
+  const positionen = [z('p1', { lv: 'L', projekt: 'P', katalog: '012.02', menge: 100 }), z('p2', { lv: 'L', projekt: 'P', katalog: '', menge: 5 }), z('p3', { lv: 'M', projekt: 'P', katalog: '012.02', menge: 10 })];
+  const angebote = [z('a1', { lv: 'L', bieter: 'K1', beauftragt: true, nachlass: 10, auftragsdatum: '2026-05-01' }), z('a2', { lv: 'L', bieter: 'K2' }), z('a3', { lv: 'L', bieter: 'K3', ausgeschlossen: true }),
+    z('b1', { lv: 'M', bieter: 'K1' })];   // LV M ist nicht vergeben
+  const preise = [z('x1', { angebot: 'a1', position: 'p1', ep: 60 }), z('x2', { angebot: 'a2', position: 'p1', ep: 70 }), z('x3', { angebot: 'a3', position: 'p1', ep: 10 }), z('x4', { angebot: 'b1', position: 'p3', ep: 50 })];
+  const hand = [z('h1', { code: '012.02', ep: 58, datum: '2025-03-01' }), z('h2', { code: '012.02', ep: 40, datum: '2019-01-01' })];
+  const m = e.erfahrungspreise({ positionen, angebote, preise, lvs: { L: z('L', { nummer: '03', name: 'Rohbau' }) }, hand }, '2026-11-30', () => 60);
+  assert.deepEqual(m.get('012.02')!.map((x) => [x.art, x.ep, x.datum]), [['auftrag', 54, '2026-05-01'], ['median', 62, '2026-05-01'], ['hand', 58, '2025-03-01']],
+    'Auftrag mit 10 % Nachlass, Median von 54 und 70 (ausgeschlossenes Angebot zählt nicht), nicht vergebenes LV nicht, älter als 5 Jahre nicht');
+  assert.equal(m.get('012.02')![0]!.notiz, 'Auftrag · LV 03 Rohbau');
+  assert.equal(e.eigenerMedian(m.get('012.02')!), 56);
+  const r = e.erfahrungspreise({ positionen, angebote, preise, lvs: {}, hand: [] }, '2026-11-30', () => 15);
+  assert.equal(r.has('012.02'), false, 'mehr als 3-fach über dem Katalogpreis: Ausreißer');
+  assert.equal(e.erfahrungspreise({ positionen, angebote, preise, lvs: {}, hand }, '2026-11-30', () => null, '999').size, 0, 'nur eine Nr.');
+});
+
 test('Bietertextergänzung: im Langtext, im Ausdruck und in GAEB (TextComplement) hin und zurück', async () => {
   const t = await import('../src/kern/textergaenzung');
   const g = await import('../src/module/ava/gaeb');

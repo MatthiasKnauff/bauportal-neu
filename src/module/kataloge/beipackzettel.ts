@@ -2,7 +2,7 @@
 // Gewerke nach VOB/C, Kostengruppen nach DIN 276, später die Positionsdatenbank.
 import type { Beipackzettel, Nachschlag } from '../../kern/modul';
 import type { ObjektModell } from '../../kern/modell';
-import { ALLE } from '../../kern/rechte';
+import { ALLE, OHNE_GAST } from '../../kern/rechte';
 
 // Kataloge: Nachschlagelisten, die über den Katalog-Kanal kommen (Verwaltung → Updates) und die das Büro ergänzen darf.
 // Was aus dem Kanal stammt, trägt eine Kennung und die Marke „aus dem Katalog“; eigene Einträge und von Hand
@@ -136,6 +136,45 @@ export const position: Nachschlag = {
   ],
 };
 
+// Eigene Positionen des Büros (wie bisher Katalog „eigen“): aus der Positionsdatenbank übernommen und angepasst, von Hand angelegt
+// oder eingelesen (GAEB, LV). Gleiche Felder wie die Positionsdatenbank – so gehen sie überall gleich ins LV.
+const preisE = (name: string, titel: string) => ({ name, titel, art: 'zahl' as const, inListe: true, breite: 72, kartenBreite: 2, gruppe: 'Preis (netto, je Einheit)' });
+export const eigenePosition: ObjektModell = {
+  name: 'eigene_position', titel: 'Eigene Position', titelMehrzahl: 'Eigene Positionen', anzeigeFeld: 'kurz', sortierFeld: 'code',
+  rechte: { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'bauleitung'], loeschen: ['bueroleitung', 'bauleitung'] },
+  felder: [
+    { name: 'bereich', titel: 'Leistungsbereich', art: 'text', vorschlagen: true, spalte: true, breite: 200, gruppe: 'Position' },
+    { name: 'code', titel: 'Nr.', art: 'text', inListe: true, breite: 150, kartenBreite: 2, gruppe: 'Position' },
+    { name: 'kurz', titel: 'Kurztext', art: 'text', pflicht: true, inListe: true, breite: 420, kartenBreite: 4, gruppe: 'Position' },
+    { name: 'einheit', titel: 'Einheit', art: 'text', vorschlagen: true, inListe: true, breite: 64, kartenBreite: 2, gruppe: 'Position' },
+    { name: 'kg', titel: 'KG', art: 'text', inListe: true, breite: 60, kartenBreite: 2, gruppe: 'Position' },
+    { name: 'gewerk', titel: 'Gewerk', art: 'text', vorschlagen: true, spalte: true, kartenBreite: 2, gruppe: 'Position' },
+    { name: 'grundtext', titel: 'Grundtext', art: 'langtext', gruppe: 'Langtext' },
+    { name: 'langtext', titel: 'Folgetext', art: 'langtext', gruppe: 'Langtext' },
+    preisE('ep_von', 'von'), preisE('ep_mittel', 'Mittel'), preisE('ep_bis', 'bis'),
+    { name: 'preisstand', titel: 'Preisstand (JJJJ-MM)', art: 'text', spalte: true, kartenBreite: 2, gruppe: 'Preis (netto, je Einheit)' },
+    { name: 'stichworte', titel: 'Stichworte', art: 'text', gruppe: 'Hinweise' },
+    { name: 'hinweis', titel: 'Hinweis für die Planung', art: 'langtext', gruppe: 'Hinweise' },
+    { name: 'herkunft', titel: 'übernommen aus', art: 'text', spalte: true, gruppe: 'Herkunft' },   // z. B. „Positionsdatenbank 012.02.004.01001“ oder „GAEB Rohbau.x83“
+  ],
+};
+
+// Eigene Preise je Position (wie bisher „Eigene Preise“): von Hand notiert. Die Preise aus Vergaben (Auftrag, Median der Angebote)
+// stehen nicht hier, sie rechnen sich aus den LVs (kataloge/erfahrung.ts) – Schlüssel ist die Nr. der Position.
+export const erfahrungspreis: ObjektModell = {
+  name: 'erfahrungspreis', titel: 'Eigener Preis', titelMehrzahl: 'Eigene Preise', anzeigeFeld: 'code', sortierFeld: 'datum',
+  rechte: { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung', 'mitarbeiter'] },
+  felder: [
+    { name: 'code', titel: 'Nr. der Position', art: 'text', pflicht: true, inListe: true, breite: 160, gruppe: 'Preis' },
+    { name: 'ep', titel: 'EP netto in €', art: 'zahl', pflicht: true, inListe: true, breite: 100, kartenBreite: 2, gruppe: 'Preis' },
+    { name: 'datum', titel: 'Datum', art: 'datum', inListe: true, breite: 110, kartenBreite: 2, gruppe: 'Preis' },
+    { name: 'menge', titel: 'Menge', art: 'zahl', kartenBreite: 2, gruppe: 'Preis' },
+    { name: 'firma', titel: 'Firma', art: 'verweis', ziel: 'kontakt', inListe: true, breite: 200, gruppe: 'Preis' },
+    { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', inListe: true, breite: 200, gruppe: 'Preis' },
+    { name: 'notiz', titel: 'Notiz', art: 'text', inListe: true, breite: 260, gruppe: 'Preis' },
+  ],
+};
+
 // Bauteil-Baukasten: Vorlagen je Kostengruppe (3. Ebene) mit Schichten zur Auswahl. Jede Option hängt mit einem Mengenfaktor an
 // Positionen der Positionsdatenbank (Menge der Position je Einheit des Bauteils) – der Preis eines Aufbaus ist Σ Faktor × Einheitspreis.
 // Im Gebäudemodell wird aus einer Vorlage ein Aufbau; „aufbau“ hält Schichten und Optionen maschinenlesbar.
@@ -181,10 +220,12 @@ export const kataloge: Beipackzettel = {
   version: '0.1.0',
   beschreibung: 'Gewerke nach VOB/C, Kostengruppen nach DIN 276, Gebäudekennwerte mit Baupreisindex und später die Positionsdatenbank – Nachschlagelisten für alle Apps, auf Knopfdruck aktualisierbar.',
   braucht: [],
-  objekte: [gewerk, kostengruppe, gebaeudekennwert, baupreisindex, vorbemerkung],
+  objekte: [gewerk, kostengruppe, gebaeudekennwert, baupreisindex, vorbemerkung, eigenePosition, erfahrungspreis],
   nachschlagen: [position, bauteilvorlage],
   ansichten: [{ id: 'gewerke', titel: 'Gewerke', abschnitt: 'Kataloge', zeichen: 'katalog', objekt: 'gewerk', baum: ['bereich'] }, { id: 'kostengruppen', titel: 'Kostengruppen', abschnitt: 'Kataloge', zeichen: 'kataloge', objekt: 'kostengruppe', baum: ['hauptgruppe'] },
     { id: 'positionen', titel: 'Positionen', abschnitt: 'Kosten', zeichen: 'liste', nachschlag: 'position', hilfe: 'Die Positionsdatenbank des Bauportals: rund 70.000 Leistungspositionen mit Kurz- und Langtext, Einheit, Kostengruppe nach DIN 276 und Preisspanne (netto, Preisstand siehe Position). Links nach Sammlung, Leistungsbereich und Gruppe, oben die Suche über Nummer und Texte. Die Positionen kommen über den Katalog-Kanal (Verwaltung → Updates) und lassen sich hier nur lesen.' },
+    { id: 'eigene', titel: 'Eigene Positionen', abschnitt: 'Kosten', zeichen: 'liste', objekt: 'eigene_position', baum: ['bereich'], hilfe: 'Positionen des Büros: aus der Positionsdatenbank übernommen („In eigene Positionen übernehmen“ in der Karte einer Position) und angepasst, von Hand angelegt oder aus GAEB-Dateien und LVs eingelesen. Im LV über die Kopierquelle „Eigene Positionen“. Rechts in der Karte die eigenen Preise: Aufträge und der Median der Angebote aus den Vergaben (letzte 5 Jahre) und von Hand notierte.' },
+    { id: 'preise', titel: 'Eigene Preise', abschnitt: 'Kosten', zeichen: 'liste', objekt: 'erfahrungspreis', hilfe: 'Von Hand notierte Preise je Position (Nr.). Die Preise aus den Vergaben rechnen sich selbst aus den beauftragten Angeboten und stehen in der Karte der Position.' },
     { id: 'bauteile', titel: 'Bauteil-Baukasten', abschnitt: 'Kosten', zeichen: 'bausteine', nachschlag: 'bauteilvorlage', hilfe: 'Bauteilvorlagen nach DIN 276 wie im bisherigen Bauportal: je Vorlage Schichten mit Optionen, jede Option mit Mengenfaktor an Positionen der Positionsdatenbank. Im Gebäudemodell wird daraus mit „Aus dem Baukasten …“ ein Aufbau – Preis, Kosten und LV-Positionen rechnen sich dann aus den Positionen. Die Vorlagen kommen über den Katalog-Kanal (Verwaltung → Updates).' },
     { id: 'kennwerte', titel: 'Gebäudekennwerte', abschnitt: 'Kosten', zeichen: 'baudaten', objekt: 'gebaeudekennwert', baum: ['hauptgruppe'], hilfe: KENNWERT_HILFE },
     { id: 'vorbemerkungen', titel: 'Vorbemerkungen', abschnitt: 'Kataloge', zeichen: 'bericht', objekt: 'vorbemerkung',

@@ -2184,3 +2184,9 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .bk-schichten { display: grid; gap: calc(6 * var(--px)); }
 .bk-schicht { display: grid; grid-template-columns: calc(170 * var(--px)) 1fr; gap: calc(8 * var(--px)); align-items: center; }
 .bk-preis { font-variant-numeric: tabular-nums; }
+/* Baudaten: eigene Preise in der Karte einer Position */
+.eigene-preise-tabelle { width: 100%; border-collapse: collapse; font-size: calc(13 * var(--px)); }
+.eigene-preise-tabelle td { padding: calc(3 * var(--px)) calc(4 * var(--px)); border-bottom: 1px solid var(--rand); }
+.eigene-preise-tabelle td.zahl { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.eigene-preise-tabelle tr.notiert { cursor: pointer; } .eigene-preise-tabelle tr.notiert:hover { background: var(--akzent-hell); }
+.eigene-preise .karte-fuss { margin-top: calc(10 * var(--px)); display: flex; gap: calc(8 * var(--px)); flex-wrap: wrap; }

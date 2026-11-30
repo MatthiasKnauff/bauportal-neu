@@ -5,7 +5,7 @@ import type { LvZeile } from './lvbaum';
 
 export type Ablage = { titel: boolean; oz: string; werte: Werte }[];
 /** Was beim Kopieren einer Zeile mitgeht. */
-export const KOPIERT = ['art', 'kurztext', 'langtext', 'menge', 'einheit', 'ep', 'kostengruppe'] as const;
+export const KOPIERT = ['art', 'kurztext', 'langtext', 'menge', 'einheit', 'ep', 'kostengruppe', 'katalog'] as const;
 
 /** Die gewählten Zeilen eines LV mit allem unter ihren Titeln, in LV-Reihenfolge. ohne Mengen/Preise: leer (die Quelle bleibt eine Vorlage). */
 export function ablageAus(zeilen: LvZeile[], werteVon: (id: string) => Werte | undefined, gewaehlt: string[], o: { mengen?: boolean; preise?: boolean } = {}): Ablage {
@@ -23,5 +23,5 @@ export function ablageAus(zeilen: LvZeile[], werteVon: (id: string) => Werte | u
 export function ablageAusKatalog(treffer: Werte[], o: { preise?: boolean } = {}): Ablage {
   return treffer.map((t, i) => ({ titel: false, oz: `k${String(i).padStart(5, '0')}`, werte: {
     art: 'normal', kurztext: String(t.kurz ?? '').slice(0, 300), langtext: [t.grundtext, t.langtext].map((x) => String(x ?? '').trim()).filter(Boolean).join('\n'),
-    menge: null, einheit: String(t.einheit ?? ''), ep: o.preise && t.ep_mittel != null && t.ep_mittel !== '' ? Number(t.ep_mittel) : null, kostengruppe: null } }));
+    menge: null, einheit: String(t.einheit ?? ''), ep: o.preise && t.ep_mittel != null && t.ep_mittel !== '' ? Number(t.ep_mittel) : null, kostengruppe: null, katalog: String(t.code ?? '') || null } }));
 }

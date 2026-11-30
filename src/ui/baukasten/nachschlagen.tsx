@@ -1,7 +1,7 @@
 // Baustein „Nachschlagen“: große Kataloge (Positionsdatenbank …) durchsuchen, ohne sie auf das Gerät zu laden.
 // Dieselben Bausteine wie jede Liste – Rahmen, Baum links, Tabelle, Detailkarte rechts –, nur kommen die Zeilen
 // seitenweise vom Server: Suche und Ast links fragen neu, beim Rollen ans Ende kommt die nächste Seite. Nur lesen.
-import { Show, createEffect, createMemo, createSignal, on } from 'solid-js';
+import { Show, createEffect, createMemo, createSignal, on, type JSX } from 'solid-js';
 import type { Zeile } from '../../kern/befehl';
 import type { ObjektModell } from '../../kern/modell';
 import type { Nachschlag } from '../../kern/modul';
@@ -17,7 +17,8 @@ const holen = async <T,>(adresse: string): Promise<T> => {
   return r.json() as Promise<T>;
 };
 
-export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag }) {
+/** Stellschraube „zusatz“: weitere Abschnitte unter der Karte eines Eintrags (z. B. die eigenen Preise einer Position). */
+export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zusatz?: (z: Zeile) => JSX.Element }) {
   const n = p.nachschlag;
   // Für Tabelle und Karte wie ein Objekt beschrieben – ohne Rechte zum Schreiben
   const m: ObjektModell = { name: n.name, titel: n.titel, titelMehrzahl: n.titelMehrzahl, anzeigeFeld: n.anzeigeFeld, felder: n.felder, rechte: { lesen: [], schreiben: [], loeschen: [] } };
@@ -78,7 +79,7 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag }) 
         <Tabelle modell={m} zeilen={zeilen()} gewaehlt={gewaehlt()} onWahl={setGewaehlt} reihenfolgeFest onEnde={weiter}
           leer={gesamt() === 0 ? (aeste().length ? 'Kein Treffer.' : `Noch keine ${n.titelMehrzahl} – sie kommen über Verwaltung → Updates.`) : 'lädt …'} />
       </>}
-      details={<Show when={zeile()}>{(z) => <Detailkarte modell={m} zeile={z()} onZu={() => setGewaehlt(null)} />}</Show>}
+      details={<Show when={zeile()}>{(z) => <Detailkarte modell={m} zeile={z()} onZu={() => setGewaehlt(null)} zusatz={p.zusatz} />}</Show>}
       detailsHinweis={`Eine ${n.titel} anklicken, um sie hier zu sehen.`} />
   );
 }

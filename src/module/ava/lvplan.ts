@@ -7,7 +7,8 @@ import { istText } from '../../kern/lvarten';
 type E = { id: string; werte: Werte };
 
 /** Eine geplante LV-Zeile. `herkunft`: Kennungen der Einträge in der Quelle, aus denen sie entsteht. */
-export interface LvZeilePlan { schluessel: string; art: 'titel' | 'hinweis' | 'normal'; kurztext: string; langtext: string; menge: number | null; einheit: string; herkunft: string[] }
+/** katalog: Nr. der Position in den Baudaten (für die eigenen Preise aus Vergaben) */
+export interface LvZeilePlan { schluessel: string; art: 'titel' | 'hinweis' | 'normal'; kurztext: string; langtext: string; menge: number | null; einheit: string; herkunft: string[]; katalog?: string }
 
 /** Kurzer, fester Fingerabdruck eines Textes (FNV-1a, 8 Hex-Zeichen). */
 export function abdruck(s: string): string {

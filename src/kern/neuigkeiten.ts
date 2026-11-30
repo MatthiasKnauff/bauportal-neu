@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-30-handy-fenster', zeit: '2026-11-30T17:55', stand: 'NEU', titel: 'Handy: Fenster kompakt in der Mitte',
+  { id: '2026-11-30-eigene-positionen', zeit: '2026-11-30T18:30', stand: 'NEU', app: 'kataloge', ansicht: 'eigene', titel: 'Baudaten: eigene Positionen und eigene Preise',
+    text: 'Wie bisher: In der Karte einer Position (Baudaten → Positionen) „In eigene Positionen übernehmen“ und dort anpassen; „＋ Preis notieren“ hält einen eigenen Preis fest. Darunter stehen von selbst die Preise aus den Vergaben – Auftragspreis (mit Nachlass) und Median der Angebote, letzte 5 Jahre –, sobald eine Position aus den Baudaten ins LV kam und das LV beauftragt ist. Im LV findet die Kopierquelle jetzt auch „Eigene Positionen“.' },
+  { id: '2026-11-30-handy-fenster', zeit: '2026-11-30T17:55', stand: '842542d', titel: 'Handy: Fenster kompakt in der Mitte',
     text: 'Fenster (z. B. der Tagesbericht Schritt für Schritt) stehen am Handy jetzt kompakt in der Mitte über Kopf und Leiste unten – so hoch wie ihr Inhalt, Zurück und Weiter immer sichtbar.' },
   { id: '2026-11-30-baukasten', zeit: '2026-11-30T17:40', stand: '4e95e20', app: 'gebaeudemodell', ansicht: 'aufbauten', titel: 'Aufbau aus dem Bauteil-Baukasten',
     text: 'Der Bauteil-Baukasten des bisherigen Bauportals ist da (Baudaten → Bauteil-Baukasten, 489 Vorlagen; einmal unter Verwaltung → Updates einspielen). Im Gebäudemodell unter Aufbauten: „Aus dem Baukasten …“ – Vorlage wählen, je Schicht eine Option, der Preis je m² kommt live aus der Positionsdatenbank. Die Karte zeigt dann Preis und Kosten (× Menge der Bauteile), und das LV aus dem Gebäudemodell bekommt je Position den Text aus der Positionsdatenbank mit Menge × Faktor.' },

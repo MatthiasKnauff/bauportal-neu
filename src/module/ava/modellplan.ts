@@ -59,7 +59,7 @@ export function bauteileInsLv(bauteile: E[], aufbauten: Record<string, E | undef
         for (const [code, f] of teile) for (const [e, be] of jeEinheit) {
           const w = positionen[code];
           aus.push({ schluessel: `${k}|${code}|${e}`, art: 'normal', kurztext: t(w, 'kurz') || `Position ${code}`, einheit: t(w, 'einheit') || (EINHEIT[e] ?? e),
-            menge: Math.round(menge(be) * f * 100) / 100, langtext: [posText(w), `${vor}\n${bauteileText}`].filter(Boolean).join('\n\n'), herkunft: be.map((b) => b.id) });
+            katalog: code, menge: Math.round(menge(be) * f * 100) / 100, langtext: [posText(w), `${vor}\n${bauteileText}`].filter(Boolean).join('\n\n'), herkunft: be.map((b) => b.id) });
         }
       };
       S.forEach((s, i) => {

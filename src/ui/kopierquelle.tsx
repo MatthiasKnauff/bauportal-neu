@@ -13,6 +13,7 @@ import { Klappe, Ordner } from './baukasten/baum';
 import { lvFolge } from './avakopf';
 import { lebende, sicht } from './unterbau/abgleich';
 import { hinweis } from './unterbau/meldungen';
+import { darf } from './unterbau/api';
 import { zeilenZiehen } from './baukasten/zeilenzug';
 
 /** Ist die Kopierquelle rechts offen? (Knopf „Kopierquelle“ in der Menüleiste, × schließt) */
@@ -23,7 +24,7 @@ export const [lvZielfeld, setLvZielfeld] = createSignal<LvZielfeld | null>(null)
 /** Auftrag an „LV bearbeiten“: diese Zeilen einfügen (dort entscheidet die Markierung, wohin). */
 export const [lvAblage, setLvAblage] = createSignal<Ablage | null>(null);
 
-const KATALOG = 'katalog:position';
+const KATALOG = 'katalog:position', EIGENE = 'katalog:eigen';
 const MERKER = 'bp.kopierquelle';
 const merken = (w: Record<string, unknown>) => { try { localStorage.setItem(MERKER, JSON.stringify({ ...gemerkt(), ...w })); } catch { /* ohne Speicher gilt es bis zum Neuladen */ } };
 const gemerkt = (): { quelle?: string; lv?: string; mengen?: boolean; preise?: boolean } => { try { return JSON.parse(localStorage.getItem(MERKER) ?? '{}') as never; } catch { return {}; } };
@@ -32,7 +33,7 @@ const geld = (n: unknown) => (n == null || n === '' ? '' : Number(n).toLocaleStr
 export function Kopierquelle(p: { ziel: Zeile; heftzwecke?: JSX.Element }): JSX.Element {
   const g = gemerkt();
   const projekte = () => lebende('projekt').sort((a, b) => Number(b.id === p.ziel.werte.projekt) - Number(a.id === p.ziel.werte.projekt) || String(a.werte.nummer ?? '').localeCompare(String(b.werte.nummer ?? ''), 'de', { numeric: true }));
-  const [quelle, setQuelle] = createSignal<string>(g.quelle && (g.quelle === KATALOG || sicht.projekt?.[g.quelle]) ? g.quelle : String(p.ziel.werte.projekt ?? ''));
+  const [quelle, setQuelle] = createSignal<string>(g.quelle && (g.quelle === KATALOG || g.quelle === EIGENE || sicht.projekt?.[g.quelle]) ? g.quelle : String(p.ziel.werte.projekt ?? ''));
   const lvs = () => lebende('lv').filter((l) => l.werte.projekt === quelle() && l.id !== p.ziel.id && !l.werte.ohne_lv).sort(lvFolge);
   const [lvWahl, setLvWahl] = createSignal<string | null>(g.lv ?? null);
   const lvId = () => (lvs().some((l) => l.id === lvWahl()) ? lvWahl() : lvs()[0]?.id ?? null);
@@ -48,7 +49,13 @@ export function Kopierquelle(p: { ziel: Zeile; heftzwecke?: JSX.Element }): JSX.
   const [suche, setSuche] = createSignal(''), [treffer, setTreffer] = createSignal<{ id: string; werte: Werte }[]>([]), [gesamt, setGesamt] = createSignal<number | null>(null);
   const suchen = async (text: string) => {
     setSuche(text); setGewaehlt(new Set<string>());
-    if (!text.trim()) { setTreffer([]); setGesamt(null); return; }
+    if (!text.trim() && quelle() !== EIGENE) { setTreffer([]); setGesamt(null); return; }
+    if (quelle() === EIGENE) {   // eigene Positionen liegen im eigenen Stand – hier durchsuchen (alle Wörter, Nr. am Anfang)
+      const w = text.toLowerCase().split(/\s+/).filter(Boolean);
+      const t = lebende('eigene_position').filter((e) => w.every((x) => [e.werte.code, e.werte.kurz, e.werte.grundtext, e.werte.langtext, e.werte.stichworte].join(' ').toLowerCase().includes(x)))
+        .sort((a, b) => String(a.werte.code ?? '').localeCompare(String(b.werte.code ?? ''), 'de', { numeric: true }));
+      setTreffer(t.slice(0, 100)); setGesamt(t.length); return;
+    }
     try {
       const r = await fetch(`/api/nachschlagen/position?${new URLSearchParams({ suche: text, von: '0', anzahl: '100' })}`, { credentials: 'same-origin' });
       if (!r.ok) throw new Error(String(r.status));
@@ -56,7 +63,7 @@ export function Kopierquelle(p: { ziel: Zeile; heftzwecke?: JSX.Element }): JSX.
       setTreffer(d.zeilen); setGesamt(d.gesamt);
     } catch { hinweis('Die Positionsdatenbank ließ sich nicht durchsuchen – keine Verbindung zum Server?', { art: 'fehler' }); }
   };
-  const katalog = () => quelle() === KATALOG;
+  const katalog = () => quelle() === KATALOG || quelle() === EIGENE;
   const umschalten = (id: string) => { const n = new Set(gewaehlt()); if (n.has(id)) n.delete(id); else n.add(id); setGewaehlt(n); };
   const anzahl = () => (katalog() ? gewaehlt().size : ablage().filter((x) => !x.titel).length);
   const ablage = (): Ablage => (katalog() ? ablageAusKatalog(treffer().filter((t) => gewaehlt().has(t.id)).map((t) => t.werte), { preise: preise() })
@@ -70,17 +77,17 @@ export function Kopierquelle(p: { ziel: Zeile; heftzwecke?: JSX.Element }): JSX.
       onAblegen: (z) => { const a = ablage(); if (a.length) { f.ablegen(a, z.ziel.nach); setGewaehlt(new Set<string>()); } } });
   };
   const uebernehmen = () => { const a = ablage(); if (!a.length) return; setLvAblage(a); setGewaehlt(new Set<string>()); };
-  const quellen = () => [{ wert: KATALOG, titel: 'Positionsdatenbank (Katalog)' }, ...projekte().map((x) => ({ wert: x.id, titel: [x.werte.nummer, x.werte.name].filter(Boolean).join(' · ') + (x.id === p.ziel.werte.projekt ? ' (dieses Projekt)' : '') }))];
+  const quellen = () => [{ wert: KATALOG, titel: 'Positionsdatenbank (Katalog)' }, ...(darf('eigene_position', 'lesen') ? [{ wert: EIGENE, titel: 'Eigene Positionen (Baudaten)' }] : []), ...projekte().map((x) => ({ wert: x.id, titel: [x.werte.nummer, x.werte.name].filter(Boolean).join(' · ') + (x.id === p.ziel.werte.projekt ? ' (dieses Projekt)' : '') }))];
   return (
     <Kartenrahmen klasse="kopierquelle" label="Kopierquelle" titel="Kopierquelle" heftzwecke={p.heftzwecke} onZu={() => setKopierquelleOffen(false)} schliessenZeichen="×">
       <div class="kq-kopf">
-        <Auswahlliste titel="Quelle" vorsatz="Quelle:" optionen={quellen()} wert={quelle()} onWert={(w) => { setQuelle(w); setGewaehlt(new Set<string>()); merken({ quelle: w }); }} />
+        <Auswahlliste titel="Quelle" vorsatz="Quelle:" optionen={quellen()} wert={quelle()} onWert={(w) => { setQuelle(w); setGewaehlt(new Set<string>()); merken({ quelle: w }); void suchen(suche()); }} />
         <Show when={!katalog()}>
           <Auswahlliste titel="LV der Quelle" vorsatz="LV:" platzhalter="kein LV" optionen={lvs().map((l) => ({ wert: l.id, titel: [l.werte.nummer, l.werte.name].filter(Boolean).join(' · ') }))} wert={lvId()}
             onWert={(w) => { setLvWahl(w); setGewaehlt(new Set<string>()); merken({ lv: w }); }} />
         </Show>
         <Show when={katalog()}>
-          <input type="search" class="kq-suche" placeholder="Suchen – z. B. Kalksandstein 17,5 (Enter)" aria-label="Positionsdatenbank durchsuchen" value={suche()}
+          <input type="search" class="kq-suche" placeholder="Suchen – z. B. Kalksandstein 17,5 (Enter)" aria-label={quelle() === EIGENE ? 'Eigene Positionen durchsuchen' : 'Positionsdatenbank durchsuchen'} value={suche()}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void suchen(e.currentTarget.value); } }} />
         </Show>
         <div class="kq-optionen">

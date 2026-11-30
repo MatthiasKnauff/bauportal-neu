@@ -118,6 +118,7 @@ export const lvPosition: ObjektModell = {
   artTitel: { feld: 'art', titel: { titel: 'Gliederungspunkt', hinweis: 'Hinweistext', vorbemerkung: 'Vorbemerkung' } },
   projektFeld: 'projekt', rechte,
   felder: [
+    { name: 'katalog', titel: 'aus den Baudaten (Nr. der Position)', art: 'text', verborgen: true },   // für die eigenen Preise aus Vergaben
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
     { name: 'lv', titel: 'Leistungsverzeichnis', art: 'verweis', ziel: 'lv', pflicht: true, breite: 200 },
     { name: 'oz', titel: 'OZ', art: 'text', inListe: true, breite: 100, kartenBreite: 2, gruppe: 'Position' },
