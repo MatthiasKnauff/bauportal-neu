@@ -48,6 +48,7 @@ import { altdatenRouten } from './altdaten';
 import { handbuchRouten } from './handbuch';
 import { versandRouten } from './versand';
 import { planErinnerungRouten } from './planerinnerung';
+import { partnerRouten } from './partner';
 
 export interface Einstellungen {
   db: Db;
@@ -244,6 +245,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   ablageRouten(app, { db, umgebung: e.umgebung, nurAngemeldet });
   versandRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
   planErinnerungRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
+  partnerRouten(app, { db, register, nachBefehlen: () => void verteilen() });
   postfachRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
   ifcRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   netzRouten(app, { db, nurAngemeldet });

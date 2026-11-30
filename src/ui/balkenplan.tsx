@@ -3,6 +3,7 @@
 // bearbeitet mit bearbeiten.ts; jede Handlung ist ein Schritt für Strg+Z.
 // Bedienung wie gewohnt: Zelle anklicken und lostippen, F2, Enter/Tab/Esc; Einfg, Entf; Alt+Umschalt+Pfeile gliedern und
 // verschieben; Balken ziehen (verschieben), rechte Kante ziehen (Dauer), Punkt am Balkenende auf einen anderen ziehen (verknüpfen).
+import { freigeben } from './freigaben';
 import { Prozent } from './baukasten/prozent';
 import { zeilenZiehen } from './baukasten/zeilenzug';
 import { Zeichen } from './baukasten/zeichen';
@@ -161,6 +162,11 @@ export function Balkenplan(p: Mitte) {
     { titel: 'Export', zeichen: 'export', gruppe: 'Datei', rechts: true, tun: (e) => austauschMenue(e) },
     ...(schreiben() ? [{ titel: 'Einlesen', zeichen: 'import', gruppe: 'Datei', rechts: true, tun: () => einlesen() }] : []),
     { titel: 'Drucken', zeichen: 'drucken', gruppe: 'Ausgabe', rechts: true, tun: () => setDrucken(true) },   // wie bisher: Drucker, „Drucken“
+    // Partnerportal: persönliche Links zum Ansehen (wie bisher „Plan teilen“) – mitlaufend oder fester Stand
+    { titel: 'Freigeben', zeichen: 'senden', gruppe: 'Ausgabe', rechts: true, tun: () => freigeben({ projekt: z().projekt, inhalt: 'bauzeitenplan', titel: 'Bauzeitenplan', version: z().version,
+      gewerke: [...new Set(vorgaenge().map((v) => String(v.werte.gewerk ?? '').trim()).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'de')),
+      stand: () => { const mit = (o: string) => lebend(o).map((x) => ({ id: x.id, werte: x.werte }));
+        return { vorgaenge: mit('vorgang'), links: mit('verknuepfung'), zeitplan: mit('zeitplan')[0]?.werte ?? {}, frei: mit('freier_tag') }; } }) },
   ]));
   const fortschrittIds = () => { const l = vorgaenge(), ids = new Set(gewaehlt()); const aus: string[] = [];
     l.forEach((v, i) => { if (!ids.has(v.id)) return; const e = Number(v.werte.ebene ?? 0); let k = i + 1; if (Number(l[k]?.werte.ebene ?? -1) <= e) { aus.push(v.id); return; }

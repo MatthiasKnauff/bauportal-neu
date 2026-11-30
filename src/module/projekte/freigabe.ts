@@ -1,0 +1,33 @@
+// Partnerportal: was eine Freigabe zeigt – reine Rechnung, im Browser (Vorschau beim Freigeben) und auf dem Server (server/partner.ts)
+// gleich. Bauzeitenplan wie bisher: Fortschritt an/aus, Meilensteine an/aus, nur ein Gewerk.
+import type { Werte } from '../../kern/modell';
+import type { Plan } from '../bauzeitenplan/plan';
+
+/** Was zu sehen ist (Bauzeitenplan): ab Werk mit Fortschritt und Meilensteinen, alle Gewerke. */
+export interface Freigabeoptionen { fortschritt: boolean; meilensteine: boolean; gewerk: string }
+export const OPTIONEN_AB_WERK: Freigabeoptionen = { fortschritt: true, meilensteine: true, gewerk: '' };
+
+/** Die gespeicherten Daten eines Bauzeitenplans (fester Stand einer Freigabe, sonst aus der Version gelesen). */
+export interface Planquelle { vorgaenge: { id: string; werte: Werte }[]; links: { id: string; werte: Werte }[]; zeitplan: Werte; frei: { id: string; werte: Werte }[] }
+
+export function freigabeOptionen(f: Werte): Freigabeoptionen {
+  let o: Partial<Freigabeoptionen> = {};
+  try { o = JSON.parse(String(f.optionen || '{}')) as Partial<Freigabeoptionen>; } catch { /* ab Werk */ }
+  return { fortschritt: o.fortschritt !== false, meilensteine: o.meilensteine !== false, gewerk: typeof o.gewerk === 'string' ? o.gewerk : '' };
+}
+
+/** Der Plan, wie die Partner:in ihn sieht: nur ein Gewerk (ohne Gruppen), ohne Meilensteine, ohne Fortschritt – je nach Freigabe. */
+export function planFuerPartner(plan: Plan, o: Freigabeoptionen): Plan {
+  const zeilen = plan.zeilen
+    .filter((z) => !o.gewerk || (!z.termin.gruppe && z.gewerk === o.gewerk))
+    .filter((z) => o.meilensteine || z.termin.gruppe || z.dauer > 0)
+    .map((z) => ({ ...z, ebene: o.gewerk ? 0 : z.ebene, fortschritt: o.fortschritt ? z.fortschritt : 0 }));
+  const da = new Set(zeilen.map((z) => z.id));
+  return { ...plan, zeilen, links: plan.links.filter((l) => da.has(l.von) && da.has(l.nach)) };
+}
+
+/** Ein neuer Schlüssel für einen Link: 32 Zeichen aus dem Zufall des Geräts (URL-tauglich). */
+export function neuerSchluessel(): string {
+  const b = new Uint8Array(24); crypto.getRandomValues(b);
+  return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}

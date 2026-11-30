@@ -1,7 +1,7 @@
 // Modul Projekte: Projekte, ihre Mitglieder (wer sieht was), Beteiligte aus den Adressen und die Versionen aller Module.
 import type { Beipackzettel } from '../../kern/modul';
 import type { ObjektModell } from '../../kern/modell';
-import { ALLE } from '../../kern/rechte';
+import { ALLE, OHNE_GAST } from '../../kern/rechte';
 
 const auswahl = (...t: string[]) => [{ wert: '', titel: '–' }, ...t.map((x) => ({ wert: x, titel: x }))];
 export const MASSNAHMEN = auswahl('Neubau', 'Umbau', 'Erweiterung', 'Sanierung / Modernisierung', 'Instandsetzung', 'Abbruch', 'Außenanlagen');
@@ -142,6 +142,30 @@ export const version: ObjektModell = {
   ],
 };
 
+// Partnerportal (entschieden 30.11.2026): Freigaben für Bauherr:innen, Fachplaner:innen und Firmen – je Person ein persönlicher Link
+// ohne Anmeldung, mit Ablaufdatum, jederzeit zurückziehbar; läuft im selben Programm unter /partner, streng getrennt: der Link zeigt
+// nur, was diese Freigabe nennt (server/partner.ts). Inhalt: Bauzeitenplan (mitlaufend oder fester Stand), Pläne, Dokumente und Fotos.
+export const FREIGABE_INHALTE = [{ wert: 'bauzeitenplan', titel: 'Bauzeitenplan' }, { wert: 'plaene', titel: 'Pläne' }, { wert: 'dokumente', titel: 'Dokumente und Fotos' }];
+export const freigabe: ObjektModell = {
+  name: 'freigabe', titel: 'Freigabe', titelMehrzahl: 'Freigaben', anzeigeFeld: 'name', projektFeld: 'projekt', sortierFeld: 'erstellt',
+  rechte: { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung'] },
+  felder: [
+    { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
+    { name: 'name', titel: 'Für wen', art: 'text', pflicht: true, inListe: true, breite: 220 },
+    { name: 'kontakt', titel: 'Kontakt', art: 'verweis', ziel: 'kontakt', inListe: true, breite: 200 },
+    { name: 'inhalt', titel: 'Was', art: 'auswahl', optionen: FREIGABE_INHALTE, pflicht: true, inListe: true, breite: 150 },
+    { name: 'ziel', titel: 'Welcher Stand / welche Dateien', art: 'text', verborgen: true },   // Bauzeitenplan: Version; Pläne/Dokumente: Kennungen „a,b“
+    { name: 'art', titel: 'Art', art: 'auswahl', optionen: [{ wert: 'mitlaufend', titel: 'mitlaufend (immer der aktuelle Stand)' }, { wert: 'fest', titel: 'fester Stand (wie beim Freigeben)' }] },
+    { name: 'optionen', titel: 'Was zu sehen ist', art: 'text', verborgen: true },            // JSON je Inhalt, z. B. { fortschritt, meilensteine, gewerk }
+    { name: 'stand', titel: 'Fester Stand', art: 'langtext', verborgen: true },              // bei „fest“: die Daten beim Freigeben (JSON)
+    { name: 'gueltig_bis', titel: 'Gültig bis', art: 'datum', inListe: true, breite: 110 },
+    { name: 'zurueckgezogen', titel: 'Zurückgezogen', art: 'ja_nein', inListe: true, breite: 110 },
+    { name: 'schluessel', titel: 'Schlüssel des Links', art: 'text', verborgen: true, eindeutig: true },
+    { name: 'erstellt', titel: 'Erstellt', art: 'text', verborgen: true },
+    { name: 'geoeffnet', titel: 'Zuletzt geöffnet', art: 'text', verborgen: true },           // setzt der Server (höchstens stündlich)
+  ],
+};
+
 export const projekte: Beipackzettel = {
   id: 'projekte',
   zeichen: 'projekte',
@@ -150,6 +174,6 @@ export const projekte: Beipackzettel = {
   version: '0.1.0',
   beschreibung: 'Projekte und wer daran mitarbeitet. Daran hängen später Bautagebuch, Termine und Kosten.',
   braucht: ['verwaltung', 'adressen'],
-  objekte: [projekt, projektMitglied, projektKontakt, projektMerker, version],
+  objekte: [projekt, projektMitglied, projektKontakt, projektMerker, version, freigabe],
   ansichten: [],   // Projekte stehen wie im bisherigen Bauportal in der Verwaltung (Büro → Projekte), gewählt wird oben in der Kopfleiste
 };
