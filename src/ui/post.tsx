@@ -181,7 +181,21 @@ const VERLAUF: ObjektModell = { name: 'postverlauf', titel: 'Eintrag', titelMehr
   { name: 'von', titel: 'Von', art: 'text', inListe: true, breite: 160 },
   { name: 'stand', titel: 'Stand', art: 'text', inListe: true, breite: 130 },
 ] };
-const VERLAUF_ARTEN = [{ k: 'alle', titel: 'Alles' }, { k: 'vorgang', titel: 'Vorgänge' }, { k: 'ruege', titel: 'Rügen' }, { k: 'abnahme', titel: 'Abnahmen' }, { k: 'nachricht', titel: 'Nachrichten' }] as const;
+const VERLAUF_ARTEN = [{ k: 'alle', titel: 'Alles' }, { k: 'vorgang', titel: 'Vorgänge' }, { k: 'ruege', titel: 'Rügen' }, { k: 'entwurf', titel: 'Entwürfe' }, { k: 'abnahme', titel: 'Abnahmen' }, { k: 'nachricht', titel: 'Nachrichten' }] as const;
+
+/** Schreiben an die Firma (Arten mit Satz, z. B. Rügen, Anordnung, Bedenken): ein Entwurf, bis es per Mail rausging oder als PDF gemacht
+ *  wurde (wie bisher „Briefe“ – gespeicherte, noch nicht versendete Schreiben). Notizen sind keine Schreiben. */
+export function istSchreiben(v: Zeile): boolean { return !!VORGANGSARTEN.find((a) => a.wert === v.werte.art)?.satz; }
+export function verschickt(v: Zeile): string {
+  const mail = lebende('nachricht').filter((n) => n.werte.quelle === `postvorgang|${v.id}` && n.werte.stand !== 'verworfen');
+  const raus = mail.find((n) => n.werte.stand === 'verschickt');
+  return raus ? `verschickt ${String(raus.werte.verschickt_am ?? '').slice(0, 10).split('-').reverse().join('.')}`.trim() : mail.length ? 'im Postausgang' : v.werte.pdf ? 'als PDF' : '';
+}
+function standVorgang(v: Zeile): string {
+  if (v.werte.erledigt) return 'erledigt';
+  const raus = istSchreiben(v) ? verschickt(v) || 'Entwurf' : '';
+  return [raus, v.werte.frist ? `Frist ${String(v.werte.frist).split('-').reverse().join('.')}` : ''].filter(Boolean).join(' · ');
+}
 
 export function PostVerlauf(p: Mitte): JSX.Element {
   const [art, setArt] = createSignal<(typeof VERLAUF_ARTEN)[number]['k']>('alle'), [nurMeine, setNurMeine] = createSignal(false), [such, setSuch] = createSignal('');
@@ -192,7 +206,7 @@ export function PostVerlauf(p: Mitte): JSX.Element {
   const zeilen = createMemo((): (Zeile & { quelle: 'postvorgang' | 'nachricht' | 'abnahme'; ruege: boolean; meins: boolean })[] => [
     ...lebende('postvorgang').filter((v) => v.werte.projekt === projekt()).map((v) => ({ ...v, quelle: 'postvorgang' as const, ruege: RUEGEN.includes(String(v.werte.art)), meins: v.werte.von === ich().id,
       werte: { datum: v.werte.datum ?? null, art: artTitel(v.werte.art), mit: [v.werte.firma && verweisname('kontakt', String(v.werte.firma)), v.werte.person].filter(Boolean).join(' · '), betreff: v.werte.betreff ?? '',
-        von: v.werte.von ? verweisname('benutzer', String(v.werte.von)) : '', stand: v.werte.erledigt ? 'erledigt' : v.werte.frist ? `Frist ${String(v.werte.frist).split('-').reverse().join('.')}` : '' } })),
+        von: v.werte.von ? verweisname('benutzer', String(v.werte.von)) : '', stand: standVorgang(v) } })),
     ...lebende('nachricht').filter((n) => n.werte.projekt === projekt()).map((n) => ({ ...n, quelle: 'nachricht' as const, ruege: false, meins: false,
       werte: { datum: String(n.werte.verschickt_am || n.werte.faellig || '').slice(0, 10) || null, art: 'Nachricht', mit: n.werte.kontakt ? verweisname('kontakt', String(n.werte.kontakt)) : String(n.werte.an ?? ''),
         betreff: n.werte.betreff ?? '', von: '', stand: modell('nachricht').felder.find((f) => f.name === 'stand')?.optionen?.find((o) => o.wert === n.werte.stand)?.titel ?? '' } })),
@@ -202,7 +216,8 @@ export function PostVerlauf(p: Mitte): JSX.Element {
         betreff: x.werte.arbeiten ?? '', von: '', stand: x.werte.abgeschlossen ? 'abgeschlossen' : x.werte.inhalt_fest ? 'unterschrieben' : 'offen' } })),
   ]);
   const passt = (z: ReturnType<typeof zeilen>[number], k: (typeof VERLAUF_ARTEN)[number]['k']) =>
-    k === 'alle' || (k === 'nachricht' ? z.quelle === 'nachricht' : k === 'ruege' ? z.ruege : k === 'abnahme' ? z.quelle === 'abnahme' : z.quelle === 'postvorgang');
+    k === 'alle' || (k === 'nachricht' ? z.quelle === 'nachricht' : k === 'ruege' ? z.ruege : k === 'abnahme' ? z.quelle === 'abnahme'
+      : k === 'entwurf' ? z.quelle === 'postvorgang' && String(z.werte.stand).startsWith('Entwurf') : z.quelle === 'postvorgang');
   const gezeigt = () => { const q = such().trim().toLowerCase(); return zeilen().filter((z) => passt(z, art())
     && (!nurMeine() || z.meins) && (!q || Object.values(z.werte).join(' ').toLowerCase().includes(q))); };
   const oeffnen = (id: string | null) => { const z = zeilen().find((x) => x.id === id); if (!z) return p.onWahl(null); if (z.quelle === 'postvorgang') p.onWahl(z.id); else if (z.quelle === 'abnahme') springeZu('abnahme', z.id, { projekt: projekt(), modul: 'post', ansicht: 'abnahmen' }); else inEigenemFenster(modell('nachricht'), z.id); };

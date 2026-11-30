@@ -51,6 +51,14 @@ const vl = a.locator('.post-verlauf');
 ok(await vl.locator('tbody tr:not([aria-hidden])').count() >= 2, `Verlauf: ${await vl.locator('tbody tr:not([aria-hidden])').count()} Einträge`);
 await vl.getByRole('radio', { name: /^Rügen/ }).click(); await a.waitForTimeout(300);
 ok(await vl.locator('tbody tr:not([aria-hidden])').count() === 1 && /Mängelrüge/.test(await vl.locator('tbody').innerText()), 'nur Rügen: die Mängelrüge');
+// Entwürfe (wie bisher „Briefe“): Schreiben an die Firma, die noch nicht rausgingen – Anordnung und Rüge; per Mail im Postausgang: kein Entwurf mehr
+await vl.getByRole('radio', { name: /^Entwürfe/ }).click(); await a.waitForTimeout(300);
+ok(await vl.locator('tbody tr:not([aria-hidden])').count() === 2 && /Entwurf/.test(await vl.locator('tbody').innerText()), 'Entwürfe: Anordnung und Rüge, noch nicht verschickt');
+await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'nachricht', art: 'anlegen', objektId: crypto.randomUUID(), werte: { an: 'firma@example.org', betreff: 'Mängelrüge', text: 'siehe Anhang', art: 'mitteilung', stand: 'wartet', projekt: r4.werte.projekt, quelle: `postvorgang|${r4.id}` } }] } });
+await a.waitForTimeout(800);
+ok(await vl.locator('tbody tr:not([aria-hidden])').count() === 1, 'per Mail im Postausgang: die Rüge ist kein Entwurf mehr');
+await vl.getByRole('radio', { name: /^Rügen/ }).click(); await a.waitForTimeout(300);
+ok(/im Postausgang/.test(await vl.locator('tbody').innerText()), 'Stand der Rüge: im Postausgang');
 const [dl] = await Promise.all([a.waitForEvent('download'), leiste.getByRole('button', { name: 'Export CSV' }).click()]);
 ok(/Verlauf .*\.csv$/.test(dl.suggestedFilename()), 'Export als CSV: ' + dl.suggestedFilename());
 await vl.locator('tbody tr:not([aria-hidden])').first().click(); await a.waitForTimeout(400);

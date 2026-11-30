@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-30-keine-doppelungen-ava', zeit: '2026-11-30T13:00', stand: 'NEU', app: 'ava', ansicht: 'lv', titel: 'Ausschreibung: keine Doppelungen mehr',
+  { id: '2026-11-30-entwuerfe-verlauf', zeit: '2026-11-30T13:30', stand: 'NEU', app: 'post', ansicht: 'verlauf', titel: 'Verlauf: Entwürfe und was verschickt ist',
+    text: 'Schreiben an Firmen (Rügen, Anordnung, Behinderung, Bedenken, Begehung) stehen im Verlauf als „Entwurf“, bis sie per Mail rausgingen oder als PDF gemacht wurden – die neue Auswahl „Entwürfe“ zeigt, was noch raus muss. Danach steht dort „im Postausgang“, „verschickt …“ oder „als PDF“. Eine Mail über „Per Mail senden …“ aus der Druckvorschau gehört jetzt zu dem, was gedruckt wurde.' },
+  { id: '2026-11-30-keine-doppelungen-ava', zeit: '2026-11-30T13:00', stand: 'ac42db4', app: 'ava', ansicht: 'lv', titel: 'Ausschreibung: keine Doppelungen mehr',
     text: 'Was nur die Ausschreibung betrifft, steht nur noch unter „Ausschreibungsdaten“: In den Projektdaten gibt es den Abschnitt „Ausschreibung (alle LVs)“ nicht mehr, in der Karte des LV rechts stehen nur Nummer, Bezeichnung, Gewerk, Stand, Sicherheiten, Vorbemerkungen und Notiz – Vergabe, Fristen, Angebotsaufforderung, Vertragsbedingungen und Ausführung unter „Ausschreibungsdaten“ (auch per Doppelklick aufs LV).' },
   { id: '2026-11-30-wahlknoepfe-gefuellt', zeit: '2026-11-30T12:30', stand: '9ad75dc', titel: 'Auswahlknöpfe: die Wahl ist ganz gefüllt',
     text: 'Bei Auswahlknöpfen (z. B. Hell · Dunkel, Schriftart, Alle · Mängel · Termine) ist der gewählte Knopf jetzt ganz in der Akzentfarbe gefüllt statt nur umrandet – überall im Bauportal gleich. Ein geerbter Wert bleibt blass angedeutet.' },
