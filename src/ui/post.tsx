@@ -4,7 +4,7 @@ import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import type { ObjektModell, Werte } from '../kern/modell';
 import { KUENDIGUNG, RUEGEN, VORGANGSARTEN } from '../module/post/beipackzettel';
-import { ausfuehren, lebende, sicht, verweisname } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung } from './unterbau/api';
 import { Tabelle, type Sortierung, type TabellenSteuer } from './baukasten/tabelle';
 import { inEigenemFenster } from './baukasten/detailkarte';
@@ -13,6 +13,7 @@ import type { Mitte } from './baukasten/anpassung';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { mailSchreiben } from './versand';
+import { hinweis } from './unterbau/meldungen';
 import { springeZu } from './sprung';
 import { abnahmeNeu } from './abnahme';
 
@@ -74,7 +75,8 @@ const NEU: { gruppe: string; wahl: { k: string; zeichen: string; titel: string; 
   { gruppe: 'Nachrichten & Vorgänge', wahl: [
     { k: 'nachricht', zeichen: '✉', titel: 'Nachricht', text: 'An Firmen und Beteiligte – mit Signatur, landet im Verlauf' },
     { k: 'gespraech', zeichen: '📝', titel: 'Vorgang festhalten', text: 'Telefonat, Besprechung, Notiz – auf Wunsch als PDF an die Firma' },
-    { k: 'datei', zeichen: '📎', titel: 'Datei versenden', text: 'Dateien aus der Ablage oder vom Gerät' }] },
+    { k: 'datei', zeichen: '📎', titel: 'Datei versenden', text: 'Dateien aus der Ablage oder vom Gerät' },
+    { k: 'erinnerung', zeichen: '⏰', titel: 'Erinnerung', text: 'An mich oder Kolleg:innen, an einem Tag – gebündelt per Mail' }] },
   { gruppe: 'Schreiben an Firmen (VOB/B)', wahl: [
     { k: 'ruege4', zeichen: '⚠', titel: 'Mängelrüge vor Abnahme', text: '§ 4 Abs. 7 – Mängel während der Ausführung beseitigen, ggf. mit Kündigungsandrohung' },
     { k: 'ruege13', zeichen: '🏁', titel: 'Mängelrüge nach Abnahme', text: '§ 13 Abs. 5 – Mängelansprüche in der Gewährleistung' },
@@ -83,12 +85,57 @@ const NEU: { gruppe: string; wahl: { k: string; zeichen: string; titel: string; 
     { k: 'abnahme', zeichen: '🏁', titel: 'Abnahme', text: 'Vor Ort: Mängel, Erklärung, drei Unterschriften' }] },
 ];
 export const [neuWahlOffen, setNeuWahlOffen] = createSignal<string | null>(null);   // Projekt, für das „Neu …“ offen ist
+const [erinnerungFuer, setErinnerungFuer] = createSignal<string | null>(null);   // Projekt der neuen Erinnerung
+
+// Neue Erinnerung (wie bisher): woran, Notiz, Projekt, wann, an wen – je Person eine Nachricht „Erinnerung“ im Postausgang, fällig
+// an dem Tag; die zentrale Versandstelle verschickt sie gebündelt zur eingestellten Uhrzeit. Rückgängig wie überall.
+function NeueErinnerung(p: { projekt: string; onZu: () => void }) {
+  const heute = () => new Date().toLocaleDateString('sv');
+  const plus = (t: number) => new Date(Date.now() + t * 86400000).toLocaleDateString('sv');
+  const [titel, setTitel] = createSignal(''), [notiz, setNotiz] = createSignal(''), [projekt, setProjekt] = createSignal<string | null>(p.projekt || null);
+  const [wann, setWann] = createSignal<string>(plus(7)), [an, setAn] = createSignal<string>(ich().id);
+  const leute = () => lebende('benutzer').filter((b) => !b.werte.gesperrt).sort((x, y) => String(x.werte.name ?? '').localeCompare(String(y.werte.name ?? ''), 'de'));
+  const ohneMail = () => an().split(',').filter(Boolean).filter((id) => !String(sicht.benutzer?.[id]?.werte.email ?? '').includes('@'));
+  const ok = () => {
+    const t = titel().trim(), ids = an().split(',').filter(Boolean).filter((id) => String(sicht.benutzer?.[id]?.werte.email ?? '').includes('@'));
+    if (!t) { hinweis('Bitte eintragen, woran erinnert werden soll.', { art: 'fehler' }); return; }
+    if (!ids.length) { hinweis('Bitte mindestens eine Person mit E-Mail-Adresse wählen (Verwaltung → Benutzer).', { art: 'fehler' }); return; }
+    const pname = projekt() ? verweisname('projekt', projekt()!) : '', quelle = `erinnerung|${neueKennung()}`;
+    ausfuehrenMehrere(ids.map((id) => ({ objekt: 'nachricht', art: 'anlegen' as const, objektId: neueKennung(), werte: { an: String(sicht.benutzer![id]!.werte.email), betreff: `Erinnerung: ${t}`,
+      text: [notiz().trim(), pname ? `Projekt: ${pname}` : '', `Eingetragen von ${ich().name} am ${heute().split('-').reverse().join('.')}.`].filter(Boolean).join('\n\n'),
+      art: 'erinnerung', stand: 'wartet', faellig: wann() || null, projekt: projekt(), quelle } })), 'Erinnerung anlegen');
+    hinweis(`Erinnerung steht im Postausgang – fällig am ${(wann() || heute()).split('-').reverse().join('.')}.`);
+    p.onZu();
+  };
+  return (
+    <Dialog titel="Neue Erinnerung" onAbbrechen={p.onZu} geaendert={() => !!titel() || !!notiz()} knoepfe={<>
+      <button type="button" class="knopf" data-abbrechen onClick={p.onZu}>Abbrechen</button>
+      <button type="button" class="knopf haupt" disabled={!darf('nachricht', 'schreiben')} onClick={ok}>OK</button></>}>
+      <div class="formular">
+        <FeldEingabe feld={{ name: 'titel', titel: 'Woran erinnern?', art: 'text' }} wert={titel()} sofort onWert={(w) => setTitel(String(w ?? ''))} />
+        <FeldEingabe feld={{ name: 'notiz', titel: 'Notiz', art: 'langtext' }} wert={notiz()} sofort onWert={(w) => setNotiz(String(w ?? ''))} />
+        <FeldEingabe feld={{ name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt' }} wert={projekt()} onWert={(w) => setProjekt(w ? String(w) : null)} />
+        <FeldEingabe feld={{ name: 'wann', titel: 'Wann?', art: 'datum', datumVorschlaege: [{ titel: 'morgen', tage: 1 }, { titel: '+1 Woche', wochen: 1 }, { titel: '+2 Wochen', wochen: 2 }] }}
+          wert={wann()} onWert={(w) => setWann(w ? String(w) : '')} />
+        <FeldEingabe feld={{ name: 'an', titel: 'An wen (E-Mail)?', art: 'mehrfach', optionen: leute().map((b) => ({ wert: b.id, titel: String(b.werte.name ?? '') })) }}
+          wert={an()} onWert={(w) => setAn(String(w ?? ''))} />
+        <Show when={ohneMail().length}><p class="still-text klein-text">Ohne E-Mail-Adresse, bekommen nichts: {ohneMail().map((id) => String(sicht.benutzer?.[id]?.werte.name ?? '')).join(', ')} – Adresse unter Verwaltung → Benutzer.</p></Show>
+        <p class="still-text klein-text">Verschickt wird am gewählten Tag gebündelt zur Uhrzeit der zentralen Versandstelle (Verwaltung → Mail & Versand).</p>
+      </div>
+    </Dialog>
+  );
+}
+/** Das Fenster „Neue Erinnerung“ – steht neben „Neu …“ im Rahmen der App. */
+export function ErinnerungFenster() {
+  return <Show when={erinnerungFuer() !== null}><NeueErinnerung projekt={erinnerungFuer()!} onZu={() => setErinnerungFuer(null)} /></Show>;
+}
 
 /** „Neu …“: Auswahl, was angelegt wird – ein Vorgang steht danach gleich in seiner Karte. */
 export function NeuWahl() {
   const neu = (k: string) => {
     const projekt = neuWahlOffen()!; setNeuWahlOffen(null);
     if (k === 'abnahme') { springeZu('abnahme', abnahmeNeu(projekt), { projekt, modul: 'post', ansicht: 'abnahmen' }); return; }
+    if (k === 'erinnerung') { setErinnerungFuer(projekt); return; }
     if (k === 'nachricht' || k === 'datei') {
       // An: die Beteiligten des Projekts und die beauftragten Firmen aus der Ausschreibung – dazu frei eingetippte Adressen
       const beauftragt = lebende('angebot').filter((x) => x.werte.beauftragt === true && sicht.lv?.[String(x.werte.lv)]?.werte.projekt === projekt).map((x) => String(x.werte.bieter ?? ''));
@@ -122,7 +169,7 @@ const VERLAUF: ObjektModell = { name: 'postverlauf', titel: 'Eintrag', titelMehr
   { name: 'von', titel: 'Von', art: 'text', inListe: true, breite: 160 },
   { name: 'stand', titel: 'Stand', art: 'text', inListe: true, breite: 130 },
 ] };
-const VERLAUF_ARTEN = [{ k: 'alle', titel: 'Alles' }, { k: 'vorgang', titel: 'Vorgänge' }, { k: 'ruege', titel: 'Rügen' }, { k: 'nachricht', titel: 'Nachrichten' }] as const;
+const VERLAUF_ARTEN = [{ k: 'alle', titel: 'Alles' }, { k: 'vorgang', titel: 'Vorgänge' }, { k: 'ruege', titel: 'Rügen' }, { k: 'abnahme', titel: 'Abnahmen' }, { k: 'nachricht', titel: 'Nachrichten' }] as const;
 
 export function PostVerlauf(p: Mitte): JSX.Element {
   const [art, setArt] = createSignal<(typeof VERLAUF_ARTEN)[number]['k']>('alle'), [nurMeine, setNurMeine] = createSignal(false), [such, setSuch] = createSignal('');
@@ -130,17 +177,23 @@ export function PostVerlauf(p: Mitte): JSX.Element {
   let steuer: TabellenSteuer | undefined;
   const projekt = () => String(p.fest().projekt ?? '');
   const artTitel = (a: unknown) => VORGANGSARTEN.find((x) => x.wert === a)?.titel ?? String(a ?? '');
-  const zeilen = createMemo((): (Zeile & { quelle: 'postvorgang' | 'nachricht'; ruege: boolean; meins: boolean })[] => [
+  const zeilen = createMemo((): (Zeile & { quelle: 'postvorgang' | 'nachricht' | 'abnahme'; ruege: boolean; meins: boolean })[] => [
     ...lebende('postvorgang').filter((v) => v.werte.projekt === projekt()).map((v) => ({ ...v, quelle: 'postvorgang' as const, ruege: RUEGEN.includes(String(v.werte.art)), meins: v.werte.von === ich().id,
       werte: { datum: v.werte.datum ?? null, art: artTitel(v.werte.art), mit: [v.werte.firma && verweisname('kontakt', String(v.werte.firma)), v.werte.person].filter(Boolean).join(' · '), betreff: v.werte.betreff ?? '',
         von: v.werte.von ? verweisname('benutzer', String(v.werte.von)) : '', stand: v.werte.erledigt ? 'erledigt' : v.werte.frist ? `Frist ${String(v.werte.frist).split('-').reverse().join('.')}` : '' } })),
     ...lebende('nachricht').filter((n) => n.werte.projekt === projekt()).map((n) => ({ ...n, quelle: 'nachricht' as const, ruege: false, meins: false,
       werte: { datum: String(n.werte.verschickt_am || n.werte.faellig || '').slice(0, 10) || null, art: 'Nachricht', mit: n.werte.kontakt ? verweisname('kontakt', String(n.werte.kontakt)) : String(n.werte.an ?? ''),
         betreff: n.werte.betreff ?? '', von: '', stand: modell('nachricht').felder.find((f) => f.name === 'stand')?.optionen?.find((o) => o.wert === n.werte.stand)?.titel ?? '' } })),
+    // Abnahmen vor Ort (wie bisher im Verlauf): mit Firma, Arbeiten und Stand
+    ...lebende('abnahme').filter((x) => x.werte.projekt === projekt()).map((x) => ({ ...x, quelle: 'abnahme' as const, ruege: false, meins: false,
+      werte: { datum: (x.werte.abnahme_am as string | null) ?? null, art: x.werte.nachtrag_zu ? 'Abnahme (Nachtrag)' : 'Abnahme', mit: x.werte.firma ? verweisname('kontakt', String(x.werte.firma)) : '',
+        betreff: x.werte.arbeiten ?? '', von: '', stand: x.werte.abgeschlossen ? 'abgeschlossen' : x.werte.inhalt_fest ? 'unterschrieben' : 'offen' } })),
   ]);
-  const gezeigt = () => { const q = such().trim().toLowerCase(); return zeilen().filter((z) => (art() === 'alle' || (art() === 'nachricht' ? z.quelle === 'nachricht' : art() === 'ruege' ? z.ruege : z.quelle === 'postvorgang'))
+  const passt = (z: ReturnType<typeof zeilen>[number], k: (typeof VERLAUF_ARTEN)[number]['k']) =>
+    k === 'alle' || (k === 'nachricht' ? z.quelle === 'nachricht' : k === 'ruege' ? z.ruege : k === 'abnahme' ? z.quelle === 'abnahme' : z.quelle === 'postvorgang');
+  const gezeigt = () => { const q = such().trim().toLowerCase(); return zeilen().filter((z) => passt(z, art())
     && (!nurMeine() || z.meins) && (!q || Object.values(z.werte).join(' ').toLowerCase().includes(q))); };
-  const oeffnen = (id: string | null) => { const z = zeilen().find((x) => x.id === id); if (!z) return p.onWahl(null); if (z.quelle === 'postvorgang') p.onWahl(z.id); else inEigenemFenster(modell('nachricht'), z.id); };
+  const oeffnen = (id: string | null) => { const z = zeilen().find((x) => x.id === id); if (!z) return p.onWahl(null); if (z.quelle === 'postvorgang') p.onWahl(z.id); else if (z.quelle === 'abnahme') springeZu('abnahme', z.id, { projekt: projekt(), modul: 'post', ansicht: 'abnahmen' }); else inEigenemFenster(modell('nachricht'), z.id); };
   // Export wie bisher als CSV (für Excel: Semikolon, mit BOM)
   const exportieren = () => { const z = steuer?.alsZeilen() ?? []; herunterladen('﻿' + z.map((r) => r.map((w) => `"${String(w instanceof Date ? w.toLocaleDateString('de-DE') : w ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n'),
     `Verlauf ${verweisname('projekt', projekt())}.csv`, 'text/csv;charset=utf-8'); };
@@ -150,7 +203,7 @@ export function PostVerlauf(p: Mitte): JSX.Element {
       <div class="nv-kopf">
         <div class="auswahl klein" role="radiogroup" aria-label="Was zeigen">
           <For each={VERLAUF_ARTEN}>{(a) => <button type="button" role="radio" aria-checked={art() === a.k} classList={{ aktiv: art() === a.k }} onClick={() => setArt(a.k)}>
-            {a.titel} {zeilen().filter((z) => a.k === 'alle' || (a.k === 'nachricht' ? z.quelle === 'nachricht' : a.k === 'ruege' ? z.ruege : z.quelle === 'postvorgang')).length}</button>}</For></div>
+            {a.titel} {zeilen().filter((z) => passt(z, a.k)).length}</button>}</For></div>
         <label class="vr-nur"><input type="checkbox" checked={nurMeine()} onChange={(e) => setNurMeine(e.currentTarget.checked)} /> nur meine</label>
         <input type="search" class="nv-such" placeholder="Firma, Betreff, Art …" aria-label="Im Verlauf suchen" value={such()} onInput={(e) => setSuch(e.currentTarget.value)} />
       </div>

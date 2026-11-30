@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-30-stempel', zeit: '2026-11-30T04:00', stand: 'NEU', app: 'verwaltung', ansicht: 'buero', titel: 'Stempel wie bisher',
+  { id: '2026-11-30-erinnerung', zeit: '2026-11-30T04:30', stand: 'NEU', app: 'post', ansicht: 'verlauf', titel: 'Post & Vorgänge: Neue Erinnerung, Abnahmen im Verlauf',
+    text: 'Unter „Neu …“ gibt es wieder die Erinnerung: woran, Notiz, Projekt, wann (morgen, +1 Woche, +2 Wochen) und an wen – sie kommt am gewählten Tag per Mail, gebündelt über die zentrale Versandstelle. Im Verlauf stehen jetzt auch die Abnahmen (mit Nachträgen und Stand), mit eigener Auswahl „Abnahmen“.' },
+  { id: '2026-11-30-stempel', zeit: '2026-11-30T04:00', stand: '3b8736b', app: 'verwaltung', ansicht: 'buero', titel: 'Stempel wie bisher',
     text: 'Unter Verwaltung → Büro & Standort lassen sich Stempel hochladen und benennen (Bürostempel, Prüfstempel, „Zahlbetrag siehe Anlage“ …). In der Druckvorschau und auf PDFs unter „Skizzieren“ → „Stempel …“ wählen und auf die Stelle tippen – der Stempel liegt wie eine Unterschrift als eigene Ebene darauf.' },
   { id: '2026-11-30-gm-planung', zeit: '2026-11-30T03:30', stand: '2da858f', app: 'gebaeudemodell', titel: 'Gebäudemodell: Reiter „Planung“ wie im Bauzeitenplan',
     text: 'Im Gebäudemodell steht rechts neben „Details“ jetzt derselbe Reiter „Planung“ wie im Bauzeitenplan – Schritt für Schritt oder alles auf einer Seite, für das Gebäude der Version, die man gerade sieht. Gibt es einen gültigen Bauzeitenplan, kommen Leistungen und Baubeginn dazu. Die eigenen Schritte an der Gebäudekarte sind dafür weggefallen.' },

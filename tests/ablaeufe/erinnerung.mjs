@@ -1,0 +1,33 @@
+// Neu … → Erinnerung (wie bisher): woran, Notiz, Projekt, wann, an wen – je Person eine wartende Erinnerung im Postausgang,
+// fällig am gewählten Tag; ohne Text geht nichts, Abbrechen fragt nach. Läuft nach f2.mjs
+import { chromium } from 'playwright';
+const B = 'http://localhost:8000';
+const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
+const a = await (await br.newContext({ viewport: { width: 1500, height: 950 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.kacheln').waitFor();
+const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
+const ich = (await S()).benutzer.find((x) => x.werte.name === 'Matthias');
+await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'benutzer', art: 'aendern', objektId: ich.id, werte: { email: 'mk@buero.example' } }] } });
+await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Post & Vorgänge$/ }) }).click(); await a.waitForTimeout(800);
+const neu = async () => { await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Neu …' }).click();
+  const n = a.getByRole('dialog', { name: 'Neu anlegen' }); await n.getByRole('radio', { name: /^Erinnerung/ }).click(); await n.waitFor({ state: 'detached' }); };
+await neu();
+let d = a.getByRole('dialog', { name: 'Neue Erinnerung' }); await d.waitFor();
+await d.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(300);
+ok(await d.isVisible(), 'ohne „Woran“ geht nichts');
+await d.getByLabel('Woran erinnern?').fill('Fliesenleger Termin bestätigen lassen');
+await d.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300);
+ok((await a.getByRole('button', { name: /Verwerfen|Ja, verwerfen/ }).count()) > 0, 'Abbrechen fragt bei Änderungen nach');
+await a.getByRole('button', { name: /Verwerfen|Ja, verwerfen/ }).first().click(); await d.waitFor({ state: 'detached' });
+await neu(); d = a.getByRole('dialog', { name: 'Neue Erinnerung' }); await d.waitFor();
+await d.getByLabel('Woran erinnern?').fill('Fliesenleger Termin bestätigen lassen');
+await d.getByLabel('Notiz').fill('Bad OG, Fliesen sind bestellt');
+await d.getByRole('button', { name: 'OK' }).click(); await d.waitFor({ state: 'detached' }); await a.waitForTimeout(800);
+const n = ((await S()).nachricht ?? []).filter((x) => !x.geloescht && x.werte.art === 'erinnerung' && String(x.werte.quelle ?? '').startsWith('erinnerung|'));
+const in7 = new Date(Date.now() + 7 * 86400000).toLocaleDateString('sv');
+ok(n.length === 1 && n[0].werte.an === 'mk@buero.example' && n[0].werte.stand === 'wartet', 'an mich im Postausgang');
+ok(String(n[0]?.werte.faellig).slice(0, 10) === in7 && /Erinnerung: Fliesenleger/.test(n[0]?.werte.betreff) && /Bad OG/.test(n[0]?.werte.text) && n[0]?.werte.projekt, `fällig in einer Woche (${n[0]?.werte.faellig}), mit Notiz und Projekt`);
+ok(!fehler.length, 'keine JS-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
+await br.close();

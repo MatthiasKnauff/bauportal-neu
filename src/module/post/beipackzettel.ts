@@ -83,7 +83,7 @@ export const post: Beipackzettel = {
     { id: 'abnahmen', titel: 'Abnahmen', abschnitt: 'Post & Vorgänge', zeichen: 'pruefung', objekt: 'abnahme', brauchtProjekt: true,
       hilfe: 'Abnahme vor Ort wie bisher: Angaben, Mängel mit Fotos, Erklärung, drei Unterschriften am Gerät, Abschließen – das PDF kommt in den Projektordner, das Abnahmedatum in die Ausschreibung. Sobald Auftraggeber:in oder Auftragnehmer:in unterschrieben hat, ist der Inhalt fest; Ergänzungen danach als Nachtrag.' },
     { id: 'verlauf', titel: 'Verlauf', abschnitt: 'Post & Vorgänge', zeichen: 'verlauf', objekt: 'postvorgang', brauchtProjekt: true,
-      hilfe: 'Was mit wem hin und her ging: Vorgänge, Rügen und gesendete Nachrichten des Projekts in einer Liste – nach Art, Suche und „nur meine“, als CSV zum Weitergeben.' },
+      hilfe: 'Was mit wem hin und her ging: Vorgänge, Rügen, Abnahmen und gesendete Nachrichten des Projekts in einer Liste – nach Art, Suche und „nur meine“, als CSV zum Weitergeben.' },
     { id: 'einstellungen', titel: 'Einstellungen', abschnitt: 'Einstellungen', zeichen: 'einstellungen', einstellungen: 'post_einstellung',
       hilfe: 'Erinnerungen aus dem Bauzeitenplan (wie bisher): Kommt eine Firma zum ersten Mal auf die Baustelle, bekommt die Bauleitung des Projekts einige Tage vorher eine Erinnerung; Gewerke ohne Firma stehen zusammen in einer Erinnerung „Firma noch offen“. Verschickt wird gebündelt über die zentrale Versandstelle – Uhrzeit und Bündeln stehen unter Verwaltung → Mail & Versand.' },
   ],

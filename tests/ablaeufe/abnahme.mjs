@@ -76,5 +76,11 @@ const karte = a.locator('.platz-rechts');
 await karte.getByRole('button', { name: 'Nachtrag …' }).click(); await a.waitForTimeout(800);
 const nt = (await S()).abnahme.find((x) => x.werte.nachtrag_zu === ab.id);
 ok(!!nt && nt.werte.firma === firma.id && nt.werte.vorbehalt === true && !nt.werte.inhalt_fest, 'Nachtrag: eigene Abnahme mit Bezug, Angaben übernommen');
+// im Verlauf (wie bisher): die Abnahme und ihr Nachtrag, „Abnahmen“ als Auswahl (erst das Fenster des Nachtrags schließen)
+while (await a.getByRole('dialog').count()) { await a.keyboard.press('Escape'); await a.waitForTimeout(300); }
+await a.getByText('Verlauf', { exact: true }).first().click(); await a.waitForTimeout(800);
+await a.getByRole('radio', { name: /^Abnahmen/ }).click(); await a.waitForTimeout(300);
+const verlauf = await a.locator('.post-verlauf').innerText();
+ok(/Abnahme \(Nachtrag\)/.test(verlauf) && /abgeschlossen/.test(verlauf), 'Verlauf: Abnahme und Nachtrag');
 ok(!fehler.length, 'keine JavaScript-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
 await br.close();
