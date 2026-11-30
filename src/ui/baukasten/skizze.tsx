@@ -8,15 +8,16 @@ import { ich, neueKennung, rufOhneUhr } from '../unterbau/api';
 import { hinweis } from '../unterbau/meldungen';
 import { FeldEingabe } from './feld';
 import { UnterschriftFenster } from './unterschrift';
+import { StempelWahl, stempelListe } from './stempel';
 
 const ZEICHEN: Record<Form, string> = { stift: '✏️', marker: '🖍', pfeil: '↗', rechteck: '▭', kreis: '⭕', haken: '✔️', kreuz: '✖', text: 'T', bild: '✍' };
 
 /** form „auswahl“: nichts zeichnen, sondern Striche der Skizze auswählen (antippen oder Rahmen aufziehen) – nie Inhalte des PDFs. */
-export interface Werkzeug { form: Form | 'auswahl'; farbe: string; text: string; bild?: string }
+export interface Werkzeug { form: Form | 'auswahl'; farbe: string; text: string; bild?: string; verhaeltnis?: number }   // verhaeltnis: Breite zu Höhe eines Stempels (sonst Unterschrift)
 /** Die ausgewählten Striche (Kennungen) – eine Auswahl für die eine Fläche, auf der gerade skizziert wird. */
 export const [auswahl, setAuswahl] = createSignal<ReadonlySet<string>>(new Set());
 /** Nach dem Setzen einer Unterschrift geht es mit dem Stift weiter. */
-export const nachStrich = (w: Werkzeug): Werkzeug => (w.form === 'bild' ? { ...w, form: 'stift', bild: undefined, text: '' } : w);
+export const nachStrich = (w: Werkzeug): Werkzeug => (w.form === 'bild' ? { ...w, form: 'stift', bild: undefined, verhaeltnis: undefined, text: '' } : w);
 export const WERKZEUG_AB_WERK: Werkzeug = { form: 'stift', farbe: FARBEN[0]!, text: '' };
 
 /** Die Striche auf einem Ziel, älteste zuerst. */
@@ -33,6 +34,7 @@ export function strichSpeichern(projekt: string, ziel: string, anker: string, s:
 export function Skizzenwerkzeug(p: { ziel: string; wert: Werkzeug; onWert: (w: Werkzeug) => void; reihe?: string[] }) {
   const eigene = () => striche(p.ziel).filter((z) => z.werte.von === ich().id);
   const [unterschreiben, setUnterschreiben] = createSignal(false);
+  const [stempeln, setStempeln] = createSignal(false);
   const [rest, setRest] = createSignal([...(p.reihe ?? [])]);
   const [wer, setWer] = createSignal<string | undefined>(undefined);   // vorgegeben: wer jetzt unterschreibt
   const naechste = () => { const [x, ...r] = rest(); if (x === undefined) return; setRest(r); setWer(x); setUnterschreiben(true); };
@@ -70,12 +72,14 @@ export function Skizzenwerkzeug(p: { ziel: string; wert: Werkzeug; onWert: (w: W
       <Show when={p.wert.form === 'text'}>
         <FeldEingabe feld={{ name: 'text', titel: 'Text (dann auf die Stelle tippen)', art: 'text' }} wert={p.wert.text} onWert={(w) => p.onWert({ ...p.wert, text: String(w ?? '') })} />
       </Show>
-      <Show when={p.wert.form === 'bild'} fallback={<button class="knopf" onClick={() => setUnterschreiben(true)}>✍ Unterschreiben …</button>}>
-        <p class="still-text">Jetzt auf die Stelle tippen, an die die Unterschrift kommt.</p>
+      <Show when={p.wert.form === 'bild'} fallback={<><button class="knopf" onClick={() => setUnterschreiben(true)}>✍ Unterschreiben …</button>
+        <Show when={stempelListe().length}><button class="knopf" onClick={() => setStempeln(true)}>Stempel …</button></Show></>}>
+        <p class="still-text">Jetzt auf die Stelle tippen, an die {p.wert.verhaeltnis ? 'der Stempel' : 'die Unterschrift'} kommt.</p>
         <button class="knopf still" onClick={() => p.onWert(nachStrich(p.wert))}>Doch nicht</button>
       </Show>
       <Show when={unterschreiben()}><UnterschriftFenster anderer={wer()} onZu={() => { setUnterschreiben(false); setWer(undefined); setRest([]); }}
         onFertig={(g) => { setUnterschreiben(false); setWer(undefined); p.onWert({ ...p.wert, form: 'bild', bild: g.bild, text: g.text }); }} /></Show>
+      <Show when={stempeln()}><StempelWahl onZu={() => setStempeln(false)} onWahl={(bild, verhaeltnis) => { setStempeln(false); p.onWert({ ...p.wert, form: 'bild', bild, verhaeltnis, text: '' }); }} /></Show>
       <button class="knopf still" disabled={!eigene().length} onClick={weg}>Meinen letzten Strich löschen</button>
       <button class="knopf still" disabled={eigene().length < 2} onClick={alleWeg}>Alle meine Striche löschen</button>
       <p class="still-text klein-text">Die Skizze liegt als eigene Ebene auf dem Ausdruck und bleibt, wenn er sich ändert. Wer die Seite gerade offen hat, sieht sie sofort.</p>
@@ -171,7 +175,10 @@ export function Skizzenebene(p: { an: () => boolean; werkzeug: () => Werkzeug; s
     const l = lauf, w = p.werkzeug(); lauf = null; zeigen();
     if (w.form === 'auswahl') return;
     // Unterschrift: der Kasten beginnt an der angetippten Stelle (Maß wie die Linien: beim Ausdruck rund 50 × 18 mm)
-    if (w.form === 'bild') { const [x, y] = l.punkte[0]!; p.onStrich(l.anker, { form: 'bild', farbe: w.farbe, punkte: [[x, y - p.dicke * 15], [x + p.dicke * 83, y + p.dicke * 15]], text: w.text, bild: w.bild }); return; }
+    if (w.form === 'bild') {   // Unterschrift: Kasten wie eine Unterschriftszeile; Stempel: nach seinem Seitenverhältnis, mittig an der Stelle
+      const [x, y] = l.punkte[0]!, h = w.verhaeltnis ? p.dicke * 36 : p.dicke * 30, b = w.verhaeltnis ? Math.min(p.dicke * 110, h * w.verhaeltnis) : p.dicke * 83;
+      p.onStrich(l.anker, { form: 'bild', farbe: w.farbe, punkte: w.verhaeltnis ? [[x - b / 2, y - h / 2], [x + b / 2, y + h / 2]] : [[x, y - h / 2], [x + b, y + h / 2]], text: w.text, bild: w.bild }); return;
+    }
     if (!(ZWEI_PUNKTE.includes(w.form) && l.punkte.length < 2)) p.onStrich(l.anker, { form: w.form, farbe: w.farbe, punkte: l.punkte, ...(w.form === 'text' ? { text: w.text.trim() } : {}) });
   };
   return (

@@ -9,6 +9,7 @@ import { MeinPostfach } from './versand';
 import { BesprechungAbgleich, BesprechungKnopf, GrundlagenMerken } from './besprechung';
 import { GRUNDLAGEN } from '../module/ava/besprechung';
 import { BueroLogo } from './buerologo';
+import { BueroStempel } from './stempel';
 import { KatalogListe, KatalogNetz } from './katalognetz';
 import { Darstellungsseite } from './designwahl';
 import { GebaeudeTeile } from './gebaeudeschritte';
@@ -435,7 +436,7 @@ function Einstellungsseite(p: { objekt: string; schluessel: string; zusatz?: () 
   const z = () => sicht[p.objekt]?.[m().einzeln!];
   return <Rahmen schluessel={p.schluessel} inhalt={<section class="blatt frei"><Show when={z()} fallback={<p class="still-text">Wird geladen …</p>}>{(zeile) => <Detailkarte modell={m()} zeile={zeile()} zusatz={p.zusatz} />}</Show></section>} />;
 }
-const Buero = () => <Einstellungsseite objekt="buero" schluessel="verwaltung.buero" zusatz={() => <BueroLogo />} />;
+const Buero = () => <Einstellungsseite objekt="buero" schluessel="verwaltung.buero" zusatz={() => <><BueroLogo /><BueroStempel /></>} />;
 const PostEinstellungen = () => <Einstellungsseite objekt="post_einstellung" schluessel="post.einstellungen" zusatz={() =>
   <p class="still-text klein-text">An die Bauleitung des Projekts (Projektmitglieder mit der Rolle Bauleitung) – ohne Bauleitung keine Erinnerung. Nur aus der gültigen Version des Bauzeitenplans. Wann am Tag und wie gebündelt verschickt wird, steht an der zentralen Versandstelle: <button type="button" class="verweis" onClick={() => appOeffnen('verwaltung', 'mail')}>Verwaltung → Mail & Versand</button>.</p>} />;
 

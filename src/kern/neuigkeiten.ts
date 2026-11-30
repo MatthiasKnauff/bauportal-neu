@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-30-gm-planung', zeit: '2026-11-30T03:30', stand: 'NEU', app: 'gebaeudemodell', titel: 'Gebäudemodell: Reiter „Planung“ wie im Bauzeitenplan',
+  { id: '2026-11-30-stempel', zeit: '2026-11-30T04:00', stand: 'NEU', app: 'verwaltung', ansicht: 'buero', titel: 'Stempel wie bisher',
+    text: 'Unter Verwaltung → Büro & Standort lassen sich Stempel hochladen und benennen (Bürostempel, Prüfstempel, „Zahlbetrag siehe Anlage“ …). In der Druckvorschau und auf PDFs unter „Skizzieren“ → „Stempel …“ wählen und auf die Stelle tippen – der Stempel liegt wie eine Unterschrift als eigene Ebene darauf.' },
+  { id: '2026-11-30-gm-planung', zeit: '2026-11-30T03:30', stand: '2da858f', app: 'gebaeudemodell', titel: 'Gebäudemodell: Reiter „Planung“ wie im Bauzeitenplan',
     text: 'Im Gebäudemodell steht rechts neben „Details“ jetzt derselbe Reiter „Planung“ wie im Bauzeitenplan – Schritt für Schritt oder alles auf einer Seite, für das Gebäude der Version, die man gerade sieht. Gibt es einen gültigen Bauzeitenplan, kommen Leistungen und Baubeginn dazu. Die eigenen Schritte an der Gebäudekarte sind dafür weggefallen.' },
   { id: '2026-11-30-post-einstellungen', zeit: '2026-11-30T03:00', stand: '5961977', app: 'post', ansicht: 'einstellungen', titel: 'Post & Vorgänge: Einstellungen – Erinnerungen aus dem Bauzeitenplan',
     text: 'Wie bisher: Kommt eine Firma zum ersten Mal auf die Baustelle, bekommt die Bauleitung des Projekts einige Tage vorher eine Erinnerung (ab Werk 7 Tage); Gewerke ohne Firma stehen zusammen in einer Erinnerung „Firma noch offen“. Verschiebt sich der Termin im Plan, zieht die Erinnerung mit. Unter Post & Vorgänge → Einstellungen: an/aus, Vorlauf und ab wie vielen Tagen Pause ein Einsatz neu zählt. Verschickt wird gebündelt über die zentrale Versandstelle.' },

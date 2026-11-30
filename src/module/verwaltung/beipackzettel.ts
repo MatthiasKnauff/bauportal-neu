@@ -240,6 +240,18 @@ export const druckeinstellung: ObjektModell = {
   ],
 };
 
+// Stempel des Büros (wie bisher Verwaltung → Stempel): Bürostempel, Prüfstempel, „Zahlbetrag siehe Anlage“ … als Bild (kern_bild,
+// in der Datenbank, nie im Repo). Gesetzt werden sie in der Druckvorschau und auf PDFs wie eine Unterschrift (Skizze, Form „bild“).
+export const stempel: ObjektModell = {
+  name: 'stempel', titel: 'Stempel', titelMehrzahl: 'Stempel', anzeigeFeld: 'name', sortierFeld: 'name',
+  rechte: { lesen: OHNE_GAST, schreiben: ['bueroleitung'], loeschen: ['bueroleitung'] },
+  felder: [
+    { name: 'name', titel: 'Name', art: 'text', pflicht: true, inListe: true, breite: 240 },
+    { name: 'bild', titel: 'Bild', art: 'text', verborgen: true },          // Kennung in kern_bild (server/bild.ts)
+    { name: 'verhaeltnis', titel: 'Breite zu Höhe', art: 'zahl', verborgen: true },
+  ],
+};
+
 // Layouts des Büros (Layouteditor, entschieden 29.11.2026): je Ausdruck benannte Layouts – Felder der Seite (JSON, kern/druck.ts
 // Layoutfeld), ab wo der Inhalt fließt, Reihenfolge seiner Blöcke. Bearbeitet in der Druckvorschau (Art „Layout“) und unter Verwaltung → Vorlagen.
 export const drucklayout: ObjektModell = {
@@ -375,7 +387,7 @@ export const verwaltung: Beipackzettel = {
   version: '0.1.0',
   beschreibung: 'Benutzer, Rollen und Rechte, Bürodaten, Ablage, KI, Updates, Aufbau und Prüf-KI.',
   braucht: [],
-  objekte: [rolle, benutzer, recht, buero, ablage, mailserver, postfach, nachricht, meldung, druckeinstellung, drucklayout, druckvariable, ki_anbindung, pruefzugang, pruefrat, design, designWahl],
+  objekte: [rolle, benutzer, recht, buero, ablage, mailserver, postfach, nachricht, meldung, druckeinstellung, drucklayout, druckvariable, stempel, ki_anbindung, pruefzugang, pruefrat, design, designWahl],
   abgesetzt: ['Für mich'],   // wie im bisherigen Bauportal: „Für mich – <Name>“ farbig abgesetzt
   // Bereiche der Verwaltung (wie bisher je Rolle „– · sehen · ändern“, Entscheidung 28.11.2026); ab Werk nur Administrator:innen
   bereiche: [

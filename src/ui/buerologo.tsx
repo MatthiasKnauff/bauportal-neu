@@ -7,9 +7,10 @@ import { hinweis } from './unterbau/meldungen';
 
 const RAND = { breite: 900, hoehe: 360 };   // größer braucht der Briefkopf nicht
 
-async function verkleinern(datei: File): Promise<Blob> {
+/** Ein Bild im Browser verkleinern (als PNG) – rand: höchstens so groß (ab Werk für den Briefkopf). */
+export async function verkleinern(datei: File, rand = RAND): Promise<Blob> {
   const bild = await createImageBitmap(datei);
-  const f = Math.min(1, RAND.breite / bild.width, RAND.hoehe / bild.height);
+  const f = Math.min(1, rand.breite / bild.width, rand.hoehe / bild.height);
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(bild.width * f)); c.height = Math.max(1, Math.round(bild.height * f));
   c.getContext('2d')!.drawImage(bild, 0, 0, c.width, c.height);
