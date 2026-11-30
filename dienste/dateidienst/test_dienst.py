@@ -153,6 +153,18 @@ def main() -> None:
         assert c.post("/verschieben", json={"zugang": z, "pfad": "Eingang.pdf", "nach": "Scans/verarbeitet"}, headers=k).json()["name"] == "Eingang (2).pdf"
         assert open(f"{ordner}/Scans/verarbeitet/Eingang.pdf", "rb").read() == b"%PDF eins"
         assert c.post("/verschieben", json={"zugang": z, "pfad": "../x.pdf", "nach": "a"}, headers=k).status_code == 400
+        # Amtlicher Vordruck (Bauantrag): Felder lesen und ausfüllen
+        vd = base64.b64encode(open(os.path.join(os.path.dirname(__file__), "../../tests/daten/anlage_i_2.pdf"), "rb").read()).decode()
+        r = c.post("/formular/felder", json={"inhalt": vd}, headers=k)
+        assert r.status_code == 200, r.text
+        F = {f["name"]: f for f in r.json()["felder"]}
+        assert F["Text1"]["tu"] == "Bauherrschaft Name" and F["KK1"]["typ"] == "kreuz" and len(F) == 13, F
+        r = c.post("/formular/fuellen", json={"inhalt": vd, "werte": {"Text1": "Familie Muster", "KK1": True}}, headers=k)
+        assert r.status_code == 200 and r.content.startswith(b"%PDF"), r.text
+        from pypdf import PdfReader
+        g = PdfReader(io.BytesIO(r.content)).get_fields()
+        assert g["Text1"].get("/V") == "Familie Muster" and g["KK1"].get("/V") == "/Yes", g
+        assert c.post("/formular/felder", json={"inhalt": base64.b64encode(b"kein pdf").decode()}, headers=k).status_code == 415
         print("Dateidienst: alle Prüfungen bestanden")
 
 

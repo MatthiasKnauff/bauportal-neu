@@ -6,6 +6,9 @@ import type { Zeile } from '../kern/befehl';
 import { gilt, type Feld, type Wert } from '../kern/modell';
 import { ANTRAG_FELDER, BAUVORLAGEN, SCHRITTE, ZIEL_OBJEKT, bvStand, erkennen, fehlt, giltFeld, nachFrist, vorschlaege, type AntragFeld, type Datei, type SchrittId, type Ziel } from '../module/bauantrag/antrag';
 import { BV_STAENDE } from '../module/bauantrag/beipackzettel';
+import { anlageFuer, ausfuellen, type Antragswerte, type Formularfeld } from '../module/bauantrag/formular';
+import { dateiWaehlen } from './baukasten/dateiwahl';
+import { base64 } from './baukasten/bilder';
 import { BUERO_ID, KONTO_FELDER } from '../module/verwaltung/beipackzettel';
 import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung, ruf } from './unterbau/api';
@@ -173,7 +176,7 @@ function Bauvorlagen(p: Mitte): JSX.Element {
                   onClick={() => setzen(b.schluessel, b.eintrag, { stand: s.wert }, `${b.titel}: ${s.titel}`)}>{s.titel}</button>}</For>
               </div>
             </div>
-            <Show when={b.schluessel === 'antrag'}><small class="still-text">kommt aus dem Bauportal (amtlicher Vordruck, nächste Stufe)</small></Show>
+            <Show when={b.schluessel === 'antrag'}><small class="still-text">kommt aus „Vordrucke“ (amtlicher Vordruck, aus dem Antrag ausgefüllt)</small></Show>
             <Show when={b.dateien.length}>
               <div class="ba-dateien"><For each={b.dateien}>{(x) => <a href={dateiLink(x.pfad)} target="_blank" rel="noopener" title={x.pfad}>{x.pfad.split('/').pop()}</a>}</For>
                 <Show when={!b.eintrag?.werte.stand && b.stand === 'da'}><small class="still-text">erkannt am Dateinamen</small></Show></div>
@@ -200,12 +203,101 @@ function Bauvorlagen(p: Mitte): JSX.Element {
   );
 }
 
+// ---------- Vordrucke: amtliche Formulare des Landes, aus dem Antrag ausgefüllt ----------
+const txt = (w: Wert | undefined) => (w === null || w === undefined ? '' : String(w));
+/** Die Werte des Antrags in den Teilen, in denen Vordrucke sie brauchen. */
+function antragswerte(d: ReturnType<typeof antragDaten>, bv: string[]): Antragswerte {
+  const k = (id: Wert | undefined) => (id ? sicht.kontakt?.[String(id)]?.werte ?? {} : {});
+  const bh = d.zeile('bauherr')?.werte ?? {}, ev = d.zeile('entwurf')?.werte ?? {}, bu = d.zeile('buero')?.werte ?? {};
+  const W = (z: Ziel, f: string) => txt(d.wirksam(z, f)), zahl = (z: Ziel, f: string) => { const v = Number(d.wirksam(z, f)); return Number.isFinite(v) && d.wirksam(z, f) != null && d.wirksam(z, f) !== '' ? v : null; };
+  const persoenlich = W('antrag', 'ev_wahl') === 'persoenlich';
+  return {
+    behoerde: txt(k(d.wirksam('projekt', 'behoerde')).name), bh_name: txt(bh.name), bh_vertreter: txt(k(d.wirksam('projekt', 'bh_vertreter')).name),
+    bh_strasse: txt(bh.strasse), bh_plz: txt(bh.plz), bh_ort: txt(bh.ort), bh_tel: txt(bh.telefon), bh_mail: txt(bh.email),
+    ev_name: persoenlich ? txt(ev.name) : txt(bu.name), ev_beruf: txt(ev.beruf), ev_kammer: txt(ev.kammer), ev_kammernr: txt(ev.kammernr),
+    ev_strasse: txt(bu.strasse), ev_plz: txt(bu.plz), ev_ort: txt(bu.ort), ev_tel: txt(bu.telefon), ev_mail: persoenlich ? txt(ev.email) || txt(bu.email) : txt(bu.email),
+    gs_strasse: W('projekt', 'strasse'), gs_plz: W('projekt', 'plz'), gs_ort: W('projekt', 'ort'), gemarkung: W('projekt', 'gemarkung'), flur: W('projekt', 'flur'), flurstueck: W('projekt', 'flurstueck'),
+    bezeichnung: W('antrag', 'bezeichnung'), rohbau: zahl('antrag', 'rohbau'), herstellung: zahl('antrag', 'herstellung'),
+    verfahren: W('antrag', 'verfahren'), verfahrensart: W('antrag', 'verfahrensart'), gebaeudeklasse: W('projekt', 'gebaeudeklasse'), sonderbau: W('projekt', 'sonderbau'),
+    bauvorlagen: bv, heute: new Date().toLocaleDateString('sv'),
+  };
+}
+const felderVon = (v: Zeile): Formularfeld[] => { try { return JSON.parse(String(v.werte.felder ?? '[]')) as Formularfeld[]; } catch { return []; } };
+
+function Vordrucke(p: Mitte): JSX.Element {
+  const d = antragDaten(p), bv = createMemo(bauvorlagenStand(p));
+  const land = () => txt(d.wirksam('antrag', 'bundesland'));
+  const desLandes = createMemo(() => lebende('vordruck').filter((v) => v.werte.land === land() && v.werte.entfallen !== true)
+    .sort((a, b) => txt(a.werte.nr).localeCompare(txt(b.werte.nr), 'de', { numeric: true }) || txt(b.werte.fassung).localeCompare(txt(a.werte.fassung))));
+  const vorschlag = () => { const nr = anlageFuer(txt(d.wirksam('antrag', 'verfahren')), txt(d.wirksam('projekt', 'sonderbau')), txt(d.wirksam('antrag', 'verfahrensart'))); return desLandes().find((v) => v.werte.nr === nr); };
+  const gewaehlt = () => { const g = txt(d.a()?.werte.vordrucke); return g ? g.split(',').filter(Boolean) : vorschlag() ? [vorschlag()!.id] : []; };
+  const umschalten = (id: string) => {
+    const neu = gewaehlt().includes(id) ? gewaehlt().filter((x) => x !== id) : [...gewaehlt(), id];
+    d.schreiben('antrag', modell('bauantrag').felder.find((f) => f.name === 'vordrucke')!, neu.join(','));
+  };
+  const angaben = createMemo(() => Object.fromEntries(lebende('vordruck_angabe').filter((x) => x.werte.projekt === projektId()).map((x) => [txt(x.werte.schluessel), txt(x.werte.wert)])));
+  const W = createMemo(() => antragswerte(d, bv().filter((b) => b.stand === 'da').map((b) => b.schluessel)));
+  const angabeSetzen = (schluessel: string, wert: string) => {
+    const z = lebende('vordruck_angabe').find((x) => x.werte.projekt === projektId() && x.werte.schluessel === schluessel);
+    if (z) ausfuehren({ objekt: 'vordruck_angabe', art: 'aendern', objektId: z.id, werte: { wert } }, 'Angabe im Vordruck');
+    else ausfuehren({ objekt: 'vordruck_angabe', art: 'anlegen', objektId: neueKennung(), werte: { projekt: projektId(), schluessel, wert } }, 'Angabe im Vordruck');
+  };
+  const ansehen = async (v: Zeile) => {
+    const fenster = window.open('', '_blank');
+    try {
+      const r = await fetch(`/api/vordruck/${v.id}/ausfuellen`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ werte: ausfuellen(felderVon(v), W(), angaben(), v.id).werte }) });
+      if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { fehler?: string }).fehler ?? 'Der Vordruck lässt sich nicht ausfüllen');
+      const url = URL.createObjectURL(await r.blob());
+      if (fenster) fenster.location.href = url; else window.open(url, '_blank');
+    } catch (e) { fenster?.close(); hinweis((e as Error).message, { art: 'fehler' }); }
+  };
+  const hochladen = () => dateiWaehlen('.pdf', async (f) => {
+    try { const r = await ruf<{ felder: number }>('/api/vordruck', { name: f.name, inhalt: await base64(f), land: land() }); hinweis(`Vordruck hochgeladen – ${r.felder} Formularfelder.`); }
+    catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
+  });
+  p.setKnoepfe(darf('vordruck', 'schreiben') ? [{ titel: 'Vordruck hochladen …', zeichen: 'datei_hoch', gruppe: 'Datei', tun: hochladen }] : []);
+  const kreuzFeld = (titel: string): Feld => ({ name: 'wert', titel, art: 'auswahl', optionen: [{ wert: '', titel: '–' }, { wert: 'ja', titel: 'angekreuzt' }, { wert: 'nein', titel: 'nicht angekreuzt' }] });
+  return (
+    <div class="blatt ba-vordrucke">
+      <Show when={land()} fallback={<p class="still-text">Erst unter „Verfahren“ das Bundesland wählen.</p>}>
+        <Show when={desLandes().length} fallback={<p class="still-text">Für {land()} liegen noch keine Vordrucke vor. {darf('vordruck', 'schreiben') ? '„Vordruck hochladen …“ oben – einmal fürs Büro, danach in jedem Antrag.' : 'Das Büro lädt sie einmal hoch.'}</p>}>
+          <ul class="ba-liste">
+            <For each={desLandes()}>{(v) => {
+              const an = () => gewaehlt().includes(v.id);
+              const f = createMemo(() => ausfuellen(felderVon(v), W(), angaben(), v.id));
+              const offen = () => f().angaben.filter((x) => !x.amt);
+              return (
+                <li class="ba-vorlage" classList={{ gewaehlt: an() }}>
+                  <div class="ba-vorlage-kopf">
+                    <button type="button" role="switch" aria-checked={an()} class="schalter" classList={{ aktiv: an() }} disabled={!darf('bauantrag', 'schreiben')} aria-label={`${txt(v.werte.titel)} im Antrag`} onClick={() => umschalten(v.id)}><span /></button>
+                    <b>{v.werte.nr ? `Anlage ${txt(v.werte.nr)} – ` : ''}{txt(v.werte.titel)}</b>
+                    <small class="still-text">{v.id === vorschlag()?.id ? 'passt zum Verfahren · ' : ''}{felderVon(v).length} Felder, {f().zugeordnet} aus dem Antrag{v.werte.fassung ? ` · Fassung ${txt(v.werte.fassung).split('-').reverse().join('.')}` : ''}</small>
+                    <button type="button" class="knopf klein" onClick={() => void ansehen(v)}>Ausgefüllt ansehen</button>
+                  </div>
+                  <Show when={an() && offen().length}>
+                    <details class="ba-angaben"><summary>Angaben dieses Vordrucks · {offen().filter((x) => !x.wert).length} von {offen().length} offen</summary>
+                      <div class="ba-nach">
+                        <For each={offen()}>{(x) => <FeldEingabe feld={x.feld.typ === 'kreuz' ? kreuzFeld(x.titel) : { name: 'wert', titel: x.titel, art: 'text' }} wert={x.wert || null}
+                          gesperrt={!darf('vordruck_angabe', 'schreiben')} onWert={(w) => angabeSetzen(x.schluessel, txt(w))} />}</For>
+                      </div>
+                    </details>
+                  </Show>
+                </li>
+              );
+            }}</For>
+          </ul>
+        </Show>
+      </Show>
+    </div>
+  );
+}
+
 /** Prüfen: was vor dem Einreichen noch fehlt – je Schritt, mit Sprung dorthin. */
 function Pruefen(p: Mitte): JSX.Element {
   const app = useContext(AppUmgebung);
   const offen = createMemo(offenVon(p));
   const titel = (a: AntragFeld) => a.titel ?? modell(ZIEL_OBJEKT[a.ziel]).felder.find((f) => f.name === a.feld)?.titel ?? a.feld;
-  const schritte = () => SCHRITTE.filter((s) => s.id !== 'pruefen' && s.id !== 'bauvorlagen').map((s) => ({ ...s, felder: offen().feld.filter((a) => a.schritt === s.id) })).filter((s) => s.felder.length);
+  const schritte = () => SCHRITTE.filter((s) => !['pruefen', 'bauvorlagen', 'vordrucke'].includes(s.id)).map((s) => ({ ...s, felder: offen().feld.filter((a) => a.schritt === s.id) })).filter((s) => s.felder.length);
   return (
     <div class="blatt ba-pruefen">
       <Show when={offen().feld.length || offen().bauvorlagen.length} fallback={<p class="ba-ok">✓ Alle Pflichtangaben und Pflicht-Bauvorlagen sind da.</p>}>
@@ -227,7 +319,7 @@ function Pruefen(p: Mitte): JSX.Element {
 /** Abfolge oben (wie bisher): die Schritte, rot mit Zahl, wo Pflichtangaben fehlen. */
 function abfolge(p: Mitte, ansicht: string) {
   const offen = offenVon(p)();
-  const zahl = (s: SchrittId) => (s === 'bauvorlagen' ? offen.bauvorlagen.length : s === 'pruefen' ? 0 : offen.feld.filter((a) => a.schritt === s).length);
+  const zahl = (s: SchrittId) => (s === 'bauvorlagen' ? offen.bauvorlagen.length : s === 'pruefen' || s === 'vordrucke' ? 0 : offen.feld.filter((a) => a.schritt === s).length);
   const schritte = SCHRITTE.map((s) => ({ id: s.id, titel: s.titel, offen: zahl(s.id) }));
   const erster = schritte.find((s) => s.offen)?.id ?? 'pruefen';
   return { schritte, stand: erster, hier: ansicht };
@@ -240,6 +332,7 @@ export const BAUANTRAG_MITTE: Record<string, Anpassung> = {
   'bauantrag.beteiligte': { mitte: (p) => <Angaben {...p} schritt="beteiligte" /> },
   'bauantrag.grundstueck': { mitte: (p) => <Angaben {...p} schritt="grundstueck" /> },
   'bauantrag.vorhaben': { mitte: (p) => <Angaben {...p} schritt="vorhaben" /> },
+  'bauantrag.vordrucke': { mitte: (p) => <Vordrucke {...p} /> },
   'bauantrag.bauvorlagen': { mitte: (p) => <Bauvorlagen {...p} /> },
   'bauantrag.pruefen': { mitte: (p) => <Pruefen {...p} /> },
 };

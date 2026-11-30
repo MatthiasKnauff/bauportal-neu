@@ -2151,3 +2151,6 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .ba-frist { color: #8a4b08; }
 .ba-pruefen section { border-bottom: 1px solid var(--rand); padding-bottom: calc(10 * var(--px)); } .ba-pruefen h3 { color: #b3261e; margin: 0 0 calc(4 * var(--px)); }
 .ba-ok { color: #2e6b30; font-weight: 600; }
+.ba-vorlage.gewaehlt { border-color: color-mix(in srgb, var(--akzent) 45%, var(--rand)); }
+.ba-angaben summary { cursor: pointer; color: var(--text-still); font-size: .92em; }
+.ba-angaben[open] summary { margin-bottom: calc(6 * var(--px)); }

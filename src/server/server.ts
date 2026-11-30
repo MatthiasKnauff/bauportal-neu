@@ -27,6 +27,7 @@ import { ablageRouten } from './ablage';
 import { ifcRouten } from './ifc';
 import { netzRouten } from './netz';
 import { avaRouten } from './ava';
+import { bauantragRouten } from './bauantrag';
 import { assistentRouten } from './assistent';
 import { uebernahmeRouten } from './uebernahme';
 import { druckRouten } from './druck';
@@ -256,6 +257,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   liveRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   skizzeRouten(app, { nurAngemeldet });
   avaRouten(app, { db, register, nurAngemeldet });
+  bauantragRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   assistentRouten(app, { db, register, nurAngemeldet });
   druckRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
   bauzeitenplanRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet });

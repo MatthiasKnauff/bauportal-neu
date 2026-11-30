@@ -51,7 +51,7 @@ async function zugang(db: Db): Promise<Zugang> {
   if (!z?.freigabe) throw new Dienstfehler('Die Ablage ist noch nicht eingerichtet (Verwaltung → Ablage)', 409);
   return { freigabe: z.freigabe, benutzer: z.benutzer, domaene: z.domaene, kennwort: (await geheimnisLesen(db, 'ablage.kennwort')) ?? '' };
 }
-async function dienst(pfad: string, body: unknown, zeit = 60000): Promise<Response> {
+export async function dienst(pfad: string, body: unknown, zeit = 60000): Promise<Response> {
   let r: Response;
   try {
     r = await fetch(`${process.env.DATEIDIENST_URL ?? 'http://dateidienst:8000'}${pfad}`, {

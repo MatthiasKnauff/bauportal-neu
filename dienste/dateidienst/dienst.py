@@ -570,3 +570,89 @@ def schreiben(a: Ablegen, x_schluessel: str | None = Header(default=None)):
         raise
     except Exception as e:  # noqa: BLE001
         raise _deute(e) from e
+
+
+# ---------- Amtliche Vordrucke (Bauantrag): Formularfelder lesen und ausfüllen – gespeichert wird hier nichts ----------
+class Formular(BaseModel):
+    inhalt: str                          # PDF als Base64
+    werte: dict[str, str | bool] = {}    # Feldname → Text; Kästchen: true/false oder Zustand („/4“)
+
+
+def _formular_pdf(inhalt: str) -> bytes:
+    try:
+        daten = base64.b64decode(inhalt, validate=True)
+    except (binascii.Error, ValueError):
+        raise Fehler("Der Inhalt der Datei ist nicht lesbar") from None
+    if len(daten) > LESEN_GRENZE:
+        raise Fehler("Die Datei ist größer als 40 MB", 413)
+    if not daten.startswith(b"%PDF"):
+        raise Fehler("Ein Vordruck muss ein PDF sein", 415)
+    return daten
+
+
+def formularfelder(daten: bytes) -> list[dict]:
+    """Felder eines PDF-Formulars in der Reihenfolge des Formulars: Name, Beschriftung (Tooltip), Art (text · kreuz · wahl),
+    Zustand für „angekreuzt“, mögliche Zustände (Optionsfelder) und Seite."""
+    from pypdf import PdfReader
+    rd = PdfReader(io.BytesIO(daten))
+    seite_von: dict[str, int] = {}
+    for i, s in enumerate(rd.pages):
+        for a in s.get("/Annots") or []:
+            o = a.get_object()
+            n = o.get("/T") or (o.get("/Parent") or {}).get("/T") if hasattr(o, "get") else None
+            if n is not None:
+                seite_von.setdefault(str(n), i + 1)
+    aus = []
+    for name, f in (rd.get_fields() or {}).items():
+        typ = f.get("/FT")
+        zustaende = [str(x) for x in (f.get("/_States_", []) or []) if x != "/Off"] if typ == "/Btn" else []
+        aus.append({"name": name, "tu": str(f.get("/TU") or ""), "typ": {"/Tx": "text", "/Btn": "kreuz", "/Ch": "wahl"}.get(typ, "text"),
+                    "an": (zustaende[0] if zustaende else "/Yes") if typ == "/Btn" else "", "zustaende": zustaende,
+                    "radio": bool(int(f.get("/Ff") or 0) & 32768), "seite": seite_von.get(name.split(".")[-1], 0)})
+    return aus
+
+
+@app.post("/formular/felder")
+def formular_felder(a: Formular, x_schluessel: str | None = Header(default=None)):
+    _pruefe(x_schluessel)
+    daten = _formular_pdf(a.inhalt)
+    try:
+        return {"felder": formularfelder(daten)}
+    except Exception as e:  # noqa: BLE001 – kaputtes oder verschlüsseltes PDF
+        raise Fehler(f"Die Felder des Vordrucks lassen sich nicht lesen ({type(e).__name__})", 422) from e
+
+
+@app.post("/formular/fuellen")
+def formular_fuellen(a: Formular, x_schluessel: str | None = Header(default=None)):
+    """Vordruck mit den Werten ausfüllen (wie bisher: Felder bleiben ausfüllbar, Leser zeichnen die Werte selbst)."""
+    _pruefe(x_schluessel)
+    daten = _formular_pdf(a.inhalt)
+    from pypdf import PdfReader, PdfWriter
+    from pypdf.generic import BooleanObject, NameObject
+    try:
+        felder = {f["name"]: f for f in formularfelder(daten)}
+        werte: dict[str, str] = {}
+        for n, v in a.werte.items():
+            f = felder.get(n)
+            if not f:
+                continue
+            if f["typ"] == "kreuz":
+                werte[n] = v if isinstance(v, str) and v.startswith("/") else ((f["an"] or "/Yes") if v else "/Off")
+            else:
+                werte[n] = str(v)
+        w = PdfWriter(clone_from=PdfReader(io.BytesIO(daten)))
+        for seite in w.pages:
+            try:
+                w.update_page_form_field_values(seite, werte, auto_regenerate=False)
+            except Exception:  # noqa: BLE001 – Seite ohne Felder
+                pass
+        try:
+            w._root_object["/AcroForm"][NameObject("/NeedAppearances")] = BooleanObject(True)
+        except Exception:  # noqa: BLE001 – Formular ohne AcroForm
+            pass
+        aus = io.BytesIO(); w.write(aus)
+    except Fehler:
+        raise
+    except Exception as e:  # noqa: BLE001
+        raise Fehler(f"Der Vordruck lässt sich nicht ausfüllen ({type(e).__name__})", 422) from e
+    return Response(aus.getvalue(), media_type="application/pdf")

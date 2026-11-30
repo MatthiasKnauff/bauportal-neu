@@ -13,7 +13,7 @@ await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Bauant
 await a.getByRole('button', { name: /anlegen …$/ }).click();
 const d = a.getByRole('dialog'); await d.getByLabel('Name der Version').fill('Hauptantrag'); await d.getByRole('button', { name: 'Anlegen' }).click(); await a.waitForTimeout(700);
 const abf = a.locator('ol.abfolge');
-ok(await abf.locator('li').count() === 6 && await abf.locator('li.rot').count() >= 3, 'Abfolge mit sechs Schritten, rot wo Pflichtangaben fehlen');
+ok(await abf.locator('li').count() === 7 && await abf.locator('li.rot').count() >= 3, 'Abfolge mit sieben Schritten, rot wo Pflichtangaben fehlen');
 const z = async (t) => Number((await abf.locator('li', { hasText: t }).locator('.abfolge-offen').innerText().catch(() => '0')) || 0);
 // 2. Verfahren: ab Werk „Antrag auf Baugenehmigung“
 const m = a.locator('.ba-schritt');
@@ -30,6 +30,24 @@ await abf.getByRole('button', { name: /Vorhaben/ }).click(); await a.waitForTime
 ok(await a.locator('.ba-schritt .feld', { hasText: 'Genaue Bezeichnung' }).locator('.herkunft-geerbt').count() === 1, 'Bezeichnung: Vorschlag aus den Projektdaten');
 await a.locator('.ba-schritt .feld', { hasText: 'Art des Vorhabens' }).locator('.auswahlliste-knopf').click(); await a.getByRole('option', { name: 'Errichtung' }).click(); await a.waitForTimeout(500);
 ok(((await S()).bauantrag ?? []).filter((x) => !x.geloescht).length === 1, 'erste Angabe legt den Antrag an (einmal)');
+// 4b. Vordrucke: Bundesland wählen, Vordruck hochladen (passt zum Verfahren: Anlage I/2), Angabe eintragen, ausgefüllt holen
+await abf.getByRole('button', { name: /Verfahren/ }).click(); await a.waitForTimeout(300);
+await a.locator('.ba-schritt .feld', { hasText: 'Bundesland' }).locator('.auswahlliste-knopf').click(); await a.getByRole('option', { name: 'Nordrhein-Westfalen' }).click(); await a.waitForTimeout(400);
+await abf.getByRole('button', { name: /Vordrucke/ }).click(); await a.waitForTimeout(400);
+const [wahl] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: /Vordruck hochladen/ }).click()]);
+await wahl.setFiles(new URL('../daten/anlage_i_2.pdf', import.meta.url).pathname); await a.waitForTimeout(2500);
+const vd = ((await S()).vordruck ?? []).find((x) => !x.geloescht);
+ok(vd?.werte.nr === 'I/2' && vd.werte.land === 'Nordrhein-Westfalen' && JSON.parse(vd.werte.felder).length === 13, 'Vordruck hochgeladen: Anlage I/2, 13 Felder');
+const vz = a.locator('.ba-vordrucke .ba-vorlage').first();
+ok(/passt zum Verfahren/.test(await vz.innerText()) && await vz.getByRole('switch').getAttribute('aria-checked') === 'true', 'passt zum Verfahren und ist gewählt');
+await vz.locator('summary').click();
+await vz.locator('.feld', { hasText: 'Anzahl der Aufzüge' }).locator('input').fill('1'); await a.keyboard.press('Tab'); await a.waitForTimeout(500);
+ok(((await S()).vordruck_angabe ?? []).some((x) => x.werte.schluessel === 'a:anzahl_der_aufzuege' && x.werte.wert === '1'), 'Angabe gilt fürs Projekt');
+const pdf = await a.request.post(`${B}/api/vordruck/${vd.id}/ausfuellen`, { data: { werte: { Text1: 'Familie Muster', KK1: true } } });
+ok(pdf.ok() && (await pdf.body()).subarray(0, 4).toString() === '%PDF', 'ausgefüllter Vordruck kommt als PDF');
+const [antw] = await Promise.all([a.waitForResponse((r) => r.url().endsWith('/ausfuellen')), a.waitForEvent('popup'), vz.getByRole('button', { name: 'Ausgefüllt ansehen' }).click()]);
+ok(antw.ok() && antw.headers()['content-type'] === 'application/pdf', 'Ausgefüllt ansehen holt das ausgefüllte PDF in ein neues Fenster');
+for (const p of a.context().pages()) if (p !== a) await p.close();
 // 5. Bauvorlagen: Statik wird nachgereicht bis …
 await abf.getByRole('button', { name: /Bauvorlagen/ }).click(); await a.waitForTimeout(600);
 const st = a.locator('.ba-vorlage', { hasText: 'Standsicherheitsnachweis' });

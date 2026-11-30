@@ -40,6 +40,7 @@ export const bauantrag: ObjektModell = {
     { name: 'art', titel: 'Art des Vorhabens', art: 'auswahl', alsListe: true, gruppe: 'Vorhaben', optionen: [{ wert: '', titel: '–' }, ...ARTEN.map((a) => ({ wert: a, titel: a }))] },
     { name: 'rohbau', titel: 'Rohbaukosten in €', art: 'zahl', kartenBreite: 3, gruppe: 'Kosten' },
     { name: 'herstellung', titel: 'Herstellungskosten in €', art: 'zahl', kartenBreite: 3, gruppe: 'Kosten' },
+    { name: 'vordrucke', titel: 'Vordrucke (leer: wie vorgeschlagen)', art: 'text', verborgen: true },   // Kennungen der gewählten Vordrucke, mit Komma
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Notiz' },
   ],
 };
@@ -61,6 +62,33 @@ export const bauvorlage: ObjektModell = {
   ],
 };
 
+/** Amtlicher Vordruck des Büros (je Land, wie bisher): das PDF liegt im Datenordner des Bauportals (Name = Prüfsumme), am Eintrag
+ *  stehen Anlage-Nummer, Titel, Fassung und die Formularfelder (vom Dateidienst gelesen) – ausgefüllt wird beim Ansehen und Drucken. */
+export const vordruck: ObjektModell = {
+  name: 'vordruck', titel: 'Vordruck', titelMehrzahl: 'Vordrucke', anzeigeFeld: 'titel', sortierFeld: 'nr',
+  rechte: { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'bauleitung'], loeschen: ['bueroleitung'] },
+  felder: [
+    { name: 'land', titel: 'Bundesland', art: 'auswahl', alsListe: true, inListe: true, breite: 180, optionen: BUNDESLAENDER.map((b) => ({ wert: b, titel: b })), gruppe: 'Vordruck' },
+    { name: 'nr', titel: 'Anlage (z. B. I/2)', art: 'text', inListe: true, breite: 90, kartenBreite: 2, gruppe: 'Vordruck' },
+    { name: 'titel', titel: 'Titel', art: 'text', pflicht: true, inListe: true, breite: 320, gruppe: 'Vordruck' },
+    { name: 'fassung', titel: 'Fassung vom', art: 'datum', inListe: true, breite: 110, kartenBreite: 3, gruppe: 'Vordruck' },
+    { name: 'datei', titel: 'Datei (Prüfsumme)', art: 'text', verborgen: true },
+    { name: 'dateiname', titel: 'Dateiname', art: 'text', spalte: true, breite: 220, gruppe: 'Vordruck' },
+    { name: 'felder', titel: 'Formularfelder', art: 'langtext', verborgen: true },
+    { name: 'entfallen', titel: 'nicht mehr verwenden', art: 'ja_nein', spalte: true, breite: 90, gruppe: 'Vordruck' },
+  ],
+};
+/** Angabe eines Vordrucks, die nicht aus dem Antrag kommt (wie bisher): einmal eingetragen, gilt sie in jedem Vordruck mit derselben
+ *  Beschriftung – auch im nächsten Antrag des Projekts. */
+export const vordruckAngabe: ObjektModell = {
+  name: 'vordruck_angabe', titel: 'Angabe im Vordruck', titelMehrzahl: 'Angaben der Vordrucke', anzeigeFeld: 'schluessel', projektFeld: 'projekt', rechte,
+  felder: [
+    { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
+    { name: 'schluessel', titel: 'Angabe', art: 'text', pflicht: true, inListe: true, breite: 300 },
+    { name: 'wert', titel: 'Wert', art: 'text', inListe: true, breite: 300 },
+  ],
+};
+
 export const bauantragModul: Beipackzettel = {
   id: 'bauantrag',
   zeichen: 'bauantrag',
@@ -70,7 +98,7 @@ export const bauantragModul: Beipackzettel = {
   beschreibung: 'Bauantrag Schritt für Schritt aus dem, was das Bauportal schon weiß – mit Bauvorlagen und was noch fehlt.',
   braucht: ['projekte', 'adressen', 'verwaltung'],
   handy: 'ansicht',
-  objekte: [bauantrag, bauvorlage],
+  objekte: [bauantrag, bauvorlage, vordruck, vordruckAngabe],
   versionen: [{ bereich: 'bauantrag', titel: 'Bauantrag', wege: ['kopie', 'leer', 'projekt'] }],
   // Bauvorlageberechtigung (wie bisher Mein Konto bzw. das Büro) und Netto-Raumfläche am Projekt
   ergaenzt: [
@@ -91,9 +119,13 @@ export const bauantragModul: Beipackzettel = {
       hilfe: 'Lage und Planungsrecht – aus den Projektdaten (Grundstück auch „Aus dem Kataster holen“ in den Projektdaten).' },
     { id: 'vorhaben', titel: 'Vorhaben & Kenndaten', abschnitt: 'Antrag', zeichen: 'gebaeude', objekt: 'bauantrag', brauchtProjekt: true,
       hilfe: 'Bezeichnung, Art und Kennzahlen des Vorhabens. Leere Felder zeigen, was das Gebäudemodell oder die Projektdaten dazu wissen – das gilt, bis du etwas Eigenes einträgst.' },
+    { id: 'vordrucke', titel: 'Vordrucke', abschnitt: 'Antrag', zeichen: 'pdf', objekt: 'bauantrag', brauchtProjekt: true,
+      hilfe: 'Die amtlichen Vordrucke des Landes, ausgefüllt aus dem Antrag. Vorgeschlagen ist, was zum Verfahren passt (NRW: Anlage I/1, I/2 oder I/3). Was kein Antragsfeld ist, steht darunter als „Angabe“ – einmal eingetragen, gilt sie in jedem Vordruck mit derselben Beschriftung, auch im nächsten Antrag. Neue Vordrucke lädt das Büro hier hoch.' },
     { id: 'bauvorlagen', titel: 'Bauvorlagen', abschnitt: 'Antrag', zeichen: 'dateien', objekt: 'bauantrag', brauchtProjekt: true,
       hilfe: 'Welche Unterlagen das Verfahren verlangt. Dateien im Projektordner werden am Namen erkannt. Je Vorlage: liegt vor · fehlt · wird nachgereicht · entfällt. Bei „wird nachgereicht“: wer liefert und bis wann – als Datum oder so viele Tage vor einer Leistung des Bauzeitenplans (die Frist wandert mit). Fristen stehen in „Alles offen“.' },
     { id: 'pruefen', titel: 'Prüfen', abschnitt: 'Antrag', zeichen: 'pruefung', objekt: 'bauantrag', brauchtProjekt: true,
       hilfe: 'Was vor dem Einreichen noch fehlt – mit Sprung an die Stelle.' },
+    { id: 'alle_vordrucke', titel: 'Alle Vordrucke', abschnitt: 'Vorlagen', zeichen: 'kataloge', objekt: 'vordruck', baum: ['land'],
+      hilfe: 'Die amtlichen Vordrucke des Büros je Bundesland. Hochladen in „Vordrucke“ eines Antrags; hier Anlage-Nummer, Titel und Fassung pflegen oder einen Vordruck ausmustern.' },
   ],
 };
