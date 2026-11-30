@@ -54,12 +54,12 @@
   {
    "id": "baupreisindex",
    "titel": "Baupreisindex",
-   "beschreibung": "24 Werte für Wohn-, Büro- und gewerbliche Betriebsgebäude (2021 = 100) – zum Hochrechnen von Kennwerten auf den heutigen Stand.",
-   "version": 1,
+   "beschreibung": "38 Werte für Wohn-, Büro- und gewerbliche Betriebsgebäude (2021 = 100): Jahresdurchschnitte ab 2010 und Quartale ab 2021 – zum Hochrechnen von Kennwerten und Katalogpreisen auf den heutigen Stand.",
+   "version": 2,
    "stand": "2026-III",
-   "quelle": "Statistisches Bundesamt, Baupreisindizes für den Neubau in konventioneller Bauart einschl. USt (GENESIS 61261), Basis 2021 = 100; 2010 = Jahresdurchschnitt derselben Reihe (Verkettung auf die NHK 2010)",
-   "datei": "baupreisindex/baupreisindex-1.json",
-   "sha256": "962f75b95c6e6d366c0066dbad2f58a40383137a246b4bee6dad6e06381de5f5"
+   "quelle": "Statistisches Bundesamt, Baupreisindizes für den Neubau in konventioneller Bauart einschl. USt (GENESIS 61261), Basis 2021 = 100; Jahresdurchschnitte 2010–2024 derselben Reihe (IT.NRW, Statistischer Bericht Preisindizes für die Bauwirtschaft, Tabelle 7 Deutschland) – für Kennwerte und Kataloge mit älterem Preisstand",
+   "datei": "baupreisindex/baupreisindex-2.json",
+   "sha256": "0c7c81fc0782eaf3aa8923fde3ca7535ad1464995703999b0eb4c45d8ec770d6"
   },
   {
    "id": "vorbemerkungen",
