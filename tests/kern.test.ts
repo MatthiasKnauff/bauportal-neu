@@ -452,6 +452,12 @@ test('Assistent: Schätzung aus den Angaben, Antworten am Gebäude, ein Plan ers
   assert.equal(teil('decke:2'), undefined, 'über dem ausgebauten Dach liegt keine Decke');
   assert.ok(teil('decke:1') && teil('dach:x') && teil('bodenplatte:-1') && !teil('fundament:-1'));
   assert.ok('fehlt' in schaetzen({ nutzung: 'efh' }), 'ohne Fläche keine Schätzung');
+  // Staffelgeschoss: zurückgesetzt mit eigenem Flachdach – eigene Ebene mit 70 % Fläche, darüber keine Decke, flaches Dach
+  const st = schaetzen({ ...efh, dachform: '', dach_oben: 'staffel' });
+  assert.ok(!('fehlt' in st));
+  assert.deepEqual(st.geschosse.map((g) => g.name), ['Keller', 'Erdgeschoss', '1. Obergeschoss', 'Staffelgeschoss']);
+  assert.equal(st.geschosse[3]!.flaeche, Math.round(st.geschosse[1]!.flaeche * 0.7 * 10) / 10);
+  assert.ok(!st.bauteile.find((b) => b.schluessel === 'decke:2') && st.bauteile.find((b) => b.schluessel === 'decke:1'));
   const flach = schaetzen({ nutzung: 'buero', bgf: 900, geschosszahl: 3, dachform: 'flach' });
   assert.ok(!('fehlt' in flach) && flach.bauteile.filter((b) => b.art === 'decke').length === 2 && flach.bauteile.some((b) => b.art === 'fundament'));
 
@@ -1125,6 +1131,7 @@ test('Kostenrahmen: passende NHK-Zeile, Hochrechnung mit dem Baupreisindex, Gren
   const ix = [{ jahr: 2010, quartal: '', wohn: 70.8, buero: 70.2, gewerbe: 70 }, { jahr: 2026, quartal: 'II', wohn: 140.3, buero: 142.7, gewerbe: 141.4 }, { jahr: 2026, quartal: 'III', wohn: 141.7, buero: 144.2, gewerbe: 142.9 }];
   assert.equal(nhkNummer({ nutzung: 'efh', keller: 'wu', geschosszahl: 2, dach_oben: 'ausgebaut' }), '1.11');
   assert.equal(nhkNummer({ nutzung: 'efh', keller: 'ohne', geschosszahl: 1, dach_oben: 'nichts' }), '1.23');
+  assert.equal(nhkNummer({ nutzung: 'efh', keller: 'ohne', geschosszahl: 2, dach_oben: 'staffel' }), '1.33', 'Staffelgeschoss: Flachdach');
   assert.equal(nhkNummer({ nutzung: 'mfh', einheiten: 12 }), '4.2');
   const r = kostenrahmen({ nutzung: 'efh', massnahme: 'neubau', keller: 'wu', geschosszahl: 2, dach_oben: 'ausgebaut' }, 200, kw, ix);
   assert.ok('von' in r);

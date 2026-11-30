@@ -123,6 +123,8 @@ export interface MailAuftrag {
   anhaenge?: { titel: string; anhang: Anhang }[];
   /** Dateien dazunehmen (wie bisher „Datei versenden“): aus dem Projektordner oder vom Gerät – sie werden Dokumente des Projekts und gehen im Original mit */
   dateien?: boolean;
+  /** weitere Adressen von Hand eintippen (ohne Kontakt; Anrede „Sehr geehrte Damen und Herren,“) */
+  freieAdresse?: boolean;
   /** derselbe Schritt hält zusätzlich etwas fest, z. B. „angeschrieben am“ – Rückgängig nimmt beides zurück */
   dazu?: (kontaktIds: string[]) => Vorlage[];
   /** Quelle je Kontakt (Herkunft der Nachricht); ab Werk der Kontakt selbst */
@@ -174,36 +176,55 @@ function MailDialog(p: { a: MailAuftrag; onZu: () => void }) {
   const vomGeraet = async (d: File) => {
     setLegt(d.name);
     try {
-      const inhalt = await base64(d), g = await ruf<{ vorschau: string }>('/api/dokument/lesen', { name: d.name, inhalt });
+      // PDF und Bilder bekommen ein Vorschaubild (gelesen vom Dateidienst), Word, Excel und Text gehen ohne
+      const inhalt = await base64(d), g = /\.(pdf|jpe?g|png|webp|tiff?)$/i.test(d.name) ? await ruf<{ vorschau: string }>('/api/dokument/lesen', { name: d.name, inhalt }) : { vorschau: '' };
       const r = await ruf<{ id: string; name: string }>('/api/dokument/ablegen', { id: neueKennung(), projekt: a.projekt!, art: 'Versandte Datei', name: d.name, unterordner: 'Post', inhalt, vorschau: g.vorschau, eingang: new Date().toISOString().slice(0, 10) });
       dazuNehmen(r.id, r.name);
     } finally { setLegt(''); }
   };
+  // Stellschraube freieAdresse: Adressen ohne Kontakt
+  const [freie, setFreie] = createSignal<string[]>([]), [neueAdresse, setNeueAdresse] = createSignal('');
+  const adresseDazu = () => {
+    const x = neueAdresse().trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)) { hinweis('Bitte eine gültige E-Mail-Adresse eintragen.', { art: 'fehler' }); return; }
+    if (!freie().includes(x)) setFreie((l) => [...l, x]); setNeueAdresse('');
+  };
+  const anzahl = () => mit().length + freie().length;
   const ok = () => {
     if (!betreff().trim()) { hinweis('Bitte einen Betreff eintragen.', { art: 'fehler' }); return; }
     if (a.dateien && !dateien().length) { hinweis('Bitte mindestens eine Datei wählen.', { art: 'fehler' }); return; }
     const anhaengeFuer = (k: Zeile) => [...(a.anhaengeJe?.(k.id) ?? a.anhaenge ?? []), ...dateien()].map((x) => anhangText(x.anhang)).join('\n') || null;
-    const fuellen = (t: string, k: Zeile) => Object.entries(a.platzhalter?.(k.id) ?? {}).reduce((x, [n, w]) => x.replaceAll(`{${n}}`, w), t.replaceAll('{anrede}', anrede(k)));
+    const fuellen = (t: string, k?: Zeile) => Object.entries(k ? a.platzhalter?.(k.id) ?? {} : {}).reduce((x, [n, w]) => x.replaceAll(`{${n}}`, w), t.replaceAll('{anrede}', k ? anrede(k) : 'Sehr geehrte Damen und Herren,'));
+    const namen = [...mit().map((k) => String(k.werte.name ?? '')), ...freie()];
     const erste = mit()[0], pf = vonMir() ? meinPostfach()!.id : null;
     ausfuehrenMehrere([...mit().map((k) => ({ objekt: 'nachricht', art: 'anlegen' as const, objektId: neueKennung(), werte: { an: adresse(k), kontakt: k.id, betreff: betreff().trim(), postfach: pf,
       text: fuellen(text(), k), art: 'mitteilung', stand: 'wartet', projekt: a.projekt ?? null, quelle: a.quelle?.(k.id) ?? `kontakt|${k.id}`, anhaenge: anhaengeFuer(k) } })),
+    ...freie().map((x) => ({ objekt: 'nachricht', art: 'anlegen' as const, objektId: neueKennung(), werte: { an: x, kontakt: null, betreff: betreff().trim(), postfach: pf,
+      text: fuellen(text()), art: 'mitteilung', stand: 'wartet', projekt: a.projekt ?? null, quelle: `adresse|${x}`, anhaenge: [...(a.anhaenge ?? []), ...dateien()].map((y) => anhangText(y.anhang)).join('\n') || null } })),
     // Kopie an mich (wie bisher): eine Mail wie die erste, ohne Anhänge
-    ...(kopie() && erste && meineMail().includes('@') ? [{ objekt: 'nachricht', art: 'anlegen' as const, objektId: neueKennung(), werte: { an: meineMail(), betreff: `Kopie: ${betreff().trim()}`, postfach: pf,
-      text: `Kopie der Mail an ${mit().length} ${mit().length === 1 ? 'Empfänger:in' : 'Empfänger:innen'} (${mit().map((k) => String(k.werte.name ?? '')).join(', ')}):\n\n${fuellen(text(), erste)}`, art: 'mitteilung', stand: 'wartet', projekt: a.projekt ?? null, quelle: 'kopie' } }] : []),
+    ...(kopie() && namen.length && meineMail().includes('@') ? [{ objekt: 'nachricht', art: 'anlegen' as const, objektId: neueKennung(), werte: { an: meineMail(), betreff: `Kopie: ${betreff().trim()}`, postfach: pf,
+      text: `Kopie der Mail an ${namen.length} ${namen.length === 1 ? 'Empfänger:in' : 'Empfänger:innen'} (${namen.join(', ')}):\n\n${fuellen(text(), erste)}`, art: 'mitteilung', stand: 'wartet', projekt: a.projekt ?? null, quelle: 'kopie' } }] : []),
     ...(a.merken && merk() && (betreff() !== (a.betreff ?? '') || text() !== (a.text ?? '')) ? a.merken.tun(betreff(), text()) : []),
-    ...(a.dazu?.(mit().map((k) => k.id)) ?? [])], `${a.titel}: ${mit().length} Mails`);
-    hinweis(`${mit().length} ${mit().length === 1 ? 'Mail steht' : 'Mails stehen'} im Postausgang – rückgängig mit Strg+Z, solange sie noch nicht verschickt sind.`);
+    ...(a.dazu?.(mit().map((k) => k.id)) ?? [])], `${a.titel}: ${anzahl()} Mails`);
+    hinweis(`${anzahl()} ${anzahl() === 1 ? 'Mail steht' : 'Mails stehen'} im Postausgang – rückgängig mit Strg+Z, solange sie noch nicht verschickt sind.`);
     p.onZu();
   };
   return (
     <Dialog titel={a.titel} breit onAbbrechen={p.onZu}
-      knoepfe={<><button type="button" class="knopf" onClick={p.onZu}>Abbrechen</button><button type="button" class="knopf haupt" disabled={!mit().length || !darf('nachricht', 'schreiben') || !!legt()} onClick={ok}>In den Postausgang ({mit().length})</button></>}>
+      knoepfe={<><button type="button" class="knopf" onClick={p.onZu}>Abbrechen</button><button type="button" class="knopf haupt" disabled={!anzahl() || !darf('nachricht', 'schreiben') || !!legt()} onClick={ok}>In den Postausgang ({anzahl()})</button></>}>
       <div class="formular">
         <p class="still-text">Je Kontakt eine eigene Mail – niemand sieht die anderen. <b>{'{anrede}'}</b> wird ersetzt, z. B. „{mit()[0] ? anrede(mit()[0]!) : 'Sehr geehrte Damen und Herren,'}“.</p>
         <Show when={mitAdresse().length > 1 || a.vorab}>
           <fieldset class="mail-an"><legend>An ({mit().length} von {mitAdresse().length})</legend>
             <For each={mitAdresse()}>{(k) => <label><input type="checkbox" checked={gewaehlt().has(k.id)} onChange={() => umschalten(k.id)} /> {String(k.werte.name ?? '')} <small class="still-text">{adresse(k)}</small></label>}</For>
           </fieldset>
+        </Show>
+        <Show when={a.freieAdresse}>
+          <div class="mail-frei">
+            <For each={freie()}>{(x) => <span class="pille">{x}<button type="button" class="knopf klein still" aria-label={`${x} herausnehmen`} onClick={() => setFreie((l) => l.filter((y) => y !== x))}>✕</button></span>}</For>
+            <input type="email" aria-label="Weitere Adresse" placeholder="Weitere Adresse, z. B. name@firma.de" value={neueAdresse()} onInput={(e) => setNeueAdresse(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); adresseDazu(); } }} />
+            <button type="button" class="knopf klein" disabled={!neueAdresse().trim()} onClick={adresseDazu}>Dazu</button>
+          </div>
         </Show>
         <div class="feld"><label for="mail-betreff">Betreff</label><input id="mail-betreff" value={betreff()} onInput={(e) => setBetreff(e.currentTarget.value)} /></div>
         <div class="feld"><label for="mail-text">Text</label><textarea id="mail-text" rows={10} value={text()} onInput={(e) => setText(e.currentTarget.value)} /></div>
@@ -225,7 +246,7 @@ function MailDialog(p: { a: MailAuftrag; onZu: () => void }) {
             <Show when={legt()}><p class="still-text klein-text">„{legt()}“ wird abgelegt …</p></Show>
             <div class="knopf-reihe">
               <button type="button" class="knopf klein" onClick={() => setOrdner(true)}>Aus dem Projektordner …</button>
-              <button type="button" class="knopf klein" disabled={!!legt()} onClick={() => dateiWaehlen('application/pdf,.pdf,image/*', vomGeraet, { mehrere: true })}>Vom Gerät …</button>
+              <button type="button" class="knopf klein" disabled={!!legt()} onClick={() => dateiWaehlen('application/pdf,.pdf,image/*,.doc,.docx,.xls,.xlsx,.odt,.ods,.rtf,.txt,.csv', vomGeraet, { mehrere: true })}>Vom Gerät …</button>
             </div>
             <p class="still-text klein-text">Die Dateien gehen im Original mit und stehen danach beim Projekt (vom Gerät im Projektordner unter „Post“).</p>
           </fieldset>

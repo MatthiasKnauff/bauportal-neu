@@ -25,6 +25,7 @@ const NEIGUNG: Record<string, number> = { sattel: 35, walm: 30, pult: 12 };
 const DECKE = 0.35;        // Deckenaufbau zwischen Raumhöhe und Geschosshöhe in m
 const SEITEN = 1.5;        // angenommenes Seitenverhältnis des Grundrisses (Länge : Breite)
 const DG_ANTEIL = 0.7;     // nutzbarer Anteil eines ausgebauten Dachgeschosses
+const STAFFEL_ANTEIL = 0.7; // Grundfläche eines Staffelgeschosses (zurückgesetzt) im Verhältnis zum Geschoss darunter
 
 const titel = (feld: string, wert: unknown) => gebaeude.felder.find((f) => f.name === feld)?.optionen?.find((o) => o.wert === wert && o.wert !== '')?.titel ?? '';
 const rund = (x: number) => Math.round(x * 10) / 10;
@@ -39,16 +40,18 @@ export function schaetzen(a: Werte): Schaetzung | { fehlt: string } {
   const n = wohnung ? 1 : Math.max(1, Math.round(zahl(a.geschosszahl) ?? 0));
   if (!wohnung && !zahl(a.geschosszahl)) annahmen.push('Geschosszahl offen – gerechnet mit einem Geschoss');
   const keller = !wohnung && ['wu', 'gemauert', 'fertig'].includes(String(a.keller));
-  const flach = a.dachform === 'flach' || a.dach_oben === 'nichts';
+  const staffel = !wohnung && a.dach_oben === 'staffel';   // zurückgesetztes oberstes Geschoss mit eigenem Flachdach
+  const flach = a.dachform === 'flach' || a.dach_oben === 'nichts' || staffel;
   const dg = !wohnung && !flach && a.dach_oben === 'ausgebaut';
-  const ebenen = n + (keller ? 1 : 0) + (dg ? DG_ANTEIL : 0);
+  const obenAnteil = dg ? DG_ANTEIL : staffel ? STAFFEL_ANTEIL : 0, oben1 = dg || staffel;
+  const ebenen = n + (keller ? 1 : 0) + obenAnteil;
   let bgf = zahl(a.bgf);
   if (!bgf) {
     const nutz = zahl(a.wohnflaeche);
     if (!nutz) return { fehlt: 'Für die Schätzung braucht es die Wohn-/Nutzfläche oder die Brutto-Grundfläche.' };
     // Die Wohn-/Nutzfläche liegt in den Geschossen und im ausgebauten Dach, der Keller kommt dazu
     const oben = nutz / k.nutz;
-    bgf = rund(oben * ebenen / (n + (dg ? DG_ANTEIL : 0)));
+    bgf = rund(oben * ebenen / (n + obenAnteil));
     annahmen.push(`Brutto-Grundfläche aus der Wohn-/Nutzfläche geschätzt (${Math.round(k.nutz * 100)} % davon nutzbar)`);
   }
   const gr = bgf / ebenen;                          // Grundfläche eines Geschosses
@@ -59,9 +62,9 @@ export function schaetzen(a: Werte): Schaetzung | { fehlt: string } {
   annahmen.push(`Grundriss als Rechteck ${String(rund(breite * SEITEN)).replace('.', ',')} × ${String(rund(breite)).replace('.', ',')} m angenommen`);
 
   const geschosse: Schaetzung['geschosse'] = [];
-  const name = (e: number) => (e < 0 ? 'Keller' : e === 0 ? (wohnung ? 'Wohnung' : 'Erdgeschoss') : e === n && dg ? 'Dachgeschoss' : `${e}. Obergeschoss`);
-  for (let e = keller ? -1 : 0; e < n + (dg ? 1 : 0); e++) {
-    geschosse.push({ schluessel: `geschoss:${e}`, name: name(e), ebene: e, hoehe: e < 0 ? rund(2.3 + DECKE) : hoehe, flaeche: rund(e === n && dg ? gr * DG_ANTEIL : gr) });
+  const name = (e: number) => (e < 0 ? 'Keller' : e === 0 ? (wohnung ? 'Wohnung' : 'Erdgeschoss') : e === n && dg ? 'Dachgeschoss' : e === n && staffel ? 'Staffelgeschoss' : `${e}. Obergeschoss`);
+  for (let e = keller ? -1 : 0; e < n + (oben1 ? 1 : 0); e++) {
+    geschosse.push({ schluessel: `geschoss:${e}`, name: name(e), ebene: e, hoehe: e < 0 ? rund(2.3 + DECKE) : hoehe, flaeche: rund(e === n && oben1 ? gr * obenAnteil : gr) });
   }
 
   const wand = [titel('tragwerk', a.tragwerk), titel('fassade', a.fassade === 'keine' ? '' : a.fassade)].filter(Boolean).join(', ');
@@ -71,7 +74,7 @@ export function schaetzen(a: Werte): Schaetzung | { fehlt: string } {
   };
   const oberstes = geschosse[geschosse.length - 1]!;
   for (const g of geschosse) {
-    const fassade = umfang * g.hoehe * (wohnung ? 0.5 : g.ebene === n && dg ? 0.4 : 1);   // Wohnung: etwa die halbe Hülle; Dachgeschoss: nur Giebel und Drempel
+    const fassade = umfang * g.hoehe * (wohnung ? 0.5 : g.ebene === n && dg ? 0.4 : g.ebene === n && staffel ? Math.sqrt(STAFFEL_ANTEIL) : 1);   // Wohnung: etwa die halbe Hülle; Dachgeschoss: nur Giebel und Drempel; Staffelgeschoss: kleinerer Umfang
     if (g.ebene < 0) {
       dazu(g, 'aussenwand', 'Kellerwand', 'aussen', umfang * g.hoehe, 'm2', titel('keller', a.keller));
     } else {

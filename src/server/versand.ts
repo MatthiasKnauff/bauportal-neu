@@ -21,7 +21,8 @@ export async function anlegerVon(db: Db, id: string): Promise<Absender | null> {
   return z ? { id: String(z.benutzer_id), name: String(z.benutzer_name ?? '') } : null;
 }
 
-const DATEIART: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', dwg: 'application/acad', dxf: 'application/dxf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
+const DATEIART: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', dwg: 'application/acad', dxf: 'application/dxf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  doc: 'application/msword', xls: 'application/vnd.ms-excel', odt: 'application/vnd.oasis.opendocument.text', ods: 'application/vnd.oasis.opendocument.spreadsheet', rtf: 'application/rtf', txt: 'text/plain; charset=utf-8', csv: 'text/csv; charset=utf-8', webp: 'image/webp', tif: 'image/tiff', tiff: 'image/tiff' };
 /** Die Anhänge eines Pakets aus dem aktuellen Stand: PDF über das Druckwerk, X83 aus LV und Positionen, abgelegte Dokumente im Original. */
 export async function anhaengeBauen(db: Db, register: Modulregister, wer: Absender, liste: Anhang[]): Promise<{ filename: string; content: Buffer | string; contentType: string }[]> {
   const aus = [];

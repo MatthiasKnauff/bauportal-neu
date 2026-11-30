@@ -15,6 +15,8 @@ import type { Benutzer } from './anmeldung';
 const GRENZE = 40 * 1024 * 1024;
 const ARTEN: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', tif: 'image/tiff', tiff: 'image/tiff' };
 const endung = (n: string) => n.split('.').pop()!.toLowerCase();
+/** Büro-Dateien (wie bisher beim Versenden): abgelegt im Original, ohne Vorschaubild und ohne Texterkennung. */
+const OHNE_VORSCHAU = new Set(['doc', 'docx', 'xls', 'xlsx', 'odt', 'ods', 'rtf', 'txt', 'csv']);
 /** Dateiname für den Dateiserver: ohne Zeichen, die Windows nicht mag, höchstens 150 Zeichen vor der Endung. */
 export const dateiname = (n: string) => n.replace(/[\\/:*?"<>|\x00-\x1f]+/g, '-').replace(/^\.+/, '').replace(/\s+/g, ' ').trim().slice(0, 160);
 const ordnername = (n: string) => n.split(/[\\/]+/).map((t) => t.replace(/[:*?"<>|\x00-\x1f]+/g, '-').replace(/^\.+/, '').trim()).filter(Boolean).join('/');
@@ -24,15 +26,16 @@ export interface Abzulegen { id: string; projekt: string; art: string; name: str
 export async function dokumentAblegen(db: Db, register: Modulregister, umgebung: string, wer: Benutzer, d: Abzulegen): Promise<{ id: string; ort: string; name: string }> {
   if (!KENNUNG.test(d.projekt) || !KENNUNG.test(d.id)) throw new Ablehnung('Projekt fehlt');
   if (!d.daten.length || d.daten.length > GRENZE) throw new Ablehnung('Die Datei fehlt oder ist größer als 40 MB');
-  if (!ARTEN[endung(d.name)]) throw new Ablehnung('Ablegen geht bei PDF und Bildern (Scan, Foto)');
-  if (d.vorschau.length > 800 * 1024 || !(d.vorschau[0] === 0xff && d.vorschau[1] === 0xd8)) throw new Ablehnung('Das Vorschaubild fehlt');
+  const mitBild = !!ARTEN[endung(d.name)];
+  if (!mitBild && !OHNE_VORSCHAU.has(endung(d.name))) throw new Ablehnung('Ablegen geht bei PDF, Bildern (Scan, Foto), Word, Excel und Text');
+  if (mitBild && (d.vorschau.length > 800 * 1024 || !(d.vorschau[0] === 0xff && d.vorschau[1] === 0xd8))) throw new Ablehnung('Das Vorschaubild fehlt');
   if (d.bezug && !KENNUNG.test(d.bezug)) throw new Ablehnung('Ungültiger Bezug');
   const ordner = await alsBenutzer(db, wer, async (c) => {
     if (!(await c.query("select bp_darf('dokument', 'schreiben', $1) as d", [d.projekt])).rows[0].d) throw new Ablehnung('Dazu fehlt dir das Recht');
     return (await c.query('select ordner from o_projekt where id = $1 and not geloescht', [d.projekt])).rows[0]?.ordner as string | undefined;
   });
   const wo = await ablegen(db, { umgebung, projekt: d.projekt, projektordner: ordner || null, unterordner: ordnername(d.unterordner), name: dateiname(d.name), daten: d.daten });
-  await db.query('insert into kern_vorschau (id, bild) values ($1, $2)', [d.id, d.vorschau]);
+  if (mitBild) await db.query('insert into kern_vorschau (id, bild) values ($1, $2)', [d.id, d.vorschau]);
   const name = wo.pfad.split('/').pop()!.replace(/^[0-9a-f]{16}-/, '');
   await befehlAusfuehren(db, register, wer, { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'dokument', art: 'anlegen', objektId: d.id,
     werte: { projekt: d.projekt, name, art: d.art, eingang: d.eingang ?? new Date().toISOString().slice(0, 10), ort: wo.ort, pfad: wo.pfad, groesse: d.daten.length, bezug_objekt: d.bezugObjekt ?? null, bezug: d.bezug ?? null, quelle: d.quelle?.slice(0, 400) ?? null } });

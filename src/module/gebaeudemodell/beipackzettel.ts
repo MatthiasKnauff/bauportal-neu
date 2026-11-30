@@ -58,7 +58,7 @@ export const gebaeude: ObjektModell = {
     { name: 'bgf', titel: 'Brutto-Grundfläche in m²', art: 'zahl', inListe: true, breite: 150, gruppe: 'Größe' },
     { name: 'bri', titel: 'Brutto-Rauminhalt in m³', art: 'zahl', inListe: true, breite: 150, gruppe: 'Größe' },
     { name: 'raumhoehe', titel: 'Raumhöhe in m', art: 'zahl', gruppe: 'Größe' },
-    { name: 'dach_oben', titel: 'Über dem obersten Geschoss', art: 'auswahl', gruppe: 'Größe', optionen: wahl(['ausgebaut', 'ausgebautes Dach'], ['kalt', 'kaltes Dach'], ['nichts', 'nichts (Flachdach)']) },
+    { name: 'dach_oben', titel: 'Über dem obersten Geschoss', art: 'auswahl', gruppe: 'Größe', optionen: wahl(['ausgebaut', 'ausgebautes Dach'], ['kalt', 'kaltes Dach'], ['nichts', 'nichts (Flachdach)'], ['staffel', 'Staffelgeschoss (zurückgesetzt, eigenes Flachdach)']) },
     { name: 'keller', titel: 'Keller / Gründung', art: 'auswahl', gruppe: 'Bauweise', optionen: wahl(['ohne', 'kein Keller – Bodenplatte'], ['wu', 'Keller aus WU-Beton'], ['gemauert', 'Keller gemauert mit Abdichtung'], ['fertig', 'Fertigkeller']) },
     { name: 'tragwerk', titel: 'Tragwerk', art: 'auswahl', gruppe: 'Bauweise', optionen: wahl(['massiv', 'Massivbau (Mauerwerk)'], ['stahlbeton', 'Stahlbeton'], ['holzrahmen', 'Holzrahmenbau'], ['brettsperrholz', 'Brettsperrholz'], ['gemischt', 'gemischt']) },
     { name: 'dachform', titel: 'Dachform', art: 'auswahl', gruppe: 'Bauweise', optionen: wahl(['sattel', 'Satteldach'], ['walm', 'Walmdach'], ['pult', 'Pultdach'], ['flach', 'Flachdach']) },

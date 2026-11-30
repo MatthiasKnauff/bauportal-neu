@@ -425,6 +425,6 @@ export function angabenAusGebaeude(g: Werte, bauteile: { werte: Werte }[], gesch
     geb: NUTZ[String(g.nutzung ?? '')] ?? 'ef', mass: sp(String(g.massnahme ?? '').replace(/,/g, ' ')).map((m) => MASS[m]).filter((x): x is string => !!x),
     ber: sp(String(g.bereiche ?? '').replace(/,/g, ' ')).map((b) => BER[b]).filter((x): x is string => !!x), denkmal: g.denkmal === true,
     flaeche: Number(g.wohnflaeche) || 0, einheiten: Number(g.einheiten) || 0, geschosse: Number(g.geschosszahl) || geschosse || 0,
-    dg: g.dach_oben === 'ausgebaut' ? 'aus' : g.dach_oben === 'nichts' ? 'direkt' : g.dach_oben === 'kalt' ? 'kalt' : '', wahl, mengen,
+    dg: g.dach_oben === 'ausgebaut' ? 'aus' : g.dach_oben === 'nichts' ? 'direkt' : g.dach_oben === 'kalt' ? 'kalt' : g.dach_oben === 'staffel' ? 'staffel' : '', wahl, mengen,
   };
 }

@@ -119,6 +119,9 @@ declare
   uf text := coalesce(tg_argv[5], '');   -- Sperre über: Verweisfeld auf den Eintrag mit der Sperre
   ut text := coalesce(tg_argv[6], '');   -- … dessen Tabelle
   usf text := coalesce(tg_argv[7], '');  -- … und dessen Sperrfeld
+  einmal text[] := string_to_array(coalesce(tg_argv[8], ''), ';');   -- Gruppen „a,b,c“: fest, sobald a gesetzt ist
+  g text[];
+  e text;
   p uuid;
   zu boolean;
   neu jsonb := to_jsonb(new);
@@ -128,6 +131,15 @@ begin
   if sf <> '' and tg_op = 'UPDATE' and (to_jsonb(old)->>sf)::boolean is true
      and (neu - frei - '_stand') is distinct from (to_jsonb(old) - frei - '_stand') then
     raise exception 'gesperrt' using errcode = 'BP003';
+  end if;
+  if tg_op = 'UPDATE' and einmal is not null then
+    foreach e in array einmal loop
+      g := string_to_array(e, ',');
+      if coalesce(to_jsonb(old)->>g[1], '') <> ''
+         and (select jsonb_object_agg(k, neu->k) from unnest(g) k) is distinct from (select jsonb_object_agg(k, to_jsonb(old)->k) from unnest(g) k) then
+        raise exception 'gesperrt' using errcode = 'BP003';
+      end if;
+    end loop;
   end if;
   if uf <> '' then
     if neu->>uf is not null then
@@ -175,11 +187,11 @@ end $f$;
 /** Argumente der Sperre für bp_pruefe (Sperrfeld, frei, Verweisfeld, Tabelle und Sperrfeld des Ziels) – leer ohne Sperre. */
 function sperrArgumente(m: ObjektModell, register: Modulregister): string {
   const s = m.sperre, q = (x: string) => `'${x.replace(/'/g, "''")}'`;
-  if (!s) return "'', '', '', '', ''";
-  if ('feld' in s) return [s.feld, (s.frei ?? []).join(','), '', '', ''].map(q).join(', ');
+  if (!s) return "'', '', '', '', '', ''";
+  if ('feld' in s) return [s.feld, (s.frei ?? []).join(','), '', '', '', (s.einmal ?? []).map((g) => g.join(',')).join(';')].map(q).join(', ');
   const z = register.modell(s.ziel)?.sperre;
   if (!z || !('feld' in z)) throw new Error(`Sperre über ${s.ziel}: das Ziel hat kein Sperrfeld`);
-  return ['', '', s.ueber, tabelle(s.ziel), z.feld].map(q).join(', ');
+  return ['', '', s.ueber, tabelle(s.ziel), z.feld, ''].map(q).join(', ');
 }
 
 export async function schemaAnlegen(db: Db, register: Modulregister): Promise<void> {

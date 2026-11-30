@@ -83,15 +83,19 @@ export interface ObjektModell {
   erben?: Erben;
   /** Sperre (z. B. unterschriebene Abnahme), entschieden in der Datenbank: Ist das Feld wahr, ändert sich am Eintrag nichts mehr
    *  außer den freien Feldern, gelöscht wird er nicht. ueber: Einträge, die an einem gesperrten hängen (Verweisfeld → Objekt mit Sperre),
-   *  sind ebenso fest. */
-  sperre?: { feld: string; frei?: string[] } | { ueber: string; ziel: string };
+   *  sind ebenso fest. einmal: Gruppen von Feldern, die fest sind, sobald das erste Feld der Gruppe gesetzt ist – auch wenn sie frei
+   *  sind (z. B. eine Unterschrift mit Name und Zeit). */
+  sperre?: { feld: string; frei?: string[]; einmal?: string[][] } | { ueber: string; ziel: string };
 }
 
 /** Ist der Eintrag (oder der, an dem er hängt) gesperrt? Für die Oberfläche – die Datenbank entscheidet dasselbe. feld: dieses Feld
  *  bleibt trotzdem änderbar (frei). zeile: Werte eines Eintrags, ziel: Werte holen (Verweis). */
 export function gesperrt(m: ObjektModell, w: Werte | undefined, holen: (objekt: string, id: string) => { m: ObjektModell; w: Werte } | undefined, feld?: string): boolean {
   const s = m.sperre; if (!s || !w) return false;
-  if ('feld' in s) return w[s.feld] === true && !(feld && s.frei?.includes(feld));
+  if ('feld' in s) {
+    if (feld && s.einmal?.some((g) => g.includes(feld) && w[g[0]!] != null && w[g[0]!] !== '')) return true;
+    return w[s.feld] === true && !(feld && s.frei?.includes(feld));
+  }
   const o = w[s.ueber] ? holen(s.ziel, String(w[s.ueber])) : undefined;
   return !!o && gesperrt(o.m, o.w, holen);
 }

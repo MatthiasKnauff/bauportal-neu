@@ -174,6 +174,8 @@ test('Planungsassistent: Empfehlung, Bauweise, Überbrücken, Dauern aus Mengen,
   const namen = p.zeilen.filter((z) => z.kennung.includes('mauer~')).map((z) => z.werte.name);
   assert.deepEqual(namen, ['Mauerwerk EG', 'Decke über EG (Stahlbeton)', 'Mauerwerk 1.OG', 'Decke über 1.OG (Stahlbeton)', 'Drempel und Giebel DG']);
   assert.ok(hat('grund@-1', 'mauer~w0@-1') && hat('mauer~w0@-1', 'mauer~d0@-1') && hat('mauer~d1@-1', 'mauer~w2@-1'), 'Kette Geschoss für Geschoss');
+  const st = assistent(kat, { ...g, dg: 'staffel', takt: 'versetzt' })!.plan().zeilen.filter((z) => z.kennung.includes('mauer~')).map((z) => z.werte.name);
+  assert.deepEqual(st.slice(-3), ['Decke über 1.OG (Stahlbeton)', 'Mauerwerk Staffelgeschoss', 'Dachdecke über Staffelgeschoss'], 'Staffelgeschoss mit eigener Dachdecke');
   const am = assistent(kat, { ...g, takt: 'versetzt', geschossweise: false })!.plan();
   assert.ok(am.zeilen.some((z) => z.kennung === 'assistent:mauer@-1') && !am.zeilen.some((z) => z.kennung.includes('mauer~')), 'ausgeschaltet: ein Block');
 });

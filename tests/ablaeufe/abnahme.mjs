@@ -54,6 +54,9 @@ ok(/^[0-9a-f-]{36}$/.test(ab.werte.unterschrift_an ?? '') && ab.werte.name_an ==
 const r1 = await befehl('abnahme', ab.id, { arbeiten: 'geändert' });
 const r2 = await befehl('abnahme_mangel', M[0].id, { text: 'geändert' });
 ok((await hol('abnahme', ab.id)).werte.arbeiten === 'Rohbauarbeiten' && (await hol('abnahme_mangel', M[0].id)).werte.text !== 'geändert' && /gesperrt|Nachtrag/i.test(`${await r1.text()} ${await r2.text()}`), 'gesperrt: Inhalt und Mängel bleiben (Datenbank lehnt ab)');
+const nameAn = (await hol('abnahme', ab.id)).werte.name_an;
+const r3 = await befehl('abnahme', ab.id, { name_an: 'Jemand anderes', unterschrift_an: null });
+ok((await hol('abnahme', ab.id)).werte.name_an === nameAn && /gesperrt|Nachtrag/i.test(await r3.text()), 'gesperrt: eine gesetzte Unterschrift bleibt, wie sie ist');
 await zeichnen(2, null);   // Architekt:in (ich)
 ok(await abschliessen.isEnabled(), 'alle da → Abschließen geht');
 await abschliessen.click(); await a.waitForTimeout(1200);

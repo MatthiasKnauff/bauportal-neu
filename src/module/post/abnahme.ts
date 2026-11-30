@@ -36,7 +36,8 @@ export const abnahme: ObjektModell = {
   name: 'abnahme', titel: 'Abnahme', titelMehrzahl: 'Abnahmen', anzeigeFeld: 'arbeiten', ersatzName: ['firma', 'abnahme_am'], sortierFeld: 'abnahme_am',
   projektFeld: 'projekt', rechte,
   // fest, sobald Auftraggeber:in oder Auftragnehmer:in unterschrieben hat – dann gehen nur noch die übrigen Unterschriften und das Abschließen
-  sperre: { feld: 'inhalt_fest', frei: [...UNTERSCHRIFTFELDER, 'abgeschlossen', 'pruefsumme', 'pdf'] },
+  // eine gesetzte Unterschrift bleibt, wie sie ist (mit Name und Zeit) – Änderungen nur als Nachtrag
+  sperre: { feld: 'inhalt_fest', frei: [...UNTERSCHRIFTFELDER, 'abgeschlossen', 'pruefsumme', 'pdf'], einmal: PARTEIEN.map((x) => [`unterschrift_${x.k}`, `name_${x.k}`, `zeit_${x.k}`, `fehlt_${x.k}`]) },
   felder: [
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
     { name: 'firma', titel: 'Auftragnehmer:in (Firma)', art: 'verweis', ziel: 'kontakt', inListe: true, breite: 220, gruppe: 'Angaben' },

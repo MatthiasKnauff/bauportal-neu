@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-30-datei-versenden', zeit: '2026-11-30T01:40', stand: 'NEU', app: 'post', titel: 'Post & Vorgänge: Datei versenden',
+  { id: '2026-11-30-entscheidungen-1', zeit: '2026-11-30T02:20', stand: 'NEU', titel: 'Staffelgeschoss, Kernbohrungen ab Werk, Unterschrift bleibt fest, Versand an Firmen und freie Adressen',
+    text: 'Gebäudemodell: unter „Über dem obersten Geschoss“ gibt es wieder das Staffelgeschoss (eigene Ebene mit eigenem Flachdach – Schätzung, Kosten und Planungsassistent rechnen damit). Planungsassistent: Kernbohrungen, Schlitze und Aussparungen sind beim Neubau ab Werk gewählt (Kataloge, Planregeln Fassung 2 unter Verwaltung → Updates). Abnahme: eine gesetzte Unterschrift lässt sich auch in der Datenbank nicht mehr ändern – nur als Nachtrag. Nachricht und Datei versenden: auch an die beauftragten Firmen aus der Ausschreibung und an eine von Hand eingetippte Adresse; Word, Excel und Text gehen mit.' },
+  { id: '2026-11-30-datei-versenden', zeit: '2026-11-30T01:40', stand: 'c3a5c54', app: 'post', titel: 'Post & Vorgänge: Datei versenden',
     text: 'Wie bisher unter „Neu …“ → Datei versenden: Beteiligte wählen, Dateien aus dem Projektordner oder vom Gerät (PDF, Fotos) dazunehmen – sie gehen im Original mit, stehen danach beim Projekt, und die Mail liegt im Postausgang (rückgängig mit Strg+Z, solange sie nicht verschickt ist).' },
   { id: '2026-11-30-rohbau-geschosse', zeit: '2026-11-30T01:10', stand: '1b3f4f3', app: 'bauzeitenplan', titel: 'Planungsassistent: Rohbau wieder Geschoss für Geschoss',
     text: 'Wie bisher plant der Assistent den Rohbau je Geschoss: Mauerwerk EG → Decke über EG → Treppe EG – 1.OG → Mauerwerk 1.OG … oben Drempel und Giebel (ausgebautes Dach) bzw. Dachdecke (Flachdach); mit Keller zuerst die Treppe KG – EG. Holz-, BSP- und Stahlbetonbau heißen passend, bei „gemischt“ EG massiv, darüber Holz. Die Dauer der Grundleistung verteilt sich nach Anteil. Unter „Leistungen“ lässt sich das mit „Rohbau und Treppen geschossweise aufteilen“ abschalten.' },

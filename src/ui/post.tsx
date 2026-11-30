@@ -90,8 +90,10 @@ export function NeuWahl() {
     const projekt = neuWahlOffen()!; setNeuWahlOffen(null);
     if (k === 'abnahme') { springeZu('abnahme', abnahmeNeu(projekt), { projekt, modul: 'post', ansicht: 'abnahmen' }); return; }
     if (k === 'nachricht' || k === 'datei') {
-      const ids = [...new Set(lebende('projekt_kontakt').filter((z) => z.werte.projekt === projekt).map((z) => String(z.werte.kontakt ?? '')).filter(Boolean))];
-      mailSchreiben({ titel: k === 'datei' ? 'Datei versenden' : 'Nachricht', projekt, ids, vorab: [], betreff: '', anhaenge: [], dateien: k === 'datei' });
+      // An: die Beteiligten des Projekts und die beauftragten Firmen aus der Ausschreibung – dazu frei eingetippte Adressen
+      const beauftragt = lebende('angebot').filter((x) => x.werte.beauftragt === true && sicht.lv?.[String(x.werte.lv)]?.werte.projekt === projekt).map((x) => String(x.werte.bieter ?? ''));
+      const ids = [...new Set([...lebende('projekt_kontakt').filter((z) => z.werte.projekt === projekt).map((z) => String(z.werte.kontakt ?? '')), ...beauftragt].filter(Boolean))];
+      mailSchreiben({ titel: k === 'datei' ? 'Datei versenden' : 'Nachricht', projekt, ids, vorab: [], betreff: '', anhaenge: [], dateien: k === 'datei', freieAdresse: true });
       return;
     }
     const id = neueKennung(), w: Werte = { ...vorgangVorgabe(), projekt, art: k, ...(RUEGEN.includes(k) ? { frist: inTagen(14), betreff: VORGANGSARTEN.find((a) => a.wert === k)!.titel.replace(/ \(.*\)$/, '') } : {}), ...(k === 'ruege4' ? { kuendigung: true } : {}) };

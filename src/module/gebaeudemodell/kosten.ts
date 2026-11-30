@@ -24,7 +24,7 @@ export function nhkNummer(g: Werte, annahmen: string[] = []): string | null {
     case 'efh': {
       const keller = g.keller ? g.keller !== 'ohne' : (annahmen.push('mit Keller angenommen'), true);
       const og = geschosse >= 2 || (!geschosse && (annahmen.push('Erd- und Obergeschoss angenommen'), true));
-      const dach = g.dach_oben === 'nichts' ? 3 : g.dach_oben === 'kalt' ? 2 : (g.dach_oben ? 1 : (annahmen.push('ausgebautes Dach angenommen'), 1));
+      const dach = g.dach_oben === 'nichts' || g.dach_oben === 'staffel' ? 3 : g.dach_oben === 'kalt' ? 2 : (g.dach_oben ? 1 : (annahmen.push('ausgebautes Dach angenommen'), 1));
       annahmen.push('freistehendes Haus angenommen (Doppel- und Reihenhäuser sind etwas günstiger)');
       return `1.${keller ? (og ? 1 : 0) : (og ? 3 : 2)}${dach}`;
     }
