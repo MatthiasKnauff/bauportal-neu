@@ -12,6 +12,7 @@ function deute(e: unknown, m: ObjektModell): never {
   const f = e as { code?: string; constraint?: string };
   if (f.code === 'BP001' || f.code === '42501') throw new Ablehnung('Dazu fehlt dir das Recht');
   if (f.code === '23505' && f.constraint === `o_${m.name}_pkey`) throw new Ablehnung(`${m.titel} gibt es schon`);
+  if (f.code === 'BP003') throw new Ablehnung('Unterschrieben und gesperrt – Ergänzungen bitte als Nachtrag');
   if (f.code === 'BP002') throw new Ablehnung('Es muss mindestens eine Administratorin oder ein Administrator übrig bleiben');
   if (f.code === '23505') {
     const feld = m.felder.find((x) => f.constraint === `o_${m.name}_${x.name}_eindeutig`);

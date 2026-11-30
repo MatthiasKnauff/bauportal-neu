@@ -6,7 +6,7 @@ import type { JSX } from 'solid-js';
 import { listenfolge } from '../../kern/druck';
 import { gilt, leerwert, type Feld, type ObjektModell, type Werte } from '../../kern/modell';
 import type { Zeile } from '../../kern/befehl';
-import { ausfuehren, sicht, verweisname } from '../unterbau/abgleich';
+import { ausfuehren, fest, sicht, verweisname } from '../unterbau/abgleich';
 import { darf, modell, neueKennung } from '../unterbau/api';
 import { Auswahlliste } from './auswahlliste';
 import { feldAendern } from './detailkarte';
@@ -35,7 +35,7 @@ export function Unterliste(p: {
 }) {
   const m = (): ObjektModell => modell(p.objekt);
   const feld = (n: string): Feld => m().felder.find((f) => f.name === n)!;
-  const schreiben = () => darf(p.objekt, 'schreiben');
+  const schreiben = () => darf(p.objekt, 'schreiben') && !fest(p.objekt, p.fest);   // hängt die Liste an einem gesperrten Eintrag: nur ansehen
   const eintraege = createMemo(() => Object.values(sicht[p.objekt] ?? {}).filter((z) => !z.geloescht && Object.entries(p.fest).every(([k, w]) => z.werte[k] === w)).sort(listenfolge));
   const [fotos, setFotos] = createSignal<File[]>([]);
   const neu = (werte: Werte) => {

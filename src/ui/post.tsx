@@ -14,6 +14,7 @@ import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { mailSchreiben } from './versand';
 import { springeZu } from './sprung';
+import { abnahmeNeu } from './abnahme';
 
 const datumDe = (iso: unknown) => { const t = String(iso ?? ''); return /^\d{4}-\d{2}-\d{2}/.test(t) ? `${t.slice(8, 10)}.${t.slice(5, 7)}.${t.slice(0, 4)}` : '[Datum]'; };
 
@@ -77,6 +78,8 @@ const NEU: { gruppe: string; wahl: { k: string; zeichen: string; titel: string; 
     { k: 'ruege4', zeichen: '⚠', titel: 'Mängelrüge vor Abnahme', text: '§ 4 Abs. 7 – Mängel während der Ausführung beseitigen, ggf. mit Kündigungsandrohung' },
     { k: 'ruege13', zeichen: '🏁', titel: 'Mängelrüge nach Abnahme', text: '§ 13 Abs. 5 – Mängelansprüche in der Gewährleistung' },
     { k: 'terminruege', zeichen: '⏱', titel: 'Terminrüge', text: '§ 5 Abs. 3/4 – Aufforderung zur Abhilfe bei Rückstand oder fehlender Besetzung' }] },
+  { gruppe: 'Vor Ort', wahl: [
+    { k: 'abnahme', zeichen: '🏁', titel: 'Abnahme', text: 'Vor Ort: Mängel, Erklärung, drei Unterschriften' }] },
 ];
 export const [neuWahlOffen, setNeuWahlOffen] = createSignal<string | null>(null);   // Projekt, für das „Neu …“ offen ist
 
@@ -84,6 +87,7 @@ export const [neuWahlOffen, setNeuWahlOffen] = createSignal<string | null>(null)
 export function NeuWahl() {
   const neu = (k: string) => {
     const projekt = neuWahlOffen()!; setNeuWahlOffen(null);
+    if (k === 'abnahme') { springeZu('abnahme', abnahmeNeu(projekt), { projekt, modul: 'post', ansicht: 'abnahmen' }); return; }
     if (k === 'nachricht') {
       const ids = [...new Set(lebende('projekt_kontakt').filter((z) => z.werte.projekt === projekt).map((z) => String(z.werte.kontakt ?? '')).filter(Boolean))];
       mailSchreiben({ titel: 'Nachricht', projekt, ids, vorab: [], betreff: '', anhaenge: [] });

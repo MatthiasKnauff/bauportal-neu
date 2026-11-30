@@ -779,7 +779,9 @@ td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb,
 .bt-karte-kopf { display: flex; align-items: center; gap: calc(10 * var(--px)); margin-bottom: calc(8 * var(--px)); }
 .bt-karte-kopf h3 { margin: 0; font-size: calc(16 * var(--px)); }
 .bt-karte-kopf .knopf.still { margin-left: auto; }
-.bt-plus { width: calc(34 * var(--px)); height: calc(34 * var(--px)); border-radius: 50%; padding: 0; font-size: calc(18 * var(--px)); }
+/* rund, nie eirig: Breite = Höhe auch gegen die Mindesthöhe der Knöpfe (am Handy 44 px); das ＋ als Symbol mittig in der Akzentfarbe */
+.bt-plus { width: calc(36 * var(--px)); height: calc(36 * var(--px)); min-height: calc(36 * var(--px)); aspect-ratio: 1; flex: none; border-radius: 50%; padding: 0; display: inline-flex; align-items: center; justify-content: center; color: var(--akzent); }
+@media (max-width: 820px) { .bt-plus { width: calc(44 * var(--px)); height: calc(44 * var(--px)); min-height: calc(44 * var(--px)); } }
 .bt-symbol { width: calc(34 * var(--px)); height: calc(34 * var(--px)); border-radius: calc(calc(10 * var(--px)) * var(--rund)); display: inline-flex; align-items: center; justify-content: center; background: var(--akzent-hell); flex: none; }
 .bt-anwesend .bt-symbol { background: var(--gut-hell); } .bt-notiz .bt-symbol { background: color-mix(in srgb, #7c3aed 10%, var(--flaeche)); } .bt-fotos .bt-symbol { background: var(--warn-hell); }
 .bt-mangel .bt-symbol { background: var(--gefahr-hell); } .bt-aufgabe .bt-symbol { background: var(--akzent-hell); } .bt-weisung .bt-symbol { background: var(--akzent-hell); }
@@ -2045,3 +2047,13 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .menueleiste-handy .band-knopf.betont { background: var(--akzent); color: var(--auf-akzent); padding: 0 calc(12 * var(--px)); gap: calc(6 * var(--px)); flex-direction: row; border-radius: calc(calc(10 * var(--px)) * var(--rund-bedien)); }
 .menueleiste-handy .band-knopf.betont .band-text { display: inline; font-weight: 600; } .menueleiste-handy .band-knopf.betont .zeichen { color: inherit; }
 .bt-schritt-handy { display: flex; gap: calc(10 * var(--px)); margin: calc(12 * var(--px)) 0 calc(4 * var(--px)); } .bt-schritt-knopf { flex: 1; justify-content: center; gap: calc(8 * var(--px)); color: var(--akzent); border-color: var(--akzent); font-weight: 600; border-radius: calc(999 * var(--px)); }
+/* Abnahme vor Ort: Stand und Knöpfe oben in der Karte, Fotos am Mangel, drei Unterschriften nebeneinander (am Handy untereinander) */
+.abnahme-knoepfe { display: flex; flex-direction: column; gap: calc(8 * var(--px)); margin-bottom: calc(10 * var(--px)); }
+.knopf-reihe { display: flex; flex-wrap: wrap; gap: calc(8 * var(--px)); align-items: center; }
+.abnahme-fotos { display: inline-flex; gap: calc(4 * var(--px)); align-items: center; } .abnahme-fotos img { width: calc(36 * var(--px)); height: calc(36 * var(--px)); object-fit: cover; border-radius: calc(4 * var(--px)); }
+.abnahme-unterschriften { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(10 * var(--px)); margin: calc(10 * var(--px)) 0; }
+.abnahme-unterschrift { display: flex; flex-direction: column; gap: calc(6 * var(--px)); padding: calc(10 * var(--px)); border: 1px dashed var(--rand-stark); border-radius: calc(10 * var(--px) * var(--rund)); min-height: calc(120 * var(--px)); }
+.abnahme-unterschrift.da { border-style: solid; border-color: var(--gut); }
+.abnahme-unterschrift img { max-width: 100%; max-height: calc(70 * var(--px)); background: #fff; }
+.warn-kasten { padding: calc(8 * var(--px)) calc(12 * var(--px)); border-radius: calc(8 * var(--px) * var(--rund)); background: var(--warn-hell); color: var(--warn); margin-bottom: calc(8 * var(--px)); }
+@media (max-width: 820px) { .abnahme-unterschriften { grid-template-columns: 1fr; } }

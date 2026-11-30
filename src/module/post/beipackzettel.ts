@@ -4,6 +4,7 @@
 import type { Beipackzettel } from '../../kern/modul';
 import type { ObjektModell } from '../../kern/modell';
 import { OHNE_GAST } from '../../kern/rechte';
+import { abnahme, abnahme_mangel, abnahmeAusdruck } from './abnahme';
 
 /** Arten wie bisher – mit dem Satz, der im Schreiben an die Firma vor dem Text steht ({projekt} wird eingesetzt). */
 export const VORGANGSARTEN: { wert: string; titel: string; satz: string }[] = [
@@ -60,14 +61,16 @@ export const post: Beipackzettel = {
   beschreibung: 'Vorgänge auf der Baustelle festhalten (Telefonat, Gespräch, Anordnung, Behinderung, Bedenken, Begehung …), als PDF an die Firma und im Verlauf je Projekt und Kontakt.',
   braucht: ['projekte', 'adressen', 'dateien'],
   handy: 'voll',
-  objekte: [postvorgang],
+  objekte: [postvorgang, abnahme, abnahme_mangel],
   ansichten: [
     { id: 'vorgaenge', titel: 'Vorgänge', abschnitt: 'Post & Vorgänge', zeichen: 'vorgang', objekt: 'postvorgang', brauchtProjekt: true, baum: ['art'],
       hilfe: 'Was auf der Baustelle mit wem besprochen, angeordnet oder festgestellt wurde – Telefonnotiz, Gesprächs- und Aktennotiz, Anordnung, Behinderung (§ 6 VOB/B), Bedenken (§ 4 Abs. 3 VOB/B), Begehung.\n\nFotos und Scans hängen über „Dokumente“ an der Karte. Drucken macht das Schreiben an die Firma (mit dem passenden Satz der VOB/B); „Per Mail senden …“ schickt es über den Postausgang.' },
+    { id: 'abnahmen', titel: 'Abnahmen', abschnitt: 'Post & Vorgänge', zeichen: 'pruefung', objekt: 'abnahme', brauchtProjekt: true,
+      hilfe: 'Abnahme vor Ort wie bisher: Angaben, Mängel mit Fotos, Erklärung, drei Unterschriften am Gerät, Abschließen – das PDF kommt in den Projektordner, das Abnahmedatum in die Ausschreibung. Sobald Auftraggeber:in oder Auftragnehmer:in unterschrieben hat, ist der Inhalt fest; Ergänzungen danach als Nachtrag.' },
     { id: 'verlauf', titel: 'Verlauf', abschnitt: 'Post & Vorgänge', zeichen: 'verlauf', objekt: 'postvorgang', brauchtProjekt: true,
       hilfe: 'Was mit wem hin und her ging: Vorgänge, Rügen und gesendete Nachrichten des Projekts in einer Liste – nach Art, Suche und „nur meine“, als CSV zum Weitergeben.' },
   ],
-  ausdrucke: [{
+  ausdrucke: [abnahmeAusdruck, {
     id: 'post.vorgang', titel: 'Vorgang', objekt: 'postvorgang', dateiname: '{art} {datum} {firma}', rolle: 'protokolle', vermerk: 'pdf',
     fuss: '{buero} · {projekt} · {art} vom {datum}',
     bloecke: [

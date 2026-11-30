@@ -169,7 +169,13 @@ test('Planungsassistent: Empfehlung, Bauweise, Überbrücken, Dauern aus Mengen,
   const p = m.plan();
   assert.ok(p.zeilen.some((z) => z.werte.name === 'Wohnung 3 fertiggestellt'));
   const hat = (von: string, nach: string) => p.links.some((l) => l.von === `assistent:${von}` && l.nach === `assistent:${nach}`);
-  assert.ok(hat('maler@0', 'maler@1') && !hat('estr_tr@0', 'estr_tr@1') && hat('mauer@-1', 'estrich@2'));
+  assert.ok(hat('maler@0', 'maler@1') && !hat('estr_tr@0', 'estr_tr@1') && hat('mauer~w2@-1', 'estrich@2'), 'Estrich nach dem letzten Rohbauteil');
+  // Rohbau Geschoss für Geschoss (ab Werk): EG + 1.OG + ausgebautes Dach → Wände, Decke je Geschoss, dann Drempel und Giebel
+  const namen = p.zeilen.filter((z) => z.kennung.includes('mauer~')).map((z) => z.werte.name);
+  assert.deepEqual(namen, ['Mauerwerk EG', 'Decke über EG (Stahlbeton)', 'Mauerwerk 1.OG', 'Decke über 1.OG (Stahlbeton)', 'Drempel und Giebel DG']);
+  assert.ok(hat('grund@-1', 'mauer~w0@-1') && hat('mauer~w0@-1', 'mauer~d0@-1') && hat('mauer~d1@-1', 'mauer~w2@-1'), 'Kette Geschoss für Geschoss');
+  const am = assistent(kat, { ...g, takt: 'versetzt', geschossweise: false })!.plan();
+  assert.ok(am.zeilen.some((z) => z.kennung === 'assistent:mauer@-1') && !am.zeilen.some((z) => z.kennung.includes('mauer~')), 'ausgeschaltet: ein Block');
 });
 
 test('Löschen: Dauer auf die Hauptleistung umlegen (gleiches Gewerk in der Gruppe, sonst Vorgänger)', async () => {

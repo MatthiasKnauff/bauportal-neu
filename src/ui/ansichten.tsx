@@ -3,6 +3,7 @@
 import { MeineUnterschrift } from './baukasten/unterschrift';
 import { EinleitungDerArt, AusDemBautagebuch, setNeuWahlOffen, PostVerlauf, vorgangVorgabe } from './post';
 import { HandyGeraete } from './handy';
+import { AbnahmeKnoepfe, abnahmeNeu } from './abnahme';
 import { FeldEingabe } from './baukasten/feld';
 import { MeinPostfach } from './versand';
 import { BesprechungAbgleich, BesprechungKnopf, GrundlagenMerken } from './besprechung';
@@ -516,6 +517,9 @@ const ANPASSUNG: Record<string, Anpassung> = {
   // Post & Vorgänge: neu von heute und von mir; der Satz der Art im Schreiben an die Firma
   drucklayout: { kartenZusatz: (z) => <LayoutBearbeiten layout={z} oeffnen={layoutOeffnen} objektVon={(id) => zustand()!.module.flatMap((x) => x.ausdrucke ?? []).find((x) => x.id === id)?.objekt} /> },
   // wie bisher „＋ Neu …“: erst wählen, was angelegt wird (Vorgang, Nachricht, Schreiben nach VOB/B)
+  // Abnahme vor Ort (wie bisher): oben in der Karte Stand, „Abnahme vor Ort öffnen“, PDF, Nachtrag; neu über „Abnahme vor Ort“
+  abnahme: { ohneNeu: true, kartenOben: (z) => <AbnahmeKnoepfe z={z} />,
+    knoepfe: (f) => (darf('abnahme', 'schreiben') && f.projekt ? [{ titel: 'Abnahme vor Ort', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => abnahmeNeu(String(f.projekt)) }] : []) },
   postvorgang: { neuVorgabe: () => vorgangVorgabe(), ohneNeu: true, kartenEinschub: { einleitung: (z) => <EinleitungDerArt z={z} />, text: (z) => <AusDemBautagebuch z={z} /> },
     knoepfe: (f) => (darf('postvorgang', 'schreiben') && f.projekt ? [{ titel: 'Neu …', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => setNeuWahlOffen(String(f.projekt)) }] : []) },
   besprechung: { kartenOben: (z) => <BesprechungAbgleich z={z} />, kartenEinschub: { [GRUNDLAGEN[GRUNDLAGEN.length - 1]![0]]: (z) => <GrundlagenMerken z={z} /> } },

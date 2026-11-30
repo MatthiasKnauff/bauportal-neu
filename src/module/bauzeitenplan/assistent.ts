@@ -9,6 +9,7 @@ import type { Art } from './rechnung';
 export interface KLeistung {
   id: string; n: string; ph: string; gw: string; din: string; sc: 'bau' | 'we'; d: number; fix: boolean; ms: boolean;
   bz: string; lw: number | null; kmax: number | null; w: boolean; a: { id: string; art: Art; abstand: number }[]; nb: boolean; req: string; info: string; reihe: number;
+  vb?: string; anteil?: number;            // Teil einer Leistung (Rohbau je Geschoss): Grundleistung und ihr Anteil an deren Dauer
 }
 interface Option { k: string; n: string; on: string[]; ovr?: Record<string, Partial<{ n: string; d: number; din: string; gw: string; a: unknown[] }>>; mul?: Record<string, number>; if?: Record<string, string[]>; hidden?: boolean }
 interface Gruppe { k: string; ph: string; n: string; types: string[]; onTypes?: string[]; opts: Option[] }
@@ -29,6 +30,7 @@ export interface Angaben {
   dauern?: Record<string, number>;         // von Hand gesetzte Dauern
   reihenfolge?: string[];                  // von Hand gezogene Reihenfolge der Leistungen (wie bisher ⠿ ziehen)
   eigene?: Eigene[];                       // eigene Leistungen je Abschnitt (wie bisher „＋ Leistung“ im Abschnitt)
+  geschossweise?: boolean;                 // Rohbau und Treppen je Geschoss (Vorgabe an; aus nur auf Wunsch)
   faktor?: number;                         // Bauzeit-Faktor für alle Überschläge (z. B. 1,2 = 20 % länger); von Hand gesetzte Dauern bleiben
 }
 
@@ -198,13 +200,13 @@ export function assistent(k0: Katalog, a: Angaben) {
   const erwFlaeche = p.erw === 'aufstock' ? Math.round(flaeche / geschosse) : p.erw === 'anbau' ? Math.round(flaeche * 0.3) : p.erw === 'beides' ? Math.round(flaeche * 0.3 + flaeche / geschosse) : 0;
   // Bauzeit-Faktor (wie bisher): auf jeden Überschlag, nicht auf Meilensteine und von Hand gesetzte Dauern (auch die eigener Leistungen)
   function rechenweg(l: KLeistung): { d: number; weg: string } {
-    const r = ueberschlag(l), f = a.faktor && a.faktor > 0 ? a.faktor : 1;
+    const r0 = ueberschlag(l), r = l.anteil != null && l.anteil < 1 ? { ...r0, weg: `${r0.weg} · Anteil ${Math.round(l.anteil * 100)} %` } : r0, f = a.faktor && a.faktor > 0 ? a.faktor : 1;
     return f === 1 || l.ms || l.id.startsWith('eigen:') ? r : { d: Math.max(1, Math.round(r.d * f)), weg: `${r.weg} × ${String(f).replace('.', ',')} Bauzeit-Faktor` };
   }
   function ueberschlag(l: KLeistung): { d: number; weg: string } {
     if (l.ms) return { d: 0, weg: 'Meilenstein' };
     if (l.fix || p!.noScale) return { d: Math.max(1, Math.round(l.d)), weg: 'feste Dauer' };
-    const base = k.leistungen.get(l.id);
+    const base = k.leistungen.get(l.vb ?? l.id);
     if (base?.bz && (ref as Record<string, number>)[base.bz]) {
       const lw = base.lw || (ref as Record<string, number>)[base.bz]! / Math.max(0.5, base.d);
       let m = mengen, best = p!.best ?? 1, erw = false;
@@ -227,19 +229,94 @@ export function assistent(k0: Katalog, a: Angaben) {
     switch (p.naming) { case 'whg': return `Wohnung ${i + 1}`; case 'gesch': return `Wohnung ${og}`; case 'ge': return og; default: return `Einheit ${i + 1}`; }
   });
 
+  // ---------- Rohbau Geschoss für Geschoss (wie bisher „Rohbau und Treppen geschossweise aufteilen“, ab Werk an) ----------
+  // Wände → Decke je Geschoss, oben Drempel/Giebel (ausgebautes Dach) oder Staffelgeschoss mit Dachdecke; Treppe je Geschossübergang
+  // (mit Keller ab KG). Bei „gemischt“ ein Strang: EG massiv, darüber Holz. Verweise auf die Grundleistung zeigen auf ihr letztes Teil.
+  const TEILNAMEN: Record<string, [(l: string) => string, (l: string) => string, string]> = {
+    massiv: [(l) => `Mauerwerk ${l}`, (l) => `Decke über ${l} (Stahlbeton)`, 'Drempel und Giebel DG'],
+    stb: [(l) => `Stahlbetonwände ${l}`, (l) => `Decke über ${l} (Stahlbeton)`, 'Drempel und Giebel DG'],
+    holz: [(l) => `Montage Wände ${l}`, (l) => `Montage Decke über ${l}`, 'Montage Drempel und Giebel DG'],
+    bsp: [(l) => `Montage BSP-Wände ${l}`, (l) => `Montage BSP-Decke über ${l}`, 'Montage Drempel und Giebel DG'],
+  };
+  function geschossweise(liste: KLeistung[]): { liste: KLeistung[]; teile: Map<string, KLeistung>; um: Map<string, string> } {
+    const teile = new Map<string, KLeistung>(), um = new Map<string, string>();
+    const tg = GR.get('tragwerk'), tw = tg && lebt(tg) ? wahl('tragwerk') : 'massiv';
+    if (a.geschossweise === false && tw !== 'misch') return { liste, teile, um };
+    const df = GR.get('dachform'), mitDach = !!df && lebt(df), flachD = mitDach && wahl('dachform') === 'flach';
+    const oben = dg === 'staffel' && (flachD || !mitDach) ? 'staffel' : dg === 'aus' && !flachD ? 'aus' : dg === 'direkt' && !flachD ? 'direkt' : 'none';
+    const G = Array.from({ length: Math.min(30, geschosse) }, (_, i) => (i ? `${i}.OG` : 'EG')), letzt = G.length - 1;
+    const erw = (id: string) => (p!.erw === 'anbau' ? ' Anbau' : p!.erw === 'aufstock' ? (id === 'holz_mont' ? ' Aufstockung' : '') : p!.erw === 'beides' ? (id === 'mauer' ? ' Anbau' : ' Aufstockung') : '');
+    const mauer = liste.find((x) => x.id === 'mauer'), holz = liste.find((x) => x.id === 'holz_mont'), treppe = liste.find((x) => x.id === 'treppe');
+    const art = (b: KLeistung) => (b.id === 'holz_mont' ? (tw === 'bsp' ? 'bsp' : 'holz') : tw === 'stb' ? 'stb' : 'massiv');
+    const dachdecke = (b: KLeistung, l: string) => `${b.id === 'holz_mont' ? 'Montage ' : ''}Dachdecke über ${l}`;
+    const fertig: KLeistung[] = [];
+    // ein Strang: je Geschoss die Leistung und ihre Teilnamen; die Dauer der Grundleistung verteilt sich nach Anteil
+    const strang = (je: (i: number) => [KLeistung, string] | undefined) => {
+      const T: { b: KLeistung; s: string; n: string; w: number }[] = [];
+      G.forEach((l, i) => {
+        const x = je(i); if (!x) return;
+        const [b, t] = x, nm = TEILNAMEN[t]!, top = i === letzt && oben === 'none';
+        T.push({ b, s: `w${i}`, n: nm[0](l), w: 0.6 });
+        if (!(i === letzt && oben === 'direkt')) T.push({ b, s: `d${i}`, n: top && flachD ? dachdecke(b, l) : nm[1](l) + (top ? ' – oberste Geschossdecke' : ''), w: 0.4 });
+      });
+      const x = je(letzt);
+      if (x && oben === 'aus') T.push({ b: x[0], s: `w${G.length}`, n: TEILNAMEN[x[1]]![2], w: 0.35 });
+      if (x && oben === 'staffel') T.push({ b: x[0], s: `w${G.length}`, n: TEILNAMEN[x[1]]![0]('Staffelgeschoss'), w: 0.42 }, { b: x[0], s: `d${G.length}`, n: dachdecke(x[0], 'Staffelgeschoss'), w: 0.28 });
+      const W = T.reduce((s, t) => s + t.w, 0);
+      let holzDa = false;
+      T.forEach((t, i) => {
+        const v = i ? [{ id: `${T[i - 1]!.b.id}~${T[i - 1]!.s}`, art: 'ea' as Art, abstand: 0 }] : t.b.a.filter((y) => tw !== 'misch' || (y.id !== 'mauer' && y.id !== 'holz_mont'));
+        if (t.b.id === 'holz_mont' && !holzDa && i) { const ab = t.b.a.find((y) => y.id === 'abbund'); if (ab) v.push(ab); }   // erst das erste Holz-Geschoss wartet auf die Vorfertigung
+        if (t.b.id === 'holz_mont') holzDa = true;
+        const id = `${t.b.id}~${t.s}`;
+        const l: KLeistung = { ...t.b, id, vb: t.b.id, n: t.n + erw(t.b.id), d: (t.b.d * t.w) / W, anteil: t.w / W, a: v };
+        teile.set(id, l); fertig.push(l);
+      });
+      for (const b of new Set(T.map((t) => t.b.id))) um.set(b, `${T[T.length - 1]!.b.id}~${T[T.length - 1]!.s}`);
+    };
+    if (tw === 'misch' && (mauer || holz)) strang((i) => { const t = i === 0 ? 'massiv' : 'holz', b = t === 'holz' ? holz ?? mauer : mauer ?? holz; return b && [b, b.id === 'holz_mont' ? 'holz' : 'massiv']; });
+    else for (const b of [mauer, holz]) if (b) strang(() => [b, art(b)]);
+    if (treppe) {
+      const kg = liste.some((x) => x.id === 'keller'), durch = liste.some((x) => x.id === 'durchbr');
+      const lv = [...(kg ? ['KG'] : []), ...G, ...(oben === 'aus' ? ['DG'] : oben === 'staffel' ? ['Staffelgeschoss'] : [])];
+      if (lv.length > 1) {
+        for (let i = 0; i < lv.length - 1; i++) {
+          const lo = lv[i]!, fi = G.indexOf(lo), id = `treppe~${i}`, d = Math.max(1, treppe.d / (lv.length - 1));
+          const v = (lo === 'KG' ? ['keller'] : [`mauer~d${fi}`, `holz_mont~d${fi}`, ...(durch ? ['durchbr'] : [])]).map((x) => ({ id: x, art: 'ea' as Art, abstand: 0 }));
+          const l: KLeistung = { ...treppe, id, vb: 'treppe', n: `Treppe ${lo} – ${lv[i + 1]}`, d, anteil: d / treppe.d, a: v, nb: false };
+          teile.set(id, l); fertig.push(l);
+        }
+        um.set('treppe', `treppe~${lv.length - 2}`);
+      }
+    }
+    if (!fertig.length) return { liste, teile, um };
+    // Geschoss für Geschoss: Wände, Decke, dann die Treppe darauf (die Treppe aus dem Keller vor dem EG)
+    const rang = (l: KLeistung) => {
+      if (l.vb === 'treppe') { const a0 = l.a[0]?.id ?? ''; if (a0 === 'keller') return -5; const m = /~d(\d+)$/.exec(a0); return m ? Number(m[1]) * 10 + 5 : 999; }
+      const m = /~([wd])(\d+)$/.exec(l.id); return m ? Number(m[2]) * 10 + (m[1] === 'w' ? 1 : 3) : 999;
+    };
+    const geteilt = new Set(fertig.map((l) => l.vb!)), bei = liste.findIndex((x) => geteilt.has(x.id));
+    const rest = liste.filter((x) => !geteilt.has(x.id));
+    rest.splice(bei, 0, ...fertig.map((l, i) => [rang(l), i, l] as const).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map((x) => x[2]));
+    return { liste: rest, teile, um };
+  }
+  /** Dauer eines Geschoss-Teils: von Hand gesetzte Dauer der Grundleistung nach Anteil, sonst der Überschlag. */
+  const teilDauer = (l: KLeistung) => { const h = a.dauern?.[l.vb!]; return h != null && h >= 0 ? Math.max(1, Math.round(h * (l.anteil ?? 1))) : rechenweg(l).d; };
+
   /** Der Plan: Zeilen (mit Kennung, Gliederung, Dauer) und Verknüpfungen. blk -1 = Gebäude, 0… = Einheit. */
   function plan(): { zeilen: { kennung: string; werte: Record<string, Wert> }[]; links: { kennung: string; von: string; nach: string; werte: Record<string, Wert> }[] } {
     const sel = auswahl(), mehr = einheiten > 1, Z: { kennung: string; id: string; blk: number; werte: Record<string, Wert> }[] = [];
     const zeile = (kennung: string, id: string, blk: number, werte: Record<string, Wert>) => Z.push({ kennung: `assistent:${kennung}`, id, blk, werte: { dauer: 0, fortschritt: 0, gewerk: '', unternehmer: '', notiz: '', farbe: '', unterbrechung: '', anfang_nicht_vor: null, ...werte } });
     zeile('_start', '_start', -1, { name: 'Projektstart', ebene: 0 });
-    const liste = [...sel].sort((x, y) => reihe(x) - reihe(y)).map((id) => leistung(id)!);
+    const roh = geschossweise([...sel].sort((x, y) => reihe(x) - reihe(y)).map((id) => leistung(id)!)), liste = roh.liste;
+    const kat = (id: string) => roh.teile.get(id) ?? k.leistungen.get(id), lst = (id: string) => roh.teile.get(id) ?? leistung(id);
     let teilName = '';   // Gebäudeteil der Leistungen, die gerade entstehen (bei mehreren Einheiten)
     const gruppen = (l: KLeistung[], blk: number, ebene: number) => {
       for (const ph of k.abschnitte) {
         const t = l.filter((x) => x.ph === ph.k);
         if (!t.length) continue;
         zeile(`_grp:${ph.k}@${blk}`, '_grp', blk, { name: ph.n, ebene });
-        for (const x of t) zeile(`${x.id}@${x.sc === 'bau' ? -1 : blk < 0 ? 0 : blk}`, x.id, x.sc === 'bau' ? -1 : blk < 0 ? 0 : blk, { name: x.n, ebene: ebene + 1, dauer: dauer(x.id), gewerk: x.gw, notiz: x.info, abschnitt: ph.n, teil: teilName });
+        for (const x of t) zeile(`${x.id}@${x.sc === 'bau' ? -1 : blk < 0 ? 0 : blk}`, x.id, x.sc === 'bau' ? -1 : blk < 0 ? 0 : blk, { name: x.n, ebene: ebene + 1, dauer: x.vb ? teilDauer(x) : dauer(x.id), gewerk: x.gw, notiz: x.info, abschnitt: ph.n, teil: teilName });
       }
     };
     if (!mehr) gruppen(liste, -1, 0);
@@ -254,15 +331,15 @@ export function assistent(k0: Katalog, a: Angaben) {
     // Verknüpfungen aus dem Katalog: nicht gewählte Vorgänger werden überbrückt (außer „nicht überbrücken“), doppelte über die Kette entfallen
     const schl = (id: string, blk: number) => `${id}@${blk}`;
     const da = new Map(Z.map((z) => [schl(z.id, z.blk), z]));
-    const sc = (id: string) => k.leistungen.get(id)?.sc ?? 'bau';
+    const sc = (id: string) => kat(id)?.sc ?? 'bau';
     const vorhanden = (id: string, ctx: number | 'alle') => (sc(id) === 'bau' ? da.has(schl(id, -1)) : ctx === 'alle' ? namen.some((_, b) => da.has(schl(id, b))) : da.has(schl(id, ctx)));
     const ctxVon = (id: string, ctx: number | 'alle') => (sc(id) === 'bau' ? 'alle' : ctx);
     type V = { id: string; art: Art; abstand: number };
     const aufloesen = (id: string, ctx: number | 'alle', gesehen = new Set<string>()): V[] => {
       const out: V[] = [];
-      for (const v of leistung(id)?.a ?? []) {
-        if (v.id === 'start') { out.push({ id: '_start', art: v.art, abstand: v.abstand }); continue; }
-        const b = k.leistungen.get(v.id);
+      for (const v0 of lst(id)?.a ?? []) {
+        if (v0.id === 'start') { out.push({ id: '_start', art: v0.art, abstand: v0.abstand }); continue; }
+        const v = roh.um.has(v0.id) ? { ...v0, id: roh.um.get(v0.id)! } : v0, b = kat(v.id);
         if (!b || gesehen.has(v.id)) continue;
         if (vorhanden(v.id, ctx)) out.push(v);
         else if (!b.nb) { gesehen.add(v.id); for (const r of aufloesen(v.id, ctx, gesehen)) out.push({ id: r.id, art: 'ea', abstand: 0 }); }
@@ -295,7 +372,7 @@ export function assistent(k0: Katalog, a: Angaben) {
       if (!m.has(v.kennung)) m.set(v.kennung, { art, abstand });
     };
     const start = da.get(schl('_start', -1)), ende = da.get(schl('_end', -1));
-    const regulaer = Z.filter((z) => k.leistungen.has(z.id));
+    const regulaer = Z.filter((z) => !!kat(z.id));
     for (const s of regulaer) {
       const ctx: number | 'alle' = sc(s.id) === 'bau' ? 'alle' : s.blk;
       for (const r of reduziert(s.id, ctx)) {
@@ -305,7 +382,7 @@ export function assistent(k0: Katalog, a: Angaben) {
         else dazu(s, da.get(schl(r.id, s.blk)), r.art, r.abstand);
       }
       // Takt: dieselbe Kolonne zieht von Einheit zu Einheit; Wartezeiten (Trocknen) laufen überall zugleich
-      if (sc(s.id) === 'we' && mehr && a.takt === 'versetzt' && !k.leistungen.get(s.id)!.w) for (let b = s.blk - 1; b >= 0; b--) { const v = da.get(schl(s.id, b)); if (v) { dazu(s, v); break; } }
+      if (sc(s.id) === 'we' && mehr && a.takt === 'versetzt' && !kat(s.id)!.w) for (let b = s.blk - 1; b >= 0; b--) { const v = da.get(schl(s.id, b)); if (v) { dazu(s, v); break; } }
     }
     const nachfolger = new Map<string, string[]>();
     for (const s of regulaer) for (const v of (L.get(s.kennung) ?? new Map()).keys()) (nachfolger.get(v) ?? nachfolger.set(v, []).get(v)!).push(s.kennung);

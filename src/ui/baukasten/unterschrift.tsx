@@ -41,7 +41,8 @@ export interface Gesetzt { bild: string; text: string }
 
 /** Unterschreiben: zeichnen oder „Meine Unterschrift“; darunter Name und Datum. onFertig bekommt das Bild – setzen tut der Aufrufer. */
 /** anderer: vorgegeben, wer unterschreibt – '' ich, sonst der Name einer anderen Person (z. B. „Bieter:in“ aus der Reihe beim Digital-Unterschreiben). */
-export function UnterschriftFenster(p: { onFertig: (g: Gesetzt) => void; onZu: () => void; anderer?: string }) {
+export function UnterschriftFenster(p: { onFertig: (g: Gesetzt) => void; onZu: () => void; anderer?: string;
+  knopf?: string; hinweis?: string }) {   // knopf/hinweis: wofür (ab Werk: danach im Ausdruck die Stelle antippen – Skizze)
   const [meine] = createResource(async () => (await fetch('/api/konto/unterschrift', { credentials: 'same-origin' })).ok);
   const [wie, setWie] = createSignal<'zeichnen' | 'meine'>('zeichnen');
   createEffect(() => { if (meine() && !p.anderer && wer() === 'ich') setWie('meine'); });   // wer eine gespeicherte hat, nimmt sie gleich
@@ -71,7 +72,7 @@ export function UnterschriftFenster(p: { onFertig: (g: Gesetzt) => void; onZu: (
   return (
     <Dialog titel="Unterschreiben" breit ueberAnsehen onAbbrechen={p.onZu} knoepfe={<>
       <button class="knopf" onClick={p.onZu}>Abbrechen</button>
-      <button class="knopf haupt" disabled={laeuft()} onClick={() => void ok()}>{laeuft() ? 'Einen Moment …' : 'Weiter: Stelle antippen'}</button></>}>
+      <button class="knopf haupt" disabled={laeuft()} onClick={() => void ok()}>{laeuft() ? 'Einen Moment …' : p.knopf ?? 'Weiter: Stelle antippen'}</button></>}>
       <div class="unterschrift">
         <FeldEingabe feld={{ name: 'wer', titel: 'Wer unterschreibt?', art: 'auswahl', optionen: [{ wert: 'ich', titel: `Ich (${ich().name})` }, { wert: 'andere', titel: 'Jemand anderes hier am Gerät' }] }}
           wert={wer()} onWert={(w) => { setWer(w === 'andere' ? 'andere' : 'ich'); if (w === 'andere') setWie('zeichnen'); }} />
@@ -84,7 +85,7 @@ export function UnterschriftFenster(p: { onFertig: (g: Gesetzt) => void; onZu: (
           <Zeichenfeld bereit={(f) => { feld = f; }} />
           <Show when={!fremd()}><FeldEingabe feld={{ name: 'merken', titel: 'Als meine Unterschrift speichern (Mein Konto)', art: 'ja_nein' }} wert={merken()} onWert={(w) => setMerken(!!w)} /></Show>
         </Show>
-        <p class="still-text klein-text">Danach auf die Stelle im Ausdruck tippen, an die die Unterschrift kommt. Sie liegt als eigene Ebene darauf – „Meinen letzten Strich löschen“ nimmt sie wieder weg.</p>
+        <p class="still-text klein-text">{p.hinweis ?? 'Danach auf die Stelle im Ausdruck tippen, an die die Unterschrift kommt. Sie liegt als eigene Ebene darauf – „Meinen letzten Strich löschen“ nimmt sie wieder weg.'}</p>
       </div>
     </Dialog>
   );

@@ -4,7 +4,7 @@
 import { batch, createEffect, createRoot, createSignal, untrack } from 'solid-js';
 import { createStore, produce, reconcile } from 'solid-js/store';
 import { anwenden, gegenbefehl, type Befehl, type Protokolliert, type Vorlage, type Zeile } from '../../kern/befehl';
-import type { Feld, ObjektModell, Wert, Werte } from '../../kern/modell';
+import { gesperrt, type Feld, type ObjektModell, type Wert, type Werte } from '../../kern/modell';
 import { benennen } from '../../kern/druck';
 import { wirksam } from '../../kern/erben';
 import { Netzfehler, Serverfehler, merkeZustand, modell, neueKennung, ruf, type Benutzer, type Zustand } from './api';
@@ -347,3 +347,8 @@ export async function geraetLeeren(): Promise<void> {
 /** Name eines Eintrags, wie er überall dasteht – Anzeigefeld, sonst Ersatzname (kern/druck benennen). */
 export const objektname = (m: ObjektModell, w: Werte): string => benennen(m, w, verweisname);
 export const verweisname = (ziel: string, id: string): string => { const z = sicht[ziel]?.[id]; return z ? objektname(modell(ziel), z.werte) : ''; };
+
+/** Gesperrt (Stellschraube „sperre“ im Modell, z. B. unterschriebene Abnahme)? Dann ist in der Oberfläche nichts mehr änderbar –
+ *  außer dem freien Feld feld; die Datenbank entscheidet dasselbe. */
+export const fest = (objekt: string, werte: Werte | undefined, feld?: string): boolean =>
+  gesperrt(modell(objekt), werte, (o, id) => { const z = sicht[o]?.[id]; return z ? { m: modell(o), w: z.werte } : undefined; }, feld);

@@ -40,8 +40,9 @@ export type Druckblock =
   // LV: Positionen nach OZ mit Summen und Zusammenstellung; bilder: Einträge (z. B. Dokumente), deren Feld „bezug“ auf die Position zeigt –
   // ihre Vorschaubilder stehen unter dem Langtext (wie bisher Fotos und Skizzen je Position)
   | { id: string; art: 'lv'; objekt: string; ueber: string; ohne?: string; titel: string; bilder?: { objekt: string; bezug: string } }
-  // Unterschriften (z. B. Bauvertrag): je Partei eine Linie mit „Ort, Datum“ und der Rolle darunter; {feld} wird ersetzt
-  | { id: string; art: 'unterschriften'; parteien: string[] }
+  // Unterschriften (z. B. Bauvertrag): je Partei eine Linie mit „Ort, Datum“ und der Rolle darunter; {feld} wird ersetzt.
+  // Als Partei mit Feldern (z. B. Abnahme): bild = Feld mit der gesetzten Unterschrift (über der Linie), name = wer, fehlt = „nicht anwesend“
+  | { id: string; art: 'unterschriften'; parteien: (string | { text: string; bild?: string; name?: string; fehlt?: string })[] }
   // Berechnete Tabellen (z. B. Rechenleiter und Prüfblatt einer Rechnung): eine Druckquelle des Moduls rechnet sie aus den Daten,
   // die sie braucht – im Browser aus der Sicht, auf dem Server aus der Datenbank, mit derselben Rechnung
   | { id: string; art: 'berechnet'; quelle: string; titel: string };
@@ -185,13 +186,12 @@ export interface Druckdaten {
   verweis: (ziel: string, id: string) => string;   // Anzeigename eines verwiesenen Objekts
   zielwerte?: (ziel: string, id: string) => Werte | undefined;   // Werte eines verwiesenen Objekts (Spalten „verweis.feld“ im Verzeichnis)
   kinder: (blockId: string) => { id: string; werte: Werte }[];   // die Einträge eines Listen- oder Bilder-Blocks, in der Reihenfolge des Ausdrucks
-  bild: (id: string, objekt?: string) => string;   // Adresse des Vorschaubilds eines Fotos (oder Eintrags des Objekts) – im Browser ein Verweis, im PDF das Bild selbst
+  bild: (id: string, objekt?: string) => string;   // Adresse des Vorschaubilds eines Fotos (oder Eintrags des Objekts; „bild“: Unterschrift aus server/bild.ts) – im Browser ein Verweis, im PDF das Bild selbst
   modell: (objekt: string) => ObjektModell;        // Modell der Einträge
   extra?: Record<string, string>;                  // weitere Platzhalter (Verzeichnis: anzahl, filter, datum)
   projektwerte?: Werte;                            // das Projekt des Objekts (Platzhalter {projekt.feld})
   berechnet?: (blockId: string) => DruckTabelle[];  // die Tabellen eines berechneten Blocks
   papier?: Format;                                 // Papier nach dem Inhalt (Druckquelle), wenn das Büro keins fest eingestellt hat
-  id?: string;                                     // Kennung des gedruckten Eintrags (direkt Bearbeiten in der Vorschau)
   layout?: Layout;                                 // das Layout des Büros, wenn „seite.vorlage“ eines wählt
   variablen?: Record<string, string>;              // eigene Variablen des Büros: {eigen.name} → ihr Text (mit Platzhaltern)
 }
@@ -282,7 +282,8 @@ export const CSS = (schrift: number) => `
   .absatz { margin-bottom: 5mm; } .absatz p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   .unterschriften { display: flex; gap: 14mm; margin-top: 16mm; break-inside: avoid; }
   .unterschriften > div { flex: 1; }
-  .unterschriften .linie { display: block; border-bottom: .3mm solid #111; height: 14mm; }
+  .unterschriften .linie { display: flex; align-items: flex-end; border-bottom: .3mm solid #111; height: 14mm; }
+  .unterschriften .linie img { max-height: 13mm; max-width: 100%; } .unterschriften .linie em { color: #666; font-size: .9em; padding-bottom: 1mm; }
   .unterschriften small { color: #444; }
   .textblock h2 { font-size: 1.05em; margin: 0 0 1mm; break-after: avoid; }
   .textblock p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -440,7 +441,12 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
       return huelle(b.id, `felder${b.einspaltig ? ' einspaltig' : ''}`, kopf + b.felder.filter(mitWert).map((n) => huelle(`${b.id}.${n}`, 'zeile', `<dt>${sicher(e[`${b.id}.${n}.titel`] || feld(n).titel)}</dt><dd>${linie(n) ? '<span class="linie"></span>' : sicher(feld(n).art === 'ja_nein' ? (d.werte[n] ? 'Ja' : 'Nein') : feldtext(feld(n), d.werte[n], d.verweis)) || '–'}</dd>`)).join(''), 'dl');
     }
     if (b.art === 'unterschriften') {
-      return huelle(b.id, 'unterschriften', b.parteien.map((t) => `<div><span class="linie"></span><small>Ort, Datum · ${sicher(einsetzen(t, m, d))}</small></div>`).join(''));
+      return huelle(b.id, 'unterschriften', b.parteien.map((t) => {
+        if (typeof t === 'string') return `<div><span class="linie"></span><small>Ort, Datum · ${sicher(einsetzen(t, m, d))}</small></div>`;
+        const bild = t.bild ? String(d.werte[t.bild] ?? '') : '', wer = t.name ? String(d.werte[t.name] ?? '') : '';
+        const auf = bild ? `<img src="${sicher(d.bild(bild, 'bild'))}" alt="">` : t.fehlt && d.werte[t.fehlt] === true ? '<em>nicht anwesend</em>' : '';
+        return `<div><span class="linie">${auf}</span><small>${sicher(t.text)}${wer ? `<br>${sicher(wer)}` : ''}</small></div>`;
+      }).join(''));
     }
     if (b.art === 'liste' || b.art === 'verzeichnis') {
       const k = b.art === 'liste' ? d.modell(b.objekt) : m;

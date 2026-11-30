@@ -130,12 +130,13 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
   // Im PDF steckt das Vorschaubild selbst – der Druckdienst lädt nichts nach
   const bilder = new Map<string, string>();
   if (t.bildIds.length) for (const v of (await db.query('select id, bild from kern_vorschau where id = any($1)', [t.bildIds])).rows) bilder.set(v.id, `data:image/jpeg;base64,${(v.bild as Buffer).toString('base64')}`);
-  const d: Druckdaten = { ...t.lay, werte: t.werte, buero: t.buero, logo: await logoDaten(db), projekt: t.projekt, projektwerte: t.projektwerte, verweis: (ziel, id) => t.namen.get(`${ziel}:${id}`) ?? '', kinder: (id) => t.kinder.get(id) ?? [], modell: (o) => register.modell(o)!, bild: (id) => bilder.get(id) ?? '',
+  // Unterschriften der Skizze und der Unterschriften-Blöcke (Felder mit dem Bild): das Bild selbst ins PDF
+  const imBlock = alleBloecke(a).flatMap((b) => (b.art === 'unterschriften' ? b.parteien.flatMap((x) => (typeof x !== 'string' && x.bild && t.werte[x.bild] ? [String(t.werte[x.bild])] : [])) : []));
+  const unterschriften = await bilderDaten(db, [...t.skizze.flatMap((x) => (x.strich.bild ? [x.strich.bild] : [])), ...imBlock]);
+  const d: Druckdaten = { ...t.lay, werte: t.werte, buero: t.buero, logo: await logoDaten(db), projekt: t.projekt, projektwerte: t.projektwerte, verweis: (ziel, id) => t.namen.get(`${ziel}:${id}`) ?? '', kinder: (id) => t.kinder.get(id) ?? [], modell: (o) => register.modell(o)!, bild: (id, objekt) => (objekt === 'bild' ? unterschriften.get(id) : bilder.get(id)) ?? '',
     berechnet: (blockId) => { const b = alleBloecke(a).find((x) => x.id === blockId); const q = b?.art === 'berechnet' ? DRUCKQUELLEN[b.quelle] : undefined;
       return q ? q.tabellen((o, f, w) => t.geholt.get(`${o}|${f}|${w}`) ?? [], { id: objektId, werte: t.werte }) : []; } };
   d.papier = papierNachInhalt(a, t.e, d, DRUCKQUELLEN);   // z. B. Preisspiegel ab 7 Bieter:innen A3 quer
-  // Unterschriften der Skizze: das Bild selbst ins PDF
-  const unterschriften = await bilderDaten(db, t.skizze.flatMap((x) => (x.strich.bild ? [x.strich.bild] : [])));
   return { html: druckSeite(a, m, d, t.e, t.skizze, (id) => unterschriften.get(id) ?? ''), name: dateiname(a, m, d), projekt: t.projektId, projektordner: t.projektordner, ordner: t.ordner, d, e: t.e };
 }
 

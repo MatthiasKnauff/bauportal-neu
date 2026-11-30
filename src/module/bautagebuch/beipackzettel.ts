@@ -103,7 +103,7 @@ export const foto: ObjektModell = {
   rechte,
   felder: [
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
-    { name: 'bericht', titel: 'Tagesbericht', art: 'verweis', ziel: 'tagesbericht', pflicht: true, inListe: true, breite: 220, gruppe: 'Foto' },
+    { name: 'bericht', titel: 'Tagesbericht', art: 'verweis', ziel: 'tagesbericht', inListe: true, breite: 220, gruppe: 'Foto' },
     // Foto zu einem Eintrag (Mangel, Notiz …) – wie bisher: klein am Eintrag, groß unter „Bilder“
     { name: 'eintrag', titel: 'Zum Eintrag', art: 'verweis', ziel: 'bericht_eintrag', spalte: true, breite: 200, gruppe: 'Foto' },
     { name: 'name', titel: 'Dateiname', art: 'text', pflicht: true, inListe: true, breite: 260, gruppe: 'Foto' },
@@ -112,6 +112,10 @@ export const foto: ObjektModell = {
     { name: 'pfad', titel: 'Pfad des Originals', art: 'text', gruppe: 'Ablage' },
     { name: 'reihe', titel: 'Reihenfolge im Bericht', art: 'zahl', verborgen: true },
     { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
+    // Foto zu einem anderen Eintrag als einem Tagesbericht (z. B. einer Abnahme) – und darin zu welchem Teil (z. B. Mangel)
+    { name: 'bezug_objekt', titel: 'Gehört zu (Art)', art: 'text', verborgen: true },
+    { name: 'bezug', titel: 'Gehört zu', art: 'text', verborgen: true },
+    { name: 'teil', titel: 'Zum Teil', art: 'text', verborgen: true },
   ],
 };
 

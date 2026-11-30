@@ -7,8 +7,10 @@ export interface Schritt { titel: string; inhalt: () => JSX.Element }
 
 /** wahl: Schritte auslassen (wie bisher „Schritte wählen“ ⚙ je Benutzer:in) – aus: die Titel der ausgelassenen, setzen: speichert sie. */
 export function Schrittweise(p: { knopf: string; titel: string; schritte: Schritt[]; steuer?: (oeffnen: () => void, waehlen: () => void) => void;
+  onZu?: () => void;   // das Fenster ist zu (Fertig, Abbrechen)
   wahl?: { aus: () => string[]; setzen: (aus: string[]) => void } }) {   // mit steuer: Knopf steht woanders (Menüleiste)
-  const [nr, setNr] = createSignal<number | null>(null);
+  const [nr, setNrRoh] = createSignal<number | null>(null);
+  const setNr = (n: number | null) => { setNrRoh(n); if (n === null) p.onZu?.(); };
   const [waehlen, setWaehlen] = createSignal(false);
   const gezeigt = () => { const aus = new Set(p.wahl?.aus() ?? []), l = p.schritte.filter((x) => !aus.has(x.titel)); return l.length ? l : p.schritte; };
   const s = () => gezeigt()[Math.min(nr() ?? 0, gezeigt().length - 1)]!;

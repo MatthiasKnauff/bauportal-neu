@@ -5,7 +5,7 @@ import { For, Show, createEffect, createMemo, createSignal, untrack, type JSX } 
 import { createStore } from 'solid-js/store';
 import { Eingabefehler, artTitelVon, gilt, leerwert, pruefeWerte, type Feld, type ObjektModell, type Wert, type Werte } from '../../kern/modell';
 import type { Zeile } from '../../kern/befehl';
-import { ausfuehren, ausfuehrenMehrere, ebenenWerte, objektname, rueckgaengig, verlauf } from '../unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, ebenenWerte, fest, objektname, rueckgaengig, verlauf } from '../unterbau/abgleich';
 import { geerbt, wirksam } from '../../kern/erben';
 import { darf, modell, neueKennung } from '../unterbau/api';
 import { Dialog, VerwerfenFrage } from './dialog';
@@ -104,14 +104,15 @@ export function Detailkarte(p: {
     {p.oben?.(p.zeile)}
     <For each={gruppenTitel()}>{(titel) => {
       const g = { titel, get felder() { return gruppenListe().find((x) => x.titel === titel)?.felder ?? []; } };
-      const felder = () => <For each={g.felder}>{(f) => <><FeldEingabe feld={f} breit={f.name === p.modell.anzeigeFeld} wert={p.zeile.werte[f.name] ?? null} erbe={erbe(f)} fehler={fehler[f.name]} gesperrt={!schreiben()} herkunft={p.zeile.herkunft?.[f.name]} objekt={p.modell.name} zusammenhang={p.zeile.werte} onWert={(w, herkunft) => aendern(f, w, herkunft)} />{p.einschub?.[f.name]?.(p.zeile)}</>}</For>;
+      const felder = () => <For each={g.felder}>{(f) => <><FeldEingabe feld={f} breit={f.name === p.modell.anzeigeFeld} wert={p.zeile.werte[f.name] ?? null} erbe={erbe(f)} fehler={fehler[f.name]} gesperrt={!schreiben() || fest(p.modell.name, p.zeile.werte, f.name)} herkunft={p.zeile.herkunft?.[f.name]} objekt={p.modell.name} zusammenhang={p.zeile.werte} onWert={(w, herkunft) => aendern(f, w, herkunft)} />{p.einschub?.[f.name]?.(p.zeile)}</>}</For>;
       return <>{p.modell.eingeklappt?.includes(g.titel)
         ? <details class="feldgruppe" data-gruppe={g.titel} open={p.gruppe === g.titel || undefined}><summary>{g.titel}</summary><div class="feldgruppe-inhalt">{felder()}</div></details>
         : <fieldset data-gruppe={g.titel}><Show when={g.titel}><legend>{g.titel === p.modell.titel ? artTitelVon(p.modell, p.zeile.werte) : g.titel}</legend></Show>{felder()}</fieldset>}{p.einschub?.[g.titel]?.(p.zeile)}</>;
     }}</For>
     {p.zusatz?.(p.zeile)}
     <Show when={!schreiben()}><p class="still-text klein-text">Du kannst diese Angaben ansehen, aber nicht ändern.</p></Show>
-    <Show when={p.onZu && !p.modell.einzeln && darf(p.modell.name, 'loeschen')}>
+    <Show when={schreiben() && fest(p.modell.name, p.zeile.werte)}><p class="still-text klein-text">Unterschrieben und gesperrt – Ergänzungen bitte als Nachtrag.</p></Show>
+    <Show when={p.onZu && !p.modell.einzeln && darf(p.modell.name, 'loeschen') && !fest(p.modell.name, p.zeile.werte)}>
       <div class="karte-fuss"><button class="knopf gefahr" onClick={() => loesche(p.modell, p.zeile)}>{artTitelVon(p.modell, p.zeile.werte)} löschen</button></div>
     </Show>
     <Show when={p.bestaetigen && p.onZu}>

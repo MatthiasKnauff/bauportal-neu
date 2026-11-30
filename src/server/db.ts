@@ -3,7 +3,7 @@
 import pg from 'pg';
 import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
-import type { Feld } from '../kern/modell';
+import type { Feld, ObjektModell } from '../kern/modell';
 import { ADMIN_ROLLE, ROLLEN, rolleId } from '../kern/rechte';
 
 pg.types.setTypeParser(20, Number);     // bigint  -> Zahl (Protokollnummern)
@@ -114,10 +114,31 @@ declare
   obj text := tg_argv[0];
   pf text := tg_argv[1];
   ef text := coalesce(tg_argv[2], '');   -- Feld mit dem Benutzer, dem der Eintrag gehört (oder leer)
+  sf text := coalesce(tg_argv[3], '');   -- Sperre: Feld, das den Eintrag sperrt
+  frei text[] := string_to_array(coalesce(tg_argv[4], ''), ',');   -- … und was trotzdem änderbar bleibt
+  uf text := coalesce(tg_argv[5], '');   -- Sperre über: Verweisfeld auf den Eintrag mit der Sperre
+  ut text := coalesce(tg_argv[6], '');   -- … dessen Tabelle
+  usf text := coalesce(tg_argv[7], '');  -- … und dessen Sperrfeld
   p uuid;
+  zu boolean;
   neu jsonb := to_jsonb(new);
 begin
   if current_setting('bp.system', true) = 'an' then return new; end if;
+  -- Sperre (z. B. unterschriebene Abnahme): nichts mehr ändern außer den freien Feldern, nicht löschen
+  if sf <> '' and tg_op = 'UPDATE' and (to_jsonb(old)->>sf)::boolean is true
+     and (neu - frei - '_stand') is distinct from (to_jsonb(old) - frei - '_stand') then
+    raise exception 'gesperrt' using errcode = 'BP003';
+  end if;
+  if uf <> '' then
+    if neu->>uf is not null then
+      execute format('select (%I)::boolean from %s where id = $1', usf, ut) into zu using (neu->>uf)::uuid;
+      if zu is true then raise exception 'gesperrt' using errcode = 'BP003'; end if;
+    end if;
+    if tg_op = 'UPDATE' and to_jsonb(old)->>uf is not null and to_jsonb(old)->>uf is distinct from neu->>uf then
+      execute format('select (%I)::boolean from %s where id = $1', usf, ut) into zu using (to_jsonb(old)->>uf)::uuid;
+      if zu is true then raise exception 'gesperrt' using errcode = 'BP003'; end if;
+    end if;
+  end if;
   if pf <> '' then p := (neu->>pf)::uuid; end if;
   if ef <> '' and (neu->>ef)::uuid is distinct from bp_ich() then raise exception 'kein Recht' using errcode = 'BP001'; end if;
   if obj in ('benutzer', 'recht', 'rolle') and bp_rolle() is distinct from '${ADMIN_ROLLE}' then
@@ -150,6 +171,16 @@ begin
   return null;
 end $f$;
 `;
+
+/** Argumente der Sperre für bp_pruefe (Sperrfeld, frei, Verweisfeld, Tabelle und Sperrfeld des Ziels) – leer ohne Sperre. */
+function sperrArgumente(m: ObjektModell, register: Modulregister): string {
+  const s = m.sperre, q = (x: string) => `'${x.replace(/'/g, "''")}'`;
+  if (!s) return "'', '', '', '', ''";
+  if ('feld' in s) return [s.feld, (s.frei ?? []).join(','), '', '', ''].map(q).join(', ');
+  const z = register.modell(s.ziel)?.sperre;
+  if (!z || !('feld' in z)) throw new Error(`Sperre über ${s.ziel}: das Ziel hat kein Sperrfeld`);
+  return ['', '', s.ueber, tabelle(s.ziel), z.feld].map(q).join(', ');
+}
 
 export async function schemaAnlegen(db: Db, register: Modulregister): Promise<void> {
   const c = await db.connect();
@@ -280,7 +311,7 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
         drop policy if exists aendern on ${t};
         create policy aendern on ${t} for update using (${lesen});
         drop trigger if exists pruefe on ${t};
-        create trigger pruefe before insert or update on ${t} for each row execute function bp_pruefe('${m.name}', '${m.projektFeld ?? ''}', '${m.eigenFeld ?? ''}');
+        create trigger pruefe before insert or update on ${t} for each row execute function bp_pruefe('${m.name}', '${m.projektFeld ?? ''}', '${m.eigenFeld ?? ''}', ${sperrArgumente(m, register)});
         grant select, insert, update on ${t} to bp_nutzer;
       `);
     }

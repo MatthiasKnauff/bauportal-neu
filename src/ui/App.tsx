@@ -1,5 +1,6 @@
 // Das Portal: Einrichtung, Anmeldung, Startseite mit den Kacheln und der Rahmen um jedes Modul (Kopfleiste, Reiter, Rückgängig).
 import { NeuWahl } from './post';
+import { AbnahmeVorOrt } from './abnahme';
 import { Ansehen } from './baukasten/ansehen';
 import { AppSymbol } from './baukasten/zeichen';
 import { designBeobachten, meineWahl } from './unterbau/design';
@@ -95,6 +96,7 @@ export function App() {
       <KarteImFensterZeigen />
       <Druck />
       <NeuWahl />
+      <AbnahmeVorOrt />
       <KiFenster />
       <Show when={wartetLange() > 0}><div class="warte" role="status">Einen Moment …</div></Show>
     </>

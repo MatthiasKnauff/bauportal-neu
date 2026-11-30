@@ -33,7 +33,7 @@ const SCHRITTE: { k: string; titel: string; fliesst: string }[] = [
   { k: 'start', titel: 'Wann ist Baubeginn?', fliesst: 'Termine · Bautagebuch' },
   { k: 'fertig', titel: 'Was daraus entsteht', fliesst: '' },
 ];
-type Planteil = Pick<Angaben, 'takt' | 'auswahl' | 'dauern' | 'faktor' | 'eigene' | 'reihenfolge'> & { notizen?: Record<string, string[]> };
+type Planteil = Pick<Angaben, 'takt' | 'auswahl' | 'dauern' | 'faktor' | 'eigene' | 'reihenfolge' | 'geschossweise'> & { notizen?: Record<string, string[]> };
 
 export function Planung(p: { projekt: string; version: string }) {
   const katalog = createMemo(() => katalogAus(lebende('leistungsvorlage'), lebende('planregel')));
@@ -209,6 +209,8 @@ export function Planung(p: { projekt: string; version: string }) {
           <button type="button" class="knopf klein" onClick={() => setVorlageFenster('laden')}>Vorlage laden ▾</button>
           <button type="button" class="knopf klein" onClick={() => setAuf(auf().size ? new Set<string>() : new Set([...abschnitte().je.map((ab) => ab.k), '_mehr']))}>{auf().size ? '⊟ alle zu' : '⊞ alle auf'}</button>
         </div>
+        <FeldEingabe feld={{ name: 'geschossweise', titel: 'Rohbau und Treppen geschossweise aufteilen (Wände → Decke je Geschoss, Treppe je Geschossübergang)', art: 'ja_nein' }}
+          wert={plan().geschossweise !== false} gesperrt={!zp() || !darf('zeitplan', 'schreiben')} onWert={(w) => planSetzen({ geschossweise: w ? undefined : false }, 'Rohbau geschossweise ändern')} />
         <Show when={x().einheiten > 1}>
           <div class="auswahl" role="radiogroup" aria-label="Ablauf der Einheiten">
             <button type="button" role="radio" aria-checked={plan().takt === 'versetzt'} classList={{ aktiv: plan().takt === 'versetzt' }} onClick={() => planSetzen({ takt: 'versetzt' }, 'Ablauf ändern')}>im Takt (jedes Gewerk zieht von Einheit zu Einheit)</button>
