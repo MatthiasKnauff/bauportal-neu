@@ -1,9 +1,10 @@
 // Druckwerk in der Oberfläche: die Vorschau ist die Seite selbst (kern/druck.ts – dieselben Bausteine macht der
 // Server zum PDF). Wer die Druckeinstellungen des Büros ändern darf, klickt in der Vorschau an, was er ändern will.
 // Die Vorschau entsteht auf dem Gerät aus den Daten, die schon da sind – sofort und auch ohne Netz.
+import { uebertragSetzen } from '../kern/uebertrag';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
 import { DRUCKQUELLEN } from '../module/druckquellen';
-import { CSS, FORMATE, LAYOUT, SCHRIFT, layoutAus, papier, papierNachInhalt, alleBloecke, dateiname, druckInhalt, ohneTeile, passt, vorlageVon, fusszeile, listenfolge, platzhalter, schriftgroesse, spaltenFeld, verweisSpalten, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
+import { CSS, FORMATE, LAYOUT, SCHRIFT, layoutAus, papier, uebertragMasse, papierNachInhalt, alleBloecke, dateiname, druckInhalt, ohneTeile, passt, vorlageVon, fusszeile, listenfolge, platzhalter, schriftgroesse, spaltenFeld, verweisSpalten, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
 import type { Feld, ObjektModell, Wert } from '../kern/modell';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { ausfuehren, lebende, sicht, verweisname } from './unterbau/abgleich';
@@ -206,6 +207,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
       ${modus() === 'layout' ? LAYOUT_CSS : ''}
       ${modus() === 'ansehen' && einstellen() ? '[data-stelle] { cursor: pointer; border-radius: 2px; } [data-stelle]:hover { outline: 1.5px dashed #2a5bd7; outline-offset: 2px; } [data-stelle].gewaehlt { outline: 2px solid #2a5bd7; outline-offset: 2px; }' : ''}
     </style><div class="bogen"><div class="seite${vorlage().stil ? ` ${vorlage().stil}` : ''}" data-ziel="blatt">${druckInhalt(a, m, d, mitTeilen(), modus() === 'ansehen' && einstellen() && !ohne().length)}</div><div class="fuss" data-stelle="seite">${fusszeile(a, m, d, mitTeilen()).replace(/[&<>]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[x]!)}&nbsp;</div></div>`;
+    uebertragSetzen(wurzel, uebertragMasse(a, mitTeilen(), d));   // Übertrag auf Folgeseiten wie im PDF (kern/uebertrag.ts)
     if (modus() === 'ansehen') wurzel.querySelector(`[data-stelle="${stelle()}"]`)?.classList.add('gewaehlt');
     setGezeichnet((n) => n + 1);   // die Zeichenebene misst die Anker neu
     if (modus() === 'layout' && layoutWahl()) wurzel.querySelector(`[data-layoutfeld="${layoutWahl()}"]`)?.classList.add('gewaehlt');

@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-30-druck-fenster', zeit: '2026-11-30T16:00', stand: 'NEU', titel: 'Druckvorschau in neuem Fenster',
+  { id: '2026-11-30-uebertrag', zeit: '2026-11-30T16:30', stand: 'NEU', app: 'ava', ansicht: 'lv', titel: 'Leistungsverzeichnis: Übertrag auf Folgeseiten',
+    text: 'Bricht ein Leistungsverzeichnis auf die nächste Seite um, steht unten „Übertrag“ mit der laufenden Summe des Titels und oben auf der nächsten Seite noch einmal; die Kopfzeile der Tabelle steht auf jeder Seite. „Neue Seite davor/dahinter“ an einer Position bricht dort um – auch mit Übertrag. Ohne Preise bleibt der Betrag leer zum Ausfüllen.' },
+  { id: '2026-11-30-druck-fenster', zeit: '2026-11-30T16:00', stand: 'e7badbf', titel: 'Druckvorschau in neuem Fenster',
     text: 'In jeder Druckvorschau öffnet „⧉ In neuem Fenster“ dieselbe Vorschau in einem eigenen Browserfenster – in derselben Art (z. B. Layout), bildschirmfüllend, gut für den zweiten Bildschirm. „Schließen“ schließt das Fenster.' },
   { id: '2026-11-30-layout-felder', zeit: '2026-11-30T15:30', stand: 'a2d798d', titel: 'Layouteditor wie besprochen: jede Angabe ein Feld',
     text: 'In der Druckvorschau unter „Layout“ legt „Neu“ ein Layout an, in dem jede Angabe des Kopfs ein eigenes Feld ist – Logo, Büro, Absender, Empfänger (mit Straße, PLZ, Ort der Firma), Datum, Betreff und die übrigen Angaben (z. B. Frist) –, frei auf dem Blatt zu ziehen. Darunter der Inhalt als grüner Bereich: seine Teile am ⠿ direkt im Blatt in die gewünschte Reihenfolge ziehen. Oben: Layout ▾, Neu, Rückgängig, Fertig; „Als Standard wählen“ macht es zum Layout, mit dem gedruckt wird.' },

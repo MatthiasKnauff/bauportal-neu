@@ -3,6 +3,7 @@
 // Ein Modul beschreibt seinen Ausdruck im Beipackzettel als Folge von Blöcken; das Büro stellt daran, was es will
 // (Beschriftungen, Texte, ein/aus, Schriftgröße) – jede Einstellung ist ein Eintrag „druckeinstellung“ und damit
 // ein Befehl wie alles andere (Rückgängig, Abgleich). Reine Textfunktion: läuft im Browser und auf dem Server gleich.
+import { uebertragSetzen, type UebertragMasse } from './uebertrag';
 import { zumDrucken } from './textergaenzung';
 import type { Feld, ObjektModell, Wert, Werte } from './modell';
 import { nachOz } from './oz';
@@ -414,6 +415,8 @@ export const CSS = (schrift: number) => `
   .lv td { vertical-align: top; padding: 1.4mm 2mm 1.4mm 0; border-bottom: .2mm solid #ddd; }
   .lv tr { break-inside: avoid; }
   .lv tr.seite-vor { break-before: page; }
+  .lv tr.lv-uebertrag td { font-style: italic; color: #333; border-bottom: 0; border-top: .2mm solid #999; }
+  .lv tr.lv-uebertrag.oben { break-before: page; } .lv tr.lv-uebertrag.oben td { border-top: 0; border-bottom: .2mm solid #999; }
   .lv .lv-bilder { display: flex; flex-wrap: wrap; gap: 3mm; margin-top: 2mm; } .lv .lv-bilder img { max-width: 80mm; max-height: 60mm; object-fit: contain; }
   .lv tr.seite-nach { break-after: page; }
   .lv .oz { width: 1%; white-space: nowrap; }
@@ -604,14 +607,14 @@ function lvTabelle(b: { id: string; titel: string; objekt: string }, eintraege: 
   for (const { id, werte: w } of z) {
     const oz = String(w.oz ?? ''), art = String(w.art ?? 'normal'), ebene = oz.split('.').length;
     const kurz = sicher(String(w.kurztext ?? '')), lang = nurKurz ? '' : zumDrucken(String(w.langtext ?? '').trim());
-    if (art === 'titel') { schliessen(ebene); offen.push({ oz, text: String(w.kurztext ?? ''), ebene, summe: 0 }); zeilen.push(`<tr class="lv-titel" data-ziel="${b.objekt}:${id}"><td class="oz">${sicher(oz)}</td><td colspan="5">${kurz}</td></tr>`); continue; }
+    if (art === 'titel') { schliessen(ebene); offen.push({ oz, text: String(w.kurztext ?? ''), ebene, summe: 0 }); zeilen.push(`<tr class="lv-titel"${ebene === 1 ? ' data-titel="1"' : ''} data-ziel="${b.objekt}:${id}"><td class="oz">${sicher(oz)}</td><td colspan="5">${kurz}</td></tr>`); continue; }
     if (istHinweis(art)) { zeilen.push(`<tr data-ziel="${b.objekt}:${id}"><td class="oz">${sicher(oz)}</td><td colspan="5"><div class="kurz">${kurz}</div>${lang ? `<div class="lang">${sicher(lang)}</div>` : ''}</td></tr>`); continue; }
     // Zuschlagsposition: Satz in % auf die GP ihrer Positionen (kern/lvarten.ts) – als Menge die Summe / 100
     const zu = istZuschlag(art), menge = zu ? mengeVon({ id: '', werte: w }, alle, (y) => zahlVon(y.werte.menge), (y) => zahlVon(y.werte.ep)) : zahlVon(w.menge);
     const ep = zahlVon(w.ep), gp = Math.round(menge * ep * 100) / 100, zaehlt = zaehltZurSumme(w), merk = merktext(w);
     if (zaehlt) { if (offen.length) offen[offen.length - 1]!.summe += gp; else gesamt += gp; }
     const umbruch = [w.neue_seite_vor === true ? 'vor' : '', w.neue_seite_nach === true ? 'nach' : ''].filter(Boolean).map((k) => `seite-${k}`).join(' ');
-    zeilen.push(`<tr${umbruch ? ` class="${umbruch}"` : ''} data-ziel="${b.objekt}:${id}"><td class="oz">${sicher(oz)}</td><td><div class="kurz">${kurz}${w.schwerpunkt === true ? ' [S]' : ''}</div>${lang ? `<div class="lang">${sicher(lang)}</div>` : ''}${!nurKurz && bilder?.get(id) ? `<div class="lv-bilder">${bilder.get(id)!.join('')}</div>` : ''}${merk ? `<div class="merk">${merk}</div>` : ''}</td>`
+    zeilen.push(`<tr${umbruch ? ` class="${umbruch}"` : ''}${zaehlt && gp ? ` data-gp="${gp}"` : ''} data-ziel="${b.objekt}:${id}"><td class="oz">${sicher(oz)}</td><td><div class="kurz">${kurz}${w.schwerpunkt === true ? ' [S]' : ''}</div>${lang ? `<div class="lang">${sicher(lang)}</div>` : ''}${!nurKurz && bilder?.get(id) ? `<div class="lv-bilder">${bilder.get(id)!.join('')}</div>` : ''}${merk ? `<div class="merk">${merk}</div>` : ''}</td>`
       + `<td class="zahl">${zu ? `auf ${zuschlagAuf(w).length} Pos.` : w.menge != null && w.menge !== '' ? sicher(menge.toLocaleString('de', { maximumFractionDigits: 3 })) : ''}</td><td>${zu ? '%' : sicher(String(w.einheit ?? ''))}</td>`
       + `<td class="betrag">${preise ? (ep ? geld(ep) : '') : leer}</td><td class="betrag">${zaehlt ? (preise ? geld(gp) : leer) : ''}</td></tr>`);
   }
@@ -621,7 +624,7 @@ function lvTabelle(b: { id: string; titel: string; objekt: string }, eintraege: 
   const zus = `<table class="zusammen"><thead><tr><th colspan="2">Zusammenstellung</th><th class="betrag">€</th></tr></thead><tbody>${oben.map((t) => `<tr><td class="oz">${sicher(t.oz)}</td><td>${sicher(t.text)}</td><td class="betrag">${betrag(t.summe)}</td></tr>`).join('')}`
     + `<tr class="gesamt"><td></td><td>Angebotssumme netto</td><td class="betrag">${betrag(gesamt)}</td></tr><tr><td></td><td>zzgl. Umsatzsteuer 19 %</td><td class="betrag">${betrag(Math.round(gesamt * 19) / 100)}</td></tr>`
     + `<tr class="gesamt"><td></td><td>Angebotssumme brutto</td><td class="betrag">${betrag(Math.round(gesamt * 119) / 100)}</td></tr></tbody></table>`;
-  return `<h2>${sicher(e[`${b.id}.titel`] || b.titel)}</h2><table><thead><tr><th class="oz">OZ</th><th>Leistung</th><th class="zahl">Menge</th><th>Einheit</th><th class="betrag">EP €</th><th class="betrag">GP €</th></tr></thead><tbody>${zeilen.join('') || '<tr><td colspan="6">–</td></tr>'}</tbody></table>${zus}`;
+  return `<h2>${sicher(e[`${b.id}.titel`] || b.titel)}</h2><table class="lv-tabelle" data-preise="${preise ? 'ja' : ''}"><thead><tr><th class="oz">OZ</th><th>Leistung</th><th class="zahl">Menge</th><th>Einheit</th><th class="betrag">EP €</th><th class="betrag">GP €</th></tr></thead><tbody>${zeilen.join('') || '<tr><td colspan="6">–</td></tr>'}</tbody></table>${zus}`;
 }
 
 export const schriftgroesse = (e: Einstellungen) => (SCHRIFT[e['seite.schrift'] ?? ''] ?? SCHRIFT.normal!).pt;
@@ -632,18 +635,27 @@ export const dateiname = (a: Ausdruck, m: ObjektModell, d: Druckdaten) => (einse
 
 /** Die ganze Seite für das PDF: A4, Ränder, Fußzeile mit Seitenzahl auf jeder Seite. Lädt nichts von außen. */
 /** skizze: die Striche, die über diesem Ausdruck liegen (kern/skizze.ts) – nur, wenn sie mitgedruckt werden sollen. */
-export function druckSeite(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Einstellungen, skizze: Angeheftet[] = [], bild?: BildAdresse): string { return druckSeiten(a, m, [d], e, [skizze], bild); }
+export function druckSeite(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Einstellungen, skizze: Angeheftet[] = [], bild?: BildAdresse, skript?: { code: string; hash: string }): string { return druckSeiten(a, m, [d], e, [skizze], bild, skript); }
 
 /** Mehrere Einträge in einem PDF (z. B. ausgewählte Tagesberichte): jeder beginnt auf einer neuen Seite und hat seine eigene Fußzeile. */
-export function druckSeiten(a: Ausdruck, m: ObjektModell, alle: Druckdaten[], e: Einstellungen, skizzen: Angeheftet[][] = [], bild?: BildAdresse): string {
+/** Maße für den Übertrag (kern/uebertrag.ts): nutzbare Seitenhöhe, Satzspiegel, frei oben auf Folgeseiten (Layout). */
+export function uebertragMasse(a: Ausdruck, e: Einstellungen, d?: Druckdaten): UebertragMasse {
+  const v = vorlageVon(a, e, d?.layout), r = v.rand, p = papier(a, e, d);
+  return { hoeheMm: p.hoehe - r.oben - r.unten, breiteMm: p.breite - r.links - r.rechts, streifenMm: v.layout?.folgeOben ?? 0 };
+}
+/** Das Skript, das im PDF den Übertrag setzt – mit seiner Prüfsumme in die Sicherheitsregel der Seite (der Server rechnet sie aus). */
+export const uebertragSkript = (m: UebertragMasse): string => `(${uebertragSetzen.toString()})(document, ${JSON.stringify(m)});`;
+
+export function druckSeiten(a: Ausdruck, m: ObjektModell, alle: Druckdaten[], e: Einstellungen, skizzen: Angeheftet[][] = [], bild?: BildAdresse, skript?: { code: string; hash: string }): string {
   const schrift = '8pt Arial, "Liberation Sans", Helvetica, sans-serif';
-  const v = vorlageVon(a, e, alle[0]?.layout), r = v.rand;
+  const v = vorlageVon(a, e, alle[0]?.layout), r = v.rand, um = uebertragMasse(a, e, alle[0]);
   const seiten = alle.map((d, i) => `@page s${i} { @bottom-left { content: "${fusszeile(a, m, d, e).replace(/[\\"]/g, '\\$&').replace(/\n/g, '\\A ')}"; font: ${schrift}; color: #444; white-space: pre; } }`).join('\n  ');
-  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"><title>${sicher(a.titel)}</title><style>
+  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:${skript ? `; script-src 'sha256-${skript.hash}'` : ''}"><title>${sicher(a.titel)}</title><style>
   @page { size: ${papier(a, e, alle[0]).breite}mm ${papier(a, e, alle[0]).hoehe}mm; margin: ${r.oben}mm ${r.rechts}mm ${r.unten}mm ${r.links}mm;
     @bottom-right { content: "Seite " counter(page) " von " counter(pages); font: ${schrift}; color: #444; } }
   ${seiten}
   html, body { margin: 0; padding: 0; }
   .seite + .seite { break-before: page; }
-  ${CSS(schriftgroesse(e))}</style></head><body>${alle.map((d, i) => skizzenEinsetzen(`<div class="seite${v.stil ? ` ${v.stil}` : ''}" data-ziel="blatt" style="page: s${i}">${druckInhalt(a, m, d, e)}</div>`, skizzen[i] ?? [], bild)).join('')}</body></html>`;
+  @media screen { .seite { width: ${um.breiteMm}mm; } }   /* gemessen wird vor dem Drucken – so breit wie auf dem Papier */
+  ${CSS(schriftgroesse(e))}</style></head><body>${alle.map((d, i) => skizzenEinsetzen(`<div class="seite${v.stil ? ` ${v.stil}` : ''}" data-ziel="blatt" style="page: s${i}">${druckInhalt(a, m, d, e)}</div>`, skizzen[i] ?? [], bild)).join('')}${skript ? `<script>${skript.code}</script>` : ''}</body></html>`;
 }

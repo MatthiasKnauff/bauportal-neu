@@ -1,6 +1,7 @@
 // Druckwerk auf dem Server: baut die Seite aus denselben Bausteinen wie die Vorschau (kern/druck.ts) und lässt den
 // Druckdienst (Hilfscontainer mit Chromium) daraus das PDF machen. Gelesen wird als der Benutzer – wer ein Objekt
 // nicht sehen darf, bekommt auch keinen Ausdruck davon.
+import { createHash } from 'node:crypto';
 import { DRUCKQUELLEN } from '../module/druckquellen';
 import { wirksam } from '../kern/erben';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -8,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import { angeheftet, druckZiel } from '../kern/skizze';
 import { bilderDaten } from './bild';
-import { LAYOUT, layoutAus, papierNachInhalt, alleBloecke, ohneTeile, dateiname, druckSeite, druckSeiten, listenfolge, passt, verzeichnisSpalten, type Druckdaten, type Einstellungen } from '../kern/druck';
+import { LAYOUT, layoutAus, papierNachInhalt, alleBloecke, ohneTeile, dateiname, druckSeite, druckSeiten, listenfolge, passt, uebertragMasse, uebertragSkript, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
 import { KENNUNG, type ObjektModell, type Werte } from '../kern/modell';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { alsBenutzer, spalte, tabelle, type Absender, type Db, type Verbindung } from './db';
@@ -18,6 +19,13 @@ import { Dienstfehler, ablageHindernis, ablegen, ordnerZurRolle, platzhalterAus 
 import type { Benutzer } from './anmeldung';
 
 /** Zeile aus der Datenbank -> Werte des Modells (Zahlen kommen als Text an). */
+
+/** Übertrag auf Folgeseiten (kern/uebertrag.ts): nur bei Ausdrucken mit Leistungsverzeichnis – das Skript mit seiner Prüfsumme für die Sicherheitsregel. */
+function uebertrag(a: Ausdruck, e: Einstellungen, d: Druckdaten): { code: string; hash: string } | undefined {
+  if (!alleBloecke(a).some((b) => b.art === 'lv')) return undefined;
+  const code = uebertragSkript(uebertragMasse(a, e, d));
+  return { code, hash: createHash('sha256').update(code).digest('base64') };
+}
 export const werteAus = (m: ObjektModell, z: Record<string, unknown> | undefined): Werte =>
   Object.fromEntries(m.felder.map((f) => [f.name, f.art === 'zahl' && z?.[f.name] != null ? Number(z[f.name]) : ((z?.[f.name] ?? null) as Werte[string])]));
 
@@ -138,7 +146,7 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
     berechnet: (blockId) => { const b = alleBloecke(a).find((x) => x.id === blockId); const q = b?.art === 'berechnet' ? DRUCKQUELLEN[b.quelle] : undefined;
       return q ? q.tabellen((o, f, w) => t.geholt.get(`${o}|${f}|${w}`) ?? [], { id: objektId, werte: t.werte }) : []; } };
   d.papier = papierNachInhalt(a, t.e, d, DRUCKQUELLEN);   // z. B. Preisspiegel ab 7 Bieter:innen A3 quer
-  return { html: druckSeite(a, m, d, t.e, t.skizze, (id) => unterschriften.get(id) ?? ''), name: dateiname(a, m, d), projekt: t.projektId, projektordner: t.projektordner, ordner: t.ordner, d, e: t.e };
+  return { html: druckSeite(a, m, d, t.e, t.skizze, (id) => unterschriften.get(id) ?? '', uebertrag(a, t.e, d)), name: dateiname(a, m, d), projekt: t.projektId, projektordner: t.projektordner, ordner: t.ordner, d, e: t.e };
 }
 
 /** Mehrere Einträge in einem PDF (z. B. ausgewählte Tagesberichte) – jeder wie einzeln gedruckt, nacheinander. */
@@ -149,7 +157,7 @@ export async function seitenBauen(db: Db, register: Modulregister, wer: Benutzer
   const teile: Seite[] = [];
   for (const id of ids) teile.push(await seiteBauen(db, register, wer, ausdruckId, id, ohne));
   if (teile.length === 1) return { html: teile[0]!.html, name: teile[0]!.name };
-  return { html: druckSeiten(a, m, teile.map((t) => t.d), teile[0]!.e), name: `${m.titelMehrzahl} (${teile.length}).pdf` };
+  return { html: druckSeiten(a, m, teile.map((t) => t.d), teile[0]!.e, [], undefined, uebertrag(a, teile[0]!.e, teile[0]!.d)), name: `${m.titelMehrzahl} (${teile.length}).pdf` };
 }
 type Seite = Awaited<ReturnType<typeof seiteBauen>>;
 
