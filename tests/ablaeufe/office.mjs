@@ -1,0 +1,100 @@
+// Bauportal Office (wie bisher) mit einer Attrappe des Editors (statt Collabora, Port 9980): ＋ Neu legt ein Dokument an und öffnet
+// es; der Editor holt die Datei über WOPI (Schlüssel), speichert über WOPI – die vorige Fassung landet unter „_Fassungen“ und lässt
+// sich in der Karte zurückholen; /office (Seiten und WebSocket) läuft durch die App. Braucht frisch.sh mit OFFICE_INTERN_URL.
+import { chromium } from 'playwright';
+import fs from 'node:fs';
+import http from 'node:http';
+import { createHash } from 'node:crypto';
+const B = 'http://localhost:8000', SMB = fs.readFileSync('/tmp/pruef/smb.txt', 'utf8').trim();
+const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
+
+// ---- Attrappe des Editors: Discovery, „Editor“-Seite (holt die Datei per WOPI), Speichern, WebSocket ----
+const wopi = new Map();   // Sitzung → { src, token, stand }
+const attrappe = http.createServer(async (req, res) => {
+  const u = new URL(req.url, 'http://x');
+  if (u.pathname === '/office/hosting/discovery') {
+    res.end('<wopi-discovery><net-zone><app name="writer"><action ext="docx" name="edit" urlsrc="http://office:9980/office/browser/test/cool.html?"/>'
+      + '<action ext="docx" name="view" urlsrc="http://office:9980/office/browser/test/cool.html?"/></app></net-zone></wopi-discovery>');
+    return;
+  }
+  if (u.pathname === '/office/browser/test/cool.html' && req.method === 'POST') {
+    let body = ''; for await (const t of req) body += t;
+    const token = new URLSearchParams(body).get('access_token'), src = u.searchParams.get('WOPISrc');
+    const info = await (await fetch(`${src}?access_token=${encodeURIComponent(token)}`)).json();
+    const inhalt = await (await fetch(`${src}/contents?access_token=${encodeURIComponent(token)}`)).arrayBuffer();
+    const id = String(wopi.size + 1); wopi.set(id, { src, token, stand: info.LastModifiedTime });
+    res.setHeader('content-type', 'text/html; charset=utf-8');
+    res.end(`<p id="name">${info.BaseFileName}</p><p id="groesse">${inhalt.byteLength}</p><p id="schreiben">${info.UserCanWrite}</p>
+      <button id="speichern" onclick="fetch('/office/speichern?id=${id}').then(r=>r.text()).then(t=>document.getElementById('ergebnis').textContent=t)">speichern</button><p id="ergebnis"></p>`);
+    return;
+  }
+  if (u.pathname === '/office/speichern') {
+    const w = wopi.get(u.searchParams.get('id'));
+    const r = await fetch(`${w.src}/contents?access_token=${encodeURIComponent(w.token)}`, { method: 'POST', headers: { 'x-wopi-override': 'PUT', 'x-cool-wopi-timestamp': w.stand }, body: 'geaendert im Editor' });
+    if (r.ok) w.stand = (await r.clone().json()).LastModifiedTime;
+    res.end(`gespeichert ${r.status}${r.ok ? "" : " " + await r.text()}`);
+    return;
+  }
+  res.statusCode = 404; res.end();
+});
+attrappe.on('upgrade', (req, sock) => {   // WebSocket: Handschlag, dann eine Nachricht „hallo“
+  const accept = createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+  sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+  sock.write(Buffer.from([0x81, 5, ...Buffer.from('hallo')]));
+});
+await new Promise((r) => attrappe.listen(9980, '127.0.0.1', r));
+
+const br = await chromium.launch(); const fehler = [];
+const a = await (await br.newContext({ viewport: { width: 1388, height: 806 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.kacheln').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+const S = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
+const p = S.projekt.find((x) => /Musterprojekt/.test(x.werte.name)).id;
+const bef = (b) => a.request.post(B + '/api/befehle', { data: { befehle: b.map((x) => ({ id: crypto.randomUUID(), gesehen: 0, ...x })) } });
+fs.rmSync(`${SMB}/2026-01 Office`, { recursive: true, force: true }); fs.mkdirSync(`${SMB}/2026-01 Office/Schriftverkehr`, { recursive: true });
+await bef([{ objekt: 'ablage', art: 'aendern', objektId: '00000000-0000-4000-8000-0000000ab1a6', werte: { freigabe: '\\\\127.0.0.1:4456\\projekte', benutzer: 'bauportal' } },
+  { objekt: 'projekt', art: 'aendern', objektId: p, werte: { ordner: '2026-01 Office' } }]);
+await a.request.post(B + '/api/ablage/kennwort', { data: { kennwort: 'geheim-geheim' } });
+await a.waitForTimeout(600);
+
+// WebSocket durch die App
+const ws = await a.evaluate(() => new Promise((fertig) => { const s = new WebSocket(`ws://${location.host}/office/cool/ws`); s.onmessage = (e) => fertig(e.data); s.onerror = () => fertig('Fehler'); setTimeout(() => fertig('keine Antwort'), 5000); }));
+ok(ws === 'hallo', `WebSocket /office geht durch die App zum Editor (${ws})`);
+
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Pläne und Dateien$/ }) }).click();
+await a.getByText('Schriftverkehr').first().dblclick();
+await a.getByRole('button', { name: 'Neu', exact: true }).click();
+const d = a.getByRole('dialog', { name: 'Neue Datei' });
+await d.getByLabel(/^Name/).fill('Brief an Bauherrn');
+await d.getByRole('button', { name: 'Anlegen' }).click();
+const ed = a.locator('.office-fenster');
+await ed.waitFor();
+const rahmen = a.frameLocator('.office-fenster iframe');
+await rahmen.locator('#name').waitFor();
+ok(await rahmen.locator('#name').innerText() === 'Brief an Bauherrn.docx' && Number(await rahmen.locator('#groesse').innerText()) > 500, 'neues Dokument angelegt und im Editor geöffnet (WOPI: Angaben und Inhalt)');
+ok(await rahmen.locator('#schreiben').innerText() === 'true' && /speichert von selbst/.test(await ed.innerText()), 'darf schreiben');
+ok(fs.existsSync(`${SMB}/2026-01 Office/Schriftverkehr/Brief an Bauherrn.docx`), 'Datei liegt im Ordner auf dem Dateiserver');
+await rahmen.locator('#speichern').click();
+await rahmen.getByText('gespeichert 200').waitFor();
+ok(fs.readFileSync(`${SMB}/2026-01 Office/Schriftverkehr/Brief an Bauherrn.docx`, 'utf8') === 'geaendert im Editor', 'Speichern aus dem Editor schreibt die Datei');
+const fass = fs.readdirSync(`${SMB}/2026-01 Office/Schriftverkehr/_Fassungen/Brief an Bauherrn`);
+ok(fass.length === 1 && / Matthias\.docx$/.test(fass[0]), 'vorige Fassung unter _Fassungen: ' + fass.join(', '));
+await rahmen.locator('#speichern').click();
+await rahmen.getByText('gespeichert 200').waitFor();
+ok(fs.readdirSync(`${SMB}/2026-01 Office/Schriftverkehr/_Fassungen/Brief an Bauherrn`).length === 1, 'zweites Speichern derselben Sitzung: keine weitere Fassung');
+// falscher Schlüssel: abgelehnt
+const fremd = await a.request.get(`${B}/wopi/files/${Buffer.from(`${p}\nSchriftverkehr/Brief an Bauherrn.docx`).toString('base64url')}?access_token=abc.def`);
+ok(fremd.status() === 401, 'WOPI ohne gültigen Schlüssel: abgelehnt');
+await ed.getByRole('button', { name: '✕ Schließen' }).click();
+await ed.waitFor({ state: 'detached' });
+// Karte: Bearbeiten und Fassung zurückholen
+await a.getByText('Brief an Bauherrn.docx').first().click();
+const karte = a.locator('.platz-rechts');
+await karte.getByRole('button', { name: 'Bearbeiten' }).waitFor();
+await karte.getByText('Frühere Fassungen').waitFor();
+await karte.getByRole('button', { name: 'zurückholen' }).first().click();
+await a.getByText(/zurückgeholt/).waitFor();
+ok(fs.readFileSync(`${SMB}/2026-01 Office/Schriftverkehr/Brief an Bauherrn.docx`).length > 500, 'Fassung zurückgeholt (wieder das leere Dokument)');
+ok(fs.readdirSync(`${SMB}/2026-01 Office/Schriftverkehr/_Fassungen/Brief an Bauherrn`).some((n) => /vor Zurückholen/.test(n)), 'der Stand davor ist selbst eine Fassung');
+ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
+await br.close(); attrappe.close();

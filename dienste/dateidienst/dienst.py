@@ -5,6 +5,7 @@ Aufruf die Zugangsdaten mit (dort liegen sie verschlüsselt) und einen Pfad inne
 Erreichbar ist der Dienst nur im Docker-Netz und nur mit dem gemeinsamen Schlüssel.
 """
 import base64
+import secrets
 import binascii
 import datetime
 import io
@@ -638,6 +639,106 @@ def vorlage(a: Vorlage, x_schluessel: str | None = Header(default=None)):
         raise
     except Exception as e:  # noqa: BLE001
         raise _deute(e) from e
+
+
+# ---------- Bauportal Office (wie bisher): Datei ersetzen mit Fassung davor, leere Dateien ----------
+class Ersetzen(Ablegen):
+    """pfad = Ordner, name = Datei, inhalt = neue Fassung (Base64). fassung = [Ordner, Name]: dorthin kommt vorher eine Kopie der bisherigen
+    Datei (nie überschrieben – gibt es den Namen schon, mit „ (2)“). Danach wird die Datei selbst überschrieben (Speichern aus dem Editor)."""
+    fassung: tuple[str, str] | None = None
+
+
+@app.post("/ersetzen")
+def ersetzen(a: Ersetzen, x_schluessel: str | None = Header(default=None)):
+    _pruefe(x_schluessel)
+    try:
+        daten = base64.b64decode(a.inhalt, validate=True)
+    except (binascii.Error, ValueError):
+        raise Fehler("Der Inhalt der Datei ist nicht lesbar") from None
+    if "/" in a.name or "\\" in a.name:
+        raise Fehler("Ungültiger Dateiname")
+    try:
+        v, wurzel = _ziel(a.zugang)
+        ordner = _pfad(wurzel, a.pfad)
+        ziel = _pfad(ordner, a.name)
+        if a.fassung:
+            f_ordner = _pfad(wurzel, a.fassung[0]); _pfad(f_ordner, a.fassung[1])   # prüft vorab
+            try:
+                with smbclient.open_file(ziel, mode="rb", share_access="rwd", **v) as f:
+                    alt = f.read()
+            except SMBOSError as e:
+                if e.errno != 2 and "NOT_FOUND" not in str(e) and "NO_SUCH_FILE" not in str(e):
+                    raise
+                alt = None
+            if alt is not None:
+                _ordner_anlegen(v, wurzel, a.fassung[0])
+                _neu_schreiben(v, f_ordner, a.fassung[1], alt)
+        # erst neben die Datei schreiben, dann in einem Schritt an ihre Stelle – ein Abbruch hinterlässt nie eine halbe Datei
+        zwischen = _pfad(ordner, f".~bp-{secrets.token_hex(6)}.tmp")
+        with smbclient.open_file(zwischen, mode="xb", **v) as f:
+            f.write(daten)
+        smbclient.replace(zwischen, ziel, **v)
+        st = smbclient.stat(ziel, **v)
+        return {"groesse": st.st_size, "geaendert": _zeit(st.st_mtime)}
+    except Fehler:
+        raise
+    except Exception as e:  # noqa: BLE001
+        raise _deute(e) from e
+
+
+class Leer(BaseModel):
+    art: str
+
+
+def leere_datei(art: str) -> bytes:
+    """Leeres Dokument (docx), leere Tabelle (xlsx), leere Präsentation (pptx, eine Folie 16:9) oder Zeichnung (odg, A4 quer)."""
+    import zipfile
+    aus = io.BytesIO()
+    if art == "xlsx":
+        from openpyxl import Workbook
+        wb = Workbook(); wb.active.title = "Tabelle1"; wb.save(aus)
+    elif art == "pptx":
+        from pptx import Presentation
+        from pptx.util import Emu
+        pr = Presentation()
+        pr.slide_width, pr.slide_height = Emu(12192000), Emu(6858000)
+        pr.slides.add_slide(pr.slide_layouts[6])   # leere Folie ohne (englische) Platzhalter
+        pr.core_properties.title = pr.core_properties.author = pr.core_properties.last_modified_by = ""
+        pr.save(aus)
+    elif art == "docx":
+        w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+        with zipfile.ZipFile(aus, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("[Content_Types].xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                       '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
+                       '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>')
+            z.writestr("_rels/.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                       '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')
+            z.writestr("word/document.xml", f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="{w}"><w:body><w:p/><w:sectPr>'
+                       '<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>')
+    elif art == "odg":
+        o = 'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"'
+        with zipfile.ZipFile(aus, "w") as z:   # „mimetype“ zuerst und ungepackt (OpenDocument)
+            z.writestr(zipfile.ZipInfo("mimetype"), "application/vnd.oasis.opendocument.graphics", compress_type=zipfile.ZIP_STORED)
+            z.writestr("META-INF/manifest.xml", '<?xml version="1.0" encoding="UTF-8"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3">'
+                       '<manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.graphics"/>'
+                       '<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/></manifest:manifest>',
+                       compress_type=zipfile.ZIP_DEFLATED)
+            z.writestr("content.xml", f'<?xml version="1.0" encoding="UTF-8"?><office:document-content {o} xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" office:version="1.3">'
+                       '<office:body><office:drawing><draw:page draw:name="Seite 1" draw:master-page-name="Standard"/></office:drawing></office:body></office:document-content>', compress_type=zipfile.ZIP_DEFLATED)
+            z.writestr("styles.xml", f'<?xml version="1.0" encoding="UTF-8"?><office:document-styles {o} xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" '
+                       'xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.3"><office:automatic-styles><style:page-layout style:name="PM1">'
+                       '<style:page-layout-properties fo:page-width="29.7cm" fo:page-height="21cm" style:print-orientation="landscape" fo:margin-top="1cm" fo:margin-bottom="1cm" fo:margin-left="1cm" fo:margin-right="1cm"/>'
+                       '</style:page-layout></office:automatic-styles><office:master-styles><style:master-page style:name="Standard" style:page-layout-name="PM1"/></office:master-styles></office:document-styles>',
+                       compress_type=zipfile.ZIP_DEFLATED)
+    else:
+        raise Fehler("Diese Art Datei lässt sich nicht neu anlegen")
+    return aus.getvalue()
+
+
+@app.post("/leer")
+def leer(a: Leer, x_schluessel: str | None = Header(default=None)):
+    _pruefe(x_schluessel)
+    return Response(leere_datei(a.art), media_type="application/octet-stream")
 
 
 # ---------- Amtliche Vordrucke (Bauantrag): Formularfelder lesen und ausfüllen – gespeichert wird hier nichts ----------

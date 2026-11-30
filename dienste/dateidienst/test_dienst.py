@@ -162,6 +162,24 @@ def main() -> None:
         assert open(f"{ordner}/A483 Neubau/A483 1. Planung/A483 Adressdatei.xlsx", "rb").read() == b"eigen"
         assert c.post("/vorlage", json={**v, "ordner": ["../raus"]}, headers=k).status_code == 400
         assert c.post("/vorlage", json={**v, "kopien": [["../x", "y"]]}, headers=k).status_code == 400
+        # Bauportal Office: Datei ersetzen – vorher eine Fassung; leere Dateien
+        os.makedirs(f"{ordner}/Office", exist_ok=True)
+        open(f"{ordner}/Office/Brief.docx", "wb").write(b"alt")
+        e = {"zugang": z, "pfad": "Office", "name": "Brief.docx", "inhalt": base64.b64encode(b"neu").decode(), "fassung": ["Office/_Fassungen/Brief", "2026-12-01 10-00-00 Matthias.docx"]}
+        r = c.post("/ersetzen", json=e, headers=k)
+        assert r.status_code == 200 and r.json()["groesse"] == 3 and r.json()["geaendert"], r.text
+        assert open(f"{ordner}/Office/Brief.docx", "rb").read() == b"neu"
+        assert open(f"{ordner}/Office/_Fassungen/Brief/2026-12-01 10-00-00 Matthias.docx", "rb").read() == b"alt"
+        assert c.post("/ersetzen", json=e, headers=k).status_code == 200
+        assert open(f"{ordner}/Office/_Fassungen/Brief/2026-12-01 10-00-00 Matthias (2).docx", "rb").read() == b"neu", "Fassung nie überschrieben"
+        assert c.post("/ersetzen", json={**e, "fassung": ["../raus", "x.docx"]}, headers=k).status_code == 400
+        assert c.post("/ersetzen", json={**e, "name": "../x.docx"}, headers=k).status_code == 400
+        import zipfile
+        for art, teil in (("docx", "word/document.xml"), ("xlsx", "xl/workbook.xml"), ("pptx", "ppt/presentation.xml"), ("odg", "content.xml")):
+            r = c.post("/leer", json={"art": art}, headers=k)
+            assert r.status_code == 200 and teil in zipfile.ZipFile(io.BytesIO(r.content)).namelist(), art
+        assert zipfile.ZipFile(io.BytesIO(c.post("/leer", json={"art": "odg"}, headers=k).content)).namelist()[0] == "mimetype"
+        assert c.post("/leer", json={"art": "exe"}, headers=k).status_code == 400
         # Verschieben: in einen (neuen) Unterordner, ohne zu überschreiben
         open(f"{ordner}/Eingang.pdf", "wb").write(b"%PDF eins")
         r = c.post("/verschieben", json={"zugang": z, "pfad": "Eingang.pdf", "nach": "Scans/verarbeitet"}, headers=k)

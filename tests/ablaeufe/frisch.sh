@@ -6,5 +6,5 @@ pg_isready -h /tmp/pg -p 5433 >/dev/null || { su postgres -c "/usr/lib/postgresq
 pkill -f "dist/server.mjs"; sleep 1
 rm -rf /tmp/bp-ablauf-daten; mkdir -p /tmp/bp-ablauf-daten
 psql -h /tmp/pg -p 5433 -U postgres -q -c "drop database if exists bp_dev" -c "create database bp_dev"
-WETTER_URL=http://127.0.0.1:8096/wetter WETTER_GEO_URL=http://127.0.0.1:8096 DATEN_PFAD=/tmp/bp-ablauf-daten DIENST_SCHLUESSEL=x DATEIDIENST_URL=http://127.0.0.1:8090 IFCDIENST_URL=http://127.0.0.1:8091 DRUCKDIENST_URL=http://127.0.0.1:8092 KIDIENST_URL=http://127.0.0.1:8093 KATALOG_KANAL=http://127.0.0.1:8094 UI_DIR=$PWD/dist/ui nohup node dist/server.mjs > /tmp/pruef/app.log 2>&1 &
+WETTER_URL=http://127.0.0.1:8096/wetter WETTER_GEO_URL=http://127.0.0.1:8096 DATEN_PFAD=/tmp/bp-ablauf-daten DIENST_SCHLUESSEL=x DATEIDIENST_URL=http://127.0.0.1:8090 IFCDIENST_URL=http://127.0.0.1:8091 DRUCKDIENST_URL=http://127.0.0.1:8092 KIDIENST_URL=http://127.0.0.1:8093 KATALOG_KANAL=http://127.0.0.1:8094 OFFICE_INTERN_URL=http://127.0.0.1:9980 OFFICE_WOPI_URL=http://127.0.0.1:8000 UI_DIR=$PWD/dist/ui nohup node dist/server.mjs > /tmp/pruef/app.log 2>&1 &
 sleep 4

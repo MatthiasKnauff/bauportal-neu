@@ -1,4 +1,5 @@
 // Der Server: ein Programm für Oberfläche, Anmeldung, Befehle und Abgleich.
+import { officeRouten } from './office';
 import { erinnerungsregelnAnmelden } from './erinnerung';
 import { postfachRouten, postfachregelnAnmelden } from './postfach';
 import { rollenregelnAnmelden } from './bereich';
@@ -247,6 +248,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   });
 
   ablageRouten(app, { db, umgebung: e.umgebung, nurAngemeldet });
+  officeRouten(app, { db, umgebung: e.umgebung, nurAngemeldet });
   versandRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
   rundmailRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   planErinnerungRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });

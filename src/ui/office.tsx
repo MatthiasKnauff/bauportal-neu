@@ -1,0 +1,124 @@
+// Bauportal Office (wie bisher): Word-, Excel-, PowerPoint- und OpenDocument-Dateien öffnen sich zum Bearbeiten in einem Fenster über
+// der Seite; gespeichert wird von selbst in dieselbe Datei, die vorige Fassung liegt unter „_Fassungen“ und lässt sich in der Karte
+// zurückholen. „＋ Neu“ legt im Ordner ein leeres Dokument, eine Tabelle, Präsentation, Zeichnung oder eine Kopie einer Büro-Vorlage an.
+// Server: server/office.ts. Der Editor (Collabora) läuft unter /office der eigenen Adresse.
+import { For, Show, createResource, createSignal } from 'solid-js';
+import { Dialog } from './baukasten/dialog';
+import { Auswahlliste } from './baukasten/auswahlliste';
+import { ruf } from './unterbau/api';
+import { hinweis } from './unterbau/meldungen';
+import { OFFICE_NEU, bearbeitbar } from '../module/dateien/office';
+
+const [an, setAn] = createSignal<boolean | null>(null);
+/** Ist Bauportal Office eingerichtet? (einmal beim Server gefragt) */
+export const officeAn = () => {
+  if (an() === null) { setAn(false); void ruf<{ an: boolean }>('/api/office/an').then((r) => setAn(r.an), () => undefined); }
+  return !!an();
+};
+export const imOffice = (name: string) => officeAn() && bearbeitbar(name);
+
+interface Offen { projekt: string; pfad: string; nachher?: () => void; url: string; token: string; ttl: number; schreiben: boolean; herkunft: string }
+const [offen, setOffen] = createSignal<Offen | null>(null);
+
+/** Datei im Editor öffnen (nachher: z. B. den Ordner neu lesen, wenn das Fenster zu ist). */
+export async function officeOeffnen(projekt: string, pfad: string, nachher?: () => void): Promise<void> {
+  try { setOffen({ projekt, pfad, nachher, ...(await ruf<Omit<Offen, 'projekt' | 'pfad' | 'nachher'>>(`/api/office/oeffnen?projekt=${projekt}&pfad=${encodeURIComponent(pfad)}`)) }); }
+  catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
+}
+
+// Aussehen des Editors (wie bisher): Registerkarten statt Menüzeile, Seitenleiste zu, Lineal aus; Farben aus der Darstellung
+const UI = 'UIMode=tabbed;TextRuler=false;TextSidebar=false;SpreadsheetSidebar=false;PresentationSidebar=false;SaveAsMode=group';
+function farben(): string {
+  const cs = getComputedStyle(document.documentElement), v = (n: string, d: string) => cs.getPropertyValue(n).trim() || d;
+  const af = v('--akzent', '#2563eb');
+  return `--co-primary-element:${af};--co-primary-element-light:color-mix(in srgb, ${af} 18%, white);--co-primary-light:color-mix(in srgb, ${af} 10%, white);--co-text-accent:${af}`;
+}
+
+export function OfficeFenster() {
+  return <Show when={offen()} keyed>{(o) => <Editor o={o} />}</Show>;
+}
+
+function Editor(p: { o: Offen }) {
+  const o = p.o, name = o.pfad.split('/').at(-1)!, ordner = o.pfad.split('/').slice(0, -1).join('/');
+  let rahmen!: HTMLIFrameElement, formular!: HTMLFormElement, warte: ReturnType<typeof setTimeout> | undefined;
+  const senden = (id: string, werte: object = {}) => rahmen.contentWindow?.postMessage(JSON.stringify({ MessageId: id, SendTime: Date.now(), Values: werte }), o.herkunft);
+  const zu = () => { removeEventListener('message', nachricht); clearTimeout(warte); setOffen(null); o.nachher?.(); };
+  const nachricht = (e: MessageEvent) => {
+    if (e.origin !== o.herkunft || e.source !== rahmen.contentWindow) return;
+    let m: { MessageId?: string; Values?: { Status?: string } };
+    try { m = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch { return; }
+    if (m.MessageId === 'App_LoadingStatus' && m.Values?.Status === 'Frame_Ready') senden('Host_PostmessageReady');
+    else if (m.MessageId === 'UI_Close') zu();
+    else if (m.MessageId === 'Action_Save_Resp' && warte) zu();
+  };
+  addEventListener('message', nachricht);
+  // Schließen: erst speichern lassen (falls etwas offen ist), dann zu – antwortet der Editor nicht, nach 4 s trotzdem
+  const schliessen = () => { if (!o.schreiben) { zu(); return; } senden('Action_Save', { DontTerminateEdit: false, DontSaveIfUnmodified: true, Notify: true }); warte = setTimeout(zu, 4000); };
+  queueMicrotask(() => formular.submit());
+  return (
+    <div class="office-fenster" role="dialog" aria-modal="true" aria-label={`Bauportal Office: ${name}`}>
+      <div class="office-kopf">
+        <span class="office-marke">Bauportal Office</span><b>{name}</b><span class="still-text">{ordner}</span>
+        <span class="still-text office-stand">{o.schreiben ? 'speichert von selbst' : 'nur ansehen'}</span>
+        <button type="button" class="knopf klein" onClick={schliessen}>✕ Schließen</button>
+      </div>
+      <iframe ref={rahmen} name="bauportal-office" title="Bauportal Office" allow="clipboard-read *; clipboard-write *; fullscreen" />
+      <form ref={formular} method="post" target="bauportal-office" action={o.url} hidden>
+        <input type="hidden" name="access_token" value={o.token} /><input type="hidden" name="access_token_ttl" value={String(o.ttl)} />
+        <input type="hidden" name="ui_defaults" value={UI} /><input type="hidden" name="css_variables" value={farben()} />
+      </form>
+    </div>
+  );
+}
+
+/** „＋ Neu“: leere Datei oder Kopie einer Büro-Vorlage im Ordner anlegen – dann gleich im Editor öffnen. */
+export function OfficeNeu(p: { projekt: string; ordner: string; onZu: () => void; onFertig: (pfad: string) => void }) {
+  const [art, setArt] = createSignal('docx');
+  const [vorlage, setVorlage] = createSignal('');
+  const [name, setName] = createSignal('');
+  const [laeuft, setLaeuft] = createSignal(false);
+  const [vorlagen] = createResource(() => ruf<{ ordner: string; vorlagen: { name: string; art: string }[] }>('/api/office/vorlagen').catch(() => ({ ordner: '', vorlagen: [] })));
+  const anlegen = async () => {
+    setLaeuft(true);
+    try {
+      const r = await ruf<{ pfad: string; testserver: boolean }>('/api/office/neu', { projekt: p.projekt, ordner: p.ordner, name: name(), art: art(), vorlage: vorlage() || undefined });
+      if (r.testserver) { hinweis('Testserver: Die Ablage wird nur gelesen – die Datei wurde nicht angelegt.'); p.onZu(); return; }
+      p.onFertig(r.pfad);
+    } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); } finally { setLaeuft(false); }
+  };
+  return (
+    <Dialog titel="Neue Datei" onAbbrechen={p.onZu} geaendert={() => !!name() || !!vorlage()}
+      knoepfe={<><button type="button" class="knopf" data-abbrechen onClick={p.onZu}>Abbrechen</button><button type="button" class="knopf haupt" disabled={laeuft()} onClick={() => void anlegen()}>{laeuft() ? 'legt an …' : 'Anlegen'}</button></>}>
+      <div class="raster">
+        <div class="feld breit"><span>Was</span><div class="auswahl">
+          <For each={OFFICE_NEU}>{(x) => <button type="button" classList={{ an: !vorlage() && art() === x.art }} onClick={() => { setArt(x.art); setVorlage(''); }}>{x.titel}</button>}</For>
+        </div></div>
+        <Show when={vorlagen()?.vorlagen.length}>
+          <label class="feld breit"><span>oder aus einer Büro-Vorlage</span>
+            <Auswahlliste titel="Büro-Vorlage" platzhalter="keine Vorlage" optionen={[{ wert: '', titel: 'keine Vorlage' }, ...vorlagen()!.vorlagen.map((v) => ({ wert: v.name, titel: `${v.name} · ${v.art}` }))]} wert={vorlage()} onWert={(w) => setVorlage(w ?? '')} /></label>
+        </Show>
+        <label class="feld breit"><span>Name (leer: {vorlage() ? 'wie die Vorlage' : OFFICE_NEU.find((x) => x.art === art())!.name})</span><input type="text" value={name()} onInput={(e) => setName(e.currentTarget.value)} /></label>
+      </div>
+      <p class="still-text">Ort: {p.ordner || '(oberste Ebene des Projektordners)'} – gibt es den Namen schon, bekommt die neue Datei „ (2)“.</p>
+    </Dialog>
+  );
+}
+
+/** In der Karte einer Office-Datei: frühere Fassungen, zurückholbar (der Stand davor wird selbst eine Fassung). */
+export function OfficeFassungen(p: { projekt: string; pfad: string; nachher: () => void }) {
+  const [liste, { refetch }] = createResource(() => p.pfad, (pfad) => ruf<{ fassungen: { name: string; groesse: number; geaendert: string }[] }>(`/api/office/fassungen?projekt=${p.projekt}&pfad=${encodeURIComponent(pfad)}`).catch(() => ({ fassungen: [] })));
+  const holen = async (fassung: string) => {
+    try {
+      const r = await ruf<{ testserver: boolean }>('/api/office/zurueckholen', { projekt: p.projekt, pfad: p.pfad, fassung });
+      hinweis(r.testserver ? 'Testserver: nichts geändert (die Ablage wird hier nur gelesen).' : `Fassung „${fassung}“ zurückgeholt – der Stand davor liegt selbst als Fassung bereit.`);
+      void refetch(); p.nachher();
+    } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
+  };
+  return (
+    <Show when={liste()?.fassungen.length}>
+      <h4>Frühere Fassungen</h4>
+      <ul class="office-fassungen"><For each={liste()!.fassungen}>{(f) => (
+        <li><span>{f.name.replace(/\.[^.]+$/, '')}</span><button type="button" class="verweis-knopf" onClick={() => void holen(f.name)}>zurückholen</button></li>)}</For></ul>
+    </Show>
+  );
+}

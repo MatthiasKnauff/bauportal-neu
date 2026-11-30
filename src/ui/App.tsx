@@ -1,6 +1,7 @@
 // Das Portal: Einrichtung, Anmeldung, Startseite mit den Kacheln und der Rahmen um jedes Modul (Kopfleiste, Reiter, Rückgängig).
 import { KatalogEinlesen } from './katalogeinlesen';
 import { ProjektordnerFenster } from './projektordner';
+import { OfficeFenster } from './office';
 import { ErinnerungFenster, NeuWahl } from './post';
 import { FreigebenFenster } from './freigaben';
 import { AbnahmeVorOrt } from './abnahme';
@@ -103,7 +104,7 @@ export function App() {
       <MailAnAlleFenster />
       <KarteImFensterZeigen />
       <Druck />
-      <NeuWahl /><KatalogEinlesen /><ProjektordnerFenster /><ErinnerungFenster /><FreigebenFenster /><ErkenntnisFenster /><WikiWarnung />
+      <NeuWahl /><KatalogEinlesen /><ProjektordnerFenster /><OfficeFenster /><ErinnerungFenster /><FreigebenFenster /><ErkenntnisFenster /><WikiWarnung />
       <AbnahmeVorOrt />
       <KiFenster />
       <Show when={wartetLange() > 0}><div class="warte" role="status">Einen Moment …</div></Show>

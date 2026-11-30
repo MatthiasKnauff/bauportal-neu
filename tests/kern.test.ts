@@ -2140,6 +2140,27 @@ test('Projektordner nach der Projektvorlage (wie bisher): Kürzel ersetzt, Platz
   assert.equal(o.einsortieren('IMG_0001.jpg', ordner), '', 'passt nichts: bleibt liegen');
 });
 
+test('Bauportal Office: Discovery, Editor-Adresse, Dateikennung, Fassungen, neue Namen', async () => {
+  const o = await import('../src/module/dateien/office');
+  const xml = '<wopi-discovery><net-zone><app name="writer"><action default="true" ext="docx" name="edit" urlsrc="http://office:9980/office/browser/abc/cool.html?"/>'
+    + '<action ext="pdf" name="view" urlsrc="https://x/office/browser/abc/cool.html?&lt;ui=UI_LLCC&amp;&gt;"/></app></net-zone></wopi-discovery>';
+  const d = o.discoveryLesen(xml);
+  assert.equal(d.docx?.edit, 'http://office:9980/office/browser/abc/cool.html?');
+  assert.equal(o.editorAdresse(d, 'Ordner/Brief.docx', true, 'https://bauportal.example', 'http://app:8000/wopi/files/K'),
+    'https://bauportal.example/office/browser/abc/cool.html?WOPISrc=http%3A%2F%2Fapp%3A8000%2Fwopi%2Ffiles%2FK&lang=de&closebutton=1', 'Adresse der Seite statt der internen');
+  assert.throws(() => o.editorAdresse(d, 'x.xlsx', true, 'https://h', 'w'), /„\.xlsx“/);
+  const k = o.dateiKennung('3f0b8f64-0000-4000-8000-000000000001', 'Planung/Brief ä.docx');
+  assert.deepEqual(o.ausDateiKennung(k), { projekt: '3f0b8f64-0000-4000-8000-000000000001', pfad: 'Planung/Brief ä.docx' });
+  assert.ok(/^[A-Za-z0-9_-]+$/.test(k), 'für die Adresse geeignet');
+  assert.equal(o.ausDateiKennung('kaputt!!'), null);
+  assert.deepEqual(o.fassungsZiel('Planung/Brief.docx', 'Matthias K.', new Date(2026, 11, 1, 9, 5, 7)), { ordner: 'Planung/_Fassungen/Brief', name: '2026-12-01 09-05-07 Matthias K.docx' });
+  assert.equal(o.fassungsZiel('Brief.docx', 'Anna', new Date(2026, 0, 2, 3, 4, 5), ' vor Zurückholen').name, '2026-01-02 03-04-05 Anna vor Zurückholen.docx');
+  assert.equal(o.neuerName('', 'xlsx'), 'Neue Tabelle.xlsx');
+  assert.equal(o.neuerName('Kostenplan: Stand 1', 'xlsx'), 'Kostenplan Stand 1.xlsx');
+  assert.equal(o.neuerName('Brief.docx', 'docx'), 'Brief.docx');
+  assert.ok(o.bearbeitbar('a/Brief.DOCX') && o.bearbeitbar('t.odg') && !o.bearbeitbar('plan.pdf') && !o.bearbeitbar('~$Brief.docx'));
+});
+
 test('Bietertextergänzung: im Langtext, im Ausdruck und in GAEB (TextComplement) hin und zurück', async () => {
   const t = await import('../src/kern/textergaenzung');
   const g = await import('../src/module/ava/gaeb');

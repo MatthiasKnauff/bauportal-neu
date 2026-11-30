@@ -44,10 +44,10 @@ export async function geheimnisLesen(db: Db, name: string): Promise<string | nul
 
 // ---------- Dateidienst ----------
 class Dienstfehler extends Error { constructor(text: string, public status: number) { super(text); } }
-interface Zugang { freigabe: string; benutzer: string; kennwort: string; domaene: string }
+export interface Zugang { freigabe: string; benutzer: string; kennwort: string; domaene: string }
 export interface Eintrag { name: string; ordner: boolean; groesse: number; geaendert: string; kennung: string }
 
-async function zugang(db: Db): Promise<Zugang> {
+export async function zugang(db: Db): Promise<Zugang> {
   const z = (await db.query('select freigabe, benutzer, domaene from o_ablage where id = $1', [ABLAGE_ID])).rows[0];
   if (!z?.freigabe) throw new Dienstfehler('Die Ablage ist noch nicht eingerichtet (Verwaltung → Ablage)', 409);
   return { freigabe: z.freigabe, benutzer: z.benutzer, domaene: z.domaene, kennwort: (await geheimnisLesen(db, 'ablage.kennwort')) ?? '' };
@@ -169,7 +169,7 @@ export async function originalSenden(db: Db, reply: FastifyReply, d: { projekt: 
 }
 export { Dienstfehler };
 
-const sauber = (...teile: string[]) => teile.flatMap((t) => t.split(/[\\/]+/)).filter(Boolean).join('/');
+export const sauber = (...teile: string[]) => teile.flatMap((t) => t.split(/[\\/]+/)).filter(Boolean).join('/');
 
 const ARTEN: Record<string, string> = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', txt: 'text/plain; charset=utf-8' };
 

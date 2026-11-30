@@ -22,6 +22,7 @@ import { zeigeMenue } from './baukasten/kontextmenue';
 import type { Knopf } from './baukasten/menueleiste';
 import { Seitenliste } from './baukasten/seitenliste';
 import { projektId } from './projekt';
+import { OfficeFassungen, OfficeNeu, imOffice, officeAn, officeOeffnen } from './office';
 
 interface Eintrag { name: string; ordner: boolean; groesse: number; geaendert: string; kennung: string }
 
@@ -134,7 +135,9 @@ export function DateienAnsicht() {
   // Fotos und PDFs im Fenster des Bauportals ansehen (mit ‹ › durch die übrigen im Ordner), alles andere herunterladen – nie ein neuer Tab
   // Skizze auf PDFs (E3): Ziel ist der Pfad im Projektordner
   const skizze = (name: string) => ({ projekt: projekt()!.id, ziel: dateiZiel(pfad() ? `${pfad()}/${name}` : name) });
-  const zeigen = (name: string) => dateiZeigen((ordner[pfad()] ?? []).filter((x) => !x.ordner).map((x) => ({ name: x.name, url: adresse(x.name), laden: adresse(x.name, true), skizze: skizze(x.name) })), name);
+  const zeigen = (name: string) => (imOffice(name) ? void officeOeffnen(projekt()!.id, pfad() ? `${pfad()}/${name}` : name, () => void hole(pfad(), true))
+    : dateiZeigen((ordner[pfad()] ?? []).filter((x) => !x.ordner && !imOffice(x.name)).map((x) => ({ name: x.name, url: adresse(x.name), laden: adresse(x.name, true), skizze: skizze(x.name) })), name));
+  const [neu, setNeu] = createSignal(false);
 
   // Partnerportal: diese Datei (weitere lassen sich im Fenster dazunehmen) per persönlichem Link freigeben
   const dateiFreigeben = (name: string) => freigeben({ projekt: projekt()!.id, inhalt: 'dokumente', titel: 'Dokumente und Fotos', dateien: [{ pfad: pfad() ? `${pfad()}/${name}` : name, name }] });
@@ -144,7 +147,8 @@ export function DateienAnsicht() {
   return (
     <Show when={projekt()} fallback={<Rahmen schluessel="dateien" inhalt={leer('Bitte oben ein Projekt wählen.')} />}>
       <Rahmen schluessel="dateien" steuer={(s) => (rahmen = s)}
-        knoepfe={[...formKnoepfe(), { titel: 'Aktualisieren', zeichen: 'aktualisieren', gruppe: 'Ansicht', tun: () => void hole(pfad(), true) }]}
+        knoepfe={[...(officeAn() && darf('dokument', 'schreiben') ? [{ titel: 'Neu', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => setNeu(true) } as Knopf] : []),
+          ...formKnoepfe(), { titel: 'Aktualisieren', zeichen: 'aktualisieren', gruppe: 'Ansicht', tun: () => void hole(pfad(), true) }]}
         menueMitte={
           <nav class="krumen" aria-label="Pfad">
             <button onClick={() => gehe('')}>{String(projekt()!.werte.name)}</button>
@@ -174,13 +178,18 @@ export function DateienAnsicht() {
         details={datei() ? <DateiKarte name={datei()!.name} groesse={datei()!.groesse} geaendert={datei()!.geaendert} ordner={pfad()} adresse={(laden) => adresse(datei()!.name, laden)}
           vorschau={vorschauAdresse(projekt()!.id, pfad() ? `${pfad()}/${datei()!.name}` : datei()!.name, datei()!.geaendert, 640)}
           freigeben={darf('freigabe', 'schreiben') ? () => dateiFreigeben(datei()!.name) : undefined}
+          office={{ projekt: projekt()!.id, pfad: pfad() ? `${pfad()}/${datei()!.name}` : datei()!.name, nachher: () => void hole(pfad(), true) }}
           onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} /> : undefined} />
+      <Show when={neu()}><OfficeNeu projekt={projekt()!.id} ordner={pfad()} onZu={() => setNeu(false)}
+        onFertig={(p) => { setNeu(false); void hole(pfad(), true); void officeOeffnen(projekt()!.id, p, () => void hole(pfad(), true)); }} /></Show>
     </Show>
   );
 }
 
 /** Karte einer Datei rechts: Vorschau bei Bildern, Angaben, Öffnen und Herunterladen – in beiden Ansichten gleich. */
-function DateiKarte(p: { name: string; groesse: number; geaendert: string; ordner: string; adresse: (laden?: boolean) => string; vorschau: string; onZu: () => void; heftzwecke: JSX.Element; freigeben?: () => void }) {
+function DateiKarte(p: { name: string; groesse: number; geaendert: string; ordner: string; adresse: (laden?: boolean) => string; vorschau: string; onZu: () => void; heftzwecke: JSX.Element; freigeben?: () => void;
+  /** Stellschraube: Bauportal Office – Bearbeiten im Editor und frühere Fassungen (Datei im Projektordner) */
+  office?: { projekt: string; pfad: string; nachher: () => void } }) {
   const [fehlt, setFehlt] = createSignal(false);
   return (
     <Kartenrahmen label={`Datei ${p.name}`} titel={p.name} onZu={p.onZu} heftzwecke={p.heftzwecke}>
@@ -192,10 +201,14 @@ function DateiKarte(p: { name: string; groesse: number; geaendert: string; ordne
           <dt>Ordner</dt><dd>{p.ordner || '(oberste Ebene)'}</dd>
         </dl>
         <div class="reihe">
-          <a class="knopf haupt" href={p.adresse()} onClick={(e) => { e.preventDefault(); dateiZeigen([{ name: p.name, url: p.adresse(), laden: p.adresse(true) }], p.name); }}>Öffnen</a>
+          <Show when={p.office && imOffice(p.name)} fallback={
+            <a class="knopf haupt" href={p.adresse()} onClick={(e) => { e.preventDefault(); dateiZeigen([{ name: p.name, url: p.adresse(), laden: p.adresse(true) }], p.name); }}>Öffnen</a>}>
+            <button type="button" class="knopf haupt" onClick={() => void officeOeffnen(p.office!.projekt, p.office!.pfad, p.office!.nachher)}>Bearbeiten</button>
+          </Show>
           <a class="knopf" href={p.adresse(true)}>Herunterladen</a>
           <Show when={p.freigeben}><button type="button" class="knopf" onClick={() => p.freigeben!()}>Freigeben …</button></Show>
         </div>
+        <Show when={p.office && imOffice(p.name)}><OfficeFassungen projekt={p.office!.projekt} pfad={p.office!.pfad} nachher={p.office!.nachher} /></Show>
         <p class="still-text klein-text">Das Original liegt auf dem Dateiserver und bleibt dort.</p>
     </Kartenrahmen>
   );
@@ -257,7 +270,8 @@ export function AlleDateien() {
     werte: { name: d.name, ordner: d.ordner, art: endung(d.name).toUpperCase() || 'Datei', groesse: d.groesse, geaendert: d.geaendert } })));
   const datei = createMemo(() => alle().find((d) => d.pfad === gewaehlt()));
   const adresse = (pfad: string, laden = false) => `/api/ablage/datei?projekt=${projekt()!.id}&pfad=${encodeURIComponent(pfad)}${laden ? '&laden=1' : ''}`;
-  const zeigen = (pfad: string) => dateiZeigen(zeilen().map((z) => ({ name: z.id, url: adresse(z.id), laden: adresse(z.id, true), skizze: { projekt: projekt()!.id, ziel: dateiZiel(z.id) } })), pfad);
+  const zeigen = (pfad: string) => (imOffice(pfad) ? void officeOeffnen(projekt()!.id, pfad, () => void laden())
+    : dateiZeigen(zeilen().filter((z) => !imOffice(z.id)).map((z) => ({ name: z.id, url: adresse(z.id), laden: adresse(z.id, true), skizze: { projekt: projekt()!.id, ziel: dateiZiel(z.id) } })), pfad));
   const leer = (text: string) => <div class="mitte"><p class="still-text">{text}</p></div>;
   return (
     <Show when={projekt()} fallback={<Rahmen schluessel="dateien.alle" inhalt={leer('Bitte oben ein Projekt wählen.')} />}>
@@ -288,7 +302,7 @@ export function AlleDateien() {
         }
         detailsTitel={datei()?.name}
         details={datei() ? <DateiKarte name={datei()!.name} groesse={datei()!.groesse} geaendert={datei()!.geaendert} ordner={datei()!.ordner} adresse={(l) => adresse(datei()!.pfad, l)}
-          vorschau={vorschauAdresse(projekt()!.id, datei()!.pfad, datei()!.geaendert, 640)}
+          vorschau={vorschauAdresse(projekt()!.id, datei()!.pfad, datei()!.geaendert, 640)} office={{ projekt: projekt()!.id, pfad: datei()!.pfad, nachher: () => void laden() }}
           onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} /> : undefined} />
     </Show>
   );

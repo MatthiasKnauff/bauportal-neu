@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-01-offen-rand', zeit: '2026-12-01T02:40', stand: 'NEU', app: 'post', ansicht: 'offen', titel: '„Alles offen“ mit Rand',
+  { id: '2026-12-01-office', zeit: '2026-12-01T03:30', stand: 'NEU', app: 'dateien', titel: 'Bauportal Office (wie bisher)',
+    text: 'Word-, Excel-, PowerPoint- und OpenDocument-Dateien öffnen sich in Pläne und Dateien zum Bearbeiten im Bauportal (Öffnen, Doppelklick oder „Bearbeiten“ in der Karte) – gespeichert wird von selbst in dieselbe Datei, mehrere können gleichzeitig darin arbeiten. Die vorige Fassung liegt unter „_Fassungen“ und lässt sich in der Karte zurückholen. „＋ Neu“ legt im Ordner ein leeres Dokument, eine Tabelle, Präsentation, Zeichnung oder eine Kopie einer Büro-Vorlage an (Ordner in Verwaltung → Ablage, Vorgabe „Büro/Vorlagen“). Auf dem Testserver nur zum Ansehen.' },
+  { id: '2026-12-01-offen-rand', zeit: '2026-12-01T02:40', stand: 'ea2f67b', app: 'post', ansicht: 'offen', titel: '„Alles offen“ mit Rand',
     text: 'Die Liste „Alles offen“ hat jetzt einen Rand – am Handy klebte sie bisher an den Seiten.' },
   { id: '2026-11-30-neumail', zeit: '2026-11-30T21:30', stand: '1ea5c83', app: 'verwaltung', ansicht: 'neumail', titel: 'Neuigkeiten-Mail (wie bisher)',
     text: 'Verwaltung → Neuigkeiten-Mail: Meldungen aus „Was ist neu“ aufnehmen oder frei schreiben – als „Neu“ oder „Schon gewusst?“, mit Bild (auch Strg+V) und Schritten – und als gestaltete Mail an eine Adresse schicken. Rechts die Vorschau, „Test an mich“ zuerst; verschickt wird über den Postausgang. Der Knopf „Im Bauportal ansehen“ in der Mail zeigt die Neuigkeit an ihrer Stelle. Nur für Administrator:innen.' },
