@@ -2119,3 +2119,6 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .wiki-pruefung { display: flex; flex-wrap: wrap; align-items: center; gap: calc(10 * var(--px)); }
 .wiki-stand { font-weight: 600; } .wiki-stand.offen { color: #8a5300; } .wiki-stand.gut { color: var(--gut); }
 .wiki-marke { display: inline-block; margin-right: calc(6 * var(--px)); padding: 0 calc(5 * var(--px)); border-radius: calc(4 * var(--px)); font-size: .78em; background: #fff4e0; color: #8a5300; }
+.layouteditor .layout-leiste { display: flex; flex-direction: column; gap: calc(6 * var(--px)); padding-bottom: calc(8 * var(--px)); border-bottom: 1px solid var(--rand); }
+.layouteditor .layout-leiste .reihe { display: flex; gap: calc(6 * var(--px)); flex-wrap: wrap; }
+.layouteditor .layout-leiste .reihe .haupt { margin-left: auto; }

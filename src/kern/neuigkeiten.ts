@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-30-wiki', zeit: '2026-11-30T15:00', stand: 'NEU', app: 'wiki', ansicht: 'eintraege', titel: 'Neue App: Wiki',
+  { id: '2026-11-30-layout-felder', zeit: '2026-11-30T15:30', stand: 'NEU', titel: 'Layouteditor wie besprochen: jede Angabe ein Feld',
+    text: 'In der Druckvorschau unter „Layout“ legt „Neu“ ein Layout an, in dem jede Angabe des Kopfs ein eigenes Feld ist – Logo, Büro, Absender, Empfänger (mit Straße, PLZ, Ort der Firma), Datum, Betreff und die übrigen Angaben (z. B. Frist) –, frei auf dem Blatt zu ziehen. Darunter der Inhalt als grüner Bereich: seine Teile am ⠿ direkt im Blatt in die gewünschte Reihenfolge ziehen. Oben: Layout ▾, Neu, Rückgängig, Fertig; „Als Standard wählen“ macht es zum Layout, mit dem gedruckt wird.' },
+  { id: '2026-11-30-wiki', zeit: '2026-11-30T15:00', stand: '5683d0e', app: 'wiki', ansicht: 'eintraege', titel: 'Neue App: Wiki',
     text: 'Was das Büro gelernt hat, nach Kapiteln. Aus jeder App über „?“ → „Erkenntnis fürs Wiki“ kurz festhalten – Projekt und App gehen mit, der Titel kommt aus dem ersten Satz. Ein Eintrag ist „zu prüfen“, bis ihn jemand mit Prüfrecht (ab Werk die Büroleitung) in seiner Karte fachlich prüft; ändert sich danach Titel oder Text, ist er wieder zu prüfen. Drucken gibt das Wiki als PDF.' },
   { id: '2026-11-30-ruege-suchfeld', zeit: '2026-11-30T14:30', stand: '8992deb', app: 'post', ansicht: 'vorgaenge', titel: 'Rüge aus dem Suchfeld',
     text: 'In der Suche (Strg+K) „mängelrüge Wasserschaden Firma“ tippen – Reihenfolge egal: Oben unter „Erledigen“ steht die Rüge an die Firma, je Projekt ein Vorschlag, mit dem passenden offenen Mangel (sonst einer Zeile aus dem Schriftverkehr) und nach einer unterschriebenen Abnahme gleich nach § 13 Abs. 5 VOB/B. Enter legt die Rüge als Entwurf an – verschickt wird nichts. Mit „terminrüge Firma“ oder „verzug Firma“ geht es genauso für die Terminrüge.' },

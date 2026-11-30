@@ -268,6 +268,7 @@ export const drucklayout: ObjektModell = {
     { name: 'folge_oben', titel: 'Inhalt beginnt auf den Folgeseiten bei (mm von oben)', art: 'zahl', gruppe: 'Layout' },
     { name: 'felder', titel: 'Felder', art: 'langtext', verborgen: true },
     { name: 'reihenfolge', titel: 'Reihenfolge der Blöcke', art: 'text', verborgen: true },
+    { name: 'ohne', titel: 'Blöcke, die das Layout als Felder zeigt', art: 'text', verborgen: true },
   ],
 };
 

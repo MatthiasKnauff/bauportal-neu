@@ -107,7 +107,8 @@ export interface Layoutfeld {
   groesse?: number; fett?: boolean; ausrichtung?: 'links' | 'mitte' | 'rechts';
   seiten?: 'erste' | 'alle';
 }
-export interface Layout { id: string; name: string; grundlage: string; felder: Layoutfeld[]; inhaltOben?: number; folgeOben?: number; reihenfolge?: string[] }
+// ohne: Blöcke der Grundlage, die das Layout als eigene Felder zeigt (Briefkopf, Titel) – sie fließen nicht noch einmal im Inhalt
+export interface Layout { id: string; name: string; grundlage: string; felder: Layoutfeld[]; inhaltOben?: number; folgeOben?: number; reihenfolge?: string[]; ohne?: string[] }
 export const LAYOUT = 'layout:';
 /** Ein gespeichertes Layout (Werte des Eintrags „drucklayout“) – Unlesbares fällt weg. */
 export function layoutAus(id: string, w: Werte): Layout {
@@ -116,7 +117,52 @@ export function layoutAus(id: string, w: Werte): Layout {
   const oben = Number(w.inhalt_oben), folge = Number(w.folge_oben);
   return { id, name: String(w.name ?? ''), grundlage: String(w.grundlage ?? ''), felder, inhaltOben: Number.isFinite(oben) && oben > 0 ? oben : undefined,
     folgeOben: Number.isFinite(folge) && folge > 0 ? folge : undefined,
-    reihenfolge: String(w.reihenfolge ?? '').split(',').filter(Boolean) };
+    reihenfolge: String(w.reihenfolge ?? '').split(',').filter(Boolean), ohne: String(w.ohne ?? '').split(',').filter(Boolean) };
+}
+
+/** Ein neues Layout ab Werk (entschieden 29.11.2026, L2): jede Angabe des Kopfs ein eigenes Feld auf Seite 1 – Logo, Büro, Absender,
+ *  Empfänger (wenn der Ausdruck an eine Firma geht), Datum, Betreff; Briefkopf und Titel der Grundlage fließen dann nicht mehr im Inhalt,
+ *  der Inhalt beginnt unter dem Betreff. breite: Papierbreite (mm), rand: Ränder der Grundlage. */
+export function layoutAbWerk(a: Ausdruck, m: ObjektModell, e: Einstellungen, breite: number, neueId: () => string): { felder: Layoutfeld[]; ohne: string[]; inhaltOben: number } {
+  const g = vorlageVon(a, e), r = g.rand, rechts = breite - r.rechts, felder: Layoutfeld[] = [], ohne: string[] = [];
+  const kopf = g.bloecke.find((b) => b.art === 'briefkopf'), titel = g.bloecke.find((b): b is Extract<Druckblock, { art: 'titel' }> => b.art === 'titel');
+  const firma = m.felder.find((f) => f.art === 'verweis' && f.ziel === 'kontakt' && !f.verborgen);
+  const datum = m.felder.find((f) => f.name === 'datum' && f.art === 'datum') ? '{datum}' : '{heute}';
+  const text = (inhalt: string, x: number, y: number, w: number, h: number, mehr: Partial<Layoutfeld> = {}): Layoutfeld => ({ id: neueId(), art: 'text', inhalt, x, y, w, h, groesse: 10, ...mehr });
+  let unten = r.oben;
+  const formkopf = g.bloecke.find((b): b is Extract<Druckblock, { art: 'formularkopf' }> => b.art === 'formularkopf');
+  if (formkopf) {   // Formular (z. B. Tagesbericht wie bisher): großer Titel links, Logo rechts
+    felder.push(text(formkopf.text, r.links, r.oben, rechts - r.links - 50, 10, { groesse: 16, fett: true }));
+    felder.push({ id: neueId(), art: 'logo', x: rechts - 45, y: r.oben - 4, w: 45, h: 16 });
+    felder.push({ id: neueId(), art: 'linie', x: r.links, y: r.oben + 13, w: rechts - r.links, h: 0 });
+    ohne.push(formkopf.id); unten = r.oben + 15;
+  }
+  if (kopf) {
+    felder.push({ id: neueId(), art: 'logo', x: r.links, y: 10, w: 45, h: 18 });
+    felder.push(text('{buero}\n{buero.strasse}\n{buero.plz} {buero.ort}\n[Tel. {buero.telefon}]\n{buero.email}', rechts - 75, 10, 75, 24, { groesse: 8.5, ausrichtung: 'rechts' }));
+    ohne.push(kopf.id); unten = 36;
+  }
+  if (firma) {   // Brief (DIN 5008, Form B): Rücksendeangabe, Anschrift, Datum auf Höhe der Anschrift
+    felder.push(text('{buero} · {buero.strasse} · {buero.plz} {buero.ort}', 25, 45, 85, 4, { groesse: 7 }));
+    felder.push(text(`{${firma.name}}\n{${firma.name}.strasse}\n{${firma.name}.plz} {${firma.name}.ort}`, 25, 50, 85, 30));
+    felder.push(text(datum, rechts - 50, 50, 50, 5, { ausrichtung: 'rechts' }));
+    unten = 98;
+  } else if (kopf) felder.push(text(datum, rechts - 50, unten, 50, 5, { ausrichtung: 'rechts' }));
+  // die Angaben unter dem Titel (z. B. Frist, Uhrzeit): je Angabe ein eigenes Feld – was schon oben steht (Firma, Datum), nicht doppelt
+  const angaben = titel ? g.bloecke[g.bloecke.indexOf(titel) + 1] : undefined;
+  if (angaben?.art === 'felder' && !angaben.linien?.length) {
+    const rest = angaben.felder.filter((n) => n !== firma?.name && n !== 'datum' && !(titel!.text + (titel!.unter ?? '')).includes(`{${n}}`) && m.felder.some((f) => f.name === n));
+    const x = firma ? rechts - 75 : r.links, w = 75;
+    let y = firma ? 57 : unten + 2;
+    for (const n of rest) { felder.push(text(`[${m.felder.find((f) => f.name === n)!.titel}: {${n}}]`, x, y, w, 4.5, { groesse: 9, ausrichtung: firma ? 'rechts' : 'links' })); y += 5; }
+    if (!firma) unten = y;
+    ohne.push(angaben.id);
+  }
+  if (titel) {
+    felder.push(text(`${titel.text}${titel.unter ? `\n${titel.unter}` : ''}`, r.links, unten + (firma ? 0 : 6), rechts - r.links, 12, { groesse: 12, fett: true }));
+    ohne.push(titel.id); unten += (firma ? 0 : 6) + 14;
+  }
+  return { felder, ohne, inhaltOben: Math.max(r.oben, unten + 4) };
 }
 
 /** Die gewählte Vorlage eines Ausdrucks: Blöcke, Fußzeile, Stil, Ränder – mit einem Layout des Büros auf dessen Grundlage, die Blöcke in seiner Reihenfolge. */
@@ -127,7 +173,7 @@ export function vorlageVon(a: Ausdruck, e: Einstellungen, layout?: Layout): { bl
   if (l) {
     const g = vorlageVon(a, { ...e, 'seite.vorlage': l.grundlage });
     const reihe = l.reihenfolge ?? [], platz = (b: Druckblock) => { const i = reihe.indexOf(b.id); return i < 0 ? reihe.length : i; };
-    return { ...g, bloecke: [...g.bloecke].sort((x, y) => platz(x) - platz(y)), rand: { ...g.rand, oben: 0 }, satzspiegel: g.rand,
+    return { ...g, bloecke: g.bloecke.filter((b) => !l.ohne?.includes(b.id)).sort((x, y) => platz(x) - platz(y)), rand: { ...g.rand, oben: 0 }, satzspiegel: g.rand,
       layout: { ...l, inhaltOben: l.inhaltOben ?? g.rand.oben, folgeOben: folgeOben(l, g.rand) } };
   }
   const v = a.vorlagen?.find((x) => x.id === e['seite.vorlage']);
@@ -244,6 +290,10 @@ export function einsetzen(vorlage: string, m: ObjektModell, d: Druckdaten, werte
     if (name === 'heute') return new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Berlin' });   // Datum des Ausdrucks (z. B. im Briefkopf)
     const [ebene, feldname] = name.includes('.') ? name.split('.') as [string, string] : ['', name];
     if (ebene === 'buero') return String(d.buero[feldname] ?? '');
+    // Angabe des verwiesenen Eintrags, z. B. {firma.strasse} – Feld des Ziels mit dessen Anzeige
+    const ref = ebene && ebene !== 'projekt' && ebene !== 'eigen' ? m.felder.find((x) => x.name === ebene && x.art === 'verweis' && x.ziel) : undefined;
+    if (ref) { const id = werte[ref.name], zm = d.modell(ref.ziel!), zf = zm?.felder.find((x) => x.name === feldname), zw = id ? d.zielwerte?.(ref.ziel!, String(id)) : undefined;
+      return zf && zw && zw[feldname] != null && zw[feldname] !== '' ? feldtext(zf, zw[feldname], d.verweis) : ''; }
     if (ebene === 'eigen') return einsetzen(d.variablen?.[feldname] ?? '', m, { ...d, variablen: {} }, werte);   // eine Ebene tief – keine Schleifen
     const mm = ebene === 'projekt' ? d.modell('projekt') : m, ww = ebene === 'projekt' ? d.projektwerte ?? {} : werte;
     const f = mm?.felder.find((x) => x.name === feldname);

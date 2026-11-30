@@ -101,7 +101,7 @@ function objektDaten(a: Ausdruck, m: ObjektModell, objekt: string): Druckdaten |
   const z = sicht[a.objekt]?.[objekt];
   if (!z || z.geloescht) return null;
   const pid = m.projektFeld && m.projektFeld !== 'id' ? String(z.werte[m.projektFeld] ?? '') : '';
-  return { werte: { ...z.werte }, buero: { ...(sicht.buero?.[BUERO_ID]?.werte ?? {}) }, logo: logoAdresse(), projekt: pid ? verweisname('projekt', pid) : '', projektwerte: pid ? { ...(sicht.projekt?.[pid]?.werte ?? {}) } : undefined, verweis: verweisname, modell,
+  return { werte: { ...z.werte }, buero: { ...(sicht.buero?.[BUERO_ID]?.werte ?? {}) }, logo: logoAdresse(), projekt: pid ? verweisname('projekt', pid) : '', projektwerte: pid ? { ...(sicht.projekt?.[pid]?.werte ?? {}) } : undefined, verweis: verweisname, zielwerte: (o, id) => sicht[o]?.[id]?.werte, modell,
     kinder: (blockId) => {
       const lv = blockId.endsWith('.bilder') ? alleBloecke(a).find((x) => `${x.id}.bilder` === blockId) : undefined;
       if (lv?.art === 'lv' && lv.bilder) { const q = lv.bilder; const ids = new Set(Object.values(sicht[lv.objekt] ?? {}).filter((k) => !k.geloescht && k.werte[lv.ueber] === objekt).map((k) => k.id));
@@ -150,7 +150,9 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   const da = createMemo(() => eintraege(a.id));
   const buero = createMemo((): Einstellungen => Object.fromEntries(Object.entries(da()).map(([k, v]) => [k, v.wert])));
   // aus Verwaltung → Vorlagen: die Vorschau zeigt das Layout, das bearbeitet wird – gewählt bleibt, was das Büro eingestellt hat
-  const e = createMemo((): Einstellungen => (p.layout && modus() === 'layout' ? { ...buero(), 'seite.vorlage': LAYOUT + p.layout } : buero()));
+  // im Layouteditor gezeigt/bearbeitet (Layout ▾): ohne Wahl das, was das Büro eingestellt hat
+  const [bearbeitet, setBearbeitet] = createSignal<string | null>(p.layout ?? null);
+  const e = createMemo((): Einstellungen => (bearbeitet() && modus() === 'layout' ? { ...buero(), 'seite.vorlage': LAYOUT + bearbeitet() } : buero()));
   // „Was mitdrucken?“ (wie bisher „mit Fotos“): gilt nur für diesen Ausdruck, die Einstellungen des Büros bleiben
   const [ohne, setOhne] = createSignal<string[]>([]);
   const umschalten = (t: string) => setOhne((o) => (o.includes(t) ? o.filter((x) => x !== t) : [...o, t]));
@@ -257,7 +259,8 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
               </div>
             </Show>
             <Show when={modus() === 'skizzieren'}><Skizzenwerkzeug ziel={ziel} wert={werkzeug()} onWert={setWerkzeug} reihe={p.unterschreiben} /></Show>
-            <Show when={modus() === 'layout'}><Layouteditor a={a} m={m} e={e} gilt={buero()['seite.vorlage'] ?? ''} setzen={setzen} blatt={blatt} jePx={jePx} blockTitel={(id) => stellschrauben(a, m, id).titel} /></Show>
+            <Show when={modus() === 'layout'}><Layouteditor a={a} m={m} e={e} gilt={buero()['seite.vorlage'] ?? ''} setzen={setzen} blatt={blatt} jePx={jePx} blockTitel={(id) => stellschrauben(a, m, id).titel}
+              zeigen={setBearbeitet} onFertig={() => setModus('ansehen')} /></Show>
             <Show when={modus() !== 'skizzieren' && modus() !== 'layout'}>
             <Show when={a.teile?.length}>
               <h3>Was mitdrucken?</h3>

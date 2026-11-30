@@ -3,23 +3,30 @@
 // einem mm-Raster – im Blatt ziehen und an der Ecke rechts unten größer/kleiner ziehen (Raster 1 mm, mit Umschalt frei).
 // Darunter fließt der Inhalt ab „Inhalt beginnt bei“, seine Blöcke in eigener Reihenfolge. Jede Änderung ist ein Befehl mit Rückgängig.
 import { For, Show, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
-import { LAYOUT, layoutAus, platzhalter, vorlageVon, type Ausdruck, type Einstellungen, type Layout, type Layoutfeld } from '../kern/druck';
+import { LAYOUT, layoutAbWerk, layoutAus, papier, platzhalter, vorlageVon, type Ausdruck, type Einstellungen, type Layout, type Layoutfeld } from '../kern/druck';
 import type { Feld, ObjektModell, Wert } from '../kern/modell';
-import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
-import { neueKennung } from './unterbau/api';
+import { ausfuehren, lebende, rueckgaengig, sicht } from './unterbau/abgleich';
+import { modell, neueKennung } from './unterbau/api';
 import { FeldEingabe } from './baukasten/feld';
 
 /** Das gewählte Feld des Layouts – das Druckfenster hebt es im Blatt hervor. */
 export const [layoutWahl, setLayoutWahl] = createSignal<string | null>(null);
 
 /** Darstellung im Blatt, solange die Art „Layout“ an ist: Felder umrandet, das gewählte mit Griff zum Ziehen der Größe. */
-export const LAYOUT_CSS = '.lf { outline: 1px dashed #8aa4d6; cursor: move; min-height: 3mm; } .lf:hover { background: rgba(42, 91, 215, .05); }'
+export const LAYOUT_CSS = '.lf { outline: 1px dashed #8aa4d6; cursor: move; min-height: 3mm; z-index: 2; } .lf:hover { background: rgba(42, 91, 215, .05); }'
   + ' .lf.gewaehlt { outline: 2px solid #2a5bd7; overflow: visible; } .lf.gewaehlt::after { content: ""; position: absolute; right: -4px; bottom: -4px; width: 8px; height: 8px; background: #2a5bd7; cursor: nwse-resize; }'
-  + ' .lf-linie { min-height: 0; padding-bottom: 2mm; }';
+  + ' .lf-linie { min-height: 0; padding-bottom: 2mm; }'
+  // Inhaltsbereich (grün): hier fließt der Inhalt, auf Folgeseiten bis oben; seine Teile am ⠿ ziehen ändert die Reihenfolge
+  + ' .folgeseiten > tbody > tr > td { outline: 1.5px solid #7aa36d; outline-offset: 1mm; background: rgba(122, 163, 109, .06); }'
+  + ' .folgeseiten > tbody > tr > td > [data-stelle] { position: relative; outline: 1px dashed #9cc590; outline-offset: .5mm; margin-left: 5mm !important; cursor: grab; }'
+  + ' .folgeseiten > tbody > tr > td > [data-stelle]::before { content: "⠿"; position: absolute; left: -5mm; top: 0; width: 4mm; color: #7aa36d; font-size: 11pt; line-height: 1; }'
+  + ' .folgeseiten > tbody > tr > td > [data-stelle].zieht { opacity: .45; }'
+  + ' .layout-einfuegen { height: 0; border-top: 2px solid #2a5bd7; margin: 0 0 0 5mm; }';
 
 const runden = (n: number, frei: boolean) => (frei ? Math.round(n * 10) / 10 : Math.round(n));
 
-export function Layouteditor(p: { a: Ausdruck; m: ObjektModell; e: () => Einstellungen; gilt: string; setzen: (stelle: string, wert: string) => void; blatt: HTMLElement; jePx: () => number; blockTitel: (id: string) => string }) {
+export function Layouteditor(p: { a: Ausdruck; m: ObjektModell; e: () => Einstellungen; gilt: string; setzen: (stelle: string, wert: string) => void; blatt: HTMLElement; jePx: () => number; blockTitel: (id: string) => string;
+  zeigen: (layout: string | null) => void; onFertig: () => void }) {
   const gewaehlt = () => p.e()['seite.vorlage'] ?? '';
   const eintrag = () => (gewaehlt().startsWith(LAYOUT) ? sicht.drucklayout?.[gewaehlt().slice(LAYOUT.length)] : undefined);
   const layout = createMemo((): Layout | undefined => { const z = eintrag(); return z && !z.geloescht ? layoutAus(z.id, z.werte) : undefined; });
@@ -30,26 +37,64 @@ export function Layouteditor(p: { a: Ausdruck; m: ObjektModell; e: () => Einstel
 
   // Neues Layout: auf der Vorlage, die gerade gilt – und gleich gewählt
   const anlegen = () => {
+    // ab Werk: jede Angabe des Kopfs ein eigenes Feld (Logo, Büro, Absender, Empfänger, Datum, Betreff) – der Inhalt darunter (L2)
     const id = neueKennung(), anzahl = lebende('drucklayout').filter((l) => l.werte.ausdruck === p.a.id).length;
-    ausfuehren({ objekt: 'drucklayout', art: 'anlegen', objektId: id, werte: { name: `Eigenes Layout${anzahl ? ` ${anzahl + 1}` : ''}`, ausdruck: p.a.id, grundlage: gewaehlt(), felder: '[]', inhalt_oben: null, folge_oben: null, reihenfolge: '' } }, 'Layout anlegen');
-    p.setzen('seite.vorlage', LAYOUT + id);
+    const ab = layoutAbWerk(p.a, p.m, p.e(), papier(p.a, p.e()).breite, neueKennung);
+    ausfuehren({ objekt: 'drucklayout', art: 'anlegen', objektId: id, werte: { name: `Eigenes Layout${anzahl ? ` ${anzahl + 1}` : ''}`, ausdruck: p.a.id, grundlage: gewaehlt(),
+      felder: JSON.stringify(ab.felder), inhalt_oben: ab.inhaltOben, folge_oben: null, reihenfolge: '', ohne: ab.ohne.join(',') } }, 'Layout anlegen');
+    p.zeigen(id);   // gezeigt und bearbeitet – gedruckt wird es erst, wenn es gewählt ist
   };
-  const loeschen = () => { const z = eintrag(); if (!z) return; if (p.gilt === LAYOUT + z.id) p.setzen('seite.vorlage', layout()?.grundlage ?? ''); ausfuehren({ objekt: 'drucklayout', art: 'loeschen', objektId: z.id }, 'Layout löschen'); setLayoutWahl(null); };
+  const loeschen = () => { const z = eintrag(); if (!z) return; if (p.gilt === LAYOUT + z.id) p.setzen('seite.vorlage', layout()?.grundlage ?? ''); ausfuehren({ objekt: 'drucklayout', art: 'loeschen', objektId: z.id }, 'Layout löschen'); setLayoutWahl(null); p.zeigen(null); };
+  // Leiste oben (Entwurf): Layout ▾ · Neu · Rückgängig · Fertig
+  const layouts = () => lebende('drucklayout').filter((l) => l.werte.ausdruck === p.a.id).sort((x, y) => String(x.werte.name).localeCompare(String(y.werte.name), 'de'));
   const neuesFeld = (art: Layoutfeld['art']) => {
     const l = layout(); if (!l) return;
+    // ein neues Feld kommt unter die vorhandenen (nicht auf sie drauf)
     const v = vorlageVon(p.a, p.e(), l), r = v.satzspiegel ?? v.rand, id = neueKennung();
-    const f: Layoutfeld = art === 'logo' ? { id, art, x: r.links, y: r.oben, w: 40, h: 15 } : art === 'linie' ? { id, art, x: r.links, y: r.oben + 20, w: 100, h: 0 }
-      : { id, art, inhalt: 'Text', x: r.links, y: r.oben, w: 80, h: 8, groesse: 10 };
+    const y = l.felder.reduce((n, f) => Math.max(n, f.y + f.h + 2), r.oben);
+    const f: Layoutfeld = art === 'logo' ? { id, art, x: r.links, y, w: 40, h: 15 } : art === 'linie' ? { id, art, x: r.links, y, w: 100, h: 0 }
+      : { id, art, inhalt: 'Text', x: r.links, y, w: 80, h: 8, groesse: 10 };
     felderSetzen([...l.felder, f], 'Feld im Layout anlegen');
     setLayoutWahl(id);
+  };
+
+  // Inhaltsbereich: einen Teil am ⠿ (oder irgendwo auf ihm) ziehen – die blaue Linie zeigt, wohin er kommt; beim Loslassen ein Befehl
+  const blockZiehen = (ev: PointerEvent, ziel: Element | undefined) => {
+    const fluss = ziel?.closest?.('.folgeseiten > tbody > tr > td');
+    const teil = fluss && ([...fluss.children] as HTMLElement[]).find((c) => c.contains(ziel!) && c.hasAttribute('data-stelle'));
+    if (!fluss || !teil) return;
+    ev.preventDefault(); ev.stopPropagation();
+    const teile = () => ([...fluss.children] as HTMLElement[]).filter((c) => c.hasAttribute('data-stelle'));
+    const linie = document.createElement('div'); linie.className = 'layout-einfuegen';
+    let platz = -1;
+    teil.classList.add('zieht');
+    const bewegen = (b: PointerEvent) => {
+      const liste = teile(); platz = liste.findIndex((c) => b.clientY < c.getBoundingClientRect().top + c.getBoundingClientRect().height / 2);
+      if (platz < 0) platz = liste.length;
+      if (platz < liste.length) fluss.insertBefore(linie, liste[platz]!); else fluss.appendChild(linie);
+    };
+    const los = () => {
+      removeEventListener('pointermove', bewegen); removeEventListener('pointerup', los); linie.remove(); teil.classList.remove('zieht');
+      if (platz < 0) return;
+      const reihe = teile().map((c) => c.getAttribute('data-stelle')!), alt = reihe.indexOf(teil.getAttribute('data-stelle')!);
+      const neu = [...reihe]; neu.splice(alt, 1); neu.splice(platz > alt ? platz - 1 : platz, 0, reihe[alt]!);
+      if (neu.join(',') !== reihe.join(',')) {
+        // alle Teile der Grundlage in dieser Reihenfolge (auch ausgeschaltete stehen im Blatt) – was das Layout als Feld zeigt, bleibt draußen
+        const rest = bloecke().map((b) => b.id).filter((id) => !neu.includes(id));
+        aendern({ reihenfolge: [...neu, ...rest].join(',') }, 'Reihenfolge im Layout ändern');
+      }
+    };
+    addEventListener('pointermove', bewegen); addEventListener('pointerup', los);
   };
 
   // Im Blatt: anklicken wählt, ziehen verschiebt, an der Ecke ziehen ändert die Größe – erst beim Loslassen ein Befehl
   onMount(() => {
     const unten = (ev: PointerEvent) => {
-      const el = (ev.composedPath()[0] as Element | undefined)?.closest?.('[data-layoutfeld]') as HTMLElement | null | undefined;
+      const ziel = ev.composedPath()[0] as Element | undefined;
+      const el = ziel?.closest?.('[data-layoutfeld]') as HTMLElement | null | undefined;
       const l = layout();
-      if (!el || !l) return;
+      if (!l) return;
+      if (!el) { blockZiehen(ev, ziel); return; }
       const id = el.getAttribute('data-layoutfeld')!, f = l.felder.find((x) => x.id === id);
       if (!f) return;
       ev.preventDefault(); ev.stopPropagation();
@@ -80,25 +125,32 @@ export function Layouteditor(p: { a: Ausdruck; m: ObjektModell; e: () => Einstel
 
   // Blöcke des Inhalts in der Reihenfolge des Layouts
   const bloecke = () => { const l = layout(); return l ? vorlageVon(p.a, p.e(), l).bloecke : []; };
-  const schieben = (id: string, d: -1 | 1) => {
-    const l = bloecke().map((b) => b.id), i = l.indexOf(id), k = i + d;
-    if (k < 0 || k >= l.length) return;
-    [l[i], l[k]] = [l[k]!, l[i]!];
-    aendern({ reihenfolge: l.join(',') }, 'Reihenfolge im Layout ändern');
-  };
   const variablen = () => lebende('druckvariable').map((v) => String(v.werte.name ?? '').trim()).filter(Boolean);
+  // Platzhalter: Felder des Ausdrucks, dazu die Angaben verwiesener Adressen (z. B. {firma.strasse}) und des Büros
+  const alleHalter = () => [...platzhalter(p.m), 'heute', 'buero.strasse', 'buero.plz', 'buero.ort', 'buero.telefon', 'buero.email',
+    ...p.m.felder.filter((f) => f.art === 'verweis' && f.ziel === 'kontakt' && !f.verborgen).flatMap((f) => ['strasse', 'plz', 'ort', 'ansprechpartner', 'telefon', 'email']
+      .filter((n) => modell('kontakt').felder.some((x) => x.name === n)).map((n) => `${f.name}.${n}`)),
+    ...variablen().map((v) => `eigen.${v}`)];
   const einfuegen = (k: string) => { const f = feld(); if (f && f.art === 'text') feldAendern(f.id, { inhalt: `${f.inhalt ?? ''}{${k}}` }); };
   const zahl = (name: string, titel: string): Feld => ({ name, titel, art: 'zahl' });
 
   return (
     <div class="layouteditor">
+      <div class="layout-leiste">
+        <FeldEingabe feld={{ name: 'layout', titel: 'Layout', art: 'auswahl', optionen: [{ wert: '', titel: 'ab Werk (kein eigenes)' }, ...layouts().map((l) => ({ wert: l.id, titel: `${String(l.werte.name ?? '')}${p.gilt === LAYOUT + l.id ? ' ★' : ''}` }))] }}
+          wert={layout()?.id ?? ''} onWert={(w) => { setLayoutWahl(null); p.zeigen(w ? String(w) : null); }} />
+        <div class="reihe">
+          <button class="knopf" onClick={anlegen}>Neu</button>
+          <button class="knopf" onClick={() => rueckgaengig()}>Rückgängig</button>
+          <button class="knopf haupt" onClick={() => p.onFertig()}>Fertig</button>
+        </div>
+      </div>
       <Show when={layout()} fallback={<>
-        <p class="still-text klein-text">Ein eigenes Layout legt Felder frei aufs Blatt – Logo, Absender, Empfänger, Datum, Betreff … – und bestimmt, wo der Inhalt beginnt und in welcher Reihenfolge er kommt. Es baut auf der Vorlage auf, die gerade gilt, und gilt für alle Ausdrucke „{p.a.titel}“, die es wählen.</p>
-        <button class="knopf haupt" onClick={anlegen}>Eigenes Layout anlegen</button>
+        <p class="still-text klein-text">„Neu“ legt ein eigenes Layout an: Logo, Büro, Absender, Empfänger, Datum und Betreff stehen dann als eigene Felder frei auf dem Blatt, darunter fließt der Inhalt (grün). Es baut auf der Vorlage auf, die gerade gilt.</p>
       </>}>{(l) => <>
         <Show when={p.gilt !== LAYOUT + l().id}>
           <p class="still-text klein-text">Die Vorschau zeigt dieses Layout; gedruckt wird bisher „{p.gilt.startsWith(LAYOUT) ? String(sicht.drucklayout?.[p.gilt.slice(LAYOUT.length)]?.werte.name ?? '') : 'ab Werk'}“.</p>
-          <button class="knopf" onClick={() => p.setzen('seite.vorlage', LAYOUT + l().id)}>Für alle Ausdrucke „{p.a.titel}“ wählen</button>
+          <button class="knopf" onClick={() => p.setzen('seite.vorlage', LAYOUT + l().id)}>Als Standard für „{p.a.titel}“ wählen</button>
         </Show>
         <FeldEingabe feld={{ name: 'name', titel: 'Name des Layouts', art: 'text' }} wert={l().name} onWert={(w) => aendern({ name: String(w ?? '').trim() || l().name }, 'Layout umbenennen')} />
         <div class="layout-neu">
@@ -111,7 +163,7 @@ export function Layouteditor(p: { a: Ausdruck; m: ObjektModell; e: () => Einstel
           <Show when={f.art === 'text'}>
             <FeldEingabe feld={{ name: 'inhalt', titel: 'Inhalt', art: 'langtext' }} wert={f.inhalt ?? ''} onWert={(w) => feldAendern(f.id, { inhalt: String(w ?? '') })} />
             <div class="layout-chips" aria-label="Platzhalter einfügen">
-              <For each={[...platzhalter(p.m), 'heute', ...variablen().map((v) => `eigen.${v}`)]}>{(k) => <button type="button" class="chip" onClick={() => einfuegen(k)}>{`{${k}}`}</button>}</For>
+              <For each={alleHalter()}>{(k) => <button type="button" class="chip" onClick={() => einfuegen(k)}>{`{${k}}`}</button>}</For>
             </div>
           </Show>
           <div class="layout-masse">
@@ -137,10 +189,7 @@ export function Layouteditor(p: { a: Ausdruck; m: ObjektModell; e: () => Einstel
         <FeldEingabe feld={zahl('folge_oben', 'Auf den Folgeseiten beginnt er bei (mm ab oben)')} wert={vorlageVon(p.a, p.e(), l()).layout?.folgeOben ?? null}
           onWert={(w) => aendern({ folge_oben: Number(w) > 0 ? Number(w) : null }, 'Layout ändern')} />
         <p class="still-text klein-text">Felder „auf allen Seiten“ stehen auf jeder Seite an derselben Stelle; der Inhalt der Folgeseiten beginnt darunter – ab Werk 3 mm unter dem tiefsten von ihnen, höchstens so tief wie auf der ersten Seite.</p>
-        <For each={bloecke()}>{(b, i) => (
-          <div class="spalte-zeile"><span>{p.blockTitel(b.id)}</span>
-            <button class="knopf klein still" disabled={i() === 0} aria-label={`${p.blockTitel(b.id)} nach oben`} onClick={() => schieben(b.id, -1)}>↑</button>
-            <button class="knopf klein still" disabled={i() === bloecke().length - 1} aria-label={`${p.blockTitel(b.id)} nach unten`} onClick={() => schieben(b.id, 1)}>↓</button></div>)}</For>
+        <p class="still-text klein-text">Der grüne Bereich im Blatt ist der Inhalt: Er fließt dort und auf den Folgeseiten weiter. Seine Teile ({bloecke().length}) am ⠿ ziehen ändert die Reihenfolge.</p>
         <button class="knopf still rot" onClick={loeschen}>Layout löschen</button>
       </>}</Show>
     </div>

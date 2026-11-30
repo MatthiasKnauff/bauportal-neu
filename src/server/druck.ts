@@ -48,12 +48,13 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
       werte = wirksam(m, werte, ebenen).werte;
     }
     // Verweise der gedruckten Felder vorab auflösen
-    const namen = new Map<string, string>();
+    const namen = new Map<string, string>(), ziele = new Map<string, Werte>();   // ziele: Werte der verwiesenen Einträge ({firma.strasse} im Layout)
     for (const f of m.felder.filter((x) => (x.art === 'verweis' || (x.art === 'mehrfach' && x.ziel)) && werte[x.name])) {   // auch mehrere Verweise („a,b“)
       const ziel = register.modell(f.ziel!)!;
       for (const id of String(werte[f.name]).split(',').filter(Boolean)) {
         const z = (await c.query(`select * from ${tabelle(ziel.name)} where id = $1`, [id])).rows[0];
         namen.set(`${ziel.name}:${id}`, String(z?.[ziel.anzeigeFeld] ?? ''));
+        if (z) ziele.set(`${ziel.name}:${id}`, werteAus(ziel, z));
       }
     }
     // Listen: die Einträge, die am Objekt hängen – gelesen als der Benutzer, in der Reihenfolge des Berichts
@@ -125,7 +126,7 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
     const ordner = rolle && projektId ? await ordnerZurRolle(c, rolle, { projekt: projektId }, await platzhalterAus(c, register, m.name, objektId, werte, String(pz?.nummer ?? ''))) : '';
     // die Skizze über diesem Ausdruck (eigene Ebene) – nur auf Wunsch, so wie der Benutzer sie sehen darf
     const skizze = mitSkizze ? angeheftet((await c.query('select * from o_skizzenstrich where ziel = $1 and not geloescht order by zeit, id', [druckZiel(a.id, objektId)])).rows.map((z) => ({ werte: werteAus(register.modell('skizzenstrich')!, z) }))) : [];
-    return { werte, buero, projekt, namen, kinder, e, bildIds, projektId, projektordner, projektwerte, geholt, ordner, skizze, lay: await layoutLaden(c, register, e) };
+    return { werte, buero, projekt, namen, ziele, kinder, e, bildIds, projektId, projektordner, projektwerte, geholt, ordner, skizze, lay: await layoutLaden(c, register, e) };
   });
   // Im PDF steckt das Vorschaubild selbst – der Druckdienst lädt nichts nach
   const bilder = new Map<string, string>();
@@ -133,7 +134,7 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
   // Unterschriften der Skizze und der Unterschriften-Blöcke (Felder mit dem Bild): das Bild selbst ins PDF
   const imBlock = alleBloecke(a).flatMap((b) => (b.art === 'unterschriften' ? b.parteien.flatMap((x) => (typeof x !== 'string' && x.bild && t.werte[x.bild] ? [String(t.werte[x.bild])] : [])) : []));
   const unterschriften = await bilderDaten(db, [...t.skizze.flatMap((x) => (x.strich.bild ? [x.strich.bild] : [])), ...imBlock]);
-  const d: Druckdaten = { ...t.lay, werte: t.werte, buero: t.buero, logo: await logoDaten(db), projekt: t.projekt, projektwerte: t.projektwerte, verweis: (ziel, id) => t.namen.get(`${ziel}:${id}`) ?? '', kinder: (id) => t.kinder.get(id) ?? [], modell: (o) => register.modell(o)!, bild: (id, objekt) => (objekt === 'bild' ? unterschriften.get(id) : bilder.get(id)) ?? '',
+  const d: Druckdaten = { ...t.lay, werte: t.werte, buero: t.buero, logo: await logoDaten(db), projekt: t.projekt, projektwerte: t.projektwerte, verweis: (ziel, id) => t.namen.get(`${ziel}:${id}`) ?? '', zielwerte: (ziel, id) => t.ziele.get(`${ziel}:${id}`), kinder: (id) => t.kinder.get(id) ?? [], modell: (o) => register.modell(o)!, bild: (id, objekt) => (objekt === 'bild' ? unterschriften.get(id) : bilder.get(id)) ?? '',
     berechnet: (blockId) => { const b = alleBloecke(a).find((x) => x.id === blockId); const q = b?.art === 'berechnet' ? DRUCKQUELLEN[b.quelle] : undefined;
       return q ? q.tabellen((o, f, w) => t.geholt.get(`${o}|${f}|${w}`) ?? [], { id: objektId, werte: t.werte }) : []; } };
   d.papier = papierNachInhalt(a, t.e, d, DRUCKQUELLEN);   // z. B. Preisspiegel ab 7 Bieter:innen A3 quer
