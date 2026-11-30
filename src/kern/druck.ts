@@ -107,24 +107,28 @@ export interface Layoutfeld {
   groesse?: number; fett?: boolean; ausrichtung?: 'links' | 'mitte' | 'rechts';
   seiten?: 'erste' | 'alle';
 }
-export interface Layout { id: string; name: string; grundlage: string; felder: Layoutfeld[]; inhaltOben?: number; reihenfolge?: string[] }
+export interface Layout { id: string; name: string; grundlage: string; felder: Layoutfeld[]; inhaltOben?: number; folgeOben?: number; reihenfolge?: string[] }
 export const LAYOUT = 'layout:';
 /** Ein gespeichertes Layout (Werte des Eintrags „drucklayout“) – Unlesbares fällt weg. */
 export function layoutAus(id: string, w: Werte): Layout {
   let felder: Layoutfeld[] = [];
   try { const f = JSON.parse(String(w.felder ?? '[]')); if (Array.isArray(f)) felder = f.filter((x) => x && typeof x.id === 'string' && ['text', 'logo', 'linie'].includes(x.art) && [x.x, x.y, x.w, x.h].every((n) => typeof n === 'number' && Number.isFinite(n))); } catch { /* leer */ }
-  const oben = Number(w.inhalt_oben);
+  const oben = Number(w.inhalt_oben), folge = Number(w.folge_oben);
   return { id, name: String(w.name ?? ''), grundlage: String(w.grundlage ?? ''), felder, inhaltOben: Number.isFinite(oben) && oben > 0 ? oben : undefined,
+    folgeOben: Number.isFinite(folge) && folge > 0 ? folge : undefined,
     reihenfolge: String(w.reihenfolge ?? '').split(',').filter(Boolean) };
 }
 
 /** Die gewählte Vorlage eines Ausdrucks: Blöcke, Fußzeile, Stil, Ränder – mit einem Layout des Büros auf dessen Grundlage, die Blöcke in seiner Reihenfolge. */
-export function vorlageVon(a: Ausdruck, e: Einstellungen, layout?: Layout): { bloecke: Druckblock[]; fuss: string; stil?: 'formular'; rand: Rand; layout?: Layout } {
+/** Mit Layout beginnt die Seite oben am Papierrand (rand.oben 0): wo der Inhalt beginnt, legt das Layout fest – auf der ersten Seite
+ *  „inhaltOben“, auf den Folgeseiten „folgeOben“ (beide hier aufgelöst, mm ab Papierkante); satzspiegel: die Ränder der Grundlage. */
+export function vorlageVon(a: Ausdruck, e: Einstellungen, layout?: Layout): { bloecke: Druckblock[]; fuss: string; stil?: 'formular'; rand: Rand; layout?: Layout & { inhaltOben: number; folgeOben: number }; satzspiegel?: Rand } {
   const l = layout && e['seite.vorlage'] === LAYOUT + layout.id ? layout : undefined;
   if (l) {
     const g = vorlageVon(a, { ...e, 'seite.vorlage': l.grundlage });
     const reihe = l.reihenfolge ?? [], platz = (b: Druckblock) => { const i = reihe.indexOf(b.id); return i < 0 ? reihe.length : i; };
-    return { ...g, bloecke: [...g.bloecke].sort((x, y) => platz(x) - platz(y)), layout: l };
+    return { ...g, bloecke: [...g.bloecke].sort((x, y) => platz(x) - platz(y)), rand: { ...g.rand, oben: 0 }, satzspiegel: g.rand,
+      layout: { ...l, inhaltOben: l.inhaltOben ?? g.rand.oben, folgeOben: folgeOben(l, g.rand) } };
   }
   const v = a.vorlagen?.find((x) => x.id === e['seite.vorlage']);
   const r = { oben: RAND.oben, links: RAND.seite, rechts: RAND.seite, unten: RAND.unten, ...(v ? v.rand : a.rand) };
@@ -202,6 +206,8 @@ export const RAND = { oben: 18, seite: 18, unten: 20 };
 /** Name eines Objekts, wie er überall dasteht (Karte, Suche, Verweise, Rückgängig): das Anzeigefeld, sonst der Ersatzname. */
 export function benennen(m: ObjektModell, w: Werte, verweis: (ziel: string, id: string) => string): string {
   const feld = (n: string) => m.felder.find((f) => f.name === n)!;
+  // Einstellungen, die es einmal gibt und deren Anzeigefeld kein Text ist (z. B. ein Schalter): sie heißen wie das Objekt
+  if (m.einzeln && feld(m.anzeigeFeld).art !== 'text') return m.titel;
   // ein verborgenes Namensfeld (z. B. die frühere Kurzbeschreibung des Tagesberichts) steht nirgends – dann die Ersatzbenennung
   const haupt = feld(m.anzeigeFeld).verborgen ? '' : feldtext(feld(m.anzeigeFeld), w[m.anzeigeFeld], verweis);
   if (haupt || !m.ersatzName) return haupt;
@@ -263,6 +269,7 @@ export const CSS = (schrift: number) => `
   .lf-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
   .lf-linie { border-top: .3mm solid #111; height: 0 !important; }
   @media print { .lf.alle { position: fixed; } }
+  table.folgeseiten { width: 100%; border-collapse: collapse; } table.folgeseiten > * > tr > td { padding: 0; border: 0; }
   [data-skizze] { position: relative; }
   .briefkopf { display: flex; justify-content: space-between; align-items: center; gap: 12mm; padding-bottom: 3mm; border-bottom: .4mm solid #111; margin-bottom: 7mm; }
   .briefkopf .logo { max-height: 16mm; max-width: 45mm; object-fit: contain; margin-right: -6mm; }
@@ -485,12 +492,19 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
     if (!text && !bearbeiten && e[`${b.id}.leer`] !== 'ja') return '';   // leere Abschnitte fallen weg, wenn nicht anders eingestellt
     return huelle(b.id, `textblock${text ? '' : ' leer'}`, `<h2>${sicher(e[`${b.id}.titel`] || b.titel || feld(b.feld).titel)}</h2><p>${sicher(text) || '–'}</p>`);
   });
-  const html = (vorlage.layout ? layoutFelder(vorlage.layout, vorlage.rand, m, d) : '') + teile.join('');
+  const l = vorlage.layout;
+  if (!l) return teile.join('');
+  // Übertrag auf Folgeseiten (Stufe B, wie bisher „Inhalt auf Folgeseiten beginnt bei“): der Kopf einer Tabelle wiederholt sich auf
+  // jeder Seite – als leerer Streifen bis „folgeOben“ hält er auf den Folgeseiten den Platz der Felder „auf allen Seiten“ frei; die erste
+  // Seite bekommt den Rest bis „inhaltOben“ dazu. Die Seite selbst beginnt mit Layout an der Papierkante (vorlageVon).
+  const streifen = l.folgeOben, erste = Math.max(0, l.inhaltOben - streifen);
+  const fluss = `<table class="folgeseiten"><thead><tr><td><div style="height:${streifen}mm"></div></td></tr></thead><tbody><tr><td>${teile.join('')}</td></tr></tbody></table>`;
+  const html = layoutFelder(l, vorlage.rand, m, d) + (erste ? `<div class="layout-abstand" style="height:${erste}mm"></div>` : '') + fluss;
   return html;
 }
 
-/** Die Felder eines Layouts auf der Seite (mm ab dem Papierrand, die Seite beginnt am Rand des Satzspiegels) und der Abstand,
- *  ab dem der Inhalt fließt. Felder „auf allen Seiten“ stehen im PDF auf jeder Seite (position: fixed beim Drucken). */
+/** Die Felder eines Layouts auf der Seite (mm ab dem Papierrand; oben beginnt die Seite mit Layout an der Papierkante).
+ *  Felder „auf allen Seiten“ stehen im PDF auf jeder Seite (position: fixed beim Drucken). */
 function layoutFelder(l: Layout, r: Rand, m: ObjektModell, d: Druckdaten): string {
   const felder = l.felder.map((f) => {
     const stil = `left:${f.x - r.links}mm;top:${f.y - r.oben}mm;width:${f.w}mm;height:${f.h}mm;font-size:${f.groesse ?? 10}pt;${f.fett ? 'font-weight:700;' : ''}${f.ausrichtung && f.ausrichtung !== 'links' ? `text-align:${f.ausrichtung === 'mitte' ? 'center' : 'right'};` : ''}`;
@@ -498,8 +512,15 @@ function layoutFelder(l: Layout, r: Rand, m: ObjektModell, d: Druckdaten): strin
       : f.art === 'linie' ? '' : (f.inhalt ?? '').split('\n').map((z) => sicher(einsetzen(z, m, d))).filter(Boolean).join('<br>');
     return `<div class="lf lf-${f.art}${f.seiten === 'alle' ? ' alle' : ''}" data-layoutfeld="${sicher(f.id)}" style="${stil}">${innen}</div>`;
   }).join('');
-  const abstand = Math.max(0, (l.inhaltOben ?? r.oben) - r.oben);
-  return `<div class="layoutfelder">${felder}</div>${abstand ? `<div class="layout-abstand" style="height:${abstand}mm"></div>` : ''}`;
+  return `<div class="layoutfelder">${felder}</div>`;
+}
+
+/** Wo der Inhalt auf den Folgeseiten beginnt (mm ab oben): wie eingestellt, sonst unter den Feldern „auf allen Seiten“, die über dem
+ *  Inhalt der ersten Seite liegen (3 mm Luft) – nie tiefer als auf der ersten Seite und nie über dem Rand. */
+export function folgeOben(l: Layout, r: Rand): number {
+  const erste = l.inhaltOben ?? r.oben;
+  const unter = l.felder.filter((f) => f.seiten === 'alle' && f.y < erste).reduce((n, f) => Math.max(n, f.y + (f.art === 'linie' ? 0 : f.h) + 3), r.oben);
+  return Math.min(erste, Math.max(r.oben, l.folgeOben ?? unter));
 }
 
 // ------------------------------------------------------------------ Leistungsverzeichnis

@@ -6,6 +6,7 @@ import { ROLLEN, rolleId } from '../kern/rechte';
 import { SYSTEM, type Db } from './db';
 import { befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
 import { ABLAGE_ID, BUERO_ID, MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
+import { POST_EINSTELLUNG_AB_WERK, POST_EINSTELLUNG_ID } from '../module/post/beipackzettel';
 import { VORINSTALLIERT } from '../kern/design';
 
 /** Aus einem Text immer dieselbe Kennung – so entsteht ein Eintrag auch bei mehreren Starts nur einmal. */
@@ -56,6 +57,8 @@ export async function grundausstattung(db: Db, register: Modulregister): Promise
   if (!(await db.query('select 1 from o_ablage where id = $1', [ABLAGE_ID])).rowCount) await system('ablage', ABLAGE_ID, {});
   // Versandstelle: zurückhaltend voreingestellt – Erinnerungen einmal am Tag um 07:00
   if (!(await db.query('select 1 from o_mailserver where id = $1', [MAILSERVER_ID])).rowCount) await system('mailserver', MAILSERVER_ID, { port: 587, sicherheit: 'starttls', buendeln: 'tag', uhrzeit: '07:00' });
+  // Post & Vorgänge: Erinnerungen aus dem Bauzeitenplan wie bisher (an, 7 Tage Vorlauf, 10 Tage Lücke)
+  if (!(await db.query('select 1 from o_post_einstellung where id = $1', [POST_EINSTELLUNG_ID])).rowCount) await system('post_einstellung', POST_EINSTELLUNG_ID, POST_EINSTELLUNG_AB_WERK);
   // Vorinstallierte Designs (die Farbschemen des bisherigen Bauportals): je einmal; was das Büro gelöscht oder geändert hat, bleibt so
   for (const v of VORINSTALLIERT) {
     const id = festeKennung(`design:${v.schluessel}`);

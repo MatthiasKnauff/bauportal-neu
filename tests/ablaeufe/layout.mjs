@@ -1,5 +1,5 @@
 // Layouteditor (29.11.2026): in der Druckvorschau die Art „Layout“ – eigenes Layout anlegen, Textfeld mit Platzhalter, im Blatt
-// ziehen (Raster 1 mm), Größe an der Ecke, Inhalt beginnt tiefer, Reihenfolge der Blöcke; das Layout steht im PDF; aus
+// ziehen (Raster 1 mm), Größe an der Ecke, Inhalt beginnt tiefer, Folgeseiten (Stufe B), Reihenfolge der Blöcke; das Layout steht im PDF; aus
 // Verwaltung → Vorlagen „Layout bearbeiten …“ – läuft nach btdruck.mjs
 import { chromium } from 'playwright';
 const B = 'http://localhost:8000';
@@ -52,6 +52,14 @@ ok(JSON.parse((await S()).drucklayout.find((x) => x.id === lid).werte.felder)[0]
 const oben = d.getByLabel('Inhalt beginnt bei (mm ab oben)');
 await oben.fill('80'); await oben.blur(); await a.waitForTimeout(600);
 ok((await innen()).includes('layout-abstand'), 'Inhalt beginnt tiefer');
+// Übertrag auf Folgeseiten (Stufe B): ein Feld „auf allen Seiten“ – der Inhalt der Folgeseiten beginnt darunter
+await d.getByRole('radio', { name: 'auf allen' }).click(); await a.waitForTimeout(600);
+const fa = JSON.parse((await S()).drucklayout.find((x) => x.id === lid).werte.felder)[0];
+const folge = d.getByLabel('Auf den Folgeseiten beginnt er bei (mm ab oben)');
+ok(fa.seiten === 'alle' && Number(await folge.inputValue()) === Math.min(80, fa.y + fa.h + 3), `Folgeseiten ab Werk unter dem Feld: ${await folge.inputValue()} mm`);
+ok((await innen()).includes('class="folgeseiten"'), 'Streifen für die Folgeseiten im Blatt');
+await folge.fill('60'); await folge.blur(); await a.waitForTimeout(600);
+ok((await S()).drucklayout.find((x) => x.id === lid).werte.folge_oben === 60, 'Folgeseiten von Hand: 60 mm');
 // Reihenfolge: zweiter Block nach oben
 const reihe = d.locator('.layouteditor .spalte-zeile span');
 const erste = await reihe.nth(0).textContent(), zweite = await reihe.nth(1).textContent();

@@ -1893,6 +1893,26 @@ test('Druckwerk: mehrere Einträge in einem PDF – je eigene Seiten und Fußzei
   assert.ok(html.includes('.seite + .seite { break-before: page; }'));
 });
 
+test('Layout: Übertrag auf Folgeseiten – der Inhalt beginnt dort unter den Feldern „auf allen Seiten“', async () => {
+  const { folgeOben, druckInhalt, layoutAus, vorlageVon } = await import('../src/kern/druck');
+  const r = { oben: 15, unten: 18, links: 20, rechts: 15 };
+  const l = layoutAus('l1', { name: 'Brief', grundlage: '', inhalt_oben: 95, felder: JSON.stringify([
+    { id: 'a', art: 'logo', x: 150, y: 10, w: 40, h: 18, seiten: 'alle' }, { id: 'b', art: 'text', x: 20, y: 50, w: 80, h: 30, inhalt: 'Anschrift' }]) });
+  assert.equal(folgeOben(l, r as never), 31, 'unter dem Logo auf allen Seiten (10 + 18 + 3)');
+  assert.equal(folgeOben({ ...l, folgeOben: 40 }, r as never), 40, 'eingestellt');
+  assert.equal(folgeOben({ ...l, folgeOben: 120 }, r as never), 95, 'nie tiefer als auf der ersten Seite');
+  assert.equal(folgeOben({ ...l, felder: l.felder.filter((f) => f.id === 'b') }, r as never), 15, 'ohne Felder auf allen Seiten: am Rand');
+  const bt = register.module.find((m) => m.id === 'bautagebuch')!, a = bt.ausdrucke!.find((x) => x.id === 'bautagebuch.tagesbericht')!;
+  const d = { werte: { nummer: 1, datum: '2026-11-01' }, buero: { name: 'GK3' }, projekt: 'Haus', verweis: () => '', kinder: () => [], bild: () => '', modell: (o: string) => register.modell(o)!, layout: l };
+  const html = druckInhalt(a, register.modell('tagesbericht')!, d, { 'seite.vorlage': 'layout:l1' });
+  const v = vorlageVon(a, { 'seite.vorlage': 'layout:l1' }, l), ro = v.satzspiegel!.oben;
+  assert.ok(v.rand.oben === 0 && v.layout!.inhaltOben === 95 && v.layout!.folgeOben === Math.max(31, ro), 'mit Layout beginnt die Seite an der Papierkante');
+  assert.ok(html.includes(`<table class="folgeseiten"><thead><tr><td><div style="height:${Math.max(31, ro)}mm"></div>`), 'Streifen auf jeder Seite bis unter das Feld');
+  assert.ok(html.includes(`class="layout-abstand" style="height:${95 - Math.max(31, ro)}mm"`), 'erste Seite: zusammen wie eingestellt');
+  const ohne = druckInhalt(a, register.modell('tagesbericht')!, { ...d, layout: { ...l, felder: [] } }, { 'seite.vorlage': 'layout:l1' });
+  assert.ok(ohne.includes(`<div style="height:${ro}mm"></div>`) && ohne.includes(`height:${95 - ro}mm`), 'ohne Felder auf allen Seiten: Folgeseiten am Rand der Grundlage');
+});
+
 test('Druckwerk: Teile weglassen (wie bisher „mit Fotos“) – nur für diesen Ausdruck, auch als Mail-Anhang', async () => {
   const { ohneTeile } = await import('../src/kern/druck');
   const { anhaengeVon, anhangText } = await import('../src/module/verwaltung/versand');

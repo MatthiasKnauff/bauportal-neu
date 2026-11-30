@@ -27,6 +27,21 @@ export const RUEGEN = ['ruege4', 'ruege13', 'terminruege'];
 export const KUENDIGUNG = { ja: ' Wir erklären bereits jetzt, dass wir Ihnen nach fruchtlosem Ablauf dieser Frist den Auftrag für die betroffenen Leistungen gemäß § 4 Abs. 7 Satz 3 i. V. m. § 8 Abs. 3 VOB/B entziehen und die Mängel auf Ihre Kosten durch ein anderes Unternehmen beseitigen lassen werden. Ansprüche auf Ersatz eines entstehenden Schadens (§ 4 Abs. 7 Satz 2 VOB/B) und weitere Rechte bleiben vorbehalten.',
   nein: ' Nach fruchtlosem Ablauf der Frist behalten wir uns die Rechte aus § 4 Abs. 7 VOB/B vor. Ansprüche auf Ersatz eines entstehenden Schadens (§ 4 Abs. 7 Satz 2 VOB/B) und weitere Rechte bleiben vorbehalten.' };
 
+/** Einstellungen von Post & Vorgänge (wie bisher ⚙ → Erinnerungen) – gelten für das ganze Büro. Die Uhrzeit und wie gebündelt wird,
+ *  steht an der zentralen Versandstelle (Verwaltung → Mail & Versand). */
+export const POST_EINSTELLUNG_ID = '00000000-0000-4000-8000-0000000e1e57';
+export const postEinstellung: ObjektModell = {
+  name: 'post_einstellung', titel: 'Einstellungen Post & Vorgänge', titelMehrzahl: 'Einstellungen Post & Vorgänge', anzeigeFeld: 'plan_erinnern', einzeln: POST_EINSTELLUNG_ID,
+  rechte: { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'bauleitung'], loeschen: [] },
+  felder: [
+    { name: 'plan_erinnern', titel: 'Erinnerungen aus den Bauzeitenplänen verschicken', art: 'ja_nein', gruppe: 'Erinnerungen aus dem Bauzeitenplan' },
+    { name: 'vorlauf', titel: 'Vorlauf: so viele Tage vor dem ersten Einsatz einer Firma erinnern', art: 'zahl', kartenBreite: 3, gruppe: 'Erinnerungen aus dem Bauzeitenplan' },
+    { name: 'luecke', titel: '„Wieder“ ab so vielen Tagen Pause – kürzere Pausen zählen als ein Einsatz', art: 'zahl', kartenBreite: 3, gruppe: 'Erinnerungen aus dem Bauzeitenplan' },
+  ],
+};
+/** Ab Werk wie bisher: an, 7 Tage Vorlauf, 10 Tage Lücke. */
+export const POST_EINSTELLUNG_AB_WERK = { plan_erinnern: true, vorlauf: 7, luecke: 10 };
+
 const rechte = { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung'] };
 
 // Name „postvorgang“: „vorgang“ ist der Vorgang im Bauzeitenplan
@@ -61,7 +76,7 @@ export const post: Beipackzettel = {
   beschreibung: 'Vorgänge auf der Baustelle festhalten (Telefonat, Gespräch, Anordnung, Behinderung, Bedenken, Begehung …), als PDF an die Firma und im Verlauf je Projekt und Kontakt.',
   braucht: ['projekte', 'adressen', 'dateien'],
   handy: 'voll',
-  objekte: [postvorgang, abnahme, abnahme_mangel],
+  objekte: [postvorgang, abnahme, abnahme_mangel, postEinstellung],
   ansichten: [
     { id: 'vorgaenge', titel: 'Vorgänge', abschnitt: 'Post & Vorgänge', zeichen: 'vorgang', objekt: 'postvorgang', brauchtProjekt: true, baum: ['art'],
       hilfe: 'Was auf der Baustelle mit wem besprochen, angeordnet oder festgestellt wurde – Telefonnotiz, Gesprächs- und Aktennotiz, Anordnung, Behinderung (§ 6 VOB/B), Bedenken (§ 4 Abs. 3 VOB/B), Begehung.\n\nFotos und Scans hängen über „Dokumente“ an der Karte. Drucken macht das Schreiben an die Firma (mit dem passenden Satz der VOB/B); „Per Mail senden …“ schickt es über den Postausgang.' },
@@ -69,6 +84,8 @@ export const post: Beipackzettel = {
       hilfe: 'Abnahme vor Ort wie bisher: Angaben, Mängel mit Fotos, Erklärung, drei Unterschriften am Gerät, Abschließen – das PDF kommt in den Projektordner, das Abnahmedatum in die Ausschreibung. Sobald Auftraggeber:in oder Auftragnehmer:in unterschrieben hat, ist der Inhalt fest; Ergänzungen danach als Nachtrag.' },
     { id: 'verlauf', titel: 'Verlauf', abschnitt: 'Post & Vorgänge', zeichen: 'verlauf', objekt: 'postvorgang', brauchtProjekt: true,
       hilfe: 'Was mit wem hin und her ging: Vorgänge, Rügen und gesendete Nachrichten des Projekts in einer Liste – nach Art, Suche und „nur meine“, als CSV zum Weitergeben.' },
+    { id: 'einstellungen', titel: 'Einstellungen', abschnitt: 'Einstellungen', zeichen: 'einstellungen', einstellungen: 'post_einstellung',
+      hilfe: 'Erinnerungen aus dem Bauzeitenplan (wie bisher): Kommt eine Firma zum ersten Mal auf die Baustelle, bekommt die Bauleitung des Projekts einige Tage vorher eine Erinnerung; Gewerke ohne Firma stehen zusammen in einer Erinnerung „Firma noch offen“. Verschickt wird gebündelt über die zentrale Versandstelle – Uhrzeit und Bündeln stehen unter Verwaltung → Mail & Versand.' },
   ],
   ausdrucke: [abnahmeAusdruck, {
     id: 'post.vorgang', titel: 'Vorgang', objekt: 'postvorgang', dateiname: '{art} {datum} {firma}', rolle: 'protokolle', vermerk: 'pdf',

@@ -70,7 +70,7 @@ import { PlanAblauf } from './planablauf';
 import { katalogAusProjekten } from './katalogausprojekten';
 import { tabelleEinlesen } from './baukasten/tabelleeinlesen';
 import { GewerkeFirmen } from './gewerke';
-import { springeZu } from './sprung';
+import { appOeffnen, springeZu } from './sprung';
 import { ArbeitszeitFenster, ProjektinfoFenster } from './arbeitszeit';
 import { BerichtDetails, BerichtLinks, Berichtsseite, berichtDetailsDa } from './bautagebuch';
 import { neuerBericht } from '../module/bautagebuch/beipackzettel';
@@ -429,11 +429,15 @@ function KennwortSetzen(p: { benutzer: Zeile }) {
 }
 
 // ---------- Verwaltung: Bürodaten (gibt es genau einmal) ----------
-function Buero() {
-  const m = () => modell('buero');
-  const z = () => sicht.buero?.[m().einzeln!];
-  return <Rahmen schluessel="verwaltung.buero" inhalt={<section class="blatt frei"><Show when={z()} fallback={<p class="still-text">Bürodaten werden geladen …</p>}>{(zeile) => <Detailkarte modell={m()} zeile={zeile()} zusatz={() => <BueroLogo />} />}</Show></section>} />;
+/** Eine Einstellungsseite: das Objekt, das es einmal gibt (Stellschraube „einzeln“), in seiner Detailkarte. */
+function Einstellungsseite(p: { objekt: string; schluessel: string; zusatz?: () => JSX.Element }) {
+  const m = () => modell(p.objekt);
+  const z = () => sicht[p.objekt]?.[m().einzeln!];
+  return <Rahmen schluessel={p.schluessel} inhalt={<section class="blatt frei"><Show when={z()} fallback={<p class="still-text">Wird geladen …</p>}>{(zeile) => <Detailkarte modell={m()} zeile={zeile()} zusatz={p.zusatz} />}</Show></section>} />;
 }
+const Buero = () => <Einstellungsseite objekt="buero" schluessel="verwaltung.buero" zusatz={() => <BueroLogo />} />;
+const PostEinstellungen = () => <Einstellungsseite objekt="post_einstellung" schluessel="post.einstellungen" zusatz={() =>
+  <p class="still-text klein-text">An die Bauleitung des Projekts (Projektmitglieder mit der Rolle Bauleitung) – ohne Bauleitung keine Erinnerung. Nur aus der gültigen Version des Bauzeitenplans. Wann am Tag und wie gebündelt verschickt wird, steht an der zentralen Versandstelle: <button type="button" class="verweis" onClick={() => appOeffnen('verwaltung', 'mail')}>Verwaltung → Mail & Versand</button>.</p>} />;
 
 // Für mich: eigenes Konto (Kennwort) und Darstellung (Design) – für jede:n, wie im bisherigen Bauportal
 function MeinKonto() {
@@ -459,7 +463,7 @@ function Darstellung() {
   return <Rahmen schluessel="verwaltung.darstellung" inhalt={<Darstellungsseite />} />;
 }
 
-const EIGENE: Record<string, () => JSX.Element> = { 'verwaltung.konto': MeinKonto, 'verwaltung.darstellung': Darstellung, 'verwaltung.rechte': () => <Rahmen schluessel="verwaltung.rechte" inhalt={<Rechte />} />, 'verwaltung.buero': Buero, 'verwaltung.ablage': AblageVerbindung, 'verwaltung.mail': MailVersand, 'verwaltung.updates': Updates, 'verwaltung.aufbau': AufbauAnsicht, 'verwaltung.uebernahme': Altdaten, 'dateien.dateien': DateienAnsicht, 'dateien.alle': AlleDateien, 'dateien.eingang': EingangAnsicht };
+const EIGENE: Record<string, () => JSX.Element> = { 'verwaltung.konto': MeinKonto, 'verwaltung.darstellung': Darstellung, 'verwaltung.rechte': () => <Rahmen schluessel="verwaltung.rechte" inhalt={<Rechte />} />, 'verwaltung.buero': Buero, 'post.einstellungen': PostEinstellungen, 'verwaltung.ablage': AblageVerbindung, 'verwaltung.mail': MailVersand, 'verwaltung.updates': Updates, 'verwaltung.aufbau': AufbauAnsicht, 'verwaltung.uebernahme': Altdaten, 'dateien.dateien': DateienAnsicht, 'dateien.alle': AlleDateien, 'dateien.eingang': EingangAnsicht };
 // Was die Module an den Bausteinen einstellen – nur über die vorgesehenen Stellschrauben (baukasten/anpassung.ts).
 // Mehrere wählen: ein Feld für alle setzen und die Auswahl als Excel – dazu kommt vom Baustein der Papierkorb
 const ANPASSUNG: Record<string, Anpassung> = {

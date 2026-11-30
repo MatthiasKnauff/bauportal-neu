@@ -31,13 +31,13 @@ export function Layouteditor(p: { a: Ausdruck; m: ObjektModell; e: () => Einstel
   // Neues Layout: auf der Vorlage, die gerade gilt – und gleich gewählt
   const anlegen = () => {
     const id = neueKennung(), anzahl = lebende('drucklayout').filter((l) => l.werte.ausdruck === p.a.id).length;
-    ausfuehren({ objekt: 'drucklayout', art: 'anlegen', objektId: id, werte: { name: `Eigenes Layout${anzahl ? ` ${anzahl + 1}` : ''}`, ausdruck: p.a.id, grundlage: gewaehlt(), felder: '[]', inhalt_oben: null, reihenfolge: '' } }, 'Layout anlegen');
+    ausfuehren({ objekt: 'drucklayout', art: 'anlegen', objektId: id, werte: { name: `Eigenes Layout${anzahl ? ` ${anzahl + 1}` : ''}`, ausdruck: p.a.id, grundlage: gewaehlt(), felder: '[]', inhalt_oben: null, folge_oben: null, reihenfolge: '' } }, 'Layout anlegen');
     p.setzen('seite.vorlage', LAYOUT + id);
   };
   const loeschen = () => { const z = eintrag(); if (!z) return; if (p.gilt === LAYOUT + z.id) p.setzen('seite.vorlage', layout()?.grundlage ?? ''); ausfuehren({ objekt: 'drucklayout', art: 'loeschen', objektId: z.id }, 'Layout löschen'); setLayoutWahl(null); };
   const neuesFeld = (art: Layoutfeld['art']) => {
     const l = layout(); if (!l) return;
-    const r = vorlageVon(p.a, p.e(), l).rand, id = neueKennung();
+    const v = vorlageVon(p.a, p.e(), l), r = v.satzspiegel ?? v.rand, id = neueKennung();
     const f: Layoutfeld = art === 'logo' ? { id, art, x: r.links, y: r.oben, w: 40, h: 15 } : art === 'linie' ? { id, art, x: r.links, y: r.oben + 20, w: 100, h: 0 }
       : { id, art, inhalt: 'Text', x: r.links, y: r.oben, w: 80, h: 8, groesse: 10 };
     felderSetzen([...l.felder, f], 'Feld im Layout anlegen');
@@ -131,8 +131,12 @@ export function Layouteditor(p: { a: Ausdruck; m: ObjektModell; e: () => Einstel
           <button class="knopf rot" onClick={() => { const rest = l().felder.filter((x) => x.id !== f.id); setLayoutWahl(null); felderSetzen(rest, 'Feld im Layout löschen'); }}>Feld löschen</button>
         </div>}</Show>
         <h3>Inhalt</h3>
-        <FeldEingabe feld={zahl('inhalt_oben', 'Inhalt beginnt bei (mm ab oben)')} wert={l().inhaltOben ?? vorlageVon(p.a, p.e(), l()).rand.oben}
+        <FeldEingabe feld={zahl('inhalt_oben', 'Inhalt beginnt bei (mm ab oben)')} wert={vorlageVon(p.a, p.e(), l()).layout?.inhaltOben ?? l().inhaltOben ?? null}
           onWert={(w) => aendern({ inhalt_oben: Number(w) > 0 ? Number(w) : null }, 'Layout ändern')} />
+        {/* Stufe B: Übertrag auf Folgeseiten – ab Werk unter den Feldern „auf allen Seiten“ */}
+        <FeldEingabe feld={zahl('folge_oben', 'Auf den Folgeseiten beginnt er bei (mm ab oben)')} wert={vorlageVon(p.a, p.e(), l()).layout?.folgeOben ?? null}
+          onWert={(w) => aendern({ folge_oben: Number(w) > 0 ? Number(w) : null }, 'Layout ändern')} />
+        <p class="still-text klein-text">Felder „auf allen Seiten“ stehen auf jeder Seite an derselben Stelle; der Inhalt der Folgeseiten beginnt darunter – ab Werk 3 mm unter dem tiefsten von ihnen, höchstens so tief wie auf der ersten Seite.</p>
         <For each={bloecke()}>{(b, i) => (
           <div class="spalte-zeile"><span>{p.blockTitel(b.id)}</span>
             <button class="knopf klein still" disabled={i() === 0} aria-label={`${p.blockTitel(b.id)} nach oben`} onClick={() => schieben(b.id, -1)}>↑</button>

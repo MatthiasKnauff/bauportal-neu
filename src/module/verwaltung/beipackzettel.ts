@@ -253,6 +253,7 @@ export const drucklayout: ObjektModell = {
     { name: 'ausdruck', titel: 'Ausdruck', art: 'text', pflicht: true, inListe: true, breite: 240, gruppe: 'Layout' },
     { name: 'grundlage', titel: 'Auf Grundlage der Vorlage', art: 'text', spalte: true, gruppe: 'Layout' },
     { name: 'inhalt_oben', titel: 'Inhalt beginnt auf Seite 1 bei (mm von oben)', art: 'zahl', gruppe: 'Layout' },
+    { name: 'folge_oben', titel: 'Inhalt beginnt auf den Folgeseiten bei (mm von oben)', art: 'zahl', gruppe: 'Layout' },
     { name: 'felder', titel: 'Felder', art: 'langtext', verborgen: true },
     { name: 'reihenfolge', titel: 'Reihenfolge der Blöcke', art: 'text', verborgen: true },
   ],

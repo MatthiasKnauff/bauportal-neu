@@ -215,3 +215,19 @@ test('Änderungssätze ohne KI: länger, auf, später, % fertig, nach – Leistu
   assert.equal(s('Hallo Welt'), null);
   assert.ok(istAenderungssatz('Fliesen 1 Woche später') && !istAenderungssatz('Wann ist der Estrich fertig?'));
 });
+
+test('Erinnerungen aus dem Bauzeitenplan: erster Einsatz je Firma mit Vorlauf, Pausen bis zur Lücke, Gewerke ohne Firma gesammelt', async () => {
+  const { planAus } = await import('../src/module/bauzeitenplan/plan');
+  const { planErinnerungen, einsaetze } = await import('../src/module/bauzeitenplan/planerinnerung');
+  assert.deepEqual(einsaetze([[10, 14], [20, 22], [40, 41]], 10), [[10, 22], [40, 41]], 'Pause von 5 Tagen gehört dazu, von 17 Tagen nicht');
+  const v = (id: string, reihe: number, w: Record<string, unknown>) => ({ id, werte: { reihe, ebene: 0, name: id, dauer: 5, ...w } as never });
+  // Montag 07.12.2026: Rohbau (Firma k1) 5 Tage, danach Elektro ohne Firma 3 Tage, Maler (Text) erst im Januar
+  const plan = planAus({ vorgaenge: [v('Rohbau', 1, { firma: 'k1', gewerk: 'Rohbau' }), v('Elektro', 2, { gewerk: 'Elektro', dauer: 3 }), v('Maler', 3, { unternehmer: 'Maler Kunz', gewerk: 'Maler', anfang_nicht_vor: '2027-01-11' })],
+    links: [{ id: 'l1', werte: { von: 'Rohbau', nach: 'Elektro', art: 'ea', abstand: 0 } }], zeitplan: { anfang: '2026-12-07', arbeitswoche: 5, bundesland: 'NW' }, frei: [], land: '', heute: '2026-11-30' });
+  const W = new Map([['Rohbau', { firma: 'k1', gewerk: 'Rohbau' }], ['Elektro', { gewerk: 'Elektro' }], ['Maler', { unternehmer: 'Maler Kunz', gewerk: 'Maler' }]]);
+  const e = planErinnerungen(plan, (id) => W.get(id) as never, () => 'Muster Rohbau GmbH', { vorlauf: 7, luecke: 10, heute: '2026-11-30', projekt: 'M-001 · Haus' });
+  assert.deepEqual(e.map((x) => [x.schluessel, x.start, x.faellig]), [['k:k1', '2026-12-07', '2026-11-30'], ['t:maler kunz', '2027-01-11', '2027-01-04'], ['offen', '2026-12-14', '2026-12-07']]);
+  assert.equal(e[0]!.betreff, 'Muster Rohbau GmbH kommt zum ersten Mal auf die Baustelle – Mo 07.12.26');
+  assert.match(e[2]!.text, /Elektro ab Mo 14\.12\.26/);
+  assert.equal(planErinnerungen(plan, (id) => W.get(id) as never, () => '', { vorlauf: 7, luecke: 10, heute: '2026-12-08', projekt: '' }).some((x) => x.schluessel === 'k:k1'), false, 'begonnen: keine Erinnerung mehr');
+});
