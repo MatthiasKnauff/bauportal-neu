@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-30-partner-handy', zeit: '2026-11-30T12:00', stand: 'NEU', app: 'bauzeitenplan', ansicht: 'plan', titel: 'Partnerportal: Bauzeitenplan am Handy',
+  { id: '2026-11-30-wahlknoepfe-gefuellt', zeit: '2026-11-30T12:30', stand: 'NEU', titel: 'Auswahlknöpfe: die Wahl ist ganz gefüllt',
+    text: 'Bei Auswahlknöpfen (z. B. Hell · Dunkel, Schriftart, Alle · Mängel · Termine) ist der gewählte Knopf jetzt ganz in der Akzentfarbe gefüllt statt nur umrandet – überall im Bauportal gleich. Ein geerbter Wert bleibt blass angedeutet.' },
+  { id: '2026-11-30-partner-handy', zeit: '2026-11-30T12:00', stand: '4364f59', app: 'bauzeitenplan', ansicht: 'plan', titel: 'Partnerportal: Bauzeitenplan am Handy',
     text: 'Öffnet jemand einen freigegebenen Bauzeitenplan am Handy, sieht sie oder er statt des großen Plans eine Liste wie im Bauportal am Handy: Zeitraum, wie lange noch, was gerade läuft, was in den nächsten 14 Tagen beginnt, danach und erledigt – mit Fortschritt nur, wenn er freigegeben ist. Das PDF gibt es weiter oben.' },
   { id: '2026-11-30-zutun-einstellungen', zeit: '2026-11-30T11:30', stand: '8647a63', app: 'post', ansicht: 'einstellungen', titel: 'Einstellungen für „Alles offen“',
     text: 'Unter Post & Vorgänge → Einstellungen lässt sich wählen, ob Termine (Firma laut Bauzeitenplan erwartet, nicht da) und Verzug in „Alles offen“ und „Zu tun“ erscheinen und ab wie vielen Arbeitstagen Rückstand Verzug gezeigt wird (ab Werk: beides an, ab 5 Arbeitstagen).' },
