@@ -11,7 +11,9 @@ export function Dialog(p: { titel: string; children: JSX.Element; knoepfe: JSX.E
   /** Stellschraube: feste Breite in px (höchstens der Bildschirm), z. B. „Arbeitszeit & Feiertage“ wie bisher 860 */
   breite?: number;
   /** Stellschraube: über der Vollbild-Ansicht „Ansehen“ (z. B. eine Rückfrage, die von dort kommt) */
-  ueberAnsehen?: boolean }) {
+  ueberAnsehen?: boolean;
+  /** Stellschraube: füllt das ganze Browserfenster (z. B. die Druckvorschau in einem eigenen Fenster) */
+  vollbild?: boolean }) {
   let kasten!: HTMLDivElement;
   const [frage, setFrage] = createSignal<(() => void) | null>(null);
   const [versatz, setVersatz] = createSignal({ x: 0, y: 0 });
@@ -53,8 +55,8 @@ export function Dialog(p: { titel: string; children: JSX.Element; knoepfe: JSX.E
   onCleanup(() => document.removeEventListener('keydown', taste, true));
   return (
     <Portal>
-      <div class="fenster-hinter" classList={{ 'ueber-ansehen': p.ueberAnsehen }}>
-        <div class="fenster" classList={{ breit: p.breit, gross: p.gross }} role="dialog" aria-modal="true" aria-label={p.titel} tabindex="-1" ref={kasten}
+      <div class="fenster-hinter" classList={{ 'ueber-ansehen': p.ueberAnsehen, vollbild: p.vollbild }}>
+        <div class="fenster" classList={{ breit: p.breit, gross: p.gross, vollbild: p.vollbild }} role="dialog" aria-modal="true" aria-label={p.titel} tabindex="-1" ref={kasten}
           style={{ translate: `${versatz().x}px ${versatz().y}px`, ...(p.breite ? { 'max-width': `min(calc(${p.breite} * var(--px)), 100%)` } : {}) }}>
           <h2 class="fenster-titel" onPointerDown={ziehen} title="Zum Verschieben ziehen">{p.titel}</h2>
           <div class="fenster-inhalt">{p.children}</div>

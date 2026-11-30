@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-30-layout-felder', zeit: '2026-11-30T15:30', stand: 'NEU', titel: 'Layouteditor wie besprochen: jede Angabe ein Feld',
+  { id: '2026-11-30-druck-fenster', zeit: '2026-11-30T16:00', stand: 'NEU', titel: 'Druckvorschau in neuem Fenster',
+    text: 'In jeder Druckvorschau öffnet „⧉ In neuem Fenster“ dieselbe Vorschau in einem eigenen Browserfenster – in derselben Art (z. B. Layout), bildschirmfüllend, gut für den zweiten Bildschirm. „Schließen“ schließt das Fenster.' },
+  { id: '2026-11-30-layout-felder', zeit: '2026-11-30T15:30', stand: 'a2d798d', titel: 'Layouteditor wie besprochen: jede Angabe ein Feld',
     text: 'In der Druckvorschau unter „Layout“ legt „Neu“ ein Layout an, in dem jede Angabe des Kopfs ein eigenes Feld ist – Logo, Büro, Absender, Empfänger (mit Straße, PLZ, Ort der Firma), Datum, Betreff und die übrigen Angaben (z. B. Frist) –, frei auf dem Blatt zu ziehen. Darunter der Inhalt als grüner Bereich: seine Teile am ⠿ direkt im Blatt in die gewünschte Reihenfolge ziehen. Oben: Layout ▾, Neu, Rückgängig, Fertig; „Als Standard wählen“ macht es zum Layout, mit dem gedruckt wird.' },
   { id: '2026-11-30-wiki', zeit: '2026-11-30T15:00', stand: '5683d0e', app: 'wiki', ansicht: 'eintraege', titel: 'Neue App: Wiki',
     text: 'Was das Büro gelernt hat, nach Kapiteln. Aus jeder App über „?“ → „Erkenntnis fürs Wiki“ kurz festhalten – Projekt und App gehen mit, der Titel kommt aus dem ersten Satz. Ein Eintrag ist „zu prüfen“, bis ihn jemand mit Prüfrecht (ab Werk die Büroleitung) in seiner Karte fachlich prüft; ändert sich danach Titel oder Text, ist er wieder zu prüfen. Drucken gibt das Wiki als PDF.' },

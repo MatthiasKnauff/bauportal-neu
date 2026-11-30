@@ -20,7 +20,23 @@ import { Skizzenwerkzeug, WERKZEUG_AB_WERK, auswahl, gemeinsam, nachStrich, Skiz
 /** Das Büro-Logo in der Vorschau – die Adresse ändert sich mit seinem Stand (dann lädt der Browser es neu). */
 export const logoAdresse = (): string => { const v = String(sicht.buero?.[BUERO_ID]?.werte.logo ?? ''); return v ? `/api/logo?v=${encodeURIComponent(v)}` : ''; };
 export interface Umfang { titel: string; ids: string[]; filter: string }
-const [offen, setOffen] = createSignal<{ ausdruck: string; objekt: string; umfaenge?: Umfang[]; mehrere?: string[]; unterschreiben?: string[]; layout?: string } | null>(null);
+type Druckauftrag = { ausdruck: string; objekt: string; umfaenge?: Umfang[]; mehrere?: string[]; unterschreiben?: string[]; layout?: string; modus?: 'ansehen' | 'skizzieren' | 'layout'; vollbild?: boolean };
+const [offen, setOffen] = createSignal<Druckauftrag | null>(null);
+/** Die Druckvorschau in einem eigenen Browserfenster (wie die Karte „in eigenem Fenster“): der Auftrag geht über den Speicher des
+ *  Browsers ans neue Fenster (?druck=<Schlüssel>), das ihn einmal liest; hier schließt sich die Vorschau. */
+export function druckInNeuemFenster(o: Druckauftrag): void {
+  const k = Math.random().toString(36).slice(2, 10);
+  try { localStorage.setItem(`druckfenster:${k}`, JSON.stringify({ ...o, vollbild: true })); } catch { return; }
+  window.open(`${location.pathname}?druck=${k}`, `bp-druck-${k}`, 'popup,width=1400,height=950');
+  setOffen(null);
+}
+/** Im eigenen Fenster: den übergebenen Auftrag öffnen (einmal) – false, wenn es ihn nicht (mehr) gibt. */
+export function druckAusFenster(k: string): boolean {
+  let o: Druckauftrag | null = null;
+  try { o = JSON.parse(localStorage.getItem(`druckfenster:${k}`) ?? 'null') as Druckauftrag | null; localStorage.removeItem(`druckfenster:${k}`); } catch { o = null; }
+  if (o) setOffen(o);
+  return !!o;
+}
 /** Einen Eintrag drucken – oder mehrere (mehrere: alle Kennungen) nacheinander in einem PDF; die Vorschau zeigt den ersten. */
 export const druckOeffnen = (ausdruck: string, objekt: string, mehrere?: string[]) => setOffen({ ausdruck, objekt, mehrere: mehrere && mehrere.length > 1 ? mehrere : undefined });
 /** Digital unterschreiben (wie bisher): die Vorschau öffnet im Skizzieren und fragt der Reihe nach die Unterschriften ab – '' heißt ich,
@@ -125,7 +141,7 @@ export function perMailSenden(ausdruckId: string, objekt: string, ohne: string[]
     quelle: () => `${a.objekt}|${objekt}` });   // die Mail gehört zum Ausgedruckten (z. B. die Rüge ist damit verschickt, Verlauf)
 }
 
-function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang[]; mehrere?: string[]; unterschreiben?: string[]; layout?: string }) {
+function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang[]; mehrere?: string[]; unterschreiben?: string[]; layout?: string; modus?: 'ansehen' | 'skizzieren' | 'layout'; vollbild?: boolean }) {
   const a = p.ausdruck;
   const [umfangNr, setUmfangNr] = createSignal(0);
   const umfang = () => p.umfaenge?.[umfangNr()];
@@ -135,7 +151,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   const einzeln = !a.verzeichnis && !p.mehrere;
   // Ansehen (wer darf, stellt dabei Überschriften, Kopf und Fuß ein), Skizzieren und (für die Büroleitung) Layout. Werte werden im
   // Ausdruck nicht geändert (29.11.2026 entfernt) – dafür ist der Eintrag selbst da.
-  const [modus, setModus] = createSignal<'ansehen' | 'skizzieren' | 'layout'>(p.layout && einzeln && einstellen() ? 'layout' : p.unterschreiben?.length && einzeln ? 'skizzieren' : 'ansehen');
+  const [modus, setModus] = createSignal<'ansehen' | 'skizzieren' | 'layout'>(p.modus ?? (p.layout && einzeln && einstellen() ? 'layout' : p.unterschreiben?.length && einzeln ? 'skizzieren' : 'ansehen'));
   const [werkzeug, setWerkzeug] = createSignal(WERKZEUG_AB_WERK);
   const ziel = druckZiel(a.id, p.objekt);
   const skizze = createMemo(() => (einzeln ? angeheftet(striche(ziel)) : []));
@@ -152,6 +168,8 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   // aus Verwaltung → Vorlagen: die Vorschau zeigt das Layout, das bearbeitet wird – gewählt bleibt, was das Büro eingestellt hat
   // im Layouteditor gezeigt/bearbeitet (Layout ▾): ohne Wahl das, was das Büro eingestellt hat
   const [bearbeitet, setBearbeitet] = createSignal<string | null>(p.layout ?? null);
+  // im eigenen Browserfenster schließt „Schließen“ das Fenster
+  const schliessen = () => { setOffen(null); if (p.vollbild) window.close(); };
   const e = createMemo((): Einstellungen => (bearbeitet() && modus() === 'layout' ? { ...buero(), 'seite.vorlage': LAYOUT + bearbeitet() } : buero()));
   // „Was mitdrucken?“ (wie bisher „mit Fotos“): gilt nur für diesen Ausdruck, die Einstellungen des Büros bleiben
   const [ohne, setOhne] = createSignal<string[]>([]);
@@ -239,8 +257,10 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   // Angeklickt ist ein Verzeichnis (Überschrift oder Spalte): dann lassen sich die Spalten frei wählen und ordnen
   const verzeichnisBlock = () => { const b = alleBloecke(a).find((x) => x.id === stelle().split('.')[0]); return b?.art === 'verzeichnis' ? b : undefined; };
   return (
-    <Dialog titel={`${a.titel}${p.mehrere ? ` – ${p.mehrere.length} in einem PDF, Vorschau des ersten` : ' – Druckvorschau'}`} gross onAbbrechen={() => setOffen(null)}
-      knoepfe={<><button class="knopf" onClick={() => setOffen(null)}>Schließen</button><Show when={a.rolle && !p.mehrere}><button class="knopf" disabled={laeuft() || !daten() || test()} title={test() ? 'Der Testserver darf den Dateiserver nur lesen – ablegen geht auf dem Produktivserver' : ''} onClick={ablegen}>Im Projektordner ablegen</button></Show><Show when={projektId() && !p.mehrere && !a.verzeichnis}><button class="knopf" disabled={laeuft() || !daten()} onClick={perMail}>Per Mail senden …</button></Show><button class="knopf" disabled={laeuft() || !daten()} onClick={pdf}>PDF herunterladen</button><button class="knopf haupt" disabled={laeuft() || !daten()} onClick={drucken}>{laeuft() ? 'PDF wird erzeugt …' : 'Drucken'}</button></>}>
+    <Dialog titel={`${a.titel}${p.mehrere ? ` – ${p.mehrere.length} in einem PDF, Vorschau des ersten` : ' – Druckvorschau'}`} gross vollbild={p.vollbild} onAbbrechen={schliessen}
+      knoepfe={<><button class="knopf" onClick={schliessen}>Schließen</button>
+        <Show when={!p.vollbild}><button class="knopf" title="Die Druckvorschau in einem eigenen Browserfenster – z. B. auf dem zweiten Bildschirm" onClick={() =>
+          druckInNeuemFenster({ ausdruck: a.id, objekt: p.objekt, umfaenge: p.umfaenge, mehrere: p.mehrere, layout: bearbeitet() ?? undefined, modus: modus() === 'skizzieren' ? 'ansehen' : modus() })}>⧉ In neuem Fenster</button></Show><Show when={a.rolle && !p.mehrere}><button class="knopf" disabled={laeuft() || !daten() || test()} title={test() ? 'Der Testserver darf den Dateiserver nur lesen – ablegen geht auf dem Produktivserver' : ''} onClick={ablegen}>Im Projektordner ablegen</button></Show><Show when={projektId() && !p.mehrere && !a.verzeichnis}><button class="knopf" disabled={laeuft() || !daten()} onClick={perMail}>Per Mail senden …</button></Show><button class="knopf" disabled={laeuft() || !daten()} onClick={pdf}>PDF herunterladen</button><button class="knopf haupt" disabled={laeuft() || !daten()} onClick={drucken}>{laeuft() ? 'PDF wird erzeugt …' : 'Drucken'}</button></>}>
       <div class="druck">
         <div class="druck-blatt" onClick={klick}><div class="druck-blatt-kasten"><div ref={blatt} class="druck-blatt-wurzel" />
           {/* Skizzieren: eine eigene Ebene über dem Blatt – das Blatt wird beim Zeichnen nie neu aufgebaut; Maße in mm des Blatts */}
@@ -326,5 +346,5 @@ function SpaltenWahl(p: { block: { id: string; spalten: string[] }; m: ObjektMod
 export function Druck() {
   // je geöffnetem Auftrag ein eigenes Fenster (keyed): beim Schließen liest nichts mehr den leeren Auftrag
   const finden = (id: string) => zustand()!.module.flatMap((x) => x.ausdrucke ?? []).find((x) => x.id === id);
-  return <Show when={offen()} keyed>{(o) => <Show when={finden(o.ausdruck)}>{(a) => <Druckfenster ausdruck={a()} objekt={o.objekt} umfaenge={o.umfaenge} mehrere={o.mehrere} unterschreiben={o.unterschreiben} layout={o.layout} />}</Show>}</Show>;
+  return <Show when={offen()} keyed>{(o) => <Show when={finden(o.ausdruck)}>{(a) => <Druckfenster ausdruck={a()} objekt={o.objekt} umfaenge={o.umfaenge} mehrere={o.mehrere} unterschreiben={o.unterschreiben} layout={o.layout} modus={o.modus} vollbild={o.vollbild} />}</Show>}</Show>;
 }

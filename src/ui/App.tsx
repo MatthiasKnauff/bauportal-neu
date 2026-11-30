@@ -42,7 +42,7 @@ import { KontaktAuswahlFenster } from './kontaktauswahl';
 import { FeldSetzen } from './baukasten/feldsetzen';
 import { ProjektLoeschen } from './projektloeschen';
 import { LvLoeschen } from './lvloeschen';
-import { Druck } from './druck';
+import { Druck, druckAusFenster } from './druck';
 import { KiFenster } from './baukasten/ki';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Formular } from './baukasten/formular';
@@ -82,6 +82,7 @@ export function App() {
         <Match when={zustand() && !zustand()!.eingerichtet}><Einrichtung /></Match>
         <Match when={zustand() && (!zustand()!.benutzer || abgelaufen())}><Anmeldung hinweis={abgelaufen() ? 'Deine Anmeldung ist abgelaufen. Deine Änderungen im Gerät bleiben erhalten.' : ''} /></Match>
         <Match when={bereit() && einzelkarte}><Kartenfenster objekt={einzelkarte![0]!} id={einzelkarte![1]!} /></Match>
+        <Match when={bereit() && druckLink}><DruckAllein schluessel={druckLink!} /></Match>
         <Match when={bereit()}><Portal /></Match>
       </Switch>
       <Hinweise />
@@ -199,6 +200,13 @@ function Anmeldung(p: { hinweis: string }) {
 
 // Eine Karte im eigenen Browserfenster (?karte=objekt:kennung) – z. B. für den zweiten Bildschirm.
 const einzelkarte = new URLSearchParams(location.search).get('karte')?.split(':') ?? null;
+const druckLink = new URLSearchParams(location.search).get('druck');   // Druckvorschau im eigenen Browserfenster (druck.tsx)
+
+/** Druckvorschau im eigenen Browserfenster: übernimmt den Auftrag aus dem Speicher (einmal); die Vorschau selbst zeigt <Druck />. */
+function DruckAllein(p: { schluessel: string }) {
+  const da = druckAusFenster(p.schluessel);
+  return <Show when={!da}><div class="mitte"><p class="still-text">Diese Druckvorschau ist nicht mehr da – bitte im Bauportal erneut öffnen.</p></div></Show>;
+}
 
 function Kartenfenster(p: { objekt: string; id: string }) {
   const m = modell(p.objekt);
