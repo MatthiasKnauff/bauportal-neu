@@ -139,6 +139,16 @@ export const bautagebuch: Beipackzettel = {
     { id: 'fotos', titel: 'Fotos', abschnitt: 'Im Projekt', zeichen: 'foto', objekt: 'foto', brauchtProjekt: true, baum: ['bericht'] },
   ],
   ausdrucke: [{
+    // Mängelliste zum Weitergeben (wie bisher in „Alles offen“): die gewählten bzw. gefilterten Einträge als Tabelle – auch in den
+    // Listen des Bautagebuchs (Mängel, Zu erledigen, Weisungen) über „Drucken“
+    id: 'bautagebuch.maengelliste', titel: 'Mängelliste', objekt: 'bericht_eintrag', verzeichnis: true, format: 'quer',
+    dateiname: 'Mängelliste {filter} {datum}', fuss: '{buero} · Mängelliste vom {datum}', rolle: 'bautagebuch',
+    bloecke: [
+      { id: 'kopf', art: 'briefkopf' },
+      { id: 'titel', art: 'titel', text: 'Mängelliste', unter: '{filter} · {anzahl}' },
+      { id: 'liste', art: 'verzeichnis', titel: 'Mängel', spalten: ['projekt', 'text', 'firma', 'frist', 'bericht', 'erledigt'] },
+    ],
+  }, {
     id: 'bautagebuch.tagesbericht', titel: 'Tagesbericht', objekt: 'tagesbericht',
     dateiname: 'Tagesbericht {nummer} {datum} {projekt}', rolle: 'bautagebuch', vermerk: 'pdf',
     teile: [{ titel: 'Fotos', bloecke: ['a_fotos', 'c_fotos', 'fotos'] }],   // wie bisher „mit Fotos“ beim Drucken

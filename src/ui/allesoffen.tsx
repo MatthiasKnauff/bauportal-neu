@@ -1,7 +1,8 @@
 // „Alles offen“ in der Oberfläche (wie bisher, eine Liste, zwei Orte): in Post & Vorgänge die ganze Liste, nach Zeit gegliedert,
 // mit Auswahl oben, Haken und „+ Neue Aufgabe“; die Startseite zeigt die nächsten Punkte daraus (startkacheln.tsx).
 // Gerechnet wird in module/post/offen.ts – hier nur, woher die Einträge kommen und wie sie aussehen.
-import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, type JSX } from 'solid-js';
+import { verzeichnisDrucken } from './druck';
 import { allesOffen, nachZeit, naechste, passtFilter, OFFEN_FILTER, OFFEN_WORT, type OffenPunkt } from '../module/post/offen';
 import { laufendAm } from '../module/bautagebuch/soll';
 import { POST_EINSTELLUNG_AB_WERK, POST_EINSTELLUNG_ID } from '../module/post/beipackzettel';
@@ -88,7 +89,13 @@ export function AllesOffen(p: Mitte): JSX.Element {
     setNeu(''); setOffenWahl(null); p.onWahl(id);
   };
   p.setNeu(() => { const id = neueKennung(); ausfuehren({ objekt: 'aufgabe', art: 'anlegen', objektId: id, werte: { titel: 'Neue Aufgabe', von: ich().id, personen: ich().id, projekt: projektId() ?? null } }, 'Aufgabe anlegen'); setOffenWahl(null); p.onWahl(id); p.onOeffnen(); });
-  p.setKnoepfe(projektId() ? [{ titel: 'Neu …', zeichen: 'plus', gruppe: 'Neu', tun: () => setNeuWahlOffen(projektId()!) }] : []);
+  // Mängelliste als PDF zum Weitergeben (wie bisher): die offenen Mängel, die die Liste gerade zeigt
+  const maengel = () => gruppen().flatMap((g) => g.punkte).filter((x) => x.art === 'mangel').map((x) => x.ziel.id);
+  const filterText = () => [nurProjekt() && projektId() ? verweisname('projekt', projektId()!) : 'alle Projekte', suche().trim() ? `„${suche().trim()}“` : ''].filter(Boolean).join(' · ');
+  createEffect(() => p.setKnoepfe([
+    ...(projektId() ? [{ titel: 'Neu …', zeichen: 'plus', gruppe: 'Neu', tun: () => setNeuWahlOffen(projektId()!) }] : []),
+    ...(maengel().length ? [{ titel: 'Mängelliste', zeichen: 'drucken', gruppe: 'Datei', rechts: true, tun: () => verzeichnisDrucken('bautagebuch.maengelliste', [{ titel: 'Die offenen Mängel der Liste', ids: maengel(), filter: `offen · ${filterText()}` }]) }] : []),
+  ]));
   return (
     <div class="alles-offen">
       <div class="nv-kopf">

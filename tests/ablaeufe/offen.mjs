@@ -65,6 +65,12 @@ ok(await a.getByText('Erledigung').count() > 0, 'rechts die Karte des Mangels');
 await liste.getByRole('radio', { name: /^Mängel/ }).click(); await a.waitForTimeout(300);
 ok(await liste.locator('.ao-zeile').count() === 1, 'Auswahl „Mängel“ zeigt nur den Mangel');
 await liste.getByRole('radio', { name: /^Alle/ }).click(); await a.waitForTimeout(300);
+// Mängelliste als PDF zum Weitergeben: die offenen Mängel der Liste
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Mängelliste' }).click();
+const dv = a.getByRole('dialog', { name: /Mängelliste/ }); await dv.waitFor(); await a.waitForTimeout(800);
+const dhtml = await a.evaluate(() => document.querySelector('.druck-blatt-wurzel')?.shadowRoot?.innerHTML ?? '');
+ok(/Riss in der Wand Treppenhaus/.test(dhtml) && /Mängelliste/.test(dhtml), 'Mängelliste als PDF: mit dem offenen Mangel');
+await dv.getByRole('button', { name: 'Schließen' }).click(); await a.waitForTimeout(300);
 // Suchen in der Menüleiste
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByLabel('Suchen').fill('Riss'); await a.waitForTimeout(300);
 ok(await liste.locator('.ao-zeile').count() === 1, 'Suchen in der Menüleiste sucht in der Liste');
