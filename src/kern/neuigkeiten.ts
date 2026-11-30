@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-30-uebertrag', zeit: '2026-11-30T16:30', stand: 'NEU', app: 'ava', ansicht: 'lv', titel: 'Leistungsverzeichnis: Übertrag auf Folgeseiten',
+  { id: '2026-11-30-wiki-hinweise', zeit: '2026-11-30T17:15', stand: 'NEU', app: 'ava', ansicht: 'lv', titel: 'Wiki in den Apps: Hinweise und Warnung beim Eintippen',
+    text: 'Geprüfte Wiki-Einträge erscheinen jetzt dort, wo sie gebraucht werden: als Hinweis „Aus dem Wiki“ über dem LV und bei den Anwesenden im Tagesbericht. Wer eine LV-Position oder eine Leistung im Bauzeitenplan eintippt, bekommt unten rechts eine kleine Warnung mit passenden Erkenntnissen und früheren Mängeln aus den Bautagebüchern – wie bisher.' },
+  { id: '2026-11-30-uebertrag', zeit: '2026-11-30T16:30', stand: 'c40d30a', app: 'ava', ansicht: 'lv', titel: 'Leistungsverzeichnis: Übertrag auf Folgeseiten',
     text: 'Bricht ein Leistungsverzeichnis auf die nächste Seite um, steht unten „Übertrag“ mit der laufenden Summe des Titels und oben auf der nächsten Seite noch einmal; die Kopfzeile der Tabelle steht auf jeder Seite. „Neue Seite davor/dahinter“ an einer Position bricht dort um – auch mit Übertrag. Ohne Preise bleibt der Betrag leer zum Ausfüllen.' },
   { id: '2026-11-30-druck-fenster', zeit: '2026-11-30T16:00', stand: 'e7badbf', titel: 'Druckvorschau in neuem Fenster',
     text: 'In jeder Druckvorschau öffnet „⧉ In neuem Fenster“ dieselbe Vorschau in einem eigenen Browserfenster – in derselben Art (z. B. Layout), bildschirmfüllend, gut für den zweiten Bildschirm. „Schließen“ schließt das Fenster.' },

@@ -1,11 +1,14 @@
 // Wiki in der Oberfläche: in der Karte eines Eintrags der Stand der Prüfung und „Fachlich geprüft“, in der Liste das Zeichen
 // „zu prüfen“, und am „?“ jeder App „Erkenntnis fürs Wiki“ (kurz festhalten – Kapitel, Projekt und App gehen mit).
-import { Show, createSignal, type JSX } from 'solid-js';
+import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { KAPITEL } from '../module/wiki/beipackzettel';
 import { fassung, titelAus, wikiStand } from '../module/wiki/wiki';
-import { ausfuehren, lebende, verweisname } from './unterbau/abgleich';
-import { darf, ich, neueKennung } from './unterbau/api';
+import { fruehereMaengel, wikiHinweise, type MangelTreffer, type WikiTreffer } from '../module/wiki/hinweise';
+import { holen, merken } from './unterbau/speicher';
+import { inEigenemFenster } from './baukasten/detailkarte';
+import { ausfuehren, lebende, nachEigenemSchritt, sicht, verweisname } from './unterbau/abgleich';
+import { darf, ich, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
@@ -64,6 +67,60 @@ export function ErkenntnisFenster(): JSX.Element {
           <p class="still-text klein-text">Der Eintrag kommt ins Wiki und ist zu prüfen, bis ihn jemand mit Prüfrecht fachlich bestätigt.{v().app ? ` Herkunft: ${v().app}.` : ''}</p>
         </div>
       </Dialog>
+    )}</Show>
+  );
+}
+
+// ---------- Wiki in den Apps (wie bisher): Hinweis aus geprüften Einträgen, Warnung beim Eintippen ----------
+const WEG = 'wiki.nichtMehr';   // Einträge, die ich nicht mehr gezeigt bekommen will (je Gerät, wie bisher)
+const [weg, setWeg] = createSignal<string[]>(holen<string[]>(WEG, []));
+const ausblenden = (ids: string[]) => { const n = [...new Set([...weg(), ...ids])]; setWeg(n); merken(WEG, n); };
+const zeigeEintrag = (id: string) => inEigenemFenster(modell('wiki_eintrag'), id);
+
+/** Streifen „Aus dem Wiki“: geprüfte Erkenntnisse, die zu den Worten passen (Gewerk, Leistungen, Gliederung) – Klick zeigt den Eintrag. */
+export function WikiHinweis(p: { worte: () => unknown[] }): JSX.Element {
+  const L = createMemo(() => (darf('wiki_eintrag', 'lesen') ? wikiHinweise(lebende('wiki_eintrag'), lebende('wiki_pruefung'), p.worte()).filter((x) => !weg().includes(x.id)) : []));
+  return (
+    <Show when={L().length}>
+      <div class="wiki-hinweis" role="note"><span aria-hidden="true">💡</span><div>
+        <b>Aus dem Wiki:</b> {L().length === 1 ? 'eine geprüfte Erkenntnis' : `${L().length} geprüfte Erkenntnisse`} –{' '}
+        <For each={L()}>{(x, i) => <>{i() ? ' · ' : ''}<button type="button" class="verweis" title={x.kurz} onClick={() => zeigeEintrag(x.id)}>{x.titel}</button></>}</For>
+        <button type="button" class="wiki-nein" onClick={() => ausblenden(L().map((x) => x.id))}>Nicht mehr zeigen</button>
+      </div></div>
+    </Show>
+  );
+}
+
+// Warnung beim Eintippen (LV-Position, Leistung im Bauzeitenplan): passende geprüfte Einträge und frühere Mängel – kleine Karte unten rechts,
+// bis ✕ oder zur nächsten; derselbe Text warnt je Sitzung nur einmal
+const [warnung, setWarnung] = createSignal<{ text: string; wiki: WikiTreffer[]; maengel: MangelTreffer[] } | null>(null);
+const gewarnt = new Set<string>();
+export function wikiWarnen(text: string, mehr: unknown[] = []): void {
+  const t = text.trim();
+  if (t.length < 4 || gewarnt.has(t.toLowerCase()) || !darf('wiki_eintrag', 'lesen')) return;
+  gewarnt.add(t.toLowerCase());
+  const wiki = wikiHinweise(lebende('wiki_eintrag'), lebende('wiki_pruefung'), [t, ...mehr]).filter((x) => !weg().includes(x.id));
+  const maengel = darf('bericht_eintrag', 'lesen') ? fruehereMaengel(lebende('bericht_eintrag'), sicht.tagesbericht ?? {}, (id) => verweisname('projekt', id), t) : [];
+  if (wiki.length || maengel.length) setWarnung({ text: t, wiki, maengel });
+}
+// eigene Schritte: neuer Kurztext einer Position, neuer Name einer Leistung
+nachEigenemSchritt.add(({ wieder }) => {
+  for (const v of wieder) {
+    if (v.objekt === 'lv_position' && typeof v.werte?.kurztext === 'string') wikiWarnen(v.werte.kurztext);
+    if (v.objekt === 'vorgang' && typeof v.werte?.name === 'string') wikiWarnen(v.werte.name, [sicht.vorgang?.[v.objektId]?.werte.gewerk]);
+  }
+});
+
+export function WikiWarnung(): JSX.Element {
+  return (
+    <Show when={warnung()}>{(w) => (
+      <div class="wiki-warnung" role="status">
+        <div class="wiki-warnung-kopf"><b>⚠ Aufpassen bei „{w().text.slice(0, 60)}“</b><button type="button" class="knopf klein still" aria-label="Schließen" onClick={() => setWarnung(null)}>✕</button></div>
+        <Show when={w().wiki.length}><small>Aus dem Wiki</small>
+          <For each={w().wiki}>{(x) => <button type="button" class="verweis" title={x.kurz} onClick={() => zeigeEintrag(x.id)}>{x.titel}</button>}</For></Show>
+        <Show when={w().maengel.length}><small>Frühere Mängel</small>
+          <For each={w().maengel}>{(x) => <div class="wiki-mangel">{x.text}<small>{[x.projekt, tag(x.datum), x.bericht ? `Bericht ${x.bericht}` : ''].filter(Boolean).join(' · ')}</small></div>}</For></Show>
+      </div>
     )}</Show>
   );
 }

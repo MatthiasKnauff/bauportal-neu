@@ -1,6 +1,7 @@
 // Bautagebuch wie gewohnt: links Kalender (oder Liste) und die Abschnitte des Berichts, in der Mitte der Bericht als
 // Seite – Kopf mit Datum, Wetter und Kontrollen, darunter je Abschnitt eine Karte –, rechts das Detail des angeklickten
 // Eintrags. Die Abschnitte sind dieselben Bausteine wie in „Schritt für Schritt“ (Unterliste, Bilder, Feld).
+import { WikiHinweis } from './wiki';
 import { Prozent } from './baukasten/prozent';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { Seitenliste } from './baukasten/seitenliste';
@@ -265,6 +266,7 @@ function Anwesende(p: { bericht: Zeile }) {
   const laufend = createMemo(() => { const pl = planZumBericht(p.bericht), t = String(p.bericht.werte.datum ?? ''); return pl && t ? laufendAm(pl, t) : []; });
   return (
     <div class="anwesende">
+      <WikiHinweis worte={() => laufend().flatMap((l) => [l.name, l.gewerk])} />
       <For each={zeilen()}>{(z) => (
         <div class="aw-zeile" classList={{ 'nicht-da': z.werte.nicht_da === true }}>
           <div class="aw-kopf">

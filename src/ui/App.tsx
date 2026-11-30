@@ -27,7 +27,7 @@ import { Suche, type Seite, type Treffer } from './suche';
 import { Hilfe } from './hilfe';
 import { Projektkacheln } from './startkacheln';
 import { ZuTun } from './allesoffen';
-import { ErkenntnisFenster, erkenntnisFesthalten } from './wiki';
+import { ErkenntnisFenster, WikiWarnung, erkenntnisFesthalten } from './wiki';
 import { ruegeAusSuche } from './post';
 import { setSprung, springeZu, sprung } from './sprung';
 import { AppUmgebung } from './baukasten/rahmen';
@@ -100,7 +100,7 @@ export function App() {
       <MailAnAlleFenster />
       <KarteImFensterZeigen />
       <Druck />
-      <NeuWahl /><ErinnerungFenster /><FreigebenFenster /><ErkenntnisFenster />
+      <NeuWahl /><ErinnerungFenster /><FreigebenFenster /><ErkenntnisFenster /><WikiWarnung />
       <AbnahmeVorOrt />
       <KiFenster />
       <Show when={wartetLange() > 0}><div class="warte" role="status">Einen Moment …</div></Show>
