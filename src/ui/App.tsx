@@ -27,6 +27,7 @@ import { Suche, type Seite, type Treffer } from './suche';
 import { Hilfe } from './hilfe';
 import { Projektkacheln } from './startkacheln';
 import { ZuTun } from './allesoffen';
+import { ruegeAusSuche } from './post';
 import { setSprung, springeZu, sprung } from './sprung';
 import { AppUmgebung } from './baukasten/rahmen';
 import { projektId } from './projekt';
@@ -376,7 +377,7 @@ function Portal() {
           ? <button class="handyleiste-plus" aria-label={handyPlus()!.titel} title={handyPlus()!.titel} onClick={() => handyPlus()?.tun()}><i><Symbol name="plus" /></i></button>
           : <button classList={{ an: k === 'start' ? !modulId() : modulId() === k }} onClick={() => (k === 'suche' ? setSuche(true) : oeffne(k === 'start' ? '' : k))}><Symbol name={k} />{platzTitel(k)}</button>)}</For>
       </nav>
-      <Show when={suche()}><Suche onTreffer={springe} onZu={() => setSuche(false)} seiten={seiten()} onSeite={zurSeite} /></Show>
+      <Show when={suche()}><Suche onTreffer={springe} onZu={() => setSuche(false)} seiten={seiten()} onSeite={zurSeite} erledigen={ruegeAusSuche} /></Show>
       <LiveTeilen />
       <Show when={helfen()}><LiveHelfen onZu={() => { setHelfen(false); setWartende(0); }} /></Show>
       <Show when={melden()}>{(art) => <MeldenFenster art={art()} app={modul()?.modul.name ?? ''} version={z().version}

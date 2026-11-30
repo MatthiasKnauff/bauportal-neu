@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-30-maengelliste', zeit: '2026-11-30T14:00', stand: 'NEU', app: 'post', ansicht: 'offen', titel: 'Mängelliste als PDF',
+  { id: '2026-11-30-ruege-suchfeld', zeit: '2026-11-30T14:30', stand: 'NEU', app: 'post', ansicht: 'vorgaenge', titel: 'Rüge aus dem Suchfeld',
+    text: 'In der Suche (Strg+K) „mängelrüge Wasserschaden Firma“ tippen – Reihenfolge egal: Oben unter „Erledigen“ steht die Rüge an die Firma, je Projekt ein Vorschlag, mit dem passenden offenen Mangel (sonst einer Zeile aus dem Schriftverkehr) und nach einer unterschriebenen Abnahme gleich nach § 13 Abs. 5 VOB/B. Enter legt die Rüge als Entwurf an – verschickt wird nichts. Mit „terminrüge Firma“ oder „verzug Firma“ geht es genauso für die Terminrüge.' },
+  { id: '2026-11-30-maengelliste', zeit: '2026-11-30T14:00', stand: 'e7bf114', app: 'post', ansicht: 'offen', titel: 'Mängelliste als PDF',
     text: 'In „Alles offen“ macht „Mängelliste“ (oben rechts) aus den offenen Mängeln, die die Liste gerade zeigt, eine Tabelle zum Weitergeben – mit Projekt, Text, Firma, Frist und Tagesbericht. Dieselbe Liste gibt es in den Listen des Bautagebuchs über „Drucken“.' },
   { id: '2026-11-30-entwuerfe-verlauf', zeit: '2026-11-30T13:30', stand: '9111dc8', app: 'post', ansicht: 'verlauf', titel: 'Verlauf: Entwürfe und was verschickt ist',
     text: 'Schreiben an Firmen (Rügen, Anordnung, Behinderung, Bedenken, Begehung) stehen im Verlauf als „Entwurf“, bis sie per Mail rausgingen oder als PDF gemacht wurden – die neue Auswahl „Entwürfe“ zeigt, was noch raus muss. Danach steht dort „im Postausgang“, „verschickt …“ oder „als PDF“. Eine Mail über „Per Mail senden …“ aus der Druckvorschau gehört jetzt zu dem, was gedruckt wurde.' },

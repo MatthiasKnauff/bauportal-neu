@@ -14,7 +14,10 @@ export interface Seite { modul: string; ansicht: string; titel: string; unter: s
 
 export interface Treffer { modul: Beipackzettel; ansicht: string; m: ObjektModell; id: string; titel: string; unter: string; projekt: string | null; version: string | null }
 
-export function Suche(p: { onTreffer: (t: Treffer) => void; onZu: () => void; seiten: Seite[]; onSeite: (s: Seite) => void }) {
+/** „Erledigen“: Befehle aus dem Suchtext (z. B. „mängelrüge Wasserschaden Firma“) – stehen ganz oben; ein Klick tut es. */
+export interface Befehl { titel: string; unter: string; tun: () => void }
+
+export function Suche(p: { onTreffer: (t: Treffer) => void; onZu: () => void; seiten: Seite[]; onSeite: (s: Seite) => void; erledigen?: (text: string) => Befehl[] }) {
   const [text, setText] = createSignal('');
   const [zeiger, setZeiger] = createSignal(0);
   let feld!: HTMLInputElement;
@@ -53,8 +56,10 @@ export function Suche(p: { onTreffer: (t: Treffer) => void; onZu: () => void; se
     if (!worte.length || worte.join('').length < 2) return [];
     return p.seiten.filter((x) => worte.every((w) => x.worte.includes(w))).slice(0, 8);
   });
-  const alle = createMemo((): { seite?: Seite; t?: Treffer }[] => [...seiten().map((x) => ({ seite: x })), ...treffer().map((t) => ({ t }))]);
-  const waehlen = (x?: { seite?: Seite; t?: Treffer }) => { if (x?.seite) { p.onSeite(x.seite); p.onZu(); } else if (x?.t) { p.onTreffer(x.t); p.onZu(); } };
+  const befehle = createMemo(() => (text().trim().length >= 2 ? p.erledigen?.(text()) ?? [] : []));
+  type Zeile = { befehl?: Befehl; seite?: Seite; t?: Treffer };
+  const alle = createMemo((): Zeile[] => [...befehle().map((b) => ({ befehl: b })), ...seiten().map((x) => ({ seite: x })), ...treffer().map((t) => ({ t }))]);
+  const waehlen = (x?: Zeile) => { if (x?.befehl) { p.onZu(); x.befehl.tun(); } else if (x?.seite) { p.onSeite(x.seite); p.onZu(); } else if (x?.t) { p.onTreffer(x.t); p.onZu(); } };
   return (
     <Dialog titel="Suche über alles" onAbbrechen={p.onZu} knoepfe={<button class="knopf" onClick={p.onZu}>Schließen</button>}>
       <input ref={feld} class="suche suche-alles" type="search" placeholder="Projekt, Firma, Bericht, Leistung, Einstellung …" value={text()} aria-label="Suchen in allen Apps"
@@ -67,8 +72,8 @@ export function Suche(p: { onTreffer: (t: Treffer) => void; onZu: () => void; se
       <Show when={text().trim().length >= 2} fallback={<p class="still-text klein-text">Gesucht wird in allem, was du sehen darfst – auch ohne Verbindung. Pfeiltasten und Enter öffnen den Treffer.</p>}>
         <ul class="suche-treffer" role="listbox">
           <For each={alle()} fallback={<li class="still-text">Nichts gefunden.</li>}>{(x, i) => (
-            <li role="option" aria-selected={i() === zeiger()} classList={{ an: i() === zeiger(), seite: !!x.seite }} onMouseEnter={() => setZeiger(i())} onClick={() => waehlen(x)}>
-              <strong>{x.seite?.titel ?? x.t!.titel}</strong><span class="still-text klein-text">{x.seite ? x.seite.unter : x.t!.unter}</span>
+            <li role="option" aria-selected={i() === zeiger()} classList={{ an: i() === zeiger(), seite: !!x.seite, befehl: !!x.befehl }} onMouseEnter={() => setZeiger(i())} onClick={() => waehlen(x)}>
+              <strong>{x.befehl ? <><span class="suche-erledigen">Erledigen</span>{x.befehl.titel}</> : x.seite?.titel ?? x.t!.titel}</strong><span class="still-text klein-text">{x.befehl?.unter ?? (x.seite ? x.seite.unter : x.t!.unter)}</span>
             </li>
           )}</For>
         </ul>

@@ -16,6 +16,9 @@ import { mailSchreiben } from './versand';
 import { hinweis } from './unterbau/meldungen';
 import { springeZu } from './sprung';
 import { abnahmeNeu } from './abnahme';
+import { erkennen, ruegeText, ruegeVorschlaege } from '../module/post/ruegesuche';
+import type { Befehl } from './suche';
+import { projektId } from './projekt';
 
 const datumDe = (iso: unknown) => { const t = String(iso ?? ''); return /^\d{4}-\d{2}-\d{2}/.test(t) ? `${t.slice(8, 10)}.${t.slice(5, 7)}.${t.slice(0, 4)}` : '[Datum]'; };
 
@@ -238,4 +241,19 @@ export function PostVerlauf(p: Mitte): JSX.Element {
         leer={zeilen().length ? 'Nichts in dieser Auswahl.' : 'Mit diesem Projekt ging noch nichts hin und her – „Neu …“ unter Vorgänge legt etwas an.'} />
     </div>
   );
+}
+
+// ---------- Rüge aus dem Suchfeld (wie bisher): Vorschläge unter „Erledigen“ in der Suche über alles; legt die Rüge als Entwurf an ----------
+const RUEGE_TITEL: Record<string, string> = { ruege4: 'Mängelrüge', ruege13: 'Mängelrüge nach Abnahme', terminruege: 'Terminrüge' };
+export function ruegeAusSuche(text: string): Befehl[] {
+  if (!darf('postvorgang', 'schreiben') || !erkennen(text).art) return [];
+  const projekte = Object.fromEntries(lebende('projekt').map((x) => [x.id, String(x.werte.name ?? '')]));
+  return ruegeVorschlaege(text, { kontakte: lebende('kontakt'), eintraege: lebende('bericht_eintrag'), abnahmen: lebende('abnahme'), vorgaenge: lebende('postvorgang'),
+    nachrichten: lebende('nachricht'), projekte, aktuell: projektId() ?? null }).map((v) => ({
+    titel: `${RUEGE_TITEL[v.art]} an ${v.firmaName}${v.maengel[0] ? ` – „${v.maengel[0].slice(0, 60)}“` : v.stichwort ? ` – „${v.stichwort}“` : ''}`,
+    unter: [v.projektName, v.art === 'ruege13' ? '§ 13 Abs. 5 VOB/B' : v.art === 'ruege4' ? '§ 4 Abs. 7 VOB/B' : '§ 5 Abs. 3/4 VOB/B',
+      v.art === 'terminruege' ? '' : v.maengel.length ? `${v.maengel.length} passende${v.maengel.length > 1 ? '' : 'r'} Mangel` : v.quelle ? `noch kein Mangel erfasst – aus dem Schriftverkehr` : v.stichwort ? 'kein passender Mangel – wird neue Zeile' : `${v.offen} offene Mängel`,
+      ...v.hinweise].filter(Boolean).join(' · '),
+    tun: () => vorgangAnlegen(v.projekt, v.art, { firma: v.firma, text: ruegeText(v) || null }),
+  }));
 }

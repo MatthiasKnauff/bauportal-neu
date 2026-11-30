@@ -2114,3 +2114,4 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .zutun { margin-top: calc(28 * var(--px)); padding: calc(14 * var(--px)) calc(16 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(12 * var(--px)) * var(--rund)); background: var(--flaeche); }
 .zutun-kopf { display: flex; align-items: baseline; gap: calc(12 * var(--px)); width: 100%; background: none; border: 0; padding: 0 0 calc(4 * var(--px)); cursor: pointer; color: inherit; font: inherit; text-align: left; }
 .zutun-kopf h2 { margin: 0; font-size: calc(17 * var(--px)); }
+.suche-erledigen { display: inline-block; margin-right: calc(6 * var(--px)); padding: 0 calc(5 * var(--px)); border-radius: calc(4 * var(--px)); font-size: .78em; font-weight: 600; background: var(--akzent-hell); color: var(--akzent); }
