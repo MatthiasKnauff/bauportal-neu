@@ -1,6 +1,6 @@
 // Gebäudemodell → 3D: das Modell der Version aus dem eingelesenen Plan (IFC), in der Mitte als 3D-Ansicht.
 // Ein Bauteil anklicken zeigt rechts seine Karte; Färbungen nach Bauteilart, Lage und ob ein Aufbau zugeordnet ist.
-import { Show, createMemo, createResource, createSignal } from 'solid-js';
+import { Show, createEffect, createMemo, createResource } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { BAUTEILARTEN } from '../module/gebaeudemodell/beipackzettel';
 import type { Mitte } from './baukasten/anpassung';
@@ -27,13 +27,26 @@ export function Gebaeude3d(p: Mitte) {
   const [netz] = createResource(stand, (s) => laden(s.split('|')[0]!));
   const nachKennung = createMemo(() => new Map(p.alle().filter((z) => z.werte.kennung).map((z) => [String(z.werte.kennung), z])));
   const bt = (k: string): Zeile | undefined => nachKennung().get(k);
-  const [dazu, setDazu] = createSignal<Set<string>>(new Set());   // mit Strg dazugewählte (Anzeige)
-  const gewaehlt = () => { const s = new Set(dazu()); const g = p.gewaehlt(); const z = g ? sicht.bauteil?.[g] : undefined; if (z?.werte.kennung) s.add(String(z.werte.kennung)); return s; };
+  // Strg-Klick wählt dazu – in die Auswahl der Ansicht (wie Strg in der Tabelle): unten die Leiste mit „Gemeinsam bearbeiten …“
+  const kennungVon = (id: string | null | undefined) => (id ? String(sicht.bauteil?.[id]?.werte.kennung ?? '') : '');
+  const gewaehlt = () => {
+    const s = new Set((p.auswahl ? [...p.auswahl.ids()] : []).map(kennungVon).filter(Boolean));
+    const k = kennungVon(p.gewaehlt()); if (k) s.add(k);
+    return s;
+  };
   const wahl = (k: string | null, mehr: boolean) => {
     const z = k ? bt(k) : undefined;
-    if (mehr && k) { const s = new Set(gewaehlt()); if (s.has(k)) s.delete(k); else s.add(k); setDazu(s); } else setDazu(new Set<string>());
+    if (mehr && z && p.auswahl) {
+      // das bisher angeklickte Bauteil gehört mit zur Auswahl
+      const g = p.gewaehlt(); if (g && !p.auswahl.hat(g)) p.auswahl.umschalten(g);
+      p.auswahl.umschalten(z.id);
+      return;
+    }
+    p.auswahl?.leeren();
     p.onWahl(z?.id ?? null);
   };
+  // Was das Modell zeigt, ist die Reihe der Ansicht (Auswahlleiste „x von y gewählt“, Gemeinsam bearbeiten, Blättern in der Karte)
+  createEffect(() => p.setReihe(p.zeilen().map((z) => z.id)));
   // Sammelfilter links (UND, ODER, NICHT): das Modell zeigt nur, was er durchlässt – Teile ohne eigenes Bauteil nur ungefiltert
   const gefiltert = createMemo(() => (p.zeilen().length === p.alle().length ? null : new Set(p.zeilen().map((z) => String(z.werte.kennung ?? '')))));
   const zeigen = (k: string) => { const g = gefiltert(); return !g || g.has(k); };

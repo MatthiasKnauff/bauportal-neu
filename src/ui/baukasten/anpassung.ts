@@ -2,7 +2,7 @@
 // Ein Modul baut nichts über einen Baustein drüber – es stellt nur an diesen vorgesehenen Stellen.
 // Fehlt eine Stellschraube, kommt sie HIER dazu (und gilt dann für alle Module), nicht im Modul.
 import type { KartenReiter } from './kartenrahmen';
-import type { AuswahlBefehl } from './auswahl';
+import type { Auswahl, AuswahlBefehl } from './auswahl';
 import type { Spaltensatz } from './spalten';
 /** Was der Baustein für die Auswahl bereitstellt: Excel, Drucken (wo es ein Verzeichnis gibt), ein Feld für alle setzen. */
 export interface AuswahlHilfen { excel: (ids: string[]) => void; drucken?: (ids: string[]) => void; aendern: (ids: string[]) => void }
@@ -24,6 +24,7 @@ export interface Mitte {
   setReihe: (ids: string[]) => void;    // Reihenfolge, in der die Mitte die Einträge zeigt – danach blättert die Karte
   setKnoepfe: (k: Knopf[]) => void;
   detailsZeigen?: () => void;           // die rechte Seite zeigen, wenn sie eingeklappt ist (z. B. „Assistent“ → Reiter „Planung“)
+  auswahl?: Auswahl;                    // mehrere gewählt (Strg-Klick) – dieselbe Auswahl wie in der Tabelle, mit der Leiste unten („Gemeinsam bearbeiten …“)
   setNeu: (f: () => void) => void;      // „Neu“ in der Menüleiste legt so an (z. B. Balkenplan: unterhalb der markierten Leistung)     // Befehle der Mitte für die Menüleiste (z. B. Kritischer Weg, Zoom im Balkenplan)
 }
 

@@ -175,7 +175,10 @@ export function ObjektAnsicht(p: {
       hinweis(`${ids.length} ${ids.length === 1 ? 'Zeile' : 'Zeilen'} gelöscht.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } }); } : undefined,
   });
   let mitteNeu: (() => void) | undefined;   // wie die eigene Mitte neu anlegt, falls sie das selbst regelt
-  const mitteP = { alle: lebend, zeilen, fest, gewaehlt, onWahl: setGewaehlt, onOeffnen: insErsteFeld, setReihe, setKnoepfe: setMitteKnoepfe, setNeu: (f: () => void) => { mitteNeu = f; }, detailsZeigen: () => rahmen.detailsZeigen() };
+  // Mehrere wählen (Haken bzw. Strg-Klick, Leiste unten) – auch in einer eigenen Mitte (z. B. Strg-Klick im 3D-Modell), sie bekommt die Auswahl mit
+  const mitAuswahl = !!a.auswahl || (!m.einzeln && darf(m.name, 'schreiben'));
+  const auswahl = mitAuswahl ? auswahlAnlegen() : undefined;
+  const mitteP = { auswahl, alle: lebend, zeilen, fest, gewaehlt, onWahl: setGewaehlt, onOeffnen: insErsteFeld, setReihe, setKnoepfe: setMitteKnoepfe, setNeu: (f: () => void) => { mitteNeu = f; }, detailsZeigen: () => rahmen.detailsZeigen() };
   // Blättern in der Karte: in der Reihenfolge, die die Mitte gerade zeigt
   const blaettern = () => {
     const ids = (!alsKarten() && reihe()) || kachelZeilen().map((z) => z.id);
@@ -185,8 +188,6 @@ export function ObjektAnsicht(p: {
   const darfLoeschen = () => darf(m.name, 'loeschen') && !m.einzeln;
   // ---------- Mehrere wählen (nur wo das Modul Befehle dafür einstellt) ----------
   // Von Haus aus in jeder Liste, die man ändern darf: Haken, Leiste unten mit „Gemeinsam bearbeiten …“ und Excel
-  const mitAuswahl = !!a.auswahl || (!a.mitte && !m.einzeln && darf(m.name, 'schreiben'));
-  const auswahl = mitAuswahl ? auswahlAnlegen() : undefined;
   const reiheJetzt = () => ((!alsKarten() && reihe()) || kachelZeilen().map((z) => z.id));
   // Excel: eine echte .xlsx (Zahlen und Daten rechnen in Excel weiter), Name wie die Liste mit Datum
   const excelSpeichern = (zeilen: (string | number | Date | null)[][]) =>

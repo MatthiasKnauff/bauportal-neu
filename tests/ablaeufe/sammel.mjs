@@ -25,6 +25,34 @@ await a.locator('canvas').first().waitFor();
 ok(await a.getByLabel('Bauteile waagerecht auseinander').count() === 1, '3D: Regler „Wände waagerecht auseinander“ (⇔)');
 await a.getByLabel('Bauteile waagerecht auseinander').fill('0.5'); await a.waitForTimeout(300); await a.getByLabel('Bauteile waagerecht auseinander').fill('0');
 await a.waitForTimeout(800);
+{ // Strg-Klick wählt im 3D-Modell dazu – dieselbe Auswahl wie in der Tabelle, „Gemeinsam bearbeiten“ ändert alle (Wunsch 30.11.2026)
+  const cv = a.locator('.mitte-3d canvas').first();
+  // das Netz wird nach dem Einlesen nebenher gerechnet und kommt dann neu – klicken, bis die Mitte ein Bauteil trifft (Karte rechts)
+  for (let i = 0; i < 20 && !(await a.locator('.platz-rechts .karte').count()); i++) {
+    const b = await cv.boundingBox(); await cv.click({ position: { x: b.width / 2, y: b.height / 2 } }); await a.waitForTimeout(500);
+  }
+  await a.waitForTimeout(800);   // die Karte rechts ist auf, das Bild hat sich angepasst
+  const r = await cv.boundingBox();
+  const leiste = a.getByRole('toolbar', { name: 'Auswahl' });
+  const anzahl = async () => ((await leiste.count()) ? Number((/^(\d+) von/.exec(await leiste.locator('b').innerText()) ?? [])[1] ?? 0) : 0);
+  outer: for (let y = 0.2; y <= 0.8; y += 0.05) for (let x = 0.2; x <= 0.8; x += 0.04) {
+    const vor = await anzahl(), pos = { x: r.width * x, y: r.height * y };
+    await cv.click({ position: pos, modifiers: ['Control'] }); await a.waitForTimeout(120);
+    if (await anzahl() < vor) { await cv.click({ position: pos, modifiers: ['Control'] }); await a.waitForTimeout(120); }   // schon gewählt: Strg-Klick nimmt es ab – wieder dazu
+    if (await anzahl() >= 2) break outer;
+  }
+  const n = await anzahl();
+  ok(n >= 2, `3D: Strg-Klick wählt dazu – ${n} gewählt, Leiste unten wie in der Tabelle`);
+  await leiste.getByRole('button', { name: 'Gemeinsam bearbeiten …' }).click();
+  const d = a.getByRole('dialog');
+  ok(new RegExp(`${n} Bauteile \\(gewählt\\)`).test(await d.innerText()), `Gemeinsam bearbeiten: ${n} Bauteile`);
+  await d.getByLabel('Gewerk', { exact: true }).fill('Test3D'); await d.getByRole('button', { name: `Bei allen ${n} übernehmen` }).click(); await a.waitForTimeout(400);
+  const snap = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte;
+  const bt = Object.values(snap.bauteil ?? {}).filter((x) => (x.werte ?? x).gewerk === 'Test3D').length;
+  ok(bt === n, `Gewerk bei allen ${n} gewählten Bauteilen gesetzt (${bt})`);
+  await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Zurück' }).click(); await a.waitForTimeout(300);
+  await leiste.getByRole('button', { name: 'Auswahl aufheben' }).click().catch(() => {});
+}
 const L = a.locator('.platz-links');
 const feldKnopf = (t) => L.locator('.filter-feld .auswahlliste-knopf', { hasText: new RegExp('^' + t) });
 const knoepfe = async () => (await L.locator('.filter-feld').allInnerTexts()).map((x) => x.replace(/[▾\s]+$/, '').trim());

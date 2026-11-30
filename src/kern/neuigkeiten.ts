@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-30-fensterebene', zeit: '2026-11-30T21:00', stand: 'NEU', titel: 'Rückfragen nicht mehr hinter der Karte',
+  { id: '2026-11-30-3d-mehrere', zeit: '2026-11-30T21:40', stand: 'NEU', app: 'gebaeudemodell', ansicht: 'modell3d', titel: '3D: mehrere Bauteile gemeinsam ändern',
+    text: 'Mit Strg-Klick gewählte Bauteile im 3D-Modell sind jetzt dieselbe Auswahl wie in der Tabelle: unten erscheint die Leiste „2 von … gewählt“, „Gemeinsam bearbeiten …“ ändert z. B. die Lage bei allen gewählten auf einmal (ein „Zurück“ nimmt es für alle zurück). Die Karte rechts bleibt die des zuerst angeklickten Bauteils.' },
+  { id: '2026-11-30-fensterebene', zeit: '2026-11-30T21:00', stand: 'a47f967', titel: 'Rückfragen nicht mehr hinter der Karte',
     text: 'Fenster mit Knöpfen (z. B. „Projekt löschen“ → „Was soll gelöscht werden?“) liegen jetzt immer über einer Karte im eigenen Fenster. Die Karte im eigenen Fenster bleibt außerdem unten im Bild, sodass die Knöpfe an ihrem Ende erreichbar sind.' },
   { id: '2026-11-30-allplan', zeit: '2026-11-30T20:30', stand: 'a60417c', app: 'kataloge', ansicht: 'bauteile', titel: 'Allplan-Katalog aus dem Baukasten (wie bisher)',
     text: 'Baudaten → Bauteil-Baukasten → „Allplan-Katalog“ lädt die Kundenkataloge kukat1–5 (Wände, Decken, Dächer, Öffnungen, Weitere) mit den gängigen Aufbauten – Codes wie bisher, vorhandene Allplan-Modelle passen weiter. Steht der Code (z. B. 331.02.004) am Material im IFC, bekommt das Bauteil beim IFC-Einlesen genau diesen Aufbau mit Preis.' },
