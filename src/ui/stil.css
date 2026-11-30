@@ -2213,3 +2213,9 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
   .zutun-regeln td:first-child, .zutun-regeln td:nth-child(2) { grid-column: 1 / -1; }
   .zutun-regeln td:nth-child(3) { min-width: 0; }
 }
+/* Projektordner nach der Vorlage (Fenster nach „Anlegen“ eines Projekts) */
+.po-ordner ul { margin: calc(4 * var(--px)) 0 0; padding-left: calc(18 * var(--px)); max-height: calc(150 * var(--px)); overflow: auto; font-size: calc(13 * var(--px)); }
+.po-dateien { display: flex; flex-direction: column; gap: calc(6 * var(--px)); max-height: 40vh; overflow: auto; }
+.po-datei { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: calc(8 * var(--px)); align-items: center; }
+.po-datei > span { overflow-wrap: anywhere; }
+@media (max-width: 820px) { .po-datei { grid-template-columns: 1fr; } }

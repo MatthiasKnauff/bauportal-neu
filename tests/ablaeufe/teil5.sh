@@ -30,5 +30,6 @@ lauf; timeout 300 node ava.mjs >/dev/null 2>&1; echo "lvarchiv: $(timeout 300 no
 pgrep -f smbserver.py >/dev/null || { mkdir -p "$(cat smb.txt)"; (nohup python3 smbserver.py "$(cat smb.txt)" > smb.log 2>&1 &); sleep 3; }
 lauf; timeout 300 node ava.mjs >/dev/null 2>&1; echo "bspsuche: $(timeout 300 node bspsuche.mjs 2>&1 | grep -cE "^FEHLT|Error")"
 lauf; timeout 300 node ava.mjs >/dev/null 2>&1; echo "ablbaum: $(timeout 300 node ablbaum.mjs 2>&1 | grep -cE "^FEHLT|Error")"
+lauf; echo "projektordner: $(timeout 300 node projektordner.mjs 2>&1 | grep -cE "^FEHLT|Error")"
 lauf; timeout 250 node bzp.mjs >/dev/null 2>&1; echo "bzpklapp: $(timeout 120 node bzpklapp.mjs 2>&1 | grep -cE "^FEHLT|Error")"
 lauf; echo "adrprojekt: $(timeout 300 node adrprojekt.mjs 2>&1 | grep -cE "^FEHLT|Error")"

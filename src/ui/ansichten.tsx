@@ -1,5 +1,6 @@
 // Ansichten der Module. Die Ansicht eines Objekts kommt von selbst (ObjektAnsicht: Baum, Tabelle, Detailkarte im Rahmen).
 // Hier steht nur, was ein Modul darüber hinaus zeigt – und was es an den Bausteinen über die Stellschrauben einstellt.
+import { projektordnerFragen } from './projektordner';
 import { BaukastenWahl, preisText } from './baukastenwahl';
 import { EigenePreise } from './eigenepreise';
 import { MeineZutunRegeln } from './zutunkonto';
@@ -514,6 +515,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
   projekt: {
     kachel: (z) => <ProjektKachel projekt={z} />,   // Projekte als Karten (wie im bisherigen Bauportal)
     kartenZusatz: (z) => <><OrdnerWahl projekt={z} /><Beteiligte projekt={z} /><Mitglieder projekt={z} /></>,
+    nachNeu: (id) => void projektordnerFragen(id),   // Projektordner nach der Vorlage des Büros (wie bisher)
     kartenEinschub: { Grundstück: (z) => <KatasterHolen projekt={z} /> },
     zelle: (f, z) => (f.name === 'status' ? <span class={`marke-${z.werte.status}`}>{f.optionen!.find((o) => o.wert === z.werte.status)?.titel}</span> : undefined),
   },

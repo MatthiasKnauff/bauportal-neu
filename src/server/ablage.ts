@@ -7,6 +7,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { ablageordner, wahlBezug, type Ablagerolle, type Platzhalter } from '../kern/ablageordner';
 import { Eingabefehler } from '../kern/modell';
+import { einsortieren, kuerzel, ordnerName, projektPfad, vorlageFinden, vorlagePlan, type Baumeintrag } from '../module/projekte/projektordner';
 import { ABLAGE_ID } from '../module/verwaltung/beipackzettel';
 import type { Modulregister } from '../kern/modul';
 import { alsBenutzer, spalte, tabelle, type Db, type Verbindung } from './db';
@@ -238,6 +239,56 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; umgebung: string
     try {
       const r = (await (await dienst('/liste', { zugang: await zugang(db), pfad: '' })).json()) as { eintraege: Eintrag[] };
       return { ok: true, ordner: r.eintraege.filter((x) => x.ordner).length, dateien: r.eintraege.filter((x) => !x.ordner).length };
+    } catch (err) { return melde(reply, err); }
+  });
+
+  // Projektordner nach der Projektvorlage des Büros (wie bisher, nach „Anlegen“ eines Projekts): Zustand fürs Fenster und Anlegen.
+  // neu (Ordner fehlt) · leer · dateien (nur lose Dateien) – dann wird gefragt; fertig (hat schon Unterordner – bleibt, wird nur
+  // zugeordnet) · ohne_vorlage. Angelegt wird nur, was die Vorlage hergibt; verschoben nur lose Dateien in Ordner der Vorlage.
+  const ordnerIn = async (z: Zugang, pfad: string): Promise<Eintrag[] | null> => {
+    try { return ((await (await dienst('/liste', { zugang: z, pfad: sauber(pfad) })).json()) as { eintraege: Eintrag[] }).eintraege; }
+    catch (err) { if (err instanceof Dienstfehler && err.status === 404) return null; throw err; }
+  };
+  const ordnerstand = async (wer: Benutzer, projekt: unknown) => {
+    const darf = await alsBenutzer(db, wer, async (c) => (await c.query("select bp_darf('projekt', 'schreiben', null) as d")).rows[0].d as boolean);
+    if (!darf) throw new Dienstfehler('Dazu fehlt dir das Recht', 403);
+    const pr = await alsBenutzer(db, wer, async (c) => (await c.query('select nummer, name, ordner from o_projekt where id = $1 and not geloescht', [String(projekt ?? '').match(/^[0-9a-f-]{36}$/i) ? projekt : null])).rows[0]);
+    if (!pr) throw new Dienstfehler('Das Projekt gibt es nicht oder du darfst es nicht sehen', 404);
+    const z = await zugang(db);
+    const nummer = String(pr.nummer ?? '').trim(), code = kuerzel(nummer) || nummer;
+    const pfad = pr.ordner ? sauber(String(pr.ordner)) : await projektPfad(code, ordnerName(`${nummer} ${String(pr.name ?? '')}`.trim()) || 'Projekt',
+      async (p) => ((await ordnerIn(z, p)) ?? []).filter((x) => x.ordner).map((x) => x.name));
+    const da = await ordnerIn(z, pfad);
+    const aus = { pfad, testserver: nurLesen, ordner: [] as string[], dateien: [] as { name: string; ziel: string }[], vorlage: '', kopien: [] as [string, string][] };
+    if (da?.some((x) => x.ordner)) return { ...aus, zustand: 'fertig' as const, zugeordnet: !!pr.ordner };
+    const eingestellt = String((await db.query('select projektvorlage from o_ablage where id = $1', [ABLAGE_ID])).rows[0]?.projektvorlage ?? '').trim();
+    const vorlage = eingestellt ? sauber(eingestellt) : vorlageFinden(((await ordnerIn(z, '')) ?? []).filter((x) => x.ordner).map((x) => x.name));
+    if (!vorlage) return { ...aus, zustand: 'ohne_vorlage' as const, zugeordnet: !!pr.ordner };
+    const baum = ((await (await dienst('/baum', { zugang: z, pfad: vorlage }, 120000)).json()) as { eintraege: Baumeintrag[] }).eintraege;
+    const plan = vorlagePlan(baum, code);
+    const dateien = (da ?? []).filter((x) => !x.ordner).map((x) => ({ name: x.name, ziel: einsortieren(x.name, plan.ordner) }));
+    return { ...aus, vorlage, ordner: plan.ordner, kopien: plan.kopien, dateien, zustand: (!da ? 'neu' : dateien.length ? 'dateien' : 'leer') as 'neu' | 'leer' | 'dateien', zugeordnet: !!pr.ordner };
+  };
+  app.get('/api/ablage/projektordner', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+    try { const { kopien: _k, ...s } = await ordnerstand(req.benutzer!, (req.query as { projekt?: string }).projekt); return s; }
+    catch (err) { return melde(reply, err); }
+  });
+  app.post('/api/ablage/projektordner', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+    const b = (req.body ?? {}) as { projekt?: string; zuordnung?: { name?: string; ziel?: string }[] };
+    try {
+      const s = await ordnerstand(req.benutzer!, b.projekt);
+      if (s.zustand !== 'neu' && s.zustand !== 'leer' && s.zustand !== 'dateien') return reply.code(409).send({ fehler: 'Der Projektordner ist schon eingerichtet – es wurde nichts geändert.' });
+      if (nurLesen) return { testserver: true, pfad: s.pfad, ordner: 0, dateien: 0, einsortiert: 0, fehler: [] };
+      const r = (await (await dienst('/vorlage', { zugang: await zugang(db), pfad: s.pfad, vorlage: s.vorlage, ordner: s.ordner, kopien: s.kopien }, 300000)).json()) as { ordner: number; dateien: number; fehler: string[] };
+      const lose = new Set(s.dateien.map((d) => d.name)), erlaubt = new Set(s.ordner);
+      let einsortiert = 0;
+      for (const x of b.zuordnung ?? []) {
+        const name = String(x?.name ?? ''), ziel = String(x?.ziel ?? '');
+        if (!lose.has(name) || !erlaubt.has(ziel)) continue;   // nur lose Dateien, nur in Ordner der Vorlage – nie ein frei übergebener Pfad
+        try { await dienst('/verschieben', { zugang: await zugang(db), pfad: sauber(s.pfad, name), nach: sauber(s.pfad, ziel) }); einsortiert++; }
+        catch (err) { if (!(err instanceof Dienstfehler)) throw err; r.fehler.push(`${name}: ${err.message}`); }
+      }
+      return { testserver: false, pfad: s.pfad, ordner: r.ordner, dateien: r.dateien, einsortiert, fehler: r.fehler };
     } catch (err) { return melde(reply, err); }
   });
 

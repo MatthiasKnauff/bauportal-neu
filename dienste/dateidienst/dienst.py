@@ -572,6 +572,74 @@ def schreiben(a: Ablegen, x_schluessel: str | None = Header(default=None)):
         raise _deute(e) from e
 
 
+# ---------- Projektordner nach der Projektvorlage des Büros (wie bisher) ----------
+@app.post("/baum")
+def baum(a: Anfrage, x_schluessel: str | None = Header(default=None)):
+    """Ordner und Dateien unter einem Ordner (Pfad relativ dazu), auch leere Ordner – für die Projektvorlage. Höchstens 5000 Einträge."""
+    _pruefe(x_schluessel)
+    try:
+        v, wurzel = _ziel(a.zugang)
+        aus, offen = [], [""]
+        while offen and len(aus) < 5000:
+            rel = offen.pop()
+            for e in smbclient.scandir(_pfad(wurzel, "/".join(t for t in (a.pfad, rel) if t)), **v):
+                if e.name.startswith(("~$", ".")) or e.name in _UNSICHTBAR:
+                    continue
+                pfad, ordner = f"{rel}/{e.name}" if rel else e.name, bool(e.smb_info.file_attributes & 0x10)
+                aus.append({"pfad": pfad, "ordner": ordner})
+                if ordner:
+                    offen.append(pfad)
+        return {"eintraege": sorted(aus, key=lambda x: x["pfad"].lower())}
+    except Fehler:
+        raise
+    except Exception as e:  # noqa: BLE001
+        raise _deute(e) from e
+
+
+class Vorlage(Anfrage):
+    """pfad = neuer Projektordner, vorlage = Ordner der Projektvorlage; ordner = anzulegende Ordner (relativ zum Projektordner),
+    kopien = [Datei in der Vorlage, Ziel im Projektordner]. Vorhandenes bleibt, überschrieben wird nie."""
+    vorlage: str
+    ordner: list[str] = []
+    kopien: list[tuple[str, str]] = []
+
+
+@app.post("/vorlage")
+def vorlage(a: Vorlage, x_schluessel: str | None = Header(default=None)):
+    _pruefe(x_schluessel)
+    try:
+        v, wurzel = _ziel(a.zugang)
+        ziel = _pfad(wurzel, a.pfad)   # prüft alle Pfade vorab
+        for o in a.ordner:
+            _pfad(ziel, o)
+        for von, nach in a.kopien:
+            _pfad(wurzel, f"{a.vorlage}/{von}"); _pfad(ziel, nach)
+        _ordner_anlegen(v, wurzel, a.pfad)
+        angelegt, kopiert, fehler = 0, 0, []
+        for o in sorted(a.ordner, key=lambda x: x.count("/")):
+            try:
+                _ordner_anlegen(v, wurzel, f"{a.pfad}/{o}"); angelegt += 1
+            except Exception as e:  # noqa: BLE001 – Ordner überspringen, die übrigen laufen weiter
+                fehler.append(f"{o}: {_deute(e).text}"[:200])
+        for von, nach in a.kopien:
+            try:
+                with smbclient.open_file(_pfad(wurzel, f"{a.vorlage}/{von}"), mode="rb", **v) as f:
+                    daten = f.read()
+                with smbclient.open_file(_pfad(ziel, nach), mode="xb", **v) as f:   # x = nur anlegen, nie überschreiben
+                    f.write(daten)
+                kopiert += 1
+            except SMBOSError as e:
+                if e.errno != 17 and "NAME_COLLISION" not in str(e):
+                    fehler.append(f"{nach}: {_deute(e).text}"[:200])
+            except Exception as e:  # noqa: BLE001
+                fehler.append(f"{nach}: {_deute(e).text}"[:200])
+        return {"ordner": angelegt, "dateien": kopiert, "fehler": fehler}
+    except Fehler:
+        raise
+    except Exception as e:  # noqa: BLE001
+        raise _deute(e) from e
+
+
 # ---------- Amtliche Vordrucke (Bauantrag): Formularfelder lesen und ausfüllen – gespeichert wird hier nichts ----------
 class Formular(BaseModel):
     inhalt: str                          # PDF als Base64

@@ -2,6 +2,7 @@
 // am Rechner rechts die Vorschau (Karte, Angaben, Bearbeiten). Tastatur: ↑↓ wählen, Enter öffnen, F2 bearbeiten.
 // Bearbeiten öffnet die Projektkarte im Schwebefenster. Ordner auf dem Dateiserver, zu denen es noch kein Projekt gibt,
 // lassen sich beim Suchen direkt als Projekt anlegen. Favoriten und Zuletzt merkt sich der Server je Benutzer (projekt_merker).
+import { projektordnerFragen } from './projektordner';
 import { For, Show, createMemo, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { ausfuehren, sicht, lebende } from './unterbau/abgleich';
@@ -46,7 +47,7 @@ export function Projektwahl(p: { kartenZusatz: (z: Zeile) => JSX.Element }) {
       <Show when={offen()}>
         <WahlFenster unter={knopf} kartenZusatz={p.kartenZusatz} onZu={() => setOffen(false)} onNeu={(werte) => { setOffen(false); setNeu(werte); }} />
       </Show>
-      <Show when={neu()}>{(start) => <NeuFenster modell={modell('projekt')} start={start()} onZu={(id) => { setNeu(null); if (id) projektWaehlen(id); }} />}</Show>
+      <Show when={neu()}>{(start) => <NeuFenster modell={modell('projekt')} start={start()} onZu={(id) => { setNeu(null); if (id) { projektWaehlen(id); void projektordnerFragen(id); } }} />}</Show>
     </>
   );
 }

@@ -145,6 +145,23 @@ def main() -> None:
         r = c.post("/woerter", json={"name": "lv.docx", "inhalt": base64.b64encode(docx(["01 Erdarbeiten", "01.0010 Aushub 25 m3"])).decode()}, headers=k)
         assert r.status_code == 200 and [x[4] for x in r.json()["seiten"][0]["woerter"]][:3] == ["01", "Erdarbeiten", "01.0010"] and r.json()["seiten"][0]["bild"] is None, r.text
         assert c.post("/woerter", json={"name": "a.doc", "inhalt": base64.b64encode(b"x").decode()}, headers=k).status_code == 415
+        # Projektvorlage: Baum mit leeren Ordnern; anlegen und kopieren, nie überschreiben
+        os.makedirs(f"{ordner}/A0 Projektvorlage LEER/A000 1. Planung/A000 Gewerk 1")
+        os.makedirs(f"{ordner}/A0 Projektvorlage LEER/A000 Fotos")
+        open(f"{ordner}/A0 Projektvorlage LEER/A000 1. Planung/A000 Adressdatei.xlsx", "wb").write(b"xlsx")
+        r = c.post("/baum", json={"zugang": z, "pfad": "A0 Projektvorlage LEER"}, headers=k).json()["eintraege"]
+        assert [(e["pfad"], e["ordner"]) for e in r] == [("A000 1. Planung", True), ("A000 1. Planung/A000 Adressdatei.xlsx", False),
+                                                       ("A000 1. Planung/A000 Gewerk 1", True), ("A000 Fotos", True)], r
+        v = {"zugang": z, "pfad": "A483 Neubau", "vorlage": "A0 Projektvorlage LEER", "ordner": ["A483 1. Planung", "A483 Fotos"],
+             "kopien": [["A000 1. Planung/A000 Adressdatei.xlsx", "A483 1. Planung/A483 Adressdatei.xlsx"]]}
+        r = c.post("/vorlage", json=v, headers=k).json()
+        assert r == {"ordner": 2, "dateien": 1, "fehler": []}, r
+        assert open(f"{ordner}/A483 Neubau/A483 1. Planung/A483 Adressdatei.xlsx", "rb").read() == b"xlsx"
+        open(f"{ordner}/A483 Neubau/A483 1. Planung/A483 Adressdatei.xlsx", "wb").write(b"eigen")
+        assert c.post("/vorlage", json=v, headers=k).json()["dateien"] == 0, "vorhandene Datei bleibt"
+        assert open(f"{ordner}/A483 Neubau/A483 1. Planung/A483 Adressdatei.xlsx", "rb").read() == b"eigen"
+        assert c.post("/vorlage", json={**v, "ordner": ["../raus"]}, headers=k).status_code == 400
+        assert c.post("/vorlage", json={**v, "kopien": [["../x", "y"]]}, headers=k).status_code == 400
         # Verschieben: in einen (neuen) Unterordner, ohne zu überschreiben
         open(f"{ordner}/Eingang.pdf", "wb").write(b"%PDF eins")
         r = c.post("/verschieben", json={"zugang": z, "pfad": "Eingang.pdf", "nach": "Scans/verarbeitet"}, headers=k)

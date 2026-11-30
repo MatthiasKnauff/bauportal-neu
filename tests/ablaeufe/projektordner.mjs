@@ -1,0 +1,48 @@
+// Projektordner nach der Projektvorlage (wie bisher): neues Projekt → Fenster „Projektordner anlegen?“ → Ordner der Vorlage mit dem
+// Kürzel des Projekts, Dateien der Vorlage kopiert, Platzhalter weg; das Projekt bekommt den Ordner zugeordnet (Test-Dateiserver).
+import { chromium } from 'playwright';
+import fs from 'node:fs';
+const B = 'http://localhost:8000', SMB = fs.readFileSync('/tmp/pruef/smb.txt', 'utf8').trim();
+const br = await chromium.launch(); const fehler = [];
+const a = await (await br.newContext({ viewport: { width: 1388, height: 806 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.kacheln').waitFor();
+const bef = (b) => a.request.post(B + '/api/befehle', { data: { befehle: b.map((x) => ({ id: crypto.randomUUID(), gesehen: 0, ...x })) } });
+await bef([{ objekt: 'ablage', art: 'aendern', objektId: '00000000-0000-4000-8000-0000000ab1a6', werte: { freigabe: '\\\\127.0.0.1:4456\\projekte', benutzer: 'bauportal' } }]);
+await a.request.post(B + '/api/ablage/kennwort', { data: { kennwort: 'geheim-geheim' } });
+// die Vorlage auf dem Dateiserver (wie im Büro: „A0 Projektvorlage LEER“)
+fs.rmSync(`${SMB}/A0 Projektvorlage LEER`, { recursive: true, force: true }); fs.rmSync(`${SMB}/A490 Wohnhaus Kray`, { recursive: true, force: true });
+for (const d of ['A000 1. Planung/A000 Gewerk 1', 'A000 4. Durchführung/A000 Rechnungsprüfung', 'A000 Fotos']) fs.mkdirSync(`${SMB}/A0 Projektvorlage LEER/${d}`, { recursive: true });
+fs.writeFileSync(`${SMB}/A0 Projektvorlage LEER/A000 1. Planung/A000 Adressdatei.xlsx`, 'xlsx');
+await a.waitForTimeout(600);
+
+await a.locator('.projektwahl-knopf').click();
+await a.getByRole('searchbox').first().fill('Wohnhaus Kray');
+await a.getByRole('button', { name: '＋ Neues Projekt' }).click();
+const neu = a.getByRole('dialog');
+await neu.getByLabel('Projektnummer').fill('A490');
+await neu.getByRole('button', { name: 'Anlegen' }).click();
+const f = a.getByRole('dialog', { name: 'Projektordner anlegen?' });
+await f.waitFor();
+const text = await f.innerText();
+ok(/noch keinen Projektordner/.test(text) && /Ort: A490 Wohnhaus Kray/.test(text) && /Vorlage: A0 Projektvorlage LEER/.test(text), 'nach „Anlegen“: Fenster mit Ort und Vorlage');
+ok(/4 Ordner der Vorlage/.test(text), 'Ordner der Vorlage gezählt (ohne Platzhalter „Gewerk 1“)');
+await f.getByRole('button', { name: 'Anlegen' }).click();
+await a.getByText(/Projektordner angelegt – 4 Ordner, 1 Datei aus der Vorlage/).waitFor();
+const da = (p) => fs.existsSync(`${SMB}/A490 Wohnhaus Kray/${p}`);
+ok(da('A490 1. Planung') && da('A490 4. Durchführung/A490 Rechnungsprüfung') && da('A490 Fotos') && !da('A490 1. Planung/A490 Gewerk 1'), 'Ordner mit dem Kürzel des Projekts, Platzhalter weg');
+ok(fs.readFileSync(`${SMB}/A490 Wohnhaus Kray/A490 1. Planung/A490 Adressdatei.xlsx`, 'utf8') === 'xlsx', 'Datei der Vorlage kopiert und umbenannt');
+await a.waitForTimeout(800);
+const S = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
+ok(S.projekt.find((x) => x.werte.nummer === 'A490')?.werte.ordner === 'A490 Wohnhaus Kray', 'dem Projekt zugeordnet');
+// noch ein Projekt mit demselben Kürzel-Ordner: nichts anlegen, nur zuordnen
+await a.locator('.projektwahl-knopf').click();
+await a.getByRole('searchbox').first().fill('Kray zweit');
+await a.getByRole('button', { name: '＋ Neues Projekt' }).click();
+await a.getByRole('dialog').getByLabel('Projektnummer').fill('A490');
+await a.getByRole('dialog').getByRole('button', { name: 'Anlegen' }).click();
+await a.getByText(/Den Projektordner „A490 Wohnhaus Kray“ gibt es schon – er ist jetzt zugeordnet/).waitFor();
+ok(!(await a.getByRole('dialog', { name: 'Projektordner anlegen?' }).count()), 'vorhandener Ordner mit Unterordnern: keine Frage, nur zugeordnet');
+ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
+await br.close();

@@ -343,7 +343,7 @@ export function ObjektAnsicht(p: {
           <p>{w().frei.length} {w().frei.length === 1 ? m.titel : m.titelMehrzahl} in den Papierkorb legen? Zurückholen geht mit „Zurück“ oder aus dem Verlauf.</p>
           <Show when={w().bleiben}><p class="still-text">{w().bleiben} gewählte {w().bleiben === 1 ? 'bleibt, weil er' : 'bleiben, weil sie'} anderswo verwendet {w().bleiben === 1 ? 'wird' : 'werden'} (Projekt, Bautagebuch, Bauzeitenplan …).</p></Show>
         </Dialog>)}</Show>
-      <Show when={neu()}>{(start) => <NeuFenster modell={m} start={start()} verborgen={Object.keys(fest())} onZu={(id) => { setNeu(null); if (id) { setGewaehlt(id); rahmen.detailsZeigen(); } }} />}</Show>
+      <Show when={neu()}>{(start) => <NeuFenster modell={m} start={start()} verborgen={Object.keys(fest())} onZu={(id) => { setNeu(null); if (id) { setGewaehlt(id); rahmen.detailsZeigen(); a.nachNeu?.(id); } }} />}</Show>
     </div>
   );
 }

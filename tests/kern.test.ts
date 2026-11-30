@@ -2115,6 +2115,31 @@ test('Schichtmaterialien: Familien aus dem Baukasten, alter Schlüssel S-…, Op
   assert.match(datei('kukat1/k00001.kat'), /Mauerwerk KS +KS 17,5/);
 });
 
+test('Projektordner nach der Projektvorlage (wie bisher): Kürzel ersetzt, Platzhalter weg, Pfad mit Unterprojekten, Einsortieren', async () => {
+  const o = await import('../src/module/projekte/projektordner');
+  const baum = [{ pfad: 'A000 1. Planung', ordner: true }, { pfad: 'A000 1. Planung/A000 Adressdatei.xlsx', ordner: false },
+    { pfad: 'A000 1. Planung/A000 Gewerk 1', ordner: true }, { pfad: 'A000 1. Planung/A000 Gewerk 1/x.txt', ordner: false },
+    { pfad: 'A000 4. Durchführung', ordner: true }, { pfad: 'A000 4. Durchführung/A000 Rechnungsprüfung', ordner: true },
+    { pfad: 'A000 Fotos', ordner: true }, { pfad: 'A000 Fotos/Thumbs.db', ordner: false }];
+  assert.equal(o.vorlagenKuerzel(['A000 1. Planung', 'A000 Fotos', 'Sonstiges']), 'A000');
+  assert.deepEqual(o.vorlagePlan(baum, 'A483'), {
+    ordner: ['A483 1. Planung', 'A483 4. Durchführung', 'A483 Fotos', 'A483 4. Durchführung/A483 Rechnungsprüfung'],
+    kopien: [['A000 1. Planung/A000 Adressdatei.xlsx', 'A483 1. Planung/A483 Adressdatei.xlsx']] }, 'Gewerk-Platzhalter samt Inhalt und Thumbs.db fallen weg');
+  assert.equal(o.vorlageFinden(['A0 Projektvorlage', 'A0 Projektvorlage LEER', 'A483 Neubau']), 'A0 Projektvorlage LEER');
+  assert.equal(o.vorlageFinden(['A483 Neubau']), null);
+  assert.ok(o.hatKuerzel('A450.1 Kordts Feld', 'A450.1') && !o.hatKuerzel('A450.10 Weg', 'A450.1') && !o.hatKuerzel('A4501', 'A450'));
+  const fs: Record<string, string[]> = { '': ['A450 Siedlung', 'A483 Alt'], 'A450 Siedlung': ['A450.1 Kordts Feld'] };
+  const ordnerIn = async (p: string) => fs[p] ?? [];
+  assert.equal(await o.projektPfad('A450.22', 'A450.22 Neues Haus', ordnerIn), 'A450 Siedlung/A450.22 Neues Haus', 'Unterprojekt im Ordner des Hauptprojekts');
+  assert.equal(await o.projektPfad('A450.1', 'A450.1 Kordts', ordnerIn), 'A450 Siedlung/A450.1 Kordts Feld', 'vorhandener Ordner am Kürzel erkannt');
+  assert.equal(await o.projektPfad('A490', 'A490 Wohnhaus', ordnerIn), 'A490 Wohnhaus');
+  assert.equal(await o.projektPfad('M-001', 'M-001 Musterhaus', ordnerIn), 'M-001 Musterhaus', 'Nummer ohne Kürzel: Ordner heißt wie das Projekt');
+  assert.equal(o.ordnerName('A490 Haus: Mitte/Süd.'), 'A490 Haus Mitte Süd');
+  const ordner = o.vorlagePlan(baum, 'A483').ordner;
+  assert.equal(o.einsortieren('Rechnungsprüfung Rohbau.pdf', ordner), 'A483 4. Durchführung/A483 Rechnungsprüfung');
+  assert.equal(o.einsortieren('IMG_0001.jpg', ordner), '', 'passt nichts: bleibt liegen');
+});
+
 test('Bietertextergänzung: im Langtext, im Ausdruck und in GAEB (TextComplement) hin und zurück', async () => {
   const t = await import('../src/kern/textergaenzung');
   const g = await import('../src/module/ava/gaeb');
