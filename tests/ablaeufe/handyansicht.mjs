@@ -27,6 +27,22 @@ for (const name of apps) {
   ok(!ueber.length, `${name}: nichts ragt seitlich heraus ${ueber.join(', ')}`);
   ok(await a.locator('.handyleiste').isVisible(), `${name}: Leiste unten`);
   await a.screenshot({ path: `/tmp/pruef/handy-${name.replace(/[^\wäöüß]+/gi, '_')}.png` });
+  // mit Einträgen: den ersten öffnen (Karte oder Zeile) – auch die Detailkarte ragt nicht heraus
+  const erster = a.locator('.platz-mitte .standardkarte, .platz-mitte .kachelliste-eintrag, .platz-mitte tbody tr:not([aria-hidden])').first();
+  if (await erster.count()) {
+    await erster.click().catch(() => undefined); await a.waitForTimeout(600);
+    const u = await breit();
+    ok(!u.length, `${name}, geöffneter Eintrag: nichts ragt seitlich heraus ${u.join(', ')}`);
+    await a.screenshot({ path: `/tmp/pruef/handy-${name.replace(/[^\wäöüß]+/gi, '_')}-karte.png` });
+  }
+}
+// Ausschreibung mit LV (nach ava.mjs): LV öffnen – Positionen am Handy ohne seitliches Herausragen
+await start();
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click();
+if (await a.getByText('034 · Malerarbeiten').count()) {
+  await a.getByText('034 · Malerarbeiten').first().click(); await a.waitForTimeout(1000);
+  const u = await breit(); ok(!u.length, 'Ausschreibung, LV geöffnet: nichts ragt seitlich heraus ' + u.join(', '));
+  await a.screenshot({ path: '/tmp/pruef/handy-lv.png' });
 }
 // Mein Konto (über das Benutzermenü): Text mit Rand, die Zu-tun-Regeln ragen nicht heraus
 await a.locator('.kopf').getByRole('button', { name: /^M$|Matthias/ }).first().click();

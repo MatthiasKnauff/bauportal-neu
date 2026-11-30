@@ -2093,7 +2093,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 @media (max-width: 820px) { .partner-flaeche { flex-direction: column; } .partner-werkzeug { width: auto; border-left: 0; border-top: 1px solid var(--rand); max-height: 40vh; } }
 
 /* Alles offen (Post & Vorgänge) und „Zu tun“ auf der Startseite – dieselbe Zeile */
-.alles-offen { display: flex; flex-direction: column; gap: calc(8 * var(--px)); max-width: calc(900 * var(--px)); }
+.alles-offen { display: flex; flex-direction: column; gap: calc(8 * var(--px)); max-width: calc(900 * var(--px)); padding: calc(12 * var(--px)); }
 .ao-neu { display: flex; gap: calc(8 * var(--px)); }
 .ao-neu input { flex: 1; min-width: 0; }
 .ao-liste { display: flex; flex-direction: column; }

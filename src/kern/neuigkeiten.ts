@@ -15,9 +15,11 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-30-neumail', zeit: '2026-11-30T21:30', app: 'verwaltung', ansicht: 'neumail', titel: 'Neuigkeiten-Mail (wie bisher)',
+  { id: '2026-12-01-offen-rand', zeit: '2026-12-01T02:40', stand: 'NEU', app: 'post', ansicht: 'offen', titel: '„Alles offen“ mit Rand',
+    text: 'Die Liste „Alles offen“ hat jetzt einen Rand – am Handy klebte sie bisher an den Seiten.' },
+  { id: '2026-11-30-neumail', zeit: '2026-11-30T21:30', stand: '1ea5c83', app: 'verwaltung', ansicht: 'neumail', titel: 'Neuigkeiten-Mail (wie bisher)',
     text: 'Verwaltung → Neuigkeiten-Mail: Meldungen aus „Was ist neu“ aufnehmen oder frei schreiben – als „Neu“ oder „Schon gewusst?“, mit Bild (auch Strg+V) und Schritten – und als gestaltete Mail an eine Adresse schicken. Rechts die Vorschau, „Test an mich“ zuerst; verschickt wird über den Postausgang. Der Knopf „Im Bauportal ansehen“ in der Mail zeigt die Neuigkeit an ihrer Stelle. Nur für Administrator:innen.' },
-  { id: '2026-12-01-projektordner', zeit: '2026-12-01T02:10', stand: 'NEU', app: 'verwaltung', titel: 'Projektordner nach der Vorlage (wie bisher)',
+  { id: '2026-12-01-projektordner', zeit: '2026-12-01T02:10', stand: '425b2d4', app: 'verwaltung', titel: 'Projektordner nach der Vorlage (wie bisher)',
     text: 'Nach „Anlegen“ eines Projekts fragt ein Fenster, ob der Ordner auf dem Dateiserver nach der Projektvorlage des Büros angelegt werden soll: Ordner der Vorlage mit dem Kürzel des Projekts statt „A000“, Dateien der Vorlage kopiert, Platzhalter wie „Gewerk 1“ bleiben weg; Unterprojekte („A450.2“) kommen in den Ordner des Hauptprojekts. Lose Dateien in einem schon vorhandenen Ordner werden mit Vorschlag einsortiert. Gibt es den Ordner schon mit Unterordnern, wird er nur zugeordnet. Die Vorlage ist der Ordner „… Projektvorlage …“ der Ablage oder der in Verwaltung → Ablage eingestellte. Der Testserver legt nichts an.' },
   { id: '2026-12-01-handy-link', zeit: '2026-12-01T01:20', stand: '2db7c24', app: 'gebaeudemodell', titel: 'Handy: „Link an mich senden“ (wie bisher)',
     text: 'In Apps, die am Handy nur zum Ansehen sind, steht oben „bearbeiten am Rechner“ – daneben jetzt wieder „Link an mich senden“: Die Adresse genau dieser Stelle kommt als Mail an dich, am Rechner geht es dort weiter. Wiki am Handy wie bisher zum Ansehen (Neues am Rechner), Bauantrag nur zum Ansehen. Mein Konto und Darstellung gehen am Handy ganz – mit Rand, die Zu-tun-Regeln untereinander statt als breite Tabelle.' },
