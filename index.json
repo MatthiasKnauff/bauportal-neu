@@ -160,6 +160,16 @@
      "sha256": "3e42f479c9152c67afab056a26f821911c3fba0ecc7c4b6dde40ff8cca44de4e"
     }
    ]
+  },
+  {
+   "id": "bauteilvorlagen",
+   "titel": "Bauteil-Baukasten",
+   "beschreibung": "489 Bauteilvorlagen nach DIN 276 (3. Ebene) mit Schichten zur Auswahl – jede Option hängt mit Mengenfaktor an Positionen der Positionsdatenbank; Preis = Σ Faktor × Einheitspreis.",
+   "version": 1,
+   "stand": "2026-11",
+   "quelle": "Bauteil-Baukasten des bisherigen Bauportals (eigene Aufbauten aus der Positionsdatenbank, GK3)",
+   "datei": "bauteilvorlagen/bauteilvorlagen-1.json",
+   "sha256": "2183911fff003118fa5be64bba791846c79cf3c7487c57e59dba19ced1b9268e"
   }
  ]
 }
