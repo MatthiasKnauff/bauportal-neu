@@ -1,0 +1,58 @@
+// „Alles offen“: eine Liste aus Aufgaben, Bautagebuch, Terminen, Verzug, Fristen und Erinnerungen – nach Zeit gegliedert.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { allesOffen, naechste, nachZeit, passtFilter } from '../src/module/post/offen';
+
+const z = (id: string, werte: Record<string, unknown>) => ({ id, werte: werte as never });
+
+test('Alles offen: Quellen, Rügen ersetzen Termin und Verzug, Gliederung', () => {
+  const heute = '2026-11-30';   // Montag
+  const q = {
+    ich: { id: 'ich', email: 'Ich@Buero.de' }, heute,
+    aufgaben: [z('a1', { titel: 'Statik nachfordern', personen: 'ich', von: 'ich', faellig: '2026-12-02' }),
+      z('a2', { titel: 'Plan prüfen', personen: 'kollege', von: 'ich' }),
+      z('a3', { titel: 'Fremd', personen: 'kollege', von: 'kollege' }),
+      z('a4', { titel: 'Erledigt', personen: 'ich', erledigt: true }),
+      z('a5', { titel: 'Von Kollegin\nzweite Zeile', personen: 'ich', von: 'kollege', faellig: '2026-11-20' })],
+    eintraege: [z('m1', { art: 'mangel', text: 'Riss Wand', firma: 'f1', projekt: 'p', frist: '2026-11-30' }),
+      z('m2', { art: 'mangel', text: 'erledigt', erledigt: true, projekt: 'p' }),
+      z('w1', { art: 'weisung', text: 'Baustelle sichern', projekt: 'p' }),
+      z('n1', { art: 'anwesend', nicht_da: true, firma: 'f1', bericht: 'b1', projekt: 'p' }),
+      z('n2', { art: 'anwesend', nicht_da: true, firma: 'f1', bericht: 'b2', projekt: 'p' }),
+      z('n3', { art: 'anwesend', nicht_da: true, firma: 'f2', bericht: 'b1', projekt: 'p' })],
+    berichte: { b1: z('b1', { datum: '2026-11-10' }), b2: z('b2', { datum: '2026-11-25' }) },
+    vorgaenge: [z('r1', { art: 'terminruege', firma: 'f2', projekt: 'p', datum: '2026-11-12', frist: '2026-12-20', betreff: 'Terminrüge' }),
+      z('r2', { art: 'terminruege', firma: 'f1', projekt: 'p', datum: '2026-11-15', erledigt: true, frist: '2026-11-29' })],
+    nachrichten: [z('e1', { art: 'erinnerung', stand: 'wartet', an: 'ich@buero.de', betreff: 'Erinnerung: Abnahme', faellig: '2026-12-10T08:00' }),
+      z('e2', { art: 'erinnerung', stand: 'gesendet', an: 'ich@buero.de', betreff: 'alt' }),
+      z('e3', { art: 'erinnerung', stand: 'wartet', an: 'andere@buero.de', betreff: 'nicht meins' }),
+      z('e4', { art: 'erinnerung', stand: 'wartet', an: 'ich@buero.de', betreff: 'Frist Mangel', quelle: 'bericht_eintrag|m1' })],
+    verzug: [{ projekt: 'p', firma: 'f1', leistung: 'Mauern', id: 'v1', verzug: 6 }, { projekt: 'p', firma: 'f1', leistung: 'Decke', id: 'v2', verzug: 8 },
+      { projekt: 'p', firma: 'f2', leistung: 'Putz', id: 'v3', verzug: 9 }, { projekt: 'p', firma: 'f3', leistung: 'Estrich', id: 'v4', verzug: 2 }],
+    name: (o: string, id: string) => `${o}:${id}`,
+  };
+  const L = allesOffen(q);
+  const k = (key: string) => L.find((x) => x.key === key);
+  assert.equal(k('a:a1')?.art, 'aufgabe');
+  assert.equal(k('a:a2')?.art, 'warte');
+  assert.ok(!k('a:a3') && !k('a:a4'));
+  assert.equal(k('a:a5')?.titel, 'Von Kollegin');
+  assert.match(k('a:a5')!.text, /von benutzer:kollege/);
+  assert.equal(k('b:m1')?.art, 'mangel'); assert.ok(!k('b:m2'));
+  assert.match(k('b:w1')!.text, /ohne Frist/);
+  // f1: Rüge vom 15.11. erledigt → nur der Ausfall danach zählt; f2: Rüge läuft → kein Termin, kein Verzug
+  assert.equal(k('t:p|f1')?.titel, 'kontakt:f1 – 1 Tag nicht da');
+  assert.equal(k('t:p|f1')?.faellig, '2026-11-25');
+  assert.ok(!k('t:p|f2') && !k('v:p|f2'));
+  assert.equal(k('v:p|f1')?.titel, 'kontakt:f1 – ca. 8 AT im Verzug');
+  assert.equal(k('v:p|f1')?.firma, 'f1');
+  assert.ok(!k('v:p|f3'));   // unter der Rügeschwelle
+  assert.equal(k('f:r1')?.art, 'frist'); assert.ok(!k('f:r2'));
+  assert.equal(k('e:e1')?.titel, 'Abnahme'); assert.equal(k('e:e1')?.faellig, '2026-12-10'); assert.ok(!k('e:e2') && !k('e:e3') && !k('e:e4'));
+  assert.ok(!L.filter((x) => passtFilter(x, 'alle')).some((x) => x.art === 'warte'));
+  const g = nachZeit(L.filter((x) => passtFilter(x, 'alle')), heute);
+  assert.deepEqual(g.map((x) => x.titel), ['Überfällig', 'Heute', 'Diese Woche', 'Später', 'Ohne Datum']);
+  assert.ok(g[0]!.rot);
+  assert.deepEqual(g[2]!.punkte.map((x) => x.key), ['a:a1']);   // bis Sonntag 06.12.
+  assert.deepEqual(naechste(L, heute, 2).map((x) => x.key), ['a:a5', 't:p|f1']);
+});

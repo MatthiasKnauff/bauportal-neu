@@ -1,0 +1,123 @@
+// „Alles offen“ (wie bisher, eine Liste, zwei Orte): was zu erledigen ist – eigene Aufgaben, Mängel, Weisungen und „Zu erledigen“
+// aus dem Bautagebuch, Termine (Firma laut Plan erwartet, nicht da), Verzug laut Bauzeitenplan, Fristen der Vorgänge und Rügen,
+// fällige Erinnerungen. Post & Vorgänge zeigt die ganze Liste, die Startseite die nächsten Punkte daraus.
+// Reine Rechnung – im Browser und in den Tests gleich.
+import type { Werte } from '../../kern/modell';
+import { RUEGE_AB } from '../bautagebuch/soll';
+
+export type OffenArt = 'aufgabe' | 'mangel' | 'weisung' | 'termin' | 'verzug' | 'erinnerung' | 'frist' | 'warte';
+/** Auswahl oben in der Liste (wie bisher): „Alle“ ohne „Warte auf“. */
+export const OFFEN_FILTER: { k: 'alle' | OffenArt | 'bautagebuch'; titel: string }[] = [
+  { k: 'alle', titel: 'Alle' }, { k: 'aufgabe', titel: 'Aufgaben' }, { k: 'mangel', titel: 'Mängel' }, { k: 'weisung', titel: 'Weisungen' },
+  { k: 'termin', titel: 'Termine' }, { k: 'verzug', titel: 'Verzug' }, { k: 'frist', titel: 'Fristen' }, { k: 'erinnerung', titel: 'Erinnerungen' }, { k: 'warte', titel: 'Warte auf' }];
+export const OFFEN_WORT: Record<OffenArt, string> = { aufgabe: 'Aufgabe', mangel: 'Mangel', weisung: 'Weisung', termin: 'Termin', verzug: 'Verzug', erinnerung: 'Erinnerung', frist: 'Frist', warte: 'Warte auf' };
+
+export interface OffenPunkt {
+  key: string;
+  art: OffenArt;
+  titel: string;
+  text: string;            // zweite Zeile: Firma, Herkunft …
+  projekt: string;
+  faellig: string;         // ISO-Datum oder ''
+  ziel: { objekt: string; id: string };   // wohin ein Klick führt
+  haken?: { objekt: string; id: string };   // abhakbar: Feld „erledigt“ dieses Objekts
+  firma?: string;          // bei Termin und Verzug: die Firma (für die Terminrüge)
+}
+type Z = { id: string; werte: Werte };
+
+export interface OffenQuellen {
+  ich: { id: string; email: string };
+  heute: string;
+  aufgaben: Z[];        // eigene Aufgaben (Post & Vorgänge)
+  eintraege: Z[];       // Einträge der Tagesberichte
+  berichte: Record<string, Z | undefined>;   // Tagesberichte (für das Datum der „nicht da“-Einträge)
+  vorgaenge: Z[];       // Vorgänge und Rügen (Post & Vorgänge)
+  nachrichten: Z[];     // Postausgang (Erinnerungen)
+  verzug: { projekt: string; firma: string; leistung: string; id: string; verzug: number }[];   // laufende Leistungen laut gültigem Bauzeitenplan
+  name: (objekt: string, id: string) => string;
+}
+
+const erste = (t: unknown) => String(t ?? '').split('\n')[0]!.slice(0, 160);
+const tageText = (n: number) => `${String(n).replace('.', ',')} AT`;
+
+/** Alle offenen Punkte. Was schon als Rüge mit Frist läuft (Terminrüge an die Firma, nicht erledigt), steht dort als Frist –
+ *  Termine und Verzug derselben Firma kommen dann nicht noch einmal. */
+export function allesOffen(q: OffenQuellen): OffenPunkt[] {
+  const aus: OffenPunkt[] = [];
+  const firma = (id: unknown) => (id ? q.name('kontakt', String(id)) : '');
+  for (const a of q.aufgaben) {
+    if (a.werte.erledigt === true) continue;
+    const an = String(a.werte.personen ?? '').split(',').filter(Boolean), von = String(a.werte.von ?? '');
+    const meins = an.includes(q.ich.id) || (!an.length && von === q.ich.id), warte = von === q.ich.id && an.length > 0 && !an.includes(q.ich.id);
+    if (!meins && !warte) continue;
+    aus.push({ key: `a:${a.id}`, art: warte ? 'warte' : 'aufgabe', titel: erste(a.werte.titel) || 'Aufgabe', projekt: String(a.werte.projekt ?? ''), faellig: String(a.werte.faellig ?? ''),
+      text: [warte ? an.map((id) => q.name('benutzer', id)).join(', ') : von && von !== q.ich.id ? `von ${q.name('benutzer', von)}` : '', erste(a.werte.notiz)].filter(Boolean).join(' · '),
+      ziel: { objekt: 'aufgabe', id: a.id }, haken: { objekt: 'aufgabe', id: a.id } });
+  }
+  for (const e of q.eintraege) {
+    const art = String(e.werte.art);
+    if (!['mangel', 'weisung', 'aufgabe'].includes(art) || e.werte.erledigt === true) continue;
+    const frist = String(e.werte.frist ?? '');
+    aus.push({ key: `b:${e.id}`, art: art === 'aufgabe' ? 'aufgabe' : (art as OffenArt), titel: erste(e.werte.text) || (art === 'mangel' ? 'Mangel' : art === 'weisung' ? 'Weisung' : 'Zu erledigen'),
+      projekt: String(e.werte.projekt ?? ''), faellig: frist,
+      text: [firma(e.werte.firma), art === 'aufgabe' ? 'aus dem Bautagebuch' : '', frist && frist < q.heute ? 'Frist abgelaufen' : frist ? '' : 'ohne Frist'].filter(Boolean).join(' · '),
+      ziel: { objekt: 'bericht_eintrag', id: e.id }, haken: { objekt: 'bericht_eintrag', id: e.id } });
+  }
+  // laufende Terminrügen: je Projekt und Firma die neueste – Termine davor und Verzug sind damit „in Arbeit“
+  const ruege = new Map<string, string>();
+  for (const v of q.vorgaenge) if (v.werte.art === 'terminruege' && v.werte.firma) {
+    const k = `${String(v.werte.projekt)}|${String(v.werte.firma)}`, d = String(v.werte.datum ?? '');
+    if (v.werte.erledigt !== true) ruege.set(k, '9999'); else if (!ruege.has(k) || ruege.get(k)! < d) ruege.set(k, d);
+  }
+  const termine = new Map<string, { projekt: string; firma: string; tage: string[] }>();
+  for (const e of q.eintraege) {
+    if (e.werte.art !== 'anwesend' || e.werte.nicht_da !== true || !e.werte.firma) continue;
+    const tag = String(q.berichte[String(e.werte.bericht)]?.werte.datum ?? ''), k = `${String(e.werte.projekt)}|${String(e.werte.firma)}`;
+    if (!tag || (ruege.get(k) ?? '') >= tag) continue;
+    (termine.get(k) ?? termine.set(k, { projekt: String(e.werte.projekt), firma: String(e.werte.firma), tage: [] }).get(k)!).tage.push(tag);
+  }
+  for (const [k, t] of termine) {
+    t.tage.sort();
+    aus.push({ key: `t:${k}`, art: 'termin', titel: `${firma(t.firma)} – ${t.tage.length} ${t.tage.length === 1 ? 'Tag' : 'Tage'} nicht da`, projekt: t.projekt, faellig: t.tage[0]!,
+      text: 'laut Bauzeitenplan erwartet, im Bautagebuch nicht da', ziel: { objekt: 'kontakt', id: t.firma }, firma: t.firma });
+  }
+  const verzug = new Map<string, { projekt: string; firma: string; at: number; leistungen: string[]; id: string }>();
+  for (const v of q.verzug) {
+    if (!v.firma || v.verzug < RUEGE_AB) continue;
+    const k = `${v.projekt}|${v.firma}`;
+    if (ruege.get(k) === '9999') continue;
+    const g = verzug.get(k) ?? verzug.set(k, { projekt: v.projekt, firma: v.firma, at: 0, leistungen: [], id: v.id }).get(k)!;
+    g.at = Math.max(g.at, v.verzug); g.leistungen.push(v.leistung);
+  }
+  for (const [k, g] of verzug) aus.push({ key: `v:${k}`, art: 'verzug', titel: `${firma(g.firma)} – ca. ${tageText(g.at)} im Verzug`, projekt: g.projekt, faellig: q.heute,
+    text: g.leistungen.slice(0, 3).join(', '), ziel: { objekt: 'vorgang', id: g.id }, firma: g.firma });
+  for (const v of q.vorgaenge) {
+    if (!v.werte.frist || v.werte.erledigt === true) continue;
+    aus.push({ key: `f:${v.id}`, art: 'frist', titel: erste(v.werte.betreff) || 'Vorgang mit Frist', projekt: String(v.werte.projekt ?? ''), faellig: String(v.werte.frist),
+      text: firma(v.werte.firma), ziel: { objekt: 'postvorgang', id: v.id }, haken: { objekt: 'postvorgang', id: v.id } });
+  }
+  // Eine Erinnerung an einer Sache, die selbst in der Liste steht (Frist eines Mangels …), ist nur deren Datum – sie steht nicht noch einmal da.
+  const mail = q.ich.email.trim().toLowerCase(), sachen = new Set(aus.map((x) => `${x.ziel.objekt}|${x.ziel.id}`));
+  for (const n of q.nachrichten) {
+    if (n.werte.art !== 'erinnerung' || n.werte.stand !== 'wartet' || !mail || String(n.werte.an ?? '').trim().toLowerCase() !== mail || sachen.has(String(n.werte.quelle ?? ''))) continue;
+    aus.push({ key: `e:${n.id}`, art: 'erinnerung', titel: String(n.werte.betreff ?? '').replace(/^Erinnerung: /, '') || 'Erinnerung', projekt: String(n.werte.projekt ?? ''),
+      faellig: String(n.werte.faellig ?? '').slice(0, 10), text: erste(n.werte.text), ziel: { objekt: 'nachricht', id: n.id } });
+  }
+  return aus;
+}
+
+/** Passt der Punkt zur Auswahl oben? „Alle“ ohne „Warte auf“. */
+export const passtFilter = (x: OffenPunkt, k: string) => (k === 'alle' ? x.art !== 'warte' : x.art === k);
+
+/** Nach Zeit gegliedert (wie bisher): Überfällig · Heute · Diese Woche · Später · Ohne Datum – je nach Datum sortiert. */
+export function nachZeit(punkte: OffenPunkt[], heute: string): { titel: string; rot: boolean; punkte: OffenPunkt[] }[] {
+  const d = new Date(`${heute}T12:00:00`), so = new Date(d); so.setDate(d.getDate() + (7 - ((d.getDay() + 6) % 7)) - 1);
+  const wo = so.toLocaleDateString('sv');
+  const sort = (a: OffenPunkt, b: OffenPunkt) => a.faellig.localeCompare(b.faellig) || a.titel.localeCompare(b.titel, 'de');
+  return ([['Überfällig', (x: OffenPunkt) => !!x.faellig && x.faellig < heute, true], ['Heute', (x: OffenPunkt) => x.faellig === heute, false],
+    ['Diese Woche', (x: OffenPunkt) => x.faellig > heute && x.faellig <= wo, false], ['Später', (x: OffenPunkt) => x.faellig > wo, false], ['Ohne Datum', (x: OffenPunkt) => !x.faellig, false]] as const)
+    .map(([titel, fn, rot]) => ({ titel, rot, punkte: punkte.filter(fn).sort(sort) })).filter((g) => g.punkte.length);
+}
+
+/** Die nächsten Punkte für die Startseite: das Dringendste zuerst (Überfällige, dann nach Datum, ohne Datum zuletzt). */
+export const naechste = (punkte: OffenPunkt[], heute: string, n: number) => nachZeit(punkte.filter((x) => x.art !== 'warte'), heute).flatMap((g) => g.punkte).slice(0, n);

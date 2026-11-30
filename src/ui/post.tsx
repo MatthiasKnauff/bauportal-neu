@@ -76,7 +76,8 @@ const NEU: { gruppe: string; wahl: { k: string; zeichen: string; titel: string; 
     { k: 'nachricht', zeichen: '✉', titel: 'Nachricht', text: 'An Firmen und Beteiligte – mit Signatur, landet im Verlauf' },
     { k: 'gespraech', zeichen: '📝', titel: 'Vorgang festhalten', text: 'Telefonat, Besprechung, Notiz – auf Wunsch als PDF an die Firma' },
     { k: 'datei', zeichen: '📎', titel: 'Datei versenden', text: 'Dateien aus der Ablage oder vom Gerät' },
-    { k: 'erinnerung', zeichen: '⏰', titel: 'Erinnerung', text: 'An mich oder Kolleg:innen, an einem Tag – gebündelt per Mail' }] },
+    { k: 'erinnerung', zeichen: '⏰', titel: 'Erinnerung', text: 'An mich oder Kolleg:innen, an einem Tag – gebündelt per Mail' },
+    { k: 'aufgabe', zeichen: '☑', titel: 'Aufgabe', text: 'Für mich oder Kolleg:innen – steht unter „Alles offen“ und auf der Startseite' }] },
   { gruppe: 'Schreiben an Firmen (VOB/B)', wahl: [
     { k: 'ruege4', zeichen: '⚠', titel: 'Mängelrüge vor Abnahme', text: '§ 4 Abs. 7 – Mängel während der Ausführung beseitigen, ggf. mit Kündigungsandrohung' },
     { k: 'ruege13', zeichen: '🏁', titel: 'Mängelrüge nach Abnahme', text: '§ 13 Abs. 5 – Mängelansprüche in der Gewährleistung' },
@@ -130,6 +131,14 @@ export function ErinnerungFenster() {
   return <Show when={erinnerungFuer() !== null}><NeueErinnerung projekt={erinnerungFuer()!} onZu={() => setErinnerungFuer(null)} /></Show>;
 }
 
+/** Neuer Vorgang der Art (bei Rügen mit Frist in zwei Wochen und dem Satz der Art) – danach steht er in seiner Karte. */
+export function vorgangAnlegen(projekt: string, k: string, mehr: Werte = {}): void {
+  const id = neueKennung(), w: Werte = { ...vorgangVorgabe(), projekt, art: k, ...(RUEGEN.includes(k) ? { frist: inTagen(14), betreff: VORGANGSARTEN.find((a) => a.wert === k)!.titel.replace(/ \(.*\)$/, '') } : {}), ...(k === 'ruege4' ? { kuendigung: true } : {}), ...mehr };
+  w.einleitung = satzDerArt(w) || null;
+  ausfuehren({ objekt: 'postvorgang', art: 'anlegen', objektId: id, werte: w }, `${VORGANGSARTEN.find((a) => a.wert === k)?.titel ?? 'Vorgang'} anlegen`);
+  springeZu('postvorgang', id, { projekt, modul: 'post', ansicht: 'vorgaenge' });
+}
+
 /** „Neu …“: Auswahl, was angelegt wird – ein Vorgang steht danach gleich in seiner Karte. */
 export function NeuWahl() {
   const neu = (k: string) => {
@@ -143,10 +152,13 @@ export function NeuWahl() {
       mailSchreiben({ titel: k === 'datei' ? 'Datei versenden' : 'Nachricht', projekt, ids, vorab: [], betreff: '', anhaenge: [], dateien: k === 'datei', freieAdresse: true });
       return;
     }
-    const id = neueKennung(), w: Werte = { ...vorgangVorgabe(), projekt, art: k, ...(RUEGEN.includes(k) ? { frist: inTagen(14), betreff: VORGANGSARTEN.find((a) => a.wert === k)!.titel.replace(/ \(.*\)$/, '') } : {}), ...(k === 'ruege4' ? { kuendigung: true } : {}) };
-    w.einleitung = satzDerArt(w) || null;
-    ausfuehren({ objekt: 'postvorgang', art: 'anlegen', objektId: id, werte: w }, `${VORGANGSARTEN.find((a) => a.wert === k)?.titel ?? 'Vorgang'} anlegen`);
-    springeZu('postvorgang', id, { projekt, modul: 'post', ansicht: 'vorgaenge' });
+    if (k === 'aufgabe') {
+      const id = neueKennung();
+      ausfuehren({ objekt: 'aufgabe', art: 'anlegen', objektId: id, werte: { titel: 'Neue Aufgabe', von: ich().id, personen: ich().id, projekt } }, 'Aufgabe anlegen');
+      springeZu('aufgabe', id, { projekt, modul: 'post', ansicht: 'offen' });
+      return;
+    }
+    vorgangAnlegen(projekt, k);
   };
   return (
     <Show when={neuWahlOffen()}>

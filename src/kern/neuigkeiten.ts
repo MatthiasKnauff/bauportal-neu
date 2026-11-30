@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-30-partner-einzeichnen', zeit: '2026-11-30T09:30', stand: 'NEU', app: 'dateien', titel: 'Partnerportal: Pläne zum Einzeichnen',
+  { id: '2026-11-30-alles-offen', zeit: '2026-11-30T10:30', stand: 'NEU', app: 'post', ansicht: 'offen', titel: 'Alles offen und „Zu tun“ auf der Startseite',
+    text: 'In Post & Vorgänge steht unter „Alles offen“ eine Liste für alles, was zu erledigen ist: eigene Aufgaben, Mängel, Weisungen und „Zu erledigen“ aus dem Bautagebuch, Termine (Firma laut Plan erwartet, nicht da), Verzug laut Bauzeitenplan, Fristen der Vorgänge und Rügen, Erinnerungen – nach Zeit gegliedert (Überfällig, Heute, Diese Woche …). Oben wählen, was gezeigt wird, „Warte auf“ sind Aufgaben an andere; der Haken erledigt, rechts steht die Karte. „+ Neue Aufgabe“ und „Neu … → Aufgabe“ legen eigene Aufgaben an. Die Startseite zeigt unter „Zu tun“ die nächsten Punkte daraus.' },
+  { id: '2026-11-30-partner-einzeichnen', zeit: '2026-11-30T09:30', stand: 'eb671bb', app: 'dateien', titel: 'Partnerportal: Pläne zum Einzeichnen',
     text: 'Beim Freigeben von Dateien gibt es den Schalter „Pläne zum Einzeichnen“. Die Partner:in öffnet ein PDF dann mit „Ansehen & einzeichnen“ und zeichnet mit denselben Werkzeugen wie im Bauportal (Stift, Marker, Pfeil, Kreis, Haken, Text …) – ohne Anmeldung. Ihre Striche liegen als eigene Ebene auf dem Plan, das Büro sieht sie sofort (mit ihrem Namen), sie selbst sieht auch die Striche des Büros; löschen kann sie nur ihre eigenen.' },
   { id: '2026-11-30-partner-dateien', zeit: '2026-11-30T08:30', stand: '36fbecf', app: 'dateien', titel: 'Partnerportal: Dateien freigeben',
     text: 'In „Pläne und Dateien“ an einer Datei „Freigeben …“ (auch im Kontextmenü): weitere Dateien aus dem Projektordner dazunehmen, Link je Person anlegen. Die Partner:in sieht genau diese Dateien mit Vorschau, kann sie ansehen und herunterladen – ohne Anmeldung, mit Ablaufdatum, jederzeit zurückziehbar.' },

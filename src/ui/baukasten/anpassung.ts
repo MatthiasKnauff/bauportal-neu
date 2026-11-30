@@ -79,6 +79,8 @@ export interface Anpassung {
   linksZuerst?: boolean;
   // --- Details (rechts), eigene ---
   /** Statt der Detailkarte des gewählten Eintrags etwas anderes rechts; ohne Rückgabe bleibt der Platz rechts leer. */
+  /** Rechts, solange keine Zeile der Ansicht gewählt ist – z. B. ein Eintrag aus einer anderen Objektart, den die Mitte zeigt (Alles offen); undefined: der Hinweis. */
+  detailsOhneWahl?: (heftzwecke: () => JSX.Element) => JSX.Element | undefined;
   details?: (z: Zeile, heftzwecke: () => JSX.Element, standard: () => JSX.Element) => JSX.Element | undefined;   // heftzwecke: die eine Heftzwecke der rechten Seite (in den eigenen Kopf setzen); standard: die Karte, die sonst stünde
   /** Was rechts steht, solange nichts gewählt ist (Vorgabe: „Einen Eintrag anklicken …“). */
   detailsHinweis?: string;

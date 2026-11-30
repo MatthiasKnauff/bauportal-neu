@@ -26,6 +26,7 @@ import { Kopfleiste } from './baukasten/kopfleiste';
 import { Suche, type Seite, type Treffer } from './suche';
 import { Hilfe } from './hilfe';
 import { Projektkacheln } from './startkacheln';
+import { ZuTun } from './allesoffen';
 import { setSprung, springeZu, sprung } from './sprung';
 import { AppUmgebung } from './baukasten/rahmen';
 import { projektId } from './projekt';
@@ -356,6 +357,7 @@ function Portal() {
                   <For each={module()}>{(m) => <button class="kachel app-kachel" role="listitem" onClick={() => { setModulId(m.modul.id); setAnsichtId(''); }}><AppSymbol id={m.modul.id} zeichen={m.modul.zeichen} /><span class="app-kachel-text"><strong>{m.modul.name}</strong><span title={m.modul.beschreibung}>{m.modul.beschreibung}</span></span></button>}</For>
                   <For each={module().flatMap((m) => (m.modul.kacheln ?? []).map((k) => ({ m, k })))}>{(x) => <button class="kachel app-kachel" role="listitem" onClick={() => oeffne(x.m.modul.id, x.k.ansicht)}><AppSymbol id={x.m.modul.id} zeichen={x.k.zeichen} /><span class="app-kachel-text"><strong>{x.k.titel}</strong><span title={x.k.beschreibung}>{x.k.beschreibung}</span></span></button>}</For>
                 </div>
+                <Show when={module().some((m) => m.modul.id === 'post')}><ZuTun onAlle={() => oeffne('post', 'offen')} /></Show>
                 <Show when={projektId() && sicht.projekt?.[projektId()!] && !sicht.projekt[projektId()!]!.geloescht}><Projektkacheln projekt={projektId()!} onApp={(id, a) => oeffne(id, a ?? '')} /></Show>
               </Show>
             </div>

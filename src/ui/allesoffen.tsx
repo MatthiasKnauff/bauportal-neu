@@ -1,0 +1,152 @@
+// „Alles offen“ in der Oberfläche (wie bisher, eine Liste, zwei Orte): in Post & Vorgänge die ganze Liste, nach Zeit gegliedert,
+// mit Auswahl oben, Haken und „+ Neue Aufgabe“; die Startseite zeigt die nächsten Punkte daraus (startkacheln.tsx).
+// Gerechnet wird in module/post/offen.ts – hier nur, woher die Einträge kommen und wie sie aussehen.
+import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
+import { allesOffen, nachZeit, naechste, passtFilter, OFFEN_FILTER, OFFEN_WORT, type OffenPunkt } from '../module/post/offen';
+import { laufendAm } from '../module/bautagebuch/soll';
+import { ausfuehren, lebende, sicht, verweisname } from './unterbau/abgleich';
+import { darf, ich, modell, neueKennung } from './unterbau/api';
+import { projektId } from './projekt';
+import { planDerVersion, planVersionen } from './plandaten';
+import { springeZu } from './sprung';
+import { inEigenemFenster, Detailkarte } from './baukasten/detailkarte';
+import type { Mitte } from './baukasten/anpassung';
+import { holen, merken } from './unterbau/speicher';
+import { setNeuWahlOffen, vorgangAnlegen } from './post';
+
+const heute = () => new Date().toLocaleDateString('sv');
+const kurz = (iso: string) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.` : '');
+
+/** Alle offenen Punkte, die ich sehen darf – auf Wunsch nur eines Projekts. Verzug wird aus dem gültigen Bauzeitenplan gerechnet. */
+export function offenePunkte(projekt?: string | null): OffenPunkt[] {
+  const im = <T extends { werte: Record<string, unknown> }>(l: T[]) => (projekt ? l.filter((z) => z.werte.projekt === projekt) : l);
+  const projekte = projekt ? [projekt] : [...new Set(lebende('version').filter((v) => v.werte.bereich === 'bauzeitenplan' && v.werte.gueltig).map((v) => String(v.werte.projekt)))];
+  const verzug = darf('vorgang', 'lesen') ? projekte.flatMap((pr) => {
+    const v = planVersionen(pr).find((x) => x.werte.gueltig);
+    return v ? laufendAm(planDerVersion(v.id), heute()).map((l) => ({ projekt: pr, firma: l.firma, leistung: l.name, id: l.id, verzug: l.verzug })) : [];
+  }) : [];
+  return allesOffen({ ich: { id: ich().id, email: String(sicht.benutzer?.[ich().id]?.werte.email ?? '') }, heute: heute(),
+    aufgaben: im(lebende('aufgabe')), eintraege: im(lebende('bericht_eintrag')), berichte: sicht.tagesbericht ?? {}, vorgaenge: im(lebende('postvorgang')),
+    nachrichten: im(lebende('nachricht')), verzug, name: verweisname });
+}
+
+/** Ein Punkt öffnen: dorthin, wo er herkommt. */
+export function punktOeffnen(x: OffenPunkt): void {
+  const projekt = x.projekt || null;
+  if (x.ziel.objekt === 'aufgabe') springeZu('aufgabe', x.ziel.id, { modul: 'post', ansicht: 'offen' });
+  else if (x.ziel.objekt === 'bericht_eintrag') springeZu('bericht_eintrag', x.ziel.id, { projekt, modul: 'bautagebuch', ansicht: x.art === 'weisung' ? 'weisungen' : x.art === 'mangel' ? 'maengel' : 'aufgaben' });
+  else if (x.ziel.objekt === 'postvorgang') springeZu('postvorgang', x.ziel.id, { projekt, modul: 'post', ansicht: 'vorgaenge' });
+  else if (x.ziel.objekt === 'vorgang') springeZu('vorgang', x.ziel.id, { projekt, modul: 'bauzeitenplan' });
+  else if (x.ziel.objekt === 'nachricht') inEigenemFenster(modell('nachricht'), x.ziel.id);
+  else springeZu('kontakt', x.ziel.id, { modul: 'adressen' });
+}
+
+/** Eine Zeile der Liste – dieselbe in Post & Vorgänge und auf der Startseite. */
+export function OffenZeile(p: { x: OffenPunkt; gewaehlt?: boolean; onKlick: () => void; mitProjekt?: boolean }): JSX.Element {
+  const erledigen = (e: Event) => { e.stopPropagation(); const h = p.x.haken!; ausfuehren({ objekt: h.objekt, art: 'aendern', objektId: h.id, werte: { erledigt: true } }, `Erledigt: ${p.x.titel}`); };
+  return (
+    <div class="ao-zeile" role="listitem" classList={{ gewaehlt: !!p.gewaehlt, ueberfaellig: !!p.x.faellig && p.x.faellig < heute() }}>
+      <Show when={p.x.haken} fallback={<span class="ao-haken leer" />}>
+        <button type="button" class="ao-haken" disabled={!darf(p.x.haken!.objekt, 'schreiben')} title="Erledigt" aria-label={`Erledigt: ${p.x.titel}`} onClick={erledigen} /></Show>
+      <button type="button" class="ao-inhalt" onClick={() => p.onKlick()}>
+        <span class="ao-titel"><span class={`ao-art ao-${p.x.art}`}>{OFFEN_WORT[p.x.art]}</span>{p.x.titel}</span>
+        <span class="ao-text">{[p.mitProjekt && p.x.projekt ? verweisname('projekt', p.x.projekt) : '', p.x.text].filter(Boolean).join(' · ')}</span>
+      </button>
+      <em class="ao-datum">{kurz(p.x.faellig)}</em>
+    </div>
+  );
+}
+
+const [offenWahl, setOffenWahl] = createSignal<OffenPunkt | null>(null);
+const [suche, setSuche] = createSignal('');
+/** Suchen in der Menüleiste: die Liste sucht selbst (Titel, Text, Projekt). */
+export function OffenSuche(): JSX.Element {
+  return <input class="suche" type="search" placeholder="Offenes durchsuchen" aria-label="Suchen" value={suche()} onInput={(e) => setSuche(e.currentTarget.value)} />;
+}
+/** Ist rechts ein Punkt gewählt, der keine eigene Aufgabe ist? */
+export const offenGewaehlt = () => !!offenWahl();
+
+export function AllesOffen(p: Mitte): JSX.Element {
+  setOffenWahl(null); setSuche('');
+  const [filter, setFilter] = createSignal<string>(holen('post.offen.filter', 'alle'));
+  const [nurProjekt, setNurProjekt] = createSignal(holen('post.offen.projekt', true));
+  const [neu, setNeu] = createSignal('');
+  const projekt = () => (nurProjekt() ? projektId() : null);
+  const alle = createMemo(() => offenePunkte(projekt()));
+  const filterWahl = () => OFFEN_FILTER.filter((f) => f.k === 'alle' || alle().some((x) => passtFilter(x, f.k)));
+  const aktiv = () => (filterWahl().some((f) => f.k === filter()) ? filter() : 'alle');
+  const passtSuche = (x: OffenPunkt) => { const q = suche().trim().toLowerCase(); return !q || `${x.titel} ${x.text} ${OFFEN_WORT[x.art]} ${x.projekt ? verweisname('projekt', x.projekt) : ''}`.toLowerCase().includes(q); };
+  const gruppen = createMemo(() => nachZeit(alle().filter((x) => passtFilter(x, aktiv()) && passtSuche(x)), heute()));
+  const waehle = (x: OffenPunkt) => { if (x.ziel.objekt === 'aufgabe') { setOffenWahl(null); p.onWahl(x.ziel.id); } else { p.onWahl(null); setOffenWahl(x); } };
+  const anlegen = (e: Event) => {
+    e.preventDefault();
+    const t = neu().trim(); if (!t) return;
+    const id = neueKennung();
+    ausfuehren({ objekt: 'aufgabe', art: 'anlegen', objektId: id, werte: { titel: t, von: ich().id, personen: ich().id, projekt: projektId() ?? null } }, 'Aufgabe anlegen');
+    setNeu(''); setOffenWahl(null); p.onWahl(id);
+  };
+  p.setNeu(() => { const id = neueKennung(); ausfuehren({ objekt: 'aufgabe', art: 'anlegen', objektId: id, werte: { titel: 'Neue Aufgabe', von: ich().id, personen: ich().id, projekt: projektId() ?? null } }, 'Aufgabe anlegen'); setOffenWahl(null); p.onWahl(id); p.onOeffnen(); });
+  p.setKnoepfe(projektId() ? [{ titel: 'Neu …', zeichen: 'plus', gruppe: 'Neu', tun: () => setNeuWahlOffen(projektId()!) }] : []);
+  return (
+    <div class="alles-offen">
+      <div class="nv-kopf">
+        <div class="auswahl klein" role="radiogroup" aria-label="Was zeigen">
+          <For each={filterWahl()}>{(f) => <button type="button" role="radio" aria-checked={aktiv() === f.k} classList={{ aktiv: aktiv() === f.k }}
+            onClick={() => { setFilter(f.k); merken('post.offen.filter', f.k); }}>{f.titel} {alle().filter((x) => passtFilter(x, f.k)).length}</button>}</For></div>
+        <Show when={projektId()}><label class="vr-nur"><input type="checkbox" checked={nurProjekt()} onChange={(e) => { setNurProjekt(e.currentTarget.checked); merken('post.offen.projekt', e.currentTarget.checked); }} />
+          nur {verweisname('projekt', projektId()!)}</label></Show>
+      </div>
+      <Show when={darf('aufgabe', 'schreiben')}>
+        <form class="ao-neu" onSubmit={anlegen}>
+          <input type="text" placeholder="+ Neue Aufgabe – z. B. „Statik nachfordern“" aria-label="Neue Aufgabe" value={neu()} onInput={(e) => setNeu(e.currentTarget.value)} />
+          <button type="submit" class="knopf haupt klein" disabled={!neu().trim()}>Anlegen</button>
+        </form>
+      </Show>
+      <div class="ao-liste" role="list">
+        <For each={gruppen()} fallback={<p class="still-text">{aktiv() === 'warte' ? 'Du wartest auf nichts.' : 'Nichts offen.'}</p>}>{(g) => <>
+          <h3 class="ao-gruppe" classList={{ rot: g.rot }}>{g.titel} · {g.punkte.length}</h3>
+          <For each={g.punkte}>{(x) => <OffenZeile x={x} mitProjekt={!projekt()} gewaehlt={x.ziel.objekt === 'aufgabe' ? p.gewaehlt() === x.ziel.id : offenWahl()?.key === x.key} onKlick={() => waehle(x)} />}</For>
+        </>}</For>
+      </div>
+    </div>
+  );
+}
+
+/** Rechts: worum es beim gewählten Punkt geht – die Karte des Eintrags (Mangel, Vorgang, Nachricht) oder bei Termin und Verzug,
+ *  was die Firma betrifft, mit dem Weg zur Terminrüge. Eigene Aufgaben zeigt die Karte der Ansicht. */
+export function OffenDetails(p: { heftzwecke: () => JSX.Element }): JSX.Element {
+  const x = () => offenWahl();
+  const karte = (objekt: string, id: string) => { const z = sicht[objekt]?.[id]; return z && !z.geloescht ? <Detailkarte modell={modell(objekt)} zeile={z} heftzwecke={p.heftzwecke()} onZu={() => setOffenWahl(null)} verborgen={['projekt']} /> : undefined; };
+  return <Show when={x()}>{(w) => {
+    const k = w().ziel.objekt === 'bericht_eintrag' || w().ziel.objekt === 'postvorgang' || w().ziel.objekt === 'nachricht' ? karte(w().ziel.objekt, w().ziel.id) : undefined;
+    return k ?? (
+      <div class="karte"><div class="karte-kopf">{p.heftzwecke()}<h2>{w().titel}</h2></div>
+        <div class="karte-inhalt">
+          <p>{w().text}</p>
+          <Show when={w().projekt}><p class="still-text">Projekt: {verweisname('projekt', w().projekt)}</p></Show>
+          <div class="knopfreihe">
+            <button type="button" class="knopf" onClick={() => punktOeffnen(w())}>{w().art === 'verzug' ? 'Im Bauzeitenplan zeigen' : w().art === 'termin' ? 'Firma zeigen' : 'Öffnen'}</button>
+            <Show when={(w().art === 'termin' || w().art === 'verzug') && w().projekt && darf('postvorgang', 'schreiben')}>
+              <button type="button" class="knopf haupt" onClick={() => vorgangAnlegen(w().projekt, 'terminruege', { firma: w().firma ?? null })}>Terminrüge schreiben</button></Show>
+          </div>
+        </div>
+      </div>);
+  }}</Show>;
+}
+
+/** Startseite „Zu tun“: die nächsten Punkte aus „Alles offen“ – über alle Projekte, mit Projektname; der Kopf führt zur ganzen Liste. */
+export function ZuTun(p: { onAlle: () => void }): JSX.Element {
+  const offen = createMemo(() => offenePunkte(null).filter((x) => x.art !== 'warte'));
+  const faellig = () => offen().filter((x) => x.faellig && x.faellig <= heute()).length;
+  return (
+    <Show when={darf('aufgabe', 'lesen')}>
+      <section class="zutun" aria-label="Zu tun">
+        <button type="button" class="zutun-kopf" onClick={() => p.onAlle()}><h2>Zu tun</h2>
+          <span class="still-text">{faellig() ? `${faellig()} fällig · ` : ''}{offen().length} offen – alles zeigen ›</span></button>
+        <div class="ao-liste" role="list">
+          <For each={naechste(offen(), heute(), 6)} fallback={<p class="still-text">Nichts offen.</p>}>{(x) => <OffenZeile x={x} mitProjekt onKlick={() => punktOeffnen(x)} />}</For>
+        </div>
+      </section>
+    </Show>
+  );
+}

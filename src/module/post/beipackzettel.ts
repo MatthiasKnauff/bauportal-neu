@@ -67,6 +67,23 @@ export const postvorgang: ObjektModell = {
   ],
 };
 
+// Eigene Aufgaben (wie bisher „To-dos“): für mich oder für Kolleg:innen, mit oder ohne Projekt. Wer sie anderen gibt, sieht sie unter
+// „Warte auf“. Sie stehen mit allem anderen Offenen in einer Liste (offen.ts).
+export const aufgabe: ObjektModell = {
+  name: 'aufgabe', titel: 'Aufgabe', titelMehrzahl: 'Aufgaben', anzeigeFeld: 'titel', sortierFeld: 'faellig', projektFeld: 'projekt',
+  rechte: { lesen: OHNE_GAST, schreiben: OHNE_GAST, loeschen: OHNE_GAST },
+  felder: [
+    { name: 'titel', titel: 'Was ist zu tun?', art: 'text', pflicht: true, inListe: true, breite: 360, gruppe: 'Aufgabe' },
+    { name: 'faellig', titel: 'Fällig am', art: 'datum', inListe: true, breite: 110, kartenBreite: 3, gruppe: 'Aufgabe',
+      datumVorschlaege: [{ titel: 'Heute', tage: 0 }, { titel: 'Morgen', tage: 1 }, { titel: '+1 Woche', wochen: 1 }] },
+    { name: 'erledigt', titel: 'Erledigt', art: 'ja_nein', inListe: true, breite: 90, kartenBreite: 3, gruppe: 'Aufgabe' },
+    { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', inListe: true, breite: 220, gruppe: 'Aufgabe' },
+    { name: 'personen', titel: 'Für wen', art: 'mehrfach', ziel: 'benutzer', inListe: true, breite: 200, gruppe: 'Aufgabe' },
+    { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Aufgabe' },
+    { name: 'von', titel: 'Angelegt von', art: 'verweis', ziel: 'benutzer', spalte: true, breite: 160, gruppe: 'Herkunft' },
+  ],
+};
+
 export const post: Beipackzettel = {
   id: 'post',
   zeichen: 'post',
@@ -76,8 +93,10 @@ export const post: Beipackzettel = {
   beschreibung: 'Vorgänge auf der Baustelle festhalten (Telefonat, Gespräch, Anordnung, Behinderung, Bedenken, Begehung …), als PDF an die Firma und im Verlauf je Projekt und Kontakt.',
   braucht: ['projekte', 'adressen', 'dateien'],
   handy: 'voll',
-  objekte: [postvorgang, abnahme, abnahme_mangel, postEinstellung],
+  objekte: [aufgabe, postvorgang, abnahme, abnahme_mangel, postEinstellung],
   ansichten: [
+    { id: 'offen', titel: 'Alles offen', abschnitt: 'Post & Vorgänge', zeichen: 'aufgabe', objekt: 'aufgabe',
+      hilfe: 'Eine Liste für alles, was zu erledigen ist: eigene Aufgaben, Mängel, Weisungen und „Zu erledigen“ aus dem Bautagebuch, Termine (Firma laut Bauzeitenplan erwartet, aber nicht da), Verzug, Fristen der Vorgänge und Rügen und fällige Erinnerungen – nach Zeit gegliedert. Oben wählen, was gezeigt wird; „Warte auf“ sind Aufgaben, die du anderen gegeben hast.\n\nDer Haken erledigt. Ein Klick zeigt rechts, worum es geht. Die Startseite zeigt die nächsten Punkte aus derselben Liste.' },
     { id: 'vorgaenge', titel: 'Vorgänge', abschnitt: 'Post & Vorgänge', zeichen: 'vorgang', objekt: 'postvorgang', brauchtProjekt: true, baum: ['art'],
       hilfe: 'Was auf der Baustelle mit wem besprochen, angeordnet oder festgestellt wurde – Telefonnotiz, Gesprächs- und Aktennotiz, Anordnung, Behinderung (§ 6 VOB/B), Bedenken (§ 4 Abs. 3 VOB/B), Begehung.\n\nFotos und Scans hängen über „Dokumente“ an der Karte. Drucken macht das Schreiben an die Firma (mit dem passenden Satz der VOB/B); „Per Mail senden …“ schickt es über den Postausgang.' },
     { id: 'abnahmen', titel: 'Abnahmen', abschnitt: 'Post & Vorgänge', zeichen: 'pruefung', objekt: 'abnahme', brauchtProjekt: true,

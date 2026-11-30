@@ -1,0 +1,64 @@
+// Alles offen (eine Liste, zwei Orte): Post & Vorgänge zeigt Mängel aus dem Bautagebuch, Erinnerungen und eigene Aufgaben nach Zeit,
+// mit Auswahl oben, Haken und „+ Neue Aufgabe“; rechts die Karte des Punkts; die Startseite zeigt „Zu tun“ daraus. Läuft nach f2.mjs
+import { chromium } from 'playwright';
+const B = 'http://localhost:8000';
+const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
+const a = await (await br.newContext({ viewport: { width: 1500, height: 950 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.kacheln').waitFor();
+const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
+const o = await S();
+const ich = o.benutzer.find((x) => x.werte.name === 'Matthias'), pr = o.projekt.find((x) => /Musterprojekt/.test(x.werte.name));
+const tag = (n) => new Date(Date.now() + n * 86400000).toLocaleDateString('sv');
+const b = crypto.randomUUID(), m = crypto.randomUUID(), e = crypto.randomUUID();
+const befehl = (objekt, art, objektId, werte) => ({ id: crypto.randomUUID(), gesehen: 0, objekt, art, objektId, werte });
+const r = await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('benutzer', 'aendern', ich.id, { email: 'mk@buero.example' }),
+  befehl('tagesbericht', 'anlegen', b, { projekt: pr.id, datum: tag(-3) }),
+  befehl('bericht_eintrag', 'anlegen', m, { projekt: pr.id, bericht: b, art: 'mangel', text: 'Riss in der Wand Treppenhaus', frist: tag(-1) }),
+  befehl('nachricht', 'anlegen', e, { an: 'mk@buero.example', betreff: 'Erinnerung: Abnahme Fenster vorbereiten', text: 'Notiz', art: 'erinnerung', stand: 'wartet', faellig: tag(5), projekt: pr.id })] } });
+ok(r.ok(), 'Ausgangslage angelegt');
+await a.reload(); await a.locator('.kacheln').waitFor();
+await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Post & Vorgänge$/ }) }).click(); await a.waitForTimeout(500);
+await a.getByRole('tab', { name: /Alles offen/ }).or(a.getByRole('button', { name: /Alles offen/ })).first().click(); await a.waitForTimeout(600);
+const liste = a.locator('.alles-offen');
+await liste.waitFor();
+const zeile = (t) => liste.locator('.ao-zeile').filter({ hasText: t });
+ok(await zeile('Riss in der Wand').count() === 1, 'Mangel aus dem Bautagebuch steht da');
+ok(/Überfällig/.test(await liste.locator('.ao-gruppe').first().innerText()), 'nach Zeit gegliedert, Überfälliges oben und rot');
+ok(await zeile('Abnahme Fenster vorbereiten').count() === 1, 'Erinnerung an mich steht da');
+// + Neue Aufgabe
+await liste.getByLabel('Neue Aufgabe').fill('Statik nachfordern'); await liste.getByRole('button', { name: 'Anlegen' }).click(); await a.waitForTimeout(700);
+const auf = ((await S()).aufgabe ?? []).filter((x) => !x.geloescht);
+ok(auf.length === 1 && auf[0].werte.titel === 'Statik nachfordern' && auf[0].werte.von === ich.id && auf[0].werte.personen === ich.id && auf[0].werte.projekt === pr.id, 'Aufgabe für mich im Projekt angelegt');
+ok(await zeile('Statik nachfordern').count() === 1, 'neue Aufgabe in der Liste (ohne Datum)');
+ok(await a.locator('aside, .details, .rechts').getByText('Was ist zu tun?').count() > 0, 'rechts die Karte der Aufgabe');
+// Klick auf den Mangel: rechts die Karte des Eintrags
+await zeile('Riss in der Wand').locator('.ao-inhalt').click(); await a.waitForTimeout(400);
+ok(await a.getByText('Erledigung').count() > 0, 'rechts die Karte des Mangels');
+// Auswahl oben
+await liste.getByRole('radio', { name: /^Mängel/ }).click(); await a.waitForTimeout(300);
+ok(await liste.locator('.ao-zeile').count() === 1, 'Auswahl „Mängel“ zeigt nur den Mangel');
+await liste.getByRole('radio', { name: /^Alle/ }).click(); await a.waitForTimeout(300);
+// Suchen in der Menüleiste
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByLabel('Suchen').fill('Riss'); await a.waitForTimeout(300);
+ok(await liste.locator('.ao-zeile').count() === 1, 'Suchen in der Menüleiste sucht in der Liste');
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByLabel('Suchen').fill(''); await a.waitForTimeout(200);
+// Haken
+const t0 = Date.now(); await zeile('Riss in der Wand').locator('.ao-haken').click(); const dauer = Date.now() - t0; await a.waitForTimeout(600);
+ok(((await S()).bericht_eintrag ?? []).find((x) => x.id === m)?.werte.erledigt === true, 'Haken erledigt den Mangel im Bautagebuch');
+ok(await zeile('Riss in der Wand').count() === 0, 'erledigter Mangel ist weg');
+console.log(`     Haken: ${dauer} ms`);
+// Startseite: Zu tun
+await a.getByTitle('Zur Startseite').click(); await a.locator('.kacheln').waitFor();
+const zt = a.locator('.zutun'); await zt.waitFor();
+ok((await zt.innerText()).includes('Musterprojekt') && /2 offen/.test(await zt.innerText()) && (await zt.locator('.ao-zeile').filter({ hasText: 'Statik nachfordern' }).count()) === 1, 'Startseite „Zu tun“ zeigt die nächsten Punkte (mit Projekt)');
+await zt.locator('.ao-zeile').filter({ hasText: 'Statik nachfordern' }).locator('.ao-haken').click(); await a.waitForTimeout(600);
+ok(((await S()).aufgabe ?? []).find((x) => x.id === auf[0].id)?.werte.erledigt === true && /1 offen/.test(await zt.innerText()), 'Haken auf der Startseite erledigt die Aufgabe');
+// Neu … → Aufgabe
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Post & Vorgänge$/ }) }).click(); await a.waitForTimeout(500);
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Neu …' }).click();
+const n = a.getByRole('dialog', { name: 'Neu anlegen' }); await n.getByRole('radio', { name: /^Aufgabe/ }).click(); await n.waitFor({ state: 'detached' }); await a.waitForTimeout(700);
+ok(((await S()).aufgabe ?? []).filter((x) => !x.geloescht && x.werte.erledigt !== true).length === 1 && await a.locator('.alles-offen').count() === 1, 'Neu … → Aufgabe legt an und zeigt „Alles offen“');
+ok(!fehler.length, 'keine JS-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
+await br.close();

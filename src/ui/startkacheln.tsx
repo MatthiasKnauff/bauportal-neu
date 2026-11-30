@@ -1,5 +1,5 @@
 // Startseite: unter den Apps der Stand des oben gewählten Projekts – was im Bauzeitenplan gerade läuft und als Nächstes
-// kommt, der letzte Tagesbericht, offene Mängel und Aufgaben mit Frist. Ein Klick öffnet die App. Gelesen wird im Gerät.
+// kommt und der letzte Tagesbericht. Was zu tun ist, steht darüber („Zu tun“, allesoffen.tsx). Ein Klick öffnet die App. Gelesen wird im Gerät.
 import { For, Show, createMemo, type JSX } from 'solid-js';
 import { isoAus, tagAus } from '../module/bauzeitenplan/kalender';
 import { sicht, lebende } from './unterbau/abgleich';
@@ -25,8 +25,7 @@ export function Projektkacheln(p: { projekt: string; onApp: (modul: string, ansi
   const tagebuch = createMemo(() => {
     if (!darf('tagesbericht', 'lesen')) return null;
     const berichte = lebende('tagesbericht').filter((b) => b.werte.projekt === p.projekt).sort((a, b) => (String(a.werte.datum) < String(b.werte.datum) ? 1 : -1));
-    const offen = lebende('bericht_eintrag').filter((e) => e.werte.projekt === p.projekt && (e.werte.art === 'mangel' || e.werte.art === 'aufgabe') && e.werte.erledigt !== true);
-    return { letzter: berichte[0], anzahl: berichte.length, maengel: offen.filter((e) => e.werte.art === 'mangel'), aufgaben: offen.filter((e) => e.werte.art === 'aufgabe').sort((a, b) => String(a.werte.frist || '9999').localeCompare(String(b.werte.frist || '9999'))) };
+    return { letzter: berichte[0], anzahl: berichte.length };
   });
   const Kachel = (k: { titel: string; app: string; ansicht?: string; children: JSX.Element }) =>
     <button class="projektkachel" onClick={() => p.onApp(k.app, k.ansicht)}><strong>{k.titel}</strong>{k.children}</button>;
@@ -47,11 +46,6 @@ export function Projektkacheln(p: { projekt: string; onApp: (modul: string, ansi
             <Kachel titel="Bautagebuch" app="bautagebuch">
               <span class="still-text">{t().anzahl ? `${t().anzahl} Berichte · zuletzt Nr. ${t().letzter!.werte.nummer ?? ''} vom ${kurz(String(t().letzter!.werte.datum ?? ''))}` : 'Noch keine Tagesberichte.'}</span>
               <Show when={t().letzter && String(t().letzter!.werte.datum) < heute}><span class="pk-hinweis">Heute noch kein Bericht</span></Show>
-            </Kachel>
-            <Kachel titel={`Offen: ${t().maengel.length} Mängel, ${t().aufgaben.length} Aufgaben`} app="bautagebuch" ansicht="maengel">
-              <For each={[...t().maengel, ...t().aufgaben].slice(0, 5)} fallback={<span class="still-text">Alles erledigt.</span>}>{(e) => (
-                <span class="pk-zeile" classList={{ ueberfaellig: !!e.werte.frist && String(e.werte.frist) < heute }}><i classList={{ mangel: e.werte.art === 'mangel' }} />{String(e.werte.text ?? '')}<em>{e.werte.frist ? kurz(String(e.werte.frist)) : ''}</em></span>
-              )}</For>
             </Kachel>
           </>
         )}</Show>
