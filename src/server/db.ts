@@ -213,6 +213,7 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
       create table if not exists kern_nachschlag (name text not null, schluessel text not null, reihe int not null, pfad text[] not null, werte jsonb not null, such tsvector not null, primary key (name, schluessel));
       create index if not exists kern_nachschlag_such on kern_nachschlag using gin (such);
       create index if not exists kern_nachschlag_pfad on kern_nachschlag (name, pfad, reihe);
+      create index if not exists kern_nachschlag_code on kern_nachschlag (name, (werte->>'code') text_pattern_ops);
       create table if not exists kern_altbild (datei text primary key, bericht text not null, beschriftung text not null default '', reihe int not null default 0, foto uuid);
       create table if not exists kern_vorschau (id uuid primary key, bild bytea not null, erstellt timestamptz not null default now());
       create table if not exists kern_logo (id int primary key, bild bytea not null, geaendert timestamptz not null default now());

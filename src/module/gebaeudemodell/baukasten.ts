@@ -1,0 +1,62 @@
+// Bauteil-Baukasten → Aufbau (wie im bisherigen Bauportal): Eine Vorlage hat Schichten, jede Schicht Optionen, jede Option hängt mit
+// einem Mengenfaktor an Positionen der Positionsdatenbank (Menge der Position je Einheit des Bauteils). Gewählt wird je Schicht eine
+// Option; daraus werden die Schichten des Aufbaus. Preis eines Aufbaus = Σ Faktor × Einheitspreis der Positionen (von, Mittel, bis).
+// Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
+import type { Werte } from '../../kern/modell';
+
+export type Teil = [string, number];
+export interface Option { k: string; t: string; teile: Teil[]; std?: boolean }
+export interface VorlageDaten { fest: Teil[]; schichten: { name: string; optionen: Option[] }[] }
+export interface Preis { von: number; mittel: number; bis: number; fehlt: string[] }
+type E = { id: string; werte: Werte };
+
+/** Schichten und Optionen einer Vorlage aus ihrem Feld „aufbau“. */
+export function vorlageLesen(json: unknown): VorlageDaten {
+  const d = JSON.parse(String(json ?? '{}')) as Partial<VorlageDaten>;
+  return { fest: d.fest ?? [], schichten: (d.schichten ?? []).map((s) => ({ name: s.name, optionen: s.optionen.map((o) => ({ k: o.k ?? '', t: o.t ?? '', teile: o.teile ?? [], std: o.std })) })) };
+}
+
+/** Positionen eines Aufbaus oder einer Schicht aus dem Feld „teile“ (JSON [[Code, Faktor] …]). */
+export const teileLesen = (json: unknown): Teil[] => (json ? (JSON.parse(String(json)) as Teil[]) : []);
+
+/** Ab Werk je Schicht die erste übliche Option (wie bisher „std“), sonst die erste. */
+export const standardWahl = (d: VorlageDaten): number[] => d.schichten.map((s) => Math.max(0, s.optionen.findIndex((o) => o.std)));
+
+/** Alle Positionen der Vorlage – für das Nachschlagen der Preise. */
+export const alleCodes = (d: VorlageDaten): string[] => [...new Set([...d.fest, ...d.schichten.flatMap((s) => s.optionen.flatMap((o) => o.teile))].map((t) => t[0]))];
+
+/** Text einer Option: Langform, sonst Kürzel, sonst „ohne“. */
+export const optionText = (o: Option) => o.t || o.k || 'ohne';
+
+/** Σ Faktor × Einheitspreis. Positionen ohne Preis (nicht im Katalog) stehen in „fehlt“. */
+export function preisVon(teile: Teil[], positionen: Record<string, Werte | undefined>): Preis {
+  const p: Preis = { von: 0, mittel: 0, bis: 0, fehlt: [] };
+  for (const [code, f] of teile) {
+    const w = positionen[code];
+    if (!w) { p.fehlt.push(code); continue; }
+    p.von += f * Number(w.ep_von ?? 0); p.mittel += f * Number(w.ep_mittel ?? 0); p.bis += f * Number(w.ep_bis ?? 0);
+  }
+  return p;
+}
+
+/** Positionen der gewählten Optionen, mit den immer enthaltenen Teilen. */
+export const teileDerWahl = (d: VorlageDaten, wahl: number[]): Teil[] => [...d.fest, ...d.schichten.flatMap((s, i) => s.optionen[wahl[i] ?? 0]?.teile ?? [])];
+
+const EINHEIT: Record<string, string> = { 'm²': 'm2', 'm³': 'm3', m: 'm', St: 'stk', psch: 'psch' };
+/** Einheit der Vorlage in der Schreibweise der Bauteile (m² → m2 …). */
+export const einheitBauteil = (e: string) => EINHEIT[e] ?? e;
+
+/** Werte des Aufbaus und seiner Schichten aus einer Vorlage – Schichten ohne Positionen („ohne …“) fallen weg. */
+export function ausVorlage(v: Werte, d: VorlageDaten, wahl: number[]): { aufbau: Werte; schichten: Werte[] } {
+  const schichten = d.schichten.flatMap((s, i) => {
+    const o = s.optionen[wahl[i] ?? 0];
+    return o && o.teile.length ? [{ material: `${s.name}: ${optionText(o)}`, teile: JSON.stringify(o.teile) }] : [];
+  }).map((w, i) => ({ ...w, reihe: i + 1 }));
+  return { aufbau: { vorlage: String(v.code ?? ''), einheit: einheitBauteil(String(v.einheit ?? '')), teile: d.fest.length ? JSON.stringify(d.fest) : null }, schichten };
+}
+
+/** Preis eines Aufbaus je Einheit aus seinen Schichten und den immer enthaltenen Teilen – null, wenn keine Schicht Positionen hat. */
+export function aufbauPreis(aufbau: E, schichten: E[], positionen: Record<string, Werte | undefined>): Preis | null {
+  const teile = [...teileLesen(aufbau.werte.teile), ...schichten.filter((s) => s.werte.aufbau === aufbau.id).flatMap((s) => teileLesen(s.werte.teile))];
+  return teile.length ? preisVon(teile, positionen) : null;
+}

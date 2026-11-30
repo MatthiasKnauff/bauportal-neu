@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-30-3d-breit', zeit: '2026-11-30T17:00', stand: 'NEU', app: 'gebaeudemodell', ansicht: 'modell3d', titel: '3D: Wände waagerecht auseinanderziehen',
+  { id: '2026-11-30-baukasten', zeit: '2026-11-30T17:40', stand: 'NEU', app: 'gebaeudemodell', ansicht: 'aufbauten', titel: 'Aufbau aus dem Bauteil-Baukasten',
+    text: 'Der Bauteil-Baukasten des bisherigen Bauportals ist da (Baudaten → Bauteil-Baukasten, 489 Vorlagen; einmal unter Verwaltung → Updates einspielen). Im Gebäudemodell unter Aufbauten: „Aus dem Baukasten …“ – Vorlage wählen, je Schicht eine Option, der Preis je m² kommt live aus der Positionsdatenbank. Die Karte zeigt dann Preis und Kosten (× Menge der Bauteile), und das LV aus dem Gebäudemodell bekommt je Position den Text aus der Positionsdatenbank mit Menge × Faktor.' },
+  { id: '2026-11-30-3d-breit', zeit: '2026-11-30T17:00', stand: '528deb0', app: 'gebaeudemodell', ansicht: 'modell3d', titel: '3D: Wände waagerecht auseinanderziehen',
     text: 'Neben ⇕ (Geschosse auseinander) gibt es in der 3D-Ansicht jetzt ⇔: Wände und Bauteile wandern waagerecht von der Mitte nach außen – so sieht man Innenwände und Ecken.' },
   { id: '2026-11-30-bauantrag-6', zeit: '2026-11-30T16:45', stand: 'fe86dcb', app: 'bauantrag', ansicht: 'vordrucke', titel: 'Bauantrag: Stand beim Einreichen, Vordrucke aus dem Netz',
     text: 'Beim Einreichen hält der Antrag alle Angaben fest – ändert sich danach etwas in den Projektdaten, den Adressen oder am Büro, bleibt der eingereichte Antrag, wie er war. Die NRW-Vordrucke holt das Bauportal täglich um 5 Uhr von der Seite der Architektenkammer (oder mit „Aus dem Netz holen“); ein neuer Vordruck oder eine neue Fassung steht in „Alles offen“, bis jemand den Haken „gesehen“ setzt.' },

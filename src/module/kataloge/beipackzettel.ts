@@ -136,6 +136,31 @@ export const position: Nachschlag = {
   ],
 };
 
+// Bauteil-Baukasten: Vorlagen je Kostengruppe (3. Ebene) mit Schichten zur Auswahl. Jede Option hängt mit einem Mengenfaktor an
+// Positionen der Positionsdatenbank (Menge der Position je Einheit des Bauteils) – der Preis eines Aufbaus ist Σ Faktor × Einheitspreis.
+// Im Gebäudemodell wird aus einer Vorlage ein Aufbau; „aufbau“ hält Schichten und Optionen maschinenlesbar.
+export const bauteilvorlage: Nachschlag = {
+  name: 'bauteilvorlage',
+  titel: 'Bauteilvorlage',
+  titelMehrzahl: 'Bauteilvorlagen',
+  anzeigeFeld: 'name',
+  gliederung: ['bereich', 'gruppe'],
+  suche: ['code', 'name', 'lang', 'optionen'],
+  felder: [
+    { name: 'bereich', titel: 'Kostengruppe (2. Ebene)', art: 'text', gruppe: 'Gliederung' },
+    { name: 'gruppe', titel: 'Kostengruppe (3. Ebene)', art: 'text', gruppe: 'Gliederung' },
+    { name: 'code', titel: 'Nr.', art: 'text', inListe: true, breite: 80, gruppe: 'Bauteil' },
+    { name: 'name', titel: 'Bezeichnung', art: 'text', inListe: true, breite: 420, gruppe: 'Bauteil' },
+    { name: 'einheit', titel: 'Einheit', art: 'text', inListe: true, breite: 64, gruppe: 'Bauteil' },
+    { name: 'kg', titel: 'KG', art: 'text', inListe: true, breite: 60, gruppe: 'Bauteil' },
+    { name: 'lang', titel: 'Beschreibung', art: 'langtext', gruppe: 'Bauteil' },
+    { name: 'bezug', titel: 'Menge', art: 'text', gruppe: 'Bauteil' },
+    { name: 'optionen', titel: 'Schichten zur Auswahl (• üblich)', art: 'langtext', gruppe: 'Aufbau' },
+    { name: 'tags', titel: 'Stichworte', art: 'text', gruppe: 'Hinweise' },
+    { name: 'aufbau', titel: 'Aufbau (Daten)', art: 'langtext', verborgen: true },
+  ],
+};
+
 const KENNWERT_HILFE = `Gebäudekennwerte sind Kosten je m² Brutto-Grundfläche (BGF) für eine Gebäudeart. Sie sind die Grundlage der Kostenschätzung in frühen Leistungsphasen: BGF × Kennwert ergibt die Kosten der Kostengruppen 300 und 400 (Bauwerk), hier einschließlich Baunebenkosten und Umsatzsteuer.
 
 Der erste Stand sind die Normalherstellungskosten 2010 (NHK 2010) aus der Wertermittlung (ImmoWertV, Anlage 4). Sie sind öffentlich, decken fast alle Gebäudearten ab und unterscheiden fünf Standardstufen: Stufe 1 und 2 einfach (Ein- und Zweifamilienhäuser, älterer Standard), Stufe 3 mittel (heutiger Normalfall), Stufe 4 gehoben, Stufe 5 stark gehoben. Für andere Gebäudearten als Ein- und Zweifamilienhäuser gibt es nur die Stufen 3 bis 5.
@@ -157,12 +182,13 @@ export const kataloge: Beipackzettel = {
   beschreibung: 'Gewerke nach VOB/C, Kostengruppen nach DIN 276, Gebäudekennwerte mit Baupreisindex und später die Positionsdatenbank – Nachschlagelisten für alle Apps, auf Knopfdruck aktualisierbar.',
   braucht: [],
   objekte: [gewerk, kostengruppe, gebaeudekennwert, baupreisindex, vorbemerkung],
-  nachschlagen: [position],
+  nachschlagen: [position, bauteilvorlage],
   ansichten: [{ id: 'gewerke', titel: 'Gewerke', abschnitt: 'Kataloge', zeichen: 'katalog', objekt: 'gewerk', baum: ['bereich'] }, { id: 'kostengruppen', titel: 'Kostengruppen', abschnitt: 'Kataloge', zeichen: 'kataloge', objekt: 'kostengruppe', baum: ['hauptgruppe'] },
     { id: 'positionen', titel: 'Positionen', abschnitt: 'Kosten', zeichen: 'liste', nachschlag: 'position', hilfe: 'Die Positionsdatenbank des Bauportals: rund 70.000 Leistungspositionen mit Kurz- und Langtext, Einheit, Kostengruppe nach DIN 276 und Preisspanne (netto, Preisstand siehe Position). Links nach Sammlung, Leistungsbereich und Gruppe, oben die Suche über Nummer und Texte. Die Positionen kommen über den Katalog-Kanal (Verwaltung → Updates) und lassen sich hier nur lesen.' },
+    { id: 'bauteile', titel: 'Bauteil-Baukasten', abschnitt: 'Kosten', zeichen: 'bausteine', nachschlag: 'bauteilvorlage', hilfe: 'Bauteilvorlagen nach DIN 276 wie im bisherigen Bauportal: je Vorlage Schichten mit Optionen, jede Option mit Mengenfaktor an Positionen der Positionsdatenbank. Im Gebäudemodell wird daraus mit „Aus dem Baukasten …“ ein Aufbau – Preis, Kosten und LV-Positionen rechnen sich dann aus den Positionen. Die Vorlagen kommen über den Katalog-Kanal (Verwaltung → Updates).' },
     { id: 'kennwerte', titel: 'Gebäudekennwerte', abschnitt: 'Kosten', zeichen: 'baudaten', objekt: 'gebaeudekennwert', baum: ['hauptgruppe'], hilfe: KENNWERT_HILFE },
     { id: 'vorbemerkungen', titel: 'Vorbemerkungen', abschnitt: 'Kataloge', zeichen: 'bericht', objekt: 'vorbemerkung',
       hilfe: 'Kompakte Mustertexte für Leistungsverzeichnisse: Allgemeine Vorbemerkungen, Baubeschreibung, Vertragsbedingungen und je Leistungsbereich die technischen Vorbemerkungen. Im LV unter „Vorbemerkungen“ mit „aus den Baudaten einfügen“ angehängt und dort ans Projekt angepasst (Angaben in [eckigen Klammern]). Was das Büro ändert, bleibt bei einer Aktualisierung des Katalogs erhalten.' },
     { id: 'baupreisindex', titel: 'Baupreisindex', abschnitt: 'Kosten', zeichen: 'baudaten', objekt: 'baupreisindex', hilfe: 'Baupreisindex des Statistischen Bundesamts für den Neubau (einschließlich Umsatzsteuer), Basis 2021 = 100. Damit rechnet das Bauportal Kennwerte von ihrem Kostenstand auf heute hoch: Kennwert × Index heute ÷ Index im Jahr des Kostenstands. Neue Quartalswerte kommen über den Katalog-Kanal; ein Büro kann sie auch selbst eintragen.' }],
-  kataloge: [{ id: 'gewerke', titel: 'Gewerke nach VOB/C', objekt: 'gewerk' }, { id: 'kostengruppen', titel: 'Kostengruppen nach DIN 276', objekt: 'kostengruppe' }, { id: 'gebaeudekennwerte', titel: 'Gebäudekennwerte (NHK 2010)', objekt: 'gebaeudekennwert' }, { id: 'baupreisindex', titel: 'Baupreisindex', objekt: 'baupreisindex' }, { id: 'vorbemerkungen', titel: 'Vorbemerkungen (Muster)', objekt: 'vorbemerkung' }, { id: 'positionen', titel: 'Positionsdatenbank', nachschlag: 'position' }],
+  kataloge: [{ id: 'gewerke', titel: 'Gewerke nach VOB/C', objekt: 'gewerk' }, { id: 'kostengruppen', titel: 'Kostengruppen nach DIN 276', objekt: 'kostengruppe' }, { id: 'gebaeudekennwerte', titel: 'Gebäudekennwerte (NHK 2010)', objekt: 'gebaeudekennwert' }, { id: 'baupreisindex', titel: 'Baupreisindex', objekt: 'baupreisindex' }, { id: 'vorbemerkungen', titel: 'Vorbemerkungen (Muster)', objekt: 'vorbemerkung' }, { id: 'positionen', titel: 'Positionsdatenbank', nachschlag: 'position' }, { id: 'bauteilvorlagen', titel: 'Bauteil-Baukasten', nachschlag: 'bauteilvorlage' }],
 };

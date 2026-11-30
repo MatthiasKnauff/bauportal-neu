@@ -1,5 +1,8 @@
 // Ansichten der Module. Die Ansicht eines Objekts kommt von selbst (ObjektAnsicht: Baum, Tabelle, Detailkarte im Rahmen).
 // Hier steht nur, was ein Modul darüber hinaus zeigt – und was es an den Bausteinen über die Stellschrauben einstellt.
+import { BaukastenWahl, preisText } from './baukastenwahl';
+import { aufbauPreis, teileLesen } from '../module/gebaeudemodell/baukasten';
+import { positionenZu } from './positionen';
 import { MeineUnterschrift } from './baukasten/unterschrift';
 import { EinleitungDerArt, AusDemBautagebuch, setNeuWahlOffen, PostVerlauf, vorgangVorgabe } from './post';
 import { AllesOffen, OffenDetails, OffenSuche, offenGewaehlt } from './allesoffen';
@@ -174,14 +177,22 @@ function Beteiligte(p: { projekt: Zeile }) {
   );
 }
 
+const EINHEIT_TEXT: Record<string, string> = { m2: 'm²', m3: 'm³', m: 'm', stk: 'St', psch: 'psch' };
 // ---------- Bautagebuch: was im Bericht steht – Anwesende, Notizen, Mängel, Aufgaben, Weisungen ----------
 // Aufbau: seine Schichten von innen nach außen, dazu Gesamtdicke, überschlägiger U-Wert und wer ihn verwendet
 function AufbauSchichten(p: { aufbau: Zeile }) {
   const schichten = () => lebende('aufbau_schicht').filter((s) => s.werte.aufbau === p.aufbau.id)
     .map((s) => ({ dicke: s.werte.dicke == null ? null : Number(s.werte.dicke), lambda: s.werte.lambda == null ? null : Number(s.werte.lambda) }));
   const u = () => uWert(String(p.aufbau.werte.art ?? ''), schichten());
-  const bauteile = () => lebende('bauteil').filter((b) => b.werte.aufbau === p.aufbau.id).length;
+  const nutzer = () => lebende('bauteil').filter((b) => b.werte.aufbau === p.aufbau.id);
+  const bauteile = () => nutzer().length;
   const zahl = (x: number, n = 1) => x.toLocaleString('de', { maximumFractionDigits: n });
+  // Aus dem Baukasten: Preis je Einheit aus den Positionen der Schichten, Kosten = Preis × Menge der Bauteile
+  const alle = () => lebende('aufbau_schicht').filter((s) => s.werte.aufbau === p.aufbau.id);
+  const preis = createMemo(() => { const codes = [...teileLesen(p.aufbau.werte.teile), ...alle().flatMap((s) => teileLesen(s.werte.teile))].map((t) => t[0]); return codes.length ? aufbauPreis(p.aufbau, alle(), positionenZu(codes)) : null; });
+  const einheit = () => String(p.aufbau.werte.einheit ?? 'm2');
+  const menge = () => nutzer().filter((b) => String(b.werte.einheit ?? 'm2') === einheit()).reduce((x, b) => x + (Number(b.werte.menge) || 0), 0);
+  const [baukasten, setBaukasten] = createSignal(false);
   return (
     <Show when={darf('aufbau_schicht', 'lesen')}>
       <Unterliste titel="Schichten (Reihenfolge wie im Plan)" objekt="aufbau_schicht" fest={{ projekt: p.aufbau.werte.projekt ?? null, version: p.aufbau.werte.version ?? null, aufbau: p.aufbau.id }}
@@ -189,6 +200,13 @@ function AufbauSchichten(p: { aufbau: Zeile }) {
       <p class="still-text">
         Gesamtdicke {zahl(gesamtdicke(schichten()))} cm · U-Wert {u() == null ? '– (dafür braucht jede Schicht ein λ)' : `≈ ${zahl(u()!, 2)} W/(m²K)`} · verwendet von {bauteile()} {bauteile() === 1 ? 'Bauteil' : 'Bauteilen'}
       </p>
+      <Show when={preis()}>{(pr) => <p class="still-text bk-preis">
+        {p.aufbau.werte.vorlage ? `Aus dem Baukasten (Vorlage ${String(p.aufbau.werte.vorlage)}) · ` : ''}Preis {preisText(pr(), EINHEIT_TEXT[einheit()] ?? einheit())}{menge() ? ` · Kosten ≈ ${Math.round(pr().mittel * menge()).toLocaleString('de-DE')} € netto für ${zahl(menge(), 2)} ${EINHEIT_TEXT[einheit()] ?? einheit()}` : ''}
+      </p>}</Show>
+      <Show when={darf('aufbau_schicht', 'schreiben') && darf('aufbau', 'schreiben')}>
+        <p><button type="button" class="knopf klein" onClick={() => setBaukasten(true)}>Aus dem Baukasten …</button></p>
+      </Show>
+      <Show when={baukasten()}><BaukastenWahl aufbau={p.aufbau} onZu={() => setBaukasten(false)} /></Show>
     </Show>
   );
 }

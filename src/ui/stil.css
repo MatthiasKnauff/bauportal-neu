@@ -2171,3 +2171,12 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .ba-platz-marke { position: absolute; transform: translateY(-80%); pointer-events: auto; white-space: nowrap; background: color-mix(in srgb, var(--akzent) 18%, transparent); color: var(--akzent); border: 1px dashed var(--akzent); padding: 0 2px; line-height: 1.2; font-family: Arial, sans-serif; cursor: default; }
 .ba-platz-marke button { border: 0; background: none; color: inherit; cursor: pointer; padding: 0 0 0 3px; font-size: 10px; }
 @media (max-width: 820px) { .ba-platz { grid-template-columns: 1fr; } }
+/* Aufbau aus dem Baukasten */
+.bk-suche { width: 100%; }
+.bk-liste { list-style: none; margin: 0; padding: 0; max-height: calc(380 * var(--px)); overflow-y: auto; border: 1px solid var(--rand); border-radius: calc(4 * var(--px)); }
+.bk-vorlage { display: grid; grid-template-columns: calc(70 * var(--px)) 1fr auto; gap: calc(8 * var(--px)); width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--rand); padding: calc(6 * var(--px)) calc(8 * var(--px)); cursor: pointer; font: inherit; }
+.bk-vorlage:hover { background: var(--akzent-hell); }
+.bk-nr { font-variant-numeric: tabular-nums; color: var(--text-still); }
+.bk-schichten { display: grid; gap: calc(6 * var(--px)); }
+.bk-schicht { display: grid; grid-template-columns: calc(170 * var(--px)) 1fr; gap: calc(8 * var(--px)); align-items: center; }
+.bk-preis { font-variant-numeric: tabular-nums; }

@@ -6,7 +6,8 @@ import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
 import { lvZeilen, maskeLesen, nummerieren, type LvZeile } from '../module/ava/lvbaum';
 import { abgleichen, quelleVon, teilplan, type Abgleich, type LvZeilePlan } from '../module/ava/lvplan';
-import { MODELL, bauteileInsLv } from '../module/ava/modellplan';
+import { MODELL, bauteileInsLv, modellCodes } from '../module/ava/modellplan';
+import { positionenGeholt, positionenZu } from './positionen';
 import { insLvArt, tuerenInsLv } from '../module/ava/tueren';
 import { gewaehlteVersion } from './projekt';
 import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
@@ -14,7 +15,8 @@ import { darf, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 
 /** Eine Quelle: `teil` – das LV gleicht nur ab, was es von ihr übernommen hat (das Modell geht auf mehrere LVs). */
-export interface LvQuelle { id: string; titel: string; plan: () => LvZeilePlan[]; teil?: boolean }
+/** `bereit`: alles Nötige ist geholt (z. B. die Positionen der Aufbauten aus dem Baukasten) – vorher wird nicht abgeglichen. */
+export interface LvQuelle { id: string; titel: string; plan: () => LvZeilePlan[]; teil?: boolean; bereit?: () => boolean }
 
 export const positionenVon = (lv: string) => lebende('lv_position').filter((z) => z.werte.lv === lv && !z.werte.nachtrag);
 
@@ -26,7 +28,11 @@ export function modellBauteile(projekt: string): Zeile[] {
 }
 export const modellQuelle = (projekt: string): LvQuelle => ({
   id: MODELL, titel: 'dem Gebäudemodell', teil: true,
-  plan: () => bauteileInsLv(modellBauteile(projekt), sicht.aufbau ?? {}, lebende('aufbau_schicht'), sicht.kostengruppe ?? {}),
+  plan: () => {
+    const b = modellBauteile(projekt), a = sicht.aufbau ?? {}, s = lebende('aufbau_schicht');
+    return bauteileInsLv(b, a, s, sicht.kostengruppe ?? {}, positionenZu(modellCodes(b, a, s)));
+  },
+  bereit: () => positionenGeholt(modellCodes(modellBauteile(projekt), sicht.aufbau ?? {}, lebende('aufbau_schicht'))),
 });
 export const tuerQuelle = (liste: Zeile): LvQuelle => ({
   id: liste.id, titel: `der ${String(liste.werte.name ?? 'Türliste')}`,
@@ -83,6 +89,7 @@ export const lvName = (lv: Zeile) => [lv.werte.nummer, lv.werte.name].filter(Boo
  *  `davor`: Befehle, die im selben Vorgang vorher laufen (z. B. das neue LV anlegen). */
 export function lvAbgleichen(lv: Zeile, q: LvQuelle, gewaehlt?: Set<string>, davor: Vorlage[] = []): boolean {
   if (String(lv.werte.status ?? 'bearbeitung') !== 'bearbeitung') { hinweis(`Das LV ist ${lv.werte.status === 'versendet' ? 'versandt' : 'vergeben'} – Änderungen nach dem Versand gehen über einen Nachtrag.`, { art: 'fehler' }); return false; }
+  if (q.bereit && !q.bereit()) { hinweis('Die Positionen aus der Positionsdatenbank werden noch geholt – bitte gleich noch einmal.'); return false; }
   const a = lvAbgleich(lv, q, gewaehlt), b = lvBefehle(lv, a);
   if (!b.length && !davor.length) { hinweis(`Das LV ist schon auf dem Stand ${q.titel}.`); return false; }
   ausfuehrenMehrere([...davor, ...b], `LV an ${q.titel} angleichen`);

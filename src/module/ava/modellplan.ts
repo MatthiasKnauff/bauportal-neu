@@ -1,10 +1,13 @@
 // Gebäudemodell → LV (passend zum vereinfachten Modell): ein Bauteil hat eine Kostengruppe, eine Menge und einen Aufbau aus dem
 // Katalog; der Aufbau besteht aus Schichten. Je Kostengruppe ein Titel, je Aufbau davor ein Hinweistext mit der Schichtenfolge,
 // je Schicht eine Position (ohne Schichten eine für den ganzen Aufbau) – Menge = Summe der Bauteile mit diesem Aufbau. Gleicher Aufbau in mehreren Bauteilen = eine Position.
+// Aufbauten aus dem Baukasten: Schichten mit Positionen der Positionsdatenbank – je Position eine LV-Position mit deren Kurz- und
+// Langtext und Menge = Summe der Bauteile × Faktor; die immer enthaltenen Positionen des Aufbaus dahinter.
 // Fenster und Türen gehen über die Fenster- & Türliste; Bauteile ohne Aufbau kommen erst, wenn sie einen haben.
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 import type { Werte } from '../../kern/modell';
 import type { LvZeilePlan } from './lvplan';
+import { teileLesen, type Teil } from '../gebaeudemodell/baukasten';
 
 type E = { id: string; werte: Werte };
 export const MODELL = 'modell';
@@ -19,7 +22,15 @@ export const ohneAufbau = (bauteile: E[]) => bauteile.filter((b) => !b.werte.auf
 /** Text einer Schicht: „Kalksandstein, d = 17,5 cm“. */
 export const schichtText = (s: E) => `${t(s.werte, 'material') || 'Schicht'}${Number(s.werte.dicke) ? `, d = ${zahl(Number(s.werte.dicke), 1)} cm` : ''}`;
 
-export function bauteileInsLv(bauteile: E[], aufbauten: Record<string, E | undefined>, schichten: E[], kgs: Record<string, E | undefined>): LvZeilePlan[] {
+/** Alle Positionsnummern, die die Aufbauten dieser Bauteile brauchen (zum Nachschlagen vor der Rechnung). */
+export function modellCodes(bauteile: E[], aufbauten: Record<string, E | undefined>, schichten: E[]): string[] {
+  const ids = new Set(bauteile.filter(nimmt).map((b) => String(b.werte.aufbau)));
+  return [...new Set([...[...ids].flatMap((a) => teileLesen(aufbauten[a]?.werte.teile)), ...schichten.filter((s) => ids.has(String(s.werte.aufbau))).flatMap((s) => teileLesen(s.werte.teile))].map((t) => t[0]))];
+}
+
+const posText = (w: Werte | undefined) => [t(w, 'grundtext'), t(w, 'langtext')].filter(Boolean).join('\n');
+
+export function bauteileInsLv(bauteile: E[], aufbauten: Record<string, E | undefined>, schichten: E[], kgs: Record<string, E | undefined>, positionen: Record<string, Werte | undefined> = {}): LvZeilePlan[] {
   const aus: LvZeilePlan[] = [];
   const kgNr = (b: E) => t(kgs[String(b.werte.kostengruppe ?? '')]?.werte, 'nummer') || 'ohne';
   const jeKg = new Map<string, E[]>();
@@ -43,7 +54,17 @@ export function bauteileInsLv(bauteile: E[], aufbauten: Record<string, E | undef
       const menge = (be: E[]) => Math.round(be.reduce((x, b) => x + (Number(b.werte.menge) || 0), 0) * 100) / 100;
       // ohne Schichten (z. B. vom Assistenten geschätzt): eine Position für den ganzen Aufbau
       if (!S.length) for (const [e, be] of jeEinheit) aus.push({ schluessel: `${k0}|${aid}|-|${e}`, art: 'normal', kurztext: t(a.werte, 'name'), einheit: EINHEIT[e] ?? e, menge: menge(be), langtext: bauteileText, herkunft: be.map((b) => b.id) });
+      // Positionen aus dem Baukasten: Menge = Bauteilmenge × Faktor, Text und Einheit von der Position
+      const ausTeilen = (k: string, teile: Teil[], vor: string) => {
+        for (const [code, f] of teile) for (const [e, be] of jeEinheit) {
+          const w = positionen[code];
+          aus.push({ schluessel: `${k}|${code}|${e}`, art: 'normal', kurztext: t(w, 'kurz') || `Position ${code}`, einheit: t(w, 'einheit') || (EINHEIT[e] ?? e),
+            menge: Math.round(menge(be) * f * 100) / 100, langtext: [posText(w), `${vor}\n${bauteileText}`].filter(Boolean).join('\n\n'), herkunft: be.map((b) => b.id) });
+        }
+      };
       S.forEach((s, i) => {
+        const teile = teileLesen(s.werte.teile);
+        if (teile.length) { ausTeilen(`${k0}|${aid}|${s.id}`, teile, `Gemäß vorangegangenem Aufbau „${t(a.werte, 'name')}“, ${schichtText(s)}.`); return; }
         for (const [e, be] of jeEinheit) {
           aus.push({
             schluessel: `${k0}|${aid}|${s.id}|${e}`, art: 'normal', kurztext: schichtText(s), einheit: EINHEIT[e] ?? e,
@@ -52,6 +73,7 @@ export function bauteileInsLv(bauteile: E[], aufbauten: Record<string, E | undef
           });
         }
       });
+      ausTeilen(`${k0}|${aid}|fest`, teileLesen(a.werte.teile), `Gehört zum Aufbau „${t(a.werte, 'name')}“.`);
     }
   }
   return aus;

@@ -1986,6 +1986,35 @@ test('Gebäudemodell → LV: Titel je KG, Aufbau als Hinweis, je Schicht eine Po
   assert.deepEqual(m.bauteileInsLv([B[2]!], aufbauten, [], kgs).map((x) => [x.art, x.kurztext, x.menge]), [['titel', '350 Decken', null], ['normal', 'Decke Stahlbeton', 120]]);
 });
 
+test('Bauteil-Baukasten: Vorlage → Aufbau, Preis aus den Positionen, LV-Positionen je Position mit Faktor', async () => {
+  const k = await import('../src/module/gebaeudemodell/baukasten');
+  const m = await import('../src/module/ava/modellplan');
+  const z = (id: string, w: Record<string, unknown>) => ({ id, werte: w as Werte });
+  const d = k.vorlageLesen(JSON.stringify({ fest: [['012.01', 0.36]], schichten: [
+    { name: 'Tragschicht', optionen: [{ k: 'KS 17,5', t: 'Kalksandstein 17,5 cm', teile: [['012.02', 1]], std: true }, { k: 'KS 24', t: 'Kalksandstein 24 cm', teile: [['012.03', 1]] }] },
+    { name: 'Innenseite', optionen: [{ k: '', t: 'ohne Innenbekleidung', teile: [] }, { k: 'Gipsputz', t: 'Gipsputz 10 mm', teile: [['023.02', 1], ['034.02', 1]], std: true }] }] }));
+  assert.deepEqual(k.standardWahl(d), [0, 1], 'je Schicht die erste übliche Option');
+  assert.deepEqual(k.alleCodes(d).sort(), ['012.01', '012.02', '012.03', '023.02', '034.02']);
+  const P: Record<string, Werte> = { '012.01': { ep_von: 10, ep_mittel: 20, ep_bis: 30, kurz: 'Kimmschicht', einheit: 'm' }, '012.02': { ep_von: 50, ep_mittel: 60, ep_bis: 80, kurz: 'KS-Mauerwerk 17,5', einheit: 'm²', grundtext: 'Mauerwerk aus KS', langtext: 'd = 17,5 cm' },
+    '023.02': { ep_von: 15, ep_mittel: 20, ep_bis: 25, kurz: 'Gipsputz', einheit: 'm²' } };
+  const p = k.preisVon(k.teileDerWahl(d, [0, 1]), P);
+  assert.deepEqual([p.von, p.mittel, p.bis, p.fehlt], [10 * 0.36 + 50 + 15, 20 * 0.36 + 60 + 20, 30 * 0.36 + 80 + 25, ['034.02']], 'Σ Faktor × EP, fehlende Position gemeldet');
+  const { aufbau, schichten } = k.ausVorlage({ code: '331.01', einheit: 'm²' }, d, [1, 0]);
+  assert.deepEqual(aufbau, { vorlage: '331.01', einheit: 'm2', teile: '[["012.01",0.36]]' });
+  assert.deepEqual(schichten, [{ material: 'Tragschicht: Kalksandstein 24 cm', teile: '[["012.03",1]]', reihe: 1 }], '„ohne“ wird keine Schicht');
+  // LV: je Position eine Zeile, Menge = Bauteilmenge × Faktor; die immer enthaltenen dahinter
+  const A = { aw: z('aw', { name: 'AW 01', ...k.ausVorlage({ code: '331.01', einheit: 'm²' }, d, [0, 1]).aufbau }) };
+  const S = k.ausVorlage({ code: '331.01', einheit: 'm²' }, d, [0, 1]).schichten.map((w, i) => z(`s${i}`, { ...w, aufbau: 'aw' }));
+  const B = [z('b1', { name: 'Wand Nord', kostengruppe: 'k', aufbau: 'aw', menge: 40, einheit: 'm2' })];
+  assert.deepEqual(m.modellCodes(B, A, S).sort(), ['012.01', '012.02', '023.02', '034.02']);
+  const plan = m.bauteileInsLv(B, A, S, { k: z('k', { nummer: '330', name: 'Außenwände' }) }, P);
+  assert.deepEqual(plan.filter((x) => x.art === 'normal').map((x) => [x.kurztext, x.menge, x.einheit]), [
+    ['KS-Mauerwerk 17,5', 40, 'm²'], ['Gipsputz', 40, 'm²'], ['Position 034.02', 40, 'm²'], ['Kimmschicht', 14.4, 'm']]);
+  assert.match(plan.find((x) => x.kurztext === 'KS-Mauerwerk 17,5')!.langtext, /^Mauerwerk aus KS\nd = 17,5 cm\n\nGemäß vorangegangenem Aufbau „AW 01“/);
+  const pr = k.aufbauPreis(A.aw, S, P)!;
+  assert.equal(Math.round(pr.mittel * 100) / 100, 87.2);
+});
+
 test('Bietertextergänzung: im Langtext, im Ausdruck und in GAEB (TextComplement) hin und zurück', async () => {
   const t = await import('../src/kern/textergaenzung');
   const g = await import('../src/module/ava/gaeb');

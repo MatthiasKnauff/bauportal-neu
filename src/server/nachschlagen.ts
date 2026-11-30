@@ -22,14 +22,17 @@ export function nachschlagRouten(app: FastifyInstance, e: { db: Db; register: Mo
 
   app.get('/api/nachschlagen/:name', { preHandler: e.nurAngemeldet }, async (req) => {
     const n = nachschlag((req.params as { name: string }).name);
-    const q = req.query as { suche?: string; pfad?: string; von?: string; anzahl?: string };
-    let pfad: string[] = [];
+    const q = req.query as { suche?: string; pfad?: string; von?: string; anzahl?: string; codes?: string };
+    let pfad: string[] = [], codes: string[] = [];
+    // bestimmte Einträge nach Nummer (z. B. die Positionen eines Aufbaus aus dem Baukasten)
+    try { codes = q.codes ? (JSON.parse(q.codes) as unknown[]).map(String).slice(0, SEITE) : []; } catch { throw new Ablehnung('Die Nummern sind nicht lesbar'); }
     try { pfad = q.pfad ? (JSON.parse(q.pfad) as unknown[]).map(String).slice(0, n.gliederung.length) : []; } catch { throw new Ablehnung('Die Gliederung ist nicht lesbar'); }
     const von = Math.max(0, Number(q.von) || 0), anzahl = Math.min(SEITE, Math.max(1, Number(q.anzahl) || SEITE));
     const such = suchbedingung(String(q.suche ?? ''));
     const werte: unknown[] = [n.name];
     let wo = 'name = $1';
     if (pfad.length) { werte.push(pfad); wo += ` and pfad[1:${pfad.length}] = $${werte.length}::text[]`; }
+    if (codes.length) { werte.push(codes); wo += ` and werte->>'code' = any($${werte.length}::text[])`; }
     if (such?.art === 'code') { werte.push(`${such.wert}%`); wo += ` and werte->>'code' like $${werte.length}`; }
     if (such?.art === 'text') { werte.push(such.wert); wo += ` and such @@ to_tsquery('german', $${werte.length})`; }
     const [zeilen, gesamt] = await Promise.all([
