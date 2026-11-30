@@ -1,7 +1,7 @@
 // Baustein „3D-Ansicht“: ein eigener kleiner Betrachter (WebGL, ohne Zusatzbibliothek) wie im bisherigen Bauportal.
 // Gezeichnet wird ein Netz (je Bauteil Dreiecke, Kennung, Art, Geschoss), das der IFC-Dienst einmal je Planstand rechnet.
 // Bedienung: ziehen dreht, Rad oder zwei Finger zoomen, rechte Taste / Umschalt + ziehen / zwei Finger verschieben,
-// Klick wählt ein Bauteil (Strg + Klick: dazu). Geschosse und Dach ein/aus, Geschosse auseinanderziehen, Färbungen der App.
+// Klick wählt ein Bauteil (Strg + Klick: dazu). Geschosse und Dach ein/aus, Geschosse (⇕) und Wände (⇔) auseinanderziehen, Färbungen der App.
 import { For, Show, createEffect, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
 
 export interface Netz {
@@ -32,15 +32,15 @@ function blick(auge: number[], ziel: number[]): M4 {
   return new Float32Array([x[0]!, y[0]!, z[0]!, 0, x[1]!, y[1]!, z[1]!, 0, x[2]!, y[2]!, z[2]!, 0, -dot(x, auge), -dot(y, auge), -dot(z, auge), 1]);
 }
 
-const VS = `attribute vec3 a_pos; attribute vec3 a_norm; attribute vec4 a_farbe; attribute vec3 a_id; attribute float a_stock;
-uniform mat4 u_mvp; uniform float u_spreizen; varying vec4 v_farbe; varying vec3 v_norm; varying vec3 v_id;
-void main() { vec3 p = a_pos; p.y += a_stock * u_spreizen; gl_Position = u_mvp * vec4(p, 1.0); v_farbe = a_farbe; v_norm = a_norm; v_id = a_id; }`;
+const VS = `attribute vec3 a_pos; attribute vec3 a_norm; attribute vec4 a_farbe; attribute vec3 a_id; attribute float a_stock; attribute vec2 a_weg;
+uniform mat4 u_mvp; uniform float u_spreizen; uniform float u_breit; varying vec4 v_farbe; varying vec3 v_norm; varying vec3 v_id;
+void main() { vec3 p = a_pos; p.y += a_stock * u_spreizen; p.xz += a_weg * u_breit; gl_Position = u_mvp * vec4(p, 1.0); v_farbe = a_farbe; v_norm = a_norm; v_id = a_id; }`;
 const FS = `precision mediump float; varying vec4 v_farbe; varying vec3 v_norm; varying vec3 v_id; uniform bool u_pick; uniform vec3 u_licht;
 void main() { if (v_farbe.a < 0.01) discard; if (u_pick) { gl_FragColor = vec4(v_id, 1.0); return; }
   float l = 0.5 + 0.5 * abs(dot(normalize(v_norm), u_licht)); gl_FragColor = vec4(v_farbe.rgb * l, v_farbe.a); }`;
 
 /** Ein Teil des Netzes in eigenen Puffern: undurchsichtig oder Glas (Fenster). */
-interface Teil { n: number; pos: WebGLBuffer; norm: WebGLBuffer; farbe: WebGLBuffer; id: WebGLBuffer; stock: WebGLBuffer; farben: Float32Array; bereiche: { e: number; von: number; bis: number }[] }
+interface Teil { n: number; pos: WebGLBuffer; norm: WebGLBuffer; farbe: WebGLBuffer; id: WebGLBuffer; stock: WebGLBuffer; weg: WebGLBuffer; farben: Float32Array; bereiche: { e: number; von: number; bis: number }[] }
 
 export function Ansicht3d(p: {
   netz: Netz;
@@ -55,6 +55,7 @@ export function Ansicht3d(p: {
   const [aus, setAus] = createSignal<Set<string>>(new Set());   // ausgeblendete Geschosse
   const [dach, setDach] = createSignal(true);
   const [spreizen, setSpreizen] = createSignal(0);
+  const [breit, setBreit] = createSignal(0);   // Bauteile waagerecht auseinander: jedes um seinen Abstand von der Mitte weiter nach außen
   const [zeige, setZeige] = createSignal<string | null>(null);   // Bauteil unter der Maus bzw. zuletzt gewählt
   const [fehler, setFehler] = createSignal('');
   const stockNr = new Map(p.netz.geschosse.map((g, i) => [g.k, i]));
@@ -78,19 +79,22 @@ export function Ansicht3d(p: {
     const teil = (glas: boolean): Teil => {
       const els = p.netz.elemente.map((e, n) => ({ e, n })).filter(({ e }) => (e.t === 'f') === glas);
       const zahl = els.reduce((s, { e }) => s + e.i.length, 0);
-      const pos = new Float32Array(zahl * 3), norm = new Float32Array(zahl * 3), id = new Float32Array(zahl * 3), stock = new Float32Array(zahl);
+      const pos = new Float32Array(zahl * 3), norm = new Float32Array(zahl * 3), id = new Float32Array(zahl * 3), stock = new Float32Array(zahl), weg = new Float32Array(zahl * 2);
       const bereiche: Teil['bereiche'] = [];
       let w = 0;
       for (const { e, n } of els) {
         const von = w, s = stockNr.get(e.g) ?? 0, nr = n + 1;
         const punkt = (i: number) => [e.v[i * 3]! / 100 - mitte[0]!, e.v[i * 3 + 2]! / 100 - mitte[1]!, -e.v[i * 3 + 1]! / 100 - mitte[2]!];
+        // Mitte des Bauteils im Grundriss – so weit wandert es beim waagerechten Auseinanderziehen nach außen
+        let mx = 0, mz = 0; const nv = e.v.length / 3; for (let i = 0; i < nv; i++) { const q = punkt(i); mx += q[0]!; mz += q[2]!; }
+        mx /= nv || 1; mz /= nv || 1;
         for (let d = 0; d < e.i.length; d += 3) {
           const a = punkt(e.i[d]!), b = punkt(e.i[d + 1]!), c = punkt(e.i[d + 2]!);
           const ab = [b[0]! - a[0]!, b[1]! - a[1]!, b[2]! - a[2]!], ac = [c[0]! - a[0]!, c[1]! - a[1]!, c[2]! - a[2]!];
           const nn = [ab[1]! * ac[2]! - ab[2]! * ac[1]!, ab[2]! * ac[0]! - ab[0]! * ac[2]!, ab[0]! * ac[1]! - ab[1]! * ac[0]!], l = Math.hypot(nn[0]!, nn[1]!, nn[2]!) || 1;
           for (const q of [a, b, c]) {
             pos.set(q, w * 3); norm.set([nn[0]! / l, nn[1]! / l, nn[2]! / l], w * 3);
-            id.set([(nr & 255) / 255, ((nr >> 8) & 255) / 255, ((nr >> 16) & 255) / 255], w * 3); stock[w] = s; w++;
+            id.set([(nr & 255) / 255, ((nr >> 8) & 255) / 255, ((nr >> 16) & 255) / 255], w * 3); stock[w] = s; weg.set([mx, mz], w * 2); w++;
           }
         }
         bereiche.push({ e: n, von, bis: w });
@@ -98,7 +102,7 @@ export function Ansicht3d(p: {
       const puffer = (d: Float32Array) => { const b = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); return b; };
       const farben = new Float32Array(zahl * 4);
       const f = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, f); gl.bufferData(gl.ARRAY_BUFFER, farben, gl.DYNAMIC_DRAW);
-      return { n: w, pos: puffer(pos), norm: puffer(norm), farbe: f, id: puffer(id), stock: puffer(stock), farben, bereiche };
+      return { n: w, pos: puffer(pos), norm: puffer(norm), farbe: f, id: puffer(id), stock: puffer(stock), weg: puffer(weg), farben, bereiche };
     };
     const teile = [teil(false), teil(true)];
 
@@ -129,13 +133,13 @@ export function Ansicht3d(p: {
     };
     const binden = (t: Teil) => {
       const attr = (name: string, b: WebGLBuffer, n: number) => { const l = ort(name); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 0, 0); };
-      attr('a_pos', t.pos, 3); attr('a_norm', t.norm, 3); attr('a_farbe', t.farbe, 4); attr('a_id', t.id, 3); attr('a_stock', t.stock, 1);
+      attr('a_pos', t.pos, 3); attr('a_norm', t.norm, 3); attr('a_farbe', t.farbe, 4); attr('a_id', t.id, 3); attr('a_stock', t.stock, 1); attr('a_weg', t.weg, 2);
     };
     const bild = (pick: boolean) => {
       gl.viewport(0, 0, leinwand.width, leinwand.height);
       gl.clearColor(pick ? 0 : 0.96, pick ? 0 : 0.965, pick ? 0 : 0.97, pick ? 0 : 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST);
-      gl.uniformMatrix4fv(u('u_mvp'), false, mvp()); gl.uniform1f(u('u_spreizen'), spreizen()); gl.uniform1i(u('u_pick'), pick ? 1 : 0);
+      gl.uniformMatrix4fv(u('u_mvp'), false, mvp()); gl.uniform1f(u('u_spreizen'), spreizen()); gl.uniform1f(u('u_breit'), breit()); gl.uniform1i(u('u_pick'), pick ? 1 : 0);
       const l = [0.35, 0.8, 0.5], ll = Math.hypot(...l); gl.uniform3f(u('u_licht'), l[0]! / ll, l[1]! / ll, l[2]! / ll);
       gl.disable(gl.BLEND); gl.depthMask(true);
       binden(teile[0]!); if (teile[0]!.n) gl.drawArrays(gl.TRIANGLES, 0, teile[0]!.n);
@@ -203,7 +207,7 @@ export function Ansicht3d(p: {
     zuruecksetzen = () => { Object.assign(kam, { ...anfang, ziel: [0, 0, 0] }); zeichnen(); };
 
     createEffect(faerben);   // Färbung, Auswahl, Geschosse, Dach → neu färben
-    createEffect(() => { spreizen(); zeichnen(); });
+    createEffect(() => { spreizen(); breit(); zeichnen(); });
     onCleanup(() => { beob.disconnect(); cancelAnimationFrame(geplant); gl.getExtension('WEBGL_lose_context')?.loseContext(); });
   });
   let zuruecksetzen = () => undefined as void;
@@ -222,6 +226,9 @@ export function Ansicht3d(p: {
         <Show when={hatDach}><button type="button" class="chip" aria-pressed={dach()} classList={{ aktiv: dach() }} onClick={() => setDach(!dach())}>Dach</button></Show>
         <Show when={p.netz.geschosse.length > 1}>
           <label class="ansicht3d-regler" title="Geschosse auseinanderziehen">⇕ <input type="range" min="0" max="8" step="0.5" value={spreizen()} aria-label="Geschosse auseinander" onInput={(e) => setSpreizen(Number(e.currentTarget.value))} /></label>
+        </Show>
+        <Show when={p.netz.elemente.length > 1}>
+          <label class="ansicht3d-regler" title="Wände und Bauteile waagerecht auseinanderziehen">⇔ <input type="range" min="0" max="1" step="0.05" value={breit()} aria-label="Bauteile waagerecht auseinander" onInput={(e) => setBreit(Number(e.currentTarget.value))} /></label>
         </Show>
         <button type="button" class="chip" title="Blick wie beim Öffnen" onClick={() => zuruecksetzen()}>⟲ Ansicht</button>
       </div>
