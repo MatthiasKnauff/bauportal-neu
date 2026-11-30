@@ -1,0 +1,105 @@
+// Posteingang (wie bisher): je Person die Mails aus dem eigenen Postfach (und dem des Büros, wenn die Verwaltung es ihr zuteilt) lesen,
+// den eigenen Projekten zuordnen (module/post/eingang.ts) und als Übersicht ablegen – je Mail ein Eintrag „eingang“, den nur sie sieht.
+// Rechnungen, Nachträge, Angebote und Pläne werden gleich zur Aufgabe mit Frist (Prüfpflicht, eine Mail – eine Aufgabe). Gelesen wird
+// nach dem Rhythmus der Person (Mein Konto) oder auf Knopfdruck; geschrieben wird nie etwas ins Postfach.
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { randomUUID } from 'node:crypto';
+import type { Befehl } from '../kern/befehl';
+import type { Modulregister } from '../kern/modul';
+import { MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
+import { letzterTermin, merkmale, namenVon, nurKenntnis, pruefpflicht, zuordnen, angesprochen, type RohMail } from '../module/post/eingang';
+import { SYSTEM, type Db } from './db';
+import type { Benutzer } from './anmeldung';
+import { BUERO, mailsLesen } from './postfach';
+import { ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
+
+const tag = 86400000;
+const jetztBerlin = () => new Date().toLocaleString('sv', { timeZone: 'Europe/Berlin' }).replace(' ', 'T').slice(0, 16);
+
+/** Die Postfächer, die zur Person gehören: ihr eigenes und – wenn zugeteilt – das des Büros. */
+async function postfaecherVon(db: Db, uid: string): Promise<string[]> {
+  const eigen = (await db.query('select id from o_postfach where inhaber = $1 and not geloescht', [uid])).rows.map((r) => String(r.id));
+  const b = (await db.query('select eingang_fuer from o_mailserver where id = $1', [MAILSERVER_ID])).rows[0] as { eingang_fuer?: string } | undefined;
+  return [...eigen, ...(String(b?.eingang_fuer ?? '').split(',').includes(uid) ? [BUERO] : [])];
+}
+
+/** Die eigenen Projekte (Mitglied, aktiv) mit ihren Merkmalen – Firmen aus Beteiligten, Angeboten und Tagesberichten. */
+async function meineProjekte(db: Db, uid: string) {
+  const P = (await db.query(`select p.id, p.name, p.nummer, p.strasse, p.ort from o_projekt p join o_projekt_mitglied m on m.projekt = p.id and not m.geloescht
+    where m.benutzer = $1 and not p.geloescht and coalesce(p.status, 'aktiv') = 'aktiv'`, [uid])).rows;
+  return Promise.all(P.map(async (p) => {
+    const firmen = (await db.query(`select distinct k.name, k.email from o_kontakt k where not k.geloescht and coalesce(k.email, '') <> '' and k.id in (
+      select kontakt from o_projekt_kontakt where projekt = $1 and not geloescht
+      union select a.bieter from o_angebot a join o_lv l on l.id = a.lv where l.projekt = $1 and not a.geloescht
+      union select firma from o_bericht_eintrag where projekt = $1 and not geloescht and firma is not null)`, [p.id])).rows;
+    return merkmale({ id: String(p.id), name: String(p.name ?? ''), nummer: String(p.nummer ?? ''), strasse: String(p.strasse ?? ''), ort: String(p.ort ?? '') },
+      firmen.map((f) => ({ name: String(f.name ?? ''), email: String(f.email ?? '') })));
+  }));
+}
+
+export interface Abruf { neu: number; aufgaben: number; fehler: string[] }
+/** Alle Postfächer der Person lesen, zuordnen, ablegen. */
+export async function abrufen(db: Db, register: Modulregister, wer: Pick<Benutzer, 'id'>, holen: typeof fetch = fetch): Promise<Abruf> {
+  const u = (await db.query('select name, email, eingang_stand from o_benutzer where id = $1', [wer.id])).rows[0] as { name?: string; email?: string; eingang_stand?: string } | undefined;
+  if (!u) return { neu: 0, aufgaben: 0, fehler: [] };
+  const seit = new Date(Math.max(Date.parse(u.eingang_stand ?? '') || 0, Date.now() - 3 * tag) - 3600000);   // eine Stunde Überlappung – doppelte erkennt die Kennung
+  const pf = await postfaecherVon(db, wer.id), fehler: string[] = [], mails: RohMail[] = [];
+  for (const p of pf) { try { mails.push(...await mailsLesen(db, register, p, seit, holen)); } catch (e) { fehler.push((e as Error).message); } }
+  const ich = new Set([String(u.email ?? '').toLowerCase(), ...(await db.query('select absender from o_postfach where inhaber = $1 and not geloescht', [wer.id])).rows.map((r) => String(r.absender ?? '').toLowerCase())].filter((x) => x.includes('@')));
+  const bekannt = new Set((await db.query('select mail_id from o_eingang where benutzer = $1 and not geloescht', [wer.id])).rows.map((r) => String(r.mail_id)));
+  const gelernt = Object.fromEntries((await db.query('select von, projekt from o_eingang where benutzer = $1 and projekt is not null and not geloescht order by zeit', [wer.id])).rows.map((r) => [String(r.von), String(r.projekt)]));
+  const P = await meineProjekte(db, wer.id), namen = namenVon(String(u.name ?? ''));
+  const befehle: Befehl[] = [], gesehen = new Set<string>();
+  let aufgaben = 0;
+  for (const m of mails.sort((a, b) => a.zeit.localeCompare(b.zeit))) {
+    if (bekannt.has(m.id) || gesehen.has(m.id)) continue;
+    gesehen.add(m.id);
+    if (ich.has(m.von) || m.von === m.postfach) continue;   // selbst geschickt (auch die Kopie im Büro-Postfach)
+    if (nurKenntnis(m, new Set([...ich, m.postfach])) && !angesprochen(m.suchtext || m.vorschau, namen)) continue;   // nur in CC
+    const z = zuordnen(m, P, namen, gelernt); if (!z) continue;
+    const id = randomUUID(), eingang = new Date(m.zeit).toLocaleDateString('sv', { timeZone: 'Europe/Berlin' });
+    const pp = pruefpflicht(m, z.art, eingang), aufgabe = pp ? randomUUID() : null;
+    if (pp && aufgabe) {
+      befehle.push({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'posteingang', objekt: 'aufgabe', art: 'anlegen', objektId: aufgabe,
+        werte: { titel: pp.titel, faellig: pp.faellig, notiz: pp.notiz, projekt: z.projekt, personen: wer.id, von: wer.id } });
+      aufgaben++;
+    }
+    befehle.push({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'posteingang', objekt: 'eingang', art: 'anlegen', objektId: id, werte: {
+      benutzer: wer.id, betreff: m.betreff.slice(0, 300) || '(ohne Betreff)', von_name: m.vonName.slice(0, 160), von: m.von.slice(0, 200) || null, zeit: m.zeit.slice(0, 25),
+      art: z.art, projekt: z.projekt, grund: z.grund, vorschau: m.vorschau.slice(0, 400), anhaenge: m.anhaenge.join(', ').slice(0, 400) || null,
+      link: m.link.slice(0, 1000) || null, postfach: m.postfach, mail_id: m.id, aufgabe, erledigt: false } });
+  }
+  if (!pf.length || fehler.length === pf.length) return { neu: 0, aufgaben: 0, fehler: pf.length ? fehler : ['Für dich ist noch kein Postfach eingerichtet (Mein Konto → Postfach)'] };
+  befehle.push({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'posteingang', objekt: 'benutzer', art: 'aendern', objektId: wer.id, werte: { eingang_stand: new Date().toISOString() } });
+  await vorgangAusfuehren(db, register, SYSTEM, befehle);
+  return { neu: befehle.filter((b) => b.objekt === 'eingang').length, aufgaben, fehler };
+}
+
+export function eingangRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>; nachBefehlen: () => void }): void {
+  const laufend = new Set<string>();
+  const einmal = async (wer: Benutzer): Promise<Abruf> => {
+    if (laufend.has(wer.id)) return { neu: 0, aufgaben: 0, fehler: ['Das Postfach wird gerade gelesen'] };
+    laufend.add(wer.id);
+    try { const r = await abrufen(e.db, e.register, wer); if (r.neu) e.nachBefehlen(); return r; } finally { laufend.delete(wer.id); }
+  };
+  app.post('/api/eingang/abrufen', { preHandler: e.nurAngemeldet }, async (req) => einmal(req.benutzer!));
+
+  // alle fünf Minuten: wessen planmäßiger Abruf fällig ist (Rhythmus und Uhrzeit aus Mein Konto, ab Werk einmal am Tag um 8:00)
+  let laeuft = false;
+  const takt = setInterval(() => {
+    if (laeuft) return; laeuft = true;
+    (async () => {
+      const jetzt = jetztBerlin();
+      const leute = (await e.db.query(`select b.id, b.name, b.anmeldename, b.eingang_rhythmus, b.eingang_uhrzeit, b.eingang_stand from o_benutzer b where not b.geloescht and not coalesce(b.gesperrt, false)
+        and (exists (select 1 from o_postfach p where p.inhaber = b.id and not p.geloescht) or exists (select 1 from o_mailserver s where s.id = $1 and b.id = any(string_to_array(coalesce(s.eingang_fuer, ''), ','))))`, [MAILSERVER_ID])).rows;
+      for (const l of leute) {
+        const t = letzterTermin(String(l.eingang_rhythmus || 'tag'), String(l.eingang_uhrzeit || '08:00'), jetzt);
+        const stand = l.eingang_stand ? new Date(String(l.eingang_stand)).toLocaleString('sv', { timeZone: 'Europe/Berlin' }).replace(' ', 'T').slice(0, 16) : '';
+        if (!t || (stand && stand >= t)) continue;
+        try { await einmal({ id: String(l.id), name: String(l.name ?? ''), anmeldename: String(l.anmeldename ?? '') } as Benutzer); } catch (err) { console.error('Posteingang:', (err as Error).message); }
+      }
+    })().catch((err) => console.error('Posteingang:', err)).finally(() => { laeuft = false; });
+  }, 5 * 60000);
+  takt.unref();
+  app.addHook('onClose', async () => { clearInterval(takt); });
+}

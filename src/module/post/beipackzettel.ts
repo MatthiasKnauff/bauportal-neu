@@ -3,6 +3,7 @@
 // als PDF an die Firma (per Mail über den Postausgang). Verlauf und „Alles offen“ bringt die Oberfläche mit.
 import type { Beipackzettel } from '../../kern/modul';
 import type { ObjektModell } from '../../kern/modell';
+import { MAILARTEN, RHYTHMEN } from './eingang';
 import { OHNE_GAST } from '../../kern/rechte';
 import { abnahme, abnahme_mangel, abnahmeAusdruck } from './abnahme';
 
@@ -88,6 +89,30 @@ export const aufgabe: ObjektModell = {
   ],
 };
 
+/** Posteingang (wie bisher): Mails zu den eigenen Projekten als Übersicht – je Person, nur sie sieht ihre. Gespeichert wird nur, was die
+ *  Übersicht braucht (Absender, Betreff, Zeit, kurze Vorschau, Anhangnamen, Verweis zur Mail); der Text bleibt im Postfach. */
+export const eingang: ObjektModell = {
+  name: 'eingang', titel: 'Mail', titelMehrzahl: 'Posteingang', anzeigeFeld: 'betreff', sortierFeld: 'zeit', eigenFeld: 'benutzer',
+  rechte: { lesen: OHNE_GAST, schreiben: OHNE_GAST, loeschen: OHNE_GAST },
+  felder: [
+    { name: 'benutzer', titel: 'Für', art: 'verweis', ziel: 'benutzer', pflicht: true, verborgen: true },
+    { name: 'betreff', titel: 'Betreff', art: 'text', inListe: true, breite: 320, gruppe: 'Mail' },
+    { name: 'von_name', titel: 'Von', art: 'text', inListe: true, breite: 180, gruppe: 'Mail' },
+    { name: 'von', titel: 'Adresse', art: 'email', spalte: true, breite: 200, gruppe: 'Mail' },
+    { name: 'zeit', titel: 'Eingang', art: 'text', inListe: true, breite: 130, kartenBreite: 3, gruppe: 'Mail' },   // ISO – sortiert richtig
+    { name: 'art', titel: 'Art', art: 'auswahl', inListe: true, breite: 120, kartenBreite: 3, gruppe: 'Mail', optionen: MAILARTEN.map((a) => ({ wert: a, titel: a })) },
+    { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', inListe: true, breite: 200, gruppe: 'Mail' },
+    { name: 'grund', titel: 'Zugeordnet, weil', art: 'text', spalte: true, breite: 220, gruppe: 'Mail' },
+    { name: 'vorschau', titel: 'Vorschau', art: 'langtext', gruppe: 'Mail' },
+    { name: 'anhaenge', titel: 'Anhänge', art: 'text', spalte: true, breite: 200, gruppe: 'Mail' },
+    { name: 'erledigt', titel: 'Erledigt', art: 'ja_nein', inListe: true, breite: 80, gruppe: 'Mail' },
+    { name: 'aufgabe', titel: 'Aufgabe dazu', art: 'verweis', ziel: 'aufgabe', spalte: true, breite: 200, gruppe: 'Mail' },
+    { name: 'link', titel: 'Im Mailprogramm öffnen', art: 'text', verborgen: true },
+    { name: 'postfach', titel: 'Postfach', art: 'text', spalte: true, breite: 180, gruppe: 'Herkunft' },
+    { name: 'mail_id', titel: 'Kennung der Mail', art: 'text', verborgen: true },
+  ],
+};
+
 export const post: Beipackzettel = {
   id: 'post',
   zeichen: 'post',
@@ -97,7 +122,16 @@ export const post: Beipackzettel = {
   beschreibung: 'Vorgänge auf der Baustelle festhalten (Telefonat, Gespräch, Anordnung, Behinderung, Bedenken, Begehung …), als PDF an die Firma und im Verlauf je Projekt und Kontakt.',
   braucht: ['projekte', 'adressen', 'dateien'],
   handy: 'voll',
-  objekte: [aufgabe, postvorgang, abnahme, abnahme_mangel, postEinstellung],
+  objekte: [aufgabe, postvorgang, abnahme, abnahme_mangel, postEinstellung, eingang],
+  // Posteingang je Person (Mein Konto): wann abgerufen wird, wie lange eine Mail in „Alles offen“ steht; der Stand setzt der Abruf
+  ergaenzt: [{ objekt: 'benutzer', felder: [
+    { name: 'eingang_rhythmus', titel: 'Postfach lesen', art: 'auswahl', alsListe: true, optionen: RHYTHMEN, gruppe: 'Posteingang' },
+    { name: 'eingang_uhrzeit', titel: 'Uhrzeit (hh:mm)', art: 'text', gruppe: 'Posteingang' },
+    { name: 'eingang_tage', titel: 'Tage in „Alles offen“ (ohne Wochenende)', art: 'zahl', gruppe: 'Posteingang' },
+    { name: 'eingang_stand', titel: 'Zuletzt gelesen', art: 'text', verborgen: true },
+  ] }, { objekt: 'mailserver', felder: [
+    { name: 'eingang_fuer', titel: 'Posteingang des Büro-Postfachs sehen', art: 'mehrfach', ziel: 'benutzer', gruppe: 'Posteingang' },
+  ] }],
   ansichten: [
     { id: 'offen', titel: 'Alles offen', abschnitt: 'Post & Vorgänge', zeichen: 'aufgabe', objekt: 'aufgabe',
       hilfe: 'Eine Liste für alles, was zu erledigen ist: eigene Aufgaben, Mängel, Weisungen und „Zu erledigen“ aus dem Bautagebuch, Termine (Firma laut Bauzeitenplan erwartet, aber nicht da), Verzug, Fristen der Vorgänge und Rügen und fällige Erinnerungen – nach Zeit gegliedert. Oben wählen, was gezeigt wird; „Warte auf“ sind Aufgaben, die du anderen gegeben hast.\n\nDer Haken erledigt. Ein Klick zeigt rechts, worum es geht. Die Startseite zeigt die nächsten Punkte aus derselben Liste.' },

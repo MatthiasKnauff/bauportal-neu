@@ -100,3 +100,15 @@ test('Alles offen: Rechnungen in Prüfung, Nachträge ohne Entscheidung, Wiki zu
   assert.equal(p.filter((x) => x.art === 'erinnerung').length, 0);   // Erinnerung zur Frist des Nachtrags steht dort schon
   assert.equal(p.filter((x) => x.art === 'wiki').length, 1);
 });
+
+test('Alles offen: Mails stehen die eingestellten Tage, mit Aufgabe nicht doppelt', () => {
+  const q = { ich: { id: 'ich', email: '' }, heute: '2026-11-30', aufgaben: [], eintraege: [], berichte: {}, vorgaenge: [], verzug: [], nachrichten: [], name: (_o: string, id: string) => id,
+    mails: [z('m1', { betreff: 'Frage zum Dach', von_name: 'Krüger', zeit: '2026-11-30T07:00:00Z', art: 'Nachricht', projekt: 'p' }),
+      z('m2', { betreff: 'AR 3', zeit: '2026-11-30T07:00:00Z', art: 'Rechnung', aufgabe: 'a1' }),
+      z('m3', { betreff: 'alt', zeit: '2026-11-26T07:00:00Z', art: 'Nachricht' }),
+      z('m4', { betreff: 'erledigt', zeit: '2026-11-30T07:00:00Z', erledigt: true })], mailTage: 1 };
+  const m = allesOffen(q).filter((x) => x.art === 'mail');
+  assert.deepEqual(m.map((x) => x.ziel.id), ['m1']);
+  assert.equal(m[0]!.text, 'Krüger');
+  assert.equal(allesOffen({ ...q, mailTage: 3 }).filter((x) => x.art === 'mail').length, 2);   // Do → Mo, Di, Mi (ohne Wochenende)
+});

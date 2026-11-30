@@ -15,6 +15,7 @@ import { SYSTEM, type Db } from './db';
 import { pruefeBereich } from './bereich';
 import { werteAus } from './druck';
 import { Ablehnung, ALLES_GESEHEN, befehlAusfuehren, regelAnmelden } from './protokoll';
+import type { RohMail } from '../module/post/eingang';
 
 /** Kennung eines Postfachs: „buero“ oder die Kennung des Objekts „postfach“. */
 export type PostfachId = string;
@@ -22,7 +23,8 @@ export const BUERO = 'buero';
 const geheim = (pf: PostfachId, was: 'kennwort' | 'm365') => (pf === BUERO ? (was === 'kennwort' ? 'mail.kennwort' : 'mail.m365') : `postfach.${pf}.${was}`);
 const APP_GEHEIMNIS = 'm365.geheimnis';
 const GRAPH = 'https://graph.microsoft.com';
-const SCOPE = 'offline_access https://graph.microsoft.com/Mail.Send https://graph.microsoft.com/User.Read';
+// Mail.Read für den Posteingang (nur lesen, nur das eigene Postfach) – wer vorher angemeldet war, meldet sich dafür einmal neu an
+const SCOPE = 'offline_access https://graph.microsoft.com/Mail.Send https://graph.microsoft.com/Mail.Read https://graph.microsoft.com/User.Read';
 
 export interface Mail { to: string; subject: string; text: string; attachments?: { filename: string; content: Buffer | string; contentType: string }[] }
 export interface Sender { von: string | { name: string; address: string }; senden: (m: Mail) => Promise<void>; pruefen: () => Promise<void> }
@@ -89,6 +91,69 @@ export async function sender(db: Db, register: Modulregister, pf: PostfachId, ho
         catch (e) { console.error('Gesendet (IMAP):', (e as Error).message); } finally { await c.logout().catch(() => undefined); }
       }
     } };
+}
+
+/** Posteingang: die Mails seit „seit“ aus dem Eingang dieses Postfachs – nur lesen, nichts wird markiert oder verschoben. */
+export async function mailsLesen(db: Db, register: Modulregister, pf: PostfachId, seit: Date, holen: typeof fetch = fetch): Promise<RohMail[]> {
+  const { w, buero } = await laden(db, register, pf);
+  const adresse = String(w.absender ?? '').toLowerCase();
+  if (w.art === 'm365') {
+    const a = await app(db, buero), rt = await geheimnisLesen(db, geheim(pf, 'm365'));
+    if (!rt) throw new Ablehnung('Das Postfach ist noch nicht bei Microsoft angemeldet („Mit Microsoft anmelden“)');
+    const t = await tokenHolen(a, { grant_type: 'refresh_token', refresh_token: rt }, holen);
+    if (t.refresh_token && t.refresh_token !== rt) await geheimnisSetzen(db, geheim(pf, 'm365'), t.refresh_token);
+    const h = { authorization: `Bearer ${t.access_token}`, prefer: 'outlook.body-content-type="text"' };
+    const q = new URLSearchParams({ $filter: `receivedDateTime ge ${seit.toISOString().slice(0, 19)}Z`, $orderby: 'receivedDateTime desc', $top: '100',
+      $select: 'id,subject,from,toRecipients,ccRecipients,receivedDateTime,bodyPreview,body,hasAttachments,webLink' });
+    const r = await holen(`${GRAPH}/v1.0/me/mailFolders/inbox/messages?${q}`, { headers: h });
+    if (r.status === 401 || r.status === 403) throw new Ablehnung('Microsoft 365 lässt das Postfach nicht lesen – für den Posteingang einmal neu „Mit Microsoft anmelden“');
+    if (!r.ok) throw new Ablehnung(`Microsoft 365 meldet Fehler ${r.status} beim Lesen`);
+    type G = { id: string; subject?: string; from?: { emailAddress?: { address?: string; name?: string } }; toRecipients?: { emailAddress?: { address?: string } }[]; ccRecipients?: { emailAddress?: { address?: string } }[]; receivedDateTime?: string; bodyPreview?: string; body?: { content?: string }; hasAttachments?: boolean; webLink?: string };
+    const aus: RohMail[] = [];
+    for (const x of ((await r.json()) as { value?: G[] }).value ?? []) {
+      let anhaenge: string[] = [];
+      if (x.hasAttachments && aus.length < 60) {
+        try { const z = await holen(`${GRAPH}/v1.0/me/messages/${encodeURIComponent(x.id)}/attachments?$select=name`, { headers: h }); if (z.ok) anhaenge = (((await z.json()) as { value?: { name?: string }[] }).value ?? []).map((y) => String(y.name ?? '')).slice(0, 12); }
+        catch { /* Anhangnamen sind nur Beiwerk */ }
+      }
+      const an = (l?: { emailAddress?: { address?: string } }[]) => (l ?? []).map((y) => String(y.emailAddress?.address ?? '').toLowerCase()).filter(Boolean).slice(0, 40);
+      aus.push({ id: `m:${x.id.slice(-40)}`, postfach: adresse, von: String(x.from?.emailAddress?.address ?? '').toLowerCase(), vonName: String(x.from?.emailAddress?.name ?? ''),
+        an: an(x.toRecipients), cc: an(x.ccRecipients), betreff: String(x.subject ?? ''), zeit: String(x.receivedDateTime ?? ''), vorschau: String(x.bodyPreview ?? '').slice(0, 400),
+        suchtext: String(x.body?.content ?? x.bodyPreview ?? '').replace(/\s+/g, ' ').slice(0, 5000), anhaenge, link: String(x.webLink ?? '') });
+    }
+    return aus;
+  }
+  if (!w.imap_host) throw new Ablehnung('Für den Posteingang fehlt der IMAP-Server des Postfachs');
+  const kennwort = (await geheimnisLesen(db, geheim(pf, 'kennwort'))) ?? '';
+  const c = new ImapFlow({ host: String(w.imap_host), port: Number(w.imap_port || 993), secure: Number(w.imap_port || 993) !== 143, auth: { user: String(w.benutzer ?? adresse), pass: kennwort }, logger: false });
+  const aus: RohMail[] = [];
+  await c.connect();
+  try {
+    const sperre = await c.getMailboxLock('INBOX', { readOnly: true });
+    try {
+      const uids = ((await c.search({ since: seit }, { uid: true })) || []).slice(-80);
+      if (uids.length) for await (const m of c.fetch(uids, { envelope: true, bodyStructure: true, internalDate: true }, { uid: true })) {
+        const teile: { part?: string; type?: string; disposition?: string; dispositionParameters?: Record<string, string>; parameters?: Record<string, string>; childNodes?: unknown[] }[] = [];
+        const lauf = (n: unknown) => { const k = n as (typeof teile)[number]; if (!k) return; if (k.childNodes?.length) k.childNodes.forEach(lauf); else teile.push(k); };
+        lauf(m.bodyStructure);
+        const text = teile.find((t) => t.type === 'text/plain' && t.disposition !== 'attachment') ?? teile.find((t) => t.type?.startsWith('text/'));
+        let inhalt = '';
+        if (text) {
+          try { const d = await c.download(String(m.uid), text.part ?? '1', { uid: true, maxBytes: 20000 }); const chunks: Buffer[] = []; for await (const x of d.content ?? []) chunks.push(x as Buffer); inhalt = Buffer.concat(chunks).toString('utf8'); }
+          catch { /* ohne Text: nur Betreff */ }
+          if (text.type === 'text/html') inhalt = inhalt.replace(/<style[\s\S]*?<\/style>|<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ');
+        }
+        const e = m.envelope, zeit = (e?.date ?? m.internalDate ?? new Date()) as Date;
+        if (zeit < seit) continue;
+        const adr = (l?: { address?: string }[]) => (l ?? []).map((y) => String(y.address ?? '').toLowerCase()).filter(Boolean).slice(0, 40);
+        aus.push({ id: `i:${adresse}:${String(e?.messageId ?? m.uid).slice(-80)}`, postfach: adresse, von: String(e?.from?.[0]?.address ?? '').toLowerCase(), vonName: String(e?.from?.[0]?.name ?? ''),
+          an: adr(e?.to), cc: adr(e?.cc), betreff: String(e?.subject ?? ''), zeit: new Date(zeit).toISOString(), vorschau: inhalt.replace(/\s+/g, ' ').trim().slice(0, 400),
+          suchtext: inhalt.replace(/\s+/g, ' ').slice(0, 5000), link: '',
+          anhaenge: teile.filter((t) => t.disposition === 'attachment' || t.dispositionParameters?.filename || t.parameters?.name).map((t) => String(t.dispositionParameters?.filename ?? t.parameters?.name ?? '')).filter(Boolean).slice(0, 12) });
+      }
+    } finally { sperre.release(); }
+  } finally { await c.logout().catch(() => undefined); }
+  return aus;
 }
 
 /** Darf der Benutzer dieses Postfach einrichten? Das Büro, wer „Mail & Versand“ ändern darf, ein eigenes nur der Inhaber (oder die Verwaltung). */

@@ -1,0 +1,38 @@
+// Posteingang: Art, Zuordnung zu den eigenen Projekten, persönlich angesprochen, nur CC, Prüfpflicht, Abrufzeiten.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { angesprochen, artVon, letzterTermin, merkmale, namenVon, nurKenntnis, pruefpflicht, sichtbarBis, zuordnen, type RohMail } from '../src/module/post/eingang';
+
+const mail = (x: Partial<RohMail>): RohMail => ({ id: 'm1', postfach: 'ich@buero.de', von: '', vonName: '', an: ['ich@buero.de'], cc: [], betreff: '', zeit: '2026-11-30T08:00:00Z', vorschau: '', suchtext: '', anhaenge: [], link: '', ...x });
+const P = [merkmale({ id: 'p1', name: 'Erweiterung Tierheim Grillostraße', nummer: 'A481', strasse: 'Grillostraße 24', ort: 'Essen' }, [{ name: 'Dachbau Krüger GmbH', email: 'info@dachbau-krueger.de' }, { name: 'Max Privat', email: 'max@gmail.com' }]),
+  merkmale({ id: 'p2', name: 'Wohnhaus Musterweg', nummer: 'B12', strasse: 'Musterweg 1', ort: 'Essen' }, [])];
+
+test('Posteingang: Art der Mail', () => {
+  assert.equal(artVon(mail({ betreff: 'Schlussrechnung Dach' })), 'Schlussrechnung');
+  assert.equal(artVon(mail({ betreff: 'Unterlagen', anhaenge: ['RE-Nr 4711.pdf'] })), 'Rechnung');
+  assert.equal(artVon(mail({ betreff: 'Kurze Frage' })), 'Nachricht');
+});
+
+test('Posteingang: Zuordnung zu den eigenen Projekten', () => {
+  assert.deepEqual(zuordnen(mail({ betreff: 'A481 Baubesprechung', von: 'x@y.de' }), P, [])?.projekt, 'p1');
+  assert.equal(zuordnen(mail({ betreff: 'Angebot', von: 'info@dachbau-krueger.de' }), P, [])?.grund, 'Absender: Dachbau Krüger GmbH');
+  assert.equal(zuordnen(mail({ betreff: 'Angebot', von: 'chef@dachbau-krueger.de' }), P, [])?.grund, 'Firma: Dachbau Krüger GmbH');
+  assert.equal(zuordnen(mail({ betreff: 'Frage', von: 'peter@gmail.com' }), P, []), null);   // Freemail-Domain zählt nicht als Firma
+  assert.equal(zuordnen(mail({ betreff: 'Tierheim Grillo Stand', von: 'a@b.de' }), P, [])?.grund, 'Stichworte: grillo, tierheim');
+  assert.equal(zuordnen(mail({ betreff: 'Frage', von: 'a@b.de' }), P, [], { 'a@b.de': 'p2' })?.projekt, 'p2');
+  const pers = zuordnen(mail({ betreff: 'Frage', von: 'a@b.de', suchtext: 'Hallo Matthias, kannst du …' }), P, namenVon('Matthias Knauff'));
+  assert.deepEqual([pers?.projekt, pers?.persoenlich], [null, true]);
+  assert.ok(!angesprochen('Mit freundlichen Grüßen, Matthias', ['matthias']));
+  assert.ok(nurKenntnis(mail({ an: ['x@y.de'], cc: ['ich@buero.de'] }), new Set(['ich@buero.de'])));
+});
+
+test('Posteingang: Prüfpflicht, Abrufzeit, wie lange sichtbar', () => {
+  const p = pruefpflicht(mail({ betreff: 'AR 3', von: 'info@dachbau-krueger.de', vonName: 'Dachbau Krüger' }), 'Rechnung', '2026-11-30');
+  assert.equal(p?.faellig, '2026-12-21'); assert.match(p!.titel, /^Rechnung von Dachbau Krüger prüfen und freigeben: AR 3/);
+  assert.equal(pruefpflicht(mail({}), 'Plan', '2026-11-27')?.faellig, '2026-12-11');   // 10 Werktage ab Freitag
+  assert.equal(pruefpflicht(mail({}), 'Nachricht', '2026-11-30'), null);
+  assert.equal(letzterTermin('tag', '08:00', '2026-11-30T07:59'), '2026-11-29T08:00');
+  assert.equal(letzterTermin('zweimal', '08:00', '2026-11-30T14:10'), '2026-11-30T13:00');
+  assert.equal(letzterTermin('hand', '08:00', '2026-11-30T14:10'), '');
+  assert.equal(sichtbarBis('2026-11-27T10:00', 1), '2026-11-30');   // Freitag → bis Montag
+});

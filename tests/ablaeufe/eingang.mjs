@@ -1,0 +1,31 @@
+// Posteingang: ohne Postfach eine klare Auskunft; Mails zu den Projekten stehen in „Alles offen“ unter „Mails“, der Haken erledigt;
+// Einstellungen je Person unter Mein Konto. Läuft nach f2.mjs (das Lesen eines echten Postfachs prüft der Server-Test nicht).
+import { chromium } from 'playwright';
+const B = 'http://localhost:8000';
+const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
+const a = await (await br.newContext({ viewport: { width: 1500, height: 950 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.kacheln').waitFor();
+const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
+const r = await (await a.request.post(B + '/api/eingang/abrufen', { data: {} })).json();
+ok(r.neu === 0 && /kein Postfach/.test(r.fehler[0] ?? ''), 'ohne Postfach: Auskunft statt Fehler');
+const sch = await S(), mk = sch.benutzer.find((x) => x.werte.anmeldename === 'mk'), pr = sch.projekt.find((x) => /Musterprojekt/.test(x.werte.name));
+const id = crypto.randomUUID();
+await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'eingang', art: 'anlegen', objektId: id,
+  werte: { benutzer: mk.id, betreff: 'Frage zur Dachrinne', von_name: 'Dachbau Krüger', von: 'info@dachbau-krueger.de', zeit: new Date().toISOString(), art: 'Nachricht', projekt: pr.id, grund: 'Absender: Dachbau Krüger', mail_id: 'test:1' } }] } });
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Post & Vorgänge$/ }) }).click(); await a.waitForTimeout(700);
+await a.locator('.alles-offen').getByRole('radio', { name: /^Mails/ }).click(); await a.waitForTimeout(300);
+const z = a.locator('.ao-zeile', { hasText: 'Frage zur Dachrinne' });
+ok(await z.count() === 1 && /Dachbau Krüger/.test(await z.innerText()), 'Mail in „Alles offen“ unter „Mails“');
+ok(await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Postfach lesen' }).count() === 1, 'Knopf „Postfach lesen“');
+await z.locator('.ao-haken').click(); await a.waitForTimeout(500);
+ok((await S()).eingang.find((x) => x.id === id).werte.erledigt === true && await a.locator('.ao-zeile', { hasText: 'Frage zur Dachrinne' }).count() === 0, 'Haken erledigt die Mail');
+// Mein Konto: Rhythmus
+
+await a.getByRole('button', { name: /Matthias/ }).click(); await a.getByRole('menuitem', { name: 'Mein Konto · Kennwort …' }).click(); await a.waitForTimeout(500);
+await a.locator('.feld', { hasText: 'Postfach lesen' }).locator('.auswahlliste-knopf').click(); await a.getByRole('option', { name: /zweimal/ }).click(); await a.waitForTimeout(500);
+await a.locator('.feld', { hasText: 'Tage in' }).locator('input').fill('3'); await a.keyboard.press('Tab'); await a.waitForTimeout(500);
+const ich = (await S()).benutzer.find((x) => x.id === mk.id).werte;
+ok(ich.eingang_rhythmus === 'zweimal' && Number(ich.eingang_tage) === 3, 'Mein Konto: Rhythmus und Tage gespeichert');
+ok(!fehler.length, 'keine JS-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
+await br.close();

@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-30-bauantrag-5', zeit: '2026-11-30T15:10', stand: 'NEU', app: 'bauantrag', ansicht: 'vordrucke', titel: 'Bauantrag: Werte platzieren',
+  { id: '2026-11-30-posteingang', zeit: '2026-11-30T16:00', stand: 'NEU', app: 'post', ansicht: 'offen', titel: 'Posteingang: Mails zu deinen Projekten',
+    text: 'Das Bauportal liest dein Postfach (unter Mein Konto eingerichtet; das Büro-Postfach, wenn die Verwaltung es dir zuteilt) und ordnet die Mails deinen Projekten zu – nach Projektnummer, Firmen des Projekts und Stichworten. Sie stehen in „Alles offen“ unter „Mails“; Rechnungen, Nachträge, Angebote und Pläne werden gleich zur Aufgabe mit Frist (Prüfpflicht). Gelesen wird nach deinem Rhythmus (Mein Konto → Posteingang, ab Werk einmal am Tag um 8 Uhr) oder mit „Postfach lesen“. Gespeichert wird nur die Übersicht, im Postfach ändert sich nichts. Mit Microsoft 365 einmal neu „Mit Microsoft anmelden“, damit das Lesen erlaubt ist.' },
+  { id: '2026-11-30-bauantrag-5', zeit: '2026-11-30T15:10', stand: 'fb5ec2d', app: 'bauantrag', ansicht: 'vordrucke', titel: 'Bauantrag: Werte platzieren',
     text: 'Vordrucke ohne Formularfelder (z. B. der Statistikbogen): „Platzieren …“ öffnet den Vordruck – wählen, was hingehört (Bauherrschaft, Gemarkung, Datum, Kreuz, fester Text oder eine Angabe), dann auf die Stelle klicken. Beim Ausfüllen und im Antragspaket werden die Werte des jeweiligen Antrags eingedruckt.' },
   { id: '2026-11-30-bauantrag-4', zeit: '2026-11-30T21:00', stand: 'aaeb157', app: 'bauantrag', ansicht: 'bauvorlagen', titel: 'Bauantrag: Nachfrage, Sperre, Statistikbogen',
     text: 'Bei „wird nachgereicht“ mit Lieferant:in: „✉ Jetzt nachfragen …“ bereitet die Mail vor (geht über den Postausgang, nie von selbst). Eingereichte Anträge stehen fest – Änderungen als neue Version „Änderung“ oder Stand zurück auf Entwurf. Fehlt der Statistikbogen, erklärt „Vordrucke“, wo es ihn gibt. Herstellungskosten schlägt der Antrag aus dem Kostenrahmen der Projektdaten vor.' },

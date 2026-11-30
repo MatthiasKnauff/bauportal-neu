@@ -8,7 +8,8 @@ import { laufendAm } from '../module/bautagebuch/soll';
 import { wikiStand } from '../module/wiki/wiki';
 import { POST_EINSTELLUNG_AB_WERK, POST_EINSTELLUNG_ID } from '../module/post/beipackzettel';
 import { ausfuehren, lebende, sicht, verweisname } from './unterbau/abgleich';
-import { darf, ich, modell, neueKennung } from './unterbau/api';
+import { darf, ich, modell, neueKennung, ruf } from './unterbau/api';
+import { hinweis } from './unterbau/meldungen';
 import { projektId, setProjektId, waehleVersion } from './projekt';
 import { planDerVersion, planVersionen } from './plandaten';
 import { appOeffnen, springeZu } from './sprung';
@@ -35,6 +36,7 @@ export function offenePunkte(projekt?: string | null): OffenPunkt[] {
     nachrichten: im(lebende('nachricht')), verzug, name: verweisname,
     rechnungen: darf('rechnung', 'schreiben') ? im(lebende('rechnung')) : [], nachtraege: darf('nachtrag', 'schreiben') ? im(lebende('nachtrag')) : [],
     nachreichen: darf('bauvorlage', 'lesen') ? nachzureichen(projekt) : [],
+    mails: im(lebende('eingang').filter((x) => x.werte.benutzer === ich().id)), mailTage: Number(sicht.benutzer?.[ich().id]?.werte.eingang_tage) || 1,
     wiki: projekt || !darf('wiki_pruefung', 'schreiben') ? [] : lebende('wiki_eintrag').filter((w) => !wikiStand(w, lebende('wiki_pruefung')).geprueft).map((w) => ({ id: w.id, titel: String(w.werte.titel ?? '') })) });
 }
 
@@ -48,6 +50,9 @@ export function punktOeffnen(x: OffenPunkt): void {
   else if (x.ziel.objekt === 'rechnung' || x.ziel.objekt === 'nachtrag') {
     const lv = String(sicht[x.ziel.objekt]?.[x.ziel.id]?.werte.lv ?? '');
     if (lv) springeZu('lv', lv, { projekt, modul: 'ava', ansicht: x.ziel.objekt === 'rechnung' ? 'rechnungen' : 'auftraege' }); else inEigenemFenster(modell(x.ziel.objekt), x.ziel.id);
+  } else if (x.ziel.objekt === 'eingang') {
+    const l = String(sicht.eingang?.[x.ziel.id]?.werte.link ?? '');
+    if (/^https:\/\//.test(l)) window.open(l, '_blank', 'noopener'); else inEigenemFenster(modell('eingang'), x.ziel.id);
   } else if (x.ziel.objekt === 'bauvorlage') {
     const v = String(sicht.bauvorlage?.[x.ziel.id]?.werte.version ?? '');
     if (projekt && v) waehleVersion(projekt, 'bauantrag', v);
@@ -108,6 +113,9 @@ export function AllesOffen(p: Mitte): JSX.Element {
   const filterText = () => [nurProjekt() && projektId() ? verweisname('projekt', projektId()!) : 'alle Projekte', suche().trim() ? `„${suche().trim()}“` : ''].filter(Boolean).join(' · ');
   createEffect(() => p.setKnoepfe([
     ...(projektId() ? [{ titel: 'Neu …', zeichen: 'plus', gruppe: 'Neu', tun: () => setNeuWahlOffen(projektId()!) }] : []),
+    ...(darf('eingang', 'schreiben') ? [{ titel: 'Postfach lesen', zeichen: 'aktualisieren', gruppe: 'Post', tun: () => void ruf<{ neu: number; aufgaben: number; fehler: string[] }>('/api/eingang/abrufen', {})
+      .then((r) => hinweis(r.fehler.length && !r.neu ? r.fehler[0]! : `${r.neu ? `${r.neu} neue ${r.neu === 1 ? 'Mail' : 'Mails'} zu deinen Projekten` : 'Keine neuen Mails zu deinen Projekten'}${r.aufgaben ? ` · ${r.aufgaben} ${r.aufgaben === 1 ? 'Aufgabe' : 'Aufgaben'} mit Prüfpflicht` : ''}`),
+        (e: Error) => hinweis(e.message, { art: 'fehler' })) }] : []),
     ...(maengel().length ? [{ titel: 'Mängelliste', zeichen: 'drucken', gruppe: 'Datei', rechts: true, tun: () => verzeichnisDrucken('bautagebuch.maengelliste', [{ titel: 'Die offenen Mängel der Liste', ids: maengel(), filter: `offen · ${filterText()}` }]) }] : []),
   ]));
   return (
