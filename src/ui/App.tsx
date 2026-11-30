@@ -302,7 +302,7 @@ function Portal() {
   // Ein Sprung (aus der Suche oder aus einer Karte) öffnet Modul und Ansicht; den Eintrag holt die Ansicht selbst ab
   createEffect(() => { const s = sprung(); if (s) untrack(() => { oeffne(s.modul, s.ansicht); if (!s.objekt) setSprung(null); }); });
   // Handystufe der geöffneten App (Startseite: alles) – danach richten sich Rechte, Hinweis und das ＋ unten
-  createEffect(() => setHandystufe(modul()?.modul.handy ?? (modulId() ? 'lesen' : 'voll')));
+  createEffect(() => setHandystufe(modul()?.modul.ansichten.find((x) => x.id === ansichtId())?.handy ?? modul()?.modul.handy ?? (modulId() ? 'lesen' : 'voll')));
   // App-Farbe der geöffneten App als --app (Verlauf und Strich der Flächen in der Darstellung); ohne App der Akzent
   createEffect(() => { const f = modul()?.modul.farbe; if (f) document.documentElement.style.setProperty('--app', f); else document.documentElement.style.removeProperty('--app'); });
   // Leiste unten am Handy (wie im bisherigen Bauportal): bis zu fünf Plätze, je Person in der Darstellung gewählt.

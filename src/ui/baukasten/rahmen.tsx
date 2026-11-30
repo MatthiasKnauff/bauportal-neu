@@ -9,7 +9,8 @@ import { Seitenliste, type SeitenAbschnitt } from './seitenliste';
 import { Abfolgeleiste, type Schritt } from './abfolgeleiste';
 import { Menueleiste, type Knopf, type Reiter, type Rueckgaengig } from './menueleiste';
 import { handy, handystufe, nurAnsehen, setHandyPlus } from '../unterbau/geraet';
-import { zustand } from '../unterbau/api';
+import { ruf, zustand } from '../unterbau/api';
+import { hinweis } from '../unterbau/meldungen';
 
 /** Was das Portal jeder Ansicht mitgibt: die Reiter der App und Rückgängig/Wiederholen. */
 export const AppUmgebung = createContext<{ reiter: () => Reiter[]; aktiv: () => string; onReiter: (id: string) => void; rueckgaengig: Rueckgaengig;
@@ -162,7 +163,7 @@ export function Rahmen(p: {
         ende={<button type="button" class="heftzwecke oben-heftzwecke nur-breit-flex" classList={{ geloest: oben() !== 0 }} aria-label={OBEN_TEXT[oben()]} title={OBEN_TEXT[oben()]} onClick={obenWeiter}>
           <Zeichen name={oben() === 0 ? 'anheften' : 'loesen'} groesse={HEFT_GROESSE} />
         </button>} mitteTitel={p.menueMitteTitel}>{p.menueMitte}</Menueleiste>
-      <Show when={nurAnsehen()}><p class="handy-hinweis" role="note">Am Handy nur zum Ansehen – bearbeiten am Rechner.</p></Show>
+      <Show when={nurAnsehen()}><HandyHinweis /></Show>
       {app?.unterMenue?.()}
       {p.unterMenue}
       <div class="plaetze" classList={{ 'mit-details': !!p.details && !rechtsWeg(), 'baum-offen': baumAmHandy() }}
@@ -188,5 +189,22 @@ export function Rahmen(p: {
         </Show>
       </div>
     </div>
+  );
+}
+
+/** Am Handy nur ansehen (wie bisher): Hinweis oben und „Link an mich senden“ – die Adresse dieser Stelle als Mail an mich, am Rechner weiter. */
+function HandyHinweis() {
+  const [gesendet, setGesendet] = createSignal(''), [laeuft, setLaeuft] = createSignal(false);
+  const senden = async () => {
+    setLaeuft(true);
+    try { setGesendet((await ruf<{ an: string }>('/api/handy/link', { url: location.href, titel: document.title })).an); }
+    catch (e) { hinweis(`Nicht gesendet: ${(e as Error).message}`, { art: 'fehler' }); }
+    finally { setLaeuft(false); }
+  };
+  return (
+    <p class="handy-hinweis" role="note">
+      <span>{handystufe() === 'keine' ? 'Diese App am Rechner öffnen.' : 'Am Handy nur zum Ansehen – bearbeiten am Rechner.'}</span>
+      <button type="button" class="knopf klein" disabled={laeuft() || !!gesendet()} onClick={senden}>{gesendet() ? `✓ gesendet an ${gesendet()}` : 'Link an mich senden'}</button>
+    </p>
   );
 }

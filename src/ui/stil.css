@@ -1390,7 +1390,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .handyleiste-plus i { display: grid; place-items: center; width: calc(46 * var(--px)); height: calc(38 * var(--px)); border-radius: calc(calc(12 * var(--px)) * var(--rund)); background: var(--still); border: 1px solid var(--rand-stark); color: var(--akzent); }   /* wie im bisherigen Bauportal: hell, feiner Rahmen, Akzent nur im Zeichen */
 .handyleiste-plus i .symbol { width: calc(24 * var(--px)); height: calc(24 * var(--px)); }
 /* Am Handy nur zum Ansehen: Hinweis über dem Inhalt */
-.handy-hinweis { margin: 0 calc(8 * var(--px)) calc(6 * var(--px)); padding: calc(6 * var(--px)) calc(10 * var(--px)); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: var(--warn-hell); color: var(--text); font-size: calc(13 * var(--px)); }
+.handy-hinweis { display: flex; align-items: center; justify-content: space-between; gap: calc(8 * var(--px)); flex-wrap: wrap; margin: 0 calc(8 * var(--px)) calc(6 * var(--px)); padding: calc(6 * var(--px)) calc(10 * var(--px)); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: var(--warn-hell); color: var(--text); font-size: calc(13 * var(--px)); }
 /* Kopfleiste am Handy (wie im bisherigen Bauportal): unter 640 px nur noch Projekt – der Name der App steht unten in der Leiste */
 @media (max-width: 640px) { .kopf .modulname, .kopf .trenner { display: none; } }
 /* Bautagebuch am Handy: Abschnitte als Kacheln (zwei Spalten, mit Anzahl) */
@@ -2201,3 +2201,15 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .zutun-regeln td:nth-child(3) { min-width: calc(150 * var(--px)); }
 .zutun-schwelle input { width: calc(64 * var(--px)); }
 .zutun-zurueck { padding-left: calc(18 * var(--px)); }
+@media (max-width: 820px) {
+  /* Seiten ohne eigenen Rahmen (Mein Konto, Einstellungen): Text und Felder mit Rand wie bisher, nur Karten gehen über die ganze Breite */
+  .blatt.frei { padding-inline: calc(12 * var(--px)); }
+  .blatt.frei > .karte, .blatt.frei > .karten-halter { margin-inline: calc(-12 * var(--px)); }
+  /* Zu-tun-Regeln in Mein Konto: je Regel ein Block – Titel, darunter Büro, für mich, Schwelle (keine Tabelle, die seitlich herausragt) */
+  .zutun-regeln, .zutun-regeln tbody { display: block; }
+  .zutun-regeln thead { display: none; }
+  .zutun-regeln tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: calc(4 * var(--px)) calc(8 * var(--px)); padding: calc(8 * var(--px)) 0; border-bottom: 1px solid var(--rand); }
+  .zutun-regeln td { border: 0; padding: 0; }
+  .zutun-regeln td:first-child, .zutun-regeln td:nth-child(2) { grid-column: 1 / -1; }
+  .zutun-regeln td:nth-child(3) { min-width: 0; }
+}

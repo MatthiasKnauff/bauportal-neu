@@ -50,7 +50,7 @@ export const wiki: Beipackzettel = {
   version: '0.1.0',
   beschreibung: 'Was das Büro gelernt hat – nach Kapiteln, fachlich geprüft, aus jeder App über „?“ → „Erkenntnis fürs Wiki“.',
   braucht: ['projekte'],
-  handy: 'voll',
+  handy: 'ansicht',   // wie bisher: ansehen und Handgriffe, Neues am Rechner
   objekte: [wikiEintrag, wikiPruefung],
   ansichten: [
     { id: 'eintraege', titel: 'Wiki', abschnitt: 'Wiki', zeichen: 'wiki', objekt: 'wiki_eintrag', baum: ['kapitel'],

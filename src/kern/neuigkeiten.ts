@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-01-schichtmaterialien', zeit: '2026-12-01T00:10', stand: 'NEU', app: 'gebaeudemodell', ansicht: 'aufbauten', titel: 'Allplan: Schichtmaterialien wie bisher',
+  { id: '2026-12-01-handy-link', zeit: '2026-12-01T01:20', stand: 'NEU', app: 'gebaeudemodell', titel: 'Handy: „Link an mich senden“ (wie bisher)',
+    text: 'In Apps, die am Handy nur zum Ansehen sind, steht oben „bearbeiten am Rechner“ – daneben jetzt wieder „Link an mich senden“: Die Adresse genau dieser Stelle kommt als Mail an dich, am Rechner geht es dort weiter. Wiki am Handy wie bisher zum Ansehen (Neues am Rechner), Bauantrag nur zum Ansehen. Mein Konto und Darstellung gehen am Handy ganz – mit Rand, die Zu-tun-Regeln untereinander statt als breite Tabelle.' },
+  { id: '2026-12-01-schichtmaterialien', zeit: '2026-12-01T00:10', stand: '632a0f9', app: 'gebaeudemodell', ansicht: 'aufbauten', titel: 'Allplan: Schichtmaterialien wie bisher',
     text: 'Im Allplan-Katalog gibt es wieder die Ebene „Schichtmaterialien“ (z. B. „Mauerwerk KS“, auch die alten S-Schlüssel). Steht so ein Material an einer Schicht im Plan, wird beim IFC-Einlesen die passende Ausführung aus dem Baukasten mit der nächsten Dicke genommen – mit Preis. Im 3D-Modell bleibt die Auswahl bei Strg-Klick daneben stehen, und das gerade geöffnete Bauteil lässt sich mit Strg dazunehmen.' },
   { id: '2026-11-30-mailvorschlag', zeit: '2026-11-30T23:10', stand: '57b3b04', app: 'post', ansicht: 'offen', titel: 'Mail: Aufgabe vorschlagen (wie bisher)',
     text: 'Eine Mail in „Alles offen“ anklicken: rechts steht ein Vorschlag – bei einer Frage oder Bitte um Rückmeldung „antworten“ in zwei Tagen, bei einem Termin mit Datum einen Tag vorher, bei Behinderung/Bedenken in 2, bei einer Mängelmeldung in 5 Tagen. Ein Klick macht daraus eine Aufgabe mit Frist; die Mail steht dann nicht mehr extra da.' },

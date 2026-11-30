@@ -104,4 +104,19 @@ export function versandRouten(app: FastifyInstance, e: { db: Db; register: Modul
     versandLauf(db, e.register, e.umgebung).then((n) => { if (n) e.nachBefehlen(); }, (err) => console.error('Versandstelle:', err)).finally(() => { laeuft = false; });
   }, 60000);
   app.addHook('onClose', async () => { clearInterval(takt); });
+
+  // Am Handy nur ansehen (wie bisher): „Link an mich senden“ – die Adresse genau dieser Stelle als Mitteilung an mich selbst,
+  // verschickt von der zentralen Versandstelle
+  app.post('/api/handy/link', { preHandler: e.nurAngemeldet }, async (req) => {
+    const q = (req.body ?? {}) as { url?: string; titel?: string };
+    const url = String(q.url ?? '');
+    if (!/^https?:\/\//.test(url) || url.length > 2000) throw new Ablehnung('Die Adresse fehlt');
+    const an = String((await db.query('select email from o_benutzer where id = $1', [req.benutzer!.id])).rows[0]?.email ?? '');
+    if (!an.includes('@')) throw new Ablehnung('Für dich ist keine E-Mail-Adresse eingetragen (Mein Konto)');
+    const titel = String(q.titel ?? '').slice(0, 200) || 'Bauportal';
+    await vorgangAusfuehren(db, e.register, req.benutzer!, [{ id: randomUUID(), objekt: 'nachricht', art: 'anlegen', objektId: randomUUID(), gesehen: ALLES_GESEHEN,
+      werte: { an, betreff: `Am Rechner öffnen: ${titel}`, text: `Vom Handy an mich – am Rechner weiterbearbeiten:\n${url}`, art: 'mitteilung', stand: 'wartet', quelle: 'handy|link' } }]);
+    e.nachBefehlen();
+    return { an };
+  });
 }

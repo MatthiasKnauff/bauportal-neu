@@ -91,6 +91,8 @@ export interface Ansicht {
   filter?: Werte;             // zeigt nur Einträge mit diesen Werten (z. B. nur die Mängel); neue Einträge bekommen sie
   bereich?: string;           // gehört zu diesem Bereich der Verwaltung (Beipackzettel „bereiche“) – sonst für alle, die das Objekt sehen
   hilfe?: string;             // Hilfe zur Ansicht (Knopf „?“ oben): was man hier tut und wie – Absätze mit Leerzeile getrennt
+  /** am Handy anders als die App (wie bisher Mein Konto und Darstellung: für jede:n voll, auch in der Verwaltung, die sonst „keine“ ist) */
+  handy?: Handystufe;
   einstellungen?: string;     // eigene Seite, die dieses Objekt einstellt (z. B. „buero“) – die Suche findet dann jedes seiner Felder
   abschnitt?: string;         // Überschrift, unter der die Ansicht links steht (z. B. „Terminplan“, „Vorlagen“)
   imMenue?: false;            // nicht im Menü links – erreichbar über Verweise, die Suche und „Zur Liste“ (z. B. die Liste aller Nachträge)

@@ -119,7 +119,7 @@ export const bauantragModul: Beipackzettel = {
   version: '0.1.0',
   beschreibung: 'Bauantrag Schritt für Schritt aus dem, was das Bauportal schon weiß – mit Bauvorlagen und was noch fehlt.',
   braucht: ['projekte', 'adressen', 'verwaltung'],
-  handy: 'ansicht',
+  handy: 'lesen',   // wie bisher: am Handy nur ansehen
   objekte: [bauantrag, bauvorlage, vordruck, vordruckAngabe, einreichung],
   versionen: [{ bereich: 'bauantrag', titel: 'Bauantrag', wege: ['kopie', 'leer', 'projekt'] }],
   // Bauvorlageberechtigung (wie bisher Mein Konto bzw. das Büro) und Netto-Raumfläche am Projekt
