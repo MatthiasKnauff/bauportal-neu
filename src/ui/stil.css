@@ -138,7 +138,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .karte-fuss { margin-top: calc(22 * var(--px)); }
 .nur-schmal { display: none; }
 
-.fenster-hinter { position: fixed; inset: 0; z-index: 50; background: rgba(28,28,26,.35); display: flex; align-items: flex-start; justify-content: center; padding: max(calc(16 * var(--px)), 8vh) calc(16 * var(--px)) calc(16 * var(--px)); }   /* oben fest: wächst der Inhalt (z. B. andere KI-Art), springt das Fenster nicht */
+.fenster-hinter { position: fixed; inset: 0; z-index: 75; background: rgba(28,28,26,.35); display: flex; align-items: flex-start; justify-content: center; padding: max(calc(16 * var(--px)), 8vh) calc(16 * var(--px)) calc(16 * var(--px)); }   /* oben fest: wächst der Inhalt (z. B. andere KI-Art), springt das Fenster nicht */
 .fenster-hinter.ueber-ansehen { z-index: 210; }   /* .ansehen liegt bei 200 */
 .fenster { width: 100%; max-width: calc(460 * var(--px)); max-height: 100%; display: flex; flex-direction: column; background: var(--flaeche); border-radius: calc(calc(14 * var(--px)) * var(--rund)); box-shadow: 0 calc(20 * var(--px)) calc(60 * var(--px)) rgba(0,0,0,.25); }
 .fenster.breit { max-width: calc(680 * var(--px)); }
@@ -280,7 +280,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .auswahlliste-fenster { position: absolute; left: 0; right: 0; top: calc(100% + calc(4 * var(--px))); z-index: 30; background: var(--flaeche); color: var(--text); border: 1px solid var(--rand); border-radius: calc(calc(10 * var(--px)) * var(--rund)); box-shadow: 0 calc(8 * var(--px)) calc(24 * var(--px)) rgba(0,0,0,.14); padding: calc(6 * var(--px)); }
 .auswahlliste-fenster input { width: 100%; min-height: calc(34 * var(--px)); padding: 0 calc(10 * var(--px)); border: 1px solid var(--rand-stark); border-radius: calc(calc(6 * var(--px)) * var(--rund-bedien)); margin-bottom: calc(6 * var(--px)); }
 .auswahlliste-fenster [role=listbox] { max-height: calc(240 * var(--px)); overflow: auto; outline: none; }
-.auswahlliste-fenster.schwebt { position: fixed; right: auto; top: auto; z-index: 85; }   /* über Fenstern (50) und schwebenden Karten (70) – am Seitenende eingehängt */
+.auswahlliste-fenster.schwebt { position: fixed; right: auto; top: auto; z-index: 85; }   /* über Fenstern (75) und schwebenden Karten (70) – am Seitenende eingehängt */
 .auswahlliste-fenster.schwebt [role=listbox] { max-height: max(calc(120 * var(--px)), var(--liste-hoehe, calc(240 * var(--px)))); }
 .auswahlliste-fenster [role=option] { padding: calc(7 * var(--px)) calc(10 * var(--px)); border-radius: calc(calc(6 * var(--px)) * var(--rund-bedien)); cursor: pointer; display: flex; align-items: baseline; }
 .auswahlliste-fenster [role=option].zeiger { background: var(--still); }
@@ -1903,9 +1903,9 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
   /* Tastatur offen (unterbau/geraet): Leiste unten weg, Fenster nur im sichtbaren Teil über der Tastatur */
   html.tastatur .handyleiste { display: none; }
   .fenster-hinter { top: var(--sicht-oben, 0px); bottom: auto; height: var(--sicht-h, 100dvh); }
-  /* Fenster am Handy (Wunsch 30.11.2026): über Kopf und Leiste unten (beide z-index 60), kompakt in der Mitte – so hoch wie der Inhalt,
+  /* Fenster am Handy (Wunsch 30.11.2026): über Kopf und Leiste unten (beide z-index 60; Fenster 75), kompakt in der Mitte – so hoch wie der Inhalt,
      höchstens der sichtbare Teil; rollt nur der Inhalt, Titel und Knöpfe bleiben sichtbar */
-  .fenster-hinter { z-index: 70; align-items: center; padding: calc(12 * var(--px)); }
+  .fenster-hinter { align-items: center; padding: calc(12 * var(--px)); }
   .fenster.gross { height: auto; }
   /* Tabellen: so hoch wie ihre Zeilen, nur noch quer rollbar – welche Zeilen gezeichnet werden, rechnet sie mit dem Fenster */
   .tabelle-rollen, .tabelle-mit-reitern > .tabelle-rollen { flex: none; height: auto; min-height: 0; overflow-x: auto; overflow-y: hidden; }

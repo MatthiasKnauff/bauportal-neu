@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-30-allplan', zeit: '2026-11-30T20:30', stand: 'NEU', app: 'kataloge', ansicht: 'bauteile', titel: 'Allplan-Katalog aus dem Baukasten (wie bisher)',
+  { id: '2026-11-30-fensterebene', zeit: '2026-11-30T21:00', stand: 'NEU', titel: 'Rückfragen nicht mehr hinter der Karte',
+    text: 'Fenster mit Knöpfen (z. B. „Projekt löschen“ → „Was soll gelöscht werden?“) liegen jetzt immer über einer Karte im eigenen Fenster. Die Karte im eigenen Fenster bleibt außerdem unten im Bild, sodass die Knöpfe an ihrem Ende erreichbar sind.' },
+  { id: '2026-11-30-allplan', zeit: '2026-11-30T20:30', stand: 'a60417c', app: 'kataloge', ansicht: 'bauteile', titel: 'Allplan-Katalog aus dem Baukasten (wie bisher)',
     text: 'Baudaten → Bauteil-Baukasten → „Allplan-Katalog“ lädt die Kundenkataloge kukat1–5 (Wände, Decken, Dächer, Öffnungen, Weitere) mit den gängigen Aufbauten – Codes wie bisher, vorhandene Allplan-Modelle passen weiter. Steht der Code (z. B. 331.02.004) am Material im IFC, bekommt das Bauteil beim IFC-Einlesen genau diesen Aufbau mit Preis.' },
   { id: '2026-11-30-preis-heute', zeit: '2026-11-30T19:50', stand: 'da16e07', app: 'kataloge', ansicht: 'positionen', titel: 'Baudaten: Preise auf heute und die Region, Excel',
     text: 'Katalogpreise rechnen sich wie bisher mit dem Baupreisindex vom Preisstand des Katalogs auf heute und mit dem Regionalfaktor des Büros (Verwaltung → Büro → Baudaten) um – in der Karte einer Position („Preis heute“), in der Kopierquelle und im Baukasten. Der Baupreisindex hat jetzt auch die Jahre 2011–2024 (Verwaltung → Updates einspielen). Neu: „Excel“ in Positionen, Bauteil-Baukasten und eingelesenen Katalogen – alles, was Suche und Ast gerade zeigen.' },

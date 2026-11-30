@@ -21,7 +21,9 @@ export function Schwebefenster(p: { titel: string; onZu: () => void; children: J
   };
   const setzen = (x: number, y: number) => {
     feld.style.left = `${Math.max(0, Math.min(innerWidth - 120, x))}px`;
-    feld.style.top = `${Math.max(0, Math.min(innerHeight - 40, y))}px`;
+    const oben = Math.max(0, Math.min(innerHeight - 40, y));
+    feld.style.top = `${oben}px`;
+    feld.style.maxHeight = `${Math.max(160, innerHeight - oben - 10)}px`;   // unten bleibt das Fenster im Bild (sonst sind die Knöpfe am Ende nicht erreichbar)
   };
   const ziehen = (e: PointerEvent) => {
     if ((e.target as HTMLElement).closest('button, input')) return;

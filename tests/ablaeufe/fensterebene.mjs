@@ -1,0 +1,20 @@
+// Fenster mit Knöpfen liegen immer über schwebenden Karten (Wunsch 30.11.2026: „Projekt löschen“ verschwand hinter der Karte im eigenen Fenster)
+import { chromium } from 'playwright';
+const br = await chromium.launch(); const fehler = [];
+const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
+const c = await br.newContext({ viewport: { width: 1440, height: 900 } }); const a = await c.newPage();
+a.on('pageerror', (e) => fehler.push('JS: ' + e.message));
+await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.kacheln').waitFor();
+await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Verwaltung$/ }) }).click();
+await a.getByRole('tab', { name: 'Projekte', exact: true }).click();
+if (await a.getByRole('button', { name: 'Tabelle', exact: true }).count()) await a.getByRole('button', { name: 'Tabelle', exact: true }).click();
+await a.locator('.platz-mitte tbody tr:not([aria-hidden])', { hasText: 'Musterprojekt' }).dblclick();
+const karte = a.locator('.schwebefenster'); await karte.waitFor();
+await karte.getByRole('button', { name: 'Projekt löschen' }).click();
+const d = a.getByRole('dialog', { name: 'Was soll gelöscht werden?' }); await d.waitFor();
+const oben = await d.evaluate((el) => { const r = el.getBoundingClientRect(); const x = document.elementFromPoint(r.left + r.width / 2, r.top + 20); return !!x && el.contains(x); });
+ok(oben, 'Rückfrage „Was soll gelöscht werden?“ liegt über der Karte im eigenen Fenster');
+await d.getByRole('button', { name: 'Abbrechen' }).click();
+ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
+await br.close();
