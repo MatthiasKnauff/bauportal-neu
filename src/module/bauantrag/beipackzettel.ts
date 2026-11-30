@@ -1,0 +1,99 @@
+// Modul Bauantrag (wie im bisherigen Bauportal): holt, was das Bauportal zum Projekt schon weiß (Projektdaten, Adressen, Büro,
+// Gebäudemodell), zeigt es Schritt für Schritt mit Herkunft und sammelt die Bauvorlagen. Mehrere Anträge eines Projekts sind Versionen
+// (Hauptantrag, Änderung, Ergänzung …). Am Antrag steht nur, was nur ihn betrifft – alles andere bleibt, wo es hingehört: Wer im Antrag
+// die Anschrift der Bauherrschaft ändert, ändert sie in den Adressen (wie bisher „zurück in die Quelle“). Die Felder je Schritt: antrag.ts.
+// Stufe 2: amtliche Vordrucke je Land ausfüllen · Stufe 3: Antragspaket als PDF und Einreichen.
+import type { Beipackzettel } from '../../kern/modul';
+import type { ObjektModell } from '../../kern/modell';
+import { OHNE_GAST } from '../../kern/rechte';
+import { BUNDESLAENDER } from '../verwaltung/beipackzettel';
+import { BAUVORLAGEN } from './antrag';
+
+const rechte = { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung'] };
+const basis = [
+  { name: 'projekt', titel: 'Projekt', art: 'verweis' as const, ziel: 'projekt', pflicht: true },
+  { name: 'version', titel: 'Antrag', art: 'verweis' as const, ziel: 'version', pflicht: true },
+];
+export const VERFAHREN = [{ wert: 'baugenehmigung', titel: 'Antrag auf Baugenehmigung' }, { wert: 'vorbescheid', titel: 'Antrag auf Vorbescheid' }, { wert: 'freistellung', titel: 'Genehmigungsfreistellung – Bauvorlagen' }];
+export const ARTEN = ['Errichtung', 'Änderung', 'Nutzungsänderung', 'Erweiterung', 'Abbruch'];
+
+/** Was nur diesen Antrag betrifft – je Antrag (Version) ein Eintrag. */
+export const bauantrag: ObjektModell = {
+  name: 'bauantrag', titel: 'Bauantrag', titelMehrzahl: 'Bauanträge', anzeigeFeld: 'verfahren', projektFeld: 'projekt', versionsBereich: 'bauantrag', rechte,
+  felder: [
+    ...basis,
+    { name: 'verfahren', titel: 'Verfahren', art: 'auswahl', alsListe: true, optionen: VERFAHREN, gruppe: 'Verfahren' },
+    { name: 'verfahrensart', titel: 'Verfahrensart', art: 'auswahl', alsListe: true, gruppe: 'Verfahren',
+      optionen: [{ wert: '', titel: '–' }, { wert: 'vereinfacht', titel: 'vereinfachtes Genehmigungsverfahren' }, { wert: 'sonderbau', titel: 'Genehmigungsverfahren für Sonderbauten' }] },
+    { name: 'bundesland', titel: 'Bundesland (leer: wie das Büro)', art: 'auswahl', alsListe: true, gruppe: 'Verfahren', optionen: [{ wert: '', titel: '–' }, ...BUNDESLAENDER.map((b) => ({ wert: b, titel: b }))] },
+    { name: 'stand', titel: 'Stand', art: 'auswahl', gruppe: 'Stand', optionen: [{ wert: 'entwurf', titel: 'Entwurf' }, { wert: 'eingereicht', titel: 'eingereicht' },
+      { wert: 'genehmigt', titel: 'genehmigt' }, { wert: 'abgelehnt', titel: 'abgelehnt' }, { wert: 'zurueckgenommen', titel: 'zurückgenommen' }] },
+    { name: 'bezug', titel: 'Art des Antrags', art: 'auswahl', gruppe: 'Stand', optionen: [{ wert: 'neu', titel: 'eigenständig' },
+      { wert: 'aenderung', titel: 'Änderung (Tektur)' }, { wert: 'ergaenzung', titel: 'Ergänzung (Unterlagen nachreichen)' }] },
+    { name: 'ursprung', titel: 'zum Antrag', art: 'verweis', ziel: 'version', gruppe: 'Stand', wenn: { bezug: ['aenderung', 'ergaenzung'] } },
+    { name: 'aenderung', titel: 'Was ändert sich?', art: 'langtext', gruppe: 'Stand', wenn: { bezug: ['aenderung'] } },
+    { name: 'aktenzeichen', titel: 'Aktenzeichen der Behörde', art: 'text', kartenBreite: 3, gruppe: 'Stand' },
+    { name: 'eingereicht_am', titel: 'eingereicht am', art: 'datum', kartenBreite: 3, gruppe: 'Stand' },
+    { name: 'ev_wahl', titel: 'Entwurfsverfasser:in', art: 'auswahl', gruppe: 'Entwurfsverfasser:in', optionen: [{ wert: 'persoenlich', titel: 'persönlich' }, { wert: 'buero', titel: 'das Büro' }] },
+    { name: 'entwurf', titel: 'Bauvorlageberechtigt (Person)', art: 'verweis', ziel: 'benutzer', gruppe: 'Entwurfsverfasser:in' },
+    { name: 'bezeichnung', titel: 'Genaue Bezeichnung des Vorhabens', art: 'langtext', gruppe: 'Vorhaben' },
+    { name: 'art', titel: 'Art des Vorhabens', art: 'auswahl', alsListe: true, gruppe: 'Vorhaben', optionen: [{ wert: '', titel: '–' }, ...ARTEN.map((a) => ({ wert: a, titel: a }))] },
+    { name: 'rohbau', titel: 'Rohbaukosten in €', art: 'zahl', kartenBreite: 3, gruppe: 'Kosten' },
+    { name: 'herstellung', titel: 'Herstellungskosten in €', art: 'zahl', kartenBreite: 3, gruppe: 'Kosten' },
+    { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Notiz' },
+  ],
+};
+
+/** Stand einer Bauvorlage (wie bisher): liegt vor · fehlt · wird nachgereicht · entfällt. Ohne Eintrag: liegt vor, wenn eine Datei passt. */
+export const BV_STAENDE = [{ wert: 'da', titel: 'liegt vor' }, { wert: 'offen', titel: 'fehlt' }, { wert: 'nachgereicht', titel: 'wird nachgereicht' }, { wert: 'entfaellt', titel: 'entfällt' }];
+export const bauvorlage: ObjektModell = {
+  name: 'bauvorlage', titel: 'Bauvorlage', titelMehrzahl: 'Bauvorlagen', anzeigeFeld: 'schluessel', projektFeld: 'projekt', versionsBereich: 'bauantrag', rechte,
+  felder: [
+    ...basis,
+    { name: 'schluessel', titel: 'Bauvorlage', art: 'auswahl', alsListe: true, pflicht: true, optionen: BAUVORLAGEN.map((b) => ({ wert: b.schluessel, titel: b.titel })), gruppe: 'Bauvorlage' },
+    { name: 'stand', titel: 'Stand', art: 'auswahl', optionen: BV_STAENDE, gruppe: 'Bauvorlage' },
+    { name: 'dateien', titel: 'Dateien (von Hand zugeordnet, Pfade im Projektordner)', art: 'langtext', verborgen: true },
+    { name: 'liefert', titel: 'Liefert', art: 'verweis', ziel: 'kontakt', gruppe: 'Wird nachgereicht', wenn: { stand: ['nachgereicht'] } },
+    { name: 'bis', titel: 'Bis (festes Datum)', art: 'datum', kartenBreite: 3, gruppe: 'Wird nachgereicht', wenn: { stand: ['nachgereicht'] } },
+    { name: 'vorgang', titel: 'oder vor Beginn von (Bauzeitenplan)', art: 'text', verborgen: true },   // Kennung der Leistung im gültigen Bauzeitenplan
+    { name: 'vorlauf', titel: 'Tage vorher', art: 'zahl', kartenBreite: 2, gruppe: 'Wird nachgereicht', wenn: { stand: ['nachgereicht'] } },
+    { name: 'notiz', titel: 'Notiz', art: 'text', gruppe: 'Bauvorlage' },
+  ],
+};
+
+export const bauantragModul: Beipackzettel = {
+  id: 'bauantrag',
+  zeichen: 'bauantrag',
+  farbe: '#7c3aed',
+  name: 'Bauantrag',
+  version: '0.1.0',
+  beschreibung: 'Bauantrag Schritt für Schritt aus dem, was das Bauportal schon weiß – mit Bauvorlagen und was noch fehlt.',
+  braucht: ['projekte', 'adressen', 'verwaltung'],
+  handy: 'ansicht',
+  objekte: [bauantrag, bauvorlage],
+  versionen: [{ bereich: 'bauantrag', titel: 'Bauantrag', wege: ['kopie', 'leer', 'projekt'] }],
+  // Bauvorlageberechtigung (wie bisher Mein Konto bzw. das Büro) und Netto-Raumfläche am Projekt
+  ergaenzt: [
+    { objekt: 'benutzer', felder: [
+      { name: 'bauvorlage', titel: 'bauvorlageberechtigt', art: 'ja_nein', gruppe: 'Bauvorlage' },
+      { name: 'beruf', titel: 'Berufsbezeichnung', art: 'text', gruppe: 'Bauvorlage' },
+      { name: 'kammer', titel: 'Kammer', art: 'text', gruppe: 'Bauvorlage' },
+      { name: 'kammernr', titel: 'Mitgliedsnummer', art: 'text', gruppe: 'Bauvorlage' }] },
+    { objekt: 'buero', felder: [{ name: 'bauvorlage_von', titel: 'Bauvorlageberechtigte:r des Büros', art: 'verweis', ziel: 'benutzer', gruppe: 'Bauantrag' }] },
+    { objekt: 'projekt', felder: [{ name: 'nrf', titel: 'Netto-Raumfläche NRF in m²', art: 'zahl', kartenBreite: 2, gruppe: 'Bauantrag' }] },
+  ],
+  ansichten: [
+    { id: 'verfahren', titel: 'Verfahren', abschnitt: 'Antrag', zeichen: 'bauantrag', objekt: 'bauantrag', brauchtProjekt: true,
+      hilfe: 'Mehrere Anträge eines Projekts sind Versionen (links oben): Hauptantrag, Änderung, Ergänzung. Oben führt die Abfolge durch die Schritte; rot mit Zahl heißt: dort fehlen noch Pflichtangaben.' },
+    { id: 'beteiligte', titel: 'Beteiligte', abschnitt: 'Antrag', zeichen: 'adressen', objekt: 'bauantrag', brauchtProjekt: true,
+      hilfe: 'Bauherrschaft, Entwurfsverfasser:in und Fachplaner:innen. Die Werte stehen dort, wo sie hingehören – eine Änderung hier ändert sie in den Adressen, den Projektdaten, am Büro oder an deinem Konto.' },
+    { id: 'grundstueck', titel: 'Grundstück', abschnitt: 'Antrag', zeichen: 'projekte', objekt: 'bauantrag', brauchtProjekt: true,
+      hilfe: 'Lage und Planungsrecht – aus den Projektdaten (Grundstück auch „Aus dem Kataster holen“ in den Projektdaten).' },
+    { id: 'vorhaben', titel: 'Vorhaben & Kenndaten', abschnitt: 'Antrag', zeichen: 'gebaeude', objekt: 'bauantrag', brauchtProjekt: true,
+      hilfe: 'Bezeichnung, Art und Kennzahlen des Vorhabens. Leere Felder zeigen, was das Gebäudemodell oder die Projektdaten dazu wissen – das gilt, bis du etwas Eigenes einträgst.' },
+    { id: 'bauvorlagen', titel: 'Bauvorlagen', abschnitt: 'Antrag', zeichen: 'dateien', objekt: 'bauantrag', brauchtProjekt: true,
+      hilfe: 'Welche Unterlagen das Verfahren verlangt. Dateien im Projektordner werden am Namen erkannt. Je Vorlage: liegt vor · fehlt · wird nachgereicht · entfällt. Bei „wird nachgereicht“: wer liefert und bis wann – als Datum oder so viele Tage vor einer Leistung des Bauzeitenplans (die Frist wandert mit). Fristen stehen in „Alles offen“.' },
+    { id: 'pruefen', titel: 'Prüfen', abschnitt: 'Antrag', zeichen: 'pruefung', objekt: 'bauantrag', brauchtProjekt: true,
+      hilfe: 'Was vor dem Einreichen noch fehlt – mit Sprung an die Stelle.' },
+  ],
+};

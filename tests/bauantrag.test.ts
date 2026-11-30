@@ -1,0 +1,36 @@
+// Bauantrag: Vorschläge aus den Quellen, Dateien erkennen, Frist zum Nachreichen, was fehlt.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ANTRAG_FELDER, bvStand, erkennen, fehlt, nachFrist, vorschlaege } from '../src/module/bauantrag/antrag';
+
+test('Bauantrag: Vorschläge aus Projekt, Büro, Konto und Gebäudemodell', () => {
+  const v = vorschlaege({ projekt: { name: 'Haus M', massnahme: 'Neubau' }, antrag: {}, buero: { bundesland: 'Nordrhein-Westfalen', bauvorlage_von: 'chef' },
+    ich: { id: 'ich', werte: {} }, gebaeude: [{ bgf: 200.04, bri: 600, einheiten: 2, geschosszahl: 2 }, { bgf: 50, geschosszahl: 1 }] });
+  assert.equal(v['antrag.art']!.wert, 'Errichtung');
+  assert.equal(v['antrag.bezeichnung']!.wert, 'Haus M');
+  assert.equal(v['antrag.bundesland']!.von, 'vom Büro');
+  assert.deepEqual([v['antrag.ev_wahl']!.wert, v['antrag.entwurf']!.wert], ['buero', 'chef']);
+  assert.deepEqual([v['projekt.bgf']!.wert, v['projekt.we']!.wert, v['projekt.geschosse']!.wert], [250, 2, 2]);
+  const ich = vorschlaege({ projekt: {}, antrag: {}, buero: {}, ich: { id: 'ich', werte: { bauvorlage: true } }, gebaeude: [] });
+  assert.deepEqual([ich['antrag.ev_wahl']!.wert, ich['antrag.entwurf']!.wert], ['persoenlich', 'ich']);
+});
+
+test('Bauantrag: Dateien am Namen erkennen, Stand, Frist', () => {
+  const d = [{ pfad: 'Pläne/Grundriss EG.pdf' }, { pfad: 'Pläne/Grundriss OG.dwg' }, { pfad: 'Fabrik/Notiz.txt' }, { pfad: 'Nachweise/BRI-Berechnung.xlsx' }, { pfad: 'Flächen-Berechnung.pdf' }];
+  assert.deepEqual(erkennen('grundrisse', d).map((x) => x.pfad), ['Pläne/Grundriss EG.pdf', 'Pläne/Grundriss OG.dwg']);
+  assert.deepEqual(erkennen('berechnungen', d).map((x) => x.pfad), ['Flächen-Berechnung.pdf', 'Nachweise/BRI-Berechnung.xlsx']);   // „bri“ nur als Wort, nicht in „Fabrik“
+  assert.equal(bvStand('statik', undefined, 0), 'offen');
+  assert.equal(bvStand('statik', { stand: 'nachgereicht' }, 0), 'nachgereicht');
+  assert.equal(bvStand('antrag', undefined, 0), 'da');
+  assert.equal(nachFrist({ bis: '2026-12-01' }, () => undefined), '2026-12-01');
+  assert.equal(nachFrist({ vorgang: 'v1', vorlauf: 7, bis: '2026-12-01' }, () => '2027-03-08'), '2027-03-01');   // wandert mit dem Plan
+});
+
+test('Bauantrag: was fehlt', () => {
+  const werte = new Map<string, unknown>([['antrag.verfahren', 'baugenehmigung']]);
+  const f = fehlt((a) => werte.get(`${a.ziel}.${a.feld}`) as never, (a) => !a.nurBuero, [{ schluessel: 'statik', stand: 'offen' }, { schluessel: 'waerme', stand: 'nachgereicht' }, { schluessel: 'brandschutz', stand: 'offen' }]);
+  assert.ok(!f.feld.some((a) => a.feld === 'verfahren'));
+  assert.ok(f.feld.some((a) => a.ziel === 'projekt' && a.feld === 'gemarkung'));
+  assert.equal(f.feld.length, ANTRAG_FELDER.filter((a) => a.pflicht && !a.nurBuero).length - 1);
+  assert.deepEqual(f.bauvorlagen, ['statik']);   // nachgereicht fehlt nicht, Brandschutz ist keine Pflicht
+});

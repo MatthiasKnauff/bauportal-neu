@@ -60,6 +60,7 @@ import { Unterliste } from './baukasten/unterliste';
 import { Gebaeude3d } from './gebaeude3d';
 import { Kopierquelle, kopierquelleOffen } from './kopierquelle';
 import { WikiHinweis } from './wiki';
+import { BAUANTRAG_MITTE, BAUANTRAG_OBEN } from './bauantrag';
 import { AngebotSumme, AuftragKarte, GliederungUeberblick, ProjektUeberblick, Kostenkontrolle, Nachverfolgen, Versand, LvUeberblick, MengeAusRechenweg, PositionBilder, PositionSumme, ZuschlagAuf } from './ava';
 import { RechnungLeiter, Rechnungen } from './rechnungen';
 import { AvaHandy } from './avahandy';
@@ -458,6 +459,10 @@ function MeinKonto() {
     <p class="still-text klein-text">Setzt du im Bautagebuch eine Frist (Mangel, Aufgabe, Weisung), kommt am Tag der Frist eine Erinnerung – gebündelt über den Postausgang.{String(sicht.benutzer?.[ich().id]?.werte.email ?? '').includes('@') ? '' : ' Dafür fehlt noch deine E-Mail-Adresse (Verwaltung → Benutzer).'}</p>
     <FeldEingabe feld={modell('benutzer').felder.find((f) => f.name === 'erinnerung')!} wert={sicht.benutzer?.[ich().id]?.werte.erinnerung ?? ''}
       onWert={(w) => void ruf('/api/konto/einstellung', { feld: 'erinnerung', wert: w ?? '' }).then(() => hinweis('Gespeichert.'), (e: Error) => hinweis(e.message, { art: 'fehler' }))} />
+    <h3>Bauvorlage</h3>
+    <p class="still-text klein-text">Für Bauanträge: bist du bauvorlageberechtigt, schlägt der Antrag dich als Entwurfsverfasser:in vor.</p>
+    <For each={['bauvorlage', 'beruf', 'kammer', 'kammernr']}>{(n) => <FeldEingabe feld={modell('benutzer').felder.find((f) => f.name === n)!} wert={sicht.benutzer?.[ich().id]?.werte[n] ?? null}
+      onWert={(w) => void ruf('/api/konto/einstellung', { feld: n, wert: w ?? '' }).then(() => hinweis('Gespeichert.'), (e: Error) => hinweis(e.message, { art: 'fehler' }))} />}</For>
     <HandyGeraete einrichten />
     <MeineUnterschrift />
     <MeinPostfach />
@@ -569,7 +574,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
 // Anpassung je Objekt; eine einzelne Ansicht kann darüber eigene Stellschrauben haben (Schlüssel „modul.ansicht“, z. B. die 3D-Ansicht der Bauteile)
 // und eine ganze App eigene für alle ihre Ansichten (Schlüssel „modul“, z. B. AVA: Kopf des LV und Ablauf)
 const anpassung = (objekt: string, ansicht?: string): Anpassung => ({ ...ANPASSUNG[objekt], ...(ansicht ? { ...MODUL_ANPASSUNG[ansicht.split('.')[0]!], ...ANSICHT_ANPASSUNG[ansicht] } : {}), kartenZusatz: kartenZusatz(objekt) });
-const MODUL_ANPASSUNG: Record<string, Anpassung> = { ava: AVA_OBEN };
+const MODUL_ANPASSUNG: Record<string, Anpassung> = { ava: AVA_OBEN, bauantrag: BAUANTRAG_OBEN };
 
 /** Karte im Fenster (kartendialog.ts): dieselbe Karte mit ihren Stellschrauben. Jede Änderung ist sofort ein Schritt; OK schließt,
  *  Abbrechen nimmt mit Rückfrage alle Schritte zurück, die im Fenster gemacht wurden. */
@@ -588,6 +593,7 @@ export function KarteImFensterZeigen() {
   }}</Show>;
 }
 const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
+  ...BAUANTRAG_MITTE,
   'bauzeitenplan.abhaengigkeiten': { mitte: (m) => <KatalogNetz {...m} />, links: (m) => <KatalogListe {...m} />, linksTitel: 'Leistungskatalog', detailsHinweis: 'Eine Leistung anklicken – hier steht dann ihre Karte.' },
   // wie bisher „↺ Zurücksetzen …“: Leistungen des Katalogs zurück auf den Stand ab Werk (eigene Einträge bleiben) – nur Administrator:innen
   // dazu wie bisher „Aus Projekten …“ und Import (Excel/CSV über den Baustein „Tabelle einlesen“)

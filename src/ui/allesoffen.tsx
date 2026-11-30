@@ -9,9 +9,10 @@ import { wikiStand } from '../module/wiki/wiki';
 import { POST_EINSTELLUNG_AB_WERK, POST_EINSTELLUNG_ID } from '../module/post/beipackzettel';
 import { ausfuehren, lebende, sicht, verweisname } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung } from './unterbau/api';
-import { projektId } from './projekt';
+import { projektId, setProjektId, waehleVersion } from './projekt';
 import { planDerVersion, planVersionen } from './plandaten';
-import { springeZu } from './sprung';
+import { appOeffnen, springeZu } from './sprung';
+import { nachzureichen } from './bauantrag';
 import { inEigenemFenster, Detailkarte } from './baukasten/detailkarte';
 import type { Mitte } from './baukasten/anpassung';
 import { holen, merken } from './unterbau/speicher';
@@ -33,6 +34,7 @@ export function offenePunkte(projekt?: string | null): OffenPunkt[] {
     aufgaben: im(lebende('aufgabe')), eintraege: im(lebende('bericht_eintrag')), berichte: sicht.tagesbericht ?? {}, vorgaenge: im(lebende('postvorgang')),
     nachrichten: im(lebende('nachricht')), verzug, name: verweisname,
     rechnungen: darf('rechnung', 'schreiben') ? im(lebende('rechnung')) : [], nachtraege: darf('nachtrag', 'schreiben') ? im(lebende('nachtrag')) : [],
+    nachreichen: darf('bauvorlage', 'lesen') ? nachzureichen(projekt) : [],
     wiki: projekt || !darf('wiki_pruefung', 'schreiben') ? [] : lebende('wiki_eintrag').filter((w) => !wikiStand(w, lebende('wiki_pruefung')).geprueft).map((w) => ({ id: w.id, titel: String(w.werte.titel ?? '') })) });
 }
 
@@ -46,6 +48,11 @@ export function punktOeffnen(x: OffenPunkt): void {
   else if (x.ziel.objekt === 'rechnung' || x.ziel.objekt === 'nachtrag') {
     const lv = String(sicht[x.ziel.objekt]?.[x.ziel.id]?.werte.lv ?? '');
     if (lv) springeZu('lv', lv, { projekt, modul: 'ava', ansicht: x.ziel.objekt === 'rechnung' ? 'rechnungen' : 'auftraege' }); else inEigenemFenster(modell(x.ziel.objekt), x.ziel.id);
+  } else if (x.ziel.objekt === 'bauvorlage') {
+    const v = String(sicht.bauvorlage?.[x.ziel.id]?.werte.version ?? '');
+    if (projekt && v) waehleVersion(projekt, 'bauantrag', v);
+    if (projekt) setProjektId(projekt);
+    appOeffnen('bauantrag', 'bauvorlagen');
   } else if (x.ziel.objekt === 'wiki_eintrag') springeZu('wiki_eintrag', x.ziel.id, { modul: 'wiki', ansicht: 'eintraege' });
   else if (x.ziel.objekt === 'nachricht') inEigenemFenster(modell('nachricht'), x.ziel.id);
   else springeZu('kontakt', x.ziel.id, { modul: 'adressen' });

@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-30-offen-mehr', zeit: '2026-11-30T17:45', stand: 'NEU', app: 'post', ansicht: 'offen', titel: 'Alles offen: Rechnungen, Nachträge und Wiki',
+  { id: '2026-11-30-bauantrag-1', zeit: '2026-11-30T18:30', stand: 'NEU', app: 'bauantrag', ansicht: 'verfahren', titel: 'Neue App: Bauantrag (Stufe 1)',
+    text: 'Der Bauantrag führt in sechs Schritten durch Verfahren, Beteiligte, Grundstück, Vorhaben, Bauvorlagen und Prüfen – rot mit Zahl, wo Pflichtangaben fehlen. Alles kommt aus dem, was das Bauportal schon weiß; eine Änderung landet dort, wo der Wert hingehört (Projektdaten, Adressen, Büro, Konto). Bauvorlagen werden im Projektordner am Dateinamen erkannt; „wird nachgereicht“ mit Frist (auch vor einer Leistung des Bauzeitenplans) steht in „Alles offen“. Mehrere Anträge sind Versionen. Amtliche Vordrucke und das Antragspaket folgen.' },
+  { id: '2026-11-30-offen-mehr', zeit: '2026-11-30T17:45', stand: 'f4a9144', app: 'post', ansicht: 'offen', titel: 'Alles offen: Rechnungen, Nachträge und Wiki',
     text: 'In „Alles offen“ und „Zu tun“ stehen jetzt auch Rechnungen in Prüfung mit der Prüffrist nach VOB/B § 16 (Abschlag 21, Schluss 30 Tage ab Eingang), Nachträge ohne Entscheidung zur nächsten Frist und – für die Büroleitung – Wiki-Einträge, die fachlich zu prüfen sind. Ein Klick führt jeweils dorthin.' },
   { id: '2026-11-30-wiki-hinweise', zeit: '2026-11-30T17:15', stand: '5dac760', app: 'ava', ansicht: 'lv', titel: 'Wiki in den Apps: Hinweise und Warnung beim Eintippen',
     text: 'Geprüfte Wiki-Einträge erscheinen jetzt dort, wo sie gebraucht werden: als Hinweis „Aus dem Wiki“ über dem LV und bei den Anwesenden im Tagesbericht. Wer eine LV-Position oder eine Leistung im Bauzeitenplan eintippt, bekommt unten rechts eine kleine Warnung mit passenden Erkenntnissen und früheren Mängeln aus den Bautagebüchern – wie bisher.' },

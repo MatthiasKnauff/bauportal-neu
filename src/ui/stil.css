@@ -2110,6 +2110,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .ao-frist { background: #e8f0fe; color: #1a56b0; }
 .ao-erinnerung { background: #eef7ee; color: #2e6b30; }
 .ao-rechnung { background: #f3ecfb; color: #5b2e91; } .ao-nachtrag { background: #fdf0e2; color: #8a4b08; } .ao-wiki { background: #fff8d6; color: #6b5800; }
+.ao-nachreichen { background: #ede9fe; color: #5b21b6; }
 .ao-datum { flex: none; font-style: normal; color: var(--text-still); white-space: nowrap; font-size: .9em; }
 .ao-zeile.ueberfaellig .ao-datum { color: var(--gefahr); font-weight: 600; }
 .zutun { margin-top: calc(28 * var(--px)); padding: calc(14 * var(--px)) calc(16 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(12 * var(--px)) * var(--rund)); background: var(--flaeche); }
@@ -2135,3 +2136,18 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .wiki-warnung-kopf { display: flex; gap: calc(8 * var(--px)); align-items: flex-start; } .wiki-warnung-kopf b { flex: 1; min-width: 0; }
 .wiki-warnung > small { color: var(--text-still); margin-top: calc(4 * var(--px)); }
 .wiki-mangel small { display: block; color: var(--text-still); font-size: .85em; }
+/* Abfolge: Schritt mit fehlenden Pflichtangaben (Bauantrag) – rot mit Zahl */
+.abfolge li.rot button { border-bottom-color: #d64545; }
+.abfolge-offen { font-style: normal; margin-left: calc(5 * var(--px)); padding: 0 calc(5 * var(--px)); border-radius: 999px; background: #d64545; color: #fff; font-size: .78em; font-weight: 700; }
+/* Bauantrag */
+.ba-schritt .karte { width: auto; max-width: calc(900 * var(--px)); }
+.ba-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(8 * var(--px)); }
+.ba-vorlage { border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); padding: calc(8 * var(--px)) calc(12 * var(--px)); display: grid; gap: calc(6 * var(--px)); }
+.ba-vorlage.fehlt { border-color: color-mix(in srgb, #d64545 55%, var(--rand)); }
+.ba-vorlage.weg { opacity: .6; }
+.ba-vorlage-kopf { display: flex; gap: calc(10 * var(--px)); align-items: center; flex-wrap: wrap; } .ba-vorlage-kopf b { flex: 1; min-width: calc(220 * var(--px)); }
+.ba-dateien { display: flex; flex-wrap: wrap; gap: calc(4 * var(--px)) calc(12 * var(--px)); font-size: .92em; align-items: baseline; }
+.ba-nach { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(190 * var(--px)), 1fr)); gap: calc(8 * var(--px)) calc(12 * var(--px)); align-items: end; }
+.ba-frist { color: #8a4b08; }
+.ba-pruefen section { border-bottom: 1px solid var(--rand); padding-bottom: calc(10 * var(--px)); } .ba-pruefen h3 { color: #b3261e; margin: 0 0 calc(4 * var(--px)); }
+.ba-ok { color: #2e6b30; font-weight: 600; }

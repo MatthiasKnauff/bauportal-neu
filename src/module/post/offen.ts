@@ -7,12 +7,12 @@ import { RUEGE_AB } from '../bautagebuch/soll';
 import { pruefFrist } from '../ava/aufmass';
 import { NT_FRISTEN } from '../ava/nachtragsablauf';
 
-export type OffenArt = 'aufgabe' | 'mangel' | 'weisung' | 'termin' | 'verzug' | 'rechnung' | 'nachtrag' | 'wiki' | 'erinnerung' | 'frist' | 'warte';
+export type OffenArt = 'aufgabe' | 'mangel' | 'weisung' | 'termin' | 'verzug' | 'rechnung' | 'nachtrag' | 'nachreichen' | 'wiki' | 'erinnerung' | 'frist' | 'warte';
 /** Auswahl oben in der Liste (wie bisher): „Alle“ ohne „Warte auf“. */
 export const OFFEN_FILTER: { k: 'alle' | OffenArt | 'bautagebuch'; titel: string }[] = [
   { k: 'alle', titel: 'Alle' }, { k: 'aufgabe', titel: 'Aufgaben' }, { k: 'mangel', titel: 'Mängel' }, { k: 'weisung', titel: 'Weisungen' },
-  { k: 'termin', titel: 'Termine' }, { k: 'verzug', titel: 'Verzug' }, { k: 'frist', titel: 'Fristen' }, { k: 'rechnung', titel: 'Rechnungen' }, { k: 'nachtrag', titel: 'Nachträge' }, { k: 'wiki', titel: 'Wiki' }, { k: 'erinnerung', titel: 'Erinnerungen' }, { k: 'warte', titel: 'Warte auf' }];
-export const OFFEN_WORT: Record<OffenArt, string> = { aufgabe: 'Aufgabe', mangel: 'Mangel', weisung: 'Weisung', termin: 'Termin', verzug: 'Verzug', rechnung: 'Rechnung', nachtrag: 'Nachtrag', wiki: 'Wiki', erinnerung: 'Erinnerung', frist: 'Frist', warte: 'Warte auf' };
+  { k: 'termin', titel: 'Termine' }, { k: 'verzug', titel: 'Verzug' }, { k: 'frist', titel: 'Fristen' }, { k: 'rechnung', titel: 'Rechnungen' }, { k: 'nachtrag', titel: 'Nachträge' }, { k: 'nachreichen', titel: 'Nachreichen' }, { k: 'wiki', titel: 'Wiki' }, { k: 'erinnerung', titel: 'Erinnerungen' }, { k: 'warte', titel: 'Warte auf' }];
+export const OFFEN_WORT: Record<OffenArt, string> = { aufgabe: 'Aufgabe', mangel: 'Mangel', weisung: 'Weisung', termin: 'Termin', verzug: 'Verzug', rechnung: 'Rechnung', nachtrag: 'Nachtrag', nachreichen: 'Nachreichen', wiki: 'Wiki', erinnerung: 'Erinnerung', frist: 'Frist', warte: 'Warte auf' };
 
 export interface OffenPunkt {
   key: string;
@@ -38,7 +38,8 @@ export interface OffenQuellen {
   verzug: { projekt: string; firma: string; leistung: string; id: string; verzug: number }[];   // laufende Leistungen laut gültigem Bauzeitenplan
   rechnungen?: Z[];     // Rechnungen (nur wer prüfen darf)
   nachtraege?: Z[];     // Nachträge (nur wer sie bearbeiten darf)
-  wiki?: { id: string; titel: string }[];   // Wiki-Einträge, die ich fachlich prüfen soll
+  wiki?: { id: string; titel: string }[];
+  nachreichen?: { id: string; titel: string; projekt: string; frist: string; liefert: string; antrag: string }[];   // Bauvorlagen „wird nachgereicht“ (Frist schon gerechnet)   // Wiki-Einträge, die ich fachlich prüfen soll
   name: (objekt: string, id: string) => string;
   regeln?: { termine: boolean; verzug: boolean; verzugAb: number };   // Einstellungen Post & Vorgänge; ab Werk: alles, Verzug ab der Rügeschwelle
 }
@@ -116,6 +117,8 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
     aus.push({ key: `n:${x.id}`, art: 'nachtrag', titel: `${[x.werte.nummer, x.werte.name].filter(Boolean).join(' ') || 'Nachtrag'} – ${f ? f.titel : 'ohne Entscheidung'}`, projekt: String(x.werte.projekt ?? ''),
       faellig: f ? String(x.werte[f.feld]) : '', text: [q.name('lv', String(x.werte.lv ?? '')), st === 'strittig' ? 'strittig' : ''].filter(Boolean).join(' · '), ziel: { objekt: 'nachtrag', id: x.id } });
   }
+  for (const b of q.nachreichen ?? []) aus.push({ key: `b:${b.id}`, art: 'nachreichen', titel: `${b.titel}${b.liefert ? ` – ${b.liefert}` : ''}`, projekt: b.projekt, faellig: b.frist,
+    text: `Bauantrag ${b.antrag}`.trim(), ziel: { objekt: 'bauvorlage', id: b.id } });
   for (const w of q.wiki ?? []) aus.push({ key: `w:${w.id}`, art: 'wiki', titel: `${w.titel || 'Eintrag'} – fachlich prüfen`, projekt: '', faellig: '', text: 'Wiki', ziel: { objekt: 'wiki_eintrag', id: w.id } });
   // Eine Erinnerung an einer Sache, die selbst in der Liste steht (Frist eines Mangels …), ist nur deren Datum – sie steht nicht noch einmal da.
   const mail = q.ich.email.trim().toLowerCase(), sachen = new Set(aus.map((x) => `${x.ziel.objekt}|${x.ziel.id}`));
