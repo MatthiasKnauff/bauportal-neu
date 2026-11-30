@@ -5,6 +5,7 @@ import { EigenePreise } from './eigenepreise';
 import { ImportKatalogKarte, setEinlesenOffen } from './katalogeinlesen';
 import { aufbauPreis, teileLesen } from '../module/gebaeudemodell/baukasten';
 import { positionenZu } from './positionen';
+import { faktorVon } from './umrechnung';
 import { MeineUnterschrift } from './baukasten/unterschrift';
 import { EinleitungDerArt, AusDemBautagebuch, setNeuWahlOffen, PostVerlauf, vorgangVorgabe } from './post';
 import { AllesOffen, OffenDetails, OffenSuche, offenGewaehlt } from './allesoffen';
@@ -191,7 +192,7 @@ function AufbauSchichten(p: { aufbau: Zeile }) {
   const zahl = (x: number, n = 1) => x.toLocaleString('de', { maximumFractionDigits: n });
   // Aus dem Baukasten: Preis je Einheit aus den Positionen der Schichten, Kosten = Preis × Menge der Bauteile
   const alle = () => lebende('aufbau_schicht').filter((s) => s.werte.aufbau === p.aufbau.id);
-  const preis = createMemo(() => { const codes = [...teileLesen(p.aufbau.werte.teile), ...alle().flatMap((s) => teileLesen(s.werte.teile))].map((t) => t[0]); return codes.length ? aufbauPreis(p.aufbau, alle(), positionenZu(codes)) : null; });
+  const preis = createMemo(() => { const codes = [...teileLesen(p.aufbau.werte.teile), ...alle().flatMap((s) => teileLesen(s.werte.teile))].map((t) => t[0]); return codes.length ? aufbauPreis(p.aufbau, alle(), positionenZu(codes), faktorVon) : null; });
   const einheit = () => String(p.aufbau.werte.einheit ?? 'm2');
   const menge = () => nutzer().filter((b) => String(b.werte.einheit ?? 'm2') === einheit()).reduce((x, b) => x + (Number(b.werte.menge) || 0), 0);
   const [baukasten, setBaukasten] = createSignal(false);
@@ -503,6 +504,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
   // Baudaten: eigene Preise unter jeder Position (Positionsdatenbank und eigene)
   position: { kartenZusatz: (z) => <EigenePreise zeile={z} katalog /> },
   eigene_position: { kartenZusatz: (z) => <EigenePreise zeile={z} /> },
+  importposition: { kartenZusatz: (z) => <EigenePreise zeile={z} katalog /> },
   importkatalog: { kartenZusatz: (z) => <Show when={darf('importkatalog', 'schreiben')}><ImportKatalogKarte katalog={z} /></Show> },
   projekt: {
     kachel: (z) => <ProjektKachel projekt={z} />,   // Projekte als Karten (wie im bisherigen Bauportal)

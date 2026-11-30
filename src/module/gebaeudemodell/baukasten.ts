@@ -28,13 +28,14 @@ export const alleCodes = (d: VorlageDaten): string[] => [...new Set([...d.fest, 
 /** Text einer Option: Langform, sonst Kürzel, sonst „ohne“. */
 export const optionText = (o: Option) => o.t || o.k || 'ohne';
 
-/** Σ Faktor × Einheitspreis. Positionen ohne Preis (nicht im Katalog) stehen in „fehlt“. */
-export function preisVon(teile: Teil[], positionen: Record<string, Werte | undefined>): Preis {
+/** Σ Faktor × Einheitspreis. Positionen ohne Preis (nicht im Katalog) stehen in „fehlt“. `umrechnen`: Faktor je Position auf heute und die Region. */
+export function preisVon(teile: Teil[], positionen: Record<string, Werte | undefined>, umrechnen: (w: Werte) => number = () => 1): Preis {
   const p: Preis = { von: 0, mittel: 0, bis: 0, fehlt: [] };
   for (const [code, f] of teile) {
     const w = positionen[code];
     if (!w) { p.fehlt.push(code); continue; }
-    p.von += f * Number(w.ep_von ?? 0); p.mittel += f * Number(w.ep_mittel ?? 0); p.bis += f * Number(w.ep_bis ?? 0);
+    const u = f * umrechnen(w);
+    p.von += u * Number(w.ep_von ?? 0); p.mittel += u * Number(w.ep_mittel ?? 0); p.bis += u * Number(w.ep_bis ?? 0);
   }
   return p;
 }
@@ -56,7 +57,7 @@ export function ausVorlage(v: Werte, d: VorlageDaten, wahl: number[]): { aufbau:
 }
 
 /** Preis eines Aufbaus je Einheit aus seinen Schichten und den immer enthaltenen Teilen – null, wenn keine Schicht Positionen hat. */
-export function aufbauPreis(aufbau: E, schichten: E[], positionen: Record<string, Werte | undefined>): Preis | null {
+export function aufbauPreis(aufbau: E, schichten: E[], positionen: Record<string, Werte | undefined>, umrechnen?: (w: Werte) => number): Preis | null {
   const teile = [...teileLesen(aufbau.werte.teile), ...schichten.filter((s) => s.werte.aufbau === aufbau.id).flatMap((s) => teileLesen(s.werte.teile))];
-  return teile.length ? preisVon(teile, positionen) : null;
+  return teile.length ? preisVon(teile, positionen, umrechnen) : null;
 }

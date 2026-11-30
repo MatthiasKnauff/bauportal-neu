@@ -88,6 +88,9 @@ export const buero: ObjektModell = {
     // Debugging-Modus (Entscheidung 25.11.2026): nur diese Rollen sehen in Verwaltung → Aufbau den Quelltext eines Bausteins
     // Ausschreibung (bisher AVA → Einstellungen → Vergabe- und Auftragsnummern): Vorschlag an der LV-Karte
     { name: 'vergabenummer_schema', titel: 'Schema der Vergabenummer ({projekt} {lv} {jahr} {gewerk}; leer: {projekt}-{lv}-{jahr})', art: 'text', gruppe: 'Ausschreibung' },
+    // Baudaten (bisher Baudaten → Einstellungen „Faktor“): Katalogpreise × Baupreisindex heute ÷ Index zum Preisstand × Regionalfaktor
+    { name: 'regionalfaktor', titel: 'Regionalfaktor für Katalogpreise (1 = Bundesdurchschnitt)', art: 'zahl', kartenBreite: 3, gruppe: 'Baudaten' },
+    { name: 'regionalfaktor_name', titel: 'Region (z. B. Ruhrgebiet)', art: 'text', kartenBreite: 3, gruppe: 'Baudaten' },
     // Abrechnung (bisher AVA → Einstellungen → Abrechnung): gilt für alle Rechnungsprüfungen und das Aufmaß
     { name: 'nachtraege_leistung', titel: 'Nachträge in der Rechnungsprüfung', art: 'auswahl', gruppe: 'Abrechnung', optionen: [
       { wert: 'alle', titel: 'Angemeldete und beauftragte zählen als Leistung' }, { wert: 'beauftragt', titel: 'Nur beauftragte zählen als Leistung' }] },

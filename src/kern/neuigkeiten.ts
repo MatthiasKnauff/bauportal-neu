@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-30-kataloge-einlesen', zeit: '2026-11-30T19:10', stand: 'NEU', app: 'kataloge', ansicht: 'importe', titel: 'Baudaten: Kataloge einlesen (GAEB, sirAdos, LV)',
+  { id: '2026-11-30-preis-heute', zeit: '2026-11-30T19:50', stand: 'NEU', app: 'kataloge', ansicht: 'positionen', titel: 'Baudaten: Preise auf heute und die Region, Excel',
+    text: 'Katalogpreise rechnen sich wie bisher mit dem Baupreisindex vom Preisstand des Katalogs auf heute und mit dem Regionalfaktor des Büros (Verwaltung → Büro → Baudaten) um – in der Karte einer Position („Preis heute“), in der Kopierquelle und im Baukasten. Der Baupreisindex hat jetzt auch die Jahre 2011–2024 (Verwaltung → Updates einspielen). Neu: „Excel“ in Positionen, Bauteil-Baukasten und eingelesenen Katalogen – alles, was Suche und Ast gerade zeigen.' },
+  { id: '2026-11-30-kataloge-einlesen', zeit: '2026-11-30T19:10', stand: '166ecb2', app: 'kataloge', ansicht: 'importe', titel: 'Baudaten: Kataloge einlesen (GAEB, sirAdos, LV)',
     text: 'Wie bisher „Import“: Baudaten → Kataloge einlesen → „Katalog einlesen …“ liest eine GAEB-Datei (X81–X86), eine sirAdos-Katalogdatei (*.ava) oder ein LV der Ausschreibung als Katalog des Büros ein – mit Name, Preisstand und Lizenz; gleicher Name ersetzt. Blättern unter „Eingelesene Kataloge“, ins LV über die Kopierquelle. Lizenzierte Daten bleiben in der Datenbank des Büros.' },
   { id: '2026-11-30-eigene-positionen', zeit: '2026-11-30T18:30', stand: '345a0b8', app: 'kataloge', ansicht: 'eigene', titel: 'Baudaten: eigene Positionen und eigene Preise',
     text: 'Wie bisher: In der Karte einer Position (Baudaten → Positionen) „In eigene Positionen übernehmen“ und dort anpassen; „＋ Preis notieren“ hält einen eigenen Preis fest. Darunter stehen von selbst die Preise aus den Vergaben – Auftragspreis (mit Nachlass) und Median der Angebote, letzte 5 Jahre –, sobald eine Position aus den Baudaten ins LV kam und das LV beauftragt ist. Im LV findet die Kopierquelle jetzt auch „Eigene Positionen“.' },

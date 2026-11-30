@@ -13,6 +13,11 @@ a.on('pageerror', (e) => fehler.push('JS: ' + e.message));
 a.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_|EventSource/.test(m.text())) fehler.push('Konsole: ' + m.text()); });
 await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.kacheln').waitFor();
+await zu(a, 'Verwaltung'); await a.getByRole('tab', { name: 'Updates', exact: true }).click();
+{ const kasten = a.locator('.update-kasten').filter({ has: a.getByRole('heading', { name: 'Baupreisindex', exact: true }) });
+  await kasten.getByRole('button', { name: 'Einspielen' }).click();
+  const d = a.getByRole('dialog'); await d.getByRole('button', { name: 'Übernehmen' }).and(a.locator(':not([disabled])')).waitFor({ timeout: 120000 });
+  await d.getByRole('button', { name: 'Übernehmen' }).click(); await d.waitFor({ state: 'detached', timeout: 120000 }); }
 await zu(a, 'Baudaten'); await a.getByRole('tab', { name: 'Kataloge einlesen', exact: true }).click();
 const einlesen = async (neu) => {
   const d = a.getByRole('dialog');
@@ -35,7 +40,10 @@ await a.getByRole('tab', { name: 'Eingelesene Kataloge', exact: true }).click();
 await a.getByText(/^2 Positionen$/).waitFor();
 ok(await a.getByRole('treeitem', { name: /Musterkatalog/ }).count() === 1, 'Baum: Katalog → Leistungsbereich');
 await a.locator('tbody tr:not([aria-hidden])', { hasText: 'KS-Mauerwerk' }).click();
+ok(/Preis heute/i.test(await a.locator('.platz-rechts').innerText()) && /Baupreisindex/.test(await a.locator('.platz-rechts').innerText()), 'Preisstand 2019-07: Karte rechnet auf heute um');
 ok(/62,5/.test(await a.locator('.platz-rechts').innerText()) || (await a.locator('.platz-rechts input').evaluateAll((l) => l.map((x) => x.value))).some((v) => /62[.,]5/.test(v)), 'Position mit Preis aus dem X84');
+{ const [dl] = await Promise.all([a.waitForEvent('download'), a.getByRole('button', { name: 'Excel', exact: true }).click()]);
+  ok(/^Positionen \d{4}-\d\d-\d\d\.xlsx$/.test(dl.suggestedFilename()), 'Excel: alle gezeigten Positionen – ' + dl.suggestedFilename()); }
 await a.getByRole('tab', { name: 'Kataloge einlesen', exact: true }).click();
 await a.locator(Z, { hasText: 'Musterkatalog' }).click();
 await a.getByRole('button', { name: 'Katalog löschen …' }).click();

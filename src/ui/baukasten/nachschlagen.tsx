@@ -9,6 +9,9 @@ import { Rahmen } from './rahmen';
 import { Baum, type Knoten } from './baum';
 import { Tabelle } from './tabelle';
 import { Detailkarte } from './detailkarte';
+import { herunterladen } from './herunterladen';
+import { xlsxSchreiben } from '../../kern/xlsx';
+import { hinweis } from '../unterbau/meldungen';
 
 const TRENNER = '\u001f';
 const holen = async <T,>(adresse: string): Promise<T> => {
@@ -66,9 +69,22 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zu
   const weiter = () => { if (!laedt && gesamt() !== null && zeilen().length < gesamt()!) void seite(zeilen().length); };
 
   const zeile = () => zeilen().find((z) => z.id === gewaehlt());
+  // Excel (wie bisher der Export der Baudaten): alles, was Suche und Ast gerade zeigen, mit allen Angaben
+  const excel = async () => {
+    const q = new URLSearchParams({ suche: suche() });
+    if (ast()) q.set('pfad', JSON.stringify(ast().split(TRENNER)));
+    try {
+      const r = await holen<{ abgeschnitten: boolean; zeilen: Zeile['werte'][] }>(`/api/nachschlagen/${n.name}/alle?${q}`);
+      const sp = n.felder.filter((f) => !f.verborgen);
+      const tab = [sp.map((f) => f.titel), ...r.zeilen.map((w) => sp.map((f) => { const v = w[f.name]; return v == null || v === '' ? null : f.art === 'zahl' ? Number(v) : String(v); }))];
+      herunterladen(new Blob([xlsxSchreiben(tab, n.titelMehrzahl)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `${n.titelMehrzahl} ${new Date().toLocaleDateString('sv')}.xlsx`);
+      if (r.abgeschnitten) hinweis(`Nur die ersten ${r.zeilen.length.toLocaleString('de-DE')} Einträge – genauer suchen oder links einen Ast wählen.`);
+    } catch { hinweis('Die Einträge ließen sich nicht holen – keine Verbindung zum Server?', { art: 'fehler' }); }
+  };
   const zaehler = () => (gesamt() === null ? 'lädt …' : `${gesamt()!.toLocaleString('de-DE')} ${gesamt() === 1 ? n.titel : n.titelMehrzahl}`);
   return (
     <Rahmen schluessel={p.schluessel}
+      knoepfe={[{ titel: 'Excel', zeichen: 'export', gruppe: 'Datei', rechts: true, tun: () => void excel() }]}
       menueMitte={<>
         <input class="suche" type="search" placeholder={`${n.titelMehrzahl} durchsuchen (Nummer oder Text)`} aria-label="Suchen" value={suche()} onInput={(e) => setSuche(e.currentTarget.value)} />
         <span class="zaehler">{zaehler()}</span>

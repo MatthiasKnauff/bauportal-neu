@@ -2054,6 +2054,22 @@ test('Kataloge einlesen: GAEB X84 und LV → Katalog mit Leistungsbereich und Gr
   assert.deepEqual(k.katalogEintraege('LV', lv).map((x) => [x.werte.bereich, x.werte.kurz, x.werte.ep_mittel]), [['01 Erdarbeiten', 'Aushub', 18]]);
 });
 
+test('Umrechnung von Katalogpreisen: Baupreisindex zum Preisstand → heute, Regionalfaktor', async () => {
+  const u = await import('../src/module/kataloge/umrechnung');
+  const r = [{ jahr: 2019, quartal: '', wohn: 90.2, buero: 0, gewerbe: 0 }, { jahr: 2025, quartal: 'IV', wohn: 135, buero: 0, gewerbe: 0 }, { jahr: 2026, quartal: 'I', wohn: 137, buero: 0, gewerbe: 0 },
+    { jahr: 2026, quartal: 'III', wohn: 141.7, buero: 0, gewerbe: 0 }];
+  assert.equal(u.indexZu(r, '2026-11')!.quartal, 'III', 'Quartal IV fehlt noch: das letzte davor');
+  assert.equal(u.indexZu(r, '2026-02')!.quartal, 'I');
+  assert.equal(u.indexZu(r, '2019-07')!.wohn, 90.2, 'ohne Quartalswerte: Jahresdurchschnitt');
+  assert.equal(u.indexZu(r, ''), null);
+  const a = u.umrechnung(r, '2019-07', 0.95, 'Ruhrgebiet');
+  assert.equal(Math.round(a.faktor * 1000) / 1000, Math.round(141.7 / 90.2 * 0.95 * 1000) / 1000);
+  assert.match(a.text, /Baupreisindex 90,2 → 141,7 \(III\/2026\) · Regionalfaktor 0,95 Ruhrgebiet/);
+  assert.deepEqual(u.umrechnung(r, '2026-11'), { faktor: 1, text: '' }, 'Katalog auf dem neuesten Stand, kein Regionalfaktor');
+  assert.equal(u.umrechnen(100, a), Math.round(100 * a.faktor * 100) / 100);
+  assert.equal(u.umrechnen('', a), null);
+});
+
 test('Bietertextergänzung: im Langtext, im Ausdruck und in GAEB (TextComplement) hin und zurück', async () => {
   const t = await import('../src/kern/textergaenzung');
   const g = await import('../src/module/ava/gaeb');

@@ -9,6 +9,7 @@ import { kostengruppeNummer } from '../module/gebaeudemodell/beipackzettel';
 import { Dialog } from './baukasten/dialog';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { positionenZu } from './positionen';
+import { faktorVon } from './umrechnung';
 import { ausfuehrenMehrere, lebende } from './unterbau/abgleich';
 import { neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
@@ -40,7 +41,7 @@ export function BaukastenWahl(p: { aufbau: Zeile; onZu: () => void }) {
   const waehlen = (w: Werte) => { setVorlage(w); setWahl(standardWahl(vorlageLesen(w.aufbau))); };
   const positionen = createMemo(() => (daten() ? positionenZu(alleCodes(daten()!)) : {}));
   const einheit = () => String(vorlage()?.einheit ?? '');
-  const preis = () => (daten() ? preisVon(teileDerWahl(daten()!, wahl()), positionen()) : null);
+  const preis = () => (daten() ? preisVon(teileDerWahl(daten()!, wahl()), positionen(), faktorVon) : null);
 
   const uebernehmen = () => {
     const v = vorlage(), d = daten();
@@ -79,7 +80,7 @@ export function BaukastenWahl(p: { aufbau: Zeile; onZu: () => void }) {
             <label class="bk-schicht"><span>{s.name}</span>
               <Auswahlliste titel={s.name} wert={String(wahl()[i()] ?? 0)}
                 optionen={s.optionen.map((o, j) => {
-                  const pr = o.teile.length ? preisVon(o.teile, positionen()) : null;
+                  const pr = o.teile.length ? preisVon(o.teile, positionen(), faktorVon) : null;
                   return { wert: String(j), titel: `${optionText(o)}${pr ? ` · ${geld(pr.mittel)} €` : ''}` };
                 })}
                 onWert={(w) => setWahl(wahl().map((x, k) => (k === i() ? Number(w) : x)))} />

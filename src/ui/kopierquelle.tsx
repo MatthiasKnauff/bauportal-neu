@@ -14,6 +14,7 @@ import { lvFolge } from './avakopf';
 import { lebende, sicht } from './unterbau/abgleich';
 import { hinweis } from './unterbau/meldungen';
 import { darf } from './unterbau/api';
+import { faktorVon } from './umrechnung';
 import { zeilenZiehen } from './baukasten/zeilenzug';
 
 /** Ist die Kopierquelle rechts offen? (Knopf „Kopierquelle“ in der Menüleiste, × schließt) */
@@ -68,7 +69,7 @@ export function Kopierquelle(p: { ziel: Zeile; heftzwecke?: JSX.Element }): JSX.
   const katalog = () => quelle() === KATALOG || quelle() === EIGENE || quelle().startsWith(IMPORT);
   const umschalten = (id: string) => { const n = new Set(gewaehlt()); if (n.has(id)) n.delete(id); else n.add(id); setGewaehlt(n); };
   const anzahl = () => (katalog() ? gewaehlt().size : ablage().filter((x) => !x.titel).length);
-  const ablage = (): Ablage => (katalog() ? ablageAusKatalog(treffer().filter((t) => gewaehlt().has(t.id)).map((t) => t.werte), { preise: preise() })
+  const ablage = (): Ablage => (katalog() ? ablageAusKatalog(treffer().filter((t) => gewaehlt().has(t.id)).map((t) => t.werte), { preise: preise(), umrechnen: faktorVon })
     : ablageAus(zeilen(), (id) => nachId().get(id)?.werte, [...gewaehlt()], { mengen: mengen(), preise: preise() }));
   // Ziehen ins LV (Baustein Zeilen ziehen): die angefasste Zeile kommt zur Auswahl, alle gewählten wandern an die Einfügelinie
   const ziehen = (e: PointerEvent, id: string) => {
@@ -94,7 +95,7 @@ export function Kopierquelle(p: { ziel: Zeile; heftzwecke?: JSX.Element }): JSX.
         </Show>
         <div class="kq-optionen">
           <Show when={!katalog()}><label><input type="checkbox" checked={mengen()} onChange={(e) => { setMengen(e.currentTarget.checked); merken({ mengen: e.currentTarget.checked }); }} /> Mengen</label></Show>
-          <label title={katalog() ? 'Mittlerer Preis der Datenbank als Schätzpreis' : 'Preise der Quelle als Schätzpreis'}><input type="checkbox" checked={preise()} onChange={(e) => { setPreise(e.currentTarget.checked); merken({ preise: e.currentTarget.checked }); }} /> Preise als Schätzung</label>
+          <label title={katalog() ? 'Mittlerer Preis des Katalogs, auf heute und die Region umgerechnet, als Schätzpreis' : 'Preise der Quelle als Schätzpreis'}><input type="checkbox" checked={preise()} onChange={(e) => { setPreise(e.currentTarget.checked); merken({ preise: e.currentTarget.checked }); }} /> Preise als Schätzung</label>
         </div>
       </div>
       <div class="kq-liste" role="list" aria-label="Zeilen der Kopierquelle">
@@ -114,7 +115,7 @@ export function Kopierquelle(p: { ziel: Zeile; heftzwecke?: JSX.Element }): JSX.
             <For each={treffer()}>{(t) => <div role="listitem" class="kq-zeile" classList={{ an: gewaehlt().has(t.id) }} onClick={() => umschalten(t.id)} onPointerDown={(e) => ziehen(e, t.id)}>
               <input type="checkbox" checked={gewaehlt().has(t.id)} aria-label="Position wählen" onClick={(e) => e.stopPropagation()} onChange={() => umschalten(t.id)} />
               <span class="kq-oz">{String(t.werte.code ?? '')}</span><span class="kq-text" title={String(t.werte.grundtext ?? '')}>{String(t.werte.kurz ?? '')}</span>
-              <span class="kq-menge">{String(t.werte.einheit ?? '')}</span><span class="kq-ep">{geld(t.werte.ep_mittel)}</span></div>}</For>
+              <span class="kq-menge">{String(t.werte.einheit ?? '')}</span><span class="kq-ep">{geld(t.werte.ep_mittel == null || t.werte.ep_mittel === '' ? null : Number(t.werte.ep_mittel) * faktorVon(t.werte))}</span></div>}</For>
             <Show when={(gesamt() ?? 0) > treffer().length}><p class="still-text klein-text">{treffer().length} von {gesamt()} Treffern – genauer suchen grenzt ein.</p></Show>
           </Show>
         </Show>
