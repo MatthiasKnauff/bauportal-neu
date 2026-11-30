@@ -6,6 +6,7 @@ import type { Zeile } from '../../kern/befehl';
 import type { ObjektModell } from '../../kern/modell';
 import type { Nachschlag } from '../../kern/modul';
 import { Rahmen } from './rahmen';
+import type { Knopf } from './menueleiste';
 import { Baum, type Knoten } from './baum';
 import { Tabelle } from './tabelle';
 import { Detailkarte } from './detailkarte';
@@ -21,7 +22,8 @@ const holen = async <T,>(adresse: string): Promise<T> => {
 };
 
 /** Stellschraube „zusatz“: weitere Abschnitte unter der Karte eines Eintrags (z. B. die eigenen Preise einer Position). */
-export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zusatz?: (z: Zeile) => JSX.Element }) {
+/** Stellschraube „knoepfe“: weitere Knöpfe der Menüleiste (z. B. der Allplan-Katalog aus dem Baukasten). */
+export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zusatz?: (z: Zeile) => JSX.Element; knoepfe?: Knopf[] }) {
   const n = p.nachschlag;
   // Für Tabelle und Karte wie ein Objekt beschrieben – ohne Rechte zum Schreiben
   const m: ObjektModell = { name: n.name, titel: n.titel, titelMehrzahl: n.titelMehrzahl, anzeigeFeld: n.anzeigeFeld, felder: n.felder, rechte: { lesen: [], schreiben: [], loeschen: [] } };
@@ -84,7 +86,7 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zu
   const zaehler = () => (gesamt() === null ? 'lädt …' : `${gesamt()!.toLocaleString('de-DE')} ${gesamt() === 1 ? n.titel : n.titelMehrzahl}`);
   return (
     <Rahmen schluessel={p.schluessel}
-      knoepfe={[{ titel: 'Excel', zeichen: 'export', gruppe: 'Datei', rechts: true, tun: () => void excel() }]}
+      knoepfe={[...(p.knoepfe ?? []), { titel: 'Excel', zeichen: 'export', gruppe: 'Datei', rechts: true, tun: () => void excel() }]}
       menueMitte={<>
         <input class="suche" type="search" placeholder={`${n.titelMehrzahl} durchsuchen (Nummer oder Text)`} aria-label="Suchen" value={suche()} onInput={(e) => setSuche(e.currentTarget.value)} />
         <span class="zaehler">{zaehler()}</span>

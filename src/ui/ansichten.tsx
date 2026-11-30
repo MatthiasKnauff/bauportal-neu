@@ -2,7 +2,7 @@
 // Hier steht nur, was ein Modul darüber hinaus zeigt – und was es an den Bausteinen über die Stellschrauben einstellt.
 import { BaukastenWahl, preisText } from './baukastenwahl';
 import { EigenePreise } from './eigenepreise';
-import { ImportKatalogKarte, setEinlesenOffen } from './katalogeinlesen';
+import { ImportKatalogKarte, allplanKatalog, setEinlesenOffen } from './katalogeinlesen';
 import { aufbauPreis, teileLesen } from '../module/gebaeudemodell/baukasten';
 import { positionenZu } from './positionen';
 import { faktorVon } from './umrechnung';
@@ -623,6 +623,8 @@ export function KarteImFensterZeigen() {
   }}</Show>;
 }
 const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
+  // Allplan-Kundenkataloge aus dem Baukasten (wie bisher „Allplan-Katalog“) – Ordner kukat1–5 für den Bürostandard
+  'kataloge.bauteile': { knoepfe: () => [{ titel: 'Allplan-Katalog', zeichen: 'export', gruppe: 'Datei', rechts: true, tun: () => void allplanKatalog() }] },
   'kataloge.importe': { ohneNeu: true, knoepfe: () => (darf('importkatalog', 'schreiben') ? [{ titel: 'Katalog einlesen …', zeichen: 'datei_hoch', gruppe: 'Neu', haupt: true, tun: () => setEinlesenOffen({}) }] : []) },
   ...BAUANTRAG_MITTE,
   'bauzeitenplan.abhaengigkeiten': { mitte: (m) => <KatalogNetz {...m} />, links: (m) => <KatalogListe {...m} />, linksTitel: 'Leistungskatalog', detailsHinweis: 'Eine Leistung anklicken – hier steht dann ihre Karte.' },
@@ -772,7 +774,7 @@ export function AnsichtZeigen(p: { modul: Beipackzettel; ansicht: Ansicht }) {
   const eigene = EIGENE[`${p.modul.id}.${p.ansicht.id}`];
   if (eigene) return eigene();
   if (p.ansicht.brauchtProjekt) return <ProjektAnsicht modul={p.modul} ansicht={p.ansicht} />;
-  if (p.ansicht.nachschlag) return <Nachschlagen schluessel={`${p.modul.id}.${p.ansicht.id}`} nachschlag={p.modul.nachschlagen!.find((n) => n.name === p.ansicht.nachschlag)!} zusatz={kartenZusatz(p.ansicht.nachschlag)} />;
+  if (p.ansicht.nachschlag) return <Nachschlagen schluessel={`${p.modul.id}.${p.ansicht.id}`} nachschlag={p.modul.nachschlagen!.find((n) => n.name === p.ansicht.nachschlag)!} zusatz={kartenZusatz(p.ansicht.nachschlag)} knoepfe={ANSICHT_ANPASSUNG[`${p.modul.id}.${p.ansicht.id}`]?.knoepfe?.({})} />;
   return <ObjektAnsicht schluessel={`${p.modul.id}.${p.ansicht.id}`} modell={modell(p.ansicht.objekt!)} baum={p.ansicht.baum} linksFilter={p.ansicht.linksFilter} suchArten={p.ansicht.suchArten} anpassung={anpassung(p.ansicht.objekt!, `${p.modul.id}.${p.ansicht.id}`)} fest={p.ansicht.filter ? () => p.ansicht.filter! : undefined} />;
 }
 

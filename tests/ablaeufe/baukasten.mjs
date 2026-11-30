@@ -60,5 +60,21 @@ await a.locator('.bk-preis').waitFor();
 ok(/Aus dem Baukasten \(Vorlage 331\.02\)/.test(await a.locator('.bk-preis').innerText()), 'Karte: ' + (await a.locator('.bk-preis').innerText()));
 ok(/Kosten ≈ [\d.]+ € netto/.test(await a.locator('.bk-preis').innerText()), 'Kosten aus Preis × Menge der Bauteile');
 await a.screenshot({ path: '/tmp/pruef/baukasten.png' });
+// Allplan: Kundenkataloge aus dem Baukasten herunterladen; ein Plan mit Code am Material bekommt genau diesen Aufbau
+await zu(a, 'Baudaten'); await a.getByRole('tab', { name: 'Bauteil-Baukasten', exact: true }).click();
+{ const [dl] = await Promise.all([a.waitForEvent('download'), a.getByRole('button', { name: 'Allplan-Katalog' }).click()]);
+  const pfad = await dl.path(); const { execFileSync } = await import('node:child_process');
+  const liste = execFileSync('python3', ['-c', 'import sys,zipfile;z=zipfile.ZipFile(sys.argv[1]);n=z.namelist();print(len(n));print(z.read("kukat1/k33102.kat").decode("cp1252").splitlines()[3])', pfad], { encoding: 'utf8' }).trim().split('\n');
+  ok(dl.suggestedFilename() === 'allplan-bauteilkatalog.zip' && Number(liste[0]) > 100, `Allplan-Katalog: ${liste[0]} Dateien`);
+  ok(/^331\.02\.\d{3}\s+331\.02\.\d{3} /.test(liste[1]), 'Eintrag beginnt mit dem Code: ' + liste[1]); }
+await zu(a, 'Gebäudemodell');
+{ const [w] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('button', { name: /IFC einlesen/ }).click()]); await w.setFiles(`${I}/haus-allplan.ifc`); }
+await a.getByRole('dialog').getByText(/Das würde sich ändern/).waitFor();
+await a.getByRole('dialog').getByRole('button', { name: 'Übernehmen' }).click();
+await a.getByText('„haus-allplan.ifc“ ist ins Gebäudemodell übernommen.').waitFor();
+await a.getByRole('tab', { name: 'Aufbauten', exact: true }).click();
+await a.locator(Z, { hasText: '331.02.004' }).first().click();
+await a.locator('.bk-preis').waitFor();
+ok(/Vorlage 331\.02/.test(await a.locator('.bk-preis').innerText()), 'IFC mit Code 331.02.004 am Material: Aufbau aus dem Baukasten mit Preis – ' + (await a.locator('.bk-preis').innerText()));
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

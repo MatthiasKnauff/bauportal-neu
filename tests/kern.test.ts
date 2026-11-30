@@ -2070,6 +2070,27 @@ test('Umrechnung von Katalogpreisen: Baupreisindex zum Preisstand → heute, Reg
   assert.equal(u.umrechnen('', a), null);
 });
 
+test('Allplan-Katalog aus dem Baukasten: Standardelemente wie bisher, Textformat, Code am Material', async () => {
+  const a = await import('../src/module/kataloge/allplan');
+  const v = { code: '331.02', kg: '331', name: 'Außenwand Mauerwerk', einheit: 'm²', lang: 'Wand', bezug: 'Wandfläche', aufbau: JSON.stringify({ fest: [], schichten: [
+    { name: 'Tragschicht', optionen: [{ k: 'KS 17,5', t: 'KS', teile: [['p1', 1]], std: true }, { k: 'Hlz 36,5', t: 'Hlz', teile: [['p2', 1]], std: true }, { k: 'Beton', t: 'B', teile: [['p3', 1]] }] },
+    { name: 'Innen', optionen: [{ k: 'Gipsputz', t: 'G', teile: [['p4', 1]] }, { k: '', t: 'ohne', teile: [] }] }] }) };
+  const P = { p1: { ep_mittel: 60, kurz: 'KS-Mauerwerk', einheit: 'm²' }, p2: { ep_mittel: 0, kurz: 'Hlz', einheit: 'm²' }, p4: { ep_mittel: 20, kurz: 'Gipsputz – Q2', einheit: 'm²' } };
+  assert.deepEqual(a.kombis((await import('../src/module/gebaeudemodell/baukasten')).vorlageLesen(v.aufbau)), [[0, 0], [0, 1], [1, 0], [1, 1]], 'nur übliche Tragschichten, Innen alle');
+  const el = a.standardelemente([v], P);
+  assert.deepEqual(el.map((e) => [e.code, e.bez]), [['331.02.001', 'Außenwand Mauerwerk, KS 17,5, Gipsputz'], ['331.02.002', 'Außenwand Mauerwerk, KS 17,5'], ['331.02.003', 'Außenwand Mauerwerk, Hlz 36,5, Gipsputz']],
+    'Hlz ohne Preis und ohne Putz fällt weg – die Nummern bleiben');
+  assert.deepEqual(a.codeAusText('331.02.003 Hlz 36,5'), { vorlage: '331.02', nr: 3 }); assert.equal(a.codeAusText('Mauerwerk 331.02'), null);
+  assert.deepEqual([...a.cp1252('Maß – 2²')], [77, 97, 223, 32, 45, 32, 50, 50]);
+  const z = a.allplanZip(el, P, { 331: 'Tragende Außenwände' });
+  const datei = (n: string) => new TextDecoder('windows-1252').decode(z.dateien.find((d) => d[0] === n)![1]);
+  assert.equal(z.anzahl, 3);
+  assert.deepEqual(datei('kukat1/KUKAT1.KAT').split('\r\n').slice(0, 4).map((x) => x.trimEnd()), ['*', 'REFNAM            KURZT', '', 'k331              331 Tragende Außenwände']);
+  assert.equal(datei('kukat1/k33102.kat').split('\r\n')[3]!.trimEnd(), '331.02.001        331.02.001 KS 17,5, Gipsputz');
+  assert.match(datei('kukat1/k33102.ktx'), /\r\n {18}1 m2 Gipsputz - Q2\r\n/);
+  assert.ok(z.dateien.some((d) => d[0] === 'LIESMICH.txt'));
+});
+
 test('Bietertextergänzung: im Langtext, im Ausdruck und in GAEB (TextComplement) hin und zurück', async () => {
   const t = await import('../src/kern/textergaenzung');
   const g = await import('../src/module/ava/gaeb');

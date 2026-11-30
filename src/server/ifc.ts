@@ -8,7 +8,10 @@ import { KENNUNG } from '../kern/modell';
 import { alsBenutzer, type Db } from './db';
 import { Ablehnung } from './protokoll';
 import { ASSISTENT, abgleicher, merken, versionPruefen, type Vorschau, type Zahl } from './uebernahme';
-import { KEIN_KG_KATALOG, aufbautenAusPlan, kostengruppen, type Schicht } from './gebaeudemodell';
+import { KEIN_KG_KATALOG, aufbautenAusPlan, kostengruppen, type AusBaukasten, type Schicht } from './gebaeudemodell';
+import type { Werte } from '../kern/modell';
+import { codeAusText, kombis } from '../module/kataloge/allplan';
+import { ausVorlage, vorlageLesen } from '../module/gebaeudemodell/baukasten';
 import { BAUTEILARTEN, kostengruppeNummer } from '../module/gebaeudemodell/beipackzettel';
 import type { Benutzer } from './anmeldung';
 import { netzDa, netzRechnen, netzSpeichern } from './netz';
@@ -36,8 +39,26 @@ async function lies(datei: Buffer): Promise<Gelesen> {
   return d;
 }
 
+/** Aufbauten aus dem Bauteil-Baukasten, deren Code (Allplan-Katalog) im Plan an einem Material steht – Vorlagen nur holen, wenn ein Code vorkommt.
+ *  Der Katalog liegt am Server für alle (kern_nachschlag) – gelesen mit der Verbindung des Servers, nicht als Benutzer:in. */
+async function baukastenLeser(db: Db, bauteile: Gelesen['bauteile']): Promise<(text: string) => AusBaukasten | null> {
+  const codes = [...new Set(bauteile.flatMap((b) => (b.schichten ?? []).map((s) => codeAusText(s.material)?.vorlage).filter((x): x is string => !!x)))];
+  if (!codes.length) return () => null;
+  const V = new Map((await db.query("select werte from kern_nachschlag where name = 'bauteilvorlage' and werte->>'code' = any($1::text[])", [codes])).rows.map((r: { werte: Werte }) => [String(r.werte.code), r.werte]));
+  return (text) => {
+    const k = codeAusText(text), v = k && V.get(k.vorlage);
+    if (!k || !v) return null;
+    const d = vorlageLesen(v.aufbau), wahl = kombis(d)[k.nr - 1];
+    if (!wahl) return null;
+    const { aufbau, schichten } = ausVorlage(v, d, wahl);
+    const ks = d.schichten.map((s, i) => s.optionen[wahl[i]!]?.k).filter(Boolean);
+    return { code: `${k.vorlage}.${String(k.nr).padStart(3, '0')}`, aufbau: { ...aufbau, name: [`${k.vorlage}.${String(k.nr).padStart(3, '0')} ${String(v.name ?? '')}`, ...ks].join(', ') }, schichten };
+  };
+}
+
 /** Vergleicht das Gelesene mit dem Modell einer Version und baut daraus die Befehle. */
 export async function planen(db: Db, register: Modulregister, wer: Benutzer, projekt: string, version: string, d: Gelesen): Promise<{ je: Record<string, Zahl>; hinweise: string[]; ohneGeschoss: number; befehle: number; liste: Befehl[] }> {
+  const baukasten = await baukastenLeser(db, d.bauteile);
   return alsBenutzer(db, wer, async (c) => {
     await versionPruefen(c, projekt, version);
     // Der Plan ersetzt auch, was der Assistent geschätzt hat: Alles mit einer Kennung zählt zur Quelle „Plan“.
@@ -57,7 +78,7 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
     await abgleichen('raum', mitGeschoss.map((r) => ({ kennung: r.kennung, werte: { nummer: r.nummer, name: r.name, nutzung: r.nutzung, flaeche: r.flaeche, hoehe: r.hoehe, geschoss: ort.geschoss!.get(r.geschoss!)! } })), alles);
     // Aufbauten: gleiche Schichtfolge = ein Aufbau, den sich die Bauteile teilen
     const artTitel = (art: string) => BAUTEILARTEN.find((x) => x.wert === art)?.titel ?? art;
-    const ab = aufbautenAusPlan(d.bauteile, artTitel);
+    const ab = aufbautenAusPlan(d.bauteile, artTitel, baukasten);
     await abgleichen('aufbau', ab.eintraege, alles);
     await abgleichen('aufbau_schicht', ab.schichten(() => ort.aufbau!), alles);
     const kg = await kostengruppen(c);

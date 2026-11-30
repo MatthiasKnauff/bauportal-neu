@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-30-preis-heute', zeit: '2026-11-30T19:50', stand: 'NEU', app: 'kataloge', ansicht: 'positionen', titel: 'Baudaten: Preise auf heute und die Region, Excel',
+  { id: '2026-11-30-allplan', zeit: '2026-11-30T20:30', stand: 'NEU', app: 'kataloge', ansicht: 'bauteile', titel: 'Allplan-Katalog aus dem Baukasten (wie bisher)',
+    text: 'Baudaten → Bauteil-Baukasten → „Allplan-Katalog“ lädt die Kundenkataloge kukat1–5 (Wände, Decken, Dächer, Öffnungen, Weitere) mit den gängigen Aufbauten – Codes wie bisher, vorhandene Allplan-Modelle passen weiter. Steht der Code (z. B. 331.02.004) am Material im IFC, bekommt das Bauteil beim IFC-Einlesen genau diesen Aufbau mit Preis.' },
+  { id: '2026-11-30-preis-heute', zeit: '2026-11-30T19:50', stand: 'da16e07', app: 'kataloge', ansicht: 'positionen', titel: 'Baudaten: Preise auf heute und die Region, Excel',
     text: 'Katalogpreise rechnen sich wie bisher mit dem Baupreisindex vom Preisstand des Katalogs auf heute und mit dem Regionalfaktor des Büros (Verwaltung → Büro → Baudaten) um – in der Karte einer Position („Preis heute“), in der Kopierquelle und im Baukasten. Der Baupreisindex hat jetzt auch die Jahre 2011–2024 (Verwaltung → Updates einspielen). Neu: „Excel“ in Positionen, Bauteil-Baukasten und eingelesenen Katalogen – alles, was Suche und Ast gerade zeigen.' },
   { id: '2026-11-30-kataloge-einlesen', zeit: '2026-11-30T19:10', stand: '166ecb2', app: 'kataloge', ansicht: 'importe', titel: 'Baudaten: Kataloge einlesen (GAEB, sirAdos, LV)',
     text: 'Wie bisher „Import“: Baudaten → Kataloge einlesen → „Katalog einlesen …“ liest eine GAEB-Datei (X81–X86), eine sirAdos-Katalogdatei (*.ava) oder ein LV der Ausschreibung als Katalog des Büros ein – mit Name, Preisstand und Lizenz; gleicher Name ersetzt. Blättern unter „Eingelesene Kataloge“, ins LV über die Kopierquelle. Lizenzierte Daten bleiben in der Datenbank des Büros.' },

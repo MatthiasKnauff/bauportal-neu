@@ -51,18 +51,32 @@ export function aufbauName(schichten: Schicht[], artTitel: string): string {
  * Aus den Schichten der Bauteile eines Plans die Aufbauten: Bauteile derselben Art mit derselben Schichtfolge teilen
  * sich einen Aufbau. Die Kennung hängt nur an Art und Schichten – so findet ein neuer Planstand denselben Aufbau wieder.
  */
-export function aufbautenAusPlan(bauteile: { kennung: string; art: string; schichten?: Schicht[] }[], artTitel: (art: string) => string) {
+/** Ein Aufbau aus dem Bauteil-Baukasten, den ein Material im Plan mit seinem Code nennt (Allplan-Katalog, z. B. „331.02.004 …“). */
+export interface AusBaukasten { code: string; aufbau: Werte; schichten: Werte[] }
+
+export function aufbautenAusPlan(bauteile: { kennung: string; art: string; schichten?: Schicht[] }[], artTitel: (art: string) => string, baukasten: (text: string) => AusBaukasten | null = () => null) {
   const aufbauten = new Map<string, { kennung: string; art: string; schichten: Schicht[] }>();
+  const vomBaukasten = new Map<string, { art: string; b: AusBaukasten }>();
   const von = new Map<string, string>();   // Bauteil -> Aufbau
   for (const b of bauteile) {
+    // Code aus dem Allplan-Katalog am Material: genau dieser Aufbau aus dem Baukasten (wie bisher)
+    const bk = (b.schichten ?? []).map((x) => baukasten(x.material)).find(Boolean);
+    if (bk) {
+      const kennung = `ifc-baukasten:${bk.code}`;
+      if (!vomBaukasten.has(kennung)) vomBaukasten.set(kennung, { art: b.art, b: bk });
+      von.set(b.kennung, kennung);
+      continue;
+    }
     const s = (b.schichten ?? []).filter((x) => x.material || x.dicke);
     if (!s.some((x) => x.dicke)) continue;   // ohne Dicken ist es kein Schichtaufbau, nur ein Material
     const kennung = 'ifc-aufbau:' + createHash('sha1').update(JSON.stringify([b.art, s.map((x) => [x.material.toLowerCase(), x.dicke])])).digest('hex').slice(0, 16);
     if (!aufbauten.has(kennung)) aufbauten.set(kennung, { kennung, art: b.art, schichten: s });
     von.set(b.kennung, kennung);
   }
-  const eintraege: Eintrag[] = [...aufbauten.values()].map((a) => ({ kennung: a.kennung, werte: { name: aufbauName(a.schichten, artTitel(a.art)), art: a.art } }));
-  const schichten = (ort: () => Map<string, string>): Eintrag[] => [...aufbauten.values()].flatMap((a) => a.schichten.map((s, i): Eintrag => ({
-    kennung: `${a.kennung}:${i + 1}`, werte: () => ({ aufbau: ort().get(a.kennung)!, material: s.material, dicke: s.dicke, reihe: i + 1 } as Werte) })));
+  const eintraege: Eintrag[] = [...[...aufbauten.values()].map((a) => ({ kennung: a.kennung, werte: { name: aufbauName(a.schichten, artTitel(a.art)), art: a.art } })),
+    ...[...vomBaukasten].map(([kennung, x]) => ({ kennung, werte: { ...x.b.aufbau, art: x.art } }))];
+  const schichten = (ort: () => Map<string, string>): Eintrag[] => [...[...aufbauten.values()].flatMap((a) => a.schichten.map((s, i): Eintrag => ({
+    kennung: `${a.kennung}:${i + 1}`, werte: () => ({ aufbau: ort().get(a.kennung)!, material: s.material, dicke: s.dicke, reihe: i + 1 } as Werte) }))),
+    ...[...vomBaukasten].flatMap(([kennung, x]) => x.b.schichten.map((w, i): Eintrag => ({ kennung: `${kennung}:${i + 1}`, werte: () => ({ ...w, aufbau: ort().get(kennung)! } as Werte) })))];
   return { eintraege, schichten, von };
 }

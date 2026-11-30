@@ -13,6 +13,8 @@ import { Dienstfehler, dienst } from './ablage';
 import { SYSTEM, alsBenutzer, type Db } from './db';
 import { ALLES_GESEHEN, Ablehnung, vorgangAusfuehren } from './protokoll';
 import { nachschlagEinspielen } from './updates';
+import { allplanZip, standardelemente } from '../module/kataloge/allplan';
+import { alleCodes, vorlageLesen } from '../module/gebaeudemodell/baukasten';
 
 const GRENZE = 200 * 1024 * 1024;
 
@@ -75,5 +77,19 @@ export function baudatenImportRouten(app: FastifyInstance, e: { db: Db; register
     await vorgangAusfuehren(e.db, e.register, SYSTEM, [{ id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'importkatalog', art: 'loeschen', objektId: id } as Befehl]);
     e.nachBefehlen();
     return { ok: true };
+  });
+}
+
+/** Allplan-Kundenkataloge aus dem Bauteil-Baukasten (module/kataloge/allplan.ts) – zum Herunterladen. */
+export function allplanRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
+  app.get('/api/baudaten/allplan.zip', { preHandler: e.nurAngemeldet }, async (_req, reply) => {
+    const vorlagen = (await e.db.query("select werte from kern_nachschlag where name = 'bauteilvorlage' order by reihe")).rows.map((r: { werte: Werte }) => r.werte);
+    if (!vorlagen.length) throw new Ablehnung('Der Bauteil-Baukasten fehlt noch – Verwaltung → Updates → „Bauteil-Baukasten“ einspielen');
+    const codes = [...new Set(vorlagen.flatMap((v) => alleCodes(vorlageLesen(v.aufbau))))];
+    const pos = Object.fromEntries((await e.db.query("select werte from kern_nachschlag where name = 'position' and werte->>'code' = any($1::text[])", [codes])).rows.map((r: { werte: Werte }) => [String(r.werte.code), r.werte]));
+    if (!Object.keys(pos).length) throw new Ablehnung('Die Positionsdatenbank fehlt noch – Verwaltung → Updates → „Positionsdatenbank“ einspielen');
+    const kgNamen = Object.fromEntries(vorlagen.map((v) => [String(v.kg), String(v.gruppe ?? '').replace(/^\d+\s*/, '')]));
+    const { zip } = allplanZip(standardelemente(vorlagen, pos), pos, kgNamen);
+    return reply.header('content-type', 'application/zip').header('content-disposition', 'attachment; filename="allplan-bauteilkatalog.zip"').header('cache-control', 'private, no-store').send(Buffer.from(zip));
   });
 }
