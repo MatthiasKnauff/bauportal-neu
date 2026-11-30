@@ -3,13 +3,15 @@
 import { tabelleLesen } from '../../kern/tabellendatei';
 import { hinweis } from '../unterbau/meldungen';
 
-/** Datei wählen lassen (Endungen wie „.ifc“ oder „.xlsx,.csv“) und damit weitermachen. */
-export function dateiWaehlen(endungen: string, tun: (datei: File) => void | Promise<void>): void {
+/** Datei wählen lassen (Endungen wie „.ifc“ oder „.xlsx,.csv“) und damit weitermachen.
+ *  Stellschraube mehrere: mehrere Dateien auf einmal – tun läuft dann je Datei nacheinander. */
+export function dateiWaehlen(endungen: string, tun: (datei: File) => void | Promise<void>, o: { mehrere?: boolean } = {}): void {
   const wahl = document.createElement('input');
-  wahl.type = 'file'; wahl.accept = endungen;
+  wahl.type = 'file'; wahl.accept = endungen; wahl.multiple = !!o.mehrere;
   wahl.onchange = async () => {
-    const d = wahl.files?.[0]; if (!d) return;
-    try { await tun(d); } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
+    for (const d of [...(wahl.files ?? [])]) {
+      try { await tun(d); } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
+    }
   };
   wahl.click();
 }

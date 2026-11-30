@@ -15,6 +15,9 @@ import { ausfuehrenMehrere, sicht } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung, ruf, zustand } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { springeZu } from './sprung';
+import { OrdnerFenster } from './dateien';
+import { dateiWaehlen } from './baukasten/dateiwahl';
+import { base64 } from './baukasten/bilder';
 
 // ---------- Postfach einrichten (Büro in der Verwaltung, eigenes unter Mein Konto) ----------
 interface PostfachLage { buero: { kennwort: boolean; m365: boolean }; mein: { id: string; kennwort: boolean; m365: boolean } | null; appGeheimnis: boolean; nurTest: boolean }
@@ -118,6 +121,8 @@ export interface MailAuftrag {
   vorab?: string[];
   /** Anhänge – entstehen erst beim Versand aus dem dann aktuellen Stand (titel nur zur Anzeige) */
   anhaenge?: { titel: string; anhang: Anhang }[];
+  /** Dateien dazunehmen (wie bisher „Datei versenden“): aus dem Projektordner oder vom Gerät – sie werden Dokumente des Projekts und gehen im Original mit */
+  dateien?: boolean;
   /** derselbe Schritt hält zusätzlich etwas fest, z. B. „angeschrieben am“ – Rückgängig nimmt beides zurück */
   dazu?: (kontaktIds: string[]) => Vorlage[];
   /** Quelle je Kontakt (Herkunft der Nachricht); ab Werk der Kontakt selbst */
@@ -158,9 +163,26 @@ function MailDialog(p: { a: MailAuftrag; onZu: () => void }) {
   const [gewaehlt, setGewaehlt] = createSignal(new Set(a.vorab ?? a.ids));
   const mit = () => mitAdresse().filter((k) => gewaehlt().has(k.id));
   const umschalten = (id: string) => setGewaehlt((g) => { const n = new Set(g); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  // Stellschraube dateien: gewählte Dateien sind Dokumente des Projekts (Projektordner: Verweis; vom Gerät: abgelegt)
+  const [dateien, setDateien] = createSignal<{ titel: string; anhang: Anhang }[]>([]), [ordner, setOrdner] = createSignal(false), [legt, setLegt] = createSignal('');
+  const dazuNehmen = (id: string, titel: string) => setDateien((l) => [...l, { titel, anhang: { art: 'dokument', id } }]);
+  const ausOrdner = async (pfad: string, bytes: number) => {
+    setOrdner(false);
+    const r = await ruf<{ id: string; name: string }>('/api/dokument/verweis', { id: neueKennung(), projekt: a.projekt!, pfad, groesse: bytes, art: 'Versandte Datei' }).catch((e: Error) => { hinweis(e.message, { art: 'fehler' }); return null; });
+    if (r) dazuNehmen(r.id, r.name);
+  };
+  const vomGeraet = async (d: File) => {
+    setLegt(d.name);
+    try {
+      const inhalt = await base64(d), g = await ruf<{ vorschau: string }>('/api/dokument/lesen', { name: d.name, inhalt });
+      const r = await ruf<{ id: string; name: string }>('/api/dokument/ablegen', { id: neueKennung(), projekt: a.projekt!, art: 'Versandte Datei', name: d.name, unterordner: 'Post', inhalt, vorschau: g.vorschau, eingang: new Date().toISOString().slice(0, 10) });
+      dazuNehmen(r.id, r.name);
+    } finally { setLegt(''); }
+  };
   const ok = () => {
     if (!betreff().trim()) { hinweis('Bitte einen Betreff eintragen.', { art: 'fehler' }); return; }
-    const anhaengeFuer = (k: Zeile) => (a.anhaengeJe?.(k.id) ?? a.anhaenge ?? []).map((x) => anhangText(x.anhang)).join('\n') || null;
+    if (a.dateien && !dateien().length) { hinweis('Bitte mindestens eine Datei wählen.', { art: 'fehler' }); return; }
+    const anhaengeFuer = (k: Zeile) => [...(a.anhaengeJe?.(k.id) ?? a.anhaenge ?? []), ...dateien()].map((x) => anhangText(x.anhang)).join('\n') || null;
     const fuellen = (t: string, k: Zeile) => Object.entries(a.platzhalter?.(k.id) ?? {}).reduce((x, [n, w]) => x.replaceAll(`{${n}}`, w), t.replaceAll('{anrede}', anrede(k)));
     const erste = mit()[0], pf = vonMir() ? meinPostfach()!.id : null;
     ausfuehrenMehrere([...mit().map((k) => ({ objekt: 'nachricht', art: 'anlegen' as const, objektId: neueKennung(), werte: { an: adresse(k), kontakt: k.id, betreff: betreff().trim(), postfach: pf,
@@ -175,7 +197,7 @@ function MailDialog(p: { a: MailAuftrag; onZu: () => void }) {
   };
   return (
     <Dialog titel={a.titel} breit onAbbrechen={p.onZu}
-      knoepfe={<><button type="button" class="knopf" onClick={p.onZu}>Abbrechen</button><button type="button" class="knopf haupt" disabled={!mit().length || !darf('nachricht', 'schreiben')} onClick={ok}>In den Postausgang ({mit().length})</button></>}>
+      knoepfe={<><button type="button" class="knopf" onClick={p.onZu}>Abbrechen</button><button type="button" class="knopf haupt" disabled={!mit().length || !darf('nachricht', 'schreiben') || !!legt()} onClick={ok}>In den Postausgang ({mit().length})</button></>}>
       <div class="formular">
         <p class="still-text">Je Kontakt eine eigene Mail – niemand sieht die anderen. <b>{'{anrede}'}</b> wird ersetzt, z. B. „{mit()[0] ? anrede(mit()[0]!) : 'Sehr geehrte Damen und Herren,'}“.</p>
         <Show when={mitAdresse().length > 1 || a.vorab}>
@@ -197,6 +219,18 @@ function MailDialog(p: { a: MailAuftrag; onZu: () => void }) {
           <label title={meineMail() ? `Eine Kopie geht an ${meineMail()}${anBuero() ? ' (Büro – eigene Adresse unter Verwaltung → Benutzer)' : ''}` : 'Dafür fehlt eine E-Mail-Adresse (Verwaltung → Benutzer oder Büro)'}><input type="checkbox" disabled={!meineMail().includes('@')} checked={kopie()} onChange={(e) => setKopie(e.currentTarget.checked)} /> Kopie an mich</label>
           <Show when={a.vorlage}><button type="button" class="knopf klein still" onClick={() => { setBetreff(a.vorlage!.betreff); setText(a.vorlage!.text); }}>↺ Text der Vorlage</button></Show>
         </div>
+        <Show when={a.dateien && a.projekt}>
+          <fieldset class="mail-dateien"><legend>Dateien ({dateien().length})</legend>
+            <For each={dateien()}>{(x, i) => <div class="mail-datei"><span>{x.titel}</span><button type="button" class="knopf klein still" aria-label={`${x.titel} herausnehmen`} onClick={() => setDateien((l) => l.filter((_, j) => j !== i()))}>✕</button></div>}</For>
+            <Show when={legt()}><p class="still-text klein-text">„{legt()}“ wird abgelegt …</p></Show>
+            <div class="knopf-reihe">
+              <button type="button" class="knopf klein" onClick={() => setOrdner(true)}>Aus dem Projektordner …</button>
+              <button type="button" class="knopf klein" disabled={!!legt()} onClick={() => dateiWaehlen('application/pdf,.pdf,image/*', vomGeraet, { mehrere: true })}>Vom Gerät …</button>
+            </div>
+            <p class="still-text klein-text">Die Dateien gehen im Original mit und stehen danach beim Projekt (vom Gerät im Projektordner unter „Post“).</p>
+          </fieldset>
+          <Show when={ordner()}><OrdnerFenster start="" datei={{ projekt: a.projekt!, onDatei: (x, n) => void ausOrdner(x, n) }} onWahl={() => setOrdner(false)} onZu={() => setOrdner(false)} /></Show>
+        </Show>
         <Show when={a.anhaenge?.length}><p class="still-text klein-text">Anhänge (entstehen beim Versand aus dem dann aktuellen Stand): <b>{a.anhaenge!.map((x) => x.titel).join(' · ')}</b></p></Show>
         <Show when={a.anhaengeJe && mit().length}><p class="still-text klein-text">Anhänge je Firma (entstehen beim Versand): <For each={mit().slice(0, 6)}>{(k, i) => <>{i() ? ' · ' : ''}<b>{String(k.werte.name ?? '')}</b>: {a.anhaengeJe!(k.id).length} Dateien</>}</For>{mit().length > 6 ? ' …' : ''}</p></Show>
         <Show when={ohne().length}><p class="still-text klein-text">Ohne E-Mail-Adresse, bekommen nichts ({ohne().length}): <For each={ohne().slice(0, 10)}>{(k, i) => <>{i() ? ', ' : ''}{String(k.werte.name ?? '')}</>}</For>{ohne().length > 10 ? ' …' : ''}</p></Show>

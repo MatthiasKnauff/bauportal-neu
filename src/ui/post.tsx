@@ -73,7 +73,8 @@ export function AusDemBautagebuch(p: { z: Zeile }) {
 const NEU: { gruppe: string; wahl: { k: string; zeichen: string; titel: string; text: string }[] }[] = [
   { gruppe: 'Nachrichten & Vorgänge', wahl: [
     { k: 'nachricht', zeichen: '✉', titel: 'Nachricht', text: 'An Firmen und Beteiligte – mit Signatur, landet im Verlauf' },
-    { k: 'gespraech', zeichen: '📝', titel: 'Vorgang festhalten', text: 'Telefonat, Besprechung, Notiz – auf Wunsch als PDF an die Firma' }] },
+    { k: 'gespraech', zeichen: '📝', titel: 'Vorgang festhalten', text: 'Telefonat, Besprechung, Notiz – auf Wunsch als PDF an die Firma' },
+    { k: 'datei', zeichen: '📎', titel: 'Datei versenden', text: 'Dateien aus der Ablage oder vom Gerät' }] },
   { gruppe: 'Schreiben an Firmen (VOB/B)', wahl: [
     { k: 'ruege4', zeichen: '⚠', titel: 'Mängelrüge vor Abnahme', text: '§ 4 Abs. 7 – Mängel während der Ausführung beseitigen, ggf. mit Kündigungsandrohung' },
     { k: 'ruege13', zeichen: '🏁', titel: 'Mängelrüge nach Abnahme', text: '§ 13 Abs. 5 – Mängelansprüche in der Gewährleistung' },
@@ -88,9 +89,9 @@ export function NeuWahl() {
   const neu = (k: string) => {
     const projekt = neuWahlOffen()!; setNeuWahlOffen(null);
     if (k === 'abnahme') { springeZu('abnahme', abnahmeNeu(projekt), { projekt, modul: 'post', ansicht: 'abnahmen' }); return; }
-    if (k === 'nachricht') {
+    if (k === 'nachricht' || k === 'datei') {
       const ids = [...new Set(lebende('projekt_kontakt').filter((z) => z.werte.projekt === projekt).map((z) => String(z.werte.kontakt ?? '')).filter(Boolean))];
-      mailSchreiben({ titel: 'Nachricht', projekt, ids, vorab: [], betreff: '', anhaenge: [] });
+      mailSchreiben({ titel: k === 'datei' ? 'Datei versenden' : 'Nachricht', projekt, ids, vorab: [], betreff: '', anhaenge: [], dateien: k === 'datei' });
       return;
     }
     const id = neueKennung(), w: Werte = { ...vorgangVorgabe(), projekt, art: k, ...(RUEGEN.includes(k) ? { frist: inTagen(14), betreff: VORGANGSARTEN.find((a) => a.wert === k)!.titel.replace(/ \(.*\)$/, '') } : {}), ...(k === 'ruege4' ? { kuendigung: true } : {}) };

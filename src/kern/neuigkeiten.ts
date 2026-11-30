@@ -15,9 +15,11 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-11-30-rohbau-geschosse', zeit: '2026-11-30T01:10', app: 'bauzeitenplan', titel: 'Planungsassistent: Rohbau wieder Geschoss für Geschoss',
+  { id: '2026-11-30-datei-versenden', zeit: '2026-11-30T01:40', stand: 'NEU', app: 'post', titel: 'Post & Vorgänge: Datei versenden',
+    text: 'Wie bisher unter „Neu …“ → Datei versenden: Beteiligte wählen, Dateien aus dem Projektordner oder vom Gerät (PDF, Fotos) dazunehmen – sie gehen im Original mit, stehen danach beim Projekt, und die Mail liegt im Postausgang (rückgängig mit Strg+Z, solange sie nicht verschickt ist).' },
+  { id: '2026-11-30-rohbau-geschosse', zeit: '2026-11-30T01:10', stand: '1b3f4f3', app: 'bauzeitenplan', titel: 'Planungsassistent: Rohbau wieder Geschoss für Geschoss',
     text: 'Wie bisher plant der Assistent den Rohbau je Geschoss: Mauerwerk EG → Decke über EG → Treppe EG – 1.OG → Mauerwerk 1.OG … oben Drempel und Giebel (ausgebautes Dach) bzw. Dachdecke (Flachdach); mit Keller zuerst die Treppe KG – EG. Holz-, BSP- und Stahlbetonbau heißen passend, bei „gemischt“ EG massiv, darüber Holz. Die Dauer der Grundleistung verteilt sich nach Anteil. Unter „Leistungen“ lässt sich das mit „Rohbau und Treppen geschossweise aufteilen“ abschalten.' },
-  { id: '2026-11-30-abnahme', zeit: '2026-11-30T00:30', app: 'post', ansicht: 'abnahmen', titel: 'Post & Vorgänge: Abnahme vor Ort',
+  { id: '2026-11-30-abnahme', zeit: '2026-11-30T00:30', stand: '1b3f4f3', app: 'post', ansicht: 'abnahmen', titel: 'Post & Vorgänge: Abnahme vor Ort',
     text: 'Wie bisher unter „Neu …“ → Abnahme: Schritt für Schritt Angaben (Auftrag aus der Ausschreibung übernehmen), Mängel mit Fotos (offene Mängel der Firma aus dem Bautagebuch auf Knopfdruck), Erklärung mit Frist und Gewährleistung, drei Unterschriften am Gerät oder „nicht anwesend“. Sobald Auftraggeber:in oder Auftragnehmer:in unterschrieben hat, ist der Inhalt fest – Ergänzungen als Nachtrag. „Abschließen & ablegen“ legt das PDF in den Projektordner und trägt das Abnahmedatum in die Ausschreibung ein.' },
   { id: '2026-11-29-zoom-maus', zeit: '2026-11-29T23:00', stand: '9be2800', app: 'bauzeitenplan', titel: 'Schriftgröße neu: ein Maßstab für alles – Ziehen genau an der Maus',
     text: 'Die Schriftgröße (Darstellung) vergrößert oder verkleinert jetzt alle Maße der Oberfläche direkt, statt die Seite zu zoomen. Dadurch sitzen die Linie beim Verknüpfen im Bauzeitenplan, Striche beim Skizzieren, gezogene Balken und Spaltenbreiten bei jeder Schriftgröße genau an der Maus (vorher bei 90 % um ein Zehntel daneben). Breiten, die du selbst ziehst (Spalten, Bereiche links/rechts), bleiben, wie du sie eingestellt hast.' },
