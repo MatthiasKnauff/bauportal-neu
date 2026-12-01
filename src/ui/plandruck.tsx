@@ -10,19 +10,21 @@ import { ladeDatei, ruf, zustand } from './unterbau/api';
 import { Dialog } from './baukasten/dialog';
 import { hinweis } from './unterbau/meldungen';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
+import { heuteIso } from '../kern/datum';
+import { merken, holen } from './unterbau/speicher';
 
 const MERKER = 'bzp.druck';
-const gemerkt = (): Druckoptionen => { try { return { ...STANDARD, ...(JSON.parse(localStorage.getItem(MERKER) ?? '{}') as Partial<Druckoptionen>) }; } catch { return { ...STANDARD }; } };
+const gemerkt = (): Druckoptionen => ({ ...STANDARD, ...holen<Partial<Druckoptionen>>(MERKER, {}) });
 
 export function PlanDrucken(p: { plan: Plan; projekt: string; version: string; onZu: () => void }) {
   const [o, setO] = createSignal<Druckoptionen>(gemerkt());
-  const setze = <K extends keyof Druckoptionen>(k: K, w: Druckoptionen[K]) => { const n = { ...o(), [k]: w }; setO(n); try { localStorage.setItem(MERKER, JSON.stringify(n)); } catch { /* egal */ } };
+  const setze = <K extends keyof Druckoptionen>(k: K, w: Druckoptionen[K]) => { const n = { ...o(), [k]: w }; setO(n); merken(MERKER, n); };
   const [laeuft, setLaeuft] = createSignal(false);
   const test = () => zustand()!.umgebung === 'test';
   const projekt = () => sicht.projekt?.[p.projekt]?.werte ?? {};
   const daten = () => ({
     titel: `Bauzeitenplan ${[projekt().nummer, projekt().name].filter(Boolean).join(' · ')}`, unter: `Version „${sicht.version?.[p.version]?.werte.name ?? ''}“`,
-    buero: String(sicht.buero?.[BUERO_ID]?.werte.name ?? ''), zeilen: p.plan.zeilen, links: p.plan.links, kal: p.plan.kal, ende: p.plan.erg.endeDatum, heute: new Date().toLocaleDateString('sv'),
+    buero: String(sicht.buero?.[BUERO_ID]?.werte.name ?? ''), zeilen: p.plan.zeilen, links: p.plan.links, kal: p.plan.kal, ende: p.plan.erg.endeDatum, heute: heuteIso(),
   });
   const seite = createMemo(() => planDruck(daten(), o()));
   // Vorschau so breit wie ihr Platz: das Blatt passt immer ganz hinein

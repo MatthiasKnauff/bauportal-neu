@@ -12,11 +12,12 @@ import { werteAus } from './druck';
 import { vcard, vcardName } from '../kern/vcard';
 import { Ablehnung, ALLES_GESEHEN } from './protokoll';
 import { merken, type Vorschau, type Zahl } from './uebernahme';
+import { ohneUmlaute } from '../kern/werttext';
 
 const RECHTSFORMEN = /\b(gmbh|mbh|co|kg|ag|ug|ohg|gbr|e\s?k|e\s?v|inh|haftungsbeschraenkt|und|u)\b/g;
 /** Name zum Vergleichen: klein, Umlaute ausgeschrieben, ohne Rechtsform und Satzzeichen. */
 export function nameSchluessel(n: string): string {
-  return n.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+  return ohneUmlaute(n)
     .replace(/[.,&+()/'"-]/g, ' ').replace(RECHTSFORMEN, ' ').replace(/\s+/g, '');
 }
 const ziffern = (t: unknown) => { const d = String(t ?? '').replace(/^\+49/, '0').replace(/\D/g, ''); return d.length >= 6 ? d : ''; };

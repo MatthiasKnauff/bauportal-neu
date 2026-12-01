@@ -19,9 +19,8 @@ import { inEigenemFenster, Detailkarte } from './baukasten/detailkarte';
 import type { Mitte } from './baukasten/anpassung';
 import { holen, merken } from './unterbau/speicher';
 import { setNeuWahlOffen, vorgangAnlegen } from './post';
+import { datumKurz as kurz, heuteIso as heute } from '../kern/datum';
 
-const heute = () => new Date().toLocaleDateString('sv');
-const kurz = (iso: string) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.` : '');
 
 /** Die Zu-tun-Regeln, wie sie für mich gelten (Büro, dann meine Abweichungen). */
 export const meineRegeln = () => regelnFuer(lebende('zutun_regel'), lebende('zutun_eigen').filter((x) => x.werte.benutzer === ich().id));

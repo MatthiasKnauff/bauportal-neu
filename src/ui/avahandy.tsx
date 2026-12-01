@@ -15,12 +15,12 @@ import { leistungJetzt, rechnungenVon } from './rechnungpruefen';
 import { lebende, sicht, wirksameWerte } from './unterbau/abgleich';
 import { modell } from './unterbau/api';
 import { istHinweis, istText } from '../kern/lvarten';
+import { lvName } from './lvquelle';
 
 const eur0 = (n: number) => `${Math.round(n).toLocaleString('de-DE')} €`;
 const eur = (n: number) => `${n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 const zt = (n: unknown) => (n == null || n === '' ? '' : zahl(n).toLocaleString('de-DE', { maximumFractionDigits: 3 }));
 const pct = (a: number, b: number) => (b ? Math.max(0, Math.min(100, Math.round(a / b * 100))) : 0);
-const lvName = (l: Zeile) => [l.werte.nummer, l.werte.name].filter(Boolean).join(' · ');
 const NT: Record<string, string> = Object.fromEntries(NACHTRAGSSTAENDE.map((x) => [x.wert, x.titel]));
 
 type Bereich = 'lvs' | 'auftraege' | 'aufmass' | 'rechnungen';

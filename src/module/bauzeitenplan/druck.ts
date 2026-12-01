@@ -1,8 +1,10 @@
 // Ausdruck des Balkenplans: eine reine Textfunktion, die im Browser (Vorschau) und auf dem Server (PDF über den
 // Druckdienst) dieselben Seiten baut. Formate von A6 bis A0, US- und ARCH-Formate, eigenes Maß und Rolle für Plotter;
 // an die Seitenbreite angepasst (auf N Seiten breit) oder mit fester Zeitskala; Tabelle auf jeder Seite wiederholt.
-import { isoAus, wochentag, type Kalender } from './kalender';
+import { isoAus, wochentag, type Kalender, kurz } from './kalender';
 import type { Termin } from './rechnung';
+import { htmlText as s } from '../../kern/xml';
+import { MONATE } from '../../kern/datum';
 
 export const FORMATE: Record<string, { titel: string; b: number; h: number }> = {
   A0: { titel: 'A0', b: 841, h: 1189 }, A1: { titel: 'A1', b: 594, h: 841 }, A2: { titel: 'A2', b: 420, h: 594 }, A3: { titel: 'A3', b: 297, h: 420 },
@@ -42,9 +44,6 @@ export interface Druckzeile {
 }
 export interface Plandaten { titel: string; unter: string; buero: string; zeilen: Druckzeile[]; links: { von: string; nach: string; art: string }[]; kal: Kalender; ende: string; heute: string }
 
-const s = (t: string) => t.replace(/[&<>"']/g, (z) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[z]!);
-const kurz = (iso: string) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(2, 4)}` : '');
-const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 
 /** Blattgröße in mm (Breite × Höhe, nach Ausrichtung). Bei der Rolle ist die Höhe die Rollenbreite, die Länge folgt dem Plan. */
 export function blatt(o: Druckoptionen, laengeRolle = 0): { b: number; h: number } {

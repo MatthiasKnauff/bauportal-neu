@@ -1,6 +1,7 @@
 // Werte aufräumen (wie im bisherigen Bauportal): ähnliche Gewerke, Stichwörter und Tags finden und auf einen Wert
 // zusammenführen, Werte umbenennen. Reine Rechnung – im Browser, auf dem Server und in den Tests gleich.
 import type { Werte } from '../../kern/modell';
+import { ohneUmlaute } from '../../kern/werttext';
 
 type E = { id: string; werte: Werte };
 
@@ -19,7 +20,7 @@ export function werteZaehlen(eintraege: E[], feld: string, liste: boolean): { we
 }
 
 /** Zum Vergleichen: klein, Umlaute ausgeschrieben, nur Buchstaben und Ziffern („Elektro-Installation“ = „elektroinstallation“). */
-export const grundform = (t: string) => t.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]/g, '');
+export const grundform = (t: string) => ohneUmlaute(t).replace(/[^a-z0-9]/g, '');
 
 function abstand(a: string, b: string, grenze: number): number {
   if (Math.abs(a.length - b.length) > grenze) return grenze + 1;

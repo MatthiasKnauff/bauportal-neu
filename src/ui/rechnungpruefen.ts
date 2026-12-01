@@ -14,6 +14,7 @@ import { angeboteVon, epVon } from './avadaten';
 export { epVon };
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { hinweis } from './unterbau/meldungen';
+import { heuteIso as heute, heuteIso } from '../kern/datum';
 
 /** Gewählte Rechnung (Aufmaßprüfung, Rechnungen) – sonst die offene. */
 export const [rechnungWahl, setRechnungWahl] = createSignal<string | null>(null);
@@ -34,7 +35,6 @@ export function zuruecknehmbar(r: Zeile): boolean {
   const R = rechnungenVon(String(r.werte.lv ?? '')), k = ketteVon(r);
   return k === null || !R.slice(R.findIndex((x) => x.id === r.id) + 1).some((x) => ketteVon(x) === k && istGeprueft(x));
 }
-const heute = () => new Date().toLocaleDateString('sv');
 /** Prüfung abschließen: laufende Aufmaßzeilen gehören dann zu dieser Rechnung, der geprüfte Leistungsstand steht fest. */
 export function abschliessen(r: Zeile): void {
   const lvId = String(r.werte.lv ?? ''), betrag = leistungJetzt(r);
@@ -79,7 +79,7 @@ export function neueRechnung(e: MouseEvent, lv: Zeile, danach: (id: string) => v
     return { titel: grund ? `${a.titel} – gesperrt` : a.titel, tun: () => {
       if (grund) { hinweis(grund); return; }
       const id = neueKennung(), vor = [...R].reverse().find((x) => x.werte.art === a.wert);
-      ausfuehren({ objekt: 'rechnung', art: 'anlegen', objektId: id, werte: { projekt: lv.werte.projekt ?? null, lv: lv.id, firma: auftrag?.werte.bieter ?? null, art: a.wert, status: 'offen', eingang: new Date().toLocaleDateString('sv'),
+      ausfuehren({ objekt: 'rechnung', art: 'anlegen', objektId: id, werte: { projekt: lv.werte.projekt ?? null, lv: lv.id, firma: auftrag?.werte.bieter ?? null, art: a.wert, status: 'offen', eingang: heuteIso(),
         ...(a.wert === 'abschlag' || a.wert === 'schluss' || a.wert === 'nachtrag' ? { pruefweg: String(vor?.werte.pruefweg ?? 'aufmass') } : {}) } }, `Neue ${a.titel}`);
       danach(id);
     } };

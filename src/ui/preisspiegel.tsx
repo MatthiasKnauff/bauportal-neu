@@ -21,8 +21,8 @@ import { ergaenzungen } from '../kern/textergaenzung';
 import { ausfuehren, ausfuehrenMehrere, lebende } from './unterbau/abgleich';
 import { darf, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { heuteIso as heute } from '../kern/datum';
 
-const heute = () => new Date().toLocaleDateString('sv');
 /** Gewählte Bieter:in im Preisspiegel (Klick auf den Spaltenkopf, wie bisher) – rechts steht ihre Karte. */
 export const [psAngebot, setPsAngebot] = createSignal<string | null>(null);
 const nurLesen = (id: string, aus = false) => lvSpalteLesen(id, aus);

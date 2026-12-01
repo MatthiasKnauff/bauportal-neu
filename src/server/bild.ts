@@ -5,10 +5,10 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Db } from './db';
 import { Ablehnung } from './protokoll';
+import { istKennung } from '../kern/modell';
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const GROESSE = 400 * 1024;
-const KENNUNG = /^[0-9a-f-]{36}$/i;
 const pruefen = (b: unknown): Buffer => {
   if (!Buffer.isBuffer(b) || b.length < 100 || b.length > GROESSE || !b.subarray(0, 8).equals(PNG)) throw new Ablehnung('Die Unterschrift fehlt oder ist zu groß');
   return b;
@@ -16,7 +16,7 @@ const pruefen = (b: unknown): Buffer => {
 
 /** Bilder als data:-Adressen für das PDF (der Druckdienst holt nichts nach). */
 export async function bilderDaten(db: Db, ids: string[]): Promise<Map<string, string>> {
-  const gut = [...new Set(ids.filter((x) => KENNUNG.test(x)))];
+  const gut = [...new Set(ids.filter(istKennung))];
   const m = new Map<string, string>();
   if (gut.length) for (const r of (await db.query('select id, bild from kern_bild where id = any($1)', [gut])).rows) m.set(r.id as string, `data:image/png;base64,${(r.bild as Buffer).toString('base64')}`);
   return m;
@@ -31,7 +31,7 @@ export function bildRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: (re
   });
   app.get('/api/bild/:id', { preHandler: e.nurAngemeldet }, async (req, reply) => {
     const id = (req.params as { id: string }).id;
-    const r = KENNUNG.test(id) ? (await e.db.query('select bild from kern_bild where id = $1', [id])).rows[0] as { bild: Buffer } | undefined : undefined;
+    const r = istKennung(id) ? (await e.db.query('select bild from kern_bild where id = $1', [id])).rows[0] as { bild: Buffer } | undefined : undefined;
     if (!r) return reply.code(404).send({ fehler: 'Das Bild gibt es nicht' });
     return reply.header('content-type', 'image/png').header('x-content-type-options', 'nosniff').header('cache-control', 'private, max-age=31536000, immutable').send(r.bild);
   });

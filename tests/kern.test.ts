@@ -2134,7 +2134,7 @@ test('Projektordner nach der Projektvorlage (wie bisher): Kürzel ersetzt, Platz
   assert.equal(await o.projektPfad('A450.1', 'A450.1 Kordts', ordnerIn), 'A450 Siedlung/A450.1 Kordts Feld', 'vorhandener Ordner am Kürzel erkannt');
   assert.equal(await o.projektPfad('A490', 'A490 Wohnhaus', ordnerIn), 'A490 Wohnhaus');
   assert.equal(await o.projektPfad('M-001', 'M-001 Musterhaus', ordnerIn), 'M-001 Musterhaus', 'Nummer ohne Kürzel: Ordner heißt wie das Projekt');
-  assert.equal(o.ordnerName('A490 Haus: Mitte/Süd.'), 'A490 Haus Mitte Süd');
+  assert.equal((await import('../src/kern/ablageordner')).ordnerName('A490 Haus: Mitte/Süd.'), 'A490 Haus Mitte Süd');
   const ordner = o.vorlagePlan(baum, 'A483').ordner;
   assert.equal(o.einsortieren('Rechnungsprüfung Rohbau.pdf', ordner), 'A483 4. Durchführung/A483 Rechnungsprüfung');
   assert.equal(o.einsortieren('IMG_0001.jpg', ordner), '', 'passt nichts: bleibt liegen');

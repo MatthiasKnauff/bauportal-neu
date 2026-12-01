@@ -7,7 +7,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import nodemailer from 'nodemailer';
 import MailComposer from 'nodemailer/lib/mail-composer/index.js';
 import { ImapFlow } from 'imapflow';
-import { Eingabefehler, type Werte } from '../kern/modell';
+import { Eingabefehler, type Werte, istKennung } from '../kern/modell';
 import type { Modulregister } from '../kern/modul';
 import { MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
 import { geheimnisLesen, geheimnisSetzen } from './ablage';
@@ -179,7 +179,7 @@ export function postfachregelnAnmelden(): void {
 export function postfachRouten(app_: FastifyInstance, e: { db: Db; register: Modulregister; umgebung: string; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>; nachBefehlen: () => void }): void {
   const { db } = e;
   const meins = async (wer: string) => (await db.query('select id from o_postfach where inhaber = $1 and not geloescht', [wer])).rows[0]?.id as string | undefined;
-  const pfAus = (b: unknown) => { const pf = String((b as { postfach?: unknown } | null)?.postfach ?? BUERO); if (pf !== BUERO && !/^[0-9a-f-]{36}$/i.test(pf)) throw new Ablehnung('Unbekanntes Postfach'); return pf; };
+  const pfAus = (b: unknown) => { const pf = String((b as { postfach?: unknown } | null)?.postfach ?? BUERO); if (pf !== BUERO && !istKennung(pf)) throw new Ablehnung('Unbekanntes Postfach'); return pf; };
 
   app_.get('/api/postfach/zustand', { preHandler: e.nurAngemeldet }, async (req) => {
     const lage = async (pf: PostfachId) => ({ kennwort: (await geheimnisLesen(db, geheim(pf, 'kennwort'))) !== null, m365: (await geheimnisLesen(db, geheim(pf, 'm365'))) !== null });

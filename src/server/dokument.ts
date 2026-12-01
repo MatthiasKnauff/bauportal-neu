@@ -7,14 +7,15 @@ import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import { KENNUNG } from '../kern/modell';
 import { alsBenutzer, type Db } from './db';
-import { Dienstfehler, ablegen, dateiLesen, originalSenden, vorschauAusAblage, vorschauSenden, woerterLesen } from './ablage';
+import { ablegen, dateiLesen, originalSenden, vorschauAusAblage, vorschauSenden, woerterLesen, meldeDienstfehler as fehler } from './ablage';
 import { lvAusZeilen, zeilenAus } from '../module/ava/lvlesen';
 import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
 import type { Benutzer } from './anmeldung';
+import { heuteIso } from '../kern/datum';
+import { endungVon as endung } from '../kern/ablageordner';
 
 const GRENZE = 40 * 1024 * 1024;
 const ARTEN: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', tif: 'image/tiff', tiff: 'image/tiff' };
-const endung = (n: string) => n.split('.').pop()!.toLowerCase();
 /** Büro-Dateien (wie bisher beim Versenden): abgelegt im Original, ohne Vorschaubild und ohne Texterkennung. */
 const OHNE_VORSCHAU = new Set(['doc', 'docx', 'xls', 'xlsx', 'odt', 'ods', 'rtf', 'txt', 'csv']);
 /** Dateiname für den Dateiserver: ohne Zeichen, die Windows nicht mag, höchstens 150 Zeichen vor der Endung. */
@@ -38,7 +39,7 @@ export async function dokumentAblegen(db: Db, register: Modulregister, umgebung:
   if (mitBild) await db.query('insert into kern_vorschau (id, bild) values ($1, $2)', [d.id, d.vorschau]);
   const name = wo.pfad.split('/').pop()!.replace(/^[0-9a-f]{16}-/, '');
   await befehlAusfuehren(db, register, wer, { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'dokument', art: 'anlegen', objektId: d.id,
-    werte: { projekt: d.projekt, name, art: d.art, eingang: d.eingang ?? new Date().toISOString().slice(0, 10), ort: wo.ort, pfad: wo.pfad, groesse: d.daten.length, bezug_objekt: d.bezugObjekt ?? null, bezug: d.bezug ?? null, quelle: d.quelle?.slice(0, 400) ?? null } });
+    werte: { projekt: d.projekt, name, art: d.art, eingang: d.eingang ?? heuteIso(), ort: wo.ort, pfad: wo.pfad, groesse: d.daten.length, bezug_objekt: d.bezugObjekt ?? null, bezug: d.bezug ?? null, quelle: d.quelle?.slice(0, 400) ?? null } });
   return { id: d.id, ort: wo.ort, name };
 }
 
@@ -47,7 +48,6 @@ export function dokumentRouten(app: FastifyInstance, e: { db: Db; register: Modu
   const dokument = (wer: Benutzer, id: string) => alsBenutzer(db, wer, async (c) =>
     (KENNUNG.test(id) ? (await c.query('select d.projekt, d.ort, d.pfad, d.name, p.ordner from o_dokument d join o_projekt p on p.id = d.projekt where d.id = $1', [id])).rows[0] : undefined) as
       { projekt: string; ort: string; pfad: string; name: string; ordner: string | null } | undefined);
-  const fehler = (reply: FastifyReply, err: unknown) => { if (err instanceof Dienstfehler) return reply.code(err.status).send({ fehler: err.message }); throw err; };
 
   /** Lesen: Text je Seite (Scans mit Texterkennung) und Vorschaubild – gespeichert wird nichts. */
   app.post('/api/dokument/lesen', { preHandler: e.nurAngemeldet, bodyLimit: 60 * 1024 * 1024 }, async (req, reply) => {
@@ -87,7 +87,7 @@ export function dokumentRouten(app: FastifyInstance, e: { db: Db; register: Modu
       const bild = ARTEN[endung(name)] ? await vorschauAusAblage(db, ordner, pfad).catch(() => null) : null;
       if (bild) await db.query('insert into kern_vorschau (id, bild) values ($1, $2) on conflict (id) do nothing', [id, bild]);
       await befehlAusfuehren(db, e.register, req.benutzer!, { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'dokument', art: 'anlegen', objektId: id,
-        werte: { projekt, name, art: String(b.art ?? '').slice(0, 120), eingang: new Date().toISOString().slice(0, 10), ort: 'ablage', pfad, groesse: Number(b.groesse) > 0 ? Math.round(Number(b.groesse)) : null, bezug_objekt: b.bezug_objekt || null, bezug: b.bezug || null } });
+        werte: { projekt, name, art: String(b.art ?? '').slice(0, 120), eingang: heuteIso(), ort: 'ablage', pfad, groesse: Number(b.groesse) > 0 ? Math.round(Number(b.groesse)) : null, bezug_objekt: b.bezug_objekt || null, bezug: b.bezug || null } });
       e.nachBefehlen();
       return { id, name };
     } catch (err) { return fehler(reply, err); }

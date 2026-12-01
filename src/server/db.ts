@@ -51,6 +51,10 @@ export const SPERRE_PROTOKOLL = 727002;
 export interface Absender { id: string; name: string; system?: boolean }
 export const SYSTEM: Absender = { id: '00000000-0000-4000-8000-000000000000', name: 'System', system: true };
 
+/** Darf diese Person das? Entscheidet wie überall die Datenbank (bp_darf). */
+export const darf = (db: Db, wer: Absender, objekt: string, art: 'lesen' | 'schreiben' | 'loeschen', projekt: string | null = null): Promise<boolean> =>
+  alsBenutzer(db, wer, async (c) => (await c.query('select bp_darf($1, $2, $3) as d', [objekt, art, projekt])).rows[0].d === true);
+
 /**
  * Führt etwas im Namen eines Benutzers aus. Die Verbindung wechselt dafür in die Datenbankrolle
  * „bp_nutzer“, für die die Rechte-Regeln der Tabellen gelten.

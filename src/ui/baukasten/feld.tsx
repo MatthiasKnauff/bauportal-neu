@@ -227,7 +227,7 @@ function zielAnlegen(f: Feld, text: string): string {
 /** Stellschraube „imProjekt“: zur Wahl stehen erst die Ziele, die im Projekt schon vorkommen – in diesem Feld früherer Einträge
  *  und z. B. bei den Beteiligten; alle anderen erst über die Suche unten in der Liste (Auswahlliste „weitere“). */
 export function verweisWahl(f: Feld, zusammenhang?: Werte, objekt?: string): { optionen: { wert: string; titel: string }[]; weitere?: { titel: string; optionen: { wert: string; titel: string }[] } } {
-  const alle = verweisziele(f, zusammenhang, objekt), projekt = zusammenhang?.projekt;
+  const alle = verweisziele(f, zusammenhang), projekt = zusammenhang?.projekt;
   if (!f.imProjekt || !projekt) return { optionen: alle };
   const quellen = [...(objekt ? [{ objekt, feld: f.name }] : []), ...f.imProjekt];
   const da = new Set(quellen.flatMap((q) => lebende(q.objekt).filter((z) => z.werte.projekt === projekt).map((z) => String(z.werte[q.feld] ?? ''))));
@@ -235,7 +235,7 @@ export function verweisWahl(f: Feld, zusammenhang?: Werte, objekt?: string): { o
 }
 
 /** Was ein Verweis zur Wahl stellt: die Einträge des Ziels aus demselben Projekt und derselben Version. */
-export function verweisziele(f: Feld, zusammenhang?: Werte, objekt?: string): { wert: string; titel: string }[] {
+export function verweisziele(f: Feld, zusammenhang?: Werte): { wert: string; titel: string }[] {
   const m = modell(f.ziel!);
   const gleich = ['projekt', 'version', ...(f.gleich ?? [])].filter((k) => zusammenhang?.[k] && m.felder.some((x) => x.name === k));
   const alle = gemerkt(f.ziel!, `ziele:${gleich.map((k) => `${k}=${String(zusammenhang![k])}`).join(':')}`, () => lebende(f.ziel!).filter((z) => gleich.every((k) => z.werte[k] === zusammenhang![k]))

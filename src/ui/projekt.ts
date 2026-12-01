@@ -3,10 +3,13 @@
 import { createSignal } from 'solid-js';
 import { createStore } from 'solid-js/store';
 import { holen, merken } from './unterbau/speicher';
+import { sicht } from './unterbau/abgleich';
 
 const [projektIdRoh, setProjektIdRoh] = createSignal<string | null>(holen('bp_projekt', null));
 export const projektId = projektIdRoh;
 export function setProjektId(id: string | null): void { setProjektIdRoh(id); merken('bp_projekt', id); }
+/** Das oben gewählte Projekt – nur, wenn es das (noch) gibt. */
+export const gewaehltesProjekt = () => { const id = projektId(); const z = id ? sicht.projekt?.[id] : undefined; return z && !z.geloescht ? z : undefined; };
 
 const [versionen, setVersionen] = createStore<Record<string, string>>(holen('bp_versionen', {}));
 export const gewaehlteVersion = (projekt: string, bereich: string): string | undefined => versionen[`${projekt}:${bereich}`];

@@ -4,6 +4,9 @@
 // oberen Ecke des Ankers. Bei PDF-Dateien (Pläne, fremde PDFs) hängt er an der Seite, Maße in Tausendsteln der Seite.
 // Reine Rechnung: dasselbe SVG zeigt die Vorschau und kommt ins PDF.
 
+import { xmlText as sicher } from './xml';
+import { istKennung } from './modell';
+
 // Werkzeuge wie im bisherigen Bauportal: Stift, Marker, Text, Pfeil, Rechteck, Kreis, Haken, Kreuz
 // dazu „bild“: Unterschrift oder Stempel (Bild in server/bild.ts, Kasten aus zwei Punkten, darunter Name und Datum)
 export type Form = 'stift' | 'marker' | 'pfeil' | 'rechteck' | 'kreis' | 'haken' | 'kreuz' | 'text' | 'bild';
@@ -20,7 +23,6 @@ export interface Angeheftet { anker: string; strich: Strich; id?: string; gewaeh
 export const FARBEN = ['#e0322b', '#1d6fd6', '#111111'];
 
 const zahl = (n: number) => Math.round(n * 100) / 100;
-const sicher = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const farbe = (f: string) => (/^#[0-9a-f]{6}$/i.test(f) ? f : FARBEN[0]!);
 
 /** Die Striche lesen, wie sie im Eintrag stehen (JSON) – Unlesbares fällt weg. */
@@ -32,7 +34,7 @@ export function strichLesen(werte: { form?: unknown; farbe?: unknown; punkte?: u
   if (!punkte.length) return null;
   if (form === 'bild') {   // Unterschrift: Bild und Kasten (zwei Punkte) müssen da sein
     const bild = String(werte.bild ?? '');
-    if (!/^[0-9a-f-]{36}$/i.test(bild) || punkte.length < 2) return null;
+    if (!istKennung(bild) || punkte.length < 2) return null;
     return { form, farbe: farbe(String(werte.farbe ?? '')), punkte: punkte.slice(0, 2), bild, text: String(werte.text ?? '').slice(0, 120) };
   }
   return { form, farbe: farbe(String(werte.farbe ?? '')), punkte, ...(form === 'text' ? { text: String(werte.text ?? '').slice(0, 200) } : {}) };

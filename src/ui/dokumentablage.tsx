@@ -22,6 +22,7 @@ import { projektId } from './projekt';
 import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, neueKennung, ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { heuteIso as heute } from '../kern/datum';
 
 interface Gelesen { seiten: string[]; ocr: boolean; vorschau: string }
 /** Was nach dem Ablegen geschehen soll (Eingangsordner: Scan verschieben) und ob die Seite vorbelegt (sonst nur die Erkennung). */
@@ -90,7 +91,6 @@ export function DokumentAblage(p: { module: Beipackzettel[]; modul?: Beipackzett
   );
 }
 
-const heute = () => new Date().toISOString().slice(0, 10);
 const lvName = (lv: Zeile | undefined) => (lv ? [lv.werte.nummer, lv.werte.name].filter(Boolean).join(' ') : '');
 
 function Ablegen(p: { o: Offen; arten: Art[]; rollen: Ablagerolle[]; vor: Art; rest: number }) {

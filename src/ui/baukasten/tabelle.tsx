@@ -16,6 +16,7 @@ import { Haken, KopfHaken, auswahlKlick, langTippen, type Auswahl } from './ausw
 import { objektname } from '../unterbau/abgleich';
 import { handy } from '../unterbau/geraet';
 import { masz } from '../unterbau/design';
+import { holen, merken } from '../unterbau/speicher';
 
 const vergleich = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
 /** Zeilenhöhe wie in stil.css (.tabelle td) – mit dem Maßstab der Oberfläche */
@@ -127,8 +128,8 @@ export function Tabelle(p: {
   const spalten = spaltenFuer(m, p.spaltenSatz);
   // Gruppen zugeklappt (Stellschraube gruppenKopf): je Tabelle und Spaltensatz gemerkt; statt der Spalten steht ein schmaler Streifen
   const zuSchluessel = `bp_gruppen_zu_${m.name}_${p.spaltenSatz?.id ?? ''}`;
-  const [zu, setZu] = createSignal<string[]>((() => { try { return JSON.parse(localStorage.getItem(zuSchluessel) ?? '[]') as string[]; } catch { return []; } })());
-  const gruppeSchalten = (g: string) => { const n = zu().includes(g) ? zu().filter((x) => x !== g) : [...zu(), g]; setZu(n); try { localStorage.setItem(zuSchluessel, JSON.stringify(n)); } catch { /* egal */ } };
+  const [zu, setZu] = createSignal<string[]>(holen<string[]>(zuSchluessel, []));
+  const gruppeSchalten = (g: string) => { const n = zu().includes(g) ? zu().filter((x) => x !== g) : [...zu(), g]; setZu(n); merken(zuSchluessel, n); };
   const streifen = (g: string): Feld => ({ name: `__zu_${g}`, titel: '', art: 'text', gruppe: g, breite: 18 });
   /** Was gezeigt wird: die sichtbaren Spalten, zugeklappte Gruppen als ein Streifen. */
   const gezeigt = createMemo((): Feld[] => {

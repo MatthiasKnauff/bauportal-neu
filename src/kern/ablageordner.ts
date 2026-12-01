@@ -37,3 +37,8 @@ export function ablageordner(rolle: Ablagerolle, q: { regel?: Ablageregel; wahl?
 export const HERKUNFT_TEXT: Record<Ablageherkunft, string> = {
   fest: 'fest eingestellt in der Verwaltung', projekt: 'wie zuletzt in diesem Projekt', buero: 'Vorgabe des Büros', werk: 'Vorschlag wie im Projektordner A481',
 };
+
+/** Endung eines Dateinamens, klein („Brief.DOCX“ → „docx“; ohne Punkt: leer). */
+export const endungVon = (name: string): string => (name.includes('.') ? name.split('.').at(-1)!.toLowerCase() : '');
+/** Name, den auch Windows als Ordner- oder Dateiname nimmt (ohne < > : " / \ | ? *, ohne Punkt oder Leerzeichen am Ende). */
+export const ordnerName = (t: string): string => (t ?? '').replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '');

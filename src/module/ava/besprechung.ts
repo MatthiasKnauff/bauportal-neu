@@ -5,6 +5,8 @@
 import { FRIST_WORT, UST, vertragsbedingungenText } from './rechnung';
 import type { Werte } from '../../kern/modell';
 import { istText } from '../../kern/lvarten';
+import { datumText as de } from '../../kern/datum';
+import { geld as eur } from '../../kern/werttext';
 
 /** Vertragsgrundlagen ab Werk: (Feld, Beschriftung, Vorgabe) – wie im Vordruck des bisherigen Bauportals. */
 export const GRUNDLAGEN: [string, string, string][] = [
@@ -21,7 +23,6 @@ export const GRUNDLAGEN: [string, string, string][] = [
 ];
 export const PREIS_VORGABE = 'Die Leistungen werden nach Einheitspreisen abgerechnet.';
 
-const de = (iso: unknown): string => { const s = String(iso ?? ''); return /^\d{4}-\d\d-\d\d/.test(s) ? `${s.slice(8, 10)}.${s.slice(5, 7)}.${s.slice(0, 4)}` : ''; };
 const zeilen = (...t: unknown[]) => t.map((x) => String(x ?? '').trim()).filter(Boolean).join('\n');
 const anschrift = (w: Werte | undefined) => (w ? [w.strasse, [w.plz, w.ort].filter(Boolean).join(' ')].map((x) => String(x ?? '').trim()).filter(Boolean).join(', ') : '');
 
@@ -35,7 +36,6 @@ export interface Quellen {
 }
 
 type E = { id: string; werte: Werte };
-const eur = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** Klärungspunkte zu einem Angebot (wie bisher, gehen ins Protokoll): EP mehr als 30 % vom Mittel aller Bieter:innen, Bedarfs- und
  *  Wahlpositionen mit Preis, Positionen ohne Preis. ep(angebot, position) → EP oder null. */
 export function klaerungspunkte(positionen: E[], angebote: E[], angebot: string, ep: (a: string, q: string) => number | null): string {

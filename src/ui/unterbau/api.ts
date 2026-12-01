@@ -5,6 +5,7 @@ import { nurAnsehen } from './geraet';
 import type { Beipackzettel } from '../../kern/modul';
 import type { Rechtart } from '../../kern/modell';
 import type { Rechte } from '../../kern/rechte';
+import { merken, vergessen } from './speicher';
 
 export interface Benutzer { id: string; name: string; anmeldename: string; rolle: string; admin: boolean }   // rolle: Kennung des Objekts „rolle“
 export interface Zustand {
@@ -27,7 +28,7 @@ export const modell = (name: string) => zustand()!.module.flatMap((m) => m.objek
 export const MERKER = 'bp_zustand';
 export function merkeZustand(z: Zustand): void {
   setZustand(z);
-  if (z.benutzer) localStorage.setItem(MERKER, JSON.stringify(z)); else localStorage.removeItem(MERKER);
+  if (z.benutzer) merken(MERKER, z); else vergessen(MERKER);
 }
 
 export class Serverfehler extends Error {
@@ -39,12 +40,15 @@ export class Netzfehler extends Error {}
 /** Zahl der Aufrufe, die schon länger als 1,5 Sekunden laufen – dann zeigt die Oberfläche einen Warte-Hinweis. */
 export const [wartetLange, setWartetLange] = createSignal(0);
 
-export async function ruf<T>(pfad: string, body?: unknown): Promise<T> {
+/** Etwas tun, das dauern kann – nach 1,5 Sekunden zählt es als „wartet“ (Warte-Hinweis), bis es fertig ist. */
+async function mitWarteHinweis<T>(tun: () => Promise<T>): Promise<T> {
   let lange = false;
   const uhr = setTimeout(() => { lange = true; setWartetLange((n) => n + 1); }, 1500);
-  try { return await rufOhneUhr<T>(pfad, body); }
+  try { return await tun(); }
   finally { clearTimeout(uhr); if (lange) setWartetLange((n) => n - 1); }
 }
+
+export const ruf = <T,>(pfad: string, body?: unknown): Promise<T> => mitWarteHinweis(() => rufOhneUhr<T>(pfad, body));
 
 /** Wie ruf, aber ohne Warte-Hinweis – für das regelmäßige Abfragen im Hintergrund (z. B. Live-Hilfe), das nie „wartet“. */
 export async function rufOhneUhr<T>(pfad: string, body?: unknown): Promise<T> {
@@ -62,18 +66,14 @@ export async function rufOhneUhr<T>(pfad: string, body?: unknown): Promise<T> {
   return daten as T;
 }
 
-/** Holt eine Datei vom Server (z. B. ein PDF) – als Inhalt mit dem Namen, den der Server ihr gibt. */
-export async function holeDatei(pfad: string, body: unknown): Promise<{ blob: Blob; name: string }> {
-  let lange = false;
-  const uhr = setTimeout(() => { lange = true; setWartetLange((n) => n + 1); }, 1500);
-  try {
-    let r: Response;
-    try { r = await fetch(pfad, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); }
-    catch { throw new Netzfehler('Keine Verbindung zum Server'); }
-    if (!r.ok) throw new Serverfehler((await r.json().catch(() => ({}))).fehler ?? `Fehler ${r.status}`, r.status);
-    return { blob: await r.blob(), name: decodeURIComponent(/filename\*=UTF-8''([^;]+)/.exec(r.headers.get('content-disposition') ?? '')?.[1] ?? 'Datei') };
-  } finally { clearTimeout(uhr); if (lange) setWartetLange((n) => n - 1); }
-}
+/** Holt eine Datei vom Server (z. B. ein PDF) – als Inhalt mit dem Namen, den der Server ihr gibt. Ohne body: einfaches Holen (GET). */
+export const holeDatei = (pfad: string, body?: unknown): Promise<{ blob: Blob; name: string }> => mitWarteHinweis(async () => {
+  let r: Response;
+  try { r = await fetch(pfad, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); }
+  catch { throw new Netzfehler('Keine Verbindung zum Server'); }
+  if (!r.ok) throw new Serverfehler((await r.json().catch(() => ({}))).fehler ?? `Fehler ${r.status}`, r.status);
+  return { blob: await r.blob(), name: decodeURIComponent(/filename\*=UTF-8''([^;]+)/.exec(r.headers.get('content-disposition') ?? '')?.[1] ?? 'Datei') };
+});
 
 /** Holt eine Datei vom Server und legt sie über den Browser beim Benutzer ab. */
 export async function ladeDatei(pfad: string, body: unknown): Promise<void> {

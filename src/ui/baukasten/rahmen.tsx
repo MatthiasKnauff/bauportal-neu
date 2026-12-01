@@ -11,6 +11,7 @@ import { Menueleiste, type Knopf, type Reiter, type Rueckgaengig } from './menue
 import { handy, handystufe, nurAnsehen, setHandyPlus } from '../unterbau/geraet';
 import { ruf, zustand } from '../unterbau/api';
 import { hinweis } from '../unterbau/meldungen';
+import { merkenText, holenText } from '../unterbau/speicher';
 
 /** Was das Portal jeder Ansicht mitgibt: die Reiter der App und Rückgängig/Wiederholen. */
 export const AppUmgebung = createContext<{ reiter: () => Reiter[]; aktiv: () => string; onReiter: (id: string) => void; rueckgaengig: Rueckgaengig;
@@ -101,19 +102,19 @@ export function Rahmen(p: {
   const ansichten = () => app?.reiter() ?? [];
   // Die Heftzwecke gilt für die ganze Seitenleiste – in allen Ansichten und Apps gleich, nicht je Reiter
   const merk = (seite: string) => `bp_rahmen_${seite}`;
-  const lies = (seite: string) => { try { return localStorage.getItem(merk(seite)) === 'zu'; } catch { return false; } };
+  const lies = (seite: string) => holenText(merk(seite)) === 'zu';
   const [linksZu, setLinksZuRoh] = createSignal(lies('links'));
   const [rechtsZu, setRechtsZuRoh] = createSignal(lies('rechts'));
   const [baumAmHandy, setBaumAmHandy] = createSignal(false);
-  const setze = (seite: string, setter: (b: boolean) => void) => (zu: boolean) => { setter(zu); try { localStorage.setItem(merk(seite), zu ? 'zu' : 'auf'); } catch { /* gesperrt */ } };
+  const setze = (seite: string, setter: (b: boolean) => void) => (zu: boolean) => { setter(zu); merkenText(merk(seite), zu ? 'zu' : 'auf'); };
   const setLinksZu = setze('links', setLinksZuRoh), setRechtsZu = setze('rechts', setRechtsZuRoh);
   // Heftzwecke wie im bisherigen Bauportal: „zu“ heißt gelöst – dann blendet sich die Seite aus und gleitet bei Bedarf über den Inhalt
   const [linksSchwebt, setLinksSchwebt] = createSignal(false), [rechtsSchwebt, setRechtsSchwebt] = createSignal(false);
   // Breite links und rechts: am Griff ⋮ zwischen den Plätzen ziehen (Doppelklick: wie ab Werk) – gemerkt je Ansicht
-  const zahl = (seite: string, d: number) => { try { return Number(localStorage.getItem(`bp_rahmen_${p.schluessel}_breite_${seite}`)) || d; } catch { return d; } };
+  const zahl = (seite: string, d: number) => Number(holenText(`bp_rahmen_${p.schluessel}_breite_${seite}`)) || d;
   const [linksBreite, setLinksBreite] = createSignal(zahl('links', LINKS));
   const [rechtsBreite, setRechtsBreite] = createSignal(zahl('rechts', RECHTS));
-  const breiteMerken = (seite: string, w: number) => { try { localStorage.setItem(`bp_rahmen_${p.schluessel}_breite_${seite}`, String(Math.round(w))); } catch { /* gesperrt */ } };
+  const breiteMerken = (seite: string, w: number) => { merkenText(`bp_rahmen_${p.schluessel}_breite_${seite}`, String(Math.round(w))); };
 
   // Am Handy stehen die Plätze nacheinander: der Baum ist dort ein eigener Schritt, unabhängig vom Zuklappen am großen Bildschirm.
   const schmal = handy;
@@ -152,9 +153,9 @@ export function Rahmen(p: {
   // Kopf und Menüband: Stufe je App (erster Teil des Schlüssels)
   const obenMerk = () => `bp.oben.${p.schluessel.split('.')[0]}`;
   const [oben, setOben] = createSignal(0);
-  createEffect(() => { let s = 0; try { s = Math.min(2, Math.max(0, Number(localStorage.getItem(obenMerk())) || 0)); } catch { /* gesperrt */ } setOben(s); obenSetzen(s); obenBeobachten(); });
+  createEffect(() => { const s = Math.min(2, Math.max(0, Number(holenText(obenMerk())) || 0)); setOben(s); obenSetzen(s); obenBeobachten(); });
   onCleanup(() => obenSetzen(0));
-  const obenWeiter = () => { const s = (oben() + 1) % 3; setOben(s); obenSetzen(s); try { localStorage.setItem(obenMerk(), String(s)); } catch { /* gesperrt */ } };
+  const obenWeiter = () => { const s = (oben() + 1) % 3; setOben(s); obenSetzen(s); merkenText(obenMerk(), String(s)); };
   return (
     <div class="rahmen">
       {p.kopf}

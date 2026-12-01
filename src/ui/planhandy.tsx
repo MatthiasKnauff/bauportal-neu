@@ -15,6 +15,7 @@ import { projektId, waehleVersion } from './projekt';
 import { holen, merken } from './unterbau/speicher';
 import { modell } from './unterbau/api';
 import { desktopWaehlen } from './unterbau/geraet';
+import { heuteIso } from '../kern/datum';
 
 const TAG = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 const kurz = (iso: string) => `${TAG[wochentag(tagAus(iso))]} ${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
@@ -31,7 +32,7 @@ export function BauzeitenplanHandy(): JSX.Element {
     <div class="mv">
       <Show when={projektId()} fallback={<p class="still-text">Bitte oben ein Projekt wählen.</p>}>
         <Show when={version()} fallback={<p class="still-text">Noch kein Bauzeitenplan in diesem Projekt.</p>}>{(v) => (
-          <PlanHandy plan={planDerVersion(v().id)} heute={new Date().toLocaleDateString('sv')} ansicht={modus()} onModus={wechseln} onOeffnen={(id) => karteOeffnen({ objekt: 'vorgang', id, titel: String(modell('vorgang').titel) })}
+          <PlanHandy plan={planDerVersion(v().id)} heute={heuteIso()} ansicht={modus()} onModus={wechseln} onOeffnen={(id) => karteOeffnen({ objekt: 'vorgang', id, titel: String(modell('vorgang').titel) })}
             version={<Auswahlliste titel="Version" wert={v().id} optionen={versionen().map((x) => ({ wert: x.id, titel: `${String(x.werte.name ?? '')}${x.werte.gueltig ? ' ★' : ''}` }))}
               onWert={(id) => waehleVersion(projektId()!, 'bauzeitenplan', id)} />} />
         )}</Show>

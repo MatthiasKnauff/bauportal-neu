@@ -2,6 +2,7 @@
 // Texten, wer vorab angehakt ist und ob die Unterlagen dabei sind. Verschickt wird über die zentrale Versandstelle
 // (Postausgang); {anrede} ersetzt der Mail-Dialog je Firma, alles andere steht hier schon fest.
 import type { Werte } from '../../kern/modell';
+import { datumText } from '../../kern/datum';
 
 type E = { id: string; werte: Werte };
 export type Lauf = 'versand' | 'erinnerung' | 'nachversand';
@@ -21,7 +22,7 @@ export const LAEUFE: Record<Lauf, { titel: string; knopf: string; betreff: strin
       + 'Abgabe des Angebots bis {abgabe}.\n\nMit freundlichen Grüßen\n\n{signatur}' },
 };
 
-const tag = (iso: unknown) => { const s = String(iso ?? ''); return /^\d{4}-\d\d-\d\d/.test(s) ? `${s.slice(8, 10)}.${s.slice(5, 7)}.${s.slice(0, 4)}` : '…'; };
+const tag = (iso: unknown) => datumText(iso) || '…';
 
 const werteFuer = (lv: Werte, projekt: Werte | undefined, buero: Werte | undefined): Record<string, string> => ({
   lv: `LV ${[lv.nummer, lv.name].filter(Boolean).join(' ')}`.trim(), projekt: [projekt?.nummer, projekt?.name].filter(Boolean).join(' '), bauvorhaben: String(projekt?.name ?? projekt?.nummer ?? ''),

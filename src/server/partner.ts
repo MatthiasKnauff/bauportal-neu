@@ -23,9 +23,12 @@ import { Dienstfehler, originalLesen, vorschauAusAblage } from './ablage';
 import { logoDaten } from './logo';
 import { ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
 
+import { datumText as datum, heuteIso } from '../kern/datum';
+import { endungVon as endung } from '../kern/ablageordner';
+import { htmlText as sicher } from '../kern/xml';
+import { istKennung } from '../kern/modell';
+
 const SCHLUESSEL = /^[A-Za-z0-9_-]{24,64}$/;
-const sicher = (t: string) => t.replace(/[&<>"']/g, (z) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[z]!);
-const datum = (iso: string) => (iso ? iso.slice(0, 10).split('-').reverse().join('.') : '');
 
 interface Gefunden { id: string; f: Werte; projektName: string; buero: string; ordner: string | null }
 
@@ -34,7 +37,7 @@ async function freigabeZu(db: Db, register: Modulregister, s: string): Promise<G
   if (!SCHLUESSEL.test(s)) return null;
   const z = (await db.query('select * from o_freigabe where schluessel = $1 and not geloescht', [s])).rows[0];
   if (!z) return null;
-  const f = werteAus(register.modell('freigabe')!, z), heute = new Date().toLocaleDateString('sv');
+  const f = werteAus(register.modell('freigabe')!, z), heute = heuteIso();
   if (f.zurueckgezogen === true || (f.gueltig_bis && String(f.gueltig_bis).slice(0, 10) < heute)) return null;
   const p = (await db.query("select nummer, name, ordner from o_projekt where id = $1 and not geloescht and coalesce(status, '') <> 'archiviert'", [f.projekt])).rows[0];
   if (!p) return null;
@@ -62,7 +65,7 @@ async function planquelle(db: Db, register: Modulregister, g: Gefunden): Promise
 async function plandaten(db: Db, register: Modulregister, g: Gefunden): Promise<Plandaten | null> {
   const q = await planquelle(db, register, g);
   if (!q) return null;
-  const heute = new Date().toLocaleDateString('sv');
+  const heute = heuteIso();
   const plan = planFuerPartner(planAus({ ...q, land: '', heute }), freigabeOptionen(g.f));
   return { titel: `Bauzeitenplan ${g.projektName}`, unter: g.f.art === 'fest' ? `Stand vom ${datum(String(g.f.erstellt ?? ''))}` : `Stand ${datum(heute)}`, buero: g.buero,
     zeilen: plan.zeilen, links: plan.links, kal: plan.kal, ende: plan.erg.endeDatum, heute };
@@ -105,7 +108,6 @@ function antwort(reply: FastifyReply, code: number, html: string, art = 'text/ht
 const UNGUELTIG = seite('Link gilt nicht', '<p class="leer"><b>Dieser Link gilt nicht (mehr).</b><br>Bitte beim Büro nachfragen – vielleicht ist er abgelaufen oder wurde zurückgezogen.</p>');
 
 const BILD = /\.(pdf|jpe?g|png|webp|gif|tiff?)$/i, ZEIGBAR = /\.(pdf|jpe?g|png|webp|gif)$/i;
-const endung = (n: string) => (n.includes('.') ? n.split('.').pop()!.toLowerCase() : '');
 const INHALTSART: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
 
 /** Die i-te freigegebene Datei – nur, was die Freigabe nennt, nur aus dem Projektordner. */
@@ -155,7 +157,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
   app.delete('/partner/:s/striche/:i/:id', async (req, reply) => {
     if (fremd(req)) return reply.code(403).send({ fehler: 'Aufruf von fremder Seite abgelehnt' });
     const q = req.params as { s: string; i: string; id: string }, x = await scribbeln(q.s, q.i);
-    if (!x || !/^[0-9a-f-]{36}$/i.test(q.id)) return reply.code(404).send({ fehler: 'Dieser Link gilt nicht (mehr)' });
+    if (!x || !istKennung(q.id)) return reply.code(404).send({ fehler: 'Dieser Link gilt nicht (mehr)' });
     const z = (await db.query('select partner from o_skizzenstrich where id = $1 and not geloescht', [q.id])).rows[0];
     if (!z || z.partner !== x.g.id) return reply.code(403).send({ fehler: 'Nur eigene Striche lassen sich löschen' });
     await vorgangAusfuehren(db, register, SYSTEM, [{ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'partner', objekt: 'skizzenstrich', art: 'loeschen', objektId: q.id }]);
@@ -165,7 +167,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
   // Bilder (Unterschriften, Stempel) auf diesem Plan – nur, wenn ein Strich des Plans darauf zeigt
   app.get('/partner/:s/bild/:i/:id', async (req, reply) => {
     const q = req.params as { s: string; i: string; id: string }, x = await scribbeln(q.s, q.i);
-    if (!x || !/^[0-9a-f-]{36}$/i.test(q.id)) return reply.code(404).send();
+    if (!x || !istKennung(q.id)) return reply.code(404).send();
     const r = (await db.query('select b.bild from kern_bild b where b.id = $1 and exists (select 1 from o_skizzenstrich s where s.bild = $1::text and s.projekt = $2 and s.ziel = $3 and not s.geloescht)', [q.id, x.g.f.projekt, dateiZiel(x.d.pfad)])).rows[0];
     if (!r) return reply.code(404).send();
     return reply.header('content-type', 'image/png').header('cache-control', 'no-store').header('x-content-type-options', 'nosniff').send(r.bild as Buffer);
@@ -215,7 +217,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     const d = g && g.f.inhalt === 'bauzeitenplan' ? await plandaten(db, register, g) : null;
     if (!d) return antwort(reply, 404, UNGUELTIG);
     const pdf = await pdfAus(planDruck(d, OPTIONEN).html);
-    const name = `Bauzeitenplan ${g!.projektName} ${new Date().toLocaleDateString('sv')}.pdf`.replace(/[\\/:*?"<>|]+/g, '-');
+    const name = `Bauzeitenplan ${g!.projektName} ${heuteIso()}.pdf`.replace(/[\\/:*?"<>|]+/g, '-');
     return reply.header('content-type', 'application/pdf').header('cache-control', 'no-store').header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(name)}`).send(pdf);
   });
 }

@@ -40,27 +40,30 @@ export function OfficeFenster() {
 
 function Editor(p: { o: Offen }) {
   const o = p.o, name = o.pfad.split('/').at(-1)!, ordner = o.pfad.split('/').slice(0, -1).join('/');
-  let rahmen!: HTMLIFrameElement, formular!: HTMLFormElement, warte: ReturnType<typeof setTimeout> | undefined;
+  let rahmen!: HTMLIFrameElement, formular!: HTMLFormElement;
+  const [bereit, setBereit] = createSignal(false);       // der Editor hat sich gemeldet
+  const [schliesst, setSchliesst] = createSignal(false); // „Speichern“ ist unterwegs – die Antwort schließt das Fenster
   const senden = (id: string, werte: object = {}) => rahmen.contentWindow?.postMessage(JSON.stringify({ MessageId: id, SendTime: Date.now(), Values: werte }), o.herkunft);
-  const zu = () => { removeEventListener('message', nachricht); clearTimeout(warte); setOffen(null); o.nachher?.(); };
+  const zu = () => { removeEventListener('message', nachricht); setOffen(null); o.nachher?.(); };
   const nachricht = (e: MessageEvent) => {
     if (e.origin !== o.herkunft || e.source !== rahmen.contentWindow) return;
     let m: { MessageId?: string; Values?: { Status?: string } };
     try { m = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch { return; }
-    if (m.MessageId === 'App_LoadingStatus' && m.Values?.Status === 'Frame_Ready') senden('Host_PostmessageReady');
+    if (m.MessageId === 'App_LoadingStatus' && m.Values?.Status === 'Frame_Ready') { setBereit(true); senden('Host_PostmessageReady'); }
     else if (m.MessageId === 'UI_Close') zu();
-    else if (m.MessageId === 'Action_Save_Resp' && warte) zu();
+    else if (m.MessageId === 'Action_Save_Resp' && schliesst()) zu();
   };
   addEventListener('message', nachricht);
-  // Schließen: erst speichern lassen (falls etwas offen ist), dann zu – antwortet der Editor nicht, nach 4 s trotzdem
-  const schliessen = () => { if (!o.schreiben) { zu(); return; } senden('Action_Save', { DontTerminateEdit: false, DontSaveIfUnmodified: true, Notify: true }); warte = setTimeout(zu, 4000); };
+  // Schließen: der Editor speichert erst (falls etwas offen ist) und antwortet – dann zu. Ohne laufenden Editor (nur ansehen, nicht
+  // geladen) gleich zu; ein zweiter Klick schließt ohne zu warten.
+  const schliessen = () => { if (!o.schreiben || !bereit() || schliesst()) { zu(); return; } setSchliesst(true); senden('Action_Save', { DontTerminateEdit: false, DontSaveIfUnmodified: true, Notify: true }); };
   queueMicrotask(() => formular.submit());
   return (
     <div class="office-fenster" role="dialog" aria-modal="true" aria-label={`Bauportal Office: ${name}`}>
       <div class="office-kopf">
         <span class="office-marke">Bauportal Office</span><b>{name}</b><span class="still-text">{ordner}</span>
         <span class="still-text office-stand">{o.schreiben ? 'speichert von selbst' : 'nur ansehen'}</span>
-        <button type="button" class="knopf klein" onClick={schliessen}>✕ Schließen</button>
+        <button type="button" class="knopf klein" onClick={schliessen}>{schliesst() ? 'speichert … (nochmal: sofort schließen)' : '✕ Schließen'}</button>
       </div>
       <iframe ref={rahmen} name="bauportal-office" title="Bauportal Office" allow="clipboard-read *; clipboard-write *; fullscreen" />
       <form ref={formular} method="post" target="bauportal-office" action={o.url} hidden>

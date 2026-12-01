@@ -7,7 +7,7 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { dateiWaehlen } from './baukasten/dateiwahl';
 import { base64 } from './baukasten/bilder';
 import { lebende, sicht } from './unterbau/abgleich';
-import { ruf, setWartetLange } from './unterbau/api';
+import { ruf, holeDatei } from './unterbau/api';
 import { herunterladen } from './baukasten/herunterladen';
 import { hinweis } from './unterbau/meldungen';
 
@@ -82,12 +82,8 @@ export function ImportKatalogKarte(p: { katalog: Zeile }) {
 
 /** Allplan-Kundenkataloge (ZIP) holen – Fehler (z. B. Baukasten noch nicht eingespielt) als Hinweis. */
 export async function allplanKatalog(): Promise<void> {
-  let lange = false;
-  const uhr = setTimeout(() => { lange = true; setWartetLange((n) => n + 1); }, 1500);
   try {
-    const r = await fetch('/api/baudaten/allplan.zip', { credentials: 'same-origin' });
-    if (!r.ok) { hinweis(((await r.json().catch(() => ({}))) as { fehler?: string }).fehler ?? `Fehler ${r.status}`, { art: 'fehler' }); return; }
-    herunterladen(await r.blob(), 'allplan-bauteilkatalog.zip');
+    herunterladen((await holeDatei('/api/baudaten/allplan.zip')).blob, 'allplan-bauteilkatalog.zip');
     hinweis('Allplan-Katalog geladen – Ordner kukat1 … kukat5 in den Bürostandard kopieren (siehe LIESMICH.txt im ZIP).');
-  } catch { hinweis('Keine Verbindung zum Server', { art: 'fehler' }); } finally { clearTimeout(uhr); if (lange) setWartetLange((n) => n - 1); }
+  } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
 }

@@ -12,11 +12,12 @@ import { POST_EINSTELLUNG_AB_WERK, POST_EINSTELLUNG_ID } from '../module/post/be
 import { SYSTEM, tabelle, type Db } from './db';
 import { werteAus } from './druck';
 import { ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
+import { heuteIso } from '../kern/datum';
 
 const QUELLE = 'bzp';   // Quelle der Nachricht: bzp|<Projekt>|<Firma oder „offen“>|<erster Arbeitstag>
 
 /** Ein Durchgang. Gibt die Zahl der Befehle zurück. */
-export async function planErinnerungenLauf(db: Db, register: Modulregister, heute = new Date().toLocaleDateString('sv')): Promise<number> {
+export async function planErinnerungenLauf(db: Db, register: Modulregister, heute = heuteIso()): Promise<number> {
   const e = { ...POST_EINSTELLUNG_AB_WERK, ...Object.fromEntries(Object.entries(werteAus(register.modell('post_einstellung')!, (await db.query('select * from o_post_einstellung where id = $1', [POST_EINSTELLUNG_ID])).rows[0] ?? {})).filter(([, v]) => v != null)) };
   const vorlauf = Math.min(60, Math.max(0, Math.round(Number(e.vorlauf) || 0))), luecke = Math.min(90, Math.max(1, Math.round(Number(e.luecke) || 1)));
   const soll = new Map<string, { betreff: string; text: string; faellig: string; an: string[]; projekt: string }>();

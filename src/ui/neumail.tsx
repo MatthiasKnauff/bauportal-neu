@@ -14,9 +14,9 @@ import { verkleinern } from './buerologo';
 import { ausfuehren, sicht } from './unterbau/abgleich';
 import { ich, neueKennung, ruf, zustand } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { datumText as datum } from '../kern/datum';
 
 const GROESSE = 400 * 1024;   // wie der Baustein Bild (server/bild.ts)
-const datum = (t: string) => (t ? `${t.slice(8, 10)}.${t.slice(5, 7)}.${t.slice(0, 4)}` : '');
 
 /** Bild für die Mail: im Browser verkleinert (PNG, bis es in den Baustein Bild passt), dann abgelegt – Antwort: seine Kennung. */
 async function bildAblegen(datei: File): Promise<string> {

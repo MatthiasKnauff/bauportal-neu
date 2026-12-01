@@ -14,6 +14,8 @@ import { Dialog } from './baukasten/dialog';
 import { DOKUMENTE, vorschlagAus } from './dateilesen';
 import { setLvZeiger } from './lvbearbeiten';
 import { hinweis } from './unterbau/meldungen';
+import { heuteIso } from '../kern/datum';
+import { geld as eur } from '../kern/werttext';
 
 interface Posten { an: boolean; kurztext: string; langtext: string; menge: number | null; einheit: string; ep: number | null }
 const [offen, setOffen] = createSignal<{ lv: Zeile; datei: string; posten: Posten[] } | null>(null);
@@ -49,11 +51,10 @@ function Fenster(p: { lv: Zeile; datei: string; posten: Posten[]; onZu: () => vo
   const umschalten = (i: number) => setListe((l) => l.map((x, k) => (k === i ? { ...x, an: !x.an } : x)));
   const uebernehmen = () => {
     const n = nachtragAnlegen(p.lv, name().trim() || 'Nachtragsangebot', gewaehlt().map((x) => ({ kurztext: x.kurztext, langtext: x.langtext || null, menge: x.menge, einheit: x.einheit || null, ep: x.ep })),
-      { stand: 'angeboten', angebot_vom: new Date().toLocaleDateString('sv') });
+      { stand: 'angeboten', angebot_vom: heuteIso() });
     hinweis(`Nachtrag ${n.nr} mit ${gewaehlt().length} Positionen übernommen (Stand „angeboten“) – prüfen und rechts den Stand setzen.`);
     setLvZeiger(n.titel); p.onZu();
   };
-  const eur = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return (
     <Dialog titel={`Nachtragsangebot – ${p.datei}`} onAbbrechen={p.onZu} geaendert={() => true}
       knoepfe={<><button type="button" class="knopf" onClick={p.onZu}>Abbrechen</button>

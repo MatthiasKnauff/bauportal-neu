@@ -4,8 +4,8 @@
 import type { Druckquelle, DruckTabelle } from '../../kern/druck';
 import type { Werte } from '../../kern/modell';
 import { BAUVORLAGEN } from './antrag';
+import { datumText as de } from '../../kern/datum';
 
-const de = (iso: unknown) => { const t = String(iso ?? ''); return /^\d{4}-\d{2}-\d{2}/.test(t) ? `${t.slice(8, 10)}.${t.slice(5, 7)}.${t.slice(0, 4)}` : ''; };
 const s = (v: unknown) => String(v ?? '').trim();
 const VERFAHREN: Record<string, string> = { baugenehmigung: 'Antrag auf Baugenehmigung', vorbescheid: 'Antrag auf Vorbescheid', freistellung: 'Genehmigungsfreistellung – Bauvorlagen' };
 

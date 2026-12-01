@@ -9,6 +9,7 @@ import { bedingungenAus, gp, gpVon, istZuschlag, leiter, mengeVon, nachKennung, 
 import { istHinweis } from '../../kern/lvarten';
 import { wirksam } from '../../kern/erben';
 import { lv as lvModell } from './beipackzettel';
+import { geld as eur } from '../../kern/werttext';
 
 type E = { id: string; werte: Werte };
 /** Was zur Abrechnung eines LV gehört. */
@@ -42,7 +43,6 @@ export function leistungAus(d: Pick<Abrechnung, 'rechnungen' | 'positionen' | 'a
 }
 
 const zt = (n: number | null | undefined, stellen = 3) => (n == null ? '' : n.toLocaleString('de-DE', { maximumFractionDigits: stellen }));
-const eur = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** Die Tabellen der Rechnungsfreigabe: Zahlbetrag (Rechenleiter), Prüfblatt (je Position), Massenermittlung (Aufmaßzeilen). */
 export function freigabeTabellen(d: Abrechnung, r: E, mengen: E[]): { zahlbetrag: DruckTabelle[]; pruefblatt: DruckTabelle[]; massen: DruckTabelle[] } {

@@ -675,9 +675,16 @@ def ersetzen(a: Ersetzen, x_schluessel: str | None = Header(default=None)):
                 _neu_schreiben(v, f_ordner, a.fassung[1], alt)
         # erst neben die Datei schreiben, dann in einem Schritt an ihre Stelle – ein Abbruch hinterlässt nie eine halbe Datei
         zwischen = _pfad(ordner, f".~bp-{secrets.token_hex(6)}.tmp")
-        with smbclient.open_file(zwischen, mode="xb", **v) as f:
-            f.write(daten)
-        smbclient.replace(zwischen, ziel, **v)
+        try:
+            with smbclient.open_file(zwischen, mode="xb", **v) as f:
+                f.write(daten)
+            smbclient.replace(zwischen, ziel, **v)
+        except Exception:
+            try:   # die halbe Zwischendatei nicht liegen lassen
+                smbclient.remove(zwischen, **v)
+            except Exception:  # noqa: BLE001 – gab es sie noch nicht, ist nichts aufzuräumen
+                pass
+            raise
         st = smbclient.stat(ziel, **v)
         return {"groesse": st.st_size, "geaendert": _zeit(st.st_mtime)}
     except Fehler:

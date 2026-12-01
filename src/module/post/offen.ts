@@ -8,6 +8,7 @@ import { pruefFrist } from '../ava/aufmass';
 import { fristEnde } from '../ava/rechnung';
 import { NT_FRISTEN } from '../ava/nachtragsablauf';
 import { sichtbarBis } from './eingang';
+import { ohneUmlaute } from '../../kern/werttext';
 
 export type OffenArt = 'aufgabe' | 'mangel' | 'weisung' | 'termin' | 'verzug' | 'rechnung' | 'skonto' | 'nachtrag' | 'vergabe' | 'firma' | 'bericht' | 'nachreichen' | 'mail' | 'vordruck' | 'wiki' | 'erinnerung' | 'frist' | 'warte';
 /** Auswahl oben in der Liste (wie bisher): „Alle“ ohne „Warte auf“. */
@@ -62,7 +63,7 @@ export function arbeitstageZwischen(von: string, bis: string): number {
   for (let d = plus(von, 1); d <= bis; d = plus(d, 1)) { const t = new Date(`${d}T12:00:00`).getDay(); if (t !== 0 && t !== 6) n++; }
   return n;
 }
-const falten = (t: unknown) => String(t ?? '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]/g, '');
+const falten = (t: unknown) => ohneUmlaute(t).replace(/[^a-z0-9]/g, '');
 
 const erste = (t: unknown) => String(t ?? '').split('\n')[0]!.slice(0, 160);
 const tageText = (n: number) => `${String(n).replace('.', ',')} AT`;

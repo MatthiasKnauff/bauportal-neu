@@ -54,6 +54,7 @@ import { Hinweise } from './baukasten/hinweise';
 import { hinweis } from './unterbau/meldungen';
 import { BUNDESLAENDER } from '../module/verwaltung/beipackzettel';
 import { MailAnAlleFenster } from './versand';
+import { holen, vergessen } from './unterbau/speicher';
 
 export function App() {
   const [bereit, setBereit] = createSignal(false);
@@ -67,9 +68,9 @@ export function App() {
       merkeZustand(z);
     } catch (e) {
       // ohne Netz: mit dem zuletzt bekannten Zustand und den Daten im Gerät weiterarbeiten
-      const alt = localStorage.getItem(MERKER);
+      const alt = holen<Zustand | null>(MERKER, null);
       if (!(e instanceof Netzfehler) || !alt) { setStoerung((e as Error).message); return; }
-      z = JSON.parse(alt) as Zustand;
+      z = alt;
     }
     setZustand(z);
     if (z.benutzer) { await starte(z); setBereit(true); }
@@ -349,7 +350,7 @@ function Portal() {
   const abmelden = async () => {
     if (wartendAnzahl() > 0) { hinweis('Es warten noch Änderungen auf den Server. Bitte erst abmelden, wenn die Verbindung wieder steht.', { art: 'fehler' }); return; }
     try { await ruf('/api/abmelden', {}); } catch { hinweis('Abmelden geht nur mit Verbindung zum Server.', { art: 'fehler' }); return; }
-    localStorage.removeItem(MERKER);
+    vergessen(MERKER);
     await geraetLeeren();
     location.reload();
   };

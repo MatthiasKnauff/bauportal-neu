@@ -6,10 +6,10 @@ import type { Druckquelle, DruckTabelle, Hole } from '../../kern/druck';
 import { istText } from '../../kern/lvarten';
 import { beitrag } from './aufmass';
 import { nachOz, wertung, zaehlt, zahl } from './rechnung';
+import { geld as eur } from '../../kern/werttext';
 
 type E = { id: string; werte: Werte };
 const zt = (n: number | null | undefined) => (n == null ? '' : n.toLocaleString('de-DE', { maximumFractionDigits: 3 }));
-const eur = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** Preisspiegel: je Position die EP der Bieter:innen nebeneinander (der günstigste mit ◆), unten Summe, nach Nachlass und Rang. */
 export function preisspiegelTabelle(positionen: E[], angebote: E[], preise: E[], firma: (kontakt: string) => string): DruckTabelle[] {

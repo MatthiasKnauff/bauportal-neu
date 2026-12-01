@@ -32,7 +32,7 @@ import type { Ansicht, Beipackzettel } from '../kern/modul';
 import type { Zeile } from '../kern/befehl';
 import { ausfuehren, ausfuehrenMehrere, gemerkt, sicht, lebende, rueckgaengig, verlauf, verweisname } from './unterbau/abgleich';
 import { ausdrucke, darf, darfBereich, ich, istAdmin, modell, neueKennung, ruf, zustand } from './unterbau/api';
-import { bauherrVon, gewaehlteVersion, projektId, waehleVersion } from './projekt';
+import { bauherrVon, gewaehlteVersion, projektId, waehleVersion, gewaehltesProjekt } from './projekt';
 import { versionenBauen } from './baukasten/versionen';
 import type { Versionsweg } from '../kern/modul';
 import { Auswahlliste } from './baukasten/auswahlliste';
@@ -99,6 +99,8 @@ import { MailVersand, NachrichtAnhaenge } from './versand';
 import { AvaSuche } from './avasuche';
 import { Rechte } from './rechte';
 import { karteImFenster, setKarteImFenster } from './kartendialog';
+import { heuteIso } from '../kern/datum';
+import { holenText, merkenText } from './unterbau/speicher';
 
 const rolle = (id: unknown) => sicht.rolle?.[String(id ?? '')]?.werte;
 
@@ -577,7 +579,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
     knoepfe: (f) => (darf('abnahme', 'schreiben') && f.projekt ? [{ titel: 'Abnahme vor Ort', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => abnahmeNeu(String(f.projekt)) }] : []) },
   // Wiki: Prüfung unter der Karte, „zu prüfen“ vor dem Titel in der Liste
   wiki_eintrag: { kartenZusatz: (z) => <WikiPruefung z={z} />, zelle: (f, z) => (f.name === 'titel' ? <WikiTitel z={z} /> : undefined),
-    neuVorgabe: () => ({ von: ich().id, am: new Date().toLocaleDateString('sv') }) },
+    neuVorgabe: () => ({ von: ich().id, am: heuteIso() }) },
   postvorgang: { neuVorgabe: () => vorgangVorgabe(), ohneNeu: true, kartenEinschub: { einleitung: (z) => <EinleitungDerArt z={z} />, text: (z) => <AusDemBautagebuch z={z} /> },
     knoepfe: (f) => (darf('postvorgang', 'schreiben') && f.projekt ? [{ titel: 'Neu …', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => setNeuWahlOffen(String(f.projekt)) }] : []) },
   besprechung: { kartenOben: (z) => <BesprechungAbgleich z={z} />, kartenEinschub: { [GRUNDLAGEN[GRUNDLAGEN.length - 1]![0]]: (z) => <GrundlagenMerken z={z} /> } },
@@ -709,7 +711,7 @@ function ProjektAnsicht(p: { modul: Beipackzettel; ansicht: Ansicht }) {
   const m = modell(p.ansicht.objekt!);
   const schluessel = `${p.modul.id}.${p.ansicht.id}`;
   const bereich = zustand()!.module.flatMap((x) => x.versionen ?? []).find((v) => v.bereich === m.versionsBereich);
-  const projekt = () => { const id = projektId(); const z = id ? sicht.projekt?.[id] : undefined; return z && !z.geloescht ? z : undefined; };
+  const projekt = gewaehltesProjekt;
   const versionen = createMemo(() => (!bereich || !projekt() ? [] : lebende('version').filter((v) => v.werte.projekt === projekt()!.id && v.werte.bereich === bereich.bereich)
     .sort((x, y) => String(x.werte.name).localeCompare(String(y.werte.name), 'de', { numeric: true }))));
   const aktiv = createMemo(() => { const g = projekt() && bereich ? gewaehlteVersion(projekt()!.id, bereich.bereich) : undefined; return versionen().find((v) => v.id === g) ?? versionen().find((v) => v.werte.gueltig) ?? versionen()[0]; });
@@ -753,8 +755,8 @@ function ProjektAnsicht(p: { modul: Beipackzettel; ansicht: Ansicht }) {
   );
   // Listen ohne Versionen und ohne eigene Seite: auch über alle Projekte (Schalter über der Liste, gemerkt je Ansicht)
   const umfangMoeglich = !bereich && !anpassung(m.name, schluessel).mitte && !anpassung(m.name, schluessel).fest;   // mit festem Zusammenhang (z. B. eine Türliste) nur im Projekt
-  const [alle, setAlle] = createSignal(umfangMoeglich && (() => { try { return localStorage.getItem(`bp.umfang.${schluessel}`) === 'alle'; } catch { return false; } })());
-  const umfang = (a: boolean) => { setAlle(a); try { localStorage.setItem(`bp.umfang.${schluessel}`, a ? 'alle' : 'projekt'); } catch { /* gesperrt */ } };
+  const [alle, setAlle] = createSignal(umfangMoeglich && holenText(`bp.umfang.${schluessel}`) === 'alle');
+  const umfang = (a: boolean) => { setAlle(a); merkenText(`bp.umfang.${schluessel}`, a ? 'alle' : 'projekt'); };
   const umfangLeiste = () => (
     <div class="umfang-leiste">
       <div class="auswahl" role="radiogroup" aria-label="Umfang">

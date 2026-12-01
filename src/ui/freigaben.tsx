@@ -12,6 +12,7 @@ import { darf, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { mailSchreiben } from './versand';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
+import { datumText as datum, heuteIso } from '../kern/datum';
 
 export type FreigebenAuftrag = {
   projekt: string; inhalt: 'bauzeitenplan'; titel: string;
@@ -28,7 +29,6 @@ export const freigeben = (a: FreigebenAuftrag) => setAuftrag(a);
 export const partnerLink = (schluessel: string) => `${location.origin}/partner/${schluessel}`;
 
 const plus = (monate: number) => { const d = new Date(); d.setMonth(d.getMonth() + monate); return d.toLocaleDateString('sv'); };
-const datum = (iso: Wert | undefined) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('.') : '');
 
 export function FreigebenFenster() {
   return <Show when={auftrag()} keyed>{(a) => <Freigeben a={a} onZu={() => setAuftrag(null)} />}</Show>;
@@ -100,7 +100,7 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
         <h3>Links ({liste().length})</h3>
         <Show when={liste().length} fallback={<p class="still-text">Noch keine Links.</p>}>
           <For each={liste()}>{(f) => {
-            const aus = () => f.werte.zurueckgezogen === true || (!!f.werte.gueltig_bis && String(f.werte.gueltig_bis).slice(0, 10) < new Date().toLocaleDateString('sv'));
+            const aus = () => f.werte.zurueckgezogen === true || (!!f.werte.gueltig_bis && String(f.werte.gueltig_bis).slice(0, 10) < heuteIso());
             return <div class="freigabe-link" classList={{ aus: aus() }}>
               <div class="freigabe-kopf"><b>{String(f.werte.name ?? '')}</b>
                 <span class="pille">{plan ? (f.werte.art === 'fest' ? `fest · ${datum(f.werte.erstellt)}` : 'mitlaufend') : `${freigabeDateien(f.werte).length} Dateien${f.werte.inhalt === 'plaene' ? ' · zum Einzeichnen' : ''}`}</span>

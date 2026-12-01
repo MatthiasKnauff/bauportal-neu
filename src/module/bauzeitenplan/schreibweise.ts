@@ -9,7 +9,6 @@ export function dauerLesen(text: string, woche = 5): number | null {
   const n = Number(m[1]!.replace(',', '.'));
   return Math.round(m[2] && /^w/i.test(m[2]) ? n * woche : n);
 }
-export const dauerSchreiben = (d: number): string => `${d} ${d === 1 ? 'Tag' : 'Tage'}`;
 
 export interface Vorgaenger { nr: number; art: Art; abstand: number }
 const ARTEN = new Set(['ea', 'aa', 'ee', 'ae']);

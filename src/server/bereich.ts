@@ -1,14 +1,14 @@
 // Bereiche der Verwaltung (wie bisher je Rolle „– · sehen · ändern“): die eine Prüfung für Seiten der Verwaltung, die nicht nur
 // Objekte zeigen (Ablage prüfen, Updates, Aufbau, Zugänge). Entschieden wird wie überall in der Datenbank (bp_darf, Objekt „bereich:…“).
 import type { FastifyRequest } from 'fastify';
-import { alsBenutzer, type Db } from './db';
+import { type Db, darf } from './db';
 import { Ablehnung, regelAnmelden } from './protokoll';
 import { ROLLEN } from '../kern/rechte';
 
 export async function pruefeBereich(db: Db, req: FastifyRequest, bereich: string, art: 'lesen' | 'schreiben'): Promise<void> {
   const wer = req.benutzer!;
   if (wer.admin) return;
-  const ok = await alsBenutzer(db, wer, async (c) => (await c.query('select bp_darf($1, $2, null) as ok', [`bereich:${bereich}`, art])).rows[0].ok === true);
+  const ok = await darf(db, wer, `bereich:${bereich}`, art);
   if (!ok) throw new Ablehnung(art === 'lesen' ? 'Diesen Bereich der Verwaltung darfst du nicht sehen' : 'Das darfst du in diesem Bereich der Verwaltung nicht ändern');
 }
 

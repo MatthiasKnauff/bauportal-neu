@@ -1,6 +1,7 @@
 // Projektordner nach der Projektvorlage des Büros (wie bisher, 24.11.2026): Die Vorlage ist ein Ordner der Ablage („A0 Projektvorlage
 // LEER“ – eingestellt oder gefunden), ihr Kürzel („A000“) steht für das Kürzel des Projekts. Beim Anlegen eines Projekts entstehen
 // ihre Ordner, ihre Dateien werden kopiert; frei benannte Platzhalter („A000 Gewerk 1“) bleiben weg. Reine Logik ohne Dateiserver.
+import { ohneUmlaute } from '../../kern/werttext';
 
 export interface Baumeintrag { pfad: string; ordner: boolean }
 
@@ -45,8 +46,6 @@ export function vorlageFinden(namen: string[]): string | null {
   return k.sort((a, b) => Number(!/leer/i.test(a)) - Number(!/leer/i.test(b)) || a.localeCompare(b, 'de'))[0] ?? null;
 }
 
-/** Windows-tauglicher Ordnername. */
-export const ordnerName = (t: string) => (t ?? '').replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '');
 /** Beginnt der Ordnername mit genau diesem Kürzel („A450.1“ passt auf „A450.1 Kordts“, nicht auf „A450.10 …“)? */
 export function hatKuerzel(name: string, code: string): boolean {
   const n = (name ?? '').toLowerCase(), c = (code ?? '').toLowerCase();
@@ -72,7 +71,7 @@ export async function projektPfad(code: string, name: string, ordnerIn: (pfad: s
   return pfad.join('/');
 }
 
-const wortform = (t: string) => t.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');
+const wortform = (t: string) => ohneUmlaute(t);
 /** Vorschlag für eine lose Datei im Projektordner: der Ordner der Vorlage, dessen Name (ohne Kürzel und Nummer) in ihrem Namen
  *  vorkommt – der tiefste zuerst; passt keiner, bleibt sie liegen (leer). */
 export function einsortieren(datei: string, ordner: string[]): string {

@@ -268,7 +268,6 @@ export function duplizieren(v: VM[], l: L[], ids: Iterable<string>, n: number, a
 // für jede Leistung darunter – so bleibt der Ablauf wie berechnet.
 
 export type Gruppenebene = 'teil' | 'phase' | 'gewerk' | 'firma';
-export const GRUPPENEBENEN: { wert: Gruppenebene; titel: string }[] = [{ wert: 'teil', titel: 'Gebäudeteil' }, { wert: 'phase', titel: 'Bauphase' }, { wert: 'gewerk', titel: 'Gewerk' }, { wert: 'firma', titel: 'Firma' }];
 export interface GV extends V { kennung?: string; name: string; gewerk?: string; firma?: string; abschnitt?: string; teil?: string }
 
 /** Gliederungszeilen, die das Gruppieren selbst bildet (vom Assistenten oder einem früheren Gruppieren). */

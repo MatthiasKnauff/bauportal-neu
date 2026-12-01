@@ -3,8 +3,8 @@
 // Frist, verschickt gebündelt über die zentrale Versandstelle (Verwaltung → Mail & Versand). Reine Rechnung; der Server führt aus.
 import type { Werte } from '../../kern/modell';
 import { EINTRAGSARTEN, MIT_ERLEDIGT, MIT_FRIST } from './beipackzettel';
+import { datumText as tag } from '../../kern/datum';
 
-const tag = (iso: unknown) => { const s = String(iso ?? ''); return /^\d{4}-\d\d-\d\d/.test(s) ? `${s.slice(8, 10)}.${s.slice(5, 7)}.${s.slice(0, 4)}` : ''; };
 
 /** Soll für diesen Eintrag eine Erinnerung warten – und mit welchem Text? null: keine (keine Frist, erledigt, niemand zu erinnern). */
 export function erinnerungFuer(e: Werte, projekt: string, bericht: { nummer?: unknown; datum?: unknown }): { betreff: string; text: string; faellig: string } | null {

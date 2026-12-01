@@ -9,6 +9,8 @@ import type { Feld, ObjektModell, Wert, Werte } from './modell';
 import { nachOz } from './oz';
 import { skizzenEinsetzen, type Angeheftet, type BildAdresse } from './skizze';
 import { istHinweis, istZuschlag, mengeVon, merktext, nachKennung, zaehltZurSumme, zuschlagAuf } from './lvarten';
+import { geld } from './werttext';
+import { htmlText as sicher } from './xml';
 
 export type Druckblock =
   | { id: string; art: 'briefkopf' }                                   // Büro links, Projekt rechts
@@ -274,7 +276,6 @@ export function feldtext(f: Feld, w: Wert | undefined, verweis: (ziel: string, i
   return String(w);
 }
 
-const sicher = (t: string) => t.replace(/[&<>"']/g, (z) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[z]!);
 
 const WOCHENTAGE = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 /**
@@ -578,7 +579,6 @@ export function folgeOben(l: Layout, r: Rand): number {
 }
 
 // ------------------------------------------------------------------ Leistungsverzeichnis
-const geld = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const zahlVon = (w: Wert | undefined) => { const n = typeof w === 'number' ? w : Number(String(w ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
 
 /** Die Tabelle des LV: Titel öffnen eine Gruppe (Ebene aus der OZ), nach ihrer letzten Position steht die Titelsumme. */

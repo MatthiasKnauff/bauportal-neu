@@ -10,6 +10,7 @@ import { base64 } from './bilder';
 import { hinweis } from '../unterbau/meldungen';
 import { angeheftet } from '../../kern/skizze';
 import { Skizzenwerkzeug, WERKZEUG_AB_WERK, auswahl, gemeinsam, nachStrich, pdfMitSkizze, Skizzenebene, strichSpeichern, striche, zeigerAlsStriche, type Zeiger } from './skizze';
+import { herunterladen } from './herunterladen';
 
 /** skizze: auf dieses PDF lässt sich skizzieren (E3, 27.11.2026) – die Striche liegen als eigene Ebene darauf (Ziel, Projekt). */
 export interface Ansehbar { url: string; name: string; typ: 'bild' | 'pdf'; skizze?: { projekt: string; ziel: string } }
@@ -59,8 +60,7 @@ export function Ansehen() {
     let neu: Uint8Array;
     try { neu = await pdfMitSkizze(new Uint8Array(await b.arrayBuffer()), aufDatei()); }
     catch (err) { hinweis(`Das PDF mit Skizze ließ sich nicht erzeugen: ${(err as Error).message}`, { art: 'fehler' }); return; }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([neu as BlobPart], { type: 'application/pdf' })); a.download = j.name.replace(/\.pdf$/i, ' (mit Skizze).pdf'); a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    herunterladen(new Blob([neu as BlobPart], { type: 'application/pdf' }), j.name.replace(/\.pdf$/i, ' (mit Skizze).pdf'));
   };
   // „In den Plan übernehmen“ (E3): das PDF mit den Kommentaren neben den Plan im Projektordner – nur für Dateien dort
   const planPfad = () => { const z = skizze()?.ziel ?? ''; return z.startsWith('datei:') && !z.startsWith('datei:dokument/') ? z.slice(6) : ''; };

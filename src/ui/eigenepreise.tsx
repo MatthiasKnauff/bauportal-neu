@@ -12,9 +12,9 @@ import { modell } from './unterbau/api';
 import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
 import { darf, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { heuteIso as tag } from '../kern/datum';
 
 const geld = (n: number | null) => (n == null ? '–' : `${n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`);
-const tag = () => new Date().toLocaleDateString('sv');
 const ART = { auftrag: 'Auftrag', median: 'Median Angebote', hand: 'notiert' } as const;
 const name = (objekt: string, id: string | null, felder: string[]) => { const w = id ? sicht[objekt]?.[id]?.werte : undefined; return w ? felder.map((f) => w[f]).filter(Boolean).join(' ') : ''; };
 

@@ -24,7 +24,10 @@ const attrappe = http.createServer(async (req, res) => {
     const inhalt = await (await fetch(`${src}/contents?access_token=${encodeURIComponent(token)}`)).arrayBuffer();
     const id = String(wopi.size + 1); wopi.set(id, { src, token, stand: info.LastModifiedTime });
     res.setHeader('content-type', 'text/html; charset=utf-8');
-    res.end(`<p id="name">${info.BaseFileName}</p><p id="groesse">${inhalt.byteLength}</p><p id="schreiben">${info.UserCanWrite}</p>
+    res.end(`<p id="name">${info.BaseFileName}</p><p id="groesse">${inhalt.byteLength}</p><p id="schreiben">${info.UserCanWrite}</p><p id="herkunft">${info.PostMessageOrigin}</p>
+      <script>parent.postMessage(JSON.stringify({ MessageId: 'App_LoadingStatus', Values: { Status: 'Frame_Ready' } }), '${info.PostMessageOrigin}');
+        addEventListener('message', (e) => { const m = JSON.parse(e.data); document.getElementById('host').textContent += m.MessageId + ' ';
+          if (m.MessageId === 'Action_Save') parent.postMessage(JSON.stringify({ MessageId: 'Action_Save_Resp', Values: { success: true } }), '${info.PostMessageOrigin}'); });</script><p id="host"></p>
       <button id="speichern" onclick="fetch('/office/speichern?id=${id}').then(r=>r.text()).then(t=>document.getElementById('ergebnis').textContent=t)">speichern</button><p id="ergebnis"></p>`);
     return;
   }
@@ -85,8 +88,11 @@ ok(fs.readdirSync(`${SMB}/2026-01 Office/Schriftverkehr/_Fassungen/Brief an Bauh
 // falscher Schlüssel: abgelehnt
 const fremd = await a.request.get(`${B}/wopi/files/${Buffer.from(`${p}\nSchriftverkehr/Brief an Bauherrn.docx`).toString('base64url')}?access_token=abc.def`);
 ok(fremd.status() === 401, 'WOPI ohne gültigen Schlüssel: abgelehnt');
+ok(await rahmen.locator('#herkunft').innerText() === B, 'der Editor erfährt die Adresse der Seite (PostMessageOrigin) – nur dorthin meldet er sich');
+await rahmen.getByText('Host_PostmessageReady').waitFor();
 await ed.getByRole('button', { name: '✕ Schließen' }).click();
 await ed.waitFor({ state: 'detached' });
+ok(true, 'Schließen: der Editor speichert, antwortet – das Fenster geht zu (ohne Wartezeit)');
 // Karte: Bearbeiten und Fassung zurückholen
 await a.getByText('Brief an Bauherrn.docx').first().click();
 const karte = a.locator('.platz-rechts');

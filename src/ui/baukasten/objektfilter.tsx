@@ -11,6 +11,7 @@ import type { FilterArt } from './filterkaesten';
 import type { SeitenAbschnitt } from './seitenliste';
 import { anzeige } from './feld';
 import { geaendert, lebende, sicht } from '../unterbau/abgleich';
+import { holenText, merkenText } from '../unterbau/speicher';
 
 const vergleich = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
 
@@ -67,8 +68,8 @@ export function objektFilter(o: { schluessel: string; modell: ObjektModell; lfs:
   // Start wie im bisherigen Bauportal: mit den Beteiligten des gewählten Projekts – außer die Person will es ohne
   const betNr = lfs.findIndex((lf) => lf.beteiligt), betKey = `l${betNr}`;
   const OHNE = `bp.ohneProjekt.${p.schluessel}`;
-  const [ohneProjekt, setOhneProjekt] = createSignal((() => { try { return localStorage.getItem(OHNE) === 'ja'; } catch { return false; } })());
-  const ohneMerken = (an: boolean) => { setOhneProjekt(an); try { localStorage.setItem(OHNE, an ? 'ja' : 'nein'); } catch { /* gilt dann bis zum Neuladen */ } };
+  const [ohneProjekt, setOhneProjekt] = createSignal(holenText(OHNE) === 'ja');
+  const ohneMerken = (an: boolean) => { setOhneProjekt(an); merkenText(OHNE, an ? 'ja' : 'nein'); };
   if (o.start?.length) setBed(o.start.reduce((b, s) => { const nr = lfs.findIndex((lf) => lf.feld === s.feld); return nr < 0 ? b : s.werte.reduce((x, w) => umschalten(x, `l${nr}`, w), b); }, bed()));
   if (betNr >= 0 && !o.start?.length) createEffect(on(projektId, (pid, alt) => untrack(() => {
     const drin = werteIn(bed(), betKey);

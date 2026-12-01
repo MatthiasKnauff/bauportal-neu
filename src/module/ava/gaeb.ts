@@ -7,6 +7,7 @@ import { gaebFeld, gaebText, gaebZusammen } from '../../kern/textergaenzung';
 import { istHinweis, istZuschlag, zuschlagAuf } from '../../kern/lvarten';
 import type { Werte } from '../../kern/modell';
 import { nachOz } from '../../kern/oz';
+import { heuteIso } from '../../kern/datum';
 
 export interface GaebPosten {
   kennung: string;                 // ID aus der Datei oder die OZ – bleibt beim nächsten Einlesen derselbe Eintrag
@@ -143,7 +144,7 @@ export function gaebSchreiben(lv: { projekt: string; name: string; nummer: strin
     const items = hier.filter((x) => x.art !== 'titel');
     return ctg + (items.length ? `<Itemlist>${items.map((x) => item(x, vorne)).join('')}</Itemlist>` : '');
   };
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<GAEB xmlns="http://www.gaeb.de/GAEB_DA_XML/DA${dp}/3.2"><GAEBInfo><Version>3.2</Version><ProgSystem>Bauportal</ProgSystem><Date>${new Date().toISOString().slice(0, 10)}</Date></GAEBInfo>`
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<GAEB xmlns="http://www.gaeb.de/GAEB_DA_XML/DA${dp}/3.2"><GAEBInfo><Version>3.2</Version><ProgSystem>Bauportal</ProgSystem><Date>${heuteIso()}</Date></GAEBInfo>`
     + `<PrjInfo><NamePrj>${xmlText(lv.projekt)}</NamePrj></PrjInfo><Award><DP>${dp}</DP><BoQ ID="${id()}"><BoQInfo><Name>${xmlText(lv.nummer)}</Name><LblBoQ>${xmlText(lv.name)}</LblBoQ></BoQInfo><BoQBody>${body('')}</BoQBody></BoQ></Award></GAEB>\n`;
 }
 

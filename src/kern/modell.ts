@@ -114,6 +114,8 @@ export class Eingabefehler extends Error {
 
 const NAME = /^[a-z][a-z0-9_]{0,40}$/;
 export const KENNUNG = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Ist das eine Kennung (UUID)? – vor jeder Abfrage mit einer Kennung von außen. */
+export const istKennung = (x: unknown): x is string => typeof x === 'string' && KENNUNG.test(x);
 
 /** Prüft die Modellbeschreibung selbst – läuft beim Start und in den Tests. */
 export function pruefeModell(m: ObjektModell): void {

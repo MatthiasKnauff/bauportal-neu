@@ -10,17 +10,18 @@ import { gaebLesen } from '../module/ava/gaeb';
 import { lvZeilen } from '../module/ava/lvbaum';
 import { ausGaeb, ausLv, katalogEintraege, standAusName, type Rohzeile } from '../module/kataloge/importieren';
 import { Dienstfehler, dienst } from './ablage';
-import { SYSTEM, alsBenutzer, type Db } from './db';
+import { SYSTEM, alsBenutzer, type Db, darf as darfDas } from './db';
 import { ALLES_GESEHEN, Ablehnung, vorgangAusfuehren } from './protokoll';
 import { nachschlagEinspielen } from './updates';
 import { allplanZip, standardelemente } from '../module/kataloge/allplan';
 import { schichtFamilien } from '../module/kataloge/schichten';
 import { alleCodes, vorlageLesen } from '../module/gebaeudemodell/baukasten';
+import { heuteIso } from '../kern/datum';
 
 const GRENZE = 200 * 1024 * 1024;
 
 export function baudatenImportRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>; nachBefehlen: () => void }): void {
-  const darf = (req: FastifyRequest) => alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query("select bp_darf('importkatalog', 'schreiben', null) as d")).rows[0].d as boolean);
+  const darf = (req: FastifyRequest) => darfDas(e.db, req.benutzer!, 'importkatalog', 'schreiben');
   const vorhanden = async (name: string) => (await e.db.query("select id from o_importkatalog where lower(name) = lower($1) and not geloescht", [name])).rows[0]?.id as string | undefined;
 
   app.post('/api/baudaten/import', { preHandler: e.nurAngemeldet, bodyLimit: Math.ceil(GRENZE * 1.4) }, async (req, reply) => {
@@ -59,7 +60,7 @@ export function baudatenImportRouten(app: FastifyInstance, e: { db: Db; register
     if (!eintraege.length) throw new Ablehnung('Darin stehen keine Positionen');
     // erst der Eintrag (Befehl, prüft die Rechte), dann die Positionen
     const id = (await vorhanden(name)) ?? randomUUID(), neu = !(await vorhanden(name));
-    const werte = { name, quelle: quelle.slice(0, 200), anzahl: eintraege.length, eingelesen: new Date().toISOString().slice(0, 10), preisstand: stand || null, ...(b.lizenz ? { lizenz: String(b.lizenz).slice(0, 2000) } : {}) };
+    const werte = { name, quelle: quelle.slice(0, 200), anzahl: eintraege.length, eingelesen: heuteIso(), preisstand: stand || null, ...(b.lizenz ? { lizenz: String(b.lizenz).slice(0, 2000) } : {}) };
     const befehl: Befehl = { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'importkatalog', art: neu ? 'anlegen' : 'aendern', objektId: id, werte } as Befehl;
     await vorgangAusfuehren(e.db, e.register, req.benutzer!, [befehl]);
     await nachschlagEinspielen(e.db, e.register.nachschlag('importposition')!, eintraege, { feld: 'katalog', wert: name });

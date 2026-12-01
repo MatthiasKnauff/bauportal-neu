@@ -4,13 +4,14 @@
 // ausgeführt wird erst nach Bestätigung, als ein Schritt im Rückgängig.
 import type { Wert } from '../../kern/modell';
 import type { Vorlage } from './bearbeiten';
+import { ohneUmlaute } from '../../kern/werttext';
 
 export interface SatzV { id: string; name: string; dauer: number; fortschritt: number; gruppe: boolean; anfang: string /* ISO, wie gerechnet */; vorgaenger: string[] }
 export interface SatzSchritt { id: string; name: string; vorher: string; nachher: string }
 export type SatzErgebnis = { fehler: string } | { schritte: SatzSchritt[]; befehle: Vorlage[] };
 
 const ZAHL: Record<string, number> = { ein: 1, eine: 1, einen: 1, einem: 1, zwei: 2, drei: 3, vier: 4, 'fünf': 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, halbe: 0.5 };
-const falten = (s: string) => s.toLowerCase().normalize('NFC').replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');
+const falten = (s: string) => ohneUmlaute(s.normalize('NFC'));
 const zahl = (s: string): number | null => { const k = s.toLowerCase(); if (k in ZAHL) return ZAHL[k]!; const n = Number(s.replace(',', '.')); return Number.isFinite(n) ? n : null; };
 const N = '(\\d+(?:[.,]\\d+)?|ein|eine|einen|einem|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn)';
 const EINH = '(arbeitstage?n?|at|tage?n?|wochen?|wo)';

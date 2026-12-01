@@ -5,6 +5,8 @@ import type { Wert } from '../../kern/modell';
 import { abschnitteSchreiben, type Art } from './rechnung';
 import { isoAus, tagAus } from './kalender';
 import type { Plan } from './plan';
+import { datumText as de, heuteIso } from '../../kern/datum';
+import { htmlText } from '../../kern/xml';
 
 type W = Record<string, Wert>;
 export interface Altplan {
@@ -37,7 +39,7 @@ export function altplanLesen(roh: unknown, vor: string): Altplan {
   const hinweise: string[] = [];
   const cal = (p.cal && typeof p.cal === 'object' ? p.cal : {}) as Record<string, unknown>;
   const farben = (p.gwColors && typeof p.gwColors === 'object' ? p.gwColors : {}) as Record<string, string>;
-  const anfang = datum(p.startDate) || datum(p.start) || new Date().toLocaleDateString('sv');
+  const anfang = datum(p.startDate) || datum(p.start) || heuteIso();
   const land = cal.state_hand && LAENDER.has(text(cal.state)) ? text(cal.state) : '';
   const frei = (Array.isArray(cal.free) ? (cal.free as Record<string, unknown>[]) : []).flatMap((f, i) => {
     const von = datum(f.from);
@@ -91,7 +93,6 @@ export function planJsonAus(plan: Plan, name: string, zeitplan: W, frei: { werte
   }, null, 1);
 }
 
-const de = (iso: string) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '');
 /** Excel/CSV (Semikolon, UTF-8 mit BOM – so öffnet Excel Umlaute richtig). */
 export function csvAus(plan: Plan): string {
   const kopf = ['Nr.', 'Gliederung', 'Leistung', 'Dauer (Arbeitstage)', 'Anfang', 'Ende', 'Vorgänger', 'Gewerk', 'Unternehmer', '% abgeschlossen', 'kritisch', 'Puffer (Arbeitstage)'];
@@ -101,7 +102,7 @@ export function csvAus(plan: Plan): string {
 
 /** MS-Project-XML (MSPDI): öffnet sich in MS Project und anderer Projektsoftware. */
 export function mspdiAus(plan: Plan, titel: string): string {
-  const x = (t: unknown) => String(t ?? '').replace(/[&<>"']/g, (z) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[z]!);
+  const x = (t: unknown) => htmlText(String(t ?? ''));
   const uid = new Map(plan.reihe.map((v, i) => [v.id, i + 1]));
   const typ: Record<Art, number> = { ee: 0, ea: 1, ae: 2, aa: 3 };
   const start = plan.zeilen.length ? plan.zeilen.reduce((m, z) => (z.termin.anfang < m ? z.termin.anfang : m), plan.zeilen[0]!.termin.anfang) : plan.kal.anfangsdatum(0);

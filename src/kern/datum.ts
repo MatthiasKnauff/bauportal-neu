@@ -4,6 +4,8 @@ import type { DatumVorschlag } from './modell';
 export type { DatumVorschlag };
 const zwei = (n: number) => String(n).padStart(2, '0');
 export const isoVon = (d: Date) => `${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())}`;
+/** Heute als JJJJ-MM-TT, nach der Uhr hier – nie über toISOString (Weltzeit: kurz nach Mitternacht wäre das noch gestern). */
+export const heuteIso = (): string => isoVon(new Date());
 const gueltig = (j: number, m: number, t: number) => { const d = new Date(j, m - 1, t); return d.getFullYear() === j && d.getMonth() === m - 1 && d.getDate() === t ? isoVon(d) : null; };
 
 /** Abstand zu einem Datum (ISO) – Tage, Wochen, Monate (Monatsende bleibt im Monat: 31.01. + 1 Monat = 28./29.02.). */
@@ -31,6 +33,11 @@ export function datumAusText(roh: string, heute: Date = new Date()): string | nu
 
 /** JJJJ-MM-TT → TT.MM.JJJJ (sonst unverändert). */
 export const datumText = (iso: unknown): string => { const s = String(iso ?? ''); return /^\d{4}-\d{2}-\d{2}/.test(s) ? `${s.slice(8, 10)}.${s.slice(5, 7)}.${s.slice(0, 4)}` : s; };
+
+export const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+
+/** JJJJ-MM-TT → TT.MM. (sonst leer). */
+export const datumKurz = (iso: unknown): string => { const s = String(iso ?? ''); return /^\d{4}-\d{2}-\d{2}/.test(s) ? `${s.slice(8, 10)}.${s.slice(5, 7)}.` : ''; };
 
 /** Vorschläge zum Antippen (Stellschraube am Feld); ab Werk +1 Woche · +2 Wochen · +1 Monat ab heute. */
 export const DATUM_VORSCHLAEGE: DatumVorschlag[] = [{ titel: '+1 Woche', wochen: 1 }, { titel: '+2 Wochen', wochen: 2 }, { titel: '+1 Monat', monate: 1 }];

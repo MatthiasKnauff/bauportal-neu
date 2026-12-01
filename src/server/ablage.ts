@@ -5,15 +5,17 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:
 import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import { ablageordner, wahlBezug, type Ablagerolle, type Platzhalter } from '../kern/ablageordner';
-import { Eingabefehler } from '../kern/modell';
-import { einsortieren, kuerzel, ordnerName, projektPfad, vorlageFinden, vorlagePlan, type Baumeintrag } from '../module/projekte/projektordner';
+import { ablageordner, wahlBezug, type Ablagerolle, type Platzhalter, ordnerName, endungVon } from '../kern/ablageordner';
+import { Eingabefehler, istKennung } from '../kern/modell';
+import { einsortieren, kuerzel, projektPfad, vorlageFinden, vorlagePlan, type Baumeintrag } from '../module/projekte/projektordner';
 import { ABLAGE_ID } from '../module/verwaltung/beipackzettel';
 import type { Modulregister } from '../kern/modul';
-import { alsBenutzer, spalte, tabelle, type Db, type Verbindung } from './db';
+import { alsBenutzer, darf, spalte, tabelle, type Db, type Verbindung } from './db';
+
 import { pruefeBereich } from './bereich';
 import { Ablehnung } from './protokoll';
 import type { Benutzer } from './anmeldung';
+import { heuteIso } from '../kern/datum';
 
 // ---------- Geheimnisse: verschlüsselt in der Datenbank, der Schlüssel liegt im Daten-Volume ----------
 let schluessel: Buffer | undefined;
@@ -108,7 +110,7 @@ export async function platzhalterAus(c: Verbindung, register: Modulregister, obj
   const firmaFeld = register.modell(objekt)?.felder.find((f) => (f.name === 'firma' || f.name === 'bieter') && f.art === 'verweis' && f.ziel === 'kontakt');
   const firmaId = firmaFeld ? ((werte[firmaFeld.name] as string | undefined) || null) : null;
   return { projekt: projektnummer, lv: lv ? [lv.nummer, lv.name].filter(Boolean).join(' ') : '', gewerk: lv ? await name('gewerk', lv.gewerk) : '',
-    firma: await name('kontakt', firmaId), datum: new Date().toISOString().slice(0, 10), firmaId };
+    firma: await name('kontakt', firmaId), datum: heuteIso(), firmaId };
 }
 
 /** Text (je Seite, Scans über die Texterkennung) und Vorschaubild einer hochgeladenen Datei – der Dateidienst speichert dabei nichts. */
@@ -145,11 +147,20 @@ export async function originalLesen(db: Db, e: { projekt: string; projektordner:
 }
 /** Eine Datei aus dem Projektordner als Ganzes (z. B. für das Antragspaket) – nur, wenn man das Projekt sehen darf. */
 export async function projektdateiLesen(db: Db, wer: Benutzer, projekt: string, pfad: string): Promise<Buffer> {
-  const z = await alsBenutzer(db, wer, async (c) => (await c.query('select ordner from o_projekt where id = $1 and not geloescht', [projekt])).rows[0]);
+  return Buffer.from(await (await dienst('/datei', { zugang: await zugang(db), pfad: sauber(await projektordnerVon(db, wer, projekt), pfad) }, 120000)).arrayBuffer());
+}
+/** Ordner des Projekts auf dem Dateiserver – nur, wenn die Person das Projekt sehen darf (das entscheidet die Datenbank). */
+export async function projektordnerVon(db: Db, wer: Benutzer, projekt: unknown): Promise<string> {
+  const z = await alsBenutzer(db, wer, async (c) => (await c.query('select ordner from o_projekt where id = $1 and not geloescht', [istKennung(projekt) ? projekt : null])).rows[0]);
   if (!z) throw new Dienstfehler('Das Projekt gibt es nicht oder du darfst es nicht sehen', 404);
   if (!z.ordner) throw new Dienstfehler('Diesem Projekt ist noch kein Ordner auf dem Dateiserver zugeordnet', 409);
-  return Buffer.from(await (await dienst('/datei', { zugang: await zugang(db), pfad: sauber(z.ordner as string, pfad) }, 120000)).arrayBuffer());
+  return String(z.ordner);
 }
+/** Störung des Dateiservers als Antwort mit ihrem Status – alles andere ist ein Programmfehler und geht weiter. */
+export const meldeDienstfehler = (reply: FastifyReply, err: unknown) => {
+  if (err instanceof Dienstfehler) return reply.code(err.status).send({ fehler: err.message });
+  throw err;
+};
 /** Vorschaubild aus der Datenbank senden (Foto, Dokument) – wer es sehen darf, hat der Aufrufer geprüft. */
 export async function vorschauSenden(db: Db, reply: FastifyReply, id: string, darf: boolean): Promise<FastifyReply> {
   const bild = darf ? (await db.query('select bild from kern_vorschau where id = $1', [id])).rows[0]?.bild as Buffer | undefined : undefined;
@@ -162,7 +173,7 @@ export async function originalSenden(db: Db, reply: FastifyReply, d: { projekt: 
   if (!d) return reply.code(404).send({ fehler: 'Das gibt es nicht (mehr)' });
   try {
     const strom = await originalLesen(db, { projekt: d.projekt, projektordner: d.ordner || null, ort: d.ort, pfad: d.pfad });
-    const art = DATEIARTEN[d.name.split('.').pop()!.toLowerCase()];
+    const art = DATEIARTEN[endungVon(d.name)];
     return reply.header('content-type', art ?? 'application/octet-stream').header('content-disposition', `${art ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(d.name)}`)
       .header('cache-control', 'private, no-store').header('x-content-type-options', 'nosniff').send(strom);
   } catch (err) { if (err instanceof Dienstfehler) return reply.code(err.status).send({ fehler: err.message }); throw err; }
@@ -176,23 +187,13 @@ const ARTEN: Record<string, string> = { pdf: 'application/pdf', png: 'image/png'
 export function ablageRouten(app: FastifyInstance, e: { db: Db; umgebung: string; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
   const { db } = e;
   const nurLesen = e.umgebung === 'test';   // der Testserver verändert die Ablage nie
-  const melde = (reply: FastifyReply, err: unknown) => {
-    if (err instanceof Dienstfehler) return reply.code(err.status).send({ fehler: err.message });
-    throw err;
-  };
-  /** Ordner des Projekts – nur, wenn der Benutzer das Projekt sehen darf (das entscheidet die Datenbank). */
-  const projektordner = async (wer: Benutzer, projekt: unknown): Promise<string> => {
-    const z = await alsBenutzer(db, wer, async (c) => (await c.query('select ordner from o_projekt where id = $1 and not geloescht', [String(projekt ?? '').match(/^[0-9a-f-]{36}$/i) ? projekt : null])).rows[0]);
-    if (!z) throw new Dienstfehler('Das Projekt gibt es nicht oder du darfst es nicht sehen', 404);
-    if (!z.ordner) throw new Dienstfehler('Diesem Projekt ist noch kein Ordner auf dem Dateiserver zugeordnet', 409);
-    return z.ordner as string;
-  };
+  const melde = meldeDienstfehler;
+  const projektordner = (wer: Benutzer, projekt: unknown) => projektordnerVon(db, wer, projekt);
 
   // Eingangsordner (Scans vom Kopierer): zeigen, Datei holen, nach dem Ablegen in den Unterordner „verarbeitet“ –
   // der Testserver zeigt und liest nur, verschoben wird nur auf der Produktion.
   const eingang = async (req: FastifyRequest) => {
-    const darf = await alsBenutzer(db, req.benutzer!, async (c) => (await c.query("select bp_darf('dokument', 'schreiben', null) as d")).rows[0].d as boolean);
-    if (!darf) throw new Ablehnung('Dazu fehlt dir das Recht');
+    if (!(await darf(db, req.benutzer!, 'dokument', 'schreiben'))) throw new Ablehnung('Dazu fehlt dir das Recht');
     const z = (await db.query('select eingang, eingang_fertig from o_ablage where id = $1', [ABLAGE_ID])).rows[0];
     if (!z?.eingang) throw new Dienstfehler('Der Eingangsordner ist noch nicht eingerichtet (Verwaltung → Ablage)', 409);
     return { ordner: sauber(z.eingang as string), fertig: sauber(z.eingang as string, (z.eingang_fertig as string) || 'verarbeitet') };
@@ -250,9 +251,8 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; umgebung: string
     catch (err) { if (err instanceof Dienstfehler && err.status === 404) return null; throw err; }
   };
   const ordnerstand = async (wer: Benutzer, projekt: unknown) => {
-    const darf = await alsBenutzer(db, wer, async (c) => (await c.query("select bp_darf('projekt', 'schreiben', null) as d")).rows[0].d as boolean);
-    if (!darf) throw new Dienstfehler('Dazu fehlt dir das Recht', 403);
-    const pr = await alsBenutzer(db, wer, async (c) => (await c.query('select nummer, name, ordner from o_projekt where id = $1 and not geloescht', [String(projekt ?? '').match(/^[0-9a-f-]{36}$/i) ? projekt : null])).rows[0]);
+    if (!(await darf(db, wer, 'projekt', 'schreiben'))) throw new Dienstfehler('Dazu fehlt dir das Recht', 403);
+    const pr = await alsBenutzer(db, wer, async (c) => (await c.query('select nummer, name, ordner from o_projekt where id = $1 and not geloescht', [istKennung(projekt) ? projekt : null])).rows[0]);
     if (!pr) throw new Dienstfehler('Das Projekt gibt es nicht oder du darfst es nicht sehen', 404);
     const z = await zugang(db);
     const nummer = String(pr.nummer ?? '').trim(), code = kuerzel(nummer) || nummer;
@@ -294,8 +294,7 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; umgebung: string
 
   // Ordner der ganzen Freigabe durchblättern, um einem Projekt seinen Ordner zuzuordnen – für alle, die Projekte ändern dürfen.
   app.get('/api/ablage/ordner', { preHandler: e.nurAngemeldet }, async (req, reply) => {
-    const darf = await alsBenutzer(db, req.benutzer!, async (c) => (await c.query("select bp_darf('projekt', 'schreiben', null) as d")).rows[0].d as boolean);
-    if (!darf) throw new Ablehnung('Dazu fehlt dir das Recht');
+    if (!(await darf(db, req.benutzer!, 'projekt', 'schreiben'))) throw new Ablehnung('Dazu fehlt dir das Recht');
     try {
       const r = (await (await dienst('/liste', { zugang: await zugang(db), pfad: sauber(String((req.query as { pfad?: string }).pfad ?? '')) })).json()) as { eintraege: Eintrag[] };
       return { ordner: r.eintraege.filter((x) => x.ordner).map((x) => x.name) };

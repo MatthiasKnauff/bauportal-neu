@@ -11,12 +11,13 @@ import type { Anpassung, Mitte } from './baukasten/anpassung';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { anzeige } from './baukasten/feld';
 import { Zeichen } from './baukasten/zeichen';
-import { projektId } from './projekt';
+import { projektId, gewaehltesProjekt } from './projekt';
 import { karteOeffnen } from './kartendialog';
 import { ausfuehren, ebenenWerte, lebende, sicht, wirksameWerte } from './unterbau/abgleich';
 import { geerbt, istLeer } from '../kern/erben';
 import type { Wert } from '../kern/modell';
 import { darf, modell } from './unterbau/api';
+import { merken } from './unterbau/speicher';
 
 const [aktivesLv, setAktivesLv] = createSignal<string | null>(null);
 export { setAktivesLv };
@@ -115,7 +116,7 @@ function abfolge(p: Mitte, ansicht: string) {
 export function AvaProjektKopf(): JSX.Element {
   const app = useContext(AppUmgebung);
   const ansichtTitel = () => app?.reiter().find((r) => r.id === app.aktiv())?.titel ?? 'Ausschreibung';
-  const projekt = () => { const id = projektId(); const z = id ? sicht.projekt?.[id] : undefined; return z && !z.geloescht ? z : undefined; };
+  const projekt = gewaehltesProjekt;
   const feld = (n: string) => modell('projekt').felder.find((f) => f.name === n);
   const wert = (n: string) => { const f = feld(n); return f ? anzeige(f, wirksameWerte(modell('projekt'), projekt()!.werte)[n]) : ''; };
   const strafe = () => (wert('lv_strafe_prozent') ? `${wert('lv_strafe_prozent')} % je ${wert('lv_strafe_tagart') || 'Werktag'}` : 'keine');
@@ -147,7 +148,7 @@ const [kzReihe, setKzReihe] = createSignal<Kz[]>((() => { try { const l = JSON.p
 const kzSchieben = (was: Kz, wohin: Kz) => {
   if (was === wohin) return;
   const r = kzReihe().filter((k) => k !== was); r.splice(r.indexOf(wohin) + (kzReihe().indexOf(was) < kzReihe().indexOf(wohin) ? 1 : 0), 0, was);
-  setKzReihe(r); try { localStorage.setItem(KZ_MERKER, JSON.stringify(r)); } catch { /* gesperrt */ }
+  setKzReihe(r); merken(KZ_MERKER, r);
 };
 export function AvaKennzahlen(p: { lv: Zeile | undefined; ansicht: string }): JSX.Element {
   const z = createMemo(() => (p.lv ? lvZahlen(p.lv.id) : undefined));

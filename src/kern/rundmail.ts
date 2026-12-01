@@ -5,6 +5,9 @@
 // Reine Rechnung: dieselbe Mail für die Vorschau und den Versand (server/rundmail.ts); Bilder kommen als Adresse herein (Vorschau)
 // bzw. als data: (Versand) – mailAnhaenge macht daraus eingebettete Anhänge (cid:), die zeigen alle Mailprogramme.
 
+import { xmlText as esc } from './xml';
+import { istKennung } from './modell';
+
 export interface Meldung {
   k: string;                         // Kennung in der Mail
   quelle: 'neu' | 'frei';
@@ -22,7 +25,6 @@ export const SCHILD = { neu: { text: 'NEU', farbe: '#16a34a' }, gewusst: { text:
 export const HOECHSTENS = 20;
 export const FARBE = '#3b5a8f';   // Kopf und Knopf der Mail
 const t = (v: unknown, n: number) => String(v ?? '').trim().slice(0, n);
-const KENNUNG = /^[0-9a-f-]{36}$/i;
 
 /** Die Meldungen aus dem gespeicherten Feld (JSON) – geprüft und gekürzt; Unbrauchbares fällt weg. */
 export function meldungenLesen(roh: unknown): Meldung[] {
@@ -33,7 +35,7 @@ export function meldungenLesen(roh: unknown): Meldung[] {
     k: t(m.k, 40) || Math.random().toString(36).slice(2, 12), quelle: m.quelle === 'neu' ? 'neu' : 'frei', nid: t(m.nid, 80),
     schild: m.schild === 'gewusst' ? 'gewusst' : 'neu', titel: t(m.titel, 200), text: t(m.text, 3000),
     schritte: (Array.isArray(m.schritte) ? m.schritte : []).map((s) => t(s, 300)).filter(Boolean).slice(0, 8),
-    bild: KENNUNG.test(String(m.bild ?? '')) ? String(m.bild) : '', app: t(m.app, 40), ansicht: t(m.ansicht, 60) }));
+    bild: istKennung(m.bild) ? String(m.bild) : '', app: t(m.app, 40), ansicht: t(m.ansicht, 60) }));
 }
 
 /** Adresse des Knopfs „Im Bauportal ansehen“ – leer ohne Adresse des Bauportals oder ohne Ziel. */
@@ -44,7 +46,6 @@ export function linkVon(m: Meldung, adresse: string): string {
   return m.app ? `${a}/?app=${encodeURIComponent(m.app)}${m.ansicht ? `&ansicht=${encodeURIComponent(m.ansicht)}` : ''}` : '';
 }
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const FT = 'font-family:Arial,Helvetica,sans-serif;';
 const TEXT = `margin:0 0 12px;${FT}font-size:15px;line-height:1.55;color:#333`;
 const absaetze = (s: string) => s.split(/\n\s*\n/).filter((x) => x.trim()).map((x) => `<p style="${TEXT}">${esc(x.trim()).replace(/\n/g, '<br>')}</p>`).join('');

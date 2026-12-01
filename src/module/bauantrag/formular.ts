@@ -1,6 +1,9 @@
 // Amtliche Vordrucke ausfüllen (wie im bisherigen Bauportal, bpcore/bauantrag_formulare.py und bauantrag_angaben.py) – reine Rechnung:
 // Welche Anlage zum Verfahren passt, welches Formularfeld welchen Wert des Antrags bekommt (erkannt an Name und Beschriftung – barrierefreie
 // Vordrucke haben sprechende Beschriftungen), welche Kästchen angekreuzt werden und welche Felder als „Angabe“ übrig bleiben.
+import { datumText as datum } from '../../kern/datum';
+import { xmlText as html } from '../../kern/xml';
+import { ohneUmlaute } from '../../kern/werttext';
 
 export interface Formularfeld { name: string; tu: string; typ: 'text' | 'kreuz' | 'wahl'; an: string; zustaende: string[]; radio: boolean; seite?: number }
 
@@ -16,7 +19,7 @@ export interface Antragswerte {
 }
 
 /** Klein, Umlaute ausgeschrieben, nur Buchstaben, Ziffern und einzelne Leerzeichen. */
-export const falt = (s: unknown): string => String(s ?? '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+export const falt = (s: unknown): string => ohneUmlaute(s)
   .replace(/[^a-z0-9]+/g, ' ').trim();
 
 const RÖMISCH: Record<string, string> = { i: 'I', ii: 'II', iii: 'III', '1': 'I', '2': 'II', '3': 'III' };
@@ -37,7 +40,6 @@ export const anlageFuer = (verfahren: string, sonderbau: string, verfahrensart: 
   (verfahren === 'freistellung' ? 'I/3' : sonderbau === 'ja' || verfahrensart === 'sonderbau' ? 'I/1' : 'I/2');
 
 const eur = (v: number | null) => (v == null || !Number.isFinite(v) ? '' : `${v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`);
-const datum = (iso: string) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '');
 
 /** Die Texte je Schlüssel (wie bisher werte_v). */
 export function texte(W: Antragswerte): Record<string, string> {
@@ -176,7 +178,6 @@ export function platzText(p: Platzierung, T: Record<string, string>, angaben: Re
   return T[p.feld] ?? '';
 }
 
-const html = (t: string) => t.replace(/[&<>"]/g, (z) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[z]!);
 /** Eine Seite je Vordruckseite (gleiche Größe), darauf die Texte an ihrer Stelle – ohne Hintergrund; der Dateidienst legt sie auf. */
 export function ueberlageHtml(seiten: [number, number][], stempel: { seite: number; x: number; y: number; text: string; groesse: number }[]): string {
   const S = seiten.length ? seiten : [[595.28, 841.89] as [number, number]];

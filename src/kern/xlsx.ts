@@ -1,6 +1,7 @@
 // Excel-Datei (.xlsx) schreiben – ohne Bibliothek, im Browser wie auf dem Server gleich. Eine Tabelle: erste Zeile fett und
 // fixiert, mit Autofilter, Spaltenbreiten nach Inhalt. Zahlen bleiben Zahlen, Daten werden echte Excel-Daten (TT.MM.JJJJ).
 // Gegenstück zum Lesen in tabellendatei.ts. Die ZIP-Hülle ist unkomprimiert („stored“) – Excel öffnet sie ohne Weiteres.
+import { xmlText } from './xml';
 
 export type Zelle = string | number | boolean | Date | null | undefined;
 
@@ -32,7 +33,7 @@ export function zip(dateien: [string, Uint8Array][]): Uint8Array<ArrayBuffer> {
   return aus;
 }
 
-const xml = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+const xml = (t: string) => xmlText(t).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
 const spalte = (i: number): string => (i >= 26 ? spalte(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + (i % 26));
 /** Excel zählt Tage seit dem 30.12.1899. */
 const serie = (d: Date) => Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(1899, 11, 30)) / 86400000);

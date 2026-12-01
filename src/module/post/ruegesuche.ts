@@ -7,6 +7,8 @@
 //   VOB/B        nach einer unterschriebenen Abnahme der Firma im Projekt § 13 Abs. 5, sonst § 4 Abs. 7
 // Ohne KI, feste Regeln. Abgeschickt wird nie von hier – der Vorschlag legt die Rüge als Entwurf an. Reine Rechnung.
 import type { Werte } from '../../kern/modell';
+import { datumText as tag } from '../../kern/datum';
+import { ohneUmlaute } from '../../kern/werttext';
 
 type Z = { id: string; werte: Werte };
 export interface RuegeQuellen {
@@ -26,7 +28,7 @@ export interface RuegeVorschlag {
 }
 
 /** Kleinschreibung, Umlaute als ae/oe/ue/ss – wie bisher. */
-export const falten = (t: unknown) => String(t ?? '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');
+export const falten = (t: unknown) => ohneUmlaute(t);
 const MANGEL = /^(m(ae|a)ngel(r(ue|u)ge)?n?|r(ue|u)ge|reklamation)$/;
 const TERMIN = /^(terminr(ue|u)ge|verzug|rueckstand|behinderung)$/;
 const FUELL = new Set(['an', 'fuer', 'wegen', 'zu', 'zum', 'zur', 'der', 'die', 'das', 'den', 'dem', 'und', 'mit', 'bei', 'von', 'im', 'in', 'am', 'firma', 'schreib', 'schreiben', 'bitte']);
@@ -46,7 +48,6 @@ export function erkennen(q: string): { art: 'mangel' | 'termin' | null; worte: s
 const teile = (name: string) => (falten(name).match(/[a-z0-9]+/g) ?? []).filter((t) => t.length >= 3 && !FIRMA_REST.has(t));
 const passtFirma = (w: string, name: string) => w.length >= 3 && teile(name).some((t) => t.startsWith(w) || (w.length >= 5 && t.includes(w)));
 const alleWorte = (text: unknown, W: string[]) => W.length > 0 && W.every((w) => falten(text).includes(w));
-const tag = (iso: unknown) => { const s = String(iso ?? ''); return s.length >= 10 ? `${s.slice(8, 10)}.${s.slice(5, 7)}.${s.slice(0, 4)}` : ''; };
 const ersterSatz = (t: unknown) => { const s = String(t ?? '').replace(/\s+/g, ' ').trim().replace(/^(sehr geehrte[^,]*,|hallo[^,]*,|guten tag[^,]*,)\s*/i, '');
   return (s.match(/^(.{20,220}?[.!?])(\s|$)/)?.[1] ?? s.slice(0, 200)).trim(); };
 

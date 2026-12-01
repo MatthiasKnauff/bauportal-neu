@@ -7,6 +7,8 @@ import { ruf } from '../unterbau/api';
 import { Dialog } from './dialog';
 import { Formular } from './formular';
 import { hinweis } from '../unterbau/meldungen';
+import { holen as aus, merken } from '../unterbau/speicher';
+import { geld as eur } from '../../kern/werttext';
 
 /** Eingeschaltete Anbindungen, die der Benutzer sehen darf – die KI im Büro zuerst. */
 export const kiAnbindungen = (): Zeile[] => Object.values(sicht.ki_anbindung ?? {}).filter((z) => !z.geloescht && z.werte.aktiv === true && z.werte.modell)
@@ -20,7 +22,7 @@ const [aufgaben] = createResource(() => (auftrag() ? true : undefined), () => ru
 
 function KiTextFenster(p: { auftrag: Auftrag }) {
   const zu = () => setAuftrag(null);
-  const gemerkt = (() => { try { return JSON.parse(localStorage.getItem(MERKER) ?? '{}') as { anbindung?: string; aufgabe?: string }; } catch { return {}; } })();
+  const gemerkt = aus<{ anbindung?: string; aufgabe?: string }>(MERKER, {});
   const [anbindung, setAnbindung] = createSignal(kiAnbindungen().find((z) => z.id === gemerkt.anbindung)?.id ?? kiAnbindungen()[0]?.id ?? '');
   // Aufgaben des Felds (z. B. Langtext kurz · mittel · lang), sonst die allgemeinen
   const wahl = () => (aufgaben() ?? []).filter((a) => (p.auftrag.aufgaben ? p.auftrag.aufgaben.includes(a.wert) : !a.eigen));
@@ -29,7 +31,7 @@ function KiTextFenster(p: { auftrag: Auftrag }) {
   const [vorschlag, setVorschlag] = createSignal('');
   const extern = () => sicht.ki_anbindung?.[anbindung()]?.werte.art !== 'ollama';
   const holen = async () => {
-    localStorage.setItem(MERKER, JSON.stringify({ anbindung: anbindung(), aufgabe: aufgabe() }));
+    merken(MERKER, { anbindung: anbindung(), aufgabe: aufgabe() });
     setLage({ art: 'laeuft' });
     try {
       const r = await ruf<{ vorschlag: string; extern: boolean; ersetzt: number }>('/api/ki/text', { anbindung: anbindung(), aufgabe: aufgabe(), text: p.auftrag.text });
@@ -87,7 +89,6 @@ export function KiEinrichten(p: { anbindung: Zeile }) {
   type Verbrauch = { monat: { ein: number; aus: number; anfragen: number; euro: number; jeTag: number }; deckel: number | null; erreicht: boolean; guthaben: number | null };
   const [verbrauch, { refetch: verbrauchNeu }] = createResource(() => (z().werte.art !== 'ollama' ? [z().id, z().werte.preis_ein, z().werte.preis_aus, z().werte.deckel, z().werte.aufgeladen, z().werte.aufgeladen_am].join('|') : false),
     () => ruf<Verbrauch>('/api/ki/verbrauch', { anbindung: z().id }));
-  const eur = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const [ergebnis, setErgebnis] = createSignal<{ gut: boolean; text: string } | null>(null);
   const melde = async (tun: () => Promise<string>) => {
     setErgebnis({ gut: true, text: 'Einen Moment …' });

@@ -12,7 +12,7 @@ import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthe
 import { imNetz } from '../kern/netz';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import type { Benutzer } from './anmeldung';
-import { alsBenutzer, type Db } from './db';
+import { type Db, darf as darfDas } from './db';
 import { Ablehnung } from './protokoll';
 
 export const GERAET_COOKIE = 'bp_geraet';
@@ -130,7 +130,7 @@ export function handyRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: (r
   // ---------- Geräte: eigene sehen und abmelden; die Verwaltung (wer Benutzer ändern darf) sperrt sie bei allen ----------
   const darfFuer = async (req: FastifyRequest, wer: string) => {
     if (wer === req.benutzer!.id || req.benutzer!.admin) return;
-    const ok = await alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query("select bp_darf('benutzer', 'schreiben', null) as ok")).rows[0].ok === true);
+    const ok = await darfDas(e.db, req.benutzer!, 'benutzer', 'schreiben');
     if (!ok) throw new Ablehnung('Keine Berechtigung');
   };
   app.get('/api/handy/geraete', { preHandler: e.nurAngemeldet }, async (req) => {

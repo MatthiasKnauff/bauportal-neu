@@ -12,6 +12,7 @@ import { aktuelleVersion, planDerVersion } from './plandaten';
 import { projektId } from './projekt';
 import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, modell, neueKennung, ruf } from './unterbau/api';
+import { heuteIso } from '../kern/datum';
 
 const WOCHEN = [{ wert: '5', titel: '5-Tage-Woche (Mo–Fr)' }, { wert: '6', titel: '6-Tage-Woche (Mo–Sa)' }, { wert: '7', titel: '7-Tage-Woche (Mo–So)' }];
 const landName = (w: string) => BUNDESLAENDER.find((b) => b.wert === w)?.titel ?? w;
@@ -30,7 +31,7 @@ function planStand() {
 function kalenderBefehl(s: ReturnType<typeof planStand>, werte: Record<string, Wert>): Vorlage {
   const z = s.zp();
   return z ? { objekt: 'zeitplan', art: 'aendern', objektId: z.id, werte }
-    : { objekt: 'zeitplan', art: 'anlegen', objektId: neueKennung(), werte: { projekt: s.projekt(), version: s.version()!.id, anfang: naechsterMontag(new Date().toLocaleDateString('sv')), arbeitswoche: '5', bundesland: '', notiz: '', ...werte } };
+    : { objekt: 'zeitplan', art: 'anlegen', objektId: neueKennung(), werte: { projekt: s.projekt(), version: s.version()!.id, anfang: naechsterMontag(heuteIso()), arbeitswoche: '5', bundesland: '', notiz: '', ...werte } };
 }
 
 export function ArbeitszeitFenster(p: { onZu: () => void }): JSX.Element {
@@ -42,7 +43,7 @@ export function ArbeitszeitFenster(p: { onZu: () => void }): JSX.Element {
   const wirksam = () => eigenesLand() || s.land() || 'DE';
   const feld = (n: string): Feld => ({ ...modell('freier_tag').felder.find((f) => f.name === n)!, titel: '', pflicht: false });   // ohne „Von“ wird die Zeile beim OK nicht übernommen
   const setze = (i: number, w: Partial<Frei>) => setFrei(frei().map((f, k) => (k === i ? { ...f, ...w } : f)));
-  const anfang = () => String(s.zp()?.werte.anfang ?? naechsterMontag(new Date().toLocaleDateString('sv')));
+  const anfang = () => String(s.zp()?.werte.anfang ?? naechsterMontag(heuteIso()));
   const jahr = () => Number(anfang().slice(0, 4));
   const vorlage = (art: 'weihnachten' | 'feiertage') => setFrei([...frei(), ...(art === 'weihnachten'
     ? [{ von: `${jahr()}-12-24`, bis: `${jahr() + 1}-01-01`, name: 'Weihnachtsferien', jaehrlich: true }]
@@ -110,7 +111,7 @@ export function ArbeitszeitFenster(p: { onZu: () => void }): JSX.Element {
           </table>
           <Show when={schreiben()}>
             <div class="az-knoepfe">
-              <button type="button" class="knopf klein" onClick={() => { const t = isoAus(Math.max(tagAus(new Date().toLocaleDateString('sv')), tagAus(anfang()))); setFrei([...frei(), { von: t, bis: t, name: '', jaehrlich: false }]); }}>+ freie Tage</button>
+              <button type="button" class="knopf klein" onClick={() => { const t = isoAus(Math.max(tagAus(heuteIso()), tagAus(anfang()))); setFrei([...frei(), { von: t, bis: t, name: '', jaehrlich: false }]); }}>+ freie Tage</button>
               <button type="button" class="knopf klein" onClick={() => vorlage('weihnachten')}>+ Weihnachtsferien 24.12.–01.01. (jährlich)</button>
               <button type="button" class="knopf klein" onClick={() => vorlage('feiertage')}>+ Heiligabend und Silvester (jährlich)</button>
             </div>

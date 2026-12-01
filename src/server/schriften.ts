@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Db } from './db';
 import { Ablehnung } from './protokoll';
+import { istKennung } from '../kern/modell';
 
 const NAME = /^[A-Za-z0-9 ]{2,40}$/;
 // Ein Browser-Kennzeichen, für das Google Fonts woff2 liefert
@@ -46,7 +47,7 @@ export function schriftRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: 
   });
   app.get('/api/schrift/:id', async (req, reply) => {
     const id = (req.params as { id: string }).id;
-    if (!/^[0-9a-f-]{36}$/.test(id)) return reply.code(404).send();
+    if (!istKennung(id)) return reply.code(404).send();
     const r = await e.db.query('select daten from kern_schriftdatei where id = $1', [id]);
     if (!r.rowCount) return reply.code(404).send();
     return reply.header('content-type', 'font/woff2').header('cache-control', 'public, max-age=31536000, immutable').send(r.rows[0].daten as Buffer);

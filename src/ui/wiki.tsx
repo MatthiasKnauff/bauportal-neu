@@ -12,14 +12,14 @@ import { darf, ich, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
+import { datumText as tag, heuteIso } from '../kern/datum';
 
-const tag = (iso?: string) => (iso && iso.length >= 10 ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '');
 
 /** Unter der Karte: geprüft (von, am) oder zu prüfen – und für Prüfer:innen „Fachlich geprüft – ins Wiki“. */
 export function WikiPruefung(p: { z: Zeile }): JSX.Element {
   const stand = () => wikiStand(p.z, lebende('wiki_pruefung'));
   const pruefen = () => ausfuehren({ objekt: 'wiki_pruefung', art: 'anlegen', objektId: neueKennung(),
-    werte: { eintrag: p.z.id, fassung: fassung(p.z.werte), von: ich().id, am: new Date().toLocaleDateString('sv') } }, 'Wiki-Eintrag geprüft');
+    werte: { eintrag: p.z.id, fassung: fassung(p.z.werte), von: ich().id, am: heuteIso() } }, 'Wiki-Eintrag geprüft');
   return (
     <div class="karte-fuss wiki-pruefung">
       <Show when={stand().geprueft} fallback={<>
@@ -50,7 +50,7 @@ export function ErkenntnisFenster(): JSX.Element {
     const t = text().trim(), v = erkenntnisVon()!;
     if (!t) { hinweis('Bitte kurz eintragen, was du gelernt hast.', { art: 'fehler' }); return; }
     // nur, was gesetzt ist (eine Auswahl nimmt kein „leer“ als Wert)
-    ausfuehren({ objekt: 'wiki_eintrag', art: 'anlegen', objektId: neueKennung(), werte: { text: t, titel: titelAus(t), von: ich().id, am: new Date().toLocaleDateString('sv'),
+    ausfuehren({ objekt: 'wiki_eintrag', art: 'anlegen', objektId: neueKennung(), werte: { text: t, titel: titelAus(t), von: ich().id, am: heuteIso(),
       ...(kapitel() ? { kapitel: kapitel() } : {}), ...(v.app ? { quelle: v.app } : {}), ...(mitProjekt() && v.projekt ? { projekte: v.projekt } : {}) } }, 'Erkenntnis fürs Wiki');
     hinweis('Steht im Wiki – zu prüfen.');
     zu();

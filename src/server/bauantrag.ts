@@ -10,13 +10,13 @@ import type { Modulregister } from '../kern/modul';
 import { KENNUNG } from '../kern/modell';
 import { ERSATZ_NRW, QUELLE_NRW, anlagenLesen, fassungVon, nrRaten, ueberlageHtml } from '../module/bauantrag/formular';
 import { lookup } from 'node:dns/promises';
-import { SYSTEM } from './db';
 import { vorgangAusfuehren } from './protokoll';
 import type { Befehl } from '../kern/befehl';
-import { alsBenutzer, type Db } from './db';
-import { Dienstfehler, dienst, projektdateiLesen } from './ablage';
+import { SYSTEM, alsBenutzer, darf as darfDas, type Db } from './db';
+import { dienst, projektdateiLesen, meldeDienstfehler as fehler } from './ablage';
 import { pdfAus, seiteBauen } from './druck';
 import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
+import { heuteIso } from '../kern/datum';
 
 const GRENZE = 40 * 1024 * 1024;
 const ordner = () => path.join(process.env.DATEN_PFAD ?? '/data', 'vordrucke');
@@ -24,7 +24,6 @@ const datei = (sha: string) => path.join(ordner(), `${sha}.pdf`);
 const SHA = /^[0-9a-f]{64}$/;
 
 export function bauantragRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>; nachBefehlen: () => void }): void {
-  const fehler = (reply: FastifyReply, err: unknown) => { if (err instanceof Dienstfehler) return reply.code(err.status).send({ fehler: err.message }); throw err; };
   /** Das PDF eines Vordrucks, den man sehen darf. */
   const vordruckLesen = async (req: FastifyRequest, id: string): Promise<{ pdf: Buffer; seiten: [number, number][] }> => {
     if (!KENNUNG.test(id)) throw new Ablehnung('Diesen Vordruck gibt es nicht');
@@ -55,7 +54,7 @@ export function bauantragRouten(app: FastifyInstance, e: { db: Db; register: Mod
     if (!daten.length || daten.length > GRENZE) return reply.code(400).send({ fehler: 'Die Datei fehlt oder ist größer als 40 MB' });
     if (daten.subarray(0, 4).toString() !== '%PDF') return reply.code(415).send({ fehler: 'Ein Vordruck muss ein PDF sein' });
     const id = b.id && KENNUNG.test(b.id) ? b.id : randomUUID();
-    const darf = await alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query("select bp_darf('vordruck', 'schreiben', null) as d")).rows[0].d as boolean);
+    const darf = await darfDas(e.db, req.benutzer!, 'vordruck', 'schreiben');
     if (!darf) throw new Ablehnung('Dazu fehlt dir das Recht');
     let felder: unknown[], seiten: unknown[];
     try { ({ felder, seiten } = (await (await dienst('/formular/felder', { inhalt: daten.toString('base64') }, 120000)).json()) as { felder: unknown[]; seiten: unknown[] }); }
@@ -65,7 +64,7 @@ export function bauantragRouten(app: FastifyInstance, e: { db: Db; register: Mod
     if (!existsSync(datei(sha))) writeFileSync(datei(sha), daten);
     const titel = name.replace(/\.pdf$/i, '').replace(/[_]+/g, ' ').trim() || 'Vordruck';
     await befehlAusfuehren(e.db, e.register, req.benutzer!, { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'vordruck', art: 'anlegen', objektId: id,
-      werte: { land: String(b.land ?? '') || null, nr: nrRaten(name), titel: titel.slice(0, 200), dateiname: name, datei: sha, felder: JSON.stringify(felder), seiten: JSON.stringify(seiten), fassung: new Date().toISOString().slice(0, 10) } });
+      werte: { land: String(b.land ?? '') || null, nr: nrRaten(name), titel: titel.slice(0, 200), dateiname: name, datei: sha, felder: JSON.stringify(felder), seiten: JSON.stringify(seiten), fassung: heuteIso() } });
     e.nachBefehlen();
     return { id, felder: felder.length };
   });
@@ -144,7 +143,7 @@ export async function vordruckeAbgleichen(db: Db, register: Modulregister, holen
   } catch (e) { erg.fehler = `Seite nicht erreichbar: ${(e as Error).message}`.slice(0, 300); return erg; }
   if (!A.length) { erg.fehler = 'Auf der Seite wurden keine Vordrucke (PDF) gefunden.'; return erg; }
   if (alt.length >= 4 && A.length < alt.length / 2) { erg.fehler = `Auf der Seite stehen nur noch ${A.length} statt bisher ${alt.length} Vordrucke – die Seite wurde wohl umgebaut.`; return erg; }
-  const erst = !alt.length, fassung = isoFassung(fassungVon(ziel, seite)) || new Date().toISOString().slice(0, 10);
+  const erst = !alt.length, fassung = isoFassung(fassungVon(ziel, seite)) || heuteIso();
   const befehle: Befehl[] = [];
   for (const a of A) {
     const x = alt.find((y) => y.schluessel === a.schluessel);
@@ -175,7 +174,7 @@ export function vordruckAbgleichRouten(app: FastifyInstance, e: { db: Db; regist
   let laeuft = false, zuletzt = '';
   const lauf = async () => { if (laeuft) return null; laeuft = true; try { const r = await vordruckeAbgleichen(e.db, e.register); if (r.neu.length || r.geaendert.length || r.entfallen.length) e.nachBefehlen(); return r; } finally { laeuft = false; } };
   app.post('/api/vordruck/abgleichen', { preHandler: e.nurAngemeldet }, async (req) => {
-    const darf = await alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query("select bp_darf('vordruck', 'schreiben', null) as d")).rows[0].d as boolean);
+    const darf = await darfDas(e.db, req.benutzer!, 'vordruck', 'schreiben');
     if (!darf) throw new Ablehnung('Dazu fehlt dir das Recht');
     return (await lauf()) ?? { neu: [], geaendert: [], entfallen: [], fehler: 'Der Abgleich läuft gerade' };
   });

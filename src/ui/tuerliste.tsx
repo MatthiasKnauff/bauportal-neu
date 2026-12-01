@@ -15,6 +15,7 @@ import { tabelleEinlesen } from './baukasten/tabelleeinlesen';
 import { ausfuehrenMehrere, lebende, rueckgaengig, sicht, verlauf } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { holen, merken } from './unterbau/speicher';
 
 const listenVon = (projekt: string) => lebende('tuerliste').filter((z) => z.werte.projekt === projekt).sort((a, b) => String(a.werte.name).localeCompare(String(b.werte.name), 'de'));
 const tuerenVon = (liste: string) => lebende('tuer').filter((z) => z.werte.liste === liste);
@@ -65,9 +66,9 @@ export const TUER_SAETZE = [
 ];
 const [insLvOffen, setInsLvOffen] = createSignal(false);
 // Die gewählte Liste je Projekt (wie bisher gemerkt); ohne Wahl die erste
-const [listeWahl, setListeWahl] = createSignal<Record<string, string>>((() => { try { return JSON.parse(localStorage.getItem('bp_tuerliste_wahl') ?? '{}') as Record<string, string>; } catch { return {}; } })());
+const [listeWahl, setListeWahl] = createSignal<Record<string, string>>(holen<Record<string, string>>('bp_tuerliste_wahl', {}));
 export const gewaehlteListe = (projekt: string): string | undefined => { const l = listenVon(projekt); return l.find((x) => x.id === listeWahl()[projekt])?.id ?? l[0]?.id; };
-const listeWaehlen = (projekt: string, id: string) => { const n = { ...listeWahl(), [projekt]: id }; setListeWahl(n); try { localStorage.setItem('bp_tuerliste_wahl', JSON.stringify(n)); } catch { /* egal */ } };
+const listeWaehlen = (projekt: string, id: string) => { const n = { ...listeWahl(), [projekt]: id }; setListeWahl(n); merken('bp_tuerliste_wahl', n); };
 const listeNeu = (projekt: string) => {
   const id = neueKennung(), n = listenVon(projekt).length;
   ausfuehrenMehrere([{ objekt: 'tuerliste', art: 'anlegen', objektId: id, werte: { projekt, name: n ? `Türliste ${n + 1}` : 'Fenster- & Türliste' } }], 'Neue Türliste');

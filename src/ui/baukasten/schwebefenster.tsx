@@ -4,6 +4,7 @@
 // mit „unter“ öffnet es sich stattdessen immer unter dem Element, zu dem es gehört (wie eine Auswahlliste).
 import { onCleanup, onMount, type JSX } from 'solid-js';
 import { Portal } from 'solid-js/web';
+import { merken } from '../unterbau/speicher';
 
 interface Lage { x: number; y: number; b?: number; h?: number }
 
@@ -17,7 +18,7 @@ export function Schwebefenster(p: { titel: string; onZu: () => void; children: J
   };
   const speichern = () => {
     const r = feld.getBoundingClientRect();
-    try { localStorage.setItem(merk, JSON.stringify({ x: Math.round(r.left), y: Math.round(r.top), b: Math.round(r.width), h: Math.round(r.height) })); } catch { /* gesperrt */ }
+    merken(merk, { x: Math.round(r.left), y: Math.round(r.top), b: Math.round(r.width), h: Math.round(r.height) });
   };
   const setzen = (x: number, y: number) => {
     feld.style.left = `${Math.max(0, Math.min(innerWidth - 120, x))}px`;

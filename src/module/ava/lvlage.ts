@@ -2,6 +2,7 @@
 // was es enthält und was gelb sein muss – nur, wenn etwas fehlt oder eine Frist naht.
 import type { Werte } from '../../kern/modell';
 import { zaehlt } from './rechnung';
+import { datumText as tag } from '../../kern/datum';
 
 type E = { id: string; werte: Werte };
 export const STUFEN = ['Ausschreibung', 'Vergabe', 'Auftrag', 'Abrechnung'] as const;
@@ -14,7 +15,6 @@ export interface LvLage {
 }
 
 const tage = (von: string, bis: string) => Math.round((Date.UTC(+bis.slice(0, 4), +bis.slice(5, 7) - 1, +bis.slice(8, 10)) - Date.UTC(+von.slice(0, 4), +von.slice(5, 7) - 1, +von.slice(8, 10))) / 864e5);
-const tag = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
 
 export function lvLage(lv: Werte, positionen: E[], angebote: E[], o: { vergeben: boolean; abgerechnet: number; heute: string; hatAngebot?: (a: E) => boolean }): LvLage {
   const da = o.hatAngebot ?? ((a: E) => !!a.werte.eingang);

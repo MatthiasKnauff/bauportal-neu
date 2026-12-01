@@ -4,6 +4,7 @@
 import { For, Show, createSignal, type JSX } from 'solid-js';
 import { Zeichen, istZeichen } from './zeichen';
 import { Auswahlliste } from './auswahlliste';
+import { merken, holen } from '../unterbau/speicher';
 
 export interface SeitenEintrag { id: string; titel: string; zeichen?: string; anzahl?: number; nach?: JSX.Element }   // nach: steht unter dem Eintrag (z. B. eine Einstellung)
 export interface SeitenAbschnitt { titel: string; eintraege: SeitenEintrag[]; suche?: boolean; abgesetzt?: boolean; schluessel?: string; zu?: boolean }   // zu: als Filter nur ein Knopf je Feld (Sammelfilter), sonst offen   // abgesetzt: farbig abgesetzt (z. B. „Für mich“); schluessel: zum Merken, wenn der Titel wechselt
@@ -14,8 +15,8 @@ const FARBEN = ['#e8f0fd', '#e6f4ea', '#f1ebfa', '#fdf0e2', '#fde8e8', '#e7f6f6'
 // klappbar: wie im bisherigen Bauportal lässt sich jeder Abschnitt an der Überschrift einklappen – zu bleibt nur der gewählte Eintrag
 // sichtbar; gemerkt je Browser.
 const ZU = 'bp.navzu';
-const [zu, setZu] = createSignal<Set<string>>((() => { try { return new Set<string>(JSON.parse(localStorage.getItem(ZU) ?? '[]')); } catch { return new Set<string>(); } })());
-const zuSchalten = (k: string) => { const s = new Set(zu()); if (s.has(k)) s.delete(k); else s.add(k); setZu(s); try { localStorage.setItem(ZU, JSON.stringify([...s])); } catch { /* gilt bis zum Neuladen */ } };
+const [zu, setZu] = createSignal<Set<string>>(new Set(holen<string[]>(ZU, [])));
+const zuSchalten = (k: string) => { const s = new Set(zu()); if (s.has(k)) s.delete(k); else s.add(k); setZu(s); merken(ZU, [...s]); };
 
 export function Seitenliste(p: { abschnitte: SeitenAbschnitt[]; aktiv: string | ((id: string) => boolean); nicht?: (id: string) => boolean; onWahl: (id: string) => void; name: string; art?: 'ansichten' | 'filter'; klappbar?: boolean }) {
   const an = (id: string) => (typeof p.aktiv === 'function' ? p.aktiv(id) : id === p.aktiv);

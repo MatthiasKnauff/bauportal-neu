@@ -9,7 +9,7 @@ import { For, Show, createEffect, createMemo, createSignal, on, type JSX } from 
 import { createStore } from 'solid-js/store';
 import type { Zeile } from '../kern/befehl';
 import type { ObjektModell } from '../kern/modell';
-import { sicht } from './unterbau/abgleich';
+
 import { LEER, artWeg, erfuellt, hat, umschalten, werteIn, type Bedingung } from '../kern/filterbedingung';
 import { Filterkaesten, Filtersuche, type FilterArt } from './baukasten/filterkaesten';
 import { darf, ruf } from './unterbau/api';
@@ -21,8 +21,10 @@ import { Kacheln } from './baukasten/kacheln';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import type { Knopf } from './baukasten/menueleiste';
 import { Seitenliste } from './baukasten/seitenliste';
-import { projektId } from './projekt';
+import { gewaehltesProjekt } from './projekt';
 import { OfficeFassungen, OfficeNeu, imOffice, officeAn, officeOeffnen } from './office';
+import { endungVon as endung } from '../kern/ablageordner';
+import { merkenText } from './unterbau/speicher';
 
 interface Eintrag { name: string; ordner: boolean; groesse: number; geaendert: string; kennung: string }
 
@@ -76,7 +78,6 @@ const DATEI: ObjektModell = {
 };
 export const groesse = (b: number) => (b >= 1048576 ? `${(b / 1048576).toLocaleString('de', { maximumFractionDigits: 1 })} MB` : b >= 1024 ? `${Math.round(b / 1024)} KB` : `${b} B`);
 const zeit = (iso: string) => new Date(iso).toLocaleString('de', { dateStyle: 'medium', timeStyle: 'short' });
-const endung = (name: string) => (name.includes('.') ? name.split('.').pop()!.toLowerCase() : '');
 /** Dateiarten mit Vorschaubild (vom Dateidienst: PDF die erste Seite, Bilder verkleinert). */
 const MIT_VORSCHAU = ['pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'tif', 'tiff'];
 
@@ -85,7 +86,7 @@ type Form = 'liste' | 's' | 'm' | 'l';
 const FORM = 'bp.dateien.form';
 const GROESSEN: { form: Exclude<Form, 'liste'>; titel: string; breite: number }[] = [{ form: 's', titel: 'Klein', breite: 120 }, { form: 'm', titel: 'Mittel', breite: 180 }, { form: 'l', titel: 'Groß', breite: 280 }];
 const [form, setFormRoh] = createSignal<Form>((() => { try { const f = localStorage.getItem(FORM); return f === 's' || f === 'm' || f === 'l' ? f : 'liste'; } catch { return 'liste'; } })());
-const setForm = (f: Form) => { setFormRoh(f); try { localStorage.setItem(FORM, f); } catch { /* ohne Speicher gilt es bis zum Neuladen */ } };
+const setForm = (f: Form) => { setFormRoh(f); merkenText(FORM, f); };
 const kachelBreite = () => GROESSEN.find((g) => g.form === form())?.breite ?? 180;
 /** Knöpfe „Liste“ und „Kacheln“ (mit Größe) für die Menüleiste – in beiden Dateiansichten gleich. */
 const formKnoepfe = (): Knopf[] => [
@@ -109,7 +110,7 @@ function DateiKachel(p: { name: string; ordner?: boolean; vorschau?: string }) {
 }
 
 export function DateienAnsicht() {
-  const projekt = () => { const id = projektId(); const z = id ? sicht.projekt?.[id] : undefined; return z && !z.geloescht ? z : undefined; };
+  const projekt = gewaehltesProjekt;
   const [pfad, setPfad] = createSignal('');
   const [gewaehlt, setGewaehlt] = createSignal<string | null>(null);
   const [stoerung, setStoerung] = createSignal('');
@@ -228,7 +229,7 @@ const ALLE: ObjektModell = {
 };
 
 export function AlleDateien() {
-  const projekt = () => { const id = projektId(); const z = id ? sicht.projekt?.[id] : undefined; return z && !z.geloescht ? z : undefined; };
+  const projekt = gewaehltesProjekt;
   const [daten, setDaten] = createSignal<{ dateien: { pfad: string; groesse: number; geaendert: string }[]; abgeschnitten: boolean } | null>(null);
   const [stoerung, setStoerung] = createSignal('');
   const [bed, setBed] = createSignal<Bedingung>(LEER);   // Sammelfilter wie in den Adressen: Art, Geändert, Ordner – UND, ODER, NICHT

@@ -6,7 +6,7 @@ import { KENNUNG, type Werte } from '../kern/modell';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { STANDARD, planDruck, type Druckoptionen, type Plandaten } from '../module/bauzeitenplan/druck';
 import { planAus, type Plan } from '../module/bauzeitenplan/plan';
-import { alsBenutzer, tabelle, type Db } from './db';
+import { alsBenutzer, tabelle, type Db, type Verbindung } from './db';
 import { Ablehnung, ALLES_GESEHEN } from './protokoll';
 import type { Benutzer } from './anmeldung';
 import { pdfAus, werteAus } from './druck';
@@ -18,6 +18,7 @@ import type { Befehl } from '../kern/befehl';
 import { altplanLesen, type Altplan } from '../module/bauzeitenplan/austausch';
 import { assistent, katalogAus, type Angaben } from '../module/bauzeitenplan/assistent';
 import { abgleicher, merken, type Vorschau, type Zahl } from './uebernahme';
+import { heuteIso } from '../kern/datum';
 
 export async function planLaden(db: Db, register: Modulregister, wer: Benutzer, version: string): Promise<{ plan: Plan; projekt: string; projektName: string; versionName: string; buero: string; ordner: string | null; nummer: string }> {
   if (!KENNUNG.test(version)) throw new Ablehnung('Version fehlt');
@@ -31,17 +32,17 @@ export async function planLaden(db: Db, register: Modulregister, wer: Benutzer, 
   });
   let land = '';
   if (!d.zeitplan?.bundesland && (d.p.ort || d.p.plz)) { try { land = (await ortSuchen([d.p.strasse, [d.p.plz, d.p.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '))).land; } catch { /* ohne Land: bundesweite Feiertage */ } }
-  const plan = planAus({ vorgaenge: d.vorgaenge, links: d.links, zeitplan: d.zeitplan, frei: d.frei, land, heute: new Date().toLocaleDateString('sv') });
+  const plan = planAus({ vorgaenge: d.vorgaenge, links: d.links, zeitplan: d.zeitplan, frei: d.frei, land, heute: heuteIso() });
   return { plan, projekt: d.v.projekt, projektName: [d.p.nummer, d.p.name].filter(Boolean).join(' · '), versionName: d.v.name, buero: d.buero, ordner: d.p.ordner || null, nummer: String(d.p.nummer ?? '') };
 }
 
 export const plandaten = (l: Awaited<ReturnType<typeof planLaden>>): Plandaten => ({
   titel: `Bauzeitenplan ${l.projektName}`, unter: `Version „${l.versionName}“`, buero: l.buero, zeilen: l.plan.zeilen, links: l.plan.links,
-  kal: l.plan.kal, ende: l.plan.erg.endeDatum, heute: new Date().toLocaleDateString('sv'),
+  kal: l.plan.kal, ende: l.plan.erg.endeDatum, heute: heuteIso(),
 });
 
 const optionen = (o: unknown): Druckoptionen => ({ ...STANDARD, ...((o && typeof o === 'object' ? o : {}) as Partial<Druckoptionen>) });
-const dateiname = (l: Awaited<ReturnType<typeof planLaden>>) => `Bauzeitenplan ${l.projektName} ${l.versionName} ${new Date().toLocaleDateString('sv')}.pdf`.replace(/[\\/:*?"<>|]+/g, '-');
+const dateiname = (l: Awaited<ReturnType<typeof planLaden>>) => `Bauzeitenplan ${l.projektName} ${l.versionName} ${heuteIso()}.pdf`.replace(/[\\/:*?"<>|]+/g, '-');
 
 /** Notizen je Abschnitt des Planungsassistenten bleiben beim Übernehmen erhalten (sie stehen nur am Kalender, nicht in den Angaben). */
 function alteNotizen(json: unknown): unknown { try { return (JSON.parse(String(json || '{}')) as { notizen?: unknown }).notizen; } catch { return undefined; } }
@@ -60,7 +61,7 @@ export function bauzeitenplanRouten(app: FastifyInstance, e: { db: Db; register:
     if (hindernis) throw new Ablehnung(hindernis);
     try {
       const rolle = e.register.ablagerolle('bauzeitenplan')!;
-      const unterordner = await alsBenutzer(e.db, req.benutzer!, (c) => ordnerZurRolle(c, rolle, { projekt: l.projekt }, { projekt: l.nummer, datum: new Date().toISOString().slice(0, 10) }));
+      const unterordner = await alsBenutzer(e.db, req.benutzer!, (c) => ordnerZurRolle(c, rolle, { projekt: l.projekt }, { projekt: l.nummer, datum: heuteIso() }));
       const wo = await ablegen(e.db, { umgebung: e.umgebung, projekt: l.projekt, projektordner: l.ordner, unterordner, name: dateiname(l), daten: await pdfAus(planDruck(plandaten(l), optionen(b.optionen)).html) });
       return { pfad: wo.pfad };
     } catch (err) { if (err instanceof Dienstfehler) return reply.code(err.status).send({ fehler: err.message }); throw err; }
@@ -95,6 +96,14 @@ export async function planUebernehmen(c: PoolClient, register: Modulregister, zi
   ] };
 }
 
+/** Version des Bauzeitenplans, in die geschrieben werden soll – mit ihrem Projekt; nur, wenn die Person dort Vorgänge ändern darf. */
+async function versionZumSchreiben(c: Verbindung, version: string): Promise<{ projekt: string }> {
+  const v = (await c.query("select projekt from o_version where id = $1 and bereich = 'bauzeitenplan' and not geloescht", [version])).rows[0] as { projekt: string } | undefined;
+  if (!v) throw new Ablehnung('Diese Version des Bauzeitenplans gibt es nicht');
+  if (!(await c.query("select bp_darf('vorgang', 'schreiben', $1) as d", [v.projekt])).rows[0].d) throw new Ablehnung('Dazu fehlt dir das Recht');
+  return v;
+}
+
 export function planEinlesenRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
   // Plan aus einer Datei (Gantt-App oder Sicherung) in die gewählte Version – Vorschau, übernommen wird über /api/uebernehmen
   app.post('/api/bauzeitenplan/einlesen', { preHandler: e.nurAngemeldet, bodyLimit: 30 * 1024 * 1024 }, async (req): Promise<Vorschau> => {
@@ -103,9 +112,7 @@ export function planEinlesenRouten(app: FastifyInstance, e: { db: Db; register: 
     let alt: Altplan;
     try { alt = altplanLesen(JSON.parse(String(b.inhalt ?? '')), 'datei:'); } catch (x) { throw new Ablehnung(x instanceof SyntaxError ? 'Die Datei ist nicht lesbar (erwartet wird ein Bauzeitenplan als .gantt- oder .json-Datei)' : (x as Error).message); }
     const plan = await alsBenutzer(e.db, req.benutzer!, async (c) => {
-      const v = (await c.query("select projekt from o_version where id = $1 and bereich = 'bauzeitenplan' and not geloescht", [b.version])).rows[0];
-      if (!v) throw new Ablehnung('Diese Version des Bauzeitenplans gibt es nicht');
-      if (!(await c.query("select bp_darf('vorgang', 'schreiben', $1) as d", [v.projekt])).rows[0].d) throw new Ablehnung('Dazu fehlt dir das Recht');
+      const v = await versionZumSchreiben(c, b.version!);
       return planUebernehmen(c, e.register, { projekt: v.projekt, version: b.version! }, alt, 'datei:');
     });
     return merken(req.benutzer!.id, plan);
@@ -122,9 +129,7 @@ export function assistentRouten(app: FastifyInstance, e: { db: Db; register: Mod
     if (!KENNUNG.test(b.version ?? '') || !b.angaben || typeof b.angaben !== 'object') throw new Ablehnung('Version und Angaben fehlen');
     const a = angabenPruefen(b.angaben);
     const plan = await alsBenutzer(e.db, req.benutzer!, async (c) => {
-      const v = (await c.query("select projekt from o_version where id = $1 and bereich = 'bauzeitenplan' and not geloescht", [b.version])).rows[0];
-      if (!v) throw new Ablehnung('Diese Version des Bauzeitenplans gibt es nicht');
-      if (!(await c.query("select bp_darf('vorgang', 'schreiben', $1) as d", [v.projekt])).rows[0].d) throw new Ablehnung('Dazu fehlt dir das Recht');
+      const v = await versionZumSchreiben(c, b.version!);
       const vorlagen = (await c.query('select * from o_leistungsvorlage where not geloescht')).rows.map((z) => ({ werte: werteAus(e.register.modell('leistungsvorlage')!, z) }));
       const regeln = (await c.query('select * from o_planregel where not geloescht')).rows.map((z) => ({ werte: werteAus(e.register.modell('planregel')!, z) }));
       if (!vorlagen.length || !regeln.length) throw new Ablehnung('Der Assistent braucht die Kataloge „Leistungen für den Bauzeitenplan“ und „Regeln des Planungsassistenten“ – bitte unter Verwaltung → Updates einspielen');
@@ -136,7 +141,7 @@ export function assistentRouten(app: FastifyInstance, e: { db: Db; register: Mod
       const firma = (gw: string) => (gw ? firmen.find((f) => f.aufgabe && (f.aufgabe.toLowerCase() === gw.toLowerCase() || f.aufgabe.toLowerCase().includes(gw.toLowerCase()))) : undefined);
       const zp = (await c.query('select * from o_zeitplan where version = $1 and not geloescht order by id limit 1', [b.version])).rows[0];
       const alt: Altplan = {
-        name: as.bauart.n, zeitplan: { anfang: zp?.anfang ? String(zp.anfang).slice(0, 10) : new Date().toLocaleDateString('sv'), arbeitswoche: String(zp?.arbeitswoche ?? '5'), bundesland: String(zp?.bundesland ?? '') },
+        name: as.bauart.n, zeitplan: { anfang: zp?.anfang ? String(zp.anfang).slice(0, 10) : heuteIso(), arbeitswoche: String(zp?.arbeitswoche ?? '5'), bundesland: String(zp?.bundesland ?? '') },
         frei: [], bt: null, hinweise: [],
         vorgaenge: p.zeilen.map((z) => { const f = firma(String(z.werte.gewerk ?? '')); return { kennung: z.kennung, werte: { ...z.werte, ...(f ? { firma: f.kontakt, unternehmer: f.name } : {}) } }; }),
         links: p.links,

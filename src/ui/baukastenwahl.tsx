@@ -13,8 +13,8 @@ import { faktorVon } from './umrechnung';
 import { ausfuehrenMehrere, lebende } from './unterbau/abgleich';
 import { neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { geld } from '../kern/werttext';
 
-const geld = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** „123,45 € (98,00 – 150,10)“ je Einheit */
 export const preisText = (p: Preis, einheit: string) => `${geld(p.mittel)} €/${einheit} (${geld(p.von)} – ${geld(p.bis)})${p.fehlt.length ? ` · ${p.fehlt.length} ${p.fehlt.length === 1 ? 'Position fehlt' : 'Positionen fehlen'} in der Positionsdatenbank` : ''}`;
 

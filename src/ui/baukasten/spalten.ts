@@ -3,6 +3,7 @@
 import { createSignal } from 'solid-js';
 import { createStore } from 'solid-js/store';
 import type { Feld, ObjektModell } from '../../kern/modell';
+import { merken as speichern } from '../unterbau/speicher';
 
 interface Stand { reihenfolge: string[]; aus: string[]; breiten: Record<string, number> }
 /** Was eine Spalte mindestens hat; „fest“ = lässt sich nicht ausblenden (z. B. Nr. und Leistung im Balkenplan). */
@@ -21,7 +22,7 @@ export function spaltenwahl<S extends Spaltenart>(schluessel: string, moeglich: 
     }
   } catch { /* unlesbar: Werkseinstellung */ }
   const [stand, setStand] = createStore<Stand>(start);
-  const merken = () => { try { localStorage.setItem(schluessel, JSON.stringify(stand)); } catch { /* Speicher voll oder gesperrt */ } };
+  const merken = () => speichern(schluessel, stand);
   const spalte = (n: string) => moeglich.find((f) => f.name === n)!;
   const [zug, setZug] = createSignal<{ was: string; ziel: string; seite: 'links' | 'rechts' } | null>(null);   // Spalte, die gerade mit der Maus verschoben wird
   let kante = false;   // gerade wird an einer Kante die Breite gezogen – dann ist es kein Verschieben

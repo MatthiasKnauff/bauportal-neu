@@ -5,13 +5,14 @@ import { NEUIGKEITEN, neuFuer, neuesteZeit, type Neuigkeit } from '../kern/neuig
 import { sicht } from './unterbau/abgleich';
 import { ich, ruf, zustand } from './unterbau/api';
 import { Dialog } from './baukasten/dialog';
+import { holenText, merkenText } from './unterbau/speicher';
 
 /** Zuletzt gesehen: am eigenen Konto (Gäste sehen ihr Konto nicht – dann im Gerät). */
-const gesehen = () => String(sicht.benutzer?.[ich().id]?.werte.neu_gesehen ?? (() => { try { return localStorage.getItem('bp.neu.gesehen') ?? ''; } catch { return ''; } })());
+const gesehen = () => String(sicht.benutzer?.[ich().id]?.werte.neu_gesehen ?? holenText('bp.neu.gesehen'));
 export function gesehenSetzen(): void {
   const z = neuesteZeit(NEUIGKEITEN);
   if (!z || gesehen() >= z) return;
-  try { localStorage.setItem('bp.neu.gesehen', z); } catch { /* gesperrt */ }
+  merkenText('bp.neu.gesehen', z);
   if (sicht.benutzer?.[ich().id]) void ruf('/api/konto/einstellung', { feld: 'neu_gesehen', wert: z }).catch(() => { /* beim nächsten Mal wieder */ });
 }
 /** Einträge, die diese Person sehen kann (Apps, die sie hat), neueste zuerst. */

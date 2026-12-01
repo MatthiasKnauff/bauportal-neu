@@ -112,7 +112,8 @@ export function versandRouten(app: FastifyInstance, e: { db: Db; register: Modul
   app.post('/api/handy/link', { preHandler: e.nurAngemeldet }, async (req) => {
     const q = (req.body ?? {}) as { url?: string; titel?: string };
     const url = String(q.url ?? '');
-    if (!/^https?:\/\//.test(url) || url.length > 2000) throw new Ablehnung('Die Adresse fehlt');
+    // nur Adressen des Bauportals selbst – die Mail soll nie auf eine fremde Seite zeigen
+    if (url.length > 2000 || !URL.canParse(url) || new URL(url).host !== req.host) throw new Ablehnung('Die Adresse fehlt');
     const an = String((await db.query('select email from o_benutzer where id = $1', [req.benutzer!.id])).rows[0]?.email ?? '');
     if (!an.includes('@')) throw new Ablehnung('Für dich ist keine E-Mail-Adresse eingetragen (Mein Konto)');
     const titel = String(q.titel ?? '').slice(0, 200) || 'Bauportal';

@@ -3,11 +3,10 @@
 // am Feld, ab Werk +1 Woche · +2 Wochen · +1 Monat ab heute), darunter der Monat. Esc oder ein Klick daneben schließt.
 import { For, Show, createMemo, createSignal, onCleanup } from 'solid-js';
 import { Portal } from 'solid-js/web';
-import { DATUM_VORSCHLAEGE, datumAusText, datumPlus, datumText, isoVon, type DatumVorschlag } from '../../kern/datum';
+import { DATUM_VORSCHLAEGE, datumAusText, datumPlus, datumText, isoVon, type DatumVorschlag, MONATE } from '../../kern/datum';
 import type { Werte } from '../../kern/modell';
 import { Zeichen } from './zeichen';
 
-const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 
 export function Datumsfeld(p: {
   id?: string; wert: string; titel: string; gesperrt?: boolean; sofort?: boolean;

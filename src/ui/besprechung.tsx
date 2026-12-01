@@ -22,8 +22,8 @@ import { hinweis } from './unterbau/meldungen';
 import { druckOeffnen, unterschreibenOeffnen } from './druck';
 import { dateiZeigen } from './baukasten/ansehen';
 import { dokumenteAblegen } from './dokumentablage';
+import { datumKurz as kurz, heuteIso } from '../kern/datum';
 
-const kurz = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
 
 /** Die Quellen eines Angebots: Projekt, Büro, Bieter:in, Angebot, LV und die Termine des Gewerks im Bauzeitenplan. */
 function quellen(angebot: Werte): Quellen {
@@ -65,7 +65,7 @@ export function besprechungOeffnen(angebot: Zeile): void {
   if (!darf('besprechung', 'schreiben')) return;
   const id = neueKennung(), a = angebot.werte, daten = ausDenDaten(quellen(a));
   ausfuehrenMehrere([
-    { objekt: 'besprechung', art: 'anlegen', objektId: id, werte: { projekt: a.projekt ?? null, lv: a.lv ?? null, angebot: angebot.id, stand: 'entwurf', datum: new Date().toLocaleDateString('sv'), teilnehmer: ich().name ?? '' } },
+    { objekt: 'besprechung', art: 'anlegen', objektId: id, werte: { projekt: a.projekt ?? null, lv: a.lv ?? null, angebot: angebot.id, stand: 'entwurf', datum: heuteIso(), teilnehmer: ich().name ?? '' } },
     { objekt: 'besprechung', art: 'aendern', objektId: id, werte: { ...daten, quellen: JSON.stringify(daten) }, herkunft: 'daten' },
   ], 'Angebotsbesprechung anlegen');
   oeffnen(id);
@@ -83,7 +83,7 @@ export function bauvertragVon(angebot: Zeile): string | undefined {
   const id = neueKennung(), a = angebot.werte, q = quellen(a), protokoll = lebende('besprechung').find((b) => b.werte.angebot === angebot.id);
   const werte = vertragAusDaten({ agArt: 'unternehmen', projekt: q.projekt, bauherr: q.bauherr, bieter: q.bieter, lv: q.lv, angebot: a, gewerkName: q.gewerkName, summe: lvZahlen(String(a.lv)).haupt, protokoll: protokoll?.werte });
   ausfuehrenMehrere([
-    { objekt: 'bauvertrag', art: 'anlegen', objektId: id, werte: { projekt: a.projekt ?? null, lv: a.lv ?? null, angebot: angebot.id, datum: new Date().toLocaleDateString('sv') } },
+    { objekt: 'bauvertrag', art: 'anlegen', objektId: id, werte: { projekt: a.projekt ?? null, lv: a.lv ?? null, angebot: angebot.id, datum: heuteIso() } },
     { objekt: 'bauvertrag', art: 'aendern', objektId: id, werte, herkunft: 'daten' },
   ], 'Bauvertrag anlegen');
   return id;

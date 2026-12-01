@@ -37,6 +37,8 @@ await a.waitForTimeout(800);
   const anzahl = async () => ((await leiste.count()) ? Number((/^(\d+) von/.exec(await leiste.locator('b').innerText()) ?? [])[1] ?? 0) : 0);
   outer: for (let y = 0.1; y <= 0.9; y += 0.03) for (let x = 0.1; x <= 0.9; x += 0.025) {
     const vor = await anzahl(), pos = { x: r.width * x, y: r.height * y };
+    // nur Stellen, an denen das Bild selbst liegt (nicht die Legende darüber)
+    if (!(await a.evaluate(([px, py]) => document.elementFromPoint(px, py)?.tagName === 'CANVAS', [r.x + pos.x, r.y + pos.y]))) continue;
     await cv.click({ position: pos, modifiers: ['Control'] }); await a.waitForTimeout(120);
     if (await anzahl() < vor) { await cv.click({ position: pos, modifiers: ['Control'] }); await a.waitForTimeout(120); }   // schon in der Auswahl: Strg-Klick nimmt es ab – wieder dazu
     if (await anzahl() >= 2) break outer;

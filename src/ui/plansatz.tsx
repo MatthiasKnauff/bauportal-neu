@@ -6,11 +6,10 @@ import type { Wert } from '../kern/modell';
 import type { Vorlage } from '../module/bauzeitenplan/bearbeiten';
 import type { Plan } from '../module/bauzeitenplan/plan';
 import { satzVerstehen, type SatzV } from '../module/bauzeitenplan/saetze';
-import { isoAus, tagAus } from '../module/bauzeitenplan/kalender';
+import { isoAus, tagAus, kurz as datum } from '../module/bauzeitenplan/kalender';
 import { Dialog } from './baukasten/dialog';
 
 const BEISPIELE = ['Malerarbeiten 5 Tage länger', 'Estrich auf 8 AT', 'Fliesen 1 Woche später', 'Maler nach Fliesen', 'Estrich 50 % fertig'];
-const datum = (iso: string) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(2, 4)}` : '');
 
 export function PlanSatz(p: { vorgaenge: Zeile[]; links: Zeile[]; plan: Plan; probe: (v: Zeile[], l: Zeile[]) => Plan; zu: Record<string, Wert>; neu: () => string;
   onAusfuehren: (b: Vorlage[], titel: string) => void; onZu: () => void }) {

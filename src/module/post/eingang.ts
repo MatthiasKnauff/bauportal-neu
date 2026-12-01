@@ -2,6 +2,8 @@
 // Projekte zuordnen (Projektnummer, Absender und Beteiligte als Firmen des Projekts, Stichworte, Firmennamen im Text, gelernte Absender),
 // eigene Kopien und reine CC-Mails ausblenden (außer man wird persönlich angesprochen), Prüfpflichten mit Frist als Aufgabe vorschlagen
 // und wann der nächste Abruf fällig ist. Gespeichert wird nur die Übersicht (Absender, Betreff, Zeit, kurze Vorschau, Anhangnamen).
+import { datumText as de, heuteIso } from '../../kern/datum';
+import { ohneUmlaute } from '../../kern/werttext';
 
 export interface RohMail {
   id: string; postfach: string; von: string; vonName: string; an: string[]; cc: string[];
@@ -9,7 +11,7 @@ export interface RohMail {
 }
 export interface Projektmerkmale { id: string; name: string; nummer: string; worte: string[]; mails: Record<string, string>; domains: Record<string, string>; firmen: Record<string, string> }
 
-export const falt = (s: unknown): string => String(s ?? '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+export const falt = (s: unknown): string => ohneUmlaute(s)
   .normalize('NFKD').replace(/[̀-ͯ]/g, '');
 
 export const ARTEN: [string, RegExp][] = [
@@ -95,7 +97,6 @@ export function zuordnen(m: RohMail, P: Projektmerkmale[], namen: string[], gele
 
 const plusTage = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const werktage = (iso: string, n: number) => { let d = iso; while (n > 0) { d = plusTage(d, 1); const w = new Date(`${d}T12:00:00Z`).getUTCDay(); if (w !== 0 && w !== 6) n--; } return d; };
-const de = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
 
 /** Prüfpflicht (wie bisher): erkannte Rechnungen, Nachträge, Angebote und Pläne werden gleich zur Aufgabe mit Frist ab Eingang. */
 export function pruefpflicht(m: RohMail, art: string, eingang: string): { titel: string; faellig: string; notiz: string } | null {
@@ -116,7 +117,7 @@ export function pruefpflicht(m: RohMail, art: string, eingang: string): { titel:
 /** Erinnerung zu einer Mail vorschlagen (wie bisher, für Mails ohne Prüfpflicht): Fragen und Bitten um Rückmeldung → „antworten“ in
  *  zwei Tagen; Behinderung/Bedenken in 2, Mängelmeldung in 5 Tagen; Termin mit Datum im Betreff oder Text → einen Tag vorher. Sonst null. */
 export function vorschlag(m: { betreff: string; vorschau: string; von: string; vonName: string; zeit: string }, art: string): { titel: string; faellig: string; notiz: string } | null {
-  const t0 = /^\d{4}-\d{2}-\d{2}/.test(m.zeit) ? m.zeit.slice(0, 10) : new Date().toISOString().slice(0, 10);
+  const t0 = /^\d{4}-\d{2}-\d{2}/.test(m.zeit) ? m.zeit.slice(0, 10) : heuteIso();
   const wer = m.vonName || m.von || 'Absender', notiz = [`Mail: ${m.betreff}`, `von ${wer} (${m.von}), eingegangen ${de(t0)}`].join('\n');
   const mit = (titel: string, faellig: string) => ({ titel: titel.slice(0, 200), faellig, notiz });
   if (art === 'Behinderung') return mit(`Behinderungsanzeige/Bedenken von ${wer} beantworten`, plusTage(t0, 2));

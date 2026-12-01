@@ -4,6 +4,8 @@
 import type { Beipackzettel } from './modul';
 import type { FeldArt, ObjektModell } from './modell';
 import { ROLLEN } from './rechte';
+import { htmlText as s } from './xml';
+import { ohneUmlaute } from './werttext';
 
 export type Handbuchstufe = 'anwender' | 'admin' | 'entwickler';
 export const STUFEN: { wert: Handbuchstufe; titel: string }[] = [{ wert: 'anwender', titel: 'Anwender:innen' }, { wert: 'admin', titel: 'Administrator:innen' }, { wert: 'entwickler', titel: 'Entwickler:innen' }];
@@ -18,8 +20,7 @@ export const UEBERALL: [string, string][] = [
 ];
 
 const ARTEN: Record<FeldArt, string> = { text: 'Text', langtext: 'Text, mehrzeilig', auswahl: 'Auswahl', email: 'E-Mail', telefon: 'Telefon', zahl: 'Zahl', ja_nein: 'Ja/Nein', verweis: 'Verweis', datum: 'Datum', mehrfach: 'Mehrfachauswahl', schlagworte: 'Stichwörter' };
-const s = (t: string) => t.replace(/[&<>"']/g, (z) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[z]!);
-const anker = (t: string) => t.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-');
+const anker = (t: string) => ohneUmlaute(t).replace(/[^a-z0-9]+/g, '-');
 const absaetze = (t: string) => t.split(/\n\s*\n/).map((a) => `<p>${s(a.trim())}</p>`).join('');
 const rollenTitel = (l: string[]) => (l.length ? l.map((r) => ROLLEN.find((x) => x.name === r)?.titel ?? r).join(', ') : 'nur Administrator:innen');
 

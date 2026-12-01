@@ -65,3 +65,9 @@ export function tabellenText(text: string): string[][] {
 }
 /** Zellen → Text für die Zwischenablage (wie Excel). */
 export const alsTabellenText = (zellen: string[][]): string => zellen.map((z) => z.map((x) => (/[\t\n"]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x)).join('\t')).join('\n');
+
+/** Betrag, wie man ihn hier schreibt: 1.234,50 – immer zwei Stellen, ohne Währung. */
+export const geld = (n: number): string => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** Klein und ohne Umlaute (ä → ae, ß → ss) – zum Vergleichen und Suchen von Namen. */
+export const ohneUmlaute = (t: unknown): string => String(t ?? '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');

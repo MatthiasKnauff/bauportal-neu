@@ -2,8 +2,8 @@
 // Mitteilung; ist sie fällig und nicht erledigt, wartet für alle, für die sie ist, eine Erinnerung am Tag der Fälligkeit.
 // Reine Rechnung; der Server führt aus (server/erinnerung.ts).
 import type { Werte } from '../../kern/modell';
+import { datumText as tag } from '../../kern/datum';
 
-const tag = (iso: unknown) => { const s = String(iso ?? ''); return /^\d{4}-\d\d-\d\d/.test(s) ? `${s.slice(8, 10)}.${s.slice(5, 7)}.${s.slice(0, 4)}` : ''; };
 const titel = (e: Werte) => String(e.titel ?? '').trim().split('\n')[0]!.slice(0, 160) || 'Aufgabe';
 
 /** Für wen die Aufgabe ist: die gewählten Personen, ohne Wahl wer sie angelegt hat. */

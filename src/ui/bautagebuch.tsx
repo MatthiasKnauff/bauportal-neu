@@ -32,14 +32,13 @@ import { Zeichen, type Zeichenname } from './baukasten/zeichen';
 import { Dialog } from './baukasten/dialog';
 import { handy } from './unterbau/geraet';
 import { bauherrVon, projektId, setProjektId } from './projekt';
+import { heuteIso as heute } from '../kern/datum';
+import { merkenText as merke, holenText as hole } from './unterbau/speicher';
 
-const heute = () => new Date().toLocaleDateString('sv');
 /** Berichte nach Datum und Nummer – aufsteigend (Ausdruck mehrerer) oder neueste zuerst (Liste, Wahl, Aufschlagen). */
 const folge = (a: Zeile, b: Zeile) => String(a.werte.datum ?? '').localeCompare(String(b.werte.datum ?? '')) || Number(a.werte.nummer ?? 0) - Number(b.werte.nummer ?? 0);
 const neuesteZuerst = (l: Zeile[]) => [...l].sort((a, b) => folge(b, a));
 const datumText = (d: unknown) => (d ? new Date(`${String(d)}T12:00`).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
-const merke = (k: string, w: string) => { try { localStorage.setItem(k, w); } catch { /* ohne Speicher gilt es bis zum Neuladen */ } };
-const hole = (k: string, d: string) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 
 // Was rechts steht: ein Eintrag des Berichts, der Bericht selbst zum Bearbeiten – oder nichts
 const [eintrag, setEintrag] = createSignal<string | null>(null);
@@ -140,7 +139,7 @@ export function BerichtLinks(p: Mitte) {
           </div>
         </div>
       </Show>
-      <Show when={markiert()}>{(mk) => <p class="bt-markiert klein-text">Markiert: {datumText(mk().von)} – {datumText(mk().bis)} · {p.alle().filter((z) => String(z.werte.datum) >= mk().von && String(z.werte.datum) <= mk().bis).length} Berichte
+      <Show when={markiert()}>{(mk) => <p class="bt-markiert klein-text">Markiert: {datumText(mk().von)} – {datumText(mk().bis)} · {((n) => (n === 1 ? '1 Bericht' : `${n} Berichte`))(p.alle().filter((z) => String(z.werte.datum) >= mk().von && String(z.werte.datum) <= mk().bis).length)}
         <button type="button" class="knopf klein" disabled={!ausdrucke('tagesbericht').length} onClick={() => { const ids = p.alle().filter((z) => String(z.werte.datum) >= mk().von && String(z.werte.datum) <= mk().bis)
           .sort(folge).map((z) => z.id); if (ids.length) druckOeffnen(ausdrucke('tagesbericht')[0]!.id, ids[0]!, ids); }}>Drucken …</button> <button type="button" class="knopf klein still" aria-label="Markierung aufheben" onClick={() => setMarkiert(null)}>×</button></p>}</Show>
       <Show when={gewaehlt()}>{(g) => <Ausgefuellt bericht={g()} />}</Show>

@@ -2,6 +2,7 @@
 // Ankündigung, drei Beträgen (angeboten · geprüft · beauftragt), Prüfvermerk, Bauzeit und Fristen, an die erinnert wird.
 // Je LV wählbar, geerbt vom Projekt und vom Büro; überall leer: ab der Auftragssumme, die das Büro festlegt. Reine Rechnung.
 import type { Werte } from '../../kern/modell';
+import { datumText as tag } from '../../kern/datum';
 
 export const NACHTRAGSABLAEUFE = [{ wert: 'einfach', titel: 'einfach (Stand und Betrag)' }, { wert: 'pruefung', titel: 'mit Prüfablauf (Akte, drei Beträge, Fristen, Empfehlung)' }];
 
@@ -20,7 +21,6 @@ export const NT_FRISTEN = [
   { feld: 'frist_bauherr', titel: 'Entscheidung Bauherr:in', erledigt: ['beauftragt', 'abgelehnt'] },
 ] as const;
 
-const tag = (iso: unknown) => { const s = String(iso ?? ''); return /^\d{4}-\d\d-\d\d/.test(s) ? `${s.slice(8, 10)}.${s.slice(5, 7)}.${s.slice(0, 4)}` : ''; };
 
 /** Soll zu dieser Frist eine Erinnerung warten – mit welchem Text? null: keine (leer, erledigt, niemand zu erinnern). */
 export function nachtragsErinnerung(e: Werte, feld: string, projekt: string, lv: string): { betreff: string; text: string; faellig: string } | null {

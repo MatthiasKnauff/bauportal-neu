@@ -44,6 +44,8 @@ import { LvArchiv } from './lvliste';
 import { darf, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { istHinweis } from '../kern/lvarten';
+import { geld } from '../kern/werttext';
+import { merken, holen } from './unterbau/speicher';
 
 /** Eine Spalte des LV-Baums (die erste, „Bezeichnung“, bringt der Baustein selbst mit). */
 export interface BaumSpalte {
@@ -71,7 +73,7 @@ export interface FussZeile { titel: string; wert: (s: BaumSpalte, positionen: Ze
 export const ART_KURZ: Record<string, string> = { normal: 'N', bedarf: 'E', alternativ: 'A', pauschal: 'P', stundenlohn: 'S', hinweis: 'H', vorbemerkung: 'V', zuschlag: 'Z', titel: '' };
 const ARTEN_MENUE: [string, string][] = [['normal', 'Normal'], ['bedarf', 'Bedarf'], ['alternativ', 'Wahl'], ['pauschal', 'Pauschal'], ['stundenlohn', 'Stundenlohn'], ['hinweis', 'Hinweistext'], ['vorbemerkung', 'Vorbemerkung'], ['zuschlag', 'Zuschlag']];
 const ART_AUS = Object.fromEntries(Object.entries(ART_KURZ).filter(([, k]) => k).map(([w, k]) => [k, w]));
-export const eur = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const eur = geld;
 export const zahlText = (w: unknown) => (w === null || w === undefined || w === '' ? '' : zahl(w).toLocaleString('de-DE', { maximumFractionDigits: 3 }));
 /** Zahl aus einer Eingabe – null bei leer, Fehlertext, wenn es keine Zahl ist. */
 export const zahlAus = (t: string): number | null | string => (!t.trim() ? null : /^-?[\d.\s]*,?\d*$/.test(t.trim()) ? zahl(t.replace(/\s/g, '')) : 'Bitte eine Zahl eintragen, z. B. 12,5');
@@ -355,10 +357,10 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   const kopieren = (weg = false) => {
     if (!wahl.gewaehlt().length) return;
     const a = ablageVon(wahl.gewaehlt());
-    try { localStorage.setItem('bp.lv.ablage', JSON.stringify(a)); } catch { /* ohne Speicher */ }
+    merken('bp.lv.ablage', a);
     if (weg) loeschen(); else hinweis(`${a.length === 1 ? 'Zeile' : `${a.length} Zeilen`} kopiert – Strg+V fügt sie unter der markierten ein.`);
   };
-  const einfuegen = () => { let a: Ablage = []; try { a = JSON.parse(localStorage.getItem('bp.lv.ablage') ?? '[]') as Ablage; } catch { /* unlesbar */ } einfuegenAblage(a, wahl.markiert()); };
+  const einfuegen = () => { einfuegenAblage(holen<Ablage>('bp.lv.ablage', []), wahl.markiert()); };
   /** Ablage hinter „nach“ einfügen (Strg+V unter der markierten Zeile, Ziehen mit Strg an die Stelle der Einfügelinie). */
   const einfuegenAblage = (a: Ablage, nach: string | null) => {
     if (!a.length || !p.struktur || !schreiben() || !lv()) return;

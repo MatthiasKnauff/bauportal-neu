@@ -15,6 +15,7 @@ import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { dateiWaehlen } from './baukasten/dateiwahl';
+import { heuteIso } from '../kern/datum';
 
 const [offen, setOffen] = createSignal<{ name: string; projekt: string; r: ERechnung } | null>(null);
 
@@ -51,7 +52,7 @@ function Fenster(p: { name: string; projekt: string; r: ERechnung }) {
     const rid = neueKennung();
     const befehle: Vorlage[] = [{ objekt: 'rechnung', art: 'anlegen', objektId: rid, werte: {
       projekt: p.projekt, lv: lv() || null, firma: firma() || null, art: art(), nummer: r.nummer || null, datum: r.datum || null,
-      eingang: new Date().toISOString().slice(0, 10), betrag: r.netto, status: 'offen' } }];
+      eingang: heuteIso(), betrag: r.netto, status: 'offen' } }];
     const m = lvZeile() ? mengenBefehle(mengen().treffer.filter((t) => !aus().has(t.position)), lvZeile()!, rid, new Map()) : [];
     ausfuehrenMehrere([...befehle, ...m], `Rechnung ${r.nummer} eingelesen`);
     hinweis(`Rechnung ${r.nummer} angelegt${m.length ? `, ${m.length} ${m.length === 1 ? 'Menge' : 'Mengen'} ins Aufmaß` : ''} – ein Rückgängig nimmt alles zurück.`);

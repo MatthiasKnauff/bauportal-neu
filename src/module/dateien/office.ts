@@ -1,5 +1,6 @@
 // Bauportal Office (wie bisher, 17.11.2026): Word-, Excel-, PowerPoint- und OpenDocument-Dateien der Ablage im Browser bearbeiten –
 // Collabora Online im eigenen Container, angesprochen über WOPI. Hier nur die reine Logik (für Server und Oberfläche gleich).
+import { endungVon, ordnerName } from '../../kern/ablageordner';
 
 /** Was der Editor öffnet – Endung → Art. */
 export const OFFICE_ENDUNGEN: Record<string, string> = { docx: 'Dokument', doc: 'Dokument', odt: 'Dokument', rtf: 'Dokument', xlsx: 'Tabelle', xls: 'Tabelle', ods: 'Tabelle',
@@ -11,7 +12,6 @@ export const OFFICE_NEU: { art: string; titel: string; name: string }[] = [
 ];
 export const FASSUNGEN = '_Fassungen';
 
-export const endungVon = (name: string) => (name.includes('.') ? name.split('.').at(-1)!.toLowerCase() : '');
 export const bearbeitbar = (name: string) => endungVon(name) in OFFICE_ENDUNGEN && !/^[~.]/.test(name.split('/').at(-1) ?? '');
 
 const b64 = (t: string) => btoa(String.fromCharCode(...new TextEncoder().encode(t))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -42,18 +42,17 @@ export function editorAdresse(d: Record<string, { edit?: string; view?: string }
   return `${u}${/[?&]$/.test(u) ? '' : u.includes('?') ? '&' : '?'}WOPISrc=${encodeURIComponent(wopiSrc)}&lang=de&closebutton=1`;
 }
 
-const sauberName = (t: string) => t.replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '');
 const zweistellig = (n: number) => String(n).padStart(2, '0');
 /** Wohin die vorige Fassung kommt: „<Ordner>/_Fassungen/<Name ohne Endung>/<JJJJ-MM-TT hh-mm-ss> <Person><Zusatz>.<Endung>“ – zurückholbar. */
 export function fassungsZiel(pfad: string, wer: string, jetzt: Date, zusatz = ''): { ordner: string; name: string } {
   const teile = pfad.split('/'), name = teile.pop()!, e = endungVon(name);
-  const stamm = sauberName(e ? name.slice(0, -(e.length + 1)) : name) || 'Datei';
+  const stamm = ordnerName(e ? name.slice(0, -(e.length + 1)) : name) || 'Datei';
   const z = `${jetzt.getFullYear()}-${zweistellig(jetzt.getMonth() + 1)}-${zweistellig(jetzt.getDate())} ${zweistellig(jetzt.getHours())}-${zweistellig(jetzt.getMinutes())}-${zweistellig(jetzt.getSeconds())}`;
-  return { ordner: [...teile, FASSUNGEN, stamm].join('/'), name: `${z} ${sauberName(wer) || 'Person'}${zusatz}.${e || 'bin'}` };
+  return { ordner: [...teile, FASSUNGEN, stamm].join('/'), name: `${z} ${ordnerName(wer) || 'Person'}${zusatz}.${e || 'bin'}` };
 }
 
 /** Name einer neuen Datei: gewünscht oder „Neues Dokument“ …, mit der Endung der Art. */
 export function neuerName(gewuenscht: string, art: string): string {
-  const n = sauberName(gewuenscht) || OFFICE_NEU.find((x) => x.art === art)?.name || 'Neues Dokument';
+  const n = ordnerName(gewuenscht) || OFFICE_NEU.find((x) => x.art === art)?.name || 'Neues Dokument';
   return endungVon(n) === art ? n : `${n}.${art}`;
 }

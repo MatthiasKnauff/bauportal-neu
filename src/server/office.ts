@@ -10,10 +10,13 @@ import http from 'node:http';
 import net from 'node:net';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { ABLAGE_ID } from '../module/verwaltung/beipackzettel';
-import { FASSUNGEN, OFFICE_ENDUNGEN, OFFICE_NEU, ausDateiKennung, bearbeitbar, dateiKennung, discoveryLesen, editorAdresse, endungVon, fassungsZiel, neuerName } from '../module/dateien/office';
+import { FASSUNGEN, OFFICE_ENDUNGEN, OFFICE_NEU, ausDateiKennung, bearbeitbar, dateiKennung, discoveryLesen, editorAdresse, fassungsZiel, neuerName } from '../module/dateien/office';
 import type { Benutzer } from './anmeldung';
-import { Dienstfehler, dienst, geheimnisLesen, geheimnisSetzen, sauber, zugang, type Eintrag } from './ablage';
-import { alsBenutzer, type Db } from './db';
+import { Dienstfehler, dienst, geheimnisLesen, geheimnisSetzen, meldeDienstfehler, projektordnerVon, sauber, zugang, type Eintrag } from './ablage';
+import { darf, type Db } from './db';
+
+import { endungVon } from '../kern/ablageordner';
+import { istKennung } from '../kern/modell';
 
 const INTERN = (process.env.OFFICE_INTERN_URL ?? '').replace(/\/$/, '');
 const PFAD = '/office';
@@ -22,7 +25,7 @@ const DAUER = 10 * 3600;   // Sekunden, die ein Schlüssel gilt (ein Arbeitstag)
 const GRENZE = 300 * 1024 * 1024;
 export const officeAn = () => !!INTERN;
 
-interface Schluessel { u: string; n: string; f: string; w: boolean; e: number; s: string }
+interface Schluessel { u: string; n: string; f: string; w: boolean; e: number; s: string; o: string }
 const b64 = (b: Buffer | string) => Buffer.from(b).toString('base64url');
 
 async function geheim(db: Db): Promise<Buffer> {
@@ -30,8 +33,8 @@ async function geheim(db: Db): Promise<Buffer> {
   if (!s) { await geheimnisSetzen(db, 'office.schluessel', randomBytes(32).toString('hex')); s = (await geheimnisLesen(db, 'office.schluessel'))!; }
   return Buffer.from(s);
 }
-async function schluessel(db: Db, wer: Benutzer, f: string, schreiben: boolean): Promise<{ token: string; bis: number }> {
-  const d: Schluessel = { u: wer.id, n: wer.name, f, w: schreiben, e: Math.floor(Date.now() / 1000) + DAUER, s: randomBytes(6).toString('hex') };
+async function schluessel(db: Db, wer: Benutzer, f: string, schreiben: boolean, herkunft: string): Promise<{ token: string; bis: number }> {
+  const d: Schluessel = { u: wer.id, n: wer.name, f, w: schreiben, e: Math.floor(Date.now() / 1000) + DAUER, s: randomBytes(6).toString('hex'), o: herkunft };
   const roh = b64(JSON.stringify(d));
   return { token: `${roh}.${b64(createHmac('sha256', await geheim(db)).update(roh).digest())}`, bis: d.e * 1000 };
 }
@@ -68,18 +71,9 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; umgebung: string
   const { db } = e;
   const nurLesen = e.umgebung === 'test';
   const sitzungen = new Map<string, number>();   // erste Speicherung je Öffnen → eine Fassung (nicht je automatischem Speichern)
-  const melde = (reply: FastifyReply, err: unknown) => {
-    if (err instanceof Dienstfehler) return reply.code(err.status).send({ fehler: err.message });
-    throw err;
-  };
-  /** Projektordner – nur, wenn die Person das Projekt sieht (das entscheidet die Datenbank). */
-  const ordnerFuer = async (wer: Benutzer, projekt: unknown): Promise<string> => {
-    const z = await alsBenutzer(db, wer, async (c) => (await c.query('select ordner from o_projekt where id = $1 and not geloescht', [String(projekt ?? '').match(/^[0-9a-f-]{36}$/i) ? projekt : null])).rows[0]);
-    if (!z) throw new Dienstfehler('Das Projekt gibt es nicht oder du darfst es nicht sehen', 404);
-    if (!z.ordner) throw new Dienstfehler('Diesem Projekt ist noch kein Ordner auf dem Dateiserver zugeordnet', 409);
-    return String(z.ordner);
-  };
-  const darfSchreiben = (wer: Benutzer) => alsBenutzer(db, wer, async (c) => (await c.query("select bp_darf('dokument', 'schreiben', null) as d")).rows[0].d as boolean);
+  const melde = meldeDienstfehler;
+  const ordnerFuer = (wer: Benutzer, projekt: unknown) => projektordnerVon(db, wer, projekt);
+  const darfSchreiben = (wer: Benutzer) => darf(db, wer, 'dokument', 'schreiben');
   const pfadVon = (p: unknown) => {
     const s = sauber(String(p ?? ''));
     if (!s || s.split('/').some((t) => t === '..' || t === '.')) throw new Dienstfehler('Datei fehlt', 400);
@@ -98,7 +92,7 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; umgebung: string
       if (!bearbeitbar(pfad)) throw new Dienstfehler('Diese Datei kann Bauportal Office nicht öffnen', 415);
       await ordnerFuer(req.benutzer!, q.projekt);
       const schreiben = !nurLesen && await darfSchreiben(req.benutzer!);
-      const f = dateiKennung(String(q.projekt), pfad), s = await schluessel(db, req.benutzer!, f, schreiben);
+      const f = dateiKennung(String(q.projekt), pfad), s = await schluessel(db, req.benutzer!, f, schreiben, herkunft(req));
       return { url: editorAdresse(await discovery(), pfad, schreiben, herkunft(req), WOPI + f), token: s.token, ttl: s.bis, schreiben, herkunft: herkunft(req) };
     } catch (err) { return melde(reply, err); }
   });
@@ -108,7 +102,7 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; umgebung: string
     const f = (req.params as { f: string }).f, d = await pruefen(db, String((req.query as { access_token?: string }).access_token ?? ''), f);
     const ort = d ? ausDateiKennung(f) : null;
     if (!d || !ort) return null;
-    const p = (await db.query('select ordner from o_projekt where id = $1 and not geloescht', [ort.projekt.match(/^[0-9a-f-]{36}$/i) ? ort.projekt : null])).rows[0];
+    const p = (await db.query('select ordner from o_projekt where id = $1 and not geloescht', [istKennung(ort.projekt) ? ort.projekt : null])).rows[0];
     return p?.ordner ? { d, ordner: String(p.ordner), pfad: sauber(ort.pfad) } : null;
   };
   app.get('/wopi/files/:f', async (req, reply) => {
@@ -117,7 +111,7 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; umgebung: string
     const w = x.d.w && !nurLesen;
     return { BaseFileName: x.pfad.split('/').at(-1), Size: en.groesse, Version: `${en.groesse}-${en.geaendert}`, OwnerId: 'bauportal', UserId: x.d.u, UserFriendlyName: x.d.n,
       UserCanWrite: w, ReadOnly: !w, UserCanNotWriteRelative: true, UserCanRename: false, SupportsUpdate: true, SupportsLocks: false, SupportsRename: false,
-      LastModifiedTime: en.geaendert, DisablePrint: false, HideSaveOption: false, EnableShare: false };
+      LastModifiedTime: en.geaendert, PostMessageOrigin: x.d.o, DisablePrint: false, HideSaveOption: false, EnableShare: false };
   });
   app.get('/wopi/files/:f/contents', async (req, reply) => {
     const x = await datei(req); if (!x) return reply.code(401).send();

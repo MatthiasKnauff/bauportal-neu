@@ -5,11 +5,11 @@ import { isoAus, tagAus } from '../module/bauzeitenplan/kalender';
 import { sicht, lebende } from './unterbau/abgleich';
 import { darf } from './unterbau/api';
 import { aktuelleVersion, planDerVersion } from './plandaten';
+import { datumKurz as kurz, heuteIso } from '../kern/datum';
 
-const kurz = (iso: string) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.` : '');
 
 export function Projektkacheln(p: { projekt: string; onApp: (modul: string, ansicht?: string) => void }) {
-  const heute = new Date().toLocaleDateString('sv');
+  const heute = heuteIso();
   const name = () => { const w = sicht.projekt?.[p.projekt]?.werte; return [w?.nummer, w?.name].filter(Boolean).join(' · '); };
   const plan = createMemo(() => {
     if (!darf('vorgang', 'lesen')) return null;

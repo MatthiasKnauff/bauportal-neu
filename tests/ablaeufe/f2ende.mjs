@@ -23,7 +23,7 @@ ok(true, 'eigenes Kennwort ändern');
 // Sperren: Anna fliegt raus
 await unter(a, 'Benutzer').click();
 await a.locator('tbody tr', { hasText: 'Anna' }).click();
-await a.locator('.karte').getByRole('switch').click();
+await a.locator('.karte').getByRole('switch', { name: /Gesperrt/ }).click();
 await an.getByRole('button', { name: 'Anmelden' }).waitFor({ timeout: 10000 });
 ok(true, 'Gesperrt: Anna landet bei der Anmeldung');
 // letzter Admin

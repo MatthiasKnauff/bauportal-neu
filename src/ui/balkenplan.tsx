@@ -44,6 +44,7 @@ import { SollFesthalten, SollZurueck } from './sollfenster';
 import { sollLesen, vergleichen, type SollZeile } from '../module/bauzeitenplan/soll';
 import { handy as geraetHandy } from './unterbau/geraet';
 import { dateiWaehlen } from './baukasten/dateiwahl';
+import { heuteIso } from '../kern/datum';
 
 // Zeilen- und Kopfhöhe wie in stil.css (.bzp-zeile, .bzp-kopf) – mit dem Maßstab der Oberfläche (Schriftgröße · Dichte)
 const H = () => masz(30), KOPF = () => masz(46);
@@ -55,7 +56,7 @@ const SPALTEN: Spalte[] = [
 ];
 const BEARBEITBAR = new Set(['name', 'dauer', 'anfang', 'vorg', 'gewerk', 'pct']);
 const ZOOM = [3, 6, 12, 24, 40];   // Bildpunkte je Kalendertag
-const naechsterMontag = () => montag(new Date().toLocaleDateString('sv'));
+const naechsterMontag = () => montag(heuteIso());
 
 
 export function Balkenplan(p: Mitte) {
@@ -78,7 +79,7 @@ export function Balkenplan(p: Mitte) {
     ausfuehren({ objekt: 'zeitplan', art: 'anlegen', objektId: neueKennung(), werte: { projekt: z().projekt, version: v, anfang: naechsterMontag(), arbeitswoche: '5', bundesland: '', notiz: '' } }, 'Kalender anlegen', true);
   });
     // Kalender, Terminrechnung und Zeilen – dieselbe Aufbereitung wie für Ausdruck und Export
-  const plan = createMemo(() => planAus({ vorgaenge: vorgaenge(), links: links(), zeitplan: zp()?.werte, frei: lebend('freier_tag'), land: land() ?? '', heute: new Date().toLocaleDateString('sv') }));
+  const plan = createMemo(() => planAus({ vorgaenge: vorgaenge(), links: links(), zeitplan: zp()?.werte, frei: lebend('freier_tag'), land: land() ?? '', heute: heuteIso() }));
   const kal = () => plan().kal;
   const erg = () => plan().erg;
   const V_ = (): VM[] => vorgaenge().map((v) => ({ id: v.id, reihe: Number(v.werte.reihe ?? 0), ebene: Number(v.werte.ebene ?? 0), master: v.werte.master === true, kopieVon: (v.werte.kopie_von as string | null) || null }));
@@ -108,7 +109,7 @@ export function Balkenplan(p: Mitte) {
   const [drucken, setDrucken] = createSignal(false);
   // Export als Datei (im Browser erzeugt) und Plan aus einer Datei einlesen (Vorschau wie jede Übernahme)
   const titel = () => { const pr = sicht.projekt?.[z().projekt]?.werte; return `Bauzeitenplan ${[pr?.nummer, pr?.name].filter(Boolean).join(' ')} ${sicht.version?.[z().version]?.werte.name ?? ''}`.trim(); };
-  const speichern = (inhalt: string, endung: string, typ: string) => herunterladen(inhalt, `${titel()} ${new Date().toLocaleDateString('sv')}.${endung}`, typ);
+  const speichern = (inhalt: string, endung: string, typ: string) => herunterladen(inhalt, `${titel()} ${heuteIso()}.${endung}`, typ);
   // Befehle des Balkenplans in der Menüleiste (Band) – wie im bisherigen Bauportal
   p.setNeu(() => neuDarunter());
   // Bearbeiten und Gliederung im Band wie im bisherigen Bauportal – dieselben Befehle wie Tastatur und Kontextmenü
@@ -154,7 +155,7 @@ export function Balkenplan(p: Mitte) {
     { titel: 'Größer', zeichen: 'groesser', gruppe: 'Ansicht', gesperrt: zoom() === ZOOM.length - 1, tun: () => setZoom(zoom() + 1) },
     { titel: 'Kleiner', zeichen: 'kleiner', gruppe: 'Ansicht', gesperrt: zoom() === 0, tun: () => setZoom(zoom() - 1) },
     { titel: 'Ganzer Plan', zeichen: 'einpassen', gruppe: 'Ansicht', gesperrt: !vorgaenge().length, tun: ganzerPlan },
-    { titel: 'Heute', zeichen: 'kalender', gruppe: 'Ansicht', tun: () => zumTag(tagAus(new Date().toLocaleDateString('sv')), 0.3) },
+    { titel: 'Heute', zeichen: 'kalender', gruppe: 'Ansicht', tun: () => zumTag(tagAus(heuteIso()), 0.3) },
     { titel: 'Zur Leistung', zeichen: 'zielen', gruppe: 'Ansicht', gesperrt: !markiert(), tun: zurLeistung },
     { titel: 'Krit. Weg', zeichen: 'kritisch', gruppe: 'Ansicht', an: kritisch(), tun: () => setKritisch(!kritisch()) },
     ...(sollJetzt() ? [{ titel: 'Soll', zeichen: 'version', gruppe: 'Ansicht', an: !sollAus(), tun: () => setSollAus(!sollAus()) }] : []),
@@ -432,8 +433,8 @@ export function Balkenplan(p: Mitte) {
   // zwischen ihnen – in diesem Browser gemerkt, also auch über Pläne und Versionen hinweg. Eingefügt wird unter der markierten Zeile
   // (hinter ihrer Gruppe), auf ihrer Ebene.
   const KOPIERT = ['name', 'dauer', 'anfang_nicht_vor', 'unterbrechung', 'gewerk', 'vob', 'unternehmer', 'firma', 'farbe', 'notiz'];
-  const [ablage, setAblageRoh] = createSignal<Ablage | null>((() => { try { return JSON.parse(localStorage.getItem('bzp.ablage') ?? 'null') as Ablage | null; } catch { return null; } })());
-  const setAblage = (a: Ablage) => { setAblageRoh(a); try { localStorage.setItem('bzp.ablage', JSON.stringify(a)); } catch { /* nur in diesem Fenster */ } };
+  const [ablage, setAblageRoh] = createSignal<Ablage | null>(holen<Ablage | null>('bzp.ablage', null));
+  const setAblage = (a: Ablage) => { setAblageRoh(a); merken('bzp.ablage', a); };
   const werteVon = (id: string) => { const v = vorgaenge().find((x) => x.id === id)!; return Object.fromEntries(KOPIERT.map((k) => [k, v.werte[k] ?? null])); };
   const anzahlText = (n: number) => `${n} ${n === 1 ? 'Leistung' : 'Leistungen'}`;
   const einfuegenBei = (a: Ablage, ziel: number, ebene: number | undefined, titel: string) => {
@@ -472,7 +473,7 @@ export function Balkenplan(p: Mitte) {
   // Duplizieren … (Strg+D): Kopien mit Master, Verknüpfung wählbar – im Fenster mit Vorschau
   const [dupl, setDupl] = createSignal<string[] | null>(null);
   const duplizieren = () => { const ids = gewaehlt(); if (ids.length && schreiben()) setDupl(ids); };
-  const probe = (vg: Zeile[], lk: Zeile[]) => planAus({ vorgaenge: vg, links: lk, zeitplan: zp()?.werte, frei: lebend('freier_tag'), land: land() ?? '', heute: new Date().toLocaleDateString('sv') });
+  const probe = (vg: Zeile[], lk: Zeile[]) => planAus({ vorgaenge: vg, links: lk, zeitplan: zp()?.werte, frei: lebend('freier_tag'), land: land() ?? '', heute: heuteIso() });
   // Verknüpfen: die markierte Leistung folgt der darüber (Ende–Anfang); Lösen: alle Verknüpfungen der markierten entfernen
   const mitVorigerVerknuepfen = () => {
     const i = vorgaenge().findIndex((v) => v.id === markiert()); const vor = vorgaenge()[i - 1], v = vorgaenge()[i];
@@ -772,7 +773,7 @@ export function Balkenplan(p: Mitte) {
     for (let t = t0; t <= t1; t++) if (!k.arbeit(t)) { const n = k.frei(t); if (n || px() >= 6) l.push({ x: (t - t0) * px(), feiertag: n }); }
     return l;
   });
-  const heute = () => (tagAus(new Date().toLocaleDateString('sv')) - achse().t0) * px();
+  const heute = () => (tagAus(heuteIso()) - achse().t0) * px();
   const grundText = (g: unknown) => { const o = modell('vorgang').felder.find((f) => f.name === 'ueberzug_grund')?.optionen?.find((x) => x.wert === g); return g ? (o?.titel ?? String(g)) : ''; };
 
 

@@ -18,6 +18,7 @@ import { springeZu } from './sprung';
 import { OrdnerFenster } from './dateien';
 import { dateiWaehlen } from './baukasten/dateiwahl';
 import { base64 } from './baukasten/bilder';
+import { heuteIso } from '../kern/datum';
 
 // ---------- Postfach einrichten (Büro in der Verwaltung, eigenes unter Mein Konto) ----------
 interface PostfachLage { buero: { kennwort: boolean; m365: boolean }; mein: { id: string; kennwort: boolean; m365: boolean } | null; appGeheimnis: boolean; nurTest: boolean }
@@ -178,7 +179,7 @@ function MailDialog(p: { a: MailAuftrag; onZu: () => void }) {
     try {
       // PDF und Bilder bekommen ein Vorschaubild (gelesen vom Dateidienst), Word, Excel und Text gehen ohne
       const inhalt = await base64(d), g = /\.(pdf|jpe?g|png|webp|tiff?)$/i.test(d.name) ? await ruf<{ vorschau: string }>('/api/dokument/lesen', { name: d.name, inhalt }) : { vorschau: '' };
-      const r = await ruf<{ id: string; name: string }>('/api/dokument/ablegen', { id: neueKennung(), projekt: a.projekt!, art: 'Versandte Datei', name: d.name, unterordner: 'Post', inhalt, vorschau: g.vorschau, eingang: new Date().toISOString().slice(0, 10) });
+      const r = await ruf<{ id: string; name: string }>('/api/dokument/ablegen', { id: neueKennung(), projekt: a.projekt!, art: 'Versandte Datei', name: d.name, unterordner: 'Post', inhalt, vorschau: g.vorschau, eingang: heuteIso() });
       dazuNehmen(r.id, r.name);
     } finally { setLegt(''); }
   };

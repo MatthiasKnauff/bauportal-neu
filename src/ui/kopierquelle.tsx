@@ -16,6 +16,7 @@ import { hinweis } from './unterbau/meldungen';
 import { darf } from './unterbau/api';
 import { faktorVon } from './umrechnung';
 import { zeilenZiehen } from './baukasten/zeilenzug';
+import { merken as speichern, holen } from './unterbau/speicher';
 
 /** Ist die Kopierquelle rechts offen? (Knopf „Kopierquelle“ in der Menüleiste, × schließt) */
 export const [kopierquelleOffen, setKopierquelleOffen] = createSignal(false);
@@ -28,8 +29,8 @@ export const [lvAblage, setLvAblage] = createSignal<Ablage | null>(null);
 const KATALOG = 'katalog:position', EIGENE = 'katalog:eigen', IMPORT = 'katalog:import:';
 const importName = (q: string) => (q.startsWith(IMPORT) ? q.slice(IMPORT.length) : null);
 const MERKER = 'bp.kopierquelle';
-const merken = (w: Record<string, unknown>) => { try { localStorage.setItem(MERKER, JSON.stringify({ ...gemerkt(), ...w })); } catch { /* ohne Speicher gilt es bis zum Neuladen */ } };
-const gemerkt = (): { quelle?: string; lv?: string; mengen?: boolean; preise?: boolean } => { try { return JSON.parse(localStorage.getItem(MERKER) ?? '{}') as never; } catch { return {}; } };
+const merken = (w: Record<string, unknown>) => speichern(MERKER, { ...gemerkt(), ...w });
+const gemerkt = (): { quelle?: string; lv?: string; mengen?: boolean; preise?: boolean } => holen(MERKER, {});
 const geld = (n: unknown) => (n == null || n === '' ? '' : Number(n).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
 export function Kopierquelle(p: { ziel: Zeile; heftzwecke?: JSX.Element }): JSX.Element {

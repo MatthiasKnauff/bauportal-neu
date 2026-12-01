@@ -24,6 +24,7 @@ import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { AppUmgebung } from './baukasten/rahmen';
 import type { Anpassung, Mitte } from './baukasten/anpassung';
+import { datumText as kurz, heuteIso } from '../kern/datum';
 
 /** Der Eintrag dieses Antrags (je Version einer – angelegt, sobald etwas eingetragen wird). */
 const antragVon = (p: Mitte): Zeile | undefined => p.alle()[0];
@@ -131,7 +132,6 @@ function offenVon(p: Mitte) {
   return () => fehlt((af) => d.wirksam(af.ziel, af.feld), d.giltA, bv());
 }
 
-const kurz = (iso: string) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '');
 const dateiLink = (pfad: string) => `/api/ablage/datei?projekt=${projektId()}&pfad=${encodeURIComponent(pfad)}`;
 
 /** Ein Schritt mit Angaben: Abschnitte wie in der Karte, jedes Feld mit seiner Herkunft. */
@@ -246,7 +246,7 @@ function antragswerte(d: ReturnType<typeof antragDaten>, bv: string[]): Antragsw
     gs_strasse: W('projekt', 'strasse'), gs_plz: W('projekt', 'plz'), gs_ort: W('projekt', 'ort'), gemarkung: W('projekt', 'gemarkung'), flur: W('projekt', 'flur'), flurstueck: W('projekt', 'flurstueck'),
     bezeichnung: W('antrag', 'bezeichnung'), rohbau: zahl('antrag', 'rohbau'), herstellung: zahl('antrag', 'herstellung'),
     verfahren: W('antrag', 'verfahren'), verfahrensart: W('antrag', 'verfahrensart'), gebaeudeklasse: W('projekt', 'gebaeudeklasse'), sonderbau: W('projekt', 'sonderbau'),
-    bauvorlagen: bv, heute: new Date().toLocaleDateString('sv'),
+    bauvorlagen: bv, heute: heuteIso(),
   };
 }
 const felderVon = (v: Zeile): Formularfeld[] => { try { return JSON.parse(String(v.werte.felder ?? '[]')) as Formularfeld[]; } catch { return []; } };
@@ -452,7 +452,7 @@ function Einreichen(p: Mitte): JSX.Element {
   const d = antragDaten(p);
   const liste = () => lebende('einreichung').filter((x) => x.werte.version === p.fest().version).sort((a, b) => txt(b.werte.datum).localeCompare(txt(a.werte.datum)));
   const m = modell('einreichung'), f = (n: string) => m.felder.find((x) => x.name === n)!;
-  const [w, setW] = createSignal<Record<string, Wert>>({ weg: 'papier', datum: new Date().toLocaleDateString('sv'), aktenzeichen: '', notiz: '' });
+  const [w, setW] = createSignal<Record<string, Wert>>({ weg: 'papier', datum: heuteIso(), aktenzeichen: '', notiz: '' });
   const bv = createMemo(bauvorlagenStand(p));
   const einreichen = () => {
     const a = d.a(); if (!a) return;

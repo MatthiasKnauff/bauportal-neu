@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-01-office', zeit: '2026-12-01T03:30', stand: 'NEU', app: 'dateien', titel: 'Bauportal Office (wie bisher)',
+  { id: '2026-12-01-aufgeraeumt', zeit: '2026-12-01T05:00', stand: 'NEU', app: 'dateien', titel: 'Aufgeräumt – vier Fehler behoben',
+    text: 'Bauportal Office: Der Editor erfährt jetzt die Adresse des Bauportals – erst damit meldet er „gespeichert“ zurück und „Schließen“ wartet genau so lange wie nötig. Kurz nach Mitternacht trug das Bauportal an einigen Stellen noch das Datum von gestern ein (Eingang von Dokumenten, eingelesene Rechnungen, Kataloge) – jetzt gilt überall die Uhr hier. Ist der Speicher des Browsers voll oder gesperrt, startet das Bauportal trotzdem. Im Bautagebuch-Kalender heißt es jetzt „1 Bericht“ statt „1 Berichte“.' },
+  { id: '2026-12-01-office', zeit: '2026-12-01T03:30', stand: 'b5cd96a', app: 'dateien', titel: 'Bauportal Office (wie bisher)',
     text: 'Word-, Excel-, PowerPoint- und OpenDocument-Dateien öffnen sich in Pläne und Dateien zum Bearbeiten im Bauportal (Öffnen, Doppelklick oder „Bearbeiten“ in der Karte) – gespeichert wird von selbst in dieselbe Datei, mehrere können gleichzeitig darin arbeiten. Die vorige Fassung liegt unter „_Fassungen“ und lässt sich in der Karte zurückholen. „＋ Neu“ legt im Ordner ein leeres Dokument, eine Tabelle, Präsentation, Zeichnung oder eine Kopie einer Büro-Vorlage an (Ordner in Verwaltung → Ablage, Vorgabe „Büro/Vorlagen“). Auf dem Testserver nur zum Ansehen.' },
   { id: '2026-12-01-offen-rand', zeit: '2026-12-01T02:40', stand: 'ea2f67b', app: 'post', ansicht: 'offen', titel: '„Alles offen“ mit Rand',
     text: 'Die Liste „Alles offen“ hat jetzt einen Rand – am Handy klebte sie bisher an den Seiten.' },

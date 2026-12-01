@@ -17,11 +17,11 @@ import { name } from './avadaten';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, ich, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { datumKurz as kurz, heuteIso } from '../kern/datum';
 
-export const heute = () => new Date().toLocaleDateString('sv');
+export const heute = heuteIso;
 const jetzt = () => { const d = new Date(); return `${d.toLocaleDateString('sv')}T${d.toTimeString().slice(0, 5)}`; };
 export const datum = (w: unknown) => (w ? new Date(String(w).slice(0, 10)).toLocaleDateString('de-DE') : '–');
-const kurz = (w: unknown) => (w ? `${String(w).slice(8, 10)}.${String(w).slice(5, 7)}.` : '');
 const zeitText = (w: unknown) => { const s = String(w ?? ''); return s ? `${s.slice(8, 10)}.${s.slice(5, 7)}.${s.slice(0, 4)}${s.length > 10 ? ` ${s.slice(11, 16)}` : ''}` : ''; };
 export const STAND_RUECKLAUF: Record<Ruecklauf, string> = { abgegeben: 'abgegeben', will_abgeben: 'will abgeben', gibt_nicht_ab: 'gibt nicht ab', offen: 'offen' };
 export const HOECHSTENS_NOTIZEN = 10;

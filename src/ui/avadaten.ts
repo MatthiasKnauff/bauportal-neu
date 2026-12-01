@@ -10,6 +10,7 @@ import { epAus } from '../module/ava/freigabe';
 import { lvAlsX83, lvAlsX86 } from '../module/ava/gaeb';
 import { herunterladen } from './baukasten/herunterladen';
 import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
+import { heuteIso } from '../kern/datum';
 
 export const name = (kontakt: unknown) => String(sicht.kontakt?.[String(kontakt ?? '')]?.werte.name ?? 'Bieter:in');
 /** Positionen der Ausschreibung (ohne Nachträge) – Preisspiegel, Summen, GAEB. */
@@ -72,7 +73,7 @@ export function gpMit(q: Zeile, menge: (y: Zeile) => number = lvMenge, ep: (y: Z
 /** Neuer Nachtrag des LV („N3“, angemeldet heute) als Befehl – für „Nachtrag anlegen“ (Aufträge, Aufmaß) und NT am Gliederungspunkt. */
 export function nachtragNeu(lv: Zeile, name: string): { id: string; nr: string; befehl: Vorlage } {
   const nr = naechsterNachtrag(lebende('nachtrag').filter((n) => n.werte.lv === lv.id)), id = neueKennung();
-  return { id, nr, befehl: { objekt: 'nachtrag', art: 'anlegen', objektId: id, werte: { projekt: lv.werte.projekt ?? null, lv: lv.id, nummer: nr, name, stand: 'angemeldet', angemeldet: new Date().toLocaleDateString('sv') } } };
+  return { id, nr, befehl: { objekt: 'nachtrag', art: 'anlegen', objektId: id, werte: { projekt: lv.werte.projekt ?? null, lv: lv.id, nummer: nr, name, stand: 'angemeldet', angemeldet: heuteIso() } } };
 }
 
 /** Nachtrag anlegen (Aufträge, Aufmaßprüfung, Kontextmenü einer Position, Nachtragsangebot): „N1“ mit Gliederungspunkt, auf Wunsch

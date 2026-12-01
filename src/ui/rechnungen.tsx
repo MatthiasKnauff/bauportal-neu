@@ -26,9 +26,8 @@ import { rechnungEinlesen } from './rechnungeinlesen';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht, wirksameWerte } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { datumText, heuteIso as heute } from '../kern/datum';
 
-const datumText = (t: unknown) => { const s = String(t ?? ''); return /^\d{4}-\d{2}-\d{2}/.test(s) ? `${s.slice(8, 10)}.${s.slice(5, 7)}.${s.slice(0, 4)}` : s; };
-const heute = () => new Date().toLocaleDateString('sv');
 const feld = (n: string) => modell('rechnung').felder.find((f) => f.name === n)!;
 const darfSchreiben = (r: Zeile) => darf('rechnung', 'schreiben') && !istGeprueft(r);
 const setze = (r: Zeile, werte: Record<string, Wert>, titel: string) => ausfuehren({ objekt: 'rechnung', art: 'aendern', objektId: r.id, werte }, titel);

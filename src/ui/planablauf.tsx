@@ -11,9 +11,10 @@ import type { Mitte } from './baukasten/anpassung';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { ausfuehrenMehrere, geaendert, sicht } from './unterbau/abgleich';
 import { darf, neueKennung, ruf } from './unterbau/api';
+import { kurz as datum } from '../module/bauzeitenplan/kalender';
+import { heuteIso } from '../kern/datum';
 
 const B = 210, HK = 92, LUECKE_X = 70, LUECKE_Y = 30;
-const datum = (iso: string) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(2, 4)}` : '');
 
 export function PlanAblauf(p: Mitte) {
   const z = () => p.fest() as Record<string, Wert> & { projekt: string; version: string };
@@ -21,7 +22,7 @@ export function PlanAblauf(p: Mitte) {
   const vorgaenge = createMemo(() => [...p.alle()].sort((a, b) => Number(a.werte.reihe ?? 0) - Number(b.werte.reihe ?? 0)));
   const links = createMemo(() => lebend('verknuepfung'));
   const [land] = createResource(() => z().projekt, (id) => ruf<{ land: string }>('/api/projekt/land', { projekt: id }).then((r) => r.land, () => ''));
-  const plan = createMemo(() => planAus({ vorgaenge: vorgaenge(), links: links(), zeitplan: lebend('zeitplan')[0]?.werte, frei: lebend('freier_tag'), land: land() ?? '', heute: new Date().toLocaleDateString('sv') }));
+  const plan = createMemo(() => planAus({ vorgaenge: vorgaenge(), links: links(), zeitplan: lebend('zeitplan')[0]?.werte, frei: lebend('freier_tag'), land: land() ?? '', heute: heuteIso() }));
   // Teile in der Reihenfolge des Plans; je Teil die Leistungen (ohne Gruppen) und der Zeitraum
   const teile = createMemo(() => {
     const m = new Map<string, { name: string; ids: string[]; s: number; f: number; anfang: string; ende: string }>();

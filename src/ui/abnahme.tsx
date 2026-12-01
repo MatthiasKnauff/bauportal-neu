@@ -18,9 +18,8 @@ import { darf, ich, modell, neueKennung, ruf, zustand } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { druckOeffnen } from './druck';
 import { bauherrVon } from './projekt';
+import { datumText as de, heuteIso as heute } from '../kern/datum';
 
-const heute = () => new Date().toLocaleDateString('sv');
-const de = (iso: unknown) => { const t = String(iso ?? ''); return /^\d{4}-\d{2}-\d{2}/.test(t) ? `${t.slice(8, 10)}.${t.slice(5, 7)}.${t.slice(0, 4)}` : t; };
 const [offen, setOffen] = createSignal<string | null>(null);   // die Abnahme, die gerade vor Ort bearbeitet wird
 
 /** Neue Abnahme (oder Nachtrag zu einer festen): mit Datum heute, „abgenommen“, 4 Jahre (VOB/B), Teilnehmer:innen wie bisher vorbelegt. */
@@ -35,7 +34,6 @@ export function abnahmeNeu(projekt: string, nachtragZu?: string): string {
   setOffen(id);
   return id;
 }
-export const abnahmeOeffnen = (id: string) => setOffen(id);
 
 /** In der Karte einer Abnahme: Stand, „Abnahme vor Ort“ (Schritt für Schritt), PDF und – wenn fest – „Nachtrag“. */
 export function AbnahmeKnoepfe(p: { z: Zeile }) {

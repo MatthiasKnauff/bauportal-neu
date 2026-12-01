@@ -34,6 +34,8 @@ import { spaltenFuer } from './baukasten/spalten';
 import { xlsxSchreiben } from '../kern/xlsx';
 import { hinweis } from './unterbau/meldungen';
 import { handy } from './unterbau/geraet';
+import { heuteIso } from '../kern/datum';
+import { holenText, merken, merkenText } from './unterbau/speicher';
 
 const vergleich = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
 const TRENNER = '\u0001';
@@ -50,9 +52,9 @@ export function ObjektAnsicht(p: {
   const a = p.anpassung ?? {};
   // Spaltensätze der Tabelle (Stellschraube tabelle.saetze): der gewählte Reiter, je Ansicht gemerkt
   const satzSchluessel = `bp_spaltensatz_${p.schluessel}`;
-  const [satzId, setSatzId] = createSignal<string>((() => { try { return localStorage.getItem(satzSchluessel) ?? ''; } catch { return ''; } })());
+  const [satzId, setSatzId] = createSignal<string>(holenText(satzSchluessel));
   const spSatz = () => (a.tabelle?.saetze?.length ? a.tabelle.saetze.find((x) => x.id === satzId()) ?? a.tabelle.saetze[0] : undefined);
-  const satzWaehlen = (id: string) => { setSatzId(id); try { localStorage.setItem(satzSchluessel, id); } catch { /* egal */ } };
+  const satzWaehlen = (id: string) => { setSatzId(id); merkenText(satzSchluessel, id); };
   const app = useContext(AppUmgebung);
   const baumFelder = (p.baum ?? []).map((n) => m.felder.find((f) => f.name === n)!);
   // Sammelfilter links: die Filter der Ansicht – oder, wo sie keine nennt, je Auswahl-/Verweisfeld der Liste einer (UND, ODER, NICHT)
@@ -68,14 +70,14 @@ export function ObjektAnsicht(p: {
   // Sortierung je Ansicht – Tabelle und Kacheln gemeinsam (wie im bisherigen Bauportal), je Gerät gemerkt
   const SORT = `bp.sort.${p.schluessel}`;
   const [sort, setSortRoh] = createSignal<Sortierung>((() => { try { return JSON.parse(localStorage.getItem(SORT) ?? 'null') ?? { feld: m.sortierFeld ?? m.anzeigeFeld, ab: false }; } catch { return { feld: m.sortierFeld ?? m.anzeigeFeld, ab: false }; } })());
-  const setSort = (x: Sortierung) => { setSortRoh(x); try { localStorage.setItem(SORT, JSON.stringify(x)); } catch { /* ohne Speicher gilt es bis zum Neuladen */ } };
+  const setSort = (x: Sortierung) => { setSortRoh(x); merken(SORT, x); };
   const [kacheln, setKacheln] = createSignal(!!a.kachel && (() => { try { const x = localStorage.getItem(FORM); return x ? x === 'kacheln' : !!a.kachelnZuerst || handy(); } catch { return false; } })());
   // Am Handy immer Karten (Entscheidung 29.11.2026): ohne eigene Kachel des Moduls die Standardkarte aus dem Beipackzettel
   const listenKarte = (z: Zeile) => <Standardkarte titel={objektname(m, z.werte)} zeilen={spaltenFuer(m).sichtbare().filter((f) => f.name !== m.anzeigeFeld)
     .map((f) => ({ titel: f.titel, text: anzeige(f, roh(z).werte[f.name]) })).filter((x) => x.text).slice(0, 4)} />;
   const kachelInhalt = () => a.kachel ?? (handy() ? listenKarte : undefined);
   const alsKarten = () => !!kachelInhalt() && (handy() || kacheln());
-  const formWechseln = () => { setKacheln(!kacheln()); try { localStorage.setItem(FORM, kacheln() ? 'kacheln' : 'tabelle'); } catch { /* ohne Speicher gilt es bis zum Neuladen */ } };
+  const formWechseln = () => { setKacheln(!kacheln()); merkenText(FORM, kacheln() ? 'kacheln' : 'tabelle'); };
   let rahmen!: RahmenSteuer, tabelle!: TabellenSteuer, suchfeld!: HTMLInputElement, wurzel!: HTMLDivElement;
 
   const fest = (): Werte => ({ ...p.fest?.(), ...a.fest?.() });
@@ -191,7 +193,7 @@ export function ObjektAnsicht(p: {
   const reiheJetzt = () => ((!alsKarten() && reihe()) || kachelZeilen().map((z) => z.id));
   // Excel: eine echte .xlsx (Zahlen und Daten rechnen in Excel weiter), Name wie die Liste mit Datum
   const excelSpeichern = (zeilen: (string | number | Date | null)[][]) =>
-    herunterladen(new Blob([xlsxSchreiben(zeilen, m.titelMehrzahl)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `${m.titelMehrzahl} ${new Date().toLocaleDateString('sv')}.xlsx`);
+    herunterladen(new Blob([xlsxSchreiben(zeilen, m.titelMehrzahl)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `${m.titelMehrzahl} ${heuteIso()}.xlsx`);
   const excel = (ids: string[]) => {
     const menge = new Set(ids);
     const zeilen = tabelle && !alsKarten() ? tabelle.alsZeilen(menge) : (() => { const sp = spaltenFuer(m).sichtbare(); return [sp.map((f) => f.titel), ...lebend().filter((z) => menge.has(z.id)).map((z) => sp.map((f) => excelWert(f, roh(z).werte[f.name])))]; })();

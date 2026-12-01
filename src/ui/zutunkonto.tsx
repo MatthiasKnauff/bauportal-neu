@@ -6,6 +6,7 @@ import { ZUTUN_REGELN, regelnFuer } from '../module/post/zutun';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { ausfuehren, lebende } from './unterbau/abgleich';
 import { ich, neueKennung } from './unterbau/api';
+import { heuteIso } from '../kern/datum';
 
 const WAHL = [{ wert: '', titel: 'wie im Büro' }, { wert: 'ja', titel: 'an' }, { wert: 'nein', titel: 'aus' }];
 
@@ -19,7 +20,7 @@ export function MeineZutunRegeln() {
     else ausfuehren({ objekt: 'zutun_eigen', art: 'anlegen', objektId: neueKennung(), werte: { benutzer: ich().id, regel: key, ...werte } }, 'Zu-tun-Regel für mich');
   };
   const anWahl = (key: string) => { const a = eigen(key)?.werte.an; return a === true ? 'ja' : a === false ? 'nein' : ''; };
-  const zurueck = () => lebende('zutun_zustand').filter((x) => x.werte.benutzer === ich().id && (x.werte.aus === true || String(x.werte.bis ?? '') > new Date().toLocaleDateString('sv')));
+  const zurueck = () => lebende('zutun_zustand').filter((x) => x.werte.benutzer === ich().id && (x.werte.aus === true || String(x.werte.bis ?? '') > heuteIso()));
   return (
     <>
       <h3>Zu tun</h3>

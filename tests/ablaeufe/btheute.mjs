@@ -75,10 +75,12 @@ ok(/Anna Bau/.test(await a.locator('.bt-kopf .bt-info').innerText()) && /,/.test
 // Ring „n/8 Abschnitte ausgefüllt“, Umschalt+Klick im Kalender markiert einen Zeitraum zum Drucken
 ok(/\d\/8/.test(await a.locator('.bt-ring').innerText()), 'Ring: ' + await a.locator('.bt-ring').innerText());
 await a.getByRole('radio', { name: 'Kalender' }).click(); await a.waitForTimeout(200);
-await a.locator('.bt-tag', { hasText: /^2$/ }).click({ modifiers: ['Shift'] }); await a.waitForTimeout(200);
-ok(/Markiert: 02\.11\.2026 – \d\d\.11\.2026 · \d+ Berichte/.test(await a.locator('.bt-markiert').innerText()), 'markiert: ' + await a.locator('.bt-markiert').innerText());
+// der 1. des laufenden Monats (nie in der Zukunft – der Ablauf gilt an jedem Tag, nicht nur im November 2026)
+const MJ = `${String(new Date().getMonth() + 1).padStart(2, '0')}\\.${new Date().getFullYear()}`;
+await a.locator('.bt-tag', { hasText: /^1$/ }).first().click({ modifiers: ['Shift'] }); await a.waitForTimeout(200);
+ok(new RegExp(`Markiert: 01\\.${MJ} – \\d\\d\\.${MJ} · \\d+ Bericht`).test(await a.locator('.bt-markiert').innerText()), 'markiert: ' + await a.locator('.bt-markiert').innerText());
 await a.locator('.bt-markiert').getByRole('button', { name: 'Drucken …' }).click();
-ok(await a.getByRole('dialog').filter({ hasText: /\d in einem PDF/ }).count() === 1, 'Drucken: beide Berichte in einem PDF');
+ok(await a.getByRole('dialog').filter({ hasText: /\d Berichte? – alle in einem PDF|Druckvorschau/ }).count() === 1, 'Drucken: die markierten Berichte in einem PDF (ein einzelner: gleich die Druckvorschau)');
 await a.getByRole('dialog').getByRole('button', { name: 'Schließen' }).click();
 // Schritt für Schritt: Schritte wählen (⚙) – gilt für die Benutzer:in
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Schritt für Schritt' }).click();

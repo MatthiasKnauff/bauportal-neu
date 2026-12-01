@@ -2,6 +2,7 @@
 // was die Quellen vorschlagen (Gebäudemodell, Projektdaten, Büro, Konto), welche Bauvorlagen dazugehören, woran ihre Dateien erkannt
 // werden, bis wann Nachgereichtes kommen muss und was vor dem Einreichen noch fehlt. Im Browser und in den Tests gleich.
 import type { Wert, Werte } from '../../kern/modell';
+import { ohneUmlaute } from '../../kern/werttext';
 
 export type SchrittId = 'verfahren' | 'beteiligte' | 'grundstueck' | 'vorhaben' | 'vordrucke' | 'bauvorlagen' | 'pruefen';
 export const SCHRITTE: { id: SchrittId; titel: string }[] = [
@@ -59,7 +60,7 @@ export const BAUVORLAGEN: { schluessel: string; titel: string; worte: string[]; 
 ];
 
 /** Klein, ohne Umlaute und Trennzeichen – „Flächen-Berechnung.pdf“ ↔ „flaechenberechnung“. */
-export const falten = (t: unknown): string => String(t ?? '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '');
+export const falten = (t: unknown): string => ohneUmlaute(t).replace(/[^a-z0-9]+/g, '');
 /** Wörter wie „bri“ nur als ganzes Wort (sonst träfe „Fabrik“) – kurze Stichwörter (≤ 3) brauchen Grenzen im Dateinamen. */
 const passt = (name: string, wort: string) => (wort.length <= 3 ? new RegExp(`(^|[^a-z])${wort}([^a-z]|$)`).test(name.toLowerCase()) : falten(name).includes(wort));
 

@@ -4,10 +4,10 @@
 import type { Werte } from '../../kern/modell';
 import { GRUNDLAGEN } from './besprechung';
 import { FRIST_WORT } from './rechnung';
+import { geld as eur } from '../../kern/werttext';
 
 export const AG_ARTEN = [{ wert: 'unternehmen', titel: 'Unternehmen / öffentliche Hand (VOB/B)' }, { wert: 'privat', titel: 'Verbraucher:in (BGB-Bauvertrag)' }];
 
-const eur = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const anschrift = (w: Werte | undefined) => (w ? [w.name, w.strasse, [w.plz, w.ort].filter(Boolean).join(' ')].map((x) => String(x ?? '').trim()).filter(Boolean).join('\n') : '');
 const zeilen = (...t: (string | false | undefined)[]) => t.filter((x): x is string => !!x && !!x.trim()).join('\n');
 

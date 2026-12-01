@@ -63,3 +63,5 @@ export const kinder = (k: XmlKnoten | undefined, name: string) => k?.kinder.filt
 export const alleText = (k: XmlKnoten | undefined): string => (k ? [k.text, ...k.kinder.map(alleText)].join(' ').replace(/\s+/g, ' ').trim() : '');
 /** Für Ausgaben: Sonderzeichen maskieren. */
 export const xmlText = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+/** Text gefahrlos in HTML setzen (auch in Attribute mit ' oder "). */
+export const htmlText = (t: string) => t.replace(/[&<>"']/g, (z) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[z]!);

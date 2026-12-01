@@ -5,6 +5,7 @@
 import type { ObjektModell, Werte } from '../../kern/modell';
 import type { Ausdruck, Druckquelle } from '../../kern/druck';
 import { OHNE_GAST } from '../../kern/rechte';
+import { datumText as de } from '../../kern/datum';
 
 const rechte = { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung'] };
 
@@ -102,8 +103,6 @@ export function fehltNoch(w: Werte, maengel: number): string[] {
 
 /** Alle drei unterschrieben oder „nicht anwesend“ – und mindestens eine Unterschrift. */
 export const alleDa = (w: Werte): boolean => PARTEIEN.every((x) => !!w[`unterschrift_${x.k}`] || w[`fehlt_${x.k}`] === true) && PARTEIEN.some((x) => !!w[`unterschrift_${x.k}`]);
-/** Hat eine Partei (Auftraggeber:in oder Auftragnehmer:in) selbst unterschrieben? Dann ist der Inhalt fest. */
-export const parteiDa = (w: Werte): boolean => !!w.unterschrift_ag || !!w.unterschrift_an;
 
 /** Die Sätze der Erklärung für die Niederschrift: nur das Zutreffende, mit Frist. */
 export function erklaerungsText(w: Werte, maengel: number, datum: (iso: string) => string): string {
@@ -128,7 +127,6 @@ export const abnahmeAusdruck: Ausdruck = {
   ],
 };
 
-const de = (iso: string) => (/^\d{4}-\d{2}-\d{2}/.test(iso) ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : iso);
 /** Erklärung in der Niederschrift: die zutreffenden Sätze, Mängel laut Mängelblatt, Gewährleistungsfrist – Browser und Server gleich. */
 export const DRUCKQUELLEN: Record<string, Druckquelle> = {
   'abnahme.erklaerung': {
