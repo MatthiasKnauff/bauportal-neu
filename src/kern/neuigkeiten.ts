@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-02-druck-spalten-ziehen', zeit: '2026-12-02T03:00', stand: 'NEU', app: 'adressen', titel: 'Spalten im Ausdruck ordnen: ziehen statt Pfeile',
+    text: 'In der Druckvorschau (Überschrift einer Liste anklicken → Spalten) ordnet man die Spalten jetzt wie in der Spaltenwahl der Tabellen: am ⋮⋮ ziehen, Häkchen zum Zeigen. Ein nicht angehaktes Feld zwischen die angehakten gezogen kommt gleich dazu.' },
   { id: '2026-12-02-lv-doppelklick', zeit: '2026-12-02T02:30', stand: 'fa51510', app: 'ava', titel: 'Doppelklick auf eine Position öffnet wieder ihre Eigenschaften',
     text: 'Wie bisher: In LV, Preisspiegel und Aufträgen öffnet ein Doppelklick auf eine Position das Eigenschaften-Fenster (‹ › blättert), auf einen Gliederungspunkt seine Eigenschaften. In der Aufmaßprüfung öffnet er rechts das Aufmaß der Position, der Cursor steht gleich in der neuen Aufmaßzeile. Ein einzelnes Feld ändern: Zelle anklicken und lostippen, F2 oder Enter.' },
   { id: '2026-12-01-liste-umbruch', zeit: '2026-12-02T02:00', stand: 'bc05793', app: 'adressen', titel: 'Ausdrucke von Listen: PLZ und Orte nicht mehr zerstückelt',

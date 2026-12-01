@@ -105,6 +105,12 @@ await sw.getByRole('checkbox', { name: 'Mobil', exact: true }).uncheck(); await 
 await sw.getByRole('checkbox', { name: 'Art', exact: true }).check(); await a.waitForTimeout(300);
 const kopf = await d2.locator('.druck-blatt-wurzel').evaluate((el) => [...el.shadowRoot.querySelectorAll('.liste th')].map((t) => t.textContent));
 ok(!kopf.includes('Mobil') && kopf.at(-1) === 'Art', 'Spalten wählen: Mobil weg, Art hinten dran – ' + kopf.join('|'));
+// wie in der Spaltenwahl der Tabellen: ⋮⋮ ziehen ordnet (keine ↑ ↓ mehr)
+ok(!(await sw.getByRole('button', { name: /nach oben|nach unten/ }).count()), 'Spalten im Ausdruck: keine Pfeilknöpfe');
+await sw.locator('li', { hasText: /^\W*Art$/ }).locator('.griff').dragTo(sw.locator('li').first()); await a.waitForTimeout(300);
+{ const k = await d2.locator('.druck-blatt-wurzel').evaluate((el) => [...el.shadowRoot.querySelectorAll('.liste th')].map((t) => t.textContent));
+  ok(k[0] === 'Art', 'Spalte Art nach vorn gezogen – ' + k.join('|'));
+  await sw.screenshot({ path: '/tmp/pruef/druckspalten.png' }); }
 // Fenster verschieben und Größe ändern
 const f0 = await d2.boundingBox(); const t = await d2.locator('.fenster-titel').boundingBox();
 await a.mouse.move(t.x + 40, t.y + 8); await a.mouse.down(); await a.mouse.move(t.x + 140, t.y + 58, { steps: 5 }); await a.mouse.up();

@@ -15,6 +15,8 @@ import { teilPdf } from '../kern/papierformat';
 import type { Formatgruppe } from '../kern/papierformat';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
+import { SpaltenListe } from './baukasten/spaltenfeld';
+import type { Spaltenwahl } from './baukasten/spalten';
 import { hinweis } from './unterbau/meldungen';
 import { mailSchreiben } from './versand';
 import { angeheftet, druckZiel } from '../kern/skizze';
@@ -330,7 +332,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   );
 }
 
-/** Spalten eines Verzeichnisses wählen und ordnen: angehakte oben in ihrer Reihenfolge (↑↓), darunter die übrigen Felder. */
+/** Spalten eines Verzeichnisses wählen und ordnen – mit dem Baustein Spaltenfeld (Liste): Häkchen, ⋮⋮ ziehen; angehakte oben in ihrer Reihenfolge, darunter die übrigen Felder. */
 function SpaltenWahl(p: { block: { id: string; spalten: string[] }; m: ObjektModell; e: Einstellungen; onSetzen: (w: string) => void }) {
   const an = () => verzeichnisSpalten(p.block, p.m, p.e, modell);
   // wählbar: die eigenen Felder und die kurzen Felder der verwiesenen Einträge (z. B. Telefon der Bieter:in)
@@ -340,16 +342,25 @@ function SpaltenWahl(p: { block: { id: string; spalten: string[] }; m: ObjektMod
   ];
   const titel = (n: string) => moeglich().find((x) => x.name === n)?.titel ?? spaltenFeld(p.m, n, modell)?.titel ?? n;
   const setzen = (namen: string[]) => p.onSetzen(namen.join(',') === p.block.spalten.join(',') ? '' : namen.join(','));
-  const schieben = (n: string, d: -1 | 1) => { const l = [...an()]; const i = l.indexOf(n), k = i + d; if (k < 0 || k >= l.length) return; [l[i], l[k]] = [l[k]!, l[i]!]; setzen(l); };
+  // die Reihenfolge der Liste: angehakte, dann die übrigen; Ziehen eines nicht angehakten Felds zwischen die angehakten nimmt es dazu
+  const reihe = () => [...an(), ...moeglich().map((f) => f.name).filter((n) => !an().includes(n))];
+  const wahl: Spaltenwahl = {
+    alle: () => reihe().map((n) => ({ name: n, titel: titel(n) })),
+    istAn: (n) => an().includes(n),
+    istFest: (n) => an().length === 1 && an()[0] === n,
+    schalten: (n) => setzen(an().includes(n) ? an().filter((x) => x !== n) : [...an(), n]),
+    schieben: (was, wohin) => {
+      if (was === wohin || !an().includes(wohin)) return;
+      const r = an().filter((n) => n !== was), vorher = an().includes(was) && an().indexOf(was) < an().indexOf(wohin);
+      r.splice(r.indexOf(wohin) + (vorher ? 1 : 0), 0, was); setzen(r);
+    },
+    schritt: (n, d) => { const l = [...an()]; const i = l.indexOf(n), k = i + d; if (i < 0 || k < 0 || k >= l.length) return; [l[i], l[k]] = [l[k]!, l[i]!]; setzen(l); },
+    zuruecksetzen: () => p.onSetzen(''),
+  };
   return (
     <div class="spaltenwahl-druck">
       <h3>Spalten</h3>
-      <For each={an()}>{(n) => (
-        <div class="spalte-zeile"><label><input type="checkbox" checked disabled={an().length === 1} onChange={() => setzen(an().filter((x) => x !== n))} /> {titel(n)}</label>
-          <button class="knopf klein still" aria-label={`${titel(n)} nach oben`} onClick={() => schieben(n, -1)}>↑</button><button class="knopf klein still" aria-label={`${titel(n)} nach unten`} onClick={() => schieben(n, 1)}>↓</button></div>)}</For>
-      <For each={moeglich().filter((f) => !an().includes(f.name))}>{(f) => (
-        <div class="spalte-zeile"><label><input type="checkbox" onChange={() => setzen([...an(), f.name])} /> {f.titel}</label></div>
-      )}</For>
+      <SpaltenListe spalten={wahl} />
       <Show when={an().join(',') !== p.block.spalten.join(',')}><button class="knopf still" onClick={() => p.onSetzen('')}>Spalten wie ab Werk</button></Show>
     </div>
   );

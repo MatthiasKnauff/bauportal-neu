@@ -6,7 +6,7 @@ import { fixLage } from '../unterbau/design';
 
 /** Das kleine Feld „Spalten“: Häkchen zum Zeigen, Griff ⋮⋮ zum Verschieben (oder Alt+↑/↓), „Standard“ – wie im bisherigen Bauportal. */
 export function Spaltenfeld(p: { spalten: Spaltenwahl; ort: { x: number; y: number }; onZu: () => void }) {
-  let feld!: HTMLDivElement, gezogen = '';
+  let feld!: HTMLDivElement;
   const draussen = (e: PointerEvent) => { if (!feld.contains(e.target as Node)) p.onZu(); };
   const taste = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); p.onZu(); } };
   onMount(() => {
@@ -18,17 +18,25 @@ export function Spaltenfeld(p: { spalten: Spaltenwahl; ort: { x: number; y: numb
   return (
     <div class="spaltenfeld" ref={feld} role="dialog" aria-label="Spalten">
       <div class="spaltenfeld-kopf"><strong>Spalten</strong><button class="knopf klein still" aria-label="Spalten schließen" onClick={p.onZu}>×</button></div>
-      <ul>
-        <For each={p.spalten.alle()}>{(f) => (
-          <li draggable={true} onDragStart={(e) => { gezogen = f.name; e.dataTransfer!.effectAllowed = 'move'; }} onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => { e.preventDefault(); if (gezogen) p.spalten.schieben(gezogen, f.name); gezogen = ''; }}>
-            <span class="griff" aria-hidden="true">⋮⋮</span>
-            <label><input type="checkbox" checked={p.spalten.istAn(f.name)} disabled={p.spalten.istFest(f.name)} onChange={() => p.spalten.schalten(f.name)}
-              onKeyDown={(e) => { if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); p.spalten.schritt(f.name, e.key === 'ArrowUp' ? -1 : 1); } }} /> {f.titel}</label>
-          </li>
-        )}</For>
-      </ul>
+      <SpaltenListe spalten={p.spalten} />
       <div class="spaltenfeld-fuss"><button class="verweis" onClick={p.spalten.zuruecksetzen}>Standard</button><span class="still-text klein-text">Ziehen am ⋮⋮ ändert die Reihenfolge</span></div>
     </div>
+  );
+}
+
+/** Die Liste darin: Häkchen zum Zeigen, ⋮⋮ ziehen ordnet (oder Alt+↑/↓). Auch für sich allein nutzbar, z. B. in den Einstellungen eines Ausdrucks. */
+export function SpaltenListe(p: { spalten: Spaltenwahl }) {
+  let gezogen = '';
+  return (
+    <ul class="spaltenliste">
+      <For each={p.spalten.alle()}>{(f) => (
+        <li draggable={true} onDragStart={(e) => { gezogen = f.name; e.dataTransfer!.effectAllowed = 'move'; }} onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => { e.preventDefault(); if (gezogen) p.spalten.schieben(gezogen, f.name); gezogen = ''; }}>
+          <span class="griff" aria-hidden="true">⋮⋮</span>
+          <label><input type="checkbox" checked={p.spalten.istAn(f.name)} disabled={p.spalten.istFest(f.name)} onChange={() => p.spalten.schalten(f.name)}
+            onKeyDown={(e) => { if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); p.spalten.schritt(f.name, e.key === 'ArrowUp' ? -1 : 1); } }} /> {f.titel}</label>
+        </li>
+      )}</For>
+    </ul>
   );
 }
