@@ -1406,16 +1406,18 @@ test('Versand & Rücklauf: Stand je Bieter:in, Zähler, fälliges Nachfassen', a
 test('Werte aufräumen: ähnliche Gewerke und Stichwörter finden, zusammenführen ohne Doppelte', async () => {
   const w = await import('../src/module/adressen/werte');
   const k = (id: string, gewerk: string, stichworte = '') => ({ id, werte: { gewerk, stichworte } });
-  const l = [k('1', 'Elektro'), k('2', 'elektro'), k('3', 'Elektroinstallation'), k('4', 'Maler'), k('5', 'Malerarbeiten'), k('6', 'Dachdecker'), k('7', 'Elektro', 'Fliesen, fliesen ,  Bad'), k('8', 'Sanitär', 'Bad, Fliessen')];
-  const z = w.werteZaehlen(l, 'gewerk', false);
+  const l = [k('1', 'Elektro'), k('2', 'elektro'), k('3', 'Elektroinstallation'), k('4', 'Maler'), k('5', 'Malerarbeiten'), k('6', 'Dachdecker'), k('9', 'Malerbetrieb; Gerüstbau, Maler'), k('7', 'Elektro', 'Fliesen, fliesen ,  Bad'), k('8', 'Sanitär', 'Bad, Fliessen')];
+  const z = w.werteZaehlen(l, 'gewerk');
   assert.deepEqual(z.find((x) => x.wert === 'Elektro'), { wert: 'Elektro', anzahl: 2 });
+  assert.deepEqual(z.find((x) => x.wert === 'Maler'), { wert: 'Maler', anzahl: 2 }, 'mehrere Gewerke je Kontakt zählen einzeln (wie bisher)');
+  assert.ok(!z.some((x) => x.wert.includes(',')), 'kein „Malerbetrieb, Gerüstbau, Maler“ als ein Wert');
   const g = w.aehnlicheGruppen(z);
-  assert.deepEqual(g.map((x) => x.map((y) => y.wert)), [['Elektro', 'Elektroinstallation', 'elektro'], ['Maler', 'Malerarbeiten']], 'häufigster vorn, dann groß vor klein; Dachdecker und Sanitär allein');
-  const s = w.werteZaehlen(l, 'stichworte', true);
+  assert.deepEqual(g.map((x) => x.map((y) => y.wert)), [['Elektro', 'Elektroinstallation', 'elektro'], ['Maler', 'Malerbetrieb', 'Malerarbeiten']], 'häufigster vorn, dann groß vor klein; Dachdecker, Gerüstbau und Sanitär allein');
+  const s = w.werteZaehlen(l, 'stichworte');
   assert.deepEqual(s.map((x) => x.wert), ['Bad', 'fliesen', 'Fliesen', 'Fliessen']);
   assert.deepEqual(w.aehnlicheGruppen(s).map((x) => x.length), [3], 'Fliesen, fliesen, Fliessen – Bad bleibt allein');
-  assert.deepEqual(w.umbenennen(l, 'stichworte', true, ['fliesen', 'Fliessen'], 'Fliesen'), [{ id: '7', werte: { stichworte: 'Fliesen, Bad' } }, { id: '8', werte: { stichworte: 'Bad, Fliesen' } }]);
-  assert.deepEqual(w.umbenennen(l, 'gewerk', false, ['elektro', 'Elektroinstallation'], 'Elektro'), [{ id: '2', werte: { gewerk: 'Elektro' } }, { id: '3', werte: { gewerk: 'Elektro' } }]);
+  assert.deepEqual(w.umbenennen(l, 'stichworte', ['fliesen', 'Fliessen'], 'Fliesen'), [{ id: '7', werte: { stichworte: 'Fliesen, Bad' } }, { id: '8', werte: { stichworte: 'Bad, Fliesen' } }]);
+  assert.deepEqual(w.umbenennen(l, 'gewerk', ['elektro', 'Elektroinstallation'], 'Elektro'), [{ id: '2', werte: { gewerk: 'Elektro' } }, { id: '3', werte: { gewerk: 'Elektro' } }]);
 });
 
 test('KI-Kosten: Preise je 1 Mio. Tokens, Kostendeckel, Guthaben', async () => {

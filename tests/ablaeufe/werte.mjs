@@ -6,17 +6,20 @@ const r = await fetch(B + '/api/anmelden', { method: 'POST', headers: { 'content
 const cookie = r.headers.get('set-cookie').split(';')[0];
 const an = (werte) => ({ id: crypto.randomUUID(), art: 'anlegen', gesehen: 0, objekt: 'kontakt', objektId: crypto.randomUUID(), werte: { art: 'firma', ...werte } });
 await fetch(B + '/api/befehle', { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ befehle: [
-  an({ name: 'Strom A', gewerk: 'Elektro', stichworte: 'Fliesen, Bad' }), an({ name: 'Strom B', gewerk: 'elektro' }), an({ name: 'Strom C', gewerk: 'Elektroinstallation', stichworte: 'fliesen' }), an({ name: 'Pinsel X', gewerk: 'Maler' })] }) });
+  an({ name: 'Strom A', gewerk: 'Elektro', stichworte: 'Fliesen, Bad' }), an({ name: 'Strom B', gewerk: 'elektro' }), an({ name: 'Strom C', gewerk: 'Elektroinstallation', stichworte: 'fliesen' }), an({ name: 'Pinsel X', gewerk: 'Maler' }), an({ name: 'Pinsel Y', gewerk: 'Gerüstbau, Maler' })] }) });
 const br = await chromium.launch(); const fehler = [];
 const a = await (await br.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
 a.on('pageerror', (e) => fehler.push(e.message));
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click(); await a.locator('.st-raster').waitFor();
 await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Adressen$/ }) }).click();
+await a.locator('tr', { hasText: 'Pinsel Y' }).first().waitFor();
+ok(await a.locator('tr', { hasText: 'Pinsel Y' }).locator('.marke-klein').count() === 2, 'Tabelle: zwei Gewerke als kleine Marken (wie bisher)');
 await a.getByRole('button', { name: 'Aufräumen' }).click();
 const d = a.getByRole('dialog', { name: 'Adressen aufräumen' });
 await d.getByRole('radio', { name: 'Gewerke' }).click();
 await d.locator('.doppelt-gruppe').first().waitFor();
 ok(await d.locator('.doppelt-gruppe').count() === 1 && (await d.locator('.doppelt-gruppe legend').innerText()).includes('Elektroinstallation'), 'eine Gruppe: Elektro · elektro · Elektroinstallation');
+ok(!(await d.locator('.doppelt-gruppe legend').allInnerTexts()).some((t) => t.includes('Gerüstbau')), 'mehrere Gewerke je Kontakt werden einzeln gezählt, nicht als „Gerüstbau, Maler“ vorgeschlagen');
 await a.screenshot({ path: '/tmp/pruef/werte.png' });
 // „Nicht ähnlich“: die Gruppe kommt nicht wieder (fürs Büro gemerkt); Rückgängig holt sie zurück
 await d.getByRole('button', { name: 'Nicht ähnlich' }).click(); await a.waitForTimeout(300);

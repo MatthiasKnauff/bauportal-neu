@@ -5,17 +5,13 @@ import { ohneUmlaute } from '../../kern/werttext';
 
 type E = { id: string; werte: Werte };
 
-/** Teile eines Werts: bei Listen (Stichwörter, Tags: „a, b“) jeder Eintrag, sonst der ganze Wert. */
-export const teile = (w: unknown, liste: boolean): string[] => {
-  const t = String(w ?? '').trim();
-  if (!t) return [];
-  return liste ? t.split(',').map((x) => x.trim()).filter(Boolean) : [t];
-};
+/** Einträge eines Werts – Gewerke, Stichwörter und Tags sind Listen („a, b“), jeder Eintrag zählt für sich (wie bisher). */
+export const teile = (w: unknown): string[] => String(w ?? '').split(/[,;]/).map((x) => x.trim()).filter(Boolean);
 
 /** Jeder vorkommende Wert mit der Zahl der Kontakte, die ihn tragen – A bis Z. */
-export function werteZaehlen(eintraege: E[], feld: string, liste: boolean): { wert: string; anzahl: number }[] {
+export function werteZaehlen(eintraege: E[], feld: string): { wert: string; anzahl: number }[] {
   const m = new Map<string, number>();
-  for (const e of eintraege) for (const t of new Set(teile(e.werte[feld], liste))) m.set(t, (m.get(t) ?? 0) + 1);
+  for (const e of eintraege) for (const t of new Set(teile(e.werte[feld]))) m.set(t, (m.get(t) ?? 0) + 1);
   return [...m].map(([wert, anzahl]) => ({ wert, anzahl })).sort((a, b) => a.wert.localeCompare(b.wert, 'de'));
 }
 
@@ -60,16 +56,16 @@ export function aehnlicheGruppen(werte: { wert: string; anzahl: number }[], getr
   return [...gruppen.values()].filter((x) => x.length > 1).map((x) => x.sort((a, b) => b.anzahl - a.anzahl || gross(b.wert) - gross(a.wert) || a.wert.length - b.wert.length || a.wert.localeCompare(b.wert, 'de')));
 }
 
-/** Änderungen, die die Werte „von“ in „nach“ umbenennen (bei Listen ohne Doppelte, Reihenfolge bleibt). */
-export function umbenennen(eintraege: E[], feld: string, liste: boolean, von: string[], nach: string): { id: string; werte: Werte }[] {
+/** Änderungen, die die Werte „von“ in „nach“ umbenennen (ohne Doppelte, Reihenfolge bleibt). */
+export function umbenennen(eintraege: E[], feld: string, von: string[], nach: string): { id: string; werte: Werte }[] {
   const weg = new Set(von);
   const ziel = nach.trim();
   return eintraege.flatMap((e) => {
-    const alt = teile(e.werte[feld], liste);
+    const alt = teile(e.werte[feld]);
     if (!alt.some((t) => weg.has(t))) return [];
     const neu: string[] = [];
     for (const t of alt.map((x) => (weg.has(x) ? ziel : x))) if (t && !neu.some((n) => n.toLowerCase() === t.toLowerCase())) neu.push(t);
-    const wert = liste ? neu.join(', ') : neu[0] ?? '';
+    const wert = neu.join(', ');
     return wert === String(e.werte[feld] ?? '') ? [] : [{ id: e.id, werte: { [feld]: wert } }];
   });
 }

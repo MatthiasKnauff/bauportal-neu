@@ -9,6 +9,7 @@ import { mengenSumme, type Feld, type ObjektModell, type Wert } from '../../kern
 import { alsTabellenText, reiheFortsetzen, tabellenText } from '../../kern/werttext';
 import { HERKUNFT, type Zeile } from '../../kern/befehl';
 import { anzeige, excelWert } from './feld';
+import { woerter } from './schlagworte';
 import { zeigeMenue, type Menuepunkt } from './kontextmenue';
 import { spaltenFuer, zusatzMessen, type Spaltensatz } from './spalten';
 import { Spaltenfeld } from './spaltenfeld';
@@ -409,7 +410,7 @@ export function Tabelle(p: {
                     <Show when={p.excel && bereich() && fenster().von + i() === bereich()!.r2 && nutz().indexOf(f) === bereich()!.c2 && !inArbeit()}>
                       <i class="fuellgriff" title="Ziehen: nach unten ausfüllen (Zahlen und Nummern zählen hoch)" onPointerDown={(e) => { e.stopPropagation(); e.preventDefault(); ziehen = 'fuellen'; }} />
                     </Show>
-                    <Show when={inArbeit()?.id === z.id && inArbeit()?.feld === f.name} fallback={p.zelle?.(f, z) ?? <><Verbinden f={f} w={z.werte[f.name]} />{anzeige(f, z.werte[f.name])}</>}>
+                    <Show when={inArbeit()?.id === z.id && inArbeit()?.feld === f.name} fallback={p.zelle?.(f, z) ?? (f.art === 'schlagworte' ? <span class="marken"><For each={woerter(String(z.werte[f.name] ?? ''))}>{(w) => <span class="marke-klein">{w}</span>}</For></span> : <><Verbinden f={f} w={z.werte[f.name]} />{anzeige(f, z.werte[f.name])}</>)}>
                       <input ref={(el) => queueMicrotask(() => { el.focus(); if (inArbeit()?.start === undefined) el.select?.(); })} type="text" placeholder={f.art === 'datum' ? 'TT.MM.JJJJ' : undefined} inputMode={f.art === 'zahl' ? 'decimal' : undefined} value={inArbeit()?.start ?? zeigen(f, z.werte[f.name])}
                         aria-label={f.titel} aria-invalid={!!inArbeit()?.fehler} title={inArbeit()?.fehler} classList={{ falsch: !!inArbeit()?.fehler }}
                         onKeyDown={(e) => eingabeTaste(e, z, f)} onBlur={(e) => fertig(z, f, e.currentTarget)} onClick={(e) => e.stopPropagation()} onDblClick={(e) => e.stopPropagation()} />

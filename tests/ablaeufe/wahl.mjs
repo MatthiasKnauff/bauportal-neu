@@ -36,7 +36,8 @@ await leiste.getByRole('button', { name: /^Ändern/ }).click();
 await a.getByRole('menuitem', { name: 'Gewerk …' }).click();
 let d = a.getByRole('dialog'); await d.getByLabel('Gewerk', { exact: true }).fill('Blitzschutz'); await d.getByRole('button', { name: 'OK' }).click();
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByLabel('Suchen und filtern').fill(''); await a.waitForTimeout(300);
-ok((await zeile('W3 Elektro').innerText()).includes('Elektro, Blitzschutz') && (await zeile('W4 Elektro').innerText()).includes('Blitzschutz'), 'Gewerk „Blitzschutz“ bei beiden dazu');
+const marken = async (t) => (await zeile(t).locator('.marke-klein').allInnerTexts()).join(', ');
+ok(await marken('W3 Elektro') === 'Elektro, Blitzschutz' && (await marken('W4 Elektro')).includes('Blitzschutz'), 'Gewerk „Blitzschutz“ bei beiden dazu (je eine Marke)');
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Zurück' }).click(); await a.waitForTimeout(300);
 ok(!(await zeile('W4 Elektro').innerText()).includes('Blitzschutz'), 'ein „Zurück“ nimmt es für alle zurück');
 // Projekt

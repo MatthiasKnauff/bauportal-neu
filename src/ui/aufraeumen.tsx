@@ -77,9 +77,8 @@ function AufraeumenFenster() {
 
 /** Werte eines Felds aufräumen: oben die Gruppen ähnlicher Werte (je Gruppe den richtigen wählen, zusammenführen), darunter alle Werte A–Z zum Umbenennen. */
 function WerteFenster(p: { feld: 'gewerk' | 'stichworte' | 'tags'; titel: string }) {
-  const liste = p.feld !== 'gewerk';
   const kontakte = () => lebende('kontakt');
-  const werte = createMemo(() => werteZaehlen(kontakte(), p.feld, liste));
+  const werte = createMemo(() => werteZaehlen(kontakte(), p.feld));
   // „Nicht ähnlich“ (wie bisher): für das ganze Büro gemerkt – diese Werte kommen nicht wieder als Gruppe
   const gemerkt = (): Record<string, string[]> => { try { return JSON.parse(String(sicht.buero?.[BUERO_ID]?.werte.nicht_aehnlich || '{}')) as Record<string, string[]>; } catch { return {}; } };
   const gruppen = createMemo(() => aehnlicheGruppen(werte(), new Set(gemerkt()[p.feld] ?? [])));
@@ -89,7 +88,7 @@ function WerteFenster(p: { feld: 'gewerk' | 'stichworte' | 'tags'; titel: string
   const [ohne, setOhne] = createStore<Record<string, boolean>>({});   // Werte, die in ihrer Gruppe nicht mitgehen
   const [neuName, setNeuName] = createStore<Record<string, string>>({});
   const fuehren = (von: string[], nach: string, titel: string) => {
-    const aenderungen = umbenennen(kontakte(), p.feld, liste, von.filter((v) => v !== nach), nach);
+    const aenderungen = umbenennen(kontakte(), p.feld, von.filter((v) => v !== nach), nach);
     if (aenderungen.length) ausfuehrenMehrere(aenderungen.map((x) => ({ objekt: 'kontakt', art: 'aendern' as const, objektId: x.id, werte: x.werte })), titel);
   };
   return (

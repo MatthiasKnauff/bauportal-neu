@@ -845,6 +845,9 @@ td.aktiv-zelle { outline: 2px solid var(--akzent); outline-offset: -2px; }
 .schlagworte-zeile input { flex: 1; min-width: calc(90 * var(--px)); border: 0; outline: 0; padding: calc(4 * var(--px)); background: transparent; }
 .schlagworte .marke { display: inline-flex; align-items: center; gap: calc(4 * var(--px)); padding: 2px calc(8 * var(--px)); border-radius: calc(999 * var(--px)); background: var(--still); font-size: .9em; }
 .schlagworte .marke button { border: 0; background: transparent; cursor: pointer; color: var(--text-still); padding: 0; }
+/* Listenwerte (Gewerke, Stichwörter, Tags) in Tabellen als kleine Marken (wie bisher) – Zeilenhöhe bleibt */
+.marken { display: inline-flex; flex-wrap: nowrap; gap: calc(3 * var(--px)); max-width: 100%; overflow: hidden; vertical-align: middle; }
+.marke-klein { flex: none; padding: 0 calc(7 * var(--px)); border: 1px solid var(--rand-stark); border-radius: calc(999 * var(--px)); font-size: .82em; line-height: 1.5; white-space: nowrap; }
 .schlagworte-vorschlaege { display: flex; flex-wrap: wrap; gap: calc(4 * var(--px)); margin-top: calc(4 * var(--px)); }
 .schlagworte-vorschlaege small { color: var(--text-still); }
 .bt-rechts-leer { padding: calc(12 * var(--px)) calc(16 * var(--px)); }

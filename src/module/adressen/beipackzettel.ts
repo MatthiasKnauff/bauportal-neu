@@ -25,7 +25,7 @@ export const kontakt: ObjektModell = {
       { wert: 'plotdienst', titel: 'Plotdienst' },
     ] },
     { name: 'ist_firma', titel: 'ist eine Firma (dann Firma und Ansprechpartner:in)', art: 'ja_nein', gruppe: 'Kontakt', wenn: { art: ['bauherr'] } },
-    { name: 'gewerk', titel: 'Gewerk bzw. Amt', art: 'text', vorschlagen: true, inListe: true, breite: 170, gruppe: 'Kontakt', wenn: { art: ['firma', 'behoerde', 'plotdienst', 'eigen'] } },
+    { name: 'gewerk', titel: 'Gewerk bzw. Amt', art: 'schlagworte', inListe: true, breite: 170, gruppe: 'Kontakt', wenn: { art: ['firma', 'behoerde', 'plotdienst', 'eigen'] } },
     { name: 'anrede', titel: 'Anrede', art: 'auswahl', kartenBreite: 1, gruppe: 'Ansprechpartner:in', wenn: { art: ['firma', 'bauherr', 'behoerde', 'plotdienst', 'eigen'] }, optionen: [
       { wert: '', titel: '–' }, { wert: 'Herr', titel: 'Herr' }, { wert: 'Frau', titel: 'Frau' },
     ] },
