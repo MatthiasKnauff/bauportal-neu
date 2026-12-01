@@ -67,16 +67,36 @@ fs.writeFileSync('/tmp/pruef/angebot.pdf', pdf([[[50, '01.0010'], [110, 'Oberbod
   [[50, '02.0010'], [110, 'Wand 24 cm'], [300, '80,00'], [350, 'm2'], [420, '65,00'], [500, '5.200,00']]]));
 await a.getByRole('tab', { name: 'Angebote & Preisspiegel' }).click(); await a.locator('.lvt-tabelle').waitFor(); await a.waitForTimeout(400);
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Import' }).click();
-await a.locator('.kontextmenue').getByRole('menuitem', { name: /Angebot aus Excel, PDF oder Scan/ }).click();
+await a.locator('.kontextmenue').getByRole('menuitem', { name: /Angebot aus PDF, Scan/ }).click();
 const f = a.getByRole('dialog').filter({ hasText: 'Angebot einlesen' }); await f.waitFor();
-await f.locator('.auswahlliste-knopf').click(); await a.getByRole('option').first().click();
-const [w2] = await Promise.all([a.waitForEvent('filechooser'), f.getByRole('button', { name: 'PDF, Scan oder Foto …' }).click()]);
+const [w2] = await Promise.all([a.waitForEvent('filechooser'), f.getByRole('button', { name: 'PDF, Scan, Foto oder Word …' }).click()]);
 await w2.setFiles('/tmp/pruef/angebot.pdf');
-await f.getByText(/2 Preise zu Positionen/).waitFor({ timeout: 60000 });
-await f.getByRole('button', { name: /Übernehmen/ }).click(); await a.waitForTimeout(600);
+await f.getByText(/Erkannt: 2 Positionen/).waitFor({ timeout: 60000 });
+ok(/2 Positionen passen über die OZ/.test(await f.innerText()), 'Kette: LV gewählt, 2 Positionen passen');
+const firma = f.locator('.kette-glied').nth(1).locator('.auswahlliste-knopf');
+{ await firma.click(); await a.getByRole('option', { name: new RegExp(k.werte.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }).first().click(); }
+await f.getByRole('button', { name: 'Übernehmen' }).click(); await a.waitForTimeout(600);
 S = await snap();
 const pr2 = S.angebot_preis.filter((x) => x.werte.angebot === an && !x.geloescht).map((x) => x.werte.ep).sort((x, y) => x - y);
 ok(JSON.stringify(pr2) === '[4.5,65]', `Angebot auf Papier: Preise ${JSON.stringify(pr2)}`);
+// Angebot ohne LV: das LV entsteht aus dem Angebot (Kette LV → Angebot)
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Angebot', exact: true }).click();
+const g = a.getByRole('dialog').filter({ hasText: 'Angebot einlesen' }); await g.waitFor();
+await g.locator('.kette-glied').first().locator('.auswahlliste-knopf').click(); await a.getByRole('option', { name: 'Neues LV aus dem Angebot' }).click();
+const [w4] = await Promise.all([a.waitForEvent('filechooser'), g.getByRole('button', { name: 'PDF, Scan, Foto oder Word …' }).click()]);
+await w4.setFiles('/tmp/pruef/angebot.pdf');
+await g.getByText(/Erkannt: 2 Positionen/).waitFor({ timeout: 60000 });
+await g.getByLabel('Bezeichnung').fill('Aus Angebot');
+const k2 = S.kontakt.filter((x) => !x.geloescht && x.werte.art === 'firma')[1] ?? k;
+await g.locator('.kette-glied').nth(1).locator('.auswahlliste-knopf').click(); await a.getByRole('option', { name: new RegExp(k2.werte.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }).first().click();
+await a.screenshot({ path: '/tmp/pruef/angebotkette.png' });
+await g.getByRole('button', { name: 'Übernehmen' }).click(); await a.waitForTimeout(800);
+S = await snap();
+const nl = S.lv.find((x) => !x.geloescht && x.werte.name === 'Aus Angebot');
+const np = nl ? S.lv_position.filter((x) => !x.geloescht && x.werte.lv === nl.id) : [];
+const na = nl ? S.angebot.find((x) => !x.geloescht && x.werte.lv === nl.id) : null;
+const npr = na ? S.angebot_preis.filter((x) => !x.geloescht && x.werte.angebot === na.id).map((x) => x.werte.ep).sort((x, y) => x - y) : [];
+ok(nl && np.length === 2 && na?.werte.bieter === k2.id && JSON.stringify(npr) === '[4.5,65]', `Angebot ohne LV: LV „Aus Angebot“ mit ${np.length} Positionen, Angebot mit Preisen ${JSON.stringify(npr)}`);
 // Neues LV gleich aus der Datei (wie „Aus einer GAEB-Datei“): das LV heißt wie die Datei, danach dasselbe Fenster
 await a.getByRole('tab', { name: 'Leistungsverzeichnis' }).first().click(); await a.waitForTimeout(400);
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'LV', exact: true }).click();

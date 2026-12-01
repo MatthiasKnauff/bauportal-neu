@@ -3,18 +3,15 @@
 // Dazu das Angebot einer Bieter:in als Excel (OZ und EP) – wie das X84, nur aus einer Tabelle.
 import { For, Show, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
-import type { Vorlage } from '../kern/befehl';
 import { xlsxSchreiben } from '../kern/xlsx';
-import { lvAlsTabelle, lvAusTabelle, preiseAusTabelle, type LvEinlesung, type PreisEinlesung } from '../module/ava/lvexcel';
-import { Auswahlliste } from './baukasten/auswahlliste';
+import { positionsBefehle } from '../module/ava/angebotimport';
+import { lvAlsTabelle, lvAusTabelle, type LvEinlesung } from '../module/ava/lvexcel';
 import { Dialog } from './baukasten/dialog';
 import { herunterladen } from './baukasten/herunterladen';
-import { ausfuehrenMehrere, lebende, verweisname } from './unterbau/abgleich';
+import { ausfuehrenMehrere, lebende } from './unterbau/abgleich';
 import { neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
-import { dateiWaehlen, tabelleWaehlen } from './baukasten/dateiwahl';
-import { alsTabelle } from '../module/ava/lvlesen';
-import { DOKUMENTE, vorschlagAus } from './dateilesen';
+import { tabelleWaehlen } from './baukasten/dateiwahl';
 
 const lvName = (lv: Zeile) => [lv.werte.nummer, lv.werte.name].filter(Boolean).join(' ') || 'LV';
 const positionen = (lv: string) => lebende('lv_position').filter((q) => q.werte.lv === lv && !q.werte.nachtrag);
@@ -35,8 +32,7 @@ export function lvTabelleEinlesen(lv: Zeile, datei: string, zeilen: string[][], 
 export function LvExcelFenster(): JSX.Element {
   const uebernehmen = () => {
     const x = einlesen()!; setEinlesen(null);
-    ausfuehrenMehrere(x.e.zeilen.map((z) => ({ objekt: 'lv_position', art: 'anlegen' as const, objektId: neueKennung(), werte: { projekt: x.lv.werte.projekt ?? null, lv: x.lv.id, oz: z.oz || null, art: z.art,
-      kurztext: z.kurztext, langtext: z.langtext || null, menge: z.menge, einheit: z.einheit || null, ep: z.ep } })), `Excel eingelesen: ${x.datei}`);
+    ausfuehrenMehrere(positionsBefehle(x.lv.id, (x.lv.werte.projekt as string | null) ?? null, x.e.zeilen, neueKennung).befehle, `Excel eingelesen: ${x.datei}`);
     hinweis(`${x.e.titel} Titel und ${x.e.positionen} Positionen eingelesen – rückgängig mit Strg+Z.`);
     x.nachher?.();
   };
@@ -51,47 +47,3 @@ export function LvExcelFenster(): JSX.Element {
   );
 }
 
-// ---------- Angebot aus Excel: EP je OZ für eine Bieter:in des LV ----------
-type AngebotEinlesen = { lv: Zeile; angebot: string | null; datei?: string; e?: PreisEinlesung };
-const [angebotEin, setAngebotEin] = createSignal<AngebotEinlesen | null>(null);
-/** Öffnet das Einlesen; vorgewählt die Bieter:in, deren Spalte gerade gewählt ist. */
-export const angebotExcelEinlesen = (lv: Zeile, angebot: string | null) => setAngebotEin({ lv, angebot });
-const angeboteDes = (lv: string) => lebende('angebot').filter((a) => a.werte.lv === lv);
-
-export function AngebotExcelFenster(): JSX.Element {
-  const datei = () => {
-    const x = angebotEin()!;
-    tabelleWaehlen((datei, zeilen) => setAngebotEin({ ...x, datei, e: preiseAusTabelle(zeilen, positionen(x.lv.id)) }));
-  };
-  // Angebot auf Papier (PDF, Scan, Foto): die Preise über die Ordnungszahl – derselbe Weg wie die Tabelle (wie bisher „Angebot aus PDF“)
-  const dokument = () => {
-    const x = angebotEin()!;
-    dateiWaehlen(DOKUMENTE, async (f) => { const v = await vorschlagAus(f); if (v) setAngebotEin({ ...x, datei: f.name, e: preiseAusTabelle(alsTabelle(v.vorschlag, { mengen: false, preise: true }), positionen(x.lv.id)) }); });
-  };
-  const uebernehmen = () => {
-    const x = angebotEin()!; if (!x.angebot || !x.e) return; setAngebotEin(null);
-    const da = new Map(lebende('angebot_preis').filter((p) => p.werte.angebot === x.angebot).map((p) => [String(p.werte.position), p.id]));
-    const bieter = verweisname('kontakt', String(lebende('angebot').find((a) => a.id === x.angebot)?.werte.bieter ?? ''));
-    ausfuehrenMehrere(x.e.preise.map((p): Vorlage => (da.has(p.position)
-      ? { objekt: 'angebot_preis', art: 'aendern' as const, objektId: da.get(p.position)!, werte: { ep: p.ep } }
-      : { objekt: 'angebot_preis', art: 'anlegen' as const, objektId: neueKennung(), werte: { projekt: x.lv.werte.projekt ?? null, angebot: x.angebot, position: p.position, ep: p.ep } })), `Angebot eingelesen: ${bieter}`);
-    hinweis(`${x.e.preise.length} Preise von ${bieter} eingelesen – rückgängig mit Strg+Z.`);
-  };
-  return (
-    <Show when={angebotEin()}>{(x) => (
-      <Dialog titel="Angebot einlesen (Excel, PDF, Scan)" onAbbrechen={() => setAngebotEin(null)}
-        knoepfe={<><button type="button" class="knopf" onClick={() => setAngebotEin(null)}>Abbrechen</button><button type="button" class="knopf haupt" disabled={!x().angebot || !x().e?.preise.length} onClick={uebernehmen}>Übernehmen{x().e ? ` (${x().e!.preise.length})` : ''}</button></>}>
-        <div class="formular">
-          <Auswahlliste titel="Bieter:in" platzhalter="Bieter:in wählen …" wert={x().angebot}
-            optionen={angeboteDes(x().lv.id).map((a) => ({ wert: a.id, titel: verweisname('kontakt', String(a.werte.bieter ?? '')) }))} onWert={(w) => setAngebotEin({ ...x(), angebot: w ? String(w) : null })} />
-          <p class="still-text">Excel: die Spalten „OZ“ und „EP“ (oder „Einheitspreis“). PDF, Scan oder Foto: die Zeilen mit Ordnungszahl und Preis. Die Preise gehen an die Positionen mit derselben OZ; vorhandene Preise dieser Bieter:in werden ersetzt. Neue Firmen erst mit „Bieter:in“ dazunehmen.</p>
-          <div class="reihe"><button type="button" class="knopf" onClick={datei}>{x().datei ? `Andere Tabelle … ` : 'Excel oder CSV …'}</button>
-            <button type="button" class="knopf" title="Angebot auf Papier: die Preise werden über die Ordnungszahl gelesen" onClick={dokument}>PDF, Scan oder Foto …</button>
-            <Show when={x().datei}><span class="still-text klein-text">{x().datei}</span></Show></div>
-          <Show when={x().e}>{(e) => (
-            <p>{e().preise.length} Preise zu Positionen des LV{e().ohnePreis ? `, ${e().ohnePreis} Positionen ohne Preis` : ''}.
-              <Show when={e().fremd.length}><br /><span class="still-text">Ohne passende OZ im LV ({e().fremd.length}): {e().fremd.slice(0, 12).join(', ')}{e().fremd.length > 12 ? ' …' : ''}</span></Show></p>)}</Show>
-        </div>
-      </Dialog>)}</Show>
-  );
-}

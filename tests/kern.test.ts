@@ -2825,6 +2825,29 @@ test('Angebot aus PDF wie bisher: Spaltenköpfe, Menge vor dem Text, OZ „01. .
   assert.equal(w[1]!.langtext, 'Gebäudehöhe : bis 10 m', 'Einheit mitten im Langtext bleibt Text');
 });
 
+test('Angebot einlesen als Kette: neues LV aus dem Angebot, fehlende Positionen dazu, nur LV-Vorlage, Preise ersetzen', async () => {
+  const { angebotEinlesen, vorschau } = await import('../src/module/ava/angebotimport');
+  const tab = [['OZ', 'Art', 'Kurztext', 'Langtext', 'Menge', 'EH', 'EP'], ['01', 'Titel', 'Abbruch', '', '', '', ''], ['01.1', 'Normal', 'Schiefer abbrechen', 'inkl. Entsorgung', '280', 'm²', '48'], ['01.2', 'Normal', 'Untergrund', '', '430', 'm²', '3,5']];
+  let n = 0; const id = () => `k${++n}`;
+  // kein LV: es entsteht aus dem Angebot, die Preise gehen ins Angebot (nicht als Schätzpreis ins LV)
+  const a = angebotEinlesen(tab, { projekt: 'p', lv: { id: 'L', neu: { name: 'WDVS', nummer: '03', gewerk: null } }, positionen: true, angebot: { bieter: 'F', vorhanden: null, eingang: '2026-12-01' } }, [], [], id);
+  assert.deepEqual(a.befehle.map((b) => `${b.objekt}:${b.art}`), ['lv:anlegen', 'lv_position:anlegen', 'lv_position:anlegen', 'lv_position:anlegen', 'angebot:anlegen', 'angebot_preis:anlegen', 'angebot_preis:anlegen']);
+  assert.deepEqual([a.befehle[0]!.werte!.status, a.befehle[2]!.werte!.ep, a.befehle[2]!.werte!.langtext, a.neuePositionen, a.titel, a.preise], ['angebote', null, 'inkl. Entsorgung', 2, 1, 2]);
+  assert.deepEqual(a.befehle.slice(5).map((b) => [b.werte!.position, b.werte!.ep]), [[a.befehle[2]!.objektId, 48], [a.befehle[3]!.objektId, 3.5]], 'Preise an den neuen Positionen');
+  // LV mit einer der Positionen: nur die fehlende kommt dazu, der Preis der vorhandenen wird ersetzt
+  const da = [{ id: 'q1', werte: { oz: '1.1', art: 'normal' } }, { id: 't1', werte: { oz: '01', art: 'titel' } }];
+  assert.deepEqual(vorschau(tab, da), { fehlen: 1, titelFehlen: 0, passend: 1, summe: 14945, fehlendOz: ['01.2'] });
+  const b = angebotEinlesen(tab, { projekt: 'p', lv: { id: 'L2' }, positionen: true, angebot: { bieter: 'F', vorhanden: 'A', eingang: '' } }, da, [{ id: 'pr1', position: 'q1' }], id);
+  assert.deepEqual(b.befehle.map((x) => `${x.objekt}:${x.art}`), ['lv_position:anlegen', 'angebot_preis:aendern', 'angebot_preis:anlegen']);
+  assert.deepEqual([b.befehle[1]!.objektId, b.befehle[1]!.werte!.ep], ['pr1', 48]);
+  // ohne „fehlende Positionen“: nur die passenden Preise, der Rest wird genannt
+  const c = angebotEinlesen(tab, { projekt: 'p', lv: { id: 'L2' }, positionen: false, angebot: { bieter: 'F', vorhanden: 'A', eingang: '' } }, da, [], id);
+  assert.deepEqual([c.befehle.length, c.ohneOz], [1, ['01.2']]);
+  // nur LV-Vorlage: kein Angebot, die Preise der Firma als Schätzpreis
+  const d = angebotEinlesen(tab, { projekt: 'p', lv: { id: 'L3', neu: { name: 'Vorlage', nummer: '04', gewerk: null } }, positionen: true, angebot: null }, [], [], id);
+  assert.deepEqual([d.befehle[0]!.werte!.status, d.befehle[2]!.werte!.ep, d.befehle.some((x) => x.objekt === 'angebot')], ['bearbeitung', 48, false]);
+});
+
 test('Ausschreibung: mehrere LVs in einer Mail ({lv}, Fristen je LV) und Protokoll im Ordner suchen', async () => {
   const { sammelText, sammelWerte } = await import('../src/module/ava/bieterversand');
   const t = sammelText({ nummer: 'M-1', name: 'Wohnhaus' }, { name: 'GK3' });

@@ -2282,3 +2282,11 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .druckformat > span { flex: 1; min-width: calc(200 * var(--px)); }
 .druckformat.ok { border-color: var(--gut); background: color-mix(in srgb, var(--gut) 8%, transparent); }
 .druckformat-haken { display: inline-grid; place-items: center; width: 1.2em; height: 1.2em; border-radius: 50%; background: var(--gut); color: #fff; font-size: .8em; }
+
+/* Kette beim Einlesen (Angebot, später Rechnung): Glieder nebeneinander, mit Schieber an/aus */
+.kette { display: flex; align-items: stretch; gap: calc(8 * var(--px)); margin-top: calc(10 * var(--px)); }
+.kette-glied { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: calc(6 * var(--px)); padding: calc(10 * var(--px)); border: 1px solid var(--rand-stark); border-radius: calc(calc(10 * var(--px)) * var(--rund)); background: var(--flaeche); transition: opacity .15s; }
+.kette-glied h4 { margin: 0; font-size: 1em; }
+.kette-glied.aus { opacity: .55; }
+.kette-pfeil { align-self: center; font-size: 1.6em; color: var(--text-still); }
+@media (max-width: 700px) { .kette { flex-direction: column; } .kette-pfeil { transform: rotate(90deg); } }

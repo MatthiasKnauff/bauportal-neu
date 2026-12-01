@@ -14,7 +14,9 @@ import { FeldEingabe } from './baukasten/feld';
 import { LvBaum, lvSpalteLesen, eur, setLvZeiger, zahlAus, zahlText, type BaumSpalte, type FussZeile } from './lvbearbeiten';
 import { besprechungOeffnen } from './besprechung';
 import { gaebEinlesen } from './uebernahme';
-import { AngebotExcelFenster, angebotExcelEinlesen } from './lvexcel';
+import { AngebotEinlesenFenster, angebotEinlesenOeffnen } from './angeboteinlesen';
+import { lvWaehlen } from './avakopf';
+import { projektId } from './projekt';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { NICHT_GRUENDE } from '../module/ava/beipackzettel';
 import { ergaenzungen } from '../kern/textergaenzung';
@@ -97,23 +99,26 @@ export function Preisspiegel(m: Mitte): JSX.Element {
   // Nicht vergeben (wie bisher mit Grund und Tag) – noch einmal: zurücknehmen, das LV steht wieder in der Vergabe
   const nichtVergeben = (grund: string) => { if (lv()) ausfuehren({ objekt: 'lv', art: 'aendern', objektId: lv()!.id, werte: { status: 'aufgehoben', nicht_vergeben_grund: grund, nicht_vergeben_am: heute() } }, 'Nicht vergeben'); hinweis('Das LV wird nicht vergeben – es zählt nicht mehr für Budget, Prognose und To-dos. Die Angebote bleiben erhalten.'); };
   const nichtVergebenZurueck = () => { if (lv()) ausfuehren({ objekt: 'lv', art: 'aendern', objektId: lv()!.id, werte: { status: ang().length ? 'angebote' : 'versendet', nicht_vergeben_grund: '', nicht_vergeben_am: '' } }, '„Nicht vergeben“ zurücknehmen'); hinweis('„Nicht vergeben“ zurückgenommen.'); };
+  // Angebot einlesen (PDF, Scan, Excel …) – auch ohne LV: dann entsteht es aus dem Angebot
+  const einlesen = () => { const pr = String(lv()?.werte.projekt ?? projektId() ?? ''); if (pr) angebotEinlesenOeffnen({ projekt: pr, lv: vergeben() ? null : lv()?.id ?? null, bieter: ang().find((a) => a.id === psAngebot())?.werte.bieter as string ?? null, onFertig: (id) => lvWaehlen(m, id) }); };
   const knoepfe = () => [
+    ...(darf('angebot', 'schreiben') && (lv() ? !vergeben() : !!projektId()) ? [{ titel: 'Angebot', zeichen: 'import', gruppe: 'Neu', tun: einlesen }] : []),
     ...(darf('angebot', 'schreiben') && lv() && !vergeben() ? [{ titel: 'Bieter:in', zeichen: 'person_neu', gruppe: 'Neu', tun: () => setBieterOffen(true) }] : []),
     ...(lv() ? [{ titel: 'Besprechung', zeichen: 'vertrag', gruppe: 'Vergabe', gesperrt: !ang().length, tun: () => { const a = ang().find((x) => x.id === psAngebot()) ?? ang().find((x) => x.werte.beauftragt === true) ?? ang().find((x) => wVon(x)?.rang === 1); if (a) besprechungOeffnen(a); } }] : []),
     ...(lv() && darf('lv', 'schreiben') && vergeben() ? [{ titel: 'Vergabe aufheben', zeichen: 'zurueck', gruppe: 'Vergabe', tun: aufheben }] : []),
     ...(lv() && darf('lv', 'schreiben') && !vergeben() ? [lv()!.werte.status === 'aufgehoben'
       ? { titel: 'Nicht vergeben', zeichen: 'schliessen', gruppe: 'Vergabe', an: true, tun: nichtVergebenZurueck }
       : { titel: 'Nicht vergeben', zeichen: 'schliessen', gruppe: 'Vergabe', tun: (e: MouseEvent) => zeigeMenue(e, NICHT_GRUENDE.map((g) => ({ titel: g.wert ? g.titel : 'ohne Angabe eines Grunds', tun: () => nichtVergeben(g.wert) }))) }] : []),
-    ...(lv() && darf('angebot', 'schreiben') ? [{ titel: 'Import', zeichen: 'import', gruppe: 'Datei', rechts: true, tun: (e: MouseEvent) => zeigeMenue(e, [
-      { titel: 'GAEB-Angebot (X84) …', tun: () => gaebEinlesen(String(lv()!.werte.projekt), lv()!.id) },
-      { titel: 'Angebot aus Excel, PDF oder Scan …', gesperrt: !ang().length || !darfPreise(), tun: () => angebotExcelEinlesen(lv()!, ang().some((a) => a.id === psAngebot()) ? psAngebot()! : null) }]) }] : []),
+    ...((lv() || projektId()) && darf('angebot', 'schreiben') ? [{ titel: 'Import', zeichen: 'import', gruppe: 'Datei', rechts: true, tun: (e: MouseEvent) => zeigeMenue(e, [
+      { titel: 'GAEB-Angebot (X84) …', gesperrt: !lv(), tun: () => gaebEinlesen(String(lv()!.werte.projekt), lv()!.id) },
+      { titel: 'Angebot aus PDF, Scan, Foto, Word oder Excel …', gesperrt: !!lv() && !darfPreise(), tun: einlesen }]) }] : []),
   ];
   return (<>
     <LvBaum m={m} spalten={spalten} speicher="bp_spalten_ps" ohneHinweise knoepfe={knoepfe} fuss={fuss()}
-      oben={() => <Show when={!ang().length}><p class="hinweis-kasten lvt-hinweis-oben">Noch keine Angebote. Mit „Bieter:in“ eine Firma hinzufügen und Preise eintragen – oder die GAEB-Datei (X84) einer Firma unter „Import“ einlesen.</p></Show>} />
+      oben={() => <Show when={!ang().length}><p class="hinweis-kasten lvt-hinweis-oben">Noch keine Angebote. Mit „Angebot“ das Angebot einer Firma einlesen (PDF, Scan, Foto, Word, Excel), mit „Bieter:in“ eine Firma hinzufügen und Preise eintragen – oder ihre GAEB-Datei (X84) unter „Import“.</p></Show>} />
     <Show when={bieterOffen() && lv()}><BieterDazu lv={lv()!} onZu={() => setBieterOffen(false)} /></Show>
     <Show when={vergabe()} keyed>{(a) => <VergabeFenster lv={lv()!} angebot={a} summe={wVon(a)?.nachLass ?? 0} onZu={() => setVergabe(null)} />}</Show>
-    <AngebotExcelFenster />
+    <AngebotEinlesenFenster />
   </>);
 }
 
