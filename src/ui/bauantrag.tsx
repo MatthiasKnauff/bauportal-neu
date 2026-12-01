@@ -16,7 +16,7 @@ import { BUERO_ID, KONTO_FELDER } from '../module/verwaltung/beipackzettel';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung, ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
-import { projektId } from './projekt';
+import { projektId, mitProjektordner } from './projekt';
 import { planDerVersion, planVersionen } from './plandaten';
 import { feldAendern } from './baukasten/detailkarte';
 import { FeldEingabe } from './baukasten/feld';
@@ -26,6 +26,9 @@ import { AppUmgebung } from './baukasten/rahmen';
 import type { Anpassung, Mitte } from './baukasten/anpassung';
 import { datumText as kurz, heuteIso } from '../kern/datum';
 import { ausfertigungen } from '../module/bauantrag/anschreiben';
+import { dokumenteAblegen } from './dokumentablage';
+import { OrdnerFenster } from './dateien';
+import { dateiZeigen } from './baukasten/ansehen';
 
 /** Der Eintrag dieses Antrags (je Version einer – angelegt, sobald etwas eingetragen wird). */
 const antragVon = (p: Mitte): Zeile | undefined => p.alle()[0];
@@ -100,7 +103,11 @@ const [dateien] = createResource(() => [projektId(), neuLesen()] as const, async
   if (!pr) return [] as Datei[];
   try { return (await ruf<{ dateien: Datei[] }>(`/api/ablage/alle?projekt=${pr}`)).dateien; } catch { return [] as Datei[]; }
 });
-const handDateien = (w: Zeile | undefined): Datei[] => String(w?.werte.dateien ?? '').split('\n').filter(Boolean).map((pfad) => ({ pfad }));
+/** Von Hand dazu (wie bisher): Dokumente an der Bauvorlage – vom Rechner abgelegt oder aus dem Projektordner gewählt –, dazu frühere Pfade (Übernahme). */
+const handDateien = (w: Zeile | undefined): Datei[] => [
+  ...String(w?.werte.dateien ?? '').split('\n').filter(Boolean).map((pfad) => ({ pfad })),
+  ...(w ? lebende('dokument').filter((d) => d.werte.bezug_objekt === 'bauvorlage' && d.werte.bezug === w.id)
+    .map((d) => ({ pfad: d.werte.ort === 'ablage' ? String(d.werte.pfad ?? '') : '', name: String(d.werte.name ?? ''), dok: d.id })) : [])];   // pfad: nur, was im Projektordner liegt (das Paket liest dort)
 const vorgaengeDesPlans = () => {
   const pr = projektId(); if (!pr) return [];
   const v = planVersionen(pr).find((x) => x.werte.gueltig) ?? planVersionen(pr)[0];
@@ -133,7 +140,7 @@ function offenVon(p: Mitte) {
   return () => fehlt((af) => d.wirksam(af.ziel, af.feld), d.giltA, bv());
 }
 
-const dateiLink = (pfad: string) => `/api/ablage/datei?projekt=${projektId()}&pfad=${encodeURIComponent(pfad)}`;
+const dateiLink = (x: Datei) => (x.dok ? `/api/dokument/original/${x.dok}` : `/api/ablage/datei?projekt=${projektId()}&pfad=${encodeURIComponent(x.pfad)}`);
 
 /** Ein Schritt mit Angaben: Abschnitte wie in der Karte, jedes Feld mit seiner Herkunft. */
 function Angaben(p: Mitte & { schritt: SchrittId }): JSX.Element {
@@ -184,12 +191,31 @@ function Bauvorlagen(p: Mitte): JSX.Element {
   const feld = (n: string) => modell('bauvorlage').felder.find((f) => f.name === n)!;
   const vorgaenge = createMemo(() => vorgaengeDesPlans().map((z) => ({ wert: z.id, titel: `${z.name} – Beginn ${kurz(z.termin.anfang)}` })));
   p.setKnoepfe([{ titel: 'Projektordner neu einlesen', zeichen: 'aktualisieren', gruppe: 'Datei', tun: () => setNeuLesen(neuLesen() + 1) }]);
+  // Dateien von Hand (wie bisher): vom Rechner (auch hineinziehen) in den Projektordner, oder aus dem Projektordner wählen – an der Bauvorlage nur der Verweis
+  const eintragFuer = (b: { schluessel: string; eintrag?: Zeile }): string => {
+    if (b.eintrag) return b.eintrag.id;
+    const id = neueKennung();
+    ausfuehren({ objekt: 'bauvorlage', art: 'anlegen', objektId: id, werte: { projekt: p.fest().projekt ?? null, version: p.fest().version ?? null, schluessel: b.schluessel } }, 'Bauvorlage');
+    return id;
+  };
+  const vomRechner = (b: { schluessel: string; titel: string; eintrag?: Zeile }, f: File[]) =>
+    dokumenteAblegen(f, { zu: { objekt: 'bauvorlage', id: eintragFuer(b), titel: `Bauvorlage ${b.titel}`, art: 'bauvorlage' } });
+  const [ausOrdner, setAusOrdner] = createSignal<{ schluessel: string; titel: string; eintrag?: Zeile } | null>(null);
+  const gewaehlt = async (pfad: string, bytes: number) => {
+    const b = ausOrdner()!; setAusOrdner(null);
+    try { await ruf('/api/dokument/verweis', { id: neueKennung(), projekt: projektId(), pfad, groesse: bytes, art: `Bauvorlage ${b.titel}`, bezug_objekt: 'bauvorlage', bezug: eintragFuer(b) }); hinweis(`„${pfad.split('/').pop()}“ gehört jetzt zu „${b.titel}“.`); }
+    catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
+  };
+  const loesen = (x: Datei, b: { titel: string }) => ausfuehren({ objekt: 'dokument', art: 'loeschen', objektId: x.dok! }, `„${x.name ?? x.pfad}“ nicht mehr bei „${b.titel}“`);
   return (
     <div class="blatt ba-vorlagen">
+      <Show when={ausOrdner()}><OrdnerFenster start="" datei={{ projekt: projektId()!, onDatei: (x, n) => void gewaehlt(x, n) }} onWahl={() => setAusOrdner(null)} onZu={() => setAusOrdner(null)} /></Show>
       <Show when={dateien.loading}><p class="still-text klein-text">Projektordner wird gelesen …</p></Show>
       <ul class="ba-liste">
         <For each={liste()}>{(b) => (
-          <li class="ba-vorlage" classList={{ fehlt: b.stand === 'offen' && b.pflicht, weg: b.stand === 'entfaellt' }}>
+          <li class="ba-vorlage" classList={{ fehlt: b.stand === 'offen' && b.pflicht, weg: b.stand === 'entfaellt' }}
+            onDragOver={(e) => { if (schreiben() && b.schluessel !== 'antrag' && e.dataTransfer?.types.includes('Files')) { e.preventDefault(); e.stopPropagation(); } }}
+            onDrop={(e) => { const f = [...(e.dataTransfer?.files ?? [])]; if (!f.length || !schreiben() || b.schluessel === 'antrag') return; e.preventDefault(); e.stopPropagation(); vomRechner(b, f); }}>
             <div class="ba-vorlage-kopf">
               <b>{b.titel}{b.pflicht ? ' *' : ''}</b>
               <div class="auswahl klein" role="radiogroup" aria-label={`Stand ${b.titel}`}>
@@ -198,8 +224,16 @@ function Bauvorlagen(p: Mitte): JSX.Element {
               </div>
             </div>
             <Show when={b.schluessel === 'antrag'}><small class="still-text">kommt aus „Vordrucke“ (amtlicher Vordruck, aus dem Antrag ausgefüllt)</small></Show>
+            <Show when={b.schluessel !== 'antrag' && schreiben() && darf('dokument', 'schreiben')}>{(_) => { let wahl!: HTMLInputElement; return (
+              <div class="ba-dazu">
+                <button type="button" class="knopf klein still" title="Dateien vom Rechner (oder auf die Zeile ziehen) – sie werden im Projektordner abgelegt" onClick={() => wahl.click()}>📎 Vom Rechner …</button>
+                <input ref={wahl} type="file" multiple hidden accept="application/pdf,.pdf,image/*,.tif,.tiff" onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; if (f.length) vomRechner(b, f); }} />
+                <Show when={mitProjektordner(projektId() ?? '')}><button type="button" class="knopf klein still" title="Eine Datei aus dem Projektordner – sie bleibt, wo sie ist" onClick={() => setAusOrdner(b)}>📁 Aus dem Projektordner …</button></Show>
+              </div>); }}</Show>
             <Show when={b.dateien.length}>
-              <div class="ba-dateien"><For each={b.dateien}>{(x) => <a href={dateiLink(x.pfad)} target="_blank" rel="noopener" title={x.pfad}>{x.pfad.split('/').pop()}</a>}</For>
+              <div class="ba-dateien"><For each={b.dateien}>{(x) => <span class="ba-datei">
+                <a href={dateiLink(x)} title={x.pfad} onClick={(e) => { e.preventDefault(); dateiZeigen([{ name: x.name || x.pfad.split('/').pop()!, url: dateiLink(x), laden: dateiLink(x) }], x.name || x.pfad.split('/').pop()!); }}>{x.name || x.pfad.split('/').pop()}</a>
+                <Show when={x.dok && schreiben()}><button type="button" class="ba-loesen" title="Zuordnung lösen (die Datei bleibt im Projektordner)" aria-label={`${x.name ?? ''} lösen`} onClick={() => loesen(x, b)}>✕</button></Show></span>}</For>
                 <Show when={!b.eintrag?.werte.stand && b.stand === 'da'}><small class="still-text">erkannt am Dateinamen</small></Show></div>
             </Show>
             <Show when={b.stand === 'nachgereicht'}>

@@ -64,7 +64,7 @@ export const falten = (t: unknown): string => ohneUmlaute(t).replace(/[^a-z0-9]+
 /** Wörter wie „bri“ nur als ganzes Wort (sonst träfe „Fabrik“) – kurze Stichwörter (≤ 3) brauchen Grenzen im Dateinamen. */
 const passt = (name: string, wort: string) => (wort.length <= 3 ? new RegExp(`(^|[^a-z])${wort}([^a-z]|$)`).test(name.toLowerCase()) : falten(name).includes(wort));
 
-export interface Datei { pfad: string; name?: string }
+export interface Datei { pfad: string; name?: string; dok?: string }   // dok: Dokument, das von Hand dazugehört (Vom Rechner, aus dem Projektordner)
 const dateiname = (d: Datei) => d.name ?? d.pfad.split('/').pop() ?? d.pfad;
 /** Dateien im Projektordner, die zu einer Bauvorlage passen (höchstens fünf, PDFs zuerst). */
 export function erkennen(schluessel: string, dateien: Datei[]): Datei[] {

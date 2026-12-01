@@ -2169,6 +2169,10 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .ba-vorlage.weg { opacity: .6; }
 .ba-vorlage-kopf { display: flex; gap: calc(10 * var(--px)); align-items: center; flex-wrap: wrap; } .ba-vorlage-kopf b { flex: 1; min-width: calc(220 * var(--px)); }
 .ba-dateien { display: flex; flex-wrap: wrap; gap: calc(4 * var(--px)) calc(12 * var(--px)); font-size: .92em; align-items: baseline; }
+.ba-datei { display: inline-flex; align-items: center; gap: 2px; }
+.ba-loesen { border: 0; background: none; color: var(--text-still); cursor: pointer; font-size: calc(12 * var(--px)); padding: 0 calc(4 * var(--px)); }
+.ba-loesen:hover { color: var(--gefahr); }
+.ba-dazu { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); margin-top: calc(4 * var(--px)); }
 .ba-nach { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(190 * var(--px)), 1fr)); gap: calc(8 * var(--px)) calc(12 * var(--px)); align-items: end; }
 .ba-frist { color: #8a4b08; }
 .ba-pruefen section { border-bottom: 1px solid var(--rand); padding-bottom: calc(10 * var(--px)); } .ba-pruefen h3 { color: #b3261e; margin: 0 0 calc(4 * var(--px)); }

@@ -1,6 +1,7 @@
 // Bauantrag Stufe 1: Antrag als Version anlegen, Abfolge mit fehlenden Pflichtangaben, Angaben mit Herkunft (Änderung landet in den
 // Projektdaten), Bauvorlagen „wird nachgereicht“ mit Frist in „Alles offen“, Prüfen. Läuft nach f2.mjs
 import { chromium } from 'playwright';
+import { readFileSync } from 'node:fs';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
 const a = await (await br.newContext({ viewport: { width: 1500, height: 950 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
@@ -74,6 +75,18 @@ await st.getByRole('radio', { name: 'wird nachgereicht' }).click(); await a.wait
 await st.locator('.feld', { hasText: 'Bis' }).locator('input').fill('15.01.2027'); await a.keyboard.press('Tab'); await a.waitForTimeout(500);
 const bv = ((await S()).bauvorlage ?? []).find((x) => x.werte.schluessel === 'statik');
 ok(bv?.werte.stand === 'nachgereicht' && bv.werte.bis === '2027-01-15' && /15\.01\.2027/.test(await st.innerText()), 'Statik: wird nachgereicht bis 15.01.2027');
+// 5b. Datei von Hand zu einer Bauvorlage (wie bisher „📎 ablegen / hochladen“): vom Rechner → Ablegen → steht an der Zeile; ✕ löst
+const lp = a.locator('.ba-vorlage', { hasText: 'Lageplan' }).first();
+await lp.locator('input[type=file]').setInputFiles({ name: 'Lageplan amtlich.pdf', mimeType: 'application/pdf', buffer: readFileSync(new URL('../daten/anlage_i_2.pdf', import.meta.url)) });
+const abl = a.getByRole('dialog').filter({ has: a.getByRole('button', { name: 'Ablegen', exact: true }) });
+await abl.getByRole('button', { name: 'Ablegen', exact: true }).click({ timeout: 30000 }); await a.waitForTimeout(1200);
+const lpv = ((await S()).bauvorlage ?? []).find((x) => x.werte.schluessel === 'lageplan');
+const dok = ((await S()).dokument ?? []).find((x) => x.werte.bezug_objekt === 'bauvorlage' && x.werte.bezug === lpv?.id);
+ok(!!dok && /Lageplan amtlich/.test(await lp.innerText()), 'Vom Rechner: Datei abgelegt und an der Bauvorlage');
+ok(await lp.getByRole('radio', { name: 'liegt vor' }).getAttribute('aria-checked') === 'true', '… Bauvorlage gilt damit als da');
+await lp.locator('.ba-loesen').first().click(); await a.waitForTimeout(600);
+ok(!/Lageplan amtlich/.test(await lp.innerText()), '✕ löst die Zuordnung');
+ok(await lp.getByRole('button', { name: /Aus dem Projektordner/ }).count() <= 1, 'Aus dem Projektordner … (wenn ein Ordner da ist)');
 // 6. Prüfen
 await abf.getByRole('button', { name: /Prüfen/ }).click(); await a.waitForTimeout(400);
 const pt = await a.locator('.ba-pruefen').innerText();

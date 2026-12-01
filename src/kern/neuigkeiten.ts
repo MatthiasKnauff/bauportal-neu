@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-01-vorschau-office-cad', zeit: '2026-12-01T12:00', stand: 'NEU', app: 'dateien', titel: 'Vorschaubilder auch für Office und CAD (wie bisher)',
+  { id: '2026-12-01-bauvorlagen-dateien', zeit: '2026-12-01T13:00', stand: 'NEU', app: 'bauantrag', titel: 'Bauvorlagen: Dateien von Hand dazu (wie bisher)',
+    text: 'Unter „Bauvorlagen“ hat jede Zeile jetzt „📎 Vom Rechner …“ (oder Dateien auf die Zeile ziehen) – sie werden wie jedes Dokument geprüft und im Projektordner abgelegt – und „📁 Aus dem Projektordner …“ für Dateien, die schon dort liegen. An der Bauvorlage steht nur der Verweis; ✕ löst ihn, die Datei bleibt. Ein Klick auf eine Datei zeigt sie an. Zusammen mit den am Namen erkannten Dateien gehen die PDFs ins Antragspaket.' },
+  { id: '2026-12-01-vorschau-office-cad', zeit: '2026-12-01T12:00', stand: 'f964c04', app: 'dateien', titel: 'Vorschaubilder auch für Office und CAD (wie bisher)',
     text: 'In Pläne und Dateien bekommen jetzt auch Word, Excel, PowerPoint, OpenDocument, TXT und CSV ein Vorschaubild – das, das die Datei mitbringt, sonst eine erste Seite aus dem Inhalt (Text, die ersten Zellen, die erste Folie). DXF wird gezeichnet; DWG, DWF, SketchUp, Revit, Rhino, Archicad und Vectorworks zeigen das Bild, das beim Speichern eingebettet wurde. Ein Klick aufs Vorschaubild einer Office-Datei öffnet sie im Bauportal Office.' },
   { id: '2026-12-01-bauantrag-ohne-entwurf', zeit: '2026-12-01T11:00', stand: '', app: 'bauantrag', titel: 'Antragspaket ohne Aufdruck ENTWURF',
     text: 'Das Antragspaket trägt keinen Aufdruck „ENTWURF“ mehr – gedruckt wird vor dem Einreichen, das Paket ist das, was eingereicht wird. Ausgefüllte Vordrucke zeigen ihre Felder ohne weiße Fläche: die Beschriftung darunter (etwa „Ort, Datum“) bleibt lesbar.' },
