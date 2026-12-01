@@ -54,6 +54,7 @@ import { versandRouten } from './versand';
 import { rundmailRouten } from './rundmail';
 import { planErinnerungRouten } from './planerinnerung';
 import { partnerRouten } from './partner';
+import { orteRouten } from './orte';
 
 export interface Einstellungen {
   db: Db;
@@ -275,6 +276,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   planAssistentRouten(app, { db, register, nurAngemeldet });
   kiRouten(app, { db, nurAngemeldet });
   wetterRouten(app, { db, nurAngemeldet });
+  orteRouten(app, { db, nurAngemeldet });
   katasterRouten(app, { db, nurAngemeldet });
   diktatRouten(app, { db, nurAngemeldet });
   adressenRouten(app, { db, register, nurAngemeldet });

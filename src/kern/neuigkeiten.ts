@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-01-umkreis', zeit: '2026-12-01T17:00', stand: 'NEU', app: 'adressen', titel: 'Adressen im Umkreis der Baustelle',
+    text: 'In der Spalte Ort „20 km“ tippen (oder im Suchfeld oben, dann den Vorschlag „im Umkreis von 20 km um die Baustelle“ wählen): Es bleiben die Adressen, deren Ort höchstens so weit von der Baustelle des oben gewählten Projekts entfernt liegt (Luftlinie). Gilt überall, wo Adressen gefiltert werden, z. B. bei der Wahl der Bieter:innen. Verortet wird nach PLZ und Ort – zum Kartendienst geht nur das, kein Name und keine Straße; beim ersten Mal dauert es einen Moment (etwa ein Ort je Sekunde), danach ist es gemerkt.' },
   { id: '2026-12-01-gruppen-farbig', zeit: '2026-12-01T16:00', stand: 'f4bd1a1', app: 'bauzeitenplan', ansicht: 'plan', titel: 'Grob und Mittel: Gruppenbalken in der Farbe der Gewerke (wie bisher)',
     text: 'Zugeklappte Gruppen (Detail „Grob“ oder „Mittel“) zeigen ihren Balken jetzt farbig statt grau: die eigene Farbe der Gruppe, sonst ihr Gewerk, sonst das Gewerk mit den meisten Arbeitstagen darunter. Offenes hell, Erledigtes kräftig; aufgeklappte Gruppen bleiben die graue Klammer.' },
   { id: '2026-12-01-vorschlaege-sichtbar', zeit: '2026-12-01T15:30', stand: '3781176', titel: 'Vorschläge der Suche wieder ganz zu sehen',

@@ -46,7 +46,7 @@ function FilterFeld(p: { f: Feld; text: string; werte: () => string[]; onText: (
   const nehmen = (w: string) => { if (p.onFest) p.onFest(w); else p.onText(w); setOffen(false); setMarkiert(-1); };
   return (
     <div class="filterfeld">
-      <input type="search" aria-label={`${p.f.titel} filtern`} placeholder="filtern" value={p.text} autocomplete="off" role="combobox" aria-expanded={offen() && vorschlaege().length > 0}
+      <input type="search" aria-label={`${p.f.titel} filtern`} placeholder={p.f.umkreis ? "filtern · 30 km" : "filtern"} title={p.f.umkreis ? "Text filtert den Ort; „30 km“ zeigt, was im Umkreis der Baustelle liegt (oben gewähltes Projekt)" : undefined} value={p.text} autocomplete="off" role="combobox" aria-expanded={offen() && vorschlaege().length > 0}
         onInput={(e) => { p.onText(e.currentTarget.value); setOffen(true); setMarkiert(-1); }} onFocus={() => setOffen(true)} onBlur={() => setTimeout(() => setOffen(false), 150)}
         onKeyDown={(e) => {
           e.stopPropagation();

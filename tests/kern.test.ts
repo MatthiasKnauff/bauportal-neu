@@ -3084,3 +3084,18 @@ test('Bauzeitenplan: zugeklappte Gruppe in der Farbe der Gewerke (wie bisher)', 
   assert.equal(gruppenFarbe([z('g', 0, { farbe: '#123456' }), z('a', 1, { gewerk: 'Maler', dauer: 1 })], 0)!.farbe, '#123456', 'eigene Farbe zuerst');
   assert.equal(gruppenFarbe([z('g', 0), z('a', 1, { gewerk: 'Maler', dauer: 1 })], 0, { Maler: '#abcdef' })!.farbe, '#abcdef', 'gewählte Gewerkfarbe');
 });
+
+test('Umkreis um die Baustelle: Entfernung, „30 km“, Filter', async () => {
+  const { km, umkreisAus, ortSchluessel } = await import('../src/kern/umkreis');
+  const { erfuellt, umkreisDazu, satz, LEER } = await import('../src/kern/filterbedingung');
+  const essen = { lat: 51.4556, lon: 7.0116 }, bochum = { lat: 51.4818, lon: 7.2162 }, berlin = { lat: 52.52, lon: 13.405 };
+  assert.ok(Math.abs(km(essen, bochum) - 14.4) < 1 && Math.abs(km(essen, berlin) - 453) < 5, `${km(essen, bochum)} / ${km(essen, berlin)}`);
+  assert.deepEqual(['30 km', '30km', ' 5 KM ', 'im Umkreis von 12 km', '30', 'km', '0 km', '2000 km'].map(umkreisAus), [30, 30, 5, 12, null, null, null, null]);
+  assert.equal(ortSchluessel(' 45127 ', 'Essen  '), '45127 Essen');
+  const b = umkreisDazu(LEER, 'f:ort', 20);
+  assert.equal(erfuellt(b, () => ['Bochum'], undefined, () => 14), true);
+  assert.equal(erfuellt(b, () => ['Berlin'], undefined, () => 420), false);
+  assert.equal(erfuellt(b, () => ['?'], undefined, () => null), false, 'unbekannter Ort: nicht im Umkreis');
+  assert.equal(umkreisDazu(b, 'f:ort', 50).gruppen[0]!.werte.length, 1, 'ein neuer Umkreis ersetzt den alten');
+  assert.equal(satz(b, () => 'Ort'), 'Ort: im Umkreis von 20 km um die Baustelle');
+});

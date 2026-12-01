@@ -39,7 +39,7 @@ export const kontakt: ObjektModell = {
     { name: 'web', spalte: true, titel: 'Internet', art: 'text', gruppe: 'Erreichbarkeit' },
     { name: 'strasse', spalte: true, titel: 'Straße, Nr.', art: 'text', gruppe: 'Anschrift' },
     { name: 'plz', spalte: true, titel: 'PLZ', art: 'text', gruppe: 'Anschrift' },
-    { name: 'ort', titel: 'Ort', art: 'text', vorschlagen: true, inListe: true, breite: 150, gruppe: 'Anschrift' },
+    { name: 'ort', titel: 'Ort', art: 'text', vorschlagen: true, inListe: true, breite: 150, gruppe: 'Anschrift', umkreis: 'plz' },
     { name: 'stichworte', spalte: true, titel: 'Stichwörter', art: 'schlagworte', gruppe: 'Einordnung' },   // was die Firma kann – zum Finden
     { name: 'tags', spalte: true, titel: 'Tags', art: 'schlagworte', gruppe: 'Einordnung' },                                        // eure Einschätzung (z. B. Stammfirma)
     { name: 'rechtsform', titel: 'Rechtsform', art: 'text', vorschlagen: true, gruppe: 'Firma / Rechnung', wenn: { art: ['firma', 'bauherr', 'plotdienst'] } },

@@ -220,6 +220,8 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
       create index if not exists kern_nachschlag_code on kern_nachschlag (name, (werte->>'code') text_pattern_ops);
       create table if not exists kern_altbild (datei text primary key, bericht text not null, beschriftung text not null default '', reihe int not null default 0, foto uuid);
       create table if not exists kern_vorschau (id uuid primary key, bild bytea not null, erstellt timestamptz not null default now());
+      -- Orte (PLZ und Ort) → Koordinaten für „im Umkreis der Baustelle“: abgeleitet, nicht Daten des Büros; nicht gefunden: lat null
+      create table if not exists kern_ort (schluessel text primary key, lat double precision, lon double precision, geholt timestamptz not null default now());
       create table if not exists kern_logo (id int primary key, bild bytea not null, geaendert timestamptz not null default now());
       create table if not exists kern_meldung_bild (id uuid primary key, bild bytea not null);
       create table if not exists kern_schrift (familie text primary key, css text not null, geholt timestamptz not null default now());
