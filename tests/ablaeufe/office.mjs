@@ -59,6 +59,19 @@ await bef([{ objekt: 'ablage', art: 'aendern', objektId: '00000000-0000-4000-800
   { objekt: 'projekt', art: 'aendern', objektId: p, werte: { ordner: '2026-01 Office' } }]);
 await a.request.post(B + '/api/ablage/kennwort', { data: { kennwort: 'geheim-geheim' } });
 await a.waitForTimeout(600);
+// Briefbogen des Büros (Verwaltung → Büro) → Vorlage „Briefpapier.docx“, neue Datei daraus
+const bogen = (() => {   // kleiner Briefbogen als PDF
+  const strom = 'BT /F1 20 Tf 1 0 0 1 430 790 Tm (Pruefbuero) Tj ET', t = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>', `<< /Length ${strom.length} >>\nstream\n${strom}\nendstream`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  let x = '%PDF-1.4\n'; const st = []; t.forEach((y, i) => { st.push(x.length); x += `${i + 1} 0 obj\n${y}\nendobj\n`; });
+  const xr = x.length; x += `xref\n0 ${t.length + 1}\n0000000000 65535 f \n` + st.map((n) => `${String(n).padStart(10, '0')} 00000 n \n`).join('');
+  return Buffer.from(x + `trailer\n<< /Size ${t.length + 1} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF\n`, 'latin1');
+})();
+await a.request.post(B + '/api/buero/datei/briefbogen', { headers: { 'content-type': 'application/pdf' }, data: bogen });
+const vl = await (await a.request.get(B + '/api/office/vorlagen')).json();
+ok(vl.vorlagen?.[0]?.name === 'Briefpapier.docx', 'Vorlage „Briefpapier.docx“ aus dem Briefbogen: ' + JSON.stringify(vl.vorlagen?.map((x) => x.name)));
+const nb = await (await a.request.post(B + '/api/office/neu', { data: { projekt: p, ordner: 'Schriftverkehr', vorlage: 'Briefpapier.docx', name: 'Brief Bauamt' } })).json();
+ok(nb.pfad === 'Schriftverkehr/Brief Bauamt.docx' && fs.readFileSync(`${SMB}/2026-01 Office/Schriftverkehr/Brief Bauamt.docx`).subarray(0, 2).toString() === 'PK', 'neue Datei aus „Briefpapier“: ' + JSON.stringify(nb));
 
 // WebSocket durch die App
 const ws = await a.evaluate(() => new Promise((fertig) => { const s = new WebSocket(`ws://${location.host}/office/cool/ws`); s.onmessage = (e) => fertig(e.data); s.onerror = () => fertig('Fehler'); setTimeout(() => fertig('keine Antwort'), 5000); }));

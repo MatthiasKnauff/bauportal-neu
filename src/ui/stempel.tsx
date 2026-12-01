@@ -1,7 +1,7 @@
 // Stempel des Büros (wie bisher Verwaltung → Stempel): hochladen, umbenennen, entfernen. Zum Setzen wählen: baukasten/stempel.tsx.
 // Das Bild liegt in der Datenbank (server/bild.ts); gesetzt wird es wie eine Unterschrift als Skizzenstrich der Form „bild“.
 import { For, Show } from 'solid-js';
-import { verkleinern } from './buerologo';
+import { verkleinern } from './buerodatei';
 import { stempelListe } from './baukasten/stempel';
 import { dateiWaehlen } from './baukasten/dateiwahl';
 import { ausfuehren } from './unterbau/abgleich';

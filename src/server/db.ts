@@ -222,7 +222,12 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
       create table if not exists kern_vorschau (id uuid primary key, bild bytea not null, erstellt timestamptz not null default now());
       -- Orte (PLZ und Ort) → Koordinaten für „im Umkreis der Baustelle“: abgeleitet, nicht Daten des Büros; nicht gefunden: lat null
       create table if not exists kern_ort (schluessel text primary key, lat double precision, lon double precision, geholt timestamptz not null default now());
-      create table if not exists kern_logo (id int primary key, bild bytea not null, geaendert timestamptz not null default now());
+      -- Bürodateien (Logo, Briefbogen-PDF und was daraus folgt) – klein, Einstellungen des Büros; früher nur das Logo in kern_logo
+      create table if not exists kern_buerodatei (name text primary key, inhalt bytea not null, geaendert timestamptz not null default now());
+      do $$ begin if to_regclass('kern_logo') is not null then
+        insert into kern_buerodatei (name, inhalt, geaendert) select 'logo', bild, geaendert from kern_logo where id = 1 on conflict (name) do nothing;
+        drop table kern_logo;
+      end if; end $$;
       create table if not exists kern_meldung_bild (id uuid primary key, bild bytea not null);
       create table if not exists kern_schrift (familie text primary key, css text not null, geholt timestamptz not null default now());
       create table if not exists kern_schriftdatei (id uuid primary key, familie text not null, daten bytea not null);

@@ -1524,9 +1524,10 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .farbwahl-probe { width: calc(22 * var(--px)); height: calc(22 * var(--px)); border-radius: calc(4 * var(--px)); border: 1px solid var(--rand); }
 .farbwahl-knoepfe { display: flex; justify-content: space-between; gap: calc(8 * var(--px)); }
 /* Büro-Logo (Verwaltung → Büro & Standort) */
-.buero-logo { border: 0; padding: 0; margin: calc(14 * var(--px)) 0 0; display: flex; flex-direction: column; gap: calc(8 * var(--px)); }
-.buero-logo-feld { min-height: calc(60 * var(--px)); display: flex; align-items: center; padding: calc(8 * var(--px)); border: 1px dashed var(--rand-stark); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: #fff; }
-.buero-logo-feld img { max-height: calc(80 * var(--px)); max-width: 100%; object-fit: contain; }
+.buero-datei { border: 0; padding: 0; margin: calc(14 * var(--px)) 0 0; display: flex; flex-direction: column; gap: calc(8 * var(--px)); }
+.buero-datei-feld { min-height: calc(60 * var(--px)); display: flex; align-items: center; padding: calc(8 * var(--px)); border: 1px dashed var(--rand-stark); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: #fff; }
+.buero-datei-feld img { max-height: calc(80 * var(--px)); max-width: 100%; object-fit: contain; }
+.buero-briefbogen .buero-datei-feld img { max-height: calc(220 * var(--px)); box-shadow: 0 1px 4px rgba(0,0,0,.15); }
 @keyframes treffer-blink { 0%, 60% { background: var(--akzent-hell); box-shadow: 0 0 0 calc(4 * var(--px)) var(--akzent-hell); } 100% { background: transparent; box-shadow: none; } }
 .treffer-blink { animation: treffer-blink 2.4s ease-out; border-radius: calc(4 * var(--px)); }
 .suche-treffer li.seite strong::before { content: '⚙ '; color: var(--text-still); }

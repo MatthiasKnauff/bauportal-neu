@@ -20,7 +20,7 @@ import path from 'node:path';
 import { SYSTEM, tabelle, type Db } from './db';
 import { pdfAus, werteAus } from './druck';
 import { Dienstfehler, ordnerDesProjekts, originalLesen, vorschauAusAblage, type Projektdaten } from './ablage';
-import { logoDaten } from './logo';
+import { logoDaten } from './buerodatei';
 import { ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
 
 import { datumText as datum, heuteIso } from '../kern/datum';

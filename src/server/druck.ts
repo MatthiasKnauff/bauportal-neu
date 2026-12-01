@@ -14,7 +14,7 @@ import { KENNUNG, type ObjektModell, type Werte } from '../kern/modell';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { alsBenutzer, spalte, tabelle, type Absender, type Db, type Verbindung } from './db';
 import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
-import { logoDaten } from './logo';
+import { logoDaten } from './buerodatei';
 import { Dienstfehler, ablageHindernis, ablegen, ordnerZurRolle, platzhalterAus, type Projektdaten } from './ablage';
 import type { Benutzer } from './anmeldung';
 

@@ -10,7 +10,7 @@ import { Rahmen } from './baukasten/rahmen';
 import { Dialog } from './baukasten/dialog';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { pngSenden } from './baukasten/unterschrift';
-import { verkleinern } from './buerologo';
+import { verkleinern } from './buerodatei';
 import { ausfuehren, sicht } from './unterbau/abgleich';
 import { ich, neueKennung, ruf, zustand } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
@@ -53,7 +53,7 @@ export function NeuigkeitenMail() {
     return [...NEUIGKEITEN].sort((a, b) => b.zeit.localeCompare(a.zeit)).filter((n) => !drin.has(n.id) && w.every((x) => `${n.titel} ${n.text} ${appName(n.app ?? '')}`.toLowerCase().includes(x))).slice(0, 80);
   });
   const vorschau = createMemo(() => mailHtml({ betreff: String(entwurf()?.werte.betreff ?? 'Neu im Bauportal'), einleitung: String(entwurf()?.werte.einleitung ?? ''), meldungen: M() },
-    { buero: String(Object.values(sicht.buero ?? {})[0]?.werte.name ?? ''), farbe: FARBE, logo: Object.values(sicht.buero ?? {})[0]?.werte.logo ? '/api/logo' : '', wer: ich().name,
+    { buero: String(Object.values(sicht.buero ?? {})[0]?.werte.name ?? ''), farbe: FARBE, logo: Object.values(sicht.buero ?? {})[0]?.werte.logo ? '/api/buero/datei/logo' : '', wer: ich().name,
       adresse: location.origin, bild: (id) => `/api/bild/${id}` }));
 
   const bild = async (datei: File | undefined) => {

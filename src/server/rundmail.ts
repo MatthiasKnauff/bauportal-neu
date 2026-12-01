@@ -11,7 +11,7 @@ import { ortszeit } from '../module/verwaltung/versand';
 import { bilderDaten } from './bild';
 import { tabelle, type Db } from './db';
 import { werteAus } from './druck';
-import { logoDaten } from './logo';
+import { logoDaten } from './buerodatei';
 import { nurAdmin } from './bereich';
 import { Ablehnung, ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
 

@@ -84,7 +84,8 @@ export const buero: ObjektModell = {
     { name: 'telefon', titel: 'Telefon', art: 'telefon', gruppe: 'Anschrift' },
     { name: 'email', titel: 'E-Mail', art: 'email', gruppe: 'Anschrift' },
     { name: 'web', titel: 'Internet', art: 'text', gruppe: 'Anschrift' },
-    { name: 'logo', titel: 'Logo', art: 'text', verborgen: true },   // Stand des Logos (Zeit) – das Bild selbst: Verwaltung → Büro, /api/logo
+    { name: 'logo', titel: 'Logo', art: 'text', verborgen: true },   // Stand des Logos (Zeit) – das Bild selbst: Verwaltung → Büro, Bürodatei „logo“
+    { name: 'briefbogen', titel: 'Briefbogen', art: 'text', verborgen: true },   // Stand des Briefbogens (Zeit) – PDF und Word-Vorlage: Bürodatei „briefbogen“
     // Debugging-Modus (Entscheidung 25.11.2026): nur diese Rollen sehen in Verwaltung → Aufbau den Quelltext eines Bausteins
     // Ausschreibung (bisher AVA → Einstellungen → Vergabe- und Auftragsnummern): Vorschlag an der LV-Karte
     { name: 'vergabenummer_schema', titel: 'Schema der Vergabenummer ({projekt} {lv} {jahr} {gewerk}; leer: {projekt}-{lv}-{jahr})', art: 'text', gruppe: 'Ausschreibung' },

@@ -752,6 +752,102 @@ def leere_datei(art: str) -> bytes:
     return aus.getvalue()
 
 
+def _briefbogen_seite(seite) -> tuple[bytes, float, float]:
+    """Eine Seite des Briefbogens als PNG (300 dpi) – dazu, wie weit oben der Kopf und unten der Fuß reichen (Anteil der Seite)."""
+    from PIL import Image, ImageOps
+    bild = seite.render(scale=300 / 72).to_pil().convert("L")
+    h = bild.height
+    dunkel = ImageOps.invert(bild).point(lambda v: 255 if v > 40 else 0)   # was nicht fast weiß ist
+    zeilen = [dunkel.crop((0, y, bild.width, min(h, y + 4))).getbbox() is not None for y in range(0, h, 4)]
+    n = len(zeilen)
+    kopf = max((i for i in range(int(n * 0.35)) if zeilen[i]), default=-1)
+    fuss = min((i for i in range(int(n * 0.65), n) if zeilen[i]), default=n)
+    aus = io.BytesIO()
+    bild.convert("RGB").save(aus, "PNG", optimize=True)
+    return aus.getvalue(), (kopf + 1) / n, fuss / n
+
+
+def briefbogen_docx(daten: bytes) -> tuple[bytes, bytes]:
+    """Word-Vorlage aus einem Briefbogen-PDF: Seite 1 als Bild hinter dem Text der ersten Seite, Seite 2 (wenn da) hinter den
+    Folgeseiten. Ränder nach DIN 5008 (links 25 mm, rechts 20 mm), oben und unten so, dass der Text Kopf und Fuß nicht berührt.
+    Dazu ein kleines Vorschaubild. Gespeichert wird hier nichts."""
+    import zipfile
+    import pypdfium2 as pdfium
+    from PIL import Image
+    pdf = pdfium.PdfDocument(daten)
+    try:
+        if len(pdf) < 1:
+            raise Fehler("Das PDF hat keine Seite", 422)
+        seiten = [_briefbogen_seite(pdf[i]) for i in range(min(2, len(pdf)))]
+    finally:
+        pdf.close()
+    mm = 56.7   # Twips je mm
+    def raender(kopf: float, fuss: float) -> tuple[int, int]:
+        return round(max(45, kopf * 297 + 12) * mm), round(max(20, (1 - fuss) * 297 + 12) * mm)   # 12 mm Abstand zu Kopf und Fuß
+    oben, unten = raender(seiten[0][1], seiten[0][2])
+    w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    def kopfteil(nr: int) -> str:
+        return (f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr xmlns:w="{w}" xmlns:r="{r}" '
+                'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+                'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:p><w:pPr><w:spacing w:after="0"/></w:pPr><w:r><w:drawing>'
+                '<wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="0" behindDoc="1" locked="1" layoutInCell="1" allowOverlap="1">'
+                '<wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionH>'
+                '<wp:positionV relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="7560000" cy="10692000"/>'
+                f'<wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/><wp:docPr id="{nr}" name="Briefbogen {nr}"/><wp:cNvGraphicFramePr/>'
+                '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic>'
+                f'<pic:nvPicPr><pic:cNvPr id="{nr}" name="briefbogen{nr}.png"/><pic:cNvPicPr/></pic:nvPicPr>'
+                '<pic:blipFill><a:blip r:embed="rIdBild"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+                '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="7560000" cy="10692000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'
+                '</pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p></w:hdr>')
+    zwei = len(seiten) > 1
+    aus = io.BytesIO()
+    with zipfile.ZipFile(aus, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                   '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
+                   '<Default Extension="png" ContentType="image/png"/>'
+                   '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                   '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
+                   + "".join(f'<Override PartName="/word/header{i}.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>' for i in range(1, len(seiten) + 1))
+                   + '</Types>')
+        z.writestr("_rels/.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                   '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')
+        z.writestr("word/_rels/document.xml.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                   '<Relationship Id="rIdStile" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+                   + "".join(f'<Relationship Id="rIdKopf{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header{i}.xml"/>' for i in range(1, len(seiten) + 1))
+                   + '</Relationships>')
+        z.writestr("word/styles.xml", f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="{w}"><w:docDefaults><w:rPrDefault><w:rPr>'
+                   '<w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:sz w:val="22"/><w:lang w:val="de-DE"/></w:rPr></w:rPrDefault>'
+                   '<w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>'
+                   '<w:style w:type="paragraph" w:default="1" w:styleId="Standard"><w:name w:val="Normal"/></w:style></w:styles>')
+        for i, (png, _k, _f) in enumerate(seiten, 1):
+            z.writestr(f"word/header{i}.xml", kopfteil(i))
+            z.writestr(f"word/_rels/header{i}.xml.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                       f'<Relationship Id="rIdBild" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/briefbogen{i}.png"/></Relationships>')
+            z.writestr(f"word/media/briefbogen{i}.png", png)
+        kopf = (f'<w:headerReference w:type="first" r:id="rIdKopf1"/><w:headerReference w:type="default" r:id="rIdKopf2"/>' if zwei
+                else '<w:headerReference w:type="default" r:id="rIdKopf1"/>')
+        z.writestr("word/document.xml", f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="{w}" xmlns:r="{r}"><w:body><w:p/><w:sectPr>'
+                   f'{kopf}<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="{oben}" w:right="{round(20 * mm)}" w:bottom="{unten}" w:left="{round(25 * mm)}" '
+                   f'w:header="0" w:footer="0" w:gutter="0"/>{"<w:titlePg/>" if zwei else ""}</w:sectPr></w:body></w:document>')
+    klein = Image.open(io.BytesIO(seiten[0][0]))
+    klein.thumbnail((600, 900))
+    v = io.BytesIO()
+    klein.save(v, "PNG", optimize=True)
+    return aus.getvalue(), v.getvalue()
+
+
+class Briefbogen(BaseModel):
+    inhalt: str   # PDF als Base64
+
+
+@app.post("/briefbogen")
+def briefbogen(a: Briefbogen, x_schluessel: str | None = Header(default=None)):
+    _pruefe(x_schluessel)
+    docx, vorschau = briefbogen_docx(_formular_pdf(a.inhalt))
+    return {"docx": base64.b64encode(docx).decode(), "vorschau": base64.b64encode(vorschau).decode()}
+
+
 @app.post("/leer")
 def leer(a: Leer, x_schluessel: str | None = Header(default=None)):
     _pruefe(x_schluessel)

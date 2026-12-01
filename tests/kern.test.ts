@@ -550,7 +550,7 @@ test('Druckwerk: Seite aus dem Objekt, Einstellungen des Büros, nur was man seh
     assert.ok(!s.html.includes('<h2>Weisungen</h2>'), 'leere Abschnitte fallen weg');
     // Büro-Logo im Briefkopf: im PDF als Bild selbst (der Druckdienst holt keine Adressen)
     assert.ok(!s.html.includes('class="logo"'), 'ohne Logo kein Bild');
-    await db.query('insert into kern_logo (id, bild) values (1, $1)', [Buffer.from('89504e470d0a1a0a00', 'hex')]);
+    await db.query("insert into kern_buerodatei (name, inhalt) values ('logo', $1)", [Buffer.from('89504e470d0a1a0a00', 'hex')]);
     s = await seiteBauen(db, register, als(leitung, 'bueroleitung'), A, b);
     assert.ok(s.html.includes('<img class="logo" src="data:image/png;base64,'), 'Logo im Briefkopf');
     // Das Büro stellt ein: andere Überschrift, Temperatur aus, Mängel auch leer zeigen, kleine Schrift

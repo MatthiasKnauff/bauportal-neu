@@ -5,7 +5,7 @@ import { postfachRouten, postfachregelnAnmelden } from './postfach';
 import { rollenregelnAnmelden } from './bereich';
 import { randomUUID } from 'node:crypto';
 import { KONTO_FELDER } from '../module/verwaltung/beipackzettel';
-import { logoRouten } from './logo';
+import { buerodateiRouten } from './buerodatei';
 import { bildRouten } from './bild';
 import { meldungRouten, meldungsregelnAnmelden } from './meldung';
 import { liveRouten } from './live';
@@ -259,7 +259,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   baudatenImportRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   allplanRouten(app, { db, nurAngemeldet });
   netzRouten(app, { db, nurAngemeldet });
-  logoRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
+  buerodateiRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   bildRouten(app, { db, nurAngemeldet });
   meldungRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   handyRouten(app, { db, nurAngemeldet, sitzungSetzen: async (req, reply, id) => { setzeCookie(req, reply, await anm.sitzungAnlegen(db, id)); } });

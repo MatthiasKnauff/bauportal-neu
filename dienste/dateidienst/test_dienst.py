@@ -167,6 +167,14 @@ def main() -> None:
         # Zeichen nicht von links nach rechts im PDF (erst die Einheit, dann die OZ links davon): zwei Wörter, nicht „Stck1.1“
         r = c.post("/woerter", json={"name": "a.pdf", "inhalt": base64.b64encode(text_pdf([], "BT /F1 11 Tf 150 700 Td (Stck) Tj ET BT /F1 11 Tf 60 700 Td (1.1) Tj ET")).decode()}, headers=k)
         assert sorted(x[4] for x in r.json()["seiten"][0]["woerter"]) == ["1.1", "Stck"], r.json()["seiten"][0]["woerter"]
+        # Briefbogen → Word-Vorlage: Bild hinter dem Text, Ränder frei von Kopf und Fuß
+        r = c.post("/briefbogen", json={"inhalt": base64.b64encode(text_pdf([], "BT /F1 20 Tf 430 790 Td (Kopf) Tj ET BT /F1 7 Tf 60 40 Td (Fuss) Tj ET")).decode()}, headers=k)
+        assert r.status_code == 200, r.text
+        import zipfile
+        wz = zipfile.ZipFile(io.BytesIO(base64.b64decode(r.json()["docx"])))
+        doc = wz.read("word/document.xml").decode()
+        assert "word/media/briefbogen1.png" in wz.namelist() and 'behindDoc="1"' in wz.read("word/header1.xml").decode() and 'w:top="2552"' in doc, doc
+        assert c.post("/briefbogen", json={"inhalt": base64.b64encode(b"kein pdf").decode()}, headers=k).status_code == 415
         assert c.post("/woerter", json={"name": "a.doc", "inhalt": base64.b64encode(b"x").decode()}, headers=k).status_code == 415
         # Projektvorlage: Baum mit leeren Ordnern; anlegen und kopieren, nie überschreiben
         os.makedirs(f"{ordner}/A0 Projektvorlage LEER/A000 1. Planung/A000 Gewerk 1")
