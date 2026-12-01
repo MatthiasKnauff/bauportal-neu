@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-02-details-fenster', zeit: '2026-12-02T06:30', stand: 'NEU', app: '', titel: 'Details als bewegliches Fenster',
+  { id: '2026-12-02-details-fenster', zeit: '2026-12-02T06:30', stand: '136a29e', app: '', titel: 'Details als bewegliches Fenster',
     text: 'Neben der Heftzwecke der Details rechts löst ein Knopf die Details als bewegliches Fenster: frei verschieben, Größe an der Ecke ändern (beides gemerkt), die Mitte bekommt den ganzen Platz. Im Fenster dockt derselbe Knopf sie wieder rechts an. Das eigene Browserfenster (⧉) gibt es weiterhin.' },
   { id: '2026-12-02-alle-klappen', zeit: '2026-12-02T06:00', stand: '123c145', app: 'ava', titel: 'Alles auf- und zuklappen in den Bäumen (⊞/⊟)',
     text: 'Wie bisher steht im Kopf der Bezeichnung ⊞ bzw. ⊟: ein Klick klappt alle Gliederungspunkte auf oder zu – im LV, in Preisspiegel, Aufträgen und Aufmaß, in den Baudaten (andere LVs) und im Bauzeitenplan (alle Gruppen).' },
