@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-02-tabellenkopf', zeit: '2026-12-02T11:00', stand: 'NEU', app: '', titel: 'Tabellen: Kopf und Filterzeile stehen beim Rollen',
+  { id: '2026-12-02-tabellenkopf', zeit: '2026-12-02T11:00', stand: 'f97f1fc', app: '', titel: 'Tabellen: Kopf und Filterzeile stehen beim Rollen',
     text: 'In allen Tabellen bleibt beim Rollen der ganze Kopf oben stehen – Überschriften und Filterzeile zusammen. Vorher lief die Tabelle zwischen bzw. unter den beiden Zeilen durch, z. B. bei den Gebäudekennwerten.' },
   { id: '2026-12-02-ebenen', zeit: '2026-12-02T10:30', stand: 'fc2ad1f', app: 'ava', ansicht: 'lv', ziel: '.ebenen', titel: 'Bäume: Ebenen 1 · 2 · 3 · Alle wie in Excel',
     text: 'Hinten im Kopf der Spalte „Bezeichnung“ (LV, Kopierquelle, Bauzeitenplan) stehen statt ⊞/⊟ die Ebenen: „1“ zeigt nur die obersten Gliederungspunkte, „2“ auch die Untertitel …, „Alle“ klappt alles auf. Alt-Klick auf ▸ öffnet oder schließt einen Ast mit allem darunter; im LV öffnet „*“ den Ast der markierten Zeile.' },
