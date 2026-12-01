@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-02-lv-details-position', zeit: '2026-12-02T12:30', stand: 'NEU', app: 'ava', ansicht: 'lv', titel: 'LV: Position rechts wie bisher',
+  { id: '2026-12-02-lv-details-position', zeit: '2026-12-02T12:30', stand: '674fa81', app: 'ava', ansicht: 'lv', titel: 'LV: Position rechts wie bisher',
     text: 'Rechts steht zur Position wieder die kurze Karte wie im bisherigen Bauportal: oben „OZ Kurztext“, bei beauftragten LVs die Sperre mit „Freischalten“, dann Kurztext, Menge, Einheit, EP, Art, Kostengruppe, Langtext, Gesamtpreis und EP Auftrag, „Details bearbeiten …“ (alles Weitere im Fenster „Eigenschaften“) und der Schalter Nachtragsposition mit Nummer und Stand. Ein Gliederungspunkt zeigt nur seinen Überblick.' },
   { id: '2026-12-02-lv-details-knoepfe', zeit: '2026-12-02T12:00', stand: '74c1480', app: 'ava', ansicht: 'lv', titel: 'LV: Knöpfe in den Details wie bisher',
     text: 'Rechts in den Details eines Gliederungspunkts stehen wieder „＋ Position hier“ und „Umbenennen“, in den Details des Projekts „＋ Neues LV“ (öffnet „Womit anfangen?“).' },
