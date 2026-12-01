@@ -43,7 +43,17 @@ await a.keyboard.press('Control+z'); await a.waitForTimeout(400);
 // Positionsdatenbank
 await kq.locator('.auswahlliste-knopf').first().click(); await a.getByRole('option', { name: /Positionsdatenbank/ }).click();
 ok(await kq.getByRole('searchbox').count() === 1, 'Positionsdatenbank: Suchfeld');
-await kq.getByRole('button', { name: /Kopierquelle schließen|Schließen/ }).first().click().catch(() => {});
+await a.locator('.platz-rechts').getByRole('tab', { name: 'Details' }).click(); ok(await kq.count() === 0, 'Reiter „Details“ zeigt wieder die Zeile');
 await a.screenshot({ path: '/tmp/pruef/kopierquelle.png' });
+// Reiter rechts wie bisher: Details · Baudaten · Bauteile · Planung; Kontextmenü „Aus dem Gebäudemodell …“ öffnet „Bauteile“
+{ const r = a.locator('.platz-rechts');
+  ok(JSON.stringify(await r.getByRole('tab').allInnerTexts()) === JSON.stringify(['Details', 'Baudaten', 'Bauteile', 'Planung']), 'Reiter rechts: ' + (await r.getByRole('tab').allInnerTexts()).join(' · '));
+  await a.locator('.lvt-zeilen .lvt-zeile.titel[data-id]').first().click({ button: 'right' }); await a.waitForTimeout(200);
+  const m = a.getByRole('menuitem', { name: 'Aus dem Gebäudemodell …' });
+  if (await m.count()) { await m.click(); await a.waitForTimeout(300); ok(await r.getByRole('tab', { name: 'Bauteile' }).getAttribute('aria-selected') === 'true' && await r.getByRole('button', { name: '← Übernehmen' }).count() === 1, 'Kontextmenü „Aus dem Gebäudemodell …“ öffnet den Reiter „Bauteile“'); }
+  else { const unter = a.getByRole('menuitem', { name: /Neu/ }); await unter.first().hover(); await a.waitForTimeout(200); ok(false, 'Kontextmenü: ' + (await a.locator('.kontextmenue').innerText()).replace(/\s+/g, ' ')); }
+  await a.keyboard.press('Escape');
+  await r.getByRole('tab', { name: 'Planung' }).click(); await a.waitForTimeout(400);
+  ok(await r.getByText('Schritt für Schritt', { exact: true }).count() === 1, 'Reiter „Planung“: der Planungsassistent'); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

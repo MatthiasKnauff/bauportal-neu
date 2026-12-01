@@ -93,7 +93,7 @@ export function LvUeberblick(p: { lv: Zeile }): JSX.Element {
 /** Karte der Projektzeile im LV (wie bisher „Details“ am Projekt): Kostenrahmen bzw. Prognose · beauftragt · abgerechnet,
  *  Budget und Leistungsfortschritt als Balken, wie viele LVs wo stehen, Rechnungen zu prüfen, gelb nur bei naher Abgabe oder
  *  Prognose über dem Kostenrahmen. */
-export function ProjektUeberblick(p: { projekt: Zeile; heftzwecke?: JSX.Element }): JSX.Element {
+export function ProjektUeberblick(p: { projekt: Zeile }): JSX.Element {
   const lvs = createMemo(() => lebende('lv').filter((l) => l.werte.projekt === p.projekt.id && !l.werte.archiviert && l.werte.status !== 'aufgehoben'));
   const d = createMemo(() => {
     let prognose = 0, auftrag = 0, leistung = 0, abgerechnet = 0; const stufen = [0, 0, 0, 0], warn: string[] = [];
@@ -116,8 +116,7 @@ export function ProjektUeberblick(p: { projekt: Zeile; heftzwecke?: JSX.Element 
   const balken = (titel: string, a: number, b: number, text: string) => <Show when={b > 0}>
     <div class="lvu-balken"><div><span>{titel}</span><span>{text}</span></div><div class="lvu-spur"><i classList={{ ueber: a > b }} style={{ width: `${Math.min(100, pct(a, b))}%` }} /></div></div></Show>;
   return (
-    <div class="karte"><div class="karte-kopf"><h2>{[p.projekt.werte.nummer, p.projekt.werte.name].filter(Boolean).join(' ')}</h2>{p.heftzwecke}</div>
-      <div class="karte-inhalt lv-ueberblick">
+    <div class="lv-ueberblick">
         <div class="lvu-kacheln">
           <div><small>{d().rahmen ? 'Kostenrahmen netto' : 'Prognose'}</small><b>{e0(d().rahmen || d().prognose)}</b></div>
           <div><small>beauftragt</small><b>{d().auftrag ? e0(d().auftrag) : '–'}</b></div>
@@ -135,7 +134,6 @@ export function ProjektUeberblick(p: { projekt: Zeile; heftzwecke?: JSX.Element 
         <Show when={d().warn.length}><p class="lvu-warn" role="note">{d().warn.join(' · ')}</p></Show>
         <div class="reihe"><Show when={lvBefehle() && darf('lv', 'schreiben')}><button type="button" class="knopf klein" onClick={() => lvBefehle()?.neuesLv()}>＋ Neues LV</button></Show>
           <button type="button" class="knopf klein" onClick={() => projektdatenOeffnen(p.projekt.id)}>Projektdaten …</button></div>
-      </div>
     </div>
   );
 }

@@ -16,15 +16,14 @@ import type { Wert } from '../kern/modell';
 import { ebeneAendern, gaebPruefung, gliederungEinfuegen, lvZeilen, mitUnterzeilen, maskeBeispiel, maskeLesen, maskePruefen, maskeSchreiben, positionEinfuegen, einfuegeStelle, nummerieren, verschieben, type LvZeile, type OzMaske } from '../module/ava/lvbaum';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { ablageAus, type Ablage } from '../module/ava/kopierquelle';
-import { kopierquelleOffen, lvAblage, setKopierquelleOffen, setLvAblage, setLvZielfeld } from './kopierquelle';
+import { lvAblage, setLvAblage, setLvZielfeld } from './kopierquelle';
 import { istZuschlag, summeGeschaetzt, zaehlt, zahl } from '../module/ava/rechnung';
 import { Dialog } from './baukasten/dialog';
 import { langtextMenue, ErgaenzungFenster } from './textergaenzung';
 import { LvQuellenLeiste } from './lvquelle';
-import { ModellInsLv } from './modellinslv';
 import { NeuesLv } from './neueslv';
 import { projektId } from './projekt';
-import { lvFolge, lvVon, lvWaehlen, setLvBefehle } from './avakopf';
+import { lvFolge, lvReiter, lvVon, lvWaehlen, setLvBefehle, setLvReiter } from './avakopf';
 import { druckOeffnen } from './druck';
 import { positionZeigen, setZuZeigen, zuZeigen } from './lvzeigen';
 import { allePositionenVon, epVon, gaebAusgeben, gaebX86Ausgeben, gpMit, nachtragAnlegen, nachtragNeu } from './avadaten';
@@ -384,7 +383,6 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
       ...[...oz].filter(([k]) => !neueIds.includes(k)).map(([k, v]) => ({ objekt: 'lv_position', art: 'aendern' as const, objektId: k, werte: { oz: v } }))], a.length === 1 ? 'Zeile einfügen' : `${a.length} Zeilen einfügen`);
     wahl.mehrere(neueIds);
   };
-  const [modellFenster, setModellFenster] = createSignal(false);
   const [neuFenster, setNeuFenster] = createSignal(false);
   p.m.setNeu(() => setNeuFenster(true));   // „LV“ unter Neu: Womit anfangen? (statt der leeren Karte)
   if (p.struktur) {
@@ -400,7 +398,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     ...(p.struktur && darf('lv_position', 'schreiben') && lv() ? [{ titel: 'Gliederung', zeichen: 'gruppe_neu', gruppe: 'Neu', gesperrt: gesperrt(), tun: gliederung },
       { titel: 'Position', zeichen: 'neu', gruppe: 'Neu', gesperrt: gesperrt(), tun: () => neu(false) },
       { titel: 'Nummerieren', zeichen: 'liste', gruppe: 'Bearbeiten', gesperrt: gesperrt() || !zeilen().length, tun: () => setNumFenster(true) }] : []),
-    ...(p.struktur && lv() ? [{ titel: 'Baudaten', zeichen: 'kopieren', gruppe: 'Bearbeiten', an: kopierquelleOffen(), tun: () => setKopierquelleOffen(!kopierquelleOffen()) },
+    ...(p.struktur && lv() ? [{ titel: 'Baudaten', zeichen: 'kopieren', gruppe: 'Bearbeiten', an: lvReiter() === 'Baudaten', tun: () => setLvReiter(lvReiter() === 'Baudaten' ? null : 'Baudaten') },
       ...(darf('dokument', 'schreiben') ? [{ titel: 'Dokument ablegen', zeichen: 'datei_hoch', gruppe: 'Bearbeiten',
         tun: () => dateiWaehlen('.pdf,.jpg,.jpeg,.png,.webp,.tif,.tiff', (d) => dokumenteAblegen([d], { quelle: `LV ${[lv()!.werte.nummer, lv()!.werte.name].filter(Boolean).join(' ')}` }), { mehrere: true }) }] : [])] : []),
     ...(p.knoepfe?.() ?? []),
@@ -501,7 +499,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
         ...(bau ? [{ titel: 'Umbenennen', kuerzel: 'F2', tun: () => bearbeiten(z.id, 'kurztext', undefined, true) }, neuUnter(true)] : []),
         ...ablage,
         { titel: 'Langtexte darin zeigen', tun: () => langtexteDarin(z.id, true) },
-        ...(bau && String(lv()!.werte.status ?? 'bearbeitung') === 'bearbeitung' ? [{ titel: 'Aus dem Gebäudemodell …', tun: () => setModellFenster(true) }] : []),
+        ...(bau && String(lv()!.werte.status ?? 'bearbeitung') === 'bearbeitung' ? [{ titel: 'Aus dem Gebäudemodell …', tun: () => setLvReiter('Bauteile') }] : []),
         { titel: zu().has(z.id) ? 'Aufklappen' : 'Zuklappen', tun: () => umschalten(z.id) },
         ...weg]
       : [
@@ -596,7 +594,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   return (
     <div class="lvt" ref={flaeche} tabIndex={0} onKeyDown={taste} role="treegrid" aria-label="Leistungsverzeichnis">
       <Show when={p.struktur}><LvExcelFenster /><LvAusDateiFenster /></Show>
-      <Show when={p.struktur && neuFenster() && projektId()}><NeuesLv projekt={projektId()!} onZu={() => setNeuFenster(false)} onFertig={(id, weg) => { lvWaehlen(p.m, id); setLvZu(false); if (weg === 'modell') setModellFenster(true); }} /></Show>
+      <Show when={p.struktur && neuFenster() && projektId()}><NeuesLv projekt={projektId()!} onZu={() => setNeuFenster(false)} onFertig={(id, weg) => { lvWaehlen(p.m, id); setLvZu(false); if (weg === 'modell') setLvReiter('Bauteile'); }} /></Show>
       <Show when={lv()} fallback={<p class="still-text">Noch kein Leistungsverzeichnis – oben unter Neu „LV“ anlegen.</p>}>
         <Show when={p.struktur && vorbem()}>
           <div class="lvt-vorbem"><div class="reihe"><label for="lvt-vorbem">Vorbemerkungen</label>
@@ -612,7 +610,6 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
         <Show when={p.struktur}><LvQuellenLeiste lv={lv()!} /></Show>
         <Show when={p.struktur && gaeb().length}><div class="hinweis-kasten lvt-hinweis-oben lvt-gaeb" role="note"><b>GAEB-Prüfung:</b> <For each={gaeb()}>{(t) => <span>{t} </span>}</For></div></Show>
         {p.oben?.(lv()!)}
-        <Show when={modellFenster()}><ModellInsLv lv={lv()!} onZu={() => setModellFenster(false)} /></Show>
         <Show when={numFenster()}><NummerierenFenster maske={maske()} beispiel={zeilen()} onZu={() => setNumFenster(false)} onFertig={(m) => { setNumFenster(false); neuNummerieren(m); }} /></Show>
         <Show when={p.struktur}><ErgaenzungFenster /></Show>
         <Show when={spaltenFeld()}>{(o) => <Spaltenfeld spalten={spw} ort={o()} onZu={() => setSpaltenFeld(null)} />}</Show>

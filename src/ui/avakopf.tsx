@@ -26,6 +26,8 @@ export { setAktivesLv };
 export type LvBefehle = { neuesLv: () => void; positionHier: (titel: string) => void; umbenennen: (id: string) => void; gesperrt: () => boolean;
   eigenschaften: (id: string) => void; sperre: () => 'gesperrt' | 'frei' | null; freischalten: () => void };
 export const [lvBefehle, setLvBefehle] = createSignal<LvBefehle | null>(null);
+/** Reiter rechts im LV (wie bisher): null = Details, sonst „Baudaten“, „Bauteile“, „Planung“. */
+export const [lvReiter, setLvReiter] = createSignal<string | null>(null);
 
 /** Reihenfolge der LVs: nach Nummer, archivierte am Ende. */
 export const lvFolge = (a: Zeile, b: Zeile) => Number(!!a.werte.archiviert) - Number(!!b.werte.archiviert) || String(a.werte.nummer ?? '').localeCompare(String(b.werte.nummer ?? ''), 'de', { numeric: true });

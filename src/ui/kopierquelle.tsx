@@ -1,4 +1,4 @@
-// Kopierquelle (wie im bisherigen Bauportal): rechts neben dem LV ein anderes LV (dieses oder ein anderes Projekt) oder die
+// Kopierquelle (wie im bisherigen Bauportal, Reiter „Baudaten“): rechts neben dem LV ein anderes LV (dieses oder ein anderes Projekt) oder die
 // Positionsdatenbank – nur lesen. Zeilen anhaken (ein Titel bringt alles darunter mit) und „← Übernehmen“: sie kommen unter die
 // markierte Zeile des LV (ohne Markierung ans Ende der Ebene, in der zuletzt gearbeitet wurde). Mengen und Preise wahlweise.
 import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
@@ -8,7 +8,6 @@ import { lvZeilen } from '../module/ava/lvbaum';
 import { ablageAus, ablageAusKatalog, type Ablage } from '../module/ava/kopierquelle';
 import { istText } from '../kern/lvarten';
 import { Auswahlliste } from './baukasten/auswahlliste';
-import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { Ebenen, astKlappen, Klappe, Ordner } from './baukasten/baum';
 import { lvFolge } from './avakopf';
 import { lebende, sicht } from './unterbau/abgleich';
@@ -18,8 +17,6 @@ import { faktorVon } from './umrechnung';
 import { zeilenZiehen } from './baukasten/zeilenzug';
 import { merken as speichern, holen } from './unterbau/speicher';
 
-/** Ist die Kopierquelle rechts offen? (Knopf „Kopierquelle“ in der Menüleiste, × schließt) */
-export const [kopierquelleOffen, setKopierquelleOffen] = createSignal(false);
 /** Wohin gezogene Zeilen fallen: „LV bearbeiten“ meldet sich hier an (Einfügelinie unter der Maus, Einfügen an der Stelle). */
 export interface LvZielfeld { ziel: (ev: PointerEvent) => { nach: string | null; y: number } | null; zug: (z: { nach: string | null; y: number } | null) => void; ablegen: (a: Ablage, nach: string | null) => void; rollen: () => HTMLElement }
 export const [lvZielfeld, setLvZielfeld] = createSignal<LvZielfeld | null>(null);
@@ -33,7 +30,8 @@ const merken = (w: Record<string, unknown>) => speichern(MERKER, { ...gemerkt(),
 const gemerkt = (): { quelle?: string; lv?: string; mengen?: boolean; preise?: boolean } => holen(MERKER, {});
 const geld = (n: unknown) => (n == null || n === '' ? '' : Number(n).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
-export function Kopierquelle(p: { ziel: Zeile; heftzwecke?: JSX.Element }): JSX.Element {
+/** Reiter „Baudaten“ rechts im LV (wie bisher; Knopf „Baudaten“ in der Menüleiste öffnet ihn). */
+export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
   const g = gemerkt();
   const projekte = () => lebende('projekt').sort((a, b) => Number(b.id === p.ziel.werte.projekt) - Number(a.id === p.ziel.werte.projekt) || String(a.werte.nummer ?? '').localeCompare(String(b.werte.nummer ?? ''), 'de', { numeric: true }));
   const [quelle, setQuelle] = createSignal<string>(g.quelle && (g.quelle === KATALOG || g.quelle === EIGENE || g.quelle.startsWith(IMPORT) || sicht.projekt?.[g.quelle]) ? g.quelle : String(p.ziel.werte.projekt ?? ''));
@@ -85,7 +83,7 @@ export function Kopierquelle(p: { ziel: Zeile; heftzwecke?: JSX.Element }): JSX.
   const uebernehmen = () => { const a = ablage(); if (!a.length) return; setLvAblage(a); setGewaehlt(new Set<string>()); };
   const quellen = () => [{ wert: KATALOG, titel: 'Positionsdatenbank (Katalog)' }, ...(darf('eigene_position', 'lesen') ? [{ wert: EIGENE, titel: 'Eigene Positionen (Baudaten)' }] : []), ...lebende('importkatalog').map((k) => ({ wert: IMPORT + String(k.werte.name), titel: `${String(k.werte.name)} (eingelesen)` })), ...projekte().map((x) => ({ wert: x.id, titel: [x.werte.nummer, x.werte.name].filter(Boolean).join(' · ') + (x.id === p.ziel.werte.projekt ? ' (dieses Projekt)' : '') }))];
   return (
-    <Kartenrahmen klasse="kopierquelle" label="Kopierquelle" titel="Kopierquelle" heftzwecke={p.heftzwecke} onZu={() => setKopierquelleOffen(false)} schliessenZeichen="×">
+    <div class="kopierquelle lv-quelle">
       <div class="kq-kopf">
         <Auswahlliste titel="Quelle" vorsatz="Quelle:" optionen={quellen()} wert={quelle()} onWert={(w) => { setQuelle(w); setGewaehlt(new Set<string>()); merken({ quelle: w }); void suchen(suche()); }} />
         <Show when={!katalog()}>
@@ -128,6 +126,6 @@ export function Kopierquelle(p: { ziel: Zeile; heftzwecke?: JSX.Element }): JSX.
         <span class="still-text klein-text">{anzahl() ? `${anzahl()} ${anzahl() === 1 ? 'Position' : 'Positionen'} gewählt` : 'Anhaken wählt · ein Titel bringt alles darunter mit'}</span>
         <button type="button" class="knopf haupt" disabled={!anzahl() && !ablage().length} title="Unter der markierten Zeile des LV einfügen (ohne Markierung ans Ende der Ebene)" onClick={uebernehmen}>← Übernehmen</button>
       </div>
-    </Kartenrahmen>
+    </div>
   );
 }

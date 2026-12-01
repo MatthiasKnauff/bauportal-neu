@@ -40,7 +40,7 @@ import { Dialog } from './baukasten/dialog';
 import { Formular } from './baukasten/formular';
 import { hinweis } from './unterbau/meldungen';
 import type { Anpassung } from './baukasten/anpassung';
-import { AVA_OBEN, AvaProjektKopf, ausschreibungsdatenOeffnen } from './avakopf';
+import { AVA_OBEN, AvaProjektKopf, ausschreibungsdatenOeffnen, lvReiter, lvVon, setLvReiter } from './avakopf';
 import { KatasterHolen } from './kataster';
 import { TUER_SAETZE, TuerlisteOben, gewaehlteListe, neueZeileVorgabe, tuerKnoepfe } from './tuerliste';
 import { AUSSTATTUNG } from '../module/ava/tueren';
@@ -68,7 +68,9 @@ import { KiEinrichten } from './baukasten/ki';
 import { gesamtdicke, uWert } from '../module/gebaeudemodell/bauphysik';
 import { Unterliste } from './baukasten/unterliste';
 import { Gebaeude3d } from './gebaeude3d';
-import { Kopierquelle, kopierquelleOffen } from './kopierquelle';
+import { Kopierquelle } from './kopierquelle';
+import { ModellInsLv } from './modellinslv';
+import type { KartenReiter } from './baukasten/kartenrahmen';
 import { WikiHinweis } from './wiki';
 import { BAUANTRAG_MITTE, BAUANTRAG_OBEN } from './bauantrag';
 import { LvDetailsOben, LvDetailsUnten, AngebotSumme, AuftragKarte, GliederungUeberblick, ProjektUeberblick, Kostenkontrolle, Nachverfolgen, Versand, LvUeberblick, BieterKnopf, GliederungNachtrag, MengeAusRechenweg, PositionBilder, PositionSchalter, PositionSumme, Quellverweis, ZuschlagAuf } from './ava';
@@ -719,14 +721,23 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
   'bauzeitenplan.beteiligte': { mitte: (m) => <GewerkeFirmen {...m} />, neuTitel: 'Gewerk', detailsHinweis: 'Eine Zeile mit Firma anklicken – hier steht dann der Eintrag der Projektbeteiligten. Firma, Vergabe und Notiz direkt in der Tabelle.' },
   'ava.lv': { mitte: (m) => <LvBearbeiten {...m} />, neuTitel: 'LV',
     detailsHinweis: 'Eine Zeile anklicken – hier stehen dann alle Angaben der Position (Kurz- und Langtext, Menge, Einheit, Preis), direkt änderbar.',
-    details: (lv, heftzwecke, standard) => { if (kopierquelleOffen()) return <Kopierquelle ziel={lv} heftzwecke={heftzwecke()} />; if (projektKarte() && sicht.projekt?.[String(lv.werte.projekt)]) return <ProjektUeberblick projekt={sicht.projekt[String(lv.werte.projekt)]!} heftzwecke={heftzwecke()} />; const z = lvZeiger() ? sicht.lv_position?.[lvZeiger()!] : undefined; // wie bisher (Details rechts): Kopf „OZ Kurztext“, nur Kurztext, Menge, Einheit, EP, Art, Kostengruppe, Langtext – alles Weitere unter „Details bearbeiten …“;
+    // rechts wie bisher: Reiter Details · Baudaten · Bauteile · Planung; „Details“ zeigt die markierte Zeile des LV
+    detailsReiter: (m) => ({ reiter: lvRechtsReiter(() => lvVon(m)), wahl: lvReiter, onWahl: setLvReiter }),
+    details: (lv, heftzwecke, standard) => {
+      const rechts = { heftzwecke: heftzwecke(), reiter: () => lvRechtsReiter(() => lv), reiterGewaehlt: lvReiter(), onReiterGewaehlt: setLvReiter, angabenTitel: 'Details' };
+      const projekt = sicht.projekt?.[String(lv.werte.projekt)];
+      // die Projektzeile: Überblick des Projekts mit „＋ Neues LV“ und „Projektdaten …“
+      if (projektKarte() && projekt) return <Detailkarte modell={modell('projekt')} zeile={projekt} {...rechts} nurFelder={[]} kopfTitel={(x) => [x.werte.nummer, x.werte.name].filter(Boolean).join(' ')} oben={(x) => <ProjektUeberblick projekt={x} />} />;
+      const z = lvZeiger() ? sicht.lv_position?.[lvZeiger()!] : undefined;
+      // eine Position wie bisher: Kopf „OZ Kurztext“, nur Kurztext, Menge, Einheit, EP, Art, Kostengruppe, Langtext – alles Weitere unter „Details bearbeiten …“;
       // ein Gliederungspunkt zeigt nur seinen Überblick
-      return z && !z.geloescht ? <Detailkarte modell={modell('lv_position')} {...karteVon('lv_position')} zeile={z} blaettern={lvBlaettern()} heftzwecke={heftzwecke()} onZu={() => setLvZeiger(null)} verborgen={['projekt', 'lv', 'reihe']}
+      if (z && !z.geloescht) return <Detailkarte modell={modell('lv_position')} {...karteVon('lv_position')} zeile={z} blaettern={lvBlaettern()} {...rechts} onZu={() => setLvZeiger(null)} verborgen={['projekt', 'lv', 'reihe']}
         kopfTitel={(x) => [x.werte.oz, x.werte.kurztext].filter(Boolean).join(' ')} nurFelder={z.werte.art === 'titel' ? [] : LV_DETAILS_FELDER}
-        oben={(x) => <LvDetailsOben zeile={x} />} zusatz={(x) => <LvDetailsUnten zeile={x} />} einschub={{ ep: (x) => <ZuschlagAuf pos={x} /> }} />
-        // das LV selbst wie bisher: nur sein Überblick, „Eigenschaften …“ öffnet die Ausschreibungsdaten
-        : z ? standard() : <Detailkarte modell={modell('lv')} {...karteVon('lv')} zeile={lv} heftzwecke={heftzwecke()} nurFelder={[]}
-          zusatz={(x) => <div class="reihe"><button type="button" class="knopf klein" onClick={() => ausschreibungsdatenOeffnen(x)}>Eigenschaften …</button></div>} />; } },
+        oben={(x) => <LvDetailsOben zeile={x} />} zusatz={(x) => <LvDetailsUnten zeile={x} />} einschub={{ ep: (x) => <ZuschlagAuf pos={x} /> }} />;
+      // das LV selbst wie bisher: nur sein Überblick, „Eigenschaften …“ öffnet die Ausschreibungsdaten
+      return z ? standard() : <Detailkarte modell={modell('lv')} {...karteVon('lv')} zeile={lv} {...rechts} nurFelder={[]}
+        zusatz={(x) => <div class="reihe"><button type="button" class="knopf klein" onClick={() => ausschreibungsdatenOeffnen(x)}>Eigenschaften …</button></div>} />;
+    } },
   'ava.preisspiegel': { mitte: (m) => <Preisspiegel {...m} />, ohneNeu: true,
     details: (_, heftzwecke, standard) => { const q = lvZeiger() ? sicht.lv_position?.[lvZeiger()!] : undefined; const a = psAngebot() ? sicht.angebot?.[psAngebot()!] : undefined;
       return q && !q.geloescht ? <Detailkarte modell={modell('lv_position')} {...karteVon('lv_position')} zeile={q} blaettern={lvBlaettern()} heftzwecke={heftzwecke()} onZu={() => setLvZeiger(null)} verborgen={['projekt', 'lv', 'reihe']} />
@@ -768,6 +779,13 @@ export const kartenZusatz = (objekt: string) => (z: Zeile): JSX.Element => <>
 </>;
 
 /** Alles, was ein Modul der Karte eines Objekts mitgibt – auch für die Karte im eigenen Fenster. */
+/** Reiter rechts im LV neben „Details“ (wie bisher): Baudaten (Kopierquelle), Bauteile (aus dem Gebäudemodell), Planung (Planungsassistent mit
+ *  dem gültigen Bauzeitenplan) – für das gewählte LV. */
+const lvRechtsReiter = (lv: () => Zeile | undefined): KartenReiter[] => [
+  { titel: 'Baudaten', inhalt: () => <Show when={lv()}>{(l) => <Kopierquelle ziel={l()} />}</Show> },
+  { titel: 'Bauteile', inhalt: () => <Show when={lv()}>{(l) => <ModellInsLv lv={l()} />}</Show> },
+  { titel: 'Planung', inhalt: () => <Show when={lv()}>{(l) => <Planung projekt={String(l().werte.projekt ?? '')}
+    version={lebende('version').find((v) => v.werte.projekt === l().werte.projekt && v.werte.bereich === 'bauzeitenplan' && v.werte.gueltig)?.id} />}</Show> }];
 /** Felder der Details rechts im LV (wie bisher) */
 const LV_DETAILS_FELDER = ['kurztext', 'menge', 'einheit', 'ep', 'art', 'kostengruppe', 'langtext'];
 export const karteVon = (objekt: string) => ({ zusatz: kartenZusatz(objekt), oben: ANPASSUNG[objekt]?.kartenOben, einschub: ANPASSUNG[objekt]?.kartenEinschub, reiter: ANPASSUNG[objekt]?.kartenReiter, feldKontext: ANPASSUNG[objekt]?.kartenFeldKontext });

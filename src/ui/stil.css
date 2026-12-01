@@ -1869,8 +1869,9 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 /* Nummerieren (LV): vier Auswahlen in einer Reihe, am Handy zwei */
 .nummerieren-wahl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(8 * var(--px)) calc(12 * var(--px)); }
 @media (max-width: 600px) { .nummerieren-wahl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-/* Kopierquelle (LV bearbeiten, rechts): Quelle, Liste zum Anhaken, Übernehmen unten */
-.kopierquelle .karte-inhalt { display: flex; flex-direction: column; min-height: 0; }
+/* Reiter „Baudaten“ und „Bauteile“ rechts im LV: oben die Wahl, die Liste rollt, unten „← Übernehmen“ */
+.lv-quelle { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+.lv-quelle > .modell-lv { flex: 1; min-height: 0; overflow: auto; }
 .kq-kopf { display: flex; flex-direction: column; gap: calc(6 * var(--px)); padding-bottom: calc(8 * var(--px)); border-bottom: 1px solid var(--rand); }
 .kq-suche { width: 100%; }
 .kq-optionen { display: flex; gap: calc(14 * var(--px)); font-size: calc(13 * var(--px)); color: var(--text-still); }
