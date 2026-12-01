@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-02-lv-leiste', zeit: '2026-12-02T05:00', stand: 'NEU', app: 'ava', titel: 'LV: Menüleiste wie bisher',
+  { id: '2026-12-02-lv-leiste', zeit: '2026-12-02T05:00', stand: 'fb19a21', app: 'ava', titel: 'LV: Menüleiste wie bisher',
     text: 'Die Leiste im LV ist wieder wie im bisherigen Bauportal: Neu (LV, Gliederung, Position) · Bearbeiten (Nummerieren, Baudaten, Dokument ablegen) · Ansicht (Langtexte, Vorbemerkungen) · Datei (Import, Export, Drucken) · ganz rechts rot „Löschen“ für das LV. Art und Zeilen löschen stehen im Kontextmenü (und Entf), „Aus dem Gebäudemodell …“ ebenfalls im Kontextmenü, Archivieren in der Karte des LV („Im Archiv“). Die frühere „Kopierquelle“ heißt wie bisher „Baudaten“.' },
   { id: '2026-12-02-datenfenster', zeit: '2026-12-02T04:30', stand: '01d5e74', app: 'ava', titel: 'Projektdaten und Ausschreibungsdaten wieder wie bisher',
     text: 'Beide Fenster sind wieder eine Seite mit einklappbaren Abschnitten: der erste offen, rechts im Kopf kurz, was drinsteht („2 eigene Werte · sonst vom Projekt“, „alles vom Projekt“). Die Ausschreibungsdaten eines LV beginnen wieder mit „Nur dieses LV“ (Vergabenummer, Gewerk, Kostengruppe, Kostenansatz, Termine, Ausführung, Bemerkung); darunter Ausschreibung, Angebotsaufforderung und Vertragsbedingungen. Offene und zugeklappte Abschnitte bleiben gemerkt.' },
