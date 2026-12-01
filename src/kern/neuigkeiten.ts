@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-02-bauantrag-wie-bisher', zeit: '2026-12-02T09:00', stand: 'NEU', app: 'bauantrag', ansicht: 'verfahren', titel: 'Bauantrag wie bisher: Schritte, Menüleiste, PDF rechts',
+  { id: '2026-12-02-bauantrag-wie-bisher', zeit: '2026-12-02T09:00', stand: 'c79cb99', app: 'bauantrag', ansicht: 'verfahren', titel: 'Bauantrag wie bisher: Schritte, Menüleiste, PDF rechts',
     text: 'Die sieben Schritte heißen und sind wieder wie bisher: 1 „Verfahren & Formulare“ (mit Name des Antrags und den amtlichen Vordrucken zum Anhaken – gezeigt die gewählten und der Vorschlag, „alle zeigen“), 5 „Angaben der Vordrucke“ (eine Liste für alle gewählten Vordrucke: Angabe · Wert · steht in, „Nur offene zeigen“, was die Behörde ausfüllt unten), 7 „Prüfen & PDF“ (je fehlender Angabe eine Zeile mit Sprung, Stand, Antragspaket, Einreichen). Unten ‹ voriger · nächster Schritt ›. Menüleiste: Neu → Antrag · Vordrucke des Landes · rechts Drucken. Rechts der Reiter „PDF“ mit dem Antragspaket – nach jeder Änderung neu.' },
   { id: '2026-12-02-lv-kopfzeile', zeit: '2026-12-02T08:30', stand: '079699c', app: 'ava', titel: 'LV-Ausdruck: Kopfzeile ab Seite 2',
     text: 'Wie bisher steht im LV-Ausdruck ab Seite 2 oben links das LV (Nummer und Bezeichnung), rechts das Projekt – klein und grau. Das Deckblatt bleibt ohne.' },
