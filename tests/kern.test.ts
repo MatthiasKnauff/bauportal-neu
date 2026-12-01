@@ -1036,10 +1036,40 @@ test('Prüf-KI: nur mit Schlüssel, nur lesen, Ratschläge landen in der Verwalt
     await ruf('/api/befehle', { cookie, body: { befehle: [bef({ objekt: 'pruefrat', objektId: r.daten.id, werte: { stand: 'angenommen', antwort: 'Machen wir.' } })] } });
     const liste = (await ruf('/api/pruefer/ratschlaege', { schluessel })).daten;
     assert.deepEqual([liste[0].stand, liste[0].antwort], ['angenommen', 'Machen wir.']);
+    // Lese-Link (Chat-KI): Schlüssel in der Adresse, nur GET, Wege als volle Adressen; ein Kopf-Schlüssel geht nicht in der Adresse
+    const link = (await ruf('/api/pruefer/link', { cookie, body: { zugang: z } })).daten as { schluessel: string; bis: string };
+    assert.match(link.schluessel, /^bpl_/);
+    assert.ok(Date.parse(link.bis) - Date.now() < 86_400_000 + 5000, 'Lese-Link gilt 24 Stunden');
+    const l = await ruf(`/api/pruefer?schluessel=${link.schluessel}`);
+    assert.equal(l.status, 200);
+    assert.ok(Object.keys(l.daten.wege).every((w: string) => w.startsWith('http') && w.includes(`schluessel=${link.schluessel}`)) && /JSON-Liste/.test(l.daten.ratschlaege_zurueck));
+    assert.equal((await ruf(`/api/pruefer/aufbau?schluessel=${link.schluessel}`)).status, 200);
+    assert.equal((await ruf(`/api/pruefer/ratschlag?schluessel=${link.schluessel}`, { body: { titel: 'x' } })).status, 401, 'mit dem Lese-Link nichts schicken');
+    assert.equal((await ruf(`/api/pruefer?schluessel=${schluessel}`)).status, 401, 'der Kopf-Schlüssel gilt nicht in der Adresse');
+    // Antwort der Chat-KI einfügen
+    const ein = await ruf('/api/pruefer/einfuegen', { cookie, body: { zugang: z, text: 'Hier meine Hinweise:\n```json\n[{"titel": "Doppelte Prüfung in feld.tsx", "text": "Sahne", "baustein": "src/ui/baukasten/feld.tsx"}]\n```' } });
+    assert.equal(ein.daten.anzahl, 1);
+    assert.ok((await ruf('/api/schnappschuss', { cookie })).daten.objekte.pruefrat.some((x: any) => x.werte.titel === 'Doppelte Prüfung in feld.tsx' && x.werte.zugang === z));
+    // Ablauf: abgelaufener Schlüssel gilt nicht (Schlüssel ohne Ablauf – von vorher – ebenso)
+    const { geheimnisLesen, geheimnisSetzen } = await import('../src/server/ablage');
+    const [summe] = (await geheimnisLesen(db, `pruef.${z}`))!.split('|');
+    await geheimnisSetzen(db, `pruef.${z}`, `${summe}|${new Date(Date.now() - 1000).toISOString()}`);
+    assert.equal((await ruf('/api/pruefer', { schluessel })).status, 401, 'abgelaufen');
+    await geheimnisSetzen(db, `pruef.${z}`, summe!);
+    assert.equal((await ruf('/api/pruefer', { schluessel })).status, 401, 'ohne Ablauf (alter Schlüssel)');
+    await geheimnisSetzen(db, `pruef.${z}`, `${summe}|${new Date(Date.now() + 60000).toISOString()}`);
+    assert.equal((await ruf('/api/pruefer', { schluessel })).status, 200);
     // Ausschalten sperrt sofort
     await ruf('/api/befehle', { cookie, body: { befehle: [bef({ objekt: 'pruefzugang', objektId: z, werte: { aktiv: false } })] } });
     assert.equal((await ruf('/api/pruefer', { schluessel })).status, 401);
+    assert.equal((await ruf(`/api/pruefer?schluessel=${link.schluessel}`)).status, 401);
   } finally { await app.close(); await weg(); }
+});
+
+test('Ratschläge aus dem Text einer Chat-KI: JSON-Liste im Text, sonst je Absatz einer', async () => {
+  const { ratschlaegeAusText } = await import('../src/kern/ratschlaege');
+  assert.deepEqual(ratschlaegeAusText('Vorweg [Hinweis]. ```json\n[{"title": "A", "description": "a", "file": "x.ts"}, {"titel": ""}]\n```'), [{ titel: 'A', text: 'a', baustein: 'x.ts', regel: '' }]);
+  assert.deepEqual(ratschlaegeAusText('1. **Erster Rat**\nweil so\n\n- Zweiter'), [{ titel: 'Erster Rat', text: 'weil so', baustein: '', regel: '' }, { titel: 'Zweiter', text: '', baustein: '', regel: '' }]);
 });
 
 test('Name eines Eintrags: Anzeigefeld, sonst Ersatzname (Tagesbericht ohne Kurzbeschreibung)', async () => {

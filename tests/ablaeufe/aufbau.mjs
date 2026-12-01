@@ -57,6 +57,17 @@ const s = /Bearer (bpp_\S+?)“/.exec(text)?.[1];
 ok(!!s, 'Schlüssel wird einmal angezeigt');
 await a.screenshot({ path: '/tmp/pruef/auf-3.png' });
 await a.getByRole('dialog').getByRole('button', { name: 'Fertig' }).click();
+ok(/Schlüssel gilt bis/.test(await a.locator('.karte').innerText()), 'Karte zeigt, bis wann der Schlüssel gilt');
+// Lese-Link für eine Chat-KI und Ratschläge aus ihrer Antwort einfügen
+await a.locator('.karte').getByRole('button', { name: 'Lese-Link für eine Chat-KI …' }).click();
+await a.getByRole('dialog').getByRole('button', { name: 'Erzeugen' }).click();
+const lt = await a.locator('.pruef-schluessel').innerText(), link = /(http\S+schluessel=bpl_\S+)/.exec(lt)?.[1];
+ok(!!link && (await a.request.get(link, { headers: { cookie: '' } })).status() === 200, 'Lese-Link öffnet die Schnittstelle ohne Kopf');
+await a.getByRole('dialog').getByRole('button', { name: 'Fertig' }).click();
+await a.locator('.karte').getByRole('button', { name: 'Ratschläge einfügen …' }).click();
+await a.getByRole('dialog').getByLabel('Antwort der KI').fill('Meine Hinweise:\n[{"titel": "Aus dem Chat eingefügt", "text": "Test"}]');
+await a.getByRole('dialog').getByRole('button', { name: 'Einfügen' }).click(); await a.waitForTimeout(500);
+ok(((await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.pruefrat ?? []).some((x) => x.werte.titel === 'Aus dem Chat eingefügt'), 'Ratschläge aus der Antwort einer Chat-KI eingefügt');
 const r = await a.request.get(B + '/api/pruefer/pruefung', { headers: { authorization: 'Bearer ' + s, cookie: '' } });
 ok(r.status() === 200, 'Prüf-KI liest die Prüfung');
 const q = await a.request.get(B + '/api/pruefer/quelltext?pfad=src/kern/aufbaunetz.ts', { headers: { authorization: 'Bearer ' + s } });

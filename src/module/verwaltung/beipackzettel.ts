@@ -352,7 +352,10 @@ export const pruefzugang: ObjektModell = {
   felder: [
     { name: 'name', titel: 'Bezeichnung, z. B. „Prüf-KI Gemini“', art: 'text', pflicht: true, inListe: true, breite: 260, gruppe: 'Zugang' },
     { name: 'aktiv', titel: 'Eingeschaltet', art: 'ja_nein', inListe: true, breite: 120, gruppe: 'Zugang' },
+    { name: 'gueltig_tage', titel: 'Schlüssel gilt so viele Tage (leer: 7)', art: 'zahl', gruppe: 'Zugang' },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Zugang' },
+    { name: 'schluessel_bis', titel: 'Schlüssel gilt bis', art: 'text', verborgen: true },   // vermerkt beim Erzeugen (gilt im Geheimnis)
+    { name: 'link_bis', titel: 'Lese-Link gilt bis', art: 'text', verborgen: true },
   ],
 };
 export const RAT_STAENDE = [
