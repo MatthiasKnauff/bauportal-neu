@@ -84,6 +84,10 @@ function stellschrauben(a: Ausdruck, m: ObjektModell, stelle: string): { titel: 
     { name: 'unter', titel: 'Zeile darunter', art: 'text', stelle: `${b.id}.unter`, vorgabe: b.unter ?? '' }, zeigen(b.id)] };
   if (b.art === 'felder' && rest) { const f = m.felder.find((x) => x.name === rest)!; return { titel: f.titel, felder: [
     { name: 'titel', titel: 'Beschriftung', art: 'text', stelle: `${stelle}.titel`, vorgabe: f.titel }, zeigen(stelle)] }; }
+  if (b.art === 'kapitel') return { titel: 'Kapitel', felder: [{ name: 'text', titel: 'Überschrift', art: 'text', stelle: `${b.id}.text`, vorgabe: b.text }, zeigen(b.id)] };
+  if (b.art === 'schreiblinien') return { titel: b.titel, felder: [{ name: 'titel', titel: 'Überschrift', art: 'text', stelle: `${b.id}.titel`, vorgabe: b.titel }, zeigen(b.id)] };
+  if (b.art === 'umbruch') return { titel: 'Neue Seite', felder: [zeigen(b.id)] };
+  if (b.art === 'summenkasten') return { titel: b.titel, felder: [zeigen(b.id)] };
   if (b.art === 'absatz') return { titel: 'Text', felder: [{ name: 'text', titel: 'Text (Felder in geschweiften Klammern, z. B. {gegenstand})', art: 'langtext', stelle: `${b.id}.text`, vorgabe: b.text }, zeigen(b.id)] };
   if (b.art === 'text') { const f = m.felder.find((x) => x.name === b.feld)!; return { titel: b.titel ?? f.titel, felder: [
     { name: 'titel', titel: 'Überschrift des Abschnitts', art: 'text', stelle: `${b.id}.titel`, vorgabe: b.titel ?? f.titel }, zeigen(b.id),
@@ -106,7 +110,8 @@ function stellschrauben(a: Ausdruck, m: ObjektModell, stelle: string): { titel: 
     { name: 'leer', titel: 'Auch zeigen, wenn nichts eingetragen ist', art: 'ja_nein', stelle: `${b.id}.leer` }] };
   // Angaben ohne Überschrift heißen nach ihren ersten Feldern bzw. Zellen – sonst hießen mehrere gleich (z. B. in der Reihenfolge des Layouts)
   const erste = (t: string[]) => t.slice(0, 2).join(', ') + (t.length > 2 ? ' …' : '');
-  const angaben = b.art === 'felder' ? erste(b.felder.map((n) => m.felder.find((f) => f.name === n)?.titel ?? n)) : b.art === 'raster' ? erste(b.zeilen.flatMap((z) => z.zellen.map((c) => c.titel))) : '';
+  const angaben = b.art === 'felder' ? erste(b.felder.map((n) => m.felder.find((f) => f.name === n)?.titel ?? n)) : b.art === 'raster' ? erste(b.zeilen.flatMap((z) => z.zellen.map((c) => c.titel)))
+    : b.art === 'angaben' ? erste(b.zeilen.flatMap((z) => ('paar' in z ? z.paar.map((p) => p.titel) : [z.titel]))) : '';
   return { titel: b.art === 'briefkopf' ? 'Briefkopf' : b.art === 'haken' ? 'Kontrollen' : angaben || 'Angaben', felder: [zeigen(b.id)] };
 }
 

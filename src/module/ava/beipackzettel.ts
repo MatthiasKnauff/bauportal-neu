@@ -534,17 +534,42 @@ export const ava: Beipackzettel = {
     // Zusammenstellung, Angebotssumme und Unterschrift (einstellbar: mit den geschätzten Preisen, nur Kurztexte)
     id: 'ava.lv', titel: 'Leistungsverzeichnis', objekt: 'lv',
     dateiname: 'LV {nummer} {name}', fuss: '{buero} · Leistungsverzeichnis {nummer} {name}', rolle: 'lv',
+    // Aufbau wie bisher (ava_lvdruck.py): Deckblatt (Projekt · Angebotsabgabe · Ausschreibende Stelle · Aufforderung), Seite 2 „Angaben zur
+    // Ausschreibung“ (Vertragsbedingungen, Vereinbarungen, Hinweis, Angebotssumme), Vorbemerkungen, Positionen, Zusammenstellung, Erklärung
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },
-      { id: 'titel', art: 'titel', text: 'Leistungsverzeichnis', unter: '{nummer} {name}' },
-      // Deckblatt wie bisher: Angebotsaufforderung, Termine, Abgabe, Vereinbarungen (geerbt vom Projekt bzw. Büro, wo das LV nichts eigenes hat)
-      { id: 'aufforderung', art: 'text', feld: 'aufforderung' },
-      { id: 'angaben', art: 'felder', felder: ['vergabeart', 'vergabenummer', 'gewerk', 'abgabe', 'abgabe_zeit', 'abgabeort', 'eroeffnung', 'bindefrist', 'ausfuehrung_beginn', 'ausfuehrung_ende', 'nebenangebote', 'austauschformat'] },
-      { id: 'vereinbarungen', art: 'felder', felder: ['vereinbarungen'] },
+      { id: 'titel', art: 'titel', text: 'Leistungsverzeichnis', unter: 'LV {nummer} · {name}[ · Vergabe-Nr. {vergabenummer}]' },
+      { id: 'k_projekt', art: 'kapitel', text: 'Projekt' },
+      { id: 'projekt', art: 'angaben', zeilen: [
+        { titel: 'Projekt', text: '{projekt.nummer} {projekt.name}', immer: true },
+        { titel: 'Bauvorhaben', text: '{projekt.name}[, {projekt.strasse}][, {projekt.plz} {projekt.ort}]', immer: true },
+        { titel: 'Bauherr:in', text: '{projekt.bauherrschaft|projekt.bauherr}', immer: true },
+        { titel: 'Leistung', text: '{gewerk|name}[ · KG {kostengruppe}]', immer: true }] },
+      { id: 'k_abgabe', art: 'kapitel', text: 'Angebotsabgabe' },
+      { id: 'abgabe', art: 'angaben', zeilen: [
+        { paar: [{ titel: 'Abgabe bis', text: '{abgabe}[ {abgabe_zeit} Uhr]' }, { titel: 'Eröffnung', text: '{eroeffnung}' }] },
+        { paar: [{ titel: 'Bindefrist', text: '[bis {bindefrist}]' }, { titel: 'Vergabeart', text: '{vergabeart}' }] },
+        { paar: [{ titel: 'Ausführung', text: '{ausfuehrung_beginn}[ – {ausfuehrung_ende}]' }, { titel: 'Vertragsart', text: '{vertragsart}' }] },
+        { titel: 'Abgabeort', text: '{abgabeort}' },
+        { titel: 'Austausch', text: '{austauschformat}' }] },
+      { id: 'k_stelle', art: 'kapitel', text: 'Ausschreibende Stelle' },
+      { id: 'stelle', art: 'angaben', zeilen: [
+        { titel: 'Planung / Ausschreibung', text: '{buero}\n{buero.strasse}\n{buero.plz} {buero.ort}', immer: true },
+        { titel: 'Ansprechpartner:in', text: '[Telefon {buero.telefon}][ · {buero.email}]' }] },
+      { id: 'aufforderung', art: 'absatz', strich: true, text: '{aufforderung}' },
+      { id: 'u1', art: 'umbruch' },
+      { id: 'titel2', art: 'titel', text: 'Angaben zur Ausschreibung', unter: 'LV {nummer} · {name}' },
+      { id: 'vertrag', art: 'felder', titel: 'Vertragsbedingungen', einspaltig: true, felder: ['vertragsart', 'strafe_prozent', 'strafe_max', 've_form', 've_prozent', 'gewaehrleistung_jahre',
+        'ma_form', 'ma_prozent', 'vb_rechnungsstellung', 'vb_zahlungsfrist', 'vb_nachweise', 'vb_nachunternehmer', 'vb_energie'] },
+      { id: 'vereinbarungen', art: 'felder', titel: 'Weitere Vereinbarungen', einspaltig: true, felder: ['vereinbarungen'] },
       { id: 'vereinbarungen_weitere', art: 'text', feld: 'vereinbarungen_weitere' },
-      { id: 'vorbemerkungen', art: 'text', feld: 'vorbemerkungen' },
+      { id: 'hinweis', art: 'absatz', strich: true, text: 'Diese Unterlagen sind vollständig auszufüllen und rechtsverbindlich zu unterschreiben. Bitte sorgen Sie für den termingerechten Eingang Ihres Angebots am Abgabeort (siehe Deckblatt).[ Fragen beantworten wir gern ({buero.email}).]' },
+      { id: 'summe', art: 'summenkasten', titel: 'Angebotssumme', zeilen: [{ text: 'Angebotssumme netto' }, { text: 'zzgl. Umsatzsteuer 19 %' }, { text: 'Angebotssumme brutto', fett: true }],
+        unten: ['Bieter:in – Ort, Datum', 'Bieter:in – Unterschrift und Stempel'] },
+      { id: 'u2', art: 'umbruch' },
+      { id: 'vorbemerkungen', art: 'text', feld: 'vorbemerkungen', kapitel: true },
       { id: 'positionen', art: 'lv', objekt: 'lv_position', ueber: 'lv', ohne: 'nachtrag', titel: 'Leistungen', bilder: { objekt: 'dokument', bezug: 'bezug' } },
-      { id: 'unterschrift', art: 'unterschriften', parteien: ['Bieter:in (Firma, Stempel, Unterschrift)'] },
+      { id: 'erklaerung', art: 'schreiblinien', titel: 'Erklärung der Bieterin / des Bieters', linien: ['Bieter:in (Firma, Anschrift)', 'Ort, Datum, Unterschrift'] },
       { id: 'tueren', art: 'berechnet', quelle: 'ava.tueranlage', titel: 'Anlage: Fenster- & Türliste' },   // nur, wenn Positionen aus einer Türliste stammen
     ],
   }, {

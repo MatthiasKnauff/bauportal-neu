@@ -16,8 +16,19 @@ export type Druckblock =
   | { id: string; art: 'briefkopf' }                                   // Büro links, Projekt rechts
   | { id: string; art: 'titel'; text: string; unter?: string }         // Überschrift; {feld} wird ersetzt
   | { id: string; art: 'felder'; felder: string[]; linien?: string[]; titel?: string; einspaltig?: boolean }   // Beschriftung + Wert, nebeneinander; linien: diese Felder als Linie zum Ausfüllen (Blanko); titel: Überschrift (einstellbar); einspaltig: eine Angabe je Zeile, darf über die Seite laufen (wie ein Protokoll)
-  | { id: string; art: 'text'; feld: string; titel?: string; linien?: number }   // langer Text mit Überschrift (ab Werk die des Felds), über mehrere Seiten; linien: statt des Texts so viele Linien (Blanko)
-  | { id: string; art: 'absatz'; text: string }                        // fester Text (z. B. Anrede und Gruß eines Briefs); {feld} wird ersetzt, einstellbar
+  | { id: string; art: 'text'; feld: string; titel?: string; linien?: number; kapitel?: boolean /* Absätze, deren erste Zeile kurz ist und nicht mit Punkt endet, bekommen sie als Überschrift (wie bisher die Vorbemerkungen) */ }   // langer Text mit Überschrift (ab Werk die des Felds), über mehrere Seiten; linien: statt des Texts so viele Linien (Blanko)
+  | { id: string; art: 'absatz'; text: string; strich?: boolean }      // fester Text (z. B. Anrede und Gruß eines Briefs); {feld} wird ersetzt, einstellbar; strich: mit Linie links (Hinweis)
+  // Kapitelüberschrift mit Linie darunter (wie bisher im LV-Ausdruck „Projekt“, „Angebotsabgabe“ …); {feld} wird ersetzt
+  | { id: string; art: 'kapitel'; text: string }
+  // neue Seite (z. B. nach dem Deckblatt)
+  | { id: string; art: 'umbruch' }
+  // Angaben mit Platzhaltern: je Zeile Beschriftung und Text, oder zwei Paare nebeneinander (Beschriftung klein in Großbuchstaben, wie bisher);
+  // eine Zeile ohne Text fällt weg, außer immer; im Paar steht ohne Text „–“
+  | { id: string; art: 'angaben'; zeilen: ({ titel: string; text: string; immer?: boolean } | { paar: [{ titel: string; text: string }, { titel: string; text: string }] })[] }
+  // Kasten mit Zeilen zum Ausfüllen (z. B. Angebotssumme netto, USt, brutto) und unten Beschriftungen für Ort/Datum und Unterschrift
+  | { id: string; art: 'summenkasten'; titel: string; zeilen: { text: string; fett?: boolean }[]; unten: string[] }
+  // Schreiblinien mit Beschriftung darunter unter einer Kapitelüberschrift (z. B. „Erklärung der Bieterin / des Bieters“)
+  | { id: string; art: 'schreiblinien'; titel: string; linien: string[] }
   // Tabelle der Einträge, die am Objekt hängen (z. B. die Mängel eines Berichts): objekt.ueber verweist auf das gedruckte Objekt
   // spaltenTitel: eigene Beschriftung je Spalte ab Werk; leerzeile: eine freie Zeile zum Nachtragen; titel '' – ohne Überschrift
   | { id: string; art: 'liste'; objekt: string; ueber: string; filter?: Werte; titel: string; spalten: string[]; spaltenTitel?: Record<string, string>; leerzeile?: boolean }
@@ -410,6 +421,23 @@ export const CSS = (schrift: number) => `
   .formular .liste tbody tr:nth-child(even) td { background: #f6f7f8; }   /* feine Streifen statt Linien */
   .formular .liste .schmal { text-align: center; }
   .liste tr.frei td { height: 7mm; }
+  /* wie bisher im LV-Ausdruck (ava_lvdruck.py): Kapitel mit Linie, Angaben mit kleiner Beschriftung in Großbuchstaben, Hinweis mit Strich links */
+  .kapitel h2 { font-size: 1.35em; font-weight: 400; margin: 4mm 0 2.5mm; padding-bottom: 1mm; border-bottom: .2mm solid #bbb; break-after: avoid; }
+  .angaben { margin-bottom: 2mm; } .angaben > div { display: flex; gap: 3mm; padding: .8mm 0; break-inside: avoid; }
+  .angaben dt { flex: 0 0 40mm; font-size: .78em; font-weight: 700; text-transform: uppercase; color: #333; padding-top: .3mm; }
+  .angaben dd { margin: 0; flex: 1; white-space: pre-wrap; }
+  .angaben .paar > span { flex: 1; display: flex; gap: 3mm; } .angaben .paar dt { flex: 0 0 27mm; }
+  .absatz.strich p { border-left: .7mm solid #bbb; padding: .5mm 0 .5mm 3mm; margin: 4mm 0; }
+  .umbruch { break-after: page; height: 0; }
+  .summenkasten { border: .25mm solid #111; padding: 1.5mm 3mm 2mm; margin: 6mm 0; break-inside: avoid; }
+  .summenkasten h2 { font-size: 1.35em; font-weight: 400; margin: 0 0 1.5mm; padding-bottom: 1mm; border-bottom: .2mm solid #bbb; }
+  .summenkasten > div:not(.unten) { display: flex; justify-content: space-between; padding: .6mm 0; } .summenkasten > div > span:first-child { flex: 0 0 55%; }
+  .summenkasten .fett { font-weight: 700; } .summenkasten .punkte { flex: 1; font-weight: 700; }
+  .summenkasten .unten { display: flex; gap: 6mm; margin-top: 12mm; } .summenkasten .unten small { flex: 1; border-top: .2mm solid #777; padding-top: .8mm; color: #666; font-size: .75em; }
+  .schreiblinien { break-inside: avoid; margin-top: 6mm; } .schreiblinien h2 { font-size: 1.35em; font-weight: 400; margin: 0 0 2mm; padding-bottom: 1mm; border-bottom: .2mm solid #bbb; }
+  .schreiblinien > div { margin-top: 9mm; } .schreiblinien .linie { display: block; border-bottom: .2mm solid #777; } .schreiblinien small { color: #666; font-size: .75em; }
+  .textblock.kapitel h3, .lv .zusammen-titel { color: #c4511f; font-size: 1.1em; margin: 4mm 0 1.5mm; break-after: avoid; }
+  .textblock.kapitel p { margin: 0 0 2mm; white-space: pre-wrap; }
   .lv h2 { font-size: 1.05em; margin: 0 0 1mm; break-after: avoid; }
   .lv table { width: 100%; border-collapse: collapse; }
   .lv th { text-align: left; font-weight: 400; color: #444; font-size: .9em; border-bottom: .3mm solid #111; padding: .8mm 2mm .8mm 0; }
@@ -423,8 +451,8 @@ export const CSS = (schrift: number) => `
   .lv .oz { width: 1%; white-space: nowrap; }
   .lv .zahl { width: 1%; white-space: nowrap; text-align: right; }
   .lv .betrag { width: 24mm; white-space: nowrap; text-align: right; }
-  .lv .leer { display: inline-block; width: 22mm; border-bottom: .2mm solid #111; height: 1em; }
-  .lv .lv-titel td { font-weight: 700; padding-top: 3mm; border-bottom: .3mm solid #111; break-after: avoid; }
+  .lv .leer { color: #555; letter-spacing: .3mm; }
+  .lv .lv-titel td { font-weight: 700; padding-top: 2mm; padding-bottom: 2mm; background: #efede8; border-bottom: 0; break-after: avoid; }
   .lv .lv-summe td { font-weight: 600; border-bottom: .3mm solid #111; }
   .lv .kurz { font-weight: 600; }
   .lv .lang { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: .8mm; }
@@ -541,11 +569,25 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
       return huelle(b.id, `bilder${bilder.length ? '' : ' leer'}${spalten === '1' ? ' eins' : spalten === '3' ? ' drei' : ''}${b.neueSeite ? ' neueseite' : ''}`, `<h2>${sicher(e[`${b.id}.titel`] || b.titel)}</h2>${unter ? `<div class="unter bildunter">${sicher(unter)}</div>` : ''}<div class="bildraster">${
         bilder.map((z, i) => `<figure data-ziel="${b.objekt}:${z.id}"><img src="${sicher(d.bild(z.id))}" alt=""><figcaption>${b.nummern ? `<b>Foto ${i + 1}</b> ` : ''}${sicher(String(z.werte[b.beschriftung] ?? ''))}</figcaption></figure>`).join('') || '–'}</div>`);
     }
-    if (b.art === 'absatz') return huelle(b.id, 'absatz', `<p>${sicher(einsetzen(e[`${b.id}.text`] || b.text, m, d))}</p>`);
+    if (b.art === 'absatz') { const t = einsetzen(e[`${b.id}.text`] || b.text, m, d); return t.trim() || bearbeiten ? huelle(b.id, `absatz${b.strich ? ' strich' : ''}`, `<p>${sicher(t)}</p>`) : ''; }
+    if (b.art === 'kapitel') return huelle(b.id, 'kapitel', `<h2>${sicher(einsetzen(e[`${b.id}.text`] || b.text, m, d))}</h2>`);
+    if (b.art === 'umbruch') return huelle(b.id, 'umbruch', '');
+    if (b.art === 'angaben') {
+      const t = (x: string) => einsetzen(x, m, d).trim();
+      return huelle(b.id, 'angaben', b.zeilen.map((z) => {
+        if ('paar' in z) return `<div class="paar">${z.paar.map((p) => `<span><dt>${sicher(p.titel)}</dt><dd>${sicher(t(p.text)) || '–'}</dd></span>`).join('')}</div>`;
+        const w = t(z.text); return w || z.immer || bearbeiten ? `<div><dt>${sicher(z.titel)}</dt><dd>${sicher(w)}</dd></div>` : '';
+      }).join(''));
+    }
+    if (b.art === 'summenkasten') return huelle(b.id, 'summenkasten', `<h2>${sicher(b.titel)}</h2>${b.zeilen.map((z) => `<div class="${z.fett ? 'fett' : ''}"><span>${sicher(z.text)}</span><span class="punkte">……………………… €</span></div>`).join('')}<div class="unten">${b.unten.map((u) => `<small>${sicher(u)}</small>`).join('')}</div>`);
+    if (b.art === 'schreiblinien') return huelle(b.id, 'schreiblinien', `<h2>${sicher(e[`${b.id}.titel`] || b.titel)}</h2>${b.linien.map((l) => `<div><span class="linie"></span><small>${sicher(l)}</small></div>`).join('')}`);
     if (b.linien) return huelle(b.id, 'textblock linien', `<h2>${sicher(e[`${b.id}.titel`] || b.titel || feld(b.feld).titel)}</h2>${'<span class="linie"></span>'.repeat(b.linien)}`);
     const text = String(d.werte[b.feld] ?? '');
     if (!text && !bearbeiten && e[`${b.id}.leer`] !== 'ja') return '';   // leere Abschnitte fallen weg, wenn nicht anders eingestellt
-    return huelle(b.id, `textblock${text ? '' : ' leer'}`, `<h2>${sicher(e[`${b.id}.titel`] || b.titel || feld(b.feld).titel)}</h2><p>${sicher(text) || '–'}</p>`);
+    // Kapitel aus den Absätzen (wie bisher die Vorbemerkungen): kurze erste Zeile ohne Punkt am Ende wird Überschrift
+    const absaetze = () => text.split(/\n\s*\n/).filter((x) => x.trim()).map((ab) => { const z = ab.trim().split('\n');
+      return z.length > 1 && z[0]!.length < 80 && !/[.,]$/.test(z[0]!.trim()) ? `<h3>${sicher(z[0]!.trim())}</h3><p>${sicher(z.slice(1).join('\n'))}</p>` : `<p>${sicher(ab.trim())}</p>`; }).join('');
+    return huelle(b.id, `textblock${text ? '' : ' leer'}${b.kapitel ? ' kapitel' : ''}`, `<h2>${sicher(e[`${b.id}.titel`] || b.titel || feld(b.feld).titel)}</h2>${b.kapitel && text ? absaetze() : `<p>${sicher(text) || '–'}</p>`}`);
   });
   const l = vorlage.layout;
   if (!l) return teile.join('');
@@ -593,7 +635,7 @@ function bilderJe(eintraege: { id: string; werte: Werte }[], quelle: { objekt: s
 function lvTabelle(b: { id: string; titel: string; objekt: string }, eintraege: { id: string; werte: Werte }[], e: Einstellungen, bilder?: Map<string, string[]>): string {
   const preise = e[`${b.id}.preise`] === 'ja', nurKurz = e[`${b.id}.kurz`] === 'ja';
   const z = nachOz(eintraege), alle = nachKennung(eintraege);
-  const leer = '<span class="leer"></span>';
+  const leer = '<span class="leer">…………</span>';   // wie bisher: Punkte zum Ausfüllen
   const offen: { oz: string; text: string; ebene: number; summe: number }[] = [];
   const oben: { oz: string; text: string; summe: number }[] = [];
   let gesamt = 0;
@@ -602,7 +644,7 @@ function lvTabelle(b: { id: string; titel: string; objekt: string }, eintraege: 
     while (offen.length && offen[offen.length - 1]!.ebene >= bis) {
       const t = offen.pop()!;
       if (offen.length) offen[offen.length - 1]!.summe += t.summe; else oben.push({ oz: t.oz, text: t.text, summe: t.summe });
-      zeilen.push(`<tr class="lv-summe"><td class="oz"></td><td colspan="3">Summe ${sicher(t.oz)} ${sicher(t.text)}</td><td class="betrag"></td><td class="betrag">${preise ? geld(t.summe) : leer}</td></tr>`);
+      // wie bisher: keine Summenzeile je Gliederungspunkt im LV – die Summen stehen in der Zusammenstellung
     }
   };
   for (const { id, werte: w } of z) {
@@ -622,9 +664,9 @@ function lvTabelle(b: { id: string; titel: string; objekt: string }, eintraege: 
   schliessen(1);
   gesamt += oben.reduce((s2, t) => s2 + t.summe, 0);
   const betrag = (n: number) => (preise ? geld(n) : leer);
-  const zus = `<table class="zusammen"><thead><tr><th colspan="2">Zusammenstellung</th><th class="betrag">€</th></tr></thead><tbody>${oben.map((t) => `<tr><td class="oz">${sicher(t.oz)}</td><td>${sicher(t.text)}</td><td class="betrag">${betrag(t.summe)}</td></tr>`).join('')}`
-    + `<tr class="gesamt"><td></td><td>Angebotssumme netto</td><td class="betrag">${betrag(gesamt)}</td></tr><tr><td></td><td>zzgl. Umsatzsteuer 19 %</td><td class="betrag">${betrag(Math.round(gesamt * 19) / 100)}</td></tr>`
-    + `<tr class="gesamt"><td></td><td>Angebotssumme brutto</td><td class="betrag">${betrag(Math.round(gesamt * 119) / 100)}</td></tr></tbody></table>`;
+  const zus = `<h2 class="zusammen-titel">Zusammenstellung</h2><table class="zusammen"><thead><tr><th>OZ</th><th>Titel</th><th class="betrag">Betrag netto</th></tr></thead><tbody>${oben.map((t) => `<tr><td class="oz">${sicher(t.oz)}</td><td>${sicher(t.text)}</td><td class="betrag">${betrag(t.summe)}</td></tr>`).join('')}`
+    + `<tr class="gesamt"><td></td><td>Summe netto</td><td class="betrag">${betrag(gesamt)}</td></tr><tr><td></td><td>zzgl. Umsatzsteuer 19 %</td><td class="betrag">${betrag(Math.round(gesamt * 19) / 100)}</td></tr>`
+    + `<tr class="gesamt"><td></td><td>Summe brutto</td><td class="betrag">${betrag(Math.round(gesamt * 119) / 100)}</td></tr></tbody></table>`;
   return `<h2>${sicher(e[`${b.id}.titel`] || b.titel)}</h2><table class="lv-tabelle" data-preise="${preise ? 'ja' : ''}"><thead><tr><th class="oz">OZ</th><th>Leistung</th><th class="zahl">Menge</th><th>Einheit</th><th class="betrag">EP €</th><th class="betrag">GP €</th></tr></thead><tbody>${zeilen.join('') || '<tr><td colspan="6">–</td></tr>'}</tbody></table>${zus}`;
 }
 

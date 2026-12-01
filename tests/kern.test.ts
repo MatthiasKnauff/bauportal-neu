@@ -1909,7 +1909,7 @@ test('Druckwerk: Leistungsverzeichnis mit Titelsummen, Zusammenstellung, leer zu
   const d = { werte: { nummer: '034', name: 'Maler', vorbemerkungen: 'Baustelle frei' }, buero: { name: 'GK3' }, projekt: 'Haus', verweis: () => '', kinder: (b: string) => (b === 'positionen' ? pos : []), bild: () => '', modell: (o: string) => register.modell(o)! };
   const leer = druckInhalt(a, m, d, {});
   assert.ok(leer.indexOf('01.0010') < leer.indexOf('02.0010') && leer.includes('Zweimal deckend') && leer.includes('Bedarfsposition'), 'nach OZ, mit Langtext und Merk');
-  assert.ok(leer.includes('Summe 01 Innenwände') && leer.includes('Angebotssumme netto') && !leer.includes('1.600,00'), 'zum Ausfüllen: Summenzeilen ohne Beträge');
+  assert.ok(!leer.includes('Summe 01 Innenwände') && leer.includes('Zusammenstellung') && leer.includes('Summe netto') && !leer.includes('1.600,00'), 'zum Ausfüllen wie bisher: keine Titelsummen im LV, Zusammenstellung ohne Beträge');
   const mit = druckInhalt(a, m, d, { 'positionen.preise': 'ja', 'positionen.kurz': 'ja' });
   assert.ok(mit.includes('1.600,00') && mit.includes('800,00') && mit.includes('2.400,00') && mit.includes('2.856,00'), 'mit Preisen: GP, Summe ohne Bedarfsposition, brutto');
   assert.ok(!mit.includes('Zweimal deckend'), 'nur Kurztexte');

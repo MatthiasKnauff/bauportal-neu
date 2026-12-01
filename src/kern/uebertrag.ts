@@ -21,9 +21,12 @@ export function uebertragSetzen(wurzel: ParentNode, o: UebertragMasse): void {
     const hoch = (el: Element) => el.getBoundingClientRect().height / mass;
     const preise = tabelle.dataset.preise === 'ja';
     const kopf = tabelle.tHead ? hoch(tabelle.tHead) : 0, zeileH = 7 * px;
-    // wo die Tabelle auf ihrer Seite beginnt: die erste Seite ganz, danach je Seite ohne den Streifen oben
-    const start = (tabelle.getBoundingClientRect().top - r0.top) / mass;
-    let y = start < H ? start : S + ((start - H) % (H - S));
+    // wo die Tabelle auf ihrer Seite beginnt: die erste Seite ganz, danach je Seite ohne den Streifen oben. Steht davor eine erzwungene
+    // neue Seite (Block „umbruch“, z. B. nach dem Deckblatt), zählt erst ab dort – am Bildschirm läuft der Inhalt ohne Seiten durch.
+    const brueche = Array.from(seite.querySelectorAll('.umbruch')).filter((u) => u.compareDocumentPosition(tabelle) & 4);   // 4: steht vor der Tabelle
+    const bruch = brueche[brueche.length - 1];
+    const start = (tabelle.getBoundingClientRect().top - (bruch ? bruch.getBoundingClientRect().bottom : r0.top)) / mass;
+    let y = bruch ? S + (start % (H - S)) : start < H ? start : S + ((start - H) % (H - S));
     y += kopf;
     let summe = 0, zwingen = false;
     const zeile = (klasse: string, text: string) => {

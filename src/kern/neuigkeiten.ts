@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-02-lv-ausdruck', zeit: '2026-12-02T07:00', stand: 'NEU', app: 'ava', titel: 'LV-Ausdruck wie bisher',
+    text: 'Das LV zum Versand ist wieder aufgebaut wie im bisherigen Bauportal: Deckblatt mit Projekt, Angebotsabgabe, ausschreibender Stelle und Aufforderung; Seite 2 „Angaben zur Ausschreibung“ mit Vertragsbedingungen, Vereinbarungen, Hinweis und Kasten „Angebotssumme“; dann Vorbemerkungen (Absätze mit Überschrift), die Positionen (Gliederungspunkte als graues Band, Preise zum Ausfüllen gepunktet, keine Zwischensummen), die Zusammenstellung und „Erklärung der Bieterin / des Bieters“. Übertrag auf Folgeseiten bleibt.' },
   { id: '2026-12-02-details-fenster', zeit: '2026-12-02T06:30', stand: '136a29e', app: '', titel: 'Details als bewegliches Fenster',
     text: 'Neben der Heftzwecke der Details rechts löst ein Knopf die Details als bewegliches Fenster: frei verschieben, Größe an der Ecke ändern (beides gemerkt), die Mitte bekommt den ganzen Platz. Im Fenster dockt derselbe Knopf sie wieder rechts an. Das eigene Browserfenster (⧉) gibt es weiterhin.' },
   { id: '2026-12-02-alle-klappen', zeit: '2026-12-02T06:00', stand: '123c145', app: 'ava', titel: 'Alles auf- und zuklappen in den Bäumen (⊞/⊟)',
