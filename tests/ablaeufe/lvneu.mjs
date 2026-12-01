@@ -27,6 +27,16 @@ await leiste.getByRole('button', { name: 'Export' }).click(); await a.waitForTim
 pruef(await a.locator('.kontextmenue button', { hasText: 'GAEB X86' }).isDisabled(), 'Export X86 erst nach der Vergabe'); await a.keyboard.press('Escape');
 // vergebenes LV
 await zeilen.filter({ hasText: '034' }).first().click(); await a.waitForTimeout(700);
+// Position eines beauftragten LV rechts: Sperre mit „Freischalten“, Felder nur zum Ansehen (wie in der Tabelle)
+{ const t = zeilen.filter({ hasText: '034' }).first(), pos = a.locator('.lvt-zeilen .lvt-zeile[data-id]:not(.titel)', { hasText: 'Wände streichen' });
+  if (!(await pos.count())) { await t.locator('.klappe').click(); await a.waitForTimeout(400); }
+  await pos.last().locator('.lvt-zelle').nth(2).click(); await a.waitForTimeout(400);
+  const r = a.locator('.platz-rechts'), kt = r.locator('.feld', { hasText: 'Kurztext' }).locator('input');
+  pruef(/Positionen gesperrt/.test(await r.locator('.lv-sperre').textContent()) && !(await kt.isEditable()), 'beauftragt: Sperre rechts, Kurztext nicht änderbar');
+  await r.locator('.lv-sperre').getByRole('button', { name: 'Freischalten' }).click(); await a.waitForTimeout(200);
+  pruef(await kt.isEditable() && /freigeschaltet/.test(await r.locator('.lv-sperre').textContent()), 'Freischalten: Kurztext änderbar');
+  await r.locator('.lv-sperre').getByRole('button', { name: 'Wieder sperren' }).click(); await a.waitForTimeout(200);
+  await t.locator('.lvt-zelle').first().click(); await a.waitForTimeout(400); }
 // Ausdrucke auf dem Server (wie fürs Ablegen): Preisspiegel mit Firmennamen, Massenermittlung, Nachtragsempfehlung
 const S = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte;
 const lv034 = S.lv.find((x) => !x.geloescht && x.werte.nummer === '034'), nt = S.nachtrag.find((x) => !x.geloescht);

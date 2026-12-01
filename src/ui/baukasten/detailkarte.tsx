@@ -83,11 +83,12 @@ export function Detailkarte(p: {
   ohneKi?: boolean;                        // ohne „KI-Vorschlag“ an langen Texten (z. B. im Fenster „Eigenschaften“ einer Position, kommt später)
   nurFelder?: string[];                    // nur diese Felder, soweit sie gelten (Druckvorschau: der angeklickte Wert; LV rechts: die Felder wie bisher) – oben, zusatz und eigene reiter bleiben
   kopfTitel?: (z: Zeile) => string;
-  angabenTitel?: string;                   // Name des ersten Reiters, wenn es weitere gibt (Vorgabe: der Name des Objekts; im LV wie bisher „Details“)        // Titel im Kopf statt des Namens (z. B. „01.0020 Decken streichen“ wie bisher in den Details des LV)
+  angabenTitel?: string;
+  gesperrt?: boolean;                      // nur ansehen, auch wer schreiben darf (z. B. Positionen eines beauftragten LV, bis „Freischalten“)                   // Name des ersten Reiters, wenn es weitere gibt (Vorgabe: der Name des Objekts; im LV wie bisher „Details“)        // Titel im Kopf statt des Namens (z. B. „01.0020 Decken streichen“ wie bisher in den Details des LV)
   abschnitte?: { schluessel: string; oben?: { titel: string; felder: string[]; kurz?: (z: Zeile) => string } };
   bestaetigen?: boolean;                   // statt × unten Abbrechen (nimmt mit Rückfrage alles seit dem Öffnen zurück) und OK – beides ruft onZu
 }) {
-  const schreiben = () => darf(p.modell.name, 'schreiben');
+  const schreiben = () => darf(p.modell.name, 'schreiben') && !p.gesperrt;
   // OK/Abbrechen: Schritte seit dem Öffnen dieses Eintrags (ein anderer Eintrag zählt neu)
   const start = createMemo(() => { void p.zeile.id; return untrack(() => verlauf().zurueck); });
   const schritte = () => Math.max(0, verlauf().zurueck - start());
@@ -129,7 +130,7 @@ export function Detailkarte(p: {
         <tbody><For each={tb().zeilen.filter((x) => geltende().has(x.feld))}>{(x) => <tr><td>{x.text}</td><td>{feldZeile(geltende().get(x.feld)!, true)}</td></tr>}</For></tbody></table></div>}</Show>
       <For each={t.felder.filter((n) => geltende().has(n))}>{(n) => feldZeile(geltende().get(n)!)}</For>
       {t.dazu?.(p.zeile)}</fieldset>
-    <Show when={!schreiben()}><p class="still-text klein-text">Du kannst diese Angaben ansehen, aber nicht ändern.</p></Show>
+    <Show when={!darf(p.modell.name, 'schreiben')}><p class="still-text klein-text">Du kannst diese Angaben ansehen, aber nicht ändern.</p></Show>
   </>;
   const alleReiter = () => { if (p.nurFelder) { const r = p.reiter?.(p.zeile) ?? []; return r.length ? [{ titel: p.angabenTitel ?? p.modell.titel, inhalt: nurDiese }, ...r] : undefined; }
     const t = tabs(); return t && t.length === 1 && !reiterListe().length ? undefined : t ? [...t.map((x) => ({ titel: x.titel, inhalt: tabInhalt(x) })), ...reiterListe()] : reiterListe().length ? [{ titel: p.angabenTitel ?? p.modell.titel, inhalt: angaben }, ...reiterListe()] : undefined; };
@@ -139,7 +140,7 @@ export function Detailkarte(p: {
     {p.oben?.(p.zeile)}
     <Show when={nurListe().length}><fieldset data-gruppe=""><For each={nurListe()}>{(f) => feldZeile(f)}</For></fieldset></Show>
     {p.zusatz?.(p.zeile)}
-    <Show when={!schreiben()}><p class="still-text klein-text">Du kannst diese Angaben ansehen, aber nicht ändern.</p></Show>
+    <Show when={!darf(p.modell.name, 'schreiben')}><p class="still-text klein-text">Du kannst diese Angaben ansehen, aber nicht ändern.</p></Show>
   </>;
   // ---- Abschnitte (Stellschraube abschnitte) ----
   const abschnittListe = createMemo(() => {
@@ -182,7 +183,7 @@ export function Detailkarte(p: {
     }}</For></Show>
     <Show when={p.abschnitte}>{abschnitte()}</Show>
     {p.zusatz?.(p.zeile)}
-    <Show when={!schreiben()}><p class="still-text klein-text">Du kannst diese Angaben ansehen, aber nicht ändern.</p></Show>
+    <Show when={!darf(p.modell.name, 'schreiben')}><p class="still-text klein-text">Du kannst diese Angaben ansehen, aber nicht ändern.</p></Show>
     <Show when={schreiben() && fest(p.modell.name, p.zeile.werte)}><p class="still-text klein-text">Unterschrieben und gesperrt – Ergänzungen bitte als Nachtrag.</p></Show>
     <Show when={p.onZu && !p.modell.einzeln && darf(p.modell.name, 'loeschen') && !fest(p.modell.name, p.zeile.werte)}>
       <div class="karte-fuss"><button class="knopf gefahr" onClick={() => loesche(p.modell, p.zeile)}>{artTitelVon(p.modell, p.zeile.werte)} löschen</button></div>

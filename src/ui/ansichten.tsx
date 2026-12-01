@@ -40,7 +40,7 @@ import { Dialog } from './baukasten/dialog';
 import { Formular } from './baukasten/formular';
 import { hinweis } from './unterbau/meldungen';
 import type { Anpassung } from './baukasten/anpassung';
-import { AVA_OBEN, AvaProjektKopf, ausschreibungsdatenOeffnen, lvReiter, lvVon, setLvReiter } from './avakopf';
+import { AVA_OBEN, AvaProjektKopf, ausschreibungsdatenOeffnen, lvBefehle, lvReiter, lvVon, setLvReiter } from './avakopf';
 import { KatasterHolen } from './kataster';
 import { TUER_SAETZE, TuerlisteOben, gewaehlteListe, neueZeileVorgabe, tuerKnoepfe } from './tuerliste';
 import { AUSSTATTUNG } from '../module/ava/tueren';
@@ -732,7 +732,7 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
       // eine Position wie bisher: Kopf „OZ Kurztext“, nur Kurztext, Menge, Einheit, EP, Art, Kostengruppe, Langtext – alles Weitere unter „Details bearbeiten …“;
       // ein Gliederungspunkt zeigt nur seinen Überblick
       if (z && !z.geloescht) return <Detailkarte modell={modell('lv_position')} {...karteVon('lv_position')} zeile={z} blaettern={lvBlaettern()} {...rechts} onZu={() => setLvZeiger(null)} verborgen={['projekt', 'lv', 'reihe']}
-        kopfTitel={(x) => [x.werte.oz, x.werte.kurztext].filter(Boolean).join(' ')} nurFelder={z.werte.art === 'titel' ? [] : LV_DETAILS_FELDER}
+        kopfTitel={(x) => [x.werte.oz, x.werte.kurztext].filter(Boolean).join(' ')} nurFelder={z.werte.art === 'titel' ? [] : LV_DETAILS_FELDER} gesperrt={lvBefehle()?.sperre() === 'gesperrt'}
         oben={(x) => <LvDetailsOben zeile={x} />} zusatz={(x) => <LvDetailsUnten zeile={x} />} einschub={{ ep: (x) => <ZuschlagAuf pos={x} /> }} />;
       // das LV selbst wie bisher: nur sein Überblick, „Eigenschaften …“ öffnet die Ausschreibungsdaten
       return z ? standard() : <Detailkarte modell={modell('lv')} {...karteVon('lv')} zeile={lv} {...rechts} nurFelder={[]}
