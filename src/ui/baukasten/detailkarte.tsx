@@ -61,7 +61,8 @@ export function Detailkarte(p: {
   symbole?: Partial<Record<'schliessen' | 'zuklappen' | 'fenster', string>>;
   verborgen?: string[];                    // Felder, die der Zusammenhang schon festlegt (Projekt, Version)
   oben?: (z: Zeile) => JSX.Element;        // über den Angaben (z. B. Anrufen, E-Mail, Route beim Kontakt)
-  einschub?: Record<string, (z: Zeile) => JSX.Element>;   // nach dieser Gruppe (Titel) oder diesem Feld (Name), über die ganze Breite (z. B. weitere Nummern unter Telefon/Mobil)
+  einschub?: Record<string, (z: Zeile) => JSX.Element>;
+  feldKontext?: Record<string, (z: Zeile, e: MouseEvent, el: HTMLTextAreaElement) => void>;   // eigenes Kontextmenü an einem langen Text (Feldname)   // nach dieser Gruppe (Titel) oder diesem Feld (Name), über die ganze Breite (z. B. weitere Nummern unter Telefon/Mobil)
   blaettern?: { nr: number; anzahl: number; onSchritt: (schritt: -1 | 1) => void };   // „3 von 42“ mit ‹ › durch die gezeigten Einträge
   ohneKopf?: boolean;                      // ohne Kopfzeile – das Fenster drumherum trägt den Titel (Karte im Fenster, schwebende Karte)
   ohneRahmen?: boolean;                    // ohne eigenen Rahmen – sie steht schon in einer Fläche (Fenster, Bautagebuch rechts)
@@ -104,7 +105,7 @@ export function Detailkarte(p: {
     {p.oben?.(p.zeile)}
     <For each={gruppenTitel()}>{(titel) => {
       const g = { titel, get felder() { return gruppenListe().find((x) => x.titel === titel)?.felder ?? []; } };
-      const felder = () => <For each={g.felder}>{(f) => <><FeldEingabe feld={f} breit={f.name === p.modell.anzeigeFeld} wert={p.zeile.werte[f.name] ?? null} erbe={erbe(f)} fehler={fehler[f.name]} gesperrt={!schreiben() || fest(p.modell.name, p.zeile.werte, f.name)} herkunft={p.zeile.herkunft?.[f.name]} objekt={p.modell.name} zusammenhang={p.zeile.werte} onWert={(w, herkunft) => aendern(f, w, herkunft)} />{p.einschub?.[f.name]?.(p.zeile)}</>}</For>;
+      const felder = () => <For each={g.felder}>{(f) => <><FeldEingabe feld={f} breit={f.name === p.modell.anzeigeFeld} wert={p.zeile.werte[f.name] ?? null} erbe={erbe(f)} fehler={fehler[f.name]} gesperrt={!schreiben() || fest(p.modell.name, p.zeile.werte, f.name)} herkunft={p.zeile.herkunft?.[f.name]} objekt={p.modell.name} zusammenhang={p.zeile.werte} onWert={(w, herkunft) => aendern(f, w, herkunft)}  kontext={p.feldKontext?.[f.name] ? (e, el) => p.feldKontext![f.name]!(p.zeile, e, el) : undefined} />{p.einschub?.[f.name]?.(p.zeile)}</>}</For>;
       return <>{p.modell.eingeklappt?.includes(g.titel)
         ? <details class="feldgruppe" data-gruppe={g.titel} open={p.gruppe === g.titel || undefined}><summary>{g.titel}</summary><div class="feldgruppe-inhalt">{felder()}</div></details>
         : <fieldset data-gruppe={g.titel}><Show when={g.titel}><legend>{g.titel === p.modell.titel ? artTitelVon(p.modell, p.zeile.werte) : g.titel}</legend></Show>{felder()}</fieldset>}{p.einschub?.[g.titel]?.(p.zeile)}</>;

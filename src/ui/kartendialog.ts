@@ -2,7 +2,15 @@
 // Hier nur der Auftrag; gezeigt wird das Fenster in ansichten.tsx (dort sitzen die Stellschrauben der Karten).
 import { createSignal } from 'solid-js';
 
-export interface KartenAuftrag { objekt: string; id: string; titel: string; ohneOben?: boolean; nurGruppen?: string[] /* nur diese Abschnitte der Karte (z. B. die Ausschreibungsdaten des Projekts) */ }
+export interface KartenAuftrag { objekt: string; id: string; titel: string; ohneOben?: boolean; nurGruppen?: string[] /* nur diese Abschnitte der Karte (z. B. die Ausschreibungsdaten des Projekts) */
+  /** Stellschraube: ‹ › blättert durch diese Einträge (z. B. die Positionen eines LV, wie bisher „Eigenschaften“ ↑ ↓); titelVon: Titel je Eintrag */
+  reihe?: () => string[]; titelVon?: (id: string) => string;
+  /** Stellschraube: „Neu“ unten im Fenster legt darunter einen neuen Eintrag an (Kennung zurück) – das Fenster zeigt ihn dann */
+  neu?: (nach: string) => string | undefined;
+  /** beim Blättern mitteilen, welcher Eintrag gerade im Fenster steht (z. B. die Zeile im LV markieren) */
+  onEintrag?: (id: string) => void;
+  /** Felder, die der Zusammenhang schon festlegt (z. B. Projekt und LV einer Position) */
+  verborgen?: string[] }
 const [karteImFenster, setKarteImFenster] = createSignal<KartenAuftrag | null>(null);
 export { karteImFenster, setKarteImFenster };
 /** Karte eines Eintrags im Fenster öffnen (ohneOben: ohne den Überblick über den Feldern, nur die Angaben). */

@@ -46,6 +46,7 @@ import { hinweis } from './unterbau/meldungen';
 import { istHinweis } from '../kern/lvarten';
 import { geld } from '../kern/werttext';
 import { merken, holen } from './unterbau/speicher';
+import { karteOeffnen } from './kartendialog';
 
 /** Eine Spalte des LV-Baums (die erste, „Bezeichnung“, bringt der Baustein selbst mit). */
 export interface BaumSpalte {
@@ -279,7 +280,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   createEffect(() => { const a = lvAblage(); if (!a || !p.struktur) return; untrack(() => { setLvAblage(null); einfuegenAblage(a, wahl.markiert() ?? endeDerEbene()); }); });
   /** Neue Zeile (wie bisher) direkt unter der markierten; ohne Markierung am Ende der Gliederungsebene, in der zuletzt gearbeitet wurde
    *  (sonst am Ende des LV). Ist zwischen den Nachbarn keine OZ frei, rücken die Positionen danach auf – ein Schritt zum Rückgängigmachen. */
-  const neu = (titel: boolean, art = 'normal') => {
+  const neu = (titel: boolean, art = 'normal', inZeile = true) => {   // inZeile: gleich in der Zeile den Kurztext tippen (nicht aus dem Eigenschaften-Fenster)
     if (!schreiben() || !lv()) return;
     const Z = zeilen(), id = neueKennung(), markiert = wahl.markiert();
     const ebene = letzteEbene() && Z.some((z) => z.id === letzteEbene()) ? letzteEbene() : [...Z].reverse().find((z) => z.titel)?.id ?? null;
@@ -288,7 +289,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     ausfuehrenMehrere([
       { objekt: 'lv_position', art: 'anlegen', objektId: id, werte: { projekt: lv()!.werte.projekt ?? null, lv: lv()!.id, oz: oz.get(id)!, art: titel ? 'titel' : art, kurztext: titel ? 'Neuer Gliederungspunkt' : istHinweis(art) ? 'Neuer Hinweistext' : 'Neue Position', menge: null, einheit: titel || istHinweis(art) ? '' : 'Stk', ep: null } },
       ...[...oz].filter(([k]) => k !== id).map(([k, v]) => ({ objekt: 'lv_position', art: 'aendern' as const, objektId: k, werte: { oz: v } }))], titel ? 'Gliederungspunkt einfügen' : istHinweis(art) ? 'Hinweistext einfügen' : 'Position einfügen');
-    setLvZu(false); wahl.setMarkiert(id); queueMicrotask(() => bearbeiten(id, 'kurztext', undefined, true));
+    setLvZu(false); wahl.setMarkiert(id); if (inZeile) queueMicrotask(() => bearbeiten(id, 'kurztext', undefined, true));
   };
   /** Neuer Gliederungspunkt eine Ebene unter der markierten Zeile – gewählte Positionen kommen hinein (wie bisher). */
   const gliederung = () => {
@@ -443,13 +444,20 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     ausfuehrenMehrere(Z.map((q) => ({ objekt: 'lv_position', art: 'aendern' as const, objektId: q.id, werte: { art } })), `${Z.length === 1 ? 'Position' : `${Z.length} Positionen`} als ${titel}`);
   };
   // Kontextmenü wie bisher (ava-kontext.js) – je Menü höchstens 9 Punkte, Neu und Art als Untermenü (▸)
-  const eigenschaften = (id: string) => { wahl.setMarkiert(id); setLvZeiger(id); p.m.onOeffnen(); };
+  // Eigenschaften (wie bisher): eigenes Fenster über dem LV – ‹ › blättert durch die Positionen, „Neu“ legt darunter eine an; rechts steht dieselbe Karte
+  const zeigen = (id: string) => { wahl.setMarkiert(id); setLvZeiger(id); };
+  const posTitel = (id: string) => { const w = sicht.lv_position?.[id]?.werte; return `Eigenschaften · ${w?.art === 'titel' ? 'Gliederungspunkt' : 'Position'} ${String(w?.oz ?? '')} ${String(w?.kurztext ?? '').slice(0, 50)}`.trim(); };
+  const eigenschaften = (id: string) => {
+    zeigen(id);
+    karteOeffnen({ objekt: 'lv_position', id, titel: posTitel(id), titelVon: posTitel, reihe: lvReihe, onEintrag: zeigen, verborgen: ['projekt', 'lv', 'reihe'],
+      neu: schreiben() && p.struktur ? (nach) => { wahl.setMarkiert(nach); neu(false, 'normal', false); return wahl.markiert() ?? undefined; } : undefined });
+  };
   const langtexteDarin = (id: string, auf: boolean) => { const ids = mitUnterzeilen(zeilen(), id).filter((x) => !x.titel).map((x) => x.id); const n = new Set(lang()); for (const x of ids) if (auf) n.add(x); else n.delete(x); setLang(n); };
   const nachtragAus = (q: Zeile) => {
     const ep = epVon(lv()!.id)(q), oz = String(q.werte.oz ?? ''), k = String(q.werte.kurztext ?? '');
     const n = nachtragAnlegen(lv()!, `Nachtrag zu ${oz} ${k}`.trim(), [{ kurztext: `wie Pos. ${oz}, jedoch …`, langtext: q.werte.langtext ?? '', einheit: q.werte.einheit ?? '', menge: null, ep, bezug: q.id }]);
     hinweis(`Nachtrag ${n.nr} aus Position ${oz} angelegt (EP des Auftrags übernommen) – Bezeichnung und Menge in der Zeile eintragen, Stand in der Karte.`);
-    if (n.position) eigenschaften(n.position);
+    if (n.position) { zeigen(n.position); p.m.onOeffnen(); }   // rechts in der Karte, ohne Fenster: man tippt gleich in der Zeile weiter
   };
   const menue = (e: MouseEvent, z: LvZeile) => {
     e.preventDefault(); if (!wahl.istGewaehlt(z.id)) wahl.setMarkiert(z.id);
@@ -548,7 +556,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
         <button type="button" class="lvt-akt" title="zum Untertitel machen – eine Ebene tiefer (GAEB: höchstens 4 Ebenen)" disabled={!ebeneAendern(zeilen(), z.id, 1)} onClick={() => ebene(z.id, 1)}>⇥</button></Show>
       <Show when={darfL()}><button type="button" class="lvt-akt" title="Gliederungspunkt mit Inhalt löschen" aria-label="Gliederungspunkt löschen" onClick={weg}><Zeichen name="loeschen" groesse={13} /></button></Show>
     </> : <>
-      <button type="button" class="lvt-akt" title="Eigenschaften der Position (auch Doppelklick auf die OZ)" aria-label="Eigenschaften" onClick={() => { wahl.setMarkiert(z.id); setLvZeiger(z.id); p.m.onOeffnen(); }}><Zeichen name="bearbeiten" groesse={13} /></button>
+      <button type="button" class="lvt-akt" title="Eigenschaften … (Fenster mit allen Angaben, ‹ › blättert)" aria-label="Eigenschaften" onClick={() => eigenschaften(z.id)}><Zeichen name="bearbeiten" groesse={13} /></button>
       <button type="button" class="lvt-akt" classList={{ an: lang().has(z.id) || !!q()?.werte.langtext }} title="Langtext" onClick={() => umschaltenLang(z.id)}>¶</button>
       <Show when={darfL()}><button type="button" class="lvt-akt" title="Position löschen" aria-label="Position löschen" onClick={weg}><Zeichen name="loeschen" groesse={13} /></button></Show>
     </>;

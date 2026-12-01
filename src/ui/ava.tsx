@@ -208,13 +208,15 @@ export function PositionBilder(p: { pos: Zeile }): JSX.Element {
   const bilder = () => lebende('dokument').filter((d) => d.werte.bezug === p.pos.id);
   let wahl!: HTMLInputElement;
   const titel = () => `Position ${String(p.pos.werte.oz ?? '')} ${String(p.pos.werte.kurztext ?? '')}`.trim();
-  return <Show when={!istText(p.pos.werte.art) || bilder().length}><div class="pos-bilder">
+  // zugeklappt wie die übrigen eingeklappten Abschnitte der Karte (feldgruppe) – ein Aussehen für alle
+  return <Show when={!istText(p.pos.werte.art) || bilder().length}><details class="feldgruppe pos-bilder">
+    <summary>Fotos &amp; Skizzen{bilder().length ? ` · ${bilder().length}` : ''}</summary><div class="feldgruppe-inhalt">
     <Show when={bilder().length}><DokumentListe dokumente={bilder()} /></Show>
     <Show when={darf('dokument', 'schreiben')}>
       <button type="button" class="knopf klein" title="Fotos oder Skizzen zur Position – sie stehen im Ausdruck unter dem Langtext" onClick={() => wahl.click()}><Zeichen name="foto" groesse={16} /> Foto oder Skizze …</button>
       <input ref={wahl} type="file" accept="image/*,.pdf" multiple hidden onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; if (f.length) dokumenteAblegen(f, { zu: { objekt: 'lv_position', id: p.pos.id, titel: titel(), art: 'lvbild' } }); }} />
     </Show>
-  </div></Show>;
+  </div></details></Show>;
 }
 
 /** Unter dem Rechenweg der Menge: was er ergibt – „= übernehmen“ setzt die Menge (wie bisher). */

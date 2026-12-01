@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-01-pos-eigenschaften', zeit: '2026-12-01T18:00', stand: 'NEU', app: 'ava', ansicht: 'lv', titel: 'Eigenschaften einer Position als Fenster (wie bisher)',
+    text: '✎ an einer Position (oder „Eigenschaften …“ im Kontextmenü) öffnet wieder ein Fenster mit allen Angaben – dieselbe Karte wie rechts: ‹ › blättert durch die Positionen, „Neu“ legt darunter eine an, OK übernimmt, Abbrechen nimmt alles im Fenster zurück. Fotos und Skizzen stehen dort und rechts als kleines zugeklapptes Feld „Fotos & Skizzen · Anzahl“ unter dem Langtext. Rechtsklick in den Langtext bietet auch im Fenster und rechts die Bietertextergänzung. Esc in einer offenen Auswahl schließt jetzt nur die Auswahl, nicht das Fenster.' },
   { id: '2026-12-01-umkreis', zeit: '2026-12-01T17:00', stand: '9667550', app: 'adressen', titel: 'Adressen im Umkreis der Baustelle',
     text: 'In der Spalte Ort „20 km“ tippen (oder im Suchfeld oben, dann den Vorschlag „im Umkreis von 20 km um die Baustelle“ wählen): Es bleiben die Adressen, deren Ort höchstens so weit von der Baustelle des oben gewählten Projekts entfernt liegt (Luftlinie). Gilt überall, wo Adressen gefiltert werden, z. B. bei der Wahl der Bieter:innen. Verortet wird nach PLZ und Ort – zum Kartendienst geht nur das, kein Name und keine Straße; beim ersten Mal dauert es einen Moment (etwa ein Ort je Sekunde), danach ist es gemerkt.' },
   { id: '2026-12-01-gruppen-farbig', zeit: '2026-12-01T16:00', stand: 'f4bd1a1', app: 'bauzeitenplan', ansicht: 'plan', titel: 'Grob und Mittel: Gruppenbalken in der Farbe der Gewerke (wie bisher)',

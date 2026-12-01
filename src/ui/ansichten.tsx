@@ -101,6 +101,7 @@ import { Rechte } from './rechte';
 import { karteImFenster, setKarteImFenster } from './kartendialog';
 import { heuteIso } from '../kern/datum';
 import { holenText, merkenText } from './unterbau/speicher';
+import { langtextMenue } from './textergaenzung';
 
 const rolle = (id: unknown) => sicht.rolle?.[String(id ?? '')]?.werte;
 
@@ -572,7 +573,8 @@ const ANPASSUNG: Record<string, Anpassung> = {
   lv: { kartenOben: (z) => <><WikiHinweis worte={() => [z.werte.name, verweisname('gewerk', String(z.werte.gewerk ?? '')),
     ...lebende('lv_position').filter((q) => q.werte.lv === z.id && q.werte.art === 'titel').map((q) => q.werte.kurztext)]} /><LvUeberblick lv={z} /></>, kartenEinschub: { vergabenummer: (z) => <VergabenummerVorschlag lv={z} /> } },
   nachtrag: { kartenOben: (z) => <NachtragOben nachtrag={z} /> },
-  lv_position: { kartenOben: (z) => <GliederungUeberblick titel={z} />, kartenZusatz: (z) => PositionSumme({ pos: z }), kartenEinschub: { ep: (z) => <ZuschlagAuf pos={z} />, mengen_rechenweg: (z) => <MengeAusRechenweg pos={z} />, langtext: (z) => <PositionBilder pos={z} /> }, neuVorgabe: (vorh, schon) => {
+  lv_position: { kartenFeldKontext: { langtext: (z, e, el) => langtextMenue(e, el, (t) => ausfuehren({ objekt: 'lv_position', art: 'aendern', objektId: z.id, werte: { langtext: t } }, 'Bietertextergänzung')) },
+    kartenOben: (z) => <GliederungUeberblick titel={z} />, kartenZusatz: (z) => PositionSumme({ pos: z }), kartenEinschub: { ep: (z) => <ZuschlagAuf pos={z} />, mengen_rechenweg: (z) => <MengeAusRechenweg pos={z} />, langtext: (z) => <PositionBilder pos={z} /> }, neuVorgabe: (vorh, schon) => {
     // im Nachtrag: dessen Nummer vorne (N1.0010, N1.0020 …), sonst hinter der letzten Position der Ausschreibung
     const nt = schon.nachtrag ? sicht.nachtrag?.[String(schon.nachtrag)] : undefined;
     if (nt) { const eigene = vorh.filter((x) => x.werte.nachtrag === nt.id); return { art: 'normal', oz: eigene.length ? naechsteOz(eigene) : `${String(nt.werte.nummer || 'N')}.0010` }; }
@@ -629,14 +631,18 @@ const MODUL_ANPASSUNG: Record<string, Anpassung> = { ava: AVA_OBEN, bauantrag: B
 export function KarteImFensterZeigen() {
   return <Show when={karteImFenster()} keyed>{(k) => {
     const m = modell(k.objekt), a = anpassung(k.objekt), start = verlauf().zurueck;
-    const zeile = () => sicht[k.objekt]?.[k.id];
+    const [id, setId] = createSignal(k.id);
+    const zeile = () => sicht[k.objekt]?.[id()];
+    const gehe = (n: string | undefined) => { if (n) { setId(n); k.onEintrag?.(n); } };
+    const blaettern = () => { const ids = k.reihe?.() ?? [], i = ids.indexOf(id()); return i < 0 ? undefined : { nr: i + 1, anzahl: ids.length, onSchritt: (s: -1 | 1) => gehe(ids[i + s]) }; };
     const schritte = () => Math.max(0, verlauf().zurueck - start);
     const zu = () => setKarteImFenster(null);
     const verwerfen = () => { for (let i = schritte(); i > 0; i--) rueckgaengig(); zu(); };
-    return <Dialog titel={k.titel} breit onAbbrechen={verwerfen} geaendert={() => schritte() > 0}
-      knoepfe={<><button type="button" class="knopf" data-abbrechen onClick={verwerfen}>Abbrechen</button><button type="button" class="knopf haupt" onClick={zu}>OK</button></>}>
+    return <Dialog titel={k.titelVon?.(id()) ?? k.titel} breit onAbbrechen={verwerfen} geaendert={() => schritte() > 0}
+      knoepfe={<><Show when={k.neu && darf(k.objekt, 'schreiben')}><button type="button" class="knopf" title="neuer Eintrag darunter" onClick={() => gehe(k.neu!(id()))}>Neu</button></Show>
+        <button type="button" class="knopf" data-abbrechen onClick={verwerfen}>Abbrechen</button><button type="button" class="knopf haupt" onClick={zu}>OK</button></>}>
       <Show when={zeile()} fallback={<p class="still-text">Nicht (mehr) vorhanden.</p>}>{(z) =>
-        <Detailkarte modell={m} zeile={z()} ohneKopf ohneRahmen zusatz={k.nurGruppen ? undefined : a.kartenZusatz} oben={k.ohneOben || k.nurGruppen ? undefined : a.kartenOben} einschub={a.kartenEinschub} reiter={k.nurGruppen ? undefined : a.kartenReiter} nurGruppen={k.nurGruppen} />}</Show>
+        <Detailkarte modell={m} zeile={z()} ohneKopf ohneRahmen zusatz={k.nurGruppen ? undefined : a.kartenZusatz} oben={k.ohneOben || k.nurGruppen ? undefined : a.kartenOben} einschub={a.kartenEinschub} feldKontext={a.kartenFeldKontext} reiter={k.nurGruppen ? undefined : a.kartenReiter} nurGruppen={k.nurGruppen} blaettern={blaettern()} verborgen={k.verborgen} />}</Show>
     </Dialog>;
   }}</Show>;
 }
@@ -704,7 +710,7 @@ export const kartenZusatz = (objekt: string) => (z: Zeile): JSX.Element => <>
 </>;
 
 /** Alles, was ein Modul der Karte eines Objekts mitgibt – auch für die Karte im eigenen Fenster. */
-export const karteVon = (objekt: string) => ({ zusatz: kartenZusatz(objekt), oben: ANPASSUNG[objekt]?.kartenOben, einschub: ANPASSUNG[objekt]?.kartenEinschub, reiter: ANPASSUNG[objekt]?.kartenReiter });
+export const karteVon = (objekt: string) => ({ zusatz: kartenZusatz(objekt), oben: ANPASSUNG[objekt]?.kartenOben, einschub: ANPASSUNG[objekt]?.kartenEinschub, reiter: ANPASSUNG[objekt]?.kartenReiter, feldKontext: ANPASSUNG[objekt]?.kartenFeldKontext });
 
 export function sichtbar(a: Ansicht): boolean {
   if (a.bereich && !darfBereich(a.bereich)) return false;

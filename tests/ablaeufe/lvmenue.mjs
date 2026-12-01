@@ -45,7 +45,9 @@ await a.keyboard.type('Putzarbeiten'); await a.keyboard.press('Enter'); await a.
 S = await snap(); ok(p('Putzarbeiten').length === 1, 'Umbenennen');
 // Eigenschaften
 await zeile('Innenputz').click({ button: 'right' }); await menu.getByRole('menuitem', { name: 'Eigenschaften …' }).click(); await a.waitForTimeout(300);
-ok(/Innenputz/.test(await a.locator('.karte').first().innerText()), 'Eigenschaften: Karte der Position');
+{ const f = a.getByRole('dialog').filter({ hasText: 'Eigenschaften' }); await f.waitFor();
+  ok(/Innenputz/.test(await f.locator('.fenster-titel').innerText()), 'Eigenschaften: Fenster mit der Karte der Position (wie bisher)');
+  await f.getByRole('button', { name: 'OK', exact: true }).click(); await a.waitForTimeout(300); }
 // vergebenes LV: Auftrag ▸
 await a.locator('.lvt-lv', { hasText: lv.werte.name }).first().click(); await a.waitForTimeout(600);
 const erste = a.locator('.lvt-zeilen .lvt-zeile[data-id]:not(.titel)').first(); const k = (await erste.locator('.lvt-text').innerText()).trim();

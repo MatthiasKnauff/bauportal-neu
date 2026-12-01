@@ -36,6 +36,8 @@ export function Dialog(p: { titel: string; children: JSX.Element; knoepfe: JSX.E
     if (e.key !== 'Escape' || !p.onAbbrechen) return;
     // Wird gerade direkt im Inhalt geschrieben (z. B. ein Wert im Ausdruck), verwirft Esc dort – nicht das ganze Fenster
     if ((e.composedPath()[0] as HTMLElement | undefined)?.isContentEditable) return;
+    // eine offene Auswahl (Liste, Menü) im Fenster schließt Esc selbst – erst das nächste Esc gilt dem Fenster
+    if ((e.composedPath()[0] as HTMLElement | undefined)?.closest?.('.schwebt, [role=listbox], [role=menu]')) return;
     e.stopPropagation();
     if (frage()) setFrage(null); else abbrechen(p.onAbbrechen);
   };

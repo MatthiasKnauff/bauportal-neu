@@ -18,11 +18,15 @@ await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Aussch
 await a.locator('.lvt-lv', { hasText: 'Prüf-LV Eigenschaften' }).first().click(); await a.waitForTimeout(600);
 const zeile = (t) => a.locator('.lvt-zeilen .lvt-zeile[data-id]', { hasText: t }).first();
 const p = (k) => S.lv_position.find((x) => x.werte.lv === lv2 && x.werte.kurztext === k && !x.geloescht);
-const karte = a.locator('.karte').first();
+const fenster = a.getByRole('dialog').filter({ hasText: 'Eigenschaften' });
+const karte = fenster.locator('.karte').first();
+// wie bisher: „Eigenschaften“ öffnet ein Fenster mit allen Angaben (Wunsch 01.12.2026) – OK übernimmt
+const eig = async (t) => { await zeile(t).hover(); await zeile(t).getByRole('button', { name: 'Eigenschaften' }).click(); await fenster.waitFor(); await a.waitForTimeout(300); };
+const okKlick = async () => { await fenster.getByRole('button', { name: 'OK', exact: true }).click(); await a.waitForTimeout(400); };
 const feld = (t) => karte.locator('.feld', { has: a.locator('label', { hasText: t }) }).first();
 
 // Rechenweg → = übernehmen
-await zeile('Wand 24').hover(); await zeile('Wand 24').getByRole('button', { name: 'Eigenschaften' }).click(); await a.waitForTimeout(400);
+await eig('Wand 24');
 await feld('Rechenweg der Menge').locator('input').fill('2 × 12,40 × 2,75 – 3 × 1,01 × 2,13'); await feld('Rechenweg der Menge').locator('input').press('Enter'); await a.waitForTimeout(400);
 ok(/= 61,746 m2/.test(await karte.innerText()), 'Rechenweg: Ergebnis unter dem Feld');
 await karte.getByRole('button', { name: '= übernehmen' }).click(); await a.waitForTimeout(400);
@@ -31,15 +35,21 @@ ok(p('Wand 24').werte.menge === 61.746, `= übernehmen: Menge ${p('Wand 24').wer
 ok(!(await karte.getByRole('button', { name: '= übernehmen' }).count()), 'danach kein Knopf mehr (Menge stimmt)');
 // Schwerpunkt, entfällt
 await feld('Schwerpunktposition').getByRole('switch').click(); await a.waitForTimeout(300);
+// ‹ › blättert im Fenster zur nächsten Position (wie bisher ↑ ↓)
+const t1 = await fenster.locator('.fenster-titel').first().innerText();
+await fenster.getByRole('button', { name: 'Nächster Eintrag' }).click(); await a.waitForTimeout(300);
+ok(/Sturz/.test(await fenster.locator('.fenster-titel').first().innerText()) && t1 !== await fenster.locator('.fenster-titel').first().innerText(), 'Fenster: › blättert zur nächsten Position');
+await okKlick();
 ok(await zeile('Wand 24').locator('.lvt-marke').count() === 1, 'Schwerpunkt: „S“ in der Zeile');
-await zeile('Wand 11,5').hover(); await zeile('Wand 11,5').getByRole('button', { name: 'Eigenschaften' }).click(); await a.waitForTimeout(400);
+await eig('Wand 11,5');
 await feld('Position entfällt').getByRole('switch').click(); await a.waitForTimeout(300);
+await okKlick();
 ok(await zeile('Wand 11,5').evaluate((e) => e.classList.contains('lvt-entfaellt')), 'entfällt: Zeile durchgestrichen');
 ok(/entfällt/.test(await zeile('Wand 11,5').locator('[data-spalte="gp"]').innerText()), 'entfällt: GP „entfällt“');
 // Bedarf mit GP: zählt dann in die Summe
 const summe = async () => (await a.locator('.lvt-fuss [data-spalte="gp"], .lvt-summe [data-spalte="gp"]').first().innerText().catch(() => ''));
 const vorher = await summe();
-await zeile('Sturz').hover(); await zeile('Sturz').getByRole('button', { name: 'Eigenschaften' }).click(); await a.waitForTimeout(400);
+await eig('Sturz');
 await feld('Mit Gesamtpreis').getByRole('switch').click(); await a.waitForTimeout(400);
 S = await snap();
 ok(p('Sturz').werte.mit_gp === true, 'Bedarf: „Mit Gesamtpreis“ gesetzt');
@@ -48,10 +58,20 @@ console.log('Summe', vorher, '→', await summe());
 await feld('Bezug auf Position').locator('button, input').first().click(); await a.waitForTimeout(300);
 const opts = await a.locator('[role="option"]').allInnerTexts();
 ok(opts.some((t) => /Wand 24/.test(t)) && !opts.some((t) => /Malerarbeiten|Anstrich|Spachtel/i.test(t)), `Bezug: nur dieses LV (${opts.length} zur Wahl)`);
-await a.keyboard.press('Escape');
+await a.keyboard.press('Escape'); await a.waitForTimeout(200);
+ok(!(await fenster.getByText('Änderungen verwerfen?').count()) && await fenster.isVisible(), 'Esc schließt nur die offene Auswahl, nicht das Fenster');
+await karte.locator('textarea').first().click({ button: 'right' }); await a.waitForTimeout(200);
+ok(await a.getByRole('menuitem', { name: 'Bietertextergänzung einfügen …' }).count() === 1, 'Fenster: Kontextmenü am Langtext bietet die Bietertextergänzung (wie in der Zeile)');
+await a.keyboard.press('Escape'); await a.waitForTimeout(200);
+// „Neu“ im Fenster: neue Position darunter, das Fenster zeigt sie
+const vorNeu = (await snap()).lv_position.filter((x) => x.werte.lv === lv2 && !x.geloescht).length;
+await fenster.getByRole('button', { name: 'Neu', exact: true }).click(); await a.waitForTimeout(500);
+ok((await snap()).lv_position.filter((x) => x.werte.lv === lv2 && !x.geloescht).length === vorNeu + 1 && /Neue Position/.test(await fenster.locator('.fenster-titel').first().innerText()), 'Fenster: „Neu“ legt eine Position darunter an und zeigt sie');
 await a.screenshot({ path: '/tmp/pruef/posweiteres.png' });
+await okKlick();
 // Foto / Skizze zur Position: über die Karte, gehört zur Position, steht im Ausdruck unter dem Langtext
-await zeile('Wand 24').hover(); await zeile('Wand 24').getByRole('button', { name: 'Eigenschaften' }).click(); await a.waitForTimeout(400);
+await eig('Wand 24');
+ok(/Fotos & Skizzen/.test(await karte.locator('.pos-bilder > summary').innerText()) && !(await karte.locator('.pos-bilder').getAttribute('open')), 'Fotos & Skizzen: kleines zugeklapptes Feld');
 await karte.locator('.pos-bilder input[type=file]').setInputFiles('/tmp/pruef/skizze.png');
 const dlg = a.locator('.dialog, [role=dialog]').filter({ hasText: 'Ablegen' }).last();
 await dlg.getByText('gehört zu: Position 01.0010 Wand 24').waitFor({ timeout: 20000 });
@@ -60,7 +80,9 @@ await dlg.getByRole('button', { name: 'Ablegen', exact: true }).click(); await a
 S = await snap();
 const dk = (S.dokument ?? []).find((d) => d.werte.bezug === p('Wand 24').id && !d.geloescht);
 ok(dk && dk.werte.bezug_objekt === 'lv_position', 'Dokument gehört zur Position');
-ok(await karte.locator('.pos-bilder .dok-kachel').count() === 1, 'Karte: Vorschaubild unter dem Langtext');
+ok(await karte.locator('.pos-bilder .dok-kachel').count() === 1 && /· 1/.test(await karte.locator('.pos-bilder > summary').innerText()), 'Fenster: „Fotos & Skizzen · 1“ mit Vorschaubild');
+await okKlick();
+ok(/Fotos & Skizzen · 1/.test(await a.locator('.platz-rechts .pos-bilder > summary').first().innerText().catch(() => '')), 'rechts in der Karte ebenso: „Fotos & Skizzen · 1“');
 // Ausdruck: [S] und Merktext
 const r = await a.request.post(B + '/api/druck/pdf', { data: { ausdruck: 'ava.lv', objekt: lv2 } });
 const fs = await import('node:fs'), { execFileSync } = await import('node:child_process');

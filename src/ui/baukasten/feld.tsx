@@ -109,6 +109,8 @@ export function FeldEingabe(p: {
   klein?: boolean;       // kleine Beschriftung (z. B. Felder neben einer Zeile der Unterliste)
   /** Feld erbt (kern/erben.ts): leer zeigt es den Wert der Ebene darüber („vom Projekt“); eigener Wert: ↺ zurück, ↑ für die Ebene darüber übernehmen. */
   erbe?: { wert: Wert; von?: string; hoch?: () => void; hochTitel?: string };
+  /** Stellschraube: eigenes Kontextmenü am langen Text (z. B. Bietertextergänzung im Langtext einer Position) */
+  kontext?: (e: MouseEvent, el: HTMLTextAreaElement) => void;
 }) {
   const id = createUniqueId();
   const eigen = () => p.wert !== null && p.wert !== undefined && p.wert !== '';
@@ -156,7 +158,7 @@ export function FeldEingabe(p: {
           <Datumsfeld id={id} wert={text()} titel={p.feld.titel} gesperrt={p.gesperrt} sofort={p.sofort} vorschlaege={p.feld.datumVorschlaege} zusammenhang={p.zusammenhang} onWert={(w) => p.onWert(w)} />
         </Match>
         <Match when={p.feld.art === 'langtext'}>
-          <textarea id={id} rows={5} value={text()} readOnly={p.gesperrt} {...ereignis()} />
+          <textarea id={id} rows={5} value={text()} readOnly={p.gesperrt} {...ereignis()} onContextMenu={p.kontext && !p.gesperrt ? (e) => p.kontext!(e, e.currentTarget) : undefined} />
         </Match>
         <Match when={p.feld.art === 'auswahl' && p.feld.kacheln}>
           <div class="auswahl-kacheln" role="radiogroup" id={id} aria-label={p.feld.titel}>

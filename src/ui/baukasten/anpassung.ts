@@ -39,6 +39,8 @@ export interface Anpassung {
   /** Kacheln statt Tabelle als erste Form (z. B. Fotos als Vorschaubilder) und ihre Mindestbreite in px. */
   kachelnZuerst?: boolean; kachelBreite?: number;
   kartenEinschub?: Record<string, (z: Zeile) => JSX.Element>;
+  /** Kontextmenü an einem langen Text der Karte (Feldname), z. B. Bietertextergänzung im Langtext */
+  kartenFeldKontext?: Record<string, (z: Zeile, e: MouseEvent, el: HTMLTextAreaElement) => void>;
   /** Weitere Reiter der Detailkarte neben den Angaben (z. B. „Projekte“ eines Kontakts). */
   kartenReiter?: (z: Zeile) => { titel: string; inhalt: () => JSX.Element }[];
   /** Andere Zeichen für die Knöpfe im Kopf der Detailkarte. */
