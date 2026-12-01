@@ -27,3 +27,16 @@ export function seitenText(seiten: number[]): string {
   for (const i of seiten) { const z = r[r.length - 1]; if (z && z[1] === i - 1) z[1] = i; else r.push([i, i]); }
   return r.map(([a, b]) => (a === b ? `${a + 1}` : `${a + 1}–${b + 1}`)).join(', ');
 }
+
+/** Nur diese Seiten (Index ab 0) als eigenes PDF – Querformat hochkant gedreht: Drucker ziehen A3 hochkant ein, und der Browser legt eine
+ *  quer liegende Seite sonst verkleinert auf das hochkant liegende Blatt (wie bisher, 01.12.2026). */
+export async function teilPdf(blob: Blob, seiten: number[]): Promise<Blob> {
+  const { PDFDocument, degrees } = await import('pdf-lib');
+  const quelle = await PDFDocument.load(await blob.arrayBuffer(), { ignoreEncryption: true }), neu = await PDFDocument.create();
+  for (const s of await neu.copyPages(quelle, seiten)) {
+    const { width, height } = s.getSize(), w = s.getRotation().angle;
+    if ((w % 180 ? height : width) > (w % 180 ? width : height)) s.setRotation(degrees((w + 90) % 360));
+    neu.addPage(s);
+  }
+  return new Blob([(await neu.save()).slice()], { type: 'application/pdf' });   // Kopie mit eigenem ArrayBuffer – so will es der Blob
+}

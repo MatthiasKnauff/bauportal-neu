@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatGruppen, seitenText } from '../src/kern/papierformat';
+import { formatGruppen, seitenText, teilPdf } from '../src/kern/papierformat';
 
 const A4: [number, number] = [595, 842], A4Q: [number, number] = [842, 595], A3Q: [number, number] = [1191, 842], A1: [number, number] = [1684, 2384];
 
@@ -23,4 +23,13 @@ test('Drucken nach Format: größer als A3 = Plotdienst, freies Format in mm', (
   const g = formatGruppen([A4, A1, [1700, 4252]]);
   assert.equal(g[1]!.name, 'A1'); assert.equal(g[1]!.gross, true);
   assert.equal(g[2]!.name, '600 × 1500 mm');
+});
+
+test('Drucken nach Format: Querformat wird hochkant gedreht, Hochformat bleibt', async () => {
+  const { PDFDocument } = await import('pdf-lib');
+  const d = await PDFDocument.create(); d.addPage(A4); d.addPage(A3Q);
+  const blob = new Blob([(await d.save()).slice()], { type: 'application/pdf' });
+  const lies = async (b: Blob) => (await PDFDocument.load(await b.arrayBuffer())).getPages().map((s) => s.getRotation().angle);
+  assert.deepEqual(await lies(await teilPdf(blob, [1])), [90]);
+  assert.deepEqual(await lies(await teilPdf(blob, [0])), [0]);
 });

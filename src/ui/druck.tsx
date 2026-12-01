@@ -10,6 +10,7 @@ import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { ausfuehren, lebende, sicht, verweisname } from './unterbau/abgleich';
 import { darf, druckeBlob, holeDatei, ladeDatei, modell, neueKennung, ruf, zustand } from './unterbau/api';
 import { DruckNachFormat, formateVon } from './druckformat';
+import { teilPdf } from '../kern/papierformat';
 import type { Formatgruppe } from '../kern/papierformat';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
@@ -241,7 +242,8 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   const drucken = () => mitSkizzeFragen(async (mit) => {
     setLaeuft(true);
     // Seiten in mehreren Papierformaten (z. B. A4 + A3) → je Format ein Druckauftrag, sonst verkleinert der Browser (01.12.2026)
-    try { const { blob } = await holeDatei('/api/druck/pdf', anfrage(mit)); const g = await formateVon(blob); if (g.length < 2) druckeBlob(blob); else setNachFormat({ blob, gruppen: g }); }
+    try { const { blob } = await holeDatei('/api/druck/pdf', anfrage(mit)); const g = await formateVon(blob);
+      if (g.length > 1) setNachFormat({ blob, gruppen: g }); else if (!g[0] || g[0].lage === 'hoch') druckeBlob(blob); else druckeBlob(await teilPdf(blob, g[0].seiten)); }
     catch (err) { hinweis((err as Error).message); }
     finally { setLaeuft(false); }
   });

@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-01-plaene-hochkant', zeit: '2026-12-01T11:30', stand: '', app: 'bauantrag', titel: 'A3-Pläne im Antragspaket hochkant (wie bisher)',
+    text: 'Pläne im Querformat stehen im Antragspaket hochkant gedreht – so druckt sie auch ein Druckfenster mit fester Ausrichtung „Hochformat“ (z. B. Adobe) in voller Größe auf A3. Beim Drucken aus der Druckvorschau geht jedes Querformat ebenso hochkant zum Drucker.' },
   { id: '2026-12-01-verwaltung-apps', zeit: '2026-12-01T15:00', stand: 'NEU', app: 'verwaltung', ansicht: 'app_bauantrag', titel: 'Einstellungen der Apps in der Verwaltung (wie bisher)',
     text: 'Verwaltung → Apps: je App ihre Einstellungen fürs ganze Büro – Bauantrag (von welcher Seite die Vordrucke NRW kommen), Post & Vorgänge (Erinnerungen aus dem Bauzeitenplan) und die Zu-tun-Regeln. In den Apps selbst stehen sie nicht mehr; ⚙ oben in einer App führt direkt zu ihrer Seite in der Verwaltung, sonst zur Darstellung.' },
   { id: '2026-12-01-statistik-online', zeit: '2026-12-01T13:40', stand: '9a89c9c', app: 'bauantrag', titel: 'Statistikbogen: online ausfüllen oder vom Bauportal füllen lassen',

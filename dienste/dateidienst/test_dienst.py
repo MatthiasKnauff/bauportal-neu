@@ -226,6 +226,10 @@ def main() -> None:
                 assert an.get("/FT") != "/Tx" or "/BG" not in (an.get("/MK") or {}), an.get("/T")
         r = c.post("/pdf/zusammen", json={"teile": [vd, vd]}, headers=k)
         assert r.status_code == 200 and len(PdfReader(io.BytesIO(r.content)).pages) == 2, r.text
+        from pypdf import PdfWriter
+        qw = PdfWriter(); qw.add_blank_page(width=1191, height=842); qb = io.BytesIO(); qw.write(qb)
+        r = c.post("/pdf/zusammen", json={"teile": [vd, base64.b64encode(qb.getvalue()).decode()]}, headers=k)   # Plan quer → hochkant gedreht
+        assert [int(s.get("/Rotate") or 0) for s in PdfReader(io.BytesIO(r.content)).pages] == [0, 90], r.text
         r = c.post("/pdf/zusammen", json={"teile": [vd, vd], "kopien": [vd, vd, vd]}, headers=k)   # drei Ausfertigungen hintereinander
         assert r.status_code == 200 and len(PdfReader(io.BytesIO(r.content)).pages) == 6, r.text
         # Katalogdatei *.ava: Tabellen → Zeilen (die Access-Datei selbst ist lizenziert und liegt hier nicht)

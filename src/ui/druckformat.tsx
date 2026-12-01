@@ -2,7 +2,7 @@
 // sonst verkleinert der Browser z. B. die A3-Pläne eines Bauantrags auf A4. Das Fenster bleibt offen, bis „Schließen“; jedes
 // gedruckte Format bekommt ein grünes Häkchen (gesetzt beim Klick – ob das Papier wirklich herauskam, meldet der Browser nicht).
 import { For, Show, createSignal } from 'solid-js';
-import { formatGruppen, seitenText, type Formatgruppe } from '../kern/papierformat';
+import { formatGruppen, seitenText, teilPdf, type Formatgruppe } from '../kern/papierformat';
 import { Dialog } from './baukasten/dialog';
 import { druckeBlob } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
@@ -12,14 +12,6 @@ export async function formateVon(blob: Blob): Promise<Formatgruppe[]> {
   const { PDFDocument } = await import('pdf-lib');
   const dok = await PDFDocument.load(await blob.arrayBuffer(), { ignoreEncryption: true });
   return formatGruppen(dok.getPages().map((s) => { const { width, height } = s.getSize(); return s.getRotation().angle % 180 ? [height, width] : [width, height]; }));
-}
-
-/** Nur diese Seiten (Index ab 0) als eigenes PDF. */
-async function teilPdf(blob: Blob, seiten: number[]): Promise<Blob> {
-  const { PDFDocument } = await import('pdf-lib');
-  const quelle = await PDFDocument.load(await blob.arrayBuffer(), { ignoreEncryption: true }), neu = await PDFDocument.create();
-  for (const s of await neu.copyPages(quelle, seiten)) neu.addPage(s);
-  return new Blob([(await neu.save()).slice()], { type: 'application/pdf' });   // Kopie mit eigenem ArrayBuffer – so will es der Blob
 }
 
 /** Das Fenster mit einem Druckauftrag je Format; welche schon gedruckt sind, hält der Aufrufer (bleibt beim Wiederöffnen). */

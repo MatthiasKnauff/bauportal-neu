@@ -883,6 +883,12 @@ def pdf_zusammen(a: Paket, x_schluessel: str | None = Header(default=None)):
         w = PdfWriter()
         for t in teile:
             w.append(PdfReader(io.BytesIO(t)))
+        for s in w.pages:   # Querformat (Pläne) hochkant gedreht: so druckt es auch ein Druckfenster mit fester Ausrichtung „Hochformat“ richtig (01.12.2026)
+            br, ho = float(s.mediabox.width), float(s.mediabox.height)
+            if (int(s.get("/Rotate") or 0) // 90) % 2:
+                br, ho = ho, br
+            if br > ho:
+                s.rotate(90)
         aus = io.BytesIO(); w.write(aus)
         if a.kopien:   # dasselbe Paket je Ausfertigung noch einmal, jede mit ihrem Vermerk auf der ersten Seite
             eine, w = aus.getvalue(), PdfWriter()
