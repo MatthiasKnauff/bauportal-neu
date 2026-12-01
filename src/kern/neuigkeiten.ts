@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-02-lv-reiter-rechts', zeit: '2026-12-02T14:00', stand: 'NEU', app: 'ava', ansicht: 'lv', titel: 'LV: Reiter rechts wie bisher', ziel: '.platz-rechts',
+  { id: '2026-12-02-lv-reiter-rechts', zeit: '2026-12-02T14:00', stand: 'a78f3ef', app: 'ava', ansicht: 'lv', titel: 'LV: Reiter rechts wie bisher', ziel: '.platz-rechts',
     text: 'Rechts im LV stehen wieder die Reiter „Details · Baudaten · Bauteile · Planung“. Baudaten ist die Kopierquelle (anderes LV, Positionsdatenbank, eigene Positionen), Bauteile übernimmt Schichten aus dem Gebäudemodell, Planung ist der Planungsassistent. Der Knopf „Baudaten“ in der Menüleiste und „Aus dem Gebäudemodell …“ im Kontextmenü öffnen den passenden Reiter. Beim Klick auf eine andere Zeile bleibt der Reiter stehen.' },
   { id: '2026-12-02-lv-karte-knoepfe', zeit: '2026-12-02T13:15', stand: 'da1802a', app: 'ava', ansicht: 'lv', titel: 'LV-Karte: nur noch „Drucken“',
     text: 'Wie bisher: In der Karte des LV stehen „X83 ausgeben“ und „GAEB einlesen …“ nicht mehr – GAEB läuft über Import und Export in der Menüleiste.' },
