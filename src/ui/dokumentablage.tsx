@@ -18,7 +18,7 @@ import { Dialog } from './baukasten/dialog';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { OrdnerBaum } from './dateien';
 import { FeldEingabe } from './baukasten/feld';
-import { projektId } from './projekt';
+import { projektId, mitProjektordner } from './projekt';
 import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, neueKennung, ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
@@ -152,7 +152,6 @@ function Ablegen(p: { o: Offen; arten: Art[]; rollen: Ablagerolle[]; vor: Art; r
   const [eigenerOrdner, setEigenerOrdner] = createSignal<string | null>(null);
   const ordnerText = () => (vorschlag().herkunft === 'fest' ? vorschlag().ordner : eigenerOrdner() ?? vorschlag().ordner);
   const ordner = () => ordnerEinsetzen(ordnerText(), {});   // erst beim Ablegen bereinigt – beim Tippen springt nichts
-  const projektordner = () => String(sicht.projekt?.[projekt()]?.werte.ordner ?? '').split(/[\\/]+/).filter(Boolean).join('/');
   /** Eine andere Wahl merkt sich das Projekt (je Dokumentart und Firma/Gewerk) – als Befehl, mit dem Ablegen rückgängig zu machen. */
   const wahlMerken = (): Vorlage[] => {
     if (vorschlag().herkunft === 'fest' || ordner() === vorschlag().ordner) return [];
@@ -215,7 +214,7 @@ function Ablegen(p: { o: Offen; arten: Art[]; rollen: Ablagerolle[]; vor: Art; r
               <div class="feld"><label>Dateiname im Projektordner</label><input value={name() ?? vorschlagName()} onInput={(e) => setName(e.currentTarget.value)} aria-label="Dateiname im Projektordner" /></div>
               <div class="feld"><label>Ordner im Projektordner</label>
                 {/* immer der Baum des Projektordners (wie in „Pläne und Dateien“), der Vorschlag vorausgewählt und aufgeklappt; darunter zum Eintippen eines neuen Ordners */}
-                <Show when={projektordner() && vorschlag().herkunft !== 'fest'}>
+                <Show when={mitProjektordner(projekt()) && vorschlag().herkunft !== 'fest'}>
                   <OrdnerBaum projekt={projekt()} wurzel={String(sicht.projekt?.[projekt()]?.werte.name ?? 'Projektordner')} gewaehlt={ordner()} onWahl={(x) => setEigenerOrdner(x)} />
                 </Show>
                 <input value={ordnerText()} disabled={vorschlag().herkunft === 'fest'} onInput={(e) => setEigenerOrdner(e.currentTarget.value)} aria-label="Ordner im Projektordner" />

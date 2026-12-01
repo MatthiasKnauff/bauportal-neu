@@ -19,7 +19,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { SYSTEM, tabelle, type Db } from './db';
 import { pdfAus, werteAus } from './druck';
-import { Dienstfehler, originalLesen, vorschauAusAblage } from './ablage';
+import { Dienstfehler, ordnerDesProjekts, originalLesen, vorschauAusAblage, type Projektdaten } from './ablage';
 import { logoDaten } from './logo';
 import { ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
 
@@ -30,7 +30,7 @@ import { istKennung } from '../kern/modell';
 
 const SCHLUESSEL = /^[A-Za-z0-9_-]{24,64}$/;
 
-interface Gefunden { id: string; f: Werte; projektName: string; buero: string; ordner: string | null }
+interface Gefunden { id: string; f: Werte; projektName: string; buero: string; projektdaten: Projektdaten }
 
 /** Die Freigabe zu einem Schlüssel – nur, wenn sie gilt (nicht gelöscht, nicht zurückgezogen, nicht abgelaufen, Projekt nicht archiviert). */
 async function freigabeZu(db: Db, register: Modulregister, s: string): Promise<Gefunden | null> {
@@ -42,7 +42,7 @@ async function freigabeZu(db: Db, register: Modulregister, s: string): Promise<G
   const p = (await db.query("select nummer, name, ordner from o_projekt where id = $1 and not geloescht and coalesce(status, '') <> 'archiviert'", [f.projekt])).rows[0];
   if (!p) return null;
   const buero = String((await db.query('select name from o_buero where id = $1', [BUERO_ID])).rows[0]?.name ?? '');
-  return { id: String(z.id), f, projektName: [p.nummer, p.name].filter(Boolean).join(' · '), buero, ordner: (p.ordner as string | null) || null };
+  return { id: String(z.id), f, projektName: [p.nummer, p.name].filter(Boolean).join(' · '), buero, projektdaten: p };
 }
 
 /** Geöffnet: höchstens stündlich ein Befehl „zuletzt geöffnet“ (im Protokoll vom System). */
@@ -113,9 +113,9 @@ const INHALTSART: Record<string, string> = { pdf: 'application/pdf', jpg: 'image
 /** Die i-te freigegebene Datei – nur, was die Freigabe nennt, nur aus dem Projektordner. */
 async function dateiDer(db: Db, register: Modulregister, s: string, i: string) {
   const g = await freigabeZu(db, register, s);
-  if (!g || g.f.inhalt === 'bauzeitenplan' || !g.ordner || !/^\d{1,4}$/.test(i)) return null;
-  const d = freigabeDateien(g.f)[Number(i)];
-  return d ? { g, d } : null;
+  if (!g || g.f.inhalt === 'bauzeitenplan' || !/^\d{1,4}$/.test(i)) return null;
+  const d = freigabeDateien(g.f)[Number(i)], ordner = d ? await ordnerDesProjekts(db, g.projektdaten) : null;
+  return d && ordner ? { g, d, ordner } : null;
 }
 
 export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nachBefehlen: () => void; uiVerzeichnis?: string }): void {
@@ -194,7 +194,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     const q = req.params as { s: string; i: string }, x = await dateiDer(db, register, q.s, q.i);
     if (!x) return antwort(reply, 404, UNGUELTIG);
     try {
-      const strom = await originalLesen(db, { projekt: String(x.g.f.projekt), projektordner: x.g.ordner, ort: 'ablage', pfad: x.d.pfad });
+      const strom = await originalLesen(db, { projekt: String(x.g.f.projekt), projektdaten: { ordner: x.ordner }, ort: 'ablage', pfad: x.d.pfad });
       const art = INHALTSART[endung(x.d.name)], laden = (req.query as { laden?: string }).laden;
       return reply.header('content-type', art ?? 'application/octet-stream').header('content-disposition', `${art && !laden ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(x.d.name)}`)
         .header('cache-control', 'no-store').header('x-content-type-options', 'nosniff').header('x-robots-tag', 'noindex, nofollow').send(strom);
@@ -203,7 +203,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
   app.get('/partner/:s/vorschau/:i', async (req, reply) => {
     const q = req.params as { s: string; i: string }, x = await dateiDer(db, register, q.s, q.i);
     if (!x || !BILD.test(x.d.name)) return reply.code(404).send();
-    try { return reply.header('content-type', 'image/jpeg').header('cache-control', 'no-store').header('x-content-type-options', 'nosniff').send(await vorschauAusAblage(db, x.g.ordner!, x.d.pfad, 400)); }
+    try { return reply.header('content-type', 'image/jpeg').header('cache-control', 'no-store').header('x-content-type-options', 'nosniff').send(await vorschauAusAblage(db, x.ordner, x.d.pfad, 400)); }
     catch { return reply.code(404).send(); }
   });
   app.get('/partner/:s/plan', async (req, reply) => {

@@ -71,12 +71,12 @@ export async function dienst(pfad: string, body: unknown, zeit = 60000): Promise
  * dieser Server darf dort schreiben (der Testserver nie). Sonst bleibt die Datei im Speicher des Bauportals.
  * Liefert, wo das Original jetzt liegt.
  */
-export async function ablegen(db: Db, e: { umgebung: string; projekt: string; projektordner: string | null; unterordner: string; name: string; daten: Buffer; ersetzen?: boolean }): Promise<{ ort: 'ablage' | 'bauportal'; pfad: string }> {
-  const z = (await db.query('select freigabe from o_ablage where id = $1', [ABLAGE_ID])).rows[0];
-  if (e.umgebung !== 'test' && z?.freigabe && e.projektordner) {
+export async function ablegen(db: Db, e: { umgebung: string; projekt: string; projektdaten: Projektdaten | undefined; unterordner: string; name: string; daten: Buffer; ersetzen?: boolean }): Promise<{ ort: 'ablage' | 'bauportal'; pfad: string }> {
+  const projektordner = e.umgebung === 'test' ? null : await ordnerDesProjekts(db, e.projektdaten);
+  if (projektordner) {
     // ersetzen (Entscheidung E3, 27.11.2026): eine gleichnamige ältere Fassung wandert in den Papierkorb des Projektordners
-    const r = (await (await dienst('/schreiben', { zugang: await zugang(db), pfad: sauber(e.projektordner, e.unterordner), name: e.name, inhalt: e.daten.toString('base64'),
-      ...(e.ersetzen ? { papierkorb: sauber(e.projektordner, PAPIERKORB) } : {}) }, 300000)).json()) as { name: string };
+    const r = (await (await dienst('/schreiben', { zugang: await zugang(db), pfad: sauber(projektordner, e.unterordner), name: e.name, inhalt: e.daten.toString('base64'),
+      ...(e.ersetzen ? { papierkorb: sauber(projektordner, PAPIERKORB) } : {}) }, 300000)).json()) as { name: string };
     return { ort: 'ablage', pfad: sauber(e.unterordner, r.name) };
   }
   const ordner = path.join(process.env.DATEN_PFAD ?? '/data', 'originale', e.projekt);
@@ -124,10 +124,10 @@ export async function woerterLesen(name: string, daten: Buffer): Promise<{ seite
 }
 
 /** Warum im Projektordner gerade nichts abgelegt werden kann – oder null, wenn es geht. */
-export async function ablageHindernis(db: Db, umgebung: string, projektordner: string | null): Promise<string | null> {
+export async function ablageHindernis(db: Db, umgebung: string, projektdaten: Projektdaten | undefined): Promise<string | null> {
   if (umgebung === 'test') return 'Der Testserver legt nichts im Projektordner ab – er darf den Dateiserver nur lesen';
   if (!(await db.query('select freigabe from o_ablage where id = $1', [ABLAGE_ID])).rows[0]?.freigabe) return 'Die Ablage ist noch nicht eingerichtet (Verwaltung → Ablage)';
-  return projektordner ? null : 'Diesem Projekt ist noch kein Ordner auf dem Dateiserver zugeordnet (Projekte → Ordner wählen)';
+  return (await ordnerDesProjekts(db, projektdaten)) ? null : KEIN_ORDNER;
 }
 
 /** Vorschaubild einer Datei im Projektordner (für ein Dokument, das auf eine vorhandene Datei verweist – nichts wird kopiert). */
@@ -136,10 +136,11 @@ export async function vorschauAusAblage(db: Db, projektordner: string, pfad: str
 }
 
 /** Das Original wieder holen – als Strom, von dort, wo es abgelegt wurde. */
-export async function originalLesen(db: Db, e: { projekt: string; projektordner: string | null; ort: string; pfad: string }): Promise<Readable> {
+export async function originalLesen(db: Db, e: { projekt: string; projektdaten: Projektdaten | undefined; ort: string; pfad: string }): Promise<Readable> {
   if (e.ort === 'ablage') {
-    if (!e.projektordner) throw new Dienstfehler('Diesem Projekt ist kein Ordner auf dem Dateiserver mehr zugeordnet', 409);
-    return Readable.fromWeb((await dienst('/datei', { zugang: await zugang(db), pfad: sauber(e.projektordner, e.pfad) })).body as never);
+    const projektordner = await ordnerDesProjekts(db, e.projektdaten);
+    if (!projektordner) throw new Dienstfehler(KEIN_ORDNER, 409);
+    return Readable.fromWeb((await dienst('/datei', { zugang: await zugang(db), pfad: sauber(projektordner, e.pfad) })).body as never);
   }
   const datei = path.join(process.env.DATEN_PFAD ?? '/data', 'originale', e.projekt, path.basename(e.pfad));
   if (!existsSync(datei)) throw new Dienstfehler('Das Original liegt nicht mehr im Speicher des Bauportals', 404);
@@ -149,12 +150,39 @@ export async function originalLesen(db: Db, e: { projekt: string; projektordner:
 export async function projektdateiLesen(db: Db, wer: Benutzer, projekt: string, pfad: string): Promise<Buffer> {
   return Buffer.from(await (await dienst('/datei', { zugang: await zugang(db), pfad: sauber(await projektordnerVon(db, wer, projekt), pfad) }, 120000)).arrayBuffer());
 }
+/** Woran der Projektordner zu erkennen ist: eingetragener Ordner, sonst die Projektnummer. */
+export interface Projektdaten { nummer?: unknown; ordner?: unknown }
+const KEIN_ORDNER = 'Auf dem Dateiserver gibt es keinen Ordner, der mit der Projektnummer beginnt – bitte unter Projekte einen Ordner wählen';
+/** Ordner eines Projekts auf dem Dateiserver (wie bisher): der eingetragene – sonst der vorhandene Ordner, der mit der Projektnummer
+ *  beginnt („A999“ → „A999 Bauportal Test“, Unterprojekte im Ordner des Hauptprojekts). null: keiner da oder die Ablage ist nicht
+ *  eingerichtet. Gefundenes wird kurz gemerkt (der Dateiserver wird nicht bei jedem Klick gefragt). */
+/** Was in einem Ordner der Ablage liegt – null, wenn es ihn nicht gibt. */
+async function ordnerIn(z: Zugang, pfad: string): Promise<Eintrag[] | null> {
+  try { return ((await (await dienst('/liste', { zugang: z, pfad: sauber(pfad) })).json()) as { eintraege: Eintrag[] }).eintraege; }
+  catch (err) { if (err instanceof Dienstfehler && err.status === 404) return null; throw err; }
+}
+const gefunden = new Map<string, { bis: number; pfad: string | null }>();
+export async function ordnerDesProjekts(db: Db, p: Projektdaten | undefined): Promise<string | null> {
+  if (!p) return null;
+  if (String(p.ordner ?? '').trim()) return String(p.ordner);
+  const nummer = String(p.nummer ?? '').trim(), code = kuerzel(nummer);
+  if (!code) return null;
+  const g = gefunden.get(code);
+  if (g && g.bis > Date.now()) return g.pfad;
+  if (!(await db.query('select freigabe from o_ablage where id = $1', [ABLAGE_ID])).rows[0]?.freigabe) return null;
+  const z = await zugang(db);
+  const pfad = await projektPfad(code, '', async (o) => ((await ordnerIn(z, o)) ?? []).filter((x) => x.ordner).map((x) => x.name));
+  const da = !!pfad && !pfad.split('/').includes('') && (await ordnerIn(z, pfad)) !== null ? pfad : null;
+  gefunden.set(code, { bis: Date.now() + (da ? 10 : 1) * 60000, pfad: da });
+  return da;
+}
 /** Ordner des Projekts auf dem Dateiserver – nur, wenn die Person das Projekt sehen darf (das entscheidet die Datenbank). */
 export async function projektordnerVon(db: Db, wer: Benutzer, projekt: unknown): Promise<string> {
-  const z = await alsBenutzer(db, wer, async (c) => (await c.query('select ordner from o_projekt where id = $1 and not geloescht', [istKennung(projekt) ? projekt : null])).rows[0]);
+  const z = await alsBenutzer(db, wer, async (c) => (await c.query('select nummer, ordner from o_projekt where id = $1 and not geloescht', [istKennung(projekt) ? projekt : null])).rows[0]);
   if (!z) throw new Dienstfehler('Das Projekt gibt es nicht oder du darfst es nicht sehen', 404);
-  if (!z.ordner) throw new Dienstfehler('Diesem Projekt ist noch kein Ordner auf dem Dateiserver zugeordnet', 409);
-  return String(z.ordner);
+  const ordner = await ordnerDesProjekts(db, z);
+  if (!ordner) throw new Dienstfehler(KEIN_ORDNER, 409);
+  return ordner;
 }
 /** Störung des Dateiservers als Antwort mit ihrem Status – alles andere ist ein Programmfehler und geht weiter. */
 export const meldeDienstfehler = (reply: FastifyReply, err: unknown) => {
@@ -169,10 +197,10 @@ export async function vorschauSenden(db: Db, reply: FastifyReply, id: string, da
 }
 const DATEIARTEN: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
 /** Original senden (Foto, Dokument): im Browser zeigen, was er kann, sonst herunterladen. */
-export async function originalSenden(db: Db, reply: FastifyReply, d: { projekt: string; ordner: string | null; ort: string; pfad: string; name: string } | undefined): Promise<FastifyReply> {
+export async function originalSenden(db: Db, reply: FastifyReply, d: { projekt: string; nummer: string | null; ordner: string | null; ort: string; pfad: string; name: string } | undefined): Promise<FastifyReply> {
   if (!d) return reply.code(404).send({ fehler: 'Das gibt es nicht (mehr)' });
   try {
-    const strom = await originalLesen(db, { projekt: d.projekt, projektordner: d.ordner || null, ort: d.ort, pfad: d.pfad });
+    const strom = await originalLesen(db, { projekt: d.projekt, projektdaten: d, ort: d.ort, pfad: d.pfad });
     const art = DATEIARTEN[endungVon(d.name)];
     return reply.header('content-type', art ?? 'application/octet-stream').header('content-disposition', `${art ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(d.name)}`)
       .header('cache-control', 'private, no-store').header('x-content-type-options', 'nosniff').send(strom);
@@ -246,10 +274,6 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; umgebung: string
   // Projektordner nach der Projektvorlage des Büros (wie bisher, nach „Anlegen“ eines Projekts): Zustand fürs Fenster und Anlegen.
   // neu (Ordner fehlt) · leer · dateien (nur lose Dateien) – dann wird gefragt; fertig (hat schon Unterordner – bleibt, wird nur
   // zugeordnet) · ohne_vorlage. Angelegt wird nur, was die Vorlage hergibt; verschoben nur lose Dateien in Ordner der Vorlage.
-  const ordnerIn = async (z: Zugang, pfad: string): Promise<Eintrag[] | null> => {
-    try { return ((await (await dienst('/liste', { zugang: z, pfad: sauber(pfad) })).json()) as { eintraege: Eintrag[] }).eintraege; }
-    catch (err) { if (err instanceof Dienstfehler && err.status === 404) return null; throw err; }
-  };
   const ordnerstand = async (wer: Benutzer, projekt: unknown) => {
     if (!(await darf(db, wer, 'projekt', 'schreiben'))) throw new Dienstfehler('Dazu fehlt dir das Recht', 403);
     const pr = await alsBenutzer(db, wer, async (c) => (await c.query('select nummer, name, ordner from o_projekt where id = $1 and not geloescht', [istKennung(projekt) ? projekt : null])).rows[0]);
@@ -346,11 +370,11 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; umgebung: string
     if (daten.subarray(0, 5).toString() !== '%PDF-' || !/\.pdf$/i.test(pfad)) return reply.code(400).send({ fehler: 'Übernehmen geht nur mit einem PDF' });
     try {
       const ordner = await projektordner(req.benutzer!, b.projekt);
-      const hindernis = await ablageHindernis(db, e.umgebung, ordner);
+      const hindernis = await ablageHindernis(db, e.umgebung, { ordner });
       if (hindernis) return reply.code(409).send({ fehler: hindernis });
       const teile = pfad.split('/'), datei = teile.pop()!;
       const tag = new Date().toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric' });
-      const wo = await ablegen(db, { umgebung: e.umgebung, projekt: String(b.projekt), projektordner: ordner, unterordner: teile.join('/'), name: `${datei.replace(/\.pdf$/i, '')} kommentiert am ${tag}.pdf`, daten });
+      const wo = await ablegen(db, { umgebung: e.umgebung, projekt: String(b.projekt), projektdaten: { ordner }, unterordner: teile.join('/'), name: `${datei.replace(/\.pdf$/i, '')} kommentiert am ${tag}.pdf`, daten });
       return { pfad: wo.pfad };
     } catch (err) { return melde(reply, err); }
   });

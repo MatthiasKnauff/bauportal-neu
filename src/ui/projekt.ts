@@ -4,6 +4,7 @@ import { createSignal } from 'solid-js';
 import { createStore } from 'solid-js/store';
 import { holen, merken } from './unterbau/speicher';
 import { sicht } from './unterbau/abgleich';
+import { kuerzel } from '../module/projekte/projektordner';
 
 const [projektIdRoh, setProjektIdRoh] = createSignal<string | null>(holen('bp_projekt', null));
 export const projektId = projektIdRoh;
@@ -18,3 +19,10 @@ export function waehleVersion(projekt: string, bereich: string, id: string): voi
 /** Name der Bauherr:in eines Projekts (Kontakt aus den Projektdaten). */
 export const bauherrVon = (w: Record<string, unknown> | undefined, kontakte: Record<string, { werte: Record<string, unknown> }> | undefined): string =>
   (w?.bauherrschaft ? String(kontakte?.[String(w.bauherrschaft)]?.werte.name ?? '') : '');
+
+/** Hat das Projekt (wohl) einen Ordner auf dem Dateiserver? Eingetragen – oder wie bisher an der Projektnummer zu erkennen („A999 …“);
+ *  ob es ihn wirklich gibt, sagt der Server beim Öffnen. */
+export const mitProjektordner = (id: string): boolean => {
+  const w = sicht.projekt?.[id]?.werte;
+  return !!String(w?.ordner ?? '').trim() || !!kuerzel(String(w?.nummer ?? ''));
+};

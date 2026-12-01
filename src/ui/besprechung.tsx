@@ -23,6 +23,7 @@ import { druckOeffnen, unterschreibenOeffnen } from './druck';
 import { dateiZeigen } from './baukasten/ansehen';
 import { dokumenteAblegen } from './dokumentablage';
 import { datumKurz as kurz, heuteIso } from '../kern/datum';
+import { mitProjektordner } from './projekt';
 
 
 /** Die Quellen eines Angebots: Projekt, Büro, Bieter:in, Angebot, LV und die Termine des Gewerks im Bauzeitenplan. */
@@ -189,7 +190,7 @@ function PapierZeile(p: { z: Zeile }) {
   let wahl!: HTMLInputElement;
   const titel = () => `Angebotsbesprechung ${String(p.z.werte.bieter ?? '').split('\n')[0]}`.trim();
   // Im Ordner suchen (wie bisher): Treffer im Projektordner ansehen und zuordnen – die Datei bleibt, wo sie ist
-  const projekt = () => String(p.z.werte.projekt ?? ''), ordner = () => !!sicht.projekt?.[projekt()]?.werte.ordner;
+  const projekt = () => String(p.z.werte.projekt ?? ''), ordner = () => mitProjektordner(projekt());
   const [funde, setFunde] = createSignal<Fund[] | null>(null);
   const suchen = async () => {
     const a = sicht.angebot?.[String(p.z.werte.angebot)], l = sicht.lv?.[String(p.z.werte.lv)];

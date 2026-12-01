@@ -15,7 +15,7 @@ import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { alsBenutzer, spalte, tabelle, type Absender, type Db, type Verbindung } from './db';
 import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
 import { logoDaten } from './logo';
-import { Dienstfehler, ablageHindernis, ablegen, ordnerZurRolle, platzhalterAus } from './ablage';
+import { Dienstfehler, ablageHindernis, ablegen, ordnerZurRolle, platzhalterAus, type Projektdaten } from './ablage';
 import type { Benutzer } from './anmeldung';
 
 /** Zeile aus der Datenbank -> Werte des Modells (Zahlen kommen als Text an). */
@@ -37,7 +37,7 @@ async function layoutLaden(c: Verbindung, register: Modulregister, e: Einstellun
   return { layout: z ? layoutAus(z.id as string, werteAus(lm, z)) : undefined, variablen };
 }
 
-export async function seiteBauen(db: Db, register: Modulregister, wer: Absender, ausdruckId: string, objektId: string, ohne: string[] = [], mitSkizze = false): Promise<{ html: string; name: string; projekt: string | null; projektordner: string | null; ordner: string; d: Druckdaten; e: Einstellungen }> {
+export async function seiteBauen(db: Db, register: Modulregister, wer: Absender, ausdruckId: string, objektId: string, ohne: string[] = [], mitSkizze = false): Promise<{ html: string; name: string; projekt: string | null; projektdaten: Projektdaten | undefined; ordner: string; d: Druckdaten; e: Einstellungen }> {
   const a = register.ausdrucke.find((x) => x.id === ausdruckId);
   if (!a) throw new Ablehnung('Diesen Ausdruck gibt es nicht');
   const m = register.modell(a.objekt)!;
@@ -121,7 +121,7 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
     Object.assign(e, ohneTeile(a, ohne));   // für diesen Ausdruck weggelassene Teile (z. B. ohne Fotos, für die Bauherr:in)
     const projektId = m.projektFeld && m.projektFeld !== 'id' ? (werte[m.projektFeld] as string | null) : null;
     const pz = projektId ? (await c.query('select * from o_projekt where id = $1', [projektId])).rows[0] : undefined;
-    const projektordner = (pz?.ordner as string | undefined) || null;
+    const projektdaten: Projektdaten | undefined = pz ? { nummer: pz.nummer, ordner: pz.ordner } : undefined;
     // das Projekt selbst (Platzhalter {projekt.feld}), seine Verweise aufgelöst – z. B. die Bauherrschaft
     const pm = register.modell('projekt')!, projektwerte = pz ? werteAus(pm, pz) : undefined;
     if (projektwerte) for (const f of pm.felder.filter((x) => x.art === 'verweis' && projektwerte[x.name])) {
@@ -134,7 +134,7 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
     const ordner = rolle && projektId ? await ordnerZurRolle(c, rolle, { projekt: projektId }, await platzhalterAus(c, register, m.name, objektId, werte, String(pz?.nummer ?? ''))) : '';
     // die Skizze über diesem Ausdruck (eigene Ebene) – nur auf Wunsch, so wie der Benutzer sie sehen darf
     const skizze = mitSkizze ? angeheftet((await c.query('select * from o_skizzenstrich where ziel = $1 and not geloescht order by zeit, id', [druckZiel(a.id, objektId)])).rows.map((z) => ({ werte: werteAus(register.modell('skizzenstrich')!, z) }))) : [];
-    return { werte, buero, projekt, namen, ziele, kinder, e, bildIds, projektId, projektordner, projektwerte, geholt, ordner, skizze, lay: await layoutLaden(c, register, e) };
+    return { werte, buero, projekt, namen, ziele, kinder, e, bildIds, projektId, projektdaten, projektwerte, geholt, ordner, skizze, lay: await layoutLaden(c, register, e) };
   });
   // Im PDF steckt das Vorschaubild selbst – der Druckdienst lädt nichts nach
   const bilder = new Map<string, string>();
@@ -146,7 +146,7 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
     berechnet: (blockId) => { const b = alleBloecke(a).find((x) => x.id === blockId); const q = b?.art === 'berechnet' ? DRUCKQUELLEN[b.quelle] : undefined;
       return q ? q.tabellen((o, f, w) => t.geholt.get(`${o}|${f}|${w}`) ?? [], { id: objektId, werte: t.werte }) : []; } };
   d.papier = papierNachInhalt(a, t.e, d, DRUCKQUELLEN);   // z. B. Preisspiegel ab 7 Bieter:innen A3 quer
-  return { html: druckSeite(a, m, d, t.e, t.skizze, (id) => unterschriften.get(id) ?? '', uebertrag(a, t.e, d)), name: dateiname(a, m, d), projekt: t.projektId, projektordner: t.projektordner, ordner: t.ordner, d, e: t.e };
+  return { html: druckSeite(a, m, d, t.e, t.skizze, (id) => unterschriften.get(id) ?? '', uebertrag(a, t.e, d)), name: dateiname(a, m, d), projekt: t.projektId, projektdaten: t.projektdaten, ordner: t.ordner, d, e: t.e };
 }
 
 /** Mehrere Einträge in einem PDF (z. B. ausgewählte Tagesberichte) – jeder wie einzeln gedruckt, nacheinander. */
@@ -240,10 +240,10 @@ export function druckRouten(app: FastifyInstance, e: { db: Db; register: Modulre
     if (!KENNUNG.test(b.objekt ?? '')) throw new Ablehnung('Was gedruckt werden soll, fehlt');
     const s = await seiteBauen(e.db, e.register, req.benutzer!, String(b.ausdruck ?? ''), b.objekt!, ohneAus(b), b.skizze === true);
     if (!s.projekt) throw new Ablehnung('Dieser Ausdruck gehört zu keinem Projekt');
-    const hindernis = await ablageHindernis(e.db, e.umgebung, s.projektordner);
+    const hindernis = await ablageHindernis(e.db, e.umgebung, s.projektdaten);
     if (hindernis) throw new Ablehnung(hindernis);
     try {
-      const wo = await ablegen(e.db, { umgebung: e.umgebung, projekt: s.projekt, projektordner: s.projektordner, unterordner: s.ordner, name: s.name, daten: await pdfAus(s.html),
+      const wo = await ablegen(e.db, { umgebung: e.umgebung, projekt: s.projekt, projektdaten: s.projektdaten, unterordner: s.ordner, name: s.name, daten: await pdfAus(s.html),
         ersetzen: !!e.register.ausdrucke.find((x) => x.id === b.ausdruck)?.ersetzen });
       await vermerken(e.db, e.register, req.benutzer!, String(b.ausdruck ?? ''), b.objekt!, s.name, true);
       e.nachBefehlen();

@@ -44,6 +44,7 @@ import { mailSchreiben } from './versand';
 import type { Anhang } from '../module/verwaltung/versand';
 import { heuteIso as heute, heuteIso } from '../kern/datum';
 import { geld as eur } from '../kern/werttext';
+import { mitProjektordner } from './projekt';
 
 /** Karte eines LV: die Summen – geschätzt, Angebote (günstigstes), Auftrag, abgerechnet. */
 
@@ -441,7 +442,7 @@ function Unterlagen(p: { lv: Zeile; stand: string }): JSX.Element {
         <div class="reihe vr-dazu">
           <button type="button" class="knopf klein" title="Dateien vom Rechner (oder hierher ziehen) – sie werden im Ordner der Ausschreibung abgelegt" onClick={() => wahl.click()}>Vom Rechner …</button>
           <input ref={wahl} type="file" multiple hidden onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; if (f.length) dokumenteAblegen(f, { zu: zu() }); }} />
-          <Show when={sicht.projekt?.[String(l().werte.projekt ?? '')]?.werte.ordner}><button type="button" class="knopf klein" title="Eine Datei aus dem Projektordner – sie bleibt, wo sie ist" onClick={() => setOrdner(true)}>Aus dem Projektordner …</button></Show>
+          <Show when={mitProjektordner(String(l().werte.projekt ?? ''))}><button type="button" class="knopf klein" title="Eine Datei aus dem Projektordner – sie bleibt, wo sie ist" onClick={() => setOrdner(true)}>Aus dem Projektordner …</button></Show>
         </div>
       </Show>
       <p class="still-text klein-text">„An Bieter:innen senden“ legt je Firma eine Mail in den Postausgang; PDF und X83 entstehen beim Verschicken aus dem dann aktuellen Stand, die übrigen Unterlagen gehen im Original mit.</p>

@@ -34,11 +34,11 @@ export async function anhaengeBauen(db: Db, register: Modulregister, wer: Absend
       continue;
     }
     if (a.art === 'dokument') {   // das Original von dort, wo es liegt (Projektordner oder Speicher des Bauportals) – nur, wenn der Benutzer es sehen darf
-      const d = await alsBenutzer(db, wer, async (c) => (await c.query('select d.projekt, d.ort, d.pfad, d.name, p.ordner from o_dokument d join o_projekt p on p.id = d.projekt where d.id = $1 and not d.geloescht', [a.id])).rows[0] as
+      const d = await alsBenutzer(db, wer, async (c) => (await c.query('select d.projekt, d.ort, d.pfad, d.name, p.nummer, p.ordner from o_dokument d join o_projekt p on p.id = d.projekt where d.id = $1 and not d.geloescht', [a.id])).rows[0] as
         { projekt: string; ort: string; pfad: string; name: string; ordner: string | null } | undefined);
       if (!d) throw new Ablehnung('Ein Dokument für den Anhang gibt es nicht (mehr)');
       const teile: Buffer[] = [];
-      for await (const t of await originalLesen(db, { projekt: d.projekt, projektordner: d.ordner, ort: d.ort, pfad: d.pfad })) teile.push(Buffer.from(t as Uint8Array));
+      for await (const t of await originalLesen(db, { projekt: d.projekt, projektdaten: d, ort: d.ort, pfad: d.pfad })) teile.push(Buffer.from(t as Uint8Array));
       aus.push({ filename: d.name, content: Buffer.concat(teile), contentType: DATEIART[d.name.split('.').pop()!.toLowerCase()] ?? 'application/octet-stream' });
       continue;
     }

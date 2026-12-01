@@ -12,7 +12,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { ABLAGE_ID } from '../module/verwaltung/beipackzettel';
 import { FASSUNGEN, OFFICE_ENDUNGEN, OFFICE_NEU, ausDateiKennung, bearbeitbar, dateiKennung, discoveryLesen, editorAdresse, fassungsZiel, neuerName } from '../module/dateien/office';
 import type { Benutzer } from './anmeldung';
-import { Dienstfehler, dienst, geheimnisLesen, geheimnisSetzen, meldeDienstfehler, projektordnerVon, sauber, zugang, type Eintrag } from './ablage';
+import { Dienstfehler, dienst, geheimnisLesen, geheimnisSetzen, meldeDienstfehler, ordnerDesProjekts, projektordnerVon, sauber, zugang, type Eintrag } from './ablage';
 import { darf, type Db } from './db';
 
 import { endungVon } from '../kern/ablageordner';
@@ -102,8 +102,8 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; umgebung: string
     const f = (req.params as { f: string }).f, d = await pruefen(db, String((req.query as { access_token?: string }).access_token ?? ''), f);
     const ort = d ? ausDateiKennung(f) : null;
     if (!d || !ort) return null;
-    const p = (await db.query('select ordner from o_projekt where id = $1 and not geloescht', [istKennung(ort.projekt) ? ort.projekt : null])).rows[0];
-    return p?.ordner ? { d, ordner: String(p.ordner), pfad: sauber(ort.pfad) } : null;
+    const ordner = await ordnerDesProjekts(db, (await db.query('select nummer, ordner from o_projekt where id = $1 and not geloescht', [istKennung(ort.projekt) ? ort.projekt : null])).rows[0]);
+    return ordner ? { d, ordner, pfad: sauber(ort.pfad) } : null;
   };
   app.get('/wopi/files/:f', async (req, reply) => {
     const x = await datei(req); if (!x) return reply.code(401).send();

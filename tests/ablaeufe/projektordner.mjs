@@ -44,5 +44,16 @@ await a.getByRole('dialog').getByLabel('Projektnummer').fill('A490');
 await a.getByRole('dialog').getByRole('button', { name: 'Anlegen' }).click();
 await a.getByText(/Den Projektordner „A490 Wohnhaus Kray“ gibt es schon – er ist jetzt zugeordnet/).waitFor();
 ok(!(await a.getByRole('dialog', { name: 'Projektordner anlegen?' }).count()), 'vorhandener Ordner mit Unterordnern: keine Frage, nur zugeordnet');
+// Projekt ohne eingetragenen Ordner (z. B. aus dem bisherigen Bauportal übernommen): der Ordner wird wie bisher an der Projektnummer erkannt
+fs.mkdirSync(`${SMB}/A777 Altbau Steele/A777 Pläne`, { recursive: true }); fs.writeFileSync(`${SMB}/A777 Altbau Steele/A777 Pläne/Grundriss.pdf`, '%PDF-1.4');
+fs.mkdirSync(`${SMB}/A450 Siedlung/A450.2 Haus Zwei`, { recursive: true }); fs.writeFileSync(`${SMB}/A450 Siedlung/A450.2 Haus Zwei/Lage.txt`, 'x');
+const p777 = crypto.randomUUID(), p4502 = crypto.randomUUID(), p888 = crypto.randomUUID();
+await bef([{ objekt: 'projekt', art: 'anlegen', objektId: p777, werte: { nummer: 'A777', name: 'Altbau Steele' } }, { objekt: 'projekt', art: 'anlegen', objektId: p4502, werte: { nummer: 'A450.2', name: 'Haus Zwei' } },
+  { objekt: 'projekt', art: 'anlegen', objektId: p888, werte: { nummer: 'A888', name: 'ohne Ordner' } }]);
+const liste = async (projekt, pfad = '') => (await a.request.get(`${B}/api/ablage/liste?projekt=${projekt}&pfad=${encodeURIComponent(pfad)}`)).json();
+ok((await liste(p777)).eintraege?.some((x) => x.name === 'A777 Pläne'), 'ohne eingetragenen Ordner: „A777 Altbau Steele“ an der Nummer erkannt');
+ok((await liste(p777, 'A777 Pläne')).eintraege?.some((x) => x.name === 'Grundriss.pdf'), '… und darin weiter');
+ok((await liste(p4502)).eintraege?.some((x) => x.name === 'Lage.txt'), 'Unterprojekt A450.2 im Ordner des Hauptprojekts');
+ok(/keinen Ordner, der mit der Projektnummer beginnt/.test((await liste(p888)).fehler ?? ''), 'kein passender Ordner: klare Meldung');
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();
