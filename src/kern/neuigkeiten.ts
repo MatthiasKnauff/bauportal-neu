@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-01-angebot-pdf', zeit: '2026-12-01T20:00', stand: 'NEU', app: 'ava', ansicht: 'lv', titel: 'Angebote und LVs aus PDF: Erkennung wie bisher – und neues LV gleich aus der Datei',
+  { id: '2026-12-01-angebot-pdf', zeit: '2026-12-01T20:00', stand: 'a896e35', app: 'ava', ansicht: 'lv', titel: 'Angebote und LVs aus PDF: Erkennung wie bisher – und neues LV gleich aus der Datei',
     text: 'Das Lesen von PDFs, Scans und Fotos arbeitet jetzt wie im bisherigen Bauportal: Spaltenköpfe (Pos · Menge · Bezeichnung · EP · GP) geben die Spalten vor, Menge × EP = GP wird geprüft, Summen-, Übertrags- und MwSt-Zeilen fallen weg, die Summenzeile eines Titels wird nicht mehr zur Position, Ordnungszahlen wie „01. .1“ und „100 % Pauschale“ werden erkannt. Behoben: Bei manchen PDFs (z. B. Firmenangebote, deren Programm die Spalten nicht von links nach rechts schreibt) landeten alle Positionen im Langtext eines Titels. Neu im Fenster „Neues Leistungsverzeichnis“: „Aus PDF, Scan, Foto oder Word“ – ohne Bezeichnung heißt das LV wie die Datei. Handschriftlich ausgefüllte Preise in Scans bitte prüfen oder „mit KI lesen“.' },
   { id: '2026-12-01-gewerke-liste', zeit: '2026-12-01T19:00', stand: '7791fd3', app: 'adressen', titel: 'Gewerke je Kontakt einzeln, als kleine Marken (wie bisher)',
     text: 'Ein Kontakt kann mehrere Gewerke haben – wie Stichwörter und Tags ist jedes ein eigener Eintrag (Komma trennt). In der Tabelle stehen Gewerke, Stichwörter und Tags als kleine Marken. Beim Aufräumen wird jedes Gewerk für sich verglichen – „Malerbetrieb, Gerüstbau, Maler“ wird nicht mehr als ein Wert zum Zusammenführen vorgeschlagen.' },
