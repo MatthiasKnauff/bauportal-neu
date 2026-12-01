@@ -9,7 +9,6 @@ import type { Feld, ObjektModell, Werte } from '../kern/modell';
 import { Tabelle } from './baukasten/tabelle';
 import { auswahlAnlegen } from './baukasten/auswahl';
 import { LV_STATUS, NACHTRAGSSTAENDE, RUECKMELDUNGEN } from '../module/ava/beipackzettel';
-import { gaebEinlesen } from './uebernahme';
 import type { Mitte } from './baukasten/anpassung';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { lvBefehle, lvFolge, lvVon, projektdatenOeffnen } from './avakopf';
@@ -86,8 +85,6 @@ export function LvUeberblick(p: { lv: Zeile }): JSX.Element {
       <Show when={lage().warnungen.length}><p class="lvu-warn" role="note">{lage().warnungen.join(' · ')}</p></Show>
       <div class="reihe">
         <button type="button" class="knopf klein" onClick={() => druckOeffnen('ava.lv', p.lv.id)}>Drucken</button>
-        <button type="button" class="knopf klein" disabled={!positionenVon(p.lv.id).length} title="Angebotsaufforderung: das LV ohne Preise für die Bieter:innen" onClick={() => gaebAusgeben(p.lv)}>X83 ausgeben</button>
-        <Show when={darf('lv_position', 'schreiben')}><button type="button" class="knopf klein" title="X83/X86: Positionen mit diesem LV abgleichen · X84: ein Angebot mit Preisen einlesen" onClick={() => gaebEinlesen(String(p.lv.werte.projekt), p.lv.id)}>GAEB einlesen …</button></Show>
       </div>
     </div>
   );

@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-02-lv-karte-knoepfe', zeit: '2026-12-02T13:15', stand: 'NEU', app: 'ava', ansicht: 'lv', titel: 'LV-Karte: nur noch „Drucken“',
+    text: 'Wie bisher: In der Karte des LV stehen „X83 ausgeben“ und „GAEB einlesen …“ nicht mehr – GAEB läuft über Import und Export in der Menüleiste.' },
   { id: '2026-12-02-lv-details-lv', zeit: '2026-12-02T13:00', stand: '2dcb264', app: 'ava', ansicht: 'lv', titel: 'LV: Karte des LV rechts wie bisher',
     text: 'Ist im LV die Zeile des LV selbst markiert, steht rechts nur sein Überblick (Summen, Stand, Angebote, Abrechnung) mit „Drucken“ und „Eigenschaften …“ – die Angaben des LV stehen in den Ausschreibungsdaten.' },
   { id: '2026-12-02-lv-details-position', zeit: '2026-12-02T12:30', stand: '674fa81', app: 'ava', ansicht: 'lv', titel: 'LV: Position rechts wie bisher',
