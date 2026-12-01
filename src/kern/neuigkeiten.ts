@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-01-projektdaten', zeit: '2026-12-02T00:30', stand: 'NEU', app: 'verwaltung', ansicht: 'ablage', titel: 'Projektordner in der Verwaltung, Projektdaten aufgeräumt',
+    text: 'Welcher Ordner auf dem Dateiserver zu einem Projekt gehört, ordnet jetzt die Verwaltung zu: Ablage & Server → Projektordner (ohne Eintrag findet das Bauportal ihn über die Projektnummer). In den Projektdaten steht der Knopf nicht mehr; die Notiz steht zwischen „Beteiligte“ und „Wer arbeitet mit“.' },
   { id: '2026-12-01-spaltenbreite', zeit: '2026-12-02T00:00', stand: 'ed869b6', app: '', titel: 'Spaltenbreite wie in Excel – in allen Tabellen',
     text: 'In jeder Tabelle: die Trennlinie im Spaltenkopf ziehen ändert die Breite genau dieser Spalte, ein Doppelklick darauf macht alle Spalten so breit wie ihr Inhalt. Neu auch in Versand & Rücklauf, Nachverfolgen, Rechnungszeilen, Gewerke & Firmen und bei den Spalten je Bieter:in im Preisspiegel. Gezogene Breiten gelten genau, auch wenn die Tabelle dann schmaler als das Fenster ist.' },
   { id: '2026-12-01-start-zurueck', zeit: '2026-12-01T23:30', stand: 'b2fbd38', app: '', titel: 'Startseite: Zurück und Wieder mit denselben Zeichen wie überall',

@@ -357,17 +357,32 @@ function KontaktSchriftverkehr(p: { kontakt: Zeile }) {
   );
 }
 
-// ---------- Projekte: Ordner auf dem Dateiserver zuordnen ----------
-function OrdnerWahl(p: { projekt: Zeile }) {
-  const [offen, setOffen] = createSignal(false);
+// ---------- Verwaltung → Ablage & Server: Projektordner je Projekt (leer: gefunden nach der Projektnummer) ----------
+function ProjektOrdner() {
+  const [wahl, setWahl] = createSignal<Zeile | null>(null);
+  const projekte = () => lebende('projekt').sort((a, b) => String(a.werte.nummer ?? '').localeCompare(String(b.werte.nummer ?? ''), 'de', { numeric: true }));
+  const setzen = (z: Zeile, ordner: string) => ausfuehren({ objekt: 'projekt', art: 'aendern', objektId: z.id, werte: { ordner } }, ordner ? `Ordner von „${z.werte.name}“ zuordnen` : `Ordner von „${z.werte.name}“: wieder nach Projektnummer`);
+  const schreiben = () => darf('projekt', 'schreiben');
   return (
-    <Show when={darf('projekt', 'schreiben')}>
-      <div><button class="knopf" onClick={() => setOffen(true)}>Ordner auf dem Dateiserver wählen …</button></div>
-      <Show when={offen()}>
-        <OrdnerFenster start={String(p.projekt.werte.ordner ?? '')} onZu={() => setOffen(false)}
-          onWahl={(pfad) => { setOffen(false); ausfuehren({ objekt: 'projekt', art: 'aendern', objektId: p.projekt.id, werte: { ordner: pfad } }, `Ordner von „${p.projekt.werte.name}“ zuordnen`); }} />
-      </Show>
-    </Show>
+    <fieldset>
+      <legend>Projektordner</legend>
+      <p class="still-text klein-text">Ohne Eintrag findet das Bauportal den Ordner über die Projektnummer (Ordner, dessen Name mit ihr beginnt).</p>
+      <table class="ablagerollen">
+        <thead><tr><th>Projekt</th><th>Ordner auf dem Dateiserver</th><th /></tr></thead>
+        <tbody>
+          <For each={projekte()}>{(z) => (
+            <tr>
+              <td>{[z.werte.nummer, z.werte.name].filter(Boolean).join(' · ')}</td>
+              <td>{String(z.werte.ordner ?? '') || <span class="still-text">nach Projektnummer</span>}</td>
+              <td><Show when={schreiben()}><span class="reihe">
+                <button class="knopf klein" onClick={() => setWahl(z)} aria-label={`Ordner für ${String(z.werte.name ?? '')} wählen`}>wählen …</button>
+                <Show when={z.werte.ordner}><button class="knopf klein still" title="wieder nach der Projektnummer finden" onClick={() => setzen(z, '')}>✕</button></Show></span></Show></td>
+            </tr>
+          )}</For>
+        </tbody>
+      </table>
+      <Show when={wahl()} keyed>{(z) => <OrdnerFenster start={String(z.werte.ordner ?? '')} onZu={() => setWahl(null)} onWahl={(pfad) => { setWahl(null); setzen(z, pfad); }} />}</Show>
+    </fieldset>
   );
 }
 
@@ -402,7 +417,7 @@ function AblageVerbindung() {
           </Show>
         </fieldset>
       )} />
-    )}</Show><AblageRollen /></section>} />
+    )}</Show><AblageRollen /><ProjektOrdner /></section>} />
   );
 }
 
@@ -526,9 +541,10 @@ const ANPASSUNG: Record<string, Anpassung> = {
   importkatalog: { kartenZusatz: (z) => <Show when={darf('importkatalog', 'schreiben')}><ImportKatalogKarte katalog={z} /></Show> },
   projekt: {
     kachel: (z) => <ProjektKachel projekt={z} />,   // Projekte als Karten (wie im bisherigen Bauportal)
-    kartenZusatz: (z) => <><OrdnerWahl projekt={z} /><Beteiligte projekt={z} /><Mitglieder projekt={z} /></>,
+    // Beteiligte vor der Notiz, „Wer arbeitet mit“ danach (01.12.2026); den Projektordner ordnet die Verwaltung zu (Ablage & Server)
+    kartenZusatz: (z) => <Mitglieder projekt={z} />,
     nachNeu: (id) => void projektordnerFragen(id),   // Projektordner nach der Vorlage des Büros (wie bisher)
-    kartenEinschub: { Grundstück: (z) => <KatasterHolen projekt={z} /> },
+    kartenEinschub: { Grundstück: (z) => <KatasterHolen projekt={z} />, Termine: (z) => <Beteiligte projekt={z} /> },
     zelle: (f, z) => (f.name === 'status' ? <span class={`marke-${z.werte.status}`}>{f.optionen!.find((o) => o.wert === z.werte.status)?.titel}</span> : undefined),
   },
   // Gebäudemodell: in jeder seiner Ansichten lässt sich der Assistent starten und eine IFC-Datei einlesen

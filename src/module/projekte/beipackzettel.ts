@@ -67,7 +67,7 @@ export const projekt: ObjektModell = {
     { name: 'baubeginn', spalte: true, titel: 'Baubeginn', art: 'datum', kartenBreite: 2, gruppe: 'Termine' },
     { name: 'fertigstellung', spalte: true, titel: 'voraussichtliche Fertigstellung', art: 'datum', kartenBreite: 2, gruppe: 'Termine' },
     { name: 'uebergabe', titel: 'Übergabe an die Bauherr:in', art: 'datum', kartenBreite: 2, gruppe: 'Termine' },
-    { name: 'ordner', titel: 'Ordner auf dem Dateiserver', art: 'text', gruppe: 'Ablage' },
+    { name: 'ordner', titel: 'Ordner auf dem Dateiserver', art: 'text', verborgen: true },   // gepflegt in Verwaltung → Ablage & Server (Entscheidung 01.12.2026); leer: gefunden nach der Projektnummer
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Notiz' },
     { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
