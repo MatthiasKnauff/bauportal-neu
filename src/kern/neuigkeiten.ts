@@ -15,9 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-02-schienen', zeit: '2026-12-02T05:30', stand: 'NEU', app: '', titel: 'Zugeklappte Seiten: Leiste mit Symbolen',
+  { id: '2026-12-02-schienen', zeit: '2026-12-02T05:30', stand: '02886b9', app: '', titel: 'Zugeklappte Seiten: Leiste mit Symbolen',
     text: 'Wer links die Heftzwecke löst, sieht jetzt wie im alten Portal eine schmale Leiste mit den Symbolen der Ansichten – Klick wechselt die Ansicht, der Zeiger darauf zeigt den Namen. Rechts steht in der Leiste „Details“ senkrecht; darüber gleiten die Details wie bisher über den Inhalt. Oben in beiden Leisten die Heftzwecke zum Anheften.' },
-  { id: '2026-12-02-eigenschaften-design', zeit: '2026-12-02T05:30', stand: 'NEU', app: 'ava', titel: 'Eigenschaften einer Position: Kostengruppen als Tabelle, Aussehen wie die übrigen Fenster',
+  { id: '2026-12-02-eigenschaften-design', zeit: '2026-12-02T05:30', stand: '02886b9', app: 'ava', titel: 'Eigenschaften einer Position: Kostengruppen als Tabelle, Aussehen wie die übrigen Fenster',
     text: 'Unter „Weiteres“ stehen die Kostengruppen wie bisher als kleine Tabelle (DIN 276 2018-12, DIN 276 1981, Leistungsbereiche). Die Felder sehen aus wie in jeder Karte (Beschriftung darüber), Titel und Knöpfe wie in den übrigen Fenstern.' },
   { id: '2026-12-02-lv-leiste', zeit: '2026-12-02T05:00', stand: 'fb19a21', app: 'ava', titel: 'LV: Menüleiste wie bisher',
     text: 'Die Leiste im LV ist wieder wie im bisherigen Bauportal: Neu (LV, Gliederung, Position) · Bearbeiten (Nummerieren, Baudaten, Dokument ablegen) · Ansicht (Langtexte, Vorbemerkungen) · Datei (Import, Export, Drucken) · ganz rechts rot „Löschen“ für das LV. Art und Zeilen löschen stehen im Kontextmenü (und Entf), „Aus dem Gebäudemodell …“ ebenfalls im Kontextmenü, Archivieren in der Karte des LV („Im Archiv“). Die frühere „Kopierquelle“ heißt wie bisher „Baudaten“.' },
