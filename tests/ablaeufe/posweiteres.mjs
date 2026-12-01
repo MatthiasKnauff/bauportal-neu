@@ -92,6 +92,13 @@ await reiter('Allgemein');
 await karte.locator('textarea').first().click({ button: 'right' }); await a.waitForTimeout(200);
 ok(await a.getByRole('menuitem', { name: 'Bietertextergänzung einfügen …' }).count() === 1, 'Fenster: Kontextmenü am Langtext bietet die Bietertextergänzung (wie in der Zeile)');
 await a.keyboard.press('Escape'); await a.waitForTimeout(200);
+// d+d: ein Foto ins Fenster gezogen gehört zur Position im Fenster
+{ const vor = await fenster.locator('.schwebefenster-kopf strong').innerText();
+  await fenster.evaluate((el) => { const dt = new DataTransfer(); const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
+    dt.items.add(new File([png], 'foto.png', { type: 'image/png' })); for (const t of ['dragenter', 'dragover', 'drop']) el.dispatchEvent(new DragEvent(t, { bubbles: true, cancelable: true, dataTransfer: dt })); });
+  const d = a.getByRole('dialog').filter({ hasText: 'foto.png' }); await d.getByText(/gehört zu/).waitFor({ timeout: 20000 }).catch(() => {});
+  ok(await d.count() > 0 && (await d.innerText()).includes('gehört zu: ' + vor.replace(/^Eigenschaften · /, '')), 'd+d: Foto ins Fenster gezogen – Ablage-Dialog für diese Position');
+  await d.getByRole('button', { name: /Abbrechen|Überspringen/ }).first().click().catch(() => {}); await a.waitForTimeout(300); }
 await reiter('Grafik');
 ok(await karte.getByText(/Foto/).count() > 0, 'Reiter Grafik: Fotos und Skizzen');
 // „Neu“ im Fenster: neue Position darunter, das Fenster zeigt sie

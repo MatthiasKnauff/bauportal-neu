@@ -405,6 +405,8 @@ th[data-spalte] > .griff:hover, th[data-spalte] > .griff:active { background: va
 .platz-rechts { flex: none; display: flex; min-height: 0; }
 .reiter.links { order: -1; }
 /* zugeklappte Seiten: Leiste mit Symbolen (links) bzw. senkrechten Reitern (rechts) – wie im alten Portal */
+.alle-klappe { border: 0; background: transparent; color: var(--text-still); cursor: pointer; font-size: calc(15 * var(--px)); line-height: 1; padding: 0 calc(4 * var(--px)) 0 0; vertical-align: middle; }
+.alle-klappe:hover { color: var(--akzent); } .kq-alle { padding: 0 calc(4 * var(--px)); }
 .schiene { flex: none; width: calc(46 * var(--px)); display: flex; flex-direction: column; align-items: center; gap: calc(4 * var(--px)); padding: calc(6 * var(--px)) 0; border: 1px solid var(--rand); border-radius: calc(calc(12 * var(--px)) * var(--rund)); background: var(--flaeche); overflow-y: auto; }
 .schiene.links { order: -1; }
 .schiene hr { width: calc(26 * var(--px)); border: 0; border-top: 1px solid var(--rand); margin: calc(2 * var(--px)) 0; }

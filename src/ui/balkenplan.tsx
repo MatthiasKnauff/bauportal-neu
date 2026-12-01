@@ -9,7 +9,7 @@ import { zeilenZiehen } from './baukasten/zeilenzug';
 import { Zeichen } from './baukasten/zeichen';
 import { spaltenwahl, zusatzMessen } from './baukasten/spalten';
 import { zeilenwahl } from './baukasten/zeilenwahl';
-import { Klappe, Ordner } from './baukasten/baum';
+import { AlleKlappe, Klappe, Ordner } from './baukasten/baum';
 import { Spaltenfeld } from './baukasten/spaltenfeld';
 import { For, Show, createEffect, createMemo, createResource, createSelector, createSignal, onCleanup, onMount, untrack } from 'solid-js';
 import { unwrap } from 'solid-js/store';
@@ -789,7 +789,7 @@ export function Balkenplan(p: Mitte) {
             <div class="bzp-links bzp-kopfzellen" onContextMenu={(e) => { e.preventDefault(); setSpaltenFeld({ x: e.clientX, y: e.clientY }); }}>
               <For each={spalten()}>{(s) => (
                 // wie in jeder Tabelle: Kopf mit der Maus verschieben (Reihenfolge), an der Kante ziehen (Breite)
-                <div class="bzp-zelle" classList={{ rechts: !!s.rechts }} style={{ width: `${s.breite}px` }} {...(schmal() ? {} : spw.ziehbar(s.id))}>{s.titel}
+                <div class="bzp-zelle" classList={{ rechts: !!s.rechts }} style={{ width: `${s.breite}px` }} {...(schmal() ? {} : spw.ziehbar(s.id))}><Show when={s.id === spalten()[0]?.id && gruppenIds().length}><AlleKlappe zu={eingeklappt().size > 0} was="Gruppen" onKlick={(auf) => detail(auf ? 'fein' : 'grob')} /></Show>{s.titel}
                   <Show when={!schmal()}><i class="griff" {...spw.griff(s.id, { passend: spaltenPassend })} /></Show>
                 </div>)}</For>
             </div>

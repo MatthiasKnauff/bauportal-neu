@@ -32,7 +32,7 @@ import { gaebEinlesen } from './uebernahme';
 import { LvExcelFenster, lvExcelAusgeben, lvExcelEinlesen } from './lvexcel';
 import { LvAusDateiFenster, lvAusDatei } from './lvausdatei';
 import type { Mitte } from './baukasten/anpassung';
-import { Klappe, Ordner } from './baukasten/baum';
+import { AlleKlappe, Klappe, Ordner } from './baukasten/baum';
 import { zeigeMenue, type Menuepunkt } from './baukasten/kontextmenue';
 import type { Knopf } from './baukasten/menueleiste';
 import { spaltenwahl, zusatzMessen, type Spaltenart } from './baukasten/spalten';
@@ -509,6 +509,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
         ...auftrag,
         ...weg]);
   };
+  const titelIds = createMemo(() => zeilen().filter((z) => z.titel).map((z) => z.id));
   const umschalten = (id: string) => { const n = new Set(zu()); if (n.has(id)) n.delete(id); else n.add(id); setZu(n); };
   // wie bisher: ist genau ein Langtext offen – der der gewählten Zeile –, wandert er mit der Auswahl
   let vorige: string | null = null;
@@ -609,7 +610,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
         <Show when={spaltenFeld()}>{(o) => <Spaltenfeld spalten={spw} ort={o()} onZu={() => setSpaltenFeld(null)} />}</Show>
         <div class="lvt-tabelle">
           <div class="lvt-zeile lvt-kopf" role="row" title="Rechtsklick: Spalten wählen und ordnen" onContextMenu={(e) => { e.preventDefault(); setSpaltenFeld({ x: e.clientX, y: e.clientY }); }}>
-            <For each={spalten()}>{(s) =>  <div class="lvt-zelle" classList={{ rechts: !!s.rechts }} style={{ width: `${s.breite}px` }} role="columnheader" title={s.hilfe} {...(s.frei ? spwFrei().ziehbar(s.id) : spw.ziehbar(s.id))}>{s.kopf ? s.kopf() : s.titel}
+            <For each={spalten()}>{(s) =>  <div class="lvt-zelle" classList={{ rechts: !!s.rechts }} style={{ width: `${s.breite}px` }} role="columnheader" title={s.hilfe} {...(s.frei ? spwFrei().ziehbar(s.id) : spw.ziehbar(s.id))}><Show when={s.id === 'kurztext' && titelIds().length}><AlleKlappe zu={titelIds().some((t) => zu().has(t))} was="Gliederungspunkte" onKlick={(auf) => setZu(auf ? new Set<string>() : new Set(titelIds()))} /></Show>{s.kopf ? s.kopf() : s.titel}
               <i class="griff" {...(s.frei ? spwFrei() : spw).griff(s.id, { vorher: festhalten, passend: spaltenPassend })} /></div>}</For>
             <Show when={p.struktur}><div class="lvt-zelle lvt-aktionen" role="columnheader" aria-label="Aktionen" style={{ width: `${aktBreite()}px` }}><i class="griff" {...spwAkt.griff('aktionen', { passend: () => spwAkt.setzeBreite('aktionen', 124, true) })} /></div></Show>
           </div>

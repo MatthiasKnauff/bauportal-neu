@@ -9,7 +9,7 @@ import { ablageAus, ablageAusKatalog, type Ablage } from '../module/ava/kopierqu
 import { istText } from '../kern/lvarten';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
-import { Klappe, Ordner } from './baukasten/baum';
+import { AlleKlappe, Klappe, Ordner } from './baukasten/baum';
 import { lvFolge } from './avakopf';
 import { lebende, sicht } from './unterbau/abgleich';
 import { hinweis } from './unterbau/meldungen';
@@ -99,6 +99,7 @@ export function Kopierquelle(p: { ziel: Zeile; heftzwecke?: JSX.Element }): JSX.
           <label title={katalog() ? 'Mittlerer Preis des Katalogs, auf heute und die Region umgerechnet, als Schätzpreis' : 'Preise der Quelle als Schätzpreis'}><input type="checkbox" checked={preise()} onChange={(e) => { setPreise(e.currentTarget.checked); merken({ preise: e.currentTarget.checked }); }} /> Preise als Schätzung</label>
         </div>
       </div>
+      <Show when={!katalog() && zeilen().some((z) => z.titel)}><div class="kq-alle"><AlleKlappe zu={zu().size > 0} was="Gliederungspunkte" onKlick={(auf) => setZu(auf ? new Set<string>() : new Set(zeilen().filter((z) => z.titel).map((z) => z.id)))} /></div></Show>
       <div class="kq-liste" role="list" aria-label="Zeilen der Kopierquelle">
         <Show when={katalog()} fallback={
           <Show when={sichtbar().length} fallback={<p class="still-text">{lvId() ? 'Dieses LV hat noch keine Zeilen.' : 'In diesem Projekt gibt es kein anderes LV.'}</p>}>

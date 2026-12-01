@@ -89,4 +89,10 @@ await a.screenshot({ path: '/tmp/pruef/lvbearb.png' });
   const bei = await a.evaluate(() => [...document.querySelectorAll('.lvt-lang')].map((l) => { let e = l.previousElementSibling; while (e && !e.matches('.lvt-zeile[data-id]')) e = e.previousElementSibling; return e?.getAttribute('data-id') ?? l.parentElement?.className; }));
   ok(bei.length === 1 && bei[0] === id1, 'Langtext wandert mit der Auswahl: ' + bei.join(',') + ' (erwartet ' + id1 + ')'); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
+// wie bisher ⊞/⊟ am Kopf: alle Gliederungspunkte zu- und wieder aufklappen
+{ const n0 = await a.locator('.lvt-zeilen .lvt-zeile[data-id]').count();
+  await a.locator('.lvt-kopf .alle-klappe').click(); await a.waitForTimeout(200);
+  const n1 = await a.locator('.lvt-zeilen .lvt-zeile[data-id]').count();
+  await a.locator('.lvt-kopf .alle-klappe').click(); await a.waitForTimeout(200);
+  ok(n1 < n0 && await a.locator('.lvt-zeilen .lvt-zeile[data-id]').count() === n0, `Alle Gliederungspunkte zu (${n0} → ${n1}) und wieder auf`); }
 await br.close();

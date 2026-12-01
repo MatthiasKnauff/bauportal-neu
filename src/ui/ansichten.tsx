@@ -27,7 +27,7 @@ import { GebaeudeTeile } from './gebaeudeschritte';
 import { Kostenrahmen } from './kostenrahmen';
 import { KontaktOben, Kontaktwege, mitAnsprechpartner } from './kontaktwege';
 import { Nachschlagen } from './baukasten/nachschlagen';
-import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack, type JSX } from 'solid-js';
 import type { Ansicht, Beipackzettel } from '../kern/modul';
 import type { Zeile } from '../kern/befehl';
 import { ausfuehren, ausfuehrenMehrere, gemerkt, sicht, lebende, rueckgaengig, verlauf, verweisname } from './unterbau/abgleich';
@@ -93,7 +93,7 @@ import { neuerBericht } from '../module/bautagebuch/beipackzettel';
 import { aufraeumenOeffnen } from './aufraeumen';
 import { adressenEinlesen } from './adresseneinlesen';
 import { rechnungEinlesen } from './rechnungeinlesen';
-import { EingangAnsicht } from './dokumentablage';
+import { EingangAnsicht, ablageZiel, dokumenteAblegen, setAblageZiel } from './dokumentablage';
 import { kontaktAuswahl } from './kontaktauswahl';
 import { PruefSchluessel } from './pruefki';
 import { MailVersand, NachrichtAnhaenge } from './versand';
@@ -601,6 +601,8 @@ const ANPASSUNG: Record<string, Anpassung> = {
       { titel: 'Menge', felder: ['menge', 'mengen_rechenweg'], dazu: (q) => <PositionSumme pos={q} nur="aufmass" /> },
       { titel: 'Grafik', felder: [], dazu: (q) => <PositionBilder pos={q} /> }]),
     fensterEinschub: { art: (z) => <ZuschlagAuf pos={z} />, mengen_rechenweg: (z) => <MengeAusRechenweg pos={z} /> },
+    fensterDateien: (z) => { const t = `Position ${String(z.werte.oz ?? '')} ${String(z.werte.kurztext ?? '')}`.trim();
+      return { titel: `Fotos und Skizzen zu ${t}`, dateien: (f) => dokumenteAblegen(f, { zu: { objekt: 'lv_position', id: z.id, titel: t, art: 'lvbild' } }) }; },
     kartenOben: (z) => <GliederungUeberblick titel={z} />, kartenZusatz: (z) => PositionSumme({ pos: z }), kartenEinschub: { ep: (z) => <ZuschlagAuf pos={z} />, mengen_rechenweg: (z) => <MengeAusRechenweg pos={z} />, langtext: (z) => <PositionBilder pos={z} /> }, neuVorgabe: (vorh, schon) => {
     // im Nachtrag: dessen Nummer vorne (N1.0010, N1.0020 …), sonst hinter der letzten Position der Ausschreibung
     const nt = schon.nachtrag ? sicht.nachtrag?.[String(schon.nachtrag)] : undefined;
@@ -676,6 +678,8 @@ export function KarteImFensterZeigen() {
       <Detailkarte modell={m} zeile={z()} ohneKopf ohneRahmen zusatz={k.nurGruppen || tabs(z()) ? undefined : a.kartenZusatz} oben={k.ohneOben || k.nurGruppen || tabs(z()) ? undefined : a.kartenOben} einschub={tabs(z()) ? a.fensterEinschub ?? a.kartenEinschub : a.kartenEinschub}
         abschnitte={k.abschnitte} angabenReiter={k.nurGruppen ? undefined : a.fensterReiter} reiterGewaehlt={fensterReiterWahl()[k.objekt] ?? null} onReiterGewaehlt={(t) => setFensterReiterWahl({ ...fensterReiterWahl(), [k.objekt]: t })} feldKontext={a.kartenFeldKontext} reiter={k.nurGruppen ? undefined : a.kartenReiter} nurGruppen={k.nurGruppen} blaettern={mitBlaettern ? blaettern() : undefined} verborgen={k.verborgen} />}</Show>;
     if (k.schwebend) {
+      // solange das Fenster offen ist, gehören hineingezogene Dateien (d+d) zum Eintrag im Fenster
+      if (a.fensterDateien && darf('dokument', 'schreiben')) { const vorher = untrack(ablageZiel); createEffect(() => { const z = zeile(); setAblageZiel(z ? a.fensterDateien!(z) : vorher); }); onCleanup(() => setAblageZiel(vorher)); }
       const zurueck = () => { for (let i = verlauf().zurueck - seit(); i > 0; i--) rueckgaengig(); setSeit(verlauf().zurueck); };
       return <Schwebefenster titel={titel()} schluessel={`karte.${k.objekt}`} breite={a.fensterGroesse?.breite} hoehe={a.fensterGroesse?.hoehe} onZu={zu}
         blaettern={blaettern() ? { schritt: (s) => blaettern()!.onSchritt(s), vor: stelle().i > 0, nach: stelle().i < stelle().ids.length - 1 } : undefined}

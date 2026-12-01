@@ -9,6 +9,11 @@ export function Klappe(p: { zu: boolean; onKlick: () => void; titel?: string; fo
   return <button type="button" class="klappe" tabindex={p.fokus ? 0 : -1} aria-hidden={p.still ? 'true' : undefined} aria-label={p.still ? undefined : p.titel ?? (p.zu ? 'Aufklappen' : 'Zuklappen')} aria-expanded={p.still ? undefined : !p.zu}
     onClick={(e) => { e.stopPropagation(); p.onKlick(); }} classList={{ zu: p.zu }} />;   // Zeichen ▸/▾ aus dem Stil (wie bisher: ein Zeichen für alle Bäume)
 }
+/** Alles auf- bzw. zuklappen – in jedem Tabellenbaum gleich, wie bisher ⊞/⊟ am Kopf: ist noch etwas zu, klappt es alles auf, sonst alles zu. */
+export function AlleKlappe(p: { zu: boolean; onKlick: (auf: boolean) => void; was?: string }) {
+  const t = () => `Alle ${p.was ?? 'Ebenen'} ${p.zu ? 'aufklappen' : 'zuklappen'}`;
+  return <button type="button" class="alle-klappe" title={t()} aria-label={t()} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); p.onKlick(p.zu); }}>{p.zu ? '⊞' : '⊟'}</button>;
+}
 /** Ordner-Symbol für eine Ebene mit Unterpunkten. */
 export const Ordner = (p: { offen?: boolean }) => <span class="ordner" classList={{ offen: p.offen }}><Zeichen name="dateien" groesse={15} /></span>;
 

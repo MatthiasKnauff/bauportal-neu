@@ -15,6 +15,10 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-02-alle-klappen', zeit: '2026-12-02T06:00', stand: 'NEU', app: 'ava', titel: 'Alles auf- und zuklappen in den Bäumen (⊞/⊟)',
+    text: 'Wie bisher steht im Kopf der Bezeichnung ⊞ bzw. ⊟: ein Klick klappt alle Gliederungspunkte auf oder zu – im LV, in Preisspiegel, Aufträgen und Aufmaß, in den Baudaten (andere LVs) und im Bauzeitenplan (alle Gruppen).' },
+  { id: '2026-12-02-foto-dd', zeit: '2026-12-02T06:00', stand: 'NEU', app: 'ava', titel: 'Fotos per d+d ins Positionsfenster',
+    text: 'Ein Foto oder eine Skizze ins offene Fenster „Eigenschaften“ einer Position gezogen gehört gleich zu dieser Position (Reiter „Grafik“, im Ausdruck unter dem Langtext).' },
   { id: '2026-12-02-schienen', zeit: '2026-12-02T05:30', stand: '02886b9', app: '', titel: 'Zugeklappte Seiten: Leiste mit Symbolen',
     text: 'Wer links die Heftzwecke löst, sieht jetzt wie im alten Portal eine schmale Leiste mit den Symbolen der Ansichten – Klick wechselt die Ansicht, der Zeiger darauf zeigt den Namen. Rechts steht in der Leiste „Details“ senkrecht; darüber gleiten die Details wie bisher über den Inhalt. Oben in beiden Leisten die Heftzwecke zum Anheften.' },
   { id: '2026-12-02-eigenschaften-design', zeit: '2026-12-02T05:30', stand: '02886b9', app: 'ava', titel: 'Eigenschaften einer Position: Kostengruppen als Tabelle, Aussehen wie die übrigen Fenster',
