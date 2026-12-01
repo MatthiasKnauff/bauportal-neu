@@ -15,6 +15,10 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-02-datenfenster', zeit: '2026-12-02T04:30', stand: 'NEU', app: 'ava', titel: 'Projektdaten und Ausschreibungsdaten wieder wie bisher',
+    text: 'Beide Fenster sind wieder eine Seite mit einklappbaren Abschnitten: der erste offen, rechts im Kopf kurz, was drinsteht („2 eigene Werte · sonst vom Projekt“, „alles vom Projekt“). Die Ausschreibungsdaten eines LV beginnen wieder mit „Nur dieses LV“ (Vergabenummer, Gewerk, Kostengruppe, Kostenansatz, Termine, Ausführung, Bemerkung); darunter Ausschreibung, Angebotsaufforderung und Vertragsbedingungen. Offene und zugeklappte Abschnitte bleiben gemerkt.' },
+  { id: '2026-12-02-lv-aktionen', zeit: '2026-12-02T04:30', stand: 'NEU', app: 'ava', titel: 'LV: rechte Spalte mit NT breiter und ziehbar',
+    text: 'Die Spalte mit NT · ⇤ · ⇥ · Löschen schnitt „NT“ ab. Sie ist jetzt breit genug und lässt sich an ihrer Linie wie jede Spalte breiter oder schmaler ziehen.' },
   { id: '2026-12-02-eigenschaften-reiter', zeit: '2026-12-02T04:00', stand: '9420883', app: 'ava', titel: 'Eigenschaften einer Position wieder wie bisher',
     text: 'Doppelklick auf eine Position öffnet wieder das frei bewegliche Fenster wie im bisherigen Bauportal: am Kopf verschieben, an der Ecke die Größe ändern (Lage und Größe bleiben gemerkt), die Liste dahinter bleibt bedienbar. Im Kopf ↑ ↓ zum Blättern (auch Taste ↑ ↓ außerhalb der Felder, Bild↑/Bild↓), vier Reiter Allgemein · Weiteres · Menge · Grafik mit der Beschriftung links, unten Neu · Rückgängig · Schließen. Änderungen gelten sofort; Rückgängig nimmt zurück, was an dieser Position seit dem Öffnen geändert wurde.' },
   { id: '2026-12-02-spalten-linie', zeit: '2026-12-02T03:30', stand: 'e5033f9', app: '', titel: 'Spaltenbreite wie in Excel: die Linie greifen',

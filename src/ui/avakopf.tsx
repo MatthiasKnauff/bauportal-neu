@@ -28,7 +28,19 @@ export const lvFolge = (a: Zeile, b: Zeile) => Number(!!a.werte.archiviert) - Nu
 /** Die Ausschreibungsdaten eines LV als Fenster über der Ansicht – nur die Abschnitte, die nur die Ausschreibung betreffen
  *  (lv.eigeneFenster); Nummer, Bezeichnung, Gewerk usw. stehen in der Karte des LV. */
 export function ausschreibungsdatenOeffnen(z: { id: string; werte: Record<string, unknown> }): void {
-  karteOeffnen({ objekt: 'lv', id: z.id, titel: `Ausschreibungsdaten – LV ${[z.werte.nummer, z.werte.name].filter(Boolean).join(' ')}`, ohneOben: true, nurGruppen: modell('lv').eigeneFenster });
+  // wie bisher (ava-lv.js lvDaten, Entscheidung D1): eine Seite – „Nur dieses LV“ oben, darunter einklappbar, was für alle LVs des Projekts gilt
+  const kg = (w: Record<string, unknown>) => (w.kostengruppe ? `KG ${String(sicht.kostengruppe?.[String(w.kostengruppe)]?.werte.nummer ?? w.kostengruppe)}` : '');
+  karteOeffnen({ objekt: 'lv', id: z.id, titel: 'Ausschreibungsdaten', unter: `LV ${[z.werte.nummer, z.werte.name].filter(Boolean).join(' ')}`, breite: 620, ohneOben: true,
+    nurGruppen: modell('lv').eigeneFenster,
+    abschnitte: { schluessel: 'lvdaten', oben: { titel: 'Nur dieses LV', felder: NUR_DIESES_LV,
+      kurz: (l) => [sicht.gewerk?.[String(l.werte.gewerk ?? '')]?.werte.name, kg(l.werte), l.werte.abgabe ? `Abgabe ${String(l.werte.abgabe).split('-').reverse().join('.')}` : '',
+        l.werte.budget ? `${Number(l.werte.budget).toLocaleString('de-DE', { maximumFractionDigits: 0 })} €` : ''].filter(Boolean).join(' · ') } } });
+}
+/** Felder „Nur dieses LV“ wie bisher (bpcore/ausschreibung.py NUR_LV und VORSCHLAG) */
+const NUR_DIESES_LV = ['vergabenummer', 'gewerk', 'kostengruppe', 'budget', 'versand', 'abgabe', 'abgabe_zeit', 'eroeffnung', 'bindefrist', 'zuschlag', 'ausfuehrung_beginn', 'ausfuehrung_ende', 'notiz'];
+/** Projektdaten wie bisher (BPHead.projektDaten): eine Seite mit einklappbaren Abschnitten, der erste offen. */
+export function projektdatenOeffnen(id: string): void {
+  karteOeffnen({ objekt: 'projekt', id, titel: 'Projektdaten', unter: String(sicht.projekt?.[id]?.werte.name ?? ''), breite: 580, abschnitte: { schluessel: 'projektdaten' } });
 }
 
 export function gewaehltesLv(): Zeile | undefined {
@@ -86,7 +98,7 @@ function AvaKopf(p: Mitte): JSX.Element {
           {(a) => <span class="kopf-firma">{anzeige(modell('angebot').felder.find((f) => f.name === 'bieter')!, a().werte.bieter)}{a().werte.auftragsdatum ? ` · beauftragt am ${anzeige(modell('angebot').felder.find((f) => f.name === 'auftragsdatum')!, a().werte.auftragsdatum)}` : ''}</span>}
         </Show>
         {angaben().map(([k, w, t]) => <button type="button" class="kopf-angabe" title={t ? `Eigene Angaben dieses LV: ${t}` : 'Ausschreibungsdaten öffnen'} onClick={datenOeffnen}><small>{k}</small>{w}</button>)}
-          <button type="button" class="knopf klein" title="Projektdaten: Bauherr:in, Baustelle, Beteiligte, Termine – gelten für alle Apps des Projekts" onClick={() => karteOeffnen({ objekt: 'projekt', id: String(z().werte.projekt), titel: 'Projektdaten' })}><Zeichen name="bearbeiten" groesse={14} /> Projektdaten</button>
+          <button type="button" class="knopf klein" title="Projektdaten: Bauherr:in, Baustelle, Beteiligte, Termine – gelten für alle Apps des Projekts" onClick={() => projektdatenOeffnen(String(z().werte.projekt))}><Zeichen name="bearbeiten" groesse={14} /> Projektdaten</button>
           <button type="button" class="knopf klein" title="Ausschreibungsdaten dieses LV: Vergabenummer, Fristen, Ausführung, Kostenansatz" onClick={datenOeffnen}><Zeichen name="bearbeiten" groesse={14} /> Ausschreibungsdaten</button>
         </span>
       </div>
@@ -127,8 +139,8 @@ export function AvaProjektKopf(): JSX.Element {
         <span class="kopf-rechts">
           <Show when={wert('lv_vertragsart')}><span class="kopf-angabe"><small>Vertrag</small>{wert('lv_vertragsart')}</span></Show>
           <span class="kopf-angabe"><small>Strafe</small>{strafe()}</span>
-          <button type="button" class="knopf klein" title="Projektdaten: Bauherr:in, Baustelle, Beteiligte, Termine – gelten für alle Apps des Projekts" onClick={() => karteOeffnen({ objekt: 'projekt', id: z().id, titel: 'Projektdaten' })}><Zeichen name="bearbeiten" groesse={14} /> Projektdaten</button>
-          <button type="button" class="knopf klein" title="Ausschreibungsdaten des Projekts – gelten für alle LVs, solange ein LV nichts Eigenes einträgt" onClick={() => karteOeffnen({ objekt: 'projekt', id: z().id, titel: 'Ausschreibungsdaten (alle LVs)', nurGruppen: ['Ausschreibung (alle LVs)'] })}><Zeichen name="bearbeiten" groesse={14} /> Ausschreibungsdaten</button>
+          <button type="button" class="knopf klein" title="Projektdaten: Bauherr:in, Baustelle, Beteiligte, Termine – gelten für alle Apps des Projekts" onClick={() => projektdatenOeffnen(z().id)}><Zeichen name="bearbeiten" groesse={14} /> Projektdaten</button>
+          <button type="button" class="knopf klein" title="Ausschreibungsdaten des Projekts – gelten für alle LVs, solange ein LV nichts Eigenes einträgt" onClick={() => karteOeffnen({ objekt: 'projekt', id: z().id, titel: 'Ausschreibungsdaten', unter: 'alle LVs des Projekts', breite: 620, nurGruppen: ['Ausschreibung (alle LVs)'], abschnitte: { schluessel: 'projekt-lvdaten' } })}><Zeichen name="bearbeiten" groesse={14} /> Ausschreibungsdaten</button>
         </span>
       </div>
     )}</Show>

@@ -673,7 +673,7 @@ export function KarteImFensterZeigen() {
     const titel = () => k.titelVon?.(id()) ?? k.titel;
     const karte = (mitBlaettern: boolean) => <Show when={zeile()} fallback={<p class="still-text">Nicht (mehr) vorhanden.</p>}>{(z) =>
       <Detailkarte modell={m} zeile={z()} ohneKopf ohneRahmen zusatz={k.nurGruppen || tabs(z()) ? undefined : a.kartenZusatz} oben={k.ohneOben || k.nurGruppen || tabs(z()) ? undefined : a.kartenOben} einschub={tabs(z()) ? a.fensterEinschub ?? a.kartenEinschub : a.kartenEinschub}
-        angabenReiter={k.nurGruppen ? undefined : a.fensterReiter} reiterGewaehlt={fensterReiterWahl()[k.objekt] ?? null} onReiterGewaehlt={(t) => setFensterReiterWahl({ ...fensterReiterWahl(), [k.objekt]: t })} feldKontext={a.kartenFeldKontext} reiter={k.nurGruppen ? undefined : a.kartenReiter} nurGruppen={k.nurGruppen} blaettern={mitBlaettern ? blaettern() : undefined} verborgen={k.verborgen} />}</Show>;
+        abschnitte={k.abschnitte} angabenReiter={k.nurGruppen ? undefined : a.fensterReiter} reiterGewaehlt={fensterReiterWahl()[k.objekt] ?? null} onReiterGewaehlt={(t) => setFensterReiterWahl({ ...fensterReiterWahl(), [k.objekt]: t })} feldKontext={a.kartenFeldKontext} reiter={k.nurGruppen ? undefined : a.kartenReiter} nurGruppen={k.nurGruppen} blaettern={mitBlaettern ? blaettern() : undefined} verborgen={k.verborgen} />}</Show>;
     if (k.schwebend) {
       const zurueck = () => { for (let i = verlauf().zurueck - seit(); i > 0; i--) rueckgaengig(); setSeit(verlauf().zurueck); };
       return <Schwebefenster titel={titel()} schluessel={`karte.${k.objekt}`} breite={a.fensterGroesse?.breite} hoehe={a.fensterGroesse?.hoehe} onZu={zu}
@@ -684,7 +684,7 @@ export function KarteImFensterZeigen() {
         <div class="schwebe-karte">{karte(false)}</div>
       </Schwebefenster>;
     }
-    return <Dialog titel={titel()} breit onAbbrechen={verwerfen} geaendert={() => schritte() > 0}
+    return <Dialog titel={titel()} unter={k.unter} breit breite={k.breite} onAbbrechen={verwerfen} geaendert={() => schritte() > 0}
       knoepfe={<><Show when={k.neu && darf(k.objekt, 'schreiben')}><button type="button" class="knopf" title="neuer Eintrag darunter" onClick={() => gehe(k.neu!(id()))}>Neu</button></Show>
         <button type="button" class="knopf" data-abbrechen onClick={verwerfen}>Abbrechen</button><button type="button" class="knopf haupt" onClick={zu}>OK</button></>}>
       {karte(true)}

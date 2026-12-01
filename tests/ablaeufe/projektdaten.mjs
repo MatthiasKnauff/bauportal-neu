@@ -12,7 +12,10 @@ await a.getByRole('button', { name: /Projektdaten/ }).first().click();
 const d = a.getByRole('dialog', { name: 'Projektdaten' }); await d.waitFor();
 const t = await d.innerText();
 ok(!/Ordner auf dem Dateiserver/.test(t), 'kein Ordner in den Projektdaten');
-const i = (s) => t.indexOf(s);
+// wie bisher (BPHead.projektDaten): eine Seite mit einklappbaren Abschnitten, der erste offen, rechts kurz, was drinsteht (Namen statt Kennungen)
+ok(await d.locator('details.abschnitt').count() >= 4 && await d.locator('details.abschnitt').first().getAttribute('open') !== null, 'Projektdaten: Abschnitte, der erste offen');
+ok(!/[0-9a-f]{8}-[0-9a-f]{4}-/.test(await d.locator('details.abschnitt summary').allInnerTexts().then((l) => l.join(' '))), 'Kopfzeilen zeigen Namen, keine Kennungen');
+const i = (s) => t.toUpperCase().indexOf(s);
 ok(i('BETEILIGTE') >= 0 && i('BETEILIGTE') < i('NOTIZ') && i('NOTIZ') < i('WER ARBEITET MIT'), 'Reihenfolge: Beteiligte · Notiz · Wer arbeitet mit');
 await d.getByRole('button', { name: 'Abbrechen' }).click();
 await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Verwaltung$/ }) }).click(); await a.waitForTimeout(600);

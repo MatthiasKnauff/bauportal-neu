@@ -9,7 +9,7 @@ import { ausfuehren, ausfuehrenMehrere, ebenenWerte, fest, objektname, rueckgaen
 import { geerbt, wirksam } from '../../kern/erben';
 import { darf, modell, neueKennung } from '../unterbau/api';
 import { Dialog, VerwerfenFrage } from './dialog';
-import { FeldEingabe } from './feld';
+import { FeldEingabe, anzeige } from './feld';
 import { hinweis } from '../unterbau/meldungen';
 
 export function gruppen(m: ObjektModell, werte: Werte, verborgen: string[] = []): { titel: string; felder: Feld[] }[] {
@@ -71,6 +71,10 @@ export function Detailkarte(p: {
   /** Stellschraube: die Angaben in Reitern statt in Gruppen – je Reiter diese Felder in dieser Reihenfolge, Beschriftung links, dazu etwas
    *  darunter (wie bisher das Fenster „Eigenschaften“ einer Position: Allgemein · Weiteres · Menge · Grafik). Ohne Rückgabe wie sonst. */
   angabenReiter?: (z: Zeile) => { titel: string; felder: string[]; dazu?: (z: Zeile) => JSX.Element }[] | undefined;
+  /** Stellschraube: eine Seite mit einklappbaren Abschnitten wie bisher (Projektdaten, Ausschreibungsdaten): der erste offen, rechts im Kopf kurz,
+   *  was drinsteht („2 eigene Werte · sonst vom Projekt“); offen/zu gemerkt (schluessel). oben: ein erster Abschnitt aus diesen Feldern
+   *  (aus allen Gruppen, z. B. „Nur dieses LV“), kurz: eigene Kopfzeile dafür. */
+  abschnitte?: { schluessel: string; oben?: { titel: string; felder: string[]; kurz?: (z: Zeile) => string } };
   bestaetigen?: boolean;                   // statt × unten Abbrechen (nimmt mit Rückfrage alles seit dem Öffnen zurück) und OK – beides ruft onZu
 }) {
   const schreiben = () => darf(p.modell.name, 'schreiben');
@@ -115,15 +119,46 @@ export function Detailkarte(p: {
     <Show when={!schreiben()}><p class="still-text klein-text">Du kannst diese Angaben ansehen, aber nicht ändern.</p></Show>
   </>;
   const alleReiter = () => { const t = tabs(); return t ? [...t.map((x) => ({ titel: x.titel, inhalt: tabInhalt(x) })), ...reiterListe()] : reiterListe().length ? [{ titel: p.modell.titel, inhalt: angaben }, ...reiterListe()] : undefined; };
+  // ---- Abschnitte (Stellschraube abschnitte) ----
+  const abschnittListe = createMemo(() => {
+    const a = p.abschnitte; if (!a) return [];
+    const ob = a.oben, namen = new Set(ob?.felder ?? []);
+    const alle = new Map(gruppen(p.modell, wirksame(), p.verborgen).flatMap((g) => g.felder).map((f) => [f.name, f]));
+    const oben = ob ? [{ titel: ob.titel, felder: ob.felder.map((n) => alle.get(n)).filter((f): f is Feld => !!f) }] : [];
+    return [...oben, ...gruppenListe().map((g) => ({ titel: g.titel, felder: g.felder.filter((f) => !namen.has(f.name)) })).filter((g) => g.felder.length)];
+  });
+  const leerWert = (v: unknown) => v == null || v === '' || (Array.isArray(v) && !v.length);
+  const kurz = (g: { titel: string; felder: Feld[] }, i: number) => {
+    if (i === 0 && p.abschnitte?.oben?.kurz) return p.abschnitte.oben.kurz(p.zeile);
+    const erbend = g.felder.filter((f) => f.erbt && p.modell.erben);
+    if (erbend.length) {
+      const n = erbend.filter((f) => !leerWert(p.zeile.werte[f.name])).length;
+      const q = [...new Set(erbend.filter((f) => leerWert(p.zeile.werte[f.name])).map((f) => erbe(f)?.von).filter((x): x is string => !!x))];
+      return [n ? `${n} eigene${n === 1 ? 'r Wert' : ' Werte'}` : '', q.length ? (n ? 'sonst ' : 'alles ') + q.join(' / ') : ''].filter(Boolean).join(' · ');
+    }
+    return g.felder.filter((f) => !leerWert(p.zeile.werte[f.name]) && f.art !== 'ja_nein' && f.art !== 'langtext').slice(0, 2).map((f) => anzeige(f, p.zeile.werte[f.name] as Wert)).filter(Boolean).join(' · ').slice(0, 60);
+  };
+  const klappSchluessel = (t: string) => `bp.klapp.${p.abschnitte!.schluessel}:${t}`;
+  const offen = (t: string, i: number) => { try { const v = localStorage.getItem(klappSchluessel(t)); return v == null ? i === 0 : v === '1'; } catch { return i === 0; } };
+  // nach Titel gezeichnet, die Felder als Teile des Modells: eine Änderung zeichnet nichts neu (Fokus und offene Abschnitte bleiben)
+  const abschnittTitel = createMemo(() => abschnittListe().map((g) => g.titel), undefined, { equals: (a, b) => a.length === b.length && a.every((x, i) => x === b[i]) });
+  const abschnitte = () => <For each={abschnittTitel()}>{(titel, i) => {
+    const g = { titel, get felder() { return abschnittListe().find((x) => x.titel === titel)?.felder ?? []; } };
+    return <details class="abschnitt" data-gruppe={titel} open={untrack(() => offen(titel, i()))} onToggle={(e) => { try { localStorage.setItem(klappSchluessel(titel), e.currentTarget.open ? '1' : '0'); } catch { /* ohne Speicher */ } }}>
+      <summary><b>{titel}</b><small>{kurz(g, i())}</small></summary>
+      <div class="feldgruppe-inhalt"><For each={g.felder}>{feldZeile}</For></div>{p.einschub?.[titel]?.(p.zeile)}
+    </details>;
+  }}</For>;
   const angaben = () => <>
     {p.oben?.(p.zeile)}
-    <For each={gruppenTitel()}>{(titel) => {
+    <Show when={!p.abschnitte}><For each={gruppenTitel()}>{(titel) => {
       const g = { titel, get felder() { return gruppenListe().find((x) => x.titel === titel)?.felder ?? []; } };
       const felder = () => <For each={g.felder}>{feldZeile}</For>;
       return <>{p.modell.eingeklappt?.includes(g.titel)
         ? <details class="feldgruppe" data-gruppe={g.titel} open={p.gruppe === g.titel || undefined}><summary>{g.titel}</summary><div class="feldgruppe-inhalt">{felder()}</div></details>
         : <fieldset data-gruppe={g.titel}><Show when={g.titel}><legend>{g.titel === p.modell.titel ? artTitelVon(p.modell, p.zeile.werte) : g.titel}</legend></Show>{felder()}</fieldset>}{p.einschub?.[g.titel]?.(p.zeile)}</>;
-    }}</For>
+    }}</For></Show>
+    <Show when={p.abschnitte}>{abschnitte()}</Show>
     {p.zusatz?.(p.zeile)}
     <Show when={!schreiben()}><p class="still-text klein-text">Du kannst diese Angaben ansehen, aber nicht ändern.</p></Show>
     <Show when={schreiben() && fest(p.modell.name, p.zeile.werte)}><p class="still-text klein-text">Unterschrieben und gesperrt – Ergänzungen bitte als Nachtrag.</p></Show>

@@ -20,7 +20,11 @@ await a.request.post('http://localhost:8000/api/befehle', { data: { befehle: [{ 
 await kopf.getByRole('button', { name: /Ausschreibungsdaten/ }).click();
 const d = a.getByRole('dialog', { name: /Ausschreibungsdaten/ }); await d.waitFor();
 const feld = d.locator('.feld').filter({ has: a.locator('label', { hasText: /^Vergabeart/ }) });
-for (const g of ['Ausschreibung', 'Angebotsaufforderung', 'Vertragsbedingungen', 'Ausführung']) ok(await d.locator(`[data-gruppe="${g}"]`).count() === 1, `Gruppe „${g}“`);
+// wie bisher (D1): eine Seite – „Nur dieses LV“ oben offen, darunter einklappbar, rechts kurz, was drinsteht
+for (const g of ['Nur dieses LV', 'Ausschreibung', 'Angebotsaufforderung', 'Vertragsbedingungen']) ok(await d.locator(`details.abschnitt[data-gruppe="${g}"]`).count() === 1, `Abschnitt „${g}“`);
+ok(await d.locator('details.abschnitt').first().getAttribute('open') !== null, 'der erste Abschnitt offen');
+ok(/vom Projekt|vom Büro/.test(await d.locator('details.abschnitt[data-gruppe="Ausschreibung"] summary small').innerText()), 'Kopfzeile: „… vom Projekt“ – ' + await d.locator('details.abschnitt[data-gruppe="Ausschreibung"] summary small').innerText());
+{ const s = d.locator('details.abschnitt[data-gruppe="Ausschreibung"]'); if ((await s.getAttribute('open')) === null) await s.locator('summary').click(); }
 ok(await feld.getAttribute('data-geerbt') !== null && /Beschränkte/.test(await feld.innerText()), 'LV zeigt den Wert vom Projekt blass');
 ok(await feld.locator('.herkunft-geerbt').innerText() === 'vom Projekt', 'Kennzeichen „vom Projekt“');
 // 3. eigener Wert → ↺ zurück

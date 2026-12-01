@@ -12,7 +12,7 @@ import { LV_STATUS, NACHTRAGSSTAENDE, RUECKMELDUNGEN } from '../module/ava/beipa
 import { gaebEinlesen } from './uebernahme';
 import type { Mitte } from './baukasten/anpassung';
 import { Auswahlliste } from './baukasten/auswahlliste';
-import { lvFolge, lvVon } from './avakopf';
+import { lvFolge, lvVon, projektdatenOeffnen } from './avakopf';
 import { springeZu } from './sprung';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht, wirksameWerte } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung, ruf, zustand } from './unterbau/api';
@@ -30,7 +30,6 @@ import { allePositionenVon, angeboteVon, aufmassStand, epVon, gaebAusgeben, gpMi
 import { rechenweg } from '../kern/rechenweg';
 import { gliederungZahlen } from '../module/ava/gliederung';
 import { UST, lvEp } from '../module/ava/rechnung';
-import { karteOeffnen } from './kartendialog';
 import { positionZeigen } from './lvzeigen';
 import { zahlText } from './lvbearbeiten';
 import { DokumentListe, dokumenteAblegen, setAblageZiel } from './dokumentablage';
@@ -135,7 +134,7 @@ export function ProjektUeberblick(p: { projekt: Zeile; heftzwecke?: JSX.Element 
           <dt>Rechnungen zu prüfen</dt><dd><Show when={d().zuPruefen} fallback="0"><button type="button" class="verweis" onClick={() => springeZu('rechnung', d().erste!, { modul: 'ava', ansicht: 'rechnungen' })}><b>{d().zuPruefen}</b></button></Show></dd>
         </dl>
         <Show when={d().warn.length}><p class="lvu-warn" role="note">{d().warn.join(' · ')}</p></Show>
-        <div class="reihe"><button type="button" class="knopf klein" onClick={() => karteOeffnen({ objekt: 'projekt', id: p.projekt.id, titel: 'Projektdaten' })}>Projektdaten …</button></div>
+        <div class="reihe"><button type="button" class="knopf klein" onClick={() => projektdatenOeffnen(p.projekt.id)}>Projektdaten …</button></div>
       </div>
     </div>
   );

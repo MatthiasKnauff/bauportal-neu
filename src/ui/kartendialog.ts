@@ -13,7 +13,13 @@ export interface KartenAuftrag { objekt: string; id: string; titel: string; ohne
   verborgen?: string[];
   /** wie bisher „Eigenschaften“ einer Position: frei bewegliches Fenster (Baustein Schwebefenster) statt eines Fensters über der Ansicht –
    *  die Liste bleibt bedienbar, Änderungen gelten sofort, unten Neu · Rückgängig · Schließen */
-  schwebend?: boolean }
+  schwebend?: boolean;
+  /** wie bisher (Projektdaten, Ausschreibungsdaten): eine Seite mit einklappbaren Abschnitten – siehe Detailkarte „abschnitte“ */
+  abschnitte?: { schluessel: string; oben?: { titel: string; felder: string[]; kurz?: (z: import('../kern/befehl').Zeile) => string } };
+  /** neben dem Titel, still (z. B. das Projekt oder das LV) */
+  unter?: string;
+  /** Breite des Fensters in px (wie bisher: Projektdaten 580, Ausschreibungsdaten 620) */
+  breite?: number }
 const [karteImFenster, setKarteImFenster] = createSignal<KartenAuftrag | null>(null);
 export { karteImFenster, setKarteImFenster };
 /** Karte eines Eintrags im Fenster öffnen (ohneOben: ohne den Überblick über den Feldern, nur die Angaben). */
