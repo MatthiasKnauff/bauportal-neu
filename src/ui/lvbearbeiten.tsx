@@ -388,7 +388,8 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   const [neuFenster, setNeuFenster] = createSignal(false);
   p.m.setNeu(() => setNeuFenster(true));   // „LV“ unter Neu: Womit anfangen? (statt der leeren Karte)
   if (p.struktur) {
-    setLvBefehle({ neuesLv: () => setNeuFenster(true), gesperrt: () => !schreiben(),
+    setLvBefehle({ neuesLv: () => setNeuFenster(true), gesperrt: () => !schreiben(), eigenschaften: (id) => eigenschaften(id),
+      sperre: () => (vergeben() ? (gesperrt() ? 'gesperrt' : 'frei') : null), freischalten: () => freischalten(),
       positionHier: (titel) => { wahl.setMarkiert(titel); neu(false); }, umbenennen: (id) => { wahl.setMarkiert(id); bearbeiten(id, 'kurztext', undefined, true); } });
     onCleanup(() => setLvBefehle(null));
   }

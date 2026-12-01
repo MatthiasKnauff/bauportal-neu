@@ -178,6 +178,24 @@ export function GliederungUeberblick(p: { titel: Zeile }): JSX.Element {
   );
 }
 
+/** Details rechts im LV (wie bisher): über einer Position die Sperre des beauftragten LV mit „Freischalten“, am Gliederungspunkt sein Überblick. */
+export function LvDetailsOben(p: { zeile: Zeile }): JSX.Element {
+  const b = () => lvBefehle(), firma = () => { const a = lebende('angebot').find((x) => x.werte.lv === p.zeile.werte.lv && x.werte.beauftragt === true); return a ? name(a.werte.bieter) : 'die Firma'; };
+  return <Show when={p.zeile.werte.art !== 'titel'} fallback={<GliederungUeberblick titel={p.zeile} />}>
+    <Show when={b()?.sperre()}>{(s) => <div class="lv-sperre" classList={{ frei: s() === 'frei' }} role="note"><Zeichen name="schluessel" groesse={16} />
+      <span>Beauftragt an {firma()} – {s() === 'frei' ? 'Bearbeiten freigeschaltet' : 'Positionen gesperrt'}</span>
+      <button type="button" class="knopf klein" onClick={() => b()?.freischalten()}>{s() === 'frei' ? 'Wieder sperren' : 'Freischalten'}</button></div>}</Show>
+  </Show>;
+}
+/** … darunter (wie bisher): Gesamtpreis und EP des Auftrags, „Details bearbeiten …“ (das Fenster „Eigenschaften“) und ob die Position ein Nachtrag ist. */
+export function LvDetailsUnten(p: { zeile: Zeile }): JSX.Element {
+  return <Show when={p.zeile.werte.art !== 'titel'}>
+    <PositionSumme pos={p.zeile} />
+    <Show when={lvBefehle()}><div class="reihe"><button type="button" class="knopf klein" title="Alle Angaben der Position: Texte, Kostengruppen, Positionsart, Rechenweg der Menge, Fotos" onClick={() => lvBefehle()?.eigenschaften(p.zeile.id)}>Details bearbeiten …</button></div></Show>
+    <Show when={!istText(p.zeile.werte.art)}><fieldset data-gruppe="Nachtrag"><legend>Nachtrag</legend><PositionSchalter pos={p.zeile} nur="nachtrag" /></fieldset></Show>
+  </Show>;
+}
+
 /** Karte einer Zuschlagsposition (wie bisher Art Z): auf welche Positionen des LV der Satz gerechnet wird – zum Ankreuzen. */
 export function ZuschlagAuf(p: { pos: Zeile }): JSX.Element {
   const kandidaten = () => allePositionenVon(String(p.pos.werte.lv ?? '')).filter((q) => q.id !== p.pos.id && !istText(q.werte.art) && !istZuschlag(q.werte.art));
@@ -228,7 +246,8 @@ export function PositionBilder(p: { pos: Zeile; offen?: boolean }): JSX.Element 
 }
 
 /** Fenster „Eigenschaften“, Reiter „Weiteres“ (wie bisher): Schalter Nachtragsposition, Bedarfsposition (mit Gesamtpreis), entfällt, Schwerpunkt. */
-export function PositionSchalter(p: { pos: Zeile }): JSX.Element {
+/** nur: 'nachtrag' – nur der Schalter Nachtragsposition, darunter Nummer und Stand (wie bisher in den Details rechts im LV) */
+export function PositionSchalter(p: { pos: Zeile; nur?: 'nachtrag' }): JSX.Element {
   const w = () => p.pos.werte, art = () => String(w().art ?? 'normal'), bedarf = () => art() === 'bedarf';
   const schreiben = () => darf('lv_position', 'schreiben');
   const setze = (werte: Werte, titel: string) => ausfuehren({ objekt: 'lv_position', art: 'aendern', objektId: p.pos.id, werte }, titel);
@@ -244,6 +263,12 @@ export function PositionSchalter(p: { pos: Zeile }): JSX.Element {
   };
   const schalter = (titel: string, an: boolean, tun: () => void, gesperrt = false) => (
     <label class="pos-schalter" classList={{ gesperrt: gesperrt || !schreiben() }}><button type="button" role="switch" class="schalter" classList={{ aktiv: an }} aria-checked={an} disabled={gesperrt || !schreiben()} onClick={tun}><span /></button> {titel}</label>);
+  const nt = () => (w().nachtrag ? sicht.nachtrag?.[String(w().nachtrag)]?.werte : undefined);
+  if (p.nur === 'nachtrag') return <div class="feld breit">
+    <div class="pos-schalter-feld">{schalter('Die Position ist eine Nachtragsposition', !!w().nachtrag, nachtrag, !darf('nachtrag', 'schreiben'))}</div>
+    <Show when={nt()} fallback={<p class="still-text klein-text">Einschalten: wird Nachtrag „angemeldet“ mit der nächsten Nummer.</p>}>
+      {(n) => <p class="klein-text">Nummer <b>{String(n().nummer ?? '')}</b> · Stand <b>{NACHTRAGSSTAENDE.find((x) => x.wert === n().stand)?.titel ?? 'angemeldet'}</b></p>}</Show>
+  </div>;
   return <div class="pos-schalter-feld">
     {schalter('Die Position ist eine Nachtragsposition', !!w().nachtrag, nachtrag, !darf('nachtrag', 'schreiben'))}
     {schalter('Mit Gesamtpreis', w().mit_gp === true, () => setze({ mit_gp: !w().mit_gp }, 'Mit Gesamtpreis'), !bedarf())}

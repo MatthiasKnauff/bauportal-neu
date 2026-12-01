@@ -2371,3 +2371,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .ba-pdf-feld.offen { border: 1.5px solid #d64545; }
 .ba-pdf-feld.kreuz { cursor: pointer; padding: 0; } .ba-pdf-feld.kreuz.an::after { content: '✗'; display: grid; place-items: center; width: 100%; height: 100%; font-size: 10px; font-weight: 700; }
 .ba-pdf-feld:focus { outline: 2px solid #2a5bd7; z-index: 1; }
+/* Details rechts im LV (wie bisher): Sperre des beauftragten LV über der Position */
+.lv-sperre { display: flex; align-items: center; gap: calc(8 * var(--px)); margin: 0 0 calc(12 * var(--px)); padding: calc(7 * var(--px)) calc(10 * var(--px)); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: var(--warn-hell); color: var(--warn); font-size: calc(13 * var(--px)); }
+.lv-sperre > span { flex: 1; }
+.lv-sperre.frei { background: var(--gut-hell); color: var(--gut); }

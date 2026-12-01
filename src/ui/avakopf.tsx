@@ -23,7 +23,8 @@ const [aktivesLv, setAktivesLv] = createSignal<string | null>(null);
 export { setAktivesLv };
 /** Was die Karten oben (Projekt, Gliederungspunkt) im offenen LV auslösen können – gesetzt vom LV-Baum, solange er offen ist
  *  (wie bisher: „＋ Neues LV“, „＋ Position hier“, „Umbenennen“ in den Details). */
-export type LvBefehle = { neuesLv: () => void; positionHier: (titel: string) => void; umbenennen: (id: string) => void; gesperrt: () => boolean };
+export type LvBefehle = { neuesLv: () => void; positionHier: (titel: string) => void; umbenennen: (id: string) => void; gesperrt: () => boolean;
+  eigenschaften: (id: string) => void; sperre: () => 'gesperrt' | 'frei' | null; freischalten: () => void };
 export const [lvBefehle, setLvBefehle] = createSignal<LvBefehle | null>(null);
 
 /** Reihenfolge der LVs: nach Nummer, archivierte am Ende. */

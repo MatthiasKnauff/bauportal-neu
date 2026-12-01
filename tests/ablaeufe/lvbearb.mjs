@@ -112,5 +112,13 @@ ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
   await a.locator(`.lvt-zeile[data-id="${tid}"] .lvt-zelle`).nth(2).click(); await a.waitForTimeout(300);
   await a.locator('.lv-ueberblick').getByRole('button', { name: 'Umbenennen' }).click(); await a.waitForTimeout(200);
   ok(await a.locator(`.lvt-zeile[data-id="${tid}"] :is(input,textarea)`).count() === 1, '„Umbenennen“ öffnet den Kurztext des Gliederungspunkts'); await a.keyboard.press('Escape'); }
+// Position rechts wie bisher: Kopf „OZ Kurztext“, nur die Felder der Tabelle und Langtext, „Details bearbeiten …“, Nachtrag als Schalter
+{ const z = a.locator('.lvt-zeilen .lvt-zeile[data-id]:not(.titel)').first(); const oz = (await z.locator('.lvt-zelle').first().innerText()).match(/\d[\d.]*/)?.[0] ?? '';
+  await z.locator('.lvt-zelle').nth(2).click(); await a.waitForTimeout(300);
+  const k = a.locator('.karte').filter({ has: a.getByRole('button', { name: 'Details bearbeiten …' }) });
+  ok(await k.count() === 1 && (await k.locator('h2').first().innerText()).startsWith(oz), 'Position rechts: Kopf mit OZ ' + oz + ', „Details bearbeiten …“');
+  ok(await k.locator('fieldset[data-gruppe="Weiteres"], fieldset[data-gruppe="Druck"]').count() === 0 && await k.getByRole('switch', { name: /Nachtragsposition/ }).count() === 1, '… nur die Felder wie bisher, Nachtrag als Schalter');
+  await k.getByRole('button', { name: 'Details bearbeiten …' }).click(); await a.waitForTimeout(300);
+  ok(await a.locator('.schwebefenster').count() >= 1, '„Details bearbeiten …“ öffnet das Fenster „Eigenschaften“'); await a.keyboard.press('Escape'); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

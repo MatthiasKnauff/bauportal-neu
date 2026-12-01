@@ -81,7 +81,8 @@ export function Detailkarte(p: {
    *  was drinsteht („2 eigene Werte · sonst vom Projekt“); offen/zu gemerkt (schluessel). oben: ein erster Abschnitt aus diesen Feldern
    *  (aus allen Gruppen, z. B. „Nur dieses LV“), kurz: eigene Kopfzeile dafür. */
   ohneKi?: boolean;                        // ohne „KI-Vorschlag“ an langen Texten (z. B. im Fenster „Eigenschaften“ einer Position, kommt später)
-  nurFelder?: string[];                    // nur diese Felder (wie bisher: Klick auf einen Wert in der Druckvorschau – geändert, wo er herkommt)
+  nurFelder?: string[];                    // nur diese Felder, soweit sie gelten (Druckvorschau: der angeklickte Wert; LV rechts: die Felder wie bisher) – oben und zusatz bleiben
+  kopfTitel?: (z: Zeile) => string;        // Titel im Kopf statt des Namens (z. B. „01.0020 Decken streichen“ wie bisher in den Details des LV)
   abschnitte?: { schluessel: string; oben?: { titel: string; felder: string[]; kurz?: (z: Zeile) => string } };
   bestaetigen?: boolean;                   // statt × unten Abbrechen (nimmt mit Rückfrage alles seit dem Öffnen zurück) und OK – beides ruft onZu
 }) {
@@ -131,8 +132,11 @@ export function Detailkarte(p: {
   </>;
   const alleReiter = () => { const t = tabs(); return t && t.length === 1 && !reiterListe().length ? undefined : t ? [...t.map((x) => ({ titel: x.titel, inhalt: tabInhalt(x) })), ...reiterListe()] : reiterListe().length ? [{ titel: p.modell.titel, inhalt: angaben }, ...reiterListe()] : undefined; };
   // ---- nur einzelne Felder (Stellschraube nurFelder) ----
+  const nurListe = () => p.nurFelder!.map((n) => p.modell.felder.find((f) => f.name === n)).filter((f): f is Feld => !!f && gilt(f, wirksame(), p.modell));
   const nurDiese = () => <>
-    <fieldset data-gruppe=""><For each={p.nurFelder!.map((n) => p.modell.felder.find((f) => f.name === n)).filter((f): f is Feld => !!f)}>{(f) => feldZeile(f)}</For></fieldset>
+    {p.oben?.(p.zeile)}
+    <Show when={nurListe().length}><fieldset data-gruppe=""><For each={nurListe()}>{(f) => feldZeile(f)}</For></fieldset></Show>
+    {p.zusatz?.(p.zeile)}
     <Show when={!schreiben()}><p class="still-text klein-text">Du kannst diese Angaben ansehen, aber nicht ändern.</p></Show>
   </>;
   // ---- Abschnitte (Stellschraube abschnitte) ----
@@ -190,7 +194,7 @@ export function Detailkarte(p: {
     </Show>
   </>;
   return (
-    <Kartenrahmen label={`${p.modell.titel} ${titel()}`} ref={(el) => (karte = el)} titel={titel() || p.modell.titel} onZu={p.bestaetigen ? undefined : p.onZu} heftzwecke={p.heftzwecke}
+    <Kartenrahmen label={`${p.modell.titel} ${titel()}`} ref={(el) => (karte = el)} titel={p.kopfTitel?.(p.zeile) || titel() || p.modell.titel} onZu={p.bestaetigen ? undefined : p.onZu} heftzwecke={p.heftzwecke}
       ohneKopf={p.ohneKopf} ohneRahmen={p.ohneRahmen} schliessenZeichen={p.symbole?.schliessen}
       knoepfe={<Show when={p.heftzwecke}><button class="knopf still nur-breit" aria-label="In eigenem Fenster öffnen" title="In eigenem Fenster öffnen" onClick={() => inEigenemFenster(p.modell, p.zeile.id)}>{p.symbole?.fenster ?? '⧉'}</button></Show>}
       unterKopf={<Show when={p.blaettern && p.blaettern.anzahl > 1}>{(_) => { const b = () => p.blaettern!; return (

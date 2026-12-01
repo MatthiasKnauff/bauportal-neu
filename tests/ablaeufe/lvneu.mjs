@@ -16,7 +16,7 @@ pruef(/LVs in Ausschreibung/.test(await rechts()) && /Rechnungen zu prüfen/.tes
 await zeilen.filter({ hasText: 'Innenwände' }).first().click(); await a.waitForTimeout(500);
 let r = await rechts();
 pruef(/Anteil am LV/.test(r), 'Gliederungspunkt: Summe und Anteil am LV');
-pruef(/GLIEDERUNGSPUNKT/i.test(r) && /Gliederungspunkt löschen/.test(r) && !/Position löschen/.test(r), 'Karte heißt Gliederungspunkt');
+pruef(/\d+\s+Innenwände/.test(r) && /Position hier/.test(r) && !/Position löschen/.test(r), 'Karte des Gliederungspunkts wie bisher: „OZ Bezeichnung“, „＋ Position hier“');
 await zeilen.filter({ hasText: 'Wände streichen' }).first().click({ button: 'right' }); await a.waitForTimeout(300);
 const km = await a.locator('.kontextmenue').innerText(); pruef(/Strg\+C/.test(km) && /Entf/.test(km), 'Kontextmenü mit Tastenkürzeln'); await a.keyboard.press('Escape');
 await leiste.getByRole('button', { name: 'Drucken' }).click(); await a.waitForTimeout(300);
