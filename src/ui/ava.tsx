@@ -191,15 +191,16 @@ export function ZuschlagAuf(p: { pos: Zeile }): JSX.Element {
 }
 
 /** Karte einer Position: der Gesamtpreis (und warum er nicht zählt), wenn vergeben der EP des Auftrags und das Aufmaß bisher (wie bisher). */
-export function PositionSumme(p: { pos: Zeile }): JSX.Element {
+/** nur: nur diese Zeile (im Fenster „Eigenschaften“ wie bisher: EP Auftrag unter „Allgemein“, Aufmaß unter „Menge“) */
+export function PositionSumme(p: { pos: Zeile; nur?: 'auftrag' | 'aufmass' }): JSX.Element {
   const lvId = () => String(p.pos.werte.lv ?? '');
   const epAuftrag = createMemo(() => (lvZahlen(lvId()).auftrag ? epVon(lvId())(p.pos) : null));
   const aufmass = createMemo(() => aufmassStand(lvId()).get(p.pos.id) ?? 0);
   const einheit = () => String(p.pos.werte.einheit ?? '');
   return <Show when={!istText(p.pos.werte.art)}>
-    <p class="ava-gp">Gesamtpreis geschätzt: <b>{eur(gpMit(p.pos))} €</b>{!zaehlt(p.pos) ? ' – zählt nicht zur Summe des LV' : ''}</p>
-    <Show when={epAuftrag() != null}><p class="ava-gp">EP Auftrag: <b>{eur(epAuftrag()!)} €</b></p></Show>
-    <Show when={aufmass()}><p class="ava-gp">Aufmaß bisher: <b>{zahlText(aufmass())} {einheit()}</b>{zahl(p.pos.werte.menge) ? ` · ${Math.round(aufmass() / zahl(p.pos.werte.menge) * 100)} % der LV-Menge` : ''}</p></Show>
+    <Show when={!p.nur}><p class="ava-gp">Gesamtpreis geschätzt: <b>{eur(gpMit(p.pos))} €</b>{!zaehlt(p.pos) ? ' – zählt nicht zur Summe des LV' : ''}</p></Show>
+    <Show when={p.nur !== 'aufmass' && epAuftrag() != null}><p class="ava-gp">EP Auftrag: <b>{eur(epAuftrag()!)} €</b></p></Show>
+    <Show when={p.nur !== 'auftrag' && (aufmass() || p.nur)}><p class="ava-gp">{aufmass() ? <>Aufmaß bisher: <b>{zahlText(aufmass())} {einheit()}</b>{zahl(p.pos.werte.menge) ? ` · ${Math.round(aufmass() / zahl(p.pos.werte.menge) * 100)} % der LV-Menge` : ''}</> : <span class="still-text">Aufmaß: noch keines</span>}</p></Show>
   </Show>;
 }
 

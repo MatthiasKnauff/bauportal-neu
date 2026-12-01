@@ -68,6 +68,9 @@ export function Detailkarte(p: {
   ohneRahmen?: boolean;                    // ohne eigenen Rahmen – sie steht schon in einer Fläche (Fenster, Bautagebuch rechts)
   gruppe?: string;                         // zu dieser Gruppe springen und ihr erstes Feld wählen (z. B. „Wetter“ beim Stift am Wetter)
   nurGruppen?: string[];                   // nur diese Gruppen (z. B. die Kopfdaten des Tagesberichts direkt im Bericht)
+  /** Stellschraube: die Angaben in Reitern statt in Gruppen – je Reiter diese Felder in dieser Reihenfolge, Beschriftung links, dazu etwas
+   *  darunter (wie bisher das Fenster „Eigenschaften“ einer Position: Allgemein · Weiteres · Menge · Grafik). Ohne Rückgabe wie sonst. */
+  angabenReiter?: (z: Zeile) => { titel: string; felder: string[]; dazu?: (z: Zeile) => JSX.Element }[] | undefined;
   bestaetigen?: boolean;                   // statt × unten Abbrechen (nimmt mit Rückfrage alles seit dem Öffnen zurück) und OK – beides ruft onZu
 }) {
   const schreiben = () => darf(p.modell.name, 'schreiben');
@@ -101,11 +104,22 @@ export function Detailkarte(p: {
     const g = p.gruppe; if (!g) return;
     queueMicrotask(() => { const f = [...karte.querySelectorAll<HTMLElement>('[data-gruppe]')].find((x) => x.dataset.gruppe === g); if (!f) return; f.scrollIntoView({ block: 'start' }); f.querySelector<HTMLElement>('input, select, textarea, button')?.focus(); });
   });
+  // ein Feld der Karte – in den Gruppen wie in den Reitern gleich
+  const feldZeile = (f: Feld) => <><FeldEingabe feld={f} breit={f.name === p.modell.anzeigeFeld} wert={p.zeile.werte[f.name] ?? null} erbe={erbe(f)} fehler={fehler[f.name]} gesperrt={!schreiben() || fest(p.modell.name, p.zeile.werte, f.name)} herkunft={p.zeile.herkunft?.[f.name]} objekt={p.modell.name} zusammenhang={p.zeile.werte} onWert={(w, herkunft) => aendern(f, w, herkunft)}  kontext={p.feldKontext?.[f.name] ? (e, el) => p.feldKontext![f.name]!(p.zeile, e, el) : undefined} />{p.einschub?.[f.name]?.(p.zeile)}</>;
+  // Reiter statt Gruppen: die Felder, die gerade gelten (wenn, verborgen), in der Reihenfolge des Reiters
+  const geltende = createMemo(() => new Map(gruppenListe().flatMap((g) => g.felder).map((f) => [f.name, f])));
+  const tabs = () => p.angabenReiter?.(p.zeile);
+  const tabInhalt = (t: { titel: string; felder: string[]; dazu?: (z: Zeile) => JSX.Element }) => () => <>
+    <fieldset class="beschriftung-links" data-gruppe={t.titel}><For each={t.felder.filter((n) => geltende().has(n))}>{(n) => feldZeile(geltende().get(n)!)}</For></fieldset>
+    {t.dazu?.(p.zeile)}
+    <Show when={!schreiben()}><p class="still-text klein-text">Du kannst diese Angaben ansehen, aber nicht ändern.</p></Show>
+  </>;
+  const alleReiter = () => { const t = tabs(); return t ? [...t.map((x) => ({ titel: x.titel, inhalt: tabInhalt(x) })), ...reiterListe()] : reiterListe().length ? [{ titel: p.modell.titel, inhalt: angaben }, ...reiterListe()] : undefined; };
   const angaben = () => <>
     {p.oben?.(p.zeile)}
     <For each={gruppenTitel()}>{(titel) => {
       const g = { titel, get felder() { return gruppenListe().find((x) => x.titel === titel)?.felder ?? []; } };
-      const felder = () => <For each={g.felder}>{(f) => <><FeldEingabe feld={f} breit={f.name === p.modell.anzeigeFeld} wert={p.zeile.werte[f.name] ?? null} erbe={erbe(f)} fehler={fehler[f.name]} gesperrt={!schreiben() || fest(p.modell.name, p.zeile.werte, f.name)} herkunft={p.zeile.herkunft?.[f.name]} objekt={p.modell.name} zusammenhang={p.zeile.werte} onWert={(w, herkunft) => aendern(f, w, herkunft)}  kontext={p.feldKontext?.[f.name] ? (e, el) => p.feldKontext![f.name]!(p.zeile, e, el) : undefined} />{p.einschub?.[f.name]?.(p.zeile)}</>}</For>;
+      const felder = () => <For each={g.felder}>{feldZeile}</For>;
       return <>{p.modell.eingeklappt?.includes(g.titel)
         ? <details class="feldgruppe" data-gruppe={g.titel} open={p.gruppe === g.titel || undefined}><summary>{g.titel}</summary><div class="feldgruppe-inhalt">{felder()}</div></details>
         : <fieldset data-gruppe={g.titel}><Show when={g.titel}><legend>{g.titel === p.modell.titel ? artTitelVon(p.modell, p.zeile.werte) : g.titel}</legend></Show>{felder()}</fieldset>}{p.einschub?.[g.titel]?.(p.zeile)}</>;
@@ -134,9 +148,9 @@ export function Detailkarte(p: {
           <span>{b().nr} von {b().anzahl}</span>
           <button class="knopf klein still" aria-label="Nächster Eintrag" disabled={b().nr >= b().anzahl} onClick={() => b().onSchritt(1)}>›</button>
         </div>); }}</Show>}
-      reiter={reiterListe().length ? [{ titel: p.modell.titel, inhalt: angaben }, ...reiterListe()] : undefined}
-      reiterWahl={p.onReiterGewaehlt ? 1 + reiterListe().findIndex((r) => r.titel === p.reiterGewaehlt) : reiter()}
-      onReiterWahl={(i) => (p.onReiterGewaehlt ? p.onReiterGewaehlt(i ? reiterListe()[i - 1]?.titel ?? null : null) : setReiter(i))}>
+      reiter={alleReiter()}
+      reiterWahl={p.onReiterGewaehlt ? Math.max(0, (alleReiter() ?? []).findIndex((r, i) => i > 0 && r.titel === p.reiterGewaehlt)) : reiter()}
+      onReiterWahl={(i) => (p.onReiterGewaehlt ? p.onReiterGewaehlt(i ? alleReiter()?.[i]?.titel ?? null : null) : setReiter(i))}>
       {angaben()}
     </Kartenrahmen>
   );

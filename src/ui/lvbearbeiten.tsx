@@ -455,7 +455,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   const posTitel = (id: string) => { const w = sicht.lv_position?.[id]?.werte; return `Eigenschaften · ${w?.art === 'titel' ? 'Gliederungspunkt' : 'Position'} ${String(w?.oz ?? '')} ${String(w?.kurztext ?? '').slice(0, 50)}`.trim(); };
   const eigenschaften = (id: string) => {
     zeigen(id);
-    karteOeffnen({ objekt: 'lv_position', id, titel: posTitel(id), titelVon: posTitel, reihe: lvReihe, onEintrag: zeigen, verborgen: ['projekt', 'lv', 'reihe'],
+    karteOeffnen({ objekt: 'lv_position', id, titel: posTitel(id), titelVon: posTitel, reihe: lvReihe, onEintrag: zeigen, verborgen: ['projekt', 'lv', 'reihe'], schwebend: true,
       neu: schreiben() && p.struktur ? (nach) => { wahl.setMarkiert(nach); neu(false, 'normal', false); return wahl.markiert() ?? undefined; } : undefined });
   };
   // Doppelklick wie bisher (ava-bearbeiten.js, ava-auftraege.js): Position → Eigenschaften (bzw. die Stellschraube), Gliederungspunkt → seine Eigenschaften.

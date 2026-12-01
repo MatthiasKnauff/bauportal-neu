@@ -125,13 +125,20 @@ main { flex: 1; min-height: 0; display: flex; }
 .karte fieldset, .schritt-inhalt fieldset { border: 0; padding: 0; margin: calc(14 * var(--px)) 0 0; display: flex; flex-direction: column; gap: calc(10 * var(--px)); }
 /* Karte zweispaltig, sobald Platz ist (wie im bisherigen Bauportal): kurze Felder nebeneinander, Name, Langtexte und Auswahlknöpfe über die ganze Breite */
 .karte-inhalt { container-type: inline-size; }
+/* Reiter mit Beschriftung links (wie bisher das Fenster „Eigenschaften“ einer Position: .fm 9rem | Feld) – Stellschraube angabenReiter */
+.karte fieldset.beschriftung-links { display: grid; grid-template-columns: calc(150 * var(--px)) minmax(0, 1fr); gap: calc(8 * var(--px)) calc(12 * var(--px)); align-items: center; }
+.karte fieldset.beschriftung-links > .feld { display: contents; }
+.karte fieldset.beschriftung-links > .feld > label { grid-column: 1; align-self: center; }
+.karte fieldset.beschriftung-links > .feld > :not(label) { grid-column: 2; }
+.karte fieldset.beschriftung-links > :not(.feld) { grid-column: 2; }
+@media (max-width: 760px) { .karte fieldset.beschriftung-links { grid-template-columns: minmax(0, 1fr); } .karte fieldset.beschriftung-links > * , .karte fieldset.beschriftung-links > .feld > * { grid-column: 1 !important; } }
 @container (min-width: 430px) {
   /* aufklappbare Gruppen: das Raster sitzt auf einem inneren Kasten – den Inhalt von <details> legt der Browser sonst als EIN Kästchen ins Raster */
-  .karte fieldset, .karte .feldgruppe-inhalt { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: calc(10 * var(--px)) calc(12 * var(--px)); align-items: end; }
-  .karte fieldset > .feld, .karte .feldgruppe-inhalt > .feld { grid-column: span var(--karten-breite, 3); }
-  .karte fieldset > legend, .karte fieldset > .feld.breit, .karte .feldgruppe-inhalt > .feld.breit { grid-column: 1 / -1; }
+  .karte fieldset:not(.beschriftung-links), .karte .feldgruppe-inhalt { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: calc(10 * var(--px)) calc(12 * var(--px)); align-items: end; }
+  .karte fieldset:not(.beschriftung-links) > .feld, .karte .feldgruppe-inhalt > .feld { grid-column: span var(--karten-breite, 3); }
+  .karte fieldset:not(.beschriftung-links) > legend, .karte fieldset:not(.beschriftung-links) > .feld.breit, .karte .feldgruppe-inhalt > .feld.breit { grid-column: 1 / -1; }
   /* alles, was kein Eingabefeld ist (Erklärtext, Listen, Knöpfe), steht über die ganze Breite – sonst fiele es in eine Sechstelspalte */
-  .karte fieldset > :not(.feld), .karte .feldgruppe-inhalt > :not(.feld) { grid-column: 1 / -1; }
+  .karte fieldset:not(.beschriftung-links) > :not(.feld), .karte .feldgruppe-inhalt > :not(.feld) { grid-column: 1 / -1; }
 }
 .karte legend, .schritt-inhalt legend { font-size: calc(12 * var(--px)); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-still); padding: 0; margin-bottom: calc(8 * var(--px)); }
 .karte-fuss { margin-top: calc(22 * var(--px)); }
@@ -842,6 +849,8 @@ td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb,
 .schwebefenster-inhalt { flex: 1; min-height: 0; overflow: auto; display: flex; }
 .schwebefenster-kopf strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .schwebefenster-inhalt > * { width: 100%; }
+.schwebe-karte { padding: calc(8 * var(--px)) calc(12 * var(--px)); min-height: 0; }
+.schwebefenster-fuss { display: flex; gap: calc(6 * var(--px)); align-items: center; flex-wrap: wrap; padding: calc(6 * var(--px)) calc(10 * var(--px)); border-top: 1px solid var(--rand); background: var(--still-hell); flex: none; } .schwebefenster-fuss .luecke { flex: 1; }
 td.aktiv-zelle { outline: 2px solid var(--akzent); outline-offset: -2px; }
 /* Baustein Schlagworte */
 .schlagworte-zeile { display: flex; flex-wrap: wrap; gap: calc(4 * var(--px)); align-items: center; min-height: calc(38 * var(--px)); padding: calc(4 * var(--px)) calc(6 * var(--px)); border: 1px solid var(--rand-stark); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: var(--flaeche); }

@@ -18,15 +18,33 @@ await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Aussch
 await a.locator('.lvt-lv', { hasText: 'Prüf-LV Eigenschaften' }).first().click(); await a.waitForTimeout(600);
 const zeile = (t) => a.locator('.lvt-zeilen .lvt-zeile[data-id]', { hasText: t }).first();
 const p = (k) => S.lv_position.find((x) => x.werte.lv === lv2 && x.werte.kurztext === k && !x.geloescht);
-const fenster = a.getByRole('dialog').filter({ hasText: 'Eigenschaften' });
+const fenster = a.locator('.schwebefenster').filter({ hasText: 'Eigenschaften' });
 const karte = fenster.locator('.karte').first();
 // wie bisher: „Eigenschaften“ öffnet ein Fenster mit allen Angaben (Wunsch 01.12.2026) – OK übernimmt
 const eig = async (t) => { await zeile(t).hover(); await zeile(t).getByRole('button', { name: 'Eigenschaften' }).click(); await fenster.waitFor(); await a.waitForTimeout(300); };
-const okKlick = async () => { await fenster.getByRole('button', { name: 'OK', exact: true }).click(); await a.waitForTimeout(400); };
+const okKlick = async () => { await fenster.getByRole('button', { name: 'Schließen', exact: true }).click(); await a.waitForTimeout(400); };
 const feld = (t) => karte.locator('.feld', { has: a.locator('label', { hasText: t }) }).first();
+const reiter = async (t) => { await fenster.getByRole('tab', { name: t }).click(); await a.waitForTimeout(200); };
 
-// Rechenweg → = übernehmen
+await eig('Wand 24'); await reiter('Allgemein');
+// wie bisher: Rückgängig nimmt die Änderungen an diesem Eintrag zurück; ↓ blättert (nicht in Feldern); die Liste bleibt bedienbar
+{ const t0 = await fenster.locator('.schwebefenster-kopf strong').innerText();
+  await feld('Kurztext').locator('input').fill('Probe'); await feld('Kurztext').locator('input').press('Tab'); await a.waitForTimeout(300);
+  await fenster.getByRole('button', { name: 'Rückgängig' }).click(); await a.waitForTimeout(300);
+  ok(await feld('Kurztext').locator('input').inputValue() !== 'Probe', 'Rückgängig im Fenster: Kurztext wieder wie vorher');
+  await fenster.getByRole('tab', { name: 'Allgemein' }).focus(); await a.keyboard.press('ArrowDown'); await a.waitForTimeout(300);
+  ok(await fenster.locator('.schwebefenster-kopf strong').innerText() !== t0, 'Taste ↓ (nicht im Feld) blättert zur nächsten Position');
+  await zeile('Wand 24').click({ position: { x: 150, y: 8 } }); await a.waitForTimeout(200);
+  ok(await zeile('Wand 24').evaluate((e) => e.classList.contains('gewaehlt')) && await fenster.isVisible(), 'Liste bleibt bedienbar, das Fenster bleibt offen'); }
+await okKlick();
+// wie bisher: Reiter Allgemein · Weiteres · Menge · Grafik, Beschriftung links, feste Größe
 await eig('Wand 24');
+ok((await fenster.getByRole('tab').allInnerTexts()).join('|') === 'Allgemein|Weiteres|Menge|Grafik', 'Fenster: Reiter Allgemein · Weiteres · Menge · Grafik');
+{ const b = await fenster.boundingBox(); const l = await feld('Kurztext').locator('label').boundingBox(), i = await feld('Kurztext').locator('input').boundingBox();
+  ok(Math.abs(b.width - 760) < 4 && Math.abs(b.height - 640) < 4, `Fenster wie bisher frei beweglich, 760 × 640 (${Math.round(b.width)} × ${Math.round(b.height)})`);
+  ok(l.x + l.width <= i.x && Math.abs((l.y + l.height / 2) - (i.y + i.height / 2)) < 12, 'Beschriftung links neben dem Feld'); }
+await fenster.screenshot({ path: '/tmp/pruef/eig_allgemein.png' });
+await reiter('Menge');
 await feld('Rechenweg der Menge').locator('input').fill('2 × 12,40 × 2,75 – 3 × 1,01 × 2,13'); await feld('Rechenweg der Menge').locator('input').press('Enter'); await a.waitForTimeout(400);
 ok(/= 61,746 m2/.test(await karte.innerText()), 'Rechenweg: Ergebnis unter dem Feld');
 await karte.getByRole('button', { name: '= übernehmen' }).click(); await a.waitForTimeout(400);
@@ -34,21 +52,23 @@ S = await snap();
 ok(p('Wand 24').werte.menge === 61.746, `= übernehmen: Menge ${p('Wand 24').werte.menge}`);
 ok(!(await karte.getByRole('button', { name: '= übernehmen' }).count()), 'danach kein Knopf mehr (Menge stimmt)');
 // Schwerpunkt, entfällt
+await reiter('Weiteres'); await fenster.screenshot({ path: '/tmp/pruef/eig_weiteres.png' });
 await feld('Schwerpunktposition').getByRole('switch').click(); await a.waitForTimeout(300);
 // ‹ › blättert im Fenster zur nächsten Position (wie bisher ↑ ↓)
-const t1 = await fenster.locator('.fenster-titel').first().innerText();
+const t1 = await fenster.locator('.schwebefenster-kopf strong').first().innerText();
 await fenster.getByRole('button', { name: 'Nächster Eintrag' }).click(); await a.waitForTimeout(300);
-ok(/Sturz/.test(await fenster.locator('.fenster-titel').first().innerText()) && t1 !== await fenster.locator('.fenster-titel').first().innerText(), 'Fenster: › blättert zur nächsten Position');
+ok(/Sturz/.test(await fenster.locator('.schwebefenster-kopf strong').first().innerText()) && t1 !== await fenster.locator('.schwebefenster-kopf strong').first().innerText(), 'Fenster: › blättert zur nächsten Position');
 await okKlick();
 ok(await zeile('Wand 24').locator('.lvt-marke').count() === 1, 'Schwerpunkt: „S“ in der Zeile');
 // Doppelklick wie bisher: Position → ihre Eigenschaften, Gliederungspunkt → seine; ein Feld ändern bleibt Anklicken + Tippen/F2
 await zeile('Wand 11,5').locator('[data-spalte="kurztext"] .lvt-text').dblclick(); await fenster.waitFor(); await a.waitForTimeout(300);
-ok(/Position[\s\S]*Wand 11,5/.test(await fenster.locator('.fenster-titel').first().innerText()) && !(await a.locator('.lvt-edit').count()), 'Doppelklick auf eine Position: Eigenschaften-Fenster, kein Feld im Bearbeiten');
-await fenster.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300);
+ok(/Position[\s\S]*Wand 11,5/.test(await fenster.locator('.schwebefenster-kopf strong').first().innerText()) && !(await a.locator('.lvt-edit').count()), 'Doppelklick auf eine Position: Eigenschaften-Fenster, kein Feld im Bearbeiten');
+await fenster.getByRole('button', { name: 'Schließen', exact: true }).click(); await a.waitForTimeout(300);
 await zeile('Mauerwerk').locator('[data-spalte="kurztext"] .lvt-text').dblclick(); await fenster.waitFor(); await a.waitForTimeout(300);
-ok(/Gliederungspunkt/.test(await fenster.locator('.fenster-titel').first().innerText()), 'Doppelklick auf einen Gliederungspunkt: seine Eigenschaften');
-await fenster.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300);
+ok(/Gliederungspunkt/.test(await fenster.locator('.schwebefenster-kopf strong').first().innerText()), 'Doppelklick auf einen Gliederungspunkt: seine Eigenschaften');
+await fenster.getByRole('button', { name: 'Schließen', exact: true }).click(); await a.waitForTimeout(300);
 await eig('Wand 11,5');
+ok(await fenster.getByRole('tab', { name: 'Weiteres' }).getAttribute('aria-selected') === 'true', 'Fenster merkt den Reiter (wieder „Weiteres“)');
 await feld('Position entfällt').getByRole('switch').click(); await a.waitForTimeout(300);
 await okKlick();
 ok(await zeile('Wand 11,5').evaluate((e) => e.classList.contains('lvt-entfaellt')), 'entfällt: Zeile durchgestrichen');
@@ -66,14 +86,17 @@ await feld('Bezug auf Position').locator('button, input').first().click(); await
 const opts = await a.locator('[role="option"]').allInnerTexts();
 ok(opts.some((t) => /Wand 24/.test(t)) && !opts.some((t) => /Malerarbeiten|Anstrich|Spachtel/i.test(t)), `Bezug: nur dieses LV (${opts.length} zur Wahl)`);
 await a.keyboard.press('Escape'); await a.waitForTimeout(200);
-ok(!(await fenster.getByText('Änderungen verwerfen?').count()) && await fenster.isVisible(), 'Esc schließt nur die offene Auswahl, nicht das Fenster');
+ok(await fenster.isVisible(), 'Esc schließt nur die offene Auswahl, nicht das Fenster');
+await reiter('Allgemein');
 await karte.locator('textarea').first().click({ button: 'right' }); await a.waitForTimeout(200);
 ok(await a.getByRole('menuitem', { name: 'Bietertextergänzung einfügen …' }).count() === 1, 'Fenster: Kontextmenü am Langtext bietet die Bietertextergänzung (wie in der Zeile)');
 await a.keyboard.press('Escape'); await a.waitForTimeout(200);
+await reiter('Grafik');
+ok(await karte.getByText(/Foto/).count() > 0, 'Reiter Grafik: Fotos und Skizzen');
 // „Neu“ im Fenster: neue Position darunter, das Fenster zeigt sie
 const vorNeu = (await snap()).lv_position.filter((x) => x.werte.lv === lv2 && !x.geloescht).length;
 await fenster.getByRole('button', { name: 'Neu', exact: true }).click(); await a.waitForTimeout(500);
-ok((await snap()).lv_position.filter((x) => x.werte.lv === lv2 && !x.geloescht).length === vorNeu + 1 && /Neue Position/.test(await fenster.locator('.fenster-titel').first().innerText()), 'Fenster: „Neu“ legt eine Position darunter an und zeigt sie');
+ok((await snap()).lv_position.filter((x) => x.werte.lv === lv2 && !x.geloescht).length === vorNeu + 1 && /Neue Position/.test(await fenster.locator('.schwebefenster-kopf strong').first().innerText()), 'Fenster: „Neu“ legt eine Position darunter an und zeigt sie');
 await a.screenshot({ path: '/tmp/pruef/posweiteres.png' });
 await okKlick();
 // Foto / Skizze zur Position: über die Karte, gehört zur Position, steht im Ausdruck unter dem Langtext

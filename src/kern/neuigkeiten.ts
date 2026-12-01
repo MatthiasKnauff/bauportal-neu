@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-02-eigenschaften-reiter', zeit: '2026-12-02T04:00', stand: 'NEU', app: 'ava', titel: 'Eigenschaften einer Position wieder wie bisher',
+    text: 'Doppelklick auf eine Position öffnet wieder das frei bewegliche Fenster wie im bisherigen Bauportal: am Kopf verschieben, an der Ecke die Größe ändern (Lage und Größe bleiben gemerkt), die Liste dahinter bleibt bedienbar. Im Kopf ↑ ↓ zum Blättern (auch Taste ↑ ↓ außerhalb der Felder, Bild↑/Bild↓), vier Reiter Allgemein · Weiteres · Menge · Grafik mit der Beschriftung links, unten Neu · Rückgängig · Schließen. Änderungen gelten sofort; Rückgängig nimmt zurück, was an dieser Position seit dem Öffnen geändert wurde.' },
   { id: '2026-12-02-spalten-linie', zeit: '2026-12-02T03:30', stand: 'e5033f9', app: '', titel: 'Spaltenbreite wie in Excel: die Linie greifen',
     text: 'In allen Tabellen greift man die Trennlinie im Kopf jetzt von beiden Seiten – auch knapp rechts davon ändert sich nur die Spalte links der Linie, nichts wird verschoben. Im LV, Preisspiegel, in Aufträgen und Aufmaß gibt die Bezeichnung nicht mehr nach, sobald man eine Breite gezogen hat: die übrigen Spalten bleiben, wie sie sind.' },
   { id: '2026-12-02-druck-spalten-ziehen', zeit: '2026-12-02T03:00', stand: 'e246c7f', app: 'adressen', titel: 'Spalten im Ausdruck ordnen: ziehen statt Pfeile',

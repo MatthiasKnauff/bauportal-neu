@@ -42,6 +42,12 @@ export interface Anpassung {
   /** Kontextmenü an einem langen Text der Karte (Feldname), z. B. Bietertextergänzung im Langtext */
   kartenFeldKontext?: Record<string, (z: Zeile, e: MouseEvent, el: HTMLTextAreaElement) => void>;
   /** Weitere Reiter der Detailkarte neben den Angaben (z. B. „Projekte“ eines Kontakts). */
+  /** im Fenster (Karte im Fenster, z. B. Eigenschaften einer Position): die Angaben in Reitern wie bisher – je Reiter Felder und Zusatz */
+  fensterReiter?: (z: Zeile) => { titel: string; felder: string[]; dazu?: (z: Zeile) => JSX.Element }[] | undefined;
+  /** im Fenster statt kartenEinschub (z. B. „Zuschlag auf“ unter der Positionsart wie bisher) */
+  fensterEinschub?: Record<string, (z: Zeile) => JSX.Element>;
+  /** feste Größe des Fensters (wie bisher, z. B. 760 × 640) */
+  fensterGroesse?: { breite: number; hoehe: number };
   kartenReiter?: (z: Zeile) => { titel: string; inhalt: () => JSX.Element }[];
   /** Andere Zeichen für die Knöpfe im Kopf der Detailkarte. */
   kartenSymbole?: Partial<Record<'schliessen' | 'zuklappen' | 'fenster', string>>;

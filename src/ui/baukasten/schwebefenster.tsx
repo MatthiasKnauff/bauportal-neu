@@ -2,7 +2,7 @@
 // die Größe ändern, × oder Esc schließt. Wie im bisherigen Bauportal öffnet der Doppelklick auf eine Zeile den Eintrag
 // darin; die Liste bleibt dabei bedienbar. Lage und Größe merkt sich das Fenster je Art (schluessel), Benutzer und Gerät;
 // mit „unter“ öffnet es sich stattdessen immer unter dem Element, zu dem es gehört (wie eine Auswahlliste).
-import { onCleanup, onMount, type JSX } from 'solid-js';
+import { Show, onCleanup, onMount, type JSX } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { merken } from '../unterbau/speicher';
 
@@ -10,6 +10,9 @@ interface Lage { x: number; y: number; b?: number; h?: number }
 
 export function Schwebefenster(p: { titel: string; onZu: () => void; children: JSX.Element; schluessel?: string; breite?: number; hoehe?: number; kopfZusatz?: JSX.Element;
   unter?: HTMLElement;   // öffnet sich direkt unter diesem Element (z. B. unter dem Projektnamen) – die Größe bleibt gemerkt
+  fuss?: JSX.Element;    // Knöpfe unten (wie bisher z. B. „Neu · Rückgängig … Schließen“ bei den Eigenschaften einer Position)
+  /** blättern wie bisher: ↑ ↓ im Kopf; ↑ ↓ (nicht in Feldern), Bild↑/Bild↓ und Alt + ← → */
+  blaettern?: { schritt: (s: -1 | 1) => void; vor: boolean; nach: boolean };
 }) {
   let feld!: HTMLDivElement;
   const merk = `bp.schwebefenster${p.schluessel ? '.' + p.schluessel : ''}`;
@@ -35,7 +38,15 @@ export function Schwebefenster(p: { titel: string; onZu: () => void; children: J
     const los = (m: PointerEvent) => { kopf.removeEventListener('pointermove', bewegen); kopf.removeEventListener('pointerup', los); setzen(m.clientX - dx, m.clientY - dy); speichern(); };
     kopf.addEventListener('pointermove', bewegen); kopf.addEventListener('pointerup', los);
   };
-  const taste = (e: KeyboardEvent) => { if (e.key === 'Escape' && feld.contains(document.activeElement) && !e.defaultPrevented) { e.stopPropagation(); p.onZu(); } };
+  const taste = (e: KeyboardEvent) => {
+    if (!feld.contains(document.activeElement) || e.defaultPrevented) return;
+    if (e.key === 'Escape') { e.stopPropagation(); p.onZu(); return; }
+    const b = p.blaettern; if (!b) return;
+    const imFeld = !!(e.target as Element).closest?.('input, textarea, select, [contenteditable="true"], [role="listbox"]');
+    const vor = e.key === 'PageUp' || (e.key === 'ArrowLeft' && e.altKey) || (e.key === 'ArrowUp' && !imFeld);
+    const nach = e.key === 'PageDown' || (e.key === 'ArrowRight' && e.altKey) || (e.key === 'ArrowDown' && !imFeld);
+    if ((vor && b.vor) || (nach && b.nach)) { e.preventDefault(); e.stopPropagation(); b.schritt(vor ? -1 : 1); }
+  };
   onMount(() => {
     const l = gemerkt();
     feld.style.width = `${Math.min(innerWidth - 20, l.b ?? p.breite ?? 460)}px`;
@@ -53,9 +64,13 @@ export function Schwebefenster(p: { titel: string; onZu: () => void; children: J
     <Portal><div class="schwebefenster" ref={feld} role="dialog" aria-label={p.titel}>
       <div class="schwebefenster-kopf" onPointerDown={ziehen} title="Am Kopf ziehen, um das Fenster zu verschieben – an der Ecke unten rechts die Größe ändern">
         <strong>{p.titel}</strong>{p.kopfZusatz}
+        <Show when={p.blaettern}>{(b) => <>
+          <button type="button" class="knopf klein still" aria-label="Voriger Eintrag" title="vorheriger Eintrag (↑ oder Bild↑)" disabled={!b().vor} onClick={() => b().schritt(-1)}>↑</button>
+          <button type="button" class="knopf klein still" aria-label="Nächster Eintrag" title="nächster Eintrag (↓ oder Bild↓)" disabled={!b().nach} onClick={() => b().schritt(1)}>↓</button></>}</Show>
         <button type="button" class="knopf still" aria-label="Fenster schließen" title="Schließen (Esc)" onClick={p.onZu}>×</button>
       </div>
       <div class="schwebefenster-inhalt">{p.children}</div>
+      <Show when={p.fuss}><div class="schwebefenster-fuss">{p.fuss}</div></Show>
     </div></Portal>
   );
 }

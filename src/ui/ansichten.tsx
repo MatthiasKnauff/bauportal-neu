@@ -99,6 +99,7 @@ import { PruefSchluessel } from './pruefki';
 import { MailVersand, NachrichtAnhaenge } from './versand';
 import { AvaSuche } from './avasuche';
 import { Rechte } from './rechte';
+import { Schwebefenster } from './baukasten/schwebefenster';
 import { karteImFenster, setKarteImFenster } from './kartendialog';
 import { heuteIso } from '../kern/datum';
 import { holenText, merkenText } from './unterbau/speicher';
@@ -591,6 +592,14 @@ const ANPASSUNG: Record<string, Anpassung> = {
     ...lebende('lv_position').filter((q) => q.werte.lv === z.id && q.werte.art === 'titel').map((q) => q.werte.kurztext)]} /><LvUeberblick lv={z} /></>, kartenEinschub: { vergabenummer: (z) => <VergabenummerVorschlag lv={z} /> } },
   nachtrag: { kartenOben: (z) => <NachtragOben nachtrag={z} /> },
   lv_position: { kartenFeldKontext: { langtext: (z, e, el) => langtextMenue(e, el, (t) => ausfuehren({ objekt: 'lv_position', art: 'aendern', objektId: z.id, werte: { langtext: t } }, 'Bietertextergänzung')) },
+    // Fenster „Eigenschaften“ wie bisher (ava-bearbeiten.js eigDialog): 760 × 640, Reiter Allgemein · Weiteres · Menge · Grafik, Beschriftung links
+    fensterGroesse: { breite: 760, hoehe: 640 },
+    fensterReiter: (z) => (z.werte.art === 'titel' ? undefined : [
+      { titel: 'Allgemein', felder: ['oz', 'kurztext', 'langtext', 'einheit', 'ep'], dazu: (q) => <PositionSumme pos={q} nur="auftrag" /> },
+      { titel: 'Weiteres', felder: ['kostengruppe', 'kg_1981', 'leistungsbereich', 'art', 'mit_gp', 'entfaellt', 'schwerpunkt', 'nachtrag', 'bezug', 'neue_seite_vor', 'neue_seite_nach'] },
+      { titel: 'Menge', felder: ['menge', 'mengen_rechenweg'], dazu: (q) => <PositionSumme pos={q} nur="aufmass" /> },
+      { titel: 'Grafik', felder: [], dazu: (q) => <PositionBilder pos={q} /> }]),
+    fensterEinschub: { art: (z) => <ZuschlagAuf pos={z} />, mengen_rechenweg: (z) => <MengeAusRechenweg pos={z} /> },
     kartenOben: (z) => <GliederungUeberblick titel={z} />, kartenZusatz: (z) => PositionSumme({ pos: z }), kartenEinschub: { ep: (z) => <ZuschlagAuf pos={z} />, mengen_rechenweg: (z) => <MengeAusRechenweg pos={z} />, langtext: (z) => <PositionBilder pos={z} /> }, neuVorgabe: (vorh, schon) => {
     // im Nachtrag: dessen Nummer vorne (N1.0010, N1.0020 …), sonst hinter der letzten Position der Ausschreibung
     const nt = schon.nachtrag ? sicht.nachtrag?.[String(schon.nachtrag)] : undefined;
@@ -645,21 +654,40 @@ const MODUL_ANPASSUNG: Record<string, Anpassung> = { ava: AVA_OBEN, bauantrag: B
 
 /** Karte im Fenster (kartendialog.ts): dieselbe Karte mit ihren Stellschrauben. Jede Änderung ist sofort ein Schritt; OK schließt,
  *  Abbrechen nimmt mit Rückfrage alle Schritte zurück, die im Fenster gemacht wurden. */
+// welcher Reiter im Fenster zuletzt offen war (je Objektart, wie bisher „eigTab“) – beim nächsten Öffnen wieder dieser
+const [fensterReiterWahl, setFensterReiterWahl] = createSignal<Record<string, string | null>>({});
 export function KarteImFensterZeigen() {
   return <Show when={karteImFenster()} keyed>{(k) => {
     const m = modell(k.objekt), a = anpassung(k.objekt), start = verlauf().zurueck;
     const [id, setId] = createSignal(k.id);
+    // Rückgängig im schwebenden Fenster (wie bisher): nimmt zurück, was an diesem Eintrag seit dem Zeigen geändert wurde
+    const [seit, setSeit] = createSignal(start);
     const zeile = () => sicht[k.objekt]?.[id()];
-    const gehe = (n: string | undefined) => { if (n) { setId(n); k.onEintrag?.(n); } };
-    const blaettern = () => { const ids = k.reihe?.() ?? [], i = ids.indexOf(id()); return i < 0 ? undefined : { nr: i + 1, anzahl: ids.length, onSchritt: (s: -1 | 1) => gehe(ids[i + s]) }; };
+    const gehe = (n: string | undefined) => { if (n) { setId(n); setSeit(verlauf().zurueck); k.onEintrag?.(n); } };
+    const stelle = () => { const ids = k.reihe?.() ?? []; return { ids, i: ids.indexOf(id()) }; };
+    const blaettern = () => { const { ids, i } = stelle(); return i < 0 ? undefined : { nr: i + 1, anzahl: ids.length, onSchritt: (s: -1 | 1) => gehe(ids[i + s]) }; };
     const schritte = () => Math.max(0, verlauf().zurueck - start);
     const zu = () => setKarteImFenster(null);
     const verwerfen = () => { for (let i = schritte(); i > 0; i--) rueckgaengig(); zu(); };
-    return <Dialog titel={k.titelVon?.(id()) ?? k.titel} breit onAbbrechen={verwerfen} geaendert={() => schritte() > 0}
+    const tabs = (z: Zeile) => (k.nurGruppen ? undefined : a.fensterReiter?.(z));
+    const titel = () => k.titelVon?.(id()) ?? k.titel;
+    const karte = (mitBlaettern: boolean) => <Show when={zeile()} fallback={<p class="still-text">Nicht (mehr) vorhanden.</p>}>{(z) =>
+      <Detailkarte modell={m} zeile={z()} ohneKopf ohneRahmen zusatz={k.nurGruppen || tabs(z()) ? undefined : a.kartenZusatz} oben={k.ohneOben || k.nurGruppen || tabs(z()) ? undefined : a.kartenOben} einschub={tabs(z()) ? a.fensterEinschub ?? a.kartenEinschub : a.kartenEinschub}
+        angabenReiter={k.nurGruppen ? undefined : a.fensterReiter} reiterGewaehlt={fensterReiterWahl()[k.objekt] ?? null} onReiterGewaehlt={(t) => setFensterReiterWahl({ ...fensterReiterWahl(), [k.objekt]: t })} feldKontext={a.kartenFeldKontext} reiter={k.nurGruppen ? undefined : a.kartenReiter} nurGruppen={k.nurGruppen} blaettern={mitBlaettern ? blaettern() : undefined} verborgen={k.verborgen} />}</Show>;
+    if (k.schwebend) {
+      const zurueck = () => { for (let i = verlauf().zurueck - seit(); i > 0; i--) rueckgaengig(); setSeit(verlauf().zurueck); };
+      return <Schwebefenster titel={titel()} schluessel={`karte.${k.objekt}`} breite={a.fensterGroesse?.breite} hoehe={a.fensterGroesse?.hoehe} onZu={zu}
+        blaettern={blaettern() ? { schritt: (s) => blaettern()!.onSchritt(s), vor: stelle().i > 0, nach: stelle().i < stelle().ids.length - 1 } : undefined}
+        fuss={<><Show when={k.neu && darf(k.objekt, 'schreiben')}><button type="button" class="knopf klein" title="neuer Eintrag darunter" onClick={() => gehe(k.neu!(id()))}>Neu</button></Show>
+          <button type="button" class="knopf klein" title="Änderungen an diesem Eintrag zurücknehmen" disabled={verlauf().zurueck <= seit()} onClick={zurueck}>Rückgängig</button>
+          <span class="luecke" /><button type="button" class="knopf haupt" onClick={zu}>Schließen</button></>}>
+        <div class="schwebe-karte">{karte(false)}</div>
+      </Schwebefenster>;
+    }
+    return <Dialog titel={titel()} breit onAbbrechen={verwerfen} geaendert={() => schritte() > 0}
       knoepfe={<><Show when={k.neu && darf(k.objekt, 'schreiben')}><button type="button" class="knopf" title="neuer Eintrag darunter" onClick={() => gehe(k.neu!(id()))}>Neu</button></Show>
         <button type="button" class="knopf" data-abbrechen onClick={verwerfen}>Abbrechen</button><button type="button" class="knopf haupt" onClick={zu}>OK</button></>}>
-      <Show when={zeile()} fallback={<p class="still-text">Nicht (mehr) vorhanden.</p>}>{(z) =>
-        <Detailkarte modell={m} zeile={z()} ohneKopf ohneRahmen zusatz={k.nurGruppen ? undefined : a.kartenZusatz} oben={k.ohneOben || k.nurGruppen ? undefined : a.kartenOben} einschub={a.kartenEinschub} feldKontext={a.kartenFeldKontext} reiter={k.nurGruppen ? undefined : a.kartenReiter} nurGruppen={k.nurGruppen} blaettern={blaettern()} verborgen={k.verborgen} />}</Show>
+      {karte(true)}
     </Dialog>;
   }}</Show>;
 }

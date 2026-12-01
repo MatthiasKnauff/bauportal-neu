@@ -10,7 +10,10 @@ export interface KartenAuftrag { objekt: string; id: string; titel: string; ohne
   /** beim Blättern mitteilen, welcher Eintrag gerade im Fenster steht (z. B. die Zeile im LV markieren) */
   onEintrag?: (id: string) => void;
   /** Felder, die der Zusammenhang schon festlegt (z. B. Projekt und LV einer Position) */
-  verborgen?: string[] }
+  verborgen?: string[];
+  /** wie bisher „Eigenschaften“ einer Position: frei bewegliches Fenster (Baustein Schwebefenster) statt eines Fensters über der Ansicht –
+   *  die Liste bleibt bedienbar, Änderungen gelten sofort, unten Neu · Rückgängig · Schließen */
+  schwebend?: boolean }
 const [karteImFenster, setKarteImFenster] = createSignal<KartenAuftrag | null>(null);
 export { karteImFenster, setKarteImFenster };
 /** Karte eines Eintrags im Fenster öffnen (ohneOben: ohne den Überblick über den Feldern, nur die Angaben). */
