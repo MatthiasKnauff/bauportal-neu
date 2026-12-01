@@ -12,7 +12,7 @@ import { LV_STATUS, NACHTRAGSSTAENDE, RUECKMELDUNGEN } from '../module/ava/beipa
 import { gaebEinlesen } from './uebernahme';
 import type { Mitte } from './baukasten/anpassung';
 import { Auswahlliste } from './baukasten/auswahlliste';
-import { lvFolge, lvVon, projektdatenOeffnen } from './avakopf';
+import { lvBefehle, lvFolge, lvVon, projektdatenOeffnen } from './avakopf';
 import { springeZu } from './sprung';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht, wirksameWerte } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung, ruf, zustand } from './unterbau/api';
@@ -136,7 +136,8 @@ export function ProjektUeberblick(p: { projekt: Zeile; heftzwecke?: JSX.Element 
           <dt>Rechnungen zu prüfen</dt><dd><Show when={d().zuPruefen} fallback="0"><button type="button" class="verweis" onClick={() => springeZu('rechnung', d().erste!, { modul: 'ava', ansicht: 'rechnungen' })}><b>{d().zuPruefen}</b></button></Show></dd>
         </dl>
         <Show when={d().warn.length}><p class="lvu-warn" role="note">{d().warn.join(' · ')}</p></Show>
-        <div class="reihe"><button type="button" class="knopf klein" onClick={() => projektdatenOeffnen(p.projekt.id)}>Projektdaten …</button></div>
+        <div class="reihe"><Show when={lvBefehle() && darf('lv', 'schreiben')}><button type="button" class="knopf klein" onClick={() => lvBefehle()?.neuesLv()}>＋ Neues LV</button></Show>
+          <button type="button" class="knopf klein" onClick={() => projektdatenOeffnen(p.projekt.id)}>Projektdaten …</button></div>
       </div>
     </div>
   );
@@ -170,6 +171,9 @@ export function GliederungUeberblick(p: { titel: Zeile }): JSX.Element {
       </Show>
       <Show when={g().kostengruppen.length}><dl class="angaben"><dt>Kostengruppen</dt><dd>{g().kostengruppen.map(([k, n]) => `${kg(k)} (${n})`).join(', ')}</dd></dl></Show>
       <Show when={warn().length}><p class="lvu-warn" role="note">{warn().join(' · ')}</p></Show>
+      <Show when={lvBefehle() && !lvBefehle()!.gesperrt()}><div class="reihe">
+        <button type="button" class="knopf klein" onClick={() => lvBefehle()?.positionHier(p.titel.id)}>＋ Position hier</button>
+        <button type="button" class="knopf klein" onClick={() => lvBefehle()?.umbenennen(p.titel.id)}>Umbenennen</button></div></Show>
     </div></Show>
   );
 }

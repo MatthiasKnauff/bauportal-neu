@@ -101,4 +101,16 @@ ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
   const n2 = await a.locator('.lvt-zeilen .lvt-zeile[data-id]').count();
   await eb.getByRole('button', { name: /Alle .* aufklappen/ }).click(); await a.waitForTimeout(200);
   ok(n1 < n0 && n2 > n1 && await a.locator('.lvt-zeilen .lvt-zeile[data-id]').count() === n0, `Ebene 1 (${n0} → ${n1}), Alt-Klick öffnet den Ast (${n2}), „Alle“ wieder auf`); }
+// Details rechts wie bisher (01.12.2026): Gliederungspunkt mit „＋ Position hier“ und „Umbenennen“, Projekt mit „＋ Neues LV“
+{ const t = a.locator('.lvt-zeilen .lvt-zeile.titel[data-id]').first(), tid = await t.getAttribute('data-id');
+  await t.locator('.lvt-zelle').nth(2).click(); await a.waitForTimeout(300);
+  const d = a.locator('.lv-ueberblick'); const n0 = await a.locator('.lvt-zeilen .lvt-zeile[data-id]').count();
+  ok(await d.getByRole('button', { name: '＋ Position hier' }).count() === 1 && await d.getByRole('button', { name: 'Umbenennen' }).count() === 1, 'Gliederungspunkt: „＋ Position hier“ und „Umbenennen“');
+  await d.getByRole('button', { name: '＋ Position hier' }).click(); await a.waitForTimeout(300);
+  ok(await a.locator('.lvt-zeilen .lvt-zeile[data-id]').count() === n0 + 1 && await a.locator('.lvt-zeilen input, .lvt-zeilen textarea').count() >= 1, '„＋ Position hier“ legt eine Position an, Kurztext gleich zum Tippen');
+  await a.keyboard.press('Escape'); await a.keyboard.press('Control+z'); await a.waitForTimeout(300);
+  await a.locator(`.lvt-zeile[data-id="${tid}"] .lvt-zelle`).nth(2).click(); await a.waitForTimeout(300);
+  await a.locator('.lv-ueberblick').getByRole('button', { name: 'Umbenennen' }).click(); await a.waitForTimeout(200);
+  ok(await a.locator(`.lvt-zeile[data-id="${tid}"] :is(input,textarea)`).count() === 1, '„Umbenennen“ öffnet den Kurztext des Gliederungspunkts'); await a.keyboard.press('Escape'); }
+ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

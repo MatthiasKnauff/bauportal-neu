@@ -21,6 +21,10 @@ import { merken } from './unterbau/speicher';
 
 const [aktivesLv, setAktivesLv] = createSignal<string | null>(null);
 export { setAktivesLv };
+/** Was die Karten oben (Projekt, Gliederungspunkt) im offenen LV auslösen können – gesetzt vom LV-Baum, solange er offen ist
+ *  (wie bisher: „＋ Neues LV“, „＋ Position hier“, „Umbenennen“ in den Details). */
+export type LvBefehle = { neuesLv: () => void; positionHier: (titel: string) => void; umbenennen: (id: string) => void; gesperrt: () => boolean };
+export const [lvBefehle, setLvBefehle] = createSignal<LvBefehle | null>(null);
 
 /** Reihenfolge der LVs: nach Nummer, archivierte am Ende. */
 export const lvFolge = (a: Zeile, b: Zeile) => Number(!!a.werte.archiviert) - Number(!!b.werte.archiviert) || String(a.werte.nummer ?? '').localeCompare(String(b.werte.nummer ?? ''), 'de', { numeric: true });

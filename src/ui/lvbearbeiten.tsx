@@ -24,7 +24,7 @@ import { LvQuellenLeiste } from './lvquelle';
 import { ModellInsLv } from './modellinslv';
 import { NeuesLv } from './neueslv';
 import { projektId } from './projekt';
-import { lvFolge, lvVon, lvWaehlen } from './avakopf';
+import { lvFolge, lvVon, lvWaehlen, setLvBefehle } from './avakopf';
 import { druckOeffnen } from './druck';
 import { positionZeigen, setZuZeigen, zuZeigen } from './lvzeigen';
 import { allePositionenVon, epVon, gaebAusgeben, gaebX86Ausgeben, gpMit, nachtragAnlegen, nachtragNeu } from './avadaten';
@@ -387,6 +387,11 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   const [modellFenster, setModellFenster] = createSignal(false);
   const [neuFenster, setNeuFenster] = createSignal(false);
   p.m.setNeu(() => setNeuFenster(true));   // „LV“ unter Neu: Womit anfangen? (statt der leeren Karte)
+  if (p.struktur) {
+    setLvBefehle({ neuesLv: () => setNeuFenster(true), gesperrt: () => !schreiben(),
+      positionHier: (titel) => { wahl.setMarkiert(titel); neu(false); }, umbenennen: (id) => { wahl.setMarkiert(id); bearbeiten(id, 'kurztext', undefined, true); } });
+    onCleanup(() => setLvBefehle(null));
+  }
   const freischalten = () => { const id = lv()?.id; if (!id) return; if (FREI.has(id)) FREI.delete(id); else FREI.add(id); setFrei(frei() + 1); };
   // Menüleiste wie bisher (ava-kern.js bereichBefehle, Entscheidung 01.12.2026 „genau wie im alten Portal“): Neu · Bearbeiten · Ansicht · Datei · LV.
   // Art, Zeilen löschen, Aus dem Gebäudemodell stehen im Kontextmenü, Archivieren in der Karte des LV.
