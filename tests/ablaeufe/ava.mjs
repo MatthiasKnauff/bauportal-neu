@@ -26,8 +26,8 @@ await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Aussch
 const baumZeile = (text) => a.locator('.lvt-zeilen .lvt-zeile[data-id]', { hasText: text }).first();
 const spalteNr = async (kopf) => (await a.locator('.lvt-kopf .lvt-zelle').allInnerTexts()).findIndex((x) => x.trim().startsWith(kopf));
 const zelle = async (text, kopf) => baumZeile(text).locator('.lvt-zelle').nth(await spalteNr(kopf));
-const eintragen = async (text, kopf, wert) => { const z = await zelle(text, kopf); await z.dblclick(); const e = a.locator('.lvt-edit'); await e.fill(wert); await e.press('Enter'); await a.waitForTimeout(150); if (await a.locator('.lvt-edit').count()) await a.locator('.lvt-edit').press('Escape'); };
-const eintragenTab = async (text, kopf, wert) => { const z = await zelle(text, kopf); await z.dblclick(); const e = a.locator('.lvt-edit'); await e.fill(wert); await e.press('Tab'); await a.keyboard.press('Escape'); };
+const eintragen = async (text, kopf, wert) => { const z = await zelle(text, kopf); await z.click(); await a.keyboard.press("F2"); const e = a.locator('.lvt-edit'); await e.fill(wert); await e.press('Enter'); await a.waitForTimeout(150); if (await a.locator('.lvt-edit').count()) await a.locator('.lvt-edit').press('Escape'); };
+const eintragenTab = async (text, kopf, wert) => { const z = await zelle(text, kopf); await z.click(); await a.keyboard.press("F2"); const e = a.locator('.lvt-edit'); await e.fill(wert); await e.press('Tab'); await a.keyboard.press('Escape'); };
 const lvOeffnen = async (name) => { const r = a.locator('.lvt-lv:not(.offen)', { hasText: name }); if (await r.count()) await r.first().click(); await a.waitForTimeout(300); };
 const k = a.locator('.platz-rechts .karte');
 await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click(); await lvOeffnen('Malerarbeiten');
@@ -111,7 +111,7 @@ ok(/Vertragserfüllung\s*5 % Einbehalt/.test(si) && /Abnahme\s*noch nicht/.test(
 // Aufmaßprüfung je Rechnung: offen ist R-2; lt. Firma ↔ aufgemessen, mal EP des Auftrags (Maler Kunz: 7,50 / 9,00)
 await a.getByRole('tab', { name: 'Aufmaßprüfung' }).click(); await a.locator('.am-leiste').waitFor(); await lvOeffnen('Malerarbeiten');
 ok(/R-1/.test(await a.locator('.am-leiste').innerText()) && /R-2/.test(await a.locator('.am-rechnung.an').innerText()), 'Leiste der Rechnungen: R-2 (offen) gewählt');
-{ const z = await zelle('01.0010', 'lt. Firma'); await z.dblclick(); await a.locator('.lvt-edit').fill('210'); await a.locator('.lvt-edit').press('Enter'); await a.waitForTimeout(200); }
+{ const z = await zelle('01.0010', 'lt. Firma'); await z.click(); await a.keyboard.press("F2"); await a.locator('.lvt-edit').fill('210'); await a.locator('.lvt-edit').press('Enter'); await a.waitForTimeout(200); }
 ok(await a.locator('.lvt-zeile[data-id]', { has: a.locator('.lvt-edit') }).filter({ hasText: '01.0020' }).count() === 1, 'Enter: eine Zeile tiefer, gleich weitertippen');
 await a.locator('.lvt-edit').fill('80'); await a.locator('.lvt-edit').press('Enter'); await a.waitForTimeout(150); if (await a.locator('.lvt-edit').count()) await a.locator('.lvt-edit').press('Escape');
 await eintragen('01.0010', 'aufgemessen', 'Wand: 10*12 + 10*8'); await a.waitForTimeout(300);
@@ -123,10 +123,11 @@ ok(/1\.500,00/.test(amf) && /2\.295,00/.test(amf), 'Leistungsstand geprüft 1.50
 await leisteM.getByRole('button', { name: 'Mengen der Firma' }).click(); await a.waitForTimeout(300);
 ok(await pz('01.0010') === '✓' && await pz('01.0020') === '✓', 'Mengen der Firma übernommen → ✓');
 ok(/2\.295,00\s[\s\S]*2\.295,00/.test(await a.locator('.lvt-fuss').innerText()), 'Leistungsstand geprüft = laut Firma 2.295');
-await baumZeile('01.0010').click(); await a.locator('.am-karte').waitFor();
+await baumZeile('01.0010').dblclick(); await a.locator('.am-karte').waitFor(); await a.waitForTimeout(200);
+ok(await a.evaluate(() => document.activeElement?.getAttribute('aria-label')) === 'Neue Aufmaßzeile', 'Aufmaß: Doppelklick auf eine Position – rechts die Karte, Cursor in der neuen Aufmaßzeile (wie bisher „erfassen“)');
 { const orte = await a.locator('.am-zeilen input[aria-label="Ort"]').evaluateAll((l) => l.map((e) => e.value)); const wege = await a.locator('.am-zeilen input[aria-label="Rechenweg"]').evaluateAll((l) => l.map((e) => e.value));
   ok(orte.length === 2 && orte[1] === 'lt. Firma' && wege[0] === 'Wand: 10*12 + 10*8' && wege[1] === '+ 10', 'Karte: eigene Zeile mit Rechenweg und Zeile „lt. Firma“ +10 – ' + JSON.stringify([orte, wege])); }
-{ const z = await zelle('01.0010', 'aufgemessen'); await z.dblclick(); await a.locator('.lvt-edit').fill('10*'); await a.locator('.lvt-edit').press('Enter'); await a.waitForTimeout(200); }
+{ const z = await zelle('01.0010', 'aufgemessen'); await z.click(); await a.keyboard.press("F2"); await a.locator('.lvt-edit').fill('10*'); await a.locator('.lvt-edit').press('Enter'); await a.waitForTimeout(200); }
 ok(await a.locator('.hinweis.fehler').count() >= 1, 'unlesbarer Rechenweg: Meldung'); await a.keyboard.press('Escape');
 await a.screenshot({ path: '/tmp/pruef/aufmass.png' });
 // Aufträge und Nachträge: N1 mit einer Position (4 × 50 = 200), Auftrag nach Nachlass 2.220 (Kunz, ohne Nachlass)
@@ -143,7 +144,7 @@ await a.getByRole('button', { name: /^Stand N1/ }).click(); await a.getByRole('o
 await a.waitForTimeout(300);
 af = await a.locator('.lvt-fuss').innerText();
 ok(/Auftrag aktuell[^\n]*\s2\.420,00/.test(af), 'N1 beauftragt: Auftrag aktuell 2.420');
-{ const z = await zelle('Spachteln', 'EP Auftrag'); await z.dblclick(); await a.waitForTimeout(200); const ed = a.locator('.lvt-edit'); if (await ed.count()) { await ed.fill('60'); await ed.press('Enter'); } await a.waitForTimeout(300); if (await a.locator('.lvt-edit').count()) await a.locator('.lvt-edit').press('Escape');
+{ const z = await zelle('Spachteln', 'EP Auftrag'); await z.click(); await a.keyboard.press("F2"); await a.waitForTimeout(200); const ed = a.locator('.lvt-edit'); if (await ed.count()) { await ed.fill('60'); await ed.press('Enter'); } await a.waitForTimeout(300); if (await a.locator('.lvt-edit').count()) await a.locator('.lvt-edit').press('Escape');
   ok(/50,00/.test(await z.innerText()) && /beauftragt – Vertragsinhalt/.test(await a.locator('body').innerText()), 'beauftragter Nachtrag gesperrt: EP bleibt 50'); }
 await leisteM.getByRole('button', { name: 'Gliederungspunkt' }).click();
 await a.locator('.lvt-zeilen .lvt-oz', { hasText: /^N2$/ }).waitFor();

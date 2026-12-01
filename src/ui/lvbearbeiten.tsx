@@ -161,6 +161,7 @@ export interface LvBaumProps {
   bezeichnung?: { darf: (pos: Zeile) => boolean; setzen: (pos: Zeile, text: string) => void };   // Bezeichnung ohne „struktur“ ändern (z. B. Nachtrag in den Aufträgen)
   oben?: (lv: Zeile) => JSX.Element;  // über der Tabelle (z. B. Hinweise)
   ansicht?: 'lv' | 'aufmass';         // welche Ansicht das ist – „… zeigen“ aus dem Kontextmenü markiert die Position nur hier
+  doppelklick?: (pos: Zeile) => void; // Doppelklick auf eine Position (wie bisher: ohne Angabe Eigenschaften, im Aufmaß „erfassen“); Gliederungspunkte öffnen immer ihre Eigenschaften
 }
 
 /** LV bearbeiten: der LV-Baum mit den Spalten des LV und allem zum Gliedern. */
@@ -456,6 +457,14 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     karteOeffnen({ objekt: 'lv_position', id, titel: posTitel(id), titelVon: posTitel, reihe: lvReihe, onEintrag: zeigen, verborgen: ['projekt', 'lv', 'reihe'],
       neu: schreiben() && p.struktur ? (nach) => { wahl.setMarkiert(nach); neu(false, 'normal', false); return wahl.markiert() ?? undefined; } : undefined });
   };
+  // Doppelklick wie bisher (ava-bearbeiten.js, ava-auftraege.js): Position → Eigenschaften (bzw. die Stellschraube), Gliederungspunkt → seine Eigenschaften.
+  // Ein Feld ändern: Zelle anklicken und tippen, F2 oder Enter.
+  const zeileDoppelt = (e: MouseEvent, id: string) => {
+    if (edit() || (e.target as Element).closest('input, textarea, button, .klappe')) return;
+    const z = nachZeile().get(id), q = nachId(id); if (!z || !q) return;
+    window.getSelection()?.removeAllRanges();
+    if (!z.titel && p.doppelklick) { zeigen(id); p.doppelklick(q); } else eigenschaften(id);
+  };
   const langtexteDarin = (id: string, auf: boolean) => { const ids = mitUnterzeilen(zeilen(), id).filter((x) => !x.titel).map((x) => x.id); const n = new Set(lang()); for (const x of ids) if (auf) n.add(x); else n.delete(x); setLang(n); };
   const nachtragAus = (q: Zeile) => {
     const ep = epVon(lv()!.id)(q), oz = String(q.werte.oz ?? ''), k = String(q.werte.kurztext ?? '');
@@ -608,16 +617,16 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
               summe={(s) => summeText(s, positionen())} />
             <For each={sichtbar().map((x) => x.id)} fallback={<Show when={!lvZu()}><p class="still-text lvt-leer">Noch keine Positionen. Mit „Gliederung“ und „Position“ oben anfangen, aus dem Gebäudemodell übernehmen oder eine GAEB-Datei einlesen.</p></Show>}>{(id) => { const z = () => nachZeile().get(id)!; return (<>
               <div class="lvt-zeile" data-id={id} role="row" aria-level={z().ebene + 3} aria-selected={wahl.istGewaehlt(z().id)} classList={{ titel: z().titel, gewaehlt: wahl.istGewaehlt(z().id) || wahl.markiert() === z().id, 'lvt-hinweis': istHinweis(nachId(z().id)?.werte.art), 'lvt-nt': !!nachId(z().id)?.werte.nachtrag, 'lvt-entfaellt': nachId(z().id)?.werte.entfaellt === true }}
-                onClick={(e) => { if (!edit()) wahl.klick(e, z().id); }} onContextMenu={(e) => menue(e, z())} onPointerDown={(e) => zugStart(e, id)}>
+                onClick={(e) => { if (!edit()) wahl.klick(e, z().id); }} onDblClick={(e) => zeileDoppelt(e, id)} onContextMenu={(e) => menue(e, z())} onPointerDown={(e) => zugStart(e, id)}>
                 <For each={spalten()}>{(s) => (
                    <div class={`lvt-zelle ${(!z().titel && nachId(id) && s.klasse?.(nachId(id)!)) || ''}`} role="gridcell" data-spalte={s.id} title={(!z().titel && nachId(id) && s.hinweis?.(nachId(id)!)) || undefined} classList={{ rechts: !!s.rechts, zeiger: wahl.markiert() === z().id && spalte() === s.id, ed: bearbeitbar(z(), s.id), 'mit-hinweis': !z().titel && !!nachId(id) && !!s.hinweis?.(nachId(id)!) }} style={{ width: `${s.breite}px` }}
-                    onClick={() => setSpalte(s.id)} onDblClick={() => bearbeiten(z().id, s.id)}>
+                    onClick={() => setSpalte(s.id)}>
                     <Show when={edit()?.id === z().id && (edit()?.spalte === s.id || (s.id === 'kurztext' && edit()?.spalte === 'oz'))} fallback={
                       s.id === 'kurztext' ? <span class="lvt-baum" style={{ 'padding-left': `calc(${(z().ebene + 2) * 16} * var(--px))` }}>
                         <Show when={z().titel} fallback={<button type="button" class="lvt-lang-knopf" classList={{ an: lang().has(z().id) || !!nachId(z().id)?.werte.langtext }} title="Langtext" onClick={(e) => { e.stopPropagation(); umschaltenLang(z().id); }}>¶</button>}>
                           <Klappe zu={zu().has(z().id)} onKlick={() => umschalten(z().id)} /></Show>
                         <Show when={z().titel} fallback={Art(nachId(id))}><Zeichen name="gliederung" groesse={14} /></Show>
-                        <span class="lvt-oz" title={p.struktur ? 'Zum Verschieben die Zeile greifen und ziehen (Strg: kopieren) · Doppelklick: OZ ändern' : undefined} onDblClick={(e) => { e.stopPropagation(); bearbeiten(id, 'oz'); }}>{z().oz}</span>
+                        <span class="lvt-oz" title={p.struktur ? 'Zum Verschieben die Zeile greifen und ziehen (Strg: kopieren)' : undefined}>{z().oz}</span>
                         <span class="lvt-text">{wert(z(), s)}</span><Show when={!z().titel && nachId(id)?.werte.schwerpunkt === true}><span class="lvt-marke" title="Schwerpunktposition">S</span></Show></span> : wert(z(), s)}>
                       <input class="lvt-edit" value={edit()!.text} aria-label={edit()!.spalte === 'oz' ? 'OZ' : s.titel} ref={(el) => queueMicrotask(() => { el.focus(); if (edit()?.alles) el.select(); else el.setSelectionRange(el.value.length, el.value.length); })}
                         onInput={(e) => setEdit({ ...edit()!, text: e.currentTarget.value })} onKeyDown={(e) => editTaste(e, z())} onBlur={() => { const e = edit(); if (e && e.id === id) uebernehmen(); }} />

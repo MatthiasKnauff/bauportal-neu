@@ -4,7 +4,7 @@
 // solange die Position höchstens eine Zeile in dieser Rechnung hat; mehr Zeilen (Datum, Ort, Rechenweg) rechts in der Karte.
 // Prüfung abschließen hält das Aufmaß fest (die laufenden Zeilen bekommen die Rechnung) und trägt den geprüften Leistungsstand ein.
 import { Kartenrahmen } from './baukasten/kartenrahmen';
-import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, type JSX } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { beitrag, geprueft as istGeprueft, ketteVon, mehrmenge, nachAufmass, pruefung, rechnungTitel, vorige, zeileAus } from '../module/ava/aufmass';
 import { abschliessen, aufmassVon, neueRechnung, setRechnungWahl, zuruecknehmbar, zuruecknehmen } from './rechnungpruefen';
@@ -123,7 +123,7 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
       { titel: 'Gliederungspunkt (Nachtrag)', zeichen: 'gruppe_neu', gruppe: 'Neu', tun: () => { const n = nachtragAnlegen(lv()!, 'Neuer Nachtrag'); setLvZeiger(n.titel); hinweis(`Nachtrag ${n.nr} angelegt – Positionen darunter unter „Aufträge“.`); } }] : [])] : []);
   const positionen = () => lebende('lv_position').filter((q) => q.werte.lv === lv()?.id);
   return (
-    <LvBaum m={m} spalten={spalten} speicher={`bp_spalten_aufmass_${kum() ? 'k' : 'e'}`} ansicht="aufmass" mitNachtraegen ohneHinweise knoepfe={() => [...neuKnoepfe(), ...knoepfe()]} nur={mitAufmass} fuss={fuss()}
+    <LvBaum m={m} spalten={spalten} speicher={`bp_spalten_aufmass_${kum() ? 'k' : 'e'}`} ansicht="aufmass" mitNachtraegen doppelklick={(q) => { setErfassen(q.id); m.detailsZeigen?.(); }} ohneHinweise knoepfe={() => [...neuKnoepfe(), ...knoepfe()]} nur={mitAufmass} fuss={fuss()}
       oben={() => (<>
         <RechnungsLeiste rechnungen={a.rechnungen()} gewaehlt={a.r()} onWahl={setRechnungWahl} leer="Noch keine Rechnung – unter „Rechnungen“ anlegen. Das Aufmaß lässt sich schon „laufend“ erfassen.">
           <Show when={a.r() && lv()}><span class="am-einlesen"><AufmassEinlesen lv={lv()!} rechnung={a.r()!} positionen={positionen()} mengen={a.firma()} /></span></Show>
@@ -148,6 +148,9 @@ export function RechnungsLeiste(p: { rechnungen: Zeile[]; gewaehlt: Zeile | null
 }
 
 /** Rechts in der Aufmaßprüfung: die Rechenzeilen der markierten Position – Datum, Ort, Rechenweg – mit Stand und Anteil an der LV-Menge. */
+/** Doppelklick auf eine Position (wie bisher „Aufmaß erfassen“): rechts die Karte, der Cursor steht in der neuen Aufmaßzeile.
+ *  Die rechte Seite baut die Karte beim Aufklappen neu – den Cursor nimmt die Karte, die dann im Bild ist. */
+const [erfassen, setErfassen] = createSignal<string | null>(null);
 export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): JSX.Element {
   const a = aufmassVon(() => String(p.position.werte.lv));
   const q = () => p.position;
@@ -198,7 +201,7 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
         </tbody>
       </table>
       <Show when={schreiben()}>
-        <div class="am-neu"><input value={neu()} placeholder="Stand (z. B. 4,5*5 + 2*16,25) oder + Zuwachs" aria-label="Neue Aufmaßzeile" onInput={(e) => setNeu(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); dazu(); } }} />
+        <div class="am-neu"><input ref={(el) => createEffect(() => { if (erfassen() === q().id) queueMicrotask(() => { if (el.isConnected) { el.focus(); setErfassen(null); } }); })} value={neu()} placeholder="Stand (z. B. 4,5*5 + 2*16,25) oder + Zuwachs" aria-label="Neue Aufmaßzeile" onInput={(e) => setNeu(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); dazu(); } }} />
           <button type="button" class="knopf" onClick={dazu}>Hinzufügen</button></div>
         <p class="still-text klein-text">Ohne Zeichen getippt ist es der Stand bis einschließlich dieser Rechnung, mit „+“ davor ein Zuwachs. Text vor einem Doppelpunkt ist Beschriftung („Wand Nord: 2,5*3“).</p>
       </Show>

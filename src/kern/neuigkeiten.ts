@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-02-lv-doppelklick', zeit: '2026-12-02T02:30', stand: '6424449', app: 'ava', titel: 'Doppelklick auf eine Position öffnet wieder ihre Eigenschaften',
+    text: 'Wie bisher: In LV, Preisspiegel und Aufträgen öffnet ein Doppelklick auf eine Position das Eigenschaften-Fenster (‹ › blättert), auf einen Gliederungspunkt seine Eigenschaften. In der Aufmaßprüfung öffnet er rechts das Aufmaß der Position, der Cursor steht gleich in der neuen Aufmaßzeile. Ein einzelnes Feld ändern: Zelle anklicken und lostippen, F2 oder Enter.' },
   { id: '2026-12-01-liste-umbruch', zeit: '2026-12-02T02:00', stand: 'bc05793', app: 'adressen', titel: 'Ausdrucke von Listen: PLZ und Orte nicht mehr zerstückelt',
     text: 'Bei vielen Spalten (z. B. Adressverzeichnis im Querformat) wurden PLZ und Orte mitten im Wort umbrochen („4532 / 9“). Jetzt bricht ein Wort nur noch um, wenn es sonst nicht in die Spalte passt.' },
   { id: '2026-12-01-umkreis-ort', zeit: '2026-12-02T01:30', stand: 'ce3bc8f', app: 'adressen', titel: 'Umkreis: „+10 km“ und „Essen + 50 km“',

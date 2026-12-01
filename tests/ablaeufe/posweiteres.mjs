@@ -41,6 +41,13 @@ await fenster.getByRole('button', { name: 'Nächster Eintrag' }).click(); await 
 ok(/Sturz/.test(await fenster.locator('.fenster-titel').first().innerText()) && t1 !== await fenster.locator('.fenster-titel').first().innerText(), 'Fenster: › blättert zur nächsten Position');
 await okKlick();
 ok(await zeile('Wand 24').locator('.lvt-marke').count() === 1, 'Schwerpunkt: „S“ in der Zeile');
+// Doppelklick wie bisher: Position → ihre Eigenschaften, Gliederungspunkt → seine; ein Feld ändern bleibt Anklicken + Tippen/F2
+await zeile('Wand 11,5').locator('[data-spalte="kurztext"] .lvt-text').dblclick(); await fenster.waitFor(); await a.waitForTimeout(300);
+ok(/Position[\s\S]*Wand 11,5/.test(await fenster.locator('.fenster-titel').first().innerText()) && !(await a.locator('.lvt-edit').count()), 'Doppelklick auf eine Position: Eigenschaften-Fenster, kein Feld im Bearbeiten');
+await fenster.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300);
+await zeile('Mauerwerk').locator('[data-spalte="kurztext"] .lvt-text').dblclick(); await fenster.waitFor(); await a.waitForTimeout(300);
+ok(/Gliederungspunkt/.test(await fenster.locator('.fenster-titel').first().innerText()), 'Doppelklick auf einen Gliederungspunkt: seine Eigenschaften');
+await fenster.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300);
 await eig('Wand 11,5');
 await feld('Position entfällt').getByRole('switch').click(); await a.waitForTimeout(300);
 await okKlick();
