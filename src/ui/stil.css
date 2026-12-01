@@ -2266,3 +2266,9 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .office-fenster > iframe { flex: 1; border: 0; width: 100%; }
 .office-fassungen { list-style: none; margin: 0; padding: 0; font-size: calc(13 * var(--px)); }
 .office-fassungen li { display: flex; justify-content: space-between; gap: calc(8 * var(--px)); padding: calc(3 * var(--px)) 0; border-bottom: 1px solid var(--rand); }
+/* Drucken nach Format: ein Druckauftrag je Papierformat, gedruckte mit grünem Häkchen */
+.druckformate { display: flex; flex-direction: column; gap: calc(8 * var(--px)); margin: calc(8 * var(--px)) 0; }
+.druckformat { display: flex; align-items: center; gap: calc(12 * var(--px)); flex-wrap: wrap; border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); padding: calc(8 * var(--px)) calc(12 * var(--px)); }
+.druckformat > span { flex: 1; min-width: calc(200 * var(--px)); }
+.druckformat.ok { border-color: var(--gut); background: color-mix(in srgb, var(--gut) 8%, transparent); }
+.druckformat-haken { display: inline-grid; place-items: center; width: 1.2em; height: 1.2em; border-radius: 50%; background: var(--gut); color: #fff; font-size: .8em; }

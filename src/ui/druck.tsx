@@ -8,7 +8,9 @@ import { CSS, FORMATE, LAYOUT, SCHRIFT, layoutAus, papier, uebertragMasse, papie
 import type { Feld, ObjektModell, Wert } from '../kern/modell';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { ausfuehren, lebende, sicht, verweisname } from './unterbau/abgleich';
-import { darf, ladeDatei, druckeDatei, modell, neueKennung, ruf, zustand } from './unterbau/api';
+import { darf, druckeBlob, holeDatei, ladeDatei, modell, neueKennung, ruf, zustand } from './unterbau/api';
+import { DruckNachFormat, formateVon } from './druckformat';
+import type { Formatgruppe } from '../kern/papierformat';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { hinweis } from './unterbau/meldungen';
@@ -163,6 +165,8 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   /** „mit Skizze?“ (E4) – nur, wenn auf dem Ausdruck skizziert wurde */
   const mitSkizzeFragen = (tun: (mit: boolean) => void) => (skizze().length ? setFrageSkizze(() => tun) : tun(false));
   const [laeuft, setLaeuft] = createSignal(false);
+  const [nachFormat, setNachFormat] = createSignal<{ blob: Blob; gruppen: Formatgruppe[] } | null>(null);
+  const [gedruckt, setGedruckt] = createSignal(new Set<string>());   // gedruckte Formate – bleiben, solange die Druckvorschau offen ist
   const test = () => zustand()!.umgebung === 'test';   // der Testserver legt nichts im Projektordner ab
   const da = createMemo(() => eintraege(a.id));
   const buero = createMemo((): Einstellungen => Object.fromEntries(Object.entries(da()).map(([k, v]) => [k, v.wert])));
@@ -236,7 +240,8 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   const anfrage = (mitSkizze = false) => ({ ...(a.verzeichnis ? { ausdruck: a.id, ids: umfang()?.ids ?? [], filter: umfang()?.filter ?? '' } : p.mehrere ? { ausdruck: a.id, ids: p.mehrere } : { ausdruck: a.id, objekt: p.objekt }), ohne: ohne(), ...(mitSkizze ? { skizze: true } : {}) });
   const drucken = () => mitSkizzeFragen(async (mit) => {
     setLaeuft(true);
-    try { await druckeDatei('/api/druck/pdf', anfrage(mit)); }
+    // Seiten in mehreren Papierformaten (z. B. A4 + A3) → je Format ein Druckauftrag, sonst verkleinert der Browser (01.12.2026)
+    try { const { blob } = await holeDatei('/api/druck/pdf', anfrage(mit)); const g = await formateVon(blob); if (g.length < 2) druckeBlob(blob); else setNachFormat({ blob, gruppen: g }); }
     catch (err) { hinweis((err as Error).message); }
     finally { setLaeuft(false); }
   });
@@ -308,6 +313,8 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
           </div>
         </Show>
       </div>
+      <Show when={nachFormat()}>{(n) => <DruckNachFormat titel={a.titel} blob={n().blob} gruppen={n().gruppen} gedruckt={gedruckt}
+        onGedruckt={(k) => setGedruckt(new Set([...gedruckt(), k]))} onZu={() => setNachFormat(null)} />}</Show>
       <Show when={frageSkizze()}>{(tun) => (
         <Dialog titel="Mit Skizze?" onAbbrechen={() => setFrageSkizze(null)} knoepfe={<>
           <button class="knopf" onClick={() => setFrageSkizze(null)}>Abbrechen</button>
