@@ -5,7 +5,7 @@ const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
 const a = await (await br.newContext({ viewport: { width: 1500, height: 950 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
-await a.locator('.kacheln').waitFor();
+await a.locator('.st-raster').waitFor();
 const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
 const o = await S(), pr = o.projekt.find((x) => /Musterprojekt/.test(x.werte.name));
 const firma = o.kontakt.find((x) => !x.geloescht && String(x.werte.name ?? '').split(/\s+/)[0].length >= 4);
@@ -13,7 +13,7 @@ const wort = String(firma.werte.name).split(/\s+/)[0];
 const b = crypto.randomUUID(), befehl = (objekt, art, objektId, werte) => ({ id: crypto.randomUUID(), gesehen: 0, objekt, art, objektId, werte });
 await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('tagesbericht', 'anlegen', b, { projekt: pr.id, datum: new Date().toLocaleDateString('sv') }),
   befehl('bericht_eintrag', 'anlegen', crypto.randomUUID(), { projekt: pr.id, bericht: b, art: 'mangel', text: 'Riss im Sockelputz Nordseite', firma: firma.id })] } });
-await a.reload(); await a.locator('.kacheln').waitFor();
+await a.reload(); await a.locator('.st-raster').waitFor();
 await a.keyboard.press('Control+k');
 const d = a.getByRole('dialog', { name: 'Suche über alles' }); await d.waitFor();
 await d.getByLabel('Suchen in allen Apps').fill(`mängelrüge riss ${wort}`); await a.waitForTimeout(500);

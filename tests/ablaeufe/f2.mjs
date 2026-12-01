@@ -109,7 +109,7 @@ await an.locator('tbody tr', { hasText: 'Muster Rohbau GmbH' }).click();
 await an.locator('.karte').getByRole('button', { name: 'Kontakt löschen' }).waitFor({ timeout: 5000 });
 ok(true, 'Recht geändert: Löschen-Knopf erscheint bei Anna ohne Neuladen');
 await rt.getByRole('radiogroup', { name: 'Mitarbeiter:in: Adressen' }).getByRole('radio', { name: 'aus' }).click();
-await an.locator('.kacheln').waitFor({ timeout: 5000 }); await an.locator('.kachel', { hasText: 'Adressen' }).waitFor({ state: 'detached', timeout: 5000 });
+await an.locator('.st-raster').waitFor({ timeout: 5000 }); await an.locator('.kachel', { hasText: 'Adressen' }).waitFor({ state: 'detached', timeout: 5000 });
 ok(true, 'App aus: Adressen verschwindet bei Anna');
 await a.getByRole('button', { name: 'Zurück', exact: true }).click();
 await an.locator('.kachel:has-text("Adressen"), .kopf .modulname:has-text("Adressen")').first().waitFor({ timeout: 5000 });   // die App ist wieder da (Anna kommt gleich wieder hinein)

@@ -6,7 +6,7 @@ const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
 const a = await (await br.newContext({ viewport: { width: 1500, height: 950 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
-await a.locator('.kacheln').waitFor();
+await a.locator('.st-raster').waitFor();
 const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
 const tun = async (befehle) => { const r = await a.request.post(B + '/api/befehle', { data: { befehle: befehle.map((b) => ({ id: crypto.randomUUID(), gesehen: 0, art: 'anlegen', objektId: crypto.randomUUID(), ...b })) } }); if (!r.ok()) console.log(await r.text()); };
 const laufen = () => a.request.post(B + '/api/post/planerinnerungen', { data: {} });

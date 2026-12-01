@@ -7,6 +7,7 @@ import { zeigeMenueUnter, type Menuepunkt } from './kontextmenue';
 export function Kopfleiste(p: {
   marke: string;
   aktuell?: string;        // Name des Moduls, in dem man gerade ist – auf der Startseite leer
+  aktuellId?: string;      // dessen Kennung – am Handy steht statt des Namens das Zeichen der App (wie bisher)
   onStart: () => void;     // zurück zur Startseite mit den Kacheln
   status: { text: string; art: 'gut' | 'wartet' | 'getrennt' };
   benutzer: string; benutzerMenue: Menuepunkt[]; menueFuss?: string;
@@ -17,6 +18,7 @@ export function Kopfleiste(p: {
   projektName?: string;   // bleibt beim App-Wechsel gewählt
   hilfe?: () => Menuepunkt[];                             // „?“ wie bisher als Menü: Hilfe, Was ist neu, Frage stellen, Fehler melden …
   hilfeNeu?: number;                                      // so viele Neuigkeiten sind noch ungesehen – Punkt am „?“ (wie bisher „neu für dich“)
+  onEinstellungen?: () => void;                           // ⚙ Einstellungen (wie bisher, neben dem Konto)
 }) {
   const [apps, setApps] = createSignal(false);
   const [menue, setMenue] = createSignal(false);
@@ -25,10 +27,11 @@ export function Kopfleiste(p: {
       <nav aria-label="Wo bin ich">
         <button class="marke" title="Zur Startseite" onClick={p.onStart}><Zeichen name="start" groesse={18} /><span class="marke-text">{p.marke}</span></button>
         <span class="trenner" aria-hidden="true">/</span><span class="modulname" aria-current="page">{p.aktuell ?? 'Startseite'}</span>
+        <Show when={p.aktuellId}>{(id) => <span class="kopf-app" title={p.aktuell} aria-hidden="true"><AppSymbol id={id()} groesse={20} /></span>}</Show>
         {p.projekt}
       </nav>
-      <Show when={p.onSuche}><button class="kopf-suche" onClick={p.onSuche} title="Suche über alles (Strg+K)">🔍 <span>Suchen …</span><kbd>Strg K</kbd></button></Show>
-      <span class="status kopf-status" role="status" title={p.status.text} classList={{ getrennt: p.status.art === 'getrennt', wartet: p.status.art === 'wartet' }}><i /><span class="nur-vorlesen">{p.status.text}</span></span>
+      <Show when={p.onSuche}><button class="kopf-suche" onClick={p.onSuche} aria-label="Suchen" title="Suche über alles (Strg+K)">🔍 <span>Suchen …</span><kbd>Strg K</kbd></button></Show>
+      <span class="status kopf-status" role="status" title={p.status.text} classList={{ getrennt: p.status.art === 'getrennt', wartet: p.status.art === 'wartet', gut: p.status.art === 'gut' }}><i /><span class="nur-vorlesen">{p.status.text}</span></span>
       <Show when={p.hilfe}><button class="kopf-rund kopf-hilfe" aria-label="Hilfe und Änderungen" aria-haspopup="menu" title={p.hilfeNeu ? `Hilfe und Änderungen – ${p.hilfeNeu} neu für dich` : 'Hilfe und Änderungen'} onClick={(e) => zeigeMenueUnter(e.currentTarget, p.hilfe!())}>?<Show when={p.hilfeNeu}><i class="kopf-neu" aria-label={`${p.hilfeNeu} neu`} /></Show></button></Show>
       <Show when={p.apps?.length}>
         <div class="menue">
@@ -44,6 +47,7 @@ export function Kopfleiste(p: {
           </Show>
         </div>
       </Show>
+      <Show when={p.onEinstellungen}><button class="kopf-rund kopf-ohne-rand" aria-label="Einstellungen" title="Einstellungen" onClick={() => p.onEinstellungen!()}><Zeichen name="einstellungen" groesse={17} /></button></Show>
       <div class="menue">
         <button class="knopf still kopf-person" aria-label={p.benutzer} aria-haspopup="menu" aria-expanded={menue()} onClick={() => setMenue(!menue())}><span class="kopf-kreis" aria-hidden="true">{p.benutzer.slice(0, 1).toUpperCase()}</span><span class="kopf-name">{p.benutzer}</span></button>
         <Show when={menue()}>

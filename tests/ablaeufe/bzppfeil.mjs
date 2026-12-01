@@ -8,7 +8,7 @@ const c = await br.newContext({ viewport: { width: 1500, height: 950 } }); const
 a.on('response', (r) => { if (r.status() === 409) console.log('     409:', r.url(), r.request().postData()?.slice(0, 300)); });
 a.on('pageerror', (e) => fehler.push('JS: ' + e.message)); a.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) fehler.push('Konsole: ' + m.text()); });
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
-await a.locator('.kacheln').waitFor();
+await a.locator('.st-raster').waitFor();
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 await zu(a, 'Bauzeitenplan');
 await a.locator('.bzp-zeile').first().waitFor(); await a.waitForTimeout(500);

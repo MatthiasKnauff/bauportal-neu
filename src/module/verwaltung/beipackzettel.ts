@@ -403,6 +403,9 @@ export const designWahl: ObjektModell = {
     { name: 'schriftmass', titel: 'Schriftgröße in Prozent', art: 'zahl' },   // leer = 100 %
     ...STIL.map((x): ObjektModell['felder'][number] => ({ name: x.feld, titel: x.titel, art: 'auswahl', optionen: x.werte.map(([wert, titel]) => ({ wert, titel })) })),
     { name: 'handyleiste', titel: 'Leiste unten am Handy', art: 'text' },   // bis zu fünf Plätze, z. B. „start,bautagebuch,adressen,dateien,suche“ – leer = Vorgabe
+    // Startseite je Gerät (wie bisher): Raster als JSON (module/verwaltung/startraster) – leer = Standard-Anordnung
+    { name: 'start_pc', titel: 'Startseite am Rechner', art: 'langtext' },
+    { name: 'start_handy', titel: 'Startseite am Handy', art: 'langtext' },
   ],
 };
 

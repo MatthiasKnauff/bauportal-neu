@@ -7,7 +7,7 @@ const a = await (await br.newContext({ viewport: { width: 1388, height: 806 } })
 const snap = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
 const plan = async () => JSON.stringify((await snap()).vorgang.filter((x) => !x.geloescht).map((x) => [x.id, x.werte.name, x.werte.dauer]).sort());
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
-await a.locator('.kacheln').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Bauzeitenplan$/ }) }).click(); await a.waitForTimeout(800);
 const vorher = await plan();
 await a.locator('.versionswahl .auswahlliste-knopf').click({ button: 'right' });

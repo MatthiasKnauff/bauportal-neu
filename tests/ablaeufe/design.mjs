@@ -3,7 +3,7 @@ import { chromium } from 'playwright';
 const B = 'http://localhost:8000'; const fehler = []; const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
 const br = await chromium.launch(); const a = await br.newPage({ viewport: { width: 1500, height: 900 } }); a.on('pageerror', (e) => fehler.push(e.message));
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
-await a.locator('.kacheln').waitFor();
+await a.locator('.st-raster').waitFor();
 const v = (n) => a.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim(), n);
 await a.locator('.kopf-person').click(); await a.getByRole('menuitem', { name: /Darstellung/ }).click();
 const d = a.locator('.darstellung'); await d.waitFor();

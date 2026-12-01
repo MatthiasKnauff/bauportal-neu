@@ -5,7 +5,7 @@ const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
 const a = await (await br.newContext({ viewport: { width: 1500, height: 950 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
-await a.locator('.kacheln').waitFor();
+await a.locator('.st-raster').waitFor();
 const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
 const r = await (await a.request.post(B + '/api/eingang/abrufen', { data: {} })).json();
 ok(r.neu === 0 && /kein Postfach/.test(r.fehler[0] ?? ''), 'ohne Postfach: Auskunft statt Fehler');

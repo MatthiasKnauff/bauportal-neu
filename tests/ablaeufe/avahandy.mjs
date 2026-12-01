@@ -24,7 +24,7 @@ const br = await chromium.launch(); const fehler = [];
 const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
 const a = await (await br.newContext({ ...devices['iPhone 14'] })).newPage(); a.on('pageerror', (e) => { fehler.push(e.message); console.log('JSFEHLER', e.stack.split('\n').slice(0, 6).join(' | ')); });
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
-await a.locator('.kacheln').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click();
 await a.locator('.mv').waitFor();
 const breit = async () => a.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);

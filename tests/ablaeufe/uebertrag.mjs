@@ -7,7 +7,7 @@ const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
 const a = await (await br.newContext({ viewport: { width: 1500, height: 950 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
-await a.locator('.kacheln').waitFor();
+await a.locator('.st-raster').waitFor();
 const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
 const pr = (await S()).projekt.find((x) => /Musterprojekt/.test(x.werte.name));
 const lv = crypto.randomUUID(), b = (objekt, werte) => ({ id: crypto.randomUUID(), gesehen: 0, objekt, art: 'anlegen', objektId: crypto.randomUUID(), werte: { projekt: pr.id, ...werte } });

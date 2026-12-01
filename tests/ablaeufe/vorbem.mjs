@@ -8,7 +8,7 @@ const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) proces
 const a = await (await br.newContext({ viewport: { width: 1500, height: 950 } })).newPage();
 a.on('pageerror', (e) => fehler.push('JS: ' + e.message));
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
-await a.locator('.kacheln').waitFor();
+await a.locator('.st-raster').waitFor();
 await zu(a, 'Verwaltung'); await a.getByRole('tab', { name: 'Updates', exact: true }).click();
 const kasten = a.locator('.update-kasten').filter({ has: a.getByRole('heading', { name: 'Vorbemerkungen (Muster)', exact: true }) });
 ok(await kasten.waitFor({ timeout: 15000 }).then(() => true, () => false), 'Katalog „Vorbemerkungen (Muster)“ im Kanal');

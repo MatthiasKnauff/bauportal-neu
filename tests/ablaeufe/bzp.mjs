@@ -7,7 +7,7 @@ const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) proces
 const c = await br.newContext({ viewport: { width: 1500, height: 950 } }); const a = await c.newPage();
 a.on('pageerror', (e) => fehler.push('JS: ' + e.message)); a.on('console', (m) => { if (m.type() === 'error') fehler.push('Konsole: ' + m.text()); });
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
-await a.locator('.kacheln').waitFor();
+await a.locator('.st-raster').waitFor();
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 await zu(a, 'Bauzeitenplan');
 if (await a.getByText(/gibt es für .* noch nicht/).count()) {
@@ -74,6 +74,6 @@ await a.screenshot({ path: '/tmp/pruef/bzp-2.png' });
 // Handy
 const h = await br.newContext({ viewport: { width: 390, height: 760 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); const m = await h.newPage();
 await m.goto(B); await m.getByLabel('Anmeldename').fill('mk'); await m.getByLabel('Kennwort').fill('ein-langes-kennwort'); await m.getByRole('button', { name: 'Anmelden' }).click();
-await m.locator('.kacheln').waitFor(); await m.locator('.projektwahl-knopf').click(); await m.getByRole('option', { name: /Musterprojekt/ }).click(); await zu(m, 'Bauzeitenplan'); await m.getByRole('button', { name: 'Desktop-Ansicht' }).click(); await m.locator('.bzp-zeile').first().waitFor();
+await m.locator('.st-raster').waitFor(); await m.locator('.projektwahl-knopf').click(); await m.getByRole('option', { name: /Musterprojekt/ }).click(); await zu(m, 'Bauzeitenplan'); await m.getByRole('button', { name: 'Desktop-Ansicht' }).click(); await m.locator('.bzp-zeile').first().waitFor();
 await m.screenshot({ path: '/tmp/pruef/bzp-handy.png' });
 console.log(fehler.length ? fehler.join('\n') : 'keine JavaScript-Fehler'); await br.close();

@@ -10,7 +10,7 @@ const neu = async (name, kw) => {
   await p.addInitScript(() => { navigator.mediaDevices.getDisplayMedia = async () => { const cv = document.createElement('canvas'); cv.width = 800; cv.height = 450; const g = cv.getContext('2d');
     let n = 0; setInterval(() => { g.fillStyle = n++ % 2 ? '#c33' : '#36c'; g.fillRect(0, 0, 800, 450); g.fillStyle = '#fff'; g.font = '40px sans-serif'; g.fillText('Annas Ansicht ' + n, 40, 120); }, 400); return cv.captureStream(5); }; });
   await p.goto(B); await p.getByLabel('Anmeldename').fill(name); await p.getByLabel('Kennwort').fill(kw); await p.getByRole('button', { name: 'Anmelden' }).click();
-  await p.locator('.kacheln').waitFor(); await p.waitForTimeout(800);
+  await p.locator('.st-raster').waitFor(); await p.waitForTimeout(800);
   const wn = p.getByRole('dialog', { name: 'Was ist neu' }); if (await wn.count()) await wn.getByRole('button', { name: 'Gesehen' }).click();
   return p;
 };
@@ -22,7 +22,7 @@ const dl = anna.getByRole('dialog', { name: 'Live-Hilfe' }); await dl.getByRole(
 await dl.getByRole('button', { name: 'Bildschirm teilen' }).click();
 await anna.locator('.live-leiste').waitFor(); ok(/wartet auf Hilfe/.test(await anna.locator('.live-leiste').innerText()), 'Teilen läuft, Leiste: wartet auf Hilfe');
 // mk sieht, dass jemand wartet, und hilft
-await mk.waitForTimeout(1500); await mk.reload(); await mk.locator('.kacheln').waitFor(); await mk.waitForTimeout(1500);
+await mk.waitForTimeout(1500); await mk.reload(); await mk.locator('.st-raster').waitFor(); await mk.waitForTimeout(1500);
 await fragezeichen(mk).click(); const pkt = mk.getByRole('menuitem', { name: /Live-Hilfe geben/ }); ok(await pkt.count() === 1, 'Helfer:in: „Live-Hilfe geben“ im ?-Menü');
 ok(/1 wartet/.test(await mk.locator('.kontextmenue').innerText()), 'Menü zeigt: 1 wartet');
 await pkt.click(); await mk.getByRole('dialog', { name: 'Live-Hilfe' }).getByRole('button', { name: /Wo finde ich die Bieterliste/ }).click();

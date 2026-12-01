@@ -78,7 +78,6 @@ h1 { font-size: calc(24 * var(--px)); margin: 0; } h2 { font-size: calc(18 * var
 .start-innen { max-width: calc(1080 * var(--px)); width: 100%; margin: 0 auto; }
 .start-version { margin-top: auto; padding-top: calc(24 * var(--px)); }
 .start h1 { font-size: calc(24 * var(--px)); margin: 0 0 calc(4 * var(--px)); }
-.kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(240 * var(--px)), 1fr)); gap: calc(14 * var(--px)); margin-top: calc(22 * var(--px)); }
 .kachel { display: flex; flex-direction: column; gap: calc(6 * var(--px)); min-height: calc(118 * var(--px)); padding: calc(16 * var(--px)); text-align: left; border: 1px solid var(--rand); border-radius: calc(calc(14 * var(--px)) * var(--rund)); background: var(--flaeche); cursor: pointer; font: inherit; color: inherit; }
 .kachel:hover { border-color: var(--akzent); box-shadow: 0 calc(4 * var(--px)) calc(16 * var(--px)) rgba(0,0,0,.08); }
 .kachel strong { font-size: calc(17 * var(--px)); }
@@ -634,7 +633,11 @@ td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb,
 /* Handy-Leiste unten: nur auf schmalen Bildschirmen */
 .handyleiste { display: none; }
 @media (max-width: 820px) {
-  .kopf-suche, .kopf-rund { display: none; }   /* auf dem Handy: Suche und Start unten in der Leiste, Hilfe im Benutzermenü */
+  /* Kopf am Handy wie bisher: ⌂ · Zeichen der App · Projekt · 🔍 · ? · Apps · ⚙ · Konto – die Suche nur als Lupe, der Punkt nur bei Störung */
+  .kopf-suche { border: 0; background: none; padding: 0 calc(6 * var(--px)); } .kopf-suche span, .kopf-suche kbd { display: none; }
+  .kopf .modulname, .kopf .trenner { display: none; } .kopf .kopf-app { display: inline-flex; padding: 0 calc(2 * var(--px)); }
+  .kopf-status.gut { display: none; }
+  .kopf-rund { width: calc(32 * var(--px)); height: calc(32 * var(--px)); }
   .handyleiste { display: grid; flex: none; border-top: 1px solid var(--rand); background: var(--flaeche); padding-bottom: env(safe-area-inset-bottom); }
   .handyleiste button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: calc(6 * var(--px)) 2px; border: 0; background: none; font-size: calc(11 * var(--px)); color: var(--text-still); cursor: pointer; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .handyleiste button.an { color: var(--akzent); }
@@ -665,18 +668,6 @@ td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb,
 .ph-gewerk-kopf { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; padding: calc(10 * var(--px)) calc(12 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(10 * var(--px)) * var(--rund)); background: var(--still-hell); cursor: pointer; margin-bottom: calc(6 * var(--px)); }
 .ph-gewerk-kopf strong { display: flex; align-items: center; gap: calc(8 * var(--px)); }
 /* Startseite: Stand des gewählten Projekts */
-.projektkacheln { margin-top: calc(28 * var(--px)); }
-.projektkacheln h2 { margin-bottom: calc(10 * var(--px)); }
-.projektkacheln-reihe { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(280 * var(--px)), 1fr)); gap: calc(12 * var(--px)); }
-.projektkachel { display: flex; flex-direction: column; gap: calc(4 * var(--px)); text-align: left; padding: calc(14 * var(--px)) calc(16 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(12 * var(--px)) * var(--rund)); background: var(--flaeche); cursor: pointer; font-size: calc(14 * var(--px)); }
-.projektkachel:hover { border-color: var(--akzent); }
-.projektkachel strong { font-size: calc(15 * var(--px)); margin-bottom: 2px; }
-.projektkachel h4 { margin: calc(8 * var(--px)) 0 2px; font-size: calc(12 * var(--px)); text-transform: uppercase; letter-spacing: .03em; color: var(--text-still); }
-.pk-zeile { display: flex; align-items: center; gap: calc(8 * var(--px)); min-width: 0; }
-.pk-zeile i { width: calc(8 * var(--px)); height: calc(8 * var(--px)); border-radius: 50%; background: var(--text-still); flex: none; }
-.pk-zeile i.mangel { background: var(--gefahr); }
-.pk-zeile em { margin-left: auto; font-style: normal; color: var(--text-still); white-space: nowrap; padding-left: calc(8 * var(--px)); }
-.pk-zeile.ueberfaellig em { color: var(--gefahr); font-weight: 600; }
 .pk-hinweis { color: var(--warn); font-weight: 600; }
 
 /* Diktieren im Tagesbericht */
@@ -923,11 +914,51 @@ details.feldgruppe > summary { cursor: pointer; font-weight: 600; padding: calc(
 .schritt-rahmen { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: auto; }
 /* App-Symbol, Startkacheln und Apps-Menü wie im bisherigen Bauportal */
 .app-symbol { flex: none; width: calc(40 * var(--px)); height: calc(40 * var(--px)); border-radius: calc(calc(10 * var(--px)) * var(--rund)); display: inline-flex; align-items: center; justify-content: center; }
-.kacheln:has(.app-kachel) { grid-template-columns: repeat(auto-fill, minmax(calc(300 * var(--px)), 1fr)); gap: calc(10 * var(--px)); }
 .kachel.app-kachel { flex-direction: row; align-items: center; gap: calc(12 * var(--px)); min-height: 0; padding: calc(12 * var(--px)) calc(14 * var(--px)); }
 .app-kachel-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .app-kachel-text strong { font-size: calc(15 * var(--px)); color: var(--text); }
 .app-kachel-text span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Startseite als Raster (wie bisher): 12 Spalten, Zeile 64 px, Abstand 10 px; am Handy 2 Spalten */
+.startseite { display: flex; flex-direction: column; gap: calc(14 * var(--px)); }
+.st-gruss { display: flex; align-items: baseline; flex-wrap: wrap; gap: calc(6 * var(--px)) calc(14 * var(--px)); }
+.st-gruss h1 { margin: 0; }
+.st-hinweis { flex: 1; min-width: 0; }
+.st-handy .st-gruss h1 { font-size: calc(21 * var(--px)); } .st-handy .st-hinweis { order: 3; flex-basis: 100%; }
+.st-knoepfe { display: inline-flex; align-items: center; gap: calc(6 * var(--px)); margin-left: auto; align-self: center; }
+.kopf-rund.st-rund { border-color: var(--rand-stark); color: var(--text); font-size: calc(17 * var(--px)); font-weight: 700; }
+.kopf-rund.st-rund:disabled { opacity: .35; cursor: default; }
+.st-raster { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: var(--st-zeile); gap: var(--st-luecke); touch-action: pan-y; }
+.st-handy .st-raster { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; }
+.st-teil { position: relative; min-width: 0; min-height: 0; display: flex; }
+.st-teil > .kachel { flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
+.st-teil > .sw { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--rand); border-radius: calc(calc(14 * var(--px)) * var(--rund)); background: var(--flaeche); overflow: hidden; }
+.sw-kopf { flex: none; text-align: left; font: inherit; font-weight: 700; font-size: calc(15 * var(--px)); padding: calc(12 * var(--px)) calc(14 * var(--px)) calc(4 * var(--px)); border: 0; background: none; color: var(--text); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sw-rumpf { flex: 1; min-height: 0; overflow: auto; }
+.sw-inhalt { display: flex; flex-direction: column; gap: calc(5 * var(--px)); width: 100%; text-align: left; font: inherit; color: inherit; border: 0; background: none; padding: calc(4 * var(--px)) calc(14 * var(--px)) calc(12 * var(--px)); cursor: pointer; }
+.bz-z { display: grid; grid-template-columns: minmax(0, 38%) 1fr; align-items: center; gap: calc(8 * var(--px)); font-size: calc(12.5 * var(--px)); }
+.bz-n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bz-b { position: relative; height: calc(10 * var(--px)); background: var(--still-hell); border-radius: 3px; }
+.bz-b i { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--akzent); }
+.bz-b i.verzug, .bz-l.verzug { background: var(--gefahr); } .bz-b i.fertig, .bz-l.fertig { background: var(--gut); }
+.bz-b i.ms { width: calc(9 * var(--px)); height: calc(9 * var(--px)); top: 0; transform: translateX(-50%) rotate(45deg); border-radius: 1px; }
+.bz-b u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text); text-decoration: none; }
+.bz-l { display: inline-block; width: calc(9 * var(--px)); height: calc(9 * var(--px)); border-radius: 2px; margin: 0 2px 0 calc(6 * var(--px)); vertical-align: middle; }
+.st-suche { display: flex; align-items: center; gap: calc(8 * var(--px)); width: 100%; min-height: calc(46 * var(--px)); padding: 0 calc(14 * var(--px)); border: 1px solid var(--rand-stark); border-radius: calc(calc(12 * var(--px)) * var(--rund)); background: var(--flaeche); color: var(--text-still); font: inherit; text-align: left; cursor: text; }
+/* einrichten: Teile wackeln (wie bisher), lassen sich ziehen; Werkzeuge oben rechts, Haken unten, Ecke ↘ */
+.st-einrichten .st-teil { cursor: grab; touch-action: none; user-select: none; }
+.st-einrichten .st-teil > * { pointer-events: none; }
+.st-einrichten .st-teil > .st-werkzeug, .st-einrichten .st-teil > .st-geraete, .st-einrichten .st-teil > .st-ecke { pointer-events: auto; }
+.st-einrichten .st-teil:not(.st-zieht) { animation: st-wackeln .32s ease-in-out infinite alternate; }
+.st-einrichten .st-teil:nth-child(2n) { animation-delay: -.16s; }
+@keyframes st-wackeln { from { transform: rotate(-.6deg); } to { transform: rotate(.6deg); } }
+@media (prefers-reduced-motion: reduce) { .st-einrichten .st-teil { animation: none !important; } }
+.st-teil.st-zieht { z-index: 3; box-shadow: 0 calc(8 * var(--px)) calc(24 * var(--px)) rgba(0,0,0,.18); border-radius: calc(calc(14 * var(--px)) * var(--rund)); }
+.st-teil.st-blass { opacity: .45; }
+.st-werkzeug { position: absolute; top: calc(-8 * var(--px)); right: calc(-8 * var(--px)); display: flex; gap: 4px; z-index: 2; }
+.st-mini { width: calc(26 * var(--px)); height: calc(26 * var(--px)); border-radius: 50%; border: 1px solid var(--rand-stark); background: var(--flaeche); color: var(--text); font-size: calc(13 * var(--px)); line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+.st-geraete { position: absolute; left: calc(8 * var(--px)); bottom: calc(4 * var(--px)); display: flex; gap: calc(8 * var(--px)); font-size: calc(11.5 * var(--px)); background: color-mix(in srgb, var(--flaeche) 85%, transparent); padding: 1px calc(6 * var(--px)); border-radius: 6px; z-index: 2; }
+.st-geraete label { display: inline-flex; align-items: center; gap: 3px; cursor: pointer; }
+.st-ecke { position: absolute; right: 2px; bottom: 0; font-size: calc(14 * var(--px)); line-height: 1; padding: 2px 4px; cursor: nwse-resize; color: var(--text-still); z-index: 2; }
 .apps-kopf { font-size: calc(12 * var(--px)); color: var(--text-still); padding: 2px calc(6 * var(--px)) calc(8 * var(--px)); }
 .apps-raster { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(4 * var(--px)); }
 .menue-liste .apps-eintrag { display: flex; flex-direction: column; align-items: center; gap: calc(6 * var(--px)); padding: calc(10 * var(--px)) calc(4 * var(--px)); text-align: center; font-size: calc(12.5 * var(--px)); line-height: 1.2; border-radius: calc(calc(10 * var(--px)) * var(--rund)); }
@@ -949,6 +980,7 @@ details.feldgruppe > summary { cursor: pointer; font-weight: 600; padding: calc(
 .kopf-kreis { width: calc(30 * var(--px)); height: calc(30 * var(--px)); border-radius: 50%; background: var(--akzent); color: var(--auf-akzent); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: calc(13 * var(--px)); }
 /* Speicherstand in der Kopfleiste: nur ein Punkt, die Erklärung beim Darüberfahren (und für Vorleseprogramme) */
 .nur-vorlesen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.kopf-app { display: none; }
 .kopf-status { position: relative; padding: calc(6 * var(--px)); cursor: help; }
 @media (max-width: 820px) { .kopf { padding: calc(4 * var(--px)) calc(8 * var(--px)); gap: calc(4 * var(--px)); } .kopf-name, .marke-text { display: none; } .kopf .modulname { flex: none; padding: 0 calc(4 * var(--px)); } .kopf .projektwahl { margin-left: calc(4 * var(--px)); } .projektwahl-knopf { padding: 2px calc(4 * var(--px)); } }
 .kopf-status i { width: calc(13 * var(--px)); height: calc(13 * var(--px)); box-shadow: 0 0 0 calc(3 * var(--px)) color-mix(in srgb, currentColor 0%, transparent); }
@@ -1075,17 +1107,17 @@ html[data-scrollbalken="pille"] ::-webkit-scrollbar-thumb { background: color-mi
 html[data-scrollbalken="pille"] ::-webkit-scrollbar-thumb:hover { background-color: var(--akzent); }
 /* Rahmen und Verlauf der Flächen (wie im bisherigen Bauportal): Bereiche links/Mitte/rechts, Karten, Kacheln, Menüleiste.
    --app ist die Farbe der geöffneten App (Beipackzettel „farbe“), ohne App der Akzent. */
-html[data-rahmen="mac"] :is(.platz-links, .platz-mitte, .karte, .menueleiste, .bt-karte, .kachel, .projektkachel, .kachelliste-eintrag, .aufbau-kachel, .blatt, .ph-karte) { border-color: transparent; box-shadow: 0 0 0 .5px color-mix(in srgb, currentColor 22%, transparent), 0 calc(8 * var(--px)) calc(26 * var(--px)) rgba(0, 0, 0, .12); }
-html[data-rahmen="glas"] :is(.platz-links, .platz-mitte, .karte, .menueleiste, .bt-karte, .kachel, .projektkachel, .kachelliste-eintrag, .aufbau-kachel, .blatt, .ph-karte) { border-color: transparent; background-color: color-mix(in srgb, var(--flaeche) 72%, transparent); backdrop-filter: blur(calc(14 * var(--px))); box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 12%, transparent), inset 0 0 0 1px color-mix(in srgb, currentColor 9%, transparent); }
-html[data-rahmen="verlauf"] :is(.platz-links, .platz-mitte, .karte, .menueleiste, .bt-karte, .kachel, .projektkachel, .kachelliste-eintrag, .aufbau-kachel, .blatt, .ph-karte) { border: 1.5px solid transparent; background: linear-gradient(var(--flaeche), var(--flaeche)) padding-box, linear-gradient(135deg, var(--app, var(--akzent)), #ff5fb3) border-box; }
-html[data-rahmen="strich"] :is(.platz-links, .platz-mitte, .karte, .menueleiste, .bt-karte, .kachel, .projektkachel, .kachelliste-eintrag, .aufbau-kachel, .blatt, .ph-karte) { border-color: transparent; border-left: calc(3 * var(--px)) solid var(--app, var(--akzent)); border-top-left-radius: 0; border-bottom-left-radius: 0; }
+html[data-rahmen="mac"] :is(.platz-links, .platz-mitte, .karte, .menueleiste, .bt-karte, .kachel, .sw, .kachelliste-eintrag, .aufbau-kachel, .blatt, .ph-karte) { border-color: transparent; box-shadow: 0 0 0 .5px color-mix(in srgb, currentColor 22%, transparent), 0 calc(8 * var(--px)) calc(26 * var(--px)) rgba(0, 0, 0, .12); }
+html[data-rahmen="glas"] :is(.platz-links, .platz-mitte, .karte, .menueleiste, .bt-karte, .kachel, .sw, .kachelliste-eintrag, .aufbau-kachel, .blatt, .ph-karte) { border-color: transparent; background-color: color-mix(in srgb, var(--flaeche) 72%, transparent); backdrop-filter: blur(calc(14 * var(--px))); box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 12%, transparent), inset 0 0 0 1px color-mix(in srgb, currentColor 9%, transparent); }
+html[data-rahmen="verlauf"] :is(.platz-links, .platz-mitte, .karte, .menueleiste, .bt-karte, .kachel, .sw, .kachelliste-eintrag, .aufbau-kachel, .blatt, .ph-karte) { border: 1.5px solid transparent; background: linear-gradient(var(--flaeche), var(--flaeche)) padding-box, linear-gradient(135deg, var(--app, var(--akzent)), #ff5fb3) border-box; }
+html[data-rahmen="strich"] :is(.platz-links, .platz-mitte, .karte, .menueleiste, .bt-karte, .kachel, .sw, .kachelliste-eintrag, .aufbau-kachel, .blatt, .ph-karte) { border-color: transparent; border-left: calc(3 * var(--px)) solid var(--app, var(--akzent)); border-top-left-radius: 0; border-bottom-left-radius: 0; }
 html[data-rahmen="kantig"] { --rund: 0 !important; }
-html[data-rahmen="kantig"] :is(.platz-links, .platz-mitte, .karte, .menueleiste, .bt-karte, .kachel, .projektkachel, .kachelliste-eintrag, .aufbau-kachel, .blatt, .ph-karte) { border-color: color-mix(in srgb, currentColor 35%, transparent); box-shadow: calc(4 * var(--px)) calc(4 * var(--px)) 0 rgba(0, 0, 0, .3); }
+html[data-rahmen="kantig"] :is(.platz-links, .platz-mitte, .karte, .menueleiste, .bt-karte, .kachel, .sw, .kachelliste-eintrag, .aufbau-kachel, .blatt, .ph-karte) { border-color: color-mix(in srgb, currentColor 35%, transparent); box-shadow: calc(4 * var(--px)) calc(4 * var(--px)) 0 rgba(0, 0, 0, .3); }
 html[data-verlauf="app"] { --vf: var(--app, var(--akzent)); } html[data-verlauf]:not([data-verlauf="app"]) { --vf: var(--akzent); }
-html[data-verlauf]:not([data-rahmen="verlauf"]) :is(.platz-links, .platz-mitte, .karte, .menueleiste, .bt-karte, .kachel, .projektkachel, .kachelliste-eintrag, .aufbau-kachel, .blatt, .ph-karte) { background-image: linear-gradient(145deg, color-mix(in srgb, var(--vf) 14%, var(--flaeche)) 0%, var(--flaeche) 60%); }
-html[data-verlauf="kopf"]:not([data-rahmen="verlauf"]) :is(.platz-links, .platz-mitte, .karte, .menueleiste, .bt-karte, .kachel, .projektkachel, .kachelliste-eintrag, .aufbau-kachel, .blatt, .ph-karte) { background-image: linear-gradient(180deg, color-mix(in srgb, var(--vf) 12%, var(--flaeche)) 0, var(--flaeche) 3.2rem); }
-html[data-verlauf="licht"]:not([data-rahmen="verlauf"]) :is(.platz-links, .platz-mitte, .karte, .menueleiste, .bt-karte, .kachel, .projektkachel, .kachelliste-eintrag, .aufbau-kachel, .blatt, .ph-karte) { background-image: radial-gradient(120% 90% at 0 0, color-mix(in srgb, #ff5fb3 16%, var(--flaeche)), var(--flaeche) 60%); }
-html[data-verlauf="zwei"]:not([data-rahmen="verlauf"]) :is(.platz-links, .platz-mitte, .karte, .menueleiste, .bt-karte, .kachel, .projektkachel, .kachelliste-eintrag, .aufbau-kachel, .blatt, .ph-karte) { background-image: linear-gradient(145deg, color-mix(in srgb, var(--vf) 13%, var(--flaeche)) 0%, var(--flaeche) 45%, color-mix(in srgb, #4f8cff 11%, var(--flaeche)) 100%); }
+html[data-verlauf]:not([data-rahmen="verlauf"]) :is(.platz-links, .platz-mitte, .karte, .menueleiste, .bt-karte, .kachel, .sw, .kachelliste-eintrag, .aufbau-kachel, .blatt, .ph-karte) { background-image: linear-gradient(145deg, color-mix(in srgb, var(--vf) 14%, var(--flaeche)) 0%, var(--flaeche) 60%); }
+html[data-verlauf="kopf"]:not([data-rahmen="verlauf"]) :is(.platz-links, .platz-mitte, .karte, .menueleiste, .bt-karte, .kachel, .sw, .kachelliste-eintrag, .aufbau-kachel, .blatt, .ph-karte) { background-image: linear-gradient(180deg, color-mix(in srgb, var(--vf) 12%, var(--flaeche)) 0, var(--flaeche) 3.2rem); }
+html[data-verlauf="licht"]:not([data-rahmen="verlauf"]) :is(.platz-links, .platz-mitte, .karte, .menueleiste, .bt-karte, .kachel, .sw, .kachelliste-eintrag, .aufbau-kachel, .blatt, .ph-karte) { background-image: radial-gradient(120% 90% at 0 0, color-mix(in srgb, #ff5fb3 16%, var(--flaeche)), var(--flaeche) 60%); }
+html[data-verlauf="zwei"]:not([data-rahmen="verlauf"]) :is(.platz-links, .platz-mitte, .karte, .menueleiste, .bt-karte, .kachel, .sw, .kachelliste-eintrag, .aufbau-kachel, .blatt, .ph-karte) { background-image: linear-gradient(145deg, color-mix(in srgb, var(--vf) 13%, var(--flaeche)) 0%, var(--flaeche) 45%, color-mix(in srgb, #4f8cff 11%, var(--flaeche)) 100%); }
 /* Fenster im Mac-Stil: Leuchtrand im Feld, Menüs mit Milchglas, drei Punkte in Akzentfarbe im Fenstertitel (Zierde) */
 html[data-fenster="mac"] :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus-visible { outline: none; box-shadow: 0 0 0 calc(3 * var(--px)) color-mix(in srgb, var(--akzent) 45%, transparent), inset 0 0 0 1px var(--akzent); }
 html[data-fenster="mac"] :is(.menue-liste, .kontextmenue, .auswahlliste-fenster) { background: color-mix(in srgb, var(--flaeche) 86%, transparent); backdrop-filter: blur(calc(18 * var(--px))) saturate(1.4); }
@@ -2094,7 +2126,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .ao-vordruck { background: #f3ecfb; color: #5b2e91; }
 .ao-datum { flex: none; font-style: normal; color: var(--text-still); white-space: nowrap; font-size: .9em; }
 .ao-zeile.ueberfaellig .ao-datum { color: var(--gefahr); font-weight: 600; }
-.zutun { margin-top: calc(28 * var(--px)); padding: calc(14 * var(--px)) calc(16 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(12 * var(--px)) * var(--rund)); background: var(--flaeche); }
+.zutun { padding: calc(12 * var(--px)) calc(14 * var(--px)); }   /* „Zu tun“ steht als Widget auf der Startseite – den Rahmen gibt das Widget */
 .zutun-kopf { display: flex; align-items: baseline; gap: calc(12 * var(--px)); width: 100%; background: none; border: 0; padding: 0 0 calc(4 * var(--px)); cursor: pointer; color: inherit; font: inherit; text-align: left; }
 .zutun-kopf h2 { margin: 0; font-size: calc(17 * var(--px)); }
 .suche-erledigen { display: inline-block; margin-right: calc(6 * var(--px)); padding: 0 calc(5 * var(--px)); border-radius: calc(4 * var(--px)); font-size: .78em; font-weight: 600; background: var(--akzent-hell); color: var(--akzent); }

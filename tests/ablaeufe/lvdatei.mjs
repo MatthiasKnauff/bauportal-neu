@@ -27,7 +27,7 @@ fs.writeFileSync('/tmp/pruef/lv-dokument.pdf', pdf([
   [[50, '02.0010'], [110, 'Wand 24 cm'], [330, '80'], [380, 'm2']],
   [[110, 'Zusatz: Sockel abdichten']]]));
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
-await a.locator('.kacheln').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 const snap = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
 let S = await snap();
 const lv0 = S.lv.find((x) => !x.geloescht && /Maler/.test(x.werte.name)), pr = lv0.werte.projekt;

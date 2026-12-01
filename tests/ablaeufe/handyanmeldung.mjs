@@ -11,12 +11,12 @@ const anmelden = async (p) => { await p.goto(B); await p.getByLabel('Anmeldename
   await p.getByRole('button', { name: 'Anmelden' }).click(); for (let i = 0; i < 50 && !antwort; i++) await p.waitForTimeout(100); await p.unroute('**/api/anmelden'); return antwort; };
 const befehl = (p, objekt, objektId, werte) => p.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt, art: 'aendern', objektId, werte }] } });
 // PC 1: angemeldet (noch ohne Pflicht), Rolle Admin verlangt ab jetzt die Handy-Anmeldung
-const pc = await ctx(); await anmelden(pc.p); await pc.p.locator('.kacheln').waitFor();
+const pc = await ctx(); await anmelden(pc.p); await pc.p.locator('.st-raster').waitFor();
 const s = await (await pc.p.request.get(B + '/api/schnappschuss')).json();
 const admin = s.objekte.rolle.find((r) => r.werte.kennung === 'admin'), buero = s.objekte.buero[0];
 await befehl(pc.p, 'rolle', admin.id, { handy_anmeldung: true }); await befehl(pc.p, 'buero', buero.id, { buero_netze: '' });
 // Handy einrichten
-await pc.p.goto(B + '/'); await pc.p.locator('.kacheln').waitFor();
+await pc.p.goto(B + '/'); await pc.p.locator('.st-raster').waitFor();
 const wn = pc.p.getByRole('dialog', { name: 'Was ist neu' }); if (await wn.count()) await wn.getByRole('button', { name: 'Gesehen' }).click();
 await pc.p.getByRole('button', { name: /Matthias|mk/ }).last().click(); await pc.p.getByText('Mein Konto · Kennwort …').click();
 const [er] = await Promise.all([pc.p.waitForResponse((x) => x.url().endsWith('/api/handy/einrichten')), pc.p.getByRole('button', { name: /Handy einrichten/ }).click()]);
@@ -36,7 +36,7 @@ await pc2.p.getByText('Mit dem Handy bestätigen').waitFor(); await pc2.p.screen
 ok((await (await pc2.p.request.get(B + '/api/zustand')).json()).benutzer == null, 'noch nicht angemeldet');
 await handy.p.goto(a.handy.adresse); await handy.p.getByText(/meldet sich gerade an/).waitFor(); await handy.p.setViewportSize({ width: 390, height: 760 }); await handy.p.screenshot({ path: '/tmp/pruef/handy-bestaetigen.png' });
 await handy.p.getByRole('button', { name: 'Ja, das bin ich' }).click(); await handy.p.getByText(/der PC ist angemeldet/).waitFor();
-await pc2.p.locator('.kacheln').waitFor({ timeout: 8000 }); ok(true, 'PC ist nach der Bestätigung angemeldet');
+await pc2.p.locator('.st-raster').waitFor({ timeout: 8000 }); ok(true, 'PC ist nach der Bestätigung angemeldet');
 // derselbe PC: abmelden und wieder an – gemerkt, kein QR-Code
 await pc2.p.request.post(B + '/api/abmelden', { data: {} }); const a2 = await anmelden(pc2.p); ok(!!a2.benutzer && !a2.handy, 'gemerkter PC: nur Kennwort');
 // Büronetz: nur Kennwort

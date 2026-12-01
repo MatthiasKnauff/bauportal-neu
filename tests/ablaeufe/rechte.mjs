@@ -4,7 +4,7 @@ import { chromium } from 'playwright';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
 const neu = async (name, kw) => { const p = await (await br.newContext({ viewport: { width: 1500, height: 900 } })).newPage(); p.on('pageerror', (e) => fehler.push(e.message));
-  await p.goto(B); await p.getByLabel('Anmeldename').fill(name); await p.getByLabel('Kennwort').fill(kw); await p.getByRole('button', { name: 'Anmelden' }).click(); await p.locator('.kacheln').waitFor(); return p; };
+  await p.goto(B); await p.getByLabel('Anmeldename').fill(name); await p.getByLabel('Kennwort').fill(kw); await p.getByRole('button', { name: 'Anmelden' }).click(); await p.locator('.st-raster').waitFor(); return p; };
 const a = await neu('mk', 'ein-langes-kennwort');
 const verwaltung = async (p, reiter) => { await p.locator('.kopf .marke').click(); await p.locator('.kachel', { has: p.locator('strong', { hasText: /^Verwaltung$/ }) }).click(); if (reiter) await p.getByRole('tab', { name: reiter }).click(); };
 const snap = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;

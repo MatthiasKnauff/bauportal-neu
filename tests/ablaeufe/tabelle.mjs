@@ -7,7 +7,7 @@ const c = await br.newContext({ viewport: { width: 1500, height: 950 } }); const
 a.on('pageerror', (e) => fehler.push('JS: ' + e.message));
 const Z = '.platz-mitte tbody tr:not([aria-hidden])';
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
-await a.locator('.kacheln').waitFor();
+await a.locator('.st-raster').waitFor();
 ok(await a.locator('.kachel').count() >= 7 && (await a.locator('.kopf .modulname').innerText()) === 'Startseite', 'Startseite: eine Kachel je Modul, in der Kopfleiste „Startseite“');
 await a.screenshot({ path: '/tmp/pruef/start-1.png' });
 await zu(a, 'Adressen');

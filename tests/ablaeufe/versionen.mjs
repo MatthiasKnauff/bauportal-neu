@@ -9,7 +9,7 @@ a.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|E
 const Z = 'tbody tr:not([aria-hidden])', P = '.bzp-zeilen .bzp-zeile:not(.bzp-neu)';
 const app = (n) => zu(a, n);
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
-await a.locator('.kacheln').waitFor();
+await a.locator('.st-raster').waitFor();
 const projekt = async (name) => { await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: new RegExp(name) }).click(); };
 await app('Bauzeitenplan');
 await a.getByText('Bitte oben ein Projekt wählen.').waitFor();

@@ -30,7 +30,7 @@ open(o + "/Pläne/Geheim.txt", "w").write("nicht freigegeben")
 const br = await chromium.launch(); const ctx = await br.newContext({ viewport: { width: 1500, height: 950 } });
 await ctx.addCookies([{ name: cookie.split('=')[0], value: cookie.split('=').slice(1).join('='), url: B }]);
 const a = await ctx.newPage(); a.on('pageerror', (e) => fehler.push(e.message));
-await a.goto(B); await a.locator('.kacheln').waitFor(); await a.waitForTimeout(800);
+await a.goto(B); await a.locator('.st-raster').waitFor(); await a.waitForTimeout(800);
 while (await a.locator('.fenster-hinter').count()) { await a.keyboard.press('Escape'); await a.waitForTimeout(300); const x = a.getByRole('button', { name: /Schließen|Später|Verstanden/ }).first(); if (await x.count()) await x.click().catch(() => {}); }
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option').first().click();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Pläne und Dateien$/ }) }).first().click(); await a.waitForTimeout(1000);

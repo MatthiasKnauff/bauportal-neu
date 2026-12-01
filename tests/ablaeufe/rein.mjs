@@ -7,7 +7,7 @@ const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) proces
 const a = await (await br.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
 a.on('pageerror', (e) => fehler.push('JS: ' + e.message));
 await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
-await a.locator('.kacheln').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 const s = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte;
 const ang = s.angebot.find((x) => !x.geloescht && x.werte.beauftragt === true && /Maler/.test(s.lv.find((l) => l.id === x.werte.lv)?.werte.name ?? '')); const lv = s.lv.find((x) => x.id === ang.werte.lv);
 const firma = s.kontakt.find((k) => k.id === ang.werte.bieter).werte.name;

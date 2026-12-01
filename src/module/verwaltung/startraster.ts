@@ -1,0 +1,122 @@
+// Startseite als Raster (wie bisher): 12 Spalten, App-Kacheln und Widgets liegen auf Feldern – verschieben, Größe ändern, ausblenden,
+// zurückholen; je Person und Gerät (Rechner / Handy) eine eigene Einrichtung. Hier nur die Rechnung, ohne Oberfläche.
+// Kennungen: „a:<App>“ = App-Kachel, „w:<Name>“ = Widget.
+
+export interface Teil { i: string; x: number; y: number; w: number; h: number; nur?: 'pc' | 'handy'; gr?: Stufe }
+export interface Raster { items: Teil[]; weg: string[]; fest?: boolean }
+export type Stufe = 'k' | 'b' | 'g';
+export type Geraet = 'pc' | 'handy';
+
+export const SPALTEN = 12;
+type Art = 'a' | 'w';
+export const artVon = (i: string): Art => (i[0] === 'a' ? 'a' : 'w');
+/** je Art: Breite und Höhe von–bis in Feldern, und die Größe einer neuen Kachel / eines neuen Widgets */
+export const GRENZEN: Record<Art, { w: [number, number]; h: [number, number]; d: [number, number] }> = { a: { w: [2, 6], h: [1, 2], d: [3, 1] }, w: { w: [3, 12], h: [2, 16], d: [6, 4] } };
+const STANDARD: Record<string, [number, number]> = { 'w:zutun': [6, 9] };
+/** Größe ⤢ am Handy: klein → breit → groß → klein (am Rechner wird an der Ecke gezogen) */
+export const STUFE_NACH: Record<Stufe, Stufe> = { k: 'b', b: 'g', g: 'k' };
+export const STUFE_TITEL: Record<Stufe, string> = { k: 'klein', b: 'breit', g: 'groß' };
+const STUFE_MASS: Record<Art, Record<Stufe, [number, number]>> = { a: { k: [3, 1], b: [6, 1], g: [6, 2] }, w: { k: [4, 4], b: [12, 4], g: [6, 8] } };
+
+export const ueberlappt = (a: Teil | Omit<Teil, 'i'>, b: Teil | Omit<Teil, 'i'>) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+const unten = (L: Teil[], art?: Art) => L.filter((r) => !art || artVon(r.i) === art).reduce((m, r) => Math.max(m, r.y + r.h), 0);
+/** erster freier Platz für w × h Felder, zeilenweise von oben links */
+export function freierPlatz(L: Teil[], w: number, h: number): { x: number; y: number } {
+  for (let y = 0; ; y++) for (let x = 0; x + w <= SPALTEN; x++) if (!L.some((r) => ueberlappt(r, { x, y, w, h }))) return { x, y };
+}
+/** Alles rückt nach oben, ohne Überlappung; „fest“ (gerade gezogen oder vergrößert) bekommt seinen Platz zuerst. Ändert die Teile selbst. */
+export function verdichten(L: Teil[], fest?: Teil): Teil[] {
+  const R: Teil[] = fest ? [fest] : [];
+  for (const it of L.filter((i) => i !== fest).sort((p, q) => p.y - q.y || p.x - q.x)) { it.y = 0; while (R.some((r) => ueberlappt(r, it))) it.y++; R.push(it); }
+  if (fest) { const A = R.filter((r) => r !== fest); while (fest.y > 0 && !A.some((r) => ueberlappt(r, { ...fest, y: fest.y - 1 }))) fest.y--; }
+  return L;
+}
+
+/** Die Einrichtung für das, was es gerade gibt (ids): Gespeichertes bleibt, Neues bekommt einen Platz – neue Apps bei den Kacheln (nicht
+ *  unter den Widgets), neue Widgets rechts unter den Kacheln, „Zu tun“ links; am Handy steht „Zu tun“ oben. Ausgeblendetes bleibt weg. */
+export function layout(r: Raster | null, ids: string[], geraet: Geraet): Teil[] {
+  const da = new Set(ids), weg = new Set(r?.weg ?? []);
+  const L = (r?.items ?? []).filter((it) => da.has(it.i) && !weg.has(it.i)).map((it) => ({ ...it }));
+  const hat = new Set(L.map((it) => it.i));
+  for (const i of ids) {
+    if (hat.has(i) || weg.has(i)) continue;
+    const [w, h] = STANDARD[i] ?? GRENZEN[artVon(i)].d;
+    if (geraet === 'handy' && i === 'w:zutun') { L.forEach((t) => { t.y += h; }); L.push({ i, x: 0, y: 0, w: SPALTEN, h }); continue; }
+    if (artVon(i) === 'a') {   // freier Platz zwischen den Kacheln, sonst eine Zeile unter der letzten Kachel – was dort steht, rückt nach unten
+      const u = unten(L, 'a');
+      let p: { x: number; y: number } | null = null;
+      for (let y = 0; y + h <= u && !p; y++) for (let x = 0; x + w <= SPALTEN && !p; x++) if (!L.some((t) => ueberlappt(t, { x, y, w, h }))) p = { x, y };
+      if (!p) { p = { x: 0, y: u }; if (L.some((t) => ueberlappt(t, { ...p!, w, h }))) L.forEach((t) => { if (t.y >= u) t.y += h; }); }
+      L.push({ i, ...p, w, h });
+    } else {
+      const x = i === 'w:zutun' ? 0 : SPALTEN - w;
+      let y = unten(L, 'a'); while (L.some((t) => ueberlappt(t, { x, y, w, h }))) y++;
+      L.push({ i, x, y, w, h });
+    }
+  }
+  return verdichten(L);
+}
+
+/** Was auf diesem Gerät zu sehen ist: am Handy ohne „nur PC“; am Rechner gesperrt ohne „nur Handy“ (Lücken zu) – beim Einrichten bleibt es blass da. */
+export function sichtbar(L: Teil[], geraet: Geraet, fest: boolean): Teil[] {
+  if (geraet === 'handy') return L.filter((it) => it.nur !== 'pc');
+  return fest ? verdichten(L.filter((it) => it.nur !== 'handy').map((it) => ({ ...it }))) : L;
+}
+
+/** Verschieben auf ein Feld. Trifft es genau ein gleich großes Teil derselben Art, wird eingereiht (die dazwischen rücken einen Platz weiter). */
+export function verschieben(L0: Teil[], id: string, x: number, y: number): Teil[] {
+  const L = L0.map((r) => ({ ...r })), it = L.find((r) => r.i === id);
+  if (!it) return L;
+  it.x = Math.max(0, Math.min(SPALTEN - it.w, Math.round(x))); it.y = Math.max(0, Math.round(y));
+  const u = L.filter((r) => r !== it && ueberlappt(r, it));
+  if (u.length === 1 && u[0]!.w === it.w && u[0]!.h === it.h) {
+    const gleich = (r: Teil) => r.w === it.w && r.h === it.h && artVon(r.i) === artVon(it.i);
+    const alt = L0.filter(gleich).sort((p, q) => p.y - q.y || p.x - q.x), plaetze = alt.map((r) => ({ x: r.x, y: r.y }));
+    const reihe = alt.map((r) => r.i).filter((i) => i !== id);
+    reihe.splice(alt.findIndex((r) => r.i === u[0]!.i), 0, id);
+    reihe.forEach((i, k) => { const r = L.find((q) => q.i === i)!; r.x = plaetze[k]!.x; r.y = plaetze[k]!.y; });
+  }
+  return verdichten(L, it);
+}
+/** Am Handy: auf ein anderes Teil gezogen = an dessen Stelle einreihen (Reihenfolge nach Zeile, dann Spalte). */
+export function einreihen(L0: Teil[], id: string, vor: string): Teil[] {
+  const sort = L0.map((r) => ({ ...r })).sort((p, q) => p.y - q.y || p.x - q.x), it = sort.find((r) => r.i === id);
+  if (!it || id === vor) return sort;
+  const rest = sort.filter((r) => r !== it), k = rest.findIndex((r) => r.i === vor);
+  rest.splice(k < 0 ? rest.length : sort.indexOf(it) < sort.findIndex((r) => r.i === vor) ? k + 1 : k, 0, it);
+  let y = 0; for (const r of rest) { r.x = 0; r.y = y; y += r.h; }   // am Handy zählt nur die Reihenfolge
+  return rest;
+}
+/** Größe in Feldern, in den Grenzen der Art und des Rasters. */
+export function groesse(L0: Teil[], id: string, w: number, h: number): Teil[] {
+  const L = L0.map((r) => ({ ...r })), it = L.find((r) => r.i === id);
+  if (!it) return L;
+  const g = GRENZEN[artVon(id)];
+  it.w = Math.max(g.w[0], Math.min(g.w[1], SPALTEN - it.x, Math.round(w))); it.h = Math.max(g.h[0], Math.min(g.h[1], Math.round(h)));
+  delete it.gr;
+  return verdichten(L, it);
+}
+export const stufeVon = (it: Teil, geraet: Geraet): Stufe => it.gr ?? (geraet === 'handy' ? (artVon(it.i) === 'a' ? 'k' : 'b')
+  : it.w >= 12 ? 'b' : it.w >= 6 && it.h >= (artVon(it.i) === 'a' ? 2 : 8) ? 'g' : it.w >= 6 && artVon(it.i) === 'a' ? 'b' : 'k');
+/** Nächste Größenstufe (⤢): am Rechner ändern sich dabei auch die Felder. */
+export function naechsteStufe(L0: Teil[], id: string, geraet: Geraet): Teil[] {
+  const L = L0.map((r) => ({ ...r })), it = L.find((r) => r.i === id);
+  if (!it) return L;
+  it.gr = STUFE_NACH[stufeVon(it, geraet)];
+  if (geraet === 'pc') { const [w, h] = STUFE_MASS[artVon(id)][it.gr]; it.w = Math.min(w, SPALTEN); it.h = h; if (it.x + it.w > SPALTEN) it.x = SPALTEN - it.w; }
+  return verdichten(L, it);
+}
+/** Wo ein Teil erscheint: an beiden Geräten, nur am Rechner oder nur am Handy. */
+export function nurAuf(L0: Teil[], id: string, pc: boolean, handy: boolean): Teil[] {
+  return L0.map((r) => { if (r.i !== id) return { ...r }; const { nur: _n, ...rest } = r; return pc && handy ? rest : { ...rest, nur: pc ? 'pc' as const : 'handy' as const }; });
+}
+
+/** Zum Speichern: die Teile, was ausgeblendet ist, gesperrt oder nicht. */
+export const zumSpeichern = (L: Teil[], weg: string[], fest: boolean): Raster => ({ items: L.map(({ i, x, y, w, h, nur, gr }) => ({ i, x, y, w, h, ...(nur ? { nur } : {}), ...(gr ? { gr } : {}) })), weg: [...new Set(weg)], fest });
+export function rasterLesen(text: unknown): Raster | null {
+  try {
+    const r = JSON.parse(String(text ?? '')) as Raster;
+    if (!r || !Array.isArray(r.items)) return null;
+    return { items: r.items.filter((t) => t && typeof t.i === 'string' && [t.x, t.y, t.w, t.h].every((n) => Number.isFinite(n))), weg: Array.isArray(r.weg) ? r.weg.map(String) : [], fest: r.fest !== false };
+  } catch { return null; }
+}

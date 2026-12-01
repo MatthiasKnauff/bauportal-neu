@@ -5,7 +5,7 @@ const ein = await (await br.newContext()).request.post(B + '/api/einrichtung', {
 const c = await br.newContext({ ...devices['iPhone 14'] }); const a = await c.newPage();
 const fehler = []; a.on('pageerror', (e) => fehler.push(e.message));
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
-await a.locator('.kacheln').waitFor();
+await a.locator('.st-raster').waitFor();
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Bautagebuch$/ }) }).click();
 console.log('vor dem Fenster', await a.evaluate(() => ({ innen: innerWidth, hoehe: innerHeight, seite: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight, breit: [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 2).slice(0, 6).map((e) => e.className + ':' + Math.round(e.getBoundingClientRect().right)) })));

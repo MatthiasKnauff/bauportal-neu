@@ -5,7 +5,7 @@ const br = await chromium.launch(); const fehler = [];
 const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
 const a = await (await br.newContext({ viewport: { width: 1388, height: 806 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
-await a.locator('.kacheln').waitFor();
+await a.locator('.st-raster').waitFor();
 const snap = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
 const zu = async (n) => { await a.locator('.kopf .marke').click(); await a.locator('.kachel', { has: a.locator('strong', { hasText: new RegExp(`^${n}$`) }) }).click(); await a.waitForTimeout(800); };
 // Verwaltung → Mail & Versand: Art des Postfachs

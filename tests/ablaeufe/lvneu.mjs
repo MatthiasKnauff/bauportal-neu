@@ -5,7 +5,7 @@ const a = await (await br.newContext({ viewport: { width: 1500, height: 900 } })
 const fehler = []; a.on('pageerror', (e) => fehler.push(e.message));
 const pruef = (ok, t) => console.log(ok ? 'ok  ' : 'FEHLT', t);
 await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
-await a.locator('.kacheln').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click();
 await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click();
 const zeilen = a.locator('.lvt-zeilen .lvt-zeile'); await zeilen.first().waitFor(); await a.waitForTimeout(600);

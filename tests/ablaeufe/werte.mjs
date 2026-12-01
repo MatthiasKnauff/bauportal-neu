@@ -10,7 +10,7 @@ await fetch(B + '/api/befehle', { method: 'POST', headers: { 'content-type': 'ap
 const br = await chromium.launch(); const fehler = [];
 const a = await (await br.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
 a.on('pageerror', (e) => fehler.push(e.message));
-await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click(); await a.locator('.kacheln').waitFor();
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click(); await a.locator('.st-raster').waitFor();
 await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Adressen$/ }) }).click();
 await a.getByRole('button', { name: 'Aufräumen' }).click();
 const d = a.getByRole('dialog', { name: 'Adressen aufräumen' });

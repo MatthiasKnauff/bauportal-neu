@@ -14,7 +14,7 @@ const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) proces
 const c = await br.newContext({ viewport: { width: 1500, height: 950 }, acceptDownloads: true }); const a = await c.newPage();
 a.on('pageerror', (e) => fehler.push('JS: ' + e.message));
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
-await a.locator('.kacheln').waitFor();
+await a.locator('.st-raster').waitFor();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Adressen$/ }) }).click();
 const zeile = (t) => a.locator('.platz-mitte tbody tr', { hasText: t });
 const leiste = a.getByRole('toolbar', { name: 'Auswahl' });

@@ -5,7 +5,7 @@ const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
 const a = await (await br.newContext({ viewport: { width: 1600, height: 900 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
-await a.locator('.kacheln').waitFor();
+await a.locator('.st-raster').waitFor();
 const fassung = (w) => { const t = `${String(w.titel ?? '').trim()}\n${String(w.text ?? '').replace(/\s+/g, ' ').trim()}`; let h = 0x811c9dc5;
   for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); };
 const befehle = (b) => a.request.post(B + '/api/befehle', { data: { befehle: b.map((x) => ({ id: crypto.randomUUID(), gesehen: 0, ...x })) } });
@@ -14,7 +14,7 @@ const u = { titel: 'Anstrich ungeprüft', text: 'noch nicht geprüft', stichwort
 const ig = crypto.randomUUID(), iu = crypto.randomUUID();
 await befehle([{ objekt: 'wiki_eintrag', art: 'anlegen', objektId: ig, werte: g }, { objekt: 'wiki_eintrag', art: 'anlegen', objektId: iu, werte: u },
   { objekt: 'wiki_pruefung', art: 'anlegen', objektId: crypto.randomUUID(), werte: { eintrag: ig, fassung: fassung(g), am: '2026-11-30' } }]);
-await a.reload(); await a.locator('.kacheln').waitFor();
+await a.reload(); await a.locator('.st-raster').waitFor();
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click();
 await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click();

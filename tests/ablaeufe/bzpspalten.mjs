@@ -5,7 +5,7 @@ const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) proces
 const a = await (await br.newContext({ viewport: { width: 1500, height: 900 } })).newPage();
 a.on('pageerror', (e) => fehler.push('JS: ' + e.message));
 await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
-await a.locator('.kacheln').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 await zu(a, 'Bauzeitenplan'); await a.locator('.bzp-zeile').first().waitFor();
 const kopf = async () => (await a.locator('.bzp-kopfzellen .bzp-zelle').allInnerTexts());
 ok((await kopf()).includes('Gewerk'), 'Balkenplan: Spalte Gewerk da');

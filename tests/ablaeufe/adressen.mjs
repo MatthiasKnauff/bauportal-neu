@@ -3,7 +3,7 @@ const zu = async (s, n) => { await s.locator('.kopf .marke').click(); await s.lo
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const fehler = [];
 const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
-const anmelden = async (a) => { await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click(); await a.locator('.kacheln').waitFor(); };
+const anmelden = async (a) => { await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click(); await a.locator('.st-raster').waitFor(); };
 // Büro
 const c = await br.newContext({ viewport: { width: 1400, height: 900 } }); const a = await c.newPage();
 a.on('pageerror', (e) => fehler.push('JS: ' + e.message));

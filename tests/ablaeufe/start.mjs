@@ -1,12 +1,80 @@
+// Startseite wie bisher: App-Kacheln und Widgets auf dem Raster, einrichten am Rechner (ziehen, Größe, ausblenden, zurückholen,
+// nur am Handy) und am Handy (lange drücken, ⤢, umsortieren) – je Gerät gespeichert, mit Rückgängig. Kopf am Handy wie bisher.
 import { chromium } from 'playwright';
+const B = 'http://localhost:8000';
 const br = await chromium.launch(); const fehler = [];
-const c = await br.newContext({ viewport: { width: 1500, height: 950 } }); const a = await c.newPage();
+const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
+const c = await br.newContext({ viewport: { width: 1500, height: 950 }, reducedMotion: 'reduce' }); const a = await c.newPage();
 a.on('pageerror', (e) => fehler.push('JS: ' + e.message));
-await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
-await a.locator('.kacheln').waitFor();
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.st-raster').waitFor();
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
-await a.locator('.projektkacheln').waitFor();
-console.log('     ' + (await a.locator('.projektkachel strong').allInnerTexts()).join(' | '));
-await a.screenshot({ path: '/tmp/pruef/start-2.png', fullPage: true });
-await a.locator('.projektkachel').first().click(); await a.locator('.bzp').waitFor(); console.log('ok   Kachel öffnet den Bauzeitenplan');
-console.log(fehler.length ? fehler.join('\n') : 'keine JavaScript-Fehler'); await br.close();
+const teil = (id) => a.locator(`.st-teil[data-id="${id}"]`);
+await teil('w:bauzeit').waitFor();
+const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
+const raster = async (feld = 'start_pc') => { const w = (await S()).design_wahl?.find((x) => x.werte[feld]); return w ? JSON.parse(w.werte[feld]) : null; };
+const box = async (id) => teil(id).boundingBox();
+
+ok(await teil('a:bautagebuch').count() === 1 && await teil('w:zutun').count() === 1 && await teil('w:tagebuch').count() === 1, 'Apps und Widgets (Zu tun, Bauzeitenplan, Bautagebuch) auf dem Raster');
+const z = await box('w:zutun'), app = await box('a:bautagebuch');
+ok(z.y > app.y && z.x < 760, '„Zu tun“ unter den Kacheln, links');
+ok(Math.abs(app.height - 64) <= 1, 'Kachel eine Zeile hoch (64 px)');
+ok(await teil('w:bauzeit').locator('.bz-z').count() > 0 || /noch keinen Bauzeitenplan|nichts geplant/.test(await teil('w:bauzeit').innerText()), 'Bauzeitenplan: Leistungen der nächsten drei Wochen als Balken (oder der Hinweis, dass es noch keinen gibt)');
+await a.screenshot({ path: '/tmp/pruef/start-pc.png', fullPage: true });
+
+// einrichten: ziehen
+await a.getByRole('button', { name: '✎ Startseite einrichten' }).click();
+ok(await a.locator('.st-einrichten').count() === 1, 'Einrichten: Teile wackeln');
+const b1 = await box('a:bautagebuch'), ziel = await box('w:zutun');
+await a.mouse.move(b1.x + 30, b1.y + 20); await a.mouse.down(); await a.mouse.move(ziel.x + 30, ziel.y + 25, { steps: 8 }); await a.mouse.up();
+await a.waitForTimeout(500);
+let r = await raster();
+const bt = r?.items.find((x) => x.i === 'a:bautagebuch');
+ok(bt && bt.x === 0, 'Kachel gezogen und gespeichert (je Person und Gerät)');
+// Größe an der Ecke
+const w0 = r.items.find((x) => x.i === 'w:tagebuch'), ecke = await teil('w:tagebuch').locator('.st-ecke').boundingBox();
+await a.mouse.move(ecke.x + 4, ecke.y + 4); await a.mouse.down(); await a.mouse.move(ecke.x + 4, ecke.y + 4 + 2 * 74, { steps: 6 }); await a.mouse.up(); await a.waitForTimeout(500);
+ok((await raster()).items.find((x) => x.i === 'w:tagebuch').h === w0.h + 2, 'Größe an der Ecke ↘: zwei Zeilen höher');
+// ausblenden, zurückholen
+await teil('a:adressen').getByRole('button', { name: 'Adressen ausblenden' }).click(); await a.waitForTimeout(400);
+ok(await teil('a:adressen').count() === 0 && (await raster()).weg.includes('a:adressen'), '✕ blendet aus');
+await a.getByRole('button', { name: '＋ App / Widget' }).click(); await a.getByRole('menuitem', { name: 'App: Adressen' }).click(); await a.waitForTimeout(400);
+ok(await teil('a:adressen').count() === 1, '„＋ App / Widget“ holt zurück');
+// nur am Handy
+await teil('a:dateien').getByLabel('PC').uncheck(); await a.waitForTimeout(400);
+ok((await raster()).items.find((x) => x.i === 'a:dateien')?.nur === 'handy' && await teil('a:dateien').evaluate((e) => e.classList.contains('st-blass')), 'Haken „PC“ weg: nur am Handy (beim Einrichten blass)');
+await a.getByRole('button', { name: 'Fertig' }).click();
+ok(await teil('a:dateien').count() === 0, 'nach „Fertig“: am Rechner nicht zu sehen');
+// Rückgängig auf der Startseite
+await a.getByRole('button', { name: 'Rückgängig', exact: true }).first().click(); await a.waitForTimeout(500);
+ok(await teil('a:dateien').count() === 1, '↶ Rückgängig holt es zurück');
+// im Einrichten öffnet ein Klick nichts, sonst schon
+await teil('a:bautagebuch').locator('.kachel').click(); await a.locator('.bt-kacheln, .platz-mitte').first().waitFor();
+ok(await a.locator('.st-raster').count() === 0, 'Klick auf die Kachel öffnet die App');
+
+// Handy: eigene Einrichtung, Kopf wie bisher
+const h = await (await br.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' })).newPage();
+h.on('pageerror', (e) => fehler.push('Handy JS: ' + e.message));
+await h.goto(B); await h.getByLabel('Anmeldename').fill('mk'); await h.getByLabel('Kennwort').fill('ein-langes-kennwort'); await h.getByRole('button', { name: 'Anmelden' }).click();
+await h.locator('.st-raster').waitFor(); await h.waitForTimeout(500);
+const ht = (id) => h.locator(`.st-teil[data-id="${id}"]`);
+ok(await h.locator('.st-suche').isVisible(), 'Handy: großes Suchfeld oben');
+const erste = await h.locator('.st-teil').first().getAttribute('data-id');
+ok(erste === 'w:zutun', 'Handy: „Zu tun“ zuerst');
+const ka = await ht('a:bautagebuch').boundingBox();
+ok(ka.width < 200, 'Handy: Kacheln in zwei Spalten');
+for (const n of ['Suchen', 'Hilfe und Änderungen', 'Apps', 'Einstellungen']) ok(await h.locator('.kopf').getByRole('button', { name: n }).isVisible(), `Kopf am Handy: ${n}`);
+ok(!(await h.locator('.kopf-status').isVisible()), 'Kopf am Handy: Punkt nur bei Störung');
+// lange drücken → einrichten, ⤢ Größe
+const p0 = await ht('a:adressen').boundingBox();
+await h.mouse.move(p0.x + 20, p0.y + 20); await h.mouse.down(); await h.waitForTimeout(600); await h.mouse.up();
+ok(await h.locator('.st-einrichten').count() === 1, 'Handy: lange drücken → einrichten');
+await ht('a:adressen').getByRole('button', { name: 'Größe ändern' }).click(); await h.waitForTimeout(400);
+ok((await raster('start_handy'))?.items.find((x) => x.i === 'a:adressen')?.gr === 'b', 'Handy: ⤢ macht die Kachel breit – eigene Einrichtung fürs Handy');
+ok((await ht('a:adressen').boundingBox()).width > 300, '… und sie ist breit');
+await h.getByRole('button', { name: 'Fertig' }).click();
+ok(await ht('a:dateien').count() === 1, 'Handy: „nur am Handy“ ist hier zu sehen');
+await h.screenshot({ path: '/tmp/pruef/start-handy.png', fullPage: true });
+ok((await raster())?.items.find((x) => x.i === 'a:adressen')?.gr === undefined, 'Rechner bleibt, wie er war');
+ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
+await br.close();

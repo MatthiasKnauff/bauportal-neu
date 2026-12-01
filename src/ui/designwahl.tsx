@@ -5,13 +5,12 @@
 import { Farbwahl } from './baukasten/farbwahl';
 import { For, Show, createSignal } from 'solid-js';
 import { AKZENTE, SCHRIFTMASS, SCHRIFTWAHL, schriftmass, STANDARD, STIL, STIL_PAKETE, satzFuer, schriften, themeLesen } from '../kern/design';
-import type { Werte } from '../kern/modell';
 import { ausfuehren, rueckgaengig, sicht } from './unterbau/abgleich';
 import { Dialog } from './baukasten/dialog';
 import { zeigeMenue } from './baukasten/kontextmenue';
-import { darf, darfBereich, ich, neueKennung, ruf, zustand } from './unterbau/api';
+import { darf, darfBereich, neueKennung, ruf, zustand } from './unterbau/api';
 import { handyleistePlaetze } from './unterbau/geraet';
-import { designAus, meineWahl, schriftenNeu } from './unterbau/design';
+import { designAus, meineDarstellungSetzen, meineWahl, schriftenNeu } from './unterbau/design';
 import { hinweis } from './unterbau/meldungen';
 import type { Zeile } from '../kern/befehl';
 
@@ -33,11 +32,7 @@ export function Darstellungsseite() {
   const w = () => meineWahl();
   const wert = (k: string) => String(w()?.werte[k] ?? '');
   const rund = () => { const r = w()?.werte.rund; return r === null || r === undefined ? null : Number(r); };
-  const setzen = (werte: Werte, titel: string) => {
-    const x = w();
-    if (x) ausfuehren({ objekt: 'design_wahl', art: 'aendern', objektId: x.id, werte }, titel);
-    else ausfuehren({ objekt: 'design_wahl', art: 'anlegen', objektId: neueKennung(), werte: { benutzer: ich().id, modus: 'hell', ...werte } }, titel);
-  };
+  const setzen = meineDarstellungSetzen;
   const designs = () => Object.values(sicht.design ?? {}).filter((z) => !z.geloescht).sort((a, b) => String(a.werte.name).localeCompare(String(b.werte.name), 'de'));
   // in Gruppen wie im bisherigen Bauportal; eingefügte Designs des Büros zuletzt
   const gruppen = () => { const g = new Map<string, Zeile[]>(); for (const z of designs()) { const t = String(z.werte.gruppe || 'Vom Büro eingefügt'); g.set(t, [...(g.get(t) ?? []), z]); } return [...g].sort((a, b) => Number(a[0] === 'Vom Büro eingefügt') - Number(b[0] === 'Vom Büro eingefügt')); };

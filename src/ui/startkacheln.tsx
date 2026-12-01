@@ -1,55 +1,50 @@
-// Startseite: unter den Apps der Stand des oben gewählten Projekts – was im Bauzeitenplan gerade läuft und als Nächstes
-// kommt und der letzte Tagesbericht. Was zu tun ist, steht darüber („Zu tun“, allesoffen.tsx). Ein Klick öffnet die App. Gelesen wird im Gerät.
+// Widgets der Startseite zum oben gewählten Projekt (wie bisher): „Bauzeitenplan“ – die nächsten drei Wochen als Balken, rot im
+// Verzug, grün fertig – und „Bautagebuch“ – der letzte Tagesbericht. Ein Klick öffnet die App. Gelesen wird im Gerät.
 import { For, Show, createMemo, type JSX } from 'solid-js';
 import { isoAus, tagAus } from '../module/bauzeitenplan/kalender';
 import { sicht, lebende } from './unterbau/abgleich';
 import { darf } from './unterbau/api';
 import { aktuelleVersion, planDerVersion } from './plandaten';
-import { datumKurz as kurz, heuteIso } from '../kern/datum';
+import { datumKurz as kurz, datumText, heuteIso } from '../kern/datum';
 
+const projektName = (id: string) => { const w = sicht.projekt?.[id]?.werte; return [w?.nummer, w?.name].filter(Boolean).join(' · '); };
+const WOCHEN = 3;
 
-export function Projektkacheln(p: { projekt: string; onApp: (modul: string, ansicht?: string) => void }) {
-  const heute = heuteIso();
-  const name = () => { const w = sicht.projekt?.[p.projekt]?.werte; return [w?.nummer, w?.name].filter(Boolean).join(' · '); };
+/** Bauzeitenplan des Projekts: was in den nächsten drei Wochen läuft (ab Montag dieser Woche), je Leistung ein Balken, Strich = heute. */
+export function BauzeitWidget(p: { projekt: string; onApp: (modul: string, ansicht?: string) => void }): JSX.Element {
   const plan = createMemo(() => {
     if (!darf('vorgang', 'lesen')) return null;
     const v = aktuelleVersion(p.projekt);
     if (!v) return null;
-    const pl = planDerVersion(v.id);
-    const blatt = pl.zeilen.filter((z) => !z.termin.gruppe && z.termin.f > z.termin.s);
-    const bis = isoAus(tagAus(heute) + 7);
-    return { version: String(v.werte.name), ende: pl.erg.endeDatum, n: blatt.length,
-      laeuft: blatt.filter((z) => z.termin.anfang <= heute && z.termin.ende >= heute && z.fortschritt < 100),
-      bald: blatt.filter((z) => z.termin.anfang > heute && z.termin.anfang <= bis).sort((a, b) => (a.termin.anfang < b.termin.anfang ? -1 : 1)) };
+    const heute = heuteIso(), t = tagAus(heute), von = t - ((new Date(`${heute}T12:00`).getDay() + 6) % 7), bis = von + WOCHEN * 7 - 1;
+    const pos = (iso: string) => Math.max(0, Math.min(100, ((tagAus(iso) - von) / (WOCHEN * 7)) * 100));
+    const zeilen = planDerVersion(v.id).zeilen.filter((z) => !z.termin.gruppe && tagAus(z.termin.ende) >= von && tagAus(z.termin.anfang) <= bis)
+      .sort((a, b) => (a.termin.anfang < b.termin.anfang ? -1 : 1));
+    return { version: String(v.werte.name ?? ''), von: isoAus(von), bis: isoAus(bis), heute: pos(heute) + 100 / (WOCHEN * 7) / 2,
+      zeilen: zeilen.slice(0, 12).map((z) => ({ name: z.name, a: pos(z.termin.anfang), b: Math.min(100, pos(z.termin.ende) + 100 / (WOCHEN * 7)), ms: z.termin.f <= z.termin.s,
+        art: z.fortschritt >= 100 ? 'fertig' : z.termin.ende < heute ? 'verzug' : '', titel: `${z.name} · ${datumText(z.termin.anfang)}–${datumText(z.termin.ende)} · ${Math.round(z.fortschritt)} %` })), mehr: Math.max(0, zeilen.length - 12) };
   });
-  const tagebuch = createMemo(() => {
-    if (!darf('tagesbericht', 'lesen')) return null;
-    const berichte = lebende('tagesbericht').filter((b) => b.werte.projekt === p.projekt).sort((a, b) => (String(a.werte.datum) < String(b.werte.datum) ? 1 : -1));
-    return { letzter: berichte[0], anzahl: berichte.length };
-  });
-  const Kachel = (k: { titel: string; app: string; ansicht?: string; children: JSX.Element }) =>
-    <button class="projektkachel" onClick={() => p.onApp(k.app, k.ansicht)}><strong>{k.titel}</strong>{k.children}</button>;
   return (
-    <section class="projektkacheln" aria-label={`Stand im Projekt ${name()}`}>
-      <h2>{name()}</h2>
-      <div class="projektkacheln-reihe">
-        <Show when={plan()} fallback={<Show when={darf('vorgang', 'lesen')}><Kachel titel="Bauzeitenplan" app="bauzeitenplan"><span class="still-text">Noch kein Bauzeitenplan – mit dem Assistenten in einer Minute angelegt.</span></Kachel></Show>}>{(pl) => (
-          <Kachel titel={`Bauzeitenplan · ${pl().version}`} app="bauzeitenplan">
-            <span class="still-text">{pl().n} Leistungen · Ende {kurz(pl().ende)}</span>
-            <h4>Läuft gerade</h4>
-            <For each={pl().laeuft.slice(0, 4)} fallback={<span class="still-text">nichts</span>}>{(z) => <span class="pk-zeile"><i style={{ background: z.farbe }} />{z.name}<em>bis {kurz(z.termin.ende)}</em></span>}</For>
-            <Show when={pl().bald.length}><h4>Beginnt in 7 Tagen</h4><For each={pl().bald.slice(0, 3)}>{(z) => <span class="pk-zeile"><i style={{ background: z.farbe }} />{z.name}<em>ab {kurz(z.termin.anfang)}</em></span>}</For></Show>
-          </Kachel>
-        )}</Show>
-        <Show when={tagebuch()}>{(t) => (
-          <>
-            <Kachel titel="Bautagebuch" app="bautagebuch">
-              <span class="still-text">{t().anzahl ? `${t().anzahl} Berichte · zuletzt Nr. ${t().letzter!.werte.nummer ?? ''} vom ${kurz(String(t().letzter!.werte.datum ?? ''))}` : 'Noch keine Tagesberichte.'}</span>
-              <Show when={t().letzter && String(t().letzter!.werte.datum) < heute}><span class="pk-hinweis">Heute noch kein Bericht</span></Show>
-            </Kachel>
-          </>
-        )}</Show>
-      </div>
-    </section>
+    <button type="button" class="sw-inhalt" onClick={() => p.onApp('bauzeitenplan')} title="Bauzeitenplan öffnen">
+      <Show when={plan()} fallback={<span class="still-text">Für dieses Projekt gibt es noch keinen Bauzeitenplan – mit dem Assistenten in einer Minute angelegt.</span>}>{(pl) => (
+        <>
+          <span class="still-text klein-text">{kurz(pl().von)} – {kurz(pl().bis)} · <i class="bz-l verzug" /> im Verzug <i class="bz-l fertig" /> fertig</span>
+          <For each={pl().zeilen} fallback={<span class="still-text">In diesen drei Wochen ist nichts geplant.</span>}>{(z) => (
+            <span class="bz-z" title={z.titel}><span class="bz-n">{z.name}</span><span class="bz-b"><i classList={{ [z.art]: !!z.art, ms: z.ms }} style={{ left: `${z.a}%`, ...(z.ms ? {} : { width: `${Math.max(1.5, z.b - z.a)}%` }) }} /><u style={{ left: `${pl().heute}%` }} /></span></span>)}</For>
+          <Show when={pl().mehr}><span class="still-text klein-text">… und {pl().mehr} weitere</span></Show>
+        </>)}</Show>
+    </button>
   );
 }
+
+/** Bautagebuch des Projekts: wie viele Berichte, der letzte – und ob heute noch einer fehlt. */
+export function TagebuchWidget(p: { projekt: string; onApp: (modul: string, ansicht?: string) => void }): JSX.Element {
+  const berichte = createMemo(() => lebende('tagesbericht').filter((b) => b.werte.projekt === p.projekt).sort((a, b) => (String(a.werte.datum) < String(b.werte.datum) ? 1 : -1)));
+  return (
+    <button type="button" class="sw-inhalt" onClick={() => p.onApp('bautagebuch')} title="Bautagebuch öffnen">
+      <span class="still-text">{berichte().length ? `${berichte().length === 1 ? '1 Bericht' : `${berichte().length} Berichte`} · zuletzt Nr. ${berichte()[0]!.werte.nummer ?? ''} vom ${kurz(String(berichte()[0]!.werte.datum ?? ''))}` : 'Noch keine Tagesberichte.'}</span>
+      <Show when={berichte()[0] && String(berichte()[0]!.werte.datum) < heuteIso()}><span class="pk-hinweis">Heute noch kein Bericht</span></Show>
+    </button>
+  );
+}
+export { projektName };

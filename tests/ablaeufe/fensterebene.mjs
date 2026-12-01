@@ -5,7 +5,7 @@ const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) proces
 const c = await br.newContext({ viewport: { width: 1440, height: 900 } }); const a = await c.newPage();
 a.on('pageerror', (e) => fehler.push('JS: ' + e.message));
 await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
-await a.locator('.kacheln').waitFor();
+await a.locator('.st-raster').waitFor();
 await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Verwaltung$/ }) }).click();
 await a.getByRole('tab', { name: 'Projekte', exact: true }).click();
 if (await a.getByRole('button', { name: 'Tabelle', exact: true }).count()) await a.getByRole('button', { name: 'Tabelle', exact: true }).click();

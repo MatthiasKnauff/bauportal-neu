@@ -5,7 +5,7 @@ const br = await chromium.launch(); const fehler = [];
 const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
 const a = await (await br.newContext({ viewport: { width: 1500, height: 900 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
 await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
-await a.locator('.kacheln').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 await zu(a, 'Bauzeitenplan'); await a.waitForTimeout(1500);
 await a.screenshot({ path: '/tmp/pruef/bzpklapp.png' });
 const info = await a.evaluate(() => [...document.querySelectorAll('[role=row], .gl-zeile, .bzp-zeile')].slice(0, 30).map((r) => ({ t: r.textContent.trim().slice(0, 40), klappe: !!r.querySelector('.klappe'), gruppe: r.className })));

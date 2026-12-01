@@ -4,7 +4,7 @@ import { chromium } from 'playwright';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
 const seite = async (name, kw) => { const p = await (await br.newContext({ viewport: { width: 1500, height: 900 } })).newPage(); p.on('pageerror', (e) => fehler.push(e.message));
-  await p.goto(B); await p.getByLabel('Anmeldename').fill(name); await p.getByLabel('Kennwort').fill(kw); await p.getByRole('button', { name: 'Anmelden' }).click(); await p.locator('.kacheln').waitFor(); await p.waitForTimeout(800);
+  await p.goto(B); await p.getByLabel('Anmeldename').fill(name); await p.getByLabel('Kennwort').fill(kw); await p.getByRole('button', { name: 'Anmelden' }).click(); await p.locator('.st-raster').waitFor(); await p.waitForTimeout(800);
   const wn = p.getByRole('dialog', { name: 'Was ist neu' }); if (await wn.count()) await wn.getByRole('button', { name: 'Gesehen' }).click(); return p; };
 const an = await seite('anna', 'anna-kennwort-1');
 await an.getByRole('button', { name: 'Hilfe und Änderungen' }).click();
@@ -32,7 +32,7 @@ await a.locator('tbody tr', { hasText: 'Bedarfsposition' }).first().click();
 const k = a.locator('.karte'); await k.getByLabel('Antwort (sieht, wer gefragt hat)').fill('Im LV: Position → Art → Bedarfsposition.'); await k.getByLabel('Antwort (sieht, wer gefragt hat)').blur(); await a.waitForTimeout(1500);
 await a.screenshot({ path: '/tmp/vergleich/neu-meldungen.png' });
 // Anna sieht die Antwort
-await an.reload(); await an.locator('.kacheln').waitFor(); await an.waitForTimeout(1500);
+await an.reload(); await an.locator('.st-raster').waitFor(); await an.waitForTimeout(1500);
 await an.getByRole('button', { name: 'Hilfe und Änderungen' }).click();
 ok(/1 Antwort/.test(await an.getByRole('menuitem', { name: /Frage stellen/ }).innerText()), '„1 Antwort“ am Menüpunkt');
 await an.getByRole('menuitem', { name: /Frage stellen/ }).click();

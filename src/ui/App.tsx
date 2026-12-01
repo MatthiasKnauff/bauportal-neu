@@ -6,7 +6,6 @@ import { ErinnerungFenster, NeuWahl } from './post';
 import { FreigebenFenster } from './freigaben';
 import { AbnahmeVorOrt } from './abnahme';
 import { Ansehen } from './baukasten/ansehen';
-import { AppSymbol } from './baukasten/zeichen';
 import { designBeobachten, meineWahl } from './unterbau/design';
 import { ERSATZ, desktopGewaehlt, desktopWaehlen, handy, handyPlus, handyleistePlaetze, setHandystufe } from './unterbau/geraet';
 import { Projektwahl } from './projektwahl';
@@ -29,8 +28,7 @@ import { Abfolgeleiste } from './baukasten/abfolgeleiste';
 import { Kopfleiste } from './baukasten/kopfleiste';
 import { Suche, type Seite, type Treffer } from './suche';
 import { Hilfe } from './hilfe';
-import { Projektkacheln } from './startkacheln';
-import { ZuTun } from './allesoffen';
+import { Startseite } from './startseite';
 import { ErkenntnisFenster, WikiWarnung, erkenntnisFesthalten } from './wiki';
 import { ruegeAusSuche } from './post';
 import { setSprung, springeZu, sprung } from './sprung';
@@ -363,7 +361,7 @@ function Portal() {
   return (
     <div class="portal">
       <DokumentAblage module={z().module} modul={modul()?.modul} ansicht={ansicht()} />
-      <Kopfleiste marke="Bauportal" aktuell={modul()?.modul.name} onStart={() => { setModulId(''); setAnsichtId(''); }}
+      <Kopfleiste marke="Bauportal" aktuell={modul()?.modul.name} aktuellId={modul()?.modul.id} onEinstellungen={() => oeffne('verwaltung', 'darstellung')} onStart={() => { setModulId(''); setAnsichtId(''); }}
         status={{ text: status(), art: lage() === 'getrennt' ? 'getrennt' : wartendAnzahl() > 0 ? 'wartet' : 'gut' }}
         projekt={<Show when={projekte().length || darf('projekt', 'schreiben')}><Projektwahl kartenZusatz={kartenZusatz('projekt')} /></Show>}
         onSuche={() => setSuche(true)} hilfe={hilfeMenue} hilfeNeu={neuAnzahl() + antworten() + wartende()}
@@ -378,15 +376,9 @@ function Portal() {
           unterMenue: () => <Show when={ansicht()?.bereich}>{(b) => <WerDarfHier bereich={b()} />}</Show> }}>
           <Show when={schluessel()} keyed fallback={
             <div class="start"><div class="start-innen">
-              <h1>Guten Tag, {ich().name.split(' ')[0]}</h1>
-              <Show when={module().length} fallback={<p class="still-text">Für dich ist noch nichts freigegeben. Bitte wende dich an eine Administratorin oder einen Administrator.</p>}>
-                <p class="still-text">Womit möchtest du arbeiten?</p>
-                <div class="kacheln" role="list" aria-label="Module">
-                  <For each={module()}>{(m) => <button class="kachel app-kachel" role="listitem" onClick={() => { setModulId(m.modul.id); setAnsichtId(''); }}><AppSymbol id={m.modul.id} zeichen={m.modul.zeichen} /><span class="app-kachel-text"><strong>{m.modul.name}</strong><span title={m.modul.beschreibung}>{m.modul.beschreibung}</span></span></button>}</For>
-                  <For each={module().flatMap((m) => (m.modul.kacheln ?? []).map((k) => ({ m, k })))}>{(x) => <button class="kachel app-kachel" role="listitem" onClick={() => oeffne(x.m.modul.id, x.k.ansicht)}><AppSymbol id={x.m.modul.id} zeichen={x.k.zeichen} /><span class="app-kachel-text"><strong>{x.k.titel}</strong><span title={x.k.beschreibung}>{x.k.beschreibung}</span></span></button>}</For>
-                </div>
-                <Show when={module().some((m) => m.modul.id === 'post')}><ZuTun onAlle={() => oeffne('post', 'offen')} /></Show>
-                <Show when={projektId() && sicht.projekt?.[projektId()!] && !sicht.projekt[projektId()!]!.geloescht}><Projektkacheln projekt={projektId()!} onApp={(id, a) => oeffne(id, a ?? '')} /></Show>
+              <Show when={module().length} fallback={<><h1>Guten Tag, {ich().name.split(' ')[0]}</h1><p class="still-text">Für dich ist noch nichts freigegeben. Bitte wende dich an eine Administratorin oder einen Administrator.</p></>}>
+                <Startseite name={ich().name.split(' ')[0]!} apps={module().map((m) => m.modul)} onApp={(id, a) => oeffne(id, a ?? '')} onSuche={() => setSuche(true)}
+                  projekt={projektId() && sicht.projekt?.[projektId()!] && !sicht.projekt[projektId()!]!.geloescht ? projektId()! : undefined} />
               </Show>
             </div>
             <p class="start-version still-text klein-text">{zustand()!.umgebung === 'test' ? `Testserver · wird ${zustand()!.version}` : `Version ${zustand()!.version}`}</p>

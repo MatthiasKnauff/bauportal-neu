@@ -2161,6 +2161,41 @@ test('Bauportal Office: Discovery, Editor-Adresse, Dateikennung, Fassungen, neue
   assert.ok(o.bearbeitbar('a/Brief.DOCX') && o.bearbeitbar('t.odg') && !o.bearbeitbar('plan.pdf') && !o.bearbeitbar('~$Brief.docx'));
 });
 
+test('Startseite als Raster (wie bisher): Vorgabe, Neues bei den Kacheln, verschieben, einreihen, Größe, ausblenden, je Gerät', async () => {
+  const r = await import('../src/module/verwaltung/startraster');
+  const ids = ['a:adressen', 'a:bautagebuch', 'a:ava', 'a:dateien', 'a:wiki', 'w:zutun', 'w:bauzeit'];
+  const L = r.layout(null, ids, 'pc'), von = (M: typeof L, i: string) => { const t = M.find((x) => x.i === i)!; return [t.x, t.y, t.w, t.h]; };
+  assert.deepEqual([von(L, 'a:adressen'), von(L, 'a:dateien'), von(L, 'a:wiki')], [[0, 0, 3, 1], [9, 0, 3, 1], [0, 1, 3, 1]], 'vier Kacheln je Zeile');
+  assert.deepEqual([von(L, 'w:zutun'), von(L, 'w:bauzeit')], [[0, 2, 6, 9], [6, 1, 6, 4]], '„Zu tun“ links, Widgets rechts – alles rückt nach oben');
+  assert.ok(L.every((a) => L.every((b) => a === b || !r.ueberlappt(a, b))), 'nichts überlappt');
+  // eine neue App kommt zu den Kacheln, nicht unter die Widgets
+  const mit = r.layout(r.zumSpeichern(L, [], true), [...ids, 'a:bauantrag'], 'pc');
+  assert.deepEqual(von(mit, 'a:bauantrag'), [3, 1, 3, 1]);
+  // verschieben auf eine gleich große Kachel: einreihen – die dazwischen rücken weiter
+  const v = r.verschieben(L, 'a:wiki', 0, 0);
+  assert.deepEqual([von(v, 'a:wiki'), von(v, 'a:adressen'), von(v, 'a:dateien')], [[0, 0, 3, 1], [3, 0, 3, 1], [0, 1, 3, 1]]);
+  // Größe: in den Grenzen der Art; alles andere weicht aus
+  const g = r.groesse(L, 'a:adressen', 99, 99);
+  assert.deepEqual(von(g, 'a:adressen'), [0, 0, 6, 2]);
+  assert.ok(g.every((a) => g.every((b) => a === b || !r.ueberlappt(a, b))));
+  assert.deepEqual(von(r.groesse(L, 'w:bauzeit', 1, 1), 'w:bauzeit').slice(2), [3, 2]);
+  // ausblenden und zurückholen
+  const weg = r.layout({ items: L, weg: ['a:ava'] }, ids, 'pc');
+  assert.ok(!weg.some((t) => t.i === 'a:ava') && von(weg, 'a:dateien')[1] === 0);
+  assert.ok(r.layout({ items: weg, weg: [] }, ids, 'pc').some((t) => t.i === 'a:ava'), 'zurückgeholt bekommt wieder einen Platz');
+  // Handy: „Zu tun“ oben über die ganze Breite; „nur PC“ fehlt am Handy, „nur Handy“ am gesperrten Rechner
+  assert.deepEqual(von(r.layout(null, ids, 'handy'), 'w:zutun'), [0, 0, 12, 9]);
+  const nur = r.nurAuf(L, 'a:wiki', true, false);
+  assert.ok(!r.sichtbar(nur, 'handy', true).some((t) => t.i === 'a:wiki') && r.sichtbar(nur, 'pc', true).some((t) => t.i === 'a:wiki'));
+  assert.ok(!r.sichtbar(r.nurAuf(L, 'a:wiki', false, true), 'pc', true).some((t) => t.i === 'a:wiki') && r.sichtbar(r.nurAuf(L, 'a:wiki', false, true), 'pc', false).some((t) => t.i === 'a:wiki'));
+  // Größe ⤢: klein → breit → groß; am Handy einreihen nach Reihenfolge
+  assert.equal(r.stufeVon(L.find((t) => t.i === 'a:wiki')!, 'pc'), 'k');
+  assert.deepEqual(von(r.naechsteStufe(L, 'a:adressen', 'pc'), 'a:adressen').slice(2), [6, 1]);
+  assert.deepEqual(r.einreihen(r.layout(null, ids, 'handy'), 'a:wiki', 'a:adressen').slice(0, 3).map((t) => t.i), ['w:zutun', 'a:wiki', 'a:adressen']);
+  assert.equal(r.rasterLesen('kaputt'), null);
+  assert.deepEqual(r.rasterLesen(JSON.stringify(r.zumSpeichern(L, ['a:x', 'a:x'], false)))!.weg, ['a:x']);
+});
+
 test('Bietertextergänzung: im Langtext, im Ausdruck und in GAEB (TextComplement) hin und zurück', async () => {
   const t = await import('../src/kern/textergaenzung');
   const g = await import('../src/module/ava/gaeb');

@@ -15,7 +15,7 @@ const c = await br.newContext({ viewport: { width: 1500, height: 1000 }, acceptD
 a.on('pageerror', (e) => fehler.push('JS: ' + e.message));
 const Z = '.platz-mitte tbody tr:not([aria-hidden])';
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
-await a.locator('.kacheln').waitFor();
+await a.locator('.st-raster').waitFor();
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 // KI im Büro einrichten (nachgestellt)
 await zu(a, 'Verwaltung'); await a.getByRole('tab', { name: 'KI', exact: true }).click();

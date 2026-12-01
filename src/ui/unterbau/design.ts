@@ -2,14 +2,21 @@
 // darüber eigene Rundung und Akzentfarbe. Schriften kommen vom eigenen Server (/api/schriften.css).
 import { createEffect, createSignal, onCleanup } from 'solid-js';
 import { schriftmass, SCHRIFTWAHL, STIL, helligkeit, satzFuer, VARIABLEN, type Design } from '../../kern/design';
-import { sicht } from './abgleich';
-import { ich } from './api';
+import { ausfuehren, sicht } from './abgleich';
+import { ich, neueKennung } from './api';
+import type { Werte } from '../../kern/modell';
 import type { Zeile } from '../../kern/befehl';
 
 const json = (w: unknown) => { try { return JSON.parse(String(w || '{}')) as Record<string, string>; } catch { return {}; } };
 // gelöschte Designs gelten nicht mehr – wer eins gewählt hatte, sieht wieder den Standard
 export const designAus = (z: Zeile | undefined): Design | null => (z && !z.geloescht ? { hell: json(z.werte.hell), dunkel: json(z.werte.dunkel) } : null);
 export const meineWahl = () => Object.values(sicht.design_wahl ?? {}).find((z) => !z.geloescht && z.werte.benutzer === ich()?.id);
+/** Eigene Darstellung ändern (Design, Schrift, Leiste unten, Startseite …) – als Befehl, also rückgängig zu machen. */
+export function meineDarstellungSetzen(werte: Werte, titel: string): void {
+  const x = meineWahl();
+  if (x) ausfuehren({ objekt: 'design_wahl', art: 'aendern', objektId: x.id, werte }, titel);
+  else ausfuehren({ objekt: 'design_wahl', art: 'anlegen', objektId: neueKennung(), werte: { benutzer: ich().id, modus: 'hell', ...werte } }, titel);
+}
 
 const [schriftStand, setSchriftStand] = createSignal(0);
 /** Nach dem Holen neuer Schriften: Stylesheet neu laden. */

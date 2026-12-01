@@ -3,7 +3,7 @@ import { chromium } from 'playwright';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const fehler = []; const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
 const neu = async (name, kw) => { const p = await (await br.newContext({ viewport: { width: 1500, height: 900 } })).newPage(); p.on('pageerror', (e) => fehler.push(e.message));
-  await p.goto(B); await p.getByLabel('Anmeldename').fill(name); await p.getByLabel('Kennwort').fill(kw); await p.getByRole('button', { name: 'Anmelden' }).click(); await p.locator('.kacheln').waitFor(); await p.waitForTimeout(800);
+  await p.goto(B); await p.getByLabel('Anmeldename').fill(name); await p.getByLabel('Kennwort').fill(kw); await p.getByRole('button', { name: 'Anmelden' }).click(); await p.locator('.st-raster').waitFor(); await p.waitForTimeout(800);
   const wn = p.getByRole('dialog', { name: 'Was ist neu' }); if (await wn.count()) await wn.getByRole('button', { name: 'Gesehen' }).click(); return p; };
 const a = await neu('mk', 'ein-langes-kennwort'), an = await neu('anna', 'anna-kennwort-1');
 const unter = (p, t) => p.getByRole('tab', { name: t, exact: true });

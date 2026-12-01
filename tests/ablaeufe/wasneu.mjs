@@ -5,7 +5,7 @@ const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
 const a = await (await br.newContext({ viewport: { width: 1500, height: 900 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
-await a.locator('.kacheln').waitFor(); await a.waitForTimeout(1200);
+await a.locator('.st-raster').waitFor(); await a.waitForTimeout(1200);
 ok(await a.getByRole('dialog', { name: 'Was ist neu' }).count() === 0, 'schon gesehen: kommt nicht wieder von selbst');
 ok(await a.locator('.kopf-neu').count() === 0, 'kein Punkt am „?“');
 await a.getByRole('button', { name: 'Hilfe und Änderungen' }).click();
