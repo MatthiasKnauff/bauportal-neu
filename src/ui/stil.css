@@ -364,7 +364,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .band-knopf.an { background: var(--akzent-hell); } .band-knopf.an .zeichen { color: var(--akzent); }
 .band-knopf.haupt .zeichen { color: var(--akzent); }
 .band-knopf.haupt .band-text { color: var(--akzent); font-weight: 600; }
-.band-mitte { flex: 1; min-width: calc(160 * var(--px)); overflow: hidden; } .band-mitte .menue-mitte { width: 100%; min-width: 0; }   /* gibt als Erstes Platz ab, schneidet ab statt zu überlappen (wie bisher) */
+.band-mitte { flex: 1; min-width: calc(160 * var(--px)); overflow-x: clip; overflow-y: visible; } .band-mitte .menue-mitte { width: 100%; min-width: 0; }   /* gibt als Erstes Platz ab, schneidet seitlich ab statt zu überlappen (wie bisher) – nach unten bleibt frei: die Vorschläge der Suche klappen darunter auf */
 .band-mitte:has(.kennzahlen) { min-width: min-content; }   /* Kennzahlen schneidet die Leiste nie ab: reicht der Platz nicht, wird sie eine Stufe kleiner (erste Kennzahl mit ▾) */
 .band-klein .band-knopf { min-width: calc(34 * var(--px)); padding: calc(3 * var(--px)) calc(3 * var(--px)); } .band-klein .band-knopf .band-text { font-size: calc(10 * var(--px)); letter-spacing: -.01em; } .band-klein .band-titel { font-size: calc(9 * var(--px)); } .band-klein .band-gruppe { padding: 0 calc(4 * var(--px)); }   /* eng: Symbol groß, Text klein (wie bisher) */
 .band-kompakt .band-knopf .band-text { display: none; } .band-kompakt .band-gruppe { padding: 0 calc(3 * var(--px)); }
