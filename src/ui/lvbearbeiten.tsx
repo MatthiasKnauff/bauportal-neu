@@ -39,9 +39,11 @@ import { spaltenwahl, zusatzMessen, type Spaltenart } from './baukasten/spalten'
 import { Zeichen } from './baukasten/zeichen';
 import { zeilenwahl } from './baukasten/zeilenwahl';
 import { ausfuehren, ausfuehrenMehrere, lebende, rueckgaengig, sicht } from './unterbau/abgleich';
-import { eigenesLoeschen } from './baukasten/detailkarte';
+import { eigenesLoeschen, loesche } from './baukasten/detailkarte';
+import { dateiWaehlen } from './baukasten/dateiwahl';
+import { dokumenteAblegen } from './dokumentablage';
 import { LvArchiv } from './lvliste';
-import { darf, neueKennung } from './unterbau/api';
+import { darf, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { istHinweis } from '../kern/lvarten';
 import { geld } from '../kern/werttext';
@@ -386,26 +388,26 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   const [neuFenster, setNeuFenster] = createSignal(false);
   p.m.setNeu(() => setNeuFenster(true));   // „LV“ unter Neu: Womit anfangen? (statt der leeren Karte)
   const freischalten = () => { const id = lv()?.id; if (!id) return; if (FREI.has(id)) FREI.delete(id); else FREI.add(id); setFrei(frei() + 1); };
+  // Menüleiste wie bisher (ava-kern.js bereichBefehle, Entscheidung 01.12.2026 „genau wie im alten Portal“): Neu · Bearbeiten · Ansicht · Datei · LV.
+  // Art, Zeilen löschen, Aus dem Gebäudemodell stehen im Kontextmenü, Archivieren in der Karte des LV.
   createEffect(() => p.m.setKnoepfe([
     ...(p.struktur && darf('lv_position', 'schreiben') && lv() ? [{ titel: 'Gliederung', zeichen: 'gruppe_neu', gruppe: 'Neu', gesperrt: gesperrt(), tun: gliederung },
       { titel: 'Position', zeichen: 'neu', gruppe: 'Neu', gesperrt: gesperrt(), tun: () => neu(false) },
-      { titel: 'Kopierquelle', zeichen: 'kopieren', gruppe: 'Neu', an: kopierquelleOffen(), tun: () => setKopierquelleOffen(!kopierquelleOffen()) },
-      { titel: 'Aus dem Gebäudemodell …', zeichen: 'modell3d', gruppe: 'Neu', gesperrt: String(lv()!.werte.status ?? 'bearbeitung') !== 'bearbeitung', tun: () => setModellFenster(true) },
-      { titel: 'Art', zeichen: 'bearbeiten', gruppe: 'Bearbeiten', gesperrt: gesperrt() || !artZeilen().length, tun: (e: MouseEvent) => zeigeMenue(e, ARTEN_MENUE.map(([w, t]) => ({ titel: `${t} (${ART_KURZ[w]})`, tun: () => artSetzen(w, t) }))) },
-      { titel: 'Nummerieren …', zeichen: 'liste', gruppe: 'Bearbeiten', gesperrt: gesperrt() || !zeilen().length, tun: () => setNumFenster(true) },
-      { titel: 'Löschen', zeichen: 'loeschen', rot: true, gruppe: 'Bearbeiten', gesperrt: gesperrt() || !wahl.markiert(), tun: loeschen }] : []),
+      { titel: 'Nummerieren', zeichen: 'liste', gruppe: 'Bearbeiten', gesperrt: gesperrt() || !zeilen().length, tun: () => setNumFenster(true) }] : []),
+    ...(p.struktur && lv() ? [{ titel: 'Baudaten', zeichen: 'kopieren', gruppe: 'Bearbeiten', an: kopierquelleOffen(), tun: () => setKopierquelleOffen(!kopierquelleOffen()) },
+      ...(darf('dokument', 'schreiben') ? [{ titel: 'Dokument ablegen', zeichen: 'datei_hoch', gruppe: 'Bearbeiten',
+        tun: () => dateiWaehlen('.pdf,.jpg,.jpeg,.png,.webp,.tif,.tiff', (d) => dokumenteAblegen([d], { quelle: `LV ${[lv()!.werte.nummer, lv()!.werte.name].filter(Boolean).join(' ')}` }), { mehrere: true }) }] : [])] : []),
     ...(p.knoepfe?.() ?? []),
-    ...(p.struktur && lv() ? [{ titel: 'Vorbemerkungen', zeichen: 'bericht', gruppe: 'Ansicht', an: vorbem(), tun: () => setVorbem(!vorbem()) }] : []),
     ...(lv() ? [{ titel: 'Langtexte', zeichen: 'notiz', gruppe: 'Ansicht', an: lang().size > 0, tun: () => setLang(lang().size ? new Set<string>() : new Set(zeilen().filter((z) => !z.titel).map((z) => z.id))) }] : []),
+    // Vorbemerkungen bleiben in der Leiste: hier werden sie auch angelegt (mit Auswahl aus den Baudaten) – im alten Portal kamen sie als Katalogzeilen
+    ...(p.struktur && lv() ? [{ titel: 'Vorbemerkungen', zeichen: 'bericht', gruppe: 'Ansicht', an: vorbem(), tun: () => setVorbem(!vorbem()) }] : []),
     ...(p.struktur && lv() ? [
       ...(darf('lv_position', 'schreiben') ? [{ titel: 'Import', zeichen: 'import', gruppe: 'Datei', rechts: true, tun: (e: MouseEvent) => zeigeMenue(e, [
         { titel: 'GAEB (X83, X84 Angebot, X86) …', tun: () => gaebEinlesen(String(lv()!.werte.projekt), lv()!.id) }, { titel: 'Excel / CSV …', tun: () => lvExcelEinlesen(lv()!) },
         { titel: 'PDF, Scan, Foto oder Word …', tun: () => lvAusDatei(lv()!) }]) }] : []),
       ...lvDateiKnoepfe(lv()!)] : []),
-    // wie bisher: Archivieren nimmt das LV aus den Listen (Angebote, Aufmaß, Rechnungen bleiben), Zurückholen stellt es wieder dazu
-    ...(p.struktur && lv() && darf('lv', 'schreiben') ? [{ titel: lv()!.werte.archiviert ? 'Zurückholen' : 'Archivieren', zeichen: lv()!.werte.archiviert ? 'zurueckholen' : 'archiv', gruppe: 'Datei', rechts: true,
-      tun: () => { const l = lv()!, an = !l.werte.archiviert; ausfuehren({ objekt: 'lv', art: 'aendern', objektId: l.id, werte: { archiviert: an } }, `LV „${String(l.werte.name ?? '')}“ ${an ? 'archivieren' : 'zurückholen'}`); } }] : []),
     ...(p.struktur && vergeben() ? [{ titel: gesperrt() ? 'Gesperrt' : 'Freigeschaltet', zeichen: 'schluessel', gruppe: 'Vertrag', an: !gesperrt(), tun: freischalten }] : []),
+    ...(p.struktur && lv() && darf('lv', 'loeschen') ? [{ titel: 'Löschen', zeichen: 'loeschen', rot: true, gruppe: 'LV', rechts: true, tun: () => loesche(modell('lv'), lv()!) }] : []),
   ]));
   // ---------- Tastatur ----------
   let flaeche!: HTMLDivElement;
@@ -493,6 +495,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
         ...(bau ? [{ titel: 'Umbenennen', kuerzel: 'F2', tun: () => bearbeiten(z.id, 'kurztext', undefined, true) }, neuUnter(true)] : []),
         ...ablage,
         { titel: 'Langtexte darin zeigen', tun: () => langtexteDarin(z.id, true) },
+        ...(bau && String(lv()!.werte.status ?? 'bearbeitung') === 'bearbeitung' ? [{ titel: 'Aus dem Gebäudemodell …', tun: () => setModellFenster(true) }] : []),
         { titel: zu().has(z.id) ? 'Aufklappen' : 'Zuklappen', tun: () => umschalten(z.id) },
         ...weg]
       : [

@@ -9,10 +9,12 @@ await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').c
 const snap = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click(); await a.waitForTimeout(600);
 let S = await snap();
-await a.getByRole('button', { name: 'Archivieren' }).click(); await a.waitForTimeout(400);
+// wie bisher: Archivieren in der Karte des LV („Im Archiv“), nicht in der Menüleiste
+ok(await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Archivieren' }).count() === 0, 'Menüleiste wie bisher: kein Archivieren');
+await a.locator('.platz-rechts .feld', { has: a.locator('label', { hasText: /Im Archiv/ }) }).getByRole('switch').click(); await a.waitForTimeout(400);
 S = await snap(); const arch = S.lv.filter((x) => !x.geloescht && x.werte.archiviert);
 ok(arch.length === 1, 'Archivieren setzt „Im Archiv“');
-ok(await a.getByRole('button', { name: 'Zurückholen' }).count() >= 1, 'Knopf heißt jetzt „Zurückholen“');
+
 await a.getByRole('tab', { name: 'Versand & Rücklauf' }).click(); await a.waitForTimeout(500);
 ok(await a.locator('.lv-liste-lv', { hasText: arch[0].werte.name }).count() === 0, 'archiviertes LV nicht mehr in der Liste');
 const kopf = a.locator('.lv-archiv-kopf'); ok(/Archiv\s*1/.test(await kopf.innerText()), '„Archiv 1“ unten im Baum');

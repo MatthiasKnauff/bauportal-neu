@@ -20,7 +20,7 @@ const g1 = await gpVon('Wände streichen'), g2 = await gpVon('Decken streichen')
 await zeilen.last().click(); await a.keyboard.press('Insert'); await a.waitForTimeout(400);
 await a.keyboard.press('Control+a'); await a.keyboard.type('Zuschlag Baustelleneinrichtung'); await a.keyboard.press('Enter'); await a.waitForTimeout(300);
 await a.locator('.lvt-zeile', { hasText: 'Zuschlag Baustelleneinrichtung' }).first().click();
-await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Art' }).click();
+await a.locator('.lvt-zeile', { hasText: 'Zuschlag Baustelleneinrichtung' }).first().click({ button: 'right' }); await a.getByRole('menuitem', { name: 'Art ▸' }).click(); await a.waitForTimeout(150);
 await a.getByRole('menuitem', { name: /^Zuschlag/ }).click(); await a.waitForTimeout(300);
 await a.locator('.lvt-zeile', { hasText: 'Zuschlag Baustelleneinrichtung' }).first().click(); await a.waitForTimeout(300);
 const k = a.locator('.platz-rechts .karte');

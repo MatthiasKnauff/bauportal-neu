@@ -10,7 +10,7 @@ await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click();
 const zeilen = a.locator('.lvt-lv.offen ~ .lvt-zeilen .lvt-zeile[data-id], .lvt-zeilen .lvt-zeile[data-id]');
 const vorher = await a.locator('.lvt-zeile[data-id]').count();
 await a.locator('.lvt-zeile', { hasText: 'Wände streichen' }).first().click(); await a.waitForTimeout(200);
-await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Kopierquelle' }).click();
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Baudaten' }).click();
 const kq = a.locator('.kopierquelle'); await kq.waitFor();
 ok(/dieses Projekt/.test(await kq.locator('.auswahlliste-knopf').first().innerText()), 'Quelle: dieses Projekt vorgewählt');
 await kq.locator('.auswahlliste-knopf').nth(1).click(); await a.getByRole('option', { name: /Malerarbeiten/ }).first().click(); await a.waitForTimeout(300);

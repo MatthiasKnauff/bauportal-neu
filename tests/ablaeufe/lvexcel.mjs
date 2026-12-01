@@ -60,7 +60,7 @@ ok(await a.locator('.lvt-zeilen .lvt-zeile[data-id]').count() === 3, 'Esc: wiede
 // Art für mehrere markierte Positionen
 await a.locator('.lvt-zeilen .lvt-zeile[data-id]', { hasText: 'Wände streichen' }).locator('.lvt-zelle').nth(0).click();
 await a.locator('.lvt-zeilen .lvt-zeile[data-id]', { hasText: 'Decken streichen' }).locator('.lvt-zelle').nth(0).click({ modifiers: ['Control'] });
-await leiste.getByRole('button', { name: 'Art', exact: true }).click(); await a.getByRole('menuitem', { name: 'Bedarf (E)' }).click(); await a.waitForTimeout(300);
+await a.locator('.lvt-zeilen .lvt-zeile[data-id]', { hasText: 'Decken streichen' }).click({ button: 'right' }); await a.getByRole('menuitem', { name: 'Art ▸' }).click(); await a.waitForTimeout(150); await a.getByRole('menuitem', { name: 'Bedarf (E)' }).click(); await a.waitForTimeout(300);
 { const s2 = (await (await fetch(B + '/api/schnappschuss', { headers: { cookie } })).json()).objekte;
   ok(s2.lv_position.filter((x) => !x.geloescht && x.werte.lv === lv2 && x.werte.art === 'bedarf').length === 2, 'Art „Bedarf“ für zwei markierte Positionen'); }
 await a.keyboard.press('Control+z'); await a.waitForTimeout(300);
