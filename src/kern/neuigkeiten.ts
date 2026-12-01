@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-02-kleine-tabellen', zeit: '2026-12-02T11:30', stand: 'NEU', app: '', titel: 'Spaltenbreite auch in kleinen Tabellen',
+  { id: '2026-12-02-kleine-tabellen', zeit: '2026-12-02T11:30', stand: '24a9803', app: '', titel: 'Spaltenbreite auch in kleinen Tabellen',
     text: 'Auch in den kleinen Tabellen (Kostengruppen im Positionsfenster, Angaben der Vordrucke, Einlesen-Vorschauen, Rechte, Aufmaßzeilen, Ablage-Eingang …) lässt sich die Spaltenbreite wie in Excel an der Trennlinie ziehen; Doppelklick stellt sie wieder nach dem Inhalt. Gemerkt je Tabelle.' },
   { id: '2026-12-02-tabellenkopf', zeit: '2026-12-02T11:00', stand: 'f97f1fc', app: '', titel: 'Tabellen: Kopf und Filterzeile stehen beim Rollen',
     text: 'In allen Tabellen bleibt beim Rollen der ganze Kopf oben stehen – Überschriften und Filterzeile zusammen. Vorher lief die Tabelle zwischen bzw. unter den beiden Zeilen durch, z. B. bei den Gebäudekennwerten.' },
