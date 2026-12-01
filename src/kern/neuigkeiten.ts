@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-01-angebot-kette', zeit: '2026-12-01T22:00', stand: 'NEU', app: 'ava', ansicht: 'preisspiegel', titel: 'Angebot einlesen – aus PDF, Scan, Foto, Word oder Excel, auch ohne LV',
+  { id: '2026-12-01-angebot-kette', zeit: '2026-12-01T22:00', stand: '533aa02', app: 'ava', ansicht: 'preisspiegel', titel: 'Angebot einlesen – aus PDF, Scan, Foto, Word oder Excel, auch ohne LV',
     text: 'Angebote & Preisspiegel → „Angebot“ (oder Import ▸ Angebot aus PDF …): Datei wählen, dann die Kette einstellen. Links das LV – das gewählte, ein anderes oder „Neues LV aus dem Angebot“; Positionen, die das LV noch nicht hat, kommen auf Wunsch aus dem Angebot dazu (die OZ stehen dabei). Rechts das Angebot mit der Firma aus den Adressen – sie kommt als Bieter:in dazu. Schieber „Angebot“ aus: nur eine LV-Vorlage, die Preise der Firma dann als Schätzpreise. Alles ist ein Schritt, ein Strg+Z nimmt es zurück.' },
   { id: '2026-12-01-briefbogen', zeit: '2026-12-01T21:00', stand: 'bd1bd27', app: 'verwaltung', titel: 'Briefbogen des Büros – als Word-Vorlage „Briefpapier“ in Office',
     text: 'Verwaltung → Büro & Standort: neben dem Logo jetzt der Briefbogen als PDF (Seite 1, auf Wunsch Seite 2 für die Folgeseiten). Daraus macht das Bauportal die Word-Vorlage „Briefpapier.docx“ – in Office unter Neu ▸ aus Vorlage, mit dem Bogen hinter dem Text und Rändern, die Kopf und Fuß frei lassen. Jederzeit austauschen oder entfernen; die Vorlage lässt sich dort auch herunterladen.' },
