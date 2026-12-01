@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-01-gewerke-liste', zeit: '2026-12-01T19:00', stand: 'NEU', app: 'adressen', titel: 'Gewerke je Kontakt einzeln, als kleine Marken (wie bisher)',
+  { id: '2026-12-01-gewerke-liste', zeit: '2026-12-01T19:00', stand: '7791fd3', app: 'adressen', titel: 'Gewerke je Kontakt einzeln, als kleine Marken (wie bisher)',
     text: 'Ein Kontakt kann mehrere Gewerke haben – wie Stichwörter und Tags ist jedes ein eigener Eintrag (Komma trennt). In der Tabelle stehen Gewerke, Stichwörter und Tags als kleine Marken. Beim Aufräumen wird jedes Gewerk für sich verglichen – „Malerbetrieb, Gerüstbau, Maler“ wird nicht mehr als ein Wert zum Zusammenführen vorgeschlagen.' },
   { id: '2026-12-01-pos-eigenschaften', zeit: '2026-12-01T18:00', stand: 'a6b109a', app: 'ava', ansicht: 'lv', titel: 'Eigenschaften einer Position als Fenster (wie bisher)',
     text: '✎ an einer Position (oder „Eigenschaften …“ im Kontextmenü) öffnet wieder ein Fenster mit allen Angaben – dieselbe Karte wie rechts: ‹ › blättert durch die Positionen, „Neu“ legt darunter eine an, OK übernimmt, Abbrechen nimmt alles im Fenster zurück. Fotos und Skizzen stehen dort und rechts als kleines zugeklapptes Feld „Fotos & Skizzen · Anzahl“ unter dem Langtext. Rechtsklick in den Langtext bietet auch im Fenster und rechts die Bietertextergänzung. Esc in einer offenen Auswahl schließt jetzt nur die Auswahl, nicht das Fenster.' },
