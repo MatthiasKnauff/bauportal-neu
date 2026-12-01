@@ -45,5 +45,17 @@ test('Bauantrag: Anschreiben – Betreff nach Art des Antrags, Anlagen mit Stand
   assert.deepEqual(b.anlagen.map((x) => [x.nr, x.titel, x.stand]), [[1, 'Antragsformular', 'liegt bei'], [2, 'Amtlicher Lageplan', 'liegt bei'], [3, 'Standsicherheitsnachweis', 'wird nachgereicht']]);
   const e = brief({ antrag: { bezug: 'ergaenzung' }, projekt: p, ursprung: { eingereicht_am: '2026-10-01', aktenzeichen: '63-123/26' }, bauvorlagen: [{ schluessel: 'statik', stand: 'nachgereicht' }] });
   assert.equal(e.betreff, 'Ergänzung zum Bauantrag vom 01.10.2026, Az. 63-123/26');
+  // Ausfertigungen (wie bisher): die Zahl zählt alle Exemplare, eines davon geht an die Bauherrschaft – außer ohne ihr Anschreiben
+  const { ausfertigungen, briefBauherrschaft } = await import('../src/module/bauantrag/anschreiben');
+  assert.deepEqual(ausfertigungen({ ausfertigungen: 3 }), { insgesamt: 3, bauherrschaft: true, behoerde: 2 });
+  assert.deepEqual(ausfertigungen({ ausfertigungen: 3, ohne_bh_anschreiben: true }), { insgesamt: 3, bauherrschaft: false, behoerde: 3 });
+  assert.deepEqual(ausfertigungen({}), { insgesamt: 1, bauherrschaft: true, behoerde: 1 });
+  assert.equal(ausfertigungen({ ausfertigungen: 99 }).insgesamt, 20);
+  assert.match(b.zeilen.join('\n'), /Die Bauvorlagen liegen in 1-facher Ausfertigung bei/);
+  assert.match(brief({ antrag: { ausfertigungen: 4 }, projekt: p, bauvorlagen: [] }).zeilen.join('\n'), /in 3-facher Ausfertigung/);
+  assert.match(e.zeilen.join('\n'), /Die Unterlagen liegen in 1-facher Ausfertigung bei/);
+  const h = briefBauherrschaft({ antrag: { bezug: 'neu', bezeichnung: 'Neubau Einfamilienhaus' }, projekt: p, bauvorlagen: [] });
+  assert.equal(h.betreff, 'Antrag auf Baugenehmigung');
+  assert.match(h.zeilen.join('\n'), /anbei erhalten Sie den Antrag auf Baugenehmigung, wie er bei der Bauaufsicht eingereicht wird – eine Ausfertigung für Ihre Unterlagen/);
   assert.deepEqual(empfaenger({ name: 'Stadt Essen – Bauaufsicht', strasse: 'Lindenallee 10', plz: '45127', ort: 'Essen' }), ['Stadt Essen – Bauaufsicht', 'Lindenallee 10', '45127 Essen']);
 });

@@ -25,6 +25,7 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { AppUmgebung } from './baukasten/rahmen';
 import type { Anpassung, Mitte } from './baukasten/anpassung';
 import { datumText as kurz, heuteIso } from '../kern/datum';
+import { ausfertigungen } from '../module/bauantrag/anschreiben';
 
 /** Der Eintrag dieses Antrags (je Version einer – angelegt, sobald etwas eingetragen wird). */
 const antragVon = (p: Mitte): Zeile | undefined => p.alle()[0];
@@ -423,21 +424,42 @@ function Paket(p: Mitte): JSX.Element {
   const [aus, setAus] = createSignal<string[]>([]);   // abgewählt (je Sitzung)
   const an = (k: string) => !aus().includes(k), schalten = (k: string) => setAus(an(k) ? [...aus(), k] : aus().filter((x) => x !== k));
   const vordrucke = () => v.desLandes().filter((x) => v.gewaehlt().includes(x.id));
-  const dateien = () => v.bv().filter((b) => b.stand === 'da').flatMap((b) => b.dateien.filter((x) => /\.pdf$/i.test(x.pfad)).map((x) => ({ b, pfad: x.pfad })));
+  // dieselbe Datei nur einmal – auch wenn sie zu zwei Bauvorlagen gehört (wie bisher, 30.11.2026)
+  const dateien = () => v.bv().filter((b) => b.stand === 'da').flatMap((b) => b.dateien.filter((x) => /\.pdf$/i.test(x.pfad)).map((x) => ({ b, pfad: x.pfad })))
+    .filter((x, i, alle) => alle.findIndex((y) => y.pfad === x.pfad) === i);
   const entwurf = () => txt(d.wirksam('antrag', 'stand')) === 'entwurf';
+  // Ausfertigungen (wie bisher): 1–5 als Knöpfe oder freie Zahl bis 20 – die Zahl zählt alle Exemplare, eines davon für die Bauherrschaft
+  const A = () => ausfertigungen(d.a()?.werte ?? {});
+  const fest = () => !entwurf() || !darf('bauantrag', 'schreiben');
+  const setze = (werte: Record<string, Wert>, was: string) => { const a = d.a(); if (a) ausfuehren({ objekt: 'bauantrag', art: 'aendern', objektId: a.id, werte }, was); };
+  const zahl = (n: number) => { const z = Math.max(1, Math.min(20, Math.round(n))); if (z !== A().insgesamt) setze({ ausfertigungen: z }, `${z}-fache Ausfertigung`); };
   const erstellen = () => void PDF_OEFFNEN('/api/bauantrag/paket', {
     antrag: d.a()?.id, entwurf: entwurf(),
     vordrucke: vordrucke().filter((x) => an(`v:${x.id}`)).map((x) => ({ id: x.id, werte: v.werteVon(x).werte, stempel: v.stempelVon(x) })),
     dateien: dateien().filter((x) => an(`d:${x.pfad}`)).map((x) => x.pfad),
+    bauherrschaft: an('bh'), hintereinander: an('ausf'),
   }, 'Das Paket ließ sich nicht erstellen');
   const zeile = (k: string, titel: string, unter?: string, fest?: boolean) => (
     <label class="ba-paket-zeile"><input type="checkbox" checked={fest || an(k)} disabled={fest} onChange={() => schalten(k)} /> <span>{titel}{unter ? <small class="still-text"> · {unter}</small> : null}</span></label>);
   return (
     <section class="ba-paket"><h3>Antragspaket</h3>
       <Show when={d.a()} fallback={<p class="still-text">Erst Angaben eintragen – dann entsteht der Antrag.</p>}>
-        {zeile('anschreiben', 'Anschreiben mit Anlagenliste', 'aus dem Druckwerk (Layout anpassbar)', true)}
+        <div class="ba-ausf">
+          <span>Ausfertigungen insgesamt</span>
+          <div class="auswahl" role="radiogroup" aria-label="Ausfertigungen insgesamt">
+            <For each={[1, 2, 3, 4, 5]}>{(n) => <button type="button" role="radio" aria-checked={A().insgesamt === n} classList={{ aktiv: A().insgesamt === n }} disabled={fest()} onClick={() => zahl(n)}>{n}</button>}</For>
+          </div>
+          <label class="ba-ausf-frei">oder <input type="number" min="1" max="20" aria-label="Ausfertigungen, freie Zahl" placeholder="…" value={A().insgesamt > 5 ? A().insgesamt : ''} disabled={fest()}
+            onChange={(e) => { if (e.currentTarget.value !== '') zahl(Number(e.currentTarget.value) || 1); }} /> (bis 20)</label>
+          <small class="still-text">{A().bauherrschaft ? (A().insgesamt > 1 ? `davon ${A().behoerde} für die Bauaufsicht und 1 für die Bauherrschaft` : 'die eine Ausfertigung geht an die Bauaufsicht') : 'alle für die Bauaufsicht'}</small>
+        </div>
+        <label class="ba-paket-zeile"><input type="checkbox" checked={A().bauherrschaft} disabled={fest()} onChange={(e) => setze({ ohne_bh_anschreiben: !e.currentTarget.checked }, 'Anschreiben an die Bauherrschaft')} />
+          <span>Anschreiben an die Bauherrschaft<small class="still-text"> · begleitet ihre Ausfertigung – eine der {A().insgesamt}</small></span></label>
+        <Show when={A().bauherrschaft}>{zeile('bh', 'Anschreiben an die Bauherrschaft in dieses PDF', 'einmal vorne')}</Show>
+        {zeile('anschreiben', `Anschreiben an die Bauaufsicht mit Anlagenliste (${A().behoerde}-fach)`, 'aus dem Druckwerk (Layout anpassbar)', true)}
         <For each={vordrucke()}>{(x) => zeile(`v:${x.id}`, `${x.werte.nr ? `Anlage ${txt(x.werte.nr)} – ` : ''}${txt(x.werte.titel)}`, 'ausgefüllt')}</For>
         <For each={dateien()}>{(x) => zeile(`d:${x.pfad}`, x.pfad.split('/').pop()!, x.b.titel)}</For>
+        <Show when={A().insgesamt > 1}>{zeile('ausf', `${A().insgesamt} Ausfertigungen hintereinander`, `ein PDF zum Durchdrucken, jede mit dem Vermerk „Ausfertigung 1 von ${A().insgesamt}“`)}</Show>
         <div class="ba-paket-fuss">
           <button type="button" class="knopf haupt" onClick={erstellen}>Paket als PDF</button>
           <Show when={entwurf()}><small class="still-text">Stand „Entwurf“: jede Seite trägt den Aufdruck ENTWURF.</small></Show>

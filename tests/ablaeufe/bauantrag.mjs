@@ -83,7 +83,23 @@ ok(await a.locator('.ba-schritt .feld', { hasText: 'Gemarkung' }).count() === 1,
 // 6b. Paket als PDF (Entwurf: mit Aufdruck) und Einreichen
 await abf.getByRole('button', { name: /Prüfen/ }).click(); await a.waitForTimeout(400);
 const pk = a.locator('.ba-paket');
-ok(/Anschreiben mit Anlagenliste/.test(await pk.innerText()) && /Anlage I\/2/.test(await pk.innerText()), 'Paket: Anschreiben und gewählter Vordruck');
+ok(/Anschreiben an die Bauaufsicht mit Anlagenliste/.test(await pk.innerText()) && /Anlage I\/2/.test(await pk.innerText()), 'Paket: Anschreiben und gewählter Vordruck');
+// Ausfertigungen (wie bisher): 3 insgesamt – 2 für die Bauaufsicht, 1 für die Bauherrschaft; alle hintereinander in einem PDF
+const seiten = async (antw) => { const { execFileSync } = await import('node:child_process'); const f = '/tmp/ba_seiten.pdf'; (await import('node:fs')).writeFileSync(f, await antw.body());
+  return Number(execFileSync('python3', ['-c', 'import sys;from pypdf import PdfReader;print(len(PdfReader(sys.argv[1]).pages))', f], { encoding: 'utf8' })); };
+const paket = async () => { const [r] = await Promise.all([a.waitForResponse((x) => x.url().endsWith('/api/bauantrag/paket')), a.waitForEvent('popup'), pk.getByRole('button', { name: 'Paket als PDF' }).click()]);
+  for (const p of a.context().pages()) if (p !== a) await p.close(); return r; };
+ok(/die eine Ausfertigung geht an die Bauaufsicht/.test(await pk.innerText()), 'eine Ausfertigung: geht an die Bauaufsicht');
+await pk.getByRole('checkbox', { name: /Anschreiben an die Bauherrschaft in dieses PDF/ }).uncheck();
+const eine = await seiten(await paket());
+await pk.getByRole('checkbox', { name: /Anschreiben an die Bauherrschaft in dieses PDF/ }).check();
+await pk.getByRole('radio', { name: '3', exact: true }).click(); await a.waitForTimeout(400);
+ok(/davon 2 für die Bauaufsicht und 1 für die Bauherrschaft/.test(await pk.innerText()) && /\(2-fach\)/.test(await pk.innerText()), '3 Ausfertigungen: 2 für die Bauaufsicht, 1 für die Bauherrschaft');
+const drei = await seiten(await paket());
+ok(eine >= 2 && drei > 3 * eine && drei <= 3 * eine + 2, `3 Ausfertigungen hintereinander + Anschreiben an die Bauherrschaft einmal vorne (${eine} Seiten je Ausfertigung → ${drei})`);
+await pk.locator('.ba-ausf-frei input').fill('12'); await pk.locator('.ba-ausf-frei input').blur(); await a.waitForTimeout(400);
+ok(/davon 11 für die Bauaufsicht/.test(await pk.innerText()), 'freie Zahl: 12 Ausfertigungen');
+await pk.getByRole('radio', { name: '1', exact: true }).click(); await a.waitForTimeout(400);
 const [pantw] = await Promise.all([a.waitForResponse((r) => r.url().endsWith('/api/bauantrag/paket')), a.waitForEvent('popup'), pk.getByRole('button', { name: 'Paket als PDF' }).click()]);
 const pbody = await pantw.body();
 ok(pantw.ok() && pbody.subarray(0, 4).toString() === '%PDF', `Paket als PDF (${Math.round(pbody.length / 1024)} KB)`);

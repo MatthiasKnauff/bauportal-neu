@@ -2137,6 +2137,8 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .ba-angaben[open] summary { margin-bottom: calc(6 * var(--px)); }
 .ba-paket, .ba-einreichen { border-top: 1px solid var(--rand); padding-top: calc(10 * var(--px)); display: grid; gap: calc(6 * var(--px)); }
 .ba-paket h3, .ba-einreichen h3 { margin: 0; }
+.ba-ausf { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)) calc(10 * var(--px)); align-items: center; }
+.ba-ausf-frei input { width: calc(64 * var(--px)); }
 .ba-paket-zeile { display: flex; gap: calc(8 * var(--px)); align-items: baseline; }
 .ba-paket-fuss { display: flex; gap: calc(12 * var(--px)); align-items: center; margin-top: calc(6 * var(--px)); }
 .ba-verlauf { margin: 0; padding-left: calc(18 * var(--px)); }

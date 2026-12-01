@@ -17,6 +17,7 @@ import { dienst, projektdateiLesen, meldeDienstfehler as fehler } from './ablage
 import { pdfAus, seiteBauen } from './druck';
 import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
 import { heuteIso } from '../kern/datum';
+import { ausfertigungen } from '../module/bauantrag/anschreiben';
 
 const GRENZE = 40 * 1024 * 1024;
 const ordner = () => path.join(process.env.DATEN_PFAD ?? '/data', 'vordrucke');
@@ -84,27 +85,38 @@ export function bauantragRouten(app: FastifyInstance, e: { db: Db; register: Mod
   /** Antragspaket als ein PDF (wie bisher): Anschreiben mit Anlagenliste (Druckwerk), die ausgefüllten Vordrucke, die Bauvorlagen aus dem
    *  Projektordner (PDFs) – solange der Antrag Entwurf ist, mit dem Aufdruck ENTWURF auf jeder Seite. Abgelegt wird nichts. */
   app.post('/api/bauantrag/paket', { preHandler: e.nurAngemeldet, bodyLimit: 4 * 1024 * 1024 }, async (req, reply) => {
-    const b = (req.body ?? {}) as { antrag?: string; vordrucke?: { id: string; werte?: Record<string, unknown>; stempel?: unknown[] }[]; dateien?: string[]; entwurf?: boolean };
+    const b = (req.body ?? {}) as { antrag?: string; vordrucke?: { id: string; werte?: Record<string, unknown>; stempel?: unknown[] }[]; dateien?: string[]; entwurf?: boolean; bauherrschaft?: boolean; hintereinander?: boolean };
     if (!b.antrag || !KENNUNG.test(b.antrag)) throw new Ablehnung('Antrag fehlt');
     try {
-      const a = await alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query('select projekt from o_bauantrag where id = $1 and not geloescht', [b.antrag])).rows[0] as { projekt?: string } | undefined);
+      const a = await alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query('select projekt, ausfertigungen, ohne_bh_anschreiben from o_bauantrag where id = $1 and not geloescht', [b.antrag])).rows[0] as { projekt?: string; ausfertigungen?: number | null; ohne_bh_anschreiben?: boolean | null } | undefined);
       if (!a?.projekt) throw new Ablehnung('Diesen Antrag gibt es nicht');
       const teile: Buffer[] = [await pdfAus((await seiteBauen(e.db, e.register, req.benutzer!, 'bauantrag.anschreiben', b.antrag)).html)];
       for (const v of (b.vordrucke ?? []).slice(0, 30)) {
         try { teile.push(await ausgefuellt(req, v.id, v)); } catch (err) { if (!(err instanceof Ablehnung)) throw err; }
       }
       const fehlen: string[] = [];
-      for (const pfad of (b.dateien ?? []).slice(0, 60)) {
+      for (const pfad of [...new Set(b.dateien ?? [])].slice(0, 60)) {   // dieselbe Datei nie doppelt (auch wenn sie zu zwei Bauvorlagen gehört)
         if (!/\.pdf$/i.test(pfad)) { fehlen.push(pfad); continue; }
         try { teile.push(await projektdateiLesen(e.db, req.benutzer!, a.projekt, pfad)); } catch { fehlen.push(pfad); }
       }
       const aufdruck = b.entwurf ? (await pdfAus(ENTWURF)).toString('base64') : undefined;
-      const r = await dienst('/pdf/zusammen', { teile: teile.map((t) => t.toString('base64')), aufdruck }, 300000);
+      // Ausfertigungen (wie bisher): auf Wunsch alle hintereinander, jede mit ihrem Vermerk; das Anschreiben an die Bauherrschaft einmal vorne
+      const A = ausfertigungen(a), mitBh = A.bauherrschaft && b.bauherrschaft !== false, mehrere = !!b.hintereinander && A.insgesamt > 1;
+      const kopien = mehrere ? await Promise.all(Array.from({ length: A.insgesamt }, async (_x, i) => (await pdfAus(vermerk(`Ausfertigung ${i + 1} von ${A.insgesamt}`))).toString('base64'))) : undefined;
+      let r = await dienst('/pdf/zusammen', { teile: teile.map((t) => t.toString('base64')), aufdruck: mitBh ? undefined : aufdruck, kopien }, 300000);
+      if (mitBh) {
+        const vorne = await pdfAus((await seiteBauen(e.db, e.register, req.benutzer!, 'bauantrag.anschreiben_bh', b.antrag)).html);
+        r = await dienst('/pdf/zusammen', { teile: [vorne.toString('base64'), Buffer.from(await r.arrayBuffer()).toString('base64')], aufdruck }, 300000);
+      }
       return reply.header('content-type', 'application/pdf').header('x-content-type-options', 'nosniff').header('cache-control', 'private, no-store')
         .header('x-fehlt', encodeURIComponent(fehlen.map((f) => f.split('/').pop()).join(', '))).send(Buffer.from(await r.arrayBuffer()));
     } catch (err) { return fehler(reply, err); }
   });
 }
+
+/** Vermerk oben rechts auf der ersten Seite einer Ausfertigung – eine A4-Seite ohne Hintergrund. */
+const vermerk = (text: string) => `<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:0}html,body{margin:0;height:297mm;width:210mm;background:transparent}
+div{position:absolute;top:8mm;right:14mm;font:700 10pt Arial,sans-serif;color:#262626}</style></head><body><div>${text}</div></body></html>`;
 
 /** Aufdruck „ENTWURF“: eine A4-Seite ohne Hintergrund, schräg und hell – liegt über jeder Seite des Pakets. */
 const ENTWURF = `<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:0}html,body{margin:0;height:297mm;width:210mm;background:transparent}

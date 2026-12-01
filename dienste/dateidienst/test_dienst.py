@@ -202,6 +202,8 @@ def main() -> None:
         assert c.post("/formular/felder", json={"inhalt": base64.b64encode(b"kein pdf").decode()}, headers=k).status_code == 415
         r = c.post("/pdf/zusammen", json={"teile": [vd, vd], "aufdruck": vd}, headers=k)
         assert r.status_code == 200 and len(PdfReader(io.BytesIO(r.content)).pages) == 2, r.text
+        r = c.post("/pdf/zusammen", json={"teile": [vd, vd], "kopien": [vd, vd, vd]}, headers=k)   # drei Ausfertigungen hintereinander
+        assert r.status_code == 200 and len(PdfReader(io.BytesIO(r.content)).pages) == 6, r.text
         # Katalogdatei *.ava: Tabellen → Zeilen (die Access-Datei selbst ist lizenziert und liegt hier nicht)
         t = "Mauerwerk aus Kalksandstein\nd = 17,5 cm"
         lt = b"\xb1\x04" + b"\x00" * 12 + (len(t) | 0x20000).to_bytes(4, "little") + t.encode("utf-16-le") + b"\x00\x00"

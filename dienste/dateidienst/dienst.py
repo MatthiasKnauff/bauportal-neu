@@ -847,13 +847,22 @@ def formular_fuellen(a: Formular, x_schluessel: str | None = Header(default=None
 class Paket(BaseModel):
     teile: list[str]                  # PDFs als Base64, in dieser Reihenfolge
     aufdruck: str | None = None       # eine Seite (PDF als Base64), die auf jede Seite gelegt wird – z. B. ENTWURF
+    kopien: list[str] | None = None   # mehrere Ausfertigungen hintereinander: je Ausfertigung eine Seite (PDF als Base64), die auf deren erste Seite kommt
+
+
+def _auflegen(s, oben, ob, oh):
+    """Eine Seite mittig und eingepasst über eine andere legen (Aufdruck, Vermerk)."""
+    from pypdf import Transformation
+    sb, sh = float(s.mediabox.width), float(s.mediabox.height)
+    f = min(sb / ob, sh / oh)
+    s.merge_transformed_page(oben, Transformation().scale(f, f).translate(float(s.mediabox.left) + (sb - ob * f) / 2, float(s.mediabox.bottom) + (sh - oh * f) / 2))
 
 
 @app.post("/pdf/zusammen")
 def pdf_zusammen(a: Paket, x_schluessel: str | None = Header(default=None)):
     """Mehrere PDFs zu einem (Antragspaket), auf Wunsch mit einem Aufdruck auf jeder Seite – gespeichert wird nichts."""
     _pruefe(x_schluessel)
-    from pypdf import PdfReader, PdfWriter, Transformation
+    from pypdf import PdfReader, PdfWriter
     teile = [_formular_pdf(t) for t in a.teile]
     if not teile:
         raise Fehler("Nichts zum Zusammenfügen")
@@ -865,10 +874,16 @@ def pdf_zusammen(a: Paket, x_schluessel: str | None = Header(default=None)):
             oben = PdfReader(io.BytesIO(_formular_pdf(a.aufdruck))).pages[0]
             ob, oh = float(oben.mediabox.width), float(oben.mediabox.height)
             for s in w.pages:
-                sb, sh = float(s.mediabox.width), float(s.mediabox.height)
-                f = min(sb / ob, sh / oh)
-                s.merge_transformed_page(oben, Transformation().scale(f, f).translate(float(s.mediabox.left) + (sb - ob * f) / 2, float(s.mediabox.bottom) + (sh - oh * f) / 2))
+                _auflegen(s, oben, ob, oh)
         aus = io.BytesIO(); w.write(aus)
+        if a.kopien:   # dasselbe Paket je Ausfertigung noch einmal, jede mit ihrem Vermerk auf der ersten Seite
+            eine, w = aus.getvalue(), PdfWriter()
+            for k in a.kopien[:20]:
+                oben = PdfReader(io.BytesIO(_formular_pdf(k))).pages[0]
+                erste = len(w.pages)
+                w.append(PdfReader(io.BytesIO(eine)))
+                _auflegen(w.pages[erste], oben, float(oben.mediabox.width), float(oben.mediabox.height))
+            aus = io.BytesIO(); w.write(aus)
     except Fehler:
         raise
     except Exception as e:  # noqa: BLE001 – kaputtes oder verschlüsseltes PDF

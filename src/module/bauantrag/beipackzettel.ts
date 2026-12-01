@@ -41,6 +41,9 @@ export const bauantrag: ObjektModell = {
     { name: 'rohbau', titel: 'Rohbaukosten in €', art: 'zahl', kartenBreite: 3, gruppe: 'Kosten' },
     { name: 'herstellung', titel: 'Herstellungskosten in €', art: 'zahl', kartenBreite: 3, gruppe: 'Kosten' },
     { name: 'vordrucke', titel: 'Vordrucke (leer: wie vorgeschlagen)', art: 'text', verborgen: true },   // Kennungen der gewählten Vordrucke, mit Komma
+    // Antragspaket (wie bisher, 30.11.2026): die Zahl zählt alle Exemplare – mit Anschreiben an die Bauherrschaft geht eines davon an sie
+    { name: 'ausfertigungen', titel: 'Ausfertigungen insgesamt', art: 'zahl', verborgen: true },
+    { name: 'ohne_bh_anschreiben', titel: 'Kein Anschreiben an die Bauherrschaft', art: 'ja_nein', verborgen: true },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Notiz' },
   ],
 };
@@ -141,6 +144,17 @@ export const bauantragModul: Beipackzettel = {
       { id: 'an', art: 'berechnet', quelle: 'bauantrag.empfaenger', titel: '' },
       { id: 'brief', art: 'berechnet', quelle: 'bauantrag.brief', titel: '' },
       { id: 'anlagen', art: 'berechnet', quelle: 'bauantrag.anlagen', titel: 'Anlagen' },
+      { id: 'gruss', art: 'absatz', text: 'Mit freundlichen Grüßen' },
+      { id: 'ab', art: 'absatz', text: '{buero}' },
+    ],
+  }, {
+    // Anschreiben an die Bauherrschaft (wie bisher): begleitet ihre Ausfertigung – einmal vorne im Paket
+    id: 'bauantrag.anschreiben_bh', titel: 'Anschreiben an die Bauherrschaft', objekt: 'bauantrag', rolle: 'baugenehmigung',
+    dateiname: 'Bauantrag {projekt} Bauherrschaft {heute}', fuss: '{buero} · {projekt}',
+    bloecke: [
+      { id: 'kopf', art: 'briefkopf' },
+      { id: 'an', art: 'berechnet', quelle: 'bauantrag.empfaenger_bh', titel: '' },
+      { id: 'brief', art: 'berechnet', quelle: 'bauantrag.brief_bh', titel: '' },
       { id: 'gruss', art: 'absatz', text: 'Mit freundlichen Grüßen' },
       { id: 'ab', art: 'absatz', text: '{buero}' },
     ],
