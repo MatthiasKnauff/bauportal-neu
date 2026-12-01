@@ -34,6 +34,16 @@ fc = a.waitForEvent('filechooser'); await feld.getByRole('button', { name: 'Ande
 await (await fc).setFiles({ name: 'kein.pdf', mimeType: 'application/pdf', buffer: Buffer.from('kein PDF '.repeat(30)) });
 await a.getByText(/Briefbogen nicht übernommen/).waitFor();
 ok(await feld.locator('img').count() === 1, 'kein PDF: Hinweis, der Briefbogen bleibt');
+// LV-Ausdruck wie bisher: das Deckblatt auf dem Briefbogen, die Folgeseiten ohne
+{ const S = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
+  const pr = S.projekt.find((x) => !x.geloescht).id, lv = crypto.randomUUID();
+  await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'lv', art: 'anlegen', objektId: lv, werte: { projekt: pr, nummer: '07', name: 'Briefbogen-Probe' } },
+    { id: crypto.randomUUID(), gesehen: 0, objekt: 'lv_position', art: 'anlegen', objektId: crypto.randomUUID(), werte: { projekt: pr, lv, oz: '01.0010', art: 'normal', kurztext: 'Probeposition', menge: 1, einheit: 'Stk' } }] } });
+  const r = await a.request.post(B + '/api/druck/pdf', { data: { ausdruck: 'ava.lv', objekt: lv } });
+  const { writeFileSync } = await import('node:fs'); const { execFileSync } = await import('node:child_process');
+  writeFileSync('/tmp/pruef/lv-briefbogen.pdf', await r.body());
+  const seiten = execFileSync('pdftotext', ['/tmp/pruef/lv-briefbogen.pdf', '-']).toString().split('\f');
+  ok(r.ok() && /GK3 Pruefbuero/.test(seiten[0]) && /Leistungsverzeichnis/.test(seiten[0]) && !/GK3 Pruefbuero/.test(seiten.slice(1).join('')), 'LV-Ausdruck: Deckblatt auf dem Briefbogen, Folgeseiten ohne'); }
 await feld.getByRole('button', { name: 'Entfernen' }).click(); await a.waitForTimeout(800);
 ok(/Noch kein Briefbogen/.test(await feld.innerText()) && (await a.request.get(B + '/api/buero/datei/briefbogen.docx')).status() === 404, 'entfernt – auch die Word-Vorlage (Office-Vorlagen: office.mjs)');
 // Logo: derselbe Baustein

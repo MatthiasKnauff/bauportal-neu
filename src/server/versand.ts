@@ -10,7 +10,7 @@ import { lvAlsX83 } from '../module/ava/gaeb';
 import { originalLesen } from './ablage';
 import { BUERO, sender, type Sender } from './postfach';
 import { SYSTEM, alsBenutzer, tabelle, type Absender, type Db } from './db';
-import { pdfAus, seiteBauen, werteAus } from './druck';
+import { pdfVon, seiteBauen, werteAus } from './druck';
 import { rundmailFuerVersand } from './rundmail';
 import { Ablehnung, ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
 
@@ -30,7 +30,7 @@ export async function anhaengeBauen(db: Db, register: Modulregister, wer: Absend
   for (const a of liste) {
     if (a.art === 'druck') {
       const s = await seiteBauen(db, register, wer, a.ausdruck, a.id, a.ohne);
-      aus.push({ filename: s.name, content: await pdfAus(s.html), contentType: 'application/pdf' });
+      aus.push({ filename: s.name, content: await pdfVon(s), contentType: 'application/pdf' });
       continue;
     }
     if (a.art === 'dokument') {   // das Original von dort, wo es liegt (Projektordner oder Speicher des Bauportals) – nur, wenn der Benutzer es sehen darf

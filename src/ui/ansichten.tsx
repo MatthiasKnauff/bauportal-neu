@@ -71,7 +71,7 @@ import { Gebaeude3d } from './gebaeude3d';
 import { Kopierquelle, kopierquelleOffen } from './kopierquelle';
 import { WikiHinweis } from './wiki';
 import { BAUANTRAG_MITTE, BAUANTRAG_OBEN } from './bauantrag';
-import { AngebotSumme, AuftragKarte, GliederungUeberblick, ProjektUeberblick, Kostenkontrolle, Nachverfolgen, Versand, LvUeberblick, MengeAusRechenweg, PositionBilder, PositionSumme, ZuschlagAuf } from './ava';
+import { AngebotSumme, AuftragKarte, GliederungUeberblick, ProjektUeberblick, Kostenkontrolle, Nachverfolgen, Versand, LvUeberblick, BieterKnopf, GliederungNachtrag, MengeAusRechenweg, PositionBilder, PositionSchalter, PositionSumme, Quellverweis, ZuschlagAuf } from './ava';
 import { RechnungLeiter, Rechnungen } from './rechnungen';
 import { AvaHandy } from './avahandy';
 import { planDerVersion } from './plandaten';
@@ -592,17 +592,17 @@ const ANPASSUNG: Record<string, Anpassung> = {
     ...lebende('lv_position').filter((q) => q.werte.lv === z.id && q.werte.art === 'titel').map((q) => q.werte.kurztext)]} /><LvUeberblick lv={z} /></>, kartenEinschub: { vergabenummer: (z) => <VergabenummerVorschlag lv={z} /> } },
   nachtrag: { kartenOben: (z) => <NachtragOben nachtrag={z} /> },
   lv_position: { kartenFeldKontext: { langtext: (z, e, el) => langtextMenue(e, el, (t) => ausfuehren({ objekt: 'lv_position', art: 'aendern', objektId: z.id, werte: { langtext: t } }, 'Bietertextergänzung')) },
-    // Fenster „Eigenschaften“ wie bisher (ava-bearbeiten.js eigDialog): 760 × 640, Reiter Allgemein · Weiteres (Kostengruppen als Tabelle) · Menge · Grafik; Felder wie in jeder Karte
+    // Fenster „Eigenschaften“ wie bisher (ava-bearbeiten.js eigDialog): 760 × 640, Reiter Allgemein · Weiteres (Kostengruppen als Tabelle) · Menge · Foto (d+d ins Fenster); Felder wie in jeder Karte
     fensterGroesse: { breite: 760, hoehe: 640 },
-    fensterReiter: (z) => (z.werte.art === 'titel' ? undefined : [
-      { titel: 'Allgemein', felder: ['oz', 'kurztext', 'langtext', 'einheit', 'ep'], dazu: (q) => <PositionSumme pos={q} nur="auftrag" /> },
-      { titel: 'Weiteres', felder: ['art', 'mit_gp', 'entfaellt', 'schwerpunkt', 'nachtrag', 'bezug', 'neue_seite_vor', 'neue_seite_nach'],
-        tabelle: { kopf: ['Kostenberechnung', 'Kostengruppe'], zeilen: [{ text: 'DIN 276 (2018-12)', feld: 'kostengruppe' }, { text: 'DIN 276 (1981)', feld: 'kg_1981' }, { text: 'Leistungsbereiche', feld: 'leistungsbereich' }] } },
-      { titel: 'Menge', felder: ['menge', 'mengen_rechenweg'], dazu: (q) => <PositionSumme pos={q} nur="aufmass" /> },
-      { titel: 'Grafik', felder: [], dazu: (q) => <PositionBilder pos={q} /> }]),
-    fensterEinschub: { art: (z) => <ZuschlagAuf pos={z} />, mengen_rechenweg: (z) => <MengeAusRechenweg pos={z} /> },
+    fensterReiter: (z) => (z.werte.art === 'titel' ? [{ titel: 'Gliederungspunkt', felder: ['kurztext'], links: true, dazu: (q) => <GliederungNachtrag titel={q} /> }] : [
+      { titel: 'Allgemein', felder: ['oz', 'kurztext', 'langtext', 'einheit', 'ep'], links: true, dazu: (q) => <PositionSumme pos={q} nur="auftrag" /> },
+      { titel: 'Weiteres', felder: ['art', 'bezug', 'neue_seite_vor', 'neue_seite_nach'], links: true,
+        tabelle: { titel: 'Kostengruppen', kopf: ['Kostenberechnung', 'Kostengruppe'], zeilen: [{ text: 'DIN 276 (2018-12)', feld: 'kostengruppe' }, { text: 'DIN 276 (1981)', feld: 'kg_1981' }, { text: 'Leistungsbereiche', feld: 'leistungsbereich' }] } },
+      { titel: 'Menge', felder: ['menge', 'mengen_rechenweg'], links: true, dazu: (q) => <PositionSumme pos={q} nur="aufmass" /> },
+      { titel: 'Foto', felder: [], dazu: (q) => <PositionBilder pos={q} offen /> }]),
+    fensterEinschub: { langtext: (z) => <BieterKnopf pos={z} />, art: (z) => <><ZuschlagAuf pos={z} /><PositionSchalter pos={z} /></>, bezug: (z) => <Quellverweis pos={z} />, mengen_rechenweg: (z) => <MengeAusRechenweg pos={z} /> },
     fensterDateien: (z) => { const t = `Position ${String(z.werte.oz ?? '')} ${String(z.werte.kurztext ?? '')}`.trim();
-      return { titel: `Fotos und Skizzen zu ${t}`, dateien: (f) => dokumenteAblegen(f, { zu: { objekt: 'lv_position', id: z.id, titel: t, art: 'lvbild' } }) }; },
+      return { titel: `Fotos und Skizzen zu ${t}`, dateien: (f) => dokumenteAblegen(f, { zu: { objekt: 'lv_position', id: z.id, titel: t, art: 'lvbild' }, direkt: true }) }; },
     kartenOben: (z) => <GliederungUeberblick titel={z} />, kartenZusatz: (z) => PositionSumme({ pos: z }), kartenEinschub: { ep: (z) => <ZuschlagAuf pos={z} />, mengen_rechenweg: (z) => <MengeAusRechenweg pos={z} />, langtext: (z) => <PositionBilder pos={z} /> }, neuVorgabe: (vorh, schon) => {
     // im Nachtrag: dessen Nummer vorne (N1.0010, N1.0020 …), sonst hinter der letzten Position der Ausschreibung
     const nt = schon.nachtrag ? sicht.nachtrag?.[String(schon.nachtrag)] : undefined;
@@ -674,19 +674,19 @@ export function KarteImFensterZeigen() {
     const verwerfen = () => { for (let i = schritte(); i > 0; i--) rueckgaengig(); zu(); };
     const tabs = (z: Zeile) => (k.nurGruppen ? undefined : a.fensterReiter?.(z));
     const titel = () => k.titelVon?.(id()) ?? k.titel;
-    const karte = (mitBlaettern: boolean) => <Show when={zeile()} fallback={<p class="still-text">Nicht (mehr) vorhanden.</p>}>{(z) =>
+    const karte = (mitBlaettern: boolean, ohneKi = false) => <Show when={zeile()} fallback={<p class="still-text">Nicht (mehr) vorhanden.</p>}>{(z) =>
       <Detailkarte modell={m} zeile={z()} ohneKopf ohneRahmen zusatz={k.nurGruppen || tabs(z()) ? undefined : a.kartenZusatz} oben={k.ohneOben || k.nurGruppen || tabs(z()) ? undefined : a.kartenOben} einschub={tabs(z()) ? a.fensterEinschub ?? a.kartenEinschub : a.kartenEinschub}
-        abschnitte={k.abschnitte} angabenReiter={k.nurGruppen ? undefined : a.fensterReiter} reiterGewaehlt={fensterReiterWahl()[k.objekt] ?? null} onReiterGewaehlt={(t) => setFensterReiterWahl({ ...fensterReiterWahl(), [k.objekt]: t })} feldKontext={a.kartenFeldKontext} reiter={k.nurGruppen ? undefined : a.kartenReiter} nurGruppen={k.nurGruppen} blaettern={mitBlaettern ? blaettern() : undefined} verborgen={k.verborgen} />}</Show>;
+        abschnitte={k.abschnitte} angabenReiter={k.nurGruppen ? undefined : a.fensterReiter} reiterGewaehlt={fensterReiterWahl()[k.objekt] ?? null} onReiterGewaehlt={(t) => setFensterReiterWahl({ ...fensterReiterWahl(), [k.objekt]: t })} feldKontext={a.kartenFeldKontext} reiter={k.nurGruppen ? undefined : a.kartenReiter} nurGruppen={k.nurGruppen} blaettern={mitBlaettern ? blaettern() : undefined} verborgen={k.verborgen} ohneKi={ohneKi} />}</Show>;
     if (k.schwebend) {
       // solange das Fenster offen ist, gehören hineingezogene Dateien (d+d) zum Eintrag im Fenster
       if (a.fensterDateien && darf('dokument', 'schreiben')) { const vorher = untrack(ablageZiel); createEffect(() => { const z = zeile(); setAblageZiel(z ? a.fensterDateien!(z) : vorher); }); onCleanup(() => setAblageZiel(vorher)); }
       const zurueck = () => { for (let i = verlauf().zurueck - seit(); i > 0; i--) rueckgaengig(); setSeit(verlauf().zurueck); };
-      return <Schwebefenster titel={titel()} schluessel={`karte.${k.objekt}`} breite={a.fensterGroesse?.breite} hoehe={a.fensterGroesse?.hoehe} onZu={zu}
+      return <Schwebefenster titel={titel()} ohneKreuz schluessel={`karte.${k.objekt}`} breite={a.fensterGroesse?.breite} hoehe={a.fensterGroesse?.hoehe} onZu={zu}
         blaettern={blaettern() ? { schritt: (s) => blaettern()!.onSchritt(s), vor: stelle().i > 0, nach: stelle().i < stelle().ids.length - 1 } : undefined}
         fuss={<><Show when={k.neu && darf(k.objekt, 'schreiben')}><button type="button" class="knopf" title="neuer Eintrag darunter" onClick={() => gehe(k.neu!(id()))}>Neu</button></Show>
           <button type="button" class="knopf" title="Änderungen an diesem Eintrag zurücknehmen" disabled={verlauf().zurueck <= seit()} onClick={zurueck}>Rückgängig</button>
           <span class="luecke" /><button type="button" class="knopf haupt" onClick={zu}>Schließen</button></>}>
-        <div class="schwebe-karte">{karte(false)}</div>
+        <div class="schwebe-karte">{karte(false, true)}</div>
       </Schwebefenster>;
     }
     return <Dialog titel={titel()} unter={k.unter} breit breite={k.breite} onAbbrechen={verwerfen} geaendert={() => schritte() > 0}

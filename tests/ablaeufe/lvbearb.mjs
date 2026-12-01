@@ -69,7 +69,7 @@ ok(await zeilen.count() === n1 + 1 && await zeilen.filter({ hasText: 'Decken str
 await leiste.getByRole('button', { name: 'Drucken' }).click(); await a.locator('.kontextmenue button', { hasText: 'LV drucken' }).click(); await a.waitForTimeout(800);
 const dlg = a.getByRole('dialog');   // die Vorschau liegt in einem abgeschirmten Kasten – getByText sieht hinein
 const da = async (t) => (await dlg.getByText(t).count()) > 0;
-ok(await da('Wände streichen') && await da(/^Summe 01/) && await da('Zusammenstellung') && await da('Angebotssumme netto') && await da(/Bieter:in/), 'Drucken: LV mit Positionen, Titelsumme, Zusammenstellung, Unterschrift');
+ok(await da('Wände streichen') && !(await da(/^Summe 01/)) && await da('Zusammenstellung') && await da('Angebotssumme netto') && await da('Erklärung der Bieterin / des Bieters'), 'Drucken wie bisher: Deckblatt, Angebotssumme, Positionen ohne Zwischensummen, Zusammenstellung, Erklärung');
 await a.screenshot({ path: '/tmp/pruef/lvdruck.png' });
 await a.keyboard.press('Escape'); await a.waitForTimeout(200);
 if (await a.getByRole('dialog').count()) await a.getByRole('dialog').getByRole('button', { name: /Schließen|Abbrechen/ }).first().click();

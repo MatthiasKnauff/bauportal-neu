@@ -156,18 +156,17 @@ export function Rahmen(p: {
       <Show when={!p.baumZuerst}>{p.baum}</Show>
     </div>
   </>);
-  // Zugeklappt (Entscheidung 01.12.2026, wie im alten Portal): links eine Leiste nur mit den Symbolen der Ansichten – Klick wechselt,
-  // der Zeiger darauf zeigt den Namen; ohne Ansichten der Name senkrecht. Rechts eine Leiste mit „Details“ senkrecht (später z. B. „Vorschau“).
+  // Zugeklappt (Entscheidung 01.12.2026, wie im alten Portal): links eine Leiste nur mit den Symbolen der Ansichten; mit der Maus darüber
+  // (irgendwo) gleitet der ganze Bereich auf, oben bündig mit der Leiste; ohne Ansichten der Name senkrecht. Rechts eine Leiste mit „Details“ senkrecht (später z. B. „Vorschau“).
   // Oben die Heftzwecke zum Anheften; über dem Namen gleitet der Bereich wie bisher über den Inhalt.
   const SchieneLinks = () => (
-    <nav class="schiene links" aria-label={`${linksTitel()} – zugeklappt`}>
+    <nav class="schiene links" aria-label={`${linksTitel()} – zugeklappt`} onMouseEnter={() => setLinksSchwebt(true)}>
       {heftzwecke(linksZu, setLinksZu, setLinksSchwebt)}
       <Show when={ansichten().length > 1} fallback={<button type="button" class="schiene-senk" title="Einblenden" onMouseEnter={() => setLinksSchwebt(true)} onClick={() => setLinksSchwebt(true)}><span>{linksTitel()}</span></button>}>
         <For each={ansichten()}>{(r, i) => <>
           <Show when={i() > 0 && (r.abschnitt ?? '') !== (ansichten()[i() - 1]!.abschnitt ?? '')}><hr /></Show>
           <button type="button" class="schiene-knopf" classList={{ an: r.id === app?.aktiv() }} title={r.titel} aria-label={r.titel} aria-current={r.id === app?.aktiv() ? 'page' : undefined} onClick={() => app?.onReiter(r.id)}>
             <span class="ansichten-zeichen" style={{ background: FARBEN[i() % FARBEN.length] }}>{r.zeichen && istZeichen(r.zeichen) ? <Zeichen name={r.zeichen} groesse={17} /> : r.titel.slice(0, 1)}</span></button></>}</For>
-        <Show when={p.baum}><hr /><button type="button" class="schiene-knopf" title={`${p.baumTitel ?? 'Gliederung'} einblenden`} aria-label={`${p.baumTitel ?? 'Gliederung'} einblenden`} onMouseEnter={() => setLinksSchwebt(true)} onClick={() => setLinksSchwebt(true)}><Zeichen name="gliederung" groesse={18} /></button></Show>
       </Show>
     </nav>);
   const SchieneRechts = () => (

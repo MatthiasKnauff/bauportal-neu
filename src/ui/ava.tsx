@@ -26,7 +26,8 @@ import { Wahltabelle } from './baukasten/wahltabelle';
 import { Zeichen } from './baukasten/zeichen';
 import { druckOeffnen, verzeichnisDrucken } from './druck';
 import { LvListe } from './lvliste';
-import { allePositionenVon, angeboteVon, aufmassStand, epVon, gaebAusgeben, gpMit, lvZahlen, name, positionenVon, preiseVon } from './avadaten';
+import { allePositionenVon, angeboteVon, aufmassStand, epVon, gaebAusgeben, gpMit, lvZahlen, nachtragNeu, name, positionenVon, preiseVon } from './avadaten';
+import { ergaenzungEinfuegen } from './textergaenzung';
 import { rechenweg } from '../kern/rechenweg';
 import { gliederungZahlen } from '../module/ava/gliederung';
 import { UST, lvEp } from '../module/ava/rechnung';
@@ -204,19 +205,82 @@ export function PositionSumme(p: { pos: Zeile; nur?: 'auftrag' | 'aufmass' }): J
 }
 
 /** Unter dem Langtext einer Position (wie bisher Reiter „Grafik“): Fotos und Skizzen – im LV-Ausdruck stehen sie unter dem Langtext. */
-export function PositionBilder(p: { pos: Zeile }): JSX.Element {
+/** offen: ohne Aufklappen (im Fenster „Eigenschaften“, Reiter „Foto“ – Fotos dort auch per d+d ins Fenster) */
+export function PositionBilder(p: { pos: Zeile; offen?: boolean }): JSX.Element {
   const bilder = () => lebende('dokument').filter((d) => d.werte.bezug === p.pos.id);
   let wahl!: HTMLInputElement;
   const titel = () => `Position ${String(p.pos.werte.oz ?? '')} ${String(p.pos.werte.kurztext ?? '')}`.trim();
   // zugeklappt wie die übrigen eingeklappten Abschnitte der Karte (feldgruppe) – ein Aussehen für alle
-  return <Show when={!istText(p.pos.werte.art) || bilder().length}><details class="feldgruppe pos-bilder">
-    <summary>Fotos &amp; Skizzen{bilder().length ? ` · ${bilder().length}` : ''}</summary><div class="feldgruppe-inhalt">
+  return <Show when={!istText(p.pos.werte.art) || bilder().length}><details class="feldgruppe pos-bilder" classList={{ immer: !!p.offen }} open={p.offen || undefined}>
+    <Show when={!p.offen}><summary>Fotos &amp; Skizzen{bilder().length ? ` · ${bilder().length}` : ''}</summary></Show><div class="feldgruppe-inhalt">
+    <Show when={p.offen && !bilder().length}><p class="still-text">Noch keine Fotos – ins Fenster ziehen (d+d) oder wählen. Sie stehen im Ausdruck unter dem Langtext.</p></Show>
     <Show when={bilder().length}><DokumentListe dokumente={bilder()} /></Show>
     <Show when={darf('dokument', 'schreiben')}>
       <button type="button" class="knopf klein" title="Fotos oder Skizzen zur Position – sie stehen im Ausdruck unter dem Langtext" onClick={() => wahl.click()}><Zeichen name="foto" groesse={16} /> Foto oder Skizze …</button>
-      <input ref={wahl} type="file" accept="image/*,.pdf" multiple hidden onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; if (f.length) dokumenteAblegen(f, { zu: { objekt: 'lv_position', id: p.pos.id, titel: titel(), art: 'lvbild' } }); }} />
+      <input ref={wahl} type="file" accept="image/*,.pdf" multiple hidden onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; if (f.length) dokumenteAblegen(f, { zu: { objekt: 'lv_position', id: p.pos.id, titel: titel(), art: 'lvbild' }, direkt: !!p.offen }); }} />
     </Show>
   </div></details></Show>;
+}
+
+/** Fenster „Eigenschaften“, Reiter „Weiteres“ (wie bisher): Schalter Nachtragsposition, Bedarfsposition (mit Gesamtpreis), entfällt, Schwerpunkt. */
+export function PositionSchalter(p: { pos: Zeile }): JSX.Element {
+  const w = () => p.pos.werte, art = () => String(w().art ?? 'normal'), bedarf = () => art() === 'bedarf';
+  const schreiben = () => darf('lv_position', 'schreiben');
+  const setze = (werte: Werte, titel: string) => ausfuehren({ objekt: 'lv_position', art: 'aendern', objektId: p.pos.id, werte }, titel);
+  const nachtrag = () => {
+    if (w().nachtrag) {   // aufheben: die Position wird wieder eine normale Position; der Nachtrag geht weg, wenn nichts mehr daran hängt
+      const nt = String(w().nachtrag), bleibt = lebende('lv_position').some((x) => x.werte.nachtrag === nt && x.id !== p.pos.id);
+      ausfuehrenMehrere([{ objekt: 'lv_position', art: 'aendern', objektId: p.pos.id, werte: { nachtrag: null } }, ...(bleibt ? [] : [{ objekt: 'nachtrag', art: 'loeschen' as const, objektId: nt }])], 'Nachtragsposition aufheben');
+      return;
+    }
+    const lv = sicht.lv?.[String(w().lv)]; if (!lv) return;
+    const n = nachtragNeu(lv, String(w().kurztext ?? ''));
+    ausfuehrenMehrere([n.befehl, { objekt: 'lv_position', art: 'aendern', objektId: p.pos.id, werte: { nachtrag: n.id } }], `Nachtrag ${n.nr}`);
+  };
+  const schalter = (titel: string, an: boolean, tun: () => void, gesperrt = false) => (
+    <label class="pos-schalter" classList={{ gesperrt: gesperrt || !schreiben() }}><button type="button" role="switch" class="schalter" classList={{ aktiv: an }} aria-checked={an} disabled={gesperrt || !schreiben()} onClick={tun}><span /></button> {titel}</label>);
+  return <div class="pos-schalter-feld">
+    {schalter('Die Position ist eine Nachtragsposition', !!w().nachtrag, nachtrag, !darf('nachtrag', 'schreiben'))}
+    {schalter('Mit Gesamtpreis', w().mit_gp === true, () => setze({ mit_gp: !w().mit_gp }, 'Mit Gesamtpreis'), !bedarf())}
+    {schalter('Die Position ist eine Bedarfsposition', bedarf(), () => setze({ art: bedarf() ? 'normal' : 'bedarf', ...(bedarf() ? { mit_gp: null } : {}) }, 'Bedarfsposition'), !['normal', 'bedarf'].includes(art()))}
+    {schalter('Schwerpunktposition', w().schwerpunkt === true, () => setze({ schwerpunkt: !w().schwerpunkt }, 'Schwerpunktposition'))}
+    {schalter('Position entfällt', w().entfaellt === true, () => setze({ entfaellt: !w().entfaellt }, 'Position entfällt'))}
+  </div>;
+}
+
+/** Woher die Position stammt (wie bisher „Quellverweis“, nur zum Lesen): Kostenermittlung, GAEB, Gebäudemodell, Türliste … */
+export function Quellverweis(p: { pos: Zeile }): JSX.Element {
+  return <div class="feld"><label>Quellverweis</label><input readOnly value={String(p.pos.werte.quelle ?? '')} placeholder="z. B. aus Kostenermittlung oder GAEB" /></div>;
+}
+
+/** Unter dem Langtext (wie bisher): „+ Bietertextergänzung“ – dieselbe Ergänzung wie im Kontextmenü am Langtext. */
+export function BieterKnopf(p: { pos: Zeile }): JSX.Element {
+  return <Show when={darf('lv_position', 'schreiben')}><div class="kn-reihe"><button type="button" class="knopf klein" onClick={() => ergaenzungEinfuegen(String(p.pos.werte.langtext ?? ''),
+    (t) => ausfuehren({ objekt: 'lv_position', art: 'aendern', objektId: p.pos.id, werte: { langtext: t } }, 'Bietertextergänzung'))}>+ Bietertextergänzung</button></div></Show>;
+}
+
+/** Gliederungspunkt im Fenster (wie bisher titelDialog): ist er ein Nachtrag, gehören alle Positionen darunter dazu – Nummer, Stand, Grund. */
+export function GliederungNachtrag(p: { titel: Zeile }): JSX.Element {
+  const nt = () => (p.titel.werte.nachtrag ? sicht.nachtrag?.[String(p.titel.werte.nachtrag)] : undefined);
+  const unter = () => { const oz = String(p.titel.werte.oz ?? ''); return lebende('lv_position').filter((x) => x.werte.lv === p.titel.werte.lv && String(x.werte.oz ?? '').startsWith(`${oz}.`)); };
+  const umschalten = () => {
+    const ids = [p.titel.id, ...unter().map((x) => x.id)], alt = nt()?.id;
+    if (alt) {
+      const bleibt = lebende('lv_position').some((x) => x.werte.nachtrag === alt && !ids.includes(x.id));
+      ausfuehrenMehrere([...ids.map((x) => ({ objekt: 'lv_position', art: 'aendern' as const, objektId: x, werte: { nachtrag: null } })), ...(bleibt ? [] : [{ objekt: 'nachtrag', art: 'loeschen' as const, objektId: alt }])], 'Nachtrag aufheben');
+      return;
+    }
+    const lv = sicht.lv?.[String(p.titel.werte.lv)]; if (!lv) return;
+    const n = nachtragNeu(lv, String(p.titel.werte.kurztext ?? ''));
+    ausfuehrenMehrere([n.befehl, ...ids.map((x) => ({ objekt: 'lv_position', art: 'aendern' as const, objektId: x, werte: { nachtrag: n.id } }))], `Nachtrag ${n.nr}`);
+  };
+  const m = () => modell('nachtrag'), f = (n: string) => m().felder.find((x) => x.name === n)!;
+  const schreiben = () => darf('nachtrag', 'schreiben') && darf('lv_position', 'schreiben');
+  return <>
+    <div class="feld"><label>Nachtrag</label><label class="pos-schalter"><button type="button" role="switch" class="schalter" classList={{ aktiv: !!nt() }} aria-checked={!!nt()} disabled={!schreiben()} onClick={umschalten}><span /></button> Dieser Gliederungspunkt ist ein Nachtrag <span class="still-text">– alle Positionen darunter gehören dazu</span></label></div>
+    <For each={['nummer', 'stand', 'grund']}>{(n) => <FeldEingabe feld={f(n)} wert={nt()?.werte[n] ?? null} gesperrt={!nt() || !schreiben()} onWert={(w) => ausfuehren({ objekt: 'nachtrag', art: 'aendern', objektId: nt()!.id, werte: { [n]: w } }, f(n).titel)} />}</For>
+    <p class="still-text klein-text">Nachträge auf Gliederungsebene erscheinen unter Aufträge als ein Nachtrag mit allen Positionen; der Stand lässt sich dort für den ganzen Nachtrag oder je Position setzen.</p>
+  </>;
 }
 
 /** Unter dem Rechenweg der Menge: was er ergibt – „= übernehmen“ setzt die Menge (wie bisher). */

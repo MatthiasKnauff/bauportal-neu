@@ -30,6 +30,8 @@ export interface Woher {
   quelle?: string; ohneSeite?: boolean; nachher?: () => Promise<void>;
   /** an einen vorhandenen Eintrag hängen (z. B. Foto oder Skizze an eine Position): Art vorgegeben, Projekt des Eintrags, das Dokument gehört dazu */
   zu?: { objekt: string; id: string; titel: string; art: string };
+  /** ohne Fenster ablegen (z. B. Fotos per d+d an eine Position): Art, Ordner und Name wie vorgeschlagen, sobald die Datei gelesen ist */
+  direkt?: boolean;
 }
 interface Offen { datei: File; woher: Woher; stand: () => { gelesen?: Gelesen; fehler?: string }; setStand: (s: { gelesen?: Gelesen; fehler?: string }) => void }
 const ENDUNGEN = /\.(pdf|jpe?g|png|webp|tiff?)$/i;
@@ -192,7 +194,15 @@ function Ablegen(p: { o: Offen; arten: Art[]; rollen: Ablagerolle[]; vor: Art; r
   };
   const blink = (k: string, inhalt: JSX.Element) => <div class="dok-feld" classList={{ 'dok-rot': rot().has(k) }}>{inhalt}</div>;
   const zusammenhang = () => ({ projekt: projekt() });
-  return (
+  // direkt: ohne Rückfrage ablegen, sobald gelesen und nichts fehlt (sonst wie immer das Fenster); ein Fehler beim Lesen steht als Meldung da
+  let direktLos = false;
+  createEffect(() => {
+    if (!p.o.woher.direkt || direktLos) return;
+    if (p.o.stand().fehler) { direktLos = true; hinweis(`${p.o.datei.name}: ${p.o.stand().fehler}`, { art: 'fehler' }); weiter(); return; }
+    if (g() && !fehlt()) { direktLos = true; void ablegen(); }
+  });
+  const sichtbar = () => !p.o.woher.direkt || (!!g() && !!fehlt());
+  return (<Show when={sichtbar()}>
     <Dialog titel={`Ablegen – ${p.o.datei.name}${p.rest ? ` (noch ${p.rest})` : ''}`} gross onAbbrechen={weiter} geaendert={() => true}
       knoepfe={<><button class="knopf" onClick={weiter}>Abbrechen</button>
         <button class="knopf haupt" disabled={!g() || !!fehlt() || laeuft()} title={fehlt()} onClick={() => void ablegen()}>Ablegen</button></>}>
@@ -224,7 +234,7 @@ function Ablegen(p: { o: Offen; arten: Art[]; rollen: Ablagerolle[]; vor: Art; r
           </div>
         </Show>
       </Show>
-    </Dialog>
+    </Dialog></Show>
   );
 }
 

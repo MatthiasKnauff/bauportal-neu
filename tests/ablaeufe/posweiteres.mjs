@@ -39,10 +39,10 @@ await eig('Wand 24'); await reiter('Allgemein');
 await okKlick();
 // wie bisher: Reiter Allgemein · Weiteres · Menge · Grafik, feste Größe; Felder wie in jeder Karte
 await eig('Wand 24');
-ok((await fenster.getByRole('tab').allInnerTexts()).join('|') === 'Allgemein|Weiteres|Menge|Grafik', 'Fenster: Reiter Allgemein · Weiteres · Menge · Grafik');
+ok((await fenster.getByRole('tab').allInnerTexts()).join('|') === 'Allgemein|Weiteres|Menge|Foto', 'Fenster: Reiter Allgemein · Weiteres · Menge · Foto');
 { const b = await fenster.boundingBox(); const l = await feld('Kurztext').locator('label').boundingBox(), i = await feld('Kurztext').locator('input').boundingBox();
   ok(Math.abs(b.width - 760) < 4 && Math.abs(b.height - 640) < 4, `Fenster wie bisher frei beweglich, 760 × 640 (${Math.round(b.width)} × ${Math.round(b.height)})`);
-  ok(l.y + l.height <= i.y + 2, 'Beschriftung über dem Feld wie in jeder Karte'); }
+  ok(l.x + l.width <= i.x && Math.abs((l.y + l.height / 2) - (i.y + i.height / 2)) < 14, 'Beschriftung links neben dem Feld (wie bisher, entschieden)'); }
 await fenster.screenshot({ path: '/tmp/pruef/eig_allgemein.png' });
 await reiter('Menge');
 await feld('Rechenweg der Menge').locator('input').fill('2 × 12,40 × 2,75 – 3 × 1,01 × 2,13'); await feld('Rechenweg der Menge').locator('input').press('Enter'); await a.waitForTimeout(400);
@@ -54,7 +54,7 @@ ok(!(await karte.getByRole('button', { name: '= übernehmen' }).count()), 'danac
 // Schwerpunkt, entfällt
 await reiter('Weiteres'); await fenster.screenshot({ path: '/tmp/pruef/eig_weiteres.png' });
 ok((await karte.locator('.karten-tabelle tbody tr').allInnerTexts()).map((t) => t.split('\t')[0].trim()).join('|').startsWith('DIN 276 (2018-12)|DIN 276 (1981)|Leistungsbereiche'), 'Weiteres: Kostengruppen als Tabelle wie bisher');
-await feld('Schwerpunktposition').getByRole('switch').click(); await a.waitForTimeout(300);
+await karte.locator('.pos-schalter', { hasText: 'Schwerpunktposition' }).getByRole('switch').click(); await a.waitForTimeout(300);
 // ‹ › blättert im Fenster zur nächsten Position (wie bisher ↑ ↓)
 const t1 = await fenster.locator('.schwebefenster-kopf strong').first().innerText();
 await fenster.getByRole('button', { name: 'Nächster Eintrag' }).click(); await a.waitForTimeout(300);
@@ -66,11 +66,12 @@ await zeile('Wand 11,5').locator('[data-spalte="kurztext"] .lvt-text').dblclick(
 ok(/Position[\s\S]*Wand 11,5/.test(await fenster.locator('.schwebefenster-kopf strong').first().innerText()) && !(await a.locator('.lvt-edit').count()), 'Doppelklick auf eine Position: Eigenschaften-Fenster, kein Feld im Bearbeiten');
 await fenster.getByRole('button', { name: 'Schließen', exact: true }).click(); await a.waitForTimeout(300);
 await zeile('Mauerwerk').locator('[data-spalte="kurztext"] .lvt-text').dblclick(); await fenster.waitFor(); await a.waitForTimeout(300);
-ok(/Gliederungspunkt/.test(await fenster.locator('.schwebefenster-kopf strong').first().innerText()), 'Doppelklick auf einen Gliederungspunkt: seine Eigenschaften');
+ok(/Gliederungspunkt/.test(await fenster.locator('.schwebefenster-kopf strong').first().innerText()) && await fenster.getByRole('tab').count() === 0
+  && /Dieser Gliederungspunkt ist ein Nachtrag/.test(await fenster.innerText()), 'Doppelklick auf einen Gliederungspunkt: Fenster wie bisher (Bezeichnung, Nachtrag, Nummer, Stand, Grund)');
 await fenster.getByRole('button', { name: 'Schließen', exact: true }).click(); await a.waitForTimeout(300);
 await eig('Wand 11,5');
 ok(await fenster.getByRole('tab', { name: 'Weiteres' }).getAttribute('aria-selected') === 'true', 'Fenster merkt den Reiter (wieder „Weiteres“)');
-await feld('Position entfällt').getByRole('switch').click(); await a.waitForTimeout(300);
+await karte.locator('.pos-schalter', { hasText: 'Position entfällt' }).getByRole('switch').click(); await a.waitForTimeout(300);
 await okKlick();
 ok(await zeile('Wand 11,5').evaluate((e) => e.classList.contains('lvt-entfaellt')), 'entfällt: Zeile durchgestrichen');
 ok(/entfällt/.test(await zeile('Wand 11,5').locator('[data-spalte="gp"]').innerText()), 'entfällt: GP „entfällt“');
@@ -78,7 +79,7 @@ ok(/entfällt/.test(await zeile('Wand 11,5').locator('[data-spalte="gp"]').inner
 const summe = async () => (await a.locator('.lvt-fuss [data-spalte="gp"], .lvt-summe [data-spalte="gp"]').first().innerText().catch(() => ''));
 const vorher = await summe();
 await eig('Sturz');
-await feld('Mit Gesamtpreis').getByRole('switch').click(); await a.waitForTimeout(400);
+await karte.locator('.pos-schalter', { hasText: 'Mit Gesamtpreis' }).getByRole('switch').click(); await a.waitForTimeout(400);
 S = await snap();
 ok(p('Sturz').werte.mit_gp === true, 'Bedarf: „Mit Gesamtpreis“ gesetzt');
 console.log('Summe', vorher, '→', await summe());
@@ -96,11 +97,12 @@ await a.keyboard.press('Escape'); await a.waitForTimeout(200);
 { const vor = await fenster.locator('.schwebefenster-kopf strong').innerText();
   await fenster.evaluate((el) => { const dt = new DataTransfer(); const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
     dt.items.add(new File([png], 'foto.png', { type: 'image/png' })); for (const t of ['dragenter', 'dragover', 'drop']) el.dispatchEvent(new DragEvent(t, { bubbles: true, cancelable: true, dataTransfer: dt })); });
-  const d = a.getByRole('dialog').filter({ hasText: 'foto.png' }); await d.getByText(/gehört zu/).waitFor({ timeout: 20000 }).catch(() => {});
-  ok(await d.count() > 0 && (await d.innerText()).includes('gehört zu: ' + vor.replace(/^Eigenschaften · /, '')), 'd+d: Foto ins Fenster gezogen – Ablage-Dialog für diese Position');
-  await d.getByRole('button', { name: /Abbrechen|Überspringen/ }).first().click().catch(() => {}); await a.waitForTimeout(300); }
-await reiter('Grafik');
-ok(await karte.getByText(/Foto/).count() > 0, 'Reiter Grafik: Fotos und Skizzen');
+  // wie bisher: hängt sofort an der Position im Fenster – ohne Ablage-Fenster
+  let dok = null; for (let n = 0; n < 40 && !dok; n++) { await a.waitForTimeout(500); dok = (await snap()).dokument?.find((x) => !x.geloescht && x.werte.bezug && x.werte.name && /foto/i.test(String(x.werte.name))); }
+  const pos = (await snap()).lv_position.find((x) => x.id === dok?.werte.bezug);
+  ok(!!dok && !(await a.getByRole('dialog').filter({ hasText: 'foto.png' }).count()) && vor.includes(String(pos?.werte.kurztext ?? '§')), 'd+d: Foto ins Fenster gezogen – hängt ohne Ablage-Fenster an dieser Position'); }
+await reiter('Foto');
+ok(await karte.getByText(/Foto/).count() > 0, 'Reiter Foto: Fotos und Skizzen');
 // „Neu“ im Fenster: neue Position darunter, das Fenster zeigt sie
 const vorNeu = (await snap()).lv_position.filter((x) => x.werte.lv === lv2 && !x.geloescht).length;
 await fenster.getByRole('button', { name: 'Neu', exact: true }).click(); await a.waitForTimeout(500);
@@ -109,16 +111,15 @@ await a.screenshot({ path: '/tmp/pruef/posweiteres.png' });
 await okKlick();
 // Foto / Skizze zur Position: über die Karte, gehört zur Position, steht im Ausdruck unter dem Langtext
 await eig('Wand 24');
-ok(/Fotos & Skizzen/.test(await karte.locator('.pos-bilder > summary').innerText()) && !(await karte.locator('.pos-bilder').getAttribute('open')), 'Fotos & Skizzen: kleines zugeklapptes Feld');
+await reiter('Foto');
+ok(!(await karte.locator('.pos-bilder > summary').count()) && await karte.locator('.pos-bilder input[type=file]').count() === 1, 'Reiter Foto: ohne Aufklappen');
 await karte.locator('.pos-bilder input[type=file]').setInputFiles('/tmp/pruef/skizze.png');
-const dlg = a.locator('.dialog, [role=dialog]').filter({ hasText: 'Ablegen' }).last();
-await dlg.getByText('gehört zu: Position 01.0010 Wand 24').waitFor({ timeout: 20000 });
-ok(/Foto \/ Skizze zur Position/.test(await dlg.innerText()), 'Ablegen: Art „Foto / Skizze zur Position“ vorgegeben');
-await dlg.getByRole('button', { name: 'Ablegen', exact: true }).click(); await a.waitForTimeout(1500);
+for (let n = 0; n < 40 && !(await karte.locator('.pos-bilder .dok-kachel').count()); n++) await a.waitForTimeout(500);
+ok(!(await a.locator('[role=dialog]').filter({ hasText: 'Ablegen' }).count()), 'im Fenster: Foto ohne Ablage-Fenster angehängt');
 S = await snap();
 const dk = (S.dokument ?? []).find((d) => d.werte.bezug === p('Wand 24').id && !d.geloescht);
 ok(dk && dk.werte.bezug_objekt === 'lv_position', 'Dokument gehört zur Position');
-ok(await karte.locator('.pos-bilder .dok-kachel').count() === 1 && /· 1/.test(await karte.locator('.pos-bilder > summary').innerText()), 'Fenster: „Fotos & Skizzen · 1“ mit Vorschaubild');
+ok(await karte.locator('.pos-bilder .dok-kachel').count() === 1, 'Fenster: Foto mit Vorschaubild');
 await okKlick();
 ok(/Fotos & Skizzen · 1/.test(await a.locator('.platz-rechts .pos-bilder > summary').first().innerText().catch(() => '')), 'rechts in der Karte ebenso: „Fotos & Skizzen · 1“');
 // Ausdruck: [S] und Merktext

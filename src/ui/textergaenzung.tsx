@@ -18,6 +18,9 @@ export function langtextMenue(e: MouseEvent, ta: HTMLTextAreaElement, speichern:
   ] : [{ titel: 'Bietertextergänzung einfügen …', tun: () => setOffen({ text, anfang: stelle, ende: ta.selectionEnd ?? stelle, speichern }) }]);
 }
 
+/** Knopf unter dem Langtext (wie bisher „+ Bietertextergänzung“): fügt am Ende des Langtexts ein. */
+export const ergaenzungEinfuegen = (text: string, speichern: (t: string) => void): void => { setOffen({ text, anfang: text.length, ende: text.length, speichern }); };
+
 const feld = (name: string, titel: string): Feld => ({ name, titel, art: 'text' });
 
 /** Das Fenster dazu (einmal in der Ansicht eingehängt). */

@@ -10,6 +10,7 @@ interface Lage { x: number; y: number; b?: number; h?: number }
 
 export function Schwebefenster(p: { titel: string; onZu: () => void; children: JSX.Element; schluessel?: string; breite?: number; hoehe?: number; kopfZusatz?: JSX.Element;
   unter?: HTMLElement;   // öffnet sich direkt unter diesem Element (z. B. unter dem Projektnamen) – die Größe bleibt gemerkt
+  ohneKreuz?: boolean;   // ohne × oben (geschlossen wird unten, z. B. „Schließen“)
   fuss?: JSX.Element;    // Knöpfe unten (wie bisher z. B. „Neu · Rückgängig … Schließen“ bei den Eigenschaften einer Position)
   /** blättern wie bisher: ↑ ↓ im Kopf; ↑ ↓ (nicht in Feldern), Bild↑/Bild↓ und Alt + ← → */
   blaettern?: { schritt: (s: -1 | 1) => void; vor: boolean; nach: boolean };
@@ -63,11 +64,11 @@ export function Schwebefenster(p: { titel: string; onZu: () => void; children: J
   return (
     <Portal><div class="schwebefenster" ref={feld} role="dialog" aria-label={p.titel}>
       <div class="schwebefenster-kopf" onPointerDown={ziehen} title="Am Kopf ziehen, um das Fenster zu verschieben – an der Ecke unten rechts die Größe ändern">
-        <strong>{p.titel}</strong>{p.kopfZusatz}
+        <span class="fenster-punkte" aria-hidden="true"><i /><i /><i /></span><strong>{p.titel}</strong>{p.kopfZusatz}
         <Show when={p.blaettern}>{(b) => <>
-          <button type="button" class="knopf klein still" aria-label="Voriger Eintrag" title="vorheriger Eintrag (↑ oder Bild↑)" disabled={!b().vor} onClick={() => b().schritt(-1)}>↑</button>
-          <button type="button" class="knopf klein still" aria-label="Nächster Eintrag" title="nächster Eintrag (↓ oder Bild↓)" disabled={!b().nach} onClick={() => b().schritt(1)}>↓</button></>}</Show>
-        <button type="button" class="knopf still" aria-label="Fenster schließen" title="Schließen (Esc)" onClick={p.onZu}>×</button>
+          <button type="button" class="knopf blaetter-pfeil" aria-label="Voriger Eintrag" title="vorheriger Eintrag (↑ oder Bild↑)" disabled={!b().vor} onClick={() => b().schritt(-1)}>↑</button>
+          <button type="button" class="knopf blaetter-pfeil" aria-label="Nächster Eintrag" title="nächster Eintrag (↓ oder Bild↓)" disabled={!b().nach} onClick={() => b().schritt(1)}>↓</button></>}</Show>
+        <Show when={!p.ohneKreuz}><button type="button" class="knopf still" aria-label="Fenster schließen" title="Schließen (Esc)" onClick={p.onZu}>×</button></Show>
       </div>
       <div class="schwebefenster-inhalt">{p.children}</div>
       <Show when={p.fuss}><div class="schwebefenster-fuss">{p.fuss}</div></Show>

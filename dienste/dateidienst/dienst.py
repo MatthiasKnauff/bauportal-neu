@@ -848,6 +848,45 @@ def briefbogen(a: Briefbogen, x_schluessel: str | None = Header(default=None)):
     return {"docx": base64.b64encode(docx).decode(), "vorschau": base64.b64encode(vorschau).decode()}
 
 
+class Unterlegen(BaseModel):
+    briefbogen: str          # PDF als Base64
+    pdf: str | None = None   # der Ausdruck als Base64 – ohne: nur die Ränder des Briefbogens
+    alle: bool = False       # auch unter die Folgeseiten (dann Seite 2 des Briefbogens, wenn er eine hat)
+
+
+@app.post("/briefbogen/unterlegen")
+def briefbogen_unterlegen(a: Unterlegen, x_schluessel: str | None = Header(default=None)):
+    """Ausdruck auf dem Briefbogen (wie bisher das LV-Deckblatt): ohne pdf die Ränder in mm, die Kopf und Fuß frei lassen
+    (oben mindestens 45, unten mindestens 20, je 12 mm Abstand – wie die Word-Vorlage); mit pdf der Ausdruck mit dem Briefbogen
+    darunter – Seite 1 unter Seite 1, mit alle die Folgeseiten auf Seite 2 des Briefbogens (sonst wieder Seite 1). Gespeichert wird nichts."""
+    _pruefe(x_schluessel)
+    import pypdfium2 as pdfium
+    from pypdf import PdfReader, PdfWriter
+    bb = _formular_pdf(a.briefbogen)
+    p = pdfium.PdfDocument(bb)
+    try:
+        if len(p) < 1:
+            raise Fehler("Der Briefbogen hat keine Seite", 422)
+        _png, kopf, fuss = _briefbogen_seite(p[0])
+    finally:
+        p.close()
+    oben, unten = round(max(45, kopf * 297 + 12)), round(max(20, (1 - fuss) * 297 + 12))
+    if not a.pdf:
+        return {"oben": oben, "unten": unten}
+    unter = PdfReader(io.BytesIO(bb)).pages
+    w = PdfWriter()
+    for i, seite in enumerate(PdfReader(io.BytesIO(_formular_pdf(a.pdf))).pages):
+        if i and not a.alle:
+            w.add_page(seite)
+            continue
+        neu = w.add_blank_page(float(seite.mediabox.width), float(seite.mediabox.height))
+        b = unter[1 if i and len(unter) > 1 else 0]
+        _auflegen(neu, b, float(b.mediabox.width), float(b.mediabox.height))   # erst der Briefbogen …
+        neu.merge_page(seite)                                                      # … dann der Ausdruck darüber
+    aus = io.BytesIO(); w.write(aus)
+    return Response(aus.getvalue(), media_type="application/pdf")
+
+
 @app.post("/leer")
 def leer(a: Leer, x_schluessel: str | None = Header(default=None)):
     _pruefe(x_schluessel)

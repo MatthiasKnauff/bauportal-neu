@@ -175,6 +175,15 @@ def main() -> None:
         doc = wz.read("word/document.xml").decode()
         assert "word/media/briefbogen1.png" in wz.namelist() and 'behindDoc="1"' in wz.read("word/header1.xml").decode() and 'w:top="2552"' in doc, doc
         assert c.post("/briefbogen", json={"inhalt": base64.b64encode(b"kein pdf").decode()}, headers=k).status_code == 415
+        # Briefbogen unter einen Ausdruck legen: Ränder, Seite 1 auf dem Briefbogen, Folgeseiten ohne
+        bb = base64.b64encode(text_pdf([], "BT /F1 20 Tf 430 790 Td (Kopf) Tj ET BT /F1 7 Tf 60 40 Td (Fuss) Tj ET")).decode()
+        r = c.post("/briefbogen/unterlegen", json={"briefbogen": bb}, headers=k)
+        assert r.status_code == 200 and r.json()["oben"] >= 45 and r.json()["unten"] >= 20, r.text
+        from pypdf import PdfReader, PdfWriter
+        w2 = PdfWriter(); [w2.add_blank_page(595, 842) for _ in range(2)]; zw = io.BytesIO(); w2.write(zw)
+        r = c.post("/briefbogen/unterlegen", json={"briefbogen": bb, "pdf": base64.b64encode(zw.getvalue()).decode()}, headers=k)
+        rd = PdfReader(io.BytesIO(r.content))
+        assert r.status_code == 200 and len(rd.pages) == 2 and "Kopf" in rd.pages[0].extract_text() and "Kopf" not in (rd.pages[1].extract_text() or ""), r.text[:200]
         assert c.post("/woerter", json={"name": "a.doc", "inhalt": base64.b64encode(b"x").decode()}, headers=k).status_code == 415
         # Projektvorlage: Baum mit leeren Ordnern; anlegen und kopieren, nie überschreiben
         os.makedirs(f"{ordner}/A0 Projektvorlage LEER/A000 1. Planung/A000 Gewerk 1")

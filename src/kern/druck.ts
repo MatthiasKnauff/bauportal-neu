@@ -90,6 +90,8 @@ export interface Ausdruck {
   fuss: string;            // Fußzeile links; {feld} wird ersetzt. Rechts steht immer „Seite x von y“.
   rolle?: string;          // Ablagerolle (kern/ablageordner): wohin „Im Projektordner ablegen“ das PDF legt – ohne Rolle wird nicht abgelegt
   ersetzen?: boolean;      // gleichnamige ältere Fassung ersetzen (die alte wandert in den Papierkorb), statt „ (2)“ anzuhängen – z. B. GEPRÜFT
+  /** Briefbogen des Büros (Verwaltung → Büro) unterlegen ab Werk: 'erste' Seite (wie bisher das LV-Deckblatt) oder 'alle'; einstellbar: „seite.briefbogen“ */
+  briefbogen?: 'erste' | 'alle';
   vermerk?: string;        // Feld des Objekts, in das nach dem PDF „Datei · Zeitpunkt“ geschrieben wird (z. B. „Als PDF exportiert“)
   bloecke: Druckblock[];
   /** Verzeichnis statt eines einzelnen Eintrags: gedruckt werden viele Einträge (die gefilterte Liste oder die Auswahl).
@@ -421,6 +423,7 @@ export const CSS = (schrift: number) => `
   .formular .liste tbody tr:nth-child(even) td { background: #f6f7f8; }   /* feine Streifen statt Linien */
   .formular .liste .schmal { text-align: center; }
   .liste tr.frei td { height: 7mm; }
+  .mit-briefbogen .briefkopf { display: none; }   /* der Briefbogen bringt Kopf und Logo mit */
   /* wie bisher im LV-Ausdruck (ava_lvdruck.py): Kapitel mit Linie, Angaben mit kleiner Beschriftung in Großbuchstaben, Hinweis mit Strich links */
   .kapitel h2 { font-size: 1.35em; font-weight: 400; margin: 4mm 0 2.5mm; padding-bottom: 1mm; border-bottom: .2mm solid #bbb; break-after: avoid; }
   .angaben { margin-bottom: 2mm; } .angaben > div { display: flex; gap: 3mm; padding: .8mm 0; break-inside: avoid; }
@@ -678,7 +681,7 @@ export const dateiname = (a: Ausdruck, m: ObjektModell, d: Druckdaten) => (einse
 
 /** Die ganze Seite für das PDF: A4, Ränder, Fußzeile mit Seitenzahl auf jeder Seite. Lädt nichts von außen. */
 /** skizze: die Striche, die über diesem Ausdruck liegen (kern/skizze.ts) – nur, wenn sie mitgedruckt werden sollen. */
-export function druckSeite(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Einstellungen, skizze: Angeheftet[] = [], bild?: BildAdresse, skript?: { code: string; hash: string }): string { return druckSeiten(a, m, [d], e, [skizze], bild, skript); }
+export function druckSeite(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Einstellungen, skizze: Angeheftet[] = [], bild?: BildAdresse, skript?: { code: string; hash: string }, briefbogen?: { oben: number; unten: number; alle: boolean }): string { return druckSeiten(a, m, [d], e, [skizze], bild, skript, briefbogen); }
 
 /** Mehrere Einträge in einem PDF (z. B. ausgewählte Tagesberichte): jeder beginnt auf einer neuen Seite und hat seine eigene Fußzeile. */
 /** Maße für den Übertrag (kern/uebertrag.ts): nutzbare Seitenhöhe, Satzspiegel, frei oben auf Folgeseiten (Layout). */
@@ -689,16 +692,21 @@ export function uebertragMasse(a: Ausdruck, e: Einstellungen, d?: Druckdaten): U
 /** Das Skript, das im PDF den Übertrag setzt – mit seiner Prüfsumme in die Sicherheitsregel der Seite (der Server rechnet sie aus). */
 export const uebertragSkript = (m: UebertragMasse): string => `(${uebertragSetzen.toString()})(document, ${JSON.stringify(m)});`;
 
-export function druckSeiten(a: Ausdruck, m: ObjektModell, alle: Druckdaten[], e: Einstellungen, skizzen: Angeheftet[][] = [], bild?: BildAdresse, skript?: { code: string; hash: string }): string {
+/** Ob und wie der Briefbogen unterlegt wird (Einstellung „seite.briefbogen“, sonst ab Werk des Ausdrucks). */
+export const briefbogenArt = (a: Ausdruck, e: Einstellungen): 'erste' | 'alle' | undefined => { const v = e['seite.briefbogen'] ?? a.briefbogen ?? 'ohne'; return v === 'erste' || v === 'alle' ? v : undefined; };
+/** briefbogen: Ränder (mm), die Kopf und Fuß des Briefbogens frei lassen – dann ohne eigenen Briefkopf und ohne Fußzeile auf den Seiten mit Briefbogen. */
+export function druckSeiten(a: Ausdruck, m: ObjektModell, alle: Druckdaten[], e: Einstellungen, skizzen: Angeheftet[][] = [], bild?: BildAdresse, skript?: { code: string; hash: string }, briefbogen?: { oben: number; unten: number; alle: boolean }): string {
   const schrift = '8pt Arial, "Liberation Sans", Helvetica, sans-serif';
   const v = vorlageVon(a, e, alle[0]?.layout), r = v.rand, um = uebertragMasse(a, e, alle[0]);
   const seiten = alle.map((d, i) => `@page s${i} { @bottom-left { content: "${fusszeile(a, m, d, e).replace(/[\\"]/g, '\\$&').replace(/\n/g, '\\A ')}"; font: ${schrift}; color: #444; white-space: pre; } }`).join('\n  ');
+  const bb = briefbogen ? alle.map((_d, i) => `@page s${i}${briefbogen.alle ? '' : ':first'} { margin-top: ${briefbogen.oben}mm; margin-bottom: ${briefbogen.unten}mm; @bottom-left { content: none; } }`).join('\n  ') : '';
   return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:${skript ? `; script-src 'sha256-${skript.hash}'` : ''}"><title>${sicher(a.titel)}</title><style>
   @page { size: ${papier(a, e, alle[0]).breite}mm ${papier(a, e, alle[0]).hoehe}mm; margin: ${r.oben}mm ${r.rechts}mm ${r.unten}mm ${r.links}mm;
     @bottom-right { content: "Seite " counter(page) " von " counter(pages); font: ${schrift}; color: #444; } }
   ${seiten}
+  ${bb}
   html, body { margin: 0; padding: 0; }
   .seite + .seite { break-before: page; }
   @media screen { .seite { width: ${um.breiteMm}mm; } }   /* gemessen wird vor dem Drucken – so breit wie auf dem Papier */
-  ${CSS(schriftgroesse(e))}</style></head><body>${alle.map((d, i) => skizzenEinsetzen(`<div class="seite${v.stil ? ` ${v.stil}` : ''}" data-ziel="blatt" style="page: s${i}">${druckInhalt(a, m, d, e)}</div>`, skizzen[i] ?? [], bild)).join('')}${skript ? `<script>${skript.code}</script>` : ''}</body></html>`;
+  ${CSS(schriftgroesse(e))}</style></head><body>${alle.map((d, i) => skizzenEinsetzen(`<div class="seite${v.stil ? ` ${v.stil}` : ''}${briefbogen ? ' mit-briefbogen' : ''}" data-ziel="blatt" style="page: s${i}">${druckInhalt(a, m, d, e)}</div>`, skizzen[i] ?? [], bild)).join('')}${skript ? `<script>${skript.code}</script>` : ''}</body></html>`;
 }

@@ -533,7 +533,7 @@ export const ava: Beipackzettel = {
     // Das LV zum Versand an die Bieter:innen: Angaben zur Ausschreibung, Vorbemerkungen, Positionen mit EP/GP zum Ausfüllen,
     // Zusammenstellung, Angebotssumme und Unterschrift (einstellbar: mit den geschätzten Preisen, nur Kurztexte)
     id: 'ava.lv', titel: 'Leistungsverzeichnis', objekt: 'lv',
-    dateiname: 'LV {nummer} {name}', fuss: '{buero} · Leistungsverzeichnis {nummer} {name}', rolle: 'lv',
+    dateiname: 'LV {nummer} {name}', fuss: '{buero} · Leistungsverzeichnis {nummer} {name}', rolle: 'lv', briefbogen: 'erste',
     // Aufbau wie bisher (ava_lvdruck.py): Deckblatt (Projekt · Angebotsabgabe · Ausschreibende Stelle · Aufforderung), Seite 2 „Angaben zur
     // Ausschreibung“ (Vertragsbedingungen, Vereinbarungen, Hinweis, Angebotssumme), Vorbemerkungen, Positionen, Zusammenstellung, Erklärung
     bloecke: [

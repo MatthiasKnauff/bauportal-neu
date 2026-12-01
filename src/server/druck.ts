@@ -9,13 +9,13 @@ import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import { angeheftet, druckZiel } from '../kern/skizze';
 import { bilderDaten } from './bild';
-import { LAYOUT, layoutAus, papierNachInhalt, alleBloecke, ohneTeile, dateiname, druckSeite, druckSeiten, listenfolge, passt, uebertragMasse, uebertragSkript, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
+import { LAYOUT, briefbogenArt, layoutAus, papierNachInhalt, alleBloecke, ohneTeile, dateiname, druckSeite, druckSeiten, listenfolge, passt, uebertragMasse, uebertragSkript, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
 import { KENNUNG, type ObjektModell, type Werte } from '../kern/modell';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { alsBenutzer, spalte, tabelle, type Absender, type Db, type Verbindung } from './db';
 import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
-import { logoDaten } from './buerodatei';
-import { Dienstfehler, ablageHindernis, ablegen, ordnerZurRolle, platzhalterAus, type Projektdaten } from './ablage';
+import { buerodatei, logoDaten } from './buerodatei';
+import { Dienstfehler, ablageHindernis, ablegen, dienst, ordnerZurRolle, platzhalterAus, type Projektdaten } from './ablage';
 import type { Benutzer } from './anmeldung';
 
 /** Zeile aus der Datenbank -> Werte des Modells (Zahlen kommen als Text an). */
@@ -37,7 +37,7 @@ async function layoutLaden(c: Verbindung, register: Modulregister, e: Einstellun
   return { layout: z ? layoutAus(z.id as string, werteAus(lm, z)) : undefined, variablen };
 }
 
-export async function seiteBauen(db: Db, register: Modulregister, wer: Absender, ausdruckId: string, objektId: string, ohne: string[] = [], mitSkizze = false): Promise<{ html: string; name: string; projekt: string | null; projektdaten: Projektdaten | undefined; ordner: string; d: Druckdaten; e: Einstellungen }> {
+export async function seiteBauen(db: Db, register: Modulregister, wer: Absender, ausdruckId: string, objektId: string, ohne: string[] = [], mitSkizze = false): Promise<{ html: string; briefbogen?: { daten: Buffer; alle: boolean }; name: string; projekt: string | null; projektdaten: Projektdaten | undefined; ordner: string; d: Druckdaten; e: Einstellungen }> {
   const a = register.ausdrucke.find((x) => x.id === ausdruckId);
   if (!a) throw new Ablehnung('Diesen Ausdruck gibt es nicht');
   const m = register.modell(a.objekt)!;
@@ -146,7 +146,11 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
     berechnet: (blockId) => { const b = alleBloecke(a).find((x) => x.id === blockId); const q = b?.art === 'berechnet' ? DRUCKQUELLEN[b.quelle] : undefined;
       return q ? q.tabellen((o, f, w) => t.geholt.get(`${o}|${f}|${w}`) ?? [], { id: objektId, werte: t.werte }) : []; } };
   d.papier = papierNachInhalt(a, t.e, d, DRUCKQUELLEN);   // z. B. Preisspiegel ab 7 Bieter:innen A3 quer
-  return { html: druckSeite(a, m, d, t.e, t.skizze, (id) => unterschriften.get(id) ?? '', uebertrag(a, t.e, d)), name: dateiname(a, m, d), projekt: t.projektId, projektdaten: t.projektdaten, ordner: t.ordner, d, e: t.e };
+  // Briefbogen des Büros unterlegen (wie bisher das LV-Deckblatt): Ränder aus dem Briefbogen, unterlegt wird nach dem PDF (pdfVon)
+  const art = briefbogenArt(a, t.e), bogen = art ? await buerodatei(db, 'briefbogen') : null;
+  const raender = bogen ? (await (await dienst('/briefbogen/unterlegen', { briefbogen: bogen.toString('base64') }, 60000)).json()) as { oben: number; unten: number } : undefined;
+  const briefbogen = bogen && raender ? { daten: bogen, alle: art === 'alle' } : undefined;
+  return { html: druckSeite(a, m, d, t.e, t.skizze, (id) => unterschriften.get(id) ?? '', uebertrag(a, t.e, d), raender && briefbogen ? { ...raender, alle: briefbogen.alle } : undefined), briefbogen, name: dateiname(a, m, d), projekt: t.projektId, projektdaten: t.projektdaten, ordner: t.ordner, d, e: t.e };
 }
 
 /** Mehrere Einträge in einem PDF (z. B. ausgewählte Tagesberichte) – jeder wie einzeln gedruckt, nacheinander. */
@@ -189,6 +193,14 @@ export async function verzeichnisBauen(db: Db, register: Modulregister, wer: Ben
   return { html: druckSeite(a, m, d, t.e), name: dateiname(a, m, d) };
 }
 
+/** Das PDF eines Ausdrucks – mit dem Briefbogen darunter, wenn er dazugehört (seiteBauen). */
+export async function pdfVon(s: { html: string; briefbogen?: { daten: Buffer; alle: boolean } }): Promise<Buffer> {
+  const pdf = await pdfAus(s.html);
+  if (!s.briefbogen) return pdf;
+  const r = await dienst('/briefbogen/unterlegen', { briefbogen: s.briefbogen.daten.toString('base64'), pdf: pdf.toString('base64'), alle: s.briefbogen.alle }, 120000);
+  return Buffer.from(await r.arrayBuffer());
+}
+
 export async function pdfAus(html: string): Promise<Buffer> {
   let r: Response;
   try {
@@ -227,8 +239,8 @@ export function druckRouten(app: FastifyInstance, e: { db: Db; register: Modulre
       return reply.header('content-type', 'application/pdf').header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(v.name)}`).send(pdf);
     }
     if (!KENNUNG.test(b.objekt ?? '')) throw new Ablehnung('Was gedruckt werden soll, fehlt');
-    const { html, name } = await seiteBauen(e.db, e.register, req.benutzer!, String(b.ausdruck ?? ''), b.objekt!, ohneAus(b), b.skizze === true);
-    const pdf = await pdfAus(html);
+    const seite = await seiteBauen(e.db, e.register, req.benutzer!, String(b.ausdruck ?? ''), b.objekt!, ohneAus(b), b.skizze === true), name = seite.name;
+    const pdf = await pdfVon(seite);
     await vermerken(e.db, e.register, req.benutzer!, String(b.ausdruck ?? ''), b.objekt!, name, false);
     e.nachBefehlen();
     return reply.header('content-type', 'application/pdf').header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(name)}`).send(pdf);
@@ -243,7 +255,7 @@ export function druckRouten(app: FastifyInstance, e: { db: Db; register: Modulre
     const hindernis = await ablageHindernis(e.db, e.umgebung, s.projektdaten);
     if (hindernis) throw new Ablehnung(hindernis);
     try {
-      const wo = await ablegen(e.db, { umgebung: e.umgebung, projekt: s.projekt, projektdaten: s.projektdaten, unterordner: s.ordner, name: s.name, daten: await pdfAus(s.html),
+      const wo = await ablegen(e.db, { umgebung: e.umgebung, projekt: s.projekt, projektdaten: s.projektdaten, unterordner: s.ordner, name: s.name, daten: await pdfVon(s),
         ersetzen: !!e.register.ausdrucke.find((x) => x.id === b.ausdruck)?.ersetzen });
       await vermerken(e.db, e.register, req.benutzer!, String(b.ausdruck ?? ''), b.objekt!, s.name, true);
       e.nachBefehlen();

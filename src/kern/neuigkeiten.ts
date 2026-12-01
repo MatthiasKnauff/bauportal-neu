@@ -15,6 +15,12 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-02-schiene-hover', zeit: '2026-12-02T07:45', stand: 'NEU', app: '', titel: 'Leiste links: mit der Maus darüber geht der Bereich auf',
+    text: 'Ist links die Heftzwecke gelöst, gleitet der Bereich auf, sobald die Maus irgendwo über die schmale Leiste fährt – oben bündig mit der Leiste. Der eigene Knopf dafür ist weg.' },
+  { id: '2026-12-02-positionsfenster-mock', zeit: '2026-12-02T07:30', stand: 'NEU', app: 'ava', titel: 'Positionsfenster nach dem Entwurf (entschieden)',
+    text: 'Das Fenster „Eigenschaften“ ist jetzt wie im Entwurf: oben links drei Punkte, der Titel daneben, kein ×, große ↑ ↓. Reiter Allgemein (mit „+ Bietertextergänzung“ unter dem Langtext) · Weiteres (Kostengruppen als Tabelle, Positionsart, Schalter Nachtragsposition, Bedarfsposition, Mit Gesamtpreis, Schwerpunkt, entfällt, Bezug, Quellverweis, Druckoptionen) · Menge · Foto. Beschriftung links wie bisher, keine KI. Fotos ins Fenster gezogen (d+d) oder gewählt hängen ohne Ablage-Fenster an der Position. Doppelklick auf einen Gliederungspunkt: Bezeichnung, Nachtrag, Nummer, Stand, Grund.' },
+  { id: '2026-12-02-briefbogen-druck', zeit: '2026-12-02T07:30', stand: 'NEU', app: 'ava', titel: 'LV-Deckblatt auf dem Briefbogen',
+    text: 'Ist unter Verwaltung → Büro ein Briefbogen hinterlegt, steht das Deckblatt des LV wie bisher darauf (Ränder so, dass Kopf und Fuß frei bleiben). In der Druckvorschau unter „Seite“ einstellbar für jeden Ausdruck: ohne · auf der ersten Seite · auf allen Seiten.' },
   { id: '2026-12-02-lv-ausdruck', zeit: '2026-12-02T07:00', stand: '7c3289c', app: 'ava', titel: 'LV-Ausdruck wie bisher',
     text: 'Das LV zum Versand ist wieder aufgebaut wie im bisherigen Bauportal: Deckblatt mit Projekt, Angebotsabgabe, ausschreibender Stelle und Aufforderung; Seite 2 „Angaben zur Ausschreibung“ mit Vertragsbedingungen, Vereinbarungen, Hinweis und Kasten „Angebotssumme“; dann Vorbemerkungen (Absätze mit Überschrift), die Positionen (Gliederungspunkte als graues Band, Preise zum Ausfüllen gepunktet, keine Zwischensummen), die Zusammenstellung und „Erklärung der Bieterin / des Bieters“. Übertrag auf Folgeseiten bleibt.' },
   { id: '2026-12-02-details-fenster', zeit: '2026-12-02T06:30', stand: '136a29e', app: '', titel: 'Details als bewegliches Fenster',

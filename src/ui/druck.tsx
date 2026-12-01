@@ -72,7 +72,10 @@ function stellschrauben(a: Ausdruck, m: ObjektModell, stelle: string): { titel: 
       optionen: [{ wert: '', titel: a.vorlageTitel ?? 'Standard' }, ...(a.vorlagen ?? []).map((v) => ({ wert: v.id, titel: v.titel })),
         ...layoutsVon(a.id).map((l) => ({ wert: LAYOUT + l.id, titel: `${String(l.werte.name ?? '')} (Layout des Büros)` }))] }] : []),
     { name: 'format', titel: 'Papier', art: 'auswahl', optionen: FORMATE.map((f) => ({ wert: f.wert, titel: f.titel })), stelle: 'seite.format', vorgabe: a.format ?? 'hoch' },
-    { name: 'schrift', titel: 'Schriftgröße', art: 'auswahl', optionen: Object.entries(SCHRIFT).map(([wert, s]) => ({ wert, titel: s.titel })), stelle: 'seite.schrift', vorgabe: 'normal' }] };
+    { name: 'schrift', titel: 'Schriftgröße', art: 'auswahl', optionen: Object.entries(SCHRIFT).map(([wert, s]) => ({ wert, titel: s.titel })), stelle: 'seite.schrift', vorgabe: 'normal' },
+    // Briefbogen des Büros (Verwaltung → Büro) unter dem PDF – in der Vorschau nur der Platz dafür
+    { name: 'briefbogen', titel: 'Briefbogen des Büros unterlegen (im PDF)', art: 'auswahl', optionen: [{ wert: 'ohne', titel: 'ohne' }, { wert: 'erste', titel: 'auf der ersten Seite' }, { wert: 'alle', titel: 'auf allen Seiten' }],
+      stelle: 'seite.briefbogen', vorgabe: a.briefbogen ?? 'ohne' }] };
   const b = alleBloecke(a).find((x) => x.id === blockId)!;
   if (b.art === 'formularkopf') return { titel: 'Überschrift', felder: [{ name: 'text', titel: 'Überschrift', art: 'text', stelle: `${b.id}.text`, vorgabe: b.text }, zeigen(b.id)] };
   if (b.art === 'kasten') return { titel: b.titel, felder: [
