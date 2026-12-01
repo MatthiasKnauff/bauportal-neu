@@ -6,6 +6,7 @@ import { Kartenrahmen } from './kartenrahmen';
 import { For, Show, createContext, createEffect, createSignal, onCleanup, useContext, type JSX } from 'solid-js';
 import { Zeichen, istZeichen } from './zeichen';
 import { FARBEN } from './seitenliste';
+import { Schwebefenster } from './schwebefenster';
 import { Seitenliste, type SeitenAbschnitt } from './seitenliste';
 import { Abfolgeleiste, type Schritt } from './abfolgeleiste';
 import { Menueleiste, type Knopf, type Reiter, type Rueckgaengig } from './menueleiste';
@@ -119,7 +120,10 @@ export function Rahmen(p: {
 
   // Am Handy stehen die Plätze nacheinander: der Baum ist dort ein eigener Schritt, unabhängig vom Zuklappen am großen Bildschirm.
   const schmal = handy;
-  const rechtsWeg = () => rechtsZu() && !schmal();   // am Handy gibt es kein Zuklappen: Details sind dort ein eigener Schritt
+  // Details als bewegliches Fenster (wie bisher: jeder Bereich rechts ließ sich abdocken): rechts frei, die Details schweben über der Seite – gemerkt
+  const [rechtsFrei, setRechtsFreiRoh] = createSignal(holenText(merk('rechts_frei')) === 'ja');
+  const setRechtsFrei = (an: boolean) => { setRechtsFreiRoh(an); merkenText(merk('rechts_frei'), an ? 'ja' : 'nein'); };
+  const rechtsWeg = () => (rechtsZu() || rechtsFrei()) && !schmal();   // am Handy gibt es kein Zuklappen: Details sind dort ein eigener Schritt
   // Am Handy (wie im bisherigen Bauportal): der Hauptknopf „Neu“ wandert als ＋ in die Leiste unten – nur in Apps, die dort alles können;
   // in Apps zum Ansehen mit Handgriffen gibt es dort nichts Neues anzulegen.
   const plusDa = () => schmal() && ['voll', 'eigen'].includes(handystufe());
@@ -137,7 +141,12 @@ export function Rahmen(p: {
     <button type="button" class="heftzwecke" classList={{ geloest: zu() }} aria-pressed={!zu()} aria-label={zu() ? 'Anheften' : 'Lösen – blendet sich aus'} title={zu() ? 'Anheften' : 'Lösen – blendet sich aus und erscheint, wenn die Maus an den Rand kommt'}
       onClick={(e) => { e.stopPropagation(); setZu(!zu()); schwebt(false); }}><Zeichen name={zu() ? 'loesen' : 'anheften'} groesse={HEFT_GROESSE} /></button>
   );
-  p.steuer?.({ detailsZeigen: () => { if (rechtsZu()) setRechtsSchwebt(true); }, detailsZuklappen: () => { setRechtsZu(true); setRechtsSchwebt(false); }, heftzweckeRechts: () => heftzwecke(rechtsZu, setRechtsZu, setRechtsSchwebt) });
+  // rechts neben der Heftzwecke: als bewegliches Fenster lösen bzw. im Fenster wieder andocken
+  const loesenKnopf = () => (
+    <button type="button" class="heftzwecke nur-breit-flex" aria-label={rechtsFrei() ? 'Wieder rechts andocken' : 'Als bewegliches Fenster lösen'} title={rechtsFrei() ? 'Wieder rechts andocken' : 'Als bewegliches Fenster lösen – frei verschieben, Größe an der Ecke'}
+      onClick={(e) => { e.stopPropagation(); setRechtsFrei(!rechtsFrei()); setRechtsSchwebt(false); }}><Zeichen name={rechtsFrei() ? 'andocken' : 'abdocken'} groesse={HEFT_GROESSE} /></button>);
+  const heftzweckeRechts = () => <>{loesenKnopf()}<Show when={!rechtsFrei()}>{heftzwecke(rechtsZu, setRechtsZu, setRechtsSchwebt)}</Show></>;
+  p.steuer?.({ detailsZeigen: () => { if (rechtsZu() && !rechtsFrei()) setRechtsSchwebt(true); }, detailsZuklappen: () => { setRechtsZu(true); setRechtsSchwebt(false); }, heftzweckeRechts });
   const linksInhalt = () => (<>
     <div class="platz-kopf nur-breit-flex"><span>{p.baumTitel ?? ''}</span>{heftzwecke(linksZu, setLinksZu, setLinksSchwebt)}</div>
     {p.linksOben?.()}
@@ -167,7 +176,7 @@ export function Rahmen(p: {
       <button type="button" class="schiene-senk an" title="Einblenden" onMouseEnter={() => setRechtsSchwebt(true)} onClick={() => setRechtsSchwebt(true)}><span>{p.detailsTitel ?? 'Details'}</span></button>
     </nav>);
   const rechtsInhalt = () => p.details ?? (
-    <Kartenrahmen klasse="karte-hinweis" label="Details" titel="Details" heftzwecke={heftzwecke(rechtsZu, setRechtsZu, setRechtsSchwebt)}>
+    <Kartenrahmen klasse="karte-hinweis" label="Details" titel="Details" heftzwecke={heftzweckeRechts()}>
       <p class="still-text">{p.detailsHinweis}</p>
     </Kartenrahmen>);
   // Kopf und Menüband: Stufe je App (erster Teil des Schlüssels)
@@ -200,11 +209,16 @@ export function Rahmen(p: {
         </Show>
         <section class="platz-mitte">{p.inhalt}</section>
         <Show when={p.details || (p.detailsHinweis && !schmal())}>
-          <Show when={!rechtsWeg()} fallback={<SchieneRechts />}>
+          <Show when={!rechtsWeg()} fallback={<Show when={!rechtsFrei()}><SchieneRechts /></Show>}>
             <Griff titel="Breite der Details" wert={rechtsBreite()} min={280} max={800} werk={RECHTS} richtung={-1} onWert={setRechtsBreite} onFertig={(w) => breiteMerken('rechts', w)} />
             <div class="platz-rechts">{rechtsInhalt()}</div>
           </Show>
-          <Show when={rechtsWeg() && rechtsSchwebt()}>
+          <Show when={rechtsFrei() && !schmal()}>
+            <Schwebefenster titel={p.detailsTitel ?? 'Details'} schluessel="details" breite={rechtsBreite()} hoehe={560} onZu={() => setRechtsFrei(false)}>
+              <div class="details-frei">{rechtsInhalt()}</div>
+            </Schwebefenster>
+          </Show>
+          <Show when={rechtsWeg() && !rechtsFrei() && rechtsSchwebt()}>
             <div class="platz-rechts schwebend" onMouseLeave={() => setRechtsSchwebt(false)}>{rechtsInhalt()}</div>
           </Show>
         </Show>

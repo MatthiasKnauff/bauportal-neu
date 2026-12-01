@@ -5,7 +5,7 @@ import { Stamp,
   Archive, ArchiveRestore, Bell, GripVertical, ArrowRightLeft, Database, IndentIncrease, IndentDecrease, ArrowUp, ArrowDown, Blocks, BookOpen, BookUser, Building2, Calendar, CalendarClock, CalendarPlus, Camera, ChartGantt, Check, ChevronDown, ChevronLeft,
   ChevronRight, CircleCheck, CircleHelp, ClipboardCheck, ClipboardList, Cloud, Columns3, Contact, Copy, Diamond, Download, ExternalLink, Eye,
   FileDown, FileText, FileUp, Flag, Folder, FolderKanban, GitBranch, Grid3x3, History, House, ImagePlus, Info, KeyRound, LayoutGrid, Library,
-  List, ListPlus, ListTree, Mail, MapPin, Merge, Mic, NotebookPen, NotebookText, PanelLeft, PanelRightClose, Paintbrush, Pencil, Plus, Printer,
+  List, ListPlus, ListTree, Mail, MapPin, Merge, Mic, NotebookPen, NotebookText, PanelLeft, PanelRight, PanelRightClose, Paintbrush, Pencil, Plus, Printer,
   Redo2, RefreshCw, Search, Send, Settings, Share2, ShieldCheck, Sparkles, StickyNote, Table, Trash2, TriangleAlert, Undo2, Upload, UserPlus,
   User, Users, Workflow, Maximize2, Crosshair, X, Route, Spline, ZoomIn, ZoomOut, Pin, PinOff, Scissors, SquareSplitHorizontal, ClipboardPaste, CopyPlus, Link, Unlink, Box, ScrollText, Receipt, Scale, Lightbulb, Ruler, Handshake, FilePlus2, Mailbox, MessagesSquare, ChartColumn, PhoneCall, AppWindow, DoorOpen, Palette, MessageSquareText, type IconNode, FilePen, MailOpen,
 } from 'lucide';
@@ -13,7 +13,7 @@ import { Stamp,
 const ZEICHEN = {
   // allgemein
   griff: GripVertical, zurueck: Undo2, wieder: Redo2, neu: Plus, loeschen: Trash2, archiv: Archive, zurueckholen: ArchiveRestore, bearbeiten: Pencil, kopieren: Copy, ausschneiden: Scissors, unterbrechen: SquareSplitHorizontal, einfuegen: ClipboardPaste, duplizieren: CopyPlus, verknuepfen: Link, entkoppeln: Unlink, schliessen: X, fenster: ExternalLink,
-  zuklappen: PanelRightClose, suche: Search, aktualisieren: RefreshCw, hilfe: CircleHelp, info: Info, apps: Grid3x3, einstellungen: Settings,
+  zuklappen: PanelRightClose, abdocken: AppWindow, andocken: PanelRight, suche: Search, aktualisieren: RefreshCw, hilfe: CircleHelp, info: Info, apps: Grid3x3, einstellungen: Settings,
   links: ChevronLeft, rechts: ChevronRight, runter: ChevronDown, haken: Check, erledigt: CircleCheck, ansehen: Eye, schluessel: KeyRound,
   // Ansicht und Liste
   gliederung: PanelLeft, tabelle: Table, kacheln: LayoutGrid, spalten: Columns3, liste: List, baum: ListTree, aufraeumen: Paintbrush,

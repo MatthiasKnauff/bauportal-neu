@@ -862,6 +862,7 @@ td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb,
 .schwebefenster-inhalt { flex: 1; min-height: 0; overflow: auto; display: flex; }
 .schwebefenster-kopf strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(18 * var(--px)); }
 .schwebefenster-inhalt > * { width: 100%; }
+.details-frei { display: flex; flex-direction: column; min-height: 0; flex: 1; } .details-frei > .karte { flex: 1; border: 0; box-shadow: none; }
 .schwebe-karte { padding: calc(4 * var(--px)) calc(20 * var(--px)); min-height: 0; }
 .schwebefenster-fuss { display: flex; gap: calc(8 * var(--px)); align-items: center; flex-wrap: wrap; padding: calc(12 * var(--px)) calc(20 * var(--px)) calc(18 * var(--px)); flex: none; } .schwebefenster-fuss .luecke { flex: 1; }
 td.aktiv-zelle { outline: 2px solid var(--akzent); outline-offset: -2px; }

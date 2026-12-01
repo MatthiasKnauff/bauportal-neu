@@ -52,6 +52,11 @@ ok(await a.locator('.karte:not(.karte-hinweis)').count() === 0 && await a.locato
 await a.locator(Z).nth(4).click(); await a.keyboard.press('Enter');
 await a.locator('.karte:not(.karte-hinweis)').waitFor();
 ok(true, '… und Enter öffnet sie');
+// Details als bewegliches Fenster lösen und wieder andocken (wie bisher abdocken)
+await a.locator('.platz-rechts').getByRole('button', { name: 'Als bewegliches Fenster lösen' }).first().click(); await a.waitForTimeout(300);
+ok(await a.locator('.schwebefenster .karte').count() === 1 && await a.locator('.platz-rechts:not(.schwebend)').count() === 0, 'Details als bewegliches Fenster: rechts frei, Karte schwebt');
+await a.locator('.schwebefenster').getByRole('button', { name: 'Wieder rechts andocken' }).first().click(); await a.waitForTimeout(300);
+ok(await a.locator('.schwebefenster').count() === 0, 'wieder rechts angedockt');
 await a.screenshot({ path: '/tmp/pruef/r-2.png' });
 // Menüleiste mit Reitern
 await (async () => { await a.locator('.kopf .marke').click(); await a.locator('.kachel', { has: a.locator('strong', { hasText: /^Verwaltung$/ }) }).click(); })();
