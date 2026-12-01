@@ -2221,13 +2221,25 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .ba-dazu { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); margin-top: calc(4 * var(--px)); }
 .ba-nach { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(190 * var(--px)), 1fr)); gap: calc(8 * var(--px)) calc(12 * var(--px)); align-items: end; }
 .ba-frist { color: #8a4b08; }
-.ba-pruefen section { border-bottom: 1px solid var(--rand); padding-bottom: calc(10 * var(--px)); } .ba-pruefen h3 { color: #b3261e; margin: 0 0 calc(4 * var(--px)); }
+.ba-fehlt { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(2 * var(--px)); } .ba-fehlt li { color: #b3261e; }
 .ba-ok { color: #2e6b30; font-weight: 600; }
 .ba-vorlage.gewaehlt { border-color: color-mix(in srgb, var(--akzent) 45%, var(--rand)); }
 .ba-angaben summary { cursor: pointer; color: var(--text-still); font-size: .92em; }
 .ba-angaben[open] summary { margin-bottom: calc(6 * var(--px)); }
-.ba-paket, .ba-einreichen { border-top: 1px solid var(--rand); padding-top: calc(10 * var(--px)); display: grid; gap: calc(6 * var(--px)); }
-.ba-paket h3, .ba-einreichen h3 { margin: 0; }
+/* Schritte wie bisher: je Abschnitt ein Kasten mit Überschrift, unten ‹ voriger · nächster › */
+.ba-schritt > section.karte { display: grid; gap: calc(8 * var(--px)); padding: calc(14 * var(--px)) calc(16 * var(--px)); }
+.ba-k-titel { margin: 0; font-size: calc(13 * var(--px)); text-transform: uppercase; letter-spacing: .04em; color: var(--text-still); display: flex; gap: calc(10 * var(--px)); align-items: baseline; flex-wrap: wrap; }
+.ba-k-titel small { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.ba-weiter { display: flex; justify-content: space-between; gap: calc(12 * var(--px)); padding: calc(4 * var(--px)) 0 calc(12 * var(--px)); }
+.ba-paket, .ba-einreichen { display: grid; gap: calc(6 * var(--px)); }
+.ang-kopf { display: flex; gap: calc(8 * var(--px)); align-items: center; flex-wrap: wrap; }
+.ba-chip { border: 1px solid var(--rand); border-radius: 999px; padding: 0 calc(8 * var(--px)); font-size: calc(12 * var(--px)); }
+.ba-chip.ok { border-color: #1e8a4c; color: #1e8a4c; } .ba-chip.of { border-color: #b7791f; color: #b7791f; }
+.ang-tabelle { width: 100%; border-collapse: collapse; } .ang-tabelle th { text-align: left; font-weight: 500; color: var(--text-still); font-size: calc(12 * var(--px)); padding: calc(4 * var(--px)); border-bottom: 1px solid var(--rand); }
+.ang-tabelle td { padding: calc(4 * var(--px)); border-bottom: 1px solid var(--rand); vertical-align: middle; } .ang-tabelle .ang-wert { width: 45%; } .ang-tabelle .ang-wert .feld { margin: 0; }
+.ang-tabelle tr.ang-offen .ang-wert :is(input, button) { border-color: #b7791f; background: color-mix(in srgb, #b7791f 8%, var(--eingabe, var(--flaeche))); }
+.ang-tabelle .ang-in { font-size: calc(12 * var(--px)); }
+.ang-amt summary { cursor: pointer; color: var(--text-still); }
 .ba-ausf { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)) calc(10 * var(--px)); align-items: center; }
 .ba-ausf-frei input { width: calc(64 * var(--px)); }
 .ba-paket-zeile { display: flex; gap: calc(8 * var(--px)); align-items: baseline; }

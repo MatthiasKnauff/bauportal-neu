@@ -3,7 +3,7 @@
 // Zwischen Versionen wechselt man wie zwischen Dateien; genau eine ist die gültige (★).
 // Die Dialoge hängen nicht an der Auswahl: „Neue Version“ geht auch, wenn die Gliederung ausgeblendet ist (leere Seite).
 // Neue Version auf den Wegen, die das Modul erlaubt: aus der aktuellen, leer, aus einem anderen Projekt.
-import { For, Show, createSignal, type JSX } from 'solid-js';
+import { For, Show, createSignal, onCleanup, type JSX } from 'solid-js';
 import type { Zeile } from '../../kern/befehl';
 import type { Versionsweg } from '../../kern/modul';
 import { Auswahlliste, type Option } from './auswahlliste';
@@ -23,6 +23,10 @@ export interface VersionenEinstellung {
   verlauf?: { objekt: string; feld: string }[];               // was zur Version gehört: „Ältere Stände …“ holt sie auf einen früheren Stand
 }
 
+/** „Neu“ in der Menüleiste (z. B. Bauantrag: Neu → Antrag, wie bisher): öffnet „Neue Version“ der offenen Ansicht. */
+let neuDerAnsicht: (() => void) | undefined;
+export const neueVersionOeffnen = () => neuDerAnsicht?.();
+
 /** Liefert die Auswahl (für links oben) und die Dialoge (einmal einhängen) – beide teilen denselben Zustand. */
 export function versionenBauen(p: VersionenEinstellung): { Wahl: () => JSX.Element; Dialoge: () => JSX.Element; oeffneNeu: () => void } {
   const [neu, setNeu] = createSignal(false);
@@ -38,6 +42,8 @@ export function versionenBauen(p: VersionenEinstellung): { Wahl: () => JSX.Eleme
   // „Aus der aktuellen“ geht nur, wenn es eine gibt; „aus anderem Projekt“ nur, wenn es Vorlagen gibt.
   const moeglich = () => p.wege.filter((w) => (w === 'kopie' ? !!p.aktiv : w === 'projekt' ? p.vorlagen().length > 0 : true));
   const oeffneNeu = () => { setName(''); setFehler(''); setVorlage(null); setWeg(moeglich()[0] ?? 'leer'); setNeu(true); };
+  neuDerAnsicht = oeffneNeu;
+  onCleanup(() => { if (neuDerAnsicht === oeffneNeu) neuDerAnsicht = undefined; });
   const anlegen = () => {
     if (!name().trim()) { setFehler('Bitte einen Namen eintragen, z. B. „Startversion“ oder „nach Bauherrengespräch“'); return; }
     if (weg() === 'projekt' && !vorlage()) { setFehler('Bitte die Vorlage wählen'); return; }

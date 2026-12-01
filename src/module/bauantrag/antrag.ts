@@ -6,8 +6,8 @@ import { ohneUmlaute } from '../../kern/werttext';
 
 export type SchrittId = 'verfahren' | 'beteiligte' | 'grundstueck' | 'vorhaben' | 'vordrucke' | 'bauvorlagen' | 'pruefen';
 export const SCHRITTE: { id: SchrittId; titel: string }[] = [
-  { id: 'verfahren', titel: 'Verfahren' }, { id: 'beteiligte', titel: 'Beteiligte' }, { id: 'grundstueck', titel: 'Grundstück' },
-  { id: 'vorhaben', titel: 'Vorhaben & Kenndaten' }, { id: 'vordrucke', titel: 'Vordrucke' }, { id: 'bauvorlagen', titel: 'Bauvorlagen' }, { id: 'pruefen', titel: 'Prüfen & Einreichen' }];
+  { id: 'verfahren', titel: 'Verfahren & Formulare' }, { id: 'beteiligte', titel: 'Beteiligte' }, { id: 'grundstueck', titel: 'Grundstück' },
+  { id: 'vorhaben', titel: 'Vorhaben & Kenndaten' }, { id: 'vordrucke', titel: 'Angaben der Vordrucke' }, { id: 'bauvorlagen', titel: 'Bauvorlagen' }, { id: 'pruefen', titel: 'Prüfen & PDF' }];
 
 /** Wo eine Angabe steht: am Antrag, am Projekt, an der Bauherrschaft (Adressen), an der Person der Entwurfsverfasser:in, am Büro. */
 export type Ziel = 'antrag' | 'projekt' | 'bauherr' | 'entwurf' | 'buero';
@@ -21,8 +21,9 @@ const f = (schritt: SchrittId, abschnitt: string, ziel: Ziel, feld: string, pfli
 export const ANTRAG_FELDER: AntragFeld[] = [
   f('verfahren', 'Verfahren', 'antrag', 'verfahren', true), f('verfahren', 'Verfahren', 'antrag', 'verfahrensart'), f('verfahren', 'Verfahren', 'antrag', 'bundesland', true, 'Bundesland'),
   f('verfahren', 'Verfahren', 'projekt', 'behoerde', true),
-  f('verfahren', 'Stand', 'antrag', 'stand'), f('verfahren', 'Stand', 'antrag', 'bezug'), f('verfahren', 'Stand', 'antrag', 'ursprung'), f('verfahren', 'Stand', 'antrag', 'aenderung'),
-  f('verfahren', 'Stand', 'antrag', 'aktenzeichen'), f('verfahren', 'Stand', 'antrag', 'eingereicht_am'),
+  // wie bisher: der Stand steht im letzten Schritt „Prüfen & PDF“
+  f('pruefen', 'Stand', 'antrag', 'stand'), f('pruefen', 'Stand', 'antrag', 'bezug'), f('pruefen', 'Stand', 'antrag', 'ursprung'), f('pruefen', 'Stand', 'antrag', 'aenderung'),
+  f('pruefen', 'Stand', 'antrag', 'aktenzeichen'), f('pruefen', 'Stand', 'antrag', 'eingereicht_am'),
   f('beteiligte', 'Bauherrschaft', 'projekt', 'bauherrschaft', true, 'Bauherrschaft (aus den Adressen)'), f('beteiligte', 'Bauherrschaft', 'projekt', 'bh_vertreter'),
   f('beteiligte', 'Bauherrschaft', 'bauherr', 'strasse', true, 'Straße, Nr. der Bauherrschaft'), f('beteiligte', 'Bauherrschaft', 'bauherr', 'plz', true), f('beteiligte', 'Bauherrschaft', 'bauherr', 'ort', true),
   f('beteiligte', 'Bauherrschaft', 'bauherr', 'telefon'), f('beteiligte', 'Bauherrschaft', 'bauherr', 'email'),

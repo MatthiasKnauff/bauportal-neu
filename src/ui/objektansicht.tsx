@@ -255,8 +255,8 @@ export function ObjektAnsicht(p: {
   const hinweisRechts = a.detailsHinweis ?? `${a.mitte ? 'Einen Eintrag' : 'Eine Zeile'} anklicken – hier stehen dann alle Angaben, direkt änderbar.`;
   const reiterRechts = a.detailsReiter?.(mitteP);
   if (reiterRechts) createEffect(on(gewaehlt, (g) => { if (g) reiterRechts.onWahl(null); }, { defer: true }));
-  const hinweisMitReitern = () => { const r = reiterRechts!, l = [{ titel: 'Details', inhalt: () => <p class="still-text">{hinweisRechts}</p> }, ...r.reiter];
-    return <Kartenrahmen label="Details" klasse="karte-hinweis" reiter={l} reiterWahl={Math.max(0, l.findIndex((x) => x.titel === r.wahl()))} onReiterWahl={(i) => r.onWahl(i ? l[i]!.titel : null)}
+  const hinweisMitReitern = () => { const r = reiterRechts!, l = [...(r.ohneHinweis ? [] : [{ titel: 'Details', inhalt: () => <p class="still-text">{hinweisRechts}</p> }]), ...r.reiter];
+    return <Kartenrahmen label="Details" klasse="karte-hinweis" reiter={l} reiterWahl={Math.max(0, l.findIndex((x) => x.titel === r.wahl()))} onReiterWahl={(i) => r.onWahl(i || r.ohneHinweis ? l[i]!.titel : null)}
       heftzwecke={rahmen.heftzweckeRechts()} titel={handy() ? 'Details' : undefined} onZu={handy() ? () => r.onWahl(null) : undefined} />; };
   // die Karte, die rechts steht (eine Ansicht mit eigenen Details kann sie mitbenutzen)
   const standardKarte = () => <Show when={karte()}>{(z) => <Detailkarte modell={m} zeile={z()} blaettern={blaettern()} onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} zusatz={a.kartenZusatz} oben={a.kartenOben} einschub={a.kartenEinschub} reiter={reiterRechts ? (z) => [...(a.kartenReiter?.(z) ?? []), ...reiterRechts.reiter] : a.kartenReiter}

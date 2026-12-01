@@ -100,7 +100,9 @@ export interface Anpassung {
   detailsHinweis?: string;
   /** Weitere Reiter rechts neben „Details“ (wie bisher im Bauzeitenplan „Planung“) – auch ohne gewählten Eintrag da; wahl/onWahl: welcher gilt.
    *  Wird ein Eintrag gewählt, springt die Ansicht auf „Details“. */
-  detailsReiter?: (p: Mitte) => { reiter: KartenReiter[]; wahl: () => string | null; onWahl: (titel: string | null) => void };   // wahl: Titel des Reiters, null = Details
+  detailsReiter?: (p: Mitte) => { reiter: KartenReiter[]; wahl: () => string | null; onWahl: (titel: string | null) => void;
+    /** ohne den Reiter „Details“ mit dem Hinweis – nur diese Reiter (z. B. Bauantrag wie bisher: PDF · Im PDF ausfüllen) */
+    ohneHinweis?: boolean };   // wahl: Titel des Reiters, null = Details
   // --- Baum (links) ---
   /** Zeichen vor einem Knoten im Baum. */
   baumSymbol?: (k: Knoten) => string | undefined;

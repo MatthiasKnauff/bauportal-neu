@@ -1,7 +1,7 @@
 // App Bauantrag in der Oberfläche (wie bisher): Schritte als Abfolge oben, je Schritt die Angaben mit Herkunft. Jede Angabe steht dort, wo
 // sie hingehört (Antrag, Projekt, Adressen, Konto, Büro) – geändert wird sie dort, mit denselben Bausteinen wie überall (Feldeingabe,
 // Detailkarte-Raster, Auswahlliste). Leere Felder zeigen, was die Quellen vorschlagen (wie das Erben). Gerechnet: module/bauantrag/antrag.ts.
-import { For, Show, createMemo, createResource, createSignal, onCleanup, useContext, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createResource, createSignal, on, onCleanup, useContext, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { gilt, type Feld, type Wert } from '../kern/modell';
 import { ANTRAG_FELDER, BAUVORLAGEN, SCHRITTE, ZIEL_OBJEKT, bvStand, erkennen, fehlt, giltFeld, nachFrist, vorschlaege, type AntragFeld, type Datei, type SchrittId, type Ziel } from '../module/bauantrag/antrag';
@@ -30,6 +30,7 @@ import { dokumenteAblegen } from './dokumentablage';
 import { OrdnerFenster } from './ordnerfenster';
 import { dateiZeigen } from './baukasten/ansehen';
 import { appOeffnen } from './sprung';
+import { neueVersionOeffnen } from './baukasten/versionen';
 
 /** Der Eintrag dieses Antrags (je Version einer – angelegt, sobald etwas eingetragen wird). */
 const antragVon = (p: Mitte): Zeile | undefined => p.alle()[0];
@@ -146,7 +147,15 @@ const STATISTIK_ONLINE = 'https://bau.statistik-bw.de/baut/servlet/LaenderServle
 const dateiLink = (x: Datei) => (x.dok ? `/api/dokument/original/${x.dok}` : `/api/ablage/datei?projekt=${projektId()}&pfad=${encodeURIComponent(x.pfad)}`);
 
 /** Ein Schritt mit Angaben: Abschnitte wie in der Karte, jedes Feld mit seiner Herkunft. */
-function Angaben(p: Mitte & { schritt: SchrittId }): JSX.Element {
+/** Unten wie bisher: ‹ voriger Schritt · nächster Schritt › */
+function SchrittWeiter(p: { schritt: SchrittId }): JSX.Element {
+  const app = useContext(AppUmgebung);
+  const i = SCHRITTE.findIndex((s) => s.id === p.schritt), vor = SCHRITTE[i - 1], nach = SCHRITTE[i + 1];
+  return <div class="ba-weiter"><span>{vor ? <button type="button" class="knopf" onClick={() => app?.onReiter(vor.id)}>‹ {vor.titel}</button> : null}</span>
+    <span>{nach ? <button type="button" class="knopf haupt" onClick={() => app?.onReiter(nach.id)}>{nach.titel} ›</button> : null}</span></div>;
+}
+
+function Angaben(p: Mitte & { schritt: SchrittId; vorne?: JSX.Element; children?: JSX.Element }): JSX.Element {
   const d = antragDaten(p), vsM = createMemo(d.vs);
   const felder = () => ANTRAG_FELDER.filter((a) => a.schritt === p.schritt && d.giltA(a));
   const abschnitte = () => [...new Set(felder().map((a) => a.abschnitt ?? ''))];
@@ -164,8 +173,9 @@ function Angaben(p: Mitte & { schritt: SchrittId }): JSX.Element {
   const hinweisOhne = (ziel: Ziel) => (ziel === 'bauherr' ? 'Erst oben die Bauherrschaft aus den Adressen wählen.' : ziel === 'entwurf' ? 'Erst die bauvorlageberechtigte Person wählen.' : '');
   return (
     <div class="blatt frei ba-schritt">
+      {p.vorne}
       <Kartenrahmen label={SCHRITTE.find((s) => s.id === p.schritt)!.titel} ohneKopf>
-        <Show when={eingereicht()}><p class="ba-fest">Der Antrag ist {modell('bauantrag').felder.find((f) => f.name === 'stand')!.optionen!.find((o) => o.wert === txt(d.wirksam('antrag', 'stand')))?.titel} – die Angaben stehen fest. Für Änderungen eine neue Version „Änderung“ anlegen oder unter „Verfahren“ den Stand zurück auf Entwurf stellen.</p></Show>
+        <Show when={eingereicht()}><p class="ba-fest">Der Antrag ist {modell('bauantrag').felder.find((f) => f.name === 'stand')!.optionen!.find((o) => o.wert === txt(d.wirksam('antrag', 'stand')))?.titel} – die Angaben stehen fest. Für Änderungen eine neue Version „Änderung“ anlegen oder unter „Prüfen & PDF“ den Stand zurück auf Entwurf stellen.</p></Show>
         <For each={abschnitte()}>{(ab) => (
           <fieldset data-gruppe={ab}><legend>{ab}</legend>
             <For each={felder().filter((a) => (a.abschnitt ?? '') === ab)}>{(a) => {
@@ -179,6 +189,8 @@ function Angaben(p: Mitte & { schritt: SchrittId }): JSX.Element {
           </fieldset>
         )}</For>
       </Kartenrahmen>
+      {p.children}
+      <Show when={p.schritt !== 'pruefen'}><SchrittWeiter schritt={p.schritt} /></Show>
     </div>
   );
 }
@@ -264,6 +276,7 @@ function Bauvorlagen(p: Mitte): JSX.Element {
           </li>
         )}</For>
       </ul>
+      <SchrittWeiter schritt="bauvorlagen" />
     </div>
   );
 }
@@ -367,26 +380,25 @@ function vordruckWahl(p: Mitte, d: ReturnType<typeof antragDaten>) {
   return { bv, land, desLandes, vorschlag, gewaehlt, angaben, W, werteVon, stempelVon };
 }
 
-function Vordrucke(p: Mitte): JSX.Element {
+/** Offene Angaben eines Vordrucks: Formularfelder ohne Antragswert und platzierte Angaben (Vordrucke ohne Felder). */
+function angabenVon(v: Zeile, W: Antragswerte, angaben: Record<string, string>) {
+  const f = ausfuellen(felderVon(v), W, angaben, v.id);
+  return [...f.angaben, ...platzierungenVon(v).filter((x) => x.feld.startsWith('a:') && !f.angaben.some((y) => y.schluessel === x.feld))
+    .filter((x, i, l) => l.findIndex((y) => y.feld === x.feld) === i)
+    .map((x) => ({ schluessel: x.feld, titel: x.text ?? x.feld, feld: { name: x.feld, tu: x.text ?? '', typ: 'text' as const, an: '', zustaende: [], radio: false }, wert: angaben[x.feld] ?? '', amt: false }))];
+}
+const vordruckTitel = (v: Zeile) => `${v.werte.nr ? `Anlage ${txt(v.werte.nr)} – ` : ''}${txt(v.werte.titel)}`;
+
+/** Schritt 1, wie bisher „Amtliche Vordrucke für diesen Antrag“: anhaken, was dazugehört – gezeigt die gewählten und der Vorschlag,
+ *  auf Wunsch alle des Landes. Neue Vordrucke lädt das Büro hier hoch (oben in der Menüleiste). */
+function VordruckWahl(p: Mitte): JSX.Element {
   const d = antragDaten(p), { land, desLandes, vorschlag, gewaehlt, W, angaben, stempelVon } = vordruckWahl(p, d);
   const [platzieren, setPlatzieren] = createSignal<Zeile | null>(null);
+  const [alle, setAlle] = createSignal(false);
+  const zeigen = () => (alle() ? desLandes() : desLandes().filter((v) => gewaehlt().includes(v.id) || v.id === vorschlag()?.id));
   const umschalten = (id: string) => {
     const neu = gewaehlt().includes(id) ? gewaehlt().filter((x) => x !== id) : [...gewaehlt(), id];
     d.schreiben('antrag', modell('bauantrag').felder.find((f) => f.name === 'vordrucke')!, neu.join(','));
-  };
-  const angabeSetzen = (schluessel: string, wert: string) => {
-    const z = lebende('vordruck_angabe').find((x) => x.werte.projekt === projektId() && x.werte.schluessel === schluessel);
-    if (z) ausfuehren({ objekt: 'vordruck_angabe', art: 'aendern', objektId: z.id, werte: { wert } }, 'Angabe im Vordruck');
-    else ausfuehren({ objekt: 'vordruck_angabe', art: 'anlegen', objektId: neueKennung(), werte: { projekt: projektId(), schluessel, wert } }, 'Angabe im Vordruck');
-  };
-  const ansehen = async (v: Zeile) => {
-    const fenster = window.open('', '_blank');
-    try {
-      const r = await fetch(`/api/vordruck/${v.id}/ausfuellen`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ werte: ausfuellen(felderVon(v), W(), angaben(), v.id).werte, stempel: stempelVon(v) }) });
-      if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { fehler?: string }).fehler ?? 'Der Vordruck lässt sich nicht ausfüllen');
-      const url = URL.createObjectURL(await r.blob());
-      if (fenster) fenster.location.href = url; else window.open(url, '_blank');
-    } catch (e) { fenster?.close(); hinweis((e as Error).message, { art: 'fehler' }); }
   };
   const hochladen = () => dateiWaehlen('.pdf', async (f) => {
     try { const r = await ruf<{ felder: number }>('/api/vordruck', { name: f.name, inhalt: await base64(f), land: land() }); hinweis(`Vordruck hochgeladen – ${r.felder} Formularfelder.`); }
@@ -396,58 +408,140 @@ function Vordrucke(p: Mitte): JSX.Element {
   const abgleichen = () => void ruf<{ neu: string[]; geaendert: string[]; entfallen: string[]; fehler: string }>('/api/vordruck/abgleichen', {}).then((r) =>
     hinweis(r.fehler || [r.neu.length ? `${r.neu.length} neu` : '', r.geaendert.length ? `${r.geaendert.length} mit neuer Fassung` : '', r.entfallen.length ? `${r.entfallen.length} nicht mehr veröffentlicht` : ''].filter(Boolean).join(' · ') || 'Die Vordrucke sind aktuell.', r.fehler ? { art: 'fehler' } : {}),
   (e: Error) => hinweis(e.message, { art: 'fehler' }));
-  p.setKnoepfe(darf('vordruck', 'schreiben') ? [{ titel: 'Vordruck hochladen …', zeichen: 'datei_hoch', gruppe: 'Datei', tun: hochladen },
-    ...(land() === 'Nordrhein-Westfalen' ? [{ titel: 'Aus dem Netz holen', zeichen: 'aktualisieren', gruppe: 'Datei', tun: abgleichen }] : [])] : []);
-  const kreuzFeld = (titel: string): Feld => ({ name: 'wert', titel, art: 'auswahl', optionen: [{ wert: '', titel: '–' }, { wert: 'ja', titel: 'angekreuzt' }, { wert: 'nein', titel: 'nicht angekreuzt' }] });
+  p.setKnoepfe(darf('vordruck', 'schreiben') ? [{ titel: 'Vordruck hochladen …', zeichen: 'datei_hoch', gruppe: 'Vordrucke', tun: hochladen },
+    ...(land() === 'Nordrhein-Westfalen' ? [{ titel: 'Aus dem Netz holen', zeichen: 'aktualisieren', gruppe: 'Vordrucke', tun: abgleichen }] : [])] : []);
   return (
-    <div class="blatt ba-vordrucke">
+    <section class="karte ba-vordrucke">
+      <h3 class="ba-k-titel">Amtliche Vordrucke für diesen Antrag<small class="still-text">{desLandes().length ? `${gewaehlt().length} gewählt · Vorschlag nach Verfahren und Vorhaben` : ''}</small></h3>
       <Show when={land() && !desLandes().some((v) => /statist|erhebungsbogen/i.test(txt(v.werte.titel)))}>
         {/* wie bisher: den leeren Statistikbogen erzeugen die Statistischen Ämter je Land – einmal herunterladen und hier hochladen */}
         <div class="ba-hinweis"><b>Statistischer Erhebungsbogen</b> – für {land()} liegt er noch nicht vor. Auf der Seite der Statistischen Ämter das Land wählen,
           „Leeren Erhebungsbogen für Baugenehmigung ausdrucken (PDF)“ → Ausführen, das PDF speichern und hier mit „Vordruck hochladen …“ hochladen – einmal fürs Büro.
           {' '}<a href={STATISTIK_ONLINE} target="_blank" rel="noopener">Statistische Ämter öffnen ↗</a></div>
       </Show>
-      <Show when={land() === 'Nordrhein-Westfalen'}>
-        {/* woher „Aus dem Netz holen“ (und der tägliche Abgleich) die Vordrucke liest – einstellbar fürs Büro */}
-        <div class="ba-quelle">
-          <span class="still-text klein-text">Vordrucke aus dem Netz von <a href={quelle()} target="_blank" rel="noopener">{quelle()} ↗</a>
-            <Show when={darf('bauantrag_einstellung', 'schreiben')}> · <a href="#" onClick={(e) => { e.preventDefault(); appOeffnen('verwaltung', 'app_bauantrag'); }}>ändern unter Verwaltung → Apps</a></Show></span>
-        </div>
-      </Show>
-      <Show when={land()} fallback={<p class="still-text">Erst unter „Verfahren“ das Bundesland wählen.</p>}>
+      <Show when={land()} fallback={<p class="still-text">Erst oben das Bundesland wählen.</p>}>
         <Show when={desLandes().length} fallback={<p class="still-text">Für {land()} liegen noch keine Vordrucke vor. {darf('vordruck', 'schreiben') ? '„Vordruck hochladen …“ oben – einmal fürs Büro, danach in jedem Antrag.' : 'Das Büro lädt sie einmal hoch.'}</p>}>
           <ul class="ba-liste">
-            <For each={desLandes()}>{(v) => {
+            <For each={zeigen()}>{(v) => {
               const an = () => gewaehlt().includes(v.id);
               const f = createMemo(() => ausfuellen(felderVon(v), W(), angaben(), v.id));
-              // Angaben: Formularfelder ohne Antragswert und platzierte Angaben (Vordrucke ohne Felder)
-              const offen = () => [...f().angaben.filter((x) => !x.amt), ...platzierungenVon(v).filter((x) => x.feld.startsWith('a:') && !f().angaben.some((y) => y.schluessel === x.feld))
-                .filter((x, i, l) => l.findIndex((y) => y.feld === x.feld) === i).map((x) => ({ schluessel: x.feld, titel: x.text ?? x.feld, feld: { name: x.feld, tu: x.text ?? '', typ: 'text' as const, an: '', zustaende: [], radio: false }, wert: angaben()[x.feld] ?? '', amt: false }))];
               return (
                 <li class="ba-vorlage" classList={{ gewaehlt: an() }}>
                   <div class="ba-vorlage-kopf">
                     <button type="button" role="switch" aria-checked={an()} class="schalter" classList={{ aktiv: an() }} disabled={!darf('bauantrag', 'schreiben')} aria-label={`${txt(v.werte.titel)} im Antrag`} onClick={() => umschalten(v.id)}><span /></button>
-                    <b>{v.werte.nr ? `Anlage ${txt(v.werte.nr)} – ` : ''}{txt(v.werte.titel)}</b>
+                    <b>{vordruckTitel(v)}</b>
                     <small class="still-text">{v.id === vorschlag()?.id ? 'passt zum Verfahren · ' : ''}{felderVon(v).length} Felder, {f().zugeordnet} aus dem Antrag{v.werte.fassung ? ` · Fassung ${txt(v.werte.fassung).split('-').reverse().join('.')}` : ''}</small>
                     <Show when={darf('vordruck', 'schreiben')}><button type="button" class="knopf klein" title="Werte auf den Vordruck setzen – für Vordrucke ohne Formularfelder" onClick={() => setPlatzieren(v)}>Platzieren …{platzierungenVon(v).length ? ` (${platzierungenVon(v).length})` : ''}</button></Show>
-                    <button type="button" class="knopf klein" onClick={() => void ansehen(v)}>Ausgefüllt ansehen</button>
+                    <button type="button" class="knopf klein" onClick={() => void vordruckAnsehen(v, W(), angaben(), stempelVon(v))}>Ausgefüllt ansehen</button>
                   </div>
-                  <Show when={an() && offen().length}>
-                    <details class="ba-angaben"><summary>Angaben dieses Vordrucks · {offen().filter((x) => !x.wert).length} von {offen().length} offen</summary>
-                      <div class="ba-nach">
-                        <For each={offen()}>{(x) => <FeldEingabe feld={x.feld.typ === 'kreuz' ? kreuzFeld(x.titel) : { name: 'wert', titel: x.titel, art: 'text' }} wert={x.wert || null}
-                          gesperrt={!darf('vordruck_angabe', 'schreiben')} onWert={(w) => angabeSetzen(x.schluessel, txt(w))} />}</For>
-                      </div>
-                    </details>
-                  </Show>
                 </li>
               );
             }}</For>
           </ul>
+          <Show when={alle() || zeigen().length < desLandes().length}>
+            <div><button type="button" class="knopf klein" onClick={() => setAlle(!alle())}>{alle() ? 'nur gewählte und vorgeschlagene zeigen' : `alle ${desLandes().length} Vordrucke zeigen`}</button></div>
+          </Show>
         </Show>
       </Show>
+      <Show when={land() === 'Nordrhein-Westfalen'}>
+        {/* woher „Aus dem Netz holen“ (und der tägliche Abgleich) die Vordrucke liest – einstellbar fürs Büro */}
+        <p class="still-text klein-text">Vordrucke aus dem Netz von <a href={quelle()} target="_blank" rel="noopener">{quelle()} ↗</a>
+          <Show when={darf('bauantrag_einstellung', 'schreiben')}> · <a href="#" onClick={(e) => { e.preventDefault(); appOeffnen('verwaltung', 'app_bauantrag'); }}>ändern unter Verwaltung → Apps</a></Show></p>
+      </Show>
       <Show when={platzieren()}>{(v) => <Platzieren vordruck={v()} onZu={() => setPlatzieren(null)} />}</Show>
+    </section>
+  );
+}
+
+/** Einen Vordruck ausgefüllt in einem neuen Fenster zeigen. */
+async function vordruckAnsehen(v: Zeile, W: Antragswerte, angaben: Record<string, string>, stempel: ReturnType<ReturnType<typeof vordruckWahl>['stempelVon']>) {
+  const fenster = window.open('', '_blank');
+  try {
+    const r = await fetch(`/api/vordruck/${v.id}/ausfuellen`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ werte: ausfuellen(felderVon(v), W, angaben, v.id).werte, stempel }) });
+    if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { fehler?: string }).fehler ?? 'Der Vordruck lässt sich nicht ausfüllen');
+    const url = URL.createObjectURL(await r.blob());
+    if (fenster) fenster.location.href = url; else window.open(url, '_blank');
+  } catch (e) { fenster?.close(); hinweis((e as Error).message, { art: 'fehler' }); }
+}
+
+/** Schritt 5 wie bisher „Angaben der Vordrucke“: eine Liste für alle gewählten Vordrucke – jedes Feld einmal. Was die Behörde ausfüllt
+ *  oder was unterschrieben wird, steht unten und zählt nicht. Eine Angabe gilt in jedem Vordruck mit derselben Beschriftung, auch im nächsten Antrag. */
+function VordruckAngaben(p: Mitte): JSX.Element {
+  const d = antragDaten(p), { desLandes, gewaehlt, W, angaben } = vordruckWahl(p, d);
+  const [nurOffen, setNurOffen] = createSignal(false);
+  const gewaehlte = () => desLandes().filter((v) => gewaehlt().includes(v.id));
+  // jedes Feld einmal, mit den Vordrucken, in denen es steht
+  const zeilen = createMemo(() => {
+    const je = new Map<string, { schluessel: string; titel: string; typ: string; wert: string; amt: boolean; in: string[] }>();
+    for (const v of gewaehlte()) for (const x of angabenVon(v, W(), angaben())) {
+      const z = je.get(x.schluessel); const nr = txt(v.werte.nr) || txt(v.werte.titel);
+      if (z) { if (!z.in.includes(nr)) z.in.push(nr); } else je.set(x.schluessel, { schluessel: x.schluessel, titel: x.titel, typ: x.feld.typ, wert: x.wert, amt: x.amt, in: [nr] });
+    }
+    return [...je.values()];
+  });
+  const offen = (z: { wert: string; typ: string }) => !z.wert && z.typ !== 'kreuz';
+  // die Reihenfolge bleibt beim Eintragen stehen (wie bisher – nichts springt): einmal je Wahl festgehalten
+  const [folge, setFolge] = createSignal<{ k: string; ord: string[] } | null>(null);
+  const sicht_ = () => {
+    const Z = zeilen().filter((z) => !z.amt), k = `${gewaehlt().join(',')}|${nurOffen()}`;
+    if (folge()?.k !== k) { const o = Z.filter(offen); queueMicrotask(() => setFolge({ k, ord: (nurOffen() ? o : [...o, ...Z.filter((z) => !offen(z))]).map((z) => z.schluessel) })); }
+    const ord = folge()?.k === k ? folge()!.ord : Z.map((z) => z.schluessel);
+    const pos = new Map(ord.map((x, i) => [x, i]));
+    return [...Z.filter((z) => pos.has(z.schluessel)).sort((a, b) => pos.get(a.schluessel)! - pos.get(b.schluessel)!), ...Z.filter((z) => !pos.has(z.schluessel) && (!nurOffen() || offen(z)))];
+  };
+  const angabeSetzen = (schluessel: string, wert: string) => {
+    const z = lebende('vordruck_angabe').find((x) => x.werte.projekt === projektId() && x.werte.schluessel === schluessel);
+    if (z) ausfuehren({ objekt: 'vordruck_angabe', art: 'aendern', objektId: z.id, werte: { wert } }, 'Angabe im Vordruck');
+    else ausfuehren({ objekt: 'vordruck_angabe', art: 'anlegen', objektId: neueKennung(), werte: { projekt: projektId(), schluessel, wert } }, 'Angabe im Vordruck');
+  };
+  const eingereicht = () => !!d.a() && txt(d.wirksam('antrag', 'stand')) !== 'entwurf';
+  const gesperrt = () => !darf('vordruck_angabe', 'schreiben') || eingereicht();
+  const kreuzFeld = (titel: string): Feld => ({ name: 'wert', titel, art: 'auswahl', optionen: [{ wert: '', titel: '–' }, { wert: 'ja', titel: 'angekreuzt' }, { wert: 'nein', titel: 'nicht angekreuzt' }] });
+  const wertFeld = (z: { titel: string; typ: string }) => (z.typ === 'kreuz' ? kreuzFeld(z.titel) : { name: 'wert', titel: z.titel, art: 'text' as const });
+  const amt = () => zeilen().filter((z) => z.amt);
+  const zeile = (z: ReturnType<typeof zeilen>[number]) => (
+    <tr classList={{ 'ang-offen': offen(z) }}><td>{z.titel}</td>
+      <td class="ang-wert"><FeldEingabe feld={wertFeld(z)} ohneBeschriftung wert={z.wert || null} gesperrt={gesperrt()} onWert={(w) => angabeSetzen(z.schluessel, txt(w))} /></td>
+      <td class="ang-in still-text">{z.in.join(' · ')}</td></tr>);
+  return (
+    <div class="blatt frei ba-schritt">
+      <section class="karte ba-ang">
+        <h3 class="ba-k-titel">Angaben der Vordrucke<small class="still-text">jedes Feld aller gewählten Vordrucke – einmal eintragen genügt</small></h3>
+        <Show when={gewaehlte().length} fallback={<p class="still-text">Noch kein Vordruck gewählt – in Schritt 1 „Verfahren &amp; Formulare“ anhaken. Vordrucke ohne Formularfelder (z. B. der Erhebungsbogen als leeres PDF): dort „Platzieren …“.</p>}>
+          <div class="ang-kopf">
+            <b>{gewaehlte().length} Vordruck{gewaehlte().length === 1 ? '' : 'e'}</b>
+            <span class="ba-chip">{zeilen().filter((z) => !z.amt).length} Felder</span>
+            <span class="ba-chip ok">{zeilen().filter((z) => !z.amt && !offen(z)).length} gefüllt</span>
+            {zeilen().filter((z) => !z.amt && offen(z)).length ? <span class="ba-chip of">{zeilen().filter((z) => !z.amt && offen(z)).length} offen</span> : <span class="ba-chip ok">nichts offen</span>}
+            <span class="luecke" />
+            <button type="button" class="knopf klein" aria-pressed={nurOffen()} onClick={() => setNurOffen(!nurOffen())}>{nurOffen() ? 'Alle zeigen' : 'Nur offene zeigen'}</button>
+          </div>
+          <table class="ang-tabelle"><thead><tr><th>Angabe</th><th>Wert</th><th>steht in</th></tr></thead>
+            <tbody><For each={sicht_()} fallback={<tr><td colspan="3" class="still-text">Nichts offen.</td></tr>}>{zeile}</For></tbody></table>
+          <Show when={amt().length}>
+            <details class="ang-amt"><summary>Füllt die Behörde oder wird unterschrieben ({amt().length})</summary>
+              <table class="ang-tabelle"><tbody><For each={amt()}>{zeile}</For></tbody></table></details>
+          </Show>
+          <p class="still-text klein-text">Was zu einem Antragsfeld gehört, steht in den Schritten 1–4 und wird dort gespeichert. Alle übrigen Angaben stehen am Projekt: Sie gelten in jedem Vordruck, in dem sie vorkommen, und im nächsten Antrag.</p>
+        </Show>
+      </section>
+      <SchrittWeiter schritt="vordrucke" />
     </div>
+  );
+}
+
+/** Schritt 1 wie bisher: Verfahren, Name des Antrags, amtliche Vordrucke für diesen Antrag. */
+function Verfahren(p: Mitte): JSX.Element {
+  const v = () => (p.fest().version ? sicht.version?.[String(p.fest().version)] : undefined);
+  return (
+    <Angaben {...p} schritt="verfahren">
+      <section class="karte">
+        <h3 class="ba-k-titel">Bezeichnung</h3>
+        <FeldEingabe feld={{ name: 'name', titel: 'Name des Antrags (nur hier in der Liste)', art: 'text' }} wert={v()?.werte.name ?? null} gesperrt={!v() || !darf('version', 'schreiben')}
+          onWert={(w) => { const x = v(); if (x && txt(w).trim()) ausfuehren({ objekt: 'version', art: 'aendern', objektId: x.id, werte: { name: txt(w).trim() } }, 'Antrag umbenennen'); }} />
+      </section>
+      <VordruckWahl {...p} />
+    </Angaben>
   );
 }
 
@@ -464,31 +558,59 @@ const PDF_OEFFNEN = async (pfad: string, body: unknown, fehlerText: string) => {
   } catch (e) { fenster?.close(); hinweis((e as Error).message, { art: 'fehler' }); }
 };
 
-/** Antragspaket (wie bisher): was hinein soll – Anschreiben, Vordrucke, Bauvorlagen-Dateien –, als Entwurf mit Aufdruck. */
-function Paket(p: Mitte): JSX.Element {
-  const d = antragDaten(p), v = vordruckWahl(p, d);
-  const [aus, setAus] = createSignal<string[]>([]);   // abgewählt (je Sitzung)
-  const an = (k: string) => !aus().includes(k), schalten = (k: string) => setAus(an(k) ? [...aus(), k] : aus().filter((x) => x !== k));
+/** Was ins Antragspaket kann: die gewählten Vordrucke und die PDF der vorliegenden Bauvorlagen (dieselbe Datei nur einmal, wie bisher 30.11.2026). */
+function paketTeile(v: ReturnType<typeof vordruckWahl>) {
   const vordrucke = () => v.desLandes().filter((x) => v.gewaehlt().includes(x.id));
-  // dieselbe Datei nur einmal – auch wenn sie zu zwei Bauvorlagen gehört (wie bisher, 30.11.2026)
   const dateien = () => v.bv().filter((b) => b.stand === 'da').flatMap((b) => b.dateien.filter((x) => /\.pdf$/i.test(x.pfad)).map((x) => ({ b, pfad: x.pfad })))
     .filter((x, i, alle) => alle.findIndex((y) => y.pfad === x.pfad) === i);
+  /** Anfrage an /api/bauantrag/paket – an: was hinein soll (Schlüssel v:…, d:…, bh, ausf) */
+  const anfrage = (antrag: string | undefined, an: (k: string) => boolean) => ({ antrag,
+    vordrucke: vordrucke().filter((x) => an(`v:${x.id}`)).map((x) => ({ id: x.id, werte: v.werteVon(x).werte, stempel: v.stempelVon(x) })),
+    dateien: dateien().filter((x) => an(`d:${x.pfad}`)).map((x) => x.pfad), bauherrschaft: an('bh'), hintereinander: an('ausf') });
+  return { vordrucke, dateien, anfrage };
+}
+
+/** Rechts wie bisher (Reiter „PDF“): das Antragspaket als Vorschau – nach jeder Änderung neu (gesammelt, nach 1,2 s). */
+function PaketVorschau(p: Mitte): JSX.Element {
+  const d = antragDaten(p), v = vordruckWahl(p, d), t = paketTeile(v);
+  const anfrage = createMemo(() => (d.a() ? JSON.stringify(t.anfrage(d.a()!.id, (k) => k !== 'ausf' && k !== 'bh')) : ''));
+  const [ruhig, setRuhig] = createSignal('');
+  let uhr = 0;
+  createEffect(on(anfrage, (a) => { clearTimeout(uhr); uhr = window.setTimeout(() => setRuhig(a), ruhig() ? 1200 : 0); }));
+  onCleanup(() => clearTimeout(uhr));
+  const [pdf] = createResource(ruhig, async (body) => {
+    const r = await fetch('/api/bauantrag/paket', { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+    if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { fehler?: string }).fehler ?? 'Das Paket ließ sich nicht erstellen');
+    return r.blob();
+  });
+  return (
+    <div class="ba-vorschau">
+      <Show when={d.a()} fallback={<p class="still-text">Noch kein Antrag – erst Angaben eintragen.</p>}>
+        <p class="still-text klein-text">Antragspaket · {t.vordrucke().length + t.dateien().length} Unterlage{t.vordrucke().length + t.dateien().length === 1 ? '' : 'n'} · was hinein soll unter „Prüfen &amp; PDF“</p>
+        <Show when={!pdf.error} fallback={<p class="feld-fehler">{(pdf.error as Error)?.message}</p>}>
+          <Show when={pdf()} fallback={<p class="still-text">Vorschau wird erstellt …</p>}>{(b) => <PdfAnsicht inhalt={b()} titel="Antragspaket" />}</Show>
+        </Show>
+      </Show>
+    </div>
+  );
+}
+
+/** Antragspaket (wie bisher): was hinein soll – Anschreiben, Vordrucke, Bauvorlagen-Dateien –, als Entwurf mit Aufdruck. */
+function Paket(p: Mitte): JSX.Element {
+  const d = antragDaten(p), v = vordruckWahl(p, d), { vordrucke, dateien, anfrage } = paketTeile(v);
+  const [aus, setAus] = createSignal<string[]>([]);   // abgewählt (je Sitzung)
+  const an = (k: string) => !aus().includes(k), schalten = (k: string) => setAus(an(k) ? [...aus(), k] : aus().filter((x) => x !== k));
   const entwurf = () => txt(d.wirksam('antrag', 'stand')) === 'entwurf';
   // Ausfertigungen (wie bisher): 1–5 als Knöpfe oder freie Zahl bis 20 – die Zahl zählt alle Exemplare, eines davon für die Bauherrschaft
   const A = () => ausfertigungen(d.a()?.werte ?? {});
   const fest = () => !entwurf() || !darf('bauantrag', 'schreiben');
   const setze = (werte: Record<string, Wert>, was: string) => { const a = d.a(); if (a) ausfuehren({ objekt: 'bauantrag', art: 'aendern', objektId: a.id, werte }, was); };
   const zahl = (n: number) => { const z = Math.max(1, Math.min(20, Math.round(n))); if (z !== A().insgesamt) setze({ ausfertigungen: z }, `${z}-fache Ausfertigung`); };
-  const erstellen = () => void PDF_OEFFNEN('/api/bauantrag/paket', {
-    antrag: d.a()?.id,
-    vordrucke: vordrucke().filter((x) => an(`v:${x.id}`)).map((x) => ({ id: x.id, werte: v.werteVon(x).werte, stempel: v.stempelVon(x) })),
-    dateien: dateien().filter((x) => an(`d:${x.pfad}`)).map((x) => x.pfad),
-    bauherrschaft: an('bh'), hintereinander: an('ausf'),
-  }, 'Das Paket ließ sich nicht erstellen');
+  const erstellen = () => void PDF_OEFFNEN('/api/bauantrag/paket', anfrage(d.a()?.id, an), 'Das Paket ließ sich nicht erstellen');
   const zeile = (k: string, titel: string, unter?: string, fest?: boolean) => (
     <label class="ba-paket-zeile"><input type="checkbox" checked={fest || an(k)} disabled={fest} onChange={() => schalten(k)} /> <span>{titel}{unter ? <small class="still-text"> · {unter}</small> : null}</span></label>);
   return (
-    <section class="ba-paket"><h3>Antragspaket</h3>
+    <section class="karte ba-paket"><h3 class="ba-k-titel">Antragspaket</h3>
       <Show when={d.a()} fallback={<p class="still-text">Erst Angaben eintragen – dann entsteht der Antrag.</p>}>
         <div class="ba-ausf">
           <span>Ausfertigungen insgesamt</span>
@@ -533,7 +655,7 @@ function Einreichen(p: Mitte): JSX.Element {
     setW({ ...w(), notiz: '' });
   };
   return (
-    <section class="ba-einreichen"><h3>Einreichen</h3>
+    <section class="karte ba-einreichen"><h3 class="ba-k-titel">Einreichen</h3>
       <Show when={d.a() && darf('einreichung', 'schreiben')}>
         <div class="ba-nach">
           <For each={['weg', 'datum', 'aktenzeichen', 'notiz']}>{(n) => <FeldEingabe feld={{ ...f(n), kartenBreite: undefined }} wert={w()[n] ?? null} sofort onWert={(x) => setW({ ...w(), [n]: x })} />}</For>
@@ -547,28 +669,26 @@ function Einreichen(p: Mitte): JSX.Element {
   );
 }
 
+/** Schritt 7 wie bisher „Prüfen & PDF“: was noch fehlt (mit Sprung dorthin), der Stand des Antrags, das Antragspaket und das Einreichen. */
 function Pruefen(p: Mitte): JSX.Element {
   const app = useContext(AppUmgebung);
   const offen = createMemo(offenVon(p));
   const titel = (a: AntragFeld) => a.titel ?? modell(ZIEL_OBJEKT[a.ziel]).felder.find((f) => f.name === a.feld)?.titel ?? a.feld;
   const schritte = () => SCHRITTE.filter((s) => !['pruefen', 'bauvorlagen', 'vordrucke'].includes(s.id)).map((s) => ({ ...s, felder: offen().feld.filter((a) => a.schritt === s.id) })).filter((s) => s.felder.length);
   return (
-    <div class="blatt ba-pruefen">
-      <Show when={offen().feld.length || offen().bauvorlagen.length} fallback={<p class="ba-ok">✓ Alle Pflichtangaben und Pflicht-Bauvorlagen sind da.</p>}>
-        <For each={schritte()}>{(s) => (
-          <section><h3>{s.titel} · {s.felder.length} fehlt</h3>
-            <ul><For each={s.felder}>{(a) => <li>{titel(a)}</li>}</For></ul>
-            <button type="button" class="knopf klein" onClick={() => app?.onReiter(s.id)}>Zu „{s.titel}“</button></section>
-        )}</For>
-        <Show when={offen().bauvorlagen.length}>
-          <section><h3>Bauvorlagen · {offen().bauvorlagen.length} fehlt</h3>
-            <ul><For each={offen().bauvorlagen}>{(k) => <li>{BAUVORLAGEN.find((b) => b.schluessel === k)?.titel}</li>}</For></ul>
-            <button type="button" class="knopf klein" onClick={() => app?.onReiter('bauvorlagen')}>Zu „Bauvorlagen“</button></section>
+    <Angaben {...p} schritt="pruefen" vorne={
+      <section class="karte ba-pruefen"><h3 class="ba-k-titel">Prüfen</h3>
+        {/* wie bisher: je fehlender Angabe eine Zeile mit Sprung in ihren Schritt */}
+        <Show when={offen().feld.length || offen().bauvorlagen.length} fallback={<p class="ba-ok">✓ Alle Pflichtangaben und Pflicht-Bauvorlagen sind da.</p>}>
+          <ul class="ba-fehlt">
+            <For each={schritte().flatMap((x) => x.felder.map((a) => ({ a, s: x })))}>{(x) => <li>● {titel(x.a)} fehlt – <a href="#" onClick={(e) => { e.preventDefault(); app?.onReiter(x.s.id); }}>{x.s.titel}</a></li>}</For>
+            <For each={offen().bauvorlagen}>{(k) => <li>● Bauvorlage „{BAUVORLAGEN.find((b) => b.schluessel === k)?.titel}“ fehlt – <a href="#" onClick={(e) => { e.preventDefault(); app?.onReiter('bauvorlagen'); }}>Bauvorlagen</a></li>}</For>
+          </ul>
         </Show>
-      </Show>
+      </section>}>
       <Paket {...p} />
       <Einreichen {...p} />
-    </div>
+    </Angaben>
   );
 }
 
@@ -581,14 +701,24 @@ function abfolge(p: Mitte, ansicht: string) {
   return { schritte, stand: erster, hier: ansicht };
 }
 
-export const BAUANTRAG_OBEN: Anpassung = { abfolge, ohneNeu: true, linksTitel: 'Antrag',
+/** Menüleiste wie bisher: Neu → Antrag · Vordrucke → Vordrucke des Landes · rechts Ausgabe → Drucken (das Antragspaket in „Prüfen & PDF“); kein Suchfeld. */
+const bauantragKnoepfe = () => [
+  ...(darf('version', 'schreiben') ? [{ titel: 'Antrag', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => neueVersionOeffnen() }] : []),
+  { titel: 'Vordrucke des Landes', zeichen: 'kataloge', gruppe: 'Vordrucke', tun: () => appOeffnen('bauantrag', 'alle_vordrucke') },
+  { titel: 'Drucken', zeichen: 'drucken', gruppe: 'Ausgabe', rechts: true, tun: () => appOeffnen('bauantrag', 'pruefen') },
+];
+const [rechtsReiter, setRechtsReiter] = createSignal<string | null>('PDF');
+export const BAUANTRAG_OBEN: Anpassung = { abfolge, ohneNeu: true, linksTitel: 'Antrag', menueMitte: () => <></>, knoepfe: bauantragKnoepfe,
+  // rechts wie bisher: das Antragspaket als PDF (statt des Hinweises „Details“)
+  detailsReiter: (p) => ({ reiter: [{ titel: 'PDF', inhalt: () => <PaketVorschau {...p} /> }], wahl: rechtsReiter, onWahl: setRechtsReiter, ohneHinweis: true }),
   detailsHinweis: 'Jede Angabe steht dort, wo sie hingehört: am Antrag, in den Projektdaten, in den Adressen, am Büro oder an deinem Konto – eine Änderung hier ändert sie dort. Ein grauer Wert ist ein Vorschlag (die Marke sagt, woher); er gilt, bis du etwas Eigenes einträgst.' };
 export const BAUANTRAG_MITTE: Record<string, Anpassung> = {
-  'bauantrag.verfahren': { mitte: (p) => <Angaben {...p} schritt="verfahren" /> },
+  'bauantrag.verfahren': { mitte: (p) => <Verfahren {...p} /> },
   'bauantrag.beteiligte': { mitte: (p) => <Angaben {...p} schritt="beteiligte" /> },
   'bauantrag.grundstueck': { mitte: (p) => <Angaben {...p} schritt="grundstueck" /> },
   'bauantrag.vorhaben': { mitte: (p) => <Angaben {...p} schritt="vorhaben" /> },
-  'bauantrag.vordrucke': { mitte: (p) => <Vordrucke {...p} /> },
+  'bauantrag.vordrucke': { mitte: (p) => <VordruckAngaben {...p} /> },
   'bauantrag.bauvorlagen': { mitte: (p) => <Bauvorlagen {...p} /> },
   'bauantrag.pruefen': { mitte: (p) => <Pruefen {...p} /> },
+  'bauantrag.alle_vordrucke': { menueMitte: undefined, detailsReiter: undefined },   // dort wieder das Suchfeld (eine Liste)
 };

@@ -34,16 +34,13 @@ ok(((await S()).bauantrag ?? []).filter((x) => !x.geloescht).length === 1, 'erst
 // 4b. Vordrucke: Bundesland wählen, Vordruck hochladen (passt zum Verfahren: Anlage I/2), Angabe eintragen, ausgefüllt holen
 await abf.getByRole('button', { name: /Verfahren/ }).click(); await a.waitForTimeout(300);
 await a.locator('.ba-schritt .feld', { hasText: 'Bundesland' }).locator('.auswahlliste-knopf').click(); await a.getByRole('option', { name: 'Nordrhein-Westfalen' }).click(); await a.waitForTimeout(400);
-await abf.getByRole('button', { name: /Vordrucke/ }).click(); await a.waitForTimeout(400);
+// wie bisher: die Vordrucke wählt man in Schritt 1 „Verfahren & Formulare“
 const [wahl] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: /Vordruck hochladen/ }).click()]);
 await wahl.setFiles(new URL('../daten/anlage_i_2.pdf', import.meta.url).pathname); await a.waitForTimeout(2500);
 const vd = ((await S()).vordruck ?? []).find((x) => !x.geloescht);
 ok(vd?.werte.nr === 'I/2' && vd.werte.land === 'Nordrhein-Westfalen' && JSON.parse(vd.werte.felder).length === 13, 'Vordruck hochgeladen: Anlage I/2, 13 Felder');
 const vz = a.locator('.ba-vordrucke .ba-vorlage').first();
 ok(/passt zum Verfahren/.test(await vz.innerText()) && await vz.getByRole('switch').getAttribute('aria-checked') === 'true', 'passt zum Verfahren und ist gewählt');
-await vz.locator('summary').click();
-await vz.locator('.feld', { hasText: 'Anzahl der Aufzüge' }).locator('input').fill('1'); await a.keyboard.press('Tab'); await a.waitForTimeout(500);
-ok(((await S()).vordruck_angabe ?? []).some((x) => x.werte.schluessel === 'a:anzahl_der_aufzuege' && x.werte.wert === '1'), 'Angabe gilt fürs Projekt');
 const pdf = await a.request.post(`${B}/api/vordruck/${vd.id}/ausfuellen`, { data: { werte: { Text1: 'Familie Muster', KK1: true } } });
 ok(pdf.ok() && (await pdf.body()).subarray(0, 4).toString() === '%PDF', 'ausgefüllter Vordruck kommt als PDF');
 const [antw] = await Promise.all([a.waitForResponse((r) => r.url().endsWith('/ausfuellen')), a.waitForEvent('popup'), vz.getByRole('button', { name: 'Ausgefüllt ansehen' }).click()]);
@@ -52,6 +49,7 @@ for (const p of a.context().pages()) if (p !== a) await p.close();
 // 4c. Statistikbogen ohne Formularfelder: hochladen, Gemarkung platzieren, ausgefüllt steht sie im PDF
 const [wahl2] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: /Vordruck hochladen/ }).click()]);
 await wahl2.setFiles(new URL('../daten/statistikbogen_leer.pdf', import.meta.url).pathname); await a.waitForTimeout(2500);
+await a.locator('.ba-vordrucke').getByRole('button', { name: /alle 2 Vordrucke zeigen/ }).click();   // wie bisher: gezeigt sind gewählte und vorgeschlagene
 const sb = a.locator('.ba-vordrucke .ba-vorlage', { hasText: 'statistikbogen' });
 ok(await sb.count() === 1 && await a.locator('.ba-hinweis').count() === 0, 'Statistikbogen hochgeladen, Hinweis weg');
 await sb.getByRole('button', { name: /Platzieren/ }).click();
@@ -68,6 +66,13 @@ const sbpdf = await a.request.post(`${B}/api/vordruck/${sbv.id}/ausfuellen`, { d
 const fs0 = await import('node:fs'); fs0.writeFileSync('/tmp/ba_stat.pdf', await sbpdf.body());
 const { execSync } = await import('node:child_process');
 ok(sbpdf.ok() && /Altenessen/.test(execSync('pdftotext /tmp/ba_stat.pdf -').toString()), 'eingedruckt: Gemarkung steht im PDF');
+// 4d. Schritt 5 „Angaben der Vordrucke“: eine Liste für alle gewählten Vordrucke
+await abf.getByRole('button', { name: /Angaben der Vordrucke/ }).click(); await a.waitForTimeout(500);
+const ang = a.locator('.ang-tabelle tr', { hasText: 'Anzahl der Aufzüge' });
+ok(/steht/.test(await a.locator('.ang-tabelle').first().innerText()) && /I\/2/.test(await ang.innerText()), 'Angaben: Zeile mit „steht in“ (Anlage I/2)');
+await ang.locator('input').fill('1'); await a.keyboard.press('Tab'); await a.waitForTimeout(500);
+ok(((await S()).vordruck_angabe ?? []).some((x) => x.werte.schluessel === 'a:anzahl_der_aufzuege' && x.werte.wert === '1'), 'Angabe gilt fürs Projekt');
+ok(await a.locator('.ba-weiter').getByRole('button', { name: /Bauvorlagen ›/ }).count() === 1, 'unten: weiter zum nächsten Schritt');
 // 5. Bauvorlagen: Statik wird nachgereicht bis …
 await abf.getByRole('button', { name: /Bauvorlagen/ }).click(); await a.waitForTimeout(600);
 const st = a.locator('.ba-vorlage', { hasText: 'Standsicherheitsnachweis' });
@@ -96,8 +101,8 @@ await a.locator('.platz-links').getByText('Bauvorlagen', { exact: true }).first(
 // 6. Prüfen
 await abf.getByRole('button', { name: /Prüfen/ }).click(); await a.waitForTimeout(400);
 const pt = await a.locator('.ba-pruefen').innerText();
-ok(/Bauvorlagen · \d+ fehlt/.test(pt) && !/Standsicherheitsnachweis/.test(pt) && /Gebäudeklasse/.test(pt), 'Prüfen: fehlende Angaben je Schritt, Nachgereichtes fehlt nicht');
-await a.locator('.ba-pruefen').getByRole('button', { name: 'Zu „Grundstück“' }).click(); await a.waitForTimeout(400);
+ok(/Bauvorlage „.+“ fehlt/.test(pt) && !/Standsicherheitsnachweis/.test(pt) && /Gebäudeklasse fehlt – Vorhaben/.test(pt), 'Prüfen: je fehlender Angabe eine Zeile mit Schritt, Nachgereichtes fehlt nicht');
+await a.locator('.ba-pruefen').getByRole('link', { name: 'Grundstück' }).first().click(); await a.waitForTimeout(400);
 ok(await a.locator('.ba-schritt .feld', { hasText: 'Gemarkung' }).count() === 1, 'Sprung zum Schritt');
 // 6b. Paket als PDF (Entwurf: mit Aufdruck) und Einreichen
 await abf.getByRole('button', { name: /Prüfen/ }).click(); await a.waitForTimeout(400);
@@ -106,7 +111,10 @@ ok(/Anschreiben an die Bauaufsicht mit Anlagenliste/.test(await pk.innerText()) 
 // Ausfertigungen (wie bisher): 3 insgesamt – 2 für die Bauaufsicht, 1 für die Bauherrschaft; alle hintereinander in einem PDF
 const seiten = async (antw) => { const { execFileSync } = await import('node:child_process'); const f = '/tmp/ba_seiten.pdf'; (await import('node:fs')).writeFileSync(f, await antw.body());
   return Number(execFileSync('python3', ['-c', 'import sys;from pypdf import PdfReader;print(len(PdfReader(sys.argv[1]).pages))', f], { encoding: 'utf8' })); };
-const paket = async () => { const [r] = await Promise.all([a.waitForResponse((x) => x.url().endsWith('/api/bauantrag/paket')), a.waitForEvent('popup'), pk.getByRole('button', { name: 'Paket als PDF' }).click()]);
+// rechts wie bisher: das Antragspaket als Vorschau (die Vorschau fragt ohne Ausfertigungen – daran unterscheiden sich die Anfragen)
+await a.locator('.ba-vorschau canvas').first().waitFor({ timeout: 20000 });
+ok(/Antragspaket · \d+ Unterlage/.test(await a.locator('.ba-vorschau').innerText()), 'rechts: Reiter „PDF“ mit dem Antragspaket');
+const paket = async () => { const [r] = await Promise.all([a.waitForResponse((x) => x.url().endsWith('/api/bauantrag/paket') && x.request().postDataJSON()?.hintereinander === true), a.waitForEvent('popup'), pk.getByRole('button', { name: 'Paket als PDF' }).click()]);
   for (const p of a.context().pages()) if (p !== a) await p.close(); return r; };
 ok(/die eine Ausfertigung geht an die Bauaufsicht/.test(await pk.innerText()), 'eine Ausfertigung: geht an die Bauaufsicht');
 await pk.getByRole('checkbox', { name: /Anschreiben an die Bauherrschaft in dieses PDF/ }).uncheck();
@@ -119,7 +127,7 @@ ok(eine >= 2 && drei > 3 * eine && drei <= 3 * eine + 2, `3 Ausfertigungen hinte
 await pk.locator('.ba-ausf-frei input').fill('12'); await pk.locator('.ba-ausf-frei input').blur(); await a.waitForTimeout(400);
 ok(/davon 11 für die Bauaufsicht/.test(await pk.innerText()), 'freie Zahl: 12 Ausfertigungen');
 await pk.getByRole('radio', { name: '1', exact: true }).click(); await a.waitForTimeout(400);
-const [pantw] = await Promise.all([a.waitForResponse((r) => r.url().endsWith('/api/bauantrag/paket')), a.waitForEvent('popup'), pk.getByRole('button', { name: 'Paket als PDF' }).click()]);
+const [pantw] = await Promise.all([a.waitForResponse((r) => r.url().endsWith('/api/bauantrag/paket') && r.request().postDataJSON()?.hintereinander === true), a.waitForEvent('popup'), pk.getByRole('button', { name: 'Paket als PDF' }).click()]);
 const pbody = await pantw.body();
 ok(pantw.ok() && pbody.subarray(0, 4).toString() === '%PDF', `Paket als PDF (${Math.round(pbody.length / 1024)} KB)`);
 for (const p of a.context().pages()) if (p !== a) await p.close();
