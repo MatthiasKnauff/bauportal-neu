@@ -17,6 +17,7 @@ import { Dialog } from './baukasten/dialog';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { inEigenemFenster } from './baukasten/detailkarte';
 import { FeldEingabe } from './baukasten/feld';
+import { spaltenZiehbar } from './baukasten/spalten';
 
 const ARTEN: { art: Rechtart; titel: string }[] = [{ art: 'lesen', titel: 'Sehen' }, { art: 'schreiben', titel: 'Ändern' }, { art: 'loeschen', titel: 'Löschen' }];
 type Stand = { lesen: boolean; schreiben: boolean; loeschen: boolean };
@@ -150,7 +151,7 @@ export function Rechte() {
         : sichtArt() === 'verwaltung' ? '– taucht nicht auf · sehen = nur lesen · ändern. „Zugänge“ = Kennwörter und Schlüssel neu setzen – sehen kann sie niemand.'
           : 'Ein Klick gilt sofort für alle mit dieser Rolle – Rückgängig wie überall. Administrator:innen dürfen immer alles. Klick auf den Namen einer Rolle: umbenennen, erklären, „sieht alle Projekte“.'}</p>
       <div class="tabelle-rollen">
-        <table class="matrix rechte">
+        <table ref={spaltenZiehbar('rechte.matrix')} class="matrix rechte">
           <thead><tr><th>{sichtArt() === 'verwaltung' ? 'Bereich' : 'Recht'}</th><For each={spalten()}>{(s) => (
             <th><Show when={sichtArt() !== 'personen' && istAdmin()} fallback={<span>{s.titel}</span>}>
               <button type="button" class="verweis-knopf" title="Rolle bearbeiten" onClick={() => inEigenemFenster(modell('rolle'), s.id)}>{s.titel}</button>

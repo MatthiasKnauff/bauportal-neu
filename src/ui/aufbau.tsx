@@ -10,6 +10,7 @@ import { REGELN, codeNetz, datenNetz, pruefen, umfeld, type Datei, type Netz, ty
 import { sicht as daten } from './unterbau/abgleich';
 import { ich, ruf, zustand } from './unterbau/api';
 import { Rahmen, type RahmenSteuer } from './baukasten/rahmen';
+import { spaltenZiehbar } from './baukasten/spalten';
 
 interface Aufbau {
   quelltext: Quelltext | null;
@@ -114,7 +115,7 @@ export function AufbauAnsicht() {
       <p class="still-text">Objekt <code>{o.name}</code> im Modul {modul}{o.projektFeld ? ' · gehört zu einem Projekt' : ''}{o.versionsBereich ? ` · in Versionen (${o.versionsBereich})` : ''}{o.einzeln ? ' · gibt es genau einmal' : ''}</p>
       <p class="still-text klein-text">Sehen: {o.rechte.lesen.join(', ') || 'nur Admin'} · Ändern: {o.rechte.schreiben.join(', ') || 'nur Admin'} · Löschen: {o.rechte.loeschen.join(', ') || 'nur Admin'} (ab Werk)</p>
       {befundListe(o.name)}
-      <table class="matrix aufbau-felder"><thead><tr><th>Feld</th><th>Art</th><th>Beschriftung</th></tr></thead><tbody>
+      <table ref={spaltenZiehbar('aufbau.felder')} class="matrix aufbau-felder"><thead><tr><th>Feld</th><th>Art</th><th>Beschriftung</th></tr></thead><tbody>
         <For each={o.felder}>{(f) => <tr><td><code>{f.name}</code>{f.pflicht ? ' *' : ''}</td><td>{f.art === 'verweis' ? <button class="verweis" onClick={() => setWahl(f.ziel!)}>→ {f.ziel}</button> : f.art}</td><td>{f.titel}{f.wenn ? ' (bedingt)' : ''}</td></tr>}</For>
       </tbody></table>
       {liste('Ansichten', module().flatMap((m) => m.ansichten.filter((x) => x.objekt === o.name).map((x) => `${m.name} → ${x.titel}`)), false)}
@@ -188,12 +189,12 @@ export function AufbauAnsicht() {
             <p>Läuft seit {zeitpunkt(x().gestartet)} · Datenbank-Verbindungen: {x().db.offen} offen, {x().db.frei} frei{x().db.wartend ? `, ${x().db.wartend} wartend` : ''}</p>
             <h3>Langsame Anfragen (ab 1 s, seit dem Start)</h3>
             <Show when={x().langsam.length} fallback={<p class="still-text">Keine – alles unter 1 s.</p>}>
-              <table class="matrix"><thead><tr><th>Zeit</th><th>Stelle</th><th>Dauer</th><th>Status</th><th>Wer</th><th>auf Datenbank wartend</th></tr></thead><tbody>
+              <table ref={spaltenZiehbar('aufbau.matrix1')} class="matrix"><thead><tr><th>Zeit</th><th>Stelle</th><th>Dauer</th><th>Status</th><th>Wer</th><th>auf Datenbank wartend</th></tr></thead><tbody>
                 <For each={x().langsam}>{(l) => <tr><td>{zeitpunkt(l.zeit)}</td><td><code>{l.stelle}</code></td><td>{(l.ms / 1000).toLocaleString('de', { maximumFractionDigits: 1 })} s</td><td>{l.status}</td><td>{l.wer}</td><td>{l.dbWartend}</td></tr>}</For>
               </tbody></table>
             </Show>
             <h2>Hilfsdienste</h2>
-            <table class="matrix"><thead><tr><th>Dienst</th><th>Zweck</th><th>Zustand</th></tr></thead><tbody>
+            <table ref={spaltenZiehbar('aufbau.matrix2')} class="matrix"><thead><tr><th>Dienst</th><th>Zweck</th><th>Zustand</th></tr></thead><tbody>
               <For each={x().dienste}>{(d) => <tr><th scope="row">{d.name}</th><td>{d.zweck}</td><td classList={{ 'gut-text': d.erreichbar, 'feld-fehler': !d.erreichbar }}>{d.erreichbar ? `läuft${d.version ? ` (${d.version})` : ''}` : 'nicht erreichbar'}</td></tr>}</For>
             </tbody></table>
             <h2>Server-Stellen ({x().routen.length})</h2>

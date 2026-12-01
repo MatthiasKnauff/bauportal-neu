@@ -104,6 +104,7 @@ import { karteImFenster, setKarteImFenster } from './kartendialog';
 import { heuteIso } from '../kern/datum';
 import { holenText, merkenText } from './unterbau/speicher';
 import { langtextMenue } from './textergaenzung';
+import { spaltenZiehbar } from './baukasten/spalten';
 
 const rolle = (id: unknown) => sicht.rolle?.[String(id ?? '')]?.werte;
 
@@ -369,7 +370,7 @@ function ProjektOrdner() {
     <fieldset>
       <legend>Projektordner</legend>
       <p class="still-text klein-text">Ohne Eintrag findet das Bauportal den Ordner über die Projektnummer (Ordner, dessen Name mit ihr beginnt).</p>
-      <table class="ablagerollen">
+      <table ref={spaltenZiehbar('ablagerollen')} class="ablagerollen">
         <thead><tr><th>Projekt</th><th>Ordner auf dem Dateiserver</th><th /></tr></thead>
         <tbody>
           <For each={projekte()}>{(z) => (
@@ -438,7 +439,7 @@ function AblageRollen() {
     <fieldset>
       <legend>Ablage je Dokumentart</legend>
       <p class="still-text klein-text">Beim Ablegen wird der Ordner nur vorgeschlagen; eine andere Wahl merkt sich das Projekt. Leer: Vorschlag wie im Projektordner A481. „fest“: Es wird immer dieser Ordner genommen. Platzhalter: {'{projekt} {lv} {gewerk} {firma} {datum}'}.</p>
-      <table class="ablagerollen">
+      <table ref={spaltenZiehbar('ablagerollen')} class="ablagerollen">
         <thead><tr><th>Rolle</th><th>Ordner im Projektordner</th><th>fest</th></tr></thead>
         <tbody>
           <For each={rollen()}>{(r) => (

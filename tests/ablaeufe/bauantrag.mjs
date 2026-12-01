@@ -81,6 +81,12 @@ ok(await a.locator('.platz-links').getByRole('tab', { name: /Formular der Stadt/
 await abf.getByRole('button', { name: /Angaben der Vordrucke/ }).click(); await a.waitForTimeout(500);
 const ang = a.locator('.ang-tabelle tr', { hasText: 'Anzahl der Aufzüge' });
 ok(/steht/.test(await a.locator('.ang-tabelle').first().innerText()) && /I\/2/.test(await ang.innerText()), 'Angaben: Zeile mit „steht in“ (Anlage I/2)');
+// Spaltenbreite wie in Excel auch in dieser einfachen Tabelle: Griff ziehen, Doppelklick wieder nach dem Inhalt
+{ const th = a.locator('.ang-tabelle thead th').first(), b0 = (await th.boundingBox()).width, gr = await th.locator('.griff').boundingBox();
+  await a.mouse.move(gr.x + gr.width / 2, gr.y + 5); await a.mouse.down(); await a.mouse.move(gr.x + gr.width / 2 + 60, gr.y + 5, { steps: 4 }); await a.mouse.up();
+  const b1 = (await th.boundingBox()).width;
+  await th.locator('.griff').dblclick(); await a.waitForTimeout(100);
+  ok(Math.abs(b1 - b0 - 60) < 4 && Math.abs((await th.boundingBox()).width - b0) < 4, `Spalte breiter gezogen (${Math.round(b0)} → ${Math.round(b1)}), Doppelklick zurück`); }
 await ang.locator('input').fill('1'); await a.keyboard.press('Tab'); await a.waitForTimeout(500);
 ok(((await S()).vordruck_angabe ?? []).some((x) => x.werte.schluessel === 'a:anzahl_der_aufzuege' && x.werte.wert === '1'), 'Angabe gilt fürs Projekt');
 ok(await a.locator('.ba-weiter').getByRole('button', { name: /Bauvorlagen ›/ }).count() === 1, 'unten: weiter zum nächsten Schritt');

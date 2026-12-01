@@ -16,6 +16,7 @@ import { Auswahlliste } from './auswahlliste';
 import { Dialog } from './dialog';
 import { TABELLEN, dateiWaehlen } from './dateiwahl';
 import { anzeige } from './feld';
+import { spaltenZiehbar } from './spalten';
 
 /** Was eingelesen wird: in welches Objekt, welche Felder zur Wahl stehen, was jeder neue Eintrag bekommt (Zusammenhang), welche
  *  Felder die Vorschau zeigt. */
@@ -109,7 +110,7 @@ function EinlesenFenster(p: { name: string; t: Tabelle; e: Einlesung }) {
         <Show when={fehlt()}><p class="feld-fehler">{p.e.braucht!.text}</p></Show>
         <h3>Vorschau – {zeilen().length} {zeilen().length === 1 ? p.e.modell.titel : p.e.modell.titelMehrzahl}</h3>
         <div class="einlesen-liste">
-          <table class="einlesen-tabelle">
+          <table ref={spaltenZiehbar('einlesen.vorschau')} class="einlesen-tabelle">
             <thead><tr><th /><For each={p.e.vorschau.map(feld).filter((f): f is Feld => !!f)}>{(f) => <th>{f.kurz ?? f.titel}</th>}</For><th /></tr></thead>
             <tbody>
               <For each={zeilen()}>{(z, i) => (

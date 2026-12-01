@@ -13,6 +13,7 @@ import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
 import { darf, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { heuteIso as tag } from '../kern/datum';
+import { spaltenZiehbar } from './baukasten/spalten';
 
 const geld = (n: number | null) => (n == null ? '–' : `${n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`);
 const ART = { auftrag: 'Auftrag', median: 'Median Angebote', hand: 'notiert' } as const;
@@ -47,7 +48,7 @@ export function EigenePreise(p: { zeile: Zeile; katalog?: boolean }): JSX.Elemen
       <fieldset class="eigene-preise"><legend>Eigene Preise (letzte {JAHRE} Jahre)</legend>
         <Show when={liste().length} fallback={<p class="still-text">Noch keine – Preise aus beauftragten Angeboten kommen von selbst dazu, sobald die Position aus den Baudaten ins LV übernommen wurde.</p>}>
           <p>Median {geld(eigenerMedian(liste()) ?? median(liste().map((e) => e.ep)))} aus {liste().length} {liste().length === 1 ? 'Preis' : 'Preisen'}</p>
-          <table class="eigene-preise-tabelle">
+          <table ref={spaltenZiehbar('eigenepreise')} class="eigene-preise-tabelle">
             <tbody><For each={liste()}>{(e) => (
               <tr classList={{ notiert: !!e.id }} onClick={() => e.id && karteOeffnen({ objekt: 'erfahrungspreis', id: e.id, titel: `Eigener Preis · ${code()}` })}>
                 <td>{e.datum ? new Date(e.datum).toLocaleDateString('de-DE') : ''}</td><td>{ART[e.art]}</td>

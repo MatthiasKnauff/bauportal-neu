@@ -11,6 +11,7 @@ import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { hinweis } from './unterbau/meldungen';
 import { dateiWaehlen } from './baukasten/dateiwahl';
+import { spaltenZiehbar } from './baukasten/spalten';
 
 type Zahl = { neu: number; geaendert: number; entfernt: number; unveraendert: number; behalten: number };
 export interface Vorschau { token: string; je: Record<string, Zahl>; hinweise: string[]; befehle: number; eintraege: number /* ohne Befehle eingespielt (Nachschlag) */ }
@@ -113,7 +114,7 @@ export function Uebernahmefenster() {
           if (l.art === 'fehler') return <p class="feld-fehler" role="alert">{l.text}</p>;
           return (<>
             <p class="still-text">Das würde sich ändern. Noch ist nichts übernommen.</p>
-            <table class="matrix vorschau-tabelle">
+            <table ref={spaltenZiehbar('uebernahme.vorschau')} class="matrix vorschau-tabelle">
               <thead><tr><th>Bereich</th><th>neu</th><th>geändert</th><th>entfällt</th><th>unverändert</th></tr></thead>
               <tbody><For each={Object.entries(l.v.je)}>{([o, z]) => <tr><th scope="row">{modell(o)?.titelMehrzahl ?? o}</th><td>{z.neu}</td><td>{z.geaendert}</td><td>{z.entfernt}</td><td>{z.unveraendert}</td></tr>}</For></tbody>
             </table>

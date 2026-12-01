@@ -16,6 +16,7 @@ import { feldAendern } from './baukasten/detailkarte';
 import { GebaeudeTeile } from './gebaeudeschritte';
 import { vorschauZeigen, type Vorschau } from './uebernahme';
 import { appOeffnen } from './sprung';
+import { spaltenZiehbar } from './baukasten/spalten';
 
 /** Welcher Reiter rechts im Balkenplan gilt (null: Details, sonst sein Titel) – „Assistent“ in der Menüleiste springt auf „Planung“. */
 export const [planungsReiter, setPlanungsReiter] = createSignal<string | null>(null);
@@ -114,7 +115,7 @@ export function Planung(p: { projekt: string; version?: string; gebaeudeVersion?
   const geschossListe = () => { const g = geb(); return g ? lebende('geschoss').filter((x) => x.werte.gebaeude === g.id).sort((x, y) => Number(x.werte.ebene ?? 0) - Number(y.werte.ebene ?? 0)) : []; };
   const geschossTabelle = () => (
     <Show when={geschossListe().length} fallback={<p class="pa-h ganz">Geschosse mit Flächen und Höhen entstehen im Gebäudemodell (aus dem Plan oder geschätzt) – dann stehen sie hier zum Ändern.</p>}>
-      <table class="pa-t ganz"><thead><tr><th>Geschoss</th><th>Fläche m²</th><th>Geschosshöhe m</th></tr></thead><tbody>
+      <table ref={spaltenZiehbar('planung.geschosse')} class="pa-t ganz"><thead><tr><th>Geschoss</th><th>Fläche m²</th><th>Geschosshöhe m</th></tr></thead><tbody>
         <For each={geschossListe()}>{(x) => <tr><td>{String(x.werte.name ?? '')}</td>
           <For each={['flaeche', 'hoehe']}>{(n) => <td><input type="number" min={0} step={n === 'hoehe' ? 0.01 : 1} aria-label={`${String(x.werte.name ?? '')} ${n === 'hoehe' ? 'Geschosshöhe' : 'Fläche'}`} value={x.werte[n] == null ? '' : String(x.werte[n])}
             disabled={!darf('geschoss', 'schreiben')} onChange={(e) => { const v = e.currentTarget.value.trim(); ausfuehren({ objekt: 'geschoss', art: 'aendern', objektId: x.id, werte: { [n]: v === '' ? null : Math.max(0, Number(v)) } }, `Geschoss ${String(x.werte.name ?? '')} ändern`); }} /></td>}</For>

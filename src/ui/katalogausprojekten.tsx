@@ -6,6 +6,7 @@ import type { Vorlage } from '../kern/befehl';
 import { Dialog } from './baukasten/dialog';
 import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { neueKennung } from './unterbau/api';
+import { spaltenZiehbar } from './baukasten/spalten';
 
 const [offen, setOffen] = createSignal(false);
 export const katalogAusProjekten = () => setOffen(true);
@@ -53,7 +54,7 @@ function Fenster() {
       <Show when={vorschlaege().length} fallback={<p class="leer">Alle Leistungen der Pläne stehen schon im Katalog.</p>}>
         <p><button type="button" class="link-knopf" onClick={() => setGewaehlt(gewaehlt().size === vorschlaege().length ? new Set() : new Set(vorschlaege().map((_, i) => i)))}>{gewaehlt().size === vorschlaege().length ? 'keine' : 'alle'} wählen</button></p>
         <div class="einlesen-liste">
-          <table class="einlesen-tabelle">
+          <table ref={spaltenZiehbar('katalog.ausprojekten')} class="einlesen-tabelle">
             <thead><tr><th style={{ width: 'calc(32 * var(--px))' }} /><th>Leistung</th><th>Abschnitt</th><th>Gewerk</th><th style={{ width: 'calc(70 * var(--px))' }}>Dauer</th><th>aus</th></tr></thead>
             <tbody><For each={vorschlaege()}>{(x, i) => (
               <tr><td><input type="checkbox" checked={gewaehlt().has(i())} aria-label={`${x.name} übernehmen`} onChange={() => umschalten(i())} /></td>

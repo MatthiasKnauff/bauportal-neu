@@ -23,6 +23,7 @@ import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, neueKennung, ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { heuteIso as heute } from '../kern/datum';
+import { spaltenZiehbar } from './baukasten/spalten';
 
 interface Gelesen { seiten: string[]; ocr: boolean; vorschau: string }
 /** Was nach dem Ablegen geschehen soll (Eingangsordner: Scan verschieben) und ob die Seite vorbelegt (sonst nur die Erkennung). */
@@ -294,7 +295,7 @@ export function EingangAnsicht(): JSX.Element {
           <>
             <p class="still-text klein-text">{s().nurLesen ? 'Testserver: Die Scans bleiben im Eingangsordner liegen – er darf den Dateiserver nur lesen. Abgelegte sind markiert.' : `Nach dem Ablegen wandert der Scan nach „${s().fertig}“.`} Die Liste wird jede Minute neu gelesen.</p>
             <Show when={s().dateien.length} fallback={<p class="still-text">Der Eingangsordner ist leer.</p>}>
-              <table class="einlesen-tabelle eingang-tabelle">
+              <table ref={spaltenZiehbar('ablage.eingang')} class="einlesen-tabelle eingang-tabelle">
                 <thead><tr><th>Datei</th><th>eingegangen</th><th class="zahl">Größe</th><th /></tr></thead>
                 <tbody>
                   <For each={s().dateien}>{(d) => (

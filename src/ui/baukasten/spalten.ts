@@ -184,3 +184,44 @@ export const spaltenFuer = (m: ObjektModell, satz?: Spaltensatz) => {
 };
 /** Ein benannter Satz Spalten einer Tabelle (Reiter über der Tabelle) – je Satz merkt sich die Tabelle Auswahl, Reihenfolge und Breiten. */
 export interface Spaltensatz { id: string; titel: string; spalten: string[] }
+
+/** Spaltenbreite wie in Excel auch in einfachen Tabellen (Fenster, Vorschauen, Karten): als ref an die <table> – an jeder Kopfzelle der
+ *  ersten Kopfzeile ein Griff; Ziehen (auch an der linken Kante der nächsten Spalte) ändert diese Spalte, Doppelklick stellt die Breiten
+ *  wieder wie ab Werk (nach dem Inhalt). Gemerkt je Tabelle (schluessel) im Browser. */
+export function spaltenZiehbar(schluessel: string) {
+  const k = `bp.spalten.${schluessel}`;
+  const lies = (): number[] | null => { try { const w = JSON.parse(localStorage.getItem(k) ?? 'null') as unknown; return Array.isArray(w) && w.every((x) => typeof x === 'number') ? w : null; } catch { return null; } };
+  return (t: HTMLTableElement) => {
+    const koepfe = () => [...t.querySelectorAll<HTMLTableCellElement>(":scope > thead > tr:first-child > th")];
+    const anwenden = (b: number[] | null) => {
+      const K = koepfe();
+      if (!b || b.length !== K.length) { t.style.tableLayout = ''; t.style.width = ''; K.forEach((th) => { th.style.width = ''; }); return; }
+      t.style.tableLayout = 'fixed'; t.style.width = `${b.reduce((s, x) => s + x, 0)}px`; K.forEach((th, i) => { th.style.width = `${b[i]}px`; });
+    };
+    const ziehen = (e: PointerEvent, i: number) => {
+      e.preventDefault(); e.stopPropagation();
+      const b = lies() ?? koepfe().map((th) => th.getBoundingClientRect().width), x0 = e.clientX, b0 = b[i]!;
+      const setze = (x: number) => { b[i] = Math.max(32, Math.round(b0 + x - x0)); anwenden(b); };
+      const bewegt = (x: PointerEvent) => setze(x.clientX);
+      const fertig = (x: PointerEvent) => { setze(x.clientX); speichern(k, b); removeEventListener('pointermove', bewegt); removeEventListener('pointerup', fertig); };
+      addEventListener('pointermove', bewegt); addEventListener('pointerup', fertig);
+    };
+    const ausstatten = () => {
+      koepfe().forEach((th, i) => {
+        if (th.colSpan > 1 || th.querySelector(':scope > .griff')) return;
+        th.dataset.spalte ??= String(i);
+        const g = document.createElement('i'); g.className = 'griff'; g.title = 'Ziehen: Breite ändern · Doppelklick: wieder nach dem Inhalt'; g.setAttribute('aria-hidden', 'true');
+        g.addEventListener('pointerdown', (e) => ziehen(e, i));
+        g.addEventListener('click', (e) => e.stopPropagation());
+        g.addEventListener('dblclick', (e) => { e.stopPropagation(); try { localStorage.removeItem(k); } catch { /* ohne Speicher */ } anwenden(null); });
+        th.append(g);
+        // die Trennlinie auch von rechts greifen (wie in Excel): linke Kante der Spalte gehört zum Griff davor
+        th.addEventListener('pointerdown', (e) => { if (i > 0 && e.clientX - th.getBoundingClientRect().left <= KANTE && e.button === 0) ziehen(e, i - 1); });
+      });
+      anwenden(lies());
+    };
+    queueMicrotask(ausstatten);
+    const mo = new MutationObserver(() => { if (koepfe().some((th) => th.colSpan <= 1 && !th.querySelector(':scope > .griff'))) ausstatten(); });
+    mo.observe(t, { childList: true, subtree: true });
+  };
+}

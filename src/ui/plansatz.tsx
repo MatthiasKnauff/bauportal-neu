@@ -8,6 +8,7 @@ import type { Plan } from '../module/bauzeitenplan/plan';
 import { satzVerstehen, type SatzV } from '../module/bauzeitenplan/saetze';
 import { isoAus, tagAus, kurz as datum } from '../module/bauzeitenplan/kalender';
 import { Dialog } from './baukasten/dialog';
+import { spaltenZiehbar } from './baukasten/spalten';
 
 const BEISPIELE = ['Malerarbeiten 5 Tage länger', 'Estrich auf 8 AT', 'Fliesen 1 Woche später', 'Maler nach Fliesen', 'Estrich 50 % fertig'];
 
@@ -46,7 +47,7 @@ export function PlanSatz(p: { vorgaenge: Zeile[]; links: Zeile[]; plan: Plan; pr
       <Show when={erg() && 'fehler' in erg()! ? (erg() as { fehler: string }) : null}>{(f) => <p class="feld-fehler">{f().fehler}</p>}</Show>
       <Show when={erg() && !('fehler' in erg()!) ? erg() as { schritte: { id: string; name: string; vorher: string; nachher: string }[] } : null}>{(e) => (
         <>
-          <table class="einlesen-tabelle vorschau-tabelle">
+          <table ref={spaltenZiehbar('plansatz.vorschau')} class="einlesen-tabelle vorschau-tabelle">
             <thead><tr><th>Leistung</th><th>vorher</th><th>nachher</th></tr></thead>
             <tbody><For each={e().schritte}>{(s) => <tr><td>{s.name}</td><td>{s.vorher}</td><td>{s.nachher}</td></tr>}</For></tbody>
           </table>

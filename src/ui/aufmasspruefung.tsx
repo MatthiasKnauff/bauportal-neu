@@ -20,6 +20,7 @@ import { darf, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { istText } from '../kern/lvarten';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
+import { spaltenZiehbar } from './baukasten/spalten';
 
 const buero = () => sicht.buero?.[BUERO_ID]?.werte;
 
@@ -183,7 +184,7 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
             kurztext: String(q().werte.kurztext ?? ''), langtext: q().werte.langtext ?? null, einheit: q().werte.einheit ?? null, menge: Math.round((stand() - menge()) * 1000) / 1000, ep: a.ep(q()), kostengruppe: q().werte.kostengruppe ?? null }]);
             hinweis(`Nachtrag ${n.nr} für die Mehrmenge angelegt (Stand „angemeldet“) – unter „Aufträge“ weiter bearbeiten.`); }}>Nachtrag für die Mehrmenge</button></p>
       </Show>
-      <table class="am-zeilen">
+      <table ref={spaltenZiehbar('aufmass.zeilen')} class="am-zeilen">
         <thead><tr><th>Datum</th><th>Ort / Bauteil</th><th>Rechenweg</th><th class="zahl">Menge</th><th /></tr></thead>
         <tbody>
           <For each={alle()} fallback={<tr><td colSpan={5} class="still-text">Noch kein Aufmaß für diese Position.</td></tr>}>{(z) => {

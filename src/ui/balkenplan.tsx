@@ -7,7 +7,7 @@ import { freigeben } from './freigaben';
 import { Prozent } from './baukasten/prozent';
 import { zeilenZiehen } from './baukasten/zeilenzug';
 import { Zeichen } from './baukasten/zeichen';
-import { spaltenwahl, zusatzMessen } from './baukasten/spalten';
+import { spaltenwahl, zusatzMessen, spaltenZiehbar } from './baukasten/spalten';
 import { zeilenwahl } from './baukasten/zeilenwahl';
 import { Ebenen, astKlappen, Klappe, Ordner } from './baukasten/baum';
 import { Spaltenfeld } from './baukasten/spaltenfeld';
@@ -981,7 +981,7 @@ function UmlegenFenster(p: { posten: { id: string; dauer: number; ziel: string |
         <span class="knopf-paar"><button class="knopf" onClick={() => p.onLos([])}>Gesamtzeit verkürzen</button>
         <button class="knopf haupt" onClick={() => p.onLos(p.posten.map((x, i) => ({ dauer: x.dauer, ziel: ziele()[i] || null })))}>Dauer umlegen</button></span></>}>
       <p>{p.posten.length === 1 ? 'Die Leistung wird' : `${p.posten.length} Leistungen werden`} gelöscht – zusammen <b>{summe()} T</b> Arbeit. Soll sich die Gesamtzeit verkürzen oder wird die Dauer auf die Hauptleistung umgelegt?</p>
-      <table class="einlesen-tabelle">
+      <table ref={spaltenZiehbar('bzp.einlesen')} class="einlesen-tabelle">
         <thead><tr><th>Gelöschte Leistung</th><th style={{ width: 'calc(80 * var(--px))' }}>Dauer</th><th>Dauer umlegen auf</th></tr></thead>
         <tbody><For each={p.posten}>{(x, i) => (
           <tr><td>{name(x.id)}</td><td>{x.dauer} T</td>

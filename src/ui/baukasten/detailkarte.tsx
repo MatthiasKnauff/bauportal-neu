@@ -11,6 +11,7 @@ import { darf, modell, neueKennung } from '../unterbau/api';
 import { Dialog, VerwerfenFrage } from './dialog';
 import { FeldEingabe, anzeige } from './feld';
 import { hinweis } from '../unterbau/meldungen';
+import { spaltenZiehbar } from './spalten';
 
 export function gruppen(m: ObjektModell, werte: Werte, verborgen: string[] = []): { titel: string; felder: Feld[] }[] {
   const aus: { titel: string; felder: Feld[] }[] = [];
@@ -122,7 +123,7 @@ export function Detailkarte(p: {
   const tabs = () => p.angabenReiter?.(p.zeile);
   const tabInhalt = (t: AngabenReiter) => () => <>
     <fieldset data-gruppe={t.titel} classList={{ 'beschriftung-links': !!t.links }}>
-      <Show when={t.tabelle}>{(tb) => <div class="feld breit karten-tabelle-feld"><label>{tb().titel ?? ''}</label><table class="karten-tabelle"><thead><tr><th>{tb().kopf[0]}</th><th>{tb().kopf[1]}</th></tr></thead>
+      <Show when={t.tabelle}>{(tb) => <div class="feld breit karten-tabelle-feld"><label>{tb().titel ?? ''}</label><table ref={spaltenZiehbar(`karte.${p.modell.name}.${t.titel}`)} class="karten-tabelle"><thead><tr><th>{tb().kopf[0]}</th><th>{tb().kopf[1]}</th></tr></thead>
         <tbody><For each={tb().zeilen.filter((x) => geltende().has(x.feld))}>{(x) => <tr><td>{x.text}</td><td>{feldZeile(geltende().get(x.feld)!, true)}</td></tr>}</For></tbody></table></div>}</Show>
       <For each={t.felder.filter((n) => geltende().has(n))}>{(n) => feldZeile(geltende().get(n)!)}</For>
       {t.dazu?.(p.zeile)}</fieldset>

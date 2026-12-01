@@ -7,6 +7,7 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { ausfuehren, lebende } from './unterbau/abgleich';
 import { ich, neueKennung } from './unterbau/api';
 import { heuteIso } from '../kern/datum';
+import { spaltenZiehbar } from './baukasten/spalten';
 
 const WAHL = [{ wert: '', titel: 'wie im Büro' }, { wert: 'ja', titel: 'an' }, { wert: 'nein', titel: 'aus' }];
 
@@ -25,7 +26,7 @@ export function MeineZutunRegeln() {
     <>
       <h3>Zu tun</h3>
       <p class="still-text klein-text">Was „Alles offen“ und die Startseite dir zeigen. Ab Werk gilt, was das Büro eingestellt hat (Post & Vorgänge → Zu-tun-Regeln); hier weichst du nur für dich ab.</p>
-      <table class="zutun-regeln">
+      <table ref={spaltenZiehbar('zutun.regeln')} class="zutun-regeln">
         <thead><tr><th>Regel</th><th>im Büro</th><th>für mich</th><th>Schwelle</th></tr></thead>
         <tbody><For each={ZUTUN_REGELN}>{(r) => (
           <tr>

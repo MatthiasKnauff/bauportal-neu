@@ -13,6 +13,7 @@ import { projektId } from './projekt';
 import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, modell, neueKennung, ruf } from './unterbau/api';
 import { heuteIso } from '../kern/datum';
+import { spaltenZiehbar } from './baukasten/spalten';
 
 const WOCHEN = [{ wert: '5', titel: '5-Tage-Woche (Mo–Fr)' }, { wert: '6', titel: '6-Tage-Woche (Mo–Sa)' }, { wert: '7', titel: '7-Tage-Woche (Mo–So)' }];
 const landName = (w: string) => BUNDESLAENDER.find((b) => b.wert === w)?.titel ?? w;
@@ -94,7 +95,7 @@ export function ArbeitszeitFenster(p: { onZu: () => void }): JSX.Element {
                   onClick={() => setEigenesLand(b.wert === s.land() ? '' : b.wert)}>{b.titel}</button>}</For></div>
             </div></div>
           <h3 class="az-titel">Eigene freie Tage</h3>
-          <table class="tabelle schmal az-frei">
+          <table ref={spaltenZiehbar('arbeitszeit.frei')} class="tabelle schmal az-frei">
             <colgroup><col style={{ width: 'calc(170 * var(--px))' }} /><col style={{ width: 'calc(170 * var(--px))' }} /><col /><col style={{ width: 'calc(56 * var(--px))' }} /><col style={{ width: 'calc(40 * var(--px))' }} /></colgroup>
             <thead><tr><th>Von</th><th>Bis</th><th>Bezeichnung</th><th title="jedes Jahr wiederholen">jährl.</th><th /></tr></thead>
             <tbody>

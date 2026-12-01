@@ -8,6 +8,7 @@ import { ausfuehrenMehrere } from './unterbau/abgleich';
 import { neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { tabelleWaehlen } from './baukasten/dateiwahl';
+import { spaltenZiehbar } from './baukasten/spalten';
 
 const zahlText = (n: unknown) => (n == null || n === '' ? '' : Number(n).toLocaleString('de-DE', { maximumFractionDigits: 3 }));
 
@@ -62,7 +63,7 @@ export function MengenTabelle(p: { treffer: AufmassTreffer[]; fremd: string[]; p
     <>
       <Show when={p.treffer.length} fallback={<p class="feld-fehler">Keine Ordnungszahl der Datei passt zu einer Position dieses LV.</p>}>
         <div class="einlesen-liste">
-          <table class="einlesen-tabelle">
+          <table ref={spaltenZiehbar('aufmass.einlesen')} class="einlesen-tabelle">
             <thead><tr><th /><th>OZ</th><th>Kurztext</th><th class="zahl">bisher</th><th class="zahl">neu</th></tr></thead>
             <tbody>
               <For each={p.treffer}>{(t) => (

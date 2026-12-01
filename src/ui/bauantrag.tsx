@@ -33,6 +33,7 @@ import { OrdnerFenster } from './ordnerfenster';
 import { dateiZeigen } from './baukasten/ansehen';
 import { appOeffnen } from './sprung';
 import { neueVersionOeffnen } from './baukasten/versionen';
+import { spaltenZiehbar } from './baukasten/spalten';
 
 /** Der Eintrag dieses Antrags (je Version einer – angelegt, sobald etwas eingetragen wird). */
 const antragVon = (p: Mitte): Zeile | undefined => p.alle()[0];
@@ -545,7 +546,7 @@ function VordruckAngaben(p: Mitte): JSX.Element {
             <span class="luecke" />
             <button type="button" class="knopf klein" aria-pressed={nurOffen()} onClick={() => setNurOffen(!nurOffen())}>{nurOffen() ? 'Alle zeigen' : 'Nur offene zeigen'}</button>
           </div>
-          <table class="ang-tabelle"><thead><tr><th>Angabe</th><th>Wert</th><th>steht in</th></tr></thead>
+          <table ref={spaltenZiehbar('bauantrag.angaben')} class="ang-tabelle"><thead><tr><th>Angabe</th><th>Wert</th><th>steht in</th></tr></thead>
             <tbody><For each={sicht_()} fallback={<tr><td colspan="3" class="still-text">Nichts offen.</td></tr>}>{zeile}</For></tbody></table>
           <Show when={amt().length}>
             <details class="ang-amt"><summary>Füllt die Behörde oder wird unterschrieben ({amt().length})</summary>

@@ -45,6 +45,7 @@ import type { Anhang } from '../module/verwaltung/versand';
 import { heuteIso as heute, heuteIso } from '../kern/datum';
 import { geld as eur } from '../kern/werttext';
 import { mitProjektordner } from './projekt';
+import { spaltenZiehbar } from './baukasten/spalten';
 
 /** Karte eines LV: die Summen – geschätzt, Angebote (günstigstes), Auftrag, abgerechnet. */
 
@@ -321,7 +322,7 @@ export function AuftragKarte(p: { lv: Zeile }): JSX.Element {
         <h3>Auftrag {[lv()!.werte.nummer, lv()!.werte.name].filter(Boolean).join(' ')}</h3>
         <Show when={auftrag()} fallback={<p class="still-text">Dieses LV ist noch nicht vergeben – unter „Preisspiegel“ mit „Vergeben an …“ beauftragen. Nachträge gibt es erst mit Auftrag.</p>}>
           <div class="ps-rollen">
-            <table class="preisspiegel auftraege">
+            <table ref={spaltenZiehbar('ava.auftragsliste')} class="preisspiegel auftraege">
               <thead><tr><th>Nr.</th><th>Bezeichnung</th><th>Stand</th><th class="zahl">netto{nachlass() ? ' nach Nachlass' : ''}</th></tr></thead>
               <tbody>
                 <tr class="ps-titel"><td>HA</td><td>Hauptauftrag · {name(auftrag()!.werte.bieter)}{nachlass() ? ` · Nachlass ${String(auftrag()!.werte.nachlass).replace('.', ',')} %` : ''}</td><td>beauftragt{auftrag()!.werte.auftragsdatum ? ` am ${new Date(String(auftrag()!.werte.auftragsdatum)).toLocaleDateString('de-DE')}` : ''}</td><td class="zahl">{eur(haupt())}</td></tr>

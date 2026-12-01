@@ -16,6 +16,7 @@ import { neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { dateiWaehlen } from './baukasten/dateiwahl';
 import { heuteIso } from '../kern/datum';
+import { spaltenZiehbar } from './baukasten/spalten';
 
 const [offen, setOffen] = createSignal<{ name: string; projekt: string; r: ERechnung } | null>(null);
 
@@ -71,7 +72,7 @@ function Fenster(p: { name: string; projekt: string; r: ERechnung }) {
             onWert={(w) => { setLv(w); setAus(new Set<string>()); }} /></label>
           <label>Art<Auswahlliste titel="Art" wert={art()} optionen={RECHNUNGSARTEN} onWert={setArt} /></label>
         </div>
-        <table class="einlesen-tabelle re-summen">
+        <table ref={spaltenZiehbar('rechnung.einlesen')} class="einlesen-tabelle re-summen">
           <tbody>
             <tr><td>Leistungsstand netto (Summe der Positionen)</td><td class="zahl">{eur(r.netto)}</td></tr>
             {r.abzuege.map((x) => <tr><td>{x.text}</td><td class="zahl">{eur(x.betrag)}</td></tr>)}
