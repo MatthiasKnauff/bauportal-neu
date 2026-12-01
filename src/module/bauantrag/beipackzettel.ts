@@ -88,6 +88,15 @@ export const vordruck: ObjektModell = {
       { wert: 'neu', titel: 'neu' }, { wert: 'geaendert', titel: 'neue Fassung' }, { wert: 'entfallen', titel: 'nicht mehr veröffentlicht' }] },
   ],
 };
+/** Einstellungen der App Bauantrag (wie bisher ⚙ in der App) – gelten fürs ganze Büro. */
+export const BAUANTRAG_EINSTELLUNG_ID = '00000000-0000-4000-8000-0000000ba0e1';
+export const bauantragEinstellung: ObjektModell = {
+  name: 'bauantrag_einstellung', titel: 'Einstellungen Bauantrag', titelMehrzahl: 'Einstellungen Bauantrag', anzeigeFeld: 'vordrucke_quelle', einzeln: BAUANTRAG_EINSTELLUNG_ID,
+  rechte: { lesen: OHNE_GAST, schreiben: ['bueroleitung'], loeschen: [] },
+  felder: [
+    { name: 'vordrucke_quelle', titel: 'Seite, von der die Vordrucke NRW geholt werden (leer: Architektenkammer NRW)', art: 'text', gruppe: 'Vordrucke aus dem Netz' },
+  ],
+};
 /** Angabe eines Vordrucks, die nicht aus dem Antrag kommt (wie bisher): einmal eingetragen, gilt sie in jedem Vordruck mit derselben
  *  Beschriftung – auch im nächsten Antrag des Projekts. */
 export const vordruckAngabe: ObjektModell = {
@@ -123,7 +132,7 @@ export const bauantragModul: Beipackzettel = {
   beschreibung: 'Bauantrag Schritt für Schritt aus dem, was das Bauportal schon weiß – mit Bauvorlagen und was noch fehlt.',
   braucht: ['projekte', 'adressen', 'verwaltung'],
   handy: 'lesen',   // wie bisher: am Handy nur ansehen
-  objekte: [bauantrag, bauvorlage, vordruck, vordruckAngabe, einreichung],
+  objekte: [bauantrag, bauvorlage, vordruck, vordruckAngabe, einreichung, bauantragEinstellung],
   versionen: [{ bereich: 'bauantrag', titel: 'Bauantrag', wege: ['kopie', 'leer', 'projekt'] }],
   // Datei zu einer Bauvorlage (wie bisher „📎 ablegen / hochladen“): ins Projektordner zur Baugenehmigung, an der Bauvorlage nur der Verweis
   dokumentarten: [{ art: 'bauvorlage', titel: 'Bauvorlage', rolle: 'baugenehmigung', merkmale: [] }],   // nur über die Zeile der Bauvorlage
@@ -134,8 +143,7 @@ export const bauantragModul: Beipackzettel = {
       { name: 'beruf', titel: 'Berufsbezeichnung', art: 'text', gruppe: 'Bauvorlage' },
       { name: 'kammer', titel: 'Kammer', art: 'text', gruppe: 'Bauvorlage' },
       { name: 'kammernr', titel: 'Mitgliedsnummer', art: 'text', gruppe: 'Bauvorlage' }] },
-    { objekt: 'buero', felder: [{ name: 'bauvorlage_von', titel: 'Bauvorlageberechtigte:r des Büros', art: 'verweis', ziel: 'benutzer', gruppe: 'Bauantrag' },
-      { name: 'vordrucke_quelle', titel: 'Vordrucke NRW aus dem Netz – Adresse der Seite (leer: Architektenkammer NRW)', art: 'text', gruppe: 'Bauantrag' }] },
+    { objekt: 'buero', felder: [{ name: 'bauvorlage_von', titel: 'Bauvorlageberechtigte:r des Büros', art: 'verweis', ziel: 'benutzer', gruppe: 'Bauantrag' }] },
     { objekt: 'projekt', felder: [{ name: 'nrf', titel: 'Netto-Raumfläche NRF in m²', art: 'zahl', kartenBreite: 2, gruppe: 'Bauantrag' }] },
   ],
   ausdrucke: [{
@@ -179,5 +187,7 @@ export const bauantragModul: Beipackzettel = {
       hilfe: 'Was vor dem Einreichen noch fehlt – mit Sprung an die Stelle. Darunter das Antragspaket als ein PDF (Anschreiben mit Anlagenliste, Vordrucke, Bauvorlagen) und das Einreichen mit Weg, Datum und Aktenzeichen – jede Einreichung steht im Verlauf.' },
     { id: 'alle_vordrucke', titel: 'Alle Vordrucke', abschnitt: 'Vorlagen', zeichen: 'kataloge', objekt: 'vordruck', baum: ['land'],
       hilfe: 'Die amtlichen Vordrucke des Büros je Bundesland. Hochladen in „Vordrucke“ eines Antrags; hier Anlage-Nummer, Titel und Fassung pflegen oder einen Vordruck ausmustern.' },
+    { id: 'einstellungen', titel: 'Einstellungen', abschnitt: 'Einstellungen', zeichen: 'einstellungen', einstellungen: 'bauantrag_einstellung',
+      hilfe: 'Einstellungen der App fürs ganze Büro – z. B. von welcher Seite die Vordrucke für NRW geholt werden (täglich und mit „Aus dem Netz holen“).' },
   ],
 };

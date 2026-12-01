@@ -3,9 +3,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import { ROLLEN, rolleId } from '../kern/rechte';
-import { SYSTEM, type Db } from './db';
+import { SYSTEM, tabelle, type Db } from './db';
 import { befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
-import { ABLAGE_ID, BUERO_ID, MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
+import { MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
 import { POST_EINSTELLUNG_AB_WERK, POST_EINSTELLUNG_ID } from '../module/post/beipackzettel';
 import { ZUTUN_REGELN } from '../module/post/zutun';
 import { VORINSTALLIERT } from '../kern/design';
@@ -54,8 +54,9 @@ export async function grundausstattung(db: Db, register: Modulregister): Promise
     }
     for (const z of register.module) await recht(r.name, `app:${z.id}`, { lesen: true, schreiben: false, loeschen: false });   // Kachel: ab Werk an
   }
-  if (!(await db.query('select 1 from o_buero where id = $1', [BUERO_ID])).rowCount) await system('buero', BUERO_ID, {});
-  if (!(await db.query('select 1 from o_ablage where id = $1', [ABLAGE_ID])).rowCount) await system('ablage', ABLAGE_ID, {});
+  // Einzelne Einstellungen (Büro, Ablage, Einstellungen der Apps …): je einmal da – Werte ab Werk stehen unten
+  for (const m of register.alleModelle.filter((x) => x.einzeln && !['mailserver', 'post_einstellung'].includes(x.name)))
+    if (!(await db.query(`select 1 from ${tabelle(m.name)} where id = $1`, [m.einzeln])).rowCount) await system(m.name, m.einzeln!, {});
   // Versandstelle: zurückhaltend voreingestellt – Erinnerungen einmal am Tag um 07:00
   if (!(await db.query('select 1 from o_mailserver where id = $1', [MAILSERVER_ID])).rowCount) await system('mailserver', MAILSERVER_ID, { port: 587, sicherheit: 'starttls', buendeln: 'tag', uhrzeit: '07:00' });
   // Post & Vorgänge: Erinnerungen aus dem Bauzeitenplan wie bisher (an, 7 Tage Vorlauf, 10 Tage Lücke)

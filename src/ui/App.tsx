@@ -359,6 +359,8 @@ function Portal() {
     : lage() === 'laden' ? 'Verbinde …'
     : (wartendAnzahl() ? `Ohne Verbindung – ${wartendAnzahl()} ${wartendAnzahl() === 1 ? 'Änderung wartet' : 'Änderungen warten'}` : 'Ohne Verbindung');
 
+  /** ⚙ wie bisher: in einer App ihre Einstellungen (falls sie welche hat und man sie sehen darf), sonst die eigene Darstellung */
+  const einstellungenOeffnen = () => { const e = modul()?.ansichten.find((a) => a.einstellungen); if (e) oeffne(modul()!.modul.id, e.id); else oeffne('verwaltung', 'darstellung'); };
   /** Rückgängig für alle Ansichten (Menüleiste), am Handy oben im Kopf (wie bisher) */
   const rg: Rueckgaengig = { zurueck: () => verlauf().zurueck > 0, vor: () => verlauf().vor > 0, onZurueck: rueckgaengig, onVor: wiederholen, zahl: () => verlauf().zurueck, letzte: letzteSchritte, onBis: rueckgaengigBis,
     get aeltere() { const o = ansicht()?.objekt; return o ? () => setAeltere(o) : undefined; } };   // je Ansicht neu gelesen (Getter)
@@ -366,7 +368,7 @@ function Portal() {
   return (
     <div class="portal">
       <DokumentAblage module={z().module} modul={modul()?.modul} ansicht={ansicht()} />
-      <Kopfleiste marke="Bauportal" aktuell={modul()?.modul.name} aktuellId={modul()?.modul.id} aktuellZeichen={modul()?.modul.zeichen} rueckgaengig={rg} onEinstellungen={() => oeffne('verwaltung', 'darstellung')} onStart={() => { setModulId(''); setAnsichtId(''); }}
+      <Kopfleiste marke="Bauportal" aktuell={modul()?.modul.name} aktuellId={modul()?.modul.id} aktuellZeichen={modul()?.modul.zeichen} rueckgaengig={rg} onEinstellungen={einstellungenOeffnen} onStart={() => { setModulId(''); setAnsichtId(''); }}
         status={{ text: status(), art: lage() === 'getrennt' ? 'getrennt' : wartendAnzahl() > 0 ? 'wartet' : 'gut' }}
         projekt={<Show when={projekte().length || darf('projekt', 'schreiben')}><Projektwahl kartenZusatz={kartenZusatz('projekt')} /></Show>}
         onSuche={() => setSuche(true)} hilfe={hilfeMenue} hilfeNeu={neuAnzahl() + antworten() + wartende()}

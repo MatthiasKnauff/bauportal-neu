@@ -3058,8 +3058,9 @@ test('Vordrucke aus dem Netz: erster Abgleich legt still an, danach neu und neue
     assert.ok(gross.length > 20000 && pruefeWerte(vm, { titel: 'X', felder: gross }, false).felder === gross, 'Formularfelder dürfen lang sein');
     assert.throws(() => pruefeWerte(register.modell('bauantrag')!, { notiz: 'x'.repeat(20001) }, false), /Höchstens 20000 Zeichen/, 'sonst bleibt die Grenze');
     // eigene Adresse aus dem Büro; Weiterleitungen werden einzeln verfolgt
-    const { BUERO_ID } = await import('../src/module/verwaltung/beipackzettel');
-    await tun(db, (await leute(db)).leitung, { objekt: 'buero', art: 'aendern', objektId: BUERO_ID, werte: { vordrucke_quelle: 'https://beispiel.test/formulare' } });
+    const { BAUANTRAG_EINSTELLUNG_ID } = await import('../src/module/bauantrag/beipackzettel');
+    assert.equal((await db.query('select count(*)::int as n from o_bauantrag_einstellung')).rows[0].n, 1, 'App-Einstellung ab Werk einmal da');
+    await tun(db, (await leute(db)).leitung, { objekt: 'bauantrag_einstellung', art: 'aendern', objektId: BAUANTRAG_EINSTELLUNG_ID, werte: { vordrucke_quelle: 'https://beispiel.test/formulare' } });
     const gefragt: string[] = [];
     const umgeleitet: typeof fetch = async (url, o) => {
       const u = String(url); gefragt.push(u);

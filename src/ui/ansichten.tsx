@@ -792,6 +792,8 @@ function ProjektAnsicht(p: { modul: Beipackzettel; ansicht: Ansicht }) {
 export function AnsichtZeigen(p: { modul: Beipackzettel; ansicht: Ansicht }) {
   const eigene = EIGENE[`${p.modul.id}.${p.ansicht.id}`];
   if (eigene) return eigene();
+  // Einstellungen einer App (ein einzelner Eintrag fürs Büro): immer dieselbe Seite
+  if (p.ansicht.einstellungen && modell(p.ansicht.einstellungen).einzeln) return <Einstellungsseite objekt={p.ansicht.einstellungen} schluessel={`${p.modul.id}.${p.ansicht.id}`} />;
   if (p.ansicht.brauchtProjekt) return <ProjektAnsicht modul={p.modul} ansicht={p.ansicht} />;
   if (p.ansicht.nachschlag) return <Nachschlagen schluessel={`${p.modul.id}.${p.ansicht.id}`} nachschlag={p.modul.nachschlagen!.find((n) => n.name === p.ansicht.nachschlag)!} zusatz={kartenZusatz(p.ansicht.nachschlag)} knoepfe={ANSICHT_ANPASSUNG[`${p.modul.id}.${p.ansicht.id}`]?.knoepfe?.({})} />;
   return <ObjektAnsicht schluessel={`${p.modul.id}.${p.ansicht.id}`} modell={modell(p.ansicht.objekt!)} baum={p.ansicht.baum} linksFilter={p.ansicht.linksFilter} suchArten={p.ansicht.suchArten} anpassung={anpassung(p.ansicht.objekt!, `${p.modul.id}.${p.ansicht.id}`)} fest={p.ansicht.filter ? () => p.ansicht.filter! : undefined} />;

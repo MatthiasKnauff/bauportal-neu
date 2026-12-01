@@ -5,7 +5,7 @@ import { For, Show, createMemo, createResource, createSignal, onCleanup, useCont
 import type { Zeile } from '../kern/befehl';
 import { gilt, type Feld, type Wert } from '../kern/modell';
 import { ANTRAG_FELDER, BAUVORLAGEN, SCHRITTE, ZIEL_OBJEKT, bvStand, erkennen, fehlt, giltFeld, nachFrist, vorschlaege, type AntragFeld, type Datei, type SchrittId, type Ziel } from '../module/bauantrag/antrag';
-import { BV_STAENDE, WEGE } from '../module/bauantrag/beipackzettel';
+import { BAUANTRAG_EINSTELLUNG_ID, BV_STAENDE, WEGE } from '../module/bauantrag/beipackzettel';
 import { PLATZ_FELDER, QUELLE_NRW, anlageFuer, ausfuellen, falt, platzText, texte, type Antragswerte, type Formularfeld, type Platzierung } from '../module/bauantrag/formular';
 import { Dialog } from './baukasten/dialog';
 import { PdfAnsicht } from './baukasten/pdfansicht';
@@ -391,7 +391,8 @@ function Vordrucke(p: Mitte): JSX.Element {
     try { const r = await ruf<{ felder: number }>('/api/vordruck', { name: f.name, inhalt: await base64(f), land: land() }); hinweis(`Vordruck hochgeladen – ${r.felder} Formularfelder.`); }
     catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
   });
-  const quelle = () => String(sicht.buero?.[BUERO_ID]?.werte.vordrucke_quelle ?? '').trim() || QUELLE_NRW;
+  const quelle = () => String(sicht.bauantrag_einstellung?.[BAUANTRAG_EINSTELLUNG_ID]?.werte.vordrucke_quelle ?? '').trim() || QUELLE_NRW;
+  const umgebung = useContext(AppUmgebung);
   const abgleichen = () => void ruf<{ neu: string[]; geaendert: string[]; entfallen: string[]; fehler: string }>('/api/vordruck/abgleichen', {}).then((r) =>
     hinweis(r.fehler || [r.neu.length ? `${r.neu.length} neu` : '', r.geaendert.length ? `${r.geaendert.length} mit neuer Fassung` : '', r.entfallen.length ? `${r.entfallen.length} nicht mehr veröffentlicht` : ''].filter(Boolean).join(' · ') || 'Die Vordrucke sind aktuell.', r.fehler ? { art: 'fehler' } : {}),
   (e: Error) => hinweis(e.message, { art: 'fehler' }));
@@ -409,11 +410,8 @@ function Vordrucke(p: Mitte): JSX.Element {
       <Show when={land() === 'Nordrhein-Westfalen'}>
         {/* woher „Aus dem Netz holen“ (und der tägliche Abgleich) die Vordrucke liest – einstellbar fürs Büro */}
         <div class="ba-quelle">
-          <span class="still-text klein-text">Vordrucke aus dem Netz von <a href={quelle()} target="_blank" rel="noopener">{quelle()} ↗</a></span>
-          <Show when={darf('buero', 'schreiben')}>
-            <FeldEingabe feld={modell('buero').felder.find((f) => f.name === 'vordrucke_quelle')!} wert={sicht.buero?.[BUERO_ID]?.werte.vordrucke_quelle ?? ''}
-              onWert={(w) => ausfuehren({ objekt: 'buero', art: 'aendern', objektId: BUERO_ID, werte: { vordrucke_quelle: w } }, 'Adresse der Vordrucke')} />
-          </Show>
+          <span class="still-text klein-text">Vordrucke aus dem Netz von <a href={quelle()} target="_blank" rel="noopener">{quelle()} ↗</a>
+            <Show when={darf('bauantrag_einstellung', 'schreiben')}> · <a href="#" onClick={(e) => { e.preventDefault(); umgebung?.onReiter('einstellungen'); }}>ändern unter Einstellungen</a></Show></span>
         </div>
       </Show>
       <Show when={land()} fallback={<p class="still-text">Erst unter „Verfahren“ das Bundesland wählen.</p>}>

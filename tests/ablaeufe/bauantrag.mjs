@@ -88,6 +88,10 @@ await lp.locator('.ba-loesen').first().click(); await a.waitForTimeout(600);
 ok(!/Lageplan amtlich/.test(await lp.innerText()), '✕ löst die Zuordnung');
 ok(/statistik-bw/.test(await a.locator('.ba-vorlage', { hasText: 'Statistischer Erhebungsbogen' }).getByRole('link', { name: /Online ausfüllen/ }).getAttribute('href') ?? ''), 'Statistik: „Online ausfüllen ↗“ an der Zeile');
 ok(await lp.getByRole('button', { name: /Aus dem Projektordner/ }).count() <= 1, 'Aus dem Projektordner … (wenn ein Ordner da ist)');
+// App-Einstellungen (wie bisher ⚙): eigene Ansicht, ⚙ im Kopf führt hin
+await a.locator('.kopf').getByRole('button', { name: 'Einstellungen' }).click(); await a.waitForTimeout(500);
+ok(await a.getByText('Seite, von der die Vordrucke NRW geholt werden').count() > 0, '⚙ im Bauantrag: Einstellungen der App (Quelle der Vordrucke)');
+await a.locator('.platz-links').getByText('Bauvorlagen', { exact: true }).first().click(); await abf.waitFor();
 // 6. Prüfen
 await abf.getByRole('button', { name: /Prüfen/ }).click(); await a.waitForTimeout(400);
 const pt = await a.locator('.ba-pruefen').innerText();

@@ -18,7 +18,8 @@ import { pdfAus, seiteBauen } from './druck';
 import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
 import { heuteIso } from '../kern/datum';
 import { ausfertigungen } from '../module/bauantrag/anschreiben';
-import { BUERO_ID } from '../module/verwaltung/beipackzettel';
+
+import { BAUANTRAG_EINSTELLUNG_ID } from '../module/bauantrag/beipackzettel';
 
 const GRENZE = 40 * 1024 * 1024;
 const ordner = () => path.join(process.env.DATEN_PFAD ?? '/data', 'vordrucke');
@@ -152,7 +153,7 @@ export interface Abgleich { neu: string[]; geaendert: string[]; entfallen: strin
 export async function vordruckeAbgleichen(db: Db, register: Modulregister, holen: typeof fetch = fetch, pruefen = true): Promise<Abgleich> {
   const erg: Abgleich = { neu: [], geaendert: [], entfallen: [], fehler: '' };
   const alt = (await db.query("select id, schluessel, url, datei, abgleich, nr, titel from o_vordruck where land = $1 and coalesce(url, '') <> '' and not geloescht", [NRW])).rows as { id: string; schluessel: string; url: string; datei: string; abgleich: string; nr: string; titel: string }[];
-  const quelle = String((await db.query('select vordrucke_quelle from o_buero where id = $1', [BUERO_ID])).rows[0]?.vordrucke_quelle ?? '').trim() || QUELLE_NRW;
+  const quelle = String((await db.query('select vordrucke_quelle from o_bauantrag_einstellung where id = $1', [BAUANTRAG_EINSTELLUNG_ID])).rows[0]?.vordrucke_quelle ?? '').trim() || QUELLE_NRW;
   let A: ReturnType<typeof anlagenLesen> = [], seite = '', ziel = quelle;
   try {
     let s = await laden(quelle, 3 * 1024 * 1024, holen, pruefen); seite = s.daten.toString('utf8'); ziel = s.url; A = anlagenLesen(seite, ziel);
