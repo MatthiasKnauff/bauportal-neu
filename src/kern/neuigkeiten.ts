@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-01-umkreis-ort', zeit: '2026-12-02T01:30', stand: 'NEU', app: 'adressen', titel: 'Umkreis: „+10 km“ und „Essen + 50 km“',
+  { id: '2026-12-01-umkreis-ort', zeit: '2026-12-02T01:30', stand: 'ce3bc8f', app: 'adressen', titel: 'Umkreis: „+10 km“ und „Essen + 50 km“',
     text: 'In der Spalte Ort (und im Suchfeld) gehen jetzt auch „+10 km“ (um die Baustelle des gewählten Projekts) und „Essen + 50 km“ oder „Bochum +30km“ (um einen Ort, den du nennst – dann auch ohne gewähltes Projekt). Ein neuer Umkreis ersetzt den vorigen.' },
   { id: '2026-12-01-pruef-link', zeit: '2026-12-02T01:00', stand: 'd009a2f', app: 'verwaltung', titel: 'Prüf-KI: Lese-Link für Chat-KIs, Schlüssel mit Ablauf',
     text: 'Verwaltung → Prüf-KI: Chat-KIs wie Gemini oder ChatGPT können keinen eigenen Kopf schicken – für sie gibt es jetzt „Lese-Link für eine Chat-KI“ (Schlüssel in der Adresse, nur lesen, 24 Stunden). Ihre Antwort mit den Ratschlägen fügst du mit „Ratschläge einfügen …“ ein. Schlüssel gelten jetzt eine einstellbare Zeit (ab Werk 7 Tage); ältere Schlüssel ohne Ablauf gelten nicht mehr – bitte einen neuen erzeugen.' },
