@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-01-bieter-spalten', zeit: '2026-12-01T23:00', stand: 'NEU', app: 'ava', ansicht: 'preisspiegel', titel: 'Spalten je Bieter:in verschieben wie in Excel',
+  { id: '2026-12-01-bieter-spalten', zeit: '2026-12-01T23:00', stand: '0ff814d', app: 'ava', ansicht: 'preisspiegel', titel: 'Spalten je Bieter:in verschieben wie in Excel',
     text: 'Im Preisspiegel lassen sich jetzt auch die Spalten der Bieter:innen (und „Mittel“) am Kopf an eine andere Stelle ziehen – sie bleiben hinter den LV-Spalten, die Reihenfolge merkt sich das Bauportal je LV.' },
   { id: '2026-12-01-angebot-kette', zeit: '2026-12-01T22:00', stand: '533aa02', app: 'ava', ansicht: 'preisspiegel', titel: 'Angebot einlesen – aus PDF, Scan, Foto, Word oder Excel, auch ohne LV',
     text: 'Angebote & Preisspiegel → „Angebot“ (oder Import ▸ Angebot aus PDF …): Datei wählen, dann die Kette einstellen. Links das LV – das gewählte, ein anderes oder „Neues LV aus dem Angebot“; Positionen, die das LV noch nicht hat, kommen auf Wunsch aus dem Angebot dazu (die OZ stehen dabei). Rechts das Angebot mit der Firma aus den Adressen – sie kommt als Bieter:in dazu. Schieber „Angebot“ aus: nur eine LV-Vorlage, die Preise der Firma dann als Schätzpreise. Alles ist ein Schritt, ein Strg+Z nimmt es zurück.' },
