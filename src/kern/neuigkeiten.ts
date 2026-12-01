@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-02-lv-kopfzeile', zeit: '2026-12-02T08:30', stand: 'NEU', app: 'ava', titel: 'LV-Ausdruck: Kopfzeile ab Seite 2',
+  { id: '2026-12-02-lv-kopfzeile', zeit: '2026-12-02T08:30', stand: '079699c', app: 'ava', titel: 'LV-Ausdruck: Kopfzeile ab Seite 2',
     text: 'Wie bisher steht im LV-Ausdruck ab Seite 2 oben links das LV (Nummer und Bezeichnung), rechts das Projekt – klein und grau. Das Deckblatt bleibt ohne.' },
   { id: '2026-12-02-druck-bearbeiten', zeit: '2026-12-02T08:00', stand: '03eac2a', app: 'ava', titel: 'In der Druckvorschau bearbeiten wie bisher',
     text: 'In der Druckvorschau lassen sich Werte und Positionen anklicken: Ein Wert (z. B. LV-Bezeichnung, Abgabe, Projektname) öffnet nur dieses Feld und wird dort gespeichert, wo er herkommt (LV, Projekt, Büro) – auch leere Werte. Eine Position öffnet ihre Eigenschaften. Die Vorschau zeigt die Änderung sofort. Beim Darüberfahren ein Rahmen; rechts „✎ Bearbeitbares zeigen“ rahmt alles ein (gemerkt). Esc schließt nur das oberste Fenster.' },
