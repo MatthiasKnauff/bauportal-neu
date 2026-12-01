@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-01-vorschlaege-sichtbar', zeit: '2026-12-01T15:30', stand: 'NEU', titel: 'Vorschläge der Suche wieder ganz zu sehen',
+  { id: '2026-12-01-vorschlaege-sichtbar', zeit: '2026-12-01T15:30', stand: '3781176', titel: 'Vorschläge der Suche wieder ganz zu sehen',
     text: 'Die Vorschlagsliste unter dem Suchfeld oben (z. B. in den Adressen) rutschte hinter die Tabelle. Jetzt liegt sie darüber und lässt sich anklicken.' },
   { id: '2026-12-01-plaene-hochkant', zeit: '2026-12-01T11:30', stand: '', app: 'bauantrag', titel: 'A3-Pläne im Antragspaket hochkant (wie bisher)',
     text: 'Pläne im Querformat stehen im Antragspaket hochkant gedreht – so druckt sie auch ein Druckfenster mit fester Ausrichtung „Hochformat“ (z. B. Adobe) in voller Größe auf A3. Beim Drucken aus der Druckvorschau geht jedes Querformat ebenso hochkant zum Drucker.' },
