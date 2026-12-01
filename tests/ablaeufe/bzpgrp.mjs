@@ -43,6 +43,9 @@ ok(n.join('|') === 'Rohbau|Wohnung 1|Mauern|Decke|Wohnung 2|Mauern|Decke|Ausbau|
 // Detail grob: nur die Phasen
 await leisteKnopf('Grob');
 ok((await namen()).join('|') === 'Rohbau|Ausbau', 'Detail grob: oberste Gruppen zu');
+{ const zu = a.locator('.bzp-gruppe-zu');
+  const f = await zu.evaluateAll((l) => l.map((r) => getComputedStyle(r).fill));
+  ok(f.length === 2 && f.every((x) => !/128, 128, 128|rgb\((\d+), \1, \1\)/.test(x)) && f[0] !== f[1], 'Detail grob: Gruppenbalken in der Farbe der Gewerke (Rohbau: Maurer, Ausbau anders) – ' + f.join(' / ')); }
 await leisteKnopf('Fein');
 ok((await namen()).length === 14, 'Detail fein: alles offen');
 // wieder zurück: Gebäudeteil › Bauphase

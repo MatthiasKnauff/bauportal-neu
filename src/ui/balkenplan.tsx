@@ -18,7 +18,7 @@ import type { Wert } from '../kern/modell';
 import { BUNDESLAENDER, MONATE_KURZ as MONATE, datumLesen, isoAus, kurz, tagAus, tagname, wochentag } from '../module/bauzeitenplan/kalender';
 import { pfeilWege } from '../module/bauzeitenplan/pfeile';
 import { abschnitteLesen, abschnitteSchreiben, type Art, type Termin } from '../module/bauzeitenplan/rechnung';
-import { balkenFarbe, gewerkFarbenAus, naechsterMontag as montag, planAus } from '../module/bauzeitenplan/plan';
+import { balkenFarbe, gewerkFarbenAus, gruppenFarbe, naechsterMontag as montag, planAus } from '../module/bauzeitenplan/plan';
 import { dauerLesen, vorgaengerLesen, vorgaengerSchreiben } from '../module/bauzeitenplan/schreibweise';
 import { masterNachziehen } from '../module/bauzeitenplan/master';
 import { umlegen, umlegenVorschlag, teilAendern, ablageAus, gruppeUm, unterbrechen as unterbrechenAm, ueberfluessigeLinks, ablageEinfuegen, bloeckeVon, block, type GV, einfuegen, gliedern, loeschen, verschiebenAlle, verschiebenNach, vorgaengerSetzen, type Ablage, type L, type VM, type Vorlage } from '../module/bauzeitenplan/bearbeiten';
@@ -846,7 +846,13 @@ export function Balkenplan(p: Mitte) {
                         <rect x={xEnde(tt().s, tt().f) + verschiebung(v.id) + verlaengerung(v.id) + teilVersatz(v.id, tt().abschnitte.length - 1, true).w * Number(istGezogen(v.id) && ziehen()?.teil != null) - 5} y={y() + 4} width={10} height={22} class="bzp-griff" onPointerDown={(e) => startZiehen(e, v, 'dauer', y(), tt().abschnitte.length > 1 ? tt().abschnitte.length - 1 : null)}><title>Ziehen ändert die Dauer</title></rect>
                       </Show>
                     }>
-                      <path d={`M${x(tt().s)},${y() + 9} H${xEnde(tt().s, tt().f)} v10 l-5,-4 H${x(tt().s) + 5} l-5,4 z`} class="bzp-gruppe" />
+                      {/* zugeklappt (grob/mittel): farbig wie bisher – offen hell, erledigt kräftig; aufgeklappt die graue Klammer */}
+                      <Show when={eingeklappt().has(v.id) && gruppenFarbe(vorgaenge(), vorgaenge().indexOf(v), farben())} fallback={
+                        <path d={`M${x(tt().s)},${y() + 9} H${xEnde(tt().s, tt().f)} v10 l-5,-4 H${x(tt().s) + 5} l-5,4 z`} class="bzp-gruppe" />}>{(gf) => <>
+                        <rect x={x(tt().s)} y={y() + 8} rx={3} height={14} width={Math.max(8, xEnde(tt().s, tt().f) - x(tt().s))} class="bzp-gruppe-zu"
+                          style={{ fill: `color-mix(in srgb, ${gf().farbe} 30%, white)`, stroke: kritisch() && tt().kritisch ? 'var(--gefahr)' : `color-mix(in srgb, ${gf().farbe} 70%, black)`, 'stroke-width': kritisch() && tt().kritisch ? 2 : 1 }} />
+                        <Show when={gf().fortschritt > 0}><rect x={x(tt().s)} y={y() + 8} rx={3} height={14} width={Math.max(8, xEnde(tt().s, tt().f) - x(tt().s)) * gf().fortschritt / 100} style={{ fill: gf().farbe }} /></Show></>}
+                      </Show>
                     </Show>
                     <Show when={schreiben()}><circle cx={xEnde(tt().s, tt().f) + verschiebung(v.id) + verlaengerung(v.id) + 9} cy={y() + H() / 2} r={6} class="bzp-punkt" onPointerDown={(e) => startZiehen(e, v, 'link', y(), tt().abschnitte.length > 1 ? tt().abschnitte.length - 1 : null)}><title>Auf eine andere Leistung ziehen: verknüpfen</title></circle>
                       {/* geteilte Leistung: auch jeder frühere Teil hat seinen Punkt – Pfeile gehen von und zu jedem Teil */}

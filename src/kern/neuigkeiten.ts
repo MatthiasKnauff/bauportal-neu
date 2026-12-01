@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-01-gruppen-farbig', zeit: '2026-12-01T16:00', stand: 'NEU', app: 'bauzeitenplan', ansicht: 'plan', titel: 'Grob und Mittel: Gruppenbalken in der Farbe der Gewerke (wie bisher)',
+    text: 'Zugeklappte Gruppen (Detail „Grob“ oder „Mittel“) zeigen ihren Balken jetzt farbig statt grau: die eigene Farbe der Gruppe, sonst ihr Gewerk, sonst das Gewerk mit den meisten Arbeitstagen darunter. Offenes hell, Erledigtes kräftig; aufgeklappte Gruppen bleiben die graue Klammer.' },
   { id: '2026-12-01-vorschlaege-sichtbar', zeit: '2026-12-01T15:30', stand: '3781176', titel: 'Vorschläge der Suche wieder ganz zu sehen',
     text: 'Die Vorschlagsliste unter dem Suchfeld oben (z. B. in den Adressen) rutschte hinter die Tabelle. Jetzt liegt sie darüber und lässt sich anklicken.' },
   { id: '2026-12-01-plaene-hochkant', zeit: '2026-12-01T11:30', stand: '', app: 'bauantrag', titel: 'A3-Pläne im Antragspaket hochkant (wie bisher)',

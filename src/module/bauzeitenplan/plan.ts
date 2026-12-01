@@ -42,3 +42,21 @@ export function planAus(e: { vorgaenge: Eintrag[]; links: Eintrag[]; zeitplan?: 
   }));
   return { kal, erg, reihe, zeilen, links };
 }
+
+/** Zugeklappte Gruppe farbig statt grau (wie bisher, grob/mittel): eigene Farbe, sonst ihr Gewerk, sonst das Gewerk mit den meisten
+ *  Arbeitstagen darunter; dazu der Fortschritt nach Dauer gemittelt. reihe in Planreihenfolge, i die Gruppe. null: nichts Farbiges darunter. */
+export function gruppenFarbe(reihe: Eintrag[], i: number, farben: Record<string, string> = {}): { farbe: string; fortschritt: number } | null {
+  const g = reihe[i]; if (!g) return null;
+  const ebene = Number(g.werte.ebene ?? 0);
+  let ende = i + 1; while (ende < reihe.length && Number(reihe[ende]!.werte.ebene ?? 0) > ebene) ende++;
+  const blatt = reihe.slice(i + 1, ende).filter((v, k, l) => !(l[k + 1] && Number(l[k + 1]!.werte.ebene ?? 0) > Number(v.werte.ebene ?? 0)));
+  const tage = (v: Eintrag) => Math.max(0, Number(v.werte.dauer ?? 0));
+  const summe = blatt.reduce((s, v) => s + tage(v), 0);
+  const fortschritt = summe ? blatt.reduce((s, v) => s + tage(v) * Math.min(100, Number(v.werte.fortschritt ?? 0)), 0) / summe : 0;
+  if (g.werte.farbe) return { farbe: String(g.werte.farbe), fortschritt };
+  if (g.werte.gewerk) return { farbe: gewerkFarbe(String(g.werte.gewerk), farben), fortschritt };
+  const je = new Map<string, number>();
+  for (const v of blatt) if (v.werte.farbe || v.werte.gewerk) { const f = balkenFarbe(v.werte, farben); je.set(f, (je.get(f) ?? 0) + tage(v) + 0.01); }
+  const beste = [...je].sort((a, b) => b[1] - a[1])[0];
+  return beste ? { farbe: beste[0], fortschritt } : null;
+}

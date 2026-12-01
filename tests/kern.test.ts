@@ -3071,3 +3071,16 @@ test('Vordrucke aus dem Netz: erster Abgleich legt still an, danach neu und neue
     assert.deepEqual(gefragt.slice(0, 2), ['https://beispiel.test/formulare', 'https://beispiel.test/neu'], 'eingestellte Adresse, Weiterleitung selbst gefolgt');
   } finally { await weg(); }
 });
+
+test('Bauzeitenplan: zugeklappte Gruppe in der Farbe der Gewerke (wie bisher)', async () => {
+  const { gruppenFarbe, gewerkFarbe } = await import('../src/module/bauzeitenplan/plan');
+  const z = (id: string, ebene: number, w: Record<string, unknown> = {}) => ({ id, werte: { ebene, ...w } });
+  const reihe = [z('g', 0), z('a', 1, { gewerk: 'Maler', dauer: 3, fortschritt: 100 }), z('b', 1, { gewerk: 'Fliesen', dauer: 10 }), z('h', 0, { gewerk: 'Dach' }), z('c', 1, { dauer: 2 }), z('i', 0), z('d', 1, { dauer: 4 })];
+  const g = gruppenFarbe(reihe, 0)!;
+  assert.equal(g.farbe, gewerkFarbe('Fliesen'), 'das Gewerk mit den meisten Arbeitstagen');
+  assert.equal(Math.round(g.fortschritt), 23, 'Fortschritt nach Dauer gemittelt');
+  assert.equal(gruppenFarbe(reihe, 3)!.farbe, gewerkFarbe('Dach'), 'Gruppe eines Gewerks: seine Farbe');
+  assert.equal(gruppenFarbe(reihe, 5), null, 'nichts Farbiges darunter: grau');
+  assert.equal(gruppenFarbe([z('g', 0, { farbe: '#123456' }), z('a', 1, { gewerk: 'Maler', dauer: 1 })], 0)!.farbe, '#123456', 'eigene Farbe zuerst');
+  assert.equal(gruppenFarbe([z('g', 0), z('a', 1, { gewerk: 'Maler', dauer: 1 })], 0, { Maler: '#abcdef' })!.farbe, '#abcdef', 'gewählte Gewerkfarbe');
+});
