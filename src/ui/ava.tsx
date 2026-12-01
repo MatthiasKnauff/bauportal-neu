@@ -277,7 +277,7 @@ export function GliederungNachtrag(p: { titel: Zeile }): JSX.Element {
   const m = () => modell('nachtrag'), f = (n: string) => m().felder.find((x) => x.name === n)!;
   const schreiben = () => darf('nachtrag', 'schreiben') && darf('lv_position', 'schreiben');
   return <>
-    <div class="feld"><label>Nachtrag</label><label class="pos-schalter"><button type="button" role="switch" class="schalter" classList={{ aktiv: !!nt() }} aria-checked={!!nt()} disabled={!schreiben()} onClick={umschalten}><span /></button> Dieser Gliederungspunkt ist ein Nachtrag <span class="still-text">– alle Positionen darunter gehören dazu</span></label></div>
+    <div class="feld"><label>Nachtrag</label><label class="pos-schalter"><button type="button" role="switch" class="schalter" classList={{ aktiv: !!nt() }} aria-checked={!!nt()} disabled={!schreiben()} onClick={umschalten}><span /></button><span>Dieser Gliederungspunkt ist ein Nachtrag <span class="still-text">– alle Positionen darunter gehören dazu</span></span></label></div>
     <For each={['nummer', 'stand', 'grund']}>{(n) => <FeldEingabe feld={f(n)} wert={nt()?.werte[n] ?? null} gesperrt={!nt() || !schreiben()} onWert={(w) => ausfuehren({ objekt: 'nachtrag', art: 'aendern', objektId: nt()!.id, werte: { [n]: w } }, f(n).titel)} />}</For>
     <p class="still-text klein-text">Nachträge auf Gliederungsebene erscheinen unter Aufträge als ein Nachtrag mit allen Positionen; der Stand lässt sich dort für den ganzen Nachtrag oder je Position setzen.</p>
   </>;

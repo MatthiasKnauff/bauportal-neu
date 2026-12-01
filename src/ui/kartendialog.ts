@@ -18,6 +18,8 @@ export interface KartenAuftrag { objekt: string; id: string; titel: string; ohne
   abschnitte?: { schluessel: string; oben?: { titel: string; felder: string[]; kurz?: (z: import('../kern/befehl').Zeile) => string } };
   /** neben dem Titel, still (z. B. das Projekt oder das LV) */
   unter?: string;
+  /** nur diese Felder (wie bisher: ein Wert in der Druckvorschau angeklickt – nur dieses Feld, gespeichert, wo es herkommt) */
+  nurFelder?: string[];
   /** Breite des Fensters in px (wie bisher: Projektdaten 580, Ausschreibungsdaten 620) */
   breite?: number }
 const [karteImFenster, setKarteImFenster] = createSignal<KartenAuftrag | null>(null);

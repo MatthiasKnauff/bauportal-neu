@@ -672,11 +672,11 @@ export function KarteImFensterZeigen() {
     const schritte = () => Math.max(0, verlauf().zurueck - start);
     const zu = () => setKarteImFenster(null);
     const verwerfen = () => { for (let i = schritte(); i > 0; i--) rueckgaengig(); zu(); };
-    const tabs = (z: Zeile) => (k.nurGruppen ? undefined : a.fensterReiter?.(z));
+    const tabs = (z: Zeile) => (k.nurGruppen || k.nurFelder ? undefined : a.fensterReiter?.(z));
     const titel = () => k.titelVon?.(id()) ?? k.titel;
     const karte = (mitBlaettern: boolean, ohneKi = false) => <Show when={zeile()} fallback={<p class="still-text">Nicht (mehr) vorhanden.</p>}>{(z) =>
-      <Detailkarte modell={m} zeile={z()} ohneKopf ohneRahmen zusatz={k.nurGruppen || tabs(z()) ? undefined : a.kartenZusatz} oben={k.ohneOben || k.nurGruppen || tabs(z()) ? undefined : a.kartenOben} einschub={tabs(z()) ? a.fensterEinschub ?? a.kartenEinschub : a.kartenEinschub}
-        abschnitte={k.abschnitte} angabenReiter={k.nurGruppen ? undefined : a.fensterReiter} reiterGewaehlt={fensterReiterWahl()[k.objekt] ?? null} onReiterGewaehlt={(t) => setFensterReiterWahl({ ...fensterReiterWahl(), [k.objekt]: t })} feldKontext={a.kartenFeldKontext} reiter={k.nurGruppen ? undefined : a.kartenReiter} nurGruppen={k.nurGruppen} blaettern={mitBlaettern ? blaettern() : undefined} verborgen={k.verborgen} ohneKi={ohneKi} />}</Show>;
+      <Detailkarte modell={m} zeile={z()} ohneKopf ohneRahmen zusatz={k.nurGruppen || k.nurFelder || tabs(z()) ? undefined : a.kartenZusatz} oben={k.ohneOben || k.nurGruppen || k.nurFelder || tabs(z()) ? undefined : a.kartenOben} einschub={tabs(z()) ? a.fensterEinschub ?? a.kartenEinschub : a.kartenEinschub}
+        abschnitte={k.abschnitte} angabenReiter={k.nurGruppen || k.nurFelder ? undefined : a.fensterReiter} reiterGewaehlt={fensterReiterWahl()[k.objekt] ?? null} onReiterGewaehlt={(t) => setFensterReiterWahl({ ...fensterReiterWahl(), [k.objekt]: t })} feldKontext={a.kartenFeldKontext} reiter={k.nurGruppen || k.nurFelder ? undefined : a.kartenReiter} nurGruppen={k.nurGruppen} nurFelder={k.nurFelder} blaettern={mitBlaettern ? blaettern() : undefined} verborgen={k.verborgen} ohneKi={ohneKi} />}</Show>;
     if (k.schwebend) {
       // solange das Fenster offen ist, gehören hineingezogene Dateien (d+d) zum Eintrag im Fenster
       if (a.fensterDateien && darf('dokument', 'schreiben')) { const vorher = untrack(ablageZiel); createEffect(() => { const z = zeile(); setAblageZiel(z ? a.fensterDateien!(z) : vorher); }); onCleanup(() => setAblageZiel(vorher)); }

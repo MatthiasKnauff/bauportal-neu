@@ -14,6 +14,7 @@ import { DruckNachFormat, formateVon } from './druckformat';
 import { teilPdf } from '../kern/papierformat';
 import type { Formatgruppe } from '../kern/papierformat';
 import { Dialog } from './baukasten/dialog';
+import { karteOeffnen } from './kartendialog';
 import { FeldEingabe } from './baukasten/feld';
 import { SpaltenListe } from './baukasten/spaltenfeld';
 import type { Spaltenwahl } from './baukasten/spalten';
@@ -165,9 +166,12 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   const [stelle, setStelle] = createSignal('seite');
   const einzeln = !a.verzeichnis && !p.mehrere;
   // Ansehen (wer darf, stellt dabei Überschriften, Kopf und Fuß ein), Skizzieren und (für die Büroleitung) Layout. Werte werden im
-  // Ausdruck nicht geändert (29.11.2026 entfernt) – dafür ist der Eintrag selbst da.
+  // Ausdruck nicht getippt (29.11.2026 entfernt) – wie bisher öffnet ein Klick auf einen Wert das Fenster, wo er herkommt (01.12.2026).
   const [modus, setModus] = createSignal<'ansehen' | 'skizzieren' | 'layout'>(p.modus ?? (p.layout && einzeln && einstellen() ? 'layout' : p.unterschreiben?.length && einzeln ? 'skizzieren' : 'ansehen'));
   const [werkzeug, setWerkzeug] = createSignal(WERKZEUG_AB_WERK);
+  // wie bisher „✎ Bearbeitbares zeigen“ (gemerkt): alles, was sich in der Vorschau ändern lässt, mit Rahmen – sonst beim Darüberfahren
+  const [bearbeitbarZeigen, setBearbeitbarZeigen] = createSignal((() => { try { return localStorage.getItem('bp.druck.bearbeitbar') === '1'; } catch { return false; } })());
+  const bearbeitbarUmschalten = (an: boolean) => { setBearbeitbarZeigen(an); try { localStorage.setItem('bp.druck.bearbeitbar', an ? '1' : '0'); } catch { /* ohne Speicher */ } };
   const ziel = druckZiel(a.id, p.objekt);
   const skizze = createMemo(() => (einzeln ? angeheftet(striche(ziel)) : []));
   // gemeinsam (E5): beim Skizzieren die Zeiger der anderen auf diesem Ausdruck
@@ -221,17 +225,40 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
       .aus { opacity: .3; text-decoration: line-through; }
       .leer { opacity: .45; }
       ${modus() === 'layout' ? LAYOUT_CSS : ''}
+      ${modus() === 'ansehen' && einzeln ? `[data-wert], [data-ziel]:not([data-ziel="blatt"]) { cursor: pointer; border-radius: 2px; } [data-wert]:hover, [data-ziel]:not([data-ziel="blatt"]):hover { outline: 1.5px solid #e0a800; outline-offset: 1px; background: #fff8dc; }${bearbeitbarZeigen() ? ' [data-wert], [data-ziel]:not([data-ziel="blatt"]) { outline: 1px dashed #e0a800; outline-offset: 1px; }' : ''}` : ''}
       ${modus() === 'ansehen' && einstellen() ? '[data-stelle] { cursor: pointer; border-radius: 2px; } [data-stelle]:hover { outline: 1.5px dashed #2a5bd7; outline-offset: 2px; } [data-stelle].gewaehlt { outline: 2px solid #2a5bd7; outline-offset: 2px; }' : ''}
-    </style><div class="bogen"><div class="seite${vorlage().stil ? ` ${vorlage().stil}` : ''}" data-ziel="blatt">${druckInhalt(a, m, d, mitTeilen(), modus() === 'ansehen' && einstellen() && !ohne().length)}</div><div class="fuss" data-stelle="seite">${fusszeile(a, m, d, mitTeilen()).replace(/[&<>]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[x]!)}&nbsp;</div></div>`;
+    </style><div class="bogen"><div class="seite${vorlage().stil ? ` ${vorlage().stil}` : ''}" data-ziel="blatt">${druckInhalt(a, m, d, mitTeilen(), modus() === 'ansehen' && einstellen() && !ohne().length, modus() === 'ansehen' && einzeln)}</div><div class="fuss" data-stelle="seite">${fusszeile(a, m, d, mitTeilen()).replace(/[&<>]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[x]!)}&nbsp;</div></div>`;
     uebertragSetzen(wurzel, uebertragMasse(a, mitTeilen(), d));   // Übertrag auf Folgeseiten wie im PDF (kern/uebertrag.ts)
     if (modus() === 'ansehen') wurzel.querySelector(`[data-stelle="${stelle()}"]`)?.classList.add('gewaehlt');
     setGezeichnet((n) => n + 1);   // die Zeichenebene misst die Anker neu
     if (modus() === 'layout' && layoutWahl()) wurzel.querySelector(`[data-layoutfeld="${layoutWahl()}"]`)?.classList.add('gewaehlt');
   });
-  // Einstellen: Überschriften, Kopf und Fuß anklicken – rechts stehen dann ihre Druckeinstellungen
+  // In der Vorschau bearbeiten wie bisher (ava-werkzeuge.js, PV-A1 B1): ein Wert aus den Daten öffnet nur dieses Feld – gespeichert, wo er
+  // herkommt (der Eintrag, sein Projekt, das Büro oder der verwiesene Eintrag); ein Eintrag im Ausdruck (Position, Zeile, Foto) seine Eigenschaften.
+  // Die Vorschau zeichnet sich danach von selbst neu. Überschriften, Kopf und Fuß: rechts ihre Druckeinstellungen.
+  const wertOeffnen = (k: string) => {
+    const [ebene, name] = (k.includes('.') ? k.split('.') : ['', k]) as [string, string];
+    const verweis = ebene && ebene !== 'projekt' && ebene !== 'buero' ? m.felder.find((f) => f.name === ebene && f.art === 'verweis' && f.ziel) : undefined;
+    const objekt = ebene === 'projekt' ? 'projekt' : ebene === 'buero' ? 'buero' : verweis ? verweis.ziel! : a.objekt;
+    const id = ebene === 'projekt' ? projektId() : ebene === 'buero' ? BUERO_ID : verweis ? String(sicht[a.objekt]?.[p.objekt]?.werte[ebene] ?? '') : p.objekt;
+    const f = modell(objekt).felder.find((x) => x.name === name);
+    if (!f || !sicht[objekt]?.[id] || sicht[objekt]![id]!.geloescht) return;
+    karteOeffnen({ objekt, id, titel: f.titel, unter: verweisname(objekt, id) || modell(objekt).titel, nurFelder: [name], breite: 520 });
+  };
+  const eintragOeffnen = (objekt: string, id: string) => {
+    const mm = modell(objekt);
+    karteOeffnen({ objekt, id, titel: `Eigenschaften · ${mm.titel} ${verweisname(objekt, id)}`.trim(),
+      verborgen: mm.felder.filter((f) => f.art === 'verweis' && (f.ziel === a.objekt || f.ziel === 'projekt')).map((f) => f.name) });
+  };
   const klick = (ev: MouseEvent) => {
-    if (modus() !== 'ansehen' || !einstellen()) return;
-    const st = (ev.composedPath()[0] as Element | undefined)?.closest?.('[data-stelle]');
+    if (modus() !== 'ansehen') return;
+    const start = ev.composedPath()[0] as Element | undefined;
+    const wert = einzeln ? start?.closest?.('[data-wert]') : null;
+    if (wert) { wertOeffnen(wert.getAttribute('data-wert')!); return; }
+    const eintrag = einzeln ? start?.closest?.('[data-ziel]:not([data-ziel="blatt"])') : null;
+    if (eintrag) { const [objekt, id] = eintrag.getAttribute('data-ziel')!.split(':') as [string, string]; if (sicht[objekt]?.[id]) { eintragOeffnen(objekt, id); return; } }
+    if (!einstellen()) return;
+    const st = start?.closest?.('[data-stelle]');
     if (st) setStelle(st.getAttribute('data-stelle') ?? 'seite');
   };
   /** mm des Blatts je Bildschirmpunkt (die Vorschau ist auf die Breite gezoomt) */
@@ -297,6 +324,10 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
                   ...(einstellen() && darf('drucklayout', 'schreiben') ? [{ wert: 'layout', titel: 'Layout' }] : [])] }}
                   wert={modus()} onWert={(w) => setModus((w as 'ansehen') || 'ansehen')} />
               </div>
+            </Show>
+            <Show when={einzeln && modus() === 'ansehen'}>
+              <FeldEingabe feld={{ name: 'bearbeitbar', titel: '✎ Bearbeitbares zeigen', art: 'ja_nein' }} wert={bearbeitbarZeigen()} onWert={(w) => bearbeitbarUmschalten(!!w)} />
+              <p class="still-text klein-text">Werte und Positionen in der Vorschau anklicken – geändert wird dort, wo sie herkommen.</p>
             </Show>
             <Show when={modus() === 'skizzieren'}><Skizzenwerkzeug ziel={ziel} wert={werkzeug()} onWert={setWerkzeug} reihe={p.unterschreiben} /></Show>
             <Show when={modus() === 'layout'}><Layouteditor a={a} m={m} e={e} gilt={buero()['seite.vorlage'] ?? ''} setzen={setzen} blatt={blatt} jePx={jePx} blockTitel={(id) => stellschrauben(a, m, id).titel}

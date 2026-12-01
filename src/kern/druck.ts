@@ -296,7 +296,8 @@ const WOCHENTAGE = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', '
  * durch Felder des Büros bzw. Projekts, {datum:wochentag} durch den Wochentag. {a|b}: der erste Platzhalter mit Wert.
  * [ … ] fällt weg, wenn ein Platzhalter darin leer ist (z. B. „[ (bis {frist})]“). werte: ab Werk die des gedruckten Objekts.
  */
-export function einsetzen(vorlage: string, m: ObjektModell, d: Druckdaten, werte: Werte = d.werte): string {
+/** marke: jeden eingesetzten Wert aus den Daten kennzeichnen (Vorschau – „direkt im Ausdruck bearbeiten“ wie bisher), siehe wertMarken. */
+export function einsetzen(vorlage: string, m: ObjektModell, d: Druckdaten, werte: Werte = d.werte, marke = false): string {
   const eins = (k: string): string => {
     const [name, form] = k.split(':') as [string, string | undefined];
     if (name === 'buero') return String(d.buero.name ?? '');
@@ -319,9 +320,17 @@ export function einsetzen(vorlage: string, m: ObjektModell, d: Druckdaten, werte
     return t;
   };
   const wert = (k: string) => k.split('|').map(eins).find((x) => x !== '') ?? '';
+  // gekennzeichnet wird, was aus einem Feld kommt (Objekt, Projekt, Büro, verwiesener Eintrag) – der erste Platzhalter mit Wert
+  const markiert = (k: string) => { const n = k.split('|').find((x) => eins(x) !== ''); const name = n?.split(':')[0] ?? '';
+    const v = n ? eins(n) : ''; return v && name && name !== 'buero' && name !== 'projekt' && name !== 'heute' && !name.startsWith('eigen.') && !(d.extra && name in d.extra) ? `${MARKE[0]}${name}${MARKE[1]}${v}${MARKE[2]}` : v; };
   return vorlage.replace(/\[([^\[\]]*\{[^\[\]]*)\]/g, (_g, innen: string) => ([...innen.matchAll(/\{([a-z0-9_.:|]+)\}/g)].every((x) => wert(x[1]!) !== '') ? innen : ''))
-    .replace(/\{([a-z0-9_.:|]+)\}/g, (_g, k: string) => wert(k)).replace(/\s+/g, ' ').trim();
+    .replace(/\{([a-z0-9_.:|]+)\}/g, (_g, k: string) => (marke ? markiert(k) : wert(k))).replace(/\s+/g, ' ').trim();
 }
+
+/** Zeichen, die einen eingesetzten Wert umschließen (Name, Wert) – nach dem Maskieren zu <span class="wert" data-wert="…"> (wertMarken). */
+const MARKE = ['\u0001', '\u0002', '\u0003'] as const;
+/** Gekennzeichnete Werte im fertigen HTML zu anklickbaren Stellen machen (data-wert: Feld, projekt.feld, buero.feld oder verweis.feld). */
+export const wertMarken = (html: string): string => html.replace(/\u0001([a-z0-9_.]+)\u0002([^\u0001-\u0003]*)\u0003/g, '<span class="wert" data-wert="$1">$2</span>');
 
 /** Platzhalter, die ein Text dieses Ausdrucks verwenden kann – für die Erklärung im Einstellfeld. */
 export const platzhalter = (m: ObjektModell): string[] => ['buero', 'projekt', ...m.felder.filter((f) => f.art !== 'verweis' && f.art !== 'langtext' && !f.verborgen).map((f) => f.name)];
@@ -478,7 +487,13 @@ export const CSS = (schrift: number) => `
  * damit man es wieder einschalten kann; leere Textblöcke stehen als Platzhalter da.
  */
 /** werte: Werte aus den Daten direkt bearbeitbar kennzeichnen (Vorschau, Art „Bearbeiten“). */
-export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Einstellungen, bearbeiten = false): string {
+export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Einstellungen, bearbeiten = false, marken = false): string {
+  // Werte aus den Daten (Vorschau): anklickbar – geändert wird dort, wo sie herkommen
+  const ein = (t: string) => einsetzen(t, m, d, d.werte, marken);
+  const wertHuelle = (name: string, innen: string, tag = 'span') => (marken ? `<${tag} class="wert" data-wert="${name}">${innen}</${tag}>` : innen);
+  // ein leerer Wert lässt sich auch anklicken (wie bisher): der erste Platzhalter aus den Daten im Text
+  const leerHuelle = (vorlage: string, leer: string) => { const k = marken ? [...vorlage.matchAll(/\{([a-z0-9_.:|]+)\}/g)].flatMap((x) => x[1]!.split('|')).map((x) => x.split(':')[0]!)
+    .find((x) => x !== 'buero' && x !== 'projekt' && x !== 'heute' && !x.startsWith('eigen.') && !(d.extra && x in d.extra)) : undefined; return k ? wertHuelle(k, leer) : leer; };
   const aus = (stelle: string) => e[`${stelle}.aus`] === 'ja';
   const huelle = (stelle: string, klasse: string, innen: string, tag = 'div') =>
     aus(stelle) && !bearbeiten ? '' : `<${tag} class="${klasse}${aus(stelle) ? ' aus' : ''}" data-stelle="${stelle}">${innen}</${tag}>`;
@@ -487,15 +502,15 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
   const teile = vorlage.bloecke.map((b) => {
     if (b.art === 'formularkopf') {
       const rechts = d.logo ? `<img class="logo" src="${sicher(d.logo)}" alt="">` : `<b>${sicher(String(d.buero.name ?? ''))}</b>`;
-      return huelle(b.id, 'formkopf', `<span class="formtitel" data-stelle="${b.id}.text">${sicher(einsetzen(e[`${b.id}.text`] || b.text, m, d))}</span>${rechts}`);
+      return huelle(b.id, 'formkopf', `<span class="formtitel" data-stelle="${b.id}.text">${sicher(ein(e[`${b.id}.text`] || b.text))}</span>${rechts}`);
     }
     if (b.art === 'raster') {
       // Spaltenbreite fest in Prozent der Zeile (Rand und Innenabstand eingerechnet): sonst teilte jede Zeile nur den Platz nach Abzug ihrer
       // eigenen Innenabstände auf – Kopf- und Wertezeile wurden verschieden breit und die senkrechten Linien standen versetzt
       const breite = (c: RasterZelle, z: RasterZeile) => `flex: 0 0 ${(((c.breite ?? 1) / z.zellen.reduce((n, x) => n + (x.breite ?? 1), 0)) * 100).toFixed(4)}%`;
       const zelle = (c: RasterZelle, mitTitel: boolean, z: RasterZeile, klasse = '') => {
-        const unter = (c.unter ?? []).map((t) => einsetzen(t, m, d)).filter(Boolean).join(' · ');
-        return `<div class="zelle${klasse}${c.gross ? ' gross' : ''}${c.grau ? ' grau' : ''}${c.mitte ? ' mitte' : ''}" style="${breite(c, z)}">${mitTitel ? `<small>${sicher(c.titel)}</small>` : ''}<span>${sicher(einsetzen(c.text, m, d)) || '&nbsp;'}</span>${unter ? `<em>${sicher(unter)}</em>` : ''}</div>`;
+        const unter = (c.unter ?? []).map((t) => ein(t)).filter(Boolean).join(' · ');
+        return `<div class="zelle${klasse}${c.gross ? ' gross' : ''}${c.grau ? ' grau' : ''}${c.mitte ? ' mitte' : ''}" style="${breite(c, z)}">${mitTitel ? `<small>${sicher(c.titel)}</small>` : ''}<span>${sicher(ein(c.text)) || leerHuelle(c.text, '&nbsp;')}</span>${unter ? `<em>${sicher(unter)}</em>` : ''}</div>`;
       };
       return huelle(b.id, 'raster', b.zeilen.map((z) => z.kopf === 'zeile'
         ? `<div class="rasterzeile kopfzeile">${z.zellen.map((c) => `<div class="zelle" style="${breite(c, z)}">${sicher(c.titel)}</div>`).join('')}</div><div class="rasterzeile">${z.zellen.map((c) => zelle(c, false, z)).join('')}</div>`
@@ -503,7 +518,7 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
     }
     if (b.art === 'haken') {
       if (b.gross) return huelle(b.id, 'haken gross', b.felder.map((n) => `<span><small>${sicher(feld(n).titel)}</small><i class="kaestchen${d.werte[n] ? ' an' : ''}">${d.werte[n] ? '✓' : ''}</i></span>`).join(''));
-      return huelle(b.id, 'haken', `${b.titel ? `<b>${sicher(einsetzen(e[`${b.id}.titel`] || b.titel, m, d))}</b>` : ''}${b.felder.map((n) => `<span><i class="kaestchen${d.werte[n] ? ' an' : ''}"></i>${sicher(feld(n).titel)}</span>`).join('')}`);
+      return huelle(b.id, 'haken', `${b.titel ? `<b>${sicher(ein(e[`${b.id}.titel`] || b.titel))}</b>` : ''}${b.felder.map((n) => `<span><i class="kaestchen${d.werte[n] ? ' an' : ''}"></i>${sicher(feld(n).titel)}</span>`).join('')}`);
     }
     if (b.art === 'kasten') {
       const k = d.modell(b.objekt), zeilen = d.kinder(b.id);
@@ -514,7 +529,7 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
         const fertig = b.erledigt && z[b.erledigt];
         return `<p data-ziel="${k.name}:${id}">${vorne ? `<b>${sicher(vorne)}</b> ` : ''}${fertig ? `<s>${text}</s> (erledigt)` : text}</p>`;
       };
-      return huelle(b.id, 'kasten', `<h2 data-stelle="${b.id}">${sicher(einsetzen(e[`${b.id}.titel`] || b.titel, m, d))}</h2><div class="kasteninhalt">${zeilen.map((z) => eintrag(z.werte, z.id)).join('')}<p class="frei">&nbsp;</p></div>`);
+      return huelle(b.id, 'kasten', `<h2 data-stelle="${b.id}">${sicher(ein(e[`${b.id}.titel`] || b.titel))}</h2><div class="kasteninhalt">${zeilen.map((z) => eintrag(z.werte, z.id)).join('')}<p class="frei">&nbsp;</p></div>`);
     }
     if (b.art === 'briefkopf') {
       const anschrift = [d.buero.strasse, [d.buero.plz, d.buero.ort].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
@@ -522,8 +537,8 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
       return huelle(b.id, 'briefkopf', `${d.logo ? `<img class="logo" src="${sicher(d.logo)}" alt="">` : ''}<div class="buero"><b>${sicher(String(d.buero.name || 'Büro'))}</b><small>${sicher(anschrift)}${anschrift && draht ? '<br>' : ''}${sicher(draht)}</small></div>${d.projekt ? `<div class="rechts"><small>Projekt</small><b>${sicher(d.projekt)}</b></div>` : ''}`);
     }
     if (b.art === 'titel') {
-      const unter = einsetzen(e[`${b.id}.unter`] ?? b.unter ?? '', m, d);
-      return huelle(b.id, 'titelblock', `<h1 data-stelle="${b.id}.text">${sicher(einsetzen(e[`${b.id}.text`] || b.text, m, d))}</h1>${unter || bearbeiten ? `<div class="unter" data-stelle="${b.id}.unter">${sicher(unter) || '&nbsp;'}</div>` : ''}`);
+      const unter = ein(e[`${b.id}.unter`] ?? b.unter ?? '');
+      return huelle(b.id, 'titelblock', `<h1 data-stelle="${b.id}.text">${sicher(ein(e[`${b.id}.text`] || b.text))}</h1>${unter || bearbeiten ? `<div class="unter" data-stelle="${b.id}.unter">${sicher(unter) || '&nbsp;'}</div>` : ''}`);
     }
     if (b.art === 'felder') {
       // Angaben ohne Wert stehen nicht im Ausdruck (in der Vorschau zum Einstellen bleiben sie sichtbar)
@@ -531,11 +546,11 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
       const mitWert = (n: string) => bearbeiten || linie(n) || feld(n).art === 'ja_nein' || (d.werte[n] !== '' && d.werte[n] != null && feldtext(feld(n), d.werte[n], d.verweis) !== '');
       const kopf = b.titel ? `<h2>${sicher(e[`${b.id}.titel`] || b.titel)}</h2>` : '';
       if (kopf && !b.felder.some(mitWert)) return '';   // Überschrift ohne Angaben darunter steht nicht im Ausdruck
-      return huelle(b.id, `felder${b.einspaltig ? ' einspaltig' : ''}`, kopf + b.felder.filter(mitWert).map((n) => huelle(`${b.id}.${n}`, 'zeile', `<dt>${sicher(e[`${b.id}.${n}.titel`] || feld(n).titel)}</dt><dd>${linie(n) ? '<span class="linie"></span>' : sicher(feld(n).art === 'ja_nein' ? (d.werte[n] ? 'Ja' : 'Nein') : feldtext(feld(n), d.werte[n], d.verweis)) || '–'}</dd>`)).join(''), 'dl');
+      return huelle(b.id, `felder${b.einspaltig ? ' einspaltig' : ''}`, kopf + b.felder.filter(mitWert).map((n) => huelle(`${b.id}.${n}`, 'zeile', `<dt>${sicher(e[`${b.id}.${n}.titel`] || feld(n).titel)}</dt><dd>${linie(n) ? '<span class="linie"></span>' : wertHuelle(n, sicher(feld(n).art === 'ja_nein' ? (d.werte[n] ? 'Ja' : 'Nein') : feldtext(feld(n), d.werte[n], d.verweis)) || '–')}</dd>`)).join(''), 'dl');
     }
     if (b.art === 'unterschriften') {
       return huelle(b.id, 'unterschriften', b.parteien.map((t) => {
-        if (typeof t === 'string') return `<div><span class="linie"></span><small>Ort, Datum · ${sicher(einsetzen(t, m, d))}</small></div>`;
+        if (typeof t === 'string') return `<div><span class="linie"></span><small>Ort, Datum · ${sicher(ein(t))}</small></div>`;
         const bild = t.bild ? String(d.werte[t.bild] ?? '') : '', wer = t.name ? String(d.werte[t.name] ?? '') : '';
         const auf = bild ? `<img src="${sicher(d.bild(bild, 'bild'))}" alt="">` : t.fehlt && d.werte[t.fehlt] === true ? '<em>nicht anwesend</em>' : '';
         return `<div><span class="linie">${auf}</span><small>${sicher(t.text)}${wer ? `<br>${sicher(wer)}` : ''}</small></div>`;
@@ -568,18 +583,18 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
     if (b.art === 'bilder') {
       const bilder = d.kinder(b.id);
       if (!bilder.length && !bearbeiten) return '';
-      const spalten = e[`${b.id}.spalten`] || String(b.spalten ?? 2), unter = b.unter ? einsetzen(b.unter, m, d) : '';
+      const spalten = e[`${b.id}.spalten`] || String(b.spalten ?? 2), unter = b.unter ? ein(b.unter) : '';
       return huelle(b.id, `bilder${bilder.length ? '' : ' leer'}${spalten === '1' ? ' eins' : spalten === '3' ? ' drei' : ''}${b.neueSeite ? ' neueseite' : ''}`, `<h2>${sicher(e[`${b.id}.titel`] || b.titel)}</h2>${unter ? `<div class="unter bildunter">${sicher(unter)}</div>` : ''}<div class="bildraster">${
         bilder.map((z, i) => `<figure data-ziel="${b.objekt}:${z.id}"><img src="${sicher(d.bild(z.id))}" alt=""><figcaption>${b.nummern ? `<b>Foto ${i + 1}</b> ` : ''}${sicher(String(z.werte[b.beschriftung] ?? ''))}</figcaption></figure>`).join('') || '–'}</div>`);
     }
-    if (b.art === 'absatz') { const t = einsetzen(e[`${b.id}.text`] || b.text, m, d); return t.trim() || bearbeiten ? huelle(b.id, `absatz${b.strich ? ' strich' : ''}`, `<p>${sicher(t)}</p>`) : ''; }
-    if (b.art === 'kapitel') return huelle(b.id, 'kapitel', `<h2>${sicher(einsetzen(e[`${b.id}.text`] || b.text, m, d))}</h2>`);
+    if (b.art === 'absatz') { const t = ein(e[`${b.id}.text`] || b.text); return t.trim() || bearbeiten ? huelle(b.id, `absatz${b.strich ? ' strich' : ''}`, `<p>${sicher(t)}</p>`) : ''; }
+    if (b.art === 'kapitel') return huelle(b.id, 'kapitel', `<h2>${sicher(ein(e[`${b.id}.text`] || b.text))}</h2>`);
     if (b.art === 'umbruch') return huelle(b.id, 'umbruch', '');
     if (b.art === 'angaben') {
-      const t = (x: string) => einsetzen(x, m, d).trim();
+      const t = (x: string) => ein(x).trim();
       return huelle(b.id, 'angaben', b.zeilen.map((z) => {
-        if ('paar' in z) return `<div class="paar">${z.paar.map((p) => `<span><dt>${sicher(p.titel)}</dt><dd>${sicher(t(p.text)) || '–'}</dd></span>`).join('')}</div>`;
-        const w = t(z.text); return w || z.immer || bearbeiten ? `<div><dt>${sicher(z.titel)}</dt><dd>${sicher(w)}</dd></div>` : '';
+        if ('paar' in z) return `<div class="paar">${z.paar.map((p) => `<span><dt>${sicher(p.titel)}</dt><dd>${sicher(t(p.text)) || leerHuelle(p.text, '–')}</dd></span>`).join('')}</div>`;
+        const w = t(z.text); return w || z.immer || bearbeiten ? `<div><dt>${sicher(z.titel)}</dt><dd>${sicher(w) || leerHuelle(z.text, marken ? '&emsp;&emsp;' : '')}</dd></div>` : '';
       }).join(''));
     }
     if (b.art === 'summenkasten') return huelle(b.id, 'summenkasten', `<h2>${sicher(b.titel)}</h2>${b.zeilen.map((z) => `<div class="${z.fett ? 'fett' : ''}"><span>${sicher(z.text)}</span><span class="punkte">……………………… €</span></div>`).join('')}<div class="unten">${b.unten.map((u) => `<small>${sicher(u)}</small>`).join('')}</div>`);
@@ -590,26 +605,26 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
     // Kapitel aus den Absätzen (wie bisher die Vorbemerkungen): kurze erste Zeile ohne Punkt am Ende wird Überschrift
     const absaetze = () => text.split(/\n\s*\n/).filter((x) => x.trim()).map((ab) => { const z = ab.trim().split('\n');
       return z.length > 1 && z[0]!.length < 80 && !/[.,]$/.test(z[0]!.trim()) ? `<h3>${sicher(z[0]!.trim())}</h3><p>${sicher(z.slice(1).join('\n'))}</p>` : `<p>${sicher(ab.trim())}</p>`; }).join('');
-    return huelle(b.id, `textblock${text ? '' : ' leer'}${b.kapitel ? ' kapitel' : ''}`, `<h2>${sicher(e[`${b.id}.titel`] || b.titel || feld(b.feld).titel)}</h2>${b.kapitel && text ? absaetze() : `<p>${sicher(text) || '–'}</p>`}`);
+    return huelle(b.id, `textblock${text ? '' : ' leer'}${b.kapitel ? ' kapitel' : ''}`, `<h2>${sicher(e[`${b.id}.titel`] || b.titel || feld(b.feld).titel)}</h2>${wertHuelle(b.feld, b.kapitel && text ? absaetze() : `<p>${sicher(text) || '–'}</p>`, 'div')}`);
   });
   const l = vorlage.layout;
-  if (!l) return teile.join('');
+  if (!l) return wertMarken(teile.join(''));
   // Übertrag auf Folgeseiten (Stufe B, wie bisher „Inhalt auf Folgeseiten beginnt bei“): der Kopf einer Tabelle wiederholt sich auf
   // jeder Seite – als leerer Streifen bis „folgeOben“ hält er auf den Folgeseiten den Platz der Felder „auf allen Seiten“ frei; die erste
   // Seite bekommt den Rest bis „inhaltOben“ dazu. Die Seite selbst beginnt mit Layout an der Papierkante (vorlageVon).
   const streifen = l.folgeOben, erste = Math.max(0, l.inhaltOben - streifen);
-  const fluss = `<table class="folgeseiten"><thead><tr><td><div style="height:${streifen}mm"></div></td></tr></thead><tbody><tr><td>${teile.join('')}</td></tr></tbody></table>`;
-  const html = layoutFelder(l, vorlage.rand, m, d) + (erste ? `<div class="layout-abstand" style="height:${erste}mm"></div>` : '') + fluss;
+  const fluss = `<table class="folgeseiten"><thead><tr><td><div style="height:${streifen}mm"></div></td></tr></thead><tbody><tr><td>${wertMarken(teile.join(''))}</td></tr></tbody></table>`;
+  const html = layoutFelder(l, vorlage.rand, m, d, marken) + (erste ? `<div class="layout-abstand" style="height:${erste}mm"></div>` : '') + fluss;
   return html;
 }
 
 /** Die Felder eines Layouts auf der Seite (mm ab dem Papierrand; oben beginnt die Seite mit Layout an der Papierkante).
  *  Felder „auf allen Seiten“ stehen im PDF auf jeder Seite (position: fixed beim Drucken). */
-function layoutFelder(l: Layout, r: Rand, m: ObjektModell, d: Druckdaten): string {
+function layoutFelder(l: Layout, r: Rand, m: ObjektModell, d: Druckdaten, marken = false): string {
   const felder = l.felder.map((f) => {
     const stil = `left:${f.x - r.links}mm;top:${f.y - r.oben}mm;width:${f.w}mm;height:${f.h}mm;font-size:${f.groesse ?? 10}pt;${f.fett ? 'font-weight:700;' : ''}${f.ausrichtung && f.ausrichtung !== 'links' ? `text-align:${f.ausrichtung === 'mitte' ? 'center' : 'right'};` : ''}`;
     const innen = f.art === 'logo' ? (d.logo ? `<img src="${sicher(d.logo)}" alt="">` : '')
-      : f.art === 'linie' ? '' : (f.inhalt ?? '').split('\n').map((z) => sicher(einsetzen(z, m, d))).filter(Boolean).join('<br>');
+      : f.art === 'linie' ? '' : (f.inhalt ?? '').split('\n').map((z) => wertMarken(sicher(einsetzen(z, m, d, d.werte, marken)))).filter(Boolean).join('<br>');
     return `<div class="lf lf-${f.art}${f.seiten === 'alle' ? ' alle' : ''}" data-layoutfeld="${sicher(f.id)}" style="${stil}">${innen}</div>`;
   }).join('');
   return `<div class="layoutfelder">${felder}</div>`;

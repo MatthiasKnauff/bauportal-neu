@@ -128,8 +128,8 @@ main { flex: 1; min-height: 0; display: flex; }
 /* Fenster „Eigenschaften“ einer Position wie bisher: Beschriftung links neben dem Feld (Stellschraube angabenReiter.links) */
 .karte fieldset.beschriftung-links { display: grid; grid-template-columns: calc(150 * var(--px)) minmax(0, 1fr); gap: calc(8 * var(--px)) calc(12 * var(--px)); align-items: center; }
 .karte fieldset.beschriftung-links > .feld { display: contents; }
-.karte fieldset.beschriftung-links > .feld > label { grid-column: 1; }
-.karte fieldset.beschriftung-links > .feld > :not(label), .karte fieldset.beschriftung-links > :not(.feld) { grid-column: 2; }
+.karte fieldset.beschriftung-links > .feld > label:first-child { grid-column: 1; }   /* nur die Beschriftung – ein Schalter im Feld ist auch ein <label> */
+.karte fieldset.beschriftung-links > .feld > :not(label:first-child), .karte fieldset.beschriftung-links > :not(.feld) { grid-column: 2; }
 .karte fieldset.beschriftung-links .feld.ohne-beschriftung { display: block; }
 .pos-schalter-feld { display: grid; grid-template-columns: 1fr 1fr; gap: calc(6 * var(--px)) calc(12 * var(--px)); }
 .pos-schalter { display: flex; align-items: center; gap: calc(8 * var(--px)); font-size: calc(13 * var(--px)); } .pos-schalter.gesperrt { color: var(--text-still); }

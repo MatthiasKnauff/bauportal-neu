@@ -80,6 +80,7 @@ export function Detailkarte(p: {
    *  was drinsteht („2 eigene Werte · sonst vom Projekt“); offen/zu gemerkt (schluessel). oben: ein erster Abschnitt aus diesen Feldern
    *  (aus allen Gruppen, z. B. „Nur dieses LV“), kurz: eigene Kopfzeile dafür. */
   ohneKi?: boolean;                        // ohne „KI-Vorschlag“ an langen Texten (z. B. im Fenster „Eigenschaften“ einer Position, kommt später)
+  nurFelder?: string[];                    // nur diese Felder (wie bisher: Klick auf einen Wert in der Druckvorschau – geändert, wo er herkommt)
   abschnitte?: { schluessel: string; oben?: { titel: string; felder: string[]; kurz?: (z: Zeile) => string } };
   bestaetigen?: boolean;                   // statt × unten Abbrechen (nimmt mit Rückfrage alles seit dem Öffnen zurück) und OK – beides ruft onZu
 }) {
@@ -128,6 +129,11 @@ export function Detailkarte(p: {
     <Show when={!schreiben()}><p class="still-text klein-text">Du kannst diese Angaben ansehen, aber nicht ändern.</p></Show>
   </>;
   const alleReiter = () => { const t = tabs(); return t && t.length === 1 && !reiterListe().length ? undefined : t ? [...t.map((x) => ({ titel: x.titel, inhalt: tabInhalt(x) })), ...reiterListe()] : reiterListe().length ? [{ titel: p.modell.titel, inhalt: angaben }, ...reiterListe()] : undefined; };
+  // ---- nur einzelne Felder (Stellschraube nurFelder) ----
+  const nurDiese = () => <>
+    <fieldset data-gruppe=""><For each={p.nurFelder!.map((n) => p.modell.felder.find((f) => f.name === n)).filter((f): f is Feld => !!f)}>{(f) => feldZeile(f)}</For></fieldset>
+    <Show when={!schreiben()}><p class="still-text klein-text">Du kannst diese Angaben ansehen, aber nicht ändern.</p></Show>
+  </>;
   // ---- Abschnitte (Stellschraube abschnitte) ----
   const abschnittListe = createMemo(() => {
     const a = p.abschnitte; if (!a) return [];
@@ -192,10 +198,10 @@ export function Detailkarte(p: {
           <span>{b().nr} von {b().anzahl}</span>
           <button class="knopf klein still" aria-label="Nächster Eintrag" disabled={b().nr >= b().anzahl} onClick={() => b().onSchritt(1)}>›</button>
         </div>); }}</Show>}
-      reiter={alleReiter()}
+      reiter={p.nurFelder ? undefined : alleReiter()}
       reiterWahl={p.onReiterGewaehlt ? Math.max(0, (alleReiter() ?? []).findIndex((r, i) => i > 0 && r.titel === p.reiterGewaehlt)) : reiter()}
       onReiterWahl={(i) => (p.onReiterGewaehlt ? p.onReiterGewaehlt(i ? alleReiter()?.[i]?.titel ?? null : null) : setReiter(i))}>
-      {tabs()?.length === 1 && !reiterListe().length ? tabInhalt(tabs()![0]!)() : angaben()}
+      {p.nurFelder ? nurDiese() : tabs()?.length === 1 && !reiterListe().length ? tabInhalt(tabs()![0]!)() : angaben()}
     </Kartenrahmen>
   );
 }
