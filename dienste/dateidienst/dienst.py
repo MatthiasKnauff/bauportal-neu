@@ -918,19 +918,30 @@ def formularfelder(daten: bytes) -> list[dict]:
     from pypdf import PdfReader
     rd = PdfReader(io.BytesIO(daten))
     seite_von: dict[str, int] = {}
+    lagen: dict[str, list[dict]] = {}   # wo jedes Feld auf dem Blatt steht (Anteil der Seite, y von oben) – für „Im PDF ausfüllen“ (wie bisher)
     for i, s in enumerate(rd.pages):
+        bx = s.mediabox
+        x0, y0, bw, bh = float(bx.left), float(bx.bottom), float(bx.width) or 1.0, float(bx.height) or 1.0
         for a in s.get("/Annots") or []:
             o = a.get_object()
             n = o.get("/T") or (o.get("/Parent") or {}).get("/T") if hasattr(o, "get") else None
             if n is not None:
                 seite_von.setdefault(str(n), i + 1)
+                r = o.get("/Rect")
+                if r and len(r) == 4:
+                    lx, ly, rx, ry = (float(v) for v in r)
+                    ap = (o.get("/AP") or {}).get("/N") if hasattr(o.get("/AP") or {}, "get") else None
+                    an = next((str(k) for k in (ap.keys() if hasattr(ap, "keys") else []) if str(k) != "/Off"), "")
+                    lagen.setdefault(str(n), []).append({"seite": i + 1, "x": round((min(lx, rx) - x0) / bw, 5), "y": round(1 - (max(ly, ry) - y0) / bh, 5),
+                                                         "w": round(abs(rx - lx) / bw, 5), "h": round(abs(ry - ly) / bh, 5), "an": an})
     aus = []
     for name, f in (rd.get_fields() or {}).items():
         typ = f.get("/FT")
         zustaende = [str(x) for x in (f.get("/_States_", []) or []) if x != "/Off"] if typ == "/Btn" else []
         aus.append({"name": name, "tu": str(f.get("/TU") or ""), "typ": {"/Tx": "text", "/Btn": "kreuz", "/Ch": "wahl"}.get(typ, "text"),
                     "an": (zustaende[0] if zustaende else "/Yes") if typ == "/Btn" else "", "zustaende": zustaende,
-                    "radio": bool(int(f.get("/Ff") or 0) & 32768), "seite": seite_von.get(name.split(".")[-1], 0)})
+                    "radio": bool(int(f.get("/Ff") or 0) & 32768), "seite": seite_von.get(name.split(".")[-1], 0),
+                    "mehrzeilig": typ == "/Tx" and bool(int(f.get("/Ff") or 0) & 4096), "lagen": lagen.get(name.split(".")[-1], [])})
     return aus
 
 

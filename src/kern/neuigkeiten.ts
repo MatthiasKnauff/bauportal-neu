@@ -15,6 +15,10 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-02-bauantrag-impdf', zeit: '2026-12-02T10:00', stand: 'NEU', app: 'bauantrag', ansicht: 'verfahren', titel: 'Bauantrag: Im PDF ausfüllen, eigene Unterlagen',
+    text: 'Rechts neben „PDF“ wieder der Reiter „Im PDF ausfüllen“: der gewählte Vordruck mit seinen Feldern zum Eintragen – blau gehört zum Antrag (die Änderung landet dort, wo der Wert herkommt, z. B. in den Projektdaten), gelb ist eine Angabe der Vordrucke, rot umrandet noch leer. In Schritt 1 wieder „Eigene Unterlagen“ (Formular der Stadt, Nachbarzustimmung …): ablegen oder hineinziehen (d+d) – sie stehen links und kommen ins Antragspaket.' },
+  { id: '2026-12-02-druck-positionsfenster', zeit: '2026-12-02T10:00', stand: 'NEU', app: 'ava', titel: 'Druckvorschau: Position öffnet dasselbe Fenster wie in der Tabelle',
+    text: 'Eine Position in der Druckvorschau angeklickt öffnet jetzt genau das Fenster „Eigenschaften“ wie aus dem LV – schwebend, mit ↑ ↓ durch die Positionen in der Reihenfolge des Ausdrucks.' },
   { id: '2026-12-02-bauantrag-links', zeit: '2026-12-02T09:30', stand: '916694d', app: 'bauantrag', ansicht: 'verfahren', titel: 'Bauantrag: links Vordrucke und Pläne, Gebäudeklasse als Skizzen',
     text: 'Links unter den Schritten stehen wie bisher die gewählten amtlichen Vordrucke (mit „n offen“ oder ✓) und die Pläne & Anlagen mit ihrem Stand (✓ · fehlt · später · –). Ein Klick zeigt den Vordruck ausgefüllt bzw. den Plan rechts im Reiter „PDF“; „← Antragspaket“ führt zurück. Auch eine PDF-Datei an einer Bauvorlage steht beim Anklicken rechts. Die Gebäudeklasse wählt man wieder an den fünf Skizzen (GK 1–5 mit 7-m- und 13-m-Linie).' },
   { id: '2026-12-02-bauantrag-wie-bisher', zeit: '2026-12-02T09:00', stand: 'c79cb99', app: 'bauantrag', ansicht: 'verfahren', titel: 'Bauantrag wie bisher: Schritte, Menüleiste, PDF rechts',

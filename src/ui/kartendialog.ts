@@ -1,6 +1,7 @@
 // Eine Detailkarte als Fenster über der Ansicht (wie bisher „Projektdaten …“ und „Ausschreibungsdaten …“): man bleibt, wo man ist.
 // Hier nur der Auftrag; gezeigt wird das Fenster in ansichten.tsx (dort sitzen die Stellschrauben der Karten).
 import { createSignal } from 'solid-js';
+import { sicht } from './unterbau/abgleich';
 
 export interface KartenAuftrag { objekt: string; id: string; titel: string; ohneOben?: boolean; nurGruppen?: string[] /* nur diese Abschnitte der Karte (z. B. die Ausschreibungsdaten des Projekts) */
   /** Stellschraube: ‹ › blättert durch diese Einträge (z. B. die Positionen eines LV, wie bisher „Eigenschaften“ ↑ ↓); titelVon: Titel je Eintrag */
@@ -26,3 +27,8 @@ const [karteImFenster, setKarteImFenster] = createSignal<KartenAuftrag | null>(n
 export { karteImFenster, setKarteImFenster };
 /** Karte eines Eintrags im Fenster öffnen (ohneOben: ohne den Überblick über den Feldern, nur die Angaben). */
 export const karteOeffnen = (a: KartenAuftrag) => setKarteImFenster(a);
+
+/** Das Fenster „Eigenschaften“ einer Position – überall dasselbe (LV-Tabelle, Druckvorschau): schwebend, ↑ ↓ durch die Reihe. */
+export const positionsTitel = (id: string) => { const w = sicht.lv_position?.[id]?.werte; return `Eigenschaften · ${w?.art === 'titel' ? 'Gliederungspunkt' : 'Position'} ${String(w?.oz ?? '')} ${String(w?.kurztext ?? '').slice(0, 50)}`.trim(); };
+export const positionsfenster = (id: string, o: { reihe: () => string[]; onEintrag?: (id: string) => void; neu?: (nach: string) => string | undefined }) =>
+  karteOeffnen({ objekt: 'lv_position', id, titel: positionsTitel(id), titelVon: positionsTitel, reihe: o.reihe, onEintrag: o.onEintrag, verborgen: ['projekt', 'lv', 'reihe'], schwebend: true, neu: o.neu });

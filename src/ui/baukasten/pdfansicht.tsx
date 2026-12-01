@@ -4,7 +4,8 @@ import { For, Show, createResource, createSignal, onCleanup, onMount, type JSX }
 
 /** Stellschraube darueber: was über den Seiten liegt (z. B. die Zeichenebene der Skizze) – im selben Kasten wie die Seiten,
  *  je Seite ein Element data-ziel="seite:<n>" als Anker. */
-export function PdfAnsicht(p: { inhalt: Blob; titel?: string; darueber?: JSX.Element }) {
+/** Stellschraube aufSeite: was auf einer Seite liegt (z. B. Eingabefelder beim „Im PDF ausfüllen“) – in Prozent der Seite gesetzt. */
+export function PdfAnsicht(p: { inhalt: Blob; titel?: string; darueber?: JSX.Element; aufSeite?: (nr: number) => JSX.Element }) {
   let kasten!: HTMLDivElement;
   const [breite, setBreite] = createSignal(0);
   onMount(() => { const ro = new ResizeObserver(() => setBreite(kasten.clientWidth)); ro.observe(kasten); onCleanup(() => ro.disconnect()); });
@@ -22,13 +23,13 @@ export function PdfAnsicht(p: { inhalt: Blob; titel?: string; darueber?: JSX.Ele
   return (
     <div class="pdf-ansicht" ref={kasten} role="document" aria-label={p.titel ?? 'PDF'}>
       <Show when={!dok.error} fallback={<p class="fehler-text">Das PDF lässt sich nicht anzeigen.</p>}>
-        <div class="pdf-seiten"><For each={seiten()}>{(n) => <PdfSeite dok={dok()!} nr={n} breite={breite()} />}</For>{p.darueber}</div>
+        <div class="pdf-seiten"><For each={seiten()}>{(n) => <PdfSeite dok={dok()!} nr={n} breite={breite()} auf={p.aufSeite?.(n)} />}</For>{p.darueber}</div>
       </Show>
     </div>
   );
 }
 
-function PdfSeite(p: { dok: { getPage: (n: number) => Promise<import('pdfjs-dist').PDFPageProxy> }; nr: number; breite: number }) {
+function PdfSeite(p: { dok: { getPage: (n: number) => Promise<import('pdfjs-dist').PDFPageProxy> }; nr: number; breite: number; auf?: JSX.Element }) {
   let leinwand!: HTMLCanvasElement;
   let lauf: { cancel: () => void } | null = null;
   const zeichnen = async () => {
@@ -45,6 +46,7 @@ function PdfSeite(p: { dok: { getPage: (n: number) => Promise<import('pdfjs-dist
   return (
     <div class="pdf-blatt" data-ziel={`seite:${p.nr}`}>
       <canvas ref={leinwand} class="pdf-seite" aria-label={`Seite ${p.nr}`} />
+      {p.auf}
     </div>
   );
 }

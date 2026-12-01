@@ -14,7 +14,7 @@ import { DruckNachFormat, formateVon } from './druckformat';
 import { teilPdf } from '../kern/papierformat';
 import type { Formatgruppe } from '../kern/papierformat';
 import { Dialog } from './baukasten/dialog';
-import { karteOeffnen } from './kartendialog';
+import { karteOeffnen, positionsfenster } from './kartendialog';
 import { FeldEingabe } from './baukasten/feld';
 import { SpaltenListe } from './baukasten/spaltenfeld';
 import type { Spaltenwahl } from './baukasten/spalten';
@@ -246,6 +246,8 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
     karteOeffnen({ objekt, id, titel: f.titel, unter: verweisname(objekt, id) || modell(objekt).titel, nurFelder: [name], breite: 520 });
   };
   const eintragOeffnen = (objekt: string, id: string) => {
+    // eine Position: dasselbe Fenster wie aus der LV-Tabelle, ↑ ↓ in der Reihenfolge des Ausdrucks
+    if (objekt === 'lv_position') { positionsfenster(id, { reihe: () => [...(blatt.shadowRoot?.querySelectorAll('[data-ziel^="lv_position:"]') ?? [])].map((x) => x.getAttribute('data-ziel')!.slice('lv_position:'.length)) }); return; }
     const mm = modell(objekt);
     karteOeffnen({ objekt, id, titel: `Eigenschaften · ${mm.titel} ${verweisname(objekt, id)}`.trim(),
       verborgen: mm.felder.filter((f) => f.art === 'verweis' && (f.ziel === a.objekt || f.ziel === 'projekt')).map((f) => f.name) });

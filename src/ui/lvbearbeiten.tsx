@@ -48,7 +48,7 @@ import { hinweis } from './unterbau/meldungen';
 import { istHinweis } from '../kern/lvarten';
 import { geld } from '../kern/werttext';
 import { merken, holen } from './unterbau/speicher';
-import { karteOeffnen } from './kartendialog';
+import { positionsfenster } from './kartendialog';
 
 /** Eine Spalte des LV-Baums (die erste, „Bezeichnung“, bringt der Baustein selbst mit). */
 export interface BaumSpalte {
@@ -455,10 +455,9 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   // Kontextmenü wie bisher (ava-kontext.js) – je Menü höchstens 9 Punkte, Neu und Art als Untermenü (▸)
   // Eigenschaften (wie bisher): eigenes Fenster über dem LV – ‹ › blättert durch die Positionen, „Neu“ legt darunter eine an; rechts steht dieselbe Karte
   const zeigen = (id: string) => { wahl.setMarkiert(id); setLvZeiger(id); };
-  const posTitel = (id: string) => { const w = sicht.lv_position?.[id]?.werte; return `Eigenschaften · ${w?.art === 'titel' ? 'Gliederungspunkt' : 'Position'} ${String(w?.oz ?? '')} ${String(w?.kurztext ?? '').slice(0, 50)}`.trim(); };
   const eigenschaften = (id: string) => {
     zeigen(id);
-    karteOeffnen({ objekt: 'lv_position', id, titel: posTitel(id), titelVon: posTitel, reihe: lvReihe, onEintrag: zeigen, verborgen: ['projekt', 'lv', 'reihe'], schwebend: true,
+    positionsfenster(id, { reihe: lvReihe, onEintrag: zeigen,
       neu: schreiben() && p.struktur ? (nach) => { wahl.setMarkiert(nach); neu(false, 'normal', false); return wahl.markiert() ?? undefined; } : undefined });
   };
   // Doppelklick wie bisher (ava-bearbeiten.js, ava-auftraege.js): Position → Eigenschaften (bzw. die Stellschraube), Gliederungspunkt → seine Eigenschaften.

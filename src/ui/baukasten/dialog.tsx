@@ -37,7 +37,7 @@ export function Dialog(p: { titel: string; children: JSX.Element; knoepfe: JSX.E
   const taste = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || !p.onAbbrechen) return;
     // Esc gilt dem obersten Fenster (z. B. die Karte, die aus der Druckvorschau geöffnet wurde) – nicht allen offenen
-    const alle = document.querySelectorAll('.fenster-hinter');
+    const alle = document.querySelectorAll('.fenster-hinter, .schwebefenster');
     if (alle[alle.length - 1] !== kasten.parentElement) return;
     // Wird gerade direkt im Inhalt geschrieben (z. B. ein Wert im Ausdruck), verwirft Esc dort – nicht das ganze Fenster
     if ((e.composedPath()[0] as HTMLElement | undefined)?.isContentEditable) return;

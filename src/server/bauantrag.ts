@@ -13,7 +13,7 @@ import { lookup } from 'node:dns/promises';
 import { vorgangAusfuehren } from './protokoll';
 import type { Befehl } from '../kern/befehl';
 import { SYSTEM, alsBenutzer, darf as darfDas, type Db } from './db';
-import { dienst, projektdateiLesen, meldeDienstfehler as fehler } from './ablage';
+import { dienst, originalLesen, projektdateiLesen, meldeDienstfehler as fehler } from './ablage';
 import { pdfAus, seiteBauen } from './druck';
 import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
 import { heuteIso } from '../kern/datum';
@@ -76,6 +76,12 @@ export function bauantragRouten(app: FastifyInstance, e: { db: Db; register: Mod
   app.get('/api/vordruck/:id', { preHandler: e.nurAngemeldet }, async (req, reply) =>
     reply.header('content-type', 'application/pdf').header('x-content-type-options', 'nosniff').header('cache-control', 'private, no-store').send(await lies(req)));
 
+  /** Die Felder des Vordrucks mit ihrer Lage auf dem Blatt – für „Im PDF ausfüllen“ (wie bisher), aus der Datei gelesen. */
+  app.get('/api/vordruck/:id/felder', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+    try { return await (await dienst('/formular/felder', { inhalt: (await lies(req)).toString('base64') }, 120000)).json(); }
+    catch (err) { return fehler(reply, err); }
+  });
+
   /** Ausgefüllt: die Werte je Feld und die platzierten Texte kommen aus dem Browser (module/bauantrag/formular.ts). */
   app.post('/api/vordruck/:id/ausfuellen', { preHandler: e.nurAngemeldet, bodyLimit: 2 * 1024 * 1024 }, async (req, reply) => {
     try {
@@ -87,7 +93,7 @@ export function bauantragRouten(app: FastifyInstance, e: { db: Db; register: Mod
   /** Antragspaket als ein PDF (wie bisher): Anschreiben mit Anlagenliste (Druckwerk), die ausgefüllten Vordrucke, die Bauvorlagen aus dem
    *  Projektordner (PDFs). Ohne Aufdruck „Entwurf“: gedruckt wird vor dem Einreichen – das Paket ist das, was eingereicht wird. Abgelegt wird nichts. */
   app.post('/api/bauantrag/paket', { preHandler: e.nurAngemeldet, bodyLimit: 4 * 1024 * 1024 }, async (req, reply) => {
-    const b = (req.body ?? {}) as { antrag?: string; vordrucke?: { id: string; werte?: Record<string, unknown>; stempel?: unknown[] }[]; dateien?: string[]; bauherrschaft?: boolean; hintereinander?: boolean };
+    const b = (req.body ?? {}) as { antrag?: string; vordrucke?: { id: string; werte?: Record<string, unknown>; stempel?: unknown[] }[]; dateien?: string[]; dokumente?: string[]; bauherrschaft?: boolean; hintereinander?: boolean };
     if (!b.antrag || !KENNUNG.test(b.antrag)) throw new Ablehnung('Antrag fehlt');
     try {
       const a = await alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query('select projekt, ausfertigungen, ohne_bh_anschreiben from o_bauantrag where id = $1 and not geloescht', [b.antrag])).rows[0] as { projekt?: string; ausfertigungen?: number | null; ohne_bh_anschreiben?: boolean | null } | undefined);
@@ -100,6 +106,14 @@ export function bauantragRouten(app: FastifyInstance, e: { db: Db; register: Mod
       for (const pfad of [...new Set(b.dateien ?? [])].slice(0, 60)) {   // dieselbe Datei nie doppelt (auch wenn sie zu zwei Bauvorlagen gehört)
         if (!/\.pdf$/i.test(pfad)) { fehlen.push(pfad); continue; }
         try { teile.push(await projektdateiLesen(e.db, req.benutzer!, a.projekt, pfad)); } catch { fehlen.push(pfad); }
+      }
+      // eigene Unterlagen (Dokumente am Antrag) – wo immer ihr Original liegt (Projektordner oder Speicher des Bauportals)
+      for (const id of [...new Set((b.dokumente ?? []).filter((x) => KENNUNG.test(x)))].slice(0, 30)) {
+        const d = await alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query("select d.projekt, d.ort, d.pfad, d.name, p.nummer, p.ordner from o_dokument d join o_projekt p on p.id = d.projekt where d.id = $1 and not d.geloescht and d.bezug_objekt = 'bauantrag' and d.bezug = $2", [id, b.antrag])).rows[0] as
+          { projekt: string; ort: string; pfad: string; name: string; nummer: string | null; ordner: string | null } | undefined);
+        if (!d || !/\.pdf$/i.test(d.name)) { if (d) fehlen.push(d.name); continue; }
+        try { const teil: Buffer[] = []; for await (const x of await originalLesen(e.db, { projekt: d.projekt, projektdaten: d, ort: d.ort, pfad: d.pfad })) teil.push(Buffer.from(x as Uint8Array)); teile.push(Buffer.concat(teil)); }
+        catch { fehlen.push(d.name); }
       }
       // Ausfertigungen (wie bisher): auf Wunsch alle hintereinander, jede mit ihrem Vermerk; das Anschreiben an die Bauherrschaft einmal vorne
       const A = ausfertigungen(a), mitBh = A.bauherrschaft && b.bauherrschaft !== false, mehrere = !!b.hintereinander && A.insgesamt > 1;

@@ -36,8 +36,9 @@ ok(await a.getByRole('dialog').count() === 1 && await d.isVisible(), 'Esc schlie
 // Position: ihre Eigenschaften
 await d.locator(`[data-ziel="lv_position:${pos}"]`).first().click();
 f = a.getByRole('dialog', { name: /Eigenschaften/ }); await f.waitFor();
-ok(await f.isVisible(), 'Position öffnet ihre Eigenschaften');
-await f.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(300);
+ok(await f.isVisible() && await f.locator('.blaetter-pfeil').count() === 2, 'Position öffnet dasselbe Fenster wie aus der Tabelle (schwebend, mit ↑ ↓)');
+ok(await f.evaluate((el) => { const r = el.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + 20)?.closest('.schwebefenster') === el; }), '… und liegt über der Druckvorschau');
+await f.getByRole('button', { name: 'Schließen' }).click(); await a.waitForTimeout(300);
 // Bearbeitbares zeigen – gemerkt
 await d.getByText('✎ Bearbeitbares zeigen').click(); await a.waitForTimeout(300);
 ok(await a.evaluate(() => localStorage.getItem('bp.druck.bearbeitbar')) === '1', '„Bearbeitbares zeigen“ gemerkt');

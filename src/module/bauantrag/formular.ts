@@ -5,7 +5,9 @@ import { datumText as datum } from '../../kern/datum';
 import { xmlText as html } from '../../kern/xml';
 import { ohneUmlaute } from '../../kern/werttext';
 
-export interface Formularfeld { name: string; tu: string; typ: 'text' | 'kreuz' | 'wahl'; an: string; zustaende: string[]; radio: boolean; seite?: number }
+export interface Formularfeld { name: string; tu: string; typ: 'text' | 'kreuz' | 'wahl'; an: string; zustaende: string[]; radio: boolean; seite?: number;
+  /** wo das Feld auf dem Blatt steht (Anteil der Seite, y von oben; an: Zustand dieses Kästchens) – für „Im PDF ausfüllen“ */
+  mehrzeilig?: boolean; lagen?: { seite: number; x: number; y: number; w: number; h: number; an: string }[] }
 
 /** Werte des Antrags in den Teilen, in denen sie in Vordrucken stehen (Straße und PLZ/Ort getrennt …). */
 export interface Antragswerte {

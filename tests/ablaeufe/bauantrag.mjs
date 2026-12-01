@@ -70,6 +70,13 @@ const sbpdf = await a.request.post(`${B}/api/vordruck/${sbv.id}/ausfuellen`, { d
 const fs0 = await import('node:fs'); fs0.writeFileSync('/tmp/ba_stat.pdf', await sbpdf.body());
 const { execSync } = await import('node:child_process');
 ok(sbpdf.ok() && /Altenessen/.test(execSync('pdftotext /tmp/ba_stat.pdf -').toString()), 'eingedruckt: Gemarkung steht im PDF');
+// 4c'. Eigene Unterlagen (wie bisher): z. B. Formular der Stadt – im Projektordner abgelegt, am Antrag, kommt ins Paket
+const eu = a.locator('section.karte', { has: a.getByRole('heading', { name: /Eigene Unterlagen/ }) });
+await eu.locator('input[type=file]').setInputFiles({ name: 'Formular der Stadt.pdf', mimeType: 'application/pdf', buffer: readFileSync(new URL('../daten/anlage_i_2.pdf', import.meta.url)) });
+await a.getByRole('dialog').filter({ has: a.getByRole('button', { name: 'Ablegen', exact: true }) }).getByRole('button', { name: 'Ablegen', exact: true }).click({ timeout: 30000 });
+await eu.locator('.ba-datei', { hasText: 'Formular der Stadt' }).waitFor({ timeout: 15000 });
+ok(await eu.locator('.ba-datei', { hasText: 'Formular der Stadt' }).count() === 1 && ((await S()).dokument ?? []).some((x) => x.werte.bezug_objekt === 'bauantrag'), 'Eigene Unterlage am Antrag');
+ok(await a.locator('.platz-links').getByRole('tab', { name: /Formular der Stadt/ }).count() === 1, 'links: Eigene Unterlagen');
 // 4d. Schritt 5 „Angaben der Vordrucke“: eine Liste für alle gewählten Vordrucke
 await abf.getByRole('button', { name: /Angaben der Vordrucke/ }).click(); await a.waitForTimeout(500);
 const ang = a.locator('.ang-tabelle tr', { hasText: 'Anzahl der Aufzüge' });
@@ -77,6 +84,17 @@ ok(/steht/.test(await a.locator('.ang-tabelle').first().innerText()) && /I\/2/.t
 await ang.locator('input').fill('1'); await a.keyboard.press('Tab'); await a.waitForTimeout(500);
 ok(((await S()).vordruck_angabe ?? []).some((x) => x.werte.schluessel === 'a:anzahl_der_aufzuege' && x.werte.wert === '1'), 'Angabe gilt fürs Projekt');
 ok(await a.locator('.ba-weiter').getByRole('button', { name: /Bauvorlagen ›/ }).count() === 1, 'unten: weiter zum nächsten Schritt');
+// rechts „Im PDF ausfüllen“ (wie bisher): Felder auf dem Vordruck – Antragswerte fließen dorthin zurück, wo sie herkommen, sonst als Angabe
+await a.getByRole('tab', { name: 'Im PDF ausfüllen' }).click();
+await a.locator('.ba-pdf-feld').nth(5).waitFor({ timeout: 20000 });
+const flur = a.locator('.ba-pdf-feld[aria-label="Grundstück Flur"]');
+ok(/antrag/.test(await flur.getAttribute('class') ?? '') || /angabe/.test(await flur.getAttribute('class') ?? ''), 'Im PDF: Felder liegen auf dem Vordruck');
+await a.locator('.ba-pdf-feld[aria-label="Grundstück Gemarkung"]').fill('Altenessen-Süd'); await a.keyboard.press('Enter'); await a.waitForTimeout(600);
+ok((await S()).projekt.find((x) => /Musterprojekt/.test(x.werte.name)).werte.gemarkung === 'Altenessen-Süd', 'Im PDF: Gemarkung geändert – steht in den Projektdaten');
+await a.keyboard.press('Control+z'); await a.waitForTimeout(500);
+await a.locator('.ba-pdf-feld[aria-label="Anzahl der Aufzüge"]').fill('2'); await a.keyboard.press('Enter'); await a.waitForTimeout(600);
+ok(((await S()).vordruck_angabe ?? []).some((x) => x.werte.schluessel === 'a:anzahl_der_aufzuege' && x.werte.wert === '2'), 'Im PDF: Angabe eingetragen');
+await a.getByRole('tab', { name: 'PDF', exact: true }).click();
 // links unter den Schritten wie bisher: die gewählten Vordrucke (offen/✓) und die Pläne & Anlagen (Stand); Klick zeigt rechts
 const lk = a.locator('.platz-links');
 ok(await lk.getByRole('tab', { name: /Anlage I\/2/ }).count() === 1 && /fehlt/.test(await lk.getByRole('tab', { name: /Lageplan/ }).first().innerText() + await lk.innerText()), 'links: Amtliche Vordrucke und Pläne & Anlagen mit Stand');
@@ -119,6 +137,7 @@ ok(await a.locator('.ba-schritt .feld', { hasText: 'Gemarkung' }).count() === 1,
 await abf.getByRole('button', { name: /Prüfen/ }).click(); await a.waitForTimeout(400);
 const pk = a.locator('.ba-paket');
 ok(/Anschreiben an die Bauaufsicht mit Anlagenliste/.test(await pk.innerText()) && /Anlage I\/2/.test(await pk.innerText()), 'Paket: Anschreiben und gewählter Vordruck');
+ok(/Eigene Unterlage/.test(await pk.innerText()), 'Paket: mit der eigenen Unterlage');
 // Ausfertigungen (wie bisher): 3 insgesamt – 2 für die Bauaufsicht, 1 für die Bauherrschaft; alle hintereinander in einem PDF
 const seiten = async (antw) => { const { execFileSync } = await import('node:child_process'); const f = '/tmp/ba_seiten.pdf'; (await import('node:fs')).writeFileSync(f, await antw.body());
   return Number(execFileSync('python3', ['-c', 'import sys;from pypdf import PdfReader;print(len(PdfReader(sys.argv[1]).pages))', f], { encoding: 'utf8' })); };

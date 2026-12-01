@@ -234,6 +234,9 @@ def main() -> None:
         assert r.status_code == 200, r.text
         F = {f["name"]: f for f in r.json()["felder"]}
         assert F["Text1"]["tu"] == "Bauherrschaft Name" and F["KK1"]["typ"] == "kreuz" and len(F) == 13, F
+        L = F["Text1"]["lagen"]   # Lage auf dem Blatt (Im PDF ausfüllen)
+        assert len(L) == 1 and L[0]["seite"] == 1 and 0 < L[0]["x"] < 1 and 0 < L[0]["y"] < 1 and 0 < L[0]["w"] < 1 and 0 < L[0]["h"] < 0.2, L
+        assert F["KK1"]["lagen"][0]["an"] == "/Yes", F["KK1"]
         r = c.post("/formular/fuellen", json={"inhalt": vd, "werte": {"Text1": "Familie Muster", "KK1": True}}, headers=k)
         assert r.status_code == 200 and r.content.startswith(b"%PDF"), r.text
         from pypdf import PdfReader

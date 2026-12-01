@@ -135,7 +135,8 @@ export const bauantragModul: Beipackzettel = {
   objekte: [bauantrag, bauvorlage, vordruck, vordruckAngabe, einreichung, bauantragEinstellung],
   versionen: [{ bereich: 'bauantrag', titel: 'Bauantrag', wege: ['kopie', 'leer', 'projekt'] }],
   // Datei zu einer Bauvorlage (wie bisher „📎 ablegen / hochladen“): ins Projektordner zur Baugenehmigung, an der Bauvorlage nur der Verweis
-  dokumentarten: [{ art: 'bauvorlage', titel: 'Bauvorlage', rolle: 'baugenehmigung', merkmale: [] }],   // nur über die Zeile der Bauvorlage
+  dokumentarten: [{ art: 'bauvorlage', titel: 'Bauvorlage', rolle: 'baugenehmigung', merkmale: [] },   // nur über die Zeile der Bauvorlage
+    { art: 'bauantrag_unterlage', titel: 'Eigene Unterlage zum Bauantrag', rolle: 'baugenehmigung', merkmale: [] }],   // nur über „Eigene Unterlagen“ (Schritt 1)
   // Bauvorlageberechtigung (wie bisher Mein Konto bzw. das Büro) und Netto-Raumfläche am Projekt
   ergaenzt: [
     { objekt: 'benutzer', felder: [
