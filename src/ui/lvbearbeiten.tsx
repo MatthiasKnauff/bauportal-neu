@@ -32,7 +32,7 @@ import { gaebEinlesen } from './uebernahme';
 import { LvExcelFenster, lvExcelAusgeben, lvExcelEinlesen } from './lvexcel';
 import { LvAusDateiFenster, lvAusDatei } from './lvausdatei';
 import type { Mitte } from './baukasten/anpassung';
-import { AlleKlappe, Klappe, Ordner } from './baukasten/baum';
+import { Ebenen, astKlappen, darunter, Klappe, Ordner } from './baukasten/baum';
 import { zeigeMenue, type Menuepunkt } from './baukasten/kontextmenue';
 import type { Knopf } from './baukasten/menueleiste';
 import { spaltenwahl, zusatzMessen, type Spaltenart } from './baukasten/spalten';
@@ -427,6 +427,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     if (e.key === 'Insert' && p.struktur) { e.preventDefault(); neu(e.altKey); return; }
     if (e.key === 'ArrowLeft' && m.titel && !zu().has(m.id)) { setZu(new Set([...zu(), m.id])); return; }
     if (e.key === 'ArrowRight' && m.titel && zu().has(m.id)) { const n = new Set(zu()); n.delete(m.id); setZu(n); return; }
+    if (e.key === '*' && m.titel) { setZu(new Set([...zu()].filter((x) => x !== m.id && !darunter(klappknoten(), m.id).includes(x)))); return; }   // wie im Explorer: ganzer Ast auf
     const sp = bearbeitbar(m, spalte()) ? spalte() : bearbeitbareSpalten(m)[0];
     if (!sp) return;
     if (e.key === 'F2' || e.key === 'Enter') { e.preventDefault(); bearbeiten(m.id, sp); return; }
@@ -509,7 +510,9 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
         ...weg]);
   };
   const titelIds = createMemo(() => zeilen().filter((z) => z.titel).map((z) => z.id));
-  const umschalten = (id: string) => { const n = new Set(zu()); if (n.has(id)) n.delete(id); else n.add(id); setZu(n); };
+  // Gliederungspunkte mit ihrer Ebene (1 = oberste) – für „1 2 3 Alle“, Alt-Klick und „*“ (ganzer Ast)
+  const klappknoten = createMemo(() => zeilen().filter((z) => z.titel).map((z) => ({ id: z.id, ebene: z.ebene + 1 })));
+  const umschalten = (id: string, ganz = false) => setZu(astKlappen(zu(), klappknoten(), id, ganz));
   // wie bisher: ist genau ein Langtext offen – der der gewählten Zeile –, wandert er mit der Auswahl
   let vorige: string | null = null;
   createEffect(() => {
@@ -609,7 +612,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
         <Show when={spaltenFeld()}>{(o) => <Spaltenfeld spalten={spw} ort={o()} onZu={() => setSpaltenFeld(null)} />}</Show>
         <div class="lvt-tabelle">
           <div class="lvt-zeile lvt-kopf" role="row" title="Rechtsklick: Spalten wählen und ordnen" onContextMenu={(e) => { e.preventDefault(); setSpaltenFeld({ x: e.clientX, y: e.clientY }); }}>
-            <For each={spalten()}>{(s) =>  <div class="lvt-zelle" classList={{ rechts: !!s.rechts }} style={{ width: `${s.breite}px` }} role="columnheader" title={s.hilfe} {...(s.frei ? spwFrei().ziehbar(s.id) : spw.ziehbar(s.id))}><Show when={s.id === 'kurztext' && titelIds().length}><AlleKlappe zu={titelIds().some((t) => zu().has(t))} was="Gliederungspunkte" onKlick={(auf) => setZu(auf ? new Set<string>() : new Set(titelIds()))} /></Show>{s.kopf ? s.kopf() : s.titel}
+            <For each={spalten()}>{(s) =>  <div class="lvt-zelle" classList={{ rechts: !!s.rechts }} style={{ width: `${s.breite}px` }} role="columnheader" title={s.hilfe} {...(s.frei ? spwFrei().ziehbar(s.id) : spw.ziehbar(s.id))}>{s.kopf ? s.kopf() : s.titel}<Show when={s.id === 'kurztext' && titelIds().length}><Ebenen knoten={klappknoten()} zu={zu()} onZu={setZu} was="Gliederungspunkte" /></Show>
               <i class="griff" {...(s.frei ? spwFrei() : spw).griff(s.id, { vorher: festhalten, passend: spaltenPassend })} /></div>}</For>
             <Show when={p.struktur}><div class="lvt-zelle lvt-aktionen" role="columnheader" aria-label="Aktionen" style={{ width: `${aktBreite()}px` }}><i class="griff" {...spwAkt.griff('aktionen', { passend: () => spwAkt.setzeBreite('aktionen', 124, true) })} /></div></Show>
           </div>
@@ -631,7 +634,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
                     <Show when={edit()?.id === z().id && (edit()?.spalte === s.id || (s.id === 'kurztext' && edit()?.spalte === 'oz'))} fallback={
                       s.id === 'kurztext' ? <span class="lvt-baum" style={{ 'padding-left': `calc(${(z().ebene + 2) * 16} * var(--px))` }}>
                         <Show when={z().titel} fallback={<button type="button" class="lvt-lang-knopf" classList={{ an: lang().has(z().id) || !!nachId(z().id)?.werte.langtext }} title="Langtext" onClick={(e) => { e.stopPropagation(); umschaltenLang(z().id); }}>¶</button>}>
-                          <Klappe zu={zu().has(z().id)} onKlick={() => umschalten(z().id)} /></Show>
+                          <Klappe zu={zu().has(z().id)} onKlick={(e) => umschalten(z().id, e.altKey)} /></Show>
                         <Show when={z().titel} fallback={Art(nachId(id))}><Zeichen name="gliederung" groesse={14} /></Show>
                         <span class="lvt-oz" title={p.struktur ? 'Zum Verschieben die Zeile greifen und ziehen (Strg: kopieren)' : undefined}>{z().oz}</span>
                         <span class="lvt-text">{wert(z(), s)}</span><Show when={!z().titel && nachId(id)?.werte.schwerpunkt === true}><span class="lvt-marke" title="Schwerpunktposition">S</span></Show></span> : wert(z(), s)}>

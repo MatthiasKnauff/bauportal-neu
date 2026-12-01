@@ -52,10 +52,11 @@ function Ansichtsliste(p: { reiter: Reiter[]; aktiv: string; onWahl: (id: string
   return <Seitenliste name="Ansichten" abschnitte={abschnitte()} aktiv={p.aktiv} onWahl={p.onWahl} klappbar />;
 }
 
-// Kopf und Menüband ausblenden wie im bisherigen Bauportal: die Heftzwecke oben rechts schaltet reihum –
-// 0 alles da · 1 Kopfleiste weg · 2 auch das Menüband weg. Gemerkt je App und Gerät. Ausgeblendet erscheinen beide, sobald die
-// Maus an die Oberkante kommt – über dem Inhalt, nichts verschiebt sich; weg sind sie, wenn die Maus sie verlässt (nicht beim Tippen).
-const OBEN_TEXT = ['Kopf ausblenden – mehr Platz', 'Auch das Menüband ausblenden – beide erscheinen, wenn die Maus an die Oberkante kommt', 'Kopf und Menüband wieder anheften'];
+// Kopf und Abfolge ausblenden (Entscheidung 01.12.2026, in allen Apps): die Heftzwecke oben rechts schaltet reihum –
+// 0 alles da · 1 Kopfleiste weg · 2 auch die Abfolge-Leiste weg (nur in Apps mit Abfolge); die Menüleiste bleibt immer stehen.
+// Ein weiterer Klick holt alles auf einmal zurück. Gemerkt je App und Gerät. Ausgeblendet erscheint das Weggeblendete, sobald die
+// Maus an die Oberkante kommt – über dem Inhalt, nichts verschiebt sich; weg ist es, wenn die Maus es verlässt (nicht beim Tippen).
+const OBEN_TEXT = ['Kopfleiste ausblenden – mehr Platz', 'Auch die Abfolge ausblenden – beide erscheinen, wenn die Maus an die Oberkante kommt', 'Kopfleiste und Abfolge wieder anheften'];
 function obenSetzen(stufe: number) {
   const r = document.documentElement;
   if (stufe) r.dataset.oben = String(stufe); else delete r.dataset.oben;
@@ -76,10 +77,10 @@ function obenBeobachten() {
     if (!r.dataset.obenZeigen) return;
     // Eingeblendet stehen Kopf und Menüband fest (position: fixed) – offsetParent ist dann leer, deshalb nach der Größe fragen.
     // Was aus ihnen aufklappt (Menüs, Auswahllisten), gehört dazu: darüber bleiben beide stehen.
-    if ((e.target as Element | null)?.closest?.('.kopf, .menueleiste, [role=menu], .auswahlliste-fenster')) { clearTimeout(weg); return; }
-    const unten = Math.max(...[...document.querySelectorAll<HTMLElement>('.kopf, .menueleiste')].filter((x) => x.getClientRects().length).map((x) => x.getBoundingClientRect().bottom), 0);
+    if ((e.target as Element | null)?.closest?.('.kopf, .abfolge, [role=menu], .auswahlliste-fenster')) { clearTimeout(weg); return; }
+    const unten = Math.max(...[...document.querySelectorAll<HTMLElement>('.kopf, .abfolge')].filter((x) => x.getClientRects().length).map((x) => x.getBoundingClientRect().bottom), 0);
     if (e.clientY <= unten + 12) { clearTimeout(weg); return; }
-    const tippen = (document.activeElement as HTMLElement | null)?.closest('.kopf, .menueleiste') && (document.activeElement as HTMLElement).matches('input, textarea');
+    const tippen = (document.activeElement as HTMLElement | null)?.closest('.kopf, .abfolge') && (document.activeElement as HTMLElement).matches('input, textarea');
     if (!tippen) { clearTimeout(weg); weg = setTimeout(() => delete r.dataset.obenZeigen, 350); }
   });
 }
@@ -183,13 +184,15 @@ export function Rahmen(p: {
   const [oben, setOben] = createSignal(0);
   createEffect(() => { const s = Math.min(2, Math.max(0, Number(holenText(obenMerk())) || 0)); setOben(s); obenSetzen(s); obenBeobachten(); });
   onCleanup(() => obenSetzen(0));
-  const obenWeiter = () => { const s = (oben() + 1) % 3; setOben(s); obenSetzen(s); merkenText(obenMerk(), String(s)); };
+  const obenText = () => (oben() === 1 && !p.abfolge ? 'Kopfleiste wieder anheften' : OBEN_TEXT[oben()]);
+  // ohne Abfolge gibt es nur „Kopfleiste weg“ und zurück
+  const obenWeiter = () => { const s = oben() === 0 ? 1 : oben() === 1 && p.abfolge ? 2 : 0; setOben(s); obenSetzen(s); merkenText(obenMerk(), String(s)); };
   return (
     <div class="rahmen">
       {p.kopf}
       <Show when={p.abfolge}>{(a) => <Abfolgeleiste schritte={a().schritte} aktiv={a().aktiv} hier={a().hier} onWahl={a().onWahl} />}</Show>
       <Menueleiste rueckgaengig={nurAnsehen() ? undefined : app?.rueckgaengig} reiter={app?.reiter()} aktiv={app?.aktiv()} onReiter={app?.onReiter} knoepfe={knoepfe()}
-        ende={<button type="button" class="heftzwecke oben-heftzwecke nur-breit-flex" classList={{ geloest: oben() !== 0 }} aria-label={OBEN_TEXT[oben()]} title={OBEN_TEXT[oben()]} onClick={obenWeiter}>
+        ende={<button type="button" class="heftzwecke oben-heftzwecke nur-breit-flex" classList={{ geloest: oben() !== 0 }} aria-label={obenText()} title={obenText()} onClick={obenWeiter}>
           <Zeichen name={oben() === 0 ? 'anheften' : 'loesen'} groesse={HEFT_GROESSE} />
         </button>} mitteTitel={p.menueMitteTitel}>{p.menueMitte}</Menueleiste>
       <Show when={nurAnsehen()}><HandyHinweis /></Show>

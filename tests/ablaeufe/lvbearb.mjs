@@ -89,10 +89,16 @@ await a.screenshot({ path: '/tmp/pruef/lvbearb.png' });
   const bei = await a.evaluate(() => [...document.querySelectorAll('.lvt-lang')].map((l) => { let e = l.previousElementSibling; while (e && !e.matches('.lvt-zeile[data-id]')) e = e.previousElementSibling; return e?.getAttribute('data-id') ?? l.parentElement?.className; }));
   ok(bei.length === 1 && bei[0] === id1, 'Langtext wandert mit der Auswahl: ' + bei.join(',') + ' (erwartet ' + id1 + ')'); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
-// wie bisher ⊞/⊟ am Kopf: alle Gliederungspunkte zu- und wieder aufklappen
+// Ebenen wie in Excel (01.12.2026), hinten im Kopf: „1“ nur oberste Gliederung, „Alle“ alles auf; Alt-Klick auf ▸ klappt den ganzen Ast
 { const n0 = await a.locator('.lvt-zeilen .lvt-zeile[data-id]').count();
-  await a.locator('.lvt-kopf .alle-klappe').click(); await a.waitForTimeout(200);
+  const eb = a.locator('.lvt-kopf .ebenen');
+  ok(await eb.getByRole('button', { name: 'Bis Ebene 1 aufklappen' }).count() === 1 && await eb.getByRole('button', { name: /Alle .* aufklappen/ }).count() === 1, 'Ebenen-Knöpfe 1 … Alle im Kopf');
+  ok(await a.evaluate(() => { const z = document.querySelector('.lvt-kopf .ebenen').closest('.lvt-zelle'), e = z.querySelector('.ebenen'); return e.getBoundingClientRect().right > z.getBoundingClientRect().right - 30; }), '… hinten in der Kopfzelle');
+  await eb.getByRole('button', { name: 'Bis Ebene 1 aufklappen' }).click(); await a.waitForTimeout(200);
   const n1 = await a.locator('.lvt-zeilen .lvt-zeile[data-id]').count();
-  await a.locator('.lvt-kopf .alle-klappe').click(); await a.waitForTimeout(200);
-  ok(n1 < n0 && await a.locator('.lvt-zeilen .lvt-zeile[data-id]').count() === n0, `Alle Gliederungspunkte zu (${n0} → ${n1}) und wieder auf`); }
+  ok(await eb.getByRole('button', { name: 'Bis Ebene 1 aufklappen' }).getAttribute('aria-pressed') === 'true', '„1“ ist gewählt');
+  await a.locator('.lvt-zeilen .lvt-zeile.titel .klappe').first().click({ modifiers: ['Alt'] }); await a.waitForTimeout(200);
+  const n2 = await a.locator('.lvt-zeilen .lvt-zeile[data-id]').count();
+  await eb.getByRole('button', { name: /Alle .* aufklappen/ }).click(); await a.waitForTimeout(200);
+  ok(n1 < n0 && n2 > n1 && await a.locator('.lvt-zeilen .lvt-zeile[data-id]').count() === n0, `Ebene 1 (${n0} → ${n1}), Alt-Klick öffnet den Ast (${n2}), „Alle“ wieder auf`); }
 await br.close();

@@ -15,6 +15,10 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-02-ebenen', zeit: '2026-12-02T10:30', stand: 'NEU', app: 'ava', ansicht: 'lv', ziel: '.ebenen', titel: 'Bäume: Ebenen 1 · 2 · 3 · Alle wie in Excel',
+    text: 'Hinten im Kopf der Spalte „Bezeichnung“ (LV, Kopierquelle, Bauzeitenplan) stehen statt ⊞/⊟ die Ebenen: „1“ zeigt nur die obersten Gliederungspunkte, „2“ auch die Untertitel …, „Alle“ klappt alles auf. Alt-Klick auf ▸ öffnet oder schließt einen Ast mit allem darunter; im LV öffnet „*“ den Ast der markierten Zeile.' },
+  { id: '2026-12-02-heftzwecke-oben', zeit: '2026-12-02T10:30', stand: 'NEU', app: '', titel: 'Heftzwecke oben rechts: erst Kopfleiste, dann Abfolge',
+    text: 'In allen Apps blendet die Heftzwecke rechts in der Menüleiste zuerst die Kopfleiste aus, beim zweiten Klick die Abfolge-Leiste (wo es eine gibt) – die Menüleiste bleibt immer stehen. Der nächste Klick holt alles auf einmal zurück. An der Oberkante erscheint das Ausgeblendete, solange die Maus dort ist.' },
   { id: '2026-12-02-bauantrag-impdf', zeit: '2026-12-02T10:00', stand: '72211dd', app: 'bauantrag', ansicht: 'verfahren', titel: 'Bauantrag: Im PDF ausfüllen, eigene Unterlagen',
     text: 'Rechts neben „PDF“ wieder der Reiter „Im PDF ausfüllen“: der gewählte Vordruck mit seinen Feldern zum Eintragen – blau gehört zum Antrag (die Änderung landet dort, wo der Wert herkommt, z. B. in den Projektdaten), gelb ist eine Angabe der Vordrucke, rot umrandet noch leer. In Schritt 1 wieder „Eigene Unterlagen“ (Formular der Stadt, Nachbarzustimmung …): ablegen oder hineinziehen (d+d) – sie stehen links und kommen ins Antragspaket.' },
   { id: '2026-12-02-druck-positionsfenster', zeit: '2026-12-02T10:00', stand: '72211dd', app: 'ava', titel: 'Druckvorschau: Position öffnet dasselbe Fenster wie in der Tabelle',

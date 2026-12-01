@@ -9,7 +9,7 @@ import { ablageAus, ablageAusKatalog, type Ablage } from '../module/ava/kopierqu
 import { istText } from '../kern/lvarten';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
-import { AlleKlappe, Klappe, Ordner } from './baukasten/baum';
+import { Ebenen, astKlappen, Klappe, Ordner } from './baukasten/baum';
 import { lvFolge } from './avakopf';
 import { lebende, sicht } from './unterbau/abgleich';
 import { hinweis } from './unterbau/meldungen';
@@ -43,6 +43,8 @@ export function Kopierquelle(p: { ziel: Zeile; heftzwecke?: JSX.Element }): JSX.
   const [mengen, setMengen] = createSignal(g.mengen ?? true), [preise, setPreise] = createSignal(g.preise ?? true);
   const [gewaehlt, setGewaehlt] = createSignal<Set<string>>(new Set());
   const [zu, setZu] = createSignal<Set<string>>(new Set());
+  // Gliederungspunkte mit ihrer Ebene (1 = oberste) – für „1 2 3 Alle“ und Alt-Klick (ganzer Ast)
+  const klappknoten = () => zeilen().filter((z) => z.titel).map((z) => ({ id: z.id, ebene: z.ebene + 1 }));
   // ---- Quelle LV ----
   const positionen = createMemo(() => { const l = lvId(); return l ? lebende('lv_position').filter((q) => q.werte.lv === l && !q.werte.nachtrag) : []; });
   const nachId = createMemo(() => new Map(positionen().map((q) => [q.id, q])));
@@ -99,7 +101,7 @@ export function Kopierquelle(p: { ziel: Zeile; heftzwecke?: JSX.Element }): JSX.
           <label title={katalog() ? 'Mittlerer Preis des Katalogs, auf heute und die Region umgerechnet, als Schätzpreis' : 'Preise der Quelle als Schätzpreis'}><input type="checkbox" checked={preise()} onChange={(e) => { setPreise(e.currentTarget.checked); merken({ preise: e.currentTarget.checked }); }} /> Preise als Schätzung</label>
         </div>
       </div>
-      <Show when={!katalog() && zeilen().some((z) => z.titel)}><div class="kq-alle"><AlleKlappe zu={zu().size > 0} was="Gliederungspunkte" onKlick={(auf) => setZu(auf ? new Set<string>() : new Set(zeilen().filter((z) => z.titel).map((z) => z.id)))} /></div></Show>
+      <Show when={!katalog() && zeilen().some((z) => z.titel)}><div class="kq-alle"><Ebenen knoten={klappknoten()} zu={zu()} onZu={setZu} was="Gliederungspunkte" /></div></Show>
       <div class="kq-liste" role="list" aria-label="Zeilen der Kopierquelle">
         <Show when={katalog()} fallback={
           <Show when={sichtbar().length} fallback={<p class="still-text">{lvId() ? 'Dieses LV hat noch keine Zeilen.' : 'In diesem Projekt gibt es kein anderes LV.'}</p>}>
@@ -107,7 +109,7 @@ export function Kopierquelle(p: { ziel: Zeile; heftzwecke?: JSX.Element }): JSX.
               const q = () => nachId().get(z.id)?.werte ?? {};
               return <div role="listitem" class="kq-zeile" classList={{ titel: z.titel, an: gewaehlt().has(z.id) }} style={{ 'padding-left': `calc(${z.ebene * 14 + 4} * var(--px))` }} onClick={() => umschalten(z.id)} onPointerDown={(e) => ziehen(e, z.id)}>
                 <input type="checkbox" checked={gewaehlt().has(z.id)} aria-label={z.titel ? 'Titel mit allem darunter wählen' : 'Position wählen'} onClick={(e) => e.stopPropagation()} onChange={() => umschalten(z.id)} />
-                <Show when={z.titel} fallback={<i class="klappe-platz" />}><Klappe zu={zu().has(z.id)} onKlick={() => { const n = new Set(zu()); if (n.has(z.id)) n.delete(z.id); else n.add(z.id); setZu(n); }} /><Ordner offen={!zu().has(z.id)} /></Show>
+                <Show when={z.titel} fallback={<i class="klappe-platz" />}><Klappe zu={zu().has(z.id)} onKlick={(e) => setZu(astKlappen(zu(), klappknoten(), z.id, e.altKey))} /><Ordner offen={!zu().has(z.id)} /></Show>
                 <span class="kq-oz">{z.oz}</span><span class="kq-text" title={String(q().langtext ?? '')}>{String(q().kurztext ?? '')}</span>
                 <Show when={!z.titel && !istText(q().art)}><span class="kq-menge">{q().menge == null ? '' : `${String(q().menge).replace('.', ',')} ${String(q().einheit ?? '')}`}</span><span class="kq-ep">{geld(q().ep)}</span></Show>
               </div>;

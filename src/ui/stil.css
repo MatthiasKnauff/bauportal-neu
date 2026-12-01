@@ -414,8 +414,14 @@ th[data-spalte] > .griff:hover, th[data-spalte] > .griff:active { background: va
 .platz-rechts { flex: none; display: flex; min-height: 0; }
 .reiter.links { order: -1; }
 /* zugeklappte Seiten: Leiste mit Symbolen (links) bzw. senkrechten Reitern (rechts) – wie im alten Portal */
-.alle-klappe { border: 0; background: transparent; color: var(--text-still); cursor: pointer; font-size: calc(15 * var(--px)); line-height: 1; padding: 0 calc(4 * var(--px)) 0 0; vertical-align: middle; }
-.alle-klappe:hover { color: var(--akzent); } .kq-alle { padding: 0 calc(4 * var(--px)); }
+/* Ebenen wie in Excel – hinten im Kopf der Spalte (Entscheidung 01.12.2026) */
+.ebenen { display: inline-flex; gap: 1px; margin-left: auto; padding-left: calc(8 * var(--px)); vertical-align: middle; }
+.ebenen button { border: 1px solid var(--rand); background: var(--flaeche); color: var(--text-still); cursor: pointer; font: inherit; font-size: calc(11 * var(--px)); line-height: 1; padding: calc(2 * var(--px)) calc(5 * var(--px)); min-width: calc(18 * var(--px)); }
+.ebenen button:first-child { border-radius: calc(calc(5 * var(--px)) * var(--rund-bedien)) 0 0 calc(calc(5 * var(--px)) * var(--rund-bedien)); }
+.ebenen button:last-child { border-radius: 0 calc(calc(5 * var(--px)) * var(--rund-bedien)) calc(calc(5 * var(--px)) * var(--rund-bedien)) 0; }
+.ebenen button:hover { color: var(--akzent); } .ebenen button.an { background: var(--akzent-hell); color: var(--akzent); border-color: var(--akzent); }
+.kq-alle { display: flex; padding: 0 calc(4 * var(--px)); }
+.lvt-kopf .lvt-zelle:has(> .ebenen), .bzp-kopfzellen .bzp-zelle:has(> .ebenen) { display: flex; align-items: center; }
 .schiene { flex: none; width: calc(46 * var(--px)); display: flex; flex-direction: column; align-items: center; gap: calc(4 * var(--px)); padding: calc(6 * var(--px)) 0; border: 1px solid var(--rand); border-radius: calc(calc(12 * var(--px)) * var(--rund)); background: var(--flaeche); overflow-y: auto; }
 .schiene.links { order: -1; }
 .schiene hr { width: calc(26 * var(--px)); border: 0; border-top: 1px solid var(--rand); margin: calc(2 * var(--px)) 0; }
@@ -1061,10 +1067,10 @@ details.feldgruppe > summary { cursor: pointer; font-weight: 600; padding: calc(
 .oben-heftzwecke { align-self: flex-start; margin-left: auto; }
 .oben-heftzwecke.geloest { color: var(--akzent); }
 html[data-oben] .kopf { display: none; }
-html[data-oben="2"] .menueleiste { display: none; }
+html[data-oben="2"] .abfolge { display: none; }
 html[data-oben][data-oben-zeigen] .kopf { display: flex; position: fixed; top: 0; left: 0; right: 0; z-index: 70; box-shadow: var(--schatten); }
-html[data-oben="2"][data-oben-zeigen] .menueleiste { display: flex; position: fixed; top: calc(var(--kopf-h, calc(52 * var(--px))) + calc(4 * var(--px))); left: calc(12 * var(--px)); right: calc(12 * var(--px)); margin: 0; z-index: 70; box-shadow: var(--schatten); }
-@media (max-width: 820px) { html[data-oben] .kopf { display: flex; } html[data-oben="2"] .menueleiste { display: flex; } }
+html[data-oben="2"][data-oben-zeigen] .abfolge { display: flex; position: fixed; top: var(--kopf-h, calc(52 * var(--px))); left: 0; right: 0; margin: 0; z-index: 70; box-shadow: var(--schatten); }
+@media (max-width: 820px) { html[data-oben] .kopf { display: flex; } html[data-oben="2"] .abfolge { display: flex; } }
 
 /* Kontaktkarte: Schnellknöpfe oben, weitere Kontaktwege als kleine Blöcke (wie im bisherigen Bauportal) */
 .kontakt-oben { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); margin-bottom: calc(10 * var(--px)); } .kontakt-oben a { text-decoration: none; }

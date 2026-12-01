@@ -9,7 +9,7 @@ import { zeilenZiehen } from './baukasten/zeilenzug';
 import { Zeichen } from './baukasten/zeichen';
 import { spaltenwahl, zusatzMessen } from './baukasten/spalten';
 import { zeilenwahl } from './baukasten/zeilenwahl';
-import { AlleKlappe, Klappe, Ordner } from './baukasten/baum';
+import { Ebenen, astKlappen, Klappe, Ordner } from './baukasten/baum';
 import { Spaltenfeld } from './baukasten/spaltenfeld';
 import { For, Show, createEffect, createMemo, createResource, createSelector, createSignal, onCleanup, onMount, untrack } from 'solid-js';
 import { unwrap } from 'solid-js/store';
@@ -497,13 +497,15 @@ export function Balkenplan(p: Mitte) {
     queueMicrotask(() => waehle(i));
   };
   // Aufklappen öffnet nur die nächste Stufe: Untergruppen der aufgeklappten Gruppe bleiben zu
-  const umschalten = (id: string) => setEingeklappt((s) => {
+  // Gruppen mit ihrer Ebene (1 = oberste) – für „1 2 3 Alle“ und Alt-Klick (ganzer Ast)
+  const klappknoten = () => gruppenIds().map((v) => ({ id: v.id, ebene: Number(v.werte.ebene ?? 0) + 1 }));
+  const umschalten = (id: string, ganz = false) => (ganz ? setEingeklappt(astKlappen(eingeklappt(), klappknoten(), id, true)) : setEingeklappt((s) => {
     const n = new Set(s);
     if (!n.has(id)) { n.add(id); return n; }
     n.delete(id);
     for (const g of gruppenIds()) if (erg().termine.get(g.id)?.eltern === id) n.add(g.id);
     return n;
-  });
+  }));
 
   const taste = (e: KeyboardEvent) => {
     if (edit() || (e.target as HTMLElement).closest('input, select, .bzp-leiste')) return;
@@ -789,7 +791,7 @@ export function Balkenplan(p: Mitte) {
             <div class="bzp-links bzp-kopfzellen" onContextMenu={(e) => { e.preventDefault(); setSpaltenFeld({ x: e.clientX, y: e.clientY }); }}>
               <For each={spalten()}>{(s) => (
                 // wie in jeder Tabelle: Kopf mit der Maus verschieben (Reihenfolge), an der Kante ziehen (Breite)
-                <div class="bzp-zelle" classList={{ rechts: !!s.rechts }} style={{ width: `${s.breite}px` }} {...(schmal() ? {} : spw.ziehbar(s.id))}><Show when={s.id === spalten()[0]?.id && gruppenIds().length}><AlleKlappe zu={eingeklappt().size > 0} was="Gruppen" onKlick={(auf) => detail(auf ? 'fein' : 'grob')} /></Show>{s.titel}
+                <div class="bzp-zelle" classList={{ rechts: !!s.rechts }} style={{ width: `${s.breite}px` }} {...(schmal() ? {} : spw.ziehbar(s.id))}>{s.titel}<Show when={s.id === spalten()[0]?.id && gruppenIds().length}><Ebenen knoten={klappknoten()} zu={eingeklappt()} onZu={setEingeklappt} was="Gruppen" /></Show>
                   <Show when={!schmal()}><i class="griff" {...spw.griff(s.id, { passend: spaltenPassend })} /></Show>
                 </div>)}</For>
             </div>
@@ -892,7 +894,7 @@ export function Balkenplan(p: Mitte) {
                       <Show when={edit()?.id === v.id && edit()?.spalte === s.id} fallback={
                         s.id === 'name'
                           ? <span class="bzp-name" style={{ 'padding-left': `calc(${Number(v.werte.ebene ?? 0) * 16} * var(--px))` }}>
-                              <Show when={t()?.gruppe} fallback={<i class="klappe-platz" />}><Klappe zu={eingeklappt().has(v.id)} onKlick={() => umschalten(v.id)} /><Ordner offen={!eingeklappt().has(v.id)} /></Show>
+                              <Show when={t()?.gruppe} fallback={<i class="klappe-platz" />}><Klappe zu={eingeklappt().has(v.id)} onKlick={(e) => umschalten(v.id, e.altKey)} /><Ordner offen={!eingeklappt().has(v.id)} /></Show>
                               <Show when={!t()?.gruppe}><i class="bzp-farbe" style={{ background: balkenFarbe(v.werte, farben()) }} /></Show>
                               {wert(v, 'name')}
                             </span>

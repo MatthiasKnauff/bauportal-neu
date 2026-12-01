@@ -5,14 +5,37 @@ import { For, Show, createMemo, createSignal } from 'solid-js';
 import { Zeichen } from './zeichen';
 
 /** Kästchen zum Auf- und Zuklappen einer Ebene. */
-export function Klappe(p: { zu: boolean; onKlick: () => void; titel?: string; fokus?: boolean; still?: boolean /* im Baum: der Knoten selbst sagt „aufgeklappt“ */ }) {
+export function Klappe(p: { zu: boolean; onKlick: (e: MouseEvent) => void; titel?: string; fokus?: boolean; still?: boolean /* im Baum: der Knoten selbst sagt „aufgeklappt“ */ }) {
   return <button type="button" class="klappe" tabindex={p.fokus ? 0 : -1} aria-hidden={p.still ? 'true' : undefined} aria-label={p.still ? undefined : p.titel ?? (p.zu ? 'Aufklappen' : 'Zuklappen')} aria-expanded={p.still ? undefined : !p.zu}
-    onClick={(e) => { e.stopPropagation(); p.onKlick(); }} classList={{ zu: p.zu }} />;   // Zeichen ▸/▾ aus dem Stil (wie bisher: ein Zeichen für alle Bäume)
+    title={p.still ? undefined : 'Alt-Klick: mit allem darunter'} onClick={(e) => { e.stopPropagation(); p.onKlick(e); }} classList={{ zu: p.zu }} />;   // Zeichen ▸/▾ aus dem Stil (wie bisher: ein Zeichen für alle Bäume)
 }
-/** Alles auf- bzw. zuklappen – in jedem Tabellenbaum gleich, wie bisher ⊞/⊟ am Kopf: ist noch etwas zu, klappt es alles auf, sonst alles zu. */
-export function AlleKlappe(p: { zu: boolean; onKlick: (auf: boolean) => void; was?: string }) {
-  const t = () => `Alle ${p.was ?? 'Ebenen'} ${p.zu ? 'aufklappen' : 'zuklappen'}`;
-  return <button type="button" class="alle-klappe" title={t()} aria-label={t()} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); p.onKlick(p.zu); }}>{p.zu ? '⊞' : '⊟'}</button>;
+/** Klappbare Knoten eines Tabellenbaums: Kennung und Ebene (1 = oberste), in der Reihenfolge der Tabelle. */
+export interface Klappknoten { id: string; ebene: number }
+/** Ebenen wie in Excel (Entscheidung 01.12.2026, in jedem Tabellenbaum gleich, hinten im Kopf der Spalte): „1 2 3 … Alle“ – bis zu
+ *  dieser Ebene aufgeklappt; Knoten dieser Ebene und tiefer sind zu, „Alle“ klappt alles auf. */
+export function Ebenen(p: { knoten: Klappknoten[]; zu: Set<string>; onZu: (zu: Set<string>) => void; was?: string }) {
+  const tiefe = () => Math.max(0, ...p.knoten.map((k) => k.ebene));
+  const zuBis = (n: number) => new Set(p.knoten.filter((k) => k.ebene >= n).map((k) => k.id));
+  const gleich = (a: Set<string>) => { const z = new Set(p.knoten.filter((k) => p.zu.has(k.id)).map((k) => k.id)); return a.size === z.size && [...a].every((x) => z.has(x)); };
+  const knopf = (n: number | null) => {
+    const ziel = () => (n === null ? new Set<string>() : zuBis(n)), t = n === null ? `Alle ${p.was ?? 'Ebenen'} aufklappen` : `Bis Ebene ${n} aufklappen`;
+    return <button type="button" title={t} aria-label={t} aria-pressed={gleich(ziel())} classList={{ an: gleich(ziel()) }} onClick={(e) => { e.stopPropagation(); p.onZu(ziel()); }}>{n ?? 'Alle'}</button>;
+  };
+  return <Show when={tiefe()}><span class="ebenen" role="group" aria-label="Aufklappen bis Ebene" onPointerDown={(e) => e.stopPropagation()}>
+    <For each={Array.from({ length: tiefe() }, (_, i) => i + 1)}>{(n) => knopf(n)}</For>{knopf(null)}</span></Show>;
+}
+/** Die Knoten unter einem Knoten (flache Liste in Tabellenreihenfolge: alles Folgende mit tieferer Ebene) – für Alt-Klick und „*“. */
+export function darunter(knoten: { id: string; ebene: number }[], id: string): string[] {
+  const i = knoten.findIndex((k) => k.id === id); if (i < 0) return [];
+  const e = knoten[i]!.ebene, aus: string[] = [];
+  for (let k = i + 1; k < knoten.length && knoten[k]!.ebene > e; k++) aus.push(knoten[k]!.id);
+  return aus;
+}
+/** Einen Ast auf- oder zuklappen: mit Alt (wie im Explorer) der Knoten mit allem darunter, sonst nur der Knoten. */
+export function astKlappen(zu: Set<string>, knoten: { id: string; ebene: number }[], id: string, ganz: boolean): Set<string> {
+  const n = new Set(zu), auf = n.has(id), ids = ganz ? [id, ...darunter(knoten, id)] : [id];
+  for (const x of ids) if (auf) n.delete(x); else n.add(x);
+  return n;
 }
 /** Ordner-Symbol für eine Ebene mit Unterpunkten. */
 export const Ordner = (p: { offen?: boolean }) => <span class="ordner" classList={{ offen: p.offen }}><Zeichen name="dateien" groesse={15} /></span>;
