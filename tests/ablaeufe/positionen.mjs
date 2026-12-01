@@ -24,14 +24,14 @@ await a.getByText(/70\.780 Positionen/).waitFor({ timeout: 30000 });
 ok(true, 'Positionen: alle 70.780 da, ohne sie aufs Gerät zu laden');
 const Z = 'tbody tr:not([aria-hidden])';
 ok(await a.locator(Z).count() > 10, 'Tabelle zeigt die ersten Positionen');
-let t0 = Date.now(); await a.getByLabel('Suchen', { exact: true }).fill('kalksandstein 17,5');
+let t0 = Date.now(); await a.getByRole('searchbox', { name: 'Suchen' }).fill('kalksandstein 17,5');
 await a.waitForFunction(() => /^\d[\d.]* Positionen?$/.test(document.querySelector('.zaehler')?.textContent ?? '') && !/70\.780/.test(document.querySelector('.zaehler')?.textContent ?? ''));
 console.log(`     Suche „kalksandstein 17,5“: ${await a.locator('.zaehler').innerText()} in ${Date.now() - t0} ms`);
 ok(Number((await a.locator('.zaehler').innerText()).split(' ')[0].replace('.', '')) > 0, 'Suche nach Wortanfängen findet Positionen');
-await a.getByLabel('Suchen', { exact: true }).fill('012.02');
+await a.getByRole('searchbox', { name: 'Suchen' }).fill('012.02');
 await a.waitForTimeout(800);
 ok((await a.locator(Z).first().innerText()).includes('012.02'), 'Suche nach Nummer');
-await a.getByLabel('Suchen', { exact: true }).fill('');
+await a.getByRole('searchbox', { name: 'Suchen' }).fill('');
 await a.getByText(/70\.780 Positionen/).waitFor();
 // Baum: Sammlung → Leistungsbereich
 await a.getByRole('treeitem', { name: /^Positionen/ }).click();
@@ -52,5 +52,9 @@ await a.screenshot({ path: '/tmp/pruef/positionen.png' });
 await a.getByRole('tab', { name: 'Gebäudekennwerte', exact: true }).click();
 await a.getByText(/77 Gebäudekennwerte/).waitFor();
 ok(true, 'Gebäudekennwerte: 77 Einträge');
+// Kopf und Filterzeile bleiben beim Rollen zusammen oben stehen – auch bei zweizeiliger Überschrift (der ganze Tabellenkopf steht)
+{ const r = a.locator('.tabelle-rollen:visible').first(); await r.evaluate((el) => { el.scrollTop = 400; }); await a.waitForTimeout(200);
+  const lage = await r.evaluate((el) => { const k = el.querySelector('thead tr:not(.filterzeile) th:not([rowspan])'), f = el.querySelector('.filterzeile th'); return [Math.round(k.getBoundingClientRect().top - el.getBoundingClientRect().top), Math.round(f.getBoundingClientRect().top - k.getBoundingClientRect().bottom)]; });
+    ok(lage[0] <= 1 && Math.abs(lage[1]) <= 2, `beim Rollen: Kopfzeile oben (${lage[0]}), Filterzeile direkt darunter (${lage[1]})`); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

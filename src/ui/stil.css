@@ -99,7 +99,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .tabelle-rollen { flex: 1; overflow: auto; outline-offset: -2px; }
 .tabelle { border-collapse: collapse; width: 100%; table-layout: fixed; min-width: 100%; }
 .tabelle.eigene-breiten { min-width: 0; }   /* gezogene Breiten gelten genau (wie in Excel), auch wenn die Tabelle schmaler als das Fenster wird */
-.tabelle th { position: sticky; top: 0; background: var(--still-hell); border-bottom: 1px solid var(--rand); padding: 0; text-align: left; font-weight: 600; font-size: calc(13 * var(--px)); z-index: 1; }
+.tabelle th { background: var(--still-hell); border-bottom: 1px solid var(--rand); padding: 0; text-align: left; font-weight: 600; font-size: calc(13 * var(--px)); z-index: 1; }
 .tabelle th button { width: 100%; min-height: calc(34 * var(--px)); padding: 0 calc(10 * var(--px)); border: 0; background: transparent; text-align: left; cursor: pointer; font-weight: 600; display: flex; gap: calc(6 * var(--px)); align-items: center; }
 .pfeil { font-size: calc(9 * var(--px)); color: var(--akzent); }
 .tabelle td { padding: calc(8 * var(--px)) calc(10 * var(--px)); border-bottom: 1px solid var(--rand); border-right: 1px solid color-mix(in srgb, var(--rand) 70%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* Trennlinie zwischen den Spalten wie im bisherigen Bauportal */
@@ -107,7 +107,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .tabelle td:last-child, .tabelle th:last-child { border-right: 0; }
 .tabelle tbody tr { cursor: pointer; }
 /* Filterzeile unter dem Tabellenkopf, Bearbeiten in der Zelle */
-.tabelle .filterzeile th { top: calc(35 * var(--px)); padding: calc(3 * var(--px)) calc(4 * var(--px)); background: var(--still-hell); }
+.tabelle .filterzeile th { padding: calc(3 * var(--px)) calc(4 * var(--px)); background: var(--still-hell); }
 .tabelle .filterzeile input { width: 100%; height: calc(28 * var(--px)); padding: 0 calc(8 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(6 * var(--px)) * var(--rund-bedien)); background: var(--flaeche); font: inherit; font-weight: 400; }
 .tabelle .filterzeile input::placeholder { color: var(--text-still); }
 .tabelle .filterzeile input:not(:placeholder-shown) { border-color: var(--akzent); background: var(--akzent-hell); }
@@ -338,10 +338,10 @@ main { flex: 1; min-height: 0; display: flex; }
 .strich { color: var(--text-still); }
 
 /* ---- F3: Baukasten ---- */
-.tabelle th { position: sticky; }
+.tabelle thead { position: sticky; top: 0; z-index: 2; }   /* der ganze Kopf steht – Überschrift und Filterzeile zusammen, egal wie hoch (nicht je Zelle mit festem Abstand) */
 .tabelle th button span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Griff zum Ziehen der Spaltenbreite – in jeder Tabelle gleich (Baustein spaltenwahl.griff) */
-th[data-spalte] { position: relative; }
+:where(th[data-spalte]) { position: relative; }   /* ohne Gewicht: eine fest stehende Zelle (position: sticky) hält den Griff ebenso */
 th[data-spalte] > .griff { position: absolute; right: 0; top: 0; bottom: 0; width: calc(8 * var(--px)); cursor: col-resize; }
 th[data-spalte] > .griff:hover, th[data-spalte] > .griff:active { background: var(--akzent-hell); border-right: 2px solid var(--akzent); }
 .tabelle td { height: calc(37 * var(--px)); padding-top: 0; padding-bottom: 0; }
@@ -1908,7 +1908,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .datum-tage button:hover { background: var(--still-hell); } .datum-tage button.heute { box-shadow: inset 0 0 0 1px var(--akzent); color: var(--akzent); font-weight: 600; } .datum-tage button.an { background: var(--akzent); color: #fff; }
 .datum-fuss { display: flex; justify-content: space-between; border-top: 1px solid var(--rand); padding-top: calc(4 * var(--px)); }
 /* Tabelle: Gruppen über den Spaltenköpfen, Zeilennummer, feste Spalten (Stellschrauben gruppenKopf, zeilenNummern, festeSpalten) – wie die Türliste im bisherigen Bauportal */
-.tabelle.mit-gruppen thead tr:nth-child(2) th { top: calc(24 * var(--px)); } .tabelle.mit-gruppen .filterzeile th { top: calc(59 * var(--px)); }
+
 .tabelle .gruppenkopf th { height: calc(24 * var(--px)); text-align: center; font-size: calc(11.5 * var(--px)); font-weight: 600; color: var(--text-still); border-bottom: 2px solid var(--akzent); }
 .tabelle .gruppenkopf th button { min-height: calc(23 * var(--px)); justify-content: center; font-weight: 600; color: var(--text-still); font-size: calc(11.5 * var(--px)); padding: 0 calc(4 * var(--px)); }
 .tabelle .gruppenkopf th.zu button { color: var(--akzent); }
