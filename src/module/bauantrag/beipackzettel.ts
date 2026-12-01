@@ -77,9 +77,9 @@ export const vordruck: ObjektModell = {
     { name: 'fassung', titel: 'Fassung vom', art: 'datum', inListe: true, breite: 110, kartenBreite: 3, gruppe: 'Vordruck' },
     { name: 'datei', titel: 'Datei (Prüfsumme)', art: 'text', verborgen: true },
     { name: 'dateiname', titel: 'Dateiname', art: 'text', spalte: true, breite: 220, gruppe: 'Vordruck' },
-    { name: 'felder', titel: 'Formularfelder', art: 'langtext', verborgen: true },
-    { name: 'seiten', titel: 'Seitengrößen (pt)', art: 'text', verborgen: true },
-    { name: 'platzierungen', titel: 'Platzierte Werte', art: 'langtext', verborgen: true },   // für Vordrucke ohne Formularfelder (formular.ts Platzierung)
+    { name: 'felder', titel: 'Formularfelder', art: 'langtext', verborgen: true, grenze: 2_000_000 },   // ein großer Vordruck hat leicht über 20 000 Zeichen
+    { name: 'seiten', titel: 'Seitengrößen (pt)', art: 'text', verborgen: true, grenze: 200_000 },
+    { name: 'platzierungen', titel: 'Platzierte Werte', art: 'langtext', verborgen: true, grenze: 2_000_000 },   // für Vordrucke ohne Formularfelder (formular.ts Platzierung)
     { name: 'entfallen', titel: 'nicht mehr verwenden', art: 'ja_nein', spalte: true, breite: 90, gruppe: 'Vordruck' },
     // aus dem Netz (wie bisher NRW täglich von der AKNW-Seite): Adresse, Stand des Abgleichs – „neu“/„geändert“ steht in „Alles offen“, bis jemand „gesehen“ drückt
     { name: 'url', titel: 'Quelle (Adresse)', art: 'text', spalte: true, breite: 240, gruppe: 'Herkunft' },
@@ -132,7 +132,8 @@ export const bauantragModul: Beipackzettel = {
       { name: 'beruf', titel: 'Berufsbezeichnung', art: 'text', gruppe: 'Bauvorlage' },
       { name: 'kammer', titel: 'Kammer', art: 'text', gruppe: 'Bauvorlage' },
       { name: 'kammernr', titel: 'Mitgliedsnummer', art: 'text', gruppe: 'Bauvorlage' }] },
-    { objekt: 'buero', felder: [{ name: 'bauvorlage_von', titel: 'Bauvorlageberechtigte:r des Büros', art: 'verweis', ziel: 'benutzer', gruppe: 'Bauantrag' }] },
+    { objekt: 'buero', felder: [{ name: 'bauvorlage_von', titel: 'Bauvorlageberechtigte:r des Büros', art: 'verweis', ziel: 'benutzer', gruppe: 'Bauantrag' },
+      { name: 'vordrucke_quelle', titel: 'Vordrucke NRW aus dem Netz – Adresse der Seite (leer: Architektenkammer NRW)', art: 'text', gruppe: 'Bauantrag' }] },
     { objekt: 'projekt', felder: [{ name: 'nrf', titel: 'Netto-Raumfläche NRF in m²', art: 'zahl', kartenBreite: 2, gruppe: 'Bauantrag' }] },
   ],
   ausdrucke: [{

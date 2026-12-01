@@ -37,6 +37,7 @@ export interface Feld {
   ki?: { aufgaben: string[]; aus: string[] };
   eindeutig?: boolean;     // Wert darf nur einmal vorkommen
   klein?: boolean;         // Text wird in Kleinbuchstaben gespeichert (z. B. Anmeldename)
+  grenze?: number;         // höchstens so viele Zeichen (ab Werk Text 300, langer Text 20000) – mehr nur für Daten, die das Programm selbst führt (z. B. Formularfelder eines Vordrucks)
   verborgen?: boolean;     // führt das Programm selbst (z. B. die Reihenfolge) – steht in keiner Karte
   einheit?: string;        // bei art = zahl: Feld mit der Einheit dieser Menge – die Tabelle zeigt dann unten die Summe der gezeigten Zeilen
   kurz?: string;           // kurzer Titel für den Spaltenkopf (z. B. „Anz.“ statt „Anzahl“); der volle Titel steht als Hinweis daran
@@ -200,7 +201,7 @@ function pruefeFeld(f: Feld, roh: unknown): Wert {
     }
     default: {
       if (roh !== null && roh !== undefined && typeof roh !== 'string' && typeof roh !== 'number') throw new Error('Text erwartet');
-      const grenze = f.art === 'langtext' ? 20000 : 300;
+      const grenze = f.grenze ?? (f.art === 'langtext' ? 20000 : 300);
       let t = String(roh ?? '');
       t = f.art === 'langtext' ? t.replace(/\r\n/g, '\n').trimEnd() : t.replace(/\s+/g, ' ').trim();
       if (t.length > grenze) throw new Error(`Höchstens ${grenze} Zeichen`);

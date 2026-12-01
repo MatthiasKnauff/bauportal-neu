@@ -7,7 +7,7 @@ const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) proces
 const c = await br.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); const a = await c.newPage();
 a.on('pageerror', (e) => fehler.push('JS: ' + e.message));
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
-await a.locator('.kacheln, .kachelliste').first().waitFor();
+await a.locator('.st-raster, .kachelliste').first().waitFor();
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 // was rechts über den Bildschirm ragt (abgeschnitten oder quer zu rollen) – außer in Tabellen, die am Handy quer rollen dürfen
 const breit = () => a.evaluate(() => {

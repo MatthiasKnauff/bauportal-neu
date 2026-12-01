@@ -18,6 +18,7 @@ import { pdfAus, seiteBauen } from './druck';
 import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
 import { heuteIso } from '../kern/datum';
 import { ausfertigungen } from '../module/bauantrag/anschreiben';
+import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 
 const GRENZE = 40 * 1024 * 1024;
 const ordner = () => path.join(process.env.DATEN_PFAD ?? '/data', 'vordrucke');
@@ -129,8 +130,16 @@ async function sicher(url: string): Promise<void> {
   }
 }
 async function laden(url: string, grenze: number, holen: typeof fetch, pruefen = true): Promise<{ url: string; daten: Buffer }> {
-  if (pruefen) await sicher(url);
-  const r = await holen(url, { headers: { 'user-agent': 'Bauportal/1.0 (Formularpruefung)' }, signal: AbortSignal.timeout(30000) });
+  // Weiterleitungen selbst folgen: jede Zwischenadresse wird geprüft (die Adresse der Seite ist im Büro einstellbar)
+  let r: Response;
+  for (let n = 0; ; n++) {
+    if (pruefen) await sicher(url);
+    r = await holen(url, { headers: { 'user-agent': 'Bauportal/1.0 (Formularpruefung)' }, signal: AbortSignal.timeout(30000), redirect: 'manual' });
+    const weiter = r.status >= 300 && r.status < 400 ? r.headers.get('location') : null;
+    if (!weiter) break;
+    if (n >= 5) throw new Error('zu viele Weiterleitungen');
+    url = new URL(weiter, url).toString();
+  }
   if (!r.ok) throw new Error(`Fehler ${r.status}`);
   const daten = Buffer.from(await r.arrayBuffer());
   if (daten.length > grenze) throw new Error('Datei zu groß');
@@ -143,10 +152,11 @@ export interface Abgleich { neu: string[]; geaendert: string[]; entfallen: strin
 export async function vordruckeAbgleichen(db: Db, register: Modulregister, holen: typeof fetch = fetch, pruefen = true): Promise<Abgleich> {
   const erg: Abgleich = { neu: [], geaendert: [], entfallen: [], fehler: '' };
   const alt = (await db.query("select id, schluessel, url, datei, abgleich, nr, titel from o_vordruck where land = $1 and coalesce(url, '') <> '' and not geloescht", [NRW])).rows as { id: string; schluessel: string; url: string; datei: string; abgleich: string; nr: string; titel: string }[];
-  let A: ReturnType<typeof anlagenLesen> = [], seite = '', ziel = QUELLE_NRW;
+  const quelle = String((await db.query('select vordrucke_quelle from o_buero where id = $1', [BUERO_ID])).rows[0]?.vordrucke_quelle ?? '').trim() || QUELLE_NRW;
+  let A: ReturnType<typeof anlagenLesen> = [], seite = '', ziel = quelle;
   try {
-    let s = await laden(QUELLE_NRW, 3 * 1024 * 1024, holen, pruefen); seite = s.daten.toString('utf8'); ziel = s.url; A = anlagenLesen(seite, ziel);
-    if (A.filter((a) => a.nr).length < 3) { s = await laden(ERSATZ_NRW, 3 * 1024 * 1024, holen, pruefen); seite = s.daten.toString('utf8'); ziel = s.url; A = anlagenLesen(seite, ziel); }
+    let s = await laden(quelle, 3 * 1024 * 1024, holen, pruefen); seite = s.daten.toString('utf8'); ziel = s.url; A = anlagenLesen(seite, ziel);
+    if (A.filter((a) => a.nr).length < 3 && quelle === QUELLE_NRW) { s = await laden(ERSATZ_NRW, 3 * 1024 * 1024, holen, pruefen); seite = s.daten.toString('utf8'); ziel = s.url; A = anlagenLesen(seite, ziel); }
   } catch (e) { erg.fehler = `Seite nicht erreichbar: ${(e as Error).message}`.slice(0, 300); return erg; }
   if (!A.length) { erg.fehler = 'Auf der Seite wurden keine Vordrucke (PDF) gefunden.'; return erg; }
   if (alt.length >= 4 && A.length < alt.length / 2) { erg.fehler = `Auf der Seite stehen nur noch ${A.length} statt bisher ${alt.length} Vordrucke – die Seite wurde wohl umgebaut.`; return erg; }

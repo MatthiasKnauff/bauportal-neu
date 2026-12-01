@@ -43,7 +43,7 @@ ok(await teil('a:adressen').count() === 1, '„＋ App / Widget“ holt zurück'
 // nur am Handy
 await teil('a:dateien').getByLabel('PC').uncheck(); await a.waitForTimeout(400);
 ok((await raster()).items.find((x) => x.i === 'a:dateien')?.nur === 'handy' && await teil('a:dateien').evaluate((e) => e.classList.contains('st-blass')), 'Haken „PC“ weg: nur am Handy (beim Einrichten blass)');
-await a.getByRole('button', { name: 'Fertig' }).click();
+await a.getByRole('button', { name: 'Fertig', exact: true }).click();
 ok(await teil('a:dateien').count() === 0, 'nach „Fertig“: am Rechner nicht zu sehen');
 // Rückgängig auf der Startseite
 await a.getByRole('button', { name: 'Rückgängig', exact: true }).first().click(); await a.waitForTimeout(500);
@@ -72,7 +72,7 @@ ok(await h.locator('.st-einrichten').count() === 1, 'Handy: lange drücken → e
 await ht('a:adressen').getByRole('button', { name: 'Größe ändern' }).click(); await h.waitForTimeout(400);
 ok((await raster('start_handy'))?.items.find((x) => x.i === 'a:adressen')?.gr === 'b', 'Handy: ⤢ macht die Kachel breit – eigene Einrichtung fürs Handy');
 ok((await ht('a:adressen').boundingBox()).width > 300, '… und sie ist breit');
-await h.getByRole('button', { name: 'Fertig' }).click();
+await h.getByRole('button', { name: 'Fertig', exact: true }).click();
 ok(await ht('a:dateien').count() === 1, 'Handy: „nur am Handy“ ist hier zu sehen');
 await h.screenshot({ path: '/tmp/pruef/start-handy.png', fullPage: true });
 // ↶ am Handy oben im Kopf (wie bisher): Zahl der Schritte, Tippen öffnet die Schritte

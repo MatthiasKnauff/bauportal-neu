@@ -2184,6 +2184,8 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .ba-paket-fuss { display: flex; gap: calc(12 * var(--px)); align-items: center; margin-top: calc(6 * var(--px)); }
 .ba-verlauf { margin: 0; padding-left: calc(18 * var(--px)); }
 .ba-fest { margin: calc(10 * var(--px)) 0 0; padding: calc(6 * var(--px)) calc(10 * var(--px)); border-radius: calc(calc(6 * var(--px)) * var(--rund)); background: #eef7ee; color: #2e6b30; font-size: .92em; }
+.ba-quelle { display: flex; flex-direction: column; gap: calc(4 * var(--px)); margin-bottom: calc(12 * var(--px)); }
+.ba-quelle a { word-break: break-all; }
 .ba-hinweis { padding: calc(8 * var(--px)) calc(12 * var(--px)); border: 1px dashed var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); font-size: .92em; }
 /* Bauantrag: Platzieren */
 .ba-platz { flex: 1; min-width: 0; min-height: 0; display: grid; grid-template-columns: calc(260 * var(--px)) minmax(0, 1fr); gap: calc(14 * var(--px)); min-height: 60vh; }

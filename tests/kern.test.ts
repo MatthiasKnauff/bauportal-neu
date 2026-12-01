@@ -3052,5 +3052,21 @@ test('Vordrucke aus dem Netz: erster Abgleich legt still an, danach neu und neue
     assert.deepEqual(await v(), [['I/1', 'aktuell'], ['I/2', 'geaendert'], ['I/3', 'aktuell'], ['I/4', 'neu']]);
     const r4 = await vordruckeAbgleichen(db, register, async () => new Response('<p>Seite umgebaut</p>'), false);
     assert.match(r4.fehler, /keine Vordrucke/);
+    // große Vordrucke: Formularfelder über 20 000 Zeichen werden gespeichert (vorher „Höchstens 20000 Zeichen“)
+    const { pruefeWerte } = await import('../src/kern/modell');
+    const vm = register.modell('vordruck')!, gross = JSON.stringify(Array.from({ length: 900 }, (_, i) => ({ name: `Feld ${i} mit langem Namen`, typ: 'text', rect: [1, 2, 3, 4] })));
+    assert.ok(gross.length > 20000 && pruefeWerte(vm, { titel: 'X', felder: gross }, false).felder === gross, 'Formularfelder dürfen lang sein');
+    assert.throws(() => pruefeWerte(register.modell('bauantrag')!, { notiz: 'x'.repeat(20001) }, false), /Höchstens 20000 Zeichen/, 'sonst bleibt die Grenze');
+    // eigene Adresse aus dem Büro; Weiterleitungen werden einzeln verfolgt
+    const { BUERO_ID } = await import('../src/module/verwaltung/beipackzettel');
+    await tun(db, (await leute(db)).leitung, { objekt: 'buero', art: 'aendern', objektId: BUERO_ID, werte: { vordrucke_quelle: 'https://beispiel.test/formulare' } });
+    const gefragt: string[] = [];
+    const umgeleitet: typeof fetch = async (url, o) => {
+      const u = String(url); gefragt.push(u);
+      if (u === 'https://beispiel.test/formulare') { assert.equal(o?.redirect, 'manual'); return new Response('', { status: 302, headers: { location: '/neu' } }); }
+      return netz(url, o);
+    };
+    assert.equal((await vordruckeAbgleichen(db, register, umgeleitet, false)).fehler, '');
+    assert.deepEqual(gefragt.slice(0, 2), ['https://beispiel.test/formulare', 'https://beispiel.test/neu'], 'eingestellte Adresse, Weiterleitung selbst gefolgt');
   } finally { await weg(); }
 });
