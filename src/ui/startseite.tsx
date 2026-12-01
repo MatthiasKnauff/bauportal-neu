@@ -6,7 +6,7 @@
 import { For, Show, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
 import { SPALTEN, STUFE_TITEL, artVon, einreihen, groesse, layout, naechsteStufe, nurAuf, rasterLesen, sichtbar, stufeVon, verschieben, zumSpeichern,
   type Geraet, type Teil } from '../module/verwaltung/startraster';
-import { AppSymbol } from './baukasten/zeichen';
+import { AppSymbol, Zeichen } from './baukasten/zeichen';
 import { zeigeMenueUnter, type Menuepunkt } from './baukasten/kontextmenue';
 import { ZuTun } from './allesoffen';
 import { BauzeitWidget, TagebuchWidget, projektName } from './startkacheln';
@@ -114,8 +114,8 @@ export function Startseite(p: { name: string; apps: StartApp[]; projekt?: string
           ? (geraet() === 'handy' ? 'Ziehen zum Umsortieren · ⤢ Größe · ✕ ausblenden' : 'Ziehen zum Verschieben · Ecke ↘ für die Größe · ✕ ausblenden · Haken: auf welchem Gerät')
           : (geraet() === 'handy' ? 'Lange drücken zum Einrichten' : 'Womit möchtest du arbeiten?')}</span>
         <span class="st-knoepfe">
-          <button type="button" class="kopf-rund st-rund" aria-label="Rückgängig" title="Rückgängig" disabled={!verlauf().zurueck} onClick={() => rueckgaengig()}>↶</button>
-          <button type="button" class="kopf-rund st-rund" aria-label="Wiederholen" title="Wiederholen" disabled={!verlauf().vor} onClick={() => wiederholen()}>↷</button>
+          <button type="button" class="kopf-rund st-rund" aria-label="Zurück" title="Zurück (Strg+Z)" disabled={!verlauf().zurueck} onClick={() => rueckgaengig()}><Zeichen name="zurueck" groesse={16} /></button>
+          <button type="button" class="kopf-rund st-rund" aria-label="Wieder" title="Wieder (Strg+Y)" disabled={!verlauf().vor} onClick={() => wiederholen()}><Zeichen name="wieder" groesse={16} /></button>
           <Show when={einrichten()}>
             <button type="button" class="knopf klein" onClick={(e) => plusMenue(e.currentTarget)}>＋ App / Widget</button>
             <button type="button" class="knopf klein still" onClick={standard}>Standard-Anordnung</button>

@@ -46,7 +46,7 @@ ok((await raster()).items.find((x) => x.i === 'a:dateien')?.nur === 'handy' && a
 await a.getByRole('button', { name: 'Fertig', exact: true }).click();
 ok(await teil('a:dateien').count() === 0, 'nach „Fertig“: am Rechner nicht zu sehen');
 // Rückgängig auf der Startseite
-await a.getByRole('button', { name: 'Rückgängig', exact: true }).first().click(); await a.waitForTimeout(500);
+await a.getByRole('button', { name: 'Zurück', exact: true }).first().click(); await a.waitForTimeout(500);
 ok(await teil('a:dateien').count() === 1, '↶ Rückgängig holt es zurück');
 // im Einrichten öffnet ein Klick nichts, sonst schon
 await teil('a:bautagebuch').locator('.kachel').click(); await a.locator('.bt-kacheln, .platz-mitte').first().waitFor();
