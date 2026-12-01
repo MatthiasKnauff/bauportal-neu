@@ -318,7 +318,7 @@ export function Tabelle(p: {
   };
 
   // Bevor zum ersten Mal eine Breite gesetzt wird, bleiben alle Spalten so breit, wie sie gerade zu sehen sind – nichts springt
-  const festhalten = () => { if (!spalten.eigeneBreiten()) spalten.setzeBreiten(Object.fromEntries(spalten.sichtbare().map((x) => [x.name, spaltenbreite(x)]))); };
+  const festhalten = () => spalten.festhaltenAus(kasten);   // die Breiten, wie sie zu sehen sind (gestreckt auf die Fensterbreite)
   // Vorläufige Summe unten: je Menge mit Einheitsfeld (Stellschraube „einheit“ im Datenmodell) über alle gezeigten Zeilen –
   // eine Summe, wenn die Einheiten passen; sonst „Einheiten gemischt“ mit den Summen je Einheit im Hinweis.
   const summenSpalten = createMemo(() => spalten.sichtbare().filter((f) => f.art === 'zahl' && f.einheit));
@@ -359,7 +359,7 @@ export function Tabelle(p: {
         onCopy={(e) => { if (!p.excel || !bereich() || inArbeit()) return; e.preventDefault(); e.clipboardData?.setData('text/plain', kopieren()); }}
         onCut={(e) => { if (!p.excel || !bereich() || inArbeit()) return; e.preventDefault(); e.clipboardData?.setData('text/plain', kopieren()); leeren(); }}
         onPaste={(e) => { if (!p.excel || !bereich() || inArbeit()) return; e.preventDefault(); einfuegen(e.clipboardData?.getData('text/plain') ?? ''); }} onScroll={() => { if (!handy()) setRollen({ oben: kasten.scrollTop, hoehe: kasten.clientHeight }); }}>
-        <table class="tabelle" classList={{ "mit-gruppen": !!p.gruppenKopf }} style={{ width: `${breite()}px` }}>
+        <table class="tabelle" classList={{ "mit-gruppen": !!p.gruppenKopf, 'eigene-breiten': spalten.eigeneBreiten() }} style={{ width: `${breite()}px` }}>
           <colgroup><Show when={p.auswahl}><col style={{ width: `${HAKEN()}px` }} /></Show><Show when={p.zeilenNummern}><col style={{ width: `${NUMMER()}px` }} /></Show><For each={gezeigt()}>{(f) => <col style={{ width: `${spaltenbreite(f)}px` }} />}</For></colgroup>
           <thead>
           <Show when={p.gruppenKopf}>
@@ -377,7 +377,7 @@ export function Tabelle(p: {
                 <button onClick={() => { if (!p.reihenfolgeFest) setSort((s) => ({ feld: f.name, ab: s.feld === f.name ? !s.ab : false })); }}>
                   <span title={f.kurz ? f.titel : undefined}>{f.kurz ?? f.titel}</span><span class="pfeil">{!p.reihenfolgeFest && sort().feld === f.name ? (sort().ab ? '▼' : '▲') : ''}</span>
                 </button>
-                <i class="griff" aria-hidden="true" title="Ziehen: Breite ändern · Doppelklick: alle Spalten passend zum Inhalt" onPointerDown={(e) => spalten.breiteZiehen(e, f.name, festhalten)} onClick={(e) => e.stopPropagation()} onDblClick={(e) => { e.stopPropagation(); passend(); }} />
+                <i class="griff" {...spalten.griff(f.name, { vorher: festhalten, passend })} />
               </th>
             )}</For>
           </tr>

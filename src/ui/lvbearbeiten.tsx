@@ -35,7 +35,7 @@ import type { Mitte } from './baukasten/anpassung';
 import { Klappe, Ordner } from './baukasten/baum';
 import { zeigeMenue, type Menuepunkt } from './baukasten/kontextmenue';
 import type { Knopf } from './baukasten/menueleiste';
-import { spaltenwahl, zusatzMessen } from './baukasten/spalten';
+import { spaltenwahl, zusatzMessen, type Spaltenart } from './baukasten/spalten';
 import { Zeichen } from './baukasten/zeichen';
 import { zeilenwahl } from './baukasten/zeilenwahl';
 import { ausfuehren, ausfuehrenMehrere, lebende, rueckgaengig, sicht } from './unterbau/abgleich';
@@ -223,12 +223,12 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   // freie Spalten (z. B. je Bieter:in) bleiben hinten, lassen sich untereinander aber genauso ziehen – Reihenfolge je LV gemerkt
   const freie = () => p.spalten().filter((x) => x.frei);
   const freiIds = createMemo(() => freie().map((x) => x.id).join('|'));
-  const spwFrei = createMemo(() => { const ids = freiIds().split('|').filter(Boolean), key = `${p.speicher}:frei:${lv()?.id ?? ''}`; return untrack(() => spaltenwahl(key, ids.map((name) => ({ name, titel: name, inListe: true })))); });
+  const spwFrei = createMemo(() => { const ids = freiIds().split('|').filter(Boolean), key = `${p.speicher}:frei:${lv()?.id ?? ''}`; return untrack(() => spaltenwahl(key, ids.map((name): Spaltenart => ({ name, titel: name, inListe: true })))); });
   // „Bezeichnung“ füllt den Platz, den die übrigen Spalten lassen – kein waagerechtes Rollen in der Standardbreite
   const [spaltenFeld, setSpaltenFeld] = createSignal<{ x: number; y: number } | null>(null);   // Spaltenwahl am Kopf (Rechtsklick), wie in jeder Tabelle
   const [platz, setPlatz] = createSignal(0);
   const spalten = () => {
-    const l = [...spw.sichtbare().map((x) => ({ ...alleSpalten().find((s) => s.id === x.id)!, breite: spw.breite(x) })), ...spwFrei().sichtbare().map((x) => freie().find((s) => s.id === x.name)!).filter(Boolean)];
+    const l = [...spw.sichtbare().map((x) => ({ ...alleSpalten().find((s) => s.id === x.id)!, breite: spw.breite(x) })), ...spwFrei().sichtbare().map((x) => freie().find((s) => s.id === x.name)).filter((s): s is BaumSpalte => !!s).map((s) => ({ ...s, breite: spwFrei().breite({ name: s.id, titel: s.titel, inListe: true, breite: s.breite }) }))];
     const rest = l.reduce((n, s) => n + (s.id === 'kurztext' ? 0 : s.breite), 0) + (p.struktur ? AKTIONEN_BREITE : 0);
     return platz() ? l.map((s) => (s.id === 'kurztext' ? { ...s, breite: Math.max(220, platz() - rest) } : s)) : l;
   };
@@ -507,7 +507,9 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   const spaltenPassend = () => {
     const sp = spalten(), zellen: Parameters<typeof zusatzMessen>[0] = [], sb = sichtbar(), zelle = flaeche.querySelector('.lvt-zeile .lvt-zelle') ?? flaeche;
     flaeche.querySelectorAll('.lvt-zeilen .lvt-zeile[data-id]').forEach((r, k) => r.querySelectorAll(':scope > .lvt-zelle').forEach((el, i) => { const s = sp[i], z = sb[k]; if (s && z) zellen.push({ spalte: s.id, el, text: wert(z, s) }); }));
-    spw.allePassend((n) => zeilen().map((z) => wert(z, spalteVon(n)!)), getComputedStyle(zelle).font, `600 13px ${getComputedStyle(flaeche).fontFamily}`, zusatzMessen(zellen, getComputedStyle(zelle).font));
+    const zusatz = zusatzMessen(zellen, getComputedStyle(zelle).font), kopf = `600 13px ${getComputedStyle(flaeche).fontFamily}`;
+    spw.allePassend((n) => zeilen().map((z) => wert(z, spalteVon(n)!)), getComputedStyle(zelle).font, kopf, zusatz);
+    spwFrei().allePassend((n) => zeilen().map((z) => wert(z, spalteVon(n)!)), getComputedStyle(zelle).font, kopf, zusatz);   // auch je Bieter:in
   };
   // ---------- Zeilen über dem LV-Inhalt: Projekt und LVs ----------
   const lvTitel = (l: Zeile) => [l.werte.nummer, l.werte.name].filter(Boolean).join(' ');
@@ -592,7 +594,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
         <div class="lvt-tabelle">
           <div class="lvt-zeile lvt-kopf" role="row" title="Rechtsklick: Spalten wählen und ordnen" onContextMenu={(e) => { e.preventDefault(); setSpaltenFeld({ x: e.clientX, y: e.clientY }); }}>
             <For each={spalten()}>{(s) =>  <div class="lvt-zelle" classList={{ rechts: !!s.rechts }} style={{ width: `${s.breite}px` }} role="columnheader" title={s.hilfe} {...(s.frei ? spwFrei().ziehbar(s.id) : spw.ziehbar(s.id))}>{s.kopf ? s.kopf() : s.titel}
-              <i class="griff" aria-hidden="true" title="Ziehen: Breite ändern · Doppelklick: alle Spalten passend zum Inhalt" onPointerDown={(e) => { if (!s.frei) spw.breiteZiehen(e, s.id); }} onDblClick={(e) => { e.stopPropagation(); spaltenPassend(); }} /></div>}</For>
+              <i class="griff" {...(s.frei ? spwFrei() : spw).griff(s.id, { passend: spaltenPassend })} /></div>}</For>
             <Show when={p.struktur}><div class="lvt-zelle lvt-aktionen" role="columnheader" aria-label="Aktionen" /></Show>
           </div>
           <div class="lvt-zeilen">

@@ -790,7 +790,7 @@ export function Balkenplan(p: Mitte) {
               <For each={spalten()}>{(s) => (
                 // wie in jeder Tabelle: Kopf mit der Maus verschieben (Reihenfolge), an der Kante ziehen (Breite)
                 <div class="bzp-zelle" classList={{ rechts: !!s.rechts }} style={{ width: `${s.breite}px` }} {...(schmal() ? {} : spw.ziehbar(s.id))}>{s.titel}
-                  <Show when={!schmal()}><i class="griff" aria-hidden="true" title="Ziehen: Breite ändern · Doppelklick: alle Spalten passend zum Inhalt" onPointerDown={(e) => spw.breiteZiehen(e, s.id)} onDblClick={(e) => { e.stopPropagation(); spaltenPassend(); }} /></Show>
+                  <Show when={!schmal()}><i class="griff" {...spw.griff(s.id, { passend: spaltenPassend })} /></Show>
                 </div>)}</For>
             </div>
             <svg class="bzp-achse" width={breiteR()} height={KOPF()}>

@@ -200,6 +200,7 @@ export function GewerkeFirmen(p: Mitte) {
     { name: 'vergabe', titel: 'Vergabe', breite: 14 }, { name: 'einsatz', titel: 'Einsatz im Plan', breite: 14 }, { name: 'notiz', titel: 'Notiz', breite: 10 }];
   const spw = spaltenwahl('bp_spalten_gewerke', SPALTEN.map((x) => ({ ...x, inListe: true })));
   const sichtbar = () => spw.sichtbare();
+  let tab!: HTMLTableElement;
   const anteil = (n: string) => { const s = sichtbar(), w = (x: { name: string }) => SPALTEN.find((y) => y.name === x.name)!.breite; return `${(w({ name: n }) / s.reduce((a, x) => a + w(x), 0)) * 100}%`; };
   const [spFeld, setSpFeld] = createSignal<{ x: number; y: number } | null>(null);
   return (
@@ -211,9 +212,9 @@ export function GewerkeFirmen(p: Mitte) {
         </div>
         <Show when={zeilen().length} fallback={<p class="still-text">Noch keine Gewerke im Plan – in der Spalte „Gewerk“ der Leistungen eintragen.</p>}>
           <div class="ps-rollen">
-            <table class="preisspiegel gf-tabelle">
+            <table class="preisspiegel gf-tabelle" ref={tab} style={spw.tabellenStil()}>
               <thead><tr title="Rechtsklick: Spalten wählen und ordnen" onContextMenu={(e) => { e.preventDefault(); setSpFeld({ x: e.clientX, y: e.clientY }); }}>
-                <For each={sichtbar()}>{(x) => <th class={x.name === 'einsatz' ? 'gf-einsatz' : undefined} style={{ width: anteil(x.name) }} {...spw.ziehbar(x.name)}>{x.titel}<Show when={x.name === 'einsatz' && achse()}><Zeitleiste kopf /></Show></th>}</For></tr></thead>
+                <For each={sichtbar()}>{(x) => <th class={x.name === 'einsatz' ? 'gf-einsatz' : undefined} style={{ width: spw.kopfBreite(x.name, anteil(x.name)) }} {...spw.ziehbar(x.name)}>{x.titel}<Show when={x.name === 'einsatz' && achse()}><Zeitleiste kopf /></Show><i class="griff" {...spw.griff(x.name, { vorher: () => spw.festhaltenAus(tab), passend: () => spw.passendAus(tab) })} /></th>}</For></tr></thead>
               <tbody>
                 <For each={zeilen()}>{(r) => {
                   const b = () => eintrag(r.gewerk), k = () => kontakt(b()?.werte.kontakt)?.werte;

@@ -101,6 +101,30 @@ export function spaltenwahl<S extends Spaltenart>(schluessel: string, moeglich: 
         addEventListener('pointermove', bewegt); addEventListener('pointerup', los); addEventListener('keydown', taste, true);
       },
     }),
+    /** Griff an der rechten Kante eines Spaltenkopfs – in jeder Tabelle gleich, wie in Excel: ziehen ändert die Breite dieser
+     *  Spalte, Doppelklick macht alle Spalten so breit wie ihr Inhalt. Auf ein <i class="griff"> legen. */
+    griff: (n: string, o: { vorher?: () => void; passend: () => void }) => ({
+      title: 'Ziehen: Breite ändern · Doppelklick: alle Spalten passend zum Inhalt', 'aria-hidden': 'true' as const,
+      onPointerDown: (e: PointerEvent) => this_.breiteZiehen(e, n, o.vorher),
+      onClick: (e: MouseEvent) => e.stopPropagation(),
+      onDblClick: (e: MouseEvent) => { e.stopPropagation(); o.passend(); },
+    }),
+    /** Einfache HTML-Tabelle: die Breiten, wie sie gerade zu sehen sind, festhalten (vor dem ersten Ziehen). */
+    festhaltenAus(tabelle: Element) {
+      if (this_.eigeneBreiten()) return;
+      this_.setzeBreiten(Object.fromEntries([...tabelle.querySelectorAll<HTMLElement>('thead th[data-spalte]')].map((th) => [th.dataset.spalte!, th.getBoundingClientRect().width])));
+    },
+    /** Einfache HTML-Tabelle: Doppelklick – alle Spalten passend zu dem, was in ihren Zellen steht (alle Zeilen der Tabelle). */
+    passendAus(tabelle: Element) {
+      const koepfe = [...tabelle.querySelectorAll<HTMLElement>('thead tr:last-child th')], zeilen = [...tabelle.querySelectorAll('tbody tr')];
+      const zelle = tabelle.querySelector('tbody td') ?? tabelle, kopf = tabelle.querySelector('thead th') ?? tabelle;
+      const texte = (n: string) => { const i = koepfe.findIndex((th) => th.dataset.spalte === n); return i < 0 ? [] : zeilen.flatMap((tr) => ((tr.children[i] as HTMLElement | undefined)?.innerText ?? '').split('\n')); };   // je Zeile im Feld
+      this_.allePassend(texte, getComputedStyle(zelle).font, getComputedStyle(kopf).font);
+    },
+    /** Einfache HTML-Tabelle: Stil der Tabelle – mit eigenen Breiten fest (wie in Excel), sonst wie bisher. dazu: Breite weiterer Spalten ohne Wahl. */
+    tabellenStil: (dazu = 0): Record<string, string> => (this_.eigeneBreiten() ? { 'table-layout': 'fixed', width: `${this_.sichtbare().reduce((x, f) => x + this_.breite(f), 0) + dazu}px` } : {}),
+    /** Einfache HTML-Tabelle: Breite eines Spaltenkopfs (eigene Breite, sonst sonst). */
+    kopfBreite: (n: string, sonst?: string): string | undefined => (this_.eigeneBreiten() ? `${this_.breite(spalte(n))}px` : sonst),
     /** Spalte „was“ links oder rechts neben „wohin“ setzen. */
     setzen(was: string, wohin: string, seite: 'links' | 'rechts') {
       if (was === wohin || !stand.reihenfolge.includes(wohin)) return;   // z. B. auf eine Spalte außerhalb der Wahl (je Bieter:in)

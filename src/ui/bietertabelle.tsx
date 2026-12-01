@@ -105,11 +105,12 @@ export function BieterTabelle(p: { bieter: Zeile[]; mitLv?: boolean; onLv?: (lv:
   const spw = spaltenwahl(p.speicher ?? (p.mitLv ? 'bp_spalten_nachverfolgen2' : 'bp_spalten_versand2'), SPALTEN.map((x) => ({ name: x.name, titel: x.titel.replace('­', ''), inListe: abWerk(x.name), fest: x.fest })));
   const [feld, setFeld] = createSignal<{ x: number; y: number } | null>(null);
   const sichtbar = () => spw.sichtbare().map((x) => SPALTEN.find((y) => y.name === x.name)!);
+  let tab!: HTMLTableElement;
   return (
     <div class="ps-rollen">
-      <table class="preisspiegel versand">
+      <table class="preisspiegel versand" ref={tab} style={spw.tabellenStil()}>
         <thead><tr title="Rechtsklick: Spalten wählen und ordnen" onContextMenu={(e) => { e.preventDefault(); setFeld({ x: e.clientX, y: e.clientY }); }}>
-          <For each={sichtbar()}>{(x) => <th {...spw.ziehbar(x.name)}>{x.titel}</th>}</For></tr></thead>
+          <For each={sichtbar()}>{(x) => <th style={{ width: spw.kopfBreite(x.name) }} {...spw.ziehbar(x.name)}>{x.titel}<i class="griff" {...spw.griff(x.name, { vorher: () => spw.festhaltenAus(tab), passend: () => spw.passendAus(tab) })} /></th>}</For></tr></thead>
         <tbody>
           <For each={p.bieter}>{(a) => (<>
             <tr classList={{ 'vr-faellig': nachfassenFaellig(a, heute()), 'vr-ab': ruecklaufVon(a) === 'gibt_nicht_ab', 'vr-offen': auf().has(a.id) }}>

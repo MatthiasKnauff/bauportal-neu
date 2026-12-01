@@ -87,11 +87,12 @@ function Zeilen(p: { r: Zeile }): JSX.Element {
   const spw = spaltenwahl('bp_spalten_rechnungszeilen', SPALTEN.map((x) => ({ name: x.name, titel: x.titel(), inListe: true, fest: x.fest })));
   const sichtbar = () => spw.sichtbare().map((x) => SPALTEN.find((y) => y.name === x.name)!);
   const [spFeld, setSpFeld] = createSignal<{ x: number; y: number } | null>(null);
+  let tab!: HTMLTableElement;
   return (
     <div class="re-zeilen">
-      <table class="tabelle schmal">
+      <table class="tabelle schmal" ref={tab} style={spw.tabellenStil(40)}>
         <thead><tr title="Rechtsklick: Spalten wählen und ordnen" onContextMenu={(e) => { e.preventDefault(); setSpFeld({ x: e.clientX, y: e.clientY }); }}>
-          <For each={sichtbar()}>{(x) => <th classList={{ zahl: !!x.zahl }} {...spw.ziehbar(x.name)}>{x.titel()}</th>}</For><th /></tr></thead>
+          <For each={sichtbar()}>{(x) => <th classList={{ zahl: !!x.zahl }} style={{ width: spw.kopfBreite(x.name) }} {...spw.ziehbar(x.name)}>{x.titel()}<i class="griff" {...spw.griff(x.name, { vorher: () => spw.festhaltenAus(tab), passend: () => spw.passendAus(tab) })} /></th>}</For><th style={{ width: spw.eigeneBreiten() ? '40px' : undefined }} /></tr></thead>
         <tbody>
           <For each={Z()}>{(z) => (
             <tr>
