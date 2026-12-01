@@ -1,7 +1,7 @@
-import type { AngabenReiter } from './detailkarte';
 // Stellschrauben: Hier steht, was ein Modul an den fertigen Bausteinen verändern darf.
 // Ein Modul baut nichts über einen Baustein drüber – es stellt nur an diesen vorgesehenen Stellen.
 // Fehlt eine Stellschraube, kommt sie HIER dazu (und gilt dann für alle Module), nicht im Modul.
+import type { AngabenReiter } from './detailkarte';
 import type { KartenReiter } from './kartenrahmen';
 import type { Auswahl, AuswahlBefehl } from './auswahl';
 import type { Spaltensatz } from './spalten';
