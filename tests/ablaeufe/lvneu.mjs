@@ -12,7 +12,9 @@ const zeilen = a.locator('.lvt-zeilen .lvt-zeile'); await zeilen.first().waitFor
 const rechts = () => a.locator('.platz-rechts').innerText();
 const leiste = a.getByRole('toolbar', { name: 'Menüleiste' });
 await a.locator('.lvt-projekt').click(); await a.waitForTimeout(500);
-pruef(/LVs in Ausschreibung/.test(await rechts()) && /Rechnungen zu prüfen/.test(await rechts()), 'Projektzeile: Überblick des Projekts rechts');
+pruef(/LVs in Ausschreibung/.test(await rechts()) && /Rechnungen zu prüfen/.test(await rechts()) && /Neues LV/.test(await rechts()), 'Projektzeile: Überblick des Projekts rechts, „＋ Neues LV“');
+await zeilen.filter({ hasText: 'Maler aus GAEB' }).first().locator('.lvt-zelle').first().click(); await a.waitForTimeout(500);
+pruef(await a.locator('.platz-rechts').getByRole('button', { name: 'Eigenschaften …' }).count() === 1 && await a.locator('.platz-rechts input').count() === 0, 'LV-Zeile wie bisher: nur der Überblick, „Eigenschaften …“');
 await zeilen.filter({ hasText: 'Innenwände' }).first().click(); await a.waitForTimeout(500);
 let r = await rechts();
 pruef(/Anteil am LV/.test(r), 'Gliederungspunkt: Summe und Anteil am LV');

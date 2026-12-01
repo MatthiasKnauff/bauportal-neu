@@ -40,7 +40,7 @@ import { Dialog } from './baukasten/dialog';
 import { Formular } from './baukasten/formular';
 import { hinweis } from './unterbau/meldungen';
 import type { Anpassung } from './baukasten/anpassung';
-import { AVA_OBEN, AvaProjektKopf } from './avakopf';
+import { AVA_OBEN, AvaProjektKopf, ausschreibungsdatenOeffnen } from './avakopf';
 import { KatasterHolen } from './kataster';
 import { TUER_SAETZE, TuerlisteOben, gewaehlteListe, neueZeileVorgabe, tuerKnoepfe } from './tuerliste';
 import { AUSSTATTUNG } from '../module/ava/tueren';
@@ -723,7 +723,10 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
       // ein Gliederungspunkt zeigt nur seinen Überblick
       return z && !z.geloescht ? <Detailkarte modell={modell('lv_position')} {...karteVon('lv_position')} zeile={z} blaettern={lvBlaettern()} heftzwecke={heftzwecke()} onZu={() => setLvZeiger(null)} verborgen={['projekt', 'lv', 'reihe']}
         kopfTitel={(x) => [x.werte.oz, x.werte.kurztext].filter(Boolean).join(' ')} nurFelder={z.werte.art === 'titel' ? [] : LV_DETAILS_FELDER}
-        oben={(x) => <LvDetailsOben zeile={x} />} zusatz={(x) => <LvDetailsUnten zeile={x} />} einschub={{ ep: (x) => <ZuschlagAuf pos={x} /> }} /> : standard(); } },
+        oben={(x) => <LvDetailsOben zeile={x} />} zusatz={(x) => <LvDetailsUnten zeile={x} />} einschub={{ ep: (x) => <ZuschlagAuf pos={x} /> }} />
+        // das LV selbst wie bisher: nur sein Überblick, „Eigenschaften …“ öffnet die Ausschreibungsdaten
+        : z ? standard() : <Detailkarte modell={modell('lv')} {...karteVon('lv')} zeile={lv} heftzwecke={heftzwecke()} nurFelder={[]}
+          zusatz={(x) => <div class="reihe"><button type="button" class="knopf klein" onClick={() => ausschreibungsdatenOeffnen(x)}>Eigenschaften …</button></div>} />; } },
   'ava.preisspiegel': { mitte: (m) => <Preisspiegel {...m} />, ohneNeu: true,
     details: (_, heftzwecke, standard) => { const q = lvZeiger() ? sicht.lv_position?.[lvZeiger()!] : undefined; const a = psAngebot() ? sicht.angebot?.[psAngebot()!] : undefined;
       return q && !q.geloescht ? <Detailkarte modell={modell('lv_position')} {...karteVon('lv_position')} zeile={q} blaettern={lvBlaettern()} heftzwecke={heftzwecke()} onZu={() => setLvZeiger(null)} verborgen={['projekt', 'lv', 'reihe']} />
