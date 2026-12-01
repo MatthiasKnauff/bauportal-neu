@@ -25,6 +25,7 @@ import { gewaehltesProjekt } from './projekt';
 import { OfficeFassungen, OfficeNeu, imOffice, officeAn, officeOeffnen } from './office';
 import { endungVon as endung } from '../kern/ablageordner';
 import { merkenText } from './unterbau/speicher';
+import { MIT_VORSCHAU } from '../module/dateien/vorschauarten';
 
 interface Eintrag { name: string; ordner: boolean; groesse: number; geaendert: string; kennung: string }
 
@@ -78,8 +79,6 @@ const DATEI: ObjektModell = {
 };
 export const groesse = (b: number) => (b >= 1048576 ? `${(b / 1048576).toLocaleString('de', { maximumFractionDigits: 1 })} MB` : b >= 1024 ? `${Math.round(b / 1024)} KB` : `${b} B`);
 const zeit = (iso: string) => new Date(iso).toLocaleString('de', { dateStyle: 'medium', timeStyle: 'short' });
-/** Dateiarten mit Vorschaubild (vom Dateidienst: PDF die erste Seite, Bilder verkleinert). */
-const MIT_VORSCHAU = ['pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'tif', 'tiff'];
 
 // ---------- Darstellung wie im bisherigen Bauportal: Liste oder Kacheln S / M / L (je Gerät gemerkt) ----------
 type Form = 'liste' | 's' | 'm' | 'l';
@@ -192,9 +191,12 @@ function DateiKarte(p: { name: string; groesse: number; geaendert: string; ordne
   /** Stellschraube: Bauportal Office – Bearbeiten im Editor und frühere Fassungen (Datei im Projektordner) */
   office?: { projekt: string; pfad: string; nachher: () => void } }) {
   const [fehlt, setFehlt] = createSignal(false);
+  /** Vorschaubild und „Öffnen“: Office-Dateien im Bauportal Office, sonst ansehen (was der Browser kann) bzw. laden */
+  const oeffnen = () => (p.office && imOffice(p.name) ? void officeOeffnen(p.office.projekt, p.office.pfad, p.office.nachher)
+    : dateiZeigen([{ name: p.name, url: p.adresse(), laden: p.adresse(true) }], p.name));
   return (
     <Kartenrahmen label={`Datei ${p.name}`} titel={p.name} onZu={p.onZu} heftzwecke={p.heftzwecke}>
-        <Show when={MIT_VORSCHAU.includes(endung(p.name)) && !fehlt()}><a class="vorschau-verweis" href={p.adresse()} title="Ansehen" onClick={(e) => { e.preventDefault(); dateiZeigen([{ name: p.name, url: p.adresse(), laden: p.adresse(true) }], p.name); }}><img class="vorschau" src={p.vorschau} alt={`Vorschau ${p.name}`} onError={() => setFehlt(true)} /></a></Show>
+        <Show when={MIT_VORSCHAU.includes(endung(p.name)) && !fehlt()}><a class="vorschau-verweis" href={p.adresse()} title={p.office && imOffice(p.name) ? 'Bearbeiten' : 'Ansehen'} onClick={(e) => { e.preventDefault(); oeffnen(); }}><img class="vorschau" src={p.vorschau} alt={`Vorschau ${p.name}`} onError={() => setFehlt(true)} /></a></Show>
         <dl class="angaben">
           <dt>Art</dt><dd>{endung(p.name).toUpperCase() || 'Datei'}</dd>
           <dt>Größe</dt><dd>{groesse(p.groesse)}</dd>
@@ -203,7 +205,7 @@ function DateiKarte(p: { name: string; groesse: number; geaendert: string; ordne
         </dl>
         <div class="reihe">
           <Show when={p.office && imOffice(p.name)} fallback={
-            <a class="knopf haupt" href={p.adresse()} onClick={(e) => { e.preventDefault(); dateiZeigen([{ name: p.name, url: p.adresse(), laden: p.adresse(true) }], p.name); }}>Öffnen</a>}>
+            <a class="knopf haupt" href={p.adresse()} onClick={(e) => { e.preventDefault(); oeffnen(); }}>Öffnen</a>}>
             <button type="button" class="knopf haupt" onClick={() => void officeOeffnen(p.office!.projekt, p.office!.pfad, p.office!.nachher)}>Bearbeiten</button>
           </Show>
           <a class="knopf" href={p.adresse(true)}>Herunterladen</a>

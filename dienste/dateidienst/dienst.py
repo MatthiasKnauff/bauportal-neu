@@ -18,6 +18,7 @@ from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel
 from smbprotocol.exceptions import SMBException, SMBOSError
+import office_cad   # Vorschaubilder für Office und CAD
 
 SCHLUESSEL = os.environ.get("DIENST_SCHLUESSEL", "")
 app = FastAPI(title="Bauportal Dateidienst", docs_url=None, redoc_url=None)
@@ -204,7 +205,7 @@ _BILDER = {"jpg", "jpeg", "png", "gif", "webp", "bmp", "tif", "tiff"}
 
 
 def vorschaubild(daten: bytes, endung: str, breite: int) -> bytes:
-    """Vorschaubild (JPEG) aus einer Datei: Bilder verkleinert (Ausrichtung nach EXIF), PDF die erste Seite.
+    """Vorschaubild (JPEG) aus einer Datei: Bilder verkleinert (Ausrichtung nach EXIF), PDF die erste Seite, Office und CAD wie bisher (office_cad.py).
     Nur das Vorschaubild geht zurück – das Original bleibt auf dem Dateiserver."""
     from PIL import Image, ImageOps
     Image.MAX_IMAGE_PIXELS = 120_000_000   # größere gelten als Angriff (Dekompressionsbombe) und werden abgelehnt
@@ -222,6 +223,10 @@ def vorschaubild(daten: bytes, endung: str, breite: int) -> bytes:
         bild = Image.open(io.BytesIO(daten))
         bild.draft("RGB", (breite, breite * 4))   # JPEG gleich verkleinert dekodieren
         bild = ImageOps.exif_transpose(bild)
+    elif endung in office_cad.OFFICE:
+        bild = office_cad.office_bild(daten, endung)
+    elif endung in office_cad.CAD:
+        bild = office_cad.cad_bild(daten, endung)
     else:
         raise Fehler("Für diese Dateiart gibt es kein Vorschaubild", 415)
     if bild.mode not in ("RGB", "L"):
@@ -239,7 +244,7 @@ def vorschau(a: Vorschau, x_schluessel: str | None = Header(default=None)):
     """Vorschaubild einer Datei der Ablage (JPEG)."""
     _pruefe(x_schluessel)
     endung = a.pfad.rsplit(".", 1)[-1].lower() if "." in a.pfad else ""
-    if endung != "pdf" and endung not in _BILDER:
+    if endung != "pdf" and endung not in _BILDER | office_cad.OFFICE | office_cad.CAD:
         raise Fehler("Für diese Dateiart gibt es kein Vorschaubild", 415)
     try:
         v, wurzel = _ziel(a.zugang)

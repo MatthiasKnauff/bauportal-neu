@@ -115,7 +115,27 @@ def main() -> None:
         r = c.post("/vorschau", json={**v, "pfad": "2026-01 Haus A/Plan.pdf"}, headers=k)
         assert r.status_code == 200 and Image.open(io.BytesIO(r.content)).size[0] == 200, r.text
         assert c.post("/vorschau", json={**v, "pfad": "2026-01 Haus A/Pläne/Grundriss EG.pdf"}, headers=k).status_code == 422, "kaputtes PDF"
-        assert c.post("/vorschau", json={**v, "pfad": "2026-01 Haus A/Notiz.txt"}, headers=k).status_code == 415
+        assert c.post("/vorschau", json={**v, "pfad": "2026-01 Haus A/Paket.zip"}, headers=k).status_code == 415
+        # Office und CAD (wie bisher): gezeichnet aus dem Inhalt bzw. das mitgebrachte Bild
+        import zipfile
+        open(f"{ordner}/2026-01 Haus A/Brief.docx", "wb").write(docx(["Baubeschreibung", "Das Haus hat zwei Geschosse."]))
+        x = io.BytesIO()
+        with zipfile.ZipFile(x, "w") as zz:
+            zz.writestr("xl/workbook.xml", "<workbook/>")
+            zz.writestr("xl/sharedStrings.xml", "<sst><si><t>Gewerk</t></si><si><t>Summe</t></si></sst>")
+            zz.writestr("xl/worksheets/sheet1.xml", '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="C1" s="2"/></row>'
+                        '<row r="2"><c r="A2"><v>12</v></c></row></sheetData></worksheet>')
+        open(f"{ordner}/2026-01 Haus A/Kosten.xlsx", "wb").write(x.getvalue())
+        open(f"{ordner}/2026-01 Haus A/Grundriss.dxf", "w").write("0\nSECTION\n2\nENTITIES\n0\nLINE\n10\n0\n20\n0\n11\n100\n21\n50\n0\nCIRCLE\n10\n50\n20\n25\n40\n20\n0\nENDSEC\n0\nEOF\n")
+        bild = io.BytesIO(); Image.new("RGB", (160, 120), (200, 30, 30)).save(bild, "PNG")
+        open(f"{ordner}/2026-01 Haus A/Modell.skp", "wb").write(b"SketchUp Model" + b"\0" * 100 + bild.getvalue() + b"\0" * 50)
+        for n in ("Notiz.txt", "Brief.docx", "Kosten.xlsx", "Grundriss.dxf", "Modell.skp"):
+            r = c.post("/vorschau", json={**v, "pfad": f"2026-01 Haus A/{n}"}, headers=k)
+            assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg", (n, r.text)
+            im = Image.open(io.BytesIO(r.content)).convert("L")
+            assert im.size[0] <= 200 and im.getextrema()[0] < 200, (n, im.size, im.getextrema())   # etwas Dunkles drauf (Text, Linien, Bild)
+        r = c.post("/vorschau", json={**v, "pfad": "2026-01 Haus A/Modell.skp"}, headers=k)
+        assert Image.open(io.BytesIO(r.content)).size == (160, 120), "eingebettetes Bild in Originalgröße (kleiner als die Breite)"
         assert c.post("/vorschau", json={**v, "pfad": "2026-01 Haus A/Foto.jpg"}).status_code == 403
         # Lesen: PDF mit Textebene direkt, Scan (Bild ohne Text) über die Texterkennung
         import base64
