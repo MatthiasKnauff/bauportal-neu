@@ -16,9 +16,13 @@ import { darf, ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 
 const [offen, setOffen] = createSignal<{ lv: Zeile; datei: File; g: Gelesen } | null>(null);
-/** „Import ▸ PDF, Scan, Foto oder Word …“ im LV. */
-export function lvAusDatei(lv: Zeile): void {
-  dateiWaehlen(DOKUMENTE, async (datei) => { const g = await vorschlagAus(datei); if (g) setOffen({ lv, datei, g }); });
+/** „Import ▸ PDF, Scan, Foto oder Word …“ im LV – oder beim neuen LV: das LV entsteht erst, wenn die Datei gelesen ist (lv als Funktion mit dem Dateinamen). */
+export function lvAusDatei(lv: Zeile | ((datei: string) => Zeile | undefined)): void {
+  dateiWaehlen(DOKUMENTE, async (datei) => {
+    const g = await vorschlagAus(datei); if (!g) return;
+    const z = typeof lv === 'function' ? lv(datei.name.replace(/\.[^.]+$/, '')) : lv;
+    if (z) setOffen({ lv: z, datei, g });
+  });
 }
 
 export function LvAusDateiFenster(): JSX.Element {

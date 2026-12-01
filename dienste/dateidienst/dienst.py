@@ -344,6 +344,7 @@ def _pdf_woerter(seite) -> list[list]:
     tp = seite.get_textpage()
     try:
         n, aus, wort, rahmen = tp.count_chars(), [], [], None
+        vorher = (0.0, 0.0, 0.0)   # Rahmen des vorigen Zeichens (links, unten, rechts)
         def fertig():
             if wort and rahmen:
                 aus.append([round(rahmen[0] / b, 4), round(1 - rahmen[3] / h, 4), round(rahmen[2] / b, 4), round(1 - rahmen[1] / h, 4), "".join(wort)])
@@ -353,8 +354,12 @@ def _pdf_woerter(seite) -> list[list]:
                 fertig(); wort, rahmen = [], None
                 continue
             l, u, r, o = tp.get_charbox(i, loose=True)   # „loose“: der ganze Platz des Zeichens – Punkt und Ziffer stoßen aneinander
-            if wort and rahmen and l - rahmen[2] > max(2.0, (o - u) * 0.5):   # Lücke ohne Leerzeichen (Tabellen-Spalte)
+            hoehe = max(1.0, o - u)
+            # neues Wort: Lücke ohne Leerzeichen (Tabellen-Spalte) – oder das Zeichen steht links vom vorigen bzw. in einer anderen
+            # Zeile (manche Programme schreiben die Spalten nicht von links nach rechts, z. B. erst „Stck“, dann die OZ davor)
+            if wort and rahmen and (l - vorher[2] > max(2.0, hoehe * 0.5) or l < vorher[0] - hoehe * 0.2 or abs(u - vorher[1]) > hoehe * 0.6):
                 fertig(); wort, rahmen = [], None
+            vorher = (l, u, r)
             wort.append(z)
             rahmen = [l, u, r, o] if rahmen is None else [min(rahmen[0], l), min(rahmen[1], u), max(rahmen[2], r), max(rahmen[3], o)]
         fertig()

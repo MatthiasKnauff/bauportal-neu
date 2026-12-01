@@ -77,5 +77,14 @@ await f.getByRole('button', { name: /Übernehmen/ }).click(); await a.waitForTim
 S = await snap();
 const pr2 = S.angebot_preis.filter((x) => x.werte.angebot === an && !x.geloescht).map((x) => x.werte.ep).sort((x, y) => x - y);
 ok(JSON.stringify(pr2) === '[4.5,65]', `Angebot auf Papier: Preise ${JSON.stringify(pr2)}`);
+// Neues LV gleich aus der Datei (wie „Aus einer GAEB-Datei“): das LV heißt wie die Datei, danach dasselbe Fenster
+await a.getByRole('tab', { name: 'Leistungsverzeichnis' }).first().click(); await a.waitForTimeout(400);
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'LV', exact: true }).click();
+const nd = a.getByRole('dialog', { name: 'Neues Leistungsverzeichnis' }); await nd.getByRole('radio', { name: /PDF, Scan/ }).check();
+const [w3] = await Promise.all([a.waitForEvent('filechooser'), nd.getByRole('button', { name: 'Datei wählen …' }).click()]);
+await w3.setFiles('/tmp/pruef/lv-dokument.pdf');
+await d.waitFor({ timeout: 60000 });
+S = await snap();
+ok(S.lv.some((x) => !x.geloescht && x.werte.name === 'lv-dokument') && await liste.count() === 5, 'Neues LV aus PDF: LV „lv-dokument“ angelegt, Vorschlag offen');
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

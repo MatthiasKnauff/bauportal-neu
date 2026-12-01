@@ -24,9 +24,9 @@ def starte_server(ordner: str) -> None:
     time.sleep(1)
 
 
-def text_pdf(zeilen: list[str]) -> bytes:
-    """Kleine PDF mit Textebene (Helvetica), eine Zeile je Eintrag."""
-    inhalt = "BT /F1 11 Tf 60 780 Td 14 TL " + " ".join(f"({z}) Tj T*" for z in zeilen) + " ET"
+def text_pdf(zeilen: list[str], inhalt: str | None = None) -> bytes:
+    """Kleine PDF mit Textebene (Helvetica), eine Zeile je Eintrag – oder mit eigenem Inhaltsstrom."""
+    inhalt = inhalt or "BT /F1 11 Tf 60 780 Td 14 TL " + " ".join(f"({z}) Tj T*" for z in zeilen) + " ET"
     teile = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
              "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
              f"<< /Length {len(inhalt)} >>\nstream\n{inhalt}\nendstream", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
@@ -164,6 +164,9 @@ def main() -> None:
         assert r.status_code == 200 and r.json()["ocr"] and any("4711" in x[4] for x in r.json()["seiten"][0]["woerter"]), r.text
         r = c.post("/woerter", json={"name": "lv.docx", "inhalt": base64.b64encode(docx(["01 Erdarbeiten", "01.0010 Aushub 25 m3"])).decode()}, headers=k)
         assert r.status_code == 200 and [x[4] for x in r.json()["seiten"][0]["woerter"]][:3] == ["01", "Erdarbeiten", "01.0010"] and r.json()["seiten"][0]["bild"] is None, r.text
+        # Zeichen nicht von links nach rechts im PDF (erst die Einheit, dann die OZ links davon): zwei Wörter, nicht „Stck1.1“
+        r = c.post("/woerter", json={"name": "a.pdf", "inhalt": base64.b64encode(text_pdf([], "BT /F1 11 Tf 150 700 Td (Stck) Tj ET BT /F1 11 Tf 60 700 Td (1.1) Tj ET")).decode()}, headers=k)
+        assert sorted(x[4] for x in r.json()["seiten"][0]["woerter"]) == ["1.1", "Stck"], r.json()["seiten"][0]["woerter"]
         assert c.post("/woerter", json={"name": "a.doc", "inhalt": base64.b64encode(b"x").decode()}, headers=k).status_code == 415
         # Projektvorlage: Baum mit leeren Ordnern; anlegen und kopieren, nie überschreiben
         os.makedirs(f"{ordner}/A0 Projektvorlage LEER/A000 1. Planung/A000 Gewerk 1")

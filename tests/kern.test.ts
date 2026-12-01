@@ -2789,6 +2789,42 @@ test('LV aus einer Datei: Zeilen, Positionsblöcke mit Menge und Preisen, Titel,
   assert.deepEqual([zahlAus('1.234,56'), zahlAus('12,5'), zahlAus('120'), zahlAus('abc')], [1234.56, 12.5, 120, null]);
 });
 
+test('Angebot aus PDF wie bisher: Spaltenköpfe, Menge vor dem Text, OZ „01. .1“, Summenzeilen der Titel, % als Pauschale, Einheit im Langtext bleibt', async () => {
+  const { zeilenAus, lvAusZeilen } = await import('../src/module/ava/lvlesen');
+  // Wörter einer Zeile an x-Stellen (Anteil der Breite), je Zeile 0,018 tiefer
+  const seite = (zeilen: [number, string][][]) => ({ bild: null, woerter: zeilen.flatMap((z, k) => z.map(([x, t]) => [x, 0.2 + k * 0.018, x + t.length * 0.007, 0.21 + k * 0.018, t] as [number, number, number, number, string])) });
+  // Firmenangebot: „Pos. · Menge · Bezeichnung · Einzelpreis · Gesamtpreis“ – Menge mit Einheit links vom Text, € in eigener Spalte
+  const a = seite([
+    [[0.05, 'Pos.'], [0.2, 'Menge'], [0.33, 'Bezeichnung'], [0.72, 'Einzelpreis'], [0.86, 'Gesamtpreis']],
+    [[0.05, '1'], [0.33, 'Abflussleitung'], [0.43, 'und'], [0.46, 'Zubehör']],
+    [[0.05, '1.1'], [0.2, '2,00'], [0.25, 'Stck'], [0.33, 'Siphon'], [0.39, 'HL'], [0.42, '400'], [0.74, '73,22'], [0.79, '€'], [0.88, '146,44'], [0.94, '€']],
+    [[0.05, '1.2'], [0.19, '100,00'], [0.25, '%'], [0.33, 'Pauschale'], [0.41, 'für'], [0.44, 'Formstücke'], [0.88, '361,30'], [0.94, '€']],
+    [[0.33, 'ab'], [0.35, 'Pos.'], [0.39, '1.1']],
+    [[0.05, '1'], [0.33, 'Abflussleitung'], [0.43, 'und'], [0.46, 'Zubehör'], [0.88, '507,74'], [0.94, '€']],
+    [[0.62, 'Summe'], [0.88, '507,74'], [0.94, '€']],
+    [[0.33, '19'], [0.35, '%'], [0.37, 'MwSt'], [0.88, '96,47']]]);
+  const v = lvAusZeilen(zeilenAus([a]), 1);
+  assert.deepEqual(v.map((x) => [x.art, x.oz, x.kurztext, x.menge, x.einheit, x.ep, x.gp]), [
+    ['titel', '1', 'Abflussleitung und Zubehör', null, '', null, null],
+    ['normal', '1.1', 'Siphon HL 400', 2, 'St', 73.22, 146.44],
+    ['normal', '1.2', 'Pauschale für Formstücke', 1, 'psch', 361.3, 361.3]], 'Summenzeile des Titels und MwSt fallen weg, „400“ bleibt im Text');
+  assert.equal(v[2]!.langtext, 'ab Pos. 1.1');
+  // AVA-Ausdruck der Firma: „Position · Text · Menge Einh · Einzelpreis · Gesamtpreis“, OZ in Teilen „01.“ „.1“
+  const b = seite([
+    [[0.05, 'Position'], [0.15, 'Text'], [0.6, 'Menge'], [0.66, 'Einh'], [0.73, 'Einzelpreis'], [0.86, 'Gesamtpreis']],
+    [[0.05, '01'], [0.15, 'Abbrucharbeiten']],
+    [[0.05, '01.'], [0.075, '.1'], [0.15, 'Wärmedämm-Verbundsystem'], [0.63, '410'], [0.66, 'm²'], [0.76, '86,00'], [0.81, '€'], [0.88, '35.260,00'], [0.95, '€']],
+    [[0.15, 'Gebäudehöhe'], [0.24, ':'], [0.26, 'bis'], [0.29, '10'], [0.31, 'm']],
+    [[0.05, '01.'], [0.075, '.2'], [0.15, 'Schutzfolie'], [0.63, '1'], [0.66, 'm2'], [0.76, '4,80'], [0.81, '€'], [0.88, 'N.E.P.']],
+    [[0.15, 'Summe'], [0.2, '01'], [0.88, '35.260,00'], [0.95, '€']]]);
+  const w = lvAusZeilen(zeilenAus([b]), 1);
+  assert.deepEqual(w.map((x) => [x.art, x.oz, x.kurztext, x.menge, x.einheit, x.ep, x.gp]), [
+    ['titel', '01', 'Abbrucharbeiten', null, '', null, null],
+    ['normal', '01.1', 'Wärmedämm-Verbundsystem', 410, 'm²', 86, 35260],
+    ['normal', '01.2', 'Schutzfolie', 1, 'm²', 4.8, null]]);
+  assert.equal(w[1]!.langtext, 'Gebäudehöhe : bis 10 m', 'Einheit mitten im Langtext bleibt Text');
+});
+
 test('Ausschreibung: mehrere LVs in einer Mail ({lv}, Fristen je LV) und Protokoll im Ordner suchen', async () => {
   const { sammelText, sammelWerte } = await import('../src/module/ava/bieterversand');
   const t = sammelText({ nummer: 'M-1', name: 'Wohnhaus' }, { name: 'GK3' });

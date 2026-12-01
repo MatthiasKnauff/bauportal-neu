@@ -6,15 +6,17 @@ import type { Wert } from '../kern/modell';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
+import { lvAusDatei } from './lvausdatei';
 import { gaebEinlesen } from './uebernahme';
 import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 
-type Weg = 'leer' | 'gaeb' | 'kopie' | 'modell';
+type Weg = 'leer' | 'gaeb' | 'datei' | 'kopie' | 'modell';
 const WEGE: { wert: Weg; titel: string; text: string }[] = [
   { wert: 'leer', titel: 'Leer anfangen', text: 'Positionen selbst schreiben oder aus einem anderen LV kopieren' },
   { wert: 'gaeb', titel: 'Aus einer GAEB-Datei', text: 'X83, X86 oder X81 – Titel, Positionen und Texte' },
+  { wert: 'datei', titel: 'Aus PDF, Scan, Foto oder Word', text: 'LV oder Angebot auf Papier – Titel, Positionen, Mengen und Texte' },
   { wert: 'kopie', titel: 'Kopie eines LV', text: 'auch aus anderen Projekten – ohne Preise' },
   { wert: 'modell', titel: 'Aus dem Gebäudemodell', text: 'Schichten der Aufbauten wählen – Mengen aus den Bauteilen' },
 ];
@@ -33,10 +35,16 @@ export function NeuesLv(p: { projekt: string; onZu: () => void; onFertig: (lv: s
   const [mengen, setMengen] = createSignal(true);
   const ok = () => {
     if (weg() === 'gaeb') { p.onZu(); gaebEinlesen(p.projekt); return; }
+    // aus einer Datei: erst lesen, dann das LV anlegen (ohne Bezeichnung heißt es wie die Datei)
+    if (weg() === 'datei') { p.onZu(); lvAusDatei((datei) => { const id = anlegen(datei); if (id) p.onFertig(id, 'datei'); return id ? sicht.lv?.[id] : undefined; }); return; }
+    const id = anlegen(); if (id) { const w = weg(); p.onZu(); p.onFertig(id, w); }
+  };
+  /** Das LV anlegen (bei „Kopie“ mit den Zeilen) – die Kennung, oder undefined mit Hinweis. */
+  const anlegen = (ersatzName = ''): string | undefined => {
     const vorlage = weg() === 'kopie' ? sicht.lv?.[quelle()] : undefined;
-    if (weg() === 'kopie' && !vorlage) { hinweis('Bitte das LV wählen, das kopiert wird.', { art: 'fehler' }); return; }
-    const bez = name().trim() || String(vorlage?.werte.name ?? '') || String(sicht.gewerk?.[String(gewerk() ?? '')]?.werte.name ?? '');
-    if (!bez) { hinweis('Bitte eine Bezeichnung oder ein Gewerk eingeben.', { art: 'fehler' }); return; }
+    if (weg() === 'kopie' && !vorlage) { hinweis('Bitte das LV wählen, das kopiert wird.', { art: 'fehler' }); return undefined; }
+    const bez = name().trim() || String(vorlage?.werte.name ?? '') || String(sicht.gewerk?.[String(gewerk() ?? '')]?.werte.name ?? '') || ersatzName;
+    if (!bez) { hinweis('Bitte eine Bezeichnung oder ein Gewerk eingeben.', { art: 'fehler' }); return undefined; }
     const id = neueKennung();
     const befehle: Vorlage[] = [{ objekt: 'lv', art: 'anlegen', objektId: id, werte: {
       projekt: p.projekt, nummer: nr().trim(), name: bez, gewerk: gewerk() ?? vorlage?.werte.gewerk ?? null, status: 'bearbeitung',
@@ -44,12 +52,12 @@ export function NeuesLv(p: { projekt: string; onZu: () => void; onFertig: (lv: s
     if (vorlage) for (const x of lebende('lv_position').filter((z) => z.werte.lv === vorlage.id && !z.werte.nachtrag))
       befehle.push({ objekt: 'lv_position', art: 'anlegen', objektId: neueKennung(), werte: { projekt: p.projekt, lv: id, oz: x.werte.oz ?? '', art: x.werte.art ?? 'normal', kurztext: x.werte.kurztext ?? '', langtext: x.werte.langtext ?? null, einheit: x.werte.einheit ?? null, menge: mengen() ? x.werte.menge ?? null : null } });
     ausfuehrenMehrere(befehle, vorlage ? `LV als Kopie von ${lvTitel(vorlage)}` : 'Neues LV');
-    p.onZu(); p.onFertig(id, weg());
     if (vorlage) hinweis(`${befehle.length - 1} Zeilen aus ${lvTitel(vorlage)} kopiert${mengen() ? '' : ' (ohne Mengen)'} – ohne Preise.`);
+    return id;
   };
   return (
     <Dialog titel="Neues Leistungsverzeichnis" breit onAbbrechen={p.onZu}
-      knoepfe={<><button class="knopf" onClick={p.onZu}>Abbrechen</button><button class="knopf haupt" onClick={ok}>{weg() === 'gaeb' ? 'Datei wählen …' : 'Anlegen'}</button></>}>
+      knoepfe={<><button class="knopf" onClick={p.onZu}>Abbrechen</button><button class="knopf haupt" onClick={ok}>{weg() === 'gaeb' || weg() === 'datei' ? 'Datei wählen …' : 'Anlegen'}</button></>}>
       <div class="formular">
         <Show when={weg() !== 'gaeb'}>
           <div class="reihe neues-lv-kopf">
