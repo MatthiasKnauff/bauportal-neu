@@ -4,7 +4,7 @@
 import { For, Show, createSignal } from 'solid-js';
 import type { Wert } from '../kern/modell';
 import { OPTIONEN_AB_WERK, freigabeDateien, neuerSchluessel, type FreigabeDatei, type Freigabeoptionen, type Planquelle } from '../module/projekte/freigabe';
-import { OrdnerFenster } from './dateien';
+import { OrdnerFenster } from './ordnerfenster';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { ausfuehren, lebende, sicht, verweisname } from './unterbau/abgleich';

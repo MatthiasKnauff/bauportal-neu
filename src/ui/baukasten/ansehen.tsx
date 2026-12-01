@@ -6,7 +6,7 @@ import { PdfAnsicht } from './pdfansicht';
 import { Zeichen } from './zeichen';
 import { Dialog } from './dialog';
 import { darf, ruf, zustand } from '../unterbau/api';
-import { base64 } from './bilder';
+import { base64 } from './dateiwahl';
 import { hinweis } from '../unterbau/meldungen';
 import { angeheftet } from '../../kern/skizze';
 import { Skizzenwerkzeug, WERKZEUG_AB_WERK, auswahl, gemeinsam, nachStrich, pdfMitSkizze, Skizzenebene, strichSpeichern, striche, zeigerAlsStriche, type Zeiger } from './skizze';

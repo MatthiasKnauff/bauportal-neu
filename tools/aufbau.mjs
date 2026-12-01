@@ -50,7 +50,8 @@ export function aufbauLesen() {
     const text = readFileSync(path.join(WURZEL, pfad), 'utf8');
     const bereich = [...BEREICHE].sort((a, b) => b.ordner.length - a.ordner.length).find((b) => b.ordner && (pfad === b.ordner || pfad.startsWith(b.ordner + '/')))?.id ?? 'betrieb';
     // was die Datei einbindet (nur eigene Dateien) und was sie bereitstellt
-    const bindetEin = [...text.matchAll(/(?:^|\n)\s*(?:import|export)\s[^'"\n]*?from\s+['"](\.[^'"]+)['"]/g)].map((m) => {
+    // auch mehrzeilig („import {\n a,\n b } from …“): die geschweifte Klammer darf über Zeilen gehen
+    const bindetEin = [...text.matchAll(/(?:^|\n)\s*(?:import|export)\s+(?:type\s+)?(?:[\w$*\s,]*\{[^}]*\}[\w$\s,]*|[\w$*\s,]+?)\s*from\s+['"](\.[^'"]+)['"]/g)].map((m) => {
       const ziel = path.posix.normalize(path.posix.join(path.posix.dirname(pfad), m[1]));
       return alle.find((p) => p === ziel || p === ziel + '.ts' || p === ziel + '.tsx' || p === ziel + '.mjs' || p === ziel + '/index.ts');
     }).filter(Boolean);

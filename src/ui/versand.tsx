@@ -15,9 +15,9 @@ import { ausfuehrenMehrere, sicht } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung, ruf, zustand } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { springeZu } from './sprung';
-import { OrdnerFenster } from './dateien';
+import { OrdnerFenster } from './ordnerfenster';
 import { dateiWaehlen } from './baukasten/dateiwahl';
-import { base64 } from './baukasten/bilder';
+import { base64 } from './baukasten/dateiwahl';
 import { heuteIso } from '../kern/datum';
 
 // ---------- Postfach einrichten (Büro in der Verwaltung, eigenes unter Mein Konto) ----------

@@ -11,7 +11,7 @@ import { Dialog } from './baukasten/dialog';
 import { PdfAnsicht } from './baukasten/pdfansicht';
 import { dateiWaehlen } from './baukasten/dateiwahl';
 import { mailSchreiben } from './versand';
-import { base64 } from './baukasten/bilder';
+import { base64 } from './baukasten/dateiwahl';
 import { BUERO_ID, KONTO_FELDER } from '../module/verwaltung/beipackzettel';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung, ruf } from './unterbau/api';
@@ -27,7 +27,7 @@ import type { Anpassung, Mitte } from './baukasten/anpassung';
 import { datumText as kurz, heuteIso } from '../kern/datum';
 import { ausfertigungen } from '../module/bauantrag/anschreiben';
 import { dokumenteAblegen } from './dokumentablage';
-import { OrdnerFenster } from './dateien';
+import { OrdnerFenster } from './ordnerfenster';
 import { dateiZeigen } from './baukasten/ansehen';
 import { appOeffnen } from './sprung';
 

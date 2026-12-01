@@ -61,7 +61,7 @@ const DARF: Record<string, string[]> = {
   oberflaeche: ['kern', 'module', 'unterbau', 'baukasten', 'oberflaeche'],
   server: ['kern', 'module', 'server'],
 };
-const EINSTIEG = new Set(['src/server/start.ts', 'src/ui/main.tsx']);
+const EINSTIEG = new Set(['src/server/start.ts', 'src/ui/main.tsx', 'src/ui/partner.tsx']);   // index.html und partner.html (vite.config.ts)
 
 /** Prüfregeln für den Aufbau: Schichten, Kreise, Beschreibung, ungenutzte Dateien, sehr lange Dateien, Verweise auf Unbekanntes. */
 export function pruefen(q: Quelltext | null, module: Beipackzettel[]): Befund[] {

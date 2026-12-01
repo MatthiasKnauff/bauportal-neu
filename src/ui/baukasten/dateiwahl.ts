@@ -20,3 +20,6 @@ export function dateiWaehlen(endungen: string, tun: (datei: File) => void | Prom
 export const TABELLEN = '.xlsx,.xlsm,.csv,.txt';
 export const tabelleWaehlen = (tun: (name: string, zeilen: string[][]) => void): void =>
   dateiWaehlen(TABELLEN, async (d) => { const t = await tabelleLesen(d.name, new Uint8Array(await d.arrayBuffer())); tun(d.name, [t.kopf, ...t.zeilen]); });
+
+/** Inhalt einer Datei (oder eines Blobs) als Base64 – zum Hochladen über die JSON-Schnittstelle. */
+export const base64 = (b: Blob) => new Promise<string>((ok, nein) => { const l = new FileReader(); l.onload = () => ok(String(l.result).split(',')[1] ?? ''); l.onerror = () => nein(l.error); l.readAsDataURL(b); });

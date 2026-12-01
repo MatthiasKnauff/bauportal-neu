@@ -12,7 +12,7 @@ import { dokumentErkennen, type Erkennung } from '../kern/dokumenterkennung';
 import type { Feld, ObjektModell, Wert, Werte } from '../kern/modell';
 import type { Ansicht, Beipackzettel, Dokumentart } from '../kern/modul';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
-import { base64 } from './baukasten/bilder';
+import { base64 } from './baukasten/dateiwahl';
 import { reiterFuerAlle } from './baukasten/detailkarte';
 import { Dialog } from './baukasten/dialog';
 import { Auswahlliste } from './baukasten/auswahlliste';

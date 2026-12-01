@@ -5,7 +5,7 @@ import type { Zeile } from '../kern/befehl';
 import { Dialog } from './baukasten/dialog';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { dateiWaehlen } from './baukasten/dateiwahl';
-import { base64 } from './baukasten/bilder';
+import { base64 } from './baukasten/dateiwahl';
 import { lebende, sicht } from './unterbau/abgleich';
 import { ruf, holeDatei } from './unterbau/api';
 import { herunterladen } from './baukasten/herunterladen';

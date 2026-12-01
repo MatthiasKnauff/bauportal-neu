@@ -3,6 +3,7 @@
 // es zusammen mit dem Original; das Original wandert in den Projektordner, im Bauportal bleibt das Vorschaubild.
 import { Kartenrahmen } from './kartenrahmen';
 import { ansehen, type Ansehbar } from './ansehen';
+import { base64 } from './dateiwahl';
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import { listenfolge } from '../../kern/druck';
 import type { Werte } from '../../kern/modell';
@@ -25,7 +26,6 @@ export async function fotosHochladen(adresse: string, fest: Werte, dateien: File
 
 const KANTE = 800;   // längste Kante des Vorschaubilds in Pixeln – reicht für Karte und Ausdruck (zwei Bilder je Zeile)
 
-export const base64 = (b: Blob) => new Promise<string>((ok, nein) => { const l = new FileReader(); l.onload = () => ok(String(l.result).split(',')[1] ?? ''); l.onerror = () => nein(l.error); l.readAsDataURL(b); });
 export async function vorschaubild(datei: File): Promise<Blob> {
   let bild: ImageBitmap;
   try { bild = await createImageBitmap(datei, { imageOrientation: 'from-image' }); }
