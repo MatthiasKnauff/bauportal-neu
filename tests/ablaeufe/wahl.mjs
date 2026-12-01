@@ -77,12 +77,20 @@ await zeile('W1 Maler').click(); await a.keyboard.press('Control+a');
 ok(/gewählt/.test(await leiste.innerText().catch(() => '')), 'Strg+A wählt alle gefilterten');
 await a.keyboard.press('Escape');
 ok(!(await leiste.isVisible()), 'Esc hebt auf');
+// lange Inhalte bei den Maler-Kontakten, damit die Tabelle eng wird (wie ein echtes Verzeichnis)
+{ const K = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.kontakt.filter((x) => !x.geloescht && /Maler/.test(x.werte.name ?? ''));
+  await a.request.post(B + '/api/befehle', { data: { befehle: K.map((k) => ({ id: crypto.randomUUID(), gesehen: 0, objekt: 'kontakt', art: 'aendern', objektId: k.id, werte: { plz: '45329', email: 'eine-sehr-lange-adresse.fuer.angebote@beispiel-malerbetrieb-essen.de', strasse: 'Hauptstraße mit langem Namen 123a', telefon: '0201 / 48644-70 / -71', ansprechpartner: 'Maximilian Mustermann-Langname' } })) } }); await a.waitForTimeout(500); }
 // Menüleiste: die gefilterte Liste drucken, Filter steht oben
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByLabel('Suchen und filtern').fill('Maler'); await a.waitForTimeout(300);
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Drucken' }).click();
 const d2 = a.getByRole('dialog', { name: /Adressverzeichnis/ }); await d2.waitFor(); await a.waitForTimeout(400);
 const b2 = await d2.locator('.druck-blatt-wurzel').evaluate((el) => el.shadowRoot?.textContent ?? '');
 ok(/2 Kontakte · Text „Maler“/.test(b2), 'Drucken in der Menüleiste: gefilterte Liste mit Filterbeschreibung');
+// alle Spalten an (wie in einem breiten Verzeichnis): die PLZ bleibt in einer Zeile, auch im Querformat
+await d2.getByRole('button', { name: 'A4 quer' }).click().catch(() => {}); await a.waitForTimeout(400);
+const plz = await d2.locator('.druck-blatt-wurzel').evaluate((el) => { const r = el.shadowRoot; const th = [...(r?.querySelectorAll('.liste th') ?? [])]; const i = th.findIndex((x) => x.textContent?.trim() === 'PLZ'); if (i < 0) return null;
+  return [...r.querySelectorAll('.liste tbody tr')].map((tr) => { const td = tr.children[i]; if (!td?.textContent?.trim()) return 0; const g = document.createRange(); g.selectNodeContents(td); return new Set([...g.getClientRects()].map((x) => Math.round(x.top))).size; }); });
+ok(Array.isArray(plz) && plz.length > 0 && plz.every((n) => n <= 1), `PLZ in einer Zeile (Zeilen je PLZ: ${JSON.stringify(plz)})`);
 const bb = await d2.locator('.druck-blatt-wurzel').evaluate((el) => { const b = el.shadowRoot.querySelector('.bogen'); return b.offsetWidth > b.offsetHeight; });
 ok(bb, 'Adressverzeichnis im Querformat');
 const umf = d2.getByRole('radiogroup', { name: 'Was drucken' });

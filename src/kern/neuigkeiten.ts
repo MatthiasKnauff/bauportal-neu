@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-01-liste-umbruch', zeit: '2026-12-02T02:00', stand: 'NEU', app: 'adressen', titel: 'Ausdrucke von Listen: PLZ und Orte nicht mehr zerstückelt',
+    text: 'Bei vielen Spalten (z. B. Adressverzeichnis im Querformat) wurden PLZ und Orte mitten im Wort umbrochen („4532 / 9“). Jetzt bricht ein Wort nur noch um, wenn es sonst nicht in die Spalte passt.' },
   { id: '2026-12-01-umkreis-ort', zeit: '2026-12-02T01:30', stand: 'ce3bc8f', app: 'adressen', titel: 'Umkreis: „+10 km“ und „Essen + 50 km“',
     text: 'In der Spalte Ort (und im Suchfeld) gehen jetzt auch „+10 km“ (um die Baustelle des gewählten Projekts) und „Essen + 50 km“ oder „Bochum +30km“ (um einen Ort, den du nennst – dann auch ohne gewähltes Projekt). Ein neuer Umkreis ersetzt den vorigen.' },
   { id: '2026-12-01-pruef-link', zeit: '2026-12-02T01:00', stand: 'd009a2f', app: 'verwaltung', titel: 'Prüf-KI: Lese-Link für Chat-KIs, Schlüssel mit Ablauf',

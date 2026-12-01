@@ -351,7 +351,7 @@ export const CSS = (schrift: number) => `
   .liste h2 { font-size: 1.05em; margin: 0 0 1mm; break-after: avoid; }
   .liste table { width: 100%; border-collapse: collapse; }
   .liste th { text-align: left; font-weight: 400; color: #444; font-size: .9em; border-bottom: .3mm solid #111; padding: .8mm 2mm .8mm 0; }
-  .liste td { vertical-align: top; border-bottom: .2mm solid #ccc; padding: 1.2mm 2mm 1.2mm 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .liste td { vertical-align: top; border-bottom: .2mm solid #ccc; padding: 1.2mm 2mm 1.2mm 0; white-space: pre-wrap; overflow-wrap: break-word; }   /* nicht „anywhere“: das ließe die Spalten bis auf ein Zeichen schrumpfen (PLZ „4532 / 9“) */
   .liste tr { break-inside: avoid; }
   .liste .schmal { width: 1%; white-space: nowrap; }
   .bilder h2 { font-size: 1.05em; margin: 0 0 2mm; break-after: avoid; }
