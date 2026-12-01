@@ -23,6 +23,7 @@ import { FeldEingabe } from './baukasten/feld';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { AppUmgebung } from './baukasten/rahmen';
+import { Seitenliste, type SeitenAbschnitt } from './baukasten/seitenliste';
 import type { Anpassung, Mitte } from './baukasten/anpassung';
 import { datumText as kurz, heuteIso } from '../kern/datum';
 import { ausfertigungen } from '../module/bauantrag/anschreiben';
@@ -147,6 +148,27 @@ const STATISTIK_ONLINE = 'https://bau.statistik-bw.de/baut/servlet/LaenderServle
 const dateiLink = (x: Datei) => (x.dok ? `/api/dokument/original/${x.dok}` : `/api/ablage/datei?projekt=${projektId()}&pfad=${encodeURIComponent(x.pfad)}`);
 
 /** Ein Schritt mit Angaben: Abschnitte wie in der Karte, jedes Feld mit seiner Herkunft. */
+/** Gebäudeklasse wie bisher als Skizzen (§ 2 Abs. 3 BauO NRW 2018): Höhe = Fußboden des obersten Geschosses mit Aufenthaltsraum über Gelände im Mittel. */
+const GK: [string, string, string][] = [['1', 'freistehend, ≤ 7 m, höchstens 2 Nutzungseinheiten mit zusammen ≤ 400 m² (auch freistehende Land-/Forstwirtschaft)', 'freistehend · ≤ 7 m · ≤ 2 NE, ≤ 400 m²'],
+  ['2', 'nicht freistehend, ≤ 7 m, höchstens 2 Nutzungseinheiten mit zusammen ≤ 400 m²', '≤ 7 m · ≤ 2 NE, ≤ 400 m²'], ['3', 'sonstige Gebäude ≤ 7 m', 'sonstige · ≤ 7 m'],
+  ['4', '≤ 13 m, jede Nutzungseinheit ≤ 400 m²', '≤ 13 m · NE je ≤ 400 m²'], ['5', 'sonstige Gebäude, auch über 13 m und unterirdische', 'sonstige · über 13 m']];
+function GkSkizze(p: { n: string }): JSX.Element {   // y: Gelände 92, 7 m ≈ y 52, 13 m ≈ y 18
+  const haus = (x: number, w: number, top: number, dach = true) => <><rect x={x} y={top} width={w} height={92 - top} fill="var(--flaeche)" stroke="currentColor" stroke-width="1.6" />
+    {dach ? <path d={`M${x - 3} ${top}L${x + w / 2} ${top - 12}L${x + w + 3} ${top}`} fill="none" stroke="currentColor" stroke-width="1.6" /> : null}</>;
+  const fl = (x: number, w: number, ys: number[]) => ys.map((y) => <path d={`M${x} ${y}h${w}`} stroke="currentColor" stroke-width=".7" opacity=".5" />);
+  const b: Record<string, () => JSX.Element> = { 1: () => <>{haus(38, 34, 60)}{fl(38, 34, [76])}</>, 2: () => <>{haus(24, 30, 60)}{haus(54, 30, 60)}{fl(24, 60, [76])}</>, 3: () => <>{haus(18, 74, 58, false)}{fl(18, 74, [70, 81])}</>,
+    4: () => <>{haus(30, 50, 26, false)}{fl(30, 50, [37, 48, 59, 70, 81])}</>, 5: () => <>{haus(36, 38, 4, false)}{fl(36, 38, [13, 22, 31, 40, 49, 58, 67, 76, 84])}</> };
+  return <svg viewBox="0 0 120 100" aria-hidden="true"><path d="M4 52h112" stroke="#2a5bd7" stroke-dasharray="3 3" stroke-width=".9" /><text x="116" y="49" font-size="7" text-anchor="end" fill="#2a5bd7">7 m</text>
+    <path d="M4 18h112" stroke="#b7791f" stroke-dasharray="3 3" stroke-width=".9" /><text x="116" y="15" font-size="7" text-anchor="end" fill="#b7791f">13 m</text>{b[p.n]!()}<path d="M2 92h116" stroke="currentColor" stroke-width="2" /></svg>;
+}
+function Gebaeudeklasse(p: { wert: Wert; gesperrt: boolean; onWert: (w: Wert) => void; kopf: JSX.Element }): JSX.Element {
+  return <div class="feld breit ba-gk-feld">{p.kopf}
+    <div class="ba-gk" role="radiogroup" aria-label="Gebäudeklasse"><For each={GK}>{([n, t, k]) =>
+      <button type="button" role="radio" aria-checked={String(p.wert ?? '') === n} classList={{ aktiv: String(p.wert ?? '') === n }} title={t} disabled={p.gesperrt} onClick={() => p.onWert(n)}>
+        <GkSkizze n={n} /><b>GK {n}</b><small>{k}</small></button>}</For></div>
+    <small class="still-text klein-text">Höhe = Fußboden des obersten Geschosses mit Aufenthaltsraum über Gelände im Mittel (§ 2 Abs. 3 BauO NRW) · NE = Nutzungseinheit</small></div>;
+}
+
 /** Unten wie bisher: ‹ voriger Schritt · nächster Schritt › */
 function SchrittWeiter(p: { schritt: SchrittId }): JSX.Element {
   const app = useContext(AppUmgebung);
@@ -181,6 +203,9 @@ function Angaben(p: Mitte & { schritt: SchrittId; vorne?: JSX.Element; children?
             <For each={felder().filter((a) => (a.abschnitt ?? '') === ab)}>{(a) => {
               const k = `${a.ziel}.${a.feld}`, f = feldVon(a);
               const v = () => vsM()[k];
+              if (a.feld === 'gebaeudeklasse') return <Gebaeudeklasse wert={d.wirksam(a.ziel, a.feld) ?? null} gesperrt={!d.darfZiel(a.ziel, a.feld) || eingereicht()}
+                kopf={<label>{f.titel}{f.pflicht ? ' *' : ''}</label>}
+                onWert={(w) => setFehler({ ...fehler(), [k]: d.schreiben(a.ziel, modell(ZIEL_OBJEKT[a.ziel]).felder.find((x) => x.name === a.feld)!, w) })} />;
               return <FeldEingabe feld={f} wert={d.fest() ? d.wirksam(a.ziel, a.feld) ?? null : d.zeile(a.ziel)?.werte[a.feld] ?? null} objekt={ZIEL_OBJEKT[a.ziel]} zusammenhang={d.zeile(a.ziel)?.werte ?? { projekt: projektId() }}
                 erbe={v() && !d.fest() ? { wert: v()!.wert, von: v()!.von } : undefined} gesperrt={!d.darfZiel(a.ziel, a.feld) || (eingereicht() && a.abschnitt !== 'Stand')}
                 fehler={fehler()[k] ?? (d.zeile(a.ziel) || a.ziel === 'antrag' || felder().find((x) => x.ziel === a.ziel) !== a ? undefined : hinweisOhne(a.ziel) || undefined)}
@@ -248,7 +273,10 @@ function Bauvorlagen(p: Mitte): JSX.Element {
               </div>); }}</Show>
             <Show when={b.dateien.length}>
               <div class="ba-dateien"><For each={b.dateien}>{(x) => <span class="ba-datei">
-                <a href={dateiLink(x)} title={x.pfad} onClick={(e) => { e.preventDefault(); dateiZeigen([{ name: x.name || x.pfad.split('/').pop()!, url: dateiLink(x), laden: dateiLink(x) }], x.name || x.pfad.split('/').pop()!); }}>{x.name || x.pfad.split('/').pop()}</a>
+                <a href={dateiLink(x)} title={x.pfad} onClick={(e) => { e.preventDefault(); const name = x.name || x.pfad.split('/').pop()!;
+                  // wie bisher: ein PDF steht rechts (Reiter „PDF“), andere Dateien im Ansehen
+                  if (/\.pdf$/i.test(name)) { setRechtsEinzeln({ titel: name, laden: async () => holeBlob(await fetch(dateiLink(x)), 'Die Datei lässt sich nicht laden') }); setRechtsReiter('PDF'); p.detailsZeigen?.(); }
+                  else dateiZeigen([{ name, url: dateiLink(x), laden: dateiLink(x) }], name); }}>{x.name || x.pfad.split('/').pop()}</a>
                 <Show when={x.dok && schreiben()}><button type="button" class="ba-loesen" title="Zuordnung lösen (die Datei bleibt im Projektordner)" aria-label={`${x.name ?? ''} lösen`} onClick={() => loesen(x, b)}>✕</button></Show></span>}</For>
                 <Show when={!b.eintrag?.werte.stand && b.stand === 'da'}><small class="still-text">erkannt am Dateinamen</small></Show></div>
             </Show>
@@ -570,8 +598,54 @@ function paketTeile(v: ReturnType<typeof vordruckWahl>) {
   return { vordrucke, dateien, anfrage };
 }
 
+const [rechtsReiter, setRechtsReiter] = createSignal<string | null>('PDF');
+/** Rechts statt des Pakets (wie bisher): ein angeklickter Vordruck oder Plan – „← Antragspaket“ kehrt zurück. */
+const [rechtsEinzeln, setRechtsEinzeln] = createSignal<{ titel: string; laden: () => Promise<Blob> } | null>(null);
+function EinzelVorschau(p: { titel: string; laden: () => Promise<Blob> }): JSX.Element {
+  const [pdf] = createResource(() => p.laden, (l) => l());
+  return (
+    <div class="ba-vorschau">
+      <div class="ba-vorschau-kopf"><span class="still-text klein-text">📄 {p.titel}</span><button type="button" class="knopf klein" onClick={() => setRechtsEinzeln(null)}>← Antragspaket</button></div>
+      <Show when={!pdf.error} fallback={<p class="feld-fehler">{(pdf.error as Error)?.message}</p>}>
+        <Show when={pdf()} fallback={<p class="still-text">Wird geladen …</p>}>{(b) => <PdfAnsicht inhalt={b()} titel={p.titel} />}</Show>
+      </Show>
+    </div>
+  );
+}
+const holeBlob = async (r: Response, fehler: string) => { if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { fehler?: string }).fehler ?? fehler); return r.blob(); };
+
+/** Links unter den Schritten wie bisher: die gewählten amtlichen Vordrucke (offene Angaben) und die Pläne & Anlagen (Stand) – ein Klick zeigt sie rechts. */
+function AntragLinks(p: Mitte): JSX.Element {
+  const app = useContext(AppUmgebung);
+  const d = antragDaten(p), v = vordruckWahl(p, d);
+  const vordrucke = () => v.desLandes().filter((x) => v.gewaehlt().includes(x.id));
+  const offenIn = (x: Zeile) => angabenVon(x, v.W(), v.angaben()).filter((a) => !a.amt && !a.wert && a.feld.typ !== 'kreuz').length;
+  const MARKE: Record<string, { text: string; offen?: boolean }> = { da: { text: '✓' }, offen: { text: 'fehlt', offen: true }, nachgereicht: { text: 'später' }, entfaellt: { text: '–' } };
+  const plaene = () => v.bv().filter((b) => b.schluessel !== 'antrag' && b.schluessel !== 'statistik' && (b.pflicht || b.stand !== 'offen'));
+  const abschnitte = (): SeitenAbschnitt[] => [
+    { titel: 'Amtliche Vordrucke', schluessel: 'ba_vordrucke', eintraege: vordrucke().map((x) => { const n = offenIn(x); return { id: `v:${x.id}`, titel: vordruckTitel(x), zeichen: 'pdf', marke: n ? { text: `${n} offen`, offen: true } : { text: '✓' } }; }) },
+    { titel: 'Pläne & Anlagen', schluessel: 'ba_plaene', eintraege: plaene().map((b) => ({ id: `b:${b.schluessel}`, titel: b.titel, zeichen: 'dateien', marke: MARKE[b.stand] ?? { text: '' } })) },
+  ];
+  const wahl = (id: string) => {
+    if (id.startsWith('v:')) {
+      const x = sicht.vordruck?.[id.slice(2)]; if (!x) return;
+      setRechtsEinzeln({ titel: vordruckTitel(x), laden: async () => holeBlob(await fetch(`/api/vordruck/${x.id}/ausfuellen`, { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ werte: v.werteVon(x).werte, stempel: v.stempelVon(x) }) }), 'Der Vordruck lässt sich nicht ausfüllen') });
+    } else {
+      const b = v.bv().find((y) => y.schluessel === id.slice(2)), f = b?.dateien.find((x) => /\.pdf$/i.test(x.pfad || x.name || ''));
+      app?.onReiter('bauvorlagen');
+      if (f) setRechtsEinzeln({ titel: f.name || f.pfad.split('/').pop()!, laden: async () => holeBlob(await fetch(dateiLink(f)), 'Die Datei lässt sich nicht laden') });
+    }
+    setRechtsReiter('PDF'); p.detailsZeigen?.();
+  };
+  return <Seitenliste name="Unterlagen des Antrags" abschnitte={abschnitte()} aktiv="" onWahl={wahl} klappbar />;
+}
+
 /** Rechts wie bisher (Reiter „PDF“): das Antragspaket als Vorschau – nach jeder Änderung neu (gesammelt, nach 1,2 s). */
 function PaketVorschau(p: Mitte): JSX.Element {
+  return <Show when={rechtsEinzeln()} keyed fallback={<PaketGanz {...p} />}>{(e) => <EinzelVorschau titel={e.titel} laden={e.laden} />}</Show>;
+}
+function PaketGanz(p: Mitte): JSX.Element {
   const d = antragDaten(p), v = vordruckWahl(p, d), t = paketTeile(v);
   const anfrage = createMemo(() => (d.a() ? JSON.stringify(t.anfrage(d.a()!.id, (k) => k !== 'ausf' && k !== 'bh')) : ''));
   const [ruhig, setRuhig] = createSignal('');
@@ -707,9 +781,9 @@ const bauantragKnoepfe = () => [
   { titel: 'Vordrucke des Landes', zeichen: 'kataloge', gruppe: 'Vordrucke', tun: () => appOeffnen('bauantrag', 'alle_vordrucke') },
   { titel: 'Drucken', zeichen: 'drucken', gruppe: 'Ausgabe', rechts: true, tun: () => appOeffnen('bauantrag', 'pruefen') },
 ];
-const [rechtsReiter, setRechtsReiter] = createSignal<string | null>('PDF');
 export const BAUANTRAG_OBEN: Anpassung = { abfolge, ohneNeu: true, linksTitel: 'Antrag', menueMitte: () => <></>, knoepfe: bauantragKnoepfe,
   // rechts wie bisher: das Antragspaket als PDF (statt des Hinweises „Details“)
+  links: (p) => <AntragLinks {...p} />,
   detailsReiter: (p) => ({ reiter: [{ titel: 'PDF', inhalt: () => <PaketVorschau {...p} /> }], wahl: rechtsReiter, onWahl: setRechtsReiter, ohneHinweis: true }),
   detailsHinweis: 'Jede Angabe steht dort, wo sie hingehört: am Antrag, in den Projektdaten, in den Adressen, am Büro oder an deinem Konto – eine Änderung hier ändert sie dort. Ein grauer Wert ist ein Vorschlag (die Marke sagt, woher); er gilt, bis du etwas Eigenes einträgst.' };
 export const BAUANTRAG_MITTE: Record<string, Anpassung> = {
@@ -720,5 +794,5 @@ export const BAUANTRAG_MITTE: Record<string, Anpassung> = {
   'bauantrag.vordrucke': { mitte: (p) => <VordruckAngaben {...p} /> },
   'bauantrag.bauvorlagen': { mitte: (p) => <Bauvorlagen {...p} /> },
   'bauantrag.pruefen': { mitte: (p) => <Pruefen {...p} /> },
-  'bauantrag.alle_vordrucke': { menueMitte: undefined, detailsReiter: undefined },   // dort wieder das Suchfeld (eine Liste)
+  'bauantrag.alle_vordrucke': { menueMitte: undefined, detailsReiter: undefined, links: undefined },   // dort wieder das Suchfeld (eine Liste)
 };

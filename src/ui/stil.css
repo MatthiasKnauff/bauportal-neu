@@ -848,7 +848,7 @@ td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb,
 .ansichten-nav button { display: flex; align-items: center; gap: calc(9 * var(--px)); border: 0; background: transparent; padding: calc(5 * var(--px)) calc(8 * var(--px)); border-radius: calc(calc(8 * var(--px)) * var(--rund-bedien)); font: inherit; text-align: left; cursor: pointer; }
 .ansichten-nav button:hover { background: var(--still); }
 .ansichten-nav button.aktiv { background: var(--akzent-hell); font-weight: 600; }
-.ansichten-nav .seitenliste-titel { flex: 1; min-width: 0; } .ansichten-nav .seitenliste-anzahl { color: var(--text-still); font-variant-numeric: tabular-nums; font-weight: 400; }   /* Anzahl rechtsbündig wie im bisherigen Bauportal */
+.ansichten-nav .seitenliste-titel { flex: 1; min-width: 0; } .ansichten-nav .seitenliste-anzahl { color: var(--text-still); font-variant-numeric: tabular-nums; font-weight: 400; } .ansichten-nav .seitenliste-anzahl.offen { color: #b3261e; }   /* Anzahl rechtsbündig wie im bisherigen Bauportal */
 .ansichten-zeichen { width: calc(28 * var(--px)); height: calc(28 * var(--px)); flex: none; border-radius: calc(calc(8 * var(--px)) * var(--rund)); display: inline-flex; align-items: center; justify-content: center; color: var(--text-still); font-weight: 700; }
 @media (max-width: 820px) { .ansichten-nav:not(.seitenliste-filter) { display: none; } }
 
@@ -2344,3 +2344,12 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .kette-glied.aus { opacity: .55; }
 .kette-pfeil { align-self: center; font-size: 1.6em; color: var(--text-still); }
 @media (max-width: 700px) { .kette { flex-direction: column; } .kette-pfeil { transform: rotate(90deg); } }
+
+/* Bauantrag: Gebäudeklasse als Skizzen wie bisher */
+.ba-gk-feld { grid-column: 1 / -1; }
+.ba-gk { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: calc(8 * var(--px)); }
+.ba-gk button { display: grid; justify-items: center; gap: calc(2 * var(--px)); padding: calc(6 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: var(--flaeche); color: var(--text); cursor: pointer; text-align: center; }
+.ba-gk button svg { width: 100%; max-width: calc(110 * var(--px)); height: auto; }
+.ba-gk button small { color: var(--text-still); font-size: calc(11 * var(--px)); line-height: 1.25; }
+.ba-gk button.aktiv { border-color: var(--akzent); box-shadow: 0 0 0 2px var(--akzent-hell); }
+.ba-vorschau-kopf { display: flex; justify-content: space-between; align-items: center; gap: calc(8 * var(--px)); margin-bottom: calc(6 * var(--px)); }

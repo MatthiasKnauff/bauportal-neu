@@ -31,6 +31,10 @@ await abf.getByRole('button', { name: /Vorhaben/ }).click(); await a.waitForTime
 ok(await a.locator('.ba-schritt .feld', { hasText: 'Genaue Bezeichnung' }).locator('.herkunft-geerbt').count() === 1, 'Bezeichnung: Vorschlag aus den Projektdaten');
 await a.locator('.ba-schritt .feld', { hasText: 'Art des Vorhabens' }).locator('.auswahlliste-knopf').click(); await a.getByRole('option', { name: 'Errichtung' }).click(); await a.waitForTimeout(500);
 ok(((await S()).bauantrag ?? []).filter((x) => !x.geloescht).length === 1, 'erste Angabe legt den Antrag an (einmal)');
+ok(await a.locator('.ba-gk [role=radio]').count() === 5, 'Gebäudeklasse wie bisher als fünf Skizzen');
+await a.locator('.ba-gk [role=radio]', { hasText: 'GK 3' }).click(); await a.waitForTimeout(400);
+ok((await S()).projekt.find((x) => /Musterprojekt/.test(x.werte.name)).werte.gebaeudeklasse === '3', 'GK 3 gewählt – steht in den Projektdaten');
+await a.locator('.ba-gk [role=radio]', { hasText: 'GK 3' }).click(); await a.keyboard.press('Control+z'); await a.waitForTimeout(400);
 // 4b. Vordrucke: Bundesland wählen, Vordruck hochladen (passt zum Verfahren: Anlage I/2), Angabe eintragen, ausgefüllt holen
 await abf.getByRole('button', { name: /Verfahren/ }).click(); await a.waitForTimeout(300);
 await a.locator('.ba-schritt .feld', { hasText: 'Bundesland' }).locator('.auswahlliste-knopf').click(); await a.getByRole('option', { name: 'Nordrhein-Westfalen' }).click(); await a.waitForTimeout(400);
@@ -73,12 +77,19 @@ ok(/steht/.test(await a.locator('.ang-tabelle').first().innerText()) && /I\/2/.t
 await ang.locator('input').fill('1'); await a.keyboard.press('Tab'); await a.waitForTimeout(500);
 ok(((await S()).vordruck_angabe ?? []).some((x) => x.werte.schluessel === 'a:anzahl_der_aufzuege' && x.werte.wert === '1'), 'Angabe gilt fürs Projekt');
 ok(await a.locator('.ba-weiter').getByRole('button', { name: /Bauvorlagen ›/ }).count() === 1, 'unten: weiter zum nächsten Schritt');
+// links unter den Schritten wie bisher: die gewählten Vordrucke (offen/✓) und die Pläne & Anlagen (Stand); Klick zeigt rechts
+const lk = a.locator('.platz-links');
+ok(await lk.getByRole('tab', { name: /Anlage I\/2/ }).count() === 1 && /fehlt/.test(await lk.getByRole('tab', { name: /Lageplan/ }).first().innerText() + await lk.innerText()), 'links: Amtliche Vordrucke und Pläne & Anlagen mit Stand');
+await lk.getByRole('tab', { name: /Anlage I\/2/ }).click();
+await a.locator('.ba-vorschau-kopf').getByRole('button', { name: /Antragspaket/ }).waitFor({ timeout: 20000 });
+ok(/Anlage I\/2/.test(await a.locator('.ba-vorschau-kopf').innerText()), 'Klick: der Vordruck steht rechts, „← Antragspaket“ zurück');
+await a.locator('.ba-vorschau-kopf').getByRole('button', { name: /Antragspaket/ }).click();
 // 5. Bauvorlagen: Statik wird nachgereicht bis …
 await abf.getByRole('button', { name: /Bauvorlagen/ }).click(); await a.waitForTimeout(600);
 const st = a.locator('.ba-vorlage', { hasText: 'Standsicherheitsnachweis' });
 await st.getByRole('radio', { name: 'wird nachgereicht' }).click(); await a.waitForTimeout(400);
 await st.locator('.feld', { hasText: 'Bis' }).locator('input').fill('15.01.2027'); await a.keyboard.press('Tab'); await a.waitForTimeout(500);
-const bv = ((await S()).bauvorlage ?? []).find((x) => x.werte.schluessel === 'statik');
+let bv; for (let i = 0; i < 20 && bv?.werte.bis !== '2027-01-15'; i++) { await a.waitForTimeout(250); bv = ((await S()).bauvorlage ?? []).find((x) => x.werte.schluessel === 'statik'); }   // die Vorschau rechts rechnet mit
 ok(bv?.werte.stand === 'nachgereicht' && bv.werte.bis === '2027-01-15' && /15\.01\.2027/.test(await st.innerText()), 'Statik: wird nachgereicht bis 15.01.2027');
 // 5b. Datei von Hand zu einer Bauvorlage (wie bisher „📎 ablegen / hochladen“): vom Rechner → Ablegen → steht an der Zeile; ✕ löst
 const lp = a.locator('.ba-vorlage', { hasText: 'Lageplan' }).first();
