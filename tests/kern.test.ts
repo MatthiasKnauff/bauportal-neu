@@ -3181,12 +3181,17 @@ test('Umkreis um die Baustelle: Entfernung, „30 km“, Filter', async () => {
   const { erfuellt, umkreisDazu, satz, LEER } = await import('../src/kern/filterbedingung');
   const essen = { lat: 51.4556, lon: 7.0116 }, bochum = { lat: 51.4818, lon: 7.2162 }, berlin = { lat: 52.52, lon: 13.405 };
   assert.ok(Math.abs(km(essen, bochum) - 14.4) < 1 && Math.abs(km(essen, berlin) - 453) < 5, `${km(essen, bochum)} / ${km(essen, berlin)}`);
-  assert.deepEqual(['30 km', '30km', ' 5 KM ', 'im Umkreis von 12 km', '30', 'km', '0 km', '2000 km'].map(umkreisAus), [30, 30, 5, 12, null, null, null, null]);
+  assert.deepEqual(['30 km', '30km', ' 5 KM ', 'im Umkreis von 12 km', '+10km', '+ 10 km', 'im Umkreis 7', '30', '45127', 'km', '0 km', '2000 km'].map((t) => umkreisAus(t)?.km ?? null), [30, 30, 5, 12, 10, 10, 7, null, null, null, null, null]);
+  assert.deepEqual(['Essen + 50 km', 'Bochum +30km', '44787 Bochum + 5 km', '+10km'].map(umkreisAus), [{ km: 50, um: 'Essen' }, { km: 30, um: 'Bochum' }, { km: 5, um: '44787 Bochum' }, { km: 10, um: '' }]);
   assert.equal(ortSchluessel(' 45127 ', 'Essen  '), '45127 Essen');
-  const b = umkreisDazu(LEER, 'f:ort', 20);
+  const b = umkreisDazu(LEER, 'f:ort', { km: 20, um: '' });
   assert.equal(erfuellt(b, () => ['Bochum'], undefined, () => 14), true);
   assert.equal(erfuellt(b, () => ['Berlin'], undefined, () => 420), false);
   assert.equal(erfuellt(b, () => ['?'], undefined, () => null), false, 'unbekannter Ort: nicht im Umkreis');
-  assert.equal(umkreisDazu(b, 'f:ort', 50).gruppen[0]!.werte.length, 1, 'ein neuer Umkreis ersetzt den alten');
+  assert.equal(umkreisDazu(b, 'f:ort', { km: 50, um: '' }).gruppen[0]!.werte.length, 1, 'ein neuer Umkreis ersetzt den alten');
+  // um einen genannten Ort: die Mitte geht mit an die Entfernung
+  const c = umkreisDazu(LEER, 'f:ort', { km: 30, um: 'Bochum' });
+  assert.equal(erfuellt(c, () => ['Essen'], undefined, (_a, um) => (um === 'Bochum' ? 14 : 999)), true);
+  assert.equal(satz(c, () => 'Ort'), 'Ort: im Umkreis von 30 km um Bochum');
   assert.equal(satz(b, () => 'Ort'), 'Ort: im Umkreis von 20 km um die Baustelle');
 });

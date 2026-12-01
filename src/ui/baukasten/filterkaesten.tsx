@@ -5,12 +5,12 @@
 // Filtersuche (oben im Suchfeld): beim Tippen Vorschläge nach Art aus den Daten selbst, mit Anzahl; ein Vorschlag wird
 // Filter, „-wort“ schlägt NICHT vor, freier Text bleibt Volltextsuche.
 import { For, Show, createMemo, createSignal } from 'solid-js';
-import { umkreisAus } from '../../kern/umkreis';
+import { umkreisAus, umkreisText, type Umkreis } from '../../kern/umkreis';
 import { nichtWechseln, opWechseln, satz, wertText, wertWeg, gruppeWeg, wort, zwischenWechseln, type Bedingung } from '../../kern/filterbedingung';
 
 export interface FilterArt { key: string; titel: string; werte: (id: string) => string[]; wertTitel?: (w: string) => string; vorschlagen?: boolean;
   /** Entfernung des Eintrags zur Baustelle in km (null: unbekannt) – dann lässt sich „im Umkreis von 30 km“ filtern (Ort) */
-  abstand?: (id: string) => number | null }   // vorschlagen: false – nicht im Suchfeld (eine andere Art zeigt dieselben Werte schon)
+  abstand?: (id: string, um?: string) => number | null }   // vorschlagen: false – nicht im Suchfeld (eine andere Art zeigt dieselben Werte schon)
 
 const FARBEN = ['#3b6fd8', '#2e9b57', '#8a5cc9', '#d9822b', '#c94a4a', '#22918f', '#b8902a', '#5a6b7d'];
 const farbe = (arten: FilterArt[], key: string) => FARBEN[Math.max(0, arten.findIndex((a) => a.key === key)) % FARBEN.length];
@@ -49,12 +49,12 @@ export function Filterkaesten(p: { bedingung: Bedingung; arten: FilterArt[]; onA
 }
 
 const klein = (s: string) => s.toLocaleLowerCase('de');
-type Vorschlag = { art: FilterArt; w: string; n: number } | { art: FilterArt; km: number } | { text: true };
+type Vorschlag = { art: FilterArt; w: string; n: number } | { art: FilterArt; umkreis: Umkreis } | { text: true };
 
 /** Suchfeld mit Vorschlägen nach Art. ids: die Einträge, aus denen die Vorschläge kommen. */
 export function Filtersuche(p: {
   text: string; onText: (t: string) => void; arten: FilterArt[]; ids: () => string[];
-  onNehmen: (art: string, w: string, nicht: boolean, km?: number) => void; onWeiter: () => void; platzhalter: string; ref?: (el: HTMLInputElement) => void; name?: string;
+  onNehmen: (art: string, w: string, nicht: boolean, umkreis?: Umkreis) => void; onWeiter: () => void; platzhalter: string; ref?: (el: HTMLInputElement) => void; name?: string;
   /** Enter ohne gewählten Vorschlag: das Getippte als „enthält …“ für die Art des ersten Vorschlags übernehmen (auch unvollständig, z. B. „tier“) */
   onEnthaelt?: (art: string, text: string) => void;
 }) {
@@ -78,15 +78,15 @@ export function Filtersuche(p: {
       .sort((x, y) => Number(!x.t.startsWith(q)) - Number(!y.t.startsWith(q)) || y.n - x.n).slice(0, 6).map((x): [string, number] => [x.w, x.n]) }))
       .filter((x) => x.l.length);
   });
-  // „30 km“ getippt: im Umkreis der Baustelle (bei Arten mit Entfernung, z. B. Ort)
-  const umkreis = createMemo((): Vorschlag[] => { const km = offen() ? umkreisAus(p.text) : null; return km ? p.arten.filter((a) => a.abstand).map((art) => ({ art, km })) : []; });
+  // „30 km“ / „+10 km“ getippt: im Umkreis der Baustelle, „Essen + 50 km“: um Essen (bei Arten mit Entfernung, z. B. Ort)
+  const umkreis = createMemo((): Vorschlag[] => { const u = offen() ? umkreisAus(p.text) : null; return u ? p.arten.filter((a) => a.abstand).map((art) => ({ art, umkreis: u })) : []; });
   const flach = createMemo((): Vorschlag[] => [...umkreis(), ...liste().flatMap((x) => x.l.map(([w, n]) => ({ art: x.art, w, n }))), ...(liste().length ? [{ text: true as const }] : [])]);
   const nicht = () => p.text.trim().startsWith('-');
   const nimm = (v: Vorschlag | undefined) => {
     if (!v) return;
     setOffen(false); setMarkiert(-1);
     if ('text' in v) return;
-    if ('km' in v) { p.onNehmen(v.art.key, '', false, v.km); p.onText(''); return; }
+    if ('umkreis' in v) { p.onNehmen(v.art.key, '', false, v.umkreis); p.onText(''); return; }
     p.onNehmen(v.art.key, v.w, nicht()); p.onText('');
   };
   return (
@@ -108,7 +108,7 @@ export function Filtersuche(p: {
           <For each={umkreis()}>{(u) => { const i = flach().indexOf(u); return (<>
             <h5 style={{ '--f': farbe(p.arten, (u as { art: FilterArt }).art.key) }}><i />{(u as { art: FilterArt }).art.titel}</h5>
             <div role="option" aria-selected={markiert() === i} classList={{ markiert: markiert() === i }} onMouseDown={(e) => { e.preventDefault(); nimm(u); }}>
-              <span>im Umkreis von {(u as { km: number }).km} km um die Baustelle</span></div></>); }}</For>
+              <span>{umkreisText((u as { umkreis: Umkreis }).umkreis)}</span></div></>); }}</For>
           <For each={liste()}>{(x) => (<>
             <h5 style={{ '--f': farbe(p.arten, x.art.key) }}><i />{x.art.titel}</h5>
             <For each={x.l}>{([w, n]) => { const i = flach().findIndex((v) => 'w' in v && v.art === x.art && v.w === w); return (

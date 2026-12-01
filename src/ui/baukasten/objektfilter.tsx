@@ -5,7 +5,7 @@ import { createEffect, createMemo, createSignal, on, untrack } from 'solid-js';
 import { unwrap } from 'solid-js/store';
 import type { Feld, ObjektModell, Werte } from '../../kern/modell';
 import { LEER, artWeg, enthaeltDazu, erfuellt, hat, umkreisDazu, umschalten, werteIn, type Bedingung } from '../../kern/filterbedingung';
-import { km, ortSchluessel, umkreisAus } from '../../kern/umkreis';
+import { km, ortSchluessel, umkreisAus, type Umkreis } from '../../kern/umkreis';
 import { ortPunkt } from '../unterbau/orte';
 import type { Zeile } from '../../kern/befehl';
 import type { LinksFilter } from '../../kern/modul';
@@ -48,8 +48,9 @@ export function objektFilter(o: { schluessel: string; modell: ObjektModell; lfs:
   });
   // Umkreis: Entfernung des Orts (PLZ und Ort) zur Baustelle des oben gewählten Projekts – null, solange eins davon unbekannt ist
   const baustelle = () => { const w = projektId() ? sicht.projekt?.[projektId()!]?.werte : undefined; return w ? ortPunkt(ortSchluessel(w.plz, w.ort)) : null; };
-  const abstandZurBaustelle = (f: Feld, w: Werte): number | null => {
-    const b = baustelle(), p = ortPunkt(ortSchluessel(w[f.umkreis!], w[f.name]));
+  // um: ein genannter Ort („Essen“) statt der Baustelle – dann geht es auch ohne gewähltes Projekt
+  const abstandZurBaustelle = (f: Feld, w: Werte, um?: string): number | null => {
+    const b = um ? ortPunkt(um) : baustelle(), p = ortPunkt(ortSchluessel(w[f.umkreis!], w[f.name]));
     return b && p ? km(b, p) : null;
   };
   const projektName = (id: string) => String(sicht.projekt?.[id]?.werte.name ?? '(Projekt nicht sichtbar)');
@@ -64,17 +65,17 @@ export function objektFilter(o: { schluessel: string; modell: ObjektModell; lfs:
     ...(p.suchArten ?? []).map((sa, i): FilterArt => ({ key: `s${i}`, titel: sa.titel, werte: (id) => { const w = werteVon(id); return sa.felder.flatMap((n) => liste(feld(n), w[n])); } })),
     // Filter im Spaltenkopf: je Spalte eine Art („enthält“) – sie stehen links in den Filterkästen und lassen sich dort verknüpfen
     ...m.felder.filter((f) => !f.verborgen).map((f): FilterArt => ({ key: `f:${f.name}`, titel: f.titel, werte: (id) => [anzeige(f, werteVon(id)[f.name])],
-      vorschlagen: !lfs.some((lf) => lf.feld === f.name && !lf.nur), ...(f.umkreis ? { abstand: (id: string) => abstandZurBaustelle(f, werteVon(id)) } : {}) })),
+      vorschlagen: !lfs.some((lf) => lf.feld === f.name && !lf.nur), ...(f.umkreis ? { abstand: (id: string, um?: string) => abstandZurBaustelle(f, werteVon(id), um) } : {}) })),
   ]);
   // Filterzeile: was gerade getippt wird, filtert schon mit; mit Enter (oder einem Vorschlag) wandert es als fester Filter nach links
   // und kommt dort zu den Werten dieser Spalte dazu (ODER) – das Feld ist dann frei für den nächsten Wert.
   const [entwurf, setEntwurf] = createSignal<Record<string, string>>({});
   // in der Spalte eines Orts: „30 km“ heißt im Umkreis der Baustelle
-  const spalteDazu = (b: Bedingung, f: string, t: string) => { const km = m.felder.find((x) => x.name === f)?.umkreis ? umkreisAus(t) : null; return km ? umkreisDazu(b, `f:${f}`, km) : enthaeltDazu(b, `f:${f}`, t); };
+  const spalteDazu = (b: Bedingung, f: string, t: string) => { const u = m.felder.find((x) => x.name === f)?.umkreis ? umkreisAus(t) : null; return u ? umkreisDazu(b, `f:${f}`, u) : enthaeltDazu(b, `f:${f}`, t); };
   const wirksam = createMemo(() => Object.entries(entwurf()).reduce((b, [f, t]) => spalteDazu(b, f, t), bed()));
   const spalteFest = (feld: string, text: string) => { setBed(spalteDazu(bed(), feld, text)); setEntwurf({ ...entwurf(), [feld]: '' }); };
   const art = (key: string) => arten().find((a) => a.key === key)!;
-  const nimm = (key: string, w: string, nicht = false, km?: number) => setBed(km ? umkreisDazu(bed(), key, km) : umschalten(bed(), key, w, nicht));
+  const nimm = (key: string, w: string, nicht = false, u?: Umkreis) => setBed(u ? umkreisDazu(bed(), key, u) : umschalten(bed(), key, w, nicht));
   // Start wie im bisherigen Bauportal: mit den Beteiligten des gewählten Projekts – außer die Person will es ohne
   const betNr = lfs.findIndex((lf) => lf.beteiligt), betKey = `l${betNr}`;
   const OHNE = `bp.ohneProjekt.${p.schluessel}`;
@@ -123,7 +124,7 @@ export function objektFilter(o: { schluessel: string; modell: ObjektModell; lfs:
   /** Die Einträge, die zu Filter und Suche passen. */
   const filtern = (l: Zeile[]): Zeile[] => {
     const b = wirksam();
-    if (b.gruppen.length) { const a = new Map(arten().map((x) => [x.key, x])); l = l.filter((z) => erfuellt(b, (k) => a.get(k)?.werte(z.id) ?? [], (k, w) => a.get(k)?.wertTitel?.(w) ?? w, (k) => a.get(k)?.abstand?.(z.id) ?? null)); }
+    if (b.gruppen.length) { const a = new Map(arten().map((x) => [x.key, x])); l = l.filter((z) => erfuellt(b, (k) => a.get(k)?.werte(z.id) ?? [], (k, w) => a.get(k)?.wertTitel?.(w) ?? w, (k, um) => a.get(k)?.abstand?.(z.id, um) ?? null)); }
     const worte = suche().toLowerCase().split(/\s+/).filter(Boolean);
     // „-wort“ schließt aus (wie im bisherigen Bauportal)
     if (worte.length) { const texte = suchtexte(); l = l.filter((z) => { const t = texte.get(z.id) ?? ''; return worte.every((w) => (w.startsWith('-') && w.length > 1 ? !t.includes(w.slice(1)) : t.includes(w))); }); }

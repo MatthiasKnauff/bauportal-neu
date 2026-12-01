@@ -3,7 +3,9 @@
 // NICHT sein (ausschließen). Reine Logik ohne Oberfläche – die Filterkästen und das Suchfeld bauen darauf.
 
 export type Verknuepfung = 'und' | 'oder';
-export interface FilterWert { w: string; nicht: boolean; enthaelt?: boolean; km?: number }   // enthaelt: Teil des Textes (Filter im Spaltenkopf), sonst der ganze Wert; km: im Umkreis der Baustelle (w leer)
+import { umkreisText, type Umkreis } from './umkreis';
+
+export interface FilterWert { w: string; nicht: boolean; enthaelt?: boolean; km?: number; um?: string }   // um: Ort als Mitte des Umkreises (leer: die Baustelle)   // enthaelt: Teil des Textes (Filter im Spaltenkopf), sonst der ganze Wert; km: im Umkreis der Baustelle (w leer)
 export interface FilterGruppe { art: string; op: Verknuepfung; werte: FilterWert[] }
 export interface Bedingung { gruppen: FilterGruppe[]; zwischen: Verknuepfung[] }   // zwischen[i]: zwischen Gruppe i und i+1
 
@@ -14,11 +16,11 @@ const gleich = (a: string, b: string) => klein(a) === klein(b);
 /** Passt ein Eintrag? werteVon(art) liefert die Werte des Eintrags in dieser Art; titel(art, w) wie sie angezeigt werden
  *  (z. B. der Name zu einer Kennung) – „enthält …“ sucht im angezeigten Text, wie man ihn getippt hat. abstand(art): Entfernung des
  *  Eintrags zur Baustelle in km (null: unbekannt – passt dann nicht in einen Umkreis). */
-export function erfuellt(b: Bedingung, werteVon: (art: string) => string[], titel: (art: string, w: string) => string = (_a, w) => w, abstand: (art: string) => number | null = () => null): boolean {
+export function erfuellt(b: Bedingung, werteVon: (art: string) => string[], titel: (art: string, w: string) => string = (_a, w) => w, abstand: (art: string, um?: string) => number | null = () => null): boolean {
   let erg: boolean | null = null;
   b.gruppen.forEach((g, i) => {
     const roh = werteVon(g.art), hat = roh.map(klein), gezeigt = roh.map((w) => klein(titel(g.art, w)));
-    const r = g.werte.map((v) => (v.km ? (abstand(g.art) ?? Infinity) <= v.km : v.enthaelt ? gezeigt.some((h) => h.includes(klein(v.w))) : hat.includes(klein(v.w))) !== v.nicht);
+    const r = g.werte.map((v) => (v.km ? (abstand(g.art, v.um) ?? Infinity) <= v.km : v.enthaelt ? gezeigt.some((h) => h.includes(klein(v.w))) : hat.includes(klein(v.w))) !== v.nicht);
     const x = g.op === 'und' ? r.every(Boolean) : r.some(Boolean);
     erg = erg === null ? x : (b.zwischen[i - 1] ?? 'und') === 'oder' ? erg || x : erg && x;
   });
@@ -68,11 +70,11 @@ export function satz(b: Bedingung, titel: (art: string) => string, wertTitel: (a
 }
 export const wort = (v: Verknuepfung) => WORT[v];
 /** Ein Wert, wie er im Kasten und im Satz steht. */
-export const wertText = (v: FilterWert, titel: (w: string) => string): string => (v.km ? `im Umkreis von ${v.km} km um die Baustelle` : v.enthaelt ? `enthält „${v.w}“` : titel(v.w));
+export const wertText = (v: FilterWert, titel: (w: string) => string): string => (v.km ? umkreisText({ km: v.km, um: v.um ?? '' }) : v.enthaelt ? `enthält „${v.w}“` : titel(v.w));
 
-/** Umkreis um die Baustelle zu einer Art (Spalte Ort): ersetzt einen schon gesetzten Umkreis dieser Art. */
-export function umkreisDazu(b: Bedingung, art: string, km: number): Bedingung {
-  const wert = { w: '', nicht: false, km };
+/** Umkreis zu einer Art (Spalte Ort): ersetzt einen schon gesetzten Umkreis dieser Art. */
+export function umkreisDazu(b: Bedingung, art: string, u: Umkreis): Bedingung {
+  const wert: FilterWert = { w: '', nicht: false, km: u.km, ...(u.um ? { um: u.um } : {}) };
   const i = b.gruppen.findIndex((g) => g.art === art);
   if (i < 0) return { gruppen: [...b.gruppen, { art, op: 'oder', werte: [wert] }], zwischen: b.gruppen.length ? [...b.zwischen, 'und'] : b.zwischen };
   return { ...b, gruppen: b.gruppen.map((g, n) => (n === i ? { ...g, werte: [...g.werte.filter((v) => !v.km), wert] } : g)) };

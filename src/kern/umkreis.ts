@@ -11,9 +11,16 @@ export function km(a: { lat: number; lon: number }, b: { lat: number; lon: numbe
   return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-/** „30 km“, „30km“, „im Umkreis 30“ → 30; sonst null. Höchstens 1000 km. */
-export function umkreisAus(text: string): number | null {
-  const m = /^\s*(?:umkreis|im umkreis(?: von)?)?\s*(\d{1,4})\s*km\s*$/i.exec(text) ?? /^\s*im umkreis(?: von)?\s*(\d{1,4})\s*$/i.exec(text);
-  const n = m ? Number(m[1]) : NaN;
-  return Number.isFinite(n) && n > 0 && n <= 1000 ? n : null;
+/** Ein Umkreis: so viele km um die Baustelle (um leer) oder um einen genannten Ort („Essen“, „44787 Bochum“). */
+export interface Umkreis { km: number; um: string }
+/** „30 km“, „+10km“, „im Umkreis 30“ → um die Baustelle; „Essen + 50 km“, „Bochum +30km“ → um diesen Ort; sonst null.
+ *  Ohne „km“ nur nach „im Umkreis“ (eine PLZ allein ist kein Umkreis). Höchstens 1000 km. */
+export function umkreisAus(text: string): Umkreis | null {
+  const t = text.trim(), vorn = /^(?:im\s+)?umkreis(?:\s+von)?\s*/i.exec(t), rest = t.slice(vorn?.[0].length ?? 0);
+  const m = /^(?:(.*?)\s*\+\s*|\+\s*)?(\d{1,4})\s*(km)?$/i.exec(rest);
+  if (!m || (!m[3] && !vorn)) return null;
+  const n = Number(m[2]), um = (m[1] ?? '').trim().replace(/\s+/g, ' ').slice(0, 120);
+  return Number.isFinite(n) && n > 0 && n <= 1000 ? { km: n, um } : null;
 }
+/** Wie der Umkreis im Filter steht. */
+export const umkreisText = (u: Umkreis): string => `im Umkreis von ${u.km} km um ${u.um || 'die Baustelle'}`;

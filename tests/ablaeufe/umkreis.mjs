@@ -39,5 +39,13 @@ const vor = a.locator('.filtersuche-liste [role=option]').filter({ hasText: 'im 
 ok(await vor.count() === 1, 'Suchfeld: Vorschlag „Ort: im Umkreis von 500 km um die Baustelle“');
 await vor.first().dispatchEvent('mousedown'); await suche.fill('Umkreis'); await a.keyboard.press('Escape'); await a.waitForTimeout(500);
 ok((await namen()).length === 3, '500 km: auch Berlin, nur der unbekannte Ort nicht – ' + (await namen()).join(', '));
+// „+10km“ (um die Baustelle) und „Berlin + 50 km“ (um einen genannten Ort) in der Spalte Ort – ersetzen den Umkreis davor
+await ort.fill('+10km'); await ort.press('Enter');
+for (let i = 0; i < 10 && (await namen()).join() !== 'Umkreis Essen GmbH'; i++) await a.waitForTimeout(500);
+ok((await namen()).join() === 'Umkreis Essen GmbH', '„+10km“: nur Essen (Bochum liegt 14 km weg) – ' + (await namen()).join(', '));
+await ort.fill('Berlin + 50 km'); await ort.press('Enter');
+for (let i = 0; i < 20 && (await namen()).join() !== 'Umkreis Berlin GmbH'; i++) await a.waitForTimeout(1000);
+ok((await namen()).join() === 'Umkreis Berlin GmbH', '„Berlin + 50 km“: um Berlin – ' + (await namen()).join(', '));
+ok(/im Umkreis von 50 km um Berlin/.test(await a.locator('body').innerText()), 'Filterkasten: „im Umkreis von 50 km um Berlin“');
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close(); srv.close();
