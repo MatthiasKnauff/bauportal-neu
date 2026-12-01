@@ -231,7 +231,8 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   const spalten = () => {
     const l = [...spw.sichtbare().map((x) => ({ ...alleSpalten().find((s) => s.id === x.id)!, breite: spw.breite(x) })), ...spwFrei().sichtbare().map((x) => freie().find((s) => s.id === x.name)).filter((s): s is BaumSpalte => !!s).map((s) => ({ ...s, breite: spwFrei().breite({ name: s.id, titel: s.titel, inListe: true, breite: s.breite }) }))];
     const rest = l.reduce((n, s) => n + (s.id === 'kurztext' ? 0 : s.breite), 0) + (p.struktur ? AKTIONEN_BREITE : 0);
-    return platz() ? l.map((s) => (s.id === 'kurztext' ? { ...s, breite: Math.max(220, platz() - rest) } : s)) : l;
+    // wie in der Tabelle: voreingestellt füllt die Bezeichnung den Platz; hat man Breiten gezogen, gelten sie genau wie in Excel – keine Spalte daneben gibt nach
+    return platz() && !spw.eigeneBreiten() ? l.map((s) => (s.id === 'kurztext' ? { ...s, breite: Math.max(220, platz() - rest) } : s)) : l;
   };
   const spalteVon = (id: string) => alleSpalten().find((s) => s.id === id);
   // Summen: Positionen unter einem Titel, eines LV, des ganzen Projekts
@@ -513,6 +514,8 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     vorige = jetzt;
   });
   const umschaltenLang = (id: string) => { const n = new Set(lang()); if (n.has(id)) n.delete(id); else n.add(id); setLang(n); };
+  // vor dem ersten Ziehen: die Breiten, wie sie zu sehen sind (Bezeichnung gestreckt), festhalten – nichts springt
+  const festhalten = () => { if (!spw.eigeneBreiten()) spw.setzeBreiten(Object.fromEntries(spalten().filter((s) => !s.frei).map((s) => [s.id, s.breite]))); };
   const spaltenPassend = () => {
     const sp = spalten(), zellen: Parameters<typeof zusatzMessen>[0] = [], sb = sichtbar(), zelle = flaeche.querySelector('.lvt-zeile .lvt-zelle') ?? flaeche;
     flaeche.querySelectorAll('.lvt-zeilen .lvt-zeile[data-id]').forEach((r, k) => r.querySelectorAll(':scope > .lvt-zelle').forEach((el, i) => { const s = sp[i], z = sb[k]; if (s && z) zellen.push({ spalte: s.id, el, text: wert(z, s) }); }));
@@ -603,7 +606,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
         <div class="lvt-tabelle">
           <div class="lvt-zeile lvt-kopf" role="row" title="Rechtsklick: Spalten wählen und ordnen" onContextMenu={(e) => { e.preventDefault(); setSpaltenFeld({ x: e.clientX, y: e.clientY }); }}>
             <For each={spalten()}>{(s) =>  <div class="lvt-zelle" classList={{ rechts: !!s.rechts }} style={{ width: `${s.breite}px` }} role="columnheader" title={s.hilfe} {...(s.frei ? spwFrei().ziehbar(s.id) : spw.ziehbar(s.id))}>{s.kopf ? s.kopf() : s.titel}
-              <i class="griff" {...(s.frei ? spwFrei() : spw).griff(s.id, { passend: spaltenPassend })} /></div>}</For>
+              <i class="griff" {...(s.frei ? spwFrei() : spw).griff(s.id, { vorher: festhalten, passend: spaltenPassend })} /></div>}</For>
             <Show when={p.struktur}><div class="lvt-zelle lvt-aktionen" role="columnheader" aria-label="Aktionen" /></Show>
           </div>
           <div class="lvt-zeilen">

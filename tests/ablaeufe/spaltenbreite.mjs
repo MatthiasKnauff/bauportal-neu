@@ -18,6 +18,14 @@ const pruefen = async (name, kopf, alle) => {
   await a.mouse.up(); await a.waitForTimeout(300);
   const w1 = await breite(kopf);
   ok(Math.abs(w1 - w0 - 60) < 8, `${name}: Trennlinie ziehen – ${Math.round(w0)} → ${Math.round(w1)} px`);
+  // wie in Excel: knapp rechts der Linie gegriffen zieht dieselbe Spalte; die anderen Spalten bleiben, wie sie sind; nichts wird verschoben
+  const reihe0 = await alle.evaluateAll((l) => l.map((x) => x.dataset.spalte)), andere0 = await Promise.all((await alle.all()).map(breite));
+  const linie = (await kopf.boundingBox()); const x = linie.x + linie.width + 3, y = linie.y + linie.height / 2;
+  await a.mouse.move(x, y); await a.mouse.down(); for (let i = 1; i <= 4; i++) await a.mouse.move(x - i * 10, y); await a.mouse.up(); await a.waitForTimeout(300);
+  const w2 = await breite(kopf), andere1 = await Promise.all((await alle.all()).map(breite)), reihe1 = await alle.evaluateAll((l) => l.map((x) => x.dataset.spalte));
+  const i0 = reihe0.indexOf(await kopf.getAttribute('data-spalte'));
+  ok(Math.abs(w1 - w2 - 40) < 8, `${name}: rechts der Linie gegriffen – dieselbe Spalte ${Math.round(w1)} → ${Math.round(w2)} px`);
+  ok(reihe1.join() === reihe0.join() && andere1.every((w, i) => i === i0 || Math.abs(w - andere0[i]) < 2), `${name}: übrige Spalten unverändert, nichts verschoben`);
   const vorher = await Promise.all((await alle.all()).map(breite));
   await kopf.locator('.griff').dblclick(); await a.waitForTimeout(400);
   const nachher = await Promise.all((await alle.all()).map(breite));

@@ -9,6 +9,15 @@ interface Stand { reihenfolge: string[]; aus: string[]; breiten: Record<string, 
 /** Was eine Spalte mindestens hat; „fest“ = lässt sich nicht ausblenden (z. B. Nr. und Leistung im Balkenplan). */
 export interface Spaltenart { name: string; titel: string; breite?: number; inListe?: boolean; fest?: boolean }
 
+/** Liegt der Zeiger an der linken Kante eines Spaltenkopfs (Trennlinie zur Spalte davor)? Dann der Griff der Spalte links davon –
+ *  so greift man die Linie wie in Excel von beiden Seiten, nicht nur am schmalen Rand der linken Zelle. */
+const KANTE = 6;
+function linkeKante(e: MouseEvent): HTMLElement | null {
+  const el = e.currentTarget as HTMLElement, r = el.getBoundingClientRect();
+  if (e.clientX - r.left > KANTE) return null;
+  const vor = el.previousElementSibling;
+  return vor?.querySelector<HTMLElement>(':scope > .griff') ?? null;
+}
 export function spaltenwahl<S extends Spaltenart>(schluessel: string, moeglich: S[]) {
   const werk = (): Stand => ({ reihenfolge: moeglich.map((f) => f.name), aus: moeglich.filter((f) => !f.inListe && !f.fest).map((f) => f.name), breiten: {} });
   let start = werk();
@@ -76,7 +85,12 @@ export function spaltenwahl<S extends Spaltenart>(schluessel: string, moeglich: 
       'data-spalte': n,
       get 'data-spalte-gezogen'() { return zug()?.was === n ? '' : undefined; },
       get 'data-spalte-ziel'() { const z = zug(); return z && z.ziel === n && z.was !== n ? z.seite : undefined; },
+      // Die Trennlinie gehört wie in Excel zur Spalte links davon – auch wer knapp rechts der Linie greift, zieht deren Breite
+      onPointerMove: (e: PointerEvent) => { (e.currentTarget as HTMLElement).style.cursor = linkeKante(e) ? 'col-resize' : ''; },
+      onPointerLeave: (e: PointerEvent) => { (e.currentTarget as HTMLElement).style.cursor = ''; },
+      onDblClick: (e: MouseEvent) => { const g = linkeKante(e); if (g) { e.stopPropagation(); g.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: e.clientX })); } },
       onPointerDown: (e: PointerEvent) => {
+        { const g = linkeKante(e); if (g && e.button === 0) { e.preventDefault(); e.stopPropagation(); g.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, clientX: e.clientX, clientY: e.clientY, pointerId: e.pointerId })); return; } }
         if (e.button !== 0 || kante || (e.target as Element).closest('.griff, input')) return;
         const kopf = (e.currentTarget as HTMLElement).parentElement!, x0 = e.clientX;
         let laeuft = false;

@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-02-spalten-linie', zeit: '2026-12-02T03:30', stand: 'NEU', app: '', titel: 'Spaltenbreite wie in Excel: die Linie greifen',
+    text: 'In allen Tabellen greift man die Trennlinie im Kopf jetzt von beiden Seiten – auch knapp rechts davon ändert sich nur die Spalte links der Linie, nichts wird verschoben. Im LV, Preisspiegel, in Aufträgen und Aufmaß gibt die Bezeichnung nicht mehr nach, sobald man eine Breite gezogen hat: die übrigen Spalten bleiben, wie sie sind.' },
   { id: '2026-12-02-druck-spalten-ziehen', zeit: '2026-12-02T03:00', stand: 'e246c7f', app: 'adressen', titel: 'Spalten im Ausdruck ordnen: ziehen statt Pfeile',
     text: 'In der Druckvorschau (Überschrift einer Liste anklicken → Spalten) ordnet man die Spalten jetzt wie in der Spaltenwahl der Tabellen: am ⋮⋮ ziehen, Häkchen zum Zeigen. Ein nicht angehaktes Feld zwischen die angehakten gezogen kommt gleich dazu.' },
   { id: '2026-12-02-lv-doppelklick', zeit: '2026-12-02T02:30', stand: 'fa51510', app: 'ava', titel: 'Doppelklick auf eine Position öffnet wieder ihre Eigenschaften',
