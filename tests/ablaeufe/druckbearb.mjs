@@ -45,5 +45,12 @@ ok(await wert('name').evaluate((el) => getComputedStyle(el).outlineStyle) === 'd
 // PDF ohne Kennzeichen
 const r = await a.request.post(B + '/api/druck/pdf', { data: { ausdruck: 'ava.lv', objekt: lv } });
 ok(r.ok(), 'PDF wie gewohnt');
+{ const { writeFileSync } = await import('node:fs'); const { execFileSync } = await import('node:child_process');
+  writeFileSync('/tmp/pruef/lv-kopf.pdf', await r.body());
+  const seiten = execFileSync('pdftotext', ['-layout', '/tmp/pruef/lv-kopf.pdf', '-']).toString().split('\f');
+  const oben = (t) => t.split('\n').find((z) => z.trim()) ?? '';
+  ok(/LV 08 Druckprobe neu/.test(oben(seiten[1])) && new RegExp(pr.werte.name).test(oben(seiten[1])), 'Kopfzeile ab Seite 2: links das LV, rechts das Projekt');
+  ok(!/LV 08 Druckprobe neu\s+\S/.test(oben(seiten[0])) || !new RegExp(pr.werte.name).test(oben(seiten[0])), 'erste Seite ohne Kopfzeile');
+  ok(!/\u0001|\u0002/.test(seiten.join('')), 'im PDF keine Kennzeichen'); }
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

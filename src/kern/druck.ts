@@ -67,7 +67,9 @@ export interface RasterZelle { titel: string; text: string; unter?: string[] /* 
  *  'zeile' die Beschriftungen als eigene Kopfzeile (grau hinterlegt) über einer Zeile mit den Werten. */
 export interface RasterZeile { zellen: RasterZelle[]; kopf?: 'oben' | 'links' | 'zeile' }
 /** Eine Vorlage: dieselben Daten, anders angeordnet. Das Büro wählt sie in der Vorschau (Stelle „seite.vorlage“). */
-export interface Vorlage { id: string; titel: string; bloecke: Druckblock[]; fuss?: string; stil?: 'formular'; rand?: Partial<Rand> }
+export interface Vorlage { id: string; titel: string; bloecke: Druckblock[]; fuss?: string; kopf?: Kopfzeile; stil?: 'formular'; rand?: Partial<Rand> }
+/** Kopfzeile ab Seite 2 (wie bisher im LV: links das LV, rechts das Projekt); {feld} wird ersetzt. */
+export interface Kopfzeile { links: string; rechts: string }
 export interface Rand { oben: number; links: number; rechts: number; unten: number }
 
 /** Eine berechnete Tabelle: Spalten und Zeilen als fertiger Text (summe fett mit Linie, hinweis kursiv, titel als Zwischenzeile). */
@@ -88,6 +90,7 @@ export interface Ausdruck {
   objekt: string;          // was gedruckt wird
   dateiname: string;       // Vorschlag für die PDF-Datei; {feld} wird ersetzt
   fuss: string;            // Fußzeile links; {feld} wird ersetzt. Rechts steht immer „Seite x von y“.
+  kopf?: Kopfzeile;        // Kopfzeile ab Seite 2
   rolle?: string;          // Ablagerolle (kern/ablageordner): wohin „Im Projektordner ablegen“ das PDF legt – ohne Rolle wird nicht abgelegt
   ersetzen?: boolean;      // gleichnamige ältere Fassung ersetzen (die alte wandert in den Papierkorb), statt „ (2)“ anzuhängen – z. B. GEPRÜFT
   /** Briefbogen des Büros (Verwaltung → Büro) unterlegen ab Werk: 'erste' Seite (wie bisher das LV-Deckblatt) oder 'alle'; einstellbar: „seite.briefbogen“ */
@@ -184,7 +187,7 @@ export function layoutAbWerk(a: Ausdruck, m: ObjektModell, e: Einstellungen, bre
 /** Die gewählte Vorlage eines Ausdrucks: Blöcke, Fußzeile, Stil, Ränder – mit einem Layout des Büros auf dessen Grundlage, die Blöcke in seiner Reihenfolge. */
 /** Mit Layout beginnt die Seite oben am Papierrand (rand.oben 0): wo der Inhalt beginnt, legt das Layout fest – auf der ersten Seite
  *  „inhaltOben“, auf den Folgeseiten „folgeOben“ (beide hier aufgelöst, mm ab Papierkante); satzspiegel: die Ränder der Grundlage. */
-export function vorlageVon(a: Ausdruck, e: Einstellungen, layout?: Layout): { bloecke: Druckblock[]; fuss: string; stil?: 'formular'; rand: Rand; layout?: Layout & { inhaltOben: number; folgeOben: number }; satzspiegel?: Rand } {
+export function vorlageVon(a: Ausdruck, e: Einstellungen, layout?: Layout): { bloecke: Druckblock[]; fuss: string; kopf?: Kopfzeile; stil?: 'formular'; rand: Rand; layout?: Layout & { inhaltOben: number; folgeOben: number }; satzspiegel?: Rand } {
   const l = layout && e['seite.vorlage'] === LAYOUT + layout.id ? layout : undefined;
   if (l) {
     const g = vorlageVon(a, { ...e, 'seite.vorlage': l.grundlage });
@@ -194,7 +197,7 @@ export function vorlageVon(a: Ausdruck, e: Einstellungen, layout?: Layout): { bl
   }
   const v = a.vorlagen?.find((x) => x.id === e['seite.vorlage']);
   const r = { oben: RAND.oben, links: RAND.seite, rechts: RAND.seite, unten: RAND.unten, ...(v ? v.rand : a.rand) };
-  return v ? { bloecke: v.bloecke, fuss: v.fuss ?? a.fuss, stil: v.stil, rand: r } : { bloecke: a.bloecke, fuss: a.fuss, stil: a.stil, rand: r };
+  return v ? { bloecke: v.bloecke, fuss: v.fuss ?? a.fuss, kopf: v.kopf ?? a.kopf, stil: v.stil, rand: r } : { bloecke: a.bloecke, fuss: a.fuss, kopf: a.kopf, stil: a.stil, rand: r };
 }
 /** Alle Blöcke aller Vorlagen – zum Nachschlagen eines Blocks über seine Kennung (die ist über alle Vorlagen eindeutig). */
 export const alleBloecke = (a: Ausdruck): Druckblock[] => [...a.bloecke, ...(a.vorlagen ?? []).flatMap((v) => v.bloecke)];
@@ -714,11 +717,16 @@ export function druckSeiten(a: Ausdruck, m: ObjektModell, alle: Druckdaten[], e:
   const schrift = '8pt Arial, "Liberation Sans", Helvetica, sans-serif';
   const v = vorlageVon(a, e, alle[0]?.layout), r = v.rand, um = uebertragMasse(a, e, alle[0]);
   const seiten = alle.map((d, i) => `@page s${i} { @bottom-left { content: "${fusszeile(a, m, d, e).replace(/[\\"]/g, '\\$&').replace(/\n/g, '\\A ')}"; font: ${schrift}; color: #444; white-space: pre; } }`).join('\n  ');
+  // Kopfzeile ab Seite 2 (wie bisher): auf der ersten Seite jedes Eintrags nicht
+  const css = (t: string) => `"${t.replace(/[\\"]/g, '\\$&')}"`;
+  const kopf = v.kopf ? alle.map((d, i) => `@page s${i} { @top-left { content: ${css(einsetzen(v.kopf!.links, m, d))}; font: ${schrift}; color: #444; } @top-right { content: ${css(einsetzen(v.kopf!.rechts, m, d))}; font: ${schrift}; color: #444; } }
+  @page s${i}:first { @top-left { content: none; } @top-right { content: none; } }`).join('\n  ') : '';
   const bb = briefbogen ? alle.map((_d, i) => `@page s${i}${briefbogen.alle ? '' : ':first'} { margin-top: ${briefbogen.oben}mm; margin-bottom: ${briefbogen.unten}mm; @bottom-left { content: none; } }`).join('\n  ') : '';
   return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:${skript ? `; script-src 'sha256-${skript.hash}'` : ''}"><title>${sicher(a.titel)}</title><style>
   @page { size: ${papier(a, e, alle[0]).breite}mm ${papier(a, e, alle[0]).hoehe}mm; margin: ${r.oben}mm ${r.rechts}mm ${r.unten}mm ${r.links}mm;
     @bottom-right { content: "Seite " counter(page) " von " counter(pages); font: ${schrift}; color: #444; } }
   ${seiten}
+  ${kopf}
   ${bb}
   html, body { margin: 0; padding: 0; }
   .seite + .seite { break-before: page; }

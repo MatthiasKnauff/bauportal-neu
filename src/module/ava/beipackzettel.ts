@@ -534,6 +534,7 @@ export const ava: Beipackzettel = {
     // Zusammenstellung, Angebotssumme und Unterschrift (einstellbar: mit den geschätzten Preisen, nur Kurztexte)
     id: 'ava.lv', titel: 'Leistungsverzeichnis', objekt: 'lv',
     dateiname: 'LV {nummer} {name}', fuss: '{buero} · Leistungsverzeichnis {nummer} {name}', rolle: 'lv', briefbogen: 'erste',
+    kopf: { links: 'LV {nummer} {name}', rechts: '{projekt.nummer} {projekt.name}' },   // wie bisher ab Seite 2: links das LV, rechts das Projekt
     // Aufbau wie bisher (ava_lvdruck.py): Deckblatt (Projekt · Angebotsabgabe · Ausschreibende Stelle · Aufforderung), Seite 2 „Angaben zur
     // Ausschreibung“ (Vertragsbedingungen, Vereinbarungen, Hinweis, Angebotssumme), Vorbemerkungen, Positionen, Zusammenstellung, Erklärung
     bloecke: [
