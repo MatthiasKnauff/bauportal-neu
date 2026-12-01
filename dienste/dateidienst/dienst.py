@@ -819,8 +819,17 @@ def formular_fuellen(a: Formular, x_schluessel: str | None = Header(default=None
                 werte[n] = v if isinstance(v, str) and v.startswith("/") else ((f["an"] or "/Yes") if v else "/Off")
             else:
                 werte[n] = str(v)
-        w = PdfWriter(clone_from=PdfReader(io.BytesIO(daten)))
-        for seite in w.pages:
+        rd = PdfReader(io.BytesIO(daten))
+        for n, f in (rd.get_fields() or {}).items():   # jedes Textfeld neu zeichnen (auch leere) – sonst bleibt die alte Ansicht mit weißer Fläche
+            if f.get("/FT") == "/Tx" and n not in werte:
+                werte[n] = str(f.get("/V") or "")
+        w = PdfWriter(clone_from=rd)
+        for seite in w.pages:   # Textfelder ohne weißen Hintergrund: manche Vordrucke legen ihn über die Beschriftung („Ort, Datum“)
+            for an in seite.get("/Annots") or []:
+                an = an.get_object()
+                ft = an.get("/FT") or (an["/Parent"].get_object().get("/FT") if an.get("/Parent") is not None else None)
+                if ft == "/Tx" and an.get("/MK") is not None and "/BG" in an["/MK"]:
+                    del an["/MK"]["/BG"]
             try:
                 w.update_page_form_field_values(seite, werte, auto_regenerate=False)
             except Exception:  # noqa: BLE001 – Seite ohne Felder
@@ -846,12 +855,11 @@ def formular_fuellen(a: Formular, x_schluessel: str | None = Header(default=None
 
 class Paket(BaseModel):
     teile: list[str]                  # PDFs als Base64, in dieser Reihenfolge
-    aufdruck: str | None = None       # eine Seite (PDF als Base64), die auf jede Seite gelegt wird – z. B. ENTWURF
     kopien: list[str] | None = None   # mehrere Ausfertigungen hintereinander: je Ausfertigung eine Seite (PDF als Base64), die auf deren erste Seite kommt
 
 
 def _auflegen(s, oben, ob, oh):
-    """Eine Seite mittig und eingepasst über eine andere legen (Aufdruck, Vermerk)."""
+    """Eine Seite mittig und eingepasst über eine andere legen (Vermerk der Ausfertigung)."""
     from pypdf import Transformation
     sb, sh = float(s.mediabox.width), float(s.mediabox.height)
     f = min(sb / ob, sh / oh)
@@ -860,7 +868,7 @@ def _auflegen(s, oben, ob, oh):
 
 @app.post("/pdf/zusammen")
 def pdf_zusammen(a: Paket, x_schluessel: str | None = Header(default=None)):
-    """Mehrere PDFs zu einem (Antragspaket), auf Wunsch mit einem Aufdruck auf jeder Seite – gespeichert wird nichts."""
+    """Mehrere PDFs zu einem (Antragspaket) – gespeichert wird nichts."""
     _pruefe(x_schluessel)
     from pypdf import PdfReader, PdfWriter
     teile = [_formular_pdf(t) for t in a.teile]
@@ -870,11 +878,6 @@ def pdf_zusammen(a: Paket, x_schluessel: str | None = Header(default=None)):
         w = PdfWriter()
         for t in teile:
             w.append(PdfReader(io.BytesIO(t)))
-        if a.aufdruck:
-            oben = PdfReader(io.BytesIO(_formular_pdf(a.aufdruck))).pages[0]
-            ob, oh = float(oben.mediabox.width), float(oben.mediabox.height)
-            for s in w.pages:
-                _auflegen(s, oben, ob, oh)
         aus = io.BytesIO(); w.write(aus)
         if a.kopien:   # dasselbe Paket je Ausfertigung noch einmal, jede mit ihrem Vermerk auf der ersten Seite
             eine, w = aus.getvalue(), PdfWriter()

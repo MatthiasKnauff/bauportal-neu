@@ -83,9 +83,9 @@ export function bauantragRouten(app: FastifyInstance, e: { db: Db; register: Mod
   });
 
   /** Antragspaket als ein PDF (wie bisher): Anschreiben mit Anlagenliste (Druckwerk), die ausgefüllten Vordrucke, die Bauvorlagen aus dem
-   *  Projektordner (PDFs) – solange der Antrag Entwurf ist, mit dem Aufdruck ENTWURF auf jeder Seite. Abgelegt wird nichts. */
+   *  Projektordner (PDFs). Ohne Aufdruck „Entwurf“: gedruckt wird vor dem Einreichen – das Paket ist das, was eingereicht wird. Abgelegt wird nichts. */
   app.post('/api/bauantrag/paket', { preHandler: e.nurAngemeldet, bodyLimit: 4 * 1024 * 1024 }, async (req, reply) => {
-    const b = (req.body ?? {}) as { antrag?: string; vordrucke?: { id: string; werte?: Record<string, unknown>; stempel?: unknown[] }[]; dateien?: string[]; entwurf?: boolean; bauherrschaft?: boolean; hintereinander?: boolean };
+    const b = (req.body ?? {}) as { antrag?: string; vordrucke?: { id: string; werte?: Record<string, unknown>; stempel?: unknown[] }[]; dateien?: string[]; bauherrschaft?: boolean; hintereinander?: boolean };
     if (!b.antrag || !KENNUNG.test(b.antrag)) throw new Ablehnung('Antrag fehlt');
     try {
       const a = await alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query('select projekt, ausfertigungen, ohne_bh_anschreiben from o_bauantrag where id = $1 and not geloescht', [b.antrag])).rows[0] as { projekt?: string; ausfertigungen?: number | null; ohne_bh_anschreiben?: boolean | null } | undefined);
@@ -99,14 +99,13 @@ export function bauantragRouten(app: FastifyInstance, e: { db: Db; register: Mod
         if (!/\.pdf$/i.test(pfad)) { fehlen.push(pfad); continue; }
         try { teile.push(await projektdateiLesen(e.db, req.benutzer!, a.projekt, pfad)); } catch { fehlen.push(pfad); }
       }
-      const aufdruck = b.entwurf ? (await pdfAus(ENTWURF)).toString('base64') : undefined;
       // Ausfertigungen (wie bisher): auf Wunsch alle hintereinander, jede mit ihrem Vermerk; das Anschreiben an die Bauherrschaft einmal vorne
       const A = ausfertigungen(a), mitBh = A.bauherrschaft && b.bauherrschaft !== false, mehrere = !!b.hintereinander && A.insgesamt > 1;
       const kopien = mehrere ? await Promise.all(Array.from({ length: A.insgesamt }, async (_x, i) => (await pdfAus(vermerk(`Ausfertigung ${i + 1} von ${A.insgesamt}`))).toString('base64'))) : undefined;
-      let r = await dienst('/pdf/zusammen', { teile: teile.map((t) => t.toString('base64')), aufdruck: mitBh ? undefined : aufdruck, kopien }, 300000);
+      let r = await dienst('/pdf/zusammen', { teile: teile.map((t) => t.toString('base64')), kopien }, 300000);
       if (mitBh) {
         const vorne = await pdfAus((await seiteBauen(e.db, e.register, req.benutzer!, 'bauantrag.anschreiben_bh', b.antrag)).html);
-        r = await dienst('/pdf/zusammen', { teile: [vorne.toString('base64'), Buffer.from(await r.arrayBuffer()).toString('base64')], aufdruck }, 300000);
+        r = await dienst('/pdf/zusammen', { teile: [vorne.toString('base64'), Buffer.from(await r.arrayBuffer()).toString('base64')] }, 300000);
       }
       return reply.header('content-type', 'application/pdf').header('x-content-type-options', 'nosniff').header('cache-control', 'private, no-store')
         .header('x-fehlt', encodeURIComponent(fehlen.map((f) => f.split('/').pop()).join(', '))).send(Buffer.from(await r.arrayBuffer()));
@@ -117,10 +116,6 @@ export function bauantragRouten(app: FastifyInstance, e: { db: Db; register: Mod
 /** Vermerk oben rechts auf der ersten Seite einer Ausfertigung – eine A4-Seite ohne Hintergrund. */
 const vermerk = (text: string) => `<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:0}html,body{margin:0;height:297mm;width:210mm;background:transparent}
 div{position:absolute;top:8mm;right:14mm;font:700 10pt Arial,sans-serif;color:#262626}</style></head><body><div>${text}</div></body></html>`;
-
-/** Aufdruck „ENTWURF“: eine A4-Seite ohne Hintergrund, schräg und hell – liegt über jeder Seite des Pakets. */
-const ENTWURF = `<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:0}html,body{margin:0;height:297mm;width:210mm;background:transparent}
-div{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-35deg);font:700 120px Arial,sans-serif;color:rgba(200,30,30,.18);letter-spacing:12px}</style></head><body><div>ENTWURF</div></body></html>`;
 
 // ---------- Vordrucke aus dem Netz (GO 30.11.2026, wie bisher): NRW täglich von der AKNW-Seite ----------
 const NRW = 'Nordrhein-Westfalen';

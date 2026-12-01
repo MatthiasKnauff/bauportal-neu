@@ -434,7 +434,7 @@ function Paket(p: Mitte): JSX.Element {
   const setze = (werte: Record<string, Wert>, was: string) => { const a = d.a(); if (a) ausfuehren({ objekt: 'bauantrag', art: 'aendern', objektId: a.id, werte }, was); };
   const zahl = (n: number) => { const z = Math.max(1, Math.min(20, Math.round(n))); if (z !== A().insgesamt) setze({ ausfertigungen: z }, `${z}-fache Ausfertigung`); };
   const erstellen = () => void PDF_OEFFNEN('/api/bauantrag/paket', {
-    antrag: d.a()?.id, entwurf: entwurf(),
+    antrag: d.a()?.id,
     vordrucke: vordrucke().filter((x) => an(`v:${x.id}`)).map((x) => ({ id: x.id, werte: v.werteVon(x).werte, stempel: v.stempelVon(x) })),
     dateien: dateien().filter((x) => an(`d:${x.pfad}`)).map((x) => x.pfad),
     bauherrschaft: an('bh'), hintereinander: an('ausf'),
@@ -462,7 +462,6 @@ function Paket(p: Mitte): JSX.Element {
         <Show when={A().insgesamt > 1}>{zeile('ausf', `${A().insgesamt} Ausfertigungen hintereinander`, `ein PDF zum Durchdrucken, jede mit dem Vermerk „Ausfertigung 1 von ${A().insgesamt}“`)}</Show>
         <div class="ba-paket-fuss">
           <button type="button" class="knopf haupt" onClick={erstellen}>Paket als PDF</button>
-          <Show when={entwurf()}><small class="still-text">Stand „Entwurf“: jede Seite trägt den Aufdruck ENTWURF.</small></Show>
         </div>
       </Show>
     </section>

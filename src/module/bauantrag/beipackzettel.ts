@@ -173,7 +173,7 @@ export const bauantragModul: Beipackzettel = {
     { id: 'bauvorlagen', titel: 'Bauvorlagen', abschnitt: 'Antrag', zeichen: 'dateien', objekt: 'bauantrag', brauchtProjekt: true,
       hilfe: 'Welche Unterlagen das Verfahren verlangt. Dateien im Projektordner werden am Namen erkannt. Je Vorlage: liegt vor · fehlt · wird nachgereicht · entfällt. Bei „wird nachgereicht“: wer liefert und bis wann – als Datum oder so viele Tage vor einer Leistung des Bauzeitenplans (die Frist wandert mit). Fristen stehen in „Alles offen“.' },
     { id: 'pruefen', titel: 'Prüfen & Einreichen', abschnitt: 'Antrag', zeichen: 'pruefung', objekt: 'bauantrag', brauchtProjekt: true,
-      hilfe: 'Was vor dem Einreichen noch fehlt – mit Sprung an die Stelle. Darunter das Antragspaket als ein PDF (Anschreiben mit Anlagenliste, Vordrucke, Bauvorlagen; als Entwurf mit Aufdruck ENTWURF) und das Einreichen mit Weg, Datum und Aktenzeichen – jede Einreichung steht im Verlauf.' },
+      hilfe: 'Was vor dem Einreichen noch fehlt – mit Sprung an die Stelle. Darunter das Antragspaket als ein PDF (Anschreiben mit Anlagenliste, Vordrucke, Bauvorlagen) und das Einreichen mit Weg, Datum und Aktenzeichen – jede Einreichung steht im Verlauf.' },
     { id: 'alle_vordrucke', titel: 'Alle Vordrucke', abschnitt: 'Vorlagen', zeichen: 'kataloge', objekt: 'vordruck', baum: ['land'],
       hilfe: 'Die amtlichen Vordrucke des Büros je Bundesland. Hochladen in „Vordrucke“ eines Antrags; hier Anlage-Nummer, Titel und Fassung pflegen oder einen Vordruck ausmustern.' },
   ],
