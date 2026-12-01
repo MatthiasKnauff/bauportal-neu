@@ -15,9 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-02-druck-bearbeiten', zeit: '2026-12-02T08:00', stand: 'NEU', app: 'ava', titel: 'In der Druckvorschau bearbeiten wie bisher',
+  { id: '2026-12-02-druck-bearbeiten', zeit: '2026-12-02T08:00', stand: '03eac2a', app: 'ava', titel: 'In der Druckvorschau bearbeiten wie bisher',
     text: 'In der Druckvorschau lassen sich Werte und Positionen anklicken: Ein Wert (z. B. LV-Bezeichnung, Abgabe, Projektname) öffnet nur dieses Feld und wird dort gespeichert, wo er herkommt (LV, Projekt, Büro) – auch leere Werte. Eine Position öffnet ihre Eigenschaften. Die Vorschau zeigt die Änderung sofort. Beim Darüberfahren ein Rahmen; rechts „✎ Bearbeitbares zeigen“ rahmt alles ein (gemerkt). Esc schließt nur das oberste Fenster.' },
-  { id: '2026-12-02-gliederung-nachtrag', zeit: '2026-12-02T08:00', stand: 'NEU', app: 'ava', titel: 'Gliederungspunkt: Nachtrag-Schalter sauber gesetzt',
+  { id: '2026-12-02-gliederung-nachtrag', zeit: '2026-12-02T08:00', stand: '03eac2a', app: 'ava', titel: 'Gliederungspunkt: Nachtrag-Schalter sauber gesetzt',
     text: 'Im Fenster eines Gliederungspunkts steht der Schalter „Dieser Gliederungspunkt ist ein Nachtrag“ jetzt rechts neben der Beschriftung in einer Zeile (vorher schmal umbrochen).' },
   { id: '2026-12-02-schiene-hover', zeit: '2026-12-02T07:45', stand: 'c8f3d3b', app: '', titel: 'Leiste links: mit der Maus darüber geht der Bereich auf',
     text: 'Ist links die Heftzwecke gelöst, gleitet der Bereich auf, sobald die Maus irgendwo über die schmale Leiste fährt – oben bündig mit der Leiste. Der eigene Knopf dafür ist weg.' },
