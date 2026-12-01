@@ -15,17 +15,13 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-<<<<<<< Updated upstream
   { id: '2026-12-01-bauantrag-ohne-entwurf', zeit: '2026-12-01T11:00', stand: '', app: 'bauantrag', titel: 'Antragspaket ohne Aufdruck ENTWURF',
     text: 'Das Antragspaket trägt keinen Aufdruck „ENTWURF“ mehr – gedruckt wird vor dem Einreichen, das Paket ist das, was eingereicht wird. Ausgefüllte Vordrucke zeigen ihre Felder ohne weiße Fläche: die Beschriftung darunter (etwa „Ort, Datum“) bleibt lesbar.' },
   { id: '2026-12-01-druck-format', zeit: '2026-12-01T10:00', stand: '16020cb', titel: 'Drucken nach Papierformat (wie bisher)',
     text: 'Hat ein Ausdruck Seiten in verschiedenen Formaten – etwa der Bauantrag mit A4-Formularen und A3-Plänen –, bietet „Drucken“ in der Druckvorschau je Format einen eigenen Druckauftrag an, damit nichts auf A4 verkleinert wird. Das Fenster bleibt offen, bis „Schließen“; jedes gedruckte Format bekommt ein grünes Häkchen, das nächste ist hervorgehoben – auch wieder geöffnet, solange die Druckvorschau offen ist. Größer als A3 druckt das Büro nicht selbst: dann das PDF an den Plotdienst schicken.' },
-  { id: '2026-12-01-handykopf-undo', zeit: '2026-12-01T09:30', stand: 'NEU', ziel: '.kopf', titel: 'Am Handy: ↶ oben im Kopf, Apps-Menü ganz im Bild (wie bisher)',
-=======
-  { id: '2026-12-01-vordrucke-netz', zeit: '2026-12-01T10:00', stand: 'NEU', app: 'bauantrag', titel: 'Vordrucke aus dem Netz: Fehler behoben, Adresse einstellbar',
+  { id: '2026-12-01-vordrucke-netz', zeit: '2026-12-01T10:00', stand: '40e7625', app: 'bauantrag', titel: 'Vordrucke aus dem Netz: Fehler behoben, Adresse einstellbar',
     text: '„Aus dem Netz holen“ brach bei großen Vordrucken mit „Höchstens 20000 Zeichen“ ab – ihre Formularfelder passten nicht in die Grenze für lange Texte. Jetzt werden sie vollständig übernommen. Unter „Vordrucke“ steht (für NRW), von welcher Seite die Vordrucke kommen; die Adresse lässt sich dort ändern (leer: Architektenkammer NRW). Weiterleitungen der Seite werden einzeln geprüft.' },
   { id: '2026-12-01-handykopf-undo', zeit: '2026-12-01T09:30', stand: '4e85efa', ziel: '.kopf', titel: 'Am Handy: ↶ oben im Kopf, Apps-Menü ganz im Bild (wie bisher)',
->>>>>>> Stashed changes
     text: 'Rückgängig steht am Handy wie bisher oben im Kopf: ↶ mit der Zahl der Schritte. Tippen öffnet die Schritte – einen antippen nimmt alles bis dahin zurück, dazu „Letzten Schritt zurück“, „Wiederholen“ und „Ältere Stände …“. Die Menüleiste der Apps hat dafür kein eigenes Zurück mehr. Das Apps-Menü passt am Handy jetzt ganz auf den Bildschirm (drei Spalten), oben steht das Zeichen der geöffneten App. Unter Mein Konto stehen die Kennwort-Felder nicht mehr offen oben – „Kennwort ändern …“ öffnet ein Fenster.' },
   { id: '2026-12-01-startseite', zeit: '2026-12-01T08:30', stand: '7f33a6b', ziel: '.st-raster', titel: 'Startseite zum Einrichten (wie bisher)',
     text: 'Die Startseite ist wieder ein Raster: App-Kacheln und die Widgets „Zu tun“, Bauzeitenplan (die nächsten drei Wochen als Balken) und Bautagebuch zum gewählten Projekt. Am Rechner „✎ Startseite einrichten“: ziehen, an der Ecke ↘ die Größe ändern, ✕ ausblenden, „＋ App / Widget“ holt zurück, Haken „PC“/„Handy“ legen fest, wo etwas erscheint; „Standard-Anordnung“ setzt zurück. Am Handy lange drücken – die Kacheln wackeln –, dann ziehen zum Umsortieren und ⤢ für die Größe. Rechner und Handy werden getrennt eingerichtet, je Person; ↶ macht jeden Schritt rückgängig. Am Handy oben wieder wie bisher: Lupe, ?, Apps, ⚙ Einstellungen und das Zeichen der App; der grüne Punkt erscheint nur noch bei einer Störung.' },
