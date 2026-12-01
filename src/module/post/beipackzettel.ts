@@ -177,10 +177,6 @@ export const post: Beipackzettel = {
       hilfe: 'Abnahme vor Ort wie bisher: Angaben, Mängel mit Fotos, Erklärung, drei Unterschriften am Gerät, Abschließen – das PDF kommt in den Projektordner, das Abnahmedatum in die Ausschreibung. Sobald Auftraggeber:in oder Auftragnehmer:in unterschrieben hat, ist der Inhalt fest; Ergänzungen danach als Nachtrag.' },
     { id: 'verlauf', titel: 'Verlauf', abschnitt: 'Post & Vorgänge', zeichen: 'verlauf', objekt: 'postvorgang', brauchtProjekt: true,
       hilfe: 'Was mit wem hin und her ging: Vorgänge, Rügen, Abnahmen und gesendete Nachrichten des Projekts in einer Liste – nach Art, Suche und „nur meine“, als CSV zum Weitergeben.' },
-    { id: 'einstellungen', titel: 'Einstellungen', abschnitt: 'Einstellungen', zeichen: 'einstellungen', einstellungen: 'post_einstellung',
-      hilfe: 'Erinnerungen aus dem Bauzeitenplan (wie bisher): Kommt eine Firma zum ersten Mal auf die Baustelle, bekommt die Bauleitung des Projekts einige Tage vorher eine Erinnerung; Gewerke ohne Firma stehen zusammen in einer Erinnerung „Firma noch offen“. Verschickt wird gebündelt über die zentrale Versandstelle – Uhrzeit und Bündeln stehen unter Verwaltung → Mail & Versand.\n\nWas „Alles offen“ und „Zu tun“ zeigen, steht unter „Zu-tun-Regeln“.' },
-    { id: 'zutun', titel: 'Zu-tun-Regeln', abschnitt: 'Einstellungen', zeichen: 'einstellungen', objekt: 'zutun_regel',
-      hilfe: 'Wie bisher die automatischen Aufgaben: je Regel an oder aus, für wen (leer: alle), für welche Projekte (alle, die man sieht, oder nur die, in denen man Mitglied ist) und ab welcher Schwelle – z. B. Rechnungsprüfung 7 Tage vor Fristende, Vergabe 6 Wochen vor Baubeginn. Gilt fürs ganze Büro; jede:r kann unter Mein Konto für sich abweichen. Einzelne Punkte stellt man in „Alles offen“ rechts mit „Später“ zurück oder blendet sie aus.' },
   ],
   ausdrucke: [abnahmeAusdruck, {
     id: 'post.vorgang', titel: 'Vorgang', objekt: 'postvorgang', dateiname: '{art} {datum} {firma}', rolle: 'protokolle', vermerk: 'pdf',

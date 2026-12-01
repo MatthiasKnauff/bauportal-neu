@@ -1,4 +1,4 @@
-// Erinnerungen aus dem Bauzeitenplan (Post & Vorgänge → Einstellungen, wie bisher): erster Einsatz einer Firma → Erinnerung an die
+// Erinnerungen aus dem Bauzeitenplan (Verwaltung → Apps → Post & Vorgänge, wie bisher): erster Einsatz einer Firma → Erinnerung an die
 // Bauleitung des Projekts mit Vorlauf im Postausgang; Termin verschoben → Erinnerung zieht mit; Einstellung aus → verworfen.
 // Läuft nach f2.mjs
 import { chromium } from 'playwright';
@@ -42,9 +42,9 @@ await laufen();
 E = await erinnerungen();
 ok(E.filter((x) => x.werte.quelle.includes(`|k:${firma.id}|`)).map((x) => x.werte.stand).sort().join(',') === 'verworfen,wartet', 'verschoben: alte verworfen, neue wartet');
 
-// Einstellungen in Post & Vorgänge: aus → alles Wartende verworfen
+// Einstellungen von Post & Vorgänge (⚙ → Verwaltung → Apps): aus → alles Wartende verworfen
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Post & Vorgänge$/ }) }).click(); await a.waitForTimeout(600);
-await a.getByText('Einstellungen', { exact: true }).last().click(); await a.waitForTimeout(600);
+await a.locator('.kopf').getByRole('button', { name: 'Einstellungen' }).click(); await a.waitForTimeout(600);
 ok(await a.getByRole('heading', { name: 'Einstellungen Post & Vorgänge' }).isVisible().catch(() => false) || (await a.locator('main').innerText()).includes('Einstellungen Post & Vorgänge'), 'Einstellungsseite mit Titel');
 const haken = a.getByLabel('Erinnerungen aus den Bauzeitenplänen verschicken');
 ok(await haken.isChecked(), 'Einstellungen: ab Werk an');

@@ -187,7 +187,5 @@ export const bauantragModul: Beipackzettel = {
       hilfe: 'Was vor dem Einreichen noch fehlt – mit Sprung an die Stelle. Darunter das Antragspaket als ein PDF (Anschreiben mit Anlagenliste, Vordrucke, Bauvorlagen) und das Einreichen mit Weg, Datum und Aktenzeichen – jede Einreichung steht im Verlauf.' },
     { id: 'alle_vordrucke', titel: 'Alle Vordrucke', abschnitt: 'Vorlagen', zeichen: 'kataloge', objekt: 'vordruck', baum: ['land'],
       hilfe: 'Die amtlichen Vordrucke des Büros je Bundesland. Hochladen in „Vordrucke“ eines Antrags; hier Anlage-Nummer, Titel und Fassung pflegen oder einen Vordruck ausmustern.' },
-    { id: 'einstellungen', titel: 'Einstellungen', abschnitt: 'Einstellungen', zeichen: 'einstellungen', einstellungen: 'bauantrag_einstellung',
-      hilfe: 'Einstellungen der App fürs ganze Büro – z. B. von welcher Seite die Vordrucke für NRW geholt werden (täglich und mit „Aus dem Netz holen“).' },
   ],
 };

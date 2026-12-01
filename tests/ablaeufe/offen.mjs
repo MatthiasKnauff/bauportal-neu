@@ -122,8 +122,10 @@ ok(((await S()).zutun_eigen ?? []).some((x) => x.werte.regel === 'termine' && x.
 await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Post & Vorgänge$/ }) }).click(); await a.waitForTimeout(500);
 await a.getByRole('tab', { name: /Alles offen/ }).first().click(); await a.waitForTimeout(500);
 ok(await liste.locator('.ao-zeile').filter({ hasText: 'nicht da' }).count() === 0, 'für mich aus: weg, obwohl das Büro die Regel an hat');
+await a.locator('.kopf').getByRole('button', { name: 'Einstellungen' }).click(); await a.waitForTimeout(500);
+ok(await a.getByText('Erinnerungen aus den Bauzeitenplänen verschicken').count() > 0, '⚙ in Post & Vorgänge: Verwaltung → Apps → Post & Vorgänge');
 await a.getByRole('tab', { name: 'Zu-tun-Regeln', exact: true }).click();
-ok(await a.locator('.platz-mitte tbody tr:not([aria-hidden])').count() === 15, 'Post & Vorgänge → Zu-tun-Regeln: 15 Regeln des Büros');
+ok(await a.locator('.platz-mitte tbody tr:not([aria-hidden])').count() === 15, 'Verwaltung → Apps → Zu-tun-Regeln: 15 Regeln des Büros');
 await a.locator('.platz-mitte tbody tr:not([aria-hidden])').nth(8).click(); await a.waitForTimeout(300); await a.screenshot({ path: '/tmp/pruef/zutun.png' });
 ok(!fehler.length, 'keine JS-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
 await br.close();

@@ -359,8 +359,11 @@ function Portal() {
     : lage() === 'laden' ? 'Verbinde …'
     : (wartendAnzahl() ? `Ohne Verbindung – ${wartendAnzahl()} ${wartendAnzahl() === 1 ? 'Änderung wartet' : 'Änderungen warten'}` : 'Ohne Verbindung');
 
-  /** ⚙ wie bisher: in einer App ihre Einstellungen (falls sie welche hat und man sie sehen darf), sonst die eigene Darstellung */
-  const einstellungenOeffnen = () => { const e = modul()?.ansichten.find((a) => a.einstellungen); if (e) oeffne(modul()!.modul.id, e.id); else oeffne('verwaltung', 'darstellung'); };
+  /** ⚙ wie bisher: in einer App ihre Einstellungen (Verwaltung → Apps), sonst die eigene Darstellung */
+  const einstellungenOeffnen = () => {
+    const e = z().module.find((m) => m.id === 'verwaltung')?.ansichten.find((a) => a.appEinstellungen && a.appEinstellungen === modul()?.modul.id);
+    oeffne('verwaltung', e?.id ?? 'darstellung');
+  };
   /** Rückgängig für alle Ansichten (Menüleiste), am Handy oben im Kopf (wie bisher) */
   const rg: Rueckgaengig = { zurueck: () => verlauf().zurueck > 0, vor: () => verlauf().vor > 0, onZurueck: rueckgaengig, onVor: wiederholen, zahl: () => verlauf().zurueck, letzte: letzteSchritte, onBis: rueckgaengigBis,
     get aeltere() { const o = ansicht()?.objekt; return o ? () => setAeltere(o) : undefined; } };   // je Ansicht neu gelesen (Getter)

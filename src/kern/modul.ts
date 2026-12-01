@@ -95,6 +95,7 @@ export interface Ansicht {
   handy?: Handystufe;
   einstellungen?: string;     // eigene Seite, die dieses Objekt einstellt (z. B. „buero“) – die Suche findet dann jedes seiner Felder
   abschnitt?: string;         // Überschrift, unter der die Ansicht links steht (z. B. „Terminplan“, „Vorlagen“)
+  appEinstellungen?: string;  // Verwaltung → Apps: das sind die Einstellungen dieser App – ⚙ in der App führt hierher (wie bisher)
   imMenue?: false;            // nicht im Menü links – erreichbar über Verweise, die Suche und „Zur Liste“ (z. B. die Liste aller Nachträge)
   zeichen?: string;           // Name des Symbols (Baustein „Zeichen“ der Oberfläche)
   /** Links statt des Baums: Filter in Abschnitten (wie im bisherigen Bauportal, z. B. Kontakte nach Art, Gewerke, Ämter). */

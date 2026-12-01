@@ -468,7 +468,7 @@ function Einstellungsseite(p: { objekt: string; schluessel: string; zusatz?: () 
   return <Rahmen schluessel={p.schluessel} inhalt={<section class="blatt frei"><Show when={z()} fallback={<p class="still-text">Wird geladen …</p>}>{(zeile) => <Detailkarte modell={m()} zeile={zeile()} zusatz={p.zusatz} />}</Show></section>} />;
 }
 const Buero = () => <Einstellungsseite objekt="buero" schluessel="verwaltung.buero" zusatz={() => <><BueroLogo /><BueroStempel /></>} />;
-const PostEinstellungen = () => <Einstellungsseite objekt="post_einstellung" schluessel="post.einstellungen" zusatz={() =>
+const PostEinstellungen = () => <Einstellungsseite objekt="post_einstellung" schluessel="verwaltung.app_post" zusatz={() =>
   <p class="still-text klein-text">An die Bauleitung des Projekts (Projektmitglieder mit der Rolle Bauleitung) – ohne Bauleitung keine Erinnerung. Nur aus der gültigen Version des Bauzeitenplans. Wann am Tag und wie gebündelt verschickt wird, steht an der zentralen Versandstelle: <button type="button" class="verweis" onClick={() => appOeffnen('verwaltung', 'mail')}>Verwaltung → Mail & Versand</button>.</p>} />;
 
 // Für mich: eigenes Konto (Kennwort) und Darstellung (Design) – für jede:n, wie im bisherigen Bauportal
@@ -512,7 +512,7 @@ function Darstellung() {
   return <Rahmen schluessel="verwaltung.darstellung" inhalt={<Darstellungsseite />} />;
 }
 
-const EIGENE: Record<string, () => JSX.Element> = { 'verwaltung.konto': MeinKonto, 'verwaltung.darstellung': Darstellung, 'verwaltung.rechte': () => <Rahmen schluessel="verwaltung.rechte" inhalt={<Rechte />} />, 'verwaltung.buero': Buero, 'post.einstellungen': PostEinstellungen, 'verwaltung.ablage': AblageVerbindung, 'verwaltung.mail': MailVersand, 'verwaltung.updates': Updates, 'verwaltung.aufbau': AufbauAnsicht, 'verwaltung.uebernahme': Altdaten, 'verwaltung.neumail': NeuigkeitenMail, 'dateien.dateien': DateienAnsicht, 'dateien.alle': AlleDateien, 'dateien.eingang': EingangAnsicht };
+const EIGENE: Record<string, () => JSX.Element> = { 'verwaltung.konto': MeinKonto, 'verwaltung.darstellung': Darstellung, 'verwaltung.rechte': () => <Rahmen schluessel="verwaltung.rechte" inhalt={<Rechte />} />, 'verwaltung.buero': Buero, 'verwaltung.app_post': PostEinstellungen, 'verwaltung.ablage': AblageVerbindung, 'verwaltung.mail': MailVersand, 'verwaltung.updates': Updates, 'verwaltung.aufbau': AufbauAnsicht, 'verwaltung.uebernahme': Altdaten, 'verwaltung.neumail': NeuigkeitenMail, 'dateien.dateien': DateienAnsicht, 'dateien.alle': AlleDateien, 'dateien.eingang': EingangAnsicht };
 // Was die Module an den Bausteinen einstellen – nur über die vorgesehenen Stellschrauben (baukasten/anpassung.ts).
 // Mehrere wählen: ein Feld für alle setzen und die Auswahl als Excel – dazu kommt vom Baustein der Papierkorb
 const ANPASSUNG: Record<string, Anpassung> = {
@@ -642,7 +642,7 @@ export function KarteImFensterZeigen() {
 }
 const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
   // Allplan-Kundenkataloge aus dem Baukasten (wie bisher „Allplan-Katalog“) – Ordner kukat1–5 für den Bürostandard
-  'post.zutun': { ohneNeu: true },
+  'verwaltung.app_zutun': { ohneNeu: true },
   'kataloge.bauteile': { knoepfe: () => [{ titel: 'Allplan-Katalog', zeichen: 'export', gruppe: 'Datei', rechts: true, tun: () => void allplanKatalog() }] },
   'kataloge.importe': { ohneNeu: true, knoepfe: () => (darf('importkatalog', 'schreiben') ? [{ titel: 'Katalog einlesen …', zeichen: 'datei_hoch', gruppe: 'Neu', haupt: true, tun: () => setEinlesenOffen({}) }] : []) },
   ...BAUANTRAG_MITTE,

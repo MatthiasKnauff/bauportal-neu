@@ -29,6 +29,7 @@ import { ausfertigungen } from '../module/bauantrag/anschreiben';
 import { dokumenteAblegen } from './dokumentablage';
 import { OrdnerFenster } from './dateien';
 import { dateiZeigen } from './baukasten/ansehen';
+import { appOeffnen } from './sprung';
 
 /** Der Eintrag dieses Antrags (je Version einer – angelegt, sobald etwas eingetragen wird). */
 const antragVon = (p: Mitte): Zeile | undefined => p.alle()[0];
@@ -392,7 +393,6 @@ function Vordrucke(p: Mitte): JSX.Element {
     catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
   });
   const quelle = () => String(sicht.bauantrag_einstellung?.[BAUANTRAG_EINSTELLUNG_ID]?.werte.vordrucke_quelle ?? '').trim() || QUELLE_NRW;
-  const umgebung = useContext(AppUmgebung);
   const abgleichen = () => void ruf<{ neu: string[]; geaendert: string[]; entfallen: string[]; fehler: string }>('/api/vordruck/abgleichen', {}).then((r) =>
     hinweis(r.fehler || [r.neu.length ? `${r.neu.length} neu` : '', r.geaendert.length ? `${r.geaendert.length} mit neuer Fassung` : '', r.entfallen.length ? `${r.entfallen.length} nicht mehr veröffentlicht` : ''].filter(Boolean).join(' · ') || 'Die Vordrucke sind aktuell.', r.fehler ? { art: 'fehler' } : {}),
   (e: Error) => hinweis(e.message, { art: 'fehler' }));
@@ -411,7 +411,7 @@ function Vordrucke(p: Mitte): JSX.Element {
         {/* woher „Aus dem Netz holen“ (und der tägliche Abgleich) die Vordrucke liest – einstellbar fürs Büro */}
         <div class="ba-quelle">
           <span class="still-text klein-text">Vordrucke aus dem Netz von <a href={quelle()} target="_blank" rel="noopener">{quelle()} ↗</a>
-            <Show when={darf('bauantrag_einstellung', 'schreiben')}> · <a href="#" onClick={(e) => { e.preventDefault(); umgebung?.onReiter('einstellungen'); }}>ändern unter Einstellungen</a></Show></span>
+            <Show when={darf('bauantrag_einstellung', 'schreiben')}> · <a href="#" onClick={(e) => { e.preventDefault(); appOeffnen('verwaltung', 'app_bauantrag'); }}>ändern unter Verwaltung → Apps</a></Show></span>
         </div>
       </Show>
       <Show when={land()} fallback={<p class="still-text">Erst unter „Verfahren“ das Bundesland wählen.</p>}>
