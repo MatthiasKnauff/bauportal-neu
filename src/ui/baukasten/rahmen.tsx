@@ -3,8 +3,9 @@
 // Die App setzt fertige Bausteine auf die Plätze. Ein leerer Platz fehlt einfach; wer zugeklappt ist,
 // gibt seinen Platz an die Mitte ab. Am Handy stehen die Plätze nacheinander statt nebeneinander.
 import { Kartenrahmen } from './kartenrahmen';
-import { Show, createContext, createEffect, createSignal, onCleanup, useContext, type JSX } from 'solid-js';
-import { Zeichen } from './zeichen';
+import { For, Show, createContext, createEffect, createSignal, onCleanup, useContext, type JSX } from 'solid-js';
+import { Zeichen, istZeichen } from './zeichen';
+import { FARBEN } from './seitenliste';
 import { Seitenliste, type SeitenAbschnitt } from './seitenliste';
 import { Abfolgeleiste, type Schritt } from './abfolgeleiste';
 import { Menueleiste, type Knopf, type Reiter, type Rueckgaengig } from './menueleiste';
@@ -146,6 +147,25 @@ export function Rahmen(p: {
       <Show when={!p.baumZuerst}>{p.baum}</Show>
     </div>
   </>);
+  // Zugeklappt (Entscheidung 01.12.2026, wie im alten Portal): links eine Leiste nur mit den Symbolen der Ansichten – Klick wechselt,
+  // der Zeiger darauf zeigt den Namen; ohne Ansichten der Name senkrecht. Rechts eine Leiste mit „Details“ senkrecht (später z. B. „Vorschau“).
+  // Oben die Heftzwecke zum Anheften; über dem Namen gleitet der Bereich wie bisher über den Inhalt.
+  const SchieneLinks = () => (
+    <nav class="schiene links" aria-label={`${linksTitel()} – zugeklappt`}>
+      {heftzwecke(linksZu, setLinksZu, setLinksSchwebt)}
+      <Show when={ansichten().length > 1} fallback={<button type="button" class="schiene-senk" title="Einblenden" onMouseEnter={() => setLinksSchwebt(true)} onClick={() => setLinksSchwebt(true)}><span>{linksTitel()}</span></button>}>
+        <For each={ansichten()}>{(r, i) => <>
+          <Show when={i() > 0 && (r.abschnitt ?? '') !== (ansichten()[i() - 1]!.abschnitt ?? '')}><hr /></Show>
+          <button type="button" class="schiene-knopf" classList={{ an: r.id === app?.aktiv() }} title={r.titel} aria-label={r.titel} aria-current={r.id === app?.aktiv() ? 'page' : undefined} onClick={() => app?.onReiter(r.id)}>
+            <span class="ansichten-zeichen" style={{ background: FARBEN[i() % FARBEN.length] }}>{r.zeichen && istZeichen(r.zeichen) ? <Zeichen name={r.zeichen} groesse={17} /> : r.titel.slice(0, 1)}</span></button></>}</For>
+        <Show when={p.baum}><hr /><button type="button" class="schiene-knopf" title={`${p.baumTitel ?? 'Gliederung'} einblenden`} aria-label={`${p.baumTitel ?? 'Gliederung'} einblenden`} onMouseEnter={() => setLinksSchwebt(true)} onClick={() => setLinksSchwebt(true)}><Zeichen name="gliederung" groesse={18} /></button></Show>
+      </Show>
+    </nav>);
+  const SchieneRechts = () => (
+    <nav class="schiene rechts" aria-label="Details – zugeklappt">
+      {heftzwecke(rechtsZu, setRechtsZu, setRechtsSchwebt)}
+      <button type="button" class="schiene-senk an" title="Einblenden" onMouseEnter={() => setRechtsSchwebt(true)} onClick={() => setRechtsSchwebt(true)}><span>{p.detailsTitel ?? 'Details'}</span></button>
+    </nav>);
   const rechtsInhalt = () => p.details ?? (
     <Kartenrahmen klasse="karte-hinweis" label="Details" titel="Details" heftzwecke={heftzwecke(rechtsZu, setRechtsZu, setRechtsSchwebt)}>
       <p class="still-text">{p.detailsHinweis}</p>
@@ -170,7 +190,7 @@ export function Rahmen(p: {
       <div class="plaetze" classList={{ 'mit-details': !!p.details && !rechtsWeg(), 'baum-offen': baumAmHandy() }}
         style={{ '--links-breite': `${linksBreite()}px`, '--rechts-breite': `${rechtsBreite()}px` }}>
         <Show when={p.baum || p.linksOben || ansichten().length > 1}>
-          <Show when={!linksZu() || baumAmHandy()} fallback={<button class="reiter links" title="Einblenden" onMouseEnter={() => setLinksSchwebt(true)} onClick={() => setLinksSchwebt(true)}><span>{linksTitel()}</span></button>}>
+          <Show when={!linksZu() || baumAmHandy()} fallback={<SchieneLinks />}>
             <aside class="platz-links" aria-label={p.baumTitel ?? 'Gliederung'} onClick={() => setBaumAmHandy(false)}>{linksInhalt()}</aside>
             <Griff titel={`Breite ${p.baumTitel ?? 'Gliederung'}`} wert={linksBreite()} min={160} max={520} werk={LINKS} richtung={1} onWert={setLinksBreite} onFertig={(w) => breiteMerken('links', w)} />
           </Show>
@@ -180,7 +200,7 @@ export function Rahmen(p: {
         </Show>
         <section class="platz-mitte">{p.inhalt}</section>
         <Show when={p.details || (p.detailsHinweis && !schmal())}>
-          <Show when={!rechtsWeg()} fallback={<button class="reiter" title="Einblenden" onMouseEnter={() => setRechtsSchwebt(true)} onClick={() => setRechtsSchwebt(true)}><span>{p.detailsTitel ?? 'Details'}</span></button>}>
+          <Show when={!rechtsWeg()} fallback={<SchieneRechts />}>
             <Griff titel="Breite der Details" wert={rechtsBreite()} min={280} max={800} werk={RECHTS} richtung={-1} onWert={setRechtsBreite} onFertig={(w) => breiteMerken('rechts', w)} />
             <div class="platz-rechts">{rechtsInhalt()}</div>
           </Show>

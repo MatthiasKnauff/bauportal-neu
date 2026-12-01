@@ -42,13 +42,13 @@ ok(Math.abs(b2 - b1) < 5 && (await a.locator('.platz-rechts .karte h2').innerTex
 await a.locator('.platz-rechts').getByRole('button', { name: 'Lösen – blendet sich aus' }).click();
 ok(await mitte() > b2 + 300, 'Details zugeklappt: Mitte bekommt den Platz');
 await a.reload(); await a.getByText(/50\d\d Kontakte/).waitFor();
-ok(await a.locator('.platz-links').count() === 0 && await a.locator('.reiter.links').count() === 1, 'Zugeklappter Baum bleibt nach Neuladen zugeklappt');
-await a.mouse.move(700, 500); await a.locator('.platz-links.schwebend').waitFor({ state: 'detached' }).catch(() => {}); { const r = await a.locator('.reiter.links').boundingBox(); await a.mouse.move(r.x + r.width / 2, r.y + 80, { steps: 3 }); }
-await a.locator('.platz-links.schwebend').waitFor(); ok(true, 'Heftzwecke gelöst: Maus an den Rand blendet links ein');
+ok(await a.locator('.platz-links').count() === 0 && await a.locator('.schiene.links').count() === 1, 'Zugeklappter Baum bleibt nach Neuladen zugeklappt – links die Leiste mit den Symbolen');
+await a.mouse.move(700, 500); await a.locator('.platz-links.schwebend').waitFor({ state: 'detached' }).catch(() => {}); { const r = await a.locator('.schiene.links .schiene-knopf, .schiene.links .schiene-senk').last().boundingBox(); await a.mouse.move(r.x + r.width / 2, r.y + r.height / 2, { steps: 3 }); }
+await a.locator('.platz-links.schwebend').waitFor(); ok(true, 'Heftzwecke gelöst: Maus auf die Leiste links blendet den Bereich ein');
 await a.locator('.platz-links.schwebend').getByRole('button', { name: 'Anheften' }).click();
 await a.mouse.move(700, 500); ok(await a.locator('.platz-links:not(.schwebend)').count() === 1, 'Anheften: links bleibt stehen');
 await a.locator(Z).nth(3).click();
-ok(await a.locator('.karte:not(.karte-hinweis)').count() === 0 && await a.locator('.reiter:not(.links)').count() === 1, 'zugeklappte Details bleiben beim Zeilenwechsel …');
+ok(await a.locator('.karte:not(.karte-hinweis)').count() === 0 && await a.locator('.schiene.rechts .schiene-senk').count() === 1, 'zugeklappte Details bleiben beim Zeilenwechsel …');
 await a.locator(Z).nth(4).click(); await a.keyboard.press('Enter');
 await a.locator('.karte:not(.karte-hinweis)').waitFor();
 ok(true, '… und Enter öffnet sie');

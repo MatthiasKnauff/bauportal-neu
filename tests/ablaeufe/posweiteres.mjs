@@ -37,12 +37,12 @@ await eig('Wand 24'); await reiter('Allgemein');
   await zeile('Wand 24').click({ position: { x: 150, y: 8 } }); await a.waitForTimeout(200);
   ok(await zeile('Wand 24').evaluate((e) => e.classList.contains('gewaehlt')) && await fenster.isVisible(), 'Liste bleibt bedienbar, das Fenster bleibt offen'); }
 await okKlick();
-// wie bisher: Reiter Allgemein · Weiteres · Menge · Grafik, Beschriftung links, feste Größe
+// wie bisher: Reiter Allgemein · Weiteres · Menge · Grafik, feste Größe; Felder wie in jeder Karte
 await eig('Wand 24');
 ok((await fenster.getByRole('tab').allInnerTexts()).join('|') === 'Allgemein|Weiteres|Menge|Grafik', 'Fenster: Reiter Allgemein · Weiteres · Menge · Grafik');
 { const b = await fenster.boundingBox(); const l = await feld('Kurztext').locator('label').boundingBox(), i = await feld('Kurztext').locator('input').boundingBox();
   ok(Math.abs(b.width - 760) < 4 && Math.abs(b.height - 640) < 4, `Fenster wie bisher frei beweglich, 760 × 640 (${Math.round(b.width)} × ${Math.round(b.height)})`);
-  ok(l.x + l.width <= i.x && Math.abs((l.y + l.height / 2) - (i.y + i.height / 2)) < 12, 'Beschriftung links neben dem Feld'); }
+  ok(l.y + l.height <= i.y + 2, 'Beschriftung über dem Feld wie in jeder Karte'); }
 await fenster.screenshot({ path: '/tmp/pruef/eig_allgemein.png' });
 await reiter('Menge');
 await feld('Rechenweg der Menge').locator('input').fill('2 × 12,40 × 2,75 – 3 × 1,01 × 2,13'); await feld('Rechenweg der Menge').locator('input').press('Enter'); await a.waitForTimeout(400);
@@ -53,6 +53,7 @@ ok(p('Wand 24').werte.menge === 61.746, `= übernehmen: Menge ${p('Wand 24').wer
 ok(!(await karte.getByRole('button', { name: '= übernehmen' }).count()), 'danach kein Knopf mehr (Menge stimmt)');
 // Schwerpunkt, entfällt
 await reiter('Weiteres'); await fenster.screenshot({ path: '/tmp/pruef/eig_weiteres.png' });
+ok((await karte.locator('.karten-tabelle tbody tr').allInnerTexts()).map((t) => t.split('\t')[0].trim()).join('|').startsWith('DIN 276 (2018-12)|DIN 276 (1981)|Leistungsbereiche'), 'Weiteres: Kostengruppen als Tabelle wie bisher');
 await feld('Schwerpunktposition').getByRole('switch').click(); await a.waitForTimeout(300);
 // ‹ › blättert im Fenster zur nächsten Position (wie bisher ↑ ↓)
 const t1 = await fenster.locator('.schwebefenster-kopf strong').first().innerText();

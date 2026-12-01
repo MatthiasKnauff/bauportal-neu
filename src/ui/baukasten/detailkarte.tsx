@@ -51,6 +51,8 @@ export function inEigenemFenster(m: ObjektModell, id: string): void {
   window.open(`${location.pathname}?karte=${m.name}:${id}`, `bp-${id}`, 'popup,width=480,height=820');
 }
 
+export interface AngabenReiter { titel: string; felder: string[]; dazu?: (z: Zeile) => JSX.Element;
+  tabelle?: { kopf: [string, string]; zeilen: { text: string; feld: string }[] } }
 export function Detailkarte(p: {
   modell: ObjektModell; zeile: Zeile;
   onZu?: () => void;
@@ -69,8 +71,9 @@ export function Detailkarte(p: {
   gruppe?: string;                         // zu dieser Gruppe springen und ihr erstes Feld wählen (z. B. „Wetter“ beim Stift am Wetter)
   nurGruppen?: string[];                   // nur diese Gruppen (z. B. die Kopfdaten des Tagesberichts direkt im Bericht)
   /** Stellschraube: die Angaben in Reitern statt in Gruppen – je Reiter diese Felder in dieser Reihenfolge, Beschriftung links, dazu etwas
-   *  darunter (wie bisher das Fenster „Eigenschaften“ einer Position: Allgemein · Weiteres · Menge · Grafik). Ohne Rückgabe wie sonst. */
-  angabenReiter?: (z: Zeile) => { titel: string; felder: string[]; dazu?: (z: Zeile) => JSX.Element }[] | undefined;
+   *  darunter, vorneweg auf Wunsch eine kleine Tabelle (wie bisher das Fenster „Eigenschaften“ einer Position: Allgemein · Weiteres · Menge · Grafik,
+   *  unter „Weiteres“ die Kostengruppen als Tabelle). Felder wie in jeder Karte (Beschriftung darüber). Ohne Rückgabe wie sonst. */
+  angabenReiter?: (z: Zeile) => AngabenReiter[] | undefined;
   /** Stellschraube: eine Seite mit einklappbaren Abschnitten wie bisher (Projektdaten, Ausschreibungsdaten): der erste offen, rechts im Kopf kurz,
    *  was drinsteht („2 eigene Werte · sonst vom Projekt“); offen/zu gemerkt (schluessel). oben: ein erster Abschnitt aus diesen Feldern
    *  (aus allen Gruppen, z. B. „Nur dieses LV“), kurz: eigene Kopfzeile dafür. */
@@ -109,12 +112,14 @@ export function Detailkarte(p: {
     queueMicrotask(() => { const f = [...karte.querySelectorAll<HTMLElement>('[data-gruppe]')].find((x) => x.dataset.gruppe === g); if (!f) return; f.scrollIntoView({ block: 'start' }); f.querySelector<HTMLElement>('input, select, textarea, button')?.focus(); });
   });
   // ein Feld der Karte – in den Gruppen wie in den Reitern gleich
-  const feldZeile = (f: Feld) => <><FeldEingabe feld={f} breit={f.name === p.modell.anzeigeFeld} wert={p.zeile.werte[f.name] ?? null} erbe={erbe(f)} fehler={fehler[f.name]} gesperrt={!schreiben() || fest(p.modell.name, p.zeile.werte, f.name)} herkunft={p.zeile.herkunft?.[f.name]} objekt={p.modell.name} zusammenhang={p.zeile.werte} onWert={(w, herkunft) => aendern(f, w, herkunft)}  kontext={p.feldKontext?.[f.name] ? (e, el) => p.feldKontext![f.name]!(p.zeile, e, el) : undefined} />{p.einschub?.[f.name]?.(p.zeile)}</>;
+  const feldZeile = (f: Feld, ohneBeschriftung?: boolean) => <><FeldEingabe feld={f} ohneBeschriftung={ohneBeschriftung} breit={f.name === p.modell.anzeigeFeld} wert={p.zeile.werte[f.name] ?? null} erbe={erbe(f)} fehler={fehler[f.name]} gesperrt={!schreiben() || fest(p.modell.name, p.zeile.werte, f.name)} herkunft={p.zeile.herkunft?.[f.name]} objekt={p.modell.name} zusammenhang={p.zeile.werte} onWert={(w, herkunft) => aendern(f, w, herkunft)}  kontext={p.feldKontext?.[f.name] ? (e, el) => p.feldKontext![f.name]!(p.zeile, e, el) : undefined} />{p.einschub?.[f.name]?.(p.zeile)}</>;
   // Reiter statt Gruppen: die Felder, die gerade gelten (wenn, verborgen), in der Reihenfolge des Reiters
   const geltende = createMemo(() => new Map(gruppenListe().flatMap((g) => g.felder).map((f) => [f.name, f])));
   const tabs = () => p.angabenReiter?.(p.zeile);
-  const tabInhalt = (t: { titel: string; felder: string[]; dazu?: (z: Zeile) => JSX.Element }) => () => <>
-    <fieldset class="beschriftung-links" data-gruppe={t.titel}><For each={t.felder.filter((n) => geltende().has(n))}>{(n) => feldZeile(geltende().get(n)!)}</For></fieldset>
+  const tabInhalt = (t: AngabenReiter) => () => <>
+    <Show when={t.tabelle}>{(tb) => <table class="karten-tabelle"><thead><tr><th>{tb().kopf[0]}</th><th>{tb().kopf[1]}</th></tr></thead>
+      <tbody><For each={tb().zeilen.filter((x) => geltende().has(x.feld))}>{(x) => <tr><td>{x.text}</td><td>{feldZeile(geltende().get(x.feld)!, true)}</td></tr>}</For></tbody></table>}</Show>
+    <fieldset data-gruppe={t.titel}><For each={t.felder.filter((n) => geltende().has(n))}>{(n) => feldZeile(geltende().get(n)!)}</For></fieldset>
     {t.dazu?.(p.zeile)}
     <Show when={!schreiben()}><p class="still-text klein-text">Du kannst diese Angaben ansehen, aber nicht ändern.</p></Show>
   </>;
@@ -146,14 +151,14 @@ export function Detailkarte(p: {
     const g = { titel, get felder() { return abschnittListe().find((x) => x.titel === titel)?.felder ?? []; } };
     return <details class="abschnitt" data-gruppe={titel} open={untrack(() => offen(titel, i()))} onToggle={(e) => { try { localStorage.setItem(klappSchluessel(titel), e.currentTarget.open ? '1' : '0'); } catch { /* ohne Speicher */ } }}>
       <summary><b>{titel}</b><small>{kurz(g, i())}</small></summary>
-      <div class="feldgruppe-inhalt"><For each={g.felder}>{feldZeile}</For></div>{p.einschub?.[titel]?.(p.zeile)}
+      <div class="feldgruppe-inhalt"><For each={g.felder}>{(f) => feldZeile(f)}</For></div>{p.einschub?.[titel]?.(p.zeile)}
     </details>;
   }}</For>;
   const angaben = () => <>
     {p.oben?.(p.zeile)}
     <Show when={!p.abschnitte}><For each={gruppenTitel()}>{(titel) => {
       const g = { titel, get felder() { return gruppenListe().find((x) => x.titel === titel)?.felder ?? []; } };
-      const felder = () => <For each={g.felder}>{feldZeile}</For>;
+      const felder = () => <For each={g.felder}>{(f) => feldZeile(f)}</For>;
       return <>{p.modell.eingeklappt?.includes(g.titel)
         ? <details class="feldgruppe" data-gruppe={g.titel} open={p.gruppe === g.titel || undefined}><summary>{g.titel}</summary><div class="feldgruppe-inhalt">{felder()}</div></details>
         : <fieldset data-gruppe={g.titel}><Show when={g.titel}><legend>{g.titel === p.modell.titel ? artTitelVon(p.modell, p.zeile.werte) : g.titel}</legend></Show>{felder()}</fieldset>}{p.einschub?.[g.titel]?.(p.zeile)}</>;

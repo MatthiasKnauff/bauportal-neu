@@ -592,11 +592,12 @@ const ANPASSUNG: Record<string, Anpassung> = {
     ...lebende('lv_position').filter((q) => q.werte.lv === z.id && q.werte.art === 'titel').map((q) => q.werte.kurztext)]} /><LvUeberblick lv={z} /></>, kartenEinschub: { vergabenummer: (z) => <VergabenummerVorschlag lv={z} /> } },
   nachtrag: { kartenOben: (z) => <NachtragOben nachtrag={z} /> },
   lv_position: { kartenFeldKontext: { langtext: (z, e, el) => langtextMenue(e, el, (t) => ausfuehren({ objekt: 'lv_position', art: 'aendern', objektId: z.id, werte: { langtext: t } }, 'Bietertextergänzung')) },
-    // Fenster „Eigenschaften“ wie bisher (ava-bearbeiten.js eigDialog): 760 × 640, Reiter Allgemein · Weiteres · Menge · Grafik, Beschriftung links
+    // Fenster „Eigenschaften“ wie bisher (ava-bearbeiten.js eigDialog): 760 × 640, Reiter Allgemein · Weiteres (Kostengruppen als Tabelle) · Menge · Grafik; Felder wie in jeder Karte
     fensterGroesse: { breite: 760, hoehe: 640 },
     fensterReiter: (z) => (z.werte.art === 'titel' ? undefined : [
       { titel: 'Allgemein', felder: ['oz', 'kurztext', 'langtext', 'einheit', 'ep'], dazu: (q) => <PositionSumme pos={q} nur="auftrag" /> },
-      { titel: 'Weiteres', felder: ['kostengruppe', 'kg_1981', 'leistungsbereich', 'art', 'mit_gp', 'entfaellt', 'schwerpunkt', 'nachtrag', 'bezug', 'neue_seite_vor', 'neue_seite_nach'] },
+      { titel: 'Weiteres', felder: ['art', 'mit_gp', 'entfaellt', 'schwerpunkt', 'nachtrag', 'bezug', 'neue_seite_vor', 'neue_seite_nach'],
+        tabelle: { kopf: ['Kostenberechnung', 'Kostengruppe'], zeilen: [{ text: 'DIN 276 (2018-12)', feld: 'kostengruppe' }, { text: 'DIN 276 (1981)', feld: 'kg_1981' }, { text: 'Leistungsbereiche', feld: 'leistungsbereich' }] } },
       { titel: 'Menge', felder: ['menge', 'mengen_rechenweg'], dazu: (q) => <PositionSumme pos={q} nur="aufmass" /> },
       { titel: 'Grafik', felder: [], dazu: (q) => <PositionBilder pos={q} /> }]),
     fensterEinschub: { art: (z) => <ZuschlagAuf pos={z} />, mengen_rechenweg: (z) => <MengeAusRechenweg pos={z} /> },
@@ -678,8 +679,8 @@ export function KarteImFensterZeigen() {
       const zurueck = () => { for (let i = verlauf().zurueck - seit(); i > 0; i--) rueckgaengig(); setSeit(verlauf().zurueck); };
       return <Schwebefenster titel={titel()} schluessel={`karte.${k.objekt}`} breite={a.fensterGroesse?.breite} hoehe={a.fensterGroesse?.hoehe} onZu={zu}
         blaettern={blaettern() ? { schritt: (s) => blaettern()!.onSchritt(s), vor: stelle().i > 0, nach: stelle().i < stelle().ids.length - 1 } : undefined}
-        fuss={<><Show when={k.neu && darf(k.objekt, 'schreiben')}><button type="button" class="knopf klein" title="neuer Eintrag darunter" onClick={() => gehe(k.neu!(id()))}>Neu</button></Show>
-          <button type="button" class="knopf klein" title="Änderungen an diesem Eintrag zurücknehmen" disabled={verlauf().zurueck <= seit()} onClick={zurueck}>Rückgängig</button>
+        fuss={<><Show when={k.neu && darf(k.objekt, 'schreiben')}><button type="button" class="knopf" title="neuer Eintrag darunter" onClick={() => gehe(k.neu!(id()))}>Neu</button></Show>
+          <button type="button" class="knopf" title="Änderungen an diesem Eintrag zurücknehmen" disabled={verlauf().zurueck <= seit()} onClick={zurueck}>Rückgängig</button>
           <span class="luecke" /><button type="button" class="knopf haupt" onClick={zu}>Schließen</button></>}>
         <div class="schwebe-karte">{karte(false)}</div>
       </Schwebefenster>;

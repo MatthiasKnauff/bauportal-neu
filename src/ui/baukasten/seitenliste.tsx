@@ -9,7 +9,7 @@ import { merken, holen } from '../unterbau/speicher';
 export interface SeitenEintrag { id: string; titel: string; zeichen?: string; anzahl?: number; nach?: JSX.Element }   // nach: steht unter dem Eintrag (z. B. eine Einstellung)
 export interface SeitenAbschnitt { titel: string; eintraege: SeitenEintrag[]; suche?: boolean; abgesetzt?: boolean; schluessel?: string; zu?: boolean }   // zu: als Filter nur ein Knopf je Feld (Sammelfilter), sonst offen   // abgesetzt: farbig abgesetzt (z. B. „Für mich“); schluessel: zum Merken, wenn der Titel wechselt
 
-const FARBEN = ['#e8f0fd', '#e6f4ea', '#f1ebfa', '#fdf0e2', '#fde8e8', '#e7f6f6', '#fbf3dc'];
+export const FARBEN = ['#e8f0fd', '#e6f4ea', '#f1ebfa', '#fdf0e2', '#fde8e8', '#e7f6f6', '#fbf3dc'];
 
 // aktiv: die eine gewählte Kennung – oder bei Filtern eine Prüfung, denn dort können mehrere gewählt sein (nicht: ausgeschlossen)
 // klappbar: wie im bisherigen Bauportal lässt sich jeder Abschnitt an der Überschrift einklappen – zu bleibt nur der gewählte Eintrag

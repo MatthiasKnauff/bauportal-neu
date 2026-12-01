@@ -93,9 +93,9 @@ await a.getByText('5005 Kontakte').waitFor();
 
 // Karte zuklappen, eigenes Fenster
 await a.locator('.platz-rechts').getByRole('button', { name: 'Lösen – blendet sich aus' }).click();
-ok(await a.locator('.reiter').isVisible() && !(await a.locator('.karte').count()), 'Karte zugeklappt: schmaler Reiter');
+ok(await a.locator('.schiene.rechts').isVisible() && !(await a.locator('.karte').count()), 'Karte zugeklappt: schmale Leiste mit „Details“');
 await a.screenshot({ path: '/tmp/pruef/f3-2-reiter.png' });
-{ const r = await a.locator('.reiter:not(.links)').boundingBox(); await a.mouse.move(r.x + r.width / 2, r.y + 80, { steps: 3 }); await a.locator('.platz-rechts.schwebend').waitFor(); }
+{ const r = await a.locator('.schiene.rechts .schiene-senk').boundingBox(); await a.mouse.move(r.x + r.width / 2, r.y + r.height / 2, { steps: 3 }); await a.locator('.platz-rechts.schwebend').waitFor(); }
 const [fenster] = await Promise.all([c.waitForEvent('page'), a.getByRole('button', { name: 'In eigenem Fenster öffnen' }).click()]);
 fenster.on('pageerror', (e) => fehler.push('JS(Fenster): ' + e.message));
 await fenster.locator('.kartenfenster .karte').waitFor();
@@ -109,7 +109,7 @@ await fenster.close();
 await (async () => { await a.locator('.kopf .marke').click(); await a.locator('.kachel', { has: a.locator('strong', { hasText: /^Verwaltung$/ }) }).click(); await a.getByRole('tab', { name: 'Projekte', exact: true }).click(); })();
 await a.locator(Z, { hasText: 'Musterprojekt' }).click();
 // Die Heftzwecke gilt für die ganze Seitenleiste: rechts ist noch gelöst (aus den Adressen) – wieder anheften
-{ const r = await a.locator('.reiter:not(.links)').boundingBox(); await a.mouse.move(r.x + r.width / 2, r.y + 80, { steps: 3 }); await a.locator('.platz-rechts.schwebend').getByRole('button', { name: 'Anheften' }).first().click(); }
+{ const r = await a.locator('.schiene.rechts .schiene-senk').boundingBox(); await a.mouse.move(r.x + r.width / 2, r.y + r.height / 2, { steps: 3 }); await a.locator('.platz-rechts.schwebend').getByRole('button', { name: 'Anheften' }).first().click(); }
 ok(await a.locator('.platz-rechts:not(.schwebend)').count() === 1, 'Heftzwecke gilt in allen Apps: gelöst in Adressen ist auch in Projekte gelöst');
 await a.locator('.karte .auswahlliste-knopf', { hasText: 'Kontakt hinzufügen' }).click();
 await a.getByLabel('Kontakt hinzufügen suchen').fill('dachdeckerei');

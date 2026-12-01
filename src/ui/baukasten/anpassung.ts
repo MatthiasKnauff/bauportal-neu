@@ -1,3 +1,4 @@
+import type { AngabenReiter } from './detailkarte';
 // Stellschrauben: Hier steht, was ein Modul an den fertigen Bausteinen verändern darf.
 // Ein Modul baut nichts über einen Baustein drüber – es stellt nur an diesen vorgesehenen Stellen.
 // Fehlt eine Stellschraube, kommt sie HIER dazu (und gilt dann für alle Module), nicht im Modul.
@@ -43,7 +44,7 @@ export interface Anpassung {
   kartenFeldKontext?: Record<string, (z: Zeile, e: MouseEvent, el: HTMLTextAreaElement) => void>;
   /** Weitere Reiter der Detailkarte neben den Angaben (z. B. „Projekte“ eines Kontakts). */
   /** im Fenster (Karte im Fenster, z. B. Eigenschaften einer Position): die Angaben in Reitern wie bisher – je Reiter Felder und Zusatz */
-  fensterReiter?: (z: Zeile) => { titel: string; felder: string[]; dazu?: (z: Zeile) => JSX.Element }[] | undefined;
+  fensterReiter?: (z: Zeile) => AngabenReiter[] | undefined;
   /** im Fenster statt kartenEinschub (z. B. „Zuschlag auf“ unter der Positionsart wie bisher) */
   fensterEinschub?: Record<string, (z: Zeile) => JSX.Element>;
   /** feste Größe des Fensters (wie bisher, z. B. 760 × 640) */
