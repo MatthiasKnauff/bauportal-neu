@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-02-lv-details-knoepfe', zeit: '2026-12-02T12:00', stand: 'NEU', app: 'ava', ansicht: 'lv', titel: 'LV: Knöpfe in den Details wie bisher',
+  { id: '2026-12-02-lv-details-knoepfe', zeit: '2026-12-02T12:00', stand: '74c1480', app: 'ava', ansicht: 'lv', titel: 'LV: Knöpfe in den Details wie bisher',
     text: 'Rechts in den Details eines Gliederungspunkts stehen wieder „＋ Position hier“ und „Umbenennen“, in den Details des Projekts „＋ Neues LV“ (öffnet „Womit anfangen?“).' },
   { id: '2026-12-02-kleine-tabellen', zeit: '2026-12-02T11:30', stand: '24a9803', app: '', titel: 'Spaltenbreite auch in kleinen Tabellen',
     text: 'Auch in den kleinen Tabellen (Kostengruppen im Positionsfenster, Angaben der Vordrucke, Einlesen-Vorschauen, Rechte, Aufmaßzeilen, Ablage-Eingang …) lässt sich die Spaltenbreite wie in Excel an der Trennlinie ziehen; Doppelklick stellt sie wieder nach dem Inhalt. Gemerkt je Tabelle.' },
