@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-02-bauantrag-links', zeit: '2026-12-02T09:30', stand: 'NEU', app: 'bauantrag', ansicht: 'verfahren', titel: 'Bauantrag: links Vordrucke und Pläne, Gebäudeklasse als Skizzen',
+  { id: '2026-12-02-bauantrag-links', zeit: '2026-12-02T09:30', stand: '916694d', app: 'bauantrag', ansicht: 'verfahren', titel: 'Bauantrag: links Vordrucke und Pläne, Gebäudeklasse als Skizzen',
     text: 'Links unter den Schritten stehen wie bisher die gewählten amtlichen Vordrucke (mit „n offen“ oder ✓) und die Pläne & Anlagen mit ihrem Stand (✓ · fehlt · später · –). Ein Klick zeigt den Vordruck ausgefüllt bzw. den Plan rechts im Reiter „PDF“; „← Antragspaket“ führt zurück. Auch eine PDF-Datei an einer Bauvorlage steht beim Anklicken rechts. Die Gebäudeklasse wählt man wieder an den fünf Skizzen (GK 1–5 mit 7-m- und 13-m-Linie).' },
   { id: '2026-12-02-bauantrag-wie-bisher', zeit: '2026-12-02T09:00', stand: 'c79cb99', app: 'bauantrag', ansicht: 'verfahren', titel: 'Bauantrag wie bisher: Schritte, Menüleiste, PDF rechts',
     text: 'Die sieben Schritte heißen und sind wieder wie bisher: 1 „Verfahren & Formulare“ (mit Name des Antrags und den amtlichen Vordrucken zum Anhaken – gezeigt die gewählten und der Vorschlag, „alle zeigen“), 5 „Angaben der Vordrucke“ (eine Liste für alle gewählten Vordrucke: Angabe · Wert · steht in, „Nur offene zeigen“, was die Behörde ausfüllt unten), 7 „Prüfen & PDF“ (je fehlender Angabe eine Zeile mit Sprung, Stand, Antragspaket, Einreichen). Unten ‹ voriger · nächster Schritt ›. Menüleiste: Neu → Antrag · Vordrucke des Landes · rechts Drucken. Rechts der Reiter „PDF“ mit dem Antragspaket – nach jeder Änderung neu.' },
