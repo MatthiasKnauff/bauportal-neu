@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-01-start-zurueck', zeit: '2026-12-01T23:30', stand: 'b2fbd38', app: 'start', titel: 'Startseite: Zurück und Wieder mit denselben Zeichen wie überall',
+  { id: '2026-12-01-start-zurueck', zeit: '2026-12-01T23:30', stand: 'b2fbd38', app: '', titel: 'Startseite: Zurück und Wieder mit denselben Zeichen wie überall',
     text: 'Die zwei runden Knöpfe vor „Startseite einrichten“ sind Zurück und Wieder (wie bisher – die Startseite hat keine eigene Menüleiste). Sie tragen jetzt dieselben Zeichen wie in der Menüleiste jeder App.' },
   { id: '2026-12-01-bieter-spalten', zeit: '2026-12-01T23:00', stand: '0ff814d', app: 'ava', ansicht: 'preisspiegel', titel: 'Spalten je Bieter:in verschieben wie in Excel',
     text: 'Im Preisspiegel lassen sich jetzt auch die Spalten der Bieter:innen (und „Mittel“) am Kopf an eine andere Stelle ziehen – sie bleiben hinter den LV-Spalten, die Reihenfolge merkt sich das Bauportal je LV.' },
