@@ -140,6 +140,8 @@ function offenVon(p: Mitte) {
   return () => fehlt((af) => d.wirksam(af.ziel, af.feld), d.giltA, bv());
 }
 
+/** Online-Formular der Statistischen Ämter (Bt-online): Land wählen, ausfüllen, PDF erzeugen – keine Schnittstelle, das PDF kommt auf die Zeile „Statistik“ */
+const STATISTIK_ONLINE = 'https://bau.statistik-bw.de/baut/servlet/LaenderServlet';
 const dateiLink = (x: Datei) => (x.dok ? `/api/dokument/original/${x.dok}` : `/api/ablage/datei?projekt=${projektId()}&pfad=${encodeURIComponent(x.pfad)}`);
 
 /** Ein Schritt mit Angaben: Abschnitte wie in der Karte, jedes Feld mit seiner Herkunft. */
@@ -229,6 +231,7 @@ function Bauvorlagen(p: Mitte): JSX.Element {
                 <button type="button" class="knopf klein still" title="Dateien vom Rechner (oder auf die Zeile ziehen) – sie werden im Projektordner abgelegt" onClick={() => wahl.click()}>📎 Vom Rechner …</button>
                 <input ref={wahl} type="file" multiple hidden accept="application/pdf,.pdf,image/*,.tif,.tiff" onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; if (f.length) vomRechner(b, f); }} />
                 <Show when={mitProjektordner(projektId() ?? '')}><button type="button" class="knopf klein still" title="Eine Datei aus dem Projektordner – sie bleibt, wo sie ist" onClick={() => setAusOrdner(b)}>📁 Aus dem Projektordner …</button></Show>
+                <Show when={b.schluessel === 'statistik'}><a class="knopf klein still" href={STATISTIK_ONLINE} target="_blank" rel="noopener" title="Bogen bei den Statistischen Ämtern online ausfüllen, das erzeugte PDF speichern und hier mit „Vom Rechner …“ (oder Hineinziehen) dazunehmen. Ohne das füllt das Bauportal den leeren Bogen unter „Vordrucke“ aus dem Antrag.">🌐 Online ausfüllen ↗</a></Show>
               </div>); }}</Show>
             <Show when={b.dateien.length}>
               <div class="ba-dateien"><For each={b.dateien}>{(x) => <span class="ba-datei">
@@ -401,7 +404,7 @@ function Vordrucke(p: Mitte): JSX.Element {
         {/* wie bisher: den leeren Statistikbogen erzeugen die Statistischen Ämter je Land – einmal herunterladen und hier hochladen */}
         <div class="ba-hinweis"><b>Statistischer Erhebungsbogen</b> – für {land()} liegt er noch nicht vor. Auf der Seite der Statistischen Ämter das Land wählen,
           „Leeren Erhebungsbogen für Baugenehmigung ausdrucken (PDF)“ → Ausführen, das PDF speichern und hier mit „Vordruck hochladen …“ hochladen – einmal fürs Büro.
-          {' '}<a href="https://bau.statistik-bw.de/baut/servlet/LaenderServlet" target="_blank" rel="noopener">Statistische Ämter öffnen ↗</a></div>
+          {' '}<a href={STATISTIK_ONLINE} target="_blank" rel="noopener">Statistische Ämter öffnen ↗</a></div>
       </Show>
       <Show when={land() === 'Nordrhein-Westfalen'}>
         {/* woher „Aus dem Netz holen“ (und der tägliche Abgleich) die Vordrucke liest – einstellbar fürs Büro */}

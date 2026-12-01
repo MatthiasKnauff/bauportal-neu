@@ -86,6 +86,7 @@ ok(!!dok && /Lageplan amtlich/.test(await lp.innerText()), 'Vom Rechner: Datei a
 ok(await lp.getByRole('radio', { name: 'liegt vor' }).getAttribute('aria-checked') === 'true', '… Bauvorlage gilt damit als da');
 await lp.locator('.ba-loesen').first().click(); await a.waitForTimeout(600);
 ok(!/Lageplan amtlich/.test(await lp.innerText()), '✕ löst die Zuordnung');
+ok(/statistik-bw/.test(await a.locator('.ba-vorlage', { hasText: 'Statistischer Erhebungsbogen' }).getByRole('link', { name: /Online ausfüllen/ }).getAttribute('href') ?? ''), 'Statistik: „Online ausfüllen ↗“ an der Zeile');
 ok(await lp.getByRole('button', { name: /Aus dem Projektordner/ }).count() <= 1, 'Aus dem Projektordner … (wenn ein Ordner da ist)');
 // 6. Prüfen
 await abf.getByRole('button', { name: /Prüfen/ }).click(); await a.waitForTimeout(400);

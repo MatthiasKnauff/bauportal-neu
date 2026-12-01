@@ -15,7 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-01-bauvorlagen-dateien', zeit: '2026-12-01T13:00', stand: 'NEU', app: 'bauantrag', titel: 'Bauvorlagen: Dateien von Hand dazu (wie bisher)',
+  { id: '2026-12-01-statistik-online', zeit: '2026-12-01T13:40', stand: 'NEU', app: 'bauantrag', titel: 'Statistikbogen: online ausfüllen oder vom Bauportal füllen lassen',
+    text: 'Unter „Bauvorlagen“ hat die Zeile „Statistischer Erhebungsbogen“ jetzt „🌐 Online ausfüllen ↗“: Formular der Statistischen Ämter öffnen, ausfüllen, das erzeugte PDF speichern und auf die Zeile ziehen (oder „Vom Rechner …“) – es geht mit ins Paket. Alternativ füllt das Bauportal den leeren Bogen (einmal unter „Vordrucke“ hochgeladen) aus den Angaben des Antrags.' },
+  { id: '2026-12-01-bauvorlagen-dateien', zeit: '2026-12-01T13:00', stand: 'bd44b11', app: 'bauantrag', titel: 'Bauvorlagen: Dateien von Hand dazu (wie bisher)',
     text: 'Unter „Bauvorlagen“ hat jede Zeile jetzt „📎 Vom Rechner …“ (oder Dateien auf die Zeile ziehen) – sie werden wie jedes Dokument geprüft und im Projektordner abgelegt – und „📁 Aus dem Projektordner …“ für Dateien, die schon dort liegen. An der Bauvorlage steht nur der Verweis; ✕ löst ihn, die Datei bleibt. Ein Klick auf eine Datei zeigt sie an. Zusammen mit den am Namen erkannten Dateien gehen die PDFs ins Antragspaket.' },
   { id: '2026-12-01-vorschau-office-cad', zeit: '2026-12-01T12:00', stand: 'f964c04', app: 'dateien', titel: 'Vorschaubilder auch für Office und CAD (wie bisher)',
     text: 'In Pläne und Dateien bekommen jetzt auch Word, Excel, PowerPoint, OpenDocument, TXT und CSV ein Vorschaubild – das, das die Datei mitbringt, sonst eine erste Seite aus dem Inhalt (Text, die ersten Zellen, die erste Folie). DXF wird gezeichnet; DWG, DWF, SketchUp, Revit, Rhino, Archicad und Vectorworks zeigen das Bild, das beim Speichern eingebettet wurde. Ein Klick aufs Vorschaubild einer Office-Datei öffnet sie im Bauportal Office.' },
