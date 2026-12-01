@@ -474,14 +474,22 @@ const PostEinstellungen = () => <Einstellungsseite objekt="post_einstellung" sch
 // Für mich: eigenes Konto (Kennwort) und Darstellung (Design) – für jede:n, wie im bisherigen Bauportal
 function MeinKonto() {
   const rolle = () => String(sicht.rolle?.[ich().rolle]?.werte.titel ?? '');
+  const [kennwort, setKennwort] = createSignal(false);   // Kennwort ändern erst über den Knopf (Wunsch 01.12.2026), nicht offen oben auf der Seite
   return <Rahmen schluessel="verwaltung.konto" inhalt={<section class="blatt frei">
     <h2>{ich().name}</h2><p class="still-text">{rolle()} · angemeldet als {ich().anmeldename}</p>
-    <Formular titel="Kennwort ändern" knopf="Kennwort ändern" pfad="/api/kennwort" text="Auf anderen Geräten wirst du dabei abgemeldet."
-      felder={[
-        { name: 'altesKennwort', titel: 'Bisheriges Kennwort', typ: 'password', auto: 'current-password' },
-        { name: 'kennwort', titel: 'Neues Kennwort (mindestens 10 Zeichen)', typ: 'password', auto: 'new-password' },
-      ]}
-      onFertig={() => hinweis('Kennwort geändert.')} />
+    <p><button type="button" class="knopf" onClick={() => setKennwort(true)}>Kennwort ändern …</button></p>
+    <Show when={kennwort()}>
+      <Dialog titel="Kennwort ändern" onAbbrechen={() => setKennwort(false)} knoepfe={<>
+        <button type="button" class="knopf" onClick={() => setKennwort(false)}>Abbrechen</button>
+        <button type="submit" class="knopf haupt" form="kennwort-aendern">Kennwort ändern</button></>}>
+        <Formular formId="kennwort-aendern" knopf="Kennwort ändern" pfad="/api/kennwort" text="Auf anderen Geräten wirst du dabei abgemeldet."
+          felder={[
+            { name: 'altesKennwort', titel: 'Bisheriges Kennwort', typ: 'password', auto: 'current-password' },
+            { name: 'kennwort', titel: 'Neues Kennwort (mindestens 10 Zeichen)', typ: 'password', auto: 'new-password' },
+          ]}
+          onFertig={() => { setKennwort(false); hinweis('Kennwort geändert.'); }} />
+      </Dialog>
+    </Show>
     <h3>Erinnerungen</h3>
     <p class="still-text klein-text">Setzt du im Bautagebuch eine Frist (Mangel, Aufgabe, Weisung), kommt am Tag der Frist eine Erinnerung – gebündelt über den Postausgang.{String(sicht.benutzer?.[ich().id]?.werte.email ?? '').includes('@') ? '' : ' Dafür fehlt noch deine E-Mail-Adresse (Verwaltung → Benutzer).'}</p>
     <FeldEingabe feld={modell('benutzer').felder.find((f) => f.name === 'erinnerung')!} wert={sicht.benutzer?.[ich().id]?.werte.erinnerung ?? ''}

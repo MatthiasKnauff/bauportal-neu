@@ -3,11 +3,15 @@
 import { AppSymbol, Zeichen } from './zeichen';
 import { For, Show, createSignal, type JSX } from 'solid-js';
 import { zeigeMenueUnter, type Menuepunkt } from './kontextmenue';
+import type { Rueckgaengig } from './menueleiste';
+import { Dialog } from './dialog';
 
 export function Kopfleiste(p: {
   marke: string;
   aktuell?: string;        // Name des Moduls, in dem man gerade ist – auf der Startseite leer
-  aktuellId?: string;      // dessen Kennung – am Handy steht statt des Namens das Zeichen der App (wie bisher)
+  aktuellId?: string; aktuellZeichen?: string;   // Kennung und Zeichen – am Handy steht statt des Namens das Zeichen der App (wie bisher)
+  /** am Handy wie bisher: ↶ mit der Zahl der Schritte im Kopf, Tippen öffnet die Schritte als Blatt von unten (am Rechner steht es in der Menüleiste) */
+  rueckgaengig?: Rueckgaengig;
   onStart: () => void;     // zurück zur Startseite mit den Kacheln
   status: { text: string; art: 'gut' | 'wartet' | 'getrennt' };
   benutzer: string; benutzerMenue: Menuepunkt[]; menueFuss?: string;
@@ -22,16 +26,33 @@ export function Kopfleiste(p: {
 }) {
   const [apps, setApps] = createSignal(false);
   const [menue, setMenue] = createSignal(false);
+  const [schritte, setSchritte] = createSignal(false);
+  const rg = () => p.rueckgaengig;
+  const zahl = () => rg()?.zahl?.() ?? 0;
   return (
     <header class="kopf">
       <nav aria-label="Wo bin ich">
         <button class="marke" title="Zur Startseite" onClick={p.onStart}><Zeichen name="start" groesse={18} /><span class="marke-text">{p.marke}</span></button>
         <span class="trenner" aria-hidden="true">/</span><span class="modulname" aria-current="page">{p.aktuell ?? 'Startseite'}</span>
-        <Show when={p.aktuellId}>{(id) => <span class="kopf-app" title={p.aktuell} aria-hidden="true"><AppSymbol id={id()} groesse={20} /></span>}</Show>
+        <Show when={p.aktuellId}>{(id) => <span class="kopf-app" title={p.aktuell} aria-hidden="true"><AppSymbol id={id()} zeichen={p.aktuellZeichen} groesse={18} /></span>}</Show>
         {p.projekt}
       </nav>
       <Show when={p.onSuche}><button class="kopf-suche" onClick={p.onSuche} aria-label="Suchen" title="Suche über alles (Strg+K)">🔍 <span>Suchen …</span><kbd>Strg K</kbd></button></Show>
       <span class="status kopf-status" role="status" title={p.status.text} classList={{ getrennt: p.status.art === 'getrennt', wartet: p.status.art === 'wartet', gut: p.status.art === 'gut' }}><i /><span class="nur-vorlesen">{p.status.text}</span></span>
+      <Show when={rg() && (rg()!.zurueck() || rg()!.vor())}>
+        <button class="kopf-rund kopf-undo" aria-haspopup="dialog" aria-label={`Rückgängig – ${zahl()} ${zahl() === 1 ? 'Schritt' : 'Schritte'}`} title="Rückgängig" onClick={() => setSchritte(true)}>↶<Show when={zahl()}><i>{zahl()}</i></Show></button>
+      </Show>
+      <Show when={schritte() && rg()}>{(r) => (
+        <Dialog titel="Rückgängig" onAbbrechen={() => setSchritte(false)} knoepfe={<>
+          <button type="button" class="knopf" disabled={!r().vor()} onClick={() => r().onVor()}>↷ Wiederholen</button>
+          <button type="button" class="knopf haupt" disabled={!r().zurueck()} onClick={() => { r().onZurueck(); if (!r().zurueck()) setSchritte(false); }}>↶ Letzten Schritt zurück</button></>}>
+          <div class="undo-blatt" role="list">
+            <For each={r().letzte?.(20) ?? []} fallback={<p class="still-text">Nichts mehr rückgängig zu machen.</p>}>{(t, i) => (
+              <button type="button" role="listitem" class="undo-schritt" onClick={() => { r().onBis?.(i() + 1); setSchritte(false); }}><span>{t}</span><Show when={i()}><small>und {i()} danach</small></Show></button>)}</For>
+          </div>
+          <p class="still-text klein-text">Tippen auf einen Schritt: bis dahin zurück</p>
+          <Show when={r().aeltere}>{(a) => <button type="button" class="knopf klein still" onClick={() => { setSchritte(false); a()(); }}>🕘 Ältere Stände …</button>}</Show>
+        </Dialog>)}</Show>
       <Show when={p.hilfe}><button class="kopf-rund kopf-hilfe" aria-label="Hilfe und Änderungen" aria-haspopup="menu" title={p.hilfeNeu ? `Hilfe und Änderungen – ${p.hilfeNeu} neu für dich` : 'Hilfe und Änderungen'} onClick={(e) => zeigeMenueUnter(e.currentTarget, p.hilfe!())}>?<Show when={p.hilfeNeu}><i class="kopf-neu" aria-label={`${p.hilfeNeu} neu`} /></Show></button></Show>
       <Show when={p.apps?.length}>
         <div class="menue">

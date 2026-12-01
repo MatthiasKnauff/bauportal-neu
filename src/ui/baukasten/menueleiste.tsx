@@ -63,7 +63,7 @@ function gebuendelt(l: { gruppe: string; punkt: Menuepunkt }[]): Menuepunkt[] {
   return aus.map((y) => (y.unter?.length === 1 ? y.unter[0]! : y));
 }
 
-/** Am Handy: eine Zeile – Ansicht ▾ · Zurück · wenige Knöpfe · Lupe · ⋯ (wie im bisherigen Bauportal „Kontakte ▾“ und „»“). */
+/** Am Handy: eine Zeile – Ansicht ▾ · wenige Knöpfe · Lupe · ⋯ (↶ steht oben im Kopf) (wie im bisherigen Bauportal „Kontakte ▾“ und „»“). */
 function HandyLeiste(p: MenueleisteP) {
   let mitte: HTMLDivElement | undefined, mehrKnopf!: HTMLButtonElement;
   const [suche, setSuche] = createSignal(false);       // die Mitte enthält ein Suchfeld → nur die Lupe, das Feld klappt auf
@@ -80,15 +80,9 @@ function HandyLeiste(p: MenueleisteP) {
   const punkt = (k: Knopf): Menuepunkt => ({ titel: k.titel, gefahr: k.rot, gesperrt: k.gesperrt, an: k.an,
     tun: () => { const r = mehrKnopf.getBoundingClientRect(); k.tun(new MouseEvent('click', { clientX: r.left, clientY: r.bottom })); } });
   const mehrPunkte = (): Menuepunkt[] => {
-    const r = p.rueckgaengig, l: { gruppe: string; punkt: Menuepunkt }[] = [];
-    // links steht etwas Eigenes: die Ansichten und Zurück stehen dann vorn im Menü
+    const l: { gruppe: string; punkt: Menuepunkt }[] = [];
+    // links steht etwas Eigenes: die Ansichten stehen dann vorn im Menü (Rückgängig steht am Handy oben im Kopf, wie bisher)
     if (linksEigen() && (p.reiter?.length ?? 0) > 1) l.push({ gruppe: '', punkt: { titel: 'Ansicht', unter: ansichten() } });
-    if (linksEigen() && r) l.push({ gruppe: 'Rückgängig', punkt: { titel: 'Zurück', gesperrt: !r.zurueck(), tun: r.onZurueck } });
-    if (r) {
-      l.push({ gruppe: 'Rückgängig', punkt: { titel: 'Wieder', gesperrt: !r.vor(), tun: r.onVor } });
-      const letzte = r.letzte?.(HOECHSTENS) ?? [];
-      if (letzte.length) l.push({ gruppe: 'Rückgängig', punkt: { titel: 'Letzte Schritte', unter: letzte.map((t, i) => ({ titel: i ? `${t} (und ${i} danach)` : t, tun: () => r.onBis!(i + 1) })) } });
-    }
     for (const k of imMehr()) l.push({ gruppe: k.gruppe ?? '', punkt: punkt(k) });
     return gebuendelt(l);
   };
@@ -101,7 +95,6 @@ function HandyLeiste(p: MenueleisteP) {
           <span>{p.reiter!.find((r) => r.id === p.aktiv)?.titel ?? 'Ansicht'}</span> ▾</button>
       </Show>
       <span class="mh-luecke" />
-      <Show when={!linksEigen() && p.rueckgaengig}>{(r) => <Bandknopf k={{ titel: 'Zurück', zeichen: 'zurueck', gesperrt: !r().zurueck(), tun: r().onZurueck }} />}</Show>
       <For each={sichtbar()}>{(k) => <Bandknopf k={k} />}</For>
       <Show when={p.children}>
         <div class="menue-mitte mh-mitte" classList={{ 'mh-versteckt': suche() && !sucheAuf() }} ref={mitte}>{p.children}</div>

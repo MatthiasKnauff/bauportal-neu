@@ -5,7 +5,7 @@ import { Serverfehler, ruf } from '../unterbau/api';
 
 export interface Formularfeld { name: string; titel: string; typ?: string; auto?: string }
 
-export function Formular(p: { titel?: string; text?: string; felder: Formularfeld[]; knopf: string; pfad: string; fest?: Record<string, unknown>; vorgaben?: Record<string, string>; onFertig: (antwort: unknown) => void }) {
+export function Formular(p: { /** Stellschraube: der Knopf steht woanders (z. B. unten im Fenster, <button form=…>) – das Formular trägt dann diese Kennung */ formId?: string; titel?: string; text?: string; felder: Formularfeld[]; knopf: string; pfad: string; fest?: Record<string, unknown>; vorgaben?: Record<string, string>; onFertig: (antwort: unknown) => void }) {
   const [werte, setWerte] = createStore<Record<string, string>>({ ...p.vorgaben });
   const [fehler, setFehler] = createStore<{ text: string; felder: Record<string, string> }>({ text: '', felder: {} });
   const [laeuft, setLaeuft] = createSignal(false);
@@ -19,7 +19,7 @@ export function Formular(p: { titel?: string; text?: string; felder: Formularfel
     } finally { setLaeuft(false); }
   };
   return (
-    <form class="formular" onSubmit={senden}>
+    <form class="formular" id={p.formId} onSubmit={senden}>
       <Show when={p.titel}><h1>{p.titel}</h1></Show>
       <Show when={p.text}><p class="still-text">{p.text}</p></Show>
       <For each={p.felder}>{(f) => (
@@ -30,7 +30,7 @@ export function Formular(p: { titel?: string; text?: string; felder: Formularfel
         </div>
       )}</For>
       <Show when={fehler.text}><div class="feld-fehler" role="alert">{fehler.text}</div></Show>
-      <button class="knopf haupt" type="submit" disabled={laeuft()}>{p.knopf}</button>
+      <Show when={!p.formId}><button class="knopf haupt" type="submit" disabled={laeuft()}>{p.knopf}</button></Show>
     </form>
   );
 }

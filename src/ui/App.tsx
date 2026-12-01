@@ -25,6 +25,7 @@ import { AnsichtZeigen, FENSTER, HANDY_APPS, KarteImFensterZeigen, karteVon, kar
 import { Kontextmenue, type Menuepunkt } from './baukasten/kontextmenue';
 import { Detailkarte } from './baukasten/detailkarte';
 import { Abfolgeleiste } from './baukasten/abfolgeleiste';
+import type { Rueckgaengig } from './baukasten/menueleiste';
 import { Kopfleiste } from './baukasten/kopfleiste';
 import { Suche, type Seite, type Treffer } from './suche';
 import { Hilfe } from './hilfe';
@@ -358,10 +359,14 @@ function Portal() {
     : lage() === 'laden' ? 'Verbinde …'
     : (wartendAnzahl() ? `Ohne Verbindung – ${wartendAnzahl()} ${wartendAnzahl() === 1 ? 'Änderung wartet' : 'Änderungen warten'}` : 'Ohne Verbindung');
 
+  /** Rückgängig für alle Ansichten (Menüleiste), am Handy oben im Kopf (wie bisher) */
+  const rg: Rueckgaengig = { zurueck: () => verlauf().zurueck > 0, vor: () => verlauf().vor > 0, onZurueck: rueckgaengig, onVor: wiederholen, zahl: () => verlauf().zurueck, letzte: letzteSchritte, onBis: rueckgaengigBis,
+    get aeltere() { const o = ansicht()?.objekt; return o ? () => setAeltere(o) : undefined; } };   // je Ansicht neu gelesen (Getter)
+
   return (
     <div class="portal">
       <DokumentAblage module={z().module} modul={modul()?.modul} ansicht={ansicht()} />
-      <Kopfleiste marke="Bauportal" aktuell={modul()?.modul.name} aktuellId={modul()?.modul.id} onEinstellungen={() => oeffne('verwaltung', 'darstellung')} onStart={() => { setModulId(''); setAnsichtId(''); }}
+      <Kopfleiste marke="Bauportal" aktuell={modul()?.modul.name} aktuellId={modul()?.modul.id} aktuellZeichen={modul()?.modul.zeichen} rueckgaengig={rg} onEinstellungen={() => oeffne('verwaltung', 'darstellung')} onStart={() => { setModulId(''); setAnsichtId(''); }}
         status={{ text: status(), art: lage() === 'getrennt' ? 'getrennt' : wartendAnzahl() > 0 ? 'wartet' : 'gut' }}
         projekt={<Show when={projekte().length || darf('projekt', 'schreiben')}><Projektwahl kartenZusatz={kartenZusatz('projekt')} /></Show>}
         onSuche={() => setSuche(true)} hilfe={hilfeMenue} hilfeNeu={neuAnzahl() + antworten() + wartende()}
@@ -371,8 +376,7 @@ function Portal() {
       <main>
         {/* Schlüssel ist der Name der Ansicht: sie bleibt stehen (Auswahl, Suche), auch wenn sich Rechte oder Zustand ändern. */}
         <AppUmgebung.Provider value={{ reiter: () => modul()?.ansichten.filter((a) => a.imMenue !== false || a.id === ansicht()?.id).map((a) => ({ id: a.id, titel: a.titel, abschnitt: a.abschnitt, zeichen: a.zeichen, abgesetzt: !!a.abschnitt && !!modul()?.modul.abgesetzt?.includes(a.abschnitt) })) ?? [], aktiv: () => ansicht()?.id ?? '', onReiter: ansichtWaehlen,
-          rueckgaengig: { zurueck: () => verlauf().zurueck > 0, vor: () => verlauf().vor > 0, onZurueck: rueckgaengig, onVor: wiederholen, zahl: () => verlauf().zurueck, letzte: letzteSchritte, onBis: rueckgaengigBis,
-            get aeltere() { const o = ansicht()?.objekt; return o ? () => setAeltere(o) : undefined; } },   // je Ansicht neu gelesen (Getter)
+          rueckgaengig: rg,
           unterMenue: () => <Show when={ansicht()?.bereich}>{(b) => <WerDarfHier bereich={b()} />}</Show> }}>
           <Show when={schluessel()} keyed fallback={
             <div class="start"><div class="start-innen">

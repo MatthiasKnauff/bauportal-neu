@@ -637,6 +637,10 @@ td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb,
   .kopf-suche { border: 0; background: none; padding: 0 calc(6 * var(--px)); } .kopf-suche span, .kopf-suche kbd { display: none; }
   .kopf .modulname, .kopf .trenner { display: none; } .kopf .kopf-app { display: inline-flex; padding: 0 calc(2 * var(--px)); }
   .kopf-status.gut { display: none; }
+  .kopf .kopf-undo { display: inline-flex; }
+  .st-handy .st-rund { display: none; }   /* Startseite: ↶ ↷ stehen am Handy oben im Kopf */
+  .apps-liste { position: fixed; left: calc(8 * var(--px)); right: calc(8 * var(--px)); width: auto; top: calc(var(--kopf-h, calc(52 * var(--px))) + calc(4 * var(--px))); }
+  .apps-liste .apps-raster { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .kopf-rund { width: calc(32 * var(--px)); height: calc(32 * var(--px)); }
   .handyleiste { display: grid; flex: none; border-top: 1px solid var(--rand); background: var(--flaeche); padding-bottom: env(safe-area-inset-bottom); }
   .handyleiste button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: calc(6 * var(--px)) 2px; border: 0; background: none; font-size: calc(11 * var(--px)); color: var(--text-still); cursor: pointer; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -981,6 +985,11 @@ details.feldgruppe > summary { cursor: pointer; font-weight: 600; padding: calc(
 /* Speicherstand in der Kopfleiste: nur ein Punkt, die Erklärung beim Darüberfahren (und für Vorleseprogramme) */
 .nur-vorlesen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .kopf-app { display: none; }
+.kopf-undo { display: none; position: relative; font-size: calc(18 * var(--px)); font-weight: 700; background: color-mix(in srgb, var(--akzent) 25%, transparent); }   /* nur am Handy (wie bisher) */
+.kopf-undo i { position: absolute; right: -3px; top: -3px; min-width: calc(15 * var(--px)); height: calc(15 * var(--px)); padding: 0 3px; border-radius: 8px; background: var(--akzent); color: var(--auf-akzent); font-size: calc(10 * var(--px)); font-weight: 700; line-height: calc(15 * var(--px)); font-style: normal; text-align: center; }
+.undo-blatt { display: flex; flex-direction: column; gap: 2px; margin-bottom: calc(8 * var(--px)); }
+.undo-schritt { display: flex; align-items: baseline; gap: calc(8 * var(--px)); text-align: left; font: inherit; padding: calc(10 * var(--px)) calc(8 * var(--px)); border: 0; border-bottom: 1px solid var(--rand); background: none; color: inherit; cursor: pointer; }
+.undo-schritt small { margin-left: auto; color: var(--text-still); white-space: nowrap; }
 .kopf-status { position: relative; padding: calc(6 * var(--px)); cursor: help; }
 @media (max-width: 820px) { .kopf { padding: calc(4 * var(--px)) calc(8 * var(--px)); gap: calc(4 * var(--px)); } .kopf-name, .marke-text { display: none; } .kopf .modulname { flex: none; padding: 0 calc(4 * var(--px)); } .kopf .projektwahl { margin-left: calc(4 * var(--px)); } .projektwahl-knopf { padding: 2px calc(4 * var(--px)); } }
 .kopf-status i { width: calc(13 * var(--px)); height: calc(13 * var(--px)); box-shadow: 0 0 0 calc(3 * var(--px)) color-mix(in srgb, currentColor 0%, transparent); }

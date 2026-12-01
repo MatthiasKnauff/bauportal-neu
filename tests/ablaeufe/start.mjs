@@ -75,6 +75,21 @@ ok((await ht('a:adressen').boundingBox()).width > 300, '… und sie ist breit');
 await h.getByRole('button', { name: 'Fertig' }).click();
 ok(await ht('a:dateien').count() === 1, 'Handy: „nur am Handy“ ist hier zu sehen');
 await h.screenshot({ path: '/tmp/pruef/start-handy.png', fullPage: true });
+// ↶ am Handy oben im Kopf (wie bisher): Zahl der Schritte, Tippen öffnet die Schritte
+const undo = h.locator('.kopf .kopf-undo');
+ok(await undo.isVisible() && /\d/.test(await undo.innerText()), 'Handy: ↶ mit Zahl der Schritte im Kopf');
+await undo.click(); const blatt = h.getByRole('dialog', { name: 'Rückgängig' });
+ok(await blatt.locator('.undo-schritt').count() > 0, 'Handy: Schritte als Liste');
+await blatt.getByRole('button', { name: '↶ Letzten Schritt zurück' }).click(); await h.waitForTimeout(500);
+ok(!(await raster('start_handy'))?.items.find((x) => x.i === 'a:adressen')?.gr, 'Handy: letzter Schritt zurückgenommen');
+if (await blatt.count()) await blatt.getByRole('button', { name: /Schließen|Abbrechen|✕/ }).first().click();
+// Apps-Menü am Handy ganz im Bild, drei Spalten
+await h.locator('.kopf').getByRole('button', { name: 'Apps' }).click();
+const al = await h.locator('.apps-liste').boundingBox();
+ok(al.x >= 0 && al.x + al.width <= 390, 'Handy: Apps-Menü ganz im Bild');
+const e = await h.locator('.apps-eintrag').nth(1).boundingBox(), e3 = await h.locator('.apps-eintrag').nth(3).boundingBox();
+ok(Math.abs(e3.x - (await h.locator('.apps-eintrag').nth(0).boundingBox()).x) < 2 && e.x > 50, 'Handy: Apps in drei Spalten');
+await h.screenshot({ path: '/tmp/pruef/apps-handy.png' });
 ok((await raster())?.items.find((x) => x.i === 'a:adressen')?.gr === undefined, 'Rechner bleibt, wie er war');
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

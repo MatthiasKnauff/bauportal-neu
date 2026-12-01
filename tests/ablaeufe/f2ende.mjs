@@ -11,13 +11,17 @@ await a.locator('.kopf .marke').click(); await a.locator('.kachel', { has: a.loc
 // Kennwort selbst ändern
 await an.getByRole('button', { name: /Anna/ }).click();
 await an.getByRole('menuitem', { name: 'Mein Konto · Kennwort …' }).click();
-await an.locator('.platz-mitte').getByLabel('Bisheriges Kennwort').fill('falsch');
-await an.locator('.platz-mitte').getByLabel(/Neues Kennwort/).fill('annas-neues-kennwort');
-await an.locator('.platz-mitte').getByRole('button', { name: 'Kennwort ändern' }).click();
+ok(!(await an.locator('.platz-mitte').getByLabel('Bisheriges Kennwort').count()), 'Kennwort-Felder nicht offen oben auf der Seite – erst über den Knopf');
+await an.locator('.platz-mitte').getByRole('button', { name: 'Kennwort ändern …' }).click();
+const kw = an.getByRole('dialog', { name: 'Kennwort ändern' });
+await kw.getByLabel('Bisheriges Kennwort').fill('falsch');
+await kw.getByLabel(/Neues Kennwort/).fill('annas-neues-kennwort');
+await kw.getByRole('button', { name: 'Kennwort ändern' }).click();
 await an.getByText('Das bisherige Kennwort stimmt nicht').waitFor();
-await an.locator('.platz-mitte').getByLabel('Bisheriges Kennwort').fill('anna-kennwort-1');
-await an.locator('.platz-mitte').getByRole('button', { name: 'Kennwort ändern' }).click();
+await kw.getByLabel('Bisheriges Kennwort').fill('anna-kennwort-1');
+await kw.getByRole('button', { name: 'Kennwort ändern' }).click();
 await an.getByText('Kennwort geändert.').waitFor();
+ok(!(await kw.count()), 'Fenster nach dem Ändern zu');
 ok(true, 'eigenes Kennwort ändern');
 
 // Sperren: Anna fliegt raus
