@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-01-pruef-link', zeit: '2026-12-02T01:00', stand: 'NEU', app: 'verwaltung', titel: 'Prüf-KI: Lese-Link für Chat-KIs, Schlüssel mit Ablauf',
+  { id: '2026-12-01-pruef-link', zeit: '2026-12-02T01:00', stand: 'd009a2f', app: 'verwaltung', titel: 'Prüf-KI: Lese-Link für Chat-KIs, Schlüssel mit Ablauf',
     text: 'Verwaltung → Prüf-KI: Chat-KIs wie Gemini oder ChatGPT können keinen eigenen Kopf schicken – für sie gibt es jetzt „Lese-Link für eine Chat-KI“ (Schlüssel in der Adresse, nur lesen, 24 Stunden). Ihre Antwort mit den Ratschlägen fügst du mit „Ratschläge einfügen …“ ein. Schlüssel gelten jetzt eine einstellbare Zeit (ab Werk 7 Tage); ältere Schlüssel ohne Ablauf gelten nicht mehr – bitte einen neuen erzeugen.' },
   { id: '2026-12-01-projektdaten', zeit: '2026-12-02T00:30', stand: 'ecf4cf0', app: 'verwaltung', ansicht: 'ablage', titel: 'Projektordner in der Verwaltung, Projektdaten aufgeräumt',
     text: 'Welcher Ordner auf dem Dateiserver zu einem Projekt gehört, ordnet jetzt die Verwaltung zu: Ablage & Server → Projektordner (ohne Eintrag findet das Bauportal ihn über die Projektnummer). In den Projektdaten steht der Knopf nicht mehr; die Notiz steht zwischen „Beteiligte“ und „Wer arbeitet mit“.' },
