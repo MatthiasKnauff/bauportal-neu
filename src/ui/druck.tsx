@@ -1,6 +1,7 @@
 // Druckwerk in der Oberfläche: die Vorschau ist die Seite selbst (kern/druck.ts – dieselben Bausteine macht der
 // Server zum PDF). Wer die Druckeinstellungen des Büros ändern darf, klickt in der Vorschau an, was er ändern will.
 // Die Vorschau entsteht auf dem Gerät aus den Daten, die schon da sind – sofort und auch ohne Netz.
+import { skizzeEinladen } from './skizzeeinladen';
 import { uebertragSetzen } from '../kern/uebertrag';
 import { seitenSetzen } from './seiten';
 import { For, Show, createEffect, createMemo, createResource, createSignal, onCleanup, onMount } from 'solid-js';
@@ -9,7 +10,7 @@ import { CSS, FORMATE, briefbogenArt, LAYOUT, SCHRIFT, layoutAus, papier, uebert
 import type { Feld, ObjektModell, Wert } from '../kern/modell';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { bueroDateiAdresse } from './buerodatei';
-import { ausfuehren, lebende, sicht, verweisname } from './unterbau/abgleich';
+import { ausfuehren, lebende, objektname, sicht, verweisname } from './unterbau/abgleich';
 import { darf, druckeBlob, holeDatei, ladeDatei, modell, neueKennung, ruf, zustand } from './unterbau/api';
 import { DruckNachFormat, formateVon } from './druckformat';
 import { teilPdf } from '../kern/papierformat';
@@ -47,7 +48,7 @@ export function druckAusFenster(k: string): boolean {
   return !!o;
 }
 /** Einen Eintrag drucken – oder mehrere (mehrere: alle Kennungen) nacheinander in einem PDF; die Vorschau zeigt den ersten. */
-export const druckOeffnen = (ausdruck: string, objekt: string, mehrere?: string[]) => setOffen({ ausdruck, objekt, mehrere: mehrere && mehrere.length > 1 ? mehrere : undefined });
+export const druckOeffnen = (ausdruck: string, objekt: string, mehrere?: string[], modus?: Druckauftrag['modus']) => setOffen({ ausdruck, objekt, mehrere: mehrere && mehrere.length > 1 ? mehrere : undefined, modus });
 /** Digital unterschreiben (wie bisher): die Vorschau öffnet im Skizzieren und fragt der Reihe nach die Unterschriften ab – '' heißt ich,
  *  sonst der Name einer anderen Person am Gerät (z. B. die Bieter:in). */
 export const unterschreibenOeffnen = (ausdruck: string, objekt: string, reihe: string[]) => setOffen({ ausdruck, objekt, unterschreiben: reihe });
@@ -354,7 +355,8 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
               <FeldEingabe feld={{ name: 'bearbeitbar', titel: '✎ Bearbeitbares zeigen', art: 'ja_nein' }} wert={bearbeitbarZeigen()} onWert={(w) => bearbeitbarUmschalten(!!w)} />
               <p class="still-text klein-text">Werte und Positionen in der Vorschau anklicken – geändert wird dort, wo sie herkommen. Eingeschaltet zeigt die Vorschau auch Ausgeblendetes und Leeres (blass), sonst genau das PDF.</p>
             </Show>
-            <Show when={modus() === 'skizzieren'}><Skizzenwerkzeug ziel={ziel} wert={werkzeug()} onWert={setWerkzeug} reihe={p.unterschreiben} /></Show>
+            <Show when={modus() === 'skizzieren'}><Skizzenwerkzeug ziel={ziel} wert={werkzeug()} onWert={setWerkzeug} reihe={p.unterschreiben}
+              einladen={() => skizzeEinladen({ ziel, projekt: projektId(), name: `${a.titel}${objektname(m, sicht[a.objekt]?.[p.objekt]?.werte ?? {}) ? ` ${objektname(m, sicht[a.objekt]?.[p.objekt]?.werte ?? {})}` : ''}` })} /></Show>
             <Show when={modus() === 'layout'}><Layouteditor a={a} m={m} e={e} gilt={buero()['seite.vorlage'] ?? ''} setzen={setzen} blatt={blatt} jePx={jePx} blockTitel={(id) => stellschrauben(a, m, id).titel}
               zeigen={setBearbeitet} onFertig={() => setModus('ansehen')} /></Show>
             <Show when={modus() !== 'skizzieren' && modus() !== 'layout'}>

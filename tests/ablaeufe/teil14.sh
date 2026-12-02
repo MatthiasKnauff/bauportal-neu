@@ -29,3 +29,4 @@ lauf; r=$(timeout 300 node f2ende.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Er
 echo TEIL14-FERTIG
 lauf; timeout 500 node baukasten.mjs >/dev/null 2>&1; r=$(timeout 300 node kosten.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo "kosten: $n"; [ $n != 0 ] && echo "$r" | grep -v "^\s*at " | grep -E "^FEHLT|Error|waiting for" | head -3
 lauf; timeout 300 node bautagebuch.mjs >/dev/null 2>&1; echo "druckhandy: $(timeout 300 node druckhandy.mjs 2>&1 | grep -cE "^FEHLT|Error")"
+lauf; timeout 300 node bautagebuch.mjs >/dev/null 2>&1; echo "einladen: $(timeout 300 node einladen.mjs 2>&1 | grep -cE "^FEHLT|Error")"

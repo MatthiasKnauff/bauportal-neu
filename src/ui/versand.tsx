@@ -119,6 +119,8 @@ export function MeinPostfach() {
 export interface MailAuftrag {
   ids: string[]; titel: string; projekt?: string;
   betreff?: string; text?: string;
+  /** Adressen ohne Kontakt, schon eingetragen (z. B. Kolleg:innen zum gemeinsamen Skizzieren) */
+  freie?: string[];
   /** vorab angehakt (leer: alle mit E-Mail-Adresse) */
   vorab?: string[];
   /** Anhänge – entstehen erst beim Versand aus dem dann aktuellen Stand (titel nur zur Anzeige) */
@@ -188,7 +190,7 @@ function MailDialog(p: { a: MailAuftrag; onZu: () => void }) {
     } finally { setLegt(''); }
   };
   // Adressen ohne Kontakt (von Hand; Anrede „Sehr geehrte Damen und Herren,“)
-  const [freie, setFreie] = createSignal<string[]>([]), [neueAdresse, setNeueAdresse] = createSignal('');
+  const [freie, setFreie] = createSignal<string[]>(a.freie ?? []), [neueAdresse, setNeueAdresse] = createSignal('');
   const adresseDazu = () => {
     const x = neueAdresse().trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)) { hinweis('Bitte eine gültige E-Mail-Adresse eintragen.', { art: 'fehler' }); return; }

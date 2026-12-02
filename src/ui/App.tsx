@@ -1,11 +1,12 @@
 // Das Portal: Einrichtung, Anmeldung, Startseite mit den Kacheln und der Rahmen um jedes Modul (Kopfleiste, Reiter, Rückgängig).
+import { SkizzeEinladenFenster } from './skizzeeinladen';
 import { KatalogEinlesen } from './katalogeinlesen';
 import { ProjektordnerFenster } from './projektordner';
 import { OfficeFenster } from './office';
 import { ErinnerungFenster, NeuWahl } from './post';
 import { FreigebenFenster } from './freigaben';
 import { AbnahmeVorOrt } from './abnahme';
-import { Ansehen } from './baukasten/ansehen';
+import { Ansehen, ansehen } from './baukasten/ansehen';
 import { designBeobachten, meineWahl } from './unterbau/design';
 import { ERSATZ, desktopGewaehlt, desktopWaehlen, handy, handyPlus, handyleistePlaetze, setHandystufe } from './unterbau/geraet';
 import { Projektwahl } from './projektwahl';
@@ -46,7 +47,7 @@ import { FeldSetzen } from './baukasten/feldsetzen';
 import { ProjektLoeschen } from './projektloeschen';
 import { LvLoeschen } from './lvloeschen';
 import { KorbNachUebernehmen } from './kopierquelle';
-import { Druck, druckAusFenster } from './druck';
+import { Druck, druckAusFenster, druckOeffnen } from './druck';
 import { KiFenster } from './baukasten/ki';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Formular } from './baukasten/formular';
@@ -104,6 +105,7 @@ export function App() {
       <LvLoeschen />
       <KorbNachUebernehmen />
       <MailAnAlleFenster />
+      <SkizzeEinladenFenster />
       <KarteImFensterZeigen />
       <Druck />
       <NeuWahl /><KatalogEinlesen /><ProjektordnerFenster /><OfficeFenster /><ErinnerungFenster /><FreigebenFenster /><ErkenntnisFenster /><WikiWarnung />
@@ -288,6 +290,21 @@ function Portal() {
   // danach steht die Adresse wieder ohne diese Angaben da (Neuladen springt nicht noch einmal)
   onMount(() => {
     const q = new URLSearchParams(location.search), nid = q.get('neu'), app = q.get('app'), ans = q.get('ansicht') ?? '';
+    // Einladung zum gemeinsamen Skizzieren (ui/skizzeeinladen.tsx): ?skizze=<Ziel> – Druckvorschau oder Datei, gleich beim Skizzieren
+    const sk = q.get('skizze');
+    if (sk) {
+      const projekt = q.get('projekt') ?? '', name = q.get('name') ?? 'Datei.pdf';
+      for (const k of ['skizze', 'projekt', 'name']) q.delete(k);
+      history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : '') + location.hash);
+      const [art, ...rest] = sk.split(':');
+      if (art === 'druck' && rest.length === 2) druckOeffnen(rest[0]!, rest[1]!, undefined, 'skizzieren');
+      else if (art === 'datei') {
+        const pfad = rest.join(':');
+        const url = pfad.startsWith('dokument/') ? `/api/dokument/original/${pfad.slice(9)}` : `/api/ablage/datei?projekt=${encodeURIComponent(projekt)}&pfad=${encodeURIComponent(pfad)}`;
+        ansehen([{ url, name, typ: 'pdf', skizze: { projekt, ziel: sk } }], 0, true);
+      }
+      return;
+    }
     if (!nid && !app) return;
     for (const k of ['neu', 'app', 'ansicht']) q.delete(k);
     history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : '') + location.hash);

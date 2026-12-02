@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-02-einladen', zeit: '2026-12-03T00:30', stand: 'NEU', titel: 'Gemeinsam skizzieren: einladen wie bisher',
+    text: 'Beim Skizzieren (Druckvorschau oder PDF ansehen) gibt es „👥 Einladen …“: Kolleg:innen antippen und per Mail einladen, den Link kopieren oder per WhatsApp schicken. Wer den Link öffnet, landet direkt beim Skizzieren und sieht Striche und Zeiger aller gleichzeitig. Externe ohne Anmeldung: bei Dateien aus dem Projektordner „Für Externe freigeben …“ (befristeter Link, Skizzieren inklusive).' },
   { id: '2026-12-02-druck-kompakt', zeit: '2026-12-03T00:00', stand: '16264b8', titel: 'Druckvorschau: kompakter, am Handy zum Skizzieren frei',
     text: 'Rechts neben der Druckvorschau sind die Auswahlknöpfe (Papier, Schriftgröße, Briefbogen …) kleiner, die Werkzeuge beim Skizzieren eine kleine Knopfreihe statt großer Kacheln. Am Handy sind die Einstellungen zugeklappt: unten nur Ansehen · Skizzieren · Layout, „Einstellungen ▴“ klappt sie auf – das Blatt bleibt zum Ansehen und gemeinsamen Skizzieren frei.' },
   { id: '2026-12-02-baudaten-fav', zeit: '2026-12-02T23:30', stand: '077bb53', app: 'kataloge', ansicht: 'positionen', titel: 'Baudaten: Favoriten, Neubau/Altbau, Sortieren',

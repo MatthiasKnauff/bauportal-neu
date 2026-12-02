@@ -1,6 +1,7 @@
 // Baustein „Ansehen“: Fotos und PDFs im Fenster des Bauportals ansehen und blättern – nie ein neuer Tab oder der Betrachter des
 // Browsers (wie im bisherigen Bauportal: am Handy käme man sonst nicht zurück). ‹ › , Pfeiltasten und Wischen gehen durch die Reihe,
 // Esc oder × schließt, „Herunterladen“ holt das Original. Aufruf: ansehen([{ url, name, typ }], start).
+import { skizzeEinladen } from '../skizzeeinladen';
 import { Show, createEffect, createResource, createSignal, onCleanup, onMount } from 'solid-js';
 import { PdfAnsicht } from './pdfansicht';
 import { Zeichen } from './zeichen';
@@ -15,7 +16,9 @@ import { herunterladen } from './herunterladen';
 /** skizze: auf dieses PDF lässt sich skizzieren (E3, 27.11.2026) – die Striche liegen als eigene Ebene darauf (Ziel, Projekt). */
 export interface Ansehbar { url: string; name: string; typ: 'bild' | 'pdf'; skizze?: { projekt: string; ziel: string } }
 const [reihe, setReihe] = createSignal<{ l: Ansehbar[]; i: number } | null>(null);
-export const ansehen = (l: Ansehbar[], start = 0) => { if (l.length) setReihe({ l, i: Math.max(0, Math.min(l.length - 1, start)) }); };
+export const ansehen = (l: Ansehbar[], start = 0, mitSkizze = false) => { if (l.length) { setReihe({ l, i: Math.max(0, Math.min(l.length - 1, start)) }); if (mitSkizze) setGleichSkizzieren(true); } };
+/** gleich beim Skizzieren beginnen (Einladung zum gemeinsamen Skizzieren) */
+const [gleichSkizzieren, setGleichSkizzieren] = createSignal(false);
 /** Art nach dem Dateinamen: Bild, PDF – sonst nichts zum Ansehen (dann lädt der Aufrufer die Datei herunter). */
 export const ansehArt = (name: string): Ansehbar['typ'] | null => (/\.(jpe?g|png|webp|gif)$/i.test(name) ? 'bild' : /\.pdf$/i.test(name) ? 'pdf' : null);
 
@@ -33,6 +36,7 @@ export function Ansehen() {
   const zu = () => { setSkizzieren(false); setReihe(null); };
   // Ansehen · Skizzieren (E1): je Seite eine Ebene mit den Strichen, gezeichnet in Tausendsteln der Seitenbreite
   const [skizzieren, setSkizzieren] = createSignal(false);
+  createEffect(() => { if (gleichSkizzieren() && reihe()) { setGleichSkizzieren(false); setSkizzieren(true); } });
   const [werkzeug, setWerkzeug] = createSignal(WERKZEUG_AB_WERK);
   const skizze = () => (jetzt()?.typ === 'pdf' ? jetzt()!.skizze : undefined);
   const kannSkizzieren = () => !!skizze() && darf('skizzenstrich', 'schreiben');
@@ -95,7 +99,8 @@ export function Ansehen() {
           <Show when={jetzt()!.typ === 'bild'} fallback={<Show when={pdf()} fallback={<p class="still-text">PDF wird geladen …</p>}>{(b) => <PdfAnsicht inhalt={b()} titel={jetzt()!.name} darueber={skizze() ? zeichenebene() : undefined} />}</Show>}>
             <img src={jetzt()!.url} alt={jetzt()!.name} />
           </Show>
-          <Show when={skizzieren() && skizze()}>{(s) => <div class="ansehen-skizze"><Skizzenwerkzeug ziel={s().ziel} wert={werkzeug()} onWert={setWerkzeug} />
+          <Show when={skizzieren() && skizze()}>{(s) => <div class="ansehen-skizze"><Skizzenwerkzeug ziel={s().ziel} wert={werkzeug()} onWert={setWerkzeug}
+            einladen={() => skizzeEinladen({ ziel: s().ziel, projekt: s().projekt, name: jetzt()!.name, pfad: s().ziel.startsWith('datei:') && !s().ziel.startsWith('datei:dokument/') ? s().ziel.slice(6) : undefined })} />
             <Show when={planPfad()}><button class="knopf" disabled={laeuft() || !aufDatei().length || test()} title={test() ? 'Der Testserver darf den Dateiserver nur lesen – übernehmen geht auf dem Produktivserver' : 'Ein PDF mit den Kommentaren neben den Plan legen (kein neuer Planindex)'}
               onClick={() => void uebernehmen()}>{laeuft() ? 'Wird übernommen …' : 'In den Plan übernehmen'}</button></Show></div>}</Show>
         </div>

@@ -2463,3 +2463,8 @@ tr.im-korb > td:first-child { box-shadow: inset calc(3 * var(--px)) 0 0 var(--ak
 /* Knöpfe unter den Skizzenwerkzeugen: in einer Reihe, umbrechend */
 .skizze-loeschen { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); }
 .auswahl-zeichen { margin-right: calc(4 * var(--px)); }   /* Zeichen vor dem Wert in der Knopfreihe (z. B. Werkzeuge beim Skizzieren) */
+/* Gemeinsam skizzieren – einladen */
+.einladen { display: flex; flex-direction: column; gap: calc(10 * var(--px)); max-width: calc(480 * var(--px)); }
+.einladen h3 { margin: calc(6 * var(--px)) 0 0; font-size: calc(14 * var(--px)); }
+.einladen-leute, .einladen-wege { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); }
+.einladen-wege a.knopf { text-decoration: none; }

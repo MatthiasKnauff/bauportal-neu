@@ -35,7 +35,8 @@ export function strichSpeichern(projekt: string, ziel: string, anker: string, s:
  *  dann ohne Unterschrift und Stempel. */
 export interface Strichablage { striche: () => { id: string; werte: Record<string, unknown> }[]; eigen: (z: { werte: Record<string, unknown> }) => boolean; loeschen: (ids: string[]) => void }
 /** Kompakt überall (02.12.2026): kleine Knöpfe statt großer Kacheln – das Blatt bleibt zum Zeichnen frei (Handy, Druckvorschau, Ansehen). */
-export function Skizzenwerkzeug(p: { ziel: string; wert: Werkzeug; onWert: (w: Werkzeug) => void; reihe?: string[]; ablage?: Strichablage }) {
+/** Stellschraube einladen: „👥 Einladen …“ – andere zum gemeinsamen Skizzieren holen (ui/skizzeeinladen.tsx) */
+export function Skizzenwerkzeug(p: { ziel: string; wert: Werkzeug; onWert: (w: Werkzeug) => void; reihe?: string[]; ablage?: Strichablage; einladen?: () => void }) {
   const alle = () => (p.ablage ? p.ablage.striche() : striche(p.ziel));
   const istEigen = (z: { werte: Record<string, unknown> }) => (p.ablage ? p.ablage.eigen(z) : z.werte.von === ich().id);
   const loeschen = (ids: string[], titel: string) => { if (p.ablage) p.ablage.loeschen(ids); else ausfuehrenMehrere(ids.map((id) => ({ objekt: 'skizzenstrich', art: 'loeschen' as const, objektId: id })), titel); };
@@ -80,7 +81,8 @@ export function Skizzenwerkzeug(p: { ziel: string; wert: Werkzeug; onWert: (w: W
         <FeldEingabe feld={{ name: 'text', titel: 'Text (dann auf die Stelle tippen)', art: 'text' }} wert={p.wert.text} onWert={(w) => p.onWert({ ...p.wert, text: String(w ?? '') })} />
       </Show>
       <Show when={p.wert.form === 'bild'} fallback={<Show when={!p.ablage}><div class="skizze-loeschen"><button class="knopf klein" onClick={() => setUnterschreiben(true)}>✍ Unterschreiben …</button>
-        <Show when={stempelListe().length}><button class="knopf klein" onClick={() => setStempeln(true)}>Stempel …</button></Show></div></Show>}>
+        <Show when={stempelListe().length}><button class="knopf klein" onClick={() => setStempeln(true)}>Stempel …</button></Show>
+        <Show when={p.einladen}><button class="knopf klein" title="Kolleg:innen oder Externe einladen – alle sehen Striche und Zeiger gleichzeitig" onClick={() => p.einladen!()}>👥 Einladen …</button></Show></div></Show>}>
         <p class="still-text">Jetzt auf die Stelle tippen, an die {p.wert.verhaeltnis ? 'der Stempel' : 'die Unterschrift'} kommt.</p>
         <button class="knopf still" onClick={() => p.onWert(nachStrich(p.wert))}>Doch nicht</button>
       </Show>
