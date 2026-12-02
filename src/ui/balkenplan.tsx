@@ -34,6 +34,7 @@ import type { Mitte } from './baukasten/anpassung';
 import { hinweis } from './unterbau/meldungen';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { PlanDrucken } from './plandruck';
+import { zuNachDetail, type Detailstufe } from '../module/bauzeitenplan/druck';
 import { setPlanungsReiter } from './planung';
 import { holen, merken } from './unterbau/speicher';
 import { herunterladen } from './baukasten/herunterladen';
@@ -462,13 +463,7 @@ export function Balkenplan(p: Mitte) {
     gewerk: String(v.werte.gewerk ?? ''), firma: String((v.werte.firma && sicht.kontakt?.[String(v.werte.firma)]?.werte.name) || v.werte.unternehmer || ''), abschnitt: String(v.werte.abschnitt ?? ''), teil: String(v.werte.teil ?? '') }));
   // Detail grob · mittel · fein: oberste Gruppen zu · innerste Gruppen zu · alles offen (die Leistungen bleiben darunter erhalten)
   const gruppenIds = () => { const l = vorgaenge(); return l.filter((v, i) => Number(l[i + 1]?.werte.ebene ?? -1) > Number(v.werte.ebene ?? 0)); };
-  const detail = (stufe: 'grob' | 'mittel' | 'fein') => {
-    const l = vorgaenge(), g = gruppenIds();
-    if (stufe === 'fein') return setEingeklappt(new Set<string>());
-    if (stufe === 'grob') return setEingeklappt(new Set(g.filter((v) => Number(v.werte.ebene ?? 0) === 0).map((v) => v.id)));
-    // mittel: Gruppen, in denen keine weitere Gruppe steckt
-    setEingeklappt(new Set(g.filter((v) => { const i = l.indexOf(v), e = Number(v.werte.ebene ?? 0); for (let k = i + 1; k < l.length && Number(l[k]!.werte.ebene ?? 0) > e; k++) if (g.includes(l[k]!)) return false; return true; }).map((v) => v.id)));
-  };
+  const detail = (stufe: Detailstufe) => setEingeklappt(zuNachDetail(vorgaenge().map((v) => ({ id: v.id, ebene: Number(v.werte.ebene ?? 0) })), stufe));   // wie im Druck (bauzeitenplan/druck.ts)
   const detailJetzt = () => { const z = eingeklappt(), g = gruppenIds(); return !z.size ? 'fein' : g.filter((v) => Number(v.werte.ebene ?? 0) === 0).every((v) => z.has(v.id)) ? 'grob' : 'mittel'; };
   // Duplizieren … (Strg+D): Kopien mit Master, Verknüpfung wählbar – im Fenster mit Vorschau
   const [dupl, setDupl] = createSignal<string[] | null>(null);
@@ -941,7 +936,7 @@ export function Balkenplan(p: Mitte) {
           <input type="range" min={0} max={ZOOM.length - 1} step={1} value={zoom()} aria-label="Zoom der Zeitachse" onInput={(e) => setZoom(Number(e.currentTarget.value))} />
           <Zeichen name="groesser" groesse={14} /></label>
       </div>
-      <Show when={drucken()}><PlanDrucken plan={plan()} projekt={z().projekt} version={z().version} onZu={() => setDrucken(false)} /></Show>
+      <Show when={drucken()}><PlanDrucken plan={plan()} projekt={z().projekt} version={z().version} detail={gruppenIds().length ? detailJetzt() : 'fein'} onZu={() => setDrucken(false)} /></Show>
       <Show when={!vorgaenge().length}><p class="still-text bzp-leer">Noch keine Leistungen. Mit „✦ Assistent“ entsteht ein Plan aus dem Gebäudemodell – oder unten in „+ Neue Leistung“ tippen: Dauer „5“, „2w“; Vorgänger „3;4AA+2t“.</p></Show>
       <Show when={satz()}><PlanSatz vorgaenge={vorgaenge()} links={links()} plan={plan()} probe={probe} zu={zu()} neu={neueKennung} onAusfuehren={(b, t) => tun(b, t)} onZu={() => setSatz(false)} /></Show>
       <Show when={darstellung()}><DarstellungFenster beschriftung={beschriftung()} onBeschriftung={setBeschriftung} pfeile={pfeile()} onPfeile={setPfeile}

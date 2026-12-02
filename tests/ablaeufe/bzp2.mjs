@@ -19,6 +19,9 @@ await a.waitForTimeout(500);
 await a.screenshot({ path: '/tmp/pruef/bzp-druck.png' });
 await waehle(d, 'Format', /^A4/); await waehle(d, 'Pfeile', 'alle');
 console.log('     A4: ' + await d.locator('.plandruck-vorschau .still-text').innerText());
+{ const zeilen = async () => (await d.locator('iframe').contentFrame().locator('text').allTextContents()).filter((t) => /\S/.test(t)).length;
+  const fein = await zeilen(); await d.getByRole('radio', { name: 'Grob' }).check(); await a.waitForTimeout(400); const grob = await zeilen();
+  ok(grob < fein, `Detail Grob druckt nur die obersten Gruppen (${grob} statt ${fein} Texte)`); await d.getByRole('radio', { name: 'Fein' }).check(); await a.waitForTimeout(300); }
 const [pdf] = await Promise.all([a.waitForEvent('download', { timeout: 90000 }), d.getByRole('button', { name: 'PDF herunterladen' }).click()]);
 await pdf.saveAs('/tmp/pruef/plan.pdf');
 const kopf = readFileSync('/tmp/pruef/plan.pdf').subarray(0, 5).toString();

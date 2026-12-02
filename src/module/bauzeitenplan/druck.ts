@@ -32,6 +32,23 @@ export interface Druckoptionen {
   kritisch: boolean; heute: boolean; legende: boolean; kopf: boolean; seitenzahl: boolean;
   pfeile: 'keine' | 'kritisch' | 'alle';
   schrift: number;                 // pt
+  detail?: Detailstufe;            // grob · mittel · fein wie in der Ansicht (ohne: fein)
+}
+
+/** Detail wie in der Ansicht des Balkenplans: grob = oberste Gruppen zu, mittel = innerste Gruppen zu, fein = alles offen.
+ *  Die Leistungen bleiben erhalten, nur stehen sie unter der zugeklappten Gruppe nicht einzeln da. */
+export type Detailstufe = 'grob' | 'mittel' | 'fein';
+export function zuNachDetail(zeilen: { id: string; ebene: number }[], stufe: Detailstufe): Set<string> {
+  const gruppe = (i: number) => (zeilen[i + 1]?.ebene ?? -1) > zeilen[i]!.ebene;
+  if (stufe === 'fein') return new Set();
+  if (stufe === 'grob') return new Set(zeilen.filter((z, i) => gruppe(i) && z.ebene === 0).map((z) => z.id));
+  return new Set(zeilen.filter((z, i) => { if (!gruppe(i)) return false; for (let k = i + 1; k < zeilen.length && zeilen[k]!.ebene > z.ebene; k++) if (gruppe(k)) return false; return true; }).map((z) => z.id));
+}
+/** Die Zeilen, die unter zugeklappten Gruppen sichtbar bleiben (die Gruppe selbst ja, was darunter steht nicht). */
+export function sichtbareZeilen<T extends { id: string; ebene: number }>(zeilen: T[], zu: Set<string>): T[] {
+  const aus: T[] = []; let unter = -1;
+  for (const z of zeilen) { if (unter >= 0 && z.ebene > unter) continue; unter = zu.has(z.id) ? z.ebene : -1; aus.push(z); }
+  return aus;
 }
 export const STANDARD: Druckoptionen = {
   format: 'A3', quer: true, rand: 10, anpassen: 'breite', seitenBreit: 1, mmJeTag: 2, spalten: ['nr', 'name', 'dauer', 'anfang', 'ende'], tabelleJedeSeite: true,
@@ -55,6 +72,10 @@ export function blatt(o: Druckoptionen, laengeRolle = 0): { b: number; h: number
 
 /** Die Seiten des Ausdrucks als HTML-Dokument (mit @page in der richtigen Größe). */
 export function planDruck(d: Plandaten, o: Druckoptionen): { html: string; seiten: number; blatt: { b: number; h: number } } {
+  if (o.detail && o.detail !== 'fein') {   // grob/mittel: nur die Gruppen und was darüber steht, Pfeile nur zwischen gezeigten Zeilen
+    const zeilen = sichtbareZeilen(d.zeilen, zuNachDetail(d.zeilen, o.detail)), da = new Set(zeilen.map((z) => z.id));
+    d = { ...d, zeilen, links: d.links.filter((l) => da.has(l.von) && da.has(l.nach)) };
+  }
   const k = d.kal, pt = Math.max(5, Math.min(14, o.schrift || 7));
   let zeileMm = pt * 0.3528 * 1.9;
   const kopfMm = o.kopf ? pt * 0.3528 * 6 : 0, achseMm = pt * 0.3528 * 3.4;

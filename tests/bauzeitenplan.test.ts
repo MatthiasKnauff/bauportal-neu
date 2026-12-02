@@ -231,3 +231,12 @@ test('Erinnerungen aus dem Bauzeitenplan: erster Einsatz je Firma mit Vorlauf, P
   assert.match(e[2]!.text, /Elektro ab Mo 14\.12\.26/);
   assert.equal(planErinnerungen(plan, (id) => W.get(id) as never, () => '', { vorlauf: 7, luecke: 10, heute: '2026-12-08', projekt: '' }).some((x) => x.schluessel === 'k:k1'), false, 'begonnen: keine Erinnerung mehr');
 });
+
+test('Druck nach Detail: grob nur die obersten Gruppen, mittel die innersten Gruppen zu, fein alles', async () => {
+  const { zuNachDetail, sichtbareZeilen } = await import('../src/module/bauzeitenplan/druck');
+  const z = [{ id: 'A', ebene: 0 }, { id: 'A1', ebene: 1 }, { id: 'a', ebene: 2 }, { id: 'b', ebene: 2 }, { id: 'A2', ebene: 1 }, { id: 'c', ebene: 2 }, { id: 'B', ebene: 0 }, { id: 'd', ebene: 1 }, { id: 'e', ebene: 0 }];
+  const ids = (s: 'grob' | 'mittel' | 'fein') => sichtbareZeilen(z, zuNachDetail(z, s)).map((x) => x.id).join(' ');
+  assert.equal(ids('grob'), 'A B e');
+  assert.equal(ids('mittel'), 'A A1 A2 B e');
+  assert.equal(ids('fein'), 'A A1 a b A2 c B d e');
+});

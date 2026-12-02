@@ -3,7 +3,7 @@
 import { Datumsfeld } from './baukasten/datum';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { For, Show, createMemo, createSignal, onCleanup } from 'solid-js';
-import { DRUCKSPALTEN, FORMATE, STANDARD, planDruck, type Druckoptionen } from '../module/bauzeitenplan/druck';
+import { DRUCKSPALTEN, FORMATE, STANDARD, planDruck, type Detailstufe, type Druckoptionen } from '../module/bauzeitenplan/druck';
 import type { Plan } from '../module/bauzeitenplan/plan';
 import { sicht } from './unterbau/abgleich';
 import { ladeDatei, ruf, zustand } from './unterbau/api';
@@ -16,9 +16,10 @@ import { merken, holen } from './unterbau/speicher';
 const MERKER = 'bzp.druck';
 const gemerkt = (): Druckoptionen => ({ ...STANDARD, ...holen<Partial<Druckoptionen>>(MERKER, {}) });
 
-export function PlanDrucken(p: { plan: Plan; projekt: string; version: string; onZu: () => void }) {
-  const [o, setO] = createSignal<Druckoptionen>(gemerkt());
-  const setze = <K extends keyof Druckoptionen>(k: K, w: Druckoptionen[K]) => { const n = { ...o(), [k]: w }; setO(n); merken(MERKER, n); };
+export function PlanDrucken(p: { plan: Plan; projekt: string; version: string; onZu: () => void; detail?: Detailstufe }) {
+  // Detail wie gerade in der Ansicht (Grob · Mittel · Fein) – hier noch umstellbar, nicht gemerkt
+  const [o, setO] = createSignal<Druckoptionen>({ ...gemerkt(), detail: p.detail ?? 'fein' });
+  const setze = <K extends keyof Druckoptionen>(k: K, w: Druckoptionen[K]) => { const n = { ...o(), [k]: w }; setO(n); const { detail: _d, ...bleibt } = n; merken(MERKER, bleibt); };
   const [laeuft, setLaeuft] = createSignal(false);
   const test = () => zustand()!.umgebung === 'test';
   const projekt = () => sicht.projekt?.[p.projekt]?.werte ?? {};
@@ -56,6 +57,12 @@ export function PlanDrucken(p: { plan: Plan; projekt: string; version: string; o
               <label class="druck-haken"><input type="radio" checked={o().quer} onChange={() => setze('quer', true)} /> quer</label>
               <label class="druck-haken"><input type="radio" checked={!o().quer} onChange={() => setze('quer', false)} /> hoch</label></div></Show>
             {zahl('rand', 'Rand mm', 0, 40)}
+          </fieldset>
+          <fieldset><legend>Detail</legend>
+            <div class="reihe" role="radiogroup" aria-label="Detail">
+              <For each={[['grob', 'Grob'], ['mittel', 'Mittel'], ['fein', 'Fein']] as const}>{([w, t]) =>
+                <label class="druck-haken" title={w === 'grob' ? 'nur die obersten Gruppen' : w === 'mittel' ? 'Gruppen, die innersten zugeklappt' : 'alle Leistungen'}><input type="radio" name="plan-detail" checked={(o().detail ?? 'fein') === w} onChange={() => setze('detail', w)} /> {t}</label>}</For>
+            </div>
           </fieldset>
           <fieldset><legend>Maßstab</legend>
             <label class="druck-haken"><input type="radio" checked={o().anpassen === 'breite'} onChange={() => setze('anpassen', 'breite')} /> an Seitenbreite anpassen</label>
