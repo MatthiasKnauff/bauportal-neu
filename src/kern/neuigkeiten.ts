@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-02-baukosten-excel', zeit: '2026-12-02T11:00', stand: 'NEU', app: 'baukosten', ansicht: 'uebersicht', titel: 'Baukosten: Excel und Reiter rechts',
+  { id: '2026-12-02-baukosten-excel', zeit: '2026-12-02T11:00', stand: 'b73f3cc', app: 'baukosten', ansicht: 'uebersicht', titel: 'Baukosten: Excel und Reiter rechts',
     text: 'Wie bisher: „Excel“ in der Menüleiste gibt die Kostenermittlung im gewohnten Aufbau aus (Kostengruppen mit Summen, darunter die Bauteile, am Ende Zuschläge und Summen). Rechts stehen die Reiter „Bauteile“ (die Bauteile des Gebäudemodells – Menge, Aufbau, Kostengruppe, neue von Hand) und „Planung“.' },
   { id: '2026-12-02-baukosten-drucken', zeit: '2026-12-02T10:30', stand: '00ab7cd', app: 'baukosten', ansicht: 'uebersicht', titel: 'Baukosten drucken',
     text: 'Wie bisher „Drucken“ in der Menüleiste der Kosten: Bericht mit Zusammenfassung (Stufe, Summen mit Zuschlägen), Kosten nach DIN 276, Genauigkeit, Bauteilen und Erläuterungen – jeder Teil am Ausdruck an- und abschaltbar, als PDF in den Projektordner (neue Rolle „Kostenermittlungen“).' },
