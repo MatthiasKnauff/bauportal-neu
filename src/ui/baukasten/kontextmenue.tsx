@@ -1,6 +1,7 @@
 // Baustein „Kontextmenü“: kurzes Menü an der Maus – höchstens 9 Punkte (Regel seit 27.11.2026, vorher 6), überall gleich.
 import { For, Show, createEffect, createSignal, onCleanup } from 'solid-js';
 import { fixLage } from '../unterbau/design';
+import { hinweis } from '../unterbau/meldungen';
 
 export const HOECHSTENS = 9;
 export interface Menuepunkt {
@@ -28,8 +29,55 @@ function oeffnen(x: number, y: number, punkte: Menuepunkt[]): void {
   setMenue({ x: Math.min(x, innerWidth - 250), y: Math.min(y, innerHeight - p.length * 38 - 16), punkte: p });
 }
 
+// ---------- überall (wie bisher, head.js): wo eine App kein eigenes Menü hat, das Menü aus dem, was dort ist ----------
+// im Eingabefeld die Grundpunkte zum Bearbeiten; an einer Zeile oder Karte ihre Knöpfe (dasselbe wie ein Klick, Löschen zuletzt), dazu Text bzw.
+// Markiertes kopieren und Links. Nichts Passendes: das Menü des Browsers. Umschalt + rechte Maustaste: immer das Menü des Browsers.
+const FELD = 'input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=file]):not([type=range]):not([type=color]), textarea, [contenteditable=""], [contenteditable="true"]';
+const ZEILE = 'tr, li, [role="listitem"], [role="row"], [role="treeitem"], .karte, .kachel, .bt-karte, .kq-zeile, fieldset';
+const kopieren = (t: string) => void navigator.clipboard?.writeText(t).then(() => hinweis('Kopiert.'), () => hinweis('Kopieren bitte mit Strg+C.'));
+const knopfText = (b: HTMLElement) => (b.getAttribute('aria-label') || b.textContent || b.title || '').replace(/\s+/g, ' ').trim();
+const sichtbar = (b: HTMLElement) => !!(b.offsetWidth || b.offsetHeight) && getComputedStyle(b).visibility !== 'hidden';
+function feldPunkte(f: HTMLInputElement | HTMLTextAreaElement | HTMLElement): Menuepunkt[] {
+  const ro = 'readOnly' in f ? (f as HTMLInputElement).readOnly || (f as HTMLInputElement).disabled : false;
+  const sel = 'selectionStart' in f ? ((f as HTMLInputElement).selectionEnd ?? 0) > ((f as HTMLInputElement).selectionStart ?? 0) : !!String(getSelection() ?? '');
+  const tun = (c: string) => () => { f.focus(); document.execCommand(c); };
+  return [{ titel: 'Rückgängig', kuerzel: 'Strg+Z', tun: tun('undo'), gesperrt: ro },
+    { titel: 'Ausschneiden', kuerzel: 'Strg+X', tun: tun('cut'), gesperrt: ro || !sel },
+    { titel: 'Kopieren', kuerzel: 'Strg+C', tun: tun('copy'), gesperrt: !sel },
+    { titel: 'Einfügen', kuerzel: 'Strg+V', gesperrt: ro, tun: () => void navigator.clipboard?.readText().then((t) => { f.focus(); document.execCommand('insertText', false, t); }, () => hinweis('Einfügen bitte mit Strg+V – der Browser erlaubt das hier nicht.')) },
+    { titel: 'Alles markieren', kuerzel: 'Strg+A', tun: () => { f.focus(); if ('select' in f) (f as HTMLInputElement).select(); else document.execCommand('selectAll'); } }];
+}
+function zeilenPunkte(t: Element): Menuepunkt[] {
+  let z: Element | null = t.closest(ZEILE);
+  while (z && (z.getBoundingClientRect().height > innerHeight * 0.75 || !z.querySelector('button, a[href]'))) z = z.parentElement?.closest(ZEILE) ?? null;
+  const knoepfe: Menuepunkt[] = [], gesehen = new Set<string>();
+  if (z) for (const b of Array.from(z.querySelectorAll<HTMLElement>('button:not([disabled]):not([role="tab"]):not([role="menuitem"])'))) {
+    const tx = knopfText(b);
+    if (!tx || !sichtbar(b) || gesehen.has(tx) || /^[▸▾▴▹◂›‹»«×✕⋯…]+$/.test(tx) || b.closest('.kontextmenue')) continue;
+    gesehen.add(tx); knoepfe.push({ titel: tx, tun: () => b.click(), gefahr: /lösch|entfern|🗑|papierkorb/i.test(`${tx} ${b.title}`) });
+  }
+  const sel = String(getSelection() ?? '').trim(), link = t.closest<HTMLAnchorElement>('a[href]'), extra: Menuepunkt[] = [];
+  if (sel) extra.push({ titel: 'Kopieren', kuerzel: 'Strg+C', tun: () => kopieren(sel) });
+  else if (z) { const zt = (z as HTMLElement).innerText.replace(/\n{2,}/g, '\n').trim(); if (zt && zt.length < 2000) extra.push({ titel: 'Text kopieren', tun: () => kopieren(zt.replace(/\t/g, ' ')) }); }
+  if (link && !/^javascript:/i.test(link.getAttribute('href') ?? '')) extra.push({ titel: 'Link öffnen', tun: () => link.click() }, { titel: 'Link kopieren', tun: () => kopieren(link.href) });
+  if (!knoepfe.length && !link) return sel ? extra : [];   // ohne Knöpfe nur, wenn etwas markiert ist – sonst das Menü des Browsers
+  const gefahr = knoepfe.filter((k) => k.gefahr), normal = knoepfe.filter((k) => !k.gefahr);
+  return [...normal.slice(0, HOECHSTENS - extra.length - (gefahr.length ? 1 : 0)), ...extra, ...gefahr.slice(0, 1)];   // Löschen immer zuletzt
+}
+function ueberall(e: MouseEvent): void {
+  if (e.defaultPrevented || e.shiftKey || matchMedia('(pointer: coarse)').matches) return;   // eigenes Menü der App · Browser gewünscht · Touch
+  const t = e.target instanceof Element ? e.target : (e.target as Node | null)?.parentElement;
+  if (!t || t.closest('.kontextmenue, canvas, iframe, embed, object, video')) return;
+  const f = t.closest<HTMLElement>(FELD);
+  const punkte = f ? feldPunkte(f) : zeilenPunkte(t);
+  if (punkte.length) zeigeMenue(e, punkte);
+}
+
 export function Kontextmenue() {
   const zu = () => setMenue(null);
+  // als letzte Stelle (Blasen bis zum Dokument): eigene Menüe der Apps haben preventDefault schon gerufen
+  document.addEventListener('contextmenu', ueberall);
+  onCleanup(() => document.removeEventListener('contextmenu', ueberall));
   // Esc schließt nur das Menü – nicht zugleich, was darunter auf Esc hört (z. B. die Auswahl)
   const taste = (e: KeyboardEvent) => { if (e.key === 'Escape' && menue()) { e.preventDefault(); e.stopPropagation(); zu(); } };
   const draussen = (e: MouseEvent) => { if (!(e.target as Element).closest?.('.kontextmenue')) zu(); };
