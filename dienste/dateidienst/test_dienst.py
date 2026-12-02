@@ -69,6 +69,11 @@ def main() -> None:
         assert sorted(d["pfad"] for d in r["dateien"]) == ["Notiz.txt", "Pläne/Grundriss EG.pdf"] and not r["abgeschnitten"], r   # mit Unterordnern
         r = c.post("/datei", json={"zugang": z, "pfad": "2026-01 Haus A/Pläne/Grundriss EG.pdf"}, headers=k)
         assert r.status_code == 200 and len(r.content) == 3_000_009 and r.content.startswith(b"%PDF")
+        # Prüfsummen (Dubletten-Schutz): nur lesen; was fehlt, steht nicht im Ergebnis
+        import hashlib
+        r = c.post("/pruefsummen", json={"zugang": z, "pfad": "2026-01 Haus A", "pfade": ["Notiz.txt", "gibt es nicht.pdf"]}, headers=k).json()
+        assert r["summen"] == {"Notiz.txt": hashlib.sha256(b"Hallo").hexdigest()}, r
+        assert c.post("/pruefsummen", json={"zugang": z, "pfad": "", "pfade": ["x"] * 201}, headers=k).status_code == 400
         r = c.post("/liste", json={"zugang": z, "pfad": "gibt/es/nicht"}, headers=k)
         assert r.status_code == 404, (r.status_code, r.text)
         assert c.post("/liste", json={"zugang": z, "pfad": "../.."}, headers=k).status_code == 400
