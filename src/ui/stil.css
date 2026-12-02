@@ -1086,7 +1086,7 @@ html[data-oben="2"][data-oben-zeigen] .abfolge { display: flex; position: fixed;
 /* Linke Seite rollt als Ganzes (Ansichten, Kalender, Abschnitte untereinander) – nur die Kopfzeile mit der Heftzwecke bleibt stehen */
 /* Gerollt wird innen – so liegt der Scrollbalken innerhalb des abgerundeten Rahmens und schneidet die Ecken nicht ab */
 .platz-links > .platz-kopf { flex: none; padding-bottom: calc(4 * var(--px)); }
-.platz-rollen { flex: 1; min-height: 0; overflow-y: auto; margin-bottom: calc(calc(10 * var(--px)) * var(--rund)); display: flex; flex-direction: column; } .platz-rollen > * { flex-shrink: 0; }
+.platz-rollen { flex: 1; min-height: 0; overflow-y: auto; margin-bottom: calc(calc(10 * var(--px)) * var(--rund)); display: flex; flex-direction: column; } .platz-rollen > * { flex: none; }   /* links rollt die ganze Spalte – Baum, Ansichten, Zusätze je in voller Höhe */
 /* Fotos */
 .foto-kachel { margin: 0; display: flex; flex-direction: column; gap: calc(4 * var(--px)); } .foto-kachel img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: var(--still); }
 .foto-kachel figcaption { font-size: calc(12 * var(--px)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: calc(16 * var(--px)); }

@@ -22,6 +22,10 @@ await Z.nth(1).click({ button: 'right' }); await a.getByRole('menuitem', { name:
 ok((await imKorb()).length === 2, 'rechte Maustaste: „In den Korb“');
 ok(await rechts.getByRole('tab', { name: 'Korb' }).getAttribute('aria-selected') === 'true' && await rechts.locator('.korb-zeile').count() === 2, 'rechts der Reiter „Korb“ mit beiden');
 await rechts.locator('.korb-zeile').first().getByRole('button', { name: /aus dem Korb nehmen/ }).click(); await a.waitForTimeout(400);
+// Doppelklick wie bisher: Reiter „Position“ nach vorn (kein eigenes Fenster), kein Wort markiert
+await rechts.getByRole('tab', { name: 'Korb' }).click(); await Z.nth(3).dblclick(); await a.waitForTimeout(400);
+ok(await rechts.getByRole('tab', { name: 'Position' }).getAttribute('aria-selected') === 'true' && await a.locator('.schwebefenster').count() === 0 && await a.evaluate(() => String(getSelection())) === '', 'Doppelklick: Reiter „Position“ vorn');
+await rechts.getByRole('tab', { name: 'Korb' }).click();
 ok((await imKorb()).length === 1, '✕ nimmt eine heraus');
 await a.getByRole('button', { name: 'Rückgängig' }).first().click(); await a.waitForTimeout(500);
 ok((await imKorb()).length === 2, 'Rückgängig legt sie zurück');

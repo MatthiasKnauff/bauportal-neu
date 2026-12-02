@@ -893,7 +893,7 @@ export function AnsichtZeigen(p: { modul: Beipackzettel; ansicht: Ansicht }) {
     const verbund = !!p.modul.nachschlagen!.find((n) => n.name === nn)?.verbund;
     return <Nachschlagen schluessel={`${p.modul.id}.${p.ansicht.id}`} nachschlag={p.modul.nachschlagen!.find((n) => n.name === nn)!}
       knoepfe={[...(verbund ? baudatenKnoepfe(nn) : []), ...(ANSICHT_ANPASSUNG[`${p.modul.id}.${p.ansicht.id}`]?.knoepfe?.({}) ?? [])]}
-      {...(verbund ? { filtern: true, baumTitel: 'Kataloge', alleTitel: 'Alle Kataloge', linksUnten: <PreiseLinks /> } : {})}
+      {...(verbund ? { filtern: true, baumTitel: 'Kataloge', alleTitel: 'Alle Kataloge', linksUnten: <PreiseLinks />, linksZuerst: true } : {})}
       zusatz={mitKorb ? (z) => <><KorbKnopf quelle={nn} zeile={z} />{zusatz?.(z)}</> : zusatz} {...(mitKorb ? korbStellschrauben(nn) : {})} />;
   }
   return <ObjektAnsicht schluessel={`${p.modul.id}.${p.ansicht.id}`} modell={modell(p.ansicht.objekt!)} baum={p.ansicht.baum} linksFilter={p.ansicht.linksFilter} suchArten={p.ansicht.suchArten} anpassung={anpassung(p.ansicht.objekt!, `${p.modul.id}.${p.ansicht.id}`)} fest={p.ansicht.filter ? () => p.ansicht.filter! : undefined} />;

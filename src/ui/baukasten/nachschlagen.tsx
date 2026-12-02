@@ -5,7 +5,7 @@ import { Show, createEffect, createMemo, createSignal, on, type JSX } from 'soli
 import type { Zeile } from '../../kern/befehl';
 import type { ObjektModell } from '../../kern/modell';
 import type { Nachschlag } from '../../kern/modul';
-import { Rahmen } from './rahmen';
+import { Rahmen, type RahmenSteuer } from './rahmen';
 import type { Knopf } from './menueleiste';
 import { Baum, type Knoten } from './baum';
 import { Tabelle } from './tabelle';
@@ -37,7 +37,9 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zu
    *  gerechnet; baumTitel/alleTitel: Beschriftung links (z. B. „Kataloge“ und „Alle Kataloge“ wie bisher in den Baudaten) */
   filtern?: boolean; baumTitel?: string; alleTitel?: string;
   /** unter dem Baum links (z. B. der Stand der Preise wie bisher in den Baudaten) */
-  linksUnten?: JSX.Element }) {
+  linksUnten?: JSX.Element;
+  /** links zuerst die Gliederung, darunter die Ansichten der App (wie bisher die Kataloge über den Werkzeugen der Baudaten) */
+  linksZuerst?: boolean }) {
   const n = p.nachschlag;
   // Für Tabelle und Karte wie ein Objekt beschrieben – ohne Rechte zum Schreiben
   const m: ObjektModell = { name: n.name, titel: n.titel, titelMehrzahl: n.titelMehrzahl, anzeigeFeld: n.anzeigeFeld, felder: n.felder, rechte: { lesen: [], schreiben: [], loeschen: [] } };
@@ -46,6 +48,7 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zu
   const [zeilen, setZeilen] = createSignal<Zeile[]>([]);
   const [gesamt, setGesamt] = createSignal<number | null>(null);
   const [gewaehlt, setGewaehlt] = createSignal<string | null>(null);
+  let rahmen: RahmenSteuer | undefined;   // Doppelklick (wie bisher in den Baudaten): Reiter „Position“ nach vorn, rechts aufklappen
   const [fehler, setFehler] = createSignal('');
   const [aeste, setAeste] = createSignal<{ pfad: string[]; anzahl: number }[]>([]);
   let abfrage = 0, laedt = false;
@@ -106,8 +109,8 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zu
   };
   const hinweisRechts = `Eine ${n.titel} anklicken, um sie hier zu sehen.`;
   const zaehler = () => (gesamt() === null ? 'lädt …' : `${gesamt()!.toLocaleString('de-DE')} ${gesamt() === 1 ? n.titel : n.titelMehrzahl}`);
-  return (
-    <Rahmen schluessel={p.schluessel}
+  return (<>
+    <Rahmen schluessel={p.schluessel} baumZuerst={p.linksZuerst} steuer={(st) => (rahmen = st)}
       knoepfe={[...(p.knoepfe ?? []), { titel: 'Excel', zeichen: 'export', gruppe: 'Datei', rechts: true, tun: () => void excel() }]}
       menueMitte={<>
         <input class="suche" type="search" placeholder={`${n.titelMehrzahl} durchsuchen (Nummer oder Text)`} aria-label="Suchen" value={suche()} onInput={(e) => setSuche(e.currentTarget.value)} />
@@ -117,7 +120,7 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zu
         <Baum titel={p.baumTitel ?? `Gliederung ${n.titelMehrzahl}`} knoten={knoten()} gewaehlt={ast()} onWahl={setAst} />{p.linksUnten}</>}
       inhalt={<>
         <Show when={fehler()}><p class="still-text" role="alert">{fehler()}</p></Show>
-        <Tabelle modell={m} zeilen={zeilen()} gewaehlt={gewaehlt()} onWahl={(id) => { setGewaehlt(id); if (id) p.detailsReiter?.onWahl(null); }} reihenfolgeFest onEnde={weiter} zeilenMenue={p.zeilenMenue} zeilenKlasse={p.zeilenKlasse}
+        <Tabelle modell={m} zeilen={zeilen()} gewaehlt={gewaehlt()} onWahl={(id) => { setGewaehlt(id); if (id) p.detailsReiter?.onWahl(null); }} reihenfolgeFest onEnde={weiter} zeilenMenue={p.zeilenMenue} zeilenKlasse={p.zeilenKlasse} onDoppelklick={(z) => { setGewaehlt(z.id); p.detailsReiter?.onWahl(null); rahmen?.detailsZeigen(); }}
           filter={p.filtern ? entwurf() : undefined} onFilter={p.filtern ? (f, t) => setEntwurf({ ...entwurf(), [f]: t }) : undefined} onFilterFest={p.filtern ? spalteFest : undefined}
           leer={gesamt() === 0 ? (aeste().length ? 'Kein Treffer.' : `Noch keine ${n.titelMehrzahl} – sie kommen über Verwaltung → Updates.`) : 'lädt …'} />
       </>}
@@ -125,5 +128,5 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zu
         reiter={p.detailsReiter ? () => p.detailsReiter!.reiter : undefined} reiterGewaehlt={p.detailsReiter?.wahl()} onReiterGewaehlt={p.detailsReiter?.onWahl} />}</Show>
         : p.detailsReiter ? <ReiterOhneWahl hinweis={hinweisRechts} r={p.detailsReiter} /> : undefined}
       detailsHinweis={hinweisRechts} />
-  );
+  </>);
 }

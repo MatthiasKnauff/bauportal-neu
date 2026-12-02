@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-02-baudaten-doppelklick', zeit: '2026-12-02T17:00', stand: 'NEU', app: 'kataloge', ansicht: 'positionen', titel: 'Baudaten: Doppelklick wie bisher, Kataloge oben links',
+    text: 'Doppelklick auf eine Position zeigt sie wie bisher rechts im Reiter „Position“ (auch wenn gerade der Korb vorn ist; ein zugeklappter Bereich rechts klappt auf). Links stehen die Kataloge jetzt oben in voller Höhe, darunter die Preise und die Ansichten; die Liste zeigt wie bisher nur den mittleren Preis (von/bis über die Spaltenwahl). In allen Tabellen markiert ein Doppelklick kein Wort mehr.' },
   { id: '2026-12-02-plan-detail-druck', zeit: '2026-12-02T16:30', stand: 'dcd3be3', app: 'bauzeitenplan', titel: 'Bauzeitenplan drucken: Grob · Mittel · Fein',
     text: 'Beim Drucken des Bauzeitenplans steht jetzt „Detail“: Grob druckt nur die obersten Gruppen, Mittel die Gruppen mit den innersten zugeklappt, Fein alle Leistungen. Vorgewählt ist, was die Ansicht gerade zeigt.' },
   { id: '2026-12-02-baudaten-wie-bisher', zeit: '2026-12-02T16:00', stand: 'e73512c', app: 'kataloge', ansicht: 'positionen', titel: 'Baudaten wie bisher: alle Kataloge in einer Liste',

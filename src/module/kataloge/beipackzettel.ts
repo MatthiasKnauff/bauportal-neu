@@ -213,7 +213,8 @@ export const katalogposition: Nachschlag = {
   name: 'katalogposition', titel: 'Position', titelMehrzahl: 'Positionen', anzeigeFeld: 'kurz',
   gliederung: ['katalog', 'bereich', 'gruppe'], suche: ['code', 'kurz', 'grundtext', 'langtext', 'stichworte'],
   verbund: { kataloge: ['position', 'importposition'], objekt: { name: 'eigene_position', titel: 'Eigene Positionen des Büros', bereich: 'bereich' }, namen: { Positionen: 'Positionsdatenbank' } },
-  felder: [{ name: 'katalog', titel: 'Katalog', art: 'text', gruppe: 'Gliederung' }, ...position.felder.filter((f) => f.name !== 'sammlung')],
+  // in der Liste wie bisher nur der mittlere Preis (von/bis über die Spaltenwahl)
+  felder: [{ name: 'katalog', titel: 'Katalog', art: 'text', gruppe: 'Gliederung' }, ...position.felder.filter((f) => f.name !== 'sammlung').map((f) => (f.name === 'ep_von' || f.name === 'ep_bis' ? { ...f, inListe: false } : f))],
 };
 
 // Bauteil-Baukasten: Vorlagen je Kostengruppe (3. Ebene) mit Schichten zur Auswahl. Jede Option hängt mit einem Mengenfaktor an
