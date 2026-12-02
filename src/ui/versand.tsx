@@ -66,6 +66,8 @@ export function PostfachEinrichten(p: { postfach: string; werte: Record<string, 
 }
 
 // ---------- Verwaltung → Mail & Versand ----------
+/** Notbremse und Bündeln stehen unter Verwaltung → Meldungen (eine Stelle für alles, was das Bauportal von sich aus meldet). */
+const MELDUNGEN_FELDER = ['mail_aus', 'buendeln', 'uhrzeit'];
 export function MailVersand() {
   const m = () => modell('mailserver');
   const z = () => sicht.mailserver?.[MAILSERVER_ID];
@@ -73,7 +75,7 @@ export function MailVersand() {
   void postfachLageHolen();
   return (
     <Rahmen schluessel="verwaltung.mail" inhalt={<section class="blatt frei"><Show when={z()} fallback={<p class="still-text">Wird geladen …</p>}>{(zeile) => (
-      <Detailkarte modell={m()} zeile={zeile()} zusatz={() => (<>
+      <Detailkarte modell={m()} zeile={zeile()} verborgen={MELDUNGEN_FELDER} zusatz={() => (<>
         <p class="still-text klein-text">Postfach des Büros – über das gehen alle Mails des Bauportals, wenn niemand „von mir“ wählt. Jede Mail steht erst im Postausgang, Erinnerungen werden gebündelt.
           Eigene Postfächer richten die Benutzer:innen unter „Mein Konto“ ein.</p>
         <PostfachEinrichten postfach="buero" werte={zeile().werte} />

@@ -7,7 +7,7 @@ import type { Zeile } from '../kern/befehl';
 import type { Wert } from '../kern/modell';
 import { heuteIso } from '../kern/datum';
 import { STUFEN } from '../module/baukosten/beipackzettel';
-import { ZIEL_QUELLE, bereichVon, einstellungen, kostenzeilen, mittelabfluss, modellZeilen, rechnen, standGeaendert, standLesen, type Ansatz, type Basiszeile, type Ergebnis, type Kostenzeile } from '../module/baukosten/rechnen';
+import { ZIEL_QUELLE, bereichVon, einstellungen, kostenzeilen, mittelabfluss, modellZeilen, rechnen, standGeaendert, standLesen, type Ansatz, type Basiszeile, type Einstellungen, type Ergebnis, type Kostenzeile } from '../module/baukosten/rechnen';
 import { teileLesen } from '../module/gebaeudemodell/baukasten';
 import { mitZuschlaegen, vergleichswerte } from '../module/baukosten/kennwerte';
 import { bgfVon, rahmenVon } from './kostenrahmen';
@@ -246,14 +246,12 @@ function Kennwerte(p: Mitte) {
   const nhkSumme = () => { const ok = nhk().map((x) => x.r).filter((r): r is Exclude<typeof r, { fehlt: string }> => 'von' in r); return ok.length ? { von: ok.reduce((a, r) => a + r.summeVon, 0), bis: ok.reduce((a, r) => a + r.summeBis, 0) } : null; };
   // eigene Projekte: gültige Kostenermittlung (festgehaltener Stand) und BGF der gültigen Version des Gebäudemodells
   const eigene = createMemo(() => vergleichswerte(lebende('projekt').filter((pr) => pr.id !== d.projekt()).flatMap((pr) => {
-    const kv = kostenVersionen(pr.id)[0], ke = kv && lebende('kostenermittlung').find((k) => k.werte.version === kv.id), st = ke && standLesen(ke.werte.stand);
+    const k = festerStand(pr.id);
     const gv = lebende('version').filter((v) => v.werte.projekt === pr.id && v.werte.bereich === 'gebaeudemodell'), g = gv.find((v) => v.werte.gueltig) ?? gv[0];
-    if (!st || !g) return [];
+    if (!k || !g) return [];
     const geb = lebende('gebaeude').filter((x) => x.werte.version === g.id);
-    const an: Record<string, Ansatz> = Object.fromEntries(lebende('kostenansatz').filter((a) => a.werte.version === kv.id).map((a) => [String(a.werte.schluessel), { ep: a.werte.ep as number | null, menge: a.werte.menge as number | null }]));
-    const e = einstellungen(ke.werte);
     return [{ projekt: pr.id, name: [pr.werte.nummer, pr.werte.name].filter(Boolean).join(' '), art: String(geb[0]?.werte.nutzung ?? ''), bgf: geb.reduce((x, y) => x + bgfVon(y), 0),
-      bauwerk: rechnen(kostenzeilen(st, an), e).bauwerk, stufe: STUFEN.find((t) => t.wert === e.stufe)?.titel ?? '' }];
+      bauwerk: k.ergebnis.bauwerk, stufe: STUFEN.find((t) => t.wert === k.e.stufe)?.titel ?? '' }];
   }), art()));
   const m2 = (v: number) => `${Math.round(v).toLocaleString('de-DE')} €/m²`;
   const z = () => d.e();
@@ -337,6 +335,15 @@ function Mittelabfluss(p: Mitte) {
 }
 
 /** Kostenermittlungen (Versionen) eines Projekts – die gültige zuerst. */
+/** Festgehaltener Stand der Kostenermittlung eines Projekts (gültige Version, sonst die erste): Kennwerte eigener Projekte, Budget in „Alles offen“. */
+export function festerStand(projekt: string): { id: string; ergebnis: Ergebnis; e: Einstellungen } | null {
+  const kv = kostenVersionen(projekt)[0], ke = kv && lebende('kostenermittlung').find((k) => k.werte.version === kv.id), st = ke && standLesen(ke.werte.stand);
+  if (!kv || !ke || !st) return null;
+  const an: Record<string, Ansatz> = Object.fromEntries(lebende('kostenansatz').filter((a) => a.werte.version === kv.id).map((a) => [String(a.werte.schluessel), { ep: a.werte.ep as number | null, menge: a.werte.menge as number | null }]));
+  const e = einstellungen(ke.werte);
+  return { id: ke.id, ergebnis: rechnen(kostenzeilen(st, an), e), e };
+}
+
 export const kostenVersionen = (projekt: string) => lebende('version').filter((v) => v.werte.projekt === projekt && v.werte.bereich === 'baukosten')
   .sort((a, b) => Number(b.werte.gueltig === true) - Number(a.werte.gueltig === true) || String(a.werte.name).localeCompare(String(b.werte.name), 'de'));
 

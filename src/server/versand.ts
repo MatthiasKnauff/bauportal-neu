@@ -5,7 +5,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import { MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
-import { ortszeit, pakete, type Anhang } from '../module/verwaltung/versand';
+import { ortszeit, pakete, stumm, zurueckhalten, type Anhang } from '../module/verwaltung/versand';
 import { lvAlsX83 } from '../module/ava/gaeb';
 import { originalLesen } from './ablage';
 import { BUERO, sender, type Sender } from './postfach';
@@ -59,9 +59,19 @@ export async function anhaengeBauen(db: Db, register: Modulregister, wer: Absend
 /** Ein Durchgang: fällige Nachrichten verschicken (bzw. auf dem Testserver zurückhalten). Gibt zurück, wie viele Pakete es waren. */
 export async function versandLauf(db: Db, register: Modulregister, umgebung: string, jetzt = new Date()): Promise<number> {
   const m = register.modell('nachricht')!;
-  const N = (await db.query("select * from o_nachricht where not geloescht and stand = 'wartet'")).rows.map((z) => ({ id: z.id as string, werte: werteAus(m, z) }));
-  if (!N.length) return 0;
+  const alle = (await db.query("select * from o_nachricht where not geloescht and stand = 'wartet'")).rows.map((z) => ({ id: z.id as string, werte: werteAus(m, z) }));
+  if (!alle.length) return 0;
   const s = werteAus(register.modell('mailserver')!, (await db.query('select * from o_mailserver where id = $1', [MAILSERVER_ID])).rows[0]);
+  // Notbremse und „Benachrichtigungen aus“: was jetzt fällig ist und nicht hinausgeht, steht mit Grund als „zurückgehalten“ im Postausgang
+  const { tag } = ortszeit(jetzt), bm = register.modell('benutzer')!;
+  const still = new Set((await db.query("select * from o_benutzer where not geloescht and mails = 'aus'")).rows.map((z) => werteAus(bm, z)).filter((w) => stumm(w, tag)).map((w) => String(w.email ?? '').trim().toLowerCase()));
+  const halten: { id: string; grund: string }[] = [], N: typeof alle = [];
+  for (const n of alle) {
+    const grund = !n.werte.faellig || String(n.werte.faellig).slice(0, 10) <= tag ? zurueckhalten(n, { aus: String(s.mail_aus ?? ''), stumm: still, tag }) : null;
+    if (grund) halten.push({ id: n.id, grund }); else N.push(n);
+  }
+  if (halten.length) await vorgangAusfuehren(db, register, SYSTEM, halten.map((h) => ({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'versand', objekt: 'nachricht', art: 'aendern' as const, objektId: h.id, werte: { stand: 'zurueckgehalten', fehler: h.grund } })));
+  if (!N.length) return halten.length;
   // noch nicht eingerichtet: alles wartet weiter (außer auf dem Testserver, der ohnehin nichts verschickt)
   if (umgebung !== 'test' && !s.absender) return 0;
   const { pakete: P, lauf } = pakete(N, jetzt, { buendeln: String(s.buendeln ?? ''), uhrzeit: String(s.uhrzeit ?? ''), letzter: String(s.letzter_lauf ?? '') });

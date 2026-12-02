@@ -37,12 +37,15 @@ export const benutzer: ObjektModell = {
     // wie bisher je Benutzer:in (Mein Konto): wer an Fristen erinnert wird, die man selbst setzt
     { name: 'erinnerung', titel: 'Erinnerungen zur Frist', art: 'auswahl', alsListe: true, gruppe: 'Benutzer',
       optionen: [{ wert: '', titel: 'nur an mich' }, { wert: 'bauleitung', titel: 'an mich und die Bauleitung des Projekts' }] },
+    // Mails an mich (wie bisher „Keine Mails an mich“): Benachrichtigungen (Erinnerungen, automatische Mitteilungen) – was jemand selbst abschickt, kommt immer
+    { name: 'mails', titel: 'Benachrichtigungen per Mail', art: 'auswahl', alsKnoepfe: true, gruppe: 'Benutzer', optionen: [{ wert: '', titel: 'an' }, { wert: 'aus', titel: 'aus' }] },
+    { name: 'mails_bis', titel: 'aus bis einschließlich (leer: bis ich sie wieder anschalte)', art: 'datum', gruppe: 'Benutzer', wenn: { mails: ['aus'] } },
     { name: 'schritte_aus', titel: 'Bei „Schritt für Schritt“ ausgelassen', art: 'text', verborgen: true },   // je Benutzer:in (wie bisher), „Wetter,Bilder“
     { name: 'neu_gesehen', titel: '„Was ist neu“ gesehen bis', art: 'text', verborgen: true },   // Zeit des neuesten gesehenen Eintrags (kern/neuigkeiten)
   ],
 };
 /** Was jede:r am eigenen Konto selbst einstellt (server: /api/konto/einstellung) – sonst ändert Benutzer nur die Verwaltung. */
-export const KONTO_FELDER = ['erinnerung', 'schritte_aus', 'neu_gesehen', 'bauvorlage', 'beruf', 'kammer', 'kammernr', 'eingang_rhythmus', 'eingang_uhrzeit', 'eingang_tage'];   // Bauvorlage: App Bauantrag · Posteingang: Post & Vorgänge   // Bauvorlage: Felder der App Bauantrag
+export const KONTO_FELDER = ['erinnerung', 'mails', 'mails_bis', 'schritte_aus', 'neu_gesehen', 'bauvorlage', 'beruf', 'kammer', 'kammernr', 'eingang_rhythmus', 'eingang_uhrzeit', 'eingang_tage'];   // Bauvorlage: App Bauantrag · Posteingang: Post & Vorgänge   // Bauvorlage: Felder der App Bauantrag
 
 export const recht: ObjektModell = {
   name: 'recht',
@@ -127,6 +130,7 @@ export const ablage: ObjektModell = {
 // und von dort über den Mailserver – Erinnerungen gebündelt (ab Werk einmal am Tag), Mitteilungen gleich. Das Kennwort steht
 // wie bei der Ablage nicht hier, sondern verschlüsselt in der Datenbank. Der Testserver verschickt nie etwas.
 export const MAILSERVER_ID = '00000000-0000-4000-8000-0000000e0a11';
+export const MAIL_AUS = [{ wert: '', titel: 'normal' }, { wert: 'benachrichtigungen', titel: 'Benachrichtigungen aus' }, { wert: 'alles', titel: 'gar nichts verschicken' }];
 export const BUENDELN = [{ wert: 'tag', titel: 'einmal am Tag (empfohlen)' }, { wert: 'stunde', titel: 'einmal in der Stunde' }, { wert: 'sofort', titel: 'sofort' }];
 // Wie ein Postfach verschickt (28.11.2026, je Adresse wählbar – Büro und jede:r Benutzer:in): ein gängiger Mailserver über SMTP
 // (gesendete Mails per IMAP in „Gesendet“) oder Microsoft 365 mit Microsoft-Anmeldung – dann ist kein Kennwort gespeichert.
@@ -157,6 +161,8 @@ export const mailserver: ObjektModell = {
     // Microsoft 365: die App des Büros in Entra ID (einmal eingetragen, gilt für das Büro und alle Benutzer:innen); das Geheimnis verschlüsselt
     { name: 'm365_mandant', titel: 'Microsoft 365: Mandant (Tenant-ID oder Domäne)', art: 'text', gruppe: 'Microsoft 365' },
     { name: 'm365_app', titel: 'Microsoft 365: Anwendungs-ID (Client-ID) der App', art: 'text', gruppe: 'Microsoft 365' },
+    // Notbremse (wie bisher „Mailversand aus“): Benachrichtigungen für alle aus – oder gar nichts mehr hinaus; was zurückgehalten wird, steht im Postausgang
+    { name: 'mail_aus', titel: 'Mails des Bauportals', art: 'auswahl', alsKnoepfe: true, gruppe: 'Notbremse', optionen: MAIL_AUS },
     { name: 'buendeln', titel: 'Erinnerungen bündeln', art: 'auswahl', optionen: BUENDELN, kartenBreite: 4, gruppe: 'Zurückhaltend' },
     { name: 'uhrzeit', titel: 'täglich um (z. B. 07:00)', art: 'text', kartenBreite: 2, gruppe: 'Zurückhaltend' },
     { name: 'letzter_lauf', titel: 'Zuletzt gebündelt', art: 'text', verborgen: true },   // „2026-11-27“ bzw. „2026-11-27T07“ – führt die Versandstelle selbst
@@ -177,7 +183,7 @@ export const postfach: ObjektModell = {
     ...VERBINDUNG,
   ],
 };
-export const NACHRICHT_STAENDE = [{ wert: 'wartet', titel: 'wartet' }, { wert: 'verschickt', titel: 'verschickt' }, { wert: 'zurueckgehalten', titel: 'zurückgehalten (Testserver)' },
+export const NACHRICHT_STAENDE = [{ wert: 'wartet', titel: 'wartet' }, { wert: 'verschickt', titel: 'verschickt' }, { wert: 'zurueckgehalten', titel: 'zurückgehalten' },
   { wert: 'fehler', titel: 'Fehler' }, { wert: 'verworfen', titel: 'verworfen' }];
 export const nachricht: ObjektModell = {
   name: 'nachricht',
@@ -185,7 +191,8 @@ export const nachricht: ObjektModell = {
   titelMehrzahl: 'Postausgang',
   anzeigeFeld: 'betreff',
   sortierFeld: 'faellig',
-  rechte: { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung'] },
+  // löschen wie schreiben: wer eine Sache löscht, löscht ihre wartende Erinnerung mit (server/erinnerung.ts)
+  rechte: { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung', 'mitarbeiter'] },
   felder: [
     { name: 'an', titel: 'An (E-Mail)', art: 'email', pflicht: true, inListe: true, breite: 220, gruppe: 'Nachricht' },
     { name: 'kontakt', titel: 'Kontakt', art: 'verweis', ziel: 'kontakt', spalte: true, breite: 200, gruppe: 'Nachricht' },
@@ -194,6 +201,7 @@ export const nachricht: ObjektModell = {
     { name: 'anhaenge', titel: 'Anhänge (entstehen beim Versand)', art: 'langtext', verborgen: true },   // je Zeile „druck|Ausdruck|Kennung“ oder „x83|LV“ (versand.ts)
     { name: 'art', titel: 'Art', art: 'auswahl', inListe: true, breite: 110, kartenBreite: 2, gruppe: 'Versand',
       optionen: [{ wert: 'mitteilung', titel: 'Mitteilung (gleich)' }, { wert: 'erinnerung', titel: 'Erinnerung (gebündelt)' }] },
+    { name: 'automatisch', titel: 'Benachrichtigung (vom Bauportal von sich aus)', art: 'ja_nein', verborgen: true },
     { name: 'faellig', titel: 'Fällig ab (leer: gleich)', art: 'datum', inListe: true, breite: 110, kartenBreite: 2, gruppe: 'Versand' },
     { name: 'stand', titel: 'Stand', art: 'auswahl', optionen: NACHRICHT_STAENDE, inListe: true, breite: 130, kartenBreite: 2, gruppe: 'Versand' },
     { name: 'verschickt_am', titel: 'Verschickt am', art: 'text', spalte: true, breite: 150, gruppe: 'Versand' },
@@ -445,7 +453,7 @@ export const verwaltung: Beipackzettel = {
     { id: 'benutzer', titel: 'Benutzer', abschnitt: 'Einstellungen', zeichen: 'personen', objekt: 'benutzer', baum: ['rolle'], bereich: 'mitarbeiter' },
     { id: 'rechte', titel: 'Rollen & Rechte', abschnitt: 'Einstellungen', zeichen: 'schluessel', bereich: 'mitarbeiter', hilfe: 'Wer darf was: je Rolle und App „an · nur lesen · aus“, aufklappbar je Art von Eintrag sehen, ändern, löschen. Unter „Wer darf was?“ Ausnahmen für einzelne Personen (＋ zusätzlich, − entzogen). Unter „Verwaltung“ je Rolle, welche Bereiche der Verwaltung sie sehen oder ändern darf. Rollen lassen sich anlegen (als Kopie einer vorhandenen), umbenennen und löschen, solange niemand sie hat.' },
     { id: 'ablage', titel: 'Ablage & Server', abschnitt: 'Einstellungen', zeichen: 'dateien', bereich: 'ablage', einstellungen: 'ablage', hilfe: 'Verbindung zum Dateiserver (Freigabe, Benutzer, Kennwort) für Pläne & Dateien und die Projektordner.' },
-    { id: 'mail', titel: 'Mail & Versand', abschnitt: 'Einstellungen', zeichen: 'senden', bereich: 'mail', einstellungen: 'mailserver', hilfe: 'Die zentrale Versandstelle: Mailserver (SMTP, Kennwort), Absender und wie zurückhaltend Erinnerungen gebündelt werden.' },
+    { id: 'mail', titel: 'Mail & Versand', abschnitt: 'Einstellungen', zeichen: 'senden', bereich: 'mail', einstellungen: 'mailserver', hilfe: 'Die zentrale Versandstelle: Mailserver (SMTP, Kennwort) und Absender. Notbremse und Bündeln der Erinnerungen stehen unter Meldungen.' },
     { id: 'vorlagen', titel: 'Vorlagen', abschnitt: 'Büro', zeichen: 'drucken', objekt: 'drucklayout', baum: ['ausdruck'], bereich: 'buero',
       hilfe: 'Die Layouts der Ausdrucke: je Ausdruck benannte Layouts mit frei verschiebbaren Feldern (Logo, Absender, Empfänger, Datum, Betreff …) und dem Bereich, in dem der Inhalt fließt. „Layout bearbeiten“ öffnet den Ausdruck mit dem jüngsten Eintrag als Muster; dasselbe geht in jeder Druckvorschau unter „Layout“. Gewählt wird ein Layout wie eine Vorlage unter „Einstellungen der Seite“.' },
     { id: 'variablen', titel: 'Eigene Variablen', abschnitt: 'Büro', zeichen: 'liste', objekt: 'druckvariable', bereich: 'buero',
@@ -455,10 +463,10 @@ export const verwaltung: Beipackzettel = {
     // Einstellungen der Apps (wie bisher Verwaltung → Apps): fürs ganze Büro – ⚙ in einer App führt direkt zu ihrer Seite
     { id: 'app_bauantrag', titel: 'Bauantrag', abschnitt: 'Apps', zeichen: 'bauantrag', einstellungen: 'bauantrag_einstellung', appEinstellungen: 'bauantrag',
       hilfe: 'Einstellungen der App Bauantrag fürs ganze Büro – z. B. von welcher Seite die Vordrucke für NRW geholt werden (täglich und mit „Aus dem Netz holen“).' },
-    { id: 'app_post', titel: 'Post & Vorgänge', abschnitt: 'Apps', zeichen: 'einstellungen', einstellungen: 'post_einstellung', appEinstellungen: 'post',
-      hilfe: 'Erinnerungen aus dem Bauzeitenplan (wie bisher): Kommt eine Firma zum ersten Mal auf die Baustelle, bekommt die Bauleitung des Projekts einige Tage vorher eine Erinnerung; Gewerke ohne Firma stehen zusammen in einer Erinnerung „Firma noch offen“. Verschickt wird gebündelt über die zentrale Versandstelle – Uhrzeit und Bündeln stehen unter Verwaltung → Mail & Versand.\n\nWas „Alles offen“ und „Zu tun“ zeigen, steht unter „Zu-tun-Regeln“.' },
-    { id: 'app_zutun', titel: 'Zu-tun-Regeln', abschnitt: 'Apps', zeichen: 'einstellungen', objekt: 'zutun_regel',
-      hilfe: 'Wie bisher die automatischen Aufgaben: je Regel an oder aus, für wen (leer: alle), für welche Projekte (alle, die man sieht, oder nur die, in denen man Mitglied ist) und ab welcher Schwelle – z. B. Rechnungsprüfung 7 Tage vor Fristende, Vergabe 6 Wochen vor Baubeginn. Gilt fürs ganze Büro; jede:r kann unter Mein Konto für sich abweichen. Einzelne Punkte stellt man in „Alles offen“ rechts mit „Später“ zurück oder blendet sie aus.' },
+    // Meldungen (02.12.2026, „maximal einfach“): alles, was das Bauportal von sich aus meldet, auf EINER Seite – Notbremse, Bündeln,
+    // Hinweise in „Alles offen“ (Zu-tun-Regeln) mit Zähler, Erinnerungen aus dem Bauzeitenplan. ⚙ in Post & Vorgänge führt hierher.
+    { id: 'meldungen', titel: 'Meldungen', abschnitt: 'Einstellungen', zeichen: 'glocke', appEinstellungen: 'post',
+      hilfe: 'Alles, was das Bauportal von sich aus meldet, an einer Stelle – zurückhaltend voreingestellt.\n\nNotbremse: Benachrichtigungen für alle aus oder gar keine Mails mehr; was dabei fällig wird, steht als „zurückgehalten“ im Postausgang. Erinnerungen gehen gebündelt hinaus (ab Werk einmal am Tag um 07:00) und nie mehr als drei Tage nach ihrem Termin.\n\nHinweise in „Alles offen“: je Art an oder aus, für wen, für welche Projekte und ab welcher Schwelle – die Zahl daneben zeigt, wie viele Hinweise die Art gerade erzeugt. Jede:r kann unter Mein Konto → Meldungen für sich abweichen oder am Hinweis selbst „Diese Art nicht mehr zeigen“ wählen.' },
     { id: 'ki', titel: 'KI', abschnitt: 'Einstellungen', zeichen: 'assistent', objekt: 'ki_anbindung', bereich: 'ki' },
     { id: 'ratschlaege', titel: 'Ratschläge', abschnitt: 'Prüfung', zeichen: 'liste_aufgaben', objekt: 'pruefrat', bereich: 'pruefung', baum: ['stand'] },
     { id: 'pruefki', titel: 'Prüf-KI', abschnitt: 'Prüfung', zeichen: 'pruefung', objekt: 'pruefzugang', bereich: 'pruefung' },

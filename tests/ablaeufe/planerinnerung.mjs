@@ -1,5 +1,5 @@
-// Erinnerungen aus dem Bauzeitenplan (Verwaltung → Apps → Post & Vorgänge, wie bisher): erster Einsatz einer Firma → Erinnerung an die
-// Bauleitung des Projekts mit Vorlauf im Postausgang; Termin verschoben → Erinnerung zieht mit; Einstellung aus → verworfen.
+// Erinnerungen aus dem Bauzeitenplan (Verwaltung → Meldungen, wie bisher): erster Einsatz einer Firma → Erinnerung an die
+// Bauleitung des Projekts mit Vorlauf im Postausgang; Termin verschoben → Erinnerung zieht mit; Einstellung aus → gelöscht.
 // Läuft nach f2.mjs
 import { chromium } from 'playwright';
 const B = 'http://localhost:8000';
@@ -40,12 +40,16 @@ ok((await erinnerungen()).length === E.length, 'zweiter Lauf: nichts doppelt');
 await tun([{ objekt: 'zeitplan', art: 'aendern', objektId: o.zeitplan.find((z) => z.werte.version === v).id, werte: { anfang: montag(35) } }]);
 await laufen();
 E = await erinnerungen();
-ok(E.filter((x) => x.werte.quelle.includes(`|k:${firma.id}|`)).map((x) => x.werte.stand).sort().join(',') === 'verworfen,wartet', 'verschoben: alte verworfen, neue wartet');
+ok(E.filter((x) => x.werte.quelle.includes(`|k:${firma.id}|`)).map((x) => x.werte.stand).sort().join(',') === 'wartet', 'verschoben: alte gelöscht, neue wartet');
 
-// Einstellungen von Post & Vorgänge (⚙ → Verwaltung → Apps): aus → alles Wartende verworfen
+// Versuch im Plan gelöscht (02.12.2026: Meldungen sammeln sich nicht an): die Leistung weg → ihre wartende Erinnerung ist gleich mit weg – ohne eigenen Lauf
+await tun([{ objekt: 'vorgang', art: 'loeschen', objektId: rohbau }]); await a.waitForTimeout(3500);
+ok((await erinnerungen()).every((x) => !x.werte.quelle.includes(`|k:${firma.id}|`)), 'Leistung gelöscht: ihre Erinnerung ist gleich mit gelöscht (nicht nur verworfen)');
+ok(!((await S()).nachricht ?? []).some((x) => !x.geloescht && x.werte.stand === 'verworfen'), 'im Postausgang sammelt sich nichts „verworfen“ an');
+// ⚙ in Post & Vorgänge → Verwaltung → Meldungen: aus → alles Wartende gelöscht
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Post & Vorgänge$/ }) }).click(); await a.waitForTimeout(600);
 await a.locator('.kopf').getByRole('button', { name: 'Einstellungen' }).click(); await a.waitForTimeout(600);
-ok(await a.getByRole('heading', { name: 'Einstellungen Post & Vorgänge' }).isVisible().catch(() => false) || (await a.locator('main').innerText()).includes('Einstellungen Post & Vorgänge'), 'Einstellungsseite mit Titel');
+ok(await a.locator('.platz-mitte').getByRole('heading', { name: 'Meldungen', exact: true }).count() === 1, '⚙ führt zu Verwaltung → Meldungen');
 const haken = a.getByLabel('Erinnerungen aus den Bauzeitenplänen verschicken');
 ok(await haken.isChecked(), 'Einstellungen: ab Werk an');
 ok((await a.getByLabel(/^Vorlauf/).inputValue()) === '7', 'Vorlauf ab Werk 7 Tage');

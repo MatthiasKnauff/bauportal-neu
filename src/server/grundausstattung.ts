@@ -4,7 +4,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import { ROLLEN, rolleId } from '../kern/rechte';
 import { SYSTEM, tabelle, type Db } from './db';
-import { befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
+import { befehlAusfuehren, vorgangAusfuehren, ALLES_GESEHEN } from './protokoll';
+import type { Befehl } from '../kern/befehl';
 import { MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
 import { POST_EINSTELLUNG_AB_WERK, POST_EINSTELLUNG_ID } from '../module/post/beipackzettel';
 import { ZUTUN_REGELN } from '../module/post/zutun';
@@ -37,11 +38,15 @@ export async function grundausstattung(db: Db, register: Modulregister): Promise
     if ((await db.query('select 1 from o_rolle where id = $1', [r.id])).rowCount) continue;
     await system('rolle', r.id, { titel: r.titel, erklaerung: r.erklaerung, alle_projekte: r.alleProjekte, kennung: r.name });
   }
-  // Rechte ab Werk: je Rolle und Objekt ein Eintrag. Vorhandene (vom Büro geänderte) bleiben, wie sie sind.
-  const da = new Set((await db.query('select id from o_recht')).rows.map((z) => z.id as string));
+  // Rechte ab Werk: je Rolle und Objekt ein Eintrag. Was das Büro geändert hat, bleibt, wie es ist; was nie jemand geändert hat,
+  // folgt dem Stand ab Werk (z. B. ein neues Recht, das eine Regel braucht).
+  const da = new Map((await db.query('select id, lesen, schreiben, loeschen from o_recht')).rows.map((z) => [z.id as string, z]));
+  const geaendert = new Set((await db.query("select distinct objekt_id from kern_befehl where objekt = 'recht' and art = 'aendern' and benutzer_id <> $1", [SYSTEM.id])).rows.map((z) => String(z.objekt_id)));
   const recht = async (r: string, objekt: string, w: { lesen: boolean; schreiben: boolean; loeschen: boolean }) => {
-    const id = festeKennung(`recht:${r}:${objekt}`);
-    if (!da.has(id)) await system('recht', id, { rolle: rolleId(r), objekt, ...w });
+    const id = festeKennung(`recht:${r}:${objekt}`), x = da.get(id);
+    if (!x) await system('recht', id, { rolle: rolleId(r), objekt, ...w });
+    else if (!geaendert.has(id) && (x.lesen !== w.lesen || x.schreiben !== w.schreiben || x.loeschen !== w.loeschen))
+      await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'recht', art: 'aendern', objektId: id, werte: w, gesehen: ALLES_GESEHEN });
   };
   for (const r of ROLLEN) {
     if (r.name === 'admin') continue;   // darf immer alles
@@ -81,6 +86,9 @@ export async function grundausstattung(db: Db, register: Modulregister): Promise
     if ((await db.query('select 1 from o_design where id = $1', [id])).rowCount) continue;
     await system('design', id, { name: v.name, hell: JSON.stringify(v.design.hell), dunkel: JSON.stringify(v.design.dunkel), quelle: 'vorinstalliert', gruppe: v.gruppe, beschreibung: v.beschreibung });
   }
+  // Erinnerungen, die früher bei gelöschten oder geänderten Sachen nur „verworfen“ wurden: gelöscht wie heute (sie sammeln sich sonst an)
+  const verworfen = (await db.query("select id from o_nachricht where stand = 'verworfen' and art = 'erinnerung' and coalesce(quelle, '') <> '' and not geloescht")).rows;
+  if (verworfen.length) await vorgangAusfuehren(db, register, SYSTEM, verworfen.map((z) => ({ id: randomUUID(), objekt: 'nachricht', art: 'loeschen', objektId: String(z.id), gesehen: ALLES_GESEHEN } as Befehl)));
   // Bauherr:in aus dem Text einer Übernahme: einmal dem Kontakt zuordnen
   await bauherrZuordnen(db, register);
 }

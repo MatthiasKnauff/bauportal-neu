@@ -155,3 +155,20 @@ test('Zu-tun-Regeln: Skonto, Vergabe vor Baubeginn, Firma fehlt, Tagesbericht fe
   assert.ok(!an({ rg: nurFuer }).some((x) => x.key === 's:r1'), 'nur für andere');
   assert.equal(zt.spaeterBis(heute, 'montag'), '2026-12-07'); assert.equal(zt.spaeterBis(heute, 'morgen'), '2026-12-02');
 });
+
+test('Leistungen im Verzug (Ende vorbei, nicht fertig) und Budget überschritten (mit Toleranz)', () => {
+  const heute = '2026-12-02';
+  const leer = { ich: { id: 'ich', email: '' }, heute, aufgaben: [], eintraege: [], berichte: {}, vorgaenge: [], nachrichten: [], name: (o: string, id: string) => `${o}:${id}` };
+  const L = allesOffen({ ...leer, verzug: [{ projekt: 'p', firma: 'f1', leistung: 'Mauern', id: 'v1', verzug: 2, ende: '2026-11-27', ist: 60, gewerk: 'Rohbau' },
+    { projekt: 'p', firma: 'f1', leistung: 'Decke', id: 'v2', verzug: 0, ende: '2026-12-10', ist: 10 }],
+    budget: [{ projekt: 'p', id: 'k1', auftraege: 110000, budget: 100000 }, { projekt: 'q', id: 'k2', auftraege: 104000, budget: 100000 }],
+    werte: { budgetToleranz: 5 } });
+  const u = L.find((x) => x.key === 'u:v1');
+  assert.equal(u?.regel, 'verzug'); assert.equal(u?.faellig, '2026-11-27');
+  assert.match(u!.text, /Ende war 27\.11\.2026 · 60 % fertig · Rohbau/);
+  assert.ok(!L.some((x) => x.key === 'u:v2'), 'Ende noch nicht erreicht: kein Verzug');
+  const b = L.filter((x) => x.art === 'budget');
+  assert.deepEqual(b.map((x) => x.projekt), ['p'], 'innerhalb der Toleranz (5 %) kein Hinweis');
+  assert.match(b[0]!.titel, /Budget überschritten um 10\.000 €/);
+  assert.equal(b[0]!.ziel.objekt, 'kostenermittlung');
+});

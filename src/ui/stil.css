@@ -2313,6 +2313,14 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .zutun-regeln td:nth-child(3) { min-width: calc(150 * var(--px)); }
 .zutun-schwelle input { width: calc(64 * var(--px)); }
 .zutun-zurueck { padding-left: calc(18 * var(--px)); }
+/* Meldungen (Verwaltung und Mein Konto): Notbremse rot, sobald sie zieht; Zähler je Art; abgeschaltete Arten blass */
+.meld-notbremse { border: 1px solid var(--rand); border-radius: var(--rund-klein, calc(8 * var(--px))); padding: calc(4 * var(--px)) calc(12 * var(--px)) calc(10 * var(--px)); margin-bottom: calc(12 * var(--px)); }
+.meld-notbremse.aktiv { border-color: var(--gefahr); background: color-mix(in srgb, var(--gefahr) 8%, transparent); }
+.meld-notbremse h3 { margin-top: calc(8 * var(--px)); }
+.meld-felder { display: flex; flex-wrap: wrap; gap: calc(8 * var(--px)) calc(16 * var(--px)); }
+.meld-zahl { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.meld-zahl.leer { color: var(--text-still); }
+.meld-regeln tr.aus td:first-child { opacity: .6; }
 @media (max-width: 820px) {
   /* Seiten ohne eigenen Rahmen (Mein Konto, Einstellungen): Text und Felder mit Rand wie bisher, nur Karten gehen über die ganze Breite */
   .blatt.frei { padding-inline: calc(12 * var(--px)); }

@@ -1,0 +1,116 @@
+// Meldungen (02.12.2026, „maximal einfach“ – zu viele Meldungen ohne einfache Einstellung sind der Tod der Software):
+// alles, was das Bauportal von sich aus meldet, an EINER Stelle. Verwaltung → Meldungen fürs Büro: Notbremse, Bündeln,
+// Hinweise in „Alles offen“ (Zu-tun-Regeln) mit Zähler, Erinnerungen aus dem Bauzeitenplan. Mein Konto → Meldungen für mich:
+// Benachrichtigungen per Mail an/aus (auch bis zu einem Tag), an wen Fristen erinnern, Hinweise für mich abweichend, Zurückgestelltes.
+import { For, Show, createMemo, type JSX } from 'solid-js';
+import type { Wert, Werte } from '../kern/modell';
+import { ZUTUN_REGELN, regelnFuer } from '../module/post/zutun';
+import { MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
+import { POST_EINSTELLUNG_ID } from '../module/post/beipackzettel';
+import { Auswahlliste } from './baukasten/auswahlliste';
+import { FeldEingabe } from './baukasten/feld';
+import { Rahmen } from './baukasten/rahmen';
+import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
+import { darf, ich, modell, ruf } from './unterbau/api';
+import { hinweis } from './unterbau/meldungen';
+import { heuteIso } from '../kern/datum';
+import { spaltenZiehbar } from './baukasten/spalten';
+import { eigeneRegelSetzen, jeRegel } from './allesoffen';
+
+const WAHL = [{ wert: '', titel: 'wie im Büro' }, { wert: 'ja', titel: 'an' }, { wert: 'nein', titel: 'aus' }];
+const feld = (objekt: string, name: string) => modell(objekt).felder.find((f) => f.name === name)!;
+/** Zahl der Hinweise je Regel – „jetzt 3“, leer bei 0. */
+const Zaehler = (p: { n: number | undefined }) => <span class="meld-zahl" classList={{ leer: !p.n }} title="So viele Hinweise erzeugt diese Art gerade für dich">{p.n ? `jetzt ${p.n}` : '–'}</span>;
+
+/** Eine Einstellung eines einzelnen Eintrags des Büros (Mailserver, Post & Vorgänge) – gespeichert als Befehl wie überall. */
+function Einzeln(p: { objekt: string; id: string; felder: string[] }): JSX.Element {
+  const z = () => sicht[p.objekt]?.[p.id];
+  const setzen = (name: string, w: Wert) => ausfuehren({ objekt: p.objekt, art: 'aendern', objektId: p.id, werte: { [name]: w } }, feld(p.objekt, name).titel);
+  return <Show when={z()}>{(zeile) => <div class="meld-felder"><For each={p.felder}>{(n) =>
+    <FeldEingabe feld={feld(p.objekt, n)} wert={zeile().werte[n] ?? null} gesperrt={!darf(p.objekt, 'schreiben')} onWert={(w) => setzen(n, w)} />}</For></div>}</Show>;
+}
+
+/** Verwaltung → Meldungen: fürs ganze Büro. */
+export function MeldungenBuero(): JSX.Element {
+  const mail = () => sicht.mailserver?.[MAILSERVER_ID]?.werte;
+  const zahl = createMemo(() => jeRegel());
+  const zeile = (key: string) => lebende('zutun_regel').find((z) => z.werte.regel === key);
+  const regelSetzen = (key: string, n: string, w: Wert) => { const z = zeile(key); if (z) ausfuehren({ objekt: 'zutun_regel', art: 'aendern', objektId: z.id, werte: { [n]: w } }, `Zu-tun-Regel: ${feld('zutun_regel', n).titel}`); };
+  const schreiben = () => darf('zutun_regel', 'schreiben');
+  return <Rahmen schluessel="verwaltung.meldungen" inhalt={<section class="blatt frei meldungen">
+    <h2>Meldungen</h2>
+    <p class="still-text klein-text">Alles, was das Bauportal von sich aus meldet – an einer Stelle und zurückhaltend voreingestellt. Jede:r kann unter Mein Konto → Meldungen für sich abweichen.</p>
+    <Show when={mail()}>
+      <div class="meld-notbremse" classList={{ aktiv: !!mail()!.mail_aus }}>
+        <h3>Notbremse</h3>
+        <p class="still-text klein-text">„Benachrichtigungen aus“ hält alles an, was das Bauportal von sich aus mailt (Erinnerungen, Hinweise); „gar nichts verschicken“ auch, was jemand selbst abschickt. Was dabei fällig wird, steht als „zurückgehalten“ im Postausgang und geht nicht nachträglich hinaus.</p>
+        <Einzeln objekt="mailserver" id={MAILSERVER_ID} felder={['mail_aus']} />
+      </div>
+      <h3>Erinnerungen per Mail</h3>
+      <p class="still-text klein-text">Je Adresse in einer Mail zusammen. Erinnerungen, deren Termin mehr als drei Tage zurückliegt, gehen nie nachträglich hinaus.</p>
+      <Einzeln objekt="mailserver" id={MAILSERVER_ID} felder={['buendeln', 'uhrzeit']} />
+    </Show>
+    <h3>Hinweise in „Alles offen“</h3>
+    <p class="still-text klein-text">Je Art an oder aus, für wen (leer: alle), für welche Projekte und ab welcher Schwelle. Die Zahl zeigt, wie viele Hinweise die Art gerade für dich erzeugen würde.</p>
+    <table ref={spaltenZiehbar('meldungen.regeln')} class="zutun-regeln meld-regeln">
+      <thead><tr><th>Art</th><th>an</th><th>Schwelle</th><th>für</th><th>Projekte</th><th>jetzt</th></tr></thead>
+      <tbody><For each={ZUTUN_REGELN}>{(r) => <Show when={zeile(r.key)}>{(z) => (
+        <tr classList={{ aus: z().werte.an !== true }}>
+          <td><b>{r.titel}</b><br /><span class="still-text klein-text">{r.text}</span></td>
+          <td><FeldEingabe feld={feld('zutun_regel', 'an')} wert={z().werte.an ?? false} ohneBeschriftung gesperrt={!schreiben()} onWert={(w) => regelSetzen(r.key, 'an', w)} /></td>
+          <td><Show when={r.schwelle}>{(s) => <label class="zutun-schwelle"><input type="number" min="0" max="365" disabled={!schreiben()} aria-label={`${r.titel}: ${s().titel}`}
+            value={z().werte.wert == null ? String(s().wert) : String(z().werte.wert)} onChange={(e) => regelSetzen(r.key, 'wert', e.currentTarget.value === '' ? null : Number(e.currentTarget.value))} /> <span class="still-text klein-text">{s().einheit}</span></label>}</Show></td>
+          <td><FeldEingabe feld={feld('zutun_regel', 'fuer')} wert={z().werte.fuer ?? null} ohneBeschriftung knoepfeKlein gesperrt={!schreiben()} onWert={(w) => regelSetzen(r.key, 'fuer', w)} /></td>
+          <td><FeldEingabe feld={feld('zutun_regel', 'projekte')} wert={z().werte.projekte ?? 'alle'} ohneBeschriftung knoepfeKlein gesperrt={!schreiben()} onWert={(w) => regelSetzen(r.key, 'projekte', w)} /></td>
+          <td><Zaehler n={zahl()[r.key]} /></td>
+        </tr>)}</Show>}</For></tbody>
+    </table>
+    <h3>Erinnerungen aus dem Bauzeitenplan</h3>
+    <p class="still-text klein-text">Kommt eine Firma zum ersten Mal auf die Baustelle, bekommt die Bauleitung des Projekts einige Tage vorher eine Erinnerung – nur aus der gültigen Version. Wird eine Leistung gelöscht oder verschoben, verschwindet die wartende Erinnerung gleich mit.</p>
+    <Einzeln objekt="post_einstellung" id={POST_EINSTELLUNG_ID} felder={['plan_erinnern', 'vorlauf', 'luecke']} />
+  </section>} />;
+}
+
+/** Mein Konto → Meldungen: nur für mich. */
+export function MeineMeldungen(): JSX.Element {
+  const meins = () => sicht.benutzer?.[ich().id]?.werte ?? {};
+  const konto = (n: string, w: Wert) => void ruf('/api/konto/einstellung', { feld: n, wert: w ?? '' }).then(() => hinweis('Gespeichert.'), (e: Error) => hinweis(e.message, { art: 'fehler' }));
+  const eigene = () => lebende('zutun_eigen').filter((x) => x.werte.benutzer === ich().id);
+  const buero = () => regelnFuer(lebende('zutun_regel'), []);
+  const eigen = (key: string) => eigene().find((x) => x.werte.regel === key);
+  const setzen = (key: string, werte: Werte) => eigeneRegelSetzen(key, werte);
+  const anWahl = (key: string) => { const a = eigen(key)?.werte.an; return a === true ? 'ja' : a === false ? 'nein' : ''; };
+  const zurueck = () => lebende('zutun_zustand').filter((x) => x.werte.benutzer === ich().id && (x.werte.aus === true || String(x.werte.bis ?? '') > heuteIso()));
+  const zahl = createMemo(() => jeRegel());
+  return (
+    <div class="meldungen">
+      <h3>Meldungen</h3>
+      <p class="still-text klein-text">Was das Bauportal dir von sich aus meldet. Ab Werk gilt, was das Büro eingestellt hat (Verwaltung → Meldungen); hier weichst du nur für dich ab.</p>
+      <h4>Benachrichtigungen per Mail</h4>
+      <p class="still-text klein-text">Erinnerungen und Hinweise, die das Bauportal von sich aus schickt. Was jemand dir ausdrücklich schickt, kommt immer.{String(meins().email ?? '').includes('@') ? '' : ' Für Mails fehlt in deinem Konto noch die E-Mail-Adresse.'}</p>
+      <FeldEingabe feld={feld('benutzer', 'mails')} wert={meins().mails ?? ''} onWert={(w) => konto('mails', w)} />
+      <Show when={meins().mails === 'aus'}><FeldEingabe feld={feld('benutzer', 'mails_bis')} wert={meins().mails_bis ?? null} onWert={(w) => konto('mails_bis', w)} /></Show>
+      <FeldEingabe feld={feld('benutzer', 'erinnerung')} wert={meins().erinnerung ?? ''} onWert={(w) => konto('erinnerung', w)} />
+      <h4>Hinweise in „Alles offen“</h4>
+      <table ref={spaltenZiehbar('zutun.regeln')} class="zutun-regeln">
+        <thead><tr><th>Art</th><th>im Büro</th><th>für mich</th><th>Schwelle</th><th>jetzt</th></tr></thead>
+        <tbody><For each={ZUTUN_REGELN}>{(r) => (
+          <tr>
+            <td><b>{r.titel}</b><br /><span class="still-text klein-text">{r.text}</span></td>
+            <td>{buero()[r.key]!.an ? 'an' : 'aus'}{r.schwelle ? ` · ${buero()[r.key]!.wert} ${r.schwelle.einheit}` : ''}</td>
+            <td><Auswahlliste titel={`${r.titel}: für mich`} optionen={WAHL} wert={anWahl(r.key)} onWert={(w) => setzen(r.key, { an: w === '' ? null : w === 'ja' })} /></td>
+            <td><Show when={r.schwelle}>{(s) => <label class="zutun-schwelle"><input type="number" min="0" max="365" aria-label={`${r.titel}: ${s().titel}`} placeholder={String(buero()[r.key]!.wert ?? '')}
+              value={eigen(r.key)?.werte.wert == null ? '' : String(eigen(r.key)!.werte.wert)}
+              onChange={(e) => setzen(r.key, { wert: e.currentTarget.value === '' ? null : Number(e.currentTarget.value) })} /> <span class="still-text klein-text">{s().titel}</span></label>}</Show></td>
+            <td><Zaehler n={zahl()[r.key]} /></td>
+          </tr>)}</For></tbody>
+      </table>
+      <Show when={zurueck().length}>
+        <h4>Zurückgestellt und ausgeblendet</h4>
+        <ul class="zutun-zurueck"><For each={zurueck()}>{(z) => (
+          <li>{String(z.werte.titel ?? z.werte.key)} <span class="still-text">· {z.werte.aus === true ? 'ausgeblendet' : `bis ${String(z.werte.bis).split('-').reverse().join('.')}`}</span>{' '}
+            <button type="button" class="verweis-knopf" onClick={() => ausfuehren({ objekt: 'zutun_zustand', art: 'loeschen', objektId: z.id }, 'Wieder zeigen')}>wieder zeigen</button></li>)}</For></ul>
+      </Show>
+    </div>
+  );
+}

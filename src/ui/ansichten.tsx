@@ -4,7 +4,7 @@ import { DoppelteDateien } from './dateidoppelt';
 import { projektordnerFragen } from './projektordner';
 import { BaukastenWahl, preisText } from './baukastenwahl';
 import { EigenePreise } from './eigenepreise';
-import { MeineZutunRegeln } from './zutunkonto';
+import { MeineMeldungen, MeldungenBuero } from './meldungen';
 import { ZUTUN_REGELN } from '../module/post/zutun';
 import { ImportKatalogKarte, allplanKatalog, setEinlesenOffen } from './katalogeinlesen';
 import { aufbauPreis, teileLesen } from '../module/gebaeudemodell/baukasten';
@@ -93,7 +93,7 @@ import { PlanAblauf } from './planablauf';
 import { katalogAusProjekten } from './katalogausprojekten';
 import { tabelleEinlesen } from './baukasten/tabelleeinlesen';
 import { GewerkeFirmen } from './gewerke';
-import { appOeffnen, springeZu } from './sprung';
+import { springeZu } from './sprung';
 import { ArbeitszeitFenster, ProjektinfoFenster } from './arbeitszeit';
 import { BerichtDetails, BerichtLinks, Berichtsseite, berichtDetailsDa } from './bautagebuch';
 import { neuerBericht } from '../module/bautagebuch/beipackzettel';
@@ -494,8 +494,6 @@ function Einstellungsseite(p: { objekt: string; schluessel: string; zusatz?: () 
   return <Rahmen schluessel={p.schluessel} inhalt={<section class="blatt frei"><Show when={z()} fallback={<p class="still-text">Wird geladen …</p>}>{(zeile) => <Detailkarte modell={m()} zeile={zeile()} zusatz={p.zusatz} />}</Show></section>} />;
 }
 const Buero = () => <Einstellungsseite objekt="buero" schluessel="verwaltung.buero" zusatz={() => <><BueroDatei name="logo" /><BueroDatei name="briefbogen" /><BueroStempel /></>} />;
-const PostEinstellungen = () => <Einstellungsseite objekt="post_einstellung" schluessel="verwaltung.app_post" zusatz={() =>
-  <p class="still-text klein-text">An die Bauleitung des Projekts (Projektmitglieder mit der Rolle Bauleitung) – ohne Bauleitung keine Erinnerung. Nur aus der gültigen Version des Bauzeitenplans. Wann am Tag und wie gebündelt verschickt wird, steht an der zentralen Versandstelle: <button type="button" class="verweis" onClick={() => appOeffnen('verwaltung', 'mail')}>Verwaltung → Mail & Versand</button>.</p>} />;
 
 // Für mich: eigenes Konto (Kennwort) und Darstellung (Design) – für jede:n, wie im bisherigen Bauportal
 function MeinKonto() {
@@ -516,15 +514,11 @@ function MeinKonto() {
           onFertig={() => { setKennwort(false); hinweis('Kennwort geändert.'); }} />
       </Dialog>
     </Show>
-    <h3>Erinnerungen</h3>
-    <p class="still-text klein-text">Setzt du im Bautagebuch eine Frist (Mangel, Aufgabe, Weisung), kommt am Tag der Frist eine Erinnerung – gebündelt über den Postausgang.{String(sicht.benutzer?.[ich().id]?.werte.email ?? '').includes('@') ? '' : ' Dafür fehlt noch deine E-Mail-Adresse (Verwaltung → Benutzer).'}</p>
-    <FeldEingabe feld={modell('benutzer').felder.find((f) => f.name === 'erinnerung')!} wert={sicht.benutzer?.[ich().id]?.werte.erinnerung ?? ''}
-      onWert={(w) => void ruf('/api/konto/einstellung', { feld: 'erinnerung', wert: w ?? '' }).then(() => hinweis('Gespeichert.'), (e: Error) => hinweis(e.message, { art: 'fehler' }))} />
+    <MeineMeldungen />
     <h3>Posteingang</h3>
     <p class="still-text klein-text">Mails zu deinen Projekten aus deinem Postfach (unten „Postfach“) – als Übersicht in „Alles offen“; Rechnungen, Nachträge, Angebote und Pläne gleich als Aufgabe mit Frist. Gelesen wird nur, nichts im Postfach geändert.</p>
     <For each={['eingang_rhythmus', 'eingang_uhrzeit', 'eingang_tage']}>{(n) => <FeldEingabe feld={modell('benutzer').felder.find((f) => f.name === n)!} wert={sicht.benutzer?.[ich().id]?.werte[n] ?? (n === 'eingang_rhythmus' ? 'tag' : n === 'eingang_uhrzeit' ? '08:00' : 1)}
       onWert={(w) => void ruf('/api/konto/einstellung', { feld: n, wert: w ?? '' }).then(() => hinweis('Gespeichert.'), (e: Error) => hinweis(e.message, { art: 'fehler' }))} />}</For>
-    <MeineZutunRegeln />
     <h3>Bauvorlage</h3>
     <p class="still-text klein-text">Für Bauanträge: bist du bauvorlageberechtigt, schlägt der Antrag dich als Entwurfsverfasser:in vor.</p>
     <For each={['bauvorlage', 'beruf', 'kammer', 'kammernr']}>{(n) => <FeldEingabe feld={modell('benutzer').felder.find((f) => f.name === n)!} wert={sicht.benutzer?.[ich().id]?.werte[n] ?? null}
@@ -538,7 +532,7 @@ function Darstellung() {
   return <Rahmen schluessel="verwaltung.darstellung" inhalt={<Darstellungsseite />} />;
 }
 
-const EIGENE: Record<string, () => JSX.Element> = { 'verwaltung.konto': MeinKonto, 'verwaltung.darstellung': Darstellung, 'verwaltung.rechte': () => <Rahmen schluessel="verwaltung.rechte" inhalt={<Rechte />} />, 'verwaltung.buero': Buero, 'verwaltung.app_post': PostEinstellungen, 'verwaltung.ablage': AblageVerbindung, 'verwaltung.mail': MailVersand, 'verwaltung.updates': Updates, 'verwaltung.aufbau': AufbauAnsicht, 'verwaltung.uebernahme': Altdaten, 'verwaltung.neumail': NeuigkeitenMail, 'dateien.dateien': DateienAnsicht, 'dateien.alle': AlleDateien, 'dateien.doppelt': DoppelteDateien, 'dateien.eingang': EingangAnsicht };
+const EIGENE: Record<string, () => JSX.Element> = { 'verwaltung.konto': MeinKonto, 'verwaltung.darstellung': Darstellung, 'verwaltung.rechte': () => <Rahmen schluessel="verwaltung.rechte" inhalt={<Rechte />} />, 'verwaltung.buero': Buero, 'verwaltung.meldungen': MeldungenBuero, 'verwaltung.ablage': AblageVerbindung, 'verwaltung.mail': MailVersand, 'verwaltung.updates': Updates, 'verwaltung.aufbau': AufbauAnsicht, 'verwaltung.uebernahme': Altdaten, 'verwaltung.neumail': NeuigkeitenMail, 'dateien.dateien': DateienAnsicht, 'dateien.alle': AlleDateien, 'dateien.doppelt': DoppelteDateien, 'dateien.eingang': EingangAnsicht };
 // Was die Module an den Bausteinen einstellen – nur über die vorgesehenen Stellschrauben (baukasten/anpassung.ts).
 // Mehrere wählen: ein Feld für alle setzen und die Auswahl als Excel – dazu kommt vom Baustein der Papierkorb
 const ANPASSUNG: Record<string, Anpassung> = {
@@ -709,7 +703,6 @@ export function KarteImFensterZeigen() {
 }
 const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
   // Allplan-Kundenkataloge aus dem Baukasten (wie bisher „Allplan-Katalog“) – Ordner kukat1–5 für den Bürostandard
-  'verwaltung.app_zutun': { ohneNeu: true },
   'kataloge.bauteile': { knoepfe: () => [{ titel: 'Allplan-Katalog', zeichen: 'export', gruppe: 'Datei', rechts: true, tun: () => void allplanKatalog() }] },
   'kataloge.importe': { ohneNeu: true, knoepfe: () => (darf('importkatalog', 'schreiben') ? [{ titel: 'Katalog einlesen …', zeichen: 'datei_hoch', gruppe: 'Neu', haupt: true, tun: () => setEinlesenOffen({}) }] : []) },
   ...BAUANTRAG_MITTE,

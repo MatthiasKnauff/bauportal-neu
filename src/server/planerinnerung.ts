@@ -1,6 +1,6 @@
 // Erinnerungen aus dem Bauzeitenplan (module/bauzeitenplan/planerinnerung.ts): alle zehn Minuten werden die gültigen Pläne gerechnet
 // und die wartenden Erinnerungen im Postausgang auf den Stand gebracht – neue anlegen, geänderte Termine nachziehen, was nicht mehr
-// passt, verwerfen. Schon verschickte bleiben, wie sie sind (eine Erinnerung je Firma und Termin). Jede Änderung ist ein Befehl.
+// passt, löschen (nicht nur verwerfen – sonst sammeln sich Erinnerungen aus Versuchen im Plan an). Schon verschickte bleiben, wie sie sind (eine Erinnerung je Firma und Termin). Jede Änderung ist ein Befehl.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import type { Befehl } from '../kern/befehl';
@@ -11,7 +11,7 @@ import { planErinnerungen } from '../module/bauzeitenplan/planerinnerung';
 import { POST_EINSTELLUNG_AB_WERK, POST_EINSTELLUNG_ID } from '../module/post/beipackzettel';
 import { SYSTEM, tabelle, type Db } from './db';
 import { werteAus } from './druck';
-import { ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
+import { ALLES_GESEHEN, regelAnmelden, vorgangAusfuehren } from './protokoll';
 import { heuteIso } from '../kern/datum';
 
 const QUELLE = 'bzp';   // Quelle der Nachricht: bzp|<Projekt>|<Firma oder „offen“>|<erster Arbeitstag>
@@ -48,7 +48,7 @@ export async function planErinnerungenLauf(db: Db, register: Modulregister, heut
   const befehle: Befehl[] = [];
   for (const x of bestand.filter((y) => y.stand === 'wartet')) {
     const s = soll.get(x.quelle);
-    if (!s || !s.an.includes(x.an)) befehle.push(b(x.id, 'aendern', { stand: 'verworfen' }));
+    if (!s || !s.an.includes(x.an)) befehle.push(b(x.id, 'loeschen', {}));
     else if (s.betreff !== x.betreff || s.text !== x.text || s.faellig !== x.faellig) befehle.push(b(x.id, 'aendern', { betreff: s.betreff, text: s.text, faellig: s.faellig }));
   }
   for (const [quelle, s] of soll) for (const an of s.an) {
@@ -65,9 +65,13 @@ export function planErinnerungRouten(app: FastifyInstance, e: { db: Db; register
     if (laeuft) return 0; laeuft = true;
     try { const n = await planErinnerungenLauf(e.db, e.register); if (n) e.nachBefehlen(); return n; } finally { laeuft = false; }
   };
+  // Ändert sich ein Plan (Leistung gelöscht, verschoben, Version nicht mehr gültig …), gleich danach abgleichen – nicht erst nach zehn Minuten
+  let bald: ReturnType<typeof setTimeout> | undefined;
+  const gleich = () => { clearTimeout(bald); bald = setTimeout(() => { lauf().catch((err) => console.error('Erinnerungen aus dem Bauzeitenplan:', err)); }, 2000); };
+  for (const o of ['vorgang', 'verknuepfung', 'zeitplan', 'freier_tag', 'version', 'projekt', 'projekt_mitglied']) regelAnmelden(o, 'planerinnerung', { async nach() { gleich(); return []; } });
   const takt = setInterval(() => { lauf().catch((err) => console.error('Erinnerungen aus dem Bauzeitenplan:', err)); }, 10 * 60000);
   const erst = setTimeout(() => { lauf().catch((err) => console.error('Erinnerungen aus dem Bauzeitenplan:', err)); }, 30000);
-  app.addHook('onClose', async () => { clearInterval(takt); clearTimeout(erst); });
+  app.addHook('onClose', async () => { clearInterval(takt); clearTimeout(erst); clearTimeout(bald); });
   // gleich jetzt (z. B. nach dem Ändern der Einstellungen) – für alle, die angemeldet sind; es entsteht nur, was ohnehin entstünde
   app.post('/api/post/planerinnerungen', { preHandler: e.nurAngemeldet }, async () => ({ befehle: await lauf() }));
 }

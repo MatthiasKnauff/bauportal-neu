@@ -2495,6 +2495,39 @@ test('Versandstelle: Mitteilungen gleich, Erinnerungen einmal am Tag je Adresse 
   assert.equal(v.anredeVon({ name: 'Muster GmbH' }), 'Sehr geehrte Damen und Herren,');
 });
 
+test('Notbremse, Benachrichtigungen aus und kein Stau: was nicht hinausgeht – mit Grund', async () => {
+  const v = await import('../src/module/verwaltung/versand');
+  const tag = '2026-12-02', o = (aus: string, stumm: string[] = []) => ({ aus, stumm: new Set(stumm), tag });
+  const selbst = { id: '1', werte: { art: 'mitteilung', an: 'a@x.de' } }, erin = { id: '2', werte: { art: 'erinnerung', an: 'A@x.de ', faellig: '2026-12-01' } };
+  const auto = { id: '3', werte: { art: 'mitteilung', automatisch: true, an: 'b@x.de' } }, alt = { id: '4', werte: { art: 'erinnerung', an: 'c@x.de', faellig: '2026-11-28' } };
+  assert.equal(v.zurueckhalten(selbst, o('')), null); assert.equal(v.zurueckhalten(erin, o('')), null); assert.equal(v.zurueckhalten(auto, o('')), null);
+  assert.match(v.zurueckhalten(alt, o(''))!, /Zu alt/, 'mehr als drei Tage nach dem Termin: nie nachträglich');
+  assert.equal(v.zurueckhalten({ id: '5', werte: { ...alt.werte, faellig: '2026-11-29' } }, o('')), null, 'genau drei Tage: geht noch');
+  assert.equal(v.zurueckhalten(selbst, o('benachrichtigungen')), null, 'was jemand selbst abschickt, geht');
+  assert.match(v.zurueckhalten(erin, o('benachrichtigungen'))!, /Notbremse/); assert.match(v.zurueckhalten(auto, o('benachrichtigungen'))!, /Notbremse/);
+  assert.match(v.zurueckhalten(selbst, o('alles'))!, /Mailversand ist aus/, 'gar nichts verschicken: auch Selbstgeschicktes');
+  assert.match(v.zurueckhalten(erin, o('', ['a@x.de']))!, /abgeschaltet/, 'Empfänger:in stumm: Benachrichtigungen nicht');
+  assert.equal(v.zurueckhalten({ id: '6', werte: { art: 'mitteilung', an: 'a@x.de' } }, o('', ['a@x.de'])), null, 'Selbstgeschicktes kommt trotzdem');
+  assert.ok(v.stumm({ mails: 'aus' }, tag) && v.stumm({ mails: 'aus', mails_bis: '2026-12-02' }, tag) && !v.stumm({ mails: 'aus', mails_bis: '2026-12-01' }, tag) && !v.stumm({}, tag));
+});
+
+test('Versandstelle mit Notbremse: Benachrichtigungen „zurückgehalten“ mit Grund, Selbstgeschicktes wartet weiter', async () => {
+  const { versandLauf } = await import('../src/server/versand');
+  const { MAILSERVER_ID } = await import('../src/module/verwaltung/beipackzettel');
+  const { db, weg } = await frischeDb();
+  try {
+    const { leitung } = await leute(db);
+    await tun(db, SYSTEM, { objekt: 'mailserver', art: 'aendern', objektId: MAILSERVER_ID, werte: { mail_aus: 'benachrichtigungen' } });
+    const [m, e] = [randomUUID(), randomUUID()];
+    await tun(db, leitung, { objekt: 'nachricht', art: 'anlegen', objektId: m, werte: { an: 'a@b.de', betreff: 'LV', art: 'mitteilung', stand: 'wartet' } });
+    await tun(db, leitung, { objekt: 'nachricht', art: 'anlegen', objektId: e, werte: { an: 'a@b.de', betreff: 'Frist', art: 'erinnerung', stand: 'wartet', faellig: '2026-12-02' } });
+    await versandLauf(db, register, 'produktion', new Date('2026-12-02T09:00:00Z'));
+    const st = async (id: string) => (await db.query('select stand, fehler from o_nachricht where id = $1', [id])).rows[0];
+    assert.equal((await st(e)).stand, 'zurueckgehalten'); assert.match((await st(e)).fehler, /Notbremse/);
+    assert.equal((await st(m)).stand, 'wartet', 'Selbstgeschicktes: wartet (hier fehlt nur der Absender)');
+  } finally { await weg(); }
+});
+
 test('Versand an Bieter:innen: Texte, wer vorab angehakt ist, Anhänge und X83 ohne Preise und Nachträge', async () => {
   const b = await import('../src/module/ava/bieterversand');
   const v = await import('../src/module/verwaltung/versand');
@@ -2916,20 +2949,20 @@ test('Bautagebuch: Erinnerung zur Frist wartet im Postausgang und folgt dem Eint
     for (const x of [l.mit, l.bau]) await tun(db, l.leitung, { objekt: 'projekt_mitglied', art: 'anlegen', objektId: randomUUID(), werte: { projekt: p, benutzer: x.id } });
     await tun(db, l.mit, { objekt: 'tagesbericht', art: 'anlegen', objektId: b, werte: { projekt: p, nummer: 4, datum: '2026-11-20' } });
     await tun(db, l.mit, { objekt: 'bericht_eintrag', art: 'anlegen', objektId: e, werte: { projekt: p, bericht: b, art: 'mangel', text: 'Fuge offen\nAchse 3', frist: '2026-12-01' } });
-    const n = async () => (await db.query("select an, faellig, stand, betreff, text, art from o_nachricht where quelle = $1 order by faellig", [`bericht_eintrag|${e}`])).rows;
+    const n = async () => (await db.query("select an, faellig, stand, betreff, text, art from o_nachricht where quelle = $1 and not geloescht order by faellig", [`bericht_eintrag|${e}`])).rows;
     let r = await n();
     assert.equal(r.length, 1); assert.equal(r[0].an, 'mit@buero.de'); assert.equal(r[0].faellig, '2026-12-01'); assert.equal(r[0].stand, 'wartet'); assert.equal(r[0].art, 'erinnerung');
     assert.match(r[0].betreff, /Mangel „Fuge offen“/); assert.match(r[0].text, /P-7 Halle – Mangel: Fuge offen\nFrist 01\.12\.2026 · aus dem Bautagebuch Nr\. 4 vom 20\.11\.2026/);
     await tun(db, l.mit, { objekt: 'bericht_eintrag', art: 'aendern', objektId: e, werte: { frist: '2026-12-03' } });
     r = await n(); assert.equal(r.length, 1); assert.equal(r[0].faellig, '2026-12-03', 'neue Frist: dieselbe Erinnerung, neuer Tag');
     await tun(db, l.mit, { objekt: 'bericht_eintrag', art: 'aendern', objektId: e, werte: { erledigt: true } });
-    r = await n(); assert.equal(r[0].stand, 'verworfen', 'erledigt: Erinnerung verworfen');
+    r = await n(); assert.equal(r.length, 0, 'erledigt: Erinnerung gelöscht (sammelt sich nicht an)');
     await tun(db, l.mit, { objekt: 'bericht_eintrag', art: 'aendern', objektId: e, werte: { text: 'Fuge offen, Achse 3' } });
-    assert.equal((await n()).length, 1, 'Textänderung legt keine neue an');
+    assert.equal((await n()).length, 0, 'Textänderung legt keine neue an');
     await tun(db, l.mit, { objekt: 'bericht_eintrag', art: 'aendern', objektId: e, werte: { erledigt: false } });
     r = await n(); assert.equal(r.filter((x) => x.stand === 'wartet').length, 1, 'wieder offen: neue Erinnerung');
     await tun(db, l.bau, { objekt: 'bericht_eintrag', art: 'loeschen', objektId: e });
-    assert.equal((await n()).filter((x) => x.stand === 'wartet').length, 0, 'gelöscht: verworfen');
+    assert.equal((await n()).length, 0, 'gelöscht: Erinnerung mit gelöscht');
     const ohne = randomUUID();
     await tun(db, l.bau, { objekt: 'bericht_eintrag', art: 'anlegen', objektId: ohne, werte: { projekt: p, bericht: b, art: 'aufgabe', text: 'Plan schicken', frist: '2026-12-02' } });
     assert.equal((await db.query('select 1 from o_nachricht where quelle = $1', [`bericht_eintrag|${ohne}`])).rowCount, 0, 'ohne E-Mail-Adresse keine Erinnerung');
@@ -2951,17 +2984,17 @@ test('Nachtrag mit Prüfablauf: Fristen warten als Erinnerung und fallen mit der
     await tun(db, l.leitung, { objekt: 'projekt', art: 'anlegen', objektId: p, werte: { nummer: 'P-8', name: 'Schule' } });
     await tun(db, l.leitung, { objekt: 'lv', art: 'anlegen', objektId: lv, werte: { projekt: p, nummer: '034', name: 'Maler' } });
     await tun(db, l.leitung, { objekt: 'nachtrag', art: 'anlegen', objektId: nt, werte: { projekt: p, lv, nummer: 'N1', name: 'Spachteln', stand: 'angemeldet', frist_angebot: '2026-12-05', frist_bauherr: '2026-12-20' } });
-    const n = async (f: string) => (await db.query("select an, faellig, stand, betreff, text from o_nachricht where quelle = $1", [`nachtrag|${nt}|${f}`])).rows;
+    const n = async (f: string) => (await db.query("select an, faellig, stand, betreff, text from o_nachricht where quelle = $1 and not geloescht", [`nachtrag|${nt}|${f}`])).rows;
     let a = await n('frist_angebot');
     assert.equal(a.length, 1); assert.equal(a[0].an, 'leitung@buero.de'); assert.equal(a[0].faellig, '2026-12-05'); assert.equal(a[0].stand, 'wartet');
     assert.match(a[0].text, /P-8 Schule – 034 Maler – Nachtrag N1 Spachteln/);
     assert.equal((await n('frist_bauherr')).length, 1);
     assert.equal((await n('frist_pruefung')).length, 0, 'ohne Frist keine Erinnerung');
     await tun(db, l.leitung, { objekt: 'nachtrag', art: 'aendern', objektId: nt, werte: { stand: 'angeboten' } });
-    a = await n('frist_angebot'); assert.equal(a[0].stand, 'verworfen', 'Angebot liegt vor: Frist erledigt');
+    a = await n('frist_angebot'); assert.equal(a.length, 0, 'Angebot liegt vor: Frist erledigt, Erinnerung gelöscht');
     assert.equal((await n('frist_bauherr'))[0].stand, 'wartet');
     await tun(db, l.leitung, { objekt: 'nachtrag', art: 'loeschen', objektId: nt });
-    assert.equal((await n('frist_bauherr'))[0].stand, 'verworfen', 'gelöscht: verworfen');
+    assert.equal((await n('frist_bauherr')).length, 0, 'gelöscht: Erinnerung mit gelöscht');
   } finally { await weg(); }
 });
 

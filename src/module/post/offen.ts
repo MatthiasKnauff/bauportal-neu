@@ -10,12 +10,12 @@ import { NT_FRISTEN } from '../ava/nachtragsablauf';
 import { sichtbarBis } from './eingang';
 import { ohneUmlaute } from '../../kern/werttext';
 
-export type OffenArt = 'aufgabe' | 'mangel' | 'weisung' | 'termin' | 'verzug' | 'rechnung' | 'skonto' | 'nachtrag' | 'vergabe' | 'firma' | 'bericht' | 'nachreichen' | 'mail' | 'vordruck' | 'wiki' | 'erinnerung' | 'frist' | 'warte';
+export type OffenArt = 'aufgabe' | 'mangel' | 'weisung' | 'termin' | 'verzug' | 'rechnung' | 'skonto' | 'nachtrag' | 'vergabe' | 'firma' | 'bericht' | 'nachreichen' | 'mail' | 'vordruck' | 'wiki' | 'erinnerung' | 'frist' | 'warte' | 'budget';
 /** Auswahl oben in der Liste (wie bisher): „Alle“ ohne „Warte auf“. */
 export const OFFEN_FILTER: { k: 'alle' | OffenArt | 'bautagebuch'; titel: string }[] = [
   { k: 'alle', titel: 'Alle' }, { k: 'aufgabe', titel: 'Aufgaben' }, { k: 'mail', titel: 'Mails' }, { k: 'mangel', titel: 'Mängel' }, { k: 'weisung', titel: 'Weisungen' },
-  { k: 'termin', titel: 'Termine' }, { k: 'verzug', titel: 'Verzug' }, { k: 'frist', titel: 'Fristen' }, { k: 'rechnung', titel: 'Rechnungen' }, { k: 'skonto', titel: 'Skonto' }, { k: 'nachtrag', titel: 'Nachträge' }, { k: 'vergabe', titel: 'Vergabe' }, { k: 'firma', titel: 'Firma fehlt' }, { k: 'bericht', titel: 'Tagesbericht' }, { k: 'nachreichen', titel: 'Nachreichen' }, { k: 'vordruck', titel: 'Vordrucke' }, { k: 'wiki', titel: 'Wiki' }, { k: 'erinnerung', titel: 'Erinnerungen' }, { k: 'warte', titel: 'Warte auf' }];
-export const OFFEN_WORT: Record<OffenArt, string> = { aufgabe: 'Aufgabe', mangel: 'Mangel', weisung: 'Weisung', termin: 'Termin', verzug: 'Verzug', rechnung: 'Rechnung', skonto: 'Skonto', nachtrag: 'Nachtrag', vergabe: 'Vergabe', firma: 'Firma fehlt', bericht: 'Tagesbericht', nachreichen: 'Nachreichen', mail: 'Mail', vordruck: 'Vordruck', wiki: 'Wiki', erinnerung: 'Erinnerung', frist: 'Frist', warte: 'Warte auf' };
+  { k: 'termin', titel: 'Termine' }, { k: 'verzug', titel: 'Verzug' }, { k: 'budget', titel: 'Budget' }, { k: 'frist', titel: 'Fristen' }, { k: 'rechnung', titel: 'Rechnungen' }, { k: 'skonto', titel: 'Skonto' }, { k: 'nachtrag', titel: 'Nachträge' }, { k: 'vergabe', titel: 'Vergabe' }, { k: 'firma', titel: 'Firma fehlt' }, { k: 'bericht', titel: 'Tagesbericht' }, { k: 'nachreichen', titel: 'Nachreichen' }, { k: 'vordruck', titel: 'Vordrucke' }, { k: 'wiki', titel: 'Wiki' }, { k: 'erinnerung', titel: 'Erinnerungen' }, { k: 'warte', titel: 'Warte auf' }];
+export const OFFEN_WORT: Record<OffenArt, string> = { aufgabe: 'Aufgabe', mangel: 'Mangel', weisung: 'Weisung', termin: 'Termin', verzug: 'Verzug', rechnung: 'Rechnung', skonto: 'Skonto', nachtrag: 'Nachtrag', vergabe: 'Vergabe', firma: 'Firma fehlt', bericht: 'Tagesbericht', nachreichen: 'Nachreichen', mail: 'Mail', vordruck: 'Vordruck', wiki: 'Wiki', erinnerung: 'Erinnerung', frist: 'Frist', warte: 'Warte auf', budget: 'Budget' };
 
 export interface OffenPunkt {
   key: string;
@@ -39,7 +39,8 @@ export interface OffenQuellen {
   berichte: Record<string, Z | undefined>;   // Tagesberichte (für das Datum der „nicht da“-Einträge)
   vorgaenge: Z[];       // Vorgänge und Rügen (Post & Vorgänge)
   nachrichten: Z[];     // Postausgang (Erinnerungen)
-  verzug: { projekt: string; firma: string; leistung: string; id: string; verzug: number }[];   // laufende Leistungen laut gültigem Bauzeitenplan
+  verzug: { projekt: string; firma: string; leistung: string; id: string; verzug: number; ende?: string; ist?: number; gewerk?: string }[];   // laufende Leistungen laut gültigem Bauzeitenplan (Ende, gemeldeter Fortschritt)
+  budget?: { projekt: string; id: string; auftraege: number; budget: number }[];   // je Projekt: Aufträge + beauftragte Nachträge, Kostenermittlung KG 300 + 400 (id: die Kostenermittlung)
   rechnungen?: Z[];     // Rechnungen (nur wer prüfen darf)
   nachtraege?: Z[];     // Nachträge (nur wer sie bearbeiten darf)
   wiki?: { id: string; titel: string }[];
@@ -49,7 +50,7 @@ export interface OffenQuellen {
   nachreichen?: { id: string; titel: string; projekt: string; frist: string; liefert: string; antrag: string }[];   // Bauvorlagen „wird nachgereicht“ (Frist schon gerechnet)   // Wiki-Einträge, die ich fachlich prüfen soll
   name: (objekt: string, id: string) => string;
   /** Schwellen der Zu-tun-Regeln, die die Rechnung selbst braucht (an/aus, für wen und „Tage vorher“ wendet zutun.ts danach an) */
-  werte?: { verzugAb?: number; vergabeWochen?: number; firmaTage?: number; berichtTage?: number };
+  werte?: { budgetToleranz?: number; verzugAb?: number; vergabeWochen?: number; firmaTage?: number; berichtTage?: number };
   angebote?: Z[];       // für Skonto: Konditionen des beauftragten Angebots
   lvs?: Z[];            // für Vergabe vor Baubeginn
   leistungen?: { projekt: string; id: string; name: string; gewerk: string; firma: string; anfang: string }[];   // Leistungen der gültigen Bauzeitenpläne
@@ -119,6 +120,20 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
   }
   for (const [k, g] of verzug) aus.push({ key: `v:${k}`, art: 'verzug', titel: `${firma(g.firma)} – ca. ${tageText(g.at)} im Verzug`, projekt: g.projekt, faellig: q.heute,
     text: g.leistungen.slice(0, 3).join(', '), ziel: { objekt: 'vorgang', id: g.id }, firma: g.firma, regel: 'terminruege' });
+  // Leistungen im Verzug (wie bisher): Ende laut gültigem Bauzeitenplan vorbei, nicht als fertig gemeldet – je Leistung
+  for (const v of q.verzug) {
+    if (!v.ende || v.ende >= q.heute) continue;
+    aus.push({ key: `u:${v.id}`, art: 'verzug', titel: `Im Verzug: ${v.leistung || 'Leistung'}`, projekt: v.projekt, faellig: v.ende,
+      text: [`Ende war ${v.ende.split('-').reverse().join('.')}`, `${String(v.ist ?? 0).replace('.', ',')} % fertig`, v.gewerk ?? '', firma(v.firma)].filter(Boolean).join(' · '),
+      ziel: { objekt: 'vorgang', id: v.id }, firma: v.firma || undefined, regel: 'verzug' });
+  }
+  // Budget überschritten (wie bisher): Aufträge + beauftragte Nachträge über der Kostenermittlung KG 300 + 400 (plus Toleranz)
+  const eu = (n: number) => `${Math.round(n).toLocaleString('de-DE')} €`;
+  for (const b of q.budget ?? []) {
+    if (!b.budget || b.auftraege <= b.budget * (1 + (w.budgetToleranz ?? 0) / 100)) continue;
+    aus.push({ key: `k:${b.projekt}`, art: 'budget', titel: `Budget überschritten um ${eu(b.auftraege - b.budget)}`, projekt: b.projekt, faellig: '',
+      text: `Aufträge + Nachträge ${eu(b.auftraege)} · Kostenermittlung KG 300 + 400 ${eu(b.budget)}`, ziel: { objekt: 'kostenermittlung', id: b.id }, regel: 'budget' });
+  }
   for (const v of q.vorgaenge) {
     if (!v.werte.frist || v.werte.erledigt === true) continue;
     aus.push({ key: `f:${v.id}`, art: 'frist', titel: erste(v.werte.betreff) || 'Vorgang mit Frist', projekt: String(v.werte.projekt ?? ''), faellig: String(v.werte.frist),

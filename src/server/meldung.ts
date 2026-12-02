@@ -78,7 +78,7 @@ export function meldungsregelnAnmelden(): void {
       if (!an.includes('@')) return [];
       const folge: Befehl = { id: randomUUID(), objekt: 'nachricht', art: 'anlegen', objektId: randomUUID(), gesehen: b.gesehen, werte: {
         an, betreff: `Antwort auf deine Frage: ${String(e.kurz ?? '').slice(0, 80)}`, text: `${String(e.antwort)}\n\n– zu deiner Frage vom ${String(e.zeit ?? '')}:\n${String(e.text ?? '')}`,
-        art: 'mitteilung', stand: 'wartet', quelle: `meldung|${b.objektId}`,
+        art: 'mitteilung', automatisch: true, stand: 'wartet', quelle: `meldung|${b.objektId}`,
       } };
       return [folge];
     },

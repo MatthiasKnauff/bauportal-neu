@@ -48,7 +48,7 @@ export function erinnerungsregelnAnmelden(): void {
         const dazu = fuer.filter((id) => id !== ich && !vorherFuer.includes(id));
         const name = ich ? String((await c.query('select name from o_benutzer where id = $1', [ich])).rows[0]?.name ?? '') : '', m = aufgabeMitteilung(e, projekt, name);
         for (const an of [...new Set(await mails(dazu))]) aus.push({ id: randomUUID(), objekt: 'nachricht', art: 'anlegen', objektId: randomUUID(), gesehen: b.gesehen,
-          werte: { an, betreff: m.betreff, text: m.text, art: 'mitteilung', stand: 'wartet', projekt: e.projekt ?? null, quelle: `${quelle}|neu` } });
+          werte: { an, betreff: m.betreff, text: m.text, art: 'mitteilung', automatisch: true, stand: 'wartet', projekt: e.projekt ?? null, quelle: `${quelle}|neu` } });
       }
       return aus;
     },
@@ -84,14 +84,16 @@ async function empfaenger(c: Abfrage, wer: unknown, projekt: unknown): Promise<s
     where m.projekt = $1 and not m.geloescht and not b.geloescht and not b.gesperrt and b.id <> $2`, [projekt, wer])).rows.map((z) => String(z.email ?? '')) : [];
   return [...new Set([String(setzer?.email ?? ''), ...weitere].map((x) => x.trim().toLowerCase()).filter((x) => x.includes('@')))];
 }
-/** Die wartende Erinnerung einer Quelle auf den Sollstand bringen: ändern, verwerfen oder (neu gesetzt) anlegen – je Empfänger:in eine. */
+/** Die wartende Erinnerung einer Quelle auf den Sollstand bringen: ändern, löschen oder (neu gesetzt) anlegen – je Empfänger:in eine.
+ *  Was nicht mehr gilt, wird gelöscht (nicht nur „verworfen“): sonst sammeln sich Erinnerungen zu gelöschten Sachen im Postausgang. */
 async function abgleichen(c: Abfrage, b: Befehl, quelle: string, soll: { betreff: string; text: string; faellig: string } | null, an: string[], neu: boolean, projekt: unknown): Promise<Befehl[]> {
   const warten = (await c.query("select id, an from o_nachricht where quelle = $1 and stand = 'wartet' and not geloescht", [quelle])).rows.map((z) => ({ id: String(z.id), an: String(z.an).trim().toLowerCase() }));
   const folge = (objektId: string, art: Befehl['art'], w: Werte): Befehl => ({ id: randomUUID(), objekt: 'nachricht', art, objektId, werte: w, gesehen: b.gesehen });
-  if (!soll) return warten.map((x) => folge(x.id, 'aendern', { stand: 'verworfen' }));
+  const weg = (objektId: string): Befehl => ({ id: randomUUID(), objekt: 'nachricht', art: 'loeschen', objektId, gesehen: b.gesehen } as Befehl);
+  if (!soll) return warten.map((x) => weg(x.id));
   const w: Werte = { betreff: soll.betreff, text: soll.text, faellig: soll.faellig };
   return [
-    ...warten.map((x) => (an.includes(x.an) ? folge(x.id, 'aendern', w) : folge(x.id, 'aendern', { stand: 'verworfen' }))),
+    ...warten.map((x) => (an.includes(x.an) ? folge(x.id, 'aendern', w) : weg(x.id))),
     ...(neu || warten.length ? an.filter((a) => !warten.some((x) => x.an === a)).map((a) => folge(randomUUID(), 'anlegen', { ...w, an: a, art: 'erinnerung', stand: 'wartet', projekt: (projekt as string | null) ?? null, quelle })) : []),
   ];
 }

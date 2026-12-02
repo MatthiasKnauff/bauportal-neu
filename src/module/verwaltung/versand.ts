@@ -52,6 +52,25 @@ export function pakete(nachrichten: E[], jetzt: Date, e: Einstellung): { pakete:
   return { pakete: aus, lauf };
 }
 
+/** Benachrichtigung = was das Bauportal von sich aus schickt (Erinnerungen, automatische Mitteilungen) – nicht, was jemand selbst abschickt. */
+export const istBenachrichtigung = (w: Werte) => w.art === 'erinnerung' || w.automatisch === true;
+/** Erinnerungen, deren Termin länger zurückliegt, gehen nie nachträglich hinaus (Mails waren aus, Server fehlte …) – sie stauen sich sonst. */
+export const STAU_TAGE = 3;
+
+/** Notbremse und „Mails an mich aus“ (wie bisher): was jetzt fällig ist, aber nicht hinausgeht – mit Grund für den Postausgang.
+ *  „alles“ hält jede Mail an; „benachrichtigungen“ und abgeschaltete Empfänger:innen nur Benachrichtigungen. */
+export function zurueckhalten(n: E, o: { aus: string; stumm: Set<string>; tag: string }): string | null {
+  if (o.aus === 'alles') return 'Notbremse: Der Mailversand ist aus (Verwaltung → Meldungen).';
+  if (!istBenachrichtigung(n.werte)) return null;
+  if (o.aus === 'benachrichtigungen') return 'Notbremse: Benachrichtigungen sind für alle aus (Verwaltung → Meldungen).';
+  if (o.stumm.has(String(n.werte.an ?? '').trim().toLowerCase())) return 'Die Empfänger:in hat Benachrichtigungen abgeschaltet (Mein Konto → Meldungen).';
+  const d = new Date(`${o.tag}T12:00:00`); d.setDate(d.getDate() - STAU_TAGE);
+  if (n.werte.art === 'erinnerung' && n.werte.faellig && String(n.werte.faellig).slice(0, 10) < d.toLocaleDateString('sv')) return `Zu alt: Erinnerungen gehen höchstens ${STAU_TAGE} Tage nach ihrem Termin noch hinaus.`;
+  return null;
+}
+/** Ist die Benutzer:in gerade stumm (Benachrichtigungen aus, ggf. bis zu einem Tag)? */
+export const stumm = (w: Werte, tag: string) => w.mails === 'aus' && (!w.mails_bis || String(w.mails_bis).slice(0, 10) >= tag);
+
 /** Anrede für „Mail an alle“ ({anrede} im Text): „Sehr geehrte Frau Muster,“ – ohne Ansprechperson „Sehr geehrte Damen und Herren,“. */
 export function anredeVon(k: Werte): string {
   const name = String(k.ansprechpartner || (k.anrede ? k.name : '') || '').trim(), nach = name.split(/\s+/).at(-1) ?? '';
