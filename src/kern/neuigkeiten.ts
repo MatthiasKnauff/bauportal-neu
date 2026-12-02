@@ -15,9 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-02-druckvorschau-briefbogen', zeit: '2026-12-02T12:00', stand: 'NEU', app: 'bautagebuch', titel: 'Druckvorschau wie der Druck',
+  { id: '2026-12-02-druckvorschau-briefbogen', zeit: '2026-12-02T12:00', stand: '9ac8611', app: 'bautagebuch', titel: 'Druckvorschau wie der Druck',
     text: 'Die Druckvorschau zeigt den Briefbogen des Büros jetzt wie das PDF (unter der ersten oder jeder Seite, Ränder aus dem Briefbogen, ohne eigenen Briefkopf). Ist noch keiner hinterlegt, steht das an der Einstellung. Im Tagesbericht stehen Adresse, Wetter und andere Werte in der Vorschau wieder wie im Druck nebeneinander.' },
-  { id: '2026-12-02-baukosten-kennwerte', zeit: '2026-12-02T11:50', stand: 'NEU', app: 'baukosten', ansicht: 'kennwerte', titel: 'Baukosten: Kennwerte',
+  { id: '2026-12-02-baukosten-kennwerte', zeit: '2026-12-02T11:50', stand: '9ac8611', app: 'baukosten', ansicht: 'kennwerte', titel: 'Baukosten: Kennwerte',
     text: 'Neue Ansicht „Kennwerte“: die eigene Ermittlung im Vergleich mit den Normalherstellungskosten (NHK 2010, je Gebäude) und mit eigenen abgeschlossenen Projekten (Mittelwert und Spanne je m² BGF). Bei den Kostengruppen einer Position steht jetzt DIN 276-1 (2008-12) für die HOAI statt der Fassung von 1981.' },
   { id: '2026-12-02-baukosten-excel', zeit: '2026-12-02T11:00', stand: 'b73f3cc', app: 'baukosten', ansicht: 'uebersicht', titel: 'Baukosten: Excel und Reiter rechts',
     text: 'Wie bisher: „Excel“ in der Menüleiste gibt die Kostenermittlung im gewohnten Aufbau aus (Kostengruppen mit Summen, darunter die Bauteile, am Ende Zuschläge und Summen). Rechts stehen die Reiter „Bauteile“ (die Bauteile des Gebäudemodells – Menge, Aufbau, Kostengruppe, neue von Hand) und „Planung“.' },
