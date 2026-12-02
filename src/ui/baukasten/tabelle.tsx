@@ -112,7 +112,7 @@ export function Tabelle(p: {
   fuss?: JSX.Element;                           // z. B. Summenzeile
   steuer?: (s: TabellenSteuer) => void;
   sort?: () => Sortierung; onSort?: (s: Sortierung) => void;   // Sortierung von außen (sonst eigene)
-  reihenfolgeFest?: boolean;                    // Zeilen bleiben in der gegebenen Reihenfolge (z. B. vom Server sortiert und seitenweise geladen)
+  reihenfolgeFest?: boolean;                    // Zeilen bleiben in der gegebenen Reihenfolge (z. B. vom Server sortiert und seitenweise geladen) – mit onSort sortiert der Kopf trotzdem: außen (am Server)
   onEnde?: () => void;                          // die letzten Zeilen kommen in Sicht – z. B. um die nächste Seite zu holen
   auswahl?: Auswahl;                            // mehrere wählen: Haken vorn, Strg/Umschalt+Klick, Strg+A (Baustein Auswahl)
   auswahlMenue?: (e: MouseEvent) => void;       // rechte Maustaste auf einer gewählten Zeile
@@ -374,7 +374,7 @@ export function Tabelle(p: {
             <Show when={p.zeilenNummern}><th class="nummer-zelle" rowSpan={p.onFilter ? 2 : 1} /></Show>
             <For each={gezeigt()}>{(f) => istStreifen(f) ? <th class="streifen" /> : (
               <th style={fest(f)} classList={{ 'feste-spalte': links()[f.name] !== undefined, 'feste-letzte': f.name === letzteFeste() }} aria-sort={!p.reihenfolgeFest && sort().feld === f.name ? (sort().ab ? 'descending' : 'ascending') : 'none'} {...spalten.ziehbar(f.name)}>
-                <button onClick={() => { if (!p.reihenfolgeFest) setSort((s) => ({ feld: f.name, ab: s.feld === f.name ? !s.ab : false })); }}>
+                <button onClick={() => { if (!p.reihenfolgeFest || p.onSort) setSort((s) => ({ feld: f.name, ab: s.feld === f.name ? !s.ab : false })); }}>
                   <span title={f.kurz ? f.titel : undefined}>{f.kurz ?? f.titel}</span><span class="pfeil">{!p.reihenfolgeFest && sort().feld === f.name ? (sort().ab ? '▼' : '▲') : ''}</span>
                 </button>
                 <i class="griff" {...spalten.griff(f.name, { vorher: festhalten, passend })} />

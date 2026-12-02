@@ -5,14 +5,17 @@ import type { Bedingung } from '../kern/filterbedingung';
 const muster = (t: string) => `%${t.replace(/[\\%_]/g, (x) => `\\${x}`)}%`;
 
 /** SQL-Bedingung (ohne „and“ davor) oder '' ohne Filter. werte: die Parameter der Abfrage, an die angehängt wird. */
-export function filterSql(b: Bedingung, felder: Set<string>, werte: unknown[], spalte = 'werte'): string {
+export function filterSql(b: Bedingung, felder: Set<string>, werte: unknown[], spalte = 'werte',
+  /** abgeleitete Felder, die nicht in den Werten stehen (z. B. „bau“ der Baudaten): SQL-Ausdruck statt werte->>feld */
+  eigen?: (feld: string) => string | undefined): string {
   const teile: { sql: string; op: 'und' | 'oder' }[] = [];
   b.gruppen.slice(0, 20).forEach((g, i) => {
     const feld = g.art.startsWith('f:') ? g.art.slice(2) : g.art;
     if (!felder.has(feld)) return;
     const einzeln = g.werte.slice(0, 30).filter((v) => !v.km).map((v) => {
-      werte.push(feld);
-      const f = `coalesce(${spalte}->>$${werte.length}, '')`;
+      const x = eigen?.(feld);
+      if (!x) werte.push(feld);
+      const f = x ? `coalesce(${x}, '')` : `coalesce(${spalte}->>$${werte.length}, '')`;
       werte.push(v.enthaelt ? muster(String(v.w)) : String(v.w));
       const sql = v.enthaelt ? `${f} ilike $${werte.length}` : `lower(${f}) = lower($${werte.length})`;
       return v.nicht ? `not (${sql})` : sql;

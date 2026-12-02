@@ -2450,3 +2450,7 @@ tr.im-korb > td:first-child { box-shadow: inset calc(3 * var(--px)) 0 0 var(--ak
 .dd-gruppe { display: flex; flex-direction: column; gap: calc(2 * var(--px)); padding: calc(8 * var(--px)) calc(10 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); margin-bottom: calc(8 * var(--px)); }
 .dd-datei { text-align: left; overflow-wrap: anywhere; }
 .dd-zeile { display: flex; gap: calc(10 * var(--px)); align-items: center; justify-content: space-between; padding: calc(4 * var(--px)) 0; border-bottom: 1px solid var(--rand); }
+/* ★ Favorit in der Liste der Baudaten (Klick schaltet) */
+.fav-stern { border: 0; background: none; padding: 0; font-size: calc(15 * var(--px)); line-height: 1; color: var(--text-still); cursor: pointer; }
+.fav-stern.an { color: #d4a017; }
+.fav-stern:disabled { cursor: default; }

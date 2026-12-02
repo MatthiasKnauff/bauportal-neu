@@ -75,6 +75,10 @@ export interface Nachschlag {
   verbund?: { kataloge: string[]; objekt?: { name: string; titel: string; bereich: string };
     /** Namen der ersten Ebene im Verbund anders zeigen (z. B. die Sammlung „Positionen“ als „Positionsdatenbank“) */
     namen?: Record<string, string> };
+  /** Favoriten: Objekt mit nachschlag/schluessel (z. B. baudaten_favorit) – jeder Eintrag bekommt „favorit“, Favoriten stehen zuerst */
+  favoriten?: string;
+  /** Feld mit Stichworten: daraus „bau“ = Neubau · Altbau (Altbau oder Denkmal) · Neubau und Altbau (wie bisher in den Baudaten) */
+  neubauAltbau?: string;
 }
 
 /** Wege, eine neue Version anzulegen: aus der aktuellen, leer, aus einem anderen Projekt. */

@@ -3,16 +3,19 @@
 // seitenweise vom Server: Suche und Ast links fragen neu, beim Rollen ans Ende kommt die nächste Seite. Nur lesen.
 import { Show, createEffect, createMemo, createSignal, on, type JSX } from 'solid-js';
 import type { Zeile } from '../../kern/befehl';
-import type { ObjektModell } from '../../kern/modell';
+import type { Feld, ObjektModell } from '../../kern/modell';
 import type { Nachschlag } from '../../kern/modul';
 import { Rahmen, type RahmenSteuer } from './rahmen';
 import type { Knopf } from './menueleiste';
 import { Baum, type Knoten } from './baum';
-import { Tabelle } from './tabelle';
+import { Tabelle, type Sortierung } from './tabelle';
+import { Seitenliste } from './seitenliste';
+import { ausfuehren, lebende } from '../unterbau/abgleich';
+import { darf, neueKennung } from '../unterbau/api';
 import { Detailkarte } from './detailkarte';
 import { ReiterOhneWahl, type KartenReiter } from './kartenrahmen';
 import { Filterkaesten, type FilterArt } from './filterkaesten';
-import { LEER, enthaeltDazu, type Bedingung } from '../../kern/filterbedingung';
+import { LEER, enthaeltDazu, umschalten, werteIn, type Bedingung } from '../../kern/filterbedingung';
 import type { Menuepunkt } from './kontextmenue';
 import { herunterladen } from './herunterladen';
 import { xlsxSchreiben } from '../../kern/xlsx';
@@ -51,6 +54,17 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zu
   let rahmen: RahmenSteuer | undefined;   // Doppelklick (wie bisher in den Baudaten): Reiter „Position“ nach vorn, rechts aufklappen
   const [fehler, setFehler] = createSignal('');
   const [aeste, setAeste] = createSignal<{ pfad: string[]; anzahl: number }[]>([]);
+  // wie bisher in den Baudaten: ★ Favoriten (des Büros, zuerst in der Liste) und Neubau/Altbau links; Sortieren am Spaltenkopf (am Server)
+  const [nurFav, setNurFav] = createSignal(false);
+  const [zahlen, setZahlen] = createSignal<{ favoriten?: number; bau?: Record<string, number> }>({});
+  const [sortierung, setSortierung] = createSignal<Sortierung | null>(null);
+  const favoriten = createMemo(() => (n.favoriten ? new Map(lebende(n.favoriten).filter((x) => x.werte.nachschlag === n.name).map((x) => [String(x.werte.schluessel), x.id])) : new Map<string, string>()));
+  const favorit = (id: string) => favoriten().has(id);
+  const favoritUmschalten = (z: Zeile) => {
+    const da = favoriten().get(z.id), titel = String(z.werte[n.anzeigeFeld] ?? '');
+    if (da) ausfuehren({ objekt: n.favoriten!, art: 'loeschen', objektId: da }, `„${titel}“ kein Favorit mehr`);
+    else ausfuehren({ objekt: n.favoriten!, art: 'anlegen', objektId: neueKennung(), werte: { nachschlag: n.name, schluessel: z.id } }, `„${titel}“ als Favorit`);
+  };
   let abfrage = 0, laedt = false;
   // Filter: was in der Filterzeile steht, filtert schon mit; mit Enter wandert es als fester Filter nach links (kern/filterbedingung)
   const [bed, setBed] = createSignal<Bedingung>(LEER);
@@ -58,9 +72,18 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zu
   const wirksam = createMemo(() => Object.entries(entwurf()).reduce((b, [f, t]) => enthaeltDazu(b, `f:${f}`, t), bed()));
   const spalteFest = (feld: string, text: string) => { setBed(enthaeltDazu(bed(), `f:${feld}`, text)); setEntwurf({ ...entwurf(), [feld]: '' }); };
   const arten = (): FilterArt[] => n.felder.map((f) => ({ key: `f:${f.name}`, titel: f.titel, werte: () => [] }));
-  const mitFilter = (q: URLSearchParams) => { if (wirksam().gruppen.length) q.set('bed', JSON.stringify(wirksam())); return q; };
+  const mitFilter = (q: URLSearchParams) => {
+    if (wirksam().gruppen.length) q.set('bed', JSON.stringify(wirksam()));
+    if (nurFav()) q.set('fav', '1');
+    const s = sortierung(); if (s) { q.set('sort', s.feld); if (s.ab) q.set('ab', '1'); }
+    return q;
+  };
 
-  holen<{ aeste: { pfad: string[]; anzahl: number }[] }>(`/api/nachschlagen/${n.name}/gliederung`).then((r) => setAeste(r.aeste), () => setFehler('Die Gliederung ließ sich nicht laden.'));
+  const gliederung = () => holen<{ aeste: { pfad: string[]; anzahl: number }[]; favoriten?: number; bau?: Record<string, number> }>(`/api/nachschlagen/${n.name}/gliederung`)
+    .then((r) => { setAeste(r.aeste); setZahlen({ favoriten: r.favoriten, bau: r.bau }); }, () => setFehler('Die Gliederung ließ sich nicht laden.'));
+  void gliederung();
+  // ein Favorit mehr oder weniger: Zahlen links und Reihenfolge (Favoriten zuerst) neu – auch wenn jemand anderes es geändert hat
+  if (n.favoriten) createEffect(on(() => favoriten().size, () => { void gliederung(); void seite(0); }, { defer: true }));
   const knoten = createMemo((): Knoten[] => {
     const wurzel: Knoten = { id: '', titel: '', kinder: [] };
     for (const a of aeste()) {
@@ -91,7 +114,7 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zu
   };
   // Suche (kurz verzögert, damit nicht jeder Buchstabe fragt) und Ast links fragen neu
   let warte: ReturnType<typeof setTimeout> | undefined;
-  createEffect(on([suche, ast, wirksam], () => { clearTimeout(warte); warte = setTimeout(() => void seite(0), 200); }));
+  createEffect(on([suche, ast, wirksam, nurFav, sortierung], () => { clearTimeout(warte); warte = setTimeout(() => void seite(0), 200); }));
   const weiter = () => { if (!laedt && gesamt() !== null && zeilen().length < gesamt()!) void seite(zeilen().length); };
 
   const zeile = () => zeilen().find((z) => z.id === gewaehlt());
@@ -108,6 +131,12 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zu
     } catch { hinweis('Die Einträge ließen sich nicht holen – keine Verbindung zum Server?', { art: 'fehler' }); }
   };
   const hinweisRechts = `Eine ${n.titel} anklicken, um sie hier zu sehen.`;
+  // ★ in der Liste: Klick schaltet (wie bisher „☆ Favorit“ an der Position); im Menü der Zeile dasselbe
+  const favDarf = () => !!n.favoriten && darf(n.favoriten, 'schreiben');
+  const zelle = (f: Feld, z: Zeile): JSX.Element | undefined => (f.name === 'favorit' && n.favoriten
+    ? <button type="button" class="fav-stern" classList={{ an: favorit(z.id) }} disabled={!favDarf()} aria-label={favorit(z.id) ? 'Favorit – nicht mehr' : 'Als Favorit'} title={favorit(z.id) ? 'Favorit des Büros – Klick: kein Favorit mehr' : 'Als Favorit des Büros'}
+        onClick={(e) => { e.stopPropagation(); favoritUmschalten(z); }}>{favorit(z.id) ? '★' : '☆'}</button> : undefined);
+  const menue = (z: Zeile): Menuepunkt[] => [...(p.zeilenMenue?.(z) ?? []), ...(favDarf() ? [{ titel: favorit(z.id) ? '☆ Kein Favorit mehr' : '★ Als Favorit', tun: () => favoritUmschalten(z) }] : [])];
   const zaehler = () => (gesamt() === null ? 'lädt …' : `${gesamt()!.toLocaleString('de-DE')} ${gesamt() === 1 ? n.titel : n.titelMehrzahl}`);
   return (<>
     <Rahmen schluessel={p.schluessel} baumZuerst={p.linksZuerst} steuer={(st) => (rahmen = st)}
@@ -117,14 +146,23 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zu
         <span class="zaehler">{zaehler()}</span>
       </>}
       baum={<><Show when={p.filtern}><Filterkaesten bedingung={bed()} arten={arten()} onAendern={setBed} /></Show>
-        <Baum titel={p.baumTitel ?? `Gliederung ${n.titelMehrzahl}`} knoten={knoten()} gewaehlt={ast()} onWahl={setAst} />{p.linksUnten}</>}
+        <Baum titel={p.baumTitel ?? `Gliederung ${n.titelMehrzahl}`} knoten={knoten()} gewaehlt={ast()} onWahl={setAst} />
+        <Show when={n.favoriten || n.neubauAltbau}>
+          <Seitenliste name="Auswahl" art="filter" abschnitte={[
+            ...(n.favoriten ? [{ titel: 'Favoriten', eintraege: [{ id: 'fav', titel: '★ Favoriten', anzahl: zahlen().favoriten }] }] : []),
+            ...(n.neubauAltbau ? [{ titel: 'Neubau/Altbau', eintraege: (n.felder.find((f) => f.name === 'bau')?.optionen ?? []).map((o) => ({ id: `bau:${o.wert}`, titel: o.titel, anzahl: zahlen().bau?.[o.wert] ?? 0 })) }] : []),
+          ]} aktiv={(id) => (id === 'fav' ? nurFav() : werteIn(bed(), 'f:bau').includes(id.slice(4)))}
+            onWahl={(id) => (id === 'fav' ? setNurFav(!nurFav()) : setBed(umschalten(bed(), 'f:bau', id.slice(4))))} />
+        </Show>{p.linksUnten}</>}
       inhalt={<>
         <Show when={fehler()}><p class="still-text" role="alert">{fehler()}</p></Show>
-        <Tabelle modell={m} zeilen={zeilen()} gewaehlt={gewaehlt()} onWahl={(id) => { setGewaehlt(id); if (id) p.detailsReiter?.onWahl(null); }} reihenfolgeFest onEnde={weiter} zeilenMenue={p.zeilenMenue} zeilenKlasse={p.zeilenKlasse} onDoppelklick={(z) => { setGewaehlt(z.id); p.detailsReiter?.onWahl(null); rahmen?.detailsZeigen(); }}
+        <Tabelle modell={m} zeilen={zeilen()} gewaehlt={gewaehlt()} onWahl={(id) => { setGewaehlt(id); if (id) p.detailsReiter?.onWahl(null); }} reihenfolgeFest onEnde={weiter} zeilenMenue={menue}
+          sort={() => sortierung() ?? { feld: '', ab: false }} onSort={(x) => setSortierung(x.feld ? x : null)} zelle={zelle} zeilenKlasse={p.zeilenKlasse} onDoppelklick={(z) => { setGewaehlt(z.id); p.detailsReiter?.onWahl(null); rahmen?.detailsZeigen(); }}
           filter={p.filtern ? entwurf() : undefined} onFilter={p.filtern ? (f, t) => setEntwurf({ ...entwurf(), [f]: t }) : undefined} onFilterFest={p.filtern ? spalteFest : undefined}
           leer={gesamt() === 0 ? (aeste().length ? 'Kein Treffer.' : `Noch keine ${n.titelMehrzahl} – sie kommen über Verwaltung → Updates.`) : 'lädt …'} />
       </>}
-      details={zeile() ? <Show when={zeile()}>{(z) => <Detailkarte modell={m} zeile={z()} onZu={() => setGewaehlt(null)} zusatz={p.zusatz}
+      details={zeile() ? <Show when={zeile()}>{(z) => <Detailkarte modell={m} zeile={z()} onZu={() => setGewaehlt(null)} verborgen={['favorit']}
+        zusatz={(x) => <>{n.favoriten && favDarf() ? <div class="reihe"><button type="button" class="knopf klein" onClick={() => favoritUmschalten(x)}>{favorit(x.id) ? '★ Favorit' : '☆ Favorit'}</button></div> : null}{p.zusatz?.(x)}</>}
         reiter={p.detailsReiter ? () => p.detailsReiter!.reiter : undefined} reiterGewaehlt={p.detailsReiter?.wahl()} onReiterGewaehlt={p.detailsReiter?.onWahl} />}</Show>
         : p.detailsReiter ? <ReiterOhneWahl hinweis={hinweisRechts} r={p.detailsReiter} /> : undefined}
       detailsHinweis={hinweisRechts} />

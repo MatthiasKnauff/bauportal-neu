@@ -213,8 +213,12 @@ export const katalogposition: Nachschlag = {
   name: 'katalogposition', titel: 'Position', titelMehrzahl: 'Positionen', anzeigeFeld: 'kurz',
   gliederung: ['katalog', 'bereich', 'gruppe'], suche: ['code', 'kurz', 'grundtext', 'langtext', 'stichworte'],
   verbund: { kataloge: ['position', 'importposition'], objekt: { name: 'eigene_position', titel: 'Eigene Positionen des Büros', bereich: 'bereich' }, namen: { Positionen: 'Positionsdatenbank' } },
+  // wie bisher: ★ Favoriten (zuerst in der Liste) und Neubau/Altbau aus den Stichworten (Altbau oder Denkmal)
+  favoriten: 'baudaten_favorit', neubauAltbau: 'stichworte',
   // in der Liste wie bisher nur der mittlere Preis (von/bis über die Spaltenwahl)
-  felder: [{ name: 'katalog', titel: 'Katalog', art: 'text', gruppe: 'Gliederung' }, ...position.felder.filter((f) => f.name !== 'sammlung').map((f) => (f.name === 'ep_von' || f.name === 'ep_bis' ? { ...f, inListe: false } : f))],
+  felder: [{ name: 'favorit', titel: '★', art: 'ja_nein', inListe: true, breite: 44, gruppe: 'Gliederung' },   // Favorit des Büros – steht in der Liste zuerst
+    { name: 'bau', titel: 'Neubau/Altbau', art: 'auswahl', gruppe: 'Gliederung', optionen: [{ wert: 'Neubau', titel: 'Neubau' }, { wert: 'Altbau', titel: 'Altbau / Denkmal' }, { wert: 'Neubau und Altbau', titel: 'Neubau und Altbau' }] },
+    { name: 'katalog', titel: 'Katalog', art: 'text', gruppe: 'Gliederung' }, ...position.felder.filter((f) => f.name !== 'sammlung').map((f) => (f.name === 'ep_von' || f.name === 'ep_bis' ? { ...f, inListe: false } : f))],
 };
 
 // Bauteil-Baukasten: Vorlagen je Kostengruppe (3. Ebene) mit Schichten zur Auswahl. Jede Option hängt mit einem Mengenfaktor an
@@ -256,6 +260,17 @@ Werte, die das Büro ändert, bleiben bei einer Aktualisierung des Katalogs erha
 
 // Korb (wie bisher): je Person gesammelte Positionen aus den Baudaten – in der Ausschreibung unter Kopierquelle „Baudaten-Korb“.
 // Die Position steht als Abzug darin (werte: alle Felder als JSON), so lässt sie sich überall ohne Nachfrage beim Server zeigen und übernehmen.
+/** Favoriten der Baudaten (wie bisher ★ an der Position, fürs ganze Büro): eine Zeile je Eintrag eines Nachschlagekatalogs –
+ *  der Katalog selbst bleibt unverändert (er kommt über die Updates). In der Liste zuerst, links „★ Favoriten“. */
+export const baudatenFavorit: ObjektModell = {
+  name: 'baudaten_favorit', titel: 'Favorit', titelMehrzahl: 'Favoriten', anzeigeFeld: 'schluessel',
+  rechte: { lesen: OHNE_GAST, schreiben: OHNE_GAST, loeschen: OHNE_GAST },
+  felder: [
+    { name: 'nachschlag', titel: 'Katalog', art: 'text', pflicht: true, verborgen: true },
+    { name: 'schluessel', titel: 'Eintrag', art: 'text', pflicht: true, verborgen: true },
+  ],
+};
+
 export const korbPosition: ObjektModell = {
   name: 'korb_position', titel: 'Position im Korb', titelMehrzahl: 'Korb', anzeigeFeld: 'kurz', sortierFeld: 'reihe', eigenFeld: 'benutzer',
   rechte: { lesen: OHNE_GAST, schreiben: OHNE_GAST, loeschen: OHNE_GAST },
@@ -279,7 +294,7 @@ export const kataloge: Beipackzettel = {
   version: '0.1.0',
   beschreibung: 'Gewerke nach VOB/C, Kostengruppen nach DIN 276, Gebäudekennwerte mit Baupreisindex und später die Positionsdatenbank – Nachschlagelisten für alle Apps, auf Knopfdruck aktualisierbar.',
   braucht: [],
-  objekte: [gewerk, kostengruppe, gebaeudekennwert, baupreisindex, vorbemerkung, eigenePosition, erfahrungspreis, importkatalog, korbPosition],
+  objekte: [gewerk, kostengruppe, gebaeudekennwert, baupreisindex, vorbemerkung, eigenePosition, erfahrungspreis, importkatalog, korbPosition, baudatenFavorit],
   nachschlagen: [position, bauteilvorlage, importposition, katalogposition],
   ansichten: [
     { id: 'positionen', titel: 'Positionen', abschnitt: 'Baudaten', zeichen: 'liste', nachschlag: 'katalogposition', hilfe: 'Alle Kataloge in einer Liste wie bisher: die Positionsdatenbank des Bauportals, eingelesene Kataloge (GAEB, sirAdos, LV) und die eigenen Positionen des Büros – mit Kurz- und Langtext, Einheit, Kostengruppe und Preisspanne (netto, auf heute umgerechnet). Links nach Katalog, Leistungsbereich und Gruppe; oben suchen, in der Filterzeile der Tabelle filtern (Enter macht den Filter fest, links lässt er sich mit UND, ODER, NICHT verknüpfen). Mit „＋ In den Korb“ gesammelt, steht eine Position in der Ausschreibung unter Kopierquelle „Baudaten-Korb“.' },

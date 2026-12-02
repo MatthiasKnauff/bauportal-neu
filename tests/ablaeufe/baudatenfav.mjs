@@ -1,0 +1,44 @@
+// Baudaten wie bisher: ★ Favoriten (des Büros, zuerst in der Liste, links „★ Favoriten“), Neubau/Altbau aus den Stichworten und
+// Sortieren am Spaltenkopf – am Server, weil die Liste seitenweise kommt (02.12.2026). Läuft nach positionen.mjs
+import { chromium } from 'playwright';
+const zu = async (s, n) => { await s.locator('.kopf .marke').click(); await s.locator('.kachel').filter({ has: s.locator('strong', { hasText: new RegExp('^' + n + '$') }) }).click(); };
+const br = await chromium.launch(); const fehler = [];
+const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
+const a = await (await br.newContext({ viewport: { width: 1500, height: 950 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.st-raster').waitFor();
+await zu(a, 'Baudaten'); await a.getByRole('tab', { name: 'Positionen', exact: true }).click();
+const zahl = async () => Number((await a.locator('.zaehler').innerText()).split(' ')[0].replace(/\./g, ''));
+await a.waitForFunction(() => /^\d/.test(document.querySelector('.zaehler')?.textContent ?? ''), null, { timeout: 30000 });
+const alle = await zahl();
+const Z = 'tbody tr:not([aria-hidden])';
+// ★ an der dritten Zeile: danach steht sie oben
+const dritte = (await a.locator(Z).nth(2).innerText()).split('\t').filter(Boolean).slice(0, 3).join(' ');
+let t0 = Date.now();
+await a.locator(Z).nth(2).locator('.fav-stern').click();
+await a.waitForFunction(() => document.querySelector('tbody tr:not([aria-hidden]) .fav-stern.an') !== null && document.querySelectorAll('tbody tr:not([aria-hidden])')[0].querySelector('.fav-stern.an') !== null, null, { timeout: 15000 });
+console.log(`     Favorit gesetzt und neu sortiert in ${Date.now() - t0} ms`);
+ok((await a.locator(Z).first().innerText()).includes(dritte.split(' ').pop()), `★ gesetzt: steht jetzt oben (${dritte})`);
+// links: ★ Favoriten (1)
+await a.getByText('★ Favoriten').click(); await a.waitForTimeout(1200);
+ok(await zahl() >= 1 && await zahl() === await a.locator(`${Z} .fav-stern.an`).count(), `links „★ Favoriten“: nur die Favoriten (${await zahl()})`);
+await a.getByText('★ Favoriten').click(); await a.waitForTimeout(1200);
+ok(await zahl() === alle, 'noch einmal: wieder alle');
+// Neubau/Altbau
+t0 = Date.now();
+await a.getByRole('button', { name: /^Altbau \/ Denkmal/ }).click(); await a.waitForFunction((n) => !document.querySelector('.zaehler')?.textContent?.startsWith(n), alle.toLocaleString('de-DE'), { timeout: 15000 });
+const alt = await zahl(); console.log(`     Altbau: ${alt} in ${Date.now() - t0} ms`);
+ok(alt > 0 && alt < alle, `Altbau / Denkmal: ${alt} von ${alle}`);
+await a.getByRole('button', { name: /^Altbau \/ Denkmal/ }).click(); await a.waitForTimeout(1200);
+// Sortieren am Spaltenkopf (Mittelpreis): aufsteigend, dann absteigend – über alle, nicht nur die geladene Seite
+const kopf = a.locator('thead th').filter({ hasText: /^Mittel/ }).first();
+const titel = (await kopf.innerText()).trim();
+const spalte = await kopf.evaluate((th) => [...th.parentElement.children].indexOf(th));
+const preise = async () => (await a.locator(Z).evaluateAll((l, i) => l.slice(0, 6).map((tr) => tr.children[i]?.textContent?.trim() ?? ''), spalte)).map((t) => (t ? Number(t.replace(/\./g, '').replace(',', '.')) : NaN));
+await kopf.click(); await a.waitForTimeout(1500);
+let p = await preise(); ok(p.every((x, i) => i === 0 || Number.isNaN(x) || Number.isNaN(p[i - 1]) || x >= p[i - 1]) && p.some((x) => !Number.isNaN(x)), `Sortiert nach „${titel}“ aufsteigend: ${p.join(' ')}`);
+await kopf.click(); await a.waitForTimeout(1500);
+p = await preise(); ok(p.every((x, i) => i === 0 || Number.isNaN(x) || Number.isNaN(p[i - 1]) || x <= p[i - 1]) && p[0] > 1000, `absteigend: ${p.join(' ')}`);
+await a.screenshot({ path: '/tmp/pruef/baudatenfav.png' });
+ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
+await br.close();
