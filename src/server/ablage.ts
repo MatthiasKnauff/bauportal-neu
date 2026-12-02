@@ -16,6 +16,7 @@ import { pruefeBereich } from './bereich';
 import { Ablehnung } from './protokoll';
 import type { Benutzer } from './anmeldung';
 import { heuteIso } from '../kern/datum';
+import { gleicherInhalt, summeEintragen, summeVon } from './dateisummen';
 
 // ---------- Geheimnisse: verschlüsselt in der Datenbank, der Schlüssel liegt im Daten-Volume ----------
 let schluessel: Buffer | undefined;
@@ -71,7 +72,17 @@ export async function dienst(pfad: string, body: unknown, zeit = 60000): Promise
  * dieser Server darf dort schreiben (der Testserver nie). Sonst bleibt die Datei im Speicher des Bauportals.
  * Liefert, wo das Original jetzt liegt.
  */
-export async function ablegen(db: Db, e: { umgebung: string; projekt: string; projektdaten: Projektdaten | undefined; unterordner: string; name: string; daten: Buffer; ersetzen?: boolean }): Promise<{ ort: 'ablage' | 'bauportal'; pfad: string }> {
+export async function ablegen(db: Db, e: { umgebung: string; projekt: string; projektdaten: Projektdaten | undefined; unterordner: string; name: string; daten: Buffer; ersetzen?: boolean;
+  /** Dubletten-Schutz (02.12.2026): liegt derselbe Inhalt schon im Projekt, wird nichts geschrieben – zurück kommt die vorhandene
+   *  Datei (schon). Nur mit zweiteKopie (ausdrücklich eingeschaltet) entsteht eine zweite. */
+  zweiteKopie?: boolean }): Promise<{ ort: 'ablage' | 'bauportal'; pfad: string; schon?: boolean }> {
+  const summe = summeVon(e.daten);
+  if (!e.zweiteKopie && !e.ersetzen) { const da = await gleicherInhalt(db, e.projekt, summe); if (da) return { ort: da.ort, pfad: da.pfad, schon: true }; }
+  const wo = await schreiben(db, e);
+  await summeEintragen(db, e.projekt, { ort: wo.ort, pfad: wo.pfad, groesse: e.daten.length, geaendert: null, summe });
+  return wo;
+}
+async function schreiben(db: Db, e: { umgebung: string; projekt: string; projektdaten: Projektdaten | undefined; unterordner: string; name: string; daten: Buffer; ersetzen?: boolean }): Promise<{ ort: 'ablage' | 'bauportal'; pfad: string }> {
   const projektordner = e.umgebung === 'test' ? null : await ordnerDesProjekts(db, e.projektdaten);
   if (projektordner) {
     // ersetzen (Entscheidung E3, 27.11.2026): eine gleichnamige ältere Fassung wandert in den Papierkorb des Projektordners

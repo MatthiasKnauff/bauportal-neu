@@ -1600,6 +1600,8 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .dok-rot { outline: 2px solid var(--gefahr); outline-offset: calc(3 * var(--px)); animation: dok-blinken .8s ease-in-out 4; }
 @keyframes dok-blinken { 50% { outline-color: transparent; } }
 .dok-hinweis { margin: 0; color: var(--gefahr); font-size: calc(13 * var(--px)); }
+.dok-schon { display: flex; flex-direction: column; gap: calc(3 * var(--px)); padding: calc(8 * var(--px)) calc(10 * var(--px)); border: 1px solid var(--warn); background: var(--warn-hell); border-radius: calc(calc(8 * var(--px)) * var(--rund)); font-size: calc(13 * var(--px)); }
+.dok-schon > span:nth-child(2) { overflow-wrap: anywhere; }
 .pos-bilder .feldgruppe-inhalt { display: flex; flex-direction: column; align-items: flex-start; gap: calc(6 * var(--px)); } .pos-bilder .dok-liste { align-self: stretch; grid-template-columns: repeat(auto-fill, minmax(calc(90 * var(--px)), 1fr)); }
 .dok-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(130 * var(--px)), 1fr)); gap: calc(10 * var(--px)); }
 .dok-kachel { display: flex; flex-direction: column; gap: calc(4 * var(--px)); text-decoration: none; color: inherit; font-size: calc(12 * var(--px)); }
@@ -2442,3 +2444,9 @@ tr.im-korb > td:first-child { box-shadow: inset calc(3 * var(--px)) 0 0 var(--ak
 .lv-dokument-kopf { flex-wrap: wrap; gap: calc(6 * var(--px)); margin-bottom: calc(8 * var(--px)); }
 .lv-dokument-kopf .fuellung { flex: 1; }
 .lv-dokument-bild { max-width: 100%; display: block; }
+
+/* Doppelte Dateien (Pläne und Dateien) */
+.dd h3 { margin: calc(16 * var(--px)) 0 calc(6 * var(--px)); font-size: calc(15 * var(--px)); } .dd h3:first-of-type { margin-top: calc(4 * var(--px)); }
+.dd-gruppe { display: flex; flex-direction: column; gap: calc(2 * var(--px)); padding: calc(8 * var(--px)) calc(10 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); margin-bottom: calc(8 * var(--px)); }
+.dd-datei { text-align: left; overflow-wrap: anywhere; }
+.dd-zeile { display: flex; gap: calc(10 * var(--px)); align-items: center; justify-content: space-between; padding: calc(4 * var(--px)) 0; border-bottom: 1px solid var(--rand); }

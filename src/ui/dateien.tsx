@@ -123,7 +123,7 @@ export function DateienAnsicht() {
   createEffect(on(() => [projekt()?.id, projekt()?.werte.ordner] as const, (neu, alt) => { if (alt && alt[0] === neu[0] && alt[1] !== neu[1] && projekt()) ordnerVergessen(projekt()!.id); setPfad(''); setGewaehlt(null); setStoerung(''); if (projekt()) void hole('', true); }));
   const gehe = (p: string) => { setPfad(p); setGewaehlt(null); void hole(p); };
 
-  const knoten = createMemo((): Knoten[] => ordnerKnoten(projekt()!.id, String(projekt()?.werte.name ?? 'Projekt')));
+  const knoten = createMemo((): Knoten[] => (projekt() ? ordnerKnoten(projekt()!.id, String(projekt()!.werte.name ?? 'Projekt')) : []));   // ohne Projekt (Ansicht offen, Projekt noch nicht gewählt) gibt es keinen Baum
   const zeilen = createMemo((): Zeile[] => (ordner[pfad()] ?? []).map((e) => ({ id: e.name, geloescht: false,
     werte: { name: e.name, art: e.ordner ? 'Ordner' : (endung(e.name).toUpperCase() || 'Datei'), groesse: e.ordner ? null : e.groesse, geaendert: e.geaendert } })));
   const eintrag = (name: string | null) => (ordner[pfad()] ?? []).find((e) => e.name === name);

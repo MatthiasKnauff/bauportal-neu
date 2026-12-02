@@ -8,6 +8,7 @@ import base64
 import secrets
 import binascii
 import datetime
+import hashlib
 import io
 import os
 import re
@@ -166,6 +167,38 @@ def alle(a: Anfrage, x_schluessel: str | None = Header(default=None)):
         raise
     except Exception as e:  # noqa: BLE001
         raise _deute(e) from e
+
+
+class Pruefsummen(Anfrage):
+    """pfad = Ordner (z. B. der Projektordner), pfade = Dateien darunter (relativ)."""
+    pfade: list[str]
+
+
+@app.post("/pruefsummen")
+def pruefsummen(a: Pruefsummen, x_schluessel: str | None = Header(default=None)):
+    """SHA-256 je Datei (Dubletten-Schutz, 02.12.2026) – nur lesen. Eine Datei, die gerade fehlt oder gesperrt ist,
+    steht nicht im Ergebnis; höchstens 200 Dateien je Anfrage."""
+    _pruefe(x_schluessel)
+    if len(a.pfade) > 200:
+        raise Fehler("Höchstens 200 Dateien je Anfrage")
+    try:
+        v, wurzel = _ziel(a.zugang)
+    except Exception as e:  # noqa: BLE001
+        raise _deute(e) from e
+    summen = {}
+    for rel in a.pfade:
+        try:
+            h = hashlib.sha256()
+            with smbclient.open_file(_pfad(wurzel, "/".join(t for t in (a.pfad, rel) if t)), mode="rb", share_access="rwd", **v) as f:
+                while True:
+                    teil = f.read(1024 * 1024)
+                    if not teil:
+                        break
+                    h.update(teil)
+            summen[rel] = h.hexdigest()
+        except Exception:  # noqa: BLE001 – fehlt oder gesperrt: beim nächsten Abgleich wieder
+            continue
+    return {"summen": summen}
 
 
 @app.post("/datei")

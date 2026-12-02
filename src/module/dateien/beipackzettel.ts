@@ -117,6 +117,8 @@ export const dateien: Beipackzettel = {
       hilfe: 'Alle Dateien des Projektordners mit allen Unterordnern – links filtern nach Art, Zeitraum und Ordner – mehrere Werte verknüpfen (ODER, UND), ein Klick auf einen Filter im Kasten schließt ihn aus (NICHT); oben suchen (Name oder Ordner) oder beim Tippen einen Filter vorschlagen lassen. Neueste zuerst. Ein Klick zeigt rechts die Datei, ein Doppelklick öffnet sie.' },
     { id: 'eingang', titel: 'Eingang (Scans)', abschnitt: 'Dateien', zeichen: 'datei_hoch',
       hilfe: 'Der Eingangsordner auf dem Dateiserver (Verwaltung → Ablage), z. B. Scans vom Kopierer: je Datei „Ablegen“ – erkannt wird wie beim Hineinziehen; danach wandert der Scan in den Unterordner „verarbeitet“.' },
+    { id: 'doppelt', titel: 'Doppelte Dateien', abschnitt: 'Dateien', zeichen: 'liste', brauchtProjekt: true,
+      hilfe: 'Aufräumliste: Dateien mit gleichem Inhalt im Projektordner und was am Portal vorbei geändert wurde. „Projektordner abgleichen“ liest den Ordner neu – umbenannte oder verschobene Dateien erkennt das Bauportal am Inhalt, die Einträge folgen ihnen.' },
     { id: 'dokumente', titel: 'Abgelegte Dokumente', abschnitt: 'Dateien', zeichen: 'datei_hoch', objekt: 'dokument', baum: ['art'], brauchtProjekt: true,
       hilfe: 'Alles, was ins Fenster gezogen oder aus dem Eingangsordner übernommen wurde – mit Vorschau und Original.' },
   ],

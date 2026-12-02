@@ -22,9 +22,9 @@ const OHNE_VORSCHAU = new Set(['doc', 'docx', 'xls', 'xlsx', 'odt', 'ods', 'rtf'
 export const dateiname = (n: string) => n.replace(/[\\/:*?"<>|\x00-\x1f]+/g, '-').replace(/^\.+/, '').replace(/\s+/g, ' ').trim().slice(0, 160);
 const ordnername = (n: string) => n.split(/[\\/]+/).map((t) => t.replace(/[:*?"<>|\x00-\x1f]+/g, '-').replace(/^\.+/, '').trim()).filter(Boolean).join('/');
 
-export interface Abzulegen { id: string; projekt: string; art: string; name: string; unterordner: string; daten: Buffer; vorschau: Buffer; bezugObjekt?: string; bezug?: string; eingang?: string; quelle?: string }
+export interface Abzulegen { id: string; projekt: string; art: string; name: string; unterordner: string; daten: Buffer; vorschau: Buffer; bezugObjekt?: string; bezug?: string; eingang?: string; quelle?: string; zweiteKopie?: boolean }
 
-export async function dokumentAblegen(db: Db, register: Modulregister, umgebung: string, wer: Benutzer, d: Abzulegen): Promise<{ id: string; ort: string; name: string }> {
+export async function dokumentAblegen(db: Db, register: Modulregister, umgebung: string, wer: Benutzer, d: Abzulegen): Promise<{ id: string; ort: string; name: string; schon?: boolean; pfad: string }> {
   if (!KENNUNG.test(d.projekt) || !KENNUNG.test(d.id)) throw new Ablehnung('Projekt fehlt');
   if (!d.daten.length || d.daten.length > GRENZE) throw new Ablehnung('Die Datei fehlt oder ist größer als 40 MB');
   const mitBild = !!ARTEN[endung(d.name)];
@@ -35,12 +35,13 @@ export async function dokumentAblegen(db: Db, register: Modulregister, umgebung:
     if (!(await c.query("select bp_darf('dokument', 'schreiben', $1) as d", [d.projekt])).rows[0].d) throw new Ablehnung('Dazu fehlt dir das Recht');
     return (await c.query('select nummer, ordner from o_projekt where id = $1 and not geloescht', [d.projekt])).rows[0] as Projektdaten | undefined;
   });
-  const wo = await ablegen(db, { umgebung, projekt: d.projekt, projektdaten: ordner, unterordner: ordnername(d.unterordner), name: dateiname(d.name), daten: d.daten });
+  const wo = await ablegen(db, { umgebung, projekt: d.projekt, projektdaten: ordner, unterordner: ordnername(d.unterordner), name: dateiname(d.name), daten: d.daten, zweiteKopie: d.zweiteKopie });
   if (mitBild) await db.query('insert into kern_vorschau (id, bild) values ($1, $2)', [d.id, d.vorschau]);
-  const name = wo.pfad.split('/').pop()!.replace(/^[0-9a-f]{16}-/, '');
+  // Verweis auf vorhandenen gleichen Inhalt: der Eintrag heißt, wie gewählt – die Datei liegt unter ihrem Namen
+  const name = wo.schon ? dateiname(d.name) : wo.pfad.split('/').pop()!.replace(/^[0-9a-f]{16}-/, '');
   await befehlAusfuehren(db, register, wer, { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'dokument', art: 'anlegen', objektId: d.id,
     werte: { projekt: d.projekt, name, art: d.art, eingang: d.eingang ?? heuteIso(), ort: wo.ort, pfad: wo.pfad, groesse: d.daten.length, bezug_objekt: d.bezugObjekt ?? null, bezug: d.bezug ?? null, quelle: d.quelle?.slice(0, 400) ?? null } });
-  return { id: d.id, ort: wo.ort, name };
+  return { id: d.id, ort: wo.ort, name, pfad: wo.pfad, ...(wo.schon ? { schon: true } : {}) };
 }
 
 export function dokumentRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; umgebung: string; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>; nachBefehlen: () => void }): void {
@@ -99,7 +100,7 @@ export function dokumentRouten(app: FastifyInstance, e: { db: Db; register: Modu
     try {
       const r = await dokumentAblegen(db, e.register, e.umgebung, req.benutzer!, { id: String(b.id ?? ''), projekt: String(b.projekt ?? ''), art: String(b.art ?? ''), name: String(b.name ?? ''),
         unterordner: String(b.unterordner ?? ''), daten: Buffer.from(String(b.inhalt ?? ''), 'base64'), vorschau: Buffer.from(String(b.vorschau ?? ''), 'base64'),
-        bezugObjekt: b.bezug_objekt || undefined, bezug: b.bezug || undefined, eingang: /^\d{4}-\d{2}-\d{2}$/.test(String(b.eingang ?? '')) ? b.eingang : undefined, quelle: b.quelle || undefined });
+        bezugObjekt: b.bezug_objekt || undefined, bezug: b.bezug || undefined, eingang: /^\d{4}-\d{2}-\d{2}$/.test(String(b.eingang ?? '')) ? b.eingang : undefined, quelle: b.quelle || undefined, zweiteKopie: b.zweite_kopie === 'ja' });
       e.nachBefehlen();
       return r;
     } catch (err) { return fehler(reply, err); }

@@ -5,7 +5,7 @@
 // Projekt), steht das Erkannte drin und das Feld blinkt rot. Was es gibt, sagen die Beipackzettel (dokumentarten).
 import { dateiZeigen } from './baukasten/ansehen';
 import { dateiZiel } from '../kern/skizze';
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createResource, createSignal, onCleanup, onMount, untrack, type JSX } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { HERKUNFT_TEXT, ablageordner, ordnerEinsetzen, wahlBezug, type Ablagerolle } from '../kern/ablageordner';
 import { dokumentErkennen, type Erkennung } from '../kern/dokumenterkennung';
@@ -20,7 +20,7 @@ import { OrdnerBaum } from './dateien';
 import { FeldEingabe } from './baukasten/feld';
 import { projektId, mitProjektordner } from './projekt';
 import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
-import { darf, neueKennung, ruf } from './unterbau/api';
+import { darf, neueKennung, ruf, rufOhneUhr } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { heuteIso as heute } from '../kern/datum';
 import { spaltenZiehbar } from './baukasten/spalten';
@@ -34,7 +34,7 @@ export interface Woher {
   /** ohne Fenster ablegen (z. B. Fotos per Drag & Drop an eine Position): Art, Ordner und Name wie vorgeschlagen, sobald die Datei gelesen ist */
   direkt?: boolean;
 }
-interface Offen { datei: File; woher: Woher; stand: () => { gelesen?: Gelesen; fehler?: string }; setStand: (s: { gelesen?: Gelesen; fehler?: string }) => void }
+interface Offen { datei: File; woher: Woher; stand: () => { gelesen?: Gelesen; fehler?: string; summe?: string }; setStand: (s: { gelesen?: Gelesen; fehler?: string; summe?: string }) => void }
 const ENDUNGEN = /\.(pdf|jpe?g|png|webp|tiff?)$/i;
 
 const [warteschlange, setWarteschlange] = createSignal<Offen[]>([]);
@@ -52,8 +52,10 @@ export function dokumenteAblegen(dateien: File[], woher: Woher = {}): void {
   setWarteschlange([...warteschlange(), ...neu]);
   for (const o of neu) void lesen(o);
 }
+/** SHA-256 der Datei im Browser (Dubletten-Schutz): gefragt wird nur mit der Prüfsumme, ob der Inhalt schon im Projekt liegt. */
+const summeVon = async (f: File) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await f.arrayBuffer()))].map((b) => b.toString(16).padStart(2, '0')).join('');
 async function lesen(o: Offen) {
-  try { o.setStand({ gelesen: await ruf<Gelesen>('/api/dokument/lesen', { name: o.datei.name, inhalt: await base64(o.datei) }) }); }
+  try { const [gelesen, summe] = await Promise.all([ruf<Gelesen>('/api/dokument/lesen', { name: o.datei.name, inhalt: await base64(o.datei) }), summeVon(o.datei).catch(() => undefined)]); o.setStand({ gelesen, summe }); }
   catch (e) { o.setStand({ fehler: (e as Error).message }); }
 }
 const weiter = () => setWarteschlange(warteschlange().slice(1));
@@ -163,6 +165,11 @@ function Ablegen(p: { o: Offen; arten: Art[]; rollen: Ablagerolle[]; vor: Art; r
       : { objekt: 'ablagewahl', art: 'anlegen', objektId: neueKennung(), werte: { projekt: projekt(), art: art(), bezug: bezug(), ordner: ordner() } }];
   };
   const fehlt = () => !projekt() ? 'Projekt wählen' : feld('lv')?.pflicht && !werte().lv ? 'LV wählen' : feld('firma')?.pflicht && !werte().firma ? 'Firma wählen' : '';
+  // Dubletten-Schutz (02.12.2026): liegt derselbe Inhalt schon im Projekt, wird nur ein Verweis darauf eingetragen;
+  // eine zweite Kopie nur, wenn ausdrücklich eingeschaltet (aus beim Öffnen)
+  const [schon] = createResource(() => (p.o.stand().summe && projekt() ? [projekt(), p.o.stand().summe!] as const : undefined),
+    ([pr, su]) => rufOhneUhr<{ ort?: string; pfad?: string; name?: string }>(`/api/datei/schon?projekt=${pr}&summe=${su}`).catch((): { pfad?: string } => ({})));
+  const [zweiteKopie, setZweiteKopie] = createSignal(false);
   const [laeuft, setLaeuft] = createSignal(false);
   const ablegen = async () => {
     const m = modell(), ziel = neueKennung();
@@ -185,10 +192,11 @@ function Ablegen(p: { o: Offen; arten: Art[]; rollen: Ablagerolle[]; vor: Art; r
     } else if (wahlMerken().length) ausfuehrenMehrere(wahlMerken(), `Ablageordner für „${a().titel}“ gemerkt`);
     setLaeuft(true);
     try {
-      const r = await ruf<{ ort: string; name: string }>('/api/dokument/ablegen', { id: neueKennung(), projekt: projekt(), art: a().titel, name: name() ?? vorschlagName(), unterordner: ordner(),
-        inhalt: await base64(p.o.datei), vorschau: g()!.vorschau, bezug_objekt: m?.name ?? zu?.objekt ?? '', bezug: bezug ?? zu?.id ?? '', eingang: heute(), quelle: p.o.woher.quelle ?? '' });
+      const r = await ruf<{ ort: string; name: string; pfad: string; schon?: boolean }>('/api/dokument/ablegen', { id: neueKennung(), projekt: projekt(), art: a().titel, name: name() ?? vorschlagName(), unterordner: ordner(),
+        inhalt: await base64(p.o.datei), vorschau: g()!.vorschau, bezug_objekt: m?.name ?? zu?.objekt ?? '', bezug: bezug ?? zu?.id ?? '', eingang: heute(), quelle: p.o.woher.quelle ?? '', zweite_kopie: zweiteKopie() ? 'ja' : '' });
       await p.o.woher.nachher?.();
-      hinweis(`„${r.name}“ ${r.ort === 'ablage' ? `liegt im Projektordner unter ${ordner()}` : 'liegt im Bauportal (Testserver oder Projekt ohne Ordner)'}.`);
+      hinweis(r.schon ? `Gleicher Inhalt lag schon im Projekt („${r.pfad}“) – eingetragen ist ein Verweis darauf, keine zweite Kopie.`
+        : `„${r.name}“ ${r.ort === 'ablage' ? `liegt im Projektordner unter ${ordner()}` : 'liegt im Bauportal (Testserver oder Projekt ohne Ordner)'}.`);
       weiter();
     } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
     finally { setLaeuft(false); }
@@ -212,6 +220,11 @@ function Ablegen(p: { o: Offen; arten: Art[]; rollen: Ablagerolle[]; vor: Art; r
           <div class="dok-ablage">
             <img class="dok-bild" src={`data:image/jpeg;base64,${g()!.vorschau}`} alt="Erste Seite" />
             <div class="dok-felder">
+              <Show when={schon()?.pfad}>{(pf) => <div class="dok-schon" role="status">
+                <b>Diese Datei liegt schon im Projekt</b><span>{pf()}</span>
+                <span class="still-text klein-text">{zweiteKopie() ? 'Es wird eine zweite Kopie abgelegt.' : 'Abgelegt wird nur ein Verweis darauf – keine zweite Kopie.'}</span>
+                <label class="haken"><input type="checkbox" checked={zweiteKopie()} onChange={(e) => setZweiteKopie(e.currentTarget.checked)} /> trotzdem eine zweite Kopie ablegen</label>
+              </div>}</Show>
               <Show when={rot().size}><p class="dok-hinweis">Rot: Das Dokument sagt etwas anderes als die Seite, auf der du bist – bitte prüfen.</p></Show>
               {blink('art', <div class="feld"><label>Art</label><Auswahlliste titel="Art" wert={art()} optionen={p.arten.map((x) => ({ wert: x.art, titel: x.titel }))} onWert={(w) => { setArt(w); setRot(new Set([...rot()].filter((x) => x !== 'art'))); }} /></div>)}
               {blink('projekt', <div class="feld"><label>Projekt</label><Auswahlliste titel="Projekt" wert={projekt()} optionen={projekte().map((z) => ({ wert: z.id, titel: [z.werte.nummer, z.werte.name].filter(Boolean).join(' · ') }))}

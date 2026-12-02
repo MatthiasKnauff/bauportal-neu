@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-02-dubletten', zeit: '2026-12-02T22:30', stand: 'NEU', app: 'dateien', ansicht: 'doppelt', titel: 'Pläne und Dateien: Schutz vor doppelten Dateien',
+    text: 'Liegt eine Datei mit genau gleichem Inhalt schon im Projekt, legt das Bauportal sie nicht noch einmal ab: Im Fenster „Ablegen“ steht, wo sie liegt, und eingetragen wird nur ein Verweis. Eine zweite Kopie gibt es nur, wenn „trotzdem eine zweite Kopie ablegen“ eingeschaltet ist. Neu ist „Doppelte Dateien“: gleicher Inhalt mehrfach im Projektordner (Aufräumliste, nur anzeigen) und was am Portal vorbei geändert wurde. Der Abgleich läuft alle sechs Stunden und auf Knopfdruck; umbenannte oder verschobene Dateien erkennt er am Inhalt – Dokumente und Fotos folgen ihnen.' },
   { id: '2026-12-02-drei-punkte', zeit: '2026-12-02T21:30', stand: 'c3fdb2c', titel: 'Drei Punkte nur im Mac-Stil',
     text: 'Die drei Punkte oben links in Fenstern stehen nur noch, wenn unter Darstellung der Mac-Stil gewählt ist – bei festen und beweglichen Fenstern gleich. In den anderen Stilen sind sie weg.' },
   { id: '2026-12-02-fenster', zeit: '2026-12-02T21:00', stand: 'af353b7', titel: 'Fenster: in der Nähe, in der App-Farbe, Liste links springt nicht',

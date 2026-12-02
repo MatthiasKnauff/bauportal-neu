@@ -47,7 +47,7 @@ export async function fotoAblegen(db: Db, register: Modulregister, umgebung: str
   const id = randomUUID();
   await db.query('insert into kern_vorschau (id, bild) values ($1, $2)', [id, f.vorschau]);
   await befehlAusfuehren(db, register, wer, { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'foto', art: 'anlegen', objektId: id, ...(f.herkunft ? { herkunft: f.herkunft } : {}),
-    werte: { projekt: f.projekt, bericht: f.bericht || null, eintrag: f.eintrag || null, bezug_objekt: zu ? zu.name : null, bezug: f.bezug || null, teil: f.teil || null, name: wo.pfad.split('/').pop()!.replace(/^[0-9a-f]{16}-/, ''), beschriftung: f.beschriftung ?? '', ort: wo.ort, pfad: wo.pfad, reihe: Number(z.reihe), kennung: f.kennung ?? '' } });
+    werte: { projekt: f.projekt, bericht: f.bericht || null, eintrag: f.eintrag || null, bezug_objekt: zu ? zu.name : null, bezug: f.bezug || null, teil: f.teil || null, name: wo.schon ? name : wo.pfad.split('/').pop()!.replace(/^[0-9a-f]{16}-/, ''), beschriftung: f.beschriftung ?? '', ort: wo.ort, pfad: wo.pfad, reihe: Number(z.reihe), kennung: f.kennung ?? '' } });
   return { id, ort: wo.ort };
 }
 
