@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-02-drei-punkte', zeit: '2026-12-02T21:30', stand: 'NEU', titel: 'Drei Punkte nur im Mac-Stil',
+  { id: '2026-12-02-drei-punkte', zeit: '2026-12-02T21:30', stand: 'c3fdb2c', titel: 'Drei Punkte nur im Mac-Stil',
     text: 'Die drei Punkte oben links in Fenstern stehen nur noch, wenn unter Darstellung der Mac-Stil gewählt ist – bei festen und beweglichen Fenstern gleich. In den anderen Stilen sind sie weg.' },
   { id: '2026-12-02-fenster', zeit: '2026-12-02T21:00', stand: 'af353b7', titel: 'Fenster: in der Nähe, in der App-Farbe, Liste links springt nicht',
     text: '„In eigenem Fenster öffnen“ öffnet das Browserfenster jetzt über der Karte statt oben links in der Bildschirmecke, in der Farbe der App wie das bewegliche Fenster. Im beweglichen Fenster füllt die Karte das ganze Fenster. In der Verwaltung bleibt die Liste links beim Wechsel stehen („Wer darf hier hinein?“ steht jetzt oben in der Mitte), die Neuigkeiten-Mail hat Rand.' },
