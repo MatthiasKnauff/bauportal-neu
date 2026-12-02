@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-02-kontextmenue-ueberall', zeit: '2026-12-02T18:30', stand: 'NEU', titel: 'Rechte Maustaste überall wie bisher',
+  { id: '2026-12-02-kontextmenue-ueberall', zeit: '2026-12-02T18:30', stand: 'e9000c0', titel: 'Rechte Maustaste überall wie bisher',
     text: 'Wo eine App kein eigenes Menü hat, kommt jetzt wie im bisherigen Bauportal trotzdem eins: im Eingabefeld Rückgängig, Ausschneiden, Kopieren, Einfügen, Alles markieren; an einer Zeile oder Karte ihre Knöpfe (dasselbe wie ein Klick, Löschen zuletzt), dazu „Text kopieren“ und bei Links „Link öffnen/kopieren“. Mit Umschalt + rechter Maustaste kommt das Menü des Browsers (z. B. für Rechtschreibvorschläge).' },
   { id: '2026-12-02-lv-dokument', zeit: '2026-12-02T18:00', stand: '5b0f437', app: 'ava', ansicht: 'lv', titel: 'LV: Reiter „Dokument“ wie bisher',
     text: 'Liegt beim LV ein Dokument (mit „Dokument ablegen“ oder beim Lesen aus einer Datei), steht rechts der Reiter „Dokument“: oben je Dokument ein Knopf, darunter das Dokument selbst. „Erkannte übernehmen …“ liest es (Titel, Positionen, Mengen, Texte) im gewohnten Fenster, 🗑 nimmt es vom LV. „Dokument ablegen“ hängt die Datei jetzt ans LV.' },
