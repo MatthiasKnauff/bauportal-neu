@@ -15,13 +15,13 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-02-abhaengigkeiten-rollen', zeit: '2026-12-02T19:40', stand: 'NEU', app: 'bauzeitenplan', ansicht: 'abhaengigkeiten', titel: 'Abhängigkeiten: jede Spalte rollt für sich',
+  { id: '2026-12-02-abhaengigkeiten-rollen', zeit: '2026-12-02T19:40', stand: 'd8f9852', app: 'bauzeitenplan', ansicht: 'abhaengigkeiten', titel: 'Abhängigkeiten: jede Spalte rollt für sich',
     text: 'Bei vielen Nachfolgern rollt nur noch die Liste rechts – die gewählte Leistung in der Mitte und die Vorgänger bleiben stehen, die Überschrift der Spalte auch.' },
-  { id: '2026-12-02-bieter-klick', zeit: '2026-12-02T19:35', stand: 'NEU', app: 'ava', ansicht: 'preisspiegel', titel: 'Preisspiegel: Klick auf den Bieternamen öffnet das Angebot',
+  { id: '2026-12-02-bieter-klick', zeit: '2026-12-02T19:35', stand: 'd8f9852', app: 'ava', ansicht: 'preisspiegel', titel: 'Preisspiegel: Klick auf den Bieternamen öffnet das Angebot',
     text: 'Ein Klick auf den Namen über der Spalte zeigt rechts die Angaben zum Angebot – auch wenn die rechte Seite zugeklappt war und auch beim zweiten Klick. Dort lässt sich die Bieter:in ändern.' },
-  { id: '2026-12-02-lv-import', zeit: '2026-12-02T19:30', stand: 'NEU', app: 'ava', ansicht: 'lv', titel: 'LV: ein Knopf „Import“, Dateien hineinziehen',
+  { id: '2026-12-02-lv-import', zeit: '2026-12-02T19:30', stand: 'd8f9852', app: 'ava', ansicht: 'lv', titel: 'LV: ein Knopf „Import“, Dateien hineinziehen',
     text: '„Import“ im LV ist jetzt ein Knopf statt drei Menüpunkten: Datei wählen – an der Endung erkennt das LV, ob GAEB, Excel/CSV oder PDF, Scan, Foto, Word. Dasselbe beim Hineinziehen einer Datei ins LV: ein Scan öffnet das Fenster mit „Datei beim LV ablegen“ (liegt dann im Reiter „Dokument“ daneben) und „Preise als Schätzpreis“.' },
-  { id: '2026-12-02-kleinigkeiten', zeit: '2026-12-02T19:20', stand: 'NEU', titel: 'Mail-Dialog, Nummerieren, Startseite, Handy',
+  { id: '2026-12-02-kleinigkeiten', zeit: '2026-12-02T19:20', stand: 'd8f9852', titel: 'Mail-Dialog, Nummerieren, Startseite, Handy',
     text: 'Mail senden: „An“ steht immer da – Kontakte aus dem Projekt zum Anhaken, „＋ Kontakt aus den Adressen …“ und eine freie Adresse. Nummerieren: übersichtlich nach Titel und Positionen, mit Beispiel-OZ. Startseite: Rückgängig/Wiederholen nur noch beim Einrichten. Handy: das „Einen Moment …“ oben kommt nicht mehr bei jedem Abgleich im Hintergrund.' },
   { id: '2026-12-02-kontextmenue-ueberall', zeit: '2026-12-02T18:30', stand: 'e9000c0', titel: 'Rechte Maustaste überall wie bisher',
     text: 'Wo eine App kein eigenes Menü hat, kommt jetzt wie im bisherigen Bauportal trotzdem eins: im Eingabefeld Rückgängig, Ausschneiden, Kopieren, Einfügen, Alles markieren; an einer Zeile oder Karte ihre Knöpfe (dasselbe wie ein Klick, Löschen zuletzt), dazu „Text kopieren“ und bei Links „Link öffnen/kopieren“. Mit Umschalt + rechter Maustaste kommt das Menü des Browsers (z. B. für Rechtschreibvorschläge).' },
