@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-02-plan-detail-druck', zeit: '2026-12-02T16:30', stand: 'NEU', app: 'bauzeitenplan', titel: 'Bauzeitenplan drucken: Grob · Mittel · Fein',
+  { id: '2026-12-02-plan-detail-druck', zeit: '2026-12-02T16:30', stand: 'dcd3be3', app: 'bauzeitenplan', titel: 'Bauzeitenplan drucken: Grob · Mittel · Fein',
     text: 'Beim Drucken des Bauzeitenplans steht jetzt „Detail“: Grob druckt nur die obersten Gruppen, Mittel die Gruppen mit den innersten zugeklappt, Fein alle Leistungen. Vorgewählt ist, was die Ansicht gerade zeigt.' },
   { id: '2026-12-02-baudaten-wie-bisher', zeit: '2026-12-02T16:00', stand: 'e73512c', app: 'kataloge', ansicht: 'positionen', titel: 'Baudaten wie bisher: alle Kataloge in einer Liste',
     text: 'Positionen zeigt wieder alle Kataloge zusammen: Positionsdatenbank, eingelesene Kataloge und die eigenen Positionen des Büros – links „Kataloge“ mit „Alle Kataloge“ und darunter der Stand der Preise. Gefiltert wird wie in den Adressen: in der Filterzeile der Tabelle tippen, Enter macht den Filter fest (links als Kasten, mit UND, ODER, NICHT). Oben „Eigene Position“ und „Korb“. Die Ansichten sind geordnet wie bisher: Baudaten, Werkzeuge (Vorbemerkungen, Baupreisindex, Import), Kataloge.' },
