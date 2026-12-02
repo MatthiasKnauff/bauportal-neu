@@ -43,7 +43,10 @@ export function objektFilter(o: { schluessel: string; modell: ObjektModell; lfs:
   const bet = lfs.find((lf) => lf.beteiligt)?.beteiligt;
   const projekteVon = createMemo(() => {
     const k = new Map<string, string[]>();
-    if (bet) { geaendert(bet.objekt); for (const x of lebende(bet.objekt)) { const id = String(x.werte[bet.feld] ?? ''), pr = String(x.werte.projekt ?? ''); if (id && pr) (k.get(id) ?? k.set(id, []).get(id)!).push(pr); } }
+    if (bet) for (const q of [{ objekt: bet.objekt, feld: bet.feld }, ...(bet.auch ?? [])]) {
+      geaendert(q.objekt);
+      for (const x of lebende(q.objekt)) { const id = String(x.werte[q.feld] ?? ''), pr = String(x.werte.projekt ?? ''); if (!id || !pr) continue; const l = k.get(id) ?? k.set(id, []).get(id)!; if (!l.includes(pr)) l.push(pr); }
+    }
     return k;
   });
   // Umkreis: Entfernung des Orts (PLZ und Ort) zur Baustelle des oben gewählten Projekts – null, solange eins davon unbekannt ist

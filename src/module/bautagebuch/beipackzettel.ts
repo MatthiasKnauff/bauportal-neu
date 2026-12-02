@@ -7,6 +7,8 @@ const rechte = { lesen: ALLE, schreiben: ['bueroleitung', 'bauleitung', 'mitarbe
 
 // Je Projekt eine Liste nummerierter Berichte mit Datum – ohne Versionen.
 // Der Bericht selbst trägt Kopf, Wetter und Kontrollen; was auf der Baustelle war, steht als einzelne Einträge darunter.
+/** Uhrzeiten zum Wählen (wie bisher): Viertelstunden von 5 bis 21:45 Uhr, „Andere Zeit …“ zum Eintippen – Bericht und Frist. */
+export const UHRZEITEN = [{ wert: '', titel: '–' }, ...Array.from({ length: 68 }, (_, i) => { const t = `${String(5 + Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`; return { wert: t, titel: t }; })];
 export const tagesbericht: ObjektModell = {
   name: 'tagesbericht',
   titel: 'Tagesbericht',
@@ -21,7 +23,7 @@ export const tagesbericht: ObjektModell = {
     { name: 'datum', titel: 'Datum', art: 'datum', pflicht: true, inListe: true, breite: 120, gruppe: 'Bericht' },
     // wie bisher: Viertelstunden von 5 bis 21:45 Uhr zum Wählen, „Andere Zeit …“ zum Eintippen
     { name: 'uhrzeit', titel: 'Uhrzeit', art: 'auswahl', eigeneWerte: true, eigenerWert: { titel: 'Andere Zeit …', beispiel: 'Uhrzeit, z. B. 7:20' }, inListe: true, breite: 90, gruppe: 'Bericht',
-      optionen: [{ wert: '', titel: '–' }, ...Array.from({ length: 68 }, (_, i) => { const t = `${String(5 + Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`; return { wert: t, titel: t }; })] },
+      optionen: UHRZEITEN },
     { name: 'titel', titel: 'Kurzbeschreibung', art: 'text', verborgen: true },   // braucht der Tagesbericht nicht (26.11.2026) – bleibt für alte Einträge in der Datenbank
     // wie bisher mehrere Personen (entschieden 28.11.2026): die Benutzer:innen vor Ort, gespeichert als „a,b“
     { name: 'bauleitung', titel: 'Bauleitung vor Ort', art: 'mehrfach', ziel: 'benutzer', inListe: true, breite: 200, gruppe: 'Bericht' },
@@ -85,6 +87,9 @@ export const berichtEintrag: ObjektModell = {
     // wie bisher: Heute · Morgen · +1 Woche zum Antippen
     { name: 'frist', titel: 'Frist', art: 'datum', inListe: true, breite: 120, gruppe: 'Erledigung', wenn: { art: MIT_FRIST },
       datumVorschlaege: [{ titel: 'Heute', tage: 0 }, { titel: 'Morgen', tage: 1 }, { titel: '+1 Woche', wochen: 1 }] },
+    // wie bisher mit Uhrzeit (02.12.2026): dann kommt die Erinnerung genau dann – ohne Uhrzeit mit der Sammelmail am Morgen
+    { name: 'frist_uhrzeit', titel: 'um (Uhrzeit)', art: 'auswahl', eigeneWerte: true, eigenerWert: { titel: 'Andere Zeit …', beispiel: 'Uhrzeit, z. B. 7:20' }, breite: 80, kartenBreite: 1,
+      gruppe: 'Erledigung', wenn: { art: MIT_FRIST }, optionen: UHRZEITEN },
     { name: 'erledigt', titel: 'Erledigt', art: 'ja_nein', inListe: true, breite: 100, gruppe: 'Erledigung', wenn: { art: MIT_ERLEDIGT } },
     { name: 'erinnern', titel: 'Erinnerung zur Frist an', art: 'verweis', ziel: 'benutzer', verborgen: true },   // wer die Frist gesetzt hat (server/erinnerung.ts)
     { name: 'reihe', titel: 'Reihenfolge im Bericht', art: 'zahl', verborgen: true },
@@ -137,6 +142,15 @@ export const bautagebuch: Beipackzettel = {
     { id: 'aufgaben', titel: 'Zu erledigen', abschnitt: 'Im Projekt', zeichen: 'aufgabe', objekt: 'bericht_eintrag', brauchtProjekt: true, filter: { art: 'aufgabe' }, baum: ['erledigt'] },
     { id: 'weisungen', titel: 'Weisungen', abschnitt: 'Im Projekt', zeichen: 'weisung', objekt: 'bericht_eintrag', brauchtProjekt: true, filter: { art: 'weisung' }, baum: ['firma'] },
     { id: 'fotos', titel: 'Fotos', abschnitt: 'Im Projekt', zeichen: 'foto', objekt: 'foto', brauchtProjekt: true, baum: ['bericht'] },
+    // Kontakte wie bisher im Bautagebuch: zuerst die des Projekts (Beteiligte und wer in den Berichten vorkommt), filtern nach Gewerk, Excel und Drucken
+    { id: 'kontakte', titel: 'Kontakte', abschnitt: 'Im Projekt', zeichen: 'adressen', objekt: 'kontakt',
+      linksFilter: [
+        { titel: 'Projekte', art: 'Projekt', suche: true, beteiligt: { objekt: 'projekt_kontakt', feld: 'kontakt', titel: 'Kontakte', auch: [{ objekt: 'bericht_eintrag', feld: 'firma' }] } },
+        { feld: 'gewerk', titel: 'Gewerke', art: 'Gewerk', suche: true, nur: { art: ['firma', 'plotdienst', 'bauherr', 'eigen'] } },
+      ],
+      hilfe: 'Die Kontakte wie bisher im Bautagebuch: zuerst die des gewählten Projekts – Beteiligte und alle Firmen, die in seinen Berichten vorkommen –, links nach Projekt und Gewerk filtern. Dieselben Kontakte wie in den Adressen; Excel und Drucken in der Menüleiste.' },
+    { id: 'suche', titel: 'Suche', abschnitt: 'Bautagebuch', zeichen: 'zielen',
+      hilfe: 'Suche über alle Projekte (wie bisher): Projekte, Berichte (Datum, Bauleitung, Wetter), Mängel, Notizen, Anwesende, Weisungen, Zu erledigen, Fotobeschreibungen und Kontakte. Alle Wörter müssen vorkommen; Groß-/Kleinschreibung und Umlaute spielen keine Rolle („haeser“ findet „Häser“). „Nur dieses Projekt“ grenzt ein.' },
   ],
   ausdrucke: [{
     // Mängelliste zum Weitergeben (wie bisher in „Alles offen“): die gewählten bzw. gefilterten Einträge als Tabelle – auch in den

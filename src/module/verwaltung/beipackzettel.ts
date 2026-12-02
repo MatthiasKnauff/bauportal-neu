@@ -203,6 +203,7 @@ export const nachricht: ObjektModell = {
       optionen: [{ wert: 'mitteilung', titel: 'Mitteilung (gleich)' }, { wert: 'erinnerung', titel: 'Erinnerung (gebündelt)' }] },
     { name: 'automatisch', titel: 'Benachrichtigung (vom Bauportal von sich aus)', art: 'ja_nein', verborgen: true },
     { name: 'faellig', titel: 'Fällig ab (leer: gleich)', art: 'datum', inListe: true, breite: 110, kartenBreite: 2, gruppe: 'Versand' },
+    { name: 'uhrzeit', titel: 'um (leer: mit der Sammelmail)', art: 'text', kartenBreite: 1, gruppe: 'Versand' },   // Erinnerung mit Uhrzeit: geht genau dann hinaus, einzeln
     { name: 'stand', titel: 'Stand', art: 'auswahl', optionen: NACHRICHT_STAENDE, inListe: true, breite: 130, kartenBreite: 2, gruppe: 'Versand' },
     { name: 'verschickt_am', titel: 'Verschickt am', art: 'text', spalte: true, breite: 150, gruppe: 'Versand' },
     { name: 'fehler', titel: 'Fehler beim Versand', art: 'text', spalte: true, breite: 220, gruppe: 'Versand' },

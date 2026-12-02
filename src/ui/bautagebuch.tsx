@@ -149,7 +149,7 @@ export function BerichtLinks(p: Mitte) {
           // wie im bisherigen Bautagebuch: darunter das Projekt – alle Berichte als Liste, die Projektdaten, die Kontakte (Adressen mit den Beteiligten des Projekts)
           { titel: 'Projekt', eintraege: [{ id: 'p:alle', titel: 'Alle Berichte', zeichen: 'liste', anzahl: p.zeilen().length },
             ...(g().werte.projekt ? [{ id: 'p:daten', titel: 'Projektdaten', zeichen: 'projekte' }, { id: 'p:kontakte', titel: 'Kontakte', zeichen: 'adressen' }] : [])] }]}
-          onWahl={(id) => { if (id === 'p:alle') { setForm('liste'); merke('bp.bautagebuch.links', 'liste'); } else if (id === 'p:daten') springeZu('projekt', String(g().werte.projekt)); else if (id === 'p:kontakte') appOeffnen('adressen'); else zumAbschnitt(id); }} />
+          onWahl={(id) => { if (id === 'p:alle') { setForm('liste'); merke('bp.bautagebuch.links', 'liste'); } else if (id === 'p:daten') springeZu('projekt', String(g().werte.projekt)); else if (id === 'p:kontakte') appOeffnen('bautagebuch', 'kontakte'); else zumAbschnitt(id); }} />
       )}</Show>
     </div>
   );
@@ -348,12 +348,12 @@ function listen(bericht: Zeile, seite: boolean): Record<string, () => JSX.Elemen
     ...(darf('foto', 'schreiben') ? { neuFotos: (id: string, d: File[]) => void fotosZumNeuen(bericht, id, d) } : {}) };
   return {
     anwesend: () => <Anwesende bericht={bericht} />,
-    notiz: () => <Unterliste titel="Notizen" objekt="bericht_eintrag" fest={fest('notiz')} haupt="text" neben={['frist']} platzhalter="Notiz eingeben" {...wahl} gewaehlt={seite ? eintrag() : undefined} />,
+    notiz: () => <Unterliste titel="Notizen" objekt="bericht_eintrag" fest={fest('notiz')} haupt="text" neben={['frist', 'frist_uhrzeit']} platzhalter="Notiz eingeben" {...wahl} gewaehlt={seite ? eintrag() : undefined} />,
     fotos: () => <Show when={darf('foto', 'lesen')}><Bilder titel="Bilder" ohneTitel={seite} objekt="foto" fest={{ projekt: bericht.werte.projekt ?? null, bericht: bericht.id }} beschriftung="beschriftung" hochladen="/api/foto"
       {...(seite ? { gewaehlt: foto(), onWahl: (id: string) => { setEintrag(null); setBearbeiten(false); setFoto(id); } } : {})} /></Show>,
-    mangel: () => <Unterliste titel="Mängel" objekt="bericht_eintrag" fest={fest('mangel')} haupt="text" haken="erledigt" neben={['firma', 'frist']} platzhalter="Mangel eingeben" {...wahl} gewaehlt={seite ? eintrag() : undefined} />,
-    aufgabe: () => <Unterliste titel="Zu erledigen" objekt="bericht_eintrag" fest={fest('aufgabe')} haupt="text" haken="erledigt" neben={['frist']} platzhalter="Aufgabe eingeben" {...wahl} gewaehlt={seite ? eintrag() : undefined} />,
-    weisung: () => <Unterliste titel="Weisungen" objekt="bericht_eintrag" fest={fest('weisung')} haupt="text" haken="erledigt" neben={['firma', 'frist']} platzhalter="Weisung eingeben" {...wahl} gewaehlt={seite ? eintrag() : undefined} />,
+    mangel: () => <Unterliste titel="Mängel" objekt="bericht_eintrag" fest={fest('mangel')} haupt="text" haken="erledigt" neben={['firma', 'frist', 'frist_uhrzeit']} platzhalter="Mangel eingeben" {...wahl} gewaehlt={seite ? eintrag() : undefined} />,
+    aufgabe: () => <Unterliste titel="Zu erledigen" objekt="bericht_eintrag" fest={fest('aufgabe')} haupt="text" haken="erledigt" neben={['frist', 'frist_uhrzeit']} platzhalter="Aufgabe eingeben" {...wahl} gewaehlt={seite ? eintrag() : undefined} />,
+    weisung: () => <Unterliste titel="Weisungen" objekt="bericht_eintrag" fest={fest('weisung')} haupt="text" haken="erledigt" neben={['firma', 'frist', 'frist_uhrzeit']} platzhalter="Weisung eingeben" {...wahl} gewaehlt={seite ? eintrag() : undefined} />,
   };
 }
 

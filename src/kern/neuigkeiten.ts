@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-02-bautagebuch-suche', zeit: '2026-12-03T04:00', stand: 'NEU', app: 'bautagebuch', ansicht: 'suche', titel: 'Bautagebuch: Suche über alle Projekte, Kontakte, Frist mit Uhrzeit',
+    text: 'Wie bisher im Bautagebuch: „Suche“ links durchsucht alle Projekte – Projekte, Berichte (Datum, Bauleitung, Wetter), Mängel, Notizen, Anwesende, Weisungen, Zu erledigen, Fotobeschreibungen und Kontakte; oben „Nur <Projekt>“ grenzt ein, ein Klick öffnet den Bericht. „Kontakte“ ist jetzt eine eigene Ansicht im Bautagebuch: zuerst die des Projekts (Beteiligte und alle Firmen aus seinen Berichten), filtern nach Gewerk, Excel und Drucken. Fristen haben eine Uhrzeit: dann kommt die Erinnerung genau dann – ohne Uhrzeit wie bisher mit der Sammelmail am Morgen.' },
   { id: '2026-12-02-credits', zeit: '2026-12-03T03:30', stand: '04b6d5a', app: 'dateien', titel: 'Dateiserver: „0 credits available“ behoben',
     text: 'Beim Ablegen und beim Blättern im Projektordner kam manchmal „Request requires 1 credits but only 0 credits are available“. Ursache: Mehrere gleichzeitige Zugriffe teilten sich eine Verbindung zum Dateiserver, die nur einen Zugriff auf einmal erlaubte. Der Dateidienst bittet den Dateiserver jetzt – wie Windows – je Verbindung um genug Spielraum für gleichzeitige Zugriffe.' },
   { id: '2026-12-02-planversand', zeit: '2026-12-03T03:00', stand: '9732f60', app: 'dateien', ansicht: 'plaene', titel: 'Planversand wie bisher',

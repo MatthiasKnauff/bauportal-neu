@@ -119,7 +119,7 @@ export interface LinksFilter {
   feld?: string;                         // nach diesem Feld (je Wert ein Eintrag) …
   /** … oder: die Einträge, auf die in einem Projekt ein anderes Objekt verweist (z. B. Kontakte → „Beteiligte <Projekt>“);
    *  der Abschnitt zeigt das gewählte Projekt zuerst, darunter alle Projekte mit ihrer Anzahl. */
-  beteiligt?: { objekt: string; feld: string; titel: string };
+  beteiligt?: { objekt: string; feld: string; titel: string; auch?: { objekt: string; feld: string }[] };   // auch: weitere Verweise, die zählen (z. B. Anwesende im Bautagebuch)
   titel: string;                         // Überschrift des Abschnitts
   art?: string;                          // Name der Art in der Filterbedingung (z. B. „Gewerk“ unter „Gewerke“) – sonst der Titel
   alle?: string;                         // erster Eintrag ohne Filter (z. B. „Alle“)

@@ -37,10 +37,14 @@ export function buendelLauf(jetzt: Date, e: Einstellung): string | null {
 /** Die Pakete, die jetzt verschickt werden – und ob dabei ein Bündel-Lauf stattfindet (dann wird er gemerkt). */
 export function pakete(nachrichten: E[], jetzt: Date, e: Einstellung): { pakete: Paket[]; lauf: string | null } {
   const { tag } = ortszeit(jetzt);
+  const { uhr } = ortszeit(jetzt);
   const faellig = nachrichten.filter((n) => n.werte.stand === 'wartet' && String(n.werte.an ?? '').includes('@') && (!n.werte.faellig || String(n.werte.faellig) <= tag));
-  const aus: Paket[] = faellig.filter((n) => n.werte.art !== 'erinnerung')
+  // Erinnerung mit Uhrzeit (Frist um 10:00): geht genau dann hinaus, einzeln – nicht erst mit der nächsten Sammelmail
+  const zeitgenau = (n: E) => n.werte.art === 'erinnerung' && /^\d{2}:\d{2}$/.test(String(n.werte.uhrzeit ?? ''));
+  const jetztDran = (n: E) => String(n.werte.faellig ?? '') < tag || String(n.werte.uhrzeit) <= uhr;
+  const aus: Paket[] = faellig.filter((n) => n.werte.art !== 'erinnerung' || (zeitgenau(n) && jetztDran(n)))
     .map((n) => ({ an: String(n.werte.an), ids: [n.id], betreff: String(n.werte.betreff ?? ''), text: String(n.werte.text ?? ''), anhaenge: anhaengeVon(n.werte), postfach: String(n.werte.postfach ?? ''), quelle: String(n.werte.quelle ?? ''), benachrichtigung: istBenachrichtigung(n.werte) }));
-  const erinnerungen = faellig.filter((n) => n.werte.art === 'erinnerung');
+  const erinnerungen = faellig.filter((n) => n.werte.art === 'erinnerung' && !zeitgenau(n));
   const lauf = erinnerungen.length ? buendelLauf(jetzt, e) : null;
   if (lauf) {
     const je = new Map<string, E[]>();

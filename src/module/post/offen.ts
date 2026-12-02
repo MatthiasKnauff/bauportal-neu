@@ -89,7 +89,7 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
     const frist = String(e.werte.frist ?? '');
     aus.push({ key: `b:${e.id}`, art: art === 'aufgabe' ? 'aufgabe' : (art as OffenArt), titel: erste(e.werte.text) || (art === 'mangel' ? 'Mangel' : art === 'weisung' ? 'Weisung' : 'Zu erledigen'),
       projekt: String(e.werte.projekt ?? ''), faellig: frist,
-      text: [firma(e.werte.firma), art === 'aufgabe' ? 'aus dem Bautagebuch' : '', frist && frist < q.heute ? 'Frist abgelaufen' : frist ? '' : 'ohne Frist'].filter(Boolean).join(' · '),
+      text: [firma(e.werte.firma), art === 'aufgabe' ? 'aus dem Bautagebuch' : '', frist && frist < q.heute ? 'Frist abgelaufen' : frist ? (e.werte.frist_uhrzeit ? `bis ${String(e.werte.frist_uhrzeit)} Uhr` : '') : 'ohne Frist'].filter(Boolean).join(' · '),
       ziel: { objekt: 'bericht_eintrag', id: e.id }, haken: { objekt: 'bericht_eintrag', id: e.id }, regel: 'maengel' });
   }
   // laufende Terminrügen: je Projekt und Firma die neueste – Termine davor und Verzug sind damit „in Arbeit“
