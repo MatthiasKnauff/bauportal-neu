@@ -21,9 +21,9 @@ import type { Benutzer } from './anmeldung';
 /** Zeile aus der Datenbank -> Werte des Modells (Zahlen kommen als Text an). */
 
 /** Übertrag auf Folgeseiten (kern/uebertrag.ts): nur bei Ausdrucken mit Leistungsverzeichnis – das Skript mit seiner Prüfsumme für die Sicherheitsregel. */
-function uebertrag(a: Ausdruck, e: Einstellungen, d: Druckdaten): { code: string; hash: string } | undefined {
+function uebertrag(a: Ausdruck, e: Einstellungen, d: Druckdaten, briefbogen?: { oben: number; unten: number; alle: boolean }): { code: string; hash: string } | undefined {
   if (!alleBloecke(a).some((b) => b.art === 'lv')) return undefined;
-  const code = uebertragSkript(uebertragMasse(a, e, d));
+  const code = uebertragSkript(uebertragMasse(a, e, d, briefbogen));
   return { code, hash: createHash('sha256').update(code).digest('base64') };
 }
 export const werteAus = (m: ObjektModell, z: Record<string, unknown> | undefined): Werte =>
@@ -150,7 +150,7 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
   const art = briefbogenArt(a, t.e), bogen = art ? await buerodatei(db, 'briefbogen') : null;
   const raender = bogen ? await briefbogenRaender(db, bogen) : null;
   const briefbogen = bogen && raender ? { daten: bogen, alle: art === 'alle' } : undefined;
-  return { html: druckSeite(a, m, d, t.e, t.skizze, (id) => unterschriften.get(id) ?? '', uebertrag(a, t.e, d), raender && briefbogen ? { ...raender, alle: briefbogen.alle } : undefined), briefbogen, name: dateiname(a, m, d), projekt: t.projektId, projektdaten: t.projektdaten, ordner: t.ordner, d, e: t.e };
+  return { html: druckSeite(a, m, d, t.e, t.skizze, (id) => unterschriften.get(id) ?? '', uebertrag(a, t.e, d, raender && briefbogen ? { ...raender, alle: briefbogen.alle } : undefined), raender && briefbogen ? { ...raender, alle: briefbogen.alle } : undefined), briefbogen, name: dateiname(a, m, d), projekt: t.projektId, projektdaten: t.projektdaten, ordner: t.ordner, d, e: t.e };
 }
 
 /** Mehrere Einträge in einem PDF (z. B. ausgewählte Tagesberichte) – jeder wie einzeln gedruckt, nacheinander. */

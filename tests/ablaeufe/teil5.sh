@@ -34,3 +34,4 @@ lauf; echo "projektordner: $(timeout 300 node projektordner.mjs 2>&1 | grep -cE 
 lauf; echo "office: $(timeout 300 node office.mjs 2>&1 | grep -cE "^FEHLT|Error")"
 lauf; timeout 250 node bzp.mjs >/dev/null 2>&1; echo "bzpklapp: $(timeout 120 node bzpklapp.mjs 2>&1 | grep -cE "^FEHLT|Error")"
 lauf; echo "adrprojekt: $(timeout 300 node adrprojekt.mjs 2>&1 | grep -cE "^FEHLT|Error")"
+lauf; echo "uebertrag: $(timeout 300 node uebertrag.mjs 2>&1 | grep -cE "^FEHLT|Error")"

@@ -9,7 +9,7 @@ await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has
 await a.locator('.bt-kopf').waitFor(); await a.waitForTimeout(500);
 const r = a.getByRole('tablist', { name: 'Details – Reiter' });
 ok(await r.getByRole('tab').count() === 3, 'rechts die Reiter Details · Foto · PDF');
-ok(await a.locator('.bt-rechts .heftzwecke').count() === 1, 'rechts die Heftzwecke');
+ok(await a.locator('.bt-rechts').getByRole('button', { name: 'Lösen – blendet sich aus' }).count() === 1 && await a.locator('.bt-rechts').getByRole('button', { name: 'Als bewegliches Fenster lösen' }).count() === 1, 'rechts die Heftzwecke und daneben „Als Fenster lösen“');
 ok(await a.locator('.bt-rechts').getByText(/Im Bericht einen Eintrag anklicken/).count() === 1, 'Details: Hinweis, solange nichts gewählt ist');
 await r.getByRole('tab', { name: 'PDF' }).click();
 await a.locator('.bt-rechts .pdf-seite').first().waitFor({ timeout: 20000 });

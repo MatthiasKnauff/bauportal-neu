@@ -7,7 +7,7 @@ a.on('pageerror', (e) => fehler.push('JS: ' + e.message));
 await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 await zu(a, 'Bauzeitenplan'); await a.locator('.bzp-zeile').first().waitFor();
-const kopf = async () => (await a.locator('.bzp-kopfzellen .bzp-zelle').allInnerTexts());
+const kopf = async () => (await a.locator('.bzp-kopfzellen .bzp-zelle').allInnerTexts()).map((t) => t.split('\n')[0]);   // ohne die Ebenen 1·2·3·Alle in der ersten Spalte
 ok((await kopf()).includes('Gewerk'), 'Balkenplan: Spalte Gewerk da');
 await a.locator('.bzp-kopfzellen').click({ button: 'right' });
 const sf = a.getByRole('dialog', { name: 'Spalten' });
@@ -24,7 +24,7 @@ await a.getByRole('dialog', { name: 'Spalten' }).getByRole('button', { name: 'St
 await a.keyboard.press('Escape');
 ok((await kopf()).includes('Gewerk'), '„Standard“ holt alle Spalten zurück');
 // direkt am Kopf: Breite an der Kante ziehen (auch die erste Spalte), Spalte mit der Maus verschieben
-const zelle = (t) => a.locator('.bzp-kopfzellen .bzp-zelle', { hasText: new RegExp('^' + t + '$') });
+const zelle = (t) => a.locator('.bzp-kopfzellen .bzp-zelle', { hasText: new RegExp('^' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-zÄÖÜäöüß])') });
 const nr = (await kopf())[0]; const b0 = (await zelle(nr).boundingBox()).width;
 const g = await zelle(nr).locator('.griff').boundingBox();
 await a.mouse.move(g.x + 4, g.y + 10); await a.mouse.down(); await a.mouse.move(g.x + 44, g.y + 10, { steps: 5 }); await a.mouse.up();

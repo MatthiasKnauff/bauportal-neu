@@ -80,7 +80,7 @@ const MJ = `${String(new Date().getMonth() + 1).padStart(2, '0')}\\.${new Date()
 await a.locator('.bt-tag', { hasText: /^1$/ }).first().click({ modifiers: ['Shift'] }); await a.waitForTimeout(200);
 ok(new RegExp(`Markiert: 01\\.${MJ} – \\d\\d\\.${MJ} · \\d+ Bericht`).test(await a.locator('.bt-markiert').innerText()), 'markiert: ' + await a.locator('.bt-markiert').innerText());
 await a.locator('.bt-markiert').getByRole('button', { name: 'Drucken …' }).click();
-ok(await a.getByRole('dialog').filter({ hasText: /\d Berichte? – alle in einem PDF|Druckvorschau/ }).count() === 1, 'Drucken: die markierten Berichte in einem PDF (ein einzelner: gleich die Druckvorschau)');
+ok(await a.getByRole('dialog').filter({ hasText: /\d in einem PDF, Vorschau des ersten|Druckvorschau/ }).count() === 1, 'Drucken: die markierten Berichte in einem PDF (ein einzelner: gleich die Druckvorschau)');
 await a.getByRole('dialog').getByRole('button', { name: 'Schließen' }).click();
 // Schritt für Schritt: Schritte wählen (⚙) – gilt für die Benutzer:in
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Schritt für Schritt' }).click();

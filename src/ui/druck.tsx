@@ -235,7 +235,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
       ${modus() === 'ansehen' && einzeln ? `[data-wert], [data-ziel]:not([data-ziel="blatt"]) { cursor: pointer; border-radius: 2px; } [data-wert]:hover, [data-ziel]:not([data-ziel="blatt"]):hover { outline: 1.5px solid #e0a800; outline-offset: 1px; background: #fff8dc; }${bearbeitbarZeigen() ? ' [data-wert], [data-ziel]:not([data-ziel="blatt"]) { outline: 1px dashed #e0a800; outline-offset: 1px; }' : ''}` : ''}
       ${modus() === 'ansehen' && einstellen() ? '[data-stelle] { cursor: pointer; border-radius: 2px; } [data-stelle]:hover { outline: 1.5px dashed #2a5bd7; outline-offset: 2px; } [data-stelle].gewaehlt { outline: 2px solid #2a5bd7; outline-offset: 2px; }' : ''}
     </style><div class="bogen"><div class="seite${vorlage().stil ? ` ${vorlage().stil}` : ''}${bogen() ? ' mit-briefbogen' : ''}" data-ziel="blatt">${druckInhalt(a, m, d, mitTeilen(), modus() === 'ansehen' && einstellen() && bearbeitbarZeigen() && !ohne().length, modus() === 'ansehen' && einzeln)}</div><div class="fuss" data-stelle="seite">${fusszeile(a, m, d, mitTeilen()).replace(/[&<>]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[x]!)}&nbsp;</div></div>`;
-    uebertragSetzen(wurzel, uebertragMasse(a, mitTeilen(), d));   // Übertrag auf Folgeseiten wie im PDF (kern/uebertrag.ts)
+    uebertragSetzen(wurzel, uebertragMasse(a, mitTeilen(), d, bogen() ?? undefined));   // Übertrag auf Folgeseiten wie im PDF (kern/uebertrag.ts)
     // Seiten wie im PDF (ui/seiten.ts) – neu, sobald die Bilder da sind (sie bestimmen die Höhe mit)
     if (modus() !== 'layout') {
       const bg = wurzel.querySelector<HTMLElement>('.bogen')!, inhalt = bg.querySelector<HTMLElement>(':scope > .seite')!;

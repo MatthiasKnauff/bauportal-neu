@@ -63,11 +63,12 @@ const pdf = await a.request.post(B + '/api/druck/pdf', { data: tb });
 ok(pdf.ok() && (pdf.headers()['content-type'] ?? '').includes('pdf'), 'der Server macht das PDF mit Skizze');
 await a.waitForTimeout(1000);
 
-// in „Ansehen“: im Ausdruck wird nichts bearbeitet (29.11.2026) – ein Eintrag öffnet keine Karte, eine Überschrift die Druckeinstellungen
+// in „Ansehen“: im Ausdruck selbst wird nichts bearbeitet – ein Eintrag öffnet seine Eigenschaften als Fenster (wie bisher, druckbearb.mjs), eine Überschrift die Druckeinstellungen
 await d.getByRole('radio', { name: 'Ansehen' }).click(); await a.waitForTimeout(300);
 await a.evaluate(() => { const w = document.querySelector('.druck-blatt-wurzel').shadowRoot; (w.querySelector('[data-ziel]:not([data-ziel="blatt"])') ?? w.querySelector('.seite')).dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })); });
 await a.waitForTimeout(400);
 ok(await d.locator('.detailkarte, [contenteditable]').count() === 0 && await a.evaluate(() => !document.querySelector('.druck-blatt-wurzel').shadowRoot.querySelector('[data-feld], [contenteditable]')), 'nichts zum Bearbeiten im Ausdruck');
+{ const f = a.locator('.fenster', { hasText: /^Eigenschaften · Eintrag/ }); ok(await f.count() === 1, 'ein Eintrag öffnet seine Eigenschaften'); await f.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300); }
 await a.evaluate(() => { const w = document.querySelector('.druck-blatt-wurzel').shadowRoot; w.querySelector('[data-stelle] h2, h2[data-stelle], .formtitel').dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })); });
 await a.waitForTimeout(300);
 ok(/Einstellungen gelten für alle/.test(await d.innerText()), 'Überschrift: die Druckeinstellungen');

@@ -8,10 +8,11 @@ export interface UebertragMasse {
   hoeheMm: number;     // nutzbare Höhe einer Seite (Papier minus Rand oben/unten)
   breiteMm: number;    // Breite des Satzspiegels (zum Umrechnen, wenn die Vorschau gezoomt ist)
   streifenMm: number;  // auf den Folgeseiten oben frei (Felder „auf allen Seiten“ eines Layouts), sonst 0
+  ersteHoeheMm?: number;   // nutzbare Höhe der ersten Seite, wenn sie anders ist (Briefbogen nur auf der ersten Seite)
 }
 
 export function uebertragSetzen(wurzel: ParentNode, o: UebertragMasse): void {
-  const px = 96 / 25.4, H = (o.hoeheMm - 4) * px, S = o.streifenMm * px;   // 4 mm Luft: lieber etwas früher umbrechen als zu spät
+  const px = 96 / 25.4, H = (o.hoeheMm - 4) * px, H1 = ((o.ersteHoeheMm ?? o.hoeheMm) - 4) * px, S = o.streifenMm * px;   // 4 mm Luft: lieber etwas früher umbrechen als zu spät
   const geld = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   for (const tabelle of Array.from(wurzel.querySelectorAll<HTMLTableElement>('table.lv-tabelle'))) {
     const seite = tabelle.closest('.seite') as HTMLElement | null;
@@ -26,7 +27,8 @@ export function uebertragSetzen(wurzel: ParentNode, o: UebertragMasse): void {
     const brueche = Array.from(seite.querySelectorAll('.umbruch')).filter((u) => u.compareDocumentPosition(tabelle) & 4);   // 4: steht vor der Tabelle
     const bruch = brueche[brueche.length - 1];
     const start = (tabelle.getBoundingClientRect().top - (bruch ? bruch.getBoundingClientRect().bottom : r0.top)) / mass;
-    let y = bruch ? S + (start % (H - S)) : start < H ? start : S + ((start - H) % (H - S));
+    let erste = !bruch && start < H1;   // die Tabelle beginnt auf der ersten Seite (mit eigener Höhe)
+    let y = bruch ? S + (start % (H - S)) : erste ? start : S + ((start - H1) % (H - S));
     y += kopf;
     let summe = 0, zwingen = false;
     const zeile = (klasse: string, text: string) => {
@@ -38,11 +40,11 @@ export function uebertragSetzen(wurzel: ParentNode, o: UebertragMasse): void {
       if (tr.dataset.titel === '1') summe = 0;   // neuer Titel der obersten Ebene: neue laufende Summe
       const h = hoch(tr), vor = tr.classList.contains('seite-vor');
       const oben = S + kopf + zeileH;
-      if ((zwingen || vor || y + h + zeileH > H) && y > oben + 1) {
+      if ((zwingen || vor || y + h + zeileH > (erste ? H1 : H)) && y > oben + 1) {
         tr.parentNode!.insertBefore(zeile('lv-uebertrag', 'Übertrag'), tr);
         tr.parentNode!.insertBefore(zeile('lv-uebertrag oben', 'Übertrag'), tr);   // bricht um (break-before) – steht oben auf der neuen Seite
         tr.classList.remove('seite-vor');
-        y = oben;
+        y = oben; erste = false;
       }
       zwingen = tr.classList.contains('seite-nach'); tr.classList.remove('seite-nach');
       y += h;

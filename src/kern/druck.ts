@@ -703,9 +703,11 @@ export function druckSeite(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Einst
 
 /** Mehrere Einträge in einem PDF (z. B. ausgewählte Tagesberichte): jeder beginnt auf einer neuen Seite und hat seine eigene Fußzeile. */
 /** Maße für den Übertrag (kern/uebertrag.ts): nutzbare Seitenhöhe, Satzspiegel, frei oben auf Folgeseiten (Layout). */
-export function uebertragMasse(a: Ausdruck, e: Einstellungen, d?: Druckdaten): UebertragMasse {
+/** briefbogen: Ränder des Briefbogens (mm) – auf der ersten bzw. allen Seiten statt der Ränder des Layouts. */
+export function uebertragMasse(a: Ausdruck, e: Einstellungen, d?: Druckdaten, briefbogen?: { oben: number; unten: number; alle: boolean }): UebertragMasse {
   const v = vorlageVon(a, e, d?.layout), r = v.rand, p = papier(a, e, d);
-  return { hoeheMm: p.hoehe - r.oben - r.unten, breiteMm: p.breite - r.links - r.rechts, streifenMm: v.layout?.folgeOben ?? 0 };
+  const normal = p.hoehe - r.oben - r.unten, bogen = briefbogen ? p.hoehe - briefbogen.oben - briefbogen.unten : undefined;
+  return { hoeheMm: briefbogen?.alle ? bogen! : normal, breiteMm: p.breite - r.links - r.rechts, streifenMm: v.layout?.folgeOben ?? 0, ...(bogen !== undefined && !briefbogen!.alle ? { ersteHoeheMm: bogen } : {}) };
 }
 /** Das Skript, das im PDF den Übertrag setzt – mit seiner Prüfsumme in die Sicherheitsregel der Seite (der Server rechnet sie aus). */
 export const uebertragSkript = (m: UebertragMasse): string => `(${uebertragSetzen.toString()})(document, ${JSON.stringify(m)});`;

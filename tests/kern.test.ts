@@ -3195,3 +3195,16 @@ test('Umkreis um die Baustelle: Entfernung, „30 km“, Filter', async () => {
   assert.equal(satz(c, () => 'Ort'), 'Ort: im Umkreis von 30 km um Bochum');
   assert.equal(satz(b, () => 'Ort'), 'Ort: im Umkreis von 20 km um die Baustelle');
 });
+
+test('Übertrag mit Briefbogen: die erste Seite rechnet mit den Rändern des Briefbogens, auf allen Seiten jede', async () => {
+  const { uebertragMasse } = await import('../src/kern/druck');
+  const a = register.module.find((m) => m.id === 'ava')!.ausdrucke!.find((x) => x.id === 'ava.lv')!;
+  const ohne = uebertragMasse(a, {});
+  assert.equal(ohne.ersteHoeheMm, undefined);
+  const erste = uebertragMasse(a, {}, undefined, { oben: 60, unten: 30, alle: false });
+  assert.equal(erste.ersteHoeheMm, 297 - 90);
+  assert.equal(erste.hoeheMm, ohne.hoeheMm);
+  const alle = uebertragMasse(a, {}, undefined, { oben: 60, unten: 30, alle: true });
+  assert.equal(alle.hoeheMm, 297 - 90);
+  assert.equal(alle.ersteHoeheMm, undefined);
+});

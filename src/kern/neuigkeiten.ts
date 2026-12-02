@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-02-uebertrag-briefbogen', zeit: '2026-12-02T14:00', stand: 'NEU', app: 'ava', titel: 'LV: Übertrag auch auf dem Briefbogen richtig',
+    text: 'Liegt der Briefbogen unter der ersten (oder jeder) Seite, rechnet der Übertrag im Leistungsverzeichnis jetzt mit dessen Rändern – „Übertrag“ steht wieder genau am Seitenende, in der Vorschau wie im PDF.' },
   { id: '2026-12-02-druckvorschau-seiten', zeit: '2026-12-02T13:00', stand: '39e36ae', app: 'bautagebuch', titel: 'Druckvorschau in Seiten wie das PDF',
     text: 'Die Druckvorschau bricht jetzt in Seiten um wie das PDF – mit dem Briefbogen bleibt sein Fuß frei, nichts steht mehr darüber. „✎ Bearbeitbares zeigen“ zeigt zusätzlich Ausgeblendetes und Leeres blass; aus ist die Vorschau genau das PDF. Im PDF auf dem Briefbogen kein doppeltes Logo mehr, die Seitenzahl steht über dem Fuß des Briefbogens.' },
   { id: '2026-12-02-geschaeftsbrief', zeit: '2026-12-02T12:55', stand: '39e36ae', app: 'verwaltung', titel: 'Word-Vorlagen: Kopfbogen und Geschäftsbrief',
