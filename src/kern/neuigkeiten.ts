@@ -15,9 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-02-fenster', zeit: '2026-12-02T21:00', stand: 'NEU', titel: 'Fenster: in der Nähe, in der App-Farbe, Liste links springt nicht',
+  { id: '2026-12-02-fenster', zeit: '2026-12-02T21:00', stand: 'af353b7', titel: 'Fenster: in der Nähe, in der App-Farbe, Liste links springt nicht',
     text: '„In eigenem Fenster öffnen“ öffnet das Browserfenster jetzt über der Karte statt oben links in der Bildschirmecke, in der Farbe der App wie das bewegliche Fenster. Im beweglichen Fenster füllt die Karte das ganze Fenster. In der Verwaltung bleibt die Liste links beim Wechsel stehen („Wer darf hier hinein?“ steht jetzt oben in der Mitte), die Neuigkeiten-Mail hat Rand.' },
-  { id: '2026-12-02-neues-lv-datei', zeit: '2026-12-02T20:50', stand: 'NEU', app: 'ava', titel: 'Neues LV „Aus einer Datei“, neue Bieter:in gleich anlegen',
+  { id: '2026-12-02-neues-lv-datei', zeit: '2026-12-02T20:50', stand: 'af353b7', app: 'ava', titel: 'Neues LV „Aus einer Datei“, neue Bieter:in gleich anlegen',
     text: 'Beim neuen LV gibt es statt „GAEB“ und „PDF, Scan …“ einen Weg „Aus einer Datei“: GAEB, Excel/CSV oder PDF, Scan, Foto, Word – erkannt an der Endung. Bei „Bieter:in hinzufügen“ lässt sich eine Firma, die noch nicht in den Adressen steht, gleich anlegen (Namen tippen, „als Kontakt anlegen“); dasselbe in der Karte des Angebots.' },
   { id: '2026-12-02-abhaengigkeiten-katalog', zeit: '2026-12-02T20:30', stand: '4d86a58', app: 'bauzeitenplan', ansicht: 'abhaengigkeiten', titel: 'Abhängigkeiten: Katalog als erste Spalte',
     text: 'Der Leistungskatalog steht jetzt als eigene Spalte in voller Höhe links in der Mitte, nicht mehr klein unter der Navigation. Es gibt nur noch eine Suche: das Feld oben filtert den Katalog. Anklicken holt eine Leistung in die Mitte, per Drag & Drop auf Vorgänger oder Nachfolger entsteht die Abhängigkeit.' },
