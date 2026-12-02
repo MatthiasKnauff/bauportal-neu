@@ -2,9 +2,9 @@
 // Server zum PDF). Wer die Druckeinstellungen des Büros ändern darf, klickt in der Vorschau an, was er ändern will.
 // Die Vorschau entsteht auf dem Gerät aus den Daten, die schon da sind – sofort und auch ohne Netz.
 import { uebertragSetzen } from '../kern/uebertrag';
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
+import { For, Show, createEffect, createMemo, createResource, createSignal, onCleanup, onMount } from 'solid-js';
 import { DRUCKQUELLEN } from '../module/druckquellen';
-import { CSS, FORMATE, LAYOUT, SCHRIFT, layoutAus, papier, uebertragMasse, papierNachInhalt, alleBloecke, dateiname, druckInhalt, ohneTeile, passt, vorlageVon, fusszeile, listenfolge, platzhalter, schriftgroesse, spaltenFeld, verweisSpalten, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
+import { CSS, FORMATE, briefbogenArt, LAYOUT, SCHRIFT, layoutAus, papier, uebertragMasse, papierNachInhalt, alleBloecke, dateiname, druckInhalt, ohneTeile, passt, vorlageVon, fusszeile, listenfolge, platzhalter, schriftgroesse, spaltenFeld, verweisSpalten, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
 import type { Feld, ObjektModell, Wert } from '../kern/modell';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { bueroDateiAdresse } from './buerodatei';
@@ -74,8 +74,8 @@ function stellschrauben(a: Ausdruck, m: ObjektModell, stelle: string): { titel: 
         ...layoutsVon(a.id).map((l) => ({ wert: LAYOUT + l.id, titel: `${String(l.werte.name ?? '')} (Layout des Büros)` }))] }] : []),
     { name: 'format', titel: 'Papier', art: 'auswahl', optionen: FORMATE.map((f) => ({ wert: f.wert, titel: f.titel })), stelle: 'seite.format', vorgabe: a.format ?? 'hoch' },
     { name: 'schrift', titel: 'Schriftgröße', art: 'auswahl', optionen: Object.entries(SCHRIFT).map(([wert, s]) => ({ wert, titel: s.titel })), stelle: 'seite.schrift', vorgabe: 'normal' },
-    // Briefbogen des Büros (Verwaltung → Büro) unter dem PDF – in der Vorschau nur der Platz dafür
-    { name: 'briefbogen', titel: 'Briefbogen des Büros unterlegen (im PDF)', art: 'auswahl', optionen: [{ wert: 'ohne', titel: 'ohne' }, { wert: 'erste', titel: 'auf der ersten Seite' }, { wert: 'alle', titel: 'auf allen Seiten' }],
+    // Briefbogen des Büros (Verwaltung → Büro) unter dem Ausdruck – die Vorschau zeigt ihn wie das PDF
+    { name: 'briefbogen', titel: bueroDateiAdresse('briefbogen') ? 'Briefbogen des Büros unterlegen' : 'Briefbogen des Büros unterlegen – noch keiner hinterlegt (Verwaltung → Büro)', art: 'auswahl', optionen: [{ wert: 'ohne', titel: 'ohne' }, { wert: 'erste', titel: 'auf der ersten Seite' }, { wert: 'alle', titel: 'auf allen Seiten' }],
       stelle: 'seite.briefbogen', vorgabe: a.briefbogen ?? 'ohne' }] };
   const b = alleBloecke(a).find((x) => x.id === blockId)!;
   if (b.art === 'formularkopf') return { titel: 'Überschrift', felder: [{ name: 'text', titel: 'Überschrift', art: 'text', stelle: `${b.id}.text`, vorgabe: b.text }, zeigen(b.id)] };
@@ -214,20 +214,24 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   const blattMass = () => { const d = daten(); return papier(a, e(), d ? { ...d, papier: papierNachInhalt(a, mitTeilen(), d, DRUCKQUELLEN) } : undefined); };
   const vorlage = () => vorlageVon(a, e(), daten()?.layout);
   onMount(() => { const b = new ResizeObserver(() => setBreite(blatt.parentElement!.clientWidth)); b.observe(blatt.parentElement!); onCleanup(() => b.disconnect()); });
+  // Briefbogen wie im PDF (server/druck.ts): Ränder aus dem Briefbogen, sein Bild unter der ersten (oder jeder) Seite, ohne eigenen Briefkopf
+  const bogenArt = () => (bueroDateiAdresse('briefbogen') ? briefbogenArt(a, mitTeilen()) : undefined);
+  const [bogenRaender] = createResource(() => (bogenArt() ? bueroDateiAdresse('briefbogen') : false), () => ruf<{ raender: { oben: number; unten: number } | null }>('/api/buero/briefbogen/raender').then((r) => r.raender));
+  const bogen = () => { const r = bogenArt() && bogenRaender(); return r ? { ...r, alle: bogenArt() === 'alle', bild: bueroDateiAdresse('briefbogen.png', 'briefbogen') } : null; };
   const [gezeichnet, setGezeichnet] = createSignal(0);   // das Blatt ist neu gezeichnet
   createEffect(() => {
     const d = daten();
     const wurzel = blatt.shadowRoot ?? blatt.attachShadow({ mode: 'open' });
     if (!d) { wurzel.innerHTML = ''; return; }
     wurzel.innerHTML = `<style>${CSS(schriftgroesse(mitTeilen()))}
-      .bogen { zoom: ${breite() ? Math.min(1, (breite() - 28) / (blattMass().breite / 25.4 * 96)) : 1}; box-sizing: border-box; width: ${blattMass().breite}mm; min-height: ${blattMass().hoehe}mm; margin: 0 auto; padding: ${vorlage().rand.oben}mm ${vorlage().rand.rechts}mm ${vorlage().rand.unten}mm ${vorlage().rand.links}mm; background: #fff; box-shadow: 0 2px 14px rgba(0,0,0,.18); display: flex; flex-direction: column; }
+      .bogen { zoom: ${breite() ? Math.min(1, (breite() - 28) / (blattMass().breite / 25.4 * 96)) : 1}; box-sizing: border-box; width: ${blattMass().breite}mm; min-height: ${blattMass().hoehe}mm; margin: 0 auto; padding: ${bogen()?.oben ?? vorlage().rand.oben}mm ${vorlage().rand.rechts}mm ${bogen()?.unten ?? vorlage().rand.unten}mm ${vorlage().rand.links}mm; background: #fff${bogen() ? ` url("${bogen()!.bild}") top / ${blattMass().breite}mm ${blattMass().hoehe}mm ${bogen()!.alle ? 'repeat-y' : 'no-repeat'}` : ''}; box-shadow: 0 2px 14px rgba(0,0,0,.18); display: flex; flex-direction: column; }
       .seite { flex: 1; }
       .aus { opacity: .3; text-decoration: line-through; }
       .leer { opacity: .45; }
       ${modus() === 'layout' ? LAYOUT_CSS : ''}
       ${modus() === 'ansehen' && einzeln ? `[data-wert], [data-ziel]:not([data-ziel="blatt"]) { cursor: pointer; border-radius: 2px; } [data-wert]:hover, [data-ziel]:not([data-ziel="blatt"]):hover { outline: 1.5px solid #e0a800; outline-offset: 1px; background: #fff8dc; }${bearbeitbarZeigen() ? ' [data-wert], [data-ziel]:not([data-ziel="blatt"]) { outline: 1px dashed #e0a800; outline-offset: 1px; }' : ''}` : ''}
       ${modus() === 'ansehen' && einstellen() ? '[data-stelle] { cursor: pointer; border-radius: 2px; } [data-stelle]:hover { outline: 1.5px dashed #2a5bd7; outline-offset: 2px; } [data-stelle].gewaehlt { outline: 2px solid #2a5bd7; outline-offset: 2px; }' : ''}
-    </style><div class="bogen"><div class="seite${vorlage().stil ? ` ${vorlage().stil}` : ''}" data-ziel="blatt">${druckInhalt(a, m, d, mitTeilen(), modus() === 'ansehen' && einstellen() && !ohne().length, modus() === 'ansehen' && einzeln)}</div><div class="fuss" data-stelle="seite">${fusszeile(a, m, d, mitTeilen()).replace(/[&<>]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[x]!)}&nbsp;</div></div>`;
+    </style><div class="bogen"><div class="seite${vorlage().stil ? ` ${vorlage().stil}` : ''}${bogen() ? ' mit-briefbogen' : ''}" data-ziel="blatt">${druckInhalt(a, m, d, mitTeilen(), modus() === 'ansehen' && einstellen() && !ohne().length, modus() === 'ansehen' && einzeln)}</div><div class="fuss" data-stelle="seite">${fusszeile(a, m, d, mitTeilen()).replace(/[&<>]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[x]!)}&nbsp;</div></div>`;
     uebertragSetzen(wurzel, uebertragMasse(a, mitTeilen(), d));   // Übertrag auf Folgeseiten wie im PDF (kern/uebertrag.ts)
     if (modus() === 'ansehen') wurzel.querySelector(`[data-stelle="${stelle()}"]`)?.classList.add('gewaehlt');
     setGezeichnet((n) => n + 1);   // die Zeichenebene misst die Anker neu

@@ -401,8 +401,8 @@ export const CSS = (schrift: number) => `
   .raster .zelle + .zelle { border-left: .2mm solid #4a5056; }
   .raster .zelle.grau { background: #eef0f2; }
   .raster small { display: block; color: #6b7177; font-size: .7em; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
-  .raster span { display: block; overflow-wrap: anywhere; }
-  .raster .gross span { font-size: 1.45em; font-weight: 700; line-height: 1.2; }
+  .raster .zelle > span { display: block; overflow-wrap: anywhere; }
+  .raster .gross > span { font-size: 1.45em; font-weight: 700; line-height: 1.2; }
   .raster em { display: block; font-style: normal; color: #444; font-size: .8em; }
   .raster .zelle.mitte { text-align: center; }
   .formular .raster { margin-bottom: 7mm; } .formular .raster .zelle { display: flex; flex-direction: column; justify-content: center; }
@@ -413,13 +413,13 @@ export const CSS = (schrift: number) => `
   .rasterzeile.kopfzeile { background: #eef0f2; color: #6b7177; font-weight: 700; font-size: .8em; text-align: center; }
   .rasterzeile.kopfzeile .zelle { padding: 1.6mm 2mm; }
   .haken.gross { display: grid; grid-template-columns: 21.8fr 15.2fr 28.8fr 34.2fr; gap: 0; margin: 0 0 6mm; }
-  .haken.gross span { display: block; padding-left: 5mm; }
+  .haken.gross > span { display: block; padding-left: 5mm; }
   .haken.gross small { display: block; color: #6b7177; font-weight: 700; font-size: .72em; margin-bottom: 1.5mm; }
   .haken.gross .kaestchen { display: grid; place-items: center; width: 6.5mm; height: 6.5mm; border-radius: 1.5mm; border-width: .35mm; font-size: 1.9em; font-weight: 400; line-height: 1; font-style: normal; }
   .haken.gross .kaestchen.an { background: none; box-shadow: none; color: #1f2326; }
   .haken { display: flex; flex-wrap: wrap; gap: 2mm 7mm; margin: 0 0 5mm; break-inside: avoid; }
   .haken b { margin-right: 2mm; }
-  .haken span { display: flex; align-items: center; gap: 1.8mm; }
+  .haken > span { display: flex; align-items: center; gap: 1.8mm; }
   .kaestchen { display: inline-block; width: 3.6mm; height: 3.6mm; border: .3mm solid #4a5056; border-radius: .5mm; }
   .kaestchen.an { background: #1f2326; box-shadow: inset 0 0 0 .6mm #fff; }
   .kasten { border: .3mm solid #4a5056; border-radius: 1mm; margin-bottom: 3mm; break-inside: avoid; overflow: hidden; }

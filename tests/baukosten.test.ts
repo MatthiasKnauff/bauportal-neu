@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Werte } from '../src/kern/modell';
 import { kostenTabelle } from '../src/module/baukosten/excel';
+import { mitZuschlaegen, vergleichswerte } from '../src/module/baukosten/kennwerte';
 import { bereichVon, einstellungen, genau, kostenzeilen, mittelabfluss, modellZeilen, rechnen, standGeaendert, standLesen } from '../src/module/baukosten/rechnen';
 
 const bauteile: { id: string; werte: Werte }[] = [
@@ -75,4 +76,18 @@ test('Excel wie bisher: Kostengruppen 1./2./3. Ebene mit Summen, darunter die Ba
   assert.deepEqual(t.slice(1, 5).map((z) => [z[0], z[1], z[5]]), [['300', 'Bauwerk', 12000], ['330', 'Außenwände', 12000], ['331', 'Tragende Außenwände', 12000], [null, 'Außenwand EG – AW Mauerwerk', 12000]]);
   assert.ok(t.some((z) => z[1] === 'Summe brutto' && z[5] === 19635));
   assert.ok(t.some((z) => z[1] === 'ohne Kostengruppe' && z[5] === 500));
+});
+
+test('Kennwerte aus eigenen Projekten: €/m² BGF, Mittel, Streuung, gleiche Gebäudeart bevorzugt', () => {
+  const p = (name: string, art: string, bgf: number, bauwerk: number) => ({ projekt: name, name, art, bgf, bauwerk, stufe: 'feststellung' });
+  const v = vergleichswerte([p('A', 'efh', 200, 400000), p('B', 'efh', 100, 220000), p('C', 'buero', 500, 1500000), p('D', 'efh', 0, 1)], 'efh')!;
+  assert.equal(v.gleicheArt, true);
+  assert.deepEqual(v.werte.map((x) => x.name), ['A', 'B']);
+  assert.equal(v.mittel, 2100);
+  assert.ok(Math.abs(v.s! - 141.42) < 0.01);
+  assert.ok(v.von! < 2100 && v.bis! > 2100);
+  const alle = vergleichswerte([p('A', 'efh', 200, 400000), p('C', 'buero', 500, 1500000)], 'efh')!;
+  assert.equal(alle.gleicheArt, false); assert.equal(alle.n, 2);
+  assert.equal(vergleichswerte([], 'efh'), null);
+  assert.equal(Math.round(mitZuschlaegen(100000, { risiko: 10, nk: 20, nk_fest: null, mwst: 19 })), 157080);
 });

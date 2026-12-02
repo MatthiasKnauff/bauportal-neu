@@ -28,7 +28,7 @@ await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').c
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click();
 await a.getByRole('tab', { name: 'Leistungsverzeichnis' }).click();
 const rz = a.locator('.lvt-lv:not(.offen)', { hasText: 'Malerarbeiten' }); if (await rz.count()) await rz.first().click(); await a.waitForTimeout(300);
-await a.locator('.platz-rechts').getByRole('button', { name: 'Leistungsverzeichnis löschen' }).click();
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Löschen', exact: true }).click();   // wie bisher über die Menüleiste
 const d = a.locator('.fenster').filter({ hasText: 'Leistungsverzeichnis löschen' }); await d.waitFor();
 const t = await d.innerText();
 ok(/3\s*Positionen/.test(t) && /2\s*Rechnungen/.test(t) && /1\s*Angebot/.test(t) && /Aufmaß/.test(t), 'Kette gezeigt: ' + t.replace(/\s+/g, ' ').slice(0, 220));

@@ -601,7 +601,9 @@ const ANPASSUNG: Record<string, Anpassung> = {
     fensterReiter: (z) => (z.werte.art === 'titel' ? [{ titel: 'Gliederungspunkt', felder: ['kurztext'], links: true, dazu: (q) => <GliederungNachtrag titel={q} /> }] : [
       { titel: 'Allgemein', felder: ['oz', 'kurztext', 'langtext', 'einheit', 'ep'], links: true, dazu: (q) => <PositionSumme pos={q} nur="auftrag" /> },
       { titel: 'Weiteres', felder: ['art', 'bezug', 'neue_seite_vor', 'neue_seite_nach'], links: true,
-        tabelle: { titel: 'Kostengruppen', kopf: ['Kostenberechnung', 'Kostengruppe'], zeilen: [{ text: 'DIN 276 (2018-12)', feld: 'kostengruppe' }, { text: 'DIN 276 (1981)', feld: 'kg_1981' }, { text: 'Leistungsbereiche', feld: 'leistungsbereich' }] } },
+        tabelle: { titel: 'Kostengruppen', kopf: ['Kostenberechnung', 'Kostengruppe'], zeilen: [{ text: 'DIN 276 (2018-12)', feld: 'kostengruppe' }, { text: 'DIN 276-1 (2008-12) für die HOAI', feld: 'kg_2008' },
+          // die Fassung von 1981 ist längst ersetzt – sie steht nur noch, wo sie aus alten Katalogen schon gesetzt ist
+          ...(z.werte.kg_1981 ? [{ text: 'DIN 276 (1981)', feld: 'kg_1981' }] : []), { text: 'Leistungsbereiche', feld: 'leistungsbereich' }] } },
       { titel: 'Menge', felder: ['menge', 'mengen_rechenweg'], links: true, dazu: (q) => <PositionSumme pos={q} nur="aufmass" /> },
       { titel: 'Foto', felder: [], dazu: (q) => <PositionBilder pos={q} offen /> }]),
     fensterEinschub: { langtext: (z) => <BieterKnopf pos={z} />, art: (z) => <><ZuschlagAuf pos={z} /><PositionSchalter pos={z} /></>, bezug: (z) => <Quellverweis pos={z} />, mengen_rechenweg: (z) => <MengeAusRechenweg pos={z} /> },
@@ -736,8 +738,8 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
       if (z && !z.geloescht) return <Detailkarte modell={modell('lv_position')} {...karteVon('lv_position')} zeile={z} blaettern={lvBlaettern()} {...rechts} onZu={() => setLvZeiger(null)} verborgen={['projekt', 'lv', 'reihe']}
         kopfTitel={(x) => [x.werte.oz, x.werte.kurztext].filter(Boolean).join(' ')} nurFelder={z.werte.art === 'titel' ? [] : LV_DETAILS_FELDER} gesperrt={lvBefehle()?.sperre() === 'gesperrt'}
         oben={(x) => <LvDetailsOben zeile={x} />} zusatz={(x) => <LvDetailsUnten zeile={x} />} einschub={{ ep: (x) => <ZuschlagAuf pos={x} /> }} />;
-      // das LV selbst wie bisher: nur sein Überblick, „Eigenschaften …“ öffnet die Ausschreibungsdaten
-      return z ? standard() : <Detailkarte modell={modell('lv')} {...karteVon('lv')} zeile={lv} {...rechts} nurFelder={[]}
+      // das LV selbst wie bisher: nur sein Überblick und „Im Archiv“, „Eigenschaften …“ öffnet die Ausschreibungsdaten; löschen: Menüleiste „Löschen“
+      return z ? standard() : <Detailkarte modell={modell('lv')} {...karteVon('lv')} zeile={lv} {...rechts} nurFelder={['archiviert']}
         zusatz={(x) => <div class="reihe"><button type="button" class="knopf klein" onClick={() => ausschreibungsdatenOeffnen(x)}>Eigenschaften …</button></div>} />;
     } },
   'ava.preisspiegel': { mitte: (m) => <Preisspiegel {...m} />, ohneNeu: true,

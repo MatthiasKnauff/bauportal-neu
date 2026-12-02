@@ -8,12 +8,17 @@ import { lebende } from './unterbau/abgleich';
 const euro = (n: number) => `${n.toLocaleString('de-DE')} €`;
 const zahl = (w: unknown) => (w == null || w === '' ? null : Number(w));
 
+const INDEX = () => lebende('baupreisindex').map((x): Indexwert => ({ jahr: Number(x.werte.jahr), quartal: String(x.werte.quartal ?? ''), wohn: Number(x.werte.wohn), buero: Number(x.werte.buero), gewerbe: Number(x.werte.gewerbe) }));
+/** Brutto-Grundfläche eines Gebäudes: eingetragen, sonst die Summe seiner Geschosse. */
+export const bgfVon = (g: Zeile) => zahl(g.werte.bgf) ?? lebende('geschoss').filter((x) => x.werte.gebaeude === g.id).reduce((s, x) => s + (zahl(x.werte.flaeche) ?? 0), 0);
+/** Kostenrahmen eines Gebäudes aus den Gebäudekennwerten der Baudaten und dem Baupreisindex (Rechnung: module/gebaeudemodell/kosten.ts). */
+export const rahmenVon = (g: Zeile) => kostenrahmen(g.werte, bgfVon(g),
+  lebende('gebaeudekennwert').map((k): Kennwert => ({ nummer: String(k.werte.nummer ?? ''), gebaeudeart: String(k.werte.gebaeudeart ?? ''), ausfuehrung: String(k.werte.ausfuehrung ?? ''),
+    stufen: [1, 2, 3, 4, 5].map((n) => zahl(k.werte[`stufe${n}`])), kostenstand: Number(k.werte.kostenstand ?? 2010), index: String(k.werte.index ?? 'wohn') })),
+  INDEX());
+
 export function Kostenrahmen(p: { gebaeude: Zeile }) {
-  const bgf = () => zahl(p.gebaeude.werte.bgf) ?? lebende('geschoss').filter((g) => g.werte.gebaeude === p.gebaeude.id).reduce((s, g) => s + (zahl(g.werte.flaeche) ?? 0), 0);
-  const ergebnis = createMemo(() => kostenrahmen(p.gebaeude.werte, bgf(),
-    lebende('gebaeudekennwert').map((k): Kennwert => ({ nummer: String(k.werte.nummer ?? ''), gebaeudeart: String(k.werte.gebaeudeart ?? ''), ausfuehrung: String(k.werte.ausfuehrung ?? ''),
-      stufen: [1, 2, 3, 4, 5].map((n) => zahl(k.werte[`stufe${n}`])), kostenstand: Number(k.werte.kostenstand ?? 2010), index: String(k.werte.index ?? 'wohn') })),
-    lebende('baupreisindex').map((x): Indexwert => ({ jahr: Number(x.werte.jahr), quartal: String(x.werte.quartal ?? ''), wohn: Number(x.werte.wohn), buero: Number(x.werte.buero), gewerbe: Number(x.werte.gewerbe) }))));
+  const ergebnis = createMemo(() => rahmenVon(p.gebaeude));
   return (
     <section class="kostenrahmen" aria-label="Kostenrahmen">
       <h4>Kostenrahmen <span class="still-text klein-text">Bauwerk KG 300 + 400, brutto, mit Baunebenkosten</span></h4>

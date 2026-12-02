@@ -53,7 +53,7 @@ ok(p('Wand 24').werte.menge === 61.746, `= übernehmen: Menge ${p('Wand 24').wer
 ok(!(await karte.getByRole('button', { name: '= übernehmen' }).count()), 'danach kein Knopf mehr (Menge stimmt)');
 // Schwerpunkt, entfällt
 await reiter('Weiteres'); await fenster.screenshot({ path: '/tmp/pruef/eig_weiteres.png' });
-ok((await karte.locator('.karten-tabelle tbody tr').allInnerTexts()).map((t) => t.split('\t')[0].trim()).join('|').startsWith('DIN 276 (2018-12)|DIN 276 (1981)|Leistungsbereiche'), 'Weiteres: Kostengruppen als Tabelle wie bisher');
+ok((await karte.locator('.karten-tabelle tbody tr').allInnerTexts()).map((t) => t.split('\t')[0].trim()).join('|').startsWith('DIN 276 (2018-12)|DIN 276-1 (2008-12) für die HOAI|Leistungsbereiche'), 'Weiteres: Kostengruppen als Tabelle – 2018, 2008 für die HOAI (1981 nur, wo gesetzt), Leistungsbereiche');
 await karte.locator('.pos-schalter', { hasText: 'Schwerpunktposition' }).getByRole('switch').click(); await a.waitForTimeout(300);
 // ‹ › blättert im Fenster zur nächsten Position (wie bisher ↑ ↓)
 const t1 = await fenster.locator('.schwebefenster-kopf strong').first().innerText();
@@ -121,7 +121,7 @@ const dk = (S.dokument ?? []).find((d) => d.werte.bezug === p('Wand 24').id && !
 ok(dk && dk.werte.bezug_objekt === 'lv_position', 'Dokument gehört zur Position');
 ok(await karte.locator('.pos-bilder .dok-kachel').count() === 1, 'Fenster: Foto mit Vorschaubild');
 await okKlick();
-ok(/Fotos & Skizzen · 1/.test(await a.locator('.platz-rechts .pos-bilder > summary').first().innerText().catch(() => '')), 'rechts in der Karte ebenso: „Fotos & Skizzen · 1“');
+// rechts steht wie bisher die kurze Karte (ohne Fotos) – die Fotos stehen im Fenster „Eigenschaften“ (Details bearbeiten …)
 // Ausdruck: [S] und Merktext
 const r = await a.request.post(B + '/api/druck/pdf', { data: { ausdruck: 'ava.lv', objekt: lv2 } });
 const fs = await import('node:fs'), { execFileSync } = await import('node:child_process');

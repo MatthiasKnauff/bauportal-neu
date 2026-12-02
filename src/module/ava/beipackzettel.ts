@@ -135,7 +135,9 @@ export const lvPosition: ObjektModell = {
     { name: 'entfaellt', titel: 'Position entfällt', art: 'ja_nein', spalte: true, kartenBreite: 3, gruppe: 'Weiteres', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn', 'zuschlag'] } },
     { name: 'schwerpunkt', titel: 'Schwerpunktposition ([S] im Ausdruck)', art: 'ja_nein', spalte: true, kurz: 'S', kartenBreite: 3, gruppe: 'Weiteres', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn'] } },
     { name: 'leistungsbereich', titel: 'Leistungsbereich (leer: wie das LV)', art: 'verweis', ziel: 'gewerk', spalte: true, breite: 200, kartenBreite: 4, gruppe: 'Weiteres' },
-    { name: 'kg_1981', titel: 'KG DIN 276 (1981)', art: 'text', spalte: true, breite: 80, kartenBreite: 2, gruppe: 'Weiteres' },
+    // DIN 276-1:2008-12: nach § 4 Abs. 1 S. 3 HOAI die Fassung für die anrechenbaren Kosten (Entscheidung 02.12.2026: statt 1981)
+    { name: 'kg_2008', titel: 'KG DIN 276-1 (2008-12)', art: 'text', spalte: true, breite: 80, kartenBreite: 2, gruppe: 'Weiteres' },
+    { name: 'kg_1981', titel: 'KG DIN 276 (1981)', art: 'text', spalte: true, breite: 80, kartenBreite: 2, gruppe: 'Weiteres' },   // nur noch, wo es aus alten Katalogen steht
     { name: 'bezug', titel: 'Bezug auf Position', art: 'verweis', ziel: 'lv_position', gleich: ['lv'], kartenBreite: 6, gruppe: 'Weiteres', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn'] } },
     { name: 'neue_seite_vor', titel: 'Neue Seite vorher', art: 'ja_nein', kartenBreite: 3, gruppe: 'Druck' },
     { name: 'neue_seite_nach', titel: 'Neue Seite nachher', art: 'ja_nein', kartenBreite: 3, gruppe: 'Druck' },

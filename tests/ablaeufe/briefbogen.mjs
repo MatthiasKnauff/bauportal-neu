@@ -43,7 +43,20 @@ ok(await feld.locator('img').count() === 1, 'kein PDF: Hinweis, der Briefbogen b
   const { writeFileSync } = await import('node:fs'); const { execFileSync } = await import('node:child_process');
   writeFileSync('/tmp/pruef/lv-briefbogen.pdf', await r.body());
   const seiten = execFileSync('pdftotext', ['/tmp/pruef/lv-briefbogen.pdf', '-']).toString().split('\f');
-  ok(r.ok() && /GK3 Pruefbuero/.test(seiten[0]) && /Leistungsverzeichnis/.test(seiten[0]) && !/GK3 Pruefbuero/.test(seiten.slice(1).join('')), 'LV-Ausdruck: Deckblatt auf dem Briefbogen, Folgeseiten ohne'); }
+  ok(r.ok() && /GK3 Pruefbuero/.test(seiten[0]) && /Leistungsverzeichnis/.test(seiten[0]) && !/GK3 Pruefbuero/.test(seiten.slice(1).join('')), 'LV-Ausdruck: Deckblatt auf dem Briefbogen, Folgeseiten ohne');
+  // die Druckvorschau zeigt ihn wie das PDF: Bild unter der ersten Seite, Ränder aus dem Briefbogen, kein eigener Briefkopf; „ohne“ nimmt ihn weg
+  await a.evaluate((lv) => localStorage.setItem('druckfenster:bogen', JSON.stringify({ ausdruck: 'ava.lv', objekt: lv })), lv);
+  const v = await a.context().newPage(); await v.goto(B + '/?druck=bogen');
+  const d = v.getByRole('dialog', { name: /Druckvorschau/ }); await d.waitFor({ timeout: 15000 }); await v.waitForTimeout(1500);
+  const blatt = () => d.locator('.bogen').evaluate((b) => ({ bild: getComputedStyle(b).backgroundImage, oben: parseFloat(getComputedStyle(b).paddingTop) / 96 * 25.4, kopf: b.querySelector('.briefkopf') ? getComputedStyle(b.querySelector('.briefkopf')).display : 'keiner' }));
+  let x = await blatt();
+  ok(/briefbogen\.png/.test(x.bild) && x.oben >= 44 && x.kopf !== 'block' && x.kopf !== 'flex', 'Vorschau: Briefbogen unter der ersten Seite, Ränder wie im PDF ' + JSON.stringify(x));
+  await d.locator('[data-stelle="seite"]').first().click(); await v.waitForTimeout(400);
+  await d.getByRole('radio', { name: 'ohne', exact: true }).or(d.getByRole('button', { name: 'ohne', exact: true })).first().click(); await v.waitForTimeout(800);
+  x = await blatt();
+  ok(x.bild === 'none' && x.oben < 44, 'Vorschau: „ohne“ – kein Briefbogen ' + JSON.stringify(x));
+  await d.getByRole('radio', { name: 'auf der ersten Seite' }).or(d.getByRole('button', { name: 'auf der ersten Seite' })).first().click(); await v.waitForTimeout(500);
+  await v.close(); }
 await feld.getByRole('button', { name: 'Entfernen' }).click(); await a.waitForTimeout(800);
 ok(/Noch kein Briefbogen/.test(await feld.innerText()) && (await a.request.get(B + '/api/buero/datei/briefbogen.docx')).status() === 404, 'entfernt – auch die Word-Vorlage (Office-Vorlagen: office.mjs)');
 // Logo: derselbe Baustein

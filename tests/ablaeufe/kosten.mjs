@@ -75,6 +75,9 @@ const hw = M.locator('.kos-hinweis', { hasText: 'Das Gebäudemodell hat sich ge�
 ok(await hw.count() === 1, 'Modell geändert: Hinweis, die Kostenermittlung zeigt noch den Stand von vorher');
 await hw.getByRole('button', { name: 'Aus dem Gebäudemodell übernehmen' }).click(); await a.waitForTimeout(300);
 ok(await hw.count() === 0 && /^2$/.test((await M.locator('.kos-zeilen tr', { hasText: 'Haustür' }).locator('input').first().inputValue()) || (await M.locator('.kos-zeilen tr', { hasText: 'Haustür' }).locator('input').first().getAttribute('placeholder')) || ''), 'übernommen: Hinweis weg, Menge der Haustür 2');
+// Kennwerte (02.12.2026): Vergleich Bauteile × Preis · NHK 2010 · eigene Projekte
+await a.locator('.platz-links').getByText('Kennwerte', { exact: true }).click(); await a.waitForTimeout(300);
+ok(/Vergleich/.test(await M.innerText()) && /NHK 2010 je Gebäude/.test(await M.innerText()) && /Eigene Projekte/.test(await M.innerText()), 'Kennwerte: Vergleich, NHK 2010 je Gebäude, eigene Projekte');
 // DIN 276 und Mittelabfluss
 await a.locator('.platz-links').getByText('DIN 276', { exact: true }).click();
 ok(/Summe netto/.test(await M.locator('.kos-din').innerText()) && /700/.test(await M.locator('.kos-din').innerText()), 'DIN 276: Kostengruppen bis KG 700 und Summe');

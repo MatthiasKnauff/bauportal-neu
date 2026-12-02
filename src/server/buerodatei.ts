@@ -31,6 +31,12 @@ export async function logoDaten(db: Db): Promise<string> {
   return b ? `data:image/png;base64,${b.toString('base64')}` : '';
 }
 
+/** Wie weit Kopf und Fuß des Briefbogens reichen (mm, mit Abstand) – für den Ausdruck darauf und die Druckvorschau; null ohne Briefbogen. */
+export async function briefbogenRaender(db: Db, bogen?: Buffer | null): Promise<{ oben: number; unten: number } | null> {
+  const b = bogen ?? await buerodatei(db, 'briefbogen');
+  return b ? (await (await dienst('/briefbogen/unterlegen', { briefbogen: b.toString('base64') }, 60000)).json()) as { oben: number; unten: number } : null;
+}
+
 const TYPEN: Record<string, string> = { logo: 'image/png', briefbogen: 'application/pdf', 'briefbogen.png': 'image/png', 'briefbogen.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
 
 export function buerodateiRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>; nachBefehlen: () => void }): void {
@@ -63,6 +69,7 @@ export function buerodateiRouten(app: FastifyInstance, e: { db: Db; register: Mo
     e.nachBefehlen();
     return { ok: true };
   });
+  app.get('/api/buero/briefbogen/raender', { preHandler: e.nurAngemeldet }, async () => ({ raender: await briefbogenRaender(e.db) }));
   app.get('/api/buero/datei/:name', { preHandler: e.nurAngemeldet }, async (req, reply) => {
     const n = (req.params as { name: string }).name;
     const typ = TYPEN[n]; if (!typ) return reply.code(404).send({ fehler: 'Diese Bürodatei gibt es nicht' });

@@ -14,7 +14,7 @@ import { KENNUNG, type ObjektModell, type Werte } from '../kern/modell';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { alsBenutzer, spalte, tabelle, type Absender, type Db, type Verbindung } from './db';
 import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
-import { buerodatei, logoDaten } from './buerodatei';
+import { briefbogenRaender, buerodatei, logoDaten } from './buerodatei';
 import { Dienstfehler, ablageHindernis, ablegen, dienst, ordnerZurRolle, platzhalterAus, type Projektdaten } from './ablage';
 import type { Benutzer } from './anmeldung';
 
@@ -148,7 +148,7 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
   d.papier = papierNachInhalt(a, t.e, d, DRUCKQUELLEN);   // z. B. Preisspiegel ab 7 Bieter:innen A3 quer
   // Briefbogen des Büros unterlegen (wie bisher das LV-Deckblatt): Ränder aus dem Briefbogen, unterlegt wird nach dem PDF (pdfVon)
   const art = briefbogenArt(a, t.e), bogen = art ? await buerodatei(db, 'briefbogen') : null;
-  const raender = bogen ? (await (await dienst('/briefbogen/unterlegen', { briefbogen: bogen.toString('base64') }, 60000)).json()) as { oben: number; unten: number } : undefined;
+  const raender = bogen ? await briefbogenRaender(db, bogen) : null;
   const briefbogen = bogen && raender ? { daten: bogen, alle: art === 'alle' } : undefined;
   return { html: druckSeite(a, m, d, t.e, t.skizze, (id) => unterschriften.get(id) ?? '', uebertrag(a, t.e, d), raender && briefbogen ? { ...raender, alle: briefbogen.alle } : undefined), briefbogen, name: dateiname(a, m, d), projekt: t.projektId, projektdaten: t.projektdaten, ordner: t.ordner, d, e: t.e };
 }

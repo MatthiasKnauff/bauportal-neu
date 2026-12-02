@@ -9,6 +9,8 @@ import { heuteIso } from '../kern/datum';
 import { STUFEN } from '../module/baukosten/beipackzettel';
 import { ZIEL_QUELLE, bereichVon, einstellungen, kostenzeilen, mittelabfluss, modellZeilen, rechnen, standGeaendert, standLesen, type Ansatz, type Basiszeile, type Ergebnis, type Kostenzeile } from '../module/baukosten/rechnen';
 import { teileLesen } from '../module/gebaeudemodell/baukasten';
+import { mitZuschlaegen, vergleichswerte } from '../module/baukosten/kennwerte';
+import { bgfVon, rahmenVon } from './kostenrahmen';
 import { lvAbgleichen, modellBauteile, modellVersion, type LvQuelle } from './lvquelle';
 import { Unterliste } from './baukasten/unterliste';
 import { Planung } from './planung';
@@ -232,6 +234,59 @@ function Bauteile(p: Mitte) {
   );
 }
 
+/** Kennwerte (Entscheidung 02.12.2026): Gegenprobe über NHK 2010 je Gebäude und über eigene Projekte des Büros als Vergleichswerte. */
+function Kennwerte(p: Mitte) {
+  const d = daten(p);
+  const version = () => modellVersion(d.projekt());
+  const gebaeude = () => lebende('gebaeude').filter((g) => g.werte.version === version()?.id);
+  const bgf = () => gebaeude().reduce((x, g) => x + bgfVon(g), 0);
+  const art = () => String(gebaeude()[0]?.werte.nutzung ?? '');
+  const artName = (a: string) => modell('gebaeude').felder.find((f) => f.name === 'nutzung')?.optionen?.find((o) => o.wert === a)?.titel ?? (a || '–');
+  const nhk = createMemo(() => gebaeude().map((g) => ({ g, r: rahmenVon(g) })));
+  const nhkSumme = () => { const ok = nhk().map((x) => x.r).filter((r): r is Exclude<typeof r, { fehlt: string }> => 'von' in r); return ok.length ? { von: ok.reduce((a, r) => a + r.summeVon, 0), bis: ok.reduce((a, r) => a + r.summeBis, 0) } : null; };
+  // eigene Projekte: gültige Kostenermittlung (festgehaltener Stand) und BGF der gültigen Version des Gebäudemodells
+  const eigene = createMemo(() => vergleichswerte(lebende('projekt').filter((pr) => pr.id !== d.projekt()).flatMap((pr) => {
+    const kv = kostenVersionen(pr.id)[0], ke = kv && lebende('kostenermittlung').find((k) => k.werte.version === kv.id), st = ke && standLesen(ke.werte.stand);
+    const gv = lebende('version').filter((v) => v.werte.projekt === pr.id && v.werte.bereich === 'gebaeudemodell'), g = gv.find((v) => v.werte.gueltig) ?? gv[0];
+    if (!st || !g) return [];
+    const geb = lebende('gebaeude').filter((x) => x.werte.version === g.id);
+    const an: Record<string, Ansatz> = Object.fromEntries(lebende('kostenansatz').filter((a) => a.werte.version === kv.id).map((a) => [String(a.werte.schluessel), { ep: a.werte.ep as number | null, menge: a.werte.menge as number | null }]));
+    const e = einstellungen(ke.werte);
+    return [{ projekt: pr.id, name: [pr.werte.nummer, pr.werte.name].filter(Boolean).join(' '), art: String(geb[0]?.werte.nutzung ?? ''), bgf: geb.reduce((x, y) => x + bgfVon(y), 0),
+      bauwerk: rechnen(kostenzeilen(st, an), e).bauwerk, stufe: STUFEN.find((t) => t.wert === e.stufe)?.titel ?? '' }];
+  }), art()));
+  const m2 = (v: number) => `${Math.round(v).toLocaleString('de-DE')} €/m²`;
+  const z = () => d.e();
+  return (
+    <div class="kos-seite">
+      <Show when={version()} fallback={<p class="kos-hinweis">Für Kennwerte braucht das Projekt ein Gebäudemodell mit Gebäudeart und Brutto-Grundfläche. <button type="button" class="knopf klein" onClick={() => appOeffnen('gebaeudemodell', 'gebaeude')}>Gebäude …</button></p>}>
+        <section class="kos-karte"><h3>Vergleich</h3>
+          <table class="kos-summen"><tbody>
+            <tr><td>Bauteile × Preis (diese Kostenermittlung)</td><td class="z">{euro(d.ergebnis().brutto)}</td></tr>
+            <tr><td>NHK 2010 (Standardstufe 3–4, mit Baunebenkosten)</td><td class="z">{nhkSumme() ? `${euro(nhkSumme()!.von)} – ${euro(nhkSumme()!.bis)}` : '–'}</td></tr>
+            <tr><td>Eigene Projekte (mit den Zuschlägen dieser Kostenermittlung)</td><td class="z">{eigene() && bgf() ? (eigene()!.von != null ? `${euro(mitZuschlaegen(eigene()!.von! * bgf(), z()))} – ${euro(mitZuschlaegen(eigene()!.bis! * bgf(), z()))}` : euro(mitZuschlaegen(eigene()!.mittel * bgf(), z()))) : '–'}</td></tr>
+          </tbody></table>
+          <p class="still-text klein-text">Alles brutto. {bgf() ? `${bgf().toLocaleString('de-DE', { maximumFractionDigits: 1 })} m² BGF, Gebäudeart ${artName(art())}.` : 'Die Brutto-Grundfläche fehlt im Gebäudemodell.'}</p>
+        </section>
+        <div class="kos-zwei">
+          <section class="kos-karte"><h3>NHK 2010 je Gebäude</h3>
+            <table class="kos-summen klein"><tbody><For each={nhk()}>{(x) => <tr><td>{String(x.g.werte.name ?? '')}<div class="still-text klein-text">{'von' in x.r ? `NHK Nr. ${x.r.kennwert.nummer} · ${m2(x.r.von)} – ${m2(x.r.bis)} · ${x.r.bgf.toLocaleString('de-DE')} m²` : x.r.fehlt}</div></td>
+              <td class="z">{'von' in x.r ? `${euro(x.r.summeVon)} – ${euro(x.r.summeBis)}` : '–'}</td></tr>}</For></tbody></table>
+            <p class="still-text klein-text">Normalherstellungskosten der ImmoWertV, Anlage 4 – mit dem Baupreisindex auf heute. Neubau; für Umbau und Sanierung gibt es keinen Kennwert.</p>
+          </section>
+          <section class="kos-karte"><h3>Eigene Projekte</h3>
+            <Show when={eigene()} fallback={<p class="still-text">Noch keine Vergleichsprojekte – sie entstehen aus den gültigen Kostenermittlungen anderer Projekte mit Brutto-Grundfläche im Gebäudemodell.</p>}>{(v) => <>
+              <p><b>{m2(v().mittel)}</b> Bauwerk netto im Mittel{v().s != null ? ` · Streuung ±${m2(v().s!)} · 90 % zwischen ${m2(v().von!)} und ${m2(v().bis!)}` : ''}</p>
+              <p class="still-text klein-text">{v().n} {v().n === 1 ? 'Projekt' : 'Projekte'}{v().gleicheArt ? ` derselben Gebäudeart (${artName(art())})` : ' aller Gebäudearten (von derselben gibt es noch zu wenige)'}{v().n < 3 ? ' – noch wenig belastbar' : ''}.</p>
+              <table class="kos-summen klein"><tbody><For each={v().werte}>{(x) => <tr><td>{x.name}<div class="still-text klein-text">{artName(x.art)} · {x.bgf.toLocaleString('de-DE')} m² · {x.stufe}</div></td><td class="z">{m2(x.jeM2)}</td></tr>}</For></tbody></table>
+            </>}</Show>
+          </section>
+        </div>
+      </Show>
+    </div>
+  );
+}
+
 function Din(p: Mitte) {
   const d = daten(p), c = () => d.ergebnis();
   const kgName = (nr: string) => String(lebende('kostengruppe').find((k) => k.werte.nummer === nr)?.werte.name ?? '');
@@ -403,6 +458,7 @@ export const BAUKOSTEN_OBEN: Anpassung = { ohneNeu: true, linksTitel: 'Kosten', 
 export const BAUKOSTEN_MITTE: Record<string, Anpassung> = {
   'baukosten.uebersicht': { mitte: (p) => <Uebersicht {...p} /> },
   'baukosten.bauteile': { mitte: (p) => <Bauteile {...p} /> },
+  'baukosten.kennwerte': { mitte: (p) => <Kennwerte {...p} /> },
   'baukosten.din': { mitte: (p) => <Din {...p} /> },
   'baukosten.mittel': { mitte: (p) => <Mittelabfluss {...p} /> },
 };
