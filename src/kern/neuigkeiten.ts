@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-02-druck-kompakt', zeit: '2026-12-03T00:00', stand: 'NEU', titel: 'Druckvorschau: kompakter, am Handy zum Skizzieren frei',
+  { id: '2026-12-02-druck-kompakt', zeit: '2026-12-03T00:00', stand: '16264b8', titel: 'Druckvorschau: kompakter, am Handy zum Skizzieren frei',
     text: 'Rechts neben der Druckvorschau sind die Auswahlknöpfe (Papier, Schriftgröße, Briefbogen …) kleiner, die Werkzeuge beim Skizzieren eine kleine Knopfreihe statt großer Kacheln. Am Handy sind die Einstellungen zugeklappt: unten nur Ansehen · Skizzieren · Layout, „Einstellungen ▴“ klappt sie auf – das Blatt bleibt zum Ansehen und gemeinsamen Skizzieren frei.' },
   { id: '2026-12-02-baudaten-fav', zeit: '2026-12-02T23:30', stand: '077bb53', app: 'kataloge', ansicht: 'positionen', titel: 'Baudaten: Favoriten, Neubau/Altbau, Sortieren',
     text: 'Wie bisher: ☆ in der ersten Spalte (oder an der Position, oder rechte Maustaste) macht eine Position zum Favoriten des Büros – Favoriten stehen in der Liste zuerst, links „★ Favoriten“ zeigt nur sie. Links außerdem Neubau, Altbau / Denkmal (aus den Stichworten) und beides. Ein Klick auf einen Spaltenkopf sortiert über alle Positionen, nicht nur die geladenen.' },
