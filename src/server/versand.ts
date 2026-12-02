@@ -12,6 +12,7 @@ import { BUERO, sender, type Sender } from './postfach';
 import { SYSTEM, alsBenutzer, tabelle, type Absender, type Db } from './db';
 import { pdfVon, seiteBauen, werteAus } from './druck';
 import { rundmailFuerVersand } from './rundmail';
+import { abschaltTeile } from './abmelden';
 import { Ablehnung, ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
 
 
@@ -96,7 +97,10 @@ export async function versandLauf(db: Db, register: Modulregister, umgebung: str
           attachments = await anhaengeBauen(db, register, wer, p.anhaenge);
         }
         const gestaltet = p.quelle?.startsWith('rundmail|') ? await rundmailFuerVersand(db, register, p.quelle.split('|')[1]!) : null;   // HTML aus dem Stand beim Versand
-        await v.senden({ to: p.an, subject: p.betreff, text: p.text, attachments: [...attachments, ...(gestaltet?.anhaenge ?? [])], ...(gestaltet ? { html: gestaltet.html } : {}) });
+        // Benachrichtigung an eine Benutzer:in: unten der persönliche Link „abschalten · pausieren“ und List-Unsubscribe (wie bisher)
+        const fuer = p.benachrichtigung ? (await db.query('select id from o_benutzer where lower(trim(email)) = $1 and not geloescht limit 1', [p.an.trim().toLowerCase()])).rows[0]?.id as string | undefined : undefined;
+        const ab = fuer ? await abschaltTeile(db, fuer) : null;
+        await v.senden({ to: p.an, subject: p.betreff, text: p.text + (ab?.fuss ?? ''), attachments: [...attachments, ...(gestaltet?.anhaenge ?? [])], ...(gestaltet ? { html: gestaltet.html } : {}), ...(ab ? { headers: ab.headers } : {}) });
         befehle.push(...stand(p.ids, { stand: 'verschickt', verschickt_am: zeit, fehler: '' }));
       } catch (e) { befehle.push(...stand(p.ids, { stand: 'fehler', fehler: (e as Error).message.slice(0, 300) })); }
     }

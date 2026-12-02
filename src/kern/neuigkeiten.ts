@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-02-abschalten', zeit: '2026-12-03T02:00', stand: 'NEU', app: 'verwaltung', ansicht: 'konto', titel: 'Benachrichtigungen per Link abschalten',
+    text: 'Wie bisher trägt jede Benachrichtigungs-Mail des Bauportals unten einen persönlichen Link: abschalten, eine Woche oder einen Monat pausieren oder wieder anschalten – ohne Anmeldung. Mailprogramme bieten dafür auch ihren eigenen „Abbestellen“-Knopf an. Was dir jemand ausdrücklich schickt, kommt immer.' },
   { id: '2026-12-02-meldungen', zeit: '2026-12-03T01:30', stand: '637c2c4', app: 'verwaltung', ansicht: 'meldungen', titel: 'Meldungen: eine Seite, Notbremse, ein Klick zum Abschalten',
     text: 'Alles, was das Bauportal von sich aus meldet, steht jetzt auf einer Seite: Verwaltung → Meldungen (auch ⚙ in Post & Vorgänge). Oben die Notbremse – Benachrichtigungen für alle aus oder gar keine Mails mehr –, darunter das Bündeln der Erinnerungen, alle Arten von Hinweisen in „Alles offen“ mit Zähler, wie viele sie gerade erzeugen, und die Erinnerungen aus dem Bauzeitenplan. Am Hinweis selbst (rechte Maustaste oder rechts in der Karte): „Diese Art nicht mehr zeigen“. Unter Mein Konto → Meldungen schaltet jede:r die Benachrichtigungs-Mails für sich ab, auch bis zu einem Tag. Erinnerungen zu gelöschten oder erledigten Sachen – z. B. einem Versuch im Bauzeitenplan – werden gleich mit gelöscht, statt sich im Postausgang anzusammeln; Erinnerungen gehen nie mehr als drei Tage nach ihrem Termin hinaus. Neu als Arten: „Leistungen im Verzug“ und „Budget überschritten“ (beide ab Werk aus).' },
   { id: '2026-12-02-einladen', zeit: '2026-12-03T00:30', stand: 'f2cbe7f', titel: 'Gemeinsam skizzieren: einladen wie bisher',

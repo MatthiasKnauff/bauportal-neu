@@ -13,6 +13,7 @@ services:
       - "${HOST_PORT}:8000"
     environment:
       APP_ENV: __APP_ENV__
+      BAUPORTAL_URL: ${BAUPORTAL_URL:-__ADRESSE__}   # Adresse des Bauportals für Links in Mails (z. B. „Benachrichtigungen abschalten“)
       TZ: Europe/Berlin
       DATABASE_URL: postgres://bauportal:${DB_PASSWORT:-bauportal}@db:5432/bauportal
       DB_VERBINDUNGEN: ${DB_VERBINDUNGEN:-20}

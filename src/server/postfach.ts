@@ -26,7 +26,7 @@ const GRAPH = 'https://graph.microsoft.com';
 // Mail.Read für den Posteingang (nur lesen, nur das eigene Postfach) – wer vorher angemeldet war, meldet sich dafür einmal neu an
 const SCOPE = 'offline_access https://graph.microsoft.com/Mail.Send https://graph.microsoft.com/Mail.Read https://graph.microsoft.com/User.Read';
 
-export interface Mail { to: string; subject: string; text: string; html?: string; attachments?: { filename: string; content: Buffer | string; contentType: string; cid?: string }[] }   // html und cid: gestaltete Mail (Neuigkeiten-Mail)
+export interface Mail { to: string; subject: string; text: string; html?: string; headers?: Record<string, string>; attachments?: { filename: string; content: Buffer | string; contentType: string; cid?: string }[] }   // html und cid: gestaltete Mail (Neuigkeiten-Mail)
 export interface Sender { von: string | { name: string; address: string }; senden: (m: Mail) => Promise<void>; pruefen: () => Promise<void> }
 
 /** Werte des Postfachs und der Büro-Einstellungen (Absendername, App für Microsoft 365). */
@@ -58,7 +58,7 @@ export const anmeldeAdresse = (a: { mandant: string; id: string }, zurueck: stri
   `https://login.microsoftonline.com/${encodeURIComponent(a.mandant)}/oauth2/v2.0/authorize?${new URLSearchParams({ client_id: a.id, response_type: 'code', redirect_uri: zurueck, response_mode: 'query', scope: SCOPE, state, prompt: 'select_account' })}`;
 
 /** Fertige Mail als MIME (für Graph und für „Gesendet“ per IMAP). */
-const mime = (von: Sender['von'], m: Mail) => new MailComposer({ from: von, to: m.to, subject: m.subject, text: m.text, html: m.html, attachments: m.attachments }).compile().build();
+const mime = (von: Sender['von'], m: Mail) => new MailComposer({ from: von, to: m.to, subject: m.subject, text: m.text, html: m.html, attachments: m.attachments, headers: m.headers }).compile().build();
 
 /** Wie dieses Postfach verschickt. */
 export async function sender(db: Db, register: Modulregister, pf: PostfachId, holen: typeof fetch = fetch): Promise<Sender> {

@@ -5,14 +5,15 @@
 //    eine Datei, eine Person, ein Arbeitstag. Er sieht nie den Dateiserver und nie Zugangsdaten.
 //  – Beim ersten Speichern einer Sitzung kommt die vorige Fassung nach „<Ordner>/_Fassungen/<Name>/…“ (zurückholbar).
 //  – Testserver: die Ablage wird nur gelesen – der Editor zeigt die Datei nur an.
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
+import { geprueft, signieren } from './signatur';
 import http from 'node:http';
 import net from 'node:net';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { ABLAGE_ID } from '../module/verwaltung/beipackzettel';
 import { FASSUNGEN, OFFICE_ENDUNGEN, OFFICE_NEU, ausDateiKennung, bearbeitbar, dateiKennung, discoveryLesen, editorAdresse, fassungsZiel, neuerName } from '../module/dateien/office';
 import type { Benutzer } from './anmeldung';
-import { Dienstfehler, dienst, geheimnisLesen, geheimnisSetzen, meldeDienstfehler, ordnerDesProjekts, projektordnerVon, sauber, zugang, type Eintrag } from './ablage';
+import { Dienstfehler, dienst, meldeDienstfehler, ordnerDesProjekts, projektordnerVon, sauber, zugang, type Eintrag } from './ablage';
 import { darf, type Db } from './db';
 import { BUERO_VORLAGEN, buerodatei } from './buerodatei';
 
@@ -27,24 +28,14 @@ const GRENZE = 300 * 1024 * 1024;
 export const officeAn = () => !!INTERN;
 
 interface Schluessel { u: string; n: string; f: string; w: boolean; e: number; s: string; o: string }
-const b64 = (b: Buffer | string) => Buffer.from(b).toString('base64url');
-
-async function geheim(db: Db): Promise<Buffer> {
-  let s = await geheimnisLesen(db, 'office.schluessel');
-  if (!s) { await geheimnisSetzen(db, 'office.schluessel', randomBytes(32).toString('hex')); s = (await geheimnisLesen(db, 'office.schluessel'))!; }
-  return Buffer.from(s);
-}
+/** Schlüssel für die Office-Bearbeitung: signiert (signatur.ts), gilt einen Arbeitstag. */
 async function schluessel(db: Db, wer: Benutzer, f: string, schreiben: boolean, herkunft: string): Promise<{ token: string; bis: number }> {
   const d: Schluessel = { u: wer.id, n: wer.name, f, w: schreiben, e: Math.floor(Date.now() / 1000) + DAUER, s: randomBytes(6).toString('hex'), o: herkunft };
-  const roh = b64(JSON.stringify(d));
-  return { token: `${roh}.${b64(createHmac('sha256', await geheim(db)).update(roh).digest())}`, bis: d.e * 1000 };
+  return { token: await signieren(db, 'office.schluessel', d), bis: d.e * 1000 };
 }
 async function pruefen(db: Db, token: string, f: string): Promise<Schluessel | null> {
-  const [roh, sig] = token.split('.');
-  if (!roh || !sig) return null;
-  const soll = Buffer.from(b64(createHmac('sha256', await geheim(db)).update(roh).digest())), ist = Buffer.from(sig);
-  if (soll.length !== ist.length || !timingSafeEqual(soll, ist)) return null;
-  try { const d = JSON.parse(Buffer.from(roh, 'base64url').toString()) as Schluessel; return d.f === f && d.e * 1000 > Date.now() ? d : null; } catch { return null; }
+  const d = await geprueft<Schluessel>(db, 'office.schluessel', token);
+  return d && d.f === f && d.e * 1000 > Date.now() ? d : null;
 }
 
 let disco: { zeit: number; x: ReturnType<typeof discoveryLesen> } = { zeit: 0, x: {} };

@@ -2528,6 +2528,33 @@ test('Versandstelle mit Notbremse: Benachrichtigungen „zurückgehalten“ mit 
   } finally { await weg(); }
 });
 
+test('Benachrichtigungen abschalten per Link (ohne Anmeldung): Seite, pausieren, One-Click, falscher Schlüssel', async () => {
+  const { abschaltLink, abschaltTeile } = await import('../src/server/abmelden');
+  const { db, weg } = await frischeDb();
+  const app = await baueServer({ db, register, version: 'v-test', umgebung: 'test' });
+  const vorher = process.env.BAUPORTAL_URL;
+  try {
+    const { mit } = await leute(db);
+    delete process.env.BAUPORTAL_URL;
+    assert.equal(await abschaltLink(db, mit.id), null, 'ohne Adresse des Bauportals kein Link');
+    process.env.BAUPORTAL_URL = 'https://bp.test/';
+    const l = (await abschaltLink(db, mit.id))!;
+    assert.match(l, /^https:\/\/bp\.test\/api\/mails\/aus\/[\w-]+\.[\w-]+$/);
+    const t = (await abschaltTeile(db, mit.id))!;
+    assert.match(t.fuss, /Abschalten oder pausieren: https:\/\/bp\.test/); assert.equal(t.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
+    const url = new URL(l).pathname, w = async () => (await db.query('select mails, mails_bis from o_benutzer where id = $1', [mit.id])).rows[0];
+    const g = await app.inject({ method: 'GET', url });
+    assert.equal(g.statusCode, 200); assert.match(g.body, /Benachrichtigungen vom Bauportal/); assert.match(g.body, /sind an/);
+    const form = (body: string) => app.inject({ method: 'POST', url, headers: { 'content-type': 'application/x-www-form-urlencoded' }, payload: body });
+    let r = await form('wahl=woche');
+    assert.equal(r.statusCode, 200); assert.equal((await w()).mails, 'aus'); assert.ok((await w()).mails_bis, 'pausiert bis');
+    assert.match(r.body, /pausieren bis/);
+    r = await form('wahl=an'); assert.equal((await w()).mails ?? '', ''); assert.ok(!(await w()).mails_bis);
+    r = await form('List-Unsubscribe=One-Click'); assert.equal(r.statusCode, 200); assert.equal((await w()).mails, 'aus', 'One-Click des Mailprogramms: aus');
+    assert.equal((await app.inject({ method: 'GET', url: url.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A')) })).statusCode, 404, 'veränderter Schlüssel gilt nicht');
+  } finally { if (vorher == null) delete process.env.BAUPORTAL_URL; else process.env.BAUPORTAL_URL = vorher; await app.close(); await weg(); }
+});
+
 test('Versand an Bieter:innen: Texte, wer vorab angehakt ist, Anhänge und X83 ohne Preise und Nachträge', async () => {
   const b = await import('../src/module/ava/bieterversand');
   const v = await import('../src/module/verwaltung/versand');
