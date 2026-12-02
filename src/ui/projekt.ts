@@ -22,6 +22,8 @@ export const bauherrVon = (w: Record<string, unknown> | undefined, kontakte: Rec
 
 /** Hat das Projekt (wohl) einen Ordner auf dem Dateiserver? Eingetragen – oder wie bisher an der Projektnummer zu erkennen („A999 …“);
  *  ob es ihn wirklich gibt, sagt der Server beim Öffnen. */
+/** Ohne Projektordner gibt es nichts daraus zu wählen – gesagt wird, wie das Projekt einen bekommt (statt den Knopf zu verstecken). */
+export const OHNE_ORDNER = 'Dieses Projekt hat noch keinen Projektordner: Er wird über die Projektnummer gefunden (Ordner, der z. B. mit „A497“ beginnt) oder in Verwaltung → Ablage & Server → Projektordner zugeordnet.';
 export const mitProjektordner = (id: string): boolean => {
   const w = sicht.projekt?.[id]?.werte;
   return !!String(w?.ordner ?? '').trim() || !!kuerzel(String(w?.nummer ?? ''));

@@ -127,7 +127,7 @@ ok(await lp.getByRole('radio', { name: 'liegt vor' }).getAttribute('aria-checked
 await lp.locator('.ba-loesen').first().click(); await a.waitForTimeout(600);
 ok(!/Lageplan amtlich/.test(await lp.innerText()), '✕ löst die Zuordnung');
 ok(/statistik-bw/.test(await a.locator('.ba-vorlage', { hasText: 'Statistischer Erhebungsbogen' }).getByRole('link', { name: /Online ausfüllen/ }).getAttribute('href') ?? ''), 'Statistik: „Online ausfüllen ↗“ an der Zeile');
-ok(await lp.getByRole('button', { name: /Aus dem Projektordner/ }).count() <= 1, 'Aus dem Projektordner … (wenn ein Ordner da ist)');
+ok(await lp.getByRole('button', { name: /Aus dem Projektordner/ }).count() === 1, 'Aus dem Projektordner … immer da – ohne Ordner gesperrt mit Hinweis');
 // App-Einstellungen (wie bisher ⚙): eigene Ansicht, ⚙ im Kopf führt hin
 await a.locator('.kopf').getByRole('button', { name: 'Einstellungen' }).click(); await a.waitForTimeout(500);
 ok(await a.getByText('Seite, von der die Vordrucke NRW geholt werden').count() > 0 && /Verwaltung/.test(await a.locator('.kopf .modulname').innerText()), '⚙ im Bauantrag: Verwaltung → Apps → Bauantrag (Quelle der Vordrucke)');

@@ -18,7 +18,7 @@ import { BUERO_ID, KONTO_FELDER } from '../module/verwaltung/beipackzettel';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung, ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
-import { projektId, mitProjektordner } from './projekt';
+import { projektId, mitProjektordner, OHNE_ORDNER } from './projekt';
 import { planDerVersion, planVersionen } from './plandaten';
 import { feldAendern } from './baukasten/detailkarte';
 import { FeldEingabe } from './baukasten/feld';
@@ -257,6 +257,7 @@ function Bauvorlagen(p: Mitte): JSX.Element {
     <div class="blatt ba-vorlagen">
       <Show when={ausOrdner()}><OrdnerFenster start="" datei={{ projekt: projektId()!, onDatei: (x, n) => void gewaehlt(x, n) }} onWahl={() => setAusOrdner(null)} onZu={() => setAusOrdner(null)} /></Show>
       <Show when={dateien.loading}><p class="still-text klein-text">Projektordner wird gelesen …</p></Show>
+      <Show when={!mitProjektordner(projektId() ?? '')}><p class="still-text klein-text">{OHNE_ORDNER}</p></Show>
       <ul class="ba-liste">
         <For each={liste()}>{(b) => (
           <li class="ba-vorlage" classList={{ fehlt: b.stand === 'offen' && b.pflicht, weg: b.stand === 'entfaellt' }}
@@ -274,7 +275,8 @@ function Bauvorlagen(p: Mitte): JSX.Element {
               <div class="ba-dazu">
                 <button type="button" class="knopf klein still" title="Dateien vom Rechner (oder auf die Zeile ziehen) – sie werden im Projektordner abgelegt" onClick={() => wahl.click()}>📎 Vom Rechner …</button>
                 <input ref={wahl} type="file" multiple hidden accept="application/pdf,.pdf,image/*,.tif,.tiff" onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; if (f.length) vomRechner(b, f); }} />
-                <Show when={mitProjektordner(projektId() ?? '')}><button type="button" class="knopf klein still" title="Eine Datei aus dem Projektordner – sie bleibt, wo sie ist" onClick={() => setAusOrdner(b)}>📁 Aus dem Projektordner …</button></Show>
+                <button type="button" class="knopf klein still" disabled={!mitProjektordner(projektId() ?? '')} onClick={() => setAusOrdner(b)}
+                  title={mitProjektordner(projektId() ?? '') ? 'Eine Datei aus dem Projektordner – sie bleibt, wo sie ist' : OHNE_ORDNER}>📁 Aus dem Projektordner …</button>
                 <Show when={b.schluessel === 'statistik'}><a class="knopf klein still" href={STATISTIK_ONLINE} target="_blank" rel="noopener" title="Bogen bei den Statistischen Ämtern online ausfüllen, das erzeugte PDF speichern und hier mit „Vom Rechner …“ (oder Hineinziehen) dazunehmen. Ohne das füllt das Bauportal den leeren Bogen unter „Vordrucke“ aus dem Antrag.">🌐 Online ausfüllen ↗</a></Show>
               </div>); }}</Show>
             <Show when={b.dateien.length}>
