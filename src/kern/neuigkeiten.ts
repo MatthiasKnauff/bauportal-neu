@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-02-credits', zeit: '2026-12-03T03:30', stand: 'NEU', app: 'dateien', titel: 'Dateiserver: „0 credits available“ behoben',
+  { id: '2026-12-02-credits', zeit: '2026-12-03T03:30', stand: '04b6d5a', app: 'dateien', titel: 'Dateiserver: „0 credits available“ behoben',
     text: 'Beim Ablegen und beim Blättern im Projektordner kam manchmal „Request requires 1 credits but only 0 credits are available“. Ursache: Mehrere gleichzeitige Zugriffe teilten sich eine Verbindung zum Dateiserver, die nur einen Zugriff auf einmal erlaubte. Der Dateidienst bittet den Dateiserver jetzt – wie Windows – je Verbindung um genug Spielraum für gleichzeitige Zugriffe.' },
   { id: '2026-12-02-planversand', zeit: '2026-12-03T03:00', stand: '9732f60', app: 'dateien', ansicht: 'plaene', titel: 'Planversand wie bisher',
     text: 'Pläne & Dateien → Pläne: die Pläne aus dem Projektordner nach der Plannummerierung des Büros – je Plan der neueste Index, ältere Stände auf Knopfdruck, CAD-Dateien gleicher Nummer dazu. Das Gewerk kommt aus der Kennung (ELT, FL …) oder aus Stichworten im Titel und lässt sich rechts von Hand ändern. Pläne anhaken, dann „Versenden …“: die Firmen des Projekts mit passendem Gewerk sind vorgewählt, die Planliste steht im Text, die PDFs gehen im Original mit. Oder „Plotauftrag …“ an einen Plotdienst. Jeder Versand steht in der Planversandliste (auch als PDF über „Drucken“) und in der Planliste als „versendet“. Einstellungen der Plannummer: Verwaltung → Apps → Pläne & Dateien.' },
