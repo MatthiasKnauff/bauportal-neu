@@ -2421,3 +2421,7 @@ tr.im-korb > td:first-child { box-shadow: inset calc(3 * var(--px)) 0 0 var(--ak
 .preise-links { padding: calc(10 * var(--px)) calc(12 * var(--px)); }
 .preise-links h3 { margin: 0 0 calc(4 * var(--px)); font-size: calc(14 * var(--px)); }
 .preise-links p { margin: 0; line-height: 1.45; }
+/* Reiter „Dokument“ im LV (wie bisher): Knöpfe je Dokument, darunter das Dokument */
+.lv-dokument-kopf { flex-wrap: wrap; gap: calc(6 * var(--px)); margin-bottom: calc(8 * var(--px)); }
+.lv-dokument-kopf .fuellung { flex: 1; }
+.lv-dokument-bild { max-width: 100%; display: block; }

@@ -60,6 +60,16 @@ const P = S.lv_position.filter((x) => x.werte.lv === lv2 && !x.geloescht);
 const ob = P.find((x) => x.werte.kurztext === 'Oberboden abtragen');
 ok(P.length === 5 && ob?.werte.menge === 120 && ob?.werte.einheit === 'm²' && /Dicke 20 cm/.test(ob?.werte.langtext ?? '') && !P.some((x) => /Baugrube/.test(x.werte.kurztext)), `LV angelegt (${P.length} Zeilen, Menge, Langtext)`);
 ok(S.dokument.some((x) => !x.geloescht && x.werte.bezug === lv2), 'Dokument liegt beim LV');
+// wie bisher: rechts der Reiter „Dokument“ – das Dokument selbst, „Erkannte übernehmen …“ liest es im selben Fenster (ohne es noch einmal abzulegen)
+{ const r = a.locator('.platz-rechts');
+  await r.getByRole('tab', { name: 'Dokument' }).click(); await r.locator('.pdf-ansicht canvas').first().waitFor({ timeout: 15000 });
+  ok(JSON.stringify(await r.getByRole('tab').allInnerTexts()).startsWith('["Details","Dokument","Baudaten"'), 'Reiter rechts: ' + (await r.getByRole('tab').allInnerTexts()).join(' · '));
+  await r.getByRole('button', { name: 'Erkannte übernehmen …' }).click();
+  const f = a.getByRole('dialog', { name: /^LV aus dem Dokument/ }); await f.waitFor({ timeout: 20000 });
+  ok(await f.getByText('Datei beim LV ablegen').count() === 0, 'Erkannte übernehmen: Vorschlag aus dem Dokument, ohne erneutes Ablegen');
+  await f.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300);
+  const v = a.getByRole('dialog').filter({ hasText: 'verwerfen' }); if (await v.count()) await v.getByRole('button', { name: /Verwerfen/ }).click();
+  await r.getByRole('tab', { name: 'Details' }).click(); }
 // Angebot auf Papier: Preise über die OZ
 const k = S.kontakt.find((x) => !x.geloescht && x.werte.art === 'firma'), an = crypto.randomUUID();
 await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'angebot', art: 'anlegen', objektId: an, werte: { projekt: pr, lv: lv2, bieter: k.id } }] } });

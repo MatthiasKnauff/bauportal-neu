@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-02-lv-dokument', zeit: '2026-12-02T18:00', stand: 'NEU', app: 'ava', ansicht: 'lv', titel: 'LV: Reiter „Dokument“ wie bisher',
+    text: 'Liegt beim LV ein Dokument (mit „Dokument ablegen“ oder beim Lesen aus einer Datei), steht rechts der Reiter „Dokument“: oben je Dokument ein Knopf, darunter das Dokument selbst. „Erkannte übernehmen …“ liest es (Titel, Positionen, Mengen, Texte) im gewohnten Fenster, 🗑 nimmt es vom LV. „Dokument ablegen“ hängt die Datei jetzt ans LV.' },
   { id: '2026-12-02-projektordner-knopf', zeit: '2026-12-02T17:30', stand: '714ee19', app: 'bauantrag', titel: '„Aus dem Projektordner …“ immer sichtbar',
     text: 'Bei den Bauvorlagen (und am LV) steht „Aus dem Projektordner …“ jetzt immer da. Hat das Projekt noch keinen Projektordner, ist der Knopf gesperrt und es steht dabei, wie es einen bekommt: über die Projektnummer (Ordner beginnt z. B. mit „A497“) oder in Verwaltung → Ablage & Server → Projektordner.' },
   { id: '2026-12-02-baudaten-doppelklick', zeit: '2026-12-02T17:00', stand: 'db5b60b', app: 'kataloge', ansicht: 'positionen', titel: 'Baudaten: Doppelklick wie bisher, Kataloge oben links',

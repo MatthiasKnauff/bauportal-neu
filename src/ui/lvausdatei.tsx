@@ -15,7 +15,11 @@ import { lvTabelleEinlesen } from './lvexcel';
 import { darf, ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 
-const [offen, setOffen] = createSignal<{ lv: Zeile; datei: File; g: Gelesen } | null>(null);
+const [offen, setOffen] = createSignal<{ lv: Zeile; datei: File; g: Gelesen; liegtSchon?: boolean } | null>(null);
+/** Ein Dokument, das schon beim LV liegt (Reiter „Dokument“), lesen und übernehmen – ohne es noch einmal abzulegen. */
+export async function lvAusDokument(lv: Zeile, datei: File): Promise<void> {
+  const g = await vorschlagAus(datei); if (g) setOffen({ lv, datei, g, liegtSchon: true });
+}
 /** „Import ▸ PDF, Scan, Foto oder Word …“ im LV – oder beim neuen LV: das LV entsteht erst, wenn die Datei gelesen ist (lv als Funktion mit dem Dateinamen). */
 export function lvAusDatei(lv: Zeile | ((datei: string) => Zeile | undefined)): void {
   dateiWaehlen(DOKUMENTE, async (datei) => {
@@ -26,15 +30,15 @@ export function lvAusDatei(lv: Zeile | ((datei: string) => Zeile | undefined)): 
 }
 
 export function LvAusDateiFenster(): JSX.Element {
-  return <Show when={offen()} keyed>{(o) => <Fenster lv={o.lv} datei={o.datei} g={o.g} onZu={() => setOffen(null)} />}</Show>;
+  return <Show when={offen()} keyed>{(o) => <Fenster lv={o.lv} datei={o.datei} g={o.g} liegtSchon={o.liegtSchon} onZu={() => setOffen(null)} />}</Show>;
 }
 
-function Fenster(p: { lv: Zeile; datei: File; g: Gelesen; onZu: () => void }): JSX.Element {
+function Fenster(p: { lv: Zeile; datei: File; g: Gelesen; liegtSchon?: boolean; onZu: () => void }): JSX.Element {
   type Eintrag = Vorschlag & { an: boolean };
   const [liste, setListe] = createSignal<Eintrag[]>(p.g.vorschlag.map((v) => ({ ...v, an: true })));
   const [markiert, setMarkiert] = createSignal<number | null>(null);
   const [mengen, setMengen] = createSignal(true), [preise, setPreise] = createSignal(p.g.vorschlag.some((v) => v.ep !== null));
-  const [ablegen, setAblegen] = createSignal(darf('dokument', 'schreiben'));
+  const [ablegen, setAblegen] = createSignal(!p.liegtSchon && darf('dokument', 'schreiben'));
   const [ki, setKi] = createSignal<'bereit' | 'laeuft'>('bereit');
   const aendern = (i: number, w: Partial<Eintrag>) => setListe((l) => l.map((x, k) => (k === i ? { ...x, ...w } : x)));
   const gewaehlt = () => liste().filter((x) => x.an);
@@ -85,7 +89,7 @@ function Fenster(p: { lv: Zeile; datei: File; g: Gelesen; onZu: () => void }): J
           <div class="reihe lvd-optionen">
             <label><input type="checkbox" checked={mengen()} onChange={(e) => setMengen(e.currentTarget.checked)} /> Mengen übernehmen</label>
             <label><input type="checkbox" checked={preise()} onChange={(e) => setPreise(e.currentTarget.checked)} /> Preise als Schätzpreis</label>
-            <Show when={darf('dokument', 'schreiben')}><label><input type="checkbox" checked={ablegen()} onChange={(e) => setAblegen(e.currentTarget.checked)} /> Datei beim LV ablegen</label></Show>
+            <Show when={!p.liegtSchon && darf('dokument', 'schreiben')}><label><input type="checkbox" checked={ablegen()} onChange={(e) => setAblegen(e.currentTarget.checked)} /> Datei beim LV ablegen</label></Show>
           </div>
           <ul class="lvd-vorschlag" role="list">
             <For each={liste()}>{(x, i) => (

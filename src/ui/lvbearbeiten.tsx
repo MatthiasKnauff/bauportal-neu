@@ -404,7 +404,8 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
       // wie bisher: Bauteile mit Mengen und Schätzpreisen aus einer Kostenermittlung (App Baukosten)
       { titel: 'Aus Baukosten', zeichen: 'kosten', gruppe: 'Bearbeiten', gesperrt: gesperrt(), tun: () => setAusBaukosten(true) },
       ...(darf('dokument', 'schreiben') ? [{ titel: 'Dokument ablegen', zeichen: 'datei_hoch', gruppe: 'Bearbeiten',
-        tun: () => dateiWaehlen('.pdf,.jpg,.jpeg,.png,.webp,.tif,.tiff', (d) => dokumenteAblegen([d], { quelle: `LV ${[lv()!.werte.nummer, lv()!.werte.name].filter(Boolean).join(' ')}` }), { mehrere: true }) }] : [])] : []),
+        // wie bisher: das Dokument gehört zum LV (Reiter „Dokument“ rechts)
+        tun: () => dateiWaehlen('.pdf,.jpg,.jpeg,.png,.webp,.tif,.tiff', (d) => dokumenteAblegen([d], { zu: { objekt: 'lv', id: lv()!.id, titel: `LV ${[lv()!.werte.nummer, lv()!.werte.name].filter(Boolean).join(' ')}`, art: 'lv' } }), { mehrere: true }) }] : [])] : []),
     ...(p.knoepfe?.() ?? []),
     ...(lv() ? [{ titel: 'Langtexte', zeichen: 'notiz', gruppe: 'Ansicht', an: lang().size > 0, tun: () => setLang(lang().size ? new Set<string>() : new Set(zeilen().filter((z) => !z.titel).map((z) => z.id))) }] : []),
     // Vorbemerkungen bleiben in der Leiste: hier werden sie auch angelegt (mit Auswahl aus den Baudaten) – im alten Portal kamen sie als Katalogzeilen

@@ -27,6 +27,7 @@ import { GebaeudeTeile } from './gebaeudeschritte';
 import { Kostenrahmen } from './kostenrahmen';
 import { KontaktOben, Kontaktwege, mitAnsprechpartner } from './kontaktwege';
 import { Nachschlagen } from './baukasten/nachschlagen';
+import { LvDokument, lvDokumente } from './lvdokument';
 import { KORB_QUELLEN, KorbKnopf, baudatenKnoepfe, korbStellschrauben } from './korb';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack, type JSX } from 'solid-js';
 import type { Ansicht, Beipackzettel } from '../kern/modul';
@@ -789,6 +790,8 @@ export const kartenZusatz = (objekt: string) => (z: Zeile): JSX.Element => <>
 /** Reiter rechts im LV neben „Details“ (wie bisher): Baudaten (Kopierquelle), Bauteile (aus dem Gebäudemodell), Planung (Planungsassistent mit
  *  dem gültigen Bauzeitenplan) – für das gewählte LV. */
 const lvRechtsReiter = (lv: () => Zeile | undefined): KartenReiter[] => [
+  // wie bisher: Details · Dokument (nur wenn beim LV eins liegt) · Baudaten · Bauteile · Planung
+  ...(lv() && lvDokumente(lv()!.id).length ? [{ titel: 'Dokument', inhalt: () => <Show when={lv()}>{(l) => <LvDokument lv={l()} />}</Show> }] : []),
   { titel: 'Baudaten', inhalt: () => <Show when={lv()}>{(l) => <Kopierquelle ziel={l()} />}</Show> },
   { titel: 'Bauteile', inhalt: () => <Show when={lv()}>{(l) => <ModellInsLv lv={l()} />}</Show> },
   { titel: 'Planung', inhalt: () => <Show when={lv()}>{(l) => <Planung projekt={String(l().werte.projekt ?? '')}
