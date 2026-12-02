@@ -43,11 +43,13 @@ ok(await teil('a:adressen').count() === 1, '„＋ App / Widget“ holt zurück'
 // nur am Handy
 await teil('a:dateien').getByLabel('PC').uncheck(); await a.waitForTimeout(400);
 ok((await raster()).items.find((x) => x.i === 'a:dateien')?.nur === 'handy' && await teil('a:dateien').evaluate((e) => e.classList.contains('st-blass')), 'Haken „PC“ weg: nur am Handy (beim Einrichten blass)');
+// Rückgängig beim Einrichten
+await a.getByRole('button', { name: 'Zurück', exact: true }).first().click(); await a.waitForTimeout(500);
+ok((await raster()).items.find((x) => x.i === 'a:dateien')?.nur !== 'handy', '↶ Rückgängig beim Einrichten holt den Haken zurück');
+await teil('a:dateien').getByLabel('PC').uncheck(); await a.waitForTimeout(400);
 await a.getByRole('button', { name: 'Fertig', exact: true }).click();
 ok(await teil('a:dateien').count() === 0, 'nach „Fertig“: am Rechner nicht zu sehen');
-// Rückgängig auf der Startseite
-await a.getByRole('button', { name: 'Zurück', exact: true }).first().click(); await a.waitForTimeout(500);
-ok(await teil('a:dateien').count() === 1, '↶ Rückgängig holt es zurück');
+ok(await a.getByRole('button', { name: 'Zurück', exact: true }).count() === 0, 'Rückgängig/Wiederholen nur beim Einrichten');
 // im Einrichten öffnet ein Klick nichts, sonst schon
 await teil('a:bautagebuch').locator('.kachel').click(); await a.locator('.bt-kacheln, .platz-mitte').first().waitFor();
 ok(await a.locator('.st-raster').count() === 0, 'Klick auf die Kachel öffnet die App');

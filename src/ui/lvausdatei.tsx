@@ -22,11 +22,13 @@ export async function lvAusDokument(lv: Zeile, datei: File): Promise<void> {
 }
 /** „Import ▸ PDF, Scan, Foto oder Word …“ im LV – oder beim neuen LV: das LV entsteht erst, wenn die Datei gelesen ist (lv als Funktion mit dem Dateinamen). */
 export function lvAusDatei(lv: Zeile | ((datei: string) => Zeile | undefined)): void {
-  dateiWaehlen(DOKUMENTE, async (datei) => {
-    const g = await vorschlagAus(datei); if (!g) return;
-    const z = typeof lv === 'function' ? lv(datei.name.replace(/\.[^.]+$/, '')) : lv;
-    if (z) setOffen({ lv: z, datei, g });
-  });
+  dateiWaehlen(DOKUMENTE, (datei) => lvDateiLesen(lv, datei));
+}
+/** Eine schon gewählte (oder ins LV gezogene) Datei lesen und das Fenster dazu zeigen. */
+export async function lvDateiLesen(lv: Zeile | ((datei: string) => Zeile | undefined), datei: File): Promise<void> {
+  const g = await vorschlagAus(datei); if (!g) return;
+  const z = typeof lv === 'function' ? lv(datei.name.replace(/\.[^.]+$/, '')) : lv;
+  if (z) setOffen({ lv: z, datei, g });
 }
 
 export function LvAusDateiFenster(): JSX.Element {

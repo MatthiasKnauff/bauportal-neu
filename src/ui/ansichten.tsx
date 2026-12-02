@@ -600,7 +600,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
     ...lebende('lv_position').filter((q) => q.werte.lv === z.id && q.werte.art === 'titel').map((q) => q.werte.kurztext)]} /><LvUeberblick lv={z} /></>, kartenEinschub: { vergabenummer: (z) => <VergabenummerVorschlag lv={z} /> } },
   nachtrag: { kartenOben: (z) => <NachtragOben nachtrag={z} /> },
   lv_position: { kartenFeldKontext: { langtext: (z, e, el) => langtextMenue(e, el, (t) => ausfuehren({ objekt: 'lv_position', art: 'aendern', objektId: z.id, werte: { langtext: t } }, 'Bietertextergänzung')) },
-    // Fenster „Eigenschaften“ wie bisher (ava-bearbeiten.js eigDialog): 760 × 640, Reiter Allgemein · Weiteres (Kostengruppen als Tabelle) · Menge · Foto (d+d ins Fenster); Felder wie in jeder Karte
+    // Fenster „Eigenschaften“ wie bisher (ava-bearbeiten.js eigDialog): 760 × 640, Reiter Allgemein · Weiteres (Kostengruppen als Tabelle) · Menge · Foto (Drag & Drop ins Fenster); Felder wie in jeder Karte
     fensterGroesse: { breite: 760, hoehe: 640 },
     fensterReiter: (z) => (z.werte.art === 'titel' ? [{ titel: 'Gliederungspunkt', felder: ['kurztext'], links: true, dazu: (q) => <GliederungNachtrag titel={q} /> }] : [
       { titel: 'Allgemein', felder: ['oz', 'kurztext', 'langtext', 'einheit', 'ep'], links: true, dazu: (q) => <PositionSumme pos={q} nur="auftrag" /> },
@@ -688,7 +688,7 @@ export function KarteImFensterZeigen() {
       <Detailkarte modell={m} zeile={z()} ohneKopf ohneRahmen zusatz={k.nurGruppen || k.nurFelder || tabs(z()) ? undefined : a.kartenZusatz} oben={k.ohneOben || k.nurGruppen || k.nurFelder || tabs(z()) ? undefined : a.kartenOben} einschub={tabs(z()) ? a.fensterEinschub ?? a.kartenEinschub : a.kartenEinschub}
         abschnitte={k.abschnitte} angabenReiter={k.nurGruppen || k.nurFelder ? undefined : a.fensterReiter} reiterGewaehlt={fensterReiterWahl()[k.objekt] ?? null} onReiterGewaehlt={(t) => setFensterReiterWahl({ ...fensterReiterWahl(), [k.objekt]: t })} feldKontext={a.kartenFeldKontext} reiter={k.nurGruppen || k.nurFelder ? undefined : a.kartenReiter} nurGruppen={k.nurGruppen} nurFelder={k.nurFelder} blaettern={mitBlaettern ? blaettern() : undefined} verborgen={k.verborgen} ohneKi={ohneKi} />}</Show>;
     if (k.schwebend) {
-      // solange das Fenster offen ist, gehören hineingezogene Dateien (d+d) zum Eintrag im Fenster
+      // solange das Fenster offen ist, gehören hineingezogene Dateien (Drag & Drop) zum Eintrag im Fenster
       if (a.fensterDateien && darf('dokument', 'schreiben')) { const vorher = untrack(ablageZiel); createEffect(() => { const z = zeile(); setAblageZiel(z ? a.fensterDateien!(z) : vorher); }); onCleanup(() => setAblageZiel(vorher)); }
       const zurueck = () => { for (let i = verlauf().zurueck - seit(); i > 0; i--) rueckgaengig(); setSeit(verlauf().zurueck); };
       return <Schwebefenster titel={titel()} ohneKreuz schluessel={`karte.${k.objekt}`} breite={a.fensterGroesse?.breite} hoehe={a.fensterGroesse?.hoehe} onZu={zu}

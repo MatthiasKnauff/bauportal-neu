@@ -93,14 +93,14 @@ await reiter('Allgemein');
 await karte.locator('textarea').first().click({ button: 'right' }); await a.waitForTimeout(200);
 ok(await a.getByRole('menuitem', { name: 'Bietertextergänzung einfügen …' }).count() === 1, 'Fenster: Kontextmenü am Langtext bietet die Bietertextergänzung (wie in der Zeile)');
 await a.keyboard.press('Escape'); await a.waitForTimeout(200);
-// d+d: ein Foto ins Fenster gezogen gehört zur Position im Fenster
+// Drag & Drop: ein Foto ins Fenster gezogen gehört zur Position im Fenster
 { const vor = await fenster.locator('.schwebefenster-kopf strong').innerText();
   await fenster.evaluate((el) => { const dt = new DataTransfer(); const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
     dt.items.add(new File([png], 'foto.png', { type: 'image/png' })); for (const t of ['dragenter', 'dragover', 'drop']) el.dispatchEvent(new DragEvent(t, { bubbles: true, cancelable: true, dataTransfer: dt })); });
   // wie bisher: hängt sofort an der Position im Fenster – ohne Ablage-Fenster
   let dok = null; for (let n = 0; n < 40 && !dok; n++) { await a.waitForTimeout(500); dok = (await snap()).dokument?.find((x) => !x.geloescht && x.werte.bezug && x.werte.name && /foto/i.test(String(x.werte.name))); }
   const pos = (await snap()).lv_position.find((x) => x.id === dok?.werte.bezug);
-  ok(!!dok && !(await a.getByRole('dialog').filter({ hasText: 'foto.png' }).count()) && vor.includes(String(pos?.werte.kurztext ?? '§')), 'd+d: Foto ins Fenster gezogen – hängt ohne Ablage-Fenster an dieser Position'); }
+  ok(!!dok && !(await a.getByRole('dialog').filter({ hasText: 'foto.png' }).count()) && vor.includes(String(pos?.werte.kurztext ?? '§')), 'Drag & Drop: Foto ins Fenster gezogen – hängt ohne Ablage-Fenster an dieser Position'); }
 await reiter('Foto');
 ok(await karte.getByText(/Foto/).count() > 0, 'Reiter Foto: Fotos und Skizzen');
 // „Neu“ im Fenster: neue Position darunter, das Fenster zeigt sie

@@ -2628,7 +2628,7 @@ test('Nummerieren: Schema muss zum LV passen (Titelstufen, Titel je Stufe, Posit
   assert.deepEqual(maskePruefen(zeilen, { titel: [2, 2], position: 4, schritt: 10 }), []);
   assert.match(maskePruefen(zeilen, { titel: [2], position: 4, schritt: 10 })[0]!, /2 Titelstufen/);
   assert.match(maskePruefen(zeilen, { titel: [2, 2], position: 2, schritt: 10 })[0]!, /12 Positionen/);
-  assert.equal(maskeBeispiel({ titel: [2, 2, 2, 2], position: 4, schritt: 10 }), '01.02.03.04.0010 (Titel 01, Positionen 0010, 0020 …)');
+  assert.deepEqual(maskeBeispiel({ titel: [2, 2, 2, 2], position: 4, schritt: 10 }), { titel: ['01', '02', '03', '04'], positionen: ['0010', '0020', '0030'] });
 });
 
 test('Neue Position: direkt unter der markierten (Nachbarn rücken auf, wenn keine OZ frei ist), ohne Markierung ans Ende der Ebene', async () => {

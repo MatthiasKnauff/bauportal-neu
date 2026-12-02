@@ -1,5 +1,6 @@
 // Abgleich: Die Daten liegen im Gerät (IndexedDB) und werden von dort angezeigt – jeder Klick wirkt sofort.
-// Änderungen gehen als Befehle an den Server; ohne Netz warten sie in einer Schlange.
+// Änderungen gehen als Befehle an den Server; ohne Netz warten sie in einer Schlange. Alles hier läuft im Hintergrund – ohne
+// Warte-Hinweis (rufOhneUhr): was gerade geschieht, zeigt der Stand oben („Wird gespeichert …“, „Ohne Verbindung“).
 // Was andere ändern, kommt über den Live-Strom und wird in derselben Reihenfolge angewendet wie auf dem Server.
 import { batch, createEffect, createRoot, createSignal, untrack } from 'solid-js';
 import { createStore, produce, reconcile } from 'solid-js/store';
@@ -7,7 +8,7 @@ import { anwenden, gegenbefehl, type Befehl, type Protokolliert, type Vorlage, t
 import { gesperrt, type Feld, type ObjektModell, type Wert, type Werte } from '../../kern/modell';
 import { benennen } from '../../kern/druck';
 import { wirksam } from '../../kern/erben';
-import { Netzfehler, Serverfehler, merkeZustand, modell, neueKennung, ruf, type Benutzer, type Zustand } from './api';
+import { Netzfehler, Serverfehler, merkeZustand, modell, neueKennung, rufOhneUhr, type Benutzer, type Zustand } from './api';
 import { hinweis } from './meldungen';
 
 const anzeige = (f: Feld, w: Wert | undefined) => f.optionen?.find((o) => o.wert === w)?.titel ?? String(w ?? '');
@@ -144,12 +145,14 @@ export async function starte(z: Zustand): Promise<void> {
   if (stand === 0) await ladeSchnappschuss();
   verbinde();
   window.addEventListener('online', () => verbinde());
+  // Handy: im Hintergrund schläft der Live-Strom – zurück im Vordergrund gleich neu verbinden (nicht erst nach der Wartezeit des Browsers)
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && strom?.readyState !== EventSource.OPEN) { strom?.close(); strom = null; verbinde(); } });
 }
 
 /** Rechte, Rollen oder Mitgliedschaften haben sich geändert: nachsehen, ob dieser Benutzer jetzt anderes sieht. */
 async function sichtPruefen(): Promise<void> {
   try {
-    const z = await ruf<Zustand>('/api/zustand');
+    const z = await rufOhneUhr<Zustand>('/api/zustand');
     if (!z.benutzer) { setAbgelaufen(true); return; }
     merkeZustand(z);
     if (z.sichtKennung === sichtKennung) return;
@@ -160,7 +163,7 @@ async function sichtPruefen(): Promise<void> {
 
 async function ladeSchnappschuss(): Promise<void> {
   try {
-    const s = await ruf<{ stand: number; objekte: Record<string, Zeile[]> }>('/api/schnappschuss');
+    const s = await rufOhneUhr<{ stand: number; objekte: Record<string, Zeile[]> }>('/api/schnappschuss');
     bestaetigt.clear();
     schreibe((t) => {
       t.objectStore('zeilen').clear();
@@ -194,7 +197,7 @@ function verbinde(): void {
       // endgültig geschlossen (z. B. Sitzung abgelaufen): prüfen und neu versuchen
       setTimeout(async () => {
         try {
-          const z = await ruf<Zustand>('/api/zustand');
+          const z = await rufOhneUhr<Zustand>('/api/zustand');
           if (!z.benutzer) setAbgelaufen(true); else { merkeZustand(z); verbinde(); }
         } catch { verbinde(); }
       }, 3000);
@@ -313,7 +316,7 @@ async function senden(): Promise<void> {
     for (;;) {
       const paket = wartend.filter((w) => !gesendet.has(w.id)).slice(0, 200);
       if (!paket.length) break;
-      const r = await ruf<{ ergebnis: { id: string; seq?: number; fehler?: string }[] }>('/api/befehle', { befehle: paket });
+      const r = await rufOhneUhr<{ ergebnis: { id: string; seq?: number; fehler?: string }[] }>('/api/befehle', { befehle: paket });
       if (strom?.readyState === EventSource.OPEN) setLage('verbunden');
       for (const e of r.ergebnis) {
         if (!e.fehler) { gesendet.add(e.id); continue; }

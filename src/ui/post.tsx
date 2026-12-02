@@ -153,7 +153,7 @@ export function NeuWahl() {
       // An: die Beteiligten des Projekts und die beauftragten Firmen aus der Ausschreibung – dazu frei eingetippte Adressen
       const beauftragt = lebende('angebot').filter((x) => x.werte.beauftragt === true && sicht.lv?.[String(x.werte.lv)]?.werte.projekt === projekt).map((x) => String(x.werte.bieter ?? ''));
       const ids = [...new Set([...lebende('projekt_kontakt').filter((z) => z.werte.projekt === projekt).map((z) => String(z.werte.kontakt ?? '')), ...beauftragt].filter(Boolean))];
-      mailSchreiben({ titel: k === 'datei' ? 'Datei versenden' : 'Nachricht', projekt, ids, vorab: [], betreff: '', anhaenge: [], dateien: k === 'datei', freieAdresse: true });
+      mailSchreiben({ titel: k === 'datei' ? 'Datei versenden' : 'Nachricht', projekt, ids, vorab: [], betreff: '', anhaenge: [], dateien: k === 'datei' });
       return;
     }
     if (k === 'aufgabe') {

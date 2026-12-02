@@ -11,7 +11,10 @@ const snap = async () => (await (await a.request.get(B + '/api/schnappschuss')).
 const befehl = (objekt, objektId, werte) => a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt, art: 'aendern', objektId, werte }] } });
 await zu(a, 'Ausschreibung'); await a.getByRole('tab', { name: 'Angebote & Preisspiegel' }).click();
 await a.locator('.ansicht-kopf .kopf-lv .auswahlliste-knopf').click(); await a.getByRole('listbox', { name: 'Leistungsverzeichnis' }).getByRole('option', { name: /Malerarbeiten/ }).click(); await a.waitForTimeout(300);   // oben das LV wählen: die Liste zeigt seine Angebote
-await a.locator('.lvt-kopf .ps-kopf-bieter', { hasText: 'Kunz' }).first().click();
+// Klick auf den Namen wählt immer (auch ein zweites Mal) und zeigt die Angaben zum Angebot rechts – dort die Bieter:in änderbar
+await a.locator('.lvt-kopf .ps-kopf-bieter', { hasText: 'Kunz' }).first().click(); await a.waitForTimeout(200);
+await a.locator('.lvt-kopf .ps-kopf-bieter', { hasText: 'Kunz' }).first().click(); await a.waitForTimeout(300);
+ok(await a.locator('.platz-rechts .karte').getByLabel('Bieter:in').count() > 0, 'Bietername zweimal angeklickt: Angebot bleibt rechts, Bieter:in änderbar');
 await a.locator('.karte').getByRole('button', { name: 'Angebotsbesprechung anlegen' }).click();
 const k = a.locator('.platz-rechts .karte');
 await k.getByLabel('Vertragsstrafe').waitFor();

@@ -114,9 +114,9 @@ export function Startseite(p: { name: string; apps: StartApp[]; projekt?: string
           ? (geraet() === 'handy' ? 'Ziehen zum Umsortieren · ⤢ Größe · ✕ ausblenden' : 'Ziehen zum Verschieben · Ecke ↘ für die Größe · ✕ ausblenden · Haken: auf welchem Gerät')
           : (geraet() === 'handy' ? 'Lange drücken zum Einrichten' : 'Womit möchtest du arbeiten?')}</span>
         <span class="st-knoepfe">
-          <button type="button" class="kopf-rund st-rund" aria-label="Zurück" title="Zurück (Strg+Z)" disabled={!verlauf().zurueck} onClick={() => rueckgaengig()}><Zeichen name="zurueck" groesse={16} /></button>
-          <button type="button" class="kopf-rund st-rund" aria-label="Wieder" title="Wieder (Strg+Y)" disabled={!verlauf().vor} onClick={() => wiederholen()}><Zeichen name="wieder" groesse={16} /></button>
-          <Show when={einrichten()}>
+          <Show when={einrichten()}>   {/* Zurück/Wieder nur beim Einrichten – nur dort ändert sich auf der Startseite etwas (Strg+Z geht immer) */}
+            <button type="button" class="kopf-rund st-rund" aria-label="Zurück" title="Zurück (Strg+Z)" disabled={!verlauf().zurueck} onClick={() => rueckgaengig()}><Zeichen name="zurueck" groesse={16} /></button>
+            <button type="button" class="kopf-rund st-rund" aria-label="Wieder" title="Wieder (Strg+Y)" disabled={!verlauf().vor} onClick={() => wiederholen()}><Zeichen name="wieder" groesse={16} /></button>
             <button type="button" class="knopf klein" onClick={(e) => plusMenue(e.currentTarget)}>＋ App / Widget</button>
             <button type="button" class="knopf klein still" onClick={standard}>Standard-Anordnung</button>
           </Show>

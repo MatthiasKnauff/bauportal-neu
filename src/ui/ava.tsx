@@ -223,7 +223,7 @@ export function PositionSumme(p: { pos: Zeile; nur?: 'auftrag' | 'aufmass' }): J
 }
 
 /** Unter dem Langtext einer Position (wie bisher Reiter „Grafik“): Fotos und Skizzen – im LV-Ausdruck stehen sie unter dem Langtext. */
-/** offen: ohne Aufklappen (im Fenster „Eigenschaften“, Reiter „Foto“ – Fotos dort auch per d+d ins Fenster) */
+/** offen: ohne Aufklappen (im Fenster „Eigenschaften“, Reiter „Foto“ – Fotos dort auch per Drag & Drop ins Fenster) */
 export function PositionBilder(p: { pos: Zeile; offen?: boolean }): JSX.Element {
   const bilder = () => lebende('dokument').filter((d) => d.werte.bezug === p.pos.id);
   let wahl!: HTMLInputElement;
@@ -231,7 +231,7 @@ export function PositionBilder(p: { pos: Zeile; offen?: boolean }): JSX.Element 
   // zugeklappt wie die übrigen eingeklappten Abschnitte der Karte (feldgruppe) – ein Aussehen für alle
   return <Show when={!istText(p.pos.werte.art) || bilder().length}><details class="feldgruppe pos-bilder" classList={{ immer: !!p.offen }} open={p.offen || undefined}>
     <Show when={!p.offen}><summary>Fotos &amp; Skizzen{bilder().length ? ` · ${bilder().length}` : ''}</summary></Show><div class="feldgruppe-inhalt">
-    <Show when={p.offen && !bilder().length}><p class="still-text">Noch keine Fotos – ins Fenster ziehen (d+d) oder wählen. Sie stehen im Ausdruck unter dem Langtext.</p></Show>
+    <Show when={p.offen && !bilder().length}><p class="still-text">Noch keine Fotos – per Drag & Drop ins Fenster ziehen oder wählen. Sie stehen im Ausdruck unter dem Langtext.</p></Show>
     <Show when={bilder().length}><DokumentListe dokumente={bilder()} /></Show>
     <Show when={darf('dokument', 'schreiben')}>
       <button type="button" class="knopf klein" title="Fotos oder Skizzen zur Position – sie stehen im Ausdruck unter dem Langtext" onClick={() => wahl.click()}><Zeichen name="foto" groesse={16} /> Foto oder Skizze …</button>

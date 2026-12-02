@@ -27,6 +27,15 @@ const m = a.getByRole('dialog', { name: /per Mail senden/ }); await m.waitFor();
 const t = await m.innerText();
 ok(/Tagesbericht.*\.pdf/.test(t), 'Mail mit dem Bericht als Anhang');
 ok(await m.locator('input[type=checkbox]:checked').count() <= 1, 'niemand vorab angehakt');
+// An: immer da – Kontakt aus den Adressen dazunehmen, Adresse von Hand
+await m.screenshot({ path: '/tmp/pruef/maildialog.png' });
+{ const an = m.locator('.mail-an'); ok(await an.count() === 1, 'An: immer sichtbar');
+  const vorher = await m.getByRole('button', { name: /In den Postausgang/ }).innerText();
+  await an.getByRole('button', { name: /Kontakt aus den Adressen/ }).click(); await a.getByRole('option').first().click(); await a.waitForTimeout(200);
+  const nachher = await m.getByRole('button', { name: /In den Postausgang/ }).innerText();
+  ok(nachher !== vorher && await m.getByRole('button', { name: /In den Postausgang/ }).isEnabled(), `Kontakt aus den Adressen dazu: ${vorher} → ${nachher}`);
+  await an.getByLabel('Weitere Adresse').fill('bauherr@example.org'); await an.getByRole('button', { name: 'Dazu' }).click();
+  ok(/bauherr@example\.org/.test(await an.innerText()), 'Adresse von Hand dazu'); }
 await m.getByRole('button', { name: 'Abbrechen' }).click();
 const q = a.getByRole('dialog', { name: /verwerfen|Abbrechen/i }); if (await q.count()) await q.getByRole('button', { name: /Verwerfen|Ja/ }).first().click();
 // Menüleiste Teilen → Senden: derselbe Mail-Dialog

@@ -31,7 +31,7 @@ export interface Woher {
   quelle?: string; ohneSeite?: boolean; nachher?: () => Promise<void>;
   /** an einen vorhandenen Eintrag hängen (z. B. Foto oder Skizze an eine Position): Art vorgegeben, Projekt des Eintrags, das Dokument gehört dazu */
   zu?: { objekt: string; id: string; titel: string; art: string };
-  /** ohne Fenster ablegen (z. B. Fotos per d+d an eine Position): Art, Ordner und Name wie vorgeschlagen, sobald die Datei gelesen ist */
+  /** ohne Fenster ablegen (z. B. Fotos per Drag & Drop an eine Position): Art, Ordner und Name wie vorgeschlagen, sobald die Datei gelesen ist */
   direkt?: boolean;
 }
 interface Offen { datei: File; woher: Woher; stand: () => { gelesen?: Gelesen; fehler?: string }; setStand: (s: { gelesen?: Gelesen; fehler?: string }) => void }

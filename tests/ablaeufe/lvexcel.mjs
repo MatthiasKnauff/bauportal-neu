@@ -41,8 +41,7 @@ const [dl] = await Promise.all([a.waitForEvent('download'), a.getByRole('menuite
 const pfad = '/tmp/pruef/' + dl.suggestedFilename(); await dl.saveAs(pfad);
 ok(/^LV 034 Malerarbeiten\.xlsx$/.test(dl.suggestedFilename()) && readFileSync(pfad).subarray(0, 2).toString() === 'PK', 'Export Excel: ' + dl.suggestedFilename());
 await a.locator('.lvt-lv', { hasText: 'Leer' }).first().click(); await a.waitForTimeout(300);
-await leiste.getByRole('button', { name: 'Import' }).click();
-const [fc] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('menuitem', { name: /Excel/ }).click()]);
+const [fc] = await Promise.all([a.waitForEvent('filechooser'), leiste.getByRole('button', { name: 'Import' }).click()]);
 await fc.setFiles(pfad);
 const d = a.locator('.fenster').filter({ hasText: 'Excel einlesen' }); await d.waitFor();
 ok(/1 Titel, 2 Positionen/.test(await d.innerText()), 'Vorschau: 1 Titel, 2 Positionen – ' + (await d.innerText()).replace(/\s+/g, ' ').slice(0, 140));

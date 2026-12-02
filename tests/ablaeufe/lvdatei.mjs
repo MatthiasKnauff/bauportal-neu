@@ -35,8 +35,8 @@ const lv2 = crypto.randomUUID();
 await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'lv', art: 'anlegen', objektId: lv2, werte: { projekt: pr, nummer: '094', name: 'Prüf-LV Datei' } }] } });
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click(); await a.waitForTimeout(600);
 await a.locator('.lvt-lv', { hasText: 'Prüf-LV Datei' }).first().click(); await a.waitForTimeout(500);
-await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Import' }).click();
-const [wahl] = await Promise.all([a.waitForEvent('filechooser'), a.locator('.kontextmenue').getByRole('menuitem', { name: /PDF, Scan, Foto oder Word/ }).click()]);
+const [wahl] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Import' }).click()]);
+ok(await a.locator('.kontextmenue').count() === 0, 'Import: ein Knopf, gleich die Dateiwahl (Art nach der Endung)');
 await wahl.setFiles('/tmp/pruef/lv-dokument.pdf');
 const d = a.getByRole('dialog').filter({ hasText: 'LV aus dem Dokument' }); await d.waitFor({ timeout: 60000 });
 const liste = d.locator('.lvd-vorschlag li');
@@ -70,6 +70,16 @@ ok(S.dokument.some((x) => !x.geloescht && x.werte.bezug === lv2), 'Dokument lieg
   await f.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300);
   const v = a.getByRole('dialog').filter({ hasText: 'verwerfen' }); if (await v.count()) await v.getByRole('button', { name: /Verwerfen/ }).click();
   await r.getByRole('tab', { name: 'Details' }).click(); }
+// Drag & Drop: einen Scan ins LV ziehen = Import (nach der Endung) – mit „Datei beim LV ablegen“ und „Preise als Schätzpreis“
+{ const b64 = fs.readFileSync('/tmp/pruef/lv-dokument.pdf').toString('base64');
+  await a.locator('.lvt-tabelle').evaluate((el, b64) => {
+    const dt = new DataTransfer(); dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'scan.pdf', { type: 'application/pdf' }));
+    for (const t of ['dragenter', 'dragover', 'drop']) el.dispatchEvent(new DragEvent(t, { bubbles: true, cancelable: true, dataTransfer: dt }));
+  }, b64);
+  const f = a.getByRole('dialog', { name: /^LV aus dem Dokument/ }); await f.waitFor({ timeout: 30000 });
+  ok(await f.getByText('Datei beim LV ablegen').count() === 1 && await f.getByText('Preise als Schätzpreis').count() === 1, 'Drag & Drop ins LV: Fenster mit „Datei beim LV ablegen“ und „Preise als Schätzpreis“');
+  await f.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300);
+  const v = a.getByRole('dialog').filter({ hasText: 'verwerfen' }); if (await v.count()) await v.getByRole('button', { name: /Verwerfen/ }).click(); }
 // Angebot auf Papier: Preise über die OZ
 const k = S.kontakt.find((x) => !x.geloescht && x.werte.art === 'firma'), an = crypto.randomUUID();
 await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'angebot', art: 'anlegen', objektId: an, werte: { projekt: pr, lv: lv2, bieter: k.id } }] } });

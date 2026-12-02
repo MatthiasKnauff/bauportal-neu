@@ -47,7 +47,7 @@ export interface Anpassung {
   fensterReiter?: (z: Zeile) => AngabenReiter[] | undefined;
   /** im Fenster statt kartenEinschub (z. B. „Zuschlag auf“ unter der Positionsart wie bisher) */
   fensterEinschub?: Record<string, (z: Zeile) => JSX.Element>;
-  /** im schwebenden Fenster: hineingezogene Dateien (d+d) gehören zu diesem Eintrag (z. B. Fotos zur Position) – titel steht im Rahmen beim Ziehen */
+  /** im schwebenden Fenster: hineingezogene Dateien (Drag & Drop) gehören zu diesem Eintrag (z. B. Fotos zur Position) – titel steht im Rahmen beim Ziehen */
   fensterDateien?: (z: Zeile) => { titel: string; dateien: (f: File[]) => void };
   /** feste Größe des Fensters (wie bisher, z. B. 760 × 640) */
   fensterGroesse?: { breite: number; hoehe: number };

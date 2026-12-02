@@ -60,8 +60,7 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
   const kopieren = (s: string) => void navigator.clipboard.writeText(partnerLink(s)).then(() => hinweis('Link kopiert.'), () => hinweis(partnerLink(s)));
   const senden = (f: { werte: Record<string, Wert> }) => mailSchreiben({ titel: `${a.titel} senden`, projekt: a.projekt, ids: f.werte.kontakt ? [String(f.werte.kontakt)] : [],
     betreff: `${a.titel} ${verweisname('projekt', a.projekt)}`,
-    text: `{anrede}\n\nüber diesen Link sehen Sie ${plan ? `den ${a.titel} – ohne Anmeldung, ${f.werte.art === 'fest' ? 'im Stand vom ' + datum(f.werte.erstellt) : 'immer im aktuellen Stand'}` : `${f.werte.inhalt === 'plaene' ? 'die Pläne – ohne Anmeldung, zum Ansehen und Einzeichnen' : 'die Dokumente und Fotos – ohne Anmeldung, zum Ansehen und Herunterladen'}`}${f.werte.gueltig_bis ? `, gültig bis ${datum(f.werte.gueltig_bis)}` : ''}:\n\n${partnerLink(String(f.werte.schluessel))}\n\nMit freundlichen Grüßen\n${String(sicht.buero?.[BUERO_ID]?.werte.name ?? '')}`,
-    freieAdresse: true });
+    text: `{anrede}\n\nüber diesen Link sehen Sie ${plan ? `den ${a.titel} – ohne Anmeldung, ${f.werte.art === 'fest' ? 'im Stand vom ' + datum(f.werte.erstellt) : 'immer im aktuellen Stand'}` : `${f.werte.inhalt === 'plaene' ? 'die Pläne – ohne Anmeldung, zum Ansehen und Einzeichnen' : 'die Dokumente und Fotos – ohne Anmeldung, zum Ansehen und Herunterladen'}`}${f.werte.gueltig_bis ? `, gültig bis ${datum(f.werte.gueltig_bis)}` : ''}:\n\n${partnerLink(String(f.werte.schluessel))}\n\nMit freundlichen Grüßen\n${String(sicht.buero?.[BUERO_ID]?.werte.name ?? '')}` });
   return (
     <Dialog titel={`${a.titel} freigeben`} breit onAbbrechen={p.onZu} knoepfe={<button type="button" class="knopf" onClick={p.onZu}>Schließen</button>}>
       <div class="freigeben">

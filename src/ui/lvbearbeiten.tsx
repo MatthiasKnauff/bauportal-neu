@@ -28,9 +28,9 @@ import { lvFolge, lvReiter, lvVon, lvWaehlen, setLvBefehle, setLvReiter } from '
 import { druckOeffnen } from './druck';
 import { positionZeigen, setZuZeigen, zuZeigen } from './lvzeigen';
 import { allePositionenVon, epVon, gaebAusgeben, gaebX86Ausgeben, gpMit, nachtragAnlegen, nachtragNeu } from './avadaten';
-import { gaebEinlesen } from './uebernahme';
-import { LvExcelFenster, lvExcelAusgeben, lvExcelEinlesen } from './lvexcel';
-import { LvAusDateiFenster, lvAusDatei } from './lvausdatei';
+import { LvExcelFenster, lvExcelAusgeben } from './lvexcel';
+import { LvAusDateiFenster } from './lvausdatei';
+import { lvImport, lvImportDatei } from './lvimport';
 import type { Mitte } from './baukasten/anpassung';
 import { Ebenen, astKlappen, darunter, Klappe, Ordner } from './baukasten/baum';
 import { zeigeMenue, type Menuepunkt } from './baukasten/kontextmenue';
@@ -41,7 +41,7 @@ import { zeilenwahl } from './baukasten/zeilenwahl';
 import { ausfuehren, ausfuehrenMehrere, lebende, rueckgaengig, sicht } from './unterbau/abgleich';
 import { eigenesLoeschen, loesche } from './baukasten/detailkarte';
 import { dateiWaehlen } from './baukasten/dateiwahl';
-import { dokumenteAblegen } from './dokumentablage';
+import { ablageZiel, dokumenteAblegen, setAblageZiel } from './dokumentablage';
 import { LvArchiv } from './lvliste';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
@@ -287,6 +287,12 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   };
   // Zeilen aus der Kopierquelle: unter die markierte Zeile, sonst ans Ende der Ebene
   createEffect(() => { const a = lvAblage(); if (!a || !p.struktur) return; untrack(() => { setLvAblage(null); einfuegenAblage(a, wahl.markiert() ?? endeDerEbene()); }); });
+  // Dateien ins LV ziehen = Import (02.12.2026): GAEB, Excel/CSV, PDF, Scan, Foto, Word – nach der Endung wie „Import …“
+  if (p.struktur) {
+    const vorher = untrack(ablageZiel);
+    createEffect(() => { const l = lv(); setAblageZiel(l && !gesperrt() && darf('lv_position', 'schreiben') ? { titel: `Import ins LV ${[l.werte.nummer, l.werte.name].filter(Boolean).join(' ')} · GAEB, Excel, PDF, Scan, Foto oder Word`, dateien: (f) => { for (const d of f) void lvImportDatei(l, d); } } : vorher); });
+    onCleanup(() => setAblageZiel(vorher));
+  }
   /** Neue Zeile (wie bisher) direkt unter der markierten; ohne Markierung am Ende der Gliederungsebene, in der zuletzt gearbeitet wurde
    *  (sonst am Ende des LV). Ist zwischen den Nachbarn keine OZ frei, rücken die Positionen danach auf – ein Schritt zum Rückgängigmachen. */
   const neu = (titel: boolean, art = 'normal', inZeile = true) => {   // inZeile: gleich in der Zeile den Kurztext tippen (nicht aus dem Eigenschaften-Fenster)
@@ -411,9 +417,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     // Vorbemerkungen bleiben in der Leiste: hier werden sie auch angelegt (mit Auswahl aus den Baudaten) – im alten Portal kamen sie als Katalogzeilen
     ...(p.struktur && lv() ? [{ titel: 'Vorbemerkungen', zeichen: 'bericht', gruppe: 'Ansicht', an: vorbem(), tun: () => setVorbem(!vorbem()) }] : []),
     ...(p.struktur && lv() ? [
-      ...(darf('lv_position', 'schreiben') ? [{ titel: 'Import', zeichen: 'import', gruppe: 'Datei', rechts: true, tun: (e: MouseEvent) => zeigeMenue(e, [
-        { titel: 'GAEB (X83, X84 Angebot, X86) …', tun: () => gaebEinlesen(String(lv()!.werte.projekt), lv()!.id) }, { titel: 'Excel / CSV …', tun: () => lvExcelEinlesen(lv()!) },
-        { titel: 'PDF, Scan, Foto oder Word …', tun: () => lvAusDatei(lv()!) }]) }] : []),
+      ...(darf('lv_position', 'schreiben') ? [{ titel: 'Import', zeichen: 'import', gruppe: 'Datei', rechts: true, tun: () => lvImport(lv()!) }] : []),
       ...lvDateiKnoepfe(lv()!)] : []),
     ...(p.struktur && vergeben() ? [{ titel: gesperrt() ? 'Gesperrt' : 'Freigeschaltet', zeichen: 'schluessel', gruppe: 'Vertrag', an: !gesperrt(), tun: freischalten }] : []),
     ...(p.struktur && lv() && darf('lv', 'loeschen') ? [{ titel: 'Löschen', zeichen: 'loeschen', rot: true, gruppe: 'LV', rechts: true, tun: () => loesche(modell('lv'), lv()!) }] : []),
@@ -686,16 +690,23 @@ function NummerierenFenster(p: { maske: OzMaske; beispiel: LvZeile[]; onZu: () =
   const m = (): OzMaske => ({ titel: Array(Number(stufen())).fill(Number(jeTitel())), position: Number(pos()), schritt: Number(schritt()) });
   const warnung = () => maskePruefen(p.beispiel, m());
   const wahl = (titel: string, werte: number[], w: () => string, setzen: (x: string) => void) =>
-    <label class="feld"><span>{titel}</span><Auswahlliste titel={titel} optionen={werte.map((x) => ({ wert: String(x), titel: String(x) }))} wert={w()} onWert={setzen} /></label>;
+    <label class="nummerieren-feld"><span>{titel}</span><Auswahlliste titel={titel} optionen={werte.map((x) => ({ wert: String(x), titel: String(x) }))} wert={w()} onWert={setzen} /></label>;
+  const bsp = () => maskeBeispiel(m());
   return (
     <Dialog titel="Nummerieren" onAbbrechen={p.onZu} knoepfe={<><button class="knopf" onClick={p.onZu}>Abbrechen</button><button class="knopf haupt" disabled={warnung().length > 0} onClick={() => p.onFertig(m())}>Nummerieren</button></>}>
-      <p class="still-text">Ordnungszahlen nach einem Schema wie in GAEB (OZ-Maske). Das Schema wird beim LV gemerkt.</p>
-      <div class="nummerieren-wahl">
-        {wahl('Titelstufen', [1, 2, 3, 4], stufen, setStufen)}{wahl('Stellen je Titel', [1, 2, 3], jeTitel, setJeTitel)}
-        {wahl('Stellen der Position', [3, 4, 5], pos, setPos)}{wahl('Schrittweite', [1, 5, 10], schritt, setSchritt)}
+      <div class="nummerieren">
+        <p class="still-text">Ordnungszahlen nach einem Schema wie in GAEB (OZ-Maske). Das Schema wird beim LV gemerkt.</p>
+        <div class="nummerieren-wahl">
+          <fieldset><legend>Titel</legend>{wahl('Stufen', [1, 2, 3, 4], stufen, setStufen)}{wahl('Stellen', [1, 2, 3], jeTitel, setJeTitel)}</fieldset>
+          <fieldset><legend>Positionen</legend>{wahl('Stellen', [3, 4, 5], pos, setPos)}{wahl('Schrittweite', [1, 5, 10], schritt, setSchritt)}</fieldset>
+        </div>
+        <div class="nummerieren-beispiel">
+          <span class="still-text">Beispiel</span>
+          <div class="oz"><For each={bsp().titel}>{(t) => <><span class="oz-titel">{t}</span>.</>}</For><span class="oz-pos">{bsp().positionen[0]}</span></div>
+          <span class="still-text">Positionen {bsp().positionen.join(', ')} …{tiefe > 1 ? ` · im LV gibt es ${tiefe} Titelstufen` : ''}</span>
+        </div>
+        <Show when={warnung().length}><p class="fehler-text">⚠ {warnung().join(' ')}</p></Show>
       </div>
-      <p class="still-text">Beispiel: <b>{maskeBeispiel(m())}</b>{tiefe > 1 ? ` · im LV gibt es ${tiefe} Titelstufen` : ''}</p>
-      <Show when={warnung().length}><p class="fehler-text">⚠ {warnung().join(' ')}</p></Show>
     </Dialog>
   );
 }

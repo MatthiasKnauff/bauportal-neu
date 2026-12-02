@@ -1529,9 +1529,11 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .seitenliste-abschnitt.abgesetzt { background: color-mix(in srgb, #2a9d8f 10%, transparent); border: 1px solid color-mix(in srgb, #2a9d8f 35%, transparent); border-radius: calc(calc(10 * var(--px)) * var(--rund)); padding: calc(4 * var(--px)); margin-bottom: calc(8 * var(--px)); }
 .seitenliste-abschnitt.abgesetzt > h3 { background: none; }
 /* Leistungskatalog → Abhängigkeiten: Vorgänger | Leistung | Nachfolger */
-.kn { display: flex; flex-direction: column; gap: calc(12 * var(--px)); padding: calc(12 * var(--px)) calc(16 * var(--px)); height: 100%; overflow: auto; }
-.kn-spalten { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: calc(20 * var(--px)); align-items: start; }
-.kn-seite { display: flex; flex-direction: column; gap: calc(6 * var(--px)); min-height: calc(120 * var(--px)); border-radius: calc(calc(10 * var(--px)) * var(--rund)); }
+.kn { display: flex; flex-direction: column; gap: calc(12 * var(--px)); padding: calc(12 * var(--px)) calc(16 * var(--px)); height: 100%; overflow: hidden; }   /* jede Spalte rollt für sich (02.12.2026) */
+.kn-spalten { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: calc(20 * var(--px)); align-items: stretch; flex: 1; min-height: 0; }
+.kn-seite { display: flex; flex-direction: column; gap: calc(6 * var(--px)); min-height: 0; overflow-y: auto; padding-right: calc(4 * var(--px)); border-radius: calc(calc(10 * var(--px)) * var(--rund)); }
+.kn-seite > *, .kn-mittelspalte > * { flex: none; }
+.kn-seite > h3 { position: sticky; top: 0; z-index: 1; background: var(--flaeche); padding-bottom: calc(4 * var(--px)); }
 .kn-seite h3, .kn-mitte h3 { margin: 0 0 calc(4 * var(--px)); font-size: calc(13 * var(--px)); }
 .kn-mitte { border: 2px solid var(--akzent); background: var(--akzent-hell); border-radius: calc(calc(10 * var(--px)) * var(--rund)); padding: calc(12 * var(--px)) calc(14 * var(--px)); display: flex; flex-direction: column; gap: calc(8 * var(--px)); }
 .kn-feld { white-space: nowrap; } .kn-feld input { width: calc(70 * var(--px)); margin: 0 calc(4 * var(--px)); }
@@ -1542,13 +1544,13 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .kn-kiste:hover { border-color: var(--akzent); }
 .kn-kiste small { color: var(--text-still); }
 .kn-weg { position: absolute; right: calc(6 * var(--px)); top: calc(6 * var(--px)); border: 0; background: none; color: var(--akzent); cursor: pointer; font-size: calc(14 * var(--px)); }
-.kn-mittelspalte { position: sticky; top: 0; display: flex; flex-direction: column; gap: calc(10 * var(--px)); }   /* bleibt stehen, wenn die Listen daneben lang sind */
+.kn-mittelspalte { display: flex; flex-direction: column; gap: calc(10 * var(--px)); min-height: 0; overflow-y: auto; }   /* steht, die Listen daneben rollen für sich */
 .kn-probe { display: flex; flex-wrap: wrap; gap: calc(8 * var(--px)); align-items: center; border: 1px solid var(--rand); border-radius: calc(calc(10 * var(--px)) * var(--rund)); padding: calc(8 * var(--px)) calc(10 * var(--px)); background: var(--flaeche); }
 .kn-liste { display: flex; flex-direction: column; gap: 2px; padding: calc(6 * var(--px)) calc(8 * var(--px)); overflow: auto; }
 .kn-liste details > summary { cursor: pointer; padding: calc(4 * var(--px)) 2px; border-bottom: 1px solid var(--rand); }
 .kn-eintrag { display: block; width: 100%; text-align: left; border: 0; background: none; padding: calc(3 * var(--px)) calc(8 * var(--px)); font: inherit; font-size: calc(13 * var(--px)); cursor: grab; border-radius: calc(calc(6 * var(--px)) * var(--rund)); }
 .kn-eintrag:hover { background: var(--still-hell); } .kn-eintrag.aktiv { background: var(--akzent-hell); font-weight: 600; }
-@media (max-width: 820px) { .kn-spalten { grid-template-columns: 1fr; } }
+@media (max-width: 820px) { .kn { overflow: auto; } .kn-spalten { grid-template-columns: 1fr; flex: none; } .kn-seite, .kn-mittelspalte { overflow: visible; } }
 /* Gewerke & Firmen: erkennen, Farben */
 .gf-vorschlaege { display: flex; flex-direction: column; gap: calc(4 * var(--px)); max-height: 50vh; overflow: auto; }
 .gf-vorschlag { display: grid; grid-template-columns: auto 1fr auto auto; gap: calc(8 * var(--px)); align-items: center; padding: calc(4 * var(--px)) 2px; border-bottom: 1px solid var(--rand); }
@@ -1815,9 +1817,14 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .bsp-rueckweg { list-style: none; padding: 0; margin: calc(8 * var(--px)) 0; display: grid; gap: calc(6 * var(--px)); } .bsp-rueckweg label { display: flex; gap: calc(8 * var(--px)); align-items: flex-start; }
 .lvt-zelle.mit-hinweis { position: relative; } .lvt-zelle.mit-hinweis::after { content: ""; position: absolute; top: 2px; right: 2px; border: calc(4 * var(--px)) solid transparent; border-top-color: var(--akzent); border-right-color: var(--akzent); }
 .zuschlag-auf { grid-column: 1 / -1; display: grid; gap: calc(6 * var(--px)); } .zuschlag-auf ul { list-style: none; margin: 0; padding: 0; max-height: calc(260 * var(--px)); overflow-y: auto; border: 1px solid var(--rand); border-radius: calc(calc(6 * var(--px)) * var(--rund)); } .zuschlag-auf li { padding: calc(3 * var(--px)) calc(8 * var(--px)); border-bottom: 1px solid var(--rand); } .zuschlag-auf .reihe { display: flex; gap: calc(8 * var(--px)); align-items: center; }
-.mail-an { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(240 * var(--px)), 1fr)); gap: 2px calc(12 * var(--px)); max-height: calc(180 * var(--px)); overflow-y: auto; font-size: calc(13 * var(--px)); }
-.mail-an legend { font-weight: 600; }
-.mail-frei { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); align-items: center; font-size: calc(13 * var(--px)); } .mail-frei input { flex: 1 1 calc(240 * var(--px)); } .mail-frei .pille { display: inline-flex; align-items: center; gap: calc(4 * var(--px)); }
+.mail-an-feld { display: flex; flex-direction: column; gap: calc(4 * var(--px)); min-width: 0; }
+.feld-titel { font-size: calc(13 * var(--px)); color: var(--text-still); }
+.mail-an { display: flex; flex-direction: column; gap: calc(8 * var(--px)); border: 1px solid var(--rand); border-radius: var(--rund-klein, calc(8 * var(--px))); padding: calc(8 * var(--px)) calc(10 * var(--px)); font-size: calc(13 * var(--px)); }
+.mail-an-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(260 * var(--px)), 1fr)); gap: calc(4 * var(--px)) calc(12 * var(--px)); max-height: calc(180 * var(--px)); overflow-y: auto; align-items: center; }
+.mail-an-liste .pille { justify-self: start; }
+.mail-an-dazu { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: calc(8 * var(--px)); align-items: center; }
+.mail-an-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mail-an .pille { display: inline-flex; align-items: center; gap: calc(4 * var(--px)); }
 .mail-dateien { display: grid; gap: calc(4 * var(--px)); font-size: calc(13 * var(--px)); } .mail-dateien legend { font-weight: 600; }
 .mail-datei { display: flex; align-items: center; justify-content: space-between; gap: calc(8 * var(--px)); } .mail-datei span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mail-an label { display: flex; align-items: baseline; gap: calc(6 * var(--px)); min-width: 0; } .mail-an small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1867,8 +1874,17 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 [data-spalte] { user-select: none; }
 
 /* Nummerieren (LV): vier Auswahlen in einer Reihe, am Handy zwei */
-.nummerieren-wahl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(8 * var(--px)) calc(12 * var(--px)); }
-@media (max-width: 600px) { .nummerieren-wahl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.nummerieren { display: flex; flex-direction: column; gap: calc(14 * var(--px)); min-width: min(calc(440 * var(--px)), 100%); }
+.nummerieren .still-text { margin: 0; }
+.nummerieren-wahl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(12 * var(--px)); }
+@media (max-width: 600px) { .nummerieren-wahl { grid-template-columns: 1fr; } }
+.nummerieren-wahl fieldset { margin: 0; padding: calc(6 * var(--px)) calc(12 * var(--px)) calc(10 * var(--px)); border: 1px solid var(--rand); border-radius: calc(6 * var(--px) * var(--rund)); display: flex; flex-direction: column; gap: calc(8 * var(--px)); }
+.nummerieren-wahl legend { padding: 0 calc(4 * var(--px)); font-weight: 600; }
+.nummerieren-feld { display: grid; grid-template-columns: calc(90 * var(--px)) 1fr; align-items: center; gap: calc(8 * var(--px)); }
+.nummerieren-beispiel { display: flex; flex-direction: column; align-items: center; gap: calc(4 * var(--px)); padding: calc(10 * var(--px)); background: var(--still-hell); border: 1px solid var(--rand); border-radius: calc(6 * var(--px) * var(--rund)); }
+.nummerieren-beispiel .oz { font-family: var(--schrift-mono); font-size: calc(20 * var(--px)); letter-spacing: 0.02em; }
+.nummerieren-beispiel .oz-titel { color: var(--text-still); }
+.nummerieren-beispiel .oz-pos { font-weight: 700; }
 /* Reiter „Baudaten“ und „Bauteile“ rechts im LV: oben die Wahl, die Liste rollt, unten „← Übernehmen“ */
 .lv-quelle { display: flex; flex-direction: column; min-height: 0; height: 100%; }
 .lv-quelle > .modell-lv { flex: 1; min-height: 0; overflow: auto; }

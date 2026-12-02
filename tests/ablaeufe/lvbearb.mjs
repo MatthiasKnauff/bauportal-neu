@@ -28,9 +28,10 @@ ok(await w.locator('.lvt-lang-knopf.an').count() === 1, 'Langtext aufgeklappt un
 // Nummerieren und Löschen
 await leiste.getByRole('button', { name: 'Nummerieren' }).click(); await a.waitForTimeout(300);
 const fen = a.getByRole('dialog');
-ok(/Beispiel: \d/.test(await fen.innerText()), 'Nummerieren-Fenster mit Beispiel');
-ok(await fen.locator('.nummerieren-wahl .auswahlliste').count() === 4 && await fen.locator('select').count() === 0, 'vier eigene Auswahlen in einer Reihe, keine Systemlisten');
-await fen.locator('.nummerieren-wahl .feld', { hasText: 'Schrittweite' }).locator('.auswahlliste-knopf').click(); await a.getByRole('option', { name: '10', exact: true }).click();
+ok(/^\d+(\.\d+)+$/.test((await fen.locator('.nummerieren-beispiel .oz').innerText()).trim()), 'Nummerieren-Fenster mit Beispiel-OZ');
+ok(await fen.locator('.nummerieren-wahl .auswahlliste').count() === 4 && await fen.locator('select').count() === 0, 'vier eigene Auswahlen (Titel / Positionen), keine Systemlisten');
+await fen.locator('.nummerieren-feld', { hasText: 'Schrittweite' }).locator('.auswahlliste-knopf').click(); await a.getByRole('option', { name: '10', exact: true }).click();
+await fen.screenshot({ path: '/tmp/pruef/nummerieren.png' });
 await fen.getByRole('button', { name: 'Nummerieren' }).click(); await a.waitForTimeout(300);
 ok(await a.getByText(/Ordnungszahl|passen schon/).count() > 0, 'Nummerieren meldet das Ergebnis');
 ok(await a.locator('.lvt-ki').count() === 0, 'keine KI im LV (erst einmal raus)');

@@ -33,9 +33,14 @@ export function ifcEinlesen(projekt: string, version: string): void {
 }
 
 /** GAEB einlesen: ohne LV ein neues LV (X83/X86), mit LV der Abgleich – oder ein Angebot (X84) zu diesem LV. */
+export const GAEB = '.x83,.x84,.x86,.x81,.x82,.xml,.X83,.X84,.X86';
 export function gaebEinlesen(projekt: string, lv?: string): void {
-  dateiWaehlen('.x83,.x84,.x86,.x81,.x82,.xml,.X83,.X84,.X86', (datei) => void vorschauZeigen({ titel: `GAEB einlesen – ${datei.name}`, wartetext: 'Die Datei wird gelesen und mit dem Projekt verglichen …', fertig: `„${datei.name}“ ist übernommen.` },
-      () => ruf<Vorschau>(`/api/ava/gaeb/vorschau?projekt=${projekt}${lv ? `&lv=${lv}` : ''}`, datei)));
+  dateiWaehlen(GAEB, (datei) => gaebDatei(projekt, lv, datei));
+}
+/** Eine schon gewählte (oder ins LV gezogene) GAEB-Datei lesen. */
+export function gaebDatei(projekt: string, lv: string | undefined, datei: File): void {
+  void vorschauZeigen({ titel: `GAEB einlesen – ${datei.name}`, wartetext: 'Die Datei wird gelesen und mit dem Projekt verglichen …', fertig: `„${datei.name}“ ist übernommen.` },
+      () => ruf<Vorschau>(`/api/ava/gaeb/vorschau?projekt=${projekt}${lv ? `&lv=${lv}` : ''}`, datei));
 }
 
 // ---------- Assistent: Fragen zum Gebäude, daraus ein erstes geschätztes Modell ----------

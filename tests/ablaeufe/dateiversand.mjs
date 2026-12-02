@@ -23,7 +23,7 @@ await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name
 const n = a.getByRole('dialog', { name: 'Neu anlegen' }); await n.getByRole('radio', { name: /^Datei versenden/ }).click(); await n.waitFor({ state: 'detached' });
 const d = a.getByRole('dialog', { name: 'Datei versenden' }); await d.waitFor();
 ok(!firmaName || (await d.innerText()).includes(firmaName), 'beauftragte Firma steht bei den Empfänger:innen (ohne Adresse: darunter genannt)' + (firmaName ? `: ${firmaName}` : ' (keine Angebote da)'));
-const an = d.locator('fieldset.mail-an label').first(); await an.locator('input').check();
+const an = d.locator('.mail-an label').first(); await an.locator('input').check();
 await d.getByLabel('Betreff').fill('Pläne zur Ausführung');
 const knopf = d.getByRole('button', { name: /In den Postausgang/ });
 await knopf.click(); await a.waitForTimeout(300);
@@ -41,9 +41,9 @@ const docs = ((await S()).dokument ?? []).filter((x) => !x.geloescht);
 ok(docs.length === vorher + 3 && docs.some((x) => x.werte.art === 'Versandte Datei'), 'vom Gerät: Dokumente des Projekts');
 // Weitere Adresse von Hand
 await d.getByLabel('Weitere Adresse').fill('kein-at-zeichen'); await d.getByRole('button', { name: 'Dazu' }).click();
-ok(!(await d.locator('.mail-frei .pille').count()), 'ungültige Adresse wird nicht genommen');
+ok(!(await d.locator('.mail-an-liste .pille').count()), 'ungültige Adresse wird nicht genommen');
 await d.getByLabel('Weitere Adresse').fill('statik@beispiel.de'); await d.getByLabel('Weitere Adresse').press('Enter');
-ok((await d.locator('.mail-frei .pille', { hasText: 'statik@beispiel.de' }).count()) === 1, 'weitere Adresse dazu');
+ok((await d.locator('.mail-an-liste .pille', { hasText: 'statik@beispiel.de' }).count()) === 1, 'weitere Adresse dazu');
 await d.getByRole('button', { name: /Zweites Foto.* herausnehmen/ }).click();
 ok((await d.locator('.mail-datei').count()) === 2, '✕ nimmt eine Datei heraus');
 await knopf.click(); await d.waitFor({ state: 'detached' }); await a.waitForTimeout(800);

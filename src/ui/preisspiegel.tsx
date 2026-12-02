@@ -60,7 +60,7 @@ export function Preisspiegel(m: Mitte): JSX.Element {
   const bieterSpalte = (a: Zeile): BaumSpalte => ({
     id: `a:${a.id}`, titel: name(a.werte.bieter), breite: 108, rechts: true, frei: true,
     kopf: () => <span class="ps-kopf-bieter" classList={{ aus: a.werte.ausgeschlossen === true, gewaehlt: psAngebot() === a.id }} role="button" tabIndex={0} title={a.werte.ausgeschlossen === true ? 'ausgeschlossen – nicht gewertet' : 'Klick: Angaben zum Angebot rechts'}
-      onClick={(e) => { e.stopPropagation(); setLvZeiger(null); setPsAngebot(psAngebot() === a.id ? null : a.id); }}>{name(a.werte.bieter)}{a.werte.beauftragt === true ? ' ✓' : ''}</span>,
+      onClick={(e) => { e.stopPropagation(); setLvZeiger(null); setPsAngebot(a.id); m.detailsZeigen?.(); }}>{name(a.werte.bieter)}{a.werte.beauftragt === true ? ' ✓' : ''}</span>,
     wert: (q) => { const e = preis(a.id, q.id); return e == null ? '' : `${eur(e)}${istZuschlag(q.werte.art) ? ' %' : ''}`; }, roh: (q) => zahlText(preis(a.id, q.id)),
     // Bieterangaben (wie bisher): die Angabe der Bieter:in – fehlt sie, gilt der Vorschlag des Büros als angeboten (VHB 213 Nr. 8)
     hinweis: (q) => {

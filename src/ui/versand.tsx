@@ -9,9 +9,10 @@ import { Detailkarte } from './baukasten/detailkarte';
 import { FeldEingabe } from './baukasten/feld';
 import { gilt, type Werte } from '../kern/modell';
 import { Dialog } from './baukasten/dialog';
+import { Auswahlliste } from './baukasten/auswahlliste';
 import { Formular } from './baukasten/formular';
 import { Rahmen } from './baukasten/rahmen';
-import { ausfuehrenMehrere, sicht } from './unterbau/abgleich';
+import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung, ruf, zustand } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { springeZu } from './sprung';
@@ -124,8 +125,6 @@ export interface MailAuftrag {
   anhaenge?: { titel: string; anhang: Anhang }[];
   /** Dateien dazunehmen (wie bisher „Datei versenden“): aus dem Projektordner oder vom Gerät – sie werden Dokumente des Projekts und gehen im Original mit */
   dateien?: boolean;
-  /** weitere Adressen von Hand eintippen (ohne Kontakt; Anrede „Sehr geehrte Damen und Herren,“) */
-  freieAdresse?: boolean;
   /** derselbe Schritt hält zusätzlich etwas fest, z. B. „angeschrieben am“ – Rückgängig nimmt beides zurück */
   dazu?: (kontaktIds: string[]) => Vorlage[];
   /** Quelle je Kontakt (Herkunft der Nachricht); ab Werk der Kontakt selbst */
@@ -154,7 +153,12 @@ function MailDialog(p: { a: MailAuftrag; onZu: () => void }) {
   const a = p.a;
   const [betreff, setBetreff] = createSignal(a.betreff ?? '');
   const [text, setText] = createSignal(a.text ?? '{anrede}\n\n\n\nMit freundlichen Grüßen\n' + String(sicht.buero?.[BUERO_ID]?.werte.name ?? ''));
-  const kontakte = createMemo(() => a.ids.map((id) => sicht.kontakt?.[id]).filter((k): k is Zeile => !!k && !k.geloescht));
+  // Empfänger: die übergebenen Kontakte und, wer im Fenster dazukommt (aus den Adressen gewählt) – wie bisher in jedem Mail-Fenster
+  const [dazuIds, setDazuIds] = createSignal<string[]>([]);
+  const kontakte = createMemo(() => [...a.ids, ...dazuIds().filter((id) => !a.ids.includes(id))].map((id) => sicht.kontakt?.[id]).filter((k): k is Zeile => !!k && !k.geloescht));
+  const waehlbar = () => lebende('kontakt').filter((k) => String(k.werte.email ?? '').includes('@') && !kontakte().some((x) => x.id === k.id))
+    .map((k) => ({ wert: k.id, titel: `${String(k.werte.name ?? '')} · ${String(k.werte.email)}` })).sort((x, y) => x.titel.localeCompare(y.titel, 'de'));
+  const kontaktDazu = (id: string) => { setDazuIds((l) => [...l, id]); setGewaehlt((g) => new Set([...g, id])); };
   const adresse = (k: Zeile) => String(a.an?.(k.id) || k.werte.email || ''), anrede = (k: Zeile) => a.anrede?.(k.id) || anredeVon(k.werte);
   const mitAdresse = () => kontakte().filter((k) => adresse(k).includes('@')), ohne = () => kontakte().filter((k) => !adresse(k).includes('@'));
   const [merk, setMerk] = createSignal(true), [kopie, setKopie] = createSignal(false), [vonMir, setVonMir] = createSignal(false);
@@ -183,7 +187,7 @@ function MailDialog(p: { a: MailAuftrag; onZu: () => void }) {
       dazuNehmen(r.id, r.name);
     } finally { setLegt(''); }
   };
-  // Stellschraube freieAdresse: Adressen ohne Kontakt
+  // Adressen ohne Kontakt (von Hand; Anrede „Sehr geehrte Damen und Herren,“)
   const [freie, setFreie] = createSignal<string[]>([]), [neueAdresse, setNeueAdresse] = createSignal('');
   const adresseDazu = () => {
     const x = neueAdresse().trim();
@@ -215,18 +219,23 @@ function MailDialog(p: { a: MailAuftrag; onZu: () => void }) {
       knoepfe={<><button type="button" class="knopf" onClick={p.onZu}>Abbrechen</button><button type="button" class="knopf haupt" disabled={!anzahl() || !darf('nachricht', 'schreiben') || !!legt()} onClick={ok}>In den Postausgang ({anzahl()})</button></>}>
       <div class="formular">
         <p class="still-text">Je Kontakt eine eigene Mail – niemand sieht die anderen. <b>{'{anrede}'}</b> wird ersetzt, z. B. „{mit()[0] ? anrede(mit()[0]!) : 'Sehr geehrte Damen und Herren,'}“.</p>
-        <Show when={mitAdresse().length > 1 || a.vorab}>
-          <fieldset class="mail-an"><legend>An ({mit().length} von {mitAdresse().length})</legend>
-            <For each={mitAdresse()}>{(k) => <label><input type="checkbox" checked={gewaehlt().has(k.id)} onChange={() => umschalten(k.id)} /> {String(k.werte.name ?? '')} <small class="still-text">{adresse(k)}</small></label>}</For>
-          </fieldset>
-        </Show>
-        <Show when={a.freieAdresse}>
-          <div class="mail-frei">
-            <For each={freie()}>{(x) => <span class="pille">{x}<button type="button" class="knopf klein still" aria-label={`${x} herausnehmen`} onClick={() => setFreie((l) => l.filter((y) => y !== x))}>✕</button></span>}</For>
-            <input type="email" aria-label="Weitere Adresse" placeholder="Weitere Adresse, z. B. name@firma.de" value={neueAdresse()} onInput={(e) => setNeueAdresse(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); adresseDazu(); } }} />
-            <button type="button" class="knopf klein" disabled={!neueAdresse().trim()} onClick={adresseDazu}>Dazu</button>
+        {/* An (wie jedes Feld: Titel darüber): die vorgeschlagenen Kontakte zum An- und Abhaken, Adressen von Hand als Kapseln,
+            darunter weitere aus den Adressen oder eine Adresse eintippen – immer da, auch wenn noch niemand vorgeschlagen ist */}
+        <div class="mail-an-feld"><span class="feld-titel" id="mail-an-titel">An{anzahl() ? ` (${anzahl()})` : ''}</span>
+          <div class="mail-an" role="group" aria-labelledby="mail-an-titel">
+            <Show when={mitAdresse().length || freie().length} fallback={<p class="still-text klein-text">{a.projekt ? 'Im Projekt hat noch niemand mit E-Mail-Adresse eine Rolle.' : 'Noch keine Empfänger:in.'} Unten einen Kontakt aus den Adressen wählen oder eine Adresse eintragen.</p>}>
+              <div class="mail-an-liste">
+                <For each={mitAdresse()}>{(k) => <label><input type="checkbox" checked={gewaehlt().has(k.id)} onChange={() => umschalten(k.id)} /> <span class="mail-an-name">{String(k.werte.name ?? '')}</span> <small class="still-text">{adresse(k)}</small></label>}</For>
+                <For each={freie()}>{(x) => <span class="pille">{x}<button type="button" class="knopf klein still" aria-label={`${x} herausnehmen`} onClick={() => setFreie((l) => l.filter((y) => y !== x))}>✕</button></span>}</For>
+              </div>
+            </Show>
+            <div class="mail-an-dazu">
+              <Auswahlliste titel="Kontakt aus den Adressen" platzhalter="＋ Kontakt aus den Adressen …" optionen={waehlbar()} wert={null} onWert={kontaktDazu} />
+              <div class="feld"><input type="email" aria-label="Weitere Adresse" placeholder="Weitere Adresse, z. B. name@firma.de" value={neueAdresse()} onInput={(e) => setNeueAdresse(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); adresseDazu(); } }} /></div>
+              <button type="button" class="knopf" disabled={!neueAdresse().trim()} onClick={adresseDazu}>Dazu</button>
+            </div>
           </div>
-        </Show>
+        </div>
         <div class="feld"><label for="mail-betreff">Betreff</label><input id="mail-betreff" value={betreff()} onInput={(e) => setBetreff(e.currentTarget.value)} /></div>
         <div class="feld"><label for="mail-text">Text</label><textarea id="mail-text" rows={10} value={text()} onInput={(e) => setText(e.currentTarget.value)} /></div>
         {/* Absender (28.11.2026): Projektmails ab Werk über das Büro; mit eigenem Postfach wählbar „von mir“ */}

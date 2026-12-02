@@ -203,10 +203,11 @@ export function maskePruefen(zeilen: LvZeile[], m: OzMaske): string[] {
   return w;
 }
 /** Beispiel zur Maske: „01.02.0010 (Titel 01, Positionen 0010, 0020 …)“. */
-export const maskeBeispiel = (m: OzMaske) => {
-  const t = m.titel.map((s, i) => String(i + 1).padStart(s, '0')).join('.'), p = (k: number) => String(k * m.schritt).padStart(m.position, '0');
-  return `${t}.${p(1)} (Titel ${'1'.padStart(m.titel[0] ?? 2, '0')}, Positionen ${p(1)}, ${p(2)} …)`;
-};
+/** Beispiel zum Schema: die Titelnummern der ersten Titel je Stufe und die ersten drei Positionsnummern. */
+export const maskeBeispiel = (m: OzMaske): { titel: string[]; positionen: string[] } => ({
+  titel: m.titel.map((s, i) => String(i + 1).padStart(s, '0')),
+  positionen: [1, 2, 3].map((k) => String(k * m.schritt).padStart(m.position, '0')),
+});
 
 /** Eine neue Zeile direkt hinter „nach“ (Position hinter einem Titel: als erste darin; Titel hinter einer Position: hinter deren
  *  Titel). Ist zwischen den Nachbarn keine Nummer frei, rücken die Geschwister danach auf – Titel mit allem darunter –, sonst
