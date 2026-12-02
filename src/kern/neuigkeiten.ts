@@ -15,9 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-02-druckvorschau-seiten', zeit: '2026-12-02T13:00', stand: 'NEU', app: 'bautagebuch', titel: 'Druckvorschau in Seiten wie das PDF',
+  { id: '2026-12-02-druckvorschau-seiten', zeit: '2026-12-02T13:00', stand: '39e36ae', app: 'bautagebuch', titel: 'Druckvorschau in Seiten wie das PDF',
     text: 'Die Druckvorschau bricht jetzt in Seiten um wie das PDF – mit dem Briefbogen bleibt sein Fuß frei, nichts steht mehr darüber. „✎ Bearbeitbares zeigen“ zeigt zusätzlich Ausgeblendetes und Leeres blass; aus ist die Vorschau genau das PDF. Im PDF auf dem Briefbogen kein doppeltes Logo mehr, die Seitenzahl steht über dem Fuß des Briefbogens.' },
-  { id: '2026-12-02-geschaeftsbrief', zeit: '2026-12-02T12:55', stand: 'NEU', app: 'verwaltung', titel: 'Word-Vorlagen: Kopfbogen und Geschäftsbrief',
+  { id: '2026-12-02-geschaeftsbrief', zeit: '2026-12-02T12:55', stand: '39e36ae', app: 'verwaltung', titel: 'Word-Vorlagen: Kopfbogen und Geschäftsbrief',
     text: 'Aus dem Briefbogen des Büros werden jetzt zwei Word-Vorlagen: „Kopfbogen“ (leeres Dokument mit Kopf und Fuß, bisher „Briefpapier“) und „Geschäftsbrief“ nach DIN 5008 Form B mit Rücksendeangabe, Anschriftfeld fürs Fensterkuvert, Informationsblock (Zeichen, Name, Datum), Betreff, Anrede und Gruß. Für den Geschäftsbrief den Briefbogen einmal neu hochladen.' },
   { id: '2026-12-02-druckvorschau-briefbogen', zeit: '2026-12-02T12:00', stand: '9ac8611', app: 'bautagebuch', titel: 'Druckvorschau wie der Druck',
     text: 'Die Druckvorschau zeigt den Briefbogen des Büros jetzt wie das PDF (unter der ersten oder jeder Seite, Ränder aus dem Briefbogen, ohne eigenen Briefkopf). Ist noch keiner hinterlegt, steht das an der Einstellung. Im Tagesbericht stehen Adresse, Wetter und andere Werte in der Vorschau wieder wie im Druck nebeneinander.' },
