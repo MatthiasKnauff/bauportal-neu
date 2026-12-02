@@ -278,6 +278,7 @@ function MailDialog(p: { a: MailAuftrag; onZu: () => void }) {
 export function NachrichtAnhaenge(p: { nachricht: Zeile }) {
   const liste = () => anhaengeVon(p.nachricht.werte).map((a) => {
     if (a.art === 'dokument') { const d = sicht.dokument?.[a.id]; return d && !d.geloescht ? String(d.werte.name ?? 'Dokument') : 'Dokument – gibt es nicht mehr'; }
+    if (a.art === 'datei') return `${a.pfad.split('/').pop()} (Projektordner)`;
     if (a.art === 'x83') { const lv = sicht.lv?.[a.id]; return lv && !lv.geloescht ? `LV ${[lv.werte.nummer, lv.werte.name].filter(Boolean).join(' ')}.X83` : 'X83 – das LV gibt es nicht mehr'; }
     const d = zustand()!.module.flatMap((m) => m.ausdrucke ?? []).find((x) => x.id === a.ausdruck), z = d && sicht[d.objekt]?.[a.id];
     return d && z && !z.geloescht ? `${d.titel}: ${String(z.werte[modell(d.objekt).anzeigeFeld] ?? '')}.pdf` : 'PDF – der Eintrag ist nicht mehr da';

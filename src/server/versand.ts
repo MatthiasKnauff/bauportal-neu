@@ -7,7 +7,7 @@ import type { Modulregister } from '../kern/modul';
 import { MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
 import { ortszeit, pakete, stumm, zurueckhalten, type Anhang } from '../module/verwaltung/versand';
 import { lvAlsX83 } from '../module/ava/gaeb';
-import { originalLesen } from './ablage';
+import { originalLesen, projektdateiLesen } from './ablage';
 import { BUERO, sender, type Sender } from './postfach';
 import { SYSTEM, alsBenutzer, tabelle, type Absender, type Db } from './db';
 import { pdfVon, seiteBauen, werteAus } from './druck';
@@ -41,6 +41,11 @@ export async function anhaengeBauen(db: Db, register: Modulregister, wer: Absend
       const teile: Buffer[] = [];
       for await (const t of await originalLesen(db, { projekt: d.projekt, projektdaten: d, ort: d.ort, pfad: d.pfad })) teile.push(Buffer.from(t as Uint8Array));
       aus.push({ filename: d.name, content: Buffer.concat(teile), contentType: DATEIART[d.name.split('.').pop()!.toLowerCase()] ?? 'application/octet-stream' });
+      continue;
+    }
+    if (a.art === 'datei') {   // eine Datei aus dem Projektordner im Original (Planversand) – nur, wenn die Person das Projekt sehen darf
+      const name = a.pfad.split('/').pop()!;
+      aus.push({ filename: name, content: await projektdateiLesen(db, wer, a.projekt, a.pfad), contentType: DATEIART[name.split('.').pop()!.toLowerCase()] ?? 'application/octet-stream' });
       continue;
     }
     const lvM = register.modell('lv')!, posM = register.modell('lv_position')!, prM = register.modell('projekt')!;

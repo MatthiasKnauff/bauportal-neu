@@ -1,0 +1,233 @@
+// Pläne und Planversand (wie bisher in „Pläne & Dateien“): die Pläne des Projektordners nach der Plannummerierung des Büros
+// (module/dateien/planname.ts) – je Plan der neueste Index, ältere Stände auf Wunsch, CAD-Dateien dazu, Gewerk erkannt oder von Hand.
+// Pläne anhaken → Versenden an die Firmen des Projekts (passendes Gewerk vorgewählt) oder Plotauftrag an einen Plotdienst – über den
+// Mail-Baustein und die zentrale Versandstelle; jeder Versand steht in der Planversandliste (Objekt „planversand“).
+import { For, Show, createEffect, createMemo, createSignal, on, type JSX } from 'solid-js';
+import type { Zeile } from '../kern/befehl';
+import type { ObjektModell } from '../kern/modell';
+import { LEER, artWeg, erfuellt, hat, umschalten, werteIn, type Bedingung } from '../kern/filterbedingung';
+import { PLAN_EINSTELLUNG_ID } from '../module/dateien/beipackzettel';
+import { PLANVERSAND_VORLAGE, PLOT_AB_WERK, firmaPasst, ordnen, planEinstellung, planzeile, plotText, versandplan, type Datei, type Plan, type Stand } from '../module/dateien/planname';
+import { BUERO_ID } from '../module/verwaltung/beipackzettel';
+import { Filterkaesten, Filtersuche, type FilterArt } from './baukasten/filterkaesten';
+import { Rahmen, type RahmenSteuer } from './baukasten/rahmen';
+import { Tabelle } from './baukasten/tabelle';
+import { Seitenliste } from './baukasten/seitenliste';
+import { Auswahlliste } from './baukasten/auswahlliste';
+import { auswahlAnlegen } from './baukasten/auswahl';
+import { DateiKarte, vorschauAdresse } from './dateien';
+import { groesse } from './ordnerfenster';
+import { gewaehltesProjekt } from './projekt';
+import { mailSchreiben } from './versand';
+import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
+import { darf, ich, neueKennung, ruf } from './unterbau/api';
+import { hinweis } from './unterbau/meldungen';
+import { holen, merken } from './unterbau/speicher';
+import { heuteIso } from '../kern/datum';
+
+/** Ordner, die nie Pläne enthalten (wie bisher): Fotos, Bautagebuch, Papierkorb. */
+const OHNE = /(^|\/)[^/]*(foto|photo|bautagebuch|papierkorb|\$recycle)[^/]*\//i;
+const name = (pfad: string) => pfad.split('/').pop()!;
+const datum = (iso: string) => (iso ? new Date(iso).toLocaleDateString('de-DE') : '');
+const tag = (iso: string) => (iso ? iso.slice(0, 10).split('-').reverse().join('.') : '');
+
+const PLAENE: ObjektModell = {
+  name: 'plan_liste', titel: 'Plan', titelMehrzahl: 'Pläne', anzeigeFeld: 'titel', rechte: { lesen: [], schreiben: [], loeschen: [] },
+  felder: [
+    { name: 'nr', titel: 'Plan-Nr.', art: 'text', inListe: true, breite: 130 }, { name: 'index', titel: 'Index', art: 'text', inListe: true, breite: 64 },
+    { name: 'titel', titel: 'Titel', art: 'text', inListe: true, breite: 300 }, { name: 'geaendert', titel: 'Datum', art: 'text', inListe: true, breite: 100 },
+    { name: 'gewerk', titel: 'Gewerk', art: 'text', inListe: true, breite: 150 }, { name: 'versendet', titel: 'Versendet', art: 'text', inListe: true, breite: 170 },
+    { name: 'phase', titel: 'Phase', art: 'text', breite: 140 }, { name: 'planart', titel: 'Planart', art: 'text', breite: 130 },
+    { name: 'cad', titel: 'CAD', art: 'text', breite: 60 },
+  ],
+};
+
+/** Die Firmen des Projekts (wie bisher): Beteiligte, Bauzeitenplan, Anwesende im Bautagebuch, Aufträge – je mit ihren Gewerken. */
+function firmenDes(projekt: string): Map<string, string[]> {
+  const m = new Map<string, Set<string>>();
+  const dazu = (k: unknown, g?: unknown) => {
+    const id = String(k ?? ''), w = sicht.kontakt?.[id];
+    if (!id || !w || w.geloescht || w.werte.art === 'person') return;
+    const s = m.get(id) ?? m.set(id, new Set(String(w.werte.gewerk ?? '').split(/\s*[,;/]\s*/).filter(Boolean))).get(id)!;
+    if (g) s.add(String(g));
+  };
+  for (const z of lebende('projekt_kontakt')) if (z.werte.projekt === projekt) dazu(z.werte.kontakt);
+  for (const v of lebende('vorgang')) if (v.werte.projekt === projekt && v.werte.firma) dazu(v.werte.firma, v.werte.gewerk);
+  for (const e of lebende('bericht_eintrag')) if (e.werte.projekt === projekt && e.werte.firma) dazu(e.werte.firma);
+  for (const a of lebende('angebot')) if (a.werte.projekt === projekt && a.werte.beauftragt === true) dazu(a.werte.bieter, sicht.gewerk?.[String(sicht.lv?.[String(a.werte.lv)]?.werte.gewerk ?? '')]?.werte.name);
+  return new Map([...m].map(([k, s]) => [k, [...s]]));
+}
+
+export function PlaeneAnsicht(): JSX.Element {
+  const projekt = gewaehltesProjekt;
+  const [daten, setDaten] = createSignal<{ dateien: Datei[]; abgeschnitten: boolean } | null>(null);
+  const [stoerung, setStoerung] = createSignal('');
+  const [bed, setBed] = createSignal<Bedingung>(LEER);
+  const [suche, setSuche] = createSignal('');
+  const [gewaehlt, setGewaehlt] = createSignal<string | null>(null);
+  const [aeltere, setAeltere] = createSignal(holen('plaene.aeltere', false));
+  const [mitCad, setMitCad] = createSignal(false);
+  const auswahl = auswahlAnlegen();
+  let rahmen!: RahmenSteuer;
+  const laden = async () => {
+    const p = projekt(); if (!p) return;
+    setDaten(null); setStoerung('');
+    try { setDaten(await ruf(`/api/ablage/alle?projekt=${p.id}`)); } catch (e) { setStoerung((e as Error).message); }
+  };
+  createEffect(on(() => [projekt()?.id, projekt()?.werte.ordner], () => { setGewaehlt(null); setBed(LEER); auswahl.leeren(); void laden(); }));
+  const E = createMemo(() => planEinstellung(sicht.plan_einstellung?.[PLAN_EINSTELLUNG_ID]?.werte));
+  const zuordnung = createMemo(() => Object.fromEntries(lebende('plan_gewerk').filter((z) => z.werte.projekt === projekt()?.id).map((z) => [String(z.werte.plan), String(z.werte.gewerk ?? '')])));
+  const plaene = createMemo(() => ordnen((daten()?.dateien ?? []).filter((d) => !OHNE.test(d.pfad)), E(), zuordnung()));
+  // versendet: je PDF (Dateiname) wann und an wen – aus der Planversandliste
+  const versand = createMemo(() => {
+    const m = new Map<string, { datum: string; an: string }[]>();
+    for (const v of lebende('planversand').filter((z) => z.werte.projekt === projekt()?.id).sort((a, b) => String(b.werte.datum ?? '').localeCompare(String(a.werte.datum ?? ''))))
+      for (const n of String(v.werte.dateien ?? '').split('\n').filter(Boolean)) m.set(n, [...(m.get(n) ?? []), { datum: String(v.werte.datum ?? ''), an: String(v.werte.empfaenger ?? '') }]);
+    return m;
+  });
+  const versendet = (s: Stand) => (s.pdf ? versand().get(name(s.pdf.pfad)) ?? [] : []);
+  // je Plan der neueste Stand mit PDF; „ältere Stände zeigen“: jede weitere Zeile darunter
+  type Z = { id: string; p: Plan; s: Stand; alt: boolean };
+  const alleZeilen = createMemo((): Z[] => plaene().flatMap((p) => {
+    const mit = p.staende.filter((s) => s.pdf);
+    return mit.map((s, i) => ({ id: `${p.key}#${s.index}`, p, s, alt: i > 0 })).filter((z) => !z.alt || aeltere());
+  }));
+  const nachId = createMemo(() => new Map(alleZeilen().map((z) => [z.id, z])));
+  const werteVon = (z: Z, art: string): string[] => art === 'gewerk' ? [z.p.gewerk || 'ohne Gewerk']
+    : art === 'phase' ? [z.p.frei ? 'ohne Plannummer' : [z.p.phase, z.p.phaseName].filter(Boolean).join(' ') || '–']
+      : art === 'planart' ? (z.p.planartName ? [z.p.planartName] : [])
+        : art === 'versand' ? [versendet(z.s).length ? 'versendet' : 'noch nicht versendet']
+          : art === 'index' ? (z.p.frei ? [] : [z.s.index ? 'mit Index' : 'ohne Index']) : [];
+  const TITEL: Record<string, string> = { gewerk: 'Gewerk', phase: 'Phase', planart: 'Planart', versand: 'Versand', index: 'Index' };
+  const arten = createMemo((): FilterArt[] => Object.entries(TITEL).map(([k, t]) => ({ key: k, titel: t, werte: (id) => { const z = nachId().get(id); return z ? werteVon(z, k) : []; } })));
+  const passt = (z: Z, b: Bedingung) => {
+    if (b.gruppen.length && !erfuellt(b, (k) => werteVon(z, k))) return false;
+    const t = `${z.p.kennung} ${z.p.nr} ${z.p.titel} ${z.p.gewerk} ${z.p.phaseName} ${z.p.planartName} ${z.s.pdf ? name(z.s.pdf.pfad) : ''}`.toLowerCase();
+    return suche().toLowerCase().split(/\s+/).filter(Boolean).every((w) => t.includes(w));
+  };
+  const treffer = createMemo(() => alleZeilen().filter((z) => passt(z, bed())));
+  const zahl = (art: string, wert: string) => { const b = artWeg(bed(), art); return alleZeilen().filter((z) => passt(z, b) && werteVon(z, art).includes(wert)).length; };
+  const abschnitte = createMemo(() => Object.entries(TITEL).map(([k, t]) => ({ titel: t,
+    eintraege: [...new Set(alleZeilen().flatMap((z) => werteVon(z, k)))].sort((a, b) => a.localeCompare(b, 'de', { numeric: true })).map((w) => ({ id: `${k}:${w}`, titel: w, anzahl: zahl(k, w) })) })));
+  const teile = (id: string) => { const i = id.indexOf(':'); return [id.slice(0, i), id.slice(i + 1)] as const; };
+  const zeilen = createMemo((): Zeile[] => treffer().map((z) => { const v = versendet(z.s)[0]; return { id: z.id, geloescht: false, werte: {
+    nr: z.p.frei ? '' : [z.p.kennung, z.p.nr].filter(Boolean).join(' '), index: z.p.frei ? '' : z.s.index || '–', titel: z.alt ? `älterer Stand · ${z.p.titel}` : z.p.titel,
+    geaendert: datum(z.s.pdf!.geaendert), gewerk: z.p.gewerk, versendet: v ? `✓ ${tag(v.datum)} ${v.an}` : '', phase: [z.p.phase, z.p.phaseName].filter(Boolean).join(' '),
+    planart: [z.p.planartName, z.p.geschoss].filter(Boolean).join(' '), cad: z.s.cad.length ? String(z.s.cad.length) : '' } }; }));
+  const zelle = (f: { name: string }, z: Zeile): JSX.Element | undefined => {
+    const x = nachId().get(z.id);
+    if (!x) return undefined;
+    if (f.name === 'index') return x.p.frei ? <span /> : <span class="pl-idx" classList={{ ohne: !x.s.index }} title={x.s.index ? `Index ${x.s.index}` : 'Ursprungsplan (ohne Index)'}>{x.s.index || '–'}</span>;
+    if (f.name === 'gewerk') return <span classList={{ 'still-text': !x.p.gewerk }} title={x.p.gewerkQuelle}>{x.p.gewerk || 'ohne Gewerk'}</span>;
+    if (f.name === 'versendet') { const v = versendet(x.s); return v.length ? <span class="gut-text" title={v.map((y) => `${tag(y.datum)} an ${y.an}`).join('\n')}>✓ {tag(v[0]!.datum)} {v[0]!.an}{v.length > 1 ? ` (+${v.length - 1})` : ''}</span> : <span class="still-text">–</span>; }
+    return undefined;
+  };
+  const gewaehlte = () => alleZeilen().filter((z) => auswahl.hat(z.id));
+  const groesseGesamt = () => gewaehlte().reduce((s, z) => s + (z.s.pdf?.groesse ?? 0) + (mitCad() ? z.s.cad.reduce((t, c) => t + c.groesse, 0) : 0), 0);
+  const cadZahl = () => gewaehlte().filter((z) => z.s.cad.length).length;
+
+  // Gewerk von Hand (wie bisher „zugeordnet“): leer = wieder erkennen
+  const gewerkSetzen = (p: Plan, g: string) => {
+    const da = lebende('plan_gewerk').find((z) => z.werte.projekt === projekt()!.id && z.werte.plan === p.key);
+    if (da) ausfuehren(g ? { objekt: 'plan_gewerk', art: 'aendern', objektId: da.id, werte: { gewerk: g } } : { objekt: 'plan_gewerk', art: 'loeschen', objektId: da.id }, `Gewerk: ${p.titel}`);
+    else if (g) ausfuehren({ objekt: 'plan_gewerk', art: 'anlegen', objektId: neueKennung(), werte: { projekt: projekt()!.id, plan: p.key, gewerk: g } }, `Gewerk: ${p.titel}`);
+  };
+  const gewerkWahl = createMemo(() => [...new Set([...Object.keys(E().stichworte), ...Object.values(E().kennungen), ...[...firmenDes(projekt()?.id ?? '').values()].flat()].filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, 'de')).map((g) => ({ wert: g, titel: g })));
+
+  // Versand über den Mail-Baustein: Anhänge im Original aus dem Projektordner, Planliste im Text, Eintrag in der Planversandliste im selben Schritt
+  const bauvorhaben = () => String(projekt()?.werte.name ?? projekt()?.werte.nummer ?? '');
+  const fuellen = (t: string, liste: string) => t.replaceAll('{planliste}', liste).replaceAll('{bauvorhaben}', bauvorhaben())
+    .replaceAll('{projekt}', [projekt()?.werte.nummer, projekt()?.werte.name].filter(Boolean).join(' ')).replaceAll('{signatur}', String(sicht.buero?.[BUERO_ID]?.werte.name ?? ''));
+  const senden = (art: 'plaene' | 'plot') => {
+    const g = gewaehlte(), pr = projekt()!;
+    if (!g.length) return;
+    if (groesseGesamt() > E().maxMb * 1024 * 1024) { hinweis(`Die Anhänge sind größer als ${E().maxMb} MB – bitte weniger Pläne auf einmal${mitCad() ? ' oder ohne CAD-Dateien' : ''} senden.`, { art: 'fehler' }); return; }
+    const cad = art === 'plaene' && mitCad(), vp = g.map((z) => versandplan(z.p, z.s, cad)), liste = vp.map(planzeile).join('\n');
+    const anhaenge = g.flatMap((z) => [z.s.pdf!, ...(cad ? z.s.cad : [])]).map((d) => ({ titel: name(d.pfad), anhang: { art: 'datei' as const, projekt: pr.id, pfad: d.pfad } }));
+    const firmen = firmenDes(pr.id);
+    const plotdienste = lebende('kontakt').filter((k) => k.werte.art === 'plotdienst');
+    if (art === 'plot' && !plotdienste.length) { hinweis('Noch kein Plotdienst: in den Adressen einen Kontakt mit der Art „Plotdienst“ anlegen.', { art: 'fehler' }); return; }
+    const ids = art === 'plot' ? plotdienste.map((k) => k.id) : [...firmen.keys()];
+    const vorab = art === 'plot' ? ids.slice(0, 1) : ids.filter((k) => g.some((z) => firmaPasst(z.p.gewerk, firmen.get(k) ?? [])));
+    const v = sicht.plan_einstellung?.[PLAN_EINSTELLUNG_ID]?.werte;
+    const t = art === 'plot' ? { betreff: `Plotauftrag ${bauvorhaben()}`, text: plotText(PLOT_AB_WERK, bauvorhaben()) }
+      : { betreff: String(v?.betreff || PLANVERSAND_VORLAGE.betreff), text: String(v?.text || PLANVERSAND_VORLAGE.text) };
+    const n = `${g.length} ${g.length === 1 ? 'Plan' : 'Pläne'}`;
+    mailSchreiben({ titel: art === 'plot' ? `Plotauftrag – ${n}` : `Pläne versenden – ${n}`, projekt: pr.id, ids, vorab, anhaenge,
+      betreff: fuellen(t.betreff, liste), text: fuellen(t.text, liste), quelle: (k) => `planversand|${k}`,
+      dazu: (an) => [{ objekt: 'planversand', art: 'anlegen', objektId: neueKennung(), werte: { projekt: pr.id, datum: heuteIso(), art, von: ich().id,
+        empfaenger: an.map((k) => String(sicht.kontakt?.[k]?.werte.name ?? '')).filter(Boolean).join(', ') || 'eigene Adressen',
+        betreff: fuellen(t.betreff, liste).slice(0, 300), plaene: liste, dateien: vp.flatMap((x) => [x.name, ...x.cad]).join('\n') } }] });
+    auswahl.leeren();
+  };
+
+  const z = createMemo(() => nachId().get(gewaehlt() ?? ''));
+  const adresse = (pfad: string, l = false) => `/api/ablage/datei?projekt=${projekt()!.id}&pfad=${encodeURIComponent(pfad)}${l ? '&laden=1' : ''}`;
+  const leer = (text: string) => <div class="mitte"><p class="still-text">{text}</p></div>;
+  return (
+    <Show when={projekt()} fallback={<Rahmen schluessel="dateien.plaene" inhalt={leer('Bitte oben ein Projekt wählen.')} />}>
+      <Rahmen schluessel="dateien.plaene" steuer={(x) => (rahmen = x)}
+        knoepfe={[
+          { titel: 'Versenden …', zeichen: 'senden', gruppe: 'Versand', haupt: true, gesperrt: !auswahl.anzahl() || !darf('nachricht', 'schreiben'), tun: () => senden('plaene') },
+          { titel: 'Plotauftrag …', zeichen: 'drucken', gruppe: 'Versand', gesperrt: !auswahl.anzahl() || !darf('nachricht', 'schreiben'), tun: () => senden('plot') },
+          { titel: 'Ältere Stände', zeichen: 'version', gruppe: 'Ansicht', an: aeltere(), tun: () => { setAeltere(!aeltere()); merken('plaene.aeltere', aeltere()); } },
+          { titel: 'Neu einlesen', zeichen: 'aktualisieren', gruppe: 'Ansicht', tun: () => void laden() },
+        ]}
+        menueMitte={<>
+          <Filtersuche text={suche()} onText={setSuche} arten={arten()} ids={() => alleZeilen().map((x) => x.id)} onNehmen={(k, w, nicht) => setBed(umschalten(bed(), k, w, nicht))} onWeiter={() => undefined}
+            platzhalter="Pläne durchsuchen und filtern (Nummer, Titel, Gewerk)" name="Pläne durchsuchen" />
+          <span class="zaehler">{daten() ? `${treffer().length === alleZeilen().length ? alleZeilen().length : `${treffer().length} von ${alleZeilen().length}`} ${alleZeilen().length === 1 ? 'Plan' : 'Pläne'}` : ''}</span>
+        </>}
+        baumTitel="Filter"
+        baum={<><Filterkaesten bedingung={bed()} arten={arten()} onAendern={setBed} />
+          <Seitenliste name="Filter" art="filter" abschnitte={abschnitte()} aktiv={(id) => { const [k, w] = teile(id); return werteIn(bed(), k).includes(w); }}
+            nicht={(id) => { const [k, w] = teile(id); return hat(bed(), k, w) && !werteIn(bed(), k).includes(w); }} onWahl={(id) => { const [k, w] = teile(id); setBed(umschalten(bed(), k, w)); }} /></>}
+        inhalt={
+          <Show when={!stoerung()} fallback={leer(stoerung())}>
+            <Show when={daten()} fallback={leer('Der Projektordner wird gelesen …')}>
+              <div class="pl-liste">
+                <Tabelle modell={PLAENE} zeilen={zeilen()} gewaehlt={gewaehlt()} reihenfolgeFest auswahl={auswahl} zelle={zelle}
+                  zeilenKlasse={(r) => ({ 'pl-alt': !!nachId().get(r.id)?.alt })}
+                  onWahl={(id) => { setGewaehlt(id); if (id) rahmen.detailsZeigen(); }}
+                  leer={alleZeilen().length ? 'Keine Pläne zu diesen Filtern.' : 'Im Projektordner sind keine Pläne nach der Plannummerierung (z. B. „A526 5.1.1.2 INDEX B Grundriss EG.pdf“) und keine PDFs.'} />
+                <Show when={auswahl.anzahl()}>
+                  <div class="hinweis-kasten pl-wahl">
+                    <span><b>{auswahl.anzahl()} {auswahl.anzahl() === 1 ? 'Plan' : 'Pläne'} gewählt</b> · {groesse(groesseGesamt())}</span>
+                    <Show when={cadZahl()}><label><input type="checkbox" checked={mitCad()} onChange={(e) => setMitCad(e.currentTarget.checked)} /> CAD-Dateien mitsenden ({cadZahl()})</label></Show>
+                    <span class="reihe">
+                      <button type="button" class="knopf" onClick={() => auswahl.leeren()}>Auswahl aufheben</button>
+                      <button type="button" class="knopf" disabled={!darf('nachricht', 'schreiben')} onClick={() => senden('plot')}>Plotauftrag …</button>
+                      <button type="button" class="knopf haupt" disabled={!darf('nachricht', 'schreiben')} onClick={() => senden('plaene')}>Versenden …</button>
+                    </span>
+                  </div>
+                </Show>
+              </div>
+            </Show>
+          </Show>
+        }
+        detailsTitel={z()?.p.titel}
+        details={z() ? <div class="pl-details">
+          <DateiKarte name={name(z()!.s.pdf!.pfad)} groesse={z()!.s.pdf!.groesse} geaendert={z()!.s.pdf!.geaendert} ordner={z()!.s.pdf!.pfad.split('/').slice(0, -1).join('/')}
+            adresse={(l) => adresse(z()!.s.pdf!.pfad, l)} vorschau={vorschauAdresse(projekt()!.id, z()!.s.pdf!.pfad, z()!.s.pdf!.geaendert, 640)}
+            onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} />
+          <div class="karte"><div class="karte-inhalt">
+            <dl class="angaben">
+              <Show when={!z()!.p.frei}><dt>Plan</dt><dd>{[z()!.p.proj, z()!.p.kennung, z()!.p.nr].filter(Boolean).join(' ')}{z()!.s.index ? ` · Index ${z()!.s.index}` : ' · Ursprungsplan'}</dd>
+                <dt>Phase</dt><dd>{[z()!.p.phase, z()!.p.phaseName].filter(Boolean).join(' ') || '–'}</dd>
+                <dt>Planart</dt><dd>{[z()!.p.planartName, z()!.p.geschoss].filter(Boolean).join(' · ') || '–'}</dd></Show>
+              <dt>Gewerk</dt><dd><Auswahlliste titel="Gewerk" optionen={[{ wert: '', titel: 'erkennen (Kennung, Stichwort)' }, ...gewerkWahl()]} gesperrt={!darf('plan_gewerk', 'schreiben')}
+                wert={zuordnung()[z()!.p.key] ?? ''} onWert={(w) => gewerkSetzen(z()!.p, w)} />
+                <small class="still-text">{z()!.p.gewerkQuelle || 'nicht erkannt'}</small></dd>
+              <Show when={z()!.s.cad.length}><dt>CAD</dt><dd>{z()!.s.cad.map((c) => name(c.pfad)).join(', ')}</dd></Show>
+              <Show when={z()!.s.kopien}><dt>Kopien</dt><dd>{z()!.s.kopien} weitere Datei{z()!.s.kopien === 1 ? '' : 'en'} desselben Stands (die jüngste gilt)</dd></Show>
+            </dl>
+            <Show when={z()!.p.staende.filter((s) => s.pdf).length > 1}><h4>Stände</h4>
+              <ul class="pl-staende"><For each={z()!.p.staende.filter((s) => s.pdf)}>{(s) => <li><b>{s.index || 'ohne Index'}</b> {datum(s.pdf!.geaendert)}{versendet(s).length ? ` · versendet ${tag(versendet(s)[0]!.datum)}` : ''}</li>}</For></ul></Show>
+            <Show when={versendet(z()!.s).length}><h4>Versendet</h4>
+              <ul class="pl-staende"><For each={versendet(z()!.s)}>{(v) => <li>{tag(v.datum)} an {v.an}</li>}</For></ul></Show>
+          </div></div>
+        </div> : undefined} />
+    </Show>
+  );
+}

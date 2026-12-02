@@ -1,0 +1,93 @@
+// Planversand (wie bisher, 02.12.2026): Pläne aus dem Projektordner nach der Plannummerierung, neuester Index vorn, Gewerk erkannt,
+// Firmen mit passendem Gewerk vorgewählt, Versand mit den PDFs im Original über den Postausgang, Planversandliste, „versendet“ in der
+// Planliste, Gewerk von Hand, Plotauftrag. Test-Dateiserver wie dubletten.mjs. Läuft nach f2.mjs
+import { chromium } from 'playwright';
+import fs from 'node:fs';
+const B = 'http://localhost:8000', SMB = fs.readFileSync('/tmp/pruef/smb.txt', 'utf8').trim();
+const br = await chromium.launch(); const fehler = [];
+const a = await (await br.newContext({ viewport: { width: 1500, height: 900 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.st-raster').waitFor();
+const bef = (b) => a.request.post(B + '/api/befehle', { data: { befehle: b.map((x) => ({ id: crypto.randomUUID(), gesehen: 0, ...x })) } });
+const snap = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
+let S = await snap();
+const pr = S.projekt.find((p) => /Musterprojekt/.test(p.werte.name));
+// Projektordner mit Plänen (Test-Dateiserver, nur lesen)
+await bef([{ objekt: 'ablage', art: 'aendern', objektId: '00000000-0000-4000-8000-0000000ab1a6', werte: { freigabe: '\\\\127.0.0.1:4456\\projekte', benutzer: 'bauportal' } }]);
+await a.request.post(B + '/api/ablage/kennwort', { data: { kennwort: 'geheim-geheim' } });
+const ordner = `Prüf-Plaene-${Date.now()}`, w = `${SMB}/${ordner}`;
+fs.mkdirSync(`${w}/9. Pläne/überholt`, { recursive: true }); fs.mkdirSync(`${w}/8. Fotos`, { recursive: true });
+const pdf = fs.readFileSync(new URL('../daten/anlage_i_2.pdf', import.meta.url));
+for (const n of ['A526 5.1.1.2 Grundriss EG.pdf', 'A526 5.1.1.2 INDEX B Grundriss EG.pdf', 'A526 5.1.1.2 INDEX B Grundriss EG.dwg', 'A526 ELT 5.1.1.3 Elektro OG.pdf', 'A526 5.1.3.1 Schnitt A-A.pdf', 'Baustelleneinrichtung.pdf'])
+  fs.writeFileSync(`${w}/9. Pläne/${n}`, pdf);
+fs.writeFileSync(`${w}/9. Pläne/überholt/A526 5.1.1.2 INDEX A Grundriss EG.pdf`, pdf);
+fs.writeFileSync(`${w}/8. Fotos/A526 5.1.1.9 Foto als PDF.pdf`, pdf);
+// eine Elektrofirma des Projekts (Beteiligte) mit E-Mail und eine Rohbaufirma
+const elt = crypto.randomUUID(), roh = crypto.randomUUID(), plot = crypto.randomUUID();
+await bef([{ objekt: 'projekt', art: 'aendern', objektId: pr.id, werte: { ordner } },
+  { objekt: 'kontakt', art: 'anlegen', objektId: elt, werte: { name: 'Elektro Blitz GmbH', art: 'firma', gewerk: 'Elektro', email: 'info@blitz.example' } },
+  { objekt: 'kontakt', art: 'anlegen', objektId: roh, werte: { name: 'Rohbau Stein KG', art: 'firma', gewerk: 'Rohbau', email: 'info@stein.example' } },
+  { objekt: 'kontakt', art: 'anlegen', objektId: plot, werte: { name: 'Plotshop Essen', art: 'plotdienst', email: 'auftrag@plot.example' } },
+  { objekt: 'projekt_kontakt', art: 'anlegen', objektId: crypto.randomUUID(), werte: { projekt: pr.id, kontakt: elt } },
+  { objekt: 'projekt_kontakt', art: 'anlegen', objektId: crypto.randomUUID(), werte: { projekt: pr.id, kontakt: roh } }]);
+await a.goto(B + '/?app=dateien&ansicht=plaene'); await a.waitForTimeout(1500);
+await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click(); await a.waitForTimeout(500);
+ok(await a.getByRole('tab', { name: 'Pläne', exact: true }).getAttribute('aria-selected') === 'true', 'Pläne & Dateien → Pläne');
+const mitte = a.locator('.platz-mitte');
+await mitte.locator('tbody tr:not([aria-hidden])').first().waitFor({ timeout: 20000 }).catch(async () => { console.log((await mitte.innerText()).slice(0, 400)); });
+const reihen = async () => (await mitte.locator('tbody tr:not([aria-hidden])').allInnerTexts()).map((t) => t.replace(/\s+/g, ' '));
+let R = await reihen();
+ok(R.length === 4, `4 Pläne: Grundriss (neuester Index), Elektro, Schnitt, Baustelleneinrichtung – nicht aus „Fotos“ (${R.length})`);
+const gr = R.find((t) => /Grundriss EG/.test(t)) ?? '';
+ok(/5\.1\.1\.2/.test(gr) && /\bB\b/.test(gr), 'Grundriss mit Index B (neuester Stand)');
+ok(/Elektro/.test(R.find((t) => /ELT/.test(t)) ?? ''), 'Gewerk aus der Kennung ELT: Elektro');
+ok(/alle Firmen/.test(R.find((t) => /Baustelleneinrichtung/.test(t)) ?? ''), 'PDF ohne Plannummer, Gewerk aus dem Stichwort');
+// ältere Stände
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Ältere Stände' }).click(); await a.waitForTimeout(300);
+R = await reihen();
+ok(R.filter((t) => /Grundriss EG/.test(t)).length === 3 && R.some((t) => /älterer Stand/.test(t)), 'Ältere Stände zeigen: Index A und Ursprungsplan dazu');
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Ältere Stände' }).click(); await a.waitForTimeout(300);
+// Gewerk von Hand (Karte rechts)
+await mitte.locator('tbody tr', { hasText: 'Schnitt A-A' }).click(); await a.waitForTimeout(400);
+const rechts = a.locator('.platz-rechts');
+await rechts.locator('.auswahlliste-knopf').first().click(); await a.getByRole('option', { name: 'Rohbau', exact: true }).click(); await a.waitForTimeout(500);
+ok(/Rohbau/.test((await reihen()).find((t) => /Schnitt A-A/.test(t)) ?? '') && (await snap()).plan_gewerk?.some((z) => z.werte.gewerk === 'Rohbau'), 'Gewerk von Hand: Schnitt → Rohbau');
+// Elektroplan anhaken → Versenden: die Elektrofirma vorgewählt, die Rohbaufirma nicht
+await mitte.locator('tbody tr', { hasText: 'Elektro OG' }).locator('input[type=checkbox]').first().check(); await a.waitForTimeout(200);
+ok(/1 Plan gewählt/.test(await a.locator('.pl-wahl').innerText()), 'Leiste unten: 1 Plan gewählt mit Größe');
+await a.locator('.pl-wahl').getByRole('button', { name: 'Versenden …' }).click();
+const d = a.getByRole('dialog', { name: /Pläne versenden/ }); await d.waitFor();
+const an = d.locator('.mail-an');
+ok(await an.getByLabel(/Elektro Blitz/).isChecked() && !(await an.getByLabel(/Rohbau Stein/).isChecked()), 'Elektrofirma vorgewählt (passendes Gewerk), Rohbau nicht');
+const text = await d.getByLabel('Text').inputValue();
+ok(/A526 ELT 5\.1\.1\.3 Elektro OG\.pdf/.test(text) && !/\{planliste\}/.test(text), 'Planliste steht im Text');
+await d.getByRole('button', { name: /In den Postausgang/ }).click(); await a.waitForTimeout(800);
+S = await snap();
+const n = S.nachricht.find((x) => x.werte.an === 'info@blitz.example' && !x.geloescht);
+ok(n && /^datei\|/.test(n.werte.anhaenge) && /Elektro OG\.pdf/.test(n.werte.anhaenge), 'Nachricht im Postausgang mit dem Plan als Anhang aus dem Projektordner');
+const v = (S.planversand ?? []).find((x) => x.werte.projekt === pr.id);
+ok(v && v.werte.empfaenger === 'Elektro Blitz GmbH' && /Elektro OG/.test(v.werte.plaene) && v.werte.art === 'plaene', 'Planversandliste: Empfänger und Plan');
+ok(/✓/.test((await reihen()).find((t) => /Elektro OG/.test(t)) ?? ''), 'Planliste: „versendet“ mit Datum und Empfänger');
+// der Anhang entsteht wirklich aus der Datei im Projektordner (Versandstelle, mit den Rechten der Person)
+const anh = await a.request.get(`${B}/api/ablage/datei?projekt=${pr.id}&pfad=${encodeURIComponent('9. Pläne/A526 ELT 5.1.1.3 Elektro OG.pdf')}`);
+ok(anh.ok() && (await anh.body()).length === pdf.length, 'die Datei ist lesbar wie der Versand sie liest');
+// Planversandliste
+await a.getByRole('tab', { name: 'Planversandliste', exact: true }).click(); await a.waitForTimeout(600);
+ok(/Elektro Blitz GmbH/.test(await mitte.innerText()), 'Planversandliste zeigt den Versand');
+// Plotauftrag: Plotdienst vorgewählt, Ausführung im Text
+await a.getByRole('tab', { name: 'Pläne', exact: true }).click(); await mitte.locator('tbody tr:not([aria-hidden])').first().waitFor();
+await mitte.locator('tbody tr', { hasText: 'Grundriss EG' }).locator('input[type=checkbox]').first().check();
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Plotauftrag …' }).click();
+const pd = a.getByRole('dialog', { name: /Plotauftrag/ }); await pd.waitFor();
+ok(await pd.locator('.mail-an').getByLabel(/Plotshop Essen/).isChecked() && /Ausführung: 1 Satz, farbig und gefaltet\./.test(await pd.getByLabel('Text').inputValue()), 'Plotauftrag: Plotdienst vorgewählt, Ausführung im Text');
+await a.screenshot({ path: '/tmp/pruef/plotauftrag.png' });
+await pd.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300);
+{ const x = a.getByRole('dialog').filter({ hasText: 'verwerfen' }); if (await x.count()) await x.getByRole('button', { name: /Verwerfen/ }).click(); }
+await a.screenshot({ path: '/tmp/pruef/plaene.png' });
+// Einstellungen: Verwaltung → Apps → Pläne & Dateien (ab Werk ausgefüllt)
+await a.goto(B + '/?app=verwaltung&ansicht=app_dateien'); await a.waitForTimeout(1200);
+ok(/Phasen/.test(await a.locator('.platz-mitte').innerText()) && /5 = Ausführungsplan/.test((await snap()).plan_einstellung?.[0]?.werte.phasen ?? ''), 'Einstellungen Planversand: Phasen ab Werk ausgefüllt');
+fs.rmSync(w, { recursive: true, force: true });
+ok(!fehler.length, 'keine JS-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
+await br.close();

@@ -463,6 +463,8 @@ export const verwaltung: Beipackzettel = {
     // Einstellungen der Apps (wie bisher Verwaltung → Apps): fürs ganze Büro – ⚙ in einer App führt direkt zu ihrer Seite
     { id: 'app_bauantrag', titel: 'Bauantrag', abschnitt: 'Apps', zeichen: 'bauantrag', einstellungen: 'bauantrag_einstellung', appEinstellungen: 'bauantrag',
       hilfe: 'Einstellungen der App Bauantrag fürs ganze Büro – z. B. von welcher Seite die Vordrucke für NRW geholt werden (täglich und mit „Aus dem Netz holen“).' },
+    { id: 'app_dateien', titel: 'Pläne & Dateien', abschnitt: 'Apps', zeichen: 'plan', einstellungen: 'plan_einstellung', appEinstellungen: 'dateien',
+      hilfe: 'Planversand wie bisher: wie die Plannummer des Büros aufgebaut ist (Bedeutung der Stellen, Phasen, Planarten), woran das Gewerk eines Plans erkannt wird (Kennungen wie ELT, Stichworte im Titel), wie groß die Anhänge höchstens sein dürfen und Betreff und Text der Mail. Leere Felder gelten wie ab Werk.' },
     // Meldungen (02.12.2026, „maximal einfach“): alles, was das Bauportal von sich aus meldet, auf EINER Seite – Notbremse, Bündeln,
     // Hinweise in „Alles offen“ (Zu-tun-Regeln) mit Zähler, Erinnerungen aus dem Bauzeitenplan. ⚙ in Post & Vorgänge führt hierher.
     { id: 'meldungen', titel: 'Meldungen', abschnitt: 'Einstellungen', zeichen: 'glocke', appEinstellungen: 'post',

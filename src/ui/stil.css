@@ -2476,3 +2476,13 @@ tr.im-korb > td:first-child { box-shadow: inset calc(3 * var(--px)) 0 0 var(--ak
 .einladen h3 { margin: calc(6 * var(--px)) 0 0; font-size: calc(14 * var(--px)); }
 .einladen-leute, .einladen-wege { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); }
 .einladen-wege a.knopf { text-decoration: none; }
+/* Pläne (Planversand wie bisher): Index als Marke, ältere Stände blass, Leiste der Auswahl unter der Tabelle */
+.pl-liste { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+.pl-liste > .tabelle-rahmen, .pl-liste > div:first-child { flex: 1; min-height: 0; }
+.pl-idx { display: inline-block; min-width: calc(26 * var(--px)); text-align: center; border-radius: calc(6 * var(--px)); padding: 0 calc(5 * var(--px)); font-weight: 700; border: 1px solid var(--akzent); color: var(--akzent); }
+.pl-idx.ohne { border-color: var(--rand); color: var(--text-still); font-weight: 500; }
+tr.pl-alt td { opacity: .7; font-size: .95em; }
+.pl-wahl { display: flex; flex-wrap: wrap; align-items: center; gap: calc(8 * var(--px)) calc(16 * var(--px)); margin-top: calc(8 * var(--px)); }
+.pl-wahl .reihe { margin-left: auto; display: flex; gap: calc(8 * var(--px)); flex-wrap: wrap; }
+.pl-staende { margin: calc(4 * var(--px)) 0; padding-left: calc(18 * var(--px)); }
+.pl-details { display: flex; flex-direction: column; gap: calc(10 * var(--px)); }

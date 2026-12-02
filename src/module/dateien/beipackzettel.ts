@@ -46,6 +46,46 @@ export const skizzenstrich: ObjektModell = {
   ],
 };
 
+// Planversand (wie bisher, 02.12.2026): Einstellungen der Plannummerierung (planname.ts), Gewerk je Plan von Hand, Planversandliste.
+export const PLAN_EINSTELLUNG_ID = '00000000-0000-4000-8000-0000000b1a17';
+export const planEinstellung: ObjektModell = {
+  name: 'plan_einstellung', titel: 'Einstellungen Planversand', titelMehrzahl: 'Einstellungen Planversand', anzeigeFeld: 'stellen', einzeln: PLAN_EINSTELLUNG_ID,
+  rechte: { lesen: ALLE, schreiben: ['bueroleitung'], loeschen: [] },
+  felder: [
+    { name: 'stellen', titel: 'Bedeutung der Stellen der Plannummer, z. B. 5.1.1.2 (leer: phase, variante, planart, lfd)', art: 'text', gruppe: 'Plannummer' },
+    { name: 'phasen', titel: 'Phasen (je Zeile „Ziffer = Name“, leer: ab Werk)', art: 'langtext', gruppe: 'Plannummer' },
+    { name: 'planarten', titel: 'Planarten (je Zeile „Ziffer = Name“, leer: ab Werk)', art: 'langtext', gruppe: 'Plannummer' },
+    { name: 'kennungen', titel: 'Kennungen → Gewerk (je Zeile „ELT = Elektro“, leer: ab Werk)', art: 'langtext', gruppe: 'Gewerk erkennen' },
+    { name: 'stichworte', titel: 'Stichworte im Plantitel → Gewerk (je Zeile „Gewerk = wort, wort“, leer: ab Werk)', art: 'langtext', gruppe: 'Gewerk erkennen' },
+    { name: 'max_mb', titel: 'Anhänge höchstens (MB, leer: 20)', art: 'zahl', kartenBreite: 2, gruppe: 'Versand' },
+    { name: 'betreff', titel: 'Betreff der Mail (leer: ab Werk)', art: 'text', gruppe: 'Versand' },
+    { name: 'text', titel: 'Text der Mail (leer: ab Werk; {planliste} {anrede} {bauvorhaben} {projekt} {signatur})', art: 'langtext', gruppe: 'Versand' },
+  ],
+};
+/** Gewerk eines Plans von Hand (wie bisher „zugeordnet“) – je Projekt und Plan (Schlüssel aus Projekt, Kennung und Nummer). */
+export const planGewerk: ObjektModell = {
+  name: 'plan_gewerk', titel: 'Gewerk eines Plans', titelMehrzahl: 'Gewerke der Pläne', anzeigeFeld: 'gewerk', projektFeld: 'projekt', rechte,
+  felder: [
+    { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
+    { name: 'plan', titel: 'Plan', art: 'text', pflicht: true, inListe: true, breite: 220 },
+    { name: 'gewerk', titel: 'Gewerk', art: 'text', inListe: true, breite: 180 },
+  ],
+};
+/** Ein Planversand (wie bisher die Planversandliste): wer wann welche Pläne mit welchem Index an wen geschickt hat. */
+export const planversand: ObjektModell = {
+  name: 'planversand', titel: 'Planversand', titelMehrzahl: 'Planversandliste', anzeigeFeld: 'betreff', sortierFeld: 'datum', projektFeld: 'projekt', rechte,
+  felder: [
+    { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
+    { name: 'datum', titel: 'Datum', art: 'datum', inListe: true, breite: 110 },
+    { name: 'art', titel: 'Art', art: 'auswahl', inListe: true, breite: 120, optionen: [{ wert: 'plaene', titel: 'Pläne' }, { wert: 'plot', titel: 'Plotauftrag' }] },
+    { name: 'empfaenger', titel: 'Empfänger:innen', art: 'text', inListe: true, breite: 260 },
+    { name: 'betreff', titel: 'Betreff', art: 'text', inListe: true, breite: 260 },
+    { name: 'plaene', titel: 'Pläne', art: 'langtext', inListe: true, breite: 360 },   // je Zeile ein Plan (planzeile)
+    { name: 'dateien', titel: 'Dateien', art: 'langtext', verborgen: true },   // je Zeile der Dateiname des PDFs – für „versendet“ in der Planliste
+    { name: 'von', titel: 'Von', art: 'verweis', ziel: 'benutzer', inListe: true, breite: 150 },
+  ],
+};
+
 // Rollen im Projektordner (Entscheidung 27.11.2026): ab Werk wie im Projektordner A481 des bisherigen Bauportals –
 // „{projekt}“ ist die Projektnummer, mit der dort jeder Hauptordner beginnt. Alle Apps nennen diese Rollen.
 export const ABLAGEROLLEN: Ablagerolle[] = [
@@ -99,7 +139,7 @@ export const dateien: Beipackzettel = {
   version: '0.1.0',
   beschreibung: 'Der Projektordner auf dem Dateiserver: durchblättern, ansehen, herunterladen.',
   braucht: ['projekte'],
-  objekte: [dokument, ablageregel, ablagewahl, skizzenstrich],
+  objekte: [dokument, ablageregel, ablagewahl, skizzenstrich, planEinstellung, planGewerk, planversand],
   ablagerollen: ABLAGEROLLEN,
   // Arten ohne eigene App (Entscheidung E2, 27.11.2026) – „Schaden / Versicherung“ bleibt Sonstiges Dokument mit Ordnerwahl
   dokumentarten: [
@@ -121,5 +161,9 @@ export const dateien: Beipackzettel = {
       hilfe: 'Aufräumliste: Dateien mit gleichem Inhalt im Projektordner und was am Portal vorbei geändert wurde. „Projektordner abgleichen“ liest den Ordner neu – umbenannte oder verschobene Dateien erkennt das Bauportal am Inhalt, die Einträge folgen ihnen.' },
     { id: 'dokumente', titel: 'Abgelegte Dokumente', abschnitt: 'Dateien', zeichen: 'datei_hoch', objekt: 'dokument', baum: ['art'], brauchtProjekt: true,
       hilfe: 'Alles, was ins Fenster gezogen oder aus dem Eingangsordner übernommen wurde – mit Vorschau und Original.' },
+    { id: 'plaene', titel: 'Pläne', abschnitt: 'Pläne', zeichen: 'plan', brauchtProjekt: true,
+      hilfe: 'Die Pläne aus dem Projektordner nach der Plannummerierung des Büros (wie bisher): je Plan der neueste Index vorn, ältere Stände mit „ältere Stände zeigen“, CAD-Dateien gleicher Nummer dazu. Das Gewerk kommt aus der Kennung (ELT, FL …) oder aus Stichworten im Titel – in der Spalte Gewerk von Hand ändern. Pläne anhaken, dann „Versenden …“: die Firmen des Projekts mit passendem Gewerk sind vorgewählt; oder „Plotauftrag …“ an einen Plotdienst. Jeder Versand steht in der Planversandliste.' },
+    { id: 'planversand', titel: 'Planversandliste', abschnitt: 'Pläne', zeichen: 'senden', objekt: 'planversand', brauchtProjekt: true,
+      hilfe: 'Wer wann welche Pläne mit welchem Index bekommen hat – je Projekt, neueste zuerst. Drucken über die Menüleiste.' },
   ],
 };

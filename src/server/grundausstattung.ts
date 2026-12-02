@@ -9,6 +9,8 @@ import type { Befehl } from '../kern/befehl';
 import { MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
 import { POST_EINSTELLUNG_AB_WERK, POST_EINSTELLUNG_ID } from '../module/post/beipackzettel';
 import { ZUTUN_REGELN } from '../module/post/zutun';
+import { PLAN_EINSTELLUNG_ID } from '../module/dateien/beipackzettel';
+import { PLAN_AB_WERK, PLANVERSAND_VORLAGE, zeilenText } from '../module/dateien/planname';
 import { VORINSTALLIERT } from '../kern/design';
 
 /** Aus einem Text immer dieselbe Kennung – so entsteht ein Eintrag auch bei mehreren Starts nur einmal. */
@@ -60,8 +62,12 @@ export async function grundausstattung(db: Db, register: Modulregister): Promise
     for (const z of register.module) await recht(r.name, `app:${z.id}`, { lesen: true, schreiben: false, loeschen: false });   // Kachel: ab Werk an
   }
   // Einzelne Einstellungen (Büro, Ablage, Einstellungen der Apps …): je einmal da – Werte ab Werk stehen unten
-  for (const m of register.alleModelle.filter((x) => x.einzeln && !['mailserver', 'post_einstellung'].includes(x.name)))
+  for (const m of register.alleModelle.filter((x) => x.einzeln && !['mailserver', 'post_einstellung', 'plan_einstellung'].includes(x.name)))
     if (!(await db.query(`select 1 from ${tabelle(m.name)} where id = $1`, [m.einzeln])).rowCount) await system(m.name, m.einzeln!, {});
+  // Planversand: die Plannummerierung wie bisher ab Werk – sichtbar und änderbar unter Verwaltung → Apps → Pläne & Dateien
+  if (!(await db.query('select 1 from o_plan_einstellung where id = $1', [PLAN_EINSTELLUNG_ID])).rowCount) await system('plan_einstellung', PLAN_EINSTELLUNG_ID, {
+    stellen: PLAN_AB_WERK.stellen.join(', '), phasen: zeilenText(PLAN_AB_WERK.phasen), planarten: zeilenText(PLAN_AB_WERK.planarten), kennungen: zeilenText(PLAN_AB_WERK.kennungen),
+    stichworte: zeilenText(PLAN_AB_WERK.stichworte), max_mb: PLAN_AB_WERK.maxMb, betreff: PLANVERSAND_VORLAGE.betreff, text: PLANVERSAND_VORLAGE.text });
   // Versandstelle: zurückhaltend voreingestellt – Erinnerungen einmal am Tag um 07:00
   if (!(await db.query('select 1 from o_mailserver where id = $1', [MAILSERVER_ID])).rowCount) await system('mailserver', MAILSERVER_ID, { port: 587, sicherheit: 'starttls', buendeln: 'tag', uhrzeit: '07:00' });
   // Post & Vorgänge: Erinnerungen aus dem Bauzeitenplan wie bisher (an, 7 Tage Vorlauf, 10 Tage Lücke)

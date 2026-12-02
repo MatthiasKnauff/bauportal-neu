@@ -10,7 +10,7 @@ import { Eingabefehler, istKennung } from '../kern/modell';
 import { einsortieren, kuerzel, projektPfad, vorlageFinden, vorlagePlan, type Baumeintrag } from '../module/projekte/projektordner';
 import { ABLAGE_ID } from '../module/verwaltung/beipackzettel';
 import type { Modulregister } from '../kern/modul';
-import { alsBenutzer, darf, spalte, tabelle, type Db, type Verbindung } from './db';
+import { alsBenutzer, darf, spalte, tabelle, type Absender, type Db, type Verbindung } from './db';
 
 import { pruefeBereich } from './bereich';
 import { Ablehnung } from './protokoll';
@@ -158,7 +158,7 @@ export async function originalLesen(db: Db, e: { projekt: string; projektdaten: 
   return createReadStream(datei);
 }
 /** Eine Datei aus dem Projektordner als Ganzes (z. B. für das Antragspaket) – nur, wenn man das Projekt sehen darf. */
-export async function projektdateiLesen(db: Db, wer: Benutzer, projekt: string, pfad: string): Promise<Buffer> {
+export async function projektdateiLesen(db: Db, wer: Absender, projekt: string, pfad: string): Promise<Buffer> {
   return Buffer.from(await (await dienst('/datei', { zugang: await zugang(db), pfad: sauber(await projektordnerVon(db, wer, projekt), pfad) }, 120000)).arrayBuffer());
 }
 /** Woran der Projektordner zu erkennen ist: eingetragener Ordner, sonst die Projektnummer. */
@@ -188,7 +188,7 @@ export async function ordnerDesProjekts(db: Db, p: Projektdaten | undefined): Pr
   return da;
 }
 /** Ordner des Projekts auf dem Dateiserver – nur, wenn die Person das Projekt sehen darf (das entscheidet die Datenbank). */
-export async function projektordnerVon(db: Db, wer: Benutzer, projekt: unknown): Promise<string> {
+export async function projektordnerVon(db: Db, wer: Absender, projekt: unknown): Promise<string> {
   const z = await alsBenutzer(db, wer, async (c) => (await c.query('select nummer, ordner from o_projekt where id = $1 and not geloescht', [istKennung(projekt) ? projekt : null])).rows[0]);
   if (!z) throw new Dienstfehler('Das Projekt gibt es nicht oder du darfst es nicht sehen', 404);
   const ordner = await ordnerDesProjekts(db, z);
