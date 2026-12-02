@@ -61,7 +61,9 @@ await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name
   await a.getByLabel('Gewerk · Leistungsbereich (VOB/C) filtern').fill(erstes); await a.waitForTimeout(200);
   ok(await zeilen.count() >= 1 && await zeilen.count() < alle, `Spaltenfilter Gewerk „${erstes}“: ${await zeilen.count()} von ${alle}`);
   await a.getByLabel('Gewerk · Leistungsbereich (VOB/C) filtern').fill(''); await a.waitForTimeout(200);
-  ok(await zeilen.count() === alle, 'Filter leer: wieder alle'); }
+  ok(await zeilen.count() === alle, 'Filter leer: wieder alle');
+  const passt = await a.locator('.gf-tabelle .filterzeile th').evaluateAll((l) => l.every((th) => { const i = th.querySelector('input'); return !i || i.getBoundingClientRect().right <= th.getBoundingClientRect().right + 0.5; }));
+  ok(passt, 'Filterfelder so breit wie ihre Spalte (wie in der Tabelle)'); }
 // Spalten wählen und ordnen wie in jeder Tabelle (Rechtsklick auf den Kopf) – das Gewerk bleibt
 { const kopf = a.locator('.gf-tabelle thead tr').first();
   await kopf.click({ button: 'right' });

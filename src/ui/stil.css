@@ -107,10 +107,10 @@ main { flex: 1; min-height: 0; display: flex; }
 .tabelle td:last-child, .tabelle th:last-child { border-right: 0; }
 .tabelle tbody tr { cursor: pointer; }
 /* Filterzeile unter dem Tabellenkopf, Bearbeiten in der Zelle */
-.tabelle .filterzeile th { padding: calc(3 * var(--px)) calc(4 * var(--px)); background: var(--still-hell); }
-.tabelle .filterzeile input { width: 100%; height: calc(28 * var(--px)); padding: 0 calc(8 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(6 * var(--px)) * var(--rund-bedien)); background: var(--flaeche); font: inherit; font-weight: 400; }
-.tabelle .filterzeile input::placeholder { color: var(--text-still); }
-.tabelle .filterzeile input:not(:placeholder-shown) { border-color: var(--akzent); background: var(--akzent-hell); }
+.filterzeile th { padding: calc(3 * var(--px)) calc(4 * var(--px)); background: var(--still-hell); }
+.filterzeile input { width: 100%; height: calc(28 * var(--px)); padding: 0 calc(8 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(6 * var(--px)) * var(--rund-bedien)); background: var(--flaeche); font: inherit; font-weight: 400; }
+.filterzeile input::placeholder { color: var(--text-still); }
+.filterzeile input:not(:placeholder-shown) { border-color: var(--akzent); background: var(--akzent-hell); }
 .tabelle td.in-arbeit { padding: 2px calc(3 * var(--px)); overflow: visible; }
 .tabelle td.in-arbeit input { width: 100%; height: calc(31 * var(--px)); padding: 0 calc(7 * var(--px)); border: 2px solid var(--akzent); border-radius: calc(calc(6 * var(--px)) * var(--rund-bedien)); font: inherit; background: var(--flaeche); }
 .tabelle td.in-arbeit input.falsch { border-color: var(--gefahr); background: var(--gefahr-hell); }
