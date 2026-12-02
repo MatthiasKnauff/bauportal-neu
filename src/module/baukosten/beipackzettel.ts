@@ -55,6 +55,20 @@ export const baukosten: Beipackzettel = {
   braucht: ['projekte', 'gebaeudemodell', 'kataloge'],
   objekte: [kostenermittlung, kostenansatz],
   versionen: [{ bereich: 'baukosten', titel: 'Kostenermittlung', wege: ['kopie', 'leer', 'projekt'] }],
+  // Drucken wie bisher: Bericht der Kostenermittlung – die Teile (Zusammenfassung, DIN 276, Genauigkeit, Bauteile) am Ausdruck an- und abschaltbar
+  ausdrucke: [{
+    id: 'baukosten.bericht', titel: 'Kostenermittlung', objekt: 'kostenermittlung', rolle: 'kosten',
+    dateiname: 'Kostenermittlung {projekt} {heute}', fuss: '{buero} · {projekt}', kopf: { links: 'Kostenermittlung', rechts: '{projekt.nummer} {projekt.name}' },
+    bloecke: [
+      { id: 'kopf', art: 'briefkopf' },
+      { id: 'titel', art: 'titel', text: 'Kostenermittlung nach DIN 276', unter: '{projekt} · Stand {heute}' },
+      { id: 'zusammenfassung', art: 'berechnet', quelle: 'baukosten.zusammenfassung', titel: 'Zusammenfassung' },
+      { id: 'din', art: 'berechnet', quelle: 'baukosten.din', titel: 'Kosten nach DIN 276' },
+      { id: 'genauigkeit', art: 'berechnet', quelle: 'baukosten.genauigkeit', titel: 'Genauigkeit' },
+      { id: 'bauteile', art: 'berechnet', quelle: 'baukosten.bauteile', titel: 'Bauteile (Menge × Preis)' },
+      { id: 'notiz', art: 'text', feld: 'notiz', titel: 'Erläuterungen' },
+    ],
+  }],
   ansichten: [
     { id: 'uebersicht', titel: 'Übersicht', abschnitt: 'Kostenermittlung', zeichen: 'kosten', objekt: 'kostenermittlung', brauchtProjekt: true,
       hilfe: 'Stufe der Kostenermittlung, die Summe mit Zuschlägen (Unvorhergesehenes, Baunebenkosten KG 700, Umsatzsteuer) und wie genau sie ist.\n\nDie Kosten entstehen aus den Bauteilen des Gebäudemodells: Menge × Preis der Positionen ihres Aufbaus (Positionsdatenbank, auf heute und die Region umgerechnet). Ändert sich das Modell, rechnet die Kostenermittlung mit.\n\nGenauigkeit: Band mit 90 % Wahrscheinlichkeit aus den Preisspannen der Zeilen, einem gemeinsamen Marktanteil und dem Spielraum der Mengen. Ziel je Stufe nach OLG Hamm, Beschluss vom 17.09.2020 – 17 U 75/19 (Schätzung 30–40 %, Berechnung 20–25 %, Anschlag 10–15 %); keine starren Grenzen, bei vereinbarter Kostenobergrenze gilt keine Toleranz.' },

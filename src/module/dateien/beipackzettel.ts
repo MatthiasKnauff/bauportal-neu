@@ -50,6 +50,7 @@ export const skizzenstrich: ObjektModell = {
 // „{projekt}“ ist die Projektnummer, mit der dort jeder Hauptordner beginnt. Alle Apps nennen diese Rollen.
 export const ABLAGEROLLEN: Ablagerolle[] = [
   { id: 'baugenehmigung', titel: 'Baugenehmigung und Bescheide', ordner: '{projekt} 1. Leistungsphasen 1-4/Baugenehmigung' },
+  { id: 'kosten', titel: 'Kostenermittlungen', ordner: '{projekt} 1. Leistungsphasen 1-4/Kosten' },
   { id: 'lv', titel: 'Leistungsverzeichnisse je Gewerk', ordner: '{projekt} 2. Ausschreibung/Leistungsverzeichnisse/LV {gewerk}' },
   { id: 'ausschreibung', titel: 'Ausschreibung (Listen)', ordner: '{projekt} 2. Ausschreibung' },
   { id: 'angebote', titel: 'Angebote je Gewerk', ordner: '{projekt} 2. Ausschreibung/Angebote/Angebote {gewerk}' },

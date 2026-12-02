@@ -27,6 +27,12 @@ await risiko.fill('20'); await risiko.press('Tab'); await a.waitForTimeout(300);
 ok(Math.abs(zahl(await summe('Unvorhergesehenes')) - 2 * vor) <= 1, `Unvorhergesehenes 20 %: ${vor} → ${await summe('Unvorhergesehenes')}`);
 await a.getByRole('button', { name: /^Zurück/ }).first().click(); await a.waitForTimeout(300);
 ok(Math.abs(zahl(await summe('Unvorhergesehenes')) - vor) <= 1, 'Rückgängig: wieder 10 %');
+// Drucken wie bisher: Bericht mit Zusammenfassung, DIN 276, Genauigkeit, Bauteile
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Drucken' }).click();
+const dv = a.getByRole('dialog', { name: /Druckvorschau/ }); await dv.waitFor({ timeout: 15000 }); await a.waitForTimeout(1200);
+ok(await dv.getByText('Kosten nach DIN 276', { exact: true }).count() >= 1 && await dv.getByText('Summe brutto', { exact: true }).count() >= 1 && await dv.getByText(/^Bauteile \(Menge/).count() >= 1, 'Drucken: Bericht mit Zusammenfassung, DIN 276 und Bauteilen');
+await a.screenshot({ path: '/tmp/pruef/kosten-druck.png' });
+await dv.getByRole('button', { name: /Schließen|Abbrechen/ }).first().click(); await a.waitForTimeout(300);
 // Bauteile: Preis von Hand
 await a.locator('.platz-links').getByText('Bauteile', { exact: true }).click();
 const zeile = M.locator('.kos-zeilen tbody tr[data-schluessel]').first(); await zeile.waitFor();

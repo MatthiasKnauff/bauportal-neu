@@ -25,6 +25,7 @@ import { feldAendern } from './baukasten/detailkarte';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { neueVersionOeffnen } from './baukasten/versionen';
 import { appOeffnen } from './sprung';
+import { druckOeffnen } from './druck';
 import type { Anpassung, Mitte } from './baukasten/anpassung';
 import { gewaehlteVersion, projektId } from './projekt';
 
@@ -34,7 +35,12 @@ const BAND = { gruen: ['im Ziel', 'gut'], gelb: ['am Rand des Ziels', 'warn'], r
 
 /** Alles, was die Ansichten einer Kostenermittlung brauchen – je Projekt und Version gerechnet (am Computer aus der Mitte, am Handy
  *  aus der gewählten, sonst gültigen Version). */
-const daten = (p: Mitte) => datenVon(() => String(p.fest().projekt ?? ''), () => String(p.fest().version ?? ''));
+function daten(p: Mitte) {
+  const d = datenVon(() => String(p.fest().projekt ?? ''), () => String(p.fest().version ?? ''));
+  // Menüleiste wie bisher: Ausgabe → Drucken (Bericht; die Kostenermittlung wird dafür angelegt, wenn es sie noch nicht gibt)
+  p.setKnoepfe([{ titel: 'Drucken', zeichen: 'drucken', gruppe: 'Ausgabe', rechts: true, tun: () => { if (!d.ke()) d.eintragen('stufe', d.e().stufe); const z = d.ke(); if (z) druckOeffnen('baukosten.bericht', z.id); } }]);
+  return d;
+}
 export function datenVon(projekt: () => string, version: () => string) {
   const ke = () => lebende('kostenermittlung').find((k) => k.werte.version === version()) as Zeile | undefined;
   const e = createMemo(() => einstellungen(ke()?.werte));
