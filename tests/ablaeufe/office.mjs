@@ -59,7 +59,7 @@ await bef([{ objekt: 'ablage', art: 'aendern', objektId: '00000000-0000-4000-800
   { objekt: 'projekt', art: 'aendern', objektId: p, werte: { ordner: '2026-01 Office' } }]);
 await a.request.post(B + '/api/ablage/kennwort', { data: { kennwort: 'geheim-geheim' } });
 await a.waitForTimeout(600);
-// Briefbogen des Büros (Verwaltung → Büro) → Vorlage „Briefpapier.docx“, neue Datei daraus
+// Briefbogen des Büros (Verwaltung → Büro) → Vorlagen „Kopfbogen“ und „Geschäftsbrief“ (DIN 5008), neue Datei daraus
 const bogen = (() => {   // kleiner Briefbogen als PDF
   const strom = 'BT /F1 20 Tf 1 0 0 1 430 790 Tm (Pruefbuero) Tj ET', t = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>', `<< /Length ${strom.length} >>\nstream\n${strom}\nendstream`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
@@ -69,9 +69,12 @@ const bogen = (() => {   // kleiner Briefbogen als PDF
 })();
 await a.request.post(B + '/api/buero/datei/briefbogen', { headers: { 'content-type': 'application/pdf' }, data: bogen });
 const vl = await (await a.request.get(B + '/api/office/vorlagen')).json();
-ok(vl.vorlagen?.[0]?.name === 'Briefpapier.docx', 'Vorlage „Briefpapier.docx“ aus dem Briefbogen: ' + JSON.stringify(vl.vorlagen?.map((x) => x.name)));
-const nb = await (await a.request.post(B + '/api/office/neu', { data: { projekt: p, ordner: 'Schriftverkehr', vorlage: 'Briefpapier.docx', name: 'Brief Bauamt' } })).json();
-ok(nb.pfad === 'Schriftverkehr/Brief Bauamt.docx' && fs.readFileSync(`${SMB}/2026-01 Office/Schriftverkehr/Brief Bauamt.docx`).subarray(0, 2).toString() === 'PK', 'neue Datei aus „Briefpapier“: ' + JSON.stringify(nb));
+ok(vl.vorlagen?.[0]?.name === 'Kopfbogen.docx' && vl.vorlagen?.[1]?.name === 'Geschäftsbrief.docx', 'Vorlagen „Kopfbogen“ und „Geschäftsbrief“ aus dem Briefbogen: ' + JSON.stringify(vl.vorlagen?.map((x) => x.name)));
+const nb = await (await a.request.post(B + '/api/office/neu', { data: { projekt: p, ordner: 'Schriftverkehr', vorlage: 'Geschäftsbrief.docx', name: 'Brief Bauamt' } })).json();
+const brief = fs.readFileSync(`${SMB}/2026-01 Office/Schriftverkehr/Brief Bauamt.docx`);
+ok(nb.pfad === 'Schriftverkehr/Brief Bauamt.docx' && fs.readFileSync(`${SMB}/2026-01 Office/Schriftverkehr/Brief Bauamt.docx`).subarray(0, 2).toString() === 'PK', 'neue Datei aus „Geschäftsbrief“: ' + JSON.stringify(nb));
+{ const { execFileSync } = await import('node:child_process'); fs.writeFileSync('/tmp/pruef/brief.docx', brief); const x = execFileSync('unzip', ['-p', '/tmp/pruef/brief.docx', 'word/document.xml']).toString();
+  ok(/w:framePr[^>]*w:y="2552"/.test(x) && /\[Betreff\]/.test(x) && /Mit freundlichen Grüßen/.test(x) && /Datum:/.test(x), 'Geschäftsbrief nach DIN 5008: Anschriftfeld ab 45 mm, Informationsblock, Betreff, Gruß'); }
 
 // WebSocket durch die App
 const ws = await a.evaluate(() => new Promise((fertig) => { const s = new WebSocket(`ws://${location.host}/office/cool/ws`); s.onmessage = (e) => fertig(e.data); s.onerror = () => fertig('Fehler'); setTimeout(() => fertig('keine Antwort'), 5000); }));

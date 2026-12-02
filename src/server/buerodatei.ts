@@ -1,5 +1,5 @@
 // Bürodateien (wie im bisherigen Bauportal): das Logo für den Briefkopf der Ausdrucke und der Briefbogen als PDF – daraus
-// entsteht beim Hochladen die Word-Vorlage „Briefpapier.docx“ (Office ▸ Neu ▸ aus Vorlage) und ein Vorschaubild.
+// entstehen beim Hochladen die Word-Vorlagen „Kopfbogen“ und „Geschäftsbrief“ (Office ▸ Neu ▸ aus Vorlage) und ein Vorschaubild.
 // Beides liegt klein in der Datenbank (Einstellungen des Büros, keine Originale aus der Ablage) und ist jederzeit änderbar.
 // Wer es ändern darf, entscheidet das Recht am Büro: der Stand wird als Befehl am Büro vermerkt (Feld „logo“ bzw. „briefbogen“),
 // erst danach wird die Datei abgelegt; über den Abgleich sehen alle Geräte den neuen Stand.
@@ -16,9 +16,10 @@ const ARTEN: Record<string, Art> = {
   logo: { typ: 'image/png', kopf: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), groesse: 600 * 1024, fehler: 'Bitte ein Bild wählen (PNG, JPG oder WebP)' },
   briefbogen: { typ: 'application/pdf', kopf: Buffer.from('%PDF-'), groesse: 8 * 1024 * 1024, fehler: 'Bitte den Briefbogen als PDF wählen' },
 };
-/** Name der Word-Vorlage aus dem Briefbogen in der Vorlagenliste von Office. */
-export const BRIEFPAPIER = 'Briefpapier.docx';
-const ABGELEITET: Record<string, string[]> = { briefbogen: ['briefbogen.docx', 'briefbogen.png'] };
+/** Word-Vorlagen aus dem Briefbogen in der Vorlagenliste von Office: Name dort → Bürodatei. Kopfbogen: leeres Dokument mit Kopf und
+ *  Fuß des Büros; Geschäftsbrief: dazu Anschriftfeld, Informationsblock, Betreff, Anrede und Gruß nach DIN 5008 Form B. */
+export const BUERO_VORLAGEN: { name: string; datei: string }[] = [{ name: 'Kopfbogen.docx', datei: 'briefbogen.docx' }, { name: 'Geschäftsbrief.docx', datei: 'geschaeftsbrief.docx' }];
+const ABGELEITET: Record<string, string[]> = { briefbogen: ['briefbogen.docx', 'geschaeftsbrief.docx', 'briefbogen.png'] };
 
 /** Eine Bürodatei (logo, briefbogen, briefbogen.docx, briefbogen.png) – null, wenn keine da ist. */
 export async function buerodatei(db: Db, name: string): Promise<Buffer | null> {
@@ -37,7 +38,7 @@ export async function briefbogenRaender(db: Db, bogen?: Buffer | null): Promise<
   return b ? (await (await dienst('/briefbogen/unterlegen', { briefbogen: b.toString('base64') }, 60000)).json()) as { oben: number; unten: number } : null;
 }
 
-const TYPEN: Record<string, string> = { logo: 'image/png', briefbogen: 'application/pdf', 'briefbogen.png': 'image/png', 'briefbogen.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
+const TYPEN: Record<string, string> = { logo: 'image/png', briefbogen: 'application/pdf', 'briefbogen.png': 'image/png', 'briefbogen.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'geschaeftsbrief.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
 
 export function buerodateiRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>; nachBefehlen: () => void }): void {
   for (const a of new Set(Object.values(ARTEN).map((x) => x.typ))) app.addContentTypeParser(a, { parseAs: 'buffer', bodyLimit: Math.max(...Object.values(ARTEN).map((x) => x.groesse)) }, (_req, body, fertig) => fertig(null, body));
@@ -53,8 +54,10 @@ export function buerodateiRouten(app: FastifyInstance, e: { db: Db; register: Mo
     // abgeleitete Dateien zuerst rechnen – wenn das PDF nicht lesbar ist, bleibt alles beim Alten
     const dazu: [string, Buffer][] = [];
     if (n === 'briefbogen') {
-      const r = (await (await dienst('/briefbogen', { inhalt: daten.toString('base64') }, 120000)).json()) as { docx: string; vorschau: string };
-      dazu.push(['briefbogen.docx', Buffer.from(r.docx, 'base64')], ['briefbogen.png', Buffer.from(r.vorschau, 'base64')]);
+      const b = (await e.db.query('select name, strasse, plz, ort from o_buero where id = $1', [BUERO_ID])).rows[0] as Record<string, unknown> | undefined;
+      const absender = [b?.name, b?.strasse, [b?.plz, b?.ort].filter(Boolean).join(' ')].map((x) => String(x ?? '').trim()).filter(Boolean).join(' · ');
+      const r = (await (await dienst('/briefbogen', { inhalt: daten.toString('base64'), absender }, 120000)).json()) as { docx: string; brief: string; vorschau: string };
+      dazu.push(['briefbogen.docx', Buffer.from(r.docx, 'base64')], ['geschaeftsbrief.docx', Buffer.from(r.brief, 'base64')], ['briefbogen.png', Buffer.from(r.vorschau, 'base64')]);
     }
     await vermerken(req, n, new Date().toISOString());   // prüft das Recht am Büro
     await ablegen(n, daten);

@@ -767,10 +767,41 @@ def _briefbogen_seite(seite) -> tuple[bytes, float, float]:
     return aus.getvalue(), (kopf + 1) / n, fuss / n
 
 
-def briefbogen_docx(daten: bytes) -> tuple[bytes, bytes]:
-    """Word-Vorlage aus einem Briefbogen-PDF: Seite 1 als Bild hinter dem Text der ersten Seite, Seite 2 (wenn da) hinter den
+def _brief_inhalt(oben: int, kopf_mm: float, absender: str) -> str:
+    """Brief nach DIN 5008 Form B auf dem Briefbogen: Anschriftfeld (Rücksendeangabe, Empfänger:in) ab 45 mm und Informationsblock
+    rechts ab 50 mm als feste Rahmen auf der Seite, darunter Betreff, Anrede, Text und Gruß. Reicht der Kopf des Briefbogens
+    tiefer, rücken Anschriftfeld und Informationsblock mit (3 mm Abstand). Platzhalter in eckigen Klammern, grau."""
+    from xml.sax.saxutils import escape
+    mm = 56.7
+    y0 = max(45.0, kopf_mm + 3)
+    def lauf(t: str, gross: int = 22, grau: bool = False, fett: bool = False) -> str:
+        rp = f'<w:sz w:val="{gross}"/>' + ('<w:color w:val="808080"/>' if grau else '') + ('<w:b/>' if fett else '')
+        return f'<w:r><w:rPr>{rp}</w:rPr><w:t xml:space="preserve">{escape(t)}</w:t></w:r>'
+    def text(t: str, **k) -> str:   # [Platzhalter] grau, der Rest normal
+        import re
+        return "".join(lauf(x, grau=x.startswith("["), **k) for x in re.split(r"(\[[^\]]*\])", t) if x)
+    def rahmen(x: float, y: float, breite: float, hoehe: float, tab: float = 0) -> str:
+        return (f'<w:framePr w:w="{round(breite * mm)}" w:h="{round(hoehe * mm)}" w:hRule="exact" w:wrap="around" w:hAnchor="page" w:vAnchor="page" '
+                f'w:x="{round(x * mm)}" w:y="{round(y * mm)}"/>' + (f'<w:tabs><w:tab w:val="left" w:pos="{round(tab * mm)}"/></w:tabs>' if tab else ''))
+    anschrift = rahmen(25, y0, 80, 45)   # Anschriftfeld ab 20 mm, Text an der Fluchtlinie (25 mm)
+    absatz = [f'<w:p><w:pPr>{anschrift}<w:spacing w:before="{round(9 * mm)}" w:after="{round(3.7 * mm)}"/></w:pPr>{lauf(absender, 14) if absender else text("[Absender · Straße · PLZ Ort]", gross=14)}</w:p>']
+    absatz += [f'<w:p><w:pPr>{anschrift}</w:pPr>{text(z)}</w:p>' for z in ["[Firma]", "[Name]", "[Straße Hausnummer]", "[PLZ Ort]"]]
+    info = rahmen(125, y0 + 5, 65, 40, 30)
+    zeilen = [("Ihr Zeichen", "[ ]"), ("Ihre Nachricht vom", "[ ]"), ("Unser Zeichen", "[Projekt]"), ("Name", "[Bearbeiter:in]"),
+              ("Telefon", "[ ]"), ("E-Mail", "[ ]"), ("", ""), ("Datum", "[TT.MM.JJJJ]")]
+    absatz += [f'<w:p><w:pPr>{info}</w:pPr>{lauf(k + (":" if k else ""), 16)}{"<w:r><w:tab/></w:r>" if k else ""}{text(v, gross=18)}</w:p>' for k, v in zeilen]
+    vor = max(0, round((y0 + 53.4) * mm) - oben)   # Betreff 2 Zeilen unter dem Anschriftfeld
+    absatz.append(f'<w:p><w:pPr><w:spacing w:before="{vor}"/></w:pPr>{text("[Betreff]", fett=True)}</w:p>')
+    for z in ["", "", "Sehr geehrte Damen und Herren,", "", "[Text]", "", "Mit freundlichen Grüßen", "", "", "", "[Name]"]:
+        absatz.append(f'<w:p>{text(z)}</w:p>')
+    return "".join(absatz)
+
+
+def briefbogen_docx(daten: bytes, absender: str = "") -> tuple[bytes, bytes, bytes]:
+    """Word-Vorlagen aus einem Briefbogen-PDF: Seite 1 als Bild hinter dem Text der ersten Seite, Seite 2 (wenn da) hinter den
     Folgeseiten. Ränder nach DIN 5008 (links 25 mm, rechts 20 mm), oben und unten so, dass der Text Kopf und Fuß nicht berührt.
-    Dazu ein kleines Vorschaubild. Gespeichert wird hier nichts."""
+    Zwei Vorlagen: der leere Kopfbogen und der Geschäftsbrief (DIN 5008 Form B, _brief_inhalt). Dazu ein kleines Vorschaubild.
+    Gespeichert wird hier nichts."""
     import zipfile
     import pypdfium2 as pdfium
     from PIL import Image
@@ -801,51 +832,56 @@ def briefbogen_docx(daten: bytes) -> tuple[bytes, bytes]:
                 '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="7560000" cy="10692000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'
                 '</pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p></w:hdr>')
     zwei = len(seiten) > 1
-    aus = io.BytesIO()
-    with zipfile.ZipFile(aus, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("[Content_Types].xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
-                   '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
-                   '<Default Extension="png" ContentType="image/png"/>'
-                   '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
-                   '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
-                   + "".join(f'<Override PartName="/word/header{i}.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>' for i in range(1, len(seiten) + 1))
-                   + '</Types>')
-        z.writestr("_rels/.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-                   '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')
-        z.writestr("word/_rels/document.xml.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-                   '<Relationship Id="rIdStile" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
-                   + "".join(f'<Relationship Id="rIdKopf{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header{i}.xml"/>' for i in range(1, len(seiten) + 1))
-                   + '</Relationships>')
-        z.writestr("word/styles.xml", f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="{w}"><w:docDefaults><w:rPrDefault><w:rPr>'
-                   '<w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:sz w:val="22"/><w:lang w:val="de-DE"/></w:rPr></w:rPrDefault>'
-                   '<w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>'
-                   '<w:style w:type="paragraph" w:default="1" w:styleId="Standard"><w:name w:val="Normal"/></w:style></w:styles>')
-        for i, (png, _k, _f) in enumerate(seiten, 1):
-            z.writestr(f"word/header{i}.xml", kopfteil(i))
-            z.writestr(f"word/_rels/header{i}.xml.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-                       f'<Relationship Id="rIdBild" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/briefbogen{i}.png"/></Relationships>')
-            z.writestr(f"word/media/briefbogen{i}.png", png)
-        kopf = (f'<w:headerReference w:type="first" r:id="rIdKopf1"/><w:headerReference w:type="default" r:id="rIdKopf2"/>' if zwei
-                else '<w:headerReference w:type="default" r:id="rIdKopf1"/>')
-        z.writestr("word/document.xml", f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="{w}" xmlns:r="{r}"><w:body><w:p/><w:sectPr>'
-                   f'{kopf}<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="{oben}" w:right="{round(20 * mm)}" w:bottom="{unten}" w:left="{round(25 * mm)}" '
-                   f'w:header="0" w:footer="0" w:gutter="0"/>{"<w:titlePg/>" if zwei else ""}</w:sectPr></w:body></w:document>')
+    def paket(inhalt: str) -> bytes:
+      aus = io.BytesIO()
+      with zipfile.ZipFile(aus, "w", zipfile.ZIP_DEFLATED) as z:
+          z.writestr("[Content_Types].xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                     '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
+                     '<Default Extension="png" ContentType="image/png"/>'
+                     '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                     '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
+                     + "".join(f'<Override PartName="/word/header{i}.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>' for i in range(1, len(seiten) + 1))
+                     + '</Types>')
+          z.writestr("_rels/.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                     '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')
+          z.writestr("word/_rels/document.xml.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                     '<Relationship Id="rIdStile" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+                     + "".join(f'<Relationship Id="rIdKopf{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header{i}.xml"/>' for i in range(1, len(seiten) + 1))
+                     + '</Relationships>')
+          z.writestr("word/styles.xml", f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="{w}"><w:docDefaults><w:rPrDefault><w:rPr>'
+                     '<w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:sz w:val="22"/><w:lang w:val="de-DE"/></w:rPr></w:rPrDefault>'
+                     '<w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>'
+                     '<w:style w:type="paragraph" w:default="1" w:styleId="Standard"><w:name w:val="Normal"/></w:style></w:styles>')
+          for i, (png, _k, _f) in enumerate(seiten, 1):
+              z.writestr(f"word/header{i}.xml", kopfteil(i))
+              z.writestr(f"word/_rels/header{i}.xml.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                         f'<Relationship Id="rIdBild" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/briefbogen{i}.png"/></Relationships>')
+              z.writestr(f"word/media/briefbogen{i}.png", png)
+          kopf = (f'<w:headerReference w:type="first" r:id="rIdKopf1"/><w:headerReference w:type="default" r:id="rIdKopf2"/>' if zwei
+                  else '<w:headerReference w:type="default" r:id="rIdKopf1"/>')
+          z.writestr("word/document.xml", f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="{w}" xmlns:r="{r}"><w:body>{inhalt}<w:sectPr>'
+                     f'{kopf}<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="{oben}" w:right="{round(20 * mm)}" w:bottom="{unten}" w:left="{round(25 * mm)}" '
+                     f'w:header="0" w:footer="0" w:gutter="0"/>{"<w:titlePg/>" if zwei else ""}</w:sectPr></w:body></w:document>')
+      return aus.getvalue()
+    kopfbogen = paket("<w:p/>")
+    brief = paket(_brief_inhalt(oben, seiten[0][1] * 297, absender))
     klein = Image.open(io.BytesIO(seiten[0][0]))
     klein.thumbnail((600, 900))
     v = io.BytesIO()
     klein.save(v, "PNG", optimize=True)
-    return aus.getvalue(), v.getvalue()
+    return kopfbogen, brief, v.getvalue()
 
 
 class Briefbogen(BaseModel):
-    inhalt: str   # PDF als Base64
+    inhalt: str         # PDF als Base64
+    absender: str = ""  # Rücksendeangabe im Geschäftsbrief (Büro · Straße · PLZ Ort)
 
 
 @app.post("/briefbogen")
 def briefbogen(a: Briefbogen, x_schluessel: str | None = Header(default=None)):
     _pruefe(x_schluessel)
-    docx, vorschau = briefbogen_docx(_formular_pdf(a.inhalt))
-    return {"docx": base64.b64encode(docx).decode(), "vorschau": base64.b64encode(vorschau).decode()}
+    docx, brief, vorschau = briefbogen_docx(_formular_pdf(a.inhalt), a.absender)
+    return {"docx": base64.b64encode(docx).decode(), "brief": base64.b64encode(brief).decode(), "vorschau": base64.b64encode(vorschau).decode()}
 
 
 class Unterlegen(BaseModel):

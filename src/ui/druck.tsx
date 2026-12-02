@@ -2,6 +2,7 @@
 // Server zum PDF). Wer die Druckeinstellungen des Büros ändern darf, klickt in der Vorschau an, was er ändern will.
 // Die Vorschau entsteht auf dem Gerät aus den Daten, die schon da sind – sofort und auch ohne Netz.
 import { uebertragSetzen } from '../kern/uebertrag';
+import { seitenSetzen } from './seiten';
 import { For, Show, createEffect, createMemo, createResource, createSignal, onCleanup, onMount } from 'solid-js';
 import { DRUCKQUELLEN } from '../module/druckquellen';
 import { CSS, FORMATE, briefbogenArt, LAYOUT, SCHRIFT, layoutAus, papier, uebertragMasse, papierNachInhalt, alleBloecke, dateiname, druckInhalt, ohneTeile, passt, vorlageVon, fusszeile, listenfolge, platzhalter, schriftgroesse, spaltenFeld, verweisSpalten, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
@@ -169,7 +170,8 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   // Ausdruck nicht getippt (29.11.2026 entfernt) – wie bisher öffnet ein Klick auf einen Wert das Fenster, wo er herkommt (01.12.2026).
   const [modus, setModus] = createSignal<'ansehen' | 'skizzieren' | 'layout'>(p.modus ?? (p.layout && einzeln && einstellen() ? 'layout' : p.unterschreiben?.length && einzeln ? 'skizzieren' : 'ansehen'));
   const [werkzeug, setWerkzeug] = createSignal(WERKZEUG_AB_WERK);
-  // wie bisher „✎ Bearbeitbares zeigen“ (gemerkt): alles, was sich in der Vorschau ändern lässt, mit Rahmen – sonst beim Darüberfahren
+  // wie bisher „✎ Bearbeitbares zeigen“ (gemerkt): alles, was sich in der Vorschau ändern lässt, mit Rahmen – sonst beim Darüberfahren;
+  // dazu blass, was ausgeblendet oder leer ist (zum Wiederholen). Aus: die Vorschau genau wie das PDF, Seite für Seite
   const [bearbeitbarZeigen, setBearbeitbarZeigen] = createSignal((() => { try { return localStorage.getItem('bp.druck.bearbeitbar') === '1'; } catch { return false; } })());
   const bearbeitbarUmschalten = (an: boolean) => { setBearbeitbarZeigen(an); try { localStorage.setItem('bp.druck.bearbeitbar', an ? '1' : '0'); } catch { /* ohne Speicher */ } };
   const ziel = druckZiel(a.id, p.objekt);
@@ -224,15 +226,29 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
     const wurzel = blatt.shadowRoot ?? blatt.attachShadow({ mode: 'open' });
     if (!d) { wurzel.innerHTML = ''; return; }
     wurzel.innerHTML = `<style>${CSS(schriftgroesse(mitTeilen()))}
-      .bogen { zoom: ${breite() ? Math.min(1, (breite() - 28) / (blattMass().breite / 25.4 * 96)) : 1}; box-sizing: border-box; width: ${blattMass().breite}mm; min-height: ${blattMass().hoehe}mm; margin: 0 auto; padding: ${bogen()?.oben ?? vorlage().rand.oben}mm ${vorlage().rand.rechts}mm ${bogen()?.unten ?? vorlage().rand.unten}mm ${vorlage().rand.links}mm; background: #fff${bogen() ? ` url("${bogen()!.bild}") top / ${blattMass().breite}mm ${blattMass().hoehe}mm ${bogen()!.alle ? 'repeat-y' : 'no-repeat'}` : ''}; box-shadow: 0 2px 14px rgba(0,0,0,.18); display: flex; flex-direction: column; }
+      .bogen { zoom: ${breite() ? Math.min(1, (breite() - 28) / (blattMass().breite / 25.4 * 96)) : 1}; box-sizing: border-box; width: ${blattMass().breite}mm; min-height: ${blattMass().hoehe}mm; margin: 0 auto; padding: ${bogen()?.oben ?? vorlage().rand.oben}mm ${vorlage().rand.rechts}mm ${bogen()?.unten ?? vorlage().rand.unten}mm ${vorlage().rand.links}mm; background: ${bogen() ? `url("${bogen()!.bild}") top / ${blattMass().breite}mm ${blattMass().hoehe}mm ${bogen()!.alle ? 'repeat-y' : 'no-repeat'}, ` : ''}${modus() === 'layout' ? '' : `repeating-linear-gradient(to bottom, transparent 0 ${blattMass().hoehe - 0.4}mm, #9aa0a6 ${blattMass().hoehe - 0.4}mm ${blattMass().hoehe}mm), `}#fff; box-shadow: 0 2px 14px rgba(0,0,0,.18); display: flex; flex-direction: column; }
       .seite { flex: 1; }
+      .bogen.ohne-fuss > .fuss { visibility: hidden; }   /* letzte Seite auf dem Briefbogen: im PDF ohne Fußzeile */
       .aus { opacity: .3; text-decoration: line-through; }
       .leer { opacity: .45; }
       ${modus() === 'layout' ? LAYOUT_CSS : ''}
       ${modus() === 'ansehen' && einzeln ? `[data-wert], [data-ziel]:not([data-ziel="blatt"]) { cursor: pointer; border-radius: 2px; } [data-wert]:hover, [data-ziel]:not([data-ziel="blatt"]):hover { outline: 1.5px solid #e0a800; outline-offset: 1px; background: #fff8dc; }${bearbeitbarZeigen() ? ' [data-wert], [data-ziel]:not([data-ziel="blatt"]) { outline: 1px dashed #e0a800; outline-offset: 1px; }' : ''}` : ''}
       ${modus() === 'ansehen' && einstellen() ? '[data-stelle] { cursor: pointer; border-radius: 2px; } [data-stelle]:hover { outline: 1.5px dashed #2a5bd7; outline-offset: 2px; } [data-stelle].gewaehlt { outline: 2px solid #2a5bd7; outline-offset: 2px; }' : ''}
-    </style><div class="bogen"><div class="seite${vorlage().stil ? ` ${vorlage().stil}` : ''}${bogen() ? ' mit-briefbogen' : ''}" data-ziel="blatt">${druckInhalt(a, m, d, mitTeilen(), modus() === 'ansehen' && einstellen() && !ohne().length, modus() === 'ansehen' && einzeln)}</div><div class="fuss" data-stelle="seite">${fusszeile(a, m, d, mitTeilen()).replace(/[&<>]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[x]!)}&nbsp;</div></div>`;
+    </style><div class="bogen"><div class="seite${vorlage().stil ? ` ${vorlage().stil}` : ''}${bogen() ? ' mit-briefbogen' : ''}" data-ziel="blatt">${druckInhalt(a, m, d, mitTeilen(), modus() === 'ansehen' && einstellen() && bearbeitbarZeigen() && !ohne().length, modus() === 'ansehen' && einzeln)}</div><div class="fuss" data-stelle="seite">${fusszeile(a, m, d, mitTeilen()).replace(/[&<>]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[x]!)}&nbsp;</div></div>`;
     uebertragSetzen(wurzel, uebertragMasse(a, mitTeilen(), d));   // Übertrag auf Folgeseiten wie im PDF (kern/uebertrag.ts)
+    // Seiten wie im PDF (ui/seiten.ts) – neu, sobald die Bilder da sind (sie bestimmen die Höhe mit)
+    if (modus() !== 'layout') {
+      const bg = wurzel.querySelector<HTMLElement>('.bogen')!, inhalt = bg.querySelector<HTMLElement>(':scope > .seite')!;
+      const bb = bogen(), mass = blattMass(), rand = vorlage().rand;
+      const setzen = () => {
+        const n = seitenSetzen(bg, inhalt, { hoeheMm: mass.hoehe, breiteMm: mass.breite, rand: (i) => (bb && (i === 0 || bb.alle) ? bb : rand) });
+        bg.style.minHeight = `${n * mass.hoehe}mm`;
+        bg.classList.toggle('ohne-fuss', !!bb && (bb.alle || n === 1));
+      };
+      setzen();
+      const offen = Array.from(wurzel.querySelectorAll('img')).filter((i) => !i.complete);
+      if (offen.length) void Promise.all(offen.map((i) => new Promise((f) => { i.addEventListener('load', f, { once: true }); i.addEventListener('error', f, { once: true }); }))).then(() => { if (bg.isConnected) { setzen(); setGezeichnet((n) => n + 1); } });
+    }
     if (modus() === 'ansehen') wurzel.querySelector(`[data-stelle="${stelle()}"]`)?.classList.add('gewaehlt');
     setGezeichnet((n) => n + 1);   // die Zeichenebene misst die Anker neu
     if (modus() === 'layout' && layoutWahl()) wurzel.querySelector(`[data-layoutfeld="${layoutWahl()}"]`)?.classList.add('gewaehlt');
@@ -333,7 +349,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
             </Show>
             <Show when={einzeln && modus() === 'ansehen'}>
               <FeldEingabe feld={{ name: 'bearbeitbar', titel: '✎ Bearbeitbares zeigen', art: 'ja_nein' }} wert={bearbeitbarZeigen()} onWert={(w) => bearbeitbarUmschalten(!!w)} />
-              <p class="still-text klein-text">Werte und Positionen in der Vorschau anklicken – geändert wird dort, wo sie herkommen.</p>
+              <p class="still-text klein-text">Werte und Positionen in der Vorschau anklicken – geändert wird dort, wo sie herkommen. Eingeschaltet zeigt die Vorschau auch Ausgeblendetes und Leeres (blass), sonst genau das PDF.</p>
             </Show>
             <Show when={modus() === 'skizzieren'}><Skizzenwerkzeug ziel={ziel} wert={werkzeug()} onWert={setWerkzeug} reihe={p.unterschreiben} /></Show>
             <Show when={modus() === 'layout'}><Layouteditor a={a} m={m} e={e} gilt={buero()['seite.vorlage'] ?? ''} setzen={setzen} blatt={blatt} jePx={jePx} blockTitel={(id) => stellschrauben(a, m, id).titel}

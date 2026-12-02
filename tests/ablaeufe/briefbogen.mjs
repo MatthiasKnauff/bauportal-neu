@@ -1,5 +1,5 @@
 // Briefbogen (wie bisher, Bürodatei wie das Logo): Verwaltung → Büro & Standort → Briefbogen als PDF hochladen – Vorschau,
-// Word-Vorlage „Briefpapier.docx“ (in Office unter Neu ▸ aus Vorlage: office.mjs), austauschen und entfernen jederzeit. Logo geht weiter.
+// Word-Vorlagen „Kopfbogen“ und „Geschäftsbrief“ (in Office unter Neu ▸ aus Vorlage: office.mjs), austauschen und entfernen jederzeit. Logo geht weiter.
 import { chromium } from 'playwright';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
@@ -28,7 +28,7 @@ await feld.locator('img').waitFor({ timeout: 60000 });
 ok(await feld.locator('img').evaluate((i) => i.complete && i.naturalWidth > 100), 'Vorschau des Briefbogens');
 const docx = await (await a.request.get(B + '/api/buero/datei/briefbogen.docx')).body();
 ok(docx.subarray(0, 2).toString() === 'PK' && docx.includes(Buffer.from('word/media/briefbogen1.png')), 'Word-Vorlage mit dem Briefbogen als Bild');
-ok(await feld.getByRole('link', { name: 'Word-Vorlage laden' }).count() === 1 && await feld.getByRole('button', { name: 'Anderen Briefbogen …' }).count() === 1, 'austauschen und laden');
+ok(await feld.getByRole('link', { name: 'Kopfbogen laden' }).count() === 1 && await feld.getByRole('link', { name: 'Geschäftsbrief laden' }).count() === 1 && await feld.getByRole('button', { name: 'Anderen Briefbogen …' }).count() === 1, 'austauschen und laden');
 // falsche Datei: bleibt beim Alten
 fc = a.waitForEvent('filechooser'); await feld.getByRole('button', { name: 'Anderen Briefbogen …' }).click();
 await (await fc).setFiles({ name: 'kein.pdf', mimeType: 'application/pdf', buffer: Buffer.from('kein PDF '.repeat(30)) });
@@ -38,7 +38,7 @@ ok(await feld.locator('img').count() === 1, 'kein PDF: Hinweis, der Briefbogen b
 { const S = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
   const pr = S.projekt.find((x) => !x.geloescht).id, lv = crypto.randomUUID();
   await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'lv', art: 'anlegen', objektId: lv, werte: { projekt: pr, nummer: '07', name: 'Briefbogen-Probe' } },
-    { id: crypto.randomUUID(), gesehen: 0, objekt: 'lv_position', art: 'anlegen', objektId: crypto.randomUUID(), werte: { projekt: pr, lv, oz: '01.0010', art: 'normal', kurztext: 'Probeposition', menge: 1, einheit: 'Stk' } }] } });
+    ...Array.from({ length: 70 }, (_x, i) => ({ id: crypto.randomUUID(), gesehen: 0, objekt: 'lv_position', art: 'anlegen', objektId: crypto.randomUUID(), werte: { projekt: pr, lv, oz: `01.${String(10 * (i + 1)).padStart(4, '0')}`, art: 'normal', kurztext: 'Probeposition', menge: 1, einheit: 'Stk' } }))] } });
   const r = await a.request.post(B + '/api/druck/pdf', { data: { ausdruck: 'ava.lv', objekt: lv } });
   const { writeFileSync } = await import('node:fs'); const { execFileSync } = await import('node:child_process');
   writeFileSync('/tmp/pruef/lv-briefbogen.pdf', await r.body());
@@ -51,10 +51,19 @@ ok(await feld.locator('img').count() === 1, 'kein PDF: Hinweis, der Briefbogen b
   const blatt = () => d.locator('.bogen').evaluate((b) => ({ bild: getComputedStyle(b).backgroundImage, oben: parseFloat(getComputedStyle(b).paddingTop) / 96 * 25.4, kopf: b.querySelector('.briefkopf') ? getComputedStyle(b.querySelector('.briefkopf')).display : 'keiner' }));
   let x = await blatt();
   ok(/briefbogen\.png/.test(x.bild) && x.oben >= 44 && x.kopf !== 'block' && x.kopf !== 'flex', 'Vorschau: Briefbogen unter der ersten Seite, Ränder wie im PDF ' + JSON.stringify(x));
+  // Seiten wie im PDF: keine Zeile im Fuß des Briefbogens oder über eine Seitengrenze
+  const blattSeiten = await d.locator('.bogen').evaluate((b) => {
+    const r = b.getBoundingClientRect(), px = r.width / (210 * 96 / 25.4), H = 297 * 96 / 25.4 * px;
+    const pad = parseFloat(getComputedStyle(b).paddingTop) * px, schlecht = [];
+    for (const z of b.querySelectorAll('tbody tr:not(.seitenwechsel)')) { const q = z.getBoundingClientRect(), t = q.top - r.top, u = q.bottom - r.top, n = Math.floor(t / H);
+      if (u > (n + 1) * H - (n === 0 ? 20 : 15) * 96 / 25.4 * px || (n === 0 && t < pad - 1)) schlecht.push(z.innerText.slice(0, 30)); }
+    return { wechsel: b.querySelectorAll('.seitenwechsel').length, schlecht, hoehe: Math.round(r.height / H * 10) / 10 };
+  });
+  ok(blattSeiten.wechsel >= 1 && !blattSeiten.schlecht.length && Number.isInteger(blattSeiten.hoehe), 'Vorschau in Seiten wie im PDF ' + JSON.stringify(blattSeiten));
   await d.locator('[data-stelle="seite"]').first().click(); await v.waitForTimeout(400);
   await d.getByRole('radio', { name: 'ohne', exact: true }).or(d.getByRole('button', { name: 'ohne', exact: true })).first().click(); await v.waitForTimeout(800);
   x = await blatt();
-  ok(x.bild === 'none' && x.oben < 44, 'Vorschau: „ohne“ – kein Briefbogen ' + JSON.stringify(x));
+  ok(!/briefbogen\.png/.test(x.bild) && x.oben < 44, 'Vorschau: „ohne“ – kein Briefbogen ' + JSON.stringify(x));
   await d.getByRole('radio', { name: 'auf der ersten Seite' }).or(d.getByRole('button', { name: 'auf der ersten Seite' })).first().click(); await v.waitForTimeout(500);
   await v.close(); }
 await feld.getByRole('button', { name: 'Entfernen' }).click(); await a.waitForTimeout(800);

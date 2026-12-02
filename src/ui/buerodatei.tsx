@@ -1,6 +1,6 @@
 // Bürodateien in Verwaltung → Büro & Standort (ein Baustein für Logo und Briefbogen): zeigen, hochladen, austauschen, entfernen.
 // Das Logo steht danach im Briefkopf jedes Ausdrucks (im Browser verkleinert, als PNG); aus dem Briefbogen (PDF) macht das
-// Bauportal die Word-Vorlage „Briefpapier.docx“ für Office.
+// Bauportal die Word-Vorlagen „Kopfbogen“ und „Geschäftsbrief“ für Office.
 import { Show, createSignal, type JSX } from 'solid-js';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { sicht } from './unterbau/abgleich';
@@ -27,8 +27,11 @@ const ARTEN: Record<'logo' | 'briefbogen', Art> = {
   logo: { titel: 'Logo', annehmen: 'image/png,image/jpeg,image/webp', typ: 'image/png', vorbereiten: (f) => verkleinern(f), vorschau: 'logo',
     leer: 'Noch kein Logo – es steht dann im Briefkopf jedes Ausdrucks.', fertig: 'Logo übernommen – es steht jetzt im Briefkopf der Ausdrucke.' },
   briefbogen: { titel: 'Briefbogen', annehmen: 'application/pdf,.pdf', typ: 'application/pdf', vorschau: 'briefbogen.png',
-    leer: 'Noch kein Briefbogen – als PDF hinterlegt, wird daraus die Word-Vorlage „Briefpapier“ für Office.', fertig: 'Briefbogen übernommen – in Office unter Neu ▸ aus Vorlage als „Briefpapier“.',
-    zusatz: () => <a class="knopf" href={`/api/buero/datei/briefbogen.docx?v=${encodeURIComponent(String(sicht.buero?.[BUERO_ID]?.werte.briefbogen ?? ''))}`} download="Briefpapier.docx">Word-Vorlage laden</a> },
+    leer: 'Noch kein Briefbogen – als PDF hinterlegt, werden daraus die Word-Vorlagen „Kopfbogen“ und „Geschäftsbrief“ (DIN 5008) für Office.',
+    fertig: 'Briefbogen übernommen – in Office unter Neu ▸ aus Vorlage als „Kopfbogen“ und „Geschäftsbrief“.',
+    zusatz: () => { const v = encodeURIComponent(String(sicht.buero?.[BUERO_ID]?.werte.briefbogen ?? ''));
+      return <><a class="knopf" href={`/api/buero/datei/briefbogen.docx?v=${v}`} download="Kopfbogen.docx">Kopfbogen laden</a>
+        <a class="knopf" href={`/api/buero/datei/geschaeftsbrief.docx?v=${v}`} download="Geschäftsbrief.docx">Geschäftsbrief laden</a></>; } },
 };
 
 export function BueroDatei(p: { name: 'logo' | 'briefbogen' }) {

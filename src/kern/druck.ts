@@ -435,7 +435,7 @@ export const CSS = (schrift: number) => `
   .formular .liste tbody tr:nth-child(even) td { background: #f6f7f8; }   /* feine Streifen statt Linien */
   .formular .liste .schmal { text-align: center; }
   .liste tr.frei td { height: 7mm; }
-  .mit-briefbogen .briefkopf { display: none; }   /* der Briefbogen bringt Kopf und Logo mit */
+  .mit-briefbogen .briefkopf, .mit-briefbogen .formkopf > .logo, .mit-briefbogen .formkopf > b { display: none; }   /* der Briefbogen bringt Kopf und Logo mit */
   /* wie bisher im LV-Ausdruck (ava_lvdruck.py): Kapitel mit Linie, Angaben mit kleiner Beschriftung in Großbuchstaben, Hinweis mit Strich links */
   .kapitel h2 { font-size: 1.35em; font-weight: 400; margin: 4mm 0 2.5mm; padding-bottom: 1mm; border-bottom: .2mm solid #bbb; break-after: avoid; }
   .angaben { margin-bottom: 2mm; } .angaben > div { display: flex; gap: 3mm; padding: .8mm 0; break-inside: avoid; }
@@ -721,7 +721,7 @@ export function druckSeiten(a: Ausdruck, m: ObjektModell, alle: Druckdaten[], e:
   const css = (t: string) => `"${t.replace(/[\\"]/g, '\\$&')}"`;
   const kopf = v.kopf ? alle.map((d, i) => `@page s${i} { @top-left { content: ${css(einsetzen(v.kopf!.links, m, d))}; font: ${schrift}; color: #444; } @top-right { content: ${css(einsetzen(v.kopf!.rechts, m, d))}; font: ${schrift}; color: #444; } }
   @page s${i}:first { @top-left { content: none; } @top-right { content: none; } }`).join('\n  ') : '';
-  const bb = briefbogen ? alle.map((_d, i) => `@page s${i}${briefbogen.alle ? '' : ':first'} { margin-top: ${briefbogen.oben}mm; margin-bottom: ${briefbogen.unten}mm; @bottom-left { content: none; } }`).join('\n  ') : '';
+  const bb = briefbogen ? alle.map((_d, i) => `@page s${i}${briefbogen.alle ? '' : ':first'} { margin-top: ${briefbogen.oben}mm; margin-bottom: ${briefbogen.unten}mm; @bottom-left { content: none; } @bottom-right { vertical-align: top; } }`).join('\n  ') : '';
   return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:${skript ? `; script-src 'sha256-${skript.hash}'` : ''}"><title>${sicher(a.titel)}</title><style>
   @page { size: ${papier(a, e, alle[0]).breite}mm ${papier(a, e, alle[0]).hoehe}mm; margin: ${r.oben}mm ${r.rechts}mm ${r.unten}mm ${r.links}mm;
     @bottom-right { content: "Seite " counter(page) " von " counter(pages); font: ${schrift}; color: #444; } }

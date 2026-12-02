@@ -14,7 +14,7 @@ import { FASSUNGEN, OFFICE_ENDUNGEN, OFFICE_NEU, ausDateiKennung, bearbeitbar, d
 import type { Benutzer } from './anmeldung';
 import { Dienstfehler, dienst, geheimnisLesen, geheimnisSetzen, meldeDienstfehler, ordnerDesProjekts, projektordnerVon, sauber, zugang, type Eintrag } from './ablage';
 import { darf, type Db } from './db';
-import { BRIEFPAPIER, buerodatei } from './buerodatei';
+import { BUERO_VORLAGEN, buerodatei } from './buerodatei';
 
 import { endungVon } from '../kern/ablageordner';
 import { istKennung } from '../kern/modell';
@@ -146,10 +146,13 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; umgebung: string
     try { return { ordner: o, liste: ((await (await dienst('/liste', { zugang: await zugang(db), pfad: o })).json()) as { eintraege: Eintrag[] }).eintraege.filter((x) => !x.ordner && bearbeitbar(x.name)) }; }
     catch (err) { if (err instanceof Dienstfehler && err.status === 404) return { ordner: o, liste: [] }; throw err; }
   };
-  // dazu „Briefpapier.docx“ aus dem Briefbogen des Büros (Verwaltung → Büro) – eine gleichnamige Datei im Ordner geht vor
-  const briefpapier = async (liste: Eintrag[]) => (!liste.some((x) => x.name === BRIEFPAPIER) && (await db.query("select 1 from kern_buerodatei where name = 'briefbogen.docx'")).rowCount ? [{ name: BRIEFPAPIER, art: 'docx' }] : []);
+  // dazu „Kopfbogen“ und „Geschäftsbrief“ aus dem Briefbogen des Büros (Verwaltung → Büro) – eine gleichnamige Datei im Ordner geht vor
+  const bueroVorlagen = async (liste: Eintrag[]) => {
+    const da = new Set((await db.query('select name from kern_buerodatei where name = any($1)', [BUERO_VORLAGEN.map((x) => x.datei)])).rows.map((x) => String(x.name)));
+    return BUERO_VORLAGEN.filter((v) => da.has(v.datei) && !liste.some((x) => x.name === v.name)).map((v) => ({ name: v.name, art: 'docx' }));
+  };
   app.get('/api/office/vorlagen', { preHandler: e.nurAngemeldet }, async (_req, reply) => {
-    try { const v = await vorlagen(); return { ordner: v.ordner, vorlagen: [...await briefpapier(v.liste), ...v.liste.map((x) => ({ name: x.name, art: OFFICE_ENDUNGEN[endungVon(x.name)] ?? '' }))] }; }
+    try { const v = await vorlagen(); return { ordner: v.ordner, vorlagen: [...await bueroVorlagen(v.liste), ...v.liste.map((x) => ({ name: x.name, art: OFFICE_ENDUNGEN[endungVon(x.name)] ?? '' }))] }; }
     catch (err) { return melde(reply, err); }
   });
   app.post('/api/office/neu', { preHandler: e.nurAngemeldet }, async (req, reply) => {
@@ -162,7 +165,7 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; umgebung: string
       let daten: Buffer, art: string;
       if (b.vorlage) {
         const v = await vorlagen(), x = v.liste.find((y) => y.name === b.vorlage);
-        const bp = !x && b.vorlage === BRIEFPAPIER ? await buerodatei(db, 'briefbogen.docx') : null;
+        const bv = x ? undefined : BUERO_VORLAGEN.find((y) => y.name === b.vorlage), bp = bv ? await buerodatei(db, bv.datei) : null;
         if (!x && !bp) throw new Dienstfehler('Diese Vorlage gibt es nicht mehr', 404);
         daten = bp ?? await lesen(db, v.ordner, x!.name); art = bp ? 'docx' : endungVon(x!.name);
       } else {
