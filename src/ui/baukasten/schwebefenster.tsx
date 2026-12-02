@@ -64,7 +64,7 @@ export function Schwebefenster(p: { titel: string; onZu: () => void; children: J
   return (
     <Portal><div class="schwebefenster" ref={feld} role="dialog" aria-label={p.titel}>
       <div class="schwebefenster-kopf" onPointerDown={ziehen} title="Am Kopf ziehen, um das Fenster zu verschieben – an der Ecke unten rechts die Größe ändern">
-        <span class="fenster-punkte" aria-hidden="true"><i /><i /><i /></span><strong>{p.titel}</strong>{p.kopfZusatz}
+        <strong>{p.titel}</strong>{p.kopfZusatz}
         <Show when={p.blaettern}>{(b) => <>
           <button type="button" class="knopf blaetter-pfeil" aria-label="Voriger Eintrag" title="vorheriger Eintrag (↑ oder Bild↑)" disabled={!b().vor} onClick={() => b().schritt(-1)}>↑</button>
           <button type="button" class="knopf blaetter-pfeil" aria-label="Nächster Eintrag" title="nächster Eintrag (↓ oder Bild↓)" disabled={!b().nach} onClick={() => b().schritt(1)}>↓</button></>}</Show>

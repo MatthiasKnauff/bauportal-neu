@@ -878,8 +878,6 @@ td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb,
 .schwebefenster-kopf strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(18 * var(--px)); }
 .schwebefenster-inhalt > * { width: 100%; }
 .blaetter-pfeil { width: calc(38 * var(--px)); height: calc(38 * var(--px)); padding: 0; font-size: calc(20 * var(--px)); margin-left: calc(4 * var(--px)); }   /* ↑ ↓ groß wie bisher */
-.fenster-punkte { display: inline-flex; gap: calc(5 * var(--px)); margin-right: calc(12 * var(--px)); flex: none; } /* wie bisher: drei Punkte oben links, der Titel rechts daneben */
-.fenster-punkte i { width: calc(10 * var(--px)); height: calc(10 * var(--px)); border-radius: 50%; background: color-mix(in srgb, var(--akzent) 60%, white); }
 .pos-bilder.immer > .feldgruppe-inhalt { padding-top: 0; }
 .details-frei { display: flex; flex-direction: column; min-height: 0; flex: 1; } .details-frei > .karte { flex: 1; width: auto; border: 0; box-shadow: none; }   /* die Breite gibt hier das Fenster vor, nicht die rechte Seite */
 .schwebe-karte { padding: calc(4 * var(--px)) calc(20 * var(--px)); min-height: 0; }
@@ -1183,6 +1181,8 @@ html[data-verlauf="zwei"]:not([data-rahmen="verlauf"]) :is(.platz-links, .platz-
 /* Fenster im Mac-Stil: Leuchtrand im Feld, Menüs mit Milchglas, drei Punkte in Akzentfarbe im Fenstertitel (Zierde) */
 html[data-fenster="mac"] :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus-visible { outline: none; box-shadow: 0 0 0 calc(3 * var(--px)) color-mix(in srgb, var(--akzent) 45%, transparent), inset 0 0 0 1px var(--akzent); }
 html[data-fenster="mac"] :is(.menue-liste, .kontextmenue, .auswahlliste-fenster) { background: color-mix(in srgb, var(--flaeche) 86%, transparent); backdrop-filter: blur(calc(18 * var(--px))) saturate(1.4); }
+/* nur im Mac-Stil, bei festen und beweglichen Fenstern gleich (02.12.2026) */
+html[data-fenster="mac"] .schwebefenster-kopf::before { content: ''; flex: none; height: calc(10 * var(--px)); width: calc(51 * var(--px)); margin-right: calc(10 * var(--px)); background: radial-gradient(circle, var(--akzent) calc(4.5 * var(--px)), transparent calc(5 * var(--px))) 0 0 / calc(17 * var(--px)) calc(10 * var(--px)) repeat-x; }
 html[data-fenster="mac"] .fenster::before { content: ''; flex: none; height: calc(10 * var(--px)); width: calc(51 * var(--px)); margin: calc(14 * var(--px)) 0 calc(-4 * var(--px)) calc(16 * var(--px)); background: radial-gradient(circle, var(--akzent) calc(4.5 * var(--px)), transparent calc(5 * var(--px))) 0 0 / calc(17 * var(--px)) calc(10 * var(--px)) repeat-x; }
 html[data-effekte="aus"] * { backdrop-filter: none !important; }
 /* Häkchen als Schalter – nur in Einstellungen; in Tabellen und Listen zum Auswählen bleiben Häkchen */
