@@ -141,6 +141,16 @@ export const dateien: Beipackzettel = {
   braucht: ['projekte'],
   objekte: [dokument, ablageregel, ablagewahl, skizzenstrich, planEinstellung, planGewerk, planversand],
   ablagerollen: ABLAGEROLLEN,
+  // Planversandliste wie bisher als PDF (quer): wer wann welche Pläne an wen
+  ausdrucke: [{
+    id: 'dateien.planversandliste', titel: 'Planversandliste', objekt: 'planversand', verzeichnis: true, format: 'quer',
+    dateiname: 'Planversandliste {filter} {datum}', fuss: '{buero} · Planversandliste vom {datum}', rolle: 'plaene',
+    bloecke: [
+      { id: 'kopf', art: 'briefkopf' },
+      { id: 'titel', art: 'titel', text: 'Planversandliste', unter: '{filter} · {anzahl}' },
+      { id: 'liste', art: 'verzeichnis', titel: 'Versand', spalten: ['datum', 'empfaenger', 'plaene', 'art', 'von'] },
+    ],
+  }],
   // Arten ohne eigene App (Entscheidung E2, 27.11.2026) – „Schaden / Versicherung“ bleibt Sonstiges Dokument mit Ordnerwahl
   dokumentarten: [
     { art: 'dokument', titel: 'Sonstiges Dokument', rolle: 'eingang', ansichten: ['dateien', 'alle', 'dokumente'], merkmale: [] },

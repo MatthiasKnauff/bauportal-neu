@@ -75,6 +75,10 @@ ok(anh.ok() && (await anh.body()).length === pdf.length, 'die Datei ist lesbar w
 // Planversandliste
 await a.getByRole('tab', { name: 'Planversandliste', exact: true }).click(); await a.waitForTimeout(600);
 ok(/Elektro Blitz GmbH/.test(await mitte.innerText()), 'Planversandliste zeigt den Versand');
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Drucken' }).click(); await a.waitForTimeout(2500);
+ok(/Planversandliste/.test(await a.locator('.druck-vorschau, .druck, [role=dialog]').first().innerText().catch(() => '')), 'Planversandliste drucken (wie bisher als PDF)');
+await a.keyboard.press('Escape'); await a.waitForTimeout(300);
+{ const x = a.getByRole('dialog').filter({ hasText: 'verwerfen' }); if (await x.count()) await x.getByRole('button', { name: /Verwerfen/ }).click(); }
 // Plotauftrag: Plotdienst vorgewählt, Ausführung im Text
 await a.getByRole('tab', { name: 'Pläne', exact: true }).click(); await mitte.locator('tbody tr:not([aria-hidden])').first().waitFor();
 await mitte.locator('tbody tr', { hasText: 'Grundriss EG' }).locator('input[type=checkbox]').first().check();
