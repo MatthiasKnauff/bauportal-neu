@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-02-baukosten-stand', zeit: '2026-12-02T09:00', stand: 'NEU', app: 'baukosten', ansicht: 'bauteile', titel: 'Baukosten: Stand festhalten, Gruppen umschaltbar, Handy',
+  { id: '2026-12-02-baukosten-stand', zeit: '2026-12-02T09:00', stand: '79cb0c8', app: 'baukosten', ansicht: 'bauteile', titel: 'Baukosten: Stand festhalten, Gruppen umschaltbar, Handy',
     text: 'Wie bisher hält eine Kostenermittlung ihren Stand der Bauteile fest. Ändert sich das Gebäudemodell, steht oben „Das Gebäudemodell hat sich geändert“ mit „Aus dem Gebäudemodell übernehmen“ – Preise und Mengen von Hand bleiben. Die Bauteile lassen sich nach Kostengruppe oder nach Bereich (Rohbau, Öffnungen, Weitere) gruppieren. Am Handy zeigt die App nur das Nötigste: Summe mit Genauigkeit, DIN 276 und die Bauteile.' },
   { id: '2026-12-02-app-baukosten', zeit: '2026-12-02T08:00', stand: '466b5e4', app: 'baukosten', ansicht: 'uebersicht', titel: 'Neue App Baukosten',
     text: 'Kosten aus den Bauteilen des Gebäudemodells wie bisher: Menge × Preis der Positionen ihres Aufbaus (auf heute und die Region umgerechnet). Übersicht mit Stufe nach DIN 276, Zuschlägen (Unvorhergesehenes, Baunebenkosten KG 700, Umsatzsteuer) und Genauigkeit mit Ziel je Stufe; Bauteile mit Menge und Preis von Hand; Kosten nach DIN 276; Mittelabfluss über den Bauzeitenplan. Mehrere Kostenermittlungen eines Projekts sind Versionen.' },
