@@ -69,6 +69,12 @@ export interface Nachschlag {
   felder: Feld[];
   gliederung: string[];       // Felder für den Baum links (z. B. Leistungsbereich, Gruppe)
   suche: string[];            // Felder, in denen die Suche sucht (Volltext, deutsch)
+  /** Verbund (wie bisher die Baudaten: alle Kataloge in einer Liste): die Einträge dieser Kataloge zusammen, in dieser Reihenfolge –
+   *  die erste Ebene der Gliederung ist dann der Katalog. objekt: dazu die Einträge eines Objekts mit gleichen Feldern (z. B. die
+   *  eigenen Positionen des Büros) unter dem Katalognamen „titel“, gegliedert nach „bereich“ – nur für wer das Objekt lesen darf. */
+  verbund?: { kataloge: string[]; objekt?: { name: string; titel: string; bereich: string };
+    /** Namen der ersten Ebene im Verbund anders zeigen (z. B. die Sammlung „Positionen“ als „Positionsdatenbank“) */
+    namen?: Record<string, string> };
 }
 
 /** Wege, eine neue Version anzulegen: aus der aktuellen, leer, aus einem anderen Projekt. */

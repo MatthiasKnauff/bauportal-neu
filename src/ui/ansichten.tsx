@@ -27,7 +27,7 @@ import { GebaeudeTeile } from './gebaeudeschritte';
 import { Kostenrahmen } from './kostenrahmen';
 import { KontaktOben, Kontaktwege, mitAnsprechpartner } from './kontaktwege';
 import { Nachschlagen } from './baukasten/nachschlagen';
-import { KORB_QUELLEN, KorbKnopf, korbStellschrauben } from './korb';
+import { KORB_QUELLEN, KorbKnopf, baudatenKnoepfe, korbStellschrauben } from './korb';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack, type JSX } from 'solid-js';
 import type { Ansicht, Beipackzettel } from '../kern/modul';
 import type { Zeile } from '../kern/befehl';
@@ -85,6 +85,7 @@ import { gewaehlteRechnung, setRechnungWahl } from './rechnungpruefen';
 import { naechsteOz, vergabenummer } from '../module/ava/rechnung';
 import { NeuigkeitenMail } from './neumail';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
+import { indexHeute } from '../module/kataloge/umrechnung';
 import { Balkenplan } from './balkenplan';
 import { PlanAblauf } from './planablauf';
 import { katalogAusProjekten } from './katalogausprojekten';
@@ -543,6 +544,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
   position: { kartenZusatz: (z) => <EigenePreise zeile={z} katalog /> },
   eigene_position: { kartenZusatz: (z) => <EigenePreise zeile={z} /> },
   importposition: { kartenZusatz: (z) => <EigenePreise zeile={z} katalog /> },
+  katalogposition: { kartenZusatz: (z) => <EigenePreise zeile={z} katalog={!String(z.id).startsWith('eigene_position:')} /> },
   // Zu-tun-Regeln: worum es geht und was die Schwelle bedeutet (die Liste der Regeln steht im Programm – nichts anlegen)
   zutun_regel: { kartenZusatz: (z) => { const r = ZUTUN_REGELN.find((x) => x.key === z.werte.regel); return <Show when={r}>{(x) => <p class="still-text">{x().text}{x().schwelle ? ` · Schwelle: ${x().schwelle!.titel} (${x().schwelle!.einheit}, ab Werk ${x().schwelle!.wert})` : ' · ohne Schwelle'}</p>}</Show>; } },
   importkatalog: { kartenZusatz: (z) => <Show when={darf('importkatalog', 'schreiben')}><ImportKatalogKarte katalog={z} /></Show> },
@@ -887,7 +889,11 @@ export function AnsichtZeigen(p: { modul: Beipackzettel; ansicht: Ansicht }) {
   if (p.ansicht.nachschlag) {
     // Positionen der Kataloge lassen sich im Korb sammeln (wie bisher): Knopf an der Karte, rechte Maustaste, Reiter „Korb“ rechts
     const nn = p.ansicht.nachschlag, zusatz = kartenZusatz(nn), mitKorb = (KORB_QUELLEN as readonly string[]).includes(nn);
-    return <Nachschlagen schluessel={`${p.modul.id}.${p.ansicht.id}`} nachschlag={p.modul.nachschlagen!.find((n) => n.name === nn)!} knoepfe={ANSICHT_ANPASSUNG[`${p.modul.id}.${p.ansicht.id}`]?.knoepfe?.({})}
+    // alle Kataloge in einer Liste (wie bisher die Baudaten): links „Kataloge“, Filter wie in jeder Liste, oben ＋ Eigene Position und Korb
+    const verbund = !!p.modul.nachschlagen!.find((n) => n.name === nn)?.verbund;
+    return <Nachschlagen schluessel={`${p.modul.id}.${p.ansicht.id}`} nachschlag={p.modul.nachschlagen!.find((n) => n.name === nn)!}
+      knoepfe={[...(verbund ? baudatenKnoepfe(nn) : []), ...(ANSICHT_ANPASSUNG[`${p.modul.id}.${p.ansicht.id}`]?.knoepfe?.({}) ?? [])]}
+      {...(verbund ? { filtern: true, baumTitel: 'Kataloge', alleTitel: 'Alle Kataloge', linksUnten: <PreiseLinks /> } : {})}
       zusatz={mitKorb ? (z) => <><KorbKnopf quelle={nn} zeile={z} />{zusatz?.(z)}</> : zusatz} {...(mitKorb ? korbStellschrauben(nn) : {})} />;
   }
   return <ObjektAnsicht schluessel={`${p.modul.id}.${p.ansicht.id}`} modell={modell(p.ansicht.objekt!)} baum={p.ansicht.baum} linksFilter={p.ansicht.linksFilter} suchArten={p.ansicht.suchArten} anpassung={anpassung(p.ansicht.objekt!, `${p.modul.id}.${p.ansicht.id}`)} fest={p.ansicht.filter ? () => p.ansicht.filter! : undefined} />;
@@ -901,3 +907,15 @@ export const FENSTER: Record<string, (zu: () => void, oeffne: (id: string) => vo
 
 /** Apps mit eigener Handyansicht (Beipackzettel handy: 'eigen'): am Handy steht sie statt der Ansichten. */
 export const HANDY_APPS: Record<string, () => JSX.Element> = { ava: () => <AvaHandy />, bauzeitenplan: () => <BauzeitenplanHandy />, baukosten: () => <BaukostenHandy /> };
+
+/** Links unter den Katalogen (wie bisher „Preise“): womit die Katalogpreise auf heute und die Region umgerechnet werden. */
+function PreiseLinks(): JSX.Element {
+  const h = () => indexHeute(lebende('baupreisindex').map((x) => ({ jahr: Number(x.werte.jahr), quartal: String(x.werte.quartal ?? ''), wohn: Number(x.werte.wohn), buero: Number(x.werte.buero), gewerbe: Number(x.werte.gewerbe) })));
+  const b = () => sicht.buero?.[BUERO_ID]?.werte;
+  return <div class="preise-links">
+    <h3>Preise</h3>
+    <p class="still-text klein-text">netto, umgerechnet auf heute<br />
+      {h() ? `Baupreisindex ${h()!.wohn.toLocaleString('de-DE', { maximumFractionDigits: 1 })} (${h()!.jahr} ${h()!.quartal}, 2021 = 100)` : 'noch kein Baupreisindex'}<br />
+      {`${String(b()?.regionalfaktor_name || 'Bundesdurchschnitt')} × ${(Number(b()?.regionalfaktor) || 1).toLocaleString('de-DE', { maximumFractionDigits: 3 })}`}</p>
+  </div>;
+}

@@ -14,7 +14,7 @@ await zu(a, 'Verwaltung'); await a.getByRole('tab', { name: 'Updates', exact: tr
   const d = a.getByRole('dialog'); await d.getByRole('button', { name: 'Übernehmen' }).and(a.locator(':not([disabled])')).waitFor({ timeout: 120000 });
   await d.getByRole('button', { name: 'Übernehmen' }).click(); await d.waitFor({ state: 'detached', timeout: 120000 }); }
 await zu(a, 'Baudaten'); await a.getByRole('tab', { name: 'Positionen', exact: true }).click();
-await a.getByLabel('Suchen', { exact: true }).fill('012.02.004.01001'); await a.waitForTimeout(900);
+await a.locator('.suche[aria-label="Suchen"]').fill('012.02.004.01001'); await a.waitForTimeout(900);
 await a.locator('tbody tr:not([aria-hidden])').first().click();
 const karte = a.locator('.platz-rechts');
 await karte.getByText(/Eigene Preise/).first().waitFor();

@@ -2417,3 +2417,7 @@ tr.im-korb > td:first-child { box-shadow: inset calc(3 * var(--px)) 0 0 var(--ak
 .korb-nr { color: var(--text-still); font-variant-numeric: tabular-nums; }
 .korb-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .korb-eh { color: var(--text-still); }
+/* Baudaten links unter den Katalogen (wie bisher „Preise“) */
+.preise-links { padding: calc(10 * var(--px)) calc(12 * var(--px)); }
+.preise-links h3 { margin: 0 0 calc(4 * var(--px)); font-size: calc(14 * var(--px)); }
+.preise-links p { margin: 0; line-height: 1.45; }

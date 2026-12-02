@@ -33,10 +33,22 @@ await a.waitForTimeout(800);
 ok((await a.locator(Z).first().innerText()).includes('012.02'), 'Suche nach Nummer');
 await a.getByRole('searchbox', { name: 'Suchen' }).fill('');
 await a.getByText(/70\.780 Positionen/).waitFor();
+// wie bisher alle Kataloge in einer Liste: links „Kataloge“ mit „Alle Kataloge“; Filter wie in jeder Liste (Filterzeile, Enter → Kasten links)
+ok(await a.getByRole('treeitem', { name: /^Alle Kataloge/ }).count() === 1 && /Baupreisindex \d/.test(await a.locator('.preise-links').innerText()), 'links „Alle Kataloge“, darunter der Stand der Preise');
+{ const vorher = await a.locator('.zaehler').innerText();
+  await a.getByLabel('Einheit filtern', { exact: true }).fill('St'); await a.waitForTimeout(1200);
+  const z1 = await a.locator('.zaehler').innerText();
+  ok(z1 !== vorher && (await a.locator(Z).allInnerTexts()).slice(0, 5).every((t) => /\bSt\b/.test(t)), `Filterzeile: Einheit „St“ (${z1})`);
+  await a.getByLabel('Einheit filtern', { exact: true }).press('Enter'); await a.waitForTimeout(800);
+  ok(await a.locator('.filterkasten').count() === 1 && await a.locator('.zaehler').innerText() === z1, 'Enter: fester Filter links als Kasten');
+  await a.locator('.filterkasten .filterwert-text').first().click(); await a.waitForTimeout(1200);
+  ok(await a.locator('.zaehler').innerText() !== z1 && (await a.locator(Z).allInnerTexts()).slice(0, 5).every((t) => !/\tSt\t/.test(t)), 'Klick: NICHT – alle außer St');
+  await a.locator('.filterkasten .filter-x').first().click(); await a.waitForTimeout(1200);
+  ok(await a.locator('.zaehler').innerText() === vorher, 'Filter weg: wieder alle'); }
 // Baum: Sammlung → Leistungsbereich
-await a.getByRole('treeitem', { name: /^Positionen/ }).click();
+await a.getByRole('treeitem', { name: /^Positionsdatenbank/ }).click();
 await a.waitForTimeout(800);
-ok(!/70\.780/.test(await a.locator('.zaehler').innerText()), `Baum: Sammlung „Positionen“ (${await a.locator('.zaehler').innerText()})`);
+ok(!/70\.780/.test(await a.locator('.zaehler').innerText()), `Baum: Katalog „Positionsdatenbank“ (${await a.locator('.zaehler').innerText()})`);
 // Blättern: ans Ende rollen holt die nächste Seite
 const hoehe = () => a.locator('.tabelle-rollen').first().evaluate((el) => el.scrollHeight);
 const vorher = await hoehe();

@@ -1,4 +1,4 @@
-// Baudaten → Kataloge einlesen: eine GAEB-Datei als Katalog des Büros, in „Eingelesene Kataloge“ blättern, neu einlesen ersetzt, löschen
+// Baudaten → Import: eine GAEB-Datei als Katalog des Büros, unter Positionen (alle Kataloge) blättern, neu einlesen ersetzt, löschen
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -18,7 +18,7 @@ await zu(a, 'Verwaltung'); await a.getByRole('tab', { name: 'Updates', exact: tr
   await kasten.getByRole('button', { name: 'Einspielen' }).click();
   const d = a.getByRole('dialog'); await d.getByRole('button', { name: 'Übernehmen' }).and(a.locator(':not([disabled])')).waitFor({ timeout: 120000 });
   await d.getByRole('button', { name: 'Übernehmen' }).click(); await d.waitFor({ state: 'detached', timeout: 120000 }); }
-await zu(a, 'Baudaten'); await a.getByRole('tab', { name: 'Kataloge einlesen', exact: true }).click();
+await zu(a, 'Baudaten'); await a.getByRole('tab', { name: 'Import', exact: true }).click();
 const einlesen = async (neu) => {
   const d = a.getByRole('dialog');
   const [w] = await Promise.all([a.waitForEvent('filechooser'), d.getByRole('button', { name: 'Datei wählen …' }).click()]); await w.setFiles('/tmp/pruef/Muster_Katalog_07-19.X84');
@@ -36,7 +36,8 @@ await a.getByRole('button', { name: 'Neu einlesen …' }).click();
 await einlesen(false);
 await a.getByText(/der bisherige Stand ist ersetzt/).waitFor();
 ok(await a.locator(Z).count() === 1, 'neu einlesen ersetzt (kein zweiter Katalog)');
-await a.getByRole('tab', { name: 'Eingelesene Kataloge', exact: true }).click();
+await a.getByRole('tab', { name: 'Positionen', exact: true }).click();   // wie bisher alle Kataloge in einer Liste – links der Katalog
+await a.getByRole('treeitem', { name: /Musterkatalog/ }).first().click();
 await a.getByText(/^2 Positionen$/).waitFor();
 ok(await a.getByRole('treeitem', { name: /Musterkatalog/ }).count() === 1, 'Baum: Katalog → Leistungsbereich');
 await a.locator('tbody tr:not([aria-hidden])', { hasText: 'KS-Mauerwerk' }).click();
@@ -44,14 +45,13 @@ ok(/Preis heute/i.test(await a.locator('.platz-rechts').innerText()) && /Bauprei
 ok(/62,5/.test(await a.locator('.platz-rechts').innerText()) || (await a.locator('.platz-rechts input').evaluateAll((l) => l.map((x) => x.value))).some((v) => /62[.,]5/.test(v)), 'Position mit Preis aus dem X84');
 { const [dl] = await Promise.all([a.waitForEvent('download'), a.getByRole('button', { name: 'Excel', exact: true }).click()]);
   ok(/^Positionen \d{4}-\d\d-\d\d\.xlsx$/.test(dl.suggestedFilename()), 'Excel: alle gezeigten Positionen – ' + dl.suggestedFilename()); }
-await a.getByRole('tab', { name: 'Kataloge einlesen', exact: true }).click();
+await a.getByRole('tab', { name: 'Import', exact: true }).click();
 await a.locator(Z, { hasText: 'Musterkatalog' }).click();
 await a.getByRole('button', { name: 'Katalog löschen …' }).click();
 await a.getByRole('dialog', { name: 'Katalog löschen?' }).getByRole('button', { name: 'Löschen' }).click();
 await a.getByText(/ist gelöscht/).waitFor();
-await a.getByRole('tab', { name: 'Eingelesene Kataloge', exact: true }).click();
-await a.getByText(/Noch keine Positionen|0 Positionen/).first().waitFor();
-ok(true, 'Löschen nimmt die Positionen mit');
+await a.getByRole('tab', { name: 'Positionen', exact: true }).click(); await a.waitForTimeout(800);
+ok(await a.getByRole('treeitem', { name: /Musterkatalog/ }).count() === 0, 'Löschen nimmt die Positionen mit');
 await a.screenshot({ path: '/tmp/pruef/katalogimport.png' });
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

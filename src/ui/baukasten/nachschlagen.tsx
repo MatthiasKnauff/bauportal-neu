@@ -11,6 +11,8 @@ import { Baum, type Knoten } from './baum';
 import { Tabelle } from './tabelle';
 import { Detailkarte } from './detailkarte';
 import { ReiterOhneWahl, type KartenReiter } from './kartenrahmen';
+import { Filterkaesten, type FilterArt } from './filterkaesten';
+import { LEER, enthaeltDazu, type Bedingung } from '../../kern/filterbedingung';
 import type { Menuepunkt } from './kontextmenue';
 import { herunterladen } from './herunterladen';
 import { xlsxSchreiben } from '../../kern/xlsx';
@@ -30,7 +32,12 @@ const holen = async <T,>(adresse: string): Promise<T> => {
  *  z. B. der Korb der Positionen) – mit gewählter Zeile an ihrer Karte, sonst neben dem Hinweis. */
 export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zusatz?: (z: Zeile) => JSX.Element; knoepfe?: Knopf[];
   zeilenMenue?: (z: Zeile) => Menuepunkt[]; zeilenKlasse?: (z: Zeile) => Record<string, boolean>;
-  detailsReiter?: { reiter: KartenReiter[]; wahl: () => string | null; onWahl: (titel: string | null) => void } }) {
+  detailsReiter?: { reiter: KartenReiter[]; wahl: () => string | null; onWahl: (titel: string | null) => void };
+  /** filtern: Filter wie in jeder Liste (Filterzeile im Spaltenkopf, Enter macht den Filter fest – links als Kasten, UND/ODER/NICHT), am Server
+   *  gerechnet; baumTitel/alleTitel: Beschriftung links (z. B. „Kataloge“ und „Alle Kataloge“ wie bisher in den Baudaten) */
+  filtern?: boolean; baumTitel?: string; alleTitel?: string;
+  /** unter dem Baum links (z. B. der Stand der Preise wie bisher in den Baudaten) */
+  linksUnten?: JSX.Element }) {
   const n = p.nachschlag;
   // Für Tabelle und Karte wie ein Objekt beschrieben – ohne Rechte zum Schreiben
   const m: ObjektModell = { name: n.name, titel: n.titel, titelMehrzahl: n.titelMehrzahl, anzeigeFeld: n.anzeigeFeld, felder: n.felder, rechte: { lesen: [], schreiben: [], loeschen: [] } };
@@ -42,6 +49,13 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zu
   const [fehler, setFehler] = createSignal('');
   const [aeste, setAeste] = createSignal<{ pfad: string[]; anzahl: number }[]>([]);
   let abfrage = 0, laedt = false;
+  // Filter: was in der Filterzeile steht, filtert schon mit; mit Enter wandert es als fester Filter nach links (kern/filterbedingung)
+  const [bed, setBed] = createSignal<Bedingung>(LEER);
+  const [entwurf, setEntwurf] = createSignal<Record<string, string>>({});
+  const wirksam = createMemo(() => Object.entries(entwurf()).reduce((b, [f, t]) => enthaeltDazu(b, `f:${f}`, t), bed()));
+  const spalteFest = (feld: string, text: string) => { setBed(enthaeltDazu(bed(), `f:${feld}`, text)); setEntwurf({ ...entwurf(), [feld]: '' }); };
+  const arten = (): FilterArt[] => n.felder.map((f) => ({ key: `f:${f.name}`, titel: f.titel, werte: () => [] }));
+  const mitFilter = (q: URLSearchParams) => { if (wirksam().gruppen.length) q.set('bed', JSON.stringify(wirksam())); return q; };
 
   holen<{ aeste: { pfad: string[]; anzahl: number }[] }>(`/api/nachschlagen/${n.name}/gliederung`).then((r) => setAeste(r.aeste), () => setFehler('Die Gliederung ließ sich nicht laden.'));
   const knoten = createMemo((): Knoten[] => {
@@ -57,12 +71,12 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zu
       });
     }
     const ohneLeere = (l: Knoten[]): Knoten[] => l.map((x) => ({ ...x, kinder: x.kinder?.length ? ohneLeere(x.kinder) : undefined }));
-    return [{ id: '', titel: `Alle ${n.titelMehrzahl}`, anzahl: aeste().reduce((s, a) => s + a.anzahl, 0), kinder: ohneLeere(wurzel.kinder!) }];
+    return [{ id: '', titel: p.alleTitel ?? `Alle ${n.titelMehrzahl}`, anzahl: aeste().reduce((s, a) => s + a.anzahl, 0), kinder: ohneLeere(wurzel.kinder!) }];
   });
 
   const seite = async (von: number) => {
     const nr = ++abfrage; laedt = true;
-    const q = new URLSearchParams({ suche: suche(), von: String(von) });
+    const q = mitFilter(new URLSearchParams({ suche: suche(), von: String(von) }));
     if (ast()) q.set('pfad', JSON.stringify(ast().split(TRENNER)));
     try {
       const r = await holen<{ gesamt: number; zeilen: { id: string; werte: Zeile['werte'] }[] }>(`/api/nachschlagen/${n.name}?${q}`);
@@ -74,13 +88,13 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zu
   };
   // Suche (kurz verzögert, damit nicht jeder Buchstabe fragt) und Ast links fragen neu
   let warte: ReturnType<typeof setTimeout> | undefined;
-  createEffect(on([suche, ast], () => { clearTimeout(warte); warte = setTimeout(() => void seite(0), 200); }));
+  createEffect(on([suche, ast, wirksam], () => { clearTimeout(warte); warte = setTimeout(() => void seite(0), 200); }));
   const weiter = () => { if (!laedt && gesamt() !== null && zeilen().length < gesamt()!) void seite(zeilen().length); };
 
   const zeile = () => zeilen().find((z) => z.id === gewaehlt());
   // Excel (wie bisher der Export der Baudaten): alles, was Suche und Ast gerade zeigen, mit allen Angaben
   const excel = async () => {
-    const q = new URLSearchParams({ suche: suche() });
+    const q = mitFilter(new URLSearchParams({ suche: suche() }));
     if (ast()) q.set('pfad', JSON.stringify(ast().split(TRENNER)));
     try {
       const r = await holen<{ abgeschnitten: boolean; zeilen: Zeile['werte'][] }>(`/api/nachschlagen/${n.name}/alle?${q}`);
@@ -99,10 +113,12 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zu
         <input class="suche" type="search" placeholder={`${n.titelMehrzahl} durchsuchen (Nummer oder Text)`} aria-label="Suchen" value={suche()} onInput={(e) => setSuche(e.currentTarget.value)} />
         <span class="zaehler">{zaehler()}</span>
       </>}
-      baum={<Baum titel={`Gliederung ${n.titelMehrzahl}`} knoten={knoten()} gewaehlt={ast()} onWahl={setAst} />}
+      baum={<><Show when={p.filtern}><Filterkaesten bedingung={bed()} arten={arten()} onAendern={setBed} /></Show>
+        <Baum titel={p.baumTitel ?? `Gliederung ${n.titelMehrzahl}`} knoten={knoten()} gewaehlt={ast()} onWahl={setAst} />{p.linksUnten}</>}
       inhalt={<>
         <Show when={fehler()}><p class="still-text" role="alert">{fehler()}</p></Show>
         <Tabelle modell={m} zeilen={zeilen()} gewaehlt={gewaehlt()} onWahl={(id) => { setGewaehlt(id); if (id) p.detailsReiter?.onWahl(null); }} reihenfolgeFest onEnde={weiter} zeilenMenue={p.zeilenMenue} zeilenKlasse={p.zeilenKlasse}
+          filter={p.filtern ? entwurf() : undefined} onFilter={p.filtern ? (f, t) => setEntwurf({ ...entwurf(), [f]: t }) : undefined} onFilterFest={p.filtern ? spalteFest : undefined}
           leer={gesamt() === 0 ? (aeste().length ? 'Kein Treffer.' : `Noch keine ${n.titelMehrzahl} – sie kommen über Verwaltung → Updates.`) : 'lädt …'} />
       </>}
       details={zeile() ? <Show when={zeile()}>{(z) => <Detailkarte modell={m} zeile={z()} onZu={() => setGewaehlt(null)} zusatz={p.zusatz}

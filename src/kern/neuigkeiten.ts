@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-02-baudaten-wie-bisher', zeit: '2026-12-02T16:00', stand: 'NEU', app: 'kataloge', ansicht: 'positionen', titel: 'Baudaten wie bisher: alle Kataloge in einer Liste',
+    text: 'Positionen zeigt wieder alle Kataloge zusammen: Positionsdatenbank, eingelesene Kataloge und die eigenen Positionen des Büros – links „Kataloge“ mit „Alle Kataloge“ und darunter der Stand der Preise. Gefiltert wird wie in den Adressen: in der Filterzeile der Tabelle tippen, Enter macht den Filter fest (links als Kasten, mit UND, ODER, NICHT). Oben „Eigene Position“ und „Korb“. Die Ansichten sind geordnet wie bisher: Baudaten, Werkzeuge (Vorbemerkungen, Baupreisindex, Import), Kataloge.' },
   { id: '2026-12-02-korb', zeit: '2026-12-02T14:30', stand: '4eadc40', app: 'kataloge', ansicht: 'positionen', titel: 'Baudaten: Korb wie bisher',
     text: 'In den Baudaten Positionen sammeln: an der Karte „＋ In den Korb“ oder mit der rechten Maustaste; rechts im Reiter „Korb“ einzeln herausnehmen oder leeren (Rückgängig wie überall). In der Ausschreibung steht er in der Kopierquelle als „Baudaten-Korb“ – nach dem Übernehmen fragt das Bauportal, ob die übernommenen Positionen aus dem Korb sollen. Der Korb gehört dir und gilt auf allen Geräten.' },
   { id: '2026-12-02-office-90', zeit: '2026-12-02T14:25', stand: '4eadc40', app: 'dateien', titel: 'Office: Oberfläche auf 90 %',

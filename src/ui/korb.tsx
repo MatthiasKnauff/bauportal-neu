@@ -8,10 +8,13 @@ import { ausfuehrenMehrere, lebende, rueckgaengig } from './unterbau/abgleich';
 import { ich, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import type { Menuepunkt } from './baukasten/kontextmenue';
+import type { Knopf } from './baukasten/menueleiste';
+import { karteOeffnen } from './kartendialog';
+import { darf } from './unterbau/api';
 import type { KartenReiter } from './baukasten/kartenrahmen';
 
 /** Kataloge, aus denen gesammelt wird (Nachschlagen der Baudaten). */
-export const KORB_QUELLEN = ['position', 'importposition'] as const;
+export const KORB_QUELLEN = ['position', 'importposition', 'katalogposition'] as const;
 
 /** Meine Positionen im Korb, in der Reihenfolge, in der sie dazukamen. */
 export const korb = (): Zeile[] => lebende('korb_position').filter((x) => x.werte.benutzer === ich().id).sort((a, b) => Number(a.werte.reihe ?? 0) - Number(b.werte.reihe ?? 0));
@@ -69,4 +72,19 @@ export function korbStellschrauben(quelle: string): { zeilenMenue: (z: Zeile) =>
     zeilenKlasse: (z) => ({ 'im-korb': !!eintrag(quelle, z.id) }),
     detailsReiter: { reiter: [{ titel: 'Korb', inhalt: () => <KorbListe /> }], wahl: reiterWahl, onWahl: setReiterWahl },
   };
+}
+
+/** ＋ Eigene Position (wie bisher oben in den Baudaten): legt sie an und öffnet ihre Karte – Kurztext und alles Weitere dort. */
+function eigeneNeu(): void {
+  const id = neueKennung();
+  ausfuehrenMehrere([{ objekt: 'eigene_position', art: 'anlegen', objektId: id, werte: { kurz: 'Neue eigene Position' } }], 'Eigene Position anlegen');
+  karteOeffnen({ objekt: 'eigene_position', id, titel: 'Eigene Position' });
+}
+
+/** Oben in den Baudaten (wie bisher): ＋ Eigene Position und der Korb mit Anzahl (zeigt rechts den Reiter „Korb“). */
+export function baudatenKnoepfe(_quelle: string): Knopf[] {
+  return [
+    ...(darf('eigene_position', 'schreiben') ? [{ titel: 'Eigene Position', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => eigeneNeu() }] : []),
+    { titel: `Korb${korb().length ? ` ${korb().length}` : ''}`, zeichen: 'liste', gruppe: 'Korb', an: reiterWahl() === 'Korb', tun: () => setReiterWahl(reiterWahl() === 'Korb' ? null : 'Korb') },
+  ];
 }

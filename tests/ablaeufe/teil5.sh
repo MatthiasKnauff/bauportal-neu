@@ -36,3 +36,5 @@ lauf; timeout 250 node bzp.mjs >/dev/null 2>&1; echo "bzpklapp: $(timeout 120 no
 lauf; echo "adrprojekt: $(timeout 300 node adrprojekt.mjs 2>&1 | grep -cE "^FEHLT|Error")"
 lauf; echo "uebertrag: $(timeout 300 node uebertrag.mjs 2>&1 | grep -cE "^FEHLT|Error")"
 lauf; timeout 300 node ava.mjs >/dev/null 2>&1; timeout 400 node positionen.mjs >/dev/null 2>&1; echo "korb: $(timeout 300 node korb.mjs 2>&1 | grep -cE "^FEHLT|Error")"
+lauf; echo "eigene: $(timeout 300 node eigene.mjs 2>&1 | grep -cE "^FEHLT|Error")"
+lauf; echo "katalogimport: $( (cd ../.. && timeout 300 node tests/ablaeufe/katalogimport.mjs) 2>&1 | grep -cE "^FEHLT|Error")"
