@@ -23,6 +23,7 @@ import { langtextMenue, ErgaenzungFenster } from './textergaenzung';
 import { LvQuellenLeiste } from './lvquelle';
 import { NeuesLv } from './neueslv';
 import { projektId } from './projekt';
+import { AusBaukosten } from './baukosten';
 import { lvFolge, lvReiter, lvVon, lvWaehlen, setLvBefehle, setLvReiter } from './avakopf';
 import { druckOeffnen } from './druck';
 import { positionZeigen, setZuZeigen, zuZeigen } from './lvzeigen';
@@ -312,6 +313,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   };
   const loeschen = () => { if (p.struktur && zeilenLoeschen(wahl.gewaehlt())) wahl.setMarkiert(null); };
   const [numFenster, setNumFenster] = createSignal(false);
+  const [ausBaukosten, setAusBaukosten] = createSignal(false);
   const neuNummerieren = (m: OzMaske) => {
     const n = nummerieren(zeilen(), m), alt = String(lv()?.werte.oz_maske ?? ''), neuM = maskeSchreiben(m);
     if (!n.size && alt === neuM) { hinweis('Die Ordnungszahlen stimmen schon.'); return; }
@@ -399,6 +401,8 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
       { titel: 'Position', zeichen: 'neu', gruppe: 'Neu', gesperrt: gesperrt(), tun: () => neu(false) },
       { titel: 'Nummerieren', zeichen: 'liste', gruppe: 'Bearbeiten', gesperrt: gesperrt() || !zeilen().length, tun: () => setNumFenster(true) }] : []),
     ...(p.struktur && lv() ? [{ titel: 'Baudaten', zeichen: 'kopieren', gruppe: 'Bearbeiten', an: lvReiter() === 'Baudaten', tun: () => setLvReiter(lvReiter() === 'Baudaten' ? null : 'Baudaten') },
+      // wie bisher: Bauteile mit Mengen und Schätzpreisen aus einer Kostenermittlung (App Baukosten)
+      { titel: 'Aus Baukosten', zeichen: 'kosten', gruppe: 'Bearbeiten', gesperrt: gesperrt(), tun: () => setAusBaukosten(true) },
       ...(darf('dokument', 'schreiben') ? [{ titel: 'Dokument ablegen', zeichen: 'datei_hoch', gruppe: 'Bearbeiten',
         tun: () => dateiWaehlen('.pdf,.jpg,.jpeg,.png,.webp,.tif,.tiff', (d) => dokumenteAblegen([d], { quelle: `LV ${[lv()!.werte.nummer, lv()!.werte.name].filter(Boolean).join(' ')}` }), { mehrere: true }) }] : [])] : []),
     ...(p.knoepfe?.() ?? []),
@@ -594,6 +598,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   return (
     <div class="lvt" ref={flaeche} tabIndex={0} onKeyDown={taste} role="treegrid" aria-label="Leistungsverzeichnis">
       <Show when={p.struktur}><LvExcelFenster /><LvAusDateiFenster /></Show>
+      <Show when={ausBaukosten() && lv()}><AusBaukosten lv={lv()!} onZu={() => setAusBaukosten(false)} /></Show>
       <Show when={p.struktur && neuFenster() && projektId()}><NeuesLv projekt={projektId()!} onZu={() => setNeuFenster(false)} onFertig={(id, weg) => { lvWaehlen(p.m, id); setLvZu(false); if (weg === 'modell') setLvReiter('Bauteile'); }} /></Show>
       <Show when={lv()} fallback={<p class="still-text">Noch kein Leistungsverzeichnis – oben unter Neu „LV“ anlegen.</p>}>
         <Show when={p.struktur && vorbem()}>

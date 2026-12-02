@@ -66,7 +66,7 @@ function lvBefehle(lv: Zeile, a: Abgleich): Vorlage[] {
     const zeile: LvZeile = { id, ebene: titel ? (ordnung.find((x) => x.id === titel)?.ebene ?? 0) + 1 : 0, titel: z.art === 'titel', oz: '', eltern: titel };
     if (vor) ordnung.splice(nach + 1, 0, zeile); else ordnung.push(zeile);
     schluessel.set(id, z.schluessel);
-    neuWerte.set(id, { projekt: lv.werte.projekt ?? null, lv: lv.id, art: z.art, kurztext: z.kurztext, langtext: z.langtext || null, menge: z.menge, einheit: z.einheit || null, quelle: z.schluessel, ...(z.katalog ? { katalog: z.katalog } : {}) });
+    neuWerte.set(id, { projekt: lv.werte.projekt ?? null, lv: lv.id, art: z.art, kurztext: z.kurztext, langtext: z.langtext || null, menge: z.menge, einheit: z.einheit || null, quelle: z.schluessel, ...(z.katalog ? { katalog: z.katalog } : {}), ...(z.ep != null ? { ep: z.ep } : {}) });
   }
   const oz = nummerieren(ordnung, maskeLesen(lv.werte.oz_maske));
   const befehle: Vorlage[] = [...neuWerte].map(([id, w]) => ({ objekt: 'lv_position', art: 'anlegen' as const, objektId: id, werte: { ...w, oz: oz.get(id) ?? '' } }));

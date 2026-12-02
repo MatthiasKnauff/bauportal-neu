@@ -94,6 +94,7 @@ export function bvStand(schluessel: string, eintrag: Werte | undefined, dateien:
 export interface Quellen {
   projekt: Werte; antrag: Werte; buero: Werte; ich: { id: string; werte: Werte };
   gebaeude: Werte[];          // Gebäude der gültigen Version des Gebäudemodells
+  kosten?: { name: string; kg300: number; kg400: number };   // gültige Kostenermittlung (App Baukosten), netto
 }
 const MASSNAHME_ART: Record<string, string> = { Neubau: 'Errichtung', Umbau: 'Änderung', Erweiterung: 'Erweiterung', 'Sanierung / Modernisierung': 'Änderung', Instandsetzung: 'Änderung', Abbruch: 'Abbruch' };
 const summe = (g: Werte[], n: string): number | null => { const z = g.map((x) => Number(x[n])).filter((x) => Number.isFinite(x) && x > 0); return z.length ? Math.round(z.reduce((a, b) => a + b, 0) * 10) / 10 : null; };
@@ -112,6 +113,9 @@ export function vorschlaege(q: Quellen): Record<string, { wert: Wert; von: strin
   setze('antrag.bezeichnung', q.projekt.beschreibung || q.projekt.name, 'aus den Projektdaten');
   setze('antrag.art', MASSNAHME_ART[String(q.projekt.massnahme ?? '')], 'aus der Maßnahme');
   setze('projekt.sonderbau', 'nein', 'ab Werk');
+  // Kosten wie bisher aus der Kostenermittlung: Rohbau näherungsweise KG 300, Herstellung KG 300 + 400 – sonst der Kostenrahmen
+  if (q.kosten?.kg300) setze('antrag.rohbau', Math.round(q.kosten.kg300), `Kostenermittlung „${q.kosten.name}“`);
+  if (q.kosten && q.kosten.kg300 + q.kosten.kg400 > 0) setze('antrag.herstellung', Math.round(q.kosten.kg300 + q.kosten.kg400), `Kostenermittlung „${q.kosten.name}“`);
   setze('antrag.herstellung', q.projekt.kostenrahmen, 'Kostenrahmen der Projektdaten');
   // Gebäudemodell (gültige Version): Summen über die Gebäude
   setze('projekt.bgf', summe(q.gebaeude, 'bgf'), 'Gebäudemodell');

@@ -30,7 +30,9 @@ export function modellCodes(bauteile: E[], aufbauten: Record<string, E | undefin
 
 const posText = (w: Werte | undefined) => [t(w, 'grundtext'), t(w, 'langtext')].filter(Boolean).join('\n');
 
-export function bauteileInsLv(bauteile: E[], aufbauten: Record<string, E | undefined>, schichten: E[], kgs: Record<string, E | undefined>, positionen: Record<string, Werte | undefined> = {}): LvZeilePlan[] {
+/** `preis`: Schätzpreis je Position (z. B. Mittelpreis × Faktor auf heute) – dann trägt jede Position aus dem Baukasten ihren EP mit (LV aus der Kostenermittlung). */
+export function bauteileInsLv(bauteile: E[], aufbauten: Record<string, E | undefined>, schichten: E[], kgs: Record<string, E | undefined>, positionen: Record<string, Werte | undefined> = {},
+  preis?: (w: Werte) => number | null): LvZeilePlan[] {
   const aus: LvZeilePlan[] = [];
   const kgNr = (b: E) => t(kgs[String(b.werte.kostengruppe ?? '')]?.werte, 'nummer') || 'ohne';
   const jeKg = new Map<string, E[]>();
@@ -59,7 +61,8 @@ export function bauteileInsLv(bauteile: E[], aufbauten: Record<string, E | undef
         for (const [code, f] of teile) for (const [e, be] of jeEinheit) {
           const w = positionen[code];
           aus.push({ schluessel: `${k}|${code}|${e}`, art: 'normal', kurztext: t(w, 'kurz') || `Position ${code}`, einheit: t(w, 'einheit') || (EINHEIT[e] ?? e),
-            katalog: code, menge: Math.round(menge(be) * f * 100) / 100, langtext: [posText(w), `${vor}\n${bauteileText}`].filter(Boolean).join('\n\n'), herkunft: be.map((b) => b.id) });
+            katalog: code, menge: Math.round(menge(be) * f * 100) / 100, langtext: [posText(w), `${vor}\n${bauteileText}`].filter(Boolean).join('\n\n'), herkunft: be.map((b) => b.id),
+            ...(preis && w ? { ep: preis(w) } : {}) });
         }
       };
       S.forEach((s, i) => {

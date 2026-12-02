@@ -9,6 +9,7 @@ import { BAUANTRAG_EINSTELLUNG_ID, BV_STAENDE, WEGE } from '../module/bauantrag/
 import { PLATZ_FELDER, QUELLE_NRW, anlageFuer, ausfuellen, falt, kreuze, platzText, schluessel, texte, zuordnung, type Antragswerte, type Formularfeld, type Platzierung } from '../module/bauantrag/formular';
 import { wertAusText } from '../kern/werttext';
 import { Dialog } from './baukasten/dialog';
+import { datenVon, kostenVersionen } from './baukosten';
 import { PdfAnsicht } from './baukasten/pdfansicht';
 import { dateiWaehlen } from './baukasten/dateiwahl';
 import { mailSchreiben } from './versand';
@@ -51,8 +52,11 @@ interface Festgehalten { felder: Record<string, Wert>; werte: Antragswerte }
 /** Alles, was ein Schritt braucht: Einträge je Ziel, Vorschläge, wirksame Werte, Schreiben. */
 function antragDaten(p: Mitte) {
   const a = () => antragVon(p);
+  // Kosten der gültigen Kostenermittlung (App Baukosten, wie bisher): Rohbau ≈ KG 300, Herstellung = KG 300 + 400
+  const kd = datenVon(() => projektId() ?? '', () => kostenVersionen(projektId() ?? '')[0]?.id ?? '');
+  const kosten = () => { const v = kostenVersionen(projektId() ?? '')[0]; return v ? { name: String(v.werte.name ?? ''), kg300: kd.ergebnis().kg300, kg400: kd.ergebnis().kg400 } : undefined; };
   const vs = () => vorschlaege({ projekt: projekt()?.werte ?? {}, antrag: a()?.werte ?? {}, buero: sicht.buero?.[BUERO_ID]?.werte ?? {},
-    ich: { id: ich().id, werte: sicht.benutzer?.[ich().id]?.werte ?? {} }, gebaeude: gebaeude() });
+    ich: { id: ich().id, werte: sicht.benutzer?.[ich().id]?.werte ?? {} }, gebaeude: gebaeude(), kosten: kosten() });
   const eigen = (ziel: Ziel, feld: string): Wert | undefined => zeile(ziel)?.werte[feld];
   const lebend = (ziel: Ziel, feld: string): Wert | undefined => { const w = eigen(ziel, feld); return w === null || w === undefined || w === '' ? vs()[`${ziel}.${feld}`]?.wert : w; };
   /** Stand beim Einreichen (GO 30.11.2026): solange der Antrag nicht Entwurf ist, gelten die Werte der letzten Einreichung – spätere

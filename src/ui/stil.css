@@ -2408,3 +2408,4 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .kos-zeilen th, .kos-din th, .kos-mittel th { text-align: left; font-size: calc(12 * var(--px)); color: var(--text-still); font-weight: 600; padding: calc(4 * var(--px)) calc(6 * var(--px)); border-bottom: 1px solid var(--rand-stark); }
 .kos-zeilen td, .kos-din td, .kos-mittel td { padding: calc(3 * var(--px)) calc(6 * var(--px)); border-bottom: 1px solid var(--still-hell); vertical-align: middle; }
 .kos-seite th.z { text-align: right; }
+.neues-lv-kgs { display: flex; flex-wrap: wrap; gap: calc(4 * var(--px)) calc(16 * var(--px)); }

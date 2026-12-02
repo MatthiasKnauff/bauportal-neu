@@ -64,6 +64,21 @@ ok(/Summe netto/.test(await M.locator('.kos-din').innerText()) && /700/.test(awa
 await a.locator('.platz-links').getByText('Mittelabfluss', { exact: true }).click(); await a.waitForTimeout(300);
 ok(/Bauzeitenplan/.test(await M.innerText()), 'Mittelabfluss: ' + (await M.innerText()).split('\n')[0].slice(0, 120));
 await a.screenshot({ path: '/tmp/pruef/kosten.png' });
+// Ausschreibung: Neues LV „Aus der Kostenermittlung“ (wie bisher) – Bauteile mit Mengen, Positionen mit Schätzpreis
+await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click();
+await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click();
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'LV', exact: true }).click();
+const nd = a.getByRole('dialog', { name: 'Neues Leistungsverzeichnis' }); await nd.getByRole('radio', { name: /Aus der Kostenermittlung/ }).check();
+ok(await nd.getByRole('group', { name: 'Kostengruppen' }).getByRole('checkbox').count() >= 1, 'Neues LV aus der Kostenermittlung: Kostengruppen zum Wählen');
+await nd.getByRole('button', { name: 'Anlegen' }).click(); await nd.waitFor({ state: 'detached' }); await a.waitForTimeout(500);
+const zeilenLv = a.locator('.lvt-zeilen .lvt-zeile[data-id]:not(.titel)');
+ok(await zeilenLv.count() >= 1, `LV angelegt mit ${await zeilenLv.count()} Positionen`);
+const mitEp = (await zeilenLv.allInnerTexts()).filter((t) => /\d+,\d{2}\s+[\d.]+,\d{2}/.test(t.replace(/\s+/g, ' ')));
+ok(mitEp.length >= 1, `Positionen mit Schätzpreis: ${mitEp.length}`);
+// „Aus Baukosten“ in der Menüleiste: dasselbe ins offene LV – hier schon auf dem Stand
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Aus Baukosten' }).click();
+const ab = a.getByRole('dialog', { name: 'Aus Baukosten' }); await ab.getByRole('button', { name: 'Übernehmen' }).click();
+await a.getByText(/schon auf dem Stand der Kostenermittlung/).waitFor({ timeout: 5000 }).then(() => ok(true, '„Aus Baukosten“: LV ist schon auf dem Stand der Kostenermittlung'), () => ok(false, '„Aus Baukosten“: Meldung fehlt'));
 // Handy: sehr knapp, nur ansehen (gemeinsamer Handy-Baustein)
 { const h = await (await br.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
   h.on('pageerror', (e) => fehler.push('Handy JS: ' + e.message));

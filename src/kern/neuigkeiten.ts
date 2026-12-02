@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-02-aus-baukosten', zeit: '2026-12-02T10:00', stand: 'NEU', app: 'ava', ansicht: 'lv', titel: 'LV aus der Kostenermittlung, Kosten im Bauantrag',
+    text: 'Wie bisher: „Neues LV → Aus der Kostenermittlung“ und „Aus Baukosten“ in der Menüleiste des LV übernehmen die Bauteile einer Kostenermittlung mit ihren Mengen – nach Kostengruppen wählbar, die Positionen mit ihrem Mittelpreis als Schätzpreis. Der Bauantrag schlägt Rohbau- und Herstellungskosten aus der gültigen Kostenermittlung vor.' },
   { id: '2026-12-02-baukosten-stand', zeit: '2026-12-02T09:00', stand: '79cb0c8', app: 'baukosten', ansicht: 'bauteile', titel: 'Baukosten: Stand festhalten, Gruppen umschaltbar, Handy',
     text: 'Wie bisher hält eine Kostenermittlung ihren Stand der Bauteile fest. Ändert sich das Gebäudemodell, steht oben „Das Gebäudemodell hat sich geändert“ mit „Aus dem Gebäudemodell übernehmen“ – Preise und Mengen von Hand bleiben. Die Bauteile lassen sich nach Kostengruppe oder nach Bereich (Rohbau, Öffnungen, Weitere) gruppieren. Am Handy zeigt die App nur das Nötigste: Summe mit Genauigkeit, DIN 276 und die Bauteile.' },
   { id: '2026-12-02-app-baukosten', zeit: '2026-12-02T08:00', stand: '466b5e4', app: 'baukosten', ansicht: 'uebersicht', titel: 'Neue App Baukosten',

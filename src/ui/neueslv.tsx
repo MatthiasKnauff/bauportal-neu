@@ -1,6 +1,8 @@
 // Neues LV (wie im bisherigen Bauportal: „Womit anfangen?“): leer, aus einer GAEB-Datei, als Kopie eines LV (auch aus anderen
-// Projekten, ohne Preise) oder aus dem Gebäudemodell. Bezeichnung, Gewerk und Nummer gleich dabei.
+// Projekten, ohne Preise), aus dem Gebäudemodell oder aus der Kostenermittlung (mit Schätzpreisen). Bezeichnung, Gewerk und Nummer gleich dabei.
 import { For, Show, createSignal } from 'solid-js';
+import { kostenWahl } from './baukosten';
+import { lvAbgleichen } from './lvquelle';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Wert } from '../kern/modell';
 import { Auswahlliste } from './baukasten/auswahlliste';
@@ -12,13 +14,14 @@ import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 
-type Weg = 'leer' | 'gaeb' | 'datei' | 'kopie' | 'modell';
+type Weg = 'leer' | 'gaeb' | 'datei' | 'kopie' | 'modell' | 'kosten';
 const WEGE: { wert: Weg; titel: string; text: string }[] = [
   { wert: 'leer', titel: 'Leer anfangen', text: 'Positionen selbst schreiben oder aus einem anderen LV kopieren' },
   { wert: 'gaeb', titel: 'Aus einer GAEB-Datei', text: 'X83, X86 oder X81 – Titel, Positionen und Texte' },
   { wert: 'datei', titel: 'Aus PDF, Scan, Foto oder Word', text: 'LV oder Angebot auf Papier – Titel, Positionen, Mengen und Texte' },
   { wert: 'kopie', titel: 'Kopie eines LV', text: 'auch aus anderen Projekten – ohne Preise' },
   { wert: 'modell', titel: 'Aus dem Gebäudemodell', text: 'Schichten der Aufbauten wählen – Mengen aus den Bauteilen' },
+  { wert: 'kosten', titel: 'Aus der Kostenermittlung', text: 'Bauteile mit Mengen und Preisen als Schätzung' },
 ];
 const lvTitel = (l: Zeile) => [l.werte.nummer, l.werte.name].filter(Boolean).join(' · ');
 /** Nächste freie LV-Nummer im Projekt (zweistellig, wie bisher). */
@@ -33,7 +36,16 @@ export function NeuesLv(p: { projekt: string; onZu: () => void; onFertig: (lv: s
   const lvs = () => lebende('lv').filter((l) => l.werte.projekt === quellProjekt()).sort((a, b) => String(a.werte.nummer ?? '').localeCompare(String(b.werte.nummer ?? ''), 'de', { numeric: true }));
   const [quelle, setQuelle] = createSignal(lvs()[0]?.id ?? '');
   const [mengen, setMengen] = createSignal(true);
+  const kw = kostenWahl(p.projekt), kv = kw.versionen, kq = kw.quelle;
+  const ausKosten = () => {
+    if (!kw.bereit()) return;
+    const vorlage = kw.version();
+    const bez = name().trim() || String(sicht.gewerk?.[String(gewerk() ?? '')]?.werte.name ?? '') || `Aus ${String(vorlage?.werte.name ?? 'Kostenermittlung')}`;
+    const id = neueKennung(), werte = { projekt: p.projekt, nummer: nr().trim(), name: bez, gewerk: gewerk() ?? null, status: 'bearbeitung' };
+    if (lvAbgleichen({ id, werte } as unknown as Zeile, kq, kq.alle(), [{ objekt: 'lv', art: 'anlegen', objektId: id, werte }])) { p.onZu(); p.onFertig(id, 'kosten'); }
+  };
   const ok = () => {
+    if (weg() === 'kosten') { ausKosten(); return; }
     if (weg() === 'gaeb') { p.onZu(); gaebEinlesen(p.projekt); return; }
     // aus einer Datei: erst lesen, dann das LV anlegen (ohne Bezeichnung heißt es wie die Datei)
     if (weg() === 'datei') { p.onZu(); lvAusDatei((datei) => { const id = anlegen(datei); if (id) p.onFertig(id, 'datei'); return id ? sicht.lv?.[id] : undefined; }); return; }
@@ -69,9 +81,10 @@ export function NeuesLv(p: { projekt: string; onZu: () => void; onFertig: (lv: s
         <div class="neues-lv-wege" role="radiogroup" aria-label="Womit anfangen?">
           <span class="still-text">Womit anfangen?</span>
           <For each={WEGE}>{(w) => (
-            <label class="neues-lv-weg" classList={{ an: weg() === w.wert }}><input type="radio" name="neues-lv" checked={weg() === w.wert} onChange={() => setWeg(w.wert)} />
-              <b>{w.titel}</b><small>{w.text}</small></label>)}</For>
+            <label class="neues-lv-weg" classList={{ an: weg() === w.wert }}><input type="radio" name="neues-lv" checked={weg() === w.wert} disabled={w.wert === 'kosten' && !kv.length} onChange={() => setWeg(w.wert)} />
+              <b>{w.titel}</b><small>{w.wert === 'kosten' && !kv.length ? 'Für das Projekt gibt es noch keine Kostenermittlung' : w.text}</small></label>)}</For>
         </div>
+        <Show when={weg() === 'kosten' && kv.length}><kw.Wahl /></Show>
         <Show when={weg() === 'kopie'}>
           <div class="reihe">
             <Auswahlliste titel="Projekt" wert={quellProjekt()} optionen={projekte().map((x) => ({ wert: x.id, titel: [x.werte.nummer, x.werte.name].filter(Boolean).join(' · ') }))} onWert={(w) => { setQuellProjekt(w); setQuelle(lvs()[0]?.id ?? ''); }} />

@@ -9,9 +9,14 @@ import { heuteIso } from '../kern/datum';
 import { STUFEN } from '../module/baukosten/beipackzettel';
 import { ZIEL_QUELLE, bereichVon, einstellungen, kostenzeilen, mittelabfluss, modellZeilen, rechnen, standGeaendert, standLesen, type Ansatz, type Basiszeile, type Ergebnis, type Kostenzeile } from '../module/baukosten/rechnen';
 import { teileLesen } from '../module/gebaeudemodell/baukasten';
-import { modellBauteile } from './lvquelle';
+import { lvAbgleichen, modellBauteile, type LvQuelle } from './lvquelle';
+import { Auswahlliste } from './baukasten/auswahlliste';
+import { Dialog } from './baukasten/dialog';
+import { hinweis } from './unterbau/meldungen';
 import { positionenGeholt, positionenZu } from './positionen';
-import { faktorVon } from './umrechnung';
+import { faktorVon, umrechnungFuer } from './umrechnung';
+import { umrechnen } from '../module/kataloge/umrechnung';
+import { MODELL, bauteileInsLv, modellCodes } from '../module/ava/modellplan';
 import { aktuelleVersion, planDerVersion } from './plandaten';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
@@ -30,7 +35,7 @@ const BAND = { gruen: ['im Ziel', 'gut'], gelb: ['am Rand des Ziels', 'warn'], r
 /** Alles, was die Ansichten einer Kostenermittlung brauchen – je Projekt und Version gerechnet (am Computer aus der Mitte, am Handy
  *  aus der gewählten, sonst gültigen Version). */
 const daten = (p: Mitte) => datenVon(() => String(p.fest().projekt ?? ''), () => String(p.fest().version ?? ''));
-function datenVon(projekt: () => string, version: () => string) {
+export function datenVon(projekt: () => string, version: () => string) {
   const ke = () => lebende('kostenermittlung').find((k) => k.werte.version === version()) as Zeile | undefined;
   const e = createMemo(() => einstellungen(ke()?.werte));
   const ansaetze = createMemo(() => lebende('kostenansatz').filter((a) => a.werte.version === version()));
@@ -255,6 +260,61 @@ function Mittelabfluss(p: Mitte) {
     </div>
   );
 }
+
+/** Kostenermittlungen (Versionen) eines Projekts – die gültige zuerst. */
+export const kostenVersionen = (projekt: string) => lebende('version').filter((v) => v.werte.projekt === projekt && v.werte.bereich === 'baukosten')
+  .sort((a, b) => Number(b.werte.gueltig === true) - Number(a.werte.gueltig === true) || String(a.werte.name).localeCompare(String(b.werte.name), 'de'));
+
+/** „Aus der Kostenermittlung“ (Neues LV, wie bisher): ihre Bauteile mit den Mengen der Kostenermittlung (auch von Hand), nur die gewählten
+ *  Kostengruppen – ins LV wie aus dem Gebäudemodell (Titel je Kostengruppe, Aufbau als Hinweis, Positionen der Schichten), dazu je Position
+ *  ihr Mittelpreis auf heute als Schätzpreis. Dieselbe Quelle wie das Gebäudemodell: später gleicht das LV mit dem Modell ab. */
+export function kostenQuelle(d: ReturnType<typeof datenVon>, kgs: () => Set<string>): LvQuelle & { alle: () => Set<string> } {
+  const bauteile = () => {
+    const zeilen = new Map(d.ergebnis().zeilen.filter((z) => kgs().has(kg2(z.kg))).map((z) => [z.schluessel, z]));
+    return lebende('bauteil').filter((b) => zeilen.has(b.id)).map((b) => ({ ...b, werte: { ...b.werte, menge: zeilen.get(b.id)!.menge } }));
+  };
+  const codes = () => modellCodes(bauteile(), sicht.aufbau ?? {}, lebende('aufbau_schicht'));
+  const plan = () => bauteileInsLv(bauteile(), sicht.aufbau ?? {}, lebende('aufbau_schicht'), sicht.kostengruppe ?? {}, positionenZu(codes()), (w) => umrechnen(w.ep_mittel, umrechnungFuer(w.preisstand)));
+  return { id: MODELL, titel: 'der Kostenermittlung', teil: true, plan, bereit: () => positionenGeholt(codes()),
+    alle: () => new Set(plan().filter((z) => z.art === 'normal').map((z) => z.schluessel)) };
+}
+/** Welche Kostenermittlung, welche Kostengruppen (alle vorgewählt) – für „Neues LV → Aus der Kostenermittlung“ und „Aus Baukosten“ im LV. */
+export function kostenWahl(projekt: string) {
+  const versionen = kostenVersionen(projekt);
+  const [kVersion, setKVersion] = createSignal(versionen[0]?.id ?? '');
+  const d = datenVon(() => projekt, kVersion);
+  const liste = createMemo(() => [...new Set(d.ergebnis().zeilen.filter((z) => z.ep != null).map((z) => kg2(z.kg)))].sort((a, b) => (!a ? 1 : !b ? -1 : a.localeCompare(b))));
+  const [aus, setAus] = createSignal(new Set<string>());
+  const kgs = () => new Set(liste().filter((k) => !aus().has(k)));
+  const kgName = (nr: string) => (nr ? `${nr} ${String(lebende('kostengruppe').find((k) => k.werte.nummer === nr)?.werte.name ?? '')}` : 'ohne Kostengruppe');
+  const Wahl = () => <>
+    <div class="reihe"><Auswahlliste titel="Kostenermittlung" wert={kVersion()} optionen={versionen.map((v) => ({ wert: v.id, titel: `${String(v.werte.name ?? '')}${v.werte.gueltig ? ' ★' : ''}` }))} onWert={setKVersion} /></div>
+    <div class="neues-lv-kgs" role="group" aria-label="Kostengruppen">
+      <For each={liste()} fallback={<p class="still-text">In dieser Kostenermittlung hat noch kein Bauteil einen Preis.</p>}>{(k) =>
+        <label class="druck-haken"><input type="checkbox" checked={!aus().has(k)} onChange={(e) => { const s2 = new Set(aus()); if (e.currentTarget.checked) s2.delete(k); else s2.add(k); setAus(s2); }} /> {kgName(k)}</label>}</For>
+    </div>
+  </>;
+  const bereit = () => { if (!kgs().size) { hinweis('Bitte mindestens eine Kostengruppe wählen.', { art: 'fehler' }); return false; } return true; };
+  return { versionen, version: () => versionen.find((v) => v.id === kVersion()), quelle: kostenQuelle(d, kgs), Wahl, bereit };
+}
+
+/** „Aus Baukosten“ in der Menüleiste des LV (wie bisher): Bauteile mit Mengen und Schätzpreisen einer Kostenermittlung ins offene LV. */
+export function AusBaukosten(p: { lv: Zeile; onZu: () => void }) {
+  const kw = kostenWahl(String(p.lv.werte.projekt ?? ''));
+  const ok = () => { if (kw.bereit() && lvAbgleichen(p.lv, kw.quelle, kw.quelle.alle())) p.onZu(); };
+  return (
+    <Dialog titel="Aus Baukosten" onAbbrechen={p.onZu}
+      knoepfe={<><button type="button" class="knopf" onClick={p.onZu}>Abbrechen</button><button type="button" class="knopf haupt" disabled={!kw.versionen.length} onClick={ok}>Übernehmen</button></>}>
+      <div class="formular">
+        <p class="still-text">Bauteile mit Mengen und Preisen als Schätzung – Titel je Kostengruppe, der Aufbau als Hinweis, je Schicht die Positionen.</p>
+        <Show when={kw.versionen.length} fallback={<p class="still-text">Für das Projekt gibt es noch keine Kostenermittlung.</p>}><kw.Wahl /></Show>
+      </div>
+    </Dialog>
+  );
+}
+
+/** Kostengruppe der 2. Ebene einer Zeile (331 → 330), ohne: ''. */
+export const kg2 = (kg: string) => (/^\d{3}/.test(kg) ? `${kg.slice(0, 2)}0` : '');
 
 /** Am Handy (Beipackzettel handy: 'eigen', gemeinsamer Handy-Baustein mv/ph): sehr knapp, nur ansehen – Summe mit Genauigkeit,
  *  die Kosten nach DIN 276 und die Bauteile; bearbeitet wird am Computer. */

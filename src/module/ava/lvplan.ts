@@ -8,7 +8,7 @@ type E = { id: string; werte: Werte };
 
 /** Eine geplante LV-Zeile. `herkunft`: Kennungen der Einträge in der Quelle, aus denen sie entsteht. */
 /** katalog: Nr. der Position in den Baudaten (für die eigenen Preise aus Vergaben) */
-export interface LvZeilePlan { schluessel: string; art: 'titel' | 'hinweis' | 'normal'; kurztext: string; langtext: string; menge: number | null; einheit: string; herkunft: string[]; katalog?: string }
+export interface LvZeilePlan { schluessel: string; art: 'titel' | 'hinweis' | 'normal'; kurztext: string; langtext: string; menge: number | null; einheit: string; herkunft: string[]; katalog?: string; ep?: number | null }   // ep: Schätzpreis (nur beim Anlegen, z. B. aus der Kostenermittlung)
 
 /** Kurzer, fester Fingerabdruck eines Textes (FNV-1a, 8 Hex-Zeichen). */
 export function abdruck(s: string): string {

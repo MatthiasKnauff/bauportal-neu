@@ -59,3 +59,11 @@ test('Bauantrag: Anschreiben – Betreff nach Art des Antrags, Anlagen mit Stand
   assert.match(h.zeilen.join('\n'), /anbei erhalten Sie den Antrag auf Baugenehmigung, wie er bei der Bauaufsicht eingereicht wird – eine Ausfertigung für Ihre Unterlagen/);
   assert.deepEqual(empfaenger({ name: 'Stadt Essen – Bauaufsicht', strasse: 'Lindenallee 10', plz: '45127', ort: 'Essen' }), ['Stadt Essen – Bauaufsicht', 'Lindenallee 10', '45127 Essen']);
 });
+
+test('Bauantrag: Rohbau- und Herstellungskosten aus der gültigen Kostenermittlung, sonst der Kostenrahmen', () => {
+  const basis = { projekt: { kostenrahmen: 500000 }, antrag: {}, buero: {}, ich: { id: 'ich', werte: {} }, gebaeude: [] };
+  const v = vorschlaege({ ...basis, kosten: { name: 'Startversion', kg300: 120000.4, kg400: 30000 } });
+  assert.deepEqual(v['antrag.rohbau'], { wert: 120000, von: 'Kostenermittlung „Startversion“' });
+  assert.deepEqual(v['antrag.herstellung'], { wert: 150000, von: 'Kostenermittlung „Startversion“' });
+  assert.deepEqual(vorschlaege(basis)['antrag.herstellung'], { wert: 500000, von: 'Kostenrahmen der Projektdaten' });
+});
