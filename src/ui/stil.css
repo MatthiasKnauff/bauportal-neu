@@ -1530,23 +1530,23 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .seitenliste-abschnitt.abgesetzt > h3 { background: none; }
 /* Leistungskatalog → Abhängigkeiten: Vorgänger | Leistung | Nachfolger */
 .kn { display: flex; flex-direction: column; gap: calc(12 * var(--px)); padding: calc(12 * var(--px)) calc(16 * var(--px)); height: 100%; overflow: hidden; }   /* jede Spalte rollt für sich (02.12.2026) */
-.kn-spalten { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: calc(20 * var(--px)); align-items: stretch; flex: 1; min-height: 0; }
+.kn-spalten { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: calc(14 * var(--px)); align-items: stretch; flex: 1; min-height: 0; }
 .kn-seite { display: flex; flex-direction: column; gap: calc(6 * var(--px)); min-height: 0; overflow-y: auto; padding-right: calc(4 * var(--px)); border-radius: calc(calc(10 * var(--px)) * var(--rund)); }
 .kn-seite > *, .kn-mittelspalte > * { flex: none; }
 .kn-seite > h3 { position: sticky; top: 0; z-index: 1; background: var(--flaeche); padding-bottom: calc(4 * var(--px)); }
 .kn-seite h3, .kn-mitte h3 { margin: 0 0 calc(4 * var(--px)); font-size: calc(13 * var(--px)); }
 .kn-mitte { border: 2px solid var(--akzent); background: var(--akzent-hell); border-radius: calc(calc(10 * var(--px)) * var(--rund)); padding: calc(12 * var(--px)) calc(14 * var(--px)); display: flex; flex-direction: column; gap: calc(8 * var(--px)); }
-.kn-feld { white-space: nowrap; } .kn-feld input { width: calc(70 * var(--px)); margin: 0 calc(4 * var(--px)); }
+.kn-feld { display: flex; flex-wrap: wrap; align-items: center; gap: calc(4 * var(--px)); } .kn-feld input { width: calc(70 * var(--px)); margin: 0 calc(4 * var(--px)); }
 .kn-bezug { display: flex; flex-direction: column; gap: 2px; }
-.kn-pfeil { display: flex; justify-content: center; align-items: center; gap: calc(6 * var(--px)); font-size: calc(11.5 * var(--px)); color: var(--text-still); }
-.kn-abstand input { width: calc(44 * var(--px)); font-size: calc(11.5 * var(--px)); padding: 1px calc(4 * var(--px)); }
+.kn-pfeil { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: calc(6 * var(--px)); font-size: calc(11.5 * var(--px)); color: var(--text-still); }
+.kn-abstand { white-space: nowrap; } .kn-abstand input { width: calc(44 * var(--px)); font-size: calc(11.5 * var(--px)); padding: 1px calc(4 * var(--px)); }
 .kn-kiste { position: relative; border: 1px solid var(--rand-stark); border-radius: calc(calc(8 * var(--px)) * var(--rund)); padding: calc(8 * var(--px)) calc(28 * var(--px)) calc(8 * var(--px)) calc(10 * var(--px)); background: var(--flaeche); cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
 .kn-kiste:hover { border-color: var(--akzent); }
 .kn-kiste small { color: var(--text-still); }
 .kn-weg { position: absolute; right: calc(6 * var(--px)); top: calc(6 * var(--px)); border: 0; background: none; color: var(--akzent); cursor: pointer; font-size: calc(14 * var(--px)); }
 .kn-mittelspalte { display: flex; flex-direction: column; gap: calc(10 * var(--px)); min-height: 0; overflow-y: auto; }   /* steht, die Listen daneben rollen für sich */
 .kn-probe { display: flex; flex-wrap: wrap; gap: calc(8 * var(--px)); align-items: center; border: 1px solid var(--rand); border-radius: calc(calc(10 * var(--px)) * var(--rund)); padding: calc(8 * var(--px)) calc(10 * var(--px)); background: var(--flaeche); }
-.kn-liste { display: flex; flex-direction: column; gap: 2px; padding: calc(6 * var(--px)) calc(8 * var(--px)); overflow: auto; }
+.kn-liste { gap: 2px; border-right: 1px solid var(--rand); padding-right: calc(10 * var(--px)); }
 .kn-liste details > summary { cursor: pointer; padding: calc(4 * var(--px)) 2px; border-bottom: 1px solid var(--rand); }
 .kn-eintrag { display: block; width: 100%; text-align: left; border: 0; background: none; padding: calc(3 * var(--px)) calc(8 * var(--px)); font: inherit; font-size: calc(13 * var(--px)); cursor: grab; border-radius: calc(calc(6 * var(--px)) * var(--rund)); }
 .kn-eintrag:hover { background: var(--still-hell); } .kn-eintrag.aktiv { background: var(--akzent-hell); font-weight: 600; }

@@ -1,6 +1,6 @@
 // Leistungskatalog → Abhängigkeiten (wie im bisherigen Bauportal): eine Leistung steht in der Mitte (Richtdauer, Art), links
 // ihre Vorgänger, rechts ihre Nachfolger; Klick auf eine Kiste holt sie in die Mitte. „＋ Vorgänger …“ / „＋ Nachfolger …“
-// oder eine Leistung aus der Liste links auf eine Seite ziehen = neue Abhängigkeit; ✕ löst sie; Klick auf den Pfeil
+// oder eine Leistung aus der Katalogspalte (erste Spalte, vom Suchfeld oben gefiltert) auf eine Seite ziehen = neue Abhängigkeit; ✕ löst sie; Klick auf den Pfeil
 // wechselt Ende → Anfang / Anfang → Anfang, daneben der Abstand. Kreise lehnt die Ansicht ab. Darunter die Probe: die
 // Gesamtbauzeit für ein Beispielgebäude mit dem Katalog, wie er jetzt ist – und wie er beim Öffnen war.
 // Neu geschrieben; gespeichert wird in „folgt auf“ der Leistung (dieselbe Schreibweise, die der Planungsassistent liest).
@@ -41,31 +41,33 @@ function bauzeit(k: Katalog, probe: typeof PROBEN[number]): number | null {
   return plan.erg.ende;
 }
 
-/** Links: alle Leistungen nach Abschnitt – anklicken holt sie in die Mitte, ziehen auf eine Seite verknüpft. */
-export function KatalogListe(p: Mitte) {
-  const [such, setSuch] = createSignal('');
+/** Erste Spalte der Mitte (Entscheidung 02.12.2026, Variante A): alle Leistungen nach Abschnitt, gefiltert vom Suchfeld oben –
+ *  anklicken holt sie in die Mitte, per Drag & Drop auf eine Seite verknüpft. */
+function KatalogListe(p: Mitte) {
+  const gefiltert = () => p.zeilen().length < p.alle().length;
   const gruppen = createMemo(() => {
-    const t = such().trim().toLowerCase(), g = new Map<string, Zeile[]>();
-    for (const z of [...p.alle()].sort((a, b) => Number(a.werte.reihe ?? 0) - Number(b.werte.reihe ?? 0))) {
-      if (t && !String(z.werte.name ?? '').toLowerCase().includes(t)) continue;
+    const g = new Map<string, Zeile[]>();
+    for (const z of [...p.zeilen()].sort((a, b) => Number(a.werte.reihe ?? 0) - Number(b.werte.reihe ?? 0))) {
       const a = String(z.werte.abschnitt || 'ohne Abschnitt'); (g.get(a) ?? g.set(a, []).get(a)!).push(z);
     }
     return [...g];
   });
   return (
-    <div class="kn-liste">
-      <input class="seitenliste-suche" type="search" placeholder="Leistung suchen" aria-label="Leistung suchen" value={such()} onInput={(e) => setSuch(e.currentTarget.value)} />
-      <p class="still-text klein-text">auf eine Seite ziehen = Abhängigkeit</p>
-      <For each={gruppen()}>{([titel, l]) => (
-        <details open={!!such() || l.some((z) => z.id === p.gewaehlt())}>
-          <summary><b>{titel}</b> <span class="still-text">{l.length}</span></summary>
-          <For each={l}>{(z) => (
-            <button type="button" class="kn-eintrag" classList={{ aktiv: z.id === p.gewaehlt() }} draggable={true}
-              onDragStart={(e) => { e.dataTransfer!.setData('text/plain', z.id); e.dataTransfer!.effectAllowed = 'link'; }} onClick={() => p.onWahl(z.id)}>{String(z.werte.name ?? '')}</button>
-          )}</For>
-        </details>
-      )}</For>
-    </div>
+    <section class="kn-seite kn-liste" aria-label="Leistungskatalog">
+      <h3>Leistungskatalog</h3>
+      <p class="still-text klein-text">per Drag & Drop auf eine Seite = Abhängigkeit</p>
+      <Show when={gruppen().length} fallback={<p class="still-text klein-text">Keine Leistung passt zur Suche.</p>}>
+        <For each={gruppen()}>{([titel, l]) => (
+          <details open={gefiltert() || l.some((z) => z.id === p.gewaehlt())}>
+            <summary><b>{titel}</b> <span class="still-text">{l.length}</span></summary>
+            <For each={l}>{(z) => (
+              <button type="button" class="kn-eintrag" classList={{ aktiv: z.id === p.gewaehlt() }} draggable={true}
+                onDragStart={(e) => { e.dataTransfer!.setData('text/plain', z.id); e.dataTransfer!.effectAllowed = 'link'; }} onClick={() => p.onWahl(z.id)}>{String(z.werte.name ?? '')}</button>
+            )}</For>
+          </details>
+        )}</For>
+      </Show>
+    </section>
   );
 }
 
@@ -129,6 +131,7 @@ export function KatalogNetz(p: Mitte) {
     <div class="kn">
       <Show when={mitte()} fallback={<p class="still-text">Der Leistungskatalog ist leer.</p>}>{(m) => (
         <div class="kn-spalten">
+          <KatalogListe {...p} />
           <section class="kn-seite" onDragOver={(e) => e.preventDefault()} onDrop={(e) => fallen(e, 'vor')} aria-label="Vorgänger">
             <h3>Vorgänger</h3>
             <For each={vor()}>{(b) => <Kiste z={nachKennung().get(b.id)!} b={b} ziel={m()} id={b.id} />}</For>

@@ -21,7 +21,7 @@ import { BesprechungAbgleich, BesprechungKnopf, GrundlagenMerken } from './bespr
 import { GRUNDLAGEN } from '../module/ava/besprechung';
 import { BueroDatei } from './buerodatei';
 import { BueroStempel } from './stempel';
-import { KatalogListe, KatalogNetz } from './katalognetz';
+import { KatalogNetz } from './katalognetz';
 import { Darstellungsseite } from './designwahl';
 import { GebaeudeTeile } from './gebaeudeschritte';
 import { Kostenrahmen } from './kostenrahmen';
@@ -713,7 +713,7 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
   'kataloge.importe': { ohneNeu: true, knoepfe: () => (darf('importkatalog', 'schreiben') ? [{ titel: 'Katalog einlesen …', zeichen: 'datei_hoch', gruppe: 'Neu', haupt: true, tun: () => setEinlesenOffen({}) }] : []) },
   ...BAUANTRAG_MITTE,
   ...BAUKOSTEN_MITTE,
-  'bauzeitenplan.abhaengigkeiten': { mitte: (m) => <KatalogNetz {...m} />, links: (m) => <KatalogListe {...m} />, linksTitel: 'Leistungskatalog', detailsHinweis: 'Eine Leistung anklicken – hier steht dann ihre Karte.' },
+  'bauzeitenplan.abhaengigkeiten': { mitte: (m) => <KatalogNetz {...m} />, detailsHinweis: 'Eine Leistung anklicken – hier steht dann ihre Karte.' },
   // wie bisher „↺ Zurücksetzen …“: Leistungen des Katalogs zurück auf den Stand ab Werk (eigene Einträge bleiben) – nur Administrator:innen
   // dazu wie bisher „Aus Projekten …“ und Import (Excel/CSV über den Baustein „Tabelle einlesen“)
   'bauzeitenplan.leistungen': { knoepfe: () => [

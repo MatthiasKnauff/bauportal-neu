@@ -17,6 +17,12 @@ for (let i = 0; i < Math.min(await eintraege.count(), 40); i++) {
   const n = await a.locator('.kn-seite[aria-label="Nachfolger"] .kn-kiste').count(); if (n > best) best = n;
   if (n >= 8) break;
 }
+// Variante A (02.12.2026): der Katalog ist die erste Spalte der Mitte, das eine Suchfeld oben filtert ihn
+ok(await a.locator('.kn-spalten > .kn-liste').count() === 1 && await a.getByLabel('Leistung suchen').count() === 0, 'Katalog als erste Spalte in der Mitte, keine zweite Suche');
+{ const such = a.getByPlaceholder(/durchsuchen/); await such.fill('Folgeleistung 1'); await a.waitForTimeout(400);
+  const n = await a.locator('.kn-liste .kn-eintrag').count();
+  ok(n >= 1 && n < 16, `Suchfeld oben filtert den Katalog (${n} statt 16)`);
+  await such.fill(''); await a.waitForTimeout(300); }
 const m = await a.evaluate(() => { const g = (s) => document.querySelector(s); const kn = g('.kn'), nach = g('.kn-seite[aria-label="Nachfolger"]'), mitte = g('.kn-mittelspalte');
   return { kn: kn.scrollHeight - kn.clientHeight, nach: nach.scrollHeight - nach.clientHeight, nachRollt: getComputedStyle(nach).overflowY, mitteOben: mitte.getBoundingClientRect().top }; });
 ok(m.kn <= 1, 'die Fläche als Ganzes rollt nicht (' + m.kn + ')');
