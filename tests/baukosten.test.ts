@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Werte } from '../src/kern/modell';
+import { kostenTabelle } from '../src/module/baukosten/excel';
 import { bereichVon, einstellungen, genau, kostenzeilen, mittelabfluss, modellZeilen, rechnen, standGeaendert, standLesen } from '../src/module/baukosten/rechnen';
 
 const bauteile: { id: string; werte: Werte }[] = [
@@ -65,4 +66,13 @@ test('Stand festhalten (wie bisher): lesen, Änderung im Modell erkennen; Bereic
   assert.equal(bereichVon({ ...m[0]!, art: 'aussenwand' }), 'Rohbau');
   assert.equal(bereichVon({ ...m[0]!, art: 'fenster' }), 'Öffnungen – Fenster und Türen');
   assert.equal(bereichVon({ ...m[0]!, art: '' }), 'Weitere');
+});
+
+test('Excel wie bisher: Kostengruppen 1./2./3. Ebene mit Summen, darunter die Bauteile, am Ende Zuschläge und Summen', () => {
+  const c = rechnen(kostenzeilen(modellZeilen(bauteile, aufbauten, schichten, kgs, pos, () => 1), { b2: { ep: 50 } }), einstellungen({}));
+  const t = kostenTabelle(c, einstellungen({}), (k) => ({ '300': 'Bauwerk', '330': 'Außenwände', '331': 'Tragende Außenwände' }[k] ?? ''), { projekt: 'M-1 Haus', stufe: 'Kostenberechnung', stand: '02.12.2026' });
+  assert.deepEqual(t[0], ['KG', 'Bezeichnung', 'Menge', 'Einheit', 'EP in €', 'Betrag in €']);
+  assert.deepEqual(t.slice(1, 5).map((z) => [z[0], z[1], z[5]]), [['300', 'Bauwerk', 12000], ['330', 'Außenwände', 12000], ['331', 'Tragende Außenwände', 12000], [null, 'Außenwand EG – AW Mauerwerk', 12000]]);
+  assert.ok(t.some((z) => z[1] === 'Summe brutto' && z[5] === 19635));
+  assert.ok(t.some((z) => z[1] === 'ohne Kostengruppe' && z[5] === 500));
 });

@@ -20,10 +20,14 @@ export interface LvQuelle { id: string; titel: string; plan: () => LvZeilePlan[]
 
 export const positionenVon = (lv: string) => lebende('lv_position').filter((z) => z.werte.lv === lv && !z.werte.nachtrag);
 
+/** Die gewählte (sonst gültige, sonst erste) Version des Gebäudemodells. */
+export function modellVersion(projekt: string): Zeile | undefined {
+  const versionen = lebende('version').filter((v) => v.werte.projekt === projekt && v.werte.bereich === 'gebaeudemodell');
+  return versionen.find((v) => v.id === gewaehlteVersion(projekt, 'gebaeudemodell')) ?? versionen.find((v) => v.werte.gueltig) ?? versionen[0];
+}
 /** Bauteile der gewählten (sonst gültigen) Version des Gebäudemodells. */
 export function modellBauteile(projekt: string): Zeile[] {
-  const versionen = lebende('version').filter((v) => v.werte.projekt === projekt && v.werte.bereich === 'gebaeudemodell');
-  const version = versionen.find((v) => v.id === gewaehlteVersion(projekt, 'gebaeudemodell')) ?? versionen.find((v) => v.werte.gueltig) ?? versionen[0];
+  const version = modellVersion(projekt);
   return lebende('bauteil').filter((b) => b.werte.projekt === projekt && (!version || b.werte.version === version.id));
 }
 export const modellQuelle = (projekt: string): LvQuelle => ({

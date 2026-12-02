@@ -9,7 +9,9 @@ import { heuteIso } from '../kern/datum';
 import { STUFEN } from '../module/baukosten/beipackzettel';
 import { ZIEL_QUELLE, bereichVon, einstellungen, kostenzeilen, mittelabfluss, modellZeilen, rechnen, standGeaendert, standLesen, type Ansatz, type Basiszeile, type Ergebnis, type Kostenzeile } from '../module/baukosten/rechnen';
 import { teileLesen } from '../module/gebaeudemodell/baukasten';
-import { lvAbgleichen, modellBauteile, type LvQuelle } from './lvquelle';
+import { lvAbgleichen, modellBauteile, modellVersion, type LvQuelle } from './lvquelle';
+import { Unterliste } from './baukasten/unterliste';
+import { Planung } from './planung';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Dialog } from './baukasten/dialog';
 import { hinweis } from './unterbau/meldungen';
@@ -26,6 +28,9 @@ import { spaltenZiehbar } from './baukasten/spalten';
 import { neueVersionOeffnen } from './baukasten/versionen';
 import { appOeffnen } from './sprung';
 import { druckOeffnen } from './druck';
+import { kostenTabelle } from '../module/baukosten/excel';
+import { xlsxSchreiben } from '../kern/xlsx';
+import { herunterladen } from './baukasten/herunterladen';
 import type { Anpassung, Mitte } from './baukasten/anpassung';
 import { gewaehlteVersion, projektId } from './projekt';
 
@@ -38,7 +43,8 @@ const BAND = { gruen: ['im Ziel', 'gut'], gelb: ['am Rand des Ziels', 'warn'], r
 function daten(p: Mitte) {
   const d = datenVon(() => String(p.fest().projekt ?? ''), () => String(p.fest().version ?? ''));
   // Menüleiste wie bisher: Ausgabe → Drucken (Bericht; die Kostenermittlung wird dafür angelegt, wenn es sie noch nicht gibt)
-  p.setKnoepfe([{ titel: 'Drucken', zeichen: 'drucken', gruppe: 'Ausgabe', rechts: true, tun: () => { if (!d.ke()) d.eintragen('stufe', d.e().stufe); const z = d.ke(); if (z) druckOeffnen('baukosten.bericht', z.id); } }]);
+  p.setKnoepfe([{ titel: 'Drucken', zeichen: 'drucken', gruppe: 'Ausgabe', rechts: true, tun: () => { if (!d.ke()) d.eintragen('stufe', d.e().stufe); const z = d.ke(); if (z) druckOeffnen('baukosten.bericht', z.id); } },
+    { titel: 'Excel', zeichen: 'export', gruppe: 'Ausgabe', rechts: true, tun: () => excelAusgeben(d) }]);
   return d;
 }
 export function datenVon(projekt: () => string, version: () => string) {
@@ -136,6 +142,14 @@ function Genauigkeit(p: { d: Daten }) {
       <p class="still-text klein-text">Band mit 90 % Wahrscheinlichkeit, nur aus den Bauteilen. Ziel: {ZIEL_QUELLE}.</p>
     </>;
   }}</Show>;
+}
+
+/** Excel wie bisher (gewohnter Aufbau: Kostengruppen mit Summen, darunter die Bauteile; DIN 276:2018-12). */
+function excelAusgeben(d: Daten) {
+  const kg = (nr: string) => String(lebende('kostengruppe').find((k) => k.werte.nummer === nr)?.werte.name ?? '');
+  const pr = sicht.projekt?.[d.projekt()]?.werte, v = sicht.version?.[d.version()]?.werte, stufe = STUFEN.find((t) => t.wert === d.e().stufe)?.titel ?? 'Kosten';
+  const zellen = kostenTabelle(d.ergebnis(), d.e(), kg, { projekt: [pr?.nummer, pr?.name].filter(Boolean).join(' '), stufe, stand: heuteIso().split('-').reverse().join('.') });
+  herunterladen(new Blob([xlsxSchreiben(zellen, stufe.slice(0, 30))], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `${stufe} ${String(pr?.nummer ?? '')} ${String(v?.name ?? '')}.xlsx`.replace(/\s+/g, ' '));
 }
 
 /** Hinweise über den Ansichten (wie bisher): Modell geändert → übernehmen; ohne Bauteile: wohin. */
@@ -374,7 +388,18 @@ const knoepfe = () => [
   ...(darf('version', 'schreiben') ? [{ titel: 'Version', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => neueVersionOeffnen() }] : []),
   { titel: 'Bauteile im Modell', zeichen: 'gebaeude', gruppe: 'Modell', tun: () => appOeffnen('gebaeudemodell', 'bauteile') },
 ];
-export const BAUKOSTEN_OBEN: Anpassung = { ohneNeu: true, linksTitel: 'Kosten', menueMitte: () => <></>, knoepfe };
+/** Rechts wie bisher: Reiter „Bauteile“ (die Bauteile des Gebäudemodells – Name, Menge, Aufbau, Kostengruppe; neue von Hand) und
+ *  „Planung“ (Planungsassistent mit dem gültigen Bauzeitenplan) – dieselben Bausteine wie im Gebäudemodell und im LV. */
+const [rechtsReiter, setRechtsReiter] = createSignal<string | null>('Bauteile');
+const BauteileRechts = () => {
+  const pr = () => projektId() ?? '', v = () => modellVersion(pr());
+  return <Show when={v()} fallback={<p class="still-text">Für das Projekt gibt es noch kein Gebäudemodell. <button type="button" class="knopf klein" onClick={() => appOeffnen('gebaeudemodell', 'gebaeude')}>Gebäudemodell …</button></p>}>
+    {(ver) => <Unterliste titel={`Bauteile – Gebäudemodell „${String(ver().werte.name ?? '')}“`} objekt="bauteil" fest={{ projekt: pr(), version: ver().id }} haupt="name"
+      neben={['menge', 'einheit', 'aufbau', 'kostengruppe']} platzhalter="Bauteil von Hand eingeben und Enter" />}</Show>;
+};
+export const BAUKOSTEN_OBEN: Anpassung = { ohneNeu: true, linksTitel: 'Kosten', menueMitte: () => <></>, knoepfe,
+  detailsReiter: () => ({ reiter: [{ titel: 'Bauteile', inhalt: () => <BauteileRechts /> },
+    { titel: 'Planung', inhalt: () => <Planung projekt={projektId() ?? ''} version={aktuelleVersion(projektId() ?? '')?.id} /> }], wahl: rechtsReiter, onWahl: setRechtsReiter, ohneHinweis: true }) };
 export const BAUKOSTEN_MITTE: Record<string, Anpassung> = {
   'baukosten.uebersicht': { mitte: (p) => <Uebersicht {...p} /> },
   'baukosten.bauteile': { mitte: (p) => <Bauteile {...p} /> },

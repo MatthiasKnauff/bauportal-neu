@@ -2378,7 +2378,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .lv-sperre.frei { background: var(--gut-hell); color: var(--gut); }
 /* App Baukosten (wie bisher „Kosten“): Übersicht mit Kosten und Genauigkeit nebeneinander, Band mit Ziel, Tabellen */
 .kos-seite { padding: calc(16 * var(--px)); display: flex; flex-direction: column; gap: calc(14 * var(--px)); }
-.kos-zwei { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(360 * var(--px)), 1fr)); gap: calc(14 * var(--px)); align-items: start; }
+.kos-zwei { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(440 * var(--px)), 1fr)); gap: calc(14 * var(--px)); align-items: start; }
 .kos-karte { border: 1px solid var(--rand); border-radius: calc(calc(10 * var(--px)) * var(--rund)); background: var(--flaeche); padding: calc(12 * var(--px)) calc(16 * var(--px)); }
 .kos-karte h3 { margin: 0 0 calc(10 * var(--px)); font-size: calc(15 * var(--px)); }
 .kos-summen { width: 100%; border-collapse: collapse; }
@@ -2386,7 +2386,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .kos-summen.klein td { font-size: calc(13 * var(--px)); }
 .kos-summen tr.summe td, .kos-zeilen tr.summe td, .kos-din tr.summe td { font-weight: 600; border-top: 2px solid var(--rand-stark); }
 .kos-seite .z { text-align: right; white-space: nowrap; }
-.kos-zahl { display: inline-block; width: calc(90 * var(--px)); vertical-align: middle; }
+.kos-zahl { display: inline-block; width: calc(76 * var(--px)); vertical-align: middle; }
 .kos-summen td:nth-child(2) { white-space: nowrap; }
 .kos-zahl .feld, .kos-zeilen .feld { margin: 0; }
 .kos-zeilen td .feld input { text-align: right; }

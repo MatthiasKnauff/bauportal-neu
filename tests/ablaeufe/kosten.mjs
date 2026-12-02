@@ -33,6 +33,17 @@ const dv = a.getByRole('dialog', { name: /Druckvorschau/ }); await dv.waitFor({ 
 ok(await dv.getByText('Kosten nach DIN 276', { exact: true }).count() >= 1 && await dv.getByText('Summe brutto', { exact: true }).count() >= 1 && await dv.getByText(/^Bauteile \(Menge/).count() >= 1, 'Drucken: Bericht mit Zusammenfassung, DIN 276 und Bauteilen');
 await a.screenshot({ path: '/tmp/pruef/kosten-druck.png' });
 await dv.getByRole('button', { name: /Schließen|Abbrechen/ }).first().click(); await a.waitForTimeout(300);
+// Excel wie bisher (gewohnter Aufbau)
+{ const [dl] = await Promise.all([a.waitForEvent('download'), a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Excel' }).click()]);
+  const { readFileSync } = await import('node:fs'); const roh = readFileSync(await dl.path());
+  ok(roh.subarray(0, 2).toString() === 'PK' && roh.includes(Buffer.from('Summe brutto')), 'Excel: echte .xlsx mit „Summe brutto“'); }
+// rechts wie bisher: Reiter „Bauteile“ (des Gebäudemodells) und „Planung“
+{ const r = a.locator('.platz-rechts');
+  ok(JSON.stringify(await r.getByRole('tab').allInnerTexts()) === JSON.stringify(['Bauteile', 'Planung']), 'Reiter rechts: ' + (await r.getByRole('tab').allInnerTexts()).join(' · '));
+  ok(/Gebäudemodell „Vorentwurf“/i.test(await r.innerText()) && /Aufbau/.test(await r.innerText()), 'Reiter „Bauteile“: die Bauteile des Gebäudemodells – ' + (await r.innerText()).replace(/\s+/g, ' ').slice(0, 160));
+  await r.getByRole('tab', { name: 'Planung' }).click(); await a.waitForTimeout(300);
+  ok(await r.getByText('Schritt für Schritt', { exact: true }).count() === 1, 'Reiter „Planung“: der Planungsassistent');
+  await r.getByRole('tab', { name: 'Bauteile' }).click(); }
 // Bauteile: Preis von Hand
 await a.locator('.platz-links').getByText('Bauteile', { exact: true }).click();
 const zeile = M.locator('.kos-zeilen tbody tr[data-schluessel]').first(); await zeile.waitFor();
