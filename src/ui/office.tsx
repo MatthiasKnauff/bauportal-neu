@@ -7,6 +7,7 @@ import { Dialog } from './baukasten/dialog';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { holen, merken } from './unterbau/speicher';
 import { OFFICE_NEU, bearbeitbar } from '../module/dateien/office';
 
 const [an, setAn] = createSignal<boolean | null>(null);
@@ -19,6 +20,9 @@ export const imOffice = (name: string) => officeAn() && bearbeitbar(name);
 
 interface Offen { projekt: string; pfad: string; nachher?: () => void; url: string; token: string; ttl: number; schreiben: boolean; herkunft: string }
 const [offen, setOffen] = createSignal<Offen | null>(null);
+// Größe der Office-Oberfläche (Menüleisten und Ansicht) wie die Zoomstufe des Browsers – ab Werk 90 %, gemerkt je Gerät
+const [groesse, setGroesse] = createSignal<number>(holen('bp.office.groesse', 0.9));
+const groesseSetzen = (g: number) => { setGroesse(g); merken('bp.office.groesse', g); };
 
 /** Datei im Editor öffnen (nachher: z. B. den Ordner neu lesen, wenn das Fenster zu ist). */
 export async function officeOeffnen(projekt: string, pfad: string, nachher?: () => void): Promise<void> {
@@ -63,9 +67,11 @@ function Editor(p: { o: Offen }) {
       <div class="office-kopf">
         <span class="office-marke">Bauportal Office</span><b>{name}</b><span class="still-text">{ordner}</span>
         <span class="still-text office-stand">{o.schreiben ? 'speichert von selbst' : 'nur ansehen'}</span>
+        <button type="button" class="knopf klein still" title="Größe der Office-Oberfläche – wie die Zoomstufe des Browsers (gemerkt auf diesem Gerät)"
+          onClick={() => groesseSetzen(groesse() === 1 ? 0.9 : 1)}>{groesse() === 1 ? 'Größe 100 %' : 'Größe 90 %'}</button>
         <button type="button" class="knopf klein" onClick={schliessen}>{schliesst() ? 'speichert … (nochmal: sofort schließen)' : '✕ Schließen'}</button>
       </div>
-      <iframe ref={rahmen} name="bauportal-office" title="Bauportal Office" allow="clipboard-read *; clipboard-write *; fullscreen" />
+      <iframe ref={rahmen} name="bauportal-office" title="Bauportal Office" allow="clipboard-read *; clipboard-write *; fullscreen" style={{ zoom: groesse() }} />
       <form ref={formular} method="post" target="bauportal-office" action={o.url} hidden>
         <input type="hidden" name="access_token" value={o.token} /><input type="hidden" name="access_token_ttl" value={String(o.ttl)} />
         <input type="hidden" name="ui_defaults" value={UI} /><input type="hidden" name="css_variables" value={farben()} />

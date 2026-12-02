@@ -10,6 +10,8 @@ import type { Knopf } from './menueleiste';
 import { Baum, type Knoten } from './baum';
 import { Tabelle } from './tabelle';
 import { Detailkarte } from './detailkarte';
+import { ReiterOhneWahl, type KartenReiter } from './kartenrahmen';
+import type { Menuepunkt } from './kontextmenue';
 import { herunterladen } from './herunterladen';
 import { xlsxSchreiben } from '../../kern/xlsx';
 import { hinweis } from '../unterbau/meldungen';
@@ -24,7 +26,11 @@ const holen = async <T,>(adresse: string): Promise<T> => {
 
 /** Stellschraube „zusatz“: weitere Abschnitte unter der Karte eines Eintrags (z. B. die eigenen Preise einer Position). */
 /** Stellschraube „knoepfe“: weitere Knöpfe der Menüleiste (z. B. der Allplan-Katalog aus dem Baukasten). */
-export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zusatz?: (z: Zeile) => JSX.Element; knoepfe?: Knopf[] }) {
+/** Stellschrauben wie bei jeder Ansicht: zeilenMenue (rechte Maustaste), zeilenKlasse (Zeile kennzeichnen), detailsReiter (weitere Reiter rechts,
+ *  z. B. der Korb der Positionen) – mit gewählter Zeile an ihrer Karte, sonst neben dem Hinweis. */
+export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zusatz?: (z: Zeile) => JSX.Element; knoepfe?: Knopf[];
+  zeilenMenue?: (z: Zeile) => Menuepunkt[]; zeilenKlasse?: (z: Zeile) => Record<string, boolean>;
+  detailsReiter?: { reiter: KartenReiter[]; wahl: () => string | null; onWahl: (titel: string | null) => void } }) {
   const n = p.nachschlag;
   // Für Tabelle und Karte wie ein Objekt beschrieben – ohne Rechte zum Schreiben
   const m: ObjektModell = { name: n.name, titel: n.titel, titelMehrzahl: n.titelMehrzahl, anzeigeFeld: n.anzeigeFeld, felder: n.felder, rechte: { lesen: [], schreiben: [], loeschen: [] } };
@@ -84,6 +90,7 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zu
       if (r.abgeschnitten) hinweis(`Nur die ersten ${r.zeilen.length.toLocaleString('de-DE')} Einträge – genauer suchen oder links einen Ast wählen.`);
     } catch { hinweis('Die Einträge ließen sich nicht holen – keine Verbindung zum Server?', { art: 'fehler' }); }
   };
+  const hinweisRechts = `Eine ${n.titel} anklicken, um sie hier zu sehen.`;
   const zaehler = () => (gesamt() === null ? 'lädt …' : `${gesamt()!.toLocaleString('de-DE')} ${gesamt() === 1 ? n.titel : n.titelMehrzahl}`);
   return (
     <Rahmen schluessel={p.schluessel}
@@ -95,10 +102,12 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zu
       baum={<Baum titel={`Gliederung ${n.titelMehrzahl}`} knoten={knoten()} gewaehlt={ast()} onWahl={setAst} />}
       inhalt={<>
         <Show when={fehler()}><p class="still-text" role="alert">{fehler()}</p></Show>
-        <Tabelle modell={m} zeilen={zeilen()} gewaehlt={gewaehlt()} onWahl={setGewaehlt} reihenfolgeFest onEnde={weiter}
+        <Tabelle modell={m} zeilen={zeilen()} gewaehlt={gewaehlt()} onWahl={(id) => { setGewaehlt(id); if (id) p.detailsReiter?.onWahl(null); }} reihenfolgeFest onEnde={weiter} zeilenMenue={p.zeilenMenue} zeilenKlasse={p.zeilenKlasse}
           leer={gesamt() === 0 ? (aeste().length ? 'Kein Treffer.' : `Noch keine ${n.titelMehrzahl} – sie kommen über Verwaltung → Updates.`) : 'lädt …'} />
       </>}
-      details={<Show when={zeile()}>{(z) => <Detailkarte modell={m} zeile={z()} onZu={() => setGewaehlt(null)} zusatz={p.zusatz} />}</Show>}
-      detailsHinweis={`Eine ${n.titel} anklicken, um sie hier zu sehen.`} />
+      details={zeile() ? <Show when={zeile()}>{(z) => <Detailkarte modell={m} zeile={z()} onZu={() => setGewaehlt(null)} zusatz={p.zusatz}
+        reiter={p.detailsReiter ? () => p.detailsReiter!.reiter : undefined} reiterGewaehlt={p.detailsReiter?.wahl()} onReiterGewaehlt={p.detailsReiter?.onWahl} />}</Show>
+        : p.detailsReiter ? <ReiterOhneWahl hinweis={hinweisRechts} r={p.detailsReiter} /> : undefined}
+      detailsHinweis={hinweisRechts} />
   );
 }

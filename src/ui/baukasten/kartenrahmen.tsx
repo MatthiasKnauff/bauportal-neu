@@ -51,3 +51,12 @@ export function Kartenrahmen(p: {
     </aside>
   );
 }
+
+/** Reiter rechts, solange nichts gewählt ist (Stellschraube detailsReiter von Ansicht und Nachschlagen): „Details“ mit dem Hinweis, daneben die
+ *  weiteren Reiter; ist ein Eintrag gewählt, stehen dieselben Reiter an seiner Karte. Am Handy sind Details ein eigener Schritt (titel, onZu). */
+export function ReiterOhneWahl(p: { hinweis: string; r: { reiter: KartenReiter[]; wahl: () => string | null; onWahl: (titel: string | null) => void; ohneHinweis?: boolean };
+  heftzwecke?: JSX.Element; schmal?: boolean }): JSX.Element {
+  const l = () => [...(p.r.ohneHinweis ? [] : [{ titel: 'Details', inhalt: () => <p class="still-text">{p.hinweis}</p> }]), ...p.r.reiter];
+  return <Kartenrahmen label="Details" klasse="karte-hinweis" reiter={l()} reiterWahl={Math.max(0, l().findIndex((x) => x.titel === p.r.wahl()))}
+    onReiterWahl={(i) => p.r.onWahl(i || p.r.ohneHinweis ? l()[i]!.titel : null)} heftzwecke={p.heftzwecke} titel={p.schmal ? 'Details' : undefined} onZu={p.schmal ? () => p.r.onWahl(null) : undefined} />;
+}

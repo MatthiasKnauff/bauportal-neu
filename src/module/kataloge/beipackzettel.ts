@@ -244,6 +244,23 @@ Grenzen: Die NHK sind Durchschnittswerte für die Wertermittlung, keine Ausschre
 
 Werte, die das Büro ändert, bleiben bei einer Aktualisierung des Katalogs erhalten. Eigene Kennwerte lassen sich mit „Neu“ anlegen.`;
 
+// Korb (wie bisher): je Person gesammelte Positionen aus den Baudaten – in der Ausschreibung unter Kopierquelle „Baudaten-Korb“.
+// Die Position steht als Abzug darin (werte: alle Felder als JSON), so lässt sie sich überall ohne Nachfrage beim Server zeigen und übernehmen.
+export const korbPosition: ObjektModell = {
+  name: 'korb_position', titel: 'Position im Korb', titelMehrzahl: 'Korb', anzeigeFeld: 'kurz', sortierFeld: 'reihe', eigenFeld: 'benutzer',
+  rechte: { lesen: OHNE_GAST, schreiben: OHNE_GAST, loeschen: OHNE_GAST },
+  felder: [
+    { name: 'benutzer', titel: 'Für', art: 'verweis', ziel: 'benutzer', pflicht: true, verborgen: true },
+    { name: 'quelle', titel: 'Katalog', art: 'text', verborgen: true },        // position · importposition · eigene_position
+    { name: 'schluessel', titel: 'Kennung im Katalog', art: 'text', verborgen: true },
+    { name: 'code', titel: 'Nr.', art: 'text', inListe: true },
+    { name: 'kurz', titel: 'Kurztext', art: 'text', inListe: true },
+    { name: 'einheit', titel: 'Einheit', art: 'text', inListe: true },
+    { name: 'werte', titel: 'Position', art: 'langtext', verborgen: true },
+    { name: 'reihe', titel: 'Reihe', art: 'zahl', verborgen: true },
+  ],
+};
+
 export const kataloge: Beipackzettel = {
   id: 'kataloge',
   zeichen: 'baudaten',
@@ -252,7 +269,7 @@ export const kataloge: Beipackzettel = {
   version: '0.1.0',
   beschreibung: 'Gewerke nach VOB/C, Kostengruppen nach DIN 276, Gebäudekennwerte mit Baupreisindex und später die Positionsdatenbank – Nachschlagelisten für alle Apps, auf Knopfdruck aktualisierbar.',
   braucht: [],
-  objekte: [gewerk, kostengruppe, gebaeudekennwert, baupreisindex, vorbemerkung, eigenePosition, erfahrungspreis, importkatalog],
+  objekte: [gewerk, kostengruppe, gebaeudekennwert, baupreisindex, vorbemerkung, eigenePosition, erfahrungspreis, importkatalog, korbPosition],
   nachschlagen: [position, bauteilvorlage, importposition],
   ansichten: [{ id: 'gewerke', titel: 'Gewerke', abschnitt: 'Kataloge', zeichen: 'katalog', objekt: 'gewerk', baum: ['bereich'] }, { id: 'kostengruppen', titel: 'Kostengruppen', abschnitt: 'Kataloge', zeichen: 'kataloge', objekt: 'kostengruppe', baum: ['hauptgruppe'] },
     { id: 'positionen', titel: 'Positionen', abschnitt: 'Kosten', zeichen: 'liste', nachschlag: 'position', hilfe: 'Die Positionsdatenbank des Bauportals: rund 70.000 Leistungspositionen mit Kurz- und Langtext, Einheit, Kostengruppe nach DIN 276 und Preisspanne (netto, Preisstand siehe Position). Links nach Sammlung, Leistungsbereich und Gruppe, oben die Suche über Nummer und Texte. Die Positionen kommen über den Katalog-Kanal (Verwaltung → Updates) und lassen sich hier nur lesen.' },

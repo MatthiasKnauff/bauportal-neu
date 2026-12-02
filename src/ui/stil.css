@@ -2409,3 +2409,11 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .kos-zeilen td, .kos-din td, .kos-mittel td { padding: calc(3 * var(--px)) calc(6 * var(--px)); border-bottom: 1px solid var(--still-hell); vertical-align: middle; }
 .kos-seite th.z { text-align: right; }
 .neues-lv-kgs { display: flex; flex-wrap: wrap; gap: calc(4 * var(--px)) calc(16 * var(--px)); }
+/* Korb der Baudaten (wie bisher): gesammelte Positionen – Zeile in der Liste gekennzeichnet, Reiter „Korb“ rechts */
+tr.im-korb > td:first-child { box-shadow: inset calc(3 * var(--px)) 0 0 var(--akzent); }
+.korb-knopf { margin-bottom: calc(8 * var(--px)); }
+.korb-liste ul { list-style: none; margin: calc(6 * var(--px)) 0; padding: 0; }
+.korb-zeile { display: grid; grid-template-columns: auto 1fr auto auto; gap: calc(8 * var(--px)); align-items: center; padding: calc(3 * var(--px)) 0; border-bottom: 1px solid var(--rand); }
+.korb-nr { color: var(--text-still); font-variant-numeric: tabular-nums; }
+.korb-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.korb-eh { color: var(--text-still); }

@@ -45,6 +45,7 @@ import { KontaktAuswahlFenster } from './kontaktauswahl';
 import { FeldSetzen } from './baukasten/feldsetzen';
 import { ProjektLoeschen } from './projektloeschen';
 import { LvLoeschen } from './lvloeschen';
+import { KorbNachUebernehmen } from './kopierquelle';
 import { Druck, druckAusFenster } from './druck';
 import { KiFenster } from './baukasten/ki';
 import { Auswahlliste } from './baukasten/auswahlliste';
@@ -101,6 +102,7 @@ export function App() {
       <FeldSetzen />
       <ProjektLoeschen />
       <LvLoeschen />
+      <KorbNachUebernehmen />
       <MailAnAlleFenster />
       <KarteImFensterZeigen />
       <Druck />

@@ -15,6 +15,10 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-02-korb', zeit: '2026-12-02T14:30', stand: 'NEU', app: 'kataloge', ansicht: 'positionen', titel: 'Baudaten: Korb wie bisher',
+    text: 'In den Baudaten Positionen sammeln: an der Karte „＋ In den Korb“ oder mit der rechten Maustaste; rechts im Reiter „Korb“ einzeln herausnehmen oder leeren (Rückgängig wie überall). In der Ausschreibung steht er in der Kopierquelle als „Baudaten-Korb“ – nach dem Übernehmen fragt das Bauportal, ob die übernommenen Positionen aus dem Korb sollen. Der Korb gehört dir und gilt auf allen Geräten.' },
+  { id: '2026-12-02-office-90', zeit: '2026-12-02T14:25', stand: 'NEU', app: 'dateien', titel: 'Office: Oberfläche auf 90 %',
+    text: 'Office zeigt seine Menüleisten jetzt ab Werk in 90 % – wie die Zoomstufe des Browsers, scharf. Oben im Office-Kopf lässt sich auf 100 % umschalten; das merkt sich das Gerät.' },
   { id: '2026-12-02-uebertrag-briefbogen', zeit: '2026-12-02T14:00', stand: 'b7d043f', app: 'ava', titel: 'LV: Übertrag auch auf dem Briefbogen richtig',
     text: 'Liegt der Briefbogen unter der ersten (oder jeder) Seite, rechnet der Übertrag im Leistungsverzeichnis jetzt mit dessen Rändern – „Übertrag“ steht wieder genau am Seitenende, in der Vorschau wie im PDF.' },
   { id: '2026-12-02-druckvorschau-seiten', zeit: '2026-12-02T13:00', stand: '39e36ae', app: 'bautagebuch', titel: 'Druckvorschau in Seiten wie das PDF',

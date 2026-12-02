@@ -16,6 +16,8 @@ import { darf } from './unterbau/api';
 import { faktorVon } from './umrechnung';
 import { zeilenZiehen } from './baukasten/zeilenzug';
 import { merken as speichern, holen } from './unterbau/speicher';
+import { Dialog } from './baukasten/dialog';
+import { ausKorb, korb, korbLeeren, korbWerte } from './korb';
 
 /** Wohin gezogene Zeilen fallen: „LV bearbeiten“ meldet sich hier an (Einfügelinie unter der Maus, Einfügen an der Stelle). */
 export interface LvZielfeld { ziel: (ev: PointerEvent) => { nach: string | null; y: number } | null; zug: (z: { nach: string | null; y: number } | null) => void; ablegen: (a: Ablage, nach: string | null) => void; rollen: () => HTMLElement }
@@ -23,18 +25,21 @@ export const [lvZielfeld, setLvZielfeld] = createSignal<LvZielfeld | null>(null)
 /** Auftrag an „LV bearbeiten“: diese Zeilen einfügen (dort entscheidet die Markierung, wohin). */
 export const [lvAblage, setLvAblage] = createSignal<Ablage | null>(null);
 
-const KATALOG = 'katalog:position', EIGENE = 'katalog:eigen', IMPORT = 'katalog:import:';
+const KATALOG = 'katalog:position', EIGENE = 'katalog:eigen', KORB = 'katalog:korb', IMPORT = 'katalog:import:';
 const importName = (q: string) => (q.startsWith(IMPORT) ? q.slice(IMPORT.length) : null);
 const MERKER = 'bp.kopierquelle';
 const merken = (w: Record<string, unknown>) => speichern(MERKER, { ...gemerkt(), ...w });
 const gemerkt = (): { quelle?: string; lv?: string; mengen?: boolean; preise?: boolean } => holen(MERKER, {});
 const geld = (n: unknown) => (n == null || n === '' ? '' : Number(n).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
+// Frage nach dem Übernehmen aus dem Korb – außerhalb der Kopierquelle gemerkt: das Einfügen zeichnet die rechte Seite neu
+const [korbFrage, setKorbFrage] = createSignal<string[] | null>(null);
+
 /** Reiter „Baudaten“ rechts im LV (wie bisher; Knopf „Baudaten“ in der Menüleiste öffnet ihn). */
 export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
   const g = gemerkt();
   const projekte = () => lebende('projekt').sort((a, b) => Number(b.id === p.ziel.werte.projekt) - Number(a.id === p.ziel.werte.projekt) || String(a.werte.nummer ?? '').localeCompare(String(b.werte.nummer ?? ''), 'de', { numeric: true }));
-  const [quelle, setQuelle] = createSignal<string>(g.quelle && (g.quelle === KATALOG || g.quelle === EIGENE || g.quelle.startsWith(IMPORT) || sicht.projekt?.[g.quelle]) ? g.quelle : String(p.ziel.werte.projekt ?? ''));
+  const [quelle, setQuelle] = createSignal<string>(g.quelle && (g.quelle === KATALOG || g.quelle === EIGENE || g.quelle === KORB || g.quelle.startsWith(IMPORT) || sicht.projekt?.[g.quelle]) ? g.quelle : String(p.ziel.werte.projekt ?? ''));
   const lvs = () => lebende('lv').filter((l) => l.werte.projekt === quelle() && l.id !== p.ziel.id && !l.werte.ohne_lv).sort(lvFolge);
   const [lvWahl, setLvWahl] = createSignal<string | null>(g.lv ?? null);
   const lvId = () => (lvs().some((l) => l.id === lvWahl()) ? lvWahl() : lvs()[0]?.id ?? null);
@@ -54,6 +59,7 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
     setSuche(text); setGewaehlt(new Set<string>());
     const imp = importName(quelle());
     if (!text.trim() && quelle() === KATALOG) { setTreffer([]); setGesamt(null); return; }
+    if (quelle() === KORB) return;   // der Korb liegt im eigenen Stand (korbTreffer)
     if (quelle() === EIGENE) {   // eigene Positionen liegen im eigenen Stand – hier durchsuchen (alle Wörter, Nr. am Anfang)
       const w = text.toLowerCase().split(/\s+/).filter(Boolean);
       const t = lebende('eigene_position').filter((e) => w.every((x) => [e.werte.code, e.werte.kurz, e.werte.grundtext, e.werte.langtext, e.werte.stichworte].join(' ').toLowerCase().includes(x)))
@@ -67,10 +73,16 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
       setTreffer(d.zeilen); setGesamt(d.gesamt);
     } catch { hinweis('Die Positionsdatenbank ließ sich nicht durchsuchen – keine Verbindung zum Server?', { art: 'fehler' }); }
   };
-  const katalog = () => quelle() === KATALOG || quelle() === EIGENE || quelle().startsWith(IMPORT);
+  const katalog = () => quelle() === KATALOG || quelle() === EIGENE || quelle() === KORB || quelle().startsWith(IMPORT);
+  // ---- Quelle Baudaten-Korb (wie bisher): was in den Baudaten gesammelt ist, alles da – die Suche grenzt nur ein ----
+  const korbTreffer = createMemo(() => { const w = suche().toLowerCase().split(/\s+/).filter(Boolean);
+    return korb().map((x) => ({ id: x.id, werte: korbWerte(x) })).filter((t) => w.every((x) => [t.werte.code, t.werte.kurz, t.werte.grundtext].join(' ').toLowerCase().includes(x))); });
+  const liste = () => (quelle() === KORB ? korbTreffer() : treffer());
+  // nach dem Übernehmen aus dem Korb (wie bisher): leeren? – alles übernommen: leeren oder behalten; ein Teil: die übernommenen heraus, alles leeren oder behalten
+  const nachKorb = (ids: string[]) => { if (quelle() === KORB && ids.length) setKorbFrage(ids); };
   const umschalten = (id: string) => { const n = new Set(gewaehlt()); if (n.has(id)) n.delete(id); else n.add(id); setGewaehlt(n); };
   const anzahl = () => (katalog() ? gewaehlt().size : ablage().filter((x) => !x.titel).length);
-  const ablage = (): Ablage => (katalog() ? ablageAusKatalog(treffer().filter((t) => gewaehlt().has(t.id)).map((t) => t.werte), { preise: preise(), umrechnen: faktorVon })
+  const ablage = (): Ablage => (katalog() ? ablageAusKatalog(liste().filter((t) => gewaehlt().has(t.id)).map((t) => t.werte), { preise: preise(), umrechnen: faktorVon })
     : ablageAus(zeilen(), (id) => nachId().get(id)?.werte, [...gewaehlt()], { mengen: mengen(), preise: preise() }));
   // Ziehen ins LV (Baustein Zeilen ziehen): die angefasste Zeile kommt zur Auswahl, alle gewählten wandern an die Einfügelinie
   const ziehen = (e: PointerEvent, id: string) => {
@@ -78,10 +90,10 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
     zeilenZiehen<{ nach: string | null; y: number }>({ start: e, rollen: f.rollen(),
       ids: () => { if (!gewaehlt().has(id)) setGewaehlt(new Set([...gewaehlt(), id])); return [...gewaehlt()]; },
       ziel: (ev) => f.ziel(ev), onZug: (z) => f.zug(z?.ziel ?? null),
-      onAblegen: (z) => { const a = ablage(); if (a.length) { f.ablegen(a, z.ziel.nach); setGewaehlt(new Set<string>()); } } });
+      onAblegen: (z) => { const a = ablage(); if (a.length) { const ids = [...gewaehlt()]; f.ablegen(a, z.ziel.nach); setGewaehlt(new Set<string>()); nachKorb(ids); } } });
   };
-  const uebernehmen = () => { const a = ablage(); if (!a.length) return; setLvAblage(a); setGewaehlt(new Set<string>()); };
-  const quellen = () => [{ wert: KATALOG, titel: 'Positionsdatenbank (Katalog)' }, ...(darf('eigene_position', 'lesen') ? [{ wert: EIGENE, titel: 'Eigene Positionen (Baudaten)' }] : []), ...lebende('importkatalog').map((k) => ({ wert: IMPORT + String(k.werte.name), titel: `${String(k.werte.name)} (eingelesen)` })), ...projekte().map((x) => ({ wert: x.id, titel: [x.werte.nummer, x.werte.name].filter(Boolean).join(' · ') + (x.id === p.ziel.werte.projekt ? ' (dieses Projekt)' : '') }))];
+  const uebernehmen = () => { const a = ablage(); if (!a.length) return; const ids = [...gewaehlt()]; setLvAblage(a); setGewaehlt(new Set<string>()); nachKorb(ids); };
+  const quellen = () => [{ wert: KATALOG, titel: 'Positionsdatenbank (Katalog)' }, ...(darf('eigene_position', 'lesen') ? [{ wert: EIGENE, titel: 'Eigene Positionen (Baudaten)' }] : []), { wert: KORB, titel: `Baudaten-Korb (${korb().length})` }, ...lebende('importkatalog').map((k) => ({ wert: IMPORT + String(k.werte.name), titel: `${String(k.werte.name)} (eingelesen)` })), ...projekte().map((x) => ({ wert: x.id, titel: [x.werte.nummer, x.werte.name].filter(Boolean).join(' · ') + (x.id === p.ziel.werte.projekt ? ' (dieses Projekt)' : '') }))];
   return (
     <div class="kopierquelle lv-quelle">
       <div class="kq-kopf">
@@ -113,12 +125,12 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
               </div>;
             }}</For>
           </Show>}>
-          <Show when={treffer().length} fallback={<p class="still-text">{gesamt() === 0 ? 'Nichts gefunden.' : 'Suchbegriff eingeben und Enter – z. B. „Innenputz“ oder eine Nummer.'}</p>}>
-            <For each={treffer()}>{(t) => <div role="listitem" class="kq-zeile" classList={{ an: gewaehlt().has(t.id) }} onClick={() => umschalten(t.id)} onPointerDown={(e) => ziehen(e, t.id)}>
+          <Show when={liste().length} fallback={<p class="still-text">{quelle() === KORB ? (korb().length ? 'Nichts gefunden.' : 'Der Korb ist leer – in den Baudaten Positionen mit „＋ In den Korb“ sammeln.') : gesamt() === 0 ? 'Nichts gefunden.' : 'Suchbegriff eingeben und Enter – z. B. „Innenputz“ oder eine Nummer.'}</p>}>
+            <For each={liste()}>{(t) => <div role="listitem" class="kq-zeile" classList={{ an: gewaehlt().has(t.id) }} onClick={() => umschalten(t.id)} onPointerDown={(e) => ziehen(e, t.id)}>
               <input type="checkbox" checked={gewaehlt().has(t.id)} aria-label="Position wählen" onClick={(e) => e.stopPropagation()} onChange={() => umschalten(t.id)} />
               <span class="kq-oz">{String(t.werte.code ?? '')}</span><span class="kq-text" title={String(t.werte.grundtext ?? '')}>{String(t.werte.kurz ?? '')}</span>
               <span class="kq-menge">{String(t.werte.einheit ?? '')}</span><span class="kq-ep">{geld(t.werte.ep_mittel == null || t.werte.ep_mittel === '' ? null : Number(t.werte.ep_mittel) * faktorVon(t.werte))}</span></div>}</For>
-            <Show when={(gesamt() ?? 0) > treffer().length}><p class="still-text klein-text">{treffer().length} von {gesamt()} Treffern – genauer suchen grenzt ein.</p></Show>
+            <Show when={quelle() !== KORB && (gesamt() ?? 0) > treffer().length}><p class="still-text klein-text">{treffer().length} von {gesamt()} Treffern – genauer suchen grenzt ein.</p></Show>
           </Show>
         </Show>
       </div>
@@ -127,5 +139,19 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
         <button type="button" class="knopf haupt" disabled={!anzahl() && !ablage().length} title="Unter der markierten Zeile des LV einfügen (ohne Markierung ans Ende der Ebene)" onClick={uebernehmen}>← Übernehmen</button>
       </div>
     </div>
+  );
+}
+
+/** Nach dem Übernehmen aus dem Korb (wie bisher): leeren? – einmal in der App eingehängt. */
+export function KorbNachUebernehmen(): JSX.Element {
+  return (
+    <Show when={korbFrage()}>{(ids) => { const alle = () => ids().length >= korb().length;
+        const zu = () => setKorbFrage(null);
+        return <Dialog titel="Korb" onAbbrechen={zu} knoepfe={<>
+          <button type="button" class="knopf" onClick={zu}>Korb behalten</button>
+          <Show when={!alle()}><button type="button" class="knopf" onClick={() => { korbLeeren(); zu(); }}>Ganzen Korb leeren</button></Show>
+          <button type="button" class="knopf haupt" onClick={() => { if (alle()) korbLeeren(); else ausKorb(ids(), 'Übernommene aus dem Korb genommen'); zu(); }}>{alle() ? 'Korb leeren' : 'Übernommene herausnehmen'}</button></>}>
+          <p>{alle() ? 'Alle Positionen aus dem Korb übernommen. Den Korb leeren?' : `${ids().length} von ${korb().length} Positionen aus dem Korb übernommen. Sollen die übernommenen aus dem Korb genommen werden?`}</p>
+        </Dialog>; }}</Show>
   );
 }

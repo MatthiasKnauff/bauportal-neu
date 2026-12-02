@@ -89,16 +89,23 @@ await d.getByRole('button', { name: 'Anlegen' }).click();
 const ed = a.locator('.office-fenster');
 await ed.waitFor();
 const rahmen = a.frameLocator('.office-fenster iframe');
+// Klick an die sichtbare Stelle im Office (ab Werk auf 90 % verkleinert): Playwright rechnet die Lage im verkleinerten Rahmen falsch, der Browser nicht
+const klickImOffice = async (sel) => { const f = await a.locator('.office-fenster iframe').boundingBox(), z = Number(await a.locator('.office-fenster iframe').evaluate((x) => getComputedStyle(x).zoom));
+  const r = await rahmen.locator(sel).evaluate((e) => { const q = e.getBoundingClientRect(); return { x: q.x + q.width / 2, y: q.y + q.height / 2 }; }); await a.mouse.click(f.x + r.x * z, f.y + r.y * z); };
 await rahmen.locator('#name').waitFor();
 ok(await rahmen.locator('#name').innerText() === 'Brief an Bauherrn.docx' && Number(await rahmen.locator('#groesse').innerText()) > 500, 'neues Dokument angelegt und im Editor geöffnet (WOPI: Angaben und Inhalt)');
 ok(await rahmen.locator('#schreiben').innerText() === 'true' && /speichert von selbst/.test(await ed.innerText()), 'darf schreiben');
 ok(fs.existsSync(`${SMB}/2026-01 Office/Schriftverkehr/Brief an Bauherrn.docx`), 'Datei liegt im Ordner auf dem Dateiserver');
-await rahmen.locator('#speichern').click();
+{ const z = () => a.locator('.office-fenster iframe').evaluate((f) => getComputedStyle(f).zoom);
+  ok(await z() === '0.9' && await ed.getByRole('button', { name: 'Größe 90 %' }).count() === 1, 'Office-Oberfläche ab Werk 90 % (wie Browser-Zoom)');
+  await ed.getByRole('button', { name: 'Größe 90 %' }).click(); ok(await z() === '1', 'umschaltbar auf 100 %');
+  await ed.getByRole('button', { name: 'Größe 100 %' }).click(); }
+await klickImOffice('#speichern');
 await rahmen.getByText('gespeichert 200').waitFor();
 ok(fs.readFileSync(`${SMB}/2026-01 Office/Schriftverkehr/Brief an Bauherrn.docx`, 'utf8') === 'geaendert im Editor', 'Speichern aus dem Editor schreibt die Datei');
 const fass = fs.readdirSync(`${SMB}/2026-01 Office/Schriftverkehr/_Fassungen/Brief an Bauherrn`);
 ok(fass.length === 1 && / Matthias\.docx$/.test(fass[0]), 'vorige Fassung unter _Fassungen: ' + fass.join(', '));
-await rahmen.locator('#speichern').click();
+await klickImOffice('#speichern');
 await rahmen.getByText('gespeichert 200').waitFor();
 ok(fs.readdirSync(`${SMB}/2026-01 Office/Schriftverkehr/_Fassungen/Brief an Bauherrn`).length === 1, 'zweites Speichern derselben Sitzung: keine weitere Fassung');
 // falscher Schlüssel: abgelehnt
