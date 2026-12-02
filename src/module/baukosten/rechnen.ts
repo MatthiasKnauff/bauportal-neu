@@ -22,34 +22,53 @@ export const einstellungen = (w: Werte | undefined): Einstellungen => {
     mwst: z('mwst') as number, rate: z('rate') as number };
 };
 
-export interface Kostenzeile {
-  schluessel: string; kg: string; aufbau: string; element: string; name: string; einheit: string;
-  menge: number; mengeModell: number; handMenge: boolean;
-  ep: number | null; epVon: number | null; epBis: number | null; handEp: boolean;
-  betrag: number; quelle: 'ifc' | 'hand';
+/** Eine Zeile, wie sie aus dem Gebäudemodell kommt – so hält die Kostenermittlung ihren Stand fest (wie bisher „Bauteile übernehmen“). */
+export interface Basiszeile {
+  schluessel: string; art: string; kg: string; aufbau: string; element: string; name: string; einheit: string; menge: number;
+  ep: number | null; epVon: number | null; epBis: number | null; quelle: 'ifc' | 'hand';
 }
+export interface Kostenzeile extends Basiszeile { mengeModell: number; handMenge: boolean; epModell: number | null; handEp: boolean; betrag: number }
 export interface Ansatz { ep?: number | null; menge?: number | null }
 type E = { id: string; werte: Werte };
 const n = (v: unknown) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 const r2 = (x: number) => Math.round(x * 100) / 100;
 const EINHEIT: Record<string, string> = { m2: 'm²', m: 'm', stk: 'St', m3: 'm³' };
 
-/** Kostenzeilen wie bisher: je Bauteil des Modells eine Zeile – Menge × Preis seines Aufbaus je Einheit (Σ Faktor × Preis der Positionen
- *  der Schichten und der immer enthaltenen, auf heute umgerechnet; Spanne von–bis). Ohne Aufbau oder ohne Positionen: offen.
- *  Menge und Preis von Hand aus den Ansätzen (Schlüssel = Bauteil). */
-export function kostenzeilen(bauteile: E[], aufbauten: Record<string, E | undefined>, schichten: E[], kgs: Record<string, E | undefined>,
-  positionen: Record<string, Werte | undefined>, faktor: (w: Werte) => number, ansaetze: Record<string, Ansatz>): Kostenzeile[] {
+/** Zeilen aus dem Gebäudemodell wie bisher: je Bauteil eine – Menge, Preis seines Aufbaus je Einheit (Σ Faktor × Preis der Positionen
+ *  der Schichten und der immer enthaltenen, auf heute umgerechnet; Spanne von–bis). Ohne Aufbau oder ohne Positionen: ohne Preis. */
+export function modellZeilen(bauteile: E[], aufbauten: Record<string, E | undefined>, schichten: E[], kgs: Record<string, E | undefined>,
+  positionen: Record<string, Werte | undefined>, faktor: (w: Werte) => number): Basiszeile[] {
   const t = (w: Werte | undefined, k: string) => String(w?.[k] ?? '').trim();
   return bauteile.map((b) => {
-    const a = aufbauten[String(b.werte.aufbau ?? '')], pr = a ? aufbauPreis(a, schichten, positionen, faktor) : null, an = ansaetze[b.id] ?? {};
-    const epModell = pr && pr.mittel > 0 ? r2(pr.mittel) : null, mengeModell = n(b.werte.menge) ?? 0;
-    const ep = n(an.ep) ?? epModell, menge = n(an.menge) ?? mengeModell;
-    return { schluessel: b.id, kg: t(kgs[String(b.werte.kostengruppe ?? '')]?.werte, 'nummer'), aufbau: t(a?.werte, 'name'), element: t(a?.werte, 'vorlage'),
-      name: t(b.werte, 'name'), einheit: EINHEIT[t(b.werte, 'einheit') || 'm2'] ?? t(b.werte, 'einheit'), menge, mengeModell, handMenge: n(an.menge) != null,
-      ep, epVon: pr && pr.von > 0 ? r2(pr.von) : null, epBis: pr && pr.bis > 0 ? r2(pr.bis) : null, handEp: n(an.ep) != null,
-      betrag: r2(menge * (ep ?? 0)), quelle: t(b.werte, 'kennung') ? 'ifc' : 'hand' };
+    const a = aufbauten[String(b.werte.aufbau ?? '')], pr = a ? aufbauPreis(a, schichten, positionen, faktor) : null;
+    return { schluessel: b.id, art: t(b.werte, 'art'), kg: t(kgs[String(b.werte.kostengruppe ?? '')]?.werte, 'nummer'), aufbau: t(a?.werte, 'name'), element: t(a?.werte, 'vorlage'),
+      name: t(b.werte, 'name'), einheit: EINHEIT[t(b.werte, 'einheit') || 'm2'] ?? t(b.werte, 'einheit'), menge: n(b.werte.menge) ?? 0,
+      ep: pr && pr.mittel > 0 ? r2(pr.mittel) : null, epVon: pr && pr.von > 0 ? r2(pr.von) : null, epBis: pr && pr.bis > 0 ? r2(pr.bis) : null,
+      quelle: t(b.werte, 'kennung') ? 'ifc' : 'hand' };
   });
 }
+
+/** Kostenzeilen: Menge und Preis von Hand aus den Ansätzen (Schlüssel = Bauteil), Betrag = Menge × Preis. */
+export const kostenzeilen = (basis: Basiszeile[], ansaetze: Record<string, Ansatz>): Kostenzeile[] => basis.map((z) => {
+  const a = ansaetze[z.schluessel] ?? {}, ep = n(a.ep) ?? z.ep, menge = n(a.menge) ?? z.menge;
+  return { ...z, ep, menge, epModell: z.ep, mengeModell: z.menge, handEp: n(a.ep) != null, handMenge: n(a.menge) != null, betrag: r2(menge * (ep ?? 0)) };
+});
+
+/** Festgehaltener Stand einer Kostenermittlung (Feld „stand“) – null, solange keiner festgehalten ist. */
+export function standLesen(json: unknown): Basiszeile[] | null {
+  if (json == null || json === '') return null;
+  try { const z = JSON.parse(String(json)) as unknown; return Array.isArray(z) ? (z as Basiszeile[]) : null; } catch { return null; }
+}
+/** Weicht das Modell vom festgehaltenen Stand ab (Bauteile, Mengen, Aufbauten, Preise)? */
+export const standGeaendert = (stand: Basiszeile[], modell: Basiszeile[]): boolean => {
+  const sortiert = (z: Basiszeile[]) => JSON.stringify([...z].sort((a, b) => a.schluessel.localeCompare(b.schluessel)));   // die Reihenfolge der Bauteile zählt nicht
+  return sortiert(stand) !== sortiert(modell);
+};
+
+/** Bereiche wie bisher (umschaltbar statt der Kostengruppen): Rohbau, Öffnungen, Weitere – nach der Bauteilart. */
+export const BEREICHE: Record<string, string> = { aussenwand: 'Rohbau', innenwand: 'Rohbau', decke: 'Rohbau', dach: 'Rohbau', bodenplatte: 'Rohbau', fundament: 'Rohbau',
+  stuetze: 'Rohbau', treppe: 'Rohbau', fenster: 'Öffnungen – Fenster und Türen', tuer: 'Öffnungen – Fenster und Türen' };
+export const bereichVon = (z: Basiszeile) => BEREICHE[z.art] ?? 'Weitere';
 
 export interface Genauigkeit {
   unten: number; oben: number; minus: number; plus: number; ampel: 'gruen' | 'gelb' | 'rot'; ziel: [number, number];

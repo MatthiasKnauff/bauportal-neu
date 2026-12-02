@@ -1769,7 +1769,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .ava-leiter tr.re-kuerzung td { color: var(--gefahr); }
 
 /* AVA auf dem Handy (wie bisher: nur ansehen) – Karten zum Lesen mit dem Daumen */
-.mv { padding: 0 calc(10 * var(--px)) calc(90 * var(--px)); max-width: calc(720 * var(--px)); margin: 0 auto; }
+.mv { padding: 0 calc(10 * var(--px)) calc(90 * var(--px)); max-width: calc(720 * var(--px)); width: 100%; box-sizing: border-box; margin: 0 auto; }
 .mv-oben { position: sticky; top: 0; z-index: 2; background: var(--grund); padding: calc(8 * var(--px)) 0 2px; display: flex; flex-direction: column; gap: calc(6 * var(--px)); }
 .mv-oben .ph-umschalter { margin: 2px 0 calc(4 * var(--px)); }
 .mv-suche { width: 100%; min-height: calc(40 * var(--px)); padding: 0 calc(12 * var(--px)); border: 1px solid var(--rand-stark); border-radius: calc(calc(10 * var(--px)) * var(--rund)); background: var(--flaeche); font: inherit; }

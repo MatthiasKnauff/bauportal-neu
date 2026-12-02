@@ -43,11 +43,40 @@ await mg.fill('100'); await mg.press('Tab'); await a.waitForTimeout(300);
 ok((await zeile.locator('td').last().innerText()) !== betrag, `Menge von Hand: Betrag ${betrag} → ${await zeile.locator('td').last().innerText()}`);
 await mg.fill(''); await mg.press('Tab'); await a.waitForTimeout(300);
 ok((await zeile.locator('td').last().innerText()) === betrag, 'Menge geleert: wieder aus dem Gebäudemodell');
+// Gruppen umschaltbar: nach Kostengruppe oder wie bisher nach Bereich
+await M.getByRole('radio', { name: 'nach Bereich' }).click(); await a.waitForTimeout(200);
+ok(/Rohbau|Öffnungen|Weitere/.test(await M.locator('.kos-gruppe').first().innerText()), 'Gruppen nach Bereich: ' + (await M.locator('.kos-gruppe td:first-child').allInnerTexts()).join(' · '));
+await M.getByRole('radio', { name: 'nach Kostengruppe' }).click();
+// Stand festgehalten (wie bisher): Modell geändert → Hinweis, „Aus dem Gebäudemodell übernehmen“
+await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Gebäudemodell$/ }) }).click();
+await a.locator('.platz-links').getByText('Bauteile', { exact: true }).click();
+await a.locator('.platz-mitte tbody tr', { hasText: 'Haustür' }).first().click(); await a.waitForTimeout(300);
+const menge = a.locator('.platz-rechts').getByLabel(/^Menge/).first(); await menge.fill('2'); await menge.press('Tab'); await a.waitForTimeout(300);
+await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Baukosten$/ }) }).click();
+await a.locator('.platz-links').getByText('Bauteile', { exact: true }).click(); await a.waitForTimeout(300);
+const hw = M.locator('.kos-hinweis', { hasText: 'Das Gebäudemodell hat sich geändert' });
+ok(await hw.count() === 1, 'Modell geändert: Hinweis, die Kostenermittlung zeigt noch den Stand von vorher');
+await hw.getByRole('button', { name: 'Aus dem Gebäudemodell übernehmen' }).click(); await a.waitForTimeout(300);
+ok(await hw.count() === 0 && /^2$/.test((await M.locator('.kos-zeilen tr', { hasText: 'Haustür' }).locator('input').first().inputValue()) || (await M.locator('.kos-zeilen tr', { hasText: 'Haustür' }).locator('input').first().getAttribute('placeholder')) || ''), 'übernommen: Hinweis weg, Menge der Haustür 2');
 // DIN 276 und Mittelabfluss
 await a.locator('.platz-links').getByText('DIN 276', { exact: true }).click();
 ok(/Summe netto/.test(await M.locator('.kos-din').innerText()) && /700/.test(await M.locator('.kos-din').innerText()), 'DIN 276: Kostengruppen bis KG 700 und Summe');
 await a.locator('.platz-links').getByText('Mittelabfluss', { exact: true }).click(); await a.waitForTimeout(300);
 ok(/Bauzeitenplan/.test(await M.innerText()), 'Mittelabfluss: ' + (await M.innerText()).split('\n')[0].slice(0, 120));
-ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await a.screenshot({ path: '/tmp/pruef/kosten.png' });
+// Handy: sehr knapp, nur ansehen (gemeinsamer Handy-Baustein)
+{ const h = await (await br.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
+  h.on('pageerror', (e) => fehler.push('Handy JS: ' + e.message));
+  await h.goto('http://localhost:8000'); await h.getByLabel('Anmeldename').fill('mk'); await h.getByLabel('Kennwort').fill('ein-langes-kennwort'); await h.getByRole('button', { name: 'Anmelden' }).click();
+  await h.locator('.st-raster, .kachelliste').first().waitFor();
+  await h.locator('.projektwahl-knopf').click(); await h.getByRole('option', { name: /Musterprojekt/ }).click();
+  await h.locator('.kachel').filter({ has: h.locator('strong', { hasText: /^Baukosten$/ }) }).first().click();
+  await h.locator('.mv').waitFor();
+  ok(/Summe brutto/.test(await h.locator('.mv').innerText()) && await h.locator('.mv input').count() === 0, 'Handy: Summe brutto, nichts zum Eintragen');
+  await h.getByRole('tab', { name: 'Bauteile' }).click();
+  ok(await h.locator('.mv-karte').count() >= 1, 'Handy: Bauteile als Karten');
+  const raus = await h.evaluate(() => [...document.querySelectorAll('main *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 1; }).length);
+  ok(raus === 0, 'Handy: nichts ragt über den Rand');
+  await h.screenshot({ path: '/tmp/pruef/kosten-handy.png' }); await h.getByRole('tab', { name: 'Summe' }).click(); await h.screenshot({ path: '/tmp/pruef/kosten-handy1.png' }); }
+ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

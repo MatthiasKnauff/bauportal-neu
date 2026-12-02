@@ -1,18 +1,19 @@
 // App Baukosten (wie im bisherigen Bauportal „Kosten“): Übersicht · Bauteile · DIN 276 · Mittelabfluss. Kosten = Bauteile des
 // Gebäudemodells × Preis der Positionen ihres Aufbaus (Rechnung: module/baukosten/rechnen.ts). Hier nur Preise und Mengen überschreiben
 // (Kostenansatz), Zuschläge und Stufe (Kostenermittlung, angelegt beim ersten Eintragen). Mehrere Kostenermittlungen sind Versionen.
-import { For, Show, createMemo } from 'solid-js';
+import { For, Show, createMemo, createSignal } from 'solid-js';
+import { holen, merken } from './unterbau/speicher';
 import type { Zeile } from '../kern/befehl';
 import type { Wert } from '../kern/modell';
 import { heuteIso } from '../kern/datum';
 import { STUFEN } from '../module/baukosten/beipackzettel';
-import { ZIEL_QUELLE, einstellungen, kostenzeilen, mittelabfluss, rechnen, type Ansatz, type Ergebnis, type Kostenzeile } from '../module/baukosten/rechnen';
+import { ZIEL_QUELLE, bereichVon, einstellungen, kostenzeilen, mittelabfluss, modellZeilen, rechnen, standGeaendert, standLesen, type Ansatz, type Basiszeile, type Ergebnis, type Kostenzeile } from '../module/baukosten/rechnen';
 import { teileLesen } from '../module/gebaeudemodell/baukasten';
 import { modellBauteile } from './lvquelle';
-import { positionenZu } from './positionen';
+import { positionenGeholt, positionenZu } from './positionen';
 import { faktorVon } from './umrechnung';
 import { aktuelleVersion, planDerVersion } from './plandaten';
-import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { FeldEingabe } from './baukasten/feld';
 import { feldAendern } from './baukasten/detailkarte';
@@ -20,31 +21,48 @@ import { spaltenZiehbar } from './baukasten/spalten';
 import { neueVersionOeffnen } from './baukasten/versionen';
 import { appOeffnen } from './sprung';
 import type { Anpassung, Mitte } from './baukasten/anpassung';
+import { gewaehlteVersion, projektId } from './projekt';
 
 const euro = (v: number | null | undefined) => (v == null ? '–' : `${Math.round(v).toLocaleString('de-DE')} €`);
 const pz = (v: number) => `${v.toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`;
 const BAND = { gruen: ['im Ziel', 'gut'], gelb: ['am Rand des Ziels', 'warn'], rot: ['außerhalb des Ziels', 'gefahr'] } as const;
 
-/** Alles, was die Ansichten einer Kostenermittlung brauchen – einmal je Mitte gerechnet. */
-function daten(p: Mitte) {
-  const projekt = () => String(p.fest().projekt ?? ''), version = () => String(p.fest().version ?? '');
-  const ke = () => p.alle()[0] as Zeile | undefined;
+/** Alles, was die Ansichten einer Kostenermittlung brauchen – je Projekt und Version gerechnet (am Computer aus der Mitte, am Handy
+ *  aus der gewählten, sonst gültigen Version). */
+const daten = (p: Mitte) => datenVon(() => String(p.fest().projekt ?? ''), () => String(p.fest().version ?? ''));
+function datenVon(projekt: () => string, version: () => string) {
+  const ke = () => lebende('kostenermittlung').find((k) => k.werte.version === version()) as Zeile | undefined;
   const e = createMemo(() => einstellungen(ke()?.werte));
   const ansaetze = createMemo(() => lebende('kostenansatz').filter((a) => a.werte.version === version()));
-  const ergebnis = createMemo((): Ergebnis => {
+  // die Zeilen, wie das Gebäudemodell sie jetzt hat – und der festgehaltene Stand (wie bisher; ohne Stand gilt das Modell)
+  const modellJetzt_ = createMemo((): { zeilen: Basiszeile[]; fertig: boolean } => {
     const b = modellBauteile(projekt()), a = sicht.aufbau ?? {}, s = lebende('aufbau_schicht');
     const ids = new Set(b.map((x) => String(x.werte.aufbau ?? '')));
-    const pos = positionenZu([...Object.values(a).filter((x) => x && ids.has(x.id)).flatMap((x) => teileLesen(x!.werte.teile)), ...s.filter((x) => ids.has(String(x.werte.aufbau))).flatMap((x) => teileLesen(x.werte.teile))].map((t) => t[0]));
+    const codes = [...Object.values(a).filter((x) => x && ids.has(x.id)).flatMap((x) => teileLesen(x!.werte.teile)), ...s.filter((x) => ids.has(String(x.werte.aufbau))).flatMap((x) => teileLesen(x.werte.teile))].map((t) => t[0]);
+    return { zeilen: modellZeilen(b, a, s, sicht.kostengruppe ?? {}, positionenZu(codes), faktorVon), fertig: positionenGeholt(codes) };
+  });
+  const modellJetzt = () => modellJetzt_().zeilen;
+  const stand = createMemo(() => standLesen(ke()?.werte.stand));
+  // erst vergleichen, wenn die Preise der Positionen da sind (sonst sähe jedes Öffnen wie eine Änderung aus)
+  const geaendert = () => { const st = stand(); return !!st && modellJetzt_().fertig && standGeaendert(st, modellJetzt()); };
+  const ergebnis = createMemo((): Ergebnis => {
     const an: Record<string, Ansatz> = Object.fromEntries(ansaetze().map((x) => [String(x.werte.schluessel), { ep: x.werte.ep as number | null, menge: x.werte.menge as number | null }]));
-    const zeilen = kostenzeilen(b, a, s, sicht.kostengruppe ?? {}, pos, faktorVon, an);
-    return rechnen(zeilen, e());
+    return rechnen(kostenzeilen(stand() ?? modellJetzt(), an), e());
   });
   /** Feld der Kostenermittlung eintragen – beim ersten Mal wird sie angelegt. */
   const eintragen = (name: string, w: Wert) => {
     const m = modell('kostenermittlung'), f = m.felder.find((x) => x.name === name)!, z = ke();
     if (z) return feldAendern(m, z, f, w);
-    ausfuehren({ objekt: 'kostenermittlung', art: 'anlegen', objektId: neueKennung(), werte: { projekt: projekt(), version: version(), [name]: w } }, `${f.titel} eintragen`);
+    // beim Anlegen hält sie den Stand der Bauteile fest (wie bisher)
+    ausfuehren({ objekt: 'kostenermittlung', art: 'anlegen', objektId: neueKennung(), werte: { projekt: projekt(), version: version(), stand: JSON.stringify(modellJetzt()), [name]: w } }, `${f.titel} eintragen`);
     return undefined;
+  };
+  /** „Aus dem Gebäudemodell übernehmen“ (wie bisher): neuer Stand; Ansätze von Hand bleiben, solange es das Bauteil gibt. */
+  const uebernehmen = () => {
+    const z = ke(); if (!z) return;
+    const da = new Set(modellJetzt().map((x) => x.schluessel));
+    ausfuehrenMehrere([{ objekt: 'kostenermittlung', art: 'aendern', objektId: z.id, werte: { stand: JSON.stringify(modellJetzt()) } },
+      ...ansaetze().filter((x) => !da.has(String(x.werte.schluessel))).map((x) => ({ objekt: 'kostenansatz', art: 'loeschen' as const, objektId: x.id }))], 'Bauteile aus dem Gebäudemodell übernehmen');
   };
   /** Preis oder Menge einer Kostenzeile von Hand; leer nimmt wieder den Wert aus Modell bzw. Datenbank. */
   const ansatz = (z: Kostenzeile, name: 'ep' | 'menge', w: Wert) => {
@@ -54,7 +72,7 @@ function daten(p: Mitte) {
     if (w == null && rest == null) ausfuehren({ objekt: 'kostenansatz', art: 'loeschen', objektId: da.id }, titel);
     else ausfuehren({ objekt: 'kostenansatz', art: 'aendern', objektId: da.id, werte: { [name]: w } }, titel);
   };
-  return { projekt, version, ke, e, ergebnis, eintragen, ansatz, schreiben: () => darf('kostenermittlung', 'schreiben') };
+  return { projekt, version, ke, e, ergebnis, eintragen, ansatz, uebernehmen, geaendert, schreiben: () => darf('kostenermittlung', 'schreiben') };
 }
 type Daten = ReturnType<typeof daten>;
 const feld = (name: string) => modell('kostenermittlung').felder.find((f) => f.name === name)!;
@@ -109,11 +127,14 @@ function Genauigkeit(p: { d: Daten }) {
   }}</Show>;
 }
 
-/** Ohne Bauteile mit Aufbau: wohin. */
+/** Hinweise über den Ansichten (wie bisher): Modell geändert → übernehmen; ohne Bauteile: wohin. */
 function OhneBauteile(p: { d: Daten }) {
-  return <Show when={!p.d.ergebnis().zeilen.length}>
-    <p class="kos-hinweis">Im Gebäudemodell hat noch kein Bauteil einen Aufbau – die Kosten entstehen aus Bauteilen mit Aufbau (Menge × Preis seiner Positionen).
-      {' '}<button type="button" class="knopf klein" onClick={() => appOeffnen('gebaeudemodell', 'bauteile')}>Bauteile im Gebäudemodell …</button></p></Show>;
+  return <><Show when={p.d.geaendert()}>
+    <p class="kos-hinweis" role="note"><b>Das Gebäudemodell hat sich geändert.</b> <span class="still-text">Die Kostenermittlung zeigt noch den Stand von vorher.</span>
+      {' '}<Show when={p.d.schreiben()}><button type="button" class="knopf klein haupt" onClick={() => p.d.uebernehmen()}>Aus dem Gebäudemodell übernehmen</button></Show></p></Show>
+  <Show when={!p.d.ergebnis().zeilen.length}>
+    <p class="kos-hinweis">Noch keine Bauteile – die Kosten entstehen aus den Bauteilen des Gebäudemodells (Menge × Preis der Positionen ihres Aufbaus).
+      {' '}<button type="button" class="knopf klein" onClick={() => appOeffnen('gebaeudemodell', 'bauteile')}>Bauteile im Gebäudemodell …</button></p></Show></>;
 }
 
 function Uebersicht(p: Mitte) {
@@ -140,16 +161,25 @@ function Bauteile(p: Mitte) {
   const d = daten(p);
   // je Kostengruppe der 2. Ebene (330 Außenwände …), ohne Kostengruppe zuletzt
   const kgName = (nr: string) => String(lebende('kostengruppe').find((k) => k.werte.nummer === nr)?.werte.name ?? '');
+  // gruppiert nach Kostengruppe (2. Ebene) oder wie bisher nach Bereich – umschaltbar, gemerkt
+  const [nach, setNach] = createSignal<'kg' | 'bereich'>(holen<'kg' | 'bereich'>('baukosten.gruppen', 'kg'));
   const gruppen = createMemo(() => {
     const g = new Map<string, Kostenzeile[]>();
-    for (const z of d.ergebnis().zeilen) { const k = /^\d{3}/.test(z.kg) ? `${z.kg.slice(0, 2)}0` : ''; (g.get(k) ?? g.set(k, []).get(k)!).push(z); }
-    return [...g].sort((x, y) => (!x[0] ? 1 : !y[0] ? -1 : x[0].localeCompare(y[0]))).map(([k, z]) => [k ? `${k} ${kgName(k)}` : 'ohne Kostengruppe', z] as const);
+    const schl = (z: Kostenzeile) => (nach() === 'bereich' ? bereichVon(z) : /^\d{3}/.test(z.kg) ? `${z.kg.slice(0, 2)}0` : '');
+    for (const z of d.ergebnis().zeilen) { const k = schl(z); (g.get(k) ?? g.set(k, []).get(k)!).push(z); }
+    const reihe = ['Rohbau', 'Öffnungen – Fenster und Türen', 'Weitere'];
+    return [...g].sort((x, y) => (nach() === 'bereich' ? reihe.indexOf(x[0]) - reihe.indexOf(y[0]) : !x[0] ? 1 : !y[0] ? -1 : x[0].localeCompare(y[0])))
+      .map(([k, z]) => [nach() === 'bereich' ? k : k ? `${k} ${kgName(k)}` : 'ohne Kostengruppe', z] as const);
   });
+  const umschalten = (w: 'kg' | 'bereich') => { setNach(w); merken('baukosten.gruppen', w); };
   const fa = (n: string) => modell('kostenansatz').felder.find((f) => f.name === n)!;
   return (
     <div class="kos-seite">
       <OhneBauteile d={d} />
       <Show when={d.ergebnis().zeilen.length}>
+        <div class="auswahl klein" role="radiogroup" aria-label="Gruppieren nach">
+          <For each={[['kg', 'nach Kostengruppe'], ['bereich', 'nach Bereich']] as const}>{([w, t]) => <button type="button" role="radio" aria-checked={nach() === w} classList={{ aktiv: nach() === w }} onClick={() => umschalten(w)}>{t}</button>}</For>
+        </div>
         <table class="kos-zeilen" ref={spaltenZiehbar('baukosten.bauteile')}>
           <thead><tr><th data-spalte="name">Bauteil</th><th data-spalte="kg">KG</th><th data-spalte="element">Element</th><th data-spalte="menge" class="z">Menge</th><th data-spalte="einheit">Einheit</th>
             <th data-spalte="ep" class="z">EP</th><th data-spalte="spanne" class="z">Spanne</th><th data-spalte="betrag" class="z">Betrag</th></tr></thead>
@@ -164,7 +194,7 @@ function Bauteile(p: Mitte) {
                   erbe={{ wert: z.mengeModell, von: 'Gebäudemodell' }} onWert={(w) => d.ansatz(z, 'menge', w)} /></td>
                 <td>{z.einheit}</td>
                 <td class="z"><FeldEingabe feld={fa('ep')} ohneBeschriftung gesperrt={!d.schreiben()} wert={z.handEp ? z.ep : null}
-                  erbe={{ wert: z.handEp ? null : z.ep, von: 'Positionsdatenbank' }} onWert={(w) => d.ansatz(z, 'ep', w)} /></td>
+                  erbe={{ wert: z.epModell, von: 'Positionsdatenbank' }} onWert={(w) => d.ansatz(z, 'ep', w)} /></td>
                 <td class="z still-text">{z.epVon != null && z.epBis != null ? `${Math.round(z.epVon)}–${Math.round(z.epBis)}` : '–'}</td>
                 <td class="z">{z.ep == null ? <span class="still-text">offen</span> : euro(z.betrag)}</td>
               </tr>}</For>
@@ -221,6 +251,53 @@ function Mittelabfluss(p: Mitte) {
           <tbody><For each={monate()}>{(m) => <tr><td>{m.monat.slice(5)}/{m.monat.slice(0, 4)}</td><td class="z">{euro(m.betrag)}</td><td class="z">{euro(m.mitSteigerung)}</td><td class="z">{euro(m.kumuliert)}</td>
             <td class="kos-balken"><span style={{ width: `${((m.mitSteigerung / max()) * 100).toFixed(1)}%` }} /></td></tr>}</For></tbody>
         </table>
+      </Show>
+    </div>
+  );
+}
+
+/** Am Handy (Beipackzettel handy: 'eigen', gemeinsamer Handy-Baustein mv/ph): sehr knapp, nur ansehen – Summe mit Genauigkeit,
+ *  die Kosten nach DIN 276 und die Bauteile; bearbeitet wird am Computer. */
+const [handyBereich, setHandyBereich] = createSignal<'summe' | 'din' | 'bauteile'>('summe');
+export function BaukostenHandy() {
+  const version = () => { const pr = projektId() ?? '', v = lebende('version').filter((x) => x.werte.projekt === pr && x.werte.bereich === 'baukosten');
+    return v.find((x) => x.id === gewaehlteVersion(pr, 'baukosten')) ?? v.find((x) => x.werte.gueltig) ?? v[0]; };
+  const d = datenVon(() => projektId() ?? '', () => version()?.id ?? '');
+  const c = () => d.ergebnis(), stufe = () => STUFEN.find((t) => t.wert === d.e().stufe)?.titel ?? '';
+  const kgName = (nr: string) => String(lebende('kostengruppe').find((k) => k.werte.nummer === nr)?.werte.name ?? '');
+  return (
+    <div class="mv">
+      <Show when={version()} fallback={<p class="still-text">Für das Projekt gibt es noch keine Kostenermittlung – angelegt wird am Computer.</p>}>
+        <div class="mv-oben">
+          <p class="mv-titel">{String(version()!.werte.name ?? '')} · {stufe()}</p>
+          <div class="ph-umschalter" role="tablist">
+            <For each={[['summe', 'Summe'], ['din', 'DIN 276'], ['bauteile', 'Bauteile']] as const}>{([k, t]) =>
+              <button role="tab" aria-selected={handyBereich() === k} classList={{ an: handyBereich() === k }} onClick={() => setHandyBereich(k)}>{t}</button>}</For>
+          </div>
+        </div>
+        <Show when={handyBereich() === 'summe'}>
+          <div class="mv-kz">
+            <div><small>Summe brutto</small><b>{euro(c().brutto)}</b><span>netto {euro(c().total)}</span></div>
+            <Show when={c().genau}>{(g) => <div><small>Genauigkeit</small><b class={`kos-ampel ${BAND[g().ampel][1]}`}>±{pz(Math.max(g().minus, g().plus))}</b><span>{BAND[g().ampel][0]}</span></div>}</Show>
+          </div>
+          <div class="mv-karte">
+            <span class="mv-zeile"><span>Bauwerk KG 300 + 400</span>{euro(c().bauwerk)}</span>
+            <Show when={c().extra}><span class="mv-zeile"><span>weitere Kostengruppen</span>{euro(c().extra)}</span></Show>
+            <span class="mv-zeile"><span>Unvorhergesehenes</span>{euro(c().risiko)}</span>
+            <span class="mv-zeile"><span>Baunebenkosten KG 700</span>{euro(c().nk)}</span>
+            <span class="mv-zeile"><span>Umsatzsteuer</span>{euro(c().mwst)}</span>
+          </div>
+          <Show when={d.geaendert()}><p class="still-text klein-text">Das Gebäudemodell hat sich seitdem geändert – übernehmen am Computer.</p></Show>
+        </Show>
+        <Show when={handyBereich() === 'din'}>
+          <div class="mv-liste"><For each={[...Object.entries(c().kg1).filter(([k]) => k !== '300' && k !== '400'), ['300', c().kg300], ['400', c().kg400], ['700', c().nk]].sort((x, y) => String(x[0]).localeCompare(String(y[0]))) as [string, number][]}>{([k, v]) =>
+            <div class="mv-karte"><span class="mv-zeile"><span>{k} {kgName(k)}</span>{euro(v)}</span></div>}</For></div>
+        </Show>
+        <Show when={handyBereich() === 'bauteile'}>
+          <div class="mv-liste"><For each={c().zeilen} fallback={<p class="still-text">Noch keine Bauteile.</p>}>{(z) =>
+            <div class="mv-karte" classList={{ warn: z.ep == null }}><span class="mv-kopf"><b>{z.name}</b><span>{z.ep == null ? 'offen' : euro(z.betrag)}</span></span>
+              <small>{z.menge.toLocaleString('de-DE', { maximumFractionDigits: 2 })} {z.einheit}{z.ep != null ? ` × ${z.ep.toLocaleString('de-DE', { maximumFractionDigits: 2 })} €` : ''}{z.aufbau ? ` · ${z.aufbau}` : ''}</small></div>}</For></div>
+        </Show>
       </Show>
     </div>
   );

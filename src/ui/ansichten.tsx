@@ -73,7 +73,7 @@ import { ModellInsLv } from './modellinslv';
 import type { KartenReiter } from './baukasten/kartenrahmen';
 import { WikiHinweis } from './wiki';
 import { BAUANTRAG_MITTE, BAUANTRAG_OBEN } from './bauantrag';
-import { BAUKOSTEN_MITTE, BAUKOSTEN_OBEN } from './baukosten';
+import { BAUKOSTEN_MITTE, BAUKOSTEN_OBEN, BaukostenHandy } from './baukosten';
 import { LvDetailsOben, LvDetailsUnten, AngebotSumme, AuftragKarte, GliederungUeberblick, ProjektUeberblick, Kostenkontrolle, Nachverfolgen, Versand, LvUeberblick, BieterKnopf, GliederungNachtrag, MengeAusRechenweg, PositionBilder, PositionSchalter, PositionSumme, Quellverweis, ZuschlagAuf } from './ava';
 import { RechnungLeiter, Rechnungen } from './rechnungen';
 import { AvaHandy } from './avahandy';
@@ -892,4 +892,4 @@ export const FENSTER: Record<string, (zu: () => void, oeffne: (id: string) => vo
 };
 
 /** Apps mit eigener Handyansicht (Beipackzettel handy: 'eigen'): am Handy steht sie statt der Ansichten. */
-export const HANDY_APPS: Record<string, () => JSX.Element> = { ava: () => <AvaHandy />, bauzeitenplan: () => <BauzeitenplanHandy /> };
+export const HANDY_APPS: Record<string, () => JSX.Element> = { ava: () => <AvaHandy />, bauzeitenplan: () => <BauzeitenplanHandy />, baukosten: () => <BaukostenHandy /> };

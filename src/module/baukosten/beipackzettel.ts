@@ -28,6 +28,8 @@ export const kostenermittlung: ObjektModell = {
     { name: 'mwst', titel: 'Umsatzsteuer in %', art: 'zahl', kartenBreite: 2, gruppe: 'Zuschläge' },
     { name: 'rate', titel: 'Preissteigerung in % je Jahr', art: 'zahl', kartenBreite: 2, gruppe: 'Mittelabfluss' },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Notiz' },
+    // festgehaltener Stand der Bauteile (wie bisher): Zeilen aus dem Gebäudemodell als JSON – „Aus dem Gebäudemodell übernehmen“ schreibt ihn neu
+    { name: 'stand', titel: 'Stand der Bauteile', art: 'langtext', verborgen: true },
   ],
 };
 
@@ -44,6 +46,7 @@ export const kostenansatz: ObjektModell = {
 
 export const baukosten: Beipackzettel = {
   id: 'baukosten',
+  handy: 'eigen',   // am Handy sehr knapp, nur ansehen (ui/baukosten.tsx, BaukostenHandy)
   zeichen: 'kosten',
   farbe: '#2b8a3e',
   name: 'Baukosten',

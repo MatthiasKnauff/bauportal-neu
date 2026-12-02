@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Werte } from '../src/kern/modell';
-import { einstellungen, genau, kostenzeilen, mittelabfluss, rechnen } from '../src/module/baukosten/rechnen';
+import { bereichVon, einstellungen, genau, kostenzeilen, mittelabfluss, modellZeilen, rechnen, standGeaendert, standLesen } from '../src/module/baukosten/rechnen';
 
 const bauteile: { id: string; werte: Werte }[] = [
   { id: 'b1', werte: { name: 'Außenwand EG', menge: 100, einheit: 'm2', aufbau: 'a1', kostengruppe: 'k331', kennung: 'IFC1' } },
@@ -15,7 +15,7 @@ const kgs = { k331: { id: 'k331', werte: { nummer: '331' } } };
 const pos = { P1: { ep_von: 80, ep_mittel: 100, ep_bis: 130 }, P3: { ep_von: 10, ep_mittel: 20, ep_bis: 30 } };
 
 test('Kostenzeilen wie bisher: je Bauteil Menge × Preis des Aufbaus (× Faktor), Spanne, KG, Element; Ansätze von Hand; ohne Aufbau offen', () => {
-  const z = kostenzeilen(bauteile, aufbauten, schichten, kgs, pos, () => 1.1, { b2: { ep: 50 }, b1: { menge: 120 } });
+  const z = kostenzeilen(modellZeilen(bauteile, aufbauten, schichten, kgs, pos, () => 1.1), { b2: { ep: 50 }, b1: { menge: 120 } });
   assert.equal(z.length, 3);
   assert.deepEqual([z[0]!.kg, z[0]!.aufbau, z[0]!.element, z[0]!.ep, z[0]!.epVon, z[0]!.epBis, z[0]!.menge, z[0]!.mengeModell, z[0]!.betrag, z[0]!.quelle, z[0]!.einheit],
     ['331', 'AW Mauerwerk', '331.02', 132, 99, 176, 120, 100, 15840, 'ifc', 'm²']);
@@ -24,7 +24,7 @@ test('Kostenzeilen wie bisher: je Bauteil Menge × Preis des Aufbaus (× Faktor)
 });
 
 test('Summen: Unvorhergesehenes, Baunebenkosten in % oder fest, Umsatzsteuer, DIN 276', () => {
-  const z = kostenzeilen(bauteile, aufbauten, schichten, kgs, pos, () => 1, { b2: { ep: 50 } });
+  const z = kostenzeilen(modellZeilen(bauteile, aufbauten, schichten, kgs, pos, () => 1), { b2: { ep: 50 } });
   const e = einstellungen({});
   assert.deepEqual([e.stufe, e.risiko, e.nk, e.mwst], ['berechnung', 10, 20, 19]);
   const r = rechnen(z, e);
@@ -36,7 +36,7 @@ test('Summen: Unvorhergesehenes, Baunebenkosten in % oder fest, Umsatzsteuer, DI
 });
 
 test('Genauigkeit: Band um die Summe, Ampel nach dem Ziel der Stufe, Offenes in „besser“', () => {
-  const z = kostenzeilen(bauteile, aufbauten, schichten, kgs, pos, () => 1, {});
+  const z = kostenzeilen(modellZeilen(bauteile, aufbauten, schichten, kgs, pos, () => 1), {});
   const g = genau(z, 'schaetzung', 12000)!;
   assert.ok(g.unten < 12000 && g.oben > 12000);
   assert.equal(g.offen, 2);
@@ -54,4 +54,15 @@ test('Mittelabfluss: Basis nach Tagen der Leistungen auf die Monate, mit Preisst
   const s = mittelabfluss(1000, [{ name: 'A', anfang: '2027-12-01', ende: '2027-12-31' }], 10, '2026-12-15');
   assert.ok(s[0]!.mitSteigerung > 1095 && s[0]!.mitSteigerung < 1105);
   assert.deepEqual(mittelabfluss(1000, [], 3, '2026-12-01'), []);
+});
+
+test('Stand festhalten (wie bisher): lesen, Änderung im Modell erkennen; Bereiche nach Bauteilart', () => {
+  const m = modellZeilen(bauteile, aufbauten, schichten, kgs, pos, () => 1);
+  const st = standLesen(JSON.stringify(m))!;
+  assert.equal(standGeaendert(st, m), false);
+  assert.equal(standGeaendert(st, modellZeilen([{ ...bauteile[0]!, werte: { ...bauteile[0]!.werte, menge: 101 } }, ...bauteile.slice(1)], aufbauten, schichten, kgs, pos, () => 1)), true);
+  assert.equal(standLesen(''), null);
+  assert.equal(bereichVon({ ...m[0]!, art: 'aussenwand' }), 'Rohbau');
+  assert.equal(bereichVon({ ...m[0]!, art: 'fenster' }), 'Öffnungen – Fenster und Türen');
+  assert.equal(bereichVon({ ...m[0]!, art: '' }), 'Weitere');
 });
