@@ -13,6 +13,7 @@ import io
 import os
 import re
 import threading
+import weakref
 
 import smbclient
 from fastapi import FastAPI, Header, HTTPException
@@ -76,7 +77,26 @@ def _ziel(z: Zugang) -> tuple[dict, str]:
             except Exception:
                 pass
         _angemeldet[(server, port)] = (name, z.kennwort)
-    return {"port": port, "username": name or None, "password": z.kennwort or None, "connection_timeout": 10}, f"\\\\{server}\\{rest}"
+    v = {"port": port, "username": name or None, "password": z.kennwort or None, "connection_timeout": 10}
+    _credits(smbclient.register_session(server, **v))
+    return v, f"\\\\{server}\\{rest}"
+
+
+# SMB-Flusskontrolle: Jede Anfrage verbraucht „Credits“, die der Dateiserver gewährt. smbprotocol bittet bei jeder Anfrage nur um so
+# viele, wie sie verbraucht – das Fenster bleibt so groß wie beim Anmelden gewährt, bei manchen Servern genau 1. Der Dienst beantwortet
+# Anfragen aber gleichzeitig (Ordnerbaum, Vorschaubilder, Ablegen) über dieselbe Verbindung; dann scheiterte die zweite mit „Request
+# requires 1 credits but only 0 credits are available“. Wie übliche SMB-Clients bittet der Dienst darum einmal je Verbindung um einen Vorrat.
+CREDITS = 128
+_aufgestockt: "weakref.WeakSet" = weakref.WeakSet()
+
+
+def _credits(sitzung) -> None:
+    verbindung = sitzung.connection
+    with _sperre:
+        if verbindung in _aufgestockt:
+            return
+        verbindung.echo(sid=sitzung.session_id, timeout=10, credit_request=CREDITS)
+        _aufgestockt.add(verbindung)
 
 
 def _pfad(wurzel: str, pfad: str) -> str:

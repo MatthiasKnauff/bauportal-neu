@@ -274,6 +274,18 @@ def main() -> None:
         p = zeilen[2]
         assert p["lang"] == t and (p["ep_von"], p["ep_mittel"], p["ep_bis"]) == (50, 62, 80) and p["kg"] == "331" and stand == "2019-07", p
         assert c.post("/katalog/ava", json={"name": "x.ava", "inhalt": base64.b64encode(b"keine access-datei").decode()}, headers=k).status_code == 422
+        # SMB-Credits: ein Server, der nur so viele Credits gewährt, wie verlangt (Fenster 1) – gleichzeitige Anfragen über dieselbe
+        # Verbindung gehen trotzdem, weil der Dienst je Verbindung einmal um einen Vorrat bittet (vorher: „only 0 credits are available“)
+        import smbclient._pool as pool
+        verbindung = next(iter(pool._SMB_CONNECTIONS.values()))
+        verbindung.sequence_window["high"] = verbindung.sequence_window["low"] + 1
+        dienst._aufgestockt.discard(verbindung)
+        assert c.post("/liste", json={"zugang": z, "pfad": ""}, headers=k).status_code == 200
+        assert verbindung.sequence_window["high"] - verbindung.sequence_window["low"] >= 64, verbindung.sequence_window
+        antworten = []
+        laeufe = [threading.Thread(target=lambda: antworten.append(c.post("/liste", json={"zugang": z, "pfad": ""}, headers=k).status_code)) for _ in range(20)]
+        [t.start() for t in laeufe]; [t.join() for t in laeufe]
+        assert antworten == [200] * 20, antworten
         print("Dateidienst: alle Prüfungen bestanden")
 
 
