@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-02-app-baukosten', zeit: '2026-12-02T08:00', stand: 'NEU', app: 'baukosten', ansicht: 'uebersicht', titel: 'Neue App Baukosten',
+    text: 'Kosten aus den Bauteilen des Gebäudemodells wie bisher: Menge × Preis der Positionen ihres Aufbaus (auf heute und die Region umgerechnet). Übersicht mit Stufe nach DIN 276, Zuschlägen (Unvorhergesehenes, Baunebenkosten KG 700, Umsatzsteuer) und Genauigkeit mit Ziel je Stufe; Bauteile mit Menge und Preis von Hand; Kosten nach DIN 276; Mittelabfluss über den Bauzeitenplan. Mehrere Kostenermittlungen eines Projekts sind Versionen.' },
   { id: '2026-12-02-lv-position-gesperrt', zeit: '2026-12-02T14:15', stand: '850de38', app: 'ava', ansicht: 'lv', titel: 'Beauftragtes LV: auch rechts gesperrt',
     text: 'Bei einem beauftragten LV lassen sich die Angaben einer Position rechts erst nach „Freischalten“ ändern – wie in der Tabelle.' },
   { id: '2026-12-02-lv-reiter-rechts', zeit: '2026-12-02T14:00', stand: 'a78f3ef', app: 'ava', ansicht: 'lv', titel: 'LV: Reiter rechts wie bisher', ziel: '.platz-rechts',

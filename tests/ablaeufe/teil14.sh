@@ -27,3 +27,4 @@ lauf; r=$(timeout 300 node planung.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|E
 lauf; timeout 300 node planung.mjs >/dev/null 2>&1; r=$(timeout 300 node gmplanung.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo "gmplanung: $n"; [ $n != 0 ] && echo "$r" | grep -v "^\s*at " | grep -E "^FEHLT|Error|waiting for" | head -3
 lauf; r=$(timeout 300 node f2ende.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo "f2ende: $n"
 echo TEIL14-FERTIG
+lauf; timeout 500 node baukasten.mjs >/dev/null 2>&1; r=$(timeout 300 node kosten.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo "kosten: $n"; [ $n != 0 ] && echo "$r" | grep -v "^\s*at " | grep -E "^FEHLT|Error|waiting for" | head -3

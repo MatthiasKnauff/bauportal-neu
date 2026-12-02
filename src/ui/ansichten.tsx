@@ -73,6 +73,7 @@ import { ModellInsLv } from './modellinslv';
 import type { KartenReiter } from './baukasten/kartenrahmen';
 import { WikiHinweis } from './wiki';
 import { BAUANTRAG_MITTE, BAUANTRAG_OBEN } from './bauantrag';
+import { BAUKOSTEN_MITTE, BAUKOSTEN_OBEN } from './baukosten';
 import { LvDetailsOben, LvDetailsUnten, AngebotSumme, AuftragKarte, GliederungUeberblick, ProjektUeberblick, Kostenkontrolle, Nachverfolgen, Versand, LvUeberblick, BieterKnopf, GliederungNachtrag, MengeAusRechenweg, PositionBilder, PositionSchalter, PositionSumme, Quellverweis, ZuschlagAuf } from './ava';
 import { RechnungLeiter, Rechnungen } from './rechnungen';
 import { AvaHandy } from './avahandy';
@@ -656,7 +657,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
 // Anpassung je Objekt; eine einzelne Ansicht kann darüber eigene Stellschrauben haben (Schlüssel „modul.ansicht“, z. B. die 3D-Ansicht der Bauteile)
 // und eine ganze App eigene für alle ihre Ansichten (Schlüssel „modul“, z. B. AVA: Kopf des LV und Ablauf)
 const anpassung = (objekt: string, ansicht?: string): Anpassung => ({ ...ANPASSUNG[objekt], ...(ansicht ? { ...MODUL_ANPASSUNG[ansicht.split('.')[0]!], ...ANSICHT_ANPASSUNG[ansicht] } : {}), kartenZusatz: kartenZusatz(objekt) });
-const MODUL_ANPASSUNG: Record<string, Anpassung> = { ava: AVA_OBEN, bauantrag: BAUANTRAG_OBEN };
+const MODUL_ANPASSUNG: Record<string, Anpassung> = { ava: AVA_OBEN, bauantrag: BAUANTRAG_OBEN, baukosten: BAUKOSTEN_OBEN };
 
 /** Karte im Fenster (kartendialog.ts): dieselbe Karte mit ihren Stellschrauben. Jede Änderung ist sofort ein Schritt; OK schließt,
  *  Abbrechen nimmt mit Rückfrage alle Schritte zurück, die im Fenster gemacht wurden. */
@@ -705,6 +706,7 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
   'kataloge.bauteile': { knoepfe: () => [{ titel: 'Allplan-Katalog', zeichen: 'export', gruppe: 'Datei', rechts: true, tun: () => void allplanKatalog() }] },
   'kataloge.importe': { ohneNeu: true, knoepfe: () => (darf('importkatalog', 'schreiben') ? [{ titel: 'Katalog einlesen …', zeichen: 'datei_hoch', gruppe: 'Neu', haupt: true, tun: () => setEinlesenOffen({}) }] : []) },
   ...BAUANTRAG_MITTE,
+  ...BAUKOSTEN_MITTE,
   'bauzeitenplan.abhaengigkeiten': { mitte: (m) => <KatalogNetz {...m} />, links: (m) => <KatalogListe {...m} />, linksTitel: 'Leistungskatalog', detailsHinweis: 'Eine Leistung anklicken – hier steht dann ihre Karte.' },
   // wie bisher „↺ Zurücksetzen …“: Leistungen des Katalogs zurück auf den Stand ab Werk (eigene Einträge bleiben) – nur Administrator:innen
   // dazu wie bisher „Aus Projekten …“ und Import (Excel/CSV über den Baustein „Tabelle einlesen“)

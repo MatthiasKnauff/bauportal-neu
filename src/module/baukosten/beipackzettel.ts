@@ -1,0 +1,65 @@
+// Modul Baukosten (wie im bisherigen Bauportal „Kosten aus Bauteilen“, entschieden am 16.11.2026): Kosten = Bauteile × Preis.
+// Die Bauteile kommen aus dem Gebäudemodell (gewählte, sonst gültige Version) – je Aufbau seine Positionen aus der Positionsdatenbank
+// mit Preis von – mittel – bis (auf heute und die Region umgerechnet). Hier nur Preise und Mengen überschreiben, Zuschläge
+// (Unvorhergesehenes, Baunebenkosten KG 700, Umsatzsteuer), Stufe nach DIN 276, Genauigkeit, DIN 276 und Mittelabfluss.
+// Mehrere Kostenermittlungen eines Projekts sind Versionen (eine gilt). Die Rechnung: rechnen.ts.
+import type { Beipackzettel } from '../../kern/modul';
+import type { ObjektModell } from '../../kern/modell';
+import { OHNE_GAST } from '../../kern/rechte';
+
+const rechte = { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung'] };
+const basis = [
+  { name: 'projekt', titel: 'Projekt', art: 'verweis' as const, ziel: 'projekt', pflicht: true },
+  { name: 'version', titel: 'Kostenermittlung', art: 'verweis' as const, ziel: 'version', pflicht: true },
+];
+/** Stufen nach DIN 276:2018-12, 3.4 */
+export const STUFEN = [{ wert: 'rahmen', titel: 'Kostenrahmen' }, { wert: 'schaetzung', titel: 'Kostenschätzung' }, { wert: 'berechnung', titel: 'Kostenberechnung' },
+  { wert: 'voranschlag', titel: 'Kostenvoranschlag' }, { wert: 'anschlag', titel: 'Kostenanschlag' }, { wert: 'feststellung', titel: 'Kostenfeststellung' }];
+
+/** Was nur diese Kostenermittlung betrifft – je Version ein Eintrag (angelegt beim ersten Eintragen; bis dahin gelten die Vorgaben). */
+export const kostenermittlung: ObjektModell = {
+  name: 'kostenermittlung', titel: 'Kostenermittlung', titelMehrzahl: 'Kostenermittlungen', anzeigeFeld: 'stufe', projektFeld: 'projekt', versionsBereich: 'baukosten', rechte,
+  felder: [
+    ...basis,
+    { name: 'stufe', titel: 'Stufe', art: 'auswahl', optionen: STUFEN, gruppe: 'Kostenermittlung' },
+    { name: 'risiko', titel: 'Unvorhergesehenes in %', art: 'zahl', kartenBreite: 2, gruppe: 'Zuschläge' },
+    { name: 'nk', titel: 'Baunebenkosten KG 700 in %', art: 'zahl', kartenBreite: 2, gruppe: 'Zuschläge' },
+    { name: 'nk_fest', titel: 'Baunebenkosten fest in €', art: 'zahl', kartenBreite: 2, gruppe: 'Zuschläge' },
+    { name: 'mwst', titel: 'Umsatzsteuer in %', art: 'zahl', kartenBreite: 2, gruppe: 'Zuschläge' },
+    { name: 'rate', titel: 'Preissteigerung in % je Jahr', art: 'zahl', kartenBreite: 2, gruppe: 'Mittelabfluss' },
+    { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Notiz' },
+  ],
+};
+
+/** Preis oder Menge einer Kostenzeile von Hand (die Zeile kommt aus dem Gebäudemodell; leer = wieder wie dort). */
+export const kostenansatz: ObjektModell = {
+  name: 'kostenansatz', titel: 'Kostenansatz', titelMehrzahl: 'Kostenansätze', anzeigeFeld: 'schluessel', projektFeld: 'projekt', versionsBereich: 'baukosten', rechte,
+  felder: [
+    ...basis,
+    { name: 'schluessel', titel: 'Kostenzeile', art: 'text', pflicht: true },
+    { name: 'ep', titel: 'Einheitspreis von Hand in €', art: 'zahl' },
+    { name: 'menge', titel: 'Menge von Hand', art: 'zahl' },
+  ],
+};
+
+export const baukosten: Beipackzettel = {
+  id: 'baukosten',
+  zeichen: 'kosten',
+  farbe: '#2b8a3e',
+  name: 'Baukosten',
+  version: '0.1.0',
+  beschreibung: 'Kosten aus den Bauteilen des Gebäudemodells: Menge × Preis, nach DIN 276, mit Genauigkeit und Mittelabfluss.',
+  braucht: ['projekte', 'gebaeudemodell', 'kataloge'],
+  objekte: [kostenermittlung, kostenansatz],
+  versionen: [{ bereich: 'baukosten', titel: 'Kostenermittlung', wege: ['kopie', 'leer', 'projekt'] }],
+  ansichten: [
+    { id: 'uebersicht', titel: 'Übersicht', abschnitt: 'Kostenermittlung', zeichen: 'kosten', objekt: 'kostenermittlung', brauchtProjekt: true,
+      hilfe: 'Stufe der Kostenermittlung, die Summe mit Zuschlägen (Unvorhergesehenes, Baunebenkosten KG 700, Umsatzsteuer) und wie genau sie ist.\n\nDie Kosten entstehen aus den Bauteilen des Gebäudemodells: Menge × Preis der Positionen ihres Aufbaus (Positionsdatenbank, auf heute und die Region umgerechnet). Ändert sich das Modell, rechnet die Kostenermittlung mit.\n\nGenauigkeit: Band mit 90 % Wahrscheinlichkeit aus den Preisspannen der Zeilen, einem gemeinsamen Marktanteil und dem Spielraum der Mengen. Ziel je Stufe nach OLG Hamm, Beschluss vom 17.09.2020 – 17 U 75/19 (Schätzung 30–40 %, Berechnung 20–25 %, Anschlag 10–15 %); keine starren Grenzen, bei vereinbarter Kostenobergrenze gilt keine Toleranz.' },
+    { id: 'bauteile', titel: 'Bauteile', abschnitt: 'Kostenermittlung', zeichen: 'liste', objekt: 'kostenermittlung', brauchtProjekt: true,
+      hilfe: 'Jede Zeile: Menge aus dem Gebäudemodell × Preis der Position (mittel, Spanne von–bis). Menge und Preis lassen sich hier überschreiben – leeren nimmt wieder den Wert aus dem Modell bzw. der Datenbank. Zeilen ohne Preis (Schicht ohne Position) sind offen.' },
+    { id: 'din', titel: 'DIN 276', abschnitt: 'Kostenermittlung', zeichen: 'tabelle', objekt: 'kostenermittlung', brauchtProjekt: true,
+      hilfe: 'Die Kosten nach Kostengruppen der DIN 276 – nur Anzeige; die Kostengruppen entstehen aus den Bauteilen.' },
+    { id: 'mittel', titel: 'Mittelabfluss', abschnitt: 'Kostenermittlung', zeichen: 'plan', objekt: 'kostenermittlung', brauchtProjekt: true,
+      hilfe: 'Die Kosten (Bauteile und Unvorhergesehenes) über die Leistungen des gültigen Bauzeitenplans verteilt, je Leistung nach ihrer Dauer, je Monat anteilig nach Tagen – mit Preissteigerung je Jahr.' },
+  ],
+};

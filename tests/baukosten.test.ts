@@ -1,0 +1,57 @@
+// Baukosten (wie bisher „Kosten aus Bauteilen“): Kostenzeilen aus dem LV-Plan des Modells, Summen mit Zuschlägen, DIN 276, Genauigkeit, Mittelabfluss.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { Werte } from '../src/kern/modell';
+import { einstellungen, genau, kostenzeilen, mittelabfluss, rechnen } from '../src/module/baukosten/rechnen';
+
+const bauteile: { id: string; werte: Werte }[] = [
+  { id: 'b1', werte: { name: 'Außenwand EG', menge: 100, einheit: 'm2', aufbau: 'a1', kostengruppe: 'k331', kennung: 'IFC1' } },
+  { id: 'b2', werte: { name: 'Dach', menge: 10, einheit: 'm2', aufbau: 'a2' } },
+  { id: 'b3', werte: { name: 'Wand ohne Aufbau', menge: 5, einheit: 'm2' } },
+];
+const aufbauten = { a1: { id: 'a1', werte: { name: 'AW Mauerwerk', vorlage: '331.02', teile: JSON.stringify([['P3', 1]]) } }, a2: { id: 'a2', werte: { name: 'Flachdach' } } };
+const schichten: { id: string; werte: Werte }[] = [{ id: 's1', werte: { aufbau: 'a1', teile: JSON.stringify([['P1', 1]]) } }, { id: 's2', werte: { aufbau: 'a2', material: 'Folie' } }];
+const kgs = { k331: { id: 'k331', werte: { nummer: '331' } } };
+const pos = { P1: { ep_von: 80, ep_mittel: 100, ep_bis: 130 }, P3: { ep_von: 10, ep_mittel: 20, ep_bis: 30 } };
+
+test('Kostenzeilen wie bisher: je Bauteil Menge × Preis des Aufbaus (× Faktor), Spanne, KG, Element; Ansätze von Hand; ohne Aufbau offen', () => {
+  const z = kostenzeilen(bauteile, aufbauten, schichten, kgs, pos, () => 1.1, { b2: { ep: 50 }, b1: { menge: 120 } });
+  assert.equal(z.length, 3);
+  assert.deepEqual([z[0]!.kg, z[0]!.aufbau, z[0]!.element, z[0]!.ep, z[0]!.epVon, z[0]!.epBis, z[0]!.menge, z[0]!.mengeModell, z[0]!.betrag, z[0]!.quelle, z[0]!.einheit],
+    ['331', 'AW Mauerwerk', '331.02', 132, 99, 176, 120, 100, 15840, 'ifc', 'm²']);
+  assert.deepEqual([z[1]!.ep, z[1]!.handEp, z[1]!.betrag, z[1]!.quelle, z[1]!.kg], [50, true, 500, 'hand', '']);
+  assert.deepEqual([z[2]!.ep, z[2]!.betrag, z[2]!.aufbau], [null, 0, '']);
+});
+
+test('Summen: Unvorhergesehenes, Baunebenkosten in % oder fest, Umsatzsteuer, DIN 276', () => {
+  const z = kostenzeilen(bauteile, aufbauten, schichten, kgs, pos, () => 1, { b2: { ep: 50 } });
+  const e = einstellungen({});
+  assert.deepEqual([e.stufe, e.risiko, e.nk, e.mwst], ['berechnung', 10, 20, 19]);
+  const r = rechnen(z, e);
+  assert.deepEqual([r.kg300, r.extra, r.risiko, r.nk, r.total], [12000, 500, 1250, 2750, 16500]);
+  assert.equal(r.brutto, 19635);
+  assert.deepEqual(r.kg2, { 330: 12000 });
+  assert.deepEqual(r.kg1, { 300: 12000 });
+  assert.equal(rechnen(z, einstellungen({ nk_fest: 1000, risiko: 0 })).total, 13500);
+});
+
+test('Genauigkeit: Band um die Summe, Ampel nach dem Ziel der Stufe, Offenes in „besser“', () => {
+  const z = kostenzeilen(bauteile, aufbauten, schichten, kgs, pos, () => 1, {});
+  const g = genau(z, 'schaetzung', 12000)!;
+  assert.ok(g.unten < 12000 && g.oben > 12000);
+  assert.equal(g.offen, 2);
+  assert.match(g.besser[0]!, /„Dach“: Preis eintragen/);
+  assert.match(g.besser[1]!, /„Wand ohne Aufbau“: Aufbau wählen/);
+  assert.deepEqual(g.ziel, [30, 40]);
+  assert.equal(g.ampel, g.plus <= 30 ? 'gruen' : g.plus <= 40 ? 'gelb' : 'rot');
+  assert.equal(genau([], 'berechnung', 0), null);
+});
+
+test('Mittelabfluss: Basis nach Tagen der Leistungen auf die Monate, mit Preissteigerung', () => {
+  const m = mittelabfluss(6100, [{ name: 'A', anfang: '2027-01-01', ende: '2027-01-31' }, { name: 'B', anfang: '2027-02-01', ende: '2027-03-02' }], 0, '2026-12-01');
+  assert.deepEqual(m.map((x) => [x.monat, x.betrag]), [['2027-01', 3100], ['2027-02', 2800], ['2027-03', 200]]);
+  assert.equal(m.at(-1)!.kumuliert, 6100);
+  const s = mittelabfluss(1000, [{ name: 'A', anfang: '2027-12-01', ende: '2027-12-31' }], 10, '2026-12-15');
+  assert.ok(s[0]!.mitSteigerung > 1095 && s[0]!.mitSteigerung < 1105);
+  assert.deepEqual(mittelabfluss(1000, [], 3, '2026-12-01'), []);
+});

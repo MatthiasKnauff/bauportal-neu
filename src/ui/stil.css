@@ -2376,3 +2376,35 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .lv-sperre { display: flex; align-items: center; gap: calc(8 * var(--px)); margin: 0 0 calc(12 * var(--px)); padding: calc(7 * var(--px)) calc(10 * var(--px)); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: var(--warn-hell); color: var(--warn); font-size: calc(13 * var(--px)); }
 .lv-sperre > span { flex: 1; }
 .lv-sperre.frei { background: var(--gut-hell); color: var(--gut); }
+/* App Baukosten (wie bisher „Kosten“): Übersicht mit Kosten und Genauigkeit nebeneinander, Band mit Ziel, Tabellen */
+.kos-seite { padding: calc(16 * var(--px)); display: flex; flex-direction: column; gap: calc(14 * var(--px)); }
+.kos-zwei { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(360 * var(--px)), 1fr)); gap: calc(14 * var(--px)); align-items: start; }
+.kos-karte { border: 1px solid var(--rand); border-radius: calc(calc(10 * var(--px)) * var(--rund)); background: var(--flaeche); padding: calc(12 * var(--px)) calc(16 * var(--px)); }
+.kos-karte h3 { margin: 0 0 calc(10 * var(--px)); font-size: calc(15 * var(--px)); }
+.kos-summen { width: 100%; border-collapse: collapse; }
+.kos-summen td { padding: calc(4 * var(--px)) calc(6 * var(--px)); border-bottom: 1px solid var(--still-hell); vertical-align: middle; }
+.kos-summen.klein td { font-size: calc(13 * var(--px)); }
+.kos-summen tr.summe td, .kos-zeilen tr.summe td, .kos-din tr.summe td { font-weight: 600; border-top: 2px solid var(--rand-stark); }
+.kos-seite .z { text-align: right; white-space: nowrap; }
+.kos-zahl { display: inline-block; width: calc(90 * var(--px)); vertical-align: middle; }
+.kos-summen td:nth-child(2) { white-space: nowrap; }
+.kos-zahl .feld, .kos-zeilen .feld { margin: 0; }
+.kos-zeilen td .feld input { text-align: right; }
+.kos-zeilen td:nth-child(3), .kos-zeilen td:nth-child(5) { width: calc(110 * var(--px)); }
+.kos-gruppe td { font-weight: 600; background: var(--still-hell); }
+.kos-zeilen tr.offen td:last-child { color: var(--warn); }
+.kos-hinweis { margin: 0; padding: calc(8 * var(--px)) calc(12 * var(--px)); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: var(--warn-hell); }
+.kos-band { position: relative; height: calc(26 * var(--px)); background: var(--still-hell); border-radius: calc(calc(6 * var(--px)) * var(--rund)); margin: calc(6 * var(--px)) 0; }
+.kos-ziel { position: absolute; top: 0; bottom: 0; background: var(--gut-hell); }
+.kos-spanne { position: absolute; top: calc(8 * var(--px)); bottom: calc(8 * var(--px)); border-radius: calc(4 * var(--px)); opacity: .85; }
+.kos-spanne.gut { background: var(--gut); } .kos-spanne.warn { background: var(--warn); } .kos-spanne.gefahr { background: var(--gefahr); }
+.kos-mitte { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--text); }
+.kos-bandzahlen { display: flex; justify-content: space-between; font-size: calc(13 * var(--px)); }
+.kos-ampel.gut { color: var(--gut); } .kos-ampel.warn { color: var(--warn); } .kos-ampel.gefahr { color: var(--gefahr); }
+.kos-besser { margin: 0; padding-left: calc(18 * var(--px)); font-size: calc(13 * var(--px)); }
+.kos-balken { width: 35%; } .kos-balken span { display: block; height: calc(10 * var(--px)); background: var(--akzent); border-radius: calc(3 * var(--px)); }
+.kos-mittel-kopf { margin: 0; }
+.kos-zeilen, .kos-din, .kos-mittel { width: 100%; border-collapse: collapse; }
+.kos-zeilen th, .kos-din th, .kos-mittel th { text-align: left; font-size: calc(12 * var(--px)); color: var(--text-still); font-weight: 600; padding: calc(4 * var(--px)) calc(6 * var(--px)); border-bottom: 1px solid var(--rand-stark); }
+.kos-zeilen td, .kos-din td, .kos-mittel td { padding: calc(3 * var(--px)) calc(6 * var(--px)); border-bottom: 1px solid var(--still-hell); vertical-align: middle; }
+.kos-seite th.z { text-align: right; }
