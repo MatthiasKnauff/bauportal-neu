@@ -13,6 +13,8 @@ import type { Mitte } from './baukasten/anpassung';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { spaltenwahl } from './baukasten/spalten';
 import { Spaltenfeld } from './baukasten/spaltenfeld';
+import { FilterFeld } from './baukasten/tabelle';
+import type { Feld } from '../kern/modell';
 import { Dialog } from './baukasten/dialog';
 import { herunterladen } from './baukasten/herunterladen';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
@@ -203,6 +205,20 @@ export function GewerkeFirmen(p: Mitte) {
   let tab!: HTMLTableElement;
   const anteil = (n: string) => { const s = sichtbar(), w = (x: { name: string }) => SPALTEN.find((y) => y.name === x.name)!.breite; return `${(w({ name: n }) / s.reduce((a, x) => a + w(x), 0)) * 100}%`; };
   const [spFeld, setSpFeld] = createSignal<{ x: number; y: number } | null>(null);
+  // Spaltenfilter wie in jeder Tabelle (Baustein Tabelle, Filterfeld): Text je Spalte, Vorschläge aus den Werten der Spalte
+  const [filter, setFilter] = createSignal<Record<string, string>>({});
+  const spaltenText = (r: Gewerkzeile, n: string): string => {
+    const b = eintrag(r.gewerk), k = kontakt(b?.werte.kontakt)?.werte;
+    switch (n) {
+      case 'gewerk': return r.gewerk;
+      case 'firma': return b ? name(b.werte.kontakt) : r.firmen.map(name).join(', ');
+      case 'kontakt': return k ? [k.ansprechpartner, k.telefon || k.mobil, k.email].filter(Boolean).join(' ') : '';
+      case 'vergabe': return b ? VERGABE.find((o) => o.wert === b.werte.vergabe)?.titel ?? '' : '';
+      case 'einsatz': return r.anfang == null ? '' : r.anfang === r.ende ? datum(r.anfang) : `${datum(r.anfang)} – ${datum(r.ende!)}`;
+      default: return String(b?.werte[n] ?? '');
+    }
+  };
+  const gezeigt = () => { const f = Object.entries(filter()).filter(([, t]) => t.trim()); return f.length ? zeilen().filter((r) => f.every(([n, t]) => spaltenText(r, n).toLowerCase().includes(t.trim().toLowerCase()))) : zeilen(); };
   return (
     <div class="preisspiegel-flaeche gewerke-firmen">
       <Show when={version()} fallback={<p class="still-text">Noch kein Bauzeitenplan in diesem Projekt – Gewerke kommen aus der Spalte „Gewerk“ der Leistungen.</p>}>
@@ -214,9 +230,14 @@ export function GewerkeFirmen(p: Mitte) {
           <div class="ps-rollen">
             <table class="preisspiegel gf-tabelle" ref={tab} style={spw.tabellenStil()}>
               <thead><tr title="Rechtsklick: Spalten wählen und ordnen" onContextMenu={(e) => { e.preventDefault(); setSpFeld({ x: e.clientX, y: e.clientY }); }}>
-                <For each={sichtbar()}>{(x) => <th class={x.name === 'einsatz' ? 'gf-einsatz' : undefined} style={{ width: spw.kopfBreite(x.name, anteil(x.name)) }} {...spw.ziehbar(x.name)}>{x.titel}<Show when={x.name === 'einsatz' && achse()}><Zeitleiste kopf /></Show><i class="griff" {...spw.griff(x.name, { vorher: () => spw.festhaltenAus(tab), passend: () => spw.passendAus(tab) })} /></th>}</For></tr></thead>
+                <For each={sichtbar()}>{(x) => <th class={x.name === 'einsatz' ? 'gf-einsatz' : undefined} style={{ width: spw.kopfBreite(x.name, anteil(x.name)) }} {...spw.ziehbar(x.name)}>{x.titel}<Show when={x.name === 'einsatz' && achse()}><Zeitleiste kopf /></Show><i class="griff" {...spw.griff(x.name, { vorher: () => spw.festhaltenAus(tab), passend: () => spw.passendAus(tab) })} /></th>}</For></tr>
+              <tr class="filterzeile">
+                <For each={sichtbar()}>{(x) => <th><FilterFeld f={{ name: x.name, titel: x.titel, art: 'text' } as Feld} text={filter()[x.name] ?? ''} werte={() => zeilen().map((r) => spaltenText(r, x.name))}
+                  onText={(t) => setFilter((f) => ({ ...f, [x.name]: t }))} onWeiter={() => undefined} /></th>}</For>
+              </tr>
+              </thead>
               <tbody>
-                <For each={zeilen()}>{(r) => {
+                <For each={gezeigt()}>{(r) => {
                   const b = () => eintrag(r.gewerk), k = () => kontakt(b()?.werte.kontakt)?.werte;
                   const halt = (e: MouseEvent) => e.stopPropagation();
                   const zelle: Record<string, () => JSX.Element> = {

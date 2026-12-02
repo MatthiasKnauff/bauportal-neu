@@ -726,7 +726,8 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
   'bauzeitenplan.plan': { detailsReiter: (m) => ({ reiter: [{ titel: 'Planung', inhalt: () => <Planung projekt={String(m.fest().projekt ?? '')} version={String(m.fest().version ?? '')} /> }], wahl: planungsReiter, onWahl: setPlanungsReiter }),
     detailsHinweis: 'Im Plan eine Leistung anklicken – hier stehen dann Bezeichnung, Gewerk, Firma, Termine, Fortschritt und Abhängigkeiten, direkt änderbar.' },
   'bauzeitenplan.ablauf': { mitte: (m) => <PlanAblauf {...m} />, ohneNeu: true, detailsHinweis: 'Eine Kiste anklicken – hier steht dann ihre erste Leistung.' },
-  'bauzeitenplan.beteiligte': { mitte: (m) => <GewerkeFirmen {...m} />, neuTitel: 'Gewerk', detailsHinweis: 'Eine Zeile mit Firma anklicken – hier steht dann der Eintrag der Projektbeteiligten. Firma, Vergabe und Notiz direkt in der Tabelle.' },
+  // oben kein Suchfeld: es suchte in den Projektbeteiligten, die Tabelle zeigt Gewerke – gefiltert wird wie immer in der Filterzeile der Tabelle
+  'bauzeitenplan.beteiligte': { mitte: (m) => <GewerkeFirmen {...m} />, menueMitte: () => <></>, neuTitel: 'Gewerk', detailsHinweis: 'Eine Zeile mit Firma anklicken – hier steht dann der Eintrag der Projektbeteiligten. Firma, Vergabe und Notiz direkt in der Tabelle.' },
   'ava.lv': { mitte: (m) => <LvBearbeiten {...m} />, neuTitel: 'LV',
     detailsHinweis: 'Eine Zeile anklicken – hier stehen dann alle Angaben der Position (Kurz- und Langtext, Menge, Einheit, Preis), direkt änderbar.',
     // rechts wie bisher: Reiter Details · Baudaten · Bauteile · Planung; „Details“ zeigt die markierte Zeile des LV

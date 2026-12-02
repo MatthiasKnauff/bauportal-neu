@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-02-gewerke-filter', zeit: '2026-12-02T20:00', stand: 'NEU', app: 'bauzeitenplan', ansicht: 'beteiligte', titel: 'Gewerke & Firmen: Spaltenfilter wie in jeder Tabelle',
+    text: 'Unter den Spaltenköpfen steht jetzt die Filterzeile wie überall (Gewerk, Firma, Kontakt, Vergabe, Einsatz, Notiz – mit Vorschlägen aus der Spalte). Das Suchfeld oben ist weg: es suchte in den Projektbeteiligten statt in den Gewerken.' },
   { id: '2026-12-02-abhaengigkeiten-rollen', zeit: '2026-12-02T19:40', stand: 'd8f9852', app: 'bauzeitenplan', ansicht: 'abhaengigkeiten', titel: 'Abhängigkeiten: jede Spalte rollt für sich',
     text: 'Bei vielen Nachfolgern rollt nur noch die Liste rechts – die gewählte Leistung in der Mitte und die Vorgänger bleiben stehen, die Überschrift der Spalte auch.' },
   { id: '2026-12-02-bieter-klick', zeit: '2026-12-02T19:35', stand: 'd8f9852', app: 'ava', ansicht: 'preisspiegel', titel: 'Preisspiegel: Klick auf den Bieternamen öffnet das Angebot',

@@ -55,12 +55,19 @@ await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name
   const t = await dv.locator('.bogen').innerText().catch(() => '');
   ok(/Muster Rohbau GmbH/.test(t) && /Firmen im Bauzeitenplan/.test(t), 'Firmenliste drucken – ' + t.replace(/\s+/g, ' ').slice(0, 140));
   await dv.getByRole('button', { name: 'Schließen' }).click(); }
+// Filtern wie in jeder Tabelle: die Filterzeile im Kopf; oben kein Suchfeld (es suchte in den Projektbeteiligten)
+{ ok(await a.getByPlaceholder(/durchsuchen/).count() === 0, 'oben kein Suchfeld mehr');
+  const alle = await zeilen.count(), erstes = (await zeilen.first().locator('td').first().locator('b').innerText()).trim();
+  await a.getByLabel('Gewerk · Leistungsbereich (VOB/C) filtern').fill(erstes); await a.waitForTimeout(200);
+  ok(await zeilen.count() >= 1 && await zeilen.count() < alle, `Spaltenfilter Gewerk „${erstes}“: ${await zeilen.count()} von ${alle}`);
+  await a.getByLabel('Gewerk · Leistungsbereich (VOB/C) filtern').fill(''); await a.waitForTimeout(200);
+  ok(await zeilen.count() === alle, 'Filter leer: wieder alle'); }
 // Spalten wählen und ordnen wie in jeder Tabelle (Rechtsklick auf den Kopf) – das Gewerk bleibt
-{ const kopf = a.locator('.gf-tabelle thead tr');
+{ const kopf = a.locator('.gf-tabelle thead tr').first();
   await kopf.click({ button: 'right' });
   const feld = a.locator('.spaltenfeld'); await feld.waitFor();
   await feld.getByText('Kontakt', { exact: true }).click(); await feld.getByLabel('Spalten schließen').click(); await a.waitForTimeout(200);
-  const th = await a.locator('.gf-tabelle thead th').allInnerTexts();
+  const th = await a.locator('.gf-tabelle thead tr').first().locator('th').allInnerTexts();
   ok(!th.some((t) => t.trim() === 'Kontakt') && th.length === 5, 'Spalte Kontakt ausgeblendet: ' + th.join(' | '));
   ok(await a.locator('.gf-tabelle tbody tr').first().locator('td').count() === 5, 'Zeilen haben dieselben Spalten'); }
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
