@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-02-baukosten-drucken', zeit: '2026-12-02T10:30', stand: 'NEU', app: 'baukosten', ansicht: 'uebersicht', titel: 'Baukosten drucken',
+  { id: '2026-12-02-baukosten-drucken', zeit: '2026-12-02T10:30', stand: '00ab7cd', app: 'baukosten', ansicht: 'uebersicht', titel: 'Baukosten drucken',
     text: 'Wie bisher „Drucken“ in der Menüleiste der Kosten: Bericht mit Zusammenfassung (Stufe, Summen mit Zuschlägen), Kosten nach DIN 276, Genauigkeit, Bauteilen und Erläuterungen – jeder Teil am Ausdruck an- und abschaltbar, als PDF in den Projektordner (neue Rolle „Kostenermittlungen“).' },
   { id: '2026-12-02-aus-baukosten', zeit: '2026-12-02T10:00', stand: 'd79bdd9', app: 'ava', ansicht: 'lv', titel: 'LV aus der Kostenermittlung, Kosten im Bauantrag',
     text: 'Wie bisher: „Neues LV → Aus der Kostenermittlung“ und „Aus Baukosten“ in der Menüleiste des LV übernehmen die Bauteile einer Kostenermittlung mit ihren Mengen – nach Kostengruppen wählbar, die Positionen mit ihrem Mittelpreis als Schätzpreis. Der Bauantrag schlägt Rohbau- und Herstellungskosten aus der gültigen Kostenermittlung vor.' },
