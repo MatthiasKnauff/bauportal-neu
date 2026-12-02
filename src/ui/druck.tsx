@@ -322,6 +322,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   const projektId = () => (m.projektFeld && m.projektFeld !== 'id' ? String(sicht[a.objekt]?.[p.objekt]?.werte[m.projektFeld] ?? '') : '');
   const perMail = () => { const id = p.objekt, teile = ohne(); setOffen(null); perMailSenden(a.id, id, teile); };
   const schrauben = createMemo(() => stellschrauben(a, m, stelle()));
+  const [einstellungOffen, setEinstellungOffen] = createSignal(false);
 
   // Angeklickt ist ein Verzeichnis (Überschrift oder Spalte): dann lassen sich die Spalten frei wählen und ordnen
   const verzeichnisBlock = () => { const b = alleBloecke(a).find((x) => x.id === stelle().split('.')[0]); return b?.art === 'verzeichnis' ? b : undefined; };
@@ -338,10 +339,12 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
             onStrich={(anker, s) => { strichSpeichern(projektId(), ziel, anker, s); setWerkzeug(nachStrich(werkzeug())); }} onZeigen={(anker, x, y) => mit()?.zeigen(anker, x, y)} /></Show>
         </div></div>
         <Show when={einzeln || einstellen() || (p.umfaenge?.length ?? 0) > 1 || a.teile?.length}>
-          <div class="druck-seite">
+          {/* am Handy (schmal) zugeklappt: unten nur die Leiste Ansehen · Skizzieren · Layout (beim Skizzieren dazu die Werkzeuge) – das Blatt bleibt frei */}
+          <div class="druck-seite" classList={{ zu: einzeln && !einstellungOffen() }}>
             <Show when={einzeln}>
               <div class="druck-arten">
-                <FeldEingabe feld={{ name: 'modus', titel: 'Ansicht', art: 'auswahl', optionen: [{ wert: 'ansehen', titel: 'Ansehen' },
+                <button type="button" class="knopf klein druck-einstellungen-knopf" aria-expanded={einstellungOffen()} onClick={() => setEinstellungOffen(!einstellungOffen())}>{einstellungOffen() ? 'Einstellungen ▾' : 'Einstellungen ▴'}</button>
+                <FeldEingabe knoepfeKlein feld={{ name: 'modus', titel: 'Ansicht', art: 'auswahl', optionen: [{ wert: 'ansehen', titel: 'Ansehen' },
                   ...(darf('skizzenstrich', 'schreiben') && projektId() ? [{ wert: 'skizzieren', titel: 'Skizzieren' }] : []),
                   ...(einstellen() && darf('drucklayout', 'schreiben') ? [{ wert: 'layout', titel: 'Layout' }] : [])] }}
                   wert={modus()} onWert={(w) => setModus((w as 'ansehen') || 'ansehen')} />
@@ -368,7 +371,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
             <Show when={modus() === 'ansehen' && einstellen()}>
             <p class="still-text klein-text">Die Einstellungen gelten für alle {a.titel === m.titel ? m.titelMehrzahl : `Ausdrucke „${a.titel}“`} des Büros; Rückgängig wie überall.</p>
             <h3>{schrauben().titel}</h3>
-            <For each={schrauben().felder}>{(f) => <FeldEingabe feld={f} wert={wertVon(f)} onWert={(w) => wertSetzen(f, w)} />}</For>
+            <For each={schrauben().felder}>{(f) => <FeldEingabe knoepfeKlein feld={f} wert={wertVon(f)} onWert={(w) => wertSetzen(f, w)} />}</For>
             <Show when={schrauben().felder.some((f) => f.art === 'text' && /\{/.test(f.vorgabe ?? ''))}>
               <p class="still-text klein-text">In geschweiften Klammern stehen Platzhalter, die beim Drucken ersetzt werden: {platzhalter(m).map((k) => `{${k}}`).join(' ')}</p>
             </Show>

@@ -56,7 +56,7 @@ h1 { font-size: calc(24 * var(--px)); margin: 0; } h2 { font-size: calc(18 * var
 .auswahl button, .wahl-chips button { flex: 0 1 auto; min-height: var(--wahl-hoehe); padding: 0 calc(12 * var(--px)); border: 1px solid var(--wahl-rand); border-radius: var(--wahl-rund); background: var(--wahl-hg); color: var(--wahl-text); font: inherit; cursor: pointer; }
 .auswahl button:hover:not(:disabled), .wahl-chips button:hover:not(:disabled) { border-color: var(--wahl-aktiv-rand); }
 /* Stellschraube „klein“: schmale Knöpfe in einer Reihe über die ganze Breite (z. B. „dieses LV · Projekt · alle Projekte“) */
-.auswahl.klein { --wahl-abstand: 2px; flex-wrap: nowrap; } .auswahl.klein button { flex: 1 1 auto; min-height: calc(26 * var(--px)); padding: 0 calc(6 * var(--px)); font-size: calc(12 * var(--px)); }
+.auswahl.klein { --wahl-abstand: 2px; flex-wrap: wrap; } .auswahl.klein button { flex: 1 1 auto; min-height: calc(26 * var(--px)); padding: 0 calc(6 * var(--px)); font-size: calc(12 * var(--px)); }
 /* gewählt: ganz gefüllt (wie bisher), nicht fett – sonst würde der Knopf breiter und die anderen sprängen */
 .auswahl button.aktiv, .wahl-chips button.aktiv { border-color: var(--wahl-aktiv-rand); background: var(--wahl-aktiv-hg); color: var(--wahl-aktiv-text); }
 .schalter { width: calc(44 * var(--px)); height: calc(24 * var(--px)); border-radius: calc(99 * var(--px)); border: 0; background: var(--rand-stark); padding: 2px; cursor: pointer; }
@@ -230,13 +230,18 @@ main { flex: 1; min-height: 0; display: flex; }
 .unterschrift-feld .knopf { position: absolute; right: calc(8 * var(--px)); top: calc(8 * var(--px)); }
 .unterschrift-meine { display: block; max-width: 100%; max-height: calc(120 * var(--px)); background: #fff; border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); }
 .meine-unterschrift { display: flex; flex-direction: column; gap: calc(10 * var(--px)); max-width: calc(560 * var(--px)); }
+/* Einstellungen auf- und zuklappen gibt es nur schmal (Handy) */
+.druck-arten > .druck-einstellungen-knopf { display: none; }
 /* schmal (Handy): erst das ganze Blatt, darunter das Einstellen – das Fenster rollt als Ganzes */
 @media (max-width: 900px) {
   .fenster.gross .fenster-inhalt { display: block; overflow: auto; padding-bottom: calc(12 * var(--px)); }
   .druck { display: block; } .druck-blatt { overflow: visible; padding: calc(8 * var(--px)); margin-bottom: calc(14 * var(--px)); }
   /* E1: unten die Leiste mit den Arten, die Einstellungen als Blatt von unten */
   .druck-seite { width: auto; position: sticky; bottom: 0; max-height: 46vh; overflow: auto; background: var(--flaeche); border-radius: calc(calc(14 * var(--px)) * var(--rund)) calc(calc(14 * var(--px)) * var(--rund)) 0 0; box-shadow: 0 calc(-4 * var(--px)) calc(16 * var(--px)) rgba(0,0,0,.12); padding: calc(10 * var(--px)) calc(12 * var(--px)); }
-  .druck-arten { order: 99; position: sticky; bottom: calc(-10 * var(--px)); background: var(--flaeche); padding: calc(6 * var(--px)) 0; }
+  .druck-arten { order: 99; position: sticky; bottom: calc(-10 * var(--px)); background: var(--flaeche); padding: calc(6 * var(--px)) 0; display: flex; flex-direction: column; gap: calc(6 * var(--px)); }
+  /* zugeklappt (02.12.2026): nur die Leiste (und beim Skizzieren die Werkzeuge) – das Blatt bleibt zum Ansehen und Zeichnen frei */
+  .druck-seite.zu > :not(.druck-arten):not(.skizze-werkzeug) { display: none; }
+  .druck-arten > .druck-einstellungen-knopf { display: inline-flex; align-self: flex-end; }
 }
 .fenster h2 { padding: calc(18 * var(--px)) calc(20 * var(--px)) 0; }
 .fenster-titel { cursor: move; user-select: none; touch-action: none; }
@@ -2454,3 +2459,7 @@ tr.im-korb > td:first-child { box-shadow: inset calc(3 * var(--px)) 0 0 var(--ak
 .fav-stern { border: 0; background: none; padding: 0; font-size: calc(15 * var(--px)); line-height: 1; color: var(--text-still); cursor: pointer; }
 .fav-stern.an { color: #d4a017; }
 .fav-stern:disabled { cursor: default; }
+
+/* Knöpfe unter den Skizzenwerkzeugen: in einer Reihe, umbrechend */
+.skizze-loeschen { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); }
+.auswahl-zeichen { margin-right: calc(4 * var(--px)); }   /* Zeichen vor dem Wert in der Knopfreihe (z. B. Werkzeuge beim Skizzieren) */

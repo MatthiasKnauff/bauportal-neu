@@ -34,6 +34,7 @@ export function strichSpeichern(projekt: string, ziel: string, anker: string, s:
 /** ablage: woher die Striche kommen und wie eigene gelöscht werden, wenn nicht aus dem Abgleich (z. B. Partnerportal ohne Anmeldung) –
  *  dann ohne Unterschrift und Stempel. */
 export interface Strichablage { striche: () => { id: string; werte: Record<string, unknown> }[]; eigen: (z: { werte: Record<string, unknown> }) => boolean; loeschen: (ids: string[]) => void }
+/** Kompakt überall (02.12.2026): kleine Knöpfe statt großer Kacheln – das Blatt bleibt zum Zeichnen frei (Handy, Druckvorschau, Ansehen). */
 export function Skizzenwerkzeug(p: { ziel: string; wert: Werkzeug; onWert: (w: Werkzeug) => void; reihe?: string[]; ablage?: Strichablage }) {
   const alle = () => (p.ablage ? p.ablage.striche() : striche(p.ziel));
   const istEigen = (z: { werte: Record<string, unknown> }) => (p.ablage ? p.ablage.eigen(z) : z.werte.von === ich().id);
@@ -67,28 +68,28 @@ export function Skizzenwerkzeug(p: { ziel: string; wert: Werkzeug; onWert: (w: W
   onMount(() => { addEventListener('keydown', taste); onCleanup(() => { removeEventListener('keydown', taste); setAuswahl(new Set<string>()); }); });
   return (
     <div class="skizze-werkzeug">
-      <FeldEingabe feld={{ name: 'form', titel: 'Werkzeug', art: 'auswahl', kacheln: true, optionen: [{ wert: 'auswahl', titel: 'Auswählen', zeichen: '⬚' }, ...WERKZEUGE.map((f) => ({ wert: f, titel: FORM_TITEL[f], zeichen: ZEICHEN[f] }))] }}
+      <FeldEingabe knoepfeKlein feld={{ name: 'form', titel: 'Werkzeug', art: 'auswahl', alsKnoepfe: true, optionen: [{ wert: 'auswahl', titel: 'Auswählen', zeichen: '⬚' }, ...WERKZEUGE.map((f) => ({ wert: f, titel: FORM_TITEL[f], zeichen: ZEICHEN[f] }))] }}
         wert={p.wert.form} onWert={(w) => { if (w !== 'auswahl') setAuswahl(new Set<string>()); p.onWert({ ...p.wert, form: (w as Form | 'auswahl') || 'stift', bild: undefined }); }} />
       <Show when={p.wert.form === 'auswahl'}>
         <p class="still-text klein-text">Einen Strich antippen oder einen Rahmen aufziehen – mit Umschalt dazu nehmen. Entf löscht die ausgewählten eigenen.</p>
         <button class="knopf" disabled={!gewaehltEigene().length} onClick={auswahlWeg}>Ausgewählte löschen{gewaehlt().length ? ` (${gewaehltEigene().length}${gewaehltEigene().length < gewaehlt().length ? ` von ${gewaehlt().length}` : ''})` : ''}</button>
       </Show>
-      <FeldEingabe feld={{ name: 'farbe', titel: 'Farbe', art: 'auswahl', optionen: [{ wert: FARBEN[0]!, titel: 'Rot' }, { wert: FARBEN[1]!, titel: 'Blau' }, { wert: FARBEN[2]!, titel: 'Schwarz' }] }}
+      <FeldEingabe knoepfeKlein feld={{ name: 'farbe', titel: 'Farbe', art: 'auswahl', optionen: [{ wert: FARBEN[0]!, titel: 'Rot' }, { wert: FARBEN[1]!, titel: 'Blau' }, { wert: FARBEN[2]!, titel: 'Schwarz' }] }}
         wert={p.wert.farbe} onWert={(w) => p.onWert({ ...p.wert, farbe: String(w || FARBEN[0]) })} />
       <Show when={p.wert.form === 'text'}>
         <FeldEingabe feld={{ name: 'text', titel: 'Text (dann auf die Stelle tippen)', art: 'text' }} wert={p.wert.text} onWert={(w) => p.onWert({ ...p.wert, text: String(w ?? '') })} />
       </Show>
-      <Show when={p.wert.form === 'bild'} fallback={<Show when={!p.ablage}><button class="knopf" onClick={() => setUnterschreiben(true)}>✍ Unterschreiben …</button>
-        <Show when={stempelListe().length}><button class="knopf" onClick={() => setStempeln(true)}>Stempel …</button></Show></Show>}>
+      <Show when={p.wert.form === 'bild'} fallback={<Show when={!p.ablage}><div class="skizze-loeschen"><button class="knopf klein" onClick={() => setUnterschreiben(true)}>✍ Unterschreiben …</button>
+        <Show when={stempelListe().length}><button class="knopf klein" onClick={() => setStempeln(true)}>Stempel …</button></Show></div></Show>}>
         <p class="still-text">Jetzt auf die Stelle tippen, an die {p.wert.verhaeltnis ? 'der Stempel' : 'die Unterschrift'} kommt.</p>
         <button class="knopf still" onClick={() => p.onWert(nachStrich(p.wert))}>Doch nicht</button>
       </Show>
       <Show when={unterschreiben()}><UnterschriftFenster anderer={wer()} onZu={() => { setUnterschreiben(false); setWer(undefined); setRest([]); }}
         onFertig={(g) => { setUnterschreiben(false); setWer(undefined); p.onWert({ ...p.wert, form: 'bild', bild: g.bild, text: g.text }); }} /></Show>
       <Show when={stempeln()}><StempelWahl onZu={() => setStempeln(false)} onWahl={(bild, verhaeltnis) => { setStempeln(false); p.onWert({ ...p.wert, form: 'bild', bild, verhaeltnis, text: '' }); }} /></Show>
-      <button class="knopf still" disabled={!eigene().length} onClick={weg}>Meinen letzten Strich löschen</button>
-      <button class="knopf still" disabled={eigene().length < 2} onClick={alleWeg}>Alle meine Striche löschen</button>
-      <p class="still-text klein-text">Die Skizze liegt als eigene Ebene auf dem Ausdruck und bleibt, wenn er sich ändert. Wer die Seite gerade offen hat, sieht sie sofort.</p>
+      <div class="skizze-loeschen"><button class="knopf still klein" disabled={!eigene().length} onClick={weg}>Meinen letzten Strich löschen</button>
+        <button class="knopf still klein" disabled={eigene().length < 2} onClick={alleWeg}>Alle meine Striche löschen</button></div>
+      <p class="still-text klein-text nur-breit">Die Skizze liegt als eigene Ebene auf dem Ausdruck und bleibt, wenn er sich ändert. Wer die Seite gerade offen hat, sieht sie sofort.</p>
     </div>
   );
 }

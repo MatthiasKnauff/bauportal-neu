@@ -109,6 +109,8 @@ export function FeldEingabe(p: {
   objekt?: string;       // Modell des Eintrags: Schlagworte schlagen vor, was an anderen Einträgen schon steht
   breit?: boolean;       // über die ganze Breite (z. B. der Name in der Karte)
   klein?: boolean;       // kleine Beschriftung (z. B. Felder neben einer Zeile der Unterliste)
+  /** Stellschraube: kleine Auswahlknöpfe (z. B. die Einstellungen neben der Druckvorschau – sonst wirkt es vollgestopft) */
+  knoepfeKlein?: boolean;
   /** Feld erbt (kern/erben.ts): leer zeigt es den Wert der Ebene darüber („vom Projekt“); eigener Wert: ↺ zurück, ↑ für die Ebene darüber übernehmen. */
   erbe?: { wert: Wert; von?: string; hoch?: () => void; hochTitel?: string };
   /** Stellschraube: eigenes Kontextmenü am langen Text (z. B. Bietertextergänzung im Langtext einer Position) */
@@ -176,19 +178,19 @@ export function FeldEingabe(p: {
         <Match when={p.feld.art === 'auswahl' && p.feld.eigeneWerte}>
           <EigeneAuswahl id={id} feld={p.feld} wert={text()} blass={geerbt()} objekt={p.objekt} gesperrt={p.gesperrt} onWert={p.onWert} />
         </Match>
-        <Match when={p.feld.art === 'auswahl' && (p.feld.alsListe || p.feld.optionen!.length > 4 || (p.feld.kartenBreite ?? 3) < 3)}>
+        <Match when={p.feld.art === 'auswahl' && !p.feld.alsKnoepfe && (p.feld.alsListe || p.feld.optionen!.length > 4 || (p.feld.kartenBreite ?? 3) < 3)}>
           <Auswahlliste id={id} titel={p.feld.titel} optionen={p.feld.optionen!} wert={text()} blass={geerbt()} gesperrt={p.gesperrt} onWert={p.onWert} />
         </Match>
         <Match when={p.feld.art === 'auswahl'}>
-          <div class="auswahl" role="radiogroup" id={id} aria-label={p.feld.titel}>
+          <div class="auswahl" classList={{ klein: !!p.knoepfeKlein }} role="radiogroup" id={id} aria-label={p.feld.titel}>
             <For each={p.feld.optionen}>{(o) => (
               <button type="button" role="radio" aria-checked={wert() === o.wert} classList={{ aktiv: wert() === o.wert }} disabled={p.gesperrt && wert() !== o.wert}
-                onClick={() => { if (wert() !== o.wert && !p.gesperrt) p.onWert(o.wert); }}>{o.titel}</button>
+                onClick={() => { if (wert() !== o.wert && !p.gesperrt) p.onWert(o.wert); }}><Show when={o.zeichen}><span class="auswahl-zeichen" aria-hidden="true">{o.zeichen}</span></Show>{o.titel}</button>
             )}</For>
           </div>
         </Match>
         <Match when={p.feld.art === 'mehrfach'}>
-          <div class="auswahl" role="group" id={id} aria-label={p.feld.titel}>
+          <div class="auswahl" classList={{ klein: !!p.knoepfeKlein }} role="group" id={id} aria-label={p.feld.titel}>
             <For each={mehrfachOptionen(p.feld, text())}>{(o) => {
               const an = () => text().split(',').includes(o.wert);
               return <button type="button" role="checkbox" aria-checked={an()} classList={{ aktiv: an() }} disabled={p.gesperrt}
