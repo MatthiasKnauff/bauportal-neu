@@ -97,7 +97,7 @@ export function NeuigkeitenMail() {
         : <input id={id} placeholder={platz} value={wert} onChange={(e) => setze(e.currentTarget.value.trim())} />}</div>);
 
   const mitte = () => (
-    <section class="blatt frei nm-ed" onPaste={(e) => { const f = [...(e.clipboardData?.files ?? [])].find((x) => x.type.startsWith('image/')); if (f && m()) { e.preventDefault(); void bild(f); } }}>
+    <section class="blatt nm-ed" onPaste={(e) => { const f = [...(e.clipboardData?.files ?? [])].find((x) => x.type.startsWith('image/')); if (f && m()) { e.preventDefault(); void bild(f); } }}>
       {feld('nm-an', 'An (E-Mail)', String(entwurf()?.werte.an ?? ''), (v) => setzen({ an: v }, 'Empfänger:in ändern'), false, 'name@buero.de')}
       {feld('nm-betreff', 'Betreff', String(entwurf()?.werte.betreff ?? 'Neu im Bauportal'), (v) => setzen({ betreff: v }, 'Betreff ändern'))}
       {feld('nm-einl', 'Einleitung (optional)', String(entwurf()?.werte.einleitung ?? ''), (v) => setzen({ einleitung: v }, 'Einleitung ändern'), true, 'Hallo zusammen, …')}

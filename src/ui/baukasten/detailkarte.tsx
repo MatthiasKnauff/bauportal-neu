@@ -48,8 +48,20 @@ export function loesche(m: ObjektModell, z: Zeile): void {
   hinweis(`„${name}“ gelöscht.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
 }
 
+/** Den Eintrag in einem eigenen Browserfenster – in der Nähe dessen, was angeklickt wurde (02.12.2026): kam der Klick aus
+ *  einer Karte, liegt das Fenster genau über der Karte, sonst rechts neben dem Knopf; nie oben links in der Bildschirmecke. */
 export function inEigenemFenster(m: ObjektModell, id: string): void {
-  window.open(`${location.pathname}?karte=${m.name}:${id}`, `bp-${id}`, 'popup,width=480,height=820');
+  const knopf = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+  const karte = knopf?.closest<HTMLElement>('.karte, .schwebefenster') ?? null, r = (karte ?? knopf)?.getBoundingClientRect();
+  // Bildschirmlage der Seite: links der Fensterrand, oben die Leisten des Browsers
+  const sx = screenX + (outerWidth - innerWidth) / 2, sy = screenY + (outerHeight - innerHeight);
+  const b = Math.max(480, Math.round(karte ? r!.width : 480)), h = Math.min(screen.availHeight - 40, Math.max(600, Math.round(karte ? r!.height + 80 : 820)));
+  const x = r ? sx + (karte ? r.left : r.right + 8) : screenX + (outerWidth - b) / 2;
+  const y = r ? sy + (karte ? r.top - 60 : r.top - 40) : screenY + 80;
+  const imBild = (v: number, groesse: number, max: number, start: number) => Math.round(Math.max(start, Math.min(start + max - groesse, v)));
+  const sa = screen as Screen & { availLeft?: number; availTop?: number };
+  const links = imBild(x, b, screen.availWidth, sa.availLeft ?? 0), oben = imBild(y, h, screen.availHeight, sa.availTop ?? 0);
+  window.open(`${location.pathname}?karte=${m.name}:${id}`, `bp-${id}`, `popup,width=${b},height=${h},left=${links},top=${oben}`);
 }
 
 export interface AngabenReiter { titel: string; felder: string[]; dazu?: (z: Zeile) => JSX.Element;

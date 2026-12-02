@@ -217,7 +217,7 @@ export const angebot: ObjektModell = {
   felder: [
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
     { name: 'lv', titel: 'Leistungsverzeichnis', art: 'verweis', ziel: 'lv', pflicht: true, inListe: true, breite: 220, gruppe: 'Angebot' },
-    { name: 'bieter', titel: 'Bieter:in', art: 'verweis', ziel: 'kontakt', pflicht: true, inListe: true, breite: 220, gruppe: 'Angebot' },
+    { name: 'bieter', titel: 'Bieter:in', art: 'verweis', ziel: 'kontakt', pflicht: true, inListe: true, breite: 220, gruppe: 'Angebot', neuAnlegen: { art: 'firma' } },   // nicht in den Adressen: gleich als Firma anlegen (02.12.2026)
     { name: 'angeschrieben', spalte: true, titel: 'Angeschrieben am', art: 'datum', gruppe: 'Versand' },
     { name: 'rueckmeldung', titel: 'Rückmeldung', art: 'auswahl', optionen: RUECKMELDUNGEN, inListe: true, breite: 140, gruppe: 'Versand' },
     { name: 'zusage_bis', spalte: true, titel: 'Abgabe zugesagt bis', art: 'datum', kartenBreite: 3, gruppe: 'Versand', wenn: { rueckmeldung: ['will_abgeben'] } },

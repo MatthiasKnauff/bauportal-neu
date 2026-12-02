@@ -1,6 +1,6 @@
 cd /tmp/pruef
 lauf() { bash frisch.sh >/dev/null 2>&1; node f2.mjs >/dev/null 2>&1; }
-lauf; timeout 300 node ava.mjs >/dev/null 2>&1; for s in bsp aml rein dok lvbearb avakopf; do r=$(timeout 300 node $s.mjs 2>&1); n=$(echo "$r" | grep -cE '^FEHLT|Error'); echo "$s: $n"; [ $n != 0 ] && echo "$r" | grep -v "^\s*at " | grep -E '^FEHLT|Error|waiting for' | head -3; done
+lauf; timeout 300 node ava.mjs >/dev/null 2>&1; for s in bsp aml rein dok lvbearb avakopf bieterneu; do r=$(timeout 300 node $s.mjs 2>&1); n=$(echo "$r" | grep -cE '^FEHLT|Error'); echo "$s: $n"; [ $n != 0 ] && echo "$r" | grep -v "^\s*at " | grep -E '^FEHLT|Error|waiting for' | head -3; done
 lauf; r=$(timeout 300 node rech.mjs 2>&1); n=$(echo "$r" | grep -cE '^FEHLT|Error'); echo "rech: $n"; [ $n != 0 ] && echo "$r" | grep -E '^FEHLT|Error' | head -3
 lauf; r=$(timeout 300 node avahandy.mjs 2>&1); n=$(echo "$r" | grep -cE '^FEHLT|Error'); echo "avahandy: $n"; [ $n != 0 ] && echo "$r" | grep -E '^FEHLT|Error' | head -3
 lauf; r=$(timeout 300 node lvexcel.mjs 2>&1); n=$(echo "$r" | grep -cE '^FEHLT|Error'); echo "lvexcel: $n"; [ $n != 0 ] && echo "$r" | grep -E '^FEHLT|Error' | head -3

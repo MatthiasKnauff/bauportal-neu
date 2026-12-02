@@ -218,6 +218,8 @@ function Kartenfenster(p: { objekt: string; id: string }) {
   const m = modell(p.objekt);
   const z = () => { const x = m && sicht[p.objekt]?.[p.id]; return x && !x.geloescht ? x : undefined; };
   createEffect(() => { document.title = `${z()?.werte[m?.anzeigeFeld ?? ''] ?? 'Bauportal'}`; });
+  // Farbe wie die Karte in ihrer App (und wie im beweglichen Fenster): die App-Farbe des Moduls, zu dem der Eintrag gehört
+  createEffect(() => { const f = zustand()?.module.find((mo) => mo.objekte.some((o) => o.name === p.objekt))?.farbe; if (f) document.documentElement.style.setProperty('--app', f); });
   return (
     <div class="kartenfenster">
       <Show when={z()} fallback={<div class="mitte"><p class="still-text">Diesen Eintrag gibt es nicht (mehr) oder du darfst ihn nicht sehen.</p></div>}>
@@ -384,7 +386,7 @@ function Portal() {
         {/* Schlüssel ist der Name der Ansicht: sie bleibt stehen (Auswahl, Suche), auch wenn sich Rechte oder Zustand ändern. */}
         <AppUmgebung.Provider value={{ reiter: () => modul()?.ansichten.filter((a) => a.imMenue !== false || a.id === ansicht()?.id).map((a) => ({ id: a.id, titel: a.titel, abschnitt: a.abschnitt, zeichen: a.zeichen, abgesetzt: !!a.abschnitt && !!modul()?.modul.abgesetzt?.includes(a.abschnitt) })) ?? [], aktiv: () => ansicht()?.id ?? '', onReiter: ansichtWaehlen,
           rueckgaengig: rg,
-          unterMenue: () => <Show when={ansicht()?.bereich}>{(b) => <WerDarfHier bereich={b()} />}</Show> }}>
+          ueberInhalt: () => <Show when={ansicht()?.bereich}>{(b) => <WerDarfHier bereich={b()} />}</Show> }}>
           <Show when={schluessel()} keyed fallback={
             <div class="start"><div class="start-innen">
               <Show when={module().length} fallback={<><h1>Guten Tag, {ich().name.split(' ')[0]}</h1><p class="still-text">Für dich ist noch nichts freigegeben. Bitte wende dich an eine Administratorin oder einen Administrator.</p></>}>

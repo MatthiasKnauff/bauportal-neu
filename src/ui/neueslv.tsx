@@ -8,17 +8,15 @@ import type { Wert } from '../kern/modell';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
-import { lvAusDatei } from './lvausdatei';
-import { gaebEinlesen } from './uebernahme';
+import { neuesLvAusDatei } from './lvimport';
 import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 
-type Weg = 'leer' | 'gaeb' | 'datei' | 'kopie' | 'modell' | 'kosten';
+type Weg = 'leer' | 'datei' | 'kopie' | 'modell' | 'kosten';
 const WEGE: { wert: Weg; titel: string; text: string }[] = [
   { wert: 'leer', titel: 'Leer anfangen', text: 'Positionen selbst schreiben oder aus einem anderen LV kopieren' },
-  { wert: 'gaeb', titel: 'Aus einer GAEB-Datei', text: 'X83, X86 oder X81 – Titel, Positionen und Texte' },
-  { wert: 'datei', titel: 'Aus PDF, Scan, Foto oder Word', text: 'LV oder Angebot auf Papier – Titel, Positionen, Mengen und Texte' },
+  { wert: 'datei', titel: 'Aus einer Datei', text: 'GAEB (X83, X86, X81), Excel/CSV oder PDF, Scan, Foto, Word – die Art erkennt das LV an der Endung' },
   { wert: 'kopie', titel: 'Kopie eines LV', text: 'auch aus anderen Projekten – ohne Preise' },
   { wert: 'modell', titel: 'Aus dem Gebäudemodell', text: 'Schichten der Aufbauten wählen – Mengen aus den Bauteilen' },
   { wert: 'kosten', titel: 'Aus der Kostenermittlung', text: 'Bauteile mit Mengen und Preisen als Schätzung' },
@@ -46,9 +44,8 @@ export function NeuesLv(p: { projekt: string; onZu: () => void; onFertig: (lv: s
   };
   const ok = () => {
     if (weg() === 'kosten') { ausKosten(); return; }
-    if (weg() === 'gaeb') { p.onZu(); gaebEinlesen(p.projekt); return; }
-    // aus einer Datei: erst lesen, dann das LV anlegen (ohne Bezeichnung heißt es wie die Datei)
-    if (weg() === 'datei') { p.onZu(); lvAusDatei((datei) => { const id = anlegen(datei); if (id) p.onFertig(id, 'datei'); return id ? sicht.lv?.[id] : undefined; }); return; }
+    // aus einer Datei: erst lesen, dann das LV anlegen (ohne Bezeichnung heißt es wie die Datei); GAEB legt sein LV selbst an
+    if (weg() === 'datei') { p.onZu(); neuesLvAusDatei(p.projekt, (datei) => { const id = anlegen(datei); if (id) p.onFertig(id, 'datei'); return id ? sicht.lv?.[id] : undefined; }); return; }
     const id = anlegen(); if (id) { const w = weg(); p.onZu(); p.onFertig(id, w); }
   };
   /** Das LV anlegen (bei „Kopie“ mit den Zeilen) – die Kennung, oder undefined mit Hinweis. */
@@ -69,15 +66,13 @@ export function NeuesLv(p: { projekt: string; onZu: () => void; onFertig: (lv: s
   };
   return (
     <Dialog titel="Neues Leistungsverzeichnis" breit onAbbrechen={p.onZu}
-      knoepfe={<><button class="knopf" onClick={p.onZu}>Abbrechen</button><button class="knopf haupt" onClick={ok}>{weg() === 'gaeb' || weg() === 'datei' ? 'Datei wählen …' : 'Anlegen'}</button></>}>
+      knoepfe={<><button class="knopf" onClick={p.onZu}>Abbrechen</button><button class="knopf haupt" onClick={ok}>{weg() === 'datei' ? 'Datei wählen …' : 'Anlegen'}</button></>}>
       <div class="formular">
-        <Show when={weg() !== 'gaeb'}>
-          <div class="reihe neues-lv-kopf">
-            <label class="feld"><span>Bezeichnung</span><input value={name()} placeholder="z. B. Rohbauarbeiten, Trockenbau, Fliesen" onInput={(e) => setName(e.currentTarget.value)} /></label>
-            <FeldEingabe feld={feld('gewerk')} wert={gewerk()} onWert={setGewerk} />
-            <label class="feld neues-lv-nr"><span>Nr.</span><input value={nr()} onInput={(e) => setNr(e.currentTarget.value)} /></label>
-          </div>
-        </Show>
+        <div class="reihe neues-lv-kopf">
+          <label class="feld"><span>Bezeichnung</span><input value={name()} placeholder="z. B. Rohbauarbeiten, Trockenbau, Fliesen" onInput={(e) => setName(e.currentTarget.value)} /></label>
+          <FeldEingabe feld={feld('gewerk')} wert={gewerk()} onWert={setGewerk} />
+          <label class="feld neues-lv-nr"><span>Nr.</span><input value={nr()} onInput={(e) => setNr(e.currentTarget.value)} /></label>
+        </div>
         <div class="neues-lv-wege" role="radiogroup" aria-label="Womit anfangen?">
           <span class="still-text">Womit anfangen?</span>
           <For each={WEGE}>{(w) => (

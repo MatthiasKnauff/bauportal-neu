@@ -21,7 +21,8 @@ import { zeigeMenue } from './baukasten/kontextmenue';
 import { NICHT_GRUENDE } from '../module/ava/beipackzettel';
 import { ergaenzungen } from '../kern/textergaenzung';
 import { ausfuehren, ausfuehrenMehrere, lebende } from './unterbau/abgleich';
-import { darf, neueKennung } from './unterbau/api';
+import { darf, modell, neueKennung } from './unterbau/api';
+import { verweisNeu } from './baukasten/feld';
 import { hinweis } from './unterbau/meldungen';
 import { heuteIso as heute } from '../kern/datum';
 
@@ -132,8 +133,9 @@ export function BieterDazu(p: { lv: Zeile; onZu: () => void; vorgabe?: Record<st
   const ok = () => { if (!wahl()) return; ausfuehren({ objekt: 'angebot', art: 'anlegen', objektId: neueKennung(), werte: { projekt: p.lv.werte.projekt ?? null, lv: p.lv.id, bieter: wahl(), ...(p.vorgabe ?? { eingang: heute() }) } }, `Bieter:in ${name(wahl())}`); p.onZu(); };
   return (
     <Dialog titel="Bieter:in hinzufügen" onAbbrechen={p.onZu} knoepfe={<><button class="knopf" onClick={p.onZu}>Abbrechen</button><button class="knopf haupt" disabled={!wahl()} onClick={ok}>Hinzufügen</button></>}>
-      <div class="formular"><Auswahlliste titel="Firma" platzhalter="Firma suchen …" wert={wahl()} optionen={firmen()} onWert={setWahl} />
-        <p class="still-text">Firmen mit passendem Gewerk stehen oben. Neue Firmen unter Adressen anlegen.</p></div>
+      <div class="formular"><Auswahlliste titel="Firma" platzhalter="Firma suchen …" wert={wahl()} optionen={firmen()} onWert={setWahl}
+        neu={verweisNeu(modell('angebot').felder.find((f) => f.name === 'bieter')!, setWahl)} />
+        <p class="still-text">Firmen mit passendem Gewerk stehen oben. Wer noch nicht in den Adressen steht: Namen tippen und „als Kontakt anlegen“.</p></div>
     </Dialog>
   );
 }

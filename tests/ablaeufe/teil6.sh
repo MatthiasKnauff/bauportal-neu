@@ -17,3 +17,4 @@ lauf; timeout 300 node ava.mjs >/dev/null 2>&1; echo "psspalten: $(timeout 300 n
 lauf; timeout 300 node ava.mjs >/dev/null 2>&1; echo "spaltenbreite: $(timeout 300 node spaltenbreite.mjs 2>&1 | grep -cE "^FEHLT|Error")"
 lauf; timeout 300 node ava.mjs >/dev/null 2>&1; echo "projektdaten: $(timeout 300 node projektdaten.mjs 2>&1 | grep -cE "^FEHLT|Error")"
 lauf; for s in knrollen warten; do echo -n "$s: $(timeout 300 node $s.mjs 2>&1 | grep -cE "^FEHLT|Error") "; lauf; done; echo
+lauf; for s in fenster navspring; do echo -n "$s: $(timeout 300 node $s.mjs 2>&1 | grep -cE "^FEHLT|Error") "; lauf; done; echo

@@ -22,3 +22,15 @@ export async function lvImportDatei(lv: Zeile, datei: File): Promise<void> {
 }
 /** „Import …“ in der Menüleiste des LV. */
 export const lvImport = (lv: Zeile): void => dateiWaehlen(LV_IMPORT, (d) => lvImportDatei(lv, d));
+
+/** Neues LV „Aus einer Datei“ (02.12.2026, statt getrennt GAEB und PDF/Scan): GAEB legt sein LV selbst an; bei Excel/CSV und
+ *  Dokumenten entsteht das LV über „anlegen“ (ohne Bezeichnung mit dem Dateinamen) und wird dann gefüllt. */
+export function neuesLvAusDatei(projekt: string, anlegen: (dateiname: string) => Zeile | undefined): void {
+  dateiWaehlen(LV_IMPORT, async (datei) => {
+    const name = datei.name.replace(/\.[^.]+$/, '');
+    if (passt(GAEB, datei.name)) gaebDatei(projekt, undefined, datei);
+    else if (passt(TABELLE, datei.name)) { const lv = anlegen(name); if (lv) await lvExcelDatei(lv, datei); }
+    else if (passt(DOKUMENTE, datei.name)) await lvDateiLesen(anlegen, datei);
+    else hinweis(`„${datei.name}“ kann das LV nicht einlesen – GAEB, Excel/CSV, PDF, Scan, Foto oder Word.`, { art: 'fehler' });
+  });
+}

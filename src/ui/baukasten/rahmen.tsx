@@ -16,9 +16,14 @@ import { hinweis } from '../unterbau/meldungen';
 import { merkenText, holenText } from '../unterbau/speicher';
 
 /** Was das Portal jeder Ansicht mitgibt: die Reiter der App und Rückgängig/Wiederholen. */
+/** Wie weit die linke Seite je App gerollt ist: jede Ansicht baut ihren Rahmen neu – beim Wechsel der Ansicht bleibt die
+ *  Liste links stehen, wo sie war, statt nach oben zu springen (02.12.2026). */
+const LINKS_GEROLLT = new Map<string, number>();
+
 export const AppUmgebung = createContext<{ reiter: () => Reiter[]; aktiv: () => string; onReiter: (id: string) => void; rueckgaengig: Rueckgaengig;
-  /** Stellschraube der App: unter der Menüleiste jeder ihrer Ansichten (z. B. in der Verwaltung „Wer darf hier hinein?“) */
-  unterMenue?: () => JSX.Element }>();
+  /** Stellschraube der App: oben in der Mitte jeder ihrer Ansichten (z. B. in der Verwaltung „Wer darf hier hinein?“) – in der Mitte,
+   *  nicht über allen Plätzen: sonst springt die Liste links, wenn eine Ansicht die Zeile hat und die nächste nicht (02.12.2026) */
+  ueberInhalt?: () => JSX.Element }>();
 
 export interface RahmenSteuer { detailsZeigen: () => void; detailsZuklappen: () => void; heftzweckeRechts: () => JSX.Element }   // die eine Heftzwecke der rechten Seite – auch im Kopf der Karte
 
@@ -151,7 +156,7 @@ export function Rahmen(p: {
   const linksInhalt = () => (<>
     <div class="platz-kopf nur-breit-flex"><span>{p.baumTitel ?? ''}</span>{heftzwecke(linksZu, setLinksZu, setLinksSchwebt)}</div>
     {p.linksOben?.()}
-    <div class="platz-rollen">
+    <div class="platz-rollen" ref={(el) => { const k = p.schluessel.split('.')[0]!; queueMicrotask(() => { el.scrollTop = LINKS_GEROLLT.get(k) ?? 0; }); el.addEventListener('scroll', () => LINKS_GEROLLT.set(k, el.scrollTop), { passive: true }); }}>
       <Show when={p.baumZuerst}>{p.baum}</Show>
       <Show when={ansichten().length > 1}><Ansichtsliste reiter={ansichten()} aktiv={app!.aktiv()} onWahl={app!.onReiter} /></Show>
       <Show when={!p.baumZuerst}>{p.baum}</Show>
@@ -196,7 +201,6 @@ export function Rahmen(p: {
           <Zeichen name={oben() === 0 ? 'anheften' : 'loesen'} groesse={HEFT_GROESSE} />
         </button>} mitteTitel={p.menueMitteTitel}>{p.menueMitte}</Menueleiste>
       <Show when={nurAnsehen()}><HandyHinweis /></Show>
-      {app?.unterMenue?.()}
       {p.unterMenue}
       <div class="plaetze" classList={{ 'mit-details': !!p.details && !rechtsWeg(), 'baum-offen': baumAmHandy() }}
         style={{ '--links-breite': `${linksBreite()}px`, '--rechts-breite': `${rechtsBreite()}px` }}>
@@ -209,7 +213,7 @@ export function Rahmen(p: {
             <aside class="platz-links schwebend" aria-label={p.baumTitel ?? 'Gliederung'} onMouseLeave={() => setLinksSchwebt(false)}>{linksInhalt()}</aside>
           </Show>
         </Show>
-        <section class="platz-mitte">{p.inhalt}</section>
+        <section class="platz-mitte">{app?.ueberInhalt?.()}{p.inhalt}</section>
         <Show when={p.details || (p.detailsHinweis && !schmal())}>
           <Show when={!rechtsWeg()} fallback={<Show when={!rechtsFrei()}><SchieneRechts /></Show>}>
             <Griff titel="Breite der Details" wert={rechtsBreite()} min={280} max={800} werk={RECHTS} richtung={-1} onWert={setRechtsBreite} onFertig={(w) => breiteMerken('rechts', w)} />
