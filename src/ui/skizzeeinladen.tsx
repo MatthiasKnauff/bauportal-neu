@@ -9,6 +9,7 @@ import { ich } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { mailSchreiben } from './versand';
 import { freigeben } from './freigaben';
+import { setEinladenBeimSkizzieren } from './baukasten/ansehen';
 
 export interface Einladung { ziel: string; projekt: string; name: string;
   /** bei einer Datei im Projektordner: Pfad – dann lässt sie sich auch für Externe freigeben */
@@ -16,6 +17,7 @@ export interface Einladung { ziel: string; projekt: string; name: string;
 
 const [offen, setOffen] = createSignal<Einladung | null>(null);
 export const skizzeEinladen = (e: Einladung) => setOffen(e);
+setEinladenBeimSkizzieren(() => skizzeEinladen);   // Stellschraube des Bausteins „Ansehen“
 
 /** Der Link, mit dem man genau hier landet – Druckvorschau oder Datei, gleich beim Skizzieren. */
 export const skizzeLink = (e: Einladung) => `${location.origin}${location.pathname}?skizze=${encodeURIComponent(e.ziel)}&projekt=${encodeURIComponent(e.projekt)}&name=${encodeURIComponent(e.name)}`;

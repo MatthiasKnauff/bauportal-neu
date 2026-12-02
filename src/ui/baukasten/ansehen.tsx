@@ -1,7 +1,6 @@
 // Baustein „Ansehen“: Fotos und PDFs im Fenster des Bauportals ansehen und blättern – nie ein neuer Tab oder der Betrachter des
 // Browsers (wie im bisherigen Bauportal: am Handy käme man sonst nicht zurück). ‹ › , Pfeiltasten und Wischen gehen durch die Reihe,
 // Esc oder × schließt, „Herunterladen“ holt das Original. Aufruf: ansehen([{ url, name, typ }], start).
-import { skizzeEinladen } from '../skizzeeinladen';
 import { Show, createEffect, createResource, createSignal, onCleanup, onMount } from 'solid-js';
 import { PdfAnsicht } from './pdfansicht';
 import { Zeichen } from './zeichen';
@@ -17,6 +16,8 @@ import { herunterladen } from './herunterladen';
 export interface Ansehbar { url: string; name: string; typ: 'bild' | 'pdf'; skizze?: { projekt: string; ziel: string } }
 const [reihe, setReihe] = createSignal<{ l: Ansehbar[]; i: number } | null>(null);
 export const ansehen = (l: Ansehbar[], start = 0, mitSkizze = false) => { if (l.length) { setReihe({ l, i: Math.max(0, Math.min(l.length - 1, start)) }); if (mitSkizze) setGleichSkizzieren(true); } };
+/** Stellschraube: „👥 Einladen …“ beim Skizzieren – gesetzt von der App (ui/skizzeeinladen.tsx), der Baustein kennt sie nicht */
+export const [einladenBeimSkizzieren, setEinladenBeimSkizzieren] = createSignal<((e: { ziel: string; projekt: string; name: string; pfad?: string }) => void) | undefined>();
 /** gleich beim Skizzieren beginnen (Einladung zum gemeinsamen Skizzieren) */
 const [gleichSkizzieren, setGleichSkizzieren] = createSignal(false);
 /** Art nach dem Dateinamen: Bild, PDF – sonst nichts zum Ansehen (dann lädt der Aufrufer die Datei herunter). */
@@ -100,7 +101,7 @@ export function Ansehen() {
             <img src={jetzt()!.url} alt={jetzt()!.name} />
           </Show>
           <Show when={skizzieren() && skizze()}>{(s) => <div class="ansehen-skizze"><Skizzenwerkzeug ziel={s().ziel} wert={werkzeug()} onWert={setWerkzeug}
-            einladen={() => skizzeEinladen({ ziel: s().ziel, projekt: s().projekt, name: jetzt()!.name, pfad: s().ziel.startsWith('datei:') && !s().ziel.startsWith('datei:dokument/') ? s().ziel.slice(6) : undefined })} />
+            einladen={einladenBeimSkizzieren() ? () => einladenBeimSkizzieren()!({ ziel: s().ziel, projekt: s().projekt, name: jetzt()!.name, pfad: s().ziel.startsWith('datei:') && !s().ziel.startsWith('datei:dokument/') ? s().ziel.slice(6) : undefined }) : undefined} />
             <Show when={planPfad()}><button class="knopf" disabled={laeuft() || !aufDatei().length || test()} title={test() ? 'Der Testserver darf den Dateiserver nur lesen – übernehmen geht auf dem Produktivserver' : 'Ein PDF mit den Kommentaren neben den Plan legen (kein neuer Planindex)'}
               onClick={() => void uebernehmen()}>{laeuft() ? 'Wird übernommen …' : 'In den Plan übernehmen'}</button></Show></div>}</Show>
         </div>
