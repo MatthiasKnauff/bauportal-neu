@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-02-abhaengigkeiten-katalog', zeit: '2026-12-02T20:30', stand: 'NEU', app: 'bauzeitenplan', ansicht: 'abhaengigkeiten', titel: 'Abhängigkeiten: Katalog als erste Spalte',
+  { id: '2026-12-02-abhaengigkeiten-katalog', zeit: '2026-12-02T20:30', stand: '4d86a58', app: 'bauzeitenplan', ansicht: 'abhaengigkeiten', titel: 'Abhängigkeiten: Katalog als erste Spalte',
     text: 'Der Leistungskatalog steht jetzt als eigene Spalte in voller Höhe links in der Mitte, nicht mehr klein unter der Navigation. Es gibt nur noch eine Suche: das Feld oben filtert den Katalog. Anklicken holt eine Leistung in die Mitte, per Drag & Drop auf Vorgänger oder Nachfolger entsteht die Abhängigkeit.' },
   { id: '2026-12-02-gewerke-filter', zeit: '2026-12-02T20:00', stand: '3adc485', app: 'bauzeitenplan', ansicht: 'beteiligte', titel: 'Gewerke & Firmen: Spaltenfilter wie in jeder Tabelle',
     text: 'Unter den Spaltenköpfen steht jetzt die Filterzeile wie überall (Gewerk, Firma, Kontakt, Vergabe, Einsatz, Notiz – mit Vorschlägen aus der Spalte). Das Suchfeld oben ist weg: es suchte in den Projektbeteiligten statt in den Gewerken.' },
