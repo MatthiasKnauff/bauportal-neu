@@ -1781,6 +1781,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .re-dok-seiten { max-height: calc(720 * var(--px)); overflow-y: auto; border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); padding: calc(8 * var(--px)) 0; background: var(--flaeche-tief, #f3f3f1); }
 .re-dok-strich { position: absolute; height: 0; border-top: calc(1.5 * var(--px)) solid #c62828; pointer-events: none; }
 .re-dok-wert { position: absolute; line-height: 1.1; padding: 0 calc(2 * var(--px)); color: #c62828; font-size: calc(11 * var(--px)); font-weight: 600; white-space: nowrap; background: rgba(255, 255, 255, .85); pointer-events: none; }
+.re-dok-zeichen { position: absolute; transform: translateY(-50%); line-height: 1; font-size: calc(13 * var(--px)); font-weight: 700; color: #e02424; pointer-events: none; } .re-dok-zeichen.ok { color: #1f9d4c; }
 .re-dok-wert.summe { font-weight: 700; font-size: calc(12 * var(--px)); }
 .re-frist { grid-column: 1 / -1; display: flex; gap: calc(8 * var(--px)); align-items: center; margin: 0; }
 .re-wege { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(240 * var(--px)), 1fr)); gap: calc(8 * var(--px)); }

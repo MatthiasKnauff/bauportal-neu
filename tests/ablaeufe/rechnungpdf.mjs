@@ -66,6 +66,7 @@ const dok = a.locator('details.re-dok'); await dok.waitFor({ timeout: 15000 }); 
 const werte = await dok.locator('.re-dok-wert').allInnerTexts();
 ok(werte.includes('110,00') && werte.includes('1.375,00') && werte.includes('2.175,00') && werte.some((w) => /^Zahlbetrag lt\. Prüfung: [\d.]+,\d\d €$/.test(w)), 'im Dokument: geprüfte Menge, GP, Netto und Zahlbetrag rot: ' + werte.join(' | '));
 ok(await dok.locator('.re-dok-strich').count() === 3 && /3 Korrekturen/.test(await dok.locator('summary').innerText()), 'drei Zahlen der Firma durchgestrichen');
+ok((await dok.locator('.re-dok-zeichen').allInnerTexts()).sort().join('') === '✔✘', 'Prüfzeichen: ✘ an der korrigierten, ✔ an der stimmenden Zeile');
 await dok.scrollIntoViewIfNeeded(); await a.screenshot({ path: '/tmp/pruef/rechnung-dokument.png' });
 // zu einer schon angelegten Rechnung die Rechnung der Firma dazulegen (wie bisher Schritt 1 „PDF lesen“)
 const r2 = crypto.randomUUID();
