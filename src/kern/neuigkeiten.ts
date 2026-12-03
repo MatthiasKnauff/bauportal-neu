@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-04-papierkorb', zeit: '2026-12-04T00:05', stand: 'NEU', app: 'verwaltung', ansicht: 'papierkorb', titel: 'Papierkorb für alle Apps',
+    text: 'Wie bisher: unter Verwaltung → Papierkorb steht alles, was gelöscht wurde – je Schritt mit allem, was dabei mitging. Filter nach App, Person und Suche; „Wiederherstellen“ holt den ganzen Schritt zurück. Jede:r sieht das eigene, die Administration alles.' },
   { id: '2026-12-03-notizen-im-dokument', zeit: '2026-12-03T23:45', stand: 'dc3122a', app: 'ava', ansicht: 'rechnungen', titel: 'Notizen in der Rechnung der Firma',
     text: 'Im Dokument der Firma (Karte der Rechnung) mit der Maus einen Rahmen ziehen und eine Notiz dazu schreiben – wie bisher; „nur intern“ bleibt aus der Prüf-PDF, alle anderen stehen dort als Rahmen mit Text. Ist die Freigabe verschickt, bleiben die Notizen so, bis du „Korrekturversion beginnen …“ wählst; die Korrektur wird dann als „… GEPRÜFT NEU“ abgelegt, die verschickte Fassung bleibt.' },
   { id: '2026-12-03-handy-stufen', zeit: '2026-12-03T23:30', stand: 'dc3122a', titel: 'Handy: Akquise und Personal wie bisher',
