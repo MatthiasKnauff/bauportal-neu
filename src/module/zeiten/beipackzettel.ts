@@ -142,6 +142,8 @@ export const zeiten: Beipackzettel = {
       hilfe: 'Der Monat mit Abwesenheiten (Urlaub, Krank, Ausgleich …) und das Zeitkonto: Saldo bis heute, Urlaub im Jahr (genommen, geplant, Rest) und die offenen Tage.\n\nAbwesenheit eintragen: Tage im Kalender wählen (mit gedrückter Maus oder Umschalt für mehrere) und die Art wählen. Urlaub zählt nur an Arbeitstagen.' },
     { id: 'antraege', titel: 'Urlaubsanträge', abschnitt: 'Büro', zeichen: 'kalender', objekt: 'zeit_person',
       hilfe: 'Offene Anträge mit dem Resturlaub der Person und wer sonst in der Zeit weg ist – genehmigen oder mit Begründung ablehnen. Genehmigt trägt das Programm die Abwesenheit an den Arbeitstagen ein (Krank bleibt stehen). Wünscht jemand, einen genehmigten Urlaub zurückzuziehen, steht das hier ebenfalls.\n\nEntscheiden darf, wer die Arbeitszeitmodelle pflegt (ab Werk die Büroleitung).' },
+    { id: 'auswertung', titel: 'Auswertung', abschnitt: 'Büro', zeichen: 'kosten', objekt: 'zeit_person',
+      hilfe: 'Stunden je Projekt und Leistungsphase aus der Zeiterfassung aller Personen, mit Kosten nach Stundensatz (Arbeitszeitmodell, sonst der des Büros). Spalten wählen und sortieren wie in jeder Tabelle; „Excel“ in der Menüleiste.\n\nSehen darf, wer die Arbeitszeitmodelle pflegt (ab Werk die Büroleitung).' },
     { id: 'personen', titel: 'Arbeitszeitmodelle', abschnitt: 'Büro', zeichen: 'personen', objekt: 'zeit_person',
       hilfe: 'Je Person: Wochenstunden, Arbeitstage, Urlaubstage, Resturlaub aus dem Vorjahr, Startsaldo und ab wann die Zeiterfassung zählt. Ohne Eintrag gilt 40 Stunden, Mo–Fr, 30 Tage Urlaub.' },
     { id: 'einstellungen', titel: 'Einstellungen', abschnitt: 'Büro', zeichen: 'einstellungen', objekt: 'zeit_einstellung', einstellungen: 'zeit_einstellung',

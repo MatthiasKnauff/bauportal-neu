@@ -105,5 +105,14 @@ await a.screenshot({ path: '/tmp/pruef/zeiten-einst.png' });
   await a.getByRole('menuitem', { name: /Pause hier/ }).click(); await a.waitForTimeout(300);
   ok(await M.locator('.zs-p').count() === 1, 'Pause im Strahl gesetzt');
   await a.screenshot({ path: '/tmp/pruef/zeiten-strahl.png' }); }
+// Auswertung (Büroleitung): Stunden je Projekt und Leistungsphase, Excel
+{ const sch = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte, mk = sch.benutzer.find((x) => x.werte.anmeldename === 'mk'), pr = sch.projekt[0];
+  await a.request.post('http://localhost:8000/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'zeit_eintrag', art: 'anlegen', objektId: crypto.randomUUID(),
+    werte: { benutzer: mk.id, tag: '2026-11-30', von: '08:00', bis: '10:30', projekt: pr.id, art: 'lph5', notiz: 'Auswertung', quelle: 'hand' } }] } });
+  await a.getByRole('tab', { name: 'Auswertung', exact: true }).click(); await a.waitForTimeout(1200);
+  const z = a.locator('.platz-mitte tbody tr', { hasText: String(pr.werte.name) }).first();
+  ok(await z.count() === 1 && /2,5/.test(await z.innerText()), 'Auswertung: Projekt mit Stunden in LPh 5 – ' + (await z.innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 120));
+  const [dl] = await Promise.all([a.waitForEvent('download'), a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Excel' }).click()]);
+  ok(/^Projektzeiten .*\.xlsx$/.test(dl.suggestedFilename()), 'Excel: ' + dl.suggestedFilename()); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

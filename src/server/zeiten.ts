@@ -9,6 +9,7 @@ import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { WIRKUNG, konto, personAus, sollMin, tage as tageVon, type Tag } from '../module/zeiten/rechnen';
 import { SYSTEM, darf, type Absender, type Db } from './db';
 import { ALLES_GESEHEN, Ablehnung, vorgangAusfuehren } from './protokoll';
+import { zeitenSummen } from './honorar';
 
 interface Antrag { id: string; benutzer: string; von: string; bis: string; art: string; tage: string; notiz: string; vertretung: string; status: string; antwort: string; entschieden_von: string; entschieden: string; rueckzug: boolean; name: string }
 const land = async (db: Db) => String((await db.query('select bundesland from "o_buero" where id = $1', [BUERO_ID])).rows[0]?.bundesland || 'NW');
@@ -41,6 +42,12 @@ export function zeitenRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     return { pulse: r.rows.map((x: { ts: string; app: string; ansicht: string; projekt: string }) => ({ m: Number(x.ts.slice(11, 13)) * 60 + Number(x.ts.slice(14, 16)), app: x.app, ansicht: x.ansicht, projekt: x.projekt })), jetzt: minuteBerlin(new Date()) };
   });
   // Urlaubsanträge für die Entscheidenden: offene und kürzlich entschiedene, mit Resturlaub und wer sonst in der Zeit weg ist
+  // Auswertung (wie bisher, nur wer die Arbeitszeitmodelle pflegt): Stunden je Projekt und Leistungsphase mit Kosten nach Stundensatz
+  app.get('/api/zeiten/auswertung', { preHandler: e.nurAngemeldet }, async (req) => {
+    if (!(await entscheidet(e.db, req.benutzer!))) throw new Ablehnung('Die Auswertung sieht, wer die Arbeitszeitmodelle pflegt');
+    const namen = new Map((await e.db.query('select id, nummer, name from "o_projekt"')).rows.map((z) => [String(z.id), [z.nummer, z.name].filter(Boolean).join(' ')]));
+    return { projekte: [...(await zeitenSummen(e.db, null))].map(([id, x]) => ({ id, name: namen.get(id) ?? 'Projekt', ...x })).sort((a, b) => a.name.localeCompare(b.name, 'de', { numeric: true })) };
+  });
   app.get('/api/zeiten/antraege', { preHandler: e.nurAngemeldet }, async (req) => {
     if (!(await entscheidet(e.db, req.benutzer!))) throw new Ablehnung('Über Urlaubsanträge entscheidet die Büroleitung');
     const A = (await e.db.query(`select a.*, b.name from "o_zeit_antrag" a join "o_benutzer" b on b.id = a.benutzer where not a.geloescht

@@ -3,7 +3,10 @@
 // Arbeitszeitmodell kommt vom Server (/api/zeiten/ich), die Einstellungen des Büros aus „zeit_einstellung“.
 import { For, Show, createMemo, createResource, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
-import type { Feld, Wert } from '../kern/modell';
+import type { Feld, ObjektModell, Wert } from '../kern/modell';
+import { xlsxSchreiben } from '../kern/xlsx';
+import { herunterladen } from './baukasten/herunterladen';
+import { Tabelle, type TabellenSteuer } from './baukasten/tabelle';
 import { heuteIso } from '../kern/datum';
 import { tagAus, tagname, wochentag } from '../module/bauzeitenplan/kalender';
 import { ABW, ARTEN, WIRKUNG, pausenLesen, arbeitszeitLesen, dauer, hm, konto, minuten, ordnen, personAus, sollMin, tagRechnen, tage, uhrzeitLesen, type Eintrag, type Tag } from '../module/zeiten/rechnen';
@@ -447,7 +450,33 @@ export const ZEITEN_OBEN: Anpassung = { ohneNeu: true, linksTitel: 'Zeiten', men
     ...(lauf() ? [{ titel: `${lauf()!.werte.fahrt ? '🚗 Aussteigen' : '⏱ Anhalten'} (seit ${String(lauf()!.werte.start).slice(11)})`, zeichen: 'uhr', gruppe: 'Läuft', haupt: true, tun: laufAnhalten }]
       : [{ titel: 'Stoppuhr', zeichen: 'uhr', gruppe: 'Erfassen', tun: () => laufStarten() },
         { titel: 'Fahrt …', zeichen: 'fahrt', gruppe: 'Erfassen', tun: (e: MouseEvent) => zeigeMenue(e, Object.entries(RICHTUNG).map(([k, t]) => ({ titel: `Einsteigen – ${t}`, tun: () => laufStarten(k) }))) }])] };
+/** Auswertung (wie bisher, für die Büroleitung): Stunden je Projekt und Tätigkeit, Kosten nach Stundensatz – eine Tabelle wie jede
+ *  (Spalten wählen, sortieren, filtern), Excel über die Menüleiste. Die Summen rechnet der Server (die Zeiten sieht jede:r nur für sich). */
+const AUSWERTUNG: ObjektModell = { name: 'zeit_auswertung', titel: 'Projekt', titelMehrzahl: 'Projektzeiten', anzeigeFeld: 'projekt', rechte: { lesen: [], schreiben: [], loeschen: [] },
+  felder: [{ name: 'projekt', titel: 'Projekt', art: 'text', inListe: true, breite: 260 }, { name: 'gesamt', titel: 'Stunden', art: 'zahl', inListe: true, breite: 90 },
+    ...ARTEN.map(([k, t]) => ({ name: k, titel: t.replace(/^LPh (\d) .*/, 'LPh $1'), art: 'zahl' as const, inListe: !['fahrt', 'sonst'].includes(k), breite: 72 })),
+    { name: 'kosten', titel: 'Kosten (€)', art: 'zahl', inListe: true, breite: 110 }, { name: 'personen', titel: 'Wer', art: 'text', inListe: true, breite: 260 }] };
+function Auswertung(p: Mitte) {
+  const [d] = createResource(() => ruf<{ projekte: { id: string; name: string; je: Record<string, { min: number; kosten: number }>; personen: { name: string; min: number }[]; ohneSatz: number }[] }>('/api/zeiten/auswertung')
+    .catch((e: Error) => { hinweis(e.message, { art: 'fehler' }); return { projekte: [] }; }));
+  const std = (m: number) => Math.round((m / 60) * 100) / 100;
+  const zeilen = createMemo((): Zeile[] => (d()?.projekte ?? []).map((x) => ({ id: x.id, geloescht: false, werte: {
+    projekt: x.name, gesamt: std(Object.values(x.je).reduce((s, z) => s + z.min, 0)), ...Object.fromEntries(ARTEN.map(([k]) => [k, x.je[k] ? std(x.je[k]!.min) : null])),
+    kosten: Math.round(Object.values(x.je).reduce((s, z) => s + z.kosten, 0)), personen: x.personen.map((y) => `${y.name} ${hm(y.min)}`).join(', ') } })));
+  let tabelle: TabellenSteuer | undefined;
+  p.setKnoepfe([{ titel: 'Excel', zeichen: 'export', gruppe: 'Datei', rechts: true, tun: () => { if (tabelle) herunterladen(new Blob([xlsxSchreiben(tabelle.alsZeilen(), 'Projektzeiten')], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `Projektzeiten ${heuteIso()}.xlsx`); } }]);
+  return (
+    <div class="zt-seite">
+      <p class="still-text klein-text">Stunden je Projekt und Tätigkeit aus der Zeiterfassung (alle Personen), Kosten nach dem Stundensatz der Person (Arbeitszeitmodell), sonst dem des Büros (Honorar → Einstellungen).</p>
+      <Show when={d()} fallback={<p class="still-text">Wird gerechnet …</p>}>
+        <Tabelle modell={AUSWERTUNG} zeilen={zeilen()} gewaehlt={null} reihenfolgeFest steuer={(s) => (tabelle = s)} leer="Noch keine Zeiten mit Projekt." onWahl={() => undefined} />
+      </Show>
+    </div>
+  );
+}
+
 export const ZEITEN_MITTE: Record<string, Anpassung> = {
+  'zeiten.auswertung': { mitte: (p) => <Auswertung {...p} /> },
   'zeiten.tag': { mitte: (p) => <MeinTag {...p} /> },
   'zeiten.woche': { mitte: (p) => <Woche {...p} /> },
   'zeiten.monat': { mitte: (p) => <Monat {...p} /> },
