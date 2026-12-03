@@ -71,6 +71,18 @@ export const planGewerk: ObjektModell = {
     { name: 'gewerk', titel: 'Gewerk', art: 'text', inListe: true, breite: 180 },
   ],
 };
+/** Pläne eines Projekts (wie bisher „plaene:<Projekt>“ und „plaene:stand“): welche Ordner die Planliste nicht liest (ab Werk die
+ *  Foto- und Bautagebuch-Ordner) und der Stand der letzten Einlesung – je Plan der neueste PDF-Stand (planStandText) für die
+ *  Zu-tun-Regel „Pläne nicht versendet“. Den Stand schreibt die Ansicht Pläne, wenn er sich geändert hat. */
+export const planProjekt: ObjektModell = {
+  name: 'plan_projekt', titel: 'Pläne des Projekts', titelMehrzahl: 'Pläne der Projekte', anzeigeFeld: 'projekt', projektFeld: 'projekt', rechte,
+  felder: [
+    { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
+    { name: 'aus_eigen', titel: 'Ordner selbst gewählt', art: 'ja_nein' },   // nein: ab Werk (Fotos, Bautagebuch, Papierkorb)
+    { name: 'aus', titel: 'Ordner ohne Pläne (je Zeile ein Pfad)', art: 'langtext' },
+    { name: 'plaene', titel: 'Pläne (neuester PDF-Stand je Plan)', art: 'langtext' },
+  ],
+};
 /** Ein Planversand (wie bisher die Planversandliste): wer wann welche Pläne mit welchem Index an wen geschickt hat. */
 export const planversand: ObjektModell = {
   name: 'planversand', titel: 'Planversand', titelMehrzahl: 'Planversandliste', anzeigeFeld: 'betreff', sortierFeld: 'datum', projektFeld: 'projekt', rechte,
@@ -140,7 +152,7 @@ export const dateien: Beipackzettel = {
   version: '0.1.0',
   beschreibung: 'Der Projektordner auf dem Dateiserver: durchblättern, ansehen, herunterladen.',
   braucht: ['projekte'],
-  objekte: [dokument, ablageregel, ablagewahl, skizzenstrich, planEinstellung, planGewerk, planversand],
+  objekte: [dokument, ablageregel, ablagewahl, skizzenstrich, planEinstellung, planGewerk, planProjekt, planversand],
   ablagerollen: ABLAGEROLLEN,
   // Planversandliste wie bisher als PDF (quer): wer wann welche Pläne an wen
   ausdrucke: [{

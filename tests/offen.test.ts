@@ -1,3 +1,4 @@
+import { planStandLesen, planStandText } from '../src/module/dateien/planname';
 import type { Werte } from '../src/kern/modell';
 // „Alles offen“: eine Liste aus Aufgaben, Bautagebuch, Terminen, Verzug, Fristen und Erinnerungen – nach Zeit gegliedert.
 import { test } from 'node:test';
@@ -171,4 +172,16 @@ test('Leistungen im Verzug (Ende vorbei, nicht fertig) und Budget überschritten
   assert.deepEqual(b.map((x) => x.projekt), ['p'], 'innerhalb der Toleranz (5 %) kein Hinweis');
   assert.match(b[0]!.titel, /Budget überschritten um 10\.000 €/);
   assert.equal(b[0]!.ziel.objekt, 'kostenermittlung');
+});
+
+test('Zu tun: Pläne nicht versendet – neuester Stand je Plan, an niemanden verschickt, höchstens 30 Tage alt (wie bisher)', () => {
+  const q = { ich: { id: 'ich', email: '' }, heute: '2026-12-03', aufgaben: [], eintraege: [], berichte: {}, vorgaenge: [], verzug: [], nachrichten: [], name: (_o: string, id: string) => id };
+  const plaene = planStandLesen(planStandText([
+    { pfad: '9. Pläne/A-101_B Grundriss EG.pdf', name: 'A-101 Grundriss EG', index: 'B', datum: '2026-12-01', gewerk: 'Rohbau' },
+    { pfad: '9. Pläne/A-102 Schnitt.pdf', name: 'A-102 Schnitt', index: '', datum: '2026-11-28', gewerk: '' },
+    { pfad: '9. Pläne/A-103 Ansicht.pdf', name: 'A-103 Ansicht', index: '', datum: '2026-10-01', gewerk: '' }]));
+  const L = allesOffen({ ...q, plaene: [{ projekt: 'p', id: 's1', plaene, versendet: new Set(['A-102 Schnitt.pdf']) }] }).filter((x) => x.art === 'planversand');
+  assert.deepEqual(L.map((x) => x.titel), ['Plan versenden: A-101 Grundriss EG'], 'versendet und älter als 30 Tage fallen weg');
+  assert.equal(L[0]!.text, 'Index B vom 01.12.2026 · Rohbau');
+  assert.equal(allesOffen({ ...q, werte: { planTage: 90 }, plaene: [{ projekt: 'p', id: 's1', plaene, versendet: new Set() }] }).filter((x) => x.art === 'planversand').length, 3);
 });

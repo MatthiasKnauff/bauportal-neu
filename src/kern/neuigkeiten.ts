@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-03-planversand-rest', zeit: '2026-12-03T07:45', stand: 'NEU', app: 'dateien', ansicht: 'plaene', titel: 'Pläne: Plotauftrag mit Knöpfen, Ordnerwahl, „Pläne nicht versendet“',
+    text: 'Wie bisher: „Plotauftrag …“ fragt zuerst die Ausführung ab – Sätze, Farbe oder Schwarz-weiß, Fotodruck, gefaltet, gelocht, Lieferung (abholen, an die Baustelle mit Adresse, ins Büro) und Hinweis; das Gerät merkt sie sich, dann kommt die Mail. „Ordner …“ wählt je Projekt, in welchen Ordnern die Planliste liest (ab Werk ohne Fotos und Bautagebuch, „Ab Werk“ setzt zurück). Neue Zu-tun-Regel „Pläne nicht versendet“ (ab Werk aus, in Verwaltung → Meldungen einschaltbar): neuester Stand je Plan, an niemanden verschickt, höchstens 30 Tage alt.' },
   { id: '2026-12-03-kontext-baum', zeit: '2026-12-03T07:00', stand: '0795f64', titel: 'Rechte Maustaste in der Gliederung links und an Karten',
     text: 'Wie bisher: rechte Maustaste auf einem Knoten der Gliederung links – Anzeigen, „Neu hier …“ (bekommt die Werte des Knotens), „Alle hier wählen“, Gemeinsam bearbeiten, Excel und Drucken für genau diese Gruppe; dazu Auf- und Zuklappen, auch mit allem darunter. Im Ordnerbaum der Dateien: Öffnen. In der Kartenansicht hat jede Karte dasselbe Menü wie die Zeile der Tabelle (Öffnen, eigenes Fenster, Duplizieren, Löschen).' },
   { id: '2026-12-03-waermeschutz', zeit: '2026-12-03T06:30', stand: '2e0d69d', app: 'waermeschutz', ansicht: 'bauteile', titel: 'Neue App Wärmeschutz: Bauteilnachweis mit Tauwasser und GModG Anlage 7',

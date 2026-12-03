@@ -21,6 +21,7 @@ export const ZUTUN_REGELN: Regel[] = [
   { key: 'termine', titel: 'Firma erwartet, nicht da', text: 'Firma laut Bauzeitenplan auf der Baustelle erwartet, im Tagesbericht „nicht da“', an: true },
   { key: 'terminruege', titel: 'Terminrüge vorschlagen', text: 'Firmen, die laut gültigem Bauzeitenplan so viele Arbeitstage im Verzug sind', an: true, schwelle: { titel: 'Arbeitstage Verzug', einheit: 'AT', wert: 5 } },
   { key: 'verzug', titel: 'Leistungen im Verzug', text: 'Leistungen, deren Ende laut gültigem Bauzeitenplan vorbei ist und die nicht als fertig gemeldet sind', an: false },
+  { key: 'planversand', titel: 'Pläne nicht versendet', text: 'Neue Planstände im Projektordner, die noch an niemanden verschickt wurden (aus der letzten Einlesung der Pläne)', an: false, schwelle: { titel: 'Tage alt höchstens', einheit: 'Tage', wert: 30 } },
   { key: 'budget', titel: 'Budget überschritten', text: 'Aufträge + beauftragte Nachträge liegen über der Kostenermittlung (KG 300 + 400) – plus so viel Toleranz', an: false, schwelle: { titel: 'Toleranz', einheit: '%', wert: 0 } },
   { key: 'vergabe', titel: 'Vergabe vor Baubeginn', text: 'Gewerk beginnt laut Bauzeitenplan bald, in der Ausschreibung ist dafür noch nichts vergeben', an: false, schwelle: { titel: 'Wochen vor Beginn', einheit: 'Wochen', wert: 6 } },
   { key: 'firma', titel: 'Leistungen ohne Firma', text: 'Leistungen im Bauzeitenplan, die bald beginnen und noch keine Firma haben', an: false, schwelle: { titel: 'Tage vor Beginn', einheit: 'Tage', wert: 14 } },

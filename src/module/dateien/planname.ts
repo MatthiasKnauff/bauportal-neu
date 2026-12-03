@@ -187,3 +187,27 @@ export function plotText(o: PlotOptionen, bauvorhaben: string): string {
 }
 export const PLANVERSAND_VORLAGE = { betreff: 'Pläne {bauvorhaben}',
   text: '{anrede}\n\nanbei erhalten Sie folgende Pläne zum Bauvorhaben {bauvorhaben}:\n\n{planliste}\n\nBitte prüfen Sie die Unterlagen und arbeiten Sie ab sofort nur noch nach diesen Planständen. Bei Unklarheiten melden Sie sich bitte rechtzeitig vor Ausführung.\n\nMit freundlichen Grüßen\n\n{signatur}' };
+
+/** Neuester PDF-Stand je Plan (für „Pläne nicht versendet“): je Zeile Pfad, Name, Index, Datum, Gewerk – durch Tabulator getrennt, nach Pfad sortiert. */
+export interface PlanStandZeile { pfad: string; name: string; index: string; datum: string; gewerk: string }
+export function planStaende(plaene: Plan[]): PlanStandZeile[] {
+  return plaene.flatMap((p) => { const s = p.staende.find((x) => x.pdf); return s ? [{ pfad: s.pdf!.pfad, name: [p.nr || p.key, p.titel].filter(Boolean).join(' ').trim() || name(s.pdf!.pfad),
+    index: s.index, datum: s.pdf!.geaendert.slice(0, 10), gewerk: p.gewerk }] : []; }).sort((a, b) => a.pfad.localeCompare(b.pfad));
+}
+export const planStandText = (l: PlanStandZeile[]) => l.map((x) => [x.pfad, x.name, x.index, x.datum, x.gewerk].map((t) => t.replace(/[\t\n]/g, ' ')).join('\t')).join('\n');
+export const planStandLesen = (t: unknown): PlanStandZeile[] => String(t ?? '').split('\n').filter(Boolean).map((z) => { const [pfad = '', nm = '', index = '', datum = '', gewerk = ''] = z.split('\t'); return { pfad, name: nm, index, datum, gewerk }; });
+
+/** Ordner, die die Planliste ab Werk nicht liest (wie bisher): Fotos, Bautagebuch, Papierkorb. */
+export const OHNE_AB_WERK = /(^|\/)[^/]*(foto|photo|bautagebuch|papierkorb|\$recycle)[^/]*(\/|$)/i;
+/** Liest die Planliste diese Datei bzw. diesen Ordner nicht? eigen: die Ordner des Projekts (aus) statt ab Werk. */
+export const ohnePlaene = (pfad: string, eigen: boolean, aus: string[]) => (eigen ? aus.some((o) => pfad === o || pfad.startsWith(`${o}/`)) : OHNE_AB_WERK.test(pfad));
+/** Alle Ordner mit PDFs darunter (auch die Ordner dazwischen), mit der Zahl der PDFs – für die Ordnerwahl der Planliste. */
+export function planOrdner(dateien: Datei[]): { pfad: string; tiefe: number; anzahl: number }[] {
+  const n = new Map<string, number>();
+  for (const d of dateien) {
+    if (endung(d.pfad) !== '.pdf') continue;
+    const teile = d.pfad.split('/').slice(0, -1);
+    for (let i = 1; i <= teile.length; i++) { const o = teile.slice(0, i).join('/'); n.set(o, (n.get(o) ?? 0) + 1); }
+  }
+  return [...n.entries()].sort((a, b) => a[0].localeCompare(b[0], 'de', { numeric: true })).map(([pfad, anzahl]) => ({ pfad, tiefe: pfad.split('/').length - 1, anzahl }));
+}

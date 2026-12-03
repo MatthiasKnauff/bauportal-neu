@@ -9,13 +9,14 @@ import { fristEnde } from '../ava/rechnung';
 import { NT_FRISTEN } from '../ava/nachtragsablauf';
 import { sichtbarBis } from './eingang';
 import { ohneUmlaute } from '../../kern/werttext';
+import type { PlanStandZeile } from '../dateien/planname';
 
-export type OffenArt = 'aufgabe' | 'mangel' | 'weisung' | 'termin' | 'verzug' | 'rechnung' | 'skonto' | 'nachtrag' | 'vergabe' | 'firma' | 'bericht' | 'nachreichen' | 'mail' | 'vordruck' | 'wiki' | 'erinnerung' | 'frist' | 'warte' | 'budget';
+export type OffenArt = 'aufgabe' | 'mangel' | 'weisung' | 'termin' | 'verzug' | 'rechnung' | 'skonto' | 'nachtrag' | 'vergabe' | 'firma' | 'bericht' | 'nachreichen' | 'mail' | 'vordruck' | 'wiki' | 'erinnerung' | 'frist' | 'warte' | 'budget' | 'planversand';
 /** Auswahl oben in der Liste (wie bisher): „Alle“ ohne „Warte auf“. */
 export const OFFEN_FILTER: { k: 'alle' | OffenArt | 'bautagebuch'; titel: string }[] = [
   { k: 'alle', titel: 'Alle' }, { k: 'aufgabe', titel: 'Aufgaben' }, { k: 'mail', titel: 'Mails' }, { k: 'mangel', titel: 'Mängel' }, { k: 'weisung', titel: 'Weisungen' },
-  { k: 'termin', titel: 'Termine' }, { k: 'verzug', titel: 'Verzug' }, { k: 'budget', titel: 'Budget' }, { k: 'frist', titel: 'Fristen' }, { k: 'rechnung', titel: 'Rechnungen' }, { k: 'skonto', titel: 'Skonto' }, { k: 'nachtrag', titel: 'Nachträge' }, { k: 'vergabe', titel: 'Vergabe' }, { k: 'firma', titel: 'Firma fehlt' }, { k: 'bericht', titel: 'Tagesbericht' }, { k: 'nachreichen', titel: 'Nachreichen' }, { k: 'vordruck', titel: 'Vordrucke' }, { k: 'wiki', titel: 'Wiki' }, { k: 'erinnerung', titel: 'Erinnerungen' }, { k: 'warte', titel: 'Warte auf' }];
-export const OFFEN_WORT: Record<OffenArt, string> = { aufgabe: 'Aufgabe', mangel: 'Mangel', weisung: 'Weisung', termin: 'Termin', verzug: 'Verzug', rechnung: 'Rechnung', skonto: 'Skonto', nachtrag: 'Nachtrag', vergabe: 'Vergabe', firma: 'Firma fehlt', bericht: 'Tagesbericht', nachreichen: 'Nachreichen', mail: 'Mail', vordruck: 'Vordruck', wiki: 'Wiki', erinnerung: 'Erinnerung', frist: 'Frist', warte: 'Warte auf', budget: 'Budget' };
+  { k: 'termin', titel: 'Termine' }, { k: 'verzug', titel: 'Verzug' }, { k: 'budget', titel: 'Budget' }, { k: 'planversand', titel: 'Pläne' }, { k: 'frist', titel: 'Fristen' }, { k: 'rechnung', titel: 'Rechnungen' }, { k: 'skonto', titel: 'Skonto' }, { k: 'nachtrag', titel: 'Nachträge' }, { k: 'vergabe', titel: 'Vergabe' }, { k: 'firma', titel: 'Firma fehlt' }, { k: 'bericht', titel: 'Tagesbericht' }, { k: 'nachreichen', titel: 'Nachreichen' }, { k: 'vordruck', titel: 'Vordrucke' }, { k: 'wiki', titel: 'Wiki' }, { k: 'erinnerung', titel: 'Erinnerungen' }, { k: 'warte', titel: 'Warte auf' }];
+export const OFFEN_WORT: Record<OffenArt, string> = { aufgabe: 'Aufgabe', mangel: 'Mangel', weisung: 'Weisung', termin: 'Termin', verzug: 'Verzug', rechnung: 'Rechnung', skonto: 'Skonto', nachtrag: 'Nachtrag', vergabe: 'Vergabe', firma: 'Firma fehlt', bericht: 'Tagesbericht', nachreichen: 'Nachreichen', mail: 'Mail', vordruck: 'Vordruck', wiki: 'Wiki', erinnerung: 'Erinnerung', frist: 'Frist', warte: 'Warte auf', budget: 'Budget', planversand: 'Plan' };
 
 export interface OffenPunkt {
   key: string;
@@ -41,6 +42,7 @@ export interface OffenQuellen {
   nachrichten: Z[];     // Postausgang (Erinnerungen)
   verzug: { projekt: string; firma: string; leistung: string; id: string; verzug: number; ende?: string; ist?: number; gewerk?: string }[];   // laufende Leistungen laut gültigem Bauzeitenplan (Ende, gemeldeter Fortschritt)
   budget?: { projekt: string; id: string; auftraege: number; budget: number }[];   // je Projekt: Aufträge + beauftragte Nachträge, Kostenermittlung KG 300 + 400 (id: die Kostenermittlung)
+  plaene?: { projekt: string; id: string; plaene: PlanStandZeile[]; versendet: Set<string> }[];   // je Projekt der Stand der Pläne (plan_projekt) und die schon versendeten PDFs (Dateinamen)
   rechnungen?: Z[];     // Rechnungen (nur wer prüfen darf)
   nachtraege?: Z[];     // Nachträge (nur wer sie bearbeiten darf)
   wiki?: { id: string; titel: string }[];
@@ -50,7 +52,7 @@ export interface OffenQuellen {
   nachreichen?: { id: string; titel: string; projekt: string; frist: string; liefert: string; antrag: string }[];   // Bauvorlagen „wird nachgereicht“ (Frist schon gerechnet)   // Wiki-Einträge, die ich fachlich prüfen soll
   name: (objekt: string, id: string) => string;
   /** Schwellen der Zu-tun-Regeln, die die Rechnung selbst braucht (an/aus, für wen und „Tage vorher“ wendet zutun.ts danach an) */
-  werte?: { budgetToleranz?: number; verzugAb?: number; vergabeWochen?: number; firmaTage?: number; berichtTage?: number };
+  werte?: { planTage?: number; budgetToleranz?: number; verzugAb?: number; vergabeWochen?: number; firmaTage?: number; berichtTage?: number };
   angebote?: Z[];       // für Skonto: Konditionen des beauftragten Angebots
   lvs?: Z[];            // für Vergabe vor Baubeginn
   leistungen?: { projekt: string; id: string; name: string; gewerk: string; firma: string; anfang: string }[];   // Leistungen der gültigen Bauzeitenpläne
@@ -129,6 +131,13 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
   }
   // Budget überschritten (wie bisher): Aufträge + beauftragte Nachträge über der Kostenermittlung KG 300 + 400 (plus Toleranz)
   const eu = (n: number) => `${Math.round(n).toLocaleString('de-DE')} €`;
+  // Pläne nicht versendet (wie bisher): neuester PDF-Stand je Plan, an niemanden verschickt, höchstens so viele Tage alt
+  const planAb = plus(q.heute, -(w.planTage ?? 30));
+  for (const s of q.plaene ?? []) for (const x of s.plaene) {
+    if (s.versendet.has(x.pfad.split('/').pop()!) || !x.datum || x.datum < planAb) continue;
+    aus.push({ key: `pv:${s.projekt}:${x.pfad}`, art: 'planversand', titel: `Plan versenden: ${x.name}`, projekt: s.projekt, faellig: '',
+      text: `Index ${x.index || '–'} vom ${x.datum.split('-').reverse().join('.')}${x.gewerk ? ` · ${x.gewerk}` : ''}`, ziel: { objekt: 'plan_projekt', id: s.id }, regel: 'planversand' });
+  }
   for (const b of q.budget ?? []) {
     if (!b.budget || b.auftraege <= b.budget * (1 + (w.budgetToleranz ?? 0) / 100)) continue;
     aus.push({ key: `k:${b.projekt}`, art: 'budget', titel: `Budget überschritten um ${eu(b.auftraege - b.budget)}`, projekt: b.projekt, faellig: '',

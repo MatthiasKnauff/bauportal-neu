@@ -83,12 +83,29 @@ await a.keyboard.press('Escape'); await a.waitForTimeout(300);
 await a.getByRole('tab', { name: 'Pläne', exact: true }).click(); await mitte.locator('tbody tr:not([aria-hidden])').first().waitFor();
 await mitte.locator('tbody tr', { hasText: 'Grundriss EG' }).locator('input[type=checkbox]').first().check();
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Plotauftrag …' }).click();
+// erst die Ausführung als Knöpfe (wie bisher), dann die Mail
+const po = a.getByRole('dialog', { name: /Plotauftrag/ }); await po.waitFor();
+await po.getByLabel('Sätze').fill('2'); await po.getByRole('radio', { name: 'Schwarz-weiß' }).click(); await po.getByRole('radio', { name: 'An die Baustelle' }).click();
+ok(await po.getByLabel('Adresse der Baustelle').count() === 1, 'Plotauftrag: Adresse nur bei Lieferung an die Baustelle');
+await po.getByLabel('Adresse der Baustelle').fill('Musterweg 1'); await a.screenshot({ path: '/tmp/pruef/plotoptionen.png' }); await po.getByRole('button', { name: 'Weiter zur Mail' }).click(); await a.waitForTimeout(500);
 const pd = a.getByRole('dialog', { name: /Plotauftrag/ }); await pd.waitFor();
-ok(await pd.locator('.mail-an').getByLabel(/Plotshop Essen/).isChecked() && /Ausführung: 1 Satz, farbig und gefaltet\./.test(await pd.getByLabel('Text').inputValue()), 'Plotauftrag: Plotdienst vorgewählt, Ausführung im Text');
+ok(await pd.locator('.mail-an').getByLabel(/Plotshop Essen/).isChecked() && /Ausführung: 2 Sätze, schwarz-weiß und gefaltet\./.test(await pd.getByLabel('Text').inputValue()) && /an die Baustelle \(Musterweg 1\)/.test(await pd.getByLabel('Text').inputValue()), 'Plotauftrag: Plotdienst vorgewählt, gewählte Ausführung im Text');
 await a.screenshot({ path: '/tmp/pruef/plotauftrag.png' });
 await pd.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300);
 { const x = a.getByRole('dialog').filter({ hasText: 'verwerfen' }); if (await x.count()) await x.getByRole('button', { name: /Verwerfen/ }).click(); }
 await a.screenshot({ path: '/tmp/pruef/plaene.png' });
+// Stand der Pläne für „Pläne nicht versendet“ (wie bisher bei jeder Einlesung gemerkt)
+let PP = (await snap()).plan_projekt?.find((x) => x.werte.projekt === pr.id);
+ok(PP && /Grundriss EG/.test(PP.werte.plaene) && !/Foto/.test(PP.werte.plaene), 'Stand der Pläne gemerkt (ohne den Foto-Ordner)');
+// Ordnerwahl: den Foto-Ordner dazunehmen, dann wieder ab Werk
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Ordner …' }).click();
+const od = a.getByRole('dialog', { name: /Ordner der Planliste/ }); await od.waitFor();
+ok(!(await od.getByLabel(/8\. Fotos/).isChecked()) && await od.getByLabel(/9\. Pläne/).isChecked(), 'Ordnerwahl: ab Werk ohne Fotos');
+await od.getByLabel(/8\. Fotos/).check(); await od.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(800);
+ok((await reihen()).some((t) => /Foto als PDF/.test(t)), 'Ordnerwahl: Fotos dazugenommen – die PDF dort erscheint');
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Ordner …' }).click();
+await a.getByRole('dialog', { name: /Ordner der Planliste/ }).getByRole('button', { name: 'Ab Werk' }).click(); await a.waitForTimeout(800);
+ok(!(await reihen()).some((t) => /Foto als PDF/.test(t)), 'Ordnerwahl: ab Werk wieder ohne Fotos');
 // Einstellungen: Verwaltung → Apps → Pläne & Dateien (ab Werk ausgefüllt)
 await a.goto(B + '/?app=verwaltung&ansicht=app_dateien'); await a.waitForTimeout(1200);
 ok(/Phasen/.test(await a.locator('.platz-mitte').innerText()) && /5 = Ausführungsplan/.test((await snap()).plan_einstellung?.[0]?.werte.phasen ?? ''), 'Einstellungen Planversand: Phasen ab Werk ausgefüllt');

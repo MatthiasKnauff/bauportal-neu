@@ -2500,3 +2500,8 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .bt-fund-art { display: flex; flex-direction: column; }
 .bt-fund-text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .bt-fund mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
+/* Pläne: Plotauftrag und Ordnerwahl */
+.pl-plot { display: grid; gap: calc(8 * var(--px)); }
+.pl-ordner { list-style: none; margin: 0; padding: 0; max-height: 60vh; overflow-y: auto; }
+.pl-ordner li { padding-top: calc(3 * var(--px)); padding-bottom: calc(3 * var(--px)); }
+.pl-ordner label { display: flex; gap: calc(6 * var(--px)); align-items: center; }

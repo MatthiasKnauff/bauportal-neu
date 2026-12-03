@@ -1,6 +1,7 @@
 // „Alles offen“ in der Oberfläche (wie bisher, eine Liste, zwei Orte): in Post & Vorgänge die ganze Liste, nach Zeit gegliedert,
 // mit Auswahl oben, Haken und „+ Neue Aufgabe“; die Startseite zeigt die nächsten Punkte daraus (startkacheln.tsx).
 // Gerechnet wird in module/post/offen.ts – hier nur, woher die Einträge kommen und wie sie aussehen.
+import { planStandLesen } from '../module/dateien/planname';
 import type { Werte } from '../kern/modell';
 import { For, Show, createEffect, createMemo, createSignal, type JSX } from 'solid-js';
 import { verzeichnisDrucken } from './druck';
@@ -53,9 +54,12 @@ export function offenePunkte(projekt?: string | null, roh = false): OffenPunkt[]
     const auftraege = lebende('lv').filter((l) => l.werte.projekt === pr && !l.werte.archiviert).reduce((s, l) => { const z = lvZahlen(l.id); return s + (z.auftrag ? z.stand.aktuell : 0); }, 0);
     return auftraege ? [{ projekt: pr, id: k.id, auftraege, budget: k.ergebnis.kg300 + k.ergebnis.kg400 }] : [];
   }) : [];
+  // Pläne nicht versendet: Stand der letzten Einlesung je Projekt gegen die Planversandliste
+  const plaeneOffen = an('planversand') && darf('planversand', 'lesen') ? im(lebende('plan_projekt')).map((s) => ({ projekt: String(s.werte.projekt), id: s.id, plaene: planStandLesen(s.werte.plaene),
+    versendet: new Set(lebende('planversand').filter((v) => v.werte.projekt === s.werte.projekt).flatMap((v) => String(v.werte.dateien ?? '').split('\n').filter(Boolean))) })) : [];
   const meine = new Set(lebende('projekt_mitglied').filter((m) => m.werte.benutzer === ich().id).map((m) => String(m.werte.projekt)));
   const mitMitgliedern = new Set(lebende('projekt_mitglied').map((m) => String(m.werte.projekt)));
-  const punkte = allesOffen({ budget, werte: { budgetToleranz: wertVon(rg, 'budget'), verzugAb: wertVon(rg, 'terminruege'), vergabeWochen: wert('vergabe'), firmaTage: wert('firma'), berichtTage: wert('tagesbericht') },
+  const punkte = allesOffen({ budget, plaene: plaeneOffen, werte: { planTage: wertVon(rg, 'planversand'), budgetToleranz: wertVon(rg, 'budget'), verzugAb: wertVon(rg, 'terminruege'), vergabeWochen: wert('vergabe'), firmaTage: wert('firma'), berichtTage: wert('tagesbericht') },
     ich: { id: ich().id, email: String(sicht.benutzer?.[ich().id]?.werte.email ?? '') }, heute: heute(),
     aufgaben: im(lebende('aufgabe')), eintraege: im(lebende('bericht_eintrag')), berichte: sicht.tagesbericht ?? {}, vorgaenge: im(lebende('postvorgang')),
     nachrichten: im(lebende('nachricht')), verzug: laufend, laufend, leistungen, name: verweisname,
@@ -132,6 +136,7 @@ export function punktOeffnen(x: OffenPunkt): void {
   else if (x.ziel.objekt === 'bericht_eintrag') springeZu('bericht_eintrag', x.ziel.id, { projekt, modul: 'bautagebuch', ansicht: x.art === 'weisung' ? 'weisungen' : x.art === 'mangel' ? 'maengel' : 'aufgaben' });
   else if (x.ziel.objekt === 'postvorgang') springeZu('postvorgang', x.ziel.id, { projekt, modul: 'post', ansicht: 'vorgaenge' });
   else if (x.ziel.objekt === 'vorgang') springeZu('vorgang', x.ziel.id, { projekt, modul: 'bauzeitenplan' });
+  else if (x.ziel.objekt === 'plan_projekt') { if (projekt) setProjektId(projekt); appOeffnen('dateien', 'plaene'); }
   else if (x.ziel.objekt === 'kostenermittlung') { if (projekt) setProjektId(projekt); appOeffnen('ava', 'kostenkontrolle'); }
   else if (x.ziel.objekt === 'rechnung' || x.ziel.objekt === 'nachtrag') {
     const lv = String(sicht[x.ziel.objekt]?.[x.ziel.id]?.werte.lv ?? '');

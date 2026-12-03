@@ -2,12 +2,14 @@
 // (module/dateien/planname.ts) – je Plan der neueste Index, ältere Stände auf Wunsch, CAD-Dateien dazu, Gewerk erkannt oder von Hand.
 // Pläne anhaken → Versenden an die Firmen des Projekts (passendes Gewerk vorgewählt) oder Plotauftrag an einen Plotdienst – über den
 // Mail-Baustein und die zentrale Versandstelle; jeder Versand steht in der Planversandliste (Objekt „planversand“).
-import { For, Show, createEffect, createMemo, createSignal, on, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, on, untrack, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
-import type { ObjektModell } from '../kern/modell';
+import type { Feld, ObjektModell, Wert } from '../kern/modell';
+import { Dialog } from './baukasten/dialog';
+import { FeldEingabe } from './baukasten/feld';
 import { LEER, artWeg, erfuellt, hat, umschalten, werteIn, type Bedingung } from '../kern/filterbedingung';
 import { PLAN_EINSTELLUNG_ID } from '../module/dateien/beipackzettel';
-import { PLANVERSAND_VORLAGE, PLOT_AB_WERK, firmaPasst, ordnen, planEinstellung, planzeile, plotText, versandplan, type Datei, type Plan, type Stand } from '../module/dateien/planname';
+import { PLANVERSAND_VORLAGE, PLOT_AB_WERK, firmaPasst, ohnePlaene, planOrdner, type PlotOptionen, ordnen, planEinstellung, planStaende, planStandText, planzeile, plotText, versandplan, type Datei, type Plan, type Stand } from '../module/dateien/planname';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { Filterkaesten, Filtersuche, type FilterArt } from './baukasten/filterkaesten';
 import { Rahmen, type RahmenSteuer } from './baukasten/rahmen';
@@ -26,7 +28,6 @@ import { holen, merken } from './unterbau/speicher';
 import { heuteIso } from '../kern/datum';
 
 /** Ordner, die nie Pläne enthalten (wie bisher): Fotos, Bautagebuch, Papierkorb. */
-const OHNE = /(^|\/)[^/]*(foto|photo|bautagebuch|papierkorb|\$recycle)[^/]*\//i;
 const name = (pfad: string) => pfad.split('/').pop()!;
 const datum = (iso: string) => (iso ? new Date(iso).toLocaleDateString('de-DE') : '');
 const tag = (iso: string) => (iso ? iso.slice(0, 10).split('-').reverse().join('.') : '');
@@ -58,6 +59,16 @@ function firmenDes(projekt: string): Map<string, string[]> {
   return new Map([...m].map(([k, s]) => [k, [...s]]));
 }
 
+/** Ausführung eines Plotauftrags als Felder (Baustein Feld: wenige Optionen erscheinen als Knöpfe) – wie bisher. */
+const PLOT_FELDER: Feld[] = [
+  { name: 'saetze', titel: 'Sätze', art: 'zahl', kartenBreite: 2 },
+  { name: 'farbe', titel: 'Druck', art: 'auswahl', optionen: [{ wert: 'farbe', titel: 'Farbe' }, { wert: 'sw', titel: 'Schwarz-weiß' }] },
+  { name: 'foto', titel: 'Fotodruck', art: 'ja_nein' }, { name: 'gefaltet', titel: 'Gefaltet', art: 'ja_nein' }, { name: 'gelocht', titel: 'Gelocht', art: 'ja_nein' },
+  { name: 'lieferung', titel: 'Lieferung', art: 'auswahl', optionen: [{ wert: 'abholen', titel: 'Wir holen ab' }, { wert: 'baustelle', titel: 'An die Baustelle' }, { wert: 'buero', titel: 'Ins Büro' }] },
+  { name: 'adresse', titel: 'Adresse der Baustelle', art: 'text' },
+  { name: 'hinweis', titel: 'Hinweis an den Plotdienst', art: 'langtext' },
+];
+
 export function PlaeneAnsicht(): JSX.Element {
   const projekt = gewaehltesProjekt;
   const [daten, setDaten] = createSignal<{ dateien: Datei[]; abgeschnitten: boolean } | null>(null);
@@ -77,7 +88,17 @@ export function PlaeneAnsicht(): JSX.Element {
   createEffect(on(() => [projekt()?.id, projekt()?.werte.ordner], () => { setGewaehlt(null); setBed(LEER); auswahl.leeren(); void laden(); }));
   const E = createMemo(() => planEinstellung(sicht.plan_einstellung?.[PLAN_EINSTELLUNG_ID]?.werte));
   const zuordnung = createMemo(() => Object.fromEntries(lebende('plan_gewerk').filter((z) => z.werte.projekt === projekt()?.id).map((z) => [String(z.werte.plan), String(z.werte.gewerk ?? '')])));
-  const plaene = createMemo(() => ordnen((daten()?.dateien ?? []).filter((d) => !OHNE.test(d.pfad)), E(), zuordnung()));
+  // Ordner ohne Pläne (wie bisher je Projekt wählbar, ab Werk Fotos und Bautagebuch)
+  const pp = () => lebende('plan_projekt').find((s) => s.werte.projekt === projekt()?.id);
+  const ausEigen = () => pp()?.werte.aus_eigen === true, aus = () => String(pp()?.werte.aus ?? '').split('\n').filter(Boolean);
+  const plaene = createMemo(() => ordnen((daten()?.dateien ?? []).filter((d) => !ohnePlaene(d.pfad, ausEigen(), aus())), E(), zuordnung()));
+  // Stand der Pläne für „Pläne nicht versendet“ (wie bisher bei jeder Einlesung gemerkt) – nur wenn er sich geändert hat, ohne Rückgängig-Schritt
+  createEffect(() => {
+    const d = daten(), p = projekt(); if (!d || d.abgeschnitten || !p || !darf('plan_projekt', 'schreiben')) return;
+    const text = planStandText(planStaende(plaene())), alt = untrack(pp);
+    if (alt?.werte.plaene === text) return;
+    ausfuehren(alt ? { objekt: 'plan_projekt', art: 'aendern', objektId: alt.id, werte: { plaene: text } } : { objekt: 'plan_projekt', art: 'anlegen', objektId: neueKennung(), werte: { projekt: p.id, plaene: text } }, 'Stand der Pläne', true);
+  });
   // versendet: je PDF (Dateiname) wann und an wen – aus der Planversandliste
   const versand = createMemo(() => {
     const m = new Map<string, { datum: string; an: string }[]>();
@@ -139,7 +160,21 @@ export function PlaeneAnsicht(): JSX.Element {
   const bauvorhaben = () => String(projekt()?.werte.name ?? projekt()?.werte.nummer ?? '');
   const fuellen = (t: string, liste: string) => t.replaceAll('{planliste}', liste).replaceAll('{bauvorhaben}', bauvorhaben())
     .replaceAll('{projekt}', [projekt()?.werte.nummer, projekt()?.werte.name].filter(Boolean).join(' ')).replaceAll('{signatur}', String(sicht.buero?.[BUERO_ID]?.werte.name ?? ''));
-  const senden = (art: 'plaene' | 'plot') => {
+  // Ordnerwahl (wie bisher): angehakt = die Planliste liest dort; ab Werk ohne Fotos und Bautagebuch
+  const [ordnerWahl, setOrdnerWahl] = createSignal<string[] | null>(null);
+  const ordnerOeffnen = () => setOrdnerWahl(ausEigen() ? aus() : planOrdner(daten()?.dateien ?? []).map((o) => o.pfad).filter((o) => ohnePlaene(o, false, [])).filter((o, _i, l) => !l.some((x) => o.startsWith(`${x}/`))));
+  const ordnerSpeichern = (liste: string[] | null) => {
+    const p = projekt()!, alt = pp(), werte = { aus_eigen: liste !== null, aus: (liste ?? []).join('\n') };
+    ausfuehren(alt ? { objekt: 'plan_projekt', art: 'aendern', objektId: alt.id, werte } : { objekt: 'plan_projekt', art: 'anlegen', objektId: neueKennung(), werte: { projekt: p.id, ...werte } }, 'Ordner der Planliste');
+    setOrdnerWahl(null);
+  };
+  // Plotauftrag (wie bisher): erst die Ausführung als Knöpfe wählen – das Gerät merkt sie sich –, dann das Anschreiben
+  const [plotFenster, setPlotFenster] = createSignal(false);
+  const [plot, setPlot] = createSignal<PlotOptionen>({ ...PLOT_AB_WERK, ...holen<Partial<PlotOptionen>>('plaene.plot', {}) });
+  const plotFeld = (name: keyof PlotOptionen, w: unknown) => setPlot({ ...plot(), [name]: name === 'saetze' ? Math.max(1, Number(w) || 1) : ['foto', 'gefaltet', 'gelocht'].includes(name) ? w === true : String(w ?? '') });
+  const senden = (art: 'plaene' | 'plot', ok = false) => {
+    if (art === 'plot' && !ok) { setPlotFenster(true); return; }
+    if (art === 'plot') { merken('plaene.plot', plot()); setPlotFenster(false); }
     const g = gewaehlte(), pr = projekt()!;
     if (!g.length) return;
     if (groesseGesamt() > E().maxMb * 1024 * 1024) { hinweis(`Die Anhänge sind größer als ${E().maxMb} MB – bitte weniger Pläne auf einmal${mitCad() ? ' oder ohne CAD-Dateien' : ''} senden.`, { art: 'fehler' }); return; }
@@ -151,7 +186,7 @@ export function PlaeneAnsicht(): JSX.Element {
     const ids = art === 'plot' ? plotdienste.map((k) => k.id) : [...firmen.keys()];
     const vorab = art === 'plot' ? ids.slice(0, 1) : ids.filter((k) => g.some((z) => firmaPasst(z.p.gewerk, firmen.get(k) ?? [])));
     const v = sicht.plan_einstellung?.[PLAN_EINSTELLUNG_ID]?.werte;
-    const t = art === 'plot' ? { betreff: `Plotauftrag ${bauvorhaben()}`, text: plotText(PLOT_AB_WERK, bauvorhaben()) }
+    const t = art === 'plot' ? { betreff: `Plotauftrag ${bauvorhaben()}`, text: plotText(plot(), bauvorhaben()) }
       : { betreff: String(v?.betreff || PLANVERSAND_VORLAGE.betreff), text: String(v?.text || PLANVERSAND_VORLAGE.text) };
     const n = `${g.length} ${g.length === 1 ? 'Plan' : 'Pläne'}`;
     mailSchreiben({ titel: art === 'plot' ? `Plotauftrag – ${n}` : `Pläne versenden – ${n}`, projekt: pr.id, ids, vorab, anhaenge,
@@ -173,6 +208,7 @@ export function PlaeneAnsicht(): JSX.Element {
           { titel: 'Plotauftrag …', zeichen: 'drucken', gruppe: 'Versand', gesperrt: !auswahl.anzahl() || !darf('nachricht', 'schreiben'), tun: () => senden('plot') },
           { titel: 'Ältere Stände', zeichen: 'version', gruppe: 'Ansicht', an: aeltere(), tun: () => { setAeltere(!aeltere()); merken('plaene.aeltere', aeltere()); } },
           { titel: 'Neu einlesen', zeichen: 'aktualisieren', gruppe: 'Ansicht', tun: () => void laden() },
+          { titel: 'Ordner …', zeichen: 'dateien', gruppe: 'Ansicht', gesperrt: !daten(), tun: ordnerOeffnen },
         ]}
         menueMitte={<>
           <Filtersuche text={suche()} onText={setSuche} arten={arten()} ids={() => alleZeilen().map((x) => x.id)} onNehmen={(k, w, nicht) => setBed(umschalten(bed(), k, w, nicht))} onWeiter={() => undefined}
@@ -228,6 +264,29 @@ export function PlaeneAnsicht(): JSX.Element {
               <ul class="pl-staende"><For each={versendet(z()!.s)}>{(v) => <li>{tag(v.datum)} an {v.an}</li>}</For></ul></Show>
           </div></div>
         </div> : undefined} />
+      <Show when={ordnerWahl()}>{(w) =>
+        <Dialog titel="Ordner der Planliste" breite={560} unter="angehakt: hier werden Pläne gelesen" onAbbrechen={() => setOrdnerWahl(null)}
+          knoepfe={<><button type="button" class="knopf" disabled={!ausEigen() || !darf('plan_projekt', 'schreiben')} onClick={() => ordnerSpeichern(null)}>Ab Werk</button>
+            <button type="button" class="knopf" onClick={() => setOrdnerWahl(null)}>Abbrechen</button>
+            <button type="button" class="knopf haupt" disabled={!darf('plan_projekt', 'schreiben')} onClick={() => ordnerSpeichern(w())}>OK</button></>}>
+          <ul class="pl-ordner" aria-label="Ordner">
+            <For each={planOrdner(daten()?.dateien ?? [])}>{(o) => { const drunter = () => w().some((x) => o.pfad.startsWith(`${x}/`)); return (
+              <li style={{ 'padding-left': `calc(${o.tiefe * 18} * var(--px))` }}><label classList={{ 'still-text': drunter() }}>
+                <input type="checkbox" checked={!w().includes(o.pfad) && !drunter()} disabled={drunter()}
+                  onChange={(e) => setOrdnerWahl(e.currentTarget.checked ? w().filter((x) => x !== o.pfad) : [...w().filter((x) => !x.startsWith(`${o.pfad}/`)), o.pfad])} />
+                {o.pfad.split('/').pop()} <span class="still-text">{o.anzahl} PDF</span></label></li>); }}</For>
+          </ul>
+        </Dialog>}
+      </Show>
+      <Show when={plotFenster()}>
+        <Dialog titel="Plotauftrag" breite={520} unter={`${gewaehlte().length} ${gewaehlte().length === 1 ? 'Plan' : 'Pläne'}`} onAbbrechen={() => setPlotFenster(false)}
+          knoepfe={<><button type="button" class="knopf" onClick={() => setPlotFenster(false)}>Abbrechen</button><button type="button" class="knopf haupt" onClick={() => senden('plot', true)}>Weiter zur Mail</button></>}>
+          <div class="pl-plot">
+            <For each={PLOT_FELDER.filter((f) => f.name !== 'adresse' || plot().lieferung === 'baustelle')}>{(f) =>
+              <FeldEingabe feld={f} wert={plot()[f.name as keyof PlotOptionen] as Wert} onWert={(w) => plotFeld(f.name as keyof PlotOptionen, w)} />}</For>
+          </div>
+        </Dialog>
+      </Show>
     </Show>
   );
 }
