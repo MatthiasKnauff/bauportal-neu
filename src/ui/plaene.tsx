@@ -294,7 +294,8 @@ export function PlaeneAnsicht(): JSX.Element {
         details={z() ? <div class="pl-details">
           <DateiKarte name={name(z()!.s.pdf!.pfad)} groesse={z()!.s.pdf!.groesse} geaendert={z()!.s.pdf!.geaendert} ordner={z()!.s.pdf!.pfad.split('/').slice(0, -1).join('/')}
             adresse={(l) => adresse(z()!.s.pdf!.pfad, l)} vorschau={vorschauAdresse(projekt()!.id, z()!.s.pdf!.pfad, z()!.s.pdf!.geaendert, 640)}
-            onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} skizze={{ projekt: projekt()!.id, ziel: dateiZiel(z()!.s.pdf!.pfad) }} />
+            onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} skizze={{ projekt: projekt()!.id, ziel: dateiZiel(z()!.s.pdf!.pfad) }}
+            info={{ projekt: projekt()!.id, pfad: z()!.s.pdf!.pfad, basis: String(projekt()!.werte.ordner ?? '') }} />
           <div class="karte"><div class="karte-inhalt">
             <dl class="angaben">
               <Show when={!z()!.p.frei}><dt>Plan</dt><dd>{[z()!.p.proj, z()!.p.kennung, z()!.p.nr].filter(Boolean).join(' ')}{z()!.s.index ? ` · Index ${z()!.s.index}` : ' · Ursprungsplan'}</dd>

@@ -1,0 +1,66 @@
+// Pläne & Dateien → Alle Dateien wie bisher: Ordnerbaum mit Zahlen (mit Unterordnern), „mit Unterordnern / nur dieser Ordner“, Kacheln nach
+// Zeit gruppiert (Diese Woche · Älter), Details mit den Angaben aus der Datei (Fotodaten, Ort, PDF-Format) und „Pfad kopieren“, „Stand“.
+// Läuft auf frischem Stand mit SMB-Testserver (wie partnerdateien.mjs)
+import { mkdirSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { chromium } from 'playwright';
+const B = 'http://localhost:8000', SMB = readFileSync('/tmp/pruef/smb.txt', 'utf8').trim();
+const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
+const json = { 'content-type': 'application/json' };
+const ein = await fetch(`${B}/api/einrichtung`, { method: 'POST', headers: json, body: JSON.stringify({ name: 'Matthias', anmeldename: 'mk', kennwort: 'ein-langes-kennwort', bueroname: 'GK3', musterprojekt: true }) });
+const cookie = ein.headers.get('set-cookie').split(';')[0];
+const ruf = async (pfad, body) => { const r = await fetch(B + pfad, body === undefined ? { headers: { cookie } } : { method: 'POST', headers: { ...json, cookie }, body: JSON.stringify(body) }); return { status: r.status, d: await r.json().catch(() => null) }; };
+const bef = (b) => ruf('/api/befehle', { befehle: [{ id: randomUUID(), gesehen: 0, ...b }] });
+const projekt = (await ruf('/api/schnappschuss')).d.objekte.projekt[0].id;
+await bef({ objekt: 'ablage', art: 'aendern', objektId: '00000000-0000-4000-8000-0000000ab1a6', werte: { freigabe: '\\\\127.0.0.1:4456\\projekte', benutzer: 'bauportal' } });
+await ruf('/api/ablage/kennwort', { kennwort: 'geheim-geheim' });
+const ordner = `alle-${Date.now()}`;
+await bef({ objekt: 'projekt', art: 'aendern', objektId: projekt, werte: { ordner } });
+mkdirSync(`${SMB}/${ordner}/Fotos/Baustelle`, { recursive: true }); mkdirSync(`${SMB}/${ordner}/Pläne`, { recursive: true }); mkdirSync(`${SMB}/${ordner}/Leer`, { recursive: true });
+execFileSync('python3', ['-I', '-c', `
+import os, sys, time
+from PIL import Image
+import pypdfium2 as pdfium
+o = sys.argv[1]
+b = Image.new("RGB", (1200, 800), (30, 90, 200)); ex = b.getexif()
+ex[271] = "Apple"; ex[272] = "iPhone 15"; ex[306] = "2026:11:30 10:15:00"
+g = ex.get_ifd(0x8825); g[1] = "N"; g[2] = (51.0, 27.0, 0.0); g[3] = "E"; g[4] = (7.0, 0.0, 36.0)
+b.save(o + "/Fotos/Baustelle/Riss.jpg", "JPEG", exif=ex)
+Image.new("RGB", (800, 600), (200, 90, 30)).save(o + "/Fotos/Alt.jpg", "JPEG")
+alt = time.time() - 90 * 86400; os.utime(o + "/Fotos/Alt.jpg", (alt, alt))
+d = pdfium.PdfDocument.new(); d.new_page(1684, 1191); d.save(o + "/Pläne/Grundriss A2.pdf")
+`, `${SMB}/${ordner}`]);
+
+const br = await chromium.launch(); const ctx = await br.newContext({ viewport: { width: 1500, height: 950 }, permissions: ['clipboard-read', 'clipboard-write'] });
+await ctx.addCookies([{ name: cookie.split('=')[0], value: cookie.split('=').slice(1).join('='), url: B }]);
+const a = await ctx.newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+await a.goto(B); await a.locator('.st-raster').waitFor(); await a.waitForTimeout(800);
+while (await a.locator('.fenster-hinter').count()) { await a.keyboard.press('Escape'); await a.waitForTimeout(300); const x = a.getByRole('button', { name: /Schließen|Später|Verstanden|Gesehen/ }).first(); if (await x.count()) await x.click().catch(() => {}); }
+await a.locator('.projektwahl-knopf').click(); await a.getByRole('option').first().click();
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Pläne und Dateien$/ }) }).first().click(); await a.waitForTimeout(800);
+await a.locator('.platz-links').getByText('Alle Dateien', { exact: true }).click(); await a.waitForTimeout(1500);
+const baum = a.locator('.alle-baum');
+ok(/Fotos\s*2/.test(await baum.innerText()) && /Leer\s*0/.test(await baum.innerText()), 'Ordnerbaum mit Zahlen (mit Unterordnern), auch leere Ordner – ' + (await baum.innerText()).replace(/\s+/g, ' ').slice(0, 120));
+ok(/Stand \d\d\.\d\d\., \d\d:\d\d/.test(await a.locator('.zaehler').first().innerText()), 'Stand der Liste');
+await baum.getByText('Fotos', { exact: true }).click(); await a.waitForTimeout(400);
+ok(/^2 von 3 Dateien/.test(await a.locator('.zaehler').first().innerText()), 'Ordner Fotos: 2 Dateien mit Unterordnern');
+await a.getByRole('button', { name: 'mit Unterordnern' }).click(); await a.waitForTimeout(300);
+ok(/^1 von 3 Dateien/.test(await a.locator('.zaehler').first().innerText()), 'nur dieser Ordner: 1 Datei');
+await a.getByRole('button', { name: 'nur dieser Ordner' }).click(); await a.waitForTimeout(300);
+// Kacheln: Gruppen nach Zeit
+ok(await a.locator('.kachelliste').count() === 1, 'ab Werk Kacheln (wie bisher M)');
+const gr = await a.locator('.kachelliste-gruppe').allInnerTexts();
+ok(gr.includes('Diese Woche') && gr.includes('Älter'), 'Kacheln nach Zeit gruppiert: ' + gr.join(', '));
+// Details: Fotodaten und Ort
+await a.locator('.kachelliste-eintrag', { hasText: 'Riss.jpg' }).click(); await a.waitForTimeout(2500);
+const d = await a.locator('.platz-rechts').innerText();
+ok(/Aufgenommen\s*30\.11\.2026 10:15/.test(d) && /Kamera\s*Apple iPhone 15/.test(d) && /Koordinaten\s*51,45 · 7,01/.test(d), 'Details: Aufnahme, Kamera, Ort – ' + d.replace(/\s+/g, ' ').slice(0, 220));
+ok(await a.getByRole('link', { name: /In der Karte zeigen/ }).count() === 1, 'In der Karte zeigen');
+await a.getByRole('button', { name: 'Pfad kopieren' }).click(); await a.waitForTimeout(300);
+ok((await a.evaluate(() => navigator.clipboard.readText())).endsWith('Fotos/Baustelle/Riss.jpg'), 'Pfad kopiert');
+await baum.getByText(/^Pläne$/).click(); await a.waitForTimeout(400);
+await a.locator('.kachelliste-eintrag', { hasText: 'Grundriss A2.pdf' }).click(); await a.waitForTimeout(2500);
+{ const t = await a.locator('.platz-rechts').innerText(); ok(/Seiten\s*1/.test(t) && /Format\s*A2 quer/.test(t), 'PDF: Seiten und Format A2 quer – ' + t.replace(/\s+/g, ' ').slice(0, 200)); }
+ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
+await br.close();

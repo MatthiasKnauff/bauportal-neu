@@ -42,3 +42,6 @@ export const HERKUNFT_TEXT: Record<Ablageherkunft, string> = {
 export const endungVon = (name: string): string => (name.includes('.') ? name.split('.').at(-1)!.toLowerCase() : '');
 /** Name, den auch Windows als Ordner- oder Dateiname nimmt (ohne < > : " / \ | ? *, ohne Punkt oder Leerzeichen am Ende). */
 export const ordnerName = (t: string): string => (t ?? '').replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '');
+
+/** Ordner im Projektordner, in den Gelöschtes und ersetzte Fassungen wandern (30 Tage, wie bisher) */
+export const PAPIERKORB = '_Papierkorb';

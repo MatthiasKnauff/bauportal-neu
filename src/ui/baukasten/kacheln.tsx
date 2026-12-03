@@ -9,12 +9,14 @@ import { zeigeMenue, type Menuepunkt } from './kontextmenue';
 export function Kacheln(p: { zeilen: Zeile[]; gewaehlt: string | null; leer: string; inhalt: (z: Zeile) => JSX.Element; onWahl: (id: string) => void; onOeffnen: () => void; breite?: number;
   auswahl?: Auswahl; auswahlMenue?: (e: MouseEvent) => void; name?: (z: Zeile) => string;
   zeilenMenue?: (z: Zeile) => Menuepunkt[];   // rechte Maustaste auf einer Kachel – dasselbe Menü wie an der Zeile der Tabelle
+  gruppe?: (z: Zeile) => string;              // Stellschraube: Zwischenüberschriften (z. B. „Diese Woche · Dieser Monat · Älter“) – die Zeilen kommen schon in dieser Reihenfolge
 }) {
   const reihe = () => p.zeilen.map((z) => z.id);
   return (
     <div class="kachelliste" style={p.breite ? { '--kachel-breite': `calc(${p.breite} * var(--px))` } : undefined}>
       <Show when={p.zeilen.length} fallback={<p class="leer">{p.leer}</p>}>
-        <For each={p.zeilen}>{(z) => { const lang = langTippen(p.auswahl, z.id); return (
+        <For each={p.zeilen}>{(z, i) => { const lang = langTippen(p.auswahl, z.id); const g = p.gruppe?.(z); return (<>
+          <Show when={g && (i() === 0 || p.gruppe!(p.zeilen[i() - 1]!) !== g)}><div class="kachelliste-gruppe">{g}</div></Show>
           <div class="kachelliste-eintrag" classList={{ an: z.id === p.gewaehlt, markiert: !!p.auswahl?.hat(z.id), 'mit-haken': !!p.auswahl }} role="button" tabindex="0" aria-pressed={z.id === p.gewaehlt}
             onClick={(e) => { if ((e.target as HTMLElement).closest('a') || lang.schlucken(e) || auswahlKlick(p.auswahl, e, z.id, reihe)) return; p.onWahl(z.id); p.onOeffnen(); }}
             onPointerDown={lang.onPointerDown} onPointerMove={lang.onPointerMove} onPointerUp={lang.onPointerUp} onPointerCancel={lang.onPointerCancel}
@@ -22,7 +24,7 @@ export function Kacheln(p: { zeilen: Zeile[]; gewaehlt: string | null; leer: str
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); p.onWahl(z.id); p.onOeffnen(); } }}>
             <Show when={p.auswahl}>{(a) => <Haken auswahl={a()} id={z.id} name={p.name?.(z) ?? ''} reihe={reihe} />}</Show>
             {p.inhalt(z)}
-          </div>); }}</For>
+          </div></>); }}</For>
       </Show>
     </div>
   );

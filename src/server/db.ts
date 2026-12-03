@@ -209,7 +209,6 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
       -- Zeiten (wie bisher „Puls“): je Person und Minute, woran sie in der Plattform gearbeitet hat – nur für die eigenen Vorschläge, nach 60 Tagen weg
       -- Vor Ort (iPhone-Kurzbefehl): persönlicher Schlüssel je Person; Lage der Anschriften (einmal gesucht, ohne Personenbezug)
       create table if not exists kern_vorort (benutzer uuid primary key, schluessel text not null unique);
-      create table if not exists kern_ort (anschrift text primary key, lat double precision, lon double precision);
       create table if not exists kern_zeitpuls (benutzer uuid not null, ts text not null, app text not null default '', ansicht text not null default '', projekt text not null default '', primary key (benutzer, ts));
       create table if not exists kern_geheimnis (name text primary key, wert text not null, geaendert timestamptz not null default now());
       create table if not exists kern_personal_einsicht (zeit timestamptz not null default now(), wer uuid not null, wen uuid not null, feld text not null, was text not null);
@@ -225,6 +224,7 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
       create index if not exists kern_nachschlag_pfad on kern_nachschlag (name, pfad, reihe);
       create index if not exists kern_nachschlag_code on kern_nachschlag (name, (werte->>'code') text_pattern_ops);
       create table if not exists kern_altbild (datei text primary key, bericht text not null, beschriftung text not null default '', reihe int not null default 0, foto uuid);
+      create table if not exists kern_dateiinfo (schluessel text primary key, info jsonb not null);
       create table if not exists kern_ordnerliste (ordner text primary key, stand timestamptz not null, daten jsonb not null);
       create table if not exists kern_vorschau (id uuid primary key, bild bytea not null, erstellt timestamptz not null default now());
       -- Prüfsummen der Dateien je Projekt (Dubletten-Schutz): nur Ort, Pfad, Größe, Änderung, SHA-256 – die Dateien bleiben im Dateisystem
@@ -232,6 +232,9 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
       create index if not exists kern_datei_summe on kern_datei (projekt, summe);
       -- Orte (PLZ und Ort) → Koordinaten für „im Umkreis der Baustelle“: abgeleitet, nicht Daten des Büros; nicht gefunden: lat null
       create table if not exists kern_ort (schluessel text primary key, lat double precision, lon double precision, geholt timestamptz not null default now());
+      -- eine Tabelle für alle Orte (Umkreis: „PLZ Ort“, Vor Ort: Anschrift) – kurz gab es eine zweite Fassung mit „anschrift“
+      do $$ begin if exists (select 1 from information_schema.columns where table_name = 'kern_ort' and column_name = 'anschrift') then
+        alter table kern_ort rename column anschrift to schluessel; alter table kern_ort add column if not exists geholt timestamptz not null default now(); end if; end $$;
       -- Bürodateien (Logo, Briefbogen-PDF und was daraus folgt) – klein, Einstellungen des Büros; früher nur das Logo in kern_logo
       create table if not exists kern_buerodatei (name text primary key, inhalt bytea not null, geaendert timestamptz not null default now());
       do $$ begin if to_regclass('kern_logo') is not null then

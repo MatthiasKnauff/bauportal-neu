@@ -5,7 +5,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:
 import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import { ablageordner, wahlBezug, type Ablagerolle, type Platzhalter, ordnerName, endungVon } from '../kern/ablageordner';
+import { PAPIERKORB, ablageordner, wahlBezug, type Ablagerolle, type Platzhalter, ordnerName, endungVon } from '../kern/ablageordner';
 import { Eingabefehler, istKennung } from '../kern/modell';
 import { einsortieren, kuerzel, projektPfad, vorlageFinden, vorlagePlan, type Baumeintrag } from '../module/projekte/projektordner';
 import { ABLAGE_ID } from '../module/verwaltung/beipackzettel';
@@ -69,6 +69,12 @@ export async function ordnerListe(db: Db, ordner: string, neu = false): Promise<
   return { ...daten, stand: stand.toISOString() };
 }
 
+/** Entfernung zweier Punkte in Metern (Haversine) */
+export const entfernung = ([a, b]: [number, number], [c, d]: [number, number]) => {
+  const r = Math.PI / 180, x = Math.sin(((c - a) * r) / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(((d - b) * r) / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(x));
+};
+
 /** Was der Dateidienst im Dateisystem ändert – danach gilt die gespeicherte Dateiliste der Ordner darüber nicht mehr. */
 const SCHREIBEND = new Set(['/schreiben', '/verschieben', '/ersetzen', '/vorlage', '/loeschen', '/umbenennen', '/ordner']);
 const geschrieben: { pfad: string; zeit: number }[] = [];
@@ -115,8 +121,7 @@ async function schreiben(db: Db, e: { umgebung: string; projekt: string; projekt
   return { ort: 'bauportal', pfad: datei };
 }
 
-/** Ordner im Projektordner, in den ersetzte Fassungen wandern */
-export const PAPIERKORB = '_Papierkorb';
+export { PAPIERKORB } from '../kern/ablageordner';
 
 /** Der Ordner zu einer Rolle für dieses Projekt (kern/ablageordner): Verwaltung, gemerkte Wahl des Projekts, ab Werk.
  *  Gelesen als der Benutzer (c) – was er nicht sehen darf, zählt nicht. */
@@ -406,6 +411,25 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; umgebung: string
       const tag = new Date().toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric' });
       const wo = await ablegen(db, { umgebung: e.umgebung, projekt: String(b.projekt), projektdaten: { ordner }, unterordner: teile.join('/'), name: `${datei.replace(/\.pdf$/i, '')} kommentiert am ${tag}.pdf`, daten });
       return { pfad: wo.pfad };
+    } catch (err) { return melde(reply, err); }
+  });
+
+  // Angaben aus einer Datei (wie bisher in den Details): Fotodaten, PDF, Office – gemerkt je Stand der Datei; beim Aufnahmeort die nächste
+  // Baustelle (Koordinaten der Projekte nach „PLZ Ort“, wie für den Umkreis)
+  app.get('/api/ablage/info', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+    const q = req.query as { projekt?: string; pfad?: string; stand?: string };
+    try {
+      const ordner = await projektordner(req.benutzer!, q.projekt), pfad = sauber(ordner, q.pfad ?? ''), schluessel = `${pfad}|${q.stand ?? ''}`;
+      let info = (await db.query('select info from kern_dateiinfo where schluessel = $1', [schluessel])).rows[0]?.info as { gruppen: unknown[]; gps: [number, number] | null } | undefined;
+      if (!info) {
+        info = (await (await dienst('/info', { zugang: await zugang(db), pfad }, 120000)).json()) as { gruppen: unknown[]; gps: [number, number] | null };
+        await db.query('insert into kern_dateiinfo (schluessel, info) values ($1, $2) on conflict (schluessel) do update set info = excluded.info', [schluessel, JSON.stringify(info)]);
+      }
+      if (!info.gps) return info;
+      const orte = (await db.query(`select p.id, coalesce(nullif(p.nummer, '') || ' ', '') || p.name as name, o.lat, o.lon from o_projekt p
+        join kern_ort o on o.schluessel = trim(coalesce(p.plz, '') || ' ' || coalesce(p.ort, '')) where not p.geloescht and o.lat is not null`)).rows as { id: string; name: string; lat: number; lon: number }[];
+      const m = (o: { lat: number; lon: number }) => entfernung(info!.gps!, [o.lat, o.lon]), n = orte.sort((a, b) => m(a) - m(b))[0];
+      return n ? { ...info, naehe: { projekt: n.name, meter: Math.round(m(n)), eigenes: n.id === q.projekt } } : info;
     } catch (err) { return melde(reply, err); }
   });
 

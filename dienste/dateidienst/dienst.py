@@ -168,7 +168,7 @@ def alle(a: Anfrage, x_schluessel: str | None = Header(default=None)):
     _pruefe(x_schluessel)
     try:
         v, wurzel = _ziel(a.zugang)
-        dateien, offen, abgeschnitten = [], [""], False
+        dateien, ordner, offen, abgeschnitten = [], [], [""], False
         while offen and not abgeschnitten:
             rel = offen.pop()
             for e in smbclient.scandir(_pfad(wurzel, "/".join(t for t in (a.pfad, rel) if t)), **v):
@@ -177,12 +177,13 @@ def alle(a: Anfrage, x_schluessel: str | None = Header(default=None)):
                 i, pfad = e.smb_info, f"{rel}/{e.name}" if rel else e.name
                 if i.file_attributes & 0x10:
                     offen.append(pfad)
+                    ordner.append(pfad)   # auch leere Ordner (Ordnerbaum in „Alle Dateien“)
                 elif len(dateien) >= 20000:
                     abgeschnitten = True
                     break
                 else:
                     dateien.append({"pfad": pfad, "groesse": i.end_of_file, "geaendert": i.last_write_time.isoformat(timespec="seconds")})
-        return {"dateien": dateien, "abgeschnitten": abgeschnitten}
+        return {"dateien": dateien, "ordner": ordner, "abgeschnitten": abgeschnitten}
     except Fehler:
         raise
     except Exception as e:  # noqa: BLE001
@@ -247,6 +248,129 @@ def datei(a: Anfrage, x_schluessel: str | None = Header(default=None)):
 
     return StreamingResponse(stuecke(), media_type="application/octet-stream",
                              headers={"Content-Length": str(s.st_size), "X-Geaendert": _zeit(s.st_mtime)})
+
+
+# ---------- Angaben aus einer Datei (wie bisher in „Alle Dateien“ → Details) ----------
+INFO_GRENZE = 60 * 1024 * 1024
+_PAPIER = [("A0", 841, 1189), ("A1", 594, 841), ("A2", 420, 594), ("A3", 297, 420), ("A4", 210, 297), ("A5", 148, 210)]
+
+
+def _papier(b_pt: float, h_pt: float) -> str:
+    """Seitengröße in Punkt → „A1 quer“, sonst die Maße in mm."""
+    b, h = b_pt * 25.4 / 72, h_pt * 25.4 / 72
+    k, l = sorted((b, h))
+    for n, x, y in _PAPIER:
+        if abs(k - x) <= 6 and abs(l - y) <= 6:
+            return f"{n} {'quer' if b > h else 'hoch'}"
+    return f"{round(b)} × {round(h)} mm"
+
+
+def _bruch(x) -> float | None:
+    try:
+        return float(x)
+    except (TypeError, ValueError, ZeroDivisionError):
+        return None
+
+
+def _exif_datum(t) -> str:
+    t = str(t or "").strip()
+    m = re.match(r"(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d)", t)
+    return f"{m[3]}.{m[2]}.{m[1]} {m[4]}:{m[5]}" if m else ""
+
+
+def _foto_info(daten: bytes):
+    from PIL import Image
+    bild = Image.open(io.BytesIO(daten))
+    ex = bild.getexif()
+    sub = ex.get_ifd(0x8769) if ex else {}
+    gps = ex.get_ifd(0x8825) if ex else {}
+    marke, modell = str(ex.get(271) or "").strip(), str(ex.get(272) or "").strip()
+    belichtung = []
+    if _bruch(sub.get(33437)):
+        belichtung.append(f"f/{_bruch(sub.get(33437)):.1f}".replace(".", ","))
+    if _bruch(sub.get(33434)):
+        z = _bruch(sub.get(33434))
+        belichtung.append(f"1/{round(1 / z)} s" if z < 1 else f"{z:g} s")
+    if sub.get(34855):
+        belichtung.append(f"ISO {sub.get(34855)}")
+    b, h = bild.size
+    A = [["Aufgenommen", _exif_datum(sub.get(36867) or ex.get(306))],
+         ["Kamera", " ".join(x for x in (marke, modell) if x) if not modell.startswith(marke or "#") else modell],
+         ["Brennweite", f"{_bruch(sub.get(37386)):g} mm".replace(".", ",") if _bruch(sub.get(37386)) else ""],
+         ["Belichtung", " · ".join(belichtung)],
+         ["Bildgröße", f"{b} × {h} Pixel"], ["Ausrichtung", "quer" if b > h else "hoch" if h > b else "quadratisch"]]
+    lage = None
+    try:
+        def grad(w, ref):
+            v = float(w[0]) + float(w[1]) / 60 + float(w[2]) / 3600
+            return -v if ref in ("S", "W") else v
+        if gps.get(2) and gps.get(4):
+            lage = [round(grad(gps[2], gps.get(1)), 6), round(grad(gps[4], gps.get(3)), 6)]
+    except (TypeError, ValueError, ZeroDivisionError, IndexError):
+        lage = None
+    return [["Aufnahme", [x for x in A if x[1]]]], lage
+
+
+def _pdf_info(daten: bytes):
+    from pypdf import PdfReader
+    r = PdfReader(io.BytesIO(daten))
+    formate = []
+    for seite in r.pages[:200]:
+        f = _papier(float(seite.mediabox.width), float(seite.mediabox.height))
+        if f not in formate:
+            formate.append(f)
+    m = r.metadata or {}
+    erstellt = re.sub(r"^D:(\d{4})(\d{2})(\d{2})(\d{2})(\d{2}).*", r"\3.\2.\1 \4:\5", str(m.get("/CreationDate") or ""))
+    A = [["Seiten", str(len(r.pages))], ["Format", ", ".join(formate[:4]) + (" …" if len(formate) > 4 else "")],
+         ["Titel", str(m.get("/Title") or "").strip()], ["Verfasser", re.sub(r"^\(?anonymous\)?$", "", str(m.get("/Author") or "").strip())],
+         ["Erstellt mit", str(m.get("/Creator") or m.get("/Producer") or "").strip()[:60]],
+         ["Erstellt am", erstellt if re.match(r"\d\d\.\d\d\.\d{4}", erstellt) else ""], ["Geschützt", "ja" if r.is_encrypted else ""]]
+    return [["PDF", [x for x in A if x[1]]]], None
+
+
+def _office_info(daten: bytes):
+    import zipfile
+    z = zipfile.ZipFile(io.BytesIO(daten))
+    teil = lambda n: z.read(n).decode("utf-8", "replace") if n in z.namelist() else ""   # noqa: E731
+    core, app_, meta = teil("docProps/core.xml"), teil("docProps/app.xml"), teil("meta.xml")
+    tag = lambda x, n: (re.search(rf"<{n}[^>]*>([^<]*)</{n}>", x) or [None, ""])[1].strip()   # noqa: E731
+    geaendert = tag(core, "dcterms:modified") or tag(meta, "dc:date")
+    m = re.match(r"(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)", geaendert)
+    blaetter = len([n for n in z.namelist() if n.startswith("xl/worksheets/sheet")])
+    A = [["Titel", tag(core, "dc:title") or tag(meta, "dc:title")], ["Verfasser:in", tag(core, "dc:creator") or tag(meta, "meta:initial-creator")],
+         ["Zuletzt geändert von", tag(core, "cp:lastModifiedBy") or tag(meta, "dc:creator")],
+         ["Geändert am", f"{m[3]}.{m[2]}.{m[1]} {m[4]}:{m[5]}" if m else ""],
+         ["Seiten", tag(app_, "Pages")], ["Folien", tag(app_, "Slides")], ["Tabellenblätter", str(blaetter) if blaetter else ""],
+         ["Programm", (tag(app_, "Application") or tag(meta, "meta:generator"))[:60]]]
+    return [["Dokument", [x for x in A if x[1]]]], None
+
+
+@app.post("/info")
+def info(a: Anfrage, x_schluessel: str | None = Header(default=None)):
+    """Was in einer Datei steht: Fotos (Aufnahme, Kamera, Belichtung, Ort), PDFs (Seiten, Format, Verfasser), Office (Titel, Verfasser:in,
+    Seiten …). Gelesen wird nur bis 60 MB; unbekannte Arten liefern nichts."""
+    _pruefe(x_schluessel)
+    endung = a.pfad.rsplit(".", 1)[-1].lower() if "." in a.pfad else ""
+    lesen = _foto_info if endung in {"jpg", "jpeg", "tif", "tiff", "heic", "png", "webp"} else _pdf_info if endung == "pdf" \
+        else _office_info if endung in {"docx", "xlsx", "pptx", "odt", "ods", "odp"} else None
+    if not lesen:
+        return {"gruppen": [], "gps": None}
+    try:
+        v, wurzel = _ziel(a.zugang)
+        pfad = _pfad(wurzel, a.pfad)
+        if smbclient.stat(pfad, **v).st_size > INFO_GRENZE:
+            return {"gruppen": [], "gps": None}
+        with smbclient.open_file(pfad, mode="rb", share_access="rwd", **v) as f:
+            daten = f.read()
+    except Fehler:
+        raise
+    except Exception as e:  # noqa: BLE001
+        raise _deute(e) from e
+    try:
+        gruppen, lage = lesen(daten)
+    except Exception as e:  # noqa: BLE001 – kaputte oder fremde Datei: keine Angaben, kein Fehler
+        return {"gruppen": [], "gps": None, "fehler": (str(e) or e.__class__.__name__)[:120]}
+    return {"gruppen": [g for g in gruppen if g[1]], "gps": lage}
 
 
 class Vorschau(Anfrage):

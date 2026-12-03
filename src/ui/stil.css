@@ -732,6 +732,9 @@ td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb,
 .schritt-felder { display: grid; gap: calc(10 * var(--px)); margin-top: calc(10 * var(--px)); }
 
 /* Baustein Kacheln (z. B. Adressen) */
+.datei-info { display: flex; flex-direction: column; gap: calc(6 * var(--px)); } .datei-info h4 { margin: calc(6 * var(--px)) 0 0; font-size: .9em; }
+.alle-baum { margin-top: calc(10 * var(--px)); }
+.kachelliste-gruppe { grid-column: 1 / -1; font-weight: 600; color: var(--text-still); font-size: .85em; margin-top: calc(6 * var(--px)); }
 .kachelliste { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--kachel-breite, calc(250 * var(--px))), 1fr)); gap: calc(10 * var(--px)); padding: 0 calc(12 * var(--px)); border-block: calc(12 * var(--px)) solid transparent; align-content: start; overflow: auto; height: 100%; box-sizing: border-box; }
 .kachelliste-eintrag { background: var(--flaeche); border: 1px solid var(--rand); border-radius: calc(calc(12 * var(--px)) * var(--rund)); padding: calc(12 * var(--px)) calc(14 * var(--px)); cursor: pointer; }
 .kachelliste-eintrag:hover { border-color: var(--rand-stark); }

@@ -22,11 +22,11 @@ type Ort = { lat: number; lon: number };
 /** Lage einer Anschrift – einmal gesucht und gemerkt (kern_ort), damit nicht jede Meldung den Kartendienst fragt. */
 async function lage(db: Db, anschrift: string): Promise<Ort | null> {
   if (!anschrift.trim()) return null;
-  const r = (await db.query('select lat, lon from kern_ort where anschrift = $1', [anschrift])).rows[0] as Ort | undefined;
+  const r = (await db.query('select lat, lon from kern_ort where schluessel = $1', [anschrift])).rows[0] as Ort | undefined;
   if (r) return r.lat == null ? null : { lat: Number(r.lat), lon: Number(r.lon) };
   let o: Ort | null = null;
   try { const x = await ortSuchen(anschrift, true); o = { lat: x.lat, lon: x.lon }; } catch { o = null; }
-  await db.query('insert into kern_ort (anschrift, lat, lon) values ($1, $2, $3) on conflict (anschrift) do update set lat = excluded.lat, lon = excluded.lon', [anschrift, o?.lat ?? null, o?.lon ?? null]);
+  await db.query('insert into kern_ort (schluessel, lat, lon) values ($1, $2, $3) on conflict (schluessel) do update set lat = excluded.lat, lon = excluded.lon, geholt = now()', [anschrift, o?.lat ?? null, o?.lon ?? null]);
   return o;
 }
 const anschrift = (p: { strasse?: string; plz?: string; ort?: string }) => [p.strasse, [p.plz, p.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
