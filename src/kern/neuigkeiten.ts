@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-03-rechnung-im-dokument', zeit: '2026-12-03T23:20', stand: 'NEU', app: 'ava', ansicht: 'rechnungen', titel: 'Rechnung prüfen im Dokument',
+    text: 'Liegt die Rechnung der Firma bei der Rechnung (über „Rechnung einlesen …“ oder in der Karte „Rechnung der Firma dazulegen …“), zeigt die Karte sie wie bisher mit der Prüfung darüber: geprüfte Menge, Auftrags-EP, Gesamtpreis und Netto rot über der durchgestrichenen Zahl der Firma, ✔ an stimmenden und ✘ an korrigierten Zeilen, darunter „Zahlbetrag lt. Prüfung“. Die Rechnungsfreigabe hängt sie mit den Korrekturen hinten an (abwählbar).' },
   { id: '2026-12-03-rechnung-einlesen-kette', zeit: '2026-12-03T22:55', stand: '3cd9fca', app: 'ava', ansicht: 'rechnungen', titel: 'Rechnung einlesen – auch aus PDF und Scan',
     text: 'Unter Rechnungen → „Rechnung einlesen …“ jetzt auch PDF, Scan, Foto, Word und Excel der Firma, nicht nur die E-Rechnung. Wie beim Angebot als Kette mit Schiebern: LV (gewählt oder neu aus der Rechnung) → Angebot und Auftrag (wenn es noch keinen gibt) → Rechnung. Nummer, Datum und Summen kommen aus dem Text, die Firma aus den Adressen, die Mengen gehen als „Menge laut Firma“ ins Aufmaß, das Original liegt danach bei der Rechnung.' },
   { id: '2026-12-03-gaeb-2000', zeit: '2026-12-03T22:30', stand: '3cd9fca', app: 'ava', titel: 'GAEB 2000 einlesen (P83, P84, P86)',
