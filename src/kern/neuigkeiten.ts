@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-03-abwesenheit-klick', zeit: '2026-12-03T16:30', stand: 'NEU', app: 'zeiten', ansicht: 'team', titel: 'Zeiten: Abwesenheit anklicken',
+    text: 'Im Kalender „Mitarbeiter:innen“ eine eigene Abwesenheit (wer Urlaub entscheidet: auch die anderer) anklicken: Tage zurückgeben, den ganzen Zeitraum zurücknehmen oder einen Fehleintrag löschen – mit Grund und auf Wunsch einer Nachricht an „den anderen“. Vergangene Tage ändert, wer Urlaub entscheidet. Mit Rückgängig.' },
   { id: '2026-12-03-mein-ordner', zeit: '2026-12-03T16:00', stand: 'NEU', app: 'dateien', ansicht: 'ich', titel: 'Pläne & Dateien: Mein Ordner',
     text: 'Dein eigener Ordner auf dem Dateiserver steht in „Pläne & Dateien“ links unter „Benutzerordner“ – nur für dich sichtbar. Gewählt wird er in Mein Konto (vorgeschlagen ist der Ordner mit deinem Namen). Darin alles wie in „Alle Dateien“, auch Kopieren und Verschieben zwischen Projekt und eigenem Ordner.' },
   { id: '2026-12-03-ziehen-dateien', zeit: '2026-12-03T15:25', stand: '7ba669d', app: 'dateien', ansicht: 'alle', titel: 'Pläne & Dateien: Ziehen wie bisher',

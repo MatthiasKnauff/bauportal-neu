@@ -144,6 +144,24 @@ await a.screenshot({ path: '/tmp/pruef/zeiten-einst.png' });
   const t = M.locator('.zt-team'); ok(await t.count() === 1 && await t.locator('tbody tr').count() >= 1, 'Mitarbeiter:innen: Kalender mit ' + await t.locator('tbody tr').count() + ' Person(en)');
   ok(await t.locator('thead th').count() >= 30, 'eine Spalte je Tag');
   const w = await M.evaluate((m) => m.scrollWidth <= m.clientWidth + 1); ok(w, 'kein waagerechter Rollbalken'); await a.screenshot({ path: '/tmp/pruef/zeiten-team.png' }); }
+// Abwesenheit anklicken (wie bisher): Tage zurückgeben ab dem angeklickten Tag, Rückgängig holt sie zurück
+{ const snap = async () => (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte;
+  const ich = (await snap()).benutzer.find((x) => x.werte.anmeldename === 'mk').id;
+  const befehle = ['2026-12-28', '2026-12-29', '2026-12-30'].map((tag) => ({ id: crypto.randomUUID(), gesehen: 0, objekt: 'zeit_tag', art: 'anlegen', objektId: crypto.randomUUID(), werte: { benutzer: ich, tag, abw: 'frei' } }));
+  await a.request.post('http://localhost:8000/api/befehle', { data: { befehle } });
+  await a.reload(); await a.getByRole('tab', { name: 'Mitarbeiter:innen', exact: true }).click(); await M.locator('.zt-team').waitFor(); await a.waitForTimeout(600);
+  const zelle = M.locator('.zt-team tbody tr').first().locator('td').nth(29);
+  ok(/Klick: zurücknehmen/.test(await zelle.getAttribute('title') ?? ''), 'Abwesenheit im Kalender anklickbar');
+  await zelle.click(); const d = a.getByRole('dialog', { name: /Frei/ }); await d.waitFor({ timeout: 5000 }).catch(() => {});
+  ok(await d.count() === 1 && /28\.12\.2026 – 30\.12\.2026/.test(await d.innerText()), 'Fenster: Frei mit dem ganzen Zeitraum – ' + (await d.count() ? (await d.innerText()).replace(/\s+/g, ' ').slice(0, 160) : 'keins'));
+  await d.getByRole('button', { name: '2 Tage zurückgeben' }).click(); await a.waitForTimeout(1200);
+  const tage = async () => (await snap()).zeit_tag.filter((x) => !x.geloescht && x.werte.benutzer === ich && x.werte.tag >= '2026-12-28' && x.werte.tag <= '2026-12-30').map((x) => `${x.werte.tag.slice(8)}:${x.werte.abw || '-'}`).sort().join(' ');
+  ok(await tage() === '28:frei 29:- 30:-', 'ab dem angeklickten Tag zurückgegeben: ' + await tage());
+  await a.getByRole('button', { name: /Zurück/ }).first().click(); await a.waitForTimeout(1200);
+  ok(await tage() === '28:frei 29:frei 30:frei', 'Rückgängig: wieder frei – ' + await tage());
+  await M.locator('.zt-team tbody tr').first().locator('td').nth(28).click(); const d2 = a.getByRole('dialog', { name: /Frei/ }); await d2.waitFor({ timeout: 5000 }).catch(() => {});
+  await d2.getByRole('radio', { name: 'Löschen' }).click(); await d2.getByRole('button', { name: 'Löschen', exact: true }).click(); await a.waitForTimeout(1200);
+  ok(await tage() === '28:- 29:- 30:-', 'Löschen: alle Tage frei – ' + await tage()); }
 // Auswertung (Büroleitung): Stunden je Projekt und Leistungsphase, Excel
 { const sch = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte, mk = sch.benutzer.find((x) => x.werte.anmeldename === 'mk'), pr = sch.projekt[0];
   await a.request.post('http://localhost:8000/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'zeit_eintrag', art: 'anlegen', objektId: crypto.randomUUID(),

@@ -2598,6 +2598,7 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .zt-team .zt-tr { width: calc(44 * var(--px)); }
 .zt-team .frei, .zt-legende i.frei { background: var(--still-hell); }
 .zt-team td[class*='abw-'], .zt-legende i { font-weight: 600; }
+.zt-team td.klickbar { cursor: pointer; } .zt-team td.klickbar:hover { outline: calc(2 * var(--px)) solid var(--akzent); outline-offset: calc(-2 * var(--px)); }   /* Abwesenheit anklicken: zurücknehmen oder löschen */
 .zt-team .abw-urlaub, .zt-team .abw-urlaub_halb, .zt-legende .abw-urlaub, .zt-legende .abw-urlaub_halb { background: color-mix(in srgb, var(--gut) 26%, var(--flaeche)); }
 .zt-team .abw-krank, .zt-team .abw-kind_krank, .zt-legende .abw-krank, .zt-legende .abw-kind_krank { background: color-mix(in srgb, var(--gefahr) 22%, var(--flaeche)); }
 .zt-team .abw-beantragt, .zt-legende .abw-beantragt { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--gut) 26%, var(--flaeche)) 0 4px, transparent 4px 8px); }

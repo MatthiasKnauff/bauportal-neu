@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import type { Befehl } from '../kern/befehl';
 import type { Modulregister } from '../kern/modul';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
-import { NACHWEIS_KOPF, WIRKUNG, konto, nachweisZeilen, teamTage, personAus, sollMin, tage as tageVon, type Tag } from '../module/zeiten/rechnen';
+import { ABW, NACHWEIS_KOPF, WIRKUNG, konto, nachweisZeilen, teamTage, personAus, sollMin, tage as tageVon, type Tag } from '../module/zeiten/rechnen';
 import { SYSTEM, darf, type Absender, type Db } from './db';
 import { ALLES_GESEHEN, Ablehnung, vorgangAusfuehren } from './protokoll';
 import { zeitenSummen } from './honorar';
@@ -131,6 +131,103 @@ export function zeitenRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     else throw new Ablehnung('Unbekannte Entscheidung');
     // Das Programm schreibt die Tage der Person (nur sie selbst darf das sonst) – im Protokoll steht, wer entschieden hat
     await vorgangAusfuehren(e.db, e.register, { ...SYSTEM, name: `${wer.name} (Urlaubsantrag)` }, befehle);
+    e.nachBefehlen();
+    return { ok: true };
+  });
+
+  // Abwesenheit zurücknehmen oder löschen (wie bisher, 17.11.2026): Klick auf eine Abwesenheit im Kalender „Mitarbeiter:innen“ –
+  // Tage zurückgeben · ganzen Zeitraum · löschen (nur Fehleinträge), wen benachrichtigen, Grund. Ändern darf die Person selbst (ab heute)
+  // und, wer Urlaub entscheidet (auch Vergangenes). Das Programm schreibt die Tage (wie beim Entscheiden), Rückgängig über /zurueck.
+  type Lage = { benutzer: string; name: string; art: string; von: string; bis: string; tage: string[]; T: Map<string, { id: string; abw: string }>; antrag?: Antrag; offen: boolean; ab: string; alles: boolean };
+  const lageVon = async (wer: Absender, benutzer: string, tag: string): Promise<Lage> => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(tag)) throw new Ablehnung('Tag fehlt');
+    const alles = await entscheidet(e.db, wer);
+    if (benutzer !== wer.id && !alles) throw new Ablehnung('Abwesenheiten anderer ändert, wer Urlaub entscheidet');
+    const b = (await e.db.query('select name from "o_benutzer" where id = $1 and not geloescht', [benutzer])).rows[0] as { name: string } | undefined;
+    if (!b) throw new Ablehnung('Die Person gibt es nicht (mehr)');
+    const p = await personVon(e.db, benutzer), l = await land(e.db);
+    const T = new Map(((await e.db.query('select id, tag, abw from "o_zeit_tag" where benutzer = $1 and not geloescht', [benutzer])).rows as { id: string; tag: string; abw: string }[]).map((t) => [t.tag, t]));
+    const A = (await e.db.query(`select a.*, b.name from "o_zeit_antrag" a join "o_benutzer" b on b.id = a.benutzer where a.benutzer = $1 and not a.geloescht and a.status in ('offen', 'genehmigt') and a.von <= $2 and a.bis >= $2`, [benutzer, tag])).rows as Antrag[];
+    const art = T.get(tag)?.abw ?? '';
+    const offenerAntrag = !art ? A.find((x) => x.status === 'offen') : undefined;
+    if (!art && !offenerAntrag) throw new Ablehnung('An diesem Tag ist keine Abwesenheit eingetragen');
+    let von = tag, bis = tag, tage: string[];
+    if (offenerAntrag) { von = offenerAntrag.von; bis = offenerAntrag.bis; tage = arbeitstage(p, l, von, bis); }
+    else {
+      // der zusammenhängende Zeitraum mit derselben Art – Wochenenden und Feiertage dazwischen unterbrechen ihn nicht
+      const schritt = (t: string, d: number) => { const x = new Date(`${t}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + d); return x.toISOString().slice(0, 10); };
+      for (const d of [-1, 1]) for (let t = schritt(tag, d), n = 0; n < 120; t = schritt(t, d), n++) {
+        if (T.get(t)?.abw === art) { if (d < 0) von = t; else bis = t; continue; }
+        if (sollMin(p, t, l) > 0) break;
+      }
+      tage = tageVon(von, bis).filter((t) => T.get(t)?.abw === art);
+    }
+    const antrag = offenerAntrag ?? A.find((x) => x.status === 'genehmigt' && x.art === art);
+    return { benutzer, name: b.name, art: offenerAntrag ? offenerAntrag.art : art, von, bis, tage, T, antrag, offen: !!offenerAntrag, ab: alles ? '' : heute(), alles };
+  };
+  const artText = (a: string) => ABW.find(([w]) => w === a)?.[1] ?? a;
+  app.get('/api/zeiten/abwesenheit', { preHandler: e.nurAngemeldet }, async (req) => {
+    const q = req.query as { benutzer?: string; tag?: string }, wer = req.benutzer!;
+    const x = await lageVon(wer, String(q.benutzer || wer.id), String(q.tag ?? ''));
+    // wen benachrichtigen – vorgeschlagen ist „der andere“: die Person, wenn jemand anderes ändert; sonst, wer den Antrag genehmigt hat
+    const an: { id: string; name: string; rolle: string; vor: boolean }[] = [];
+    if (x.benutzer !== wer.id) an.push({ id: x.benutzer, name: x.name, rolle: 'die Person', vor: true });
+    else if (x.antrag?.entschieden_von) {
+      const g = (await e.db.query('select id, name from "o_benutzer" where name = $1 and not geloescht and id <> $2 limit 1', [x.antrag.entschieden_von, wer.id])).rows[0] as { id: string; name: string } | undefined;
+      if (g) an.push({ id: g.id, name: g.name, rolle: 'hat genehmigt', vor: true });
+    }
+    return { benutzer: x.benutzer, name: x.name, art: x.art, artText: artText(x.art), von: x.von, bis: x.bis, tage: x.tage, offen: x.offen, ab: x.ab, an,
+      antrag: x.antrag ? { status: x.antrag.status, entschieden_von: x.antrag.entschieden_von } : null };
+  });
+  type Rueck = { objekt: 'zeit_tag' | 'zeit_antrag'; id: string; art: Befehl['art']; werte?: Record<string, unknown> };
+  app.post('/api/zeiten/abwesenheit', { preHandler: e.nurAngemeldet }, async (req) => {
+    const b = (req.body ?? {}) as { benutzer?: string; tag?: string; aktion?: string; tage?: string[]; an?: string[]; grund?: string }, wer = req.benutzer!;
+    const x = await lageVon(wer, String(b.benutzer || wer.id), String(b.tag ?? ''));
+    const aktion = String(b.aktion ?? ''), grund = String(b.grund ?? '').trim().slice(0, 300);
+    if (!['tage', 'ganz', 'loeschen'].includes(aktion) || (aktion === 'tage' && x.offen)) throw new Ablehnung('Unbekannte Aktion');
+    const wahl = aktion === 'tage' ? x.tage.filter((t) => (b.tage ?? []).includes(t)) : x.tage;
+    if (x.ab && wahl.some((t) => t < x.ab)) throw new Ablehnung('Vergangene Tage ändert, wer Urlaub entscheidet');
+    if (aktion === 'tage' && !wahl.length) throw new Ablehnung('Bitte Tage wählen');
+    const bef = (objekt: string, art: Befehl['art'], objektId: string, werte?: Record<string, unknown>): Befehl => ({ id: randomUUID(), objekt, art, objektId, ...(werte ? { werte: werte as Befehl['werte'] } : {}), gesehen: ALLES_GESEHEN });
+    const befehle: Befehl[] = [], rueck: Rueck[] = [];
+    for (const t of wahl) { const z = x.T.get(t); if (z && z.abw) { befehle.push(bef('zeit_tag', 'aendern', z.id, { abw: '' })); rueck.push({ objekt: 'zeit_tag', id: z.id, art: 'aendern', werte: { abw: z.abw } }); } }
+    const a = x.antrag, halb = x.art === 'urlaub_halb' ? 0.5 : 1, n = String(wahl.length * halb).replace('.', ',');
+    let text: string;
+    if (aktion === 'loeschen') {
+      if (a) { befehle.push(bef('zeit_antrag', 'loeschen', a.id)); rueck.push({ objekt: 'zeit_antrag', id: a.id, art: 'wiederherstellen' }); }
+      text = `${artText(x.art)} gelöscht`;
+    } else if (aktion === 'ganz' || (a && wahl.length === x.tage.length)) {
+      if (a) { befehle.push(bef('zeit_antrag', 'aendern', a.id, { status: 'zurueckgezogen' })); rueck.push({ objekt: 'zeit_antrag', id: a.id, art: 'aendern', werte: { status: a.status } }); }
+      text = `${artText(x.art)} zurückgenommen`;
+    } else {
+      if (a) { const notiz = `${a.notiz ? `${a.notiz}\n` : ''}teilweise zurückgenommen: ${n} T`; befehle.push(bef('zeit_antrag', 'aendern', a.id, { notiz })); rueck.push({ objekt: 'zeit_antrag', id: a.id, art: 'aendern', werte: { notiz: a.notiz ?? '' } }); }
+      text = `${n} Tag${n === '1' ? '' : 'e'} ${artText(x.art)} zurückgegeben`;
+    }
+    // benachrichtigen über die eine Versandstelle (Postausgang, gebündelt) – nur die Vorgeschlagenen bzw. Gewählten mit Mailadresse
+    const ids = (b.an ?? []).filter((i) => typeof i === 'string');
+    if (ids.length) for (const z of (await e.db.query('select email from "o_benutzer" where id = any($1::uuid[]) and not geloescht', [ids])).rows as { email: string }[]) {
+      if (!String(z.email ?? '').includes('@')) continue;
+      befehle.push(bef('nachricht', 'anlegen', randomUUID(), { an: z.email, betreff: `${text}: ${x.name}`, art: 'mitteilung', automatisch: true, stand: 'wartet', quelle: `abwesenheit|${x.benutzer}`,
+        text: `${text} – ${x.name}, ${x.von === x.bis ? x.von : `${x.von} bis ${x.bis}`} (von ${wer.name}).${grund ? `\nGrund: ${grund}` : ''}` }));
+    }
+    await vorgangAusfuehren(e.db, e.register, { ...SYSTEM, name: `${wer.name} (Abwesenheit${grund ? `: ${grund}` : ''})` }, befehle);
+    e.nachBefehlen();
+    return { text, rueck: { benutzer: x.benutzer, schritte: rueck } };
+  });
+  // Rückgängig: nur Tage und Anträge dieser Person, nur die Felder, die das Zurücknehmen ändert
+  app.post('/api/zeiten/abwesenheit/zurueck', { preHandler: e.nurAngemeldet }, async (req) => {
+    const b = (req.body ?? {}) as { benutzer?: string; schritte?: Rueck[] }, wer = req.benutzer!, benutzer = String(b.benutzer ?? '');
+    if (benutzer !== wer.id && !(await entscheidet(e.db, wer))) throw new Ablehnung('Abwesenheiten anderer ändert, wer Urlaub entscheidet');
+    const befehle: Befehl[] = [];
+    for (const s of b.schritte ?? []) {
+      const tabelle = s.objekt === 'zeit_tag' ? 'o_zeit_tag' : s.objekt === 'zeit_antrag' ? 'o_zeit_antrag' : null;
+      if (!tabelle || !(await e.db.query(`select 1 from "${tabelle}" where id = $1 and benutzer = $2`, [s.id, benutzer])).rowCount) throw new Ablehnung('Das lässt sich nicht zurücknehmen');
+      const erlaubt = s.objekt === 'zeit_tag' ? ['abw'] : ['status', 'notiz'], w = Object.fromEntries(Object.entries(s.werte ?? {}).filter(([k]) => erlaubt.includes(k)));
+      if (('abw' in w && !ABW.some(([x]) => x === w.abw)) || ('status' in w && !['offen', 'genehmigt'].includes(String(w.status)))) throw new Ablehnung('Das lässt sich nicht zurücknehmen');
+      if (s.art === 'wiederherstellen' && s.objekt === 'zeit_antrag') befehle.push({ id: randomUUID(), objekt: s.objekt, art: 'wiederherstellen', objektId: s.id, gesehen: ALLES_GESEHEN });
+      else if (s.art === 'aendern' && Object.keys(w).length) befehle.push({ id: randomUUID(), objekt: s.objekt, art: 'aendern', objektId: s.id, werte: w as Befehl['werte'], gesehen: ALLES_GESEHEN });
+    }
+    await vorgangAusfuehren(e.db, e.register, { ...SYSTEM, name: `${wer.name} (Abwesenheit rückgängig)` }, befehle);
     e.nachBefehlen();
     return { ok: true };
   });

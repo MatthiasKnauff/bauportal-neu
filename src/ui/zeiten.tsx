@@ -1,6 +1,7 @@
 // App Zeiten (wie bisher): Mein Tag (Kommen, Gehen, Pause, Abwesenheit, Zeiten je Projekt und Tätigkeit, Bestätigen), Woche, Monat &
 // Urlaub (Abwesenheiten im Kalender, Zeitkonto). Jede:r sieht nur die eigenen Tage. Die Rechnung: module/zeiten/rechnen.ts; das eigene
 // Arbeitszeitmodell kommt vom Server (/api/zeiten/ich), die Einstellungen des Büros aus „zeit_einstellung“.
+import { AbwesenheitFenster, abwesenheitOeffnen } from './abwesenheit';
 import { For, Show, createMemo, createResource, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Feld, ObjektModell, Wert } from '../kern/modell';
@@ -397,7 +398,7 @@ function Monatsleiste(p: { nachher?: () => void }) {
 type TeamPerson = { id: string; name: string; abw: Record<string, string>; soll_woche?: number; urlaub?: number; genommen?: number; rest?: number; krank?: number | null };
 function Team(_: Mitte) {
   const monat = () => tag().slice(0, 7);
-  const [d] = createResource(monat, (m) => ruf<{ alles: boolean; personen: TeamPerson[] }>(`/api/zeiten/team?monat=${m}`).catch((e: Error) => { hinweis(e.message, { art: 'fehler' }); return { alles: false, personen: [] }; }));
+  const [d, { refetch }] = createResource(monat, (m) => ruf<{ alles: boolean; personen: TeamPerson[] }>(`/api/zeiten/team?monat=${m}`).catch((e: Error) => { hinweis(e.message, { art: 'fehler' }); return { alles: false, personen: [] }; }));
   const T = createMemo(() => { const [j, m] = monat().split('-').map(Number) as [number, number]; return tage(`${monat()}-01`, new Date(Date.UTC(j, m, 0)).toISOString().slice(0, 10)); });
   const frei = (t: string) => { const w = new Date(`${t}T12:00:00Z`).getUTCDay(); return w === 0 || w === 6 || !!feiertag(t, land()); };
   const n = (v: number | undefined) => String(v ?? 0).replace('.', ',');
@@ -413,10 +414,14 @@ function Team(_: Mitte) {
           <tbody><For each={d()!.personen}>{(x) => <tr>
             <td class="zt-tn" title={info(x)}>{x.name}</td>
             <For each={T()}>{(t) => { const a = x.abw[t]; const k = a ? TEAM_ART[a] ?? ['•', ABW.find(([w]) => w === a)?.[1] ?? a] : null;
-              return <td classList={{ frei: frei(t), [`abw-${a && TEAM_ART[a] ? a : 'weg'}`]: !!a }} title={k ? `${tagname(t)}: ${k[1]}` : undefined}>{k?.[0] ?? ''}</td>; }}</For>
+              // eigene oder (wer Urlaub entscheidet) fremde Abwesenheit: Klick → zurücknehmen oder löschen (wie bisher)
+              const klick = !!a && a !== 'weg';
+              return <td classList={{ frei: frei(t), [`abw-${a && TEAM_ART[a] ? a : 'weg'}`]: !!a, klickbar: klick }} title={k ? `${tagname(t)}: ${k[1]}${klick ? ' – Klick: zurücknehmen oder löschen' : ''}` : undefined}
+                onClick={klick ? () => abwesenheitOeffnen(x.id, t, () => void refetch()) : undefined}>{k?.[0] ?? ''}</td>; }}</For>
             <Show when={d()!.alles}><td class="zt-tr">{x.rest != null ? n(x.rest) : ''}</td></Show>
           </tr>}</For></tbody>
         </table>
+        <AbwesenheitFenster />
         <p class="zt-legende"><For each={Object.entries(TEAM_ART).filter(([k]) => !d()!.alles || k !== 'weg')}>{([k, [z, t]]) => <span><i class={`abw-${k}`}>{z}</i>{t}</span>}</For><span><i class="frei" />Wochenende / Feiertag</span></p>
         <p class="still-text klein-text">{d()!.alles ? 'Den Namen berühren: Soll, Urlaubskonto und Krankheitstage. Wer im Kalender steht, regeln Arbeitszeitmodell („aus“) und Personal („kein Personalstatus“).' : 'Bei Kolleg:innen steht nur, dass sie nicht da sind – den Grund sehen, wer Urlaub entscheidet, und die Person selbst.'}</p>
       </Show>
