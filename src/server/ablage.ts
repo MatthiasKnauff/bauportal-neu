@@ -76,10 +76,10 @@ export const entfernung = ([a, b]: [number, number], [c, d]: [number, number]) =
 };
 
 /** Was der Dateidienst im Dateisystem ändert – danach gilt die gespeicherte Dateiliste der Ordner darüber nicht mehr. */
-const SCHREIBEND = new Set(['/schreiben', '/verschieben', '/ersetzen', '/vorlage', '/loeschen', '/umbenennen', '/ordner']);
+const SCHREIBEND = new Set(['/schreiben', '/verschieben', '/ersetzen', '/vorlage', '/aktion']);
 const geschrieben: { pfad: string; zeit: number }[] = [];
 export async function dienst(pfad: string, body: unknown, zeit = 60000): Promise<Response> {
-  if (SCHREIBEND.has(pfad)) { const b = body as { pfad?: string; nach?: string }; for (const x of [b.pfad, b.nach]) if (x) geschrieben.push({ pfad: x, zeit: Date.now() }); geschrieben.splice(0, Math.max(0, geschrieben.length - 500)); }
+  if (SCHREIBEND.has(pfad)) { const b = body as { pfad?: string; nach?: string; ziel?: string; pfade?: string[] }; for (const x of [b.pfad, b.nach, b.ziel, ...(b.pfade ?? [])]) if (x) geschrieben.push({ pfad: x, zeit: Date.now() }); geschrieben.splice(0, Math.max(0, geschrieben.length - 500)); }
   let r: Response;
   try {
     r = await fetch(`${process.env.DATEIDIENST_URL ?? 'http://dateidienst:8000'}${pfad}`, {
@@ -430,6 +430,53 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; umgebung: string
         join kern_ort o on o.schluessel = trim(coalesce(p.plz, '') || ' ' || coalesce(p.ort, '')) where not p.geloescht and o.lat is not null`)).rows as { id: string; name: string; lat: number; lon: number }[];
       const m = (o: { lat: number; lon: number }) => entfernung(info!.gps!, [o.lat, o.lon]), n = orte.sort((a, b) => m(a) - m(b))[0];
       return n ? { ...info, naehe: { projekt: n.name, meter: Math.round(m(n)), eigenes: n.id === q.projekt } } : info;
+    } catch (err) { return melde(reply, err); }
+  });
+
+  // Dateien ändern wie bisher in „Alle Dateien“: Kopieren, Verschieben (auch in ein anderes Projekt), Umbenennen, Neuer Ordner, Löschen in
+  // den Papierkorb (30 Tage), Wiederherstellen. Jede Aktion gibt die Schritte zurück, mit denen Rückgängig sie umkehrt. Der Testserver
+  // ändert die Ablage nie.
+  type Schritt = { art: 'verschieben' | 'kopieren' | 'umbenennen' | 'ordner' | 'loeschen' | 'wiederherstellen'; projekt: string; pfade?: string[]; ziel?: string; zielProjekt?: string; name?: string };
+  const ordnerVon = (pf: string) => pf.split('/').slice(0, -1).join('/');
+  const ausfuehrenAktion = async (wer: Benutzer, s: Schritt): Promise<{ neu: string[]; zurueck: Schritt[] }> => {
+    if (nurLesen) throw new Ablehnung('Der Testserver darf den Dateiserver nur lesen – Dateien ändern geht auf dem Produktivserver');
+    if (!(await darf(db, wer, 'dokument', 'schreiben'))) throw new Ablehnung('Dateien ändern darf, wer Dokumente schreiben darf');
+    const quelle = await projektordner(wer, s.projekt), zielP = s.zielProjekt || s.projekt, ziel = zielP === s.projekt ? quelle : await projektordner(wer, zielP);
+    const voll = (o: string, pf: string) => sauber(o, pf), relZiel = (pf: string) => pf.slice(sauber(ziel, '').length + 1);
+    const pfade = (s.pfade ?? []).map((x) => sauber(x));
+    if (pfade.some((x) => !x || x === PAPIERKORB) && s.art !== 'ordner') throw new Ablehnung('Bitte Dateien oder Ordner wählen');
+    const z = await zugang(db), los = async (b: Record<string, unknown>) => ((await (await dienst('/aktion', { zugang: z, ...b }, 600000)).json()) as { neu: string[] }).neu;
+    if (s.art === 'loeschen') {   // in den Papierkorb, mit dem Ordner, aus dem es kam
+      const neu: string[] = [];
+      for (const x of pfade) neu.push(...(await los({ art: 'verschieben', pfade: [voll(quelle, x)], ziel: voll(quelle, [PAPIERKORB, ordnerVon(x)].filter(Boolean).join('/')) })));
+      const rel = neu.map((n) => n.slice(sauber(quelle, '').length + 1));
+      return { neu: rel, zurueck: rel.map((n, i) => ({ art: 'verschieben', projekt: s.projekt, pfade: [n], ziel: ordnerVon(pfade[i]!) })) };
+    }
+    if (s.art === 'wiederherstellen') {
+      const neu: string[] = [];
+      for (const x of pfade) neu.push(...(await los({ art: 'verschieben', pfade: [voll(quelle, x)], ziel: voll(quelle, ordnerVon(x.slice(PAPIERKORB.length + 1))) })));
+      const rel = neu.map((n) => n.slice(sauber(quelle, '').length + 1));
+      return { neu: rel, zurueck: rel.map((n) => ({ art: 'loeschen', projekt: s.projekt, pfade: [n] })) };
+    }
+    if (s.art === 'umbenennen') {
+      const neu = (await los({ art: 'umbenennen', pfade: [voll(quelle, pfade[0]!)], name: s.name ?? '' })).map((n) => n.slice(sauber(quelle, '').length + 1));
+      return { neu, zurueck: [{ art: 'umbenennen', projekt: s.projekt, pfade: neu, name: pfade[0]!.split('/').pop() }] };
+    }
+    if (s.art === 'ordner') {
+      const neu = (await los({ art: 'ordner', ziel: voll(quelle, s.ziel ?? ''), name: s.name ?? '' })).map((n) => n.slice(sauber(quelle, '').length + 1));
+      return { neu, zurueck: neu.map((n) => ({ art: 'loeschen', projekt: s.projekt, pfade: [n] })) };
+    }
+    const neu = (await los({ art: s.art, pfade: pfade.map((x) => voll(quelle, x)), ziel: voll(ziel, s.ziel ?? '') })).map(relZiel);
+    return { neu, zurueck: s.art === 'kopieren' ? [{ art: 'loeschen', projekt: zielP, pfade: neu }]
+      : neu.map((n, i) => ({ art: 'verschieben', projekt: zielP, pfade: [n], ziel: ordnerVon(pfade[i]!), zielProjekt: s.projekt })) };
+  };
+  app.post('/api/ablage/aktion', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+    const b = (req.body ?? {}) as { schritte?: Schritt[] } & Partial<Schritt>;
+    try {
+      // Rückgängig/Wiederholen: mehrere Schritte nacheinander, zurück kommen ihre Gegenschritte (in umgekehrter Reihenfolge)
+      const liste = b.schritte ?? [b as Schritt], neu: string[] = [], zurueck: Schritt[] = [];
+      for (const s of liste) { const r = await ausfuehrenAktion(req.benutzer!, s); neu.push(...r.neu); zurueck.unshift(...r.zurueck); }
+      return { neu, zurueck };
     } catch (err) { return melde(reply, err); }
   });
 

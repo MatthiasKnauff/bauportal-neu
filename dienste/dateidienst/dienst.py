@@ -16,6 +16,7 @@ import threading
 import weakref
 
 import smbclient
+import smbclient.path
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel
@@ -712,6 +713,105 @@ def _verschiebe(v: dict, wurzel: str, quelle: str, nach: str) -> str:
     neu = _neu_schreiben(v, _pfad(wurzel, nach), re.split(r"[\\/]+", quelle)[-1], daten)
     smbclient.remove(quelle, **v)
     return neu
+
+
+class Aktion(BaseModel):
+    """Dateien und Ordner ändern (wie bisher in „Alle Dateien“): Pfade innerhalb der Freigabe.
+    art: kopieren | verschieben (pfade → Ordner ziel), umbenennen (ein pfad → name), ordner (in ziel einen Ordner name anlegen)."""
+    zugang: Zugang
+    art: str
+    pfade: list[str] = []
+    ziel: str = ""
+    name: str = ""
+
+
+def _frei(v: dict, ordner: str, name: str) -> str:
+    """Ein freier Name im Ordner (voller Pfad): name, sonst „ (2)“, „ (3)“ … – überschrieben wird nie."""
+    stamm, punkt, endung = name.rpartition(".")
+    if not punkt or "." not in name[1:]:
+        stamm, punkt, endung = name, "", ""
+    for n in range(1, 1000):
+        neu = name if n == 1 else f"{stamm} ({n}){punkt}{endung}"
+        try:
+            smbclient.stat(f"{ordner}\\{neu}", **v)
+        except SMBOSError:
+            return neu
+    raise Fehler("Für diesen Namen ließ sich kein freier finden", 409)
+
+
+def _kopiere(v: dict, quelle: str, neu: str) -> None:
+    """Datei oder Ordner (mit allem darin) kopieren – Stück für Stück gelesen und geschrieben, geht auf jedem Dateiserver
+    (ohne Kopieren am Server); angelegt wird nur neu, überschrieben nie."""
+    if smbclient.path.isdir(quelle, **v):
+        smbclient.mkdir(neu, **v)
+        for e in smbclient.scandir(quelle, **v):
+            _kopiere(v, f"{quelle}\\{e.name}", f"{neu}\\{e.name}")
+        return
+    with smbclient.open_file(quelle, mode="rb", share_access="r", **v) as f, smbclient.open_file(neu, mode="xb", **v) as g:
+        while teil := f.read(4 * 1024 * 1024):
+            g.write(teil)
+
+
+def _loesche(v: dict, pfad: str) -> None:
+    if smbclient.path.isdir(pfad, **v):
+        for e in smbclient.scandir(pfad, **v):
+            _loesche(v, f"{pfad}\\{e.name}")
+        smbclient.rmdir(pfad, **v)
+    else:
+        smbclient.remove(pfad, **v)
+
+
+def _umlegen(v: dict, quelle: str, neu: str) -> None:
+    """Datei oder Ordner an eine neue Stelle: kopieren, dann das Alte löschen – wie _verschiebe, geht auf jedem Dateiserver."""
+    _kopiere(v, quelle, neu)
+    _loesche(v, quelle)
+
+
+@app.post("/aktion")
+def aktion(a: Aktion, x_schluessel: str | None = Header(default=None)):
+    """Kopieren und Verschieben (auch Ordner, auch in einen anderen Projektordner der Freigabe), Umbenennen, Neuer Ordner. Gibt je
+    Eintrag den neuen Pfad zurück (relativ zur Freigabe) – daraus macht der Server die Schritte für Rückgängig."""
+    _pruefe(x_schluessel)
+    if a.art not in ("kopieren", "verschieben", "umbenennen", "ordner"):
+        raise Fehler("Unbekannte Aktion")
+    if a.name and (re.search(r'[\\/<>:"|?*\x00-\x1f]', a.name) or a.name.strip() in ("", ".", "..")):
+        raise Fehler("Ungültiger Name")
+    try:
+        v, wurzel = _ziel(a.zugang)
+        rel = lambda voll: voll[len(wurzel) + 1:].replace("\\", "/")   # noqa: E731
+        aus = []
+        if a.art == "ordner":
+            ziel = _pfad(wurzel, a.ziel)
+            neu = f"{ziel}\\{_frei(v, ziel, a.name.strip())}"
+            smbclient.mkdir(neu, **v)
+            return {"neu": [rel(neu)]}
+        if a.art == "umbenennen":
+            quelle = _pfad(wurzel, a.pfade[0])
+            neu = f"{quelle.rsplit(chr(92), 1)[0]}\\{a.name.strip()}"
+            try:
+                smbclient.stat(neu, **v)
+                raise Fehler("Diesen Namen gibt es in dem Ordner schon", 409)
+            except SMBOSError:
+                pass
+            _umlegen(v, quelle, neu)
+            return {"neu": [rel(neu)]}
+        ziel = _pfad(wurzel, a.ziel)
+        _ordner_anlegen(v, wurzel, a.ziel)
+        for p in a.pfade:
+            quelle = _pfad(wurzel, p)
+            if ziel == quelle or ziel.startswith(quelle + "\\"):
+                raise Fehler("Ein Ordner lässt sich nicht in sich selbst legen")
+            neu = f"{ziel}\\{_frei(v, ziel, quelle.rsplit(chr(92), 1)[-1])}"
+            if a.art == "verschieben":
+                _umlegen(v, quelle, neu)
+            else:
+                _kopiere(v, quelle, neu)
+            aus.append(rel(neu))
+        return {"neu": aus}
+    except Fehler:
+        raise
+    except Exception as e:  # noqa: BLE001
+        raise _deute(e) from e
 
 
 @app.post("/verschieben")

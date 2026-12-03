@@ -62,5 +62,21 @@ ok((await a.evaluate(() => navigator.clipboard.readText())).endsWith('Fotos/Baus
 await baum.getByText(/^Pläne$/).click(); await a.waitForTimeout(400);
 await a.locator('.kachelliste-eintrag', { hasText: 'Grundriss A2.pdf' }).click(); await a.waitForTimeout(2500);
 { const t = await a.locator('.platz-rechts').innerText(); ok(/Seiten\s*1/.test(t) && /Format\s*A2 quer/.test(t), 'PDF: Seiten und Format A2 quer – ' + t.replace(/\s+/g, ' ').slice(0, 200)); }
+// Dateien ändern wie bisher: Umbenennen (Kontextmenü), Rückgängig, Strg+C / Strg+V in einen Ordner, Entf → Papierkorb, Wiederherstellen
+const zahl = async () => (await a.locator('.zaehler').first().innerText()).match(/(\d+)( von \d+)? Dateien/)?.[0] ?? '';
+await baum.getByText('Fotos', { exact: true }).click(); await a.waitForTimeout(400);
+await a.locator('.kachelliste-eintrag', { hasText: 'Riss.jpg' }).click({ button: 'right' }); await a.getByRole('menuitem', { name: /Umbenennen/ }).click();
+{ const d = a.getByRole('dialog', { name: 'Umbenennen' }); await d.getByLabel('Name').fill('Riss Wand.jpg'); await d.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(2500); }
+ok(await a.locator('.kachelliste-eintrag', { hasText: 'Riss Wand.jpg' }).count() === 1, 'umbenannt in „Riss Wand.jpg“');
+await a.getByRole('button', { name: /Zurück/ }).first().click(); await a.waitForTimeout(2500);
+ok(await a.locator('.kachelliste-eintrag', { hasText: 'Riss.jpg' }).count() === 1, 'Rückgängig: wieder „Riss.jpg“');
+await a.locator('.kachelliste-eintrag', { hasText: 'Alt.jpg' }).click(); await a.keyboard.press('Control+c');
+await baum.getByText('Leer', { exact: true }).click(); await a.waitForTimeout(300); await a.keyboard.press('Control+v'); await a.waitForTimeout(2500);
+ok(/Leer\s*1/.test(await baum.innerText()) && await a.locator('.kachelliste-eintrag', { hasText: 'Alt.jpg' }).count() === 1, 'Strg+C, Strg+V: Alt.jpg in „Leer“ kopiert');
+await a.locator('.kachelliste-eintrag', { hasText: 'Alt.jpg' }).click(); await a.keyboard.press('Delete'); await a.waitForTimeout(2500);
+ok(/Leer\s*0/.test(await baum.innerText()) && /Papierkorb/.test(await baum.innerText()), 'Entf: in den Papierkorb (steht im Baum)');
+await baum.getByText(/Papierkorb/).click(); await a.waitForTimeout(400);
+await a.locator('.kachelliste-eintrag', { hasText: 'Alt.jpg' }).click({ button: 'right' }); await a.getByRole('menuitem', { name: 'Wiederherstellen' }).click(); await a.waitForTimeout(2500);
+ok(/Leer\s*1/.test(await baum.innerText()), 'Wiederherstellen: wieder in „Leer“');
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

@@ -5,7 +5,9 @@ import { freigeben } from './freigaben';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { dateiZeigen } from './baukasten/ansehen';
 import { dateiZiel } from '../kern/skizze';
-import { For, Show, createEffect, createMemo, createResource, createSignal, on, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createResource, createSignal, on, onCleanup, onMount, type JSX } from 'solid-js';
+import { auswahlAnlegen } from './baukasten/auswahl';
+import { dateiMenue, dateiTaste, ordnerMenue, type DateiOrt } from './dateiaktionen';
 import { createStore } from 'solid-js/store';
 import type { Zeile } from '../kern/befehl';
 import type { ObjektModell } from '../kern/modell';
@@ -263,6 +265,12 @@ export function AlleDateien() {
   // sich nur, wenn er gewählt ist
   const [ordner, setOrdner] = createSignal(''), [unter, setUnter] = createSignal(holen('alle.unter', true));
   const imPk = (pf: string) => pf === PAPIERKORB || pf.startsWith(`${PAPIERKORB}/`);
+  // Dateien ändern wie bisher (Kontextmenü, Strg+C/X/V, F2, Entf, Papierkorb) – mehrere mit Strg/Umschalt wählen
+  const auswahl = auswahlAnlegen();
+  const ort = (): DateiOrt => ({ projekt: projekt()!.id, nachher: () => void laden(true) });
+  const markierte = () => (auswahl.anzahl() ? [...auswahl.ids()] : gewaehlt() ? [gewaehlt()!] : []);
+  const taste = (e: KeyboardEvent) => { if (projekt()) dateiTaste(e, ort(), markierte, () => ordner()); };
+  onMount(() => addEventListener('keydown', taste)); onCleanup(() => removeEventListener('keydown', taste));
   const [stoerung, setStoerung] = createSignal('');
   const [bed, setBed] = createSignal<Bedingung>(LEER);   // Sammelfilter wie in den Adressen: Art, Geändert, Ordner – UND, ODER, NICHT
   const [suche, setSuche] = createSignal('');
@@ -333,17 +341,20 @@ export function AlleDateien() {
         baum={<><Filterkaesten bedingung={bed()} arten={arten()} onAendern={setBed} />
           <Seitenliste name="Filter" art="filter" abschnitte={abschnitte()} aktiv={(id) => { const [k, w] = teile(id); return werteIn(bed(), k).includes(w); }}
             nicht={(id) => { const [k, w] = teile(id); return hat(bed(), k, w) && !werteIn(bed(), k).includes(w); }} onWahl={wahl} />
-          <div class="alle-baum"><Baum titel="Ordner" knoten={baumKnoten()} gewaehlt={ordner()} onWahl={(id) => { setOrdner(id); setGewaehlt(null); }} offen={['']} /></div></>}
+          <div class="alle-baum"><Baum titel="Ordner" knoten={baumKnoten()} gewaehlt={ordner()} onWahl={(id) => { setOrdner(id); setGewaehlt(null); auswahl.leeren(); }} offen={['']} knotenMenue={(k) => ordnerMenue(ort(), k.id)} /></div></>}
         inhalt={
           <Show when={!stoerung()} fallback={leer(stoerung())}>
             <Show when={daten()} fallback={leer('Der Projektordner wird gelesen …')}>
               <Show when={form() === 'liste'} fallback={
-                <Kacheln zeilen={zeilen()} gewaehlt={gewaehlt()} breite={kachelBreite()} leer="Keine Dateien zu diesen Filtern." gruppe={(z) => zeitGruppe(String(z.werte.geaendert))} onWahl={(id) => setGewaehlt(id)} onOeffnen={() => rahmen.detailsZeigen()}
+                <Kacheln zeilen={zeilen()} gewaehlt={gewaehlt()} breite={kachelBreite()} leer="Keine Dateien zu diesen Filtern." gruppe={(z) => zeitGruppe(String(z.werte.geaendert))} onWahl={(id) => setGewaehlt(id)}
+                  auswahl={auswahl} auswahlMenue={(e) => zeigeMenue(e, dateiMenue(ort(), [...auswahl.ids()]))} name={(z) => String(z.werte.name)}
+                  zeilenMenue={(z) => dateiMenue(ort(), [z.id], () => zeigen(z.id), () => { location.href = adresse(z.id, true); })} onOeffnen={() => rahmen.detailsZeigen()}
                   inhalt={(z) => <DateiKachel name={String(z.werte.name)} vorschau={MIT_VORSCHAU.includes(endung(String(z.werte.name))) ? vorschauAdresse(projekt()!.id, z.id, String(z.werte.geaendert), kachelBreite()) : undefined} />} />}>
               <Tabelle modell={ALLE} zeilen={zeilen()} gewaehlt={gewaehlt()} reihenfolgeFest onWahl={(id) => { setGewaehlt(id); if (id) rahmen.detailsZeigen(); }}
                 onOeffnen={(z) => zeigen(z.id)} leer="Keine Dateien zu diesen Filtern."
                 zelle={(f, z) => (f.name === 'groesse' ? groesse(Number(z.werte.groesse)) : f.name === 'geaendert' ? zeit(String(z.werte.geaendert)) : String(z.werte[f.name] ?? ''))}
-                zeilenMenue={(z) => [{ titel: 'Öffnen', tun: () => zeigen(z.id) }, { titel: 'Herunterladen', tun: () => { location.href = adresse(z.id, true); } }]} />
+                auswahl={auswahl} auswahlMenue={(e) => zeigeMenue(e, dateiMenue(ort(), [...auswahl.ids()]))}
+                zeilenMenue={(z) => dateiMenue(ort(), [z.id], () => zeigen(z.id), () => { location.href = adresse(z.id, true); })} />
               </Show>
             </Show>
           </Show>

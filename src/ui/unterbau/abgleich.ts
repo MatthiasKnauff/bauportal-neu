@@ -54,7 +54,9 @@ export function ebenenWerte(m: ObjektModell, werte: Werte): (Werte | undefined)[
 export const wirksameWerte = (m: ObjektModell, werte: Werte | undefined): Werte => (werte && m.erben ? wirksam(m, werte, ebenenWerte(m, werte)).werte : werte ?? {});
 const melde = (objekt: string) => zaehlerFuer(objekt)[1]((n) => n + 1);
 
-interface Schritt { gegen: Vorlage[]; wieder: Vorlage[]; titel: string }
+interface Schritt { gegen: Vorlage[]; wieder: Vorlage[]; titel: string;
+  /** Stellschraube: ein Schritt außerhalb der Befehle (z. B. Dateien auf dem Dateiserver) – Rückgängig und Wiederholen rufen diese auf */
+  extern?: { zurueck: () => Promise<void>; wieder: () => Promise<void> } }
 
 let idb: IDBDatabase | null = null;
 let ich: Benutzer;
@@ -274,12 +276,20 @@ function eigenAnwenden(v: Vorlage): void {
   void senden();
 }
 
+/** Einen Schritt außerhalb der Befehle in die Reihe von Rückgängig stellen (z. B. eine Datei verschoben) – dieselbe Reihe, dasselbe ↶. */
+export function schrittExtern(titel: string, extern: NonNullable<Schritt['extern']>): void {
+  zurueck.push({ gegen: [], wieder: [], titel, extern });
+  if (zurueck.length > 200) zurueck.shift();
+  vor.length = 0;
+  setVerlauf({ zurueck: zurueck.length, vor: 0 });
+}
+const zuruecknehmen = (s: Schritt) => { if (s.extern) void s.extern.zurueck().catch((e: Error) => hinweis(e.message, { art: 'fehler' })); else batch(() => { for (const g of s.gegen) eigenAnwenden(g); }); };
 export function rueckgaengig(): void {
   const s = zurueck.pop();
   if (!s) return;
   vor.push(s);
   setVerlauf({ zurueck: zurueck.length, vor: vor.length });
-  batch(() => { for (const g of s.gegen) eigenAnwenden(g); });
+  zuruecknehmen(s);
   hinweis(`Rückgängig: ${s.titel}`);
 }
 /** Die letzten Schritte zum Zurücknehmen, neuester zuerst (Rückgängig ▾ wie bisher). */
@@ -287,7 +297,7 @@ export const letzteSchritte = (n: number): string[] => zurueck.slice(-n).reverse
 /** Bis einschließlich zum n-ten Schritt zurück (1 = nur der letzte) – jeder bleibt einzeln wiederholbar. */
 export function rueckgaengigBis(n: number): void {
   const k = Math.min(n, zurueck.length);
-  for (let i = 0; i < k; i++) { const s = zurueck.pop()!; vor.push(s); batch(() => { for (const g of s.gegen) eigenAnwenden(g); }); }
+  for (let i = 0; i < k; i++) { const s = zurueck.pop()!; vor.push(s); zuruecknehmen(s); }
   setVerlauf({ zurueck: zurueck.length, vor: vor.length });
   if (k) hinweis(k === 1 ? `Rückgängig: ${vor[vor.length - 1]!.titel}` : `${k} Schritte rückgängig`);
 }
@@ -296,7 +306,8 @@ export function wiederholen(): void {
   if (!s) return;
   zurueck.push(s);
   setVerlauf({ zurueck: zurueck.length, vor: vor.length });
-  batch(() => { for (const w of s.wieder) eigenAnwenden(w); });
+  if (s.extern) void s.extern.wieder().catch((e: Error) => hinweis(e.message, { art: 'fehler' }));
+  else batch(() => { for (const w of s.wieder) eigenAnwenden(w); });
   hinweis(`Wiederholt: ${s.titel}`);
 }
 

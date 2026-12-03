@@ -2667,3 +2667,13 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .ho-summen { display: grid; grid-template-columns: 1fr auto; gap: calc(2 * var(--px)) calc(12 * var(--px)); margin: calc(10 * var(--px)) 0; } .ho-summen dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .ho-summen .ho-netto { font-weight: 700; border-top: 1px solid var(--rand-stark); padding-top: calc(3 * var(--px)); }
 .ho-warnungen { margin: calc(6 * var(--px)) 0; padding-left: 1.2em; color: var(--fehler, #c0392b); font-size: .9em; }
+
+/* Plotauftrag (03.12.2026 „hübscher“): Gruppen mit kleiner Überschrift, Sätze und Druck in einer Reihe, die drei Schalter nebeneinander */
+.pl-plot { display: flex; flex-direction: column; gap: calc(14 * var(--px)); }
+.pl-plot section { display: flex; flex-direction: column; gap: calc(8 * var(--px)); padding: calc(12 * var(--px)) calc(14 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(10 * var(--px)) * var(--rund)); background: var(--still-hell); }
+.pl-plot h4 { margin: 0; font-size: calc(12 * var(--px)); text-transform: uppercase; letter-spacing: .04em; color: var(--text-still); }
+.pl-plot-reihe { display: grid; grid-template-columns: calc(110 * var(--px)) 1fr; gap: calc(12 * var(--px)); align-items: end; }
+.pl-plot-schalter { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(8 * var(--px)); }
+.pl-plot-schalter .pl-plot-feld { padding: calc(6 * var(--px)) calc(10 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: var(--flaeche); }
+.pl-plot-hinweis textarea { min-height: calc(60 * var(--px)); }
+.pl-plot-kurz { margin: 0; font-size: .85em; color: var(--text-still); text-align: right; }
