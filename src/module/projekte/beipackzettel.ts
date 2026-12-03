@@ -30,7 +30,7 @@ export const projekt: ObjektModell = {
     { name: 'massnahme', spalte: true, titel: 'Art der Maßnahme', art: 'auswahl', optionen: MASSNAHMEN, kartenBreite: 3, gruppe: 'Projekt' },
     { name: 'nutzung', spalte: true, titel: 'Nutzung', art: 'auswahl', optionen: NUTZUNGEN, eigeneWerte: true, kartenBreite: 3, gruppe: 'Projekt' },
     { name: 'kostenrahmen', titel: 'Kostenrahmen brutto in €', art: 'zahl', kartenBreite: 3, gruppe: 'Projekt' },
-    { name: 'ki_extern_aus', titel: 'Keine externe KI (Vorgabe der Bauherrschaft)', art: 'ja_nein', kartenBreite: 3, gruppe: 'Projekt' },
+    { name: 'ki_extern_aus', titel: 'Keine externe KI (Vorgabe der Bauherrschaft)', art: 'ja_nein', kartenBreite: 3, gruppe: 'Projekt', nurMit: 'ki_extern' },   // erst, wenn eine externe KI eingerichtet ist
     // Bauherr:in und Beteiligte (wie bisher): Kontakte aus den Adressen – keine Rollen an der Beteiligtenliste
     { name: 'bauherrschaft', titel: 'Bauherr:in', art: 'verweis', ziel: 'kontakt', inListe: true, breite: 200, gruppe: 'Bauherr:in' },
     { name: 'bh_vertreter', titel: 'Vertreten durch (z. B. Hausverwaltung, Geschäftsführung)', art: 'verweis', ziel: 'kontakt', gruppe: 'Bauherr:in' },

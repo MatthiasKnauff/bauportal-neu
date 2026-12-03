@@ -11,6 +11,8 @@ interface Lage { x: number; y: number; b?: number; h?: number }
 export function Schwebefenster(p: { titel: string; onZu: () => void; children: JSX.Element; schluessel?: string; breite?: number; hoehe?: number; kopfZusatz?: JSX.Element;
   unter?: HTMLElement;   // öffnet sich direkt unter diesem Element (z. B. unter dem Projektnamen) – die Größe bleibt gemerkt
   ohneKreuz?: boolean;   // ohne × oben (geschlossen wird unten, z. B. „Schließen“)
+  /** ohne eigenen Kopf: der Kopf der Karte darin (.karte-kopf, sonst ihre Reiterzeile) ist der Griff – sonst stünde der Titel doppelt (z. B. abgedockte Details) */
+  kopfAusInhalt?: boolean;
   fuss?: JSX.Element;    // Knöpfe unten (wie bisher z. B. „Neu · Rückgängig … Schließen“ bei den Eigenschaften einer Position)
   /** blättern wie bisher: ↑ ↓ im Kopf; ↑ ↓ (nicht in Feldern), Bild↑/Bild↓ und Alt + ← → */
   blaettern?: { schritt: (s: -1 | 1) => void; vor: boolean; nach: boolean };
@@ -32,8 +34,10 @@ export function Schwebefenster(p: { titel: string; onZu: () => void; children: J
   };
   const ziehen = (e: PointerEvent) => {
     if ((e.target as HTMLElement).closest('button, input')) return;
+    const kopf = p.kopfAusInhalt ? (e.target as HTMLElement).closest('.karte-kopf, .karte-reiter') as HTMLElement | null : e.currentTarget as HTMLElement;
+    if (!kopf) return;
     e.preventDefault();
-    const r = feld.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top, kopf = e.currentTarget as HTMLElement;
+    const r = feld.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
     kopf.setPointerCapture(e.pointerId);
     const bewegen = (m: PointerEvent) => setzen(m.clientX - dx, m.clientY - dy);
     const los = (m: PointerEvent) => { kopf.removeEventListener('pointermove', bewegen); kopf.removeEventListener('pointerup', los); setzen(m.clientX - dx, m.clientY - dy); speichern(); };
@@ -62,14 +66,14 @@ export function Schwebefenster(p: { titel: string; onZu: () => void; children: J
   onCleanup(() => document.removeEventListener('keydown', taste, true));
   // Im Portal: das Fenster liegt über der Seite und erbt nichts von der Stelle, an der es geöffnet wird (z. B. aus der Kopfleiste)
   return (
-    <Portal><div class="schwebefenster" ref={feld} role="dialog" aria-label={p.titel}>
-      <div class="schwebefenster-kopf" onPointerDown={ziehen} title="Am Kopf ziehen, um das Fenster zu verschieben – an der Ecke unten rechts die Größe ändern">
+    <Portal><div class="schwebefenster" classList={{ 'kopf-aus-inhalt': !!p.kopfAusInhalt }} ref={feld} role="dialog" aria-label={p.titel} onPointerDown={p.kopfAusInhalt ? ziehen : undefined}>
+      <Show when={!p.kopfAusInhalt}><div class="schwebefenster-kopf" onPointerDown={ziehen} title="Am Kopf ziehen, um das Fenster zu verschieben – an der Ecke unten rechts die Größe ändern">
         <strong>{p.titel}</strong>{p.kopfZusatz}
         <Show when={p.blaettern}>{(b) => <>
           <button type="button" class="knopf blaetter-pfeil" aria-label="Voriger Eintrag" title="vorheriger Eintrag (↑ oder Bild↑)" disabled={!b().vor} onClick={() => b().schritt(-1)}>↑</button>
           <button type="button" class="knopf blaetter-pfeil" aria-label="Nächster Eintrag" title="nächster Eintrag (↓ oder Bild↓)" disabled={!b().nach} onClick={() => b().schritt(1)}>↓</button></>}</Show>
         <Show when={!p.ohneKreuz}><button type="button" class="knopf still" aria-label="Fenster schließen" title="Schließen (Esc)" onClick={p.onZu}>×</button></Show>
-      </div>
+      </div></Show>
       <div class="schwebefenster-inhalt">{p.children}</div>
       <Show when={p.fuss}><div class="schwebefenster-fuss">{p.fuss}</div></Show>
     </div></Portal>

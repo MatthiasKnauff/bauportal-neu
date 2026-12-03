@@ -19,6 +19,10 @@ ok(Number.isFinite(links) && links > 600 && Math.abs(links - karte.x) < 120, `ei
 await a.getByRole('button', { name: 'Als bewegliches Fenster lösen' }).first().click(); await a.waitForTimeout(600);
 const b = await a.evaluate(() => ({ f: document.querySelector('.schwebefenster').getBoundingClientRect().width, k: document.querySelector('.details-frei > .karte').getBoundingClientRect().width }));
 ok(Math.abs(b.f - b.k) < 4, `Karte füllt das bewegliche Fenster (${Math.round(b.k)} von ${Math.round(b.f)})`);
+ok(await a.locator('.schwebefenster .schwebefenster-kopf').count() === 0 && await a.locator('.schwebefenster .karte-kopf').count() === 1, 'abgedockt: ein Kopf (der der Karte), kein zweiter Titel, kein ×');
+{ const k = await a.locator('.schwebefenster .karte-kopf').boundingBox(), f0 = await a.locator('.schwebefenster').boundingBox();
+  await a.mouse.move(k.x + 40, k.y + k.height / 2); await a.mouse.down(); await a.mouse.move(k.x - 60, k.y + k.height / 2 + 30, { steps: 5 }); await a.mouse.up();
+  const f1 = await a.locator('.schwebefenster').boundingBox(); ok(Math.round(f0.x - f1.x) === 100 && Math.round(f1.y - f0.y) === 30, 'am Kopf der Karte verschiebbar'); }
 await a.getByRole('button', { name: 'Wieder rechts andocken' }).first().click();
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

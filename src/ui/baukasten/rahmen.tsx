@@ -220,7 +220,7 @@ export function Rahmen(p: {
             <div class="platz-rechts">{rechtsInhalt()}</div>
           </Show>
           <Show when={rechtsFrei() && !schmal()}>
-            <Schwebefenster titel={p.detailsTitel ?? 'Details'} schluessel="details" breite={rechtsBreite()} hoehe={560} onZu={() => setRechtsFrei(false)}>
+            <Schwebefenster titel={p.detailsTitel ?? 'Details'} kopfAusInhalt schluessel="details" breite={rechtsBreite()} hoehe={560} onZu={() => setRechtsFrei(false)}>
               <div class="details-frei">{rechtsInhalt()}</div>
             </Schwebefenster>
           </Show>

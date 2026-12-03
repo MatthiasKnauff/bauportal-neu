@@ -2597,3 +2597,4 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .zt-zeiten { table-layout: fixed; width: 100%; }
 .zt-zeiten th:nth-child(-n+2) { width: calc(84 * var(--px)); } .zt-zeiten th:nth-child(4) { width: 24%; } .zt-zeiten th:nth-child(6) { width: calc(56 * var(--px)); } .zt-zeiten th:nth-child(7) { width: calc(90 * var(--px)); }
 .zt-zeiten td:not(.zt-knoepfe) { overflow: hidden; text-overflow: ellipsis; }
+.schwebefenster.kopf-aus-inhalt :is(.karte-kopf, .karte-reiter) { cursor: grab; }

@@ -41,6 +41,7 @@ export interface Feld {
   umkreis?: string;        // bei Ort: das Feld mit der PLZ – dann lässt sich „im Umkreis von 30 km um die Baustelle“ filtern
   grenze?: number;         // höchstens so viele Zeichen (ab Werk Text 300, langer Text 20000) – mehr nur für Daten, die das Programm selbst führt (z. B. Formularfelder eines Vordrucks)
   verborgen?: boolean;     // führt das Programm selbst (z. B. die Reihenfolge) – steht in keiner Karte
+  nurMit?: string;         // Feld gilt nur, wenn es das im Büro gibt (Merkmal, z. B. „ki_extern“: eine externe KI ist eingerichtet) – sonst steht es nirgends
   einheit?: string;        // bei art = zahl: Feld mit der Einheit dieser Menge – die Tabelle zeigt dann unten die Summe der gezeigten Zeilen
   kurz?: string;           // kurzer Titel für den Spaltenkopf (z. B. „Anz.“ statt „Anzahl“); der volle Titel steht als Hinweis daran
   alsListe?: boolean;      // bei art = auswahl: immer als Pulldown (Auswahlliste), auch bei wenigen Werten
@@ -144,7 +145,13 @@ export function pruefeModell(m: ObjektModell): void {
 
 /** Gilt das Feld bei diesen Werten? (Bedingung „wenn“ – z. B. Fragen, die nur beim Bauen im Bestand Sinn haben) */
 /** Gilt das Feld bei diesen Werten? Ein eigener Wert (Feld mit eigeneWerte, Wert nicht unter den Optionen) zählt als „eigen“. */
+/** Merkmale des Büros (z. B. „ki_extern“) – setzt die Oberfläche; ohne Eintrag gilt ein Merkmal als vorhanden (Server, Tests). */
+const merkmale = new Map<string, () => boolean>();
+export const merkmalSetzen = (name: string, da: () => boolean) => { merkmale.set(name, da); };
+export const merkmal = (name: string) => merkmale.get(name)?.() ?? true;
+
 export function gilt(f: Feld, werte: Werte, m?: ObjektModell): boolean {
+  if (f.nurMit && !merkmal(f.nurMit)) return false;
   return Object.entries(f.wenn ?? {}).every(([k, erlaubt]) => {
     const bezug = m?.felder.find((x) => x.name === k);
     return String(werte[k] ?? '').split(',').some((w) => erlaubt.includes(w) || (erlaubt.includes('eigen') && !!w && !!bezug?.eigeneWerte && !bezug.optionen!.some((o) => o.wert === w)));

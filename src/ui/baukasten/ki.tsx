@@ -1,5 +1,6 @@
 // Baustein „KI“: ein Fenster für alle langen Textfelder (der Baustein „Feld“ ruft es auf) und die Einrichtung
 // einer Anbindung in der Verwaltung. Die KI schlägt nur vor – übernommen wird erst nach Bestätigung.
+import { merkmalSetzen } from '../../kern/modell';
 import { For, Show, createResource, createSignal } from 'solid-js';
 import type { Zeile } from '../../kern/befehl';
 import { ausfuehren, sicht } from '../unterbau/abgleich';
@@ -13,6 +14,8 @@ import { geld as eur } from '../../kern/werttext';
 /** Eingeschaltete Anbindungen, die der Benutzer sehen darf – die KI im Büro zuerst. */
 export const kiAnbindungen = (): Zeile[] => Object.values(sicht.ki_anbindung ?? {}).filter((z) => !z.geloescht && z.werte.aktiv === true && z.werte.modell)
   .sort((a, b) => Number(b.werte.art === 'ollama') - Number(a.werte.art === 'ollama') || String(a.werte.name).localeCompare(String(b.werte.name), 'de'));
+// Felder mit nurMit „ki_extern“ (z. B. „Keine externe KI“ am Projekt) gibt es erst, wenn eine externe KI eingerichtet ist
+merkmalSetzen('ki_extern', () => kiAnbindungen().some((z) => z.werte.art !== 'ollama'));
 
 interface Auftrag { titel: string; text: string; aufgaben?: string[] /* Stellschraube „ki“ des Felds: nur diese Aufgaben */; onUebernehmen: (text: string) => void }
 const [auftrag, setAuftrag] = createSignal<Auftrag | null>(null);
