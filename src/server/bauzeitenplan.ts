@@ -17,6 +17,7 @@ import type { PoolClient } from 'pg';
 import type { Befehl } from '../kern/befehl';
 import { altplanLesen, type Altplan } from '../module/bauzeitenplan/austausch';
 import { assistent, katalogAus, type Angaben } from '../module/bauzeitenplan/assistent';
+import { planMitTeilen, type TeilArt } from '../module/bauzeitenplan/teile';
 import { abgleicher, merken, type Vorschau, type Zahl } from './uebernahme';
 import { heuteIso } from '../kern/datum';
 
@@ -133,9 +134,8 @@ export function assistentRouten(app: FastifyInstance, e: { db: Db; register: Mod
       const vorlagen = (await c.query('select * from o_leistungsvorlage where not geloescht')).rows.map((z) => ({ werte: werteAus(e.register.modell('leistungsvorlage')!, z) }));
       const regeln = (await c.query('select * from o_planregel where not geloescht')).rows.map((z) => ({ werte: werteAus(e.register.modell('planregel')!, z) }));
       if (!vorlagen.length || !regeln.length) throw new Ablehnung('Der Assistent braucht die Kataloge „Leistungen für den Bauzeitenplan“ und „Regeln des Planungsassistenten“ – bitte unter Verwaltung → Updates einspielen');
-      const as = assistent(katalogAus(vorlagen, regeln), a);
-      if (!as) throw new Ablehnung('Diese Gebäudeart kennt der Katalog nicht');
-      const p = as.plan();
+      const kat = katalogAus(vorlagen, regeln), as = assistent(kat, a), p = planMitTeilen(kat, a);
+      if (!as || !p) throw new Ablehnung('Diese Gebäudeart kennt der Katalog nicht');
       // Firma aus den Beteiligten des Projekts, wenn deren Aufgabe zum Gewerk passt
       const firmen = (await c.query('select pk.kontakt, pk.aufgabe, k.name from o_projekt_kontakt pk join o_kontakt k on k.id = pk.kontakt where pk.projekt = $1 and not pk.geloescht and not k.geloescht', [v.projekt])).rows as { kontakt: string; aufgabe: string; name: string }[];
       const firma = (gw: string) => (gw ? firmen.find((f) => f.aufgabe && (f.aufgabe.toLowerCase() === gw.toLowerCase() || f.aufgabe.toLowerCase().includes(gw.toLowerCase()))) : undefined);
@@ -153,7 +153,8 @@ export function assistentRouten(app: FastifyInstance, e: { db: Db; register: Mod
       if (zpBefehl?.werte) zpBefehl.werte.assistent = merk;
       else if (zp && zp.assistent !== merk) r.liste.unshift({ id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'zeitplan', art: 'aendern', objektId: zp.id, werte: { assistent: merk } });
       return { ...r, hinweise: [
-        `Bauart: ${as.bauart.n} · ${as.auswahl().size} Leistungen${as.einheiten > 1 ? ` in ${as.einheiten} Einheiten (${a.takt === 'versetzt' ? 'im Takt' : 'parallel'})` : ''}. Die Dauern sind Richtwerte aus Mengen und Fläche – im Plan änderbar.`,
+        (a.teile?.length ?? 0) > 1 ? `Bauart: ${as.bauart.n} · ${a.teile!.length} Gebäudeteile (${a.teile!.map((t) => t.n).join(', ')}) mit je eigenem Ablauf, dazu „Gemeinsames“. Die Dauern sind Richtwerte aus Mengen und Fläche – im Plan änderbar.`
+          : `Bauart: ${as.bauart.n} · ${as.auswahl().size} Leistungen${as.einheiten > 1 ? ` in ${as.einheiten} Einheiten (${a.takt === 'versetzt' ? 'im Takt' : 'parallel'})` : ''}. Die Dauern sind Richtwerte aus Mengen und Fläche – im Plan änderbar.`,
         ...(firmen.length ? [] : ['Firmen kommen aus den Beteiligten des Projekts (Aufgabe = Gewerk) – noch ist niemand beteiligt.']),
         ...r.hinweise.filter((h) => !h.startsWith('Alles Übernommene')),
         'Was der Assistent anlegt, trägt die Marke „übernommen“. Erneut aufrufen passt den Plan an; von Hand Geändertes bleibt.',
@@ -163,8 +164,9 @@ export function assistentRouten(app: FastifyInstance, e: { db: Db; register: Mod
   });
 }
 
-/** Angaben aus dem Browser: nur bekannte Felder, Zahlen als Zahlen. */
-function angabenPruefen(x: Angaben): Angaben {
+const TEIL_ARTEN: TeilArt[] = ['haupt', 'bestand', 'anbau', 'aufstock', 'neu'];
+/** Angaben aus dem Browser: nur bekannte Felder, Zahlen als Zahlen; Gebäudeteile je mit ihren eigenen Angaben (höchstens 12). */
+function angabenPruefen(x: Angaben, tiefe = 0): Angaben {
   const liste = (v: unknown) => (Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string' && s.length < 60).slice(0, 400) : []);
   const zahl = (v: unknown) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : 0);
   const obj = <T,>(v: unknown, f: (w: unknown) => T): Record<string, T> => (v && typeof v === 'object' ? Object.fromEntries(Object.entries(v as Record<string, unknown>).slice(0, 400).map(([k, w]) => [k.slice(0, 60), f(w)])) : {});
@@ -177,5 +179,8 @@ function angabenPruefen(x: Angaben): Angaben {
     ...(zahl(x.faktor) > 0 ? { faktor: Math.min(5, Math.max(0.2, zahl(x.faktor))) } : {}),
     ...(Array.isArray(x.eigene) ? { eigene: x.eigene.slice(0, 100).filter((e) => e && typeof e === 'object' && typeof e.id === 'string' && e.id.startsWith('eigen:') && typeof e.n === 'string' && e.n.trim())
       .map((e) => ({ id: e.id.slice(0, 60), n: e.n.trim().slice(0, 120), ph: String(e.ph ?? '').slice(0, 60), d: Math.min(999, Math.max(1, Math.round(zahl(e.d)) || 1)), gw: String(e.gw ?? '').slice(0, 60) })) } : {}),
+    ...(zahl(x.abGeschoss) > 0 ? { abGeschoss: Math.min(30, Math.round(zahl(x.abGeschoss))) } : {}),
+    ...(!tiefe && Array.isArray(x.teile) ? { teile: x.teile.slice(0, 12).filter((t) => t && typeof t === 'object' && typeof t.k === 'string' && t.angaben && typeof t.angaben === 'object')
+      .map((t) => { const { takt: _t, teile: _x, ...an } = angabenPruefen({ ...(t.angaben as Angaben) }, 1); return { k: t.k.slice(0, 60), n: String(t.n ?? '').slice(0, 120), art: TEIL_ARTEN.includes(t.art) ? t.art : 'neu', angaben: an }; }) } : {}),
   };
 }

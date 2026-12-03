@@ -5,6 +5,7 @@
 // Leistungen, Einheiten parallel oder im Takt. Neu geschrieben; aus dem alten Programm stammen nur die Katalogdaten.
 import type { Wert, Werte } from '../../kern/modell';
 import type { Art } from './rechnung';
+import type { TeilAngaben } from './teile';
 
 export interface KLeistung {
   id: string; n: string; ph: string; gw: string; din: string; sc: 'bau' | 'we'; d: number; fix: boolean; ms: boolean;
@@ -32,6 +33,8 @@ export interface Angaben {
   eigene?: Eigene[];                       // eigene Leistungen je Abschnitt (wie bisher „＋ Leistung“ im Abschnitt)
   geschossweise?: boolean;                 // Rohbau und Treppen je Geschoss (Vorgabe an; aus nur auf Wunsch)
   faktor?: number;                         // Bauzeit-Faktor für alle Überschläge (z. B. 1,2 = 20 % länger); von Hand gesetzte Dauern bleiben
+  abGeschoss?: number;                     // unterstes Geschoss (Aufstockung: über dem Bestand, 2 = 2.OG)
+  teile?: TeilAngaben[];                   // Gebäudeteile (aus dem Gebäudemodell): je Teil ein eigener Ablauf (teile.ts)
 }
 
 const sp = (x: unknown) => String(x ?? '').split(/\s+/).filter(Boolean);
@@ -244,7 +247,7 @@ export function assistent(k0: Katalog, a: Angaben) {
     if (a.geschossweise === false && tw !== 'misch') return { liste, teile, um };
     const df = GR.get('dachform'), mitDach = !!df && lebt(df), flachD = mitDach && wahl('dachform') === 'flach';
     const oben = dg === 'staffel' && (flachD || !mitDach) ? 'staffel' : dg === 'aus' && !flachD ? 'aus' : dg === 'direkt' && !flachD ? 'direkt' : 'none';
-    const G = Array.from({ length: Math.min(30, geschosse) }, (_, i) => (i ? `${i}.OG` : 'EG')), letzt = G.length - 1;
+    const ab = Math.max(0, Math.round(a.abGeschoss ?? 0)), G = Array.from({ length: Math.min(30, geschosse) }, (_, i) => (i + ab ? `${i + ab}.OG` : 'EG')), letzt = G.length - 1;
     const erw = (id: string) => (p!.erw === 'anbau' ? ' Anbau' : p!.erw === 'aufstock' ? (id === 'holz_mont' ? ' Aufstockung' : '') : p!.erw === 'beides' ? (id === 'mauer' ? ' Anbau' : ' Aufstockung') : '');
     const mauer = liste.find((x) => x.id === 'mauer'), holz = liste.find((x) => x.id === 'holz_mont'), treppe = liste.find((x) => x.id === 'treppe');
     const art = (b: KLeistung) => (b.id === 'holz_mont' ? (tw === 'bsp' ? 'bsp' : 'holz') : tw === 'stb' ? 'stb' : 'massiv');

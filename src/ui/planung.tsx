@@ -6,6 +6,7 @@
 // Gerechnet wird mit denselben Bausteinen wie beim Übernehmen (module/bauzeitenplan/assistent.ts).
 import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import { angabenAusGebaeude, assistent, katalogAus, type Angaben, type KLeistung } from '../module/bauzeitenplan/assistent';
+import { teileAus } from '../module/bauzeitenplan/teile';
 import { gilt, type Feld } from '../kern/modell';
 import type { Zeile } from '../kern/befehl';
 import { ausfuehren, ausfuehrenMehrere, lebende } from './unterbau/abgleich';
@@ -63,7 +64,8 @@ export function Planung(p: { projekt: string; version?: string; gebaeudeVersion?
   };
   const a = createMemo((): Angaben | null => {
     const g = geb(); if (!g) return null;
-    return { ...angabenAusGebaeude(g.werte, bauteile(), geschosse()), ...plan() } as Angaben;
+    const v = gmVersion(), teile = v ? teileAus(g.werte, lebende('gebaeudeteil').filter((t) => t.werte.version === v.id && t.werte.gebaeude === g.id), bauteile(), geschosse()) : [];
+    return { ...angabenAusGebaeude(g.werte, bauteile(), geschosse()), ...plan(), ...(teile.length ? { teile } : {}) } as Angaben;
   });
   const as = createMemo(() => (a() && katalog().leistungen.size ? assistent(katalog(), a()!) : null));
   const gewaehlt = createMemo(() => as()?.auswahl() ?? new Set<string>());
@@ -209,6 +211,7 @@ export function Planung(p: { projekt: string; version?: string; gebaeudeVersion?
     <Show when={katalog().leistungen.size} fallback={<p class="pa-h">Der Assistent braucht die Kataloge „Leistungen für den Bauzeitenplan“ und „Regeln des Planungsassistenten“. {istAdmin() ? 'Bitte unter Verwaltung → Updates einspielen.' : 'Bitte die Verwaltung bitten, sie unter Verwaltung → Updates einzuspielen.'}</p>}>
       <Show when={as()} fallback={geb() ? <p class="pa-h">Diese Gebäudeart kennt der Katalog nicht.</p> : erstWaehlen()}>{(x) => <>
         <p class="pa-h"><b>{gewaehlt().size} Leistungen</b> gewählt{plan().auswahl ? '' : ' – Empfehlung des Katalogs für diese Angaben'}. Die Dauer ist ein Überschlag aus der Größe des Gebäudes.</p>
+        <Show when={(a()?.teile?.length ?? 0) > 1}><p class="pa-h">Mit {a()!.teile!.length} Gebäudeteilen ({a()!.teile!.map((t) => t.n).join(', ')}) bekommt jeder Teil seinen eigenen Ablauf nach seinen Angaben, mit „Beginn“ und „fertig“; Planung, Vorbereitung, Abschluss und die Haustechnik, die es nur einmal gibt, stehen im Block „Gemeinsames“. Was du hier abwählst, fehlt in allen Teilen.</p></Show>
         <div class="pa-lk">
           <label>Bauzeit-Faktor <input inputmode="decimal" aria-label="Bauzeit-Faktor" value={String(plan().faktor ?? 1).replace('.', ',')} title="für alle Leistungen – z. B. 1,2 = 20 % länger (Winter, enge Baustelle); von Hand gesetzte Dauern bleiben"
             onChange={(e) => { const f = Number(e.currentTarget.value.replace(',', '.')); planSetzen({ faktor: f > 0 && Math.abs(f - 1) > 1e-9 ? Math.min(5, Math.max(0.2, f)) : undefined }, 'Bauzeit-Faktor ändern'); }} /></label>

@@ -97,5 +97,19 @@ ok(vg.some((x) => x.werte.name === 'Baumschutz einrichten' && Number(x.werte.dau
 await pa.getByRole('radio', { name: 'Alles auf einer Seite' }).click(); await a.waitForTimeout(500);
 ok(await pa.locator('.pa-sec').count() === 7, 'Alles auf einer Seite: sieben Abschnitte');
 await a.screenshot({ path: '/tmp/pa/neu-planung.png' });
+// Gebäudeteile (wie bisher): ein Anbau bekommt seinen eigenen Ablauf, dazu „Gemeinsames“ – Beginn und fertig je Teil
+{ const O = await S(), g = O.gebaeude.find((x) => !x.geloescht);
+  const r = await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, art: 'anlegen', objekt: 'gebaeudeteil', objektId: crypto.randomUUID(),
+    werte: { projekt: g.werte.projekt, version: g.werte.version, gebaeude: g.id, name: 'Anbau Ost', lage: 'anbau', reihe: 1 } }] } });
+  ok(r.ok(), 'Gebäudeteil angelegt'); await a.waitForTimeout(1200);
+  ok(/2 Gebäudeteilen \(.*Anbau Ost\)/.test(await pa.innerText()), 'Planung nennt die Gebäudeteile');
+  await pa.getByRole('button', { name: /Bauzeitenplan aus den Angaben erzeugen/ }).click();
+  const v2 = a.getByRole('dialog'); await v2.getByRole('button', { name: /Übernehmen/ }).first().waitFor({ timeout: 60000 });
+  ok(/Gebäudeteile/.test(await v2.innerText()), 'Vorschau: Hinweis auf die Gebäudeteile');
+  await v2.getByRole('button', { name: /Übernehmen/ }).first().click(); await a.waitForTimeout(1500);
+  const vg2 = (await S()).vorgang.filter((x) => !x.geloescht), namen = vg2.map((x) => x.werte.name);
+  ok(namen.includes('Gemeinsames') && namen.includes('Anbau Ost') && namen.includes('Anbau Ost – Beginn') && namen.includes('Anbau Ost – fertig'), 'Plan mit Block „Gemeinsames“ und dem Anbau mit Beginn und fertig');
+  ok(vg2.filter((x) => x.werte.teil === 'Anbau Ost' && /Bodenplatte|Fundament/.test(String(x.werte.name))).length > 0 && vg2.filter((x) => x.werte.teil === 'Gemeinsames' && /Baustelleneinrichtung/.test(String(x.werte.name))).length === 2,
+    'Anbau mit eigener Gründung, Baustelleneinrichtung nur einmal (einrichten und räumen)'); }
 ok(fehler.length === 0, 'keine Fehler auf der Seite: ' + fehler.join(' | '));
 await br.close();
