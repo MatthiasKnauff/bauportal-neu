@@ -6,7 +6,7 @@ import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
 import { lvZeilen, maskeLesen, nummerieren, type LvZeile } from '../module/ava/lvbaum';
 import { abgleichen, quelleVon, teilplan, type Abgleich, type LvZeilePlan } from '../module/ava/lvplan';
-import { MODELL, bauteileInsLv, modellCodes } from '../module/ava/modellplan';
+import { MODELL, bauteileInsLv, modellCodes, gliederungLesen } from '../module/ava/modellplan';
 import { positionenGeholt, positionenZu } from './positionen';
 import { insLvArt, tuerenInsLv } from '../module/ava/tueren';
 import { geltendeVersion } from './projekt';
@@ -16,7 +16,8 @@ import { hinweis } from './unterbau/meldungen';
 
 /** Eine Quelle: `teil` – das LV gleicht nur ab, was es von ihr übernommen hat (das Modell geht auf mehrere LVs). */
 /** `bereit`: alles Nötige ist geholt (z. B. die Positionen der Aufbauten aus dem Baukasten) – vorher wird nicht abgeglichen. */
-export interface LvQuelle { id: string; titel: string; plan: () => LvZeilePlan[]; teil?: boolean; bereit?: () => boolean }
+export interface LvQuelle { id: string; titel: string; plan: (lv?: Zeile) => LvZeilePlan[];   // lv: für dessen Gliederung (Gebäudemodell, Kostenermittlung)
+  teil?: boolean; bereit?: () => boolean }
 
 export const positionenVon = (lv: string) => lebende('lv_position').filter((z) => z.werte.lv === lv && !z.werte.nachtrag);
 
@@ -31,9 +32,9 @@ export function modellBauteile(projekt: string): Zeile[] {
 }
 export const modellQuelle = (projekt: string): LvQuelle => ({
   id: MODELL, titel: 'dem Gebäudemodell', teil: true,
-  plan: () => {
+  plan: (lv) => {
     const b = modellBauteile(projekt), a = sicht.aufbau ?? {}, s = lebende('aufbau_schicht');
-    return bauteileInsLv(b, a, s, sicht.kostengruppe ?? {}, positionenZu(modellCodes(b, a, s)));
+    return bauteileInsLv(b, a, s, sicht.kostengruppe ?? {}, positionenZu(modellCodes(b, a, s)), undefined, gliederungLesen(lv?.werte.kosten_gliederung));
   },
   bereit: () => positionenGeholt(modellCodes(modellBauteile(projekt), sicht.aufbau ?? {}, lebende('aufbau_schicht'))),
 });
@@ -44,7 +45,7 @@ export const tuerQuelle = (liste: Zeile): LvQuelle => ({
 /** Alle Quellen, die ein LV des Projekts speisen können. */
 export const quellenVon = (projekt: string): LvQuelle[] => [modellQuelle(projekt), ...lebende('tuerliste').filter((l) => l.werte.projekt === projekt).map(tuerQuelle)];
 
-const planFuer = (lv: Zeile, q: LvQuelle, gewaehlt?: Set<string>) => (q.teil ? teilplan(q.plan(), positionenVon(lv.id), q.id, gewaehlt) : q.plan());
+const planFuer = (lv: Zeile, q: LvQuelle, gewaehlt?: Set<string>) => (q.teil ? teilplan(q.plan(lv), positionenVon(lv.id), q.id, gewaehlt) : q.plan(lv));
 export const lvAbgleich = (lv: Zeile, q: LvQuelle, gewaehlt?: Set<string>): Abgleich => abgleichen(planFuer(lv, q, gewaehlt), positionenVon(lv.id), q.id);
 
 /** Gleiche Segmente am Anfang zweier Schlüssel. */

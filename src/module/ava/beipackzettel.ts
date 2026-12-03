@@ -43,6 +43,8 @@ export const lv: ObjektModell = {
     // „Nicht vergeben“ wie bisher mit Grund und Tag (zurücknehmen im Preisspiegel)
     { name: 'nicht_vergeben_grund', titel: 'Nicht vergeben, weil', art: 'auswahl', optionen: NICHT_GRUENDE, kartenBreite: 4, gruppe: 'Leistungsverzeichnis', wenn: { status: ['aufgehoben'] } },
     { name: 'versand_ohne_x83', titel: 'GAEB-Datei nicht mitschicken', art: 'ja_nein', verborgen: true },
+    // Gliederung aus Gebäudemodell bzw. Kostenermittlung (modellplan.ts gliederungText) – der Abgleich nimmt dieselbe
+    { name: 'kosten_gliederung', titel: 'Gliederung aus den Bauteilen', art: 'text', verborgen: true },
     { name: 'versand_ohne', titel: 'Unterlagen, die nicht mitgehen', art: 'text', verborgen: true },   // Kennungen der Dokumente „a,b“
     { name: 'versand_texte', titel: 'Eigene Versandtexte (je Lauf)', art: 'langtext', verborgen: true },   // JSON {lauf: {betreff, text}} – „Text für dieses LV merken“
     { name: 'nicht_vergeben_am', titel: 'am', art: 'datum', kartenBreite: 2, gruppe: 'Leistungsverzeichnis', wenn: { status: ['aufgehoben'] } },

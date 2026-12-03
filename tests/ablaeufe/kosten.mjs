@@ -99,6 +99,20 @@ ok(mitEp.length >= 1, `Positionen mit Schätzpreis: ${mitEp.length}`);
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Aus Baukosten' }).click();
 const ab = a.getByRole('dialog', { name: 'Aus Baukosten' }); await ab.getByRole('button', { name: 'Übernehmen' }).click();
 await a.getByText(/schon auf dem Stand der Kostenermittlung/).waitFor({ timeout: 5000 }).then(() => ok(true, '„Aus Baukosten“: LV ist schon auf dem Stand der Kostenermittlung'), () => ok(false, '„Aus Baukosten“: Meldung fehlt'));
+// Gliederung (wie bisher zwei Schalter): im LV mit Positionen aus den Bauteilen fest; ein neues LV je Leistung
+{ const ab2 = a.getByRole('dialog', { name: 'Aus Baukosten' }); await ab2.waitFor();
+  ok(await ab2.getByRole('radio', { name: /je Leistung/ }).isDisabled() && /steht fest/.test(await ab2.innerText()), 'Aus Baukosten: Gliederung fest, solange Positionen aus den Bauteilen im LV sind');
+  await ab2.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300); }
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'LV', exact: true }).click();
+{ const nd2 = a.getByRole('dialog', { name: 'Neues Leistungsverzeichnis' }); await nd2.getByRole('radio', { name: /Aus der Kostenermittlung/ }).check();
+  await nd2.getByRole('radio', { name: /je Leistung/ }).click(); await nd2.getByRole('radio', { name: 'Leistungsbereich' }).click();
+  await nd2.getByRole('button', { name: 'Anlegen' }).click(); await nd2.waitFor({ state: 'detached' }); await a.waitForTimeout(800);
+  const S2 = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte;
+  const lv2 = S2.lv.filter((l) => l.werte.kosten_gliederung).sort((x, y) => String(y.werte.nummer).localeCompare(String(x.werte.nummer)))[0];
+  const pos2 = S2.lv_position.filter((x) => x.werte.lv === lv2?.id && !x.geloescht);
+  ok(lv2?.werte.kosten_gliederung === 'leistung/gliederung/lb' && pos2.some((x) => x.werte.art === 'titel') && pos2.every((x) => String(x.werte.quelle).startsWith('modell|L|')),
+    `Neues LV je Leistung, Titel nach Leistungsbereich (${lv2?.werte.kosten_gliederung}, ${pos2.length} Zeilen)`);
+  ok(pos2.filter((x) => x.werte.art === 'normal').every((x) => /aus: /.test(String(x.werte.langtext ?? ''))), 'je Leistung: Herkunft im Langtext („aus: …“)'); }
 // Handy: sehr knapp, nur ansehen (gemeinsamer Handy-Baustein)
 { const h = await (await br.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
   h.on('pageerror', (e) => fehler.push('Handy JS: ' + e.message));

@@ -9,7 +9,7 @@ import { lvAbgleichen, modellBauteile, modellQuelle, positionenVon } from './lvq
 
 export function ModellInsLv(p: { lv: Zeile }) {
   const projekt = String(p.lv.werte.projekt);
-  const q = modellQuelle(projekt), plan = createMemo(() => q.plan());
+  const q = modellQuelle(projekt), plan = createMemo(() => q.plan(p.lv));
   const imLv = createMemo(() => new Set(positionenVon(p.lv.id).filter((x) => quelleVon(x) === MODELL).map((x) => String(x.werte.quelle))));
   const [wahl, setWahl] = createSignal<Set<string>>(new Set());
   const ohne = () => ohneAufbau(modellBauteile(projekt));
@@ -18,6 +18,7 @@ export function ModellInsLv(p: { lv: Zeile }) {
     const aus: { titel: string; schluessel: string; aufbauten: { titel: string; schluessel: string; pos: { schluessel: string; text: string; menge: string }[] }[] }[] = [];
     for (const z of plan()) {
       if (z.art === 'titel') { aus.push({ titel: z.kurztext, schluessel: z.schluessel, aufbauten: [] }); continue; }
+      if (!aus.length) aus.push({ titel: 'Ohne Titel (eine Ebene)', schluessel: MODELL, aufbauten: [] });   // Gliederung „eine Ebene“: keine Titel
       const a = aus[aus.length - 1]!.aufbauten, k = z.schluessel.split('|').slice(0, 3).join('|');   // Schlüssel des Aufbaus
       if (z.art === 'hinweis') { a.push({ titel: z.kurztext.replace(/^Aufbau /, ''), schluessel: k, pos: [] }); continue; }
       if (a[a.length - 1]?.schluessel !== k) a.push({ titel: z.kurztext, schluessel: k, pos: [] });   // Aufbau ohne Schichten: eine Position

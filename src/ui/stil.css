@@ -2445,6 +2445,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .ws-ergebnis p { margin: calc(4 * var(--px)) 0; }
 .ws-grafik { display: block; margin-top: calc(8 * var(--px)); width: 100%; height: auto; background: var(--flaeche); border: 1px solid var(--rand); border-radius: calc(calc(6 * var(--px)) * var(--rund)); }
 .ws-klein { font-size: 10px; fill: var(--text-still); }
+.neues-lv-gliederung { display: grid; gap: calc(6 * var(--px)); margin-top: calc(10 * var(--px)); }
 .neues-lv-kgs { display: flex; flex-wrap: wrap; gap: calc(4 * var(--px)) calc(16 * var(--px)); }
 /* Korb der Baudaten (wie bisher): gesammelte Positionen – Zeile in der Liste gekennzeichnet, Reiter „Korb“ rechts */
 tr.im-korb > td:first-child { box-shadow: inset calc(3 * var(--px)) 0 0 var(--akzent); }

@@ -6,7 +6,7 @@
 // Fenster und Türen gehen über die Fenster- & Türliste; Bauteile ohne Aufbau kommen erst, wenn sie einen haben.
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 import type { Werte } from '../../kern/modell';
-import type { LvZeilePlan } from './lvplan';
+import { abdruck, type LvZeilePlan } from './lvplan';
 import { teileLesen, type Teil } from '../gebaeudemodell/baukasten';
 
 type E = { id: string; werte: Werte };
@@ -30,53 +30,102 @@ export function modellCodes(bauteile: E[], aufbauten: Record<string, E | undefin
 
 const posText = (w: Werte | undefined) => [t(w, 'grundtext'), t(w, 'langtext')].filter(Boolean).join('\n');
 
+/** Gliederung des LV (wie bisher beim LV aus der Kostenermittlung, besprochen am 13.11.2026): zwei Schalter statt eines Untertitels je Bauteil.
+ *  bloecke „aufbau“: je Aufbau ein Block mit seinen Schichten (Hinweis mit der Schichtenfolge) · „leistung“: gleiche Leistung aus mehreren
+ *  Aufbauten wird eine Position (Mengen addiert, Herkunft im Langtext), Blöcke nach Gruppe der Positionsdatenbank (Beton, Schalung …).
+ *  ebenen „gliederung“: Titel und je Block ein Untertitel (bei „aufbau“ der Hinweis) · „eine“: keine Titel, jeder Block mit Hinweistext als Überschrift.
+ *  titel „kg“ | „lb“: Titel nach Kostengruppe (DIN 276) oder Leistungsbereich – Leistungsbereich nur mit „leistung“. */
+export interface LvGliederung { bloecke: 'aufbau' | 'leistung'; ebenen: 'gliederung' | 'eine'; titel: 'kg' | 'lb' }
+export const GLIEDERUNG_AB_WERK: LvGliederung = { bloecke: 'aufbau', ebenen: 'gliederung', titel: 'kg' };
+/** Am LV gemerkt („leistung/eine/lb“), damit der Abgleich später dieselbe Gliederung nimmt. */
+export const gliederungText = (g: LvGliederung) => `${g.bloecke}/${g.ebenen}/${g.titel}`;
+export function gliederungLesen(t: unknown): LvGliederung {
+  const [b, e, ti] = String(t ?? '').split('/');
+  return { bloecke: b === 'leistung' ? 'leistung' : 'aufbau', ebenen: e === 'eine' ? 'eine' : 'gliederung', titel: ti === 'lb' ? 'lb' : 'kg' };
+}
+
+type Pos = LvZeilePlan & { bereich: string; gruppe: string; aufbauName: string; text: string };   // text: Text der Position (ohne Herkunft)
+interface Block { kg: string; kgTitel: string; aufbau: string; hinweis?: LvZeilePlan; pos: Pos[] }
+
 /** `preis`: Schätzpreis je Position (z. B. Mittelpreis × Faktor auf heute) – dann trägt jede Position aus dem Baukasten ihren EP mit (LV aus der Kostenermittlung). */
 export function bauteileInsLv(bauteile: E[], aufbauten: Record<string, E | undefined>, schichten: E[], kgs: Record<string, E | undefined>, positionen: Record<string, Werte | undefined> = {},
-  preis?: (w: Werte) => number | null): LvZeilePlan[] {
-  const aus: LvZeilePlan[] = [];
+  preis?: (w: Werte) => number | null, gliederung: LvGliederung = GLIEDERUNG_AB_WERK): LvZeilePlan[] {
+  const bloecke: Block[] = [];
   const kgNr = (b: E) => t(kgs[String(b.werte.kostengruppe ?? '')]?.werte, 'nummer') || 'ohne';
   const jeKg = new Map<string, E[]>();
   for (const b of bauteile.filter((x) => nimmt(x) && aufbauten[String(x.werte.aufbau)])) (jeKg.get(kgNr(b)) ?? jeKg.set(kgNr(b), []).get(kgNr(b))!).push(b);
   const nach = [...jeKg.keys()].sort((a, b) => (a === 'ohne' ? 1 : b === 'ohne' ? -1 : a.localeCompare(b, 'de', { numeric: true })));
   for (const kg of nach) {
     const B = jeKg.get(kg)!, k0 = `${MODELL}|${kg}`;
-    const kgZeile = Object.values(kgs).find((x) => t(x?.werte, 'nummer') === kg);
-    aus.push({ schluessel: k0, art: 'titel', kurztext: kg === 'ohne' ? 'ohne Kostengruppe' : [kg, t(kgZeile?.werte, 'name')].filter(Boolean).join(' '), langtext: '', menge: null, einheit: '', herkunft: [] });
+    const kgZeile = Object.values(kgs).find((x) => t(x?.werte, 'nummer') === kg), kgTitel = kg === 'ohne' ? 'ohne Kostengruppe' : [kg, t(kgZeile?.werte, 'name')].filter(Boolean).join(' ');
     const jeAufbau = new Map<string, E[]>();
     for (const b of B) { const a = String(b.werte.aufbau); (jeAufbau.get(a) ?? jeAufbau.set(a, []).get(a)!).push(b); }
     for (const [aid, bts] of [...jeAufbau].sort((x, y) => t(aufbauten[x[0]]?.werte, 'name').localeCompare(t(aufbauten[y[0]]?.werte, 'name'), 'de'))) {
       const a = aufbauten[aid]!, S = schichten.filter((s) => s.werte.aufbau === aid).sort((x, y) => Number(x.werte.reihe ?? 0) - Number(y.werte.reihe ?? 0));
-      const dicke = S.reduce((s, x) => s + (Number(x.werte.dicke) || 0), 0);
-      if (S.length) aus.push({ schluessel: `${k0}|${aid}`, art: 'hinweis', kurztext: `Aufbau ${t(a.werte, 'name')}`, menge: null, einheit: '', herkunft: [],
-        langtext: [...S.map((s, i) => `${i + 1}. ${schichtText(s)}`), ...(dicke ? [`Gesamtdicke ${zahl(dicke, 1)} cm`] : [])].join('\n') });
+      const dicke = S.reduce((s, x) => s + (Number(x.werte.dicke) || 0), 0), an = t(a.werte, 'name');
+      const blk: Block = { kg, kgTitel, aufbau: aid, pos: [], ...(S.length ? { hinweis: { schluessel: `${k0}|${aid}`, art: 'hinweis' as const, kurztext: `Aufbau ${an}`, menge: null, einheit: '', herkunft: [],
+        langtext: [...S.map((s, i) => `${i + 1}. ${schichtText(s)}`), ...(dicke ? [`Gesamtdicke ${zahl(dicke, 1)} cm`] : [])].join('\n') } } : {}) };
+      bloecke.push(blk);
       const namen = [...new Set(bts.map((b) => t(b.werte, 'name')).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'de', { numeric: true }));
       const jeEinheit = new Map<string, E[]>();
       for (const b of bts) { const e = t(b.werte, 'einheit') || 'm2'; (jeEinheit.get(e) ?? jeEinheit.set(e, []).get(e)!).push(b); }
       const bauteileText = `Bauteile: ${namen.length > 12 ? `${namen.slice(0, 12).join(', ')} … (${namen.length})` : namen.join(', ')}`;
       const menge = (be: E[]) => Math.round(be.reduce((x, b) => x + (Number(b.werte.menge) || 0), 0) * 100) / 100;
+      const dazu = (z: LvZeilePlan, w?: Werte) => blk.pos.push({ ...z, bereich: t(w, 'bereich'), gruppe: t(w, 'gruppe'), aufbauName: an, text: posText(w) });
       // ohne Schichten (z. B. vom Assistenten geschätzt): eine Position für den ganzen Aufbau
-      if (!S.length) for (const [e, be] of jeEinheit) aus.push({ schluessel: `${k0}|${aid}|-|${e}`, art: 'normal', kurztext: t(a.werte, 'name'), einheit: EINHEIT[e] ?? e, menge: menge(be), langtext: bauteileText, herkunft: be.map((b) => b.id) });
+      if (!S.length) for (const [e, be] of jeEinheit) dazu({ schluessel: `${k0}|${aid}|-|${e}`, art: 'normal', kurztext: an, einheit: EINHEIT[e] ?? e, menge: menge(be), langtext: bauteileText, herkunft: be.map((b) => b.id) });
       // Positionen aus dem Baukasten: Menge = Bauteilmenge × Faktor, Text und Einheit von der Position
       const ausTeilen = (k: string, teile: Teil[], vor: string) => {
         for (const [code, f] of teile) for (const [e, be] of jeEinheit) {
           const w = positionen[code];
-          aus.push({ schluessel: `${k}|${code}|${e}`, art: 'normal', kurztext: t(w, 'kurz') || `Position ${code}`, einheit: t(w, 'einheit') || (EINHEIT[e] ?? e),
+          dazu({ schluessel: `${k}|${code}|${e}`, art: 'normal', kurztext: t(w, 'kurz') || `Position ${code}`, einheit: t(w, 'einheit') || (EINHEIT[e] ?? e),
             katalog: code, menge: Math.round(menge(be) * f * 100) / 100, langtext: [posText(w), `${vor}\n${bauteileText}`].filter(Boolean).join('\n\n'), herkunft: be.map((b) => b.id),
-            ...(preis && w ? { ep: preis(w) } : {}) });
+            ...(preis && w ? { ep: preis(w) } : {}) }, w);
         }
       };
       S.forEach((s, i) => {
         const teile = teileLesen(s.werte.teile);
-        if (teile.length) { ausTeilen(`${k0}|${aid}|${s.id}`, teile, `Gemäß vorangegangenem Aufbau „${t(a.werte, 'name')}“, ${schichtText(s)}.`); return; }
-        for (const [e, be] of jeEinheit) {
-          aus.push({
-            schluessel: `${k0}|${aid}|${s.id}|${e}`, art: 'normal', kurztext: schichtText(s), einheit: EINHEIT[e] ?? e,
-            menge: menge(be), langtext: `Gemäß vorangegangenem Aufbau „${t(a.werte, 'name')}“, Schicht ${i + 1} von ${S.length}.\n${bauteileText}`,
-            herkunft: be.map((b) => b.id),
-          });
-        }
+        if (teile.length) { ausTeilen(`${k0}|${aid}|${s.id}`, teile, `Gemäß vorangegangenem Aufbau „${an}“, ${schichtText(s)}.`); return; }
+        for (const [e, be] of jeEinheit) dazu({ schluessel: `${k0}|${aid}|${s.id}|${e}`, art: 'normal', kurztext: schichtText(s), einheit: EINHEIT[e] ?? e,
+          menge: menge(be), langtext: `Gemäß vorangegangenem Aufbau „${an}“, Schicht ${i + 1} von ${S.length}.\n${bauteileText}`, herkunft: be.map((b) => b.id) });
       });
-      ausTeilen(`${k0}|${aid}|fest`, teileLesen(a.werte.teile), `Gehört zum Aufbau „${t(a.werte, 'name')}“.`);
+      ausTeilen(`${k0}|${aid}|fest`, teileLesen(a.werte.teile), `Gehört zum Aufbau „${an}“.`);
+    }
+  }
+  return gliedern(bloecke, gliederung);
+}
+
+const ohneMeta = ({ bereich: _b, gruppe: _g, aufbauName: _a, text: _t, ...z }: Pos): LvZeilePlan => z;
+/** Blöcke → LV-Zeilen in der gewählten Gliederung. */
+function gliedern(bloecke: Block[], g: LvGliederung): LvZeilePlan[] {
+  const aus: LvZeilePlan[] = [], titelZeile = (schluessel: string, kurztext: string): LvZeilePlan => ({ schluessel, art: 'titel', kurztext, langtext: '', menge: null, einheit: '', herkunft: [] });
+  if (g.bloecke === 'aufbau') {
+    let kg = '';
+    for (const b of bloecke) {
+      if (g.ebenen === 'gliederung' && b.kg !== kg) { kg = b.kg; aus.push(titelZeile(`${MODELL}|${b.kg}`, b.kgTitel)); }
+      if (b.hinweis) aus.push(b.hinweis);
+      aus.push(...b.pos.map(ohneMeta));
+    }
+    return aus;
+  }
+  // je Leistung: gleiche Position (Katalog bzw. Kurztext, Einheit, Schätzpreis) im selben Titel und Block wird eine – Mengen addiert
+  const titelVon = (b: Block, p: Pos) => (g.titel === 'lb' ? p.bereich || b.kgTitel : b.kgTitel), blockVon = (b: Block, p: Pos) => p.gruppe || p.bereich || b.kgTitel;
+  const gruppen = new Map<string, Map<string, { z: LvZeilePlan; aus: [string, number | null, string][] }[]>>();
+  for (const b of bloecke) for (const p of b.pos) {
+    const tk = titelVon(b, p), bk = blockVon(b, p), G = gruppen.get(tk) ?? gruppen.set(tk, new Map()).get(tk)!, L = G.get(bk) ?? G.set(bk, []).get(bk)!;
+    const x = L.find((y) => (y.z.katalog || y.z.kurztext) === (p.katalog || p.kurztext) && y.z.einheit === p.einheit && (y.z.ep ?? null) === (p.ep ?? null));
+    if (x) { x.z.menge = Math.round(((x.z.menge ?? 0) + (p.menge ?? 0)) * 1000) / 1000; x.z.herkunft = [...new Set([...x.z.herkunft, ...p.herkunft])]; x.aus.push([p.aufbauName, p.menge, p.einheit]); continue; }
+    const k = `${MODELL}|L|${tk}|${bk}|${p.katalog || abdruck(p.kurztext)}|${p.einheit}`;
+    L.push({ z: { ...ohneMeta(p), schluessel: k, langtext: p.text }, aus: [[p.aufbauName, p.menge, p.einheit]] });
+  }
+  const mehrere = gruppen.size > 1;
+  for (const [tk, G] of gruppen) {
+    const kt = `${MODELL}|L|${tk}`;
+    if (g.ebenen === 'gliederung') aus.push(titelZeile(kt, tk));
+    for (const [bk, L] of G) {
+      if (g.ebenen === 'gliederung') { if (G.size > 1 || bk !== tk) aus.push(titelZeile(`${kt}|${bk}`, bk)); }
+      else aus.push({ schluessel: `${kt}|${bk}`, art: 'hinweis', kurztext: mehrere && bk !== tk ? `${tk} – ${bk}` : bk, langtext: '', menge: null, einheit: '', herkunft: [] });
+      for (const { z, aus: herk } of L) aus.push({ ...z, langtext: [z.langtext, `aus: ${herk.map(([a, m, e]) => `${a} (${zahl(m ?? 0)} ${e})`).join(' · ')}`].filter(Boolean).join('\n\n') });
     }
   }
   return aus;

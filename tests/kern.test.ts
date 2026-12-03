@@ -2023,6 +2023,33 @@ test('Gebäudemodell → LV: Titel je KG, Aufbau als Hinweis, je Schicht eine Po
   assert.deepEqual(m.bauteileInsLv([B[2]!], aufbauten, [], kgs).map((x) => [x.art, x.kurztext, x.menge]), [['titel', '350 Decken', null], ['normal', 'Decke Stahlbeton', 120]]);
 });
 
+test('LV aus der Kostenermittlung: Gliederung je Leistung oder je Aufbau, eine Ebene oder mit Titeln (wie bisher)', async () => {
+  const m = await import('../src/module/ava/modellplan');
+  const z = (id: string, w: Record<string, unknown>) => ({ id, werte: w as Werte });
+  const kgs = { k330: z('k330', { nummer: '330', name: 'Außenwände' }), k350: z('k350', { nummer: '350', name: 'Decken' }) };
+  const aufbauten = { aw: z('aw', { name: 'AW Beton' }), de: z('de', { name: 'Decke Beton' }) };
+  const pos = { B1: { kurz: 'Beton C25/30', einheit: 'm3', bereich: '013 Betonarbeiten', gruppe: 'Beton' }, S1: { kurz: 'Schalung', einheit: 'm2', bereich: '013 Betonarbeiten', gruppe: 'Schalung' },
+    D1: { kurz: 'Dämmung', einheit: 'm2', bereich: '039 Trockenbau', gruppe: 'Dämmung' } };
+  const S = [z('s1', { aufbau: 'aw', material: 'Beton', dicke: 20, reihe: 1, teile: JSON.stringify([['B1', 0.2], ['S1', 2]]) }), z('s2', { aufbau: 'aw', material: 'Dämmung', dicke: 10, reihe: 2, teile: JSON.stringify([['D1', 1]]) }),
+    z('s3', { aufbau: 'de', material: 'Beton', dicke: 20, reihe: 1, teile: JSON.stringify([['B1', 0.2]]) })];
+  const B = [z('b1', { name: 'Wand', kostengruppe: 'k330', aufbau: 'aw', menge: 100, einheit: 'm2' }), z('b2', { name: 'Decke', kostengruppe: 'k350', aufbau: 'de', menge: 50, einheit: 'm2' })];
+  const ab = m.bauteileInsLv(B, aufbauten, S, kgs, pos);
+  assert.deepEqual(ab.map((x) => x.art), ['titel', 'hinweis', 'normal', 'normal', 'normal', 'titel', 'hinweis', 'normal'], 'ab Werk: je Aufbau wie bisher');
+  // je Leistung, Titel nach Leistungsbereich: Beton aus Wand und Decke wird eine Position (20 + 10 m³)
+  const lb = m.bauteileInsLv(B, aufbauten, S, kgs, pos, undefined, { bloecke: 'leistung', ebenen: 'gliederung', titel: 'lb' });
+  assert.deepEqual(lb.map((x) => [x.art, x.kurztext, x.menge]), [
+    ['titel', '013 Betonarbeiten', null], ['titel', 'Beton', null], ['normal', 'Beton C25/30', 30], ['titel', 'Schalung', null], ['normal', 'Schalung', 200],
+    ['titel', '039 Trockenbau', null], ['titel', 'Dämmung', null], ['normal', 'Dämmung', 100]]);
+  assert.match(lb[2]!.langtext, /aus: AW Beton \(20 m3\) · Decke Beton \(10 m3\)/);
+  assert.deepEqual(lb[2]!.herkunft, ['b1', 'b2']);
+  assert.ok(lb[1]!.schluessel.startsWith(`${lb[0]!.schluessel}|`), 'Untertitel unter dem Titel (Schlüssel)');
+  // eine Ebene: keine Titel, je Block ein Hinweis als Überschrift (bei mehreren Titeln mit dem Titel davor)
+  const eine = m.bauteileInsLv(B, aufbauten, S, kgs, pos, undefined, { bloecke: 'leistung', ebenen: 'eine', titel: 'lb' });
+  assert.deepEqual(eine.filter((x) => x.art !== 'normal').map((x) => [x.art, x.kurztext]), [['hinweis', '013 Betonarbeiten – Beton'], ['hinweis', '013 Betonarbeiten – Schalung'], ['hinweis', '039 Trockenbau – Dämmung']]);
+  // je Aufbau in einer Ebene: nur die Hinweise der Aufbauten
+  assert.deepEqual(m.bauteileInsLv(B, aufbauten, S, kgs, pos, undefined, { bloecke: 'aufbau', ebenen: 'eine', titel: 'kg' }).filter((x) => x.art !== 'normal').map((x) => x.art), ['hinweis', 'hinweis']);
+});
+
 test('Bauteil-Baukasten: Vorlage → Aufbau, Preis aus den Positionen, LV-Positionen je Position mit Faktor', async () => {
   const k = await import('../src/module/gebaeudemodell/baukasten');
   const m = await import('../src/module/ava/modellplan');

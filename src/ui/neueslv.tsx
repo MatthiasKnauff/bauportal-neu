@@ -4,6 +4,7 @@ import { For, Show, createSignal } from 'solid-js';
 import { kostenWahl } from './baukosten';
 import { lvAbgleichen } from './lvquelle';
 import type { Vorlage, Zeile } from '../kern/befehl';
+import { gliederungText } from '../module/ava/modellplan';
 import type { Wert } from '../kern/modell';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Dialog } from './baukasten/dialog';
@@ -39,7 +40,7 @@ export function NeuesLv(p: { projekt: string; onZu: () => void; onFertig: (lv: s
     if (!kw.bereit()) return;
     const vorlage = kw.version();
     const bez = name().trim() || String(sicht.gewerk?.[String(gewerk() ?? '')]?.werte.name ?? '') || `Aus ${String(vorlage?.werte.name ?? 'Kostenermittlung')}`;
-    const id = neueKennung(), werte = { projekt: p.projekt, nummer: nr().trim(), name: bez, gewerk: gewerk() ?? null, status: 'bearbeitung' };
+    const id = neueKennung(), werte = { projekt: p.projekt, nummer: nr().trim(), name: bez, gewerk: gewerk() ?? null, status: 'bearbeitung', kosten_gliederung: gliederungText(kw.gliederung()) };
     if (lvAbgleichen({ id, werte } as unknown as Zeile, kq, kq.alle(), [{ objekt: 'lv', art: 'anlegen', objektId: id, werte }])) { p.onZu(); p.onFertig(id, 'kosten'); }
   };
   const ok = () => {
