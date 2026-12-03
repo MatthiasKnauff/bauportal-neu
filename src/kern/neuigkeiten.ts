@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-03-akquise-insprojekt', zeit: '2026-12-03T17:50', stand: 'NEU', app: 'akquise', ansicht: 'akquisen', titel: 'Akquise: Dateien ins Projekt',
+    text: 'Nach dem Umwandeln in ein Projekt: „Dateien ins Projekt verschieben …“ in der Karte der Akquise – „Verschieben nach“ mit dem neuen Projekt vorgewählt, den Ordner darin wählst du.' },
   { id: '2026-12-03-plaene-bauherr', zeit: '2026-12-03T17:40', stand: 'NEU', app: 'dateien', ansicht: 'plaene', titel: 'Pläne: Für Bauherr:in …',
     text: 'Die gewählten Pläne (dieser Index) lassen sich wie bisher mit „Für Bauherr:in …“ freigeben – über das Partnerportal: ein persönlicher Link mit Ablaufdatum, jederzeit zurückziehbar.' },
   { id: '2026-12-03-akquise-dateien', zeit: '2026-12-03T17:30', stand: '5d5568e', app: 'akquise', ansicht: 'akquisen', titel: 'Akquise: Dateien',

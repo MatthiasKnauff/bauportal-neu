@@ -39,7 +39,7 @@ async function aktion(s: Schritt, titel: string, nachher: () => void): Promise<s
 const [ablage, setAblage] = createSignal<{ art: 'kopieren' | 'verschieben'; projekt: string; pfade: string[] } | null>(null);
 // Fenster: Name (Umbenennen, Neuer Ordner) und „… nach“
 const [nameFrage, setNameFrage] = createSignal<{ titel: string; wert: string; ok: (n: string) => void } | null>(null);
-const [nachFrage, setNachFrage] = createSignal<{ art: 'kopieren' | 'verschieben'; projekt: string; pfade: string[]; nachher: () => void } | null>(null);
+const [nachFrage, setNachFrage] = createSignal<{ art: 'kopieren' | 'verschieben'; projekt: string; pfade: string[]; nachher: () => void; zielProjekt?: string } | null>(null);
 
 export interface DateiOrt { projekt: string; nachher: () => void }
 const titelVon = (pfade: string[]) => (pfade.length > 1 ? `${pfade.length} Einträge` : `„${name(pfade[0]!)}“`);
@@ -54,7 +54,8 @@ export const umbenennen = (o: DateiOrt, pfad: string) => setNameFrage({ titel: '
 export const neuerOrdner = (o: DateiOrt, ziel: string) => setNameFrage({ titel: 'Neuer Ordner', wert: 'Neuer Ordner', ok: (n) => void aktion({ art: 'ordner', projekt: o.projekt, ziel, name: n }, `Ordner „${n}“ angelegt`, o.nachher) });
 export const loeschen = (o: DateiOrt, pfade: string[]) => { if (pfade.length) void aktion({ art: 'loeschen', projekt: o.projekt, pfade }, `${titelVon(pfade)} in den Papierkorb gelegt`, o.nachher); };
 export const wiederherstellen = (o: DateiOrt, pfade: string[]) => { if (pfade.length) void aktion({ art: 'wiederherstellen', projekt: o.projekt, pfade }, `${titelVon(pfade)} wiederhergestellt`, o.nachher); };
-export const nach = (o: DateiOrt, pfade: string[], art: 'kopieren' | 'verschieben') => setNachFrage({ art, projekt: o.projekt, pfade, nachher: o.nachher });
+/** zielProjekt: vorgewählt (z. B. das Projekt, in das eine Akquise umgewandelt wurde) – sonst derselbe Ort */
+export const nach = (o: DateiOrt, pfade: string[], art: 'kopieren' | 'verschieben', zielProjekt?: string) => setNachFrage({ art, projekt: o.projekt, pfade, nachher: o.nachher, zielProjekt });
 
 // Ziehen wie bisher: Dateien (Kacheln, Zeilen) auf einen Ordner im Baum – verschieben, mit Strg kopieren
 let zug: { projekt: string; pfade: string[] } | null = null;
@@ -134,7 +135,7 @@ export function DateiAktionenFenster() {
         <label class="feld"><span>Name</span><input value={text()} aria-label="Name" onInput={(e) => setText(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') ok(); }}
           ref={(el) => setTimeout(() => { el.focus(); const i = el.value.lastIndexOf('.'); el.setSelectionRange(0, i > 0 ? i : el.value.length); })} /></label>
       </Dialog>; }}</Show>
-    <Show when={nachFrage()} keyed>{(f) => { setZielProjekt(f.projekt); setZielOrdner('');
+    <Show when={nachFrage()} keyed>{(f) => { setZielProjekt(f.zielProjekt ?? f.projekt); setZielOrdner('');
       const wurzel = () => (zielProjekt() === 'ich' ? mein()?.ordner ?? 'Mein Ordner' : String(lebende('projekt').find((p) => p.id === zielProjekt())?.werte.ordner ?? 'Projektordner'));
       const ok = () => { setNachFrage(null); void aktion({ art: f.art, projekt: f.projekt, pfade: f.pfade, ziel: zielOrdner(), zielProjekt: zielProjekt() }, `${titelVon(f.pfade)} ${f.art === 'kopieren' ? 'kopiert' : 'verschoben'}${zielProjekt() !== f.projekt ? (zielProjekt() === 'ich' ? ' (Mein Ordner)' : ' (anderes Projekt)') : ''}`, f.nachher); };
       return <Dialog titel={f.art === 'kopieren' ? 'Kopieren nach' : 'Verschieben nach'} unter={titelVon(f.pfade)} breite={520} onAbbrechen={() => setNachFrage(null)}

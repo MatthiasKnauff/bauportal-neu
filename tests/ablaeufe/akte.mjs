@@ -51,5 +51,15 @@ await a.evaluate(() => { const dt = new DataTransfer(); dt.items.add(new File(['
 await a.waitForTimeout(2500);
 ok(existsSync(`${SMB}/Akquise/Anbau Müller/Anfrage.txt`) && await a.getByRole('row', { name: /Anfrage\.txt/ }).count() === 1, 'Akquise: hineingezogen und gleich in der Liste');
 ok((await ruf('/api/schnappschuss')).d.objekte.akquise.find((x) => x.werte.name === 'Anbau Müller')?.werte.ordner === 'Anbau Müller', 'Ordner an der Akquise festgehalten');
+// nach dem Umwandeln: „Dateien ins Projekt verschieben …“ – Verschieben nach mit dem Projekt vorgewählt
+{ const ob = `akq-${Date.now()}`; mkdirSync(`${SMB}/${ob}`, { recursive: true });
+  const pr = (await ruf('/api/schnappschuss')).d.objekte.projekt[0].id, aq = (await ruf('/api/schnappschuss')).d.objekte.akquise.find((x) => x.werte.name === 'Anbau Müller').id;
+  await bef({ objekt: 'projekt', art: 'aendern', objektId: pr, werte: { ordner: ob } }); await bef({ objekt: 'akquise', art: 'aendern', objektId: aq, werte: { projekt: pr, stand: 'zusage' } });
+  await a.goto(B + '/?app=akquise&ansicht=akquisen'); await a.waitForTimeout(1500);
+  await a.locator('.platz-mitte tbody tr:not([aria-hidden])', { hasText: 'Anbau Müller' }).click(); await a.waitForTimeout(600);
+  await a.getByRole('button', { name: 'Dateien ins Projekt verschieben …' }).click(); await a.waitForTimeout(1200);
+  const d = a.getByRole('dialog', { name: /Verschieben nach/ }); ok(await d.count() === 1, '„Verschieben nach“ mit dem Projekt');
+  await d.getByRole('button', { name: 'Verschieben' }).click(); await a.waitForTimeout(2500);
+  ok(existsSync(`${SMB}/${ob}/Anfrage.txt`) && !existsSync(`${SMB}/Akquise/Anbau Müller/Anfrage.txt`), 'Dateien der Akquise im Projektordner'); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

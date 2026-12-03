@@ -15,7 +15,9 @@ import { ordnerName } from '../kern/ablageordner';
 import { AlleDateien } from './dateien';
 import { Rahmen } from './baukasten/rahmen';
 import { appOeffnen } from './sprung';
-import { darf, neueKennung } from './unterbau/api';
+import { nach } from './dateiaktionen';
+import { PAPIERKORB } from '../kern/ablageordner';
+import { darf, neueKennung, ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 
 const eur0 = (x: number) => `${Math.round(x).toLocaleString('de-DE')} €`;
@@ -40,7 +42,7 @@ function Umwandeln(p: { z: Zeile; onZu: () => void }) {
     b.push({ objekt: 'akquise', art: 'aendern', objektId: p.z.id, werte: { projekt: pid, stand: 'zusage' } });
     ausfuehrenMehrere(b, `Akquise „${String(w.name ?? '')}“ in ein Projekt umwandeln`);
     p.onZu();
-    hinweis(`Projekt ${nr} angelegt${b.length > 2 ? ` – mit ${(b.length - 2) / 2} Honorarauftrag/-aufträgen (Stand Angebot)` : ''}. Der Projektordner entsteht nach der Projektvorlage.`);
+    hinweis(`Projekt ${nr} angelegt${b.length > 2 ? ` – mit ${(b.length - 2) / 2} Honorarauftrag/-aufträgen (Stand Angebot)` : ''}. Der Projektordner entsteht nach der Projektvorlage – die Dateien der Akquise danach mit „Dateien ins Projekt verschieben …“.`);
   };
   return (
     <Dialog titel="In ein Projekt umwandeln" onAbbrechen={p.onZu} knoepfe={<><button type="button" class="knopf" onClick={p.onZu}>Abbrechen</button><button type="button" class="knopf haupt" onClick={ok}>Umwandeln</button></>}>
@@ -64,6 +66,15 @@ function dateienOeffnen(z: Zeile) {
   }
   setOffen(z); appOeffnen('akquise', 'dateien');
 }
+/** Nach dem Umwandeln (wie bisher): die Dateien der Akquise in den Projektordner – „Verschieben nach“ mit dem Projekt vorgewählt */
+async function insProjekt(z: Zeile) {
+  try {
+    const l = await ruf<{ eintraege: { name: string }[] }>(`/api/ablage/liste?projekt=akquise:${z.id}&pfad=`);
+    const pfade = l.eintraege.map((e) => e.name).filter((n) => n !== PAPIERKORB);
+    if (!pfade.length) { hinweis('Im Ordner der Akquise liegt nichts.'); return; }
+    nach({ projekt: `akquise:${z.id}`, nachher: () => undefined }, pfade, 'verschieben', String(z.werte.projekt));
+  } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
+}
 export const AkquiseDateien = () => (
   <Show when={offen()} keyed fallback={<Rahmen schluessel="akquise.dateien" inhalt={<div class="mitte"><p class="still-text">Die Dateien öffnest du in der Karte einer Akquise.</p></div>} />}>
     {(z) => <AlleDateien ort={{ pid: `akquise:${z.id}`, titel: `Akquise/${ordnerVon(sicht.akquise?.[z.id] ?? z)}`, schluessel: 'akquise.dateien' }} />}
@@ -82,6 +93,9 @@ function AkquiseKarte(p: { z: Zeile }) {
       <h4>Dateien</h4>
       <p><button type="button" class="knopf klein" onClick={() => dateienOeffnen(p.z)}>Dateien öffnen …</button>
         <span class="still-text klein-text"> auf dem Dateiserver unter „Akquise/{ordnerVon(p.z)}“</span></p>
+      <Show when={p.z.werte.projekt && p.z.werte.ordner && darf('dokument', 'schreiben')}>
+        <p><button type="button" class="knopf klein" onClick={() => void insProjekt(p.z)}>Dateien ins Projekt verschieben …</button></p>
+      </Show>
       <Show when={!p.z.werte.projekt && darf('projekt', 'schreiben') && darf('akquise', 'schreiben')}>
         <p><button type="button" class="knopf" onClick={() => setUm(true)}>In ein Projekt umwandeln …</button></p>
       </Show>
