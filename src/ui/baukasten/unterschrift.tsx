@@ -70,7 +70,7 @@ export function UnterschriftFenster(p: { onFertig: (g: Gesetzt) => void; onZu: (
     finally { setLaeuft(false); }
   };
   return (
-    <Dialog titel="Unterschreiben" breit ueberAnsehen onAbbrechen={p.onZu} knoepfe={<>
+    <Dialog titel="Unterschreiben" breit onAbbrechen={p.onZu} knoepfe={<>
       <button class="knopf" onClick={p.onZu}>Abbrechen</button>
       <button class="knopf haupt" disabled={laeuft()} onClick={() => void ok()}>{laeuft() ? 'Einen Moment …' : p.knopf ?? 'Weiter: Stelle antippen'}</button></>}>
       <div class="unterschrift">

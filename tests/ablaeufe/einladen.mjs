@@ -38,6 +38,8 @@ const ein = async (x) => { const p = await (await br.newContext({ viewport: { wi
   const wn = p.getByRole('dialog', { name: 'Was ist neu' }); if (await wn.count()) await wn.getByRole('button', { name: 'Gesehen' }).click(); return p; };
 const an = await ein('anna');
 await d.getByRole('button', { name: '👥 Einladen …' }).click(); await e.waitFor();
+await a.waitForTimeout(600);
+ok(/\bda\b/.test(await e.getByRole('button', { name: 'Anna' }).getAttribute('class')) && !/\bda\b/.test(await e.getByRole('button', { name: 'Petra Prüf' }).getAttribute('class')), 'Anna ist als „gerade angemeldet“ markiert, Petra nicht');
 await e.getByRole('button', { name: 'Anna' }).click(); await e.getByRole('checkbox', { name: /zusätzlich per E-Mail/ }).uncheck();
 await e.getByRole('button', { name: 'Einladen', exact: true }).click(); await e.waitFor({ state: 'detached' });
 ok(await a.getByRole('dialog', { name: 'Zum gemeinsamen Skizzieren einladen' }).count() === 0, 'ohne Mail: kein Mail-Dialog');

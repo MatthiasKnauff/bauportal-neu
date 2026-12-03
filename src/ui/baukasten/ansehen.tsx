@@ -106,7 +106,7 @@ export function Ansehen() {
               onClick={() => void uebernehmen()}>{laeuft() ? 'Wird übernommen …' : 'In den Plan übernehmen'}</button></Show></div>}</Show>
         </div>
         <Show when={frage()}>
-          <Dialog titel="Mit Skizze?" ueberAnsehen onAbbrechen={() => setFrage(false)} knoepfe={<>
+          <Dialog titel="Mit Skizze?" onAbbrechen={() => setFrage(false)} knoepfe={<>
             <button class="knopf" onClick={() => setFrage(false)}>Abbrechen</button>
             <button class="knopf" onClick={() => { setFrage(false); original(); }}>Ohne Skizze</button>
             <button class="knopf haupt" onClick={() => void mitSkizze()}>Mit Skizze</button></>}>

@@ -12,11 +12,11 @@ export function Dialog(p: { titel: string; children: JSX.Element; knoepfe: JSX.E
   breite?: number;
   /** Stellschraube: still neben dem Titel (z. B. „LV 01 Dachabdichtungsarbeiten“ neben „Ausschreibungsdaten“) */
   unter?: string;
-  /** Stellschraube: über der Vollbild-Ansicht „Ansehen“ (z. B. eine Rückfrage, die von dort kommt) */
-  ueberAnsehen?: boolean;
   /** Stellschraube: füllt das ganze Browserfenster (z. B. die Druckvorschau in einem eigenen Fenster) */
   vollbild?: boolean }) {
   let kasten!: HTMLDivElement;
+  // ein Fenster, das aufgeht, während „Ansehen“ offen ist (Rückfrage, Einladen, Mail …), liegt darüber – das zuletzt geöffnete oben
+  const ueberAnsehen = !!document.querySelector('.ansehen');
   const [frage, setFrage] = createSignal<(() => void) | null>(null);
   const [versatz, setVersatz] = createSignal({ x: 0, y: 0 });
   // Am Titel ziehen: das Fenster folgt der Maus, bleibt aber mit dem Titel im Bild
@@ -62,7 +62,7 @@ export function Dialog(p: { titel: string; children: JSX.Element; knoepfe: JSX.E
   onCleanup(() => document.removeEventListener('keydown', taste, true));
   return (
     <Portal>
-      <div class="fenster-hinter" classList={{ 'ueber-ansehen': p.ueberAnsehen, vollbild: p.vollbild }}>
+      <div class="fenster-hinter" classList={{ 'ueber-ansehen': ueberAnsehen, vollbild: p.vollbild }}>
         <div class="fenster" classList={{ breit: p.breit, gross: p.gross, vollbild: p.vollbild }} role="dialog" aria-modal="true" aria-label={p.titel} tabindex="-1" ref={kasten}
           style={{ translate: `${versatz().x}px ${versatz().y}px`, ...(p.breite ? { 'max-width': `min(calc(${p.breite} * var(--px)), 100%)` } : {}) }}>
           <h2 class="fenster-titel" onPointerDown={ziehen} title="Zum Verschieben ziehen">{p.titel}<Show when={p.unter}><span class="fenster-unter">{p.unter}</span></Show></h2>

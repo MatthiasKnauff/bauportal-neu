@@ -30,6 +30,18 @@ export const partnerLink = (schluessel: string) => `${location.origin}/partner/$
 
 const plus = (monate: number) => { const d = new Date(); d.setMonth(d.getMonth() + monate); return d.toLocaleDateString('sv'); };
 
+/** Einen Link per Mail schicken – über den einen Mail-Dialog (zentrale Versandstelle). */
+export const freigabeSenden = (f: { werte: Record<string, Wert> }, titel: string, projekt: string, freie: string[] = []) => mailSchreiben({ titel: `${titel} senden`, projekt, ids: f.werte.kontakt ? [String(f.werte.kontakt)] : [], freie,
+  betreff: `${titel} ${verweisname('projekt', projekt)}`,
+  text: `{anrede}\n\nüber diesen Link sehen Sie ${f.werte.inhalt === 'bauzeitenplan' ? `den ${titel} – ohne Anmeldung, ${f.werte.art === 'fest' ? 'im Stand vom ' + datum(f.werte.erstellt) : 'immer im aktuellen Stand'}` : `${f.werte.inhalt === 'plaene' ? 'die Pläne – ohne Anmeldung, zum Ansehen und Einzeichnen' : 'die Dokumente und Fotos – ohne Anmeldung, zum Ansehen und Herunterladen'}`}${f.werte.gueltig_bis ? `, gültig bis ${datum(f.werte.gueltig_bis)}` : ''}:\n\n${partnerLink(String(f.werte.schluessel))}\n\nMit freundlichen Grüßen\n${String(sicht.buero?.[BUERO_ID]?.werte.name ?? '')}` });
+/** Einen Link zum Einzeichnen in Dateien anlegen (derselbe Befehl wie in „Freigeben“) – gibt seine Werte zurück. */
+export function planLinkAnlegen(q: { projekt: string; wer: string; kontakt: string | null; dateien: FreigabeDatei[]; bis: string }): Record<string, Wert> {
+  const werte: Record<string, Wert> = { projekt: q.projekt, name: q.wer, kontakt: q.kontakt, inhalt: 'plaene', ziel: JSON.stringify(q.dateien), stand: null, optionen: null,
+    gueltig_bis: q.bis || null, zurueckgezogen: false, schluessel: neuerSchluessel(), erstellt: new Date().toISOString() };
+  ausfuehren({ objekt: 'freigabe', art: 'anlegen', objektId: neueKennung(), werte }, `Link zum Einzeichnen für ${q.wer}`);
+  return werte;
+}
+
 export function FreigebenFenster() {
   return <Show when={auftrag()} keyed>{(a) => <Freigeben a={a} onZu={() => setAuftrag(null)} />}</Show>;
 }
@@ -58,9 +70,7 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
     hinweis(`Link für ${wer} angelegt – jetzt kopieren oder senden.`);
   };
   const kopieren = (s: string) => void navigator.clipboard.writeText(partnerLink(s)).then(() => hinweis('Link kopiert.'), () => hinweis(partnerLink(s)));
-  const senden = (f: { werte: Record<string, Wert> }) => mailSchreiben({ titel: `${a.titel} senden`, projekt: a.projekt, ids: f.werte.kontakt ? [String(f.werte.kontakt)] : [],
-    betreff: `${a.titel} ${verweisname('projekt', a.projekt)}`,
-    text: `{anrede}\n\nüber diesen Link sehen Sie ${plan ? `den ${a.titel} – ohne Anmeldung, ${f.werte.art === 'fest' ? 'im Stand vom ' + datum(f.werte.erstellt) : 'immer im aktuellen Stand'}` : `${f.werte.inhalt === 'plaene' ? 'die Pläne – ohne Anmeldung, zum Ansehen und Einzeichnen' : 'die Dokumente und Fotos – ohne Anmeldung, zum Ansehen und Herunterladen'}`}${f.werte.gueltig_bis ? `, gültig bis ${datum(f.werte.gueltig_bis)}` : ''}:\n\n${partnerLink(String(f.werte.schluessel))}\n\nMit freundlichen Grüßen\n${String(sicht.buero?.[BUERO_ID]?.werte.name ?? '')}` });
+  const senden = (f: { werte: Record<string, Wert> }) => freigabeSenden(f, a.titel, a.projekt);
   return (
     <Dialog titel={`${a.titel} freigeben`} breit onAbbrechen={p.onZu} knoepfe={<button type="button" class="knopf" onClick={p.onZu}>Schließen</button>}>
       <div class="freigeben">

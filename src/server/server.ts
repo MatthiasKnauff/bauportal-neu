@@ -337,6 +337,9 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
     req.raw.on('close', () => geraete.delete(g));
   });
 
+  // Wer gerade angemeldet ist (ein offener Live-Strom) – nur die Kennungen, z. B. „gerade angemeldet“ beim Einladen zum Skizzieren
+  app.get('/api/angemeldet', { preHandler: nurAngemeldet }, async () => ({ ids: [...new Set([...geraete].map((g) => g.wer.id))] }));
+
   // ---------- Oberfläche ----------
   if (e.uiVerzeichnis && existsSync(e.uiVerzeichnis)) {
     await app.register(statisch, {
