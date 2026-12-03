@@ -137,7 +137,7 @@ export function TuerlisteOben(p: { projekt: string }) {
       <Show when={liste() && darf('tuerliste', 'schreiben')}><button type="button" class="knopf klein" onClick={() => setUmbenennen(true)}><Zeichen name="bearbeiten" groesse={14} /> Umbenennen</button></Show>
       <Show when={liste() && darf('tuerliste', 'loeschen')}><button type="button" class="knopf klein gefahr" onClick={() => listeLoeschen(p.projekt)}>Liste löschen</button></Show>
     </div>
-    <Show when={umbenennen() && liste()}><Schwebefenster titel="Liste umbenennen" onZu={() => setUmbenennen(false)}>
+    <Show when={umbenennen() && liste()}><Schwebefenster titel="Liste umbenennen" ohneKreuz onZu={() => setUmbenennen(false)}>
       <Detailkarte modell={modell('tuerliste')} zeile={sicht.tuerliste![liste()!]!} ohneKopf ohneRahmen bestaetigen onZu={() => setUmbenennen(false)} verborgen={['projekt']} />
     </Schwebefenster></Show>
     <Show when={stand().length}>

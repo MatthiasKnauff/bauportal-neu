@@ -15,6 +15,9 @@ const blatt = V.find((v, i) => Number(V[i + 1]?.werte.ebene ?? 0) <= Number(v.we
 await a.locator('.bzp-zeile', { hasText: blatt.werte.name }).first().locator('.bzp-zelle').first().dblclick(); await a.waitForTimeout(800);
 const f = a.locator('.schwebefenster', { hasText: 'Leistungsinformationen' });
 ok(await f.count() === 1 && new RegExp(`Leistungsinformationen – ${blatt.werte.name}`).test(await f.innerText()), 'Doppelklick öffnet „Leistungsinformationen – …“');
+// Bedienregeln: geschlossen wird nur über die Knöpfe (kein ×), Abbrechen links vom Hauptknopf
+ok(await f.getByRole('button', { name: 'Fenster schließen' }).count() === 0, 'kein × im Fenster');
+{ const k = await f.locator('.schwebefenster-fuss button').allInnerTexts(); ok(k.indexOf('Abbrechen') >= 0 && k.indexOf('Abbrechen') < k.indexOf('OK'), 'Abbrechen links, OK rechts: ' + k.join(' · ')); }
 const reiter = await f.getByRole('tab').allInnerTexts();
 ok(reiter[0] === 'Allgemein' && /^Vorgänger/.test(reiter[1]) && reiter.includes('Abschnitte') && reiter.some((r) => /^Notizen/.test(r)), 'Reiter: ' + reiter.join(' · '));
 const t = await f.innerText(); await a.screenshot({ path: '/tmp/pruef/leistungsfenster.png' });

@@ -710,15 +710,16 @@ export function KarteImFensterZeigen() {
       // solange das Fenster offen ist, gehören hineingezogene Dateien (Drag & Drop) zum Eintrag im Fenster
       if (a.fensterDateien && darf('dokument', 'schreiben')) { const vorher = untrack(ablageZiel); createEffect(() => { const z = zeile(); setAblageZiel(z ? a.fensterDateien!(z) : vorher); }); onCleanup(() => setAblageZiel(vorher)); }
       const zurueck = () => { for (let i = verlauf().zurueck - seit(); i > 0; i--) rueckgaengig(); setSeit(verlauf().zurueck); };
-      // wie bisher (Leistungsinformationen): × und Abbrechen nehmen mit Rückfrage zurück, was im Fenster geändert wurde; OK behält es
+      // Leistungsinformationen: Abbrechen nimmt mit Rückfrage zurück, was im Fenster geändert wurde; OK behält es. Geschlossen wird nur über
+      // die Knöpfe unten (Bedienregel: kein ×), Abbrechen links vom Hauptknopf
       const [frage, setFrage] = createSignal(false);
       const abbrechen = () => (schritte() > 0 ? setFrage(true) : zu());
-      return <Schwebefenster titel={titel()} ohneKreuz={!k.okAbbrechen} schluessel={`karte.${k.objekt}`} breite={a.fensterGroesse?.breite} hoehe={a.fensterGroesse?.hoehe} onZu={k.okAbbrechen ? abbrechen : zu}
+      return <Schwebefenster titel={titel()} ohneKreuz schluessel={`karte.${k.objekt}`} breite={a.fensterGroesse?.breite} hoehe={a.fensterGroesse?.hoehe} onZu={k.okAbbrechen ? abbrechen : zu}
         blaettern={blaettern() ? { schritt: (s) => blaettern()!.onSchritt(s), vor: stelle().i > 0, nach: stelle().i < stelle().ids.length - 1 } : undefined}
         fuss={<Show when={!frage()} fallback={<VerwerfenFrage onWeiter={() => setFrage(false)} onVerwerfen={verwerfen} />}><Show when={k.neu && darf(k.objekt, 'schreiben')}><button type="button" class="knopf" title="neuer Eintrag darunter" onClick={() => gehe(k.neu!(id()))}>Neu</button></Show>
           <button type="button" class="knopf" title="Änderungen an diesem Eintrag zurücknehmen" disabled={verlauf().zurueck <= seit()} onClick={zurueck}>Rückgängig</button>
-          <span class="luecke" /><button type="button" class="knopf haupt" onClick={zu}>{k.okAbbrechen ? 'OK' : 'Schließen'}</button>
-          <Show when={k.okAbbrechen}><button type="button" class="knopf" onClick={abbrechen}>Abbrechen</button></Show></Show>}>
+          <span class="luecke" /><Show when={k.okAbbrechen}><button type="button" class="knopf" onClick={abbrechen}>Abbrechen</button></Show>
+          <button type="button" class="knopf haupt" onClick={zu}>{k.okAbbrechen ? 'OK' : 'Schließen'}</button></Show>}>
         <div class="schwebe-karte">{karte(false, true)}</div>
       </Schwebefenster>;
     }
