@@ -62,6 +62,9 @@ import { BUNDESLAENDER } from '../module/verwaltung/beipackzettel';
 import { MailAnAlleFenster } from './versand';
 import { holen, vergessen } from './unterbau/speicher';
 
+/** Reihenfolge im Apps-Menü wie im bisherigen Bauportal (nach der Startseite) */
+const APPS_REIHE = ['bautagebuch', 'bauzeitenplan', 'adressen', 'baukosten', 'post', 'dateien', 'ava', 'kataloge', 'zeiten', 'bauantrag', 'waermeschutz', 'wiki', 'akquise', 'personal', 'gebaeudemodell', 'honorar', 'verwaltung'];
+
 export function App() {
   const [bereit, setBereit] = createSignal(false);
   const [stoerung, setStoerung] = createSignal('');
@@ -317,6 +320,13 @@ function Portal() {
     setWasNeu(true);
   });
   const oeffne = (id: string, ansichtId = '') => { setModulId(id); setAnsichtId(ansichtId); };
+  // Apps-Menü in der Reihenfolge wie bisher; was es nur hier gibt, danach; „LV-Nachverfolgung“ als eigener Eintrag (Ausschreibung → Nachverfolgen)
+  const appsReihe = () => {
+    const m = module().map((x) => ({ id: x.modul.id, titel: x.modul.name, zeichen: x.modul.zeichen, ansicht: undefined as string | undefined }));
+    const rang = (id: string) => { const i = APPS_REIHE.indexOf(id); return i < 0 ? APPS_REIHE.length : i; };
+    const ava = m.find((x) => x.id === 'ava');
+    return [...m.sort((a, b) => rang(a.id) - rang(b.id)), ...(ava ? [{ ...ava, titel: 'LV-Nachverfolgung', ansicht: 'nachverfolgen' }] : [])];
+  };
   // Knopf „Im Bauportal ansehen“ der Neuigkeiten-Mail (kern/rundmail.ts): ?neu=<Neuigkeit> zeigt sie an ihrer Stelle, ?app=…&ansicht=… öffnet die App;
   // danach steht die Adresse wieder ohne diese Angaben da (Neuladen springt nicht noch einmal)
   onMount(() => {
@@ -421,7 +431,7 @@ function Portal() {
         status={{ text: status(), art: lage() === 'getrennt' ? 'getrennt' : wartendAnzahl() > 0 ? 'wartet' : 'gut' }}
         projekt={<Show when={projekte().length || darf('projekt', 'schreiben')}><Projektwahl kartenZusatz={kartenZusatz('projekt')} /></Show>}
         onSuche={() => setSuche(true)} hilfe={hilfeMenue} hilfeNeu={neuAnzahl() + antworten() + wartende()}
-        apps={module().map((m) => ({ id: m.modul.id, titel: m.modul.name, zeichen: m.modul.zeichen }))} projektName={projektId() && sicht.projekt?.[projektId()!] ? String(sicht.projekt[projektId()!]!.werte.name ?? '') : ''} onApp={(id) => oeffne(id)}
+        apps={appsReihe()} aktuellAnsicht={ansichtId()} appAdresse={(id, ans) => `${location.pathname}${id ? `?app=${encodeURIComponent(id)}${ans ? `&ansicht=${encodeURIComponent(ans)}` : ''}` : ''}`} projektName={projektId() && sicht.projekt?.[projektId()!] ? String(sicht.projekt[projektId()!]!.werte.name ?? '') : ''} onApp={(id, ans) => oeffne(id, ans ?? '')}
         benutzer={ich().name} menueFuss={`${String(sicht.rolle?.[ich().rolle]?.werte.titel ?? '')} · Version ${z().version}`}
         benutzerMenue={[{ titel: 'Mein Konto · Kennwort …', tun: () => oeffne('verwaltung', 'konto') }, { titel: 'Darstellung …', tun: () => oeffne('verwaltung', 'darstellung') }, { titel: 'Abmelden', tun: abmelden }]} />
       <main>

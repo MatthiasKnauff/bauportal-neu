@@ -1031,6 +1031,18 @@ details.feldgruppe > summary { cursor: pointer; font-weight: 600; padding: calc(
 .apps-raster { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(4 * var(--px)); }
 .menue-liste .apps-eintrag { display: flex; flex-direction: column; align-items: center; gap: calc(6 * var(--px)); padding: calc(10 * var(--px)) calc(4 * var(--px)); text-align: center; font-size: calc(12.5 * var(--px)); line-height: 1.2; border-radius: calc(calc(10 * var(--px)) * var(--rund)); }
 .apps-eintrag .app-symbol { width: calc(44 * var(--px)); height: calc(44 * var(--px)); }
+/* Apps-Menü wie bisher (03.12.2026): dunkle Fläche wie die Kopfleiste, die offene App hervorgehoben, rechts oben an jeder App das Eck
+   „In neuem Tab öffnen“; die Symbole bleiben die neuen */
+.menue-liste.apps-liste { background: color-mix(in srgb, var(--kopf) 94%, transparent); color: var(--auf-kopf); border-color: color-mix(in srgb, var(--auf-kopf) 14%, transparent); backdrop-filter: blur(calc(14 * var(--px))); }
+.apps-liste .apps-kopf { color: var(--auf-kopf-still); } .apps-liste .apps-kopf b { color: var(--auf-kopf); }
+.apps-zelle { position: relative; }
+.menue-liste .apps-zelle .apps-eintrag { width: 100%; color: var(--auf-kopf); background: none; }
+.menue-liste .apps-zelle .apps-eintrag:hover, .menue-liste .apps-zelle .apps-eintrag:focus-visible { background: color-mix(in srgb, var(--auf-kopf) 10%, transparent); }
+.menue-liste .apps-zelle .apps-eintrag.an { background: color-mix(in srgb, var(--auf-kopf) 16%, transparent); color: var(--auf-kopf); font-weight: 600; }
+.menue-liste .apps-zelle .apps-eintrag.an span { color: color-mix(in srgb, var(--akzent) 45%, var(--auf-kopf)); }
+.apps-tab { position: absolute; top: calc(4 * var(--px)); right: calc(4 * var(--px)); width: calc(14 * var(--px)); height: calc(14 * var(--px)); clip-path: polygon(0 0, 100% 0, 100% 100%); background: color-mix(in srgb, var(--auf-kopf) 35%, transparent); border-radius: 0 calc(4 * var(--px)) 0 0; }
+.apps-tab:hover, .apps-tab:focus-visible { background: var(--akzent); outline: none; }
+.apps-zelle .apps-eintrag.an + .apps-tab { background: var(--akzent); }
 .schwebefenster .pw { flex: 1; min-width: 0; padding: calc(12 * var(--px)); min-height: 0; }
 .schwebefenster .pw-liste { max-height: none; }
 .pw-einstellungen { width: calc(420 * var(--px)); flex: none; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: calc(6 * var(--px)); }
