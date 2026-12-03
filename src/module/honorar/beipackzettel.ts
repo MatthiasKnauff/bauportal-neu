@@ -45,6 +45,9 @@ export const honorarAuftrag: ObjektModell = {
     { name: 'vertrag_bh', titel: 'unterschrieben Bauherr:in', art: 'ja_nein', gruppe: 'Vertrag' },
     { name: 'vertrag_buero', titel: 'unterschrieben Büro', art: 'ja_nein', gruppe: 'Vertrag' },
     { name: 'vertrag_ablage', titel: 'abgelegt', art: 'text', gruppe: 'Vertrag' },
+    { name: 'vertrag_verbraucher', titel: 'Auftraggeber:in ist Verbraucher:in', art: 'ja_nein', gruppe: 'Vertrag' },
+    { name: 'vertrag_ort', titel: 'Vertrag geschlossen (bei Verbraucher:innen wichtig für das Widerrufsrecht)', art: 'auswahl', gruppe: 'Vertrag', optionen: opt([['', 'noch offen'], ['buero', 'in unseren Geschäftsräumen'], ['ausserhalb', 'außerhalb unserer Geschäftsräume'], ['fern', 'per Mail / Post (Fernabsatz)']]) },
+    { name: 'vertrag_vorzeitig', titel: 'Beginn vor Ablauf der Widerrufsfrist gewünscht (Verbraucher:in)', art: 'ja_nein', gruppe: 'Vertrag' },
     { name: 'vertrag_termine', titel: 'Termine (im Vertrag)', art: 'langtext', gruppe: 'Vertrag' },
     { name: 'vertrag_besonderes', titel: 'Besondere Vereinbarungen (im Vertrag)', art: 'langtext', gruppe: 'Vertrag' },
     { name: 'abrechnung_notiz', titel: 'Notiz zur Abrechnung', art: 'text', gruppe: 'Abrechnung', kartenBreite: 6 },
@@ -161,6 +164,24 @@ export const honorar: Beipackzettel = {
       { id: 'parteien', art: 'berechnet', quelle: 'honorar.vertrag_parteien', titel: '' },
       { id: 'vertrag', art: 'berechnet', quelle: 'honorar.vertrag', titel: '' },
       { id: 'unterschrift', art: 'unterschriften', parteien: ['Auftraggeber:in', 'Architekt:in'] },
+    ],
+  }, {
+    // Widerrufsbelehrung (wie bisher, eigene Datei): bei Verbraucher:innen und Vertrag außerhalb der Geschäftsräume oder im Fernabsatz
+    // (§§ 312b, 312c, 312g, 355 BGB) – das gesetzliche Muster (Anlage 1 zu Art. 246a § 1 Abs. 2 Satz 2 EGBGB), nur die Platzhalter gefüllt,
+    // das Muster-Widerrufsformular (Anlage 2), Empfangsbestätigung und auf Wunsch das Verlangen des vorzeitigen Beginns (§ 357a Abs. 2 BGB)
+    id: 'honorar.widerruf', titel: 'Widerrufsbelehrung', objekt: 'honorar_auftrag', rolle: 'honorar', briefbogen: 'erste',
+    dateiname: 'Widerrufsbelehrung {name} {projekt} {heute}', fuss: 'Widerrufsbelehrung · {projekt}',
+    bloecke: [
+      { id: 'titel', art: 'titel', text: 'Widerrufsbelehrung', unter: 'zum Architektenvertrag {projekt} – {name}' },
+      { id: 'belehrung', art: 'berechnet', quelle: 'honorar.widerruf', titel: '' },
+      { id: 'umbruch1', art: 'umbruch' },
+      { id: 'formular_titel', art: 'titel', text: 'Muster-Widerrufsformular' },
+      { id: 'formular', art: 'berechnet', quelle: 'honorar.widerruf_formular', titel: '' },
+      { id: 'umbruch2', art: 'umbruch' },
+      { id: 'empfang_titel', art: 'titel', text: 'Empfangsbestätigung' },
+      { id: 'empfang', art: 'absatz', text: 'Ich/wir habe(n) die Widerrufsbelehrung und das Muster-Widerrufsformular zum Architektenvertrag {projekt} – {name} erhalten.' },
+      { id: 'vorzeitig', art: 'berechnet', quelle: 'honorar.vorzeitig', titel: '' },
+      { id: 'unterschrift', art: 'unterschriften', parteien: ['Ort, Datum', 'Unterschrift Auftraggeber:in'] },
     ],
   }, {
     id: 'honorar.angebot', titel: 'Honorarangebot', objekt: 'honorar_auftrag', rolle: 'honorar', briefbogen: 'erste',

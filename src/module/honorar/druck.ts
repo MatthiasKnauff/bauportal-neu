@@ -21,7 +21,43 @@ const zwei = (zeilen: [string, string, ('summe' | undefined)?][]): DruckTabelle 
 export const VERTRAG_TEXT_AB_WERK = 'Änderungen und Ergänzungen dieses Vertrags bedürfen der Textform.\nSoweit dieser Vertrag nichts anderes regelt, gelten die §§ 650p ff. BGB und die HOAI 2021.\nSollte eine Bestimmung dieses Vertrags unwirksam sein, bleibt der Vertrag im Übrigen wirksam.';
 const absaetze = (titel: string, l: string[]): DruckTabelle => ({ titel, fliesstext: true, spalten: [{ titel: '' }], zeilen: l.filter(Boolean).map((t) => ({ zellen: [t] })) });
 
+// Anlage 1 zu Art. 246a § 1 Abs. 2 Satz 2 EGBGB – Muster für die Widerrufsbelehrung, Dienstleistung, Frist ab Vertragsschluss
+// (Gestaltungshinweise 1 a und 6). Wortlaut des Gesetzes – nur {buero} wird gefüllt, damit die Gesetzlichkeitsfiktion gilt.
+const BELEHRUNG: [('h' | 'p'), string][] = [
+  ['h', 'Widerrufsrecht'],
+  ['p', 'Sie haben das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen.'],
+  ['p', 'Die Widerrufsfrist beträgt vierzehn Tage ab dem Tag des Vertragsabschlusses.'],
+  ['p', 'Um Ihr Widerrufsrecht auszuüben, müssen Sie uns ({buero}) mittels einer eindeutigen Erklärung (z. B. ein mit der Post versandter Brief oder E-Mail) über Ihren Entschluss, diesen Vertrag zu widerrufen, informieren. Sie können dafür das beigefügte Muster-Widerrufsformular verwenden, das jedoch nicht vorgeschrieben ist.'],
+  ['p', 'Zur Wahrung der Widerrufsfrist reicht es aus, dass Sie die Mitteilung über die Ausübung des Widerrufsrechts vor Ablauf der Widerrufsfrist absenden.'],
+  ['h', 'Folgen des Widerrufs'],
+  ['p', 'Wenn Sie diesen Vertrag widerrufen, haben wir Ihnen alle Zahlungen, die wir von Ihnen erhalten haben, einschließlich der Lieferkosten (mit Ausnahme der zusätzlichen Kosten, die sich daraus ergeben, dass Sie eine andere Art der Lieferung als die von uns angebotene, günstigste Standardlieferung gewählt haben), unverzüglich und spätestens binnen vierzehn Tagen ab dem Tag zurückzuzahlen, an dem die Mitteilung über Ihren Widerruf dieses Vertrags bei uns eingegangen ist. Für diese Rückzahlung verwenden wir dasselbe Zahlungsmittel, das Sie bei der ursprünglichen Transaktion eingesetzt haben, es sei denn, mit Ihnen wurde ausdrücklich etwas anderes vereinbart; in keinem Fall werden Ihnen wegen dieser Rückzahlung Entgelte berechnet.'],
+  ['p', 'Haben Sie verlangt, dass die Dienstleistungen während der Widerrufsfrist beginnen sollen, so haben Sie uns einen angemessenen Betrag zu zahlen, der dem Anteil der bis zu dem Zeitpunkt, zu dem Sie uns von der Ausübung des Widerrufsrechts hinsichtlich dieses Vertrags unterrichten, bereits erbrachten Dienstleistungen im Vergleich zum Gesamtumfang der im Vertrag vorgesehenen Dienstleistungen entspricht.'],
+];
+// Anlage 2 zu Art. 246a § 1 Abs. 2 Satz 1 Nr. 1 EGBGB – Muster-Widerrufsformular
+const FORMULAR = ['(Wenn Sie den Vertrag widerrufen wollen, dann füllen Sie bitte dieses Formular aus und senden Sie es zurück.)', '– An {buero}:',
+  '– Hiermit widerrufe(n) ich/wir (*) den von mir/uns (*) abgeschlossenen Vertrag über den Kauf der folgenden Waren (*)/die Erbringung der folgenden Dienstleistung (*)',
+  '– Bestellt am (*)/erhalten am (*)', '– Name des/der Verbraucher(s)', '– Anschrift des/der Verbraucher(s)', '– Unterschrift des/der Verbraucher(s) (nur bei Mitteilung auf Papier)', '– Datum', '(*) Unzutreffendes streichen.'];
+/** Name, Anschrift, Telefon und E-Mail des Büros – so verlangt es das Muster. */
+const bueroLang = (b: Werte, kurz = false) => [b.name, b.strasse, [b.plz, b.ort].filter(Boolean).join(' '), !kurz && b.telefon ? `Telefon ${String(b.telefon)}` : '', b.email ? (kurz ? String(b.email) : `E-Mail ${String(b.email)}`) : ''].filter(Boolean).map(String).join(', ');
+const bueroBraucht = [{ objekt: 'buero', feld: 'id', fest: BUERO_ID }] as Druckquelle['braucht'];
+
 export const DRUCKQUELLEN: Record<string, Druckquelle> = {
+  'honorar.widerruf': {
+    braucht: bueroBraucht,
+    tabellen: (hole): DruckTabelle[] => { const b = hole('buero', 'id', BUERO_ID)[0]?.werte ?? {};
+      const t: DruckTabelle[] = []; let aktuell: DruckTabelle | null = null;
+      for (const [art, text] of BELEHRUNG) { if (art === 'h') { aktuell = absaetze(text, []); t.push(aktuell); } else aktuell!.zeilen.push({ zellen: [text.replace('{buero}', bueroLang(b))] }); }
+      t.push(absaetze('', ['Ende der Widerrufsbelehrung']));
+      return t; },
+  },
+  'honorar.widerruf_formular': {
+    braucht: bueroBraucht,
+    tabellen: (hole): DruckTabelle[] => { const b = hole('buero', 'id', BUERO_ID)[0]?.werte ?? {}; return [absaetze('', FORMULAR.map((x) => x.replace('{buero}', bueroLang(b, true))))]; },
+  },
+  'honorar.vorzeitig': {   // nur, wenn der vorzeitige Beginn gewünscht ist
+    braucht: [],
+    tabellen: (_h, e): DruckTabelle[] => (e.werte.vertrag_vorzeitig === true ? [absaetze('Verlangen des vorzeitigen Beginns (§ 357a Abs. 2 BGB)', ['☐ Ich/wir verlange(n) ausdrücklich, dass das Architekturbüro mit den vereinbarten Leistungen schon vor Ablauf der Widerrufsfrist beginnt. Mir/uns ist bekannt, dass ich/wir bei einem Widerruf einen angemessenen Betrag für die bis dahin erbrachten Leistungen zu zahlen habe(n) und dass das Widerrufsrecht erlischt, wenn die Leistungen vollständig erbracht sind.'])] : []),
+  },
   'honorar.vertrag_parteien': {
     braucht: [{ objekt: 'kontakt', feld: 'id', wert: 'auftraggeber' }, { objekt: 'buero', feld: 'id', fest: BUERO_ID }],
     tabellen: (hole, e): DruckTabelle[] => {

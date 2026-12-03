@@ -50,6 +50,14 @@ await karte.getByRole('button', { name: 'Vertrag (PDF) …' }).click();
   ok(await dv.getByText(/§ 1\s+Gegenstand des Vertrags/).count() === 1 && await dv.getByText(/§ 3\s+Honorar/).count() === 1 && await dv.getByText('LPh 8 Objektüberwachung').count() === 1 && await dv.getByText(/§§ 650p ff\. BGB und die HOAI 2021/).count() >= 1, 'Architektenvertrag: Gegenstand, Leistungsphasen, Honorar, weitere Vereinbarungen');
   await a.screenshot({ path: '/tmp/pruef/honorar-vertrag.png' });
   await dv.getByRole('button', { name: /Schließen|Abbrechen/ }).first().click(); await a.waitForTimeout(300); }
+// Verbraucher:in, Vertrag im Fernabsatz: Widerrufsbelehrung nach dem gesetzlichen Muster
+await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'honorar_auftrag', art: 'aendern', objektId: (await S()).honorar_auftrag[0].id, werte: { vertrag_verbraucher: true, vertrag_ort: 'fern', vertrag_vorzeitig: true } }] } });
+await a.waitForTimeout(500);
+await karte.getByRole('button', { name: 'Widerrufsbelehrung (PDF) …' }).click();
+{ const dv = a.getByRole('dialog', { name: /Druckvorschau/ }); await dv.waitFor({ timeout: 20000 }); await a.waitForTimeout(1500);
+  ok(await dv.getByText('Sie haben das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen.').count() === 1 && await dv.getByText('Muster-Widerrufsformular').count() >= 1
+    && await dv.getByText(/Verlangen des vorzeitigen Beginns/).count() === 1, 'Widerrufsbelehrung (Muster), Formular, Empfangsbestätigung, vorzeitiger Beginn');
+  await dv.getByRole('button', { name: /Schließen|Abbrechen/ }).first().click(); await a.waitForTimeout(300); }
 await karte.getByRole('button', { name: 'Abschlag anlegen' }).click(); await a.waitForTimeout(600);
 let re = (await S()).honorar_rechnung ?? [];
 ok(re.length === 1 && re[0].werte.titel === '1. Abschlagsrechnung' && re[0].werte.status === 'entwurf' && re[0].werte.betrag === 1320.9, `1. Abschlag als Entwurf: 1.258 € + 5 % Nebenkosten = 1.320,90 € (${re[0]?.werte.betrag})`);
