@@ -474,7 +474,7 @@ export const verwaltung: Beipackzettel = {
     { id: 'ki', titel: 'KI', abschnitt: 'Einstellungen', zeichen: 'assistent', objekt: 'ki_anbindung', bereich: 'ki' },
     { id: 'ratschlaege', titel: 'Ratschläge', abschnitt: 'Prüfung', zeichen: 'liste_aufgaben', objekt: 'pruefrat', bereich: 'pruefung', baum: ['stand'] },
     { id: 'pruefki', titel: 'Prüf-KI', abschnitt: 'Prüfung', zeichen: 'pruefung', objekt: 'pruefzugang', bereich: 'pruefung' },
-    { id: 'meldungen', titel: 'Fehler & Fragen', abschnitt: 'System', zeichen: 'liste_aufgaben', objekt: 'meldung', baum: ['stand'], bereich: 'system', hilfe: 'Was über „?“ → „Fehler melden“ und „Frage stellen“ hereinkommt – mit Bildschirmfoto und den automatisch mitgeschickten Angaben. Eine Antwort sieht, wer gefragt hat.' },
+    { id: 'fehler', titel: 'Fehler & Fragen', abschnitt: 'System', zeichen: 'liste_aufgaben', objekt: 'meldung', baum: ['stand'], bereich: 'system', hilfe: 'Was über „?“ → „Fehler melden“ und „Frage stellen“ hereinkommt – mit Bildschirmfoto und den automatisch mitgeschickten Angaben. Eine Antwort sieht, wer gefragt hat.' },
     { id: 'updates', titel: 'Updates', abschnitt: 'System', zeichen: 'aktualisieren', bereich: 'system', hilfe: 'Kataloge einspielen und aktualisieren (Leistungen, Positionen, Gewerke, Baupreisindex) und der Stand des Programms.' },
     { id: 'aufbau', titel: 'Aufbau', abschnitt: 'System', zeichen: 'bausteine', bereich: 'system' },
     { id: 'uebernahme', titel: 'Übernahme', abschnitt: 'System', zeichen: 'import', bereich: 'system' },

@@ -86,3 +86,9 @@ test('Fachplaner: weiterberechnet nur über uns, freigegeben/bezahlt und mit Hak
   assert.equal(z[0]!.text, 'Tragwerksplanung, Statik Muster – Rechnung T-1 vom 02.11.2026 (+ 10 % Zuschlag)');
   assert.deepEqual(fremdZeilen(F, R, new Set()).map((x) => x.id), ['r2'], 'in einer späteren Rechnung weiterberechnet: hier nicht');
 });
+
+test('Register: jede Ansicht je Modul nur einmal (sonst ist die zweite nicht erreichbar)', async () => {
+  const { Modulregister } = await import('../src/kern/modul');
+  const { honorar } = await import('../src/module/honorar/beipackzettel');
+  assert.throws(() => new Modulregister([{ ...honorar, objekte: [], ausdrucke: [], ansichten: [{ id: 'x', titel: 'A' }, { id: 'x', titel: 'B' }] }]), /Ansicht doppelt: honorar\.x/);
+});

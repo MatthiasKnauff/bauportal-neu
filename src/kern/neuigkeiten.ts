@@ -415,7 +415,7 @@ export const NEUIGKEITEN: Neuigkeit[] = [
     text: 'Für Administrator:innen: setzt die Leistungen auf den Stand ab Werk zurück – erst die Vorschau, dann übernehmen. Eigene Leistungen des Büros bleiben; Rückgängig nimmt alles zurück.' },
   { id: '2026-11-28-hilfemenue', zeit: '2026-11-28T17:00', stand: '3fdf7b1', app: '', ziel: '.kopf-hilfe', titel: '„?“ wieder als Menü – mit Fehler melden und Frage stellen',
     text: 'Wie bisher: Hilfe zu dieser App · Was ist neu · Frage stellen · Erkenntnis fürs Wiki (kommt mit der Wiki-App) · Fehler melden. Beim Melden kurz beschreiben und gern ein Bildschirmfoto dazu (aufnehmen, wählen oder Strg+V). Alles landet in Verwaltung → Fehler & Fragen; eine Antwort steht dann bei der Frage und kommt per Mail.' },
-  { id: '2026-11-28-meldungen', zeit: '2026-11-28T17:00', stand: '3fdf7b1', app: 'verwaltung', ansicht: 'meldungen', titel: 'Verwaltung: Fehler & Fragen',
+  { id: '2026-11-28-meldungen', zeit: '2026-11-28T17:00', stand: '3fdf7b1', app: 'verwaltung', ansicht: 'fehler', titel: 'Verwaltung: Fehler & Fragen',
     text: 'Alle Meldungen mit Bildschirmfoto und den automatisch mitgeschickten Angaben (Adresse, App, Projekt, Browser, letzte Fehler). Antwort eintragen – die Fragende sieht sie am „?“ und bekommt sie über den Postausgang per Mail.' },
   { id: '2026-11-28-bzp-teilung', zeit: '2026-11-28T17:00', stand: '3fdf7b1', app: 'bauzeitenplan', ansicht: 'plan', ziel: '.bzp-teiler', titel: 'Bauzeitenplan: Tabelle | Diagramm wie bisher',
     text: 'Tabelle und Balken stehen wieder nebeneinander, die Trennung lässt sich ziehen (Doppelklick: ganze Tabelle). Die Tabelle rollt in ihrem Teil mit Umschalt+Mausrad. Vorher liefen die Zeilen beim Rollen unter den Balken weg.' },

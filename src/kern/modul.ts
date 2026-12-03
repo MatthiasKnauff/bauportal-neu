@@ -138,6 +138,9 @@ export class Modulregister {
   constructor(module: Beipackzettel[]) {
     for (const z of module) {
       if (this.zettel.has(z.id)) throw new Error(`Modul doppelt: ${z.id}`);
+      // je Modul jede Ansicht nur einmal – sonst ist die zweite nicht erreichbar (so war „Fehler & Fragen“ hinter „Meldungen“ verschwunden)
+      const doppelt = z.ansichten.find((a, i) => z.ansichten.findIndex((b) => b.id === a.id) !== i);
+      if (doppelt) throw new Error(`Ansicht doppelt: ${z.id}.${doppelt.id}`);
       this.zettel.set(z.id, z);
       for (const m of z.objekte) {
         pruefeModell(m);
