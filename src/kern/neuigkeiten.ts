@@ -15,6 +15,14 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-03-plaene-zeilen', zeit: '2026-12-03T13:45', stand: 'NEU', app: 'dateien', ansicht: 'plaene', titel: 'Pläne: Zeilen wie bisher',
+    text: 'Jede Zeile wie im bisherigen Portal: Titel mit Planart, darunter die Datei (anklicken zum Ansehen) mit Größe, Datum und weiteren Kopien, CAD als Link. Das Gewerk direkt in der Zeile wählen oder eintippen – darunter, woran es erkannt wurde. Versendet mit Empfänger:in, ältere Stände je Plan mit ▸. Die Filterzeile über der Tabelle bleibt.' },
+  { id: '2026-12-03-skizze-extern', zeit: '2026-12-03T13:40', stand: 'NEU', titel: 'Gemeinsam skizzieren: Externe im selben Fenster',
+    text: 'Beim Skizzieren einer Datei unter „👥 Einladen …“ wie bisher: Externe per E-Mail (oder aus den Adressen) einladen oder nur einen Link erzeugen – 1, 7 oder 30 Tage gültig; die gültigen Links stehen darunter und lassen sich zurückziehen. Wer gerade angemeldet ist, hat einen grünen Punkt.' },
+  { id: '2026-12-03-katalog-suche', zeit: '2026-12-03T13:30', stand: 'NEU', app: 'bauzeitenplan', ansicht: 'abhaengigkeiten', titel: 'Abhängigkeiten: Suche über dem Leistungskatalog',
+    text: 'Das Suchfeld steht jetzt direkt über dem Leistungskatalog, den es filtert – nicht mehr oben in der Menüleiste.' },
+  { id: '2026-12-03-zeiten-strahl', zeit: '2026-12-03T13:25', stand: 'NEU', app: 'zeiten', ansicht: 'tag', titel: 'Zeiten: Zoom, Mausrahmen, Ziehen zwischen Tagen',
+    text: 'Wie bisher: über dem Zeitstrahl − ＋ „Arbeitszeit“ und „Ganzer Tag“, die Übersicht darunter zum Verschieben (Strg + Mausrad zoomt, Umschalt + Mausrad verschiebt). In eine freie Stelle klicken und einen Rahmen aufziehen markiert mehrere Zeiten – Entf löscht, Enter übernimmt Vorschläge. In der Woche eine Zeit auf einen anderen Tag ziehen.' },
   { id: '2026-12-03-personal', zeit: '2026-12-03T12:05', stand: '9d44d2e', app: 'personal', ansicht: 'personen', titel: 'Neue App Personal: Mitarbeiter:innen, Fristen',
     text: 'Wie bisher – nur für die Büroleitung. Je Person Vertrag, persönliche Angaben und Vergütung; Arbeitszeit und Urlaub stehen weiter nur im Arbeitszeitmodell. Steuer-ID, Sozialversicherungsnummer und IBAN liegen verschlüsselt und erscheinen verdeckt – „Aufdecken“ zeigt sie und steht im Einsichtsprotokoll, ebenso jede Änderung (nie der Wert). Fristen je Person (Ersthelfer:in, Unterweisung …) erinnern vorab in „Alles offen“; erledigt mit Wiederholung legt die nächste gleich an.' },
   { id: '2026-12-03-akquise', zeit: '2026-12-03T12:00', stand: '9d44d2e', app: 'akquise', ansicht: 'akquisen', titel: 'Neue App Akquise: Anfragen ohne Projekt',
