@@ -2505,7 +2505,7 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .pl-staende { margin: calc(4 * var(--px)) 0; padding-left: calc(18 * var(--px)); }
 .pl-details { display: flex; flex-direction: column; gap: calc(10 * var(--px)); }
 /* Bautagebuch → Suche über alle Projekte: Art und Datum links, Projekt · Bericht und Fundstelle rechts */
-.bt-suche { padding: calc(8 * var(--px)) calc(4 * var(--px)); overflow-y: auto; height: 100%; }
+.bt-suche { padding: calc(16 * var(--px)); overflow-y: auto; height: 100%; }
 .bt-funde { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: calc(4 * var(--px)); }
 .bt-fund { display: grid; grid-template-columns: calc(130 * var(--px)) minmax(0, 1fr); gap: calc(12 * var(--px)); width: 100%; text-align: left; padding: calc(8 * var(--px)) calc(10 * var(--px));
   border: 1px solid var(--rand); border-radius: calc(8 * var(--px)); background: var(--flaeche); cursor: pointer; font: inherit; color: inherit; }
