@@ -77,7 +77,7 @@ const PLOT_FELDER: Feld[] = [
 
 export function PlaeneAnsicht(): JSX.Element {
   const projekt = gewaehltesProjekt;
-  const [daten, setDaten] = createSignal<{ dateien: Datei[]; abgeschnitten: boolean } | null>(null);
+  const [daten, setDaten] = createSignal<{ dateien: Datei[]; abgeschnitten: boolean; stand?: string } | null>(null);
   const [stoerung, setStoerung] = createSignal('');
   const [bed, setBed] = createSignal<Bedingung>(LEER);
   const [suche, setSuche] = createSignal('');
@@ -87,11 +87,14 @@ export function PlaeneAnsicht(): JSX.Element {
   const [mitCad, setMitCad] = createSignal(false);
   const auswahl = auswahlAnlegen();
   let rahmen!: RahmenSteuer;
-  const laden = async () => {
+  // wie bisher aus der gespeicherten Liste (sofort, mit „Stand“); „Neu einlesen“ liest den Ordner jetzt – die Liste bleibt so lange stehen
+  const [liest, setLiest] = createSignal(false);
+  const laden = async (neu = false) => {
     const p = projekt(); if (!p) return;
-    setDaten(null); setStoerung('');
-    try { setDaten(await ruf(`/api/ablage/alle?projekt=${p.id}`)); } catch (e) { setStoerung((e as Error).message); }
+    if (!neu) setDaten(null); setStoerung(''); setLiest(true);
+    try { setDaten(await ruf(`/api/ablage/alle?projekt=${p.id}${neu ? '&neu=1' : ''}`)); } catch (e) { setStoerung((e as Error).message); } finally { setLiest(false); }
   };
+  const standText = () => (liest() && daten() ? ' · wird neu eingelesen …' : daten()?.stand ? ` · Stand ${new Date(daten()!.stand!).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : '');
   createEffect(on(() => [projekt()?.id, projekt()?.werte.ordner], () => { setGewaehlt(null); setBed(LEER); auswahl.leeren(); void laden(); }));
   const E = createMemo(() => planEinstellung(sicht.plan_einstellung?.[PLAN_EINSTELLUNG_ID]?.werte));
   const zuordnung = createMemo(() => Object.fromEntries(lebende('plan_gewerk').filter((z) => z.werte.projekt === projekt()?.id).map((z) => [String(z.werte.plan), String(z.werte.gewerk ?? '')])));
@@ -249,13 +252,13 @@ export function PlaeneAnsicht(): JSX.Element {
           { titel: 'Versenden …', zeichen: 'senden', gruppe: 'Versand', haupt: true, gesperrt: !auswahl.anzahl() || !darf('nachricht', 'schreiben'), tun: () => senden('plaene') },
           { titel: 'Plotauftrag …', zeichen: 'drucken', gruppe: 'Versand', gesperrt: !auswahl.anzahl() || !darf('nachricht', 'schreiben'), tun: () => senden('plot') },
           { titel: 'Ältere Stände', zeichen: 'version', gruppe: 'Ansicht', an: aeltere(), tun: () => { setAeltere(!aeltere()); merken('plaene.aeltere', aeltere()); } },
-          { titel: 'Neu einlesen', zeichen: 'aktualisieren', gruppe: 'Ansicht', tun: () => void laden() },
+          { titel: 'Neu einlesen', zeichen: 'aktualisieren', gruppe: 'Ansicht', tun: () => void laden(true) },
           { titel: 'Ordner …', zeichen: 'dateien', gruppe: 'Ansicht', gesperrt: !daten(), tun: ordnerOeffnen },
         ]}
         menueMitte={<>
           <Filtersuche text={suche()} onText={setSuche} arten={arten()} ids={() => alleZeilen().map((x) => x.id)} onNehmen={(k, w, nicht) => setBed(umschalten(bed(), k, w, nicht))} onWeiter={() => undefined}
             platzhalter="Pläne durchsuchen und filtern (Nummer, Titel, Gewerk)" name="Pläne durchsuchen" />
-          <span class="zaehler">{daten() ? `${treffer().length === alleZeilen().length ? alleZeilen().length : `${treffer().length} von ${alleZeilen().length}`} ${alleZeilen().length === 1 ? 'Plan' : 'Pläne'}` : ''}</span>
+          <span class="zaehler">{daten() ? `${treffer().length === alleZeilen().length ? alleZeilen().length : `${treffer().length} von ${alleZeilen().length}`} ${alleZeilen().length === 1 ? 'Plan' : 'Pläne'}${standText()}` : ''}</span>
         </>}
         baumTitel="Filter"
         baum={<><Filterkaesten bedingung={bed()} arten={arten()} onAendern={setBed} />

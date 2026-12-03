@@ -55,7 +55,25 @@ export async function zugang(db: Db): Promise<Zugang> {
   if (!z?.freigabe) throw new Dienstfehler('Die Ablage ist noch nicht eingerichtet (Verwaltung → Ablage)', 409);
   return { freigabe: z.freigabe, benutzer: z.benutzer, domaene: z.domaene, kennwort: (await geheimnisLesen(db, 'ablage.kennwort')) ?? '' };
 }
+/** Dateiliste eines Projektordners (Baustein, wie bisher zwischengespeichert): aus der Datenbank, solange nichts über das Portal darin
+ *  geschrieben wurde; sonst bzw. mit neu frisch vom Dateiserver – und gespeichert. Der Abgleich alle 6 Stunden liest sie für alle Projekte neu. */
+export async function ordnerListe(db: Db, ordner: string, neu = false): Promise<Record<string, unknown> & { stand: string }> {
+  const pfad = sauber(ordner, '');
+  if (!neu) {
+    const r = (await db.query('select stand, daten from kern_ordnerliste where ordner = $1', [pfad])).rows[0] as { stand: Date; daten: Record<string, unknown> } | undefined;
+    if (r && !geschrieben.some((g) => g.zeit >= r.stand.getTime() && (g.pfad === pfad || g.pfad.startsWith(`${pfad}/`)))) return { ...r.daten, stand: r.stand.toISOString() };
+  }
+  const daten = (await (await dienst('/alle', { zugang: await zugang(db), pfad }, 120000)).json()) as Record<string, unknown>;
+  const stand = new Date();
+  await db.query(`insert into kern_ordnerliste (ordner, stand, daten) values ($1, $2, $3) on conflict (ordner) do update set stand = excluded.stand, daten = excluded.daten`, [pfad, stand, JSON.stringify(daten)]);
+  return { ...daten, stand: stand.toISOString() };
+}
+
+/** Was der Dateidienst im Dateisystem ändert – danach gilt die gespeicherte Dateiliste der Ordner darüber nicht mehr. */
+const SCHREIBEND = new Set(['/schreiben', '/verschieben', '/ersetzen', '/vorlage', '/loeschen', '/umbenennen', '/ordner']);
+const geschrieben: { pfad: string; zeit: number }[] = [];
 export async function dienst(pfad: string, body: unknown, zeit = 60000): Promise<Response> {
+  if (SCHREIBEND.has(pfad)) { const b = body as { pfad?: string; nach?: string }; for (const x of [b.pfad, b.nach]) if (x) geschrieben.push({ pfad: x, zeit: Date.now() }); geschrieben.splice(0, Math.max(0, geschrieben.length - 500)); }
   let r: Response;
   try {
     r = await fetch(`${process.env.DATEIDIENST_URL ?? 'http://dateidienst:8000'}${pfad}`, {
@@ -344,12 +362,13 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; umgebung: string
     } catch (err) { return melde(reply, err); }
   });
 
-  // Alle Dateien des Projektordners mit Unterordnern (für „Alle Dateien“: filtern nach Art, Zeit, Ordner, Suche)
+  // Alle Dateien des Projektordners mit Unterordnern (für „Pläne“ und „Alle Dateien“) – wie bisher aus der gespeicherten Liste (sofort da,
+  // mit „Stand“); neu=1 liest jetzt neu ein
   app.get('/api/ablage/alle', { preHandler: e.nurAngemeldet }, async (req, reply) => {
-    const q = req.query as { projekt?: string };
+    const q = req.query as { projekt?: string; neu?: string };
     try {
       const ordner = await projektordner(req.benutzer!, q.projekt);
-      return await (await dienst('/alle', { zugang: await zugang(db), pfad: sauber(ordner, '') }, 120000)).json();
+      return await ordnerListe(db, ordner, q.neu === '1');
     } catch (err) { return melde(reply, err); }
   });
 

@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import { KENNUNG } from '../kern/modell';
 import { SYSTEM, alsBenutzer, spalte, tabelle, type Absender, type Db } from './db';
-import { dienst, meldeDienstfehler, ordnerDesProjekts, projektordnerVon, sauber, zugang, type Projektdaten } from './ablage';
+import { dienst, meldeDienstfehler, ordnerDesProjekts, ordnerListe, projektordnerVon, sauber, zugang, type Projektdaten } from './ablage';
 import { IST_SUMME, gleicherInhalt } from './dateisummen';
 import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
 import type { Benutzer } from './anmeldung';
@@ -22,7 +22,7 @@ const mitOriginal = (r: Modulregister) => r.alleModelle.filter((m) => ['ort', 'p
 
 export async function abgleichen(db: Db, register: Modulregister, wer: Absender, projekt: string, ordner: string): Promise<Abgleich> {
   const z = await zugang(db);
-  const liste = ((await (await dienst('/alle', { zugang: z, pfad: sauber(ordner, '') }, 120000)).json()) as { dateien: Gelistet[] }).dateien;
+  const liste = ((await ordnerListe(db, ordner, true)) as unknown as { dateien: Gelistet[] }).dateien;   // frisch gelesen – auch die gespeicherte Liste ist danach aktuell
   const alt = new Map(((await db.query("select pfad, groesse, geaendert, summe from kern_datei where projekt = $1 and ort = 'ablage'", [projekt])).rows as Zeile[]).map((x) => [x.pfad, { ...x, groesse: x.groesse == null ? null : Number(x.groesse) }]));
   const jetzt = new Map(liste.map((d) => [d.pfad, d]));
   const anzahl = new Map<number, number>(); for (const d of liste) anzahl.set(d.groesse, (anzahl.get(d.groesse) ?? 0) + 1);

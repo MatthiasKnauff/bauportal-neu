@@ -104,6 +104,10 @@ await a.screenshot({ path: '/tmp/pruef/plotauftrag.png' });
 await pd.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300);
 { const x = a.getByRole('dialog').filter({ hasText: 'verwerfen' }); if (await x.count()) await x.getByRole('button', { name: /Verwerfen/ }).click(); }
 await a.screenshot({ path: '/tmp/pruef/plaene.png' });
+// wie bisher aus der gespeicherten Liste: „Stand“ in der Leiste, „Neu einlesen“ liest jetzt (die Liste bleibt stehen)
+{ ok(/Stand \d\d\.\d\d\., \d\d:\d\d/.test(await a.locator('.zaehler').first().innerText()), 'Stand der gespeicherten Liste: ' + await a.locator('.zaehler').first().innerText());
+  await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Neu einlesen' }).click(); await a.waitForTimeout(1500);
+  ok(await a.locator('.platz-mitte tbody tr:not([aria-hidden])').count() >= 4, 'Neu einlesen: Liste wieder da'); }
 // wie bisher in der Zeile: Datei mit Größe und Datum, Gewerk mit Grund, „noch nicht versendet“
 { const t = (await reihen()).find((x) => /Grundriss EG/.test(x)) ?? '';
   ok(/\.pdf · [0-9,]+ (KB|MB|B) · \d/.test(t) && /(erkannt|nicht erkannt|von Hand)/.test(t), 'Zeile wie bisher: Datei mit Größe und Datum, Grund des Gewerks – ' + t.replace(/\s+/g, ' ').slice(0, 160)); }
