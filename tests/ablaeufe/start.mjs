@@ -32,9 +32,10 @@ let r = await raster();
 const bt = r?.items.find((x) => x.i === 'a:bautagebuch');
 ok(bt && bt.x === 0, 'Kachel gezogen und gespeichert (je Person und Gerät)');
 // Größe an der Ecke
+await teil('w:tagebuch').locator('.st-ecke').scrollIntoViewIfNeeded();   // nach dem Ziehen liegt das Widget unter dem Fensterrand
 const w0 = r.items.find((x) => x.i === 'w:tagebuch'), ecke = await teil('w:tagebuch').locator('.st-ecke').boundingBox();
 await a.mouse.move(ecke.x + 4, ecke.y + 4); await a.mouse.down(); await a.mouse.move(ecke.x + 4, ecke.y + 4 + 2 * 74, { steps: 6 }); await a.mouse.up(); await a.waitForTimeout(500);
-ok((await raster()).items.find((x) => x.i === 'w:tagebuch').h === w0.h + 2, 'Größe an der Ecke ↘: zwei Zeilen höher');
+ok((await raster()).items.find((x) => x.i === 'w:tagebuch').h === w0.h + 2, 'Größe an der Ecke ↘: zwei Zeilen höher ' + w0.h + '→' + (await raster()).items.find((x) => x.i === 'w:tagebuch').h);
 // ausblenden, zurückholen
 await teil('a:adressen').getByRole('button', { name: 'Adressen ausblenden' }).click(); await a.waitForTimeout(400);
 ok(await teil('a:adressen').count() === 0 && (await raster()).weg.includes('a:adressen'), '✕ blendet aus');
