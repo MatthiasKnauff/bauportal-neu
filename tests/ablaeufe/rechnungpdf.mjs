@@ -68,12 +68,25 @@ ok(werte.includes('110,00') && werte.includes('1.375,00') && werte.includes('2.1
 ok(await dok.locator('.re-dok-strich').count() === 3 && /3 Korrekturen/.test(await dok.locator('summary').innerText()), 'drei Zahlen der Firma durchgestrichen');
 ok((await dok.locator('.re-dok-zeichen').allInnerTexts()).sort().join('') === '✔✘', 'Prüfzeichen: ✘ an der korrigierten, ✔ an der stimmenden Zeile');
 await dok.scrollIntoViewIfNeeded(); await a.screenshot({ path: '/tmp/pruef/rechnung-dokument.png' });
+// Notizen wie bisher: Rahmen ziehen, Text dazu – „nur intern“ bleibt aus der Prüf-PDF
+const notiz = async (y, text, intern) => {
+  const b = await dok.locator('.pdf-blatt').first().boundingBox();
+  await a.mouse.move(b.x + b.width * 0.1, b.y + b.height * y); await a.mouse.down(); await a.mouse.move(b.x + b.width * 0.45, b.y + b.height * (y + 0.03), { steps: 6 }); await a.mouse.up();
+  const nd = a.getByRole('dialog', { name: 'Notiz zum Rahmen' }); await nd.waitFor();
+  await nd.getByLabel('Notiz').fill(text); if (intern) await nd.getByRole('checkbox').check();
+  await nd.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(500);
+};
+await dok.locator('.pdf-blatt').first().scrollIntoViewIfNeeded();
+await notiz(0.06, 'Anschrift der Firma prüfen', false); await notiz(0.4, 'Rückfrage Bauleitung intern', true);
+{ const N = (await S()).rechnung_notiz.filter((x) => !x.geloescht && x.werte.rechnung === r.id);
+  ok(N.length === 2 && N.some((x) => x.werte.intern === true) && N.every((x) => x.werte.seite === 1 && /^[\d.]+ [\d.]+ [\d.]+ [\d.]+$/.test(x.werte.rahmen)), 'zwei Notizen mit Rahmen (eine nur intern)');
+  ok(await dok.locator('.re-dok-notiz').count() === 2 && await dok.locator('.re-dok-nrahmen').count() === 2, 'Notizen im Dokument mit Rahmen'); }
 // Rechnungsfreigabe: hinten die Rechnung der Firma mit den Korrekturen (Prüf-PDF wie bisher)
 { const x = await a.request.post(B + '/api/druck/pdf', { data: { ausdruck: 'ava.freigabe', objekt: r.id } });
   writeFileSync('/tmp/pruef/freigabe.pdf', await x.body());
   const { execFileSync } = await import('node:child_process');
   const text = execFileSync('pdftotext', ['-layout', '/tmp/pruef/freigabe.pdf', '-']).toString(), seiten = Number(/Pages:\s+(\d+)/.exec(execFileSync('pdfinfo', ['/tmp/pruef/freigabe.pdf']).toString())?.[1]);
-  ok(x.ok() && seiten >= 2 && /Rechnungsfreigabe/.test(text) && /Rechnung Nr\. R-2026-77/.test(text) && /Zahlbetrag lt\. Prüfung: [\d.]+,\d\d €/.test(text) && /1\.375,00/.test(text), `Prüf-PDF: Freigabe und die Rechnung der Firma mit Korrekturen (${seiten} Seiten)`); }
+  ok(x.ok() && seiten >= 2 && /Rechnungsfreigabe/.test(text) && /Rechnung Nr\. R-2026-77/.test(text) && /Zahlbetrag lt\. Prüfung: [\d.]+,\d\d €/.test(text) && /1\.375,00/.test(text) && /Anschrift der Firma/.test(text) && !/Bauleitung intern/.test(text), `Prüf-PDF: Freigabe und die Rechnung der Firma mit Korrekturen und Notiz (ohne die interne) (${seiten} Seiten)`); }
 // zu einer schon angelegten Rechnung die Rechnung der Firma dazulegen (wie bisher Schritt 1 „PDF lesen“)
 const r2 = crypto.randomUUID();
 await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'rechnung', art: 'anlegen', objektId: r2, werte: { projekt, lv: lv.id, firma, art: 'abschlag', datum: '2026-12-02', eingang: '2026-12-03', status: 'offen' } }] } });

@@ -386,6 +386,20 @@ export const rechnungszeile: ObjektModell = {
   ],
 };
 
+/** Notiz im Dokument der Firma (wie bisher: Rahmen ziehen, Text dazu) – steht in der Prüf-PDF, außer „nur intern“. */
+export const rechnungNotiz: ObjektModell = {
+  name: 'rechnung_notiz', titel: 'Notiz im Dokument', titelMehrzahl: 'Notizen im Dokument', anzeigeFeld: 'text',
+  projektFeld: 'projekt', rechte,
+  felder: [
+    { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
+    { name: 'rechnung', titel: 'Rechnung', art: 'verweis', ziel: 'rechnung', pflicht: true, inListe: true, breite: 160 },
+    { name: 'text', titel: 'Notiz', art: 'langtext', pflicht: true, inListe: true, breite: 320 },
+    { name: 'intern', titel: 'nur intern – nicht in der Prüf-PDF für die Firma', art: 'ja_nein', inListe: true, breite: 90 },
+    { name: 'seite', titel: 'Seite', art: 'zahl', verborgen: true },
+    { name: 'rahmen', titel: 'Rahmen (x0 y0 x1 y1, Anteile der Seite)', art: 'text', verborgen: true },
+  ],
+};
+
 // Angebotsbesprechung (Protokoll) je Angebot – die Felder kommen aus den Daten (besprechung.ts), bis jemand sie ändert
 export const besprechung: ObjektModell = {
   name: 'besprechung', titel: 'Angebotsbesprechung', titelMehrzahl: 'Angebotsbesprechungen', anzeigeFeld: 'bieter', ersatzName: ['datum'], sortierFeld: 'datum',
@@ -462,7 +476,7 @@ export const ava: Beipackzettel = {
   version: '0.1.0',
   beschreibung: 'Leistungsverzeichnisse je Projekt, Angebote mit Preisspiegel und Vergabe, Rechnungen je Auftrag.',
   braucht: ['projekte', 'adressen', 'kataloge'],
-  objekte: [lv, lvPosition, tuerliste, tuer, angebot, angebotPreis, telefonnotiz, nachtrag, aufmass, rechnungsmenge, rechnung, rechnungszeile, besprechung, bauvertrag],
+  objekte: [lv, lvPosition, tuerliste, tuer, angebot, angebotPreis, telefonnotiz, nachtrag, aufmass, rechnungsmenge, rechnung, rechnungszeile, rechnungNotiz, besprechung, bauvertrag],
   // Ausschreibungsdaten in drei Ebenen (wie bisher): am Projekt für alle seine LVs, im Büro als Vorgabe – das LV erbt (kern/erben.ts)
   ergaenzt: [
     // nur unter „Ausschreibungsdaten“ in der Ausschreibung – nicht noch einmal in den Projektdaten

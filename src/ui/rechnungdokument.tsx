@@ -2,12 +2,14 @@
 // darüber an Ort und Stelle die geprüften Werte – geprüfte Menge, Auftrags-EP und neuer Gesamtpreis rot über der durchgestrichenen
 // Zahl der Firma; Netto ebenso und unten „Zahlbetrag lt. Prüfung“. Die Stellen der Zahlen kommen vom Einlesen (rechnungimport.Auslese).
 // Nur Anzeige – geprüft wird im Aufmaß wie immer; jede Änderung dort steht sofort hier.
-import { For, Show, createMemo, createResource, type JSX } from 'solid-js';
+import { For, Show, createMemo, createResource, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
-import { ausleseVon, pruefMarken } from '../module/ava/belegpruefung';
+import { ausleseVon, notizRahmen, pruefMarken } from '../module/ava/belegpruefung';
 import { abrechnungAus } from '../module/ava/freigabe';
 import { PdfAnsicht } from './baukasten/pdfansicht';
-import { lebende } from './unterbau/abgleich';
+import { ausfuehren, lebende } from './unterbau/abgleich';
+import { darf, neueKennung } from './unterbau/api';
+import { Dialog } from './baukasten/dialog';
 
 /** Was die Sicht hat, als Abrechnung (dieselbe Rechnung wie im Ausdruck). */
 const hole = (o: string, f: string, w: string) => lebende(o).filter((k) => (f === 'id' ? k.id : String(k.werte[f] ?? '')) === w);
@@ -27,14 +29,54 @@ export function RechnungImDokument(p: { r: Zeile }): JSX.Element {
     <Show when={!k.ohneStrich}><span class="re-dok-strich" style={{ left: prozent(k.rahmen[0]), top: prozent((k.rahmen[1] + k.rahmen[3]) / 2), width: prozent(k.rahmen[2] - k.rahmen[0]) }} /></Show>
     <span class="re-dok-wert" classList={{ summe: !!k.summe }} style={k.ohneStrich ? { right: prozent(1 - k.rahmen[2]), top: prozent(k.rahmen[1]) } : { right: prozent(1 - k.rahmen[2]), bottom: prozent(1 - k.rahmen[1]) }}>{k.text}</span></>}</For>;
   const zeichenAuf = (n: number) => <For each={Z().z.filter((z) => z.seite === n)}>{(z) => <span class="re-dok-zeichen" classList={{ ok: z.ok }} style={{ left: prozent(z.x), top: prozent(z.y) }} aria-label={z.ok ? 'stimmt' : 'korrigiert'}>{z.ok ? '✔' : '✘'}</span>}</For>;
+  // Notizen (wie bisher L1): mit der Maus einen Rahmen ziehen, Text dazu – „nur intern“ bleibt aus der Prüf-PDF; Klick ändert oder löscht
+  const notizen = createMemo(() => lebende('rechnung_notiz').filter((x) => x.werte.rechnung === p.r.id));
+  const schreiben = () => darf('rechnung_notiz', 'schreiben');
+  const [zug, setZug] = createSignal<{ seite: number; x0: number; y0: number; x1: number; y1: number } | null>(null);
+  const [offen, setOffen] = createSignal<{ id?: string; seite: number; rahmen: string; text: string; intern: boolean } | null>(null);
+  const runter = (e: PointerEvent, seite: number) => {
+    if (e.button !== 0 || e.pointerType === 'touch' || !schreiben()) return;   // am Handy rollt Wischen die Seite
+    const el = e.currentTarget as HTMLElement, q = el.getBoundingClientRect(), x = (e.clientX - q.left) / q.width, y = (e.clientY - q.top) / q.height;
+    const k = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 10000) / 10000;
+    let bewegt = false;
+    const zieh = (m: PointerEvent) => { const a = (m.clientX - q.left) / q.width, b = (m.clientY - q.top) / q.height;
+      if (!bewegt && Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) < 8) return; bewegt = true;
+      setZug({ seite, x0: k(Math.min(x, a)), y0: k(Math.min(y, b)), x1: k(Math.max(x, a)), y1: k(Math.max(y, b)) }); };
+    const los = () => { removeEventListener('pointermove', zieh); removeEventListener('pointerup', los); const z = zug(); setZug(null);
+      if (bewegt && z && z.x1 - z.x0 > 0.005 && z.y1 - z.y0 > 0.003) setOffen({ seite, rahmen: [z.x0, z.y0, z.x1, z.y1].join(' '), text: '', intern: false }); };
+    addEventListener('pointermove', zieh); addEventListener('pointerup', los);
+  };
+  const speichern = () => { const o = offen()!; if (!o.text.trim()) return;
+    ausfuehren(o.id ? { objekt: 'rechnung_notiz', art: 'aendern', objektId: o.id, werte: { text: o.text.trim(), intern: o.intern } }
+      : { objekt: 'rechnung_notiz', art: 'anlegen', objektId: neueKennung(), werte: { projekt: p.r.werte.projekt ?? null, rechnung: p.r.id, seite: o.seite, rahmen: o.rahmen, text: o.text.trim(), intern: o.intern } }, o.id ? 'Notiz geändert' : 'Notiz angelegt');
+    setOffen(null); };
+  const notizenAuf = (n: number) => <>
+    <div class="re-dok-ebene" onPointerDown={(e) => runter(e, n)} />
+    <For each={notizen().filter((x) => Number(x.werte.seite) === n)}>{(x) => { const r = () => notizRahmen(x); return <Show when={r()}>
+      <span class="re-dok-nrahmen" classList={{ intern: x.werte.intern === true }} style={{ left: prozent(r()![0]), top: prozent(r()![1]), width: prozent(r()![2] - r()![0]), height: prozent(r()![3] - r()![1]) }} />
+      <button type="button" class="re-dok-notiz" classList={{ intern: x.werte.intern === true }} style={{ left: prozent(Math.min(r()![0], 0.7)), top: prozent(r()![3] + 0.004) }} title="Notiz ändern oder löschen" disabled={!schreiben()}
+        onClick={() => setOffen({ id: x.id, seite: n, rahmen: String(x.werte.rahmen), text: String(x.werte.text ?? ''), intern: x.werte.intern === true })}>{String(x.werte.text ?? '')}{x.werte.intern === true ? <small> nur intern</small> : ''}</button>
+    </Show>; }}</For>
+    <Show when={zug()?.seite === n}><span class="re-dok-nrahmen neu" style={{ left: prozent(zug()!.x0), top: prozent(zug()!.y0), width: prozent(zug()!.x1 - zug()!.x0), height: prozent(zug()!.y1 - zug()!.y0) }} /></Show>
+  </>;
   return (
     <Show when={dok()}>
+      <Show when={offen()}>{(o) => (
+        <Dialog titel={o().id ? 'Notiz' : 'Notiz zum Rahmen'} onAbbrechen={() => setOffen(null)} geaendert={() => !!o().text.trim()}
+          knoepfe={<><Show when={o().id}><button type="button" class="knopf" onClick={() => { ausfuehren({ objekt: 'rechnung_notiz', art: 'loeschen', objektId: o().id! }, 'Notiz gelöscht'); setOffen(null); }}>Löschen</button></Show>
+            <button type="button" class="knopf" data-abbrechen>Abbrechen</button><button type="button" class="knopf haupt" disabled={!o().text.trim()} onClick={speichern}>OK</button></>}>
+          <div class="formular">
+            <label class="feld"><span>Notiz</span><textarea rows={4} value={o().text} placeholder="z. B. Länge vor Ort nachmessen – laut Plan 1,25 m" onInput={(e) => setOffen({ ...o(), text: e.currentTarget.value })} /></label>
+            <label class="druck-haken"><input type="checkbox" checked={o().intern} onChange={(e) => setOffen({ ...o(), intern: e.currentTarget.checked })} /> nur intern – nicht in der Prüf-PDF für die Firma</label>
+          </div>
+        </Dialog>)}</Show>
+
       <details class="re-dok" open>
         <summary>Rechnung der Firma im Dokument{n() ? ` · ${n()} ${n() === 1 ? 'Korrektur' : 'Korrekturen'}` : ''}<span class="still-text klein-text"> · {String(dok()!.werte.name ?? '')}</span></summary>
         <Show when={ausleseVon(p.r)} fallback={<p class="still-text klein-text">Zu diesem Dokument sind keine Stellen gelesen – die Korrekturen erscheinen, wenn die Rechnung mit „Rechnung einlesen …“ kommt.</p>}>
-          <p class="still-text klein-text">Rot über der Zahl der Firma: was die Prüfung ergibt (Aufmaß, Auftragspreise). Geprüft wird im Aufmaß – jede Änderung steht sofort hier.</p>
+          <p class="still-text klein-text">Rot über der Zahl der Firma: was die Prüfung ergibt (Aufmaß, Auftragspreise). Geprüft wird im Aufmaß – jede Änderung steht sofort hier. Mit der Maus einen Rahmen ziehen: Notiz dazu.</p>
         </Show>
-        <Show when={pdf()} fallback={<p class="still-text">Wird geladen …</p>}>{(b) => <div class="re-dok-seiten"><PdfAnsicht inhalt={b()} titel={String(dok()!.werte.name ?? 'Rechnung')} aufSeite={(n) => <>{auf(n)}{zeichenAuf(n)}</>} /></div>}</Show>
+        <Show when={pdf()} fallback={<p class="still-text">Wird geladen …</p>}>{(b) => <div class="re-dok-seiten"><PdfAnsicht inhalt={b()} titel={String(dok()!.werte.name ?? 'Rechnung')} aufSeite={(n) => <>{notizenAuf(n)}{auf(n)}{zeichenAuf(n)}</>} /></div>}</Show>
       </details>
     </Show>
   );

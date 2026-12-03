@@ -66,7 +66,21 @@ export function markenAus(m: ReturnType<typeof pruefMarken>): Marke[] {
   return aus;
 }
 
+/** Rahmen einer Notiz (Feld „rahmen“: „x0 y0 x1 y1“) – null, wenn er nicht lesbar ist. */
+export function notizRahmen(n: E): Rahmen | null {
+  const r = String(n.werte.rahmen ?? '').split(/\s+/).map(Number);
+  return r.length === 4 && r.every((x) => Number.isFinite(x) && x >= 0 && x <= 1) && r[2]! > r[0]! && r[3]! > r[1]! ? r as Rahmen : null;
+}
+/** Notizen im Dokument (nicht „nur intern“) als Rahmen mit Text darunter – wie bisher in der Prüf-PDF. */
+export const NOTIZ_FARBE = '#d08a00';
+export function notizMarken(notizen: E[]): Marke[] {
+  return notizen.filter((n) => n.werte.intern !== true).flatMap((n): Marke[] => { const r = notizRahmen(n), s = Number(n.werte.seite) || 0; if (!r || !s) return [];
+    return [{ seite: s, art: 'rahmen', x0: r[0], y0: r[1], x1: r[2], y1: r[3], farbe: NOTIZ_FARBE },
+      { seite: s, art: 'notiz', x0: r[0], y0: r[3] + 0.004, x1: Math.min(1, Math.max(r[2], r[0] + 0.3)), y1: r[3] + 0.02, text: String(n.werte.text ?? ''), farbe: NOTIZ_FARBE }]; });
+}
+
 export const ANLAGEN: Record<string, Anlagequelle> = {
-  // die Rechnung der Firma (Dokument an der Rechnung) mit den Korrekturen der Prüfung – hinten an der Rechnungsfreigabe
-  'ava.rechnung_firma': { bezug: 'rechnung', braucht: BRAUCHT, marken: (hole, r) => markenAus(pruefMarken(abrechnungAus(hole, r), r)) },
+  // die Rechnung der Firma (Dokument an der Rechnung) mit den Korrekturen der Prüfung und den Notizen – hinten an der Rechnungsfreigabe
+  'ava.rechnung_firma': { bezug: 'rechnung', braucht: [...BRAUCHT, { objekt: 'rechnung_notiz', feld: 'rechnung', wert: 'id' }],
+    marken: (hole, r) => [...markenAus(pruefMarken(abrechnungAus(hole, r), r)), ...notizMarken(hole('rechnung_notiz', 'rechnung', r.id))] },
 };

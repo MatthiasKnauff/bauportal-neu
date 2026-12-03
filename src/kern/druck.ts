@@ -65,7 +65,7 @@ export type Druckblock =
   | { id: string; art: 'anlage'; quelle: string; titel: string };
 
 /** Eine Anmerkung auf einer Seite eines angehängten Dokuments (Anteile der Seite, oben links; Seite ab 1). */
-export interface Marke { seite: number; art: 'text' | 'strich' | 'haken' | 'kreuz'; x0: number; y0: number; x1: number; y1: number; text?: string; farbe: string; gross?: boolean }
+export interface Marke { seite: number; art: 'text' | 'strich' | 'haken' | 'kreuz' | 'rahmen' | 'notiz'; x0: number; y0: number; x1: number; y1: number; text?: string; farbe: string; gross?: boolean }
 /** Anlagequelle eines Moduls: welches Dokument (Dokumente mit diesem bezug_objekt am Eintrag), was sie braucht und welche Anmerkungen sie rechnet. */
 export interface Anlagequelle { bezug: string; braucht: Druckquelle['braucht']; marken: (hole: Hole, eintrag: { id: string; werte: Werte }) => Marke[] }
 

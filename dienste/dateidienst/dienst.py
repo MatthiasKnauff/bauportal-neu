@@ -1657,6 +1657,22 @@ def pdf_anmerken(a: Anmerken, x_schluessel: str | None = Header(default=None)):
                 pfad = (f"{x0:.2f} {ym:.2f} m {x0 + g * 0.35:.2f} {ym - g * 0.4:.2f} l {x0 + g:.2f} {ym + g * 0.45:.2f} l S" if art == "haken"
                         else f"{x0:.2f} {ym - g * 0.4:.2f} m {x0 + g * 0.8:.2f} {ym + g * 0.4:.2f} l S {x0:.2f} {ym + g * 0.4:.2f} m {x0 + g * 0.8:.2f} {ym - g * 0.4:.2f} l S")
                 ops.append(f"q {rgb} RG {d:.2f} w 1 J 1 j {pfad} Q")
+            elif art == "rahmen":
+                ops.append(f"q {rgb} RG {max(0.8, H / 700):.2f} w {x0:.2f} {y1:.2f} {x1 - x0:.2f} {y0 - y1:.2f} re S Q")
+            elif art == "notiz":   # Text der Notiz unter dem Rahmen, links, umbrochen auf die Breite
+                g = max(6.0, H * 0.0105)
+                woerter, zeilen, z = str(m.get("text") or "")[:600].split(), [], ""
+                for wort in woerter:
+                    t = f"{z} {wort}".strip()
+                    if z and sum(_HB.get(c, 600) for c in t) / 1000 * g > max(60.0, x1 - x0):
+                        zeilen.append(z)
+                        z = wort
+                    else:
+                        z = t
+                if z:
+                    zeilen.append(z)
+                for i, t in enumerate(zeilen[:8]):
+                    ops.append(f"q {rgb} rg BT /F1 {g:.1f} Tf {x0:.2f} {y0 - g * (i + 1):.2f} Td ({_pdf_text(t)}) Tj ET Q")
             elif art == "text":
                 t = str(m.get("text") or "")[:120]
                 g = max(6.5, H * (0.0135 if m.get("gross") else 0.0115))
