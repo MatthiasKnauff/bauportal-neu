@@ -122,6 +122,7 @@ export const honorar: Beipackzettel = {
       { id: 'titel', art: 'titel', text: '{titel} Nr. {nr}', unter: '{projekt} · Rechnungsdatum {datum}' },
       { id: 'betrag', art: 'berechnet', quelle: 'honorar.betrag', titel: '' },
       { id: 'text', art: 'text', feld: 'text', titel: '' },
+      { id: 'steuer', art: 'absatz', text: 'Steuernummer / USt-IdNr.: {buero.steuernummer}' },
       { id: 'umbruch', art: 'umbruch' },
       { id: 'erlaeuterung_titel', art: 'titel', text: 'Erläuterung zur {titel} Nr. {nr}', unter: '{projekt}' },
       { id: 'erlaeuterung', art: 'berechnet', quelle: 'honorar.erlaeuterung', titel: '' },

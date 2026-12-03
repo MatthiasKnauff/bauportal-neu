@@ -5,6 +5,7 @@ import { For, Show, createMemo, createResource } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { LPH, MWST, STATUS, abrechnung, auftragAus, phasenLesen, rechne, reNummer, satzText, zahl, type Phasen, type Zeitsumme } from '../module/honorar/rechnen';
 import { HONORAR_EINSTELLUNG_ID, RE_TEXT } from '../module/honorar/beipackzettel';
+import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { standLesen, type Stand } from '../module/honorar/druck';
 import { druckOeffnen } from './druck';
 import { sicht } from './unterbau/abgleich';
@@ -115,6 +116,7 @@ function RechnungKarte(p: { r: Zeile }) {
         <dt class="ho-netto">Rechnungsbetrag netto</dt><dd class="ho-netto">{eur(x().betrag)}</dd>
         <dt>MwSt. {x().mwst_p} %</dt><dd>{eur(x().mwst)}</dd><dt>brutto</dt><dd>{eur(x().brutto)}</dd>
       </dl>}</Show>
+      <Show when={!String(sicht.buero?.[BUERO_ID]?.werte.steuernummer ?? '').trim()}><p class="hinweis-kasten klein-text">Auf die Rechnung gehört die Steuernummer oder USt-IdNr. des Büros (§ 14 Abs. 4 UStG) – bitte unter Verwaltung → Büro eintragen.</p></Show>
       <Show when={veraltet()}><p class="hinweis-kasten klein-text">Der Leistungsstand des Auftrags hat sich geändert. <button type="button" class="knopf klein" onClick={() => { const n = neu(); if (n) auf(betraege(n), 'Rechnung neu rechnen'); }}>Neu rechnen</button></p></Show>
       <div class="reihe">
         <button type="button" class="knopf klein" onClick={() => druckOeffnen('honorar.rechnung', p.r.id)}>PDF …</button>

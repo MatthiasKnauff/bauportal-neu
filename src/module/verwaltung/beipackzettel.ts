@@ -87,6 +87,7 @@ export const buero: ObjektModell = {
     { name: 'telefon', titel: 'Telefon', art: 'telefon', gruppe: 'Anschrift' },
     { name: 'email', titel: 'E-Mail', art: 'email', gruppe: 'Anschrift' },
     { name: 'web', titel: 'Internet', art: 'text', gruppe: 'Anschrift' },
+    { name: 'steuernummer', titel: 'Steuernummer oder USt-IdNr. (Pflicht auf Rechnungen, § 14 Abs. 4 UStG)', art: 'text', gruppe: 'Anschrift' },
     { name: 'logo', titel: 'Logo', art: 'text', verborgen: true },   // Stand des Logos (Zeit) – das Bild selbst: Verwaltung → Büro, Bürodatei „logo“
     { name: 'briefbogen', titel: 'Briefbogen', art: 'text', verborgen: true },   // Stand des Briefbogens (Zeit) – PDF und Word-Vorlage: Bürodatei „briefbogen“
     // Debugging-Modus (Entscheidung 25.11.2026): nur diese Rollen sehen in Verwaltung → Aufbau den Quelltext eines Bausteins
