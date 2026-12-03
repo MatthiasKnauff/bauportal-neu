@@ -15,13 +15,13 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-03-briefpapier', zeit: '2026-12-03T17:26', stand: 'NEU', titel: 'Ausdrucke: auf Briefpapier',
+  { id: '2026-12-03-briefpapier', zeit: '2026-12-03T17:26', stand: '891a1f8', titel: 'Ausdrucke: auf Briefpapier',
     text: 'In jedem Ausdruck unter „Seite“ → „Briefbogen des Büros“: ohne · unterlegen (erste oder alle Seiten) · neu „auf Briefpapier“ – die Ränder wie beim Briefbogen, aber nichts unterlegt, zum Drucken auf das vorgedruckte Papier des Büros.' },
-  { id: '2026-12-03-zutun-personal-urlaub', zeit: '2026-12-03T17:24', stand: 'NEU', app: 'post', ansicht: 'offen', titel: 'Alles offen: Urlaub und Personalakten',
+  { id: '2026-12-03-zutun-personal-urlaub', zeit: '2026-12-03T17:24', stand: '891a1f8', app: 'post', ansicht: 'offen', titel: 'Alles offen: Urlaub und Personalakten',
     text: 'In „Alles offen“ wieder: offene Urlaubsanträge (für wer Urlaub entscheidet), die eigenen eine Woche lang nach der Entscheidung, und „Personalakte löschen“ für Ausgeschiedene nach der Aufbewahrungsfrist von 3 Jahren – abhaken vermerkt die Löschung an der Person.' },
-  { id: '2026-12-03-akquise-insprojekt', zeit: '2026-12-03T17:21', stand: 'NEU', app: 'akquise', ansicht: 'akquisen', titel: 'Akquise: Dateien ins Projekt',
+  { id: '2026-12-03-akquise-insprojekt', zeit: '2026-12-03T17:21', stand: '891a1f8', app: 'akquise', ansicht: 'akquisen', titel: 'Akquise: Dateien ins Projekt',
     text: 'Nach dem Umwandeln in ein Projekt: „Dateien ins Projekt verschieben …“ in der Karte der Akquise – „Verschieben nach“ mit dem neuen Projekt vorgewählt, den Ordner darin wählst du.' },
-  { id: '2026-12-03-plaene-bauherr', zeit: '2026-12-03T17:19', stand: 'NEU', app: 'dateien', ansicht: 'plaene', titel: 'Pläne: Für Bauherr:in …',
+  { id: '2026-12-03-plaene-bauherr', zeit: '2026-12-03T17:19', stand: '891a1f8', app: 'dateien', ansicht: 'plaene', titel: 'Pläne: Für Bauherr:in …',
     text: 'Die gewählten Pläne (dieser Index) lassen sich wie bisher mit „Für Bauherr:in …“ freigeben – über das Partnerportal: ein persönlicher Link mit Ablaufdatum, jederzeit zurückziehbar.' },
   { id: '2026-12-03-akquise-dateien', zeit: '2026-12-03T17:02', stand: '5d5568e', app: 'akquise', ansicht: 'akquisen', titel: 'Akquise: Dateien',
     text: 'In der Karte einer Akquise „Dateien öffnen …“: die Dateien auf dem Dateiserver unter „Akquise/Name“ – hineinziehen legt sie ab; ansehen, kopieren und verschieben (auch in ein Projekt) wie in „Alle Dateien“.' },
