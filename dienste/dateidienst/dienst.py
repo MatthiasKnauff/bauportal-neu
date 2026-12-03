@@ -723,6 +723,7 @@ class Aktion(BaseModel):
     pfade: list[str] = []
     ziel: str = ""
     name: str = ""
+    zielFreigabe: str = ""   # Ziel in einer anderen Freigabe (Mein Ordner ↔ Projekt), gleiche Anmeldung
 
 
 def _frei(v: dict, ordner: str, name: str) -> str:
@@ -795,8 +796,9 @@ def aktion(a: Aktion, x_schluessel: str | None = Header(default=None)):
                 pass
             _umlegen(v, quelle, neu)
             return {"neu": [rel(neu)]}
-        ziel = _pfad(wurzel, a.ziel)
-        _ordner_anlegen(v, wurzel, a.ziel)
+        zw = _ziel(a.zugang.model_copy(update={"freigabe": a.zielFreigabe}))[1] if a.zielFreigabe else wurzel
+        ziel = _pfad(zw, a.ziel)
+        _ordner_anlegen(v, zw, a.ziel)
         for p in a.pfade:
             quelle = _pfad(wurzel, p)
             if ziel == quelle or ziel.startswith(quelle + "\\"):
@@ -806,7 +808,7 @@ def aktion(a: Aktion, x_schluessel: str | None = Header(default=None)):
                 _umlegen(v, quelle, neu)
             else:
                 _kopiere(v, quelle, neu)
-            aus.append(rel(neu))
+            aus.append(neu[len(zw) + 1:].replace("\\", "/"))
         return {"neu": aus}
     except Fehler:
         raise

@@ -218,6 +218,33 @@ export async function projektordnerVon(db: Db, wer: Absender, projekt: unknown):
   if (!ordner) throw new Dienstfehler(KEIN_ORDNER, 409);
   return ordner;
 }
+/** Wo Dateien einer Ansicht liegen: Zugang zur Freigabe und Ordner darin. Projekte liegen in der Freigabe der Ablage; „Mein Ordner“
+ *  (projekt = „ich“) kann eine eigene Freigabe haben. eigen: der persönliche Ordner (keine gespeicherte Liste, ohne Recht „Dokumente“). */
+export interface Ort { zugang: Zugang; ordner: string; eigen?: boolean }
+export const MEIN = 'ich';
+/** Wurzel der Benutzerordner (wie bisher „ordner_benutzer“, GO 19.11.2026): „\\Server\Freigabe[\Pfad]“ = eigene Freigabe, sonst ein
+ *  Pfad in der Ablage; leer = Freigabe „Benutzer“ auf dem Server der Ablage. Angemeldet wird mit den Zugangsdaten der Ablage. */
+export async function benutzerWurzel(db: Db): Promise<{ zugang: Zugang; pfad: string; text: string }> {
+  const a = await zugang(db), w = String((await db.query('select benutzerordner from o_ablage where id = $1', [ABLAGE_ID])).rows[0]?.benutzerordner ?? '').trim();
+  const m = /^[\\/]{2}([^\\/]+)[\\/]+([^\\/]+)(?:[\\/]+(.*))?$/.exec(w);
+  if (m) return { zugang: { ...a, freigabe: `\\\\${m[1]}\\${m[2]}` }, pfad: sauber(m[3] ?? ''), text: w };
+  if (w) return { zugang: a, pfad: sauber(w), text: `${a.freigabe}\\${w.replace(/\//g, '\\')}` };
+  const server = /^[\\/]{2}([^\\/]+)/.exec(a.freigabe)?.[1] ?? '';
+  return { zugang: { ...a, freigabe: `\\\\${server}\\Benutzer` }, pfad: '', text: `\\\\${server}\\Benutzer` };
+}
+/** Der eigene Ordner – sehen und ändern nur die Person selbst (auch Administrator:innen nicht): deshalb nicht am Objekt Benutzer:in. */
+export async function meinOrdner(db: Db, wer: Absender): Promise<string> {
+  return String((await db.query('select ordner from kern_meinordner where benutzer = $1', [wer.id])).rows[0]?.ordner ?? '');
+}
+export async function ortVon(db: Db, wer: Absender, projekt: unknown): Promise<Ort> {
+  if (projekt === MEIN) {
+    const o = await meinOrdner(db, wer);
+    if (!o) throw new Dienstfehler('Noch kein eigener Ordner – unter Mein Konto festlegen', 409);
+    const w = await benutzerWurzel(db);
+    return { zugang: w.zugang, ordner: sauber(w.pfad, o), eigen: true };
+  }
+  return { zugang: await zugang(db), ordner: await projektordnerVon(db, wer, projekt) };
+}
 /** Störung des Dateiservers als Antwort mit ihrem Status – alles andere ist ein Programmfehler und geht weiter. */
 export const meldeDienstfehler = (reply: FastifyReply, err: unknown) => {
   if (err instanceof Dienstfehler) return reply.code(err.status).send({ fehler: err.message });
@@ -251,6 +278,7 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; umgebung: string
   const nurLesen = e.umgebung === 'test';   // der Testserver verändert die Ablage nie
   const melde = meldeDienstfehler;
   const projektordner = (wer: Benutzer, projekt: unknown) => projektordnerVon(db, wer, projekt);
+  const ortHolen = (wer: Benutzer, projekt: unknown) => ortVon(db, wer, projekt);
 
   // Eingangsordner (Scans vom Kopierer): zeigen, Datei holen, nach dem Ablegen in den Unterordner „verarbeitet“ –
   // der Testserver zeigt und liest nur, verschoben wird nur auf der Produktion.
@@ -362,8 +390,28 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; umgebung: string
   app.get('/api/ablage/liste', { preHandler: e.nurAngemeldet }, async (req, reply) => {
     const q = req.query as { projekt?: string; pfad?: string };
     try {
-      const ordner = await projektordner(req.benutzer!, q.projekt);
-      return await (await dienst('/liste', { zugang: await zugang(db), pfad: sauber(ordner, q.pfad ?? '') })).json();
+      const o = await ortHolen(req.benutzer!, q.projekt);
+      return await (await dienst('/liste', { zugang: o.zugang, pfad: sauber(o.ordner, q.pfad ?? '') })).json();
+    } catch (err) { return melde(reply, err); }
+  });
+
+  // „Mein Ordner“ (wie bisher, GO 19.11.2026): jede Person wählt in Mein Konto einen Unterordner der Benutzerordner – kein freier Pfad,
+  // also kommt niemand per Pfad in fremde Ordner. Vorgeschlagen: der Ordner mit dem eigenen Namen, wenn es ihn gibt.
+  const unterordnerDerWurzel = async () => { const w = await benutzerWurzel(db); return { w, liste: ((await ordnerIn(w.zugang, w.pfad)) ?? []).filter((x) => x.ordner && !x.name.startsWith('.')).map((x) => x.name).sort((a, b) => a.localeCompare(b, 'de')) }; };
+  app.get('/api/meinordner', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+    const ordner = await meinOrdner(db, req.benutzer!);
+    if (!(req.query as { liste?: string }).liste) return { ordner };
+    try {
+      const { w, liste } = await unterordnerDerWurzel(), name = String(req.benutzer!.name ?? '').toLowerCase();
+      return { ordner, wurzel: w.text, liste, vorschlag: ordner || liste.find((x) => x.toLowerCase() === name) || liste.find((x) => name.split(/\s+/).some((t) => t.length > 2 && x.toLowerCase() === t)) || '' };
+    } catch (err) { return melde(reply, err); }
+  });
+  app.post('/api/meinordner', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+    const o = ordnerName(String((req.body as { ordner?: unknown } | null)?.ordner ?? '')).slice(0, 120);
+    try {
+      if (o && !(await unterordnerDerWurzel()).liste.includes(o)) return reply.code(400).send({ fehler: 'Diesen Ordner gibt es unter den Benutzerordnern nicht' });
+      await db.query('insert into kern_meinordner (benutzer, ordner) values ($1, $2) on conflict (benutzer) do update set ordner = excluded.ordner', [req.benutzer!.id, o]);
+      return { ordner: o };
     } catch (err) { return melde(reply, err); }
   });
 
@@ -372,8 +420,10 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; umgebung: string
   app.get('/api/ablage/alle', { preHandler: e.nurAngemeldet }, async (req, reply) => {
     const q = req.query as { projekt?: string; neu?: string };
     try {
-      const ordner = await projektordner(req.benutzer!, q.projekt);
-      return await ordnerListe(db, ordner, q.neu === '1');
+      const o = await ortHolen(req.benutzer!, q.projekt);
+      // Mein Ordner: immer frisch gelesen (die gespeicherte Liste gilt den Projektordnern der Ablage)
+      if (o.eigen) return { ...((await (await dienst('/alle', { zugang: o.zugang, pfad: o.ordner }, 120000)).json()) as Record<string, unknown>), stand: new Date().toISOString() };
+      return await ordnerListe(db, o.ordner, q.neu === '1');
     } catch (err) { return melde(reply, err); }
   });
 
@@ -384,13 +434,13 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; umgebung: string
     const q = req.query as { projekt?: string; pfad?: string; geaendert?: string; breite?: string };
     const breite = BREITEN.find((b) => b >= Number(q.breite ?? 0)) ?? BREITEN.at(-1)!;
     try {
-      const ordner = await projektordner(req.benutzer!, q.projekt);
-      const pfad = sauber(ordner, q.pfad ?? '');
-      const h = createHash('sha256').update(`ablage|${pfad}|${q.geaendert ?? ''}|${breite}`).digest('hex');
+      const o = await ortHolen(req.benutzer!, q.projekt);
+      const pfad = sauber(o.ordner, q.pfad ?? '');
+      const h = createHash('sha256').update(`ablage|${o.eigen ? `${o.zugang.freigabe}|` : ''}${pfad}|${q.geaendert ?? ''}|${breite}`).digest('hex');
       const id = `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`;
       let bild = (await db.query('select bild from kern_vorschau where id = $1', [id])).rows[0]?.bild as Buffer | undefined;
       if (!bild) {
-        bild = Buffer.from(await (await dienst('/vorschau', { zugang: await zugang(db), pfad, breite }, 60000)).arrayBuffer());
+        bild = Buffer.from(await (await dienst('/vorschau', { zugang: o.zugang, pfad, breite }, 60000)).arrayBuffer());
         await db.query('insert into kern_vorschau (id, bild) values ($1, $2) on conflict (id) do nothing', [id, bild]);
       }
       return reply.header('Content-Type', 'image/jpeg').header('Cache-Control', 'private, max-age=604800, immutable').header('X-Content-Type-Options', 'nosniff').send(bild);
@@ -419,10 +469,10 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; umgebung: string
   app.get('/api/ablage/info', { preHandler: e.nurAngemeldet }, async (req, reply) => {
     const q = req.query as { projekt?: string; pfad?: string; stand?: string };
     try {
-      const ordner = await projektordner(req.benutzer!, q.projekt), pfad = sauber(ordner, q.pfad ?? ''), schluessel = `${pfad}|${q.stand ?? ''}`;
+      const o = await ortHolen(req.benutzer!, q.projekt), pfad = sauber(o.ordner, q.pfad ?? ''), schluessel = `${o.eigen ? `${o.zugang.freigabe}|` : ''}${pfad}|${q.stand ?? ''}`;
       let info = (await db.query('select info from kern_dateiinfo where schluessel = $1', [schluessel])).rows[0]?.info as { gruppen: unknown[]; gps: [number, number] | null } | undefined;
       if (!info) {
-        info = (await (await dienst('/info', { zugang: await zugang(db), pfad }, 120000)).json()) as { gruppen: unknown[]; gps: [number, number] | null };
+        info = (await (await dienst('/info', { zugang: o.zugang, pfad }, 120000)).json()) as { gruppen: unknown[]; gps: [number, number] | null };
         await db.query('insert into kern_dateiinfo (schluessel, info) values ($1, $2) on conflict (schluessel) do update set info = excluded.info', [schluessel, JSON.stringify(info)]);
       }
       if (!info.gps) return info;
@@ -440,12 +490,14 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; umgebung: string
   const ordnerVon = (pf: string) => pf.split('/').slice(0, -1).join('/');
   const ausfuehrenAktion = async (wer: Benutzer, s: Schritt): Promise<{ neu: string[]; zurueck: Schritt[] }> => {
     if (nurLesen) throw new Ablehnung('Der Testserver darf den Dateiserver nur lesen – Dateien ändern geht auf dem Produktivserver');
-    if (!(await darf(db, wer, 'dokument', 'schreiben'))) throw new Ablehnung('Dateien ändern darf, wer Dokumente schreiben darf');
-    const quelle = await projektordner(wer, s.projekt), zielP = s.zielProjekt || s.projekt, ziel = zielP === s.projekt ? quelle : await projektordner(wer, zielP);
+    const zielP = s.zielProjekt || s.projekt;
+    // im eigenen Ordner darf man immer; sobald ein Projekt beteiligt ist, braucht es das Recht „Dokumente schreiben“
+    if ((s.projekt !== MEIN || zielP !== MEIN) && !(await darf(db, wer, 'dokument', 'schreiben'))) throw new Ablehnung('Dateien ändern darf, wer Dokumente schreiben darf');
+    const q = await ortHolen(wer, s.projekt), zo = zielP === s.projekt ? q : await ortHolen(wer, zielP), quelle = q.ordner, ziel = zo.ordner;
     const voll = (o: string, pf: string) => sauber(o, pf), relZiel = (pf: string) => pf.slice(sauber(ziel, '').length + 1);
     const pfade = (s.pfade ?? []).map((x) => sauber(x));
     if (pfade.some((x) => !x || x === PAPIERKORB) && s.art !== 'ordner') throw new Ablehnung('Bitte Dateien oder Ordner wählen');
-    const z = await zugang(db), los = async (b: Record<string, unknown>) => ((await (await dienst('/aktion', { zugang: z, ...b }, 600000)).json()) as { neu: string[] }).neu;
+    const los = async (b: Record<string, unknown>) => ((await (await dienst('/aktion', { zugang: q.zugang, ...b }, 600000)).json()) as { neu: string[] }).neu;
     if (s.art === 'loeschen') {   // in den Papierkorb, mit dem Ordner, aus dem es kam
       const neu: string[] = [];
       for (const x of pfade) neu.push(...(await los({ art: 'verschieben', pfade: [voll(quelle, x)], ziel: voll(quelle, [PAPIERKORB, ordnerVon(x)].filter(Boolean).join('/')) })));
@@ -466,7 +518,9 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; umgebung: string
       const neu = (await los({ art: 'ordner', ziel: voll(quelle, s.ziel ?? ''), name: s.name ?? '' })).map((n) => n.slice(sauber(quelle, '').length + 1));
       return { neu, zurueck: neu.map((n) => ({ art: 'loeschen', projekt: s.projekt, pfade: [n] })) };
     }
-    const neu = (await los({ art: s.art, pfade: pfade.map((x) => voll(quelle, x)), ziel: voll(ziel, s.ziel ?? '') })).map(relZiel);
+    // zwischen zwei Freigaben (Mein Ordner ↔ Projekt): die Freigabe des Ziels geht mit, der Pfad am Ziel gilt in ihr
+    const andere = zo.zugang.freigabe !== q.zugang.freigabe ? { zielFreigabe: zo.zugang.freigabe } : {};
+    const neu = (await los({ art: s.art, pfade: pfade.map((x) => voll(quelle, x)), ziel: voll(ziel, s.ziel ?? ''), ...andere })).map(relZiel);
     return { neu, zurueck: s.art === 'kopieren' ? [{ art: 'loeschen', projekt: zielP, pfade: neu }]
       : neu.map((n, i) => ({ art: 'verschieben', projekt: zielP, pfade: [n], ziel: ordnerVon(pfade[i]!), zielProjekt: s.projekt })) };
   };
@@ -483,8 +537,8 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; umgebung: string
   app.get('/api/ablage/datei', { preHandler: e.nurAngemeldet }, async (req, reply) => {
     const q = req.query as { projekt?: string; pfad?: string; laden?: string };
     try {
-      const ordner = await projektordner(req.benutzer!, q.projekt);
-      const r = await dienst('/datei', { zugang: await zugang(db), pfad: sauber(ordner, q.pfad ?? '') });
+      const o = await ortHolen(req.benutzer!, q.projekt);
+      const r = await dienst('/datei', { zugang: o.zugang, pfad: sauber(o.ordner, q.pfad ?? '') });
       const name = sauber(q.pfad ?? '').split('/').pop() ?? 'datei';
       const art = ARTEN[name.split('.').pop()!.toLowerCase()];
       reply.header('Content-Type', art ?? 'application/octet-stream').header('Content-Length', r.headers.get('content-length') ?? undefined)

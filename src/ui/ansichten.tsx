@@ -51,7 +51,7 @@ import { Detailkarte, inEigenemFenster } from './baukasten/detailkarte';
 import { VorOrtErkennen } from './vorort';
 import { Rahmen } from './baukasten/rahmen';
 import { ObjektAnsicht } from './objektansicht';
-import { AlleDateien, DateienAnsicht } from './dateien';
+import { AlleDateien, DateienAnsicht, MeinOrdnerWahl } from './dateien';
 import { PlaeneAnsicht } from './plaene';
 import { BautagebuchSuche } from './btsuche';
 import { OrdnerFenster } from './ordnerfenster';
@@ -532,6 +532,7 @@ function MeinKonto() {
     <p class="still-text klein-text">Mails zu deinen Projekten aus deinem Postfach (unten „Postfach“) – als Übersicht in „Alles offen“; Rechnungen, Nachträge, Angebote und Pläne gleich als Aufgabe mit Frist. Gelesen wird nur, nichts im Postfach geändert.</p>
     <For each={['eingang_rhythmus', 'eingang_uhrzeit', 'eingang_tage']}>{(n) => <FeldEingabe feld={modell('benutzer').felder.find((f) => f.name === n)!} wert={sicht.benutzer?.[ich().id]?.werte[n] ?? (n === 'eingang_rhythmus' ? 'tag' : n === 'eingang_uhrzeit' ? '08:00' : 1)}
       onWert={(w) => void ruf('/api/konto/einstellung', { feld: n, wert: w ?? '' }).then(() => hinweis('Gespeichert.'), (e: Error) => hinweis(e.message, { art: 'fehler' }))} />}</For>
+    <MeinOrdnerWahl />
     <h3>Bauvorlage</h3>
     <p class="still-text klein-text">Für Bauanträge: bist du bauvorlageberechtigt, schlägt der Antrag dich als Entwurfsverfasser:in vor.</p>
     <For each={['bauvorlage', 'beruf', 'kammer', 'kammernr']}>{(n) => <FeldEingabe feld={modell('benutzer').felder.find((f) => f.name === n)!} wert={sicht.benutzer?.[ich().id]?.werte[n] ?? null}
@@ -546,7 +547,7 @@ function Darstellung() {
   return <Rahmen schluessel="verwaltung.darstellung" inhalt={<Darstellungsseite />} />;
 }
 
-const EIGENE: Record<string, () => JSX.Element> = { 'verwaltung.konto': MeinKonto, 'verwaltung.darstellung': Darstellung, 'verwaltung.rechte': () => <Rahmen schluessel="verwaltung.rechte" inhalt={<Rechte />} />, 'verwaltung.buero': Buero, 'verwaltung.meldungen': MeldungenBuero, 'verwaltung.ablage': AblageVerbindung, 'verwaltung.mail': MailVersand, 'verwaltung.updates': Updates, 'verwaltung.aufbau': AufbauAnsicht, 'verwaltung.uebernahme': Altdaten, 'verwaltung.neumail': NeuigkeitenMail, 'dateien.dateien': DateienAnsicht, 'dateien.alle': AlleDateien, 'bautagebuch.suche': BautagebuchSuche, 'dateien.plaene': PlaeneAnsicht, 'dateien.doppelt': DoppelteDateien, 'dateien.eingang': EingangAnsicht };
+const EIGENE: Record<string, () => JSX.Element> = { 'verwaltung.konto': MeinKonto, 'verwaltung.darstellung': Darstellung, 'verwaltung.rechte': () => <Rahmen schluessel="verwaltung.rechte" inhalt={<Rechte />} />, 'verwaltung.buero': Buero, 'verwaltung.meldungen': MeldungenBuero, 'verwaltung.ablage': AblageVerbindung, 'verwaltung.mail': MailVersand, 'verwaltung.updates': Updates, 'verwaltung.aufbau': AufbauAnsicht, 'verwaltung.uebernahme': Altdaten, 'verwaltung.neumail': NeuigkeitenMail, 'dateien.dateien': DateienAnsicht, 'dateien.alle': () => <AlleDateien />, 'dateien.ich': () => <AlleDateien mein />, 'bautagebuch.suche': BautagebuchSuche, 'dateien.plaene': PlaeneAnsicht, 'dateien.doppelt': DoppelteDateien, 'dateien.eingang': EingangAnsicht };
 // Was die Module an den Bausteinen einstellen – nur über die vorgesehenen Stellschrauben (baukasten/anpassung.ts).
 // Mehrere wählen: ein Feld für alle setzen und die Auswahl als Excel – dazu kommt vom Baustein der Papierkorb
 const ANPASSUNG: Record<string, Anpassung> = {

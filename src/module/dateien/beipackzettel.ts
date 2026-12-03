@@ -204,5 +204,9 @@ export const dateien: Beipackzettel = {
       hilfe: 'Die Pläne aus dem Projektordner nach der Plannummerierung des Büros (wie bisher): je Plan der neueste Index vorn, ältere Stände mit „ältere Stände zeigen“, CAD-Dateien gleicher Nummer dazu. Das Gewerk kommt aus der Kennung (ELT, FL …) oder aus Stichworten im Titel – in der Spalte Gewerk von Hand ändern. Pläne anhaken, dann „Versenden …“: die Firmen des Projekts mit passendem Gewerk sind vorgewählt; oder „Plotauftrag …“ an einen Plotdienst. Jeder Versand steht in der Planversandliste.' },
     { id: 'planversand', titel: 'Planversandliste', abschnitt: 'Pläne', zeichen: 'senden', objekt: 'planversand', brauchtProjekt: true,
       hilfe: 'Wer wann welche Pläne mit welchem Index bekommen hat – je Projekt, neueste zuerst. Drucken über die Menüleiste.' },
+    // „Mein Ordner“ (wie bisher, GO 19.11.2026): der eigene Ordner unter den Benutzerordnern – unabhängig vom Projekt, nur für die Person selbst
+    { id: 'ich', titel: 'Mein Ordner', abschnitt: 'Benutzerordner', zeichen: 'dateien',
+      hilfe: 'Dein eigener Ordner auf dem Dateiserver (unter Mein Konto gewählt) – nur du siehst ihn, auch Administrator:innen nicht. Wie „Alle Dateien“: ansehen, kopieren und verschieben – auch in ein Projekt und aus einem Projekt hierher –, Papierkorb mit Wiederherstellen.' },
   ],
+  abgesetzt: ['Benutzerordner'],
 };

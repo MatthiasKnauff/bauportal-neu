@@ -125,6 +125,9 @@ export function DateiAktionenFenster() {
   const [zielProjekt, setZielProjekt] = createSignal(''), [zielOrdner, setZielOrdner] = createSignal('');
   const projekte = () => lebende('projekt').filter((p) => p.werte.ordner && p.werte.archiviert !== true)
     .map((p) => ({ wert: p.id, titel: [p.werte.nummer, p.werte.name].filter(Boolean).join(' ') })).sort((a, b) => a.titel.localeCompare(b.titel, 'de', { numeric: true }));
+  // „Mein Ordner“ steht obenan, wenn er gewählt ist (wie bisher: auch zwischen Projekt und eigenem Ordner)
+  const [mein] = createResource(() => !!nachFrage(), () => ruf<{ ordner: string }>('/api/meinordner').catch(() => ({ ordner: '' })));
+  const ziele = () => [...(mein()?.ordner ? [{ wert: 'ich', titel: `Mein Ordner – ${mein()!.ordner}` }] : []), ...projekte()];
   return <>
     <Show when={nameFrage()} keyed>{(f) => { setText(f.wert); const ok = () => { const n = text().trim(); if (!n) return; setNameFrage(null); f.ok(n); };
       return <Dialog titel={f.titel} onAbbrechen={() => setNameFrage(null)} knoepfe={<><button type="button" class="knopf" onClick={() => setNameFrage(null)}>Abbrechen</button><button type="button" class="knopf haupt" onClick={ok}>OK</button></>}>
@@ -132,11 +135,11 @@ export function DateiAktionenFenster() {
           ref={(el) => setTimeout(() => { el.focus(); const i = el.value.lastIndexOf('.'); el.setSelectionRange(0, i > 0 ? i : el.value.length); })} /></label>
       </Dialog>; }}</Show>
     <Show when={nachFrage()} keyed>{(f) => { setZielProjekt(f.projekt); setZielOrdner('');
-      const wurzel = () => String(lebende('projekt').find((p) => p.id === zielProjekt())?.werte.ordner ?? 'Projektordner');
-      const ok = () => { setNachFrage(null); void aktion({ art: f.art, projekt: f.projekt, pfade: f.pfade, ziel: zielOrdner(), zielProjekt: zielProjekt() }, `${titelVon(f.pfade)} ${f.art === 'kopieren' ? 'kopiert' : 'verschoben'}${zielProjekt() !== f.projekt ? ' (anderes Projekt)' : ''}`, f.nachher); };
+      const wurzel = () => (zielProjekt() === 'ich' ? mein()?.ordner ?? 'Mein Ordner' : String(lebende('projekt').find((p) => p.id === zielProjekt())?.werte.ordner ?? 'Projektordner'));
+      const ok = () => { setNachFrage(null); void aktion({ art: f.art, projekt: f.projekt, pfade: f.pfade, ziel: zielOrdner(), zielProjekt: zielProjekt() }, `${titelVon(f.pfade)} ${f.art === 'kopieren' ? 'kopiert' : 'verschoben'}${zielProjekt() !== f.projekt ? (zielProjekt() === 'ich' ? ' (Mein Ordner)' : ' (anderes Projekt)') : ''}`, f.nachher); };
       return <Dialog titel={f.art === 'kopieren' ? 'Kopieren nach' : 'Verschieben nach'} unter={titelVon(f.pfade)} breite={520} onAbbrechen={() => setNachFrage(null)}
         knoepfe={<><button type="button" class="knopf" onClick={() => setNachFrage(null)}>Abbrechen</button><button type="button" class="knopf haupt" onClick={ok}>{f.art === 'kopieren' ? 'Kopieren' : 'Verschieben'}</button></>}>
-        <label class="feld"><span>Projekt</span><Auswahlliste titel="Projekt" optionen={projekte()} wert={zielProjekt()} onWert={(w) => { setZielProjekt(w); setZielOrdner(''); }} /></label>
+        <label class="feld"><span>Projekt</span><Auswahlliste titel="Projekt" optionen={ziele()} wert={zielProjekt()} onWert={(w) => { setZielProjekt(w); setZielOrdner(''); }} /></label>
         <Show when={zielProjekt()} keyed>{(pr) => <OrdnerBaum projekt={pr} wurzel={wurzel()} gewaehlt={zielOrdner()} onWahl={setZielOrdner} />}</Show>
         <p class="still-text klein-text">Ziel: {[wurzel(), zielOrdner()].filter(Boolean).join('/')} – gibt es den Namen dort schon, bekommt die Datei „(2)“ angehängt; überschrieben wird nie.</p>
       </Dialog>; }}</Show>

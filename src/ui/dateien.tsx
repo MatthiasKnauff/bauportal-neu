@@ -9,6 +9,7 @@ import { anzahlMelden } from './ansichtanzahl';
 import { For, Show, createEffect, createMemo, createResource, createSignal, on, onCleanup, onMount, type JSX } from 'solid-js';
 import { auswahlAnlegen } from './baukasten/auswahl';
 import { dateiMenue, dateiTaste, ordnerMenue, zugDarf, zugFallen, zugStart, type DateiOrt } from './dateiaktionen';
+import { appOeffnen } from './sprung';
 import { createStore } from 'solid-js/store';
 import type { Zeile } from '../kern/befehl';
 import type { ObjektModell } from '../kern/modell';
@@ -17,6 +18,7 @@ import { LEER, artWeg, erfuellt, hat, umschalten, werteIn, type Bedingung } from
 import { Filterkaesten, Filtersuche, type FilterArt } from './baukasten/filterkaesten';
 import { darf, ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { Auswahlliste } from './baukasten/auswahlliste';
 import { Baum, type Knoten } from './baukasten/baum';
 import { groesse, type Eintrag } from './ordnerfenster';
 import { Rahmen, type RahmenSteuer } from './baukasten/rahmen';
@@ -259,19 +261,24 @@ const ALLE: ObjektModell = {
   felder: [DATEI.felder[0]!, { name: 'ordner', titel: 'Ordner', art: 'text', inListe: true, breite: 260 }, ...DATEI.felder.slice(1)],
 };
 
-export function AlleDateien() {
+/** Alle Dateien des Projektordners – mit mein: „Mein Ordner“ (wie bisher, GO 19.11.2026): der eigene Ordner unter den Benutzerordnern,
+ *  nur für die Person selbst; dieselben Wege wie im Projekt (Liste, Ansehen, Kopieren/Verschieben auch in Projekte, Papierkorb). */
+export function AlleDateien(p: { mein?: boolean }) {
   const projekt = gewaehltesProjekt;
+  const [mein] = createResource(() => p.mein, () => ruf<{ ordner: string }>('/api/meinordner').catch(() => ({ ordner: '' })));
+  const pid = (): string | undefined => (p.mein ? (mein()?.ordner ? 'ich' : undefined) : projekt()?.id);
+  const schluessel = p.mein ? 'dateien.ich' : 'dateien.alle';
   const [daten, setDaten] = createSignal<{ dateien: { pfad: string; groesse: number; geaendert: string }[]; ordner?: string[]; abgeschnitten: boolean; stand?: string } | null>(null);
   // Ordnerbaum links wie bisher: Ordner wählen (Zahl mit Unterordnern), „mit Unterordnern“ oder „nur dieser Ordner“; der Papierkorb zeigt
   // sich nur, wenn er gewählt ist
   const [ordner, setOrdner] = createSignal(''), [unter, setUnter] = createSignal(holen('alle.unter', true));
   const imPk = (pf: string) => pf === PAPIERKORB || pf.startsWith(`${PAPIERKORB}/`);
-  createEffect(() => { const d = daten(); if (d) anzahlMelden('dateien.alle', d.dateien.filter((x) => !imPk(x.pfad)).length); });   // „Alle Dateien 1.234“ links wie bisher
+  createEffect(() => { const d = daten(); if (d) anzahlMelden(schluessel, d.dateien.filter((x) => !imPk(x.pfad)).length); });   // „Alle Dateien 1.234“ links wie bisher
   // Dateien ändern wie bisher (Kontextmenü, Strg+C/X/V, F2, Entf, Papierkorb) – mehrere mit Strg/Umschalt wählen
   const auswahl = auswahlAnlegen();
-  const ort = (): DateiOrt => ({ projekt: projekt()!.id, nachher: () => void laden(true) });
+  const ort = (): DateiOrt => ({ projekt: pid()!, nachher: () => void laden(true) });
   const markierte = () => (auswahl.anzahl() ? [...auswahl.ids()] : gewaehlt() ? [gewaehlt()!] : []);
-  const taste = (e: KeyboardEvent) => { if (projekt()) dateiTaste(e, ort(), markierte, () => ordner()); };
+  const taste = (e: KeyboardEvent) => { if (pid()) dateiTaste(e, ort(), markierte, () => ordner()); };
   onMount(() => addEventListener('keydown', taste)); onCleanup(() => removeEventListener('keydown', taste));
   const [stoerung, setStoerung] = createSignal('');
   const [bed, setBed] = createSignal<Bedingung>(LEER);   // Sammelfilter wie in den Adressen: Art, Geändert, Ordner – UND, ODER, NICHT
@@ -281,12 +288,12 @@ export function AlleDateien() {
   // wie bisher aus der gespeicherten Liste (sofort, mit „Stand“); „Neu einlesen“ liest den Ordner jetzt – die Liste bleibt so lange stehen
   const [liest, setLiest] = createSignal(false);
   const laden = async (neu = false) => {
-    const p = projekt(); if (!p) return;
+    const id = pid(); if (!id) return;
     if (!neu) setDaten(null); setStoerung(''); setLiest(true);
-    try { setDaten(await ruf(`/api/ablage/alle?projekt=${p.id}${neu ? '&neu=1' : ''}`)); } catch (e) { setStoerung((e as Error).message); } finally { setLiest(false); }
+    try { setDaten(await ruf(`/api/ablage/alle?projekt=${id}${neu ? '&neu=1' : ''}`)); } catch (e) { setStoerung((e as Error).message); } finally { setLiest(false); }
   };
   const standText = () => (liest() && daten() ? ' · wird neu eingelesen …' : daten()?.stand ? ` · Stand ${new Date(daten()!.stand!).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : '');
-  createEffect(on(() => [projekt()?.id, projekt()?.werte.ordner], () => { setGewaehlt(null); setBed(LEER); setOrdner(''); void laden(); }));
+  createEffect(on(() => [pid(), p.mein ? mein()?.ordner : projekt()?.werte.ordner], () => { setGewaehlt(null); setBed(LEER); setOrdner(''); void laden(); }));
   const oben = (pfad: string) => (pfad.includes('/') ? pfad.split('/')[0]! : '');
   const alle = createMemo(() => (daten()?.dateien ?? []).map((d) => ({ ...d, name: d.pfad.split('/').pop()!, art: artVon(d.pfad), ordner: d.pfad.split('/').slice(0, -1).join('/') })));
   type D = ReturnType<typeof alle>[number];
@@ -318,20 +325,24 @@ export function AlleDateien() {
     const kinder = (k: string): Knoten[] => [...n.keys()].filter((x) => x.split('/').length === (k ? k.split('/').length + 1 : 1) && (!k || x.startsWith(`${k}/`)))
       .sort((a, b) => Number(imPk(a)) - Number(imPk(b)) || a.localeCompare(b, 'de', { numeric: true }))
       .map((x) => ({ id: x, titel: x === PAPIERKORB ? '🗑 Papierkorb' : x.split('/').pop()!, anzahl: n.get(x) ?? 0, kinder: kinder(x) }));
-    return [{ id: '', titel: String(projekt()?.werte.ordner ?? 'Projektordner').split('/').pop() || 'Projektordner', anzahl: alle().filter((d) => !imPk(d.pfad)).length, kinder: kinder('') }];
+    return [{ id: '', titel: (p.mein ? mein()?.ordner : String(projekt()?.werte.ordner ?? 'Projektordner').split('/').pop()) || 'Projektordner', anzahl: alle().filter((d) => !imPk(d.pfad)).length, kinder: kinder('') }];
   });
   const teile = (id: string) => { const i = id.indexOf(':'); return [id.slice(0, i), id.slice(i + 1)] as const; };
   const wahl = (id: string) => { const [k, w] = teile(id); setBed(umschalten(bed(), k, w)); };
   const zeilen = createMemo((): Zeile[] => [...treffer()].sort((a, b) => (a.geaendert < b.geaendert ? 1 : -1)).map((d) => ({ id: d.pfad, geloescht: false,
     werte: { name: d.name, ordner: d.ordner, art: endung(d.name).toUpperCase() || 'Datei', groesse: d.groesse, geaendert: d.geaendert } })));
   const datei = createMemo(() => alle().find((d) => d.pfad === gewaehlt()));
-  const adresse = (pfad: string, laden = false) => `/api/ablage/datei?projekt=${projekt()!.id}&pfad=${encodeURIComponent(pfad)}${laden ? '&laden=1' : ''}`;
-  const zeigen = (pfad: string) => (imOffice(pfad) ? void officeOeffnen(projekt()!.id, pfad, () => void laden())
-    : dateiZeigen(zeilen().filter((z) => !imOffice(z.id)).map((z) => ({ name: z.id, url: adresse(z.id), laden: adresse(z.id, true), skizze: { projekt: projekt()!.id, ziel: dateiZiel(z.id) } })), pfad));
+  const adresse = (pfad: string, laden = false) => `/api/ablage/datei?projekt=${pid()!}&pfad=${encodeURIComponent(pfad)}${laden ? '&laden=1' : ''}`;
+  // Bauportal Office und Skizzen hängen am Projekt – im eigenen Ordner wird angesehen bzw. heruntergeladen
+  const office = (pfad: string) => !p.mein && imOffice(pfad);
+  const zeigen = (pfad: string) => (office(pfad) ? void officeOeffnen(pid()!, pfad, () => void laden())
+    : dateiZeigen(zeilen().filter((z) => !office(z.id)).map((z) => ({ name: z.id, url: adresse(z.id), laden: adresse(z.id, true), ...(p.mein ? {} : { skizze: { projekt: pid()!, ziel: dateiZiel(z.id) } }) })), pfad));
   const leer = (text: string) => <div class="mitte"><p class="still-text">{text}</p></div>;
   return (
-    <Show when={projekt()} fallback={<Rahmen schluessel="dateien.alle" inhalt={leer('Bitte oben ein Projekt wählen.')} />}>
-      <Rahmen schluessel="dateien.alle" steuer={(x) => (rahmen = x)}
+    <Show when={pid()} fallback={<Rahmen schluessel={schluessel} inhalt={p.mein
+      ? <div class="mitte"><p class="still-text">{mein.loading ? 'Wird gelesen …' : 'Noch kein eigener Ordner gewählt.'}</p><Show when={!mein.loading}><button type="button" class="knopf" onClick={() => appOeffnen('verwaltung', 'konto')}>In Mein Konto festlegen</button></Show></div>
+      : leer('Bitte oben ein Projekt wählen.')} />}>
+      <Rahmen schluessel={schluessel} steuer={(x) => (rahmen = x)}
         knoepfe={[...formKnoepfe(), { titel: 'Neu einlesen', zeichen: 'aktualisieren', gruppe: 'Ansicht', tun: () => void laden(true) }]}
         menueMitte={<>
           <Filtersuche text={suche()} onText={setSuche} arten={arten()} ids={() => alle().map((d) => d.pfad)} onNehmen={(k, w, nicht) => setBed(umschalten(bed(), k, w, nicht))} onWeiter={() => undefined}
@@ -351,7 +362,7 @@ export function AlleDateien() {
                 <Kacheln ziehen={(z, e) => zugStart(ort(), auswahl.hat(z.id) ? [...auswahl.ids()] : [z.id], e)} zeilen={zeilen()} gewaehlt={gewaehlt()} breite={kachelBreite()} leer="Keine Dateien zu diesen Filtern." gruppe={(z) => zeitGruppe(String(z.werte.geaendert))} onWahl={(id) => setGewaehlt(id)}
                   auswahl={auswahl} auswahlMenue={(e) => zeigeMenue(e, dateiMenue(ort(), [...auswahl.ids()]))} name={(z) => String(z.werte.name)}
                   zeilenMenue={(z) => dateiMenue(ort(), [z.id], () => zeigen(z.id), () => { location.href = adresse(z.id, true); })} onOeffnen={() => rahmen.detailsZeigen()}
-                  inhalt={(z) => <DateiKachel name={String(z.werte.name)} vorschau={MIT_VORSCHAU.includes(endung(String(z.werte.name))) ? vorschauAdresse(projekt()!.id, z.id, String(z.werte.geaendert), kachelBreite()) : undefined} />} />}>
+                  inhalt={(z) => <DateiKachel name={String(z.werte.name)} vorschau={MIT_VORSCHAU.includes(endung(String(z.werte.name))) ? vorschauAdresse(pid()!, z.id, String(z.werte.geaendert), kachelBreite()) : undefined} />} />}>
               <Tabelle ziehen={(z, e) => zugStart(ort(), auswahl.hat(z.id) ? [...auswahl.ids()] : [z.id], e)} modell={ALLE} zeilen={zeilen()} gewaehlt={gewaehlt()} reihenfolgeFest onWahl={(id) => { setGewaehlt(id); if (id) rahmen.detailsZeigen(); }}
                 onOeffnen={(z) => zeigen(z.id)} leer="Keine Dateien zu diesen Filtern."
                 zelle={(f, z) => (f.name === 'groesse' ? groesse(Number(z.werte.groesse)) : f.name === 'geaendert' ? zeit(String(z.werte.geaendert)) : String(z.werte[f.name] ?? ''))}
@@ -363,10 +374,28 @@ export function AlleDateien() {
         }
         detailsTitel={datei()?.name}
         details={datei() ? <DateiKarte name={datei()!.name} groesse={datei()!.groesse} geaendert={datei()!.geaendert} ordner={datei()!.ordner} adresse={(l) => adresse(datei()!.pfad, l)}
-          vorschau={vorschauAdresse(projekt()!.id, datei()!.pfad, datei()!.geaendert, 640)} office={{ projekt: projekt()!.id, pfad: datei()!.pfad, nachher: () => void laden() }}
-          info={{ projekt: projekt()!.id, pfad: datei()!.pfad, basis: String(projekt()!.werte.ordner ?? '') }}
+          vorschau={vorschauAdresse(pid()!, datei()!.pfad, datei()!.geaendert, 640)} office={p.mein ? undefined : { projekt: pid()!, pfad: datei()!.pfad, nachher: () => void laden() }}
+          info={{ projekt: pid()!, pfad: datei()!.pfad, basis: p.mein ? '' : String(projekt()!.werte.ordner ?? '') }}
           onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} /> : undefined} />
     </Show>
   );
 }
 
+
+/** Mein Konto → „Mein Ordner“ (wie bisher, GO 19.11.2026): einen Unterordner der Benutzerordner wählen – kein freier Pfad. Vorgeschlagen ist
+ *  der Ordner mit dem eigenen Namen, wenn es ihn gibt. Sehen und ändern nur die Person selbst. */
+type MeinStand = { ordner: string; wurzel?: string; liste?: string[]; vorschlag?: string; fehler?: string };
+export function MeinOrdnerWahl() {
+  const [d, { mutate }] = createResource(() => ruf<MeinStand>('/api/meinordner?liste=1').catch((e: Error): MeinStand => ({ ordner: '', fehler: e.message })));
+  const setzen = (o: string) => void ruf<{ ordner: string }>('/api/meinordner', { ordner: o }).then((r) => { mutate({ ...d()!, ordner: r.ordner }); hinweis(r.ordner ? `Mein Ordner: ${r.ordner}` : 'Kein eigener Ordner mehr gewählt.'); }, (e: Error) => hinweis(e.message, { art: 'fehler' }));
+  return <>
+    <h3>Mein Ordner</h3>
+    <p class="still-text klein-text">Dein Ordner auf dem Dateiserver – in „Pläne &amp; Dateien“ unter „Benutzerordner“, nur für dich sichtbar.{d()?.wurzel ? ` Gewählt wird ein Ordner in ${d()!.wurzel}.` : ''}</p>
+    <Show when={!d()?.fehler} fallback={<p class="feld-fehler">{d()!.fehler}</p>}>
+      <div class="feld"><label>Ordner</label>
+        <Auswahlliste titel="Mein Ordner" platzhalter={d()?.vorschlag && !d()?.ordner ? `Vorschlag: ${d()!.vorschlag}` : 'Ordner wählen'} wert={d()?.ordner ?? ''}
+          optionen={[{ wert: '', titel: '– keiner –' }, ...(d()?.liste ?? []).map((x) => ({ wert: x, titel: x }))]} onWert={setzen} /></div>
+      <Show when={d()?.vorschlag && !d()?.ordner}><p><button type="button" class="knopf" onClick={() => setzen(d()!.vorschlag!)}>„{d()!.vorschlag}“ übernehmen</button></p></Show>
+    </Show>
+  </>;
+}
