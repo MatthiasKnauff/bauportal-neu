@@ -116,6 +116,11 @@ await a.screenshot({ path: '/tmp/pruef/zeiten-einst.png' });
   await a.getByRole('menuitem', { name: /Pause hier/ }).click(); await a.waitForTimeout(300);
   ok(await M.locator('.zs-p').count() === 1, 'Pause im Strahl gesetzt');
   await a.screenshot({ path: '/tmp/pruef/zeiten-strahl.png' }); }
+// Mitarbeiter:innen (wie bisher): wer ist wann weg – Monat, eigene Zeile zuerst
+{ await a.getByRole('tab', { name: 'Mitarbeiter:innen', exact: true }).click(); await a.waitForTimeout(900);
+  const t = M.locator('.zt-team'); ok(await t.count() === 1 && await t.locator('tbody tr').count() >= 1, 'Mitarbeiter:innen: Kalender mit ' + await t.locator('tbody tr').count() + ' Person(en)');
+  ok(await t.locator('thead th').count() >= 30, 'eine Spalte je Tag');
+  const w = await M.evaluate((m) => m.scrollWidth <= m.clientWidth + 1); ok(w, 'kein waagerechter Rollbalken'); await a.screenshot({ path: '/tmp/pruef/zeiten-team.png' }); }
 // Auswertung (Büroleitung): Stunden je Projekt und Leistungsphase, Excel
 { const sch = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte, mk = sch.benutzer.find((x) => x.werte.anmeldename === 'mk'), pr = sch.projekt[0];
   await a.request.post('http://localhost:8000/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'zeit_eintrag', art: 'anlegen', objektId: crypto.randomUUID(),

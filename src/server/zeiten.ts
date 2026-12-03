@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import type { Befehl } from '../kern/befehl';
 import type { Modulregister } from '../kern/modul';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
-import { NACHWEIS_KOPF, WIRKUNG, konto, nachweisZeilen, personAus, sollMin, tage as tageVon, type Tag } from '../module/zeiten/rechnen';
+import { NACHWEIS_KOPF, WIRKUNG, konto, nachweisZeilen, teamTage, personAus, sollMin, tage as tageVon, type Tag } from '../module/zeiten/rechnen';
 import { SYSTEM, darf, type Absender, type Db } from './db';
 import { ALLES_GESEHEN, Ablehnung, vorgangAusfuehren } from './protokoll';
 import { zeitenSummen } from './honorar';
@@ -64,6 +64,26 @@ export function zeitenRouten(app: FastifyInstance, e: { db: Db; register: Modulr
       zeilen.push(...nachweisZeilen(String(b.name ?? ''), p, l, monat, T));
     }
     return { zeilen };
+  });
+  // Abwesenheitskalender (wie bisher, „Mitarbeiter:in“): wer wann weg ist – den Grund, offene Anträge und das Urlaubskonto sehen, wer
+  // Urlaub entscheidet, und die Person selbst; bei Kolleg:innen sonst nur „nicht da“. Ohne, wer aus ist oder keinen Personalstatus hat.
+  app.get('/api/zeiten/team', { preHandler: e.nurAngemeldet }, async (req) => {
+    const monat = String((req.query as { monat?: string }).monat ?? '');
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(monat)) throw new Ablehnung('Monat fehlt');
+    const ich = req.benutzer!.id, alles = await entscheidet(e.db, req.benutzer!), l = await land(e.db), personen: unknown[] = [];
+    const B = (await e.db.query(`select b.id, b.name from "o_benutzer" b where not b.geloescht and not exists (select 1 from "o_personal_person" p
+      where p.benutzer = b.id and not p.geloescht and p.kein_personal) order by b.id <> $1, lower(b.name)`, [ich])).rows as { id: string; name: string }[];
+    for (const b of B) {
+      const p = await personVon(e.db, b.id);
+      if (p.aus) continue;
+      const sieht = alles || b.id === ich;
+      const T = (await e.db.query(`select tag, kommen, gehen, pause, abw, bestaetigt from "o_zeit_tag" where benutzer = $1 and not geloescht and ${sieht ? 'true' : `tag like $2 and abw <> ''`}`, sieht ? [b.id] : [b.id, `${monat}-%`])).rows as Tag[];
+      const offen = sieht ? (await e.db.query(`select von, bis from "o_zeit_antrag" where benutzer = $1 and not geloescht and status = 'offen'`, [b.id])).rows as { von: string; bis: string }[] : [];
+      const x: Record<string, unknown> = { id: b.id, name: b.name, abw: teamTage(p, l, monat, T, offen, sieht) };
+      if (sieht) { const k = konto(p, l, T.map((t) => ({ ...t, pause: t.pause == null ? null : Number(t.pause) })), heute()); Object.assign(x, { soll_woche: p.soll_woche, urlaub: k.urlaubAnspruch, genommen: k.urlaubGenommen + k.urlaubGeplant, rest: k.urlaubRest, krank: alles ? k.krank : null }); }
+      personen.push(x);
+    }
+    return { alles, personen };
   });
   app.get('/api/zeiten/antraege', { preHandler: e.nurAngemeldet }, async (req) => {
     if (!(await entscheidet(e.db, req.benutzer!))) throw new Ablehnung('Über Urlaubsanträge entscheidet die Büroleitung');

@@ -220,3 +220,16 @@ export function nachweisZeilen(name: string, p: Person, land: string, monat: str
       fest ? 'ja' : abw || !soll ? '' : 'offen']];
   });
 }
+
+/** Abwesenheitskalender (wie bisher, „Mitarbeiter:in“): Kürzel je Art; „weg“ = bei Kolleg:innen ohne Grund, „beantragt“ = offener Antrag. */
+export const TEAM_ART: Record<string, [string, string]> = { urlaub: ['U', 'Urlaub'], urlaub_halb: ['½', 'halber Urlaubstag'], krank: ['K', 'krank'], frei: ['F', 'Frei / Ausgleich'],
+  schule: ['B', 'Fortbildung'], kind_krank: ['KK', 'Kind krank'], sonderurlaub: ['S', 'Sonderurlaub'], elternzeit: ['E', 'Elternzeit'], unbezahlt: ['–', 'unbezahlt frei'],
+  berufsschule: ['BS', 'Berufsschule'], beantragt: ['?', 'Urlaub beantragt'], weg: ['', 'nicht da'] };
+/** Eine Zeile des Kalenders: Abwesenheiten des Monats – mit Grund nur, wenn man ihn sehen darf; offene Anträge an den Arbeitstagen. */
+export function teamTage(p: Person, land: string, monat: string, T: { tag: string; abw: string }[], offen: { von: string; bis: string }[], sieht: boolean): Record<string, string> {
+  const j = Number(monat.slice(0, 4)), m = Number(monat.slice(5, 7)), erster = `${monat}-01`, letzter = new Date(Date.UTC(j, m, 0)).toISOString().slice(0, 10);
+  const aus: Record<string, string> = {};
+  for (const t of T) if (t.abw && t.tag >= erster && t.tag <= letzter) aus[t.tag] = sieht ? t.abw : 'weg';
+  if (sieht) for (const a of offen) for (const t of tage(a.von > erster ? a.von : erster, a.bis < letzter ? a.bis : letzter)) if (!aus[t] && sollMin(p, t, land) > 0) aus[t] = 'beantragt';
+  return aus;
+}

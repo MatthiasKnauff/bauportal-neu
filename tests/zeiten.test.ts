@@ -114,3 +114,11 @@ test('Arbeitszeitnachweis: je Tag mit Soll, Abwesenheit oder Bestätigung; offen
   assert.deepEqual(Z[1]!.slice(8), ['Urlaub', '']);
   assert.equal(Z[2]![9], 'offen');
 });
+
+test('Mitarbeiter:innen: Grund nur für Berechtigte, sonst „weg“; offene Anträge an Arbeitstagen', async () => {
+  const { teamTage, PERSON_AB_WERK } = await import('../src/module/zeiten/rechnen');
+  const T = [{ tag: '2026-12-02', abw: 'krank' }, { tag: '2026-11-30', abw: 'urlaub' }];
+  assert.deepEqual(teamTage({ ...PERSON_AB_WERK }, 'NW', '2026-12', T, [], false), { '2026-12-02': 'weg' });
+  assert.deepEqual(teamTage({ ...PERSON_AB_WERK }, 'NW', '2026-12', T, [{ von: '2026-12-04', bis: '2026-12-07' }], true),
+    { '2026-12-02': 'krank', '2026-12-04': 'beantragt', '2026-12-07': 'beantragt' });
+});

@@ -9,7 +9,7 @@ import { herunterladen } from './baukasten/herunterladen';
 import { Tabelle, type TabellenSteuer } from './baukasten/tabelle';
 import { heuteIso } from '../kern/datum';
 import { tagAus, tagname, wochentag } from '../module/bauzeitenplan/kalender';
-import { ABW, ARTEN, WIRKUNG, pausenLesen, arbeitszeitLesen, dauer, hm, konto, minuten, ordnen, personAus, sollMin, tagRechnen, tage, uhrzeitLesen, type Eintrag, type Tag } from '../module/zeiten/rechnen';
+import { ABW, ARTEN, TEAM_ART, WIRKUNG, feiertag, pausenLesen, arbeitszeitLesen, dauer, hm, konto, minuten, ordnen, personAus, sollMin, tagRechnen, tage, uhrzeitLesen, type Eintrag, type Tag } from '../module/zeiten/rechnen';
 import { ANTRAG_ARTEN, ANTRAG_STATUS, ZEIT_EINSTELLUNG_ID } from '../module/zeiten/beipackzettel';
 import { Dialog } from './baukasten/dialog';
 import { vorOrt, vorschlaege, type Puls, type Vorschlag } from '../module/zeiten/vorschlag';
@@ -348,6 +348,48 @@ function Antraege(_: Mitte) {
 }
 
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+/** Monat davor/danach – derselbe gewählte Tag wie in „Mein Tag“ (Monat & Urlaub, Mitarbeiter:innen). */
+function Monatsleiste(p: { nachher?: () => void }) {
+  const monat = (n: number) => { const [j, m] = tag().slice(0, 7).split('-').map(Number) as [number, number]; const d = new Date(Date.UTC(j, m - 1 + n, 1)); setTag(d.toISOString().slice(0, 10)); p.nachher?.(); };
+  return <div class="zt-leiste">
+    <button type="button" class="knopf klein" aria-label="Monat davor" onClick={() => monat(-1)}>◀</button>
+    <b class="zt-datum">{MONATE[Number(tag().slice(5, 7)) - 1]} {tag().slice(0, 4)}</b>
+    <button type="button" class="knopf klein" aria-label="Monat danach" onClick={() => monat(1)}>▶</button>
+  </div>;
+}
+
+/** Mitarbeiter:innen (wie bisher): wer wann weg ist – Monat, alle aktiven Personen. Den Grund, offene Anträge und das Urlaubskonto sehen,
+ *  wer Urlaub entscheidet, und die Person selbst; bei Kolleg:innen sonst nur „nicht da“. Rechnen und Auswahl macht der Server. */
+type TeamPerson = { id: string; name: string; abw: Record<string, string>; soll_woche?: number; urlaub?: number; genommen?: number; rest?: number; krank?: number | null };
+function Team(_: Mitte) {
+  const monat = () => tag().slice(0, 7);
+  const [d] = createResource(monat, (m) => ruf<{ alles: boolean; personen: TeamPerson[] }>(`/api/zeiten/team?monat=${m}`).catch((e: Error) => { hinweis(e.message, { art: 'fehler' }); return { alles: false, personen: [] }; }));
+  const T = createMemo(() => { const [j, m] = monat().split('-').map(Number) as [number, number]; return tage(`${monat()}-01`, new Date(Date.UTC(j, m, 0)).toISOString().slice(0, 10)); });
+  const frei = (t: string) => { const w = new Date(`${t}T12:00:00Z`).getUTCDay(); return w === 0 || w === 6 || !!feiertag(t, land()); };
+  const n = (v: number | undefined) => String(v ?? 0).replace('.', ',');
+  const info = (x: TeamPerson) => (x.urlaub == null ? x.name : `${x.name} · Soll ${n(x.soll_woche)} h/Woche · Urlaub ${n(x.urlaub)} T, genommen/geplant ${n(x.genommen)}, Rest ${n(x.rest)}${x.krank != null ? ` · krank ${x.krank} T im Jahr` : ''}`);
+  return (
+    <div class="zt-seite">
+      <Monatsleiste />
+      <Show when={d()} fallback={<p class="still-text">Wird geladen …</p>}>
+        <table class="zt-team" aria-label="Wer ist wann weg?">
+          <thead><tr><th class="zt-tn" />
+            <For each={T()}>{(t) => <th classList={{ frei: frei(t) }} title={feiertag(t, land()) || undefined}>{Number(t.slice(8))}</th>}</For>
+            <Show when={d()!.alles}><th class="zt-tr" title="Resturlaub im Jahr">Rest</th></Show></tr></thead>
+          <tbody><For each={d()!.personen}>{(x) => <tr>
+            <td class="zt-tn" title={info(x)}>{x.name}</td>
+            <For each={T()}>{(t) => { const a = x.abw[t]; const k = a ? TEAM_ART[a] ?? ['•', ABW.find(([w]) => w === a)?.[1] ?? a] : null;
+              return <td classList={{ frei: frei(t), [`abw-${a && TEAM_ART[a] ? a : 'weg'}`]: !!a }} title={k ? `${tagname(t)}: ${k[1]}` : undefined}>{k?.[0] ?? ''}</td>; }}</For>
+            <Show when={d()!.alles}><td class="zt-tr">{x.rest != null ? n(x.rest) : ''}</td></Show>
+          </tr>}</For></tbody>
+        </table>
+        <p class="zt-legende"><For each={Object.entries(TEAM_ART).filter(([k]) => !d()!.alles || k !== 'weg')}>{([k, [z, t]]) => <span><i class={`abw-${k}`}>{z}</i>{t}</span>}</For><span><i class="frei" />Wochenende / Feiertag</span></p>
+        <p class="still-text klein-text">{d()!.alles ? 'Den Namen berühren: Soll, Urlaubskonto und Krankheitstage. Wer im Kalender steht, regeln Arbeitszeitmodell („aus“) und Personal („kein Personalstatus“).' : 'Bei Kolleg:innen steht nur, dass sie nicht da sind – den Grund sehen, wer Urlaub entscheidet, und die Person selbst.'}</p>
+      </Show>
+    </div>
+  );
+}
+
 function Monat(_: Mitte) {
   const erster = () => `${tag().slice(0, 7)}-01`;
   const zellen = createMemo(() => { const a = erster(), vor = wochentag(tagAus(a)), letzter = verschoben(verschoben(a, 32), -Number(verschoben(a, 32).slice(8)));
@@ -380,14 +422,9 @@ function Monat(_: Mitte) {
     ausfuehrenMehrere(befehle, abw ? `${abwName[abw]}: ${befehle.length} ${befehle.length === 1 ? 'Tag' : 'Tage'}` : 'Abwesenheit entfernt');
     setWahl(new Set<string>());
   };
-  const monat = (n: number) => { const [j, m] = tag().slice(0, 7).split('-').map(Number) as [number, number]; const d = new Date(Date.UTC(j, m - 1 + n, 1)); setTag(d.toISOString().slice(0, 10)); setWahl(new Set<string>()); };
   return (
     <div class="zt-seite">
-      <div class="zt-leiste">
-        <button type="button" class="knopf klein" aria-label="Monat davor" onClick={() => monat(-1)}>◀</button>
-        <b class="zt-datum">{MONATE[Number(tag().slice(5, 7)) - 1]} {tag().slice(0, 4)}</b>
-        <button type="button" class="knopf klein" aria-label="Monat danach" onClick={() => monat(1)}>▶</button>
-      </div>
+      <Monatsleiste nachher={() => setWahl(new Set<string>())} />
       <div class="zt-zwei">
         <div>
           <div class="zt-kalender" role="grid" aria-label="Monat">
@@ -485,6 +522,7 @@ export const ZEITEN_MITTE: Record<string, Anpassung> = {
   'zeiten.tag': { mitte: (p) => <MeinTag {...p} /> },
   'zeiten.woche': { mitte: (p) => <Woche {...p} /> },
   'zeiten.monat': { mitte: (p) => <Monat {...p} /> },
+  'zeiten.team': { mitte: (p) => <Team {...p} />, ohneNeu: true },
   'zeiten.antraege': { mitte: (p) => <Antraege {...p} /> },
 };
 /** Am Handy (Beipackzettel handy: 'eigen'): Mein Tag. */

@@ -2558,6 +2558,22 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .zt-zelle.abw-urlaub { background: var(--gut-hell); } .zt-zelle.abw-arbeitszeit { background: var(--warn-hell); } .zt-zelle.abw-ausgleich, .zt-zelle.abw-ohne_soll { background: var(--akzent-hell); }
 .zt-zelle[aria-selected=true] { outline: 2px solid var(--akzent); outline-offset: -2px; }
 .zt-neu td { background: var(--still-hell); }
+/* Mitarbeiter:innen – wer ist wann weg (eine Spalte je Tag, passt ohne waagerechten Rollbalken) */
+.zt-team { table-layout: fixed; width: 100%; border-collapse: collapse; font-size: .82em; }
+.zt-team th, .zt-team td { border: 1px solid var(--rand); padding: 2px 0; text-align: center; height: calc(26 * var(--px)); overflow: hidden; white-space: nowrap; }
+.zt-team th { font-weight: 500; color: var(--text-still); }
+.zt-team .zt-tn { width: calc(170 * var(--px)); text-align: left; padding: 0 calc(6 * var(--px)); text-overflow: ellipsis; font-size: 1.1em; color: var(--text); }
+.zt-team .zt-tr { width: calc(44 * var(--px)); }
+.zt-team .frei, .zt-legende i.frei { background: var(--still-hell); }
+.zt-team td[class*='abw-'], .zt-legende i { font-weight: 600; }
+.zt-team .abw-urlaub, .zt-team .abw-urlaub_halb, .zt-legende .abw-urlaub, .zt-legende .abw-urlaub_halb { background: color-mix(in srgb, var(--gut) 26%, var(--flaeche)); }
+.zt-team .abw-krank, .zt-team .abw-kind_krank, .zt-legende .abw-krank, .zt-legende .abw-kind_krank { background: color-mix(in srgb, var(--gefahr) 22%, var(--flaeche)); }
+.zt-team .abw-beantragt, .zt-legende .abw-beantragt { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--gut) 26%, var(--flaeche)) 0 4px, transparent 4px 8px); }
+.zt-team .abw-weg, .zt-legende .abw-weg, .zt-team .abw-frei, .zt-legende .abw-frei, .zt-team .abw-unbezahlt, .zt-legende .abw-unbezahlt, .zt-team .abw-elternzeit, .zt-legende .abw-elternzeit { background: color-mix(in srgb, var(--akzent) 20%, var(--flaeche)); }
+.zt-team .abw-schule, .zt-team .abw-berufsschule, .zt-team .abw-sonderurlaub, .zt-legende .abw-schule, .zt-legende .abw-berufsschule, .zt-legende .abw-sonderurlaub { background: color-mix(in srgb, var(--warn) 28%, var(--flaeche)); }
+.zt-legende { display: flex; flex-wrap: wrap; gap: calc(4 * var(--px)) calc(14 * var(--px)); font-size: .82em; color: var(--text-still); margin: 0; }
+.zt-legende span { display: inline-flex; align-items: center; gap: calc(5 * var(--px)); }
+.zt-legende i { display: inline-block; min-width: calc(20 * var(--px)); height: calc(18 * var(--px)); line-height: calc(18 * var(--px)); text-align: center; font-style: normal; border: 1px solid var(--rand); border-radius: 3px; color: var(--text); }
 .zt-az h4 { margin: calc(8 * var(--px)) 0 calc(4 * var(--px)); } .zt-az td:not(:first-child) { width: 22%; }
 .zt-vorschlag td { color: var(--text-still); font-style: italic; background: color-mix(in srgb, var(--akzent) 5%, var(--flaeche)); } .zt-knoepfe { white-space: nowrap; }
 /* Zeitstrahl (wie bisher): zwei Bahnen, Blöcke in Projektfarbe, Quelle als Streifen */

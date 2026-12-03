@@ -140,6 +140,8 @@ export const zeiten: Beipackzettel = {
       hilfe: 'Die Woche auf einen Blick: je Tag Soll, Ist und offene Tage, dazu die Projektzeiten je Projekt. Ein Klick auf einen Tag öffnet ihn.' },
     { id: 'monat', titel: 'Monat & Urlaub', abschnitt: 'Zeiten', zeichen: 'kalender', objekt: 'zeit_tag',
       hilfe: 'Der Monat mit Abwesenheiten (Urlaub, Krank, Ausgleich …) und das Zeitkonto: Saldo bis heute, Urlaub im Jahr (genommen, geplant, Rest) und die offenen Tage.\n\nAbwesenheit eintragen: Tage im Kalender wählen (mit gedrückter Maus oder Umschalt für mehrere) und die Art wählen. Urlaub zählt nur an Arbeitstagen.' },
+    { id: 'team', titel: 'Mitarbeiter:innen', abschnitt: 'Zeiten', zeichen: 'personen', objekt: 'zeit_tag',
+      hilfe: 'Wer ist wann weg? Der Monat mit allen aktiven Personen. Den Grund, offene Urlaubsanträge und das Urlaubskonto sehen, wer Urlaub entscheidet, und die Person selbst – bei Kolleg:innen steht sonst nur, dass sie nicht da sind.' },
     { id: 'antraege', titel: 'Urlaubsanträge', abschnitt: 'Büro', zeichen: 'kalender', objekt: 'zeit_person',
       hilfe: 'Offene Anträge mit dem Resturlaub der Person und wer sonst in der Zeit weg ist – genehmigen oder mit Begründung ablehnen. Genehmigt trägt das Programm die Abwesenheit an den Arbeitstagen ein (Krank bleibt stehen). Wünscht jemand, einen genehmigten Urlaub zurückzuziehen, steht das hier ebenfalls.\n\nEntscheiden darf, wer die Arbeitszeitmodelle pflegt (ab Werk die Büroleitung).' },
     { id: 'auswertung', titel: 'Auswertung', abschnitt: 'Büro', zeichen: 'kosten', objekt: 'zeit_person',
