@@ -115,7 +115,12 @@ await a.screenshot({ path: '/tmp/pruef/zeiten-einst.png' });
   await a.mouse.click(bahn.x + proStunde * 6.2, bahn.y + bahn.height / 2); await a.waitForTimeout(200);
   await a.getByRole('menuitem', { name: /Pause hier/ }).click(); await a.waitForTimeout(300);
   ok(await M.locator('.zs-p').count() === 1, 'Pause im Strahl gesetzt');
-  await a.screenshot({ path: '/tmp/pruef/zeiten-strahl.png' }); }
+  await a.screenshot({ path: '/tmp/pruef/zeiten-strahl.png' });
+  // Zoom (wie bisher): Ganzer Tag, ＋, Arbeitszeit setzt zurück
+  const zz = M.locator('.zs-zoom');
+  await zz.getByRole('button', { name: 'Ganzer Tag' }).click(); ok(/00:00–23:59/.test(await zz.innerText()), 'Zoom: ganzer Tag');
+  await zz.getByRole('button', { name: 'Vergrößern' }).click(); ok(/(\d\d:\d\d)–(\d\d:\d\d)/.test(await zz.innerText()) && !/00:00–23:59/.test(await zz.innerText()), 'Zoom: ＋ vergrößert – ' + (await zz.locator('small').innerText()));
+  await zz.getByRole('button', { name: 'Arbeitszeit' }).click(); ok(/07:00–18:00/.test(await zz.innerText()), 'Zoom: Arbeitszeit – ' + (await zz.locator('small').innerText())); }
 // Woche: eine Zeit auf einen anderen Tag ziehen (wie bisher) – auf einen bestätigten Tag nicht
 { await a.locator('.platz-links').getByText('Woche', { exact: true }).click(); await a.waitForTimeout(500);
   const von = M.locator('.zs-bahn[data-tag="2026-12-01"] .zs-b:not(.zs-p)').first(), ziel = M.locator('.zs-bahn[data-tag="2026-12-03"]');

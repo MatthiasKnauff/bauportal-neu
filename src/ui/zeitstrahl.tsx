@@ -66,8 +66,47 @@ const [zielTag, setZielTag] = createSignal('');
 const bahnTag = (x: number, y: number) => (document.elementsFromPoint(x, y).find((el) => el.matches('.zs-bahn[data-tag]')) as HTMLElement | undefined)?.dataset.tag ?? '';
 const [kartenZug, setKartenZug] = createSignal<{ karte: Karte; x: number; y: number } | null>(null);
 
+const TAG = 24 * 60, ENG = 60;
+/** Ausschnitt setzen: mindestens eine Stunde, innerhalb des Tages, auf 5 Minuten gerundet. */
+export function ausschnitt(a: number, b: number): [number, number] {
+  let l = Math.max(ENG, Math.min(TAG, b - a)); a = Math.max(0, Math.min(TAG - l, a));
+  a = Math.round(a / 5) * 5; l = Math.round(l / 5) * 5;
+  return [a, a + l];
+}
+/** f < 1 vergrößert; um = Minute, die stehen bleibt (ohne: die Mitte). */
+export const zoomen = ([a, b]: [number, number], f: number, um?: number): [number, number] => {
+  const l = Math.max(ENG, Math.min(TAG, (b - a) * f)), m = um ?? (a + b) / 2, v = m - ((m - a) / (b - a)) * l;
+  return ausschnitt(v, v + l);
+};
+/** Zoom-Leiste über dem Strahl („Mein Tag“, wie bisher): − ＋ Arbeitszeit, Ganzer Tag; darunter der Tag als Übersicht – das Fenster ziehen
+ *  verschiebt, Tippen daneben springt dorthin. Strg + Mausrad zoomt am Zeiger, Umschalt + Mausrad verschiebt (am Strahl, onAusschnitt). */
+export function Ausschnitt(p: { bereich: [number, number]; setzen: (x: [number, number] | null) => void }) {
+  let leiste!: HTMLDivElement;
+  const pz = (m: number) => `${((m / TAG) * 100).toFixed(3)}%`;
+  const ziehen = (e: PointerEvent) => {
+    if (e.button !== 0) return; e.preventDefault();
+    const r = leiste.getBoundingClientRect(), [a, b] = p.bereich, m0 = ((e.clientX - r.left) / r.width) * TAG;
+    const a0 = m0 >= a && m0 <= b ? a : m0 - (b - a) / 2, x0 = e.clientX;
+    if (a0 !== a) p.setzen(ausschnitt(a0, a0 + b - a));
+    const mv = (ev: PointerEvent) => { const v = a0 + ((ev.clientX - x0) / r.width) * TAG; p.setzen(ausschnitt(v, v + b - a)); };
+    const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
+    addEventListener('pointermove', mv); addEventListener('pointerup', up);
+  };
+  return <div class="zs-zoom">
+    <button type="button" class="knopf klein" title="Mehr vom Tag zeigen (Strg + Mausrad)" aria-label="Verkleinern" onClick={() => p.setzen(zoomen(p.bereich, 1 / 0.6))}>−</button>
+    <button type="button" class="knopf klein" title="Ausschnitt vergrößern (Strg + Mausrad)" aria-label="Vergrößern" onClick={() => p.setzen(zoomen(p.bereich, 0.6))}>＋</button>
+    <button type="button" class="knopf klein" title="Arbeitszeit und alles Eingetragene" onClick={() => p.setzen(null)}>Arbeitszeit</button>
+    <button type="button" class="knopf klein" onClick={() => p.setzen([0, TAG])}>Ganzer Tag</button>
+    <small>{hm(p.bereich[0])}–{hm(Math.min(p.bereich[1], TAG - 1))} · verschieben: Balken ziehen oder Umschalt + Mausrad</small>
+    <div class="zs-ueb" ref={leiste} title="Ausschnitt des Tages – ziehen verschiebt" onPointerDown={ziehen}>
+      <span class="zs-uebf" style={{ left: pz(p.bereich[0]), width: pz(p.bereich[1] - p.bereich[0]) }} />
+      <For each={[6, 12, 18]}>{(h) => <i style={{ left: pz(h * 60) }}>{h}</i>}</For>
+    </div>
+  </div>;
+}
+
 export function Zeitstrahl(p: { d: StrahlTag; bereich: [number, number]; klein?: boolean; projektName: (id: string) => string; artName: (a: string) => string;
-  projekte: () => Karte[]; aktionen: StrahlAktionen; onTag?: () => void }) {
+  projekte: () => Karte[]; aktionen: StrahlAktionen; onTag?: () => void; onAusschnitt?: (x: [number, number]) => void }) {
   const [a, b] = [() => p.bereich[0], () => p.bereich[1]];
   const pz = (m: number) => `${(((m - a()) / (b() - a())) * 100).toFixed(3)}%`;
   const breite = (v: number, z: number) => `calc(${(((z - v) / (b() - a())) * 100).toFixed(3)}% - 2px)`;
@@ -168,7 +207,12 @@ export function Zeitstrahl(p: { d: StrahlTag; bereich: [number, number]; klein?:
   };
   ablageZiele.add(ablegen); onCleanup(() => ablageZiele.delete(ablegen));
   return (
-    <div class="zs" classList={{ klein: !!p.klein, fest: p.d.fest }}>
+    <div class="zs" classList={{ klein: !!p.klein, fest: p.d.fest }} onWheel={(e) => {
+      if (!p.onAusschnitt) return;
+      const quer = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0;
+      if (e.ctrlKey) { e.preventDefault(); p.onAusschnitt(zoomen(p.bereich, Math.exp(e.deltaY * 0.004), minute(e.clientX))); }
+      else if (quer) { e.preventDefault(); const w = oben.getBoundingClientRect().width, d = (quer / w) * (b() - a()); p.onAusschnitt(ausschnitt(a() + d, b() + d)); }
+    }}>
       <Show when={!p.klein}><div class="zs-stunden"><For each={stunden()}>{(s) => <span style={{ left: pz(s) }}>{s / 60}</span>}</For></div></Show>
       <div class="zs-zeile"><Show when={!p.klein}><small>Erfasst</small></Show>
         <div class="zs-bahn" data-tag={p.d.tag} classList={{ hoch: ueber() || (!!zug() && zug()!.key.startsWith('v') && zug()!.oben) || (zielTag() === p.d.tag && !zug()) }} ref={oben} onClick={leerKlick} aria-label={`Erfasst ${p.d.tag}`}>

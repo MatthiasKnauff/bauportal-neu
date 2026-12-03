@@ -24,7 +24,8 @@ import { hinweis } from './unterbau/meldungen';
 import { projektId } from './projekt';
 import { appOeffnen } from './sprung';
 import { zeigeMenue } from './baukasten/kontextmenue';
-import { Ablage, Zeitstrahl, bereichVon, type Karte, type StrahlAktionen, type StrahlTag } from './zeitstrahl';
+import { holen, merken, vergessen } from './unterbau/speicher';
+import { Ablage, Ausschnitt, Zeitstrahl, bereichVon, type Karte, type StrahlAktionen, type StrahlTag } from './zeitstrahl';
 
 const [tag, setTag] = createSignal(heuteIso());
 const verschoben = (t: string, n: number) => new Date((tagAus(t) + n) * 864e5).toISOString().slice(0, 10);
@@ -144,6 +145,10 @@ function aktionenFuer(t: string): StrahlAktionen {
   };
 }
 
+// Ausschnitt des Strahls in „Mein Tag“ (wie bisher im Browser gemerkt, bis „Arbeitszeit“ ihn zurücksetzt)
+const [strahlSicht, sichtSetzen] = createSignal<[number, number] | null>(holen<[number, number] | null>('zeiten.sicht', null));
+const setSicht = (x: [number, number] | null) => { sichtSetzen(x); if (x) merken('zeiten.sicht', x); else vergessen('zeiten.sicht'); };
+
 function MeinTag(_: Mitte) {
   const r = createMemo(() => rechnung(tag()));
   const zeiten = createMemo(() => zeitenAm(tag()).map(alsEintrag));
@@ -159,6 +164,7 @@ function MeinTag(_: Mitte) {
   const verwerfen = (v: Vorschlag) => tagSetzen(tag(), { verworfen: JSON.stringify([...verworfenLesen(tag()), [minuten(v.von), minuten(v.bis)]]) }, 'Vorschlag verworfen');
   const k = createMemo(() => konto(person(), land(), lebende('zeit_tag').map((z) => alsTag(z, String(z.werte.tag))), heuteIso(), new Set(lebende('zeit_eintrag').map((z) => String(z.werte.tag)))));
   const fest = () => r().bestaetigt;
+  const bereich = (): [number, number] => strahlSicht() ?? bereichVon([strahlTag(tag(), vor())]);
   const aendern = (e: Eintrag, w: Partial<Eintrag>, titel: string) => zeitenSchreiben(tag(), zeiten().map((x) => (x.id === e.id ? { ...x, ...w } : x)), e.id, titel);
   // „＋ Zeit“ wie bisher: eine neue Zeile ab dem Ende der letzten Zeit – gespeichert wird sie mit der ersten Angabe (sonst verbände sie
   // sich gleich mit der Zeile davor)
@@ -193,7 +199,8 @@ function MeinTag(_: Mitte) {
       </div>
       <Show when={k().offen.length}><p class="kos-hinweis" role="note">{k().offen.length} {k().offen.length === 1 ? 'Tag ist' : 'Tage sind'} noch nicht bestätigt:{' '}
         <For each={k().offen.slice(0, 6)}>{(t) => <button type="button" class="knopf klein" onClick={() => setTag(t)}>{tagname(t)}</button>}</For></p></Show>
-      <Zeitstrahl d={strahlTag(tag(), vor())} bereich={bereichVon([strahlTag(tag(), vor())])} projektName={projektName} artName={artName} projekte={karten} aktionen={aktionenFuer(tag())} />
+      <Ausschnitt bereich={bereich()} setzen={setSicht} />
+      <Zeitstrahl d={strahlTag(tag(), vor())} bereich={bereich()} projektName={projektName} artName={artName} projekte={karten} aktionen={aktionenFuer(tag())} onAusschnitt={setSicht} />
       <Show when={!r().bestaetigt}><Ablage karten={[...karten(), { id: 'pause', titel: 'Pause', projekt: '', art: '', pause: true }]} /></Show>
       <div class="zt-arbeitszeit" role="group" aria-label="Arbeitszeit">
         <label>Kommen <Uhr titel="Kommen" wert={tagZeile(tag())?.werte.kommen as string ?? ''} vorgabe={r().kommen || r().kommenVorgabe} gesperrt={fest()} onWert={(w) => tagSetzen(tag(), { kommen: w }, 'Kommen eingetragen')} /></label>

@@ -2583,6 +2583,11 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .zs-zeile { display: grid; grid-template-columns: calc(70 * var(--px)) minmax(0, 1fr); gap: calc(8 * var(--px)); align-items: center; }
 .zs.klein .zs-zeile { grid-template-columns: minmax(0, 1fr); }
 .zs-zeile > small { font-size: .7em; color: var(--text-still); text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
+.zs-zoom { display: flex; flex-wrap: wrap; align-items: center; gap: calc(4 * var(--px)) calc(6 * var(--px)); }
+.zs-zoom small { color: var(--text-still); font-size: .78em; margin-left: calc(4 * var(--px)); }
+.zs-ueb { position: relative; flex: 1 1 100%; height: calc(14 * var(--px)); margin-bottom: calc(4 * var(--px)); border-radius: 5px; background: var(--still-hell); border: 1px solid var(--rand); cursor: grab; touch-action: none; }
+.zs-uebf { position: absolute; top: -1px; bottom: -1px; border-radius: 5px; background: color-mix(in srgb, var(--akzent) 30%, transparent); border: 1px solid var(--akzent); }
+.zs-ueb i { position: absolute; top: 0; line-height: calc(13 * var(--px)); transform: translateX(-50%); font-size: .62em; pointer-events: none; font-style: normal; color: var(--text-still); }
 .zs-bahn { position: relative; height: calc(48 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: var(--flaeche); overflow: hidden; cursor: copy; }
 .zs.fest .zs-bahn { cursor: default; }
 .zs-bahn.zs-vb { height: calc(38 * var(--px)); background: color-mix(in srgb, var(--still) 55%, transparent); cursor: default; }
