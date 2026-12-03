@@ -11,12 +11,12 @@ import { sichtbarBis } from './eingang';
 import { ohneUmlaute } from '../../kern/werttext';
 import type { PlanStandZeile } from '../dateien/planname';
 
-export type OffenArt = 'aufgabe' | 'mangel' | 'weisung' | 'termin' | 'verzug' | 'rechnung' | 'skonto' | 'nachtrag' | 'vergabe' | 'firma' | 'bericht' | 'nachreichen' | 'mail' | 'vordruck' | 'wiki' | 'erinnerung' | 'frist' | 'warte' | 'budget' | 'planversand' | 'honorar' | 'akquise' | 'personal';
+export type OffenArt = 'aufgabe' | 'mangel' | 'weisung' | 'termin' | 'verzug' | 'rechnung' | 'skonto' | 'nachtrag' | 'vergabe' | 'firma' | 'bericht' | 'nachreichen' | 'mail' | 'vordruck' | 'wiki' | 'erinnerung' | 'frist' | 'warte' | 'budget' | 'planversand' | 'honorar' | 'akquise' | 'personal' | 'urlaub';
 /** Auswahl oben in der Liste (wie bisher): „Alle“ ohne „Warte auf“. */
 export const OFFEN_FILTER: { k: 'alle' | OffenArt | 'bautagebuch'; titel: string }[] = [
   { k: 'alle', titel: 'Alle' }, { k: 'aufgabe', titel: 'Aufgaben' }, { k: 'mail', titel: 'Mails' }, { k: 'mangel', titel: 'Mängel' }, { k: 'weisung', titel: 'Weisungen' },
   { k: 'termin', titel: 'Termine' }, { k: 'verzug', titel: 'Verzug' }, { k: 'budget', titel: 'Budget' }, { k: 'planversand', titel: 'Pläne' }, { k: 'frist', titel: 'Fristen' }, { k: 'rechnung', titel: 'Rechnungen' }, { k: 'skonto', titel: 'Skonto' }, { k: 'nachtrag', titel: 'Nachträge' }, { k: 'vergabe', titel: 'Vergabe' }, { k: 'firma', titel: 'Firma fehlt' }, { k: 'bericht', titel: 'Tagesbericht' }, { k: 'nachreichen', titel: 'Nachreichen' }, { k: 'vordruck', titel: 'Vordrucke' }, { k: 'wiki', titel: 'Wiki' }, { k: 'erinnerung', titel: 'Erinnerungen' }, { k: 'warte', titel: 'Warte auf' }];
-export const OFFEN_WORT: Record<OffenArt, string> = { aufgabe: 'Aufgabe', mangel: 'Mangel', weisung: 'Weisung', termin: 'Termin', verzug: 'Verzug', rechnung: 'Rechnung', skonto: 'Skonto', nachtrag: 'Nachtrag', vergabe: 'Vergabe', firma: 'Firma fehlt', bericht: 'Tagesbericht', nachreichen: 'Nachreichen', mail: 'Mail', vordruck: 'Vordruck', wiki: 'Wiki', erinnerung: 'Erinnerung', frist: 'Frist', warte: 'Warte auf', budget: 'Budget', planversand: 'Plan', honorar: 'Honorar', akquise: 'Akquise', personal: 'Personal' };
+export const OFFEN_WORT: Record<OffenArt, string> = { aufgabe: 'Aufgabe', mangel: 'Mangel', weisung: 'Weisung', termin: 'Termin', verzug: 'Verzug', rechnung: 'Rechnung', skonto: 'Skonto', nachtrag: 'Nachtrag', vergabe: 'Vergabe', firma: 'Firma fehlt', bericht: 'Tagesbericht', nachreichen: 'Nachreichen', mail: 'Mail', vordruck: 'Vordruck', wiki: 'Wiki', erinnerung: 'Erinnerung', frist: 'Frist', warte: 'Warte auf', budget: 'Budget', planversand: 'Plan', honorar: 'Honorar', akquise: 'Akquise', personal: 'Personal', urlaub: 'Urlaub' };
 
 export interface OffenPunkt {
   key: string;
@@ -31,6 +31,8 @@ export interface OffenPunkt {
   regel?: string;          // Zu-tun-Regel, nach der der Punkt erscheint (zutun.ts) – eigene Aufgaben haben keine
 }
 type Z = { id: string; werte: Werte };
+/** Aufbewahrung der Personalakte nach dem Austritt (wie bisher ab Werk 3 Jahre) */
+export const AKTE_FRIST_JAHRE = 3;
 
 export interface OffenQuellen {
   ich: { id: string; email: string };
@@ -48,6 +50,9 @@ export interface OffenQuellen {
   wiki?: { id: string; titel: string }[];
   vordrucke?: { id: string; titel: string; abgleich: string }[];   // neue oder geänderte amtliche Vordrucke (bis „gesehen“)
   personalFristen?: Z[];   // Fristen je Person (nur, wer Personal sieht)
+  personen?: Z[];       // Personal (nur, wer Personal sieht): Akten Ausgeschiedener nach der Aufbewahrungsfrist
+  urlaubOffen?: { id: string; name: string; von: string; bis: string; art: string; tage: number; vertretung: string; rueckzug: boolean }[];   // für wer Urlaub entscheidet (vom Server)
+  eigeneAntraege?: Z[]; // eigene Urlaubsanträge (entschieden in der letzten Woche)
   akquisen?: Z[];       // Akquisen (nur, wer sie sieht): Wiedervorlage fällig
   honorar?: Z[];        // Honoraraufträge (nur die Büroleitung): nachfassen, Bindefrist, Vertrag fehlt
   honorarRechnungen?: { z: Z; ziel: number }[];   // gestellte Honorarrechnungen mit Zahlungsziel in Tagen – überfällig, bis bezahlt
@@ -172,6 +177,23 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
     if (plusTage(q.heute, vorab) < String(f.werte.bis)) continue;
     aus.push({ key: `pf:${f.id}`, art: 'personal', titel: `${String(f.werte.titel ?? 'Frist')}: ${q.name('benutzer', String(f.werte.benutzer ?? ''))}`, projekt: '', faellig: String(f.werte.bis),
       text: Number(f.werte.intervall) ? `alle ${String(f.werte.intervall)} Monate` : 'einmalig', ziel: { objekt: 'personal_frist', id: f.id }, haken: { objekt: 'personal_frist', id: f.id }, regel: 'personal' });
+  }
+  // Personalakte löschen (wie bisher): nach der Aufbewahrungsfrist (3 Jahre nach dem Austritt) – gelöscht wird von Hand, abhaken vermerkt es
+  for (const p of q.personen ?? []) {
+    const a = String(p.werte.austritt ?? ''); if (!a || p.werte.akte_geloescht) continue;
+    const bis = `${Number(a.slice(0, 4)) + AKTE_FRIST_JAHRE}${a.slice(4, 10)}`;
+    if (bis > q.heute) continue;
+    aus.push({ key: `pa:${p.id}`, art: 'personal', titel: `Personalakte löschen: ${q.name('benutzer', String(p.werte.benutzer ?? ''))}`, projekt: '', faellig: bis,
+      text: `ausgeschieden ${tagDe(a)} – Aufbewahrungsfrist abgelaufen`, ziel: { objekt: 'personal_person', id: p.id }, haken: { objekt: 'personal_person', id: p.id, werte: { akte_geloescht: q.heute } }, regel: 'personal' });
+  }
+  // Urlaub (wie bisher): offene Anträge für wer entscheidet, die eigenen eine Woche lang nach der Entscheidung
+  for (const u of q.urlaubOffen ?? []) aus.push({ key: `ua:${u.id}`, art: 'urlaub', titel: `${u.rueckzug ? 'Zurückziehen erbeten' : 'Urlaubsantrag'} von ${u.name}: ${tagDe(u.von)} – ${tagDe(u.bis)}`, projekt: '', faellig: u.von,
+    text: `${u.tage.toLocaleString('de-DE')} Arbeitstag${u.tage === 1 ? '' : 'e'}${u.vertretung ? ` · Vertretung ${u.vertretung}` : ''}`, ziel: { objekt: 'zeit_antrag', id: u.id }, regel: 'urlaub' });
+  for (const a of q.eigeneAntraege ?? []) {
+    const st = String(a.werte.status ?? ''), e = String(a.werte.entschieden ?? '').slice(0, 10);
+    if (!['genehmigt', 'abgelehnt'].includes(st) || !e || plusTage(e, 7) < q.heute) continue;
+    aus.push({ key: `ue:${a.id}`, art: 'urlaub', titel: `Urlaub ${tagDe(String(a.werte.von))} – ${tagDe(String(a.werte.bis))} ${st}`, projekt: '', faellig: '',
+      text: String(a.werte.antwort || `entschieden von ${String(a.werte.entschieden_von ?? '')}`), ziel: { objekt: 'zeit_antrag', id: a.id }, regel: 'urlaub' });
   }
   // Akquise (wie bisher): Wiedervorlage – bis sie verschoben, umgewandelt oder archiviert ist
   for (const a of q.akquisen ?? []) {

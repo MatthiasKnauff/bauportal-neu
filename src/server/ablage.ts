@@ -9,6 +9,7 @@ import { PAPIERKORB, ablageordner, wahlBezug, type Ablagerolle, type Platzhalter
 import { Eingabefehler, istKennung } from '../kern/modell';
 import { einsortieren, kuerzel, projektPfad, vorlageFinden, vorlagePlan, type Baumeintrag } from '../module/projekte/projektordner';
 import { ABLAGE_ID } from '../module/verwaltung/beipackzettel';
+import { AKTE_ORDNER } from '../module/personal/beipackzettel';
 import type { Modulregister } from '../kern/modul';
 import { alsBenutzer, darf, spalte, tabelle, type Absender, type Db, type Verbindung } from './db';
 
@@ -225,7 +226,6 @@ export interface Ort { zugang: Zugang; ordner: string; eigen?: boolean; akte?: s
  *  ändern nur, wer Personal pflegt; jedes Öffnen steht im Einsichtsprotokoll (kern_personal_einsicht). */
 export const AKTE_WURZEL = 'Büro/Personal';
 export const AKQUISE_WURZEL = 'Akquise';
-export const AKTE_ORDNER = ['01 Vertrag & Nachträge', '02 Bewerbung, Zeugnisse, Nachweise', '03 Lohn & Gehalt', '04 Arbeitsschutz & Unterweisungen', '05 Datenschutz & Einwilligungen', '06 Schriftverkehr', '07 Austritt'];
 export const MEIN = 'ich';
 /** Wurzel der Benutzerordner (wie bisher „ordner_benutzer“, GO 19.11.2026): „\\Server\Freigabe[\Pfad]“ = eigene Freigabe, sonst ein
  *  Pfad in der Ablage; leer = Freigabe „Benutzer“ auf dem Server der Ablage. Angemeldet wird mit den Zugangsdaten der Ablage. */

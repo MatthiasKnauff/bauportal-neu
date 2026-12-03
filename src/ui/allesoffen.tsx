@@ -34,6 +34,17 @@ export const meineRegeln = () => regelnFuer(lebende('zutun_regel'), lebende('zut
 /** Alle offenen Punkte, die ich sehen darf – nach den Zu-tun-Regeln, ohne Zurückgestelltes; auf Wunsch nur eines Projekts.
  *  Verzug, Leistungen und laufende Firmen kommen aus den gültigen Bauzeitenplänen. „roh“: so, als wären alle Regeln an und nichts
  *  zurückgestellt – für den Zähler je Regel (Meldungen). */
+// Offene Urlaubsanträge (für wer Urlaub entscheidet) kommen vom Server – Anträge anderer stehen nicht im eigenen Abgleich; höchstens jede Minute neu
+const [urlaubListe, setUrlaubListe] = createSignal<NonNullable<Parameters<typeof allesOffen>[0]['urlaubOffen']>>([]);
+let urlaubGeholt = 0;
+function urlaubOffen() {
+  if (Date.now() - urlaubGeholt > 60000) {
+    urlaubGeholt = Date.now();
+    void ruf<{ antraege: { id: string; name: string; von: string; bis: string; art: string; tage: number; vertretung: string; rueckzug: boolean; status: string }[] }>('/api/zeiten/antraege')
+      .then((r) => setUrlaubListe(r.antraege.filter((a) => a.status === 'offen' || a.rueckzug)), () => undefined);
+  }
+  return urlaubListe();
+}
 export function offenePunkte(projekt?: string | null, roh = false): OffenPunkt[] {
   const im = <T extends { werte: Record<string, unknown> }>(l: T[]) => (projekt ? l.filter((z) => z.werte.projekt === projekt) : l);
   const rg = meineRegeln(), an = (k: string) => roh || rg[k]?.an !== false;
@@ -69,6 +80,9 @@ export function offenePunkte(projekt?: string | null, roh = false): OffenPunkt[]
     nachreichen: darf('bauvorlage', 'lesen') ? nachzureichen(projekt) : [],
     akquisen: darf('akquise', 'lesen') ? lebende('akquise') : [],
     personalFristen: darf('personal_frist', 'lesen') ? lebende('personal_frist') : [],
+    personen: darf('personal_person', 'lesen') ? lebende('personal_person') : [],
+    urlaubOffen: darf('zeit_person', 'schreiben') ? urlaubOffen() : [],
+    eigeneAntraege: lebende('zeit_antrag').filter((a) => a.werte.benutzer === ich().id),
     honorar: darf('honorar_auftrag', 'lesen') ? im(lebende('honorar_auftrag')) : [],
     honorarRechnungen: darf('honorar_rechnung', 'lesen') ? im(lebende('honorar_rechnung')).map((z) => ({ z, ziel: Number(sicht.honorar_einstellung?.[HONORAR_EINSTELLUNG_ID]?.werte.zahlungsziel) || 14 })) : [],
     mails: im(lebende('eingang').filter((x) => x.werte.benutzer === ich().id)), mailTage: Number(sicht.benutzer?.[ich().id]?.werte.eingang_tage) || 1,
@@ -158,6 +172,8 @@ export function punktOeffnen(x: OffenPunkt): void {
   else if (x.ziel.objekt === 'wiki_eintrag') springeZu('wiki_eintrag', x.ziel.id, { modul: 'wiki', ansicht: 'eintraege' });
   else if (x.ziel.objekt === 'nachricht') inEigenemFenster(modell('nachricht'), x.ziel.id);
   else if (x.ziel.objekt === 'lv') springeZu('lv', x.ziel.id, { projekt, modul: 'ava' });
+  else if (x.ziel.objekt === 'zeit_antrag') appOeffnen('zeiten', x.art === 'urlaub' && x.key.startsWith('ua:') ? 'antraege' : 'monat');
+  else if (x.ziel.objekt === 'personal_person') springeZu('personal_person', x.ziel.id, { modul: 'personal', ansicht: 'personen' });
   else if (x.ziel.objekt === 'projekt') { setProjektId(x.ziel.id); appOeffnen(x.art === 'bericht' ? 'bautagebuch' : 'ava'); }
   else springeZu('kontakt', x.ziel.id, { modul: 'adressen' });
 }

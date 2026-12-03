@@ -116,3 +116,16 @@ test('Personal: Fristen erinnern so viele Tage vorher, wie an der Frist steht; e
   assert.deepEqual(p.map((x) => x.key), ['pf:f1']);
   assert.equal(p[0]?.titel, 'Ersthelferin: Anna'); assert.equal(p[0]?.text, 'alle 24 Monate');
 });
+
+test('Personal: Akte nach 3 Jahren löschen (abhaken vermerkt es); Urlaub: offene Anträge für wer entscheidet, eigene eine Woche nach der Entscheidung', async () => {
+  const { allesOffen } = await import('../src/module/post/offen');
+  const L = allesOffen({ ich: { id: 'ich', email: '' }, heute: '2026-12-03', aufgaben: [], eintraege: [], berichte: {}, vorgaenge: [], nachrichten: [], verzug: [], name: (_o: string, id: string) => (id === 'u1' ? 'Anna' : id),
+    personen: [{ id: 'p1', werte: { benutzer: 'u1', austritt: '2023-11-30' } }, { id: 'p2', werte: { benutzer: 'u2', austritt: '2024-01-10' } }, { id: 'p3', werte: { benutzer: 'u3', austritt: '2022-05-01', akte_geloescht: '2025-06-01' } }],
+    urlaubOffen: [{ id: 'a1', name: 'Ben', von: '2026-12-21', bis: '2026-12-23', art: 'urlaub', tage: 3, vertretung: 'Anna', rueckzug: false }],
+    eigeneAntraege: [{ id: 'e1', werte: { von: '2026-12-10', bis: '2026-12-11', status: 'genehmigt', entschieden: '2026-12-01 09:00', entschieden_von: 'Chefin' } },
+      { id: 'e2', werte: { von: '2026-11-10', bis: '2026-11-11', status: 'genehmigt', entschieden: '2026-11-01 09:00' } }] });
+  const p = L.filter((x) => x.key.startsWith('pa:'));
+  assert.deepEqual(p.map((x) => x.key), ['pa:p1']); assert.equal(p[0]?.titel, 'Personalakte löschen: Anna'); assert.deepEqual(p[0]?.haken?.werte, { akte_geloescht: '2026-12-03' });
+  assert.deepEqual(L.filter((x) => x.art === 'urlaub').map((x) => x.key), ['ua:a1', 'ue:e1']);
+  assert.match(L.find((x) => x.key === 'ua:a1')!.text, /3 Arbeitstage · Vertretung Anna/);
+});
