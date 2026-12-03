@@ -15,9 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-03-honorar-versionen-projekt', zeit: '2026-12-03T22:05', stand: 'NEU', app: 'honorar', titel: 'Honorar: Versionen je Auftrag oder je Projekt',
+  { id: '2026-12-03-honorar-versionen-projekt', zeit: '2026-12-03T22:05', stand: '34ed7b8', app: 'honorar', titel: 'Honorar: Versionen je Auftrag oder je Projekt',
     text: 'Über der Liste der Versionen wie bisher die Umschaltung „je Auftrag · je Projekt“. Je Projekt hält „Jetzigen Stand speichern“ alle Aufträge des Projekts in einer Version fest; PDF zeigt den Teil des gewählten Auftrags, „Laden“ holt alle zurück. Die Versionen der anderen Art bleiben erhalten und erscheinen wieder, wenn du zurückstellst.' },
-  { id: '2026-12-03-honorar-pdf-kennwort', zeit: '2026-12-03T22:15', stand: 'NEU', app: 'honorar', ansicht: 'einstellungen', titel: 'Honorar: Kennwort der PDFs im Projektordner',
+  { id: '2026-12-03-honorar-pdf-kennwort', zeit: '2026-12-03T22:15', stand: '34ed7b8', app: 'honorar', ansicht: 'einstellungen', titel: 'Honorar: Kennwort der PDFs im Projektordner',
     text: 'In den Einstellungen von Honorar wie bisher das Kennwort der PDFs: Verträge und Rechnungen, die im Projektordner abgelegt werden, sind damit verschlüsselt (AES-256) und lassen sich auch ohne Bauportal nur mit dem Kennwort öffnen. Es wird nie wieder angezeigt. Am Auftrag steht, wann der Vertrag zuletzt gedruckt, abgelegt (auch „unterschrieben“) oder per Mail verschickt wurde – ebenso die Widerrufsbelehrung.' },
   { id: '2026-12-03-honorar-angebot-wie-bisher', zeit: '2026-12-03T21:30', stand: '1b5a30c', app: 'honorar', titel: 'Honorar: Angebot wie bisher, Akquise aus dem Überschlag',
     text: 'Das Honorarangebot zeigt wieder „Grundlagen (HOAI 2021, Gebäude, §§ 33–35)“ mit der Herkunft der Kosten, bei Aufwand Stundensatz und Abrechnungseinheit, „Summe Leistungsphasen“ und „zzgl. 19 % Umsatzsteuer“; im PDF einer Version steht ihr Name. Am Überschlag wieder „＋ Neue Akquise daraus“.' },
