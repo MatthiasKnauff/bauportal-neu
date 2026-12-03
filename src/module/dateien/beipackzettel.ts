@@ -80,7 +80,7 @@ export const planProjekt: ObjektModell = {
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
     { name: 'aus_eigen', titel: 'Ordner selbst gewählt', art: 'ja_nein' },   // nein: ab Werk (Fotos, Bautagebuch, Papierkorb)
     { name: 'aus', titel: 'Ordner ohne Pläne (je Zeile ein Pfad)', art: 'langtext' },
-    { name: 'plaene', titel: 'Pläne (neuester PDF-Stand je Plan)', art: 'langtext' },
+    { name: 'plaene', titel: 'Pläne (neuester PDF-Stand je Plan)', art: 'langtext', grenze: 2_000_000 },   // führt das Programm (je Plan eine Zeile) – bei vielen Hundert Plänen weit über 20000 Zeichen
   ],
 };
 /** Ein Planversand (wie bisher die Planversandliste): wer wann welche Pläne mit welchem Index an wen geschickt hat. */

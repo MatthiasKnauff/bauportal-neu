@@ -7,7 +7,7 @@ import type { Zeile } from '../kern/befehl';
 import type { Feld, ObjektModell, Wert } from '../kern/modell';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
-import { LEER, artWeg, erfuellt, hat, umschalten, werteIn, type Bedingung } from '../kern/filterbedingung';
+import { LEER, artWeg, enthaeltDazu, erfuellt, hat, umschalten, werteIn, type Bedingung } from '../kern/filterbedingung';
 import { PLAN_EINSTELLUNG_ID } from '../module/dateien/beipackzettel';
 import { PLANVERSAND_VORLAGE, PLOT_AB_WERK, firmaPasst, ohnePlaene, planOrdner, type PlotOptionen, ordnen, planEinstellung, planStaende, planStandText, planzeile, plotText, versandplan, type Datei, type Plan, type Stand } from '../module/dateien/planname';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
@@ -120,21 +120,28 @@ export function PlaeneAnsicht(): JSX.Element {
         : art === 'versand' ? [versendet(z.s).length ? 'versendet' : 'noch nicht versendet']
           : art === 'index' ? (z.p.frei ? [] : [z.s.index ? 'mit Index' : 'ohne Index']) : [];
   const TITEL: Record<string, string> = { gewerk: 'Gewerk', phase: 'Phase', planart: 'Planart', versand: 'Versand', index: 'Index' };
-  const arten = createMemo((): FilterArt[] => Object.entries(TITEL).map(([k, t]) => ({ key: k, titel: t, werte: (id) => { const z = nachId().get(id); return z ? werteVon(z, k) : []; } })));
+  const arten = createMemo((): FilterArt[] => [...Object.entries(TITEL).map(([k, t]) => ({ key: k, titel: t, werte: (id: string) => { const z = nachId().get(id); return z ? werteVon(z, k) : []; } })),
+    // feste Filter aus dem Spaltenkopf
+    ...PLAENE.felder.map((f) => ({ key: `f:${f.name}`, titel: f.titel, werte: (id: string) => { const z = nachId().get(id); return z ? [spalteWert(z, f.name)] : []; } }))]);
+  // Filter im Spaltenkopf (wie in jeder Tabelle): „enthält“ je Spalte, Enter macht ihn fest (links in den Filtern)
+  const [spaltenText, setSpaltenText] = createSignal<Record<string, string>>({});
+  const spalteWert = (z: Z, f: string) => String(zeileVon(z).werte[f] ?? '');
+  const wirksam = () => Object.entries(spaltenText()).reduce((b, [f, t]) => (t.trim() ? enthaeltDazu(b, `f:${f}`, t) : b), bed());
   const passt = (z: Z, b: Bedingung) => {
-    if (b.gruppen.length && !erfuellt(b, (k) => werteVon(z, k))) return false;
+    if (b.gruppen.length && !erfuellt(b, (k) => (k.startsWith('f:') ? [spalteWert(z, k.slice(2))] : werteVon(z, k)))) return false;
     const t = `${z.p.kennung} ${z.p.nr} ${z.p.titel} ${z.p.gewerk} ${z.p.phaseName} ${z.p.planartName} ${z.s.pdf ? name(z.s.pdf.pfad) : ''}`.toLowerCase();
     return suche().toLowerCase().split(/\s+/).filter(Boolean).every((w) => t.includes(w));
   };
-  const treffer = createMemo(() => alleZeilen().filter((z) => passt(z, bed())));
+  const treffer = createMemo(() => alleZeilen().filter((z) => passt(z, wirksam())));
   const zahl = (art: string, wert: string) => { const b = artWeg(bed(), art); return alleZeilen().filter((z) => passt(z, b) && werteVon(z, art).includes(wert)).length; };
   const abschnitte = createMemo(() => Object.entries(TITEL).map(([k, t]) => ({ titel: t,
     eintraege: [...new Set(alleZeilen().flatMap((z) => werteVon(z, k)))].sort((a, b) => a.localeCompare(b, 'de', { numeric: true })).map((w) => ({ id: `${k}:${w}`, titel: w, anzahl: zahl(k, w) })) })));
   const teile = (id: string) => { const i = id.indexOf(':'); return [id.slice(0, i), id.slice(i + 1)] as const; };
-  const zeilen = createMemo((): Zeile[] => treffer().map((z) => { const v = versendet(z.s)[0]; return { id: z.id, geloescht: false, werte: {
+  function zeileVon(z: Z): Zeile { const v = versendet(z.s)[0]; return { id: z.id, geloescht: false, werte: {
     nr: z.p.frei ? '' : [z.p.kennung, z.p.nr].filter(Boolean).join(' '), index: z.p.frei ? '' : z.s.index || '–', titel: z.alt ? `älterer Stand · ${z.p.titel}` : z.p.titel,
-    geaendert: datum(z.s.pdf!.geaendert), gewerk: z.p.gewerk, versendet: v ? `✓ ${tag(v.datum)} ${v.an}` : '', phase: [z.p.phase, z.p.phaseName].filter(Boolean).join(' '),
-    planart: [z.p.planartName, z.p.geschoss].filter(Boolean).join(' '), cad: z.s.cad.length ? String(z.s.cad.length) : '' } }; }));
+    geaendert: datum(z.s.pdf!.geaendert), gewerk: z.p.gewerk || 'ohne Gewerk', versendet: v ? `✓ ${tag(v.datum)} ${v.an}` : '', phase: [z.p.phase, z.p.phaseName].filter(Boolean).join(' '),
+    planart: [z.p.planartName, z.p.geschoss].filter(Boolean).join(' '), cad: z.s.cad.length ? String(z.s.cad.length) : '' } }; }
+  const zeilen = createMemo((): Zeile[] => treffer().map(zeileVon));
   const zelle = (f: { name: string }, z: Zeile): JSX.Element | undefined => {
     const x = nachId().get(z.id);
     if (!x) return undefined;
@@ -224,6 +231,9 @@ export function PlaeneAnsicht(): JSX.Element {
             <Show when={daten()} fallback={leer('Der Projektordner wird gelesen …')}>
               <div class="pl-liste">
                 <Tabelle modell={PLAENE} zeilen={zeilen()} gewaehlt={gewaehlt()} reihenfolgeFest auswahl={auswahl} zelle={zelle}
+                  filter={spaltenText()} onFilter={(f, t) => setSpaltenText({ ...spaltenText(), [f]: t })}
+                  onFilterFest={(f, t) => { if (t.trim()) setBed(enthaeltDazu(bed(), `f:${f}`, t)); setSpaltenText({ ...spaltenText(), [f]: '' }); }}
+                  filterWerte={(f) => [...new Set(alleZeilen().map((z) => spalteWert(z, f.name)))]}
                   zeilenKlasse={(r) => ({ 'pl-alt': !!nachId().get(r.id)?.alt })}
                   onWahl={(id) => { setGewaehlt(id); if (id) rahmen.detailsZeigen(); }}
                   leer={alleZeilen().length ? 'Keine Pläne zu diesen Filtern.' : 'Im Projektordner sind keine Pläne nach der Plannummerierung (z. B. „A526 5.1.1.2 INDEX B Grundriss EG.pdf“) und keine PDFs.'} />

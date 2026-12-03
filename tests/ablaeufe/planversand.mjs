@@ -43,6 +43,10 @@ const gr = R.find((t) => /Grundriss EG/.test(t)) ?? '';
 ok(/5\.1\.1\.2/.test(gr) && /\bB\b/.test(gr), 'Grundriss mit Index B (neuester Stand)');
 ok(/Elektro/.test(R.find((t) => /ELT/.test(t)) ?? ''), 'Gewerk aus der Kennung ELT: Elektro');
 ok(/alle Firmen/.test(R.find((t) => /Baustelleneinrichtung/.test(t)) ?? ''), 'PDF ohne Plannummer, Gewerk aus dem Stichwort');
+// Filter im Spaltenkopf (wie in jeder Tabelle)
+{ const f = mitte.getByLabel('Titel filtern'); await f.fill('grundriss'); await a.waitForTimeout(300);
+  ok((await reihen()).length === 1, 'Spaltenfilter Titel „grundriss“: ein Plan');
+  await f.fill(''); await a.waitForTimeout(300); ok((await reihen()).length === 4, 'Spaltenfilter leer: wieder alle'); }
 // ältere Stände
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Ältere Stände' }).click(); await a.waitForTimeout(300);
 R = await reihen();
