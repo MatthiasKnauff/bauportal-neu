@@ -15,6 +15,10 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-03-notizen-im-dokument', zeit: '2026-12-03T23:45', stand: 'NEU', app: 'ava', ansicht: 'rechnungen', titel: 'Notizen in der Rechnung der Firma',
+    text: 'Im Dokument der Firma (Karte der Rechnung) mit der Maus einen Rahmen ziehen und eine Notiz dazu schreiben – wie bisher; „nur intern“ bleibt aus der Prüf-PDF, alle anderen stehen dort als Rahmen mit Text. Ist die Freigabe verschickt, bleiben die Notizen so, bis du „Korrekturversion beginnen …“ wählst; die Korrektur wird dann als „… GEPRÜFT NEU“ abgelegt, die verschickte Fassung bleibt.' },
+  { id: '2026-12-03-handy-stufen', zeit: '2026-12-03T23:30', stand: 'NEU', titel: 'Handy: Akquise und Personal wie bisher',
+    text: 'Am Handy ist Akquise wie im bisherigen Bauportal nur zum Ansehen, Personal zum Ansehen mit kleinen Handgriffen. In Zeiten ragt die Angabe „vom Büro“ an einem Feld nicht mehr seitlich heraus.' },
   { id: '2026-12-03-rechnung-im-dokument', zeit: '2026-12-03T23:20', stand: '99c4b37', app: 'ava', ansicht: 'rechnungen', titel: 'Rechnung prüfen im Dokument',
     text: 'Liegt die Rechnung der Firma bei der Rechnung (über „Rechnung einlesen …“ oder in der Karte „Rechnung der Firma dazulegen …“), zeigt die Karte sie wie bisher mit der Prüfung darüber: geprüfte Menge, Auftrags-EP, Gesamtpreis und Netto rot über der durchgestrichenen Zahl der Firma, ✔ an stimmenden und ✘ an korrigierten Zeilen, darunter „Zahlbetrag lt. Prüfung“. Die Rechnungsfreigabe hängt sie mit den Korrekturen hinten an (abwählbar).' },
   { id: '2026-12-03-rechnung-einlesen-kette', zeit: '2026-12-03T22:55', stand: '3cd9fca', app: 'ava', ansicht: 'rechnungen', titel: 'Rechnung einlesen – auch aus PDF und Scan',
