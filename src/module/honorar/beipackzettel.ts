@@ -37,6 +37,7 @@ export const honorarAuftrag: ObjektModell = {
     { name: 'angebot_gesendet', titel: 'Angebot gesendet am', art: 'datum', gruppe: 'Angebot' },
     { name: 'angebot_bindefrist', titel: 'Bindefrist', art: 'datum', gruppe: 'Angebot', datumVorschlaege: [{ titel: '+4 Wochen', wochen: 4, ab: 'angebot_gesendet' }, { titel: '+6 Wochen', wochen: 6, ab: 'angebot_gesendet' }, { titel: '+3 Monate', monate: 3, ab: 'angebot_gesendet' }] },
     { name: 'angebot_nachfassen', titel: 'Nachfassen am', art: 'datum', gruppe: 'Angebot', datumVorschlaege: [{ titel: '+1 Woche', wochen: 1, ab: 'angebot_gesendet' }, { titel: '+2 Wochen', wochen: 2, ab: 'angebot_gesendet' }, { titel: '+1 Monat', monate: 1, ab: 'angebot_gesendet' }] },
+    { name: 'nachfassen_erledigt', titel: 'nachgefasst', art: 'ja_nein', gruppe: 'Angebot' },
     { name: 'auftrag_datum', titel: 'beauftragt am', art: 'datum', gruppe: 'Auftrag' },
     { name: 'auftrag_durch', titel: 'durch', art: 'auswahl', gruppe: 'Auftrag', optionen: opt([['', '–'], ['schreiben', 'Schreiben'], ['mail', 'Mail'], ['muendlich', 'mündlich'], ['vertrag', 'mit Vertrag']]) },
     { name: 'auftrag_umfang', titel: 'Umfang', art: 'text', gruppe: 'Auftrag' },

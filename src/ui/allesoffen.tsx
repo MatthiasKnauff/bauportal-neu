@@ -1,6 +1,7 @@
 // „Alles offen“ in der Oberfläche (wie bisher, eine Liste, zwei Orte): in Post & Vorgänge die ganze Liste, nach Zeit gegliedert,
 // mit Auswahl oben, Haken und „+ Neue Aufgabe“; die Startseite zeigt die nächsten Punkte daraus (startkacheln.tsx).
 // Gerechnet wird in module/post/offen.ts – hier nur, woher die Einträge kommen und wie sie aussehen.
+import { HONORAR_EINSTELLUNG_ID } from '../module/honorar/beipackzettel';
 import { planStandLesen } from '../module/dateien/planname';
 import type { Werte } from '../kern/modell';
 import { For, Show, createEffect, createMemo, createSignal, type JSX } from 'solid-js';
@@ -66,6 +67,8 @@ export function offenePunkte(projekt?: string | null, roh = false): OffenPunkt[]
     rechnungen: darf('rechnung', 'schreiben') ? im(lebende('rechnung')) : [], nachtraege: darf('nachtrag', 'schreiben') ? im(lebende('nachtrag')) : [],
     angebote: darf('angebot', 'lesen') ? im(lebende('angebot')) : [], lvs: darf('lv', 'lesen') ? im(lebende('lv')) : [],
     nachreichen: darf('bauvorlage', 'lesen') ? nachzureichen(projekt) : [],
+    honorar: darf('honorar_auftrag', 'lesen') ? im(lebende('honorar_auftrag')) : [],
+    honorarRechnungen: darf('honorar_rechnung', 'lesen') ? im(lebende('honorar_rechnung')).map((z) => ({ z, ziel: Number(sicht.honorar_einstellung?.[HONORAR_EINSTELLUNG_ID]?.werte.zahlungsziel) || 14 })) : [],
     mails: im(lebende('eingang').filter((x) => x.werte.benutzer === ich().id)), mailTage: Number(sicht.benutzer?.[ich().id]?.werte.eingang_tage) || 1,
     vordrucke: projekt || !darf('vordruck', 'schreiben') ? [] : lebende('vordruck').filter((v) => ['neu', 'geaendert', 'entfallen'].includes(String(v.werte.abgleich ?? ''))).map((v) => ({ id: v.id, titel: `${v.werte.nr ? `Anlage ${String(v.werte.nr)} ` : ''}${String(v.werte.titel ?? '')}`.trim(), abgleich: String(v.werte.abgleich) })),
     wiki: projekt || !darf('wiki_pruefung', 'schreiben') ? [] : lebende('wiki_eintrag').filter((w) => !wikiStand(w, lebende('wiki_pruefung')).geprueft).map((w) => ({ id: w.id, titel: String(w.werte.titel ?? '') })) });

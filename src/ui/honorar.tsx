@@ -3,11 +3,12 @@
 // dazu Umbauzuschlag, Nebenkosten, netto, MwSt., brutto und die Hinweise. Gerechnet wird mit module/honorar/rechnen.ts.
 import { For, Show, createMemo, createResource } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
-import { LPH, MWST, STATUS, abrechnung, auftragAus, phasenLesen, rechne, reNummer, satzText, zahl, type Phasen, type Zeitsumme } from '../module/honorar/rechnen';
+import { LPH, MWST, STATUS, abrechnung, anrechenbar, auftragAus, phasenLesen, rechne, reNummer, satzText, zahl, type Phasen, type Zeitsumme } from '../module/honorar/rechnen';
 import { HONORAR_EINSTELLUNG_ID, RE_TEXT } from '../module/honorar/beipackzettel';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { standLesen, type Stand } from '../module/honorar/druck';
 import { druckOeffnen } from './druck';
+import { festerStand, kostenVersionen } from './baukosten';
 import { sicht } from './unterbau/abgleich';
 import { hinweis } from './unterbau/meldungen';
 import { neueKennung } from './unterbau/api';
@@ -129,6 +130,17 @@ function RechnungKarte(p: { r: Zeile }) {
   );
 }
 
+/** Anrechenbare Kosten aus der gültigen Kostenermittlung (wie bisher): KG 300 + KG 400 nach § 33 Abs. 2. */
+function KostenAusBaukosten(p: { z: Zeile }) {
+  const st = () => festerStand(String(p.z.werte.projekt ?? '')), name = () => String(kostenVersionen(String(p.z.werte.projekt ?? ''))[0]?.werte.name ?? '');
+  const betrag = () => { const x = st(); return x ? anrechenbar(x.ergebnis.kg300, x.ergebnis.kg400) : 0; };
+  return <Show when={st() && betrag() && darf('honorar_auftrag', 'schreiben')}>
+    <p class="klein-text"><button type="button" class="knopf klein" title="KG 300 voll, KG 400 bis 25 % voll, darüber zur Hälfte (§ 33 Abs. 2)"
+      onClick={() => setzen(p.z, { kosten: betrag(), kosten_info: `Kostenermittlung „${name()}“: KG 300 ${eur0(st()!.ergebnis.kg300)} + KG 400 ${eur0(st()!.ergebnis.kg400)} (§ 33 Abs. 2)` }, 'Anrechenbare Kosten aus der Kostenermittlung')}>
+      Aus der Kostenermittlung: {eur0(betrag())}</button>{zahl(p.z.werte.kosten) && Math.abs(zahl(p.z.werte.kosten) - betrag()) > 1 ? <span class="still-text"> – steht anders am Auftrag</span> : ''}</p>
+  </Show>;
+}
+
 /** Die Berechnung unter den Angaben: Leistungsphasen (beauftragt, Anteil, erbracht direkt änderbar – ein Schritt, ein Rückgängig). */
 function Berechnung(p: { z: Zeile }) {
   const a = createMemo(() => auftragAus(p.z.werte));
@@ -143,6 +155,7 @@ function Berechnung(p: { z: Zeile }) {
   return (
     <div class="ho-rechnung">
       <Show when={a().art === 'hoai'}>
+        <KostenAusBaukosten z={p.z} />
         <p class="still-text klein-text">{k().spanne ? `Honorartafel § 35, Zone ${['I', 'II', 'III', 'IV', 'V'][a().zone - 1]}: ${eur(k().spanne![0])} bis ${eur(k().spanne![1])} · ${satzText(a().satz)} → Grundhonorar ${eur(k().grund)}` : 'Anrechenbare Kosten eintragen (25.000 € bis 25 Mio. €).'}</p>
         <table class="ho-phasen">
           <colgroup><col /><col class="ho-sp-p" /><col class="ho-sp-eur" /><col class="ho-sp-p" /><col class="ho-sp-eur" /></colgroup>

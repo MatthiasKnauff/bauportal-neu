@@ -16,6 +16,7 @@ export const ZUTUN_REGELN: Regel[] = [
   { key: 'erinnerungen', titel: 'Fällige Erinnerungen', text: 'Offene Erinnerungen an mich, deren Termin erreicht ist', an: true, schwelle: { titel: 'Tage vorher', einheit: 'Tage', wert: 0, vorher: true } },
   { key: 'rechnungen', titel: 'Rechnungsprüfung (VOB/B § 16)', text: 'Rechnungen in Prüfung – Frist 21 Tage (Abschlag) bzw. 30 Tage (Schluss) ab Eingang; Hinweis so viele Tage vor Ablauf', an: true, schwelle: { titel: 'Tage vor Fristende', einheit: 'Tage', wert: 7, vorher: true } },
   { key: 'skonto', titel: 'Skontofrist läuft ab', text: 'Rechnungen mit Skonto, die noch nicht bezahlt sind – Hinweis so viele Tage vor Ablauf der Skontofrist', an: true, schwelle: { titel: 'Tage vor Ablauf', einheit: 'Tage', wert: 3, vorher: true } },
+  { key: 'honorar', titel: 'Honorar: nachfassen, Bindefrist, Vertrag, Zahlung', text: 'Angebote zum Nachfassen und mit ablaufender Bindefrist, beauftragt ohne Vertrag, gestellte Honorarrechnungen nach dem Zahlungsziel (nur, wer Honorare sieht)', an: true, schwelle: { titel: 'Tage vorher', einheit: 'Tage', wert: 7, vorher: true } },
   { key: 'nachtraege', titel: 'Nachträge ohne Entscheidung', text: 'Nachträge, die weder beauftragt noch abgelehnt sind', an: true },
   { key: 'fristen', titel: 'Fristen der Vorgänge und Rügen', text: 'Vorgänge (Rüge, Anordnung, Bedenken …) mit Frist, bis sie erledigt sind', an: true },
   { key: 'termine', titel: 'Firma erwartet, nicht da', text: 'Firma laut Bauzeitenplan auf der Baustelle erwartet, im Tagesbericht „nicht da“', an: true },

@@ -11,12 +11,12 @@ import { sichtbarBis } from './eingang';
 import { ohneUmlaute } from '../../kern/werttext';
 import type { PlanStandZeile } from '../dateien/planname';
 
-export type OffenArt = 'aufgabe' | 'mangel' | 'weisung' | 'termin' | 'verzug' | 'rechnung' | 'skonto' | 'nachtrag' | 'vergabe' | 'firma' | 'bericht' | 'nachreichen' | 'mail' | 'vordruck' | 'wiki' | 'erinnerung' | 'frist' | 'warte' | 'budget' | 'planversand';
+export type OffenArt = 'aufgabe' | 'mangel' | 'weisung' | 'termin' | 'verzug' | 'rechnung' | 'skonto' | 'nachtrag' | 'vergabe' | 'firma' | 'bericht' | 'nachreichen' | 'mail' | 'vordruck' | 'wiki' | 'erinnerung' | 'frist' | 'warte' | 'budget' | 'planversand' | 'honorar';
 /** Auswahl oben in der Liste (wie bisher): „Alle“ ohne „Warte auf“. */
 export const OFFEN_FILTER: { k: 'alle' | OffenArt | 'bautagebuch'; titel: string }[] = [
   { k: 'alle', titel: 'Alle' }, { k: 'aufgabe', titel: 'Aufgaben' }, { k: 'mail', titel: 'Mails' }, { k: 'mangel', titel: 'Mängel' }, { k: 'weisung', titel: 'Weisungen' },
   { k: 'termin', titel: 'Termine' }, { k: 'verzug', titel: 'Verzug' }, { k: 'budget', titel: 'Budget' }, { k: 'planversand', titel: 'Pläne' }, { k: 'frist', titel: 'Fristen' }, { k: 'rechnung', titel: 'Rechnungen' }, { k: 'skonto', titel: 'Skonto' }, { k: 'nachtrag', titel: 'Nachträge' }, { k: 'vergabe', titel: 'Vergabe' }, { k: 'firma', titel: 'Firma fehlt' }, { k: 'bericht', titel: 'Tagesbericht' }, { k: 'nachreichen', titel: 'Nachreichen' }, { k: 'vordruck', titel: 'Vordrucke' }, { k: 'wiki', titel: 'Wiki' }, { k: 'erinnerung', titel: 'Erinnerungen' }, { k: 'warte', titel: 'Warte auf' }];
-export const OFFEN_WORT: Record<OffenArt, string> = { aufgabe: 'Aufgabe', mangel: 'Mangel', weisung: 'Weisung', termin: 'Termin', verzug: 'Verzug', rechnung: 'Rechnung', skonto: 'Skonto', nachtrag: 'Nachtrag', vergabe: 'Vergabe', firma: 'Firma fehlt', bericht: 'Tagesbericht', nachreichen: 'Nachreichen', mail: 'Mail', vordruck: 'Vordruck', wiki: 'Wiki', erinnerung: 'Erinnerung', frist: 'Frist', warte: 'Warte auf', budget: 'Budget', planversand: 'Plan' };
+export const OFFEN_WORT: Record<OffenArt, string> = { aufgabe: 'Aufgabe', mangel: 'Mangel', weisung: 'Weisung', termin: 'Termin', verzug: 'Verzug', rechnung: 'Rechnung', skonto: 'Skonto', nachtrag: 'Nachtrag', vergabe: 'Vergabe', firma: 'Firma fehlt', bericht: 'Tagesbericht', nachreichen: 'Nachreichen', mail: 'Mail', vordruck: 'Vordruck', wiki: 'Wiki', erinnerung: 'Erinnerung', frist: 'Frist', warte: 'Warte auf', budget: 'Budget', planversand: 'Plan', honorar: 'Honorar' };
 
 export interface OffenPunkt {
   key: string;
@@ -47,6 +47,8 @@ export interface OffenQuellen {
   nachtraege?: Z[];     // Nachträge (nur wer sie bearbeiten darf)
   wiki?: { id: string; titel: string }[];
   vordrucke?: { id: string; titel: string; abgleich: string }[];   // neue oder geänderte amtliche Vordrucke (bis „gesehen“)
+  honorar?: Z[];        // Honoraraufträge (nur die Büroleitung): nachfassen, Bindefrist, Vertrag fehlt
+  honorarRechnungen?: { z: Z; ziel: number }[];   // gestellte Honorarrechnungen mit Zahlungsziel in Tagen – überfällig, bis bezahlt
   mails?: Z[];          // eigener Posteingang (nur, was noch nicht erledigt ist und keine Aufgabe hat)
   mailTage?: number;    // wie lange eine Mail steht (Tage ohne Wochenende)
   nachreichen?: { id: string; titel: string; projekt: string; frist: string; liefert: string; antrag: string }[];   // Bauvorlagen „wird nachgereicht“ (Frist schon gerechnet)   // Wiki-Einträge, die ich fachlich prüfen soll
@@ -61,6 +63,8 @@ export interface OffenQuellen {
 
 const plus = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv'); };
 /** Arbeitstage (Mo–Fr) nach „von“ bis einschließlich „bis“. */
+const tagDe = (iso: string) => iso.slice(0, 10).split('-').reverse().join('.');
+const plusTage = (iso: string, n: number) => { const d = new Date(`${iso.slice(0, 10)}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 export function arbeitstageZwischen(von: string, bis: string): number {
   let n = 0;
   for (let d = plus(von, 1); d <= bis; d = plus(d, 1)) { const t = new Date(`${d}T12:00:00`).getDay(); if (t !== 0 && t !== 6) n++; }
@@ -149,6 +153,23 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
       text: firma(v.werte.firma), ziel: { objekt: 'postvorgang', id: v.id }, haken: { objekt: 'postvorgang', id: v.id }, regel: 'fristen' });
   }
   // Rechnungen in Prüfung: Frist nach VOB/B § 16 ab Eingang (Abschlag 21, Schluss 30 Tage) – bis sie geprüft sind
+  // Honorar (wie bisher als automatische To-dos): Angebot nachfassen, Bindefrist, Vertrag fehlt, Rechnung überfällig
+  for (const a of q.honorar ?? []) {
+    const st = String(a.werte.status ?? ''), name = String(a.werte.name ?? 'Auftrag'), projekt = String(a.werte.projekt ?? ''), ziel = { objekt: 'honorar_auftrag', id: a.id };
+    if (st === 'angebot' && a.werte.nachfassen_erledigt !== true && a.werte.angebot_nachfassen && String(a.werte.angebot_nachfassen) <= q.heute)
+      aus.push({ key: `hn:${a.id}`, art: 'honorar', titel: `Angebot nachfassen: ${name}`, projekt, faellig: String(a.werte.angebot_nachfassen), text: a.werte.angebot_gesendet ? `gesendet ${tagDe(String(a.werte.angebot_gesendet))}` : '', ziel, haken: { objekt: 'honorar_auftrag', id: a.id, werte: { nachfassen_erledigt: true } }, regel: 'honorar' });
+    if (st === 'angebot' && a.werte.angebot_bindefrist)
+      aus.push({ key: `hb:${a.id}`, art: 'honorar', titel: `Bindefrist des Angebots: ${name}`, projekt, faellig: String(a.werte.angebot_bindefrist), text: String(a.werte.angebot_bindefrist) < q.heute ? 'abgelaufen' : 'läuft ab', ziel, regel: 'honorar' });
+    if (st === 'beauftragt')
+      aus.push({ key: `hv:${a.id}`, art: 'honorar', titel: `Vertrag fehlt: ${name}`, projekt, faellig: '', text: a.werte.auftrag_datum ? `beauftragt ${tagDe(String(a.werte.auftrag_datum))}` : 'beauftragt', ziel, regel: 'honorar' });
+  }
+  for (const { z: r, ziel } of q.honorarRechnungen ?? []) {
+    if (r.werte.status !== 'gestellt' || !r.werte.datum) continue;
+    const bis = plusTage(String(r.werte.datum), ziel);
+    if (bis >= q.heute) continue;
+    aus.push({ key: `hr:${r.id}`, art: 'honorar', titel: `Honorarrechnung überfällig: ${String(r.werte.titel ?? 'Rechnung')} ${String(r.werte.nr ?? '')}`.trim(), projekt: String(r.werte.projekt ?? ''), faellig: bis,
+      text: `gestellt ${tagDe(String(r.werte.datum))}, Zahlungsziel ${ziel} Tage`, ziel: { objekt: 'honorar_rechnung', id: r.id }, regel: 'honorar' });
+  }
   for (const x of q.rechnungen ?? []) {
     if ((x.werte.status ?? 'offen') !== 'offen') continue;
     aus.push({ key: `r:${x.id}`, art: 'rechnung', titel: `${firma(x.werte.firma) || 'Rechnung'} – ${x.werte.nummer ? `Nr. ${x.werte.nummer}` : 'Rechnung'} prüfen`, projekt: String(x.werte.projekt ?? ''),

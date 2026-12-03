@@ -54,3 +54,19 @@ test('Rechnungsnummer nach dem Muster des Büros', () => {
   assert.equal(reNummer('HR{jahr2}/{lfd}', 2026, 7), 'HR26/7');
   assert.equal(reNummer('', 2026, 12), '2026-012');
 });
+
+test('Alles offen: Angebot nachfassen, Bindefrist, Vertrag fehlt, Honorarrechnung überfällig', async () => {
+  const { allesOffen } = await import('../src/module/post/offen');
+  const heute = '2026-12-03';
+  const leer = { ich: { id: 'ich', email: '' }, heute, aufgaben: [], eintraege: [], berichte: {}, vorgaenge: [], nachrichten: [], name: (o: string, id: string) => `${o}:${id}` };
+  const L = allesOffen({ ...leer, verzug: [], honorar: [
+    { id: 'a1', werte: { name: 'EFH', projekt: 'p', status: 'angebot', angebot_gesendet: '2026-11-20', angebot_nachfassen: '2026-12-01', angebot_bindefrist: '2026-12-31' } },
+    { id: 'a2', werte: { name: 'Anbau', projekt: 'p', status: 'beauftragt', auftrag_datum: '2026-11-02' } },
+    { id: 'a3', werte: { name: 'Umbau', projekt: 'p', status: 'angebot', angebot_nachfassen: '2026-12-01', nachfassen_erledigt: true } }],
+    honorarRechnungen: [{ z: { id: 'r1', werte: { status: 'gestellt', datum: '2026-11-10', titel: '1. Abschlagsrechnung', nr: '2026-001', projekt: 'p' } }, ziel: 14 },
+      { z: { id: 'r2', werte: { status: 'gestellt', datum: '2026-11-25', titel: '2. Abschlagsrechnung', projekt: 'p' } }, ziel: 14 }] });
+  const k = L.filter((x) => x.art === 'honorar').map((x) => `${x.key} ${x.faellig}`);
+  assert.deepEqual(k, ['hn:a1 2026-12-01', 'hb:a1 2026-12-31', 'hv:a2 ', 'hr:r1 2026-11-24']);
+  assert.match(L.find((x) => x.key === 'hr:r1')!.titel, /überfällig: 1\. Abschlagsrechnung 2026-001/);
+  assert.deepEqual(L.find((x) => x.key === 'hn:a1')!.haken, { objekt: 'honorar_auftrag', id: 'a1', werte: { nachfassen_erledigt: true } });
+});
