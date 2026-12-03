@@ -15,17 +15,17 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-03-briefpapier', zeit: '2026-12-03T18:10', stand: 'NEU', titel: 'Ausdrucke: auf Briefpapier',
+  { id: '2026-12-03-briefpapier', zeit: '2026-12-03T17:26', stand: 'NEU', titel: 'Ausdrucke: auf Briefpapier',
     text: 'In jedem Ausdruck unter „Seite“ → „Briefbogen des Büros“: ohne · unterlegen (erste oder alle Seiten) · neu „auf Briefpapier“ – die Ränder wie beim Briefbogen, aber nichts unterlegt, zum Drucken auf das vorgedruckte Papier des Büros.' },
-  { id: '2026-12-03-zutun-personal-urlaub', zeit: '2026-12-03T18:00', stand: 'NEU', app: 'post', ansicht: 'offen', titel: 'Alles offen: Urlaub und Personalakten',
+  { id: '2026-12-03-zutun-personal-urlaub', zeit: '2026-12-03T17:24', stand: 'NEU', app: 'post', ansicht: 'offen', titel: 'Alles offen: Urlaub und Personalakten',
     text: 'In „Alles offen“ wieder: offene Urlaubsanträge (für wer Urlaub entscheidet), die eigenen eine Woche lang nach der Entscheidung, und „Personalakte löschen“ für Ausgeschiedene nach der Aufbewahrungsfrist von 3 Jahren – abhaken vermerkt die Löschung an der Person.' },
-  { id: '2026-12-03-akquise-insprojekt', zeit: '2026-12-03T17:50', stand: 'NEU', app: 'akquise', ansicht: 'akquisen', titel: 'Akquise: Dateien ins Projekt',
+  { id: '2026-12-03-akquise-insprojekt', zeit: '2026-12-03T17:21', stand: 'NEU', app: 'akquise', ansicht: 'akquisen', titel: 'Akquise: Dateien ins Projekt',
     text: 'Nach dem Umwandeln in ein Projekt: „Dateien ins Projekt verschieben …“ in der Karte der Akquise – „Verschieben nach“ mit dem neuen Projekt vorgewählt, den Ordner darin wählst du.' },
-  { id: '2026-12-03-plaene-bauherr', zeit: '2026-12-03T17:40', stand: 'NEU', app: 'dateien', ansicht: 'plaene', titel: 'Pläne: Für Bauherr:in …',
+  { id: '2026-12-03-plaene-bauherr', zeit: '2026-12-03T17:19', stand: 'NEU', app: 'dateien', ansicht: 'plaene', titel: 'Pläne: Für Bauherr:in …',
     text: 'Die gewählten Pläne (dieser Index) lassen sich wie bisher mit „Für Bauherr:in …“ freigeben – über das Partnerportal: ein persönlicher Link mit Ablaufdatum, jederzeit zurückziehbar.' },
-  { id: '2026-12-03-akquise-dateien', zeit: '2026-12-03T17:30', stand: '5d5568e', app: 'akquise', ansicht: 'akquisen', titel: 'Akquise: Dateien',
+  { id: '2026-12-03-akquise-dateien', zeit: '2026-12-03T17:02', stand: '5d5568e', app: 'akquise', ansicht: 'akquisen', titel: 'Akquise: Dateien',
     text: 'In der Karte einer Akquise „Dateien öffnen …“: die Dateien auf dem Dateiserver unter „Akquise/Name“ – hineinziehen legt sie ab; ansehen, kopieren und verschieben (auch in ein Projekt) wie in „Alle Dateien“.' },
-  { id: '2026-12-03-personalakte', zeit: '2026-12-03T17:15', stand: '5d5568e', app: 'personal', ansicht: 'personen', titel: 'Personal: Personalakte',
+  { id: '2026-12-03-personalakte', zeit: '2026-12-03T16:59', stand: '5d5568e', app: 'personal', ansicht: 'personen', titel: 'Personal: Personalakte',
     text: 'In der Karte einer Person „Akte öffnen …“: die Dokumente auf dem Dateiserver unter „Büro/Personal/Name“ mit den Ordnern 01 Vertrag … 07 Austritt (beim ersten Öffnen angelegt). Dokumente hineinziehen legt sie im links gewählten Ordner ab. Nur für wer Personal pflegt; jedes Öffnen und Ablegen steht im Einsichtsprotokoll, Vorschaubilder gibt es dort nicht. In „Mein Ordner“ legt Hineinziehen ebenso im gewählten Ordner ab.' },
   { id: '2026-12-03-baum-fehler', zeit: '2026-12-03T16:25', stand: '4533eb1', titel: 'Fehler behoben: Baum links als Vollbild',
     text: 'In den Baudaten und in Pläne & Dateien füllte der oberste Eintrag des Baums links („Alle Kataloge“, der Projektordner) den ganzen Bildschirm. Behoben.' },
