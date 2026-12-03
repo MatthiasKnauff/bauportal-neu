@@ -156,3 +156,28 @@ export function reNummer(muster: string, jahr: number, lfd: number): string {
     return b ? w.padStart(Number(b), '0') : w;
   }).slice(0, 40);
 }
+
+// Fachplaner über unser Büro (Fremdleistungen, wie bisher): ihre Rechnungen an uns laufen eingegangen → geprüft → freigegeben → bezahlt
+// (oder abgelehnt). Freigegebene und bezahlte mit „weiterberechnen“ gehen in unsere nächste Rechnung – durchgereicht oder mit Zuschlag;
+// vom Bauherrn direkt beauftragte Fachplaner stehen nur zur Koordination dabei und werden nie weiterberechnet.
+export const FREMD_LEISTUNGEN = ['Tragwerksplanung', 'Technische Ausrüstung (HLS)', 'Technische Ausrüstung (Elektro)', 'Brandschutz', 'Vermessung', 'Bodengutachten',
+  'Bauphysik / Wärmeschutz', 'Schallschutz', 'SiGeKo', 'Freianlagen', 'Prüfstatik'];
+export interface Fachplaner { id: string; leistung: string; firma: string; beauftragt: string; weiter: string; zuschlag_p: number; auftrag_netto: number | null }
+export interface FremdRechnung { id: string; fremd: string; nr: string; datum: string; netto: number; status: string; weiter: boolean; re: string }
+/** Was aus einer Rechnung des Fachplaners in unsere Rechnung geht: netto und Zuschlag. */
+export function weiterberechnen(f: Fachplaner, r: FremdRechnung): { netto: number; zuschlag: number } {
+  if (f.beauftragt !== 'buero' || f.weiter === 'keine' || !r.weiter || !['freigegeben', 'bezahlt'].includes(r.status)) return { netto: 0, zuschlag: 0 };
+  const n = r2(r.netto); return { netto: n, zuschlag: f.weiter === 'zuschlag' ? r2((n * f.zuschlag_p) / 100) : 0 };
+}
+/** Für unsere Rechnung: die weiterzuberechnenden Rechnungen der Fachplaner, kumuliert – schon weiterberechnete (in einer der Rechnungen
+ *  bis hierher) und noch offene. neu: noch in keiner unserer Rechnungen. */
+export function fremdZeilen(F: Fachplaner[], R: FremdRechnung[], bisher: Set<string>): { id: string; text: string; betrag: number; neu: boolean }[] {
+  const tag = (iso: string) => (iso.length >= 10 ? iso.slice(0, 10).split('-').reverse().join('.') : '');
+  return R.flatMap((r) => {
+    const f = F.find((x) => x.id === r.fremd); if (!f || (r.re && !bisher.has(r.re))) return [];
+    const w = weiterberechnen(f, r); if (!w.netto) return [];
+    const text = [`${f.leistung || 'Fachplanung'}${f.firma ? `, ${f.firma}` : ''}`, r.nr ? `Rechnung ${r.nr}` : '', r.datum ? `vom ${tag(r.datum)}` : ''].filter(Boolean).join(' – ').replace(' – vom', ' vom')
+      + (w.zuschlag ? ` (+ ${String(f.zuschlag_p).replace('.', ',')} % Zuschlag)` : '');
+    return [{ id: r.id, text, betrag: r2(w.netto + w.zuschlag), neu: !r.re }];
+  });
+}

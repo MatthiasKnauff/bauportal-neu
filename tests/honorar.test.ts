@@ -70,3 +70,19 @@ test('Alles offen: Angebot nachfassen, Bindefrist, Vertrag fehlt, Honorarrechnun
   assert.match(L.find((x) => x.key === 'hr:r1')!.titel, /überfällig: 1\. Abschlagsrechnung 2026-001/);
   assert.deepEqual(L.find((x) => x.key === 'hn:a1')!.haken, { objekt: 'honorar_auftrag', id: 'a1', werte: { nachfassen_erledigt: true } });
 });
+
+test('Fachplaner: weiterberechnet nur über uns, freigegeben/bezahlt und mit Haken – durchgereicht oder mit Zuschlag, kumuliert', async () => {
+  const { fremdZeilen, weiterberechnen } = await import('../src/module/honorar/rechnen');
+  const F = [{ id: 'f1', leistung: 'Tragwerksplanung', firma: 'Statik Muster', beauftragt: 'buero', weiter: 'zuschlag', zuschlag_p: 10, auftrag_netto: 5000 },
+    { id: 'f2', leistung: 'Vermessung', firma: '', beauftragt: 'bauherr', weiter: 'durch', zuschlag_p: 0, auftrag_netto: null }];
+  const R = [{ id: 'r1', fremd: 'f1', nr: 'T-1', datum: '2026-11-02', netto: 1000, status: 'bezahlt', weiter: true, re: 'h1' },
+    { id: 'r2', fremd: 'f1', nr: 'T-2', datum: '2026-12-01', netto: 500, status: 'freigegeben', weiter: true, re: '' },
+    { id: 'r3', fremd: 'f1', nr: 'T-3', datum: '2026-12-02', netto: 700, status: 'geprueft', weiter: true, re: '' },
+    { id: 'r4', fremd: 'f2', nr: 'V-1', datum: '2026-12-01', netto: 900, status: 'bezahlt', weiter: true, re: '' }];
+  assert.deepEqual(weiterberechnen(F[0]!, R[0]!), { netto: 1000, zuschlag: 100 });
+  assert.deepEqual(weiterberechnen(F[1]!, R[3]!), { netto: 0, zuschlag: 0 }, 'vom Bauherrn direkt: nie');
+  const z = fremdZeilen(F, R, new Set(['h1']));
+  assert.deepEqual(z.map((x) => [x.id, x.betrag, x.neu]), [['r1', 1100, false], ['r2', 550, true]]);
+  assert.equal(z[0]!.text, 'Tragwerksplanung, Statik Muster – Rechnung T-1 vom 02.11.2026 (+ 10 % Zuschlag)');
+  assert.deepEqual(fremdZeilen(F, R, new Set()).map((x) => x.id), ['r2'], 'in einer späteren Rechnung weiterberechnet: hier nicht');
+});

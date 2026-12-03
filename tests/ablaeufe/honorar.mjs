@@ -68,5 +68,18 @@ const e2 = a.locator('.platz-rechts .karte').first().locator('.ho-rechnung').get
 await a.locator('.platz-rechts .karte').first().getByRole('button', { name: 'Abschlag anlegen' }).click(); await a.waitForTimeout(600);
 const r2 = (await S()).honorar_rechnung.find((x) => x.werte.titel === '2. Abschlagsrechnung');
 ok(r2 && r2.werte.betrag === 2311.58, `2. Abschlag: kumuliert 3.632,48 € − 1.320,90 € = 2.311,58 € (${r2?.werte.betrag})`);
+// Fachplaner über uns: freigegebene Rechnung mit 10 % Zuschlag geht in die nächste Rechnung; beim Stellen steht, in welcher
+const auId = (await S()).honorar_auftrag[0].id, fp = crypto.randomUUID(), fr = crypto.randomUUID();
+await a.request.post(B + '/api/befehle', { data: { befehle: [
+  { id: crypto.randomUUID(), gesehen: 0, objekt: 'honorar_fremd', art: 'anlegen', objektId: fp, werte: { projekt: au.werte.projekt, auftrag: auId, leistung: 'Tragwerksplanung', beauftragt: 'buero', weiter: 'zuschlag', zuschlag_p: 10, auftrag_netto: 800 } },
+  { id: crypto.randomUUID(), gesehen: 0, objekt: 'honorar_fremd_re', art: 'anlegen', objektId: fr, werte: { projekt: au.werte.projekt, fremd: fp, nr: 'T-1', datum: '2026-12-01', netto: 1000, status: 'freigegeben', weiter: true } }] } });
+await a.waitForTimeout(600);
+ok(/Tragwerksplanung · über uns · Auftrag 800 € · Rechnungen 1\.000 € – über dem Auftrag/.test(await a.locator('.platz-rechts .ho-fremd').innerText().catch(() => '')), 'am Auftrag: Fachplaner, Hinweis über dem Auftrag');
+await a.getByRole('tab', { name: 'Rechnungen', exact: true }).click(); await a.waitForTimeout(700);
+await a.locator('.platz-mitte tbody tr', { hasText: '2. Abschlagsrechnung' }).click(); await a.waitForTimeout(400);
+await rk.getByRole('button', { name: 'Neu rechnen' }).click(); await a.waitForTimeout(400);
+ok((await S()).honorar_rechnung.find((x) => x.werte.titel === '2. Abschlagsrechnung').werte.betrag === 2311.58 + 1100, 'Neu rechnen: + Fachplaner 1.000 € + 10 % = 1.100 €');
+await rk.getByRole('button', { name: 'Stellen' }).click(); await a.waitForTimeout(500);
+ok((await S()).honorar_fremd_re.find((x) => x.id === fr).werte.re === r2.id, 'Stellen: Fachplaner-Rechnung ist in der 2. Abschlagsrechnung weiterberechnet');
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

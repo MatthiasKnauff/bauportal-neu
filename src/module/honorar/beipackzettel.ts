@@ -2,7 +2,7 @@
 // Honorar nach HOAI (Honorartafel, Leistungsphasen), nach Aufwand oder pauschal; Rechnung in rechnen.ts. Nur für die Büroleitung.
 import type { Beipackzettel } from '../../kern/modul';
 import type { ObjektModell } from '../../kern/modell';
-import { ARTEN, LPH, STATUS, ZONEN } from './rechnen';
+import { ARTEN, FREMD_LEISTUNGEN, LPH, STATUS, ZONEN } from './rechnen';
 
 const NUR_BUEROLEITUNG = { lesen: ['bueroleitung'], schreiben: ['bueroleitung'], loeschen: ['bueroleitung'] };
 const opt = (l: [string, string][]) => l.map(([wert, titel]) => ({ wert, titel }));
@@ -60,6 +60,7 @@ export const honorarEinstellung: ObjektModell = {
     { name: 'satz', titel: 'Stundensatz des Büros (€, wenn bei der Person keiner steht)', art: 'zahl', gruppe: 'Zeiten' },
     { name: 're_muster', titel: 'Rechnungsnummer ({jahr}, {jahr2}, {lfd:03})', art: 'text', gruppe: 'Rechnungen' },
     { name: 'zahlungsziel', titel: 'Zahlungsziel (Tage)', art: 'zahl', gruppe: 'Rechnungen', kartenBreite: 2 },
+    { name: 'fremd_zuschlag', titel: 'Zuschlag auf Fachplaner-Rechnungen (%, Vorgabe)', art: 'zahl', gruppe: 'Fachplaner', kartenBreite: 2 },
   ],
 };
 
@@ -88,6 +89,39 @@ export const honorarRechnung: ObjektModell = {
   ],
 };
 
+/** Fachplaner & Fremdleistungen je Auftrag (wie bisher): über uns beauftragt (wird weiterberechnet) oder vom Bauherrn direkt (nur Koordination). */
+export const honorarFremd: ObjektModell = {
+  name: 'honorar_fremd', titel: 'Fachplaner', titelMehrzahl: 'Fachplaner & Fremdleistungen', anzeigeFeld: 'leistung', projektFeld: 'projekt', rechte: NUR_BUEROLEITUNG,
+  felder: [
+    { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
+    { name: 'auftrag', titel: 'Auftrag', art: 'verweis', ziel: 'honorar_auftrag', pflicht: true, inListe: true, breite: 200 },
+    { name: 'leistung', titel: 'Leistung', art: 'auswahl', alsListe: true, eigeneWerte: true, pflicht: true, inListe: true, breite: 220, optionen: FREMD_LEISTUNGEN.map((t) => ({ wert: t, titel: t })) },
+    { name: 'kontakt', titel: 'Firma', art: 'verweis', ziel: 'kontakt', inListe: true, breite: 200 },
+    { name: 'beauftragt', titel: 'beauftragt', art: 'auswahl', inListe: true, breite: 140, optionen: opt([['buero', 'über uns'], ['bauherr', 'Bauherr:in direkt']]) },
+    { name: 'auftrag_netto', titel: 'Auftrag netto (€)', art: 'zahl', inListe: true, breite: 120 },
+    { name: 'vertrag', titel: 'Vertrag', art: 'text' },
+    { name: 'weiter', titel: 'Weiterberechnen', art: 'auswahl', wenn: { beauftragt: ['buero'] }, optionen: opt([['zuschlag', 'mit Zuschlag'], ['durch', 'durchgereicht'], ['keine', 'nicht weiterberechnen']]) },
+    { name: 'zuschlag_p', titel: 'Zuschlag (%)', art: 'zahl', kartenBreite: 2, wenn: { weiter: ['zuschlag'] } },
+    { name: 'notiz', titel: 'Notiz', art: 'langtext' },
+  ],
+};
+/** Rechnungen der Fachplaner an uns (wie bisher): eingegangen → geprüft → freigegeben → bezahlt (oder abgelehnt); „in Rechnung“: in welcher
+ *  unserer Rechnungen weiterberechnet (beim Stellen gesetzt, ein Storno gibt sie wieder frei). */
+export const honorarFremdRe: ObjektModell = {
+  name: 'honorar_fremd_re', titel: 'Fachplaner-Rechnung', titelMehrzahl: 'Fachplaner-Rechnungen', anzeigeFeld: 'nr', ersatzName: ['datum'], sortierFeld: 'datum', projektFeld: 'projekt', rechte: NUR_BUEROLEITUNG,
+  felder: [
+    { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
+    { name: 'fremd', titel: 'Fachplaner', art: 'verweis', ziel: 'honorar_fremd', pflicht: true, inListe: true, breite: 220 },
+    { name: 'nr', titel: 'Rechnungsnummer', art: 'text', inListe: true, breite: 130 },
+    { name: 'datum', titel: 'Datum', art: 'datum', inListe: true, breite: 100 },
+    { name: 'netto', titel: 'netto (€)', art: 'zahl', inListe: true, breite: 110 },
+    { name: 'status', titel: 'Stand', art: 'auswahl', inListe: true, breite: 120, optionen: opt([['eingang', 'eingegangen'], ['geprueft', 'geprüft'], ['freigegeben', 'freigegeben'], ['bezahlt', 'bezahlt'], ['abgelehnt', 'abgelehnt']]) },
+    { name: 'weiter', titel: 'weiterberechnen', art: 'ja_nein', inListe: true, breite: 110 },
+    { name: 're', titel: 'in unserer Rechnung', art: 'verweis', ziel: 'honorar_rechnung', inListe: true, breite: 160 },
+    { name: 'notiz', titel: 'Notiz', art: 'langtext' },
+  ],
+};
+
 /** Nebenkosten nach Aufwand (§ 14): Plotaufträge, Fahrten, Sonstiges – je Auftrag. */
 export const honorarNk: ObjektModell = {
   name: 'honorar_nk', titel: 'Nebenkosten', titelMehrzahl: 'Nebenkosten', anzeigeFeld: 'text', sortierFeld: 'datum', projektFeld: 'projekt', rechte: NUR_BUEROLEITUNG,
@@ -112,7 +146,7 @@ export const honorar: Beipackzettel = {
   beschreibung: 'Die Aufträge des Büros je Projekt – Anfrage, Angebot, Auftrag, Vertrag und Abrechnung; Honorar nach HOAI, nach Aufwand oder pauschal, mit dem Abgleich der Zeiten.',
   braucht: ['projekte', 'adressen', 'zeiten'],
   handy: 'ansicht',
-  objekte: [honorarAuftrag, honorarRechnung, honorarNk, honorarEinstellung],
+  objekte: [honorarAuftrag, honorarRechnung, honorarFremd, honorarFremdRe, honorarNk, honorarEinstellung],
   // Rechnung wie bisher: Blatt 1 auf dem Briefbogen, Blatt 2 die Erläuterung (Grundlagen, Leistungsstand je Phase, Nebenkosten, bisherige Rechnungen)
   ausdrucke: [{
     id: 'honorar.angebot', titel: 'Honorarangebot', objekt: 'honorar_auftrag', rolle: 'honorar', briefbogen: 'erste',
@@ -148,6 +182,10 @@ export const honorar: Beipackzettel = {
       hilfe: 'Je Projekt die Aufträge des Büros. Rechts der Auftrag: oben die Stufen (Anfrage → Angebot → Auftrag → Vertrag → Abrechnung → Abgeschlossen), darunter die Grundlagen und die Berechnung.\n\nNach HOAI: anrechenbare Kosten, Honorarzone und Honorarsatz (0 = Basishonorarsatz, 100 = oberer Honorarsatz) ergeben das Honorar für 100 % der Leistungen; die Leistungsphasen tragen ihren Anteil nach § 34 Abs. 3 (LPh 1 2 % · 2 7 % · 3 15 % · 4 3 % · 5 25 % · 6 10 % · 7 4 % · 8 32 % · 9 2 %). Nicht beauftragte Phasen fallen weg. Seit 2021 ist die HOAI kein verbindliches Preisrecht mehr – die Werte sind die übliche Orientierung.\n\nJe Phase steht, wie viel erbracht ist (für Abschläge) und was die Zeiterfassung dafür zeigt; übersteigt der Aufwand das Honorar, steht ein Hinweis da.' },
     { id: 'rechnungen', titel: 'Rechnungen', abschnitt: 'Honorar', zeichen: 'rechnung', objekt: 'honorar_rechnung', brauchtProjekt: true,
       hilfe: 'Abschlags- und Schlussrechnungen (§ 15 HOAI). Angelegt werden sie am Auftrag („Abschlag anlegen“, „Schlussrechnung“): der Betrag ist die bis heute erbrachte Leistung kumuliert (Leistungsstand je Phase, mit Umbauzuschlag und Nebenkosten) abzüglich der bisherigen Rechnungen.\n\nDer Entwurf rechnet mit dem Leistungsstand des Auftrags („Neu rechnen“); „Stellen“ vergibt die Rechnungsnummer und hält die Berechnung fest, danach „Bezahlt“ oder „Stornieren“. Blatt 1 ist die Rechnung auf dem Briefbogen, Blatt 2 die Erläuterung.\n\nAuf die Rechnung gehören Steuernummer oder USt-IdNr. des Büros (§ 14 Abs. 4 UStG) – sie stehen im Briefbogen.' },
+    { id: 'fachplaner', titel: 'Fachplaner', abschnitt: 'Honorar', zeichen: 'personen', objekt: 'honorar_fremd', brauchtProjekt: true,
+      hilfe: 'Fachplaner, die über uns beauftragt sind (Tragwerk, TGA, Brandschutz, Vermessung …): Leistung, Firma, Auftrag netto, Vertrag. Über uns beauftragte werden weiterberechnet – durchgereicht oder mit Zuschlag (Vorgabe unter Einstellungen). Vom Bauherrn direkt beauftragte stehen nur zur Koordination dabei.' },
+    { id: 'fremdrechnungen', titel: 'Fachplaner-Rechnungen', abschnitt: 'Honorar', zeichen: 'rechnung', objekt: 'honorar_fremd_re', brauchtProjekt: true,
+      hilfe: 'Rechnungen der Fachplaner an uns: eingegangen → geprüft → freigegeben → bezahlt (oder abgelehnt). Freigegebene und bezahlte mit „weiterberechnen“ gehen in unsere nächste Abschlags- bzw. Schlussrechnung; beim Stellen steht dann, in welcher. Übersteigen die Rechnungen den Auftrag, steht ein Hinweis am Fachplaner.' },
     { id: 'nebenkosten', titel: 'Nebenkosten', abschnitt: 'Honorar', zeichen: 'liste', objekt: 'honorar_nk', brauchtProjekt: true,
       hilfe: 'Nebenkosten nach Aufwand (§ 14 HOAI) je Auftrag: Plotaufträge, Fahrten, Sonstiges. Sie zählen bei Aufträgen mit „Nebenkosten nach Aufwand“.' },
     { id: 'einstellungen', titel: 'Einstellungen', abschnitt: 'Büro', zeichen: 'einstellungen', objekt: 'honorar_einstellung', einstellungen: 'honorar_einstellung',
