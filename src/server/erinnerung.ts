@@ -7,6 +7,7 @@ import type { Werte } from '../kern/modell';
 import { erinnerungFuer } from '../module/bautagebuch/erinnerung';
 import { NT_FRISTEN, nachtragsErinnerung } from '../module/ava/nachtragsablauf';
 import { regelAnmelden } from './protokoll';
+import { VORORT_AB_WERK } from '../module/zeiten/beipackzettel';
 import { aufgabeErinnerung, aufgabeFuer, aufgabeMitteilung } from '../module/post/aufgabe';
 
 export function erinnerungsregelnAnmelden(): void {
@@ -73,6 +74,44 @@ export function erinnerungsregelnAnmelden(): void {
       return abgleichen(c, b, quelle, soll, an, neu, e.projekt ?? null);
     },
   });
+  // Vor Ort (wie bisher): war ich an einer Baustelle und fehlt der Tagesbericht des Tages oder ist er noch nicht fertig (nicht als PDF
+  // erstellt), erinnert mich das Bauportal am Ende meiner Arbeitszeit – über die zentrale Stelle, gebündelt wie alles. Ist der Bericht
+  // fertig, fällt die wartende Erinnerung weg; wird er wieder gelöscht, kommt sie zurück.
+  regelAnmelden('vorort_besuch', 'erinnerung', {
+    async nach(c, b, vorher, werte) {
+      if (b.art === 'aendern' && !werte) return [];
+      const e = { ...(vorher as Werte | undefined), ...werte } as Werte;
+      return vorortAbgleichen(c, b, e, b.art === 'anlegen', b.art === 'loeschen');
+    },
+  });
+  regelAnmelden('tagesbericht', 'vorort', {
+    async nach(c, b, vorher, werte) {
+      const e = { ...(vorher as Werte | undefined), ...werte } as Werte;
+      if (b.art === 'aendern' && !(werte && ('pdf' in werte || 'datum' in werte || 'projekt' in werte))) return [];
+      const besuche = (await c.query('select * from o_vorort_besuch where projekt = $1 and tag = $2 and not geloescht', [e.projekt, e.datum])).rows as Werte[];
+      const aus: Befehl[] = [];
+      for (const v of besuche) aus.push(...await vorortAbgleichen(c, b, v, true));
+      return aus;
+    },
+  });
+}
+
+/** Erinnerung „Tagesbericht fehlt“ zu einem Besuch auf den Sollstand bringen (Besuch gelöscht: weg). */
+async function vorortAbgleichen(c: Abfrage, b: Befehl, v: Werte, neu: boolean, weg = false): Promise<Befehl[]> {
+  if (!v.benutzer || !v.tag || !v.projekt) return [];
+  const quelle = `vorort|${String(v.benutzer)}|${String(v.tag)}|${String(v.projekt)}`;
+  if (weg) return abgleichen(c, b, quelle, null, [], false, null);
+  const einst = (await c.query('select erinnern, bis from o_vorort_einstellung where benutzer = $1 and not geloescht limit 1', [v.benutzer])).rows[0];
+  const ber = (await c.query("select nummer, pdf from o_tagesbericht where projekt = $1 and datum = $2 and not geloescht order by nummer limit 1", [v.projekt, v.tag])).rows[0];
+  const an = (await c.query('select email from o_benutzer where id = $1 and not geloescht and not gesperrt', [v.benutzer])).rows.map((z) => String(z.email ?? '').trim().toLowerCase()).filter((x) => x.includes('@'));
+  const pr = (await c.query('select nummer, name from o_projekt where id = $1', [v.projekt])).rows[0], projekt = [pr?.nummer, pr?.name].filter(Boolean).join(' ');
+  const datum = String(v.tag).split('-').reverse().join('.');
+  const soll = (einst ? einst.erinnern === true : VORORT_AB_WERK.erinnern) && !ber?.pdf && an.length
+    ? { betreff: `Tagesbericht ${projekt} vom ${datum} ${ber ? 'noch nicht fertig' : 'fehlt'}`, faellig: String(v.tag), uhrzeit: String(einst?.bis || VORORT_AB_WERK.bis),
+      text: ber ? `Du warst heute vor Ort (${projekt}). Der Tagesbericht Nr. ${String(ber.nummer)} ist angelegt, aber noch nicht als PDF erstellt – bitte ergänzen und fertigstellen.`
+        : `Du warst heute vor Ort (${projekt}). Für den Tag gibt es noch keinen Tagesbericht.` }
+    : null;
+  return abgleichen(c, b, quelle, soll, an, neu, v.projekt);
 }
 
 type Abfrage = { query: (sql: string, werte?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> };

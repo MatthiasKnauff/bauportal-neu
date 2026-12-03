@@ -19,6 +19,8 @@ const a = await (await br.newContext({ viewport: { width: 1500, height: 950 } })
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor();
 const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
+{ const mk0 = (await S()).benutzer.find((x) => x.werte.anmeldename === 'mk');   // Erinnerungen gehen an die Mailadresse
+  if (!mk0.werte.email) await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'benutzer', art: 'aendern', objektId: mk0.id, werte: { email: 'mk@example.org' } }] } }); }
 await a.locator('.kopf').getByRole('button', { name: /^M$|Matthias/ }).first().click();
 await a.getByText('Mein Konto · Kennwort …').click();
 const v = a.locator('.vorort'); await v.waitFor();
@@ -48,8 +50,18 @@ ok(bs.length === 1 && bs[0].werte.tag === heute && bs[0].werte.bericht === true 
 const tb = sch.tagesbericht.filter((x) => !x.geloescht && x.werte.datum === heute && x.werte.projekt === bs[0].werte.projekt);
 ok(tb.length === 1 && tb[0].werte.bauleitung === mk.id, 'Tagesbericht angelegt (Bauleitung: ich)');
 ok(/Tagesbericht angelegt/.test(await v.locator('.vorort-besuche').innerText()), 'Letzte Besuche: live da');
+// abends erinnern (zentrale Stelle, wartet bis zum Ende der Arbeitszeit), weg, sobald der Bericht als PDF erstellt ist
+const erinnerung = async () => (await S()).nachricht?.filter((x) => !x.geloescht && String(x.werte.quelle ?? '').startsWith('vorort|') && x.werte.stand === 'wartet') ?? [];
+{ const n = await erinnerung();
+  ok(n.length === 1 && n[0].werte.faellig === heute && n[0].werte.uhrzeit === '23:59' && /noch nicht fertig/.test(n[0].werte.betreff) && n[0].werte.art === 'erinnerung', 'Erinnerung wartet bis zum Ende der Arbeitszeit: ' + (n[0]?.werte.betreff ?? '–')); }
+await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'tagesbericht', art: 'aendern', objektId: tb[0].id, werte: { pdf: 'erstellt' } }] } });
+await a.waitForTimeout(300);
+ok((await erinnerung()).length === 0, 'Tagesbericht fertig (PDF): Erinnerung fällt weg');
+await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'tagesbericht', art: 'loeschen', objektId: tb[0].id }] } });
+await a.waitForTimeout(300);
+{ const n = await erinnerung(); ok(n.length === 1 && /fehlt$/.test(n[0].werte.betreff), 'Tagesbericht gelöscht: Erinnerung „fehlt“ kommt zurück'); }
 const [, t2] = await melde(adr);
-ok(/^Vor Ort: /.test(t2) && !/angelegt/.test(t2) && (await S()).tagesbericht.filter((x) => !x.geloescht && x.werte.datum === heute && x.werte.projekt === bs[0].werte.projekt).length === 1, 'zweite Meldung: kein zweiter Tagesbericht');
+ok(/^Vor Ort: .+Tagesbericht nicht vergessen/.test(t2) && (await S()).tagesbericht.filter((x) => !x.geloescht && x.werte.datum === heute && x.werte.projekt === bs[0].werte.projekt).length === 0, 'zweite Meldung: kein neuer Tagesbericht (je Tag nur einmal angelegt) – ' + t2);
 const [, t3] = await melde(adr, 51.6, 7.3);
 ok(t3 === 'Keine Baustelle in der Nähe.', 'weit weg: ' + t3);
 // CarPlay verbindet: Fahrt läuft
