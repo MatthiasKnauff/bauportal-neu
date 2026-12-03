@@ -17,6 +17,7 @@ import { druckOeffnen, verzeichnisDrucken } from './druck';
 import type { Anpassung } from './baukasten/anpassung';
 import type { Knopf } from './baukasten/menueleiste';
 import { Baum, type Knoten } from './baukasten/baum';
+import type { Menuepunkt } from './baukasten/kontextmenue';
 import { Seitenliste } from './baukasten/seitenliste';
 import { sammelfilter, type LinksFilter } from '../kern/modul';
 import { Schwebefenster } from './baukasten/schwebefenster';
@@ -241,6 +242,26 @@ export function ObjektAnsicht(p: {
     einzelnDrucken: einzeln() ? (ids: string[]) => druckOeffnen(einzeln()!.id, ids[0]!, ids) : undefined, aendern: (ids: string[]) => feldSetzenOeffnen(m.name, ids, Object.keys(fest()), 'gewählt') });
   const standard = (h: ReturnType<typeof hilfen>): AuswahlBefehl[] => [{ titel: 'Gemeinsam bearbeiten …', tun: h.aendern }, { titel: 'Excel', tun: h.excel },
     ...(h.einzelnDrucken ? [{ titel: 'Drucken', tun: h.einzelnDrucken }] : [])];
+  // rechte Maustaste auf einer Zeile oder Kachel – überall dasselbe Menü
+  const zeilenMenue = (z: Zeile): Menuepunkt[] => [
+    { titel: 'Öffnen', tun: insErsteFeld },
+    { titel: 'In eigenem Fenster öffnen', tun: () => inEigenemFenster(m, z.id) },
+    ...(a.zeilenMenue?.(z) ?? []),
+    ...(darf(m.name, 'schreiben') ? [{ titel: 'Duplizieren …', tun: () => duplizieren(z) }] : []),
+    ...(darfLoeschen() ? [{ titel: 'Löschen', gefahr: true, tun: () => loesche(m, z) }] : []),
+  ];
+  // rechte Maustaste auf einem Knoten der Gliederung (wie bisher): zeigen, hier anlegen, alle hier wählen, gemeinsam bearbeiten, Excel, Drucken
+  const imKnoten = (id: string) => { const l = filter.filtern(lebend()); if (!id) return sortieren(l, m, sort()).map((z) => z.id);
+    const soll = id.slice(2), tiefe = soll.split(TRENNER).length; return sortieren(l.filter((z) => pfad(z, tiefe) === soll), m, sort()).map((z) => z.id); };
+  const knotenMenue = (k: Knoten): Menuepunkt[] => {
+    const ids = imKnoten(k.id), h = hilfen(), da = ids.length > 0;
+    return [{ titel: 'Anzeigen', tun: () => setAst(k.id) },
+      ...(!a.ohneNeu && darf(m.name, 'schreiben') ? [{ titel: `Neu hier: ${a.neuTitel ?? m.titel} …`, tun: () => { setAst(k.id); neuStart(); } }] : []),
+      ...(auswahl ? [{ titel: `Alle hier wählen (${ids.length})`, gesperrt: !da, tun: () => auswahl.alle(ids, true) }] : []),
+      ...(auswahl && darf(m.name, 'schreiben') ? [{ titel: 'Gemeinsam bearbeiten …', gesperrt: !da, tun: () => h.aendern(ids) }] : []),
+      { titel: 'Excel', gesperrt: !da, tun: () => h.excel(ids) },
+      ...(h.drucken ? [{ titel: 'Drucken …', gesperrt: !da, tun: () => h.drucken!(ids) }] : [])];
+  };
   const auswahlBefehle = (): AuswahlBefehl[] => (auswahl ? [...(a.auswahl ?? standard)(hilfen()), papierkorb] : []);
   // Am Handy erscheinen die Haken erst, wenn etwas gewählt ist (lange tippen)
   if (auswahl) { createEffect(() => document.documentElement.classList.toggle('auswahl-an', auswahl.anzahl() > 0)); onCleanup(() => document.documentElement.classList.remove('auswahl-an')); }
@@ -289,8 +310,8 @@ export function ObjektAnsicht(p: {
         baumTitel={typeof a.linksTitel === 'function' ? a.linksTitel(mitteP) : a.linksTitel ?? 'Gliederung'}
         baumZuerst={a.linksZuerst}
         // links über der Gliederung immer die Filterkästen: Filter links, aus dem Suchfeld und aus den Spaltenköpfen – verknüpfbar
-        baum={a.links ? a.links(mitteP) : lfs.length ? <><div class="filter-dazu"><Filtersuche text={dazuText()} onText={setDazuText} arten={arten()} ids={() => lebend().map((z) => z.id)} onNehmen={nimm} onEnthaelt={(art, t) => setBed(enthaeltDazu(bed(), art, t))} onWeiter={() => undefined} platzhalter="Filter hinzufügen: Gewerk, Projekt, Ort …" name="Filter hinzufügen" /></div><Filterkaesten bedingung={bed()} arten={arten()} onAendern={setBed} /><Show when={baumFelder.length}><Baum titel={`Gliederung ${m.titelMehrzahl}`} knoten={knoten()} gewaehlt={ast()} onWahl={setAst} symbol={a.baumSymbol} /></Show><Seitenliste art="filter" name="Filter" abschnitte={linksAbschnitte()} aktiv={linksAn} nicht={linksNicht} onWahl={linksWahl} /></>
-          : baumFelder.length ? <><Filterkaesten bedingung={bed()} arten={arten()} onAendern={setBed} /><Baum titel={`Gliederung ${m.titelMehrzahl}`} knoten={knoten()} gewaehlt={ast()} onWahl={setAst} symbol={a.baumSymbol} /></>
+        baum={a.links ? a.links(mitteP) : lfs.length ? <><div class="filter-dazu"><Filtersuche text={dazuText()} onText={setDazuText} arten={arten()} ids={() => lebend().map((z) => z.id)} onNehmen={nimm} onEnthaelt={(art, t) => setBed(enthaeltDazu(bed(), art, t))} onWeiter={() => undefined} platzhalter="Filter hinzufügen: Gewerk, Projekt, Ort …" name="Filter hinzufügen" /></div><Filterkaesten bedingung={bed()} arten={arten()} onAendern={setBed} /><Show when={baumFelder.length}><Baum titel={`Gliederung ${m.titelMehrzahl}`} knoten={knoten()} gewaehlt={ast()} onWahl={setAst} symbol={a.baumSymbol} knotenMenue={knotenMenue} /></Show><Seitenliste art="filter" name="Filter" abschnitte={linksAbschnitte()} aktiv={linksAn} nicht={linksNicht} onWahl={linksWahl} /></>
+          : baumFelder.length ? <><Filterkaesten bedingung={bed()} arten={arten()} onAendern={setBed} /><Baum titel={`Gliederung ${m.titelMehrzahl}`} knoten={knoten()} gewaehlt={ast()} onWahl={setAst} symbol={a.baumSymbol} knotenMenue={knotenMenue} /></>
           : bed().gruppen.length ? <Filterkaesten bedingung={bed()} arten={arten()} onAendern={setBed} /> : undefined}
         inhalt={a.mitte ? a.mitte(mitteP) : a.leer && !lebend().length ? a.leer(fest(), () => neuStart()) : alsKarten() ?
           <div class="kachel-flaeche">
@@ -301,7 +322,7 @@ export function ObjektAnsicht(p: {
               <button type="button" class="knopf klein still" aria-label={sort().ab ? 'absteigend – umkehren' : 'aufsteigend – umkehren'} title="Richtung umkehren" onClick={() => setSort({ ...sort(), ab: !sort().ab })}>{sort().ab ? '↓' : '↑'}</button>
             </div>
             <Kacheln zeilen={kachelZeilen()} gewaehlt={gewaehlt()} leer={leer()} inhalt={kachelInhalt()!} breite={a.kachelBreite} onWahl={setGewaehlt} onOeffnen={() => rahmen.detailsZeigen()}
-              auswahl={auswahl} auswahlMenue={auswahl ? (e) => auswahlMenue(auswahl, auswahlBefehle(), e) : undefined} name={(z) => objektname(m, z.werte)} />
+              auswahl={auswahl} auswahlMenue={auswahl ? (e) => auswahlMenue(auswahl, auswahlBefehle(), e) : undefined} name={(z) => objektname(m, z.werte)} zeilenMenue={zeilenMenue} />
           </div> :
           <div class="tabelle-mit-reitern">
           <Show when={a.tabelle?.saetze?.length}>
@@ -318,13 +339,7 @@ export function ObjektAnsicht(p: {
             onWahl={setGewaehlt} onOeffnen={insErsteFeld} onDoppelklick={a.details ? undefined : (z) => setSchwebend(z.id)} onSuche={() => suchfeld.focus()}
             onLoeschen={darfLoeschen() ? (z) => loesche(m, z) : undefined}
             auswahl={auswahl} auswahlMenue={auswahl ? (e) => auswahlMenue(auswahl, auswahlBefehle(), e) : undefined}
-            zeilenMenue={(z) => [
-              { titel: 'Öffnen', tun: insErsteFeld },
-              { titel: 'In eigenem Fenster öffnen', tun: () => inEigenemFenster(m, z.id) },
-              ...(a.zeilenMenue?.(z) ?? []),
-              ...(darf(m.name, 'schreiben') ? [{ titel: 'Duplizieren …', tun: () => duplizieren(z) }] : []),
-              ...(darfLoeschen() ? [{ titel: 'Löschen', gefahr: true, tun: () => loesche(m, z) }] : []),
-            ]} />}</Show>
+            zeilenMenue={zeilenMenue} />}</Show>
           <Show when={a.tabelle?.hinweis}><p class="tabelle-hinweis still-text klein-text">{a.tabelle!.hinweis}</p></Show>
           </div>
         }

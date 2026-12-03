@@ -78,5 +78,15 @@ const pdf = await a.request.post(B + '/api/druck/pdf', { data: { ausdruck: 'waer
 ok(pdf.ok() && (await pdf.body()).length > 5000, `PDF des Nachweises (${pdf.status()})`);
 const seite = await a.request.post(B + '/api/druck/seite', { data: { ausdruck: 'waermeschutz.nachweis', objekt: n2.id } }).catch(() => null);
 if (seite?.ok()) { const t = await seite.text(); ok(/AW WDVS 16 cm/.test(t) && /Kalksandstein/.test(t) && /0,202/.test(t), 'Ausdruck: Übersicht und Schichten mit Baustoff'); }
+// Kontextmenü im Baum (03.12.2026, wie bisher): rechte Maustaste auf einem Knoten der Gliederung
+await a.goto(B + '/?app=waermeschutz&ansicht=bauteile'); await a.waitForTimeout(1500);
+await a.locator('.platz-links [role="treeitem"]', { hasText: 'Außenwand' }).click({ button: 'right' }); await a.waitForTimeout(300);
+const km = await a.locator('.kontextmenue').innerText();
+ok(/Anzeigen/.test(km) && /Neu hier/.test(km) && /Alle hier wählen \(1\)/.test(km) && /Excel/.test(km), `Baum-Menü: Anzeigen, Neu hier, Alle hier wählen, Excel (${km.replace(/\s+/g, ' ')})`);
+await a.locator('.kontextmenue').getByText('Alle hier wählen (1)').click(); await a.waitForTimeout(300);
+ok(await a.locator('.platz-mitte tbody tr:not([aria-hidden]) input[type=checkbox]:checked').count() === 1, 'Alle hier wählen: die Zeile ist gewählt');
+await a.locator('.platz-links [role="treeitem"]').first().click({ button: 'right' }); await a.waitForTimeout(300);
+ok(/Zuklappen/.test(await a.locator('.kontextmenue').innerText()), 'Knoten mit Kindern: Zuklappen im Menü');
+await a.keyboard.press('Escape');
 ok(!fehler.length, `keine Fehler im Browser ${fehler.join(' | ')}`);
 await br.close();

@@ -3,6 +3,7 @@
 // Gliederung im Balkenplan – überall dasselbe Bild.
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import { Zeichen } from './zeichen';
+import { zeigeMenue, type Menuepunkt } from './kontextmenue';
 
 /** Kästchen zum Auf- und Zuklappen einer Ebene. */
 export function Klappe(p: { zu: boolean; onKlick: (e: MouseEvent) => void; titel?: string; fokus?: boolean; still?: boolean /* im Baum: der Knoten selbst sagt „aufgeklappt“ */ }) {
@@ -46,6 +47,7 @@ export function Baum(p: {
   titel: string; knoten: Knoten[]; gewaehlt: string; onWahl: (id: string) => void; symbol?: (k: Knoten) => string | undefined;
   onAuf?: (id: string) => void;         // beim Aufklappen – z. B. um die Kinder zu holen
   offen?: string[];                     // zu Beginn aufgeklappt (z. B. der Weg zu einem vorgeschlagenen Ordner)
+  knotenMenue?: (k: Knoten) => Menuepunkt[];   // rechte Maustaste auf einem Knoten: Punkte der App – darunter immer Auf-/Zuklappen
 }) {
   // Die oberste Ebene ist immer offen, alles darunter zunächst zu – Aufklappen öffnet so nur die nächste Stufe.
   // Gemerkt wird nur, was der Benutzer aufgeklappt hat.
@@ -65,6 +67,20 @@ export function Baum(p: {
     setUm((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
     if (istZu) p.onAuf?.(id);
   };
+  // rechte Maustaste (wie bisher): die Punkte der App, dazu Auf-/Zuklappen – auch mit allem darunter
+  const flach = () => { const aus: Klappknoten[] = []; const lauf = (l: Knoten[], e: number) => { for (const k of l) { aus.push({ id: k.id, ebene: e }); lauf(k.kinder ?? [], e + 1); } }; lauf(p.knoten, 0); return aus; };
+  /** Alles darunter auf- bzw. zuklappen: „zu“ neu setzen und als Abweichung vom Anfang merken (oben offen, darunter zu). */
+  const ast = (id: string, auf: boolean) => {
+    const f = flach(), ids = [id, ...darunter(f, id)], neuZu = new Set(f.map((x) => x.id).filter((x) => zu().has(x)));
+    for (const x of ids) { if (auf && neuZu.has(x)) p.onAuf?.(x); if (auf) neuZu.delete(x); else neuZu.add(x); }
+    setUm(new Set(f.map((x) => x.id).filter((x) => (oben().has(x) ? neuZu.has(x) : !neuZu.has(x)))));
+  };
+  const menue = (e: MouseEvent, k: Knoten) => {
+    const offen = !zu().has(k.id), klapp: Menuepunkt[] = !eltern(k) ? [] : [{ titel: offen ? 'Zuklappen' : 'Aufklappen', kuerzel: offen ? '←' : '→', tun: () => klappe(k.id) },
+      ...(k.kinder?.some(eltern) ? [{ titel: 'Mit allem darunter aufklappen', tun: () => ast(k.id, true) }, { titel: 'Mit allem darunter zuklappen', tun: () => ast(k.id, false) }] : [])];
+    const punkte = [...(p.knotenMenue?.(k) ?? []), ...klapp];
+    if (punkte.length) zeigeMenue(e, punkte);
+  };
   const taste = (e: KeyboardEvent) => {
     const l = sichtbar(); const i = l.findIndex((x) => x.k.id === p.gewaehlt); const hier = l[i];
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = l[Math.max(0, Math.min(l.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))]; if (n) p.onWahl(n.k.id); }
@@ -79,7 +95,7 @@ export function Baum(p: {
     <div class="baum" role="tree" aria-label={p.titel} tabindex="0" onKeyDown={taste}>
       <For each={sichtbar()}>{(x) => (
         <div role="treeitem" aria-selected={p.gewaehlt === x.k.id} aria-expanded={eltern(x.k) ? !zu().has(x.k.id) : undefined}
-          class="baum-zeile" classList={{ gewaehlt: p.gewaehlt === x.k.id }} style={{ 'padding-left': `calc(${6 + x.tiefe * 16} * var(--px))` }} onClick={() => p.onWahl(x.k.id)}>
+          class="baum-zeile" classList={{ gewaehlt: p.gewaehlt === x.k.id }} style={{ 'padding-left': `calc(${6 + x.tiefe * 16} * var(--px))` }} onClick={() => p.onWahl(x.k.id)} onContextMenu={(e) => menue(e, x.k)}>
           <Show when={eltern(x.k)} fallback={<i class="klappe-platz" />}>
             <Klappe still zu={zu().has(x.k.id)} onKlick={() => klappe(x.k.id)} />
           </Show>
