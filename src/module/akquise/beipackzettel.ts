@@ -1,0 +1,63 @@
+// Akquise (wie bisher): Anfragen ohne Projekt – Bauherr:in, Stand, Wiedervorlage, Notizen und die Honorar-Überschläge dazu.
+// Eine Akquise ist kein Projekt (sie steht nicht in der Projektwahl); „In ein Projekt umwandeln“ legt das Projekt an, die Überschläge
+// werden seine Honoraraufträge. Sehen und bearbeiten: ab Werk die Büroleitung.
+import type { Beipackzettel } from '../../kern/modul';
+import type { ObjektModell } from '../../kern/modell';
+
+const NUR_BUEROLEITUNG = { lesen: ['bueroleitung'], schreiben: ['bueroleitung'], loeschen: ['bueroleitung'] };
+export const AKQUISE_STAENDE: [string, string][] = [['anfrage', 'Anfrage'], ['angebot', 'Angebot abgegeben'], ['zusage', 'Zusage'], ['absage', 'Absage']];
+
+export const akquise: ObjektModell = {
+  name: 'akquise', titel: 'Akquise', titelMehrzahl: 'Akquisen', anzeigeFeld: 'name', sortierFeld: 'wiedervorlage', rechte: NUR_BUEROLEITUNG,
+  felder: [
+    { name: 'name', titel: 'Akquise', art: 'text', pflicht: true, inListe: true, breite: 260, kartenBreite: 6 },
+    { name: 'stand', titel: 'Stand', art: 'auswahl', inListe: true, breite: 150, optionen: AKQUISE_STAENDE.map(([wert, titel]) => ({ wert, titel })) },
+    { name: 'wiedervorlage', titel: 'Wiedervorlage', art: 'datum', inListe: true, breite: 110 },
+    { name: 'kontakt', titel: 'Bauherr:in (Adressen)', art: 'verweis', ziel: 'kontakt', inListe: true, breite: 200, gruppe: 'Bauherr:in',
+      neuAnlegen: { art: 'person' } },
+    { name: 'bauherr', titel: 'Bauherr:in (ohne Kontakt)', art: 'text', gruppe: 'Bauherr:in' },
+    { name: 'ansprech', titel: 'Ansprechpartner:in', art: 'text', gruppe: 'Bauherr:in' },
+    { name: 'telefon', titel: 'Telefon', art: 'telefon', gruppe: 'Bauherr:in' },
+    { name: 'email', titel: 'E-Mail', art: 'email', gruppe: 'Bauherr:in' },
+    { name: 'adresse', titel: 'Baustelle (Straße, PLZ Ort)', art: 'text', inListe: true, breite: 220, gruppe: 'Vorhaben' },
+    { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Vorhaben' },
+    { name: 'archiviert', titel: 'Archiviert', art: 'ja_nein', inListe: true, breite: 90 },
+    { name: 'projekt', titel: 'Umgewandelt in', art: 'verweis', ziel: 'projekt', inListe: true, breite: 200 },
+  ],
+};
+
+/** Projektnummer wie im Büro: Buchstaben und Ziffern vorn (A562, A450.23). */
+export const NUMMER = /^([A-Za-z]{1,3})(\d{2,5})(?=[\s.,_-]|$)/;
+/** Die nächste freie Projektnummer (wie bisher): der Buchstabe mit der höchsten Nummer, eins weiter, gleich viele Stellen. */
+export function naechsteNummer(nummern: string[]): string {
+  const best = new Map<string, [number, number]>();
+  for (const n of nummern) { const m = NUMMER.exec((n ?? '').trim()); if (!m) continue; const k = m[1]!.toUpperCase(), z = Number(m[2]), alt = best.get(k);
+    if (!alt || z > alt[0]) best.set(k, [z, m[2]!.length]); }
+  if (!best.size) return '';
+  const [k, [z, breite]] = [...best].sort((a, b) => b[1][0] - a[1][0])[0]!;
+  return `${k}${String(z + 1).padStart(breite, '0')}`;
+}
+/** „Musterweg 1, 45127 Essen“ → Straße, PLZ, Ort (wie bisher beim Umwandeln). */
+export function adresseTeilen(a: string): { strasse: string; plz: string; ort: string } {
+  const i = a.lastIndexOf(','), strasse = i >= 0 ? a.slice(0, i).trim() : '', rest = (i >= 0 ? a.slice(i + 1) : a).trim();
+  const m = /^(\d{5})\s+(.*)$/.exec(rest);
+  return { strasse, plz: m ? m[1]! : '', ort: m ? m[2]!.trim() : rest };
+}
+
+export const akquiseModul: Beipackzettel = {
+  id: 'akquise',
+  zeichen: 'telefon',
+  farbe: '#b45309',
+  name: 'Akquise',
+  version: '0.1.0',
+  beschreibung: 'Anfragen ohne Projekt – Bauherr:in, Stand, Wiedervorlage, Honorar-Überschläge; „In ein Projekt umwandeln“ legt das Projekt an.',
+  braucht: ['projekte', 'adressen', 'honorar'],
+  handy: 'voll',
+  objekte: [akquise],
+  ansichten: [
+    { id: 'akquisen', titel: 'Akquisen', abschnitt: 'Akquise', zeichen: 'telefon', objekt: 'akquise', filter: { archiviert: false },
+      hilfe: 'Anfragen ohne Projekt: Bauherr:in (aus den Adressen oder nur als Text), Stand (Anfrage, Angebot abgegeben, Zusage, Absage), Wiedervorlage und Notizen. Eine fällige Wiedervorlage steht in „Alles offen“.\n\nHonorar-Überschläge („Honorar überschlagen“ in der App Honorar) lassen sich an eine Akquise hängen. „In ein Projekt umwandeln …“ legt das Projekt mit der nächsten freien Nummer an; die Überschläge werden seine Honoraraufträge (Stand Angebot).' },
+    { id: 'archiv', titel: 'Archiv', abschnitt: 'Akquise', zeichen: 'archiv', objekt: 'akquise', filter: { archiviert: true },
+      hilfe: 'Archivierte Akquisen – z. B. nach einer Absage. Haken „Archiviert“ heraus holt sie zurück.' },
+  ],
+};

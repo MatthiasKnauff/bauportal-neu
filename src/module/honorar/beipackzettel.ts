@@ -142,6 +142,7 @@ export const honorarUeberschlag: ObjektModell = {
     { name: 'nk_p', titel: 'Nebenkosten (%)', art: 'zahl', kartenBreite: 2 },
     { name: 'lph', titel: 'Leistungsphasen', art: 'langtext', verborgen: true },
     { name: 'datum', titel: 'Datum', art: 'datum', inListe: true, breite: 100 },
+    { name: 'akquise', titel: 'Akquise', art: 'verweis', ziel: 'akquise', inListe: true, breite: 200 },   // wie bisher: an eine Akquise gehängt – beim Umwandeln ein Auftrag des Projekts
     { name: 'notiz', titel: 'Notiz', art: 'langtext' },
   ],
 };

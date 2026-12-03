@@ -1,0 +1,73 @@
+// Akquise (wie bisher): an der Karte die angehängten Honorar-Überschläge und „In ein Projekt umwandeln …“ – Nummer (nächste freie, änderbar)
+// und Name; das Projekt entsteht mit Bauherr:in und Baustelle, die Überschläge werden seine Honoraraufträge (Stand Angebot), die Akquise
+// steht danach auf Zusage mit Verweis aufs Projekt. Alles in einem Schritt, ein Rückgängig.
+import { For, Show, createSignal } from 'solid-js';
+import type { Zeile } from '../kern/befehl';
+import type { Vorlage } from '../kern/befehl';
+import { heuteIso } from '../kern/datum';
+import { NUMMER, adresseTeilen, naechsteNummer } from '../module/akquise/beipackzettel';
+import { auftragAus, rechne } from '../module/honorar/rechnen';
+import type { Anpassung } from './baukasten/anpassung';
+import { Dialog } from './baukasten/dialog';
+import { FeldEingabe } from './baukasten/feld';
+import { ausfuehrenMehrere, lebende } from './unterbau/abgleich';
+import { darf, neueKennung } from './unterbau/api';
+import { hinweis } from './unterbau/meldungen';
+
+const eur0 = (x: number) => `${Math.round(x).toLocaleString('de-DE')} €`;
+const ueberschlaegeVon = (id: string) => lebende('honorar_ueberschlag').filter((u) => u.werte.akquise === id);
+
+function Umwandeln(p: { z: Zeile; onZu: () => void }) {
+  const [nummer, setNummer] = createSignal(naechsteNummer(lebende('projekt').map((x) => String(x.werte.nummer || x.werte.name || ''))) || 'A001');
+  const [name, setName] = createSignal(String(p.z.werte.name ?? ''));
+  const [fehler, setFehler] = createSignal('');
+  const ok = () => {
+    const nr = nummer().trim();
+    if (!NUMMER.test(nr)) { setFehler('Bitte eine Projektnummer eintragen (z. B. A562 oder A450.23).'); return; }
+    if (lebende('projekt').some((x) => String(x.werte.nummer ?? '').trim() === nr)) { setFehler(`Die Nummer ${nr} gibt es schon.`); return; }
+    const pid = neueKennung(), w = p.z.werte, adr = adresseTeilen(String(w.adresse ?? ''));
+    const b: Vorlage[] = [{ objekt: 'projekt', art: 'anlegen', objektId: pid, werte: { nummer: nr, name: name().trim() || String(w.name ?? ''), bauherrschaft: (w.kontakt as string) || null, ...adr } }];
+    for (const u of ueberschlaegeVon(p.z.id)) {
+      const a = auftragAus({ ...u.werte, art: 'hoai', nk_art: 'pauschal' });
+      b.push({ objekt: 'honorar_auftrag', art: 'anlegen', objektId: neueKennung(), werte: { projekt: pid, name: 'Architektenleistungen LPh 1–9', status: 'angebot', art: 'hoai', datum: heuteIso(),
+        kosten: a.kosten, zone: String(a.zone), satz: a.satz, umbau: a.umbau, nk_art: 'pauschal', nk_p: a.nk_p, einheit: 15, lph: JSON.stringify(a.lph), kosten_info: `aus dem Überschlag „${String(u.werte.wofuer ?? '')}“`, anfrage_von: String(w.bauherr || '') } },
+        { objekt: 'honorar_ueberschlag', art: 'loeschen', objektId: u.id });
+    }
+    b.push({ objekt: 'akquise', art: 'aendern', objektId: p.z.id, werte: { projekt: pid, stand: 'zusage' } });
+    ausfuehrenMehrere(b, `Akquise „${String(w.name ?? '')}“ in ein Projekt umwandeln`);
+    p.onZu();
+    hinweis(`Projekt ${nr} angelegt${b.length > 2 ? ` – mit ${(b.length - 2) / 2} Honorarauftrag/-aufträgen (Stand Angebot)` : ''}. Der Projektordner entsteht nach der Projektvorlage.`);
+  };
+  return (
+    <Dialog titel="In ein Projekt umwandeln" onAbbrechen={p.onZu} knoepfe={<><button type="button" class="knopf" onClick={p.onZu}>Abbrechen</button><button type="button" class="knopf haupt" onClick={ok}>Umwandeln</button></>}>
+      <div class="raster">
+        <FeldEingabe feld={{ name: 'nummer', titel: 'Projektnummer (nächste freie)', art: 'text', kartenBreite: 2 }} wert={nummer()} sofort onWert={(v) => { setNummer(String(v ?? '')); setFehler(''); }} fehler={fehler() || undefined} />
+        <FeldEingabe feld={{ name: 'name', titel: 'Projektname', art: 'text', kartenBreite: 4 }} wert={name()} sofort onWert={(v) => setName(String(v ?? ''))} />
+      </div>
+      <p class="still-text klein-text">Bauherr:in und Baustelle kommen mit{ueberschlaegeVon(p.z.id).length ? `, die ${ueberschlaegeVon(p.z.id).length} Überschläge werden Honoraraufträge (Stand Angebot)` : ''}. Rückgängig wie überall.</p>
+    </Dialog>
+  );
+}
+
+function AkquiseKarte(p: { z: Zeile }) {
+  const [um, setUm] = createSignal(false);
+  const u = () => ueberschlaegeVon(p.z.id);
+  return (
+    <div class="ak-zusatz">
+      <h4>Honorar-Überschläge</h4>
+      <Show when={u().length} fallback={<p class="still-text klein-text">Keine – in Honorar → „Honorar überschlagen“ lässt sich ein Überschlag an diese Akquise hängen.</p>}>
+        <ul><For each={u()}>{(x) => <li>{String(x.werte.wofuer ?? 'Überschlag')} · {eur0(rechne(auftragAus({ ...x.werte, art: 'hoai', nk_art: 'pauschal' })).netto)} netto</li>}</For></ul>
+      </Show>
+      <Show when={!p.z.werte.projekt && darf('projekt', 'schreiben') && darf('akquise', 'schreiben')}>
+        <p><button type="button" class="knopf" onClick={() => setUm(true)}>In ein Projekt umwandeln …</button></p>
+      </Show>
+      <Show when={um()}><Umwandeln z={p.z} onZu={() => setUm(false)} /></Show>
+    </div>
+  );
+}
+
+export const AKQUISE_KARTE: Record<string, Anpassung> = { akquise: { kartenZusatz: (z) => <AkquiseKarte z={z} /> } };
+export const AKQUISE_MITTE: Record<string, Anpassung> = {
+  'akquise.akquisen': { neuVorgabe: () => ({ stand: 'anfrage', archiviert: false }) },
+  'akquise.archiv': { ohneNeu: true },
+};

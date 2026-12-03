@@ -92,3 +92,16 @@ test('Register: jede Ansicht je Modul nur einmal (sonst ist die zweite nicht err
   const { honorar } = await import('../src/module/honorar/beipackzettel');
   assert.throws(() => new Modulregister([{ ...honorar, objekte: [], ausdrucke: [], ansichten: [{ id: 'x', titel: 'A' }, { id: 'x', titel: 'B' }] }]), /Ansicht doppelt: honorar\.x/);
 });
+
+test('Akquise: nächste freie Projektnummer, Anschrift teilen, Wiedervorlage in „Alles offen“', async () => {
+  const { naechsteNummer, adresseTeilen } = await import('../src/module/akquise/beipackzettel');
+  const { allesOffen } = await import('../src/module/post/offen');
+  assert.equal(naechsteNummer(['A562 Neubau', 'A099', 'B12', 'M-001']), 'A563');
+  assert.equal(naechsteNummer(['A0099']), 'A0100');
+  assert.equal(naechsteNummer([]), '');
+  assert.deepEqual(adresseTeilen('Musterweg 1, 45127 Essen'), { strasse: 'Musterweg 1', plz: '45127', ort: 'Essen' });
+  assert.deepEqual(adresseTeilen('Essen'), { strasse: '', plz: '', ort: 'Essen' });
+  const L = allesOffen({ ich: { id: 'ich', email: '' }, heute: '2026-12-03', aufgaben: [], eintraege: [], berichte: {}, vorgaenge: [], nachrichten: [], verzug: [], name: (o: string, id: string) => `${o}:${id}`,
+    akquisen: [{ id: 'k1', werte: { name: 'EFH Müller', wiedervorlage: '2026-12-02', stand: 'angebot' } }, { id: 'k2', werte: { name: 'Anbau', wiedervorlage: '2026-12-01', stand: 'absage' } }] });
+  assert.deepEqual(L.filter((x) => x.art === 'akquise').map((x) => x.key), ['ak:k1']);
+});

@@ -11,12 +11,12 @@ import { sichtbarBis } from './eingang';
 import { ohneUmlaute } from '../../kern/werttext';
 import type { PlanStandZeile } from '../dateien/planname';
 
-export type OffenArt = 'aufgabe' | 'mangel' | 'weisung' | 'termin' | 'verzug' | 'rechnung' | 'skonto' | 'nachtrag' | 'vergabe' | 'firma' | 'bericht' | 'nachreichen' | 'mail' | 'vordruck' | 'wiki' | 'erinnerung' | 'frist' | 'warte' | 'budget' | 'planversand' | 'honorar';
+export type OffenArt = 'aufgabe' | 'mangel' | 'weisung' | 'termin' | 'verzug' | 'rechnung' | 'skonto' | 'nachtrag' | 'vergabe' | 'firma' | 'bericht' | 'nachreichen' | 'mail' | 'vordruck' | 'wiki' | 'erinnerung' | 'frist' | 'warte' | 'budget' | 'planversand' | 'honorar' | 'akquise';
 /** Auswahl oben in der Liste (wie bisher): „Alle“ ohne „Warte auf“. */
 export const OFFEN_FILTER: { k: 'alle' | OffenArt | 'bautagebuch'; titel: string }[] = [
   { k: 'alle', titel: 'Alle' }, { k: 'aufgabe', titel: 'Aufgaben' }, { k: 'mail', titel: 'Mails' }, { k: 'mangel', titel: 'Mängel' }, { k: 'weisung', titel: 'Weisungen' },
   { k: 'termin', titel: 'Termine' }, { k: 'verzug', titel: 'Verzug' }, { k: 'budget', titel: 'Budget' }, { k: 'planversand', titel: 'Pläne' }, { k: 'frist', titel: 'Fristen' }, { k: 'rechnung', titel: 'Rechnungen' }, { k: 'skonto', titel: 'Skonto' }, { k: 'nachtrag', titel: 'Nachträge' }, { k: 'vergabe', titel: 'Vergabe' }, { k: 'firma', titel: 'Firma fehlt' }, { k: 'bericht', titel: 'Tagesbericht' }, { k: 'nachreichen', titel: 'Nachreichen' }, { k: 'vordruck', titel: 'Vordrucke' }, { k: 'wiki', titel: 'Wiki' }, { k: 'erinnerung', titel: 'Erinnerungen' }, { k: 'warte', titel: 'Warte auf' }];
-export const OFFEN_WORT: Record<OffenArt, string> = { aufgabe: 'Aufgabe', mangel: 'Mangel', weisung: 'Weisung', termin: 'Termin', verzug: 'Verzug', rechnung: 'Rechnung', skonto: 'Skonto', nachtrag: 'Nachtrag', vergabe: 'Vergabe', firma: 'Firma fehlt', bericht: 'Tagesbericht', nachreichen: 'Nachreichen', mail: 'Mail', vordruck: 'Vordruck', wiki: 'Wiki', erinnerung: 'Erinnerung', frist: 'Frist', warte: 'Warte auf', budget: 'Budget', planversand: 'Plan', honorar: 'Honorar' };
+export const OFFEN_WORT: Record<OffenArt, string> = { aufgabe: 'Aufgabe', mangel: 'Mangel', weisung: 'Weisung', termin: 'Termin', verzug: 'Verzug', rechnung: 'Rechnung', skonto: 'Skonto', nachtrag: 'Nachtrag', vergabe: 'Vergabe', firma: 'Firma fehlt', bericht: 'Tagesbericht', nachreichen: 'Nachreichen', mail: 'Mail', vordruck: 'Vordruck', wiki: 'Wiki', erinnerung: 'Erinnerung', frist: 'Frist', warte: 'Warte auf', budget: 'Budget', planversand: 'Plan', honorar: 'Honorar', akquise: 'Akquise' };
 
 export interface OffenPunkt {
   key: string;
@@ -47,6 +47,7 @@ export interface OffenQuellen {
   nachtraege?: Z[];     // Nachträge (nur wer sie bearbeiten darf)
   wiki?: { id: string; titel: string }[];
   vordrucke?: { id: string; titel: string; abgleich: string }[];   // neue oder geänderte amtliche Vordrucke (bis „gesehen“)
+  akquisen?: Z[];       // Akquisen (nur, wer sie sieht): Wiedervorlage fällig
   honorar?: Z[];        // Honoraraufträge (nur die Büroleitung): nachfassen, Bindefrist, Vertrag fehlt
   honorarRechnungen?: { z: Z; ziel: number }[];   // gestellte Honorarrechnungen mit Zahlungsziel in Tagen – überfällig, bis bezahlt
   mails?: Z[];          // eigener Posteingang (nur, was noch nicht erledigt ist und keine Aufgabe hat)
@@ -162,6 +163,13 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
       aus.push({ key: `hb:${a.id}`, art: 'honorar', titel: `Bindefrist des Angebots: ${name}`, projekt, faellig: String(a.werte.angebot_bindefrist), text: String(a.werte.angebot_bindefrist) < q.heute ? 'abgelaufen' : 'läuft ab', ziel, regel: 'honorar' });
     if (st === 'beauftragt')
       aus.push({ key: `hv:${a.id}`, art: 'honorar', titel: `Vertrag fehlt: ${name}`, projekt, faellig: '', text: a.werte.auftrag_datum ? `beauftragt ${tagDe(String(a.werte.auftrag_datum))}` : 'beauftragt', ziel, regel: 'honorar' });
+  }
+  // Akquise (wie bisher): Wiedervorlage – bis sie verschoben, umgewandelt oder archiviert ist
+  for (const a of q.akquisen ?? []) {
+    if (!a.werte.wiedervorlage || a.werte.archiviert === true || a.werte.projekt || ['zusage', 'absage'].includes(String(a.werte.stand))) continue;
+    aus.push({ key: `ak:${a.id}`, art: 'akquise', titel: `Wiedervorlage Akquise: ${String(a.werte.name ?? '')}`, projekt: '', faellig: String(a.werte.wiedervorlage),
+      text: [a.werte.bauherr ? String(a.werte.bauherr) : a.werte.kontakt ? q.name('kontakt', String(a.werte.kontakt)) : '', a.werte.stand === 'angebot' ? 'Angebot abgegeben' : 'Anfrage'].filter(Boolean).join(' · '),
+      ziel: { objekt: 'akquise', id: a.id }, regel: 'akquise' });
   }
   for (const { z: r, ziel } of q.honorarRechnungen ?? []) {
     if (r.werte.status !== 'gestellt' || !r.werte.datum) continue;
