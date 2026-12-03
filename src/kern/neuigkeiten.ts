@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-03-baum-fehler', zeit: '2026-12-03T16:25', stand: 'NEU', titel: 'Fehler behoben: Baum links als Vollbild',
+    text: 'In den Baudaten und in Pläne & Dateien füllte der oberste Eintrag des Baums links („Alle Kataloge“, der Projektordner) den ganzen Bildschirm. Behoben.' },
   { id: '2026-12-03-personal-abwesenheiten', zeit: '2026-12-03T16:45', stand: 'NEU', app: 'personal', ansicht: 'abwesenheiten', titel: 'Personal: Abwesenheiten und Urlaubsanträge',
     text: 'In Personal unter „Überblick“ wieder der Abwesenheitskalender aller und die Urlaubsanträge. Im Kalender in einer Zeile von Tag zu Tag ziehen (oder einen freien Tag anklicken): Abwesenheit eintragen – für dich selbst wird beantragt, was beantragt werden muss; für andere trägt ein, wer Urlaub entscheidet. Mit Rückgängig.' },
   { id: '2026-12-03-abwesenheit-klick', zeit: '2026-12-03T16:30', stand: 'NEU', app: 'zeiten', ansicht: 'team', titel: 'Zeiten: Abwesenheit anklicken',

@@ -2599,6 +2599,7 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .zt-team .frei, .zt-legende i.frei { background: var(--still-hell); }
 .zt-team td[class*='abw-'], .zt-legende i { font-weight: 600; }
 .zt-team td.klickbar { cursor: pointer; } .zt-team td.klickbar:hover { outline: calc(2 * var(--px)) solid var(--akzent); outline-offset: calc(-2 * var(--px)); }   /* Abwesenheit anklicken: zurücknehmen oder löschen */
+.zt-team td.zieh { background: var(--akzent-hell); box-shadow: inset 0 0 0 calc(1 * var(--px)) var(--akzent); }   /* Ziehen zum Eintragen (Personal) */
 .zt-team .abw-urlaub, .zt-team .abw-urlaub_halb, .zt-legende .abw-urlaub, .zt-legende .abw-urlaub_halb { background: color-mix(in srgb, var(--gut) 26%, var(--flaeche)); }
 .zt-team .abw-krank, .zt-team .abw-kind_krank, .zt-legende .abw-krank, .zt-legende .abw-kind_krank { background: color-mix(in srgb, var(--gefahr) 22%, var(--flaeche)); }
 .zt-team .abw-beantragt, .zt-legende .abw-beantragt { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--gut) 26%, var(--flaeche)) 0 4px, transparent 4px 8px); }
@@ -2710,7 +2711,7 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .lf-tab { width: 100%; border-collapse: collapse; } .lf-tab th { text-align: left; font-weight: 500; color: var(--text-still); font-size: .88em; padding: calc(4 * var(--px)); }
 .lf-tab td { padding: calc(3 * var(--px)) calc(4 * var(--px)); border-top: 1px solid var(--rand); } .lf-tab .lf-ab { width: calc(120 * var(--px)); white-space: nowrap; } .lf-tab .lf-ab input { width: calc(60 * var(--px)); }
 /* Ziehen auf einen Ordner im Baum (Stellschraube ablegen): Ziel markiert wie bisher; Geist mit der Zahl beim Ziehen mehrerer */
-.baum-zeile.ablage-ziel { background: var(--akzent-hell); outline: calc(1 * var(--px)) dashed var(--akzent); outline-offset: calc(-1 * var(--px)); }
+.baum-zeile.baum-ziel { background: var(--akzent-hell); outline: calc(1 * var(--px)) dashed var(--akzent); outline-offset: calc(-1 * var(--px)); }
 .zieh-geist { position: fixed; top: -100px; left: 0; padding: calc(4 * var(--px)) calc(10 * var(--px)); border-radius: calc(6 * var(--px)); background: var(--akzent); color: #fff; font-size: calc(13 * var(--px)); }
 /* Dateien vom Rechner auf eine Zeile ziehen (Stellschraube zeileDateien, z. B. auf einen Plan) – die Zeile unter dem Zeiger wie bisher markiert */
 .tabelle tr.datei-ziel > td { background: var(--akzent-hell); box-shadow: inset 0 calc(1 * var(--px)) var(--akzent), inset 0 calc(-1 * var(--px)) var(--akzent); }
