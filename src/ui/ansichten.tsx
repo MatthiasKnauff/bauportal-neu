@@ -488,7 +488,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
     knoepfe: (f) => (darf('postvorgang', 'schreiben') && f.projekt ? [{ titel: 'Neu …', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => setNeuWahlOffen(String(f.projekt)) }] : []) },
   besprechung: { kartenOben: (z) => <BesprechungAbgleich z={z} />, kartenEinschub: { [GRUNDLAGEN[GRUNDLAGEN.length - 1]![0]]: (z) => <GrundlagenMerken z={z} /> } },
   rechnung: { kartenZusatz: (z) => <RechnungLeiter rechnung={z} />,
-    knoepfe: (z) => (darf('rechnung', 'schreiben') ? [{ titel: 'E-Rechnung einlesen …', zeichen: 'datei_hoch', gruppe: 'Austausch', tun: () => rechnungEinlesen(String(z.projekt)) }] : []) },
+    knoepfe: (z) => (darf('rechnung', 'schreiben') ? [{ titel: 'Rechnung einlesen …', zeichen: 'datei_hoch', gruppe: 'Austausch', tun: () => rechnungEinlesen(String(z.projekt)) }] : []) },
   // Fotos wie im bisherigen Bauportal: Vorschaubilder nebeneinander, rechts das Foto groß (‹ 1 von n › blättert)
   foto: {
     kachelnZuerst: true, kachelBreite: 150,

@@ -133,7 +133,8 @@ function Ablegen(p: { o: Offen; arten: Art[]; rollen: Ablagerolle[]; vor: Art; r
     const l = [...new Set((auftrag.length ? auftrag : ang).map((x) => String(x.werte.lv)))];
     return l.length === 1 ? l[0]! : null;
   };
-  const modell = () => (a().objekt ? modelle().find((m) => m.name === a().objekt) : undefined);
+  // an einen vorhandenen Eintrag gehängt (zu): das Dokument gehört zu ihm – ein neues Zielobjekt der Art entsteht nicht
+  const modell = () => (!zu && a().objekt ? modelle().find((m) => m.name === a().objekt) : undefined);
   /** Das Feld des Zielobjekts zu einer erkannten Angabe – mit Titel und Art von dort. */
   const feld = (k: keyof NonNullable<Dokumentart['felder']>): Feld | undefined => { const n = a().felder?.[k]; return n ? modell()?.felder.find((f) => f.name === n) : undefined; };
   const setze = (k: string, w: Wert) => { setWerte({ ...werte(), [k]: w }); setVonHand(new Set([...vonHand(), k])); setRot(new Set([...rot()].filter((x) => x !== k))); };

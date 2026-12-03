@@ -327,7 +327,7 @@ export function Rechnungen(m: Mitte): JSX.Element {
     ...(projektId() && darf('lv', 'schreiben') ? [{ titel: 'Auftrag ohne LV', zeichen: 'vertrag', gruppe: 'Neu', tun: () => setOhneLv(true) }] : []),
     ...(a.r() ? [{ titel: 'Schritt für Schritt', zeichen: 'liste_aufgaben', gruppe: 'Prüfen', tun: () => schrittFuerSchritt(a.r()!.id, istGeprueft(a.r()!) ? 5 : 2) },
       { titel: 'Rechnungsfreigabe', zeichen: 'drucken', gruppe: 'Ausgabe', tun: () => druckOeffnen('ava.freigabe', a.r()!.id) }] : []),
-    ...(lv() && darf('rechnung', 'schreiben') ? [{ titel: 'E-Rechnung einlesen …', zeichen: 'datei_hoch', gruppe: 'Austausch', tun: () => rechnungEinlesen(String(lv()!.werte.projekt)) }] : []),
+    ...(lv() && darf('rechnung', 'schreiben') ? [{ titel: 'Rechnung einlesen …', zeichen: 'datei_hoch', gruppe: 'Austausch', tun: () => rechnungEinlesen(String(lv()!.werte.projekt), lv()!.id) }] : []),
     ...(letzte() && darf('rechnung', 'loeschen') ? [{ titel: 'In den Papierkorb', zeichen: 'loeschen', gruppe: 'Löschen', rot: true, tun: wegwerfen }] : []),
   ]));
   return (

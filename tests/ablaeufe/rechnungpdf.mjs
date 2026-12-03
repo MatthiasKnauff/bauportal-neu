@@ -1,0 +1,61 @@
+// Rechnung einlesen aus einem PDF der Firma (ohne E-Rechnung) als Kette: neues LV aus der Rechnung → Angebot → Auftrag → Rechnung.
+// Nummer, Datum und Summen aus dem Text, Firma aus den Adressen erkannt, Mengen ins Aufmaß, Original bei der Rechnung, Stellen der
+// Zahlen gemerkt (Prüfen im Dokument). Läuft nach ava.mjs.
+import { chromium } from 'playwright';
+import { writeFileSync } from 'node:fs';
+const B = 'http://localhost:8000';
+const br = await chromium.launch(); const fehler = [];
+const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
+/** Ein kleines PDF mit Textzeilen (Helvetica, WinAnsi): [x, y (von oben, pt), Text] je Zeile. */
+function pdf(zeilen) {
+  const inhalt = zeilen.map(([x, y, t]) => `BT /F1 10 Tf ${x} ${842 - y} Td (${t.replace(/[()\\]/g, (c) => '\\' + c)}) Tj ET`).join('\n');
+  const obj = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>', `<< /Length ${Buffer.byteLength(inhalt, 'latin1')} >>\nstream\n${inhalt}\nendstream`];
+  let s = '%PDF-1.4\n'; const off = [];
+  obj.forEach((o, i) => { off.push(Buffer.byteLength(s, 'latin1')); s += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const x = Buffer.byteLength(s, 'latin1');
+  s += `xref\n0 ${obj.length + 1}\n0000000000 65535 f \n${off.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${obj.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF\n`;
+  return Buffer.from(s, 'latin1');
+}
+writeFileSync('/tmp/pruef/rechnung-pinsel.pdf', pdf([[60, 60, 'Malerbetrieb Pinsel GmbH'], [60, 74, 'Farbweg 3, 45127 Essen'], [60, 120, 'Rechnung Nr. R-2026-77'], [360, 120, 'Rechnungsdatum: 01.12.2026'],
+  [60, 170, 'Pos.'], [110, 170, 'Bezeichnung'], [330, 170, 'Menge'], [380, 170, 'Einheit'], [430, 170, 'EP'], [500, 170, 'GP'],
+  [60, 190, '01'], [110, 190, 'Fassade'],
+  [60, 205, '01.0010'], [110, 205, 'Fassade streichen'], [330, 205, '120,00'], [380, 205, 'm2'], [430, 205, '12,50'], [500, 205, '1.500,00'],
+  [60, 220, '01.0020'], [110, 220, 'Geruest stellen'], [330, 220, '1,00'], [380, 220, 'psch'], [430, 220, '800,00'], [500, 220, '800,00'],
+  [330, 260, 'Summe netto'], [500, 260, '2.300,00'], [330, 275, 'Umsatzsteuer 19 %'], [500, 275, '437,00'], [330, 290, 'Endsumme'], [500, 290, '2.737,00']]));
+
+const a = await (await br.newContext({ viewport: { width: 1500, height: 950 } })).newPage(); a.on('pageerror', (e) => fehler.push('JS: ' + e.message));
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
+const projekt = (await S()).projekt.find((x) => /Musterprojekt/.test(x.werte.name)).id;
+const firma = crypto.randomUUID();
+await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'kontakt', art: 'anlegen', objektId: firma, werte: { name: 'Malerbetrieb Pinsel', art: 'firma' } }] } });
+await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click(); await a.waitForTimeout(600);
+await a.getByRole('tab', { name: 'Rechnungen', exact: true }).click(); await a.waitForTimeout(400);
+await a.locator('.lv-liste-lv').first().click(); await a.waitForTimeout(300);
+await a.getByRole('button', { name: 'Rechnung einlesen …' }).click();
+const d = a.locator('.fenster').filter({ hasText: 'Rechnung einlesen' }); await d.waitFor();
+const [fc] = await Promise.all([a.waitForEvent('filechooser'), d.getByRole('button', { name: /E-Rechnung, PDF/ }).click()]); await fc.setFiles('/tmp/pruef/rechnung-pinsel.pdf');
+await d.getByText(/rechnung-pinsel.pdf · 2 Positionen/).waitFor({ timeout: 30000 });
+ok(await d.getByLabel('Rechnungsnummer').inputValue() === 'R-2026-77', 'Nummer aus dem Text: ' + await d.getByLabel('Rechnungsnummer').inputValue());
+ok(/2\.300,00 €/.test(await d.innerText()) && /437,00 €/.test(await d.innerText()), 'Summe netto und Umsatzsteuer aus dem Text');
+ok(/Malerbetrieb Pinsel/.test(await d.innerText()), 'Firma aus den Adressen erkannt');
+// das gewählte LV hat schon einen Auftrag (anderer Firma) – für diese Rechnung ein neues LV aus der Rechnung
+await d.getByRole('button', { name: /^Auftrag \(LV\)/ }).click(); await a.getByRole('option', { name: 'Neues LV aus der Rechnung' }).click();
+ok(/Preise der Rechnung als Angebot/.test(await d.innerText()) && /beauftragt/.test(await d.innerText()), 'Kette: Angebot und Auftrag mit Schiebern');
+await a.screenshot({ path: '/tmp/pruef/rechnungpdf.png' });
+await d.getByRole('button', { name: 'Einlesen' }).click(); await a.waitForTimeout(5000);
+const o = await S(), r = o.rechnung.find((x) => !x.geloescht && x.werte.nummer === 'R-2026-77');
+const lv = r && o.lv.find((x) => x.id === r.werte.lv), pos = lv ? o.lv_position.filter((x) => !x.geloescht && x.werte.lv === lv.id) : [];
+const ang = lv && o.angebot.find((x) => !x.geloescht && x.werte.lv === lv.id);
+ok(r && r.werte.datum === '2026-12-01' && r.werte.betrag === 2300 && r.werte.firma === firma, 'Rechnung: Datum, netto, Firma');
+ok(lv && lv.werte.status === 'vergeben' && pos.length === 3, `neues LV aus der Rechnung, vergeben, Titel und 2 Positionen (${pos.length})`);
+ok(ang && ang.werte.beauftragt === true && ang.werte.bieter === firma && o.angebot_preis.filter((x) => x.werte.angebot === ang.id).length === 2, 'Auftrag mit den Preisen der Rechnung');
+ok(o.rechnungsmenge.filter((x) => !x.geloescht && x.werte.rechnung === r?.id).map((x) => x.werte.menge).sort((x, y) => x - y).join() === '1,120', 'Mengen laut Firma ins Aufmaß');
+const au = r?.werte.auslese ? JSON.parse(r.werte.auslese) : null;
+ok(au && au.stellen['01.0010']?.gp && au.stellen['01.0010']?.menge && au.summen.netto?.wert === 2300, 'Stellen der Zahlen im Dokument gemerkt');
+ok(o.dokument.some((x) => !x.geloescht && x.werte.bezug === r?.id && x.werte.bezug_objekt === 'rechnung'), 'Original liegt bei der Rechnung');
+ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
+await br.close();

@@ -1,0 +1,107 @@
+// Rechnung einlesen als Kette (wie das Angebot, Entscheidung 01.12.2026): LV → Angebot → Auftrag → Rechnung, jedes Glied mit Schieber.
+// Quelle: E-Rechnung (XRechnung, ZUGFeRD) oder eine Datei der Firma – PDF, Scan, Foto, Word, Excel. Aus PDF und Scan kommen Kopf
+// (Nummer, Datum, Summen) aus dem Text und die Positionen über lvlesen; je Position merkt sich die Rechnung, wo ihre Zahlen im Dokument
+// stehen („Prüfen im Dokument“: geprüfte Werte rot über den Zahlen der Firma – wie bisher).
+// Reine Rechnung – die Oberfläche führt die Befehle als einen Schritt aus (ein Rückgängig).
+import type { Vorlage } from '../../kern/befehl';
+import type { Werte } from '../../kern/modell';
+import { angebotEinlesen, type Kette } from './angebotimport';
+import { mengenZuordnen } from './aufmasslesen';
+import type { ERechnung, ERechnungZeile } from './erechnung';
+import { alsTabelle, zahlAus, type Vorschlag } from './lvlesen';
+
+type E = { id: string; werte: Werte };
+/** Rahmen auf einer Seite: x0, y0, x1, y1 als Anteil der Seite (oben links). */
+export type Rahmen = [number, number, number, number];
+/** Eine Zahl im Dokument mit ihrer Stelle. */
+export interface Zahlstelle { seite: number; rahmen: Rahmen; wert: number }
+/** Wo die Firma eine Position abgerechnet hat (je Position der Rechnung, nach OZ). */
+export interface Stelle { seite: number; zeile: Rahmen; menge?: Rahmen; ep?: Rahmen; gp?: Rahmen }
+/** Gelesen aus der Datei: OZ → Stelle, dazu die Summenzeilen (netto, ust, brutto). */
+export interface Auslese { stellen: Record<string, Stelle>; summen: Partial<Record<'netto' | 'ust' | 'brutto', Zahlstelle>> }
+
+/** Zeile aus /api/datei/lv mit den Zahlen darin (Stelle und Wert). */
+export interface LeseZeile { seite: number; x0: number; y0: number; x1: number; y1: number; text: string; zahlen?: [number, number, number, number, number][] }
+
+const RX_NR = /(?:rechnungs?\s*-?\s*(?:nr|nummer|no)|rg\.?\s*-?\s*nr|beleg\s*-?\s*nr)\.?\s*:?\s*([A-Z0-9][A-Z0-9\-/._]{1,30})/i;
+const RX_DATUM = /(\d{1,2})\.(\d{1,2})\.(\d{2,4})/;
+const iso = (m: RegExpExecArray) => { const j = m[3]!.length === 2 ? `20${m[3]}` : m[3]!; return `${j}-${m[2]!.padStart(2, '0')}-${m[1]!.padStart(2, '0')}`; };
+
+/** Kopf und Positionen einer Rechnung aus Text und Vorschlag (PDF, Scan, Word) – in der Form der E-Rechnung, dazu die Stellen. */
+export function rechnungAusDatei(zeilen: LeseZeile[], vorschlag: Vorschlag[]): { r: ERechnung; auslese: Auslese; titel: Vorschlag[] } {
+  const vorn = zeilen.filter((z) => z.seite <= 2);
+  const nr = vorn.map((z) => RX_NR.exec(z.text)).find(Boolean)?.[1] ?? '';
+  const dz = vorn.find((z) => /rechnungsdatum|datum/i.test(z.text) && RX_DATUM.test(z.text)) ?? vorn.find((z) => RX_DATUM.test(z.text));
+  const dm = dz ? RX_DATUM.exec(dz.text.slice(Math.max(0, dz.text.search(/datum/i)))) ?? RX_DATUM.exec(dz.text) : null;
+  // Summenzeilen: der letzte Betrag der Zeile (wie bisher: netto, Umsatzsteuer, Endsumme) mit seiner Stelle
+  const summen: Auslese['summen'] = {};
+  for (const z of zeilen) {
+    const t = z.text.toLowerCase(); if (t.length > 90) continue;
+    const letzte = (z.zahlen ?? []).at(-1); if (!letzte || !/\d,\d{2}/.test(z.text)) continue;
+    const art = /mwst|mehrwertsteuer|umsatzsteuer|\bust\b/.test(t) ? 'ust' : /netto/.test(t) ? 'netto' : /endsumme|brutto|gesamtbetrag|zahlbetrag|rechnungsbetrag|zu zahlen/.test(t) ? 'brutto' : null;
+    if (art && !summen[art]) summen[art] = { seite: z.seite, rahmen: [letzte[0], letzte[1], letzte[2], letzte[3]], wert: letzte[4] };
+  }
+  const pos = vorschlag.filter((v) => v.art !== 'titel' && v.oz);
+  const zeilenR: ERechnungZeile[] = pos.map((v) => ({ oz: v.oz, kurztext: v.kurztext, menge: v.menge, einheit: v.einheit, ep: v.ep, gp: v.gp ?? (v.menge != null && v.ep != null ? Math.round(v.menge * v.ep * 100) / 100 : null) }));
+  const stellen: Record<string, Stelle> = {};
+  for (const v of pos) {
+    const zz = v.zeilen.map((i) => zeilen[i]).filter((z): z is LeseZeile => !!z);
+    if (!zz.length) continue;
+    const seite = zz[0]!.seite, auf = zz.filter((z) => z.seite === seite);
+    const s: Stelle = { seite, zeile: [Math.min(...auf.map((z) => z.x0)), Math.min(...auf.map((z) => z.y0)), Math.max(...auf.map((z) => z.x1)), Math.max(...auf.map((z) => z.y1))] };
+    // die Zahl mit dem Wert – bei mehreren die rechte (Betragsspalten stehen rechts)
+    const finde = (w: number | null) => { if (w == null) return undefined; const k = auf.flatMap((z) => z.zahlen ?? []).filter((x) => Math.abs(x[4] - w) < 0.005).sort((a, b) => b[0] - a[0])[0];
+      return k ? [k[0], k[1], k[2], k[3]] as Rahmen : undefined; };
+    const m = finde(v.menge), e = finde(v.ep), g = finde(v.gp);
+    if (m) s.menge = m; if (e) s.ep = e; if (g) s.gp = g;
+    stellen[v.oz] = s;
+  }
+  const summePos = zeilenR.reduce((x, z) => x + (z.gp ?? 0), 0);
+  const gedruckt = summen.netto?.wert ?? null;
+  // steht eine passende Nettosumme in der Rechnung, gilt die (Rundung); sonst die Summe der Positionen
+  const netto = gedruckt != null && (!summePos || Math.abs(gedruckt - summePos) <= Math.max(1, Math.abs(summePos) * 0.02)) ? gedruckt : Math.round(summePos * 100) / 100;
+  return {
+    r: { nummer: nr, datum: dm ? iso(dm) : '', firma: '', netto, ust: summen.ust?.wert ?? null, brutto: summen.brutto?.wert ?? null, zahlbetrag: summen.brutto?.wert ?? null, zeilen: zeilenR, abzuege: [] },
+    auslese: { stellen, summen }, titel: vorschlag.filter((v) => v.art === 'titel'),
+  };
+}
+
+/** Die Zahlen einer Zeile (deutsch geschrieben) mit ihrer Stelle – für /api/datei/lv. */
+export function zahlenDerZeile(woerter: [number, number, number, number, string][]): [number, number, number, number, number][] {
+  return woerter.flatMap((w) => { const v = zahlAus(w[4].replace(/€$/, '')); return v == null ? [] : [[w[0], w[1], w[2], w[3], v] as [number, number, number, number, number]]; });
+}
+
+export interface RechnungKette {
+  lv: Kette['lv']; positionen: boolean;
+  angebot: { bieter: string; vorhanden: string | null; eingang: string } | null;   // Preise der Rechnung als Angebot der Firma
+  auftrag: boolean;                                                                  // … und beauftragt
+  rechnung: { art: string; nummer: string; datum: string; betrag: number | null; firma: string | null; eingang: string };
+  ohne: Set<string>;   // OZ, deren Menge nicht ins Aufmaß soll
+}
+
+/** Alle Befehle der Kette. vorhanden: Positionen des gewählten LV; mengenDa: „Menge laut Firma“ schon an dieser Rechnung (neu: leer). */
+export function rechnungKette(r: ERechnung, titel: Vorschlag[], k: RechnungKette, projekt: string, vorhanden: E[], preiseDa: { id: string; position: string }[], id: () => string, auslese?: Auslese):
+  { befehle: Vorlage[]; rechnung: string; mengen: number; neuePositionen: number; preise: number } {
+  const tabelle = alsTabelle([...titel, ...r.zeilen.map((z): Vorschlag => ({ art: 'normal', oz: z.oz, kurztext: z.kurztext, langtext: '', menge: z.menge, einheit: z.einheit, ep: z.ep, gp: z.gp, zeilen: [] }))]
+    .sort((a, b) => a.oz.localeCompare(b.oz, 'de', { numeric: true })), { mengen: true, preise: true });
+  const kette: Kette = { projekt, lv: k.lv, positionen: k.positionen, angebot: k.angebot };
+  const a = k.angebot || k.lv.neu || k.positionen ? angebotEinlesen(tabelle, kette, vorhanden, preiseDa, id) : { befehle: [], neuePositionen: 0, preise: 0, titel: 0, ohneOz: [] };
+  const befehle: Vorlage[] = [...a.befehle];
+  // beauftragt: das Angebot dieser Firma wird zum Auftrag (wie „Vergeben“), das LV gilt als vergeben
+  if (k.angebot && k.auftrag) {
+    const neu = befehle.find((b) => b.objekt === 'angebot' && b.art === 'anlegen');
+    const angebot = k.angebot.vorhanden ?? neu?.objektId;
+    if (neu) Object.assign(neu.werte!, { beauftragt: true, auftragsdatum: k.rechnung.datum || k.rechnung.eingang });
+    else if (angebot) befehle.push({ objekt: 'angebot', art: 'aendern', objektId: angebot, werte: { beauftragt: true, auftragsdatum: k.rechnung.datum || k.rechnung.eingang } });
+    const lvNeu = befehle.find((b) => b.objekt === 'lv' && b.art === 'anlegen');
+    if (lvNeu) lvNeu.werte!.status = 'vergeben'; else befehle.push({ objekt: 'lv', art: 'aendern', objektId: k.lv.id, werte: { status: 'vergeben' } });
+  }
+  const rechnung = id();
+  befehle.push({ objekt: 'rechnung', art: 'anlegen', objektId: rechnung, werte: { projekt, lv: k.lv.id, firma: k.rechnung.firma, art: k.rechnung.art, nummer: k.rechnung.nummer || null,
+    datum: k.rechnung.datum || null, eingang: k.rechnung.eingang, betrag: k.rechnung.betrag, status: 'offen', ...(auslese && Object.keys(auslese.stellen).length + Object.keys(auslese.summen).length ? { auslese: JSON.stringify(auslese) } : {}) } });
+  // Mengen laut Firma: an die Positionen des LV (auch die eben angelegten), nach OZ
+  const alle = [...vorhanden, ...befehle.filter((b) => b.objekt === 'lv_position' && b.art === 'anlegen').map((b) => ({ id: b.objektId!, werte: b.werte! }))];
+  const t = mengenZuordnen(r.zeilen.filter((z) => z.oz && !k.ohne.has(z.oz)).map((z) => ({ oz: z.oz, menge: z.menge })), alle).treffer;
+  for (const x of t) befehle.push({ objekt: 'rechnungsmenge', art: 'anlegen', objektId: id(), werte: { projekt, rechnung, position: x.position, menge: x.menge } });
+  return { befehle, rechnung, mengen: t.length, neuePositionen: a.neuePositionen, preise: a.preise };
+}

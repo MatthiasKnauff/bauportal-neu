@@ -1,89 +1,172 @@
-// Rechnung einlesen (E-Rechnung: XRechnung oder ZUGFeRD-PDF): Nummer, Datum, Firma und Leistungsstand aus den Daten der Firma,
-// Auftrag (LV) nach der Firma vorgeschlagen; die Mengen je OZ können gleich ins Aufmaß („Menge laut Firma“). Ein Rückgängig für alles.
-// Gelesen wird im Gerät – die Datei geht nirgends hin. PDFs ohne E-Rechnung (Texterkennung) kommen als eigener Block.
-import { Show, createMemo, createSignal } from 'solid-js';
-import type { Vorlage } from '../kern/befehl';
+// Rechnung einlesen (wie das Angebot als Kette mit Schiebern, 01.12.2026): LV → Angebot → Auftrag → Rechnung. Quelle ist eine
+// E-Rechnung (XRechnung, ZUGFeRD), ein PDF, Scan, Foto, Word oder Excel der Firma. Kopf (Nummer, Datum, netto) und Positionen
+// kommen aus der Datei; fehlt das LV oder der Auftrag, legt die Kette sie auf Wunsch an. Die Mengen gehen als „Menge laut Firma“
+// ins Aufmaß, das Original liegt danach bei der Rechnung (Projektordner) – mit den Stellen seiner Zahlen für „Prüfen im Dokument“.
+// Gerechnet in module/ava/rechnungimport, ausgeführt als ein Schritt (ein Rückgängig).
+import { For, Show, createMemo, createSignal } from 'solid-js';
+import type { Zeile } from '../kern/befehl';
 import { firmenSchluessel } from '../kern/dokumenterkennung';
+import { heuteIso } from '../kern/datum';
 import { mengenZuordnen } from '../module/ava/aufmasslesen';
 import { RECHNUNGSARTEN } from '../module/ava/beipackzettel';
 import { eRechnungLesen, eRechnungXml, type ERechnung } from '../module/ava/erechnung';
+import { lvAusTabelle } from '../module/ava/lvexcel';
+import type { Vorschlag } from '../module/ava/lvlesen';
 import { nachOz } from '../module/ava/rechnung';
-import { MengenTabelle, mengenBefehle } from './aufmasseinlesen';
+import { rechnungAusDatei, rechnungKette, type Auslese, type LeseZeile } from '../module/ava/rechnungimport';
+import { MengenTabelle } from './aufmasseinlesen';
 import { Auswahlliste } from './baukasten/auswahlliste';
+import { base64, dateiWaehlen, tabelleWaehlen } from './baukasten/dateiwahl';
 import { Dialog } from './baukasten/dialog';
-import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
-import { neueKennung } from './unterbau/api';
+import { FeldEingabe } from './baukasten/feld';
+import { DOKUMENTE, type Gelesen } from './dateilesen';
+import { dokumenteAblegen } from './dokumentablage';
+import { ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgleich';
+import { modell, neueKennung, ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
-import { dateiWaehlen } from './baukasten/dateiwahl';
-import { heuteIso } from '../kern/datum';
 import { spaltenZiehbar } from './baukasten/spalten';
 
-const [offen, setOffen] = createSignal<{ name: string; projekt: string; r: ERechnung } | null>(null);
+const [offen, setOffen] = createSignal<{ projekt: string; lv: string | null } | null>(null);
+/** Öffnet das Einlesen – lv: der gewählte Auftrag (sonst wird er nach der Firma vorgeschlagen). */
+export function rechnungEinlesen(projekt: string, lv: string | null = null): void { setOffen({ projekt, lv }); }
 
-export function rechnungEinlesen(projekt: string): void {
-  dateiWaehlen('.pdf,.xml', async (d) => {
-    const xml = await eRechnungXml(new Uint8Array(await d.arrayBuffer()));
-    const r = xml ? eRechnungLesen(xml) : null;
-    if (!r) { hinweis(`In „${d.name}“ steckt keine E-Rechnung (XRechnung oder ZUGFeRD). Rechnungen ohne E-Rechnung bitte von Hand anlegen.`, { art: 'fehler' }); return; }
-    setOffen({ name: d.name, projekt, r });
-  });
+interface Quelle { name: string; r: ERechnung; titel: Vorschlag[]; auslese?: Auslese; datei?: File; text: string; erechnung: boolean }
+const NEU = 'neu';
+const lvName = (id: string) => { const l = sicht.lv?.[id]; return l ? [l.werte.nummer, l.werte.name].filter(Boolean).join(' · ') : ''; };
+const auftragVon = (lv: string) => lebende('angebot').find((a) => a.werte.lv === lv && a.werte.beauftragt === true);
+const eur = (n: number | null) => (n == null ? '–' : `${n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`);
+
+/** Eine Datei lesen: E-Rechnung (Daten der Firma) und – bei PDF, Scan, Foto, Word – Text und Stellen über den Dateidienst. */
+async function lesen(f: File): Promise<Quelle | null> {
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  const xml = /\.(pdf|xml)$/i.test(f.name) ? await eRechnungXml(bytes) : null;
+  const e = xml ? eRechnungLesen(xml) : null;
+  if (/\.xml$/i.test(f.name)) return e ? { name: f.name, r: e, titel: [], text: e.firma, erechnung: true } : null;
+  let g: (Gelesen & { zeilen: LeseZeile[] }) | null = null;
+  try { g = await ruf<Gelesen & { zeilen: LeseZeile[] }>('/api/datei/lv', { name: f.name, inhalt: await base64(f) }); }
+  catch (err) { if (!e) { hinweis((err as Error).message, { art: 'fehler' }); return null; } }
+  const d = g ? rechnungAusDatei(g.zeilen, g.vorschlag) : null;
+  // E-Rechnung: Zahlen aus den Daten der Firma, die Stellen aus dem Text daneben
+  return { name: f.name, r: e ?? d!.r, titel: d?.titel ?? [], auslese: d?.auslese, datei: f, text: (g?.zeilen ?? []).filter((z) => z.seite <= 1).map((z) => z.text).join('\n'), erechnung: !!e };
 }
 
+function Fenster(p: { projekt: string; lv: string | null; onZu: () => void }) {
+  const [q, setQ] = createSignal<Quelle | null>(null), [liest, setLiest] = createSignal(false);
+  const kontakte = createMemo(() => lebende('kontakt').filter((k) => k.werte.art !== 'person').sort((a, b) => String(a.werte.name ?? '').localeCompare(String(b.werte.name ?? ''), 'de')));
+  const lvs = createMemo(() => lebende('lv').filter((l) => l.werte.projekt === p.projekt).sort((a, b) => String(a.werte.nummer ?? '').localeCompare(String(b.werte.nummer ?? ''), 'de', { numeric: true })));
+  const [firma, setFirma] = createSignal<string | null>(p.lv ? String(auftragVon(p.lv)?.werte.bieter ?? '') || null : null);
+  const [lv, setLv] = createSignal<string>(p.lv ?? '');
+  const [art, setArt] = createSignal('abschlag'), [nummer, setNummer] = createSignal(''), [datum, setDatum] = createSignal(''), [betrag, setBetrag] = createSignal<number | null>(null);
+  const [mitPositionen, setMitPositionen] = createSignal(true), [mitAngebot, setMitAngebot] = createSignal(true), [mitAuftrag, setMitAuftrag] = createSignal(true), [original, setOriginal] = createSignal(true);
+  const [name, setName] = createSignal(''), [aus, setAus] = createSignal<Set<string>>(new Set());
 
-function Fenster(p: { name: string; projekt: string; r: ERechnung }) {
-  const r = p.r;
-  const kontakte = createMemo(() => lebende('kontakt').sort((a, b) => String(a.werte.name ?? '').localeCompare(String(b.werte.name ?? ''), 'de')));
-  const vorschlagFirma = () => {
-    const s = firmenSchluessel(r.firma); if (!s) return '';
-    return (kontakte().find((k) => firmenSchluessel(k.werte.name) === s) ?? kontakte().find((k) => { const t = firmenSchluessel(k.werte.name); return t.length > 2 && (t.includes(s) || s.includes(t)); }))?.id ?? '';
+  /** Firma aus dem Text der Datei (E-Rechnung: Name der Firma) – sonst die des gewählten Auftrags. */
+  const firmaAus = (t: string) => { const s = firmenSchluessel(t); if (!s) return null;
+    return kontakte().find((k) => { const n = firmenSchluessel(k.werte.name); return n.length > 2 && (s === n || s.includes(n)); })?.id ?? null; };
+  const lvVorschlag = (f: string | null) => { const l = lvs().filter((x) => f && auftragVon(x.id)?.werte.bieter === f); return l.length === 1 ? l[0]!.id : ''; };
+  const geladen = (x: Quelle) => {
+    setQ(x); setNummer(x.r.nummer); setDatum(x.r.datum); setBetrag(x.r.netto || null); setAus(new Set<string>());
+    if (!firma()) setFirma(firmaAus(x.erechnung ? x.r.firma : x.text) ?? null);
+    if (!lv()) setLv(lvVorschlag(firma()) || NEU);
+    if (!name()) setName(x.name.replace(/\.[^.]+$/, ''));
   };
-  const lvs = createMemo(() => lebende('lv').filter((l) => l.werte.projekt === p.projekt));
-  const auftragVon = (lv: string) => lebende('angebot').find((a) => a.werte.lv === lv && a.werte.beauftragt === true);
-  const [firma, setFirma] = createSignal(vorschlagFirma());
-  const vorschlagLv = (f: string) => { const l = lvs().filter((x) => f && auftragVon(x.id)?.werte.bieter === f); return l.length === 1 ? l[0]!.id : ''; };
-  const [lv, setLv] = createSignal(vorschlagLv(firma()));
-  const [art, setArt] = createSignal('abschlag');
-  const [aus, setAus] = createSignal<Set<string>>(new Set());
-  const lvZeile = () => sicht.lv?.[lv()];
-  const positionen = createMemo(() => (lv() ? nachOz(lebende('lv_position').filter((q) => q.werte.lv === lv())) : []));
-  const mengen = createMemo(() => mengenZuordnen(r.zeilen.filter((z) => z.oz).map((z) => ({ oz: z.oz, menge: z.menge })), positionen()));
-  const doppelt = createMemo(() => lebende('rechnung').some((x) => x.werte.projekt === p.projekt && String(x.werte.nummer ?? '') === r.nummer && (!firma() || x.werte.firma === firma())));
-  const eur = (n: number | null) => (n == null ? '–' : `${n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`);
+  const datei = () => dateiWaehlen(`.xml,${DOKUMENTE}`, async (f) => { setLiest(true); try { const x = await lesen(f); if (x) geladen(x); else hinweis(`„${f.name}“ lässt sich nicht als Rechnung lesen.`, { art: 'fehler' }); } finally { setLiest(false); } });
+  const excel = () => tabelleWaehlen((d, t) => { try { const z = lvAusTabelle(t).zeilen;
+    const zeilen = z.filter((x) => x.art !== 'titel').map((x) => ({ oz: x.oz, kurztext: x.kurztext, menge: x.menge, einheit: x.einheit, ep: x.ep, gp: x.menge != null && x.ep != null ? Math.round(x.menge * x.ep * 100) / 100 : null }));
+    const titel = z.filter((x) => x.art === 'titel').map((x): Vorschlag => ({ art: 'titel', oz: x.oz, kurztext: x.kurztext, langtext: '', menge: null, einheit: '', ep: null, gp: null, zeilen: [] }));
+    geladen({ name: d, r: { nummer: '', datum: '', firma: '', netto: Math.round(zeilen.reduce((s, x) => s + (x.gp ?? 0), 0) * 100) / 100, ust: null, brutto: null, zahlbetrag: null, zeilen, abzuege: [] }, titel, text: '', erechnung: false });
+  } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); } });
+
+  const lvNeu = () => lv() === NEU;
+  const auftrag = () => (lv() && !lvNeu() ? auftragVon(lv()) : undefined);
+  const positionen = createMemo(() => (lv() && !lvNeu() ? nachOz(lebende('lv_position').filter((x) => x.werte.lv === lv())) : []));
+  const mengen = createMemo(() => mengenZuordnen((q()?.r.zeilen ?? []).filter((z) => z.oz).map((z) => ({ oz: z.oz, menge: z.menge })), positionen()));
+  const fehlen = createMemo(() => (q() && !lvNeu() ? lvAusTabelle([['OZ', 'Kurztext'], ...q()!.r.zeilen.map((z) => [z.oz, z.kurztext])], positionen()).positionen : 0));
+  // Angebot und Auftrag braucht es nur, wo der Auftrag fehlt; ein Angebot dieser Firma im LV wird zum Auftrag
+  const angebotDa = () => (lv() && !lvNeu() && firma() ? lebende('angebot').find((a) => a.werte.lv === lv() && a.werte.bieter === firma()) ?? null : null);
+  const ohneAuftrag = () => !auftrag();
+  const doppelt = createMemo(() => !!nummer() && lebende('rechnung').some((x) => x.werte.projekt === p.projekt && String(x.werte.nummer ?? '') === nummer() && (!firma() || x.werte.firma === firma())));
+  const nr = () => String(Math.max(0, ...lvs().map((l) => Number.parseInt(String(l.werte.nummer ?? ''), 10) || 0)) + 1).padStart(2, '0');
+  const fehlt = (): string => {
+    if (!q()) return 'Bitte erst die Datei wählen.';
+    if (!firma()) return 'Bitte die Firma wählen.';
+    if (!lv()) return 'Bitte den Auftrag (LV) wählen.';
+    if (lvNeu() && !name().trim()) return 'Bitte das neue LV benennen.';
+    if (doppelt()) return `Die Rechnung ${nummer()} ist schon eingelesen.`;
+    return '';
+  };
   const einlesen = () => {
-    const rid = neueKennung();
-    const befehle: Vorlage[] = [{ objekt: 'rechnung', art: 'anlegen', objektId: rid, werte: {
-      projekt: p.projekt, lv: lv() || null, firma: firma() || null, art: art(), nummer: r.nummer || null, datum: r.datum || null,
-      eingang: heuteIso(), betrag: r.netto, status: 'offen' } }];
-    const m = lvZeile() ? mengenBefehle(mengen().treffer.filter((t) => !aus().has(t.position)), lvZeile()!, rid, new Map()) : [];
-    ausfuehrenMehrere([...befehle, ...m], `Rechnung ${r.nummer} eingelesen`);
-    hinweis(`Rechnung ${r.nummer} angelegt${m.length ? `, ${m.length} ${m.length === 1 ? 'Menge' : 'Mengen'} ins Aufmaß` : ''} – ein Rückgängig nimmt alles zurück.`);
-    setOffen(null);
+    if (fehlt()) { hinweis(fehlt(), { art: 'fehler' }); return; }
+    const x = q()!, lvId = lvNeu() ? neueKennung() : lv(), angebot = ohneAuftrag() && mitAngebot();
+    const ohne = new Set(mengen().treffer.filter((t) => aus().has(t.position)).map((t) => t.oz));
+    const vh = angebotDa();
+    const e = rechnungKette(x.r, x.titel, {
+      lv: { id: lvId, ...(lvNeu() ? { neu: { name: name().trim(), nummer: nr(), gewerk: null } } : {}) }, positionen: lvNeu() || mitPositionen(),
+      angebot: angebot ? { bieter: firma()!, vorhanden: vh?.id ?? null, eingang: heuteIso() } : null, auftrag: angebot && mitAuftrag(),
+      rechnung: { art: art(), nummer: nummer().trim(), datum: datum(), betrag: betrag(), firma: firma(), eingang: heuteIso() }, ohne,
+    }, p.projekt, positionen(), vh ? lebende('angebot_preis').filter((a) => a.werte.angebot === vh.id).map((a) => ({ id: a.id, position: String(a.werte.position) })) : [], neueKennung, x.auslese);
+    ausfuehrenMehrere(e.befehle, `Rechnung ${nummer() || x.name} eingelesen`);
+    p.onZu();
+    hinweis([`Rechnung ${nummer() || ''} von ${verweisname('kontakt', firma()!)} angelegt`.replace('  ', ' '), lvNeu() ? `LV „${name().trim()}“ mit ${e.neuePositionen} Positionen` : e.neuePositionen ? `${e.neuePositionen} Positionen ins LV` : '',
+      angebot ? `${mitAuftrag() ? 'Auftrag' : 'Angebot'} mit ${e.preise} Preisen` : '', e.mengen ? `${e.mengen} Mengen ins Aufmaß` : ''].filter(Boolean).join(', ') + ' – rückgängig mit Strg+Z.');
+    // das Original zur Rechnung – über die Dokumentablage (Ordner nach der Rolle „Rechnungsprüfung“, Vorschaubild), eigener Schritt
+    if (original() && x.datei) dokumenteAblegen([x.datei], { zu: { objekt: 'rechnung', id: e.rechnung, titel: 'Rechnung', art: art() === 'schluss' ? 'schlussrechnung' : 'rechnung' }, direkt: true });
   };
+  const schieber = (titel: string, wert: () => boolean, setzen: (b: boolean) => void, gesperrt = false) =>
+    <FeldEingabe feld={{ name: titel, titel, art: 'ja_nein' }} wert={wert()} gesperrt={gesperrt} onWert={(w) => setzen(w === true)} />;
   return (
-    <Dialog titel={`Rechnung einlesen – ${p.name}`} gross onAbbrechen={() => setOffen(null)} geaendert={() => true}
-      knoepfe={<><button class="knopf" onClick={() => setOffen(null)}>Abbrechen</button>
-        <button class="knopf haupt" disabled={doppelt()} onClick={einlesen}>Einlesen</button></>}>
-      <div class="einlesen">
-        <p class="still-text">E-Rechnung {r.nummer} vom {r.datum ? r.datum.split('-').reverse().join('.') : '–'} · {r.firma || 'Firma nicht angegeben'}</p>
-        <div class="re-kopf">
-          <label>Firma<Auswahlliste titel="Firma" wert={firma()} optionen={[{ wert: '', titel: '– keine –' }, ...kontakte().map((k) => ({ wert: k.id, titel: String(k.werte.name ?? '') }))]}
-            onWert={(w) => { setFirma(w); if (!lv()) setLv(vorschlagLv(w)); }} /></label>
-          <label>Auftrag (LV)<Auswahlliste titel="Auftrag (LV)" wert={lv()} optionen={[{ wert: '', titel: '– keiner –' }, ...lvs().map((l) => ({ wert: l.id, titel: [l.werte.nummer, l.werte.name].filter(Boolean).join(' · ') }))]}
-            onWert={(w) => { setLv(w); setAus(new Set<string>()); }} /></label>
-          <label>Art<Auswahlliste titel="Art" wert={art()} optionen={RECHNUNGSARTEN} onWert={setArt} /></label>
+    <Dialog titel="Rechnung einlesen" gross onAbbrechen={p.onZu} geaendert={() => !!q()}
+      knoepfe={<><button type="button" class="knopf" onClick={p.onZu}>Abbrechen</button>
+        <button type="button" class="knopf haupt" disabled={!!fehlt()} title={fehlt() || undefined} onClick={einlesen}>Einlesen</button></>}>
+      <div class="einlesen formular">
+        <div class="reihe">
+          <button type="button" class="knopf" onClick={datei} disabled={liest()}>{liest() ? 'Wird gelesen …' : 'E-Rechnung, PDF, Scan, Foto oder Word …'}</button>
+          <button type="button" class="knopf" onClick={excel}>Excel oder CSV …</button>
+          <Show when={q()}><span class="still-text klein-text">{q()!.name}{q()!.erechnung ? ' · E-Rechnung' : ''} · {q()!.r.zeilen.length} Positionen</span></Show>
         </div>
-        <table ref={spaltenZiehbar('rechnung.einlesen')} class="einlesen-tabelle re-summen">
-          <tbody>
-            <tr><td>Leistungsstand netto (Summe der Positionen)</td><td class="zahl">{eur(r.netto)}</td></tr>
-            {r.abzuege.map((x) => <tr><td>{x.text}</td><td class="zahl">{eur(x.betrag)}</td></tr>)}
-            <tr><td>Umsatzsteuer · brutto</td><td class="zahl">{eur(r.ust)} · {eur(r.brutto)}</td></tr>
-            <tr><td>Zahlbetrag laut Firma</td><td class="zahl">{eur(r.zahlbetrag)}</td></tr>
-          </tbody>
-        </table>
-        <Show when={doppelt()}><p class="feld-fehler">Die Rechnung {r.nummer} ist schon eingelesen.</p></Show>
-        <Show when={lv() && r.zeilen.some((z) => z.oz)}>
-          <h3>Mengen ins Aufmaß („Menge laut Firma“)</h3>
-          <MengenTabelle treffer={mengen().treffer} fremd={mengen().fremd} positionen={positionen()} mengen={new Map()} aus={aus()} setAus={setAus} />
+        <Show when={q()}>
+          <div class="kette" role="group" aria-label="Was angelegt wird">
+            <section class="kette-glied">
+              <h4>Leistungsverzeichnis</h4>
+              <Auswahlliste titel="Auftrag (LV)" wert={lv()} optionen={[{ wert: NEU, titel: 'Neues LV aus der Rechnung' }, ...lvs().map((l) => ({ wert: l.id, titel: lvName(l.id) }))]} onWert={(w) => { setLv(w ? String(w) : NEU); setAus(new Set<string>()); }} />
+              <Show when={lvNeu()} fallback={<>{schieber(`Fehlende Positionen übernehmen (${fehlen()})`, mitPositionen, setMitPositionen, !fehlen())}
+                <p class="still-text klein-text">{mengen().treffer.length} Positionen passen über die OZ.{mengen().fremd.length ? ` Nicht im LV: ${mengen().fremd.slice(0, 12).join(', ')}${mengen().fremd.length > 12 ? ' …' : ''}` : ''}</p></>}>
+                <label class="feld"><span>Bezeichnung</span><input value={name()} onInput={(e) => setName(e.currentTarget.value)} /></label>
+                <p class="still-text klein-text">Nr. {nr()} · Titel und Positionen aus der Rechnung</p>
+              </Show>
+            </section>
+            <div class="kette-pfeil" aria-hidden="true">→</div>
+            <section class="kette-glied" classList={{ aus: ohneAuftrag() && !mitAngebot() }}>
+              <h4>Angebot und Auftrag</h4>
+              <Show when={ohneAuftrag()} fallback={<p class="still-text klein-text">Auftrag an {verweisname('kontakt', String(auftrag()!.werte.bieter ?? ''))} – geprüft wird mit dessen Preisen.</p>}>
+                {schieber(mitAngebot() ? 'Preise der Rechnung als Angebot' : 'aus – ohne Angebot', mitAngebot, setMitAngebot)}
+                <Show when={mitAngebot()}>{schieber('beauftragt (Auftrag mit diesen Preisen)', mitAuftrag, setMitAuftrag)}
+                  <p class="still-text klein-text">{angebotDa() ? 'Die Firma hat schon ein Angebot in diesem LV – die Preise werden ersetzt.' : 'Die Firma kommt als Bieter:in ins LV.'}</p></Show>
+                <Show when={!mitAngebot() || !mitAuftrag()}><p class="still-text klein-text">Ohne Auftrag lässt sich die Rechnung erst prüfen, wenn das LV vergeben ist.</p></Show>
+              </Show>
+            </section>
+            <div class="kette-pfeil" aria-hidden="true">→</div>
+            <section class="kette-glied">
+              <h4>Rechnung</h4>
+              <Auswahlliste titel="Firma" platzhalter="Firma suchen …" wert={firma()} optionen={kontakte().map((k) => ({ wert: k.id, titel: [k.werte.name, k.werte.gewerk].filter(Boolean).join(' – ') }))}
+                onWert={(w) => { setFirma(w ? String(w) : null); if (lvNeu() || !lv()) { const v = lvVorschlag(w ? String(w) : null); if (v) setLv(v); } }} />
+              <Auswahlliste titel="Art" wert={art()} optionen={RECHNUNGSARTEN} onWert={(w) => setArt(String(w ?? 'abschlag'))} />
+              <FeldEingabe feld={{ name: 'nummer', titel: 'Rechnungsnummer', art: 'text' }} wert={nummer()} onWert={(w) => setNummer(String(w ?? ''))} />
+              <FeldEingabe feld={{ name: 'datum', titel: 'Rechnungsdatum', art: 'datum' }} wert={datum()} onWert={(w) => setDatum(String(w ?? ''))} />
+              <FeldEingabe feld={{ ...modell('rechnung').felder.find((f) => f.name === 'betrag')!, titel: 'Leistungsstand netto laut Firma (kumuliert) in €' }} wert={betrag()} onWert={(w) => setBetrag(w == null || w === '' ? null : Number(w))} />
+              <Show when={q()!.datei}>{schieber('Original zur Rechnung legen (Projektordner)', original, setOriginal)}</Show>
+            </section>
+          </div>
+          <Show when={doppelt()}><p class="feld-fehler">Die Rechnung {nummer()} ist schon eingelesen.</p></Show>
+          <table ref={spaltenZiehbar('rechnung.einlesen')} class="einlesen-tabelle re-summen"><tbody>
+            <tr><td>Leistungsstand netto (Summe der Positionen)</td><td class="zahl">{eur(q()!.r.netto)}</td></tr>
+            <For each={q()!.r.abzuege}>{(x) => <tr><td>{x.text}</td><td class="zahl">{eur(x.betrag)}</td></tr>}</For>
+            <tr><td>Umsatzsteuer · brutto</td><td class="zahl">{eur(q()!.r.ust)} · {eur(q()!.r.brutto)}</td></tr>
+          </tbody></table>
+          <Show when={!lvNeu() && lv() && q()!.r.zeilen.some((z) => z.oz)}>
+            <h3>Mengen ins Aufmaß („Menge laut Firma“)</h3>
+            <MengenTabelle treffer={mengen().treffer} fremd={mengen().fremd} positionen={positionen() as Zeile[]} mengen={new Map()} aus={aus()} setAus={setAus} />
+          </Show>
         </Show>
       </div>
     </Dialog>
@@ -91,5 +174,5 @@ function Fenster(p: { name: string; projekt: string; r: ERechnung }) {
 }
 
 export function RechnungEinlesen() {
-  return <Show when={offen()}>{(o) => <Fenster name={o().name} projekt={o().projekt} r={o().r} />}</Show>;
+  return <Show when={offen()} keyed>{(o) => <Fenster projekt={o.projekt} lv={o.lv} onZu={() => setOffen(null)} />}</Show>;
 }

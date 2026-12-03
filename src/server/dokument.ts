@@ -3,6 +3,7 @@
 // (ablage.ts: ablegen; der Testserver behält es im Speicher des Bauportals), das Vorschaubild in die Datenbank,
 // das Dokument als Objekt wie alle anderen (Löschen, Rückgängig). Was daraus wird (Rechnung, Angebot …), legt die Oberfläche an.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { zahlenDerZeile } from '../module/ava/rechnungimport';
 import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import { KENNUNG } from '../kern/modell';
@@ -67,7 +68,8 @@ export function dokumentRouten(app: FastifyInstance, e: { db: Db; register: Modu
     if (!daten.length || daten.length > GRENZE) return reply.code(400).send({ fehler: 'Die Datei fehlt oder ist größer als 40 MB' });
     try {
       const w = await woerterLesen(name, daten), zeilen = zeilenAus(w.seiten);
-      return { seiten: w.seiten.map((s) => ({ bild: s.bild })), ocr: w.ocr, zeilen: zeilen.map(({ woerter: _w, ...z }) => z), vorschlag: lvAusZeilen(zeilen, w.seiten.length) };
+      // je Zeile die Zahlen mit ihrer Stelle (Rechnung prüfen im Dokument: geprüfte Werte über den Zahlen der Firma)
+      return { seiten: w.seiten.map((s) => ({ bild: s.bild })), ocr: w.ocr, zeilen: zeilen.map(({ woerter, ...z }) => ({ ...z, zahlen: zahlenDerZeile(woerter) })), vorschlag: lvAusZeilen(zeilen, w.seiten.length) };
     } catch (err) { return fehler(reply, err); }
   });
 
