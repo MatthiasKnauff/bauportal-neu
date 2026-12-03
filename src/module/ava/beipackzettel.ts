@@ -363,6 +363,9 @@ export const rechnung: ObjektModell = {
     { name: 'abgelegt', spalte: true, titel: 'Geprüft abgelegt (Pfad · Zeitpunkt)', art: 'text', verborgen: true },
     // aus der Datei der Firma gelesen (rechnungimport.Auslese): wo ihre Zahlen im Dokument stehen – für „Prüfen im Dokument“
     { name: 'auslese', titel: 'Stellen im Dokument der Firma', art: 'langtext', verborgen: true, grenze: 400000 },
+    // Sperre nach dem Versand der Freigabe (wie bisher): Notizen bleiben, wie sie verschickt sind – bis eine Korrekturversion beginnt
+    { name: 'korrektur_am', titel: 'Korrekturversion seit', art: 'text', verborgen: true },
+    { name: 'pruef_zusatz', titel: 'Zusatz im Dateinamen der Freigabe (Korrektur: „NEU“)', art: 'text', verborgen: true },
     { name: 'faellig', spalte: true, titel: 'Zahlung fällig am', art: 'datum', gruppe: 'Prüfung' },
     // tatsächlich gezahlt (wie im bisherigen Bauportal): weniger als freigegeben → die nächste Rechnung holt den Rest nach; Skonto gilt als bezahlt
     { name: 'bezahlt_am', spalte: true, titel: 'Bezahlt am', art: 'datum', kartenBreite: 3, gruppe: 'Zahlung' },
@@ -537,8 +540,9 @@ export const ava: Beipackzettel = {
   }, {
     // Rechnungsfreigabe (wie im bisherigen Bauportal): Freigabe mit Zahlbetrag, dazu wählbar Prüfblatt und Massenermittlung –
     // „Im Projektordner ablegen“ legt die geprüfte Rechnung ab und vermerkt das an ihr
+    // Korrekturversion: „GEPRÜFT NEU“ (pruef_zusatz) – die verschickte Fassung bleibt
     id: 'ava.freigabe', titel: 'Rechnungsfreigabe', objekt: 'rechnung', vermerk: 'abgelegt',
-    dateiname: '{datum} Rechnungsfreigabe {firma} Nr. {nummer} GEPRÜFT', fuss: '{buero} · Rechnungsfreigabe {nummer}', rolle: 'rechnungspruefung', ersetzen: true,
+    dateiname: '{datum} Rechnungsfreigabe {firma} Nr. {nummer} GEPRÜFT {pruef_zusatz}', fuss: '{buero} · Rechnungsfreigabe {nummer}', rolle: 'rechnungspruefung', ersetzen: true,
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },
       { id: 'titel', art: 'titel', text: 'Rechnungsfreigabe', unter: '{firma} · Rechnung Nr. {nummer}' },

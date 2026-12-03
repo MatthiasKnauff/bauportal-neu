@@ -14,6 +14,12 @@ import { Dialog } from './baukasten/dialog';
 /** Was die Sicht hat, als Abrechnung (dieselbe Rechnung wie im Ausdruck). */
 const hole = (o: string, f: string, w: string) => lebende(o).filter((k) => (f === 'id' ? k.id : String(k.werte[f] ?? '')) === w);
 export { ausleseVon };
+/** Wann die Rechnungsfreigabe dieser Rechnung zuletzt per Mail hinausging (Postausgang, verschickt) – leer: noch nicht. */
+export const freigabeVerschickt = (r: Zeile) => lebende('nachricht').filter((n) => n.werte.stand === 'verschickt' && String(n.werte.anhaenge ?? '').split('\n').includes(`druck|ava.freigabe|${r.id}`))
+  .map((n) => String(n.werte.verschickt_am ?? '')).sort().at(-1) ?? '';
+/** Sperre wie bisher: verschickt ist verschickt – Notizen bleiben so, bis eine Korrekturversion beginnt (danach „GEPRÜFT NEU“). */
+export const notizenGesperrt = (r: Zeile) => { const v = freigabeVerschickt(r), k = String(r.werte.korrektur_am ?? ''); return !!v && !(k && k > v); };
+
 /** Das Dokument der Firma bei der Rechnung (PDF). */
 export const dokumentDer = (r: Zeile) => lebende('dokument').filter((d) => d.werte.bezug_objekt === 'rechnung' && d.werte.bezug === r.id && /\.pdf$/i.test(String(d.werte.name ?? '')))
   .sort((a, b) => String(b.werte.eingang ?? '').localeCompare(String(a.werte.eingang ?? '')))[0];
@@ -31,7 +37,9 @@ export function RechnungImDokument(p: { r: Zeile }): JSX.Element {
   const zeichenAuf = (n: number) => <For each={Z().z.filter((z) => z.seite === n)}>{(z) => <span class="re-dok-zeichen" classList={{ ok: z.ok }} style={{ left: prozent(z.x), top: prozent(z.y) }} aria-label={z.ok ? 'stimmt' : 'korrigiert'}>{z.ok ? '✔' : '✘'}</span>}</For>;
   // Notizen (wie bisher L1): mit der Maus einen Rahmen ziehen, Text dazu – „nur intern“ bleibt aus der Prüf-PDF; Klick ändert oder löscht
   const notizen = createMemo(() => lebende('rechnung_notiz').filter((x) => x.werte.rechnung === p.r.id));
-  const schreiben = () => darf('rechnung_notiz', 'schreiben');
+  const gesperrt = () => notizenGesperrt(p.r), schreiben = () => darf('rechnung_notiz', 'schreiben') && !gesperrt();
+  const [korrigieren, setKorrigieren] = createSignal(false);
+  const jetzt = () => { const d = new Date(), z = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`; };
   const [zug, setZug] = createSignal<{ seite: number; x0: number; y0: number; x1: number; y1: number } | null>(null);
   const [offen, setOffen] = createSignal<{ id?: string; seite: number; rahmen: string; text: string; intern: boolean } | null>(null);
   const runter = (e: PointerEvent, seite: number) => {
@@ -61,6 +69,13 @@ export function RechnungImDokument(p: { r: Zeile }): JSX.Element {
   </>;
   return (
     <Show when={dok()}>
+      <Show when={korrigieren()}>
+        <Dialog titel="Korrekturversion beginnen" onAbbrechen={() => setKorrigieren(false)}
+          knoepfe={<><button type="button" class="knopf" data-abbrechen>Abbrechen</button><button type="button" class="knopf haupt" onClick={() => { ausfuehren({ objekt: 'rechnung', art: 'aendern', objektId: p.r.id, werte: { korrektur_am: jetzt(), pruef_zusatz: 'NEU' } }, 'Korrekturversion der Prüfung'); setKorrigieren(false); }}>Korrekturversion beginnen</button></>}>
+          <p>Die Rechnungsprüfung ist verschickt ({freigabeVerschickt(p.r).split(' ')[0]!.split('-').reverse().join('.')}) und bleibt so abgelegt.</p>
+          <p>Für Änderungen eine Korrekturversion beginnen? Die verschickte Fassung bleibt unverändert; die Korrektur wird neu abgelegt („GEPRÜFT NEU“).</p>
+        </Dialog>
+      </Show>
       <Show when={offen()}>{(o) => (
         <Dialog titel={o().id ? 'Notiz' : 'Notiz zum Rahmen'} onAbbrechen={() => setOffen(null)} geaendert={() => !!o().text.trim()}
           knoepfe={<><Show when={o().id}><button type="button" class="knopf" onClick={() => { ausfuehren({ objekt: 'rechnung_notiz', art: 'loeschen', objektId: o().id! }, 'Notiz gelöscht'); setOffen(null); }}>Löschen</button></Show>
@@ -76,6 +91,8 @@ export function RechnungImDokument(p: { r: Zeile }): JSX.Element {
         <Show when={ausleseVon(p.r)} fallback={<p class="still-text klein-text">Zu diesem Dokument sind keine Stellen gelesen – die Korrekturen erscheinen, wenn die Rechnung mit „Rechnung einlesen …“ kommt.</p>}>
           <p class="still-text klein-text">Rot über der Zahl der Firma: was die Prüfung ergibt (Aufmaß, Auftragspreise). Geprüft wird im Aufmaß – jede Änderung steht sofort hier. Mit der Maus einen Rahmen ziehen: Notiz dazu.</p>
         </Show>
+        <Show when={gesperrt()}><p class="hinweis-kasten re-dok-sperre">Verschickt am {freigabeVerschickt(p.r).split(' ')[0]!.split('-').reverse().join('.')} – Notizen bleiben, wie sie verschickt sind.
+          <Show when={darf('rechnung', 'schreiben')}> <button type="button" class="knopf klein" onClick={() => setKorrigieren(true)}>Korrekturversion beginnen …</button></Show></p></Show>
         <Show when={pdf()} fallback={<p class="still-text">Wird geladen …</p>}>{(b) => <div class="re-dok-seiten"><PdfAnsicht inhalt={b()} titel={String(dok()!.werte.name ?? 'Rechnung')} aufSeite={(n) => <>{notizenAuf(n)}{auf(n)}{zeichenAuf(n)}</>} /></div>}</Show>
       </details>
     </Show>

@@ -87,6 +87,15 @@ await notiz(0.06, 'Anschrift der Firma prüfen', false); await notiz(0.4, 'Rück
   const { execFileSync } = await import('node:child_process');
   const text = execFileSync('pdftotext', ['-layout', '/tmp/pruef/freigabe.pdf', '-']).toString(), seiten = Number(/Pages:\s+(\d+)/.exec(execFileSync('pdfinfo', ['/tmp/pruef/freigabe.pdf']).toString())?.[1]);
   ok(x.ok() && seiten >= 2 && /Rechnungsfreigabe/.test(text) && /Rechnung Nr\. R-2026-77/.test(text) && /Zahlbetrag lt\. Prüfung: [\d.]+,\d\d €/.test(text) && /1\.375,00/.test(text) && /Anschrift der Firma/.test(text) && !/Bauleitung intern/.test(text), `Prüf-PDF: Freigabe und die Rechnung der Firma mit Korrekturen und Notiz (ohne die interne) (${seiten} Seiten)`); }
+// Sperre wie bisher: ist die Freigabe verschickt, bleiben die Notizen – bis eine Korrekturversion beginnt (dann „GEPRÜFT NEU“)
+await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'nachricht', art: 'anlegen', objektId: crypto.randomUUID(), werte: { an: 'bauherr@beispiel.de', betreff: 'Rechnungsfreigabe', text: '-', stand: 'verschickt', verschickt_am: '2026-12-03 10:00', anhaenge: `druck|ava.freigabe|${r.id}` } }] } });
+await a.waitForTimeout(800);
+ok(await dok.locator('.re-dok-sperre').count() === 1 && await dok.locator('.re-dok-notiz').first().isDisabled(), 'verschickt: Hinweis, Notizen gesperrt');
+await dok.getByRole('button', { name: 'Korrekturversion beginnen …' }).click();
+await a.getByRole('dialog', { name: 'Korrekturversion beginnen' }).getByRole('button', { name: 'Korrekturversion beginnen' }).click(); await a.waitForTimeout(600);
+ok(await dok.locator('.re-dok-sperre').count() === 0 && await dok.locator('.re-dok-notiz').first().isEnabled(), 'Korrekturversion: Notizen wieder änderbar');
+{ const x = await a.request.post(B + '/api/druck/pdf', { data: { ausdruck: 'ava.freigabe', objekt: r.id } });
+  ok(/GEPR%C3%9CFT%20NEU\.pdf/.test(x.headers()['content-disposition'] ?? ''), 'Dateiname der Korrektur: „… GEPRÜFT NEU.pdf“ – ' + decodeURIComponent((x.headers()['content-disposition'] ?? '').split("''")[1] ?? '')); }
 // zu einer schon angelegten Rechnung die Rechnung der Firma dazulegen (wie bisher Schritt 1 „PDF lesen“)
 const r2 = crypto.randomUUID();
 await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'rechnung', art: 'anlegen', objektId: r2, werte: { projekt, lv: lv.id, firma, art: 'abschlag', datum: '2026-12-02', eingang: '2026-12-03', status: 'offen' } }] } });

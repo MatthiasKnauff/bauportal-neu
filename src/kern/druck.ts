@@ -713,7 +713,8 @@ export const schriftgroesse = (e: Einstellungen) => (SCHRIFT[e['seite.schrift'] 
 /** Fußzeile links – legt die Vorlage fest (nicht die Druckvorschau, 27.11.2026); eine Zeile je Zeile der Vorlage (z. B. darunter die Anschrift des Büros). */
 export const fusszeile = (a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Einstellungen) =>
   vorlageVon(a, e, d.layout).fuss.split('\n').map((z) => einsetzen(z, m, d)).filter(Boolean).join('\n');
-export const dateiname = (a: Ausdruck, m: ObjektModell, d: Druckdaten) => (einsetzen(a.dateiname, m, d).replace(/[\\/:*?"<>|]+/g, '-') || a.titel) + '.pdf';
+// leere Platzhalter hinterlassen keine doppelten oder Leerzeichen am Ende („… GEPRÜFT .pdf“)
+export const dateiname = (a: Ausdruck, m: ObjektModell, d: Druckdaten) => (einsetzen(a.dateiname, m, d).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim() || a.titel) + '.pdf';
 
 /** Die ganze Seite für das PDF: A4, Ränder, Fußzeile mit Seitenzahl auf jeder Seite. Lädt nichts von außen. */
 /** skizze: die Striche, die über diesem Ausdruck liegen (kern/skizze.ts) – nur, wenn sie mitgedruckt werden sollen. */
