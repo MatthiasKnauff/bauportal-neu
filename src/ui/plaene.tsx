@@ -18,6 +18,7 @@ import { Seitenliste } from './baukasten/seitenliste';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { auswahlAnlegen } from './baukasten/auswahl';
 import { DateiKarte, vorschauAdresse } from './dateien';
+import { dateiZeigen } from './baukasten/ansehen';
 import { dateiZiel } from '../kern/skizze';
 import { zeichnerVon } from './baukasten/skizze';
 import { groesse } from './ordnerfenster';
@@ -39,11 +40,12 @@ const PLAENE: ObjektModell = {
   name: 'plan_liste', titel: 'Plan', titelMehrzahl: 'Pläne', anzeigeFeld: 'titel', rechte: { lesen: [], schreiben: [], loeschen: [] },
   felder: [
     { name: 'nr', titel: 'Plan-Nr.', art: 'text', inListe: true, breite: 130 }, { name: 'index', titel: 'Index', art: 'text', inListe: true, breite: 64 },
-    { name: 'titel', titel: 'Titel', art: 'text', inListe: true, breite: 300 }, { name: 'geaendert', titel: 'Datum', art: 'text', inListe: true, breite: 100 },
-    { name: 'gewerk', titel: 'Gewerk', art: 'text', inListe: true, breite: 150 }, { name: 'versendet', titel: 'Versendet', art: 'text', inListe: true, breite: 170 },
+    { name: 'titel', titel: 'Titel', art: 'text', inListe: true, breite: 420 }, { name: 'geaendert', titel: 'Datum', art: 'text', inListe: true, breite: 100 },
+    { name: 'gewerk', titel: 'Gewerk', art: 'text', inListe: true, breite: 190 }, { name: 'versendet', titel: 'Versendet', art: 'text', inListe: true, breite: 170 },
     { name: 'phase', titel: 'Phase', art: 'text', breite: 140 }, { name: 'planart', titel: 'Planart', art: 'text', breite: 130 },
     { name: 'cad', titel: 'CAD', art: 'text', breite: 60 },
-    { name: 'markiert', titel: 'Markiert', art: 'text', inListe: true, breite: 150 },   // wie bisher „📌 markiert“: wer auf dem Plan skizziert hat
+    { name: 'markiert', titel: 'Markiert', art: 'text', inListe: true, breite: 230 },   // wie bisher „📌 markiert“: wer auf dem Plan skizziert hat
+    { name: 'staende', titel: 'Stände', art: 'text', inListe: true, breite: 64 },        // wie bisher ▸ n: ältere Stände dieses Plans aufklappen
   ],
 };
 
@@ -81,6 +83,7 @@ export function PlaeneAnsicht(): JSX.Element {
   const [suche, setSuche] = createSignal('');
   const [gewaehlt, setGewaehlt] = createSignal<string | null>(null);
   const [aeltere, setAeltere] = createSignal(holen('plaene.aeltere', false));
+  const [offen, setOffen] = createSignal<Set<string>>(new Set());   // je Plan die älteren Stände aufgeklappt (wie bisher ▸ n)
   const [mitCad, setMitCad] = createSignal(false);
   const auswahl = auswahlAnlegen();
   let rahmen!: RahmenSteuer;
@@ -122,7 +125,7 @@ export function PlaeneAnsicht(): JSX.Element {
   type Z = { id: string; p: Plan; s: Stand; alt: boolean };
   const alleZeilen = createMemo((): Z[] => plaene().flatMap((p) => {
     const mit = p.staende.filter((s) => s.pdf);
-    return mit.map((s, i) => ({ id: `${p.key}#${s.index}`, p, s, alt: i > 0 })).filter((z) => !z.alt || aeltere());
+    return mit.map((s, i) => ({ id: `${p.key}#${s.index}`, p, s, alt: i > 0 })).filter((z) => !z.alt || aeltere() || offen().has(p.key));
   }));
   const nachId = createMemo(() => new Map(alleZeilen().map((z) => [z.id, z])));
   const werteVon = (z: Z, art: string): string[] => art === 'gewerk' ? [z.p.gewerk || 'ohne Gewerk']
@@ -153,15 +156,33 @@ export function PlaeneAnsicht(): JSX.Element {
     nr: z.p.frei ? '' : [z.p.kennung, z.p.nr].filter(Boolean).join(' '), index: z.p.frei ? '' : z.s.index || '–', titel: z.alt ? `älterer Stand · ${z.p.titel}` : z.p.titel,
     geaendert: datum(z.s.pdf!.geaendert), gewerk: z.p.gewerk || 'ohne Gewerk', versendet: v ? `✓ ${tag(v.datum)} ${v.an}` : '', phase: [z.p.phase, z.p.phaseName].filter(Boolean).join(' '),
     planart: [z.p.planartName, z.p.geschoss].filter(Boolean).join(' '), cad: z.s.cad.length ? String(z.s.cad.length) : '',
-    markiert: markiert(z.s).map((x) => x.name).join(', ') } }; }
+    markiert: markiert(z.s).map((x) => x.name).join(', '), staende: z.alt ? 'älterer Stand' : String(Math.max(0, z.p.staende.filter((s) => s.pdf).length - 1) || '') } }; }
   const zeilen = createMemo((): Zeile[] => treffer().map(zeileVon));
+  // Zellen wie bisher (03.12.2026: wie im alten Portal, mit der Filterzeile des neuen): Titel mit Planart, Datei (Größe, Datum, Kopien)
+  // und CAD darunter; Gewerk zum Wählen oder Eintippen mit dem Grund darunter; Versand mit Empfänger:in; je Plan die älteren Stände (▸ n)
+  const oeffnen = (d: Datei) => dateiZeigen([{ name: name(d.pfad), url: adresse(d.pfad), laden: adresse(d.pfad, true), skizze: { projekt: projekt()!.id, ziel: dateiZiel(d.pfad) } }], name(d.pfad));
+  const quelleText = (q: string) => (q === 'zugeordnet' ? 'von Hand zugeordnet' : q ? `erkannt: ${q}` : 'nicht erkannt');
   const zelle = (f: { name: string }, z: Zeile): JSX.Element | undefined => {
     const x = nachId().get(z.id);
     if (!x) return undefined;
     if (f.name === 'index') return x.p.frei ? <span /> : <span class="pl-idx" classList={{ ohne: !x.s.index }} title={x.s.index ? `Index ${x.s.index}` : 'Ursprungsplan (ohne Index)'}>{x.s.index || '–'}</span>;
-    if (f.name === 'gewerk') return <span classList={{ 'still-text': !x.p.gewerk }} title={x.p.gewerkQuelle}>{x.p.gewerk || 'ohne Gewerk'}</span>;
-    if (f.name === 'markiert') { const m = markiert(x.s); return m.length ? <span title={m.map((y) => `${y.name}: ${y.anzahl} ${y.anzahl === 1 ? 'Markierung' : 'Markierungen'}, zuletzt ${zeit(y.zuletzt)}`).join('\n')}>📌 {m.map((y) => y.name).join(', ')}</span> : <span class="still-text">–</span>; }
-    if (f.name === 'versendet') { const v = versendet(x.s); return v.length ? <span class="gut-text" title={v.map((y) => `${tag(y.datum)} an ${y.an}`).join('\n')}>✓ {tag(v[0]!.datum)} {v[0]!.an}{v.length > 1 ? ` (+${v.length - 1})` : ''}</span> : <span class="still-text">–</span>; }
+    if (f.name === 'titel') return <div class="pl-zelle">
+      <b>{x.p.titel}</b>
+      <Show when={x.p.phaseName || x.p.planartName}><small class="still-text">{[x.p.phaseName, [x.p.planartName, x.p.geschoss].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}</small></Show>
+      <Show when={x.s.pdf}>{(d) => <small><a href={adresse(d().pfad)} onClick={(e) => { e.preventDefault(); e.stopPropagation(); oeffnen(d()); }}>{name(d().pfad)}</a>
+        <span class="still-text"> · {groesse(d().groesse)} · {datum(d().geaendert)}{x.s.kopien ? ` · ${x.s.kopien} weitere ${x.s.kopien === 1 ? 'Kopie' : 'Kopien'}` : ''}</span></small>}</Show>
+      <Show when={x.s.cad.length}><small class="still-text">CAD: <For each={x.s.cad}>{(c, i) => <>{i() ? ', ' : ''}<a href={adresse(c.pfad, true)} download={name(c.pfad)} onClick={(e) => e.stopPropagation()} title={name(c.pfad)}>{name(c.pfad).split('.').pop()!.toUpperCase()}</a></>}</For></small></Show>
+    </div>;
+    if (f.name === 'gewerk') return <div class="pl-zelle" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+      <Auswahlliste titel="Gewerk" platzhalter="Gewerk wählen oder eintippen" optionen={[{ wert: '', titel: 'erkennen (Kennung, Stichwort)' }, ...gewerkWahl()]} gesperrt={!darf('plan_gewerk', 'schreiben')}
+        wert={zuordnung()[x.p.key] ?? (x.p.gewerk || null)} onWert={(w) => gewerkSetzen(x.p, w)} neu={{ titel: 'als Gewerk nehmen', tun: (t) => gewerkSetzen(x.p, t.trim()) }} />
+      <small class="still-text">{quelleText(x.p.gewerkQuelle)}</small>
+    </div>;
+    if (f.name === 'markiert') { const m = markiert(x.s); return m.length ? <span class="pl-mark" title={m.map((y) => `${y.name}: ${y.anzahl} ${y.anzahl === 1 ? 'Markierung' : 'Markierungen'}, zuletzt ${zeit(y.zuletzt)}`).join('\n')}>📌 markiert · {tag(m[0]!.zuletzt)} · {m.map((y) => y.name).join(', ')}</span> : <span class="still-text">–</span>; }
+    if (f.name === 'versendet') { const v = versendet(x.s); return v.length ? <div class="pl-zelle gut-text" title={v.map((y) => `${tag(y.datum)} an ${y.an}`).join('\n')}><span>✓ {tag(v[0]!.datum)}</span><small>{v[0]!.an}{v.length > 1 ? ` (+${v.length - 1})` : ''}</small></div> : <small class="still-text">noch nicht versendet</small>; }
+    if (f.name === 'staende') { const n = x.p.staende.filter((st) => st.pdf).length - 1; return x.alt ? <span class="still-text">älterer Stand</span> : n > 0
+      ? <button type="button" class="knopf mini still pl-staende-knopf" aria-expanded={offen().has(x.p.key)} title={`${n} ältere ${n === 1 ? 'Stand' : 'Stände'} ${offen().has(x.p.key) ? 'zuklappen' : 'zeigen'}`}
+        onClick={(e) => { e.stopPropagation(); const o = new Set(offen()); if (o.has(x.p.key)) o.delete(x.p.key); else o.add(x.p.key); setOffen(o); }}>{offen().has(x.p.key) ? '▾' : '▸'} {n}</button> : <span />; }
     return undefined;
   };
   const gewaehlte = () => alleZeilen().filter((z) => auswahl.hat(z.id));
@@ -244,7 +265,7 @@ export function PlaeneAnsicht(): JSX.Element {
           <Show when={!stoerung()} fallback={leer(stoerung())}>
             <Show when={daten()} fallback={leer('Der Projektordner wird gelesen …')}>
               <div class="pl-liste">
-                <Tabelle modell={PLAENE} zeilen={zeilen()} gewaehlt={gewaehlt()} reihenfolgeFest auswahl={auswahl} zelle={zelle}
+                <Tabelle modell={PLAENE} zeilen={zeilen()} gewaehlt={gewaehlt()} reihenfolgeFest auswahl={auswahl} zelle={zelle} zeilenHoehe={84}
                   filter={spaltenText()} onFilter={(f, t) => setSpaltenText({ ...spaltenText(), [f]: t })}
                   onFilterFest={(f, t) => { if (t.trim()) setBed(enthaeltDazu(bed(), `f:${f}`, t)); setSpaltenText({ ...spaltenText(), [f]: '' }); }}
                   filterWerte={(f) => [...new Set(alleZeilen().map((z) => spalteWert(z, f.name)))]}

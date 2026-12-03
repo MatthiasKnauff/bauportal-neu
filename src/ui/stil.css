@@ -349,7 +349,7 @@ main { flex: 1; min-height: 0; display: flex; }
 :where(th[data-spalte]) { position: relative; }   /* ohne Gewicht: eine fest stehende Zelle (position: sticky) hält den Griff ebenso */
 th[data-spalte] > .griff { position: absolute; right: 0; top: 0; bottom: 0; width: calc(8 * var(--px)); cursor: col-resize; }
 th[data-spalte] > .griff:hover, th[data-spalte] > .griff:active { background: var(--akzent-hell); border-right: 2px solid var(--akzent); }
-.tabelle td { height: calc(37 * var(--px)); padding-top: 0; padding-bottom: 0; }
+.tabelle td { height: calc(var(--zeile, 37) * var(--px)); padding-top: 0; padding-bottom: 0; }
 .tabelle tbody tr[aria-hidden] { cursor: default; } .tabelle tbody tr[aria-hidden]:hover { background: none; }
 .reiter { flex: none; width: calc(34 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(12 * var(--px)) * var(--rund)); background: var(--flaeche); cursor: pointer; padding: calc(12 * var(--px)) 0; display: flex; justify-content: center; }
 .reiter span { writing-mode: vertical-rl; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: 100%; }
@@ -2496,6 +2496,16 @@ tr.im-korb > td:first-child { box-shadow: inset calc(3 * var(--px)) 0 0 var(--ak
 .einladen h3 { margin: calc(6 * var(--px)) 0 0; font-size: calc(14 * var(--px)); }
 .einladen-leute, .einladen-wege { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); }
 .einladen-wege a.knopf { text-decoration: none; }
+/* Pläne wie bisher: mehrzeilige Zellen (Tabelle mit zeilenHoehe) */
+.pl-zelle { display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 0; line-height: 1.3; }
+.pl-zelle > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-zelle small { font-size: .8em; } .pl-zelle a { color: var(--akzent); }
+.pl-zelle .auswahlliste { max-width: 100%; }
+.pl-mark { display: inline-block; padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--gefahr) 12%, var(--flaeche)); color: var(--gefahr); font-size: .8em; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.einladen-leute .chip.da::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--gut); margin-right: 5px; vertical-align: middle; }
+.einladen-extern { display: flex; flex-direction: column; gap: calc(8 * var(--px)); padding: calc(10 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: var(--still-hell); }
+.einladen-neu { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); align-items: center; } .einladen-neu input { flex: 1 1 calc(240 * var(--px)); }
+.einladen-links .chip { display: inline-flex; align-items: center; gap: 4px; margin: 2px 4px 2px 0; }
 /* Pläne (Planversand wie bisher): Index als Marke, ältere Stände blass, Leiste der Auswahl unter der Tabelle */
 .pl-liste { display: flex; flex-direction: column; min-height: 0; height: 100%; }
 .pl-liste > .tabelle-rahmen, .pl-liste > div:first-child { flex: 1; min-height: 0; }

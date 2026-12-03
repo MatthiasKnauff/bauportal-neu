@@ -21,7 +21,7 @@ import { holen, merken } from '../unterbau/speicher';
 
 const vergleich = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
 /** Zeilenhöhe wie in stil.css (.tabelle td) – mit dem Maßstab der Oberfläche */
-const ZEILENHOEHE = () => masz(37);
+const ZEILE_AB_WERK = 37;
 /** Diese Feldarten lassen sich in der Zelle schreiben; Ja/Nein schaltet der Doppelklick um. Alles andere öffnet die Karte. */
 const IN_ZELLE = ['text', 'zahl', 'datum', 'email', 'telefon'];
 
@@ -121,10 +121,12 @@ export function Tabelle(p: {
   summeTitel?: string;
   spaltenSatz?: Spaltensatz;                    // ein benannter Satz Spalten (z. B. Reiter der Türliste) – eigene Auswahl, Reihenfolge, Breiten
   gruppenKopf?: boolean;                        // über den Spaltenköpfen die Gruppen der Felder (Lage, Element, Maße …); Klick klappt eine Gruppe zu
+  zeilenHoehe?: number;                         // Stellschraube: höhere Zeilen für mehrzeilige Zellen (z. B. Pläne wie bisher) – ab Werk 37
   zeilenNummern?: boolean;                      // vorn die laufende Nummer der Zeile (wie in Excel)
   festeSpalten?: string[];                      // diese Spalten (vorn) bleiben beim waagerechten Rollen stehen
   excel?: ExcelBedienung;                       // Bedienung wie in Excel: Bereiche markieren, kopieren/einfügen (auch aus Excel), ausfüllen, Kontextmenü
 }) {
+  const ZEILENHOEHE = () => masz(p.zeilenHoehe ?? ZEILE_AB_WERK);
   const m = p.modell;
   const spalten = spaltenFuer(m, p.spaltenSatz);
   // Gruppen zugeklappt (Stellschraube gruppenKopf): je Tabelle und Spaltensatz gemerkt; statt der Spalten steht ein schmaler Streifen
@@ -359,7 +361,7 @@ export function Tabelle(p: {
         onCopy={(e) => { if (!p.excel || !bereich() || inArbeit()) return; e.preventDefault(); e.clipboardData?.setData('text/plain', kopieren()); }}
         onCut={(e) => { if (!p.excel || !bereich() || inArbeit()) return; e.preventDefault(); e.clipboardData?.setData('text/plain', kopieren()); leeren(); }}
         onPaste={(e) => { if (!p.excel || !bereich() || inArbeit()) return; e.preventDefault(); einfuegen(e.clipboardData?.getData('text/plain') ?? ''); }} onScroll={() => { if (!handy()) setRollen({ oben: kasten.scrollTop, hoehe: kasten.clientHeight }); }}>
-        <table class="tabelle" classList={{ "mit-gruppen": !!p.gruppenKopf, 'eigene-breiten': spalten.eigeneBreiten() }} style={{ width: `${breite()}px` }}>
+        <table class="tabelle" classList={{ "mit-gruppen": !!p.gruppenKopf, 'eigene-breiten': spalten.eigeneBreiten() }} style={{ width: `${breite()}px`, ...(p.zeilenHoehe ? { '--zeile': String(p.zeilenHoehe) } : {}) }}>
           <colgroup><Show when={p.auswahl}><col style={{ width: `${HAKEN()}px` }} /></Show><Show when={p.zeilenNummern}><col style={{ width: `${NUMMER()}px` }} /></Show><For each={gezeigt()}>{(f) => <col style={{ width: `${spaltenbreite(f)}px` }} />}</For></colgroup>
           <thead>
           <Show when={p.gruppenKopf}>

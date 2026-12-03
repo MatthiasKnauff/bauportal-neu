@@ -56,7 +56,7 @@ await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name
 await bef([{ objekt: 'skizzenstrich', art: 'anlegen', objektId: crypto.randomUUID(), werte: { projekt: pr.id, ziel: 'datei:9. Pläne/A526 5.1.3.1 Schnitt A-A.pdf', anker: 'ziel:seite:1', form: 'wolke', farbe: '#1f9d55',
   punkte: '[[100,100],[300,200]]', von: (S.benutzer.find((x) => x.werte.anmeldename === 'mk')).id, zeit: new Date().toISOString() } }]);
 await a.waitForTimeout(800);
-ok(/📌 Matthias/.test((await reihen()).find((t) => /Schnitt A-A/.test(t)) ?? '') && !/📌/.test((await reihen()).find((t) => /Elektro OG/.test(t)) ?? ''), 'Planliste: Schnitt „📌 Matthias“, Elektroplan nicht markiert');
+ok(/📌 markiert · [0-9.]+ · Matthias/.test((await reihen()).find((t) => /Schnitt A-A/.test(t)) ?? '') && !/📌/.test((await reihen()).find((t) => /Elektro OG/.test(t)) ?? ''), 'Planliste: Schnitt „📌 markiert · Datum · Matthias“, Elektroplan nicht markiert');
 // Gewerk von Hand (Karte rechts)
 await mitte.locator('tbody tr', { hasText: 'Schnitt A-A' }).click(); await a.waitForTimeout(400);
 const rechts = a.locator('.platz-rechts');
@@ -104,6 +104,9 @@ await a.screenshot({ path: '/tmp/pruef/plotauftrag.png' });
 await pd.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300);
 { const x = a.getByRole('dialog').filter({ hasText: 'verwerfen' }); if (await x.count()) await x.getByRole('button', { name: /Verwerfen/ }).click(); }
 await a.screenshot({ path: '/tmp/pruef/plaene.png' });
+// wie bisher in der Zeile: Datei mit Größe und Datum, Gewerk mit Grund, „noch nicht versendet“
+{ const t = (await reihen()).find((x) => /Grundriss EG/.test(x)) ?? '';
+  ok(/\.pdf · [0-9,]+ (KB|MB|B) · \d/.test(t) && /(erkannt|nicht erkannt|von Hand)/.test(t), 'Zeile wie bisher: Datei mit Größe und Datum, Grund des Gewerks – ' + t.replace(/\s+/g, ' ').slice(0, 160)); }
 // Stand der Pläne für „Pläne nicht versendet“ (wie bisher bei jeder Einlesung gemerkt)
 let PP = (await snap()).plan_projekt?.find((x) => x.werte.projekt === pr.id);
 ok(PP && /Grundriss EG/.test(PP.werte.plaene) && !/Foto/.test(PP.werte.plaene), 'Stand der Pläne gemerkt (ohne den Foto-Ordner)');
