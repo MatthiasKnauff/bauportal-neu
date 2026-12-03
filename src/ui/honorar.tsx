@@ -16,6 +16,7 @@ import { heuteIso } from '../kern/datum';
 import type { Anpassung } from './baukasten/anpassung';
 import { Abfolgeleiste } from './baukasten/abfolgeleiste';
 import { Auswahlliste } from './baukasten/auswahlliste';
+import { FeldEingabe } from './baukasten/feld';
 import { ausfuehren, ausfuehrenMehrere, lebende } from './unterbau/abgleich';
 import { darf, ruf } from './unterbau/api';
 
@@ -32,11 +33,25 @@ const setzen = (z: Zeile, werte: Record<string, string | number | boolean | null
 
 /** „Auftrag erhalten ›“ (wie bisher): gilt noch keine Version, gilt danach die neueste – Stufe und „gilt“ in einem Schritt. Sonst undefined. */
 function weiterMitVersion(z: Zeile, x: { nach: string; datum?: string }): true | undefined {
-  const vs = lebende('honorar_version').filter((v) => v.werte.auftrag === z.id).sort((a, b) => String(b.werte.datum ?? '').localeCompare(String(a.werte.datum ?? '')));
-  if (x.nach !== 'beauftragt' || !vs.length || vs.some((v) => v.werte.gilt === true)) return undefined;
+  const vs = versionsGruppen(z);
+  if (x.nach !== 'beauftragt' || !vs.length || vs.some((v) => v.gilt)) return undefined;
   ausfuehrenMehrere([{ objekt: 'honorar_auftrag', art: 'aendern', objektId: z.id, werte: { status: x.nach, ...(x.datum && !z.werte[x.datum] ? { [x.datum]: heuteIso() } : {}) } },
-    { objekt: 'honorar_version', art: 'aendern', objektId: vs[0]!.id, werte: { gilt: true } }], `Auftrag erhalten – „${String(vs[0]!.werte.name)}“ gilt`);
+    ...vs[0]!.glieder.map((v) => ({ objekt: 'honorar_version', art: 'aendern' as const, objektId: v.id, werte: { gilt: true } }))], `Auftrag erhalten – „${vs[0]!.name}“ gilt`);
   return true;
+}
+
+/** Versionen je Auftrag oder je Projekt (wie bisher, je Projekt umstellbar; ohne Wahl je Auftrag). */
+const projektWahl = (projekt: unknown) => lebende('honorar_projekt').find((x) => x.werte.projekt === projekt);
+const versionenJe = (projekt: unknown): 'auftrag' | 'projekt' => (projektWahl(projekt)?.werte.versionen === 'projekt' ? 'projekt' : 'auftrag');
+/** Eine Version, wie sie in der Liste steht: je Auftrag eine Zeile, je Projekt die Zeilen derselben Gruppe (eine je Auftrag). */
+type VGruppe = { schluessel: string; name: string; datum: string; gilt: boolean; netto: number; glieder: Zeile[] };
+function versionsGruppen(z: Zeile, je = versionenJe(z.werte.projekt)): VGruppe[] {
+  const vs = lebende('honorar_version').filter((v) => (je === 'projekt' ? v.werte.projekt === z.werte.projekt && !!v.werte.gruppe : v.werte.auftrag === z.id && !v.werte.gruppe));
+  const m = new Map<string, Zeile[]>();
+  for (const v of vs) { const k = String(v.werte.gruppe || v.id); m.set(k, [...(m.get(k) ?? []), v]); }
+  return [...m].map(([schluessel, g]) => ({ schluessel, name: String(g[0]!.werte.name ?? ''), datum: String(g[0]!.werte.datum ?? ''), gilt: g.every((v) => v.werte.gilt === true),
+    netto: g.reduce((s, v) => s + zahl(v.werte.netto), 0), glieder: g }))
+    .sort((a, b) => b.datum.localeCompare(a.datum) || b.name.localeCompare(a.name, 'de', { numeric: true }));
 }
 
 /** Oben in der Karte: die Stufen des Auftrags; ein Klick setzt die Stufe (Rückgängig wie überall), „Weiter ›“ die nächste. */
@@ -234,36 +249,54 @@ function Berechnung(p: { z: Zeile }) {
   );
 }
 
-/** Versionen des Angebots (wie bisher, eigene je Auftrag): „Jetzigen Stand speichern“ (Name vorgeschlagen „Angebot n“), eine gilt
- *  (die beauftragte – bei „Auftrag erhalten“ die neueste, wenn keine markiert ist), PDF je Version, „Laden“ sichert vorher den jetzigen
- *  Stand als Version und holt dann die gewählte zurück. Alles Befehle – Rückgängig wie überall. */
+/** Versionen des Angebots (wie bisher): je Auftrag oder je Projekt (umstellbar, die anderen bleiben erhalten). „Jetzigen Stand speichern“
+ *  (Name vorgeschlagen „Angebot n“) – je Projekt mit allen Aufträgen des Projekts; eine gilt (die beauftragte – bei „Auftrag erhalten“ die
+ *  neueste, wenn keine markiert ist), PDF je Version (je Projekt der Teil dieses Auftrags), „Laden“ sichert vorher den jetzigen Stand als
+ *  Version und holt dann die gewählte zurück. Alles Befehle – Rückgängig wie überall. */
 function VersionenAmAuftrag(p: { z: Zeile; netto: () => number }) {
-  const liste = () => lebende('honorar_version').filter((v) => v.werte.auftrag === p.z.id).sort((a, b) => String(b.werte.datum ?? '').localeCompare(String(a.werte.datum ?? '')) || String(b.werte.name ?? '').localeCompare(String(a.werte.name ?? ''), 'de', { numeric: true }));
+  const je = () => versionenJe(p.z.werte.projekt);
+  const liste = () => versionsGruppen(p.z, je());
+  const andere = () => versionsGruppen(p.z, je() === 'projekt' ? 'auftrag' : 'projekt').length;
   const [name, setName] = createSignal('');
   const vorschlag = () => `Angebot ${liste().length + 1}`;
-  const standJetzt = () => Object.fromEntries(VERSION_FELDER.map((f) => [f, p.z.werte[f] ?? null]));
-  const neu = (n: string) => ({ objekt: 'honorar_version', art: 'anlegen' as const, objektId: neueKennung(), werte: { projekt: p.z.werte.projekt ?? null, auftrag: p.z.id, name: n, datum: heuteIso(), gilt: false, netto: Math.round(p.netto() * 100) / 100, stand: JSON.stringify(standJetzt()), auftraggeber: p.z.werte.auftraggeber ?? null } });
-  const speichern = () => { const n = name().trim() || vorschlag(); ausfuehren(neu(n), `Version „${n}“ gespeichert`); setName(''); };
-  const gilt = (v: Zeile, an: boolean) => ausfuehrenMehrere([...liste().filter((x) => an && x.id !== v.id && x.werte.gilt).map((x) => ({ objekt: 'honorar_version', art: 'aendern' as const, objektId: x.id, werte: { gilt: false } })),
-    { objekt: 'honorar_version', art: 'aendern' as const, objektId: v.id, werte: { gilt: an } }], an ? `„${String(v.werte.name)}“ gilt` : 'gilt nicht mehr');
-  const laden = (v: Zeile) => { const s = versionsStand(v.werte); ausfuehrenMehrere([neu(`vor dem Laden von „${String(v.werte.name)}“`),
-    { objekt: 'honorar_auftrag', art: 'aendern' as const, objektId: p.z.id, werte: Object.fromEntries(VERSION_FELDER.map((f) => [f, (s[f] ?? null) as never])) }], `„${String(v.werte.name)}“ geladen`); };
+  const auftraege = () => (je() === 'projekt' ? lebende('honorar_auftrag').filter((a) => a.werte.projekt === p.z.werte.projekt) : [p.z]);
+  const netto = (a: Zeile) => (a.id === p.z.id ? p.netto() : rechne(auftragAus(a.werte), {}, nkAufwandVon(a.id)).netto);
+  const neu = (n: string) => { const gruppe = je() === 'projekt' ? neueKennung() : null;
+    return auftraege().map((a) => ({ objekt: 'honorar_version', art: 'anlegen' as const, objektId: neueKennung(), werte: { projekt: a.werte.projekt ?? null, auftrag: a.id, name: n, datum: heuteIso(), gilt: false,
+      netto: Math.round(netto(a) * 100) / 100, stand: JSON.stringify({ ...Object.fromEntries(VERSION_FELDER.map((f) => [f, a.werte[f] ?? null])), name: a.werte.name ?? null }), auftraggeber: a.werte.auftraggeber ?? null, gruppe } })); };
+  const speichern = () => { const n = name().trim() || vorschlag(); ausfuehrenMehrere(neu(n), `Version „${n}“ gespeichert`); setName(''); };
+  const setzeAlle = (v: VGruppe, werte: Record<string, string | boolean>) => v.glieder.map((x) => ({ objekt: 'honorar_version', art: 'aendern' as const, objektId: x.id, werte }));
+  const gilt = (v: VGruppe, an: boolean) => ausfuehrenMehrere([...liste().filter((x) => an && x.schluessel !== v.schluessel).flatMap((x) => x.glieder.filter((g) => g.werte.gilt)
+    .map((g) => ({ objekt: 'honorar_version', art: 'aendern' as const, objektId: g.id, werte: { gilt: false } }))), ...setzeAlle(v, { gilt: an })], an ? `„${v.name}“ gilt` : 'gilt nicht mehr');
+  // Laden: je Auftrag der Version die Felder von damals; einen inzwischen gelöschten Auftrag legt es neu an (wie bisher)
+  const laden = (v: VGruppe) => { const da = new Set(lebende('honorar_auftrag').map((a) => a.id));
+    ausfuehrenMehrere([...neu(`vor dem Laden von „${v.name}“`), ...v.glieder.map((g) => { const s = versionsStand(g.werte), werte = Object.fromEntries(VERSION_FELDER.map((f) => [f, (s[f] ?? null) as never]));
+      const a = String(g.werte.auftrag ?? '');
+      return da.has(a) ? { objekt: 'honorar_auftrag', art: 'aendern' as const, objektId: a, werte }
+        : { objekt: 'honorar_auftrag', art: 'anlegen' as const, objektId: neueKennung(), werte: { ...werte, projekt: g.werte.projekt ?? null, name: String(s.name ?? 'Auftrag'), status: 'angebot', datum: heuteIso() } }; })], `„${v.name}“ geladen`); };
+  const umstellen = (w: string) => { const z = projektWahl(p.z.werte.projekt);
+    ausfuehren(z ? { objekt: 'honorar_projekt', art: 'aendern', objektId: z.id, werte: { versionen: w } } : { objekt: 'honorar_projekt', art: 'anlegen', objektId: neueKennung(), werte: { projekt: p.z.werte.projekt ?? null, versionen: w } },
+      w === 'projekt' ? 'Versionen je Projekt' : 'Versionen je Auftrag'); };
   const schreiben = () => darf('honorar_version', 'schreiben');
+  const meins = (v: VGruppe) => v.glieder.find((g) => g.werte.auftrag === p.z.id);
   return (
     <section class="ho-versionen">
-      <h4>Versionen</h4>
-      <Show when={liste().length} fallback={<p class="still-text klein-text">Noch keine Version. „Jetzigen Stand speichern“ hält die Berechnung fest – z. B. „Angebot 1“, dann weiterrechnen und „Angebot 2“ speichern.</p>}>
+      <div class="reihe"><h4>Versionen</h4>
+        <FeldEingabe knoepfeKlein ohneBeschriftung gesperrt={!darf('honorar_projekt', 'schreiben')} feld={{ name: 'versionen', titel: 'Versionen', art: 'auswahl', alsKnoepfe: true, optionen: [{ wert: 'auftrag', titel: 'je Auftrag' }, { wert: 'projekt', titel: 'je Projekt' }] }}
+          wert={je()} onWert={(w) => { if (w && w !== je()) umstellen(String(w)); }} /></div>
+      <Show when={andere()}><p class="still-text klein-text">{andere()} {andere() === 1 ? 'Version' : 'Versionen'} {je() === 'projekt' ? 'je Auftrag' : 'je Projekt'} – erscheinen wieder, wenn du zurückstellst.</p></Show>
+      <Show when={liste().length} fallback={<p class="still-text klein-text">Noch keine Version. „Jetzigen Stand speichern“ hält die Berechnung fest{je() === 'projekt' ? ' – mit allen Aufträgen des Projekts' : ''} – z. B. „Angebot 1“, dann weiterrechnen und „Angebot 2“ speichern.</p>}>
         <table class="ho-vl"><tbody><For each={liste()}>{(v) => (
-          <tr classList={{ gilt: v.werte.gilt === true }}>
-            <td><input class="ho-vname" value={String(v.werte.name ?? '')} disabled={!schreiben()} aria-label="Name der Version"
-              onChange={(e) => { const n = e.currentTarget.value.trim(); if (n && n !== v.werte.name) ausfuehren({ objekt: 'honorar_version', art: 'aendern', objektId: v.id, werte: { name: n } }, 'Version umbenannt'); }} /></td>
-            <td class="still-text klein-text">{String(v.werte.datum ?? '').split('-').reverse().join('.')}</td>
-            <td class="zahl">{eur(zahl(v.werte.netto))}</td>
+          <tr classList={{ gilt: v.gilt }}>
+            <td><input class="ho-vname" value={v.name} disabled={!schreiben()} aria-label="Name der Version"
+              onChange={(e) => { const n = e.currentTarget.value.trim(); if (n && n !== v.name) ausfuehrenMehrere(setzeAlle(v, { name: n }), 'Version umbenannt'); }} /></td>
+            <td class="still-text klein-text">{v.datum.split('-').reverse().join('.')}</td>
+            <td class="zahl">{eur(v.netto)}<Show when={je() === 'projekt'}><span class="still-text klein-text"> · {v.glieder.length} {v.glieder.length === 1 ? 'Auftrag' : 'Aufträge'}</span></Show></td>
             <td class="ho-va">
-              <button type="button" class="knopf klein" classList={{ an: v.werte.gilt === true }} disabled={!schreiben()} title={v.werte.gilt ? 'gilt nicht mehr' : 'Diese Version gilt (z. B. beauftragt)'} onClick={() => gilt(v, v.werte.gilt !== true)}>{v.werte.gilt ? '✓ gilt' : 'gilt'}</button>
-              <button type="button" class="knopf klein" onClick={() => druckOeffnen('honorar.angebot_version', v.id)}>PDF</button>
+              <button type="button" class="knopf klein" classList={{ an: v.gilt }} disabled={!schreiben()} title={v.gilt ? 'gilt nicht mehr' : 'Diese Version gilt (z. B. beauftragt)'} onClick={() => gilt(v, !v.gilt)}>{v.gilt ? '✓ gilt' : 'gilt'}</button>
+              <button type="button" class="knopf klein" disabled={!meins(v)} title={meins(v) ? 'Angebot dieses Auftrags aus der Version' : 'Diesen Auftrag gab es in der Version noch nicht'} onClick={() => druckOeffnen('honorar.angebot_version', meins(v)!.id)}>PDF</button>
               <button type="button" class="knopf klein" disabled={!schreiben()} title="Diesen Stand zurückholen – der jetzige wird vorher als Version gesichert" onClick={() => laden(v)}>Laden</button>
-              <button type="button" class="knopf klein" disabled={!schreiben()} title="Version löschen" aria-label="Version löschen" onClick={() => ausfuehren({ objekt: 'honorar_version', art: 'loeschen', objektId: v.id }, `Version „${String(v.werte.name)}“ gelöscht`)}>Löschen</button>
+              <button type="button" class="knopf klein" disabled={!schreiben()} title="Version löschen" aria-label="Version löschen" onClick={() => ausfuehrenMehrere(v.glieder.map((g) => ({ objekt: 'honorar_version', art: 'loeschen' as const, objektId: g.id })), `Version „${v.name}“ gelöscht`)}>Löschen</button>
             </td>
           </tr>)}</For></tbody></table>
       </Show>

@@ -47,6 +47,15 @@ await v1.getByRole('button', { name: 'PDF' }).click();
   await dv.getByRole('button', { name: /Schließen|Abbrechen/ }).first().click(); await a.waitForTimeout(300); }
 await v1.getByRole('button', { name: 'Laden' }).click(); await a.waitForTimeout(600);
 ok(/Honorar netto\s*64\.724,10 €/.test(await r.innerText()) && (await S()).honorar_version.filter((v) => !v.geloescht).length === 3, '„Laden“: Stand von „Angebot 1“ zurück, der vorige als Version gesichert');
+// Versionen je Projekt (wie bisher umstellbar): eine Version hält alle Aufträge des Projekts, die je Auftrag bleiben erhalten
+await r.getByRole('radio', { name: 'je Projekt' }).click(); await a.waitForTimeout(500);
+ok((await S()).honorar_projekt?.find((x) => !x.geloescht)?.werte.versionen === 'projekt' && /3 Versionen je Auftrag/.test(await r.innerText()) && await r.locator('.ho-vl tr').count() === 0, 'je Projekt: eigene Liste, die drei je Auftrag bleiben (Hinweis)');
+await r.getByRole('button', { name: '＋ Jetzigen Stand speichern' }).click(); await a.waitForTimeout(500);
+{ const o = await S(), n = o.honorar_auftrag.filter((x) => !x.geloescht && x.werte.projekt === au.werte.projekt).length, g = o.honorar_version.filter((v) => !v.geloescht && v.werte.gruppe);
+  ok(n >= 1 && g.length === n && new Set(g.map((v) => v.werte.gruppe)).size === 1 && g.every((v) => v.werte.name === 'Angebot 1'), `Version je Projekt: eine Zeile je Auftrag (${n}), eine Gruppe`); }
+ok(await r.locator('.ho-vl tr').count() === 1 && await r.locator('.ho-vl tr').first().getByRole('button', { name: 'PDF' }).isEnabled(), 'je Projekt: eine Version, PDF dieses Auftrags');
+await r.getByRole('radio', { name: 'je Auftrag' }).click(); await a.waitForTimeout(500);
+ok(await r.locator('.ho-vl tr').count() === 3 && /1 Version je Projekt/.test(await r.innerText()), 'zurück je Auftrag: wieder die drei, Hinweis auf die je Projekt');
 // Stufen: Weiter › setzt die nächste und das Datum
 await karte.getByRole('button', { name: 'Angebot erstellen ›' }).click(); await a.waitForTimeout(400);
 await karte.getByRole('button', { name: 'Auftrag erhalten ›' }).click(); await a.waitForTimeout(400);

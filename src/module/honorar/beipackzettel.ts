@@ -72,6 +72,18 @@ export const honorarVersion: ObjektModell = {
     // der Stand der Berechnung (die Felder VERSION_FELDER des Auftrags), für Laden und PDF; der Empfänger fürs PDF als Verweis
     { name: 'stand', titel: 'Stand', art: 'langtext', verborgen: true },
     { name: 'auftraggeber', titel: 'Auftraggeber:in', art: 'verweis', ziel: 'kontakt', verborgen: true },
+    // je Projekt (wie bisher umstellbar): eine Version des Projekts ist je Auftrag eine Zeile mit derselben Gruppe – so hat jeder Auftrag sein PDF
+    { name: 'gruppe', titel: 'Version des Projekts', art: 'text', verborgen: true },
+  ],
+};
+
+/** Versionen je Auftrag oder je Projekt (wie bisher, jederzeit umstellbar): eine Zeile je Projekt hält die Wahl; ohne Zeile je Auftrag.
+ *  Die Versionen der anderen Art bleiben beim Umstellen erhalten. */
+export const honorarProjekt: ObjektModell = {
+  name: 'honorar_projekt', titel: 'Honorar im Projekt', titelMehrzahl: 'Honorar je Projekt', anzeigeFeld: 'versionen', projektFeld: 'projekt', rechte: NUR_BUEROLEITUNG,
+  felder: [
+    { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
+    { name: 'versionen', titel: 'Versionen', art: 'auswahl', optionen: [{ wert: 'auftrag', titel: 'je Auftrag' }, { wert: 'projekt', titel: 'je Projekt' }] },
   ],
 };
 
@@ -189,7 +201,7 @@ export const honorar: Beipackzettel = {
   beschreibung: 'Die Aufträge des Büros je Projekt – Anfrage, Angebot, Auftrag, Vertrag und Abrechnung; Honorar nach HOAI, nach Aufwand oder pauschal, mit dem Abgleich der Zeiten.',
   braucht: ['projekte', 'adressen', 'zeiten'],
   handy: 'ansicht',
-  objekte: [honorarAuftrag, honorarVersion, honorarRechnung, honorarFremd, honorarFremdRe, honorarNk, honorarUeberschlag, honorarEinstellung],
+  objekte: [honorarAuftrag, honorarVersion, honorarProjekt, honorarRechnung, honorarFremd, honorarFremdRe, honorarNk, honorarUeberschlag, honorarEinstellung],
   // Rechnung wie bisher: Blatt 1 auf dem Briefbogen, Blatt 2 die Erläuterung (Grundlagen, Leistungsstand je Phase, Nebenkosten, bisherige Rechnungen)
   ausdrucke: [{
     // Architektenvertrag (wie bisher) aus dem Stand des Auftrags – in der Vorschau unterschreiben (auch am Handy mit dem Finger)
