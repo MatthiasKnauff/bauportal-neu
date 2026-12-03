@@ -116,7 +116,7 @@ await a.getByRole('tab', { name: 'Mein Konto', exact: true }).click();
 const zr = a.locator('.zutun-zurueck'); await zr.waitFor();
 ok(/nicht da/.test(await zr.innerText()) && /bis /.test(await zr.innerText()), 'Mein Konto zeigt Zurückgestelltes: ' + (await zr.innerText()).replace(/\s+/g, ' '));
 await zr.getByRole('button', { name: 'wieder zeigen' }).click(); await a.waitForTimeout(400);
-const regeln = a.locator('.meldungen .zutun-regeln'); ok(await regeln.locator('tbody tr').count() === 18, 'Mein Konto → Meldungen: alle 18 Arten mit Büro-Stand und eigener Wahl');
+const regeln = a.locator('.meldungen .zutun-regeln'); ok(await regeln.locator('tbody tr').count() === 19, 'Mein Konto → Meldungen: alle 19 Arten mit Büro-Stand und eigener Wahl');
 ok(/jetzt 1/.test(await regeln.locator('tr', { hasText: 'Firma erwartet, nicht da' }).innerText()), 'Zähler je Art: „Firma erwartet, nicht da“ erzeugt gerade 1 Hinweis');
 // Benachrichtigungen per Mail an mich aus – auch bis zu einem Tag (wie bisher „Keine Mails an mich“)
 const mk = a.locator('.meldungen');
@@ -137,7 +137,7 @@ ok(await liste.locator('.ao-zeile').filter({ hasText: 'nicht da' }).count() === 
 await a.locator('.kopf').getByRole('button', { name: 'Einstellungen' }).click(); await a.waitForTimeout(600);
 const mb = a.locator('.platz-mitte .meldungen');
 ok(await mb.getByRole('heading', { name: 'Meldungen' }).count() === 1 && await mb.getByText('Erinnerungen aus den Bauzeitenplänen verschicken').count() > 0, '⚙ in Post & Vorgänge führt zu Verwaltung → Meldungen (eine Seite)');
-ok(await mb.locator('.zutun-regeln tbody tr').count() === 18, 'Meldungen: alle 18 Arten des Büros');
+ok(await mb.locator('.zutun-regeln tbody tr').count() === 19, 'Meldungen: alle 19 Arten des Büros');
 await mb.locator('.meld-notbremse').getByRole('radio', { name: 'Benachrichtigungen aus' }).click(); await a.waitForTimeout(500);
 ok(await mb.locator('.meld-notbremse.aktiv').count() === 1 && (await S()).mailserver?.[0]?.werte.mail_aus === 'benachrichtigungen', 'Notbremse: Benachrichtigungen aus – rot markiert');
 await mb.locator('.meld-notbremse').getByRole('radio', { name: 'normal' }).click(); await a.waitForTimeout(500);
