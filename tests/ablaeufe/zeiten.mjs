@@ -116,6 +116,16 @@ await a.screenshot({ path: '/tmp/pruef/zeiten-einst.png' });
   await a.getByRole('menuitem', { name: /Pause hier/ }).click(); await a.waitForTimeout(300);
   ok(await M.locator('.zs-p').count() === 1, 'Pause im Strahl gesetzt');
   await a.screenshot({ path: '/tmp/pruef/zeiten-strahl.png' }); }
+// Woche: eine Zeit auf einen anderen Tag ziehen (wie bisher) – auf einen bestätigten Tag nicht
+{ await a.locator('.platz-links').getByText('Woche', { exact: true }).click(); await a.waitForTimeout(500);
+  const von = M.locator('.zs-bahn[data-tag="2026-12-01"] .zs-b:not(.zs-p)').first(), ziel = M.locator('.zs-bahn[data-tag="2026-12-03"]');
+  const b = await von.boundingBox(), z = await ziel.boundingBox();
+  await a.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await a.mouse.down(); await a.mouse.move(b.x + b.width / 2, z.y + z.height / 2, { steps: 8 }); await a.mouse.up(); await a.waitForTimeout(500);
+  const sch = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte.zeit_eintrag.filter((x) => !x.geloescht && x.werte.von === '10:00' && x.werte.bis === '12:00');
+  ok(sch.length === 1 && sch[0].werte.tag === '2026-12-03', 'Woche: 10:00–12:00 vom 01.12. auf den 03.12. gezogen – ' + sch.map((x) => x.werte.tag).join(','));
+  await a.getByRole('button', { name: /Zurück/ }).first().click(); await a.waitForTimeout(500);
+  const z2 = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte.zeit_eintrag.filter((x) => !x.geloescht && x.werte.von === '10:00' && x.werte.bis === '12:00');
+  ok(z2.length === 1 && z2[0].werte.tag === '2026-12-01', 'Rückgängig in einem Schritt'); }
 // Mitarbeiter:innen (wie bisher): wer ist wann weg – Monat, eigene Zeile zuerst
 { await a.getByRole('tab', { name: 'Mitarbeiter:innen', exact: true }).click(); await a.waitForTimeout(900);
   const t = M.locator('.zt-team'); ok(await t.count() === 1 && await t.locator('tbody tr').count() >= 1, 'Mitarbeiter:innen: Kalender mit ' + await t.locator('tbody tr').count() + ' Person(en)');

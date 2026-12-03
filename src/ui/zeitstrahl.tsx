@@ -2,7 +2,7 @@
 // Blöcke in der Farbe des Projekts, die Quelle als Zeichen und Streifen unten; Stundenraster mit dem Takt des Büros, Pause schraffiert,
 // Kommen/Gehen als Linie (gestrichelt = Vorschlag), die 10-Stunden-Grenze (§ 3 ArbZG) und „jetzt“.
 // Ziehen: Block in der Mitte verschieben, an den Griffen der Ränder Beginn/Ende (liegen über der Kommen/Gehen-Linie) – rastet auf den Takt ein; einen Vorschlag nach oben ziehen = übernehmen;
-// Kommen/Gehen-Linie ziehen. Klick in eine freie Stelle: Zeit eintragen, Pause hier, Kommen/Gehen. Entf oder ✕ löscht.
+// Kommen/Gehen-Linie ziehen. In der Woche: einen Block auf die Bahn eines anderen Tages ziehen = dorthin verschieben. Klick in eine freie Stelle: Zeit eintragen, Pause hier, Kommen/Gehen. Entf oder ✕ löscht.
 // Kärtchen (Projekte, Büro, Pause) unter dem Strahl lassen sich hineinziehen. Gespeichert wird über die Aktionen von zeiten.tsx.
 import { For, Show, createSignal, onCleanup, type JSX } from 'solid-js';
 import { hm, type Eintrag } from '../module/zeiten/rechnen';
@@ -24,6 +24,8 @@ export interface StrahlAktionen {
   verwerfen: (v: Eintrag) => void;
   pausen: (P: [number, number][] | null, titel: string) => void;   // null: wieder wie die Vorgabe
   kommenGehen: (k: 'kommen' | 'gehen', m: number) => void;
+  /** in der Woche: eine Zeit auf einen anderen Tag gezogen (fehlt: nur innerhalb des Tages) */
+  andererTag?: (id: string, tag: string, von: number, bis: number) => void;
 }
 export interface Karte { id: string; titel: string; projekt: string; art: string; pause?: boolean }
 
@@ -58,6 +60,10 @@ export function frei(d: StrahlTag, m: number, laenge: number): [number, number] 
 
 type Zug = { key: string; von: number; bis: number; oben: boolean };
 // gezogenes Kärtchen (über alle Strahlen der Seite): wo der Zeiger ist
+/** Tag, über dessen Bahn eine Zeit gerade gezogen wird (Woche: Ziehen zwischen Tagen) */
+const [zielTag, setZielTag] = createSignal('');
+/** Tag der Bahn unter dem Zeiger */
+const bahnTag = (x: number, y: number) => (document.elementsFromPoint(x, y).find((el) => el.matches('.zs-bahn[data-tag]')) as HTMLElement | undefined)?.dataset.tag ?? '';
 const [kartenZug, setKartenZug] = createSignal<{ karte: Karte; x: number; y: number } | null>(null);
 
 export function Zeitstrahl(p: { d: StrahlTag; bereich: [number, number]; klein?: boolean; projektName: (id: string) => string; artName: (a: string) => string;
@@ -86,14 +92,17 @@ export function Zeitstrahl(p: { d: StrahlTag; bereich: [number, number]; klein?:
       if (modus === 'mitte' || modus === 'linie') { v = Math.max(0, Math.min(24 * 60 - lang, raste(von) + d)); z = v + lang; }
       else if (modus === 'links') v = Math.min(bis - p.d.takt, Math.max(0, raste(von + d)));
       else z = Math.max(von + p.d.takt, Math.min(24 * 60, raste(bis + d)));
+      if (art === 'e' && modus === 'mitte' && p.aktionen.andererTag) setZielTag(bahnTag(ev.clientX, ev.clientY));
       const ro = oben.getBoundingClientRect();
       setZug({ key, von: v, bis: z, oben: ev.clientY >= ro.top - 6 && ev.clientY <= ro.bottom + 6 });
     };
     const up = (ev: PointerEvent) => {
       removeEventListener('pointermove', mv); removeEventListener('pointerup', up);
-      const z = zug(); setZug(null);
+      const z = zug(); setZug(null); setZielTag('');
       if (!bewegt || !z) { klick?.(ev); return; }
-      if (art === 'e') p.aktionen.zeit(key.slice(1), z.von, z.bis);
+      const ziel = art === 'e' && modus === 'mitte' && p.aktionen.andererTag ? bahnTag(ev.clientX, ev.clientY) : '';
+      if (ziel && ziel !== p.d.tag) p.aktionen.andererTag!(key.slice(1), ziel, z.von, z.bis);
+      else if (art === 'e') p.aktionen.zeit(key.slice(1), z.von, z.bis);
       else if (art === 'v') { if (z.oben) p.aktionen.vorschlag(p.d.vorschlaege[Number(key.slice(1))]!, z.von, z.bis); }
       else if (art === 'p') { const P = p.d.pausen.map((x) => [...x] as [number, number]); P[Number(key.slice(1))] = [z.von, z.bis]; p.aktionen.pausen(P, 'Pause verschoben'); }
       else p.aktionen.kommenGehen(art === 'k' ? 'kommen' : 'gehen', z.von);
@@ -162,7 +171,7 @@ export function Zeitstrahl(p: { d: StrahlTag; bereich: [number, number]; klein?:
     <div class="zs" classList={{ klein: !!p.klein, fest: p.d.fest }}>
       <Show when={!p.klein}><div class="zs-stunden"><For each={stunden()}>{(s) => <span style={{ left: pz(s) }}>{s / 60}</span>}</For></div></Show>
       <div class="zs-zeile"><Show when={!p.klein}><small>Erfasst</small></Show>
-        <div class="zs-bahn" classList={{ hoch: ueber() || (!!zug() && zug()!.key.startsWith('v') && zug()!.oben) }} ref={oben} onClick={leerKlick} aria-label={`Erfasst ${p.d.tag}`}>
+        <div class="zs-bahn" data-tag={p.d.tag} classList={{ hoch: ueber() || (!!zug() && zug()!.key.startsWith('v') && zug()!.oben) || (zielTag() === p.d.tag && !zug()) }} ref={oben} onClick={leerKlick} aria-label={`Erfasst ${p.d.tag}`}>
           <Raster />
           <For each={p.d.pausen}>{([von, bis], i) => { const v = () => lage(`p${i()}`, von, bis); return <div class="zs-b zs-p" classList={{ vorgabe: !p.d.pausenFest, zieh: zug()?.key === `p${i()}` }} tabindex="0" role="button"
             style={{ left: pz(v()[0]), width: breite(v()[0], v()[1]) }} title={`Pause ${hm(v()[0])}–${hm(v()[1])} – ${p.d.pausenFest ? 'selbst gesetzt' : 'Vorgabe der Arbeitszeit'}; Klick: ändern, ziehen: verschieben`}

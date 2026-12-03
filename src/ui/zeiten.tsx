@@ -135,6 +135,12 @@ function aktionenFuer(t: string): StrahlAktionen {
     verwerfen: (v) => tagSetzen(t, { verworfen: JSON.stringify([...verworfenLesen(t), [minuten(v.von), minuten(v.bis)]]) }, 'Vorschlag verworfen'),
     pausen: (P, titel) => ausfuehrenMehrere(zeitenBefehle(t, E(), P && P.length ? '__p' + (P.length - 1) : undefined, P), titel),
     kommenGehen: (k, m) => tagSetzen(t, { [k]: hm(m) }, k === 'kommen' ? `Kommen auf ${hm(m)}` : `Gehen auf ${hm(m)}`),
+    // Woche (wie bisher): auf einen anderen Tag gezogen – dort neu eingeordnet, hier entfernt; ein Schritt Rückgängig
+    andererTag: (id, ziel, von, bis) => {
+      const e = E().find((x) => x.id === id); if (!e || !!tagZeile(ziel)?.werte.bestaetigt) { if (e) hinweis(`${tagname(ziel)} ist bestätigt – erst wieder öffnen.`, { art: 'fehler' }); return; }
+      const neu = neueKennung();
+      ausfuehrenMehrere([{ objekt: 'zeit_eintrag', art: 'loeschen', objektId: id }, ...zeitenBefehle(ziel, [...zeitenAm(ziel).map(alsEintrag), { ...e, id: neu, von: hm(von), bis: hm(bis) }], neu)], `Zeit auf ${tagname(ziel)} verschoben`);
+    },
   };
 }
 
