@@ -37,6 +37,7 @@ function Stufen(p: { z: Zeile }) {
     <div class="ho-stufen">
       <Abfolgeleiste eingebettet schritte={STUFEN.map(([id, titel]) => ({ id, titel }))} aktiv={st() === 'abgelehnt' ? 'angebot' : st()} onWahl={schreiben() ? (id) => setzen(p.z, { status: id }, `Stufe: ${STATUS.find(([k]) => k === id)?.[1]}`) : undefined} />
       <Show when={schreiben()}><div class="reihe">
+        <Show when={['anfrage', 'angebot'].includes(st())}><button type="button" class="knopf klein" onClick={() => druckOeffnen('honorar.angebot', p.z.id)}>Angebot (PDF) …</button></Show>
         <Show when={st() === 'angebot'}><button type="button" class="knopf klein" onClick={() => setzen(p.z, { status: 'abgelehnt', abgelehnt_datum: p.z.werte.abgelehnt_datum || heuteIso() }, 'Angebot abgelehnt')}>abgelehnt</button></Show>
         <Show when={st() === 'abgelehnt'}><span class="still-text">abgelehnt</span><button type="button" class="knopf klein" onClick={() => setzen(p.z, { status: 'angebot' }, 'Wieder Angebot')}>Wieder Angebot</button></Show>
         <Show when={w()}>{(x) => <button type="button" class="knopf klein haupt" onClick={() => setzen(p.z, { status: x().nach, ...(x().datum && !p.z.werte[x().datum!] ? { [x().datum!]: heuteIso() } : {}) }, x().titel.replace(' ›', ''))}>{x().titel}</button>}</Show>

@@ -115,6 +115,20 @@ export const honorar: Beipackzettel = {
   objekte: [honorarAuftrag, honorarRechnung, honorarNk, honorarEinstellung],
   // Rechnung wie bisher: Blatt 1 auf dem Briefbogen, Blatt 2 die Erläuterung (Grundlagen, Leistungsstand je Phase, Nebenkosten, bisherige Rechnungen)
   ausdrucke: [{
+    id: 'honorar.angebot', titel: 'Honorarangebot', objekt: 'honorar_auftrag', rolle: 'honorar', briefbogen: 'erste',
+    dateiname: 'Honorarangebot {name} {projekt} {heute}', fuss: '{buero} · {projekt} · Honorarangebot', kopf: { links: 'Honorarangebot {name}', rechts: '{projekt.nummer} {projekt.name}' },
+    bloecke: [
+      { id: 'kopf', art: 'briefkopf' },
+      { id: 'an', art: 'berechnet', quelle: 'honorar.angebot_an', titel: '' },
+      { id: 'titel', art: 'titel', text: 'Honorarangebot: {name}', unter: '{projekt} · {heute}' },
+      { id: 'einleitung', art: 'absatz', text: 'Gern bieten wir Ihnen unsere Leistungen wie folgt an. Die Werte der Honorartafel sind Orientierungswerte der HOAI 2021; das Honorar ist frei vereinbar.' },
+      { id: 'honorar', art: 'berechnet', quelle: 'honorar.angebot', titel: '' },
+      { id: 'notiz', art: 'text', feld: 'notiz', titel: 'Erläuterungen' },
+      { id: 'bindefrist', art: 'berechnet', quelle: 'honorar.bindefrist', titel: '' },
+      { id: 'gruss', art: 'absatz', text: 'Mit freundlichen Grüßen' },
+      { id: 'ab', art: 'absatz', text: '{buero}' },
+    ],
+  }, {
     id: 'honorar.rechnung', titel: 'Rechnung', objekt: 'honorar_rechnung', rolle: 'honorar', briefbogen: 'erste',
     dateiname: '{titel} {nr} {projekt}', fuss: '{buero} · {projekt} · {titel} {nr}', kopf: { links: '{titel} {nr}', rechts: '{projekt.nummer} {projekt.name}' },
     bloecke: [

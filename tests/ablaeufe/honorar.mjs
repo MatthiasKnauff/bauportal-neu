@@ -28,6 +28,12 @@ ok(/Leistungsphasen \(98 %\)\s*61\.642,00 €/.test(await r.innerText()), 'ohne 
 ok(/Nebenkosten 5 %\s*3\.082,10 €/.test(await r.innerText()) && /Honorar netto\s*64\.724,10 €/.test(await r.innerText()), 'Nebenkosten 5 % und netto');
 const e1 = r.getByLabel('erbracht Grundlagenermittlung'); await e1.fill('100'); await e1.press('Tab'); await a.waitForTimeout(400);
 ok(/erbracht \(für Abschläge\)\s*1\.258,00 €/.test(await r.innerText()), 'LPh 1 erbracht 100 % → 1.258 €');
+// Honorarangebot als PDF
+await karte.getByRole('button', { name: 'Angebot (PDF) …' }).click();
+{ const dv = a.getByRole('dialog', { name: /Druckvorschau/ }); await dv.waitFor({ timeout: 20000 }); await a.waitForTimeout(1500);
+  ok(await dv.getByText('Honorarangebot: Neubau EFH LPh 1–9').count() >= 1 && await dv.getByText('64.724,10 €').count() >= 1 && await dv.getByText(/LPh 9/).count() === 0, 'Honorarangebot: Phasen ohne LPh 9, netto 64.724,10 €');
+  await a.screenshot({ path: '/tmp/pruef/honorar-angebot.png' });
+  await dv.getByRole('button', { name: /Schließen|Abbrechen/ }).first().click(); await a.waitForTimeout(300); }
 // Stufen: Weiter › setzt die nächste und das Datum
 await karte.getByRole('button', { name: 'Angebot erstellen ›' }).click(); await a.waitForTimeout(400);
 await karte.getByRole('button', { name: 'Auftrag erhalten ›' }).click(); await a.waitForTimeout(400);
