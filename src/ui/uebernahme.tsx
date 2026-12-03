@@ -33,7 +33,7 @@ export function ifcEinlesen(projekt: string, version: string): void {
 }
 
 /** GAEB einlesen: ohne LV ein neues LV (X83/X86), mit LV der Abgleich – oder ein Angebot (X84) zu diesem LV. */
-export const GAEB = '.x83,.x84,.x86,.x81,.x82,.xml,.X83,.X84,.X86';
+export const GAEB = '.x83,.x84,.x86,.x81,.x82,.xml,.p83,.p84,.p86,.p81,.p82,.X83,.X84,.X86,.P83,.P84,.P86';
 export function gaebEinlesen(projekt: string, lv?: string): void {
   dateiWaehlen(GAEB, (datei) => gaebDatei(projekt, lv, datei));
 }

@@ -3357,3 +3357,77 @@ test('PDF-Editor: Schlüssel je Plan und Person, Striche lesen/anlegen/löschen,
     assert.equal((await app.inject({ method: 'GET', url: basis.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A')) })).statusCode, 404, 'veränderter Schlüssel gilt nicht');
   } finally { await app.close(); await weg(); }
 });
+
+test('GAEB DA 2000 (P83/P84): Schlüsselwörter, OZ nach LVGlied, RTF-Texte, Windows-1252', async () => {
+  const g = await import('../src/module/ava/gaeb');
+  const rtf = (t: string) => `{\\rtf1\\ansi\\deff0{\\fonttbl\\f0\\fmodern Courier New;}\n${t}\\par}`;
+  const p83 = `#begin[GAEB]0
+#begin[GAEBInfo]1
+[Version]1.2[end]
+[Zeichensatz]ANSI[end]
+#end[GAEBInfo]
+#begin[PrjInfo]
+[NamePrj]A481[end]
+[BezPrj]Tierheim Essen[end]
+#end[PrjInfo]
+#begin[Vergabe]
+[DP]83[end]
+#begin[LV]
+#begin[LVInfo]
+[Name]034[end]
+[Bez]Malerarbeiten[end]
+#begin[LVGlied]
+[Typ]LVStufe[end]
+[Laenge]2[end]
+#end[LVGlied]
+#begin[LVGlied]
+[Typ]Position[end]
+[Laenge]4[end]
+#end[LVGlied]
+#begin[LVGlied]
+[Typ]Index[end]
+[Laenge]1[end]
+#end[LVGlied]
+#end[LVInfo]
+#begin[Hinweis]
+#begin[Beschreibung]
+[Langtext]${rtf('Vorbemerkungen\\par Alle Wei\\\'dfe Fl\\\'e4chen')}[end]
+#end[Beschreibung]
+#end[Hinweis]
+#begin[LVBereich]5
+[OZ]01[end]
+[Bez]Innenwände[end]
+#begin[Position]6
+[OZ]010010[end]
+[Menge]200,000[end]
+[ME]m2[end]
+#begin[Beschreibung]
+[Kurztext]${rtf('Wände streichen')}[end]
+[Langtext]${rtf('Dispersionsfarbe, {\\b zweimal}\\par Weiß \\{matt\\}')}[end]
+#end[Beschreibung]
+#end[Position]
+#begin[Position]
+[OZ]010020[end]
+[Bedarf]E[end]
+[Menge]10[end]
+[ME]m[end]
+#begin[Beschreibung]
+[Kurztext]Risse schließen[end]
+#end[Beschreibung]
+#end[Position]
+#end[LVBereich]
+#end[LV]
+#end[Vergabe]
+#end[GAEB]98|306`;
+  const lv = g.gaebLesen(g.gaebDekodieren(new Uint8Array(Buffer.from(p83, 'latin1'))));
+  assert.equal(lv.dp, '83'); assert.equal(lv.name, 'Malerarbeiten'); assert.equal(lv.projekt, 'A481 Tierheim Essen');
+  assert.deepEqual(lv.posten.map((x) => [x.oz, x.art, x.kurztext, x.menge, x.einheit]), [
+    ['', 'hinweis', 'Vorbemerkungen', null, ''], ['01', 'titel', 'Innenwände', null, ''], ['01.0010', 'normal', 'Wände streichen', 200, 'm2'], ['01.0020', 'bedarf', 'Risse schließen', 10, 'm']]);
+  assert.equal(lv.posten[0]!.langtext, 'Vorbemerkungen\nAlle Weiße Flächen', 'RTF: \\par als Zeile, \\\'xx als Windows-1252');
+  assert.equal(lv.posten[2]!.langtext, 'Dispersionsfarbe, zweimal\nWeiß {matt}', 'RTF: Gruppen und maskierte Klammern');
+  const p84 = p83.replace('[DP]83[end]', '[DP]84[end]\n#begin[AN]\n[Name1]Maler Müller GmbH[end]\n#end[AN]').replace('[OZ]010010[end]', '[OZ]010010[end]\n[EP]7,50[end]\n[GB]1500,00[end]');
+  const a = g.gaebLesen(g.gaebDekodieren(new Uint8Array(Buffer.from(p84, 'latin1'))));
+  assert.equal(a.dp, '84'); assert.equal(a.bieter, 'Maler Müller GmbH');
+  assert.deepEqual(a.posten.filter((x) => x.ep != null).map((x) => [x.oz, x.ep]), [['01.0010', 7.5]], 'P84: Einheitspreis an der Position');
+  assert.equal(g.rtfText('{\\rtf1{\\fonttbl\\f0 Arial;}\\uc1\\u8364?uro\\par}'), '€uro', 'RTF: Unicode mit Ersatzzeichen');
+});

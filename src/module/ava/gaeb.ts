@@ -1,7 +1,8 @@
 // GAEB DA XML (3.x) lesen und schreiben – Austausch von Leistungsverzeichnissen mit Firmen und anderen AVA-Programmen,
 // wie im bisherigen Bauportal: X83 Angebotsaufforderung (LV ohne Preise), X84 Angebot (mit Preisen der Bieter:in), X86 Auftrag.
 // Unterstützt der übliche Umfang: Titel in beliebiger Tiefe, Positionen mit Kurz- und Langtext, Menge, Einheit, Einheitspreis,
-// Bedarfs-, Wahl- und Pauschalpositionen, Hinweistexte. Ältere Formate (GAEB 90/2000) bitte im anderen Programm als DA XML ausgeben.
+// Bedarfs-, Wahl- und Pauschalpositionen, Hinweistexte. Dazu GAEB DA 2000 (P81–P86, Schlüsselwort-Format mit RTF-Texten) – gelesen
+// in dieselbe Form; GAEB 90 (D83 …) bitte im anderen Programm als DA XML ausgeben.
 import { alleText, kind, xmlLesen, xmlText, type XmlKnoten } from '../../kern/xml';
 import { gaebFeld, gaebText, gaebZusammen } from '../../kern/textergaenzung';
 import { istHinweis, istZuschlag, zuschlagAuf } from '../../kern/lvarten';
@@ -16,7 +17,7 @@ export interface GaebPosten {
   angaben?: string;                // Antworten der Bieter:in auf die Textergänzungen (X84), „Frage: Antwort; …“
   zuschlagAuf?: string[];          // Zuschlagsposition (MarkupItem): Kennungen der Positionen, auf die der Satz (ep, %) gerechnet wird
 }
-export interface GaebLv { dp: string; projekt: string; name: string; bieter: string; posten: GaebPosten[] }
+export interface GaebLv { dp: string; projekt: string; name: string; bieter: string; posten: GaebPosten[]; format?: '2000' }   // format: GAEB DA 2000 (sonst DA XML)
 
 const zahl = (s: string) => { const t = s.trim().replace(',', '.'); return t && !Number.isNaN(Number(t)) ? Number(t) : null; };
 /** Text eines GAEB-Textelements: je Absatz (<p>) eine Zeile. */
@@ -46,9 +47,22 @@ function bieterangaben(k: XmlKnoten | undefined): string {
   return aus.join('; ');
 }
 
+/** Text einer GAEB-Datei aus den Bytes: DA XML in der Kodierung der Kopfzeile, DA 2000 nach [Zeichensatz] (ANSI meist Windows-1252),
+ *  UTF-16 am BOM erkannt. Für Server und Oberfläche gleich. */
+export function gaebDekodieren(b: Uint8Array): string {
+  if (b[0] === 0xff && b[1] === 0xfe) return new TextDecoder('utf-16le').decode(b);
+  if (b[0] === 0xfe && b[1] === 0xff) return new TextDecoder('utf-16be').decode(b);
+  const kopf = new TextDecoder('latin1').decode(b.subarray(0, 600));
+  const xml = /encoding=["']([^"']+)["']/i.exec(kopf)?.[1]?.toLowerCase();
+  const ansi = xml ? /8859|latin|1252/.test(xml) : /\[Zeichensatz\]\s*(ANSI|ASCII|ISO)/i.test(kopf) || (/#begin\[GAEB\]/i.test(kopf) && !/\[Zeichensatz\]\s*UTF-?8/i.test(kopf));
+  if (ansi) return new TextDecoder('windows-1252').decode(b);
+  try { return new TextDecoder(xml && !/utf-?8/.test(xml) ? xml : 'utf-8', { fatal: !xml }).decode(b); } catch { return new TextDecoder('windows-1252').decode(b); }
+}
+
 export function gaebLesen(quelle: string): GaebLv {
+  if (/^\uFEFF?\s*#begin\[GAEB\]/i.test(quelle)) return gaeb2000Lesen(quelle);
   let w: XmlKnoten;
-  try { w = xmlLesen(quelle); } catch (e) { throw new Error(`Keine gültige GAEB-XML-Datei (${(e as Error).message}). Bitte im anderen Programm als GAEB DA XML (X83/X84/X86) ausgeben.`); }
+  try { w = xmlLesen(quelle); } catch (e) { throw new Error(`Keine gültige GAEB-XML-Datei (${(e as Error).message}). Bitte im anderen Programm als GAEB DA XML (X83/X84/X86) oder GAEB 2000 (P83/P84/P86) ausgeben.`); }
   if (w.name !== 'GAEB') throw new Error('Keine GAEB-DA-XML-Datei (das Element „GAEB“ fehlt).');
   const award = kind(w, 'Award');
   const dp = alleText(kind(award, 'DP')) || (/DA(8\d)/.exec(JSON.stringify(w.attr))?.[1] ?? '');
@@ -106,6 +120,111 @@ export function gaebLesen(quelle: string): GaebLv {
   for (const o of offen) if (o.typ === 'AllInCtgy') o.p.zuschlagAuf = imTitel.get(o.titel) ?? []; else if (o.typ !== 'ListInSubQty') o.p.zuschlagAuf = markiert;
   if (!posten.length) throw new Error('Das Leistungsverzeichnis in der Datei ist leer.');
   return { dp, projekt, name, bieter, posten };
+}
+
+// ---------- GAEB DA 2000 (P81–P86) ----------
+// Aufbau: Objekte #begin[Name] … #end[Name], Werte [Name]Wert[end]; nach #begin[…] darf eine Objektnummer stehen („#begin[Position]28“).
+// LVInfo/LVGlied legt die Stellen je Ebene fest (Typ LVStufe/Position/Index, Laenge); die OZ steht ohne Punkte und wird danach geteilt.
+// LVBereich = Titel (verschachtelt), Position mit OZ, Menge, ME, EP, GB, Beschreibung (Kurztext, Langtext als RTF), Hinweis = Text.
+interface G2K { name: string; werte: [string, string][]; kinder: G2K[] }
+function g2kBaum(q: string): G2K {
+  const wurzel: G2K = { name: '', werte: [], kinder: [] }, stapel = [wurzel];
+  const re = /#begin\[([^\]]+)\][^\r\n#\[]*|#end\[([^\]]+)\][^\r\n#\[]*|\[([^\]]+)\]([\s\S]*?)\[end\]/gi;
+  for (let m = re.exec(q); m; m = re.exec(q)) {
+    const oben = stapel[stapel.length - 1]!;
+    if (m[1]) { const k: G2K = { name: m[1].trim(), werte: [], kinder: [] }; oben.kinder.push(k); stapel.push(k); }
+    else if (m[2]) { const n = m[2].trim().toLowerCase(); const i = stapel.map((x) => x.name.toLowerCase()).lastIndexOf(n); if (i > 0) stapel.length = i; }
+    else oben.werte.push([m[3]!.trim(), m[4]!]);
+  }
+  return wurzel;
+}
+const g2k = (k: G2K | undefined, name: string) => k?.kinder.find((x) => x.name.toLowerCase() === name.toLowerCase());
+const g2kWert = (k: G2K | undefined, name: string) => (k?.werte.find(([n]) => n.toLowerCase() === name.toLowerCase())?.[1] ?? '').trim();
+
+/** RTF (wie es in GAEB 2000 steht) als Text: Absätze \par als Zeilen, \'xx als Windows-1252, Steuerwörter und Kopfgruppen weg. */
+export function rtfText(rtf: string): string {
+  if (!/^\s*\{\\rtf/.test(rtf)) return rtf.replace(/\r\n?/g, '\n').trim();
+  const ansi = new TextDecoder('windows-1252');
+  let aus = '', tiefe = 0, ueberspringen = -1, uc = 1, weg = 0;
+  for (let i = 0; i < rtf.length;) {
+    const c = rtf[i]!;
+    if (c === '{') { tiefe++; i++; if (ueberspringen < 0 && /^\{\\(\*|fonttbl|colortbl|stylesheet|info|pict|header|footer)/.test(rtf.slice(i - 1, i + 12))) ueberspringen = tiefe; continue; }
+    if (c === '}') { if (tiefe === ueberspringen) ueberspringen = -1; tiefe--; i++; continue; }
+    if (c === '\\') {
+      const n = rtf[i + 1] ?? '';
+      if (n === '\\' || n === '{' || n === '}') { if (ueberspringen < 0) aus += n; i += 2; continue; }
+      if (n === "'") { const h = parseInt(rtf.slice(i + 2, i + 4), 16); if (ueberspringen < 0 && !weg && !Number.isNaN(h)) aus += ansi.decode(new Uint8Array([h])); else if (weg) weg--; i += 4; continue; }
+      const w = /^\\([a-z]+)(-?\d+)? ?/i.exec(rtf.slice(i));
+      if (!w) { i += 2; continue; }
+      i += w[0].length;
+      if (ueberspringen >= 0) continue;
+      const wort = w[1]!.toLowerCase();
+      if (wort === 'par' || wort === 'line') aus += '\n'; else if (wort === 'tab') aus += '\t';
+      else if (wort === 'uc') uc = Number(w[2] ?? 1);
+      else if (wort === 'u') { const z = Number(w[2] ?? 0); aus += String.fromCharCode(z < 0 ? z + 65536 : z); weg = uc; }
+      continue;
+    }
+    if (c === '\r' || c === '\n') { i++; continue; }
+    if (ueberspringen < 0) { if (weg) weg--; else aus += c; }
+    i++;
+  }
+  return aus.split('\n').map((z) => z.replace(/[ \t]+$/g, '')).join('\n').replace(/^\n+|\n+$/g, '');
+}
+
+function gaeb2000Lesen(quelle: string): GaebLv {
+  const w = g2k(g2kBaum(quelle), 'GAEB');
+  if (!w) throw new Error('Keine GAEB-2000-Datei (#begin[GAEB] fehlt).');
+  const vergabe = g2k(w, 'Vergabe');
+  const dp = g2kWert(vergabe, 'DP');
+  const prj = g2k(w, 'PrjInfo');
+  const projekt = [g2kWert(prj, 'NamePrj') || g2kWert(prj, 'Name'), g2kWert(prj, 'BezPrj') || g2kWert(prj, 'Bez')].filter(Boolean).filter((x, i, l) => l.indexOf(x) === i).join(' ');
+  const lv = g2k(vergabe, 'LV');
+  if (!lv) throw new Error('In der Datei steht kein Leistungsverzeichnis (LV).');
+  const info = g2k(lv, 'LVInfo');
+  const name = g2kWert(info, 'Bez') || g2kWert(info, 'Name');
+  const an = g2k(vergabe, 'AN');
+  const bieter = [g2kWert(an, 'Name1'), g2kWert(an, 'Name2')].filter(Boolean).join(' ') || g2kWert(an, 'Name');
+  // Stellen je Ebene (ohne Index – eine angehängte Kennung, die nicht zur OZ gehört)
+  const glieder = (info?.kinder ?? []).filter((k) => k.name.toLowerCase() === 'lvglied').map((k) => ({ typ: g2kWert(k, 'Typ').toLowerCase(), laenge: Number(g2kWert(k, 'Laenge')) || 0 }));
+  const laengen = glieder.filter((g) => g.typ !== 'index').map((g) => g.laenge).filter((n) => n > 0);
+  const teile = (oz: string, ebenen: number) => { const t: string[] = []; let i = 0;
+    for (const l of laengen.slice(0, ebenen)) { t.push(oz.slice(i, i + l).trim()); i += l; }
+    if (i < oz.length && ebenen >= laengen.length) t[t.length - 1] += oz.slice(i).trim();   // Index o. Ä. am Ende
+    return t.filter(Boolean).join('.'); };
+  const ozVon = (roh: string, ebene: number, position: boolean) => { const r = roh.replace(/\s+$/, '');
+    if (!laengen.length || r.includes('.')) return r.replace(/\s+/g, '');
+    return teile(r.padEnd(laengen.slice(0, position ? laengen.length : ebene + 1).reduce((a, b) => a + b, 0), ' '), position ? laengen.length : ebene + 1); };
+  const texte = (k: G2K) => { const b = g2k(k, 'Beschreibung') ?? k; return { kurz: rtfText(g2kWert(b, 'Kurztext')), lang: rtfText(g2kWert(b, 'Langtext')) }; };
+  const ja = (v: string) => !!v && !/^(nein|n|0|false)$/i.test(v);
+  const posten: GaebPosten[] = [];
+  let hinweise = 0;
+  const geh = (k: G2K, ebene: number) => {
+    for (const x of k.kinder) {
+      const n = x.name.toLowerCase();
+      if (n === 'lvbereich') {
+        const oz = ozVon(g2kWert(x, 'OZ'), ebene, false);
+        posten.push({ kennung: `oz:${oz}`, oz, art: 'titel', kurztext: g2kWert(x, 'Bez') || rtfText(g2kWert(x, 'Kurztext')) || 'Titel', langtext: '', menge: null, einheit: '', ep: null });
+        geh(x, ebene + 1);
+      } else if (n === 'position') {
+        const oz = ozVon(g2kWert(x, 'OZ'), ebene, true), t = texte(x);
+        let art: GaebPosten['art'] = 'normal';
+        for (const [schl, wert] of x.werte) {
+          if (/^bedarf/i.test(schl) && ja(wert)) art = 'bedarf';
+          else if (/^(wahl|alternativ|altern)/i.test(schl) && ja(wert)) art = 'alternativ';
+          else if (/^pausch/i.test(schl) && ja(wert)) art = 'pauschal';
+        }
+        const kurz = t.kurz.split('\n')[0]!.trim() || t.lang.split('\n')[0]!.slice(0, 200);
+        posten.push({ kennung: `oz:${oz}`, oz, art, kurztext: kurz || 'Position', langtext: t.lang && t.lang !== kurz ? t.lang : '', menge: zahl(g2kWert(x, 'Menge')), einheit: g2kWert(x, 'ME') || g2kWert(x, 'Einheit'), ep: zahl(g2kWert(x, 'EP')) });
+      } else if (n === 'hinweis') {
+        const t = texte(x); hinweise++;
+        const kurz = t.kurz || t.lang.split('\n')[0]!.slice(0, 120) || 'Hinweis';
+        posten.push({ kennung: `hinweis:${hinweise}`, oz: '', art: 'hinweis', kurztext: kurz, langtext: t.lang !== kurz ? t.lang : '', menge: null, einheit: '', ep: null });
+      }
+    }
+  };
+  geh(lv, 0);
+  if (!posten.length) throw new Error('Das Leistungsverzeichnis in der Datei ist leer.');
+  return { dp, projekt, name, bieter, posten, format: '2000' };
 }
 
 // ---------- schreiben ----------

@@ -4,7 +4,7 @@
 import { For, Show, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { tabelleLesen } from '../kern/tabellendatei';
-import { gaebLesen } from '../module/ava/gaeb';
+import { gaebDekodieren, gaebLesen } from '../module/ava/gaeb';
 import { lvAusTabelle } from '../module/ava/lvexcel';
 import { gp } from '../module/ava/rechnung';
 import { istText } from '../kern/lvarten';
@@ -19,13 +19,13 @@ import { geld as eur } from '../kern/werttext';
 
 interface Posten { an: boolean; kurztext: string; langtext: string; menge: number | null; einheit: string; ep: number | null }
 const [offen, setOffen] = createSignal<{ lv: Zeile; datei: string; posten: Posten[] } | null>(null);
-const GAEB = '.x84,.x86,.x83,.xml,.X84,.X86,.X83';
+const GAEB = '.x84,.x86,.x83,.xml,.p84,.p86,.p83,.X84,.X86,.X83,.P84,.P86,.P83';
 
 async function lesen(d: File): Promise<Posten[]> {
   const endung = d.name.toLowerCase().replace(/^.*\./, '.');
   const P = (x: { art: string; kurztext: string; langtext: string; menge: number | null; einheit: string; ep: number | null }): Posten =>
     ({ an: true, kurztext: x.kurztext, langtext: x.langtext, menge: x.menge, einheit: x.einheit, ep: x.ep });
-  if (GAEB.toLowerCase().split(',').includes(endung)) return gaebLesen(await d.text()).posten.filter((x) => !istText(x.art)).map(P);
+  if (GAEB.toLowerCase().split(',').includes(endung)) return gaebLesen(gaebDekodieren(new Uint8Array(await d.arrayBuffer()))).posten.filter((x) => !istText(x.art)).map(P);
   if (TABELLEN.split(',').includes(endung)) { const t = await tabelleLesen(d.name, new Uint8Array(await d.arrayBuffer())); return lvAusTabelle([t.kopf, ...t.zeilen]).zeilen.filter((x) => !istText(x.art)).map(P); }
   const g = await vorschlagAus(d); return (g?.vorschlag ?? []).filter((x) => x.art === 'normal').map(P);
 }

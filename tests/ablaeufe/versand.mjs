@@ -28,6 +28,6 @@ await a.getByRole('tab', { name: 'Postausgang' }).evaluate((e) => e.click()); aw
 ok((await a.locator('.platz-mitte').innerText()).includes('Baubesprechung am Montag'), 'Verwaltung → Postausgang listet die Nachrichten');
 await a.getByRole('tab', { name: 'Mail & Versand' }).evaluate((e) => e.click()); await a.waitForTimeout(800);
 const t = await a.locator('.platz-mitte').innerText();
-ok(/Erinnerungen bündeln/.test(t) && /Kennwort eintragen/.test(t), 'Verwaltung → Mail & Versand: Einstellungen und Kennwort');
+ok(/Postfach des Büros/.test(t) && /Kennwort eintragen/.test(t), 'Verwaltung → Mail & Versand: Postfach und Kennwort (Bündeln steht seit 637c2c4 unter Meldungen)');
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

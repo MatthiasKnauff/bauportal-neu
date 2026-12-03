@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import type { Befehl } from '../kern/befehl';
 import { KENNUNG, type Werte } from '../kern/modell';
 import type { Modulregister } from '../kern/modul';
-import { gaebLesen } from '../module/ava/gaeb';
+import { gaebDekodieren, gaebLesen } from '../module/ava/gaeb';
 import { lvZeilen } from '../module/ava/lvbaum';
 import { ausGaeb, ausLv, katalogEintraege, standAusName, type Rohzeile } from '../module/kataloge/importieren';
 import { Dienstfehler, dienst } from './ablage';
@@ -50,9 +50,9 @@ export function baudatenImportRouten(app: FastifyInstance, e: { db: Db; register
           quelle = `${/sirados/i.test(dateiname) ? 'sirAdos' : 'Katalogdatei'} ${dateiname}`.trim();
         } else {
           let g;
-          try { g = gaebLesen(daten.toString('utf8')); } catch (err) { throw new Ablehnung((err as Error).message); }
+          try { g = gaebLesen(gaebDekodieren(daten)); } catch (err) { throw new Ablehnung((err as Error).message); }
           zeilen = ausGaeb(g.posten); stand ||= standAusName(dateiname);
-          quelle = `GAEB ${dateiname || `X${g.dp}`}`.trim();
+          quelle = `GAEB ${dateiname || `${g.format === '2000' ? 'P' : 'X'}${g.dp}`}`.trim();
         }
       }
     } catch (err) { if (err instanceof Dienstfehler) return reply.code(err.status).send({ fehler: err.message }); throw err; }

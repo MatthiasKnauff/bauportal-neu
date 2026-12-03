@@ -17,7 +17,7 @@ import { hinweis } from './unterbau/meldungen';
 type Weg = 'leer' | 'datei' | 'kopie' | 'modell' | 'kosten';
 const WEGE: { wert: Weg; titel: string; text: string }[] = [
   { wert: 'leer', titel: 'Leer anfangen', text: 'Positionen selbst schreiben oder aus einem anderen LV kopieren' },
-  { wert: 'datei', titel: 'Aus einer Datei', text: 'GAEB (X83, X86, X81), Excel/CSV oder PDF, Scan, Foto, Word – die Art erkennt das LV an der Endung' },
+  { wert: 'datei', titel: 'Aus einer Datei', text: 'GAEB (X83, X86, X81, auch GAEB 2000 P83 …), Excel/CSV oder PDF, Scan, Foto, Word – die Art erkennt das LV an der Endung' },
   { wert: 'kopie', titel: 'Kopie eines LV', text: 'auch aus anderen Projekten – ohne Preise' },
   { wert: 'modell', titel: 'Aus dem Gebäudemodell', text: 'Schichten der Aufbauten wählen – Mengen aus den Bauteilen' },
   { wert: 'kosten', titel: 'Aus der Kostenermittlung', text: 'Bauteile mit Mengen und Preisen als Schätzung' },

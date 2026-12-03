@@ -4,18 +4,11 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import { KENNUNG } from '../kern/modell';
-import { gaebLesen } from '../module/ava/gaeb';
+import { gaebDekodieren, gaebLesen } from '../module/ava/gaeb';
 import { alsBenutzer, type Db } from './db';
 import { Ablehnung, ALLES_GESEHEN } from './protokoll';
 import { abgleicher, merken, type Vorschau } from './uebernahme';
 import { istText } from '../kern/lvarten';
-
-/** Text einer Datei – in der Kodierung, die ihre XML-Kopfzeile nennt (ältere Programme schreiben oft ISO-8859-1). */
-function dekodieren(b: Buffer): string {
-  const kopf = b.subarray(0, 200).toString('latin1');
-  const enc = /encoding=["']([^"']+)["']/i.exec(kopf)?.[1]?.toLowerCase() ?? 'utf-8';
-  try { return new TextDecoder(/8859|latin|1252/.test(enc) ? 'windows-1252' : enc).decode(b); } catch { return b.toString('utf8'); }
-}
 
 export function avaRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
   app.post('/api/ava/gaeb/vorschau', { preHandler: e.nurAngemeldet, bodyLimit: 50 * 1024 * 1024 }, async (req): Promise<Vorschau> => {
@@ -24,14 +17,14 @@ export function avaRouten(app: FastifyInstance, e: { db: Db; register: Modulregi
     if (q.lv && !KENNUNG.test(q.lv)) throw new Ablehnung('Das LV ist unbekannt');
     if (!Buffer.isBuffer(req.body) || !req.body.length) throw new Ablehnung('Die Datei fehlt');
     let d;
-    try { d = gaebLesen(dekodieren(req.body)); } catch (err) { throw new Ablehnung((err as Error).message); }
+    try { d = gaebLesen(gaebDekodieren(req.body)); } catch (err) { throw new Ablehnung((err as Error).message); }
     return merken(req.benutzer!.id, await alsBenutzer(e.db, req.benutzer!, async (c) => {
       const lvDa = q.lv ? (await c.query('select id, name from o_lv where id = $1 and projekt = $2 and not geloescht', [q.lv, q.projekt])).rows[0] : undefined;
       if (q.lv && !lvDa) throw new Ablehnung('Das gewählte LV gibt es in diesem Projekt nicht');
-      const hinweise: string[] = [`GAEB DA XML, Datenart X${d.dp || '?'}: ${d.posten.filter((x) => x.art === 'titel').length} Titel, ${d.posten.filter((x) => !istText(x.art)).length} Positionen.`];
+      const hinweise: string[] = [`${d.format === '2000' ? `GAEB DA 2000, Datenart P${d.dp || '?'}` : `GAEB DA XML, Datenart X${d.dp || '?'}`}: ${d.posten.filter((x) => x.art === 'titel').length} Titel, ${d.posten.filter((x) => !istText(x.art)).length} Positionen.`];
       if (d.dp === '84') {
         // Angebot: Preise der Bieter:in zu den Positionen des gewählten LV (nach OZ)
-        if (!lvDa) throw new Ablehnung('Ein Angebot (X84) gehört zu einem LV – bitte zuerst links das LV wählen');
+        if (!lvDa) throw new Ablehnung('Ein Angebot (X84/P84) gehört zu einem LV – bitte zuerst links das LV wählen');
         const pos = new Map((await c.query('select id, oz from o_lv_position where lv = $1 and not geloescht', [q.lv])).rows.map((r) => [String(r.oz), String(r.id)]));
         const name = d.bieter || 'Bieter:in aus GAEB';
         const kontakt = (await c.query('select id from o_kontakt where lower(name) = lower($1) and not geloescht limit 1', [name])).rows[0]?.id as string | undefined;
