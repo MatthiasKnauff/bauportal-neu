@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-04-musteraufbauten', zeit: '2026-12-04T00:30', stand: 'NEU', app: 'waermeschutz', ansicht: 'bauteile', titel: 'Wärmeschutz: Musteraufbauten',
+  { id: '2026-12-04-musteraufbauten', zeit: '2026-12-04T00:30', stand: 'feae9a0', app: 'waermeschutz', ansicht: 'bauteile', titel: 'Wärmeschutz: Musteraufbauten',
     text: 'Wie bisher: An einem Bauteil ohne Aufbau gibt es neben „Neuer Aufbau“ jetzt „Musteraufbau …“ – 225 Aufbauten wie im Bauteilkatalog (Mauerwerk, WDVS, zweischalig, hinterlüftet, Holzbau, Bestand, Innendämmung, Bodenplatte, Kellerdecke, Dächer), je Dämmdicke eine Variante. Daraus wird ein Aufbau im Gebäudemodell mit den Schichten (außen → innen) und den Baustoffen aus dem Katalog.' },
   { id: '2026-12-04-kostenstand', zeit: '2026-12-04T00:20', stand: '857b0a4', titel: 'Startseite: Kostenstand, Honorarstand, „Heute“ und Projekt je Widget',
     text: 'Wie bisher auf der Startseite zum gewählten Projekt: „Kostenstand“ (Budget aus der gültigen Kostenermittlung, Schätzung der LVs, Aufträge, mit Nachträgen, abgerechnet, Abweichung und was noch offen ist) und „Honorarstand“ (je Auftrag Honorar, erbracht und Aufwand laut Zeiten – rot, wenn der Aufwand drüber liegt). In „Zu tun“ steht oben wieder der Stand heute („Heute seit 08:00 · 3:10 von 8:00 h“). Und wie bisher hat jedes Projekt-Widget oben rechts „▾“: „aktuell“ folgt der Projektwahl oben, oder du wählst fest ein Projekt.' },
