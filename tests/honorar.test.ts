@@ -105,3 +105,14 @@ test('Akquise: nächste freie Projektnummer, Anschrift teilen, Wiedervorlage in 
     akquisen: [{ id: 'k1', werte: { name: 'EFH Müller', wiedervorlage: '2026-12-02', stand: 'angebot' } }, { id: 'k2', werte: { name: 'Anbau', wiedervorlage: '2026-12-01', stand: 'absage' } }] });
   assert.deepEqual(L.filter((x) => x.art === 'akquise').map((x) => x.key), ['ak:k1']);
 });
+
+test('Personal: Fristen erinnern so viele Tage vorher, wie an der Frist steht; erledigte nicht', async () => {
+  const { allesOffen } = await import('../src/module/post/offen');
+  const L = allesOffen({ ich: { id: 'ich', email: '' }, heute: '2026-12-03', aufgaben: [], eintraege: [], berichte: {}, vorgaenge: [], nachrichten: [], verzug: [], name: (_o: string, id: string) => (id === 'u1' ? 'Anna' : id), personalFristen: [
+    { id: 'f1', werte: { benutzer: 'u1', titel: 'Ersthelferin', bis: '2026-12-20', vorab: 30, intervall: 24, erledigt: false } },
+    { id: 'f2', werte: { benutzer: 'u1', titel: 'Unterweisung', bis: '2027-03-01', vorab: 30, erledigt: false } },
+    { id: 'f3', werte: { benutzer: 'u1', titel: 'Vorsorge', bis: '2026-12-05', vorab: 30, erledigt: true } }] });
+  const p = L.filter((x) => x.art === 'personal');
+  assert.deepEqual(p.map((x) => x.key), ['pf:f1']);
+  assert.equal(p[0]?.titel, 'Ersthelferin: Anna'); assert.equal(p[0]?.text, 'alle 24 Monate');
+});

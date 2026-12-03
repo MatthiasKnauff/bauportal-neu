@@ -32,6 +32,7 @@ lauf; echo "zeiten: $(timeout 300 node zeiten.mjs 2>&1 | grep -cE "^FEHLT|Error"
 lauf; echo "vorort: $(timeout 300 node vorort.mjs 2>&1 | grep -cE "^FEHLT|Error")"
 lauf; echo "honorar: $(timeout 300 node honorar.mjs 2>&1 | grep -cE "^FEHLT|Error")"
 lauf; echo "akquise: $(timeout 300 node akquise.mjs 2>&1 | grep -cE "^FEHLT|Error")"
+lauf; echo "personal: $(timeout 300 node personal.mjs 2>&1 | grep -cE "^FEHLT|Error")"
 echo TEIL14-FERTIG
 lauf; timeout 500 node baukasten.mjs >/dev/null 2>&1; r=$(timeout 300 node kosten.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo "kosten: $n"; [ $n != 0 ] && echo "$r" | grep -v "^\s*at " | grep -E "^FEHLT|Error|waiting for" | head -3
 lauf; timeout 300 node bautagebuch.mjs >/dev/null 2>&1; echo "druckhandy: $(timeout 300 node druckhandy.mjs 2>&1 | grep -cE "^FEHLT|Error")"

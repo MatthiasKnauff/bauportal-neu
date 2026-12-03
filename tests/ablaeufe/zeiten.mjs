@@ -100,6 +100,17 @@ await a.screenshot({ path: '/tmp/pruef/zeiten-einst.png' });
   const proStunde = bahn.width / ((await M.locator('.zs-stunden span').count()) - 1);
   await a.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await a.mouse.down(); await a.mouse.move(bb.x + bb.width / 2 + proStunde, bb.y + bb.height / 2, { steps: 6 }); await a.mouse.up(); await a.waitForTimeout(400);
   ok(/09:00–11:00/.test(await M.locator('.zs-bahn').first().locator('.zs-b:not(.zs-p)').first().innerText()), 'eine Stunde nach rechts gezogen: 09:00–11:00 – ' + (await M.locator('.zs-bahn').first().locator('.zs-b:not(.zs-p)').first().innerText()).replace(/\s+/g, ' '));
+  // Ende am rechten Rand ziehen – auch wenn die Gehen-Linie genau dort liegt (Matthias 03.12.: Balken größer/kleiner)
+  { const g = await M.locator('.zs-bahn').first().locator('.zs-b:not(.zs-p) .zs-griff.r').first().boundingBox();
+    await a.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await a.mouse.down(); await a.mouse.move(g.x + g.width / 2 + proStunde, g.y + g.height / 2, { steps: 6 }); await a.mouse.up(); await a.waitForTimeout(400);
+    const t = (await M.locator('.zs-bahn').first().locator('.zs-b:not(.zs-p)').first().innerText()).replace(/\s+/g, ' ');
+    ok(/09:00–12:00/.test(t), 'rechten Rand gezogen: 09:00–12:00 – ' + t);
+    const l = await M.locator('.zs-bahn').first().locator('.zs-b:not(.zs-p) .zs-griff.l').first().boundingBox();
+    await a.mouse.move(l.x + l.width / 2, l.y + l.height / 2); await a.mouse.down(); await a.mouse.move(l.x + l.width / 2 + proStunde, l.y + l.height / 2, { steps: 6 }); await a.mouse.up(); await a.waitForTimeout(400);
+    ok(/10:00–12:00/.test(await M.locator('.zs-bahn').first().locator('.zs-b:not(.zs-p)').first().innerText()), 'linken Rand gezogen: 10:00–12:00'); }
+  // Abstand zum Rand der Mitte (Matthias 03.12.)
+  { const s = await M.locator('.zt-seite').first().boundingBox(), d = await M.locator('.zt-leiste').first().boundingBox();
+    ok(d.x - s.x >= 12, 'Inhalt mit Abstand zum Rand: ' + Math.round(d.x - s.x) + ' px'); }
   // Klick in die Lücke um 13 Uhr: Menü mit Pause
   await a.mouse.click(bahn.x + proStunde * 6.2, bahn.y + bahn.height / 2); await a.waitForTimeout(200);
   await a.getByRole('menuitem', { name: /Pause hier/ }).click(); await a.waitForTimeout(300);

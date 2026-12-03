@@ -77,6 +77,17 @@ export function erinnerungsregelnAnmelden(): void {
   // Vor Ort (wie bisher): war ich an einer Baustelle und fehlt der Tagesbericht des Tages oder ist er noch nicht fertig (nicht als PDF
   // erstellt), erinnert mich das Bauportal am Ende meiner Arbeitszeit – über die zentrale Stelle, gebündelt wie alles. Ist der Bericht
   // fertig, fällt die wartende Erinnerung weg; wird er wieder gelöscht, kommt sie zurück.
+  // Personal (wie bisher): eine wiederkehrende Frist erledigt → die nächste gleich anlegen (fällig + Intervall)
+  regelAnmelden('personal_frist', 'wiederholen', {
+    async nach(_c, b, vorher, werte) {
+      if (b.art !== 'aendern' || werte?.erledigt !== true || vorher?.erledigt === true) return [];
+      const e = { ...(vorher as Werte | undefined), ...werte } as Werte, n = Math.round(Number(e.intervall) || 0);
+      if (n <= 0 || !e.bis) return [];
+      const d = new Date(`${String(e.bis).slice(0, 10)}T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n);
+      return [{ id: randomUUID(), objekt: 'personal_frist', art: 'anlegen', objektId: randomUUID(), gesehen: b.gesehen,
+        werte: { benutzer: e.benutzer ?? null, titel: e.titel ?? '', bis: d.toISOString().slice(0, 10), intervall: n, vorab: e.vorab ?? 30, erledigt: false, notiz: e.notiz ?? '' } }];
+    },
+  });
   regelAnmelden('vorort_besuch', 'erinnerung', {
     async nach(c, b, vorher, werte) {
       if (b.art === 'aendern' && !werte) return [];

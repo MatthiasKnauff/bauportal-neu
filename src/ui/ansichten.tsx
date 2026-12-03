@@ -84,6 +84,7 @@ import { BAUKOSTEN_MITTE, BAUKOSTEN_OBEN, BaukostenHandy } from './baukosten';
 import { ArbeitszeitTabelle, ZEITEN_MITTE, ZEITEN_OBEN, ZeitenHandy } from './zeiten';
 import { HONORAR_KARTE, HONORAR_MITTE } from './honorar';
 import { AKQUISE_KARTE, AKQUISE_MITTE } from './akquise';
+import { PERSONAL_KARTE, PERSONAL_MITTE } from './personal';
 import { WAERMESCHUTZ_MITTE, WAERMESCHUTZ_OBEN, WS_BAUTEIL } from './waermeschutz';
 import { LvDetailsOben, LvDetailsUnten, AngebotSumme, AuftragKarte, GliederungUeberblick, ProjektUeberblick, Kostenkontrolle, Nachverfolgen, Versand, LvUeberblick, BieterKnopf, GliederungNachtrag, MengeAusRechenweg, PositionBilder, PositionSchalter, PositionSumme, Quellverweis, ZuschlagAuf } from './ava';
 import { RechnungLeiter, Rechnungen } from './rechnungen';
@@ -551,6 +552,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
   // Zeiten: Arbeitszeit je Wochentag im Büro und je Person (ein Baustein)
   ...HONORAR_KARTE,
   ...AKQUISE_KARTE,
+  ...PERSONAL_KARTE,
   zeit_einstellung: { kartenZusatz: (z) => <ArbeitszeitTabelle zeile={z} objekt="zeit_einstellung" /> },
   zeit_person: { kartenZusatz: (z) => <ArbeitszeitTabelle zeile={z} objekt="zeit_person" /> },
   // Baudaten: eigene Preise unter jeder Position (Positionsdatenbank und eigene)
@@ -729,6 +731,7 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
   ...ZEITEN_MITTE,
   ...HONORAR_MITTE,
   ...AKQUISE_MITTE,
+  ...PERSONAL_MITTE,
   'bauzeitenplan.abhaengigkeiten': { mitte: (m) => <KatalogNetz {...m} />, detailsHinweis: 'Eine Leistung anklicken – hier steht dann ihre Karte.' },
   // wie bisher „↺ Zurücksetzen …“: Leistungen des Katalogs zurück auf den Stand ab Werk (eigene Einträge bleiben) – nur Administrator:innen
   // dazu wie bisher „Aus Projekten …“ und Import (Excel/CSV über den Baustein „Tabelle einlesen“)

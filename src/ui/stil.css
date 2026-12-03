@@ -2537,7 +2537,7 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .gk-wert { cursor: pointer; } .gk-wert:hover td { background: var(--akzent-hell); }
 
 /* Zeiten: Datum, Zahlen, Arbeitszeit, Monat */
-.zt-seite { display: flex; flex-direction: column; gap: calc(10 * var(--px)); }
+.zt-seite { padding: calc(16 * var(--px)); display: flex; flex-direction: column; gap: calc(10 * var(--px)); overflow: auto; }
 .zt-leiste { display: flex; align-items: center; gap: calc(8 * var(--px)); }
 .zt-datum { min-width: calc(110 * var(--px)); text-align: center; }
 .zt-zahlen { display: flex; flex-wrap: wrap; gap: calc(8 * var(--px)) calc(22 * var(--px)); }
@@ -2575,7 +2575,7 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .zs-hl { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--rand); } .zs-tq { position: absolute; top: 0; bottom: 0; border-left: 1px dotted var(--rand); opacity: .7; }
 .zs-jetzt { position: absolute; top: 0; bottom: 0; border-left: 2px solid var(--gefahr); z-index: 2; }
 .zs-b { position: absolute; top: 3px; bottom: 3px; min-width: 6px; box-sizing: border-box; border: 1.5px solid var(--pf); border-radius: calc(calc(6 * var(--px)) * var(--rund)); background: color-mix(in srgb, var(--pf) 17%, var(--flaeche));
-  padding: 2px 5px 7px; overflow: hidden; white-space: nowrap; font-size: .75em; line-height: 1.25; cursor: grab; touch-action: none; z-index: 1; display: flex; flex-direction: column; }
+  padding: 2px 5px 7px; overflow: hidden; white-space: nowrap; font-size: .75em; line-height: 1.25; cursor: grab; touch-action: none; display: flex; flex-direction: column; }
 .zs-b::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--qf, transparent); }
 .zs-b .zs-n { font-weight: 600; overflow: hidden; text-overflow: ellipsis; } .zs-b small { color: var(--text-still); overflow: hidden; text-overflow: ellipsis; }
 .zs-b.v { border-style: dashed; } .zs-b.zieh { box-shadow: 0 4px 14px rgba(0,0,0,.25); z-index: 3; opacity: .92; } .zs-b.aus { opacity: .45; }
@@ -2588,6 +2588,11 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .zs-b:hover .zs-x, .zs-b:focus .zs-x { opacity: 1; } .zs-x:hover { color: var(--gefahr); }
 @media (hover: none) { .zs-x { opacity: .85; } }
 .zs-linie { position: absolute; top: 0; bottom: 0; width: 0; border-left: 3px solid var(--text); z-index: 2; cursor: ew-resize; padding: 0 4px; margin-left: -4px; background-clip: content-box; }
+/* Griffe an den Rändern: über der Kommen/Gehen-Linie (die bleibt oben im Streifen über den Blöcken greifbar) */
+.zs-b:has(.zs-griff) { overflow: visible; } .zs-b:has(.zs-griff) > :is(.zs-n, small) { overflow: hidden; }
+.zs-griff { position: absolute; top: 9px; bottom: 0; width: 8px; cursor: ew-resize; z-index: 4; }
+.zs-griff.l { left: -3px; } .zs-griff.r { right: -3px; }
+.zs-b:hover .zs-griff::after { content: ''; position: absolute; top: 30%; bottom: 30%; left: 3px; width: 2px; border-radius: 1px; background: var(--pf, var(--text-still)); }
 .zs-linie.v { border-left-style: dashed; opacity: .6; } .zs.fest .zs-linie { cursor: default; }
 .zs-lab { position: absolute; top: 2px; left: 6px; background: var(--text); color: var(--flaeche); font-size: .7em; font-style: normal; padding: 0 4px; border-radius: 4px; }
 .zs-zehn { position: absolute; top: 0; bottom: 0; border-left: 2px dotted var(--warn); color: var(--warn); font-size: .65em; padding-left: 2px; z-index: 2; pointer-events: auto; }

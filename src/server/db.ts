@@ -212,6 +212,7 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
       create table if not exists kern_ort (anschrift text primary key, lat double precision, lon double precision);
       create table if not exists kern_zeitpuls (benutzer uuid not null, ts text not null, app text not null default '', ansicht text not null default '', projekt text not null default '', primary key (benutzer, ts));
       create table if not exists kern_geheimnis (name text primary key, wert text not null, geaendert timestamptz not null default now());
+      create table if not exists kern_personal_einsicht (zeit timestamptz not null default now(), wer uuid not null, wen uuid not null, feld text not null, was text not null);
       create table if not exists kern_ki_ausgang (
         id bigserial primary key, zeit timestamptz not null default now(), benutzer_id uuid not null, benutzer_name text not null,
         anbindung text not null, art text not null, modell text not null, aufgabe text not null, extern boolean not null,

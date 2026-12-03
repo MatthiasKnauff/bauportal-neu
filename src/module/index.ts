@@ -11,6 +11,7 @@ import { dateien } from './dateien/beipackzettel';
 import { gebaeudemodell } from './gebaeudemodell/beipackzettel';
 import { honorar } from './honorar/beipackzettel';
 import { kataloge } from './kataloge/beipackzettel';
+import { personalModul } from './personal/beipackzettel';
 import { post } from './post/beipackzettel';
 import { projekte } from './projekte/beipackzettel';
 import { verwaltung } from './verwaltung/beipackzettel';
@@ -18,4 +19,4 @@ import { waermeschutz } from './waermeschutz/beipackzettel';
 import { wiki } from './wiki/beipackzettel';
 import { zeiten } from './zeiten/beipackzettel';
 
-export const register = new Modulregister([adressen, projekte, gebaeudemodell, dateien, bautagebuch, bauzeitenplan, ava, baukosten, bauantragModul, waermeschutz, zeiten, honorar, akquiseModul, post, wiki, kataloge, verwaltung]);
+export const register = new Modulregister([adressen, projekte, gebaeudemodell, dateien, bautagebuch, bauzeitenplan, ava, baukosten, bauantragModul, waermeschutz, zeiten, honorar, akquiseModul, personalModul, post, wiki, kataloge, verwaltung]);

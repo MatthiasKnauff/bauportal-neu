@@ -1,0 +1,41 @@
+// Personal (wie bisher, Entscheidung 03.12.2026): Person anlegen, Steuer-ID/SV-Nr./IBAN verdeckt, Aufdecken und Ändern stehen im
+// Einsichtsprotokoll (nie der Wert), Frist erinnert in „Alles offen“, erledigt mit Wiederholung legt die nächste an. Läuft nach f2.mjs
+import { chromium } from 'playwright';
+const B = 'http://localhost:8000';
+const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
+const a = await (await br.newContext({ viewport: { width: 1600, height: 950 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.st-raster').waitFor();
+const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
+const mk = (await S()).benutzer.find((x) => x.werte.anmeldename === 'mk');
+const bef = (b) => a.request.post(B + '/api/befehle', { data: { befehle: b.map((x) => ({ id: crypto.randomUUID(), gesehen: 0, ...x })) } });
+const pid = crypto.randomUUID(), fid = crypto.randomUUID();
+const heute = new Date(), bis = new Date(heute.getTime() + 10 * 864e5).toISOString().slice(0, 10);
+await bef([{ objekt: 'personal_person', art: 'anlegen', objektId: pid, werte: { benutzer: mk.id, taetigkeit: 'Architekt', vertragsart: 'unbefristet' } },
+  { objekt: 'personal_frist', art: 'anlegen', objektId: fid, werte: { benutzer: mk.id, titel: 'Ersthelfer', bis, intervall: 24, vorab: 30, erledigt: false } }]);
+// Geheimes über den Server: verdeckt zurück, Klartext nur mit zeigen=1
+let r = await a.request.post(B + '/api/personal/geheim', { data: { benutzer: mk.id, feld: 'iban', wert: 'DE89 3704 0044 0532 0130 00' } });
+const rj = await r.text(); ok(r.ok() && /•+3000"/.test(rj), 'IBAN gespeichert, verdeckt zurück ' + rj.slice(0, 150));
+ok(!JSON.stringify(await S()).includes('0532 0130'), 'IBAN steht in keinem Eintrag');
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Personal$/ }) }).click(); await a.waitForTimeout(900);
+await a.locator('.platz-mitte tbody tr:not([aria-hidden])').first().click(); await a.waitForTimeout(500);
+const k = a.locator('.platz-rechts .pe-zusatz');
+ok(/•+3000/.test(await k.getByLabel('IBAN').inputValue()), 'Karte: IBAN verdeckt');
+await k.getByRole('button', { name: /Aufdecken/ }).click(); await a.waitForTimeout(500);
+ok((await k.getByLabel('IBAN').inputValue()) === 'DE89 3704 0044 0532 0130 00', 'Aufdecken zeigt den Klartext');
+await k.getByLabel('Steuer-ID').fill('12345678901'); await k.getByLabel('Steuer-ID').press('Tab'); await a.waitForTimeout(600);
+const e = (await (await a.request.get(B + '/api/personal/einsicht?benutzer=' + mk.id)).json()).eintraege;
+ok(e.some((x) => x.was === 'aufgedeckt') && e.some((x) => x.was === 'geändert' && x.feld === 'steuer_id') && !JSON.stringify(e).includes('12345678901'), 'Einsichtsprotokoll: aufgedeckt, geändert – ohne Wert');
+ok(/Ersthelfer · fällig/.test(await k.innerText()), 'Karte: offene Frist');
+// Alles offen
+{ const c = await a.context().newPage(); await c.goto(B); await c.locator('.st-raster').waitFor();
+  await c.locator('.kachel').filter({ has: c.locator('strong', { hasText: /^Post & Vorgänge$/ }) }).click(); await c.waitForTimeout(500);
+  await c.getByRole('tab', { name: /Alles offen/ }).or(c.getByRole('button', { name: /Alles offen/ })).first().click(); await c.waitForTimeout(800);
+  ok(await c.locator('.alles-offen').getByText(/Ersthelfer: /).count() >= 1, 'Alles offen: Frist erinnert vorab'); await c.close(); }
+// erledigt mit Wiederholung → nächste Frist
+await bef([{ objekt: 'personal_frist', art: 'aendern', objektId: fid, werte: { erledigt: true } }]); await a.waitForTimeout(500);
+const F = (await S()).personal_frist.filter((x) => !x.geloescht && x.werte.titel === 'Ersthelfer');
+const n = new Date(`${bis}T12:00:00Z`); n.setUTCMonth(n.getUTCMonth() + 24);
+ok(F.length === 2 && F.some((x) => x.werte.erledigt === false && x.werte.bis === n.toISOString().slice(0, 10)), 'erledigt: nächste Frist in 24 Monaten angelegt');
+ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
+await br.close();

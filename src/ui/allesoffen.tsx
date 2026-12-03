@@ -68,6 +68,7 @@ export function offenePunkte(projekt?: string | null, roh = false): OffenPunkt[]
     angebote: darf('angebot', 'lesen') ? im(lebende('angebot')) : [], lvs: darf('lv', 'lesen') ? im(lebende('lv')) : [],
     nachreichen: darf('bauvorlage', 'lesen') ? nachzureichen(projekt) : [],
     akquisen: darf('akquise', 'lesen') ? lebende('akquise') : [],
+    personalFristen: darf('personal_frist', 'lesen') ? lebende('personal_frist') : [],
     honorar: darf('honorar_auftrag', 'lesen') ? im(lebende('honorar_auftrag')) : [],
     honorarRechnungen: darf('honorar_rechnung', 'lesen') ? im(lebende('honorar_rechnung')).map((z) => ({ z, ziel: Number(sicht.honorar_einstellung?.[HONORAR_EINSTELLUNG_ID]?.werte.zahlungsziel) || 14 })) : [],
     mails: im(lebende('eingang').filter((x) => x.werte.benutzer === ich().id)), mailTage: Number(sicht.benutzer?.[ich().id]?.werte.eingang_tage) || 1,

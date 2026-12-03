@@ -1,7 +1,7 @@
 // Zeitstrahl (wie bisher in „Zeiten“, Mein Tag und Woche): zwei Bahnen – oben „Erfasst“ (zählt), darunter die Vorschläge (gestrichelt).
 // Blöcke in der Farbe des Projekts, die Quelle als Zeichen und Streifen unten; Stundenraster mit dem Takt des Büros, Pause schraffiert,
 // Kommen/Gehen als Linie (gestrichelt = Vorschlag), die 10-Stunden-Grenze (§ 3 ArbZG) und „jetzt“.
-// Ziehen: Block in der Mitte verschieben, an den Rändern Beginn/Ende – rastet auf den Takt ein; einen Vorschlag nach oben ziehen = übernehmen;
+// Ziehen: Block in der Mitte verschieben, an den Griffen der Ränder Beginn/Ende (liegen über der Kommen/Gehen-Linie) – rastet auf den Takt ein; einen Vorschlag nach oben ziehen = übernehmen;
 // Kommen/Gehen-Linie ziehen. Klick in eine freie Stelle: Zeit eintragen, Pause hier, Kommen/Gehen. Entf oder ✕ löscht.
 // Kärtchen (Projekte, Büro, Pause) unter dem Strahl lassen sich hineinziehen. Gespeichert wird über die Aktionen von zeiten.tsx.
 import { For, Show, createSignal, onCleanup, type JSX } from 'solid-js';
@@ -74,8 +74,9 @@ export function Zeitstrahl(p: { d: StrahlTag; bereich: [number, number]; klein?:
   const ziehen = (e: PointerEvent, key: string, von: number, bis: number, art: 'e' | 'v' | 'p' | 'k' | 'g', klick?: (e: PointerEvent) => void) => {
     if (p.d.fest || e.button !== 0) return;
     e.preventDefault(); e.stopPropagation();
-    const el = e.currentTarget as HTMLElement, r = el.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
-    const modus = art === 'k' || art === 'g' ? 'linie' : e.clientX - r.left < 7 ? 'links' : r.right - e.clientX < 7 ? 'rechts' : 'mitte';
+    const el = e.currentTarget as HTMLElement, x0 = e.clientX, y0 = e.clientY;
+    const rand = (e.target as HTMLElement).dataset.rand;
+    const modus = art === 'k' || art === 'g' ? 'linie' : rand === 'links' || rand === 'rechts' ? rand : 'mitte';
     const proPx = (b() - a()) / oben.getBoundingClientRect().width;
     let bewegt = false;
     const mv = (ev: PointerEvent) => {
@@ -129,6 +130,7 @@ export function Zeitstrahl(p: { d: StrahlTag; bereich: [number, number]; klein?:
     return <div class="zs-b" classList={{ v: !!q.vorschlag, zieh: zug()?.key === q.key, aus: !!q.vorschlag && zug()?.key === q.key && !zug()!.oben }} tabindex="0" role="button"
       style={{ left: pz(v()[0]), width: breite(v()[0], v()[1]), '--pf': projektFarbe(q.e.projekt), '--qf': qu()[1] }} title={`${titel()}${p.d.fest ? '' : ' – ziehen: verschieben, Ränder: Beginn/Ende, Entf: löschen'}`}
       aria-label={titel()} onPointerDown={(e) => ziehen(e, q.key, min(q.e.von), min(q.e.bis), q.vorschlag ? 'v' : 'e')} onKeyDown={(e) => taste(e, loeschen)}>
+      <Show when={!p.d.fest}><span class="zs-griff l" data-rand="links" title="Beginn ziehen" /><span class="zs-griff r" data-rand="rechts" title="Ende ziehen" /></Show>
       <span class="zs-n">{qu()[0]} {name().slice(0, 26)}</span>
       <Show when={!p.klein}><small>{hm(v()[0])}–{hm(v()[1])} · {p.artName(q.e.art)}</small></Show>
       <Show when={!p.d.fest && !p.klein}><button type="button" class="zs-x" title={q.vorschlag ? 'Vorschlag verwerfen' : 'Löschen (Entf)'} aria-label="Löschen" onPointerDown={(e) => e.stopPropagation()} onClick={loeschen}>✕</button></Show>
@@ -164,7 +166,7 @@ export function Zeitstrahl(p: { d: StrahlTag; bereich: [number, number]; klein?:
           <Raster />
           <For each={p.d.pausen}>{([von, bis], i) => { const v = () => lage(`p${i()}`, von, bis); return <div class="zs-b zs-p" classList={{ vorgabe: !p.d.pausenFest, zieh: zug()?.key === `p${i()}` }} tabindex="0" role="button"
             style={{ left: pz(v()[0]), width: breite(v()[0], v()[1]) }} title={`Pause ${hm(v()[0])}–${hm(v()[1])} – ${p.d.pausenFest ? 'selbst gesetzt' : 'Vorgabe der Arbeitszeit'}; Klick: ändern, ziehen: verschieben`}
-            onPointerDown={(e) => ziehen(e, `p${i()}`, von, bis, 'p', pauseKlick(i()))} onKeyDown={(e) => taste(e, () => p.aktionen.pausen(p.d.pausen.filter((_, k) => k !== i()), 'Pause entfernt'))}><Show when={!p.klein}><span class="zs-n">☕</span></Show></div>; }}</For>
+            onPointerDown={(e) => ziehen(e, `p${i()}`, von, bis, 'p', pauseKlick(i()))} onKeyDown={(e) => taste(e, () => p.aktionen.pausen(p.d.pausen.filter((_, k) => k !== i()), 'Pause entfernt'))}><Show when={!p.d.fest}><span class="zs-griff l" data-rand="links" title="Beginn ziehen" /><span class="zs-griff r" data-rand="rechts" title="Ende ziehen" /></Show><Show when={!p.klein}><span class="zs-n">☕</span></Show></div>; }}</For>
           <For each={p.d.eintraege}>{(e) => <Block e={e} key={`e${e.id}`} />}</For>
           <Show when={zug()?.key.startsWith('v') && zug()!.oben}>{(() => { const z = zug()!; return <div class="zs-b zs-vor" style={{ left: pz(z.von), width: breite(z.von, z.bis) }} />; })()}</Show>
           <Linie k="k" /><Linie k="g" />

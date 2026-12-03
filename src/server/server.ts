@@ -11,6 +11,7 @@ import { meldungRouten, meldungsregelnAnmelden } from './meldung';
 import { liveRouten } from './live';
 import { skizzeRouten } from './skizze';
 import { honorarRouten } from './honorar';
+import { personalRouten } from './personal';
 import { GERAET_COOKIE, anmeldungAmHandy, brauchtHandy, handyRouten } from './handy';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import cookie from '@fastify/cookie';
@@ -273,6 +274,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   handyRouten(app, { db, nurAngemeldet, sitzungSetzen: async (req, reply, id) => { setzeCookie(req, reply, await anm.sitzungAnlegen(db, id)); } });
   liveRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   honorarRouten(app, { db, nurAngemeldet });
+  personalRouten(app, { db, nurAngemeldet });
   skizzeRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   avaRouten(app, { db, register, nurAngemeldet });
   eingangRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
