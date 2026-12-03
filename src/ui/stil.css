@@ -413,10 +413,14 @@ th[data-spalte] > .griff:hover, th[data-spalte] > .griff:active { background: va
 .griff-trenner { flex: none; width: calc(12 * var(--px)); display: flex; align-items: center; justify-content: center; cursor: col-resize; color: var(--text-still); user-select: none; touch-action: none; border-radius: calc(calc(6 * var(--px)) * var(--rund)); }
 .griff-trenner:hover, .griff-trenner:focus-visible, .griff-trenner.zieht { color: var(--akzent); background: var(--akzent-hell); outline: none; }
 .platz-links { flex: none; width: var(--links-breite, calc(230 * var(--px))); display: flex; flex-direction: column; background: var(--flaeche); border: 1px solid var(--rand); border-radius: calc(calc(12 * var(--px)) * var(--rund)); overflow: hidden; }
-.platz-mitte { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--flaeche); border: 1px solid var(--rand); border-radius: calc(calc(12 * var(--px)) * var(--rund)); overflow: hidden; }
-.platz-mitte > .blatt { margin: 0; border: 0; border-block: calc(20 * var(--px)) solid transparent; border-radius: 0; padding-block: 0; }
+/* Der Rand der Mitte (03.12.2026: „überall immer gleich“): eine Stelle, der Rahmen gibt ihn vor – die Seiten darin haben keinen eigenen äußeren Abstand */
+:root { --mitte-rand: calc(16 * var(--px)); }
+@media (max-width: 820px) { :root { --mitte-rand: calc(10 * var(--px)); } }
+.platz-mitte { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--flaeche); border: 1px solid var(--rand); border-radius: calc(calc(12 * var(--px)) * var(--rund)); overflow: hidden; padding: var(--mitte-rand); box-sizing: border-box; }
+.platz-mitte > :is(.blatt, .zt-seite, .kos-seite, .bt-seite, .bt-suche, .kn, .lvt, .preisspiegel-flaeche, .alles-offen, .kachelliste, .wer-darf, .post-verlauf, .leer-seite),
+.platz-mitte > .kachel-flaeche > .kachelliste { margin: 0; padding: 0; border: 0; border-radius: 0; }
+.platz-mitte > .wer-darf { margin-bottom: var(--mitte-rand); padding: calc(8 * var(--px)) calc(12 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); }
 .platz-mitte:has(> .blatt.frei) { background: transparent; border: 0; }
-.platz-mitte > .blatt.frei { border-top-width: 0; }   /* Seiten ohne Rahmen beginnen auf Höhe der Gliederung */
 .platz-rechts { flex: none; display: flex; min-height: 0; }
 .reiter.links { order: -1; }
 /* zugeklappte Seiten: Leiste mit Symbolen (links) bzw. senkrechten Reitern (rechts) – wie im alten Portal */
