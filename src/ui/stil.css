@@ -522,7 +522,7 @@ a.knopf { display: inline-flex; align-items: center; text-decoration: none; colo
 .gut-text { color: var(--gut); font-size: calc(13 * var(--px)); } .warn-text { color: color-mix(in srgb, var(--warn) 75%, var(--text)); font-size: calc(13 * var(--px)); }
 
 /* ---- Herkunft je Wert ---- */
-.herkunft { margin-left: calc(8 * var(--px)); font-size: calc(11 * var(--px)); font-weight: 600; border-radius: calc(99 * var(--px)); padding: 1px calc(8 * var(--px)); background: var(--akzent-hell); color: var(--akzent); }
+.herkunft { display: inline-block; max-width: calc(100% - 8 * var(--px)); vertical-align: baseline; margin-left: calc(8 * var(--px)); font-size: calc(11 * var(--px)); font-weight: 600; border-radius: calc(99 * var(--px)); padding: 1px calc(8 * var(--px)); background: var(--akzent-hell); color: var(--akzent); }
 .herkunft-geschaetzt { background: var(--still); color: var(--text-still); }
 .herkunft-geerbt { background: var(--still); color: var(--text-still); font-weight: 500; }
 /* geerbter Wert (kern/erben.ts): steht da, aber blass – wer etwas einträgt, weicht ab */

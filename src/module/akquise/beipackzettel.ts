@@ -55,7 +55,7 @@ export const akquiseModul: Beipackzettel = {
   version: '0.1.0',
   beschreibung: 'Anfragen ohne Projekt – Bauherr:in, Stand, Wiedervorlage, Honorar-Überschläge; „In ein Projekt umwandeln“ legt das Projekt an.',
   braucht: ['projekte', 'adressen', 'honorar'],
-  handy: 'voll',
+  handy: 'lesen',   // wie bisher (Handyansicht je App, 22.11.2026): am Handy nur ansehen
   objekte: [akquise],
   ansichten: [
     { id: 'akquisen', titel: 'Akquisen', abschnitt: 'Akquise', zeichen: 'telefon', objekt: 'akquise', filter: { archiviert: false },

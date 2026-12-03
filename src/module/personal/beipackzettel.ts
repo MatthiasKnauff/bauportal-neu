@@ -66,6 +66,7 @@ export const personalModul: Beipackzettel = {
   version: '0.1.0',
   beschreibung: 'Mitarbeiter:innen und Personalakte – Vertrag, Person, Vergütung (Steuer-ID, SV-Nummer, IBAN verdeckt), Fristen mit Erinnerung.',
   braucht: ['verwaltung', 'zeiten'],
+  handy: 'ansicht',   // wie bisher (Handyansicht je App, 22.11.2026): ansehen und kleine Handgriffe
   objekte: [personalPerson, personalFrist],
   ansichten: [
     { id: 'personen', titel: 'Mitarbeiter:innen', abschnitt: 'Personal', zeichen: 'personen', objekt: 'personal_person',
