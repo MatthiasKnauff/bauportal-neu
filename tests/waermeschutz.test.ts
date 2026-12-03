@@ -1,0 +1,47 @@
+// Wärmeschutz: Regeln (Anlage 7, Soll, Stufen, Fassung), Rechenmodell aus den Aufbau-Schichten und der Nachweis je Bauteil.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fassung, hoechstwert, massnahmen, rechenmodell, stufe, typVonArt } from '../src/module/waermeschutz/regeln';
+import { zehnProzent, zeilen, type Daten } from '../src/module/waermeschutz/nachweis';
+import type { Werte } from '../src/kern/modell';
+import { neuesBauteil } from '../src/module/waermeschutz/beipackzettel';
+
+test('Wärmeschutz: Höchstwerte nach Anlage 7 und anderen Maßstäben, fünf Stufen, Fassung nach Antragsdatum', () => {
+  assert.equal(hoechstwert({ typ: 'wand', massnahme: '1b' }, 'gm7', '19'), 0.24);
+  assert.equal(hoechstwert({ typ: 'wand', massnahme: '1b' }, 'gm7', '12'), 0.35);
+  assert.equal(hoechstwert({ typ: 'bodenplatte', massnahme: '6a', zone: '12' }, 'gm7', '19'), null, 'bei 12–19 °C keine Anforderung');
+  assert.equal(hoechstwert({ typ: 'wand', massnahme: '' }, 'gm7', '19'), null);
+  assert.equal(hoechstwert({ typ: 'steildach' }, 'beg', '19'), 0.14);
+  assert.equal(hoechstwert({ typ: 'wand' }, 'eh55', '19'), 0.2);
+  assert.deepEqual(massnahmen('ogd').map((m) => m.nr), ['5a', '5b', '5c']);
+  assert.deepEqual([0.19, 0.24, 0.26, 0.3, 0.4].map((u) => stufe(u, 0.24)!.zeichen), ['✓✓', '✓', '⚠', '✗', '✗✗']);
+  assert.equal(fassung('2026-07-28', '', '2026-12-03').kurz, 'GEG 2024');
+  assert.equal(fassung('', '2026-08-01', '2026-12-03').kurz, 'GModG');
+  assert.match(fassung('', '', '2026-12-03').text, /heute/);
+  assert.deepEqual(neuesBauteil([{ werte: { kurz: 'AW 1' } }], 'wand'), { typ: 'wand', kurz: 'AW 2', massnahme: '1a' });
+  assert.equal(neuesBauteil([], 'steildach', true).massnahme, '', 'Neubau: keine Maßnahme');
+  assert.equal(typVonArt('dach'), 'steildach');
+});
+
+test('Wärmeschutz: Aufbau außen → innen wird innen → außen gerechnet, Baustoff und λ von Hand, Nachweis je Bauteil', () => {
+  const bs: Record<string, Werte> = { mw: { name: 'Mineralwolle 035', lambda: 0.035, rho: 30, mu: 1, c: 1030 }, ks: { name: 'Kalksandstein', lambda: 0.99, rho: 1800, mu: 15, c: 1000 },
+    putz: { name: 'Kalkgipsputz', lambda: 0.7, rho: 1400, mu: 10, c: 1000 } };
+  // wie im Plan: außen Dämmung, dann KS, innen Putz
+  const schichten: Werte[] = [{ reihe: 1, dicke: 16, baustoff: 'mw' }, { reihe: 2, dicke: 17.5, baustoff: 'ks' }, { reihe: 3, dicke: 1.5, baustoff: 'putz', lambda: 0.51 }];
+  const b = rechenmodell('wand', schichten, (id) => bs[String(id)]);
+  assert.deepEqual(b.schichten.map((s) => s.stoff.name), ['Kalkgipsputz', 'Kalksandstein', 'Mineralwolle 035'], 'innen zuerst');
+  assert.equal(b.schichten[0]!.stoff.lambda, 0.51, 'λ von Hand geht vor');
+  assert.equal(rechenmodell('kellerdecke', schichten, (id) => bs[String(id)]).schichten[0]!.stoff.name, 'Mineralwolle 035', 'Kellerdecke: oben ist innen');
+  const d: Daten = { bauteile: [{ id: 'b1', werte: { kurz: 'AW 1', name: 'Außenwand', typ: 'wand', massnahme: '1b', aufbau: 'a1' } }, { id: 'b2', werte: { kurz: 'F 1', typ: 'fenster', massnahme: '2a', uw: 1.4 } }],
+    schichten: () => schichten, baustoff: (id) => bs[String(id)], modellFlaeche: () => 120, aufbauName: () => 'WDVS' };
+  const z = zeilen({ zone: '19' }, d);
+  const aw = z.find((x) => x.id === 'b1')!;
+  assert.equal(Math.round(aw.u! * 1000) / 1000, 0.202);   // 1 / (0,13 + 0,029 + 0,177 + 4,571 + 0,04)
+  assert.equal(aw.ok, true); assert.equal(aw.flaeche, 120); assert.equal(aw.flaecheAusModell, true);
+  assert.equal(aw.r!.glaser.tauwasser, false); assert.ok(aw.r!.frsi > 0.9);
+  const f = z.find((x) => x.id === 'b2')!;
+  assert.equal(f.u, 1.4); assert.equal(f.umax, 1.3); assert.equal(f.ok, false); assert.equal(f.stufe!.zeichen, '⚠');
+  assert.deepEqual(zehnProzent(z, { flaeche_aw: 1000 }), { geaendert: 120, gesamt: 1000, anteil: 0.12, gilt: true });
+  const ohne = zeilen({}, { ...d, baustoff: () => undefined });
+  assert.deepEqual(ohne[0]!.fehlt.length, 2, 'ohne Baustoff fehlt λ'); assert.equal(ohne[0]!.u, null);
+});

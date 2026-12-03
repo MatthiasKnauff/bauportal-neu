@@ -67,6 +67,36 @@ export const gebaeudekennwert: ObjektModell = {
   ],
 };
 
+// Baustoffe für den Wärmeschutz (wie bisher die Baustoff-Datenbank der App Wärmeschutz): Bemessungswerte nach DIN 4108-4 und
+// DIN EN ISO 10456 bzw. Herstellerangaben – λ, Rohdichte, μ, Wärmekapazität; Luftschichten nach DIN EN ISO 6946. Schichten der Aufbauten
+// zeigen auf einen Baustoff, gerechnet wird in module/waermeschutz/physik.ts. Das Büro ergänzt eigene Baustoffe.
+export const BAUSTOFF_KATEGORIEN = ['Dämmstoffe', 'Mauerwerk', 'Beton', 'Leichtbeton', 'Putze & Mörtel', 'Platten', 'Holz & Holzwerkstoffe', 'Folien & Bahnen',
+  'Bodenbeläge & Estriche', 'Erdreich & Naturstein', 'Metalle & Glas', 'Luftschichten', 'Sonstiges'].map((k) => ({ wert: k, titel: k }));
+export const baustoff: ObjektModell = {
+  name: 'baustoff', titel: 'Baustoff', titelMehrzahl: 'Baustoffe', anzeigeFeld: 'name',
+  rechte: { lesen: ALLE, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung'] },
+  felder: [
+    { name: 'name', titel: 'Baustoff', art: 'text', pflicht: true, inListe: true, breite: 300, gruppe: 'Baustoff' },
+    { name: 'kategorie', titel: 'Kategorie', art: 'auswahl', inListe: true, breite: 170, gruppe: 'Baustoff', optionen: BAUSTOFF_KATEGORIEN },
+    { name: 'hersteller', titel: 'Hersteller', art: 'text', inListe: true, breite: 150, gruppe: 'Baustoff' },
+    { name: 'lambda', titel: 'λ in W/(m·K)', art: 'zahl', inListe: true, breite: 100, gruppe: 'Kennwerte' },
+    { name: 'rho', titel: 'Rohdichte ρ in kg/m³', art: 'zahl', inListe: true, breite: 100, gruppe: 'Kennwerte' },
+    { name: 'mu', titel: 'μ (feucht, Tauwasser)', art: 'zahl', inListe: true, breite: 90, gruppe: 'Kennwerte' },
+    { name: 'mu2', titel: 'μ trocken (zweiter Wert)', art: 'zahl', gruppe: 'Kennwerte' },
+    { name: 'c', titel: 'Wärmekapazität c in J/(kg·K)', art: 'zahl', gruppe: 'Kennwerte' },
+    { name: 'sd', titel: 'sd-Wert fest in m (Folien, Bahnen)', art: 'zahl', gruppe: 'Kennwerte' },
+    { name: 'luft', titel: 'Luftschicht (R nach DIN EN ISO 6946)', art: 'ja_nein', gruppe: 'Art' },
+    { name: 'belueftet', titel: 'belüftet – außen davon zählt nicht', art: 'ja_nein', gruppe: 'Art' },
+    { name: 'holz', titel: 'Holz (Holzfeuchte bei Tauwasser)', art: 'auswahl', gruppe: 'Art', optionen: [{ wert: '', titel: 'nein' }, { wert: 'vollholz', titel: 'Vollholz' }, { wert: 'werkstoff', titel: 'Holzwerkstoff' }] },
+    { name: 'farbe', titel: 'Farbe in der Zeichnung', art: 'text', gruppe: 'Darstellung' },
+    { name: 'quelle', titel: 'Quelle', art: 'text', gruppe: 'Herkunft' },
+    { name: 'stand', titel: 'Stand', art: 'text', gruppe: 'Herkunft' },
+    { name: 'url', titel: 'Datenblatt (Adresse)', art: 'text', gruppe: 'Herkunft' },
+    { name: 'hinweis', titel: 'Hinweis', art: 'langtext', gruppe: 'Herkunft' },
+    { name: 'kennung', titel: 'Kennung im Katalog', art: 'text', gruppe: 'Aus dem Katalog' },
+  ],
+};
+
 // Baupreisindex des Statistischen Bundesamts: rechnet Kennwerte von ihrem Kostenstand auf heute hoch.
 const reihe = (wert: string, titel: string) => ({ name: wert, titel, art: 'zahl' as const, inListe: true, breite: 130, gruppe: 'Index (2021 = 100)' });
 export const baupreisindex: ObjektModell = {
@@ -294,7 +324,7 @@ export const kataloge: Beipackzettel = {
   version: '0.1.0',
   beschreibung: 'Gewerke nach VOB/C, Kostengruppen nach DIN 276, Gebäudekennwerte mit Baupreisindex und später die Positionsdatenbank – Nachschlagelisten für alle Apps, auf Knopfdruck aktualisierbar.',
   braucht: [],
-  objekte: [gewerk, kostengruppe, gebaeudekennwert, baupreisindex, vorbemerkung, eigenePosition, erfahrungspreis, importkatalog, korbPosition, baudatenFavorit],
+  objekte: [gewerk, kostengruppe, gebaeudekennwert, baupreisindex, baustoff, vorbemerkung, eigenePosition, erfahrungspreis, importkatalog, korbPosition, baudatenFavorit],
   nachschlagen: [position, bauteilvorlage, importposition, katalogposition],
   ansichten: [
     { id: 'positionen', titel: 'Positionen', abschnitt: 'Baudaten', zeichen: 'liste', nachschlag: 'katalogposition', hilfe: 'Alle Kataloge in einer Liste wie bisher: die Positionsdatenbank des Bauportals, eingelesene Kataloge (GAEB, sirAdos, LV) und die eigenen Positionen des Büros – mit Kurz- und Langtext, Einheit, Kostengruppe und Preisspanne (netto, auf heute umgerechnet). Links nach Katalog, Leistungsbereich und Gruppe; oben suchen, in der Filterzeile der Tabelle filtern (Enter macht den Filter fest, links lässt er sich mit UND, ODER, NICHT verknüpfen). Mit „＋ In den Korb“ gesammelt, steht eine Position in der Ausschreibung unter Kopierquelle „Baudaten-Korb“.' },
@@ -306,7 +336,9 @@ export const kataloge: Beipackzettel = {
     { id: 'importe', titel: 'Import', abschnitt: 'Werkzeuge', zeichen: 'liste', objekt: 'importkatalog', hilfe: 'Welche Kataloge eingelesen sind – mit Herkunft, Preisstand und Lizenz. „Katalog einlesen …“ oben liest eine GAEB-Datei, eine sirAdos-Datei (*.ava) oder ein LV ein; mit demselben Namen ersetzt es den Katalog.' },
     { id: 'gewerke', titel: 'Gewerke', abschnitt: 'Kataloge', zeichen: 'katalog', objekt: 'gewerk', baum: ['bereich'] },
     { id: 'kostengruppen', titel: 'Kostengruppen', abschnitt: 'Kataloge', zeichen: 'kataloge', objekt: 'kostengruppe', baum: ['hauptgruppe'] },
+    { id: 'baustoffe', titel: 'Baustoffe', abschnitt: 'Kataloge', zeichen: 'kataloge', objekt: 'baustoff', baum: ['kategorie'],
+      hilfe: 'Baustoffe für den Wärmeschutz (wie bisher): λ, Rohdichte, μ und Wärmekapazität nach DIN 4108-4, DIN EN ISO 10456 oder Herstellerangabe, Luftschichten nach DIN EN ISO 6946. Die Schichten der Aufbauten (Gebäudemodell) zeigen auf einen Baustoff; λ oder μ von Hand an der Schicht gehen vor. Eigene Baustoffe mit ＋ anlegen.' },
     { id: 'kennwerte', titel: 'Gebäudekennwerte', abschnitt: 'Kataloge', zeichen: 'baudaten', objekt: 'gebaeudekennwert', baum: ['hauptgruppe'], hilfe: KENNWERT_HILFE },
     { id: 'bauteile', titel: 'Bauteil-Baukasten', abschnitt: 'Kataloge', zeichen: 'bausteine', nachschlag: 'bauteilvorlage', hilfe: 'Bauteilvorlagen nach DIN 276 wie im bisherigen Bauportal: je Vorlage Schichten mit Optionen, jede Option mit Mengenfaktor an Positionen der Positionsdatenbank. Im Gebäudemodell wird daraus mit „Aus dem Baukasten …“ ein Aufbau – Preis, Kosten und LV-Positionen rechnen sich dann aus den Positionen. Die Vorlagen kommen über den Katalog-Kanal (Verwaltung → Updates).' }],
-  kataloge: [{ id: 'gewerke', titel: 'Gewerke nach VOB/C', objekt: 'gewerk' }, { id: 'kostengruppen', titel: 'Kostengruppen nach DIN 276', objekt: 'kostengruppe' }, { id: 'gebaeudekennwerte', titel: 'Gebäudekennwerte (NHK 2010)', objekt: 'gebaeudekennwert' }, { id: 'baupreisindex', titel: 'Baupreisindex', objekt: 'baupreisindex' }, { id: 'vorbemerkungen', titel: 'Vorbemerkungen (Muster)', objekt: 'vorbemerkung' }, { id: 'positionen', titel: 'Positionsdatenbank', nachschlag: 'position' }, { id: 'bauteilvorlagen', titel: 'Bauteil-Baukasten', nachschlag: 'bauteilvorlage' }],
+  kataloge: [{ id: 'gewerke', titel: 'Gewerke nach VOB/C', objekt: 'gewerk' }, { id: 'kostengruppen', titel: 'Kostengruppen nach DIN 276', objekt: 'kostengruppe' }, { id: 'gebaeudekennwerte', titel: 'Gebäudekennwerte (NHK 2010)', objekt: 'gebaeudekennwert' }, { id: 'baustoffe', titel: 'Baustoffe (Wärmeschutz)', objekt: 'baustoff' }, { id: 'baupreisindex', titel: 'Baupreisindex', objekt: 'baupreisindex' }, { id: 'vorbemerkungen', titel: 'Vorbemerkungen (Muster)', objekt: 'vorbemerkung' }, { id: 'positionen', titel: 'Positionsdatenbank', nachschlag: 'position' }, { id: 'bauteilvorlagen', titel: 'Bauteil-Baukasten', nachschlag: 'bauteilvorlage' }],
 };

@@ -1,0 +1,251 @@
+// App Wärmeschutz in der Oberfläche (wie bisher der Bauteilnachweis): Abfolge Grundlagen → Bauteile → Prüfung → Nachweis. Die Bauteile
+// zeigen auf Aufbauten des Gebäudemodells – deren Schichten (Baustoff aus dem Katalog) stehen in der Karte des Bauteils, gerechnet wird
+// beim Tippen (module/waermeschutz: physik.ts, regeln.ts, nachweis.ts). Der Nachweis (Grundlagen) entsteht beim ersten Eintragen.
+import { For, Show, createMemo } from 'solid-js';
+import type { Zeile } from '../kern/befehl';
+import type { Wert, Werte } from '../kern/modell';
+import { heuteIso } from '../kern/datum';
+import { neuesBauteil } from '../module/waermeschutz/beipackzettel';
+import { bauantragEingereicht, grenzen, grundlagen, typTitel, zehnProzent, zeilen, type Daten, type Zeile as WsZeile } from '../module/waermeschutz/nachweis';
+import { fassung, ohneSchichten, sollVon, typVonArt } from '../module/waermeschutz/regeln';
+import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
+import { darf, modell, neueKennung } from './unterbau/api';
+import { FeldEingabe } from './baukasten/feld';
+import { feldAendern } from './baukasten/detailkarte';
+import { Unterliste } from './baukasten/unterliste';
+import { neueVersionOeffnen } from './baukasten/versionen';
+import { hinweis } from './unterbau/meldungen';
+import { karteOeffnen } from './kartendialog';
+import { druckOeffnen } from './druck';
+import { appOeffnen } from './sprung';
+import { modellBauteile, modellVersion } from './lvquelle';
+import type { Anpassung, Mitte } from './baukasten/anpassung';
+
+const de = (v: number | null | undefined, n = 2) => (v == null || !Number.isFinite(v) ? '–' : v.toLocaleString('de-DE', { minimumFractionDigits: n, maximumFractionDigits: n }));
+const feld = (objekt: string, name: string) => modell(objekt).felder.find((f) => f.name === name)!;
+const KLASSE = ['gut', 'gut', 'warn', 'gefahr', 'gefahr'] as const;
+
+/** Alles, was die Ansichten eines Nachweises brauchen – je Projekt und Version. */
+export function wsDaten(projekt: () => string, version: () => string) {
+  const nachweis = () => lebende('ws_nachweis').find((n) => n.werte.version === version()) as Zeile | undefined;
+  const daten = (): Daten => ({
+    bauteile: lebende('ws_bauteil').filter((b) => b.werte.version === version()),
+    schichten: (a) => lebende('aufbau_schicht').filter((s) => s.werte.aufbau === a).map((s) => s.werte),
+    baustoff: (id) => (id ? sicht.baustoff?.[String(id)]?.werte : undefined),
+    modellFlaeche: (a) => { const b = lebende('bauteil').filter((x) => x.werte.aufbau === a && String(x.werte.einheit ?? 'm2') === 'm2'); return b.length ? b.reduce((s, x) => s + (Number(x.werte.menge) || 0), 0) : null; },
+    aufbauName: (a) => String(sicht.aufbau?.[a]?.werte.name ?? ''),
+  });
+  const liste = createMemo(() => zeilen(nachweis()?.werte, daten()));
+  const g = () => grundlagen(nachweis()?.werte);
+  const eingereicht = () => bauantragEingereicht(lebende('einreichung').filter((e) => e.werte.projekt === projekt()).map((e) => e.werte));
+  /** Feld des Nachweises eintragen – beim ersten Mal wird er angelegt. */
+  const eintragen = (name: string, w: Wert) => {
+    const m = modell('ws_nachweis'), f = feld('ws_nachweis', name), z = nachweis();
+    if (z) { feldAendern(m, z, f, w); return; }
+    ausfuehren({ objekt: 'ws_nachweis', art: 'anlegen', objektId: neueKennung(), werte: { projekt: projekt(), version: version(), [name]: w } }, `${f.titel} eintragen`);
+  };
+  return { projekt, version, nachweis, zeilen: liste, g, eingereicht, fassung: () => fassung(g().antrag, eingereicht(), heuteIso()), eintragen,
+    schreiben: () => darf('ws_nachweis', 'schreiben') };
+}
+type Ws = ReturnType<typeof wsDaten>;
+const ausMitte = (p: Mitte) => wsDaten(() => String(p.fest().projekt ?? ''), () => String(p.fest().version ?? ''));
+
+/** Feld des Nachweises (Baustein Feld); grau die Vorgabe bzw. was der Bauantrag weiß. */
+function NFeld(p: { d: Ws; name: string; erbe?: { wert: Wert; von: string } }) {
+  return <FeldEingabe feld={feld('ws_nachweis', p.name)} objekt="ws_nachweis" gesperrt={!p.d.schreiben()} wert={(p.d.nachweis()?.werte[p.name] ?? null) as Wert} erbe={p.erbe} onWert={(w) => p.d.eintragen(p.name, w)} />;
+}
+
+function Grundlagen(p: Mitte) {
+  const d = ausMitte(p), S = () => sollVon(d.g().soll);
+  return (
+    <div class="kos-seite">
+      <div class="kos-zwei">
+        <section class="kos-karte"><h3>Grundlagen</h3>
+          <NFeld d={d} name="vorhaben" erbe={{ wert: 'aenderung', von: 'Vorgabe' }} />
+          <NFeld d={d} name="nutzung" /><NFeld d={d} name="gebaeudeklasse" /><NFeld d={d} name="baujahr" />
+          <NFeld d={d} name="zone" erbe={{ wert: '19', von: 'Vorgabe' }} />
+          <NFeld d={d} name="antrag_datum" erbe={d.eingereicht() ? { wert: d.eingereicht(), von: 'Bauantrag eingereicht' } : undefined} />
+          <NFeld d={d} name="flaeche_aw" />
+          <p class="still-text"><b>{d.fassung().text}</b>
+            {d.g().vorhaben === 'neubau' ? ' · Neubau: Der Gesamtnachweis (Referenzgebäude, §§ 15 ff.) ist nicht Teil dieses Bauteilnachweises – die U-Werte hier dienen als Angabe.' : ''}
+            {Number(d.nachweis()?.werte.baujahr) > 1983 ? ' · Bauteile nach dem 31.12.1983 errichtet: bei manchen Maßnahmen entfällt die Anforderung (Anlage 7, Fußnoten 2 und 5).' : ''}</p>
+        </section>
+        <section class="kos-karte"><h3>Anforderung</h3>
+          <NFeld d={d} name="soll" erbe={{ wert: 'gm7', von: 'Vorgabe' }} />
+          <p class="still-text">{S().quelle} · Stand {S().stand}</p>
+          <Show when={S().wert === 'gm7'}><p class="still-text">Der Höchstwert hängt an der Maßnahme je Bauteil (Bauteile → Maßnahme).</p></Show>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+/** Bewertung als Marke (fünf Stufen bezogen aufs Soll). */
+const Stufe = (p: { z: WsZeile }) => <Show when={p.z.stufe} fallback={<span class="still-text">{p.z.u == null ? 'offen' : 'keine Anforderung'}</span>}>{(s) =>
+  <span class={`kos-ampel ${KLASSE[s().stufe]}`} title={`${s().prozent} % des Höchstwerts`}>{s().zeichen} {s().text}</span>}</Show>;
+
+function Pruefung(p: Mitte) {
+  const d = ausMitte(p), gm7 = () => d.g().soll === 'gm7', zehn = () => zehnProzent(d.zeilen(), d.nachweis()?.werte);
+  return (
+    <div class="kos-seite">
+      <Show when={d.zeilen().length} fallback={<p class="kos-hinweis">Noch keine Bauteile. <button type="button" class="knopf klein" onClick={() => appOeffnen('waermeschutz', 'bauteile')}>Bauteile …</button></p>}>
+        <table class="kos-zeilen" aria-label="Prüfung der Bauteile">
+          <thead><tr><th>Bauteil</th><th>{gm7() ? 'Anlage 7' : 'Art'}</th><th class="z">Fläche m²</th><th class="z">U W/(m²K)</th><th class="z">U max</th><th>Bewertung</th><th class="z">Tauwasser</th><th class="z">fRsi ≥ 0,70</th></tr></thead>
+          <tbody><For each={d.zeilen()}>{(z) => (
+            <tr classList={{ offen: z.u == null }} onClick={() => appOeffnen('waermeschutz', 'bauteile')} title="Zum Bauteil">
+              <td>{[z.kurz, z.name].filter(Boolean).join(' ')}</td><td>{gm7() ? (z.massnahme ? `Nr. ${z.massnahme.nr}` : 'keine Anforderung') : z.typTitel}</td>
+              <td class="z">{de(z.flaeche, 1)}</td><td class="z">{z.u == null ? (z.fehlt.length ? `λ fehlt: ${z.fehlt.join(', ')}` : '–') : de(z.u, 3)}</td><td class="z">{de(z.umax)}</td><td><Stufe z={z} /></td>
+              <td class="z">{z.r ? (z.r.glaser.tauwasser ? `${de(z.r.glaser.mc, 3)} kg/m²` : 'kein') : '–'}</td>
+              <td class="z"><Show when={z.r} fallback="–">{(r) => <span class={`kos-ampel ${r().frsi >= 0.7 ? 'gut' : 'gefahr'}`}>{r().frsi >= 0.7 ? '✓' : '✗'} {de(r().frsi)}</span>}</Show></td>
+            </tr>)}</For></tbody>
+        </table>
+      </Show>
+      <Show when={zehn()}>{(x) => <p><b>10-%-Regel (§ 36 Satz 2):</b> geänderte Außenwand {de(x().geaendert, 1)} m² von {de(x().gesamt, 1)} m² = {de(x().anteil * 100, 0)} % → {x().gilt ? 'die Anforderungen gelten.' : 'höchstens 10 % – die Anforderungen der Anlage 7 gelten nicht.'}</p>}</Show>
+      <p class="still-text klein-text">U nach DIN EN ISO 6946, Tauwasser nach DIN 4108-3 (Glaser, −5/20 °C), Mindestwärmeschutz DIN 4108-2 (fRsi). Die Baustoffe tragen Richtwerte – für den Nachweis die Bemessungswerte der eingebauten Produkte eintragen.</p>
+    </div>
+  );
+}
+
+function Nachweis(p: Mitte) {
+  const d = ausMitte(p);
+  const drucken = () => { if (!d.nachweis()) d.eintragen('vorhaben', d.g().vorhaben); const n = d.nachweis(); if (n) druckOeffnen('waermeschutz.nachweis', n.id); };
+  const off = () => d.zeilen().filter((z) => z.ok === false).length;
+  return (
+    <div class="kos-seite">
+      <div class="kos-zwei">
+        <section class="kos-karte"><h3>Nachweis als PDF</h3>
+          <p>Bauvorhaben und Ergebnis, Übersicht der Bauteile, je Bauteil die Schichten mit λ, R und U gegen die Anforderung – auf Wunsch Temperaturverlauf und Tauwasser (Glaser). Drucken, Senden und Ablegen im Projektordner wie bei jedem Ausdruck.</p>
+          <Show when={off()}><p class="kos-hinweis">{off()} {off() === 1 ? 'Bauteil erfüllt' : 'Bauteile erfüllen'} die Anforderung nicht.</p></Show>
+          <p><button type="button" class="knopf haupt" disabled={!d.zeilen().length} onClick={drucken}>Nachweis drucken …</button></p>
+        </section>
+        <section class="kos-karte"><h3>Eingereicht</h3>
+          <NFeld d={d} name="eingereicht" /><NFeld d={d} name="notiz" />
+        </section>
+      </div>
+    </div>
+  );
+}
+
+// ---------- Karte eines Bauteils: Schichten des Aufbaus und das Ergebnis ----------
+/** Temperaturverlauf im Querschnitt (Winter −5/20 °C): Schichten maßstäblich, innen links. */
+function Querschnitt(p: { z: WsZeile }) {
+  const B = 420, H = 180, L = 36, R = 36;
+  const r = () => p.z.r!, dicke = () => Math.max(r().dicke, 0.01);
+  const x = (m: number) => L + (m / dicke()) * (B - L - R);
+  const y = (t: number) => 12 + ((20 - t) / 25) * (H - 30);
+  const lagen = () => { let a = 0; return p.z.modell!.schichten.map((s) => { const v = a; a += s.d; return { von: v, bis: a, s }; }); };
+  return (
+    <svg class="ws-grafik" viewBox={`0 0 ${B} ${H}`} role="img" aria-label="Temperaturverlauf im Querschnitt">
+      <For each={lagen()}>{(l, i) => <rect x={x(l.von)} y={6} width={Math.max(1, x(l.bis) - x(l.von))} height={H - 22} fill={l.s.stoff.farbe || (i() % 2 ? 'var(--still-hell)' : 'var(--flaeche)')} stroke="var(--rand)"><title>{l.s.stoff.name} {de(l.s.d * 100, 1)} cm</title></rect>}</For>
+      <polyline fill="none" stroke="var(--gefahr)" stroke-width="2" points={r().winter.punkte.map((q) => `${x(q.x)},${y(q.t)}`).join(' ')} />
+      <line x1={x(0) - 30} x2={x(0)} y1={y(20)} y2={y(r().winter.tsi)} stroke="var(--gefahr)" stroke-dasharray="3 3" />
+      <line x1={x(dicke())} x2={x(dicke()) + 30} y1={y(r().winter.tse)} y2={y(-5)} stroke="var(--gefahr)" stroke-dasharray="3 3" />
+      <text x={4} y={y(20) - 4} class="ws-klein">20 °C</text><text x={B - 34} y={y(-5) - 4} class="ws-klein">−5 °C</text>
+      <text x={x(0) + 3} y={H - 4} class="ws-klein">innen {de(r().winter.tsi, 1)} °C</text><text x={x(dicke()) - 3} y={H - 4} text-anchor="end" class="ws-klein">außen {de(r().winter.tse, 1)} °C</text>
+    </svg>
+  );
+}
+/** Glaser-Diagramm: über der diffusionsäquivalenten Luftschichtdicke der Sättigungsdampfdruck und der Dampfdruck (Tauperiode). */
+function Glaser(p: { z: WsZeile }) {
+  const B = 420, H = 180, L = 40, R = 12;
+  const g = () => p.z.r!.glaser, sd = () => Math.max(g().sdGes, 0.01), pmax = () => Math.max(...g().knoten.map((k) => k.ps), g().pi) * 1.05;
+  const x = (s: number) => L + (s / sd()) * (B - L - R), y = (v: number) => 8 + (1 - v / pmax()) * (H - 28);
+  return (
+    <svg class="ws-grafik" viewBox={`0 0 ${B} ${H}`} role="img" aria-label="Dampfdruck nach Glaser">
+      <For each={grenzen(g()).slice(1, -1)}>{(k) => <line x1={x(k.sd)} x2={x(k.sd)} y1={8} y2={H - 20} stroke="var(--rand)" />}</For>
+      <polyline fill="none" stroke="var(--akzent)" stroke-width="2" points={g().knoten.map((k) => `${x(k.sd)},${y(k.ps)}`).join(' ')} />
+      <polyline fill="none" stroke="var(--gefahr)" stroke-width="2" stroke-dasharray={g().tauwasser ? undefined : '5 3'} points={g().linie.map((k) => `${x(k.sd)},${y(k.p)}`).join(' ')} />
+      <text x={4} y={y(g().pi)} class="ws-klein">{de(g().pi, 0)} Pa</text>
+      <text x={L} y={H - 4} class="ws-klein">sd 0 (innen)</text><text x={B - R} y={H - 4} text-anchor="end" class="ws-klein">sd {de(g().sdGes, 2)} m (außen)</text>
+    </svg>
+  );
+}
+
+/** Neuer Aufbau im Gebäudemodell für dieses Bauteil (in der geltenden Version) – die Schichten trägt man danach hier ein. */
+function aufbauAnlegen(b: Zeile) {
+  const pr = String(b.werte.projekt ?? ''), v = modellVersion(pr);
+  if (!v) { hinweis('Für das Projekt gibt es noch kein Gebäudemodell – erst dort eine Version anlegen.'); return; }
+  const id = neueKennung(), art = ({ wand: 'aussenwand', steildach: 'dach', flachdach: 'dach', ogd: 'decke', kellerdecke: 'decke', decke_aussen: 'decke', bodenplatte: 'bodenplatte', erdwand: 'aussenwand', innenwand: 'innenwand' } as Record<string, string>)[String(b.werte.typ)] ?? '';
+  ausfuehrenMehrere([{ objekt: 'aufbau', art: 'anlegen', objektId: id, werte: { projekt: pr, version: v.id, name: String(b.werte.name || typTitel(String(b.werte.typ))), art } },
+    { objekt: 'ws_bauteil', art: 'aendern', objektId: b.id, werte: { aufbau: id } }], 'Aufbau für das Bauteil anlegen');
+}
+
+function BauteilBauphysik(p: { b: Zeile }) {
+  const d = wsDaten(() => String(p.b.werte.projekt ?? ''), () => String(p.b.werte.version ?? ''));
+  const z = () => d.zeilen().find((x) => x.id === p.b.id);
+  const aufbau = () => (p.b.werte.aufbau ? sicht.aufbau?.[String(p.b.werte.aufbau)] : undefined);
+  const schreiben = () => darf('aufbau_schicht', 'schreiben') && darf('aufbau', 'schreiben');
+  return (
+    <Show when={z()}>{(x) => <>
+      <Show when={!ohneSchichten(x().typ)}>
+        <Show when={aufbau() && !aufbau()!.geloescht ? aufbau() : undefined} fallback={<p class="still-text">Oben einen Aufbau aus dem Gebäudemodell wählen{schreiben() ? ' oder ' : '.'}<Show when={schreiben()}><button type="button" class="knopf klein" onClick={() => aufbauAnlegen(p.b)}>Neuer Aufbau</button></Show></p>}>
+          {(a) => <>
+            <Unterliste titel="Schichten (wie im Plan: außen → innen, Decken oben → unten)" objekt="aufbau_schicht" fest={{ projekt: a().werte.projekt ?? null, version: a().werte.version ?? null, aufbau: a().id }}
+              haupt="material" neben={['dicke', 'baustoff', 'lambda', 'mu']} platzhalter="Schicht eingeben und Enter"
+              zusatz={(s) => <button type="button" class="knopf klein still" title="Gefach (Sparren, Ständer, Balken): zweiter Baustoff mit Breite und Abstand"
+                onClick={() => karteOeffnen({ objekt: 'aufbau_schicht', id: s.id, titel: `Gefach – ${String(s.werte.material || 'Schicht')}`, nurGruppen: ['Gefach'] })}>{s.werte.gefach_baustoff ? 'Gefach ✓' : 'Gefach …'}</button>} />
+            <p class="still-text klein-text">Der Aufbau „{String(a().werte.name ?? '')}“ gehört zum Gebäudemodell – geänderte Schichten gelten überall, wo er verwendet wird (Kosten, Ausschreibung).</p>
+          </>}
+        </Show>
+      </Show>
+      <section class="ws-ergebnis" aria-label="Ergebnis">
+        <p><b>U = {x().u == null ? '–' : `${de(x().u, 3)} W/(m²K)`}</b>{x().umax != null ? ` · U max ${de(x().umax)}` : ''} · <Stufe z={x()} />
+          {x().flaeche != null ? ` · ${de(x().flaeche, 1)} m²${x().flaecheAusModell ? ' (aus dem Gebäudemodell)' : ''}` : ''}</p>
+        <Show when={x().fehlt.length}><p class="kos-hinweis">Ohne λ: {x().fehlt.join(', ')} – Baustoff wählen oder λ eintragen.</p></Show>
+        <Show when={x().r}>{(r) => <>
+          <Show when={r().u.inhomogen}><p class="still-text klein-text">Mit Gefachen: R oben {de(r().u.rOben)} / unten {de(r().u.rUnten)} m²K/W{r().u.zulaessig ? '' : ' – Verhältnis über 1,5: das vereinfachte Verfahren ist nicht zulässig'}.</p></Show>
+          <p>Mindestwärmeschutz: <span class={`kos-ampel ${r().frsi >= 0.7 ? 'gut' : 'gefahr'}`}>fRsi {de(r().frsi)} {r().frsi >= 0.7 ? '≥' : '<'} 0,70</span> · Tauwasser: {r().glaser.tauwasser
+            ? <span class={`kos-ampel ${r().glaser.trocknet && r().glaser.mc <= 1 ? 'warn' : 'gefahr'}`}>{de(r().glaser.mc, 3)} kg/m², Verdunstung {de(r().glaser.mev, 3)} kg/m² – {r().glaser.trocknet ? 'trocknet aus' : 'trocknet nicht aus'}</span>
+            : <span class="kos-ampel gut">kein Tauwasser</span>}</p>
+          <For each={r().glaser.holz}>{(h) => <p class={`kos-ampel ${h.zunahme <= h.grenze ? 'gut' : 'gefahr'}`}>Holzfeuchte {h.name}: +{de(h.zunahme * 100, 1)} % (zulässig {de(h.grenze * 100, 0)} %)</p>}</For>
+          <p class="still-text">Sommer: Phasenverschiebung {de(r().sommer.phasenverschiebung, 1)} h · Dekrement {de(r().sommer.dekrement)} · Dicke {de(r().dicke * 100, 1)} cm · {de(r().masse, 0)} kg/m²</p>
+          <Querschnitt z={x()} /><Glaser z={x()} />
+        </>}</Show>
+      </section>
+    </>}</Show>
+  );
+}
+
+// ---------- Aus dem Gebäudemodell ----------
+/** Für jeden Aufbau der Hüllbauteile (Außenwand, Dach, Bodenplatte oder Lage außen) ein Bauteil im Nachweis – was schon drin ist, bleibt. */
+export function ausDemModell(projekt: string, version: string, vorhanden: Zeile[], neubau: boolean) {
+  const da = new Set(vorhanden.map((b) => String(b.werte.aufbau ?? '')));
+  const huelle = modellBauteile(projekt).filter((b) => b.werte.aufbau && !['fenster', 'tuer'].includes(String(b.werte.art)) && (['aussenwand', 'dach', 'bodenplatte'].includes(String(b.werte.art)) || b.werte.lage === 'aussen'));
+  const neu: Werte[] = [], liste = [...vorhanden] as { werte: Werte }[];
+  for (const a of [...new Set(huelle.map((b) => String(b.werte.aufbau)))].filter((a) => !da.has(a))) {
+    const auf = sicht.aufbau?.[a]; if (!auf || auf.geloescht) continue;
+    const art = huelle.find((b) => b.werte.aufbau === a)!.werte.art, w = { ...neuesBauteil(liste, typVonArt(auf.werte.art || art), neubau), name: String(auf.werte.name ?? ''), aufbau: a, projekt, version };
+    neu.push(w); liste.push({ werte: w });
+  }
+  if (!neu.length) { hinweis(modellVersion(projekt) ? 'Alle Aufbauten der Hüllbauteile stehen schon im Nachweis.' : 'Für das Projekt gibt es noch kein Gebäudemodell.'); return; }
+  ausfuehrenMehrere(neu.map((w) => ({ objekt: 'ws_bauteil', art: 'anlegen' as const, objektId: neueKennung(), werte: w })), `${neu.length} ${neu.length === 1 ? 'Bauteil' : 'Bauteile'} aus dem Gebäudemodell`);
+}
+
+// ---------- Abfolge und Menüleiste ----------
+function abfolge(p: Mitte, ansicht: string) {
+  const d = ausMitte(p), z = d.zeilen();
+  const offen = z.filter((x) => x.u == null).length, nicht = z.filter((x) => x.ok === false).length;
+  const schritte = [{ id: 'grundlagen', titel: 'Grundlagen' }, { id: 'bauteile', titel: 'Bauteile', offen }, { id: 'pruefung', titel: 'Prüfung', offen: nicht }, { id: 'nachweis', titel: d.nachweis()?.werte.eingereicht ? 'Eingereicht' : 'Nachweis' }];
+  const stand = !z.length ? (d.nachweis() ? 'bauteile' : 'grundlagen') : offen ? 'bauteile' : nicht ? 'pruefung' : 'nachweis';
+  return { schritte, stand, hier: ansicht.split('.')[1] };
+}
+const wsKnoepfe = () => [
+  ...(darf('version', 'schreiben') ? [{ titel: 'Nachweis', zeichen: 'neu', gruppe: 'Neu', tun: () => neueVersionOeffnen() }] : []),
+  { titel: 'Drucken', zeichen: 'drucken', gruppe: 'Ausgabe', rechts: true, tun: () => appOeffnen('waermeschutz', 'nachweis') },
+];
+export const WAERMESCHUTZ_OBEN: Anpassung = { abfolge, linksTitel: 'Nachweis', knoepfe: wsKnoepfe };
+export const WAERMESCHUTZ_MITTE: Record<string, Anpassung> = {
+  'waermeschutz.grundlagen': { mitte: (p) => <Grundlagen {...p} />, ohneNeu: true, menueMitte: () => <></> },
+  'waermeschutz.pruefung': { mitte: (p) => <Pruefung {...p} />, ohneNeu: true, menueMitte: () => <></> },
+  'waermeschutz.nachweis': { mitte: (p) => <Nachweis {...p} />, ohneNeu: true, menueMitte: () => <></> },
+  'waermeschutz.bauteile': {
+    knoepfe: (zus) => [...wsKnoepfe(), ...(darf('ws_bauteil', 'schreiben') ? [{ titel: 'Aus dem Gebäudemodell', zeichen: 'gebaeude', gruppe: 'Modell',
+      tun: () => { const pr = String(zus.projekt ?? ''), v = String(zus.version ?? ''); ausDemModell(pr, v, lebende('ws_bauteil').filter((b) => b.werte.version === v),
+        grundlagen(lebende('ws_nachweis').find((n) => n.werte.version === v)?.werte).vorhaben === 'neubau'); } }] : [])],
+  },
+};
+/** Stellschrauben des Objekts: Karte mit Schichten und Ergebnis; neues Bauteil mit Kürzel und Maßnahme wie bisher. */
+export const WS_BAUTEIL: Anpassung = {
+  kartenZusatz: (z) => <BauteilBauphysik b={z} />,
+  neuVorgabe: (vorhandene, schon) => neuesBauteil(vorhandene, 'wand', grundlagen(lebende('ws_nachweis').find((n) => n.werte.version === schon.version)?.werte).vorhaben === 'neubau'),
+};

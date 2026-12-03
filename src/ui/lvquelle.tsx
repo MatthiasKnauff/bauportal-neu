@@ -9,7 +9,7 @@ import { abgleichen, quelleVon, teilplan, type Abgleich, type LvZeilePlan } from
 import { MODELL, bauteileInsLv, modellCodes } from '../module/ava/modellplan';
 import { positionenGeholt, positionenZu } from './positionen';
 import { insLvArt, tuerenInsLv } from '../module/ava/tueren';
-import { gewaehlteVersion } from './projekt';
+import { geltendeVersion } from './projekt';
 import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
@@ -22,8 +22,7 @@ export const positionenVon = (lv: string) => lebende('lv_position').filter((z) =
 
 /** Die gewählte (sonst gültige, sonst erste) Version des Gebäudemodells. */
 export function modellVersion(projekt: string): Zeile | undefined {
-  const versionen = lebende('version').filter((v) => v.werte.projekt === projekt && v.werte.bereich === 'gebaeudemodell');
-  return versionen.find((v) => v.id === gewaehlteVersion(projekt, 'gebaeudemodell')) ?? versionen.find((v) => v.werte.gueltig) ?? versionen[0];
+  return geltendeVersion(projekt, 'gebaeudemodell');
 }
 /** Bauteile der gewählten (sonst gültigen) Version des Gebäudemodells. */
 export function modellBauteile(projekt: string): Zeile[] {

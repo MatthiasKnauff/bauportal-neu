@@ -12,6 +12,7 @@ import { kataloge } from './kataloge/beipackzettel';
 import { post } from './post/beipackzettel';
 import { projekte } from './projekte/beipackzettel';
 import { verwaltung } from './verwaltung/beipackzettel';
+import { waermeschutz } from './waermeschutz/beipackzettel';
 import { wiki } from './wiki/beipackzettel';
 
-export const register = new Modulregister([adressen, projekte, gebaeudemodell, dateien, bautagebuch, bauzeitenplan, ava, baukosten, bauantragModul, post, wiki, kataloge, verwaltung]);
+export const register = new Modulregister([adressen, projekte, gebaeudemodell, dateien, bautagebuch, bauzeitenplan, ava, baukosten, bauantragModul, waermeschutz, post, wiki, kataloge, verwaltung]);

@@ -8,12 +8,16 @@ import { ausfuehren, feldWerte, gemerkt, lebende, objektname, sicht, verweisname
 import { darf, modell, neueKennung } from '../unterbau/api';
 import { Auswahlliste } from './auswahlliste';
 import { Datumsfeld } from './datum';
+import { geltendeVersion } from '../unterbau/versionswahl';
 import { hinweis } from '../unterbau/meldungen';
 import { kiAnbindungen, kiOeffnen } from './ki';
 
 // Auswahl mit eigenen Werten (wie die Kontaktart im bisherigen Bauportal): die festen Optionen, dann die eigenen, die es
 // schon gibt, zuletzt „eigene … “ – das öffnet an derselben Stelle ein Eingabefeld (kein Systemdialog).
 const EIGEN = '\u0000eigen';
+/** Optionen einer Auswahl, die im Zusammenhang gelten (Stellschraube „wenn“ an der Option). */
+export const optionenFuer = (f: Feld, zusammenhang?: Werte) =>
+  f.optionen!.filter((o) => !o.wenn || Object.entries(o.wenn).every(([k, l]) => l.includes(String(zusammenhang?.[k] ?? ''))));
 /** Optionen einer Mehrfach-Auswahl: fest aus dem Modell oder – mit „ziel“ – die Einträge des Ziels (z. B. Benutzer:innen); Gewähltes bleibt. */
 function mehrfachOptionen(f: Feld, wert: string): { wert: string; titel: string }[] {
   if (!f.ziel) return f.optionen!;
@@ -179,11 +183,11 @@ export function FeldEingabe(p: {
           <EigeneAuswahl id={id} feld={p.feld} wert={text()} blass={geerbt()} objekt={p.objekt} gesperrt={p.gesperrt} onWert={p.onWert} />
         </Match>
         <Match when={p.feld.art === 'auswahl' && !p.feld.alsKnoepfe && (p.feld.alsListe || p.feld.optionen!.length > 4 || (p.feld.kartenBreite ?? 3) < 3)}>
-          <Auswahlliste id={id} titel={p.feld.titel} optionen={p.feld.optionen!} wert={text()} blass={geerbt()} gesperrt={p.gesperrt} onWert={p.onWert} />
+          <Auswahlliste id={id} titel={p.feld.titel} optionen={optionenFuer(p.feld, p.zusammenhang)} wert={text()} blass={geerbt()} gesperrt={p.gesperrt} onWert={p.onWert} />
         </Match>
         <Match when={p.feld.art === 'auswahl'}>
           <div class="auswahl" classList={{ klein: !!p.knoepfeKlein }} role="radiogroup" id={id} aria-label={p.feld.titel}>
-            <For each={p.feld.optionen}>{(o) => (
+            <For each={optionenFuer(p.feld, p.zusammenhang)}>{(o) => (
               <button type="button" role="radio" aria-checked={wert() === o.wert} classList={{ aktiv: wert() === o.wert }} disabled={p.gesperrt && wert() !== o.wert}
                 onClick={() => { if (wert() !== o.wert && !p.gesperrt) p.onWert(o.wert); }}><Show when={o.zeichen}><span class="auswahl-zeichen" aria-hidden="true">{o.zeichen}</span></Show>{o.titel}</button>
             )}</For>
@@ -243,8 +247,12 @@ export function verweisWahl(f: Feld, zusammenhang?: Werte, objekt?: string): { o
 /** Was ein Verweis zur Wahl stellt: die Einträge des Ziels aus demselben Projekt und derselben Version. */
 export function verweisziele(f: Feld, zusammenhang?: Werte): { wert: string; titel: string }[] {
   const m = modell(f.ziel!);
-  const gleich = ['projekt', 'version', ...(f.gleich ?? [])].filter((k) => zusammenhang?.[k] && m.felder.some((x) => x.name === k));
-  const alle = gemerkt(f.ziel!, `ziele:${gleich.map((k) => `${k}=${String(zusammenhang![k])}`).join(':')}`, () => lebende(f.ziel!).filter((z) => gleich.every((k) => z.werte[k] === zusammenhang![k]))
+  // Version: die des Eintrags nur, wenn das Ziel im selben Versionsbereich liegt – sonst die geltende Version seines Bereichs
+  // (z. B. ein Bauteil im Wärmeschutznachweis zeigt auf einen Aufbau des Gebäudemodells)
+  const v = zusammenhang?.version, bereich = v ? sicht.version?.[String(v)]?.werte.bereich : undefined;
+  const zus: Werte = { ...zusammenhang, ...(v && m.versionsBereich && bereich !== m.versionsBereich ? { version: geltendeVersion(String(zusammenhang?.projekt ?? ''), m.versionsBereich)?.id ?? null } : {}) };
+  const gleich = ['projekt', 'version', ...(f.gleich ?? [])].filter((k) => zus[k] && m.felder.some((x) => x.name === k));
+  const alle = gemerkt(f.ziel!, `ziele:${gleich.map((k) => `${k}=${String(zus[k])}`).join(':')}`, () => lebende(f.ziel!).filter((z) => gleich.every((k) => z.werte[k] === zus[k]))
     .map((z) => ({ wert: z.id, titel: objektname(m, z.werte) })).sort((a, b) => a.titel.localeCompare(b.titel, 'de', { numeric: true })));
   // Stellschraube „zuerst“: die passenden oben (z. B. Firmen, deren Gewerk zum Gewerk der Leistung passt), sonst wie gehabt
   const such = f.zuerst ? String(zusammenhang?.[f.zuerst.feld] ?? '').trim().toLowerCase() : '';

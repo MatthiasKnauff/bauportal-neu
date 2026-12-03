@@ -22,7 +22,8 @@ import { gebaeudemodellRegelnAnmelden } from '../src/server/gebaeudemodell';
 import { erinnerungsregelnAnmelden } from '../src/server/erinnerung';
 import { postfachregelnAnmelden } from '../src/server/postfach';
 import { kostengruppeNummer } from '../src/module/gebaeudemodell/beipackzettel';
-import { uWert } from '../src/module/gebaeudemodell/bauphysik';
+import { uWert } from '../src/module/waermeschutz/physik';
+import { fehlt, rechenmodell, typVonArt } from '../src/module/waermeschutz/regeln';
 import { geheimnisLesen, geheimnisSetzen } from '../src/server/ablage';
 import { planen } from '../src/server/ifc';
 import { planeSchaetzung } from '../src/server/assistent';
@@ -868,7 +869,7 @@ test('Server: Einrichtungsassistent, Anmeldung, Kennwort, Befehle, gefilterter L
     const cookie = (await ruf('/api/anmelden', { body: { anmeldename: 'mk', kennwort: 'ein-langes-kennwort' } })).cookie!;
     const z = (await ruf('/api/zustand', { cookie })).daten;
     assert.equal(z.benutzer.admin, true);
-    assert.deepEqual(z.module.map((m: any) => m.id), ['adressen', 'projekte', 'gebaeudemodell', 'dateien', 'bautagebuch', 'bauzeitenplan', 'ava', 'baukosten', 'bauantrag', 'post', 'wiki', 'kataloge', 'verwaltung']);
+    assert.deepEqual(z.module.map((m: any) => m.id), ['adressen', 'projekte', 'gebaeudemodell', 'dateien', 'bautagebuch', 'bauzeitenplan', 'ava', 'baukosten', 'bauantrag', 'waermeschutz', 'post', 'wiki', 'kataloge', 'verwaltung']);
     assert.equal(z.rechte.kontakt.loeschen, true);
     const s0 = (await ruf('/api/schnappschuss', { cookie })).daten;
     assert.equal(s0.objekte.buero[0].werte.name, 'GK3');
@@ -919,8 +920,10 @@ test('Server: Einrichtungsassistent, Anmeldung, Kennwort, Befehle, gefilterter L
 test('Gebäudemodell: Kostengruppe aus Art, Lage, Tragfähigkeit; U-Wert eines Aufbaus', () => {
   assert.deepEqual([['aussenwand', 'aussen', 'ja'], ['aussenwand', 'aussen', 'nein'], ['aussenwand', 'aussen', ''], ['innenwand', 'innen', 'ja'], ['fenster', 'innen', ''], ['dach', 'aussen', ''], ['bodenplatte', 'aussen', ''], ['sonstiges', '', '']]
     .map(([a, l, t]) => kostengruppeNummer(a, l, t)), ['331', '332', '330', '341', '344', '361', '322', null]);
-  assert.equal(uWert('aussenwand', [{ dicke: 36.5, lambda: 0.08 }]), 0.21);   // 1 / (0,13 + 4,5625 + 0,04)
-  assert.equal(uWert('aussenwand', [{ dicke: 36.5, lambda: 0.08 }, { dicke: 1.5, lambda: null }]), null, 'ohne λ kein Wert');
+  // U-Wert eines Aufbaus: dieselbe Rechnung wie im Wärmeschutz
+  const b = rechenmodell(typVonArt('aussenwand'), [{ dicke: 36.5, lambda: 0.08, reihe: 1 }], () => undefined);
+  assert.equal(Math.round(uWert(b).u * 100) / 100, 0.21);   // 1 / (0,13 + 4,5625 + 0,04)
+  assert.deepEqual(fehlt(rechenmodell('wand', [{ dicke: 36.5, lambda: 0.08, reihe: 1 }, { dicke: 1.5, lambda: null, material: 'Putz', reihe: 2 }], () => undefined)), ['Putz'], 'ohne λ kein Wert');
 });
 
 test('Bauzeitenplan: Plan der Gantt-App in eine Version übernehmen, wiederholbar, Hand-Änderungen bleiben', async () => {

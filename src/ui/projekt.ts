@@ -1,7 +1,6 @@
 // Das gewählte Projekt (eine Auswahl oben, gilt in allen Apps) und die gewählte Version je Projekt und Bereich.
 // Beides merkt sich das Gerät.
 import { createSignal } from 'solid-js';
-import { createStore } from 'solid-js/store';
 import { holen, merken } from './unterbau/speicher';
 import { sicht } from './unterbau/abgleich';
 import { kuerzel } from '../module/projekte/projektordner';
@@ -12,9 +11,8 @@ export function setProjektId(id: string | null): void { setProjektIdRoh(id); mer
 /** Das oben gewählte Projekt – nur, wenn es das (noch) gibt. */
 export const gewaehltesProjekt = () => { const id = projektId(); const z = id ? sicht.projekt?.[id] : undefined; return z && !z.geloescht ? z : undefined; };
 
-const [versionen, setVersionen] = createStore<Record<string, string>>(holen('bp_versionen', {}));
-export const gewaehlteVersion = (projekt: string, bereich: string): string | undefined => versionen[`${projekt}:${bereich}`];
-export function waehleVersion(projekt: string, bereich: string, id: string): void { setVersionen(`${projekt}:${bereich}`, id); merken('bp_versionen', { ...versionen }); }
+// gewählte Version je Projekt und Bereich: unterbau/versionswahl.ts (auch die Bausteine brauchen sie)
+export { gewaehlteVersion, geltendeVersion, waehleVersion } from './unterbau/versionswahl';
 
 /** Name der Bauherr:in eines Projekts (Kontakt aus den Projektdaten). */
 export const bauherrVon = (w: Record<string, unknown> | undefined, kontakte: Record<string, { werte: Record<string, unknown> }> | undefined): string =>

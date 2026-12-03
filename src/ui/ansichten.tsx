@@ -70,7 +70,8 @@ import { Updates, katalogZuruecksetzen } from './updates';
 import { AufbauAnsicht } from './aufbau';
 import { Altdaten } from './altdaten';
 import { KiEinrichten } from './baukasten/ki';
-import { gesamtdicke, uWert } from '../module/gebaeudemodell/bauphysik';
+import { uWert as physikU } from '../module/waermeschutz/physik';
+import { fehlt, rechenmodell, typVonArt } from '../module/waermeschutz/regeln';
 import { Unterliste } from './baukasten/unterliste';
 import { Gebaeude3d } from './gebaeude3d';
 import { Kopierquelle } from './kopierquelle';
@@ -79,6 +80,7 @@ import type { KartenReiter } from './baukasten/kartenrahmen';
 import { WikiHinweis } from './wiki';
 import { BAUANTRAG_MITTE, BAUANTRAG_OBEN } from './bauantrag';
 import { BAUKOSTEN_MITTE, BAUKOSTEN_OBEN, BaukostenHandy } from './baukosten';
+import { WAERMESCHUTZ_MITTE, WAERMESCHUTZ_OBEN, WS_BAUTEIL } from './waermeschutz';
 import { LvDetailsOben, LvDetailsUnten, AngebotSumme, AuftragKarte, GliederungUeberblick, ProjektUeberblick, Kostenkontrolle, Nachverfolgen, Versand, LvUeberblick, BieterKnopf, GliederungNachtrag, MengeAusRechenweg, PositionBilder, PositionSchalter, PositionSumme, Quellverweis, ZuschlagAuf } from './ava';
 import { RechnungLeiter, Rechnungen } from './rechnungen';
 import { AvaHandy } from './avahandy';
@@ -203,9 +205,10 @@ const EINHEIT_TEXT: Record<string, string> = { m2: 'm²', m3: 'm³', m: 'm', stk
 // ---------- Bautagebuch: was im Bericht steht – Anwesende, Notizen, Mängel, Aufgaben, Weisungen ----------
 // Aufbau: seine Schichten von innen nach außen, dazu Gesamtdicke, überschlägiger U-Wert und wer ihn verwendet
 function AufbauSchichten(p: { aufbau: Zeile }) {
-  const schichten = () => lebende('aufbau_schicht').filter((s) => s.werte.aufbau === p.aufbau.id)
-    .map((s) => ({ dicke: s.werte.dicke == null ? null : Number(s.werte.dicke), lambda: s.werte.lambda == null ? null : Number(s.werte.lambda) }));
-  const u = () => uWert(String(p.aufbau.werte.art ?? ''), schichten());
+  // U-Wert wie im Wärmeschutz (DIN EN ISO 6946, mit Baustoff und Gefachen) – nur, wenn jede Schicht ein λ hat
+  const rechen = () => rechenmodell(typVonArt(p.aufbau.werte.art), alle().map((s) => s.werte), (id) => (id ? sicht.baustoff?.[String(id)]?.werte : undefined));
+  const u = () => { const b = rechen(); return b.schichten.length && !fehlt(b).length ? physikU(b).u : null; };
+  const dicke = () => alle().reduce((s, x) => s + (Number(x.werte.dicke) || 0), 0);
   const nutzer = () => lebende('bauteil').filter((b) => b.werte.aufbau === p.aufbau.id);
   const bauteile = () => nutzer().length;
   const zahl = (x: number, n = 1) => x.toLocaleString('de', { maximumFractionDigits: n });
@@ -218,9 +221,9 @@ function AufbauSchichten(p: { aufbau: Zeile }) {
   return (
     <Show when={darf('aufbau_schicht', 'lesen')}>
       <Unterliste titel="Schichten (Reihenfolge wie im Plan)" objekt="aufbau_schicht" fest={{ projekt: p.aufbau.werte.projekt ?? null, version: p.aufbau.werte.version ?? null, aufbau: p.aufbau.id }}
-        haupt="material" neben={['dicke', 'lambda']} platzhalter="Material eingeben und Enter" />
+        haupt="material" neben={['dicke', 'lambda', 'baustoff']} platzhalter="Material eingeben und Enter" />
       <p class="still-text">
-        Gesamtdicke {zahl(gesamtdicke(schichten()))} cm · U-Wert {u() == null ? '– (dafür braucht jede Schicht ein λ)' : `≈ ${zahl(u()!, 2)} W/(m²K)`} · verwendet von {bauteile()} {bauteile() === 1 ? 'Bauteil' : 'Bauteilen'}
+        Gesamtdicke {zahl(dicke())} cm · U-Wert {u() == null ? '– (dafür braucht jede Schicht ein λ)' : `≈ ${zahl(u()!, 2)} W/(m²K)`} · verwendet von {bauteile()} {bauteile() === 1 ? 'Bauteil' : 'Bauteilen'}
       </p>
       <Show when={preis()}>{(pr) => <p class="still-text bk-preis">
         {p.aufbau.werte.vorlage ? `Aus dem Baukasten (Vorlage ${String(p.aufbau.werte.vorlage)}) · ` : ''}Preis {preisText(pr(), EINHEIT_TEXT[einheit()] ?? einheit())}{menge() ? ` · Kosten ≈ ${Math.round(pr().mittel * menge()).toLocaleString('de-DE')} € netto für ${zahl(menge(), 2)} ${EINHEIT_TEXT[einheit()] ?? einheit()}` : ''}
@@ -589,6 +592,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
     details: (z, heftzwecke) => (berichtDetailsDa() || !handy() ? BerichtDetails(z, heftzwecke) : undefined),
   },
   aufbau: { kartenZusatz: (z) => <AufbauSchichten aufbau={z} /> },
+  ws_bauteil: WS_BAUTEIL,
   nachricht: { kartenZusatz: (z) => <NachrichtAnhaenge nachricht={z} /> },
   // Fehler & Fragen: das Bildschirmfoto der Meldung (verkleinert, nur für den Bereich „System“)
   meldung: { kartenZusatz: (z) => <Show when={z.werte.bild === true}><img class="meldung-bild" src={`/api/meldung/${z.id}/bild`} alt="Bildschirmfoto zur Meldung" /></Show> },
@@ -660,7 +664,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
 // Anpassung je Objekt; eine einzelne Ansicht kann darüber eigene Stellschrauben haben (Schlüssel „modul.ansicht“, z. B. die 3D-Ansicht der Bauteile)
 // und eine ganze App eigene für alle ihre Ansichten (Schlüssel „modul“, z. B. AVA: Kopf des LV und Ablauf)
 const anpassung = (objekt: string, ansicht?: string): Anpassung => ({ ...ANPASSUNG[objekt], ...(ansicht ? { ...MODUL_ANPASSUNG[ansicht.split('.')[0]!], ...ANSICHT_ANPASSUNG[ansicht] } : {}), kartenZusatz: kartenZusatz(objekt) });
-const MODUL_ANPASSUNG: Record<string, Anpassung> = { ava: AVA_OBEN, bauantrag: BAUANTRAG_OBEN, baukosten: BAUKOSTEN_OBEN };
+const MODUL_ANPASSUNG: Record<string, Anpassung> = { ava: AVA_OBEN, bauantrag: BAUANTRAG_OBEN, baukosten: BAUKOSTEN_OBEN, waermeschutz: WAERMESCHUTZ_OBEN };
 
 /** Karte im Fenster (kartendialog.ts): dieselbe Karte mit ihren Stellschrauben. Jede Änderung ist sofort ein Schritt; OK schließt,
  *  Abbrechen nimmt mit Rückfrage alle Schritte zurück, die im Fenster gemacht wurden. */
@@ -709,6 +713,7 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
   'kataloge.importe': { ohneNeu: true, knoepfe: () => (darf('importkatalog', 'schreiben') ? [{ titel: 'Katalog einlesen …', zeichen: 'datei_hoch', gruppe: 'Neu', haupt: true, tun: () => setEinlesenOffen({}) }] : []) },
   ...BAUANTRAG_MITTE,
   ...BAUKOSTEN_MITTE,
+  ...WAERMESCHUTZ_MITTE,
   'bauzeitenplan.abhaengigkeiten': { mitte: (m) => <KatalogNetz {...m} />, detailsHinweis: 'Eine Leistung anklicken – hier steht dann ihre Karte.' },
   // wie bisher „↺ Zurücksetzen …“: Leistungen des Katalogs zurück auf den Stand ab Werk (eigene Einträge bleiben) – nur Administrator:innen
   // dazu wie bisher „Aus Projekten …“ und Import (Excel/CSV über den Baustein „Tabelle einlesen“)

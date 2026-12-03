@@ -1,0 +1,82 @@
+// Wärmeschutz (03.12.2026, wie bisher der Bauteilnachweis): Abfolge Grundlagen → Bauteile → Prüfung → Nachweis, Bauteile auf den
+// Aufbauten des Gebäudemodells, Schichten mit Baustoff, U-Wert, Tauwasser, fRsi, Maßnahme nach Anlage 7, PDF. Läuft nach f2.mjs
+import { chromium } from 'playwright';
+const B = 'http://localhost:8000';
+const br = await chromium.launch(); const fehler = [];
+const a = await (await br.newContext({ viewport: { width: 1500, height: 900 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.st-raster').waitFor();
+const bef = async (b, art = 'anlegen') => { const r = await a.request.post(B + '/api/befehle', { data: { befehle: b.map((x) => ({ id: crypto.randomUUID(), gesehen: 0, art, objektId: crypto.randomUUID(), ...x })) } }); if (!r.ok()) console.log(await r.text()); };
+const snap = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
+const pr = (await snap()).projekt.find((p) => /Musterprojekt/.test(p.werte.name));
+const gm = crypto.randomUUID(), wv = crypto.randomUUID(), auf = crypto.randomUUID(), mw = crypto.randomUUID(), ks = crypto.randomUUID(), putz = crypto.randomUUID();
+await bef([{ objekt: 'baustoff', objektId: mw, werte: { name: 'Mineralwolle WLG 035', kategorie: 'Dämmstoffe', lambda: 0.035, rho: 30, mu: 1, c: 1030 } },
+  { objekt: 'baustoff', objektId: ks, werte: { name: 'Kalksandstein 1800', kategorie: 'Mauerwerk', lambda: 0.99, rho: 1800, mu: 15, c: 1000 } },
+  { objekt: 'baustoff', objektId: putz, werte: { name: 'Kalkgipsputz', kategorie: 'Putze & Mörtel', lambda: 0.7, rho: 1400, mu: 10, c: 1000 } },
+  { objekt: 'version', objektId: gm, werte: { projekt: pr.id, bereich: 'gebaeudemodell', name: 'Entwurf', gueltig: true } },
+  { objekt: 'version', objektId: wv, werte: { projekt: pr.id, bereich: 'waermeschutz', name: 'Wärmeschutznachweis', gueltig: true } }]);
+await bef([{ objekt: 'aufbau', objektId: auf, werte: { projekt: pr.id, version: gm, name: 'AW WDVS 16 cm', art: 'aussenwand' } }]);
+await bef([{ objekt: 'aufbau_schicht', werte: { projekt: pr.id, version: gm, aufbau: auf, material: 'Dämmung', dicke: 16, baustoff: mw, reihe: 1 } },
+  { objekt: 'aufbau_schicht', werte: { projekt: pr.id, version: gm, aufbau: auf, material: 'Mauerwerk', dicke: 17.5, baustoff: ks, reihe: 2 } },
+  { objekt: 'aufbau_schicht', werte: { projekt: pr.id, version: gm, aufbau: auf, material: 'Innenputz', dicke: 1.5, baustoff: putz, reihe: 3 } },
+  { objekt: 'bauteil', werte: { projekt: pr.id, version: gm, name: 'Außenwand Nord', art: 'aussenwand', lage: 'aussen', menge: 80, einheit: 'm2', aufbau: auf } },
+  { objekt: 'bauteil', werte: { projekt: pr.id, version: gm, name: 'Außenwand Süd', art: 'aussenwand', lage: 'aussen', menge: 40, einheit: 'm2', aufbau: auf } }]);
+
+await a.goto(B + '/?app=waermeschutz&ansicht=grundlagen'); await a.waitForTimeout(1200);
+await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click(); await a.waitForTimeout(800);
+ok(await a.locator('.abfolge li').count() === 4 && /Grundlagen[\s\S]*Bauteile[\s\S]*Prüfung[\s\S]*Nachweis/.test(await a.locator('.abfolge').innerText()), 'Abfolge Grundlagen → Bauteile → Prüfung → Nachweis');
+ok(/GModG \(seit 29\.07\.2026\) – maßgeblich: heute/.test(await a.locator('.platz-mitte').innerText()), 'Fassung: GModG, ohne Antrag „heute“');
+ok(/GModG § 36 mit Anlage 7/.test(await a.locator('.platz-mitte').innerText()), 'Anforderung ab Werk: Anlage 7 mit Quelle');
+await a.screenshot({ path: '/tmp/pruef/ws-1.png' });
+
+// Bauteile aus dem Gebäudemodell
+await a.goto(B + '/?app=waermeschutz&ansicht=bauteile'); await a.waitForTimeout(1500);
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Aus dem Gebäudemodell' }).click(); await a.waitForTimeout(800);
+let S = await snap();
+const wb = S.ws_bauteil.filter((b) => !b.geloescht && b.werte.version === wv);
+ok(wb.length === 1 && wb[0].werte.aufbau === auf && wb[0].werte.typ === 'wand' && wb[0].werte.kurz === 'AW 1' && wb[0].werte.massnahme === '1a', `ein Bauteil je Aufbau: AW 1, Außenwand, Nr. 1a (${JSON.stringify(wb[0]?.werte)})`);
+await a.locator('.platz-mitte tbody tr', { hasText: 'AW WDVS' }).click(); await a.waitForTimeout(800);
+const rechts = async () => (await a.locator('.platz-rechts').innerText()).replace(/\s+/g, ' ');
+let R = await rechts();
+ok(/U = 0,202 W\/\(m²K\)/.test(R) && /U max 0,24/.test(R), 'Karte: U-Wert 0,202 gegen 0,24');
+ok(/120,0 m² \(aus dem Gebäudemodell\)/.test(R), 'Fläche aus dem Gebäudemodell (80 + 40 m²)');
+ok(/kein Tauwasser/.test(R) && /fRsi 0,95/.test(R) && /Phasenverschiebung/.test(R), 'Tauwasser, fRsi und sommerlicher Wärmeschutz');
+ok(await a.locator('.platz-rechts .ws-grafik').count() === 2, 'Querschnitt mit Temperaturverlauf und Glaser-Diagramm');
+ok(/Schichten \(wie im Plan/i.test(R) && await a.locator('.platz-rechts .unterliste > ul > li').count() === 3, `Schichten des Aufbaus in der Karte (${await a.locator('.platz-rechts .unterliste > ul > li').count()})`);
+// Maßnahme: nur die der Art stehen zur Wahl
+await a.locator('.platz-rechts').getByRole('button', { name: /Maßnahme/ }).first().click(); await a.waitForTimeout(300);
+const opt = await a.getByRole('option').allInnerTexts();
+ok(opt.some((t) => /^1b /.test(t)) && !opt.some((t) => /^5a /.test(t)), `Maßnahmen nur der Außenwand (${opt.length})`);
+await a.keyboard.press('Escape');
+// Dämmung dünner: U steigt über den Höchstwert
+const s1 = S.aufbau_schicht.find((s) => s.werte.aufbau === auf && s.werte.reihe === 1);
+await bef([{ objekt: 'aufbau_schicht', objektId: s1.id, werte: { dicke: 10 } }], 'aendern'); await a.waitForTimeout(1200);
+R = await rechts();
+ok(/U = 0,310/.test(R) && /nicht erfüllt/.test(R), `Schicht geändert: U 0,310 – nicht erfüllt (${R.match(/U = [^·]*/)?.[0]})`);
+// Art wechseln: passende Maßnahme folgt (Server-Regel)
+await bef([{ objekt: 'ws_bauteil', objektId: wb[0].id, werte: { typ: 'steildach' } }], 'aendern'); await a.waitForTimeout(600);
+S = await snap();
+ok(S.ws_bauteil.find((b) => b.id === wb[0].id).werte.massnahme === '5a', 'Art Steildach: Maßnahme wird 5a');
+await bef([{ objekt: 'ws_bauteil', objektId: wb[0].id, werte: { typ: 'wand', massnahme: '1b' } }], 'aendern');
+await bef([{ objekt: 'aufbau_schicht', objektId: s1.id, werte: { dicke: 16 } }], 'aendern'); await a.waitForTimeout(800);
+await a.screenshot({ path: '/tmp/pruef/ws-2.png' });
+
+// Prüfung
+await a.goto(B + '/?app=waermeschutz&ansicht=pruefung'); await a.waitForTimeout(1500);
+const P = (await a.locator('.platz-mitte').innerText()).replace(/\s+/g, ' ');
+ok(/AW 1 AW WDVS 16 cm Nr\. 1b 120,0 0,202 0,24/.test(P) && /erfüllt/.test(P), 'Prüfung: Zeile mit Maßnahme, Fläche, U, Höchstwert, Bewertung');
+await a.screenshot({ path: '/tmp/pruef/ws-3.png' });
+
+// Nachweis als PDF
+const nw = (await snap()).ws_nachweis?.find((n) => n.werte.version === wv);
+await a.goto(B + '/?app=waermeschutz&ansicht=nachweis'); await a.waitForTimeout(1200);
+await a.getByRole('button', { name: 'Nachweis drucken …' }).click(); await a.waitForTimeout(1500);
+const n2 = (await snap()).ws_nachweis.find((n) => n.werte.version === wv);
+ok(!nw && n2, 'Drucken legt den Nachweis an, wenn es ihn noch nicht gibt');
+const pdf = await a.request.post(B + '/api/druck/pdf', { data: { ausdruck: 'waermeschutz.nachweis', objekt: n2.id } });
+ok(pdf.ok() && (await pdf.body()).length > 5000, `PDF des Nachweises (${pdf.status()})`);
+const seite = await a.request.post(B + '/api/druck/seite', { data: { ausdruck: 'waermeschutz.nachweis', objekt: n2.id } }).catch(() => null);
+if (seite?.ok()) { const t = await seite.text(); ok(/AW WDVS 16 cm/.test(t) && /Kalksandstein/.test(t) && /0,202/.test(t), 'Ausdruck: Übersicht und Schichten mit Baustoff'); }
+ok(!fehler.length, `keine Fehler im Browser ${fehler.join(' | ')}`);
+await br.close();

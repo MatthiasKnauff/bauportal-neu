@@ -24,6 +24,7 @@ import { ALLES_GESEHEN, Ablehnung, befehlAusfuehren, befehleSeit, schnappschuss,
 import * as anm from './anmeldung';
 import { versionKopieren, versionsregelnAnmelden } from './versionen';
 import { gebaeudemodellRegelnAnmelden } from './gebaeudemodell';
+import { waermeschutzRegelnAnmelden } from './waermeschutz';
 import { ablageRouten } from './ablage';
 import { ifcRouten } from './ifc';
 import { netzRouten } from './netz';
@@ -94,6 +95,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   const dbKennung = await kennung(db);
   versionsregelnAnmelden(register);
   gebaeudemodellRegelnAnmelden();
+  waermeschutzRegelnAnmelden();
   erinnerungsregelnAnmelden();
   postfachregelnAnmelden();
   rollenregelnAnmelden();

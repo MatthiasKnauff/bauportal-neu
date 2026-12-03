@@ -34,7 +34,7 @@ import { kostenTabelle } from '../module/baukosten/excel';
 import { xlsxSchreiben } from '../kern/xlsx';
 import { herunterladen } from './baukasten/herunterladen';
 import type { Anpassung, Mitte } from './baukasten/anpassung';
-import { gewaehlteVersion, projektId } from './projekt';
+import { geltendeVersion, projektId } from './projekt';
 
 const euro = (v: number | null | undefined) => (v == null ? '–' : `${Math.round(v).toLocaleString('de-DE')} €`);
 const pz = (v: number) => `${v.toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`;
@@ -402,8 +402,7 @@ export const kg2 = (kg: string) => (/^\d{3}/.test(kg) ? `${kg.slice(0, 2)}0` : '
  *  die Kosten nach DIN 276 und die Bauteile; bearbeitet wird am Computer. */
 const [handyBereich, setHandyBereich] = createSignal<'summe' | 'din' | 'bauteile'>('summe');
 export function BaukostenHandy() {
-  const version = () => { const pr = projektId() ?? '', v = lebende('version').filter((x) => x.werte.projekt === pr && x.werte.bereich === 'baukosten');
-    return v.find((x) => x.id === gewaehlteVersion(pr, 'baukosten')) ?? v.find((x) => x.werte.gueltig) ?? v[0]; };
+  const version = () => geltendeVersion(projektId() ?? '', 'baukosten');
   const d = datenVon(() => projektId() ?? '', () => version()?.id ?? '');
   const c = () => d.ergebnis(), stufe = () => STUFEN.find((t) => t.wert === d.e().stufe)?.titel ?? '';
   const kgName = (nr: string) => String(lebende('kostengruppe').find((k) => k.werte.nummer === nr)?.werte.name ?? '');

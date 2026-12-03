@@ -1,0 +1,145 @@
+// Wärmeschutz – der Nachweis gerechnet (wie bisher Prüfung und PDF): je Bauteil Rechenmodell aus dem Aufbau, Ergebnis der Bauphysik,
+// Höchstwert nach dem Soll, Bewertung; dazu Fassung und 10-%-Regel. Dieselbe Rechnung in der Oberfläche und im Ausdruck (Druckquellen).
+import type { DruckTabelle, Druckquelle, Hole } from '../../kern/druck';
+import type { Werte } from '../../kern/modell';
+import { berechne, type Bauteil, type Ergebnis, type Glaser } from './physik';
+import { VORHABEN, ZONEN } from './beipackzettel';
+import { TYPEN, fassung, fehlt, hoechstwert, massnahmen, ohneSchichten, rechenmodell, sollVon, stufe, type Massnahme } from './regeln';
+
+type Eintrag = { id: string; werte: Werte };
+/** Woher der Nachweis seine Daten nimmt – in der Oberfläche aus der Sicht, im Ausdruck aus dem Geholten. */
+export interface Daten {
+  bauteile: Eintrag[];                              // ws_bauteil des Nachweises
+  schichten: (aufbau: string) => Werte[];           // aufbau_schicht eines Aufbaus
+  baustoff: (id: unknown) => Werte | undefined;
+  modellFlaeche: (aufbau: string) => number | null; // Summe der Bauteile des Modells mit diesem Aufbau (m²)
+  aufbauName: (aufbau: string) => string;
+}
+export interface Zeile {
+  id: string; kurz: string; name: string; typ: string; typTitel: string; massnahme?: Massnahme; flaeche: number | null; flaecheAusModell: boolean;
+  modell: Bauteil | null; fehlt: string[]; r: Ergebnis | null; u: number | null; umax: number | null; ok: boolean | null;
+  stufe: ReturnType<typeof stufe>; aufbau: string;
+}
+const zahl = (v: unknown) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+export const typTitel = (t: string) => TYPEN.find((x) => x.wert === t)?.titel ?? t;
+
+/** Die Werte des Nachweises mit den Vorgaben (wie bisher: Änderung, ≥ 19 °C, Anlage 7). */
+export const grundlagen = (n: Werte | undefined) => ({ vorhaben: String(n?.vorhaben || 'aenderung'), zone: String(n?.zone || '19'), soll: String(n?.soll || 'gm7'),
+  flaecheAw: zahl(n?.flaeche_aw), antrag: String(n?.antrag_datum ?? ''), eingereicht: String(n?.eingereicht ?? '') });
+
+export function zeilen(n: Werte | undefined, d: Daten): Zeile[] {
+  const g = grundlagen(n);
+  return [...d.bauteile].sort((a, b) => String(a.werte.kurz ?? '').localeCompare(String(b.werte.kurz ?? ''), 'de', { numeric: true })).map((b) => {
+    const w = b.werte, typ = String(w.typ || 'wand'), aufbau = String(w.aufbau ?? ''), ohne = ohneSchichten(typ);
+    const modell = !ohne && aufbau ? rechenmodell(typ, d.schichten(aufbau), d.baustoff) : null;
+    const offen = modell ? fehlt(modell) : [], rechnet = !!modell && modell.schichten.length > 0 && !offen.length;
+    const r = rechnet ? berechne(modell!) : null;
+    const u = ohne ? zahl(w.uw) : r ? r.u.u : null;
+    const umax = hoechstwert({ typ, massnahme: String(w.massnahme ?? ''), zone: String(w.zone ?? '') }, g.soll, g.zone);
+    const eigen = zahl(w.flaeche), ausModell = eigen == null && !!aufbau ? d.modellFlaeche(aufbau) : null;
+    return { id: b.id, kurz: String(w.kurz ?? ''), name: String(w.name || typTitel(typ)), typ, typTitel: typTitel(typ), massnahme: massnahmen(typ).find((m) => m.nr === w.massnahme),
+      flaeche: eigen ?? ausModell, flaecheAusModell: eigen == null && ausModell != null, modell, fehlt: offen, r, u, umax,
+      ok: u == null || umax == null ? null : Math.round(u * 100) / 100 <= umax + 1e-9, stufe: stufe(u, umax), aufbau };
+  });
+}
+
+/** 10-%-Regel (§ 36 Satz 2 GModG): Anteil der geänderten Außenwand an der ganzen – unter 10 % gelten die Anforderungen nicht. */
+export function zehnProzent(z: Zeile[], n: Werte | undefined): { geaendert: number; gesamt: number; anteil: number; gilt: boolean } | null {
+  const ges = grundlagen(n).flaecheAw, aw = z.filter((x) => x.typ === 'wand').reduce((s, x) => s + (x.flaeche ?? 0), 0);
+  return ges && aw ? { geaendert: aw, gesamt: ges, anteil: aw / ges, gilt: aw / ges > 0.1 } : null;
+}
+
+/** Die Knoten des Glaser-Verfahrens an den Schichtgrenzen (innen, nach jeder Schicht) – die feine Teilung dazwischen braucht nur die Rechnung. */
+export const grenzen = (g: Glaser) => g.knoten.filter((k, i, a) => i === 0 || i === a.length - 1 || a[i + 1]!.schicht !== k.schicht);
+
+// ---------- Ausdruck ----------
+const de = (v: number | null | undefined, n = 2) => (v == null || !Number.isFinite(v) ? '–' : v.toLocaleString('de-DE', { minimumFractionDigits: n, maximumFractionDigits: n }));
+const tag = (d: string) => d.split('-').reverse().join('.');
+function datenAus(hole: Hole, e: Eintrag): Daten {
+  const bt = hole('ws_bauteil', 'version', String(e.werte.version ?? ''));
+  return {
+    bauteile: bt,
+    schichten: (a) => hole('aufbau_schicht', 'aufbau', a).map((s) => s.werte),
+    baustoff: (id) => (id ? hole('baustoff', 'id', String(id))[0]?.werte : undefined),
+    modellFlaeche: (a) => { const m = hole('bauteil', 'aufbau', a).filter((b) => String(b.werte.einheit ?? 'm2') === 'm2'); return m.length ? m.reduce((s, b) => s + (Number(b.werte.menge) || 0), 0) : null; },
+    aufbauName: (a) => String(hole('aufbau', 'id', a)[0]?.werte.name ?? ''),
+  };
+}
+const braucht: Druckquelle['braucht'] = [
+  { objekt: 'ws_bauteil', feld: 'version', wert: 'version' },
+  { objekt: 'einreichung', feld: 'projekt', wert: 'projekt' },
+  { objekt: 'aufbau', feld: 'id', aus: { objekt: 'ws_bauteil', feld: 'aufbau' } },
+  { objekt: 'aufbau_schicht', feld: 'aufbau', aus: { objekt: 'ws_bauteil', feld: 'aufbau' } },
+  { objekt: 'bauteil', feld: 'aufbau', aus: { objekt: 'ws_bauteil', feld: 'aufbau' } },
+  { objekt: 'baustoff', feld: 'id', aus: { objekt: 'aufbau_schicht', feld: 'baustoff' } },
+  { objekt: 'baustoff', feld: 'id', aus: { objekt: 'aufbau_schicht', feld: 'gefach_baustoff' } },
+];
+/** Frühestes Einreichen eines Bauantrags im Projekt – für die Fassung, wenn am Nachweis kein Antragsdatum steht. */
+export const bauantragEingereicht = (einreichungen: Werte[]) => einreichungen.map((x) => String(x.datum ?? '')).filter(Boolean).sort()[0] ?? '';
+const fassungVon = (hole: Hole, e: Eintrag) => { const g = grundlagen(e.werte);
+  return fassung(g.antrag, bauantragEingereicht(hole('einreichung', 'projekt', String(e.werte.projekt ?? '')).map((x) => x.werte)), new Date().toISOString().slice(0, 10)); };
+
+export const DRUCKQUELLEN: Record<string, Druckquelle> = {
+  'waermeschutz.deckblatt': {
+    braucht,
+    tabellen: (hole, e): DruckTabelle[] => {
+      const g = grundlagen(e.werte), z = zeilen(e.werte, datenAus(hole, e)), S = sollVon(g.soll), zehn = zehnProzent(z, e.werte);
+      const no = z.filter((x) => x.ok === false).length, of = z.filter((x) => x.ok == null).length;
+      return [{ spalten: [{ titel: '' }, { titel: '' }], zeilen: [
+        { zellen: ['Vorhaben', (VORHABEN.find((v) => v.wert === g.vorhaben)?.titel ?? '').split(' (')[0]!] },
+        ...(e.werte.nutzung ? [{ zellen: ['Nutzung', String(e.werte.nutzung)] }] : []),
+        ...(e.werte.gebaeudeklasse ? [{ zellen: ['Gebäudeklasse', String(e.werte.gebaeudeklasse)] }] : []),
+        ...(e.werte.baujahr ? [{ zellen: ['Baujahr', String(e.werte.baujahr)] }] : []),
+        { zellen: ['Innentemperatur', ZONEN.find((x) => x.wert === g.zone)?.titel ?? ''] },
+        { zellen: ['Rechtsgrundlage', fassungVon(hole, e).text] },
+        { zellen: ['Anforderung', `${S.titel} – ${S.quelle} (Stand ${S.stand})`] },
+        ...(zehn ? [{ zellen: ['10-%-Regel (§ 36 Satz 2)', `geänderte Außenwand ${de(zehn.geaendert, 1)} m² von ${de(zehn.gesamt, 1)} m² = ${de(zehn.anteil * 100, 0)} % – ${zehn.gilt ? 'Anforderungen gelten' : 'unter 10 %, die Anforderungen der Anlage 7 gelten nicht'}`] }] : []),
+        { zellen: ['Ergebnis', !z.length ? 'noch keine Bauteile' : no ? `${no} von ${z.length} Bauteilen erfüllen die Anforderung nicht` : of ? `${of} von ${z.length} Bauteilen noch offen` : `alle ${z.length} Bauteile erfüllen die Anforderung`], art: 'summe' as const },
+        ...(e.werte.eingereicht ? [{ zellen: ['eingereicht am', tag(String(e.werte.eingereicht))] }] : [])] }];
+    },
+  },
+  'waermeschutz.uebersicht': {
+    braucht,
+    tabellen: (hole, e): DruckTabelle[] => {
+      const z = zeilen(e.werte, datenAus(hole, e)), gm7 = grundlagen(e.werte).soll === 'gm7';
+      return [{ spalten: [{ titel: 'Bauteil' }, { titel: gm7 ? 'Anlage 7' : 'Art' }, { titel: 'Fläche m²', rechts: true }, { titel: 'U W/(m²K)', rechts: true }, { titel: 'U max', rechts: true },
+        { titel: 'Bewertung' }, { titel: 'Tauwasser', rechts: true }, { titel: 'fRsi', rechts: true }],
+      zeilen: z.map((x) => ({ zellen: [[x.kurz, x.name].filter(Boolean).join(' '), gm7 ? (x.massnahme ? `Nr. ${x.massnahme.nr}` : 'keine Anforderung') : x.typTitel, de(x.flaeche, 1), de(x.u, 3),
+        x.umax == null ? '–' : de(x.umax), x.stufe ? `${x.stufe.zeichen} ${x.stufe.text}` : '–',
+        x.r ? (x.r.glaser.tauwasser ? `${de(x.r.glaser.mc, 3)} kg/m²` : 'kein') : '–', x.r ? `${x.r.frsi >= 0.7 ? '✓' : '✗'} ${de(x.r.frsi)}` : '–'] })) }];
+    },
+  },
+  'waermeschutz.bauteile': {
+    braucht,
+    tabellen: (hole, e): DruckTabelle[] => {
+      const d = datenAus(hole, e);
+      return zeilen(e.werte, d).flatMap((x): DruckTabelle[] => {
+        const titel = `${[x.kurz, x.name].filter(Boolean).join(' ')} · ${x.typTitel}${x.massnahme ? ` · Anlage 7 Nr. ${x.massnahme.nr}` : ''}${x.aufbau ? ` · Aufbau „${d.aufbauName(x.aufbau)}“` : ''}`;
+        const fuss = { zellen: ['', 'U-Wert', '', '', `${de(x.u, 3)} W/(m²K)${x.umax != null ? ` · U max ${de(x.umax)}` : ''}${x.stufe ? ` · ${x.stufe.zeichen} ${x.stufe.text}` : ''}`], art: 'summe' as const };
+        if (!x.modell) return [{ titel, spalten: [{ titel: '' }, { titel: '' }, { titel: '' }, { titel: '' }, { titel: '' }], zeilen: [{ zellen: ['', 'U-Wert laut Datenblatt', '', '', ''], art: 'hinweis' }, fuss] }];
+        const r = x.r;
+        return [{ titel, spalten: [{ titel: 'Schicht (innen → außen)' }, { titel: 'Baustoff' }, { titel: 'd cm', rechts: true }, { titel: 'λ W/(mK)', rechts: true }, { titel: 'R m²K/W', rechts: true }],
+          zeilen: [
+            { zellen: ['Wärmeübergang innen Rsi', '', '', '', de(r?.u.rsi)] },
+            ...x.modell.schichten.map((s, i) => ({ zellen: [s.stoff.name + (s.gefach ? ` mit ${s.gefach.stoff.name} (${de(s.gefach.anteil * 100, 0)} %)` : ''), s.stoff.belueftet ? 'belüftet – zählt nicht' : '',
+              de(s.d * 100, 1), s.stoff.luft ? 'Luft' : de(s.stoff.lambda, 3), r ? de(r.u.rSchicht[i], 3) : '–'] })),
+            { zellen: ['Wärmeübergang außen Rse', '', '', '', de(r?.u.rse)] },
+            ...(r?.u.inhomogen ? [{ zellen: ['mit Gefachen: R oben / unten', '', '', '', `${de(r.u.rOben)} / ${de(r.u.rUnten)}`], art: 'hinweis' as const }] : []),
+            ...(x.fehlt.length ? [{ zellen: [`ohne λ: ${x.fehlt.join(', ')}`, '', '', '', ''], art: 'hinweis' as const }] : []),
+            ...(r ? [{ zellen: [`Mindestwärmeschutz DIN 4108-2: fRsi = ${de(r.frsi)} ${r.frsi >= 0.7 ? '≥' : '<'} 0,70 · Phasenverschiebung ${de(r.sommer.phasenverschiebung, 1)} h`, '', '', '', ''], art: 'hinweis' as const }] : []),
+            fuss],
+        }];
+      });
+    },
+  },
+  'waermeschutz.glaser': {
+    braucht,
+    tabellen: (hole, e): DruckTabelle[] => zeilen(e.werte, datenAus(hole, e)).filter((x) => x.r).map((x) => {
+      const r = x.r!, g = r.glaser;
+      return { titel: `${[x.kurz, x.name].filter(Boolean).join(' ')} – Temperatur und Tauwasser (−5 / 20 °C)`,
+        spalten: [{ titel: 'Grenze' }, { titel: 'Temperatur °C', rechts: true }, { titel: 'sd m', rechts: true }, { titel: 'psat Pa', rechts: true }],
+        zeilen: [...grenzen(g).map((k, i, a) => ({ zellen: [i === 0 ? 'Oberfläche innen' : i === a.length - 1 ? 'Oberfläche außen' : `nach ${x.modell!.schichten[k.schicht]!.stoff.name}`, de(k.t, 1), de(k.sd, 2), de(k.ps, 0)] })),
+          { zellen: [g.tauwasser ? `Tauwasser ${de(g.mc, 3)} kg/m² · Verdunstung ${de(g.mev, 3)} kg/m² – ${g.trocknet ? 'trocknet aus' : 'trocknet nicht aus'}` : 'kein Tauwasser', '', '', ''], art: 'summe' as const }] };
+    }),
+  },
+};

@@ -173,6 +173,15 @@ export const aufbauSchicht: ObjektModell = {
     { name: 'material', titel: 'Material', art: 'text', inListe: true, breite: 260, gruppe: 'Schicht' },
     { name: 'dicke', titel: 'Dicke in cm', art: 'zahl', inListe: true, breite: 110, gruppe: 'Schicht' },
     { name: 'lambda', titel: 'λ in W/(m·K)', art: 'zahl', inListe: true, breite: 110, gruppe: 'Schicht' },
+    // Wärmeschutz (03.12.2026, wie bisher im Bauteilnachweis): Baustoff aus dem Katalog (λ, ρ, μ, c) – λ oben und μ/sd von Hand gehen vor;
+    // Gefach (Sparren, Ständer, Balken): zweiter Baustoff mit Breite und Abstand, „in Flucht“ = Holz über Holz mit dem Gefach davor
+    { name: 'baustoff', titel: 'Baustoff (Wärmeschutz)', art: 'verweis', ziel: 'baustoff', spalte: true, breite: 220, gruppe: 'Bauphysik' },
+    { name: 'mu', titel: 'μ von Hand', art: 'zahl', spalte: true, breite: 80, kartenBreite: 2, gruppe: 'Bauphysik' },
+    { name: 'sd', titel: 'sd-Wert von Hand in m', art: 'zahl', kartenBreite: 2, gruppe: 'Bauphysik' },
+    { name: 'gefach_baustoff', titel: 'Gefach: Baustoff (z. B. Sparren)', art: 'verweis', ziel: 'baustoff', gruppe: 'Gefach' },
+    { name: 'gefach_breite', titel: 'Gefach: Breite in cm', art: 'zahl', kartenBreite: 2, gruppe: 'Gefach' },
+    { name: 'gefach_abstand', titel: 'Gefach: Abstand (Achsmaß) in cm', art: 'zahl', kartenBreite: 2, gruppe: 'Gefach' },
+    { name: 'gefach_flucht', titel: 'in Flucht mit dem Gefach davor (Holz über Holz)', art: 'ja_nein', gruppe: 'Gefach' },
     { name: 'teile', titel: 'Positionen (Code und Faktor)', art: 'text', verborgen: true },
     { name: 'reihe', titel: 'Reihenfolge', art: 'zahl', verborgen: true },
     { name: 'kennung', titel: 'Kennung (Plan oder Schätzung)', art: 'text', verborgen: true },

@@ -6,5 +6,6 @@ import { DRUCKQUELLEN as lvdruck } from './ava/lvdruck';
 import { DRUCKQUELLEN as abnahme } from './post/abnahme';
 import { DRUCKQUELLEN as bauantrag } from './bauantrag/anschreiben';
 import { DRUCKQUELLEN as baukosten } from './baukosten/druck';
+import { DRUCKQUELLEN as waermeschutz } from './waermeschutz/nachweis';
 
-export const DRUCKQUELLEN: Record<string, Druckquelle> = { ...ava, ...tueren, ...lvdruck, ...abnahme, ...bauantrag, ...baukosten };
+export const DRUCKQUELLEN: Record<string, Druckquelle> = { ...ava, ...tueren, ...lvdruck, ...abnahme, ...bauantrag, ...baukosten, ...waermeschutz };
