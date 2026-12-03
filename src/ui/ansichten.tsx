@@ -4,26 +4,22 @@ import { DoppelteDateien } from './dateidoppelt';
 import { projektordnerFragen } from './projektordner';
 import { BaukastenWahl, preisText } from './baukastenwahl';
 import { EigenePreise } from './eigenepreise';
-import { MeineMeldungen, MeldungenBuero } from './meldungen';
+import { MeldungenBuero } from './meldungen';
 import { ZUTUN_REGELN } from '../module/post/zutun';
 import { ImportKatalogKarte, allplanKatalog, setEinlesenOffen } from './katalogeinlesen';
 import { aufbauPreis, teileLesen } from '../module/gebaeudemodell/baukasten';
 import { positionenZu } from './positionen';
 import { faktorVon } from './umrechnung';
-import { MeineUnterschrift } from './baukasten/unterschrift';
 import { EinleitungDerArt, AusDemBautagebuch, setNeuWahlOffen, PostVerlauf, vorgangVorgabe } from './post';
 import { AllesOffen, OffenDetails, OffenSuche, offenGewaehlt } from './allesoffen';
 import { WikiPruefung, WikiTitel } from './wiki';
 import { HandyGeraete } from './handy';
 import { AbnahmeKnoepfe, abnahmeNeu } from './abnahme';
-import { FeldEingabe } from './baukasten/feld';
-import { MeinPostfach } from './versand';
 import { BesprechungAbgleich, BesprechungKnopf, GrundlagenMerken } from './besprechung';
 import { GRUNDLAGEN } from '../module/ava/besprechung';
 import { BueroDatei } from './buerodatei';
 import { BueroStempel } from './stempel';
 import { KatalogNetz } from './katalognetz';
-import { Darstellungsseite } from './designwahl';
 import { GebaeudeTeile } from './gebaeudeschritte';
 import { Kostenrahmen } from './kostenrahmen';
 import { KontaktOben, Kontaktwege, mitAnsprechpartner } from './kontaktwege';
@@ -40,7 +36,6 @@ import { versionenBauen } from './baukasten/versionen';
 import type { Versionsweg } from '../kern/modul';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { VerwerfenFrage, Dialog } from './baukasten/dialog';
-import { Formular } from './baukasten/formular';
 import { hinweis } from './unterbau/meldungen';
 import type { Anpassung } from './baukasten/anpassung';
 import { AVA_OBEN, AvaProjektKopf, ausschreibungsdatenOeffnen, lvBefehle, lvReiter, lvVon, setLvReiter } from './avakopf';
@@ -48,14 +43,12 @@ import { KatasterHolen } from './kataster';
 import { TUER_SAETZE, TuerlisteOben, gewaehlteListe, neueZeileVorgabe, tuerKnoepfe } from './tuerliste';
 import { AUSSTATTUNG } from '../module/ava/tueren';
 import { Detailkarte, inEigenemFenster } from './baukasten/detailkarte';
-import { VorOrtErkennen } from './vorort';
 import { Rahmen } from './baukasten/rahmen';
 import { ObjektAnsicht } from './objektansicht';
-import { AlleDateien, DateienAnsicht, MeinOrdnerWahl } from './dateien';
+import { AlleDateien, DateienAnsicht } from './dateien';
 import { OfficeEinstellungen } from './office';
 import { PlaeneAnsicht } from './plaene';
 import { BautagebuchSuche } from './btsuche';
-import { OrdnerFenster } from './ordnerfenster';
 import { BauzeitenplanHandy } from './planhandy';
 import { assistentStarten, ifcEinlesen } from './uebernahme';
 import { druckOeffnen, layoutOeffnen } from './druck';
@@ -122,7 +115,7 @@ import { karteImFenster, setKarteImFenster } from './kartendialog';
 import { heuteIso } from '../kern/datum';
 import { holenText, merkenText } from './unterbau/speicher';
 import { langtextMenue } from './textergaenzung';
-import { spaltenZiehbar } from './baukasten/spalten';
+import { AblageVerbindung, Darstellung, KennwortSetzen, MeinKonto } from './verwaltungsseiten';
 
 const rolle = (id: unknown) => sicht.rolle?.[String(id ?? '')]?.werte;
 
@@ -379,125 +372,6 @@ function KontaktSchriftverkehr(p: { kontakt: Zeile }) {
   );
 }
 
-// ---------- Verwaltung → Ablage & Server: Projektordner je Projekt (leer: gefunden nach der Projektnummer) ----------
-function ProjektOrdner() {
-  const [wahl, setWahl] = createSignal<Zeile | null>(null);
-  const projekte = () => lebende('projekt').sort((a, b) => String(a.werte.nummer ?? '').localeCompare(String(b.werte.nummer ?? ''), 'de', { numeric: true }));
-  const setzen = (z: Zeile, ordner: string) => ausfuehren({ objekt: 'projekt', art: 'aendern', objektId: z.id, werte: { ordner } }, ordner ? `Ordner von „${z.werte.name}“ zuordnen` : `Ordner von „${z.werte.name}“: wieder nach Projektnummer`);
-  const schreiben = () => darf('projekt', 'schreiben');
-  return (
-    <fieldset>
-      <legend>Projektordner</legend>
-      <p class="still-text klein-text">Ohne Eintrag findet das Bauportal den Ordner über die Projektnummer (Ordner, dessen Name mit ihr beginnt).</p>
-      <table ref={spaltenZiehbar('ablagerollen')} class="ablagerollen">
-        <thead><tr><th>Projekt</th><th>Ordner auf dem Dateiserver</th><th /></tr></thead>
-        <tbody>
-          <For each={projekte()}>{(z) => (
-            <tr>
-              <td>{[z.werte.nummer, z.werte.name].filter(Boolean).join(' · ')}</td>
-              <td>{String(z.werte.ordner ?? '') || <span class="still-text">nach Projektnummer</span>}</td>
-              <td><Show when={schreiben()}><span class="reihe">
-                <button class="knopf klein" onClick={() => setWahl(z)} aria-label={`Ordner für ${String(z.werte.name ?? '')} wählen`}>wählen …</button>
-                <Show when={z.werte.ordner}><button class="knopf klein still" title="wieder nach der Projektnummer finden" onClick={() => setzen(z, '')}>✕</button></Show></span></Show></td>
-            </tr>
-          )}</For>
-        </tbody>
-      </table>
-      <Show when={wahl()} keyed>{(z) => <OrdnerFenster start={String(z.werte.ordner ?? '')} onZu={() => setWahl(null)} onWahl={(pfad) => { setWahl(null); setzen(z, pfad); }} />}</Show>
-    </fieldset>
-  );
-}
-
-// ---------- Verwaltung: Verbindung zur Ablage ----------
-function AblageVerbindung() {
-  const m = () => modell('ablage');
-  const z = () => sicht.ablage?.[m().einzeln!];
-  const [lage, setLage] = createSignal<{ eingerichtet: boolean; kennwortGesetzt: boolean; nurLesen: boolean } | null>(null);
-  const [ergebnis, setErgebnis] = createSignal<{ gut: boolean; text: string } | null>(null);
-  const [kennwort, setKennwort] = createSignal(false);
-  const holeLage = () => ruf<{ eingerichtet: boolean; kennwortGesetzt: boolean; nurLesen: boolean }>('/api/ablage/zustand').then(setLage, () => undefined);
-  void holeLage();
-  const pruefen = async () => {
-    setErgebnis({ gut: true, text: 'Verbindung wird geprüft …' });
-    try { const r = await ruf<{ ordner: number; dateien: number }>('/api/ablage/pruefen', {}); setErgebnis({ gut: true, text: `Verbindung steht. In der Freigabe liegen ${r.ordner} Ordner und ${r.dateien} Dateien.` }); }
-    catch (e) { setErgebnis({ gut: false, text: (e as Error).message }); }
-  };
-  return (
-    <Rahmen schluessel="verwaltung.ablage" inhalt={<section class="blatt frei"><Show when={z()} fallback={<p class="still-text">Wird geladen …</p>}>{(zeile) => (
-      <Detailkarte modell={m()} zeile={zeile()} zusatz={() => (
-        <fieldset>
-          <legend>Kennwort und Prüfung</legend>
-          
-          <Show when={lage()?.nurLesen}><p class="hinweis-kasten">Testserver: Die Ablage wird hier nur gelesen. Auf dem Dateiserver wird nichts angelegt, geändert oder gelöscht.</p></Show>
-          <div class="reihe"><button class="knopf" onClick={() => setKennwort(true)}>Kennwort eintragen …</button><button class="knopf haupt" onClick={pruefen}>Verbindung prüfen</button></div>
-          <Show when={ergebnis()}>{(e) => <p classList={{ 'feld-fehler': !e().gut, 'gut-text': e().gut }} role="status">{e().text}</p>}</Show>
-          <Show when={kennwort()}>
-            <Dialog titel="Kennwort für den Dateiserver" onAbbrechen={() => setKennwort(false)} knoepfe={<button class="knopf" onClick={() => setKennwort(false)}>Abbrechen</button>}>
-              <Formular knopf="Speichern" pfad="/api/ablage/kennwort" felder={[{ name: 'kennwort', titel: 'Kennwort des Benutzers auf dem Dateiserver', typ: 'password', auto: 'new-password' }]}
-                onFertig={() => { setKennwort(false); hinweis('Kennwort gespeichert.'); void holeLage(); }} />
-            </Dialog>
-          </Show>
-        </fieldset>
-      )} />
-    )}</Show><AblageRollen /><ProjektOrdner /></section>} />
-  );
-}
-
-// ---------- Verwaltung: Ablageordner je Rolle (kern/ablageordner) – Vorgabe des Büros oder fest ----------
-function AblageRollen() {
-  const rollen = () => zustand()!.module.flatMap((m) => m.ablagerollen ?? []);
-  const arten = (rolle: string) => zustand()!.module.flatMap((m) => [...(m.dokumentarten ?? []).filter((d) => d.rolle === rolle).map((d) => d.titel), ...(m.ausdrucke ?? []).filter((a) => a.rolle === rolle).map((a) => `${a.titel} (Ausdruck)`)]);
-  const regel = (rolle: string) => lebende('ablageregel').find((x) => x.werte.rolle === rolle);
-  const setze = (rolle: string, werte: { ordner?: string; fest?: boolean }) => {
-    const r = regel(rolle);
-    if (r) ausfuehren({ objekt: 'ablageregel', art: 'aendern', objektId: r.id, werte }, 'Ablageordner einstellen');
-    else ausfuehren({ objekt: 'ablageregel', art: 'anlegen', objektId: neueKennung(), werte: { rolle, ordner: '', fest: false, ...werte } }, 'Ablageordner einstellen');
-  };
-  const schreiben = () => darf('ablageregel', 'schreiben');
-  return (
-    <fieldset>
-      <legend>Ablage je Dokumentart</legend>
-      <p class="still-text klein-text">Beim Ablegen wird der Ordner nur vorgeschlagen; eine andere Wahl merkt sich das Projekt. Leer: Vorschlag wie im Projektordner A481. „fest“: Es wird immer dieser Ordner genommen. Platzhalter: {'{projekt} {lv} {gewerk} {firma} {datum}'}.</p>
-      <table ref={spaltenZiehbar('ablagerollen')} class="ablagerollen">
-        <thead><tr><th>Rolle</th><th>Ordner im Projektordner</th><th>fest</th></tr></thead>
-        <tbody>
-          <For each={rollen()}>{(r) => (
-            <tr>
-              <td>{r.titel}<small class="still-text">{arten(r.id).join(' · ')}</small></td>
-              <td><input value={String(regel(r.id)?.werte.ordner ?? '')} placeholder={r.ordner} disabled={!schreiben()} aria-label={`Ordner für ${r.titel}`}
-                onChange={(e) => setze(r.id, { ordner: e.currentTarget.value.trim() })} /></td>
-              <td><input type="checkbox" checked={regel(r.id)?.werte.fest === true} disabled={!schreiben()} aria-label={`${r.titel} fest`}
-                onChange={(e) => setze(r.id, { fest: e.currentTarget.checked })} /></td>
-            </tr>
-          )}</For>
-        </tbody>
-      </table>
-    </fieldset>
-  );
-}
-
-// ---------- Verwaltung: Kennwort eines Benutzers setzen ----------
-function KennwortSetzen(p: { benutzer: Zeile }) {
-  const [offen, setOffen] = createSignal(false);
-  return (
-    <Show when={istAdmin()}>
-      <fieldset>
-        <legend>Anmeldung</legend>
-        <p class="still-text klein-text">Neue Benutzer können sich erst anmelden, wenn ein Kennwort gesetzt ist. Sie ändern es danach selbst über das Menü oben rechts.</p>
-        <div><button class="knopf" onClick={() => setOffen(true)}>Kennwort setzen …</button></div>
-      </fieldset>
-      <Show when={offen()}>
-        <Dialog titel={`Kennwort für ${p.benutzer.werte.name}`} onAbbrechen={() => setOffen(false)} knoepfe={<button class="knopf" onClick={() => setOffen(false)}>Abbrechen</button>}>
-          <Formular knopf="Kennwort setzen" pfad="/api/kennwort" fest={{ benutzerId: p.benutzer.id }}
-            text="Andere Anmeldungen dieses Benutzers werden dabei beendet."
-            felder={[{ name: 'kennwort', titel: 'Neues Kennwort (mindestens 10 Zeichen)', typ: 'password', auto: 'new-password' }]}
-            onFertig={() => { setOffen(false); hinweis(`Kennwort für ${p.benutzer.werte.name} gesetzt.`); }} />
-        </Dialog>
-      </Show>
-    </Show>
-  );
-}
-
 // ---------- Verwaltung: Bürodaten (gibt es genau einmal) ----------
 /** Eine Einstellungsseite: das Objekt, das es einmal gibt (Stellschraube „einzeln“), in seiner Detailkarte. */
 function Einstellungsseite(p: { objekt: string; schluessel: string; zusatz?: () => JSX.Element }) {
@@ -510,43 +384,6 @@ function Einstellungsseite(p: { objekt: string; schluessel: string; zusatz?: () 
 const Buero = () => <Einstellungsseite objekt="buero" schluessel="verwaltung.buero" zusatz={() => <><BueroDatei name="logo" /><BueroDatei name="briefbogen" /><BueroStempel /></>} />;
 
 // Für mich: eigenes Konto (Kennwort) und Darstellung (Design) – für jede:n, wie im bisherigen Bauportal
-function MeinKonto() {
-  const rolle = () => String(sicht.rolle?.[ich().rolle]?.werte.titel ?? '');
-  const [kennwort, setKennwort] = createSignal(false);   // Kennwort ändern erst über den Knopf (Wunsch 01.12.2026), nicht offen oben auf der Seite
-  return <Rahmen schluessel="verwaltung.konto" inhalt={<section class="blatt frei">
-    <h2>{ich().name}</h2><p class="still-text">{rolle()} · angemeldet als {ich().anmeldename}</p>
-    <p><button type="button" class="knopf" onClick={() => setKennwort(true)}>Kennwort ändern …</button></p>
-    <Show when={kennwort()}>
-      <Dialog titel="Kennwort ändern" onAbbrechen={() => setKennwort(false)} knoepfe={<>
-        <button type="button" class="knopf" onClick={() => setKennwort(false)}>Abbrechen</button>
-        <button type="submit" class="knopf haupt" form="kennwort-aendern">Kennwort ändern</button></>}>
-        <Formular formId="kennwort-aendern" knopf="Kennwort ändern" pfad="/api/kennwort" text="Auf anderen Geräten wirst du dabei abgemeldet."
-          felder={[
-            { name: 'altesKennwort', titel: 'Bisheriges Kennwort', typ: 'password', auto: 'current-password' },
-            { name: 'kennwort', titel: 'Neues Kennwort (mindestens 10 Zeichen)', typ: 'password', auto: 'new-password' },
-          ]}
-          onFertig={() => { setKennwort(false); hinweis('Kennwort geändert.'); }} />
-      </Dialog>
-    </Show>
-    <MeineMeldungen />
-    <h3>Posteingang</h3>
-    <p class="still-text klein-text">Mails zu deinen Projekten aus deinem Postfach (unten „Postfach“) – als Übersicht in „Alles offen“; Rechnungen, Nachträge, Angebote und Pläne gleich als Aufgabe mit Frist. Gelesen wird nur, nichts im Postfach geändert.</p>
-    <For each={['eingang_rhythmus', 'eingang_uhrzeit', 'eingang_tage']}>{(n) => <FeldEingabe feld={modell('benutzer').felder.find((f) => f.name === n)!} wert={sicht.benutzer?.[ich().id]?.werte[n] ?? (n === 'eingang_rhythmus' ? 'tag' : n === 'eingang_uhrzeit' ? '08:00' : 1)}
-      onWert={(w) => void ruf('/api/konto/einstellung', { feld: n, wert: w ?? '' }).then(() => hinweis('Gespeichert.'), (e: Error) => hinweis(e.message, { art: 'fehler' }))} />}</For>
-    <MeinOrdnerWahl />
-    <h3>Bauvorlage</h3>
-    <p class="still-text klein-text">Für Bauanträge: bist du bauvorlageberechtigt, schlägt der Antrag dich als Entwurfsverfasser:in vor.</p>
-    <For each={['bauvorlage', 'beruf', 'kammer', 'kammernr']}>{(n) => <FeldEingabe feld={modell('benutzer').felder.find((f) => f.name === n)!} wert={sicht.benutzer?.[ich().id]?.werte[n] ?? null}
-      onWert={(w) => void ruf('/api/konto/einstellung', { feld: n, wert: w ?? '' }).then(() => hinweis('Gespeichert.'), (e: Error) => hinweis(e.message, { art: 'fehler' }))} />}</For>
-    <HandyGeraete einrichten />
-    <VorOrtErkennen />
-    <MeineUnterschrift />
-    <MeinPostfach />
-  </section>} />;
-}
-function Darstellung() {
-  return <Rahmen schluessel="verwaltung.darstellung" inhalt={<Darstellungsseite />} />;
-}
 
 const EIGENE: Record<string, () => JSX.Element> = { 'verwaltung.konto': MeinKonto, 'verwaltung.darstellung': Darstellung, 'verwaltung.rechte': () => <Rahmen schluessel="verwaltung.rechte" inhalt={<Rechte />} />, 'verwaltung.buero': Buero, 'verwaltung.meldungen': MeldungenBuero, 'verwaltung.ablage': AblageVerbindung, 'verwaltung.mail': MailVersand, 'verwaltung.updates': Updates, 'verwaltung.aufbau': AufbauAnsicht, 'verwaltung.uebernahme': Altdaten, 'verwaltung.neumail': NeuigkeitenMail, 'verwaltung.app_office': OfficeEinstellungen, 'dateien.dateien': DateienAnsicht, 'dateien.alle': () => <AlleDateien />, 'dateien.ich': () => <AlleDateien mein />, 'personal.akte': PersonalAkte, 'akquise.dateien': AkquiseDateien, 'bautagebuch.suche': BautagebuchSuche, 'dateien.plaene': PlaeneAnsicht, 'dateien.doppelt': DoppelteDateien, 'dateien.eingang': EingangAnsicht };
 // Was die Module an den Bausteinen einstellen – nur über die vorgesehenen Stellschrauben (baukasten/anpassung.ts).
