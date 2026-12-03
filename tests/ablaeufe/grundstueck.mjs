@@ -48,7 +48,7 @@ ok(await d.locator('.gk-bild').count() === 1, 'ein Bild: Kataster');
 await d.getByRole('checkbox', { name: 'Luftbild' }).check(); await a.waitForTimeout(400);
 ok(await d.locator('.gk-bild').count() === 2 && (await d.locator('.gk-bild').first().getAttribute('alt')) === 'Luftbild', 'Luftbild dazu, unter dem Kataster');
 await d.locator('.gk-wert', { hasText: 'Bodenrichtwert' }).click(); await a.waitForTimeout(400);
-ok(await d.getByRole('checkbox', { name: 'Bodenrichtwerte' }).isChecked() && await d.locator('.gk-bild').count() === 3, 'Klick auf den Bodenrichtwert schaltet seine Ebene ein');
+ok(await d.getByRole('checkbox', { name: 'Bodenrichtwerte' }).isChecked() && await d.locator('.gk-bild').count() === 3 && await d.getByRole('checkbox', { name: /Hochwasser/ }).count() === 1, 'Klick auf den Bodenrichtwert schaltet seine Ebene ein');
 // verschieben und Maßstab: neue Ausschnitte, die Marke der Baustelle wandert mit
 const vorher = gefragt.filter((x) => x.includes('GetMap')).length, marke0 = await d.locator('.gk-marke').boundingBox();
 const k = await d.locator('.gk-karte').boundingBox();

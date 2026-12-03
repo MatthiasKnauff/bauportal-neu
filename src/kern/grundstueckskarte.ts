@@ -1,7 +1,7 @@
 // Grundstückskarte (Anforderung 43, vorgezogen 03.12.2026): öffentliche Geodaten von Geobasis NRW als schaltbare Ebenen um die Baustelle,
 // daneben die Werte (Flurstück, Fläche, Höhe, Bodenrichtwert). Die Karte holt der Server (nur Koordinaten gehen hinaus); hier die reinen
 // Rechenteile: welche Ebenen es gibt, der Ausschnitt in UTM 32 (EPSG:25832) und die Antwort des Bodenrichtwerts.
-// Datenlizenz Deutschland – Zero 2.0 (Geobasis NRW, BORIS-NRW).
+// Datenlizenz Deutschland – Zero 2.0 (Geobasis NRW, BORIS-NRW, Hochwassergefahrenkarte NRW).
 
 export interface Ebene {
   id: string; titel: string; /** Pfad beim Kartendienst von NRW (www.wms.nrw.de) */ dienst: string; layer: string; format: 'image/png' | 'image/jpeg';
@@ -10,6 +10,8 @@ export interface Ebene {
 /** Reihenfolge = von unten nach oben. Zuerst Kataster (Entscheidung 30.11.2026). */
 export const EBENEN: Ebene[] = [
   { id: 'luftbild', titel: 'Luftbild', dienst: '/geobasis/wms_nw_dop', layer: 'nw_dop_rgb', format: 'image/jpeg', durchsichtig: false, vorgabe: false, quelle: 'Geobasis NRW, DOP' },
+  { id: 'gelaende', titel: 'Gelände (Schummerung)', dienst: '/geobasis/wms_nw_dgm-schummerung', layer: 'nw_dgm-schummerung_pan', format: 'image/png', durchsichtig: false, vorgabe: false, quelle: 'Geobasis NRW, DGM' },
+  { id: 'hochwasser', titel: 'Hochwasser HQ100', dienst: '/umwelt/HW_Gefahrenkarte', layer: 'Tiefen_Ueberflutungsgebiet_mw,Grenze_der_ueberfluteten_Gebiete_mw', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'Land NRW, Hochwassergefahrenkarte' },
   { id: 'bodenrichtwert', titel: 'Bodenrichtwerte', dienst: '/boris/wms_nw_brw', layer: '2,3,5,6,8,9,11,12,14,15,17,18,20,21', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'BORIS-NRW' },
   { id: 'kataster', titel: 'Kataster (Flurstücke, Gebäude)', dienst: '/geobasis/wms_nw_alkis', layer: 'adv_alkis_flurstuecke,adv_alkis_gebaeude', format: 'image/png', durchsichtig: true, vorgabe: true, quelle: 'Geobasis NRW, ALKIS' },
 ];
