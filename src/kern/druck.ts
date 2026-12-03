@@ -16,7 +16,7 @@ export type Druckblock =
   | { id: string; art: 'briefkopf' }                                   // Büro links, Projekt rechts
   | { id: string; art: 'titel'; text: string; unter?: string }         // Überschrift; {feld} wird ersetzt
   | { id: string; art: 'felder'; felder: string[]; linien?: string[]; titel?: string; einspaltig?: boolean }   // Beschriftung + Wert, nebeneinander; linien: diese Felder als Linie zum Ausfüllen (Blanko); titel: Überschrift (einstellbar); einspaltig: eine Angabe je Zeile, darf über die Seite laufen (wie ein Protokoll)
-  | { id: string; art: 'text'; feld: string; titel?: string; linien?: number; kapitel?: boolean /* Absätze, deren erste Zeile kurz ist und nicht mit Punkt endet, bekommen sie als Überschrift (wie bisher die Vorbemerkungen) */ }   // langer Text mit Überschrift (ab Werk die des Felds), über mehrere Seiten; linien: statt des Texts so viele Linien (Blanko)
+  | { id: string; art: 'text'; feld: string; titel?: string; linien?: number; kapitel?: boolean /* Absätze, deren erste Zeile kurz ist und nicht mit Punkt endet, bekommen sie als Überschrift (wie bisher die Vorbemerkungen) */ }   // langer Text mit Überschrift (ab Werk die des Felds, titel '' ohne), über mehrere Seiten; linien: statt des Texts so viele Linien (Blanko)
   | { id: string; art: 'absatz'; text: string; strich?: boolean }      // fester Text (z. B. Anrede und Gruß eines Briefs); {feld} wird ersetzt, einstellbar; strich: mit Linie links (Hinweis)
   // Kapitelüberschrift mit Linie darunter (wie bisher im LV-Ausdruck „Projekt“, „Angebotsabgabe“ …); {feld} wird ersetzt
   | { id: string; art: 'kapitel'; text: string }
@@ -608,7 +608,8 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
     // Kapitel aus den Absätzen (wie bisher die Vorbemerkungen): kurze erste Zeile ohne Punkt am Ende wird Überschrift
     const absaetze = () => text.split(/\n\s*\n/).filter((x) => x.trim()).map((ab) => { const z = ab.trim().split('\n');
       return z.length > 1 && z[0]!.length < 80 && !/[.,]$/.test(z[0]!.trim()) ? `<h3>${sicher(z[0]!.trim())}</h3><p>${sicher(z.slice(1).join('\n'))}</p>` : `<p>${sicher(ab.trim())}</p>`; }).join('');
-    return huelle(b.id, `textblock${text ? '' : ' leer'}${b.kapitel ? ' kapitel' : ''}`, `<h2>${sicher(e[`${b.id}.titel`] || b.titel || feld(b.feld).titel)}</h2>${wertHuelle(b.feld, b.kapitel && text ? absaetze() : `<p>${sicher(text) || '–'}</p>`, 'div')}`);
+    const ue = e[`${b.id}.titel`] || (b.titel ?? feld(b.feld).titel);   // titel '' am Block: ohne Überschrift (z. B. der Text unter einer Rechnung)
+    return huelle(b.id, `textblock${text ? '' : ' leer'}${b.kapitel ? ' kapitel' : ''}`, `${ue ? `<h2>${sicher(ue)}</h2>` : ''}${wertHuelle(b.feld, b.kapitel && text ? absaetze() : `<p>${sicher(text) || '–'}</p>`, 'div')}`);
   });
   const l = vorlage.layout;
   if (!l) return wertMarken(teile.join(''));

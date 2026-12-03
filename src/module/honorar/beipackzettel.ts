@@ -62,6 +62,31 @@ export const honorarEinstellung: ObjektModell = {
   ],
 };
 
+/** Abschlags- und Schlussrechnungen (§ 15 HOAI, wie bisher): Entwurf → gestellt (die Berechnung ist dann eingefroren) → bezahlt,
+ *  oder storniert. Betrag = erbrachte Leistung kumuliert − bisherige Rechnungen. Je Auftrag höchstens ein Entwurf. */
+export const RE_TEXT = 'Bitte überweisen Sie den Rechnungsbetrag innerhalb von {ziel} Tagen nach Erhalt ohne Abzug auf das unten genannte Konto.';
+export const honorarRechnung: ObjektModell = {
+  name: 'honorar_rechnung', titel: 'Rechnung', titelMehrzahl: 'Rechnungen', anzeigeFeld: 'titel', ersatzName: ['nr'], sortierFeld: 'datum', projektFeld: 'projekt', rechte: NUR_BUEROLEITUNG,
+  felder: [
+    { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
+    { name: 'auftrag', titel: 'Auftrag', art: 'verweis', ziel: 'honorar_auftrag', pflicht: true, inListe: true, breite: 220 },
+    { name: 'titel', titel: 'Rechnung', art: 'text', inListe: true, breite: 190 },
+    { name: 'art', titel: 'Art', art: 'auswahl', optionen: opt([['abschlag', 'Abschlagsrechnung'], ['schluss', 'Schlussrechnung']]) },
+    { name: 'nr', titel: 'Rechnungsnummer', art: 'text', inListe: true, breite: 120 },
+    { name: 'datum', titel: 'Rechnungsdatum', art: 'datum', inListe: true, breite: 110 },
+    { name: 'status', titel: 'Stand', art: 'auswahl', inListe: true, breite: 100, optionen: opt([['entwurf', 'Entwurf'], ['gestellt', 'gestellt'], ['bezahlt', 'bezahlt'], ['storniert', 'storniert']]) },
+    { name: 'empfaenger', titel: 'An', art: 'verweis', ziel: 'kontakt' },
+    { name: 'anteil', titel: 'Erbrachter Anteil (% – bei Pauschalhonorar)', art: 'zahl' },
+    { name: 'betrag', titel: 'netto', art: 'zahl', inListe: true, breite: 110 },
+    { name: 'mwst', titel: 'MwSt.', art: 'zahl' },
+    { name: 'brutto', titel: 'brutto', art: 'zahl', inListe: true, breite: 110 },
+    { name: 'text', titel: 'Text unter der Rechnung', art: 'langtext' },
+    { name: 'bezahlt_am', titel: 'bezahlt am', art: 'datum', gruppe: 'Zahlung' },
+    { name: 'bezahlt', titel: 'bezahlt (€)', art: 'zahl', gruppe: 'Zahlung' },
+    { name: 'stand', titel: 'Berechnung', art: 'langtext', verborgen: true, grenze: 200_000 },
+  ],
+};
+
 /** Nebenkosten nach Aufwand (§ 14): Plotaufträge, Fahrten, Sonstiges – je Auftrag. */
 export const honorarNk: ObjektModell = {
   name: 'honorar_nk', titel: 'Nebenkosten', titelMehrzahl: 'Nebenkosten', anzeigeFeld: 'text', sortierFeld: 'datum', projektFeld: 'projekt', rechte: NUR_BUEROLEITUNG,
@@ -86,10 +111,27 @@ export const honorar: Beipackzettel = {
   beschreibung: 'Die Aufträge des Büros je Projekt – Anfrage, Angebot, Auftrag, Vertrag und Abrechnung; Honorar nach HOAI, nach Aufwand oder pauschal, mit dem Abgleich der Zeiten.',
   braucht: ['projekte', 'adressen', 'zeiten'],
   handy: 'ansicht',
-  objekte: [honorarAuftrag, honorarNk, honorarEinstellung],
+  objekte: [honorarAuftrag, honorarRechnung, honorarNk, honorarEinstellung],
+  // Rechnung wie bisher: Blatt 1 auf dem Briefbogen, Blatt 2 die Erläuterung (Grundlagen, Leistungsstand je Phase, Nebenkosten, bisherige Rechnungen)
+  ausdrucke: [{
+    id: 'honorar.rechnung', titel: 'Rechnung', objekt: 'honorar_rechnung', rolle: 'honorar', briefbogen: 'erste',
+    dateiname: '{titel} {nr} {projekt}', fuss: '{buero} · {projekt} · {titel} {nr}', kopf: { links: '{titel} {nr}', rechts: '{projekt.nummer} {projekt.name}' },
+    bloecke: [
+      { id: 'kopf', art: 'briefkopf' },
+      { id: 'an', art: 'berechnet', quelle: 'honorar.empfaenger', titel: '' },
+      { id: 'titel', art: 'titel', text: '{titel} Nr. {nr}', unter: '{projekt} · Rechnungsdatum {datum}' },
+      { id: 'betrag', art: 'berechnet', quelle: 'honorar.betrag', titel: '' },
+      { id: 'text', art: 'text', feld: 'text', titel: '' },
+      { id: 'umbruch', art: 'umbruch' },
+      { id: 'erlaeuterung_titel', art: 'titel', text: 'Erläuterung zur {titel} Nr. {nr}', unter: '{projekt}' },
+      { id: 'erlaeuterung', art: 'berechnet', quelle: 'honorar.erlaeuterung', titel: '' },
+    ],
+  }],
   ansichten: [
     { id: 'auftraege', titel: 'Aufträge', abschnitt: 'Honorar', zeichen: 'euro', objekt: 'honorar_auftrag', brauchtProjekt: true,
       hilfe: 'Je Projekt die Aufträge des Büros. Rechts der Auftrag: oben die Stufen (Anfrage → Angebot → Auftrag → Vertrag → Abrechnung → Abgeschlossen), darunter die Grundlagen und die Berechnung.\n\nNach HOAI: anrechenbare Kosten, Honorarzone und Honorarsatz (0 = Basishonorarsatz, 100 = oberer Honorarsatz) ergeben das Honorar für 100 % der Leistungen; die Leistungsphasen tragen ihren Anteil nach § 34 Abs. 3 (LPh 1 2 % · 2 7 % · 3 15 % · 4 3 % · 5 25 % · 6 10 % · 7 4 % · 8 32 % · 9 2 %). Nicht beauftragte Phasen fallen weg. Seit 2021 ist die HOAI kein verbindliches Preisrecht mehr – die Werte sind die übliche Orientierung.\n\nJe Phase steht, wie viel erbracht ist (für Abschläge) und was die Zeiterfassung dafür zeigt; übersteigt der Aufwand das Honorar, steht ein Hinweis da.' },
+    { id: 'rechnungen', titel: 'Rechnungen', abschnitt: 'Honorar', zeichen: 'rechnung', objekt: 'honorar_rechnung', brauchtProjekt: true,
+      hilfe: 'Abschlags- und Schlussrechnungen (§ 15 HOAI). Angelegt werden sie am Auftrag („Abschlag anlegen“, „Schlussrechnung“): der Betrag ist die bis heute erbrachte Leistung kumuliert (Leistungsstand je Phase, mit Umbauzuschlag und Nebenkosten) abzüglich der bisherigen Rechnungen.\n\nDer Entwurf rechnet mit dem Leistungsstand des Auftrags („Neu rechnen“); „Stellen“ vergibt die Rechnungsnummer und hält die Berechnung fest, danach „Bezahlt“ oder „Stornieren“. Blatt 1 ist die Rechnung auf dem Briefbogen, Blatt 2 die Erläuterung.\n\nAuf die Rechnung gehören Steuernummer oder USt-IdNr. des Büros (§ 14 Abs. 4 UStG) – sie stehen im Briefbogen.' },
     { id: 'nebenkosten', titel: 'Nebenkosten', abschnitt: 'Honorar', zeichen: 'liste', objekt: 'honorar_nk', brauchtProjekt: true,
       hilfe: 'Nebenkosten nach Aufwand (§ 14 HOAI) je Auftrag: Plotaufträge, Fahrten, Sonstiges. Sie zählen bei Aufträgen mit „Nebenkosten nach Aufwand“.' },
     { id: 'einstellungen', titel: 'Einstellungen', abschnitt: 'Büro', zeichen: 'einstellungen', objekt: 'honorar_einstellung', einstellungen: 'honorar_einstellung',

@@ -37,5 +37,30 @@ ok(au.werte.status === 'beauftragt' && /^\d{4}-\d{2}-\d{2}$/.test(String(au.wert
 await a.getByRole('button', { name: /Zurück/ }).first().click(); await a.waitForTimeout(400);
 ok((await S()).honorar_auftrag.find((x) => x.werte.name === 'Neubau EFH LPh 1–9').werte.status === 'angebot', 'Rückgängig: wieder Angebot');
 await karte.locator('.ho-rechnung').scrollIntoViewIfNeeded(); await a.screenshot({ path: '/tmp/pruef/honorar.png' });
+// Rechnungen (§ 15): Abschlag aus dem Leistungsstand, Stellen vergibt die Nummer, der nächste Abschlag zieht den ersten ab
+await karte.getByRole('button', { name: 'Auftrag erhalten ›' }).click(); await a.waitForTimeout(400);
+await karte.getByRole('button', { name: 'Abschlag anlegen' }).click(); await a.waitForTimeout(600);
+let re = (await S()).honorar_rechnung ?? [];
+ok(re.length === 1 && re[0].werte.titel === '1. Abschlagsrechnung' && re[0].werte.status === 'entwurf' && re[0].werte.betrag === 1320.9, `1. Abschlag als Entwurf: 1.258 € + 5 % Nebenkosten = 1.320,90 € (${re[0]?.werte.betrag})`);
+await karte.getByRole('button', { name: 'Abschlag anlegen' }).click(); await a.waitForTimeout(400);
+ok((await S()).honorar_rechnung.length === 1, 'nur ein Entwurf je Auftrag');
+await a.getByRole('tab', { name: 'Rechnungen', exact: true }).click(); await a.waitForTimeout(700);
+await a.locator('.platz-mitte tbody tr', { hasText: '1. Abschlagsrechnung' }).click(); await a.waitForTimeout(400);
+const rk = a.locator('.platz-rechts .karte').first();
+await rk.getByRole('button', { name: 'Stellen' }).click(); await a.waitForTimeout(500);
+re = (await S()).honorar_rechnung;
+ok(re[0].werte.status === 'gestellt' && re[0].werte.nr === `${new Date().getFullYear()}-001`, 'Stellen: Nummer ' + re[0].werte.nr);
+await rk.getByRole('button', { name: 'PDF …' }).click();
+const dv = a.getByRole('dialog', { name: /Druckvorschau/ }); await dv.waitFor({ timeout: 20000 }); await a.waitForTimeout(1500);
+ok(await dv.getByText('1. Abschlagsrechnung Nr.').count() >= 1 && await dv.getByText(/^Erläuterung zur 1\. Abschlagsrechnung/).count() === 1 && await dv.getByText('Leistungsstand').count() >= 1, 'PDF: Rechnung und Erläuterung (Blatt 2 mit Leistungsstand)');
+await a.screenshot({ path: '/tmp/pruef/honorar-rechnung.png' });
+await dv.getByRole('button', { name: /Schließen|Abbrechen/ }).first().click(); await a.waitForTimeout(300);
+// LPh 2 halb erbracht → 2. Abschlag zieht den ersten ab
+await a.getByRole('tab', { name: 'Aufträge', exact: true }).click(); await a.waitForTimeout(700);
+await a.locator('.platz-mitte tbody tr', { hasText: 'Neubau EFH' }).click(); await a.waitForTimeout(400);
+const e2 = a.locator('.platz-rechts .karte').first().locator('.ho-rechnung').getByLabel('erbracht Vorplanung'); await e2.fill('50'); await e2.press('Tab'); await a.waitForTimeout(400);
+await a.locator('.platz-rechts .karte').first().getByRole('button', { name: 'Abschlag anlegen' }).click(); await a.waitForTimeout(600);
+const r2 = (await S()).honorar_rechnung.find((x) => x.werte.titel === '2. Abschlagsrechnung');
+ok(r2 && r2.werte.betrag === 2311.58, `2. Abschlag: kumuliert 3.632,48 € − 1.320,90 € = 2.311,58 € (${r2?.werte.betrag})`);
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();
