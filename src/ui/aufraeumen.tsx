@@ -7,6 +7,8 @@ import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, ruf } from './unterbau/api';
 import { Dialog } from './baukasten/dialog';
+import { FeldEingabe } from './baukasten/feld';
+import { holenText, merkenText } from './unterbau/speicher';
 import { vorschauZeigen, type Vorschau } from './uebernahme';
 
 interface Gruppe { ids: string[]; grund: string[] }
@@ -27,11 +29,17 @@ function AufraeumenFenster() {
   const [fehler, setFehler] = createSignal('');
   const [wahl, setWahl] = createStore<Wahl[]>([]);
   const v = vorgabe();
-  (v ? Promise.resolve<Gruppe[]>([{ ids: v, grund: [`${v.length} gewählte Kontakte`] }]) : ruf<Gruppe[]>('/api/adressen/doppelte')).then((g) => {
-    // Vorschlag: der Kontakt mit den meisten Angaben bleibt, die übrigen gehen in ihm auf
-    setWahl(g.map((x) => { const b = [...x.ids].sort((a, c) => gefuellt(c) - gefuellt(a))[0]!; return { behalten: b, mit: Object.fromEntries(x.ids.filter((i) => i !== b).map((i) => [i, true])) }; }));
-    setGruppen(g);
-  }, (e) => setFehler((e as Error).message));
+  // Regler wie gewünscht (01.12.2026): fein (gleich) · mittel (ähnliche Namen) · grob (auch Namen mit Zusatz) – je Gerät gemerkt
+  const [stufe, setStufe] = createSignal(holenText('aufraeumen.stufe') || 'fein');
+  const suchen = () => { setGruppen(null);
+    (v ? Promise.resolve<Gruppe[]>([{ ids: v, grund: [`${v.length} gewählte Kontakte`] }]) : ruf<Gruppe[]>(`/api/adressen/doppelte?stufe=${stufe()}`)).then((g) => {
+      // Vorschlag: der Kontakt mit den meisten Angaben bleibt, die übrigen gehen in ihm auf; bei „ähnlich“ und „Zusatz“ erst einmal nicht angehakt
+      const sicher = (x: Gruppe) => x.grund.some((t) => t.startsWith('gleiche'));
+      setWahl(g.map((x) => { const b = [...x.ids].sort((a, c) => gefuellt(c) - gefuellt(a))[0]!; return { behalten: b, mit: Object.fromEntries(x.ids.filter((i) => i !== b).map((i) => [i, sicher(x)])) }; }));
+      setGruppen(g);
+    }, (e) => setFehler((e as Error).message)); };
+  suchen();
+  const stufeSetzen = (s: string) => { setStufe(s); merkenText('aufraeumen.stufe', s); suchen(); };
   const auftrag = () => wahl.map((w) => ({ behalten: w.behalten, weg: Object.entries(w.mit).filter(([i, j]) => j && i !== w.behalten).map(([i]) => i) })).filter((g) => g.weg.length);
   const weiter = () => {
     const g = auftrag();
@@ -47,6 +55,8 @@ function AufraeumenFenster() {
         <button class="knopf haupt" disabled={!auftrag().length} onClick={weiter}>Zusammenführen …</button>
       </>}>
       <WasWahl />
+      <Show when={!v}><FeldEingabe feld={{ name: 'stufe', titel: 'Wie genau suchen', art: 'auswahl', alsKnoepfe: true, optionen: [{ wert: 'fein', titel: 'fein – gleich' }, { wert: 'mittel', titel: 'mittel – ähnliche Namen' }, { wert: 'grob', titel: 'grob – auch mit Zusatz' }] }}
+        wert={stufe()} onWert={(w) => stufeSetzen(String(w ?? 'fein'))} /></Show>
       <Show when={!fehler()} fallback={<p class="fehler">{fehler()}</p>}>
         <Show when={gruppen()} fallback={<p class="leise">Doppelte werden gesucht …</p>}>{(g) => (
           <Show when={g().length} fallback={<p>Keine doppelten Kontakte gefunden – die Adressen sind aufgeräumt.</p>}>

@@ -13,6 +13,7 @@ import { vcard, vcardName } from '../kern/vcard';
 import { Ablehnung, ALLES_GESEHEN } from './protokoll';
 import { merken, type Vorschau, type Zahl } from './uebernahme';
 import { ohneUmlaute } from '../kern/werttext';
+import { abstand } from '../module/adressen/werte';
 
 const RECHTSFORMEN = /\b(gmbh|mbh|co|kg|ag|ug|ohg|gbr|e\s?k|e\s?v|inh|haftungsbeschraenkt|und|u)\b/g;
 /** Name zum Vergleichen: klein, Umlaute ausgeschrieben, ohne Rechtsform und Satzzeichen. */
@@ -24,7 +25,10 @@ const ziffern = (t: unknown) => { const d = String(t ?? '').replace(/^\+49/, '0'
 
 export interface Kontakt { id: string; werte: Werte }
 /** Gruppen von Kontakten, die wohl dieselben sind (je mindestens zwei). */
-export function doppelteFinden(kontakte: Kontakt[]): { ids: string[]; grund: string[] }[] {
+/** Stufe des Reglers (Wunsch 01.12.2026): fein – gleicher Name, E-Mail oder Telefon; mittel – dazu ähnliche Namen (ein, bei langen zwei
+ *  Tippfehler); grob – dazu Namen mit Zusatz („Müller“ ↔ „Müller Bau“). Verglichen wird nur bei gleichen ersten zwei Buchstaben. */
+export type Stufe = 'fein' | 'mittel' | 'grob';
+export function doppelteFinden(kontakte: Kontakt[], stufe: Stufe = 'fein'): { ids: string[]; grund: string[] }[] {
   const eltern = new Map(kontakte.map((k) => [k.id, k.id]));
   const wurzel = (id: string): string => { let x = id; while (eltern.get(x) !== x) x = eltern.get(x)!; return x; };
   const gruende = new Map<string, Set<string>>();
@@ -40,6 +44,16 @@ export function doppelteFinden(kontakte: Kontakt[]): { ids: string[]; grund: str
   nach((k) => [nameSchluessel(String(k.werte.name ?? ''))].filter((s) => s.length >= 3), 'gleicher Name');
   nach((k) => [String(k.werte.email ?? '').trim().toLowerCase()].filter((s) => s.includes('@')), 'gleiche E-Mail');
   nach((k) => [ziffern(k.werte.telefon), ziffern(k.werte.mobil)], 'gleiche Telefonnummer');
+  if (stufe !== 'fein') {
+    const fach = new Map<string, { id: string; s: string }[]>();
+    for (const k of kontakte) { const s = nameSchluessel(String(k.werte.name ?? '')); if (s.length >= 4) (fach.get(s.slice(0, 2)) ?? fach.set(s.slice(0, 2), []).get(s.slice(0, 2))!).push({ id: k.id, s }); }
+    for (const l of fach.values()) for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) {
+      const a = l[i]!, b = l[j]!; if (a.s === b.s) continue;
+      const kurz = Math.min(a.s.length, b.s.length), g = kurz >= 8 ? 2 : 1;
+      if (abstand(a.s, b.s, g) <= g) verbinden(a.id, b.id, 'ähnlicher Name');
+      else if (stufe === 'grob' && kurz >= 5 && (a.s.startsWith(b.s) || b.s.startsWith(a.s))) verbinden(a.id, b.id, 'Name mit Zusatz');
+    }
+  }
   const gruppen = new Map<string, string[]>();
   for (const k of kontakte) { const r = wurzel(k.id); (gruppen.get(r) ?? gruppen.set(r, []).get(r)!).push(k.id); }
   return [...gruppen.values()].filter((g) => g.length > 1)
@@ -77,7 +91,8 @@ export function adressenRouten(app: FastifyInstance, e: { db: Db; register: Modu
 
   app.get('/api/adressen/doppelte', { preHandler: e.nurAngemeldet }, async (req) => alsBenutzer(e.db, req.benutzer!, async (c) => {
     const kontakte = (await c.query(`select * from ${tabelle('kontakt')} where not geloescht`)).rows.map((z) => ({ id: z.id as string, werte: werteAus(kontaktModell(), z) }));
-    return doppelteFinden(kontakte);
+    const s = String((req.query as { stufe?: string }).stufe ?? '');
+    return doppelteFinden(kontakte, s === 'grob' || s === 'mittel' ? s : 'fein');
   }));
 
   app.post('/api/adressen/zusammenfuehren', { preHandler: e.nurAngemeldet }, async (req): Promise<Vorschau> => {

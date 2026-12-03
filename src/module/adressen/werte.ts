@@ -18,7 +18,8 @@ export function werteZaehlen(eintraege: E[], feld: string): { wert: string; anza
 /** Zum Vergleichen: klein, Umlaute ausgeschrieben, nur Buchstaben und Ziffern („Elektro-Installation“ = „elektroinstallation“). */
 export const grundform = (t: string) => ohneUmlaute(t).replace(/[^a-z0-9]/g, '');
 
-function abstand(a: string, b: string, grenze: number): number {
+/** Tippabstand (Levenshtein) – über der Grenze bricht die Rechnung ab und gibt grenze + 1 */
+export function abstand(a: string, b: string, grenze: number): number {
   if (Math.abs(a.length - b.length) > grenze) return grenze + 1;
   let vor = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {

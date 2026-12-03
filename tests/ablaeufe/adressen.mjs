@@ -25,12 +25,19 @@ await a.getByRole('button', { name: 'Aufräumen' }).click();
 let d = a.getByRole('dialog', { name: 'Adressen aufräumen' });
 await d.locator('.doppelt-gruppe').first().waitFor();
 ok(await d.locator('.doppelt-gruppe').count() === 1, 'eine Gruppe Doppelter');
+// Regler (01.12.2026): grob findet auch „Dachbau Krause Bedachungen“ (Name mit Zusatz), danach wieder fein
+await a.evaluate(() => fetch('/api/befehle', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'kontakt', art: 'anlegen', objektId: crypto.randomUUID(), werte: { name: 'Dachbau Krause Bedachungen', art: 'firma' } }] }) }));
+await a.waitForTimeout(800);
+await d.getByRole('radio', { name: /grob/ }).click(); await a.waitForTimeout(1200);
+ok(/Name mit Zusatz/.test(await d.innerText()), 'Regler grob: auch Namen mit Zusatz – ' + (await d.locator('.doppelt-gruppe').first().innerText()).replace(/\s+/g, ' ').slice(0, 140));
+await d.getByRole('radio', { name: /fein/ }).click(); await a.waitForTimeout(1200);
+ok(!/Name mit Zusatz/.test(await d.innerText()), 'Regler fein: nur Gleiche');
 await a.screenshot({ path: '/tmp/pruef/adressen-aufraeumen.png' });
 await d.getByRole('button', { name: 'Zusammenführen …' }).click();
 d = a.getByRole('dialog', { name: 'Adressen zusammenführen' });
 await d.getByRole('button', { name: 'Übernehmen' }).click(); await d.waitFor({ state: 'detached' });
 await a.waitForTimeout(500);
-ok(await a.locator('.kachelliste-eintrag').count() === 5, 'nach dem Zusammenführen ein Kontakt weniger');
+ok(await a.locator('.kachelliste-eintrag').count() === 6, 'nach dem Zusammenführen ein Kontakt weniger (dazu „Dachbau Krause Bedachungen“)');
 await a.reload(); await a.locator('.kachelliste-eintrag').first().waitFor();
 ok(true, 'Kacheln bleiben nach dem Neuladen');
 // Handy

@@ -961,6 +961,11 @@ test('Adressen aufräumen: Doppelte finden, zusammenführen, Verweise wandern mi
     { id: 'c', werte: { name: 'Schmidt', telefon: '0201 123456' } }, { id: 'd', werte: { name: 'Elektro Schmidt', telefon: '+49 201 123456' } },
     { id: 'e', werte: { name: 'Einzeln' } },
   ]).map((g) => g.ids), [['a', 'b'], ['c', 'd']]);
+  // Regler (01.12.2026): mittel – ähnliche Namen (Tippfehler); grob – auch Namen mit Zusatz
+  const K = [{ id: 'm', werte: { name: 'Meyer Elektro' } }, { id: 'n', werte: { name: 'Meier Elektro' } }, { id: 'h', werte: { name: 'Hoffmann' } }, { id: 'i', werte: { name: 'Hoffmann Dachbau' } }];
+  assert.deepEqual(doppelteFinden(K, 'fein').map((g) => g.ids), []);
+  assert.deepEqual(doppelteFinden(K, 'mittel').map((g) => [g.ids, g.grund]), [[['m', 'n'], ['ähnlicher Name']]]);
+  assert.deepEqual(doppelteFinden(K, 'grob').map((g) => [g.ids, g.grund]), [[['m', 'n'], ['ähnlicher Name']], [['h', 'i'], ['Name mit Zusatz']]]);
   const { db, weg } = await frischeDb();
   const app = await baueServer({ db, register, version: 'v-test', umgebung: 'test' });
   try {

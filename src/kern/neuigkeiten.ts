@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-03-aufraeumen-regler', zeit: '2026-12-03T17:55', stand: 'NEU', app: 'adressen', titel: 'Adressen aufräumen: fein · mittel · grob',
+    text: 'Beim Aufräumen der Adressen jetzt ein Regler: fein findet Gleiche (Name, E-Mail, Telefon), mittel auch ähnliche Namen mit Tippfehlern („Meyer“ ↔ „Meier“), grob auch Namen mit Zusatz („Hoffmann“ ↔ „Hoffmann Dachbau“). Was nur ähnlich ist, ist zunächst nicht angehakt.' },
   { id: '2026-12-03-office-platzhalter', zeit: '2026-12-03T17:45', stand: 'NEU', app: 'verwaltung', ansicht: 'app_office', titel: 'Office: Platzhalter in Vorlagen',
     text: 'Steht in einer Vorlage des Büros (Word, Excel, PowerPoint, OpenDocument) z. B. {projekt.name}, {bauherr.name}, {heute}, {ich} oder {eigen.gruss}, setzt „Neu ▸ aus Vorlage“ die Werte des Projekts ein – dieselbe Schreibweise wie in den Ausdrucken. Alle Platzhalter zum Kopieren: Verwaltung → Apps → Office.' },
   { id: '2026-12-03-briefpapier', zeit: '2026-12-03T17:26', stand: '891a1f8', titel: 'Ausdrucke: auf Briefpapier',
