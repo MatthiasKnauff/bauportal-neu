@@ -10,12 +10,12 @@ import type { Modulregister } from '../kern/modul';
 import { angeheftet, druckZiel } from '../kern/skizze';
 import { bilderDaten } from './bild';
 import { LAYOUT, briefbogenArt, briefbogenUnterlegt, layoutAus, papierNachInhalt, alleBloecke, ohneTeile, dateiname, druckSeite, druckSeiten, listenfolge, passt, uebertragMasse, uebertragSkript, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
-import { KENNUNG, type ObjektModell, type Werte } from '../kern/modell';
+import { Eingabefehler, KENNUNG, type ObjektModell, type Werte } from '../kern/modell';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
-import { alsBenutzer, spalte, tabelle, type Absender, type Db, type Verbindung } from './db';
+import { alsBenutzer, darf, spalte, tabelle, type Absender, type Db, type Verbindung } from './db';
 import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
 import { briefbogenRaender, buerodatei, logoDaten } from './buerodatei';
-import { Dienstfehler, ablageHindernis, ablegen, dienst, ordnerZurRolle, platzhalterAus, type Projektdaten } from './ablage';
+import { Dienstfehler, ablageHindernis, ablegen, dienst, geheimnisLesen, geheimnisLoeschen, geheimnisSetzen, ordnerZurRolle, platzhalterAus, type Projektdaten } from './ablage';
 import type { Benutzer } from './anmeldung';
 
 /** Zeile aus der Datenbank -> Werte des Modells (Zahlen kommen als Text an). */
@@ -215,11 +215,16 @@ export async function pdfAus(html: string): Promise<Buffer> {
 }
 
 /** Vermerk am Objekt, dass ein PDF entstanden ist („Datei · Zeitpunkt“) – ein Befehl wie jede Änderung. */
-async function vermerken(db: Db, register: Modulregister, wer: Benutzer, ausdruckId: string, objektId: string, name: string, abgelegt: boolean): Promise<void> {
+/** Vermerk am Ausgedruckten (Ausdruck mit „vermerk“, z. B. der Vertrag): gedruckt, abgelegt oder per Mail – als Befehl; sonst null. */
+export function vermerkBefehl(register: Modulregister, ausdruckId: string, objektId: string, text: string) {
   const a = register.ausdrucke.find((x) => x.id === ausdruckId);
-  if (!a?.vermerk) return;
+  if (!a?.vermerk) return null;
   const zeit = new Date().toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-  await befehlAusfuehren(db, register, wer, { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: a.objekt, art: 'aendern', objektId, werte: { [a.vermerk]: `${name} · ${zeit}${abgelegt ? ' · im Projektordner' : ''}` } });
+  return { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: a.objekt, art: 'aendern' as const, objektId, werte: { [a.vermerk]: `${text} · ${zeit}` } };
+}
+async function vermerken(db: Db, register: Modulregister, wer: Benutzer, ausdruckId: string, objektId: string, name: string, abgelegt: boolean): Promise<void> {
+  const b = vermerkBefehl(register, ausdruckId, objektId, `${name}${abgelegt ? ' · im Projektordner' : ''}`);
+  if (b) await befehlAusfuehren(db, register, wer, b);
 }
 
 /** Weggelassene Teile aus der Anfrage (Titel der Teile des Ausdrucks). */
@@ -257,11 +262,33 @@ export function druckRouten(app: FastifyInstance, e: { db: Db; register: Modulre
     const hindernis = await ablageHindernis(e.db, e.umgebung, s.projektdaten);
     if (hindernis) throw new Ablehnung(hindernis);
     try {
-      const wo = await ablegen(e.db, { umgebung: e.umgebung, projekt: s.projekt, projektdaten: s.projektdaten, unterordner: s.ordner, name: s.name, daten: await pdfVon(s),
-        ersetzen: !!e.register.ausdrucke.find((x) => x.id === b.ausdruck)?.ersetzen });
+      const a = e.register.ausdrucke.find((x) => x.id === b.ausdruck);
+      const kw = a?.kennwort ? await geheimnisLesen(e.db, kennwortName(a.kennwort)) : null;
+      const pdf = await pdfVon(s);
+      const daten = kw ? Buffer.from(await (await dienst('/pdf/kennwort', { inhalt: pdf.toString('base64'), kennwort: kw }, 120000)).arrayBuffer()) : pdf;
+      const wo = await ablegen(e.db, { umgebung: e.umgebung, projekt: s.projekt, projektdaten: s.projektdaten, unterordner: s.ordner, name: s.name, daten, ersetzen: !!a?.ersetzen });
       await vermerken(e.db, e.register, req.benutzer!, String(b.ausdruck ?? ''), b.objekt!, s.name, true);
       e.nachBefehlen();
-      return { pfad: wo.pfad };
+      return { pfad: wo.pfad, ...(kw ? { kennwort: true } : {}) };
     } catch (err) { if (err instanceof Dienstfehler) return reply.code(err.status).send({ fehler: err.message }); throw err; }
   });
+
+  // Kennwort der PDFs im Projektordner (Stellschraube „kennwort“ am Ausdruck): ob gesetzt; setzen und entfernen darf, wer die Einstellungen
+  // der App ändern darf. Das Kennwort selbst geht nie zurück an die Oberfläche.
+  const kennwortZiel = async (req: FastifyRequest, schreiben: boolean) => {
+    const obj = String(((req.method === 'GET' ? req.query : req.body) as { objekt?: unknown } | null)?.objekt ?? '');
+    if (!e.register.ausdrucke.some((x) => x.kennwort === obj)) throw new Ablehnung('Für diese Einstellungen gibt es kein Kennwort');
+    if (!(await darf(e.db, req.benutzer!, obj, schreiben ? 'schreiben' : 'lesen'))) throw new Ablehnung('Das darfst du nicht');
+    return obj;
+  };
+  app.get('/api/druck/kennwort', { preHandler: e.nurAngemeldet }, async (req) => ({ gesetzt: (await geheimnisLesen(e.db, kennwortName(await kennwortZiel(req, false)))) !== null }));
+  app.post('/api/druck/kennwort', { preHandler: e.nurAngemeldet }, async (req) => {
+    const obj = await kennwortZiel(req, true), b = req.body as { kennwort?: unknown; entfernen?: unknown };
+    if (b.entfernen === true) { await geheimnisLoeschen(e.db, kennwortName(obj)); return { gesetzt: false }; }
+    const k = typeof b.kennwort === 'string' ? b.kennwort : '';
+    if (k.length < 8) throw new Eingabefehler({ kennwort: 'Mindestens 8 Zeichen' });
+    await geheimnisSetzen(e.db, kennwortName(obj), k);
+    return { gesetzt: true };
+  });
 }
+const kennwortName = (objekt: string) => `pdfkennwort.${objekt}`;

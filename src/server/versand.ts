@@ -10,7 +10,7 @@ import { lvAlsX83 } from '../module/ava/gaeb';
 import { originalLesen, projektdateiLesen } from './ablage';
 import { BUERO, sender, type Sender } from './postfach';
 import { SYSTEM, alsBenutzer, tabelle, type Absender, type Db } from './db';
-import { pdfVon, seiteBauen, werteAus } from './druck';
+import { pdfVon, seiteBauen, vermerkBefehl, werteAus } from './druck';
 import { rundmailFuerVersand } from './rundmail';
 import { abschaltTeile } from './abmelden';
 import { Ablehnung, ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
@@ -107,6 +107,9 @@ export async function versandLauf(db: Db, register: Modulregister, umgebung: str
         const ab = fuer ? await abschaltTeile(db, fuer) : null;
         await v.senden({ to: p.an, subject: p.betreff, text: p.text + (ab?.fuss ?? ''), attachments: [...attachments, ...(gestaltet?.anhaenge ?? [])], ...(gestaltet ? { html: gestaltet.html } : {}), ...(ab ? { headers: ab.headers } : {}) });
         befehle.push(...stand(p.ids, { stand: 'verschickt', verschickt_am: zeit, fehler: '' }));
+        // am Ausgedruckten vermerkt (wie bisher „✉ per Mail … an …“, z. B. der Vertrag): erst, wenn die Mail wirklich hinaus ist
+        (p.anhaenge ?? []).forEach((a, i) => { if (a.art !== 'druck') return;   // anhaengeBauen: je Anhang eine Datei, in derselben Reihenfolge
+          const b = vermerkBefehl(register, a.ausdruck, a.id, `${attachments[i]?.filename ?? ''} · per Mail an ${p.an}`); if (b) befehle.push({ ...b, herkunft: 'versand' }); });
       } catch (e) { befehle.push(...stand(p.ids, { stand: 'fehler', fehler: (e as Error).message.slice(0, 300) })); }
     }
   }

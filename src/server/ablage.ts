@@ -37,6 +37,7 @@ export async function geheimnisSetzen(db: Db, name: string, wert: string): Promi
   const text = Buffer.concat([iv, c.update(wert, 'utf8'), c.final(), c.getAuthTag()]).toString('base64');
   await db.query('insert into kern_geheimnis (name, wert) values ($1,$2) on conflict (name) do update set wert = excluded.wert, geaendert = now()', [name, text]);
 }
+export async function geheimnisLoeschen(db: Db, name: string): Promise<void> { await db.query('delete from kern_geheimnis where name = $1', [name]); }
 export async function geheimnisLesen(db: Db, name: string): Promise<string | null> {
   const r = await db.query('select wert from kern_geheimnis where name = $1', [name]);
   if (!r.rows[0]) return null;

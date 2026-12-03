@@ -316,7 +316,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   });
   const ablegen = () => mitSkizzeFragen(async (mit) => {
     setLaeuft(true);
-    try { const r = await ruf<{ pfad: string }>('/api/druck/ablegen', { ausdruck: a.id, objekt: p.objekt, ohne: ohne(), ...(mit ? { skizze: true } : {}) }); hinweis(`Im Projektordner abgelegt: ${r.pfad}`); }
+    try { const r = await ruf<{ pfad: string; kennwort?: boolean }>('/api/druck/ablegen', { ausdruck: a.id, objekt: p.objekt, ohne: ohne(), ...(mit ? { skizze: true } : {}) }); hinweis(`Im Projektordner abgelegt${r.kennwort ? ' (mit Kennwort)' : ''}: ${r.pfad}`); }
     catch (err) { hinweis((err as Error).message, { art: 'fehler' }); }
     finally { setLaeuft(false); }
   });

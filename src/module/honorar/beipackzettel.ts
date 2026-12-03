@@ -44,7 +44,8 @@ export const honorarAuftrag: ObjektModell = {
     { name: 'vertrag_datum', titel: 'Vertrag vom', art: 'datum', gruppe: 'Vertrag' },
     { name: 'vertrag_bh', titel: 'unterschrieben Bauherr:in', art: 'ja_nein', gruppe: 'Vertrag' },
     { name: 'vertrag_buero', titel: 'unterschrieben Büro', art: 'ja_nein', gruppe: 'Vertrag' },
-    { name: 'vertrag_ablage', titel: 'abgelegt', art: 'text', gruppe: 'Vertrag' },
+    { name: 'vertrag_ablage', titel: 'Vertrag zuletzt (gedruckt, abgelegt, per Mail)', art: 'text', gruppe: 'Vertrag' },
+    { name: 'widerruf_vermerk', titel: 'Widerrufsbelehrung zuletzt (gedruckt, abgelegt, per Mail)', art: 'text', gruppe: 'Vertrag' },
     { name: 'vertrag_verbraucher', titel: 'Auftraggeber:in ist Verbraucher:in', art: 'ja_nein', gruppe: 'Vertrag' },
     { name: 'vertrag_ort', titel: 'Vertrag geschlossen (bei Verbraucher:innen wichtig für das Widerrufsrecht)', art: 'auswahl', gruppe: 'Vertrag', optionen: opt([['', 'noch offen'], ['buero', 'in unseren Geschäftsräumen'], ['ausserhalb', 'außerhalb unserer Geschäftsräume'], ['fern', 'per Mail / Post (Fernabsatz)']]) },
     { name: 'vertrag_vorzeitig', titel: 'Beginn vor Ablauf der Widerrufsfrist gewünscht (Verbraucher:in)', art: 'ja_nein', gruppe: 'Vertrag' },
@@ -205,7 +206,7 @@ export const honorar: Beipackzettel = {
   // Rechnung wie bisher: Blatt 1 auf dem Briefbogen, Blatt 2 die Erläuterung (Grundlagen, Leistungsstand je Phase, Nebenkosten, bisherige Rechnungen)
   ausdrucke: [{
     // Architektenvertrag (wie bisher) aus dem Stand des Auftrags – in der Vorschau unterschreiben (auch am Handy mit dem Finger)
-    id: 'honorar.vertrag', titel: 'Architektenvertrag', objekt: 'honorar_auftrag', rolle: 'honorar',
+    id: 'honorar.vertrag', titel: 'Architektenvertrag', objekt: 'honorar_auftrag', rolle: 'honorar', vermerk: 'vertrag_ablage', kennwort: 'honorar_einstellung',
     dateiname: 'Architektenvertrag {name} {projekt} {heute}', fuss: '{buero} · {projekt} · Architektenvertrag', kopf: { links: 'Architektenvertrag', rechts: '{projekt.nummer} {projekt.name}' },
     bloecke: [
       { id: 'titel', art: 'titel', text: 'Architektenvertrag', unter: 'Vertrag über Architektenleistungen (§§ 650p ff. BGB, HOAI 2021)' },
@@ -217,7 +218,7 @@ export const honorar: Beipackzettel = {
     // Widerrufsbelehrung (wie bisher, eigene Datei): bei Verbraucher:innen und Vertrag außerhalb der Geschäftsräume oder im Fernabsatz
     // (§§ 312b, 312c, 312g, 355 BGB) – das gesetzliche Muster (Anlage 1 zu Art. 246a § 1 Abs. 2 Satz 2 EGBGB), nur die Platzhalter gefüllt,
     // das Muster-Widerrufsformular (Anlage 2), Empfangsbestätigung und auf Wunsch das Verlangen des vorzeitigen Beginns (§ 357a Abs. 2 BGB)
-    id: 'honorar.widerruf', titel: 'Widerrufsbelehrung', objekt: 'honorar_auftrag', rolle: 'honorar', briefbogen: 'erste',
+    id: 'honorar.widerruf', titel: 'Widerrufsbelehrung', objekt: 'honorar_auftrag', rolle: 'honorar', vermerk: 'widerruf_vermerk', briefbogen: 'erste',
     dateiname: 'Widerrufsbelehrung {name} {projekt} {heute}', fuss: 'Widerrufsbelehrung · {projekt}',
     bloecke: [
       { id: 'titel', art: 'titel', text: 'Widerrufsbelehrung', unter: 'zum Architektenvertrag {projekt} – {name}' },
@@ -260,7 +261,7 @@ export const honorar: Beipackzettel = {
       { id: 'ab', art: 'absatz', text: '{buero}' },
     ],
   }, {
-    id: 'honorar.rechnung', titel: 'Rechnung', objekt: 'honorar_rechnung', rolle: 'honorar', briefbogen: 'erste',
+    id: 'honorar.rechnung', titel: 'Rechnung', objekt: 'honorar_rechnung', rolle: 'honorar', kennwort: 'honorar_einstellung', briefbogen: 'erste',
     dateiname: '{titel} {nr} {projekt}', fuss: '{buero} · {projekt} · {titel} {nr}', kopf: { links: '{titel} {nr}', rechts: '{projekt.nummer} {projekt.name}' },
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },
@@ -288,6 +289,6 @@ export const honorar: Beipackzettel = {
     { id: 'ueberschlag', titel: 'Honorar überschlagen', abschnitt: 'Büro', zeichen: 'kosten', objekt: 'honorar_ueberschlag',
       hilfe: 'Schnell ein Honorar überschlagen – ohne Projekt: anrechenbare Kosten, Honorarzone, Honorarsatz, Umbau und Nebenkosten, Leistungsphasen wie bei einem Auftrag. Abgelegt bleibt der Überschlag hier, bis er in ein Projekt übernommen (dann ein Auftrag im Stand „Angebot“) oder gelöscht wird.' },
     { id: 'einstellungen', titel: 'Einstellungen', abschnitt: 'Büro', zeichen: 'einstellungen', objekt: 'honorar_einstellung', einstellungen: 'honorar_einstellung',
-      hilfe: 'Stundensatz des Büros (für die Kosten der Zeiten, wenn bei der Person keiner steht), Muster der Rechnungsnummer und Zahlungsziel.' },
+      hilfe: 'Stundensatz des Büros (für die Kosten der Zeiten, wenn bei der Person keiner steht), Muster der Rechnungsnummer und Zahlungsziel, Angaben zum Vertrag und das Kennwort der PDFs im Projektordner (Verträge und Rechnungen).' },
   ],
 };

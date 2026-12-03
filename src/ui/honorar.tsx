@@ -17,6 +17,8 @@ import type { Anpassung } from './baukasten/anpassung';
 import { Abfolgeleiste } from './baukasten/abfolgeleiste';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { FeldEingabe } from './baukasten/feld';
+import { Dialog } from './baukasten/dialog';
+import { Formular } from './baukasten/formular';
 import { ausfuehren, ausfuehrenMehrere, lebende } from './unterbau/abgleich';
 import { darf, ruf } from './unterbau/api';
 
@@ -343,7 +345,36 @@ function Ueberschlag(p: { z: Zeile }) {
 }
 
 /** Was der Auftrag in jeder Karte bringt (auch abgedockt, im eigenen Fenster): die Berechnung. */
-export const HONORAR_KARTE: Record<string, Anpassung> = { honorar_auftrag: { kartenZusatz: (z) => <Berechnung z={z} /> }, honorar_rechnung: { kartenZusatz: (r) => <RechnungKarte r={r} /> },
+/** Kennwort der PDFs im Projektordner (wie bisher in den Einstellungen): Verträge und Rechnungen, die abgelegt werden, sind damit
+ *  verschlüsselt (AES-256) und lassen sich auch ohne Bauportal öffnen – nur mit dem Kennwort. Es wird nie wieder angezeigt. */
+function PdfKennwort(p: { objekt: string }) {
+  const [lage, { refetch }] = createResource(() => ruf<{ gesetzt: boolean }>(`/api/druck/kennwort?objekt=${p.objekt}`).catch(() => null));
+  const [offen, setOffen] = createSignal<'setzen' | 'entfernen' | null>(null);
+  const schreiben = () => darf(p.objekt, 'schreiben');
+  const entfernen = async () => { try { await ruf('/api/druck/kennwort', { objekt: p.objekt, entfernen: true }); hinweis('Kennwort entfernt – was ab jetzt abgelegt wird, ist ohne Kennwort lesbar.'); } catch (e) { hinweis((e as Error).message); } setOffen(null); void refetch(); };
+  return (
+    <fieldset class="ho-kennwort">
+      <legend>Kennwort der PDFs im Projektordner</legend>
+      <p class="still-text klein-text">Verträge und Rechnungen, die im Projektordner abgelegt werden, sind damit verschlüsselt (AES-256). Sie lassen sich auch ohne Bauportal öffnen – nur mit diesem Kennwort. Das Kennwort wird nie wieder angezeigt – bitte gut aufbewahren. Es gilt für alles, was ab jetzt abgelegt wird.</p>
+      <div class="reihe"><span>{lage() === undefined ? '…' : lage()?.gesetzt ? '●●●●●●●● gesetzt' : 'kein Kennwort – PDFs offen'}</span>
+        <Show when={schreiben()}><button type="button" class="knopf klein" onClick={() => setOffen('setzen')}>{lage()?.gesetzt ? 'Ändern …' : 'Kennwort setzen …'}</button>
+          <Show when={lage()?.gesetzt}><button type="button" class="knopf klein" onClick={() => setOffen('entfernen')}>Entfernen …</button></Show></Show></div>
+      <Show when={offen() === 'setzen'}>
+        <Dialog titel="Kennwort der PDFs" onAbbrechen={() => setOffen(null)} knoepfe={<><button type="button" class="knopf" onClick={() => setOffen(null)}>Abbrechen</button><button type="submit" class="knopf haupt" form="ho-kennwort">Speichern</button></>}>
+          <Formular formId="ho-kennwort" knopf="Speichern" pfad="/api/druck/kennwort" fest={{ objekt: p.objekt }} felder={[{ name: 'kennwort', titel: 'Kennwort (mindestens 8 Zeichen)', typ: 'password', auto: 'new-password' }]}
+            onFertig={() => { setOffen(null); hinweis('Kennwort gespeichert – neue PDFs im Projektordner sind verschlüsselt.'); void refetch(); }} />
+        </Dialog>
+      </Show>
+      <Show when={offen() === 'entfernen'}>
+        <Dialog titel="Kennwort entfernen" onAbbrechen={() => setOffen(null)} knoepfe={<><button type="button" class="knopf" onClick={() => setOffen(null)}>Abbrechen</button><button type="button" class="knopf haupt" onClick={() => void entfernen()}>Entfernen</button></>}>
+          <p>Was ab jetzt im Projektordner abgelegt wird, ist dann ohne Kennwort lesbar. Schon abgelegte PDFs behalten ihr Kennwort.</p>
+        </Dialog>
+      </Show>
+    </fieldset>
+  );
+}
+
+export const HONORAR_KARTE: Record<string, Anpassung> = { honorar_einstellung: { kartenZusatz: () => <PdfKennwort objekt="honorar_einstellung" /> }, honorar_auftrag: { kartenZusatz: (z) => <Berechnung z={z} /> }, honorar_rechnung: { kartenZusatz: (r) => <RechnungKarte r={r} /> },
   honorar_ueberschlag: { kartenZusatz: (z) => <Ueberschlag z={z} /> } };
 
 export const HONORAR_MITTE: Record<string, Anpassung> = {

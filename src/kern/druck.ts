@@ -96,6 +96,9 @@ export interface Ausdruck {
   /** Briefbogen des Büros (Verwaltung → Büro) unterlegen ab Werk: 'erste' Seite (wie bisher das LV-Deckblatt) oder 'alle'; einstellbar: „seite.briefbogen“ */
   briefbogen?: 'erste' | 'alle';
   vermerk?: string;        // Feld des Objekts, in das nach dem PDF „Datei · Zeitpunkt“ geschrieben wird (z. B. „Als PDF exportiert“)
+  /** Im Projektordner mit Kennwort (wie bisher Verträge und Rechnungen, AES-256): das Einstellungsobjekt der App – wer es ändern darf,
+   *  setzt das Kennwort (server/druck.ts, nie wieder angezeigt). Ohne gesetztes Kennwort wird offen abgelegt. */
+  kennwort?: string;
   bloecke: Druckblock[];
   /** Verzeichnis statt eines einzelnen Eintrags: gedruckt werden viele Einträge (die gefilterte Liste oder die Auswahl).
    *  Platzhalter dann: {anzahl}, {filter}, {datum}, {buero}. */

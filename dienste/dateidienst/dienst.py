@@ -1576,3 +1576,27 @@ def katalog_ava(a: Katalog, x_schluessel: str | None = Header(default=None)):
     if not any(z["art"] == "position" for z in zeilen):
         raise Fehler("Im Katalog stehen keine Positionen", 422)
     return {"zeilen": zeilen, "stand": stand}
+
+
+class Kennwort(BaseModel):
+    inhalt: str          # das PDF (base64)
+    kennwort: str
+
+
+@app.post("/pdf/kennwort")
+def pdf_kennwort(a: Kennwort, x_schluessel: str | None = Header(default=None)):
+    """PDF mit Kennwort (AES-256) – wie bisher für Verträge und Rechnungen im Projektordner: öffnen nur mit dem Kennwort des Büros."""
+    _pruefe(x_schluessel)
+    from pypdf import PdfReader, PdfWriter
+    from pypdf.errors import PdfReadError
+    if not a.kennwort:
+        raise Fehler("Das Kennwort fehlt")
+    try:
+        r = PdfReader(io.BytesIO(base64.b64decode(a.inhalt, validate=True)))
+    except (binascii.Error, ValueError, PdfReadError):
+        raise Fehler("Das ist kein PDF") from None
+    w = PdfWriter(clone_from=r)
+    w.encrypt(user_password=a.kennwort, owner_password=a.kennwort, algorithm="AES-256")
+    aus = io.BytesIO()
+    w.write(aus)
+    return Response(aus.getvalue(), media_type="application/pdf")
