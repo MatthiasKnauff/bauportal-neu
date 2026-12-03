@@ -91,14 +91,14 @@ export function freigabeTabellen(d: Abrechnung, r: E, mengen: E[]): { zahlbetrag
 }
 
 /** Die Daten aus dem, was der Ausdruck geholt hat (Browser: die Sicht, Server: die Datenbank). */
-function abrechnungAus(hole: Hole, r: E): Abrechnung {
+export function abrechnungAus(hole: Hole, r: E): Abrechnung {
   const lv = String(r.werte.lv ?? ''), angebote = hole('angebot', 'lv', lv), ids = new Set(angebote.map((a) => a.id));
   const positionen = abrechenbar(hole('lv_position', 'lv', lv), hole('nachtrag', 'lv', lv), NUR_BEAUFTRAGTE(hole('buero', 'id', BUERO_ID)[0]?.werte));
   const l = hole('lv', 'id', lv)[0], ebenen = [hole('projekt', 'id', String(r.werte.projekt ?? ''))[0]?.werte, hole('buero', 'id', BUERO_ID)[0]?.werte];
   return { lv: l && { ...l, werte: wirksam(lvModell, l.werte, ebenen).werte }, rechnungen: reihe(hole('rechnung', 'lv', lv)), positionen, angebote,
     preise: hole('angebot_preis', 'projekt', String(r.werte.projekt ?? '')).filter((x) => ids.has(String(x.werte.angebot))), aufmass: hole('aufmass', 'lv', lv), zeilen: hole('rechnungszeile', 'projekt', String(r.werte.projekt ?? '')) };
 }
-const BRAUCHT: Druckquelle['braucht'] = [{ objekt: 'lv', feld: 'id', wert: 'lv' }, { objekt: 'rechnung', feld: 'lv', wert: 'lv' }, { objekt: 'lv_position', feld: 'lv', wert: 'lv' },
+export const BRAUCHT: Druckquelle['braucht'] = [{ objekt: 'lv', feld: 'id', wert: 'lv' }, { objekt: 'rechnung', feld: 'lv', wert: 'lv' }, { objekt: 'lv_position', feld: 'lv', wert: 'lv' },
   { objekt: 'angebot', feld: 'lv', wert: 'lv' }, { objekt: 'angebot_preis', feld: 'projekt', wert: 'projekt' }, { objekt: 'aufmass', feld: 'lv', wert: 'lv' },
   { objekt: 'rechnungszeile', feld: 'projekt', wert: 'projekt' }, { objekt: 'rechnungsmenge', feld: 'rechnung', wert: 'id' },
   { objekt: 'nachtrag', feld: 'lv', wert: 'lv' }, { objekt: 'buero', feld: 'id', fest: BUERO_ID }, { objekt: 'projekt', feld: 'id', wert: 'projekt' }];
