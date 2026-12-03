@@ -2,6 +2,7 @@
 // (module/dateien/planname.ts) – je Plan der neueste Index, ältere Stände auf Wunsch, CAD-Dateien dazu, Gewerk erkannt oder von Hand.
 // Pläne anhaken → Versenden an die Firmen des Projekts (passendes Gewerk vorgewählt) oder Plotauftrag an einen Plotdienst – über den
 // Mail-Baustein und die zentrale Versandstelle; jeder Versand steht in der Planversandliste (Objekt „planversand“).
+import { anzahlMelden } from './ansichtanzahl';
 import { For, Show, createEffect, createMemo, createSignal, on, untrack, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import type { Feld, ObjektModell, Wert } from '../kern/modell';
@@ -102,6 +103,7 @@ export function PlaeneAnsicht(): JSX.Element {
   const pp = () => lebende('plan_projekt').find((s) => s.werte.projekt === projekt()?.id);
   const ausEigen = () => pp()?.werte.aus_eigen === true, aus = () => String(pp()?.werte.aus ?? '').split('\n').filter(Boolean);
   const plaene = createMemo(() => ordnen((daten()?.dateien ?? []).filter((d) => !ohnePlaene(d.pfad, ausEigen(), aus())), E(), zuordnung()));
+  createEffect(() => { if (daten()) anzahlMelden('dateien.plaene', plaene().length); });   // „Pläne 42“ links wie bisher
   // Stand der Pläne für „Pläne nicht versendet“ (wie bisher bei jeder Einlesung gemerkt) – nur wenn er sich geändert hat, ohne Rückgängig-Schritt
   createEffect(() => {
     const d = daten(), p = projekt(); if (!d || d.abgeschnitten || !p || !darf('plan_projekt', 'schreiben')) return;

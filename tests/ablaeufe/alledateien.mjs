@@ -42,6 +42,7 @@ await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Pläne
 await a.locator('.platz-links').getByText('Alle Dateien', { exact: true }).click(); await a.waitForTimeout(1500);
 const baum = a.locator('.alle-baum');
 ok(/Fotos\s*2/.test(await baum.innerText()) && /Leer\s*0/.test(await baum.innerText()), 'Ordnerbaum mit Zahlen (mit Unterordnern), auch leere Ordner – ' + (await baum.innerText()).replace(/\s+/g, ' ').slice(0, 120));
+{ const nav = (await a.locator('.ansichten-nav').first().innerText()).replace(/\s+/g, ' '); ok(/Alle Dateien 3\b/.test(nav), 'links „Alle Dateien 3“ wie bisher – ' + nav.slice(0, 160)); }
 ok(/Stand \d\d\.\d\d\., \d\d:\d\d/.test(await a.locator('.zaehler').first().innerText()), 'Stand der Liste');
 await baum.getByText('Fotos', { exact: true }).click(); await a.waitForTimeout(400);
 ok(/^2 von 3 Dateien/.test(await a.locator('.zaehler').first().innerText()), 'Ordner Fotos: 2 Dateien mit Unterordnern');

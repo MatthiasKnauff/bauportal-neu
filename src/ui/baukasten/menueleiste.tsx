@@ -7,7 +7,7 @@ import { handy } from '../unterbau/geraet';
 import { For, Show, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
 import { Zeichen, istZeichen } from './zeichen';
 
-export interface Reiter { id: string; titel: string; abschnitt?: string; zeichen?: string; abgesetzt?: boolean }
+export interface Reiter { id: string; titel: string; abschnitt?: string; zeichen?: string; abgesetzt?: boolean; anzahl?: number /* Zahl in der Liste links */ }
 export interface Rueckgaengig { zurueck: () => boolean; vor: () => boolean; onZurueck: () => void; onVor: () => void;
   /** wie bisher „▾ n“: so viele Schritte gibt es zurück, die letzten (neueste zuerst) und bis zu welchem zurück */
   zahl?: () => number; letzte?: (n: number) => string[]; onBis?: (n: number) => void;

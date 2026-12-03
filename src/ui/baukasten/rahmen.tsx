@@ -54,7 +54,7 @@ function Griff(p: { titel: string; wert: number; min: number; max: number; werk:
 
 /** Links oben: die Ansichten der App in Abschnitten, mit farbigem Symbol – Baustein Seitenliste. */
 function Ansichtsliste(p: { reiter: Reiter[]; aktiv: string; onWahl: (id: string) => void }) {
-  const abschnitte = (): SeitenAbschnitt[] => { const l: SeitenAbschnitt[] = []; for (const r of p.reiter) { const t = r.abschnitt ?? ''; const e = { id: r.id, titel: r.titel, zeichen: r.zeichen }; const x = l.find((a) => a.schluessel === t); if (x) x.eintraege.push(e); else l.push({ schluessel: t, titel: r.abgesetzt ? `${t} – ${zustand()?.benutzer?.name ?? ''}` : t, eintraege: [e], abgesetzt: r.abgesetzt }); } return l; };
+  const abschnitte = (): SeitenAbschnitt[] => { const l: SeitenAbschnitt[] = []; for (const r of p.reiter) { const t = r.abschnitt ?? ''; const e = { id: r.id, titel: r.titel, zeichen: r.zeichen, anzahl: r.anzahl }; const x = l.find((a) => a.schluessel === t); if (x) x.eintraege.push(e); else l.push({ schluessel: t, titel: r.abgesetzt ? `${t} – ${zustand()?.benutzer?.name ?? ''}` : t, eintraege: [e], abgesetzt: r.abgesetzt }); } return l; };
   return <Seitenliste name="Ansichten" abschnitte={abschnitte()} aktiv={p.aktiv} onWahl={p.onWahl} klappbar />;
 }
 

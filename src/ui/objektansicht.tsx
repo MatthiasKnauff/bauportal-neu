@@ -1,6 +1,7 @@
 // Die übliche Ansicht eines Objekts: Sie baut nichts selbst, sondern setzt die fertigen Bausteine
 // in den Rahmen – Baum links, Tabelle in die Mitte, Detailkarte rechts – und verbindet sie.
 import { herunterladen } from './baukasten/herunterladen';
+import { anzahlMelden } from './ansichtanzahl';
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, untrack, useContext, type JSX } from 'solid-js';
 import { sprungAbholen } from './sprung';
 import { unwrap } from 'solid-js/store';
@@ -127,6 +128,8 @@ export function ObjektAnsicht(p: {
   const karte = createMemo(() => { const id = gewaehlt(); return id ? lebend().find((z) => z.id === id) : undefined; });
 
   // Sprung aus der Suche über alles: den Eintrag wählen und die Karte zeigen
+  // Stellschraube anzahlLinks: die Zahl der Einträge hinter der Ansicht in der Liste links (wie bisher „Planversandliste 7“)
+  if (a.anzahlLinks) createEffect(() => anzahlMelden(p.schluessel.replace(/\.alle$/, ''), lebend().length));
   createEffect(() => { const id = sprungAbholen(m.name); if (id) { setGewaehlt(id); queueMicrotask(() => rahmen.detailsZeigen()); } });
   // Doppelklick wie im bisherigen Bauportal: der Eintrag öffnet sich im frei beweglichen Fenster
   const [schwebend, setSchwebend] = createSignal<string | null>(null);

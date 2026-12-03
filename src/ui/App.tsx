@@ -61,6 +61,7 @@ import { hinweis } from './unterbau/meldungen';
 import { BUNDESLAENDER } from '../module/verwaltung/beipackzettel';
 import { MailAnAlleFenster } from './versand';
 import { holen, vergessen } from './unterbau/speicher';
+import { ansichtAnzahl } from './ansichtanzahl';
 
 /** Reihenfolge im Apps-Menü wie im bisherigen Bauportal (nach der Startseite) */
 const APPS_REIHE = ['bautagebuch', 'bauzeitenplan', 'adressen', 'baukosten', 'post', 'dateien', 'ava', 'kataloge', 'zeiten', 'bauantrag', 'waermeschutz', 'wiki', 'akquise', 'personal', 'gebaeudemodell', 'honorar', 'verwaltung'];
@@ -436,7 +437,7 @@ function Portal() {
         benutzerMenue={[{ titel: 'Mein Konto · Kennwort …', tun: () => oeffne('verwaltung', 'konto') }, { titel: 'Darstellung …', tun: () => oeffne('verwaltung', 'darstellung') }, { titel: 'Abmelden', tun: abmelden }]} />
       <main>
         {/* Schlüssel ist der Name der Ansicht: sie bleibt stehen (Auswahl, Suche), auch wenn sich Rechte oder Zustand ändern. */}
-        <AppUmgebung.Provider value={{ reiter: () => modul()?.ansichten.filter((a) => a.imMenue !== false || a.id === ansicht()?.id).map((a) => ({ id: a.id, titel: a.titel, abschnitt: a.abschnitt, zeichen: a.zeichen, abgesetzt: !!a.abschnitt && !!modul()?.modul.abgesetzt?.includes(a.abschnitt) })) ?? [], aktiv: () => ansicht()?.id ?? '', onReiter: ansichtWaehlen,
+        <AppUmgebung.Provider value={{ reiter: () => modul()?.ansichten.filter((a) => a.imMenue !== false || a.id === ansicht()?.id).map((a) => ({ id: a.id, titel: a.titel, abschnitt: a.abschnitt, zeichen: a.zeichen, anzahl: ansichtAnzahl(`${modul()!.modul.id}.${a.id}`), abgesetzt: !!a.abschnitt && !!modul()?.modul.abgesetzt?.includes(a.abschnitt) })) ?? [], aktiv: () => ansicht()?.id ?? '', onReiter: ansichtWaehlen,
           rueckgaengig: rg,
           ueberInhalt: () => <Show when={ansicht()?.bereich}>{(b) => <WerDarfHier bereich={b()} />}</Show> }}>
           <Show when={schluessel()} keyed fallback={

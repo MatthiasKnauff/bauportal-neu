@@ -5,6 +5,7 @@ import { freigeben } from './freigaben';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { dateiZeigen } from './baukasten/ansehen';
 import { dateiZiel } from '../kern/skizze';
+import { anzahlMelden } from './ansichtanzahl';
 import { For, Show, createEffect, createMemo, createResource, createSignal, on, onCleanup, onMount, type JSX } from 'solid-js';
 import { auswahlAnlegen } from './baukasten/auswahl';
 import { dateiMenue, dateiTaste, ordnerMenue, type DateiOrt } from './dateiaktionen';
@@ -265,6 +266,7 @@ export function AlleDateien() {
   // sich nur, wenn er gewählt ist
   const [ordner, setOrdner] = createSignal(''), [unter, setUnter] = createSignal(holen('alle.unter', true));
   const imPk = (pf: string) => pf === PAPIERKORB || pf.startsWith(`${PAPIERKORB}/`);
+  createEffect(() => { const d = daten(); if (d) anzahlMelden('dateien.alle', d.dateien.filter((x) => !imPk(x.pfad)).length); });   // „Alle Dateien 1.234“ links wie bisher
   // Dateien ändern wie bisher (Kontextmenü, Strg+C/X/V, F2, Entf, Papierkorb) – mehrere mit Strg/Umschalt wählen
   const auswahl = auswahlAnlegen();
   const ort = (): DateiOrt => ({ projekt: projekt()!.id, nachher: () => void laden(true) });

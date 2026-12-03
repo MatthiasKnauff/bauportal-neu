@@ -34,6 +34,8 @@ export interface Anpassung {
   // --- Details (rechts) ---
   /** Weitere Abschnitte unter den Feldern der Detailkarte. */
   kartenZusatz?: (z: Zeile) => JSX.Element;
+  /** Zahl der Einträge hinter der Ansicht in der Liste links zeigen (wie bisher „Planversandliste 7“). */
+  anzahlLinks?: boolean;
   /** Nach „Anlegen“ im Neu-Fenster (z. B. Projekt: Projektordner nach der Vorlage anlegen). */
   nachNeu?: (id: string) => void;
   /** Über den Angaben der Karte (z. B. Anrufen, E-Mail, Route) und nach einer Gruppe eingeschoben (z. B. weitere Kontaktwege nach „Kontakt“). */
