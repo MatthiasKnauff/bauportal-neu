@@ -447,10 +447,12 @@ export const verwaltung: Beipackzettel = {
     { id: 'system', titel: 'System', erklaerung: 'Updates, Aufbau, Übernahme aus dem alten Bauportal, Fehler & Fragen – ändern nur Administrator:innen', stufen: 2, objekte: ['meldung'] },
     { id: 'zugaenge', titel: 'Zugänge: Schlüssel & Kennwörter', erklaerung: 'Kennwörter von Dateiserver und Mailserver, KI-Schlüssel neu setzen – den Wert sieht niemand', stufen: 1 },
   ],
+  kacheln: [{ ansicht: 'papierkorb', titel: 'Papierkorb', beschreibung: 'Gelöschtes aus allen Apps wiederherstellen', zeichen: 'loeschen' }],   // wie bisher eigene Kachel im Apps-Menü
   ansichten: [
     // „Für mich“: für jede:n – eigenes Konto und Darstellung (wie im bisherigen Bauportal)
     { id: 'konto', titel: 'Mein Konto', abschnitt: 'Für mich', zeichen: 'schluessel', handy: 'voll', hilfe: 'Dein Name, deine Anmeldung und dein Kennwort. Kennwort ändern: altes und neues Kennwort eintragen.' },
     { id: 'darstellung', titel: 'Darstellung', handy: 'voll', abschnitt: 'Für mich', zeichen: 'kacheln', hilfe: 'Wie das Bauportal für dich aussieht: hell oder dunkel, Akzentfarbe (auch eine eigene Farbe), Design, Schrift und Schriftgröße, Ecken, Handyleiste. Gilt sofort und nur für dich.' },
+    { id: 'papierkorb', titel: 'Papierkorb', handy: 'lesen', abschnitt: 'Für mich', zeichen: 'loeschen', hilfe: 'Was gelöscht ist – aus allen Apps, je Schritt mit allem, was dabei mitging (z. B. ein Bericht mit seinen Fotos). „Wiederherstellen“ bringt es an seine alte Stelle. Du siehst, was du selbst gelöscht hast; die Administration sieht alles.' },
     { id: 'buero', titel: 'Büro & Standort', abschnitt: 'Büro', zeichen: 'einstellungen', einstellungen: 'buero', bereich: 'buero', hilfe: 'Name, Anschrift, Telefon und E-Mail des Büros, Bundesland für die Feiertage und das Logo für den Briefkopf der Ausdrucke.' },
     { id: 'projekte', titel: 'Projekte', abschnitt: 'Büro', zeichen: 'projekte', objekt: 'projekt', baum: ['status'] },
     { id: 'benutzer', titel: 'Benutzer', abschnitt: 'Einstellungen', zeichen: 'personen', objekt: 'benutzer', baum: ['rolle'], bereich: 'mitarbeiter' },

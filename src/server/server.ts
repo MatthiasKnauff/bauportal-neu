@@ -49,6 +49,7 @@ import { diktatRouten } from './diktat';
 import { adressenRouten } from './adressen';
 import { prueferRouten } from './pruefer';
 import { verlaufRouten } from './verlauf';
+import { papierkorbRouten } from './papierkorb';
 import { schriftRouten } from './schriften';
 import { fotoRouten } from './foto';
 import { dateiabgleichRouten } from './dateiabgleich';
@@ -296,6 +297,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   diktatRouten(app, { db, nurAngemeldet });
   adressenRouten(app, { db, register, nurAngemeldet });
   verlaufRouten(app, { db, register, nurAngemeldet });
+  papierkorbRouten(app, { db, register, nurAngemeldet });
   schriftRouten(app, { db, nurAngemeldet });
   fotoRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
   dokumentRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
