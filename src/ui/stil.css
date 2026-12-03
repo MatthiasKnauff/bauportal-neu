@@ -2746,3 +2746,12 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .pk-text { flex: 1; min-width: 0; display: flex; flex-direction: column; } .pk-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pk-text small { color: var(--text-still); }
 .pk-art { font-size: calc(11 * var(--px)); text-transform: uppercase; letter-spacing: .04em; color: var(--text-still); }
 .pk-leer { text-align: center; color: var(--text-still); padding: calc(40 * var(--px)) calc(12 * var(--px)); border: 1px dashed var(--rand); border-radius: calc(calc(10 * var(--px)) * var(--rund)); }
+/* Kosten- und Honorarstand auf der Startseite (wie bisher): Titel · Balken · Betrag */
+.ks-z { display: grid; grid-template-columns: minmax(0, 34%) 1fr auto; align-items: center; gap: calc(8 * var(--px)); font-size: calc(12.5 * var(--px)); }
+.ks-z > b { font-variant-numeric: tabular-nums; text-align: right; min-width: calc(70 * var(--px)); }
+.ks-b { position: relative; height: calc(10 * var(--px)); background: var(--still-hell); border-radius: 3px; overflow: hidden; }
+.ks-b i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; }
+.zutun-heute { display: block; width: 100%; text-align: left; font: inherit; font-size: calc(13 * var(--px)); color: inherit; background: var(--still-hell); border: 0; border-radius: 6px; padding: calc(5 * var(--px)) calc(10 * var(--px)); margin: 0 0 calc(6 * var(--px)); cursor: pointer; }
+/* Kopf eines Projekt-Widgets: Titel und „▾“ fürs Projekt (wie bisher) */
+.sw-kopfzeile { display: flex; align-items: center; gap: calc(8 * var(--px)); min-width: 0; padding-right: calc(10 * var(--px)); }
+.sw-projekt { flex: 0 1 auto; min-width: 0; margin-left: auto; }

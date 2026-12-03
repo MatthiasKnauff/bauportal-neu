@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-04-kostenstand', zeit: '2026-12-04T00:20', stand: 'NEU', titel: 'Startseite: Kostenstand, Honorarstand, „Heute“ und Projekt je Widget',
+    text: 'Wie bisher auf der Startseite zum gewählten Projekt: „Kostenstand“ (Budget aus der gültigen Kostenermittlung, Schätzung der LVs, Aufträge, mit Nachträgen, abgerechnet, Abweichung und was noch offen ist) und „Honorarstand“ (je Auftrag Honorar, erbracht und Aufwand laut Zeiten – rot, wenn der Aufwand drüber liegt). In „Zu tun“ steht oben wieder der Stand heute („Heute seit 08:00 · 3:10 von 8:00 h“). Und wie bisher hat jedes Projekt-Widget oben rechts „▾“: „aktuell“ folgt der Projektwahl oben, oder du wählst fest ein Projekt.' },
   { id: '2026-12-04-papierkorb', zeit: '2026-12-04T00:05', stand: '8a7745c', app: 'verwaltung', ansicht: 'papierkorb', titel: 'Papierkorb für alle Apps',
     text: 'Wie bisher: unter Verwaltung → Papierkorb steht alles, was gelöscht wurde – je Schritt mit allem, was dabei mitging. Filter nach App, Person und Suche; „Wiederherstellen“ holt den ganzen Schritt zurück. Jede:r sieht das eigene, die Administration alles.' },
   { id: '2026-12-03-notizen-im-dokument', zeit: '2026-12-03T23:45', stand: 'dc3122a', app: 'ava', ansicht: 'rechnungen', titel: 'Notizen in der Rechnung der Firma',

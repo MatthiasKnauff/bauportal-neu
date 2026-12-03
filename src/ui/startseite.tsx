@@ -3,20 +3,24 @@
 // zurück, Haken „PC“/„Handy“ je Teil; am Handy lange drücken (dann wackeln die Kacheln), ziehen zum Umsortieren, ⤢ Größe.
 // Gespeichert wird in der eigenen Darstellung (design_wahl, start_pc / start_handy) – als Befehl, also mit Rückgängig.
 // Die Rechnung steckt in module/verwaltung/startraster.ts.
+import type { Zeile } from '../kern/befehl';
 import { For, Show, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
-import { SPALTEN, STUFE_TITEL, artVon, einreihen, groesse, layout, naechsteStufe, nurAuf, rasterLesen, sichtbar, stufeVon, verschieben, zumSpeichern,
+import { SPALTEN, STUFE_TITEL, artVon, einreihen, groesse, layout, naechsteStufe, nurAuf, projektFest, rasterLesen, sichtbar, stufeVon, verschieben, zumSpeichern,
   type Geraet, type Teil } from '../module/verwaltung/startraster';
 import { AppSymbol, Zeichen } from './baukasten/zeichen';
 import { zeigeMenueUnter, type Menuepunkt } from './baukasten/kontextmenue';
 import { ZuTun } from './allesoffen';
-import { BauzeitWidget, TagebuchWidget, projektName } from './startkacheln';
+import { HeuteZeile } from './zeiten';
+import { BauzeitWidget, HonorarWidget, KostenWidget, TagebuchWidget, projektName } from './startkacheln';
 import { handy } from './unterbau/geraet';
 import { meineDarstellungSetzen, meineWahl } from './unterbau/design';
 import { rueckgaengig, verlauf, wiederholen } from './unterbau/abgleich';
-import { darf } from './unterbau/api';
+import { darf, ich } from './unterbau/api';
+import { lebende } from './unterbau/abgleich';
+import { Auswahlliste } from './baukasten/auswahlliste';
 
 export interface StartApp { id: string; name: string; beschreibung: string; zeichen?: string; kacheln?: { ansicht: string; titel: string; beschreibung: string; zeichen: string }[] }
-interface Stueck { id: string; titel: string; zeichen?: string; app: string; ansicht?: string; text?: string; widget?: (p: { onApp: (modul: string, ansicht?: string) => void }) => JSX.Element }
+interface Stueck { id: string; titel: string; projekt?: string; zeichen?: string; app: string; ansicht?: string; text?: string; widget?: (p: { onApp: (modul: string, ansicht?: string) => void }) => JSX.Element }
 
 const ZEILE = 64, LUECKE = 10, LANG = 450;   // wie bisher: Zeile 64 px, Abstand 10 px, lange drücken 450 ms
 
@@ -24,16 +28,28 @@ export function Startseite(p: { name: string; apps: StartApp[]; projekt?: string
   const geraet = (): Geraet => (handy() ? 'handy' : 'pc');
   const feld = () => (geraet() === 'handy' ? 'start_handy' : 'start_pc');
   const hat = (id: string) => p.apps.some((a) => a.id === id);
-  // was es gibt: Apps (mit ihren Zusatzkacheln), dann die Widgets – Projekt-Widgets nur mit gewähltem Projekt
+  const gespeichert = () => rasterLesen(meineWahl()?.werte[feld()]);
+  // Projekt-Widgets (wie bisher): je Widget das Projekt oben oder ein fest gewähltes („▾“) – ohne beides gibt es das Widget gerade nicht
+  const fest = (id: string) => gespeichert()?.items.find((t) => t.i === id)?.p;
+  type W = (w: { onApp: (m: string, a?: string) => void }) => JSX.Element;
+  const PW: { id: string; titel: string; app: string; ansicht?: string; darf: () => boolean; widget: (pr: string) => W }[] = [
+    { id: 'w:bauzeit', titel: 'Bauzeitenplan', app: 'bauzeitenplan', darf: () => darf('vorgang', 'lesen'), widget: (pr) => (w) => <BauzeitWidget projekt={pr} onApp={w.onApp} /> },
+    { id: 'w:tagebuch', titel: 'Bautagebuch', app: 'bautagebuch', darf: () => darf('tagesbericht', 'lesen'), widget: (pr) => (w) => <TagebuchWidget projekt={pr} onApp={w.onApp} /> },
+    { id: 'w:kosten', titel: 'Kostenstand', app: 'ava', ansicht: 'kostenkontrolle', darf: () => darf('lv', 'lesen'), widget: (pr) => (w) => <KostenWidget projekt={pr} onApp={w.onApp} /> },
+    { id: 'w:honorar', titel: 'Honorarstand', app: 'honorar', darf: () => darf('honorar_auftrag', 'lesen'), widget: (pr) => (w) => <HonorarWidget projekt={pr} onApp={w.onApp} /> },
+  ];
+  const projektWidgets = (): Stueck[] => PW.flatMap((x) => {
+    const pr = (fest(x.id) && lebende('projekt').some((y) => y.id === fest(x.id)) ? fest(x.id) : undefined) ?? p.projekt;
+    return pr && hat(x.app) && x.darf() ? [{ id: x.id, titel: x.titel, projekt: pr, app: x.app, ansicht: x.ansicht, widget: x.widget(pr) }] : [];
+  });
+  // was es gibt: Apps (mit ihren Zusatzkacheln), dann die Widgets
   const stuecke = createMemo((): Stueck[] => [
     ...p.apps.map((a) => ({ id: `a:${a.id}`, titel: a.name, zeichen: a.zeichen, app: a.id, text: a.beschreibung })),
     ...p.apps.flatMap((a) => (a.kacheln ?? []).map((k) => ({ id: `a:${a.id}.${k.ansicht}`, titel: k.titel, zeichen: k.zeichen, app: a.id, ansicht: k.ansicht, text: k.beschreibung }))),
-    ...(hat('post') && darf('aufgabe', 'lesen') ? [{ id: 'w:zutun', titel: 'Zu tun', app: 'post', ansicht: 'offen', widget: (w: { onApp: (m: string, a?: string) => void }) => <ZuTun onAlle={() => w.onApp('post', 'offen')} /> }] : []),
-    ...(p.projekt && hat('bauzeitenplan') && darf('vorgang', 'lesen') ? [{ id: 'w:bauzeit', titel: `Bauzeitenplan · ${projektName(p.projekt)}`, app: 'bauzeitenplan', widget: (w: { onApp: (m: string, a?: string) => void }) => <BauzeitWidget projekt={p.projekt!} onApp={w.onApp} /> }] : []),
-    ...(p.projekt && hat('bautagebuch') && darf('tagesbericht', 'lesen') ? [{ id: 'w:tagebuch', titel: `Bautagebuch · ${projektName(p.projekt)}`, app: 'bautagebuch', widget: (w: { onApp: (m: string, a?: string) => void }) => <TagebuchWidget projekt={p.projekt!} onApp={w.onApp} /> }] : []),
+    ...(hat('post') && darf('aufgabe', 'lesen') ? [{ id: 'w:zutun', titel: 'Zu tun', app: 'post', ansicht: 'offen', widget: (w: { onApp: (m: string, a?: string) => void }) => <ZuTun onAlle={() => w.onApp('post', 'offen')} oben={hat('zeiten') ? <HeuteZeile onKlick={() => w.onApp('zeiten')} /> : undefined} /> }] : []),
+    ...projektWidgets(),
   ]);
   const stueck = (id: string) => stuecke().find((s) => s.id === id);
-  const gespeichert = () => rasterLesen(meineWahl()?.werte[feld()]);
   const weg = () => gespeichert()?.weg ?? [];
   const [einrichten, setEinrichten] = createSignal(false);
   const [vorschau, setVorschau] = createSignal<Teil[] | null>(null);   // während des Ziehens
@@ -102,6 +118,18 @@ export function Startseite(p: { name: string; apps: StartApp[]; projekt?: string
     return { 'grid-column': `span ${s === 'k' && !w ? 1 : 2}`, 'grid-row': `span ${w ? (s === 'g' ? 8 : 4) : s === 'g' ? 2 : 1}` };
   };
   const oeffnen = (s: Stueck) => { if (!einrichten()) p.onApp(s.app, s.ansicht); };
+  /** „▾“ am Projekt-Widget (wie bisher): „aktuell: …“ folgt der Projektwahl oben, sonst ein festes Projekt – erst die eigenen, dann die anderen. */
+  const ProjektDesWidgets = (q: { id: string; titel: string }) => {
+    const titel = (y: { werte: Record<string, unknown> }) => [y.werte.nummer, y.werte.name].filter(Boolean).join(' · ');
+    const mein = createMemo(() => new Set(lebende('projekt_mitglied').filter((m) => m.werte.benutzer === ich().id).map((m) => String(m.werte.projekt))));
+    const alle = createMemo(() => lebende('projekt').filter((y) => y.werte.status !== 'archiviert').sort((a, b) => titel(a).localeCompare(titel(b), 'de', { numeric: true })));
+    const opt = (L: Zeile[]) => L.map((y) => ({ wert: y.id, titel: titel(y) }));
+    const eigene = () => (mein().size ? alle().filter((y) => mein().has(y.id)) : alle());   // ohne eigene Projekte: alle oben (wie bisher)
+    return <Auswahlliste titel={`Projekt für „${q.titel}“`} aussehen="kapsel" platzhalter="Projekt suchen …" wert={fest(q.id) ?? ''}
+      optionen={[{ wert: '', titel: `aktuell: ${p.projekt ? projektName(p.projekt) : 'kein Projekt'}` }, ...opt(eigene())]}
+      weitere={mein().size ? { titel: 'Andere Projekte', optionen: opt(alle().filter((y) => !mein().has(y.id))) } : undefined}
+      onWert={(w) => speichern(projektFest(teile(), q.id, w || null), weg(), w ? `„${q.titel}“ zeigt fest ${projektName(w)}` : `„${q.titel}“ folgt wieder dem Projekt oben`)} />;
+  };
 
   return (
     <div class="startseite" classList={{ 'st-einrichten': einrichten(), 'st-handy': geraet() === 'handy' }}>
@@ -134,7 +162,8 @@ export function Startseite(p: { name: string; apps: StartApp[]; projekt?: string
                 onPointerDown={(e) => runter(e, t.i, 'ziehen')}>
                 <Show when={artVon(t.i) === 'a'} fallback={
                   <section class="sw" aria-label={s().titel}>
-                    <Show when={t.i !== 'w:zutun'}><button type="button" class="sw-kopf" onClick={() => oeffnen(s())}>{s().titel}</button></Show>
+                    <Show when={t.i !== 'w:zutun'}><span class="sw-kopfzeile"><button type="button" class="sw-kopf" onClick={() => oeffnen(s())}>{s().titel}</button>
+                      <Show when={s().projekt}><span class="sw-projekt" onPointerDown={(e) => e.stopPropagation()}><ProjektDesWidgets id={t.i} titel={s().titel} /></span></Show></span></Show>
                     <div class="sw-rumpf">{s().widget!({ onApp: (m, a) => { if (!einrichten()) p.onApp(m, a); } })}</div>
                   </section>}>
                   <button type="button" class="kachel app-kachel" onClick={() => oeffnen(s())}><AppSymbol id={s().app} zeichen={s().zeichen} />

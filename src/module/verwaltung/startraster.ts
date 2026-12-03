@@ -2,7 +2,8 @@
 // zurückholen; je Person und Gerät (Rechner / Handy) eine eigene Einrichtung. Hier nur die Rechnung, ohne Oberfläche.
 // Kennungen: „a:<App>“ = App-Kachel, „w:<Name>“ = Widget.
 
-export interface Teil { i: string; x: number; y: number; w: number; h: number; nur?: 'pc' | 'handy'; gr?: Stufe }
+/** p: bei Projekt-Widgets ein fest gewähltes Projekt (wie bisher „▾“) – ohne folgt das Widget der Projektwahl oben */
+export interface Teil { i: string; x: number; y: number; w: number; h: number; nur?: 'pc' | 'handy'; gr?: Stufe; p?: string }
 export interface Raster { items: Teil[]; weg: string[]; fest?: boolean }
 export type Stufe = 'k' | 'b' | 'g';
 export type Geraet = 'pc' | 'handy';
@@ -12,7 +13,7 @@ type Art = 'a' | 'w';
 export const artVon = (i: string): Art => (i[0] === 'a' ? 'a' : 'w');
 /** je Art: Breite und Höhe von–bis in Feldern, und die Größe einer neuen Kachel / eines neuen Widgets */
 export const GRENZEN: Record<Art, { w: [number, number]; h: [number, number]; d: [number, number] }> = { a: { w: [2, 6], h: [1, 2], d: [3, 1] }, w: { w: [3, 12], h: [2, 16], d: [6, 4] } };
-const STANDARD: Record<string, [number, number]> = { 'w:zutun': [6, 9] };
+const STANDARD: Record<string, [number, number]> = { 'w:zutun': [6, 9], 'w:kosten': [4, 4], 'w:honorar': [4, 4] };
 /** Größe ⤢ am Handy: klein → breit → groß → klein (am Rechner wird an der Ecke gezogen) */
 export const STUFE_NACH: Record<Stufe, Stufe> = { k: 'b', b: 'g', g: 'k' };
 export const STUFE_TITEL: Record<Stufe, string> = { k: 'klein', b: 'breit', g: 'groß' };
@@ -111,8 +112,13 @@ export function nurAuf(L0: Teil[], id: string, pc: boolean, handy: boolean): Tei
   return L0.map((r) => { if (r.i !== id) return { ...r }; const { nur: _n, ...rest } = r; return pc && handy ? rest : { ...rest, nur: pc ? 'pc' as const : 'handy' as const }; });
 }
 
+/** Projekt eines Widgets fest wählen (pid) oder wieder der Projektwahl oben folgen lassen (null). */
+export function projektFest(L0: Teil[], id: string, pid: string | null): Teil[] {
+  return L0.map((r) => { if (r.i !== id) return { ...r }; const { p: _p, ...rest } = r; return pid ? { ...rest, p: pid } : rest; });
+}
+
 /** Zum Speichern: die Teile, was ausgeblendet ist, gesperrt oder nicht. */
-export const zumSpeichern = (L: Teil[], weg: string[], fest: boolean): Raster => ({ items: L.map(({ i, x, y, w, h, nur, gr }) => ({ i, x, y, w, h, ...(nur ? { nur } : {}), ...(gr ? { gr } : {}) })), weg: [...new Set(weg)], fest });
+export const zumSpeichern = (L: Teil[], weg: string[], fest: boolean): Raster => ({ items: L.map(({ i, x, y, w, h, nur, gr, p }) => ({ i, x, y, w, h, ...(nur ? { nur } : {}), ...(gr ? { gr } : {}), ...(p ? { p } : {}) })), weg: [...new Set(weg)], fest });
 export function rasterLesen(text: unknown): Raster | null {
   try {
     const r = JSON.parse(String(text ?? '')) as Raster;

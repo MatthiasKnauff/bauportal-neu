@@ -1,9 +1,12 @@
 // Widgets der Startseite zum oben gewählten Projekt (wie bisher): „Bauzeitenplan“ – die nächsten drei Wochen als Balken, rot im
-// Verzug, grün fertig – und „Bautagebuch“ – der letzte Tagesbericht. Ein Klick öffnet die App. Gelesen wird im Gerät.
-import { For, Show, createMemo, type JSX } from 'solid-js';
+// Verzug, grün fertig – „Bautagebuch“ – der letzte Tagesbericht –, „Kostenstand“ und „Honorarstand“. Ein Klick öffnet die App. Gelesen wird im Gerät.
+import { For, Show, createMemo, createResource, type JSX } from 'solid-js';
 import { isoAus, tagAus } from '../module/bauzeitenplan/kalender';
 import { sicht, lebende } from './unterbau/abgleich';
-import { darf } from './unterbau/api';
+import { darf, ruf } from './unterbau/api';
+import { lvZahlen } from './avadaten';
+import { festerStand, kostenVersionen } from './baukosten';
+import { STATUS, auftragAus, rechne, zahl, type Zeitsumme } from '../module/honorar/rechnen';
 import { aktuelleVersion, planDerVersion } from './plandaten';
 import { datumKurz as kurz, datumText, heuteIso } from '../kern/datum';
 
@@ -48,3 +51,71 @@ export function TagebuchWidget(p: { projekt: string; onApp: (modul: string, ansi
   );
 }
 export { projektName };
+
+/** Beträge kurz wie bisher: ab einer Million „1,25 Mio €“, sonst auf Euro gerundet. */
+const eurK = (v: number) => (Math.abs(v) >= 1e6 ? `${(v / 1e6).toLocaleString('de-DE', { maximumFractionDigits: 2 })} Mio €` : `${Math.round(v).toLocaleString('de-DE')} €`);
+/** eine Zeile mit Balken: Titel, Balken im Maßstab „max“, Betrag */
+function Balken(p: { titel: string; hilfe?: string; wert: number; max: number; farbe: string }): JSX.Element {
+  return <span class="ks-z"><span title={p.hilfe}>{p.titel}</span><span class="ks-b"><i style={{ width: `${Math.max(0.5, (p.wert / Math.max(1, p.max)) * 100)}%`, background: p.farbe }} /></span><b>{eurK(p.wert)}</b></span>;
+}
+
+/** Kostenstand des Projekts (wie bisher): Budget aus der gültigen Kostenermittlung (KG 300 + 400), Schätzung der LVs, Aufträge, mit
+ *  Nachträgen, abgerechnet – dazu die Abweichung zu Budget und Schätzung und was noch offen ist. Ein Klick öffnet die Kostenkontrolle. */
+export function KostenWidget(p: { projekt: string; onApp: (modul: string, ansicht?: string) => void }): JSX.Element {
+  const s = createMemo(() => {
+    const lvs = lebende('lv').filter((l) => l.werte.projekt === p.projekt && !l.werte.archiviert && l.werte.status !== 'aufgehoben');
+    const k = { s: 0, au: 0, ges: 0, ab: 0 };
+    for (const l of lvs) { const z = lvZahlen(l.id); k.s += z.schaetzung; if (z.auftrag) { k.au += z.haupt; k.ges += z.stand.aktuell; } k.ab += z.abgerechnet; }
+    const st = darf('version', 'lesen') ? festerStand(p.projekt) : null, b = st ? st.ergebnis.kg300 + st.ergebnis.kg400 : null;
+    return { ...k, b, bName: String(kostenVersionen(p.projekt)[0]?.werte.name ?? ''), n: lvs.length };
+  });
+  const pz = (a: number, b: number | null) => (a && b ? Math.round((a / b - 1) * 100) : null);
+  const Proz = (q: { x: number | null; zu: string }) => <Show when={q.x != null}><span><b classList={{ 'gefahr-text': q.x! > 5, 'gut-text': q.x! < 0 }}>{`${q.x! >= 0 ? '+' : ''}${q.x} %`}</b> {q.zu}</span> · </Show>;
+  return (
+    <button type="button" class="sw-inhalt" onClick={() => p.onApp('ava', 'kostenkontrolle')} title="Kostenkontrolle in der AVA öffnen">
+      <Show when={s().n || s().b != null} fallback={<span class="still-text">Noch keine Kostenermittlung und keine Leistungsverzeichnisse in diesem Projekt.</span>}>{(() => {
+        const m = () => Math.max(s().b ?? 0, s().s, s().ges, s().ab, 1);
+        return <>
+          <Show when={s().b != null}><Balken titel="Budget" hilfe={`gültige Kostenermittlung der Baukosten, KG 300 + 400${s().bName ? `: ${s().bName}` : ''}`} wert={s().b!} max={m()} farbe="#6b6f76" /></Show>
+          <Balken titel="Schätzung LVs" hilfe="Summe der Schätzungen in den LVs" wert={s().s} max={m()} farbe="#9aa3a0" />
+          <Balken titel="Aufträge" wert={s().au} max={m()} farbe="#3a7bd5" />
+          <Balken titel="mit Nachträgen" wert={s().ges} max={m()} farbe="#e07b3a" />
+          <Balken titel="abgerechnet" wert={s().ab} max={m()} farbe="#1f9d4c" />
+          <span class="still-text klein-text"><Proz x={pz(s().ges, s().b)} zu="zum Budget" /><Proz x={pz(s().ges, s().s)} zu="zur Schätzung" />noch offen {eurK(s().ges - s().ab)}</span>
+        </>;
+      })()}</Show>
+    </button>
+  );
+}
+
+const BEAUFTRAGT = ['beauftragt', 'vertrag', 'abrechnung', 'abgeschlossen'];
+const STUFE: Record<string, string> = { ...Object.fromEntries(STATUS), beauftragt: 'beauftragt', abrechnung: 'in Abrechnung', abgeschlossen: 'abgeschlossen' };
+/** Honorarstand des Projekts (wie bisher, nur für die Büroleitung): je Auftrag Honorar netto, erbracht (HOAI) und Aufwand laut Zeiten –
+ *  rot, wenn der Aufwand das Honorar übersteigt. Die Zeiten kommen als Summen vom Server (je Auftrag mit seiner Einheit und seinem Satz). */
+export function HonorarWidget(p: { projekt: string; onApp: (modul: string, ansicht?: string) => void }): JSX.Element {
+  const auftraege = createMemo(() => lebende('honorar_auftrag').filter((a) => a.werte.projekt === p.projekt));
+  const [zeiten] = createResource(() => auftraege().map((a) => `${a.id}|${Number(a.werte.einheit) || 15}|${Number(a.werte.satz_h) || 0}`).join(','), async () => {
+    const R: Record<string, Record<string, Zeitsumme>> = {};
+    await Promise.all(auftraege().map(async (a) => { R[a.id] = (await ruf<{ je: Record<string, Zeitsumme> }>(`/api/honorar/zeiten?projekt=${p.projekt}&einheit=${Number(a.werte.einheit) || 15}&satz=${Number(a.werte.satz_h) || 0}`).catch(() => ({ je: {} }))).je; }));
+    return R;
+  });
+  const zeilen = createMemo(() => auftraege().map((a) => {
+    const k = rechne(auftragAus(a.werte), zeiten()?.[a.id] ?? {}, lebende('honorar_nk').filter((n) => n.werte.auftrag === a.id).reduce((s, n) => s + zahl(n.werte.betrag), 0));
+    return { id: a.id, name: String(a.werte.name ?? ''), status: String(a.werte.status ?? ''), hoai: a.werte.art === 'hoai', netto: k.netto, erbracht: k.erbracht, aufwand: k.istKosten };
+  }));
+  const summe = createMemo(() => zeilen().reduce((s, a) => ({ n: s.n + (BEAUFTRAGT.includes(a.status) ? a.netto : 0), i: s.i + a.aufwand }), { n: 0, i: 0 }));
+  return (
+    <button type="button" class="sw-inhalt" onClick={() => p.onApp('honorar')} title="Honorar öffnen">
+      <For each={zeilen()} fallback={<span class="still-text">Noch kein Honorarauftrag in diesem Projekt.</span>}>{(a) => {
+        const m = () => Math.max(a.netto, a.aufwand);   // je Auftrag eigener Maßstab
+        return <>
+          <span class="klein-text"><b>{a.name}</b> · {STUFE[a.status] ?? a.status}<Show when={a.aufwand > a.netto}> · <b class="gefahr-text">Aufwand über Honorar</b></Show></span>
+          <Balken titel="Honorar netto" wert={a.netto} max={m()} farbe="#6d4bd8" />
+          <Show when={a.hoai}><Balken titel="erbracht" wert={a.erbracht} max={m()} farbe="#1f9d4c" /></Show>
+          <Balken titel="Aufwand" hilfe="Aufwand laut Zeiterfassung (Stunden × Stundensatz)" wert={a.aufwand} max={m()} farbe={a.aufwand > a.netto ? 'var(--gefahr)' : '#e07b3a'} />
+        </>;
+      }}</For>
+      <Show when={zeilen().length > 1}><span class="still-text klein-text">beauftragt zusammen {eurK(summe().n)} · Aufwand {eurK(summe().i)}</span></Show>
+    </button>
+  );
+}

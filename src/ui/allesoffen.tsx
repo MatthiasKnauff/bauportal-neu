@@ -299,8 +299,9 @@ function Zurueckstellen(p: { x: OffenPunkt }): JSX.Element {
   );
 }
 
-/** Startseite „Zu tun“: die nächsten Punkte aus „Alles offen“ – über alle Projekte, mit Projektname; der Kopf führt zur ganzen Liste. */
-export function ZuTun(p: { onAlle: () => void }): JSX.Element {
+/** Startseite „Zu tun“: die nächsten Punkte aus „Alles offen“ – über alle Projekte, mit Projektname; der Kopf führt zur ganzen Liste.
+ *  oben: eine Zeile über der Liste (die Startseite setzt dort den Stand der Zeiten heute ein, wie bisher). */
+export function ZuTun(p: { onAlle: () => void; oben?: JSX.Element }): JSX.Element {
   const offen = createMemo(() => offenePunkte(null).filter((x) => x.art !== 'warte'));
   const faellig = () => offen().filter((x) => x.faellig && x.faellig <= heute()).length;
   return (
@@ -308,6 +309,7 @@ export function ZuTun(p: { onAlle: () => void }): JSX.Element {
       <section class="zutun" aria-label="Zu tun">
         <button type="button" class="zutun-kopf" onClick={() => p.onAlle()}><h2>Zu tun</h2>
           <span class="still-text">{faellig() ? `${faellig()} fällig · ` : ''}{offen().length} offen – alles zeigen ›</span></button>
+        {p.oben}
         <div class="ao-liste" role="list">
           <For each={naechste(offen(), heute(), 6)} fallback={<p class="still-text">Nichts offen.</p>}>{(x) => <OffenZeile x={x} mitProjekt onKlick={() => punktOeffnen(x)} />}</For>
         </div>

@@ -612,3 +612,12 @@ export function ArbeitszeitTabelle(p: { zeile: Zeile; objekt: 'zeit_einstellung'
     <p class="still-text klein-text">Leeres „von“: an dem Tag keine Arbeitszeit. Sie ist die Vorgabe für Kommen und Gehen und gilt, wenn ein Tag ohne Zeiten bestätigt wird.</p>
   </section>;
 }
+
+/** „Zu tun“ auf der Startseite (wie bisher): der Stand heute – „Heute seit 08:00 · 3:10 von 8:00 h“, abwesend ohne Stunden. Ein Klick öffnet die Zeiten. */
+export function HeuteZeile(p: { onKlick: () => void }) {
+  const r = createMemo(() => rechnung(heuteIso()));
+  return <Show when={darf('zeit_tag', 'lesen')}>
+    <button type="button" class="zutun-heute" onClick={() => p.onKlick()} title="Zeiten öffnen">
+      <b>Heute{r().abw ? ' abwesend' : r().kommen ? ` seit ${r().kommen}` : ''}</b>{r().abw ? '' : ` · ${dauer(r().arbeit)} von ${dauer(r().soll)} h`}</button>
+  </Show>;
+}
