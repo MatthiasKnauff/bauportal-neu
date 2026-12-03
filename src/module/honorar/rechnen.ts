@@ -1,0 +1,158 @@
+// Honorar (wie bisher, HOAI 2021 Gebäude): Honorar je Auftrag aus anrechenbaren Kosten, Honorarzone und Honorarsatz, je Leistungsphase
+// mit ihrem Anteil (§ 34 Abs. 3), Umbauzuschlag (§ 36) und Nebenkosten (§ 14); Abgleich mit der Zeiterfassung; Abschlags- und
+// Schlussrechnung aus dem erbrachten Leistungsstand (§ 15). Die Werte der Honorartafel sind Orientierungswerte – das Honorar ist frei
+// vereinbar (seit 2021 kein verbindliches Preisrecht). Reine Rechnung, ohne Datenbank.
+
+/** § 35 Abs. 1 HOAI 2021 – Honorartafel Gebäude: anrechenbare Kosten → je Honorarzone I–V (von, bis) in € netto. */
+export const TAFEL: [number, [number, number][]][] = [
+  [25000, [[3120, 3657], [3657, 4339], [4339, 5412], [5412, 6094], [6094, 6631]]],
+  [35000, [[4217, 4942], [4942, 5865], [5865, 7315], [7315, 8237], [8237, 8962]]],
+  [50000, [[5804, 6801], [6801, 8071], [8071, 10066], [10066, 11336], [11336, 12333]]],
+  [75000, [[8342, 9776], [9776, 11601], [11601, 14469], [14469, 16293], [16293, 17727]]],
+  [100000, [[10790, 12644], [12644, 15005], [15005, 18713], [18713, 21074], [21074, 22928]]],
+  [150000, [[15500, 18164], [18164, 21555], [21555, 26883], [26883, 30274], [30274, 32938]]],
+  [200000, [[20037, 23480], [23480, 27863], [27863, 34751], [34751, 39134], [39134, 42578]]],
+  [300000, [[28750, 33692], [33692, 39981], [39981, 49864], [49864, 56153], [56153, 61095]]],
+  [500000, [[45232, 53006], [53006, 62900], [62900, 78449], [78449, 88343], [88343, 96118]]],
+  [750000, [[64666, 75781], [75781, 89927], [89927, 112156], [112156, 126301], [126301, 137416]]],
+  [1000000, [[83182, 97479], [97479, 115675], [115675, 144268], [144268, 162464], [162464, 176761]]],
+  [1500000, [[119307, 139813], [139813, 165911], [165911, 206923], [206923, 233022], [233022, 253527]]],
+  [2000000, [[153965, 180428], [180428, 214108], [214108, 267034], [267034, 300714], [300714, 327177]]],
+  [3000000, [[220161, 258002], [258002, 306162], [306162, 381843], [381843, 430003], [430003, 467843]]],
+  [5000000, [[343879, 402984], [402984, 478207], [478207, 596416], [596416, 671640], [671640, 730744]]],
+  [7500000, [[493923, 578816], [578816, 686862], [686862, 856648], [856648, 964694], [964694, 1049587]]],
+  [10000000, [[638277, 747981], [747981, 887604], [887604, 1107012], [1107012, 1246635], [1246635, 1356339]]],
+  [15000000, [[915129, 1072416], [1072416, 1272601], [1272601, 1587176], [1587176, 1787360], [1787360, 1944648]]],
+  [20000000, [[1180414, 1383298], [1383298, 1641513], [1641513, 2047281], [2047281, 2305496], [2305496, 2508380]]],
+  [25000000, [[1436874, 1683837], [1683837, 1998153], [1998153, 2492079], [2492079, 2806395], [2806395, 3053358]]],
+];
+/** § 34 Abs. 3 HOAI – Leistungsbild Gebäude und Innenräume: Anteil der Leistungsphasen in Prozent. */
+export const LPH: [string, string, number][] = [['lph1', 'Grundlagenermittlung', 2], ['lph2', 'Vorplanung', 7], ['lph3', 'Entwurfsplanung', 15], ['lph4', 'Genehmigungsplanung', 3],
+  ['lph5', 'Ausführungsplanung', 25], ['lph6', 'Vorbereitung der Vergabe', 10], ['lph7', 'Mitwirkung bei der Vergabe', 4], ['lph8', 'Objektüberwachung', 32], ['lph9', 'Objektbetreuung', 2]];
+export const ZONEN = ['I', 'II', 'III', 'IV', 'V'];
+export const MWST = 19;
+/** Stufen eines Auftrags (wie bisher), in dieser Reihenfolge; „abgelehnt“ steht daneben. */
+export const STATUS: [string, string][] = [['anfrage', 'Anfrage'], ['angebot', 'Angebot'], ['beauftragt', 'Auftrag'], ['vertrag', 'Vertrag'], ['abrechnung', 'Abrechnung'], ['abgeschlossen', 'Abgeschlossen'], ['abgelehnt', 'abgelehnt']];
+export const ARTEN: [string, string][] = [['hoai', 'nach HOAI'], ['stunden', 'nach Aufwand (Stunden)'], ['pauschal', 'pauschal']];
+
+const r2 = (x: number) => Math.round(x * 100) / 100;
+const klemme = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
+/** Zahl aus einer Eingabe: „850.000,50“, „850000,5“, „1.250.000“ oder 850000.5 – sonst d. */
+export function zahl(v: unknown, d = 0): number {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : d;
+  let t = String(v ?? '').trim().replace(/[\s€%]/g, '');
+  if (!t) return d;
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.'); else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+  const x = Number(t); return Number.isFinite(x) ? x : d;
+}
+
+/** Honorarsatz in Worten: 0 Basishonorarsatz, 50 Mittelsatz, 100 oberer Honorarsatz, sonst „x % der Spanne …“. */
+export function satzText(satz: number, kurz = false): string {
+  if (!satz) return 'Basishonorarsatz';
+  if (satz === 50) return 'Mittelsatz';
+  if (satz === 100) return 'oberer Honorarsatz';
+  return `${String(satz).replace('.', ',')} %${kurz ? ' der Spanne' : ' der Spanne zwischen Basis- und oberem Honorarsatz'}`;
+}
+
+/** (von, bis) für anrechenbare Kosten und Honorarzone (1–5), linear zwischen den Tafelwerten (§ 13). Außerhalb der Tafel
+ *  (unter 25.000 € / über 25 Mio. €): null – dort ist das Honorar frei zu vereinbaren. */
+export function tafel(kosten: number, zone: number): [number, number] | null {
+  const z = klemme(Math.round(zone || 3), 1, 5) - 1;
+  if (kosten < TAFEL[0]![0] || kosten > TAFEL[TAFEL.length - 1]![0]) return null;
+  for (let i = 0; i < TAFEL.length - 1; i++) {
+    const [k1, w1] = TAFEL[i]!, [k2, w2] = TAFEL[i + 1]!;
+    if (k1 <= kosten && kosten <= k2) { const t = (kosten - k1) / (k2 - k1); return [r2(w1[z]![0] + (w2[z]![0] - w1[z]![0]) * t), r2(w1[z]![1] + (w2[z]![1] - w1[z]![1]) * t)]; }
+  }
+  return null;
+}
+
+/** § 33 Abs. 2: Kosten der Technischen Anlagen (KG 400) voll bis 25 % der sonstigen anrechenbaren Kosten, darüber zur Hälfte. */
+export function anrechenbar(kg300: number, kg400: number): number {
+  const grenze = 0.25 * kg300;
+  return r2(kg300 + Math.min(kg400, grenze) + Math.max(0, kg400 - grenze) * 0.5);
+}
+
+/** Leistungsphasen eines Auftrags: beauftragt (an), Anteil laut Vertrag (p) und erbracht (in % der Phase), Notiz zum Stand. */
+export interface Phase { an: boolean; p: number; erbracht: number; notiz?: string }
+export type Phasen = Record<string, Phase>;
+export const phasenAbWerk = (): Phasen => Object.fromEntries(LPH.map(([k, , p]) => [k, { an: true, p, erbracht: 0 }]));
+/** Die Phasen aus dem Feld „lph“ (JSON) – leer oder unlesbar: wie ab Werk; Unbekanntes fällt weg, Zahlen in ihren Grenzen. */
+export function phasenLesen(text: unknown): Phasen {
+  let roh: Record<string, Partial<Phase>> = {};
+  try { const x = JSON.parse(String(text || '{}')); if (x && typeof x === 'object') roh = x as Record<string, Partial<Phase>>; } catch { /* wie ab Werk */ }
+  const leer = !Object.keys(roh).length;
+  return Object.fromEntries(LPH.map(([k, , p]) => { const x = roh[k] ?? {};
+    return [k, { an: leer ? true : x.an === true, p: r2(klemme(zahl(x.p, p), 0, 100)), erbracht: Math.round(klemme(zahl(x.erbracht, 0), 0, 100) * 10) / 10, ...(x.notiz ? { notiz: String(x.notiz).slice(0, 500) } : {}) }]; }));
+}
+
+/** Ein Auftrag, wie gerechnet wird (Werte des Eintrags). */
+export interface Auftrag { art: string; kosten: number; zone: number; satz: number; umbau: number; lph: Phasen; nk_art: string; nk_p: number; pauschal: number }
+export function auftragAus(w: Record<string, unknown>): Auftrag {
+  return { art: ['hoai', 'stunden', 'pauschal'].includes(String(w.art)) ? String(w.art) : 'hoai', kosten: r2(Math.max(0, zahl(w.kosten))), zone: klemme(Math.round(zahl(w.zone, 3)), 1, 5),
+    satz: klemme(zahl(w.satz, 0), 0, 100), umbau: klemme(zahl(w.umbau, 0), 0, 100), lph: phasenLesen(w.lph),
+    nk_art: w.nk_art === 'aufwand' ? 'aufwand' : 'pauschal', nk_p: klemme(zahl(w.nk_p, 5), 0, 30), pauschal: Math.max(0, zahl(w.pauschal)) };
+}
+
+/** Zeiten aus der Zeiterfassung je Tätigkeit (Leistungsphase): Minuten, Kosten (Stunden × Satz der Person), abgerechnet (auf die
+ *  Einheit aufgerundet × Stundensatz des Auftrags bzw. der Person). */
+export interface Zeitsumme { min: number; kosten: number; abrechnung: number }
+export interface Ergebnis {
+  art: string; grund: number; spanne: [number, number] | null;
+  phasen: { key: string; name: string; vorgabe: number; an: boolean; p: number; erbracht: number; honorar: number; istMin: number; istKosten: number }[];
+  summeLph: number; umbau: number; nk: number; netto: number; mwst: number; brutto: number; erbracht: number; istMin: number; istKosten: number; warnungen: string[];
+}
+const eur = (x: number) => Math.round(x).toLocaleString('de-DE');
+
+/** Honorar eines Auftrags. zeiten: je Tätigkeit (lph1…, sonst) aus der Zeiterfassung; nkAufwand: Nebenkosten nach Aufwand (Summe). */
+export function rechne(a: Auftrag, zeiten: Record<string, Zeitsumme> = {}, nkAufwand = 0): Ergebnis {
+  const warn: string[] = [];
+  const sp = a.art === 'hoai' ? tafel(a.kosten, a.zone) : null;
+  if (a.art === 'hoai' && !sp && a.kosten > 0) warn.push('Anrechenbare Kosten außerhalb der Honorartafel (25.000 € bis 25 Mio. €) – Honorar frei vereinbaren.');
+  const grund = sp ? r2(sp[0] + ((sp[1] - sp[0]) * a.satz) / 100) : 0;
+  let summeLph = 0, erbracht = 0;
+  const phasen = LPH.map(([key, name, vorgabe]) => {
+    const x = a.lph[key]!, honorar = x.an && a.art === 'hoai' ? r2((grund * x.p) / 100) : 0, z = zeiten[key];
+    const ph = { key, name, vorgabe, an: x.an, p: x.p, erbracht: x.erbracht, honorar, istMin: z?.min ?? 0, istKosten: r2(z?.kosten ?? 0) };
+    if (honorar && ph.istKosten > honorar) warn.push(`${name}: Aufwand ${eur(ph.istKosten)} € übersteigt das Honorar der Phase (${eur(honorar)} €).`);
+    summeLph += honorar; erbracht += (honorar * x.erbracht) / 100;
+    return ph;
+  });
+  const alle = Object.values(zeiten);
+  if (a.art === 'pauschal') summeLph = a.pauschal;
+  if (a.art === 'stunden') summeLph = alle.reduce((s, z) => s + z.abrechnung, 0);
+  summeLph = r2(summeLph);
+  const istMin = alle.reduce((s, z) => s + z.min, 0), istKosten = r2(alle.reduce((s, z) => s + z.kosten, 0));
+  const umbau = a.art === 'hoai' ? r2((summeLph * a.umbau) / 100) : 0;
+  const nk = a.nk_art === 'pauschal' ? r2(((summeLph + umbau) * a.nk_p) / 100) : r2(nkAufwand);
+  const netto = r2(summeLph + umbau + nk);
+  if (a.art !== 'stunden' && netto && istKosten > summeLph + umbau) warn.push(`Der Aufwand laut Zeiterfassung (${eur(istKosten)} €) übersteigt das Honorar (${eur(summeLph + umbau)} €).`);
+  const mwst = r2((netto * MWST) / 100);
+  return { art: a.art, grund, spanne: sp, phasen, summeLph, umbau, nk, netto, mwst, brutto: r2(netto + mwst), erbracht: r2(erbracht * (1 + a.umbau / 100)), istMin, istKosten, warnungen: warn };
+}
+
+/** Abrechnung je Eintrag auf die Einheit aufrunden (Vorgabe Viertelstunde). */
+export const aufrunden = (minuten: number, einheit = 15) => Math.ceil(Math.max(0, minuten) / Math.max(1, einheit)) * Math.max(1, einheit);
+
+export const RE_ART: Record<string, string> = { abschlag: 'Abschlagsrechnung', schluss: 'Schlussrechnung' };
+export interface Frueher { nr: string; art: string; datum: string; betrag: number }
+/** Abschlags- bzw. Schlussrechnung (§ 15): die bis heute erbrachte Leistung kumuliert abzüglich der bisherigen (gestellten, nicht
+ *  stornierten) Rechnungen. anteil: bei Pauschalhonorar der erbrachte Anteil in %; fremd: weiterberechnete Fremdleistungen kumuliert. */
+export function abrechnung(a: Auftrag, k: Ergebnis, frueher: Frueher[] = [], anteilPauschal = 0, fremd: { text: string; betrag: number }[] = []) {
+  const zeilen = a.art === 'hoai' ? k.phasen.filter((p) => p.an && p.honorar).map((p) => ({ key: p.key, name: p.name, p: p.p, honorar: p.honorar, erbracht: p.erbracht, betrag: r2((p.honorar * p.erbracht) / 100) })) : [];
+  let lph: number, anteil: number | null, umbau = 0;
+  if (a.art === 'hoai') { lph = r2(zeilen.reduce((s, z) => s + z.betrag, 0)); umbau = r2((lph * a.umbau) / 100); anteil = k.summeLph ? Math.round((lph / k.summeLph) * 1000) / 10 : 0; }
+  else if (a.art === 'pauschal') { anteil = Math.round(klemme(anteilPauschal, 0, 100) * 10) / 10; lph = r2((k.summeLph * anteil) / 100); }
+  else { anteil = null; lph = k.summeLph; }
+  const nk = a.nk_art === 'pauschal' ? r2(((lph + umbau) * a.nk_p) / 100) : k.nk;
+  const fremdSumme = r2(fremd.reduce((s, x) => s + x.betrag, 0));
+  const kum = r2(lph + umbau + nk + fremdSumme), bisher = r2(frueher.reduce((s, x) => s + x.betrag, 0)), betrag = r2(kum - bisher), mwst = r2((betrag * MWST) / 100);
+  return { zeilen, anteil, lph, umbau, nk, fremd, fremdSumme, kum, frueher, bisher, betrag, mwst, brutto: r2(betrag + mwst) };
+}
+
+/** Rechnungsnummer aus dem Muster des Büros: „{jahr}-{lfd:03}“ → 2026-007, „HR{jahr2}/{lfd}“ → HR26/7. */
+export function reNummer(muster: string, jahr: number, lfd: number): string {
+  return (muster || '{jahr}-{lfd:03}').replace(/\{(jahr2?|lfd)(?::0?(\d))?\}/g, (_, n: string, b?: string) => {
+    const w = n === 'jahr' ? String(jahr) : n === 'jahr2' ? String(jahr).slice(-2) : String(lfd);
+    return b ? w.padStart(Number(b), '0') : w;
+  }).slice(0, 40);
+}

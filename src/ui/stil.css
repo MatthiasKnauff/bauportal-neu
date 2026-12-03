@@ -2612,3 +2612,14 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
   background: var(--flaeche); border: 1px solid var(--rand-stark); border-radius: calc(10 * var(--px)); box-shadow: 0 6px 24px rgb(0 0 0 / .18); }
 .einladung-hinweis p { margin: 0 0 calc(10 * var(--px)); } .einladung-knoepfe { display: flex; justify-content: space-between; gap: calc(8 * var(--px)); }
 .einladen-mail { display: flex; gap: calc(6 * var(--px)); align-items: center; margin: calc(6 * var(--px)) 0; font-size: .9em; }
+/* Honorar: Stufen oben in der Karte, Leistungsphasen, Summen */
+.ho-stufen { display: flex; flex-direction: column; gap: calc(6 * var(--px)); margin-bottom: calc(8 * var(--px)); }
+.ho-rechnung { margin-top: calc(8 * var(--px)); }
+.ho-phasen { width: 100%; border-collapse: collapse; font-size: .92em; table-layout: fixed; } .ho-phasen .ho-sp-p { width: calc(50 * var(--px)); } .ho-phasen .ho-sp-eur { width: calc(78 * var(--px)); }
+.ho-phasen td:first-child { overflow: hidden; } .ho-an span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; } .ho-phasen th, .ho-phasen td { padding: calc(3 * var(--px)) calc(4 * var(--px)); border-bottom: 1px solid var(--rand); text-align: left; }
+.ho-phasen .zahl { text-align: right; white-space: nowrap; } .ho-phasen tr.aus td { color: var(--text-still); } .ho-phasen tr.ueber td:nth-child(5) { color: var(--fehler, #c0392b); font-weight: 600; }
+.ho-zahl { width: 100%; box-sizing: border-box; text-align: right; padding: calc(2 * var(--px)) calc(4 * var(--px)); border: 1px solid var(--rand-stark); border-radius: calc(5 * var(--px)); background: var(--flaeche); }
+.ho-an { display: flex; min-width: 0; gap: calc(6 * var(--px)); align-items: center; }
+.ho-summen { display: grid; grid-template-columns: 1fr auto; gap: calc(2 * var(--px)) calc(12 * var(--px)); margin: calc(10 * var(--px)) 0; } .ho-summen dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.ho-summen .ho-netto { font-weight: 700; border-top: 1px solid var(--rand-stark); padding-top: calc(3 * var(--px)); }
+.ho-warnungen { margin: calc(6 * var(--px)) 0; padding-left: 1.2em; color: var(--fehler, #c0392b); font-size: .9em; }

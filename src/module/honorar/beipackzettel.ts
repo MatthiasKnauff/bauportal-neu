@@ -1,0 +1,98 @@
+// Honorar (wie bisher): die Aufträge des Büros je Projekt – von der Anfrage über Angebot, Auftrag und Vertrag bis zur Abrechnung.
+// Honorar nach HOAI (Honorartafel, Leistungsphasen), nach Aufwand oder pauschal; Rechnung in rechnen.ts. Nur für die Büroleitung.
+import type { Beipackzettel } from '../../kern/modul';
+import type { ObjektModell } from '../../kern/modell';
+import { ARTEN, LPH, STATUS, ZONEN } from './rechnen';
+
+const NUR_BUEROLEITUNG = { lesen: ['bueroleitung'], schreiben: ['bueroleitung'], loeschen: ['bueroleitung'] };
+const opt = (l: [string, string][]) => l.map(([wert, titel]) => ({ wert, titel }));
+
+export const honorarAuftrag: ObjektModell = {
+  name: 'honorar_auftrag', titel: 'Auftrag', titelMehrzahl: 'Aufträge', anzeigeFeld: 'name', sortierFeld: 'datum', projektFeld: 'projekt',
+  rechte: NUR_BUEROLEITUNG, eingeklappt: ['Anfrage', 'Angebot', 'Auftrag', 'Vertrag', 'Abrechnung'], neuOhne: ['Angebot', 'Auftrag', 'Vertrag', 'Abrechnung', 'Notiz'],
+  felder: [
+    { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
+    { name: 'name', titel: 'Auftrag', art: 'text', pflicht: true, inListe: true, breite: 260, kartenBreite: 6 },
+    { name: 'status', titel: 'Stufe', art: 'auswahl', inListe: true, breite: 120, alsListe: true, optionen: opt(STATUS) },
+    { name: 'art', titel: 'Honorar', art: 'auswahl', inListe: true, breite: 160, optionen: opt(ARTEN) },
+    { name: 'auftraggeber', titel: 'Auftraggeber:in', art: 'verweis', ziel: 'kontakt', inListe: true, breite: 200, imProjekt: [{ objekt: 'honorar_auftrag', feld: 'auftraggeber' }] },
+    { name: 'datum', titel: 'Datum', art: 'datum', inListe: true, breite: 100 },
+    // Grundlagen des Honorars
+    { name: 'kosten', titel: 'Anrechenbare Kosten (€ netto)', art: 'zahl', gruppe: 'Grundlagen', wenn: { art: ['hoai'] } },
+    { name: 'kosten_info', titel: 'Woher die Kosten kommen', art: 'text', gruppe: 'Grundlagen', wenn: { art: ['hoai'] } },
+    { name: 'zone', titel: 'Honorarzone', art: 'auswahl', gruppe: 'Grundlagen', wenn: { art: ['hoai'] }, optionen: ZONEN.map((titel, i) => ({ wert: String(i + 1), titel })) },
+    { name: 'satz', titel: 'Honorarsatz (0 Basis … 100 oberer Satz, % der Spanne)', art: 'zahl', gruppe: 'Grundlagen', wenn: { art: ['hoai'] } },
+    { name: 'umbau', titel: 'Umbauzuschlag § 36 (%)', art: 'zahl', gruppe: 'Grundlagen', kartenBreite: 2, wenn: { art: ['hoai'] } },
+    { name: 'pauschal', titel: 'Pauschalhonorar (€ netto)', art: 'zahl', gruppe: 'Grundlagen', wenn: { art: ['pauschal'] } },
+    { name: 'satz_h', titel: 'Stundensatz (€; leer: je Person)', art: 'zahl', gruppe: 'Grundlagen', kartenBreite: 2, wenn: { art: ['stunden'] } },
+    { name: 'einheit', titel: 'Abrechnungseinheit (Minuten)', art: 'zahl', gruppe: 'Grundlagen', kartenBreite: 2, wenn: { art: ['stunden'] } },
+    { name: 'nk_art', titel: 'Nebenkosten', art: 'auswahl', gruppe: 'Grundlagen', optionen: [{ wert: 'pauschal', titel: 'pauschal in %' }, { wert: 'aufwand', titel: 'nach Aufwand' }] },
+    { name: 'nk_p', titel: 'Nebenkosten (% des Honorars)', art: 'zahl', gruppe: 'Grundlagen', kartenBreite: 2, wenn: { nk_art: ['pauschal'] } },
+    { name: 'lph', titel: 'Leistungsphasen', art: 'langtext', verborgen: true },
+    // Ablauf (wie bisher je Stufe eine Karte)
+    { name: 'anfrage_von', titel: 'Anfrage von', art: 'text', gruppe: 'Anfrage' },
+    { name: 'anfrage_datum', titel: 'eingegangen', art: 'datum', gruppe: 'Anfrage' },
+    { name: 'anfrage_weg', titel: 'Weg', art: 'auswahl', gruppe: 'Anfrage', optionen: opt([['', '–'], ['mail', 'Mail'], ['telefon', 'Telefon'], ['persoenlich', 'persönlich'], ['brief', 'Brief']]) },
+    { name: 'anfrage_leistung', titel: 'Leistung', art: 'text', gruppe: 'Anfrage' },
+    { name: 'angebot_gesendet', titel: 'Angebot gesendet am', art: 'datum', gruppe: 'Angebot' },
+    { name: 'angebot_bindefrist', titel: 'Bindefrist', art: 'datum', gruppe: 'Angebot', datumVorschlaege: [{ titel: '+4 Wochen', wochen: 4, ab: 'angebot_gesendet' }, { titel: '+6 Wochen', wochen: 6, ab: 'angebot_gesendet' }, { titel: '+3 Monate', monate: 3, ab: 'angebot_gesendet' }] },
+    { name: 'angebot_nachfassen', titel: 'Nachfassen am', art: 'datum', gruppe: 'Angebot', datumVorschlaege: [{ titel: '+1 Woche', wochen: 1, ab: 'angebot_gesendet' }, { titel: '+2 Wochen', wochen: 2, ab: 'angebot_gesendet' }, { titel: '+1 Monat', monate: 1, ab: 'angebot_gesendet' }] },
+    { name: 'auftrag_datum', titel: 'beauftragt am', art: 'datum', gruppe: 'Auftrag' },
+    { name: 'auftrag_durch', titel: 'durch', art: 'auswahl', gruppe: 'Auftrag', optionen: opt([['', '–'], ['schreiben', 'Schreiben'], ['mail', 'Mail'], ['muendlich', 'mündlich'], ['vertrag', 'mit Vertrag']]) },
+    { name: 'auftrag_umfang', titel: 'Umfang', art: 'text', gruppe: 'Auftrag' },
+    { name: 'vertrag_datum', titel: 'Vertrag vom', art: 'datum', gruppe: 'Vertrag' },
+    { name: 'vertrag_bh', titel: 'unterschrieben Bauherr:in', art: 'ja_nein', gruppe: 'Vertrag' },
+    { name: 'vertrag_buero', titel: 'unterschrieben Büro', art: 'ja_nein', gruppe: 'Vertrag' },
+    { name: 'vertrag_ablage', titel: 'abgelegt', art: 'text', gruppe: 'Vertrag' },
+    { name: 'abrechnung_notiz', titel: 'Notiz zur Abrechnung', art: 'text', gruppe: 'Abrechnung', kartenBreite: 6 },
+    { name: 'abgelehnt_datum', titel: 'abgelehnt am', art: 'datum', gruppe: 'Abrechnung', wenn: { status: ['abgelehnt'] } },
+    { name: 'abgelehnt_grund', titel: 'Grund', art: 'text', gruppe: 'Abrechnung', wenn: { status: ['abgelehnt'] } },
+    { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Notiz' },
+  ],
+};
+
+/** Einstellungen der App (einmal im Büro, wie bisher unter ⚙ → Diese App): Stundensatz des Büros, Rechnungsnummer, Zahlungsziel. */
+export const HONORAR_EINSTELLUNG_ID = '00000000-0000-4000-8000-0000000b0a01';
+export const honorarEinstellung: ObjektModell = {
+  name: 'honorar_einstellung', titel: 'Einstellungen Honorar', titelMehrzahl: 'Einstellungen Honorar', anzeigeFeld: 're_muster', einzeln: HONORAR_EINSTELLUNG_ID, rechte: NUR_BUEROLEITUNG,
+  felder: [
+    { name: 'satz', titel: 'Stundensatz des Büros (€, wenn bei der Person keiner steht)', art: 'zahl', gruppe: 'Zeiten' },
+    { name: 're_muster', titel: 'Rechnungsnummer ({jahr}, {jahr2}, {lfd:03})', art: 'text', gruppe: 'Rechnungen' },
+    { name: 'zahlungsziel', titel: 'Zahlungsziel (Tage)', art: 'zahl', gruppe: 'Rechnungen', kartenBreite: 2 },
+  ],
+};
+
+/** Nebenkosten nach Aufwand (§ 14): Plotaufträge, Fahrten, Sonstiges – je Auftrag. */
+export const honorarNk: ObjektModell = {
+  name: 'honorar_nk', titel: 'Nebenkosten', titelMehrzahl: 'Nebenkosten', anzeigeFeld: 'text', sortierFeld: 'datum', projektFeld: 'projekt', rechte: NUR_BUEROLEITUNG,
+  felder: [
+    { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
+    { name: 'auftrag', titel: 'Auftrag', art: 'verweis', ziel: 'honorar_auftrag', pflicht: true },
+    { name: 'datum', titel: 'Datum', art: 'datum', inListe: true, breite: 100 },
+    { name: 'art', titel: 'Art', art: 'auswahl', inListe: true, breite: 120, optionen: opt([['plot', 'Plotauftrag'], ['fahrt', 'Fahrt'], ['sonst', 'Sonstiges']]) },
+    { name: 'text', titel: 'Was', art: 'text', inListe: true, breite: 240 },
+    { name: 'betrag', titel: 'Betrag (€ netto)', art: 'zahl', inListe: true, breite: 110 },
+  ],
+};
+
+export const LPH_TITEL = Object.fromEntries(LPH.map(([k, t]) => [k, t]));
+
+export const honorar: Beipackzettel = {
+  id: 'honorar',
+  zeichen: 'euro',
+  farbe: '#7c3aed',
+  name: 'Honorar',
+  version: '0.1.0',
+  beschreibung: 'Die Aufträge des Büros je Projekt – Anfrage, Angebot, Auftrag, Vertrag und Abrechnung; Honorar nach HOAI, nach Aufwand oder pauschal, mit dem Abgleich der Zeiten.',
+  braucht: ['projekte', 'adressen', 'zeiten'],
+  handy: 'ansicht',
+  objekte: [honorarAuftrag, honorarNk, honorarEinstellung],
+  ansichten: [
+    { id: 'auftraege', titel: 'Aufträge', abschnitt: 'Honorar', zeichen: 'euro', objekt: 'honorar_auftrag', brauchtProjekt: true,
+      hilfe: 'Je Projekt die Aufträge des Büros. Rechts der Auftrag: oben die Stufen (Anfrage → Angebot → Auftrag → Vertrag → Abrechnung → Abgeschlossen), darunter die Grundlagen und die Berechnung.\n\nNach HOAI: anrechenbare Kosten, Honorarzone und Honorarsatz (0 = Basishonorarsatz, 100 = oberer Honorarsatz) ergeben das Honorar für 100 % der Leistungen; die Leistungsphasen tragen ihren Anteil nach § 34 Abs. 3 (LPh 1 2 % · 2 7 % · 3 15 % · 4 3 % · 5 25 % · 6 10 % · 7 4 % · 8 32 % · 9 2 %). Nicht beauftragte Phasen fallen weg. Seit 2021 ist die HOAI kein verbindliches Preisrecht mehr – die Werte sind die übliche Orientierung.\n\nJe Phase steht, wie viel erbracht ist (für Abschläge) und was die Zeiterfassung dafür zeigt; übersteigt der Aufwand das Honorar, steht ein Hinweis da.' },
+    { id: 'nebenkosten', titel: 'Nebenkosten', abschnitt: 'Honorar', zeichen: 'liste', objekt: 'honorar_nk', brauchtProjekt: true,
+      hilfe: 'Nebenkosten nach Aufwand (§ 14 HOAI) je Auftrag: Plotaufträge, Fahrten, Sonstiges. Sie zählen bei Aufträgen mit „Nebenkosten nach Aufwand“.' },
+    { id: 'einstellungen', titel: 'Einstellungen', abschnitt: 'Büro', zeichen: 'einstellungen', objekt: 'honorar_einstellung', einstellungen: 'honorar_einstellung',
+      hilfe: 'Stundensatz des Büros (für die Kosten der Zeiten, wenn bei der Person keiner steht), Muster der Rechnungsnummer und Zahlungsziel.' },
+  ],
+};

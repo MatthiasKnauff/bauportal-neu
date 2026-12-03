@@ -1,6 +1,7 @@
 // Grundausstattung: was nach dem Anlegen des Schemas als Daten da sein muss –
 // die Rechte ab Werk (aus den Beipackzetteln), die Bürodaten und die Übernahme älterer Stände.
 import { ZEIT_EINSTELLUNG_ID } from '../module/zeiten/beipackzettel';
+import { HONORAR_EINSTELLUNG_ID } from '../module/honorar/beipackzettel';
 import { ARBEITSZEIT_AB_WERK } from '../module/zeiten/rechnen';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
@@ -71,6 +72,7 @@ export async function grundausstattung(db: Db, register: Modulregister): Promise
     stellen: PLAN_AB_WERK.stellen.join(', '), phasen: zeilenText(PLAN_AB_WERK.phasen), planarten: zeilenText(PLAN_AB_WERK.planarten), kennungen: zeilenText(PLAN_AB_WERK.kennungen),
     stichworte: zeilenText(PLAN_AB_WERK.stichworte), max_mb: PLAN_AB_WERK.maxMb, betreff: PLANVERSAND_VORLAGE.betreff, text: PLANVERSAND_VORLAGE.text });
   // Zeiten wie bisher: Takt 15 Minuten, Mo–Do 08:00–16:30 mit 30 Minuten Pause ab 13:00, Fr 08:00–14:00
+  if (!(await db.query('select 1 from o_honorar_einstellung where id = $1', [HONORAR_EINSTELLUNG_ID])).rowCount) await system('honorar_einstellung', HONORAR_EINSTELLUNG_ID, { re_muster: '{jahr}-{lfd:03}', zahlungsziel: 14 });
   if (!(await db.query('select 1 from o_zeit_einstellung where id = $1', [ZEIT_EINSTELLUNG_ID])).rowCount) await system('zeit_einstellung', ZEIT_EINSTELLUNG_ID, { takt: '15', arbeitszeit: JSON.stringify(ARBEITSZEIT_AB_WERK), antrag_pflicht: true });
   // Versandstelle: zurückhaltend voreingestellt – Erinnerungen einmal am Tag um 07:00
   if (!(await db.query('select 1 from o_mailserver where id = $1', [MAILSERVER_ID])).rowCount) await system('mailserver', MAILSERVER_ID, { port: 587, sicherheit: 'starttls', buendeln: 'tag', uhrzeit: '07:00' });

@@ -73,6 +73,8 @@ export interface ObjektModell {
   eigenFeld?: string;
   /** Abschnitte der Karte, die zunächst zugeklappt sind (z. B. „Firma / Rechnung“ bei Adressen). */
   eingeklappt?: string[];
+  /** Abschnitte, die beim Anlegen nicht im Fenster stehen – sie kommen erst später dran (z. B. die Stufen eines Honorarauftrags). */
+  neuOhne?: string[];
   /** Abschnitte mit eigenem Fenster (z. B. die Ausschreibungsdaten am Projekt): Sie stehen nur dort (Karte mit nurGruppen), nicht noch
    *  einmal in der allgemeinen Karte des Objekts – keine Doppelungen. */
   eigeneFenster?: string[];

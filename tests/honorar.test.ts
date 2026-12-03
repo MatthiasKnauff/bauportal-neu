@@ -1,0 +1,56 @@
+// Honorar (wie bisher, HOAI 2021 Gebäude): Honorartafel mit Zwischenwerten, anrechenbare Kosten, Phasen, Umbau, Nebenkosten,
+// Abgleich mit den Zeiten, Abschlagsrechnung und Rechnungsnummer.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { abrechnung, anrechenbar, auftragAus, aufrunden, phasenLesen, rechne, reNummer, satzText, tafel, zahl } from '../src/module/honorar/rechnen';
+
+test('Honorartafel § 35: Tafelwerte, Zwischenwerte linear, außerhalb frei', () => {
+  assert.deepEqual(tafel(500000, 3), [62900, 78449]);
+  assert.deepEqual(tafel(400000, 3), [51440.5, 64156.5]);
+  assert.equal(tafel(20000, 3), null);
+  assert.equal(tafel(30000000, 3), null);
+});
+
+test('§ 33 Abs. 2: KG 400 bis 25 % voll, darüber zur Hälfte', () => {
+  assert.equal(anrechenbar(400000, 150000), 525000);
+  assert.equal(anrechenbar(400000, 80000), 480000);
+});
+
+test('Zahlen und Satz wie getippt', () => {
+  assert.deepEqual(['850.000,50', '850000,5', '1.250.000', '12 %', ''].map((x) => zahl(x)), [850000.5, 850000.5, 1250000, 12, 0]);
+  assert.deepEqual([0, 50, 100, 25].map((s) => satzText(s, true)), ['Basishonorarsatz', 'Mittelsatz', 'oberer Honorarsatz', '25 % der Spanne']);
+});
+
+test('Honorar: Phasen nach § 34, ohne LPh 9 98 %, Umbau und Nebenkosten pauschal, Warnung beim Aufwand', () => {
+  const lph = phasenLesen('');
+  lph.lph9!.an = false; lph.lph1!.erbracht = 100; lph.lph2!.erbracht = 50;
+  const a = auftragAus({ art: 'hoai', kosten: 500000, zone: 3, satz: 0, umbau: 20, lph: JSON.stringify(lph), nk_art: 'pauschal', nk_p: 5 });
+  const k = rechne(a, { lph1: { min: 6000, kosten: 6000, abrechnung: 0 } });
+  assert.equal(k.grund, 62900);
+  assert.equal(k.summeLph, 61642);   // 98 %
+  assert.equal(k.umbau, 12328.4);
+  assert.equal(k.nk, 3698.52);
+  assert.equal(k.netto, 77668.92);
+  assert.equal(k.brutto, Math.round(77668.92 * 1.19 * 100) / 100);
+  assert.ok(k.warnungen.some((w) => /Grundlagenermittlung: Aufwand 6\.000 € übersteigt/.test(w)));
+  // Abschlag: LPh 1 voll, LPh 2 halb, abzüglich einer früheren Rechnung
+  const r = abrechnung(a, k, [{ nr: '2026-001', art: 'abschlag', datum: '2026-11-01', betrag: 1000 }]);
+  assert.equal(r.lph, 1258 + 2201.5);
+  assert.equal(r.umbau, Math.round(3459.5 * 0.2 * 100) / 100);
+  assert.equal(r.betrag, Math.round((3459.5 + 691.9 + (3459.5 + 691.9) * 0.05 - 1000) * 100) / 100);
+});
+
+test('nach Aufwand und pauschal', () => {
+  const s = rechne(auftragAus({ art: 'stunden', nk_art: 'aufwand' }), { lph5: { min: 600, kosten: 700, abrechnung: 900 } }, 120);
+  assert.deepEqual([s.summeLph, s.nk, s.netto], [900, 120, 1020]);
+  const p = auftragAus({ art: 'pauschal', pauschal: 10000, nk_p: 0 });
+  const k = rechne(p);
+  assert.equal(abrechnung(p, k, [], 40).betrag, 4000);
+  assert.equal(aufrunden(16), 30);
+});
+
+test('Rechnungsnummer nach dem Muster des Büros', () => {
+  assert.equal(reNummer('{jahr}-{lfd:03}', 2026, 7), '2026-007');
+  assert.equal(reNummer('HR{jahr2}/{lfd}', 2026, 7), 'HR26/7');
+  assert.equal(reNummer('', 2026, 12), '2026-012');
+});
