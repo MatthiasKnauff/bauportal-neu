@@ -251,8 +251,8 @@ export function PlaeneAnsicht(): JSX.Element {
   };
 
   /** ein Feld des Plotauftrags (Baustein Feld) – ohne eigene Überschrift, die steht über der Gruppe */
-  const plotEingabe = (name: keyof PlotOptionen) => { const f = PLOT_FELDER.find((x) => x.name === name)!;
-    return <div class={`pl-plot-feld pl-plot-${name}`}><FeldEingabe feld={f} wert={plot()[name] as Wert} onWert={(w) => plotFeld(name, w)} /></div>; };
+  const plotEingabe = (name: keyof PlotOptionen, ohneBeschriftung = false) => { const f = PLOT_FELDER.find((x) => x.name === name)!;
+    return <div class={`pl-plot-feld pl-plot-${name}`}><FeldEingabe feld={f} wert={plot()[name] as Wert} ohneBeschriftung={ohneBeschriftung} onWert={(w) => plotFeld(name, w)} /></div>; };
   const z = createMemo(() => nachId().get(gewaehlt() ?? ''));
   const adresse = (pfad: string, l = false) => `/api/ablage/datei?projekt=${projekt()!.id}&pfad=${encodeURIComponent(pfad)}${l ? '&laden=1' : ''}`;
   const leer = (text: string) => <div class="mitte"><p class="still-text">{text}</p></div>;
@@ -349,8 +349,8 @@ export function PlaeneAnsicht(): JSX.Element {
             <section><h4>Ausführung</h4>
               <div class="pl-plot-reihe">{plotEingabe('saetze')}{plotEingabe('farbe')}</div>
               <div class="pl-plot-schalter">{plotEingabe('foto')}{plotEingabe('gefaltet')}{plotEingabe('gelocht')}</div></section>
-            <section><h4>Lieferung</h4>{plotEingabe('lieferung')}<Show when={plot().lieferung === 'baustelle'}>{plotEingabe('adresse')}</Show></section>
-            <section><h4>Hinweis an den Plotdienst</h4>{plotEingabe('hinweis')}</section>
+            <section><h4>Lieferung</h4>{plotEingabe('lieferung', true)}<Show when={plot().lieferung === 'baustelle'}>{plotEingabe('adresse')}</Show></section>
+            <section><h4>Hinweis an den Plotdienst</h4>{plotEingabe('hinweis', true)}</section>
             <p class="pl-plot-kurz">{gewaehlte().length} {gewaehlte().length === 1 ? 'Plan' : 'Pläne'} · {plot().saetze || 1} {Number(plot().saetze) === 1 ? 'Satz' : 'Sätze'} · {plot().farbe === 'sw' ? 'schwarz-weiß' : 'Farbe'}{plot().foto ? ' · Fotodruck' : ''}{plot().gefaltet ? ' · gefaltet' : ''}{plot().gelocht ? ' · gelocht' : ''}</p>
           </div>
         </Dialog>
