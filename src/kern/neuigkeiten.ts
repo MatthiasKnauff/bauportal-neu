@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-03-kontext-baum', zeit: '2026-12-03T07:00', stand: 'NEU', titel: 'Rechte Maustaste in der Gliederung links und an Karten',
+  { id: '2026-12-03-kontext-baum', zeit: '2026-12-03T07:00', stand: '0795f64', titel: 'Rechte Maustaste in der Gliederung links und an Karten',
     text: 'Wie bisher: rechte Maustaste auf einem Knoten der Gliederung links – Anzeigen, „Neu hier …“ (bekommt die Werte des Knotens), „Alle hier wählen“, Gemeinsam bearbeiten, Excel und Drucken für genau diese Gruppe; dazu Auf- und Zuklappen, auch mit allem darunter. Im Ordnerbaum der Dateien: Öffnen. In der Kartenansicht hat jede Karte dasselbe Menü wie die Zeile der Tabelle (Öffnen, eigenes Fenster, Duplizieren, Löschen).' },
   { id: '2026-12-03-waermeschutz', zeit: '2026-12-03T06:30', stand: '2e0d69d', app: 'waermeschutz', ansicht: 'bauteile', titel: 'Neue App Wärmeschutz: Bauteilnachweis mit Tauwasser und GModG Anlage 7',
     text: 'Wie bisher der Bauteilnachweis: Abfolge Grundlagen → Bauteile → Prüfung → Nachweis. Die Bauteile zeigen auf die Aufbauten des Gebäudemodells („Aus dem Gebäudemodell“ legt sie an, die Fläche kommt mit); die Schichten stehen in der Karte, mit Baustoff aus dem neuen Katalog „Baustoffe“ (491 Einträge, Verwaltung → Updates) und Gefach (Sparren, Ständer). Gerechnet wird sofort: U-Wert mit Gefachen, Temperaturverlauf, Tauwasser nach Glaser, fRsi, Phasenverschiebung. Geprüft gegen Anlage 7 je Maßnahme (oder BEG, Effizienzhaus, Passivhaus, Nachbarländer), mit 10-%-Regel und Fassung nach Antragsdatum. Nachweis als PDF. Bitte ansehen: ein Bauteil mit Aufbau öffnen und eine Schicht ändern.' },
