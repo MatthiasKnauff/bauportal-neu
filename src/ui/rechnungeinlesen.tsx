@@ -14,7 +14,7 @@ import { lvAusTabelle } from '../module/ava/lvexcel';
 import type { Vorschlag } from '../module/ava/lvlesen';
 import { nachOz } from '../module/ava/rechnung';
 import { rechnungAusDatei, rechnungKette, type Auslese, type LeseZeile } from '../module/ava/rechnungimport';
-import { MengenTabelle } from './aufmasseinlesen';
+import { MengenTabelle, mengenBefehle } from './aufmasseinlesen';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { base64, dateiWaehlen, tabelleWaehlen } from './baukasten/dateiwahl';
 import { Dialog } from './baukasten/dialog';
@@ -30,14 +30,14 @@ const [offen, setOffen] = createSignal<{ projekt: string; lv: string | null } | 
 /** Öffnet das Einlesen – lv: der gewählte Auftrag (sonst wird er nach der Firma vorgeschlagen). */
 export function rechnungEinlesen(projekt: string, lv: string | null = null): void { setOffen({ projekt, lv }); }
 
-interface Quelle { name: string; r: ERechnung; titel: Vorschlag[]; auslese?: Auslese; datei?: File; text: string; erechnung: boolean }
+export interface Quelle { name: string; r: ERechnung; titel: Vorschlag[]; auslese?: Auslese; datei?: File; text: string; erechnung: boolean }
 const NEU = 'neu';
 const lvName = (id: string) => { const l = sicht.lv?.[id]; return l ? [l.werte.nummer, l.werte.name].filter(Boolean).join(' · ') : ''; };
 const auftragVon = (lv: string) => lebende('angebot').find((a) => a.werte.lv === lv && a.werte.beauftragt === true);
 const eur = (n: number | null) => (n == null ? '–' : `${n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`);
 
 /** Eine Datei lesen: E-Rechnung (Daten der Firma) und – bei PDF, Scan, Foto, Word – Text und Stellen über den Dateidienst. */
-async function lesen(f: File): Promise<Quelle | null> {
+export async function lesen(f: File): Promise<Quelle | null> {
   const bytes = new Uint8Array(await f.arrayBuffer());
   const xml = /\.(pdf|xml)$/i.test(f.name) ? await eRechnungXml(bytes) : null;
   const e = xml ? eRechnungLesen(xml) : null;
@@ -175,4 +175,24 @@ function Fenster(p: { projekt: string; lv: string | null; onZu: () => void }) {
 
 export function RechnungEinlesen() {
   return <Show when={offen()} keyed>{(o) => <Fenster projekt={o.projekt} lv={o.lv} onZu={() => setOffen(null)} />}</Show>;
+}
+
+/** Die Rechnung der Firma zu einer schon angelegten Rechnung (wie bisher Schritt 1 „PDF lesen“): Stellen der Zahlen für „Prüfen im
+ *  Dokument“, leere Angaben (Nummer, Datum, gefordert) und die Mengen laut Firma aus der Datei – ein Schritt; danach das Original. */
+export function belegDazu(r: Zeile): void {
+  dateiWaehlen(`.xml,${DOKUMENTE}`, async (f) => {
+    const x = await lesen(f);
+    if (!x) { hinweis(`„${f.name}“ lässt sich nicht als Rechnung lesen.`, { art: 'fehler' }); return; }
+    const lvId = String(r.werte.lv ?? ''), lv = sicht.lv?.[lvId];
+    const w = r.werte, leer = (v: unknown) => v == null || v === '';
+    const kopf = { ...(leer(w.nummer) && x.r.nummer ? { nummer: x.r.nummer } : {}), ...(leer(w.datum) && x.r.datum ? { datum: x.r.datum } : {}), ...(leer(w.betrag) && x.r.netto ? { betrag: x.r.netto } : {}),
+      ...(x.auslese ? { auslese: JSON.stringify(x.auslese) } : {}) };
+    const pos = nachOz(lebende('lv_position').filter((q) => q.werte.lv === lvId));
+    const da = new Map(lebende('rechnungsmenge').filter((m) => m.werte.rechnung === r.id).map((m) => [String(m.werte.position), m]));
+    const t = mengenZuordnen(x.r.zeilen.filter((z) => z.oz).map((z) => ({ oz: z.oz, menge: z.menge })), pos).treffer;
+    const m = lv ? mengenBefehle(t, lv, r.id, da) : [];
+    ausfuehrenMehrere([...(Object.keys(kopf).length ? [{ objekt: 'rechnung', art: 'aendern' as const, objektId: r.id, werte: kopf }] : []), ...m], `Rechnung der Firma gelesen: ${f.name}`);
+    hinweis(`${f.name} gelesen${m.length ? ` – ${m.length} ${m.length === 1 ? 'Menge' : 'Mengen'} laut Firma` : ''}${x.auslese ? ', Zahlen im Dokument gefunden' : ''}.`);
+    if (/\.(pdf|jpe?g|png|webp|tiff?)$/i.test(f.name)) dokumenteAblegen([f], { zu: { objekt: 'rechnung', id: r.id, titel: 'Rechnung', art: r.werte.art === 'schluss' ? 'schlussrechnung' : 'rechnung' }, direkt: true });
+  });
 }

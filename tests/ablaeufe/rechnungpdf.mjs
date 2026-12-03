@@ -67,5 +67,16 @@ const werte = await dok.locator('.re-dok-wert').allInnerTexts();
 ok(werte.includes('110,00') && werte.includes('1.375,00') && werte.includes('2.175,00') && werte.some((w) => /^Zahlbetrag lt\. Prüfung: [\d.]+,\d\d €$/.test(w)), 'im Dokument: geprüfte Menge, GP, Netto und Zahlbetrag rot: ' + werte.join(' | '));
 ok(await dok.locator('.re-dok-strich').count() === 3 && /3 Korrekturen/.test(await dok.locator('summary').innerText()), 'drei Zahlen der Firma durchgestrichen');
 await dok.scrollIntoViewIfNeeded(); await a.screenshot({ path: '/tmp/pruef/rechnung-dokument.png' });
+// zu einer schon angelegten Rechnung die Rechnung der Firma dazulegen (wie bisher Schritt 1 „PDF lesen“)
+const r2 = crypto.randomUUID();
+await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'rechnung', art: 'anlegen', objektId: r2, werte: { projekt, lv: lv.id, firma, art: 'abschlag', datum: '2026-12-02', eingang: '2026-12-03', status: 'offen' } }] } });
+await a.waitForTimeout(800);
+await a.locator('.am-rechnung').last().click(); await a.waitForTimeout(600);
+const [fc2] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('button', { name: 'Rechnung der Firma dazulegen …' }).click()]);
+await fc2.setFiles('/tmp/pruef/rechnung-pinsel.pdf'); await a.waitForTimeout(6000);
+{ const o2 = await S(), x = o2.rechnung.find((y) => y.id === r2);
+  ok(x.werte.nummer === 'R-2026-77' && x.werte.betrag === 2300 && x.werte.datum === '2026-12-02' && !!x.werte.auslese, 'dazugelegt: leere Angaben aus der Datei, Datum bleibt, Stellen gemerkt');
+  ok(o2.rechnungsmenge.filter((y) => !y.geloescht && y.werte.rechnung === r2).length === 2 && o2.dokument.some((y) => !y.geloescht && y.werte.bezug === r2), 'Mengen laut Firma und Original bei der Rechnung'); }
+ok(await a.locator('details.re-dok').count() === 1 && await a.getByRole('button', { name: 'Rechnung der Firma dazulegen …' }).count() === 0, 'Dokument in der Karte, Knopf weg');
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

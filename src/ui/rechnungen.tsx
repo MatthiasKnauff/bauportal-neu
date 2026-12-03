@@ -22,8 +22,8 @@ import { druckOeffnen } from './druck';
 import { eur, lvZeiger, setLvZeiger } from './lvbearbeiten';
 import { LvListe } from './lvliste';
 import { abschliessen, aufmassVon, epVon, leistungJetzt, neueRechnung, rechnungenVon, setRechnungWahl, zeilenDer, zuruecknehmbar, zuruecknehmen } from './rechnungpruefen';
-import { rechnungEinlesen } from './rechnungeinlesen';
-import { RechnungImDokument } from './rechnungdokument';
+import { belegDazu, rechnungEinlesen } from './rechnungeinlesen';
+import { RechnungImDokument, dokumentDer } from './rechnungdokument';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht, wirksameWerte } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
@@ -47,6 +47,7 @@ function Kopf(p: { r: Zeile }): JSX.Element {
       <RFeld r={p.r} n="nummer" /><RFeld r={p.r} n="datum" /><RFeld r={p.r} n="eingang" />
       <RFeld r={p.r} n="betrag" titel={ketteVon(p.r) === null ? 'gefordert netto in €' : 'gefordert netto (Leistungsstand kumuliert) in €'} />
       <Show when={p.r.werte.art === 'schluss'}><RFeld r={p.r} n="abnahme" /></Show>
+      <Show when={!dokumentDer(p.r) && darfSchreiben(p.r)}><p><button type="button" class="knopf klein" title="PDF, Scan oder Foto der Rechnung: Angaben, Mengen laut Firma und die Stellen der Zahlen für „Prüfen im Dokument“" onClick={() => belegDazu(p.r)}>Rechnung der Firma dazulegen …</button></p></Show>
       <Show when={frist()}><p class="re-frist"><span class="pille" classList={{ rot: !istGeprueft(p.r) && frist() < heute() }}>Prüffrist bis {datumText(frist())}</span>
         <small class="still-text">{p.r.werte.art === 'schluss' ? '30 Tage, § 16 Abs. 3 VOB/B' : '21 Tage, § 16 Abs. 1 VOB/B'}</small></p></Show>
     </div>
