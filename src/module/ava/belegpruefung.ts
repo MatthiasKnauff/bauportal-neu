@@ -1,10 +1,11 @@
 // Rechnung prüfen im Dokument (wie bisher, GO 17.11.2026 K1 N1): was über die Rechnung der Firma gezeichnet wird – geprüfte Menge,
 // Auftrags-EP und neuer Gesamtpreis über der durchgestrichenen Zahl der Firma, Netto ebenso, darunter „Zahlbetrag lt. Prüfung“, dazu
 // ✔/✘ je Zeile. Reine Rechnung aus der Abrechnung (freigabe.ts) und den Stellen vom Einlesen – Oberfläche und Prüf-PDF zeichnen dasselbe.
+import type { Anlagequelle, Marke } from '../../kern/druck';
 import type { Werte } from '../../kern/modell';
 import { geprueft, standAus, zeilenBis } from './aufmass';
 import { ozSchluessel } from './aufmasslesen';
-import { epAus, leistungAus, type Abrechnung } from './freigabe';
+import { BRAUCHT, abrechnungAus, epAus, leistungAus, type Abrechnung } from './freigabe';
 import { bedingungenAus, leiter } from './rechnung';
 import type { Auslese, Rahmen } from './rechnungimport';
 
@@ -51,3 +52,21 @@ export function pruefMarken(d: Abrechnung, r: E): { korrekturen: Korrektur[]; ze
   }
   return { korrekturen, zeichen };
 }
+
+/** Dieselben Marken als Anmerkungen im PDF (Prüf-PDF der Rechnungsfreigabe): Zahl der Firma durchgestrichen, darüber rot der geprüfte Wert. */
+export function markenAus(m: ReturnType<typeof pruefMarken>): Marke[] {
+  const rot = '#c62828', aus: Marke[] = [];
+  for (const k of m.korrekturen) {
+    const [x0, y0, x1, y1] = k.rahmen, mitte = (y0 + y1) / 2, h = Math.max(0.011, y1 - y0);
+    if (!k.ohneStrich) aus.push({ seite: k.seite, art: 'strich', x0, y0: mitte, x1, y1: mitte, farbe: rot });
+    aus.push(k.ohneStrich ? { seite: k.seite, art: 'text', x0, y0, x1, y1, text: k.text, farbe: rot, gross: true }
+      : { seite: k.seite, art: 'text', x0: Math.max(0, x1 - 0.3), y0: y0 - h * 1.15, x1, y1: y0 - 0.001, text: k.text, farbe: rot, gross: !!k.summe });
+  }
+  for (const z of m.zeichen) aus.push({ seite: z.seite, art: z.ok ? 'haken' : 'kreuz', x0: z.x, y0: z.y - 0.006, x1: z.x + 0.014, y1: z.y + 0.006, farbe: z.ok ? '#1f9d4c' : '#e02424' });
+  return aus;
+}
+
+export const ANLAGEN: Record<string, Anlagequelle> = {
+  // die Rechnung der Firma (Dokument an der Rechnung) mit den Korrekturen der Prüfung – hinten an der Rechnungsfreigabe
+  'ava.rechnung_firma': { bezug: 'rechnung', braucht: BRAUCHT, marken: (hole, r) => markenAus(pruefMarken(abrechnungAus(hole, r), r)) },
+};

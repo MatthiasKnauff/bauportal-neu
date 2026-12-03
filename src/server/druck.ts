@@ -2,20 +2,20 @@
 // Druckdienst (Hilfscontainer mit Chromium) daraus das PDF machen. Gelesen wird als der Benutzer – wer ein Objekt
 // nicht sehen darf, bekommt auch keinen Ausdruck davon.
 import { createHash } from 'node:crypto';
-import { DRUCKQUELLEN } from '../module/druckquellen';
+import { ANLAGEN, DRUCKQUELLEN } from '../module/druckquellen';
 import { wirksam } from '../kern/erben';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import { angeheftet, druckZiel } from '../kern/skizze';
 import { bilderDaten } from './bild';
-import { LAYOUT, briefbogenArt, briefbogenUnterlegt, layoutAus, papierNachInhalt, alleBloecke, ohneTeile, dateiname, druckSeite, druckSeiten, listenfolge, passt, uebertragMasse, uebertragSkript, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
+import { type Marke, LAYOUT, briefbogenArt, briefbogenUnterlegt, layoutAus, papierNachInhalt, alleBloecke, ohneTeile, dateiname, druckSeite, druckSeiten, listenfolge, passt, uebertragMasse, uebertragSkript, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
 import { Eingabefehler, KENNUNG, type ObjektModell, type Werte } from '../kern/modell';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { alsBenutzer, darf, spalte, tabelle, type Absender, type Db, type Verbindung } from './db';
 import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
 import { briefbogenRaender, buerodatei, logoDaten } from './buerodatei';
-import { Dienstfehler, ablageHindernis, ablegen, dienst, geheimnisLesen, geheimnisLoeschen, geheimnisSetzen, ordnerZurRolle, platzhalterAus, type Projektdaten } from './ablage';
+import { Dienstfehler, ablageHindernis, ablegen, dienst, originalLesen, geheimnisLesen, geheimnisLoeschen, geheimnisSetzen, ordnerZurRolle, platzhalterAus, type Projektdaten } from './ablage';
 import type { Benutzer } from './anmeldung';
 
 /** Zeile aus der Datenbank -> Werte des Modells (Zahlen kommen als Text an). */
@@ -37,7 +37,7 @@ async function layoutLaden(c: Verbindung, register: Modulregister, e: Einstellun
   return { layout: z ? layoutAus(z.id as string, werteAus(lm, z)) : undefined, variablen };
 }
 
-export async function seiteBauen(db: Db, register: Modulregister, wer: Absender, ausdruckId: string, objektId: string, ohne: string[] = [], mitSkizze = false): Promise<{ html: string; briefbogen?: { daten: Buffer; alle: boolean }; name: string; projekt: string | null; projektdaten: Projektdaten | undefined; ordner: string; d: Druckdaten; e: Einstellungen; unterschrieben: boolean }> {
+export async function seiteBauen(db: Db, register: Modulregister, wer: Absender, ausdruckId: string, objektId: string, ohne: string[] = [], mitSkizze = false): Promise<{ html: string; briefbogen?: { daten: Buffer; alle: boolean }; anlagen: { daten: Buffer; marken: Marke[] }[]; name: string; projekt: string | null; projektdaten: Projektdaten | undefined; ordner: string; d: Druckdaten; e: Einstellungen; unterschrieben: boolean }> {
   const a = register.ausdrucke.find((x) => x.id === ausdruckId);
   if (!a) throw new Ablehnung('Diesen Ausdruck gibt es nicht');
   const m = register.modell(a.objekt)!;
@@ -96,7 +96,7 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
     }
     // Berechnete Blöcke: was ihre Druckquellen brauchen, einmal lesen (als der Benutzer) – gerechnet wird wie im Browser
     const geholt = new Map<string, { id: string; werte: Werte }[]>();
-    const braucht = alleBloecke(a).flatMap((b) => (b.art === 'berechnet' ? DRUCKQUELLEN[b.quelle]?.braucht ?? [] : []));
+    const braucht = alleBloecke(a).flatMap((b) => (b.art === 'berechnet' ? DRUCKQUELLEN[b.quelle]?.braucht ?? [] : b.art === 'anlage' ? ANLAGEN[b.quelle]?.braucht ?? [] : []));
     for (const x of braucht) {
       if (x.aus) continue;
       const wert = x.fest ?? String(x.wert === 'id' ? objektId : werte[x.wert] ?? ''), k = `${x.objekt}|${x.feld}|${wert}`;
@@ -134,7 +134,13 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
     const ordner = rolle && projektId ? await ordnerZurRolle(c, rolle, { projekt: projektId }, await platzhalterAus(c, register, m.name, objektId, werte, String(pz?.nummer ?? ''))) : '';
     // die Skizze über diesem Ausdruck (eigene Ebene) – nur auf Wunsch, so wie der Benutzer sie sehen darf
     const skizze = mitSkizze ? angeheftet((await c.query('select * from o_skizzenstrich where ziel = $1 and not geloescht order by zeit, id', [druckZiel(a.id, objektId)])).rows.map((z) => ({ werte: werteAus(register.modell('skizzenstrich')!, z) }))) : [];
-    return { werte, buero, projekt, namen, ziele, kinder, e, bildIds, projektId, projektdaten, projektwerte, geholt, ordner, skizze, lay: await layoutLaden(c, register, e) };
+    // Anlagen: das jüngste PDF mit diesem Bezug am Eintrag, so wie der Benutzer es sehen darf (gelesen wird es nach dem Lesen der Daten)
+    const anlagen = new Map<string, { projekt: string; ort: string; pfad: string; name: string }>();
+    for (const b of alleBloecke(a)) if (b.art === 'anlage' && ANLAGEN[b.quelle] && e[`${b.id}.aus`] !== 'ja') {
+      const d = (await c.query("select projekt, ort, pfad, name from o_dokument where bezug_objekt = $1 and bezug = $2 and not geloescht and lower(name) like '%.pdf' order by eingang desc nulls last, id desc limit 1", [ANLAGEN[b.quelle]!.bezug, objektId])).rows[0];
+      if (d) anlagen.set(b.id, d);
+    }
+    return { werte, buero, projekt, namen, ziele, kinder, e, bildIds, projektId, projektdaten, projektwerte, geholt, ordner, skizze, anlagen, lay: await layoutLaden(c, register, e) };
   });
   // Im PDF steckt das Vorschaubild selbst – der Druckdienst lädt nichts nach
   const bilder = new Map<string, string>();
@@ -145,6 +151,15 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
   const d: Druckdaten = { ...t.lay, werte: t.werte, buero: t.buero, logo: await logoDaten(db), projekt: t.projekt, projektwerte: t.projektwerte, verweis: (ziel, id) => t.namen.get(`${ziel}:${id}`) ?? '', zielwerte: (ziel, id) => t.ziele.get(`${ziel}:${id}`), kinder: (id) => t.kinder.get(id) ?? [], modell: (o) => register.modell(o)!, bild: (id, objekt) => (objekt === 'bild' ? unterschriften.get(id) : bilder.get(id)) ?? '',
     berechnet: (blockId) => { const b = alleBloecke(a).find((x) => x.id === blockId); const q = b?.art === 'berechnet' ? DRUCKQUELLEN[b.quelle] : undefined;
       return q ? q.tabellen((o, f, w) => t.geholt.get(`${o}|${f}|${w}`) ?? [], { id: objektId, werte: t.werte }) : []; } };
+  d.anlage = (blockId) => t.anlagen.get(blockId)?.name;
+  // Anlagen: das Dokument im Original und die Anmerkungen der Anlagequelle (hinten ans PDF, pdfVon)
+  const anlagen: { daten: Buffer; marken: Marke[] }[] = [];
+  for (const b of alleBloecke(a)) {
+    const x = b.art === 'anlage' ? t.anlagen.get(b.id) : undefined; if (!x || b.art !== 'anlage') continue;
+    const teile: Buffer[] = [];
+    for await (const s of await originalLesen(db, { projekt: x.projekt, projektdaten: t.projektdaten, ort: x.ort, pfad: x.pfad })) teile.push(Buffer.from(s as Uint8Array));
+    anlagen.push({ daten: Buffer.concat(teile), marken: ANLAGEN[b.quelle]!.marken((o, f, w) => t.geholt.get(`${o}|${f}|${w}`) ?? [], { id: objektId, werte: t.werte }) });
+  }
   d.papier = papierNachInhalt(a, t.e, d, DRUCKQUELLEN);   // z. B. Preisspiegel ab 7 Bieter:innen A3 quer
   // Briefbogen des Büros unterlegen (wie bisher das LV-Deckblatt): Ränder aus dem Briefbogen, unterlegt wird nach dem PDF (pdfVon)
   // „auf Briefpapier“: dieselben Ränder, aber nichts unterlegt (gedruckt wird auf das vorgedruckte Papier)
@@ -152,7 +167,7 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
   const raender = bogen ? await briefbogenRaender(db, bogen) : null;
   const rand = raender && art ? { ...raender, alle: art === 'alle' } : undefined;
   const briefbogen = bogen && rand && briefbogenUnterlegt(a, t.e) ? { daten: bogen, alle: rand.alle } : undefined;
-  return { html: druckSeite(a, m, d, t.e, t.skizze, (id) => unterschriften.get(id) ?? '', uebertrag(a, t.e, d, rand), rand), briefbogen, name: dateiname(a, m, d), projekt: t.projektId, projektdaten: t.projektdaten, ordner: t.ordner, d, e: t.e,
+  return { html: druckSeite(a, m, d, t.e, t.skizze, (id) => unterschriften.get(id) ?? '', uebertrag(a, t.e, d, rand), rand), briefbogen, anlagen, name: dateiname(a, m, d), projekt: t.projektId, projektdaten: t.projektdaten, ordner: t.ordner, d, e: t.e,
     unterschrieben: t.skizze.some((x) => !!x.strich.bild) };   // mit Skizze und darin eine Unterschrift (wie bisher „unterschriebene Fassung“)
 }
 
@@ -197,11 +212,17 @@ export async function verzeichnisBauen(db: Db, register: Modulregister, wer: Ben
 }
 
 /** Das PDF eines Ausdrucks – mit dem Briefbogen darunter, wenn er dazugehört (seiteBauen). */
-export async function pdfVon(s: { html: string; briefbogen?: { daten: Buffer; alle: boolean } }): Promise<Buffer> {
-  const pdf = await pdfAus(s.html);
-  if (!s.briefbogen) return pdf;
-  const r = await dienst('/briefbogen/unterlegen', { briefbogen: s.briefbogen.daten.toString('base64'), pdf: pdf.toString('base64'), alle: s.briefbogen.alle }, 120000);
-  return Buffer.from(await r.arrayBuffer());
+export async function pdfVon(s: { html: string; briefbogen?: { daten: Buffer; alle: boolean }; anlagen?: { daten: Buffer; marken: Marke[] }[] }): Promise<Buffer> {
+  let pdf = await pdfAus(s.html);
+  if (s.briefbogen) {
+    const r = await dienst('/briefbogen/unterlegen', { briefbogen: s.briefbogen.daten.toString('base64'), pdf: pdf.toString('base64'), alle: s.briefbogen.alle }, 120000);
+    pdf = Buffer.from(await r.arrayBuffer());
+  }
+  if (!s.anlagen?.length) return pdf;
+  // Anlagen hinten an: je Anlage das Original mit seinen Anmerkungen (Dateidienst), dann alles zu einem PDF
+  const teile = [pdf.toString('base64')];
+  for (const x of s.anlagen) teile.push(Buffer.from(await (await dienst('/pdf/anmerken', { inhalt: x.daten.toString('base64'), marken: x.marken }, 120000)).arrayBuffer()).toString('base64'));
+  return Buffer.from(await (await dienst('/pdf/zusammen', { teile }, 120000)).arrayBuffer());
 }
 
 export async function pdfAus(html: string): Promise<Buffer> {

@@ -59,7 +59,15 @@ export type Druckblock =
   | { id: string; art: 'unterschriften'; parteien: (string | { text: string; bild?: string; name?: string; fehlt?: string })[] }
   // Berechnete Tabellen (z. B. Rechenleiter und Prüfblatt einer Rechnung): eine Druckquelle des Moduls rechnet sie aus den Daten,
   // die sie braucht – im Browser aus der Sicht, auf dem Server aus der Datenbank, mit derselben Rechnung
-  | { id: string; art: 'berechnet'; quelle: string; titel: string };
+  | { id: string; art: 'berechnet'; quelle: string; titel: string }
+  // Anlage: ein Dokument, das am Eintrag hängt, mit Anmerkungen einer Anlagequelle des Moduls (z. B. die Rechnung der Firma mit den
+  // Korrekturen der Prüfung) – im PDF hinten angehängt, in der Vorschau als Zeile „Anlage: …“; weglassen wie jeder Block
+  | { id: string; art: 'anlage'; quelle: string; titel: string };
+
+/** Eine Anmerkung auf einer Seite eines angehängten Dokuments (Anteile der Seite, oben links; Seite ab 1). */
+export interface Marke { seite: number; art: 'text' | 'strich' | 'haken' | 'kreuz'; x0: number; y0: number; x1: number; y1: number; text?: string; farbe: string; gross?: boolean }
+/** Anlagequelle eines Moduls: welches Dokument (Dokumente mit diesem bezug_objekt am Eintrag), was sie braucht und welche Anmerkungen sie rechnet. */
+export interface Anlagequelle { bezug: string; braucht: Druckquelle['braucht']; marken: (hole: Hole, eintrag: { id: string; werte: Werte }) => Marke[] }
 
 /** Zelle eines Rasters: Beschriftung, Text, kleine Zeile darunter, Breite in %, groß (z. B. das Bauvorhaben), grau hinterlegt. */
 export interface RasterZelle { titel: string; text: string; unter?: string[] /* Teile, leere fallen weg, verbunden mit „ · “ */; breite?: number; gross?: boolean; grau?: boolean; mitte?: boolean }
@@ -263,6 +271,7 @@ export interface Druckdaten {
   extra?: Record<string, string>;                  // weitere Platzhalter (Verzeichnis: anzahl, filter, datum)
   projektwerte?: Werte;                            // das Projekt des Objekts (Platzhalter {projekt.feld})
   berechnet?: (blockId: string) => DruckTabelle[];  // die Tabellen eines berechneten Blocks
+  anlage?: (blockId: string) => string | undefined; // Name des Dokuments, das als Anlage angehängt wird (ohne: keine Anlage)
   papier?: Format;                                 // Papier nach dem Inhalt (Druckquelle), wenn das Büro keins fest eingestellt hat
   layout?: Layout;                                 // das Layout des Büros, wenn „seite.vorlage“ eines wählt
   variablen?: Record<string, string>;              // eigene Variablen des Büros: {eigen.name} → ihr Text (mit Platzhaltern)
@@ -585,6 +594,11 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
       if (!T.length && !bearbeiten) return '';
       return huelle(b.id, `berechnet${T.length ? '' : ' leer'}`, `<h2>${sicher(e[`${b.id}.titel`] || b.titel)}</h2>${T.map((t) => `${t.titel ? `<h3>${sicher(t.titel)}</h3>` : ''}<table${t.fliesstext ? ' class="fliess"' : ''}>${t.spalten.some((x) => x.titel) ? `<thead><tr>${t.spalten.map((x) => `<th class="${x.rechts ? 'rechts' : ''}">${sicher(x.titel)}</th>`).join('')}</tr></thead>` : ''}<tbody>${
         t.zeilen.map((z) => `<tr class="${z.art ?? ''}">${z.zellen.map((c, i) => `<td class="${t.spalten[i]?.rechts ? 'rechts' : ''}">${sicher(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('') || '<p>–</p>'}`);
+    }
+    if (b.art === 'anlage') {
+      const n = d.anlage?.(b.id);
+      if (!n && !bearbeiten) return '';
+      return huelle(b.id, `anlage${n ? '' : ' leer'}`, `<p class="anlage">Anlage: ${sicher(e[`${b.id}.titel`] || b.titel)}${n ? ` – ${sicher(n)}` : ''}</p>`);
     }
     if (b.art === 'bilder') {
       const bilder = d.kinder(b.id);

@@ -5,7 +5,7 @@ import { skizzeEinladen } from './skizzeeinladen';
 import { uebertragSetzen } from '../kern/uebertrag';
 import { seitenSetzen } from './seiten';
 import { For, Show, createEffect, createMemo, createResource, createSignal, onCleanup, onMount } from 'solid-js';
-import { DRUCKQUELLEN } from '../module/druckquellen';
+import { ANLAGEN, DRUCKQUELLEN } from '../module/druckquellen';
 import { BRIEFBOGEN_WAHL, CSS, FORMATE, briefbogenArt, LAYOUT, SCHRIFT, layoutAus, papier, uebertragMasse, papierNachInhalt, alleBloecke, dateiname, druckInhalt, ohneTeile, passt, vorlageVon, fusszeile, listenfolge, platzhalter, schriftgroesse, spaltenFeld, verweisSpalten, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
 import type { Feld, ObjektModell, Wert } from '../kern/modell';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
@@ -144,7 +144,11 @@ function objektDaten(a: Ausdruck, m: ObjektModell, objekt: string): Druckdaten |
       return Object.values(sicht[b.objekt] ?? {}).filter((k) => !k.geloescht && k.werte[b.ueber] === objekt && (b.art !== 'lv' || !b.ohne || k.werte[b.ohne] == null || k.werte[b.ohne] === '') && passt(b, k.werte)).sort(listenfolge).map((k) => ({ id: k.id, werte: { ...k.werte } })); },
     bild: (id, objekt = 'foto') => (objekt === 'bild' ? `/api/bild/${id}` : `/api/${objekt}/vorschau/${id}`),
     berechnet: (blockId) => { const b = alleBloecke(a).find((x) => x.id === blockId); const q = b?.art === 'berechnet' ? DRUCKQUELLEN[b.quelle] : undefined;
-      return q ? q.tabellen((o, f, w) => lebende(o).filter((k) => (f === 'id' ? k.id : String(k.werte[f] ?? '')) === w), { id: z.id, werte: { ...z.werte } }) : []; } };
+      return q ? q.tabellen((o, f, w) => lebende(o).filter((k) => (f === 'id' ? k.id : String(k.werte[f] ?? '')) === w), { id: z.id, werte: { ...z.werte } }) : []; },
+    // Anlage: das jüngste PDF mit dem Bezug der Anlagequelle am Eintrag (angehängt wird es im PDF vom Server)
+    anlage: (blockId) => { const b = alleBloecke(a).find((x) => x.id === blockId); const q = b?.art === 'anlage' ? ANLAGEN[b.quelle] : undefined;
+      return q ? String(lebende('dokument').filter((d) => d.werte.bezug_objekt === q.bezug && d.werte.bezug === z.id && /\.pdf$/i.test(String(d.werte.name ?? '')))
+        .sort((x, y) => String(y.werte.eingang ?? '').localeCompare(String(x.werte.eingang ?? '')))[0]?.werte.name ?? '') || undefined : undefined; } };
 }
 
 /** Ausdruck per Mail (wie bisher „Senden“ und aus der Druckvorschau): an Beteiligte des Projekts, das PDF entsteht beim Versand aus dem dann aktuellen Stand. */

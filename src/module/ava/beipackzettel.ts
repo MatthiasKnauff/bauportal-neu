@@ -534,6 +534,7 @@ export const ava: Beipackzettel = {
       { id: 'unterschrift', art: 'unterschriften', parteien: ['Geprüft (Bauleitung)', 'Freigegeben (Bauherr:in)'] },
       { id: 'pruefblatt', art: 'berechnet', quelle: 'ava.pruefblatt', titel: 'Prüfblatt' },
       { id: 'massen', art: 'berechnet', quelle: 'ava.massen', titel: 'Massenermittlung' },
+      { id: 'rechnung_firma', art: 'anlage', quelle: 'ava.rechnung_firma', titel: 'Rechnung der Firma, geprüft (Korrekturen eingezeichnet)' },
     ],
   }, {
     // Das LV zum Versand an die Bieter:innen: Angaben zur Ausschreibung, Vorbemerkungen, Positionen mit EP/GP zum Ausfüllen,

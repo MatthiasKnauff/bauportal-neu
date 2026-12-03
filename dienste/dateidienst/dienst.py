@@ -1600,3 +1600,75 @@ def pdf_kennwort(a: Kennwort, x_schluessel: str | None = Header(default=None)):
     aus = io.BytesIO()
     w.write(aus)
     return Response(aus.getvalue(), media_type="application/pdf")
+
+
+class Anmerken(BaseModel):
+    inhalt: str          # das PDF (base64)
+    marken: list[dict]   # je Marke: seite (ab 1), art (text · strich · haken · kreuz), x0 y0 x1 y1 (Anteile, oben links), text, farbe, gross
+
+
+# Breiten der Helvetica-Bold (1/1000 em) für rechtsbündigen Text; was fehlt, zählt wie ein mittlerer Buchstabe
+_HB = {**{c: 556 for c in "0123456789€"}, ",": 278, ".": 278, " ": 278, ":": 333, "-": 333, "%": 889, "Z": 611, "l": 278, "i": 278, "t": 333, "f": 333, "r": 389}
+
+
+def _pdf_text(t: str) -> str:
+    """Text für einen PDF-String in WinAnsi: \\, ( ) maskiert, alles außerhalb ASCII als Oktal."""
+    aus = []
+    for b in t.encode("cp1252", errors="replace"):
+        c = chr(b)
+        aus.append("\\" + c if c in "\\()" else c if 32 <= b < 127 else f"\\{b:03o}")
+    return "".join(aus)
+
+
+@app.post("/pdf/anmerken")
+def pdf_anmerken(a: Anmerken, x_schluessel: str | None = Header(default=None)):
+    """Anmerkungen auf ein PDF zeichnen (Prüf-PDF: geprüfte Werte rot über den durchgestrichenen Zahlen der Firma, ✔/✘) – gespeichert wird nichts."""
+    _pruefe(x_schluessel)
+    from pypdf import PdfReader, PdfWriter, Transformation
+    from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+    from pypdf.errors import PdfReadError
+    try:
+        r = PdfReader(io.BytesIO(base64.b64decode(a.inhalt, validate=True)))
+        if r.is_encrypted:
+            r.decrypt("")
+        w = PdfWriter(clone_from=r)
+    except (binascii.Error, ValueError, PdfReadError) as e:
+        raise Fehler("Das Dokument ist kein lesbares PDF") from e
+    schrift = DictionaryObject({NameObject("/F1"): DictionaryObject({NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/Type1"),
+                                                                    NameObject("/BaseFont"): NameObject("/Helvetica-Bold"), NameObject("/Encoding"): NameObject("/WinAnsiEncoding")})})
+    for n, s in enumerate(w.pages, 1):
+        M = [m for m in a.marken if int(m.get("seite") or 0) == n]
+        if not M:
+            continue
+        if s.rotation:   # Stellen sind in der Lage gemessen, wie die Seite gezeigt wird
+            s.transfer_rotation_to_content()
+        L, B, W, H = float(s.mediabox.left), float(s.mediabox.bottom), float(s.mediabox.width), float(s.mediabox.height)
+        ops = []
+        for m in M:
+            f = str(m.get("farbe") or "#c62828").lstrip("#")
+            rgb = " ".join(f"{int(f[i:i + 2], 16) / 255:.3f}" for i in (0, 2, 4)) if len(f) == 6 else "0.776 0.157 0.157"
+            x0, x1 = float(m.get("x0", 0)) * W, float(m.get("x1", 0)) * W
+            y0, y1 = H - float(m.get("y0", 0)) * H, H - float(m.get("y1", 0)) * H   # PDF zählt von unten
+            art = m.get("art")
+            if art == "strich":
+                ops.append(f"q {rgb} RG {max(0.8, H / 700):.2f} w {x0:.2f} {y0:.2f} m {x1:.2f} {y1:.2f} l S Q")
+            elif art in ("haken", "kreuz"):   # als Linien gezeichnet – Symbolschriften fehlen in manchen Betrachtern
+                g, ym, d = max(7.0, H * 0.011), (y0 + y1) / 2, max(1.2, H / 450)
+                pfad = (f"{x0:.2f} {ym:.2f} m {x0 + g * 0.35:.2f} {ym - g * 0.4:.2f} l {x0 + g:.2f} {ym + g * 0.45:.2f} l S" if art == "haken"
+                        else f"{x0:.2f} {ym - g * 0.4:.2f} m {x0 + g * 0.8:.2f} {ym + g * 0.4:.2f} l S {x0:.2f} {ym + g * 0.4:.2f} m {x0 + g * 0.8:.2f} {ym - g * 0.4:.2f} l S")
+                ops.append(f"q {rgb} RG {d:.2f} w 1 J 1 j {pfad} Q")
+            elif art == "text":
+                t = str(m.get("text") or "")[:120]
+                g = max(6.5, H * (0.0135 if m.get("gross") else 0.0115))
+                breite = sum(_HB.get(c, 600) for c in t) / 1000 * g
+                x = max(2.0, x1 - breite)
+                ops.append(f"q 1 1 1 rg {x - 1:.2f} {y1 - 1:.2f} {breite + 2:.2f} {g + 2:.2f} re f {rgb} rg BT /F1 {g:.1f} Tf {x:.2f} {y1 + g * 0.18:.2f} Td ({_pdf_text(t)}) Tj ET Q")
+        blatt = PdfWriter().add_blank_page(W, H)
+        inhalt = DecodedStreamObject()
+        inhalt.set_data("\n".join(ops).encode("latin-1"))
+        blatt[NameObject("/Contents")] = inhalt
+        blatt[NameObject("/Resources")] = DictionaryObject({NameObject("/Font"): schrift})
+        s.merge_transformed_page(blatt, Transformation().translate(L, B))
+    aus = io.BytesIO()
+    w.write(aus)
+    return Response(aus.getvalue(), media_type="application/pdf")

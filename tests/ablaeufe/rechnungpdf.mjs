@@ -68,6 +68,12 @@ ok(werte.includes('110,00') && werte.includes('1.375,00') && werte.includes('2.1
 ok(await dok.locator('.re-dok-strich').count() === 3 && /3 Korrekturen/.test(await dok.locator('summary').innerText()), 'drei Zahlen der Firma durchgestrichen');
 ok((await dok.locator('.re-dok-zeichen').allInnerTexts()).sort().join('') === '✔✘', 'Prüfzeichen: ✘ an der korrigierten, ✔ an der stimmenden Zeile');
 await dok.scrollIntoViewIfNeeded(); await a.screenshot({ path: '/tmp/pruef/rechnung-dokument.png' });
+// Rechnungsfreigabe: hinten die Rechnung der Firma mit den Korrekturen (Prüf-PDF wie bisher)
+{ const x = await a.request.post(B + '/api/druck/pdf', { data: { ausdruck: 'ava.freigabe', objekt: r.id } });
+  writeFileSync('/tmp/pruef/freigabe.pdf', await x.body());
+  const { execFileSync } = await import('node:child_process');
+  const text = execFileSync('pdftotext', ['-layout', '/tmp/pruef/freigabe.pdf', '-']).toString(), seiten = Number(/Pages:\s+(\d+)/.exec(execFileSync('pdfinfo', ['/tmp/pruef/freigabe.pdf']).toString())?.[1]);
+  ok(x.ok() && seiten >= 2 && /Rechnungsfreigabe/.test(text) && /Rechnung Nr\. R-2026-77/.test(text) && /Zahlbetrag lt\. Prüfung: [\d.]+,\d\d €/.test(text) && /1\.375,00/.test(text), `Prüf-PDF: Freigabe und die Rechnung der Firma mit Korrekturen (${seiten} Seiten)`); }
 // zu einer schon angelegten Rechnung die Rechnung der Firma dazulegen (wie bisher Schritt 1 „PDF lesen“)
 const r2 = crypto.randomUUID();
 await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'rechnung', art: 'anlegen', objektId: r2, werte: { projekt, lv: lv.id, firma, art: 'abschlag', datum: '2026-12-02', eingang: '2026-12-03', status: 'offen' } }] } });
