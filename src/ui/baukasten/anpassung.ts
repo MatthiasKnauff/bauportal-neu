@@ -26,6 +26,7 @@ export interface Mitte {
   setKnoepfe: (k: Knopf[]) => void;
   detailsZeigen?: () => void;           // die rechte Seite zeigen, wenn sie eingeklappt ist (z. B. „Assistent“ → Reiter „Planung“)
   auswahl?: Auswahl;                    // mehrere gewählt (Strg-Klick) – dieselbe Auswahl wie in der Tabelle, mit der Leiste unten („Gemeinsam bearbeiten …“)
+  suchfeld?: () => JSX.Element;         // das Suchfeld der Ansicht (mit Zähler) – für „sucheInMitte“
   setNeu: (f: () => void) => void;      // „Neu“ in der Menüleiste legt so an (z. B. Balkenplan: unterhalb der markierten Leistung)     // Befehle der Mitte für die Menüleiste (z. B. Kritischer Weg, Zoom im Balkenplan)
 }
 
@@ -59,6 +60,8 @@ export interface Anpassung {
   kopf?: (p: Mitte) => JSX.Element;
   /** Mitte der Menüleiste statt Suchfeld und Zähler (z. B. Kennzahlen der AVA, wenn die eigene Mitte selbst sucht). */
   menueMitte?: (p: Mitte) => JSX.Element;
+  /** das Suchfeld nicht in der Menüleiste, sondern in der Mitte (Mitte.suchfeld) – dort, wo es hingehört (z. B. über dem Leistungskatalog) */
+  sucheInMitte?: boolean;
   /** Abfolge-Leiste: die Schritte (id = Ansicht der App, die der Schritt öffnet), wie weit der Eintrag ist (stand) und welcher Schritt
    *  zur offenen Ansicht gehört (hier). Ein Klick öffnet die Ansicht des Schritts. */
   abfolge?: (p: Mitte, ansicht: string) => { schritte: Schritt[]; stand: string; hier?: string } | undefined;

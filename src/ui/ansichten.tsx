@@ -732,7 +732,7 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
   ...HONORAR_MITTE,
   ...AKQUISE_MITTE,
   ...PERSONAL_MITTE,
-  'bauzeitenplan.abhaengigkeiten': { mitte: (m) => <KatalogNetz {...m} />, detailsHinweis: 'Eine Leistung anklicken – hier steht dann ihre Karte.' },
+  'bauzeitenplan.abhaengigkeiten': { mitte: (m) => <KatalogNetz {...m} />, sucheInMitte: true, detailsHinweis: 'Eine Leistung anklicken – hier steht dann ihre Karte.' },
   // wie bisher „↺ Zurücksetzen …“: Leistungen des Katalogs zurück auf den Stand ab Werk (eigene Einträge bleiben) – nur Administrator:innen
   // dazu wie bisher „Aus Projekten …“ und Import (Excel/CSV über den Baustein „Tabelle einlesen“)
   'bauzeitenplan.leistungen': { knoepfe: () => [

@@ -181,7 +181,17 @@ export function ObjektAnsicht(p: {
   // Mehrere wählen (Haken bzw. Strg-Klick, Leiste unten) – auch in einer eigenen Mitte (z. B. Strg-Klick im 3D-Modell), sie bekommt die Auswahl mit
   const mitAuswahl = !!a.auswahl || (!m.einzeln && darf(m.name, 'schreiben'));
   const auswahl = mitAuswahl ? auswahlAnlegen() : undefined;
-  const mitteP = { auswahl, alle: lebend, zeilen, fest, gewaehlt, onWahl: setGewaehlt, onOeffnen: insErsteFeld, setReihe, setKnoepfe: setMitteKnoepfe, setNeu: (f: () => void) => { mitteNeu = f; }, detailsZeigen: () => rahmen.detailsZeigen() };
+  /** Suchfeld mit Zähler – oben in der Menüleiste, mit „sucheInMitte“ dort, wo die Mitte es hinstellt (z. B. über dem Leistungskatalog) */
+  const Suchfeld = () => <>
+          <Show when={arten().length} fallback={
+            <input ref={suchfeld} class="suche" type="search" placeholder={`${m.titelMehrzahl} durchsuchen`} aria-label="Suchen" value={suche()} onInput={(e) => setSuche(e.currentTarget.value)}
+              onKeyDown={(e) => { if ((e.key === 'ArrowDown' || e.key === 'Enter') && tabelle && !alsKarten()) { e.preventDefault(); tabelle.fokus(); tabelle.ersteWaehlen(); } }} />}>
+            <Filtersuche ref={(el) => (suchfeld = el)} text={suche()} onText={setSuche} arten={arten()} ids={() => lebend().map((z) => z.id)} onNehmen={nimm} platzhalter={`${m.titelMehrzahl} durchsuchen und filtern`}
+              onWeiter={() => { if (tabelle && !alsKarten()) { tabelle.fokus(); tabelle.ersteWaehlen(); } }} />
+          </Show>
+          <span class="zaehler">{zeilen().length === lebend().length ? `${lebend().length} ${lebend().length === 1 ? m.titel : m.titelMehrzahl}` : `${zeilen().length} von ${lebend().length}`}</span>
+  </>;
+  const mitteP = { suchfeld: Suchfeld, auswahl, alle: lebend, zeilen, fest, gewaehlt, onWahl: setGewaehlt, onOeffnen: insErsteFeld, setReihe, setKnoepfe: setMitteKnoepfe, setNeu: (f: () => void) => { mitteNeu = f; }, detailsZeigen: () => rahmen.detailsZeigen() };
   // Blättern in der Karte: in der Reihenfolge, die die Mitte gerade zeigt
   const blaettern = () => {
     const ids = (!alsKarten() && reihe()) || kachelZeilen().map((z) => z.id);
@@ -296,15 +306,7 @@ export function ObjektAnsicht(p: {
           ...(verzeichnis() ? [{ titel: 'Drucken', zeichen: 'drucken', gruppe: 'Datei', rechts: true, tun: () => drucken() }] : []),
         ]}
         menueMitteTitel={a.menueMitte ? '' : undefined}
-        menueMitte={a.menueMitte ? a.menueMitte(mitteP) : <>
-          <Show when={arten().length} fallback={
-            <input ref={suchfeld} class="suche" type="search" placeholder={`${m.titelMehrzahl} durchsuchen`} aria-label="Suchen" value={suche()} onInput={(e) => setSuche(e.currentTarget.value)}
-              onKeyDown={(e) => { if ((e.key === 'ArrowDown' || e.key === 'Enter') && tabelle && !alsKarten()) { e.preventDefault(); tabelle.fokus(); tabelle.ersteWaehlen(); } }} />}>
-            <Filtersuche ref={(el) => (suchfeld = el)} text={suche()} onText={setSuche} arten={arten()} ids={() => lebend().map((z) => z.id)} onNehmen={nimm} platzhalter={`${m.titelMehrzahl} durchsuchen und filtern`}
-              onWeiter={() => { if (tabelle && !alsKarten()) { tabelle.fokus(); tabelle.ersteWaehlen(); } }} />
-          </Show>
-          <span class="zaehler">{zeilen().length === lebend().length ? `${lebend().length} ${lebend().length === 1 ? m.titel : m.titelMehrzahl}` : `${zeilen().length} von ${lebend().length}`}</span>
-        </>}
+        menueMitte={a.sucheInMitte ? <></> : a.menueMitte ? a.menueMitte(mitteP) : <Suchfeld />}
         unterMenue={<>{p.unterMenue}{a.oben?.(fest())}</>}
         linksOben={p.linksOben}
         baumTitel={typeof a.linksTitel === 'function' ? a.linksTitel(mitteP) : a.linksTitel ?? 'Gliederung'}

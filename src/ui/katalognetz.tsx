@@ -41,7 +41,7 @@ function bauzeit(k: Katalog, probe: typeof PROBEN[number]): number | null {
   return plan.erg.ende;
 }
 
-/** Erste Spalte der Mitte (Entscheidung 02.12.2026, Variante A): alle Leistungen nach Abschnitt, gefiltert vom Suchfeld oben –
+/** Erste Spalte der Mitte (Entscheidung 02.12.2026, Variante A): alle Leistungen nach Abschnitt, gefiltert vom Suchfeld darüber (Matthias 03.12.: die Suche gehört zum Katalog) –
  *  anklicken holt sie in die Mitte, per Drag & Drop auf eine Seite verknüpft. */
 function KatalogListe(p: Mitte) {
   const gefiltert = () => p.zeilen().length < p.alle().length;
@@ -55,6 +55,7 @@ function KatalogListe(p: Mitte) {
   return (
     <section class="kn-seite kn-liste" aria-label="Leistungskatalog">
       <h3>Leistungskatalog</h3>
+      <div class="kn-suche">{p.suchfeld?.()}</div>
       <p class="still-text klein-text">per Drag & Drop auf eine Seite = Abhängigkeit</p>
       <Show when={gruppen().length} fallback={<p class="still-text klein-text">Keine Leistung passt zur Suche.</p>}>
         <For each={gruppen()}>{([titel, l]) => (
