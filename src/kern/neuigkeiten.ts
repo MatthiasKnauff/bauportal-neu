@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-04-abgegeben-zurueck', zeit: '2026-12-04T01:00', stand: 'NEU', app: 'ava', ansicht: 'nachverfolgen', titel: 'Nachverfolgen: „abgegeben“ änderbar',
+  { id: '2026-12-04-abgegeben-zurueck', zeit: '2026-12-04T01:00', stand: '8bd2c70', app: 'ava', ansicht: 'nachverfolgen', titel: 'Nachverfolgen: „abgegeben“ änderbar',
     text: 'Der Stand einer Bieter:in lässt sich jetzt auch nach „Angebot abgegeben“ wieder ändern – z. B. zurück auf „will abgeben“, wenn das Angebot doch noch nicht da ist. Der Eingang wird dabei gelöscht.' },
   { id: '2026-12-04-bauteilkatalog', zeit: '2026-12-04T00:45', stand: '2f325b3', app: 'waermeschutz', ansicht: 'katalog', titel: 'Wärmeschutz: Bauteilkatalog des Büros',
     text: 'Wie bisher: Am Aufbau eines Bauteils „In den Bauteilkatalog …“ – der Aufbau steht dann unter Wärmeschutz → Bauteilkatalog (Büro) und lässt sich an jedem anderen Bauteil, auch in einem anderen Projekt, über „Musteraufbau oder Katalog …“ wieder anlegen.' },
