@@ -170,6 +170,16 @@
    "quelle": "Bauteil-Baukasten des bisherigen Bauportals (eigene Aufbauten aus der Positionsdatenbank, GK3)",
    "datei": "bauteilvorlagen/bauteilvorlagen-1.json",
    "sha256": "2183911fff003118fa5be64bba791846c79cf3c7487c57e59dba19ced1b9268e"
+  },
+  {
+   "id": "baustoffe",
+   "titel": "Baustoffe (Wärmeschutz)",
+   "beschreibung": "491 Baustoffe mit λ, Rohdichte, μ und Wärmekapazität – für U-Wert, Tauwasser und sommerlichen Wärmeschutz.",
+   "version": 1,
+   "stand": "2026-11",
+   "quelle": "Baustoff-Datenbank des bisherigen Bauportals (App Wärmeschutz, Stand 2026-11-12): DIN 4108-4:2020-11, DIN EN ISO 10456, DIN EN ISO 6946 und Herstellerangaben",
+   "datei": "baustoffe/baustoffe-1.json",
+   "sha256": "052a8e3b26198e6b1da39c251d9e2219201e7d520dce789d16897e75aae9a46a"
   }
  ]
 }
