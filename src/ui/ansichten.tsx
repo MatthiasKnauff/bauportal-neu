@@ -52,6 +52,7 @@ import { VorOrtErkennen } from './vorort';
 import { Rahmen } from './baukasten/rahmen';
 import { ObjektAnsicht } from './objektansicht';
 import { AlleDateien, DateienAnsicht, MeinOrdnerWahl } from './dateien';
+import { OfficeEinstellungen } from './office';
 import { PlaeneAnsicht } from './plaene';
 import { BautagebuchSuche } from './btsuche';
 import { OrdnerFenster } from './ordnerfenster';
@@ -547,7 +548,7 @@ function Darstellung() {
   return <Rahmen schluessel="verwaltung.darstellung" inhalt={<Darstellungsseite />} />;
 }
 
-const EIGENE: Record<string, () => JSX.Element> = { 'verwaltung.konto': MeinKonto, 'verwaltung.darstellung': Darstellung, 'verwaltung.rechte': () => <Rahmen schluessel="verwaltung.rechte" inhalt={<Rechte />} />, 'verwaltung.buero': Buero, 'verwaltung.meldungen': MeldungenBuero, 'verwaltung.ablage': AblageVerbindung, 'verwaltung.mail': MailVersand, 'verwaltung.updates': Updates, 'verwaltung.aufbau': AufbauAnsicht, 'verwaltung.uebernahme': Altdaten, 'verwaltung.neumail': NeuigkeitenMail, 'dateien.dateien': DateienAnsicht, 'dateien.alle': () => <AlleDateien />, 'dateien.ich': () => <AlleDateien mein />, 'personal.akte': PersonalAkte, 'akquise.dateien': AkquiseDateien, 'bautagebuch.suche': BautagebuchSuche, 'dateien.plaene': PlaeneAnsicht, 'dateien.doppelt': DoppelteDateien, 'dateien.eingang': EingangAnsicht };
+const EIGENE: Record<string, () => JSX.Element> = { 'verwaltung.konto': MeinKonto, 'verwaltung.darstellung': Darstellung, 'verwaltung.rechte': () => <Rahmen schluessel="verwaltung.rechte" inhalt={<Rechte />} />, 'verwaltung.buero': Buero, 'verwaltung.meldungen': MeldungenBuero, 'verwaltung.ablage': AblageVerbindung, 'verwaltung.mail': MailVersand, 'verwaltung.updates': Updates, 'verwaltung.aufbau': AufbauAnsicht, 'verwaltung.uebernahme': Altdaten, 'verwaltung.neumail': NeuigkeitenMail, 'verwaltung.app_office': OfficeEinstellungen, 'dateien.dateien': DateienAnsicht, 'dateien.alle': () => <AlleDateien />, 'dateien.ich': () => <AlleDateien mein />, 'personal.akte': PersonalAkte, 'akquise.dateien': AkquiseDateien, 'bautagebuch.suche': BautagebuchSuche, 'dateien.plaene': PlaeneAnsicht, 'dateien.doppelt': DoppelteDateien, 'dateien.eingang': EingangAnsicht };
 // Was die Module an den Bausteinen einstellen – nur über die vorgesehenen Stellschrauben (baukasten/anpassung.ts).
 // Mehrere wählen: ein Feld für alle setzen und die Auswahl als Excel – dazu kommt vom Baustein der Papierkorb
 const ANPASSUNG: Record<string, Anpassung> = {

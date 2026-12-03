@@ -1212,6 +1212,80 @@ def leer(a: Leer, x_schluessel: str | None = Header(default=None)):
     return Response(leere_datei(a.art), media_type="application/octet-stream")
 
 
+# ---------- Platzhalter in Office-Vorlagen (Wunsch 01.12.2026): {projekt.name}, {heute}, {eigen.gruss} … ----------
+# Ohne werte: welche Platzhalter in der Datei stehen. Mit werte: die Datei mit eingesetzten Werten (unbekannte bleiben stehen).
+# Word zerlegt Text oft in mehrere Läufe („{pro“ „jekt.name}“): ein Absatz mit Platzhalter kommt deshalb ganz in seinen ersten Lauf –
+# die Schrift des Absatzanfangs gilt dann für den ganzen Absatz.
+class Platzhalter(BaseModel):
+    inhalt: str
+    werte: dict[str, str] | None = None
+
+
+_PH = re.compile(r"\{([a-z0-9_.:|]+)\}")
+_TEILE = {"docx": (r"word/(document|header\d*|footer\d*)\.xml", r"<w:p[ >].*?</w:p>", r"(<w:t(?:\s[^>]*)?>)(.*?)(</w:t>)"),
+          "pptx": (r"ppt/slides/slide\d+\.xml", r"<a:p>.*?</a:p>", r"(<a:t>)(.*?)(</a:t>)"),
+          "xlsx": (r"xl/sharedStrings\.xml", r"<si>.*?</si>", r"(<t(?:\s[^>]*)?>)(.*?)(</t>)"),
+          "odf": (r"(content|styles)\.xml", r"<text:p[ >].*?</text:p>", None)}
+
+
+def _ph_absatz(p, lauf, werte, gefunden):
+    import html
+    if lauf is None:   # OpenDocument: Platzhalter, die ganz in einem Textstück stehen
+        def ersetze(m):
+            gefunden.add(m.group(1))
+            return html.escape(werte[m.group(1)], quote=False) if werte is not None and m.group(1) in werte else m.group(0)
+        return re.sub(r">([^<]*)<", lambda t: ">" + _PH.sub(ersetze, t.group(1)) + "<", p)
+    ts = list(re.finditer(lauf, p, re.S))
+    text = "".join(html.unescape(t.group(2)) for t in ts)
+    keys = _PH.findall(text)
+    if not keys:
+        return p
+    gefunden.update(keys)
+    if werte is None:
+        return p
+    neu = _PH.sub(lambda m: werte.get(m.group(1), m.group(0)), text)
+    if neu == text:
+        return p
+    out, zuletzt = [], 0
+    for i, t in enumerate(ts):
+        tag = t.group(1)
+        if i == 0 and tag.startswith("<w:t") and "xml:space" not in tag:
+            tag = tag.replace("<w:t", '<w:t xml:space="preserve"', 1)
+        out += [p[zuletzt:t.start()], tag, html.escape(neu, quote=False) if i == 0 else "", t.group(3)]
+        zuletzt = t.end()
+    out.append(p[zuletzt:])
+    return "".join(out)
+
+
+@app.post("/platzhalter")
+def platzhalter(a: Platzhalter, x_schluessel: str | None = Header(default=None)):
+    _pruefe(x_schluessel)
+    import zipfile
+    try:
+        daten = base64.b64decode(a.inhalt, validate=True)
+        z = zipfile.ZipFile(io.BytesIO(daten))
+    except (binascii.Error, ValueError, zipfile.BadZipFile):
+        raise Fehler("Die Vorlage ist keine Office-Datei") from None
+    namen = z.namelist()
+    art = "docx" if "word/document.xml" in namen else "pptx" if "ppt/presentation.xml" in namen else "xlsx" if "xl/workbook.xml" in namen else "odf" if "content.xml" in namen else ""
+    if not art:
+        return {"schluessel": []} if a.werte is None else Response(daten, media_type="application/octet-stream")
+    teil, absatz, lauf = _TEILE[art]
+    gefunden, aus = set(), io.BytesIO()
+    with zipfile.ZipFile(aus, "w", zipfile.ZIP_DEFLATED) as neu:
+        for info in z.infolist():
+            b = z.read(info.filename)
+            if re.fullmatch(teil, info.filename):
+                x = b.decode("utf-8")
+                x = re.sub(absatz, lambda m: _ph_absatz(m.group(0), lauf, a.werte, gefunden), x, flags=re.S)
+                b = x.encode("utf-8")
+            # mimetype von OpenDocument steht unkomprimiert vorn
+            neu.writestr(info, b, compress_type=zipfile.ZIP_STORED if info.filename == "mimetype" else zipfile.ZIP_DEFLATED)
+    if a.werte is None:
+        return {"schluessel": sorted(gefunden)}
+    return Response(aus.getvalue(), media_type="application/octet-stream")
+
+
 # ---------- Amtliche Vordrucke (Bauantrag): Formularfelder lesen und ausfüllen – gespeichert wird hier nichts ----------
 class Formular(BaseModel):
     inhalt: str                          # PDF als Base64

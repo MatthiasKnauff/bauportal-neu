@@ -14,7 +14,11 @@ import { ABLAGE_ID } from '../module/verwaltung/beipackzettel';
 import { FASSUNGEN, OFFICE_ENDUNGEN, OFFICE_NEU, ausDateiKennung, bearbeitbar, dateiKennung, discoveryLesen, editorAdresse, fassungsZiel, neuerName } from '../module/dateien/office';
 import type { Benutzer } from './anmeldung';
 import { Dienstfehler, dienst, meldeDienstfehler, ordnerDesProjekts, projektordnerVon, sauber, zugang, type Eintrag } from './ablage';
-import { darf, type Db } from './db';
+import { alsBenutzer, darf, tabelle, type Db } from './db';
+import type { Modulregister } from '../kern/modul';
+import { einsetzen, type Druckdaten } from '../kern/druck';
+import { BUERO_ID } from '../module/verwaltung/beipackzettel';
+import { werteAus } from './druck';
 import { BUERO_VORLAGEN, buerodatei } from './buerodatei';
 
 import { endungVon } from '../kern/ablageordner';
@@ -59,7 +63,7 @@ async function ersetzen(db: Db, ordner: string, pfad: string, daten: Buffer, fas
   await dienst('/ersetzen', { zugang: await zugang(db), pfad: sauber(ordner, ...t), name, inhalt: daten.toString('base64'), fassung: fassung ? [sauber(ordner, fassung.ordner), fassung.name] : null }, 300000);
 }
 
-export function officeRouten(app: FastifyInstance, e: { db: Db; umgebung: string; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
+export function officeRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; umgebung: string; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
   const { db } = e;
   const nurLesen = e.umgebung === 'test';
   const sitzungen = new Map<string, number>();   // erste Speicherung je Öffnen → eine Fassung (nicht je automatischem Speichern)
@@ -159,6 +163,7 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; umgebung: string
         const bv = x ? undefined : BUERO_VORLAGEN.find((y) => y.name === b.vorlage), bp = bv ? await buerodatei(db, bv.datei) : null;
         if (!x && !bp) throw new Dienstfehler('Diese Vorlage gibt es nicht mehr', 404);
         daten = bp ?? await lesen(db, v.ordner, x!.name); art = bp ? 'docx' : endungVon(x!.name);
+        daten = await platzhalterEinsetzen(req.benutzer!, String(b.projekt ?? ''), daten, art);
       } else {
         art = OFFICE_NEU.some((x) => x.art === b.art) ? String(b.art) : 'docx';
         daten = Buffer.from(await (await dienst('/leer', { art })).arrayBuffer());
@@ -168,6 +173,44 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; umgebung: string
       const r = (await (await dienst('/schreiben', { zugang: await zugang(db), pfad: sauber(ordner, ziel), name, inhalt: daten.toString('base64') })).json()) as { name: string };
       return { pfad: sauber(ziel, r.name), testserver: false };   // gleicher Name: die neue Datei bekommt „ (2)“ – überschrieben wird nie
     } catch (err) { return melde(reply, err); }
+  });
+  // Platzhalter in Vorlagen (Wunsch 01.12.2026): {projekt.name}, {projekt.ort}, {bauherr.name}, {buero.ort}, {heute}, {ich}, {eigen.gruss} … –
+  // dieselbe Schreibweise und dieselbe Rechnung wie in den Ausdrucken (kern/druck einsetzen), hier für das Projekt, in dem die Datei entsteht
+  const platzhalterEinsetzen = async (wer: Benutzer, projekt: string, daten: Buffer, art: string): Promise<Buffer> => {
+    if (!['docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp'].includes(art)) return daten;
+    const inhalt = daten.toString('base64');
+    const { schluessel } = (await (await dienst('/platzhalter', { inhalt })).json()) as { schluessel: string[] };
+    if (!schluessel.length) return daten;
+    const werte = await platzhalterWerte(wer, projekt, schluessel);
+    return Buffer.from(await (await dienst('/platzhalter', { inhalt, werte })).arrayBuffer());
+  };
+  const platzhalterWerte = async (wer: Benutzer, projekt: string, schluessel: string[]): Promise<Record<string, string>> => alsBenutzer(db, wer, async (c) => {
+    const pm = e.register.modell('projekt')!, bm = e.register.modell('buero')!, vm = e.register.modell('druckvariable');
+    const pz = istKennung(projekt) ? (await c.query(`select * from ${tabelle('projekt')} where id = $1 and not geloescht`, [projekt])).rows[0] : undefined;
+    const pw = pz ? werteAus(pm, pz) : {}, bw = werteAus(bm, (await c.query(`select * from ${tabelle('buero')} where id = $1`, [BUERO_ID])).rows[0]);
+    const variablen = vm ? Object.fromEntries((await c.query(`select * from ${tabelle(vm.name)} where not geloescht`)).rows.map((r) => werteAus(vm, r)).map((v) => [String(v.name ?? '').trim(), String(v.text ?? '')])) : {};
+    // verwiesene Einträge des Projekts (Bauherr:in, Bauleitung …): Name und Werte für {bauherr.name}, {bauherr.strasse}
+    const ziele = new Map<string, Record<string, unknown>>();
+    for (const f of pm.felder.filter((x) => x.art === 'verweis' && x.ziel && pw[x.name])) {
+      const zm = e.register.modell(f.ziel!), z = zm ? (await c.query(`select * from ${tabelle(zm.name)} where id = $1`, [String(pw[f.name])])).rows[0] : undefined;
+      if (zm && z) ziele.set(`${f.ziel}:${String(pw[f.name])}`, werteAus(zm, z));
+    }
+    const name = (ziel: string, id: string) => { const zm = e.register.modell(ziel), w = ziele.get(`${ziel}:${id}`); return zm && w ? String(w[zm.anzeigeFeld] ?? '') : ''; };
+    const d: Druckdaten = { werte: pw, buero: bw, projekt: String(pw.name ?? ''), projektwerte: pw, verweis: name, zielwerte: (ziel, id) => ziele.get(`${ziel}:${id}`) as never,
+      kinder: () => [], bild: () => '', modell: (o) => e.register.modell(o)!, variablen, extra: { ich: wer.name } };
+    // im Projekt geschrieben: {name} ist der Projektname, {projekt.feld} ein Feld des Projekts, {bauherr.feld} das des verwiesenen Eintrags
+    return Object.fromEntries(schluessel.map((k) => [k, einsetzen(`{${k}}`, pm, d)]));
+  });
+  app.get('/api/office/platzhalter', { preHandler: e.nurAngemeldet }, async (req) => {
+    const pm = e.register.modell('projekt')!, bm = e.register.modell('buero')!;
+    const verweise = pm.felder.filter((f) => f.art === 'verweis' && f.ziel).map((f) => ({ name: f.name, titel: f.titel, felder: (e.register.modell(f.ziel!)?.felder ?? []).filter((x) => !x.verborgen).map((x) => ({ name: x.name, titel: x.titel })) }));
+    return {
+      allgemein: [{ name: 'heute', titel: 'Datum von heute' }, { name: 'ich', titel: 'Wer die Datei anlegt' }, { name: 'buero', titel: 'Name des Büros' }, { name: 'projekt', titel: 'Name des Projekts' }],
+      projekt: pm.felder.filter((f) => !f.verborgen && f.art !== 'verweis').map((f) => ({ name: `projekt.${f.name}`, titel: f.titel })),
+      verweise: verweise.map((v) => ({ titel: v.titel, felder: v.felder.map((x) => ({ name: `${v.name}.${x.name}`, titel: x.titel })) })),
+      buero: bm.felder.filter((f) => !f.verborgen).map((f) => ({ name: `buero.${f.name}`, titel: f.titel })),
+      eigen: ((await alsBenutzer(db, req.benutzer!, async (c) => (await c.query(`select name from ${tabelle('druckvariable')} where not geloescht`)).rows)) as { name: string }[]).map((x) => ({ name: `eigen.${String(x.name).trim()}`, titel: 'Eigene Variable' })),
+    };
   });
   const fassungsOrdner = (pfad: string) => fassungsZiel(pfad, '', new Date()).ordner;
   app.get('/api/office/fassungen', { preHandler: e.nurAngemeldet }, async (req, reply) => {

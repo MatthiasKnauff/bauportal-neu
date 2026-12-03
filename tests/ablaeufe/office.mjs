@@ -76,6 +76,21 @@ ok(nb.pfad === 'Schriftverkehr/Brief Bauamt.docx' && fs.readFileSync(`${SMB}/202
 { const { execFileSync } = await import('node:child_process'); fs.writeFileSync('/tmp/pruef/brief.docx', brief); const x = execFileSync('unzip', ['-p', '/tmp/pruef/brief.docx', 'word/document.xml']).toString();
   ok(/w:framePr[^>]*w:y="2552"/.test(x) && /\[Betreff\]/.test(x) && /Mit freundlichen Grüßen/.test(x) && /Datum:/.test(x), 'Geschäftsbrief nach DIN 5008: Anschriftfeld ab 45 mm, Informationsblock, Betreff, Gruß'); }
 
+// Platzhalter in Vorlagen (Wunsch 01.12.2026): {projekt.name}, {heute}, {ich} – auch über mehrere Läufe verteilt („{pro“ „jekt.name}“)
+{ const { execFileSync } = await import('node:child_process');
+  fs.mkdirSync(`${SMB}/Büro/Vorlagen`, { recursive: true });
+  execFileSync('python3', ['-I', '-c', `
+import sys, docx
+d = docx.Document(); p = d.add_paragraph(); p.add_run('Projekt: {pro'); p.add_run('jekt.name}').bold = True; p.add_run(' · {ich} · {heute}')
+d.save(sys.argv[1])`, `${SMB}/Büro/Vorlagen/Mit Platzhaltern.docx`]);
+  const nv = await (await a.request.post(B + '/api/office/neu', { data: { projekt: p, ordner: 'Schriftverkehr', vorlage: 'Mit Platzhaltern.docx', name: 'Aus Vorlage' } })).json();
+  fs.copyFileSync(`${SMB}/2026-01 Office/Schriftverkehr/Aus Vorlage.docx`, '/tmp/pruef/ph.docx');
+  const t = execFileSync('python3', ['-I', '-c', 'import sys, docx; print(docx.Document(sys.argv[1]).paragraphs[0].text)', '/tmp/pruef/ph.docx']).toString().trim();
+  const pn = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.projekt.find((x) => x.id === p).werte.name;
+  ok(nv.pfad && t.startsWith(`Projekt: ${pn} · Matthias · `) && /\d\d\.\d\d\.\d{4}$/.test(t), 'Platzhalter eingesetzt: ' + t);
+  const ph = await (await a.request.get(B + '/api/office/platzhalter')).json();
+  ok(ph.projekt.some((x) => x.name === 'projekt.name') && ph.allgemein.some((x) => x.name === 'heute'), 'Verwaltung → Apps → Office: Liste der Platzhalter'); }
+
 // WebSocket durch die App
 const ws = await a.evaluate(() => new Promise((fertig) => { const s = new WebSocket(`ws://${location.host}/office/cool/ws`); s.onmessage = (e) => fertig(e.data); s.onerror = () => fertig('Fehler'); setTimeout(() => fertig('keine Antwort'), 5000); }));
 ok(ws === 'hallo', `WebSocket /office geht durch die App zum Editor (${ws})`);

@@ -257,7 +257,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   });
 
   ablageRouten(app, { db, umgebung: e.umgebung, nurAngemeldet });
-  officeRouten(app, { db, umgebung: e.umgebung, nurAngemeldet });
+  officeRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet });
   versandRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
   abmeldenRouten(app, { db, register, nachBefehlen: () => void verteilen() });
   rundmailRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });

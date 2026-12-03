@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-03-office-platzhalter', zeit: '2026-12-03T17:45', stand: 'NEU', app: 'verwaltung', ansicht: 'app_office', titel: 'Office: Platzhalter in Vorlagen',
+    text: 'Steht in einer Vorlage des Büros (Word, Excel, PowerPoint, OpenDocument) z. B. {projekt.name}, {bauherr.name}, {heute}, {ich} oder {eigen.gruss}, setzt „Neu ▸ aus Vorlage“ die Werte des Projekts ein – dieselbe Schreibweise wie in den Ausdrucken. Alle Platzhalter zum Kopieren: Verwaltung → Apps → Office.' },
   { id: '2026-12-03-briefpapier', zeit: '2026-12-03T17:26', stand: '891a1f8', titel: 'Ausdrucke: auf Briefpapier',
     text: 'In jedem Ausdruck unter „Seite“ → „Briefbogen des Büros“: ohne · unterlegen (erste oder alle Seiten) · neu „auf Briefpapier“ – die Ränder wie beim Briefbogen, aber nichts unterlegt, zum Drucken auf das vorgedruckte Papier des Büros.' },
   { id: '2026-12-03-zutun-personal-urlaub', zeit: '2026-12-03T17:24', stand: '891a1f8', app: 'post', ansicht: 'offen', titel: 'Alles offen: Urlaub und Personalakten',
