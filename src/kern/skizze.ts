@@ -106,6 +106,15 @@ export function skizzenEinsetzen(html: string, striche: Angeheftet[], bild?: Bil
 export const druckZiel = (ausdruck: string, objekt: string) => `druck:${ausdruck}:${objekt}`;
 export const dateiZiel = (dokument: string) => `datei:${dokument}`;
 
+/** Ein Strich von außen (Partnerportal, PDF-Editor): nur Seiten eines PDFs, keine Unterschriften, höchstens 4000 Punkte.
+ *  Ergebnis: die Werte zum Anlegen (ohne Projekt, Ziel und Absender) – oder null. */
+export function strichVonAussen(b: { anker?: unknown; form?: unknown; farbe?: unknown; punkte?: unknown; text?: unknown }): { anker: string; form: Form; farbe: string; punkte: string; text: string | null } | null {
+  const anker = String(b.anker ?? '');
+  const st = strichLesen({ form: b.form, farbe: b.farbe, punkte: JSON.stringify(b.punkte ?? []), text: b.text });
+  if (!st || st.form === 'bild' || !/^ziel:seite:\d{1,4}$/.test(anker) || st.punkte.length > 4000) return null;
+  return { anker, form: st.form, farbe: st.farbe, punkte: JSON.stringify(st.punkte.map(([a, c]) => [Math.round(a * 10) / 10, Math.round(c * 10) / 10])), text: st.text ?? null };
+}
+
 /** Gespeicherte Skizzenstriche (Werte des Eintrags) als Striche mit Anker – Unlesbares fällt weg. */
 export const angeheftet = (zeilen: { id?: string; werte: Record<string, unknown> }[]): Angeheftet[] =>
   zeilen.flatMap((z) => { const s = strichLesen(z.werte); return s ? [{ anker: String(z.werte.anker ?? ''), strich: s, ...(z.id ? { id: z.id } : {}) }] : []; });

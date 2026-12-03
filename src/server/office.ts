@@ -13,7 +13,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { ABLAGE_ID } from '../module/verwaltung/beipackzettel';
 import { FASSUNGEN, OFFICE_ENDUNGEN, OFFICE_NEU, ausDateiKennung, bearbeitbar, dateiKennung, discoveryLesen, editorAdresse, fassungsZiel, neuerName } from '../module/dateien/office';
 import type { Benutzer } from './anmeldung';
-import { Dienstfehler, dienst, meldeDienstfehler, ordnerDesProjekts, projektordnerVon, sauber, zugang, type Eintrag } from './ablage';
+import { Dienstfehler, dateipfad, dienst, meldeDienstfehler, ordnerDesProjekts, projektordnerVon, sauber, zugang, type Eintrag } from './ablage';
 import { alsBenutzer, darf, tabelle, type Db } from './db';
 import type { Modulregister } from '../kern/modul';
 import { einsetzen, type Druckdaten } from '../kern/druck';
@@ -70,11 +70,6 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; register: Modulr
   const melde = meldeDienstfehler;
   const ordnerFuer = (wer: Benutzer, projekt: unknown) => projektordnerVon(db, wer, projekt);
   const darfSchreiben = (wer: Benutzer) => darf(db, wer, 'dokument', 'schreiben');
-  const pfadVon = (p: unknown) => {
-    const s = sauber(String(p ?? ''));
-    if (!s || s.split('/').some((t) => t === '..' || t === '.')) throw new Dienstfehler('Datei fehlt', 400);
-    return s;
-  };
   const herkunft = (req: FastifyRequest) => `${req.protocol}://${req.host}`;
 
   app.get('/api/office/an', { preHandler: e.nurAngemeldet }, async () => ({ an: officeAn(), nurLesen }));
@@ -84,7 +79,7 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     const q = req.query as { projekt?: string; pfad?: string };
     try {
       if (!officeAn()) throw new Dienstfehler('Bauportal Office ist nicht eingerichtet', 409);
-      const pfad = pfadVon(q.pfad);
+      const pfad = dateipfad(q.pfad);
       if (!bearbeitbar(pfad)) throw new Dienstfehler('Diese Datei kann Bauportal Office nicht öffnen', 415);
       await ordnerFuer(req.benutzer!, q.projekt);
       const schreiben = !nurLesen && await darfSchreiben(req.benutzer!);
@@ -216,7 +211,7 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; register: Modulr
   app.get('/api/office/fassungen', { preHandler: e.nurAngemeldet }, async (req, reply) => {
     const q = req.query as { projekt?: string; pfad?: string };
     try {
-      const ordner = await ordnerFuer(req.benutzer!, q.projekt), pfad = pfadVon(q.pfad);
+      const ordner = await ordnerFuer(req.benutzer!, q.projekt), pfad = dateipfad(q.pfad);
       const l = ((await (await dienst('/liste', { zugang: await zugang(db), pfad: sauber(ordner, fassungsOrdner(pfad)) })).json()) as { eintraege: Eintrag[] }).eintraege;
       return { fassungen: l.filter((x) => !x.ordner && endungVon(x.name) === endungVon(pfad)).sort((a, b) => b.name.localeCompare(a.name)).slice(0, 50).map((x) => ({ name: x.name, groesse: x.groesse, geaendert: x.geaendert })) };
     } catch (err) { if (err instanceof Dienstfehler && err.status === 404) return { fassungen: [] }; return melde(reply, err); }
@@ -224,7 +219,7 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; register: Modulr
   app.post('/api/office/zurueckholen', { preHandler: e.nurAngemeldet }, async (req, reply) => {
     const b = (req.body ?? {}) as { projekt?: string; pfad?: string; fassung?: string };
     try {
-      const ordner = await ordnerFuer(req.benutzer!, b.projekt), pfad = pfadVon(b.pfad), fassung = String(b.fassung ?? '');
+      const ordner = await ordnerFuer(req.benutzer!, b.projekt), pfad = dateipfad(b.pfad), fassung = String(b.fassung ?? '');
       if (!fassung || /[\\/]/.test(fassung)) throw new Dienstfehler('Fassung fehlt', 400);
       if (!(await darfSchreiben(req.benutzer!))) throw new Dienstfehler('Dazu fehlt dir das Recht', 403);
       if (nurLesen) return { testserver: true };

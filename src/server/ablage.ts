@@ -290,6 +290,12 @@ export async function originalSenden(db: Db, reply: FastifyReply, d: { projekt: 
 export { Dienstfehler };
 
 export const sauber = (...teile: string[]) => teile.flatMap((t) => t.split(/[\\/]+/)).filter(Boolean).join('/');
+/** Pfad einer Datei im Projektordner aus einer Anfrage – ohne „..“ und „.“ */
+export function dateipfad(p: unknown): string {
+  const s = sauber(String(p ?? ''));
+  if (!s || s.split('/').some((t) => t === '..' || t === '.')) throw new Dienstfehler('Datei fehlt', 400);
+  return s;
+}
 
 const ARTEN: Record<string, string> = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', txt: 'text/plain; charset=utf-8' };
 

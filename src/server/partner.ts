@@ -14,7 +14,8 @@ import { planAus } from '../module/bauzeitenplan/plan';
 import { planJetzt } from '../module/bauzeitenplan/jetzt';
 import type { Druckzeile } from '../module/bauzeitenplan/druck';
 import { freigabeDateien, freigabeOptionen, planFuerPartner, type Planquelle } from '../module/projekte/freigabe';
-import { dateiZiel, strichLesen } from '../kern/skizze';
+import { dateiZiel, strichVonAussen } from '../kern/skizze';
+import { stricheAuf } from './skizzen';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { SYSTEM, tabelle, type Db } from './db';
@@ -124,7 +125,6 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
   // tragen die Freigabe als Absender; sie sieht auch die Striche des Büros auf diesem Plan.
   const fremd = (req: { headers: Record<string, unknown>; host: string }) => { const o = req.headers.origin; return typeof o === 'string' && new URL(o).host !== req.host; };
   const scribbeln = async (s: string, i: string) => { const x = await dateiDer(db, register, s, i); return x && x.g.f.inhalt === 'plaene' && /\.pdf$/i.test(x.d.name) ? x : null; };
-  const strichSpalten = ['form', 'farbe', 'punkte', 'text', 'bild', 'anker', 'zeit'];
   app.get('/partner/:s/skizze/:i', async (req, reply) => {
     const q = req.params as { s: string; i: string }, x = await scribbeln(q.s, q.i);
     const seiteHtml = e.uiVerzeichnis ? path.join(e.uiVerzeichnis, 'partner.html') : '';
@@ -134,23 +134,18 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
   app.get('/partner/:s/striche/:i', async (req, reply) => {
     const q = req.params as { s: string; i: string }, x = await scribbeln(q.s, q.i);
     if (!x) return reply.code(404).send({ fehler: 'Dieser Link gilt nicht (mehr)' });
-    const m = register.modell('skizzenstrich')!;
-    const zeilen = (await db.query('select * from o_skizzenstrich where projekt = $1 and ziel = $2 and not geloescht order by zeit, id', [x.g.f.projekt, dateiZiel(x.d.pfad)])).rows;
-    return reply.header('cache-control', 'no-store').send({ name: x.d.name, wer: String(x.g.f.name ?? ''), striche: zeilen.map((z) => { const w = werteAus(m, z);
-      return { id: String(z.id), eigen: w.partner === x.g.id, werte: Object.fromEntries(strichSpalten.map((k) => [k, w[k] ?? null])) }; }) });
+    const striche = await stricheAuf(db, register, String(x.g.f.projekt), dateiZiel(x.d.pfad), (w) => w.partner === x.g.id);
+    return reply.header('cache-control', 'no-store').send({ name: x.d.name, wer: String(x.g.f.name ?? ''), striche });
   });
   app.post('/partner/:s/striche/:i', async (req, reply) => {
     if (fremd(req)) return reply.code(403).send({ fehler: 'Aufruf von fremder Seite abgelehnt' });
     const q = req.params as { s: string; i: string }, x = await scribbeln(q.s, q.i);
     if (!x) return reply.code(404).send({ fehler: 'Dieser Link gilt nicht (mehr)' });
-    const b = (req.body ?? {}) as { anker?: string; form?: string; farbe?: string; punkte?: unknown; text?: string };
-    const anker = String(b.anker ?? ''), werte = { form: b.form, farbe: b.farbe, punkte: JSON.stringify(b.punkte ?? []), text: b.text };
-    const st = strichLesen(werte);
-    if (!st || st.form === 'bild' || !/^ziel:seite:\d{1,4}$/.test(anker) || st.punkte.length > 4000) return reply.code(400).send({ fehler: 'Dieser Strich lässt sich nicht speichern' });
+    const st = strichVonAussen((req.body ?? {}) as Record<string, unknown>);
+    if (!st) return reply.code(400).send({ fehler: 'Dieser Strich lässt sich nicht speichern' });
     const id = randomUUID();
     await vorgangAusfuehren(db, register, SYSTEM, [{ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'partner', objekt: 'skizzenstrich', art: 'anlegen', objektId: id, werte: {
-      projekt: String(x.g.f.projekt), ziel: dateiZiel(x.d.pfad), anker, form: st.form, farbe: st.farbe, punkte: JSON.stringify(st.punkte.map(([a, c]) => [Math.round(a * 10) / 10, Math.round(c * 10) / 10])),
-      text: st.text ?? null, von: null, partner: x.g.id, zeit: new Date().toISOString() } }]);
+      projekt: String(x.g.f.projekt), ziel: dateiZiel(x.d.pfad), ...st, von: null, partner: x.g.id, zeit: new Date().toISOString() } }]);
     e.nachBefehlen();
     return { id };
   });
@@ -163,6 +158,13 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     await vorgangAusfuehren(db, register, SYSTEM, [{ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'partner', objekt: 'skizzenstrich', art: 'loeschen', objektId: q.id }]);
     e.nachBefehlen();
     return { ok: true };
+  });
+  // Für den PDF-Editor (Knopf „Im PDF-Editor öffnen“): wo Plan, Striche und Bilder liegen – dieselben Adressen wie oben
+  app.get('/partner/:s/editor/:i', async (req, reply) => {
+    const q = req.params as { s: string; i: string }, x = await scribbeln(q.s, q.i);
+    if (!x) return reply.code(404).send({ fehler: 'Dieser Link gilt nicht (mehr)' });
+    const b = `/partner/${encodeURIComponent(q.s)}`;
+    return reply.header('cache-control', 'no-store').send({ name: x.d.name, wer: String(x.g.f.name ?? ''), pdf: `${b}/datei/${q.i}`, striche: `${b}/striche/${q.i}`, bild: `${b}/bild/${q.i}` });
   });
   // Bilder (Unterschriften, Stempel) auf diesem Plan – nur, wenn ein Strich des Plans darauf zeigt
   app.get('/partner/:s/bild/:i/:id', async (req, reply) => {

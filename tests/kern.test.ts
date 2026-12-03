@@ -3315,3 +3315,45 @@ test('Nur für eine Person (eigenFeld): schreibt das Programm für sie (genehmig
     await assert.rejects(tun(db, bau, { objekt: 'zeit_tag', art: 'anlegen', objektId: randomUUID(), werte: { benutzer: mit.id, tag: '2026-12-23', abw: 'urlaub' } }));
   } finally { await weg(); }
 });
+
+test('PDF-Editor: Schlüssel je Plan und Person, Striche lesen/anlegen/löschen, nur eigene löschen, fremde Seite und falscher Schlüssel', async () => {
+  const { sitzungAnlegen } = await import('../src/server/anmeldung');
+  const { db, weg } = await frischeDb();
+  const app = await baueServer({ db, register, version: 'v-test', umgebung: 'test' });
+  try {
+    const { leitung, mit } = await leute(db);
+    const p = randomUUID();
+    await tun(db, leitung, { objekt: 'projekt', art: 'anlegen', objektId: p, werte: { name: 'Haus A', ordner: 'Haus A' } });
+    const cookie = `bp_sitzung=${await sitzungAnlegen(db, leitung.id)}`;
+    const oeffnen = (pfad: string) => app.inject({ method: 'GET', url: `/api/pdfeditor/oeffnen?projekt=${p}&pfad=${encodeURIComponent(pfad)}`, headers: { cookie } });
+    assert.equal((await oeffnen('Pläne/Liste.xlsx')).statusCode, 415, 'nur PDF');
+    assert.equal((await oeffnen('../geheim.pdf')).statusCode, 400, 'kein Weg aus dem Projektordner');
+    assert.equal((await app.inject({ method: 'GET', url: `/api/pdfeditor/oeffnen?projekt=${p}&pfad=a.pdf` })).statusCode, 401, 'nur angemeldet');
+    const r = await oeffnen('Pläne/Grundriss EG.pdf');
+    assert.equal(r.statusCode, 200);
+    const link = (r.json() as { link: string }).link;
+    assert.match(link, /^pdfeditor:\/\/open\?u=/);
+    const adresse = new URL(new URL(link).searchParams.get('u')!), basis = adresse.pathname + adresse.search;
+    const mitId = (u: string, id: string) => u.replace('?', `/${id}?`);
+    const d = (await app.inject({ method: 'GET', url: basis })).json() as { name: string; wer: string; pdf: string; striche: string };
+    assert.equal(d.name, 'Grundriss EG.pdf'); assert.equal(d.wer, leitung.name); assert.equal(d.striche, basis.replace('?', '/striche?'));
+    const neu = await app.inject({ method: 'POST', url: d.striche, payload: { anker: 'ziel:seite:1', form: 'wolke', farbe: '#e0322b', punkte: [[10.04, 20], [300, 400]] } });
+    assert.equal(neu.statusCode, 200);
+    const eigen = (neu.json() as { id: string }).id;
+    assert.equal((await app.inject({ method: 'POST', url: d.striche, payload: { anker: 'ziel:seite:1', form: 'bild', punkte: [[1, 1], [2, 2]] } })).statusCode, 400, 'keine Unterschriften von außen');
+    assert.equal((await app.inject({ method: 'POST', url: d.striche, payload: { anker: 'druck:x', form: 'stift', punkte: [[1, 1]] } })).statusCode, 400, 'nur Seiten eines PDFs');
+    // ein Strich einer Kollegin auf demselben Plan
+    const fremd = randomUUID();
+    await tun(db, leitung, { objekt: 'skizzenstrich', art: 'anlegen', objektId: fremd, werte: { projekt: p, ziel: 'datei:Pläne/Grundriss EG.pdf', anker: 'ziel:seite:2', form: 'text', farbe: '#1d6fd6', punkte: '[[5,5]]', text: 'Maß?', von: mit.id, zeit: '2026-12-03T09:00:00Z' } });
+    const liste = (await app.inject({ method: 'GET', url: d.striche })).json() as { striche: { id: string; eigen: boolean; von: string; werte: Record<string, unknown> }[] };
+    assert.deepEqual(liste.striche.map((s) => [s.id, s.eigen, s.von]), [[fremd, false, mit.name], [eigen, true, leitung.name]]);
+    assert.equal(liste.striche[1]!.werte.punkte, '[[10,20],[300,400]]', 'gerundet wie im Bauportal');
+    const proto = (await db.query("select benutzer_id, herkunft from kern_befehl where objekt_id = $1", [eigen])).rows[0];
+    assert.equal(proto.benutzer_id, leitung.id, 'angelegt als die Person (Rechte der Datenbank)'); assert.equal(proto.herkunft, 'pdfeditor');
+    assert.equal((await app.inject({ method: 'DELETE', url: mitId(d.striche, fremd) })).statusCode, 403, 'fremde Striche bleiben');
+    assert.equal((await app.inject({ method: 'DELETE', url: mitId(d.striche, eigen) })).statusCode, 200);
+    assert.equal((await app.inject({ method: 'DELETE', url: mitId(d.striche, eigen) })).statusCode, 200, 'schon weg: kein Fehler');
+    assert.deepEqual(((await app.inject({ method: 'GET', url: d.striche })).json() as { striche: { id: string }[] }).striche.map((s) => s.id), [fremd]);
+    assert.equal((await app.inject({ method: 'GET', url: basis.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A')) })).statusCode, 404, 'veränderter Schlüssel gilt nicht');
+  } finally { await app.close(); await weg(); }
+});

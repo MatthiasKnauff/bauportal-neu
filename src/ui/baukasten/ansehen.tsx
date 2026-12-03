@@ -48,6 +48,12 @@ export function Ansehen() {
   const zeichenebene = () => <Skizzenebene an={skizzieren} werkzeug={werkzeug} dicke={2.5} jePx={(a) => 1000 / a.getBoundingClientRect().width}
     striche={() => angeheftet(aufDatei()).map((x) => ({ ...x, gewaehlt: !!x.id && auswahl().has(x.id) }))} zeiger={() => zeigerAlsStriche(mit()?.zeiger() ?? [], 6)}
     onStrich={(anker, st) => { const s = skizze(); if (s) strichSpeichern(s.projekt, s.ziel, anker, st); setWerkzeug(nachStrich(werkzeug())); }} onZeigen={(anker, x, y) => mit()?.zeigen(anker, x, y)} />;
+  // Wahlweise im PDF-Editor kommentieren (Wunsch 03.12.2026): Link mit Schlüssel nur für diese Datei (server/pdfeditor.ts)
+  const imEditor = async () => {
+    const s = skizze(); if (!s) return;
+    try { location.href = (await ruf<{ link: string }>(`/api/pdfeditor/oeffnen?projekt=${encodeURIComponent(s.projekt)}&pfad=${encodeURIComponent(planPfad())}`)).link; }
+    catch (err) { hinweis(`Der PDF-Editor ließ sich nicht öffnen: ${(err as Error).message}`, { art: 'fehler' }); }
+  };
   const [frage, setFrage] = createSignal(false);
   const taste = (e: KeyboardEvent) => {
     if (!reihe()) return;
@@ -92,6 +98,9 @@ export function Ansehen() {
           <span class="ansehen-name">{jetzt()!.name}</span>
           <Show when={kannSkizzieren()}>
             <button class="knopf still auf-dunkel ohne-rand" aria-pressed={skizzieren()} title={skizzieren() ? 'Zurück zum Ansehen' : 'Auf dem PDF skizzieren'} onClick={() => setSkizzieren(!skizzieren())}>{skizzieren() ? 'Ansehen' : '✏️ Skizzieren'}</button>
+          </Show>
+          <Show when={kannSkizzieren() && planPfad()}>
+            <button class="knopf still auf-dunkel ohne-rand nur-breit" title="Im PDF-Editor für Windows kommentieren – die Skizzen landen hier wie auf der Webseite" onClick={() => void imEditor()}>Im PDF-Editor</button>
           </Show>
           <button class="knopf still auf-dunkel ohne-rand" aria-label="Herunterladen" title="Original herunterladen" onClick={laden}><Zeichen name="export" groesse={18} /></button>
           <button class="knopf still auf-dunkel ohne-rand" aria-label="Schließen" title="Schließen (Esc)" onClick={zu}><Zeichen name="schliessen" groesse={20} /></button>
