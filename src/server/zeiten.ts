@@ -2,10 +2,24 @@
 // niemanden etwas an), das Bundesland des Büros für die Feiertage und der „Puls“ (wie bisher): jede aktive Minute App, Ansicht, Projekt –
 // gelesen nur von der Person selbst, für ihre Vorschläge; nach 60 Tagen gelöscht.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { randomUUID } from 'node:crypto';
+import type { Befehl } from '../kern/befehl';
+import type { Modulregister } from '../kern/modul';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
-import type { Db } from './db';
+import { WIRKUNG, konto, personAus, sollMin, tage as tageVon, type Tag } from '../module/zeiten/rechnen';
+import { SYSTEM, darf, type Absender, type Db } from './db';
+import { ALLES_GESEHEN, Ablehnung, vorgangAusfuehren } from './protokoll';
 
-export function zeitenRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
+interface Antrag { id: string; benutzer: string; von: string; bis: string; art: string; tage: string; notiz: string; vertretung: string; status: string; antwort: string; entschieden_von: string; entschieden: string; rueckzug: boolean; name: string }
+const land = async (db: Db) => String((await db.query('select bundesland from "o_buero" where id = $1', [BUERO_ID])).rows[0]?.bundesland || 'NW');
+const personVon = async (db: Db, id: string) => personAus((await db.query('select * from "o_zeit_person" where benutzer = $1 and not geloescht limit 1', [id])).rows[0]);
+/** Arbeitstage im Zeitraum (mit Soll, ohne Feiertage). */
+const arbeitstage = (p: ReturnType<typeof personAus>, l: string, von: string, bis: string) => tageVon(von, bis).filter((t) => sollMin(p, t, l) > 0);
+const heute = () => minuteBerlin(new Date()).slice(0, 10);
+/** Wer entscheidet: wer die Arbeitszeitmodelle pflegen darf (ab Werk die Büroleitung) – Rechte wie überall aus der Datenbank. */
+const entscheidet = (db: Db, wer: Absender) => darf(db, wer, 'zeit_person', 'schreiben');
+
+export function zeitenRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>; nachBefehlen: () => void }): void {
   app.get('/api/zeiten/ich', { preHandler: e.nurAngemeldet }, async (req) => {
     const p = (await e.db.query('select soll_woche, tage, arbeitszeit, urlaub, uebertrag, saldo_start, ab, aus from "o_zeit_person" where benutzer = $1 and not geloescht limit 1', [req.benutzer!.id])).rows[0] ?? null;
     const land = (await e.db.query('select bundesland from "o_buero" where id = $1', [BUERO_ID])).rows[0]?.bundesland ?? 'NW';
@@ -25,6 +39,56 @@ export function zeitenRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: (
     if (!/^\d{4}-\d\d-\d\d$/.test(tag)) return { pulse: [], jetzt: minuteBerlin(new Date()) };
     const r = await e.db.query('select ts, app, ansicht, projekt from kern_zeitpuls where benutzer = $1 and ts like $2 order by ts', [req.benutzer!.id, `${tag} %`]);
     return { pulse: r.rows.map((x: { ts: string; app: string; ansicht: string; projekt: string }) => ({ m: Number(x.ts.slice(11, 13)) * 60 + Number(x.ts.slice(14, 16)), app: x.app, ansicht: x.ansicht, projekt: x.projekt })), jetzt: minuteBerlin(new Date()) };
+  });
+  // Urlaubsanträge für die Entscheidenden: offene und kürzlich entschiedene, mit Resturlaub und wer sonst in der Zeit weg ist
+  app.get('/api/zeiten/antraege', { preHandler: e.nurAngemeldet }, async (req) => {
+    if (!(await entscheidet(e.db, req.benutzer!))) throw new Ablehnung('Über Urlaubsanträge entscheidet die Büroleitung');
+    const A = (await e.db.query(`select a.*, b.name from "o_zeit_antrag" a join "o_benutzer" b on b.id = a.benutzer where not a.geloescht
+      and (a.status = 'offen' or a.rueckzug or a.bis >= $1) order by (a.status = 'offen' or a.rueckzug) desc, a.von`, [`${Number(heute().slice(0, 4)) - 1}${heute().slice(4)}`])).rows as Antrag[];   // dazu, was im letzten Jahr lag
+    const l = await land(e.db), aus: unknown[] = [];
+    for (const a of A) {
+      const p = await personVon(e.db, a.benutzer);
+      const T = (await e.db.query('select tag, kommen, gehen, pause, abw, bestaetigt from "o_zeit_tag" where benutzer = $1 and not geloescht', [a.benutzer])).rows as Partial<Tag>[];
+      const k = konto(p, l, T.map((t) => ({ ...t, pause: t.pause == null ? null : Number(t.pause) })), heute());
+      const beantragt = A.filter((x) => x.benutzer === a.benutzer && x.status === 'offen' && WIRKUNG[x.art] === 'urlaub').reduce((s, x) => s + Number(x.tage || 0), 0);
+      aus.push({ ...a, tage: Number(a.tage || 0), rest: k.urlaubRest, beantragt,
+        auchWeg: A.filter((x) => x.benutzer !== a.benutzer && ['offen', 'genehmigt'].includes(x.status) && x.von <= a.bis && x.bis >= a.von).map((x) => ({ name: x.name, von: x.von, bis: x.bis, status: x.status })) });
+    }
+    return { antraege: aus };
+  });
+  // Entscheiden (genehmigen, ablehnen mit Begründung, Zurückziehen zulassen oder nicht) – ein Vorgang: der Antrag und die Tage der Person
+  app.post('/api/zeiten/antrag', { preHandler: e.nurAngemeldet }, async (req) => {
+    const b = (req.body ?? {}) as { id?: string; aktion?: string; antwort?: string };
+    const wer = req.benutzer!;
+    if (!(await entscheidet(e.db, wer))) throw new Ablehnung('Über Urlaubsanträge entscheidet die Büroleitung');
+    const a = (await e.db.query('select a.*, b.name from "o_zeit_antrag" a join "o_benutzer" b on b.id = a.benutzer where a.id = $1 and not a.geloescht', [String(b.id ?? '')])).rows[0] as Antrag | undefined;
+    if (!a) throw new Ablehnung('Den Antrag gibt es nicht (mehr)');
+    const antwort = String(b.antwort ?? '').trim().slice(0, 500), aktion = String(b.aktion ?? '');
+    if ((aktion === 'ablehnen' || aktion === 'rueckzug_nein') && !antwort) throw new Ablehnung('Bitte eine Begründung angeben');
+    if (['genehmigen', 'ablehnen'].includes(aktion) && a.status !== 'offen') throw new Ablehnung('Der Antrag ist nicht mehr offen');
+    if (['rueckzug_ok', 'rueckzug_nein'].includes(aktion) && !a.rueckzug) throw new Ablehnung('Es gibt keinen Wunsch zum Zurückziehen');
+    const p = await personVon(e.db, a.benutzer), l = await land(e.db);
+    const T = new Map(((await e.db.query('select id, tag, abw from "o_zeit_tag" where benutzer = $1 and not geloescht and tag >= $2 and tag <= $3', [a.benutzer, a.von, a.bis])).rows as { id: string; tag: string; abw: string }[]).map((t) => [t.tag, t]));
+    const bef = (objekt: string, art: Befehl['art'], objektId: string, werte: Record<string, unknown>): Befehl => ({ id: randomUUID(), objekt, art, objektId, werte: werte as Befehl['werte'], gesehen: ALLES_GESEHEN });
+    const entschieden = { entschieden_von: wer.name, entschieden: minuteBerlin(new Date()) };
+    const befehle: Befehl[] = [];
+    if (aktion === 'genehmigen') {
+      befehle.push(bef('zeit_antrag', 'aendern', a.id, { status: 'genehmigt', antwort, ...entschieden }));
+      for (const t of arbeitstage(p, l, a.von, a.bis)) {   // Krank bleibt stehen (wie bisher)
+        const z = T.get(t);
+        if (z?.abw === 'krank') continue;
+        befehle.push(z ? bef('zeit_tag', 'aendern', z.id, { abw: a.art }) : bef('zeit_tag', 'anlegen', randomUUID(), { benutzer: a.benutzer, tag: t, abw: a.art }));
+      }
+    } else if (aktion === 'ablehnen') befehle.push(bef('zeit_antrag', 'aendern', a.id, { status: 'abgelehnt', antwort, ...entschieden }));
+    else if (aktion === 'rueckzug_ok') {
+      befehle.push(bef('zeit_antrag', 'aendern', a.id, { status: 'zurueckgezogen', rueckzug: false, antwort, ...entschieden }));
+      for (const z of T.values()) if (z.abw === a.art) befehle.push(bef('zeit_tag', 'aendern', z.id, { abw: '' }));
+    } else if (aktion === 'rueckzug_nein') befehle.push(bef('zeit_antrag', 'aendern', a.id, { rueckzug: false, antwort, ...entschieden }));
+    else throw new Ablehnung('Unbekannte Entscheidung');
+    // Das Programm schreibt die Tage der Person (nur sie selbst darf das sonst) – im Protokoll steht, wer entschieden hat
+    await vorgangAusfuehren(e.db, e.register, { ...SYSTEM, name: `${wer.name} (Urlaubsantrag)` }, befehle);
+    e.nachBefehlen();
+    return { ok: true };
   });
 }
 

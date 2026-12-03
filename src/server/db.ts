@@ -268,6 +268,7 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
       alter table kern_befehl add column if not exists projekt_id uuid;
       alter table kern_befehl add column if not exists herkunft text;
       alter table kern_befehl add column if not exists herkunft_felder text[];
+      alter table kern_befehl add column if not exists fuer_id uuid;   -- bei Objekten nur für eine Person (eigenFeld): für wen – auch wenn das Programm für sie schreibt
       create index if not exists kern_befehl_objekt on kern_befehl (objekt, objekt_id);
       create index if not exists kern_befehl_projekt on kern_befehl (projekt_id, seq);   -- Abgleich je Projekt
     `);
@@ -349,7 +350,7 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
       create trigger admin_bleibt after insert or update on o_benutzer for each statement execute function bp_admin_bleibt();
       alter table kern_befehl enable row level security;
       drop policy if exists lesen on kern_befehl;
-      create policy lesen on kern_befehl for select using (bp_darf(objekt, 'lesen', projekt_id) and (objekt not in (${['', ...register.alleModelle.filter((m) => m.eigenFeld).map((m) => m.name)].map((n) => `'${n}'`).join(',')}) or benutzer_id = bp_ich()));
+      create policy lesen on kern_befehl for select using (bp_darf(objekt, 'lesen', projekt_id) and (objekt not in (${['', ...register.alleModelle.filter((m) => m.eigenFeld).map((m) => m.name)].map((n) => `'${n}'`).join(',')}) or benutzer_id = bp_ich() or fuer_id = bp_ich()));
       drop policy if exists anlegen on kern_befehl;
       create policy anlegen on kern_befehl for insert with check (true);
       grant select, insert on kern_befehl to bp_nutzer;

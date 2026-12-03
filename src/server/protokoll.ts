@@ -104,13 +104,15 @@ export async function fuehreAus(c: Verbindung, register: Modulregister, wer: Abs
     // Herkunft gilt für das, was der Absender geliefert hat (und was nicht leer ist) – nicht für ergänzte Vorgaben
     const geliefert = new Set(Object.keys((b.werte ?? {}) as object));
     const herkunftFelder = b.herkunft && werte ? herkunftsfelder({ art: b.art, werte }).filter((k) => geliefert.has(k)) : undefined;
+    // nur für eine Person (eigenFeld): sie bekommt den Befehl auch, wenn das Programm für sie schreibt (z. B. genehmigter Urlaub)
+    const fuerId = m.eigenFeld ? (werte?.[m.eigenFeld] ?? vorher?.[m.eigenFeld] ?? null) : null;
     const projektId = !m.projektFeld ? null : m.projektFeld === 'id' ? b.objektId : (werte?.[m.projektFeld] ?? vorher?.[m.projektFeld] ?? null);
 
     try {
       const p = await c.query(
-        `insert into kern_befehl (id, benutzer_id, benutzer_name, objekt, art, objekt_id, werte, ueberschrieben, projekt_id, herkunft, herkunft_felder)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning seq, zeit`,
-        [b.id, wer.id, wer.name, m.name, b.art, b.objektId, werte ? JSON.stringify(werte) : null, ueberschrieben ? JSON.stringify(ueberschrieben) : null, projektId, b.herkunft ?? null, herkunftFelder ?? null],
+        `insert into kern_befehl (id, benutzer_id, benutzer_name, objekt, art, objekt_id, werte, ueberschrieben, projekt_id, herkunft, herkunft_felder, fuer_id)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning seq, zeit`,
+        [b.id, wer.id, wer.name, m.name, b.art, b.objektId, werte ? JSON.stringify(werte) : null, ueberschrieben ? JSON.stringify(ueberschrieben) : null, projektId, b.herkunft ?? null, herkunftFelder ?? null, fuerId],
       );
       const eintrag: Protokolliert = { ...b, werte, ueberschrieben, seq: p.rows[0].seq, zeit: (p.rows[0].zeit as Date).toISOString(), benutzerId: wer.id, benutzerName: wer.name, gesehen: 0, ...(herkunftFelder ? { herkunftFelder } : {}) };
 

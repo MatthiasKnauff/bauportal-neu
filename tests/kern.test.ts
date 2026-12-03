@@ -3298,3 +3298,15 @@ test('Übertrag mit Briefbogen: die erste Seite rechnet mit den Rändern des Bri
   assert.equal(alle.hoeheMm, 297 - 90);
   assert.equal(alle.ersteHoeheMm, undefined);
 });
+
+test('Nur für eine Person (eigenFeld): schreibt das Programm für sie (genehmigter Urlaub), bekommt nur sie den Befehl – andere dürfen nicht', async () => {
+  const { db, weg } = await frischeDb();
+  try {
+    const { mit, bau } = await leute(db);
+    const t = randomUUID();
+    await tun(db, { ...SYSTEM, name: 'Leitung (Urlaubsantrag)' }, { objekt: 'zeit_tag', art: 'anlegen', objektId: t, werte: { benutzer: mit.id, tag: '2026-12-22', abw: 'urlaub' } });
+    assert.ok((await befehleSeit(db, mit, 0)).some((b) => b.objektId === t), 'die Person bekommt ihn');
+    assert.ok(!(await befehleSeit(db, bau, 0)).some((b) => b.objektId === t), 'andere nicht');
+    await assert.rejects(tun(db, bau, { objekt: 'zeit_tag', art: 'anlegen', objektId: randomUUID(), werte: { benutzer: mit.id, tag: '2026-12-23', abw: 'urlaub' } }));
+  } finally { await weg(); }
+});

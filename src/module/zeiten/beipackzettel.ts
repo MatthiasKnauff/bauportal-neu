@@ -39,6 +39,28 @@ export const zeitEintrag: ObjektModell = {
     { name: 'quelle', titel: 'Woher', art: 'auswahl', verborgen: true, optionen: [{ wert: 'hand', titel: 'von Hand' }, { wert: 'puls', titel: 'Arbeit in der Plattform' }, { wert: 'vorort', titel: 'vor Ort' }, { wert: 'fahrt', titel: 'Fahrt' }] },
   ],
 };
+/** Urlaubsantrag (wie bisher): Urlaub, Frei, Fortbildung … werden beantragt; über den Antrag entscheidet, wer die Arbeitszeitmodelle
+ *  pflegt (ab Werk die Büroleitung) – genehmigt trägt das Programm die Abwesenheit an den Arbeitstagen ein. Die Person sieht ihre Anträge;
+ *  die Entscheidenden bekommen sie vom Server (/api/zeiten/antraege). */
+export const ANTRAG_ARTEN = ['urlaub', 'urlaub_halb', 'frei', 'schule', 'sonderurlaub', 'elternzeit', 'unbezahlt'];   // Krank, Kind krank, Berufsschule direkt
+export const ANTRAG_STATUS = [{ wert: 'offen', titel: 'beantragt' }, { wert: 'genehmigt', titel: 'genehmigt' }, { wert: 'abgelehnt', titel: 'abgelehnt' }, { wert: 'zurueckgezogen', titel: 'zurückgezogen' }];
+export const zeitAntrag: ObjektModell = {
+  name: 'zeit_antrag', titel: 'Urlaubsantrag', titelMehrzahl: 'Urlaubsanträge', anzeigeFeld: 'von', sortierFeld: 'von', eigenFeld: 'benutzer', rechte: eigen,
+  felder: [
+    benutzer,
+    { name: 'von', titel: 'Von', art: 'datum', pflicht: true },
+    { name: 'bis', titel: 'Bis', art: 'datum', pflicht: true },
+    { name: 'art', titel: 'Art', art: 'auswahl', optionen: ABW.filter(([w]) => ANTRAG_ARTEN.includes(w)).map(([wert, titel]) => ({ wert, titel })) },
+    { name: 'tage', titel: 'Arbeitstage', art: 'zahl' },
+    { name: 'notiz', titel: 'Notiz', art: 'text' },
+    { name: 'vertretung', titel: 'Vertretung', art: 'text' },
+    { name: 'status', titel: 'Stand', art: 'auswahl', optionen: ANTRAG_STATUS },
+    { name: 'antwort', titel: 'Antwort', art: 'text' },
+    { name: 'entschieden_von', titel: 'Entschieden von', art: 'text' },
+    { name: 'entschieden', titel: 'Entschieden am', art: 'text' },
+    { name: 'rueckzug', titel: 'Zurückziehen erbeten', art: 'ja_nein' },
+  ],
+};
 /** Arbeitszeitmodell je Person (wie bisher) – pflegt die Büroleitung. */
 export const zeitPerson: ObjektModell = {
   name: 'zeit_person', titel: 'Arbeitszeitmodell', titelMehrzahl: 'Arbeitszeitmodelle', anzeigeFeld: 'benutzer',
@@ -64,6 +86,7 @@ export const zeitEinstellung: ObjektModell = {
   felder: [
     { name: 'takt', titel: 'Takt: alle Zeiten auf so viele Minuten runden', art: 'auswahl', gruppe: 'Zeiten', optionen: TAKTE.map((t) => ({ wert: String(t), titel: `${t} Minuten` })) },
     { name: 'arbeitszeit', titel: 'Arbeitszeit je Wochentag', art: 'langtext', verborgen: true, gruppe: 'Zeiten' },
+    { name: 'antrag_pflicht', titel: 'Urlaub, Frei und Fortbildung müssen beantragt werden', art: 'ja_nein', gruppe: 'Urlaub' },
   ],
 };
 
@@ -76,7 +99,7 @@ export const zeiten: Beipackzettel = {
   beschreibung: 'Arbeitszeit und Projektzeiten je Leistungsphase – jede:r nur die eigenen; Zeitkonto, Urlaub und Abwesenheiten.',
   braucht: ['projekte', 'verwaltung'],
   handy: 'eigen',
-  objekte: [zeitTag, zeitEintrag, zeitPerson, zeitEinstellung],
+  objekte: [zeitTag, zeitEintrag, zeitAntrag, zeitPerson, zeitEinstellung],
   ansichten: [
     { id: 'tag', titel: 'Mein Tag', abschnitt: 'Zeiten', zeichen: 'uhr', objekt: 'zeit_eintrag',
       hilfe: 'Kommen, Gehen und Pause des Tages und die Zeiten je Projekt und Tätigkeit (Leistungsphase).\n\nZeiten eintippen wie „8“, „830“ oder „8:30“ – sie werden auf den Takt des Büros gerundet; überschneiden sie sich, behält die zuletzt geänderte ihre Zeit. Ohne Kommen und Gehen gelten die erste und letzte Zeit, ohne Pause die Lücken ab 15 Minuten, mindestens die gesetzliche Pause (über 6 Stunden 30, über 9 Stunden 45 Minuten).\n\nGezählt wird erst, was bestätigt ist. „Bestätigen“ hält den Tag fest; „Noch einmal bearbeiten“ öffnet ihn wieder.' },
@@ -84,6 +107,8 @@ export const zeiten: Beipackzettel = {
       hilfe: 'Die Woche auf einen Blick: je Tag Soll, Ist und offene Tage, dazu die Projektzeiten je Projekt. Ein Klick auf einen Tag öffnet ihn.' },
     { id: 'monat', titel: 'Monat & Urlaub', abschnitt: 'Zeiten', zeichen: 'kalender', objekt: 'zeit_tag',
       hilfe: 'Der Monat mit Abwesenheiten (Urlaub, Krank, Ausgleich …) und das Zeitkonto: Saldo bis heute, Urlaub im Jahr (genommen, geplant, Rest) und die offenen Tage.\n\nAbwesenheit eintragen: Tage im Kalender wählen (mit gedrückter Maus oder Umschalt für mehrere) und die Art wählen. Urlaub zählt nur an Arbeitstagen.' },
+    { id: 'antraege', titel: 'Urlaubsanträge', abschnitt: 'Büro', zeichen: 'kalender', objekt: 'zeit_person',
+      hilfe: 'Offene Anträge mit dem Resturlaub der Person und wer sonst in der Zeit weg ist – genehmigen oder mit Begründung ablehnen. Genehmigt trägt das Programm die Abwesenheit an den Arbeitstagen ein (Krank bleibt stehen). Wünscht jemand, einen genehmigten Urlaub zurückzuziehen, steht das hier ebenfalls.\n\nEntscheiden darf, wer die Arbeitszeitmodelle pflegt (ab Werk die Büroleitung).' },
     { id: 'personen', titel: 'Arbeitszeitmodelle', abschnitt: 'Büro', zeichen: 'personen', objekt: 'zeit_person',
       hilfe: 'Je Person: Wochenstunden, Arbeitstage, Urlaubstage, Resturlaub aus dem Vorjahr, Startsaldo und ab wann die Zeiterfassung zählt. Ohne Eintrag gilt 40 Stunden, Mo–Fr, 30 Tage Urlaub.' },
     { id: 'einstellungen', titel: 'Einstellungen', abschnitt: 'Büro', zeichen: 'einstellungen', objekt: 'zeit_einstellung', einstellungen: 'zeit_einstellung',

@@ -7,7 +7,8 @@ import type { Feld, Wert } from '../kern/modell';
 import { heuteIso } from '../kern/datum';
 import { tagAus, tagname, wochentag } from '../module/bauzeitenplan/kalender';
 import { ABW, ARTEN, WIRKUNG, arbeitszeitLesen, dauer, hm, konto, minuten, ordnen, personAus, sollMin, tagRechnen, tage, uhrzeitLesen, type Eintrag, type Tag } from '../module/zeiten/rechnen';
-import { ZEIT_EINSTELLUNG_ID } from '../module/zeiten/beipackzettel';
+import { ANTRAG_ARTEN, ANTRAG_STATUS, ZEIT_EINSTELLUNG_ID } from '../module/zeiten/beipackzettel';
+import { Dialog } from './baukasten/dialog';
 import { vorschlaege, type Puls, type Vorschlag } from '../module/zeiten/vorschlag';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { FeldEingabe } from './baukasten/feld';
@@ -217,10 +218,74 @@ function Woche(_: Mitte) {
 /** Ein Tag im Monatskalender: Abwesenheit, Feiertag oder Ist – rechnet mit, wenn sich der Tag ändert. */
 function Zelle(p: { t: string; gewaehlt: boolean; onKlick: (e: MouseEvent) => void }) {
   const r = createMemo(() => rechnung(p.t));
+  const beantragt = () => !r().abw && r().soll > 0 && lebende('zeit_antrag').some((a) => a.werte.status === 'offen' && String(a.werte.von) <= p.t && String(a.werte.bis) >= p.t);
   return <button type="button" role="gridcell" class="zt-zelle" aria-selected={p.gewaehlt} classList={{ frei: !r().soll && !r().abw, heute: p.t === heuteIso(), [`abw-${WIRKUNG[r().abw] ?? ''}`]: !!r().abw }}
     title={[r().feiertag, r().abw && abwName[r().abw], r().bestaetigt && 'bestätigt'].filter(Boolean).join(' · ')} onClick={(e) => p.onKlick(e)} onDblClick={() => { setTag(p.t); appOeffnen('zeiten', 'tag'); }}>
-    <b>{Number(p.t.slice(8))}</b><small>{r().abw ? abwName[r().abw] : r().feiertag ? r().feiertag : r().bestaetigt || r().ist ? dauer(r().ist) : ''}</small></button>;
+    <b>{Number(p.t.slice(8))}</b><small>{r().abw ? abwName[r().abw] : beantragt() ? 'beantragt' : r().feiertag ? r().feiertag : r().bestaetigt || r().ist ? dauer(r().ist) : ''}</small></button>;
 }
+const kurzTag = (t: string) => `${t.slice(8, 10)}.${t.slice(5, 7)}.`;
+const statusText = (a: Zeile) => (a.werte.rueckzug ? 'Zurückziehen erbeten' : ANTRAG_STATUS.find((s) => s.wert === a.werte.status)?.titel ?? '');
+const ANTRAG_FELDER: Record<string, Feld> = { notiz: { name: 'notiz', titel: 'Notiz', art: 'text' }, vertretung: { name: 'vertretung', titel: 'Vertretung', art: 'text' } };
+/** Urlaub beantragen (wie bisher): Zeitraum aus der Auswahl, Art, Notiz, Vertretung – Arbeitstage gezählt. */
+function AntragDialog(p: { von: string; bis: string; art: string; onZu: () => void }) {
+  const [art, setArt] = createSignal(p.art), [notiz, setNotiz] = createSignal(''), [vertretung, setVertretung] = createSignal('');
+  const n = () => tage(p.von, p.bis).filter((t) => sollMin(person(), t, land()) > 0).length * (art() === 'urlaub_halb' ? 0.5 : 1);
+  const ok = () => {
+    if (!n()) { hinweis('Im Zeitraum gibt es keinen Arbeitstag.', { art: 'fehler' }); return; }
+    if (lebende('zeit_antrag').some((a) => ['offen', 'genehmigt'].includes(String(a.werte.status)) && String(a.werte.von) <= p.bis && String(a.werte.bis) >= p.von)) { hinweis('Für diesen Zeitraum gibt es schon einen Antrag.', { art: 'fehler' }); return; }
+    ausfuehren({ objekt: 'zeit_antrag', art: 'anlegen', objektId: neueKennung(), werte: { benutzer: ich().id, von: p.von, bis: p.bis, art: art(), tage: n(), notiz: notiz(), vertretung: vertretung(), status: 'offen' } }, `${abwName[art()]} beantragt`);
+    p.onZu();
+  };
+  return <Dialog titel="Abwesenheit beantragen" onAbbrechen={p.onZu} knoepfe={<><button type="button" class="knopf" data-abbrechen onClick={p.onZu}>Abbrechen</button><button type="button" class="knopf haupt" onClick={ok}>Beantragen</button></>}>
+    <div class="formular">
+      <p><b>{tagname(p.von)}{p.bis !== p.von ? ` – ${tagname(p.bis)}` : ''}</b> · {n().toLocaleString('de-DE')} {n() === 1 ? 'Arbeitstag' : 'Arbeitstage'}</p>
+      <Auswahlliste titel="Art" wert={art()} optionen={ABW.filter(([w]) => ANTRAG_ARTEN.includes(w)).map(([wert, titel]) => ({ wert, titel }))} onWert={setArt} />
+      <FeldEingabe feld={ANTRAG_FELDER.vertretung!} wert={vertretung() || null} onWert={(w) => setVertretung(String(w ?? ''))} />
+      <FeldEingabe feld={ANTRAG_FELDER.notiz!} wert={notiz() || null} onWert={(w) => setNotiz(String(w ?? ''))} />
+    </div>
+  </Dialog>;
+}
+
+/** Büroleitung: offene Anträge entscheiden (wie bisher) – mit Resturlaub und wer sonst weg ist. Die Anträge kommen vom Server. */
+interface Antrag { id: string; name: string; von: string; bis: string; art: string; tage: number; notiz: string; vertretung: string; status: string; antwort: string; rueckzug: boolean; rest: number; beantragt: number; auchWeg: { name: string; von: string; bis: string; status: string }[] }
+function Antraege(_: Mitte) {
+  const [liste, { refetch }] = createResource(() => ruf<{ antraege: Antrag[] }>('/api/zeiten/antraege').catch((e: Error) => { hinweis(e.message, { art: 'fehler' }); return { antraege: [] }; }));
+  const [ablehnen, setAblehnen] = createSignal<{ a: Antrag; aktion: string } | null>(null);
+  const [grund, setGrund] = createSignal('');
+  const entscheiden = async (a: Antrag, aktion: string, antwort = '') => {
+    try { await ruf('/api/zeiten/antrag', { id: a.id, aktion, antwort }); hinweis(aktion === 'genehmigen' ? `${a.name}: genehmigt` : aktion === 'ablehnen' ? `${a.name}: abgelehnt` : 'Entschieden'); void refetch(); }
+    catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
+  };
+  const offen = () => liste()?.antraege.filter((a) => a.status === 'offen' || a.rueckzug) ?? [];
+  const sonst = () => liste()?.antraege.filter((a) => !(a.status === 'offen' || a.rueckzug)) ?? [];
+  const Zeitraum = (q: { a: Antrag }) => <>{abwName[q.a.art]} {kurzTag(q.a.von)}{q.a.bis !== q.a.von ? `–${kurzTag(q.a.bis)}` : ''} · {q.a.tage.toLocaleString('de-DE')} Tage</>;
+  return (
+    <div class="zt-seite">
+      <h3>Offen</h3>
+      <Show when={offen().length} fallback={<p class="still-text">{liste.loading ? 'Wird geladen …' : 'Keine offenen Anträge.'}</p>}>
+        <table class="kos-zeilen" aria-label="Offene Anträge"><tbody><For each={offen()}>{(a) => <tr>
+          <td><b>{a.name}</b><div><Zeitraum a={a} /></div><div class="still-text klein-text">{[a.vertretung && `Vertretung: ${a.vertretung}`, a.notiz].filter(Boolean).join(' · ')}</div></td>
+          <td class="klein-text">Resturlaub {a.rest.toLocaleString('de-DE')} Tage{a.beantragt ? `, davon ${a.beantragt.toLocaleString('de-DE')} beantragt` : ''}
+            <Show when={a.auchWeg.length}><div class="warn-text">auch weg: {a.auchWeg.map((x) => `${x.name} ${kurzTag(x.von)}–${kurzTag(x.bis)}${x.status === 'offen' ? ' (beantragt)' : ''}`).join(', ')}</div></Show></td>
+          <td class="z zt-knoepfe"><Show when={a.rueckzug} fallback={<>
+            <button type="button" class="knopf klein" onClick={() => { setGrund(''); setAblehnen({ a, aktion: 'ablehnen' }); }}>Ablehnen …</button>
+            <button type="button" class="knopf klein haupt" onClick={() => void entscheiden(a, 'genehmigen')}>Genehmigen</button></>}>
+            <span class="still-text klein-text">möchte zurückziehen </span>
+            <button type="button" class="knopf klein" onClick={() => { setGrund(''); setAblehnen({ a, aktion: 'rueckzug_nein' }); }}>Nein …</button>
+            <button type="button" class="knopf klein haupt" onClick={() => void entscheiden(a, 'rueckzug_ok')}>Zulassen</button></Show></td>
+        </tr>}</For></tbody></table>
+      </Show>
+      <Show when={sonst().length}><h3>Entschieden</h3>
+        <table class="kos-summen klein"><tbody><For each={sonst()}>{(a) => <tr><td>{a.name}</td><td><Zeitraum a={a} /></td><td>{ANTRAG_STATUS.find((s) => s.wert === a.status)?.titel}{a.antwort ? ` · ${a.antwort}` : ''}</td></tr>}</For></tbody></table></Show>
+      <Show when={ablehnen()}>{(x) => <Dialog titel={x().aktion === 'ablehnen' ? 'Antrag ablehnen' : 'Zurückziehen ablehnen'} onAbbrechen={() => setAblehnen(null)}
+        knoepfe={<><button type="button" class="knopf" onClick={() => setAblehnen(null)}>Abbrechen</button><button type="button" class="knopf haupt" disabled={!grund().trim()} onClick={() => { void entscheiden(x().a, x().aktion, grund()); setAblehnen(null); }}>Ablehnen</button></>}>
+        <div class="formular"><p>{x().a.name}: <Zeitraum a={x().a} /></p>
+          <FeldEingabe feld={{ name: 'grund', titel: 'Begründung (Pflicht)', art: 'text' }} wert={grund() || null} sofort onWert={(w) => setGrund(String(w ?? ''))} /></div>
+      </Dialog>}</Show>
+    </div>
+  );
+}
+
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 function Monat(_: Mitte) {
   const erster = () => `${tag().slice(0, 7)}-01`;
@@ -235,10 +300,20 @@ function Monat(_: Mitte) {
     setAnker(t); setWahl(s);
   };
   const k = createMemo(() => konto(person(), land(), lebende('zeit_tag').map((z) => alsTag(z, String(z.werte.tag))), heuteIso(), new Set(lebende('zeit_eintrag').map((z) => String(z.werte.tag)))));
+  const pflicht = () => einst()?.antrag_pflicht !== false && ANTRAG_ARTEN.includes(art());
+  const [antrag, setAntrag] = createSignal<{ von: string; bis: string } | null>(null);
+  const meine = createMemo(() => lebende('zeit_antrag').filter((a) => a.werte.status === 'offen' || String(a.werte.bis) >= heuteIso() || a.werte.rueckzug)
+    .sort((a, b) => String(a.werte.von).localeCompare(String(b.werte.von))));
+  const zurueckziehen = (a: Zeile) => {
+    if (a.werte.status === 'offen') ausfuehren({ objekt: 'zeit_antrag', art: 'aendern', objektId: a.id, werte: { status: 'zurueckgezogen' } }, 'Antrag zurückgezogen');
+    else ausfuehren({ objekt: 'zeit_antrag', art: 'aendern', objektId: a.id, werte: { rueckzug: true } }, 'Zurückziehen erbeten');   // genehmigt: nur mit Zustimmung (wie bisher)
+  };
   const eintragen = (abw: string) => {
     // Urlaub & Co. nur an Arbeitstagen (wie bisher); bestätigte Tage bleiben
     const L = [...wahl()].sort().filter((t) => !abw || sollMin(person(), t, land()) > 0 || WIRKUNG[abw] === 'arbeitszeit');
-    const befehle: Vorlage[] = L.flatMap((t): Vorlage[] => { const z = tagZeile(t); if (z?.werte.bestaetigt) return [];
+    // beantragte Arten (Urlaub …) gehen nur über den Antrag weg – „Zurückziehen“ (wie bisher)
+    const ueberAntrag = (t: string) => einst()?.antrag_pflicht !== false && ANTRAG_ARTEN.includes(String(tagZeile(t)?.werte.abw ?? ''));
+    const befehle: Vorlage[] = L.flatMap((t): Vorlage[] => { const z = tagZeile(t); if (z?.werte.bestaetigt || ueberAntrag(t)) return [];
       return [z ? { objekt: 'zeit_tag', art: 'aendern', objektId: z.id, werte: { abw } } : { objekt: 'zeit_tag', art: 'anlegen', objektId: neueKennung(), werte: { benutzer: ich().id, tag: t, abw } }]; });
     if (!befehle.length) { hinweis('An den gewählten Tagen ist nichts einzutragen (keine Arbeitstage oder schon bestätigt).'); return; }
     ausfuehrenMehrere(befehle, abw ? `${abwName[abw]}: ${befehle.length} ${befehle.length === 1 ? 'Tag' : 'Tage'}` : 'Abwesenheit entfernt');
@@ -260,11 +335,13 @@ function Monat(_: Mitte) {
           </div>
           <div class="knopf-reihe">
             <Auswahlliste titel="Art" wert={art()} optionen={ABW.map(([wert, titel]) => ({ wert, titel }))} onWert={setArt} />
-            <button type="button" class="knopf haupt" disabled={!wahl().size} onClick={() => eintragen(art())}>Eintragen ({wahl().size})</button>
+            <Show when={pflicht()} fallback={<button type="button" class="knopf haupt" disabled={!wahl().size} onClick={() => eintragen(art())}>Eintragen ({wahl().size})</button>}>
+              <button type="button" class="knopf haupt" disabled={!wahl().size} onClick={() => { const L = [...wahl()].sort(); setAntrag({ von: L[0]!, bis: L.at(-1)! }); }}>Beantragen …</button></Show>
             <button type="button" class="knopf" disabled={!wahl().size} onClick={() => eintragen('')}>Entfernen</button>
           </div>
-          <p class="still-text klein-text">Tage anklicken – mit Strg einzeln dazu, mit Umschalt von–bis. Doppelklick öffnet den Tag.</p>
+          <p class="still-text klein-text">Tage anklicken – mit Strg einzeln dazu, mit Umschalt von–bis. Doppelklick öffnet den Tag.{pflicht() ? ' Urlaub, Frei und Fortbildung werden beantragt; Krank direkt eintragen.' : ''}</p>
         </div>
+        <Show when={antrag()}>{(z) => <AntragDialog von={z().von} bis={z().bis} art={art()} onZu={() => { setAntrag(null); setWahl(new Set<string>()); }} />}</Show>
         <section class="kos-karte"><h3>Zeitkonto</h3>
           <table class="kos-summen"><tbody>
             <tr><td>Saldo bis heute</td><td class="z"><b classList={{ gut: k().saldo > 0, gefahr: k().saldo < 0 }}>{dauer(k().saldo, true)} h</b></td></tr>
@@ -275,6 +352,13 @@ function Monat(_: Mitte) {
             <tr><td>Krank</td><td class="z">{k().krank} Tage</td></tr>
           </tbody></table>
           <Show when={k().offen.length}><p class="still-text klein-text">{k().offen.length} offene Tage – sie zählen erst nach dem Bestätigen.</p></Show>
+          <Show when={meine().length}><h4>Meine Anträge</h4>
+            <table class="kos-summen klein" aria-label="Meine Anträge"><tbody><For each={meine()}>{(a) => <tr>
+              <td>{abwName[String(a.werte.art)]} {kurzTag(String(a.werte.von))}{a.werte.bis !== a.werte.von ? `–${kurzTag(String(a.werte.bis))}` : ''}
+                <div class="still-text klein-text">{statusText(a)}{a.werte.antwort ? ` · ${String(a.werte.antwort)}` : ''}</div></td>
+              <td class="z"><Show when={(a.werte.status === 'offen' || (a.werte.status === 'genehmigt' && String(a.werte.von) > heuteIso())) && !a.werte.rueckzug}>
+                <button type="button" class="knopf klein" onClick={() => zurueckziehen(a)}>{a.werte.status === 'offen' ? 'Zurückziehen' : 'Zurückziehen erbitten'}</button></Show></td>
+            </tr>}</For></tbody></table></Show>
         </section>
       </div>
     </div>
@@ -287,6 +371,7 @@ export const ZEITEN_MITTE: Record<string, Anpassung> = {
   'zeiten.tag': { mitte: (p) => <MeinTag {...p} /> },
   'zeiten.woche': { mitte: (p) => <Woche {...p} /> },
   'zeiten.monat': { mitte: (p) => <Monat {...p} /> },
+  'zeiten.antraege': { mitte: (p) => <Antraege {...p} /> },
 };
 /** Am Handy (Beipackzettel handy: 'eigen'): Mein Tag. */
 export const ZeitenHandy = () => <MeinTag {...({} as Mitte)} />;

@@ -284,7 +284,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   wetterRouten(app, { db, nurAngemeldet });
   orteRouten(app, { db, nurAngemeldet });
   katasterRouten(app, { db, nurAngemeldet });
-  zeitenRouten(app, { db, nurAngemeldet });
+  zeitenRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   diktatRouten(app, { db, nurAngemeldet });
   adressenRouten(app, { db, register, nurAngemeldet });
   verlaufRouten(app, { db, register, nurAngemeldet });

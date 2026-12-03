@@ -50,9 +50,18 @@ ok(/✓ bestätigt/.test(await M.innerText()) && /Projektzeiten der Woche/.test(
 await a.locator('.platz-links').getByText('Monat & Urlaub', { exact: true }).click(); await a.waitForTimeout(300);
 const zelle = (n) => M.locator('.zt-zelle').filter({ has: a.locator('b', { hasText: new RegExp(`^${n}$`) }) }).first();
 await zelle(21).click(); await zelle(23).click({ modifiers: ['Shift'] });
-await M.getByRole('button', { name: /^Eintragen \(3\)/ }).click(); await a.waitForTimeout(300);
+await M.getByRole('button', { name: 'Beantragen …' }).click();
+{ const d = a.getByRole('dialog', { name: 'Abwesenheit beantragen' }); ok(/3 Arbeitstage/.test(await d.innerText()), 'Antrag: 3 Arbeitstage');
+  await d.getByLabel('Vertretung').fill('Kollegin'); await d.getByLabel('Vertretung').press('Tab'); await d.getByRole('button', { name: 'Beantragen' }).click(); await a.waitForTimeout(300); }
+ok(/beantragt/.test(await zelle(22).innerText()) && /Meine Anträge/.test(await M.innerText()), 'beantragt: im Kalender und unter „Meine Anträge“');
+// Büroleitung entscheidet
+await a.locator('.platz-links').getByText('Urlaubsanträge', { exact: true }).click(); await a.waitForTimeout(500);
+ok(/Resturlaub 30 Tage, davon 3 beantragt/.test(await M.innerText()) && /Vertretung: Kollegin/.test(await M.innerText()), 'Urlaubsanträge: Resturlaub, beantragt, Vertretung');
+await M.getByRole('button', { name: 'Genehmigen' }).click(); await a.waitForTimeout(800);
+ok(/Entschieden/.test(await M.innerText()) && /genehmigt/.test(await M.innerText()), 'genehmigt');
+await a.locator('.platz-links').getByText('Monat & Urlaub', { exact: true }).click(); await a.waitForTimeout(500);
 const konto = await M.locator('.kos-karte', { hasText: 'Zeitkonto' }).innerText();
-ok(/geplant\s+3/.test(konto) && /übrig\s+27/.test(konto), 'Urlaub 21.–23.12. eingetragen: geplant 3, übrig 27');
+ok(/geplant\s+3/.test(konto) && /übrig\s+27/.test(konto), 'genehmigt: im Kalender eingetragen, geplant 3, übrig 27 – ' + konto.replace(/\s+/g, ' '));
 ok(/Urlaub/.test(await zelle(22).innerText()), 'Kalender zeigt Urlaub: ' + (await zelle(22).innerText()).replace(/\s+/g, ' '));
 await a.screenshot({ path: '/tmp/pruef/zeiten-monat.png' });
 // Büroleitung: Arbeitszeitmodell

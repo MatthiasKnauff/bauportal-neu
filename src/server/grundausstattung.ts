@@ -71,7 +71,7 @@ export async function grundausstattung(db: Db, register: Modulregister): Promise
     stellen: PLAN_AB_WERK.stellen.join(', '), phasen: zeilenText(PLAN_AB_WERK.phasen), planarten: zeilenText(PLAN_AB_WERK.planarten), kennungen: zeilenText(PLAN_AB_WERK.kennungen),
     stichworte: zeilenText(PLAN_AB_WERK.stichworte), max_mb: PLAN_AB_WERK.maxMb, betreff: PLANVERSAND_VORLAGE.betreff, text: PLANVERSAND_VORLAGE.text });
   // Zeiten wie bisher: Takt 15 Minuten, Mo–Do 08:00–16:30 mit 30 Minuten Pause ab 13:00, Fr 08:00–14:00
-  if (!(await db.query('select 1 from o_zeit_einstellung where id = $1', [ZEIT_EINSTELLUNG_ID])).rowCount) await system('zeit_einstellung', ZEIT_EINSTELLUNG_ID, { takt: '15', arbeitszeit: JSON.stringify(ARBEITSZEIT_AB_WERK) });
+  if (!(await db.query('select 1 from o_zeit_einstellung where id = $1', [ZEIT_EINSTELLUNG_ID])).rowCount) await system('zeit_einstellung', ZEIT_EINSTELLUNG_ID, { takt: '15', arbeitszeit: JSON.stringify(ARBEITSZEIT_AB_WERK), antrag_pflicht: true });
   // Versandstelle: zurückhaltend voreingestellt – Erinnerungen einmal am Tag um 07:00
   if (!(await db.query('select 1 from o_mailserver where id = $1', [MAILSERVER_ID])).rowCount) await system('mailserver', MAILSERVER_ID, { port: 587, sicherheit: 'starttls', buendeln: 'tag', uhrzeit: '07:00' });
   // Post & Vorgänge: Erinnerungen aus dem Bauzeitenplan wie bisher (an, 7 Tage Vorlauf, 10 Tage Lücke)
