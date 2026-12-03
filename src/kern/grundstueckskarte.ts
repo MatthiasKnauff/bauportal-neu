@@ -1,0 +1,72 @@
+// Grundstückskarte (Anforderung 43, vorgezogen 03.12.2026): öffentliche Geodaten von Geobasis NRW als schaltbare Ebenen um die Baustelle,
+// daneben die Werte (Flurstück, Fläche, Höhe, Bodenrichtwert). Die Karte holt der Server (nur Koordinaten gehen hinaus); hier die reinen
+// Rechenteile: welche Ebenen es gibt, der Ausschnitt in UTM 32 (EPSG:25832) und die Antwort des Bodenrichtwerts.
+// Datenlizenz Deutschland – Zero 2.0 (Geobasis NRW, BORIS-NRW).
+
+export interface Ebene {
+  id: string; titel: string; /** Pfad beim Kartendienst von NRW (www.wms.nrw.de) */ dienst: string; layer: string; format: 'image/png' | 'image/jpeg';
+  /** über dem Luftbild durchsichtig */ durchsichtig: boolean; vorgabe: boolean; quelle: string;
+}
+/** Reihenfolge = von unten nach oben. Zuerst Kataster (Entscheidung 30.11.2026). */
+export const EBENEN: Ebene[] = [
+  { id: 'luftbild', titel: 'Luftbild', dienst: '/geobasis/wms_nw_dop', layer: 'nw_dop_rgb', format: 'image/jpeg', durchsichtig: false, vorgabe: false, quelle: 'Geobasis NRW, DOP' },
+  { id: 'bodenrichtwert', titel: 'Bodenrichtwerte', dienst: '/boris/wms_nw_brw', layer: '2,3,5,6,8,9,11,12,14,15,17,18,20,21', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'BORIS-NRW' },
+  { id: 'kataster', titel: 'Kataster (Flurstücke, Gebäude)', dienst: '/geobasis/wms_nw_alkis', layer: 'adv_alkis_flurstuecke,adv_alkis_gebaeude', format: 'image/png', durchsichtig: true, vorgabe: true, quelle: 'Geobasis NRW, ALKIS' },
+];
+export const ebene = (id: string) => EBENEN.find((x) => x.id === id);
+
+/** Maßstäbe der Karte: Meter je Bildpunkt (fein → grob). */
+export const STUFEN = [0.1, 0.2, 0.4, 0.8, 1.6, 3.2];
+export const STUFE_AB_WERK = 1;
+
+export type Ausschnitt = [number, number, number, number];   // Rechtswert/Hochwert links unten, rechts oben (EPSG:25832)
+/** Ausschnitt um die Mitte (e, n) für ein Bild von b × h Bildpunkten. */
+export const ausschnitt = (e: number, n: number, mpp: number, b: number, h: number): Ausschnitt =>
+  [e - (b / 2) * mpp, n - (h / 2) * mpp, e + (b / 2) * mpp, n + (h / 2) * mpp].map((x) => Math.round(x * 100) / 100) as Ausschnitt;
+
+/** Grob in NRW (UTM 32, mit Rand) – mehr fragt der Server bei Geobasis NRW nicht an. */
+export const inNrwUtm = (a: Ausschnitt) => a[0] >= 250000 && a[2] <= 560000 && a[1] >= 5560000 && a[3] <= 5850000 && a[2] > a[0] && a[3] > a[1] && a[2] - a[0] <= 20000 && a[3] - a[1] <= 20000;
+
+/** Ausschnitt aus der Adresse lesen („e1,n1,e2,n2“) – null, wenn er nicht taugt. */
+export function ausschnittLesen(t: string): Ausschnitt | null {
+  const z = t.split(',').map(Number);
+  if (z.length !== 4 || z.some((x) => !Number.isFinite(x))) return null;
+  const a = z as Ausschnitt;
+  return inNrwUtm(a) ? a : null;
+}
+
+/** Adresse der Kartenabfrage (WMS 1.3.0, EPSG:25832: Achsen Rechtswert, Hochwert). */
+export function getMap(basis: string, e: Ebene, a: Ausschnitt, b: number, h: number): string {
+  return `${basis}${e.dienst}?${new URLSearchParams({ SERVICE: 'WMS', VERSION: '1.3.0', REQUEST: 'GetMap', LAYERS: e.layer, STYLES: '', CRS: 'EPSG:25832',
+    BBOX: a.join(','), WIDTH: String(b), HEIGHT: String(h), FORMAT: e.format, TRANSPARENT: e.durchsichtig ? 'TRUE' : 'FALSE' })}`;
+}
+/** Sachabfrage am Punkt (Mitte eines kleinen Ausschnitts). */
+export function getFeatureInfo(basis: string, e: Ebene, x: number, y: number, format: string): string {
+  const a = ausschnitt(x, y, 1, 101, 101);
+  return `${basis}${e.dienst}?${new URLSearchParams({ SERVICE: 'WMS', VERSION: '1.3.0', REQUEST: 'GetFeatureInfo', LAYERS: e.layer, QUERY_LAYERS: e.layer, STYLES: '', CRS: 'EPSG:25832',
+    BBOX: a.join(','), WIDTH: '101', HEIGHT: '101', I: '50', J: '50', INFO_FORMAT: format, FEATURE_COUNT: '10' })}`;
+}
+
+export interface Richtwert { wert: number | null; einheit: string; zone: string; nutzung: string; stichtag: string; weitere: [string, string][] }
+const leer = (v: unknown) => v == null || String(v).trim() === '' || /^(null|0000-00-00)$/i.test(String(v).trim());
+const zahl = (v: unknown) => { const n = Number(String(v).replace(/\s/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
+/** Bodenrichtwerte aus der Sachabfrage (GeoJSON): je Zone der Wert in €/m², Nutzung, Stichtag, dazu weitere Angaben der Zone.
+ *  Die Feldnamen folgen VBORIS (brw, nutzung/entw, stag, brzname …); Unbekanntes kommt unter „weitere“. */
+export function richtwerteLesen(json: string): Richtwert[] {
+  let d: { features?: { properties?: Record<string, unknown> }[] };
+  try { d = JSON.parse(json) as typeof d; } catch { return []; }
+  const aus: Richtwert[] = [];
+  for (const f of d.features ?? []) {
+    const p = Object.fromEntries(Object.entries(f.properties ?? {}).filter(([, v]) => !leer(v)).map(([k, v]) => [k.toLowerCase(), v])) as Record<string, unknown>;
+    const k = (...namen: string[]) => namen.map((n) => p[n]).find((v) => v != null);
+    const brwKey = Object.keys(p).find((x) => x === 'brw' || x === 'bodenrichtwert' || /^brw(_|$)/.test(x) && !/label|kz|art|txt/.test(x));
+    const wert = brwKey ? zahl(p[brwKey]) : null;
+    if (wert == null && !k('brzname', 'zonenname', 'wnum')) continue;
+    const genutzt = new Set([brwKey, 'brzname', 'zonenname', 'wnum', 'nutzung', 'nuta', 'entw', 'art', 'stag', 'stichtag', 'objectid', 'shape', 'gml_id', 'fid']);
+    aus.push({ wert, einheit: '€/m²', zone: String(k('brzname', 'zonenname', 'wnum') ?? ''), nutzung: String(k('nutzung', 'nuta', 'art', 'entw') ?? ''),
+      stichtag: String(k('stag', 'stichtag') ?? '').slice(0, 10),
+      weitere: Object.entries(p).filter(([x, v]) => !genutzt.has(x) && typeof v !== 'object').slice(0, 8).map(([x, v]) => [x, String(v)]) });
+  }
+  // gleiche Zone nur einmal (Fläche und Beschriftung liefern dieselbe)
+  return aus.filter((r, i) => aus.findIndex((s) => s.wert === r.wert && s.zone === r.zone && s.nutzung === r.nutzung) === i);
+}

@@ -50,6 +50,7 @@ import { KorbNachUebernehmen } from './kopierquelle';
 import { Druck, druckAusFenster, druckOeffnen } from './druck';
 import { KiFenster } from './baukasten/ki';
 import { ExcelVorschau } from './kostenexcel';
+import { GrundstueckAllein, Grundstueckskarte } from './grundstueckskarte';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Formular } from './baukasten/formular';
 import { Hinweise } from './baukasten/hinweise';
@@ -90,6 +91,7 @@ export function App() {
         <Match when={zustand() && (!zustand()!.benutzer || abgelaufen())}><Anmeldung hinweis={abgelaufen() ? 'Deine Anmeldung ist abgelaufen. Deine Änderungen im Gerät bleiben erhalten.' : ''} /></Match>
         <Match when={bereit() && einzelkarte}><Kartenfenster objekt={einzelkarte![0]!} id={einzelkarte![1]!} /></Match>
         <Match when={bereit() && druckLink}><DruckAllein schluessel={druckLink!} /></Match>
+        <Match when={bereit() && grundstueckLink}><GrundstueckAllein projekt={grundstueckLink!} /></Match>
         <Match when={bereit()}><Portal /></Match>
       </Switch>
       <Hinweise />
@@ -100,6 +102,7 @@ export function App() {
       <KatalogAusProjekten />
       <RechnungEinlesen />
       <ExcelVorschau />
+      <Grundstueckskarte />
       <Ansehen />
       <KontaktAuswahlFenster />
       <FeldSetzen />
@@ -210,7 +213,8 @@ function Anmeldung(p: { hinweis: string }) {
 
 // Eine Karte im eigenen Browserfenster (?karte=objekt:kennung) – z. B. für den zweiten Bildschirm.
 const einzelkarte = new URLSearchParams(location.search).get('karte')?.split(':') ?? null;
-const druckLink = new URLSearchParams(location.search).get('druck');   // Druckvorschau im eigenen Browserfenster (druck.tsx)
+const druckLink = new URLSearchParams(location.search).get('druck');
+const grundstueckLink = new URLSearchParams(location.search).get('grundstueck');   // Grundstückskarte im eigenen Browserfenster   // Druckvorschau im eigenen Browserfenster (druck.tsx)
 
 /** Druckvorschau im eigenen Browserfenster: übernimmt den Auftrag aus dem Speicher (einmal); die Vorschau selbst zeigt <Druck />. */
 function DruckAllein(p: { schluessel: string }) {

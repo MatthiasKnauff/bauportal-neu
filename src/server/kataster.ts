@@ -10,9 +10,11 @@ import { xmlLesen, type XmlKnoten } from '../kern/xml';
 import { alsBenutzer, type Db } from './db';
 import { Ablehnung } from './protokoll';
 import { ortSuchen } from './wetter';
+import { ausschnittLesen, ebene, getFeatureInfo, getMap, richtwerteLesen, type Richtwert } from '../kern/grundstueckskarte';
 
 const WFS = () => process.env.ALKIS_URL ?? 'https://www.wfs.nrw.de/geobasis/wfs_nw_alkis_vereinfacht';
 const WCS = () => process.env.DGM_URL ?? 'https://www.wcs.nrw.de/geobasis/wcs_nw_dgm';
+const WMS = () => process.env.WMS_NRW_URL ?? 'https://www.wms.nrw.de';   // Kartendienste von NRW (Grundstückskarte)
 const EPSG = 'urn:ogc:def:crs:EPSG::25832';
 
 async function holen(adresse: string, accept: string): Promise<Buffer> {
@@ -158,23 +160,51 @@ function praediktor(d: Buffer, praed: number, breite: number, zeilen: number, pi
 }
 
 // ------------------------------------------------------------------ zusammen
-export async function katasterFuer(db: Db, wer: Parameters<typeof alsBenutzer>[1], projektId: string) {
+/** Punkt der Baustelle in UTM 32 aus der Anschrift des Projekts (wie beim Wetter über OpenStreetMap). */
+async function baustelle(db: Db, wer: Parameters<typeof alsBenutzer>[1], projektId: string) {
   if (!KENNUNG.test(projektId)) throw new Ablehnung('Projekt fehlt');
   const p = await alsBenutzer(db, wer, async (c) => (await c.query('select strasse, plz, ort from o_projekt where id = $1 and not geloescht', [projektId])).rows[0] as { strasse: string; plz: string; ort: string } | undefined);
   if (!p) throw new Ablehnung('Das Projekt gibt es nicht');
   if (!p.strasse || (!p.ort && !p.plz)) throw new Ablehnung('Am Projekt fehlt die Anschrift der Baustelle (Straße mit Hausnummer, PLZ, Ort)');
   const ort = await ortSuchen([p.strasse, [p.plz, p.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '), true);
   if (!inNrw(ort.lat, ort.lon)) throw new Ablehnung('Die Baustelle liegt nicht in Nordrhein-Westfalen – der Kataster kommt von Geobasis NRW');
-  const { e, n } = utm32(ort.lat, ort.lon);
-  const fs = flurstueckeDerBaustelle(await flurstuecke(e, n), p.strasse);
+  return { ...utm32(ort.lat, ort.lon), strasse: p.strasse };
+}
+
+export async function katasterFuer(db: Db, wer: Parameters<typeof alsBenutzer>[1], projektId: string) {
+  const { e, n, strasse } = await baustelle(db, wer, projektId);
+  const fs = flurstueckeDerBaustelle(await flurstuecke(e, n), strasse);
   const hinweise: string[] = [];
   let h: number | null = null;
-  try { h = await hoehe(e, n); } catch (x) { hinweise.push((x as Error).message); }
+  try { h = await hoehe(e, n); } catch (x) { hinweise.push(`Geländehöhe: ${(x as Error).message}`); }
   const w = katasterWerte(fs);
   if (!w) hinweise.push('Am Punkt der Baustelle wurde kein Flurstück gefunden.');
-  return { werte: { ...(w ?? {}), ...(h != null ? { hoehe_nhn: h } : {}) }, flurstuecke: fs, hinweise };
+  return { werte: { ...(w ?? {}), ...(h != null ? { hoehe_nhn: h } : {}) }, flurstuecke: fs, hinweise, punkt: { e: Math.round(e * 100) / 100, n: Math.round(n * 100) / 100 } };
+}
+
+/** Grundstückskarte: die Werte zum Punkt – Kataster wie oben, dazu die Bodenrichtwerte (BORIS-NRW, Sachabfrage am Punkt). */
+async function grundstueckWerte(db: Db, wer: Parameters<typeof alsBenutzer>[1], projektId: string) {
+  const k = await katasterFuer(db, wer, projektId);
+  let richtwerte: Richtwert[] = [];
+  try { richtwerte = richtwerteLesen((await holen(getFeatureInfo(WMS(), ebene('bodenrichtwert')!, k.punkt.e, k.punkt.n, 'application/geo+json'), 'application/geo+json, application/json')).toString('utf8')); }
+  catch (x) { k.hinweise.push(`Bodenrichtwert: ${(x as Error).message}`); }
+  return { ...k, richtwerte };
 }
 
 export function katasterRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
   app.post('/api/kataster', { preHandler: e.nurAngemeldet }, async (req) => katasterFuer(e.db, req.benutzer!, String((req.body as { projekt?: string } | undefined)?.projekt ?? '')));
+  // Grundstückskarte: Mitte (Baustelle) und Werte; die Bilder der Ebenen holt der Server – der Browser spricht nur mit dem Bauportal
+  app.post('/api/grundstueck/ort', { preHandler: e.nurAngemeldet }, async (req) => {
+    const b = await baustelle(e.db, req.benutzer!, String((req.body as { projekt?: string } | undefined)?.projekt ?? ''));
+    return { e: Math.round(b.e * 100) / 100, n: Math.round(b.n * 100) / 100 };
+  });
+  app.post('/api/grundstueck/werte', { preHandler: e.nurAngemeldet }, async (req) => grundstueckWerte(e.db, req.benutzer!, String((req.body as { projekt?: string } | undefined)?.projekt ?? '')));
+  app.get('/api/grundstueck/bild', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+    const q = req.query as { ebene?: string; bbox?: string; b?: string; h?: string };
+    const eb = ebene(String(q.ebene ?? '')), a = ausschnittLesen(String(q.bbox ?? '')), b = Number(q.b), h = Number(q.h);
+    if (!eb || !a || !Number.isInteger(b) || !Number.isInteger(h) || b < 16 || h < 16 || b > 2048 || h > 2048) throw new Ablehnung('Kartenausschnitt ungültig');
+    const bild = await holen(getMap(WMS(), eb, a, b, h), eb.format);
+    if (!/^(\x89PNG|\xff\xd8)/.test(bild.subarray(0, 4).toString('latin1'))) throw new Ablehnung(`${eb.quelle} liefert kein Kartenbild`);
+    return reply.header('content-type', eb.format).header('cache-control', 'private, max-age=86400').send(bild);
+  });
 }

@@ -5,6 +5,7 @@ import type { Zeile } from '../kern/befehl';
 import { ausfuehren, rueckgaengig } from './unterbau/abgleich';
 import { darf, ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { grundstueckOeffnen } from './grundstueckskarte';
 
 export function KatasterHolen(p: { projekt: Zeile }) {
   const [laeuft, setLaeuft] = createSignal(false);
@@ -22,9 +23,12 @@ export function KatasterHolen(p: { projekt: Zeile }) {
     finally { setLaeuft(false); }
   };
   return (
-    <Show when={darf('projekt', 'schreiben')}>
-      <div class="reihe"><button type="button" class="knopf klein" title="Gemarkung, Flur, Flurstück, Fläche und Geländehöhe von Geobasis NRW (ALKIS, DGM1) – aus der Anschrift der Baustelle" disabled={laeuft()} onClick={holen}>
-        {laeuft() ? 'Kataster wird abgefragt …' : '🗺 Aus dem Kataster holen'}</button></div>
-    </Show>
+    <div class="knopf-reihe">
+      <button type="button" class="knopf klein" title="Kataster, Luftbild, Bodenrichtwerte um die Baustelle – mit den Werten daneben" onClick={() => grundstueckOeffnen(p.projekt.id)}>Grundstückskarte …</button>
+      <Show when={darf('projekt', 'schreiben')}>
+        <button type="button" class="knopf klein" title="Gemarkung, Flur, Flurstück, Fläche und Geländehöhe von Geobasis NRW (ALKIS, DGM1) – aus der Anschrift der Baustelle" disabled={laeuft()} onClick={holen}>
+          {laeuft() ? 'Kataster wird abgefragt …' : '🗺 Aus dem Kataster holen'}</button>
+      </Show>
+    </div>
   );
 }

@@ -1,0 +1,42 @@
+// Grundstückskarte: Ebenen, Ausschnitt in UTM 32, Adressen der Kartendienste, Bodenrichtwerte aus der Sachabfrage.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { EBENEN, ausschnitt, ausschnittLesen, ebene, getFeatureInfo, getMap, inNrwUtm, richtwerteLesen } from '../src/kern/grundstueckskarte';
+
+test('Ebenen: Kataster zuerst eingeschaltet, Luftbild unten, nur bekannte', () => {
+  assert.deepEqual(EBENEN.map((x) => x.id), ['luftbild', 'bodenrichtwert', 'kataster']);
+  assert.deepEqual(EBENEN.filter((x) => x.vorgabe).map((x) => x.id), ['kataster']);
+  assert.equal(ebene('irgendwas'), undefined);
+});
+
+test('Ausschnitt um die Baustelle und nur in NRW', () => {
+  const a = ausschnitt(362000, 5702000, 0.5, 800, 600);
+  assert.deepEqual(a, [361800, 5701850, 362200, 5702150]);
+  assert.ok(inNrwUtm(a));
+  assert.deepEqual(ausschnittLesen(a.join(',')), a);
+  assert.equal(ausschnittLesen('0,0,10,10'), null, 'außerhalb von NRW');
+  assert.equal(ausschnittLesen('362000,5702000,400000,5740000'), null, 'zu groß');
+  assert.equal(ausschnittLesen('362000,5702000,x,5702100'), null);
+});
+
+test('Adressen: GetMap (WMS 1.3.0, EPSG:25832) und Sachabfrage am Punkt', () => {
+  const m = new URL(getMap('https://www.wms.nrw.de', ebene('kataster')!, [361800, 5701850, 362200, 5702150], 800, 600));
+  assert.equal(m.pathname, '/geobasis/wms_nw_alkis');
+  assert.deepEqual(['REQUEST', 'CRS', 'BBOX', 'WIDTH', 'TRANSPARENT', 'LAYERS'].map((k) => m.searchParams.get(k)),
+    ['GetMap', 'EPSG:25832', '361800,5701850,362200,5702150', '800', 'TRUE', 'adv_alkis_flurstuecke,adv_alkis_gebaeude']);
+  const f = new URL(getFeatureInfo('https://www.wms.nrw.de', ebene('bodenrichtwert')!, 362000, 5702000, 'application/geo+json'));
+  assert.deepEqual(['REQUEST', 'I', 'J', 'BBOX', 'INFO_FORMAT'].map((k) => f.searchParams.get(k)), ['GetFeatureInfo', '50', '50', '361949.5,5701949.5,362050.5,5702050.5', 'application/geo+json']);
+});
+
+test('Bodenrichtwerte: Wert, Nutzung, Zone, Stichtag – gleiche Zone einmal, Unbekanntes unter „weitere“', () => {
+  const j = JSON.stringify({ type: 'FeatureCollection', features: [
+    { properties: { BRW: '420', NUTA: 'W - Wohnbaufläche', BRZNAME: 'Altendorf Süd', STAG: '2026-01-01T00:00:00', GFZ: '1,2', OBJECTID: 7 } },
+    { properties: { BRW: '420', NUTA: 'W - Wohnbaufläche', BRZNAME: 'Altendorf Süd', STAG: '2026-01-01' } },
+    { properties: { verfuegbarkeit: 'ja' } },
+  ] });
+  const r = richtwerteLesen(j);
+  assert.equal(r.length, 1);
+  assert.deepEqual([r[0]!.wert, r[0]!.nutzung, r[0]!.zone, r[0]!.stichtag, r[0]!.weitere], [420, 'W - Wohnbaufläche', 'Altendorf Süd', '2026-01-01', [['gfz', '1,2']]]);
+  assert.deepEqual(richtwerteLesen('kein json'), []);
+  assert.deepEqual(richtwerteLesen(JSON.stringify({ features: [{ properties: { brw: '1.250,50' } }] }))[0]!.wert, 1250.5);
+});
