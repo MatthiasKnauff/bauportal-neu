@@ -124,6 +124,12 @@ await a.screenshot({ path: '/tmp/pruef/zeiten-einst.png' });
   const z = a.locator('.platz-mitte tbody tr', { hasText: String(pr.werte.name) }).first();
   ok(await z.count() === 1 && /2,5/.test(await z.innerText()), 'Auswertung: Projekt mit Stunden in LPh 5 – ' + (await z.innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 120));
   const [dl] = await Promise.all([a.waitForEvent('download'), a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Excel' }).click()]);
-  ok(/^Projektzeiten .*\.xlsx$/.test(dl.suggestedFilename()), 'Excel: ' + dl.suggestedFilename()); }
+  ok(/^Projektzeiten .*\.xlsx$/.test(dl.suggestedFilename()), 'Excel: ' + dl.suggestedFilename());
+  // Arbeitszeitnachweis (wie bisher): Monat im Menü wählen
+  await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: /Arbeitszeitnachweis/ }).click();
+  const [dn] = await Promise.all([a.waitForEvent('download'), a.getByRole('menuitem').first().click()]);
+  ok(/^Arbeitszeitnachweis \d{4}-\d\d\.xlsx$/.test(dn.suggestedFilename()), 'Arbeitszeitnachweis: ' + dn.suggestedFilename());
+  const n = await (await a.request.get('http://localhost:8000/api/zeiten/nachweis?monat=2026-12')).json();
+  ok(n.zeilen[0][0] === 'Mitarbeiter:in' && n.zeilen.some((z) => z[1] === '02.12.2026' && z[9] === 'ja'), 'Nachweis: bestätigter Tag mit Kommen/Gehen – ' + JSON.stringify(n.zeilen.find((z) => z[1] === '02.12.2026'))); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

@@ -103,3 +103,14 @@ test('Vor Ort: Baustelle mindestens 30 Minuten, geschätzte Fahrt davor und dana
   assert.deepEqual(vorOrt(b, () => false).map((x) => [x.von, x.bis, x.art]), [[580, 610, 'fahrt'], [610, 640, 'lph8'], [640, 670, 'fahrt']]);
   assert.deepEqual(vorOrt(b, (_p, r) => r === 'hin').map((x) => x.art), ['lph8', 'fahrt']);
 });
+
+test('Arbeitszeitnachweis: je Tag mit Soll, Abwesenheit oder Bestätigung; offene Arbeitstage als „offen“', async () => {
+  const { nachweisZeilen, PERSON_AB_WERK } = await import('../src/module/zeiten/rechnen');
+  const Z = nachweisZeilen('Anna', { ...PERSON_AB_WERK }, 'NW', '2026-12', [
+    { tag: '2026-12-01', kommen: '08:00', gehen: '16:30', pause: 30, abw: '', bestaetigt: '2026-12-01 17:00' },
+    { tag: '2026-12-02', abw: 'urlaub' }]);
+  assert.equal(Z.length, 22);   // 23 Werktage Mo–Fr im Dezember 2026, der 25.12. ist Feiertag
+  assert.deepEqual(Z[0], ['Anna', '01.12.2026', 'Di', '08:00', '16:30', 0.5, 8, 8, '', 'ja']);
+  assert.deepEqual(Z[1]!.slice(8), ['Urlaub', '']);
+  assert.equal(Z[2]![9], 'offen');
+});

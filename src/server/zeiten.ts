@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import type { Befehl } from '../kern/befehl';
 import type { Modulregister } from '../kern/modul';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
-import { WIRKUNG, konto, personAus, sollMin, tage as tageVon, type Tag } from '../module/zeiten/rechnen';
+import { NACHWEIS_KOPF, WIRKUNG, konto, nachweisZeilen, personAus, sollMin, tage as tageVon, type Tag } from '../module/zeiten/rechnen';
 import { SYSTEM, darf, type Absender, type Db } from './db';
 import { ALLES_GESEHEN, Ablehnung, vorgangAusfuehren } from './protokoll';
 import { zeitenSummen } from './honorar';
@@ -47,6 +47,23 @@ export function zeitenRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     if (!(await entscheidet(e.db, req.benutzer!))) throw new Ablehnung('Die Auswertung sieht, wer die Arbeitszeitmodelle pflegt');
     const namen = new Map((await e.db.query('select id, nummer, name from "o_projekt"')).rows.map((z) => [String(z.id), [z.nummer, z.name].filter(Boolean).join(' ')]));
     return { projekte: [...(await zeitenSummen(e.db, null))].map(([id, x]) => ({ id, name: namen.get(id) ?? 'Projekt', ...x })).sort((a, b) => a.name.localeCompare(b.name, 'de', { numeric: true })) };
+  });
+  // Arbeitszeitnachweis eines Monats für alle (wie bisher, für Lohn/Steuerbüro) – ohne, wer aus der Zeiterfassung raus ist oder in Personal
+  // „kein Personalstatus“ hat
+  app.get('/api/zeiten/nachweis', { preHandler: e.nurAngemeldet }, async (req) => {
+    if (!(await entscheidet(e.db, req.benutzer!))) throw new Ablehnung('Den Arbeitszeitnachweis sieht, wer die Arbeitszeitmodelle pflegt');
+    const monat = String((req.query as { monat?: string }).monat ?? '');
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(monat)) throw new Ablehnung('Monat fehlt');
+    const l = await land(e.db), zeilen: (string | number)[][] = [NACHWEIS_KOPF];
+    const B = (await e.db.query(`select b.id, b.name from "o_benutzer" b where not b.geloescht and not exists (select 1 from "o_personal_person" p
+      where p.benutzer = b.id and not p.geloescht and p.kein_personal) order by b.name`)).rows as { id: string; name: string }[];
+    for (const b of B) {
+      const p = await personVon(e.db, b.id);
+      if (p.aus) continue;
+      const T = (await e.db.query('select tag, kommen, gehen, pause, abw, bestaetigt from "o_zeit_tag" where benutzer = $1 and not geloescht and tag like $2', [b.id, `${monat}-%`])).rows as Partial<Tag>[];
+      zeilen.push(...nachweisZeilen(String(b.name ?? ''), p, l, monat, T));
+    }
+    return { zeilen };
   });
   app.get('/api/zeiten/antraege', { preHandler: e.nurAngemeldet }, async (req) => {
     if (!(await entscheidet(e.db, req.benutzer!))) throw new Ablehnung('Über Urlaubsanträge entscheidet die Büroleitung');

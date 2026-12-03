@@ -201,3 +201,22 @@ export function personAus(w: Record<string, unknown> | undefined): Person {
     ab: String(w.ab ?? ''), aus: !!w.aus, arbeitszeit: az, uebertrag: z('uebertrag', 0) };
 }
 export const arbeitszeitLesen = (t: unknown): Arbeitszeit => { try { const j = t ? JSON.parse(String(t)) as Arbeitszeit : null; return j && Object.keys(j).length ? j : ARBEITSZEIT_AB_WERK; } catch { return ARBEITSZEIT_AB_WERK; } };
+
+export const NACHWEIS_KOPF = ['Mitarbeiter:in', 'Datum', 'Tag', 'Kommen', 'Gehen', 'Pause', 'Arbeitszeit', 'Soll', 'Abwesenheit / Feiertag', 'bestätigt'];
+const WT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+const std = (m: number) => Math.round((m / 60) * 100) / 100;
+/** Arbeitszeitnachweis eines Monats für eine Person (wie bisher, für Lohn/Steuerbüro): je Tag mit Soll, Abwesenheit oder Bestätigung
+ *  Kommen, Gehen, Pause, Arbeitszeit (Stunden), Soll, Abwesenheit bzw. Feiertag und ob bestätigt („offen“: Arbeitstag ohne Bestätigung). */
+export function nachweisZeilen(name: string, p: Person, land: string, monat: string, T: Partial<Tag>[]): (string | number)[][] {
+  const j = Number(monat.slice(0, 4)), m = Number(monat.slice(5, 7));
+  const letzter = new Date(Date.UTC(j, m, 0)).toISOString().slice(0, 10), je = new Map(T.map((t) => [t.tag, t]));
+  const abwName = new Map(ABW);
+  return tage(`${monat}-01`, letzter).flatMap((t) => {
+    const r = je.get(t), abw = String(r?.abw ?? ''), fest = !!r?.bestaetigt, soll = sollMitAbw(sollMin(p, t, land), abw);
+    if (!fest && !abw && !soll) return [];
+    const k = minuten(r?.kommen), g = minuten(r?.gehen), pause = Number(r?.pause) || 0;
+    return [[name, t.split('-').reverse().join('.'), WT[new Date(`${t}T12:00:00Z`).getUTCDay()]!, fest ? String(r!.kommen ?? '') : '', fest ? String(r!.gehen ?? '') : '',
+      fest ? std(pause) : '', fest && k != null && g != null ? std(Math.max(0, g - k - pause)) : '', std(soll), abw ? abwName.get(abw) ?? abw : feiertag(t, land),
+      fest ? 'ja' : abw || !soll ? '' : 'offen']];
+  });
+}

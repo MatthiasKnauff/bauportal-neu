@@ -464,10 +464,15 @@ function Auswertung(p: Mitte) {
     projekt: x.name, gesamt: std(Object.values(x.je).reduce((s, z) => s + z.min, 0)), ...Object.fromEntries(ARTEN.map(([k]) => [k, x.je[k] ? std(x.je[k]!.min) : null])),
     kosten: Math.round(Object.values(x.je).reduce((s, z) => s + z.kosten, 0)), personen: x.personen.map((y) => `${y.name} ${hm(y.min)}`).join(', ') } })));
   let tabelle: TabellenSteuer | undefined;
-  p.setKnoepfe([{ titel: 'Excel', zeichen: 'export', gruppe: 'Datei', rechts: true, tun: () => { if (tabelle) herunterladen(new Blob([xlsxSchreiben(tabelle.alsZeilen(), 'Projektzeiten')], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `Projektzeiten ${heuteIso()}.xlsx`); } }]);
+  const xlsx = (z: Parameters<typeof xlsxSchreiben>[0], blatt: string, datei: string) => herunterladen(new Blob([xlsxSchreiben(z, blatt)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), datei);
+  // Arbeitszeitnachweis (wie bisher, für Lohn/Steuerbüro): Monat wählen – die letzten sechs
+  const nachweis = (monat: string) => void ruf<{ zeilen: (string | number)[][] }>(`/api/zeiten/nachweis?monat=${monat}`).then((r) => xlsx(r.zeilen, 'Arbeitszeit', `Arbeitszeitnachweis ${monat}.xlsx`), (e: Error) => hinweis(e.message, { art: 'fehler' }));
+  const monate = () => { const h = heuteIso(); return [0, 1, 2, 3, 4, 5].map((i) => { const d = new Date(Date.UTC(Number(h.slice(0, 4)), Number(h.slice(5, 7)) - 1 - i, 1)); return d.toISOString().slice(0, 7); }); };
+  p.setKnoepfe([{ titel: 'Arbeitszeitnachweis …', zeichen: 'export', gruppe: 'Datei', rechts: true, tun: (e: MouseEvent) => zeigeMenue(e, monate().map((m) => ({ titel: new Date(`${m}-15T12:00:00Z`).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }), tun: () => nachweis(m) }))) },
+    { titel: 'Excel', zeichen: 'export', gruppe: 'Datei', rechts: true, tun: () => { if (tabelle) xlsx(tabelle.alsZeilen(), 'Projektzeiten', `Projektzeiten ${heuteIso()}.xlsx`); } }]);
   return (
     <div class="zt-seite">
-      <p class="still-text klein-text">Stunden je Projekt und Tätigkeit aus der Zeiterfassung (alle Personen), Kosten nach dem Stundensatz der Person (Arbeitszeitmodell), sonst dem des Büros (Honorar → Einstellungen).</p>
+      <p class="still-text klein-text">Stunden je Projekt und Tätigkeit aus der Zeiterfassung (alle Personen), Kosten nach dem Stundensatz der Person (Arbeitszeitmodell), sonst dem des Büros (Honorar → Einstellungen). „Arbeitszeitnachweis …“: je Person und Tag eines Monats Kommen, Gehen, Pause und Arbeitszeit – für Lohn und Steuerbüro.</p>
       <Show when={d()} fallback={<p class="still-text">Wird gerechnet …</p>}>
         <Tabelle modell={AUSWERTUNG} zeilen={zeilen()} gewaehlt={null} reihenfolgeFest steuer={(s) => (tabelle = s)} leer="Noch keine Zeiten mit Projekt." onWahl={() => undefined} />
       </Show>
