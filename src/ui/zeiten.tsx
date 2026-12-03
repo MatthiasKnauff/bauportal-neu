@@ -25,7 +25,7 @@ import { projektId } from './projekt';
 import { appOeffnen } from './sprung';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { holen, merken, vergessen } from './unterbau/speicher';
-import { Ablage, Ausschnitt, Zeitstrahl, bereichVon, type Karte, type StrahlAktionen, type StrahlTag } from './zeitstrahl';
+import { Ablage, Ausschnitt, Zeitstrahl, bereichVon, type StrahlMehrere, type Karte, type StrahlAktionen, type StrahlTag } from './zeitstrahl';
 
 const [tag, setTag] = createSignal(heuteIso());
 const verschoben = (t: string, n: number) => new Date((tagAus(t) + n) * 864e5).toISOString().slice(0, 10);
@@ -149,6 +149,27 @@ function aktionenFuer(t: string): StrahlAktionen {
 const [strahlSicht, sichtSetzen] = createSignal<[number, number] | null>(holen<[number, number] | null>('zeiten.sicht', null));
 const setSicht = (x: [number, number] | null) => { sichtSetzen(x); if (x) merken('zeiten.sicht', x); else vergessen('zeiten.sicht'); };
 
+/** Mehrere markierte Blöcke (Mausrahmen, auch über mehrere Tage der Woche) – ein Schritt Rückgängig. */
+const MEHRERE: StrahlMehrere = {
+  loeschen: (m) => {
+    const B: Vorlage[] = []; let n = 0;
+    for (const [t, g] of Object.entries(m)) {
+      B.push(...g.e.map((id) => ({ objekt: 'zeit_eintrag', art: 'loeschen' as const, objektId: id })));
+      const w: Record<string, Wert> = {};
+      if (g.v.length) w.verworfen = JSON.stringify([...verworfenLesen(t), ...g.v.map((v) => [minuten(v.von), minuten(v.bis)])]);
+      if (g.p.length) w.pausen = JSON.stringify(strahlTag(t, []).pausen.filter((_, i) => !g.p.includes(i)));
+      if (Object.keys(w).length) B.push(tagBefehl(t, w));
+      n += g.e.length + g.p.length + g.v.length;
+    }
+    if (B.length) ausfuehrenMehrere(B, n === 1 ? 'Zeit gelöscht' : `${n} Zeiten gelöscht`);
+  },
+  uebernehmen: (m) => {
+    const B: Vorlage[] = []; let n = 0;
+    for (const [t, g] of Object.entries(m)) if (g.v.length) { B.push(...zeitenBefehle(t, [...zeitenAm(t).map(alsEintrag), ...g.v.map((v) => ({ ...v, id: neueKennung(), notiz: '' }))])); n += g.v.length; }
+    if (B.length) ausfuehrenMehrere(B, n === 1 ? 'Vorschlag übernommen' : `${n} Vorschläge übernommen`); else hinweis('Unter den markierten sind keine Vorschläge.');
+  },
+};
+
 function MeinTag(_: Mitte) {
   const r = createMemo(() => rechnung(tag()));
   const zeiten = createMemo(() => zeitenAm(tag()).map(alsEintrag));
@@ -200,7 +221,7 @@ function MeinTag(_: Mitte) {
       <Show when={k().offen.length}><p class="kos-hinweis" role="note">{k().offen.length} {k().offen.length === 1 ? 'Tag ist' : 'Tage sind'} noch nicht bestätigt:{' '}
         <For each={k().offen.slice(0, 6)}>{(t) => <button type="button" class="knopf klein" onClick={() => setTag(t)}>{tagname(t)}</button>}</For></p></Show>
       <Ausschnitt bereich={bereich()} setzen={setSicht} />
-      <Zeitstrahl d={strahlTag(tag(), vor())} bereich={bereich()} projektName={projektName} artName={artName} projekte={karten} aktionen={aktionenFuer(tag())} onAusschnitt={setSicht} />
+      <Zeitstrahl d={strahlTag(tag(), vor())} bereich={bereich()} projektName={projektName} artName={artName} projekte={karten} aktionen={aktionenFuer(tag())} onAusschnitt={setSicht} mehrere={MEHRERE} />
       <Show when={!r().bestaetigt}><Ablage karten={[...karten(), { id: 'pause', titel: 'Pause', projekt: '', art: '', pause: true }]} /></Show>
       <div class="zt-arbeitszeit" role="group" aria-label="Arbeitszeit">
         <label>Kommen <Uhr titel="Kommen" wert={tagZeile(tag())?.werte.kommen as string ?? ''} vorgabe={r().kommen || r().kommenVorgabe} gesperrt={fest()} onWert={(w) => tagSetzen(tag(), { kommen: w }, 'Kommen eingetragen')} /></label>
@@ -265,7 +286,7 @@ function Woche(_: Mitte) {
       <div class="zt-wstrahl">
         <For each={tageW()}>{(r) => <div class="zt-wzeile">
           <button type="button" class="knopf-link" onClick={() => { setTag(r.tag); appOeffnen('zeiten', 'tag'); }}>{tagname(r.tag)}<small>{r.feiertag || (r.abw ? abwName[r.abw] : '')}</small></button>
-          <Zeitstrahl d={strahlTag(r.tag, [])} bereich={bereichVon(tageW().map((x) => strahlTag(x.tag, [])))} klein projektName={projektName} artName={artName} projekte={karten} aktionen={aktionenFuer(r.tag)} />
+          <Zeitstrahl d={strahlTag(r.tag, [])} bereich={bereichVon(tageW().map((x) => strahlTag(x.tag, [])))} klein projektName={projektName} artName={artName} projekte={karten} aktionen={aktionenFuer(r.tag)} mehrere={MEHRERE} />
           <span class="klein-text">{r.kommen && r.gehen ? `${r.kommen}–${r.gehen}` : ''} <b>{dauer(r.ist)}</b></span>
         </div>}</For>
       </div>

@@ -2599,6 +2599,8 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
   padding: 2px 5px 7px; overflow: hidden; white-space: nowrap; font-size: .75em; line-height: 1.25; cursor: grab; touch-action: none; display: flex; flex-direction: column; }
 .zs-b::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--qf, transparent); }
 .zs-b .zs-n { font-weight: 600; overflow: hidden; text-overflow: ellipsis; } .zs-b small { color: var(--text-still); overflow: hidden; text-overflow: ellipsis; }
+.zs-lasso { position: fixed; z-index: 50; border: 1.5px dashed var(--akzent); background: color-mix(in srgb, var(--akzent) 10%, transparent); pointer-events: none; }
+.zs-b.mark { outline: 2.5px solid var(--akzent); outline-offset: 1px; z-index: 2; }
 .zs-b.v { border-style: dashed; } .zs-b.zieh { box-shadow: 0 4px 14px rgba(0,0,0,.25); z-index: 3; opacity: .92; } .zs-b.aus { opacity: .45; }
 .zs.fest .zs-b { cursor: default; } .zs.klein .zs-b { padding: 0 4px; font-size: .62em; }
 .zs-b:focus-visible { outline: 2px solid var(--akzent); outline-offset: 1px; }

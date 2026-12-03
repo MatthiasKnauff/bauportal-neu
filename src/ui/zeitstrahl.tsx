@@ -27,6 +27,10 @@ export interface StrahlAktionen {
   /** in der Woche: eine Zeit auf einen anderen Tag gezogen (fehlt: nur innerhalb des Tages) */
   andererTag?: (id: string, tag: string, von: number, bis: number) => void;
 }
+/** Markierte Blöcke je Tag: Einträge (Id), Pausen (Index), Vorschläge */
+export type Markierung = Record<string, { e: string[]; p: number[]; v: Eintrag[] }>;
+/** Was mit mehreren markierten Blöcken geschieht – je ein Schritt mit Rückgängig, auch über mehrere Tage. */
+export interface StrahlMehrere { loeschen: (m: Markierung) => void; uebernehmen: (m: Markierung) => void }
 export interface Karte { id: string; titel: string; projekt: string; art: string; pause?: boolean }
 
 const PAL = ['#3f7fbf', '#d0762a', '#2f9a5a', '#9a5cc8', '#c8455f', '#2f9fb0', '#9a8f22', '#c25aa8', '#5865c9', '#8a6a3a', '#3fae8a', '#d4a020'];
@@ -64,6 +68,45 @@ type Zug = { key: string; von: number; bis: number; oben: boolean };
 const [zielTag, setZielTag] = createSignal('');
 /** Tag der Bahn unter dem Zeiger */
 const bahnTag = (x: number, y: number) => (document.elementsFromPoint(x, y).find((el) => el.matches('.zs-bahn[data-tag]')) as HTMLElement | undefined)?.dataset.tag ?? '';
+/* Markieren wie bisher (15.11.2026): in eine freie Stelle klicken und einen Rahmen aufziehen – auch über beide Bahnen und mehrere Tage;
+   Strg/Umschalt + Klick auf einen Block nimmt ihn dazu oder heraus. Entf löscht, Enter übernimmt die markierten Vorschläge, Esc hebt auf. */
+const [markiert, setMarkiert] = createSignal<Set<string>>(new Set());   // „<tag>|<key>“
+const strahlen = new Set<{ d: () => StrahlTag; mehrere?: StrahlMehrere }>();   // je Strahl; der Tag kann wechseln (Mein Tag ◀ ▶)
+let lassoBis = 0;
+const markierung = (): Markierung => {
+  const m: Markierung = {};
+  for (const k of markiert()) {
+    const [t, key] = k.split('|') as [string, string], s = [...strahlen].find((x) => x.d().tag === t); if (!s) continue;
+    const g = (m[t] ??= { e: [], p: [], v: [] });
+    if (key[0] === 'e') g.e.push(key.slice(1)); else if (key[0] === 'p') g.p.push(Number(key.slice(1)));
+    else { const v = s.d().vorschlaege[Number(key.slice(1))]; if (v) g.v.push(v); }
+  }
+  return m;
+};
+const mehrereVon = () => [...strahlen.values()].find((x) => x.mehrere)?.mehrere;
+addEventListener('keydown', (e) => {
+  if (!markiert().size || (e.target as HTMLElement).closest?.('input, textarea, [contenteditable]')) return;
+  if (e.key === 'Escape') setMarkiert(new Set<string>());
+  else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); const m = markierung(); setMarkiert(new Set<string>()); mehrereVon()?.loeschen(m); }
+  else if (e.key === 'Enter') { e.preventDefault(); const m = markierung(); setMarkiert(new Set<string>()); mehrereVon()?.uebernehmen(m); }
+});
+/** Rahmen aufziehen ab einer freien Stelle einer Bahn */
+function lasso(e: PointerEvent) {
+  if (e.button !== 0) return;
+  const x0 = e.clientX, y0 = e.clientY, dazu = e.ctrlKey || e.metaKey || e.shiftKey, vorher = dazu ? new Set(markiert()) : new Set<string>();
+  let box: HTMLDivElement | null = null;
+  const mv = (ev: PointerEvent) => {
+    if (!box && Math.abs(ev.clientX - x0) < 5 && Math.abs(ev.clientY - y0) < 5) return;
+    if (!box) { box = document.createElement('div'); box.className = 'zs-lasso'; document.body.appendChild(box); }
+    const l = Math.min(x0, ev.clientX), t = Math.min(y0, ev.clientY), r = Math.max(x0, ev.clientX), u = Math.max(y0, ev.clientY);
+    Object.assign(box.style, { left: `${l}px`, top: `${t}px`, width: `${r - l}px`, height: `${u - t}px` });
+    const neu = new Set(vorher);
+    document.querySelectorAll<HTMLElement>('.zs:not(.fest) .zs-b[data-mark]').forEach((b) => { const q = b.getBoundingClientRect(); if (q.right > l && q.left < r && q.bottom > t && q.top < u) neu.add(b.dataset.mark!); });
+    setMarkiert(neu);
+  };
+  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (box) { box.remove(); lassoBis = Date.now(); } else if (!dazu) setMarkiert(new Set<string>()); };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+}
 const [kartenZug, setKartenZug] = createSignal<{ karte: Karte; x: number; y: number } | null>(null);
 
 const TAG = 24 * 60, ENG = 60;
@@ -106,7 +149,8 @@ export function Ausschnitt(p: { bereich: [number, number]; setzen: (x: [number, 
 }
 
 export function Zeitstrahl(p: { d: StrahlTag; bereich: [number, number]; klein?: boolean; projektName: (id: string) => string; artName: (a: string) => string;
-  projekte: () => Karte[]; aktionen: StrahlAktionen; onTag?: () => void; onAusschnitt?: (x: [number, number]) => void }) {
+  projekte: () => Karte[]; aktionen: StrahlAktionen; onTag?: () => void; onAusschnitt?: (x: [number, number]) => void; mehrere?: StrahlMehrere }) {
+  { const eintrag = { d: () => p.d, mehrere: p.mehrere }; strahlen.add(eintrag); onCleanup(() => strahlen.delete(eintrag)); }
   const [a, b] = [() => p.bereich[0], () => p.bereich[1]];
   const pz = (m: number) => `${(((m - a()) / (b() - a())) * 100).toFixed(3)}%`;
   const breite = (v: number, z: number) => `calc(${(((z - v) / (b() - a())) * 100).toFixed(3)}% - 2px)`;
@@ -119,6 +163,8 @@ export function Zeitstrahl(p: { d: StrahlTag; bereich: [number, number]; klein?:
   const ziehen = (e: PointerEvent, key: string, von: number, bis: number, art: 'e' | 'v' | 'p' | 'k' | 'g', klick?: (e: PointerEvent) => void) => {
     if (p.d.fest || e.button !== 0) return;
     e.preventDefault(); e.stopPropagation();
+    if ((e.ctrlKey || e.metaKey || e.shiftKey) && art !== 'k' && art !== 'g') { const k = `${p.d.tag}|${key}`, n = new Set(markiert()); if (n.has(k)) n.delete(k); else n.add(k); setMarkiert(n); return; }
+    if (!markiert().has(`${p.d.tag}|${key}`)) setMarkiert(new Set<string>());
     const el = e.currentTarget as HTMLElement, x0 = e.clientX, y0 = e.clientY;
     const rand = (e.target as HTMLElement).dataset.rand;
     const modus = art === 'k' || art === 'g' ? 'linie' : rand === 'links' || rand === 'rechts' ? rand : 'mitte';
@@ -153,7 +199,7 @@ export function Zeitstrahl(p: { d: StrahlTag; bereich: [number, number]; klein?:
 
   /** Klick in eine freie Stelle von „Erfasst“: Zeit eintragen (Projekt wählen), Pause, Kommen/Gehen. */
   const leerKlick = (e: MouseEvent) => {
-    if (p.d.fest || (e.target as HTMLElement).closest('.zs-b, .zs-linie')) return;
+    if (p.d.fest || (e.target as HTMLElement).closest('.zs-b, .zs-linie') || Date.now() - lassoBis < 350) return;
     const m = minute(e.clientX), f = frei(p.d, m, 60), mr = raste(m);
     const punkte: Menuepunkt[] = [];
     if (f) punkte.push({ titel: `＋ Zeit ${hm(f[0])}–${hm(f[1])}`, unter: [...p.projekte().filter((k) => !k.pause).slice(0, 8).map((k) => ({ titel: k.titel, tun: () => p.aktionen.neu(f[0], f[1], k.projekt, k.art) }))] },
@@ -175,7 +221,7 @@ export function Zeitstrahl(p: { d: StrahlTag; bereich: [number, number]; klein?:
     const name = () => (q.e.projekt ? p.projektName(q.e.projekt) : q.e.notiz || 'Büro');
     const titel = () => `${hm(v()[0])}–${hm(v()[1])} · ${q.e.projekt ? p.projektName(q.e.projekt) : 'ohne Projekt'} · ${p.artName(q.e.art)} · ${qu()[2]}${q.e.notiz ? ` · ${q.e.notiz}` : ''}${q.vorschlag ? ` · Vorschlag${q.e.woher ? ` – ${q.e.woher}` : ''}` : ''}`;
     const loeschen = () => (q.vorschlag ? p.aktionen.verwerfen(q.e) : p.aktionen.loeschen(q.e.id!));
-    return <div class="zs-b" classList={{ v: !!q.vorschlag, zieh: zug()?.key === q.key, aus: !!q.vorschlag && zug()?.key === q.key && !zug()!.oben }} tabindex="0" role="button"
+    return <div class="zs-b" data-mark={`${p.d.tag}|${q.key}`} classList={{ mark: markiert().has(`${p.d.tag}|${q.key}`), v: !!q.vorschlag, zieh: zug()?.key === q.key, aus: !!q.vorschlag && zug()?.key === q.key && !zug()!.oben }} tabindex="0" role="button"
       style={{ left: pz(v()[0]), width: breite(v()[0], v()[1]), '--pf': projektFarbe(q.e.projekt), '--qf': qu()[1] }} title={`${titel()}${p.d.fest ? '' : ' – ziehen: verschieben, Ränder: Beginn/Ende, Entf: löschen'}`}
       aria-label={titel()} onPointerDown={(e) => ziehen(e, q.key, min(q.e.von), min(q.e.bis), q.vorschlag ? 'v' : 'e')} onKeyDown={(e) => taste(e, loeschen)}>
       <Show when={!p.d.fest}><span class="zs-griff l" data-rand="links" title="Beginn ziehen" /><span class="zs-griff r" data-rand="rechts" title="Ende ziehen" /></Show>
@@ -215,9 +261,9 @@ export function Zeitstrahl(p: { d: StrahlTag; bereich: [number, number]; klein?:
     }}>
       <Show when={!p.klein}><div class="zs-stunden"><For each={stunden()}>{(s) => <span style={{ left: pz(s) }}>{s / 60}</span>}</For></div></Show>
       <div class="zs-zeile"><Show when={!p.klein}><small>Erfasst</small></Show>
-        <div class="zs-bahn" data-tag={p.d.tag} classList={{ hoch: ueber() || (!!zug() && zug()!.key.startsWith('v') && zug()!.oben) || (zielTag() === p.d.tag && !zug()) }} ref={oben} onClick={leerKlick} aria-label={`Erfasst ${p.d.tag}`}>
+        <div class="zs-bahn" data-tag={p.d.tag} classList={{ hoch: ueber() || (!!zug() && zug()!.key.startsWith('v') && zug()!.oben) || (zielTag() === p.d.tag && !zug()) }} ref={oben} onPointerDown={(e) => { if (!p.d.fest && !(e.target as HTMLElement).closest('.zs-b, .zs-linie')) lasso(e); }} onClick={leerKlick} aria-label={`Erfasst ${p.d.tag}`}>
           <Raster />
-          <For each={p.d.pausen}>{([von, bis], i) => { const v = () => lage(`p${i()}`, von, bis); return <div class="zs-b zs-p" classList={{ vorgabe: !p.d.pausenFest, zieh: zug()?.key === `p${i()}` }} tabindex="0" role="button"
+          <For each={p.d.pausen}>{([von, bis], i) => { const v = () => lage(`p${i()}`, von, bis); return <div class="zs-b zs-p" data-mark={`${p.d.tag}|p${i()}`} classList={{ mark: markiert().has(`${p.d.tag}|p${i()}`), vorgabe: !p.d.pausenFest, zieh: zug()?.key === `p${i()}` }} tabindex="0" role="button"
             style={{ left: pz(v()[0]), width: breite(v()[0], v()[1]) }} title={`Pause ${hm(v()[0])}–${hm(v()[1])} – ${p.d.pausenFest ? 'selbst gesetzt' : 'Vorgabe der Arbeitszeit'}; Klick: ändern, ziehen: verschieben`}
             onPointerDown={(e) => ziehen(e, `p${i()}`, von, bis, 'p', pauseKlick(i()))} onKeyDown={(e) => taste(e, () => p.aktionen.pausen(p.d.pausen.filter((_, k) => k !== i()), 'Pause entfernt'))}><Show when={!p.d.fest}><span class="zs-griff l" data-rand="links" title="Beginn ziehen" /><span class="zs-griff r" data-rand="rechts" title="Ende ziehen" /></Show><Show when={!p.klein}><span class="zs-n">☕</span></Show></div>; }}</For>
           <For each={p.d.eintraege}>{(e) => <Block e={e} key={`e${e.id}`} />}</For>
@@ -227,7 +273,7 @@ export function Zeitstrahl(p: { d: StrahlTag; bereich: [number, number]; klein?:
         </div>
       </div>
       <div class="zs-zeile"><Show when={!p.klein}><small>Vorschläge</small></Show>
-        <div class="zs-bahn zs-vb" title="Vorschläge – nach oben ziehen oder ✓ in der Liste übernehmen">
+        <div class="zs-bahn zs-vb" title="Vorschläge – nach oben ziehen oder ✓ in der Liste übernehmen; Rahmen aufziehen markiert mehrere (Enter übernimmt, Entf verwirft)" onPointerDown={(e) => { if (!p.d.fest && !(e.target as HTMLElement).closest('.zs-b')) lasso(e); }}>
           <Raster />
           <For each={p.d.vorschlaege}>{(v, i) => <Block e={v} key={`v${i()}`} vorschlag />}</For>
         </div>
