@@ -161,10 +161,10 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zu
           filter={p.filtern ? entwurf() : undefined} onFilter={p.filtern ? (f, t) => setEntwurf({ ...entwurf(), [f]: t }) : undefined} onFilterFest={p.filtern ? spalteFest : undefined}
           leer={gesamt() === 0 ? (aeste().length ? 'Kein Treffer.' : `Noch keine ${n.titelMehrzahl} – sie kommen über Verwaltung → Updates.`) : 'lädt …'} />
       </>}
-      details={zeile() ? <Show when={zeile()}>{(z) => <Detailkarte modell={m} zeile={z()} onZu={() => setGewaehlt(null)} verborgen={['favorit']}
+      details={zeile() ? <Show when={zeile()}>{(z) => <Detailkarte modell={m} zeile={z()} onZu={() => setGewaehlt(null)} heftzwecke={rahmen?.heftzweckeRechts()} verborgen={['favorit']}
         zusatz={(x) => <>{n.favoriten && favDarf() ? <div class="reihe"><button type="button" class="knopf klein" onClick={() => favoritUmschalten(x)}>{favorit(x.id) ? '★ Favorit' : '☆ Favorit'}</button></div> : null}{p.zusatz?.(x)}</>}
         reiter={p.detailsReiter ? () => p.detailsReiter!.reiter : undefined} reiterGewaehlt={p.detailsReiter?.wahl()} onReiterGewaehlt={p.detailsReiter?.onWahl} />}</Show>
-        : p.detailsReiter ? <ReiterOhneWahl hinweis={hinweisRechts} r={p.detailsReiter} /> : undefined}
+        : p.detailsReiter ? <ReiterOhneWahl hinweis={hinweisRechts} r={p.detailsReiter} heftzwecke={rahmen?.heftzweckeRechts()} fenster={rahmen?.detailsFenster} /> : undefined}
       detailsHinweis={hinweisRechts} />
   </>);
 }

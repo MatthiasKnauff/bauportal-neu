@@ -40,5 +40,9 @@ let p = await preise(); ok(p.every((x, i) => i === 0 || Number.isNaN(x) || Numbe
 await kopf.click(); await a.waitForTimeout(1500);
 p = await preise(); ok(p.every((x, i) => i === 0 || Number.isNaN(x) || Number.isNaN(p[i - 1]) || x <= p[i - 1]) && p[0] > 1000, `absteigend: ${p.join(' ')}`);
 await a.screenshot({ path: '/tmp/pruef/baudatenfav.png' });
+// rechts wie überall: Heftzwecke statt × (Wunsch 03.12.2026)
+await a.locator('.platz-mitte ' + Z).nth(2).click(); await a.waitForTimeout(500);
+{ const k = a.locator('.platz-rechts .karte').first();
+  ok(await k.getByRole('button', { name: 'Karte schließen' }).count() === 0 && await k.locator('.heftzwecke').count() >= 1, 'Karte rechts: Heftzwecke, kein ×'); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();
