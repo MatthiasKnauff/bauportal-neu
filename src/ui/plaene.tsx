@@ -124,6 +124,8 @@ export function PlaeneAnsicht(): JSX.Element {
     return m;
   });
   const markiert = (s: Stand) => (s.pdf ? zeichnerVon(striche().get(dateiZiel(s.pdf.pfad)) ?? []) : []);
+  /** wie bisher „✍ unterschrieben“ statt „📌 markiert“: auf dem Plan liegt eine Unterschrift (Bild mit Name und Datum) */
+  const unterschrieben = (s: Stand) => !!s.pdf && (striche().get(dateiZiel(s.pdf.pfad)) ?? []).some((z) => z.werte.form === 'bild' && !!z.werte.text);
   // je Plan der neueste Stand mit PDF; „ältere Stände zeigen“: jede weitere Zeile darunter
   type Z = { id: string; p: Plan; s: Stand; alt: boolean };
   const alleZeilen = createMemo((): Z[] => plaene().flatMap((p) => {
@@ -171,7 +173,8 @@ export function PlaeneAnsicht(): JSX.Element {
     if (f.name === 'index') return x.p.frei ? <span /> : <span class="pl-idx" classList={{ ohne: !x.s.index }} title={x.s.index ? `Index ${x.s.index}` : 'Ursprungsplan (ohne Index)'}>{x.s.index || '–'}</span>;
     if (f.name === 'titel') return <div class="pl-zelle">
       <b>{x.p.titel}</b>
-      <Show when={x.p.phaseName || x.p.planartName}><small class="still-text">{[x.p.phaseName, [x.p.planartName, x.p.geschoss].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}</small></Show>
+      <small class="still-text">{x.p.frei ? `📁 ${x.s.pdf ? x.s.pdf.pfad.split('/').slice(0, -1).join('/') || 'Projektordner' : 'Projektordner'}`
+        : [x.p.kennungName, x.p.phaseName || (x.p.phase ? `Phase ${x.p.phase}` : ''), x.p.variante && x.p.variante !== '1' ? `Variante/Typ ${x.p.variante}` : '', [x.p.planartName, x.p.geschoss].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}</small>
       <Show when={x.s.pdf}>{(d) => <small><a href={adresse(d().pfad)} onClick={(e) => { e.preventDefault(); e.stopPropagation(); oeffnen(d()); }}>{name(d().pfad)}</a>
         <span class="still-text"> · {groesse(d().groesse)} · {datum(d().geaendert)}{x.s.kopien ? ` · ${x.s.kopien} weitere ${x.s.kopien === 1 ? 'Kopie' : 'Kopien'}` : ''}</span></small>}</Show>
       <Show when={x.s.cad.length}><small class="still-text">CAD: <For each={x.s.cad}>{(c, i) => <>{i() ? ', ' : ''}<a href={adresse(c.pfad, true)} download={name(c.pfad)} onClick={(e) => e.stopPropagation()} title={name(c.pfad)}>{name(c.pfad).split('.').pop()!.toUpperCase()}</a></>}</For></small></Show>
@@ -181,7 +184,12 @@ export function PlaeneAnsicht(): JSX.Element {
         wert={zuordnung()[x.p.key] ?? (x.p.gewerk || null)} onWert={(w) => gewerkSetzen(x.p, w)} neu={{ titel: 'als Gewerk nehmen', tun: (t) => gewerkSetzen(x.p, t.trim()) }} />
       <small class="still-text">{quelleText(x.p.gewerkQuelle)}</small>
     </div>;
-    if (f.name === 'markiert') { const m = markiert(x.s); return m.length ? <span class="pl-mark" title={m.map((y) => `${y.name}: ${y.anzahl} ${y.anzahl === 1 ? 'Markierung' : 'Markierungen'}, zuletzt ${zeit(y.zuletzt)}`).join('\n')}>📌 markiert · {tag(m[0]!.zuletzt)} · {m.map((y) => y.name).join(', ')}</span> : <span class="still-text">–</span>; }
+    if (f.name === 'markiert') {
+      const m = markiert(x.s); if (!m.length) return <span class="still-text">–</span>;
+      const n = m.reduce((a, y) => a + y.anzahl, 0), z = m.reduce((a, y) => (y.zuletzt > a.zuletzt ? y : a)), us = unterschrieben(x.s);
+      return <span class="pl-mark" classList={{ us }} title={`${n} ${n === 1 ? 'Markierung' : 'Markierungen'} · zuletzt ${zeit(z.zuletzt)} · von ${z.name}\n${m.map((y) => `${y.name}: ${y.anzahl}`).join(', ')}`}>{us ? '✍ unterschrieben' : '📌 markiert'} · {tag(z.zuletzt)} · {z.name}</span>;
+    }
+    if (f.name === 'nr') return x.p.frei ? <span class="still-text">ohne Nr.</span> : <span>{x.p.kennung ? <span class="pille">{x.p.kennung}</span> : null} <b>{x.p.nr}</b></span>;
     if (f.name === 'versendet') { const v = versendet(x.s); return v.length ? <div class="pl-zelle gut-text" title={v.map((y) => `${tag(y.datum)} an ${y.an}`).join('\n')}><span>✓ {tag(v[0]!.datum)}</span><small>{v[0]!.an}{v.length > 1 ? ` (+${v.length - 1})` : ''}</small></div> : <small class="still-text">noch nicht versendet</small>; }
     if (f.name === 'staende') { const n = x.p.staende.filter((st) => st.pdf).length - 1; return x.alt ? <span class="still-text">älterer Stand</span> : n > 0
       ? <button type="button" class="knopf mini still pl-staende-knopf" aria-expanded={offen().has(x.p.key)} title={`${n} ältere ${n === 1 ? 'Stand' : 'Stände'} ${offen().has(x.p.key) ? 'zuklappen' : 'zeigen'}`}
@@ -253,7 +261,7 @@ export function PlaeneAnsicht(): JSX.Element {
           { titel: 'Plotauftrag …', zeichen: 'drucken', gruppe: 'Versand', gesperrt: !auswahl.anzahl() || !darf('nachricht', 'schreiben'), tun: () => senden('plot') },
           { titel: 'Ältere Stände', zeichen: 'version', gruppe: 'Ansicht', an: aeltere(), tun: () => { setAeltere(!aeltere()); merken('plaene.aeltere', aeltere()); } },
           { titel: 'Neu einlesen', zeichen: 'aktualisieren', gruppe: 'Ansicht', tun: () => void laden(true) },
-          { titel: 'Ordner …', zeichen: 'dateien', gruppe: 'Ansicht', gesperrt: !daten(), tun: ordnerOeffnen },
+          { titel: `Ordner …${ausEigen() && aus().length ? ` (${aus().length} aus)` : ''}`, zeichen: 'dateien', gruppe: 'Ansicht', gesperrt: !daten(), tun: ordnerOeffnen },
         ]}
         menueMitte={<>
           <Filtersuche text={suche()} onText={setSuche} arten={arten()} ids={() => alleZeilen().map((x) => x.id)} onNehmen={(k, w, nicht) => setBed(umschalten(bed(), k, w, nicht))} onWeiter={() => undefined}
@@ -320,6 +328,8 @@ export function PlaeneAnsicht(): JSX.Element {
           knoepfe={<><button type="button" class="knopf" disabled={!ausEigen() || !darf('plan_projekt', 'schreiben')} onClick={() => ordnerSpeichern(null)}>Ab Werk</button>
             <button type="button" class="knopf" onClick={() => setOrdnerWahl(null)}>Abbrechen</button>
             <button type="button" class="knopf haupt" disabled={!darf('plan_projekt', 'schreiben')} onClick={() => ordnerSpeichern(w())}>OK</button></>}>
+          <div class="reihe"><button type="button" class="knopf klein" onClick={() => setOrdnerWahl([])}>Alle</button>
+            <button type="button" class="knopf klein" onClick={() => setOrdnerWahl(planOrdner(daten()?.dateien ?? []).filter((o) => o.tiefe === 0).map((o) => o.pfad))}>Keine</button></div>
           <ul class="pl-ordner" aria-label="Ordner">
             <For each={planOrdner(daten()?.dateien ?? [])}>{(o) => { const drunter = () => w().some((x) => o.pfad.startsWith(`${x}/`)); return (
               <li style={{ 'padding-left': `calc(${o.tiefe * 18} * var(--px))` }}><label classList={{ 'still-text': drunter() }}>

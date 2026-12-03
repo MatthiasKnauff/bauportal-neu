@@ -2504,6 +2504,7 @@ tr.im-korb > td:first-child { box-shadow: inset calc(3 * var(--px)) 0 0 var(--ak
 .pl-zelle > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pl-zelle small { font-size: .8em; } .pl-zelle a { color: var(--akzent); }
 .pl-zelle .auswahlliste { max-width: 100%; }
+.pl-mark.us { background: color-mix(in srgb, var(--gut) 14%, var(--flaeche)); color: var(--gut); }
 .pl-mark { display: inline-block; padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--gefahr) 12%, var(--flaeche)); color: var(--gefahr); font-size: .8em; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .einladen-leute .chip.da::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--gut); margin-right: 5px; vertical-align: middle; }
 .einladen-extern { display: flex; flex-direction: column; gap: calc(8 * var(--px)); padding: calc(10 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: var(--still-hell); }
