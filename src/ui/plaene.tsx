@@ -27,6 +27,7 @@ import { gewaehltesProjekt } from './projekt';
 import { mailSchreiben } from './versand';
 import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
 import { darf, ich, neueKennung, ruf } from './unterbau/api';
+import { dokumenteAblegen } from './dokumentablage';
 import { hinweis } from './unterbau/meldungen';
 import { holen, merken } from './unterbau/speicher';
 import { heuteIso } from '../kern/datum';
@@ -165,6 +166,12 @@ export function PlaeneAnsicht(): JSX.Element {
     planart: [z.p.planartName, z.p.geschoss].filter(Boolean).join(' '), cad: z.s.cad.length ? String(z.s.cad.length) : '',
     markiert: markiert(z.s).map((x) => x.name).join(', '), staende: z.alt ? 'älterer Stand' : String(Math.max(0, z.p.staende.filter((s) => s.pdf).length - 1) || '') } }; }
   const zeilen = createMemo((): Zeile[] => treffer().map(zeileVon));
+  // Dateien auf einen Plan ziehen (wie bisher): abgelegt wird über den Ablegen-Dialog, vorgeschlagen ist der Ordner dieses Plans
+  const aufPlan = (z: Zeile, f: File[]) => {
+    if (!darf('dokument', 'schreiben')) { hinweis('Zum Ablegen fehlt dir das Recht.', { art: 'fehler' }); return; }
+    const x = alleZeilen().find((y) => y.id === z.id), pdf = x?.s.pdf ?? x?.p.staende.find((s) => s.pdf)?.pdf;
+    dokumenteAblegen(f, pdf ? { ordner: pdf.pfad.split('/').slice(0, -1).join('/') } : {});
+  };
   // Zellen wie bisher (03.12.2026: wie im alten Portal, mit der Filterzeile des neuen): Titel mit Planart, Datei (Größe, Datum, Kopien)
   // und CAD darunter; Gewerk zum Wählen oder Eintippen mit dem Grund darunter; Versand mit Empfänger:in; je Plan die älteren Stände (▸ n)
   const oeffnen = (d: Datei) => dateiZeigen([{ name: name(d.pfad), url: adresse(d.pfad), laden: adresse(d.pfad, true), skizze: { projekt: projekt()!.id, ziel: dateiZiel(d.pfad) } }], name(d.pfad));
@@ -281,7 +288,7 @@ export function PlaeneAnsicht(): JSX.Element {
           <Show when={!stoerung()} fallback={leer(stoerung())}>
             <Show when={daten()} fallback={leer('Der Projektordner wird gelesen …')}>
               <div class="pl-liste">
-                <Tabelle modell={PLAENE} zeilen={zeilen()} gewaehlt={gewaehlt()} reihenfolgeFest auswahl={auswahl} zelle={zelle} zeilenHoehe={84}
+                <Tabelle zeileDateien={aufPlan} modell={PLAENE} zeilen={zeilen()} gewaehlt={gewaehlt()} reihenfolgeFest auswahl={auswahl} zelle={zelle} zeilenHoehe={84}
                   filter={spaltenText()} onFilter={(f, t) => setSpaltenText({ ...spaltenText(), [f]: t })}
                   onFilterFest={(f, t) => { if (t.trim()) setBed(enthaeltDazu(bed(), `f:${f}`, t)); setSpaltenText({ ...spaltenText(), [f]: '' }); }}
                   filterWerte={(f) => [...new Set(alleZeilen().map((z) => spalteWert(z, f.name)))]}

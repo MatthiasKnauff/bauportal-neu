@@ -33,7 +33,7 @@ await bef([{ objekt: 'projekt', art: 'aendern', objektId: pr.id, werte: { ordner
   { objekt: 'projekt_kontakt', art: 'anlegen', objektId: crypto.randomUUID(), werte: { projekt: pr.id, kontakt: roh } }]);
 await a.goto(B + '/?app=dateien&ansicht=plaene'); await a.waitForTimeout(1500);
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click(); await a.waitForTimeout(500);
-ok(await a.getByRole('tab', { name: 'Pläne', exact: true }).getAttribute('aria-selected') === 'true', 'Pläne & Dateien → Pläne');
+ok(await a.getByRole('tab', { name: /^Pläne( \d+)?$/ }).getAttribute('aria-selected') === 'true', 'Pläne & Dateien → Pläne');
 const mitte = a.locator('.platz-mitte');
 await mitte.locator('tbody tr:not([aria-hidden])').first().waitFor({ timeout: 20000 }).catch(async () => { console.log((await mitte.innerText()).slice(0, 400)); });
 const reihen = async () => (await mitte.locator('tbody tr:not([aria-hidden])').allInnerTexts()).map((t) => t.replace(/\s+/g, ' '));
@@ -43,6 +43,15 @@ const gr = R.find((t) => /Grundriss EG/.test(t)) ?? '';
 ok(/5\.1\.1\.2/.test(gr) && /\bB\b/.test(gr), 'Grundriss mit Index B (neuester Stand)');
 ok(/Elektro/.test(R.find((t) => /ELT/.test(t)) ?? ''), 'Gewerk aus der Kennung ELT: Elektro');
 ok(/alle Firmen/.test(R.find((t) => /Baustelleneinrichtung/.test(t)) ?? ''), 'PDF ohne Plannummer, Gewerk aus dem Stichwort');
+// Datei vom Rechner auf einen Plan ziehen (wie bisher): der Ablegen-Dialog schlägt den Ordner dieses Plans vor
+await mitte.locator('tbody tr:not([aria-hidden])', { hasText: 'Schnitt' }).evaluate((tr, b64) => {
+  const dt = new DataTransfer(); dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'Nachtrag.pdf', { type: 'application/pdf' }));
+  tr.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true }));
+  tr.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+}, pdf.toString('base64'));
+{ const d = a.getByRole('dialog', { name: /Ablegen – Nachtrag\.pdf/ }); await d.getByLabel('Ordner im Projektordner').waitFor({ timeout: 15000 }).catch(() => {});
+  ok(await d.count() === 1 && /9\. Pläne$/.test(await d.getByLabel('Ordner im Projektordner').inputValue()), 'auf den Plan gezogen: Ablegen mit dem Ordner des Plans – ' + (await d.count() ? await d.getByLabel('Ordner im Projektordner').inputValue() : 'kein Dialog'));
+  if (await d.count()) { await d.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300); const j = a.getByRole('button', { name: /Verwerfen|Ja/ }); if (await j.count()) await j.first().click(); } }
 // Filter im Spaltenkopf (wie in jeder Tabelle)
 { const f = mitte.getByLabel('Titel filtern'); await f.fill('grundriss'); await a.waitForTimeout(300);
   ok((await reihen()).length === 1, 'Spaltenfilter Titel „grundriss“: ein Plan');
@@ -83,14 +92,14 @@ ok(/✓/.test((await reihen()).find((t) => /Elektro OG/.test(t)) ?? ''), 'Planli
 const anh = await a.request.get(`${B}/api/ablage/datei?projekt=${pr.id}&pfad=${encodeURIComponent('9. Pläne/A526 ELT 5.1.1.3 Elektro OG.pdf')}`);
 ok(anh.ok() && (await anh.body()).length === pdf.length, 'die Datei ist lesbar wie der Versand sie liest');
 // Planversandliste
-await a.getByRole('tab', { name: 'Planversandliste', exact: true }).click(); await a.waitForTimeout(600);
+await a.getByRole('tab', { name: /^Planversandliste( \d+)?$/ }).click(); await a.waitForTimeout(600);
 ok(/Elektro Blitz GmbH/.test(await mitte.innerText()), 'Planversandliste zeigt den Versand');
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Drucken' }).click(); await a.waitForTimeout(2500);
 ok(/Planversandliste/.test(await a.locator('.druck-vorschau, .druck, [role=dialog]').first().innerText().catch(() => '')), 'Planversandliste drucken (wie bisher als PDF)');
 await a.keyboard.press('Escape'); await a.waitForTimeout(300);
 { const x = a.getByRole('dialog').filter({ hasText: 'verwerfen' }); if (await x.count()) await x.getByRole('button', { name: /Verwerfen/ }).click(); }
 // Plotauftrag: Plotdienst vorgewählt, Ausführung im Text
-await a.getByRole('tab', { name: 'Pläne', exact: true }).click(); await mitte.locator('tbody tr:not([aria-hidden])').first().waitFor();
+await a.getByRole('tab', { name: /^Pläne( \d+)?$/ }).click(); await mitte.locator('tbody tr:not([aria-hidden])').first().waitFor();
 await mitte.locator('tbody tr', { hasText: 'Grundriss EG' }).locator('input[type=checkbox]').first().check();
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Plotauftrag …' }).click();
 // erst die Ausführung als Knöpfe (wie bisher), dann die Mail

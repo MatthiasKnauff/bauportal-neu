@@ -33,6 +33,8 @@ export interface Woher {
   zu?: { objekt: string; id: string; titel: string; art: string };
   /** ohne Fenster ablegen (z. B. Fotos per Drag & Drop an eine Position): Art, Ordner und Name wie vorgeschlagen, sobald die Datei gelesen ist */
   direkt?: boolean;
+  /** Ordner, der vorgeschlagen wird – „hier“, wo hingezogen wurde (z. B. der Ordner eines Plans) */
+  ordner?: string;
 }
 interface Offen { datei: File; woher: Woher; stand: () => { gelesen?: Gelesen; fehler?: string; summe?: string }; setStand: (s: { gelesen?: Gelesen; fehler?: string; summe?: string }) => void }
 const ENDUNGEN = /\.(pdf|jpe?g|png|webp|tiff?)$/i;
@@ -154,7 +156,7 @@ function Ablegen(p: { o: Offen; arten: Art[]; rollen: Ablagerolle[]; vor: Art; r
   const gemerkt = () => lebende('ablagewahl').find((x) => x.werte.projekt === projekt() && x.werte.art === art() && String(x.werte.bezug ?? '') === bezug());
   const platz = () => ({ projekt: String(sicht.projekt?.[projekt()]?.werte.nummer ?? ''), lv: lvName(lv()), firma: firmaName(), gewerk: gewerk(), datum: heute() });
   const vorschlag = createMemo(() => ablageordner(rolle(), { regel: regel(), wahl: gemerkt() ? String(gemerkt()!.werte.ordner ?? '') : undefined }, platz()));
-  const [eigenerOrdner, setEigenerOrdner] = createSignal<string | null>(null);
+  const [eigenerOrdner, setEigenerOrdner] = createSignal<string | null>(p.o.woher.ordner ?? null);
   const ordnerText = () => (vorschlag().herkunft === 'fest' ? vorschlag().ordner : eigenerOrdner() ?? vorschlag().ordner);
   const ordner = () => ordnerEinsetzen(ordnerText(), {});   // erst beim Ablegen bereinigt – beim Tippen springt nichts
   /** Eine andere Wahl merkt sich das Projekt (je Dokumentart und Firma/Gewerk) – als Befehl, mit dem Ablegen rückgängig zu machen. */

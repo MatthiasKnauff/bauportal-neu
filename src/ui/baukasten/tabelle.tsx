@@ -109,6 +109,8 @@ export function Tabelle(p: {
   zeilenMenue?: (z: Zeile) => Menuepunkt[];
   /** Zeile lässt sich wegziehen (z. B. Dateien auf einen Ordner im Baum) – nicht zusammen mit excel */
   ziehen?: (z: Zeile, e: DragEvent) => void;
+  /** Dateien vom Rechner auf eine Zeile ziehen (z. B. auf einen Plan: abgelegt in seinem Ordner) – die Zeile ist beim Ziehen markiert */
+  zeileDateien?: (z: Zeile, dateien: File[]) => void;
   zelle?: (f: Feld, z: Zeile) => JSX.Element | undefined;
   leer: string;
   fuss?: JSX.Element;                           // z. B. Summenzeile
@@ -155,6 +157,14 @@ export function Tabelle(p: {
   const imBereich = (r: number, c: number) => { const b = bereich(); return !!b && r >= b.r1 && r <= b.r2 && c >= b.c1 && c <= b.c2 && (b.r1 !== b.r2 || b.c1 !== b.c2); };
   const [fuellZiel, setFuellZiel] = createSignal<number | null>(null);   // Ausfüllkästchen: bis zu welcher Zeile
   let ziehen: 'markieren' | 'fuellen' | null = null;
+  // Stellschraube zeileDateien: Dateien vom Rechner auf eine Zeile – die Zeile unter dem Zeiger ist markiert
+  const [dateiZeile, setDateiZeile] = createSignal('');
+  const mitDateien = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
+  const dateienZiel = (z: Zeile) => ({
+    onDragOver: (e: DragEvent) => { if (!mitDateien(e)) return; e.preventDefault(); e.dataTransfer!.dropEffect = 'copy'; setDateiZeile(z.id); },
+    onDragLeave: (e: DragEvent) => { if (!(e.currentTarget as Element).contains(e.relatedTarget as Node | null) && dateiZeile() === z.id) setDateiZeile(''); },
+    onDrop: (e: DragEvent) => { setDateiZeile(''); if (!mitDateien(e)) return; e.preventDefault(); e.stopPropagation(); p.zeileDateien!(z, [...e.dataTransfer!.files]); },
+  });
   const zellText = (z: Zeile, f: Feld) => { const w = z.werte[f.name]; return f.art === 'ja_nein' ? (w ? 'x' : '') : anzeige(f, w); };
   const gehe = (r: number, c: number, erweitern = false) => {
     const l = sortiert(); r = Math.max(0, Math.min(l.length - 1, r)); c = Math.max(0, Math.min(nutz().length - 1, c));
@@ -397,7 +407,8 @@ export function Tabelle(p: {
           <tbody>
             <tr aria-hidden="true" style={{ height: `${fenster().von * ZEILENHOEHE()}px` }} />
             <For each={fenster().teil}>{(z, i) => { const lang = langTippen(p.auswahl, z.id); return (
-              <tr classList={{ ...p.zeilenKlasse?.(z), gewaehlt: istGewaehlt(z.id), markiert: !!p.auswahl?.hat(z.id) }} draggable={!!p.ziehen && !p.excel} onDragStart={(e) => p.ziehen?.(z, e)}
+              <tr classList={{ ...p.zeilenKlasse?.(z), gewaehlt: istGewaehlt(z.id), markiert: !!p.auswahl?.hat(z.id), 'datei-ziel': dateiZeile() === z.id }} draggable={!!p.ziehen && !p.excel} onDragStart={(e) => p.ziehen?.(z, e)}
+                {...(p.zeileDateien ? dateienZiel(z) : {})}
                 onClick={(e) => { if (lang.schlucken(e)) return; if ((!p.excel || (e.target as Element).closest('.haken-zelle')) && auswahlKlick(p.auswahl, e, z.id, reihe)) return; p.onWahl(z.id); }}
                 onPointerDown={lang.onPointerDown} onPointerMove={lang.onPointerMove} onPointerUp={lang.onPointerUp} onPointerCancel={lang.onPointerCancel}
                 onContextMenu={(e) => { lang.onContextMenu(e); if (e.defaultPrevented) return; if (p.excel && bereich()) { e.preventDefault(); zeigeMenue(e, excelMenue(z)); return; } if (p.auswahl?.hat(z.id) && p.auswahlMenue) { e.preventDefault(); p.auswahlMenue(e); return; } if (!p.zeilenMenue) return; p.onWahl(z.id); zeigeMenue(e, p.zeilenMenue(z)); }}>
