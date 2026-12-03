@@ -15,13 +15,13 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-03-baum-fehler', zeit: '2026-12-03T16:25', stand: 'NEU', titel: 'Fehler behoben: Baum links als Vollbild',
+  { id: '2026-12-03-baum-fehler', zeit: '2026-12-03T16:25', stand: '4533eb1', titel: 'Fehler behoben: Baum links als Vollbild',
     text: 'In den Baudaten und in Pläne & Dateien füllte der oberste Eintrag des Baums links („Alle Kataloge“, der Projektordner) den ganzen Bildschirm. Behoben.' },
-  { id: '2026-12-03-personal-abwesenheiten', zeit: '2026-12-03T16:45', stand: 'NEU', app: 'personal', ansicht: 'abwesenheiten', titel: 'Personal: Abwesenheiten und Urlaubsanträge',
+  { id: '2026-12-03-personal-abwesenheiten', zeit: '2026-12-03T16:45', stand: '4533eb1', app: 'personal', ansicht: 'abwesenheiten', titel: 'Personal: Abwesenheiten und Urlaubsanträge',
     text: 'In Personal unter „Überblick“ wieder der Abwesenheitskalender aller und die Urlaubsanträge. Im Kalender in einer Zeile von Tag zu Tag ziehen (oder einen freien Tag anklicken): Abwesenheit eintragen – für dich selbst wird beantragt, was beantragt werden muss; für andere trägt ein, wer Urlaub entscheidet. Mit Rückgängig.' },
-  { id: '2026-12-03-abwesenheit-klick', zeit: '2026-12-03T16:30', stand: 'NEU', app: 'zeiten', ansicht: 'team', titel: 'Zeiten: Abwesenheit anklicken',
+  { id: '2026-12-03-abwesenheit-klick', zeit: '2026-12-03T16:30', stand: '4533eb1', app: 'zeiten', ansicht: 'team', titel: 'Zeiten: Abwesenheit anklicken',
     text: 'Im Kalender „Mitarbeiter:innen“ eine eigene Abwesenheit (wer Urlaub entscheidet: auch die anderer) anklicken: Tage zurückgeben, den ganzen Zeitraum zurücknehmen oder einen Fehleintrag löschen – mit Grund und auf Wunsch einer Nachricht an „den anderen“. Vergangene Tage ändert, wer Urlaub entscheidet. Mit Rückgängig.' },
-  { id: '2026-12-03-mein-ordner', zeit: '2026-12-03T16:00', stand: 'NEU', app: 'dateien', ansicht: 'ich', titel: 'Pläne & Dateien: Mein Ordner',
+  { id: '2026-12-03-mein-ordner', zeit: '2026-12-03T16:00', stand: '4533eb1', app: 'dateien', ansicht: 'ich', titel: 'Pläne & Dateien: Mein Ordner',
     text: 'Dein eigener Ordner auf dem Dateiserver steht in „Pläne & Dateien“ links unter „Benutzerordner“ – nur für dich sichtbar. Gewählt wird er in Mein Konto (vorgeschlagen ist der Ordner mit deinem Namen). Darin alles wie in „Alle Dateien“, auch Kopieren und Verschieben zwischen Projekt und eigenem Ordner.' },
   { id: '2026-12-03-ziehen-dateien', zeit: '2026-12-03T15:25', stand: '7ba669d', app: 'dateien', ansicht: 'alle', titel: 'Pläne & Dateien: Ziehen wie bisher',
     text: 'In „Alle Dateien“ Kacheln oder Zeilen (auch mehrere markierte) auf einen Ordner im Baum ziehen: verschiebt, mit Strg kopiert – zugeklappte Ordner klappen nach kurzem Halten auf, alles mit Rückgängig. In „Pläne“ eine Datei vom Rechner auf einen Plan ziehen: das Ablegen schlägt den Ordner dieses Plans vor. Links stehen wieder die Zahlen: Pläne · Planversandliste · Alle Dateien.' },
