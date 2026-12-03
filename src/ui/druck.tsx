@@ -6,7 +6,7 @@ import { uebertragSetzen } from '../kern/uebertrag';
 import { seitenSetzen } from './seiten';
 import { For, Show, createEffect, createMemo, createResource, createSignal, onCleanup, onMount } from 'solid-js';
 import { DRUCKQUELLEN } from '../module/druckquellen';
-import { CSS, FORMATE, briefbogenArt, LAYOUT, SCHRIFT, layoutAus, papier, uebertragMasse, papierNachInhalt, alleBloecke, dateiname, druckInhalt, ohneTeile, passt, vorlageVon, fusszeile, listenfolge, platzhalter, schriftgroesse, spaltenFeld, verweisSpalten, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
+import { BRIEFBOGEN_WAHL, CSS, FORMATE, briefbogenArt, LAYOUT, SCHRIFT, layoutAus, papier, uebertragMasse, papierNachInhalt, alleBloecke, dateiname, druckInhalt, ohneTeile, passt, vorlageVon, fusszeile, listenfolge, platzhalter, schriftgroesse, spaltenFeld, verweisSpalten, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
 import type { Feld, ObjektModell, Wert } from '../kern/modell';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { bueroDateiAdresse } from './buerodatei';
@@ -77,7 +77,7 @@ function stellschrauben(a: Ausdruck, m: ObjektModell, stelle: string): { titel: 
     { name: 'format', titel: 'Papier', art: 'auswahl', optionen: FORMATE.map((f) => ({ wert: f.wert, titel: f.titel })), stelle: 'seite.format', vorgabe: a.format ?? 'hoch' },
     { name: 'schrift', titel: 'Schriftgröße', art: 'auswahl', optionen: Object.entries(SCHRIFT).map(([wert, s]) => ({ wert, titel: s.titel })), stelle: 'seite.schrift', vorgabe: 'normal' },
     // Briefbogen des Büros (Verwaltung → Büro) unter dem Ausdruck – die Vorschau zeigt ihn wie das PDF
-    { name: 'briefbogen', titel: bueroDateiAdresse('briefbogen') ? 'Briefbogen des Büros unterlegen' : 'Briefbogen des Büros unterlegen – noch keiner hinterlegt (Verwaltung → Büro)', art: 'auswahl', optionen: [{ wert: 'ohne', titel: 'ohne' }, { wert: 'erste', titel: 'auf der ersten Seite' }, { wert: 'alle', titel: 'auf allen Seiten' }],
+    { name: 'briefbogen', titel: bueroDateiAdresse('briefbogen') ? 'Briefbogen des Büros' : 'Briefbogen des Büros – noch keiner hinterlegt (Verwaltung → Büro)', art: 'auswahl', optionen: BRIEFBOGEN_WAHL,
       stelle: 'seite.briefbogen', vorgabe: a.briefbogen ?? 'ohne' }] };
   const b = alleBloecke(a).find((x) => x.id === blockId)!;
   if (b.art === 'formularkopf') return { titel: 'Überschrift', felder: [{ name: 'text', titel: 'Überschrift', art: 'text', stelle: `${b.id}.text`, vorgabe: b.text }, zeigen(b.id)] };

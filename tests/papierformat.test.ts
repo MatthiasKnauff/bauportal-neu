@@ -33,3 +33,11 @@ test('Drucken nach Format: Querformat wird hochkant gedreht, Hochformat bleibt',
   assert.deepEqual(await lies(await teilPdf(blob, [1])), [90]);
   assert.deepEqual(await lies(await teilPdf(blob, [0])), [0]);
 });
+
+test('Briefbogen: unterlegen oder „auf Briefpapier“ (Ränder wie beim Briefbogen, nichts unterlegt), erste oder alle Seiten', async () => {
+  const { briefbogenArt, briefbogenUnterlegt } = await import('../src/kern/druck');
+  const a = { briefbogen: 'erste' } as unknown as Parameters<typeof briefbogenArt>[0];
+  assert.equal(briefbogenArt(a, {}), 'erste'); assert.equal(briefbogenUnterlegt(a, {}), true);
+  assert.equal(briefbogenArt(a, { 'seite.briefbogen': 'papier_alle' }), 'alle'); assert.equal(briefbogenUnterlegt(a, { 'seite.briefbogen': 'papier_alle' }), false);
+  assert.equal(briefbogenArt(a, { 'seite.briefbogen': 'ohne' }), undefined);
+});

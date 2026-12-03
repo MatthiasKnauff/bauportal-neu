@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-03-briefpapier', zeit: '2026-12-03T18:10', stand: 'NEU', titel: 'Ausdrucke: auf Briefpapier',
+    text: 'In jedem Ausdruck unter „Seite“ → „Briefbogen des Büros“: ohne · unterlegen (erste oder alle Seiten) · neu „auf Briefpapier“ – die Ränder wie beim Briefbogen, aber nichts unterlegt, zum Drucken auf das vorgedruckte Papier des Büros.' },
   { id: '2026-12-03-zutun-personal-urlaub', zeit: '2026-12-03T18:00', stand: 'NEU', app: 'post', ansicht: 'offen', titel: 'Alles offen: Urlaub und Personalakten',
     text: 'In „Alles offen“ wieder: offene Urlaubsanträge (für wer Urlaub entscheidet), die eigenen eine Woche lang nach der Entscheidung, und „Personalakte löschen“ für Ausgeschiedene nach der Aufbewahrungsfrist von 3 Jahren – abhaken vermerkt die Löschung an der Person.' },
   { id: '2026-12-03-akquise-insprojekt', zeit: '2026-12-03T17:50', stand: 'NEU', app: 'akquise', ansicht: 'akquisen', titel: 'Akquise: Dateien ins Projekt',

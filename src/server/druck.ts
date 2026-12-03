@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import { angeheftet, druckZiel } from '../kern/skizze';
 import { bilderDaten } from './bild';
-import { LAYOUT, briefbogenArt, layoutAus, papierNachInhalt, alleBloecke, ohneTeile, dateiname, druckSeite, druckSeiten, listenfolge, passt, uebertragMasse, uebertragSkript, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
+import { LAYOUT, briefbogenArt, briefbogenUnterlegt, layoutAus, papierNachInhalt, alleBloecke, ohneTeile, dateiname, druckSeite, druckSeiten, listenfolge, passt, uebertragMasse, uebertragSkript, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
 import { KENNUNG, type ObjektModell, type Werte } from '../kern/modell';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { alsBenutzer, spalte, tabelle, type Absender, type Db, type Verbindung } from './db';
@@ -147,10 +147,12 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
       return q ? q.tabellen((o, f, w) => t.geholt.get(`${o}|${f}|${w}`) ?? [], { id: objektId, werte: t.werte }) : []; } };
   d.papier = papierNachInhalt(a, t.e, d, DRUCKQUELLEN);   // z. B. Preisspiegel ab 7 Bieter:innen A3 quer
   // Briefbogen des Büros unterlegen (wie bisher das LV-Deckblatt): Ränder aus dem Briefbogen, unterlegt wird nach dem PDF (pdfVon)
+  // „auf Briefpapier“: dieselben Ränder, aber nichts unterlegt (gedruckt wird auf das vorgedruckte Papier)
   const art = briefbogenArt(a, t.e), bogen = art ? await buerodatei(db, 'briefbogen') : null;
   const raender = bogen ? await briefbogenRaender(db, bogen) : null;
-  const briefbogen = bogen && raender ? { daten: bogen, alle: art === 'alle' } : undefined;
-  return { html: druckSeite(a, m, d, t.e, t.skizze, (id) => unterschriften.get(id) ?? '', uebertrag(a, t.e, d, raender && briefbogen ? { ...raender, alle: briefbogen.alle } : undefined), raender && briefbogen ? { ...raender, alle: briefbogen.alle } : undefined), briefbogen, name: dateiname(a, m, d), projekt: t.projektId, projektdaten: t.projektdaten, ordner: t.ordner, d, e: t.e };
+  const rand = raender && art ? { ...raender, alle: art === 'alle' } : undefined;
+  const briefbogen = bogen && rand && briefbogenUnterlegt(a, t.e) ? { daten: bogen, alle: rand.alle } : undefined;
+  return { html: druckSeite(a, m, d, t.e, t.skizze, (id) => unterschriften.get(id) ?? '', uebertrag(a, t.e, d, rand), rand), briefbogen, name: dateiname(a, m, d), projekt: t.projektId, projektdaten: t.projektdaten, ordner: t.ordner, d, e: t.e };
 }
 
 /** Mehrere Einträge in einem PDF (z. B. ausgewählte Tagesberichte) – jeder wie einzeln gedruckt, nacheinander. */

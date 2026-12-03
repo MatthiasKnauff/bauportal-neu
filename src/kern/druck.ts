@@ -714,7 +714,12 @@ export function uebertragMasse(a: Ausdruck, e: Einstellungen, d?: Druckdaten, br
 export const uebertragSkript = (m: UebertragMasse): string => `(${uebertragSetzen.toString()})(document, ${JSON.stringify(m)});`;
 
 /** Ob und wie der Briefbogen unterlegt wird (Einstellung „seite.briefbogen“, sonst ab Werk des Ausdrucks). */
-export const briefbogenArt = (a: Ausdruck, e: Einstellungen): 'erste' | 'alle' | undefined => { const v = e['seite.briefbogen'] ?? a.briefbogen ?? 'ohne'; return v === 'erste' || v === 'alle' ? v : undefined; };
+export const briefbogenArt = (a: Ausdruck, e: Einstellungen): 'erste' | 'alle' | undefined => { const v = e['seite.briefbogen'] ?? a.briefbogen ?? 'ohne'; return v === 'erste' || v === 'papier_erste' ? 'erste' : v === 'alle' || v === 'papier_alle' ? 'alle' : undefined; };
+/** „auf Briefpapier“ (wie bisher): Ränder wie beim Briefbogen, aber nichts unterlegt – gedruckt wird auf das vorgedruckte Papier des Büros. */
+export const briefbogenUnterlegt = (a: Ausdruck, e: Einstellungen): boolean => !String(e['seite.briefbogen'] ?? a.briefbogen ?? '').startsWith('papier');
+/** Wahl „Briefbogen“ an der Seite eines Ausdrucks – dieselbe in der Druckvorschau und im Layout */
+export const BRIEFBOGEN_WAHL = [{ wert: 'ohne', titel: 'ohne' }, { wert: 'erste', titel: 'unterlegen – erste Seite' }, { wert: 'alle', titel: 'unterlegen – alle Seiten' },
+  { wert: 'papier_erste', titel: 'auf Briefpapier – erste Seite' }, { wert: 'papier_alle', titel: 'auf Briefpapier – alle Seiten' }];
 /** briefbogen: Ränder (mm), die Kopf und Fuß des Briefbogens frei lassen – dann ohne eigenen Briefkopf und ohne Fußzeile auf den Seiten mit Briefbogen. */
 export function druckSeiten(a: Ausdruck, m: ObjektModell, alle: Druckdaten[], e: Einstellungen, skizzen: Angeheftet[][] = [], bild?: BildAdresse, skript?: { code: string; hash: string }, briefbogen?: { oben: number; unten: number; alle: boolean }): string {
   const schrift = '8pt Arial, "Liberation Sans", Helvetica, sans-serif';
