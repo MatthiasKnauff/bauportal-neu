@@ -3,6 +3,7 @@
 // bearbeitet mit bearbeiten.ts; jede Handlung ist ein Schritt für Strg+Z.
 // Bedienung wie gewohnt: Zelle anklicken und lostippen, F2, Enter/Tab/Esc; Einfg, Entf; Alt+Umschalt+Pfeile gliedern und
 // verschieben; Balken ziehen (verschieben), rechte Kante ziehen (Dauer), Punkt am Balkenende auf einen anderen ziehen (verknüpfen).
+import { leistungOeffnen } from './leistungsfenster';
 import { freigeben } from './freigaben';
 import { Prozent } from './baukasten/prozent';
 import { zeilenZiehen } from './baukasten/zeilenzug';
@@ -292,7 +293,8 @@ export function Balkenplan(p: Mitte) {
   const { markiert, auswahl, setMarkiert, istGewaehlt, gewaehlt } = wahl;
   const zeileKlick = (e: MouseEvent, id: string) => wahl.klick(e, id);
   createEffect(() => { const g = p.gewaehlt(); if (g && g !== untrack(markiert)) wahl.zeigerStill(g); });   // z. B. Sprung aus der Suche
-  const oeffnen = (id = markiert()) => { if (id) { setMarkiert(id); p.onWahl(id); p.onOeffnen(); } };
+  // Doppelklick, Umschalt+Enter, „Informationen“: das Fenster „Leistungsinformationen“ wie bisher (↑ ↓ blättert durch die sichtbaren Zeilen)
+  const oeffnen = (id = markiert()) => { if (id) { setMarkiert(id); p.onWahl(id); leistungOeffnen(id, () => sichtbar().map((v) => v.id), (x) => { setMarkiert(x); p.onWahl(x); }); } };
   const [spalte, setSpalte] = createSignal<Spalte['id']>('name');
   const [edit, setEdit] = createSignal<{ id: string | 'neu'; spalte: Spalte['id']; text: string } | null>(null);
   let flaeche!: HTMLDivElement;

@@ -15,6 +15,8 @@ export interface KartenAuftrag { objekt: string; id: string; titel: string; ohne
   /** wie bisher „Eigenschaften“ einer Position: frei bewegliches Fenster (Baustein Schwebefenster) statt eines Fensters über der Ansicht –
    *  die Liste bleibt bedienbar, Änderungen gelten sofort, unten Neu · Rückgängig · Schließen */
   schwebend?: boolean;
+  /** schwebend wie bisher bei den Leistungsinformationen: ×, unten Rückgängig · OK · Abbrechen (Abbrechen nimmt mit Rückfrage zurück, was im Fenster geändert wurde) */
+  okAbbrechen?: boolean;
   /** wie bisher (Projektdaten, Ausschreibungsdaten): eine Seite mit einklappbaren Abschnitten – siehe Detailkarte „abschnitte“ */
   abschnitte?: { schluessel: string; oben?: { titel: string; felder: string[]; kurz?: (z: import('../kern/befehl').Zeile) => string } };
   /** neben dem Titel, still (z. B. das Projekt oder das LV) */

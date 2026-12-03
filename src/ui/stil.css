@@ -2693,3 +2693,18 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .pl-plot-schalter .pl-plot-feld { padding: calc(6 * var(--px)) calc(10 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: var(--flaeche); }
 .pl-plot-hinweis textarea { min-height: calc(60 * var(--px)); }
 .pl-plot-kurz { margin: 0; font-size: .85em; color: var(--text-still); text-align: right; }
+/* Leistungsinformationen wie bisher: Beschriftung links, Feld rechts, zwei Paare je Zeile; „Zeit und Stand“ als Kasten */
+.lf { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(8 * var(--px)) calc(16 * var(--px)); align-items: center; }
+.lf-z { display: grid; grid-template-columns: calc(112 * var(--px)) minmax(0, 1fr); gap: calc(8 * var(--px)); align-items: center; min-width: 0; }
+.lf-z.breit, .lf-zeit, .lf > .lf-still, .lf-tab, .lf-neu { grid-column: 1 / -1; }
+.lf-l { color: var(--text-still); font-size: .92em; }
+.lf-f { display: flex; align-items: center; gap: calc(6 * var(--px)); min-width: 0; } .lf-f > * { min-width: 0; } .lf-f > .feld, .lf-f > div:first-child { flex: 1; }
+.lf-ro { color: var(--text); white-space: nowrap; }
+.lf-reihe { display: flex; align-items: center; gap: calc(8 * var(--px)); flex: 1; min-width: 0; } .lf-reihe > :first-child { width: calc(80 * var(--px)); flex: none; } .lf-reihe > :last-child { flex: 1; min-width: calc(120 * var(--px)); }
+.lf-zeit { margin: 0; padding: calc(8 * var(--px)) calc(12 * var(--px)) calc(10 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(10 * var(--px)) * var(--rund)); background: var(--still-hell); display: grid; gap: calc(8 * var(--px)); }
+.lf-zeit legend { font-weight: 600; padding: 0 calc(4 * var(--px)); }
+.lf-still { margin: 0; color: var(--text-still); font-size: .85em; }
+.lf-krit { color: var(--gefahr); }
+.lf-reihe.lf-farbe > :first-child { width: auto; flex: 1; min-width: calc(120 * var(--px)); } .lf-reihe.lf-farbe > :last-child { flex: none; min-width: 0; }
+.lf-tab { width: 100%; border-collapse: collapse; } .lf-tab th { text-align: left; font-weight: 500; color: var(--text-still); font-size: .88em; padding: calc(4 * var(--px)); }
+.lf-tab td { padding: calc(3 * var(--px)) calc(4 * var(--px)); border-top: 1px solid var(--rand); } .lf-tab .lf-ab { width: calc(120 * var(--px)); white-space: nowrap; } .lf-tab .lf-ab input { width: calc(60 * var(--px)); }

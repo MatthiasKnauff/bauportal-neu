@@ -39,7 +39,7 @@ import { bauherrVon, gewaehlteVersion, projektId, waehleVersion, gewaehltesProje
 import { versionenBauen } from './baukasten/versionen';
 import type { Versionsweg } from '../kern/modul';
 import { Auswahlliste } from './baukasten/auswahlliste';
-import { Dialog } from './baukasten/dialog';
+import { VerwerfenFrage, Dialog } from './baukasten/dialog';
 import { Formular } from './baukasten/formular';
 import { hinweis } from './unterbau/meldungen';
 import type { Anpassung } from './baukasten/anpassung';
@@ -116,6 +116,7 @@ import { MailVersand, NachrichtAnhaenge } from './versand';
 import { AvaSuche } from './avasuche';
 import { Rechte } from './rechte';
 import { Schwebefenster } from './baukasten/schwebefenster';
+import { leistungReiter } from './leistungsfenster';
 import { karteImFenster, setKarteImFenster } from './kartendialog';
 import { heuteIso } from '../kern/datum';
 import { holenText, merkenText } from './unterbau/speicher';
@@ -666,7 +667,9 @@ const ANPASSUNG: Record<string, Anpassung> = {
     knoepfe: () => [...(darf('kontakt', 'schreiben') ? [{ titel: 'Einlesen …', zeichen: 'datei_hoch', gruppe: 'Datei', rechts: true, tun: () => adressenEinlesen() }] : []), ...(darf('kontakt', 'loeschen') ? [{ titel: 'Aufräumen', zeichen: 'aufraeumen', gruppe: 'Liste', tun: () => aufraeumenOeffnen() }] : [])],
     auswahl: kontaktAuswahl,   // mehrere wählen: Projekt, Ändern, Ausgeben, Zusammenführen
   },
-  vorgang: { mitte: (m) => <Balkenplan {...m} />, kartenEinschub: { Termine: (z) => <Abhaengigkeiten vorgang={z} /> } },
+  vorgang: { mitte: (m) => <Balkenplan {...m} />, kartenEinschub: { Termine: (z) => <Abhaengigkeiten vorgang={z} /> },
+    // Doppelklick: „Leistungsinformationen“ wie bisher (bisher 640 × 520 bei kleineren Feldern – hier 720 × 640, Reiter Allgemein · Vorgänger · Abschnitte · Notizen)
+    fensterGroesse: { breite: 720, hoehe: 640 }, fensterReiter: (z) => leistungReiter(z) },
   ki_anbindung: { kartenZusatz: (z) => <KiEinrichten anbindung={z} /> },
   pruefzugang: { kartenZusatz: (z) => <PruefSchluessel zugang={z} /> },
   benutzer: {
@@ -706,11 +709,15 @@ export function KarteImFensterZeigen() {
       // solange das Fenster offen ist, gehören hineingezogene Dateien (Drag & Drop) zum Eintrag im Fenster
       if (a.fensterDateien && darf('dokument', 'schreiben')) { const vorher = untrack(ablageZiel); createEffect(() => { const z = zeile(); setAblageZiel(z ? a.fensterDateien!(z) : vorher); }); onCleanup(() => setAblageZiel(vorher)); }
       const zurueck = () => { for (let i = verlauf().zurueck - seit(); i > 0; i--) rueckgaengig(); setSeit(verlauf().zurueck); };
-      return <Schwebefenster titel={titel()} ohneKreuz schluessel={`karte.${k.objekt}`} breite={a.fensterGroesse?.breite} hoehe={a.fensterGroesse?.hoehe} onZu={zu}
+      // wie bisher (Leistungsinformationen): × und Abbrechen nehmen mit Rückfrage zurück, was im Fenster geändert wurde; OK behält es
+      const [frage, setFrage] = createSignal(false);
+      const abbrechen = () => (schritte() > 0 ? setFrage(true) : zu());
+      return <Schwebefenster titel={titel()} ohneKreuz={!k.okAbbrechen} schluessel={`karte.${k.objekt}`} breite={a.fensterGroesse?.breite} hoehe={a.fensterGroesse?.hoehe} onZu={k.okAbbrechen ? abbrechen : zu}
         blaettern={blaettern() ? { schritt: (s) => blaettern()!.onSchritt(s), vor: stelle().i > 0, nach: stelle().i < stelle().ids.length - 1 } : undefined}
-        fuss={<><Show when={k.neu && darf(k.objekt, 'schreiben')}><button type="button" class="knopf" title="neuer Eintrag darunter" onClick={() => gehe(k.neu!(id()))}>Neu</button></Show>
+        fuss={<Show when={!frage()} fallback={<VerwerfenFrage onWeiter={() => setFrage(false)} onVerwerfen={verwerfen} />}><Show when={k.neu && darf(k.objekt, 'schreiben')}><button type="button" class="knopf" title="neuer Eintrag darunter" onClick={() => gehe(k.neu!(id()))}>Neu</button></Show>
           <button type="button" class="knopf" title="Änderungen an diesem Eintrag zurücknehmen" disabled={verlauf().zurueck <= seit()} onClick={zurueck}>Rückgängig</button>
-          <span class="luecke" /><button type="button" class="knopf haupt" onClick={zu}>Schließen</button></>}>
+          <span class="luecke" /><button type="button" class="knopf haupt" onClick={zu}>{k.okAbbrechen ? 'OK' : 'Schließen'}</button>
+          <Show when={k.okAbbrechen}><button type="button" class="knopf" onClick={abbrechen}>Abbrechen</button></Show></Show>}>
         <div class="schwebe-karte">{karte(false, true)}</div>
       </Schwebefenster>;
     }
