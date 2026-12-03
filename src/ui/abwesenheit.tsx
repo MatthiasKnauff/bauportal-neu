@@ -77,3 +77,35 @@ function Fenster(p: { benutzer: string; tag: string; nachher: () => void; zu: ()
     )}</Show>
   );
 }
+
+// Eintragen aus dem Kalender (wie bisher in Personal: in der Zeile einer Person von Tag zu Tag ziehen oder einen freien Tag anklicken) –
+// Art, von, bis, Notiz; für sich selbst wird beantragt, was beantragt werden muss. Ein Schritt in Rückgängig.
+const [neu, setNeu] = createSignal<{ benutzer: string; name: string; von: string; bis: string; nachher: () => void } | null>(null);
+export const abwesenheitEintragen = (benutzer: string, name: string, von: string, bis: string, nachher: () => void) => setNeu({ benutzer, name, von, bis, nachher });
+export function EintragenFenster(p: { arten: { wert: string; titel: string }[]; ich: string }) {
+  return <Show when={neu()} keyed>{(o) => {
+    const [art, setArt] = createSignal(p.arten[0]?.wert ?? 'urlaub'), [von, setVon] = createSignal(o.von), [bis, setBis] = createSignal(o.bis), [notiz, setNotiz] = createSignal('');
+    const zu = () => setNeu(null);
+    const ok = async () => {
+      const b = { benutzer: o.benutzer, von: von(), bis: bis() < von() ? von() : bis(), art: art(), notiz: notiz() };
+      try {
+        const r = await ruf<{ beantragt: boolean; tage: number; rueck: unknown }>('/api/zeiten/abwesenheit/eintragen', b);
+        zu(); o.nachher();
+        const titel = r.beantragt ? 'Beantragt – entschieden wird unter „Urlaubsanträge“' : `${r.tage} Tag${r.tage === 1 ? '' : 'e'} eingetragen`;
+        hinweis(`${titel}.`);
+        let rueck = r.rueck;
+        schrittExtern(r.beantragt ? 'Abwesenheit beantragt' : 'Abwesenheit eingetragen', {
+          zurueck: async () => { await ruf('/api/zeiten/abwesenheit/zurueck', rueck); o.nachher(); },
+          wieder: async () => { rueck = (await ruf<{ rueck: unknown }>('/api/zeiten/abwesenheit/eintragen', b)).rueck; o.nachher(); },
+        });
+      } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
+    };
+    return <Dialog titel={o.benutzer === p.ich ? 'Abwesend / Urlaub beantragen' : `Abwesenheit eintragen – ${o.name}`} onAbbrechen={zu} geaendert={() => !!notiz()}
+      knoepfe={<><button type="button" class="knopf" onClick={zu}>Abbrechen</button><button type="button" class="knopf haupt" onClick={() => void ok()}>OK</button></>}>
+      <FeldEingabe feld={{ name: 'art', titel: 'Art', art: 'auswahl', alsListe: true, optionen: p.arten }} wert={art()} onWert={(w: Wert) => setArt(String(w ?? ''))} />
+      <FeldEingabe feld={{ name: 'von', titel: 'von', art: 'datum' }} wert={von()} onWert={(w: Wert) => setVon(String(w ?? o.von))} />
+      <FeldEingabe feld={{ name: 'bis', titel: 'bis', art: 'datum' }} wert={bis()} onWert={(w: Wert) => setBis(String(w ?? o.bis))} />
+      <FeldEingabe feld={{ name: 'notiz', titel: 'Notiz / Vertretung (nie eine Diagnose)', art: 'text' }} wert={notiz()} onWert={(w: Wert) => setNotiz(String(w ?? ''))} sofort />
+    </Dialog>;
+  }}</Show>;
+}

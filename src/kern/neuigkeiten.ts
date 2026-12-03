@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-03-personal-abwesenheiten', zeit: '2026-12-03T16:45', stand: 'NEU', app: 'personal', ansicht: 'abwesenheiten', titel: 'Personal: Abwesenheiten und Urlaubsanträge',
+    text: 'In Personal unter „Überblick“ wieder der Abwesenheitskalender aller und die Urlaubsanträge. Im Kalender in einer Zeile von Tag zu Tag ziehen (oder einen freien Tag anklicken): Abwesenheit eintragen – für dich selbst wird beantragt, was beantragt werden muss; für andere trägt ein, wer Urlaub entscheidet. Mit Rückgängig.' },
   { id: '2026-12-03-abwesenheit-klick', zeit: '2026-12-03T16:30', stand: 'NEU', app: 'zeiten', ansicht: 'team', titel: 'Zeiten: Abwesenheit anklicken',
     text: 'Im Kalender „Mitarbeiter:innen“ eine eigene Abwesenheit (wer Urlaub entscheidet: auch die anderer) anklicken: Tage zurückgeben, den ganzen Zeitraum zurücknehmen oder einen Fehleintrag löschen – mit Grund und auf Wunsch einer Nachricht an „den anderen“. Vergangene Tage ändert, wer Urlaub entscheidet. Mit Rückgängig.' },
   { id: '2026-12-03-mein-ordner', zeit: '2026-12-03T16:00', stand: 'NEU', app: 'dateien', ansicht: 'ich', titel: 'Pläne & Dateien: Mein Ordner',

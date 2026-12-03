@@ -37,5 +37,19 @@ await bef([{ objekt: 'personal_frist', art: 'aendern', objektId: fid, werte: { e
 const F = (await S()).personal_frist.filter((x) => !x.geloescht && x.werte.titel === 'Ersthelfer');
 const n = new Date(`${bis}T12:00:00Z`); n.setUTCMonth(n.getUTCMonth() + 24);
 ok(F.length === 2 && F.some((x) => x.werte.erledigt === false && x.werte.bis === n.toISOString().slice(0, 10)), 'erledigt: nächste Frist in 24 Monaten angelegt');
+// Überblick → Abwesenheiten (wie bisher): in der eigenen Zeile von Tag zu Tag ziehen → Abwesenheit eintragen; Rückgängig
+await a.goto(B + '/?app=personal&ansicht=abwesenheiten'); const M = a.locator('.platz-mitte'); await M.locator('.zt-team').waitFor(); await a.waitForTimeout(500);
+{ const zeile = M.locator('.zt-team tbody tr').first(), z14 = zeile.locator('td').nth(14), z16 = zeile.locator('td').nth(16);
+  await z14.hover(); await a.mouse.down(); await z16.hover(); await a.mouse.up(); await a.waitForTimeout(400);
+  const d = a.getByRole('dialog', { name: /Abwesend|Abwesenheit eintragen/ });
+  ok(await d.count() === 1, 'Ziehen über drei Tage öffnet „Abwesenheit eintragen“');
+  await d.getByRole('button', { name: /Art/ }).first().click().catch(() => {}); await a.getByRole('option', { name: 'Krank', exact: true }).click();
+  await d.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(1200);
+  const monat = new Date().toISOString().slice(0, 7), krank = async () => (await S()).zeit_tag.filter((x) => !x.geloescht && x.werte.benutzer === mk.id && x.werte.abw === 'krank' && x.werte.tag >= `${monat}-14` && x.werte.tag <= `${monat}-16`).length;
+  const n = await krank(); ok(n >= 1 && /krank|Krank|K/.test(await z14.innerText() + await zeile.locator('td').nth(15).innerText() + await z16.innerText()), `eingetragen: ${n} Arbeitstag(e) krank, im Kalender sichtbar`);
+  await a.getByRole('button', { name: /Zurück/ }).first().click(); await a.waitForTimeout(1200);
+  ok(await krank() === 0, 'Rückgängig: wieder ausgetragen'); }
+await a.goto(B + '/?app=personal&ansicht=antraege'); await a.waitForTimeout(1200);
+ok(/Offen/.test(await a.locator('.platz-mitte').innerText()), 'Überblick → Urlaubsanträge');
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

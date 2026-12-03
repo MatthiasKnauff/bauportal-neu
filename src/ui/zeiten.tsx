@@ -1,8 +1,8 @@
 // App Zeiten (wie bisher): Mein Tag (Kommen, Gehen, Pause, Abwesenheit, Zeiten je Projekt und Tätigkeit, Bestätigen), Woche, Monat &
 // Urlaub (Abwesenheiten im Kalender, Zeitkonto). Jede:r sieht nur die eigenen Tage. Die Rechnung: module/zeiten/rechnen.ts; das eigene
 // Arbeitszeitmodell kommt vom Server (/api/zeiten/ich), die Einstellungen des Büros aus „zeit_einstellung“.
-import { AbwesenheitFenster, abwesenheitOeffnen } from './abwesenheit';
-import { For, Show, createMemo, createResource, createSignal } from 'solid-js';
+import { AbwesenheitFenster, EintragenFenster, abwesenheitEintragen, abwesenheitOeffnen } from './abwesenheit';
+import { For, Show, createMemo, createResource, createSignal, onCleanup, onMount } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Feld, ObjektModell, Wert } from '../kern/modell';
 import { xlsxSchreiben } from '../kern/xlsx';
@@ -344,7 +344,7 @@ function AntragDialog(p: { von: string; bis: string; art: string; onZu: () => vo
 
 /** Büroleitung: offene Anträge entscheiden (wie bisher) – mit Resturlaub und wer sonst weg ist. Die Anträge kommen vom Server. */
 interface Antrag { id: string; name: string; von: string; bis: string; art: string; tage: number; notiz: string; vertretung: string; status: string; antwort: string; rueckzug: boolean; rest: number; beantragt: number; auchWeg: { name: string; von: string; bis: string; status: string }[] }
-function Antraege(_: Mitte) {
+export function Antraege() {
   const [liste, { refetch }] = createResource(() => ruf<{ antraege: Antrag[] }>('/api/zeiten/antraege').catch((e: Error) => { hinweis(e.message, { art: 'fehler' }); return { antraege: [] }; }));
   const [ablehnen, setAblehnen] = createSignal<{ a: Antrag; aktion: string } | null>(null);
   const [grund, setGrund] = createSignal('');
@@ -396,12 +396,25 @@ function Monatsleiste(p: { nachher?: () => void }) {
 /** Mitarbeiter:innen (wie bisher): wer wann weg ist – Monat, alle aktiven Personen. Den Grund, offene Anträge und das Urlaubskonto sehen,
  *  wer Urlaub entscheidet, und die Person selbst; bei Kolleg:innen sonst nur „nicht da“. Rechnen und Auswahl macht der Server. */
 type TeamPerson = { id: string; name: string; abw: Record<string, string>; soll_woche?: number; urlaub?: number; genommen?: number; rest?: number; krank?: number | null };
-function Team(_: Mitte) {
+/** Stellschraube eintragen (wie bisher in Personal): in der Zeile einer Person von Tag zu Tag ziehen oder einen freien Tag anklicken –
+ *  Abwesenheit eintragen bzw. beantragen; in der eigenen Zeile immer, in anderen, wer Urlaub entscheidet. */
+export function Team(p: { eintragen?: boolean }) {
   const monat = () => tag().slice(0, 7);
   const [d, { refetch }] = createResource(monat, (m) => ruf<{ alles: boolean; personen: TeamPerson[] }>(`/api/zeiten/team?monat=${m}`).catch((e: Error) => { hinweis(e.message, { art: 'fehler' }); return { alles: false, personen: [] }; }));
   const T = createMemo(() => { const [j, m] = monat().split('-').map(Number) as [number, number]; return tage(`${monat()}-01`, new Date(Date.UTC(j, m, 0)).toISOString().slice(0, 10)); });
   const frei = (t: string) => { const w = new Date(`${t}T12:00:00Z`).getUTCDay(); return w === 0 || w === 6 || !!feiertag(t, land()); };
   const n = (v: number | undefined) => String(v ?? 0).replace('.', ',');
+  // Ziehen (Stellschraube eintragen): ein Tag mit Abwesenheit → zurücknehmen oder löschen, sonst Abwesenheit eintragen
+  const darfZiehen = (x: TeamPerson) => !!p.eintragen && (x.id === ich().id || !!d()?.alles);
+  const [zug, setZug] = createSignal<{ x: TeamPerson; von: string; bis: string } | null>(null);
+  const imZug = (id: string, t: string) => { const z = zug(); if (!z || z.x.id !== id) return false; const [a, b] = [z.von, z.bis].sort(); return t >= a! && t <= b!; };
+  const los = () => {
+    const z = zug(); if (!z) return; setZug(null);
+    const [von, bis] = [z.von, z.bis].sort() as [string, string], a = von === bis ? z.x.abw[von] : '';
+    if (a && a !== 'weg') abwesenheitOeffnen(z.x.id, von, () => void refetch());
+    else abwesenheitEintragen(z.x.id, z.x.name, von, bis, () => void refetch());
+  };
+  onMount(() => addEventListener('pointerup', los)); onCleanup(() => removeEventListener('pointerup', los));
   const info = (x: TeamPerson) => (x.urlaub == null ? x.name : `${x.name} · Soll ${n(x.soll_woche)} h/Woche · Urlaub ${n(x.urlaub)} T, genommen/geplant ${n(x.genommen)}, Rest ${n(x.rest)}${x.krank != null ? ` · krank ${x.krank} T im Jahr` : ''}`);
   return (
     <div class="zt-seite">
@@ -411,18 +424,22 @@ function Team(_: Mitte) {
           <thead><tr><th class="zt-tn" />
             <For each={T()}>{(t) => <th classList={{ frei: frei(t) }} title={feiertag(t, land()) || undefined}>{Number(t.slice(8))}</th>}</For>
             <Show when={d()!.alles}><th class="zt-tr" title="Resturlaub im Jahr">Rest</th></Show></tr></thead>
-          <tbody><For each={d()!.personen}>{(x) => <tr>
+          <tbody><For each={d()!.personen}>{(x) => <tr classList={{ 'zt-ziehbar': darfZiehen(x) }}>
             <td class="zt-tn" title={info(x)}>{x.name}</td>
             <For each={T()}>{(t) => { const a = x.abw[t]; const k = a ? TEAM_ART[a] ?? ['•', ABW.find(([w]) => w === a)?.[1] ?? a] : null;
               // eigene oder (wer Urlaub entscheidet) fremde Abwesenheit: Klick → zurücknehmen oder löschen (wie bisher)
               const klick = !!a && a !== 'weg';
-              return <td classList={{ frei: frei(t), [`abw-${a && TEAM_ART[a] ? a : 'weg'}`]: !!a, klickbar: klick }} title={k ? `${tagname(t)}: ${k[1]}${klick ? ' – Klick: zurücknehmen oder löschen' : ''}` : undefined}
-                onClick={klick ? () => abwesenheitOeffnen(x.id, t, () => void refetch()) : undefined}>{k?.[0] ?? ''}</td>; }}</For>
+              return <td classList={{ frei: frei(t), [`abw-${a && TEAM_ART[a] ? a : 'weg'}`]: !!a, klickbar: klick, zieh: imZug(x.id, t) }} title={k ? `${tagname(t)}: ${k[1]}${klick ? ' – Klick: zurücknehmen oder löschen' : ''}` : undefined}
+                onPointerDown={(e) => { if (e.button === 0 && darfZiehen(x)) { e.preventDefault(); setZug({ x, von: t, bis: t }); } }}
+                onPointerEnter={() => { const z = zug(); if (z && z.x.id === x.id) setZug({ ...z, bis: t }); }}
+                onClick={klick && !darfZiehen(x) ? () => abwesenheitOeffnen(x.id, t, () => void refetch()) : undefined}>{k?.[0] ?? ''}</td>; }}</For>
             <Show when={d()!.alles}><td class="zt-tr">{x.rest != null ? n(x.rest) : ''}</td></Show>
           </tr>}</For></tbody>
         </table>
         <AbwesenheitFenster />
+        <Show when={p.eintragen}><EintragenFenster ich={ich().id} arten={ABW.filter(([w]) => d()!.alles || ANTRAG_ARTEN.includes(w) || ['krank', 'kind_krank', 'berufsschule'].includes(w)).map(([wert, titel]) => ({ wert, titel }))} /></Show>
         <p class="zt-legende"><For each={Object.entries(TEAM_ART).filter(([k]) => !d()!.alles || k !== 'weg')}>{([k, [z, t]]) => <span><i class={`abw-${k}`}>{z}</i>{t}</span>}</For><span><i class="frei" />Wochenende / Feiertag</span></p>
+        <Show when={p.eintragen}><p class="still-text klein-text">In einer Zeile von Tag zu Tag ziehen (oder einen freien Tag anklicken): Abwesenheit eintragen bzw. beantragen. Klick auf eine Abwesenheit: zurücknehmen oder löschen.</p></Show>
         <p class="still-text klein-text">{d()!.alles ? 'Den Namen berühren: Soll, Urlaubskonto und Krankheitstage. Wer im Kalender steht, regeln Arbeitszeitmodell („aus“) und Personal („kein Personalstatus“).' : 'Bei Kolleg:innen steht nur, dass sie nicht da sind – den Grund sehen, wer Urlaub entscheidet, und die Person selbst.'}</p>
       </Show>
     </div>
@@ -561,8 +578,8 @@ export const ZEITEN_MITTE: Record<string, Anpassung> = {
   'zeiten.tag': { mitte: (p) => <MeinTag {...p} /> },
   'zeiten.woche': { mitte: (p) => <Woche {...p} /> },
   'zeiten.monat': { mitte: (p) => <Monat {...p} /> },
-  'zeiten.team': { mitte: (p) => <Team {...p} />, ohneNeu: true },
-  'zeiten.antraege': { mitte: (p) => <Antraege {...p} /> },
+  'zeiten.team': { mitte: () => <Team />, ohneNeu: true },
+  'zeiten.antraege': { mitte: () => <Antraege /> },
 };
 /** Am Handy (Beipackzettel handy: 'eigen'): Mein Tag. */
 export const ZeitenHandy = () => <MeinTag {...({} as Mitte)} />;

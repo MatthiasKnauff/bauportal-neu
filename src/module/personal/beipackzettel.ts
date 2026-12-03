@@ -70,5 +70,11 @@ export const personalModul: Beipackzettel = {
       hilfe: 'Je Person Vertrag, persönliche Angaben und Vergütung – was im Benutzerkonto (Name, Rolle) und im Arbeitszeitmodell (Arbeitszeit, Urlaub) steht, steht nur dort.\n\nSteuer-ID, Sozialversicherungsnummer und IBAN liegen verschlüsselt und erscheinen verdeckt; „Aufdecken“ zeigt sie und steht im Protokoll, ebenso jede Änderung (nur, dass sie geändert wurden – nie die Werte).\n\nDie Personalakte (Dokumente) bleibt auf dem Dateiserver unter „Büro/Personal/<Name>“.' },
     { id: 'fristen', titel: 'Fristen', abschnitt: 'Personal', zeichen: 'kalender', objekt: 'personal_frist',
       hilfe: 'Fristen je Person, z. B. Ersthelfer:in, Unterweisung, arbeitsmedizinische Vorsorge – fällig am, Wiederholung in Monaten, so viele Tage vorher erscheint die Erinnerung in „Alles offen“. Erledigt mit Wiederholung: die nächste Frist wird gleich angelegt.' },
+    // Überblick (wie bisher): der Abwesenheitskalender aller (Grund nur bei sich selbst und für wer Urlaub entscheidet) – darin ziehen trägt
+    // ein bzw. beantragt; die Urlaubsanträge zum Entscheiden. Dieselben Bausteine wie in Zeiten.
+    { id: 'abwesenheiten', titel: 'Abwesenheiten', abschnitt: 'Überblick', zeichen: 'kalender', objekt: 'zeit_tag',
+      hilfe: 'Wer wann weg ist – in einer Zeile von Tag zu Tag ziehen (oder einen freien Tag anklicken): Abwesenheit eintragen bzw. beantragen; Klick auf eine Abwesenheit: zurücknehmen oder löschen. Für andere trägt ein, wer Urlaub entscheidet.' },
+    { id: 'antraege', titel: 'Urlaubsanträge', abschnitt: 'Überblick', zeichen: 'kalender', objekt: 'zeit_person',
+      hilfe: 'Offene Anträge entscheiden – mit Resturlaub und wer sonst weg ist; darunter, was entschieden ist.' },
   ],
 };

@@ -7,6 +7,7 @@ import type { Anpassung } from './baukasten/anpassung';
 import { lebende } from './unterbau/abgleich';
 import { darf, ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { Antraege, Team } from './zeiten';
 
 const tag = (iso: string) => (iso ? iso.slice(0, 10).split('-').reverse().join('.') : '');
 function Geheim(p: { z: Zeile }) {
@@ -39,5 +40,7 @@ function Geheim(p: { z: Zeile }) {
 
 export const PERSONAL_KARTE: Record<string, Anpassung> = { personal_person: { kartenZusatz: (z) => <Geheim z={z} /> } };
 export const PERSONAL_MITTE: Record<string, Anpassung> = {
+  'personal.abwesenheiten': { mitte: () => <Team eintragen />, ohneNeu: true },
+  'personal.antraege': { mitte: () => <Antraege />, ohneNeu: true },
   'personal.fristen': { neuVorgabe: () => ({ intervall: 0, vorab: 30, erledigt: false }) },
 };
