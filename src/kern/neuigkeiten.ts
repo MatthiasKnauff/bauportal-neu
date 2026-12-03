@@ -16,7 +16,7 @@ export interface Neuigkeit {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   { id: '2026-12-03-ordnerliste', zeit: '2026-12-03T13:55', stand: 'NEU', app: 'dateien', ansicht: 'plaene', titel: 'Pläne und Dateien öffnen sofort',
-    text: 'Wie bisher aus der gespeicherten Liste des Projektordners – „Stand …“ steht neben der Zahl der Pläne bzw. Dateien. Eingelesen wird regelmäßig im Hintergrund und gleich nach allem, was über das Bauportal abgelegt oder verschoben wird; „Neu einlesen“ liest den Ordner sofort (die Liste bleibt dabei stehen).' },
+    text: 'Wie bisher aus der gespeicherten Liste des Projektordners – „Stand …“ steht neben der Zahl der Pläne bzw. Dateien. Eingelesen wird regelmäßig im Hintergrund, und nach allem, was über das Bauportal abgelegt oder verschoben wird, beim nächsten Öffnen; „Neu einlesen“ liest den Ordner sofort (die Liste bleibt dabei stehen).' },
   { id: '2026-12-03-plaene-zeilen', zeit: '2026-12-03T13:45', stand: 'NEU', app: 'dateien', ansicht: 'plaene', titel: 'Pläne: Zeilen wie bisher',
     text: 'Jede Zeile wie im bisherigen Portal: Titel mit Planart, darunter die Datei (anklicken zum Ansehen) mit Größe, Datum und weiteren Kopien, CAD als Link. Das Gewerk direkt in der Zeile wählen oder eintippen – darunter, woran es erkannt wurde. Versendet mit Empfänger:in, ältere Stände je Plan mit ▸. Die Filterzeile über der Tabelle bleibt.' },
   { id: '2026-12-03-skizze-extern', zeit: '2026-12-03T13:40', stand: 'NEU', titel: 'Gemeinsam skizzieren: Externe im selben Fenster',
