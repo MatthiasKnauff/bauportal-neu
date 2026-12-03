@@ -7,20 +7,23 @@
 import { xmlText as sicher } from './xml';
 import { istKennung } from './modell';
 
-// Werkzeuge wie im bisherigen Bauportal: Stift, Marker, Text, Pfeil, Rechteck, Kreis, Haken, Kreuz
+// Werkzeuge wie im bisherigen Bauportal: Stift, Marker, Text, Pfeil, Rechteck, Kreis, Haken, Kreuz – dazu die Wolke (Änderungswolke wie in
+// Plänen üblich, Wunsch 03.12.2026)
 // dazu „bild“: Unterschrift oder Stempel (Bild in server/bild.ts, Kasten aus zwei Punkten, darunter Name und Datum)
-export type Form = 'stift' | 'marker' | 'pfeil' | 'rechteck' | 'kreis' | 'haken' | 'kreuz' | 'text' | 'bild';
-export const WERKZEUGE: Form[] = ['stift', 'marker', 'pfeil', 'rechteck', 'kreis', 'haken', 'kreuz', 'text'];
+export type Form = 'stift' | 'marker' | 'pfeil' | 'rechteck' | 'wolke' | 'kreis' | 'haken' | 'kreuz' | 'text' | 'bild';
+export const WERKZEUGE: Form[] = ['stift', 'marker', 'pfeil', 'rechteck', 'wolke', 'kreis', 'haken', 'kreuz', 'text'];
 export const FORMEN: Form[] = [...WERKZEUGE, 'bild'];
-export const FORM_TITEL: Record<Form, string> = { stift: 'Stift', marker: 'Marker', pfeil: 'Pfeil', rechteck: 'Rechteck', kreis: 'Kreis', haken: 'Haken', kreuz: 'Kreuz', text: 'Text', bild: 'Unterschrift' };
+export const FORM_TITEL: Record<Form, string> = { stift: 'Stift', marker: 'Marker', pfeil: 'Pfeil', rechteck: 'Rechteck', wolke: 'Wolke', kreis: 'Kreis', haken: 'Haken', kreuz: 'Kreuz', text: 'Text', bild: 'Unterschrift' };
 /** Formen aus zwei Punkten (Anfang und Ende des Zugs) und Formen aus einem Tipp */
-export const ZWEI_PUNKTE: Form[] = ['pfeil', 'rechteck', 'kreis'];
+export const ZWEI_PUNKTE: Form[] = ['pfeil', 'rechteck', 'wolke', 'kreis'];
 export const EIN_TIPP: Form[] = ['haken', 'kreuz', 'text', 'bild'];
 export interface Strich { form: Form; farbe: string; punkte: [number, number][]; text?: string; bild?: string }
 /** Ein Strich mit seinem Anker im Ausdruck. */
 /** Ein Strich mit seinem Anker im Ausdruck – id: der Eintrag (zum Auswählen), gewaehlt: mit gestricheltem Rahmen zeigen. */
 export interface Angeheftet { anker: string; strich: Strich; id?: string; gewaehlt?: boolean }
-export const FARBEN = ['#e0322b', '#1d6fd6', '#111111'];
+/** Farben zum Skizzieren (mehr Farben: Wunsch 03.12.2026) – die ersten drei wie bisher. */
+export const FARBEN = ['#e0322b', '#1d6fd6', '#111111', '#1f9d55', '#e08a00', '#8e4ec6', '#0e9aa7', '#d6409f'];
+export const FARB_TITEL = ['Rot', 'Blau', 'Schwarz', 'Grün', 'Orange', 'Violett', 'Türkis', 'Pink'];
 
 const zahl = (n: number) => Math.round(n * 100) / 100;
 const farbe = (f: string) => (/^#[0-9a-f]{6}$/i.test(f) ? f : FARBEN[0]!);
@@ -57,6 +60,7 @@ export function strichPfad(s: Strich, dicke: number, bild: BildAdresse = bildImB
     return `<image href="${sicher(bild(s.bild ?? ''))}" x="${zahl(x)}" y="${zahl(y)}" width="${zahl(w)}" height="${zahl(h)}" preserveAspectRatio="xMidYMid meet"/>`
       + (s.text ? `<text x="${zahl(x)}" y="${zahl(y + h + dicke * 4.5)}" fill="#333" font-size="${zahl(dicke * 4)}" font-family="sans-serif">${sicher(s.text)}</text>` : '');
   }
+  if (s.form === 'wolke') return `<path d="${wolkeBogen(a, b, dicke).map(([p0, p1, r], i) => `${i ? '' : `M${zahl(p0[0])},${zahl(p0[1])} `}A${zahl(r)},${zahl(r)} 0 0 1 ${zahl(p1[0])},${zahl(p1[1])}`).join(' ')}" ${linie}/>`;
   if (s.form === 'rechteck') return `<rect x="${zahl(Math.min(a[0], b[0]))}" y="${zahl(Math.min(a[1], b[1]))}" width="${zahl(Math.abs(b[0] - a[0]))}" height="${zahl(Math.abs(b[1] - a[1]))}" ${linie}/>`;
   if (s.form === 'marker') return `<path d="${s.punkte.map((p, i) => `${i ? 'L' : 'M'}${zahl(p[0])},${zahl(p[1])}`).join(' ')}" fill="none" stroke="${f}" stroke-opacity=".35" stroke-width="${zahl(dicke * 6)}" stroke-linecap="round" stroke-linejoin="round"/>`;
   if (s.form === 'pfeil' || s.form === 'kreuz') return `<path d="${strichLinien(s, dicke).map((z) => z.map((p, i) => `${i ? 'L' : 'M'}${zahl(p[0])},${zahl(p[1])}`).join(' ')).join(' ')}" ${linie}/>`;
@@ -115,6 +119,12 @@ export function strichLinien(s: Strich, dicke: number): [number, number][][] {
     return [Array.from({ length: 49 }, (_, i): [number, number] => [cx + rx * Math.cos((i / 48) * 2 * Math.PI), cy + ry * Math.sin((i / 48) * 2 * Math.PI)])];
   }
   if (s.form === 'rechteck') return [[[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]], [a[0], a[1]]]];
+  if (s.form === 'wolke') return [wolkeBogen(a, b, dicke).flatMap(([p0, p1, r], i) => {   // jeder Bogen als kurzer Linienzug (nach außen gewölbt)
+    const mx = (p0[0] + p1[0]) / 2, my = (p0[1] + p1[1]) / 2, dx = p1[0] - p0[0], dy = p1[1] - p0[1], l = Math.hypot(dx, dy) || 1, h = Math.sqrt(Math.max(0, r * r - (l / 2) ** 2));
+    const cx = mx - (dy / l) * h, cy = my + (dx / l) * h, w0 = Math.atan2(p0[1] - cy, p0[0] - cx); let w1 = Math.atan2(p1[1] - cy, p1[0] - cx);
+    if (w1 < w0) w1 += 2 * Math.PI;
+    return Array.from({ length: 9 }, (_, k): [number, number] => [cx + r * Math.cos(w0 + ((w1 - w0) * k) / 8), cy + r * Math.sin(w0 + ((w1 - w0) * k) / 8)]).slice(i ? 1 : 0);
+  })];
   if (s.form === 'kreuz') { const g = dicke * 5; return [[[a[0] - g, a[1] - g], [a[0] + g, a[1] + g]], [[a[0] + g, a[1] - g], [a[0] - g, a[1] + g]]]; }
   if (s.form === 'pfeil') {   // Spitze am Ende des Zugs
     const w = Math.atan2(b[1] - a[1], b[0] - a[0]), g = dicke * 7;
@@ -124,6 +134,19 @@ export function strichLinien(s: Strich, dicke: number): [number, number][][] {
   if (s.form === 'haken') { const g = dicke * 6, p: [number, number] = [a[0] - g + g * 0.7, a[1] + g * 0.8]; return [[[a[0] - g, a[1]], p, [p[0] + g * 1.6, p[1] - g * 1.8]]]; }
   if (s.form === 'text' || s.form === 'bild') return [];
   return [s.punkte];
+}
+
+/** Die Wolke: um das Rechteck aus a und b reihum Bögen (Anfang, Ende, Halbmesser), im Uhrzeigersinn, nach außen gewölbt – je Seite gleich lange
+ *  Bögen von etwa zwölf Linienbreiten. Dieselben Bögen für die Anzeige (SVG) und das PDF (strichLinien). */
+export function wolkeBogen(a: [number, number], b: [number, number], dicke: number): [[number, number], [number, number], number][] {
+  const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]), soll = dicke * 12;
+  const ecken: [number, number][] = [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]], aus: [[number, number], [number, number], number][] = [];
+  for (let k = 0; k < 4; k++) {
+    const [p, q] = [ecken[k]!, ecken[k + 1]!], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (!l) continue;
+    const n = Math.max(1, Math.round(l / soll)), r = (l / n) * 0.6;   // Halbmesser etwas größer als der halbe Bogen: deutlich gewölbt
+    for (let i = 0; i < n; i++) aus.push([[p[0] + ((q[0] - p[0]) * i) / n, p[1] + ((q[1] - p[1]) * i) / n], [p[0] + ((q[0] - p[0]) * (i + 1)) / n, p[1] + ((q[1] - p[1]) * (i + 1)) / n], r]);
+  }
+  return aus;
 }
 
 /** Ein Punkt der Anzeige (0…1000 der Breite, wie gezeigt) in Punkten der PDF-Seite (pt, Ursprung unten links) –

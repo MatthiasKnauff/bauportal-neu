@@ -1,13 +1,36 @@
-// Gemeinsam skizzieren (E5, wie bisher): wo die anderen gerade zeigen – ein Zeiger je Person mit Namen, nur der letzten Sekunden.
+// Gemeinsam skizzieren (E5, wie bisher): wo die anderen gerade zeigen – ein Zeiger je Person mit Namen, nur der letzten Sekunden –
+// und wer gerade mitskizziert (Vermerk in der Werkzeugleiste, wie bisher „Wer gerade mitmarkiert“).
 // Die Striche selbst sind Einträge „skizzenstrich“ (über den Abgleich); die Zeiger liegen nur im Speicher des Servers.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { Ablehnung } from './protokoll';
+import { randomUUID } from 'node:crypto';
+import type { Befehl } from '../kern/befehl';
+import type { Modulregister } from '../kern/modul';
+import { SYSTEM, type Db } from './db';
+import { ALLES_GESEHEN, Ablehnung, vorgangAusfuehren } from './protokoll';
 
 const FRISCH = 4000;   // so lange gilt ein Zeiger ohne neue Bewegung
 export interface Skizzenzeiger { von: string; name: string; anker: string; x: number; y: number }
 const ZEIGER = new Map<string, Map<string, Skizzenzeiger & { zeit: number }>>();   // je Ziel, je Person
+const DABEI = new Map<string, Map<string, { von: string; name: string; zeit: number }>>();   // wer gerade mitskizziert (je Ziel, je Person) – auch ohne Bewegung
 
-export function skizzeRouten(app: FastifyInstance, e: { nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
+export function skizzeRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nachBefehlen: () => void; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
+  // Einladen (wie bisher): je Person eine Einladung nur für sie – sie sieht sie in jeder App („Mitmachen · Später“). Das Programm legt sie an,
+  // weil niemand Einträge für eine andere Person schreiben darf; eine noch offene Einladung auf dasselbe Blatt wird erneuert, nicht verdoppelt.
+  app.post('/api/skizze/einladen', { preHandler: e.nurAngemeldet }, async (req) => {
+    const b = (req.body ?? {}) as { an?: unknown; ziel?: unknown; projekt?: unknown; name?: unknown };
+    const ziel = String(b.ziel ?? '').slice(0, 600), name = String(b.name ?? '').slice(0, 200), projekt = String(b.projekt ?? '') || null, wer = req.benutzer!;
+    if (!/^(druck|datei):/.test(ziel)) throw new Ablehnung('Worauf skizziert wird, fehlt');
+    const an = [...new Set((Array.isArray(b.an) ? b.an : []).map(String))].filter((x) => x !== wer.id);
+    if (!an.length) throw new Ablehnung('Bitte jemanden auswählen');
+    const da = (await e.db.query('select id from "o_benutzer" where id = any($1) and not geloescht and not gesperrt', [an])).rows.map((z) => String(z.id));
+    const offen = (await e.db.query('select id, an from "o_skizze_einladung" where ziel = $1 and an = any($2) and not geloescht and erledigt is not true', [ziel, da])).rows as { id: string; an: string }[];
+    const zeit = new Date().toISOString();
+    const befehle: Befehl[] = da.map((uid): Befehl => { const alt = offen.find((x) => x.an === uid);
+      return { id: randomUUID(), objekt: 'skizze_einladung', art: alt ? 'aendern' as const : 'anlegen' as const, objektId: alt?.id ?? randomUUID(), gesehen: ALLES_GESEHEN,
+        werte: alt ? { von: wer.id, zeit, name } : { an: uid, von: wer.id, ziel, projekt, name, zeit, erledigt: false } }; });
+    if (befehle.length) { await vorgangAusfuehren(e.db, e.register, { ...SYSTEM, name: wer.name }, befehle); e.nachBefehlen(); }
+    return { eingeladen: da.length };
+  });
   // eigenen Zeiger setzen (oder mit leerem Anker zurücknehmen) – Antwort: die Zeiger der anderen auf diesem Ziel
   app.post('/api/skizze/zeiger', { preHandler: e.nurAngemeldet }, async (req) => {
     const b = (req.body ?? {}) as { ziel?: unknown; anker?: unknown; x?: unknown; y?: unknown };
@@ -21,6 +44,13 @@ export function skizzeRouten(app: FastifyInstance, e: { nurAngemeldet: (req: Fas
     else if (b.anker === '') hier.delete(wer.id);
     for (const [k, z] of hier) if (jetzt - z.zeit > FRISCH) hier.delete(k);
     if (!hier.size) ZEIGER.delete(ziel);
-    return { zeiger: [...hier.values()].filter((z) => z.von !== wer.id).map(({ zeit: _, ...z }) => z) };
+    // dabei ist, wer in den letzten Sekunden gefragt hat; wer aufhört (leerer Anker), ist gleich weg
+    const da = DABEI.get(ziel) ?? new Map<string, { von: string; name: string; zeit: number }>();
+    DABEI.set(ziel, da);
+    if (b.anker === '') da.delete(wer.id); else da.set(wer.id, { von: wer.id, name: wer.name, zeit: jetzt });
+    for (const [k, z] of da) if (jetzt - z.zeit > FRISCH) da.delete(k);
+    if (!da.size) DABEI.delete(ziel);
+    return { zeiger: [...hier.values()].filter((z) => z.von !== wer.id).map(({ zeit: _, ...z }) => z),
+      dabei: [...da.values()].filter((z) => z.von !== wer.id).map(({ von, name }) => ({ von, name })) };
   });
 }

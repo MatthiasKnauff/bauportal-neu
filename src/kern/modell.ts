@@ -45,6 +45,7 @@ export interface Feld {
   einheit?: string;        // bei art = zahl: Feld mit der Einheit dieser Menge – die Tabelle zeigt dann unten die Summe der gezeigten Zeilen
   kurz?: string;           // kurzer Titel für den Spaltenkopf (z. B. „Anz.“ statt „Anzahl“); der volle Titel steht als Hinweis daran
   alsListe?: boolean;      // bei art = auswahl: immer als Pulldown (Auswahlliste), auch bei wenigen Werten
+  alsFarben?: boolean;    // bei art = auswahl als Knopfreihe: die Werte sind Farben (#rrggbb) – runde Farbfelder, der Titel als Hinweis (z. B. Farben beim Skizzieren)
   alsKnoepfe?: boolean;    // bei art = auswahl: immer als Knopfreihe, auch bei vielen Werten (z. B. die Werkzeuge beim Skizzieren – schnell umschalten)
   datumVorschlaege?: DatumVorschlag[];   // bei art = datum: drei Vorschläge zum Antippen im Kalender (ab Werk +1 Woche · +2 Wochen · +1 Monat ab heute)
   erbt?: boolean;          // leer gilt der Wert der Ebene darüber (Modell „erben“, z. B. LV ← Projekt ← Büro) – kern/erben.ts

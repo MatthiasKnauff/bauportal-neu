@@ -1,16 +1,16 @@
 // Baustein „Skizze“: Skizzieren über einem Ausdruck oder einer PDF-Seite (E3/E4/E5, 27.11.2026): jeder Strich ist ein Eintrag „skizzenstrich“ –
 // Rückgängig wie überall, und wer gleichzeitig dieselbe Seite offen hat, sieht die Striche über den Abgleich.
 // Gezeichnet wird mit denselben Bausteinen wie im PDF (kern/skizze.ts).
-import { Show, createEffect, createSignal, on, onCleanup, onMount } from 'solid-js';
-import { EIN_TIPP, FARBEN, FORM_TITEL, WERKZEUGE, ZWEI_PUNKTE, angeheftet, aufSeite, strichGruppe, strichLinien, strichPfad, type Angeheftet, type BildAdresse, type Form, type Strich } from '../../kern/skizze';
-import { ausfuehren, ausfuehrenMehrere, lebende } from '../unterbau/abgleich';
+import { For, Show, createEffect, createSignal, on, onCleanup, onMount } from 'solid-js';
+import { EIN_TIPP, FARBEN, FARB_TITEL, FORM_TITEL, WERKZEUGE, ZWEI_PUNKTE, angeheftet, aufSeite, strichGruppe, strichLinien, strichPfad, type Angeheftet, type BildAdresse, type Form, type Strich } from '../../kern/skizze';
+import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from '../unterbau/abgleich';
 import { ich, neueKennung, rufOhneUhr } from '../unterbau/api';
 import { hinweis } from '../unterbau/meldungen';
 import { FeldEingabe } from './feld';
 import { UnterschriftFenster } from './unterschrift';
 import { StempelWahl, stempelListe } from './stempel';
 
-const ZEICHEN: Record<Form, string> = { stift: '✏️', marker: '🖍', pfeil: '↗', rechteck: '▭', kreis: '⭕', haken: '✔️', kreuz: '✖', text: 'T', bild: '✍' };
+const ZEICHEN: Record<Form, string> = { stift: '✏️', marker: '🖍', pfeil: '↗', rechteck: '▭', wolke: '☁', kreis: '⭕', haken: '✔️', kreuz: '✖', text: 'T', bild: '✍' };
 
 /** form „auswahl“: nichts zeichnen, sondern Striche der Skizze auswählen (antippen oder Rahmen aufziehen) – nie Inhalte des PDFs. */
 export interface Werkzeug { form: Form | 'auswahl'; farbe: string; text: string; bild?: string; verhaeltnis?: number }   // verhaeltnis: Breite zu Höhe eines Stempels (sonst Unterschrift)
@@ -19,6 +19,16 @@ export const [auswahl, setAuswahl] = createSignal<ReadonlySet<string>>(new Set()
 /** Nach dem Setzen einer Unterschrift geht es mit dem Stift weiter. */
 export const nachStrich = (w: Werkzeug): Werkzeug => (w.form === 'bild' ? { ...w, form: 'stift', bild: undefined, verhaeltnis: undefined, text: '' } : w);
 export const WERKZEUG_AB_WERK: Werkzeug = { form: 'stift', farbe: FARBEN[0]!, text: '' };
+
+/** Wer einen Strich gezeichnet hat: Benutzer:in oder Partner:in (Freigabe) – für den Vermerk in der Leiste und im PDF. */
+export const strichVon = (w: Record<string, unknown>): string =>
+  String((w.von ? sicht.benutzer?.[String(w.von)]?.werte.name : undefined) ?? (w.partner ? sicht.freigabe?.[String(w.partner)]?.werte.name : undefined) ?? (w.partner ? 'Extern' : ''));
+/** Wer auf einem Ziel skizziert hat, mit der Zahl der Striche – in der Reihenfolge des ersten Strichs. */
+export function zeichnerVon(zeilen: { werte: Record<string, unknown> }[]): { name: string; anzahl: number; zuletzt: string }[] {
+  const m = new Map<string, { name: string; anzahl: number; zuletzt: string }>();
+  for (const z of zeilen) { const n = strichVon(z.werte); if (!n) continue; const x = m.get(n) ?? { name: n, anzahl: 0, zuletzt: '' }; x.anzahl++; x.zuletzt = String(z.werte.zeit ?? '') > x.zuletzt ? String(z.werte.zeit ?? '') : x.zuletzt; m.set(n, x); }
+  return [...m.values()];
+}
 
 /** Die Striche auf einem Ziel, älteste zuerst. */
 export const striche = (ziel: string) => lebende('skizzenstrich').filter((z) => z.werte.ziel === ziel).sort((a, b) => String(a.werte.zeit).localeCompare(String(b.werte.zeit)) || a.id.localeCompare(b.id));
@@ -36,7 +46,8 @@ export function strichSpeichern(projekt: string, ziel: string, anker: string, s:
 export interface Strichablage { striche: () => { id: string; werte: Record<string, unknown> }[]; eigen: (z: { werte: Record<string, unknown> }) => boolean; loeschen: (ids: string[]) => void }
 /** Kompakt überall (02.12.2026): kleine Knöpfe statt großer Kacheln – das Blatt bleibt zum Zeichnen frei (Handy, Druckvorschau, Ansehen). */
 /** Stellschraube einladen: „👥 Einladen …“ – andere zum gemeinsamen Skizzieren holen (ui/skizzeeinladen.tsx) */
-export function Skizzenwerkzeug(p: { ziel: string; wert: Werkzeug; onWert: (w: Werkzeug) => void; reihe?: string[]; ablage?: Strichablage; einladen?: () => void }) {
+/** Stellschraube dabei: wer gerade mitskizziert (gemeinsam) – Vermerk mit Farbe wie der Zeiger; darunter, wer auf diesem Blatt skizziert hat. */
+export function Skizzenwerkzeug(p: { ziel: string; wert: Werkzeug; onWert: (w: Werkzeug) => void; reihe?: string[]; ablage?: Strichablage; einladen?: () => void; dabei?: () => Dabei[] }) {
   const alle = () => (p.ablage ? p.ablage.striche() : striche(p.ziel));
   const istEigen = (z: { werte: Record<string, unknown> }) => (p.ablage ? p.ablage.eigen(z) : z.werte.von === ich().id);
   const loeschen = (ids: string[], titel: string) => { if (p.ablage) p.ablage.loeschen(ids); else ausfuehrenMehrere(ids.map((id) => ({ objekt: 'skizzenstrich', art: 'loeschen' as const, objektId: id })), titel); };
@@ -75,7 +86,7 @@ export function Skizzenwerkzeug(p: { ziel: string; wert: Werkzeug; onWert: (w: W
         <p class="still-text klein-text">Einen Strich antippen oder einen Rahmen aufziehen – mit Umschalt dazu nehmen. Entf löscht die ausgewählten eigenen.</p>
         <button class="knopf" disabled={!gewaehltEigene().length} onClick={auswahlWeg}>Ausgewählte löschen{gewaehlt().length ? ` (${gewaehltEigene().length}${gewaehltEigene().length < gewaehlt().length ? ` von ${gewaehlt().length}` : ''})` : ''}</button>
       </Show>
-      <FeldEingabe knoepfeKlein feld={{ name: 'farbe', titel: 'Farbe', art: 'auswahl', optionen: [{ wert: FARBEN[0]!, titel: 'Rot' }, { wert: FARBEN[1]!, titel: 'Blau' }, { wert: FARBEN[2]!, titel: 'Schwarz' }] }}
+      <FeldEingabe knoepfeKlein feld={{ name: 'farbe', titel: 'Farbe', art: 'auswahl', alsKnoepfe: true, alsFarben: true, optionen: FARBEN.map((wert, i) => ({ wert, titel: FARB_TITEL[i]! })) }}
         wert={p.wert.farbe} onWert={(w) => p.onWert({ ...p.wert, farbe: String(w || FARBEN[0]) })} />
       <Show when={p.wert.form === 'text'}>
         <FeldEingabe feld={{ name: 'text', titel: 'Text (dann auf die Stelle tippen)', art: 'text' }} wert={p.wert.text} onWert={(w) => p.onWert({ ...p.wert, text: String(w ?? '') })} />
@@ -91,6 +102,8 @@ export function Skizzenwerkzeug(p: { ziel: string; wert: Werkzeug; onWert: (w: W
       <Show when={stempeln()}><StempelWahl onZu={() => setStempeln(false)} onWahl={(bild, verhaeltnis) => { setStempeln(false); p.onWert({ ...p.wert, form: 'bild', bild, verhaeltnis, text: '' }); }} /></Show>
       <div class="skizze-loeschen"><button class="knopf still klein" disabled={!eigene().length} onClick={weg}>Meinen letzten Strich löschen</button>
         <button class="knopf still klein" disabled={eigene().length < 2} onClick={alleWeg}>Alle meine Striche löschen</button></div>
+      <Show when={p.dabei?.().length}><p class="skizze-dabei" aria-live="polite">Gerade dabei: <For each={p.dabei!()}>{(x) => <span><i style={{ background: farbeVon(x.von) }} />{x.name}</span>}</For></p></Show>
+      <Show when={!p.ablage && zeichnerVon(alle()).length}><p class="still-text klein-text skizze-von">Skizziert von: {zeichnerVon(alle()).map((x) => `${x.name} (${x.anzahl})`).join(' · ')}</p></Show>
       <p class="still-text klein-text nur-breit">Die Skizze liegt als eigene Ebene auf dem Ausdruck und bleibt, wenn er sich ändert. Wer die Seite gerade offen hat, sieht sie sofort.</p>
     </div>
   );
@@ -199,7 +212,7 @@ export function Skizzenebene(p: { an: () => boolean; werkzeug: () => Werkzeug; s
 }
 
 /** Ein PDF mit den Strichen darauf (E4: „PDF herunterladen“ mit Skizze) – auf dem Gerät, als Linien im PDF (nicht als Bild),
- *  auf jeder Seite unten der Vermerk „kommentiert am …“. Die Datei im Projektordner bleibt, wie sie ist. */
+ *  auf jeder Seite unten der Vermerk „kommentiert von … am …“. Die Datei im Projektordner bleibt, wie sie ist. */
 export async function pdfMitSkizze(daten: Uint8Array, zeilen: { werte: Record<string, unknown> }[]): Promise<Uint8Array> {
   const { PDFDocument, StandardFonts, rgb, degrees } = await import('pdf-lib');
   const dok = await PDFDocument.load(daten, { ignoreEncryption: true });
@@ -209,6 +222,7 @@ export async function pdfMitSkizze(daten: Uint8Array, zeilen: { werte: Record<st
   const lesbar = (t: string) => t.replace(/[^\x20-\x7e\u00a0-\u00ff€]/g, '?');
   const seiten = dok.getPages(), striche = angeheftet(zeilen);
   const zeit = new Date().toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const wer = zeichnerVon(zeilen).map((x) => x.name).join(', ');   // Vermerk: wer gezeichnet hat (Wunsch 03.12.2026)
   for (const [i, seite] of seiten.entries()) {
     const hier = striche.filter((x) => x.anker === `ziel:seite:${i + 1}`);
     if (!hier.length) continue;
@@ -235,7 +249,7 @@ export async function pdfMitSkizze(daten: Uint8Array, zeilen: { werte: Record<st
     }
     // unten links (wie gezeigt): die Höhe der Seite in Tausendsteln ihrer gezeigten Breite
     const [x, y] = aufSeite([12, ((r % 180 === 0 ? c.height : c.width) / s) - 10], box, r);
-    seite.drawText(lesbar(`kommentiert am ${zeit} (Skizze aus dem Bauportal)`), { x, y, size: Math.max(6, 12 * s), font: schrift, color: rgb(0.88, 0.2, 0.17), rotate: degrees(r) });
+    seite.drawText(lesbar(`kommentiert${wer ? ` von ${wer}` : ''} am ${zeit} (Skizze aus dem Bauportal)`), { x, y, size: Math.max(6, 12 * s), font: schrift, color: rgb(0.88, 0.2, 0.17), rotate: degrees(r) });
   }
   return dok.save();
 }
@@ -244,20 +258,26 @@ export async function pdfMitSkizze(daten: Uint8Array, zeilen: { werte: Record<st
 // dreimal je Sekunde den eigenen Zeiger (nur bei Bewegung) und holt jede Sekunde die der anderen.
 export interface Zeiger { von: string; name: string; anker: string; x: number; y: number }
 const ZEIGERFARBEN = ['#e5484d', '#2f7fe0', '#1f9d55', '#e08a00', '#8e4ec6', '#0e9aa7'];
-const farbeVon = (id: string) => ZEIGERFARBEN[[...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % ZEIGERFARBEN.length]!;
+export const farbeVon = (id: string) => ZEIGERFARBEN[[...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % ZEIGERFARBEN.length]!;
 
 /** Aufrufen, wenn das Skizzieren beginnt; die Rückgabe beendet es. zeiger: die der anderen; zeigen: den eigenen melden. */
-export function gemeinsam(ziel: string): { zeiger: () => Zeiger[]; zeigen: (anker: string, x: number, y: number) => void; ende: () => void } {
+export interface Dabei { von: string; name: string }
+export function gemeinsam(ziel: string): { zeiger: () => Zeiger[]; dabei: () => Dabei[]; zeigen: (anker: string, x: number, y: number) => void; ende: () => void } {
   const [zeiger, setZeiger] = createSignal<Zeiger[]>([]);
+  const [dabei, setDabei] = createSignal<Dabei[]>([]);
   let offen: { anker: string; x: number; y: number } | null = null, zuletzt = 0, aus = false;
   const senden = async (z?: { anker: string; x: number; y: number } | { anker: '' }) => {
-    try { const r = await rufOhneUhr<{ zeiger: Zeiger[] }>('/api/skizze/zeiger', { ziel, ...(z ?? {}) }); if (!aus) setZeiger((alt) => (JSON.stringify(alt) === JSON.stringify(r.zeiger) ? alt : r.zeiger)); }   // nur bei Änderung – sonst zeichnete jede Antwort neu
+    try {
+      const r = await rufOhneUhr<{ zeiger: Zeiger[]; dabei?: Dabei[] }>('/api/skizze/zeiger', { ziel, ...(z ?? {}) });
+      if (!aus) { setZeiger((alt) => (JSON.stringify(alt) === JSON.stringify(r.zeiger) ? alt : r.zeiger)); setDabei((alt) => (JSON.stringify(alt) === JSON.stringify(r.dabei ?? []) ? alt : r.dabei ?? [])); }   // nur bei Änderung – sonst zeichnete jede Antwort neu
+    }
     catch { /* ohne Netz: keine Zeiger, die Striche kommen über den Abgleich nach */ }
   };
   const takt = setInterval(() => { if (offen && Date.now() - zuletzt > 300) { zuletzt = Date.now(); const z = offen; offen = null; void senden(z); } else if (Date.now() - zuletzt > 1000) { zuletzt = Date.now(); void senden(); } }, 150);
-  const ende = () => { if (aus) return; aus = true; clearInterval(takt); setZeiger([]); void senden({ anker: '' }); };
+  void senden();   // gleich ankündigen: die anderen sehen sofort, wer dazugekommen ist
+  const ende = () => { if (aus) return; aus = true; clearInterval(takt); setZeiger([]); setDabei([]); void senden({ anker: '' }); };
   onCleanup(ende);
-  return { zeiger, zeigen: (anker, x, y) => { offen = { anker, x, y }; }, ende };
+  return { zeiger, dabei, zeigen: (anker, x, y) => { offen = { anker, x, y }; }, ende };
 }
 
 /** Die Zeiger der anderen als Striche (Ring und Name in ihrer Farbe) – gezeichnet wie die Skizze. groesse: Ring in Einheiten des Ziels. */

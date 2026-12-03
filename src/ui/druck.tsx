@@ -24,7 +24,7 @@ import { hinweis } from './unterbau/meldungen';
 import { mailSchreiben } from './versand';
 import { angeheftet, druckZiel } from '../kern/skizze';
 import { LAYOUT_CSS, Layouteditor, layoutWahl } from './layouteditor';
-import { Skizzenwerkzeug, WERKZEUG_AB_WERK, auswahl, gemeinsam, nachStrich, Skizzenebene, strichSpeichern, striche, zeigerAlsStriche, type Zeiger } from './baukasten/skizze';
+import { Skizzenwerkzeug, WERKZEUG_AB_WERK, auswahl, gemeinsam, nachStrich, Skizzenebene, strichSpeichern, striche, zeigerAlsStriche, type Dabei, type Zeiger } from './baukasten/skizze';
 
 /** Was ein Verzeichnis drucken kann: z. B. die Auswahl, die gefilterte Liste, alle – je mit Einträgen in ihrer Reihenfolge. */
 /** Das Büro-Logo in der Vorschau – die Adresse ändert sich mit seinem Stand (dann lädt der Browser es neu). */
@@ -178,7 +178,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   const ziel = druckZiel(a.id, p.objekt);
   const skizze = createMemo(() => (einzeln ? angeheftet(striche(ziel)) : []));
   // gemeinsam (E5): beim Skizzieren die Zeiger der anderen auf diesem Ausdruck
-  const [mit, setMit] = createSignal<{ zeiger: () => Zeiger[]; zeigen: (anker: string, x: number, y: number) => void } | null>(null);
+  const [mit, setMit] = createSignal<{ zeiger: () => Zeiger[]; dabei: () => Dabei[]; zeigen: (anker: string, x: number, y: number) => void } | null>(null);
   createEffect(() => { if (modus() !== 'skizzieren') { setMit(null); return; } setMit(gemeinsam(ziel)); onCleanup(() => setMit(null)); });
   const [frageSkizze, setFrageSkizze] = createSignal<((mit: boolean) => void) | null>(null);
   /** „mit Skizze?“ (E4) – nur, wenn auf dem Ausdruck skizziert wurde */
@@ -355,7 +355,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
               <FeldEingabe feld={{ name: 'bearbeitbar', titel: '✎ Bearbeitbares zeigen', art: 'ja_nein' }} wert={bearbeitbarZeigen()} onWert={(w) => bearbeitbarUmschalten(!!w)} />
               <p class="still-text klein-text">Werte und Positionen in der Vorschau anklicken – geändert wird dort, wo sie herkommen. Eingeschaltet zeigt die Vorschau auch Ausgeblendetes und Leeres (blass), sonst genau das PDF.</p>
             </Show>
-            <Show when={modus() === 'skizzieren'}><Skizzenwerkzeug ziel={ziel} wert={werkzeug()} onWert={setWerkzeug} reihe={p.unterschreiben}
+            <Show when={modus() === 'skizzieren'}><Skizzenwerkzeug ziel={ziel} wert={werkzeug()} onWert={setWerkzeug} reihe={p.unterschreiben} dabei={() => mit()?.dabei() ?? []}
               einladen={() => skizzeEinladen({ ziel, projekt: projektId(), name: `${a.titel}${objektname(m, sicht[a.objekt]?.[p.objekt]?.werte ?? {}) ? ` ${objektname(m, sicht[a.objekt]?.[p.objekt]?.werte ?? {})}` : ''}` })} /></Show>
             <Show when={modus() === 'layout'}><Layouteditor a={a} m={m} e={e} gilt={buero()['seite.vorlage'] ?? ''} setzen={setzen} blatt={blatt} jePx={jePx} blockTitel={(id) => stellschrauben(a, m, id).titel}
               zeigen={setBearbeitet} onFertig={() => setModus('ansehen')} /></Show>

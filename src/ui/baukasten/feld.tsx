@@ -188,8 +188,9 @@ export function FeldEingabe(p: {
         <Match when={p.feld.art === 'auswahl'}>
           <div class="auswahl" classList={{ klein: !!p.knoepfeKlein }} role="radiogroup" id={id} aria-label={p.feld.titel}>
             <For each={optionenFuer(p.feld, p.zusammenhang)}>{(o) => (
-              <button type="button" role="radio" aria-checked={wert() === o.wert} classList={{ aktiv: wert() === o.wert }} disabled={p.gesperrt && wert() !== o.wert}
-                onClick={() => { if (wert() !== o.wert && !p.gesperrt) p.onWert(o.wert); }}><Show when={o.zeichen}><span class="auswahl-zeichen" aria-hidden="true">{o.zeichen}</span></Show>{o.titel}</button>
+              <button type="button" role="radio" aria-checked={wert() === o.wert} disabled={p.gesperrt && wert() !== o.wert}
+                title={p.feld.alsFarben ? o.titel : undefined} classList={{ aktiv: wert() === o.wert, 'auswahl-farbe': !!p.feld.alsFarben }} style={p.feld.alsFarben ? { '--farbe': o.wert } : undefined}
+                onClick={() => { if (wert() !== o.wert && !p.gesperrt) p.onWert(o.wert); }}><Show when={o.zeichen}><span class="auswahl-zeichen" aria-hidden="true">{o.zeichen}</span></Show><Show when={p.feld.alsFarben} fallback={o.titel}><span class="nur-vorlesen">{o.titel}</span></Show></button>
             )}</For>
           </div>
         </Match>

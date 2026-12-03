@@ -2486,7 +2486,9 @@ tr.im-korb > td:first-child { box-shadow: inset calc(3 * var(--px)) 0 0 var(--ak
 
 /* Knöpfe unter den Skizzenwerkzeugen: in einer Reihe, umbrechend */
 .skizze-loeschen { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); }
-.auswahl-zeichen { margin-right: calc(4 * var(--px)); }   /* Zeichen vor dem Wert in der Knopfreihe (z. B. Werkzeuge beim Skizzieren) */
+.auswahl-zeichen { margin-right: calc(4 * var(--px)); }
+.auswahl .auswahl-farbe { width: calc(24 * var(--px)); min-width: 0; height: calc(24 * var(--px)); padding: 0; border-radius: 50%; background: var(--farbe); border: 2px solid var(--flaeche); box-shadow: 0 0 0 1px var(--rand-stark); }
+.auswahl .auswahl-farbe.aktiv { background: var(--farbe); box-shadow: 0 0 0 2px var(--text); }   /* Zeichen vor dem Wert in der Knopfreihe (z. B. Werkzeuge beim Skizzieren) */
 /* Gemeinsam skizzieren – einladen */
 .einladen { display: flex; flex-direction: column; gap: calc(10 * var(--px)); max-width: calc(480 * var(--px)); }
 .einladen h3 { margin: calc(6 * var(--px)) 0 0; font-size: calc(14 * var(--px)); }
@@ -2602,3 +2604,11 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .zt-zeiten th:nth-child(-n+2) { width: calc(84 * var(--px)); } .zt-zeiten th:nth-child(4) { width: 24%; } .zt-zeiten th:nth-child(6) { width: calc(56 * var(--px)); } .zt-zeiten th:nth-child(7) { width: calc(90 * var(--px)); }
 .zt-zeiten td:not(.zt-knoepfe) { overflow: hidden; text-overflow: ellipsis; }
 .schwebefenster.kopf-aus-inhalt :is(.karte-kopf, .karte-reiter) { cursor: grab; }
+/* Skizzieren: wer gerade dabei ist (Farbe wie sein Zeiger) und wer auf dem Blatt skizziert hat */
+.skizze-dabei { display: flex; flex-wrap: wrap; gap: calc(4 * var(--px)) calc(10 * var(--px)); align-items: center; margin: calc(4 * var(--px)) 0; font-size: .9em; }
+.skizze-dabei span { display: inline-flex; align-items: center; gap: calc(4 * var(--px)); } .skizze-dabei i { width: calc(10 * var(--px)); height: calc(10 * var(--px)); border-radius: 50%; display: inline-block; }
+/* Einladung zum gemeinsamen Skizzieren: unten rechts in jeder App (wie bisher), über den Meldungen */
+.einladung-hinweis { position: fixed; right: calc(16 * var(--px)); bottom: calc(16 * var(--px)); z-index: 900; max-width: calc(380 * var(--px)); padding: calc(12 * var(--px)) calc(14 * var(--px));
+  background: var(--flaeche); border: 1px solid var(--rand-stark); border-radius: calc(10 * var(--px)); box-shadow: 0 6px 24px rgb(0 0 0 / .18); }
+.einladung-hinweis p { margin: 0 0 calc(10 * var(--px)); } .einladung-knoepfe { display: flex; justify-content: space-between; gap: calc(8 * var(--px)); }
+.einladen-mail { display: flex; gap: calc(6 * var(--px)); align-items: center; margin: calc(6 * var(--px)) 0; font-size: .9em; }

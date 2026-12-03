@@ -52,11 +52,17 @@ await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name
 R = await reihen();
 ok(R.filter((t) => /Grundriss EG/.test(t)).length === 3 && R.some((t) => /älterer Stand/.test(t)), 'Ältere Stände zeigen: Index A und Ursprungsplan dazu');
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Ältere Stände' }).click(); await a.waitForTimeout(300);
+// markiert (wie bisher „📌 markiert“): wer auf dem Plan skizziert hat – Spalte, Filter und Protokoll in der Karte
+await bef([{ objekt: 'skizzenstrich', art: 'anlegen', objektId: crypto.randomUUID(), werte: { projekt: pr.id, ziel: 'datei:9. Pläne/A526 5.1.3.1 Schnitt A-A.pdf', anker: 'ziel:seite:1', form: 'wolke', farbe: '#1f9d55',
+  punkte: '[[100,100],[300,200]]', von: (S.benutzer.find((x) => x.werte.anmeldename === 'mk')).id, zeit: new Date().toISOString() } }]);
+await a.waitForTimeout(800);
+ok(/📌 Matthias/.test((await reihen()).find((t) => /Schnitt A-A/.test(t)) ?? '') && !/📌/.test((await reihen()).find((t) => /Elektro OG/.test(t)) ?? ''), 'Planliste: Schnitt „📌 Matthias“, Elektroplan nicht markiert');
 // Gewerk von Hand (Karte rechts)
 await mitte.locator('tbody tr', { hasText: 'Schnitt A-A' }).click(); await a.waitForTimeout(400);
 const rechts = a.locator('.platz-rechts');
 await rechts.locator('.auswahlliste-knopf').first().click(); await a.getByRole('option', { name: 'Rohbau', exact: true }).click(); await a.waitForTimeout(500);
 ok(/Rohbau/.test((await reihen()).find((t) => /Schnitt A-A/.test(t)) ?? '') && (await snap()).plan_gewerk?.some((z) => z.werte.gewerk === 'Rohbau'), 'Gewerk von Hand: Schnitt → Rohbau');
+ok(/Markiert[\s\S]*Matthias: \\d+ Markierungen?, zuletzt/.test(await rechts.innerText()), 'Karte: Protokoll der Markierungen');
 // Elektroplan anhaken → Versenden: die Elektrofirma vorgewählt, die Rohbaufirma nicht
 await mitte.locator('tbody tr', { hasText: 'Elektro OG' }).locator('input[type=checkbox]').first().check(); await a.waitForTimeout(200);
 ok(/1 Plan gewählt/.test(await a.locator('.pl-wahl').innerText()), 'Leiste unten: 1 Plan gewählt mit Größe');

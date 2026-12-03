@@ -18,6 +18,8 @@ import { Seitenliste } from './baukasten/seitenliste';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { auswahlAnlegen } from './baukasten/auswahl';
 import { DateiKarte, vorschauAdresse } from './dateien';
+import { dateiZiel } from '../kern/skizze';
+import { zeichnerVon } from './baukasten/skizze';
 import { groesse } from './ordnerfenster';
 import { gewaehltesProjekt } from './projekt';
 import { mailSchreiben } from './versand';
@@ -31,6 +33,7 @@ import { heuteIso } from '../kern/datum';
 const name = (pfad: string) => pfad.split('/').pop()!;
 const datum = (iso: string) => (iso ? new Date(iso).toLocaleDateString('de-DE') : '');
 const tag = (iso: string) => (iso ? iso.slice(0, 10).split('-').reverse().join('.') : '');
+const zeit = (iso: string) => (iso ? new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
 
 const PLAENE: ObjektModell = {
   name: 'plan_liste', titel: 'Plan', titelMehrzahl: 'Pläne', anzeigeFeld: 'titel', rechte: { lesen: [], schreiben: [], loeschen: [] },
@@ -40,6 +43,7 @@ const PLAENE: ObjektModell = {
     { name: 'gewerk', titel: 'Gewerk', art: 'text', inListe: true, breite: 150 }, { name: 'versendet', titel: 'Versendet', art: 'text', inListe: true, breite: 170 },
     { name: 'phase', titel: 'Phase', art: 'text', breite: 140 }, { name: 'planart', titel: 'Planart', art: 'text', breite: 130 },
     { name: 'cad', titel: 'CAD', art: 'text', breite: 60 },
+    { name: 'markiert', titel: 'Markiert', art: 'text', inListe: true, breite: 150 },   // wie bisher „📌 markiert“: wer auf dem Plan skizziert hat
   ],
 };
 
@@ -107,6 +111,13 @@ export function PlaeneAnsicht(): JSX.Element {
     return m;
   });
   const versendet = (s: Stand) => (s.pdf ? versand().get(name(s.pdf.pfad)) ?? [] : []);
+  // markiert (Protokoll der Markierungen, wie bisher in der Planliste): je PDF die Striche der Skizze – wer, wie viele, zuletzt wann
+  const striche = createMemo(() => {
+    const m = new Map<string, { werte: Record<string, unknown> }[]>();
+    for (const z of lebende('skizzenstrich')) if (z.werte.projekt === projekt()?.id) { const k = String(z.werte.ziel ?? ''); m.set(k, [...(m.get(k) ?? []), z]); }
+    return m;
+  });
+  const markiert = (s: Stand) => (s.pdf ? zeichnerVon(striche().get(dateiZiel(s.pdf.pfad)) ?? []) : []);
   // je Plan der neueste Stand mit PDF; „ältere Stände zeigen“: jede weitere Zeile darunter
   type Z = { id: string; p: Plan; s: Stand; alt: boolean };
   const alleZeilen = createMemo((): Z[] => plaene().flatMap((p) => {
@@ -118,8 +129,9 @@ export function PlaeneAnsicht(): JSX.Element {
     : art === 'phase' ? [z.p.frei ? 'ohne Plannummer' : [z.p.phase, z.p.phaseName].filter(Boolean).join(' ') || '–']
       : art === 'planart' ? (z.p.planartName ? [z.p.planartName] : [])
         : art === 'versand' ? [versendet(z.s).length ? 'versendet' : 'noch nicht versendet']
+        : art === 'markiert' ? [markiert(z.s).length ? 'markiert' : 'nicht markiert']
           : art === 'index' ? (z.p.frei ? [] : [z.s.index ? 'mit Index' : 'ohne Index']) : [];
-  const TITEL: Record<string, string> = { gewerk: 'Gewerk', phase: 'Phase', planart: 'Planart', versand: 'Versand', index: 'Index' };
+  const TITEL: Record<string, string> = { gewerk: 'Gewerk', phase: 'Phase', planart: 'Planart', versand: 'Versand', markiert: 'Markiert', index: 'Index' };
   const arten = createMemo((): FilterArt[] => [...Object.entries(TITEL).map(([k, t]) => ({ key: k, titel: t, werte: (id: string) => { const z = nachId().get(id); return z ? werteVon(z, k) : []; } })),
     // feste Filter aus dem Spaltenkopf
     ...PLAENE.felder.map((f) => ({ key: `f:${f.name}`, titel: f.titel, werte: (id: string) => { const z = nachId().get(id); return z ? [spalteWert(z, f.name)] : []; } }))]);
@@ -140,13 +152,15 @@ export function PlaeneAnsicht(): JSX.Element {
   function zeileVon(z: Z): Zeile { const v = versendet(z.s)[0]; return { id: z.id, geloescht: false, werte: {
     nr: z.p.frei ? '' : [z.p.kennung, z.p.nr].filter(Boolean).join(' '), index: z.p.frei ? '' : z.s.index || '–', titel: z.alt ? `älterer Stand · ${z.p.titel}` : z.p.titel,
     geaendert: datum(z.s.pdf!.geaendert), gewerk: z.p.gewerk || 'ohne Gewerk', versendet: v ? `✓ ${tag(v.datum)} ${v.an}` : '', phase: [z.p.phase, z.p.phaseName].filter(Boolean).join(' '),
-    planart: [z.p.planartName, z.p.geschoss].filter(Boolean).join(' '), cad: z.s.cad.length ? String(z.s.cad.length) : '' } }; }
+    planart: [z.p.planartName, z.p.geschoss].filter(Boolean).join(' '), cad: z.s.cad.length ? String(z.s.cad.length) : '',
+    markiert: markiert(z.s).map((x) => x.name).join(', ') } }; }
   const zeilen = createMemo((): Zeile[] => treffer().map(zeileVon));
   const zelle = (f: { name: string }, z: Zeile): JSX.Element | undefined => {
     const x = nachId().get(z.id);
     if (!x) return undefined;
     if (f.name === 'index') return x.p.frei ? <span /> : <span class="pl-idx" classList={{ ohne: !x.s.index }} title={x.s.index ? `Index ${x.s.index}` : 'Ursprungsplan (ohne Index)'}>{x.s.index || '–'}</span>;
     if (f.name === 'gewerk') return <span classList={{ 'still-text': !x.p.gewerk }} title={x.p.gewerkQuelle}>{x.p.gewerk || 'ohne Gewerk'}</span>;
+    if (f.name === 'markiert') { const m = markiert(x.s); return m.length ? <span title={m.map((y) => `${y.name}: ${y.anzahl} ${y.anzahl === 1 ? 'Markierung' : 'Markierungen'}, zuletzt ${zeit(y.zuletzt)}`).join('\n')}>📌 {m.map((y) => y.name).join(', ')}</span> : <span class="still-text">–</span>; }
     if (f.name === 'versendet') { const v = versendet(x.s); return v.length ? <span class="gut-text" title={v.map((y) => `${tag(y.datum)} an ${y.an}`).join('\n')}>✓ {tag(v[0]!.datum)} {v[0]!.an}{v.length > 1 ? ` (+${v.length - 1})` : ''}</span> : <span class="still-text">–</span>; }
     return undefined;
   };
@@ -256,7 +270,7 @@ export function PlaeneAnsicht(): JSX.Element {
         details={z() ? <div class="pl-details">
           <DateiKarte name={name(z()!.s.pdf!.pfad)} groesse={z()!.s.pdf!.groesse} geaendert={z()!.s.pdf!.geaendert} ordner={z()!.s.pdf!.pfad.split('/').slice(0, -1).join('/')}
             adresse={(l) => adresse(z()!.s.pdf!.pfad, l)} vorschau={vorschauAdresse(projekt()!.id, z()!.s.pdf!.pfad, z()!.s.pdf!.geaendert, 640)}
-            onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} />
+            onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} skizze={{ projekt: projekt()!.id, ziel: dateiZiel(z()!.s.pdf!.pfad) }} />
           <div class="karte"><div class="karte-inhalt">
             <dl class="angaben">
               <Show when={!z()!.p.frei}><dt>Plan</dt><dd>{[z()!.p.proj, z()!.p.kennung, z()!.p.nr].filter(Boolean).join(' ')}{z()!.s.index ? ` · Index ${z()!.s.index}` : ' · Ursprungsplan'}</dd>
@@ -270,6 +284,8 @@ export function PlaeneAnsicht(): JSX.Element {
             </dl>
             <Show when={z()!.p.staende.filter((s) => s.pdf).length > 1}><h4>Stände</h4>
               <ul class="pl-staende"><For each={z()!.p.staende.filter((s) => s.pdf)}>{(s) => <li><b>{s.index || 'ohne Index'}</b> {datum(s.pdf!.geaendert)}{versendet(s).length ? ` · versendet ${tag(versendet(s)[0]!.datum)}` : ''}</li>}</For></ul></Show>
+            <Show when={markiert(z()!.s).length}><h4>Markiert</h4>
+              <ul class="pl-staende"><For each={markiert(z()!.s)}>{(m) => <li>{m.name}: {m.anzahl} {m.anzahl === 1 ? 'Markierung' : 'Markierungen'}, zuletzt {zeit(m.zuletzt)}</li>}</For></ul></Show>
             <Show when={versendet(z()!.s).length}><h4>Versendet</h4>
               <ul class="pl-staende"><For each={versendet(z()!.s)}>{(v) => <li>{tag(v.datum)} an {v.an}</li>}</For></ul></Show>
           </div></div>

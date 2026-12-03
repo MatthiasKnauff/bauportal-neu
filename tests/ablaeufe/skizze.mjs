@@ -45,6 +45,14 @@ ok(await d.getByRole('radio').filter({ hasText: /Marker|Pfeil|Rechteck|Kreuz|Tex
 await d.getByRole('radio', { name: /Rechteck/ }).click();
 await a.mouse.move(x - 160, y + 60); await a.mouse.down(); await a.mouse.move(x - 120, y + 90); await a.mouse.up(); await a.waitForTimeout(500);
 ok(/<rect /.test(await ebene()), 'Rechteck');
+// Wolke und mehr Farben (Wunsch 03.12.2026); Vermerk, wer skizziert hat
+ok(await d.locator('.auswahl-farbe').count() === 8, 'acht Farben als Farbfelder');
+await d.getByRole('radio', { name: 'Grün' }).click(); await d.getByRole('radio', { name: /Wolke/ }).click();
+await a.mouse.move(x - 220, y + 60); await a.mouse.down(); await a.mouse.move(x - 170, y + 100); await a.mouse.up(); await a.waitForTimeout(500);
+ok(/<path d="M[^"]+A[\d.]+,[\d.]+ 0 0 1 [^"]+" fill="none" stroke="#1f9d55"/.test(await ebene()), 'Wolke aus Bögen, grün');
+ok(/Skizziert von: .+ \(\d+\)/.test(await d.locator('.skizze-von').innerText()), 'Vermerk: ' + await d.locator('.skizze-von').innerText());
+await d.getByRole('button', { name: 'Meinen letzten Strich löschen' }).click(); await a.waitForTimeout(600);
+await d.getByRole('radio', { name: 'Rot' }).click();
 
 // meinen letzten Strich löschen – Rückgängig bringt ihn wieder
 await d.getByRole('button', { name: 'Meinen letzten Strich löschen' }).click(); await a.waitForTimeout(600);

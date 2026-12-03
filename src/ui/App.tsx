@@ -1,13 +1,13 @@
 // Das Portal: Einrichtung, Anmeldung, Startseite mit den Kacheln und der Rahmen um jedes Modul (Kopfleiste, Reiter, Rückgängig).
 import { pulsStarten } from './unterbau/puls';
-import { SkizzeEinladenFenster } from './skizzeeinladen';
+import { SkizzeEinladenFenster, SkizzeEinladungen, skizzeOeffnen } from './skizzeeinladen';
 import { KatalogEinlesen } from './katalogeinlesen';
 import { ProjektordnerFenster } from './projektordner';
 import { OfficeFenster } from './office';
 import { ErinnerungFenster, NeuWahl } from './post';
 import { FreigebenFenster } from './freigaben';
 import { AbnahmeVorOrt } from './abnahme';
-import { Ansehen, ansehen } from './baukasten/ansehen';
+import { Ansehen } from './baukasten/ansehen';
 import { designBeobachten, meineWahl } from './unterbau/design';
 import { ERSATZ, desktopGewaehlt, desktopWaehlen, handy, handyPlus, handyleistePlaetze, setHandystufe } from './unterbau/geraet';
 import { Projektwahl } from './projektwahl';
@@ -49,7 +49,7 @@ import { FeldSetzen } from './baukasten/feldsetzen';
 import { ProjektLoeschen } from './projektloeschen';
 import { LvLoeschen } from './lvloeschen';
 import { KorbNachUebernehmen } from './kopierquelle';
-import { Druck, druckAusFenster, druckOeffnen } from './druck';
+import { Druck, druckAusFenster } from './druck';
 import { KiFenster } from './baukasten/ki';
 import { ExcelVorschau } from './kostenexcel';
 import { GrundstueckAllein, Grundstueckskarte } from './grundstueckskarte';
@@ -114,6 +114,7 @@ export function App() {
       <KorbNachUebernehmen />
       <MailAnAlleFenster />
       <SkizzeEinladenFenster />
+      <Show when={bereit() && !einzelkarte && !druckLink && !grundstueckLink && !DETAILS_ALLEIN}><SkizzeEinladungen /></Show>
       <KarteImFensterZeigen />
       <Druck />
       <NeuWahl /><KatalogEinlesen /><ProjektordnerFenster /><OfficeFenster /><ErinnerungFenster /><FreigebenFenster /><ErkenntnisFenster /><WikiWarnung />
@@ -324,13 +325,7 @@ function Portal() {
       const projekt = q.get('projekt') ?? '', name = q.get('name') ?? 'Datei.pdf';
       for (const k of ['skizze', 'projekt', 'name']) q.delete(k);
       history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : '') + location.hash);
-      const [art, ...rest] = sk.split(':');
-      if (art === 'druck' && rest.length === 2) druckOeffnen(rest[0]!, rest[1]!, undefined, 'skizzieren');
-      else if (art === 'datei') {
-        const pfad = rest.join(':');
-        const url = pfad.startsWith('dokument/') ? `/api/dokument/original/${pfad.slice(9)}` : `/api/ablage/datei?projekt=${encodeURIComponent(projekt)}&pfad=${encodeURIComponent(pfad)}`;
-        ansehen([{ url, name, typ: 'pdf', skizze: { projekt, ziel: sk } }], 0, true);
-      }
+      skizzeOeffnen(sk, projekt, name);
       return;
     }
     if (!nid && !app) return;

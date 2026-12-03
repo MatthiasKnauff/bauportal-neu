@@ -9,7 +9,7 @@ import { darf, ruf, zustand } from '../unterbau/api';
 import { base64 } from './dateiwahl';
 import { hinweis } from '../unterbau/meldungen';
 import { angeheftet } from '../../kern/skizze';
-import { Skizzenwerkzeug, WERKZEUG_AB_WERK, auswahl, gemeinsam, nachStrich, pdfMitSkizze, Skizzenebene, strichSpeichern, striche, zeigerAlsStriche, type Zeiger } from './skizze';
+import { Skizzenwerkzeug, WERKZEUG_AB_WERK, auswahl, gemeinsam, nachStrich, pdfMitSkizze, Skizzenebene, strichSpeichern, striche, zeigerAlsStriche, type Dabei, type Zeiger } from './skizze';
 import { herunterladen } from './herunterladen';
 
 /** skizze: auf dieses PDF lässt sich skizzieren (E3, 27.11.2026) – die Striche liegen als eigene Ebene darauf (Ziel, Projekt). */
@@ -42,7 +42,7 @@ export function Ansehen() {
   const skizze = () => (jetzt()?.typ === 'pdf' ? jetzt()!.skizze : undefined);
   const kannSkizzieren = () => !!skizze() && darf('skizzenstrich', 'schreiben');
   const aufDatei = () => (skizze() ? striche(skizze()!.ziel) : []);
-  const [mit, setMit] = createSignal<{ zeiger: () => Zeiger[]; zeigen: (anker: string, x: number, y: number) => void } | null>(null);
+  const [mit, setMit] = createSignal<{ zeiger: () => Zeiger[]; dabei: () => Dabei[]; zeigen: (anker: string, x: number, y: number) => void } | null>(null);
   createEffect(() => { const s = skizze(); if (!skizzieren() || !s) { setMit(null); return; } setMit(gemeinsam(s.ziel)); onCleanup(() => setMit(null)); });
   // Skizzieren: die Zeichenebene über den Seiten (Maße in Tausendsteln der Seitenbreite) – die Seiten selbst werden nie neu gezeichnet
   const zeichenebene = () => <Skizzenebene an={skizzieren} werkzeug={werkzeug} dicke={2.5} jePx={(a) => 1000 / a.getBoundingClientRect().width}
@@ -100,7 +100,7 @@ export function Ansehen() {
           <Show when={jetzt()!.typ === 'bild'} fallback={<Show when={pdf()} fallback={<p class="still-text">PDF wird geladen …</p>}>{(b) => <PdfAnsicht inhalt={b()} titel={jetzt()!.name} darueber={skizze() ? zeichenebene() : undefined} />}</Show>}>
             <img src={jetzt()!.url} alt={jetzt()!.name} />
           </Show>
-          <Show when={skizzieren() && skizze()}>{(s) => <div class="ansehen-skizze"><Skizzenwerkzeug ziel={s().ziel} wert={werkzeug()} onWert={setWerkzeug}
+          <Show when={skizzieren() && skizze()}>{(s) => <div class="ansehen-skizze"><Skizzenwerkzeug ziel={s().ziel} wert={werkzeug()} onWert={setWerkzeug} dabei={() => mit()?.dabei() ?? []}
             einladen={einladenBeimSkizzieren() ? () => einladenBeimSkizzieren()!({ ziel: s().ziel, projekt: s().projekt, name: jetzt()!.name, pfad: s().ziel.startsWith('datei:') && !s().ziel.startsWith('datei:dokument/') ? s().ziel.slice(6) : undefined }) : undefined} />
             <Show when={planPfad()}><button class="knopf" disabled={laeuft() || !aufDatei().length || test()} title={test() ? 'Der Testserver darf den Dateiserver nur lesen – übernehmen geht auf dem Produktivserver' : 'Ein PDF mit den Kommentaren neben den Plan legen (kein neuer Planindex)'}
               onClick={() => void uebernehmen()}>{laeuft() ? 'Wird übernommen …' : 'In den Plan übernehmen'}</button></Show></div>}</Show>

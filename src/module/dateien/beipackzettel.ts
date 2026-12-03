@@ -28,6 +28,21 @@ export const dokument: ObjektModell = {
 
 /** Ein Strich einer Skizze (E3/E4, 27.11.2026): eigene Ebene über einem Ausdruck oder einer PDF-Datei, je Strich ein Eintrag mit
  *  Absender und Zeit – so gilt Rückgängig je Strich und mehrere skizzieren gleichzeitig über den Abgleich. Maße: kern/skizze.ts. */
+/** Einladung zum gemeinsamen Skizzieren (wie bisher): die eingeladene Person sieht in jeder App einen Hinweis „Mitmachen · Später“ –
+ *  nur für sie (eigenFeld); angelegt vom Programm im Namen der einladenden Person (server/skizze.ts). */
+export const skizzeEinladung: ObjektModell = {
+  name: 'skizze_einladung', titel: 'Einladung zum Skizzieren', titelMehrzahl: 'Einladungen zum Skizzieren', anzeigeFeld: 'name', sortierFeld: 'zeit', eigenFeld: 'an',
+  rechte: { lesen: ALLE, schreiben: ALLE, loeschen: ALLE },
+  felder: [
+    { name: 'an', titel: 'An', art: 'verweis', ziel: 'benutzer', pflicht: true },
+    { name: 'von', titel: 'Von', art: 'verweis', ziel: 'benutzer' },
+    { name: 'ziel', titel: 'Skizziert auf', art: 'text', pflicht: true },
+    { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt' },
+    { name: 'name', titel: 'Was', art: 'text' },
+    { name: 'zeit', titel: 'Zeit', art: 'text' },
+    { name: 'erledigt', titel: 'Erledigt', art: 'ja_nein' },
+  ],
+};
 export const skizzenstrich: ObjektModell = {
   name: 'skizzenstrich', titel: 'Skizzenstrich', titelMehrzahl: 'Skizzenstriche', anzeigeFeld: 'form', sortierFeld: 'zeit', projektFeld: 'projekt',
   rechte: { lesen: ALLE, schreiben: SKIZZIEREN, loeschen: SKIZZIEREN },
@@ -152,7 +167,7 @@ export const dateien: Beipackzettel = {
   version: '0.1.0',
   beschreibung: 'Der Projektordner auf dem Dateiserver: durchblättern, ansehen, herunterladen.',
   braucht: ['projekte'],
-  objekte: [dokument, ablageregel, ablagewahl, skizzenstrich, planEinstellung, planGewerk, planProjekt, planversand],
+  objekte: [dokument, ablageregel, ablagewahl, skizzenstrich, skizzeEinladung, planEinstellung, planGewerk, planProjekt, planversand],
   ablagerollen: ABLAGEROLLEN,
   // Planversandliste wie bisher als PDF (quer): wer wann welche Pläne an wen
   ausdrucke: [{

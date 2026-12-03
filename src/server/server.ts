@@ -271,7 +271,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   meldungRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   handyRouten(app, { db, nurAngemeldet, sitzungSetzen: async (req, reply, id) => { setzeCookie(req, reply, await anm.sitzungAnlegen(db, id)); } });
   liveRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
-  skizzeRouten(app, { nurAngemeldet });
+  skizzeRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   avaRouten(app, { db, register, nurAngemeldet });
   eingangRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   vordruckAbgleichRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
