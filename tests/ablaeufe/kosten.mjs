@@ -34,7 +34,7 @@ ok(await dv.getByText('Kosten nach DIN 276', { exact: true }).count() >= 1 && aw
 await a.screenshot({ path: '/tmp/pruef/kosten-druck.png' });
 await dv.getByRole('button', { name: /Schließen|Abbrechen/ }).first().click(); await a.waitForTimeout(300);
 // Excel wie bisher (gewohnter Aufbau)
-{ const [dl] = await Promise.all([a.waitForEvent('download'), a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Excel' }).click()]);
+{ const [dl] = await Promise.all([a.waitForEvent('download'), a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Excel', exact: true }).click()]);
   const { readFileSync } = await import('node:fs'); const roh = readFileSync(await dl.path());
   ok(roh.subarray(0, 2).toString() === 'PK' && roh.includes(Buffer.from('Summe brutto')), 'Excel: echte .xlsx mit „Summe brutto“'); }
 // rechts wie bisher: Reiter „Bauteile“ (des Gebäudemodells) und „Planung“
@@ -84,6 +84,29 @@ ok(/Summe netto/.test(await M.locator('.kos-din').innerText()) && /700/.test(awa
 await a.locator('.platz-links').getByText('Mittelabfluss', { exact: true }).click(); await a.waitForTimeout(300);
 ok(/Bauzeitenplan/.test(await M.innerText()), 'Mittelabfluss: ' + (await M.innerText()).split('\n')[0].slice(0, 120));
 await a.screenshot({ path: '/tmp/pruef/kosten.png' });
+// Kosten aus Excel (wie bisher): erfundene alte Liste (.xls) → Vorschau mit Befunden, 441 → 444, als neue Kostenermittlung
+{ const { execFileSync } = await import('node:child_process'); execFileSync('npx', ['tsx', 'tests/xlsbau.ts', '/tmp/pruef/kosten-liste.xls'], { cwd: new URL('../..', import.meta.url).pathname });
+  const [fc] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Aus Excel …' }).click()]);
+  await fc.setFiles('/tmp/pruef/kosten-liste.xls');
+  const xd = a.getByRole('dialog', { name: 'Kostenberechnung aus Excel' }); await xd.waitFor();
+  const t = await xd.innerText();
+  ok(/9 Beträge/.test(t) && /59\.064,50 €/.test(t) && /Rechenfehler/.test(t) && /doppelt\?/.test(t) && /Lücke/.test(t), 'Aus Excel: Vorschau mit Summe und Befunden');
+  await xd.getByRole('button', { name: '→ 444 übernehmen' }).click();
+  ok(await xd.getByRole('button', { name: '→ 444 übernehmen' }).count() === 0, 'Vorschlag 441 → 444 angenommen');
+  await a.screenshot({ path: '/tmp/pruef/kosten-excel-vorschau.png' });
+  await xd.getByRole('button', { name: 'Als neue Kostenermittlung übernehmen' }).click(); await xd.waitFor({ state: 'detached' }); await a.waitForTimeout(500);
+  await a.locator('.platz-links').getByText('Übersicht', { exact: true }).click(); await a.waitForTimeout(300);
+  ok(/Beim Einlesen von „kosten-liste\.xls“ aufgefallen/.test(await M.innerText()) && /9 Beträge aus/.test(await M.innerText()), 'eingelesen: neue Kostenermittlung mit den Hinweisen');
+  ok(zahl(await summe('Summe netto')) === 59065 && zahl(await summe('Baunebenkosten')) === 12000, `Summe netto ${await summe('Summe netto')}, KG 700 aus der Liste ${await summe('Baunebenkosten')}`);
+  await M.getByRole('button', { name: 'Gelesen' }).click(); await a.waitForTimeout(300);
+  ok(/Hinweise aus dem Einlesen \(\d+\)/.test(await M.innerText()), 'Gelesen: Hinweise eingeklappt');
+  await a.locator('.platz-links').getByText('Bauteile', { exact: true }).click(); await a.waitForTimeout(300);
+  ok(/war 324/.test(await M.innerText()) && /war 441/.test(await M.innerText()), 'Bauteile: Beträge der Liste mit „war …“ (DIN 276:2008)');
+  const z1 = M.locator('.kos-zeilen tbody tr[data-schluessel="xl:1"]'), ep = z1.locator('td').nth(5).locator('input');
+  await ep.fill('1300'); await ep.press('Tab'); await a.waitForTimeout(300);
+  await a.locator('.platz-links').getByText('Übersicht', { exact: true }).click(); await a.waitForTimeout(300);
+  ok(zahl(await summe('Summe netto')) === 59069, 'Betrag geändert (wie ein Preis von Hand): ' + await summe('Summe netto'));
+  await a.screenshot({ path: '/tmp/pruef/kosten-excel.png' }); }
 // Ausschreibung: Neues LV „Aus der Kostenermittlung“ (wie bisher) – Bauteile mit Mengen, Positionen mit Schätzpreis
 await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click();
 await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click();

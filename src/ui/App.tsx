@@ -49,6 +49,7 @@ import { LvLoeschen } from './lvloeschen';
 import { KorbNachUebernehmen } from './kopierquelle';
 import { Druck, druckAusFenster, druckOeffnen } from './druck';
 import { KiFenster } from './baukasten/ki';
+import { ExcelVorschau } from './kostenexcel';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Formular } from './baukasten/formular';
 import { Hinweise } from './baukasten/hinweise';
@@ -98,6 +99,7 @@ export function App() {
       <TabelleEinlesen />
       <KatalogAusProjekten />
       <RechnungEinlesen />
+      <ExcelVorschau />
       <Ansehen />
       <KontaktAuswahlFenster />
       <FeldSetzen />

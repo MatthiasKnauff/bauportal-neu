@@ -17,7 +17,7 @@ export function dateiWaehlen(endungen: string, tun: (datei: File) => void | Prom
 }
 
 /** Tabelle wählen lassen (Excel oder CSV) – gelesen als Kopf und Zeilen. */
-export const TABELLEN = '.xlsx,.xlsm,.csv,.txt';
+export const TABELLEN = '.xlsx,.xlsm,.xls,.csv,.txt';
 export const tabelleWaehlen = (tun: (name: string, zeilen: string[][]) => void): void =>
   dateiWaehlen(TABELLEN, async (d) => { const t = await tabelleLesen(d.name, new Uint8Array(await d.arrayBuffer())); tun(d.name, [t.kopf, ...t.zeilen]); });
 

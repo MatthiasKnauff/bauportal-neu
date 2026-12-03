@@ -35,6 +35,8 @@ import { xlsxSchreiben } from '../kern/xlsx';
 import { herunterladen } from './baukasten/herunterladen';
 import type { Anpassung, Mitte } from './baukasten/anpassung';
 import { geltendeVersion, projektId } from './projekt';
+import { excelMetaLesen, type Befund } from '../module/baukosten/exceleinlesen';
+import { Befunde, excelEinlesen } from './kostenexcel';
 
 const euro = (v: number | null | undefined) => (v == null ? '–' : `${Math.round(v).toLocaleString('de-DE')} €`);
 const pz = (v: number) => `${v.toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`;
@@ -62,8 +64,10 @@ export function datenVon(projekt: () => string, version: () => string) {
   });
   const modellJetzt = () => modellJetzt_().zeilen;
   const stand = createMemo(() => standLesen(ke()?.werte.stand));
+  // aus einer Excel-Liste eingelesen: die Zeilen sind ihre Beträge – kein Vergleich mit dem Gebäudemodell
+  const excel = createMemo(() => excelMetaLesen(ke()?.werte.excel));
   // erst vergleichen, wenn die Preise der Positionen da sind (sonst sähe jedes Öffnen wie eine Änderung aus)
-  const geaendert = () => { const st = stand(); return !!st && modellJetzt_().fertig && standGeaendert(st, modellJetzt()); };
+  const geaendert = () => { const st = stand(); return !!st && !excel() && modellJetzt_().fertig && standGeaendert(st, modellJetzt()); };
   const ergebnis = createMemo((): Ergebnis => {
     const an: Record<string, Ansatz> = Object.fromEntries(ansaetze().map((x) => [String(x.werte.schluessel), { ep: x.werte.ep as number | null, menge: x.werte.menge as number | null }]));
     return rechnen(kostenzeilen(stand() ?? modellJetzt(), an), e());
@@ -91,10 +95,21 @@ export function datenVon(projekt: () => string, version: () => string) {
     if (w == null && rest == null) ausfuehren({ objekt: 'kostenansatz', art: 'loeschen', objektId: da.id }, titel);
     else ausfuehren({ objekt: 'kostenansatz', art: 'aendern', objektId: da.id, werte: { [name]: w } }, titel);
   };
-  return { projekt, version, ke, e, ergebnis, eintragen, ansatz, uebernehmen, geaendert, schreiben: () => darf('kostenermittlung', 'schreiben') };
+  /** Beträge der Excel-Liste ändern (wie bisher direkt in der Liste): Zeilen des Stands, ggf. die Hinweise; ein Ansatz entfernter Zeilen geht mit. */
+  const excelAendern = (titel: string, zeilen: (z: Basiszeile[]) => Basiszeile[], meta?: (m: NonNullable<ReturnType<typeof excel>>) => NonNullable<ReturnType<typeof excel>>) => {
+    const z = ke(), m = excel(), st = stand(); if (!z || !m || !st) return;
+    const neu = zeilen(st), da = new Set(neu.map((x) => x.schluessel));
+    ausfuehrenMehrere([{ objekt: 'kostenermittlung', art: 'aendern', objektId: z.id, werte: { stand: JSON.stringify(neu), ...(meta ? { excel: JSON.stringify(meta(m)) } : {}) } },
+      ...ansaetze().filter((x) => !da.has(String(x.werte.schluessel))).map((x) => ({ objekt: 'kostenansatz', art: 'loeschen' as const, objektId: x.id }))], titel);
+  };
+  /** Vorschlag eines Befunds annehmen (441 → 444): die Beträge wandern, der Befund ist erledigt. */
+  const vorschlag = (b: Befund) => excelAendern(`${b.kg} → ${b.nach}`, (zs) => zs.map((x) => (x.kg === b.kg ? { ...x, kg: b.nach! } : x)),
+    (m) => ({ ...m, befunde: m.befunde.filter((x) => x.kg !== b.kg || x.art !== b.art) }));
+  return { projekt, version, ke, e, ergebnis, eintragen, ansatz, uebernehmen, geaendert, excel, excelAendern, vorschlag, schreiben: () => darf('kostenermittlung', 'schreiben') };
 }
 type Daten = ReturnType<typeof daten>;
 const feld = (name: string) => modell('kostenermittlung').felder.find((f) => f.name === name)!;
+const EXCEL_NAME: Feld = { name: 'name', titel: 'Bezeichnung', art: 'text' }, EXCEL_KG: Feld = { name: 'kg', titel: 'Kostengruppe', art: 'text' };
 
 /** Zahl der Kostenermittlung als Eingabe (Baustein Feld), grau die Vorgabe. */
 function Zahl(p: { d: Daten; name: 'risiko' | 'nk' | 'nk_fest' | 'mwst' | 'rate'; titel: string }) {
@@ -111,7 +126,7 @@ function Kosten(p: { d: Daten }) {
         <tr><td>Bauteile KG 400</td><td /><td class="z">{euro(c().kg400)}</td></tr>
         <Show when={c().extra}><tr><td>weitere Kostengruppen</td><td /><td class="z">{euro(c().extra)}</td></tr></Show>
         <tr><td>Unvorhergesehenes</td><td><Zahl d={p.d} name="risiko" titel="Unvorhergesehenes" /> %</td><td class="z">{euro(c().risiko)}</td></tr>
-        <tr><td>Baunebenkosten KG 700</td><td><Show when={p.d.e().nk_fest == null}><Zahl d={p.d} name="nk" titel="Baunebenkosten" /> % oder </Show><Zahl d={p.d} name="nk_fest" titel="Baunebenkosten fest" /> €</td><td class="z">{euro(c().nk)}</td></tr>
+        <tr><td>Baunebenkosten KG 700</td><td><Show when={p.d.e().nk_fest == null && !p.d.ergebnis().zeilen.some((z) => z.kg[0] === '7')}><Zahl d={p.d} name="nk" titel="Baunebenkosten" /> % oder </Show><Zahl d={p.d} name="nk_fest" titel="Baunebenkosten fest" /> €</td><td class="z">{euro(c().nk)}</td></tr>
         <tr class="summe"><td>Summe netto</td><td /><td class="z">{euro(c().total)}</td></tr>
         <tr><td>Umsatzsteuer</td><td><Zahl d={p.d} name="mwst" titel="Umsatzsteuer" /> %</td><td class="z">{euro(c().mwst)}</td></tr>
         <tr class="summe"><td>Summe brutto</td><td /><td class="z">{euro(c().brutto)}</td></tr>
@@ -156,12 +171,24 @@ function excelAusgeben(d: Daten) {
 
 /** Hinweise über den Ansichten (wie bisher): Modell geändert → übernehmen; ohne Bauteile: wohin. */
 function OhneBauteile(p: { d: Daten }) {
-  return <><Show when={p.d.geaendert()}>
+  return <><Show when={p.d.excel()}>{(m) => <ExcelHinweise d={p.d} m={m()} />}</Show><Show when={p.d.geaendert()}>
     <p class="kos-hinweis" role="note"><b>Das Gebäudemodell hat sich geändert.</b> <span class="still-text">Die Kostenermittlung zeigt noch den Stand von vorher.</span>
       {' '}<Show when={p.d.schreiben()}><button type="button" class="knopf klein haupt" onClick={() => p.d.uebernehmen()}>Aus dem Gebäudemodell übernehmen</button></Show></p></Show>
-  <Show when={!p.d.ergebnis().zeilen.length}>
+  <Show when={!p.d.ergebnis().zeilen.length && !p.d.excel()}>
     <p class="kos-hinweis">Noch keine Bauteile – die Kosten entstehen aus den Bauteilen des Gebäudemodells (Menge × Preis der Positionen ihres Aufbaus).
       {' '}<button type="button" class="knopf klein" onClick={() => appOeffnen('gebaeudemodell', 'bauteile')}>Bauteile im Gebäudemodell …</button></p></Show></>;
+}
+
+/** Aus Excel eingelesen (wie bisher): die Befunde beim Einlesen, bis „Gelesen“; danach eingeklappt mit Anzahl. */
+function ExcelHinweise(p: { d: Daten; m: NonNullable<ReturnType<Daten['excel']>> }) {
+  const hinweise = () => p.m.befunde.filter((b) => b.art !== 'umgesetzt');
+  const gelesen = (g: boolean) => p.d.excelAendern(g ? 'Hinweise gelesen' : 'Hinweise wieder zeigen', (z) => z, (m) => ({ ...m, gelesen: g }));
+  return <Show when={!p.m.gelesen && p.m.befunde.length} fallback={<Show when={p.m.befunde.length}><p class="still-text klein-text">Aus „{p.m.datei}“ eingelesen.
+    {' '}<button type="button" class="knopf klein" onClick={() => gelesen(false)}>Hinweise aus dem Einlesen ({p.m.befunde.length})</button></p></Show>}>
+    <div class="kos-hinweis" role="note"><b>Beim Einlesen von „{p.m.datei}“ aufgefallen</b> <span class="still-text">– {hinweise().length} Hinweise, {p.m.befunde.length - hinweise().length} Kostengruppen auf DIN 276:2018 umgesetzt</span>
+      <Befunde befunde={p.m.befunde} onNach={p.d.schreiben() ? p.d.vorschlag : undefined} />
+      <Show when={p.d.schreiben()}><button type="button" class="knopf klein" onClick={() => gelesen(true)}>Gelesen</button></Show></div>
+  </Show>;
 }
 
 function Uebersicht(p: Mitte) {
@@ -177,7 +204,7 @@ function Uebersicht(p: Mitte) {
       </div>
       <div class="kos-zwei">
         <section class="kos-karte"><h3>Kosten</h3><Kosten d={d} />
-          <p class="still-text klein-text">{d.ergebnis().zeilen.length} Bauteile aus dem Gebäudemodell{flaeche() ? ` · ${flaeche().toLocaleString('de-DE', { maximumFractionDigits: 2 })} m² Räume · ${Math.round(d.ergebnis().bauwerk / flaeche()).toLocaleString('de-DE')} €/m² Bauwerk` : ''}</p></section>
+          <p class="still-text klein-text">{d.excel() ? `${d.ergebnis().zeilen.length} Beträge aus „${d.excel()!.datei}“` : `${d.ergebnis().zeilen.length} Bauteile aus dem Gebäudemodell`}{flaeche() ? ` · ${flaeche().toLocaleString('de-DE', { maximumFractionDigits: 2 })} m² Räume · ${Math.round(d.ergebnis().bauwerk / flaeche()).toLocaleString('de-DE')} €/m² Bauwerk` : ''}</p></section>
         <section class="kos-karte"><h3>Genauigkeit</h3><Genauigkeit d={d} /></section>
       </div>
     </div>
@@ -200,6 +227,15 @@ function Bauteile(p: Mitte) {
   });
   const umschalten = (w: 'kg' | 'bereich') => { setNach(w); merken('baukosten.gruppen', w); };
   const fa = (n: string) => modell('kostenansatz').felder.find((f) => f.name === n)!;
+  // Excel-Liste: Kostengruppe dreistellig (DIN 276:2018), neuer Betrag mit der nächsten Nummer
+  const kgAendern = (z: Kostenzeile, k: string) => {
+    if (!/^[1-8]\d\d$/.test(k.trim())) { hinweis('Kostengruppe dreistellig, z. B. 334.', { art: 'fehler' }); return; }
+    d.excelAendern(`Kostengruppe → ${k.trim()}`, (zs) => zs.map((x) => (x.schluessel === z.schluessel ? { ...x, kg: k.trim(), name: x.name === kgName(x.kg) ? kgName(k.trim()) || x.name : x.name } : x)));
+  };
+  const betragNeu = () => d.excelAendern('Betrag angelegt', (zs) => {
+    const n = Math.max(0, ...zs.map((x) => Number(/^xl:(\d+)$/.exec(x.schluessel)?.[1] ?? 0))) + 1;
+    return [...zs, { schluessel: `xl:${n}`, art: 'excel', kg: '', aufbau: '', element: '', name: 'Betrag', einheit: 'psch', menge: 1, ep: 0, epVon: null, epBis: null, quelle: 'hand' }];
+  });
   return (
     <div class="kos-seite">
       <OhneBauteile d={d} />
@@ -214,14 +250,19 @@ function Bauteile(p: Mitte) {
             <For each={gruppen()}>{([titel, zeilen]) => <>
               <tr class="kos-gruppe"><td colspan="7">{titel}</td><td class="z">{euro(zeilen.reduce((s, z) => s + z.betrag, 0))}</td></tr>
               <For each={zeilen}>{(z) => <tr classList={{ offen: z.ep == null }} data-schluessel={z.schluessel}>
-                <td>{z.name}<Show when={z.aufbau}><div class="still-text klein-text">{z.aufbau}</div></Show></td>
-                <td>{z.kg}</td>
-                <td>{z.element ? <code>{z.element}</code> : <span class="still-text">{z.aufbau ? 'eigener Aufbau' : 'kein Aufbau'}</span>}</td>
+                <Show when={z.art === 'excel'} fallback={<>
+                  <td>{z.name}<Show when={z.aufbau}><div class="still-text klein-text">{z.aufbau}</div></Show></td>
+                  <td>{z.kg}</td>
+                  <td>{z.element ? <code>{z.element}</code> : <span class="still-text">{z.aufbau ? 'eigener Aufbau' : 'kein Aufbau'}</span>}</td></>}>
+                  <td><FeldEingabe feld={EXCEL_NAME} ohneBeschriftung gesperrt={!d.schreiben()} wert={z.name} onWert={(w) => d.excelAendern('Bezeichnung geändert', (zs) => zs.map((x) => (x.schluessel === z.schluessel ? { ...x, name: String(w ?? '').trim().slice(0, 200) || 'Betrag' } : x)))} /></td>
+                  <td><FeldEingabe feld={EXCEL_KG} ohneBeschriftung gesperrt={!d.schreiben()} wert={z.kg} onWert={(w) => kgAendern(z, String(w ?? ''))} /></td>
+                  <td><span class="still-text">Excel-Liste{d.excel()?.war[z.schluessel] ? ` · war ${d.excel()!.war[z.schluessel]}` : ''}</span>
+                    <Show when={d.schreiben()}>{' '}<button type="button" class="knopf klein" title="Betrag entfernen" aria-label={`„${z.name}“ entfernen`} onClick={() => d.excelAendern('Betrag entfernt', (zs) => zs.filter((x) => x.schluessel !== z.schluessel))}>✕</button></Show></td></Show>
                 <td class="z"><FeldEingabe feld={fa('menge')} ohneBeschriftung gesperrt={!d.schreiben()} wert={z.handMenge ? z.menge : null}
-                  erbe={{ wert: z.mengeModell, von: 'Gebäudemodell' }} onWert={(w) => d.ansatz(z, 'menge', w)} /></td>
+                  erbe={{ wert: z.mengeModell, von: z.art === 'excel' ? 'Excel-Liste' : 'Gebäudemodell' }} onWert={(w) => d.ansatz(z, 'menge', w)} /></td>
                 <td>{z.einheit}</td>
                 <td class="z"><FeldEingabe feld={fa('ep')} ohneBeschriftung gesperrt={!d.schreiben()} wert={z.handEp ? z.ep : null}
-                  erbe={{ wert: z.epModell, von: 'Positionsdatenbank' }} onWert={(w) => d.ansatz(z, 'ep', w)} /></td>
+                  erbe={{ wert: z.epModell, von: z.art === 'excel' ? 'Excel-Liste' : 'Positionsdatenbank' }} onWert={(w) => d.ansatz(z, 'ep', w)} /></td>
                 <td class="z still-text">{z.epVon != null && z.epBis != null ? `${Math.round(z.epVon)}–${Math.round(z.epBis)}` : '–'}</td>
                 <td class="z">{z.ep == null ? <span class="still-text">offen</span> : euro(z.betrag)}</td>
               </tr>}</For>
@@ -229,6 +270,7 @@ function Bauteile(p: Mitte) {
             <tr class="summe"><td colspan="7">Summe Bauteile</td><td class="z">{euro(d.ergebnis().bauwerk + d.ergebnis().extra)}</td></tr>
           </tbody>
         </table>
+        <Show when={d.excel() && d.schreiben()}><p><button type="button" class="knopf klein" onClick={betragNeu}>＋ Betrag</button></p></Show>
       </Show>
     </div>
   );
@@ -290,7 +332,7 @@ function Din(p: Mitte) {
   const kgName = (nr: string) => String(lebende('kostengruppe').find((k) => k.werte.nummer === nr)?.werte.name ?? '');
   const Zeile = (q: { kg: string; wert: number; haupt?: boolean }) => <tr classList={{ 'kos-gruppe': !!q.haupt }}><td>{q.kg}</td><td>{kgName(q.kg)}</td><td class="z">{euro(q.wert)}</td></tr>;
   const unter = (h: '3' | '4') => Object.entries(c().kg2).filter(([k]) => k[0] === h).sort();
-  const weitere = (vor: boolean) => Object.entries(c().kg1).filter(([k]) => k !== '300' && k !== '400' && (vor ? k < '300' : k > '400')).sort();
+  const weitere = (vor: boolean) => Object.entries(c().kg1).filter(([k]) => k !== '300' && k !== '400' && k !== '700' && (vor ? k < '300' : k > '400')).sort();
   return (
     <div class="kos-seite">
       <table class="kos-din" ref={spaltenZiehbar('baukosten.din')}>
@@ -446,7 +488,7 @@ export function BaukostenHandy() {
           <Show when={d.geaendert()}><p class="still-text klein-text">Das Gebäudemodell hat sich seitdem geändert – übernehmen am Computer.</p></Show>
         </Show>
         <Show when={handyBereich() === 'din'}>
-          <div class="mv-liste"><For each={[...Object.entries(c().kg1).filter(([k]) => k !== '300' && k !== '400'), ['300', c().kg300], ['400', c().kg400], ['700', c().nk]].sort((x, y) => String(x[0]).localeCompare(String(y[0]))) as [string, number][]}>{([k, v]) =>
+          <div class="mv-liste"><For each={[...Object.entries(c().kg1).filter(([k]) => k !== '300' && k !== '400' && k !== '700'), ['300', c().kg300], ['400', c().kg400], ['700', c().nk]].sort((x, y) => String(x[0]).localeCompare(String(y[0]))) as [string, number][]}>{([k, v]) =>
             <div class="mv-karte"><span class="mv-zeile"><span>{k} {kgName(k)}</span>{euro(v)}</span></div>}</For></div>
         </Show>
         <Show when={handyBereich() === 'bauteile'}>
@@ -459,9 +501,10 @@ export function BaukostenHandy() {
   );
 }
 
-/** Menüleiste wie bisher: Neu → Version (Kopie der Kostenermittlung); kein Suchfeld. */
+/** Menüleiste wie bisher: Neu → Version (Kopie der Kostenermittlung), Aus Excel …; kein Suchfeld. */
 const knoepfe = () => [
-  ...(darf('version', 'schreiben') ? [{ titel: 'Version', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => neueVersionOeffnen() }] : []),
+  ...(darf('version', 'schreiben') ? [{ titel: 'Version', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => neueVersionOeffnen() },
+    { titel: 'Aus Excel …', zeichen: 'import', gruppe: 'Neu', tun: excelEinlesen }] : []),
   { titel: 'Bauteile im Modell', zeichen: 'gebaeude', gruppe: 'Modell', tun: () => appOeffnen('gebaeudemodell', 'bauteile') },
 ];
 /** Rechts wie bisher: Reiter „Bauteile“ (die Bauteile des Gebäudemodells – Name, Menge, Aufbau, Kostengruppe; neue von Hand) und

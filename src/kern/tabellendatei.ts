@@ -1,6 +1,7 @@
 // Tabellen aus Dateien lesen – CSV (Semikolon, Komma oder Tab; UTF-8 oder Windows-1252) und Excel (.xlsx, erstes Blatt) –
 // ohne Zusatzbibliothek: Excel ist ein ZIP mit XML darin; entpackt wird mit dem eingebauten DecompressionStream.
 // Läuft im Browser und in Node gleich. Ergebnis: Kopfzeile und Zeilen als Text.
+import { istXls, xlsZellen } from './xlsdatei';
 import { kind, kinder, xmlLesen, type XmlKnoten } from './xml';
 
 /** Text einer Zelle genau so, wie er steht (Zeilenumbrüche und Leerzeichen bleiben): alle <t> darin hintereinander, ohne Lautschrift (<rPh>). */
@@ -63,8 +64,22 @@ async function zipLesen(b: Uint8Array): Promise<Map<string, () => Promise<Uint8A
 /** Spalte aus einem Zellbezug: „C12“ → 2. */
 const spalte = (ref: string) => { let n = 0; for (const c of ref.replace(/\d+$/, '')) n = n * 26 + (c.charCodeAt(0) - 64); return n - 1; };
 
-/** Erstes Blatt einer Excel-Datei als Zeilen. */
-export async function xlsxLesen(b: Uint8Array): Promise<string[][]> {
+/** Eine Zelle mit Wert und Formel (ohne „=“ davor, null ohne Formel) – Zeile und Spalte ab 1 wie in Excel. */
+export interface Zelle { wert: string | number | boolean | null; formel: string | null }
+export type Zellen = Map<string, Zelle>;
+export const zelleBei = (z: Zellen, zeile: number, sp: number) => z.get(`${zeile},${sp}`);
+/** Spalte als Buchstaben (1 → A). */
+export const spaltenName = (n: number) => { let s = ''; while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); } return s; };
+/** Bezüge einer geteilten Formel auf eine andere Zelle verschieben (relative Zeilen und Spalten; mit $ bleibt es stehen) – wie Excel beim Kopieren. */
+export function formelVerschieben(f: string, dz: number, ds: number): string {
+  return f.replace(/(\$?)([A-Z]{1,3})(\$?)(\d+)(?![\w(])/g, (_m, sa: string, sp: string, za: string, z: string) => {
+    const nsp = sa ? sp : spaltenName(spalte(`${sp}1`) + 1 + ds), nz = za ? Number(z) : Number(z) + dz;
+    return `${sa}${nsp}${za}${nz}`;
+  });
+}
+
+/** Erstes Blatt einer Excel-Datei mit Werten und Formeln (geteilte Formeln auf die Zelle umgerechnet). */
+export async function xlsxZellen(b: Uint8Array): Promise<Zellen> {
   const zip = await zipLesen(b);
   const lies = async (n: string) => { const f = zip.get(n); return f ? new TextDecoder().decode(await f()) : ''; };
   const geteilt = (await lies('xl/sharedStrings.xml')) ? kinder(xmlLesen(await lies('xl/sharedStrings.xml')), 'si').map((si) => zellText(si)) : [];
@@ -76,20 +91,41 @@ export async function xlsxLesen(b: Uint8Array): Promise<string[][]> {
     if (ziel) blatt = `xl/${ziel.replace(/^\/?xl\//, '')}`;
   } catch { /* einfache Dateien ohne Verweise: sheet1 */ }
   const daten = kind(xmlLesen(await lies(blatt)), 'sheetData');
-  return kinder(daten, 'row').map((r) => {
-    const z: string[] = [];
+  const aus: Zellen = new Map(), vorlagen = new Map<string, { formel: string; zeile: number; sp: number }>();
+  let zeileNr = 0;
+  for (const r of kinder(daten, 'row')) {
+    zeileNr = Number(r.attr.r) || zeileNr + 1;
+    let sp = 0;
     for (const c of kinder(r, 'c')) {
-      const v = zellText(kind(c, 'v')).trim(), typ = c.attr.t;
-      const w = typ === 's' ? geteilt[Number(v)] ?? '' : typ === 'inlineStr' ? zellText(kind(c, 'is')) : v;
-      z[c.attr.r ? spalte(c.attr.r) : z.length] = w;
+      sp = c.attr.r ? spalte(c.attr.r) + 1 : sp + 1;
+      const v = zellText(kind(c, 'v')).trim(), typ = c.attr.t, fk = kind(c, 'f');
+      const wert = typ === 's' ? geteilt[Number(v)] ?? '' : typ === 'inlineStr' ? zellText(kind(c, 'is')) : typ === 'str' || typ === 'e' ? v : typ === 'b' ? v === '1'
+        : v === '' ? null : Number.isFinite(Number(v)) ? Number(v) : v;
+      let formel: string | null = fk ? fk.text || null : null;
+      if (fk?.attr.t === 'shared' && fk.attr.si != null) {
+        if (formel) vorlagen.set(fk.attr.si, { formel, zeile: zeileNr, sp });
+        else { const m = vorlagen.get(fk.attr.si); formel = m ? formelVerschieben(m.formel, zeileNr - m.zeile, sp - m.sp) : null; }
+      }
+      if (wert === null && !formel) continue;
+      aus.set(`${zeileNr},${sp}`, { wert, formel });
     }
-    return Array.from(z, (x) => x ?? '');
-  }).filter((z) => z.some((x) => x.trim()));
+  }
+  return aus;
+}
+
+/** Erstes Blatt einer Excel-Datei mit Werten und Formeln – neu (.xlsx/.xlsm) oder alt (.xls), nach dem Inhalt erkannt. */
+export const excelZellen = async (b: Uint8Array): Promise<Zellen> => (istXls(b) ? xlsZellen(b) : xlsxZellen(b));
+
+/** Erstes Blatt einer Excel-Datei als Zeilen (Text der Werte). */
+export async function xlsxLesen(b: Uint8Array): Promise<string[][]> {
+  const z = await excelZellen(b), zeilen: string[][] = [];
+  for (const [k, c] of z) { const [r, s] = k.split(',').map(Number) as [number, number]; (zeilen[r - 1] ??= [])[s - 1] = c.wert == null ? '' : typeof c.wert === 'boolean' ? (c.wert ? '1' : '0') : String(c.wert); }
+  return Array.from(zeilen, (x) => Array.from(x ?? [], (y) => y ?? '')).filter((x) => x.some((y) => y.trim()));
 }
 
 /** Liest eine Tabellendatei (nach der Endung): erste Zeile = Kopf. */
 export async function tabelleLesen(name: string, b: Uint8Array): Promise<Tabelle> {
-  const zeilen = /\.xls[xm]$/i.test(name) ? await xlsxLesen(b) : csvLesen(textAus(b));
+  const zeilen = /\.xls[xm]?$/i.test(name) ? await xlsxLesen(b) : csvLesen(textAus(b));
   if (!zeilen.length) throw new Error('In der Datei stehen keine Zeilen.');
   const breite = Math.max(...zeilen.map((z) => z.length));
   const voll = zeilen.map((z) => Array.from({ length: breite }, (_, i) => (z[i] ?? '').trim()));

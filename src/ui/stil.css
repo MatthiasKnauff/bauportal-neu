@@ -2426,6 +2426,12 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .kos-gruppe td { font-weight: 600; background: var(--still-hell); }
 .kos-zeilen tr.offen td:last-child { color: var(--warn); }
 .kos-hinweis { margin: 0; padding: calc(8 * var(--px)) calc(12 * var(--px)); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: var(--warn-hell); }
+.kos-befunde { margin: calc(6 * var(--px)) 0; padding-left: calc(18 * var(--px)); }
+.kos-befunde li { margin: calc(3 * var(--px)) 0; }
+.kos-befunde-rahmen { max-height: min(42vh, calc(420 * var(--px))); overflow: auto; border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); padding: calc(4 * var(--px)) calc(10 * var(--px)); }
+.kos-schild { display: inline-block; border: 1px solid var(--rand); border-radius: 999px; padding: 0 calc(6 * var(--px)); font-size: .8em; color: var(--text-still); white-space: nowrap; }
+.kos-schild.warn { background: var(--warn-hell); color: var(--text); }
+.kos-schild.gefahr { border-color: var(--gefahr); color: var(--gefahr); }
 .kos-band { position: relative; height: calc(26 * var(--px)); background: var(--still-hell); border-radius: calc(calc(6 * var(--px)) * var(--rund)); margin: calc(6 * var(--px)) 0; }
 .kos-ziel { position: absolute; top: 0; bottom: 0; background: var(--gut-hell); }
 .kos-spanne { position: absolute; top: calc(8 * var(--px)); bottom: calc(8 * var(--px)); border-radius: calc(4 * var(--px)); opacity: .85; }

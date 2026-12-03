@@ -79,19 +79,21 @@ export interface Ergebnis {
   kg2: Record<string, number>; kg1: Record<string, number>; genau: Genauigkeit | null;
 }
 
-/** Summen (netto) mit Zuschlägen, Kostengruppen 2. Ebene (300/400) und 1. Ebene, Genauigkeit. */
+/** Summen (netto) mit Zuschlägen, Kostengruppen 2. Ebene (300/400) und 1. Ebene, Genauigkeit. Zeilen der KG 700 (z. B. aus einer
+ *  Excel-Liste) sind die Baunebenkosten selbst – die Prozent gelten nur ohne sie; ein fester Betrag gilt immer. */
 export function rechnen(zeilen: Kostenzeile[], e: Einstellungen): Ergebnis {
-  let k3 = 0, k4 = 0, extra = 0;
+  let k3 = 0, k4 = 0, k7 = 0, extra = 0;
   const kg2: Record<string, number> = {}, kg1: Record<string, number> = {};
   for (const z of zeilen) {
     const k = z.kg;
     if (k.length === 3 && (k[0] === '3' || k[0] === '4')) { kg2[`${k.slice(0, 2)}0`] = r2((kg2[`${k.slice(0, 2)}0`] ?? 0) + z.betrag); if (k[0] === '3') k3 += z.betrag; else k4 += z.betrag; }
+    else if (k[0] === '7') k7 += z.betrag;
     else extra += z.betrag;
     const h = /^\d/.test(k) ? `${k[0]}00` : '';
     if (h) kg1[h] = r2((kg1[h] ?? 0) + z.betrag);
   }
   const bau = k3 + k4, risiko = (bau + extra) * e.risiko / 100;
-  const nk = e.nk_fest != null ? e.nk_fest : (bau + extra + risiko) * e.nk / 100;
+  const nk = e.nk_fest != null ? e.nk_fest : zeilen.some((z) => z.kg[0] === '7') ? k7 : (bau + extra + risiko) * e.nk / 100;
   const total = bau + extra + risiko + nk;
   return { zeilen, kg300: r2(k3), kg400: r2(k4), extra: r2(extra), bauwerk: r2(bau), risiko: r2(risiko), nk: r2(nk), total: r2(total),
     mwst: r2(total * e.mwst / 100), brutto: r2(total * (1 + e.mwst / 100)), kg2, kg1, genau: genau(zeilen, e.stufe, bau + extra) };

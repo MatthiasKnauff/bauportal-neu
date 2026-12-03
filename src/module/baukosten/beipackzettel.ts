@@ -30,6 +30,8 @@ export const kostenermittlung: ObjektModell = {
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Notiz' },
     // festgehaltener Stand der Bauteile (wie bisher): Zeilen aus dem Gebäudemodell als JSON – „Aus dem Gebäudemodell übernehmen“ schreibt ihn neu
     { name: 'stand', titel: 'Stand der Bauteile', art: 'langtext', verborgen: true },
+    // aus einer Excel-Liste eingelesen (wie bisher): Datei, Befunde, alte Kostengruppen als JSON – dann sind die Zeilen des Stands die Beträge der Liste
+    { name: 'excel', titel: 'Aus Excel', art: 'langtext', verborgen: true },
   ],
 };
 
