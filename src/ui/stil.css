@@ -2127,6 +2127,9 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 @media (max-width: 560px) { .handy-qr { grid-template-columns: 1fr; } }
 .handy-liste { list-style: none; margin: calc(6 * var(--px)) 0 calc(10 * var(--px)); padding: 0; display: grid; gap: calc(4 * var(--px)); } .handy-liste li { display: flex; justify-content: space-between; align-items: center; gap: calc(10 * var(--px)); }
 .handy-liste li.aus b { text-decoration: line-through; color: var(--text-still); }
+.vorort-adresse { display: flex; gap: calc(6 * var(--px)); align-items: center; margin: calc(4 * var(--px)) 0; } .vorort-adresse .feld { flex: 1; } .vorort-adresse input { font-family: monospace; font-size: .82rem; }
+.vorort-anleitung { margin: calc(8 * var(--px)) 0; } .vorort-anleitung ol { padding-left: 1.4em; } .vorort-anleitung li { margin: calc(4 * var(--px)) 0; }
+.vorort-besuche { list-style: none; padding: 0; margin: 0; display: grid; gap: calc(3 * var(--px)); }
 
 
 /* Menüleiste am Handy: eine Zeile – Ansicht ▾ links, rechts Zurück, wenige Knöpfe, Lupe, ⋯ (Baustein Menüleiste) */

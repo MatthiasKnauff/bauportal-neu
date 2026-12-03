@@ -96,3 +96,10 @@ test('Pausen als Zeiträume: zählen nur zwischen Kommen und Gehen, mindestens g
   assert.deepEqual([v.pausen, v.pausenFest, v.pause], [[[780, 810]], false, 30], 'Vorgabe 13:00–13:30 (wie bisher: mit Pausen-Zeitraum zählt nur er, mindestens gesetzlich)');
   assert.deepEqual(tagRechnen(P, 'NW', ARBEITSZEIT_AB_WERK, '2026-12-03', { tag: '2026-12-03' }, []).pausen, []);
 });
+
+test('Vor Ort: Baustelle mindestens 30 Minuten, geschätzte Fahrt davor und danach – eine erfasste Fahrt ersetzt die geschätzte', async () => {
+  const { vorOrt } = await import('../src/module/zeiten/vorschlag');
+  const b = [{ projekt: 'p1', von: '10:10', bis: '10:20' }];
+  assert.deepEqual(vorOrt(b, () => false).map((x) => [x.von, x.bis, x.art]), [[580, 610, 'fahrt'], [610, 640, 'lph8'], [640, 670, 'fahrt']]);
+  assert.deepEqual(vorOrt(b, (_p, r) => r === 'hin').map((x) => x.art), ['lph8', 'fahrt']);
+});

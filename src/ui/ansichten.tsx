@@ -48,6 +48,7 @@ import { KatasterHolen } from './kataster';
 import { TUER_SAETZE, TuerlisteOben, gewaehlteListe, neueZeileVorgabe, tuerKnoepfe } from './tuerliste';
 import { AUSSTATTUNG } from '../module/ava/tueren';
 import { Detailkarte, inEigenemFenster } from './baukasten/detailkarte';
+import { VorOrtErkennen } from './vorort';
 import { Rahmen } from './baukasten/rahmen';
 import { ObjektAnsicht } from './objektansicht';
 import { AlleDateien, DateienAnsicht } from './dateien';
@@ -532,6 +533,7 @@ function MeinKonto() {
     <For each={['bauvorlage', 'beruf', 'kammer', 'kammernr']}>{(n) => <FeldEingabe feld={modell('benutzer').felder.find((f) => f.name === n)!} wert={sicht.benutzer?.[ich().id]?.werte[n] ?? null}
       onWert={(w) => void ruf('/api/konto/einstellung', { feld: n, wert: w ?? '' }).then(() => hinweis('Gespeichert.'), (e: Error) => hinweis(e.message, { art: 'fehler' }))} />}</For>
     <HandyGeraete einrichten />
+    <VorOrtErkennen />
     <MeineUnterschrift />
     <MeinPostfach />
   </section>} />;

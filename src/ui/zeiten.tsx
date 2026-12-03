@@ -9,7 +9,7 @@ import { tagAus, tagname, wochentag } from '../module/bauzeitenplan/kalender';
 import { ABW, ARTEN, WIRKUNG, pausenLesen, arbeitszeitLesen, dauer, hm, konto, minuten, ordnen, personAus, sollMin, tagRechnen, tage, uhrzeitLesen, type Eintrag, type Tag } from '../module/zeiten/rechnen';
 import { ANTRAG_ARTEN, ANTRAG_STATUS, ZEIT_EINSTELLUNG_ID } from '../module/zeiten/beipackzettel';
 import { Dialog } from './baukasten/dialog';
-import { vorschlaege, type Puls, type Vorschlag } from '../module/zeiten/vorschlag';
+import { vorOrt, vorschlaege, type Puls, type Vorschlag } from '../module/zeiten/vorschlag';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { FeldEingabe } from './baukasten/feld';
 import { spaltenZiehbar } from './baukasten/spalten';
@@ -20,6 +20,7 @@ import { feldAendern } from './baukasten/detailkarte';
 import { hinweis } from './unterbau/meldungen';
 import { projektId } from './projekt';
 import { appOeffnen } from './sprung';
+import { zeigeMenue } from './baukasten/kontextmenue';
 import { Ablage, Zeitstrahl, bereichVon, type Karte, type StrahlAktionen, type StrahlTag } from './zeitstrahl';
 
 const [tag, setTag] = createSignal(heuteIso());
@@ -100,6 +101,8 @@ function Datumsleiste() {
 const [pulsTag, { refetch: pulsNeu }] = createResource(() => (zustand()?.benutzer ? tag() : undefined), (t) => ruf<{ pulse: Puls[]; jetzt: string }>(`/api/zeiten/puls?tag=${t}`).catch(() => ({ pulse: [], jetzt: '' })));
 setInterval(() => { if (tag() === heuteIso() && document.visibilityState === 'visible') void pulsNeu(); }, 60_000);
 const appName = (id: string) => zustand()?.module.find((m) => m.id === id)?.name ?? id;
+/** Woher ein Vorschlag kommt – steht offen in der Liste (wie bisher). */
+const woher = (v: Vorschlag) => (v.quelle === 'vorort' ? '📍 vor Ort (Baustelle)' : v.quelle === 'fahrt' ? '≈🚗 Fahrt (geschätzt)' : `🖥 ${v.apps.map(appName).join(', ')} (${v.aktiv} Min. aktiv)`);
 const verworfenLesen = (t: string): [number, number][] => { try { const v = JSON.parse(String(tagZeile(t)?.werte.verworfen || '[]')) as [number, number][]; return Array.isArray(v) ? v : []; } catch { return []; } };
 
 const projektName = (id: string) => [sicht.projekt?.[id]?.werte.nummer, sicht.projekt?.[id]?.werte.name].filter(Boolean).join(' ') || 'Projekt';
@@ -115,7 +118,7 @@ const karten = createMemo((): Karte[] => {
 function strahlTag(t: string, vorschlaege: Vorschlag[]): StrahlTag {
   const r = rechnung(t);
   return { tag: t, heute: t === heuteIso(), fest: r.bestaetigt, takt: takt(), eintraege: zeitenAm(t).map(alsEintrag),
-    vorschlaege: vorschlaege.map((v) => ({ ...v, notiz: '', woher: `🖥 ${v.apps.map(appName).join(', ')} (${v.aktiv} Min. aktiv)` })),
+    vorschlaege: vorschlaege.map((v) => ({ ...v, notiz: '', woher: woher(v) })),
     pausen: r.pausen, pausenFest: r.pausenFest, kommen: minuten(r.kommen || r.kommenVorgabe), gehen: minuten(r.gehen || r.gehenVorgabe), kommenFest: r.kommenFest, gehenFest: r.gehenFest };
 }
 /** Was der Strahl tun lässt – je ein Schritt mit Rückgängig. */
@@ -136,9 +139,12 @@ function MeinTag(_: Mitte) {
   const r = createMemo(() => rechnung(tag()));
   const zeiten = createMemo(() => zeitenAm(tag()).map(alsEintrag));
   const vor = createMemo((): Vorschlag[] => {
-    const p = pulsTag(); if (!p || r().bestaetigt) return [];
-    const j = p.jetzt.startsWith(tag()) ? Number(p.jetzt.slice(11, 13)) * 60 + Number(p.jetzt.slice(14, 16)) + 1 : null;
-    return vorschlaege(p.pulse, zeiten(), verworfenLesen(tag()), takt(), j);
+    const p = pulsTag(); if (r().bestaetigt) return [];
+    const j = p?.jetzt.startsWith(tag()) ? Number(p.jetzt.slice(11, 13)) * 60 + Number(p.jetzt.slice(14, 16)) + 1 : null;
+    // vor Ort (iPhone): Baustelle und geschätzte Fahrt – eine erfasste Fahrt dieser Richtung ersetzt die geschätzte
+    const besuche = lebende('vorort_besuch').filter((b) => b.werte.tag === tag()).map((b) => ({ projekt: String(b.werte.projekt ?? ''), von: String(b.werte.von ?? ''), bis: String(b.werte.bis ?? '') }));
+    const echt = (pr: string, ri: 'hin' | 'zurueck') => zeiten().some((e) => e.quelle === 'unterwegs' && e.projekt === pr && e.notiz === (ri === 'hin' ? 'zur Baustelle' : 'zurück ins Büro'));
+    return vorschlaege(p?.pulse ?? [], zeiten(), verworfenLesen(tag()), takt(), j, vorOrt(besuche, echt));
   });
   const uebernehmen = (v: Vorschlag[]) => { const id = neueKennung(); ausfuehrenMehrere(zeitenBefehle(tag(), [...zeiten(), ...v.map((x, i) => ({ ...x, id: i ? neueKennung() : id, notiz: '' }))], v.length === 1 ? id : undefined), v.length === 1 ? 'Vorschlag übernommen' : `${v.length} Vorschläge übernommen`); };
   const verwerfen = (v: Vorschlag) => tagSetzen(tag(), { verworfen: JSON.stringify([...verworfenLesen(tag()), [minuten(v.von), minuten(v.bis)]]) }, 'Vorschlag verworfen');
@@ -204,7 +210,7 @@ function MeinTag(_: Mitte) {
             <td>{v.von}</td><td>{v.bis}</td>
             <td>{v.projekt ? [sicht.projekt?.[v.projekt]?.werte.nummer, sicht.projekt?.[v.projekt]?.werte.name].filter(Boolean).join(' ') : 'ohne Projekt'}</td>
             <td>{ARTEN.find(([k]) => k === v.art)?.[1] ?? v.art}</td>
-            <td class="still-text klein-text">🖥 {v.apps.map(appName).join(', ')} ({v.aktiv} Min. aktiv)</td>
+            <td class="still-text klein-text">{woher(v)}</td>
             <td class="z">{dauer((minuten(v.bis) ?? 0) - (minuten(v.von) ?? 0))}</td>
             <td class="zt-knoepfe"><button type="button" class="knopf klein" title="Vorschlag übernehmen" onClick={() => uebernehmen([v])}>✓</button>
               <button type="button" class="knopf klein" title="Vorschlag verwerfen" aria-label="Vorschlag verwerfen" onClick={() => verwerfen(v)}>✕</button></td>
@@ -417,8 +423,30 @@ function Monat(_: Mitte) {
   );
 }
 
+/** Stoppuhr und Fahrt (wie bisher immer in der Menüleiste): starten – anhalten trägt die Zeit ein (sie geht vor, was sie überdeckt). */
+const RICHTUNG: Record<string, string> = { hin: 'zur Baustelle', zurueck: 'zurück ins Büro', andere: 'Fahrt' };
+const lauf = () => lebende('zeit_lauf')[0];
+const jetztHm = () => { const n = new Date(); return { tag: heuteIso(), uhr: hm(n.getHours() * 60 + n.getMinutes()) }; };
+function laufStarten(fahrt?: string) {
+  const { tag: t, uhr } = jetztHm(), pr = projektId() ?? '';
+  ausfuehren({ objekt: 'zeit_lauf', art: 'anlegen', objektId: neueKennung(), werte: { benutzer: ich().id, start: `${t} ${uhr}`, projekt: pr || null, art: fahrt ? 'fahrt' : pr ? 'lph5' : 'buero', notiz: '',
+    fahrt: fahrt ? JSON.stringify({ richtung: fahrt }) : '' } }, fahrt ? `Fahrt ${RICHTUNG[fahrt]} gestartet` : 'Stoppuhr gestartet');
+}
+function laufAnhalten() {
+  const l = lauf(); if (!l) return;
+  const t = String(l.werte.start).slice(0, 10), v = String(l.werte.start).slice(11), j = jetztHm(), bis = j.tag === t ? j.uhr : '23:59';
+  const fahrt = l.werte.fahrt ? (JSON.parse(String(l.werte.fahrt)) as { richtung?: string }) : null;
+  const weg: Vorlage = { objekt: 'zeit_lauf', art: 'loeschen', objektId: l.id };
+  if ((minuten(bis) ?? 0) - (minuten(v) ?? 0) < 1) { ausfuehrenMehrere([weg], 'Stoppuhr verworfen'); return; }
+  const id = neueKennung();
+  ausfuehrenMehrere([weg, ...zeitenBefehle(t, [...zeitenAm(t).map(alsEintrag), { id, von: v, bis, projekt: String(l.werte.projekt ?? ''), art: String(l.werte.art || 'sonst'), notiz: fahrt ? RICHTUNG[fahrt.richtung ?? ''] ?? 'Fahrt' : String(l.werte.notiz ?? ''), quelle: fahrt ? 'unterwegs' : 'stoppuhr' }], id)],
+    `${fahrt ? 'Fahrt' : 'Stoppuhr'} ${v}–${bis} eingetragen`);
+}
 export const ZEITEN_OBEN: Anpassung = { ohneNeu: true, linksTitel: 'Zeiten', menueMitte: () => <></>,
-  knoepfe: () => [{ titel: 'Heute', zeichen: 'kalender', gruppe: 'Tag', tun: () => { setTag(heuteIso()); void ichNeu(); } }] };
+  knoepfe: () => [{ titel: 'Heute', zeichen: 'kalender', gruppe: 'Tag', tun: () => { setTag(heuteIso()); void ichNeu(); } },
+    ...(lauf() ? [{ titel: `${lauf()!.werte.fahrt ? '🚗 Aussteigen' : '⏱ Anhalten'} (seit ${String(lauf()!.werte.start).slice(11)})`, zeichen: 'uhr', gruppe: 'Läuft', haupt: true, tun: laufAnhalten }]
+      : [{ titel: 'Stoppuhr', zeichen: 'uhr', gruppe: 'Erfassen', tun: () => laufStarten() },
+        { titel: 'Fahrt …', zeichen: 'fahrt', gruppe: 'Erfassen', tun: (e: MouseEvent) => zeigeMenue(e, Object.entries(RICHTUNG).map(([k, t]) => ({ titel: `Einsteigen – ${t}`, tun: () => laufStarten(k) }))) }])] };
 export const ZEITEN_MITTE: Record<string, Anpassung> = {
   'zeiten.tag': { mitte: (p) => <MeinTag {...p} /> },
   'zeiten.woche': { mitte: (p) => <Woche {...p} /> },

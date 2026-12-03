@@ -207,6 +207,9 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
     await c.query(`
       create table if not exists kern_meta (schluessel text primary key, wert text not null);
       -- Zeiten (wie bisher „Puls“): je Person und Minute, woran sie in der Plattform gearbeitet hat – nur für die eigenen Vorschläge, nach 60 Tagen weg
+      -- Vor Ort (iPhone-Kurzbefehl): persönlicher Schlüssel je Person; Lage der Anschriften (einmal gesucht, ohne Personenbezug)
+      create table if not exists kern_vorort (benutzer uuid primary key, schluessel text not null unique);
+      create table if not exists kern_ort (anschrift text primary key, lat double precision, lon double precision);
       create table if not exists kern_zeitpuls (benutzer uuid not null, ts text not null, app text not null default '', ansicht text not null default '', projekt text not null default '', primary key (benutzer, ts));
       create table if not exists kern_geheimnis (name text primary key, wert text not null, geaendert timestamptz not null default now());
       create table if not exists kern_ki_ausgang (

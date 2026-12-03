@@ -37,7 +37,8 @@ export const zeitEintrag: ObjektModell = {
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt' },
     { name: 'art', titel: 'Tätigkeit', art: 'auswahl', optionen: ARTEN.map(([wert, titel]) => ({ wert, titel })) },
     { name: 'notiz', titel: 'Notiz', art: 'text' },
-    { name: 'quelle', titel: 'Woher', art: 'auswahl', verborgen: true, optionen: [{ wert: 'hand', titel: 'von Hand' }, { wert: 'puls', titel: 'Arbeit in der Plattform' }, { wert: 'vorort', titel: 'vor Ort' }, { wert: 'fahrt', titel: 'Fahrt' }] },
+    { name: 'quelle', titel: 'Woher', art: 'auswahl', verborgen: true, optionen: [{ wert: 'hand', titel: 'von Hand' }, { wert: 'puls', titel: 'Arbeit in der Plattform' }, { wert: 'vorort', titel: 'vor Ort' }, { wert: 'fahrt', titel: 'Fahrt (geschätzt)' }, { wert: 'unterwegs', titel: 'Fahrt' }, { wert: 'stoppuhr', titel: 'Stoppuhr' }] },
+    { name: 'km', titel: 'km', art: 'zahl', verborgen: true },   // Fahrt: Abstand Einsteigen–Aussteigen
   ],
 };
 /** Urlaubsantrag (wie bisher): Urlaub, Frei, Fortbildung … werden beantragt; über den Antrag entscheidet, wer die Arbeitszeitmodelle
@@ -61,6 +62,36 @@ export const zeitAntrag: ObjektModell = {
     { name: 'entschieden', titel: 'Entschieden am', art: 'text' },
     { name: 'rueckzug', titel: 'Zurückziehen erbeten', art: 'ja_nein' },
   ],
+};
+/** Vor Ort (wie bisher, iPhone-Kurzbefehl): je Person die Einstellungen – an, Arbeitszeitfenster, Tage, Radius, Tagesbericht anlegen,
+ *  Erinnerung. Den Schlüssel für die Adresse im Kurzbefehl kennt nur der Server (kern_vorort). */
+/** Vor Ort erkennen ab Werk (wie bisher): Mo–Fr 7–18 Uhr, 250 m um die Baustelle, Tagesbericht anlegen und abends erinnern. */
+export const VORORT_AB_WERK = { an: true, von: '07:00', bis: '18:00', tage: '0,1,2,3,4', radius: 250, bericht: true, erinnern: true };
+export const vorortEinstellung: ObjektModell = {
+  name: 'vorort_einstellung', titel: 'Vor Ort erkennen', titelMehrzahl: 'Vor Ort erkennen', anzeigeFeld: 'an', eigenFeld: 'benutzer', rechte: eigen,
+  felder: [
+    benutzer,
+    { name: 'an', titel: 'Vor Ort erkennen', art: 'ja_nein' },
+    { name: 'von', titel: 'Arbeitszeit von', art: 'text', kartenBreite: 2 },
+    { name: 'bis', titel: 'bis', art: 'text', kartenBreite: 2 },
+    { name: 'tage', titel: 'Tage', art: 'mehrfach', optionen: ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((titel, i) => ({ wert: String(i), titel })) },
+    { name: 'radius', titel: 'Baustelle im Umkreis von (Metern)', art: 'zahl', kartenBreite: 2 },
+    { name: 'bericht', titel: 'Tagesbericht anlegen, wenn es noch keinen gibt', art: 'ja_nein' },
+    { name: 'erinnern', titel: 'Am Abend erinnern, wenn der Tagesbericht fehlt', art: 'ja_nein' },
+  ],
+};
+/** Ein Besuch auf der Baustelle (erste und letzte Meldung des Tages) – die Koordinaten selbst werden nie gespeichert. */
+export const vorortBesuch: ObjektModell = {
+  name: 'vorort_besuch', titel: 'Vor Ort', titelMehrzahl: 'Vor Ort', anzeigeFeld: 'tag', sortierFeld: 'tag', eigenFeld: 'benutzer', rechte: eigen,
+  felder: [benutzer, { name: 'tag', titel: 'Tag', art: 'datum', pflicht: true }, { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt' },
+    { name: 'von', titel: 'Von', art: 'text' }, { name: 'bis', titel: 'Bis', art: 'text' }, { name: 'bericht', titel: 'Tagesbericht angelegt', art: 'ja_nein' }],
+};
+/** Laufende Zeit (wie bisher): Stoppuhr oder Fahrt – beim Anhalten wird daraus eine Zeit. Bei Fahrten nur der Abstand in km, keine Orte. */
+export const zeitLauf: ObjektModell = {
+  name: 'zeit_lauf', titel: 'Laufende Zeit', titelMehrzahl: 'Laufende Zeiten', anzeigeFeld: 'start', eigenFeld: 'benutzer', rechte: eigen,
+  felder: [benutzer, { name: 'start', titel: 'Seit', art: 'text', pflicht: true }, { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt' },
+    { name: 'art', titel: 'Tätigkeit', art: 'auswahl', optionen: ARTEN.map(([wert, titel]) => ({ wert, titel })) }, { name: 'notiz', titel: 'Notiz', art: 'text' },
+    { name: 'fahrt', titel: 'Fahrt', art: 'text', verborgen: true }],   // {richtung, ab:{lat,lng}} – der Start nur bis zum Aussteigen (für die km)
 };
 /** Arbeitszeitmodell je Person (wie bisher) – pflegt die Büroleitung. */
 export const zeitPerson: ObjektModell = {
@@ -100,7 +131,7 @@ export const zeiten: Beipackzettel = {
   beschreibung: 'Arbeitszeit und Projektzeiten je Leistungsphase – jede:r nur die eigenen; Zeitkonto, Urlaub und Abwesenheiten.',
   braucht: ['projekte', 'verwaltung'],
   handy: 'eigen',
-  objekte: [zeitTag, zeitEintrag, zeitAntrag, zeitPerson, zeitEinstellung],
+  objekte: [zeitTag, zeitEintrag, zeitAntrag, zeitPerson, zeitEinstellung, vorortEinstellung, vorortBesuch, zeitLauf],
   ansichten: [
     { id: 'tag', titel: 'Mein Tag', abschnitt: 'Zeiten', zeichen: 'uhr', objekt: 'zeit_eintrag',
       hilfe: 'Kommen, Gehen und Pause des Tages und die Zeiten je Projekt und Tätigkeit (Leistungsphase).\n\nZeiten eintippen wie „8“, „830“ oder „8:30“ – sie werden auf den Takt des Büros gerundet; überschneiden sie sich, behält die zuletzt geänderte ihre Zeit. Ohne Kommen und Gehen gelten die erste und letzte Zeit, ohne Pause die Lücken ab 15 Minuten, mindestens die gesetzliche Pause (über 6 Stunden 30, über 9 Stunden 45 Minuten).\n\nGezählt wird erst, was bestätigt ist. „Bestätigen“ hält den Tag fest; „Noch einmal bearbeiten“ öffnet ihn wieder.' },
