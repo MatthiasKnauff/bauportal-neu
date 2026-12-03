@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-03-mein-ordner', zeit: '2026-12-03T16:00', stand: 'NEU', app: 'dateien', ansicht: 'ich', titel: 'Pläne & Dateien: Mein Ordner',
+    text: 'Dein eigener Ordner auf dem Dateiserver steht in „Pläne & Dateien“ links unter „Benutzerordner“ – nur für dich sichtbar. Gewählt wird er in Mein Konto (vorgeschlagen ist der Ordner mit deinem Namen). Darin alles wie in „Alle Dateien“, auch Kopieren und Verschieben zwischen Projekt und eigenem Ordner.' },
   { id: '2026-12-03-ziehen-dateien', zeit: '2026-12-03T15:25', stand: '7ba669d', app: 'dateien', ansicht: 'alle', titel: 'Pläne & Dateien: Ziehen wie bisher',
     text: 'In „Alle Dateien“ Kacheln oder Zeilen (auch mehrere markierte) auf einen Ordner im Baum ziehen: verschiebt, mit Strg kopiert – zugeklappte Ordner klappen nach kurzem Halten auf, alles mit Rückgängig. In „Pläne“ eine Datei vom Rechner auf einen Plan ziehen: das Ablegen schlägt den Ordner dieses Plans vor. Links stehen wieder die Zahlen: Pläne · Planversandliste · Alle Dateien.' },
   { id: '2026-12-03-leistungsfenster', zeit: '2026-12-03T15:10', stand: '7ba669d', app: 'bauzeitenplan', ansicht: 'plan', titel: 'Bauzeitenplan: Leistungsinformationen wie bisher',
