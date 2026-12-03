@@ -28,7 +28,12 @@ export interface Person { soll_woche: number; tage: string; urlaub: number; sald
 export const PERSON_AB_WERK: Person = { soll_woche: 40, tage: '01234', urlaub: 30, saldo_start: 0, ab: '', aus: false, arbeitszeit: null, uebertrag: 0 };
 
 /** Ein Tag (zeit_tag) und eine Zeit (zeit_eintrag) – Uhrzeiten als „HH:MM“. */
-export interface Tag { tag: string; kommen: string; gehen: string; pause: number | null; abw: string; notiz: string; bestaetigt: string }
+export interface Tag { tag: string; kommen: string; gehen: string; pause: number | null; pausen: [number, number][] | null; abw: string; notiz: string; bestaetigt: string }
+/** Pausen eines Tages als Zeiträume (Minuten) aus dem Feld „pausen“ – null: keine gesetzt (dann gilt die Vorgabe). */
+export function pausenLesen(t: unknown): [number, number][] | null {
+  if (t == null || t === '') return null;
+  try { const v = JSON.parse(String(t)) as unknown; return Array.isArray(v) ? (v as unknown[]).filter((x): x is [number, number] => Array.isArray(x) && x.length === 2 && Number.isFinite(x[0]) && Number.isFinite(x[1]) && (x[1] as number) > (x[0] as number)).slice(0, 6).sort((a, b) => a[0] - b[0]) : null; } catch { return null; }
+}
 export interface Eintrag { id?: string; von: string; bis: string; projekt: string; art: string; notiz: string; quelle: string }
 
 export const minuten = (s: unknown): number | null => {
@@ -118,7 +123,17 @@ export const sollMitAbw = (soll: number, abw: string) => (abw && WIRKUNG[abw] ==
 
 export interface Tagesrechnung {
   tag: string; feiertag: string; soll: number; kommen: string; gehen: string; pause: number; pauseAuto: boolean; arbeit: number; ist: number; projekt: number;
-  abw: string; bestaetigt: boolean; kommenVorgabe: string; gehenVorgabe: string;
+  abw: string; bestaetigt: boolean; kommenVorgabe: string; gehenVorgabe: string; kommenFest: boolean; gehenFest: boolean;
+  /** Pausen als Zeiträume: selbst gesetzt (pausenFest) oder die Vorgabe der Arbeitszeit (wie bisher, erst wenn etwas erfasst ist) */
+  pausen: [number, number][]; pausenFest: boolean;
+}
+/** Bereiche herausschneiden; Reste unter mindestens Minuten fallen weg. */
+export function ohne(L: [number, number][], belegt: [number, number][], mindestens = 1): [number, number][] {
+  return L.flatMap((b) => {
+    let teile: [number, number][] = [b];
+    for (const [v, z] of belegt) teile = teile.flatMap(([a, e]): [number, number][] => (z <= a || v >= e ? [[a, e]] : [...(v > a ? [[a, v] as [number, number]] : []), ...(z < e ? [[z, e] as [number, number]] : [])]));
+    return teile.filter(([a, e]) => e - a >= mindestens);
+  });
 }
 /** Ein Tag: Kommen und Gehen (eingetragen, sonst aus den Zeiten), Pause (eingetragen, sonst Lücken bzw. gesetzlich), Arbeit, Ist mit
  *  Gutschrift der Abwesenheit, Summe der Projektzeiten. Kommen/Gehen-Vorgabe: die Arbeitszeit des Wochentags. */
@@ -128,12 +143,17 @@ export function tagRechnen(p: Person, land: string, buero: Arbeitszeit, tag: str
   const az = soll && !abw ? arbeitszeitAm(p, buero, tag) : null;
   const kommen = minuten(T?.kommen) ?? (spannen.length ? Math.min(...spannen.map((s) => s[0])) : null);
   const gehen = minuten(T?.gehen) ?? (spannen.length ? Math.max(...spannen.map((s) => s[1])) : null);
-  const pauseAuto = T?.pause == null;
-  const pause = !pauseAuto ? Number(T!.pause) : pauseAus(spannen, kommen, gehen);
+  // Pausen: selbst gesetzt, sonst die Vorgabe der Arbeitszeit des Tages – erst wenn etwas erfasst ist, zwischen Kommen und Gehen, nicht über Zeiten
+  const fest = T?.pausen ?? null;
+  const pb = minuten(az?.pb), pd = az?.pd ?? 0;
+  const pausen = fest ?? (pb != null && pd && (spannen.length || T?.kommen || T?.gehen) && kommen != null && gehen != null && kommen <= pb && pb + pd <= gehen ? ohne([[pb, pb + pd]], spannen) : []);
+  // zählt nur, was zwischen Kommen und Gehen liegt
+  const pauseAuto = T?.pause == null, summe = kommen != null && gehen != null ? pausen.reduce((s, [a, b]) => s + Math.max(0, Math.min(b, gehen) - Math.max(a, kommen)), 0) : 0;
+  const pause = !pauseAuto ? Number(T!.pause) : pausen.length ? Math.max(summe, gesetz(kommen != null && gehen != null ? gehen - kommen - summe : 0)) : pauseAus(spannen, kommen, gehen);
   const arbeit = kommen != null && gehen != null ? Math.max(0, gehen - kommen - pause) : 0;
   return { tag, feiertag: feiertag(tag, land), soll, kommen: kommen != null ? hm(kommen) : '', gehen: gehen != null ? hm(gehen) : '', pause, pauseAuto, arbeit,
     ist: arbeit + gutschrift(abw, soll), projekt: spannen.reduce((s, [a, b]) => s + b - a, 0), abw, bestaetigt: !!T?.bestaetigt,
-    kommenVorgabe: az?.von ?? '', gehenVorgabe: az?.bis ?? '' };
+    kommenVorgabe: az?.von ?? '', gehenVorgabe: az?.bis ?? '', kommenFest: !!minuten(T?.kommen), gehenFest: !!minuten(T?.gehen), pausen, pausenFest: fest != null };
 }
 
 /** Ist eines bestätigten oder abwesenden Tages aus seiner Zeile (Kommen − Gehen − Pause, dazu die Gutschrift). */

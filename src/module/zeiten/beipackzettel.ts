@@ -19,6 +19,7 @@ export const zeitTag: ObjektModell = {
     { name: 'kommen', titel: 'Kommen', art: 'text' },
     { name: 'gehen', titel: 'Gehen', art: 'text' },
     { name: 'pause', titel: 'Pause in Minuten (leer: aus den Zeiten)', art: 'zahl' },
+    { name: 'pausen', titel: 'Pausen (Zeiträume)', art: 'text', verborgen: true },   // [[von, bis], …] in Minuten – im Zeitstrahl gesetzt; leer: Vorgabe
     { name: 'abw', titel: 'Abwesenheit', art: 'auswahl', optionen: [{ wert: '', titel: '–' }, ...ABW.map(([wert, titel]) => ({ wert, titel }))] },
     { name: 'notiz', titel: 'Notiz', art: 'text' },
     { name: 'bestaetigt', titel: 'Bestätigt am', art: 'text' },

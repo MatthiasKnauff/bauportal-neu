@@ -91,5 +91,19 @@ await a.screenshot({ path: '/tmp/pruef/zeiten-einst.png' });
   await M.locator('.zt-vorschlag').first().getByTitle('Vorschlag übernehmen').click(); await a.waitForTimeout(300);
   ok(await M.locator('.zt-vorschlag').count() === 0 && await zahl('Projekte') === '2:00', 'übernommen: 2:00 Projektzeit');
   await a.screenshot({ path: '/tmp/pruef/zeiten-vorschlag.png' }); }
+// Zeitstrahl (wie bisher): Block im Strahl, ziehen verschiebt im Takt, Vorschlag nach oben ziehen übernimmt, Klick in eine Lücke: Pause
+{ await M.getByRole('button', { name: 'Tag danach' }).click(); await a.waitForTimeout(300);   // 02.12. ist bestätigt: 01.12 → 02.12 → zurück wäre fest; wir bleiben am 02.12.?
+  await M.getByRole('button', { name: 'Tag davor' }).click(); await a.waitForTimeout(300);
+  const blk = M.locator('.zs-bahn').first().locator('.zs-b:not(.zs-p)').first();
+  ok(await blk.count() === 1 && /M-001/.test(await blk.innerText()), 'Zeitstrahl: Block in der Projektfarbe mit Namen');
+  const bb = await blk.boundingBox(), bahn = await M.locator('.zs-bahn').first().boundingBox();
+  const proStunde = bahn.width / ((await M.locator('.zs-stunden span').count()) - 1);
+  await a.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await a.mouse.down(); await a.mouse.move(bb.x + bb.width / 2 + proStunde, bb.y + bb.height / 2, { steps: 6 }); await a.mouse.up(); await a.waitForTimeout(400);
+  ok(/09:00–11:00/.test(await M.locator('.zs-bahn').first().locator('.zs-b:not(.zs-p)').first().innerText()), 'eine Stunde nach rechts gezogen: 09:00–11:00 – ' + (await M.locator('.zs-bahn').first().locator('.zs-b:not(.zs-p)').first().innerText()).replace(/\s+/g, ' '));
+  // Klick in die Lücke um 13 Uhr: Menü mit Pause
+  await a.mouse.click(bahn.x + proStunde * 6.2, bahn.y + bahn.height / 2); await a.waitForTimeout(200);
+  await a.getByRole('menuitem', { name: /Pause hier/ }).click(); await a.waitForTimeout(300);
+  ok(await M.locator('.zs-p').count() === 1, 'Pause im Strahl gesetzt');
+  await a.screenshot({ path: '/tmp/pruef/zeiten-strahl.png' }); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

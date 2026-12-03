@@ -6,7 +6,7 @@ import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Feld, Wert } from '../kern/modell';
 import { heuteIso } from '../kern/datum';
 import { tagAus, tagname, wochentag } from '../module/bauzeitenplan/kalender';
-import { ABW, ARTEN, WIRKUNG, arbeitszeitLesen, dauer, hm, konto, minuten, ordnen, personAus, sollMin, tagRechnen, tage, uhrzeitLesen, type Eintrag, type Tag } from '../module/zeiten/rechnen';
+import { ABW, ARTEN, WIRKUNG, pausenLesen, arbeitszeitLesen, dauer, hm, konto, minuten, ordnen, personAus, sollMin, tagRechnen, tage, uhrzeitLesen, type Eintrag, type Tag } from '../module/zeiten/rechnen';
 import { ANTRAG_ARTEN, ANTRAG_STATUS, ZEIT_EINSTELLUNG_ID } from '../module/zeiten/beipackzettel';
 import { Dialog } from './baukasten/dialog';
 import { vorschlaege, type Puls, type Vorschlag } from '../module/zeiten/vorschlag';
@@ -20,6 +20,7 @@ import { feldAendern } from './baukasten/detailkarte';
 import { hinweis } from './unterbau/meldungen';
 import { projektId } from './projekt';
 import { appOeffnen } from './sprung';
+import { Ablage, Zeitstrahl, bereichVon, type Karte, type StrahlAktionen, type StrahlTag } from './zeitstrahl';
 
 const [tag, setTag] = createSignal(heuteIso());
 const verschoben = (t: string, n: number) => new Date((tagAus(t) + n) * 864e5).toISOString().slice(0, 10);
@@ -35,31 +36,43 @@ const abwName = Object.fromEntries(ABW);
 const tagZeile = (t: string) => lebende('zeit_tag').find((z) => z.werte.tag === t) as Zeile | undefined;
 const zeitenAm = (t: string) => lebende('zeit_eintrag').filter((z) => z.werte.tag === t).sort((a, b) => String(a.werte.von).localeCompare(String(b.werte.von)));
 const alsEintrag = (z: Zeile): Eintrag => ({ id: z.id, von: String(z.werte.von ?? ''), bis: String(z.werte.bis ?? ''), projekt: String(z.werte.projekt ?? ''), art: String(z.werte.art ?? 'sonst'), notiz: String(z.werte.notiz ?? ''), quelle: String(z.werte.quelle ?? 'hand') });
-const alsTag = (z: Zeile | undefined, t: string): Partial<Tag> => (z ? { tag: t, kommen: String(z.werte.kommen ?? ''), gehen: String(z.werte.gehen ?? ''), pause: z.werte.pause == null || z.werte.pause === '' ? null : Number(z.werte.pause), abw: String(z.werte.abw ?? ''), notiz: String(z.werte.notiz ?? ''), bestaetigt: String(z.werte.bestaetigt ?? '') } : { tag: t });
+const alsTag = (z: Zeile | undefined, t: string): Partial<Tag> => (z ? { tag: t, kommen: String(z.werte.kommen ?? ''), gehen: String(z.werte.gehen ?? ''), pause: z.werte.pause == null || z.werte.pause === '' ? null : Number(z.werte.pause), pausen: pausenLesen(z.werte.pausen), abw: String(z.werte.abw ?? ''), notiz: String(z.werte.notiz ?? ''), bestaetigt: String(z.werte.bestaetigt ?? '') } : { tag: t });
 const rechnung = (t: string) => tagRechnen(person(), land(), azBuero(), t, alsTag(tagZeile(t), t), zeitenAm(t).map(alsEintrag));
 
 /** Den Tag eintragen (beim ersten Mal angelegt). */
 function tagSetzen(t: string, werte: Record<string, Wert>, titel: string, dazu: Vorlage[] = []) {
-  const z = tagZeile(t);
-  const v: Vorlage = z ? { objekt: 'zeit_tag', art: 'aendern', objektId: z.id, werte } : { objekt: 'zeit_tag', art: 'anlegen', objektId: neueKennung(), werte: { benutzer: ich().id, tag: t, ...werte } };
-  ausfuehrenMehrere([v, ...dazu], titel);
+  // Tag zuerst: legt ihn ein weiterer Befehl (z. B. Pausen) auch an, gälte er doppelt – die Werte gehen dann zusammen
+  const pz = dazu.find((b) => b.objekt === 'zeit_tag');
+  ausfuehrenMehrere(pz ? [{ ...pz, werte: { ...pz.werte, ...werte } }, ...dazu.filter((b) => b !== pz)] : [tagBefehl(t, werte), ...dazu], titel);
 }
 /** Zeiten des Tages nach einer Änderung neu ordnen (Takt, Überschneidungen, Gleiches verbinden) – ein Schritt, ein Rückgängig. */
 function zeitenSchreiben(t: string, neu: Eintrag[], vorrang: string | undefined, titel: string) {
   const befehle = zeitenBefehle(t, neu, vorrang);
   if (befehle.length) ausfuehrenMehrere(befehle, titel);
 }
-function zeitenBefehle(t: string, neu: Eintrag[], vorrang?: string): Vorlage[] {
+/** Befehle für die Zeiten eines Tages (und seine Pausen): ordnen wie bisher – die gerade geänderte Zeit (vorrang) behält ihre Zeit, dann die
+ *  Pausen, dann der Rest. pausen: neu gesetzt ([] = keine, null = wieder die Vorgabe der Arbeitszeit), undefined = wie sie sind. */
+function zeitenBefehle(t: string, neu: Eintrag[], vorrang?: string, pausen?: [number, number][] | null): Vorlage[] {
   const alt = new Map(zeitenAm(t).map((z) => [z.id, alsEintrag(z)]));
-  const { zeiten, weg } = ordnen(neu, takt(), vorrang);
+  const vorher = pausenLesen(tagZeile(t)?.werte.pausen), P = pausen === undefined ? vorher : pausen;
+  const pseudo: Eintrag[] = (P ?? []).map(([v, b], i) => ({ id: `__p${i}`, von: hm(v), bis: hm(b), projekt: '\u0001', art: '__pause', notiz: '', quelle: 'hand' }));
+  const { zeiten: alle, weg } = ordnen([...neu, ...pseudo], takt(), vorrang);
+  const zeiten = alle.filter((e) => e.art !== '__pause');
   const befehle: Vorlage[] = weg.filter((id) => alt.has(id)).map((id) => ({ objekt: 'zeit_eintrag', art: 'loeschen', objektId: id }));
   for (const e of zeiten) {
     const a = e.id ? alt.get(e.id) : undefined;
     const w = { von: e.von, bis: e.bis, projekt: e.projekt || null, art: e.art, notiz: e.notiz, quelle: e.quelle };
-    if (!a) befehle.push({ objekt: 'zeit_eintrag', art: 'anlegen', objektId: e.id && !alt.has(e.id) ? e.id : neueKennung(), werte: { benutzer: ich().id, tag: t, ...w } });
+    if (!a) befehle.push({ objekt: 'zeit_eintrag', art: 'anlegen', objektId: e.id && !alt.has(e.id) && !e.id.startsWith('__') ? e.id : neueKennung(), werte: { benutzer: ich().id, tag: t, ...w } });
     else { const d = Object.fromEntries(Object.entries(w).filter(([k, v]) => String(a[k as keyof Eintrag] ?? '') !== String(v ?? ''))); if (Object.keys(d).length) befehle.push({ objekt: 'zeit_eintrag', art: 'aendern', objektId: a.id!, werte: d }); }
   }
+  const neuP = P === null ? '' : JSON.stringify(alle.filter((e) => e.art === '__pause').map((e) => [minuten(e.von)!, minuten(e.bis)!]));
+  if (neuP !== String(tagZeile(t)?.werte.pausen ?? '') && (pausen !== undefined || vorher)) befehle.push(tagBefehl(t, { pausen: neuP }));
   return befehle;
+}
+/** Befehl für die Zeile des Tages (beim ersten Mal angelegt). */
+function tagBefehl(t: string, werte: Record<string, Wert>): Vorlage {
+  const z = tagZeile(t);
+  return z ? { objekt: 'zeit_tag', art: 'aendern', objektId: z.id, werte } : { objekt: 'zeit_tag', art: 'anlegen', objektId: neueKennung(), werte: { benutzer: ich().id, tag: t, ...werte } };
 }
 
 const TEXT = (name: string, titel: string): Feld => ({ name, titel, art: 'text' });
@@ -89,6 +102,36 @@ setInterval(() => { if (tag() === heuteIso() && document.visibilityState === 'vi
 const appName = (id: string) => zustand()?.module.find((m) => m.id === id)?.name ?? id;
 const verworfenLesen = (t: string): [number, number][] => { try { const v = JSON.parse(String(tagZeile(t)?.werte.verworfen || '[]')) as [number, number][]; return Array.isArray(v) ? v : []; } catch { return []; } };
 
+const projektName = (id: string) => [sicht.projekt?.[id]?.werte.nummer, sicht.projekt?.[id]?.werte.name].filter(Boolean).join(' ') || 'Projekt';
+const artName = (a: string) => ARTEN.find(([k]) => k === a)?.[1].replace(/^LPh (\d) .*/, 'LPh $1') ?? a;
+/** Kärtchen zum Hineinziehen (wie bisher): das gewählte und die Projekte der letzten zwei Wochen zuerst, dann Büro. */
+const karten = createMemo((): Karte[] => {
+  const grenze = verschoben(heuteIso(), -14), oft = new Map<string, number>();
+  for (const z of lebende('zeit_eintrag')) if (String(z.werte.tag) >= grenze && z.werte.projekt) oft.set(String(z.werte.projekt), (oft.get(String(z.werte.projekt)) ?? 0) + 1);
+  const ids = [...new Set([...(projektId() ? [projektId()!] : []), ...[...oft].sort((a, b) => b[1] - a[1]).map(([id]) => id)])].filter((id) => sicht.projekt?.[id]).slice(0, 7);
+  return [...ids.map((id) => ({ id, titel: projektName(id), projekt: id, art: 'lph5' })), { id: 'buero', titel: 'Büro', projekt: '', art: 'buero' }];
+});
+/** Was der Strahl eines Tages zeigt. */
+function strahlTag(t: string, vorschlaege: Vorschlag[]): StrahlTag {
+  const r = rechnung(t);
+  return { tag: t, heute: t === heuteIso(), fest: r.bestaetigt, takt: takt(), eintraege: zeitenAm(t).map(alsEintrag),
+    vorschlaege: vorschlaege.map((v) => ({ ...v, notiz: '', woher: `🖥 ${v.apps.map(appName).join(', ')} (${v.aktiv} Min. aktiv)` })),
+    pausen: r.pausen, pausenFest: r.pausenFest, kommen: minuten(r.kommen || r.kommenVorgabe), gehen: minuten(r.gehen || r.gehenVorgabe), kommenFest: r.kommenFest, gehenFest: r.gehenFest };
+}
+/** Was der Strahl tun lässt – je ein Schritt mit Rückgängig. */
+function aktionenFuer(t: string): StrahlAktionen {
+  const E = () => zeitenAm(t).map(alsEintrag);
+  return {
+    zeit: (id, von, bis) => { const b = zeitenBefehle(t, E().map((e) => (e.id === id ? { ...e, von: hm(von), bis: hm(bis) } : e)), id); if (b.length) ausfuehrenMehrere(b, 'Zeit verschoben'); },
+    neu: (von, bis, projekt, art, notiz = '') => { const id = neueKennung(); ausfuehrenMehrere(zeitenBefehle(t, [...E(), { id, von: hm(von), bis: hm(bis), projekt, art, notiz, quelle: 'hand' }], id), 'Zeit eingetragen'); },
+    loeschen: (id) => ausfuehren({ objekt: 'zeit_eintrag', art: 'loeschen', objektId: id }, 'Zeit gelöscht'),
+    vorschlag: (v, von, bis) => { const id = neueKennung(); ausfuehrenMehrere(zeitenBefehle(t, [...E(), { ...v, id, von: hm(von), bis: hm(bis), notiz: '' }], id), 'Vorschlag übernommen'); },
+    verwerfen: (v) => tagSetzen(t, { verworfen: JSON.stringify([...verworfenLesen(t), [minuten(v.von), minuten(v.bis)]]) }, 'Vorschlag verworfen'),
+    pausen: (P, titel) => ausfuehrenMehrere(zeitenBefehle(t, E(), P && P.length ? '__p' + (P.length - 1) : undefined, P), titel),
+    kommenGehen: (k, m) => tagSetzen(t, { [k]: hm(m) }, k === 'kommen' ? `Kommen auf ${hm(m)}` : `Gehen auf ${hm(m)}`),
+  };
+}
+
 function MeinTag(_: Mitte) {
   const r = createMemo(() => rechnung(tag()));
   const zeiten = createMemo(() => zeitenAm(tag()).map(alsEintrag));
@@ -97,7 +140,7 @@ function MeinTag(_: Mitte) {
     const j = p.jetzt.startsWith(tag()) ? Number(p.jetzt.slice(11, 13)) * 60 + Number(p.jetzt.slice(14, 16)) + 1 : null;
     return vorschlaege(p.pulse, zeiten(), verworfenLesen(tag()), takt(), j);
   });
-  const uebernehmen = (v: Vorschlag[]) => { const id = neueKennung(); ausfuehrenMehrere(zeitenBefehle(tag(), [...zeiten(), ...v.map((x, i) => ({ ...x, id: i ? neueKennung() : id, notiz: '' }))]), v.length === 1 ? 'Vorschlag übernommen' : `${v.length} Vorschläge übernommen`); };
+  const uebernehmen = (v: Vorschlag[]) => { const id = neueKennung(); ausfuehrenMehrere(zeitenBefehle(tag(), [...zeiten(), ...v.map((x, i) => ({ ...x, id: i ? neueKennung() : id, notiz: '' }))], v.length === 1 ? id : undefined), v.length === 1 ? 'Vorschlag übernommen' : `${v.length} Vorschläge übernommen`); };
   const verwerfen = (v: Vorschlag) => tagSetzen(tag(), { verworfen: JSON.stringify([...verworfenLesen(tag()), [minuten(v.von), minuten(v.bis)]]) }, 'Vorschlag verworfen');
   const k = createMemo(() => konto(person(), land(), lebende('zeit_tag').map((z) => alsTag(z, String(z.werte.tag))), heuteIso(), new Set(lebende('zeit_eintrag').map((z) => String(z.werte.tag)))));
   const fest = () => r().bestaetigt;
@@ -135,6 +178,8 @@ function MeinTag(_: Mitte) {
       </div>
       <Show when={k().offen.length}><p class="kos-hinweis" role="note">{k().offen.length} {k().offen.length === 1 ? 'Tag ist' : 'Tage sind'} noch nicht bestätigt:{' '}
         <For each={k().offen.slice(0, 6)}>{(t) => <button type="button" class="knopf klein" onClick={() => setTag(t)}>{tagname(t)}</button>}</For></p></Show>
+      <Zeitstrahl d={strahlTag(tag(), vor())} bereich={bereichVon([strahlTag(tag(), vor())])} projektName={projektName} artName={artName} projekte={karten} aktionen={aktionenFuer(tag())} />
+      <Show when={!r().bestaetigt}><Ablage karten={[...karten(), { id: 'pause', titel: 'Pause', projekt: '', art: '', pause: true }]} /></Show>
       <div class="zt-arbeitszeit" role="group" aria-label="Arbeitszeit">
         <label>Kommen <Uhr titel="Kommen" wert={tagZeile(tag())?.werte.kommen as string ?? ''} vorgabe={r().kommen || r().kommenVorgabe} gesperrt={fest()} onWert={(w) => tagSetzen(tag(), { kommen: w }, 'Kommen eingetragen')} /></label>
         <label>Gehen <Uhr titel="Gehen" wert={tagZeile(tag())?.werte.gehen as string ?? ''} vorgabe={r().gehen || r().gehenVorgabe} gesperrt={fest()} onWert={(w) => tagSetzen(tag(), { gehen: w }, 'Gehen eingetragen')} /></label>
@@ -194,6 +239,13 @@ function Woche(_: Mitte) {
         <button type="button" class="knopf klein" aria-label="Woche davor" onClick={() => setTag(verschoben(tag(), -7))}>◀</button>
         <b class="zt-datum">Woche {tagname(montag())} – {tagname(verschoben(montag(), 6))}</b>
         <button type="button" class="knopf klein" aria-label="Woche danach" onClick={() => setTag(verschoben(tag(), 7))}>▶</button>
+      </div>
+      <div class="zt-wstrahl">
+        <For each={tageW()}>{(r) => <div class="zt-wzeile">
+          <button type="button" class="knopf-link" onClick={() => { setTag(r.tag); appOeffnen('zeiten', 'tag'); }}>{tagname(r.tag)}<small>{r.feiertag || (r.abw ? abwName[r.abw] : '')}</small></button>
+          <Zeitstrahl d={strahlTag(r.tag, [])} bereich={bereichVon(tageW().map((x) => strahlTag(x.tag, [])))} klein projektName={projektName} artName={artName} projekte={karten} aktionen={aktionenFuer(r.tag)} />
+          <span class="klein-text">{r.kommen && r.gehen ? `${r.kommen}–${r.gehen}` : ''} <b>{dauer(r.ist)}</b></span>
+        </div>}</For>
       </div>
       <table class="kos-zeilen" ref={spaltenZiehbar('zeiten.woche')} aria-label="Woche">
         <thead><tr><th data-spalte="tag">Tag</th><th data-spalte="zeit">Kommen – Gehen</th><th data-spalte="pause" class="z">Pause</th><th data-spalte="soll" class="z">Soll</th><th data-spalte="ist" class="z">Ist</th><th data-spalte="stand">Stand</th></tr></thead>

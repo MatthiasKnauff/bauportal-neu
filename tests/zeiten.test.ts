@@ -88,3 +88,11 @@ test('Vorschläge aus dem Puls: je Viertelstunde das Meiste, kurze Blöcke gehen
   // heute: nichts in der Zukunft
   assert.deepEqual(vorschlaege(pulse, [], [], 15, 620).map((x) => x.bis), ['10:00', '10:15']);
 });
+
+test('Pausen als Zeiträume: zählen nur zwischen Kommen und Gehen, mindestens gesetzlich; Vorgabe der Arbeitszeit erst mit Zeiten', () => {
+  const T = { tag: '2026-12-03', kommen: '09:00', gehen: '11:00', pausen: [[780, 810]] as [number, number][] };
+  assert.equal(tagRechnen(P, 'NW', ARBEITSZEIT_AB_WERK, '2026-12-03', T, []).arbeit, 120);
+  const v = tagRechnen(P, 'NW', ARBEITSZEIT_AB_WERK, '2026-12-03', { tag: '2026-12-03' }, [e('a', '08:00', '12:00'), e('b', '14:00', '16:30')]);
+  assert.deepEqual([v.pausen, v.pausenFest, v.pause], [[[780, 810]], false, 30], 'Vorgabe 13:00–13:30 (wie bisher: mit Pausen-Zeitraum zählt nur er, mindestens gesetzlich)');
+  assert.deepEqual(tagRechnen(P, 'NW', ARBEITSZEIT_AB_WERK, '2026-12-03', { tag: '2026-12-03' }, []).pausen, []);
+});
