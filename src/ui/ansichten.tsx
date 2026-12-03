@@ -80,7 +80,7 @@ import { ArbeitszeitTabelle, ZEITEN_MITTE, ZEITEN_OBEN, ZeitenHandy } from './ze
 import { HONORAR_KARTE, HONORAR_MITTE } from './honorar';
 import { AKQUISE_KARTE, AKQUISE_MITTE, AkquiseDateien } from './akquise';
 import { PERSONAL_KARTE, PERSONAL_MITTE, PersonalAkte } from './personal';
-import { WAERMESCHUTZ_MITTE, WAERMESCHUTZ_OBEN, WS_BAUTEIL } from './waermeschutz';
+import { WAERMESCHUTZ_MITTE, WAERMESCHUTZ_OBEN, WS_BAUTEIL, WS_KATALOG } from './waermeschutz';
 import { LvDetailsOben, LvDetailsUnten, AngebotSumme, AuftragKarte, GliederungUeberblick, ProjektUeberblick, Kostenkontrolle, Nachverfolgen, Versand, LvUeberblick, BieterKnopf, GliederungNachtrag, MengeAusRechenweg, PositionBilder, PositionSchalter, PositionSumme, Quellverweis, ZuschlagAuf } from './ava';
 import { RechnungLeiter, Rechnungen } from './rechnungen';
 import { AvaHandy } from './avahandy';
@@ -448,6 +448,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
   },
   aufbau: { kartenZusatz: (z) => <AufbauSchichten aufbau={z} /> },
   ws_bauteil: WS_BAUTEIL,
+  ws_katalog: WS_KATALOG,
   nachricht: { kartenZusatz: (z) => <NachrichtAnhaenge nachricht={z} /> },
   // Fehler & Fragen: das Bildschirmfoto der Meldung (verkleinert, nur für den Bereich „System“)
   meldung: { kartenZusatz: (z) => <Show when={z.werte.bild === true}><img class="meldung-bild" src={`/api/meldung/${z.id}/bild`} alt="Bildschirmfoto zur Meldung" /></Show> },

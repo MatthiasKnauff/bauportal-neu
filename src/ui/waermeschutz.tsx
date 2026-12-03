@@ -163,30 +163,62 @@ function Glaser(p: { z: WsZeile }) {
   );
 }
 
-/** Neuer Aufbau im Gebäudemodell für dieses Bauteil (in der geltenden Version) – die Schichten trägt man danach hier ein. */
+/** Was zu einem neuen Aufbau gehört: Name und Schichten (Werte einer aufbau_schicht, ohne Zusammenhang) – aus einem Muster oder dem Bauteilkatalog. */
+interface Vorlage { name: string; schichten: Werte[]; titel: string }
+const ZUSAMMENHANG = ['projekt', 'version', 'aufbau', 'reihe', 'kennung', 'teile'];
+/** Ein Musteraufbau als Vorlage – die Baustoffe kommen aus dem Katalog (fehlt einer: null). */
+function ausMuster(m: Muster): Vorlage | null {
+  const stoff = new Map(lebende('baustoff').map((x) => [String(x.werte.kennung ?? ''), x]));
+  if (musterBaustoffe(m).some((k) => !stoff.has(baustoffKennung(k)))) return null;
+  return { name: m.name, titel: `Musteraufbau „${m.name}“ übernommen`, schichten: aufbauSchichten(m).map((x) => {
+    const st = stoff.get(baustoffKennung(x.b))!;
+    return { material: String(st.werte.name ?? ''), dicke: x.d, baustoff: st.id, ...(x.gefach ? { gefach_baustoff: stoff.get(baustoffKennung(x.gefach.b))!.id, gefach_breite: x.gefach.breite, gefach_abstand: x.gefach.abstand } : {}) };
+  }) };
+}
+const katalogSchichten = (k: Zeile): Werte[] => { try { const L = JSON.parse(String(k.werte.schichten || '[]')) as Werte[]; return Array.isArray(L) ? L : []; } catch { return []; } };
+const ausKatalog = (k: Zeile): Vorlage => ({ name: String(k.werte.name ?? ''), titel: `Aufbau „${String(k.werte.name ?? '')}“ aus dem Bauteilkatalog`, schichten: katalogSchichten(k) });
+
 const ART_VON_TYP: Record<string, string> = { wand: 'aussenwand', steildach: 'dach', flachdach: 'dach', ogd: 'decke', kellerdecke: 'decke', decke_aussen: 'decke', bodenplatte: 'bodenplatte', erdwand: 'aussenwand', innenwand: 'innenwand' };
-/** Neuer Aufbau im Gebäudemodell für dieses Bauteil (in der geltenden Version) – leer (die Schichten trägt man danach hier ein) oder als
- *  Musteraufbau mit seinen Schichten (wie bisher „＋ Bauteil … als Musteraufbau“; Baustoffe aus dem Katalog). */
-function aufbauAnlegen(b: Zeile, muster?: Muster) {
+/** Neuer Aufbau im Gebäudemodell für dieses Bauteil (in der geltenden Version) – leer (die Schichten trägt man danach hier ein) oder aus
+ *  einer Vorlage mit ihren Schichten (wie bisher „＋ Bauteil … als Musteraufbau oder aus dem Bauteilkatalog des Büros“). */
+function aufbauAnlegen(b: Zeile, vorlage?: Vorlage) {
   const pr = String(b.werte.projekt ?? ''), v = modellVersion(pr);
   if (!v) { hinweis('Für das Projekt gibt es noch kein Gebäudemodell – erst dort eine Version anlegen.'); return; }
-  const stoff = new Map(lebende('baustoff').map((x) => [String(x.werte.kennung ?? ''), x]));
-  if (muster && musterBaustoffe(muster).some((k) => !stoff.has(baustoffKennung(k)))) {
-    hinweis('Die Baustoffe des Musters fehlen im Katalog – unter Verwaltung → Updates die Baustoffe einspielen.', { art: 'fehler' }); return;
-  }
   const id = neueKennung(), typ = String(b.werte.typ), fest = { projekt: pr, version: v.id };
-  const schichten = (muster ? aufbauSchichten(muster) : []).map((x, i) => {
-    const st = stoff.get(baustoffKennung(x.b))!;
-    return { objekt: 'aufbau_schicht', art: 'anlegen' as const, objektId: neueKennung(), werte: { ...fest, aufbau: id, reihe: i + 1, material: String(st.werte.name ?? ''), dicke: x.d, baustoff: st.id,
-      ...(x.gefach ? { gefach_baustoff: stoff.get(baustoffKennung(x.gefach.b))!.id, gefach_breite: x.gefach.breite, gefach_abstand: x.gefach.abstand } : {}) } };
-  });
-  ausfuehrenMehrere([{ objekt: 'aufbau', art: 'anlegen', objektId: id, werte: { ...fest, name: muster?.name ?? String(b.werte.name || typTitel(typ)), art: ART_VON_TYP[typ] ?? '' } }, ...schichten,
-    { objekt: 'ws_bauteil', art: 'aendern', objektId: b.id, werte: { aufbau: id } }], muster ? `Musteraufbau „${muster.name}“ übernommen` : 'Aufbau für das Bauteil anlegen');
+  const schichten = (vorlage?.schichten ?? []).map((w, i) => ({ objekt: 'aufbau_schicht', art: 'anlegen' as const, objektId: neueKennung(), werte: { ...w, ...fest, aufbau: id, reihe: i + 1 } }));
+  ausfuehrenMehrere([{ objekt: 'aufbau', art: 'anlegen', objektId: id, werte: { ...fest, name: vorlage?.name ?? String(b.werte.name || typTitel(typ)), art: ART_VON_TYP[typ] ?? '' } }, ...schichten,
+    { objekt: 'ws_bauteil', art: 'aendern', objektId: b.id, werte: { aufbau: id } }], vorlage?.titel ?? 'Aufbau für das Bauteil anlegen');
 }
-/** Musteraufbau wählen: die zur Art des Bauteils oben, die übrigen über die Suche. */
-function MusterWahl(p: { b: Zeile }) {
-  const typ = () => String(p.b.werte.typ), opt = (passt: boolean) => MUSTER.map((x, i) => ({ x, i })).filter(({ x }) => (x.typ === typ()) === passt).map(({ x, i }) => ({ wert: String(i), titel: `${x.gruppe} – ${x.name}` }));
-  return <Auswahlliste titel="Musteraufbau" platzhalter="Musteraufbau …" wert={null} optionen={opt(true)} weitere={{ titel: 'Andere Bauteile', optionen: opt(false) }} onWert={(w) => aufbauAnlegen(p.b, MUSTER[Number(w)])} />;
+/** Musteraufbau oder Aufbau aus dem Bauteilkatalog des Büros wählen: die zur Art des Bauteils oben, die übrigen über die Suche. */
+function VorlageWahl(p: { b: Zeile }) {
+  const typ = () => String(p.b.werte.typ), katalog = () => lebende('ws_katalog');
+  const opt = (passt: boolean) => [
+    ...katalog().filter((k) => (k.werte.typ === typ()) === passt).map((k) => ({ wert: `k:${k.id}`, titel: `Bauteilkatalog des Büros – ${String(k.werte.name ?? '')}` })),
+    ...MUSTER.map((x, i) => ({ x, i })).filter(({ x }) => (x.typ === typ()) === passt).map(({ x, i }) => ({ wert: `m:${i}`, titel: `${x.gruppe} – ${x.name}` }))];
+  const waehlen = (w: string) => {
+    if (w.startsWith('k:')) { const k = sicht.ws_katalog?.[w.slice(2)]; if (k) aufbauAnlegen(p.b, ausKatalog(k)); return; }
+    const v = ausMuster(MUSTER[Number(w.slice(2))]!);
+    if (!v) { hinweis('Die Baustoffe des Musters fehlen im Katalog – unter Verwaltung → Updates die Baustoffe einspielen.', { art: 'fehler' }); return; }
+    aufbauAnlegen(p.b, v);
+  };
+  return <Auswahlliste titel="Musteraufbau oder Bauteilkatalog" platzhalter="Musteraufbau oder Katalog …" wert={null} optionen={opt(true)} weitere={{ titel: 'Andere Bauteile', optionen: opt(false) }} onWert={waehlen} />;
+}
+/** Den Aufbau eines Bauteils in den Bauteilkatalog des Büros übernehmen (wie bisher) – die neue Karte zeigt ihn zum Umbenennen. */
+function inDenKatalog(b: Zeile, a: Zeile) {
+  const id = neueKennung(), schichten = lebende('aufbau_schicht').filter((x) => x.werte.aufbau === a.id).sort((x, y) => Number(x.werte.reihe) - Number(y.werte.reihe))
+    .map((x) => Object.fromEntries(Object.entries(x.werte).filter(([k, w]) => !ZUSAMMENHANG.includes(k) && w != null && w !== '')));
+  ausfuehren({ objekt: 'ws_katalog', art: 'anlegen', objektId: id, werte: { name: String(a.werte.name ?? ''), typ: String(b.werte.typ ?? ''), herkunft: projektTitel(String(b.werte.projekt ?? '')), schichten: JSON.stringify(schichten) } },
+    `„${String(a.werte.name ?? '')}“ in den Bauteilkatalog übernommen`);
+  karteOeffnen({ objekt: 'ws_katalog', id, titel: 'Bauteilkatalog des Büros' });
+}
+const projektTitel = (id: string) => [sicht.projekt?.[id]?.werte.nummer, sicht.projekt?.[id]?.werte.name].filter(Boolean).join(' · ');
+/** Karte eines Katalog-Aufbaus: die Schichten (wie im Plan) zum Nachsehen. */
+function KatalogSchichten(p: { k: Zeile }) {
+  const stoffName = (id: unknown) => String(sicht.baustoff?.[String(id ?? '')]?.werte.name ?? '');
+  return <table class="kos-zeilen" aria-label="Schichten"><thead><tr><th>Schicht (außen → innen, Decken oben → unten)</th><th class="zahl">Dicke cm</th><th>Baustoff</th><th>Gefach</th></tr></thead>
+    <tbody><For each={katalogSchichten(p.k)} fallback={<tr><td colspan="4" class="still-text">Keine Schichten.</td></tr>}>{(x) =>
+      <tr><td>{String(x.material ?? '')}</td><td class="zahl">{de(Number(x.dicke) || 0, 2)}</td><td>{stoffName(x.baustoff)}</td>
+        <td>{x.gefach_baustoff ? `${stoffName(x.gefach_baustoff)} ${de(Number(x.gefach_breite) || 0, 1)}/${de(Number(x.gefach_abstand) || 0, 1)} cm` : ''}</td></tr>}</For></tbody></table>;
 }
 
 function BauteilBauphysik(p: { b: Zeile }) {
@@ -197,13 +229,14 @@ function BauteilBauphysik(p: { b: Zeile }) {
   return (
     <Show when={z()}>{(x) => <>
       <Show when={!ohneSchichten(x().typ)}>
-        <Show when={aufbau() && !aufbau()!.geloescht ? aufbau() : undefined} fallback={<p class="still-text">Oben einen Aufbau aus dem Gebäudemodell wählen{schreiben() ? ' oder ' : '.'}<Show when={schreiben()}><button type="button" class="knopf klein" onClick={() => aufbauAnlegen(p.b)}>Neuer Aufbau</button> oder <span class="ws-muster"><MusterWahl b={p.b} /></span></Show></p>}>
+        <Show when={aufbau() && !aufbau()!.geloescht ? aufbau() : undefined} fallback={<p class="still-text">Oben einen Aufbau aus dem Gebäudemodell wählen{schreiben() ? ' oder ' : '.'}<Show when={schreiben()}><button type="button" class="knopf klein" onClick={() => aufbauAnlegen(p.b)}>Neuer Aufbau</button> oder <span class="ws-muster"><VorlageWahl b={p.b} /></span></Show></p>}>
           {(a) => <>
             <Unterliste titel="Schichten (wie im Plan: außen → innen, Decken oben → unten)" objekt="aufbau_schicht" fest={{ projekt: a().werte.projekt ?? null, version: a().werte.version ?? null, aufbau: a().id }}
               haupt="material" neben={['dicke', 'baustoff', 'lambda', 'mu']} platzhalter="Schicht eingeben und Enter"
               zusatz={(s) => <button type="button" class="knopf klein still" title="Gefach (Sparren, Ständer, Balken): zweiter Baustoff mit Breite und Abstand"
                 onClick={() => karteOeffnen({ objekt: 'aufbau_schicht', id: s.id, titel: `Gefach – ${String(s.werte.material || 'Schicht')}`, nurGruppen: ['Gefach'] })}>{s.werte.gefach_baustoff ? 'Gefach ✓' : 'Gefach …'}</button>} />
-            <p class="still-text klein-text">Der Aufbau „{String(a().werte.name ?? '')}“ gehört zum Gebäudemodell – geänderte Schichten gelten überall, wo er verwendet wird (Kosten, Ausschreibung).</p>
+            <p class="still-text klein-text">Der Aufbau „{String(a().werte.name ?? '')}“ gehört zum Gebäudemodell – geänderte Schichten gelten überall, wo er verwendet wird (Kosten, Ausschreibung).
+              <Show when={darf('ws_katalog', 'schreiben')}> <button type="button" class="knopf klein still" onClick={() => inDenKatalog(p.b, a())}>In den Bauteilkatalog …</button></Show></p>
           </>}
         </Show>
       </Show>
@@ -263,6 +296,8 @@ export const WAERMESCHUTZ_MITTE: Record<string, Anpassung> = {
         grundlagen(lebende('ws_nachweis').find((n) => n.werte.version === v)?.werte).vorhaben === 'neubau'); } }] : [])],
   },
 };
+/** Karte eines Aufbaus im Bauteilkatalog des Büros: seine Schichten. */
+export const WS_KATALOG: Anpassung = { kartenZusatz: (z) => <KatalogSchichten k={z} /> };
 /** Stellschrauben des Objekts: Karte mit Schichten und Ergebnis; neues Bauteil mit Kürzel und Maßnahme wie bisher. */
 export const WS_BAUTEIL: Anpassung = {
   kartenZusatz: (z) => <BauteilBauphysik b={z} />,

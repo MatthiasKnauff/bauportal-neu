@@ -64,6 +64,20 @@ export const wsBauteil: ObjektModell = {
   ],
 };
 
+/** Bauteilkatalog des Büros (wie bisher): eigene Aufbauten zum Wiederverwenden – aus dem Aufbau eines Bauteils übernommen, an einem
+ *  anderen Bauteil (auch in einem anderen Projekt) wieder als Aufbau im Gebäudemodell angelegt. Die Schichten stehen als Liste darin. */
+export const wsKatalog: ObjektModell = {
+  name: 'ws_katalog', titel: 'Aufbau im Bauteilkatalog', titelMehrzahl: 'Bauteilkatalog des Büros', anzeigeFeld: 'name', sortierFeld: 'name',
+  rechte: { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung', 'mitarbeiter'] },
+  felder: [
+    { name: 'name', titel: 'Bezeichnung', art: 'text', pflicht: true, inListe: true, breite: 360, gruppe: 'Aufbau' },
+    { name: 'typ', titel: 'Art', art: 'auswahl', inListe: true, breite: 190, gruppe: 'Aufbau', optionen: TYPEN.filter((t) => t.wert !== 'fenster' && t.wert !== 'tuer').map((t) => ({ wert: t.wert, titel: t.titel })) },
+    { name: 'herkunft', titel: 'übernommen aus', art: 'text', inListe: true, breite: 240, gruppe: 'Aufbau' },
+    { name: 'schichten', titel: 'Schichten', art: 'text', verborgen: true, grenze: 20000 },
+    { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Notiz' },
+  ],
+};
+
 export const waermeschutz: Beipackzettel = {
   id: 'waermeschutz',
   zeichen: 'waermeschutz',
@@ -73,7 +87,7 @@ export const waermeschutz: Beipackzettel = {
   beschreibung: 'Bauteilnachweis: U-Wert mit Gefachen, Tauwasser (Glaser), Mindestwärmeschutz, sommerlicher Wärmeschutz und Nachweis nach GModG Anlage 7 – auf den Aufbauten des Gebäudemodells.',
   braucht: ['projekte', 'gebaeudemodell', 'kataloge'],
   handy: 'lesen',
-  objekte: [wsNachweis, wsBauteil],
+  objekte: [wsNachweis, wsBauteil, wsKatalog],
   versionen: [{ bereich: 'waermeschutz', titel: 'Wärmeschutznachweis', wege: ['kopie', 'leer', 'projekt'] }],
   // Nachweis als PDF wie bisher: Deckblatt, Übersicht, je Bauteil Schichten mit λ, R, U gegen die Anforderung, auf Wunsch Temperatur und Glaser
   ausdrucke: [{
@@ -102,5 +116,7 @@ export const waermeschutz: Beipackzettel = {
       hilfe: 'Je Bauteil U-Wert gegen den Höchstwert, Bewertung in fünf Stufen (deutlich besser ≤ 80 % · erfüllt · knapp drüber bis +10 % · nicht erfüllt bis +50 % · weit drüber), Tauwasser und fRsi. Dazu die 10-%-Regel (§ 36 Satz 2): ändert sich höchstens 10 % der Außenwand, gelten die Anforderungen der Anlage 7 nicht.' },
     { id: 'nachweis', titel: 'Nachweis', abschnitt: 'Nachweis', zeichen: 'drucken', objekt: 'ws_nachweis', brauchtProjekt: true,
       hilfe: 'Der Nachweis als PDF: Bauvorhaben und Ergebnis, Übersicht, je Bauteil die Schichten mit λ, R und U gegen die Anforderung – auf Wunsch Temperaturverlauf und Tauwasser. Drucken, Senden und Ablegen im Projektordner (Wärmeschutznachweise) wie bei jedem Ausdruck. Darunter, wann der Nachweis eingereicht wurde.' },
+    { id: 'katalog', titel: 'Bauteilkatalog', abschnitt: 'Büro', zeichen: 'kataloge', objekt: 'ws_katalog', baum: ['typ'],
+      hilfe: 'Aufbauten des Büros zum Wiederverwenden (wie bisher): an einem Bauteil mit „In den Bauteilkatalog …“ übernommen, an einem anderen Bauteil – auch in einem anderen Projekt – über „Musteraufbau oder Katalog …“ wieder als Aufbau im Gebäudemodell angelegt.' },
   ],
 };

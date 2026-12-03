@@ -73,6 +73,20 @@ await bef([{ objekt: 'aufbau_schicht', objektId: s1.id, werte: { dicke: 16 } }],
   ok(am && am.werte.name === 'KS 17,5 + WDVS EPS 035 16 cm' && am.werte.version === gm && am.werte.art === 'aussenwand', `Musteraufbau als Aufbau im Gebäudemodell (${am?.werte.name})`);
   ok(sch.map((x) => `${x.werte.material} ${x.werte.dicke}`).join(' | ') === 'Muster putz_wdvs 0.8 | Muster eps_035 16 | Muster ks_1800 17.5 | Muster putz_kalkgips 1', `Schichten außen → innen mit Baustoff (${sch.map((x) => x.werte.material).join(', ')})`);
   ok(/U = 0,20\d W/.test(await rechts()), `gerechnet: ${(await rechts()).match(/U = [^·]*/)?.[0]}`);
+  // Bauteilkatalog des Büros (wie bisher): Aufbau übernehmen, an einem anderen Bauteil wieder anlegen
+  await a.locator('.platz-rechts').getByRole('button', { name: 'In den Bauteilkatalog …' }).click(); await a.waitForTimeout(1000);
+  const T2 = await snap(), kat = (T2.ws_katalog ?? []).find((k) => !k.geloescht && k.werte.name === 'KS 17,5 + WDVS EPS 035 16 cm');
+  ok(kat && JSON.parse(kat.werte.schichten).length === 4 && kat.werte.typ === 'wand' && /Musterprojekt/.test(kat.werte.herkunft), 'Aufbau im Bauteilkatalog des Büros (4 Schichten, Art, Herkunft)');
+  ok(/Muster eps_035/.test(await a.locator('.dialog, [role="dialog"]').last().innerText().catch(() => '')), 'Karte des Katalog-Aufbaus zeigt die Schichten');
+  await a.locator('[role="dialog"]').last().getByRole('button', { name: /^(OK|Schließen)$/ }).first().click().catch(() => {}); await a.waitForTimeout(400);
+  const nb2 = crypto.randomUUID();
+  await bef([{ objekt: 'ws_bauteil', objektId: nb2, werte: { projekt: pr.id, version: wv, typ: 'wand', name: 'AW Katalog', kurz: 'AW 8', massnahme: '1a' } }]); await a.waitForTimeout(1200);
+  await a.locator('.platz-mitte tbody tr', { hasText: 'AW Katalog' }).click(); await a.waitForTimeout(800);
+  await a.locator('.platz-rechts .ws-muster button').first().click(); await a.waitForTimeout(300);
+  await a.getByRole('option', { name: /^Bauteilkatalog des Büros – KS 17,5/ }).click(); await a.waitForTimeout(1500);
+  const T3 = await snap(), b2 = T3.ws_bauteil.find((b) => b.id === nb2), a2 = T3.aufbau.find((x) => x.id === b2.werte.aufbau);
+  ok(a2 && a2.id !== am.id && T3.aufbau_schicht.filter((x) => !x.geloescht && x.werte.aufbau === a2.id).length === 4 && /U = 0,20\d W/.test(await rechts()), 'aus dem Katalog: neuer Aufbau mit denselben Schichten, gleicher U-Wert');
+  await bef([{ objekt: 'ws_bauteil', objektId: nb2 }], 'loeschen');
   await bef([{ objekt: 'ws_bauteil', objektId: nb }], 'loeschen'); await a.waitForTimeout(800); }
 await a.screenshot({ path: '/tmp/pruef/ws-2.png' });
 
