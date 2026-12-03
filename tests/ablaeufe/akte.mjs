@@ -61,5 +61,15 @@ ok((await ruf('/api/schnappschuss')).d.objekte.akquise.find((x) => x.werte.name 
   const d = a.getByRole('dialog', { name: /Verschieben nach/ }); ok(await d.count() === 1, '„Verschieben nach“ mit dem Projekt');
   await d.getByRole('button', { name: 'Verschieben' }).click(); await a.waitForTimeout(2500);
   ok(existsSync(`${SMB}/${ob}/Anfrage.txt`) && !existsSync(`${SMB}/Akquise/Anbau Müller/Anfrage.txt`), 'Dateien der Akquise im Projektordner'); }
+// Archivieren (wie bisher): Haken und Ordner in einem Schritt – „Akquise/_Archiv/<Ordner>“; Rückgängig holt beides zurück
+{ rmSync(`${SMB}/Akquise/_Archiv/Archivtest`, { recursive: true, force: true }); mkdirSync(`${SMB}/Akquise/Archivtest`, { recursive: true }); writeFileSync(`${SMB}/Akquise/Archivtest/a.txt`, 'x');
+  await bef({ objekt: 'akquise', art: 'anlegen', objektId: randomUUID(), werte: { name: 'Archivtest', ordner: 'Archivtest', stand: 'anfrage', archiviert: false } });
+  await a.goto(B + '/?app=akquise&ansicht=akquisen'); await a.waitForTimeout(1500);
+  await a.locator('.platz-mitte tbody tr:not([aria-hidden])', { hasText: 'Archivtest' }).click(); await a.waitForTimeout(600);
+  await a.getByRole('button', { name: 'Archivieren', exact: true }).click(); await a.waitForTimeout(2500);
+  const aq = () => ruf('/api/schnappschuss').then((r) => r.d.objekte.akquise.find((x) => x.werte.name === 'Archivtest').werte.archiviert);
+  ok(await aq() === true && existsSync(`${SMB}/Akquise/_Archiv/Archivtest/a.txt`) && !existsSync(`${SMB}/Akquise/Archivtest`), 'Archivieren: Haken und Ordner nach „Akquise/_Archiv“');
+  await a.getByRole('button', { name: /Zurück/ }).first().click(); await a.waitForTimeout(2500);
+  ok(await aq() === false && existsSync(`${SMB}/Akquise/Archivtest/a.txt`), 'Rückgängig: wieder unter Akquisen, Ordner zurück'); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

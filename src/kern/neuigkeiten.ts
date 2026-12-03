@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-03-akquise-archiv', zeit: '2026-12-03T21:20', stand: 'NEU', app: 'akquise', titel: 'Akquise: Archivieren mit Ordner',
+    text: '„Archivieren“ in der Karte einer Akquise verschiebt wie bisher auch ihren Ordner nach „Akquise/_Archiv“, „Aus dem Archiv holen“ zurück – in einem Schritt, mit Rückgängig.' },
   { id: '2026-12-03-honorar-versionen', zeit: '2026-12-03T21:10', stand: 'NEU', app: 'honorar', titel: 'Honorar: Versionen des Angebots',
     text: 'Am Auftrag unter der Berechnung wie bisher „Versionen“: „Jetzigen Stand speichern“ hält die Berechnung fest (z. B. „Angebot 1“), weiterrechnen, „Angebot 2“ speichern. Je Version das PDF, „gilt“ für die beauftragte (bei „Auftrag erhalten“ automatisch die neueste) und „Laden“ – der jetzige Stand wird vorher als Version gesichert. Alles mit Rückgängig.' },
   { id: '2026-12-03-aufraeumen-regler', zeit: '2026-12-03T17:48', stand: '02560c5', app: 'adressen', titel: 'Adressen aufräumen: fein · mittel · grob',

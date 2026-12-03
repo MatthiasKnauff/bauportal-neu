@@ -21,7 +21,8 @@ export const akquise: ObjektModell = {
     { name: 'email', titel: 'E-Mail', art: 'email', gruppe: 'Bauherr:in' },
     { name: 'adresse', titel: 'Baustelle (Straße, PLZ Ort)', art: 'text', inListe: true, breite: 220, gruppe: 'Vorhaben' },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Vorhaben' },
-    { name: 'archiviert', titel: 'Archiviert', art: 'ja_nein', inListe: true, breite: 90 },
+    // führt „Archivieren“ in der Karte (verschiebt den Ordner mit, wie bisher)
+    { name: 'archiviert', titel: 'Archiviert', art: 'ja_nein', inListe: true, breite: 90, verborgen: true },
     { name: 'projekt', titel: 'Umgewandelt in', art: 'verweis', ziel: 'projekt', inListe: true, breite: 200 },
     // Ordner auf dem Dateiserver (wie bisher „Akquise/<Ordner>“) – beim ersten Öffnen der Dateien aus dem Namen festgelegt, danach fest
     { name: 'ordner', titel: 'Ordner auf dem Dateiserver', art: 'text', verborgen: true },

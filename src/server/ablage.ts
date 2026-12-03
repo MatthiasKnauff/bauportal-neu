@@ -1,7 +1,7 @@
 // Ablage: Verbindung zum Dateiserver über den Dateidienst (eigener Hilfscontainer, Python).
 // Die Originale bleiben auf dem Dateiserver; das Bauportal reicht nur durch, was der Benutzer am Projekt sehen darf.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
@@ -14,7 +14,7 @@ import type { Modulregister } from '../kern/modul';
 import { alsBenutzer, darf, spalte, tabelle, type Absender, type Db, type Verbindung } from './db';
 
 import { pruefeBereich } from './bereich';
-import { Ablehnung } from './protokoll';
+import { ALLES_GESEHEN, Ablehnung, vorgangAusfuehren } from './protokoll';
 import type { Benutzer } from './anmeldung';
 import { heuteIso } from '../kern/datum';
 import { gleicherInhalt, summeEintragen, summeVon } from './dateisummen';
@@ -226,6 +226,8 @@ export interface Ort { zugang: Zugang; ordner: string; eigen?: boolean; akte?: s
  *  ändern nur, wer Personal pflegt; jedes Öffnen steht im Einsichtsprotokoll (kern_personal_einsicht). */
 export const AKTE_WURZEL = 'Büro/Personal';
 export const AKQUISE_WURZEL = 'Akquise';
+/** Ordner einer Akquise (wie bisher): „Akquise/<Ordner>“, archiviert „Akquise/_Archiv/<Ordner>“ – Archivieren verschiebt den Ordner mit */
+export const akquiseOrdner = (a: { name: string; ordner: string; archiviert?: boolean }) => sauber(AKQUISE_WURZEL, a.archiviert ? '_Archiv' : '', ordnerName(String(a.ordner || a.name || '')) || 'Akquise');
 export const MEIN = 'ich';
 /** Wurzel der Benutzerordner (wie bisher „ordner_benutzer“, GO 19.11.2026): „\\Server\Freigabe[\Pfad]“ = eigene Freigabe, sonst ein
  *  Pfad in der Ablage; leer = Freigabe „Benutzer“ auf dem Server der Ablage. Angemeldet wird mit den Zugangsdaten der Ablage. */
@@ -256,10 +258,9 @@ export async function ortVon(db: Db, wer: Absender, projekt: unknown): Promise<O
     return { zugang: await zugang(db), ordner: sauber(AKTE_WURZEL, n), eigen: true, akte: uid };
   }
   if (typeof projekt === 'string' && projekt.startsWith('akquise:')) {   // Akquise (wie bisher): Dateien unter „Akquise/<Ordner>“, kein Projekt
-    const a = await alsBenutzer(db, wer, async (c) => (await c.query('select name, ordner from "o_akquise" where id = $1 and not geloescht', [istKennung(projekt.slice(8)) ? projekt.slice(8) : null])).rows[0]) as { name: string; ordner: string } | undefined;
+    const a = await alsBenutzer(db, wer, async (c) => (await c.query('select name, ordner, archiviert from "o_akquise" where id = $1 and not geloescht', [istKennung(projekt.slice(8)) ? projekt.slice(8) : null])).rows[0]) as { name: string; ordner: string; archiviert: boolean } | undefined;
     if (!a) throw new Dienstfehler('Die Akquise gibt es nicht oder du darfst sie nicht sehen', 404);
-    const o = ordnerName(String(a.ordner || a.name || '')) || 'Akquise';
-    return { zugang: await zugang(db), ordner: sauber(AKQUISE_WURZEL, o), eigen: true };
+    return { zugang: await zugang(db), ordner: akquiseOrdner(a), eigen: true };
   }
   return { zugang: await zugang(db), ordner: await projektordnerVon(db, wer, projekt) };
 }
@@ -299,7 +300,7 @@ export function dateipfad(p: unknown): string {
 
 const ARTEN: Record<string, string> = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', txt: 'text/plain; charset=utf-8' };
 
-export function ablageRouten(app: FastifyInstance, e: { db: Db; umgebung: string; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
+export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; umgebung: string; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>; nachBefehlen: () => void }): void {
   const { db } = e;
   const nurLesen = e.umgebung === 'test';   // der Testserver verändert die Ablage nie
   const melde = meldeDienstfehler;
@@ -559,6 +560,24 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; umgebung: string
     return { neu, zurueck: s.art === 'kopieren' ? [{ art: 'loeschen', projekt: zielP, pfade: neu }]
       : neu.map((n, i) => ({ art: 'verschieben', projekt: zielP, pfade: [n], ziel: ordnerVon(pfade[i]!), zielProjekt: s.projekt })) };
   };
+  // Akquise archivieren bzw. zurückholen (wie bisher): der Haken und der Ordner auf dem Dateiserver (nach „Akquise/_Archiv“ und zurück)
+  // in einem Schritt – Rückgängig ruft dasselbe umgekehrt. Am Testserver nur der Haken (der Dateiserver wird dort nur gelesen).
+  app.post('/api/akquise/archiv', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+    const b = (req.body ?? {}) as { id?: string; an?: boolean }, wer = req.benutzer!, an = b.an === true;
+    try {
+      if (!(await darf(db, wer, 'akquise', 'schreiben'))) throw new Ablehnung('Archivieren darf, wer die Akquise schreiben darf');
+      const a = await alsBenutzer(db, wer, async (c) => (await c.query('select name, ordner, archiviert from "o_akquise" where id = $1 and not geloescht', [istKennung(b.id) ? b.id : null])).rows[0]) as { name: string; ordner: string; archiviert: boolean } | undefined;
+      if (!a) throw new Ablehnung('Die Akquise gibt es nicht');
+      if (!!a.archiviert === an) return { ok: true };
+      if (!nurLesen) {
+        const z = await zugang(db), von = akquiseOrdner(a), nach = akquiseOrdner({ ...a, archiviert: an });
+        if (await ordnerIn(z, von)) await dienst('/aktion', { zugang: z, art: 'verschieben', pfade: [von], ziel: nach.split('/').slice(0, -1).join('/') });
+      }
+      await vorgangAusfuehren(db, e.register, wer, [{ id: randomUUID(), objekt: 'akquise', art: 'aendern', objektId: String(b.id), werte: { archiviert: an }, gesehen: ALLES_GESEHEN }]);
+      e.nachBefehlen();
+      return { ok: true };
+    } catch (err) { return melde(reply, err); }
+  });
   // Dateien vom Rechner in einen Ordner legen (Drag & Drop oder „Hochladen …“) – Projekt, Mein Ordner, Personalakte; überschrieben wird nie
   app.post('/api/ablage/hochladen', { preHandler: e.nurAngemeldet, bodyLimit: 45 * 1024 * 1024 }, async (req, reply) => {
     const b = (req.body ?? {}) as { projekt?: string; ordner?: string; name?: string; inhalt?: string };

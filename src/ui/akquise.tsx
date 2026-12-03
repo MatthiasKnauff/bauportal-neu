@@ -16,6 +16,7 @@ import { AlleDateien } from './dateien';
 import { Rahmen } from './baukasten/rahmen';
 import { appOeffnen } from './sprung';
 import { nach } from './dateiaktionen';
+import { schrittExtern } from './unterbau/abgleich';
 import { PAPIERKORB } from '../kern/ablageordner';
 import { darf, neueKennung, ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
@@ -81,6 +82,15 @@ export const AkquiseDateien = () => (
   </Show>
 );
 
+/** Archivieren (wie bisher): Haken und Ordner auf dem Dateiserver in einem Schritt am Server, Rückgängig ruft es umgekehrt */
+async function archivieren(z: Zeile, an: boolean) {
+  const los = async (x: boolean) => { await ruf('/api/akquise/archiv', { id: z.id, an: x }); };
+  try {
+    await los(an); hinweis(an ? `„${String(z.werte.name)}“ archiviert.` : `„${String(z.werte.name)}“ wieder unter Akquisen.`);
+    schrittExtern(an ? 'Akquise archiviert' : 'Akquise aus dem Archiv', { zurueck: () => los(!an), wieder: () => los(an) });
+  } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
+}
+
 function AkquiseKarte(p: { z: Zeile }) {
   const [um, setUm] = createSignal(false);
   const u = () => ueberschlaegeVon(p.z.id);
@@ -98,6 +108,10 @@ function AkquiseKarte(p: { z: Zeile }) {
       </Show>
       <Show when={!p.z.werte.projekt && darf('projekt', 'schreiben') && darf('akquise', 'schreiben')}>
         <p><button type="button" class="knopf" onClick={() => setUm(true)}>In ein Projekt umwandeln …</button></p>
+      </Show>
+      <Show when={darf('akquise', 'schreiben')}>
+        <p><button type="button" class="knopf klein" onClick={() => void archivieren(p.z, p.z.werte.archiviert !== true)}>{p.z.werte.archiviert === true ? 'Aus dem Archiv holen' : 'Archivieren'}</button>
+          <span class="still-text klein-text"> {p.z.werte.archiviert === true ? 'zurück unter „Akquisen“ – der Ordner wieder nach „Akquise/“' : 'z. B. nach einer Absage – der Ordner wandert nach „Akquise/_Archiv“'}</span></p>
       </Show>
       <Show when={um()}><Umwandeln z={p.z} onZu={() => setUm(false)} /></Show>
     </div>
