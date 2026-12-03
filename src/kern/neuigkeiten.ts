@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-04-gebaeudeteile-plan', zeit: '2026-12-04T01:50', stand: 'NEU', app: 'bauzeitenplan', titel: 'Bauzeitenplan: Gebäudeteile mit eigenem Ablauf',
+  { id: '2026-12-04-gebaeudeteile-plan', zeit: '2026-12-04T01:50', stand: '9f8fe97', app: 'bauzeitenplan', titel: 'Bauzeitenplan: Gebäudeteile mit eigenem Ablauf',
     text: 'Wie bisher: Hat das Gebäude weitere Teile (Anbau, Aufstockung, Bestand, eigener neuer Teil – im Gebäudemodell an der Gebäudekarte), bekommt im Planungsassistenten jeder Teil seinen eigenen Ablauf nach seinen Angaben, mit „Beginn“ und „fertig“. Planung, Vorbereitung, Abschluss und die Haustechnik, die es nur einmal gibt (Wärmeerzeuger, PV, Hausanschlüsse …), stehen einmal im Block „Gemeinsames“. Die Aufstockung beginnt über dem obersten Geschoss, ohne Erdarbeiten. Die Seite „Ablauf der Teile“ zeigt die Kisten dazu.' },
   { id: '2026-12-04-abgegeben-zurueck', zeit: '2026-12-04T01:00', stand: '8bd2c70', app: 'ava', ansicht: 'nachverfolgen', titel: 'Nachverfolgen: „abgegeben“ änderbar',
     text: 'Der Stand einer Bieter:in lässt sich jetzt auch nach „Angebot abgegeben“ wieder ändern – z. B. zurück auf „will abgeben“, wenn das Angebot doch noch nicht da ist. Der Eingang wird dabei gelöscht.' },
