@@ -15,17 +15,17 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-03-ziehen-dateien', zeit: '2026-12-03T15:25', stand: 'NEU', app: 'dateien', ansicht: 'alle', titel: 'Pläne & Dateien: Ziehen wie bisher',
+  { id: '2026-12-03-ziehen-dateien', zeit: '2026-12-03T15:25', stand: '7ba669d', app: 'dateien', ansicht: 'alle', titel: 'Pläne & Dateien: Ziehen wie bisher',
     text: 'In „Alle Dateien“ Kacheln oder Zeilen (auch mehrere markierte) auf einen Ordner im Baum ziehen: verschiebt, mit Strg kopiert – zugeklappte Ordner klappen nach kurzem Halten auf, alles mit Rückgängig. In „Pläne“ eine Datei vom Rechner auf einen Plan ziehen: das Ablegen schlägt den Ordner dieses Plans vor. Links stehen wieder die Zahlen: Pläne · Planversandliste · Alle Dateien.' },
-  { id: '2026-12-03-leistungsfenster', zeit: '2026-12-03T15:10', stand: 'NEU', app: 'bauzeitenplan', ansicht: 'plan', titel: 'Bauzeitenplan: Leistungsinformationen wie bisher',
+  { id: '2026-12-03-leistungsfenster', zeit: '2026-12-03T15:10', stand: '7ba669d', app: 'bauzeitenplan', ansicht: 'plan', titel: 'Bauzeitenplan: Leistungsinformationen wie bisher',
     text: 'Doppelklick auf eine Leistung öffnet wieder das bewegliche Fenster „Leistungsinformationen“: Reiter Allgemein · Vorgänger · Abschnitte · Notizen, der Kasten „Zeit und Stand“ (Dauer, Fortschritt mit Schieber, später fertig um … mit Grund), Anfang nicht früher als mit dem berechneten Zeitraum, Gewerk, Balkenfarbe, Unternehmer:in und Gesamtpuffer. ↑ ↓ blättert; unten Rückgängig · OK · Abbrechen. Bei einer Leistungsgruppe stehen Dauer und % aus ihren Leistungen.' },
-  { id: '2026-12-03-apps-menue', zeit: '2026-12-03T14:55', stand: 'NEU', titel: 'Apps-Menü wie bisher',
+  { id: '2026-12-03-apps-menue', zeit: '2026-12-03T14:55', stand: '7ba669d', titel: 'Apps-Menü wie bisher',
     text: 'Das Menü mit den Apps (die neun Punkte oben rechts) wieder in der gewohnten Reihenfolge und dunkel wie die Kopfleiste; die offene App ist hervorgehoben, das kleine Eck rechts oben an jeder App öffnet sie in einem neuen Tab. Neu darin: „LV-Nachverfolgung“.' },
-  { id: '2026-12-03-rand', zeit: '2026-12-03T14:45', stand: 'NEU', titel: 'Überall der gleiche Rand in der Mitte',
+  { id: '2026-12-03-rand', zeit: '2026-12-03T14:45', stand: '7ba669d', titel: 'Überall der gleiche Rand in der Mitte',
     text: 'Der Inhalt in der Mitte hat jetzt in allen Apps denselben Abstand zum Rand – auch in Mein Konto und den Einstellungen der Verwaltung.' },
-  { id: '2026-12-03-alle-dateien', zeit: '2026-12-03T14:35', stand: 'NEU', app: 'dateien', ansicht: 'alle', titel: 'Alle Dateien wie bisher',
+  { id: '2026-12-03-alle-dateien', zeit: '2026-12-03T14:35', stand: '7ba669d', app: 'dateien', ansicht: 'alle', titel: 'Alle Dateien wie bisher',
     text: 'Links der Ordnerbaum mit der Zahl der Dateien (mit Unterordnern), oben „mit Unterordnern / nur dieser Ordner“, die Kacheln nach „Diese Woche · Dieser Monat · Älter“. Rechts in den Details, was in der Datei steht (Aufnahme und Kamera eines Fotos, der Ort mit der nächsten Baustelle, Seiten und Format eines PDFs) und „Pfad kopieren“. Dateien ändern wie bisher: rechte Maustaste, Strg+C/X/V, F2, Entf – Kopieren und Verschieben auch in ein anderes Projekt, Löschen in den Papierkorb (30 Tage, Wiederherstellen), alles mit Rückgängig. Am Testserver nur zum Ansehen.' },
-  { id: '2026-12-03-plaene-mehr', zeit: '2026-12-03T14:30', stand: 'NEU', app: 'dateien', ansicht: 'plaene', titel: 'Pläne: Kennung, unterschrieben, Plotauftrag',
+  { id: '2026-12-03-plaene-mehr', zeit: '2026-12-03T14:30', stand: '7ba669d', app: 'dateien', ansicht: 'plaene', titel: 'Pläne: Kennung, unterschrieben, Plotauftrag',
     text: 'Die Kennung steht als Marke vor der Plannummer, Variante/Typ in der zweiten Zeile; „✍ unterschrieben“ statt „📌 markiert“, wenn auf dem Plan unterschrieben wurde. „Ordner …“ mit Alle/Keine und der Zahl der abgewählten Ordner. Der Plotauftrag ist übersichtlicher: Ausführung · Lieferung · Hinweis, unten die Kurzfassung.' },
   { id: '2026-12-03-ordnerliste', zeit: '2026-12-03T13:55', stand: '1f64e8f', app: 'dateien', ansicht: 'plaene', titel: 'Pläne und Dateien öffnen sofort',
     text: 'Wie bisher aus der gespeicherten Liste des Projektordners – „Stand …“ steht neben der Zahl der Pläne bzw. Dateien. Eingelesen wird regelmäßig im Hintergrund, und nach allem, was über das Bauportal abgelegt oder verschoben wird, beim nächsten Öffnen; „Neu einlesen“ liest den Ordner sofort (die Liste bleibt dabei stehen).' },
