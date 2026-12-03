@@ -23,6 +23,7 @@ import { eur, lvZeiger, setLvZeiger } from './lvbearbeiten';
 import { LvListe } from './lvliste';
 import { abschliessen, aufmassVon, epVon, leistungJetzt, neueRechnung, rechnungenVon, setRechnungWahl, zeilenDer, zuruecknehmbar, zuruecknehmen } from './rechnungpruefen';
 import { rechnungEinlesen } from './rechnungeinlesen';
+import { RechnungImDokument } from './rechnungdokument';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht, wirksameWerte } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
@@ -275,6 +276,7 @@ function RechnungKarte(p: { r: Zeile; rechnungen: Zeile[] }): JSX.Element {
       <Kopf r={p.r} />
       <h3>Prüfen</h3><Pruefweg r={p.r} />
       <Leistung r={p.r} zumAufmass={() => { setRechnungWahl(p.r.id); app?.onReiter('aufmass'); }} />
+      <RechnungImDokument r={p.r} />
       <Abzuege r={p.r} />
       <h3>Freigabe</h3><Freigabe r={p.r} />
       <Show when={p.r.werte.abgelegt}><p class="re-abgelegt">📁 Geprüft abgelegt: <code>{String(p.r.werte.abgelegt)}</code></p></Show>

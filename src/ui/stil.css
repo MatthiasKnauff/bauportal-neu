@@ -1776,6 +1776,12 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .re-karte { max-width: calc(980 * var(--px)); padding: calc(14 * var(--px)) calc(16 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(10 * var(--px)) * var(--rund)); background: var(--flaeche); }
 .re-karte h2 { display: flex; align-items: baseline; gap: calc(10 * var(--px)); flex-wrap: wrap; margin: 0 0 calc(10 * var(--px)); font-size: calc(18 * var(--px)); } .re-karte h2 small { font-weight: 400; color: var(--text-still); font-size: calc(14 * var(--px)); }
 .re-karte h3, .re-schritt h3 { margin: calc(16 * var(--px)) 0 calc(8 * var(--px)); font-size: calc(14 * var(--px)); } .re-schritt h3:first-child { margin-top: calc(4 * var(--px)); }
+/* Rechnung prüfen im Dokument (wie bisher): geprüfte Werte rot über der durchgestrichenen Zahl der Firma */
+.re-dok { margin: calc(12 * var(--px)) 0; } .re-dok > summary { cursor: pointer; font-weight: 600; font-size: calc(14 * var(--px)); }
+.re-dok-seiten { max-height: calc(720 * var(--px)); overflow-y: auto; border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); padding: calc(8 * var(--px)) 0; background: var(--flaeche-tief, #f3f3f1); }
+.re-dok-strich { position: absolute; height: 0; border-top: calc(1.5 * var(--px)) solid #c62828; pointer-events: none; }
+.re-dok-wert { position: absolute; line-height: 1.1; padding: 0 calc(2 * var(--px)); color: #c62828; font-size: calc(11 * var(--px)); font-weight: 600; white-space: nowrap; background: rgba(255, 255, 255, .85); pointer-events: none; }
+.re-dok-wert.summe { font-weight: 700; font-size: calc(12 * var(--px)); }
 .re-frist { grid-column: 1 / -1; display: flex; gap: calc(8 * var(--px)); align-items: center; margin: 0; }
 .re-wege { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(240 * var(--px)), 1fr)); gap: calc(8 * var(--px)); }
 .re-weg { display: grid; grid-template-columns: auto 1fr; gap: 2px calc(10 * var(--px)); padding: calc(10 * var(--px)) calc(12 * var(--px)); border: 1px solid var(--rand-stark); border-radius: calc(calc(9 * var(--px)) * var(--rund)); background: var(--flaeche); font: inherit; text-align: left; cursor: pointer; }

@@ -57,5 +57,15 @@ ok(o.rechnungsmenge.filter((x) => !x.geloescht && x.werte.rechnung === r?.id).ma
 const au = r?.werte.auslese ? JSON.parse(r.werte.auslese) : null;
 ok(au && au.stellen['01.0010']?.gp && au.stellen['01.0010']?.menge && au.summen.netto?.wert === 2300, 'Stellen der Zahlen im Dokument gemerkt');
 ok(o.dokument.some((x) => !x.geloescht && x.werte.bezug === r?.id && x.werte.bezug_objekt === 'rechnung'), 'Original liegt bei der Rechnung');
+// Prüfen im Dokument: 110 statt 120 m² geprüft → Menge und GP rot über den Zahlen der Firma, Netto und Zahlbetrag lt. Prüfung
+const zeile = (oz, rechenweg) => ({ id: crypto.randomUUID(), gesehen: 0, objekt: 'aufmass', art: 'anlegen', objektId: crypto.randomUUID(), werte: { projekt, lv: lv.id, position: pos.find((x) => x.werte.oz === oz).id, rechenweg, basis: 0, datum: '2026-12-02' } });
+await a.request.post(B + '/api/befehle', { data: { befehle: [zeile('01.0010', '110'), zeile('01.0020', '1')] } });
+await a.waitForTimeout(800);
+await a.locator('.lv-liste-lv', { hasText: 'rechnung-pinsel' }).click(); await a.waitForTimeout(800);
+const dok = a.locator('details.re-dok'); await dok.waitFor({ timeout: 15000 }); await dok.locator('canvas').first().waitFor({ timeout: 20000 }); await a.waitForTimeout(1500);
+const werte = await dok.locator('.re-dok-wert').allInnerTexts();
+ok(werte.includes('110,00') && werte.includes('1.375,00') && werte.includes('2.175,00') && werte.some((w) => /^Zahlbetrag lt\. Prüfung: [\d.]+,\d\d €$/.test(w)), 'im Dokument: geprüfte Menge, GP, Netto und Zahlbetrag rot: ' + werte.join(' | '));
+ok(await dok.locator('.re-dok-strich').count() === 3 && /3 Korrekturen/.test(await dok.locator('summary').innerText()), 'drei Zahlen der Firma durchgestrichen');
+await dok.scrollIntoViewIfNeeded(); await a.screenshot({ path: '/tmp/pruef/rechnung-dokument.png' });
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

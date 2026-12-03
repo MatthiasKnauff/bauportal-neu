@@ -13,10 +13,10 @@ import { alsTabelle, zahlAus, type Vorschlag } from './lvlesen';
 type E = { id: string; werte: Werte };
 /** Rahmen auf einer Seite: x0, y0, x1, y1 als Anteil der Seite (oben links). */
 export type Rahmen = [number, number, number, number];
-/** Eine Zahl im Dokument mit ihrer Stelle. */
+/** Eine Zahl im Dokument mit ihrer Stelle (Seite ab 1, wie die PDF-Ansicht zählt). */
 export interface Zahlstelle { seite: number; rahmen: Rahmen; wert: number }
 /** Wo die Firma eine Position abgerechnet hat (je Position der Rechnung, nach OZ). */
-export interface Stelle { seite: number; zeile: Rahmen; menge?: Rahmen; ep?: Rahmen; gp?: Rahmen }
+export interface Stelle { seite: number; zeile: Rahmen; menge?: Rahmen; ep?: Rahmen; gp?: Rahmen; werte: { menge: number | null; ep: number | null; gp: number | null } }
 /** Gelesen aus der Datei: OZ → Stelle, dazu die Summenzeilen (netto, ust, brutto). */
 export interface Auslese { stellen: Record<string, Stelle>; summen: Partial<Record<'netto' | 'ust' | 'brutto', Zahlstelle>> }
 
@@ -29,7 +29,7 @@ const iso = (m: RegExpExecArray) => { const j = m[3]!.length === 2 ? `20${m[3]}`
 
 /** Kopf und Positionen einer Rechnung aus Text und Vorschlag (PDF, Scan, Word) – in der Form der E-Rechnung, dazu die Stellen. */
 export function rechnungAusDatei(zeilen: LeseZeile[], vorschlag: Vorschlag[]): { r: ERechnung; auslese: Auslese; titel: Vorschlag[] } {
-  const vorn = zeilen.filter((z) => z.seite <= 2);
+  const vorn = zeilen.filter((z) => z.seite <= 1);   // Seite ab 0 (lvlesen) – die ersten beiden
   const nr = vorn.map((z) => RX_NR.exec(z.text)).find(Boolean)?.[1] ?? '';
   const dz = vorn.find((z) => /rechnungsdatum|datum/i.test(z.text) && RX_DATUM.test(z.text)) ?? vorn.find((z) => RX_DATUM.test(z.text));
   const dm = dz ? RX_DATUM.exec(dz.text.slice(Math.max(0, dz.text.search(/datum/i)))) ?? RX_DATUM.exec(dz.text) : null;
@@ -39,7 +39,7 @@ export function rechnungAusDatei(zeilen: LeseZeile[], vorschlag: Vorschlag[]): {
     const t = z.text.toLowerCase(); if (t.length > 90) continue;
     const letzte = (z.zahlen ?? []).at(-1); if (!letzte || !/\d,\d{2}/.test(z.text)) continue;
     const art = /mwst|mehrwertsteuer|umsatzsteuer|\bust\b/.test(t) ? 'ust' : /netto/.test(t) ? 'netto' : /endsumme|brutto|gesamtbetrag|zahlbetrag|rechnungsbetrag|zu zahlen/.test(t) ? 'brutto' : null;
-    if (art && !summen[art]) summen[art] = { seite: z.seite, rahmen: [letzte[0], letzte[1], letzte[2], letzte[3]], wert: letzte[4] };
+    if (art && !summen[art]) summen[art] = { seite: z.seite + 1, rahmen: [letzte[0], letzte[1], letzte[2], letzte[3]], wert: letzte[4] };
   }
   const pos = vorschlag.filter((v) => v.art !== 'titel' && v.oz);
   const zeilenR: ERechnungZeile[] = pos.map((v) => ({ oz: v.oz, kurztext: v.kurztext, menge: v.menge, einheit: v.einheit, ep: v.ep, gp: v.gp ?? (v.menge != null && v.ep != null ? Math.round(v.menge * v.ep * 100) / 100 : null) }));
@@ -48,7 +48,7 @@ export function rechnungAusDatei(zeilen: LeseZeile[], vorschlag: Vorschlag[]): {
     const zz = v.zeilen.map((i) => zeilen[i]).filter((z): z is LeseZeile => !!z);
     if (!zz.length) continue;
     const seite = zz[0]!.seite, auf = zz.filter((z) => z.seite === seite);
-    const s: Stelle = { seite, zeile: [Math.min(...auf.map((z) => z.x0)), Math.min(...auf.map((z) => z.y0)), Math.max(...auf.map((z) => z.x1)), Math.max(...auf.map((z) => z.y1))] };
+    const s: Stelle = { seite: seite + 1, werte: { menge: v.menge, ep: v.ep, gp: v.gp }, zeile: [Math.min(...auf.map((z) => z.x0)), Math.min(...auf.map((z) => z.y0)), Math.max(...auf.map((z) => z.x1)), Math.max(...auf.map((z) => z.y1))] };
     // die Zahl mit dem Wert – bei mehreren die rechte (Betragsspalten stehen rechts)
     const finde = (w: number | null) => { if (w == null) return undefined; const k = auf.flatMap((z) => z.zahlen ?? []).filter((x) => Math.abs(x[4] - w) < 0.005).sort((a, b) => b[0] - a[0])[0];
       return k ? [k[0], k[1], k[2], k[3]] as Rahmen : undefined; };
