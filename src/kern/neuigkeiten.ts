@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-03-plaene-bauherr', zeit: '2026-12-03T17:40', stand: 'NEU', app: 'dateien', ansicht: 'plaene', titel: 'Pläne: Für Bauherr:in …',
+    text: 'Die gewählten Pläne (dieser Index) lassen sich wie bisher mit „Für Bauherr:in …“ freigeben – über das Partnerportal: ein persönlicher Link mit Ablaufdatum, jederzeit zurückziehbar.' },
   { id: '2026-12-03-akquise-dateien', zeit: '2026-12-03T17:30', stand: '5d5568e', app: 'akquise', ansicht: 'akquisen', titel: 'Akquise: Dateien',
     text: 'In der Karte einer Akquise „Dateien öffnen …“: die Dateien auf dem Dateiserver unter „Akquise/Name“ – hineinziehen legt sie ab; ansehen, kopieren und verschieben (auch in ein Projekt) wie in „Alle Dateien“.' },
   { id: '2026-12-03-personalakte', zeit: '2026-12-03T17:15', stand: '5d5568e', app: 'personal', ansicht: 'personen', titel: 'Personal: Personalakte',

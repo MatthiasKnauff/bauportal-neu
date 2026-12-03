@@ -27,6 +27,7 @@ import { gewaehltesProjekt } from './projekt';
 import { mailSchreiben } from './versand';
 import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
 import { darf, ich, neueKennung, ruf } from './unterbau/api';
+import { freigeben } from './freigaben';
 import { dokumenteAblegen } from './dokumentablage';
 import { hinweis } from './unterbau/meldungen';
 import { holen, merken } from './unterbau/speicher';
@@ -270,6 +271,9 @@ export function PlaeneAnsicht(): JSX.Element {
       <Rahmen schluessel="dateien.plaene" steuer={(x) => (rahmen = x)}
         knoepfe={[
           { titel: 'Versenden …', zeichen: 'senden', gruppe: 'Versand', haupt: true, gesperrt: !auswahl.anzahl() || !darf('nachricht', 'schreiben'), tun: () => senden('plaene') },
+          // wie bisher „Für Bauherr:in …“: die gewählten Pläne (dieser Index) als PDF freigeben – über das Partnerportal (Link je Person)
+          { titel: 'Für Bauherr:in …', zeichen: 'personen', gruppe: 'Versand', gesperrt: !auswahl.anzahl() || !darf('freigabe', 'schreiben'),
+            tun: () => freigeben({ projekt: projekt()!.id, inhalt: 'plaene', titel: 'Pläne', dateien: gewaehlte().filter((z) => z.s.pdf).map((z) => ({ pfad: z.s.pdf!.pfad, name: name(z.s.pdf!.pfad) })) }) },
           { titel: 'Plotauftrag …', zeichen: 'drucken', gruppe: 'Versand', gesperrt: !auswahl.anzahl() || !darf('nachricht', 'schreiben'), tun: () => senden('plot') },
           { titel: 'Ältere Stände', zeichen: 'version', gruppe: 'Ansicht', an: aeltere(), tun: () => { setAeltere(!aeltere()); merken('plaene.aeltere', aeltere()); } },
           { titel: 'Neu einlesen', zeichen: 'aktualisieren', gruppe: 'Ansicht', tun: () => void laden(true) },

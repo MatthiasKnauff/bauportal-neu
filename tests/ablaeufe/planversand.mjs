@@ -52,6 +52,12 @@ await mitte.locator('tbody tr:not([aria-hidden])', { hasText: 'Schnitt' }).evalu
 { const d = a.getByRole('dialog', { name: /Ablegen – Nachtrag\.pdf/ }); await d.getByLabel('Ordner im Projektordner').waitFor({ timeout: 15000 }).catch(() => {});
   ok(await d.count() === 1 && /9\. Pläne$/.test(await d.getByLabel('Ordner im Projektordner').inputValue()), 'auf den Plan gezogen: Ablegen mit dem Ordner des Plans – ' + (await d.count() ? await d.getByLabel('Ordner im Projektordner').inputValue() : 'kein Dialog'));
   if (await d.count()) { await d.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300); const j = a.getByRole('button', { name: /Verwerfen|Ja/ }); if (await j.count()) await j.first().click(); } }
+// „Für Bauherr:in …“ (wie bisher): gewählte Pläne über das Partnerportal freigeben – das Fenster „Pläne freigeben“ nennt den Plan
+await mitte.locator('tbody tr:not([aria-hidden])', { hasText: 'Schnitt' }).locator('.haken-zelle input, .haken-zelle [role=checkbox]').first().click();
+await a.getByRole('button', { name: /Für Bauherr:in/ }).click(); await a.waitForTimeout(600);
+{ const d = a.getByRole('dialog', { name: /Pläne freigeben/ }); ok(await d.count() === 1 && /Schnitt A-A\.pdf/.test(await d.innerText()), 'Für Bauherr:in: Fenster „Pläne freigeben“ mit dem gewählten Plan');
+  if (await d.count()) await d.getByRole('button', { name: 'Schließen' }).click(); }
+await mitte.locator('tbody tr:not([aria-hidden])', { hasText: 'Schnitt' }).locator('.haken-zelle input, .haken-zelle [role=checkbox]').first().click();
 // Filter im Spaltenkopf (wie in jeder Tabelle)
 { const f = mitte.getByLabel('Titel filtern'); await f.fill('grundriss'); await a.waitForTimeout(300);
   ok((await reihen()).length === 1, 'Spaltenfilter Titel „grundriss“: ein Plan');
