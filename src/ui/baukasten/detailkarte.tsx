@@ -1,6 +1,6 @@
 // Baustein „Detailkarte“ (Platz rechts): alle Felder eines Objekts, erzeugt aus dem Datenmodell.
 // Jede Änderung eines Feldes ist ein Befehl – sofort wirksam, mit Rückgängig.
-import { Kartenrahmen } from './kartenrahmen';
+import { FensterKnopf, Kartenrahmen, fensterNebenan } from './kartenrahmen';
 import { For, Show, createEffect, createMemo, createSignal, untrack, type JSX } from 'solid-js';
 import { createStore } from 'solid-js/store';
 import { Eingabefehler, artTitelVon, gilt, leerwert, pruefeWerte, type Feld, type ObjektModell, type Wert, type Werte } from '../../kern/modell';
@@ -48,21 +48,8 @@ export function loesche(m: ObjektModell, z: Zeile): void {
   hinweis(`„${name}“ gelöscht.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
 }
 
-/** Den Eintrag in einem eigenen Browserfenster – in der Nähe dessen, was angeklickt wurde (02.12.2026): kam der Klick aus
- *  einer Karte, liegt das Fenster genau über der Karte, sonst rechts neben dem Knopf; nie oben links in der Bildschirmecke. */
-export function inEigenemFenster(m: ObjektModell, id: string): void {
-  const knopf = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
-  const karte = knopf?.closest<HTMLElement>('.karte, .schwebefenster') ?? null, r = (karte ?? knopf)?.getBoundingClientRect();
-  // Bildschirmlage der Seite: links der Fensterrand, oben die Leisten des Browsers
-  const sx = screenX + (outerWidth - innerWidth) / 2, sy = screenY + (outerHeight - innerHeight);
-  const b = Math.max(480, Math.round(karte ? r!.width : 480)), h = Math.min(screen.availHeight - 40, Math.max(600, Math.round(karte ? r!.height + 80 : 820)));
-  const x = r ? sx + (karte ? r.left : r.right + 8) : screenX + (outerWidth - b) / 2;
-  const y = r ? sy + (karte ? r.top - 60 : r.top - 40) : screenY + 80;
-  const imBild = (v: number, groesse: number, max: number, start: number) => Math.round(Math.max(start, Math.min(start + max - groesse, v)));
-  const sa = screen as Screen & { availLeft?: number; availTop?: number };
-  const links = imBild(x, b, screen.availWidth, sa.availLeft ?? 0), oben = imBild(y, h, screen.availHeight, sa.availTop ?? 0);
-  window.open(`${location.pathname}?karte=${m.name}:${id}`, `bp-${id}`, `popup,width=${b},height=${h},left=${links},top=${oben}`);
-}
+/** Den Eintrag in einem eigenen Browserfenster (?karte=objekt:kennung) – in der Nähe dessen, was angeklickt wurde (fensterNebenan). */
+export function inEigenemFenster(m: ObjektModell, id: string): void { fensterNebenan(`${location.pathname}?karte=${m.name}:${id}`, `bp-${id}`); }
 
 export interface AngabenReiter { titel: string; felder: string[]; dazu?: (z: Zeile) => JSX.Element;
   tabelle?: { titel?: string; kopf: [string, string]; zeilen: { text: string; feld: string }[] };
@@ -211,7 +198,7 @@ export function Detailkarte(p: {
   return (
     <Kartenrahmen label={`${p.modell.titel} ${titel()}`} ref={(el) => (karte = el)} titel={p.kopfTitel?.(p.zeile) || titel() || p.modell.titel} onZu={p.bestaetigen ? undefined : p.onZu} heftzwecke={p.heftzwecke}
       ohneKopf={p.ohneKopf} ohneRahmen={p.ohneRahmen} schliessenZeichen={p.symbole?.schliessen}
-      knoepfe={<Show when={p.heftzwecke}><button class="knopf still nur-breit" aria-label="In eigenem Fenster öffnen" title="In eigenem Fenster öffnen" onClick={() => inEigenemFenster(p.modell, p.zeile.id)}>{p.symbole?.fenster ?? '⧉'}</button></Show>}
+      knoepfe={<Show when={p.heftzwecke}><FensterKnopf zeichen={p.symbole?.fenster} onClick={() => inEigenemFenster(p.modell, p.zeile.id)} /></Show>}
       unterKopf={<Show when={p.blaettern && p.blaettern.anzahl > 1}>{(_) => { const b = () => p.blaettern!; return (
         <div class="karte-blaettern">
           <button class="knopf klein still" aria-label="Voriger Eintrag" disabled={b().nr <= 1} onClick={() => b().onSchritt(-1)}>‹</button>

@@ -23,6 +23,7 @@ import { NEUIGKEITEN } from '../kern/neuigkeiten';
 import { Scheinwerfer, type Schritt } from './baukasten/scheinwerfer';
 import { Verlauf } from './baukasten/verlauf';
 import { WerDarfHier } from './rechte';
+import { DETAILS_ALLEIN } from './baukasten/kartenrahmen';
 import { AnsichtZeigen, FENSTER, HANDY_APPS, KarteImFensterZeigen, karteVon, kartenZusatz, sichtbar } from './ansichten';
 import { Kontextmenue, type Menuepunkt } from './baukasten/kontextmenue';
 import { Detailkarte } from './baukasten/detailkarte';
@@ -93,6 +94,7 @@ export function App() {
         <Match when={bereit() && einzelkarte}><Kartenfenster objekt={einzelkarte![0]!} id={einzelkarte![1]!} /></Match>
         <Match when={bereit() && druckLink}><DruckAllein schluessel={druckLink!} /></Match>
         <Match when={bereit() && grundstueckLink}><GrundstueckAllein projekt={grundstueckLink!} /></Match>
+        <Match when={bereit() && DETAILS_ALLEIN}><DetailsFenster schluessel={DETAILS_ALLEIN!} /></Match>
         <Match when={bereit()}><Portal /></Match>
       </Switch>
       <Hinweise />
@@ -221,6 +223,23 @@ const grundstueckLink = new URLSearchParams(location.search).get('grundstueck');
 function DruckAllein(p: { schluessel: string }) {
   const da = druckAusFenster(p.schluessel);
   return <Show when={!da}><div class="mitte"><p class="still-text">Diese Druckvorschau ist nicht mehr da – bitte im Bauportal erneut öffnen.</p></div></Show>;
+}
+
+/** Die rechte Seite einer Ansicht im eigenen Browserfenster (?details=modul.ansicht&reiter=…): dieselbe Ansicht, ihr Rahmen zeigt nur die Details
+ *  (Stellschraube DETAILS_ALLEIN); das Projekt ist das gewählte (gemerkt im Gerät). */
+function DetailsFenster(p: { schluessel: string }) {
+  const [mid, aid] = p.schluessel.split('.');
+  const modul = () => zustand()?.module.find((m) => m.id === mid && (m.id === 'verwaltung' || istAdmin() || darf(`app:${m.id}`, 'lesen')));
+  const ansicht = () => modul()?.ansichten.find((a) => a.id === aid && sichtbar(a));
+  createEffect(() => { document.title = `${ansicht()?.titel ?? 'Bauportal'} – Details`; const f = modul()?.farbe; if (f) document.documentElement.style.setProperty('--app', f); });
+  return (
+    <div class="kartenfenster">
+      <Show when={ansicht()} fallback={<div class="mitte"><p class="still-text">Diese Ansicht gibt es nicht (mehr) oder du darfst sie nicht sehen.</p></div>}>
+        <AnsichtZeigen modul={modul()!} ansicht={ansicht()!} />
+      </Show>
+      <div class="status" classList={{ getrennt: lage() === 'getrennt', wartet: wartendAnzahl() > 0 }}><i />{lage() === 'verbunden' ? (wartendAnzahl() ? 'Wird gespeichert …' : 'Alles gespeichert') : 'Ohne Verbindung'}</div>
+    </div>
+  );
 }
 
 function Kartenfenster(p: { objekt: string; id: string }) {

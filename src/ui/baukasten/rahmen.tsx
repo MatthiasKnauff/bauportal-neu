@@ -2,7 +2,7 @@
 //   Abfolge-Leiste (nur bei Apps mit Abfolge) · Menüleiste · darunter drei Plätze: Baum | Inhalt | Details
 // Die App setzt fertige Bausteine auf die Plätze. Ein leerer Platz fehlt einfach; wer zugeklappt ist,
 // gibt seinen Platz an die Mitte ab. Am Handy stehen die Plätze nacheinander statt nebeneinander.
-import { Kartenrahmen } from './kartenrahmen';
+import { DETAILS_ALLEIN, Kartenrahmen, fensterNebenan } from './kartenrahmen';
 import { For, Show, createContext, createEffect, createSignal, onCleanup, useContext, type JSX } from 'solid-js';
 import { Zeichen, istZeichen } from './zeichen';
 import { FARBEN } from './seitenliste';
@@ -25,7 +25,8 @@ export const AppUmgebung = createContext<{ reiter: () => Reiter[]; aktiv: () => 
    *  nicht über allen Plätzen: sonst springt die Liste links, wenn eine Ansicht die Zeile hat und die nächste nicht (02.12.2026) */
   ueberInhalt?: () => JSX.Element }>();
 
-export interface RahmenSteuer { detailsZeigen: () => void; detailsZuklappen: () => void; heftzweckeRechts: () => JSX.Element }   // die eine Heftzwecke der rechten Seite – auch im Kopf der Karte
+export interface RahmenSteuer { detailsZeigen: () => void; detailsZuklappen: () => void; heftzweckeRechts: () => JSX.Element;
+  detailsFenster?: (reiter: string | null) => void }   // die rechte Seite in einem eigenen Browserfenster (fehlt dort selbst)   // die eine Heftzwecke der rechten Seite – auch im Kopf der Karte
 
 const LINKS = 240, RECHTS = 400;   // Breiten ab Werk wie bisher – rechts breit genug für zwei Spalten in der Karte
 
@@ -151,8 +152,11 @@ export function Rahmen(p: {
   const loesenKnopf = () => (
     <button type="button" class="heftzwecke nur-breit-flex" aria-label={rechtsFrei() ? 'Wieder rechts andocken' : 'Als bewegliches Fenster lösen'} title={rechtsFrei() ? 'Wieder rechts andocken' : 'Als bewegliches Fenster lösen – frei verschieben, Größe an der Ecke'}
       onClick={(e) => { e.stopPropagation(); setRechtsFrei(!rechtsFrei()); setRechtsSchwebt(false); }}><Zeichen name={rechtsFrei() ? 'andocken' : 'abdocken'} groesse={HEFT_GROESSE} /></button>);
-  const heftzweckeRechts = () => <>{loesenKnopf()}<Show when={!rechtsFrei()}>{heftzwecke(rechtsZu, setRechtsZu, setRechtsSchwebt)}</Show></>;
-  p.steuer?.({ detailsZeigen: () => { if (rechtsZu() && !rechtsFrei()) setRechtsSchwebt(true); }, detailsZuklappen: () => { setRechtsZu(true); setRechtsSchwebt(false); }, heftzweckeRechts });
+  // im eigenen Browserfenster (?details=…) gibt es nichts anzuheften oder abzudocken
+  const heftzweckeRechts = () => (DETAILS_ALLEIN ? <></> : <>{loesenKnopf()}<Show when={!rechtsFrei()}>{heftzwecke(rechtsZu, setRechtsZu, setRechtsSchwebt)}</Show></>);
+  const detailsFenster = DETAILS_ALLEIN ? undefined : (reiter: string | null) =>
+    fensterNebenan(`${location.pathname}?details=${encodeURIComponent(p.schluessel)}${reiter ? `&reiter=${encodeURIComponent(reiter)}` : ''}`, `bp-details-${p.schluessel}`);
+  p.steuer?.({ detailsZeigen: () => { if (rechtsZu() && !rechtsFrei()) setRechtsSchwebt(true); }, detailsZuklappen: () => { setRechtsZu(true); setRechtsSchwebt(false); }, heftzweckeRechts, detailsFenster });
   const linksInhalt = () => (<>
     <div class="platz-kopf nur-breit-flex"><span>{p.baumTitel ?? ''}</span>{heftzwecke(linksZu, setLinksZu, setLinksSchwebt)}</div>
     {p.linksOben?.()}
@@ -192,6 +196,8 @@ export function Rahmen(p: {
   const obenText = () => (oben() === 1 && !p.abfolge ? 'Kopfleiste wieder anheften' : OBEN_TEXT[oben()]);
   // ohne Abfolge gibt es nur „Kopfleiste weg“ und zurück
   const obenWeiter = () => { const s = oben() === 0 ? 1 : oben() === 1 && p.abfolge ? 2 : 0; setOben(s); obenSetzen(s); merkenText(obenMerk(), String(s)); };
+  // Stellschraube: die rechte Seite allein im eigenen Browserfenster – Menüleiste, Baum und Inhalt entfallen
+  if (DETAILS_ALLEIN) return <div class="details-allein">{rechtsInhalt()}</div>;
   return (
     <div class="rahmen">
       {p.kopf}
