@@ -60,6 +60,20 @@ S = await snap();
 ok(S.ws_bauteil.find((b) => b.id === wb[0].id).werte.massnahme === '5a', 'Art Steildach: Maßnahme wird 5a');
 await bef([{ objekt: 'ws_bauteil', objektId: wb[0].id, werte: { typ: 'wand', massnahme: '1b' } }], 'aendern');
 await bef([{ objekt: 'aufbau_schicht', objektId: s1.id, werte: { dicke: 16 } }], 'aendern'); await a.waitForTimeout(800);
+// Musteraufbau (wie bisher „＋ Bauteil … als Musteraufbau“): Aufbau im Gebäudemodell mit den Schichten in dessen Reihenfolge (außen → innen)
+{ const K = { putz_kalkgips: 0.7, ks_1800: 0.99, eps_035: 0.035, putz_wdvs: 0.7 };
+  await bef(Object.entries(K).map(([k, l]) => ({ objekt: 'baustoff', werte: { name: `Muster ${k}`, kategorie: 'Dämmstoffe', lambda: l, rho: 1000, mu: 10, c: 1000, kennung: `bs-${k}` } })));
+  const nb = crypto.randomUUID();
+  await bef([{ objekt: 'ws_bauteil', objektId: nb, werte: { projekt: pr.id, version: wv, typ: 'wand', name: 'AW Muster', kurz: 'AW 9', massnahme: '1a' } }]); await a.waitForTimeout(1200);
+  await a.locator('.platz-mitte tbody tr', { hasText: 'AW Muster' }).click(); await a.waitForTimeout(800);
+  await a.locator('.platz-rechts .ws-muster button').first().click(); await a.waitForTimeout(300);
+  await a.getByRole('option', { name: /WDVS – KS 17,5 \+ WDVS EPS 035 16 cm/ }).click(); await a.waitForTimeout(1500);
+  const T = await snap(), wbm = T.ws_bauteil.find((b) => b.id === nb), am = T.aufbau.find((x) => x.id === wbm.werte.aufbau);
+  const sch = T.aufbau_schicht.filter((x) => !x.geloescht && x.werte.aufbau === am?.id).sort((x, y) => x.werte.reihe - y.werte.reihe);
+  ok(am && am.werte.name === 'KS 17,5 + WDVS EPS 035 16 cm' && am.werte.version === gm && am.werte.art === 'aussenwand', `Musteraufbau als Aufbau im Gebäudemodell (${am?.werte.name})`);
+  ok(sch.map((x) => `${x.werte.material} ${x.werte.dicke}`).join(' | ') === 'Muster putz_wdvs 0.8 | Muster eps_035 16 | Muster ks_1800 17.5 | Muster putz_kalkgips 1', `Schichten außen → innen mit Baustoff (${sch.map((x) => x.werte.material).join(', ')})`);
+  ok(/U = 0,20\d W/.test(await rechts()), `gerechnet: ${(await rechts()).match(/U = [^·]*/)?.[0]}`);
+  await bef([{ objekt: 'ws_bauteil', objektId: nb }], 'loeschen'); await a.waitForTimeout(800); }
 await a.screenshot({ path: '/tmp/pruef/ws-2.png' });
 
 // Prüfung

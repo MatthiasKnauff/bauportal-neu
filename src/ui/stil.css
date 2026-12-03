@@ -2755,3 +2755,4 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 /* Kopf eines Projekt-Widgets: Titel und „▾“ fürs Projekt (wie bisher) */
 .sw-kopfzeile { display: flex; align-items: center; gap: calc(8 * var(--px)); min-width: 0; padding-right: calc(10 * var(--px)); }
 .sw-projekt { flex: 0 1 auto; min-width: 0; margin-left: auto; }
+.ws-muster { display: inline-block; min-width: calc(300 * var(--px)); vertical-align: middle; }

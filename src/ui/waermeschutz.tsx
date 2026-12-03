@@ -11,6 +11,8 @@ import { fassung, ohneSchichten, sollVon, typVonArt } from '../module/waermeschu
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { FeldEingabe } from './baukasten/feld';
+import { Auswahlliste } from './baukasten/auswahlliste';
+import { MUSTER, aufbauSchichten, baustoffKennung, musterBaustoffe, type Muster } from '../module/waermeschutz/muster';
 import { feldAendern } from './baukasten/detailkarte';
 import { Unterliste } from './baukasten/unterliste';
 import { neueVersionOeffnen } from './baukasten/versionen';
@@ -162,12 +164,29 @@ function Glaser(p: { z: WsZeile }) {
 }
 
 /** Neuer Aufbau im Gebäudemodell für dieses Bauteil (in der geltenden Version) – die Schichten trägt man danach hier ein. */
-function aufbauAnlegen(b: Zeile) {
+const ART_VON_TYP: Record<string, string> = { wand: 'aussenwand', steildach: 'dach', flachdach: 'dach', ogd: 'decke', kellerdecke: 'decke', decke_aussen: 'decke', bodenplatte: 'bodenplatte', erdwand: 'aussenwand', innenwand: 'innenwand' };
+/** Neuer Aufbau im Gebäudemodell für dieses Bauteil (in der geltenden Version) – leer (die Schichten trägt man danach hier ein) oder als
+ *  Musteraufbau mit seinen Schichten (wie bisher „＋ Bauteil … als Musteraufbau“; Baustoffe aus dem Katalog). */
+function aufbauAnlegen(b: Zeile, muster?: Muster) {
   const pr = String(b.werte.projekt ?? ''), v = modellVersion(pr);
   if (!v) { hinweis('Für das Projekt gibt es noch kein Gebäudemodell – erst dort eine Version anlegen.'); return; }
-  const id = neueKennung(), art = ({ wand: 'aussenwand', steildach: 'dach', flachdach: 'dach', ogd: 'decke', kellerdecke: 'decke', decke_aussen: 'decke', bodenplatte: 'bodenplatte', erdwand: 'aussenwand', innenwand: 'innenwand' } as Record<string, string>)[String(b.werte.typ)] ?? '';
-  ausfuehrenMehrere([{ objekt: 'aufbau', art: 'anlegen', objektId: id, werte: { projekt: pr, version: v.id, name: String(b.werte.name || typTitel(String(b.werte.typ))), art } },
-    { objekt: 'ws_bauteil', art: 'aendern', objektId: b.id, werte: { aufbau: id } }], 'Aufbau für das Bauteil anlegen');
+  const stoff = new Map(lebende('baustoff').map((x) => [String(x.werte.kennung ?? ''), x]));
+  if (muster && musterBaustoffe(muster).some((k) => !stoff.has(baustoffKennung(k)))) {
+    hinweis('Die Baustoffe des Musters fehlen im Katalog – unter Verwaltung → Updates die Baustoffe einspielen.', { art: 'fehler' }); return;
+  }
+  const id = neueKennung(), typ = String(b.werte.typ), fest = { projekt: pr, version: v.id };
+  const schichten = (muster ? aufbauSchichten(muster) : []).map((x, i) => {
+    const st = stoff.get(baustoffKennung(x.b))!;
+    return { objekt: 'aufbau_schicht', art: 'anlegen' as const, objektId: neueKennung(), werte: { ...fest, aufbau: id, reihe: i + 1, material: String(st.werte.name ?? ''), dicke: x.d, baustoff: st.id,
+      ...(x.gefach ? { gefach_baustoff: stoff.get(baustoffKennung(x.gefach.b))!.id, gefach_breite: x.gefach.breite, gefach_abstand: x.gefach.abstand } : {}) } };
+  });
+  ausfuehrenMehrere([{ objekt: 'aufbau', art: 'anlegen', objektId: id, werte: { ...fest, name: muster?.name ?? String(b.werte.name || typTitel(typ)), art: ART_VON_TYP[typ] ?? '' } }, ...schichten,
+    { objekt: 'ws_bauteil', art: 'aendern', objektId: b.id, werte: { aufbau: id } }], muster ? `Musteraufbau „${muster.name}“ übernommen` : 'Aufbau für das Bauteil anlegen');
+}
+/** Musteraufbau wählen: die zur Art des Bauteils oben, die übrigen über die Suche. */
+function MusterWahl(p: { b: Zeile }) {
+  const typ = () => String(p.b.werte.typ), opt = (passt: boolean) => MUSTER.map((x, i) => ({ x, i })).filter(({ x }) => (x.typ === typ()) === passt).map(({ x, i }) => ({ wert: String(i), titel: `${x.gruppe} – ${x.name}` }));
+  return <Auswahlliste titel="Musteraufbau" platzhalter="Musteraufbau …" wert={null} optionen={opt(true)} weitere={{ titel: 'Andere Bauteile', optionen: opt(false) }} onWert={(w) => aufbauAnlegen(p.b, MUSTER[Number(w)])} />;
 }
 
 function BauteilBauphysik(p: { b: Zeile }) {
@@ -178,7 +197,7 @@ function BauteilBauphysik(p: { b: Zeile }) {
   return (
     <Show when={z()}>{(x) => <>
       <Show when={!ohneSchichten(x().typ)}>
-        <Show when={aufbau() && !aufbau()!.geloescht ? aufbau() : undefined} fallback={<p class="still-text">Oben einen Aufbau aus dem Gebäudemodell wählen{schreiben() ? ' oder ' : '.'}<Show when={schreiben()}><button type="button" class="knopf klein" onClick={() => aufbauAnlegen(p.b)}>Neuer Aufbau</button></Show></p>}>
+        <Show when={aufbau() && !aufbau()!.geloescht ? aufbau() : undefined} fallback={<p class="still-text">Oben einen Aufbau aus dem Gebäudemodell wählen{schreiben() ? ' oder ' : '.'}<Show when={schreiben()}><button type="button" class="knopf klein" onClick={() => aufbauAnlegen(p.b)}>Neuer Aufbau</button> oder <span class="ws-muster"><MusterWahl b={p.b} /></span></Show></p>}>
           {(a) => <>
             <Unterliste titel="Schichten (wie im Plan: außen → innen, Decken oben → unten)" objekt="aufbau_schicht" fest={{ projekt: a().werte.projekt ?? null, version: a().werte.version ?? null, aufbau: a().id }}
               haupt="material" neben={['dicke', 'baustoff', 'lambda', 'mu']} platzhalter="Schicht eingeben und Enter"
