@@ -56,6 +56,25 @@ export const loeschen = (o: DateiOrt, pfade: string[]) => { if (pfade.length) vo
 export const wiederherstellen = (o: DateiOrt, pfade: string[]) => { if (pfade.length) void aktion({ art: 'wiederherstellen', projekt: o.projekt, pfade }, `${titelVon(pfade)} wiederhergestellt`, o.nachher); };
 export const nach = (o: DateiOrt, pfade: string[], art: 'kopieren' | 'verschieben') => setNachFrage({ art, projekt: o.projekt, pfade, nachher: o.nachher });
 
+// Ziehen wie bisher: Dateien (Kacheln, Zeilen) auf einen Ordner im Baum – verschieben, mit Strg kopieren
+let zug: { projekt: string; pfade: string[] } | null = null;
+addEventListener('dragend', () => { zug = null; });
+export function zugStart(o: DateiOrt, pfade: string[], e: DragEvent) {
+  if (!pfade.length || pfade.every(imPapierkorb)) { e.preventDefault(); return; }
+  zug = { projekt: o.projekt, pfade };
+  e.dataTransfer!.effectAllowed = 'copyMove';
+  e.dataTransfer!.setData('text/plain', pfade.map(name).join('\n'));
+  if (pfade.length > 1) { const g = document.createElement('div'); g.className = 'zieh-geist'; g.textContent = `${pfade.length} Einträge`; document.body.append(g); e.dataTransfer!.setDragImage(g, -12, -8); setTimeout(() => g.remove(), 0); }
+}
+/** darf auf diesen Ordner abgelegt werden? Nicht in sich selbst, nicht in den Papierkorb (dafür Entf), nicht am Testserver */
+export const zugDarf = (ziel: string) => !!zug && !nurLesen() && !imPapierkorb(ziel) && !zug.pfade.some((p) => ziel === p || ziel.startsWith(`${p}/`));
+export function zugFallen(o: DateiOrt, ziel: string, mitKopie: boolean) {
+  const z = zug; zug = null;
+  if (!z || (!mitKopie && z.projekt === o.projekt && z.pfade.every((p) => ordnerVon(p) === ziel))) return;
+  const art = mitKopie ? 'kopieren' : 'verschieben';
+  void aktion({ art, projekt: z.projekt, pfade: z.pfade, ziel, zielProjekt: o.projekt }, `${titelVon(z.pfade)} ${mitKopie ? 'kopiert' : 'verschoben'} nach „${ziel ? name(ziel) : 'Projektordner'}“`, o.nachher);
+}
+
 /** Kontextmenü an einer oder mehreren Dateien (Reihenfolge = Wichtigkeit, höchstens 9 Punkte) */
 export function dateiMenue(o: DateiOrt, pfade: string[], oeffnen?: () => void, laden?: () => void): Menuepunkt[] {
   const ro = nurLesen(), eins = pfade.length === 1;

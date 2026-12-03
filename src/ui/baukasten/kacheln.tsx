@@ -10,6 +10,7 @@ export function Kacheln(p: { zeilen: Zeile[]; gewaehlt: string | null; leer: str
   auswahl?: Auswahl; auswahlMenue?: (e: MouseEvent) => void; name?: (z: Zeile) => string;
   zeilenMenue?: (z: Zeile) => Menuepunkt[];   // rechte Maustaste auf einer Kachel – dasselbe Menü wie an der Zeile der Tabelle
   gruppe?: (z: Zeile) => string;              // Stellschraube: Zwischenüberschriften (z. B. „Diese Woche · Dieser Monat · Älter“) – die Zeilen kommen schon in dieser Reihenfolge
+  ziehen?: (z: Zeile, e: DragEvent) => void;  // Stellschraube: Kachel lässt sich wegziehen (z. B. Dateien auf einen Ordner im Baum)
 }) {
   const reihe = () => p.zeilen.map((z) => z.id);
   return (
@@ -18,6 +19,7 @@ export function Kacheln(p: { zeilen: Zeile[]; gewaehlt: string | null; leer: str
         <For each={p.zeilen}>{(z, i) => { const lang = langTippen(p.auswahl, z.id); const g = p.gruppe?.(z); return (<>
           <Show when={g && (i() === 0 || p.gruppe!(p.zeilen[i() - 1]!) !== g)}><div class="kachelliste-gruppe">{g}</div></Show>
           <div class="kachelliste-eintrag" classList={{ an: z.id === p.gewaehlt, markiert: !!p.auswahl?.hat(z.id), 'mit-haken': !!p.auswahl }} role="button" tabindex="0" aria-pressed={z.id === p.gewaehlt}
+            draggable={!!p.ziehen} onDragStart={(e) => p.ziehen?.(z, e)}
             onClick={(e) => { if ((e.target as HTMLElement).closest('a') || lang.schlucken(e) || auswahlKlick(p.auswahl, e, z.id, reihe)) return; p.onWahl(z.id); p.onOeffnen(); }}
             onPointerDown={lang.onPointerDown} onPointerMove={lang.onPointerMove} onPointerUp={lang.onPointerUp} onPointerCancel={lang.onPointerCancel}
             onContextMenu={(e) => { lang.onContextMenu(e); if (e.defaultPrevented) return; if (p.auswahl?.hat(z.id) && p.auswahlMenue) { e.preventDefault(); p.auswahlMenue(e); return; } if (p.zeilenMenue) { p.onWahl(z.id); zeigeMenue(e, p.zeilenMenue(z)); } }}

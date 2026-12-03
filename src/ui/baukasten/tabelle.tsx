@@ -107,6 +107,8 @@ export function Tabelle(p: {
   onLoeschen?: (z: Zeile) => void;              // Entf
   onSuche?: () => void;                         // Taste /
   zeilenMenue?: (z: Zeile) => Menuepunkt[];
+  /** Zeile lässt sich wegziehen (z. B. Dateien auf einen Ordner im Baum) – nicht zusammen mit excel */
+  ziehen?: (z: Zeile, e: DragEvent) => void;
   zelle?: (f: Feld, z: Zeile) => JSX.Element | undefined;
   leer: string;
   fuss?: JSX.Element;                           // z. B. Summenzeile
@@ -395,7 +397,7 @@ export function Tabelle(p: {
           <tbody>
             <tr aria-hidden="true" style={{ height: `${fenster().von * ZEILENHOEHE()}px` }} />
             <For each={fenster().teil}>{(z, i) => { const lang = langTippen(p.auswahl, z.id); return (
-              <tr classList={{ ...p.zeilenKlasse?.(z), gewaehlt: istGewaehlt(z.id), markiert: !!p.auswahl?.hat(z.id) }}
+              <tr classList={{ ...p.zeilenKlasse?.(z), gewaehlt: istGewaehlt(z.id), markiert: !!p.auswahl?.hat(z.id) }} draggable={!!p.ziehen && !p.excel} onDragStart={(e) => p.ziehen?.(z, e)}
                 onClick={(e) => { if (lang.schlucken(e)) return; if ((!p.excel || (e.target as Element).closest('.haken-zelle')) && auswahlKlick(p.auswahl, e, z.id, reihe)) return; p.onWahl(z.id); }}
                 onPointerDown={lang.onPointerDown} onPointerMove={lang.onPointerMove} onPointerUp={lang.onPointerUp} onPointerCancel={lang.onPointerCancel}
                 onContextMenu={(e) => { lang.onContextMenu(e); if (e.defaultPrevented) return; if (p.excel && bereich()) { e.preventDefault(); zeigeMenue(e, excelMenue(z)); return; } if (p.auswahl?.hat(z.id) && p.auswahlMenue) { e.preventDefault(); p.auswahlMenue(e); return; } if (!p.zeilenMenue) return; p.onWahl(z.id); zeigeMenue(e, p.zeilenMenue(z)); }}>

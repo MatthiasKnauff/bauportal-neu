@@ -48,6 +48,9 @@ export function Baum(p: {
   onAuf?: (id: string) => void;         // beim Aufklappen – z. B. um die Kinder zu holen
   offen?: string[];                     // zu Beginn aufgeklappt (z. B. der Weg zu einem vorgeschlagenen Ordner)
   knotenMenue?: (k: Knoten) => Menuepunkt[];   // rechte Maustaste auf einem Knoten: Punkte der App – darunter immer Auf-/Zuklappen
+  /** Etwas auf einen Knoten ziehen (z. B. Dateien auf einen Ordner): darf er es annehmen, und was beim Loslassen geschieht
+   *  (kopieren = Strg gedrückt). Ein zugeklappter Knoten klappt nach kurzem Halten auf – wie bisher. */
+  ablegen?: { darf: (id: string) => boolean; fallen: (id: string, kopieren: boolean) => void };
 }) {
   // Die oberste Ebene ist immer offen, alles darunter zunächst zu – Aufklappen öffnet so nur die nächste Stufe.
   // Gemerkt wird nur, was der Benutzer aufgeklappt hat.
@@ -81,6 +84,15 @@ export function Baum(p: {
     const punkte = [...(p.knotenMenue?.(k) ?? []), ...klapp];
     if (punkte.length) zeigeMenue(e, punkte);
   };
+  const [ziel, setZiel] = createSignal('');
+  let aufNach: ReturnType<typeof setTimeout> | undefined;
+  const ueber = (e: DragEvent, k: Knoten) => {
+    if (!p.ablegen?.darf(k.id)) return;
+    e.preventDefault(); e.dataTransfer!.dropEffect = e.ctrlKey || e.metaKey ? 'copy' : 'move';
+    if (ziel() !== k.id) { setZiel(k.id); clearTimeout(aufNach); if (eltern(k) && zu().has(k.id)) aufNach = setTimeout(() => klappe(k.id, true), 800); }
+  };
+  const weg = (e: DragEvent, k: Knoten) => { if ((e.currentTarget as Element).contains(e.relatedTarget as Node | null)) return; if (ziel() === k.id) { setZiel(''); clearTimeout(aufNach); } };
+  const fallen = (e: DragEvent, k: Knoten) => { setZiel(''); clearTimeout(aufNach); if (!p.ablegen?.darf(k.id)) return; e.preventDefault(); p.ablegen.fallen(k.id, e.ctrlKey || e.metaKey); };
   const taste = (e: KeyboardEvent) => {
     const l = sichtbar(); const i = l.findIndex((x) => x.k.id === p.gewaehlt); const hier = l[i];
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = l[Math.max(0, Math.min(l.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))]; if (n) p.onWahl(n.k.id); }
@@ -95,7 +107,8 @@ export function Baum(p: {
     <div class="baum" role="tree" aria-label={p.titel} tabindex="0" onKeyDown={taste}>
       <For each={sichtbar()}>{(x) => (
         <div role="treeitem" aria-selected={p.gewaehlt === x.k.id} aria-expanded={eltern(x.k) ? !zu().has(x.k.id) : undefined}
-          class="baum-zeile" classList={{ gewaehlt: p.gewaehlt === x.k.id }} style={{ 'padding-left': `calc(${6 + x.tiefe * 16} * var(--px))` }} onClick={() => p.onWahl(x.k.id)} onContextMenu={(e) => menue(e, x.k)}>
+          class="baum-zeile" classList={{ gewaehlt: p.gewaehlt === x.k.id, 'ablage-ziel': ziel() === x.k.id }} style={{ 'padding-left': `calc(${6 + x.tiefe * 16} * var(--px))` }} onClick={() => p.onWahl(x.k.id)} onContextMenu={(e) => menue(e, x.k)}
+          onDragOver={p.ablegen ? (e) => ueber(e, x.k) : undefined} onDragLeave={p.ablegen ? (e) => weg(e, x.k) : undefined} onDrop={p.ablegen ? (e) => fallen(e, x.k) : undefined}>
           <Show when={eltern(x.k)} fallback={<i class="klappe-platz" />}>
             <Klappe still zu={zu().has(x.k.id)} onKlick={() => klappe(x.k.id)} />
           </Show>

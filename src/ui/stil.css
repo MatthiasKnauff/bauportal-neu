@@ -2708,3 +2708,6 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .lf-reihe.lf-farbe > :first-child { width: auto; flex: 1; min-width: calc(120 * var(--px)); } .lf-reihe.lf-farbe > :last-child { flex: none; min-width: 0; }
 .lf-tab { width: 100%; border-collapse: collapse; } .lf-tab th { text-align: left; font-weight: 500; color: var(--text-still); font-size: .88em; padding: calc(4 * var(--px)); }
 .lf-tab td { padding: calc(3 * var(--px)) calc(4 * var(--px)); border-top: 1px solid var(--rand); } .lf-tab .lf-ab { width: calc(120 * var(--px)); white-space: nowrap; } .lf-tab .lf-ab input { width: calc(60 * var(--px)); }
+/* Ziehen auf einen Ordner im Baum (Stellschraube ablegen): Ziel markiert wie bisher; Geist mit der Zahl beim Ziehen mehrerer */
+.baum-zeile.ablage-ziel { background: var(--akzent-hell); outline: calc(1 * var(--px)) dashed var(--akzent); outline-offset: calc(-1 * var(--px)); }
+.zieh-geist { position: fixed; top: -100px; left: 0; padding: calc(4 * var(--px)) calc(10 * var(--px)); border-radius: calc(6 * var(--px)); background: var(--akzent); color: #fff; font-size: calc(13 * var(--px)); }

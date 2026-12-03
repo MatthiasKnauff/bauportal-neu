@@ -79,5 +79,11 @@ ok(/Leer\s*0/.test(await baum.innerText()) && /Papierkorb/.test(await baum.inner
 await baum.getByText(/Papierkorb/).click(); await a.waitForTimeout(400);
 await a.locator('.kachelliste-eintrag', { hasText: 'Alt.jpg' }).click({ button: 'right' }); await a.getByRole('menuitem', { name: 'Wiederherstellen' }).click(); await a.waitForTimeout(2500);
 ok(/Leer\s*1/.test(await baum.innerText()), 'Wiederherstellen: wieder in „Leer“');
+// Ziehen wie bisher: Kachel auf einen Ordner im Baum – verschieben; Rückgängig holt sie zurück
+await baum.getByText('Leer', { exact: true }).click(); await a.waitForTimeout(400);
+await a.locator('.kachelliste-eintrag', { hasText: 'Alt.jpg' }).dragTo(baum.locator('.baum-zeile', { hasText: 'Pläne' })); await a.waitForTimeout(2500);
+ok(/Leer\s*0/.test(await baum.innerText()) && /Pläne\s*2/.test(await baum.innerText()), 'Kachel auf „Pläne“ gezogen: verschoben – ' + (await baum.innerText()).replace(/\s+/g, ' ').slice(0, 120));
+await a.getByRole('button', { name: /Zurück/ }).first().click(); await a.waitForTimeout(2500);
+ok(/Leer\s*1/.test(await baum.innerText()), 'Rückgängig: wieder in „Leer“');
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();
