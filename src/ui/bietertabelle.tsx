@@ -86,9 +86,10 @@ export function BieterTabelle(p: { bieter: Zeile[]; mitLv?: boolean; onLv?: (lv:
       <Show when={telefon(a)}><br /><a class="klein-text" href={`tel:${telefon(a).replace(/[^+\d]/g, '')}`}>{telefon(a)}</a></Show></> },
     { name: 'an', titel: 'An', zelle: (a) => <Show when={adresseVon(a)} fallback={<span class="gefahr-text klein-text">keine E-Mail</span>}><span class="klein-text">{adresseVon(a)}</span></Show> },
     { name: 'angeschrieben', titel: 'ange­schrieben', zelle: (a) => <>{datum(a.werte.angeschrieben)}</> },
-    { name: 'stand', titel: 'Stand', zelle: (a) => { const st = ruecklaufVon(a); return <><Show when={schreiben() && st !== 'abgegeben'} fallback={<b class={`vr-${st}`}>{STAND_RUECKLAUF[st]}</b>}>
-      <Auswahlliste titel={`Rückmeldung ${name(a.werte.bieter)}`} wert={String(a.werte.rueckmeldung || 'offen')} optionen={[...RUECKMELDUNGEN, { wert: 'abgegeben', titel: 'Angebot abgegeben' }]}
-        onWert={(w) => (w === 'abgegeben' ? aendern(a, { eingang: heute() }, 'Angebot eingegangen') : aendern(a, { rueckmeldung: w }, 'Rückmeldung'))} /></Show>
+    // änderbar, auch „abgegeben“ lässt sich zurücknehmen (Wunsch 04.12.2026) – die Rückmeldung gilt dann wieder, der Eingang ist weg
+    { name: 'stand', titel: 'Stand', zelle: (a) => { const st = ruecklaufVon(a); return <><Show when={schreiben()} fallback={<b class={`vr-${st}`}>{STAND_RUECKLAUF[st]}</b>}>
+      <Auswahlliste titel={`Rückmeldung ${name(a.werte.bieter)}`} wert={st === 'abgegeben' ? 'abgegeben' : String(a.werte.rueckmeldung || 'offen')} optionen={[...RUECKMELDUNGEN, { wert: 'abgegeben', titel: 'Angebot abgegeben' }]}
+        onWert={(w) => (w === 'abgegeben' ? aendern(a, { eingang: heute() }, 'Angebot eingegangen') : aendern(a, { rueckmeldung: w, eingang: null }, st === 'abgegeben' ? 'Abgabe zurückgenommen' : 'Rückmeldung'))} /></Show>
       <Show when={st === 'will_abgeben' && a.werte.zusage_bis}><small> bis {kurz(a.werte.zusage_bis)}</small></Show></>; } },
     { name: 'zuletzt', titel: 'zuletzt', zelle: (a) => { const z = zuletztVon(a); return <>{z ? `${z.weg} ${kurz(z.zeit)}` : '–'}</>; } },
     { name: 'nachfassen', titel: 'nächster Anruf', zelle: (a) => { const st = ruecklaufVon(a); return <Show when={schreiben() && st !== 'abgegeben' && st !== 'gibt_nicht_ab'} fallback={<>{a.werte.nachfassen ? datum(a.werte.nachfassen) : ''}</>}>

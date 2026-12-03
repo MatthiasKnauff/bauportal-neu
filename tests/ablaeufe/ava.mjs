@@ -167,6 +167,12 @@ ok(/wollen abgeben 1/.test(await a.locator('.vr-zahlen').innerText()), 'Rückmel
 await a.locator('table.versand tr', { hasText: 'Pinsel & Co' }).getByRole('button', { name: /Rückmeldung/ }).click(); await a.getByRole('option', { name: 'Angebot abgegeben' }).click();
 await a.waitForTimeout(200);
 ok(/abgegeben 3/.test(await a.locator('.vr-zahlen').innerText()), 'Angebot eingegangen: 3 abgegeben');
+// „abgegeben“ lässt sich zurücknehmen (Wunsch 04.12.2026, wie bisher) – solange keine Preise eingetragen sind
+await a.locator('table.versand tr', { hasText: 'Pinsel & Co' }).getByRole('button', { name: /Rückmeldung/ }).click(); await a.getByRole('option', { name: 'will abgeben' }).click();
+await a.waitForTimeout(200);
+ok(/abgegeben 2/.test(await a.locator('.vr-zahlen').innerText()) && /wollen abgeben 1/.test(await a.locator('.vr-zahlen').innerText()), 'abgegeben zurückgenommen: wieder „will abgeben“');
+await a.locator('table.versand tr', { hasText: 'Pinsel & Co' }).getByRole('button', { name: /Rückmeldung/ }).click(); await a.getByRole('option', { name: 'Angebot abgegeben' }).click();
+await a.waitForTimeout(200);
 await a.screenshot({ path: '/tmp/pruef/versand.png' });
 // Kostenkontrolle: Schätzung 2.400, bestes 2.120 (Pinsel & Co aus X84), Auftrag 2.220, Nachträge 200, abgerechnet 1.000 (geprüft), offen 1.420, Abw. +20 (+0,8 %)
 await a.getByRole('tab', { name: 'Kostenkontrolle' }).click();
