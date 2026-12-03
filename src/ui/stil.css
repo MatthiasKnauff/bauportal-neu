@@ -2529,3 +2529,27 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .gk-massstab::after { content: ''; display: block; width: 100px; height: calc(5 * var(--px)); border: 2px solid var(--text); border-top: 0; }
 .gk-werte h3 { margin: 0 0 calc(6 * var(--px)); }
 .gk-wert { cursor: pointer; } .gk-wert:hover td { background: var(--akzent-hell); }
+
+/* Zeiten: Datum, Zahlen, Arbeitszeit, Monat */
+.zt-seite { display: flex; flex-direction: column; gap: calc(10 * var(--px)); }
+.zt-leiste { display: flex; align-items: center; gap: calc(8 * var(--px)); }
+.zt-datum { min-width: calc(110 * var(--px)); text-align: center; }
+.zt-zahlen { display: flex; flex-wrap: wrap; gap: calc(8 * var(--px)) calc(22 * var(--px)); }
+.zt-zahlen span { display: flex; flex-direction: column; } .zt-zahlen small { color: var(--text-still); } .zt-zahlen b { font-size: 1.25em; font-variant-numeric: tabular-nums; }
+.zt-zahlen .gut, .zt-zeiten .gut, .kos-summen .gut { color: var(--gut); } .zt-zahlen .gefahr, .kos-summen .gefahr { color: var(--gefahr); }
+.zt-arbeitszeit { display: flex; flex-wrap: wrap; gap: calc(8 * var(--px)) calc(16 * var(--px)); align-items: center; }
+.zt-arbeitszeit label { display: flex; align-items: center; gap: calc(6 * var(--px)); }
+.zt-arbeitszeit label > :not(span) { width: calc(96 * var(--px)); }
+.zt-unten { align-items: center; } .zt-luecke { flex: 1; }
+.zt-klick { cursor: pointer; } .zt-klick:hover td { background: var(--akzent-hell); }
+.zt-zwei { display: grid; grid-template-columns: minmax(0, 1fr) minmax(calc(240 * var(--px)), calc(320 * var(--px))); gap: calc(16 * var(--px)); align-items: start; }
+@media (max-width: 900px) { .zt-zwei { grid-template-columns: minmax(0, 1fr); } }
+.zt-kalender { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: calc(4 * var(--px)); margin-bottom: calc(8 * var(--px)); }
+.zt-wt { text-align: center; color: var(--text-still); font-size: .85em; }
+.zt-zelle { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: calc(56 * var(--px)); padding: calc(4 * var(--px)) calc(6 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(6 * var(--px)) * var(--rund)); background: var(--flaeche); font: inherit; text-align: left; cursor: pointer; overflow: hidden; }
+.zt-zelle small { font-size: .75em; color: var(--text-still); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.zt-zelle.frei { background: var(--still-hell); } .zt-zelle.heute { border-color: var(--akzent); }
+.zt-zelle.abw-urlaub { background: var(--gut-hell); } .zt-zelle.abw-arbeitszeit { background: var(--warn-hell); } .zt-zelle.abw-ausgleich, .zt-zelle.abw-ohne_soll { background: var(--akzent-hell); }
+.zt-zelle[aria-selected=true] { outline: 2px solid var(--akzent); outline-offset: -2px; }
+.zt-neu td { background: var(--still-hell); }
+.zt-az h4 { margin: calc(8 * var(--px)) 0 calc(4 * var(--px)); } .zt-az td:not(:first-child) { width: 22%; }

@@ -41,6 +41,7 @@ import { nachschlagRouten } from './nachschlagen';
 import { allplanRouten, baudatenImportRouten } from './baudatenimport';
 import { wetterRouten } from './wetter';
 import { katasterRouten } from './kataster';
+import { zeitenRouten } from './zeiten';
 import { diktatRouten } from './diktat';
 import { adressenRouten } from './adressen';
 import { prueferRouten } from './pruefer';
@@ -283,6 +284,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   wetterRouten(app, { db, nurAngemeldet });
   orteRouten(app, { db, nurAngemeldet });
   katasterRouten(app, { db, nurAngemeldet });
+  zeitenRouten(app, { db, nurAngemeldet });
   diktatRouten(app, { db, nurAngemeldet });
   adressenRouten(app, { db, register, nurAngemeldet });
   verlaufRouten(app, { db, register, nurAngemeldet });

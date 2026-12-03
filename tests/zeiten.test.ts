@@ -1,0 +1,74 @@
+// Zeiten (wie bisher): Soll je Tag mit Feiertagen, Uhrzeiten lesen, Takt und Ordnen der Zeiten, Pause (Lücken, gesetzlich), Tag,
+// Zeitkonto (nur bestätigte bzw. abwesende Tage), Urlaub genommen/geplant/Rest, offene Tage.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { PERSON_AB_WERK, ARBEITSZEIT_AB_WERK, dauer, gesetz, konto, ordnen, pauseAus, personAus, sollMin, tagRechnen, uhrzeitLesen, type Eintrag } from '../src/module/zeiten/rechnen';
+
+const P = { ...PERSON_AB_WERK };
+const e = (id: string, von: string, bis: string, projekt = 'p1', art = 'lph5', notiz = ''): Eintrag => ({ id, von, bis, projekt, art, notiz, quelle: 'hand' });
+
+test('Soll: 40 Stunden auf Mo–Fr, Wochenende und Feiertage (NRW) ohne Soll, vor „ab“ ohne Soll', () => {
+  assert.equal(sollMin(P, '2026-12-03', 'NW'), 480);
+  assert.equal(sollMin(P, '2026-12-05', 'NW'), 0, 'Samstag');
+  assert.equal(sollMin(P, '2026-12-25', 'NW'), 0, '1. Weihnachtstag');
+  assert.equal(sollMin(P, '2026-11-01', 'NW'), 0, 'Allerheiligen ist ein Sonntag – aber auch sonst frei');
+  assert.equal(sollMin({ ...P, soll_woche: 30, tage: '012' }, '2026-12-02', 'NW'), 600);
+  assert.equal(sollMin({ ...P, ab: '2026-12-04' }, '2026-12-03', 'NW'), 0);
+});
+
+test('Uhrzeit tippen wie bisher: 8, 830, 8.30, 8:30', () => {
+  assert.deepEqual(['8', '830', '8.30', '8:30', '17', '24', '25', 'x', '8:75'].map(uhrzeitLesen), ['08:00', '08:30', '08:30', '08:30', '17:00', '24:00', null, null, null]);
+  assert.equal(dauer(-75), '−1:15'); assert.equal(dauer(90, true), '+1:30');
+});
+
+test('Pause: Lücken ab 15 Minuten, mindestens gesetzlich (über 6 h 30, über 9 h 45)', () => {
+  assert.deepEqual([gesetz(360), gesetz(361), gesetz(541)], [0, 30, 45]);
+  assert.equal(pauseAus([[480, 720], [750, 990]], 480, 990), 30);
+  assert.equal(pauseAus([[480, 720], [730, 990]], 480, 990), 30, '10 Minuten sind keine Pause – gesetzlich 30');
+  assert.equal(pauseAus([[480, 720], [780, 1020]], 480, 1020), 60);
+});
+
+test('Ordnen: auf den Takt, die zuletzt geänderte behält ihre Zeit, Gleiches verbindet sich, Geteiltes ohne id', () => {
+  // 08:07–10:02 → 08:00–10:00 (Takt 15)
+  assert.deepEqual(ordnen([e('a', '08:07', '10:02')], 15).zeiten.map((x) => [x.von, x.bis]), [['08:00', '10:00']]);
+  // b (geändert) liegt in a: a wird geteilt
+  const r = ordnen([e('a', '08:00', '12:00'), e('b', '09:00', '10:00', 'p2')], 15, 'b');
+  assert.deepEqual(r.zeiten.map((x) => [x.id ?? 'neu', x.von, x.bis, x.projekt]), [['a', '08:00', '09:00', 'p1'], ['b', '09:00', '10:00', 'p2'], ['neu', '10:00', '12:00', 'p1']]);
+  // gleiches Projekt und Tätigkeit direkt hintereinander → eine Zeile, die andere fällt weg
+  const v = ordnen([e('a', '08:00', '09:00', 'p1', 'lph5', 'Plan'), e('b', '09:00', '10:00', 'p1', 'lph5', 'Mail')], 15);
+  assert.deepEqual([v.zeiten.length, v.zeiten[0]!.bis, v.zeiten[0]!.notiz, v.weg], [1, '10:00', 'Plan · Mail', ['b']]);
+  // ganz überdeckt → weg
+  assert.deepEqual(ordnen([e('a', '09:00', '09:30'), e('b', '08:00', '12:00', 'p2')], 15, 'b').weg, ['a']);
+});
+
+test('Tag: Kommen/Gehen aus den Zeiten, Pause automatisch, Ist mit Gutschrift; Urlaub halber Tag', () => {
+  const r = tagRechnen(P, 'NW', ARBEITSZEIT_AB_WERK, '2026-12-03', { tag: '2026-12-03' }, [e('a', '08:00', '12:00'), e('b', '12:30', '16:30', 'p2')]);
+  assert.deepEqual([r.kommen, r.gehen, r.pause, r.arbeit, r.ist, r.projekt, r.soll, r.kommenVorgabe], ['08:00', '16:30', 30, 480, 480, 480, 480, '08:00']);
+  const h = tagRechnen(P, 'NW', ARBEITSZEIT_AB_WERK, '2026-12-03', { tag: '2026-12-03', abw: 'urlaub_halb', kommen: '08:00', gehen: '12:00' }, []);
+  assert.deepEqual([h.arbeit, h.ist], [240, 480]);
+  const el = tagRechnen(P, 'NW', ARBEITSZEIT_AB_WERK, '2026-12-03', { tag: '2026-12-03', abw: 'elternzeit' }, []);
+  assert.deepEqual([el.soll, el.ist], [0, 0]);
+});
+
+test('Zeitkonto: nur bestätigte oder abwesende Tage, Ausgleich senkt den Saldo, Urlaub genommen/geplant, offene Tage', () => {
+  const T = [
+    { tag: '2026-12-01', kommen: '08:00', gehen: '17:30', pause: 30, bestaetigt: 'x' },   // 9 h → +1 h
+    { tag: '2026-12-02', kommen: '08:00', gehen: '16:30', pause: 30, bestaetigt: '' },    // offen – zählt nicht
+    { tag: '2026-11-30', abw: 'frei' },                                                    // Ausgleich: −8 h
+    { tag: '2026-11-27', abw: 'urlaub' },                                                  // Urlaub: ±0, 1 Tag genommen
+    { tag: '2026-12-22', abw: 'urlaub' }, { tag: '2026-12-23', abw: 'urlaub_halb' },       // geplant 1,5
+    { tag: '2026-11-26', abw: 'krank' },
+  ];
+  const k = konto({ ...P, saldo_start: 2, ab: '2026-11-20' }, 'NW', T, '2026-12-03');
+  assert.equal(k.saldo, 120 + 60 - 480);
+  assert.deepEqual([k.urlaubGenommen, k.urlaubGeplant, k.urlaubRest, k.krank], [1, 1.5, 27.5, 1]);
+  assert.deepEqual(k.offen, ['2026-12-02', '2026-11-25', '2026-11-24', '2026-11-23', '2026-11-20']);
+  assert.deepEqual(konto(P, 'NW', [], '2026-12-03').offen, [], 'noch nichts erfasst: nichts offen');
+  assert.deepEqual(konto(P, 'NW', [], '2026-12-03', new Set(['2026-12-01'])).offen, ['2026-12-02', '2026-12-01'], 'ab dem ersten erfassten Tag');
+});
+
+test('Arbeitszeitmodell aus der Zeile: Leeres wie ab Werk, Arbeitstage aus „0,1,2“', () => {
+  assert.deepEqual(personAus(undefined), PERSON_AB_WERK);
+  const p = personAus({ soll_woche: '32', tage: '0,1,2,3', urlaub: '', saldo_start: '-3.5', aus: false });
+  assert.deepEqual([p.soll_woche, p.tage, p.urlaub, p.saldo_start], [32, '0123', 30, -3.5]);
+});

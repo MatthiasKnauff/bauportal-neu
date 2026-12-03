@@ -1,0 +1,183 @@
+// Zeiten (wie bisher, App „Zeiten“): Arbeitszeit (Kommen, Gehen, Pause, Abwesenheit) und Projektzeiten je Tätigkeit (Leistungsphase).
+// Hier die reine Rechnung – im Browser und in den Tests gleich: Sollzeit je Tag (Arbeitstage, Feiertage des Bundeslands), Takt und
+// Ordnen der Zeiten (Überschneidungen, Gleiches verbinden), Pause (Lücken, gesetzliche Mindestpause, Vorgabe), Ist, Zeitkonto und Urlaub.
+// Gezählt wird erst, was bestätigt ist; Abwesenheiten wirken nach ihrer Art (Urlaub, Krank, Ausgleich, ohne Soll).
+import { feiertage, tagAus, wochentag } from '../bauzeitenplan/kalender';
+
+export const ARTEN: [string, string][] = [['lph1', 'LPh 1 Grundlagenermittlung'], ['lph2', 'LPh 2 Vorplanung'], ['lph3', 'LPh 3 Entwurfsplanung'],
+  ['lph4', 'LPh 4 Genehmigungsplanung'], ['lph5', 'LPh 5 Ausführungsplanung'], ['lph6', 'LPh 6 Vorbereitung der Vergabe'], ['lph7', 'LPh 7 Mitwirkung bei der Vergabe'],
+  ['lph8', 'LPh 8 Objektüberwachung'], ['lph9', 'LPh 9 Objektbetreuung'], ['fahrt', 'Fahrt'], ['buero', 'Büro / Organisation'], ['sonst', 'Sonstiges']];
+export const ABW: [string, string][] = [['urlaub', 'Urlaub'], ['urlaub_halb', 'Urlaub (halber Tag)'], ['krank', 'Krank'], ['frei', 'Frei / Ausgleich'],
+  ['schule', 'Fortbildung'], ['kind_krank', 'Kind krank'], ['sonderurlaub', 'Sonderurlaub'], ['elternzeit', 'Elternzeit'], ['unbezahlt', 'Unbezahlt frei'], ['berufsschule', 'Berufsschule']];
+/** Wirkung je Abwesenheit aufs Zeitkonto: arbeitszeit = Soll erfüllt · urlaub = Soll erfüllt, zieht Urlaub ab · ausgleich = aus dem Zeitkonto
+ *  (Soll bleibt, Saldo sinkt) · ohne_soll = kein Soll an dem Tag (Saldo bleibt). */
+export const WIRKUNG: Record<string, 'arbeitszeit' | 'urlaub' | 'ausgleich' | 'ohne_soll'> = { urlaub: 'urlaub', urlaub_halb: 'urlaub', krank: 'arbeitszeit', frei: 'ausgleich',
+  schule: 'arbeitszeit', kind_krank: 'ohne_soll', sonderurlaub: 'arbeitszeit', elternzeit: 'ohne_soll', unbezahlt: 'ohne_soll', berufsschule: 'arbeitszeit' };
+export const TAKTE = [5, 10, 15, 30];
+export const PAUSE_LUECKE = 15;   // Minuten: so große Lücken zwischen den Zeiten zählen als Pause
+
+/** Arbeitszeit eines Wochentags: von, bis, Pause ab (pb) und Dauer (pd, Minuten). */
+export interface Wochentag { von: string; bis: string; pb: string; pd: number }
+export type Arbeitszeit = Record<string, Wochentag>;   // „0“ = Montag … „6“ = Sonntag
+/** Vorgabe des Büros (wie bisher): Mo–Do 08:00–16:30 mit 30 Minuten Pause ab 13:00, Fr 08:00–14:00 ohne Pause. */
+export const ARBEITSZEIT_AB_WERK: Arbeitszeit = { 0: { von: '08:00', bis: '16:30', pb: '13:00', pd: 30 }, 1: { von: '08:00', bis: '16:30', pb: '13:00', pd: 30 },
+  2: { von: '08:00', bis: '16:30', pb: '13:00', pd: 30 }, 3: { von: '08:00', bis: '16:30', pb: '13:00', pd: 30 }, 4: { von: '08:00', bis: '14:00', pb: '', pd: 0 } };
+
+/** Arbeitszeitmodell einer Person (zeit_person); leere Angaben: wie das Büro. */
+export interface Person { soll_woche: number; tage: string; urlaub: number; saldo_start: number; ab: string; aus: boolean; arbeitszeit: Arbeitszeit | null; uebertrag: number }
+export const PERSON_AB_WERK: Person = { soll_woche: 40, tage: '01234', urlaub: 30, saldo_start: 0, ab: '', aus: false, arbeitszeit: null, uebertrag: 0 };
+
+/** Ein Tag (zeit_tag) und eine Zeit (zeit_eintrag) – Uhrzeiten als „HH:MM“. */
+export interface Tag { tag: string; kommen: string; gehen: string; pause: number | null; abw: string; notiz: string; bestaetigt: string }
+export interface Eintrag { id?: string; von: string; bis: string; projekt: string; art: string; notiz: string; quelle: string }
+
+export const minuten = (s: unknown): number | null => {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(s ?? '').trim());
+  if (!m) return null;
+  const v = Number(m[1]) * 60 + Number(m[2]);
+  return Number(m[2]) < 60 && v <= 24 * 60 ? v : null;
+};
+export const hm = (m: number): string => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+/** Eingabe wie „8“, „830“, „8.30“, „8:30“ → „08:30“; sonst null. */
+export function uhrzeitLesen(t: string): string | null {
+  const s = t.trim().replace(/[.,h]/g, ':');
+  const m = /^(\d{1,2})(?::?(\d{2}))?$/.exec(s);
+  if (!m) return null;
+  const v = Number(m[1]) * 60 + Number(m[2] ?? 0);
+  return Number(m[2] ?? 0) < 60 && v <= 24 * 60 ? hm(v) : null;
+}
+/** Minuten als Dauer „7:45“ (mit Vorzeichen für den Saldo). */
+export const dauer = (m: number, vorzeichen = false): string => `${m < 0 ? '−' : vorzeichen && m > 0 ? '+' : ''}${Math.floor(Math.abs(m) / 60)}:${String(Math.abs(m) % 60).padStart(2, '0')}`;
+
+const feiertagCache = new Map<string, Map<number, string>>();
+/** Feiertag am Tag (Bundesland des Büros) – Name oder ''. */
+export function feiertag(tag: string, land: string): string {
+  const k = `${tag.slice(0, 4)}:${land}`;
+  if (!feiertagCache.has(k)) feiertagCache.set(k, feiertage(Number(tag.slice(0, 4)), land));
+  return feiertagCache.get(k)!.get(tagAus(tag)) ?? '';
+}
+/** Sollzeit eines Tages in Minuten: Wochenstunden gleich auf die Arbeitstage verteilt; Feiertage und freie Wochentage ohne Soll. */
+export function sollMin(p: Person, tag: string, land: string): number {
+  if (!p.tage.includes(String(wochentag(tagAus(tag)))) || feiertag(tag, land)) return 0;
+  if (p.ab && tag < p.ab) return 0;
+  return Math.round((p.soll_woche * 60) / Math.max(1, p.tage.length));
+}
+/** Arbeitszeit des Wochentags (eigene, sonst die des Büros). */
+export const arbeitszeitAm = (p: Person, buero: Arbeitszeit, tag: string): Wochentag | null => (p.arbeitszeit ?? buero)[String(wochentag(tagAus(tag)))] ?? null;
+
+/** Gesetzliche Mindestpause (ArbZG § 4) zur Arbeitszeit ohne Pause. */
+export const gesetz = (netto: number) => (netto > 9 * 60 ? 45 : netto > 6 * 60 ? 30 : 0);
+/** Minute auf den Takt runden. */
+export const runden = (m: number, t: number) => Math.floor((m + Math.floor(t / 2)) / t) * t;
+
+/** Pause aus den Zeiten: Lücken ab 15 Minuten zwischen Kommen und Gehen, mindestens die gesetzliche Pause. Nach dem letzten Block bis
+ *  „Gehen“ ist keine Pause (Arbeit ohne Plattform, z. B. Telefon). */
+export function pauseAus(spannen: [number, number][], kommen: number | null, gehen: number | null): number {
+  if (kommen == null || gehen == null || gehen <= kommen) return 0;
+  let lueck = 0, ende = kommen;
+  for (const [a, b] of [...spannen].sort((x, y) => x[0] - y[0])) { if (a - ende >= PAUSE_LUECKE) lueck += a - ende; ende = Math.max(ende, b); }
+  return Math.max(lueck, gesetz(gehen - kommen - lueck));
+}
+
+/** Zeiten eines Tages ordnen: auf den Takt runden (jede mindestens einen Takt), Überschneidungen auflösen – die zuletzt geänderte
+ *  (vorrang) behält ihre Zeit, die anderen werden gekürzt, geteilt oder fallen weg –, gleiches Projekt und gleiche Tätigkeit direkt
+ *  hintereinander werden eine Zeile. Ergebnis: die Zeiten (geteilte Stücke ohne id) und die ids, die wegfallen. */
+export function ordnen(E: Eintrag[], t: number, vorrang?: string): { zeiten: Eintrag[]; weg: string[] } {
+  const rund = (v: number, z: number): [number, number] => { const a = Math.max(0, Math.min(24 * 60 - t, runden(v, t))); return [a, Math.max(a + t, Math.min(24 * 60, runden(z, t)))]; };
+  const items = E.map((e, i) => ({ e, i, r: rund(minuten(e.von) ?? 0, minuten(e.bis) ?? 0) }));
+  items.sort((x, y) => Number(y.e.id === vorrang && !!vorrang) - Number(x.e.id === vorrang && !!vorrang) || y.i - x.i);   // Geändertes zuerst, dann das Spätere
+  const belegt: [number, number][] = [], aus: { e: Eintrag; a: number; b: number; teil: number }[] = [], weg: string[] = [];
+  for (const x of items) {
+    let teile: [number, number][] = [x.r];
+    for (const [v, z] of belegt) teile = teile.flatMap(([a, e]): [number, number][] => (z <= a || v >= e ? [[a, e]] : [...(v > a ? [[a, v] as [number, number]] : []), ...(z < e ? [[z, e] as [number, number]] : [])]));
+    teile = teile.filter(([a, e]) => e - a >= t);
+    if (!teile.length) { if (x.e.id) weg.push(x.e.id); continue; }
+    teile.forEach(([a, e], k) => { aus.push({ e: x.e, a, b: e, teil: k }); belegt.push([a, e]); });
+  }
+  aus.sort((x, y) => x.a - y.a);
+  const fertig: { e: Eintrag; a: number; b: number; teil: number }[] = [];
+  for (const x of aus) {
+    const y = fertig.at(-1);
+    if (y && y.b === x.a && y.e.projekt === x.e.projekt && y.e.art === x.e.art) {
+      if (x.e.notiz && !y.e.notiz.includes(x.e.notiz)) y.e = { ...y.e, notiz: `${y.e.notiz} · ${x.e.notiz}`.replace(/^ · /, '').slice(0, 300) };
+      y.b = x.b;
+      if (x.e.id && x.teil === 0 && x.e.id !== y.e.id) { if (x.e.id === vorrang && y.e.id) { weg.push(y.e.id); y.e = { ...y.e, id: x.e.id }; } else weg.push(x.e.id); }
+    } else fertig.push({ ...x });
+  }
+  return { zeiten: fertig.map((x) => ({ ...x.e, id: x.teil ? undefined : x.e.id, von: hm(x.a), bis: hm(x.b) })), weg: [...new Set(weg)] };
+}
+
+/** Gutschrift einer Abwesenheit auf die Sollzeit des Tages. */
+export function gutschrift(abw: string, soll: number): number {
+  if (!abw) return 0;
+  if (abw === 'urlaub_halb') return Math.round(soll / 2);
+  return WIRKUNG[abw] === 'ausgleich' ? 0 : soll;
+}
+/** Soll eines Tages mit Abwesenheit „ohne Soll“ (Elternzeit, unbezahlt …): 0. */
+export const sollMitAbw = (soll: number, abw: string) => (abw && WIRKUNG[abw] === 'ohne_soll' ? 0 : soll);
+
+export interface Tagesrechnung {
+  tag: string; feiertag: string; soll: number; kommen: string; gehen: string; pause: number; pauseAuto: boolean; arbeit: number; ist: number; projekt: number;
+  abw: string; bestaetigt: boolean; kommenVorgabe: string; gehenVorgabe: string;
+}
+/** Ein Tag: Kommen und Gehen (eingetragen, sonst aus den Zeiten), Pause (eingetragen, sonst Lücken bzw. gesetzlich), Arbeit, Ist mit
+ *  Gutschrift der Abwesenheit, Summe der Projektzeiten. Kommen/Gehen-Vorgabe: die Arbeitszeit des Wochentags. */
+export function tagRechnen(p: Person, land: string, buero: Arbeitszeit, tag: string, T: Partial<Tag> | undefined, E: Eintrag[]): Tagesrechnung {
+  const spannen = E.map((e) => [minuten(e.von), minuten(e.bis)] as const).filter((x): x is [number, number] => x[0] != null && x[1] != null && x[1] > x[0]);
+  const abw = String(T?.abw ?? ''), soll = sollMitAbw(sollMin(p, tag, land), abw);
+  const az = soll && !abw ? arbeitszeitAm(p, buero, tag) : null;
+  const kommen = minuten(T?.kommen) ?? (spannen.length ? Math.min(...spannen.map((s) => s[0])) : null);
+  const gehen = minuten(T?.gehen) ?? (spannen.length ? Math.max(...spannen.map((s) => s[1])) : null);
+  const pauseAuto = T?.pause == null;
+  const pause = !pauseAuto ? Number(T!.pause) : pauseAus(spannen, kommen, gehen);
+  const arbeit = kommen != null && gehen != null ? Math.max(0, gehen - kommen - pause) : 0;
+  return { tag, feiertag: feiertag(tag, land), soll, kommen: kommen != null ? hm(kommen) : '', gehen: gehen != null ? hm(gehen) : '', pause, pauseAuto, arbeit,
+    ist: arbeit + gutschrift(abw, soll), projekt: spannen.reduce((s, [a, b]) => s + b - a, 0), abw, bestaetigt: !!T?.bestaetigt,
+    kommenVorgabe: az?.von ?? '', gehenVorgabe: az?.bis ?? '' };
+}
+
+/** Ist eines bestätigten oder abwesenden Tages aus seiner Zeile (Kommen − Gehen − Pause, dazu die Gutschrift). */
+export function istAusTag(p: Person, land: string, T: Partial<Tag>): number {
+  const soll = sollMin(p, T.tag!, land), k = minuten(T.kommen), g = minuten(T.gehen);
+  const arbeit = T.bestaetigt && k != null && g != null ? Math.max(0, g - k - (Number(T.pause) || 0)) : 0;
+  return arbeit + gutschrift(String(T.abw ?? ''), soll);
+}
+/** Tage im Zeitraum (ISO, beide einschließlich). */
+export function tage(von: string, bis: string): string[] {
+  const aus: string[] = [];
+  for (let d = tagAus(von); d <= tagAus(bis); d++) aus.push(new Date(d * 864e5).toISOString().slice(0, 10));
+  return aus;
+}
+
+export interface Konto { saldo: number; urlaubAnspruch: number; urlaubGenommen: number; urlaubGeplant: number; urlaubRest: number; krank: number; offen: string[] }
+/** Zeitkonto bis heute (wie bisher): Startwert + je bestätigtem oder abwesendem Tag Ist − Soll (offene Tage zählen erst nach dem Bestätigen);
+ *  Urlaub im Jahr: genommen (bis heute) und geplant (danach), Rest mit dem Übertrag aus dem Vorjahr; offene Arbeitstage der letzten 31 Tage
+ *  (ab „ab“, sonst ab dem ersten erfassten Tag). */
+export function konto(p: Person, land: string, T: Partial<Tag>[], heute: string, mitArbeit: Set<string> = new Set()): Konto {
+  let saldo = Math.round(p.saldo_start * 60);
+  for (const r of T) {
+    if (!r.tag || r.tag > heute || (p.ab && r.tag < p.ab)) continue;
+    if (r.bestaetigt || r.abw) saldo += istAusTag(p, land, r) - sollMitAbw(sollMin(p, r.tag, land), String(r.abw ?? ''));
+  }
+  const jahr = heute.slice(0, 4), u = (r: Partial<Tag>) => (r.abw === 'urlaub_halb' ? 0.5 : WIRKUNG[String(r.abw)] === 'urlaub' ? 1 : 0);
+  const imJahr = T.filter((r) => r.tag?.startsWith(jahr) && r.abw && sollMin(p, r.tag, land));
+  const genommen = imJahr.filter((r) => r.tag! <= heute).reduce((s, r) => s + u(r), 0), geplant = imJahr.filter((r) => r.tag! > heute).reduce((s, r) => s + u(r), 0);
+  const fertig = new Set(T.filter((r) => r.bestaetigt || r.abw).map((r) => r.tag!));
+  const von = new Date((tagAus(heute) - 31) * 864e5).toISOString().slice(0, 10), gestern = new Date((tagAus(heute) - 1) * 864e5).toISOString().slice(0, 10);
+  // ohne „ab“: ab dem ersten Tag, an dem die Zeiterfassung etwas gesehen hat (wie bisher) – vorher ist nichts offen
+  const beginn = p.ab || [...T.map((r) => r.tag ?? ''), ...mitArbeit].filter(Boolean).sort()[0] || '';
+  const offen = p.aus || !beginn ? [] : tage(beginn > von ? beginn : von, gestern).filter((t) => !fertig.has(t) && (sollMin(p, t, land) > 0 || mitArbeit.has(t))).reverse();
+  return { saldo, urlaubAnspruch: p.urlaub + p.uebertrag, urlaubGenommen: genommen, urlaubGeplant: geplant, urlaubRest: p.urlaub + p.uebertrag - genommen - geplant,
+    krank: imJahr.filter((r) => r.abw === 'krank').length, offen };
+}
+
+/** Werte einer Person aus ihrer Zeile (zeit_person); Leeres wie ab Werk. */
+export function personAus(w: Record<string, unknown> | undefined): Person {
+  if (!w) return { ...PERSON_AB_WERK };
+  const z = (k: keyof Person, v: number) => (w[k] == null || w[k] === '' || !Number.isFinite(Number(w[k])) ? v : Number(w[k]));
+  let az: Arbeitszeit | null = null;
+  try { const j = w.arbeitszeit ? JSON.parse(String(w.arbeitszeit)) as Arbeitszeit : null; az = j && Object.keys(j).length ? j : null; } catch { az = null; }
+  return { soll_woche: z('soll_woche', 40), tage: String(w.tage ?? '').replace(/[^0-6]/g, '') || '01234', urlaub: z('urlaub', 30), saldo_start: z('saldo_start', 0),
+    ab: String(w.ab ?? ''), aus: !!w.aus, arbeitszeit: az, uebertrag: z('uebertrag', 0) };
+}
+export const arbeitszeitLesen = (t: unknown): Arbeitszeit => { try { const j = t ? JSON.parse(String(t)) as Arbeitszeit : null; return j && Object.keys(j).length ? j : ARBEITSZEIT_AB_WERK; } catch { return ARBEITSZEIT_AB_WERK; } };

@@ -1,0 +1,290 @@
+// App Zeiten (wie bisher): Mein Tag (Kommen, Gehen, Pause, Abwesenheit, Zeiten je Projekt und Tätigkeit, Bestätigen), Woche, Monat &
+// Urlaub (Abwesenheiten im Kalender, Zeitkonto). Jede:r sieht nur die eigenen Tage. Die Rechnung: module/zeiten/rechnen.ts; das eigene
+// Arbeitszeitmodell kommt vom Server (/api/zeiten/ich), die Einstellungen des Büros aus „zeit_einstellung“.
+import { For, Show, createMemo, createResource, createSignal } from 'solid-js';
+import type { Vorlage, Zeile } from '../kern/befehl';
+import type { Feld, Wert } from '../kern/modell';
+import { heuteIso } from '../kern/datum';
+import { tagAus, tagname, wochentag } from '../module/bauzeitenplan/kalender';
+import { ABW, ARTEN, WIRKUNG, arbeitszeitLesen, dauer, hm, konto, minuten, ordnen, personAus, sollMin, tagRechnen, tage, uhrzeitLesen, type Eintrag, type Tag } from '../module/zeiten/rechnen';
+import { ZEIT_EINSTELLUNG_ID } from '../module/zeiten/beipackzettel';
+import { Auswahlliste } from './baukasten/auswahlliste';
+import { FeldEingabe } from './baukasten/feld';
+import { spaltenZiehbar } from './baukasten/spalten';
+import type { Anpassung, Mitte } from './baukasten/anpassung';
+import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
+import { darf, ich, modell, neueKennung, ruf, zustand } from './unterbau/api';
+import { feldAendern } from './baukasten/detailkarte';
+import { hinweis } from './unterbau/meldungen';
+import { projektId } from './projekt';
+import { appOeffnen } from './sprung';
+
+const [tag, setTag] = createSignal(heuteIso());
+const verschoben = (t: string, n: number) => new Date((tagAus(t) + n) * 864e5).toISOString().slice(0, 10);
+// das eigene Arbeitszeitmodell – erst, wenn jemand angemeldet ist (je Anmeldung neu)
+const [ich_, { refetch: ichNeu }] = createResource(() => zustand()?.benutzer?.id, () => ruf<{ person: Record<string, unknown> | null; land: string }>('/api/zeiten/ich').catch(() => ({ person: null, land: 'NW' })));
+const person = () => personAus(ich_()?.person ?? undefined);
+const land = () => ich_()?.land ?? 'NW';
+const einst = () => sicht.zeit_einstellung?.[ZEIT_EINSTELLUNG_ID]?.werte;
+const takt = () => Number(einst()?.takt) || 15;
+const azBuero = () => arbeitszeitLesen(einst()?.arbeitszeit);
+const abwName = Object.fromEntries(ABW);
+
+const tagZeile = (t: string) => lebende('zeit_tag').find((z) => z.werte.tag === t) as Zeile | undefined;
+const zeitenAm = (t: string) => lebende('zeit_eintrag').filter((z) => z.werte.tag === t).sort((a, b) => String(a.werte.von).localeCompare(String(b.werte.von)));
+const alsEintrag = (z: Zeile): Eintrag => ({ id: z.id, von: String(z.werte.von ?? ''), bis: String(z.werte.bis ?? ''), projekt: String(z.werte.projekt ?? ''), art: String(z.werte.art ?? 'sonst'), notiz: String(z.werte.notiz ?? ''), quelle: String(z.werte.quelle ?? 'hand') });
+const alsTag = (z: Zeile | undefined, t: string): Partial<Tag> => (z ? { tag: t, kommen: String(z.werte.kommen ?? ''), gehen: String(z.werte.gehen ?? ''), pause: z.werte.pause == null || z.werte.pause === '' ? null : Number(z.werte.pause), abw: String(z.werte.abw ?? ''), notiz: String(z.werte.notiz ?? ''), bestaetigt: String(z.werte.bestaetigt ?? '') } : { tag: t });
+const rechnung = (t: string) => tagRechnen(person(), land(), azBuero(), t, alsTag(tagZeile(t), t), zeitenAm(t).map(alsEintrag));
+
+/** Den Tag eintragen (beim ersten Mal angelegt). */
+function tagSetzen(t: string, werte: Record<string, Wert>, titel: string, dazu: Vorlage[] = []) {
+  const z = tagZeile(t);
+  const v: Vorlage = z ? { objekt: 'zeit_tag', art: 'aendern', objektId: z.id, werte } : { objekt: 'zeit_tag', art: 'anlegen', objektId: neueKennung(), werte: { benutzer: ich().id, tag: t, ...werte } };
+  ausfuehrenMehrere([v, ...dazu], titel);
+}
+/** Zeiten des Tages nach einer Änderung neu ordnen (Takt, Überschneidungen, Gleiches verbinden) – ein Schritt, ein Rückgängig. */
+function zeitenSchreiben(t: string, neu: Eintrag[], vorrang: string | undefined, titel: string) {
+  const alt = new Map(zeitenAm(t).map((z) => [z.id, alsEintrag(z)]));
+  const { zeiten, weg } = ordnen(neu, takt(), vorrang);
+  const befehle: Vorlage[] = weg.filter((id) => alt.has(id)).map((id) => ({ objekt: 'zeit_eintrag', art: 'loeschen', objektId: id }));
+  for (const e of zeiten) {
+    const a = e.id ? alt.get(e.id) : undefined;
+    const w = { von: e.von, bis: e.bis, projekt: e.projekt || null, art: e.art, notiz: e.notiz, quelle: e.quelle };
+    if (!a) befehle.push({ objekt: 'zeit_eintrag', art: 'anlegen', objektId: e.id && !alt.has(e.id) ? e.id : neueKennung(), werte: { benutzer: ich().id, tag: t, ...w } });
+    else { const d = Object.fromEntries(Object.entries(w).filter(([k, v]) => String(a[k as keyof Eintrag] ?? '') !== String(v ?? ''))); if (Object.keys(d).length) befehle.push({ objekt: 'zeit_eintrag', art: 'aendern', objektId: a.id!, werte: d }); }
+  }
+  if (befehle.length) ausfuehrenMehrere(befehle, titel);
+}
+
+const TEXT = (name: string, titel: string): Feld => ({ name, titel, art: 'text' });
+const ZAHL: Feld = { name: 'pause', titel: 'Pause in Minuten', art: 'zahl' };
+const projektOptionen = () => [{ wert: '', titel: 'ohne Projekt' }, ...lebende('projekt').filter((p) => !p.werte.archiviert)
+  .sort((a, b) => String(a.werte.nummer ?? '').localeCompare(String(b.werte.nummer ?? ''), 'de', { numeric: true }))
+  .map((p) => ({ wert: p.id, titel: [p.werte.nummer, p.werte.name].filter(Boolean).join(' ') }))];
+
+/** Uhrzeit-Feld: tippen wie „8“, „830“, „8:30“; leer = automatisch. */
+function Uhr(p: { titel: string; wert: string; vorgabe?: string; gesperrt: boolean; onWert: (w: string) => void }) {
+  return <FeldEingabe feld={TEXT('uhr', p.titel)} ohneBeschriftung gesperrt={p.gesperrt} wert={p.wert || null} erbe={p.vorgabe ? { wert: p.vorgabe, von: 'aus den Zeiten' } : undefined}
+    onWert={(w) => { const s = String(w ?? '').trim(); if (!s) return p.onWert(''); const u = uhrzeitLesen(s); if (!u) { hinweis(`„${s}“ ist keine Uhrzeit – z. B. 8, 830 oder 8:30.`, { art: 'fehler' }); return; } p.onWert(u); }} />;
+}
+
+function Datumsleiste() {
+  return <div class="zt-leiste">
+    <button type="button" class="knopf klein" aria-label="Tag davor" onClick={() => setTag(verschoben(tag(), -1))}>◀</button>
+    <b class="zt-datum">{tagname(tag())}</b>
+    <button type="button" class="knopf klein" aria-label="Tag danach" onClick={() => setTag(verschoben(tag(), 1))}>▶</button>
+    <Show when={tag() !== heuteIso()}><button type="button" class="knopf klein" onClick={() => setTag(heuteIso())}>Heute</button></Show>
+  </div>;
+}
+
+function MeinTag(_: Mitte) {
+  const r = createMemo(() => rechnung(tag()));
+  const zeiten = createMemo(() => zeitenAm(tag()).map(alsEintrag));
+  const k = createMemo(() => konto(person(), land(), lebende('zeit_tag').map((z) => alsTag(z, String(z.werte.tag))), heuteIso(), new Set(lebende('zeit_eintrag').map((z) => String(z.werte.tag)))));
+  const fest = () => r().bestaetigt;
+  const aendern = (e: Eintrag, w: Partial<Eintrag>, titel: string) => zeitenSchreiben(tag(), zeiten().map((x) => (x.id === e.id ? { ...x, ...w } : x)), e.id, titel);
+  // „＋ Zeit“ wie bisher: eine neue Zeile ab dem Ende der letzten Zeit – gespeichert wird sie mit der ersten Angabe (sonst verbände sie
+  // sich gleich mit der Zeile davor)
+  const [entwurf, setEntwurf] = createSignal<Eintrag | null>(null);
+  const neueZeit = () => {
+    const von = minuten(zeiten().at(-1)?.bis) ?? minuten(r().kommen) ?? minuten(r().kommenVorgabe) ?? 8 * 60;
+    setEntwurf({ von: hm(von), bis: hm(Math.min(24 * 60, von + 60)), projekt: projektId() ?? '', art: projektId() ? 'lph5' : 'buero', notiz: '', quelle: 'hand' });
+  };
+  const entwurfSpeichern = (w: Partial<Eintrag>) => { const id = neueKennung(); zeitenSchreiben(tag(), [...zeiten(), { ...entwurf()!, ...w, id }], id, 'Zeit angelegt'); setEntwurf(null); };
+  const zeilen = () => [...zeiten(), ...(entwurf() ? [entwurf()!] : [])];
+  const setzen = (e: Eintrag, w: Partial<Eintrag>, titel: string) => (e.id ? aendern(e, w, titel) : entwurfSpeichern(w));
+  const bestaetigen = () => {
+    const x = r();
+    // nichts erfasst: die Arbeitszeit des Tages (wie bisher, Entscheidung 16.11.2026)
+    const kommen = x.kommen || x.kommenVorgabe, gehen = x.gehen || x.gehenVorgabe;
+    if (!kommen || !gehen) { if (!x.abw) { hinweis('Ohne Kommen und Gehen lässt sich der Tag nicht bestätigen.', { art: 'fehler' }); return; } }
+    tagSetzen(tag(), { kommen, gehen, pause: x.pause, bestaetigt: new Date().toISOString().slice(0, 16).replace('T', ' ') }, `${tagname(tag())} bestätigt`);
+  };
+  return (
+    <div class="zt-seite">
+      <Datumsleiste />
+      <Show when={r().feiertag}><p class="still-text">{r().feiertag}</p></Show>
+      <div class="zt-zahlen">
+        <span><small>Soll</small><b>{dauer(r().soll)}</b></span>
+        <span><small>Ist</small><b>{dauer(r().ist)}</b></span>
+        <span><small>Projekte</small><b>{dauer(r().projekt)}</b></span>
+        <span><small>Saldo bis heute</small><b classList={{ gut: k().saldo > 0, gefahr: k().saldo < 0 }}>{dauer(k().saldo, true)}</b></span>
+        <span><small>Urlaub übrig</small><b>{k().urlaubRest.toLocaleString('de-DE')} Tage</b></span>
+      </div>
+      <Show when={k().offen.length}><p class="kos-hinweis" role="note">{k().offen.length} {k().offen.length === 1 ? 'Tag ist' : 'Tage sind'} noch nicht bestätigt:{' '}
+        <For each={k().offen.slice(0, 6)}>{(t) => <button type="button" class="knopf klein" onClick={() => setTag(t)}>{tagname(t)}</button>}</For></p></Show>
+      <div class="zt-arbeitszeit" role="group" aria-label="Arbeitszeit">
+        <label>Kommen <Uhr titel="Kommen" wert={tagZeile(tag())?.werte.kommen as string ?? ''} vorgabe={r().kommen || r().kommenVorgabe} gesperrt={fest()} onWert={(w) => tagSetzen(tag(), { kommen: w }, 'Kommen eingetragen')} /></label>
+        <label>Gehen <Uhr titel="Gehen" wert={tagZeile(tag())?.werte.gehen as string ?? ''} vorgabe={r().gehen || r().gehenVorgabe} gesperrt={fest()} onWert={(w) => tagSetzen(tag(), { gehen: w }, 'Gehen eingetragen')} /></label>
+        <label>Pause <FeldEingabe feld={ZAHL} ohneBeschriftung gesperrt={fest()} wert={r().pauseAuto ? null : r().pause} erbe={{ wert: r().pause, von: 'aus den Zeiten, mindestens gesetzlich' }}
+          onWert={(w) => tagSetzen(tag(), { pause: w }, 'Pause eingetragen')} /> min</label>
+        <label>Abwesenheit <Auswahlliste titel="Abwesenheit" gesperrt={fest()} wert={r().abw} optionen={[{ wert: '', titel: '–' }, ...ABW.map(([wert, titel]) => ({ wert, titel }))]}
+          onWert={(w) => tagSetzen(tag(), { abw: w }, w ? `${abwName[w]} eingetragen` : 'Abwesenheit entfernt')} /></label>
+      </div>
+      <table class="kos-zeilen zt-zeiten" ref={spaltenZiehbar('zeiten.tag')} aria-label="Zeiten">
+        <thead><tr><th data-spalte="von">Von</th><th data-spalte="bis">Bis</th><th data-spalte="projekt">Projekt</th><th data-spalte="art">Tätigkeit</th><th data-spalte="notiz">Notiz</th><th data-spalte="dauer" class="z">Dauer</th><th data-spalte="weg" /></tr></thead>
+        <tbody>
+          <For each={zeilen()} fallback={<tr><td colspan="7" class="still-text">Noch keine Zeiten an diesem Tag.</td></tr>}>{(e) => <tr data-id={e.id ?? 'neu'} classList={{ 'zt-neu': !e.id }}>
+            <td><Uhr titel="Von" wert={e.von} gesperrt={fest()} onWert={(w) => w && setzen(e, { von: w }, 'Zeit geändert')} /></td>
+            <td><Uhr titel="Bis" wert={e.bis} gesperrt={fest()} onWert={(w) => w && setzen(e, { bis: w }, 'Zeit geändert')} /></td>
+            <td><Auswahlliste titel="Projekt" gesperrt={fest()} wert={e.projekt} optionen={projektOptionen()} platzhalter="Projekt wählen" onWert={(w) => setzen(e, { projekt: w }, 'Projekt geändert')} /></td>
+            <td><Auswahlliste titel="Tätigkeit" gesperrt={fest()} wert={e.art} optionen={ARTEN.map(([wert, titel]) => ({ wert, titel }))} onWert={(w) => setzen(e, { art: w }, 'Tätigkeit geändert')} /></td>
+            <td><FeldEingabe feld={TEXT('notiz', 'Notiz')} ohneBeschriftung gesperrt={fest()} wert={e.notiz || null} onWert={(w) => setzen(e, { notiz: String(w ?? '') }, 'Notiz geändert')} /></td>
+            <td class="z">{dauer(Math.max(0, (minuten(e.bis) ?? 0) - (minuten(e.von) ?? 0)))}</td>
+            <td><Show when={!fest()}><button type="button" class="knopf klein" aria-label="Zeit entfernen" title="Zeit entfernen" onClick={() => (e.id ? ausfuehren({ objekt: 'zeit_eintrag', art: 'loeschen', objektId: e.id }, 'Zeit entfernt') : setEntwurf(null))}>✕</button></Show></td>
+          </tr>}</For>
+        </tbody>
+      </table>
+      <div class="knopf-reihe zt-unten">
+        <Show when={!fest()}><button type="button" class="knopf" disabled={!!entwurf()} onClick={neueZeit}>＋ Zeit</button></Show>
+        <span class="zt-luecke" />
+        <Show when={fest()} fallback={<button type="button" class="knopf haupt" onClick={bestaetigen}>Tag bestätigen</button>}>
+          <span class="still-text">Bestätigt am {String(tagZeile(tag())?.werte.bestaetigt ?? '').replace(/^(\d{4})-(\d\d)-(\d\d)/, '$3.$2.$1')}</span>
+          <button type="button" class="knopf" onClick={() => tagSetzen(tag(), { bestaetigt: '' }, 'Tag wieder geöffnet')}>Noch einmal bearbeiten</button>
+        </Show>
+      </div>
+    </div>
+  );
+}
+
+function Woche(_: Mitte) {
+  const montag = () => verschoben(tag(), -wochentag(tagAus(tag())));
+  const tageW = createMemo(() => tage(montag(), verschoben(montag(), 6)).map(rechnung));
+  const projekte = createMemo(() => {
+    const m = new Map<string, number>();
+    for (const t of tage(montag(), verschoben(montag(), 6))) for (const e of zeitenAm(t).map(alsEintrag)) m.set(e.projekt, (m.get(e.projekt) ?? 0) + Math.max(0, (minuten(e.bis) ?? 0) - (minuten(e.von) ?? 0)));
+    return [...m].sort((a, b) => b[1] - a[1]);
+  });
+  const pName = (id: string) => (id ? [sicht.projekt?.[id]?.werte.nummer, sicht.projekt?.[id]?.werte.name].filter(Boolean).join(' ') || 'Projekt' : 'ohne Projekt');
+  return (
+    <div class="zt-seite">
+      <div class="zt-leiste">
+        <button type="button" class="knopf klein" aria-label="Woche davor" onClick={() => setTag(verschoben(tag(), -7))}>◀</button>
+        <b class="zt-datum">Woche {tagname(montag())} – {tagname(verschoben(montag(), 6))}</b>
+        <button type="button" class="knopf klein" aria-label="Woche danach" onClick={() => setTag(verschoben(tag(), 7))}>▶</button>
+      </div>
+      <table class="kos-zeilen" ref={spaltenZiehbar('zeiten.woche')} aria-label="Woche">
+        <thead><tr><th data-spalte="tag">Tag</th><th data-spalte="zeit">Kommen – Gehen</th><th data-spalte="pause" class="z">Pause</th><th data-spalte="soll" class="z">Soll</th><th data-spalte="ist" class="z">Ist</th><th data-spalte="stand">Stand</th></tr></thead>
+        <tbody>
+          <For each={tageW()}>{(r) => <tr class="zt-klick" onClick={() => { setTag(r.tag); appOeffnen('zeiten', 'tag'); }}>
+            <td>{tagname(r.tag)}<Show when={r.feiertag}><div class="still-text klein-text">{r.feiertag}</div></Show></td>
+            <td>{r.kommen && r.gehen ? `${r.kommen} – ${r.gehen}` : '–'}</td><td class="z">{r.pause ? `${r.pause} min` : ''}</td>
+            <td class="z">{dauer(r.soll)}</td><td class="z">{dauer(r.ist)}</td>
+            <td>{r.abw ? abwName[r.abw] : r.bestaetigt ? '✓ bestätigt' : r.tag < heuteIso() && (r.soll || r.projekt) ? <span class="gefahr-text">offen</span> : ''}</td>
+          </tr>}</For>
+          <tr class="summe"><td colspan="3">Woche</td><td class="z">{dauer(tageW().reduce((s, r) => s + r.soll, 0))}</td><td class="z">{dauer(tageW().reduce((s, r) => s + r.ist, 0))}</td><td /></tr>
+        </tbody>
+      </table>
+      <Show when={projekte().length}>
+        <h3>Projektzeiten der Woche</h3>
+        <table class="kos-summen klein"><tbody><For each={projekte()}>{([p, m]) => <tr><td>{pName(p)}</td><td class="z">{dauer(m)}</td></tr>}</For></tbody></table>
+      </Show>
+    </div>
+  );
+}
+
+/** Ein Tag im Monatskalender: Abwesenheit, Feiertag oder Ist – rechnet mit, wenn sich der Tag ändert. */
+function Zelle(p: { t: string; gewaehlt: boolean; onKlick: (e: MouseEvent) => void }) {
+  const r = createMemo(() => rechnung(p.t));
+  return <button type="button" role="gridcell" class="zt-zelle" aria-selected={p.gewaehlt} classList={{ frei: !r().soll && !r().abw, heute: p.t === heuteIso(), [`abw-${WIRKUNG[r().abw] ?? ''}`]: !!r().abw }}
+    title={[r().feiertag, r().abw && abwName[r().abw], r().bestaetigt && 'bestätigt'].filter(Boolean).join(' · ')} onClick={(e) => p.onKlick(e)} onDblClick={() => { setTag(p.t); appOeffnen('zeiten', 'tag'); }}>
+    <b>{Number(p.t.slice(8))}</b><small>{r().abw ? abwName[r().abw] : r().feiertag ? r().feiertag : r().bestaetigt || r().ist ? dauer(r().ist) : ''}</small></button>;
+}
+const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+function Monat(_: Mitte) {
+  const erster = () => `${tag().slice(0, 7)}-01`;
+  const zellen = createMemo(() => { const a = erster(), vor = wochentag(tagAus(a)), letzter = verschoben(verschoben(a, 32), -Number(verschoben(a, 32).slice(8)));
+    return [...Array<string | null>(vor).fill(null), ...tage(a, letzter)]; });
+  const [wahl, setWahl] = createSignal<Set<string>>(new Set());
+  const [art, setArt] = createSignal('urlaub');
+  const [anker, setAnker] = createSignal('');
+  const klick = (t: string, e: MouseEvent) => {
+    const s = new Set(e.ctrlKey || e.metaKey || e.shiftKey ? wahl() : []);
+    if (e.shiftKey && anker()) for (const x of tage(anker() < t ? anker() : t, anker() < t ? t : anker())) s.add(x); else if (s.has(t)) s.delete(t); else s.add(t);
+    setAnker(t); setWahl(s);
+  };
+  const k = createMemo(() => konto(person(), land(), lebende('zeit_tag').map((z) => alsTag(z, String(z.werte.tag))), heuteIso(), new Set(lebende('zeit_eintrag').map((z) => String(z.werte.tag)))));
+  const eintragen = (abw: string) => {
+    // Urlaub & Co. nur an Arbeitstagen (wie bisher); bestätigte Tage bleiben
+    const L = [...wahl()].sort().filter((t) => !abw || sollMin(person(), t, land()) > 0 || WIRKUNG[abw] === 'arbeitszeit');
+    const befehle: Vorlage[] = L.flatMap((t): Vorlage[] => { const z = tagZeile(t); if (z?.werte.bestaetigt) return [];
+      return [z ? { objekt: 'zeit_tag', art: 'aendern', objektId: z.id, werte: { abw } } : { objekt: 'zeit_tag', art: 'anlegen', objektId: neueKennung(), werte: { benutzer: ich().id, tag: t, abw } }]; });
+    if (!befehle.length) { hinweis('An den gewählten Tagen ist nichts einzutragen (keine Arbeitstage oder schon bestätigt).'); return; }
+    ausfuehrenMehrere(befehle, abw ? `${abwName[abw]}: ${befehle.length} ${befehle.length === 1 ? 'Tag' : 'Tage'}` : 'Abwesenheit entfernt');
+    setWahl(new Set<string>());
+  };
+  const monat = (n: number) => { const [j, m] = tag().slice(0, 7).split('-').map(Number) as [number, number]; const d = new Date(Date.UTC(j, m - 1 + n, 1)); setTag(d.toISOString().slice(0, 10)); setWahl(new Set<string>()); };
+  return (
+    <div class="zt-seite">
+      <div class="zt-leiste">
+        <button type="button" class="knopf klein" aria-label="Monat davor" onClick={() => monat(-1)}>◀</button>
+        <b class="zt-datum">{MONATE[Number(tag().slice(5, 7)) - 1]} {tag().slice(0, 4)}</b>
+        <button type="button" class="knopf klein" aria-label="Monat danach" onClick={() => monat(1)}>▶</button>
+      </div>
+      <div class="zt-zwei">
+        <div>
+          <div class="zt-kalender" role="grid" aria-label="Monat">
+            <For each={['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']}>{(w) => <span class="zt-wt">{w}</span>}</For>
+            <For each={zellen()}>{(t) => (t ? <Zelle t={t} gewaehlt={wahl().has(t)} onKlick={(e) => klick(t, e)} /> : <span />)}</For>
+          </div>
+          <div class="knopf-reihe">
+            <Auswahlliste titel="Art" wert={art()} optionen={ABW.map(([wert, titel]) => ({ wert, titel }))} onWert={setArt} />
+            <button type="button" class="knopf haupt" disabled={!wahl().size} onClick={() => eintragen(art())}>Eintragen ({wahl().size})</button>
+            <button type="button" class="knopf" disabled={!wahl().size} onClick={() => eintragen('')}>Entfernen</button>
+          </div>
+          <p class="still-text klein-text">Tage anklicken – mit Strg einzeln dazu, mit Umschalt von–bis. Doppelklick öffnet den Tag.</p>
+        </div>
+        <section class="kos-karte"><h3>Zeitkonto</h3>
+          <table class="kos-summen"><tbody>
+            <tr><td>Saldo bis heute</td><td class="z"><b classList={{ gut: k().saldo > 0, gefahr: k().saldo < 0 }}>{dauer(k().saldo, true)} h</b></td></tr>
+            <tr><td>Urlaub {heuteIso().slice(0, 4)}</td><td class="z">{k().urlaubAnspruch.toLocaleString('de-DE')} Tage</td></tr>
+            <tr><td>genommen</td><td class="z">{k().urlaubGenommen.toLocaleString('de-DE')}</td></tr>
+            <tr><td>geplant</td><td class="z">{k().urlaubGeplant.toLocaleString('de-DE')}</td></tr>
+            <tr class="summe"><td>übrig</td><td class="z">{k().urlaubRest.toLocaleString('de-DE')}</td></tr>
+            <tr><td>Krank</td><td class="z">{k().krank} Tage</td></tr>
+          </tbody></table>
+          <Show when={k().offen.length}><p class="still-text klein-text">{k().offen.length} offene Tage – sie zählen erst nach dem Bestätigen.</p></Show>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+export const ZEITEN_OBEN: Anpassung = { ohneNeu: true, linksTitel: 'Zeiten', menueMitte: () => <></>,
+  knoepfe: () => [{ titel: 'Heute', zeichen: 'kalender', gruppe: 'Tag', tun: () => { setTag(heuteIso()); void ichNeu(); } }] };
+export const ZEITEN_MITTE: Record<string, Anpassung> = {
+  'zeiten.tag': { mitte: (p) => <MeinTag {...p} /> },
+  'zeiten.woche': { mitte: (p) => <Woche {...p} /> },
+  'zeiten.monat': { mitte: (p) => <Monat {...p} /> },
+};
+/** Am Handy (Beipackzettel handy: 'eigen'): Mein Tag. */
+export const ZeitenHandy = () => <MeinTag {...({} as Mitte)} />;
+
+/** Arbeitszeit je Wochentag (wie bisher): von, bis, Pause ab und Dauer – im Büro (Einstellungen) und je Person (leer: wie das Büro).
+ *  Ein Baustein für beide; geschrieben wird das Feld „arbeitszeit“ der Zeile (ein Schritt, ein Rückgängig). */
+export function ArbeitszeitTabelle(p: { zeile: Zeile; objekt: 'zeit_einstellung' | 'zeit_person' }) {
+  const m = () => modell(p.objekt), feld = () => m().felder.find((f) => f.name === 'arbeitszeit')!;
+  const eigen = () => !!String(p.zeile.werte.arbeitszeit ?? '').trim() && String(p.zeile.werte.arbeitszeit) !== '{}';
+  const wert = () => (p.objekt === 'zeit_person' && !eigen() ? azBuero() : arbeitszeitLesen(p.zeile.werte.arbeitszeit));
+  const darfSchreiben = () => darf(p.objekt, 'schreiben');
+  const setzen = (wt: string, k: 'von' | 'bis' | 'pb' | 'pd', v: string) => {
+    const a = { ...wert() }, x = { ...(a[wt] ?? { von: '08:00', bis: '16:30', pb: '', pd: 0 }) };
+    if (k === 'pd') x.pd = Math.max(0, Math.min(180, Number(v) || 0)); else x[k] = v;
+    if (k === 'von' && !v) delete a[wt]; else a[wt] = x;
+    feldAendern(m(), p.zeile, feld(), JSON.stringify(a));
+  };
+  return <section class="zt-az" aria-label="Arbeitszeit je Wochentag">
+    <h4>Arbeitszeit je Wochentag{p.objekt === 'zeit_person' && !eigen() ? ' – wie das Büro' : ''}</h4>
+    <table class="kos-summen klein"><thead><tr><th /><th>von</th><th>bis</th><th>Pause ab</th><th>min</th></tr></thead><tbody>
+      <For each={['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']}>{(n, i) => { const wt = String(i()); const x = () => wert()[wt]; return <tr>
+        <td>{n}</td>
+        <td><Uhr titel={`${n} von`} wert={x()?.von ?? ''} gesperrt={!darfSchreiben()} onWert={(v) => setzen(wt, 'von', v)} /></td>
+        <td><Uhr titel={`${n} bis`} wert={x()?.bis ?? ''} gesperrt={!darfSchreiben() || !x()} onWert={(v) => setzen(wt, 'bis', v)} /></td>
+        <td><Uhr titel={`${n} Pause ab`} wert={x()?.pb ?? ''} gesperrt={!darfSchreiben() || !x()} onWert={(v) => setzen(wt, 'pb', v)} /></td>
+        <td><FeldEingabe feld={ZAHL} ohneBeschriftung gesperrt={!darfSchreiben() || !x()} wert={x()?.pd ?? null} onWert={(v) => setzen(wt, 'pd', String(v ?? 0))} /></td>
+      </tr>; }}</For>
+    </tbody></table>
+    <Show when={p.objekt === 'zeit_person' && eigen() && darfSchreiben()}><button type="button" class="knopf klein" onClick={() => feldAendern(m(), p.zeile, feld(), '')}>Wieder wie das Büro</button></Show>
+    <p class="still-text klein-text">Leeres „von“: an dem Tag keine Arbeitszeit. Sie ist die Vorgabe für Kommen und Gehen und gilt, wenn ein Tag ohne Zeiten bestätigt wird.</p>
+  </section>;
+}

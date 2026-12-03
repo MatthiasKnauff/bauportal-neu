@@ -80,6 +80,7 @@ import type { KartenReiter } from './baukasten/kartenrahmen';
 import { WikiHinweis } from './wiki';
 import { BAUANTRAG_MITTE, BAUANTRAG_OBEN } from './bauantrag';
 import { BAUKOSTEN_MITTE, BAUKOSTEN_OBEN, BaukostenHandy } from './baukosten';
+import { ArbeitszeitTabelle, ZEITEN_MITTE, ZEITEN_OBEN, ZeitenHandy } from './zeiten';
 import { WAERMESCHUTZ_MITTE, WAERMESCHUTZ_OBEN, WS_BAUTEIL } from './waermeschutz';
 import { LvDetailsOben, LvDetailsUnten, AngebotSumme, AuftragKarte, GliederungUeberblick, ProjektUeberblick, Kostenkontrolle, Nachverfolgen, Versand, LvUeberblick, BieterKnopf, GliederungNachtrag, MengeAusRechenweg, PositionBilder, PositionSchalter, PositionSumme, Quellverweis, ZuschlagAuf } from './ava';
 import { RechnungLeiter, Rechnungen } from './rechnungen';
@@ -496,7 +497,9 @@ function KennwortSetzen(p: { benutzer: Zeile }) {
 function Einstellungsseite(p: { objekt: string; schluessel: string; zusatz?: () => JSX.Element }) {
   const m = () => modell(p.objekt);
   const z = () => sicht[p.objekt]?.[m().einzeln!];
-  return <Rahmen schluessel={p.schluessel} inhalt={<section class="blatt frei"><Show when={z()} fallback={<p class="still-text">Wird geladen …</p>}>{(zeile) => <Detailkarte modell={m()} zeile={zeile()} zusatz={p.zusatz} />}</Show></section>} />;
+  // dazu, was das Objekt in jeder Karte bringt (ANPASSUNG.kartenZusatz, z. B. die Arbeitszeit je Wochentag)
+  const zusatz = (zeile: Zeile) => (p.zusatz || ANPASSUNG[p.objekt]?.kartenZusatz ? () => <>{p.zusatz?.()}{ANPASSUNG[p.objekt]?.kartenZusatz?.(zeile)}</> : undefined);
+  return <Rahmen schluessel={p.schluessel} inhalt={<section class="blatt frei"><Show when={z()} fallback={<p class="still-text">Wird geladen …</p>}>{(zeile) => <Detailkarte modell={m()} zeile={zeile()} zusatz={zusatz(zeile())} />}</Show></section>} />;
 }
 const Buero = () => <Einstellungsseite objekt="buero" schluessel="verwaltung.buero" zusatz={() => <><BueroDatei name="logo" /><BueroDatei name="briefbogen" /><BueroStempel /></>} />;
 
@@ -541,6 +544,9 @@ const EIGENE: Record<string, () => JSX.Element> = { 'verwaltung.konto': MeinKont
 // Was die Module an den Bausteinen einstellen – nur über die vorgesehenen Stellschrauben (baukasten/anpassung.ts).
 // Mehrere wählen: ein Feld für alle setzen und die Auswahl als Excel – dazu kommt vom Baustein der Papierkorb
 const ANPASSUNG: Record<string, Anpassung> = {
+  // Zeiten: Arbeitszeit je Wochentag im Büro und je Person (ein Baustein)
+  zeit_einstellung: { kartenZusatz: (z) => <ArbeitszeitTabelle zeile={z} objekt="zeit_einstellung" /> },
+  zeit_person: { kartenZusatz: (z) => <ArbeitszeitTabelle zeile={z} objekt="zeit_person" /> },
   // Baudaten: eigene Preise unter jeder Position (Positionsdatenbank und eigene)
   position: { kartenZusatz: (z) => <EigenePreise zeile={z} katalog /> },
   eigene_position: { kartenZusatz: (z) => <EigenePreise zeile={z} /> },
@@ -664,7 +670,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
 // Anpassung je Objekt; eine einzelne Ansicht kann darüber eigene Stellschrauben haben (Schlüssel „modul.ansicht“, z. B. die 3D-Ansicht der Bauteile)
 // und eine ganze App eigene für alle ihre Ansichten (Schlüssel „modul“, z. B. AVA: Kopf des LV und Ablauf)
 const anpassung = (objekt: string, ansicht?: string): Anpassung => ({ ...ANPASSUNG[objekt], ...(ansicht ? { ...MODUL_ANPASSUNG[ansicht.split('.')[0]!], ...ANSICHT_ANPASSUNG[ansicht] } : {}), kartenZusatz: kartenZusatz(objekt) });
-const MODUL_ANPASSUNG: Record<string, Anpassung> = { ava: AVA_OBEN, bauantrag: BAUANTRAG_OBEN, baukosten: BAUKOSTEN_OBEN, waermeschutz: WAERMESCHUTZ_OBEN };
+const MODUL_ANPASSUNG: Record<string, Anpassung> = { ava: AVA_OBEN, bauantrag: BAUANTRAG_OBEN, baukosten: BAUKOSTEN_OBEN, waermeschutz: WAERMESCHUTZ_OBEN, zeiten: ZEITEN_OBEN };
 
 /** Karte im Fenster (kartendialog.ts): dieselbe Karte mit ihren Stellschrauben. Jede Änderung ist sofort ein Schritt; OK schließt,
  *  Abbrechen nimmt mit Rückfrage alle Schritte zurück, die im Fenster gemacht wurden. */
@@ -714,6 +720,7 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
   ...BAUANTRAG_MITTE,
   ...BAUKOSTEN_MITTE,
   ...WAERMESCHUTZ_MITTE,
+  ...ZEITEN_MITTE,
   'bauzeitenplan.abhaengigkeiten': { mitte: (m) => <KatalogNetz {...m} />, detailsHinweis: 'Eine Leistung anklicken – hier steht dann ihre Karte.' },
   // wie bisher „↺ Zurücksetzen …“: Leistungen des Katalogs zurück auf den Stand ab Werk (eigene Einträge bleiben) – nur Administrator:innen
   // dazu wie bisher „Aus Projekten …“ und Import (Excel/CSV über den Baustein „Tabelle einlesen“)
@@ -911,7 +918,7 @@ export const FENSTER: Record<string, (zu: () => void, oeffne: (id: string) => vo
 };
 
 /** Apps mit eigener Handyansicht (Beipackzettel handy: 'eigen'): am Handy steht sie statt der Ansichten. */
-export const HANDY_APPS: Record<string, () => JSX.Element> = { ava: () => <AvaHandy />, bauzeitenplan: () => <BauzeitenplanHandy />, baukosten: () => <BaukostenHandy /> };
+export const HANDY_APPS: Record<string, () => JSX.Element> = { ava: () => <AvaHandy />, bauzeitenplan: () => <BauzeitenplanHandy />, baukosten: () => <BaukostenHandy />, zeiten: () => <ZeitenHandy /> };
 
 /** Links unter den Katalogen (wie bisher „Preise“): womit die Katalogpreise auf heute und die Region umgerechnet werden. */
 function PreiseLinks(): JSX.Element {
