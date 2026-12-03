@@ -717,7 +717,8 @@ def _verschiebe(v: dict, wurzel: str, quelle: str, nach: str) -> str:
 
 class Aktion(BaseModel):
     """Dateien und Ordner ändern (wie bisher in „Alle Dateien“): Pfade innerhalb der Freigabe.
-    art: kopieren | verschieben (pfade → Ordner ziel), umbenennen (ein pfad → name), ordner (in ziel einen Ordner name anlegen)."""
+    art: kopieren | verschieben (pfade → Ordner ziel), umbenennen (ein pfad → name), ordner (in ziel einen Ordner name anlegen),
+    pfad (den Ordner ziel samt fehlender Ordner darüber anlegen; vorhandene bleiben)."""
     zugang: Zugang
     art: str
     pfade: list[str] = []
@@ -773,7 +774,7 @@ def aktion(a: Aktion, x_schluessel: str | None = Header(default=None)):
     """Kopieren und Verschieben (auch Ordner, auch in einen anderen Projektordner der Freigabe), Umbenennen, Neuer Ordner. Gibt je
     Eintrag den neuen Pfad zurück (relativ zur Freigabe) – daraus macht der Server die Schritte für Rückgängig."""
     _pruefe(x_schluessel)
-    if a.art not in ("kopieren", "verschieben", "umbenennen", "ordner"):
+    if a.art not in ("kopieren", "verschieben", "umbenennen", "ordner", "pfad"):
         raise Fehler("Unbekannte Aktion")
     if a.name and (re.search(r'[\\/<>:"|?*\x00-\x1f]', a.name) or a.name.strip() in ("", ".", "..")):
         raise Fehler("Ungültiger Name")
@@ -781,6 +782,9 @@ def aktion(a: Aktion, x_schluessel: str | None = Header(default=None)):
         v, wurzel = _ziel(a.zugang)
         rel = lambda voll: voll[len(wurzel) + 1:].replace("\\", "/")   # noqa: E731
         aus = []
+        if a.art == "pfad":   # den Ordner ziel mit allen fehlenden darüber anlegen (z. B. die Ordner einer Personalakte)
+            _ordner_anlegen(v, wurzel, a.ziel)
+            return {"neu": [a.ziel]}
         if a.art == "ordner":
             ziel = _pfad(wurzel, a.ziel)
             neu = f"{ziel}\\{_frei(v, ziel, a.name.strip())}"

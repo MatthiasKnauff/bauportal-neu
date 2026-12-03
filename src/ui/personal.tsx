@@ -8,7 +8,17 @@ import { lebende } from './unterbau/abgleich';
 import { darf, ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { Antraege, Team } from './zeiten';
+import { AlleDateien } from './dateien';
+import { Rahmen } from './baukasten/rahmen';
+import { appOeffnen } from './sprung';
 
+// welche Akte die Ansicht „Personalakte“ zeigt – gesetzt aus der Karte der Person
+const [akteFuer, setAkteFuer] = createSignal<{ benutzer: string; name: string } | null>(null);
+export const PersonalAkte = () => (
+  <Show when={akteFuer()} keyed fallback={<Rahmen schluessel="personal.akte" inhalt={<div class="mitte"><p class="still-text">Die Akte öffnest du in der Karte einer Person (Personal → Mitarbeiter:innen).</p></div>} />}>
+    {(a) => <AlleDateien akte={a} />}
+  </Show>
+);
 const tag = (iso: string) => (iso ? iso.slice(0, 10).split('-').reverse().join('.') : '');
 function Geheim(p: { z: Zeile }) {
   const uid = () => String(p.z.werte.benutzer ?? '');
@@ -33,7 +43,11 @@ function Geheim(p: { z: Zeile }) {
       <Show when={fristen().length} fallback={<p class="still-text klein-text">Keine offenen Fristen – unter „Fristen“ anlegen.</p>}>
         <ul><For each={fristen()}>{(f) => <li>{String(f.werte.titel ?? '')} · fällig {tag(String(f.werte.bis ?? ''))}</li>}</For></ul>
       </Show>
-      <p class="still-text klein-text">Die Personalakte (Dokumente) liegt auf dem Dateiserver unter „Büro/Personal/{String(lebende('benutzer').find((b) => b.id === uid())?.werte.name ?? '')}“.</p>
+      <h4>Akte 🔒</h4>
+      <Show when={darf('personal_person', 'schreiben')} fallback={<p class="still-text klein-text">Die Personalakte sieht nur, wer Personal pflegt.</p>}>
+        <p><button type="button" class="knopf klein" onClick={() => { setAkteFuer({ benutzer: uid(), name: String(lebende('benutzer').find((b) => b.id === uid())?.werte.name ?? '') }); appOeffnen('personal', 'akte'); }}>Akte öffnen …</button>
+          <span class="still-text klein-text"> Dokumente auf dem Dateiserver – das Öffnen steht im Einsichtsprotokoll.</span></p>
+      </Show>
     </div>
   );
 }

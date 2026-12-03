@@ -76,5 +76,8 @@ export const personalModul: Beipackzettel = {
       hilfe: 'Wer wann weg ist – in einer Zeile von Tag zu Tag ziehen (oder einen freien Tag anklicken): Abwesenheit eintragen bzw. beantragen; Klick auf eine Abwesenheit: zurücknehmen oder löschen. Für andere trägt ein, wer Urlaub entscheidet.' },
     { id: 'antraege', titel: 'Urlaubsanträge', abschnitt: 'Überblick', zeichen: 'kalender', objekt: 'zeit_person',
       hilfe: 'Offene Anträge entscheiden – mit Resturlaub und wer sonst weg ist; darunter, was entschieden ist.' },
+    // Personalakte (wie bisher, 🔒): Dokumente der Person auf dem Dateiserver unter „Büro/Personal/<Name>“ – geöffnet aus der Karte der Person
+    { id: 'akte', titel: 'Personalakte', abschnitt: 'Personal', zeichen: 'dateien', imMenue: false,
+      hilfe: 'Die Dokumente der Person auf dem Dateiserver (Büro/Personal/Name) in den Ordnern 01 Vertrag … 07 Austritt – beim ersten Öffnen angelegt. Dokumente hineinziehen legt sie im links gewählten Ordner ab. Sehen nur, wer Personal pflegt; jedes Öffnen steht im Einsichtsprotokoll.' },
   ],
 };

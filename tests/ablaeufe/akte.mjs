@@ -1,0 +1,43 @@
+// Personal → Personalakte wie bisher: Ordner „Büro/Personal/<Name>“ mit 01 Vertrag … 07 Austritt (beim ersten Öffnen angelegt), Dokumente
+// hineinziehen legt sie im gewählten Ordner ab, keine Vorschaubilder, jedes Öffnen im Einsichtsprotokoll. Läuft auf frischem Stand mit SMB-Testserver.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { chromium } from 'playwright';
+const B = 'http://localhost:8000', SMB = readFileSync('/tmp/pruef/smb.txt', 'utf8').trim();
+const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
+const json = { 'content-type': 'application/json' };
+const ein = await fetch(`${B}/api/einrichtung`, { method: 'POST', headers: json, body: JSON.stringify({ name: 'Matthias', anmeldename: 'mk', kennwort: 'ein-langes-kennwort', bueroname: 'GK3', musterprojekt: true }) });
+const cookie = ein.headers.get('set-cookie').split(';')[0];
+const ruf = async (pfad, body) => { const r = await fetch(B + pfad, body === undefined ? { headers: { cookie } } : { method: 'POST', headers: { ...json, cookie }, body: JSON.stringify(body) }); return { status: r.status, d: await r.json().catch(() => null) }; };
+const bef = (b) => ruf('/api/befehle', { befehle: [{ id: randomUUID(), gesehen: 0, ...b }] });
+const projekt = (await ruf('/api/schnappschuss')).d.objekte.projekt[0].id;
+await bef({ objekt: 'ablage', art: 'aendern', objektId: '00000000-0000-4000-8000-0000000ab1a6', werte: { freigabe: '\\\\127.0.0.1:4456\\projekte', benutzer: 'bauportal' } });
+await ruf('/api/ablage/kennwort', { kennwort: 'geheim-geheim' });
+const ich = (await ruf('/api/schnappschuss')).d.objekte.benutzer.find((x) => x.werte.anmeldename === 'mk');
+await bef({ objekt: 'personal_person', art: 'anlegen', objektId: randomUUID(), werte: { benutzer: ich.id, taetigkeit: 'Architekt' } });
+const AK = `${SMB}/Büro/Personal/${ich.werte.name}`;
+const l = await ruf(`/api/ablage/alle?projekt=akte:${ich.id}`);
+ok(l.status === 200 && existsSync(`${AK}/01 Vertrag & Nachträge`) && existsSync(`${AK}/07 Austritt`), 'erstes Öffnen legt die Ordner der Akte an');
+ok((await ruf(`/api/personal/einsicht?benutzer=${ich.id}`)).d?.eintraege.some((x) => x.was === 'Akte geöffnet'), 'Öffnen steht im Einsichtsprotokoll');
+writeFileSync(`${AK}/03 Lohn & Gehalt/Abrechnung.pdf`, '%PDF-1.4');
+ok((await ruf(`/api/ablage/vorschau?projekt=akte:${ich.id}&pfad=${encodeURIComponent('03 Lohn & Gehalt/Abrechnung.pdf')}`)).status === 404, 'keine Vorschaubilder aus der Akte');
+
+const br = await chromium.launch(); const ctx = await br.newContext({ viewport: { width: 1500, height: 950 } });
+await ctx.addCookies([{ name: cookie.split('=')[0], value: cookie.split('=').slice(1).join('='), url: B }]);
+await ctx.addInitScript(() => { try { localStorage.setItem('bp.dateien.form', 'liste'); } catch { /* */ } });
+const a = await ctx.newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+await a.goto(B + '/?app=personal&ansicht=personen'); await a.waitForTimeout(1500);
+while (await a.locator('.fenster-hinter').count()) { await a.keyboard.press('Escape'); await a.waitForTimeout(300); const x = a.getByRole('button', { name: /Schließen|Später|Verstanden|Gesehen/ }).first(); if (await x.count()) await x.click().catch(() => {}); }
+await a.locator('.platz-mitte tbody tr:not([aria-hidden])').first().click(); await a.waitForTimeout(800);
+await a.getByRole('button', { name: 'Akte öffnen …' }).click(); await a.waitForTimeout(2500);
+const baum = a.locator('.alle-baum');
+ok(/Akte Matthias/.test(await baum.innerText()) && /01 Vertrag & Nachträge/.test(await baum.innerText()), 'Karte der Person → „Akte öffnen“: Ordnerbaum der Akte – ' + (await baum.innerText()).replace(/\s+/g, ' ').slice(0, 120));
+ok(await a.getByRole('row', { name: /Abrechnung\.pdf/ }).count() === 1, 'Dokument der Akte in der Liste');
+await baum.getByText('01 Vertrag & Nachträge', { exact: true }).click(); await a.waitForTimeout(400);
+await a.evaluate(() => { const dt = new DataTransfer(); dt.items.add(new File(['%PDF-1.4 Vertrag'], 'Arbeitsvertrag.pdf', { type: 'application/pdf' }));
+  for (const t of ['dragenter', 'dragover', 'drop']) document.body.dispatchEvent(new DragEvent(t, { dataTransfer: dt, bubbles: true, cancelable: true })); });
+await a.waitForTimeout(2500);
+ok(existsSync(`${AK}/01 Vertrag & Nachträge/Arbeitsvertrag.pdf`), 'hineingezogen: im gewählten Ordner der Akte abgelegt');
+ok((await ruf(`/api/personal/einsicht?benutzer=${ich.id}`)).d?.eintraege.some((x) => /Dokument abgelegt: 01 Vertrag/.test(x.was)), 'Ablegen steht im Einsichtsprotokoll');
+ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
+await br.close();
