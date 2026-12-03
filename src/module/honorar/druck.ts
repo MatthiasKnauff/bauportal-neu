@@ -104,16 +104,18 @@ export const DRUCKQUELLEN: Record<string, Druckquelle> = {
     braucht: [{ objekt: 'honorar_nk', feld: 'auftrag', wert: 'id' }],
     tabellen: (hole, e): DruckTabelle[] => {
       const a = auftragAus(e.werte), k = rechne(a, {}, hole('honorar_nk', 'auftrag', e.id).reduce((x, n) => x + (Number(n.werte.betrag) || 0), 0));
-      const t: DruckTabelle[] = [{ titel: 'Grundlagen', ...zwei([['Honorar', ARTEN.find(([x]) => x === a.art)?.[1] ?? a.art],
-        ...(a.art === 'hoai' ? [['Anrechenbare Kosten', eur(a.kosten)], ['Honorarzone', ZONEN[a.zone - 1] ?? ''], ['Honorarsatz', satzText(a.satz)], ['Honorar für 100 % der Leistungen (Honorartafel § 35 HOAI)', eur(k.grund)]] as [string, string][] : [])]) }];
+      // wie bisher: bei HOAI „Grundlagen (HOAI 2021, Gebäude, §§ 33–35)“ mit der Herkunft der Kosten, bei Aufwand Stundensatz und Einheit
+      const t: DruckTabelle[] = [{ titel: a.art === 'hoai' ? 'Grundlagen (HOAI 2021, Gebäude, §§ 33–35)' : 'Grundlagen', ...zwei([['Honorar', ARTEN.find(([x]) => x === a.art)?.[1] ?? a.art],
+        ...(a.art === 'hoai' ? [['Anrechenbare Kosten (netto)', eur(a.kosten)], ...(e.werte.kosten_info ? [[`   ${String(e.werte.kosten_info)}`, '']] : []), ['Honorarzone', ZONEN[a.zone - 1] ?? ''], ['Honorarsatz', satzText(a.satz)], ['Honorar für 100 % der Leistungen (Honorartafel § 35 HOAI)', eur(k.grund)]] as [string, string][]
+          : a.art === 'stunden' ? [[`Stundensatz ${e.werte.satz_h ? eur(Number(e.werte.satz_h)) : 'je Mitarbeiter:in'} · Abrechnung je angefangene ${Number(e.werte.einheit) || 15} Minuten`, '']] as [string, string][] : [])]) }];;
       if (a.art === 'hoai') t.push({ titel: 'Leistungen (§ 34 HOAI)', spalten: [{ titel: 'Leistungsphase' }, { titel: 'Anteil', rechts: true }, { titel: 'Honorar', rechts: true }],
         zeilen: [...k.phasen.filter((p) => p.an).map((p) => ({ zellen: [`${p.key.replace('lph', 'LPh ')} ${p.name}`, pz(p.p), eur(p.honorar)] })),
-          { zellen: ['Summe', pz(k.phasen.filter((p) => p.an).reduce((x, p) => x + p.p, 0)), eur(k.summeLph)], art: 'summe' as const }] });
+          { zellen: ['Summe Leistungsphasen', pz(k.phasen.filter((p) => p.an).reduce((x, p) => x + p.p, 0)), eur(k.summeLph)], art: 'summe' as const }] });
       const z: [string, string, ('summe' | undefined)?][] = [];
-      if (a.art !== 'hoai') z.push([a.art === 'pauschal' ? 'Pauschalhonorar' : 'Honorar nach Aufwand (bisher)', eur(k.summeLph)]);
+      if (a.art !== 'hoai') z.push([a.art === 'pauschal' ? 'Pauschalhonorar' : 'Bisheriger Aufwand', eur(k.summeLph)]);
       if (k.umbau) z.push([`Umbauzuschlag ${pz(a.umbau)} (§ 36 HOAI)`, eur(k.umbau)]);
       z.push([a.nk_art === 'pauschal' ? `Nebenkosten ${pz(a.nk_p)} (§ 14 HOAI)` : 'Nebenkosten nach Aufwand (§ 14 HOAI)', a.nk_art === 'pauschal' ? eur(k.nk) : 'nach Nachweis']);
-      z.push(['Honorar netto', eur(k.netto), 'summe'], [`zuzüglich Umsatzsteuer 19 %`, eur(k.mwst)], ['Honorar brutto', eur(k.brutto), 'summe']);
+      z.push(['Honorar netto', eur(k.netto), 'summe'], [`zzgl. ${pz(MWST)} Umsatzsteuer`, eur(k.mwst)], ['Honorar brutto', eur(k.brutto), 'summe']);
       t.push({ titel: 'Honorar', ...zwei(z) });
       return t;
     },

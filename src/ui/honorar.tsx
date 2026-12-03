@@ -293,6 +293,13 @@ function Ueberschlag(p: { z: Zeile }) {
         <dt>Nebenkosten {a().nk_p.toLocaleString('de-DE')} %</dt><dd>{eur(k().nk)}</dd>
         <dt class="ho-netto">Honorar netto</dt><dd class="ho-netto">{eur(k().netto)}</dd><dt>brutto</dt><dd>{eur(k().brutto)}</dd>
       </dl>
+      {/* wie bisher „＋ Neue Akquise daraus“: eine Akquise mit dem Namen des Überschlags, der Überschlag hängt daran (sichtbar in der App Akquise) */}
+      <Show when={!p.z.werte.akquise && darf('akquise', 'schreiben') && darf('honorar_ueberschlag', 'schreiben')}>
+        <p><button type="button" class="knopf klein" onClick={() => { const id = neueKennung(), n = String(p.z.werte.wofuer || 'Neue Akquise');
+          ausfuehrenMehrere([{ objekt: 'akquise', art: 'anlegen', objektId: id, werte: { name: n, stand: 'anfrage', archiviert: false } },
+            { objekt: 'honorar_ueberschlag', art: 'aendern', objektId: p.z.id, werte: { akquise: id } }], `Akquise „${n}“ aus dem Überschlag`);
+          hinweis(`Akquise „${n}“ angelegt – der Überschlag hängt daran (App Akquise).`); }}>＋ Neue Akquise daraus</button></p>
+      </Show>
       <Show when={darf('honorar_auftrag', 'schreiben') && projekte().length}>
         <div class="feld"><label>In ein Projekt übernehmen</label>
           <Auswahlliste titel="In ein Projekt übernehmen" platzhalter="Projekt wählen …" wert={null} onWert={(v) => { if (v) uebernehmen(v); }}

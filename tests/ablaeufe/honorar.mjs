@@ -115,6 +115,8 @@ await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name
   await d.getByLabel('Anrechenbare Kosten (€ netto)').fill('100000'); await d.getByRole('button', { name: 'Anlegen' }).click(); await a.waitForTimeout(600); }
 const uk = a.locator('.platz-rechts .karte').first();
 ok(/Grundhonorar 15\.005,00 €/.test(await uk.locator('.ho-rechnung').innerText()), 'Überschlag: 100.000 €, Zone III → 15.005 €');
+await uk.getByRole('button', { name: '＋ Neue Akquise daraus' }).click(); await a.waitForTimeout(600);
+{ const s = await S(), aq = (s.akquise ?? []).find((x) => x.werte.name === 'Anbau Garage'); ok(!!aq && s.honorar_ueberschlag.find((x) => !x.geloescht).werte.akquise === aq.id, '＋ Neue Akquise daraus: Akquise „Anbau Garage“, der Überschlag hängt daran'); }
 await uk.getByRole('button', { name: /In ein Projekt übernehmen|Projekt wählen/ }).first().click(); await a.getByRole('option', { name: /Musterprojekt/ }).click(); await a.waitForTimeout(600);
 { const s = await S(); ok(s.honorar_auftrag.some((x) => x.werte.name === 'Anbau Garage' && x.werte.status === 'angebot' && x.werte.kosten === 100000) && !(s.honorar_ueberschlag ?? []).some((x) => !x.geloescht), 'übernommen: Auftrag im Stand Angebot, Überschlag weg'); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));

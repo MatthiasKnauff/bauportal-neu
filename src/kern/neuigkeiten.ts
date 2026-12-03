@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-03-honorar-angebot-wie-bisher', zeit: '2026-12-03T21:30', stand: 'NEU', app: 'honorar', titel: 'Honorar: Angebot wie bisher, Akquise aus dem Überschlag',
+    text: 'Das Honorarangebot zeigt wieder „Grundlagen (HOAI 2021, Gebäude, §§ 33–35)“ mit der Herkunft der Kosten, bei Aufwand Stundensatz und Abrechnungseinheit, „Summe Leistungsphasen“ und „zzgl. 19 % Umsatzsteuer“; im PDF einer Version steht ihr Name. Am Überschlag wieder „＋ Neue Akquise daraus“.' },
   { id: '2026-12-03-akquise-archiv', zeit: '2026-12-03T21:13', stand: 'ec80d74', app: 'akquise', titel: 'Akquise: Archivieren mit Ordner',
     text: '„Archivieren“ in der Karte einer Akquise verschiebt wie bisher auch ihren Ordner nach „Akquise/_Archiv“, „Aus dem Archiv holen“ zurück – in einem Schritt, mit Rückgängig.' },
   { id: '2026-12-03-honorar-versionen', zeit: '2026-12-03T21:10', stand: 'ec80d74', app: 'honorar', titel: 'Honorar: Versionen des Angebots',

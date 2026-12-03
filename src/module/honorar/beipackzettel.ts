@@ -240,7 +240,7 @@ export const honorar: Beipackzettel = {
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },
       { id: 'an', art: 'berechnet', quelle: 'honorar.angebot_an', titel: '' },
-      { id: 'titel', art: 'titel', text: 'Honorarangebot: {auftrag.name}', unter: '{projekt} · {heute}' },
+      { id: 'titel', art: 'titel', text: 'Honorarangebot: {auftrag.name}', unter: '{projekt} · {name} · {heute}' },
       { id: 'einleitung', art: 'absatz', text: 'Gern bieten wir Ihnen unsere Leistungen wie folgt an. Die Werte der Honorartafel sind Orientierungswerte der HOAI 2021; das Honorar ist frei vereinbar.' },
       { id: 'honorar', art: 'berechnet', quelle: 'honorar.angebot_version', titel: '' },
       { id: 'bindefrist', art: 'berechnet', quelle: 'honorar.bindefrist_version', titel: '' },
