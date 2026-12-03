@@ -4,7 +4,9 @@
 import type { DruckTabelle, Druckquelle } from '../../kern/druck';
 import type { Werte } from '../../kern/modell';
 import { empfaenger } from '../bauantrag/anschreiben';
-import { ARTEN, auftragAus, rechne, satzText, ZONEN, type abrechnung } from './rechnen';
+import { ARTEN, MWST, auftragAus, rechne, satzText, ZONEN, type abrechnung } from './rechnen';
+import { BUERO_ID } from '../verwaltung/beipackzettel';
+import { HONORAR_EINSTELLUNG_ID } from './beipackzettel';
 
 /** Was an der Rechnung steht: die Abrechnung und die Grundlagen des Auftrags zur Zeit der Rechnung. */
 export type Stand = ReturnType<typeof abrechnung> & { art: string; kosten: number; zone: number; satz: number; grund: number; summeLph: number; nk_art: string; nk_p: number; umbau_p: number; mwst_p: number };
@@ -15,7 +17,49 @@ const pz = (v: number) => `${(v ?? 0).toLocaleString('de-DE', { maximumFractionD
 const tag = (iso: string) => (iso ? iso.slice(0, 10).split('-').reverse().join('.') : '');
 const zwei = (zeilen: [string, string, ('summe' | undefined)?][]): DruckTabelle => ({ spalten: [{ titel: '' }, { titel: '', rechts: true }], zeilen: zeilen.map(([a, b, art]) => ({ zellen: [a, b], ...(art ? { art } : {}) })) });
 
+/** Vertragstext, wenn das Büro (noch) keinen eigenen hat – ein Vorschlag, vor der ersten Verwendung prüfen. */
+export const VERTRAG_TEXT_AB_WERK = 'Änderungen und Ergänzungen dieses Vertrags bedürfen der Textform.\nSoweit dieser Vertrag nichts anderes regelt, gelten die §§ 650p ff. BGB und die HOAI 2021.\nSollte eine Bestimmung dieses Vertrags unwirksam sein, bleibt der Vertrag im Übrigen wirksam.';
+const absaetze = (titel: string, l: string[]): DruckTabelle => ({ titel, fliesstext: true, spalten: [{ titel: '' }], zeilen: l.filter(Boolean).map((t) => ({ zellen: [t] })) });
+
 export const DRUCKQUELLEN: Record<string, Druckquelle> = {
+  'honorar.vertrag_parteien': {
+    braucht: [{ objekt: 'kontakt', feld: 'id', wert: 'auftraggeber' }, { objekt: 'buero', feld: 'id', fest: BUERO_ID }],
+    tabellen: (hole, e): DruckTabelle[] => {
+      const ag = empfaenger(hole('kontakt', 'id', String(e.werte.auftraggeber ?? ''))[0]?.werte), b = hole('buero', 'id', BUERO_ID)[0]?.werte ?? {};
+      const buero = [String(b.name ?? ''), String(b.strasse ?? ''), [b.plz, b.ort].filter(Boolean).join(' ')].filter(Boolean);
+      return [absaetze('', ['zwischen', ...(ag.length ? ag : ['Auftraggeber:in (bitte am Auftrag eintragen)']), '– nachstehend „Auftraggeber:in“ –', 'und', ...buero, '– nachstehend „Architekt:in“ –'])];
+    },
+  },
+  'honorar.vertrag': {
+    braucht: [{ objekt: 'projekt', feld: 'id', wert: 'projekt' }, { objekt: 'honorar_nk', feld: 'auftrag', wert: 'id' }, { objekt: 'honorar_einstellung', feld: 'id', fest: HONORAR_EINSTELLUNG_ID }],
+    tabellen: (hole, e): DruckTabelle[] => {
+      const a = auftragAus(e.werte), k = rechne(a, {}, hole('honorar_nk', 'auftrag', e.id).reduce((x, n) => x + (Number(n.werte.betrag) || 0), 0));
+      const p = hole('projekt', 'id', String(e.werte.projekt ?? ''))[0]?.werte ?? {}, ein = hole('honorar_einstellung', 'id', HONORAR_EINSTELLUNG_ID)[0]?.werte ?? {};
+      const adr = [p.strasse, [p.plz, p.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+      let n = 0; const par = (titel: string) => `§ ${++n}  ${titel}`;
+      const t: DruckTabelle[] = [absaetze(par('Gegenstand des Vertrags'), [`Bauvorhaben: ${[p.nummer, p.name].filter(Boolean).join(' ')}${adr ? ` (${adr})` : ''}`,
+        `Leistung: ${String(e.werte.name ?? '')}${e.werte.auftrag_umfang ? ` – ${String(e.werte.auftrag_umfang)}` : ''}`])];
+      if (a.art === 'hoai') {
+        t.push(absaetze(par('Leistungen der Architekt:in'), ['Die Architekt:in erbringt für das Objekt die Grundleistungen des Leistungsbilds Gebäude und Innenräume (§ 34 HOAI 2021 mit Anlage 10.1) in folgenden Leistungsphasen:']));
+        t.push({ spalten: [{ titel: 'Leistungsphase' }, { titel: 'Anteil', rechts: true }], zeilen: k.phasen.filter((x) => x.an).map((x) => ({ zellen: [`${x.key.replace('lph', 'LPh ')} ${x.name}`, pz(x.p)] })) });
+        t.push(absaetze('', ['Besondere Leistungen werden nur erbracht und vergütet, wenn sie gesondert vereinbart sind.']));
+      } else t.push(absaetze(par('Leistungen der Architekt:in'), [`Die Architekt:in erbringt folgende Leistungen: ${String(e.werte.name ?? '')}.`, String(e.werte.notiz ?? '').slice(0, 1200)]));
+      const h: [string, string, ('summe' | undefined)?][] = [];
+      if (a.art === 'hoai') h.push(['Anrechenbare Kosten (netto, vorläufig)', eur(a.kosten)], ['Honorarzone', ZONEN[a.zone - 1] ?? ''], ['Honorarsatz', satzText(a.satz)], ['Honorar der beauftragten Leistungsphasen', eur(k.summeLph)], ...(k.umbau ? [[`Umbauzuschlag ${pz(a.umbau)} (§ 36 HOAI)`, eur(k.umbau)] as [string, string]] : []));
+      else if (a.art === 'pauschal') h.push(['Pauschalhonorar (netto)', eur(k.summeLph)]);
+      h.push([`Nebenkosten (§ 14 HOAI) ${a.nk_art === 'pauschal' ? `pauschal ${pz(a.nk_p)}` : 'nach Aufwand mit Nachweis'}`, a.nk_art === 'pauschal' && a.art !== 'stunden' ? eur(k.nk) : '']);
+      if (a.art !== 'stunden') h.push(['Honorar netto', eur(k.netto), 'summe']);
+      t.push(absaetze(par('Honorar'), [a.art === 'hoai' ? 'Das Honorar richtet sich nach der HOAI 2021 (§§ 33–35). Grundlage sind die anrechenbaren Kosten nach der Kostenberechnung, solange diese nicht vorliegt nach der Kostenschätzung (§ 6 Abs. 1 HOAI).'
+        : a.art === 'stunden' ? `Abrechnung nach Aufwand: ${e.werte.satz_h ? `${eur(Number(e.werte.satz_h))} je Stunde` : 'Stundensätze je Mitarbeiter:in nach Vereinbarung'}, je angefangene ${Number(e.werte.einheit) || 15} Minuten, mit Stundennachweis.` : '']), zwei(h),
+        absaetze('', [`Hinzu kommt die gesetzliche Umsatzsteuer (derzeit ${pz(MWST)}).`]));
+      t.push(absaetze(par('Zahlungen'), [`Abschlagszahlungen können in angemessenen zeitlichen Abständen für nachgewiesene Leistungen gefordert werden (§ 15 Abs. 2 HOAI). Das Honorar wird fällig, wenn die Leistung abgenommen und eine prüffähige Schlussrechnung überreicht worden ist (§ 15 Abs. 1 HOAI). Rechnungen sind innerhalb von ${Number(ein.zahlungsziel) || 14} Tagen nach Zugang zu bezahlen.`]));
+      t.push(absaetze(par('Termine'), [String(e.werte.vertrag_termine || 'Die Termine werden zwischen den Vertragsparteien einvernehmlich festgelegt.')]));
+      if (ein.haftpflicht) t.push(absaetze(par('Haftpflichtversicherung'), [`Die Architekt:in unterhält eine Berufshaftpflichtversicherung: ${String(ein.haftpflicht)}.`]));
+      const weitere = [...String(ein.vertrag_text || VERTRAG_TEXT_AB_WERK).split('\n'), ...String(e.werte.vertrag_besonderes ?? '').split('\n')].map((x) => x.trim()).filter(Boolean);
+      t.push(absaetze(par('Weitere Vereinbarungen'), weitere.map((x, i) => `${i + 1}. ${x}`)));
+      return t;
+    },
+  },
   // Honorarangebot bzw. Honoraraufstellung (wie bisher): Grundlagen, Leistungsphasen mit Anteil und Honorar, Umbau, Nebenkosten, Summen
   'honorar.angebot': {
     braucht: [{ objekt: 'honorar_nk', feld: 'auftrag', wert: 'id' }],

@@ -45,6 +45,8 @@ export const honorarAuftrag: ObjektModell = {
     { name: 'vertrag_bh', titel: 'unterschrieben Bauherr:in', art: 'ja_nein', gruppe: 'Vertrag' },
     { name: 'vertrag_buero', titel: 'unterschrieben Büro', art: 'ja_nein', gruppe: 'Vertrag' },
     { name: 'vertrag_ablage', titel: 'abgelegt', art: 'text', gruppe: 'Vertrag' },
+    { name: 'vertrag_termine', titel: 'Termine (im Vertrag)', art: 'langtext', gruppe: 'Vertrag' },
+    { name: 'vertrag_besonderes', titel: 'Besondere Vereinbarungen (im Vertrag)', art: 'langtext', gruppe: 'Vertrag' },
     { name: 'abrechnung_notiz', titel: 'Notiz zur Abrechnung', art: 'text', gruppe: 'Abrechnung', kartenBreite: 6 },
     { name: 'abgelehnt_datum', titel: 'abgelehnt am', art: 'datum', gruppe: 'Abrechnung', wenn: { status: ['abgelehnt'] } },
     { name: 'abgelehnt_grund', titel: 'Grund', art: 'text', gruppe: 'Abrechnung', wenn: { status: ['abgelehnt'] } },
@@ -60,6 +62,8 @@ export const honorarEinstellung: ObjektModell = {
     { name: 'satz', titel: 'Stundensatz des Büros (€, wenn bei der Person keiner steht)', art: 'zahl', gruppe: 'Zeiten' },
     { name: 're_muster', titel: 'Rechnungsnummer ({jahr}, {jahr2}, {lfd:03})', art: 'text', gruppe: 'Rechnungen' },
     { name: 'zahlungsziel', titel: 'Zahlungsziel (Tage)', art: 'zahl', gruppe: 'Rechnungen', kartenBreite: 2 },
+    { name: 'haftpflicht', titel: 'Berufshaftpflichtversicherung (für den Vertrag, z. B. Versicherer und Deckungssummen)', art: 'text', gruppe: 'Vertrag' },
+    { name: 'vertrag_text', titel: 'Weitere Vereinbarungen im Architektenvertrag (je Zeile eine) – vor der ersten Verwendung prüfen', art: 'langtext', gruppe: 'Vertrag' },
     { name: 'fremd_zuschlag', titel: 'Zuschlag auf Fachplaner-Rechnungen (%, Vorgabe)', art: 'zahl', gruppe: 'Fachplaner', kartenBreite: 2 },
   ],
 };
@@ -149,6 +153,16 @@ export const honorar: Beipackzettel = {
   objekte: [honorarAuftrag, honorarRechnung, honorarFremd, honorarFremdRe, honorarNk, honorarEinstellung],
   // Rechnung wie bisher: Blatt 1 auf dem Briefbogen, Blatt 2 die Erläuterung (Grundlagen, Leistungsstand je Phase, Nebenkosten, bisherige Rechnungen)
   ausdrucke: [{
+    // Architektenvertrag (wie bisher) aus dem Stand des Auftrags – in der Vorschau unterschreiben (auch am Handy mit dem Finger)
+    id: 'honorar.vertrag', titel: 'Architektenvertrag', objekt: 'honorar_auftrag', rolle: 'honorar',
+    dateiname: 'Architektenvertrag {name} {projekt} {heute}', fuss: '{buero} · {projekt} · Architektenvertrag', kopf: { links: 'Architektenvertrag', rechts: '{projekt.nummer} {projekt.name}' },
+    bloecke: [
+      { id: 'titel', art: 'titel', text: 'Architektenvertrag', unter: 'Vertrag über Architektenleistungen (§§ 650p ff. BGB, HOAI 2021)' },
+      { id: 'parteien', art: 'berechnet', quelle: 'honorar.vertrag_parteien', titel: '' },
+      { id: 'vertrag', art: 'berechnet', quelle: 'honorar.vertrag', titel: '' },
+      { id: 'unterschrift', art: 'unterschriften', parteien: ['Auftraggeber:in', 'Architekt:in'] },
+    ],
+  }, {
     id: 'honorar.angebot', titel: 'Honorarangebot', objekt: 'honorar_auftrag', rolle: 'honorar', briefbogen: 'erste',
     dateiname: 'Honorarangebot {name} {projekt} {heute}', fuss: '{buero} · {projekt} · Honorarangebot', kopf: { links: 'Honorarangebot {name}', rechts: '{projekt.nummer} {projekt.name}' },
     bloecke: [
