@@ -22,6 +22,7 @@ export const zeitTag: ObjektModell = {
     { name: 'abw', titel: 'Abwesenheit', art: 'auswahl', optionen: [{ wert: '', titel: '–' }, ...ABW.map(([wert, titel]) => ({ wert, titel }))] },
     { name: 'notiz', titel: 'Notiz', art: 'text' },
     { name: 'bestaetigt', titel: 'Bestätigt am', art: 'text' },
+    { name: 'verworfen', titel: 'Verworfene Vorschläge', art: 'text', verborgen: true },   // [[von, bis], …] in Minuten
   ],
 };
 /** Eine Zeit: von–bis, Projekt (leer: ohne Projekt), Tätigkeit (Leistungsphase, Fahrt, Büro …), Notiz, woher. */

@@ -1,4 +1,5 @@
 // Das Portal: Einrichtung, Anmeldung, Startseite mit den Kacheln und der Rahmen um jedes Modul (Kopfleiste, Reiter, Rückgängig).
+import { pulsStarten } from './unterbau/puls';
 import { SkizzeEinladenFenster } from './skizzeeinladen';
 import { KatalogEinlesen } from './katalogeinlesen';
 import { ProjektordnerFenster } from './projektordner';
@@ -213,8 +214,8 @@ function Anmeldung(p: { hinweis: string }) {
 
 // Eine Karte im eigenen Browserfenster (?karte=objekt:kennung) – z. B. für den zweiten Bildschirm.
 const einzelkarte = new URLSearchParams(location.search).get('karte')?.split(':') ?? null;
-const druckLink = new URLSearchParams(location.search).get('druck');
-const grundstueckLink = new URLSearchParams(location.search).get('grundstueck');   // Grundstückskarte im eigenen Browserfenster   // Druckvorschau im eigenen Browserfenster (druck.tsx)
+const druckLink = new URLSearchParams(location.search).get('druck');   // Druckvorschau im eigenen Browserfenster (druck.tsx)
+const grundstueckLink = new URLSearchParams(location.search).get('grundstueck');   // Grundstückskarte im eigenen Browserfenster
 
 /** Druckvorschau im eigenen Browserfenster: übernimmt den Auftrag aus dem Speicher (einmal); die Vorschau selbst zeigt <Druck />. */
 function DruckAllein(p: { schluessel: string }) {
@@ -256,6 +257,8 @@ function Portal() {
     .map((x) => ({ wert: x.id, titel: [x.werte.nummer, x.werte.name].filter(Boolean).join(' · ') })).sort((x, y) => x.titel.localeCompare(y.titel, 'de', { numeric: true })));
   const schluessel = createMemo(() => (ansicht() ? `${modul()!.modul.id}.${ansicht()!.id}` : undefined));
   designBeobachten();
+  // Puls für die Vorschläge in „Zeiten“ (nur die eigenen): App, Ansicht und Projekt der aktiven Minute
+  onMount(() => onCleanup(pulsStarten(() => ({ app: modulId(), ansicht: ansicht()?.id ?? '', projekt: projektId() ?? '' }))));
   const [suche, setSuche] = createSignal(false);
   const [hilfe, setHilfe] = createSignal(false);
   // Was ist neu (wie bisher): nach dem Anmelden einmal von selbst, wenn es für dich Neues gibt – sonst über „?“ und das Benutzermenü

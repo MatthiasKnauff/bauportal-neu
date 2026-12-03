@@ -206,6 +206,8 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
     await c.query(`do $$ begin create role bp_nutzer nologin; exception when duplicate_object then null; end $$`);
     await c.query(`
       create table if not exists kern_meta (schluessel text primary key, wert text not null);
+      -- Zeiten (wie bisher „Puls“): je Person und Minute, woran sie in der Plattform gearbeitet hat – nur für die eigenen Vorschläge, nach 60 Tagen weg
+      create table if not exists kern_zeitpuls (benutzer uuid not null, ts text not null, app text not null default '', ansicht text not null default '', projekt text not null default '', primary key (benutzer, ts));
       create table if not exists kern_geheimnis (name text primary key, wert text not null, geaendert timestamptz not null default now());
       create table if not exists kern_ki_ausgang (
         id bigserial primary key, zeit timestamptz not null default now(), benutzer_id uuid not null, benutzer_name text not null,

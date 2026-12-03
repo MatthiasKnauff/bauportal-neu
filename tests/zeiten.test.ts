@@ -72,3 +72,19 @@ test('Arbeitszeitmodell aus der Zeile: Leeres wie ab Werk, Arbeitstage aus „0,
   const p = personAus({ soll_woche: '32', tage: '0,1,2,3', urlaub: '', saldo_start: '-3.5', aus: false });
   assert.deepEqual([p.soll_woche, p.tage, p.urlaub, p.saldo_start], [32, '0123', 30, -3.5]);
 });
+
+test('Vorschläge aus dem Puls: je Viertelstunde das Meiste, kurze Blöcke gehen auf, Tätigkeit aus der App, ohne Erfasstes und Verworfenes', async () => {
+  const { bloecke, vorschlaege, artVon } = await import('../src/module/zeiten/vorschlag');
+  assert.deepEqual([artVon('ava', 'preisspiegel', 'p1'), artVon('ava', 'lv', 'p1'), artVon('bautagebuch', 'tag', 'p1'), artVon('ava', 'lv', ''), artVon('adressen', '', 'p1')], ['lph7', 'lph6', 'lph8', 'buero', 'buero']);
+  const P = (von: number, bis: number, app: string, projekt: string, ansicht = '') => Array.from({ length: bis - von }, (_, i) => ({ m: von + i, app, ansicht, projekt }));
+  // 08:00–10:00 Bautagebuch p1, dazwischen 5 Minuten Adressen (geht auf), 10:00–11:00 LV p2
+  const pulse = [...P(480, 540, 'bautagebuch', 'p1'), ...P(540, 545, 'adressen', ''), ...P(545, 600, 'bautagebuch', 'p1'), ...P(600, 660, 'ava', 'p2', 'lv')];
+  const b = bloecke(pulse);
+  assert.deepEqual(b.map((x) => [x.von, x.bis, x.projekt, x.art]), [[480, 600, 'p1', 'lph8'], [600, 660, 'p2', 'lph6']]);
+  assert.equal(b[0]!.apps[0], 'bautagebuch');
+  // schon erfasst 09:00–09:30, verworfen 10:30–11:00
+  const v = vorschlaege(pulse, [{ von: '09:00', bis: '09:30', projekt: 'p1', art: 'lph8', notiz: '', quelle: 'hand' }], [[630, 660]], 15, null);
+  assert.deepEqual(v.map((x) => [x.von, x.bis, x.projekt]), [['08:00', '09:00', 'p1'], ['09:30', '10:00', 'p1'], ['10:00', '10:30', 'p2']]);
+  // heute: nichts in der Zukunft
+  assert.deepEqual(vorschlaege(pulse, [], [], 15, 620).map((x) => x.bis), ['10:00', '10:15']);
+});

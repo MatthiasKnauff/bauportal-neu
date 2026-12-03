@@ -8,6 +8,7 @@ import { heuteIso } from '../kern/datum';
 import { tagAus, tagname, wochentag } from '../module/bauzeitenplan/kalender';
 import { ABW, ARTEN, WIRKUNG, arbeitszeitLesen, dauer, hm, konto, minuten, ordnen, personAus, sollMin, tagRechnen, tage, uhrzeitLesen, type Eintrag, type Tag } from '../module/zeiten/rechnen';
 import { ZEIT_EINSTELLUNG_ID } from '../module/zeiten/beipackzettel';
+import { vorschlaege, type Puls, type Vorschlag } from '../module/zeiten/vorschlag';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { FeldEingabe } from './baukasten/feld';
 import { spaltenZiehbar } from './baukasten/spalten';
@@ -44,6 +45,10 @@ function tagSetzen(t: string, werte: Record<string, Wert>, titel: string, dazu: 
 }
 /** Zeiten des Tages nach einer Änderung neu ordnen (Takt, Überschneidungen, Gleiches verbinden) – ein Schritt, ein Rückgängig. */
 function zeitenSchreiben(t: string, neu: Eintrag[], vorrang: string | undefined, titel: string) {
+  const befehle = zeitenBefehle(t, neu, vorrang);
+  if (befehle.length) ausfuehrenMehrere(befehle, titel);
+}
+function zeitenBefehle(t: string, neu: Eintrag[], vorrang?: string): Vorlage[] {
   const alt = new Map(zeitenAm(t).map((z) => [z.id, alsEintrag(z)]));
   const { zeiten, weg } = ordnen(neu, takt(), vorrang);
   const befehle: Vorlage[] = weg.filter((id) => alt.has(id)).map((id) => ({ objekt: 'zeit_eintrag', art: 'loeschen', objektId: id }));
@@ -53,7 +58,7 @@ function zeitenSchreiben(t: string, neu: Eintrag[], vorrang: string | undefined,
     if (!a) befehle.push({ objekt: 'zeit_eintrag', art: 'anlegen', objektId: e.id && !alt.has(e.id) ? e.id : neueKennung(), werte: { benutzer: ich().id, tag: t, ...w } });
     else { const d = Object.fromEntries(Object.entries(w).filter(([k, v]) => String(a[k as keyof Eintrag] ?? '') !== String(v ?? ''))); if (Object.keys(d).length) befehle.push({ objekt: 'zeit_eintrag', art: 'aendern', objektId: a.id!, werte: d }); }
   }
-  if (befehle.length) ausfuehrenMehrere(befehle, titel);
+  return befehle;
 }
 
 const TEXT = (name: string, titel: string): Feld => ({ name, titel, art: 'text' });
@@ -77,9 +82,22 @@ function Datumsleiste() {
   </div>;
 }
 
+/** Pulse des Tages (nur die eigenen) – heute jede Minute neu. */
+const [pulsTag, { refetch: pulsNeu }] = createResource(() => (zustand()?.benutzer ? tag() : undefined), (t) => ruf<{ pulse: Puls[]; jetzt: string }>(`/api/zeiten/puls?tag=${t}`).catch(() => ({ pulse: [], jetzt: '' })));
+setInterval(() => { if (tag() === heuteIso() && document.visibilityState === 'visible') void pulsNeu(); }, 60_000);
+const appName = (id: string) => zustand()?.module.find((m) => m.id === id)?.name ?? id;
+const verworfenLesen = (t: string): [number, number][] => { try { const v = JSON.parse(String(tagZeile(t)?.werte.verworfen || '[]')) as [number, number][]; return Array.isArray(v) ? v : []; } catch { return []; } };
+
 function MeinTag(_: Mitte) {
   const r = createMemo(() => rechnung(tag()));
   const zeiten = createMemo(() => zeitenAm(tag()).map(alsEintrag));
+  const vor = createMemo((): Vorschlag[] => {
+    const p = pulsTag(); if (!p || r().bestaetigt) return [];
+    const j = p.jetzt.startsWith(tag()) ? Number(p.jetzt.slice(11, 13)) * 60 + Number(p.jetzt.slice(14, 16)) + 1 : null;
+    return vorschlaege(p.pulse, zeiten(), verworfenLesen(tag()), takt(), j);
+  });
+  const uebernehmen = (v: Vorschlag[]) => { const id = neueKennung(); ausfuehrenMehrere(zeitenBefehle(tag(), [...zeiten(), ...v.map((x, i) => ({ ...x, id: i ? neueKennung() : id, notiz: '' }))]), v.length === 1 ? 'Vorschlag übernommen' : `${v.length} Vorschläge übernommen`); };
+  const verwerfen = (v: Vorschlag) => tagSetzen(tag(), { verworfen: JSON.stringify([...verworfenLesen(tag()), [minuten(v.von), minuten(v.bis)]]) }, 'Vorschlag verworfen');
   const k = createMemo(() => konto(person(), land(), lebende('zeit_tag').map((z) => alsTag(z, String(z.werte.tag))), heuteIso(), new Set(lebende('zeit_eintrag').map((z) => String(z.werte.tag)))));
   const fest = () => r().bestaetigt;
   const aendern = (e: Eintrag, w: Partial<Eintrag>, titel: string) => zeitenSchreiben(tag(), zeiten().map((x) => (x.id === e.id ? { ...x, ...w } : x)), e.id, titel);
@@ -98,7 +116,10 @@ function MeinTag(_: Mitte) {
     // nichts erfasst: die Arbeitszeit des Tages (wie bisher, Entscheidung 16.11.2026)
     const kommen = x.kommen || x.kommenVorgabe, gehen = x.gehen || x.gehenVorgabe;
     if (!kommen || !gehen) { if (!x.abw) { hinweis('Ohne Kommen und Gehen lässt sich der Tag nicht bestätigen.', { art: 'fehler' }); return; } }
-    tagSetzen(tag(), { kommen, gehen, pause: x.pause, bestaetigt: new Date().toISOString().slice(0, 16).replace('T', ' ') }, `${tagname(tag())} bestätigt`);
+    // offene Vorschläge gehen mit (wie bisher) – Kommen, Gehen und Pause danach
+    const V = vor(), alle = [...zeiten(), ...V.map((v) => ({ ...v, id: neueKennung(), notiz: '' }))];
+    const y = V.length ? tagRechnen(person(), land(), azBuero(), tag(), alsTag(tagZeile(tag()), tag()), alle) : x;
+    tagSetzen(tag(), { kommen: y.kommen || kommen, gehen: y.gehen || gehen, pause: y.pause, bestaetigt: new Date().toISOString().slice(0, 16).replace('T', ' ') }, `${tagname(tag())} bestätigt`, V.length ? zeitenBefehle(tag(), alle) : []);
   };
   return (
     <div class="zt-seite">
@@ -133,8 +154,18 @@ function MeinTag(_: Mitte) {
             <td class="z">{dauer(Math.max(0, (minuten(e.bis) ?? 0) - (minuten(e.von) ?? 0)))}</td>
             <td><Show when={!fest()}><button type="button" class="knopf klein" aria-label="Zeit entfernen" title="Zeit entfernen" onClick={() => (e.id ? ausfuehren({ objekt: 'zeit_eintrag', art: 'loeschen', objektId: e.id }, 'Zeit entfernt') : setEntwurf(null))}>✕</button></Show></td>
           </tr>}</For>
+          <For each={vor()}>{(v) => <tr class="zt-vorschlag" title="Vorschlag aus der Arbeit in der Plattform – zählt erst, wenn er übernommen oder der Tag bestätigt ist">
+            <td>{v.von}</td><td>{v.bis}</td>
+            <td>{v.projekt ? [sicht.projekt?.[v.projekt]?.werte.nummer, sicht.projekt?.[v.projekt]?.werte.name].filter(Boolean).join(' ') : 'ohne Projekt'}</td>
+            <td>{ARTEN.find(([k]) => k === v.art)?.[1] ?? v.art}</td>
+            <td class="still-text klein-text">🖥 {v.apps.map(appName).join(', ')} ({v.aktiv} Min. aktiv)</td>
+            <td class="z">{dauer((minuten(v.bis) ?? 0) - (minuten(v.von) ?? 0))}</td>
+            <td class="zt-knoepfe"><button type="button" class="knopf klein" title="Vorschlag übernehmen" onClick={() => uebernehmen([v])}>✓</button>
+              <button type="button" class="knopf klein" title="Vorschlag verwerfen" aria-label="Vorschlag verwerfen" onClick={() => verwerfen(v)}>✕</button></td>
+          </tr>}</For>
         </tbody>
       </table>
+      <Show when={vor().length > 1}><p><button type="button" class="knopf klein" onClick={() => uebernehmen(vor())}>Alle {vor().length} Vorschläge übernehmen</button></p></Show>
       <div class="knopf-reihe zt-unten">
         <Show when={!fest()}><button type="button" class="knopf" disabled={!!entwurf()} onClick={neueZeit}>＋ Zeit</button></Show>
         <span class="zt-luecke" />

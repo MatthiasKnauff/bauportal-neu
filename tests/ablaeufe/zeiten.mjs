@@ -64,5 +64,23 @@ ok(/Arbeitszeit je Wochentag/.test(await a.locator('main').innerText()), 'Einste
   await fr.fill('15'); await fr.press('Tab'); await a.waitForTimeout(300);
   ok(await a.locator('.zt-az tr', { hasText: /^Fr/ }).locator('input').nth(1).inputValue() === '15:00', 'Freitag bis 15:00 geändert'); }
 await a.screenshot({ path: '/tmp/pruef/zeiten-einst.png' });
+// Vorschläge aus dem Puls (wie bisher): Minuten am 01.12. nachgestellt – Bautagebuch im Musterprojekt 08:00–10:00, LV 10:00–11:00
+{ const { execFileSync } = await import('node:child_process');
+  const ich = (await (await a.request.get('http://localhost:8000/api/zustand')).json()).benutzer.id;
+  const pr = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte.projekt[0].id;
+  const werte = [];
+  for (let m = 480; m < 660; m++) werte.push(`('${ich}', '2026-12-01 ${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}', '${m < 600 ? 'bautagebuch' : 'ava'}', '${m < 600 ? 'tag' : 'lv'}', '${pr}')`);
+  execFileSync('psql', ['-h', '/tmp/pg', '-p', '5433', '-U', 'postgres', '-d', 'bp_dev', '-q', '-c', `insert into kern_zeitpuls values ${werte.join(',')}`]);
+  await a.locator('.platz-links').getByText('Mein Tag', { exact: true }).click(); await a.waitForTimeout(300);
+  for (let i = 0; i < 40; i++) { const t = iso(await M.locator('.zt-datum').innerText()); if (t === '2026-12-01') break; await M.getByRole('button', { name: t > '2026-12-01' ? 'Tag davor' : 'Tag danach' }).click(); }
+  await M.locator('.zt-vorschlag').first().waitFor({ timeout: 5000 });
+  const v = await M.locator('.zt-vorschlag').allInnerTexts();
+  ok(v.length === 2 && /08:00\s+10:00/.test(v[0]) && /LPh 8/.test(v[0]) && /Bautagebuch/.test(v[0]) && /LPh 6/.test(v[1]), 'zwei Vorschläge: 08–10 Bautagebuch (LPh 8), 10–11 LV (LPh 6)');
+  ok(await zahl('Projekte') === '0:00', 'Vorschläge zählen noch nicht');
+  await M.locator('.zt-vorschlag').nth(1).getByRole('button', { name: 'Vorschlag verwerfen' }).click(); await a.waitForTimeout(300);
+  ok(await M.locator('.zt-vorschlag').count() === 1, 'verworfen: einer bleibt');
+  await M.locator('.zt-vorschlag').first().getByTitle('Vorschlag übernehmen').click(); await a.waitForTimeout(300);
+  ok(await M.locator('.zt-vorschlag').count() === 0 && await zahl('Projekte') === '2:00', 'übernommen: 2:00 Projektzeit');
+  await a.screenshot({ path: '/tmp/pruef/zeiten-vorschlag.png' }); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

@@ -2553,3 +2553,4 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .zt-zelle[aria-selected=true] { outline: 2px solid var(--akzent); outline-offset: -2px; }
 .zt-neu td { background: var(--still-hell); }
 .zt-az h4 { margin: calc(8 * var(--px)) 0 calc(4 * var(--px)); } .zt-az td:not(:first-child) { width: 22%; }
+.zt-vorschlag td { color: var(--text-still); font-style: italic; background: color-mix(in srgb, var(--akzent) 5%, var(--flaeche)); } .zt-knoepfe { white-space: nowrap; }
