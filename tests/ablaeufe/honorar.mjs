@@ -94,5 +94,14 @@ await rk.getByRole('button', { name: 'Neu rechnen' }).click(); await a.waitForTi
 ok((await S()).honorar_rechnung.find((x) => x.werte.titel === '2. Abschlagsrechnung').werte.betrag === 2311.58 + 1100, 'Neu rechnen: + Fachplaner 1.000 € + 10 % = 1.100 €');
 await rk.getByRole('button', { name: 'Stellen' }).click(); await a.waitForTimeout(500);
 ok((await S()).honorar_fremd_re.find((x) => x.id === fr).werte.re === r2.id, 'Stellen: Fachplaner-Rechnung ist in der 2. Abschlagsrechnung weiterberechnet');
+// Honorar überschlagen (ohne Projekt) und in ein Projekt übernehmen
+await a.getByRole('tab', { name: 'Honorar überschlagen', exact: true }).click(); await a.waitForTimeout(700);
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: /Überschlag/ }).first().click();
+{ const d = a.getByRole('dialog', { name: 'Überschlag anlegen' }); await d.waitFor(); await d.getByRole('textbox', { name: /^Wofür/ }).first().fill('Anbau Garage');
+  await d.getByLabel('Anrechenbare Kosten (€ netto)').fill('100000'); await d.getByRole('button', { name: 'Anlegen' }).click(); await a.waitForTimeout(600); }
+const uk = a.locator('.platz-rechts .karte').first();
+ok(/Grundhonorar 15\.005,00 €/.test(await uk.locator('.ho-rechnung').innerText()), 'Überschlag: 100.000 €, Zone III → 15.005 €');
+await uk.getByRole('button', { name: /In ein Projekt übernehmen|Projekt wählen/ }).first().click(); await a.getByRole('option', { name: /Musterprojekt/ }).click(); await a.waitForTimeout(600);
+{ const s = await S(); ok(s.honorar_auftrag.some((x) => x.werte.name === 'Anbau Garage' && x.werte.status === 'angebot' && x.werte.kosten === 100000) && !(s.honorar_ueberschlag ?? []).some((x) => !x.geloescht), 'übernommen: Auftrag im Stand Angebot, Überschlag weg'); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

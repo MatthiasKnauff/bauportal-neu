@@ -129,6 +129,23 @@ export const honorarFremdRe: ObjektModell = {
   ],
 };
 
+/** Honorar überschlagen (wie bisher, ohne Projekt): schnell rechnen und ablegen – später in ein Projekt übernehmen (wird ein Auftrag
+ *  im Stand Angebot) oder löschen. */
+export const honorarUeberschlag: ObjektModell = {
+  name: 'honorar_ueberschlag', titel: 'Überschlag', titelMehrzahl: 'Überschläge', anzeigeFeld: 'wofuer', sortierFeld: 'datum', rechte: NUR_BUEROLEITUNG,
+  felder: [
+    { name: 'wofuer', titel: 'Wofür', art: 'text', pflicht: true, inListe: true, breite: 260, kartenBreite: 6 },
+    { name: 'kosten', titel: 'Anrechenbare Kosten (€ netto)', art: 'zahl', inListe: true, breite: 150 },
+    { name: 'zone', titel: 'Honorarzone', art: 'auswahl', inListe: true, breite: 90, optionen: ZONEN.map((titel, i) => ({ wert: String(i + 1), titel })) },
+    { name: 'satz', titel: 'Honorarsatz (0 Basis … 100 oberer Satz)', art: 'zahl', kartenBreite: 2 },
+    { name: 'umbau', titel: 'Umbauzuschlag (%)', art: 'zahl', kartenBreite: 2 },
+    { name: 'nk_p', titel: 'Nebenkosten (%)', art: 'zahl', kartenBreite: 2 },
+    { name: 'lph', titel: 'Leistungsphasen', art: 'langtext', verborgen: true },
+    { name: 'datum', titel: 'Datum', art: 'datum', inListe: true, breite: 100 },
+    { name: 'notiz', titel: 'Notiz', art: 'langtext' },
+  ],
+};
+
 /** Nebenkosten nach Aufwand (§ 14): Plotaufträge, Fahrten, Sonstiges – je Auftrag. */
 export const honorarNk: ObjektModell = {
   name: 'honorar_nk', titel: 'Nebenkosten', titelMehrzahl: 'Nebenkosten', anzeigeFeld: 'text', sortierFeld: 'datum', projektFeld: 'projekt', rechte: NUR_BUEROLEITUNG,
@@ -153,7 +170,7 @@ export const honorar: Beipackzettel = {
   beschreibung: 'Die Aufträge des Büros je Projekt – Anfrage, Angebot, Auftrag, Vertrag und Abrechnung; Honorar nach HOAI, nach Aufwand oder pauschal, mit dem Abgleich der Zeiten.',
   braucht: ['projekte', 'adressen', 'zeiten'],
   handy: 'ansicht',
-  objekte: [honorarAuftrag, honorarRechnung, honorarFremd, honorarFremdRe, honorarNk, honorarEinstellung],
+  objekte: [honorarAuftrag, honorarRechnung, honorarFremd, honorarFremdRe, honorarNk, honorarUeberschlag, honorarEinstellung],
   // Rechnung wie bisher: Blatt 1 auf dem Briefbogen, Blatt 2 die Erläuterung (Grundlagen, Leistungsstand je Phase, Nebenkosten, bisherige Rechnungen)
   ausdrucke: [{
     // Architektenvertrag (wie bisher) aus dem Stand des Auftrags – in der Vorschau unterschreiben (auch am Handy mit dem Finger)
@@ -223,6 +240,8 @@ export const honorar: Beipackzettel = {
       hilfe: 'Rechnungen der Fachplaner an uns: eingegangen → geprüft → freigegeben → bezahlt (oder abgelehnt). Freigegebene und bezahlte mit „weiterberechnen“ gehen in unsere nächste Abschlags- bzw. Schlussrechnung; beim Stellen steht dann, in welcher. Übersteigen die Rechnungen den Auftrag, steht ein Hinweis am Fachplaner.' },
     { id: 'nebenkosten', titel: 'Nebenkosten', abschnitt: 'Honorar', zeichen: 'liste', objekt: 'honorar_nk', brauchtProjekt: true,
       hilfe: 'Nebenkosten nach Aufwand (§ 14 HOAI) je Auftrag: Plotaufträge, Fahrten, Sonstiges. Sie zählen bei Aufträgen mit „Nebenkosten nach Aufwand“.' },
+    { id: 'ueberschlag', titel: 'Honorar überschlagen', abschnitt: 'Büro', zeichen: 'kosten', objekt: 'honorar_ueberschlag',
+      hilfe: 'Schnell ein Honorar überschlagen – ohne Projekt: anrechenbare Kosten, Honorarzone, Honorarsatz, Umbau und Nebenkosten, Leistungsphasen wie bei einem Auftrag. Abgelegt bleibt der Überschlag hier, bis er in ein Projekt übernommen (dann ein Auftrag im Stand „Angebot“) oder gelöscht wird.' },
     { id: 'einstellungen', titel: 'Einstellungen', abschnitt: 'Büro', zeichen: 'einstellungen', objekt: 'honorar_einstellung', einstellungen: 'honorar_einstellung',
       hilfe: 'Stundensatz des Büros (für die Kosten der Zeiten, wenn bei der Person keiner steht), Muster der Rechnungsnummer und Zahlungsziel.' },
   ],

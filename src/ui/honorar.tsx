@@ -15,6 +15,7 @@ import { neueKennung } from './unterbau/api';
 import { heuteIso } from '../kern/datum';
 import type { Anpassung } from './baukasten/anpassung';
 import { Abfolgeleiste } from './baukasten/abfolgeleiste';
+import { Auswahlliste } from './baukasten/auswahlliste';
 import { ausfuehren, ausfuehrenMehrere, lebende } from './unterbau/abgleich';
 import { darf, ruf } from './unterbau/api';
 
@@ -223,10 +224,41 @@ function Berechnung(p: { z: Zeile }) {
   );
 }
 
+/** Überschlag (wie bisher): dieselbe Rechnung wie ein Auftrag nach HOAI; „In ein Projekt übernehmen“ macht daraus einen Auftrag im Stand Angebot. */
+function Ueberschlag(p: { z: Zeile }) {
+  const a = createMemo(() => auftragAus({ ...p.z.werte, art: 'hoai', nk_art: 'pauschal' })), k = createMemo(() => rechne(a()));
+  const projekte = () => lebende('projekt').filter((x) => x.werte.status !== 'archiviert').sort((x, y) => String(x.werte.nummer ?? '').localeCompare(String(y.werte.nummer ?? ''), 'de', { numeric: true }));
+  const uebernehmen = (projekt: string) => {
+    const id = neueKennung(), w = p.z.werte;
+    ausfuehrenMehrere([{ objekt: 'honorar_auftrag', art: 'anlegen', objektId: id, werte: { projekt, name: String(w.wofuer ?? 'Auftrag'), status: 'angebot', art: 'hoai', datum: heuteIso(), kosten: a().kosten, zone: String(a().zone), satz: a().satz, umbau: a().umbau,
+      nk_art: 'pauschal', nk_p: a().nk_p, einheit: 15, lph: JSON.stringify(a().lph), kosten_info: 'aus dem Überschlag', notiz: String(w.notiz ?? '') } },
+      { objekt: 'honorar_ueberschlag', art: 'loeschen', objektId: p.z.id }], 'Überschlag in ein Projekt übernehmen');
+    hinweis('Als Auftrag (Angebot) im Projekt angelegt – unter Aufträge.');
+  };
+  return (
+    <div class="ho-rechnung">
+      <p class="still-text klein-text">{k().spanne ? `Honorartafel § 35: ${eur(k().spanne![0])} bis ${eur(k().spanne![1])} · ${satzText(a().satz)} → Grundhonorar ${eur(k().grund)}` : 'Anrechenbare Kosten eintragen (25.000 € bis 25 Mio. €).'}</p>
+      <dl class="ho-summen">
+        <dt>Leistungsphasen ({k().phasen.filter((x) => x.an).reduce((s, x) => s + x.p, 0).toLocaleString('de-DE')} %)</dt><dd>{eur(k().summeLph)}</dd>
+        <Show when={k().umbau}><dt>Umbauzuschlag</dt><dd>{eur(k().umbau)}</dd></Show>
+        <dt>Nebenkosten {a().nk_p.toLocaleString('de-DE')} %</dt><dd>{eur(k().nk)}</dd>
+        <dt class="ho-netto">Honorar netto</dt><dd class="ho-netto">{eur(k().netto)}</dd><dt>brutto</dt><dd>{eur(k().brutto)}</dd>
+      </dl>
+      <Show when={darf('honorar_auftrag', 'schreiben') && projekte().length}>
+        <div class="feld"><label>In ein Projekt übernehmen</label>
+          <Auswahlliste titel="In ein Projekt übernehmen" platzhalter="Projekt wählen …" wert={null} onWert={(v) => { if (v) uebernehmen(v); }}
+            optionen={projekte().map((x) => ({ wert: x.id, titel: [x.werte.nummer, x.werte.name].filter(Boolean).join(' ') }))} /></div>
+      </Show>
+    </div>
+  );
+}
+
 /** Was der Auftrag in jeder Karte bringt (auch abgedockt, im eigenen Fenster): die Berechnung. */
-export const HONORAR_KARTE: Record<string, Anpassung> = { honorar_auftrag: { kartenZusatz: (z) => <Berechnung z={z} /> }, honorar_rechnung: { kartenZusatz: (r) => <RechnungKarte r={r} /> } };
+export const HONORAR_KARTE: Record<string, Anpassung> = { honorar_auftrag: { kartenZusatz: (z) => <Berechnung z={z} /> }, honorar_rechnung: { kartenZusatz: (r) => <RechnungKarte r={r} /> },
+  honorar_ueberschlag: { kartenZusatz: (z) => <Ueberschlag z={z} /> } };
 
 export const HONORAR_MITTE: Record<string, Anpassung> = {
+  'honorar.ueberschlag': { neuVorgabe: () => ({ zone: '3', satz: 0, umbau: 0, nk_p: 5, datum: heuteIso(), lph: JSON.stringify(Object.fromEntries(LPH.map(([k, , p]) => [k, { an: true, p, erbracht: 0 }]))) }) },
   'honorar.fachplaner': { neuVorgabe: () => ({ beauftragt: 'buero', weiter: 'zuschlag', zuschlag_p: zahl(einstellung().fremd_zuschlag) }) },
   'honorar.fremdrechnungen': { neuVorgabe: () => ({ status: 'eingang', weiter: true, datum: heuteIso() }) },
   'honorar.rechnungen': { ohneNeu: true, detailsHinweis: 'Eine Rechnung anklicken. Neue Rechnungen legst du am Auftrag an („Abschlag anlegen“, „Schlussrechnung“).' },
