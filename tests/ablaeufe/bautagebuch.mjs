@@ -55,7 +55,7 @@ ok(await liste('Mängel').locator('li').count() === 2 && (await k.locator('#absc
 ok(/Mängel\s*2/.test(await a.getByRole('tablist', { name: 'Abschnitte des Berichts' }).innerText()), 'links: Abschnitte mit Anzahl');
 await liste('Mängel').getByRole('checkbox', { name: 'Erledigt: Abstandhalter fehlen' }).click();
 ok(await liste('Mängel').locator('li.erledigt').count() === 1, 'Mangel abgehakt');
-await liste('Mängel').locator('li').nth(1).locator('.auswahlliste-knopf').click(); await a.getByRole('option', { name: /Muster Rohbau GmbH/ }).click();
+await liste('Mängel').locator('li').nth(1).locator('.auswahlliste-knopf').first().click(); await a.getByRole('option', { name: /Muster Rohbau GmbH/ }).click();
 await liste('Mängel').locator('li').nth(1).getByLabel('Frist').fill('2026-12-01'); await liste('Mängel').locator('li').nth(1).getByLabel('Frist').blur();
 // KI am Eintrag
 await liste('Mängel').locator('li').nth(1).locator('.ki-knopf').click();

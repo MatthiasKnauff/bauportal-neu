@@ -62,7 +62,7 @@ await mitte.locator('tbody tr', { hasText: 'Schnitt A-A' }).click(); await a.wai
 const rechts = a.locator('.platz-rechts');
 await rechts.locator('.auswahlliste-knopf').first().click(); await a.getByRole('option', { name: 'Rohbau', exact: true }).click(); await a.waitForTimeout(500);
 ok(/Rohbau/.test((await reihen()).find((t) => /Schnitt A-A/.test(t)) ?? '') && (await snap()).plan_gewerk?.some((z) => z.werte.gewerk === 'Rohbau'), 'Gewerk von Hand: Schnitt → Rohbau');
-{ const t = await rechts.innerText(); ok(/Markiert[\s\S]*Matthias: \d+ Markierungen?, zuletzt/.test(t), 'Karte: Protokoll der Markierungen ' + t.slice(-300).replace(/\n/g, ' ')); }
+{ const t = await rechts.innerText(); ok(/Markiert[\s\S]*Matthias: \d+ Markierung(en)?, zuletzt/.test(t), 'Karte: Protokoll der Markierungen'); }
 // Elektroplan anhaken → Versenden: die Elektrofirma vorgewählt, die Rohbaufirma nicht
 await mitte.locator('tbody tr', { hasText: 'Elektro OG' }).locator('input[type=checkbox]').first().check(); await a.waitForTimeout(200);
 ok(/1 Plan gewählt/.test(await a.locator('.pl-wahl').innerText()), 'Leiste unten: 1 Plan gewählt mit Größe');
