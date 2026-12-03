@@ -23,6 +23,8 @@ export const akquise: ObjektModell = {
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Vorhaben' },
     { name: 'archiviert', titel: 'Archiviert', art: 'ja_nein', inListe: true, breite: 90 },
     { name: 'projekt', titel: 'Umgewandelt in', art: 'verweis', ziel: 'projekt', inListe: true, breite: 200 },
+    // Ordner auf dem Dateiserver (wie bisher „Akquise/<Ordner>“) – beim ersten Öffnen der Dateien aus dem Namen festgelegt, danach fest
+    { name: 'ordner', titel: 'Ordner auf dem Dateiserver', art: 'text', verborgen: true },
   ],
 };
 
@@ -59,5 +61,8 @@ export const akquiseModul: Beipackzettel = {
       hilfe: 'Anfragen ohne Projekt: Bauherr:in (aus den Adressen oder nur als Text), Stand (Anfrage, Angebot abgegeben, Zusage, Absage), Wiedervorlage und Notizen. Eine fällige Wiedervorlage steht in „Alles offen“.\n\nHonorar-Überschläge („Honorar überschlagen“ in der App Honorar) lassen sich an eine Akquise hängen. „In ein Projekt umwandeln …“ legt das Projekt mit der nächsten freien Nummer an; die Überschläge werden seine Honoraraufträge (Stand Angebot).' },
     { id: 'archiv', titel: 'Archiv', abschnitt: 'Akquise', zeichen: 'archiv', objekt: 'akquise', filter: { archiviert: true },
       hilfe: 'Archivierte Akquisen – z. B. nach einer Absage. Haken „Archiviert“ heraus holt sie zurück.' },
+    // Dateien der Akquise (wie bisher): auf dem Dateiserver unter „Akquise/<Ordner>“ – geöffnet aus der Karte
+    { id: 'dateien', titel: 'Dateien der Akquise', abschnitt: 'Akquise', zeichen: 'dateien', imMenue: false,
+      hilfe: 'Die Dateien der Akquise auf dem Dateiserver (Akquise/Name) – Dokumente hineinziehen legt sie im links gewählten Ordner ab; ansehen, kopieren, verschieben (auch in ein Projekt), Papierkorb wie in „Alle Dateien“.' },
   ],
 };

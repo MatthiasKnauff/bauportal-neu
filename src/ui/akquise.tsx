@@ -10,7 +10,11 @@ import { auftragAus, rechne } from '../module/honorar/rechnen';
 import type { Anpassung } from './baukasten/anpassung';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
-import { ausfuehrenMehrere, lebende } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
+import { ordnerName } from '../kern/ablageordner';
+import { AlleDateien } from './dateien';
+import { Rahmen } from './baukasten/rahmen';
+import { appOeffnen } from './sprung';
 import { darf, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 
@@ -49,6 +53,23 @@ function Umwandeln(p: { z: Zeile; onZu: () => void }) {
   );
 }
 
+// Ordner der Akquise (wie bisher fest, sobald die Dateien das erste Mal geöffnet werden): aus dem Namen, unter den Akquisen eindeutig
+const ordnerVon = (z: Zeile) => String(z.werte.ordner || ordnerName(String(z.werte.name ?? '')) || 'Akquise');
+const [offen, setOffen] = createSignal<Zeile | null>(null);
+function dateienOeffnen(z: Zeile) {
+  if (!z.werte.ordner && darf('akquise', 'schreiben')) {
+    const basis = ordnerVon(z), belegt = new Set(lebende('akquise').filter((x) => x.id !== z.id).map((x) => String(x.werte.ordner ?? '').toLowerCase()));
+    let o = basis; for (let n = 2; belegt.has(o.toLowerCase()); n++) o = `${basis} (${n})`;
+    ausfuehren({ objekt: 'akquise', art: 'aendern', objektId: z.id, werte: { ordner: o } }, `Ordner der Akquise „${o}“`);
+  }
+  setOffen(z); appOeffnen('akquise', 'dateien');
+}
+export const AkquiseDateien = () => (
+  <Show when={offen()} keyed fallback={<Rahmen schluessel="akquise.dateien" inhalt={<div class="mitte"><p class="still-text">Die Dateien öffnest du in der Karte einer Akquise.</p></div>} />}>
+    {(z) => <AlleDateien ort={{ pid: `akquise:${z.id}`, titel: `Akquise/${ordnerVon(sicht.akquise?.[z.id] ?? z)}`, schluessel: 'akquise.dateien' }} />}
+  </Show>
+);
+
 function AkquiseKarte(p: { z: Zeile }) {
   const [um, setUm] = createSignal(false);
   const u = () => ueberschlaegeVon(p.z.id);
@@ -58,6 +79,9 @@ function AkquiseKarte(p: { z: Zeile }) {
       <Show when={u().length} fallback={<p class="still-text klein-text">Keine – in Honorar → „Honorar überschlagen“ lässt sich ein Überschlag an diese Akquise hängen.</p>}>
         <ul><For each={u()}>{(x) => <li>{String(x.werte.wofuer ?? 'Überschlag')} · {eur0(rechne(auftragAus({ ...x.werte, art: 'hoai', nk_art: 'pauschal' })).netto)} netto</li>}</For></ul>
       </Show>
+      <h4>Dateien</h4>
+      <p><button type="button" class="knopf klein" onClick={() => dateienOeffnen(p.z)}>Dateien öffnen …</button>
+        <span class="still-text klein-text"> auf dem Dateiserver unter „Akquise/{ordnerVon(p.z)}“</span></p>
       <Show when={!p.z.werte.projekt && darf('projekt', 'schreiben') && darf('akquise', 'schreiben')}>
         <p><button type="button" class="knopf" onClick={() => setUm(true)}>In ein Projekt umwandeln …</button></p>
       </Show>

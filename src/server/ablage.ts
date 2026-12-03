@@ -224,6 +224,7 @@ export interface Ort { zugang: Zugang; ordner: string; eigen?: boolean; akte?: s
 /** Personalakte (wie bisher): „Büro/Personal/<Name>“ in der Ablage, darin die Ordner des Büros (beim ersten Öffnen angelegt). Sehen und
  *  ändern nur, wer Personal pflegt; jedes Öffnen steht im Einsichtsprotokoll (kern_personal_einsicht). */
 export const AKTE_WURZEL = 'Büro/Personal';
+export const AKQUISE_WURZEL = 'Akquise';
 export const AKTE_ORDNER = ['01 Vertrag & Nachträge', '02 Bewerbung, Zeugnisse, Nachweise', '03 Lohn & Gehalt', '04 Arbeitsschutz & Unterweisungen', '05 Datenschutz & Einwilligungen', '06 Schriftverkehr', '07 Austritt'];
 export const MEIN = 'ich';
 /** Wurzel der Benutzerordner (wie bisher „ordner_benutzer“, GO 19.11.2026): „\\Server\Freigabe[\Pfad]“ = eigene Freigabe, sonst ein
@@ -253,6 +254,12 @@ export async function ortVon(db: Db, wer: Absender, projekt: unknown): Promise<O
     const n = ordnerName(String((await db.query('select name from "o_benutzer" where id = $1', [istKennung(uid) ? uid : null])).rows[0]?.name ?? ''));
     if (!n) throw new Dienstfehler('Die Person gibt es nicht', 404);
     return { zugang: await zugang(db), ordner: sauber(AKTE_WURZEL, n), eigen: true, akte: uid };
+  }
+  if (typeof projekt === 'string' && projekt.startsWith('akquise:')) {   // Akquise (wie bisher): Dateien unter „Akquise/<Ordner>“, kein Projekt
+    const a = await alsBenutzer(db, wer, async (c) => (await c.query('select name, ordner from "o_akquise" where id = $1 and not geloescht', [istKennung(projekt.slice(8)) ? projekt.slice(8) : null])).rows[0]) as { name: string; ordner: string } | undefined;
+    if (!a) throw new Dienstfehler('Die Akquise gibt es nicht oder du darfst sie nicht sehen', 404);
+    const o = ordnerName(String(a.ordner || a.name || '')) || 'Akquise';
+    return { zugang: await zugang(db), ordner: sauber(AKQUISE_WURZEL, o), eigen: true };
   }
   return { zugang: await zugang(db), ordner: await projektordnerVon(db, wer, projekt) };
 }
@@ -435,6 +442,7 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; umgebung: string
     try {
       const o = await ortHolen(req.benutzer!, q.projekt);
       // Mein Ordner: immer frisch gelesen (die gespeicherte Liste gilt den Projektordnern der Ablage)
+      if (!o.akte && String(q.projekt ?? '').startsWith('akquise:') && !nurLesen) await dienst('/aktion', { zugang: o.zugang, art: 'pfad', ziel: o.ordner });   // Ordner der Akquise anlegen
       if (o.akte) {   // Ordner der Akte beim ersten Öffnen anlegen (nicht am Testserver – der liest nur)
         if (!nurLesen) for (const x of AKTE_ORDNER) await dienst('/aktion', { zugang: o.zugang, art: 'pfad', ziel: sauber(o.ordner, x) });
         await akteProtokoll(db, req.benutzer!, o, 'Akte geöffnet');
@@ -550,7 +558,8 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; umgebung: string
     const b = (req.body ?? {}) as { projekt?: string; ordner?: string; name?: string; inhalt?: string };
     try {
       if (nurLesen) throw new Ablehnung('Der Testserver darf den Dateiserver nur lesen – Ablegen geht auf dem Produktivserver');
-      if (b.projekt !== MEIN && !String(b.projekt ?? '').startsWith('akte:') && !(await darf(db, req.benutzer!, 'dokument', 'schreiben'))) throw new Ablehnung('Ablegen darf, wer Dokumente schreiben darf');
+      const pr = String(b.projekt ?? '');
+      if (pr.startsWith('akquise:') ? !(await darf(db, req.benutzer!, 'akquise', 'schreiben')) : pr !== MEIN && !pr.startsWith('akte:') && !(await darf(db, req.benutzer!, 'dokument', 'schreiben'))) throw new Ablehnung('Ablegen darf, wer Dokumente bzw. die Akquise schreiben darf');
       const o = await ortHolen(req.benutzer!, b.projekt), name = String(b.name ?? '').replace(/[\\/:*?"<>|\x00-\x1f]+/g, '-').trim();
       if (!name) throw new Ablehnung('Dateiname fehlt');
       const r = (await (await dienst('/schreiben', { zugang: o.zugang, pfad: sauber(o.ordner, b.ordner ?? ''), name, inhalt: String(b.inhalt ?? '') }, 300000)).json()) as { name: string };

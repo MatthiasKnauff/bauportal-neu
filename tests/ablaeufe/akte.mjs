@@ -1,6 +1,6 @@
 // Personal → Personalakte wie bisher: Ordner „Büro/Personal/<Name>“ mit 01 Vertrag … 07 Austritt (beim ersten Öffnen angelegt), Dokumente
 // hineinziehen legt sie im gewählten Ordner ab, keine Vorschaubilder, jedes Öffnen im Einsichtsprotokoll. Läuft auf frischem Stand mit SMB-Testserver.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
 const B = 'http://localhost:8000', SMB = readFileSync('/tmp/pruef/smb.txt', 'utf8').trim();
@@ -16,6 +16,7 @@ await ruf('/api/ablage/kennwort', { kennwort: 'geheim-geheim' });
 const ich = (await ruf('/api/schnappschuss')).d.objekte.benutzer.find((x) => x.werte.anmeldename === 'mk');
 await bef({ objekt: 'personal_person', art: 'anlegen', objektId: randomUUID(), werte: { benutzer: ich.id, taetigkeit: 'Architekt' } });
 const AK = `${SMB}/Büro/Personal/${ich.werte.name}`;
+rmSync(AK, { recursive: true, force: true }); rmSync(`${SMB}/Akquise/Anbau Müller`, { recursive: true, force: true });   // Stand früherer Läufe
 const l = await ruf(`/api/ablage/alle?projekt=akte:${ich.id}`);
 ok(l.status === 200 && existsSync(`${AK}/01 Vertrag & Nachträge`) && existsSync(`${AK}/07 Austritt`), 'erstes Öffnen legt die Ordner der Akte an');
 ok((await ruf(`/api/personal/einsicht?benutzer=${ich.id}`)).d?.eintraege.some((x) => x.was === 'Akte geöffnet'), 'Öffnen steht im Einsichtsprotokoll');
@@ -39,5 +40,16 @@ await a.evaluate(() => { const dt = new DataTransfer(); dt.items.add(new File(['
 await a.waitForTimeout(2500);
 ok(existsSync(`${AK}/01 Vertrag & Nachträge/Arbeitsvertrag.pdf`), 'hineingezogen: im gewählten Ordner der Akte abgelegt');
 ok((await ruf(`/api/personal/einsicht?benutzer=${ich.id}`)).d?.eintraege.some((x) => /Dokument abgelegt: 01 Vertrag/.test(x.was)), 'Ablegen steht im Einsichtsprotokoll');
+// Akquise (wie bisher): „Dateien öffnen …“ in der Karte → Akquise/<Name> auf dem Dateiserver, Hineinziehen legt dort ab
+await bef({ objekt: 'akquise', art: 'anlegen', objektId: randomUUID(), werte: { name: 'Anbau Müller', stand: 'anfrage', archiviert: false } });
+await a.goto(B + '/?app=akquise&ansicht=akquisen'); await a.waitForTimeout(1500);
+await a.locator('.platz-mitte tbody tr:not([aria-hidden])', { hasText: 'Anbau Müller' }).click(); await a.waitForTimeout(600);
+await a.getByRole('button', { name: 'Dateien öffnen …' }).click(); await a.waitForTimeout(2500);
+ok(existsSync(`${SMB}/Akquise/Anbau Müller`) && /Akquise\/Anbau Müller/.test(await a.locator('.alle-baum').innerText()), 'Akquise: Ordner „Akquise/Anbau Müller“ angelegt und gezeigt');
+await a.evaluate(() => { const dt = new DataTransfer(); dt.items.add(new File(['Anfrage'], 'Anfrage.txt', { type: 'text/plain' }));
+  for (const t of ['dragenter', 'dragover', 'drop']) document.body.dispatchEvent(new DragEvent(t, { dataTransfer: dt, bubbles: true, cancelable: true })); });
+await a.waitForTimeout(2500);
+ok(existsSync(`${SMB}/Akquise/Anbau Müller/Anfrage.txt`) && await a.getByRole('row', { name: /Anfrage\.txt/ }).count() === 1, 'Akquise: hineingezogen und gleich in der Liste');
+ok((await ruf('/api/schnappschuss')).d.objekte.akquise.find((x) => x.werte.name === 'Anbau Müller')?.werte.ordner === 'Anbau Müller', 'Ordner an der Akquise festgehalten');
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

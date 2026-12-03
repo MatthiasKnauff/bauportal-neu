@@ -265,18 +265,20 @@ const ALLE: ObjektModell = {
 
 /** Alle Dateien des Projektordners – mit mein: „Mein Ordner“ (wie bisher, GO 19.11.2026): der eigene Ordner unter den Benutzerordnern,
  *  nur für die Person selbst; dieselben Wege wie im Projekt (Liste, Ansehen, Kopieren/Verschieben auch in Projekte, Papierkorb). */
-export function AlleDateien(p: { mein?: boolean; akte?: { benutzer: string; name: string } }) {
+/** Ort ohne Projekt (Stellschraube ort): Personalakte, Akquise … – Kennung am Server (z. B. „akte:<Person>“), Titel des obersten Ordners,
+ *  Schlüssel der Ansicht; ohneVorschau: keine Vorschaubilder und keine Angaben aus den Dateien (Personalakte) */
+export interface DateiOrtFremd { pid: string; titel: string; schluessel: string; ohneVorschau?: boolean }
+export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
   const projekt = gewaehltesProjekt;
   const [mein] = createResource(() => p.mein, () => ruf<{ ordner: string }>('/api/meinordner').catch(() => ({ ordner: '' })));
-  // Personalakte (wie bisher): derselbe Baustein, Ort „akte:<Person>“ – ohne Vorschaubilder und Angaben aus den Dokumenten, jedes Öffnen
-  // steht am Server im Einsichtsprotokoll
-  const pid = (): string | undefined => (p.akte ? `akte:${p.akte.benutzer}` : p.mein ? (mein()?.ordner ? 'ich' : undefined) : projekt()?.id);
-  const eigen = !!(p.mein || p.akte);   // nicht am Projekt: kein Office, keine Skizzen; Hineinziehen legt in den gewählten Ordner
-  const schluessel = p.akte ? 'personal.akte' : p.mein ? 'dateien.ich' : 'dateien.alle';
+  // Personalakte, Akquise (wie bisher): derselbe Baustein mit einem Ort ohne Projekt – was dort erlaubt ist und protokolliert wird, regelt der Server
+  const pid = (): string | undefined => (p.ort ? p.ort.pid : p.mein ? (mein()?.ordner ? 'ich' : undefined) : projekt()?.id);
+  const eigen = !!(p.mein || p.ort);   // nicht am Projekt: kein Office, keine Skizzen; Hineinziehen legt in den gewählten Ordner
+  const schluessel = p.ort ? p.ort.schluessel : p.mein ? 'dateien.ich' : 'dateien.alle';
   // Dateien vom Rechner hineinziehen (eigener Ordner, Akte): in den links gewählten Ordner, ohne Erkennung – wie bisher in der Akte
   if (eigen) {
     const vorher = ablageZiel();
-    createEffect(() => { const id = pid(); setAblageZiel(id ? { titel: `Ablegen in „${ordner() || (p.akte ? `Akte ${p.akte.name}` : mein()?.ordner) || ''}“`, dateien: (f) => void hochladen(id, f) } : vorher); });
+    createEffect(() => { const id = pid(); setAblageZiel(id ? { titel: `Ablegen in „${ordner() || (p.ort ? p.ort.titel : mein()?.ordner) || ''}“`, dateien: (f) => void hochladen(id, f) } : vorher); });
     onCleanup(() => setAblageZiel(vorher));
   }
   const hochladen = async (id: string, f: File[]) => {
@@ -309,7 +311,7 @@ export function AlleDateien(p: { mein?: boolean; akte?: { benutzer: string; name
     try { setDaten(await ruf(`/api/ablage/alle?projekt=${id}${neu ? '&neu=1' : ''}`)); } catch (e) { setStoerung((e as Error).message); } finally { setLiest(false); }
   };
   const standText = () => (liest() && daten() ? ' · wird neu eingelesen …' : daten()?.stand ? ` · Stand ${new Date(daten()!.stand!).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : '');
-  createEffect(on(() => [pid(), p.akte ? p.akte.benutzer : p.mein ? mein()?.ordner : projekt()?.werte.ordner], () => { setGewaehlt(null); setBed(LEER); setOrdner(''); void laden(); }));
+  createEffect(on(() => [pid(), p.ort ? p.ort.pid : p.mein ? mein()?.ordner : projekt()?.werte.ordner], () => { setGewaehlt(null); setBed(LEER); setOrdner(''); void laden(); }));
   const oben = (pfad: string) => (pfad.includes('/') ? pfad.split('/')[0]! : '');
   const alle = createMemo(() => (daten()?.dateien ?? []).map((d) => ({ ...d, name: d.pfad.split('/').pop()!, art: artVon(d.pfad), ordner: d.pfad.split('/').slice(0, -1).join('/') })));
   type D = ReturnType<typeof alle>[number];
@@ -341,7 +343,7 @@ export function AlleDateien(p: { mein?: boolean; akte?: { benutzer: string; name
     const kinder = (k: string): Knoten[] => [...n.keys()].filter((x) => x.split('/').length === (k ? k.split('/').length + 1 : 1) && (!k || x.startsWith(`${k}/`)))
       .sort((a, b) => Number(imPk(a)) - Number(imPk(b)) || a.localeCompare(b, 'de', { numeric: true }))
       .map((x) => ({ id: x, titel: x === PAPIERKORB ? '🗑 Papierkorb' : x.split('/').pop()!, anzahl: n.get(x) ?? 0, kinder: kinder(x) }));
-    return [{ id: '', titel: (p.akte ? `Akte ${p.akte.name}` : p.mein ? mein()?.ordner : String(projekt()?.werte.ordner ?? 'Projektordner').split('/').pop()) || 'Projektordner', anzahl: alle().filter((d) => !imPk(d.pfad)).length, kinder: kinder('') }];
+    return [{ id: '', titel: (p.ort ? p.ort.titel : p.mein ? mein()?.ordner : String(projekt()?.werte.ordner ?? 'Projektordner').split('/').pop()) || 'Projektordner', anzahl: alle().filter((d) => !imPk(d.pfad)).length, kinder: kinder('') }];
   });
   const teile = (id: string) => { const i = id.indexOf(':'); return [id.slice(0, i), id.slice(i + 1)] as const; };
   const wahl = (id: string) => { const [k, w] = teile(id); setBed(umschalten(bed(), k, w)); };
@@ -378,7 +380,7 @@ export function AlleDateien(p: { mein?: boolean; akte?: { benutzer: string; name
                 <Kacheln ziehen={(z, e) => zugStart(ort(), auswahl.hat(z.id) ? [...auswahl.ids()] : [z.id], e)} zeilen={zeilen()} gewaehlt={gewaehlt()} breite={kachelBreite()} leer="Keine Dateien zu diesen Filtern." gruppe={(z) => zeitGruppe(String(z.werte.geaendert))} onWahl={(id) => setGewaehlt(id)}
                   auswahl={auswahl} auswahlMenue={(e) => zeigeMenue(e, dateiMenue(ort(), [...auswahl.ids()]))} name={(z) => String(z.werte.name)}
                   zeilenMenue={(z) => dateiMenue(ort(), [z.id], () => zeigen(z.id), () => { location.href = adresse(z.id, true); })} onOeffnen={() => rahmen.detailsZeigen()}
-                  inhalt={(z) => <DateiKachel name={String(z.werte.name)} vorschau={!p.akte && MIT_VORSCHAU.includes(endung(String(z.werte.name))) ? vorschauAdresse(pid()!, z.id, String(z.werte.geaendert), kachelBreite()) : undefined} />} />}>
+                  inhalt={(z) => <DateiKachel name={String(z.werte.name)} vorschau={!p.ort?.ohneVorschau && MIT_VORSCHAU.includes(endung(String(z.werte.name))) ? vorschauAdresse(pid()!, z.id, String(z.werte.geaendert), kachelBreite()) : undefined} />} />}>
               <Tabelle ziehen={(z, e) => zugStart(ort(), auswahl.hat(z.id) ? [...auswahl.ids()] : [z.id], e)} modell={ALLE} zeilen={zeilen()} gewaehlt={gewaehlt()} reihenfolgeFest onWahl={(id) => { setGewaehlt(id); if (id) rahmen.detailsZeigen(); }}
                 onOeffnen={(z) => zeigen(z.id)} leer="Keine Dateien zu diesen Filtern."
                 zelle={(f, z) => (f.name === 'groesse' ? groesse(Number(z.werte.groesse)) : f.name === 'geaendert' ? zeit(String(z.werte.geaendert)) : String(z.werte[f.name] ?? ''))}
@@ -390,8 +392,8 @@ export function AlleDateien(p: { mein?: boolean; akte?: { benutzer: string; name
         }
         detailsTitel={datei()?.name}
         details={datei() ? <DateiKarte name={datei()!.name} groesse={datei()!.groesse} geaendert={datei()!.geaendert} ordner={datei()!.ordner} adresse={(l) => adresse(datei()!.pfad, l)}
-          vorschau={p.akte ? undefined : vorschauAdresse(pid()!, datei()!.pfad, datei()!.geaendert, 640)} office={eigen ? undefined : { projekt: pid()!, pfad: datei()!.pfad, nachher: () => void laden() }}
-          info={p.akte ? undefined : { projekt: pid()!, pfad: datei()!.pfad, basis: p.mein ? '' : String(projekt()!.werte.ordner ?? '') }}
+          vorschau={p.ort?.ohneVorschau ? undefined : vorschauAdresse(pid()!, datei()!.pfad, datei()!.geaendert, 640)} office={eigen ? undefined : { projekt: pid()!, pfad: datei()!.pfad, nachher: () => void laden() }}
+          info={p.ort?.ohneVorschau ? undefined : { projekt: pid()!, pfad: datei()!.pfad, basis: eigen ? '' : String(projekt()!.werte.ordner ?? '') }}
           onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} /> : undefined} />
     </Show>
   );

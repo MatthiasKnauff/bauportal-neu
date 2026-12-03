@@ -16,7 +16,7 @@ import { appOeffnen } from './sprung';
 const [akteFuer, setAkteFuer] = createSignal<{ benutzer: string; name: string } | null>(null);
 export const PersonalAkte = () => (
   <Show when={akteFuer()} keyed fallback={<Rahmen schluessel="personal.akte" inhalt={<div class="mitte"><p class="still-text">Die Akte öffnest du in der Karte einer Person (Personal → Mitarbeiter:innen).</p></div>} />}>
-    {(a) => <AlleDateien akte={a} />}
+    {(a) => <AlleDateien ort={{ pid: `akte:${a.benutzer}`, titel: `Akte ${a.name}`, schluessel: 'personal.akte', ohneVorschau: true }} />}
   </Show>
 );
 const tag = (iso: string) => (iso ? iso.slice(0, 10).split('-').reverse().join('.') : '');

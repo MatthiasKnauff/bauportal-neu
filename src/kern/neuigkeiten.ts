@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-03-akquise-dateien', zeit: '2026-12-03T17:30', stand: 'NEU', app: 'akquise', ansicht: 'akquisen', titel: 'Akquise: Dateien',
+    text: 'In der Karte einer Akquise „Dateien öffnen …“: die Dateien auf dem Dateiserver unter „Akquise/Name“ – hineinziehen legt sie ab; ansehen, kopieren und verschieben (auch in ein Projekt) wie in „Alle Dateien“.' },
   { id: '2026-12-03-personalakte', zeit: '2026-12-03T17:15', stand: 'NEU', app: 'personal', ansicht: 'personen', titel: 'Personal: Personalakte',
     text: 'In der Karte einer Person „Akte öffnen …“: die Dokumente auf dem Dateiserver unter „Büro/Personal/Name“ mit den Ordnern 01 Vertrag … 07 Austritt (beim ersten Öffnen angelegt). Dokumente hineinziehen legt sie im links gewählten Ordner ab. Nur für wer Personal pflegt; jedes Öffnen und Ablegen steht im Einsichtsprotokoll, Vorschaubilder gibt es dort nicht. In „Mein Ordner“ legt Hineinziehen ebenso im gewählten Ordner ab.' },
   { id: '2026-12-03-baum-fehler', zeit: '2026-12-03T16:25', stand: '4533eb1', titel: 'Fehler behoben: Baum links als Vollbild',
