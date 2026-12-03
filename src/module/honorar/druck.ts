@@ -8,6 +8,9 @@ import { ARTEN, MWST, auftragAus, rechne, satzText, ZONEN, type abrechnung } fro
 import { BUERO_ID } from '../verwaltung/beipackzettel';
 import { HONORAR_EINSTELLUNG_ID } from './beipackzettel';
 
+/** Werte einer Version (honorar_version.stand) – die Felder des Auftrags zur Zeit der Version */
+export function versionsStand(w: Werte): Werte { try { const x = JSON.parse(String(w.stand || '{}')) as Werte; return x && typeof x === 'object' ? x : {}; } catch { return {}; } }
+
 /** Was an der Rechnung steht: die Abrechnung und die Grundlagen des Auftrags zur Zeit der Rechnung. */
 export type Stand = ReturnType<typeof abrechnung> & { art: string; kosten: number; zone: number; satz: number; grund: number; summeLph: number; nk_art: string; nk_p: number; umbau_p: number; mwst_p: number };
 export function standLesen(w: Werte): Stand | null { try { const x = JSON.parse(String(w.stand || '')) as Stand; return x && typeof x === 'object' && 'betrag' in x ? x : null; } catch { return null; } }
@@ -114,6 +117,15 @@ export const DRUCKQUELLEN: Record<string, Druckquelle> = {
       t.push({ titel: 'Honorar', ...zwei(z) });
       return t;
     },
+  },
+  // dieselben Tabellen aus dem Stand einer Version (Felder des Auftrags zur Zeit der Version; Nebenkosten nach Aufwand die des Auftrags)
+  'honorar.angebot_version': {
+    braucht: [{ objekt: 'honorar_nk', feld: 'auftrag', wert: 'auftrag' }],
+    tabellen: (hole, e): DruckTabelle[] => DRUCKQUELLEN['honorar.angebot']!.tabellen(hole, { id: String(e.werte.auftrag ?? ''), werte: versionsStand(e.werte) }),
+  },
+  'honorar.bindefrist_version': {
+    braucht: [],
+    tabellen: (hole, e): DruckTabelle[] => DRUCKQUELLEN['honorar.bindefrist']!.tabellen(hole, { id: e.id, werte: versionsStand(e.werte) }),
   },
   'honorar.bindefrist': {   // nur mit Bindefrist
     braucht: [],

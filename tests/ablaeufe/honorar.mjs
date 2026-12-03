@@ -34,11 +34,25 @@ await karte.getByRole('button', { name: 'Angebot (PDF) …' }).click();
   ok(await dv.getByText('Honorarangebot: Neubau EFH LPh 1–9').count() >= 1 && await dv.getByText('64.724,10 €').count() >= 1 && await dv.getByText(/LPh 9/).count() === 0, 'Honorarangebot: Phasen ohne LPh 9, netto 64.724,10 €');
   await a.screenshot({ path: '/tmp/pruef/honorar-angebot.png' });
   await dv.getByRole('button', { name: /Schließen|Abbrechen/ }).first().click(); await a.waitForTimeout(300); }
+// Versionen (wie bisher, eigene je Auftrag): speichern, weiterrechnen, zweite speichern, PDF und Laden der ersten
+await r.getByRole('button', { name: '＋ Jetzigen Stand speichern' }).click(); await a.waitForTimeout(500);
+await r.getByRole('checkbox', { name: /LPh 8/ }).uncheck(); await a.waitForTimeout(400);
+await r.getByLabel('Name der neuen Version').fill('ohne Bauleitung'); await r.getByRole('button', { name: '＋ Jetzigen Stand speichern' }).click(); await a.waitForTimeout(500);
+{ const vs = (await S()).honorar_version.filter((v) => !v.geloescht).map((v) => `${v.werte.name}: ${v.werte.netto}`).sort();
+  ok(vs.length === 2 && vs[0] === 'Angebot 1: 64724.1' && /^ohne Bauleitung: \d/.test(vs[1]), 'zwei Versionen mit ihrem netto: ' + vs.join(' · ')); }
+const v1 = r.locator('.ho-vl tr').nth(1); ok(await v1.locator('input').inputValue() === 'Angebot 1', 'neueste oben, „Angebot 1“ darunter');
+await v1.getByRole('button', { name: 'PDF' }).click();
+{ const dv = a.getByRole('dialog', { name: /Druckvorschau/ }); await dv.waitFor({ timeout: 20000 }); await a.waitForTimeout(1500);
+  ok(await dv.getByText('64.724,10 €').count() >= 1 && await dv.getByText(/LPh 8/).count() >= 1, 'PDF der Version „Angebot 1“ mit ihrem Stand (LPh 8 dabei)');
+  await dv.getByRole('button', { name: /Schließen|Abbrechen/ }).first().click(); await a.waitForTimeout(300); }
+await v1.getByRole('button', { name: 'Laden' }).click(); await a.waitForTimeout(600);
+ok(/Honorar netto\s*64\.724,10 €/.test(await r.innerText()) && (await S()).honorar_version.filter((v) => !v.geloescht).length === 3, '„Laden“: Stand von „Angebot 1“ zurück, der vorige als Version gesichert');
 // Stufen: Weiter › setzt die nächste und das Datum
 await karte.getByRole('button', { name: 'Angebot erstellen ›' }).click(); await a.waitForTimeout(400);
 await karte.getByRole('button', { name: 'Auftrag erhalten ›' }).click(); await a.waitForTimeout(400);
 au = (await S()).honorar_auftrag.find((x) => x.werte.name === 'Neubau EFH LPh 1–9');
 ok(au.werte.status === 'beauftragt' && /^\d{4}-\d{2}-\d{2}$/.test(String(au.werte.auftrag_datum)), 'Weiter ›: beauftragt, mit Datum');
+ok((await S()).honorar_version.filter((v) => !v.geloescht && v.werte.gilt === true).length === 1, '„Auftrag erhalten“: die neueste Version gilt');
 // Rückgängig
 await a.getByRole('button', { name: /Zurück/ }).first().click(); await a.waitForTimeout(400);
 ok((await S()).honorar_auftrag.find((x) => x.werte.name === 'Neubau EFH LPh 1–9').werte.status === 'angebot', 'Rückgängig: wieder Angebot');

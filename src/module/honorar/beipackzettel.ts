@@ -57,6 +57,24 @@ export const honorarAuftrag: ObjektModell = {
   ],
 };
 
+/** Versionen eines Angebots (wie bisher, Matthias 03.12.2026: eigene Versionen je Auftrag): „Jetzigen Stand speichern“ hält die
+ *  Berechnung fest (z. B. „Angebot 1“), eine Version „gilt“ (die beauftragte), je Version ein PDF, „Laden“ holt sie zurück. */
+export const VERSION_FELDER = ['art', 'auftraggeber', 'kosten', 'kosten_info', 'zone', 'satz', 'umbau', 'pauschal', 'satz_h', 'einheit', 'nk_art', 'nk_p', 'lph', 'notiz', 'angebot_bindefrist'] as const;
+export const honorarVersion: ObjektModell = {
+  name: 'honorar_version', titel: 'Version', titelMehrzahl: 'Versionen', anzeigeFeld: 'name', sortierFeld: 'datum', projektFeld: 'projekt', rechte: NUR_BUEROLEITUNG,
+  felder: [
+    { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
+    { name: 'auftrag', titel: 'Auftrag', art: 'verweis', ziel: 'honorar_auftrag', pflicht: true },
+    { name: 'name', titel: 'Version', art: 'text', pflicht: true, inListe: true },
+    { name: 'datum', titel: 'gespeichert', art: 'datum', inListe: true },
+    { name: 'gilt', titel: 'gilt', art: 'ja_nein', inListe: true },
+    { name: 'netto', titel: 'Honorar netto', art: 'zahl', inListe: true },
+    // der Stand der Berechnung (die Felder VERSION_FELDER des Auftrags), für Laden und PDF; der Empfänger fürs PDF als Verweis
+    { name: 'stand', titel: 'Stand', art: 'langtext', verborgen: true },
+    { name: 'auftraggeber', titel: 'Auftraggeber:in', art: 'verweis', ziel: 'kontakt', verborgen: true },
+  ],
+};
+
 /** Einstellungen der App (einmal im Büro, wie bisher unter ⚙ → Diese App): Stundensatz des Büros, Rechnungsnummer, Zahlungsziel. */
 export const HONORAR_EINSTELLUNG_ID = '00000000-0000-4000-8000-0000000b0a01';
 export const honorarEinstellung: ObjektModell = {
@@ -171,7 +189,7 @@ export const honorar: Beipackzettel = {
   beschreibung: 'Die Aufträge des Büros je Projekt – Anfrage, Angebot, Auftrag, Vertrag und Abrechnung; Honorar nach HOAI, nach Aufwand oder pauschal, mit dem Abgleich der Zeiten.',
   braucht: ['projekte', 'adressen', 'zeiten'],
   handy: 'ansicht',
-  objekte: [honorarAuftrag, honorarRechnung, honorarFremd, honorarFremdRe, honorarNk, honorarUeberschlag, honorarEinstellung],
+  objekte: [honorarAuftrag, honorarVersion, honorarRechnung, honorarFremd, honorarFremdRe, honorarNk, honorarUeberschlag, honorarEinstellung],
   // Rechnung wie bisher: Blatt 1 auf dem Briefbogen, Blatt 2 die Erläuterung (Grundlagen, Leistungsstand je Phase, Nebenkosten, bisherige Rechnungen)
   ausdrucke: [{
     // Architektenvertrag (wie bisher) aus dem Stand des Auftrags – in der Vorschau unterschreiben (auch am Handy mit dem Finger)
@@ -212,6 +230,20 @@ export const honorar: Beipackzettel = {
       { id: 'honorar', art: 'berechnet', quelle: 'honorar.angebot', titel: '' },
       { id: 'notiz', art: 'text', feld: 'notiz', titel: 'Erläuterungen' },
       { id: 'bindefrist', art: 'berechnet', quelle: 'honorar.bindefrist', titel: '' },
+      { id: 'gruss', art: 'absatz', text: 'Mit freundlichen Grüßen' },
+      { id: 'ab', art: 'absatz', text: '{buero}' },
+    ],
+  }, {
+    // dasselbe Angebot aus einer gespeicherten Version (wie bisher „PDF“ je Version)
+    id: 'honorar.angebot_version', titel: 'Honorarangebot (Version)', objekt: 'honorar_version', rolle: 'honorar', briefbogen: 'erste',
+    dateiname: 'Honorarangebot {auftrag.name} {name} {projekt} {heute}', fuss: '{buero} · {projekt} · Honorarangebot {name}', kopf: { links: 'Honorarangebot {auftrag.name}', rechts: '{projekt.nummer} {projekt.name}' },
+    bloecke: [
+      { id: 'kopf', art: 'briefkopf' },
+      { id: 'an', art: 'berechnet', quelle: 'honorar.angebot_an', titel: '' },
+      { id: 'titel', art: 'titel', text: 'Honorarangebot: {auftrag.name}', unter: '{projekt} · {heute}' },
+      { id: 'einleitung', art: 'absatz', text: 'Gern bieten wir Ihnen unsere Leistungen wie folgt an. Die Werte der Honorartafel sind Orientierungswerte der HOAI 2021; das Honorar ist frei vereinbar.' },
+      { id: 'honorar', art: 'berechnet', quelle: 'honorar.angebot_version', titel: '' },
+      { id: 'bindefrist', art: 'berechnet', quelle: 'honorar.bindefrist_version', titel: '' },
       { id: 'gruss', art: 'absatz', text: 'Mit freundlichen Grüßen' },
       { id: 'ab', art: 'absatz', text: '{buero}' },
     ],

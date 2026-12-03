@@ -1,12 +1,12 @@
 // Honorar (wie bisher): der Auftrag rechts – oben die Stufen (Anfrage → … → Abgeschlossen) mit „Weiter ›“, unten die Berechnung:
 // Grundhonorar aus der Honorartafel, je Leistungsphase beauftragt, Anteil, Honorar, erbracht und was die Zeiterfassung dafür zeigt,
 // dazu Umbauzuschlag, Nebenkosten, netto, MwSt., brutto und die Hinweise. Gerechnet wird mit module/honorar/rechnen.ts.
-import { For, Show, createMemo, createResource } from 'solid-js';
+import { For, Show, createMemo, createResource, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { LPH, MWST, STATUS, abrechnung, anrechenbar, auftragAus, fremdZeilen, type Fachplaner, type FremdRechnung, phasenLesen, rechne, reNummer, satzText, zahl, type Phasen, type Zeitsumme } from '../module/honorar/rechnen';
-import { HONORAR_EINSTELLUNG_ID, RE_TEXT } from '../module/honorar/beipackzettel';
+import { HONORAR_EINSTELLUNG_ID, RE_TEXT, VERSION_FELDER } from '../module/honorar/beipackzettel';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
-import { standLesen, type Stand } from '../module/honorar/druck';
+import { standLesen, versionsStand, type Stand } from '../module/honorar/druck';
 import { druckOeffnen } from './druck';
 import { festerStand, kostenVersionen } from './baukosten';
 import { sicht } from './unterbau/abgleich';
@@ -30,6 +30,15 @@ const WEITER: Record<string, { titel: string; nach: string; datum?: string }> = 
 };
 const setzen = (z: Zeile, werte: Record<string, string | number | boolean | null>, titel: string) => ausfuehren({ objekt: 'honorar_auftrag', art: 'aendern', objektId: z.id, werte }, titel);
 
+/** „Auftrag erhalten ›“ (wie bisher): gilt noch keine Version, gilt danach die neueste – Stufe und „gilt“ in einem Schritt. Sonst undefined. */
+function weiterMitVersion(z: Zeile, x: { nach: string; datum?: string }): true | undefined {
+  const vs = lebende('honorar_version').filter((v) => v.werte.auftrag === z.id).sort((a, b) => String(b.werte.datum ?? '').localeCompare(String(a.werte.datum ?? '')));
+  if (x.nach !== 'beauftragt' || !vs.length || vs.some((v) => v.werte.gilt === true)) return undefined;
+  ausfuehrenMehrere([{ objekt: 'honorar_auftrag', art: 'aendern', objektId: z.id, werte: { status: x.nach, ...(x.datum && !z.werte[x.datum] ? { [x.datum]: heuteIso() } : {}) } },
+    { objekt: 'honorar_version', art: 'aendern', objektId: vs[0]!.id, werte: { gilt: true } }], `Auftrag erhalten – „${String(vs[0]!.werte.name)}“ gilt`);
+  return true;
+}
+
 /** Oben in der Karte: die Stufen des Auftrags; ein Klick setzt die Stufe (Rückgängig wie überall), „Weiter ›“ die nächste. */
 function Stufen(p: { z: Zeile }) {
   const st = () => String(p.z.werte.status || 'anfrage'), w = () => WEITER[st()];
@@ -43,7 +52,7 @@ function Stufen(p: { z: Zeile }) {
         <Show when={['beauftragt', 'vertrag'].includes(st()) && p.z.werte.vertrag_verbraucher === true && p.z.werte.vertrag_ort !== 'buero'}><button type="button" class="knopf klein" title="Verbraucher:in, Vertrag außerhalb der Geschäftsräume oder im Fernabsatz: Widerrufsrecht (§§ 312b, 312c, 312g BGB) – ohne Belehrung verlängert sich die Frist auf 12 Monate + 14 Tage und für bis dahin Erbrachtes gibt es kein Honorar (§§ 356 Abs. 3, 357a Abs. 2 BGB)" onClick={() => druckOeffnen('honorar.widerruf', p.z.id)}>Widerrufsbelehrung (PDF) …</button></Show>
         <Show when={st() === 'angebot'}><button type="button" class="knopf klein" onClick={() => setzen(p.z, { status: 'abgelehnt', abgelehnt_datum: p.z.werte.abgelehnt_datum || heuteIso() }, 'Angebot abgelehnt')}>abgelehnt</button></Show>
         <Show when={st() === 'abgelehnt'}><span class="still-text">abgelehnt</span><button type="button" class="knopf klein" onClick={() => setzen(p.z, { status: 'angebot' }, 'Wieder Angebot')}>Wieder Angebot</button></Show>
-        <Show when={w()}>{(x) => <button type="button" class="knopf klein haupt" onClick={() => setzen(p.z, { status: x().nach, ...(x().datum && !p.z.werte[x().datum!] ? { [x().datum!]: heuteIso() } : {}) }, x().titel.replace(' ›', ''))}>{x().titel}</button>}</Show>
+        <Show when={w()}>{(x) => <button type="button" class="knopf klein haupt" onClick={() => weiterMitVersion(p.z, x()) ?? setzen(p.z, { status: x().nach, ...(x().datum && !p.z.werte[x().datum!] ? { [x().datum!]: heuteIso() } : {}) }, x().titel.replace(' ›', ''))}>{x().titel}</button>}</Show>
       </div></Show>
     </div>
   );
@@ -218,9 +227,49 @@ function Berechnung(p: { z: Zeile }) {
       </dl>
       <Show when={zeiten()?.personen.length}><p class="still-text klein-text">Zeiten im Projekt: {zeiten()!.personen.map((x) => `${x.name} ${h(x.min)}`).join(' · ')}</p></Show>
       <Show when={k().warnungen.length}><ul class="ho-warnungen"><For each={k().warnungen}>{(w) => <li>{w}</li>}</For></ul></Show>
+      <VersionenAmAuftrag z={p.z} netto={() => k().netto} />
       <FachplanerAmAuftrag z={p.z} />
       <RechnungenAmAuftrag z={p.z} zeiten={() => zeiten()?.je ?? {}} />
     </div>
+  );
+}
+
+/** Versionen des Angebots (wie bisher, eigene je Auftrag): „Jetzigen Stand speichern“ (Name vorgeschlagen „Angebot n“), eine gilt
+ *  (die beauftragte – bei „Auftrag erhalten“ die neueste, wenn keine markiert ist), PDF je Version, „Laden“ sichert vorher den jetzigen
+ *  Stand als Version und holt dann die gewählte zurück. Alles Befehle – Rückgängig wie überall. */
+function VersionenAmAuftrag(p: { z: Zeile; netto: () => number }) {
+  const liste = () => lebende('honorar_version').filter((v) => v.werte.auftrag === p.z.id).sort((a, b) => String(b.werte.datum ?? '').localeCompare(String(a.werte.datum ?? '')) || String(b.werte.name ?? '').localeCompare(String(a.werte.name ?? ''), 'de', { numeric: true }));
+  const [name, setName] = createSignal('');
+  const vorschlag = () => `Angebot ${liste().length + 1}`;
+  const standJetzt = () => Object.fromEntries(VERSION_FELDER.map((f) => [f, p.z.werte[f] ?? null]));
+  const neu = (n: string) => ({ objekt: 'honorar_version', art: 'anlegen' as const, objektId: neueKennung(), werte: { projekt: p.z.werte.projekt ?? null, auftrag: p.z.id, name: n, datum: heuteIso(), gilt: false, netto: Math.round(p.netto() * 100) / 100, stand: JSON.stringify(standJetzt()), auftraggeber: p.z.werte.auftraggeber ?? null } });
+  const speichern = () => { const n = name().trim() || vorschlag(); ausfuehren(neu(n), `Version „${n}“ gespeichert`); setName(''); };
+  const gilt = (v: Zeile, an: boolean) => ausfuehrenMehrere([...liste().filter((x) => an && x.id !== v.id && x.werte.gilt).map((x) => ({ objekt: 'honorar_version', art: 'aendern' as const, objektId: x.id, werte: { gilt: false } })),
+    { objekt: 'honorar_version', art: 'aendern' as const, objektId: v.id, werte: { gilt: an } }], an ? `„${String(v.werte.name)}“ gilt` : 'gilt nicht mehr');
+  const laden = (v: Zeile) => { const s = versionsStand(v.werte); ausfuehrenMehrere([neu(`vor dem Laden von „${String(v.werte.name)}“`),
+    { objekt: 'honorar_auftrag', art: 'aendern' as const, objektId: p.z.id, werte: Object.fromEntries(VERSION_FELDER.map((f) => [f, (s[f] ?? null) as never])) }], `„${String(v.werte.name)}“ geladen`); };
+  const schreiben = () => darf('honorar_version', 'schreiben');
+  return (
+    <section class="ho-versionen">
+      <h4>Versionen</h4>
+      <Show when={liste().length} fallback={<p class="still-text klein-text">Noch keine Version. „Jetzigen Stand speichern“ hält die Berechnung fest – z. B. „Angebot 1“, dann weiterrechnen und „Angebot 2“ speichern.</p>}>
+        <table class="ho-vl"><tbody><For each={liste()}>{(v) => (
+          <tr classList={{ gilt: v.werte.gilt === true }}>
+            <td><input class="ho-vname" value={String(v.werte.name ?? '')} disabled={!schreiben()} aria-label="Name der Version"
+              onChange={(e) => { const n = e.currentTarget.value.trim(); if (n && n !== v.werte.name) ausfuehren({ objekt: 'honorar_version', art: 'aendern', objektId: v.id, werte: { name: n } }, 'Version umbenannt'); }} /></td>
+            <td class="still-text klein-text">{String(v.werte.datum ?? '').split('-').reverse().join('.')}</td>
+            <td class="zahl">{eur(zahl(v.werte.netto))}</td>
+            <td class="ho-va">
+              <button type="button" class="knopf klein" classList={{ an: v.werte.gilt === true }} disabled={!schreiben()} title={v.werte.gilt ? 'gilt nicht mehr' : 'Diese Version gilt (z. B. beauftragt)'} onClick={() => gilt(v, v.werte.gilt !== true)}>{v.werte.gilt ? '✓ gilt' : 'gilt'}</button>
+              <button type="button" class="knopf klein" onClick={() => druckOeffnen('honorar.angebot_version', v.id)}>PDF</button>
+              <button type="button" class="knopf klein" disabled={!schreiben()} title="Diesen Stand zurückholen – der jetzige wird vorher als Version gesichert" onClick={() => laden(v)}>Laden</button>
+              <button type="button" class="knopf klein" disabled={!schreiben()} title="Version löschen" aria-label="Version löschen" onClick={() => ausfuehren({ objekt: 'honorar_version', art: 'loeschen', objektId: v.id }, `Version „${String(v.werte.name)}“ gelöscht`)}>Löschen</button>
+            </td>
+          </tr>)}</For></tbody></table>
+      </Show>
+      <Show when={schreiben()}><div class="reihe"><input class="ho-vname" placeholder={vorschlag()} value={name()} aria-label="Name der neuen Version" onInput={(e) => setName(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') speichern(); }} />
+        <button type="button" class="knopf klein" onClick={speichern}>＋ Jetzigen Stand speichern</button></div></Show>
+    </section>
   );
 }
 
