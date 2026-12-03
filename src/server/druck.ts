@@ -37,7 +37,7 @@ async function layoutLaden(c: Verbindung, register: Modulregister, e: Einstellun
   return { layout: z ? layoutAus(z.id as string, werteAus(lm, z)) : undefined, variablen };
 }
 
-export async function seiteBauen(db: Db, register: Modulregister, wer: Absender, ausdruckId: string, objektId: string, ohne: string[] = [], mitSkizze = false): Promise<{ html: string; briefbogen?: { daten: Buffer; alle: boolean }; name: string; projekt: string | null; projektdaten: Projektdaten | undefined; ordner: string; d: Druckdaten; e: Einstellungen }> {
+export async function seiteBauen(db: Db, register: Modulregister, wer: Absender, ausdruckId: string, objektId: string, ohne: string[] = [], mitSkizze = false): Promise<{ html: string; briefbogen?: { daten: Buffer; alle: boolean }; name: string; projekt: string | null; projektdaten: Projektdaten | undefined; ordner: string; d: Druckdaten; e: Einstellungen; unterschrieben: boolean }> {
   const a = register.ausdrucke.find((x) => x.id === ausdruckId);
   if (!a) throw new Ablehnung('Diesen Ausdruck gibt es nicht');
   const m = register.modell(a.objekt)!;
@@ -152,7 +152,8 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
   const raender = bogen ? await briefbogenRaender(db, bogen) : null;
   const rand = raender && art ? { ...raender, alle: art === 'alle' } : undefined;
   const briefbogen = bogen && rand && briefbogenUnterlegt(a, t.e) ? { daten: bogen, alle: rand.alle } : undefined;
-  return { html: druckSeite(a, m, d, t.e, t.skizze, (id) => unterschriften.get(id) ?? '', uebertrag(a, t.e, d, rand), rand), briefbogen, name: dateiname(a, m, d), projekt: t.projektId, projektdaten: t.projektdaten, ordner: t.ordner, d, e: t.e };
+  return { html: druckSeite(a, m, d, t.e, t.skizze, (id) => unterschriften.get(id) ?? '', uebertrag(a, t.e, d, rand), rand), briefbogen, name: dateiname(a, m, d), projekt: t.projektId, projektdaten: t.projektdaten, ordner: t.ordner, d, e: t.e,
+    unterschrieben: t.skizze.some((x) => !!x.strich.bild) };   // mit Skizze und darin eine Unterschrift (wie bisher „unterschriebene Fassung“)
 }
 
 /** Mehrere Einträge in einem PDF (z. B. ausgewählte Tagesberichte) – jeder wie einzeln gedruckt, nacheinander. */
@@ -267,7 +268,7 @@ export function druckRouten(app: FastifyInstance, e: { db: Db; register: Modulre
       const pdf = await pdfVon(s);
       const daten = kw ? Buffer.from(await (await dienst('/pdf/kennwort', { inhalt: pdf.toString('base64'), kennwort: kw }, 120000)).arrayBuffer()) : pdf;
       const wo = await ablegen(e.db, { umgebung: e.umgebung, projekt: s.projekt, projektdaten: s.projektdaten, unterordner: s.ordner, name: s.name, daten, ersetzen: !!a?.ersetzen });
-      await vermerken(e.db, e.register, req.benutzer!, String(b.ausdruck ?? ''), b.objekt!, s.name, true);
+      await vermerken(e.db, e.register, req.benutzer!, String(b.ausdruck ?? ''), b.objekt!, `${s.name}${s.unterschrieben ? ' · unterschrieben' : ''}`, true);
       e.nachBefehlen();
       return { pfad: wo.pfad, ...(kw ? { kennwort: true } : {}) };
     } catch (err) { if (err instanceof Dienstfehler) return reply.code(err.status).send({ fehler: err.message }); throw err; }
