@@ -15,9 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-03-rechnung-einlesen-kette', zeit: '2026-12-03T22:55', stand: 'NEU', app: 'ava', ansicht: 'rechnungen', titel: 'Rechnung einlesen – auch aus PDF und Scan',
+  { id: '2026-12-03-rechnung-einlesen-kette', zeit: '2026-12-03T22:55', stand: '3cd9fca', app: 'ava', ansicht: 'rechnungen', titel: 'Rechnung einlesen – auch aus PDF und Scan',
     text: 'Unter Rechnungen → „Rechnung einlesen …“ jetzt auch PDF, Scan, Foto, Word und Excel der Firma, nicht nur die E-Rechnung. Wie beim Angebot als Kette mit Schiebern: LV (gewählt oder neu aus der Rechnung) → Angebot und Auftrag (wenn es noch keinen gibt) → Rechnung. Nummer, Datum und Summen kommen aus dem Text, die Firma aus den Adressen, die Mengen gehen als „Menge laut Firma“ ins Aufmaß, das Original liegt danach bei der Rechnung.' },
-  { id: '2026-12-03-gaeb-2000', zeit: '2026-12-03T22:30', stand: 'NEU', app: 'ava', titel: 'GAEB 2000 einlesen (P83, P84, P86)',
+  { id: '2026-12-03-gaeb-2000', zeit: '2026-12-03T22:30', stand: '3cd9fca', app: 'ava', titel: 'GAEB 2000 einlesen (P83, P84, P86)',
     text: 'Dateien im älteren Format GAEB DA 2000 (Endung .p83, .p84, .p86 …) lassen sich jetzt wie GAEB-XML einlesen: als LV, als Angebot (P84), in die Kataloge der Baudaten und beim Nachtragsangebot. Texte aus RTF, Umlaute nach dem Zeichensatz der Datei.' },
   { id: '2026-12-03-honorar-versionen-projekt', zeit: '2026-12-03T22:05', stand: '34ed7b8', app: 'honorar', titel: 'Honorar: Versionen je Auftrag oder je Projekt',
     text: 'Über der Liste der Versionen wie bisher die Umschaltung „je Auftrag · je Projekt“. Je Projekt hält „Jetzigen Stand speichern“ alle Aufträge des Projekts in einer Version fest; PDF zeigt den Teil des gewählten Auftrags, „Laden“ holt alle zurück. Die Versionen der anderen Art bleiben erhalten und erscheinen wieder, wenn du zurückstellst.' },
