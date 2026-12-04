@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { bplanDienste, getMapBei, EBENEN, ausschnitt, ausschnittLesen, ebene, getFeatureInfo, getMap, inNrwUtm, richtwerteLesen } from '../src/kern/grundstueckskarte';
 
 test('Ebenen: Kataster zuerst eingeschaltet, Luftbild unten, nur bekannte', () => {
-  assert.deepEqual(EBENEN.map((x) => x.id), ['karte', 'luftbild', 'gelaende', 'versickerung', 'erdwaerme', 'untergrund', 'starkregen', 'hochwasser', 'bodenrichtwert', 'bplan', 'kataster']);
+  assert.deepEqual(EBENEN.map((x) => x.id), ['blass', 'karte', 'luftbild', 'gelaende', 'versickerung', 'erdwaerme', 'untergrund', 'starkregen', 'hochwasser', 'bodenrichtwert', 'bplan', 'kataster']);
   assert.deepEqual(EBENEN.filter((x) => x.vorgabe).map((x) => x.id), ['kataster']);
   assert.equal(ebene('irgendwas'), undefined);
 });
@@ -48,4 +48,14 @@ test('Bebauungspläne: Dienste der Städte aus dem Büro – nur https mit Namen
   assert.deepEqual(bplanDienste('').map((x) => [x.adresse, x.layer]), [['https://geodaten.metropoleruhr.de/inspire/bodennutzung/metropoleruhr', 'bplan']], 'leer: Metropole Ruhr (RVR)');
   const u = new URL(getMapBei(d[0]!.adresse, d[0]!.layer, [360000, 5700000, 360100, 5700100], 100, 100));
   assert.equal(u.searchParams.get('map'), 'bplan.map'); assert.equal(u.searchParams.get('LAYERS'), 'bplan_umring'); assert.equal(u.searchParams.get('CRS'), 'EPSG:25832'); assert.equal(u.searchParams.get('TRANSPARENT'), 'TRUE');
+});
+
+test('Schichtung: gemerkte Reihenfolge, neue Ebenen an ihrer Stelle, blasse Karte, wenn nichts deckt, Kataster nur bis 1:5 500', async () => {
+  const { reiheLesen, schichten, legendeAus } = await import('../src/kern/grundstueckskarte');
+  const r = reiheLesen(['kataster', 'luftbild', 'gibtsnicht']);
+  assert.ok(r.indexOf('kataster') < r.indexOf('luftbild') && !r.includes('gibtsnicht') && r.length === EBENEN.length, 'gemerkte Folge bleibt, Unbekanntes fällt weg, alle da');
+  assert.deepEqual(schichten(reiheLesen([]), new Set(['kataster']), 0.4).map((e) => e.id), ['blass', 'kataster'], 'nur Durchsichtiges: blasse Karte darunter');
+  assert.deepEqual(schichten(reiheLesen([]), new Set(['kataster']), 3.2).map((e) => e.id), ['blass'], 'Kataster weit weg: nichts – die blasse Karte bleibt');
+  assert.deepEqual(schichten(reiheLesen([]), new Set(['luftbild', 'kataster']), 0.4).map((e) => e.id), ['luftbild', 'kataster'], 'Luftbild deckt: keine blasse Karte');
+  assert.equal(legendeAus('<Layer><Name>a</Name><Style><LegendURL><OnlineResource xlink:href="https://x.de/l.png?a=1&amp;b=2"/></LegendURL></Style></Layer>', 'a'), 'https://x.de/l.png?a=1&b=2');
 });
