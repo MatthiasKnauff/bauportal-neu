@@ -5,6 +5,7 @@ import { bplanDienste, getMapBei, EBENEN, ausschnitt, ausschnittLesen, ebene, ge
 
 test('Ebenen: Kataster zuerst eingeschaltet, Luftbild unten, nur bekannte', () => {
   assert.deepEqual(EBENEN.map((x) => x.id), ['blass', 'karte', 'luftbild', 'gelaende', 'versickerung', 'erdwaerme', 'untergrund', 'starkregen', 'hochwasser', 'bodenrichtwert', 'bplan', 'kataster']);
+  assert.equal(ebene('untergrund')!.layer, 'NZ.HazardArea');   // ohne Planquadrate500m: das Bezugsraster zog Linien und Punkte über die ganze Karte (04.12.2026)
   assert.deepEqual(EBENEN.filter((x) => x.vorgabe).map((x) => x.id), ['blass', 'kataster'], 'ab Werk: blasse Karte darunter, Kataster darüber');
   assert.equal(ebene('irgendwas'), undefined);
 });
