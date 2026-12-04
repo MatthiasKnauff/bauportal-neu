@@ -36,7 +36,7 @@ function Partnerplan() {
     <div class="partner-plan">
       <header class="partner-kopf"><a class="knopf klein" href={basis}>‹ Zurück</a><b>{stand()?.name ?? 'Plan'}</b><span class="still-text klein-text">{stand()?.wer ? `Sie zeichnen als ${stand()!.wer}` : ''}</span>
         <button type="button" class="knopf klein" aria-pressed={zeichnen()} onClick={() => setZeichnen(!zeichnen())}>{zeichnen() ? 'Nur ansehen' : 'Einzeichnen'}</button>
-        <a class="knopf klein nur-breit" href={`pdfeditor://open?u=${encodeURIComponent(`${location.origin}${basis}/editor/${i}`)}`} title="Im PDF-Editor für Windows kommentieren (muss installiert sein)">Im PDF-Editor</a></header>
+        <a class="knopf klein nur-breit" href={`pdfeditor://open?u=${encodeURIComponent(`${location.origin}${basis}/editor/${i}`)}`} title="Im Bauportal PDF-Editor für Windows kommentieren (muss installiert sein)">Im Bauportal PDF-Editor</a></header>
       <Show when={fehler()}><p class="feld-fehler" role="alert">{fehler()}</p></Show>
       <div class="partner-flaeche">
         <div class="partner-pdf"><Show when={pdf()} fallback={<p class="still-text">{pdf.error ? 'Dieser Link gilt nicht (mehr).' : 'Plan wird geladen …'}</p>}>{(b) => <PdfAnsicht inhalt={b()} titel={stand()?.name} darueber={ebene()} />}</Show></div>

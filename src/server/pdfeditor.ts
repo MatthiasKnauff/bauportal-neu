@@ -47,13 +47,13 @@ export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Mod
     const dok = DOKUMENT.exec(String(pfadRoh ?? ''));
     const pfad = dok ? dok[0] : dateipfad(pfadRoh);
     let anzeige: string | undefined;
-    if (!istKennung(projekt)) throw new Dienstfehler('Nur PDF-Dateien eines Projekts lassen sich im PDF-Editor öffnen', 415);
+    if (!istKennung(projekt)) throw new Dienstfehler('Nur PDF-Dateien eines Projekts lassen sich im Bauportal PDF-Editor öffnen', 415);
     if (dok) {   // geteilte Datei (Dokument des Projekts, auch aus dem Editor hochgeladen) – darf die Person es sehen?
       const d = await alsBenutzer(db, wer, async (c) => (await c.query('select name from o_dokument where id = $1 and projekt = $2 and not geloescht', [dok[1], projekt])).rows[0]);
-      if (!d || !/\.pdf$/i.test(String(d.name))) throw new Dienstfehler('Nur PDF-Dateien eines Projekts lassen sich im PDF-Editor öffnen', 415);
+      if (!d || !/\.pdf$/i.test(String(d.name))) throw new Dienstfehler('Nur PDF-Dateien eines Projekts lassen sich im Bauportal PDF-Editor öffnen', 415);
       anzeige = String(d.name);
     } else {
-      if (!/\.pdf$/i.test(pfad)) throw new Dienstfehler('Nur PDF-Dateien eines Projekts lassen sich im PDF-Editor öffnen', 415);
+      if (!/\.pdf$/i.test(pfad)) throw new Dienstfehler('Nur PDF-Dateien eines Projekts lassen sich im Bauportal PDF-Editor öffnen', 415);
       await projektordnerVon(db, wer, projekt);   // darf das Projekt sehen (sonst Fehler)
     }
     const d: Schluessel = { u: wer.id, n: wer.name, p: String(projekt), f: pfad, e: Math.floor(Date.now() / 1000) + DAUER, s: randomBytes(6).toString('hex'), ...(anzeige ? { a: anzeige } : {}) };
@@ -74,14 +74,14 @@ export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Mod
     for (const [k, v] of VERBINDEN) if (v.bis < Date.now()) VERBINDEN.delete(k);
     const code = randomBytes(24).toString('base64url');
     const pruefzahl = String(100000 + (randomBytes(4).readUInt32BE() % 900000));
-    const name = String((req.body as { name?: unknown } | null)?.name ?? 'PDF-Editor').slice(0, 80) || 'PDF-Editor';
+    const name = String((req.body as { name?: unknown } | null)?.name ?? 'Bauportal PDF-Editor').slice(0, 80) || 'Bauportal PDF-Editor';
     VERBINDEN.set(code, { bis: Date.now() + 5 * 60_000, pruefzahl, name, ip: req.ip });
     return { code, pruefzahl, adresse: `${herkunft(req)}/?pdfeditor=${code}` };
   });
   // Editor fragt nach, ob bestätigt wurde – der Schlüssel kommt genau einmal
   app.get(`${PFAD}/verbinden/:code`, async (req, reply) => {
     const code = (req.params as { code: string }).code, v = VERBINDEN.get(code);
-    if (!v || v.bis < Date.now()) return reply.code(404).send({ fehler: 'Die Verbindung ist abgelaufen – bitte im PDF-Editor neu verbinden' });
+    if (!v || v.bis < Date.now()) return reply.code(404).send({ fehler: 'Die Verbindung ist abgelaufen – bitte im Bauportal PDF-Editor neu verbinden' });
     if (!v.token) return reply.header('cache-control', 'no-store').send({ fertig: false });
     VERBINDEN.delete(code);
     return reply.header('cache-control', 'no-store').send({ fertig: true, token: v.token, wer: v.wer });
@@ -89,12 +89,12 @@ export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Mod
   // im Browser: was bestätigt wird (Prüfzahl, Gerät) und das Bestätigen selbst
   app.get('/api/pdfeditor/verbinden/:code', { preHandler: e.nurAngemeldet }, async (req) => {
     const v = VERBINDEN.get((req.params as { code: string }).code);
-    if (!v || v.bis < Date.now() || v.token) throw new Ablehnung('Dieser Link ist abgelaufen – bitte im PDF-Editor neu auf „Verbinden“ klicken');
+    if (!v || v.bis < Date.now() || v.token) throw new Ablehnung('Dieser Link ist abgelaufen – bitte im Bauportal PDF-Editor neu auf „Verbinden“ klicken');
     return { pruefzahl: v.pruefzahl, name: v.name, ip: v.ip };
   });
   app.post('/api/pdfeditor/verbinden/:code', { preHandler: e.nurAngemeldet }, async (req) => {
     const v = VERBINDEN.get((req.params as { code: string }).code), wer = req.benutzer as Benutzer;
-    if (!v || v.bis < Date.now() || v.token) throw new Ablehnung('Dieser Link ist abgelaufen – bitte im PDF-Editor neu auf „Verbinden“ klicken');
+    if (!v || v.bis < Date.now() || v.token) throw new Ablehnung('Dieser Link ist abgelaufen – bitte im Bauportal PDF-Editor neu auf „Verbinden“ klicken');
     v.token = await editorVerbinden(db, wer.id, v.name);
     v.wer = wer.name;
     return { ok: true };
@@ -104,7 +104,7 @@ export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Mod
   const nurEditor = async (req: FastifyRequest, reply: FastifyReply) => {
     const m = /^Bearer (.+)$/.exec(String(req.headers.authorization ?? ''));
     const b = await editorBenutzer(db, m?.[1]);
-    if (!b) return reply.code(401).send({ fehler: 'Der PDF-Editor ist nicht (mehr) mit dem Bauportal verbunden – bitte neu verbinden' });
+    if (!b) return reply.code(401).send({ fehler: 'Der Bauportal PDF-Editor ist nicht (mehr) mit dem Bauportal verbunden – bitte neu verbinden' });
     req.benutzer = b;
   };
   app.get(`${PFAD}/konto`, { preHandler: nurEditor }, async (req) => ({ wer: req.benutzer!.name }));
@@ -172,7 +172,7 @@ export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Mod
       let id = vorh ? String(vorh.id) : '';
       if (!id) {
         id = (await dokumentAblegen(db, register, e.umgebung, req.benutzer!, { id: randomUUID(), projekt: String(b.projekt ?? ''), art: 'Skizze', name, unterordner: 'Skizzen',
-          daten, vorschau: Buffer.from(String(b.vorschau ?? ''), 'base64'), quelle: 'PDF-Editor' })).id;
+          daten, vorschau: Buffer.from(String(b.vorschau ?? ''), 'base64'), quelle: 'Bauportal PDF-Editor' })).id;
         e.nachBefehlen();
       }
       return { adresse: await planAdresse(req, req.benutzer!, b.projekt, `dokument/${id}`) };

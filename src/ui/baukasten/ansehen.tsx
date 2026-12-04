@@ -52,7 +52,7 @@ export function Ansehen() {
   const imEditor = async () => {
     const s = skizze(); if (!s) return;
     try { location.href = (await ruf<{ link: string }>(`/api/pdfeditor/oeffnen?projekt=${encodeURIComponent(s.projekt)}&pfad=${encodeURIComponent(planPfad())}`)).link; }
-    catch (err) { hinweis(`Der PDF-Editor ließ sich nicht öffnen: ${(err as Error).message}`, { art: 'fehler' }); }
+    catch (err) { hinweis(`Der Bauportal PDF-Editor ließ sich nicht öffnen: ${(err as Error).message}`, { art: 'fehler' }); }
   };
   const [frage, setFrage] = createSignal(false);
   const taste = (e: KeyboardEvent) => {
@@ -100,7 +100,7 @@ export function Ansehen() {
             <button class="knopf still auf-dunkel ohne-rand" aria-pressed={skizzieren()} title={skizzieren() ? 'Zurück zum Ansehen' : 'Auf dem PDF skizzieren'} onClick={() => setSkizzieren(!skizzieren())}>{skizzieren() ? 'Ansehen' : '✏️ Skizzieren'}</button>
           </Show>
           <Show when={kannSkizzieren() && planPfad()}>
-            <button class="knopf still auf-dunkel ohne-rand nur-breit" title="Im PDF-Editor für Windows kommentieren – die Skizzen landen hier wie auf der Webseite" onClick={() => void imEditor()}>Im PDF-Editor</button>
+            <button class="knopf still auf-dunkel ohne-rand nur-breit" title="Im Bauportal PDF-Editor für Windows kommentieren – die Skizzen landen hier wie auf der Webseite" onClick={() => void imEditor()}>Im Bauportal PDF-Editor</button>
           </Show>
           <button class="knopf still auf-dunkel ohne-rand" aria-label="Herunterladen" title="Original herunterladen" onClick={laden}><Zeichen name="export" groesse={18} /></button>
           <button class="knopf still auf-dunkel ohne-rand" aria-label="Schließen" title="Schließen (Esc)" onClick={zu}><Zeichen name="schliessen" groesse={20} /></button>
