@@ -13,19 +13,21 @@ const ARTFARBE: Record<string, string> = {
   fenster: '#7fb3dc', tuer: '#a7805a', stuetze: '#c27c4e', treppe: '#9b8fc0', sonstiges: '#c9c6bd',
 };
 
-/** Das Netz einer Version vom Server – fehlt es noch (wird gerechnet oder nie eingelesen), null. */
-async function laden(version: string): Promise<Netz | null> {
+/** Das Netz einer Version vom Server – fehlt es noch (wird gerechnet oder nie eingelesen), null. Auch für den Grundriss. */
+export async function netzLaden(version: string): Promise<Netz | null> {
   const r = await fetch(`/api/netz/${version}`, { credentials: 'same-origin' });
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(`Die 3D-Ansicht lässt sich nicht laden (${r.status})`);
   return (await r.json()) as Netz;
 }
 
+/** Das Netz der Version, neu geladen, wenn der Server ein neues abgelegt hat (er vermerkt es an der Version – kommt über den Abgleich). */
+export const netzDerVersion = (version: () => string) =>
+  createResource(() => `${version()}|${String(sicht.version?.[version()]?.werte.netz ?? '')}`, (s) => netzLaden(s.split('|')[0]!));
+
 export function Gebaeude3d(p: Mitte) {
   const version = () => String(p.fest().version ?? '');
-  // Neu laden, wenn der Server ein neues Netz abgelegt hat: er vermerkt es an der Version (kommt über den Abgleich)
-  const stand = () => `${version()}|${String(sicht.version?.[version()]?.werte.netz ?? '')}`;
-  const [netz] = createResource(stand, (s) => laden(s.split('|')[0]!));
+  const [netz] = netzDerVersion(version);
   const nachKennung = createMemo(() => new Map(p.alle().filter((z) => z.werte.kennung).map((z) => [String(z.werte.kennung), z])));
   const bt = (k: string): Zeile | undefined => nachKennung().get(k);
   // Strg-Klick wählt dazu – in die Auswahl der Ansicht (wie Strg in der Tabelle): unten die Leiste mit „Gemeinsam bearbeiten …“

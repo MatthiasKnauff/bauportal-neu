@@ -81,6 +81,15 @@ ok(await feldKnopf('Bauteilart').count() === 1, 'Sammelfilter links im 3D: Knopf
   ok(lod2.length >= 1 && /bbox=/.test(lod2[0]) && await a.getByRole('button', { name: 'Umgebung' }).getAttribute('aria-pressed') === 'true' && t.teile?.length === 1 && t.teile[0].i.length === 36,
     `3D: Umgebung geladen und eingeschaltet (${lod2.length} Abfrage, ${t.teile?.length} Haus, ${(t.teile?.[0]?.i.length ?? 0) / 3} Dreiecke)`);
   await a.getByRole('button', { name: 'Umgebung' }).click(); srv.close(); }
+// Grundriss (wie im bisherigen Bauportal): je Geschoss von oben, Räume aus dem Plan als Fläche – Klick zeigt rechts die Raumkarte
+{ await a.getByRole('tab', { name: 'Grundriss', exact: true }).click();
+  const bild = a.locator('.grundriss-bild'); await bild.waitFor({ timeout: 8000 });
+  const tabs = await a.getByRole('tablist', { name: 'Geschoss' }).getByRole('tab').allInnerTexts();
+  ok(tabs.length >= 2 && await bild.locator('.gr-wand').getAttribute('d').then((d) => (d ?? '').length > 20), 'Grundriss: Geschoss-Reiter ' + tabs.join(', ') + ', Wände von oben');
+  const r = bild.locator('.gr-raum:not(.frei)');
+  ok(await r.count() === 1 && /Wohnen – 1[0-9],?\d* m²/.test(await r.locator('title').textContent()), 'Grundriss: Raum „0.01 Wohnen“ aus dem Raumbuch – ' + await r.locator('title').textContent().catch(() => '–'));
+  await r.locator('path').click({ force: true }); await a.waitForTimeout(300);
+  ok(await r.evaluate((x) => x.classList.contains('an')) && /Wohnen/.test(await a.locator('.platz-rechts').innerText()), 'Grundriss: Klick auf den Raum zeigt rechts seine Karte'); }
 await a.getByRole('tab', { name: 'Bauteile', exact: true }).click();
 await a.locator(Z, { hasText: 'Außenwand Nord' }).waitFor();
 const vorher = await a.locator(Z).count();

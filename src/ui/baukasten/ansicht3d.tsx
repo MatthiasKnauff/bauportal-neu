@@ -6,6 +6,7 @@ import { For, Show, createEffect, createSignal, onCleanup, onMount, type JSX } f
 
 export interface Netz {
   elemente: { k: string; t: string; g: string; v: number[]; i: number[] }[];   // v: Punkte in cm (x, y, z – z oben), i: Dreiecke
+  raeume?: { k: string; g: string; v: number[]; i: number[] }[];               // Räume des Plans (für den Grundriss, hier nicht gezeichnet)
   geschosse: { k: string; name: string; ebene: number }[];
 }
 /** Eine Färbung: farbe(kennung, art) → '#rrggbb' oder null (dann blass); legende für unten links. */

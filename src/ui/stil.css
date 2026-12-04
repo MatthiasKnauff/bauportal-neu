@@ -2858,3 +2858,12 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .neu-aehnlich li { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--px)); }
 .neu-aehnlich-name { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .neu-aehnlich li small { margin-right: auto; }
+/* Gebäudemodell → Grundriss: Wände dunkel, Fenster blau, Türen braun, Räume blau (im Raumbuch) bzw. grau */
+.grundriss { display: flex; flex-direction: column; gap: calc(8 * var(--px)); height: 100%; min-height: 0; }
+.grundriss-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: calc(10 * var(--px)); }
+.grundriss-bild { flex: 1; min-height: calc(300 * var(--px)); width: 100%; background: var(--flaeche); border: 1px solid var(--rand); border-radius: calc(8 * var(--px)); }
+.gr-wand { fill: #3d3a35; } .gr-fenster { fill: #7fb3dc; } .gr-tuer { fill: #a7805a; }
+.gr-raum path { fill: color-mix(in srgb, #5b8def 22%, transparent); cursor: pointer; }
+.gr-raum.frei path { fill: color-mix(in srgb, #8a8780 18%, transparent); cursor: default; }
+.gr-raum.an path { fill: color-mix(in srgb, #7b4fd6 30%, transparent); }
+.gr-raum text { fill: var(--text); pointer-events: none; }

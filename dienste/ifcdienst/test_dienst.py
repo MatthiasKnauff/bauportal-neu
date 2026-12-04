@@ -77,6 +77,11 @@ def testdatei(pfad: str, og_wand_laenge: float = 6.0, mit_tuer: bool = True, geo
     raum = run("root.create_entity", f, ifc_class="IfcSpace", name="0.01")
     raum.LongName = "Wohnen"
     run("aggregate.assign_object", f, products=[raum], relating_object=etagen["EG"])
+    # Grundfläche des Raums (für den Grundriss): ein Körper 4 × 3 m neben der Innenwand
+    rep = run("geometry.add_wall_representation", f, context=koerper, length=4.0, height=2.5, thickness=3.0)
+    run("geometry.assign_representation", f, product=raum, representation=rep)
+    matrix = numpy.eye(4); matrix[0:3, 3] = (2.0, 0.4, 0.0)
+    run("geometry.edit_object_placement", f, product=raum, matrix=matrix)
     q = run("pset.add_qto", f, product=raum, name="Qto_SpaceBaseQuantities")
     run("pset.edit_qto", f, qto=q, properties={"NetFloorArea": 28.4})
     f.write(pfad)
@@ -126,6 +131,7 @@ def main() -> None:
         assert all(e["g"] for e in n["elemente"] if e["t"] == "w") and all(len(e["v"]) % 3 == 0 and e["i"] for e in n["elemente"])
         assert not any(e["k"] == "" for e in n["elemente"])
         assert n["lage"] == {}, n["lage"]   # ohne Angaben im Plan
+        assert len(n["raeume"]) == 1 and n["raeume"][0]["g"] and n["raeume"][0]["i"], n["raeume"]   # der Raum mit Geschoss und Fläche
         geo = f"{ordner}/geo.ifc"
         testdatei(geo, georeferenz=True)
         with open(geo, "rb") as datei:

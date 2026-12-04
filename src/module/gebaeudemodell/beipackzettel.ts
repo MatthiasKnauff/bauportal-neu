@@ -226,6 +226,8 @@ export const gebaeudemodell: Beipackzettel = {
     { id: 'raeume', titel: 'Räume', abschnitt: 'Gebäude', zeichen: 'kacheln', objekt: 'raum', baum: ['geschoss'], brauchtProjekt: true },
     { id: 'modell3d', titel: '3D', abschnitt: 'Modell', zeichen: 'modell3d', objekt: 'bauteil', brauchtProjekt: true,
       hilfe: 'Das Gebäude aus dem eingelesenen Plan (IFC) in 3D.\n\nZiehen dreht, das Mausrad zoomt, mit der rechten Taste (oder Umschalt) verschieben. Ein Klick auf ein Bauteil zeigt rechts seine Karte, Strg + Klick wählt dazu. Oben Geschosse und Dach ein- und ausblenden und die Geschosse auseinanderziehen; unten färben nach Bauteilart, Lage oder Aufbau.\n\nLinks filtern (z. B. Fenster ODER Türen, NICHT Innenwände): das Modell zeigt nur, was der Filter durchlässt. „Gemeinsam bearbeiten“ ändert alle gefilterten Bauteile in einer Maske.' },
+    { id: 'grundriss', titel: 'Grundriss', abschnitt: 'Modell', zeichen: 'grundriss', objekt: 'raum', brauchtProjekt: true,
+      hilfe: 'Je Geschoss die Wände, Fenster und Türen aus dem eingelesenen Plan (IFC) von oben, Norden oben, dazu die Räume des Plans: blau, wenn der Raum im Raumbuch steht – ein Klick zeigt rechts seine Karte; grau, wenn nicht. Oben das Geschoss wählen.' },
     { id: 'bauteile', titel: 'Bauteile', abschnitt: 'Modell', zeichen: 'bausteine', objekt: 'bauteil', baum: ['art', 'geschoss'], brauchtProjekt: true },
     { id: 'fenster', titel: 'Fensterliste', abschnitt: 'Listen', zeichen: 'fensterliste', objekt: 'bauteil', filter: { art: 'fenster' }, baum: ['geschoss'], brauchtProjekt: true,
       hilfe: 'Alle Fenster des Modells nach Geschoss (wie die Fenster- & Türliste im bisherigen Bauportal) – mit Abmessung, Lage und Wand. Spalten über „Spalten“ wählen; „Excel“ gibt die Liste aus.' },

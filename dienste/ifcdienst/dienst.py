@@ -491,6 +491,8 @@ def netz(pfad: str) -> dict:
     def geschoss(e):
         c = el.get_container(e)
         while c is None and (a := el.get_aggregate(e)) is not None:
+            if a.is_a("IfcBuildingStorey"):   # Teil des Geschosses selbst (so hängen Räume am Geschoss)
+                return a.GlobalId
             e, c = a, el.get_container(a)
         return c.GlobalId if c is not None and c.is_a("IfcBuildingStorey") else ""
 
@@ -508,12 +510,25 @@ def netz(pfad: str) -> dict:
                 aus.append({"k": e.GlobalId, "t": art, "g": geschoss(e), "v": np.round(v * 100).astype(int).ravel().tolist(), "i": list(k.geometry.faces)})
             if not lauf.next():
                 break
+    # Räume (IfcSpace) für den Grundriss: je Raum Kennung, Geschoss, Punkte und Dreiecke – in der 3D-Ansicht nicht gezeichnet
+    raeume = []
+    spaces = f.by_type("IfcSpace")
+    lauf = ifcopenshell.geom.iterator(einst, f, 1, include=spaces) if spaces else None
+    if lauf and lauf.initialize():
+        while True:
+            k = lauf.get()
+            v = np.array(k.geometry.verts).reshape(-1, 3)
+            if len(v):
+                e = f.by_id(k.id)
+                raeume.append({"k": e.GlobalId, "g": geschoss(e), "v": np.round(v * 100).astype(int).ravel().tolist(), "i": list(k.geometry.faces)})
+            if not lauf.next():
+                break
     masz = einheit.calculate_unit_scale(f)   # Höhen der Geschosse stehen in der Einheit der Datei (oft mm)
     for s in f.by_type("IfcBuildingStorey"):
         geschosse[s.GlobalId] = {"k": s.GlobalId, "name": (s.Name or "").strip() or "Geschoss", "ebene": round(float(s.Elevation or 0) * masz, 2)}
     uhr.schritt("Geometrie mit Öffnungen")
     uhr.ende(f"{len(aus)} Teile")
-    return {"elemente": aus, "geschosse": sorted(geschosse.values(), key=lambda g: g["ebene"]), "lage": _lage(f, masz)}
+    return {"elemente": aus, "raeume": raeume, "geschosse": sorted(geschosse.values(), key=lambda g: g["ebene"]), "lage": _lage(f, masz)}
 
 
 def _lage(f, masz: float) -> dict:
