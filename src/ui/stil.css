@@ -141,7 +141,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .karten-tabelle th, .karten-tabelle td { border: 1px solid var(--rand); padding: calc(4 * var(--px)) calc(8 * var(--px)); text-align: left; vertical-align: middle; }
 .karten-tabelle th { background: var(--still-hell); font-weight: 600; } .karten-tabelle td:first-child { width: 40%; color: var(--text-still); }
 .feld.ohne-beschriftung > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-@container (min-width: 430px) {
+@container (min-width: 360px) {
   /* aufklappbare Gruppen: das Raster sitzt auf einem inneren Kasten – den Inhalt von <details> legt der Browser sonst als EIN Kästchen ins Raster */
   .karte fieldset, .karte .feldgruppe-inhalt { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: calc(10 * var(--px)) calc(12 * var(--px)); align-items: end; }
   .karte fieldset > .feld, .karte .feldgruppe-inhalt > .feld { grid-column: span var(--karten-breite, 3); }
@@ -1111,7 +1111,7 @@ html[data-oben="2"][data-oben-zeigen] .abfolge { display: flex; position: fixed;
 .kw-kopf > span { flex: none; }
 .kw-bezeichnung { flex: 1; min-width: 0; height: calc(28 * var(--px)); padding: 0 calc(8 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(6 * var(--px)) * var(--rund)); background: var(--flaeche); color: var(--text); font: inherit; font-weight: 400; }
 .kw-felder { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0 calc(8 * var(--px)); align-items: end; }   /* Sechstel wie die Karte: Breite je Feld aus dem Modell */
-@container (max-width: 429px) { .kw-felder > div { grid-column: 1 / -1 !important; } }
+@container (max-width: 359px) { .kw-felder > div { grid-column: 1 / -1 !important; } }
 .kw-neu { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); }
 
 /* Linke Seite rollt als Ganzes (Ansichten, Kalender, Abschnitte untereinander) – nur die Kopfzeile mit der Heftzwecke bleibt stehen */

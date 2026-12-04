@@ -20,8 +20,8 @@ export const projekt: ObjektModell = {
   eingeklappt: ['Beteiligte', 'Grundstück', 'Bauantrag', 'Termine', 'Ablage'],
   felder: [
     { name: 'name', titel: 'Projektname', art: 'text', pflicht: true, inListe: true, breite: 280, gruppe: 'Projekt' },
-    { name: 'nummer', titel: 'Projektnummer', art: 'text', inListe: true, breite: 130, kartenBreite: 3, gruppe: 'Projekt' },
-    { name: 'status', titel: 'Status', art: 'auswahl', inListe: true, breite: 120, kartenBreite: 3, gruppe: 'Projekt', optionen: [
+    { name: 'nummer', titel: 'Projektnummer', art: 'text', inListe: true, breite: 130, kartenBreite: 2, gruppe: 'Projekt' },
+    { name: 'status', titel: 'Status', art: 'auswahl', inListe: true, breite: 120, kartenBreite: 4, gruppe: 'Projekt', optionen: [
       { wert: 'aktiv', titel: 'Aktiv' },
       { wert: 'ruht', titel: 'Ruht' },
       { wert: 'archiviert', titel: 'Archiviert' },
