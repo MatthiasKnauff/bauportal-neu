@@ -87,6 +87,40 @@ def testdatei(pfad: str, og_wand_laenge: float = 6.0, mit_tuer: bool = True, geo
     f.write(pfad)
 
 
+def raumdatei(pfad: str, mit_raum: bool = False) -> None:
+    """Ein Geschoss ohne Räume im Plan: vier Außenwände 6 × 5 m (30 cm) und eine Innenwand (10 cm) bei x = 3 m – zwei Raumflächen,
+    2,70 × 4,40 m (11,88 m²) und 2,60 × 4,40 m (11,44 m²). mit_raum: der westliche steht als Raum im Plan, der östliche nicht."""
+    f = ifcopenshell.api.run("project.create_file", version="IFC4")
+    projekt = run("root.create_entity", f, ifc_class="IfcProject", name="Räume")
+    run("unit.assign_unit", f)
+    modell = run("context.add_context", f, context_type="Model")
+    koerper = run("context.add_context", f, context_type="Model", context_identifier="Body", target_view="MODEL_VIEW", parent=modell)
+    haus = run("root.create_entity", f, ifc_class="IfcBuilding", name="Haus ohne Räume")
+    run("aggregate.assign_object", f, products=[haus], relating_object=projekt)
+    eg = run("root.create_entity", f, ifc_class="IfcBuildingStorey", name="Erdgeschoss")
+    run("aggregate.assign_object", f, products=[eg], relating_object=haus)
+    for name, laenge, dicke, x, y, quer in (("Süd", 6.0, 0.3, 0, 0, False), ("Nord", 6.0, 0.3, 0, 4.7, False), ("West", 5.0, 0.3, 0.3, 0, True),
+                                            ("Ost", 5.0, 0.3, 6.0, 0, True), ("Innen", 4.4, 0.1, 3.1, 0.3, True)):
+        w = run("root.create_entity", f, ifc_class="IfcWall", name=f"Wand {name}")
+        run("spatial.assign_container", f, products=[w], relating_structure=eg)
+        rep = run("geometry.add_wall_representation", f, context=koerper, length=laenge, height=2.6, thickness=dicke)
+        run("geometry.assign_representation", f, product=w, representation=rep)
+        m = numpy.eye(4)
+        if quer:   # entlang y: lokale x-Achse nach +y, die Dicke nach −x
+            m[0:2, 0:2] = [[0, -1], [1, 0]]
+        m[0:3, 3] = (x, y, 0.0)
+        run("geometry.edit_object_placement", f, product=w, matrix=m)
+    if mit_raum:
+        raum = run("root.create_entity", f, ifc_class="IfcSpace", name="0.01")
+        raum.LongName = "Küche"
+        run("aggregate.assign_object", f, products=[raum], relating_object=eg)
+        rep = run("geometry.add_wall_representation", f, context=koerper, length=2.7, height=2.5, thickness=4.4)
+        run("geometry.assign_representation", f, product=raum, representation=rep)
+        m = numpy.eye(4); m[0:3, 3] = (0.3, 0.3, 0.0)
+        run("geometry.edit_object_placement", f, product=raum, matrix=m)
+    f.write(pfad)
+
+
 def main() -> None:
     with tempfile.TemporaryDirectory() as ordner:
         pfad = f"{ordner}/test.ifc"
@@ -94,6 +128,8 @@ def main() -> None:
         if len(sys.argv) > 1:   # Testdatei(en) für andere Prüfungen ablegen
             testdatei(f"{sys.argv[1]}/haus.ifc")
             testdatei(f"{sys.argv[1]}/haus-neuer-stand.ifc", og_wand_laenge=7.5, mit_tuer=False)
+            raumdatei(f"{sys.argv[1]}/raeume.ifc")
+            raumdatei(f"{sys.argv[1]}/raeume-teil.ifc", mit_raum=True)
         c = TestClient(dienst.app)
         assert c.post("/auswerten", content=open(pfad, "rb").read()).status_code == 403
         r = c.post("/auswerten", content=open(pfad, "rb").read(), headers={"X-Schluessel": "test"})
@@ -137,6 +173,19 @@ def main() -> None:
         with open(geo, "rb") as datei:
             g = json.loads(gzip.decompress(c.post("/netz", content=datei.read(), headers={"X-Schluessel": "test"}).content))["lage"]
         assert g["nord"] == [1.0, 0.0] and g["karte"] == {"e": 362000.0, "n": 5702000.0, "h": 80.0, "a": 0.0, "b": 1.0, "s": 1.0}, g
+        # Ohne Räume im Plan: Räume aus den Wänden (Nummer nach dem Geschoss, Fläche ermittelt), im 3D-Netz dieselben Flächen mit derselben Kennung
+        rd = f"{ordner}/raeume.ifc"
+        raumdatei(rd)
+        with open(rd, "rb") as datei:
+            inhalt = datei.read()
+        d = c.post("/auswerten", content=inhalt, headers={"X-Schluessel": "test"}).json()
+        R = sorted(d["raeume"], key=lambda x: x["punkt"][0])
+        assert [(x["nummer"], x["name"]) for x in R] == [("EG.01", "Raum"), ("EG.02", "Raum")] or [(x["nummer"], x["name"]) for x in R] == [("EG.02", "Raum"), ("EG.01", "Raum")], R
+        assert abs(R[0]["flaeche"] - 11.88) < 0.3 and abs(R[1]["flaeche"] - 11.44) < 0.3 and R[0]["hoehe"] == 2.6, R
+        assert all(x["kennung"].startswith("ermittelt:") and x["geschoss"] == d["geschosse"][0]["kennung"] for x in R), R
+        n = json.loads(gzip.decompress(c.post("/netz", content=inhalt, headers={"X-Schluessel": "test"}).content))
+        assert sorted(x["k"] for x in n["flaechen"]) == sorted(x["kennung"] for x in R), (n["flaechen"], R)
+        assert all(len(x["u"]) >= 4 and x["g"] for x in n["flaechen"]), n["flaechen"]
         print("IFC-Dienst: alle Prüfungen bestanden")
 
 

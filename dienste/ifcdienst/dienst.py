@@ -175,8 +175,8 @@ def _volumen_aus_geometrie(e) -> float | None:
         return None
 
 
-def _koerper(f) -> dict:
-    """Alle Bauteile einmal als Körper in Weltkoordinaten: id -> (kleinste Ecke, größte Ecke, Punkte, Dreiecke)."""
+def _koerper(f, nur: list | None = None) -> dict:
+    """Alle Bauteile (oder nur die genannten) einmal als Körper in Weltkoordinaten: id -> (kleinste Ecke, größte Ecke, Punkte, Dreiecke)."""
     import multiprocessing
 
     import ifcopenshell.geom
@@ -186,7 +186,10 @@ def _koerper(f) -> dict:
     # Die Flächen der Öffnungen zieht _netto ab; für die Grundrisse (Außenwände) sind ungeteilte Wände sogar besser.
     einst.set("disable-opening-subtractions", True)
     aus = {}
-    lauf = ifcopenshell.geom.iterator(einst, f, max(1, min(4, multiprocessing.cpu_count())), include=f.by_type("IfcElement") + f.by_type("IfcSpace"))
+    teile = nur if nur is not None else f.by_type("IfcElement") + f.by_type("IfcSpace")
+    if not teile:
+        return {}
+    lauf = ifcopenshell.geom.iterator(einst, f, max(1, min(4, multiprocessing.cpu_count())), include=teile)
     if lauf.initialize():
         while True:
             k = lauf.get()
@@ -198,18 +201,17 @@ def _koerper(f) -> dict:
     return aus
 
 
-def _aussenwaende(waende: list, koerper: dict, zelle: float = 0.1) -> set:
-    """Welche Wände eines Geschosses liegen außen? Die Wände werden als Grundriss auf ein Raster gelegt;
-    von außen wird „geflutet“ – eine Wand, an die das Wasser kommt, ist eine Außenwand."""
-    da = [w for w in waende if w.id() in koerper]
+def _raster(teile: list, koerper: dict, zelle: float):
+    """Bauteile von oben auf ein Raster gelegt: (Gitter mit 0 = frei, sonst Nummer des Bauteils + 1; Ecke unten links; Zelle) – None,
+    wenn nichts da ist. Zelle wächst bei großen Grundrissen (höchstens 4 Mio. Zellen)."""
+    da = [w for w in teile if w.id() in koerper]
     if not da:
-        return set()
+        return None
     lo = np.min([koerper[w.id()][0][:2] for w in da], axis=0) - 1.0
     hi = np.max([koerper[w.id()][1][:2] for w in da], axis=0) + 1.0
+    zelle = max(zelle, float(np.sqrt(np.prod(hi - lo) / 4_000_000)))
     nx, ny = (np.ceil((hi - lo) / zelle).astype(int) + 1).tolist()
-    if nx * ny > 4_000_000:
-        return set()   # sehr großes Gelände: lieber keine Aussage als eine falsche
-    wand = np.zeros((nx, ny), dtype=np.int32)   # 0 = frei, sonst Nummer der Wand + 1
+    gitter = np.zeros((nx, ny), dtype=np.int32)
     for nr, w in enumerate(da):
         _, _, v, dreiecke = koerper[w.id()]
         p = (v[:, :2] - lo) / zelle
@@ -225,26 +227,96 @@ def _aussenwaende(waende: list, koerper: dict, zelle: float = 0.1) -> set:
             l1 = ((b[1] - c[1]) * (gx - c[0]) + (c[0] - b[0]) * (gy - c[1])) / d
             l2 = ((c[1] - a[1]) * (gx - c[0]) + (a[0] - c[0]) * (gy - c[1])) / d
             drin = (l1 >= -0.02) & (l2 >= -0.02) & (l1 + l2 <= 1.02)
-            teil = wand[x0:x1 + 1, y0:y1 + 1]
+            teil = gitter[x0:x1 + 1, y0:y1 + 1]
             teil[drin[: teil.shape[0], : teil.shape[1]] & (teil == 0)] = nr + 1
-    # kleine Fugen zwischen Wänden schließen, dann von der Ecke aus fluten
-    dicht = wand > 0
-    for _ in range(2):
-        d2 = dicht.copy()
-        d2[1:, :] |= dicht[:-1, :]; d2[:-1, :] |= dicht[1:, :]; d2[:, 1:] |= dicht[:, :-1]; d2[:, :-1] |= dicht[:, 1:]
-        dicht = d2
-    # Fluten in einem Zug: zusammenhängende freie Flächen bestimmen; außen ist, was den Rand berührt.
-    # (Vorher wuchs das Wasser Zelle für Zelle – bei großen Grundrissen tausende Durchgänge über Millionen Zellen.)
+    return gitter, lo, zelle, da
+
+
+def _wachsen(m, n: int):
+    """Maske um n Zellen wachsen lassen (4er-Nachbarschaft)."""
+    for _ in range(n):
+        w = m.copy()
+        w[1:, :] |= m[:-1, :]; w[:-1, :] |= m[1:, :]; w[:, 1:] |= m[:, :-1]; w[:, :-1] |= m[:, 1:]
+        m = w
+    return m
+
+
+def _aussenwaende(waende: list, koerper: dict, zelle: float = 0.1) -> set:
+    """Welche Wände eines Geschosses liegen außen? Die Wände werden als Grundriss auf ein Raster gelegt;
+    von außen wird „geflutet“ – eine Wand, an die das Wasser kommt, ist eine Außenwand."""
+    r = _raster(waende, koerper, zelle)
+    if r is None:
+        return set()
+    wand, _, _, da = r
     from scipy import ndimage
+    dicht = _wachsen(wand > 0, 2)   # kleine Fugen zwischen Wänden schließen, dann fluten
+    # Fluten in einem Zug: zusammenhängende freie Flächen bestimmen; außen ist, was den Rand berührt.
     teile, _ = ndimage.label(~dicht)
     rand = np.unique(np.concatenate([teile[0, :], teile[-1, :], teile[:, 0], teile[:, -1]]))
-    aussen = np.isin(teile, rand[rand > 0])
-    nah = aussen.copy()
-    for _ in range(4):   # die geschlossenen Fugen wieder überbrücken
-        n = nah.copy()
-        n[1:, :] |= nah[:-1, :]; n[:-1, :] |= nah[1:, :]; n[:, 1:] |= nah[:, :-1]; n[:, :-1] |= nah[:, 1:]
-        nah = n
+    nah = _wachsen(np.isin(teile, rand[rand > 0]), 4)   # die geschlossenen Fugen wieder überbrücken
     return {da[nr - 1].id() for nr in np.unique(wand[nah & (wand > 0)])}
+
+
+HINDERNIS = ("IfcWall", "IfcCurtainWall", "IfcColumn", "IfcDoor", "IfcWindow")   # trennen Räume (Körper ohne Öffnungen – der Sturz schließt die Tür)
+
+
+def _kurz(name: str, k: int) -> str:
+    """Kürzel eines Geschosses für Raumnummern: „Erdgeschoss“ → EG, „1. Obergeschoss“ → 1OG, „Keller“ → KG …"""
+    import re
+    s = (name or "").strip()
+    for wort, kz in (("erdgeschoss", "EG"), ("obergeschoss", "OG"), ("untergeschoss", "UG"), ("kellergeschoss", "KG"), ("keller", "KG"), ("dachgeschoss", "DG"), ("spitzboden", "SB")):
+        if wort in s.lower():
+            m = re.match(r"\s*(\d+)", s)
+            return (m.group(1) if m else "") + kz
+    m = re.match(r"\s*(KG|UG|EG|OG|DG|SB|\d+\.?\s*OG|\d+\.?\s*UG)\b", s, re.I)
+    return re.sub(r"[\s.]", "", m.group(1)).upper() if m else f"G{k + 1}"
+
+
+def _flaechen(teile: list, koerper: dict, geschoss: str, zelle: float = 0.05) -> list[dict]:
+    """Räume aus den Wänden (wie bisher, wenn der Plan keine Räume mitbringt): die trennenden Bauteile eines Geschosses von oben ins
+    Raster, das Außen von den Rändern her geflutet; jede übrige geschlossene Fläche ab 1 m² ist eine Raumfläche. Je Fläche:
+    k = Kennung (Geschoss und Lage auf 0,5 m – bleibt beim nächsten Einlesen gleich, solange der Raum bleibt), u = Umriss in m,
+    f = Fläche in m², p = Punkt sicher in der Fläche, h = lichte Höhe (Mittel der Wandhöhen). Ermittelt, nicht aufgemessen."""
+    r = _raster([e for e in teile if any(e.is_a(k) for k in HINDERNIS)], koerper, zelle)
+    if r is None:
+        return []
+    gitter, lo, zelle, da = r
+    from scipy import ndimage
+    from shapely.affinity import affine_transform
+    from shapely.geometry import box
+    from shapely.ops import unary_union
+    teile_, _ = ndimage.label(gitter == 0)
+    rand = set(np.unique(np.concatenate([teile_[0, :], teile_[-1, :], teile_[:, 0], teile_[:, -1]])).tolist())
+    hoehen = sorted(float(koerper[w.id()][1][2] - koerper[w.id()][0][2]) for w in da if w.is_a("IfcWall"))
+    hoehen = [x for x in hoehen if x > 1.5]
+    hoehe = round(hoehen[len(hoehen) // 2], 2) if hoehen else None
+    aus = []
+    for nr, sl in enumerate(ndimage.find_objects(teile_), start=1):
+        if sl is None or nr in rand:
+            continue
+        m = teile_[sl] == nr
+        if m.sum() * zelle * zelle < 1.0:
+            continue
+        kaesten = []   # je Spalte die Läufe als Rechtecke – in ganzen Zellen, damit Nachbarn genau aneinanderstoßen
+        for i in range(m.shape[0]):
+            spalte = np.concatenate([[0], m[i].astype(np.int8), [0]])
+            wechsel = np.flatnonzero(np.diff(spalte))
+            for a, b in zip(wechsel[::2], wechsel[1::2]):
+                kaesten.append(box(i, a, i + 1, b))
+        g = affine_transform(unary_union(kaesten), [zelle, 0, 0, zelle, lo[0] + sl[0].start * zelle, lo[1] + sl[1].start * zelle])
+        if g.geom_type != "Polygon":
+            g = max(g.geoms, key=lambda x: x.area)
+        # Treppen der Rasterkanten glätten (Zellen zählen über ihre Mitte: der Umriss liegt im Mittel richtig, ohne Zugabe)
+        g = g.simplify(zelle * 1.5)
+        if g.is_empty or g.geom_type != "Polygon":
+            continue
+        pkt = g.representative_point()
+        c = g.centroid
+        aus.append({"k": f"ermittelt:{geschoss}:{round(c.x * 2) / 2:g},{round(c.y * 2) / 2:g}", "g": geschoss,
+                    "u": [[round(x, 3), round(y, 3)] for x, y in list(g.exterior.coords)[:-1]], "f": round(float(m.sum()) * zelle * zelle, 2),
+                    "p": [round(pkt.x, 3), round(pkt.y, 3)], "h": hoehe})
+    aus.sort(key=lambda x: (-round(x["p"][1]), x["p"][0]))   # Nummern von oben links nach unten rechts
+    return aus
 
 
 def _zahl(x: float) -> str:
@@ -337,6 +409,13 @@ def auswerten(pfad: str) -> dict:
                        "nutzung": str(_aus_psets(r, ("Reference", "OccupancyType", "Category")) or ""),
                        "flaeche": round(fl * flaeche, 2) if fl else None, "hoehe": round(h * laenge, 3) if h else None,
                        "geschoss": eltern.GlobalId if eltern is not None and eltern.is_a("IfcBuildingStorey") else None})
+
+    # Keine Räume im Plan (Allplan gibt sie nur mit, wenn man es beim Export einschaltet): aus den Wänden ermitteln
+    if not raeume:
+        for i, s in enumerate(etagen):
+            for nr, fl in enumerate(_flaechen(inhalt[s.id()], koerper, s.GlobalId), start=1):
+                raeume.append({"kennung": fl["k"], "nummer": f"{_kurz(s.LongName or s.Name or '', i)}.{nr:02d}", "name": "Raum", "nutzung": "",
+                               "flaeche": fl["f"], "hoehe": fl["h"], "geschoss": s.GlobalId, "punkt": fl["p"]})
 
     # Außen oder innen: steht es nicht in der Datei, wird es je Geschoss aus dem Grundriss ermittelt
     waende = [e for e in f.by_type("IfcWall")]
@@ -527,8 +606,16 @@ def netz(pfad: str) -> dict:
     for s in f.by_type("IfcBuildingStorey"):
         geschosse[s.GlobalId] = {"k": s.GlobalId, "name": (s.Name or "").strip() or "Geschoss", "ebene": round(float(s.Elevation or 0) * masz, 2)}
     uhr.schritt("Geometrie mit Öffnungen")
+    # Flächen zwischen den Wänden für den Grundriss (dieselbe Rechnung wie beim Einlesen ohne Räume im Plan): Körper ohne Öffnungen
+    trenner = [e for e in teile if any(e.is_a(k) for k in HINDERNIS)]
+    koerper = _koerper(f, trenner)
+    je = {}
+    for e in trenner:
+        je.setdefault(geschoss(e), []).append(e)
+    flaechen = [x for g, T in je.items() if g for x in _flaechen(T, koerper, g)]
+    uhr.schritt(f"Flächen zwischen den Wänden ({len(flaechen)})")
     uhr.ende(f"{len(aus)} Teile")
-    return {"elemente": aus, "raeume": raeume, "geschosse": sorted(geschosse.values(), key=lambda g: g["ebene"]), "lage": _lage(f, masz)}
+    return {"elemente": aus, "raeume": raeume, "flaechen": flaechen, "geschosse": sorted(geschosse.values(), key=lambda g: g["ebene"]), "lage": _lage(f, masz)}
 
 
 def _lage(f, masz: float) -> dict:

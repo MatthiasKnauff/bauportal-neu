@@ -11,6 +11,7 @@ import { ASSISTENT, abgleicher, merken, versionPruefen, type Vorschau, type Zahl
 import { KEIN_KG_KATALOG, aufbautenAusPlan, kostengruppen, type AusBaukasten, type Schicht } from './gebaeudemodell';
 import type { Werte } from '../kern/modell';
 import { codeAusText, kombis } from '../module/kataloge/allplan';
+import { ohneRaumLesen } from '../module/gebaeudemodell/grundriss';
 import { alleCodes, ausVorlage, optionText, vorlageLesen } from '../module/gebaeudemodell/baukasten';
 import { familieZu, optionFuer, schichtFamilien } from '../module/kataloge/schichten';
 import { createHash } from 'node:crypto';
@@ -22,7 +23,7 @@ interface Gelesen {
   schema: string;
   gebaeude: { kennung: string; name: string }[];
   geschosse: { kennung: string; name: string; ebene: number; hoehe: number | null; gebaeude: string | null }[];
-  raeume: { kennung: string; nummer: string; name: string; nutzung: string; flaeche: number | null; hoehe: number | null; geschoss: string | null }[];
+  raeume: { kennung: string; nummer: string; name: string; nutzung: string; flaeche: number | null; hoehe: number | null; geschoss: string | null; punkt?: [number, number] }[];
   bauteile: { kennung: string; art: string; name: string; geschoss: string | null; lage: string; menge: number | null; einheit: string; abmessung: string; schichten?: Schicht[]; gewerk?: string; tragend?: boolean | null; wand?: string | null }[];
   uebersprungen: Record<string, number>;
   flaechen_aus_geometrie: number;
@@ -99,10 +100,12 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
       (_e, vorhanden) => (gebaeude.length === 1 && vorhanden.length === 1 && geschaetzt(vorhanden[0]!) ? vorhanden[0] : undefined));
     const erstes = ort.gebaeude!.get(gebaeude[0]!.kennung)!;
     // Ein geschätztes Geschoss derselben Ebene wird zum Geschoss aus dem Plan.
-    await abgleichen('geschoss', d.geschosse.map((g) => ({ kennung: g.kennung, werte: { name: g.name, ebene: g.ebene, hoehe: g.hoehe, gebaeude: (g.gebaeude && ort.gebaeude!.get(g.gebaeude)) || erstes } })), alles,
+    const geschosseVorher = await abgleichen('geschoss', d.geschosse.map((g) => ({ kennung: g.kennung, werte: { name: g.name, ebene: g.ebene, hoehe: g.hoehe, gebaeude: (g.gebaeude && ort.gebaeude!.get(g.gebaeude)) || erstes } })), alles,
       (e, vorhanden) => vorhanden.find((x) => String(x.kennung).startsWith(ASSISTENT) && x.gebaeude === e.werte.gebaeude && Number(x.ebene) === e.werte.ebene));
-    const mitGeschoss = d.raeume.filter((r) => r.geschoss && ort.geschoss!.has(r.geschoss));
-    await abgleichen('raum', mitGeschoss.map((r) => ({ kennung: r.kennung, werte: { nummer: r.nummer, name: r.name, nutzung: r.nutzung, flaeche: r.flaeche, hoehe: r.hoehe, geschoss: ort.geschoss!.get(r.geschoss!)! } })), alles);
+    // Aus den Wänden ermittelte Flächen, die im Grundriss „kein Raum“ oder „Schacht“ sind, bleiben weg
+    const ohneRaum = new Set(geschosseVorher.flatMap((g) => ohneRaumLesen(g.ohne_raum).map((x) => x.k)));
+    const mitGeschoss = d.raeume.filter((r) => r.geschoss && ort.geschoss!.has(r.geschoss) && !ohneRaum.has(r.kennung));
+    await abgleichen('raum', mitGeschoss.map((r) => ({ kennung: r.kennung, werte: { nummer: r.nummer, name: r.name, nutzung: r.nutzung, flaeche: r.flaeche, hoehe: r.hoehe, geschoss: ort.geschoss!.get(r.geschoss!)!, punkt: r.punkt ? r.punkt.join(',') : '' } })), alles);
     // Aufbauten: gleiche Schichtfolge = ein Aufbau, den sich die Bauteile teilen
     const artTitel = (art: string) => BAUTEILARTEN.find((x) => x.wert === art)?.titel ?? art;
     const ab = aufbautenAusPlan(d.bauteile, artTitel, baukasten, schichten);

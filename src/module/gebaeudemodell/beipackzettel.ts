@@ -107,6 +107,9 @@ export const geschoss: ObjektModell = {
     { name: 'hoehe', titel: 'Geschosshöhe in m', art: 'zahl', inListe: true, breite: 130, gruppe: 'Geschoss' },
     { name: 'flaeche', titel: 'Brutto-Grundfläche in m²', art: 'zahl', inListe: true, breite: 150, gruppe: 'Geschoss' },
     { name: 'kennung', titel: 'Kennung im Plan (IFC)', art: 'text', gruppe: 'Aus dem Plan' },
+    // Flächen zwischen den Wänden, die kein Raum sind (im Grundriss Entf: „Kein Raum“ oder „Schacht“) – bleiben auch beim nächsten Einlesen
+    // weg. JSON: [{ k: Kennung der Fläche, p: [x, y] in m, art: 'kein' | 'schacht' }]
+    { name: 'ohne_raum', titel: 'Flächen ohne Raum (Grundriss)', art: 'text', verborgen: true },
   ],
 };
 
@@ -121,6 +124,8 @@ export const raum: ObjektModell = {
     { name: 'flaeche', titel: 'Fläche in m²', art: 'zahl', inListe: true, breite: 110, gruppe: 'Maße' },
     { name: 'hoehe', titel: 'Lichte Höhe in m', art: 'zahl', inListe: true, breite: 120, gruppe: 'Maße' },
     { name: 'kennung', titel: 'Kennung im Plan (IFC)', art: 'text', gruppe: 'Aus dem Plan' },
+    // Raum aus einer Fläche zwischen den Wänden (aus den Wänden ermittelt oder im Grundriss mit „＋ Raum“ angenommen): ein Punkt darin, „x,y“ in m
+    { name: 'punkt', titel: 'Lage im Grundriss', art: 'text', verborgen: true },
   ],
 };
 

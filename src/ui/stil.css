@@ -2867,3 +2867,9 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .gr-raum.frei path { fill: color-mix(in srgb, #8a8780 18%, transparent); cursor: default; }
 .gr-raum.an path { fill: color-mix(in srgb, #7b4fd6 30%, transparent); }
 .gr-raum text { fill: var(--text); pointer-events: none; }
+.grundriss:focus { outline: none; }
+/* Flächen zwischen den Wänden ohne Raum: gelb gestrichelt („＋ Raum“), kein Raum / Schacht grau gestrichelt – wie bisher */
+.gr-flaeche path { fill: color-mix(in srgb, #e3b53b 16%, transparent); stroke: #c99a1e; stroke-width: .04; stroke-dasharray: .15 .1; cursor: pointer; }
+.gr-flaeche.weg path { fill: color-mix(in srgb, #8a8780 10%, transparent); stroke: #8a8780; }
+.gr-flaeche.an path { stroke: #7b4fd6; stroke-width: .07; }
+.gr-flaeche text { fill: #8a6a12; pointer-events: none; } .gr-flaeche.weg text { fill: var(--text-still); }
