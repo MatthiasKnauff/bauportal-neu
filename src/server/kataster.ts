@@ -242,11 +242,15 @@ export async function kartenDruckDaten(db: Db, wer: Parameters<typeof alsBenutze
   const daten = (x: Buffer) => `data:${x[0] === 0x89 ? 'image/png' : x[0] === 0xff ? 'image/jpeg' : 'image/gif'};base64,${x.toString('base64')}`;
   const bild = (x: Buffer) => /^(\x89PNG|\xff\xd8|GIF8)/.test(x.subarray(0, 4).toString('latin1'));
   const S = k.ebenen.slice(0, 16).map((x) => ({ eb: ebene(String(x.id)), n: Number(x.n ?? 0), d: Math.min(100, Math.max(5, Number(x.d) || 100)) })).filter((x): x is { eb: Ebene; n: number; d: number } => !!x.eb);
-  const bilder = (await Promise.all(S.map(async (x) => { try { const r = await holen(await bildAdresse(db, wer, x.eb, x.n, a, b, h), x.eb.format); return bild(r) ? { src: daten(r), deckkraft: x.d } : null; } catch { return null; } }))).filter((x): x is { src: string; deckkraft: number } => !!x);
+  // was ein Dienst nicht liefert, steht auf dem Blatt (unter den Quellen) – sonst sähe die Karte vollständig aus
+  const fehlt: string[] = [];
+  const bilder = (await Promise.all(S.map(async (x) => { try { const r = await holen(await bildAdresse(db, wer, x.eb, x.n, a, b, h), x.eb.format); if (bild(r)) return { src: daten(r), deckkraft: x.d }; fehlt.push(x.eb.titel); return null; }
+    catch (f) { fehlt.push(`${x.eb.titel} (${(f as Error).message})`); return null; } }))).filter((x): x is { src: string; deckkraft: number } => !!x);
   const L = await Promise.all(S.filter((x) => !['blass', 'karte', 'luftbild'].includes(x.eb.id)).map(async (x) => ({ titel: x.eb.titel, zeichen: x.eb.zeichen,
     bilder: x.eb.zeichen ? [] : (await Promise.all((await legenden(db, wer, x.eb, x.n).catch(() => [])).map((u) => holen(u, 'image/*').then((r) => (bild(r) ? daten(r) : null)).catch(() => null)))).filter((y): y is string => !!y) })));
-  const w = k.wo ? await grundstueckWerte(db, wer, k.wo.punkt ? { punkt: k.wo.punkt } : k.wo.anschrift ? { anschrift: k.wo.anschrift } : { projekt: String(k.wo.projekt ?? '') }).catch(() => null) : null;
-  return { auftrag: k, bilder, angaben: angabenZeilen(w), legenden: L, quellen: kartenQuellen(S.map((x) => x.eb)) };
+  const w = k.wo ? await grundstueckWerte(db, wer, k.wo.punkt ? { punkt: k.wo.punkt } : k.wo.anschrift ? { anschrift: k.wo.anschrift } : { projekt: String(k.wo.projekt ?? '') })
+    .catch((f) => { fehlt.push(`Angaben zum Grundstück (${(f as Error).message})`); return null; }) : null;
+  return { auftrag: k, bilder, angaben: angabenZeilen(w), legenden: L, quellen: kartenQuellen(S.map((x) => x.eb)) + (fehlt.length ? ` · Nicht geladen: ${fehlt.join(', ')}` : '') };
 }
 
 export function katasterRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {

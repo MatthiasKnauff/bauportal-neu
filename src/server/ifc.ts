@@ -154,7 +154,8 @@ export function ifcRouten(app: FastifyInstance, e: { db: Db; register: Modulregi
     // Die 3D-Ansicht rechnet der IFC-Dienst nebenher; gespeichert wird sie mit der Übernahme (ohne auf sie zu warten).
     // Stimmt das Modell schon mit dem Plan überein, gibt es nichts zu übernehmen – dann zählt der Plan sofort, wenn noch keine 3D-Ansicht da ist.
     const netz = netzRechnen(req.body);
-    const ablegen = () => { void netz.then((b) => (b ? netzSpeichern(e.db, e.register, q.version!, b).then(e.nachBefehlen) : undefined)).catch(() => undefined); };
+    const ablegen = () => { void netz.then((b) => (b ? netzSpeichern(e.db, e.register, q.version!, b).then(e.nachBefehlen) : undefined))
+      .catch((f) => console.error('3D-Ansicht des Plans nicht gespeichert:', (f as Error).message)); };   // läuft nebenher – der Fehler gehört ins Protokoll des Servers
     const plan = await planen(e.db, e.register, req.benutzer!, q.projekt!, q.version!, await lies(req.body));
     if (!plan.liste.length && !(await netzDa(q.version!))) ablegen();
     return merken(req.benutzer!.id, plan, async () => ablegen());
