@@ -92,7 +92,7 @@ export function Grundriss(p: Mitte) {
   };
   const raumAnnehmen = (f: Flaeche) => {
     const gz = geschossZeile(); if (!gz) return;
-    setAnnehmen({ ...p.fest(), geschoss: gz.id, nummer: naechsteNummer(), name: '', flaeche: f.f, hoehe: f.h, punkt: f.p.join(',') });
+    setAnnehmen({ ...p.fest(), geschoss: gz.id, nummer: naechsteNummer(), name: '', flaeche: f.f, umfang: f.l ?? null, hoehe: f.h, punkt: f.p.join(',') });
   };
   const ohneRaumSetzen = (l: OhneRaum[]) => ({ objekt: 'geschoss', art: 'aendern' as const, objektId: geschossZeile()!.id, werte: { ohne_raum: l.length ? JSON.stringify(l) : '' } });
   const wegNehmen = (s: Stueck, art: OhneRaum['art']) => {
@@ -107,7 +107,7 @@ export function Grundriss(p: Mitte) {
     // mit der Kennung der Fläche – so findet ihn das nächste Einlesen
     const alt = Object.values(sicht.raum ?? {}).find((z) => z.geloescht && z.werte.version === version() && z.werte.kennung === s.f.k);
     ausfuehrenMehrere([ohneRaumSetzen(l), ...(!ohnePlanraeume() ? [] : alt ? [{ objekt: 'raum', art: 'wiederherstellen' as const, objektId: alt.id }] : [{ objekt: 'raum', art: 'anlegen' as const, objektId: neueKennung(),
-      werte: { ...p.fest(), geschoss: gz.id, kennung: s.f.k, nummer: naechsteNummer(), name: 'Raum', flaeche: s.f.f, hoehe: s.f.h, punkt: s.f.p.join(',') } }])], 'Fläche ist wieder ein Raum');
+      werte: { ...p.fest(), geschoss: gz.id, kennung: s.f.k, nummer: naechsteNummer(), name: 'Raum', flaeche: s.f.f, umfang: s.f.l ?? null, hoehe: s.f.h, punkt: s.f.p.join(',') } }])], 'Fläche ist wieder ein Raum');
     setFlaecheGewaehlt(null);
   };
   /** Entf am gewählten Raum: aus dem Plan → bitte dort; ermittelt oder angenommen → „Kein Raum“ / „Schacht“ (angenommen: nur weg). */

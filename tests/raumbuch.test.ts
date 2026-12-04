@@ -1,0 +1,48 @@
+// Raumbuch (Boden, Wand, Decke je Raum → Bauteile) und Grundriss (Flächen ohne Raum, Punkt im Vieleck): die reinen Rechnungen.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { raumart, raumbuchAbgleich, raumbuchBauteile, raumFlaeche, vorschlag } from '../src/module/gebaeudemodell/raumbuch';
+import type { Werte } from '../src/kern/modell';
+import { imVieleck, ohneRaumLesen, punktLesen } from '../src/module/gebaeudemodell/grundriss';
+
+test('Raumart und Vorschlag aus dem Namen (wie bisher)', () => {
+  assert.equal(raumart('Bad OG'), 'Bad/WC');
+  assert.equal(raumart('Küche'), 'Küche');
+  assert.equal(raumart('Abstellraum'), 'Keller/Technik');
+  assert.equal(raumart('Raum'), 'Raum');
+  assert.deepEqual(vorschlag('Bad'), { boden: '353.09', wand: '345.02', decke: '354.01', fliesen: 'raumhoch' });
+  assert.equal(vorschlag('Gäste-WC').fliesen, '120');   // WC: Fliesen bis 1,20 m
+});
+
+test('Fläche je Teil: Wand = Umfang × Höhe, Fliesen anteilig', () => {
+  const r = { flaeche: 12, umfang: 14, hoehe: 2.5 };
+  assert.equal(raumFlaeche(r, 'boden'), 12);
+  assert.equal(raumFlaeche(r, 'wand'), 35);
+  assert.equal(raumFlaeche({ ...r, fliesen: '120' }, 'wand'), 14 * 1.2);
+  assert.equal(raumFlaeche({ ...r, fliesen: 'spritz' }, 'wand'), 4);
+  assert.equal(raumFlaeche({ flaeche: 12 }, 'wand'), null);   // ohne Umfang keine Wandfläche
+});
+
+test('Bauteile aus dem Raumbuch: je Teil und Aufbau eine Zeile, Abgleich nur mit dem Nötigen', () => {
+  const raeume: { werte: Werte }[] = [{ werte: { nummer: 'EG.02', flaeche: 10, boden: 'a1', decke: 'd1' } }, { werte: { nummer: 'EG.01', flaeche: 5.5, boden: 'a1', wand: 'w1', hoehe: 2.5 } }];
+  const soll = raumbuchBauteile(raeume, (id) => ({ a1: 'Parkett', d1: 'Putz', w1: 'Fliesen' })[id] ?? '');
+  assert.deepEqual(soll.map((s) => [s.kennung, s.werte.name, s.werte.menge, s.werte.abmessung]), [
+    ['raumbuch:boden:a1', 'Böden: Parkett', 15.5, 'EG.01, EG.02'],
+    ['raumbuch:decke:d1', 'Decken: Putz', 10, 'EG.02'],
+    ['raumbuch:wand:w1', 'Wände: Fliesen', 0, 'EG.01 (1 ohne Umfang)'],
+  ]);
+  const vorhanden = [{ id: 'x', werte: { kennung: 'raumbuch:boden:a1', ...soll[0]!.werte, menge: 9 } }, { id: 'y', werte: { kennung: 'raumbuch:boden:alt' } }, { id: 'z', werte: { kennung: 'ifc-wand' } }];
+  const d = raumbuchAbgleich(soll, vorhanden);
+  assert.deepEqual(d.aendern, [{ id: 'x', werte: { menge: 15.5 } }]);
+  assert.deepEqual(d.loeschen, ['y']);   // was nicht aus dem Raumbuch stammt, bleibt
+  assert.equal(d.anlegen.length, 2);
+});
+
+test('Grundriss: Flächen ohne Raum, Punkt, Punkt im Vieleck', () => {
+  assert.deepEqual(ohneRaumLesen('[{"k":"a","p":[1,2],"art":"schacht"},{"x":1}]'), [{ k: 'a', p: [1, 2], art: 'schacht' }]);
+  assert.deepEqual(ohneRaumLesen('kaputt'), []);
+  assert.deepEqual(punktLesen('1.5,2'), [1.5, 2]);
+  assert.equal(punktLesen(''), null);
+  const u = [[0, 0], [4, 0], [4, 3], [0, 3]];
+  assert.ok(imVieleck([1, 1], u) && !imVieleck([5, 1], u));
+});

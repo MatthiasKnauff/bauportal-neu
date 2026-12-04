@@ -313,7 +313,7 @@ def _flaechen(teile: list, koerper: dict, geschoss: str, zelle: float = 0.05) ->
         pkt = g.representative_point()
         c = g.centroid
         aus.append({"k": f"ermittelt:{geschoss}:{round(c.x * 2) / 2:g},{round(c.y * 2) / 2:g}", "g": geschoss,
-                    "u": [[round(x, 3), round(y, 3)] for x, y in list(g.exterior.coords)[:-1]], "f": round(float(m.sum()) * zelle * zelle, 2),
+                    "u": [[round(x, 3), round(y, 3)] for x, y in list(g.exterior.coords)[:-1]], "f": round(float(m.sum()) * zelle * zelle, 2), "l": round(g.exterior.length, 2),
                     "p": [round(pkt.x, 3), round(pkt.y, 3)], "h": hoehe})
     aus.sort(key=lambda x: (-round(x["p"][1]), x["p"][0]))   # Nummern von oben links nach unten rechts
     return aus
@@ -405,7 +405,8 @@ def auswerten(pfad: str) -> dict:
             fl = (_flaeche_aus_koerper(r, "raum", koerper) or 0) / flaeche or None
             raum_gerechnet += 1 if fl else 0
         h = _menge(r, ("FinishCeilingHeight", "Height", "NetHeight"))
-        raeume.append({"kennung": r.GlobalId, "nummer": r.Name or "", "name": r.LongName or r.Name or "Raum",
+        u = _menge(r, ("NetPerimeter", "GrossPerimeter", "Perimeter"))
+        raeume.append({"umfang": round(u * laenge, 2) if u else None, "kennung": r.GlobalId, "nummer": r.Name or "", "name": r.LongName or r.Name or "Raum",
                        "nutzung": str(_aus_psets(r, ("Reference", "OccupancyType", "Category")) or ""),
                        "flaeche": round(fl * flaeche, 2) if fl else None, "hoehe": round(h * laenge, 3) if h else None,
                        "geschoss": eltern.GlobalId if eltern is not None and eltern.is_a("IfcBuildingStorey") else None})
@@ -415,7 +416,7 @@ def auswerten(pfad: str) -> dict:
         for i, s in enumerate(etagen):
             for nr, fl in enumerate(_flaechen(inhalt[s.id()], koerper, s.GlobalId), start=1):
                 raeume.append({"kennung": fl["k"], "nummer": f"{_kurz(s.LongName or s.Name or '', i)}.{nr:02d}", "name": "Raum", "nutzung": "",
-                               "flaeche": fl["f"], "hoehe": fl["h"], "geschoss": s.GlobalId, "punkt": fl["p"]})
+                               "flaeche": fl["f"], "umfang": fl["l"], "hoehe": fl["h"], "geschoss": s.GlobalId, "punkt": fl["p"]})
 
     # Außen oder innen: steht es nicht in der Datei, wird es je Geschoss aus dem Grundriss ermittelt
     waende = [e for e in f.by_type("IfcWall")]

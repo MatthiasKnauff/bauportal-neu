@@ -89,5 +89,24 @@ await a.locator('.bk-preis').waitFor();
   ok(werte.some((w) => /^Mauerwerk KS: /.test(w)), 'Schicht „Mauerwerk KS“ 24 cm wird zur Option aus dem Baukasten: ' + werte.find((w) => /^Mauerwerk KS/.test(w)));
   ok(/Preis [\d,]+ €\/m²/.test(await a.locator('.bk-preis').innerText()), 'mit Preis: ' + (await a.locator('.bk-preis').innerText())); }
 await a.screenshot({ path: '/tmp/pruef/schichten.png' });
+// Raumbuch (wie bisher): Plan ohne Räume → zwei Räume aus den Wänden; „Raumbuch: Vorschläge“ gibt Boden, Wand, Decke aus dem Baukasten –
+// gleiche Aufbauten = eine Zeile der Bauteile (Böden 11,88 + 11,44 m², Wände Umfang × Höhe), Rückgängig nimmt alles zurück
+await a.getByRole('tab', { name: 'Räume', exact: true }).click();
+{ const [w] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('button', { name: /IFC einlesen/ }).click()]); await w.setFiles(`${I}/raeume.ifc`); }
+await a.getByRole('dialog').getByText(/Das würde sich ändern/).waitFor();
+await a.getByRole('dialog').getByRole('button', { name: 'Übernehmen' }).click();
+await a.getByText('„raeume.ifc“ ist ins Gebäudemodell übernommen.').waitFor();
+await a.getByRole('tab', { name: 'Räume', exact: true }).click();
+await a.locator(Z, { hasText: 'EG.02' }).waitFor();
+await a.getByRole('button', { name: 'Raumbuch: Vorschläge' }).click();
+await a.getByText(/Raumbuch: Vorschläge für 2 Räume übernommen/).waitFor();
+await a.getByRole('tab', { name: 'Bauteile', exact: true }).click();
+const boeden = a.locator(Z, { hasText: 'Böden: ' }), waende = a.locator(Z, { hasText: 'Wände: ' }), decken = a.locator(Z, { hasText: 'Decken: ' });
+await decken.waitFor({ timeout: 10000 });
+ok(await boeden.count() === 1 && /23,32/.test(await boeden.innerText()) && /EG\.01, EG\.02/.test(await boeden.innerText()), 'Raumbuch: eine Zeile Böden für beide Räume – ' + (await boeden.innerText()).replace(/\s+/g, ' '));
+ok(/7[23],\d/.test(await waende.innerText()) && /23,32/.test(await decken.innerText()), 'Wände Umfang × Höhe, Decken wie Böden – ' + (await waende.innerText()).replace(/\s+/g, ' '));
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Zurück' }).click();
+await decken.waitFor({ state: 'detached', timeout: 10000 });
+ok(await boeden.count() === 0 && await waende.count() === 0, 'Rückgängig nimmt das Raumbuch samt den Bauteilen zurück');
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

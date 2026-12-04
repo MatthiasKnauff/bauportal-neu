@@ -1,3 +1,4 @@
+// 3D-Umgebung: UTM-Umrechnung, Dreiecke der Nachbarhäuser aus LoD2 (CityJSON) und ihre Lage im Modell.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dreiecke, geoAusUtm32, umgebungAus } from '../src/kern/umgebung';

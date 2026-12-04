@@ -2,7 +2,7 @@
 // Je Projekt und Bereich (z. B. „bauzeitenplan“) gibt es beliebig viele benannte Versionen; solange es welche gibt, ist genau eine gültig.
 import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
-import type { Befehl, Protokolliert } from '../kern/befehl';
+import { ABGELEITET, type Befehl, type Protokolliert } from '../kern/befehl';
 import { Eingabefehler, KENNUNG, type Werte } from '../kern/modell';
 import { tabelle, type Absender, type Db } from './db';
 import { Ablehnung, regelAnmelden, vorgangAusfuehren, ALLES_GESEHEN } from './protokoll';
@@ -73,6 +73,7 @@ export async function versionKopieren(db: Db, register: Modulregister, wer: Abse
     const kopien = new Map<string, string>();
     const zeilen: { m: (typeof modelle)[number]; z: Record<string, unknown> }[] = [];
     for (const m of modelle) for (const z of (await c.query(`select * from ${tabelle(m.name)} where version = $1 and not geloescht`, [e.quelle])).rows) {
+      if (ABGELEITET.has((z._stand as Record<string, { herkunft?: string }>)?.kennung?.herkunft ?? '')) continue;   // entsteht in der Kopie neu (Folgebefehle)
       kopien.set(z.id, randomUUID()); zeilen.push({ m, z });
     }
     for (const { m, z } of zeilen) {

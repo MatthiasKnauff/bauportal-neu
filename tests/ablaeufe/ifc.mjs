@@ -90,7 +90,7 @@ await einlesen('raeume-teil.ifc');
 await a.getByRole('dialog').getByRole('button', { name: 'Übernehmen' }).click();
 await a.getByText('„raeume-teil.ifc“ ist ins Gebäudemodell übernommen.').waitFor();
 const frei = a.locator('.grundriss-bild g.gr-flaeche:not(.weg)');
-await frei.waitFor({ timeout: 30000 });
+await a.locator('.grundriss-bild g.gr-raum[data-raum]').waitFor({ timeout: 30000 });   // das Netz des neuen Plans ist da (vorher galt das alte ohne Räume)
 ok(await frei.count() === 1 && /＋ Raum/.test(await frei.textContent()) && await a.locator('.grundriss-bild g.gr-raum[data-raum]').count() === 1, 'Plan mit einem Raum: die zweite Fläche „＋ Raum“, der Raum aus dem Plan daneben');
 await frei.locator('path').click({ force: true });
 const nf = a.getByRole('dialog'); await nf.getByText(/als Raum annehmen/).waitFor();

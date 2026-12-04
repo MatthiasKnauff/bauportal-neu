@@ -4,7 +4,10 @@ import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { kostengruppeNummer } from '../module/gebaeudemodell/beipackzettel';
 import type { Werte } from '../kern/modell';
-import { regelAnmelden } from './protokoll';
+import { randomUUID } from 'node:crypto';
+import { ALLES_GESEHEN, regelAnmelden } from './protokoll';
+import type { Befehl } from '../kern/befehl';
+import { RAUMBUCH, raumbuchAbgleich, raumbuchBauteile } from '../module/gebaeudemodell/raumbuch';
 import type { Eintrag } from './uebernahme';
 
 /** Kostengruppen aus dem Katalog: Nummer -> Kennung. Leer, solange der Katalog nicht eingespielt ist. */
@@ -17,7 +20,38 @@ export const KEIN_KG_KATALOG = 'Der Katalog „Kostengruppen nach DIN 276“ ist
  * Die Kostengruppe folgt Art, Lage und Tragfähigkeit – solange niemand sie von Hand anders gesetzt hat.
  * Steht schon eine andere da als die, die zu den bisherigen Angaben gehört, bleibt sie.
  */
+/** Die Bauteile aus dem Raumbuch einer Version so, wie die Räume es gerade sagen – als Folgebefehle (Herkunft „raumbuch“). */
+export async function raumbuchNachfuehren(c: Pick<PoolClient, 'query'>, version: unknown): Promise<Befehl[]> {
+  if (!version) return [];
+  const raeume = (await c.query('select * from o_raum where version = $1 and not geloescht', [version])).rows.map((z: Werte) => ({ werte: z }));
+  const ids = [...new Set(raeume.flatMap((r) => ['boden', 'wand', 'decke'].map((t) => r.werte[t]).filter(Boolean)))];
+  const namen = new Map<string, string>(ids.length ? (await c.query('select id, name from o_aufbau where id = any($1)', [ids])).rows.map((z: Werte) => [String(z.id), String(z.name ?? '')]) : []);
+  const vorhanden = (await c.query("select * from o_bauteil where version = $1 and not geloescht and kennung like $2", [version, RAUMBUCH + '%'])).rows.map((z: Werte) => ({ id: String(z.id), werte: z }));
+  const kopf = { gesehen: ALLES_GESEHEN, objekt: 'bauteil', herkunft: 'raumbuch' };
+  const { anlegen, aendern, loeschen } = raumbuchAbgleich(raumbuchBauteile(raeume, (id) => namen.get(id) || 'ohne Namen'), vorhanden);
+  const projekt = raeume[0]?.werte.projekt ?? vorhanden[0]?.werte.projekt ?? (await c.query('select projekt from o_version where id = $1', [version])).rows[0]?.projekt ?? null;
+  return [
+    ...anlegen.map((x): Befehl => ({ ...kopf, id: randomUUID(), art: 'anlegen', objektId: randomUUID(), werte: { projekt, version: version as string, kennung: x.kennung, ...x.werte } })),
+    ...aendern.map((x): Befehl => ({ ...kopf, id: randomUUID(), art: 'aendern', objektId: x.id, werte: x.werte })),
+    ...loeschen.map((id): Befehl => ({ ...kopf, id: randomUUID(), art: 'loeschen', objektId: id })),
+  ];
+}
+const RAUMBUCH_FELDER = ['boden', 'wand', 'decke', 'fliesen', 'flaeche', 'hoehe', 'umfang', 'nummer', 'name'];
+
 export function gebaeudemodellRegelnAnmelden(): void {
+  // Raumbuch: ändert sich an einem Raum, was die Bauteile aus dem Raumbuch bestimmt (oder der Name eines Aufbaus), werden sie nachgeführt
+  regelAnmelden('raum', 'raumbuch', {
+    async nach(c, b, vorher, werte) {
+      if (b.art === 'aendern' && !RAUMBUCH_FELDER.some((k) => k in (werte ?? {}))) return [];
+      return raumbuchNachfuehren(c, (werte?.version ?? vorher?.version) as string | undefined);
+    },
+  });
+  regelAnmelden('aufbau', 'raumbuch', {
+    async nach(c, b, vorher, werte) {
+      if (b.art === 'loeschen' || !werte || !('name' in werte)) return [];
+      return raumbuchNachfuehren(c, werte.version ?? vorher?.version);
+    },
+  });
   regelAnmelden('bauteil', 'kostengruppe', {
     async vor(c, b, vorher, werte) {
       if (!werte || (b.art !== 'anlegen' && b.art !== 'aendern') || 'kostengruppe' in ((b.werte ?? {}) as object)) return;   // vom Absender gesetzt

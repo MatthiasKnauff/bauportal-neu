@@ -123,6 +123,13 @@ export const raum: ObjektModell = {
     { name: 'nutzung', titel: 'Nutzung', art: 'text', inListe: true, breite: 160, gruppe: 'Raum' },
     { name: 'flaeche', titel: 'Fläche in m²', art: 'zahl', inListe: true, breite: 110, gruppe: 'Maße' },
     { name: 'hoehe', titel: 'Lichte Höhe in m', art: 'zahl', inListe: true, breite: 120, gruppe: 'Maße' },
+    { name: 'umfang', titel: 'Umfang in m', art: 'zahl', breite: 100, gruppe: 'Maße', spalte: true },
+    // Raumbuch (wie bisher): Boden, Wand und Decke je Raum – gleiche Aufbauten werden je eine Zeile der Bauteile (module/gebaeudemodell/raumbuch.ts)
+    { name: 'boden', titel: 'Boden', art: 'verweis', ziel: 'aufbau', nurWo: { art: 'bodenbelag' }, neuAnlegen: { art: 'bodenbelag', einheit: 'm2' }, gruppe: 'Raumbuch', breite: 200, spalte: true },
+    { name: 'wand', titel: 'Wand', art: 'verweis', ziel: 'aufbau', nurWo: { art: 'wandbekleidung' }, neuAnlegen: { art: 'wandbekleidung', einheit: 'm2' }, gruppe: 'Raumbuch', breite: 200, spalte: true },
+    { name: 'fliesen', titel: 'Wand: Fliesen', art: 'auswahl', gruppe: 'Raumbuch', breite: 130, spalte: true,
+      optionen: [{ wert: '', titel: 'ganze Wand' }, { wert: 'raumhoch', titel: 'raumhoch' }, { wert: '120', titel: 'bis 1,20 m' }, { wert: 'spritz', titel: 'Spritzbereich (4 m²)' }] },
+    { name: 'decke', titel: 'Decke', art: 'verweis', ziel: 'aufbau', nurWo: { art: 'deckenbekleidung' }, neuAnlegen: { art: 'deckenbekleidung', einheit: 'm2' }, gruppe: 'Raumbuch', breite: 200, spalte: true },
     { name: 'kennung', titel: 'Kennung im Plan (IFC)', art: 'text', gruppe: 'Aus dem Plan' },
     // Raum aus einer Fläche zwischen den Wänden (aus den Wänden ermittelt oder im Grundriss mit „＋ Raum“ angenommen): ein Punkt darin, „x,y“ in m
     { name: 'punkt', titel: 'Lage im Grundriss', art: 'text', verborgen: true },
@@ -132,7 +139,10 @@ export const raum: ObjektModell = {
 export const BAUTEILARTEN = [
   { wert: 'aussenwand', titel: 'Außenwand' }, { wert: 'innenwand', titel: 'Innenwand' }, { wert: 'decke', titel: 'Decke' }, { wert: 'dach', titel: 'Dach' },
   { wert: 'bodenplatte', titel: 'Bodenplatte' }, { wert: 'fundament', titel: 'Fundament' }, { wert: 'fenster', titel: 'Fenster' }, { wert: 'tuer', titel: 'Tür, Tor' }, { wert: 'stuetze', titel: 'Stütze, Träger' },
-  { wert: 'treppe', titel: 'Treppe' }, { wert: 'sonstiges', titel: 'Sonstiges' },
+  { wert: 'treppe', titel: 'Treppe' },
+  // aus dem Raumbuch (je Raum Boden, Wand, Decke)
+  { wert: 'bodenbelag', titel: 'Bodenbelag' }, { wert: 'wandbekleidung', titel: 'Wandbekleidung' }, { wert: 'deckenbekleidung', titel: 'Deckenbekleidung' },
+  { wert: 'sonstiges', titel: 'Sonstiges' },
 ];
 const WAENDE = ['aussenwand', 'innenwand'];
 
@@ -150,6 +160,9 @@ export function kostengruppeNummer(art: unknown, lage: unknown, tragend: unknown
     case 'decke': case 'treppe': return '351';
     case 'dach': return '361';
     case 'bodenplatte': case 'fundament': return '322';
+    case 'bodenbelag': return '353';
+    case 'wandbekleidung': return '345';
+    case 'deckenbekleidung': return '354';
     default: return null;
   }
 }
@@ -232,7 +245,7 @@ export const gebaeudemodell: Beipackzettel = {
     { id: 'modell3d', titel: '3D', abschnitt: 'Modell', zeichen: 'modell3d', objekt: 'bauteil', brauchtProjekt: true,
       hilfe: 'Das Gebäude aus dem eingelesenen Plan (IFC) in 3D.\n\nZiehen dreht, das Mausrad zoomt, mit der rechten Taste (oder Umschalt) verschieben. Ein Klick auf ein Bauteil zeigt rechts seine Karte, Strg + Klick wählt dazu. Oben Geschosse und Dach ein- und ausblenden und die Geschosse auseinanderziehen; unten färben nach Bauteilart, Lage oder Aufbau.\n\nLinks filtern (z. B. Fenster ODER Türen, NICHT Innenwände): das Modell zeigt nur, was der Filter durchlässt. „Gemeinsam bearbeiten“ ändert alle gefilterten Bauteile in einer Maske.' },
     { id: 'grundriss', titel: 'Grundriss', abschnitt: 'Modell', zeichen: 'grundriss', objekt: 'raum', brauchtProjekt: true,
-      hilfe: 'Je Geschoss die Wände, Fenster und Türen aus dem eingelesenen Plan (IFC) von oben, Norden oben, dazu die Räume des Plans: blau, wenn der Raum im Raumbuch steht – ein Klick zeigt rechts seine Karte; grau, wenn nicht. Oben das Geschoss wählen.' },
+      hilfe: 'Je Geschoss die Wände, Fenster und Türen aus dem eingelesenen Plan (IFC) von oben, Norden oben, dazu die Räume: blau, wenn der Raum im Raumbuch steht – ein Klick zeigt rechts seine Karte; grau, wenn nicht. Oben das Geschoss wählen.\n\nBringt der Plan keine Räume mit, werden sie beim Einlesen aus den Wänden ermittelt (EG.01, EG.02 …). Eine Fläche zwischen den Wänden ohne Raum steht gelb gestrichelt da: Klick auf „＋ Raum“ nimmt sie als Raum an. Entf an einem ermittelten Raum: „Kein Raum“ oder „Schacht“ – die Fläche bleibt dann auch beim nächsten Einlesen weg; „Doch ein Raum“ im Kontextmenü holt sie zurück.' },
     { id: 'bauteile', titel: 'Bauteile', abschnitt: 'Modell', zeichen: 'bausteine', objekt: 'bauteil', baum: ['art', 'geschoss'], brauchtProjekt: true },
     { id: 'fenster', titel: 'Fensterliste', abschnitt: 'Listen', zeichen: 'fensterliste', objekt: 'bauteil', filter: { art: 'fenster' }, baum: ['geschoss'], brauchtProjekt: true,
       hilfe: 'Alle Fenster des Modells nach Geschoss (wie die Fenster- & Türliste im bisherigen Bauportal) – mit Abmessung, Lage und Wand. Spalten über „Spalten“ wählen; „Excel“ gibt die Liste aus.' },

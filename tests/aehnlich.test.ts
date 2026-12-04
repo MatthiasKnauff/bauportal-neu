@@ -1,3 +1,4 @@
+// Ähnliche Einträge beim Anlegen: Namen vergleichen, Tippfehler und Ziffern, die ähnlichsten zuerst.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { aehnlicheEintraege, nameSchluessel } from '../src/kern/aehnlich';

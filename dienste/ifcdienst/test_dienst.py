@@ -182,6 +182,7 @@ def main() -> None:
         R = sorted(d["raeume"], key=lambda x: x["punkt"][0])
         assert [(x["nummer"], x["name"]) for x in R] == [("EG.01", "Raum"), ("EG.02", "Raum")] or [(x["nummer"], x["name"]) for x in R] == [("EG.02", "Raum"), ("EG.01", "Raum")], R
         assert abs(R[0]["flaeche"] - 11.88) < 0.3 and abs(R[1]["flaeche"] - 11.44) < 0.3 and R[0]["hoehe"] == 2.6, R
+        assert abs(R[0]["umfang"] - 14.2) < 0.3, R   # 2 × (2,70 + 4,40)
         assert all(x["kennung"].startswith("ermittelt:") and x["geschoss"] == d["geschosse"][0]["kennung"] for x in R), R
         n = json.loads(gzip.decompress(c.post("/netz", content=inhalt, headers={"X-Schluessel": "test"}).content))
         assert sorted(x["k"] for x in n["flaechen"]) == sorted(x["kennung"] for x in R), (n["flaechen"], R)

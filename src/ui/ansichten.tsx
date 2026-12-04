@@ -1,5 +1,6 @@
 // Ansichten der Module. Die Ansicht eines Objekts kommt von selbst (ObjektAnsicht: Baum, Tabelle, Detailkarte im Rahmen).
 // Hier steht nur, was ein Modul darüber hinaus zeigt – und was es an den Bausteinen über die Stellschrauben einstellt.
+import { raumbuchVorschlaege } from './raumbuch';
 import { ProjektFehlt } from './projektwahl';
 import { DoppelteDateien } from './dateidoppelt';
 import { projektordnerFragen } from './projektordner';
@@ -420,7 +421,8 @@ const ANPASSUNG: Record<string, Anpassung> = {
   },
   // Gebäudemodell: in jeder seiner Ansichten lässt sich der Assistent starten und eine IFC-Datei einlesen
   ...Object.fromEntries(['bauteil', 'raum', 'geschoss', 'gebaeude'].map((o) => [o, {
-    knoepfe: (z) => (darf('bauteil', 'schreiben') ? [{ titel: 'Assistent', zeichen: 'assistent', gruppe: 'Planen', tun: () => assistentStarten(String(z.projekt), String(z.version)) }, { titel: 'IFC einlesen', zeichen: 'datei_hoch', gruppe: 'Planen', tun: () => ifcEinlesen(String(z.projekt), String(z.version)) }] : []),
+    knoepfe: (z) => (darf('bauteil', 'schreiben') ? [{ titel: 'Assistent', zeichen: 'assistent', gruppe: 'Planen', tun: () => assistentStarten(String(z.projekt), String(z.version)) }, { titel: 'IFC einlesen', zeichen: 'datei_hoch', gruppe: 'Planen', tun: () => ifcEinlesen(String(z.projekt), String(z.version)) },
+      ...(o === 'raum' ? [{ titel: 'Raumbuch: Vorschläge', zeichen: 'assistent', gruppe: 'Planen', tun: () => void raumbuchVorschlaege(String(z.projekt), String(z.version)) }] : [])] : []),
     // derselbe Reiter „Planung“ wie im Bauzeitenplan (statt eigener Schritte): die Angaben zum Gebäude dieser Version, mit dem gültigen Bauzeitenplan auch Leistungen und Baubeginn
     detailsReiter: (m) => ({ reiter: [{ titel: 'Planung', inhalt: () => <Planung projekt={String(m.fest().projekt ?? '')} gebaeudeVersion={String(m.fest().version ?? '')}
       version={lebende('version').find((v) => v.werte.projekt === m.fest().projekt && v.werte.bereich === 'bauzeitenplan' && v.werte.gueltig)?.id} /> }], wahl: planungsReiter, onWahl: setPlanungsReiter }),
