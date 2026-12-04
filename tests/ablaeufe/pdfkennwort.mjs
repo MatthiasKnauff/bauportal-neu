@@ -54,6 +54,19 @@ ok(ab2.status === 200 && ab2.d.kennwort === true && pdfIn().length === 2, 'mit K
 await f.getByRole('button', { name: 'Entfernen …' }).click();
 const e2 = a.getByRole('dialog', { name: 'Kennwort entfernen' }); await e2.waitFor(); await e2.getByRole('button', { name: 'Entfernen' }).click(); await a.waitForTimeout(800);
 ok(await f.getByText('kein Kennwort – PDFs offen').count() === 1 && (await ruf('/api/druck/kennwort?objekt=honorar_einstellung')).d?.gesetzt === false, 'Entfernen: wieder offen');
+// beim Erzeugen ablegen (Entscheidung 04.12.2026, je Ausdruck wie bisher: Vertrag, Rechnung, Tagesbericht) – nur wirklich erzeugt, nur geändert
+{ const pdfAbruf = async (body) => (await fetch(B + '/api/druck/pdf', { method: 'POST', headers: { ...json, cookie }, body: JSON.stringify(body) })).status;
+  const n0 = pdfIn().length;
+  await pdfAbruf({ ausdruck: 'honorar.vertrag', objekt: auftrag });
+  ok(pdfIn().length === n0, 'Vorschau (ohne „erzeugen“): nichts abgelegt');
+  ok(await pdfAbruf({ ausdruck: 'honorar.vertrag', objekt: auftrag, erzeugen: true }) === 200 && pdfIn().length === n0, 'eben erst abgelegt und unverändert: nicht noch einmal');
+  await bef({ objekt: 'honorar_auftrag', art: 'aendern', objektId: auftrag, werte: { pauschal: 11000 } });
+  ok(await pdfAbruf({ ausdruck: 'honorar.vertrag', objekt: auftrag, erzeugen: true }) === 200 && pdfIn().length === n0 + 1, 'geändert, PDF erzeugt: gleich im Projektordner');
+  await pdfAbruf({ ausdruck: 'honorar.vertrag', objekt: auftrag, erzeugen: true });
+  ok(pdfIn().length === n0 + 1, 'unverändert noch einmal erzeugt: kein zweites PDF');
+  await bef({ objekt: 'honorar_auftrag', art: 'aendern', objektId: auftrag, werte: { pauschal: 12000 } });
+  await pdfAbruf({ ausdruck: 'honorar.vertrag', objekt: auftrag, erzeugen: true });
+  ok(pdfIn().length === n0 + 2, 'geändert und erzeugt: neue Fassung abgelegt'); }
 ok(!fehler.length, 'keine Fehler auf der Seite ' + fehler.join(' | '));
 rmSync(PO, { recursive: true, force: true });
 await br.close();

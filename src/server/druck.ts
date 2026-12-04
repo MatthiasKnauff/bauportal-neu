@@ -254,7 +254,7 @@ const ohneAus = (b: { ohne?: unknown }) => (Array.isArray(b.ohne) ? b.ohne.map(S
 
 export function druckRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; umgebung: string; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>; nachBefehlen: () => void }): void {
   app.post('/api/druck/pdf', { preHandler: e.nurAngemeldet }, async (req, reply) => {
-    const b = (req.body ?? {}) as { ausdruck?: string; objekt?: string; ids?: unknown; filter?: unknown; ohne?: unknown; skizze?: unknown };
+    const b = (req.body ?? {}) as { ausdruck?: string; objekt?: string; ids?: unknown; filter?: unknown; ohne?: unknown; skizze?: unknown; erzeugen?: unknown };
     if (Array.isArray(b.ids)) {   // Verzeichnis: viele Einträge als Liste – sonst mehrere Einträge nacheinander in einem PDF
       const ids = b.ids.map(String).filter((x) => KENNUNG.test(x)).slice(0, 10000);
       if (!ids.length) throw new Ablehnung('Was gedruckt werden soll, fehlt');
@@ -270,10 +270,34 @@ export function druckRouten(app: FastifyInstance, e: { db: Db; register: Modulre
     if (!KENNUNG.test(b.objekt ?? '')) throw new Ablehnung('Was gedruckt werden soll, fehlt');
     const seite = await seiteBauen(e.db, e.register, req.benutzer!, String(b.ausdruck ?? ''), b.objekt!, ohneAus(b), b.skizze === true), name = seite.name;
     const pdf = await pdfVon(seite);
-    await vermerken(e.db, e.register, req.benutzer!, String(b.ausdruck ?? ''), b.objekt!, name, false);
+    // abgelegt wird nur, was man wirklich erzeugt (Drucken, PDF) – nicht die Vorschau
+    const abgelegt = b.erzeugen === true && await beimErzeugen(req.benutzer!, String(b.ausdruck ?? ''), b.objekt!, seite, pdf, !(Array.isArray(b.ohne) && b.ohne.length) && b.skizze !== true);
+    if (!abgelegt) await vermerken(e.db, e.register, req.benutzer!, String(b.ausdruck ?? ''), b.objekt!, name, false);
     e.nachBefehlen();
+    if (abgelegt) reply.header('x-abgelegt', '1');
     return reply.header('content-type', 'application/pdf').header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(name)}`).send(pdf);
   });
+
+  /** Das fertige PDF einer Seite in den Projektordner legen (mit Kennwort, wenn der Ausdruck eins hat), Vermerk am Objekt. */
+  const seiteAblegen = async (wer: Benutzer, ausdruckId: string, objekt: string, s: Awaited<ReturnType<typeof seiteBauen>>, pdf: Buffer) => {
+    const a = e.register.ausdrucke.find((x) => x.id === ausdruckId);
+    const kw = a?.kennwort ? await geheimnisLesen(e.db, kennwortName(a.kennwort)) : null;
+    const daten = kw ? Buffer.from(await (await dienst('/pdf/kennwort', { inhalt: pdf.toString('base64'), kennwort: kw }, 120000)).arrayBuffer()) : pdf;
+    const wo = await ablegen(e.db, { umgebung: e.umgebung, projekt: s.projekt!, projektdaten: s.projektdaten, unterordner: s.ordner, name: s.name, daten, ersetzen: !!a?.ersetzen });
+    await e.db.query('insert into kern_abgelegt (ausdruck, objekt_id, stand) values ($1, $2, $3) on conflict (ausdruck, objekt_id) do update set stand = excluded.stand, zeit = now()',
+      [ausdruckId, objekt, createHash('sha256').update(s.html).digest('base64')]);
+    await vermerken(e.db, e.register, wer, ausdruckId, objekt, `${s.name}${s.unterschrieben ? ' · unterschrieben' : ''}`, true);
+    return { pfad: wo.pfad, ...(kw ? { kennwort: true } : {}) };
+  };
+  /** Beim Erzeugen ablegen (Ausdruck mit „beimErzeugen“): nur der ganze Ausdruck, nur wenn er sich seit dem letzten Ablegen geändert hat, nie auf dem
+   *  Testserver – ein Fehler beim Ablegen hält das PDF nicht auf (es steht im Protokoll des Servers). */
+  const beimErzeugen = async (wer: Benutzer, ausdruckId: string, objekt: string, s: Awaited<ReturnType<typeof seiteBauen>>, pdf: Buffer, ganz: boolean): Promise<boolean> => {
+    const a = e.register.ausdrucke.find((x) => x.id === ausdruckId);
+    if (!a?.beimErzeugen || !a.rolle || !ganz || !s.projekt || await ablageHindernis(e.db, e.umgebung, s.projektdaten)) return false;
+    const alt = (await e.db.query('select stand from kern_abgelegt where ausdruck = $1 and objekt_id = $2', [ausdruckId, objekt])).rows[0]?.stand as string | undefined;
+    if (alt === createHash('sha256').update(s.html).digest('base64')) return false;
+    try { await seiteAblegen(wer, ausdruckId, objekt, s, pdf); return true; } catch (err) { console.error('Ablegen beim Erzeugen:', err); return false; }
+  };
 
   // Das PDF in den Projektordner legen – als neue Datei; nur Ausdrucke mit „ersetzen“ (GEPRÜFT) ersetzen eine ältere Fassung
   app.post('/api/druck/ablegen', { preHandler: e.nurAngemeldet }, async (req, reply) => {
@@ -284,14 +308,9 @@ export function druckRouten(app: FastifyInstance, e: { db: Db; register: Modulre
     const hindernis = await ablageHindernis(e.db, e.umgebung, s.projektdaten);
     if (hindernis) throw new Ablehnung(hindernis);
     try {
-      const a = e.register.ausdrucke.find((x) => x.id === b.ausdruck);
-      const kw = a?.kennwort ? await geheimnisLesen(e.db, kennwortName(a.kennwort)) : null;
-      const pdf = await pdfVon(s);
-      const daten = kw ? Buffer.from(await (await dienst('/pdf/kennwort', { inhalt: pdf.toString('base64'), kennwort: kw }, 120000)).arrayBuffer()) : pdf;
-      const wo = await ablegen(e.db, { umgebung: e.umgebung, projekt: s.projekt, projektdaten: s.projektdaten, unterordner: s.ordner, name: s.name, daten, ersetzen: !!a?.ersetzen });
-      await vermerken(e.db, e.register, req.benutzer!, String(b.ausdruck ?? ''), b.objekt!, `${s.name}${s.unterschrieben ? ' · unterschrieben' : ''}`, true);
+      const r = await seiteAblegen(req.benutzer!, String(b.ausdruck ?? ''), b.objekt!, s, await pdfVon(s));
       e.nachBefehlen();
-      return { pfad: wo.pfad, ...(kw ? { kennwort: true } : {}) };
+      return r;
     } catch (err) { if (err instanceof Dienstfehler) return reply.code(err.status).send({ fehler: err.message }); throw err; }
   });
 

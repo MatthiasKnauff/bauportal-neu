@@ -100,6 +100,9 @@ export interface Ausdruck {
   fuss: string;            // Fußzeile links; {feld} wird ersetzt. Rechts steht immer „Seite x von y“.
   kopf?: Kopfzeile;        // Kopfzeile ab Seite 2
   rolle?: string;          // Ablagerolle (kern/ablageordner): wohin „Im Projektordner ablegen“ das PDF legt – ohne Rolle wird nicht abgelegt
+  /** beim Erzeugen gleich in den Projektordner (Entscheidung 04.12.2026 „je Ausdruck wie bisher“: Tagesbericht, Vertrag, Rechnung) –
+   *  nur der ganze Ausdruck, und nur wenn er sich seit dem letzten Ablegen geändert hat; der Testserver legt nie ab */
+  beimErzeugen?: boolean;
   ersetzen?: boolean;      // gleichnamige ältere Fassung ersetzen (die alte wandert in den Papierkorb), statt „ (2)“ anzuhängen – z. B. GEPRÜFT
   /** Briefbogen des Büros (Verwaltung → Büro) unterlegen ab Werk: 'erste' Seite (wie bisher das LV-Deckblatt) oder 'alle'; einstellbar: „seite.briefbogen“ */
   briefbogen?: 'erste' | 'alle';

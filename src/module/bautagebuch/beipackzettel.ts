@@ -164,7 +164,7 @@ export const bautagebuch: Beipackzettel = {
     ],
   }, {
     id: 'bautagebuch.tagesbericht', titel: 'Tagesbericht', objekt: 'tagesbericht',
-    dateiname: 'Tagesbericht {nummer} {datum} {projekt}', rolle: 'bautagebuch', vermerk: 'pdf',
+    dateiname: 'Tagesbericht {nummer} {datum} {projekt}', rolle: 'bautagebuch', vermerk: 'pdf', beimErzeugen: true,
     teile: [{ titel: 'Fotos', bloecke: ['a_fotos', 'c_fotos', 'fotos'] }],   // wie bisher „mit Fotos“ beim Drucken
     // Ab Werk das Formular des bisherigen Bauportals (Entscheidung 27.11.2026): Kästen, 25 mm Heftrand, Fotos auf eigener Seite
     vorlageTitel: 'Wie bisher (Formular)', stil: 'formular', rand: { oben: 14, links: 25, rechts: 12, unten: 18 },

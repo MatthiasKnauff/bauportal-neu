@@ -309,14 +309,14 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   const drucken = () => mitSkizzeFragen(async (mit) => {
     setLaeuft(true);
     // Seiten in mehreren Papierformaten (z. B. A4 + A3) → je Format ein Druckauftrag, sonst verkleinert der Browser (01.12.2026)
-    try { const { blob } = await holeDatei('/api/druck/pdf', anfrage(mit)); const g = await formateVon(blob);
+    try { const { blob } = await holeDatei('/api/druck/pdf', { ...anfrage(mit), erzeugen: true }); const g = await formateVon(blob);
       if (g.length > 1) setNachFormat({ blob, gruppen: g }); else if (!g[0] || g[0].lage === 'hoch') druckeBlob(blob); else druckeBlob(await teilPdf(blob, g[0].seiten)); }
     catch (err) { hinweis((err as Error).message); }
     finally { setLaeuft(false); }
   });
   const pdf = () => mitSkizzeFragen(async (mit) => {
     setLaeuft(true);
-    try { await ladeDatei('/api/druck/pdf', anfrage(mit)); }
+    try { await ladeDatei('/api/druck/pdf', { ...anfrage(mit), erzeugen: true }); }
     catch (err) { hinweis((err as Error).message); }
     finally { setLaeuft(false); }
   });

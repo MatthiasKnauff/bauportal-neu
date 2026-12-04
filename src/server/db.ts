@@ -228,6 +228,8 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
       create table if not exists kern_meinordner (benutzer uuid primary key, ordner text not null default '');   -- „Mein Ordner“: nur die Person selbst (ablage.ts)
       create table if not exists kern_ordnerliste (ordner text primary key, stand timestamptz not null, daten jsonb not null);
       create table if not exists kern_vorschau (id uuid primary key, bild bytea not null, erstellt timestamptz not null default now());
+      -- PDF beim Erzeugen abgelegt (Ausdruck mit „beimErzeugen“): Stand der Seite, damit Unverändertes nicht noch einmal im Projektordner landet
+      create table if not exists kern_abgelegt (ausdruck text not null, objekt_id uuid not null, stand text not null, zeit timestamptz not null default now(), primary key (ausdruck, objekt_id));
       -- Prüfsummen der Dateien je Projekt (Dubletten-Schutz): nur Ort, Pfad, Größe, Änderung, SHA-256 – die Dateien bleiben im Dateisystem
       create table if not exists kern_datei (projekt uuid not null, ort text not null, pfad text not null, groesse bigint, geaendert text, summe text, alt_summe text, gesehen timestamptz not null default now(), primary key (projekt, ort, pfad));   -- summe leer: noch nicht gerechnet (Größe einmalig); alt_summe: am Portal vorbei geändert
       create index if not exists kern_datei_summe on kern_datei (projekt, summe);

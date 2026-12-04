@@ -208,7 +208,7 @@ export const honorar: Beipackzettel = {
   // Rechnung wie bisher: Blatt 1 auf dem Briefbogen, Blatt 2 die Erläuterung (Grundlagen, Leistungsstand je Phase, Nebenkosten, bisherige Rechnungen)
   ausdrucke: [{
     // Architektenvertrag (wie bisher) aus dem Stand des Auftrags – in der Vorschau unterschreiben (auch am Handy mit dem Finger)
-    id: 'honorar.vertrag', titel: 'Architektenvertrag', objekt: 'honorar_auftrag', rolle: 'honorar', vermerk: 'vertrag_ablage', kennwort: 'honorar_einstellung',
+    id: 'honorar.vertrag', titel: 'Architektenvertrag', objekt: 'honorar_auftrag', rolle: 'honorar', beimErzeugen: true, vermerk: 'vertrag_ablage', kennwort: 'honorar_einstellung',
     dateiname: 'Architektenvertrag {name} {projekt} {heute}', fuss: '{buero} · {projekt} · Architektenvertrag', kopf: { links: 'Architektenvertrag', rechts: '{projekt.nummer} {projekt.name}' },
     bloecke: [
       { id: 'titel', art: 'titel', text: 'Architektenvertrag', unter: 'Vertrag über Architektenleistungen (§§ 650p ff. BGB, HOAI 2021)' },
@@ -263,7 +263,7 @@ export const honorar: Beipackzettel = {
       { id: 'ab', art: 'absatz', text: '{buero}' },
     ],
   }, {
-    id: 'honorar.rechnung', titel: 'Rechnung', objekt: 'honorar_rechnung', rolle: 'honorar', kennwort: 'honorar_einstellung', briefbogen: 'erste',
+    id: 'honorar.rechnung', titel: 'Rechnung', objekt: 'honorar_rechnung', rolle: 'honorar', beimErzeugen: true, kennwort: 'honorar_einstellung', briefbogen: 'erste',
     dateiname: '{titel} {nr} {projekt}', fuss: '{buero} · {projekt} · {titel} {nr}', kopf: { links: '{titel} {nr}', rechts: '{projekt.nummer} {projekt.name}' },
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },
