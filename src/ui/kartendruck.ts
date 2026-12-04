@@ -5,18 +5,19 @@ import { ebene } from '../kern/grundstueckskarte';
 import { MASSSTAEBE, angabenZeilen, bildpunkte, druckAusschnitt, kartenQuellen as quellenText, type GrundstueckAngaben, type KartenAuftrag, type KartenDruck } from '../kern/kartendruck';
 import { ruf } from './unterbau/api';
 
-interface Geholt { angaben: [string, string][]; legenden: Record<string, number> }   // Legenden: Anzahl der Bilder je Ebene (id|n)
+interface Geholt { angaben: [string, string][]; legenden: Record<string, number>; fehlt: string[] }   // fehlt: was nicht abgefragt werden konnte – steht wie im PDF auf dem Blatt   // Legenden: Anzahl der Bilder je Ebene (id|n)
 
 /** Angaben zum Grundstück und die Zahl der Legendenbilder – einmal je Ort und Ebenen geholt */
 export function kartenQuellen(karte: Accessor<KartenAuftrag | undefined>): Accessor<Geholt | undefined> {
   const [r] = createResource(() => { const k = karte(); return k ? JSON.stringify({ wo: k.wo, e: k.ebenen.map((x) => `${x.id}|${x.n ?? 0}`) }) : false; }, async (q) => {
     const { wo, e } = JSON.parse(q) as { wo?: KartenAuftrag['wo']; e: string[] };
-    const w = wo ? await ruf<GrundstueckAngaben>('/api/grundstueck/werte', wo).catch(() => null) : null;
+    const fehlt: string[] = [];
+    const w = wo ? await ruf<GrundstueckAngaben>('/api/grundstueck/werte', wo).catch((f) => { fehlt.push(`Angaben zum Grundstück (${(f as Error).message})`); return null; }) : null;
     const legenden: Record<string, number> = {};
     await Promise.all(e.map(async (k) => { const [id, n] = k.split('|') as [string, string];
       const eb = ebene(id); if (!eb || eb.zeichen || ['blass', 'karte', 'luftbild'].includes(id)) return;
       legenden[k] = (await ruf<{ anzahl: number }>(`/api/grundstueck/legenden?${new URLSearchParams({ ebene: id, n })}`).catch(() => ({ anzahl: 0 }))).anzahl; }));
-    return { angaben: angabenZeilen(w), legenden };
+    return { angaben: angabenZeilen(w), legenden, fehlt };
   });
   return () => r();
 }
@@ -31,7 +32,7 @@ export function kartenImBrowser(k: KartenAuftrag, mm: { breite: number; hoehe: n
     angaben: g?.angaben ?? [],
     legenden: E.filter(({ eb }) => !['blass', 'karte', 'luftbild'].includes(eb!.id)).map(({ x, eb }) => ({ titel: eb!.titel, zeichen: eb!.zeichen,
       bilder: eb!.zeichen ? [] : Array.from({ length: g?.legenden[`${x.id}|${x.n ?? 0}`] ?? 0 }, (_, i) => `/api/grundstueck/legende?${new URLSearchParams({ ebene: x.id, n: String(x.n ?? 0), i: String(i) })}`) })),
-    quellen: quellenText(E.map(({ eb }) => eb!)),
+    quellen: quellenText(E.map(({ eb }) => eb!)) + (g?.fehlt.length ? ` · Nicht geladen: ${g.fehlt.join(', ')}` : ''),
   };
 }
 
