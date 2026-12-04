@@ -3530,3 +3530,29 @@ test('PDF-Editor verbinden: Prüfzahl, Schlüssel genau einmal, nur Editor-Wege,
     assert.equal((await app.inject({ method: 'GET', url: '/pdfeditor/konto', headers: auth })).statusCode, 401, 'getrennt');
   } finally { await app.close(); await weg(); }
 });
+
+// Papierkorb (Entscheidung 04.12.2026): nach der Frist (Vorgabe 30 Tage, im Büro einstellbar, 0 = nie) endgültig – Zeile und Befehle
+import { papierkorbLeeren, papierkorbTage } from '../src/server/papierkorb';
+import { BUERO_ID as BUERO_ID_PK } from '../src/module/verwaltung/beipackzettel';
+test('Papierkorb: nach 30 Tagen endgültig gelöscht, einstellbar, 0 = nie, nur Gelöschtes', async () => {
+  const { db, weg } = await frischeDb();
+  try {
+    const { admin } = await leute(db);
+    const alt = randomUUID(), neu = randomUUID(), bleibt = randomUUID();
+    for (const id of [alt, neu, bleibt]) await befehlAusfuehren(db, register, admin, bef({ art: 'anlegen', objektId: id, werte: { name: 'K ' + id.slice(0, 4) } }));
+    await tun(db, admin, { art: 'loeschen', objektId: alt }); await tun(db, admin, { art: 'loeschen', objektId: neu });
+    await db.query("update kern_befehl set zeit = now() - interval '31 days' where objekt_id = $1", [alt]);
+    assert.equal(await papierkorbTage(db), 30);
+    await tun(db, admin, { objekt: 'buero', objektId: BUERO_ID_PK, werte: { papierkorb_tage: 0 } });
+    assert.equal(await papierkorbLeeren(db, register), 0, '0: nie');
+    await tun(db, admin, { objekt: 'buero', objektId: BUERO_ID_PK, werte: { papierkorb_tage: null } });
+    assert.equal(await papierkorbLeeren(db, register), 1);
+    const da = async (id: string) => [(await db.query('select count(*)::int as n from o_kontakt where id = $1', [id])).rows[0].n, (await db.query('select count(*)::int as n from kern_befehl where objekt_id = $1', [id])).rows[0].n];
+    assert.deepEqual(await da(alt), [0, 0], 'über 30 Tage: Zeile und Befehle weg');
+    assert.deepEqual((await da(neu))[0], 1, 'erst gestern gelöscht: bleibt im Papierkorb');
+    assert.deepEqual((await da(bleibt))[0], 1, 'nicht gelöscht: bleibt');
+    await db.query("update kern_befehl set zeit = now() - interval '10 days' where objekt_id = $1", [neu]);
+    await tun(db, admin, { objekt: 'buero', objektId: BUERO_ID_PK, werte: { papierkorb_tage: 7 } });
+    assert.equal(await papierkorbLeeren(db, register), 1, 'eingestellt 7 Tage');
+  } finally { await weg(); }
+});

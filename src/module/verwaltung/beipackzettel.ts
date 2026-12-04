@@ -94,6 +94,8 @@ export const buero: ObjektModell = {
     // Ausschreibung (bisher AVA → Einstellungen → Vergabe- und Auftragsnummern): Vorschlag an der LV-Karte
     { name: 'vergabenummer_schema', titel: 'Schema der Vergabenummer ({projekt} {lv} {jahr} {gewerk}; leer: {projekt}-{lv}-{jahr})', art: 'text', gruppe: 'Ausschreibung' },
     // Baudaten (bisher Baudaten → Einstellungen „Faktor“): Katalogpreise × Baupreisindex heute ÷ Index zum Preisstand × Regionalfaktor
+    // Papierkorb (Entscheidung 04.12.2026): nach so vielen Tagen endgültig löschen – Vorgabe 30 wie bisher, 0 = nie
+    { name: 'papierkorb_tage', titel: 'Papierkorb: endgültig löschen nach … Tagen (leer: 30, 0: nie)', art: 'zahl', kartenBreite: 3, gruppe: 'Papierkorb' },
     // Karte (Entscheidung 04.12.2026): Bebauungspläne gibt es nur je Stadt – hier die Kartendienste, je Zeile „Stadt | https://…WMS-Adresse | Layer“
     { name: 'bplan_dienste', titel: 'Bebauungspläne – Kartendienste der Städte (je Zeile: Stadt | https://…WMS-Adresse | Layer; leer: Bebauungsplanübersicht Metropole Ruhr des RVR)', art: 'langtext', gruppe: 'Kartendienste' },
     { name: 'regionalfaktor', titel: 'Regionalfaktor für Katalogpreise (1 = Bundesdurchschnitt)', art: 'zahl', kartenBreite: 3, gruppe: 'Baudaten' },

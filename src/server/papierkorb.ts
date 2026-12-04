@@ -1,15 +1,57 @@
 // Papierkorb (wie bisher eine Seite für alle Apps): was gelöscht ist, mit allem, was im selben Schritt mitging – wiederherstellen
 // geht mit einem Klick (Befehl „wiederherstellen“, Rückgängig wie überall). Jede:r sieht, was sie selbst gelöscht hat, die
-// Administration alles. Endgültig gelöscht wird nichts: das Protokoll hält jeden Stand (Entscheidung offen, s. ToDo).
+// Administration alles. Endgültig gelöscht wird nach einer Frist (Entscheidung 04.12.2026: 30 Tage, im Büro einstellbar, 0 = nie):
+// dann gehen der Eintrag und seine Befehle im Protokoll – danach lässt er sich nicht mehr wiederherstellen.
 // Ein Schritt = gleiche Person und gleicher Zeitpunkt (ein Vorgang läuft in einer Transaktion – die Zeit ist dieselbe).
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Modulregister } from '../kern/modul';
 import { alsBenutzer, spalte, tabelle, type Db } from './db';
 import type { PapierkorbSchritt } from '../kern/papierkorb';
+import { BUERO_ID } from '../module/verwaltung/beipackzettel';
+
+/** Frist des Papierkorbs in Tagen (Büro; leer: 30, 0: nie endgültig löschen). */
+export async function papierkorbTage(db: Db): Promise<number> {
+  const t = (await db.query('select papierkorb_tage from o_buero where id = $1', [BUERO_ID])).rows[0]?.papierkorb_tage as number | null | undefined;
+  return t == null ? 30 : Math.max(0, Math.floor(Number(t)));
+}
+
+/** Endgültig löschen, was länger als die Frist im Papierkorb liegt: die Zeile und alle ihre Befehle (letzter Befehl „löschen“ vor der Frist). */
+export async function papierkorbLeeren(db: Db, register: Modulregister, jetzt = new Date()): Promise<number> {
+  const tage = await papierkorbTage(db);
+  if (!tage) return 0;
+  const grenze = new Date(jetzt.getTime() - tage * 86400000);
+  let n = 0;
+  for (const m of register.alleModelle) {
+    const t = tabelle(m.name);
+    const c = await db.connect();
+    try {
+      await c.query('begin');
+      const ids = (await c.query(`select o.id from ${t} o where o.geloescht and (select max(b.zeit) from kern_befehl b where b.objekt = $1 and b.objekt_id = o.id) < $2`, [m.name, grenze])).rows.map((r) => r.id as string);
+      if (ids.length) {
+        await c.query(`delete from ${t} where id = any($1)`, [ids]);
+        await c.query('delete from kern_befehl where objekt = $1 and objekt_id = any($2)', [m.name, ids]);
+        n += ids.length;
+      }
+      await c.query('commit');
+    } catch (err) { await c.query('rollback'); throw err; } finally { c.release(); }
+  }
+  return n;
+}
 
 
 export function papierkorbRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
-  app.get('/api/papierkorb', { preHandler: e.nurAngemeldet }, async (req): Promise<{ alle: boolean; schritte: PapierkorbSchritt[] }> => {
+  // einmal am Tag um 3 Uhr (Berlin) endgültig löschen, was über der Frist liegt
+  let zuletzt = '';
+  const takt = setInterval(() => {
+    const jetzt = new Date().toLocaleString('sv', { timeZone: 'Europe/Berlin' }), tag = jetzt.slice(0, 10);
+    if (jetzt.slice(11, 13) !== '03' || zuletzt === tag) return;
+    zuletzt = tag;
+    void papierkorbLeeren(e.db, e.register).then((n) => { if (n) console.log(`Papierkorb: ${n} Einträge endgültig gelöscht`); }, (err) => console.error('Papierkorb:', err));
+  }, 10 * 60000);
+  takt.unref();
+  app.addHook('onClose', async () => { clearInterval(takt); });
+
+  app.get('/api/papierkorb', { preHandler: e.nurAngemeldet }, async (req): Promise<{ alle: boolean; tage: number; schritte: PapierkorbSchritt[] }> => {
     const wer = req.benutzer!, alle = !!wer.admin;
     const zeilen = (await e.db.query(`select seq, zeit, benutzer_id, benutzer_name, objekt, objekt_id from kern_befehl where art = 'loeschen'${alle ? '' : ' and benutzer_id = $1'} order by seq desc limit 5000`, alle ? [] : [wer.id])).rows as
       { seq: string; zeit: Date; benutzer_id: string; benutzer_name: string; objekt: string; objekt_id: string }[];
@@ -33,6 +75,6 @@ export function papierkorbRouten(app: FastifyInstance, e: { db: Db; register: Mo
       schritte.get(k)!.eintraege.push({ objekt: z.objekt, id: z.objekt_id, ...i });
     }
     // im Schritt zuerst, was zuerst gelöscht wurde (meist das Ganze, dann was daran hing)
-    return { alle, schritte: [...schritte.values()].slice(0, 300).map((s) => ({ ...s, eintraege: s.eintraege.reverse() })) };
+    return { alle, tage: await papierkorbTage(e.db), schritte: [...schritte.values()].slice(0, 300).map((s) => ({ ...s, eintraege: s.eintraege.reverse() })) };
   });
 }

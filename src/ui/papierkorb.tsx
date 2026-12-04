@@ -1,6 +1,6 @@
 // Papierkorb (wie bisher eine Seite für alle Apps, Kachel im Apps-Menü): was gelöscht ist – je Schritt mit allem, was dabei mitging
 // (z. B. ein Bericht mit seinen Fotos). „Wiederherstellen“ holt den ganzen Schritt zurück (Befehle, Rückgängig wie überall).
-// Filter wie bisher: App, Person (Administration), Suche. Endgültig gelöscht wird nichts – das Protokoll hält jeden Stand.
+// Filter wie bisher: App, Person (Administration), Suche. Endgültig gelöscht wird nach der Frist im Büro (Vorgabe 30 Tage).
 import { For, Show, createMemo, createResource, createSignal, type JSX } from 'solid-js';
 import type { PapierkorbSchritt } from '../kern/papierkorb';
 import { Rahmen } from './baukasten/rahmen';
@@ -14,7 +14,7 @@ const tagGruppe = (t: string) => { const d = new Date(t), h = new Date(), tage =
 
 export function Papierkorb(): JSX.Element {
   // neu laden, wenn irgendwo gelöscht oder wiederhergestellt wurde
-  const [daten, { refetch }] = createResource(() => Object.keys(sicht).map((o) => geaendert(o)).join(), () => ruf<{ alle: boolean; schritte: PapierkorbSchritt[] }>('/api/papierkorb'));
+  const [daten, { refetch }] = createResource(() => Object.keys(sicht).map((o) => geaendert(o)).join(), () => ruf<{ alle: boolean; tage: number; schritte: PapierkorbSchritt[] }>('/api/papierkorb'));
   const appVon = (objekt: string) => zustand()!.module.find((m) => m.objekte.some((o) => o.name === objekt));
   const [app, setApp] = createSignal(''), [person, setPerson] = createSignal(''), [suche, setSuche] = createSignal('');
   const schritte = createMemo(() => (daten()?.schritte ?? []).filter((s) => (!person() || s.wer === person()) && (!app() || appVon(s.eintraege[0]!.objekt)?.id === app())
@@ -32,7 +32,7 @@ export function Papierkorb(): JSX.Element {
   return (
     <Rahmen schluessel="verwaltung.papierkorb" inhalt={<section class="blatt frei papierkorb">
       <h1>Papierkorb</h1>
-      <p class="still-text">{daten()?.alle ? 'Gelöschtes aus allen Apps und von allen Benutzer:innen – mit allem, was im selben Schritt mitging.' : 'Was du gelöscht hast – mit allem, was im selben Schritt mitging (Berichte, Fotos, Positionen …).'} „Wiederherstellen“ bringt es an seine alte Stelle.</p>
+      <p class="still-text">{daten()?.alle ? 'Gelöschtes aus allen Apps und von allen Benutzer:innen – mit allem, was im selben Schritt mitging.' : 'Was du gelöscht hast – mit allem, was im selben Schritt mitging (Berichte, Fotos, Positionen …).'} „Wiederherstellen“ bringt es an seine alte Stelle.{daten() ? (daten()!.tage ? ` Nach ${daten()!.tage} Tagen wird endgültig gelöscht (Verwaltung → Büro → Papierkorb).` : ' Endgültig gelöscht wird nichts (Verwaltung → Büro → Papierkorb).') : ''}</p>
       <div class="pk-filter">
         <input class="suche" type="search" placeholder="Suchen …" aria-label="Im Papierkorb suchen" value={suche()} onInput={(e) => setSuche(e.currentTarget.value)} />
         <div class="pk-chips" role="group" aria-label="App">
