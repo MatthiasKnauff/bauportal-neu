@@ -101,6 +101,10 @@ ok(gefragt.some((x) => /GetCapabilities/i.test(x)) || await a.locator('.platz-re
   await a.screenshot({ path: '/tmp/pruef/karte-druck.png' });
   ok(r.status() === 200 && /pdf/.test(r.headers()['content-type'] ?? ''), 'Druckwerk: der Server liefert das PDF der Karte (' + r.status() + (r.status() === 200 ? '' : ' ' + (await r.text()).slice(0, 200)) + ')');
   await a.locator('.fenster button', { hasText: 'Schließen' }).last().click(); }
+// Denkmäler: Dienste der Städte wie Bebauungspläne – ohne eingetragenen Dienst der Hinweis auf Verwaltung → Büro → Kartendienste
+{ const h = a.getByRole('checkbox', { name: /Denkmäler/ }).first(); await h.check(); await a.waitForTimeout(400);
+  ok(/Denkmäler \(Dienste der Städte\): noch kein Kartendienst/.test(await a.locator('body').innerText()), 'Denkmäler: ohne Dienst der Hinweis auf die Kartendienste im Büro');
+  await h.uncheck(); await a.waitForTimeout(300); }
 await a.screenshot({ path: '/tmp/pruef/karte.png' });
 ok(!fehler.length, 'keine JS-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
 await br.close(); srv.close();

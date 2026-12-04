@@ -1,10 +1,10 @@
 // Grundstückskarte: Ebenen, Ausschnitt in UTM 32, Adressen der Kartendienste, Bodenrichtwerte aus der Sachabfrage.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bplanDienste, getMapBei, EBENEN, ausschnitt, ausschnittLesen, ebene, getFeatureInfo, getMap, inNrwUtm, richtwerteLesen } from '../src/kern/grundstueckskarte';
+import { stadtDienste, getMapBei, EBENEN, ausschnitt, ausschnittLesen, ebene, getFeatureInfo, getMap, inNrwUtm, richtwerteLesen } from '../src/kern/grundstueckskarte';
 
 test('Ebenen: Kataster zuerst eingeschaltet, Luftbild unten, nur bekannte', () => {
-  assert.deepEqual(EBENEN.map((x) => x.id), ['blass', 'karte', 'luftbild', 'gelaende', 'versickerung', 'erdwaerme', 'untergrund', 'bergbau', 'starkregen', 'hochwasser', 'bodenrichtwert', 'bplan', 'kataster']);
+  assert.deepEqual(EBENEN.map((x) => x.id), ['blass', 'karte', 'luftbild', 'gelaende', 'versickerung', 'erdwaerme', 'untergrund', 'bergbau', 'starkregen', 'hochwasser', 'bodenrichtwert', 'denkmal', 'bplan', 'kataster']);
   assert.equal(ebene('untergrund')!.layer, 'Planquadrate500m,NZ.HazardArea');   // mit dem 500-m-Raster: dort stehen Bergbau, Methan und Karst samt Legende (Wunsch 04.12.2026)
   assert.deepEqual(EBENEN.filter((x) => x.vorgabe).map((x) => x.id), ['blass', 'kataster'], 'ab Werk: blasse Karte darunter, Kataster darüber');
   assert.equal(ebene('irgendwas'), undefined);
@@ -44,9 +44,14 @@ test('Bodenrichtwerte: Wert, Nutzung, Zone, Stichtag – gleiche Zone einmal, Un
 });
 
 test('Bebauungspläne: Dienste der Städte aus dem Büro – nur https mit Namen, eigene Angaben bleiben, WMS-Angaben setzt die Abfrage', () => {
-  const d = bplanDienste('Essen | https://geo.example.de/wms?map=bplan.map&REQUEST=GetCapabilities | bplan_umring\nKaputt | http://geo.example.de/wms | x\nIntern | https://192.168.1.5/wms | x\nOhne Layer | https://geo.example.de/wms |\n');
+  const d = stadtDienste('Essen | https://geo.example.de/wms?map=bplan.map&REQUEST=GetCapabilities | bplan_umring\nKaputt | http://geo.example.de/wms | x\nIntern | https://192.168.1.5/wms | x\nOhne Layer | https://geo.example.de/wms |\n', 'bplan');
   assert.deepEqual(d, [{ stadt: 'Essen', adresse: 'https://geo.example.de/wms?map=bplan.map', layer: 'bplan_umring' }]);
-  assert.deepEqual(bplanDienste('').map((x) => [x.adresse, x.layer]), [['https://geodaten.metropoleruhr.de/inspire/bodennutzung/metropoleruhr', 'bplan']], 'leer: Metropole Ruhr (RVR)');
+  assert.deepEqual(stadtDienste('', 'bplan').map((x) => [x.adresse, x.layer]), [['https://geodaten.metropoleruhr.de/inspire/bodennutzung/metropoleruhr', 'bplan']], 'leer: Metropole Ruhr (RVR)');
+  // Denkmäler (vierte Spalte „Denkmal“): eigene Liste; ohne eigene Bebauungsplan-Dienste bleibt dafür die Vorgabe
+  const k = 'Köln | https://geoportal.stadt-koeln.de/wss/service/denkmalliste_wms/guest | Denkmal | Denkmal';
+  assert.deepEqual(stadtDienste(k, 'denkmal'), [{ stadt: 'Köln', adresse: 'https://geoportal.stadt-koeln.de/wss/service/denkmalliste_wms/guest', layer: 'Denkmal' }]);
+  assert.deepEqual(stadtDienste(k, 'bplan').map((x) => x.layer), ['bplan']);
+  assert.deepEqual(stadtDienste('', 'denkmal'), []);
   const u = new URL(getMapBei(d[0]!.adresse, d[0]!.layer, [360000, 5700000, 360100, 5700100], 100, 100));
   assert.equal(u.searchParams.get('map'), 'bplan.map'); assert.equal(u.searchParams.get('LAYERS'), 'bplan_umring'); assert.equal(u.searchParams.get('CRS'), 'EPSG:25832'); assert.equal(u.searchParams.get('TRANSPARENT'), 'TRUE');
 });

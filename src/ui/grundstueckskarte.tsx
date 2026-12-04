@@ -3,7 +3,7 @@
 // (breit) bzw. darunter (schmal) die Werte: Flurstück, Fläche, Geländehöhe, Bodenrichtwert. Klick auf einen Wert schaltet seine Ebene ein.
 // „Im eigenen Fenster“ öffnet dieselbe Karte als Browserfenster (?grundstueck=<Projekt>). Die Bilder holt der Server (kern/grundstueckskarte).
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
-import { EBENEN, STUFEN, STUFE_AB_WERK, ausschnitt, bplanDienste, ebene, kachelnFuer, reiheLesen, schichten, sichtbar, type Richtwert } from '../kern/grundstueckskarte';
+import { EBENEN, STUFEN, STUFE_AB_WERK, ausschnitt, stadtDienste, type StadtThema, ebene, kachelnFuer, reiheLesen, schichten, sichtbar, type Richtwert } from '../kern/grundstueckskarte';
 import { zeilenZiehen } from './baukasten/zeilenzug';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import type { Flurstueck } from '../kern/kataster';
@@ -83,9 +83,9 @@ export function Karte(p: { mitte: { e: number; n: number }; marken: Marke[]; zie
 }
 /** Die Bilder von unten nach oben in der gewählten Schichtung (kern: schichten – genau die eingeschalteten); Bebauungspläne:
  *  ein Bild je Dienst einer Stadt (Büro → Kartendienste). */
-const bplaene = () => bplanDienste(sicht.buero?.[BUERO_ID]?.werte.bplan_dienste);
-export const bilder = (reihe: string[], an: Set<string>, mpp: number) => schichten(reihe, an, mpp).flatMap((x) => (x.basis === 'bplan'
-  ? bplaene().map((d, n) => ({ ebene: x, n, titel: `${x.titel}: ${d.stadt}` }))
+const dienste = (thema: StadtThema) => stadtDienste(sicht.buero?.[BUERO_ID]?.werte.bplan_dienste, thema);
+export const bilder = (reihe: string[], an: Set<string>, mpp: number) => schichten(reihe, an, mpp).flatMap((x) => (x.basis === 'stadt'
+  ? dienste(x.thema ?? 'bplan').map((d, n) => ({ ebene: x, n, titel: `${x.titel}: ${d.stadt}` }))
   : [{ ebene: x, n: undefined as number | undefined, titel: x.titel }]));
 /** Stand der Stadt-Dienste (für die Adresse der Kacheln: ändert die Büroleitung sie, lädt der Browser neu) */
 const bplanStand = () => String([...String(sicht.buero?.[BUERO_ID]?.werte.bplan_dienste ?? '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7) >>> 0);
@@ -175,7 +175,7 @@ export function ebenenWahl(schluessel: string, vorgabe: string[]) {
     {/* Legenden unter der letzten Ebene (Wunsch 04.12.2026) – so verschiebt das Einschalten die Liste nicht */}
     <div class="gk-legenden" aria-label="Legenden">
       <For each={oben().filter((id) => an().has(id) && !['karte', 'luftbild', 'blass'].includes(id) && sichtbar(ebene(id)!, q.mpp))}>{(id) => { const e = ebene(id)!;
-        const legenden = () => (e.basis === 'bplan' ? bplaene().map((_, n) => ({ n, i: 0 })) : e.layer.split(',').map((_, i) => ({ n: 0, i })));
+        const legenden = () => (e.basis === 'stadt' ? dienste(e.thema ?? 'bplan').map((_, n) => ({ n, i: 0 })) : e.layer.split(',').map((_, i) => ({ n: 0, i })));
         return <section><h4>{e.titel}</h4>
           <div class="gk-legende"><Show when={e.zeichen} fallback={<For each={legenden()}>{(l) => <img src={`/api/grundstueck/legende?${new URLSearchParams({ ebene: id, n: String(l.n), i: String(l.i) })}`} alt={`Legende ${e.titel}`} loading="lazy"
               draggable={false} onError={(x) => { x.currentTarget.style.display = 'none'; }} />}</For>}>
@@ -184,8 +184,8 @@ export function ebenenWahl(schluessel: string, vorgabe: string[]) {
                 <For each={e.erklaerung}>{(g) => <><b>{g.titel}</b><table class="gk-erkl"><tbody><For each={g.zeilen}>{([k, t]) => <tr><td>{k}</td><td>{t}</td></tr>}</For></tbody></table></>}</For></details></Show></div></section>; }}</For>
     </div></>;
   };
-  const quelle = (mpp: number) => <><Show when={an().has('bplan') && !bplaene().length}>
-    <p class="still-text klein-text">Bebauungspläne: noch kein Kartendienst einer Stadt hinterlegt – Verwaltung → Büro → Kartendienste („Stadt | https://…WMS-Adresse | Layer“).</p></Show>
+  const quelle = (mpp: number) => <><For each={EBENEN.filter((x) => x.basis === 'stadt' && an().has(x.id) && !dienste(x.thema ?? 'bplan').length)}>{(x) =>
+    <p class="still-text klein-text">{x.titel}: noch kein Kartendienst einer Stadt hinterlegt – Verwaltung → Büro → Kartendienste („Stadt | https://…WMS-Adresse | Layer{x.thema === 'denkmal' ? ' | Denkmal' : ''}“).</p>}</For>
     <p class="still-text klein-text">{schichten(reihe(), an(), mpp).map((x) => x.quelle).filter((x, i, a) => a.indexOf(x) === i).join(' · ')} – Datenlizenz Deutschland (Zero bzw. Namensnennung 2.0). Keine amtliche Auskunft.</p></>;
   return { an, schalten, reihe, deckkraft, Liste, quelle };
 }

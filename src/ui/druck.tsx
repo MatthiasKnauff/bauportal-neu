@@ -141,7 +141,7 @@ export function layoutDaten(e: Einstellungen): Pick<Druckdaten, 'layout' | 'vari
 function objektDaten(a: Ausdruck, m: ObjektModell, objekt: string): Druckdaten | null {
   const z = sicht[a.objekt]?.[objekt];
   if (!z || z.geloescht) return null;
-  const pid = m.projektFeld && m.projektFeld !== 'id' ? String(z.werte[m.projektFeld] ?? '') : '';
+  const pid = m.projektFeld === 'id' ? z.id : m.projektFeld ? String(z.werte[m.projektFeld] ?? '') : '';
   return { werte: { ...z.werte }, buero: { ...(sicht.buero?.[BUERO_ID]?.werte ?? {}) }, logo: logoAdresse(), projekt: pid ? verweisname('projekt', pid) : '', projektwerte: pid ? { ...(sicht.projekt?.[pid]?.werte ?? {}) } : undefined, verweis: verweisname, zielwerte: (o, id) => sicht[o]?.[id]?.werte, modell,
     kinder: (blockId) => {
       const lv = blockId.endsWith('.bilder') ? alleBloecke(a).find((x) => `${x.id}.bilder` === blockId) : undefined;
@@ -163,7 +163,7 @@ export function perMailSenden(ausdruckId: string, objekt: string, ohne: string[]
   const a = zustand()!.module.flatMap((x) => x.ausdrucke ?? []).find((x) => x.id === ausdruckId);
   if (!a) return;
   const m = modell(a.objekt), d = objektDaten(a, m, objekt), datei = karte ? `${karte.titel}.pdf` : d ? dateiname(a, m, d) : `${a.titel}.pdf`;
-  const pid = m.projektFeld && m.projektFeld !== 'id' ? String(sicht[a.objekt]?.[objekt]?.werte[m.projektFeld] ?? '') : '';
+  const pid = m.projektFeld === 'id' ? objekt : m.projektFeld ? String(sicht[a.objekt]?.[objekt]?.werte[m.projektFeld] ?? '') : '';
   const ids = [...new Set(lebende('projekt_kontakt').filter((z) => z.werte.projekt === pid).map((z) => String(z.werte.kontakt ?? '')).filter(Boolean))];
   mailSchreiben({ titel: `${a.titel} per Mail senden`, projekt: pid || undefined, ids, vorab: [], betreff: datei.replace(/\.pdf$/, ''),
     anhaenge: [{ titel: datei, anhang: { art: 'druck', ausdruck: a.id, id: objekt, ...(ohne.length ? { ohne } : {}), ...(karte ? { karte: JSON.stringify(karte) } : {}) } }],
@@ -341,7 +341,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
     catch (err) { hinweis((err as Error).message, { art: 'fehler' }); }
     finally { setLaeuft(false); }
   });
-  const projektId = () => (m.projektFeld && m.projektFeld !== 'id' ? String(sicht[a.objekt]?.[p.objekt]?.werte[m.projektFeld] ?? '') : '');
+  const projektId = () => (m.projektFeld === 'id' ? p.objekt : m.projektFeld ? String(sicht[a.objekt]?.[p.objekt]?.werte[m.projektFeld] ?? '') : '');
   const perMail = () => { const id = p.objekt, teile = ohne(), k = karte(); setOffen(null); perMailSenden(a.id, id, teile, k); };
   const schrauben = createMemo(() => stellschrauben(a, m, stelle()));
   const [einstellungOffen, setEinstellungOffen] = createSignal(false);

@@ -97,7 +97,7 @@ export const buero: ObjektModell = {
     // Papierkorb (Entscheidung 04.12.2026): nach so vielen Tagen endgültig löschen – Vorgabe 30 wie bisher, 0 = nie
     { name: 'papierkorb_tage', titel: 'Papierkorb: endgültig löschen nach … Tagen (leer: 30, 0: nie)', art: 'zahl', kartenBreite: 3, gruppe: 'Papierkorb' },
     // Karte (Entscheidung 04.12.2026): Bebauungspläne gibt es nur je Stadt – hier die Kartendienste, je Zeile „Stadt | https://…WMS-Adresse | Layer“
-    { name: 'bplan_dienste', titel: 'Bebauungspläne – Kartendienste der Städte (je Zeile: Stadt | https://…WMS-Adresse | Layer; leer: Bebauungsplanübersicht Metropole Ruhr des RVR)', art: 'langtext', gruppe: 'Kartendienste' },
+    { name: 'bplan_dienste', titel: 'Kartendienste der Städte (je Zeile: Stadt | https://…WMS-Adresse | Layer, für Denkmäler dahinter „| Denkmal“; ohne eigene Bebauungspläne: Übersicht Metropole Ruhr des RVR)', art: 'langtext', gruppe: 'Kartendienste' },
     { name: 'regionalfaktor', titel: 'Regionalfaktor für Katalogpreise (1 = Bundesdurchschnitt)', art: 'zahl', kartenBreite: 3, gruppe: 'Baudaten' },
     { name: 'regionalfaktor_name', titel: 'Region (z. B. Ruhrgebiet)', art: 'text', kartenBreite: 3, gruppe: 'Baudaten' },
     // Abrechnung (bisher AVA → Einstellungen → Abrechnung): gilt für alle Rechnungsprüfungen und das Aufmaß

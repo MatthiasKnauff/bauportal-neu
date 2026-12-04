@@ -11,7 +11,7 @@ import { alsBenutzer, type Db } from './db';
 import { Ablehnung } from './protokoll';
 import { ortSuchen } from './wetter';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
-import { KACHEL, STUFEN, ausschnittLesen, bplanDienste, ebene, infoBei, kachelAusschnitt, linksAus, getFeatureInfo, getMap, getMapBei, inNrwUtm, legendeAus, richtwerteLesen, type Ausschnitt, type Ebene, type Richtwert } from '../kern/grundstueckskarte';
+import { KACHEL, STUFEN, ausschnittLesen, stadtDienste, type StadtThema, ebene, infoBei, kachelAusschnitt, linksAus, getFeatureInfo, getMap, getMapBei, inNrwUtm, legendeAus, richtwerteLesen, type Ausschnitt, type Ebene, type Richtwert } from '../kern/grundstueckskarte';
 import { angabenZeilen, bildpunkte, druckAusschnitt, kartenQuellen, type KartenAuftrag, type KartenDruck } from '../kern/kartendruck';
 
 const WFS = () => process.env.ALKIS_URL ?? 'https://www.wfs.nrw.de/geobasis/wfs_nw_alkis_vereinfacht';
@@ -214,20 +214,20 @@ async function grundstueckWerte(db: Db, wer: Parameters<typeof alsBenutzer>[1], 
 
 const basisVon = (eb: Ebene) => (eb.basis === 'bkg' ? BKG() : WMS());
 
-async function bplan(db: Db, wer: Parameters<typeof alsBenutzer>[1], n: number) {   // der n-te Dienst einer Stadt aus dem Büro
+async function stadtDienst(db: Db, wer: Parameters<typeof alsBenutzer>[1], thema: StadtThema, n: number) {   // der n-te Dienst einer Stadt zum Thema aus dem Büro
     const t = await alsBenutzer(db, wer, async (c) => (await c.query('select bplan_dienste from o_buero where id = $1', [BUERO_ID])).rows[0]?.bplan_dienste as string | undefined);
-    const d = bplanDienste(t)[n];
-    if (!d) throw new Ablehnung('Diesen Kartendienst für Bebauungspläne gibt es nicht (Verwaltung → Büro → Kartendienste)');
+    const d = stadtDienste(t, thema)[n];
+    if (!d) throw new Ablehnung('Diesen Kartendienst einer Stadt gibt es nicht (Verwaltung → Büro → Kartendienste)');
     return d;
 }
 async function bildAdresse(db: Db, wer: Parameters<typeof alsBenutzer>[1], eb: Ebene, n: number, a: Ausschnitt, b: number, h: number) {
-    if (eb.basis !== 'bplan') return getMap(basisVon(eb), eb, a, b, h);
-    const d = await bplan(db, wer, n); return getMapBei(d.adresse, d.layer, a, b, h);
+    if (eb.basis !== 'stadt') return getMap(basisVon(eb), eb, a, b, h);
+    const d = await stadtDienst(db, wer, eb.thema ?? 'bplan', n); return getMapBei(d.adresse, d.layer, a, b, h);
 }
   // Legende: aus den Fähigkeiten des Dienstes (LegendURL, nur vom selben Rechner), sonst GetLegendGraphic – je Layer, gemerkt
 const faehig = new Map<string, Promise<string>>();
 async function legenden(db: Db, wer: Parameters<typeof alsBenutzer>[1], eb: Ebene, n: number): Promise<string[]> {
-    const [dienst, layer]: [string, string] = eb.basis === 'bplan' ? await bplan(db, wer, n).then((d): [string, string] => [d.adresse, d.layer]) : [`${basisVon(eb)}${eb.dienst}`, eb.layer];
+    const [dienst, layer]: [string, string] = eb.basis === 'stadt' ? await stadtDienst(db, wer, eb.thema ?? 'bplan', n).then((d): [string, string] => [d.adresse, d.layer]) : [`${basisVon(eb)}${eb.dienst}`, eb.layer];
     const u = new URL(dienst); u.searchParams.set('SERVICE', 'WMS'); u.searchParams.set('REQUEST', 'GetCapabilities');
     if (!faehig.has(u.toString())) faehig.set(u.toString(), holen(u.toString(), 'application/xml, text/xml').then((x) => x.toString('utf8')).catch(() => ''));
     const xml = await faehig.get(u.toString())!;
@@ -283,9 +283,9 @@ export function katasterRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet:
     const p = await punktVon(e.db, req.benutzer!, wo(req));
     const ziele = (await Promise.all(ids.map(async (id) => {
       const eb = ebene(id)!;
-      if (eb.basis !== 'bplan') return [{ titel: eb.titel, dienst: `${basisVon(eb)}${eb.dienst}`, layer: eb.layer }];
+      if (eb.basis !== 'stadt') return [{ titel: eb.titel, dienst: `${basisVon(eb)}${eb.dienst}`, layer: eb.layer }];
       const t = await alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query('select bplan_dienste from o_buero where id = $1', [BUERO_ID])).rows[0]?.bplan_dienste as string | undefined);
-      return bplanDienste(t).map((d) => ({ titel: `${eb.titel}: ${d.stadt}`, dienst: d.adresse, layer: d.layer }));
+      return stadtDienste(t, eb.thema ?? 'bplan').map((d) => ({ titel: `${eb.titel}: ${d.stadt}`, dienst: d.adresse, layer: d.layer }));
     }))).flat();
     const links = await Promise.all(ziele.map(async (z) => {
       const text = await holen(infoBei(z.dienst, z.layer, p.e, p.n, 'text/html'), 'text/html, text/plain').then((x) => x.toString('utf8')).catch(() => '');

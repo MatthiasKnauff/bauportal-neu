@@ -6,8 +6,10 @@
 export interface Ebene {
   id: string; titel: string; /** Pfad beim Kartendienst (Vorgabe: von NRW, www.wms.nrw.de) */ dienst: string; layer: string; format: 'image/png' | 'image/jpeg';
   /** über dem Luftbild durchsichtig */ durchsichtig: boolean; vorgabe: boolean; quelle: string;
-  /** anderer Kartendienst (Entscheidung 04.12.2026): bkg – Bundesamt für Kartographie und Geodäsie; bplan – die Dienste der Städte, im Büro hinterlegt */
-  basis?: 'bkg' | 'bplan';
+  /** anderer Kartendienst (Entscheidung 04.12.2026): bkg – Bundesamt für Kartographie und Geodäsie; stadt – die Dienste der Städte zum Thema, im Büro hinterlegt */
+  basis?: 'bkg' | 'stadt';
+  /** bei basis „stadt“: welche Dienste aus der Liste im Büro (Bebauungspläne oder Denkmäler) */
+  thema?: StadtThema;
   /** nur bis zu diesem Maßstab sichtbar (Meter je Bildpunkt; der Dienst liefert darüber nichts, z. B. Kataster bis 1:5 500) */
   bis?: number;
   /** Deckkraft ab Werk in % (ohne Angabe 100) – einstellbar je Ebene (Wunsch 04.12.2026); die blasse Karte 45 als ruhiger Hintergrund */
@@ -43,8 +45,9 @@ export const EBENEN: Ebene[] = [
       { titel: 'Beitragszustand', zeilen: [['ebf', 'erschließungsbeitrags- und kostenerstattungsbeitragsfrei'], ['ebpf', 'erschließungsbeitrags- und kostenerstattungsbeitragspflichtig']] },
       { titel: 'Weitere Angaben', zeilen: [['WGFZ', 'wertrelevante Geschossflächenzahl'], ['GRZ', 'Grundflächenzahl'], ['I, II …', 'Zahl der Vollgeschosse']] },
     ] },
-  // Bebauungspläne gibt es nur je Stadt: die Dienste stehen im Büro (Verwaltung → Büro → Kartendienste), Adresse und Layer kommen von dort
-  { id: 'bplan', titel: 'Bebauungspläne (Dienste der Städte)', basis: 'bplan', dienst: '', layer: '', format: 'image/png', durchsichtig: true, vorgabe: false, deckkraft: 60, quelle: 'Bebauungspläne der Städte – keine Rechtsauskunft' },
+  // Bebauungspläne und Denkmäler gibt es nur je Stadt: die Dienste stehen im Büro (Verwaltung → Büro → Kartendienste), Adresse und Layer kommen von dort
+  { id: 'denkmal', titel: 'Denkmäler (Dienste der Städte)', basis: 'stadt', thema: 'denkmal', dienst: '', layer: '', format: 'image/png', durchsichtig: true, vorgabe: false, deckkraft: 70, quelle: 'Denkmallisten der Städte – keine Rechtsauskunft' },
+  { id: 'bplan', titel: 'Bebauungspläne (Dienste der Städte)', basis: 'stadt', thema: 'bplan', dienst: '', layer: '', format: 'image/png', durchsichtig: true, vorgabe: false, deckkraft: 60, quelle: 'Bebauungspläne der Städte – keine Rechtsauskunft' },
   { id: 'kataster', titel: 'Kataster (Flurstücke, Gebäude)', dienst: '/geobasis/wms_nw_alkis', layer: 'adv_alkis_flurstuecke,adv_alkis_gebaeude', format: 'image/png', durchsichtig: true, vorgabe: true, bis: 1.5, quelle: 'Geobasis NRW, ALKIS' },
 ];
 export const ebene = (id: string) => EBENEN.find((x) => x.id === id);
@@ -133,14 +136,21 @@ export function richtwerteLesen(json: string): Richtwert[] {
   return aus.filter((r, i) => aus.findIndex((s) => s.wert === r.wert && s.zone === r.zone && s.nutzung === r.nutzung) === i);
 }
 
-/** Kartendienste der Städte für Bebauungspläne (im Büro, je Zeile „Stadt | https://…WMS-Adresse | Layer“). Nur https, kein Name einer
- *  Maschine im eigenen Netz – die Adresse trägt die Büroleitung ein, der Server fragt dort nur Kartenbilder ab. */
-export interface BplanDienst { stadt: string; adresse: string; layer: string }
+/** Kartendienste der Städte (im Büro, je Zeile „Stadt | https://…WMS-Adresse | Layer [| Thema]“; Thema „Denkmal“, sonst Bebauungspläne –
+ *  Denkmallisten führt in NRW jede Stadt selbst, Wunsch 27.11.2026). Nur https, kein Name einer Maschine im eigenen Netz – die Adresse trägt
+ *  die Büroleitung ein, der Server fragt dort nur Kartenbilder ab. */
+export type StadtThema = 'bplan' | 'denkmal';
+export interface StadtDienst { stadt: string; adresse: string; layer: string }
 /** Vorgabe, solange im Büro nichts steht: die Bebauungsplanübersicht des Regionalverbands Ruhr (Umringe der rechtskräftigen Pläne aller
  *  Städte der Metropole Ruhr, auch Essen) – weitere Städte oder genauere Dienste trägt die Büroleitung ein. */
 export const BPLAN_VORGABE = 'Metropole Ruhr (RVR) | https://geodaten.metropoleruhr.de/inspire/bodennutzung/metropoleruhr | bplan';
-export function bplanDienste(text: unknown): BplanDienst[] {
-  return String(String(text ?? '').trim() ? text : BPLAN_VORGABE).split('\n').map((z) => z.split('|').map((x) => x.trim())).filter((t) => t.length >= 3 && t[1]).flatMap(([stadt, adresse, layer]) => {
+const themaVon = (t: string | undefined): StadtThema => (/denkmal/i.test(t ?? '') ? 'denkmal' : 'bplan');
+/** Die Dienste eines Themas; ohne eigene Bebauungsplan-Dienste gilt für Bebauungspläne die Vorgabe (RVR). */
+export function stadtDienste(text: unknown, thema: StadtThema): StadtDienst[] {
+  const zeilen = String(text ?? '').split('\n').map((z) => z.split('|').map((x) => x.trim())).filter((t) => t.length >= 3 && t[1]);
+  const eigene = zeilen.filter((t) => themaVon(t[3]) === thema);
+  const liste = eigene.length || thema !== 'bplan' ? eigene : [BPLAN_VORGABE.split('|').map((x) => x.trim())];
+  return liste.flatMap(([stadt, adresse, layer]) => {
     let u: URL; try { u = new URL(adresse!); } catch { return []; }
     if (u.protocol !== 'https:' || /^(localhost|\d+\.\d+\.\d+\.\d+|\[.*\])$/i.test(u.hostname) || !u.hostname.includes('.') || !layer) return [];
     for (const k of [...u.searchParams.keys()]) if (/^(service|request|version|layers|styles|crs|srs|bbox|width|height|format|transparent)$/i.test(k)) u.searchParams.delete(k);

@@ -116,13 +116,14 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
       const zeilen = (await c.query(`select * from ${tabelle(ziel.name)} where ${x.feld === 'id' ? 'id' : spalte(x.feld)} = any($1) and not geloescht`, [neu])).rows.map((z) => ({ id: z.id as string, werte: werteAus(ziel, z) }));
       for (const w of neu) geholt.set(`${x.objekt}|${x.feld}|${w}`, zeilen.filter((z) => (x.feld === 'id' ? z.id : String(z.werte[x.feld] ?? '')) === w));
     }
-    const projekt = m.projektFeld && m.projektFeld !== 'id' ? namen.get(`projekt:${werte[m.projektFeld]}`) ?? '' : '';
+    // ein Projekt selbst (Kostenkontrolle, Karte) ist sein Projekt – wie in der Vorschau (ui/druck.tsx)
+    const projekt = m.projektFeld === 'id' ? String(werte[m.anzeigeFeld] ?? '') : m.projektFeld ? namen.get(`projekt:${werte[m.projektFeld]}`) ?? '' : '';
     const buero = werteAus(register.modell('buero')!, (await c.query('select * from o_buero where id = $1', [BUERO_ID])).rows[0]);
     const e: Einstellungen = {};
     // bei doppelten Einträgen (zwei Geräte ohne Netz) gilt überall derselbe: der mit der kleinsten Kennung
     for (const r of (await c.query('select stelle, wert from o_druckeinstellung where ausdruck = $1 and not geloescht order by id desc', [a.id])).rows) e[r.stelle] = r.wert;
     Object.assign(e, ohneTeile(a, ohne));   // für diesen Ausdruck weggelassene Teile (z. B. ohne Fotos, für die Bauherr:in)
-    const projektId = m.projektFeld && m.projektFeld !== 'id' ? (werte[m.projektFeld] as string | null) : null;
+    const projektId = m.projektFeld === 'id' ? objektId : m.projektFeld ? (werte[m.projektFeld] as string | null) : null;
     const pz = projektId ? (await c.query('select * from o_projekt where id = $1', [projektId])).rows[0] : undefined;
     const projektdaten: Projektdaten | undefined = pz ? { nummer: pz.nummer, ordner: pz.ordner } : undefined;
     // das Projekt selbst (Platzhalter {projekt.feld}), seine Verweise aufgelöst – z. B. die Bauherrschaft
