@@ -15,12 +15,12 @@ export function katalogVon(v: E): string | null {
   return m && !m[1]!.startsWith('_') ? m[1]! : null;
 }
 
-/** Je Katalog-Leistung die Verhältnisse Ist ÷ Vorschlag, höchstens eines je Plan. plan: Kennung des Plans (z. B. die Version) –
+/** Je Katalog-Leistung die Verhältnisse Ist ÷ Soll (Dauer im gültigen Soll, soll), sonst Ist ÷ Vorschlag, höchstens eines je Plan. plan: Kennung des Plans (z. B. die Version) –
  *  ohne: die Leistung zählt nicht (z. B. nur die gültigen Versionen der Projekte). */
-export function dauerGelernt(vorgaenge: E[], plan: (v: E) => string | null): Map<string, { plan: string; f: number }[]> {
+export function dauerGelernt(vorgaenge: E[], plan: (v: E) => string | null, soll?: (v: E) => number | null): Map<string, { plan: string; f: number }[]> {
   const aus = new Map<string, { plan: string; f: number }[]>(), gesehen = new Set<string>();
   for (const v of vorgaenge) {
-    const k = katalogVon(v), p = plan(v), vs = zahl(v.werte.vorschlag);
+    const k = katalogVon(v), p = plan(v), vs = soll?.(v) || zahl(v.werte.vorschlag);   // wie bisher (SI-7): Ist ÷ Soll, sonst ÷ Vorschlag
     if (!k || !p || vs <= 0 || gesehen.has(`${p}|${k}`)) continue;
     const ist = zahl(v.werte.dauer) + (v.werte.ueberzug_grund === 'leistung' ? zahl(v.werte.ueberzug) : 0);
     if (ist <= 0 || Math.abs(ist - vs) < 0.5) continue;

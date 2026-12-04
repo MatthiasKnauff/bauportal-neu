@@ -183,7 +183,7 @@ export function Balkenplan(p: Mitte) {
   const [sollAus, setSollAus] = createSignal<boolean>(holen('bzp.sollAus', false));
   createEffect(() => merken('bzp.sollAus', sollAus()));
   const [sollFenster, setSollFenster] = createSignal<'fest' | 'zurueck' | null>(null);
-  const istZeilen = (): SollZeile[] => vorgaenge().flatMap((v) => { const t = erg().termine.get(v.id); return t ? [{ id: v.id, name: String(v.werte.name ?? ''), reihe: Number(v.werte.reihe ?? 0), anfang: t.anfang, ende: t.ende, gruppe: t.gruppe }] : []; });
+  const istZeilen = (): SollZeile[] => vorgaenge().flatMap((v) => { const t = erg().termine.get(v.id); return t ? [{ id: v.id, name: String(v.werte.name ?? ''), reihe: Number(v.werte.reihe ?? 0), anfang: t.anfang, ende: t.ende, gruppe: t.gruppe, dauer: Number(v.werte.dauer ?? 0) }] : []; });
   const vgl = createMemo(() => { const s = sollJetzt(); return s && !sollAus() ? { soll: s, ...vergleichen(sollLesen(s.werte.stand), istZeilen()) } : null; });
   // Unterbrechen wie bisher: Knopf an, dann auf die Stelle im Balken klicken, an der die Pause beginnt (Esc bricht ab)
   const [teilen, setTeilenRoh] = createSignal(false);

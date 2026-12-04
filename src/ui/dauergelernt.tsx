@@ -6,6 +6,7 @@ import { dauerGelernt, richtdauerVorschlag, vorgaengerGelernt, vorgaengerVorschl
 import { ausfuehren, lebende } from './unterbau/abgleich';
 import { darf } from './unterbau/api';
 import { geltendeVersion } from './unterbau/versionswahl';
+import { sollLesen } from '../module/bauzeitenplan/soll';
 
 /** Je Katalog-Leistung die gelernten Verhältnisse. */
 /** Plan einer Leistung: die gültige Version ihres Projekts – sonst zählt sie nicht. */
@@ -14,7 +15,13 @@ const gueltigerPlan = () => {
   const version = (projekt: string) => (gilt.has(projekt) ? gilt.get(projekt) : gilt.set(projekt, geltendeVersion(projekt, 'bauzeitenplan')?.id).get(projekt));
   return (v: { werte: Record<string, unknown> }) => { const p = String(v.werte.projekt ?? ''); return p && v.werte.version === version(p) ? String(v.werte.version) : null; };
 };
-const gelerntAlle = () => dauerGelernt(lebende('vorgang'), gueltigerPlan());
+/** Dauer einer Leistung im gültigen Soll ihrer Version (nur Soll-Stände, die die Dauer kennen). */
+const sollDauer = () => {
+  const je = new Map<string, number>();
+  for (const s of lebende('soll')) if (s.werte.gilt === true) for (const z of sollLesen(s.werte.stand)) if (z.dauer) je.set(z.id, z.dauer);
+  return (v: { id: string }) => je.get(v.id) ?? null;
+};
+const gelerntAlle = () => dauerGelernt(lebende('vorgang'), gueltigerPlan(), sollDauer());
 
 export function DauerGelernt(p: { vorlage: Zeile }): JSX.Element {
   const gelernt = createMemo(gelerntAlle);   // einmal je Karte, nicht je Zugriff

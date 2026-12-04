@@ -260,6 +260,8 @@ test('Leistungskatalog lernt die Dauer aus den Plänen (Ist ÷ Vorschlag, ab 2 P
   assert.equal(richtdauerVorschlag(10, [{ plan: 'p1', f: 1.2 }]), null, 'erst ab zwei Plänen');
   assert.equal(richtdauerVorschlag(10, [{ plan: 'p1', f: 1.02 }, { plan: 'p2', f: 1.03 }]), null, 'gerundet keine Änderung');
   assert.equal(dauerGelernt(liste, () => null).size, 0, 'ohne Plan (nicht die gültige Version) zählt nichts');
+  // wie bisher (SI-7): gibt es ein Soll mit Dauer, zählt Ist ÷ Soll
+  assert.deepEqual(dauerGelernt(liste, (x) => String(x.werte.version), (x) => (x.id === 'a' ? 8 : null)).get('estrich')![0], { plan: 'p1', f: 1.5 });
 });
 
 test('Leistungskatalog lernt von Hand dazugehängte Vorgänger (ab 2 Plänen, nicht die des Assistenten, Ablehnen merkt sich)', async () => {

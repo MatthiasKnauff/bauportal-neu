@@ -2,11 +2,11 @@
 // danach liegt dieses Soll blass unter dem laufenden Plan (Ist). Hier nur die Rechnung, ohne Oberfläche.
 import { tagAus } from './kalender';
 
-export interface SollZeile { id: string; name: string; reihe: number; anfang: string; ende: string; gruppe?: boolean }
+export interface SollZeile { id: string; name: string; reihe: number; anfang: string; ende: string; gruppe?: boolean; dauer?: number }   // dauer: Arbeitstage beim Festhalten (fürs Lernen des Katalogs)
 export interface Vergleich { art: 'neu' | 'gleich' | 'zeit'; soll?: SollZeile; tage: number }   // tage: Ende Ist − Ende Soll in Kalendertagen
 
 /** Stand zum Festhalten aus dem gerechneten Plan. */
-export const sollStand = (zeilen: SollZeile[]): string => JSON.stringify(zeilen.map((z) => ({ id: z.id, name: z.name, reihe: z.reihe, anfang: z.anfang, ende: z.ende, ...(z.gruppe ? { gruppe: true } : {}) })));
+export const sollStand = (zeilen: SollZeile[]): string => JSON.stringify(zeilen.map((z) => ({ id: z.id, name: z.name, reihe: z.reihe, anfang: z.anfang, ende: z.ende, ...(z.gruppe ? { gruppe: true } : {}), ...(z.dauer != null && !z.gruppe ? { dauer: z.dauer } : {}) })));
 export function sollLesen(text: unknown): SollZeile[] {
   try { const l = JSON.parse(String(text ?? '[]')) as SollZeile[]; return Array.isArray(l) ? l.filter((z) => z && typeof z.id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(z.anfang) && /^\d{4}-\d{2}-\d{2}$/.test(z.ende)) : []; } catch { return []; }
 }
