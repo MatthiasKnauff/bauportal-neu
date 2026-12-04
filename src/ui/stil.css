@@ -917,7 +917,7 @@ td.aktiv-zelle { outline: 2px solid var(--akzent); outline-offset: -2px; }
 .druck-blatt-kasten { position: relative; }
 /* Zeichenebene der Skizze: über dem Blatt bzw. den PDF-Seiten, nur beim Skizzieren greifbar */
 .skizzenebene { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
-.skizzenebene.an { pointer-events: auto; cursor: crosshair; } .skizzenebene.an.auswahl { cursor: default; }
+.skizzenebene.an { pointer-events: auto; cursor: crosshair; } .skizzenebene.an.auswahl { cursor: default; } .skizzenebene.an.radier { cursor: cell; }
 .skizzenebene-svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
 .ansehen-skizze { position: absolute; z-index: 3; right: calc(12 * var(--px)); top: calc(56 * var(--px)); width: calc(250 * var(--px)); max-height: calc(100% - calc(70 * var(--px))); overflow: auto; background: var(--flaeche); color: var(--text); border-radius: calc(calc(10 * var(--px)) * var(--rund)); padding: calc(12 * var(--px)); box-shadow: 0 calc(4 * var(--px)) calc(18 * var(--px)) rgba(0,0,0,.3); }   /* über der Zeichenebene (z-index 2) */
 @media (max-width: 900px) { .ansehen-skizze { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 46vh; border-radius: calc(calc(14 * var(--px)) * var(--rund)) calc(calc(14 * var(--px)) * var(--rund)) 0 0; } }

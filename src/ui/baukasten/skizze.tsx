@@ -12,10 +12,13 @@ import { StempelWahl, stempelListe } from './stempel';
 
 const ZEICHEN: Record<Form, string> = { stift: '✏️', marker: '🖍', pfeil: '↗', rechteck: '▭', wolke: '☁', kreis: '⭕', haken: '✔️', kreuz: '✖', text: 'T', bild: '✍' };
 
-/** form „auswahl“: nichts zeichnen, sondern Striche der Skizze auswählen (antippen oder Rahmen aufziehen) – nie Inhalte des PDFs. */
-export interface Werkzeug { form: Form | 'auswahl'; farbe: string; text: string; bild?: string; verhaeltnis?: number }   // verhaeltnis: Breite zu Höhe eines Stempels (sonst Unterschrift)
+/** form „auswahl“: nichts zeichnen, sondern Striche der Skizze auswählen (antippen oder Rahmen aufziehen) – nie Inhalte des PDFs.
+ *  form „radier“ (Radiergummi, Wunsch 04.12.2026 wie im PDF-Editor): über Striche wischen löscht sie beim Loslassen (nur eigene). */
+export interface Werkzeug { form: Form | 'auswahl' | 'radier'; farbe: string; text: string; bild?: string; verhaeltnis?: number }   // verhaeltnis: Breite zu Höhe eines Stempels (sonst Unterschrift)
 /** Die ausgewählten Striche (Kennungen) – eine Auswahl für die eine Fläche, auf der gerade skizziert wird. */
 export const [auswahl, setAuswahl] = createSignal<ReadonlySet<string>>(new Set());
+/** Was der Radiergummi beim Loslassen erwischt hat – die Werkzeugleiste löscht davon die eigenen (sie kennt, wem ein Strich gehört). */
+const [radiert, setRadiert] = createSignal<string[]>([]);
 /** Nach dem Setzen einer Unterschrift geht es mit dem Stift weiter. */
 export const nachStrich = (w: Werkzeug): Werkzeug => (w.form === 'bild' ? { ...w, form: 'stift', bild: undefined, verhaeltnis: undefined, text: '' } : w);
 export const WERKZEUG_AB_WERK: Werkzeug = { form: 'stift', farbe: FARBEN[0]!, text: '' };
@@ -72,6 +75,13 @@ export function Skizzenwerkzeug(p: { ziel: string; wert: Werkzeug; onWert: (w: W
     if (fremd) hinweis(`${fremd} ${fremd === 1 ? 'Strich ist' : 'Striche sind'} von jemand anderem – die bleiben.`);
     setAuswahl(new Set<string>());
   };
+  createEffect(on(radiert, (ids) => {
+    if (!ids.length) return;
+    setRadiert([]);
+    const l = alle().filter((z) => ids.includes(z.id)), eig = l.filter(istEigen), fremd = l.length - eig.length;
+    if (eig.length) loeschen(eig.map((z) => z.id), eig.length === 1 ? 'Strich wegradiert' : `${eig.length} Striche wegradiert`);
+    if (fremd) hinweis(`${fremd} ${fremd === 1 ? 'Strich ist' : 'Striche sind'} von jemand anderem – die bleiben.`);
+  }, { defer: true }));
   const taste = (e: KeyboardEvent) => {
     if ((e.key !== 'Delete' && e.key !== 'Backspace') || p.wert.form !== 'auswahl' || !auswahl().size) return;
     if ((e.target as Element | null)?.closest?.('input, textarea, [contenteditable]')) return;
@@ -80,8 +90,9 @@ export function Skizzenwerkzeug(p: { ziel: string; wert: Werkzeug; onWert: (w: W
   onMount(() => { addEventListener('keydown', taste); onCleanup(() => { removeEventListener('keydown', taste); setAuswahl(new Set<string>()); }); });
   return (
     <div class="skizze-werkzeug">
-      <FeldEingabe knoepfeKlein feld={{ name: 'form', titel: 'Werkzeug', art: 'auswahl', alsKnoepfe: true, optionen: [{ wert: 'auswahl', titel: 'Auswählen', zeichen: '⬚' }, ...WERKZEUGE.map((f) => ({ wert: f, titel: FORM_TITEL[f], zeichen: ZEICHEN[f] }))] }}
-        wert={p.wert.form} onWert={(w) => { if (w !== 'auswahl') setAuswahl(new Set<string>()); p.onWert({ ...p.wert, form: (w as Form | 'auswahl') || 'stift', bild: undefined }); }} />
+      <FeldEingabe knoepfeKlein feld={{ name: 'form', titel: 'Werkzeug', art: 'auswahl', alsKnoepfe: true, optionen: [{ wert: 'auswahl', titel: 'Auswählen', zeichen: '⬚' }, { wert: 'radier', titel: 'Radiergummi', zeichen: '🧽' }, ...WERKZEUGE.map((f) => ({ wert: f, titel: FORM_TITEL[f], zeichen: ZEICHEN[f] }))] }}
+        wert={p.wert.form} onWert={(w) => { if (w !== 'auswahl') setAuswahl(new Set<string>()); p.onWert({ ...p.wert, form: (w as Werkzeug['form']) || 'stift', bild: undefined }); }} />
+      <Show when={p.wert.form === 'radier'}><p class="still-text klein-text">Über Striche wischen – beim Loslassen sind die eigenen weg (Rückgängig holt sie zurück).</p></Show>
       <Show when={p.wert.form === 'auswahl'}>
         <p class="still-text klein-text">Einen Strich antippen oder einen Rahmen aufziehen – mit Umschalt dazu nehmen. Entf löscht die ausgewählten eigenen.</p>
         <button class="knopf" disabled={!gewaehltEigene().length} onClick={auswahlWeg}>Ausgewählte löschen{gewaehlt().length ? ` (${gewaehltEigene().length}${gewaehltEigene().length < gewaehlt().length ? ` von ${gewaehlt().length}` : ''})` : ''}</button>
@@ -149,16 +160,27 @@ export function Skizzenebene(p: { an: () => boolean; werkzeug: () => Werkzeug; s
   const zeigen = () => {   // einmal je Bild: nur der eine Strich, der gerade entsteht
     if (bild) return;
     bild = requestAnimationFrame(() => { bild = 0; if (!lauf) { live.innerHTML = ''; return; } const w = p.werkzeug(), g = lage(lauf.el);
-      if (w.form === 'auswahl') return;
+      if (w.form === 'auswahl' || w.form === 'radier') return;
       live.setAttribute('transform', `translate(${g.x} ${g.y}) scale(${g.s})`);
       live.innerHTML = strichPfad({ form: w.form, farbe: w.farbe, punkte: lauf.punkte, text: w.text, bild: w.bild }, p.dicke, p.bild); });
   };
   // Auswählen: Antippen nimmt den obersten Strich (Umschalt: dazu/weg), Aufziehen alle im Rahmen – nur Striche der Skizze
   let zug: { x: number; y: number; id: number; rahmen: HTMLDivElement; dazu: boolean } | null = null;
+  // Radiergummi: was der Zeiger berührt, wird blass; beim Loslassen geht die Liste an die Werkzeugleiste
+  let wisch: { id: number; ids: Set<string> } | null = null;
+  const wischen = (x: number, y: number) => {
+    const t = 6;
+    for (const el of fest.querySelectorAll<SVGElement>('[data-strich]')) {
+      const id = el.getAttribute('data-strich'); if (!id || wisch!.ids.has(id)) continue;
+      const b = el.getBoundingClientRect();
+      if (x >= b.left - t && x <= b.right + t && y >= b.top - t && y <= b.bottom + t) { wisch!.ids.add(id); el.style.opacity = '0.2'; }
+    }
+  };
   const runter = (ev: PointerEvent) => {
     if (!p.an() || ev.button > 0) return;
     ev.preventDefault();
     const w = p.werkzeug();
+    if (w.form === 'radier') { wisch = { id: ev.pointerId, ids: new Set() }; wischen(ev.clientX, ev.clientY); ebene.setPointerCapture(ev.pointerId); return; }
     if (w.form === 'auswahl') {
       const rahmen = document.createElement('div'); rahmen.className = 'skizze-auswahlrahmen'; document.body.appendChild(rahmen);
       zug = { x: ev.clientX, y: ev.clientY, id: ev.pointerId, rahmen, dazu: ev.shiftKey || ev.ctrlKey || ev.metaKey };
@@ -170,6 +192,7 @@ export function Skizzenebene(p: { an: () => boolean; werkzeug: () => Werkzeug; s
     ebene.setPointerCapture(ev.pointerId); zeigen();
   };
   const bewegt = (ev: PointerEvent) => {
+    if (wisch && ev.pointerId === wisch.id) { for (const e of ev.getCoalescedEvents?.() ?? [ev]) wischen(e.clientX, e.clientY); return; }
     if (zug && ev.pointerId === zug.id) {
       const l = Math.min(zug.x, ev.clientX), o = Math.min(zug.y, ev.clientY);
       Object.assign(zug.rahmen.style, { left: `${l}px`, top: `${o}px`, width: `${Math.abs(ev.clientX - zug.x)}px`, height: `${Math.abs(ev.clientY - zug.y)}px` }); return;
@@ -177,13 +200,18 @@ export function Skizzenebene(p: { an: () => boolean; werkzeug: () => Werkzeug; s
     // der eigene Zeiger für die anderen (gesendet wird ohnehin nur alle 300 ms) – auch ohne zu zeichnen, dann höchstens alle 100 ms nachgesehen
     if (p.onZeigen && p.an() && (lauf || Date.now() - zuletztGezeigt > 100)) { zuletztGezeigt = Date.now(); const a = lauf ?? ankerUnter(ev.clientX, ev.clientY); if (a) { const q = punkt(ev.clientX, ev.clientY, a.el); p.onZeigen(a.anker, q[0], q[1]); } }
     if (!lauf || ev.pointerId !== lauf.id) return;
-    const f = p.werkzeug().form; if (f === 'auswahl' || EIN_TIPP.includes(f)) return;
+    const f = p.werkzeug().form; if (f === 'auswahl' || f === 'radier' || EIN_TIPP.includes(f)) return;
     // Pfeil wie im PDF-Editor: die Spitze dort, wo man zu ziehen beginnt (im Strich liegt die Spitze am letzten Punkt)
     if (ZWEI_PUNKTE.includes(f)) { const q = punkt(ev.clientX, ev.clientY, lauf.el); lauf.punkte = f === 'pfeil' ? [q, lauf.start] : [lauf.start, q]; }
     else for (const e of ev.getCoalescedEvents?.() ?? [ev]) { const q = punkt(e.clientX, e.clientY, lauf.el), l = lauf.punkte.at(-1)!; if (Math.hypot(q[0] - l[0], q[1] - l[1]) > 0.25 * p.dicke) lauf.punkte.push(q); }
     zeigen();
   };
   const hoch = (ev: PointerEvent) => {
+    if (wisch && ev.pointerId === wisch.id) {
+      const ids = [...wisch.ids]; wisch = null;
+      for (const el of fest.querySelectorAll<SVGElement>('[data-strich]')) el.style.opacity = '';   // fremde bleiben sichtbar, eigene verschwinden mit dem Löschen
+      if (ids.length) setRadiert(ids); return;
+    }
     if (zug && ev.pointerId === zug.id) {
       const z = zug; zug = null; z.rahmen.remove();
       const r = { l: Math.min(z.x, ev.clientX), o: Math.min(z.y, ev.clientY), r: Math.max(z.x, ev.clientX), u: Math.max(z.y, ev.clientY) };
@@ -196,7 +224,7 @@ export function Skizzenebene(p: { an: () => boolean; werkzeug: () => Werkzeug; s
     }
     if (!lauf || ev.pointerId !== lauf.id) return;
     const l = lauf, w = p.werkzeug(); lauf = null; zeigen();
-    if (w.form === 'auswahl') return;
+    if (w.form === 'auswahl' || w.form === 'radier') return;
     // Unterschrift: der Kasten beginnt an der angetippten Stelle (Maß wie die Linien: beim Ausdruck rund 50 × 18 mm)
     if (w.form === 'bild') {   // Unterschrift: Kasten wie eine Unterschriftszeile; Stempel: nach seinem Seitenverhältnis, mittig an der Stelle
       const [x, y] = l.punkte[0]!, h = w.verhaeltnis ? p.dicke * 36 : p.dicke * 30, b = w.verhaeltnis ? Math.min(p.dicke * 110, h * w.verhaeltnis) : p.dicke * 83;
@@ -205,7 +233,7 @@ export function Skizzenebene(p: { an: () => boolean; werkzeug: () => Werkzeug; s
     if (!(ZWEI_PUNKTE.includes(w.form) && l.punkte.length < 2)) p.onStrich(l.anker, { form: w.form, farbe: w.farbe, punkte: l.punkte, ...(w.form === 'text' ? { text: w.text.trim() } : {}) });
   };
   return (
-    <div class="skizzenebene" classList={{ an: p.an(), auswahl: p.werkzeug().form === 'auswahl' }} ref={ebene} style={{ 'touch-action': p.an() ? 'none' : 'auto' }}
+    <div class="skizzenebene" classList={{ an: p.an(), auswahl: p.werkzeug().form === 'auswahl', radier: p.werkzeug().form === 'radier' }} ref={ebene} style={{ 'touch-action': p.an() ? 'none' : 'auto' }}
       onPointerDown={runter} onPointerMove={bewegt} onPointerUp={hoch} onPointerCancel={hoch} aria-hidden="true">
       <svg class="skizzenebene-svg"><g ref={fest} /><g ref={live} /></svg>
     </div>

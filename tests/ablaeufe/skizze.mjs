@@ -162,6 +162,14 @@ await d.getByRole('button', { name: /^Ausgewählte löschen/ }).click(); await a
 ok((await striche()).length === zahl0, 'Ausgewählte gelöscht');
 await a.mouse.click(x - 300, y + 30); await a.waitForTimeout(300);
 ok(!/class="skizze-wahl"/.test(await ebene()), 'ins Leere getippt: nichts ausgewählt, nichts vom PDF');
+// Radiergummi (Wunsch 04.12.2026): über die Striche wischen – beim Loslassen weg, Rückgängig holt beide in einem Schritt
+await d.getByRole('radio', { name: /^Stift/ }).click();
+for (const dy of [320, 360]) { await a.mouse.move(x + 60, y + dy); await a.mouse.down(); for (let i = 1; i <= 5; i++) await a.mouse.move(x + 60 + i * 15, y + dy + (i % 2) * 4); await a.mouse.up(); await a.waitForTimeout(400); }
+await d.getByRole('radio', { name: 'Radiergummi' }).click();
+await a.mouse.move(x + 90, y + 300); await a.mouse.down(); await a.mouse.move(x + 90, y + 380, { steps: 12 }); await a.mouse.up(); await a.waitForTimeout(500);
+ok((await striche()).length === zahl0, 'Radiergummi: beide Striche weggewischt');
+await a.keyboard.press('Control+z'); await a.waitForTimeout(500);
+ok((await striche()).length === zahl0 + 2, 'Rückgängig holt beide in einem Schritt zurück');
 
 // aufräumen: die Striche dieses Ablaufs weg
 await d.getByRole('button', { name: 'Alle meine Striche löschen' }).click(); await a.waitForTimeout(600);
