@@ -925,7 +925,7 @@ td.aktiv-zelle { outline: 2px solid var(--akzent); outline-offset: -2px; }
 .karte.ohne-rahmen { flex: 1; min-height: 0; width: auto; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
 .karte-inhalt.ohne-rand { padding: 0; border-width: 0; display: flex; flex-direction: column; min-height: 0; }
 .karte-reiter-zwecke { margin-left: auto; display: inline-flex; align-self: center; }
-.karte-reiter { display: flex; gap: 2px; padding: 0 calc(12 * var(--px)); border-bottom: 1px solid var(--rand); }
+.karte-reiter { display: flex; flex-wrap: wrap; gap: 0 2px; padding: 0 calc(12 * var(--px)); border-bottom: 1px solid var(--rand); }
 .karte-reiter button[role="tab"] { border: 0; background: transparent; padding: calc(8 * var(--px)) calc(10 * var(--px)); cursor: pointer; color: var(--text-still); border-bottom: 2px solid transparent; font-weight: 600; }
 .karte-reiter button[role="tab"][aria-selected="true"] { color: var(--akzent); border-bottom-color: var(--akzent); }
 /* Abschnitte wie bisher (Projektdaten, Ausschreibungsdaten): Kopf mit Titel und rechts kurz, was drinsteht */
