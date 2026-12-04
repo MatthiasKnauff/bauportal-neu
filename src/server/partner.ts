@@ -16,6 +16,7 @@ import type { Druckzeile } from '../module/bauzeitenplan/druck';
 import { freigabeDateien, freigabeOptionen, planFuerPartner, tabellenstand, type Planquelle, type Tabellenstand } from '../module/projekte/freigabe';
 import { dateiZiel, strichVonAussen } from '../kern/skizze';
 import { stricheAuf } from './skizzen';
+import { bildPruefen } from './bild';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { SYSTEM, tabelle, type Db } from './db';
@@ -138,12 +139,16 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     const striche = await stricheAuf(db, register, String(x.g.f.projekt), dateiZiel(x.d.pfad), (w) => w.partner === x.g.id);
     return reply.header('cache-control', 'no-store').send({ name: x.d.name, wer: String(x.g.f.name ?? ''), striche });
   });
-  app.post('/partner/:s/striche/:i', async (req, reply) => {
+  app.post('/partner/:s/striche/:i', { bodyLimit: 700 * 1024 }, async (req, reply) => {
     if (fremd(req)) return reply.code(403).send({ fehler: 'Aufruf von fremder Seite abgelehnt' });
     const q = req.params as { s: string; i: string }, x = await scribbeln(q.s, q.i);
     if (!x) return reply.code(404).send({ fehler: 'Dieser Link gilt nicht (mehr)' });
-    const st = strichVonAussen((req.body ?? {}) as Record<string, unknown>);
+    const b = (req.body ?? {}) as Record<string, unknown>;
+    // Foto, Stempel, Unterschrift aus dem PDF-Editor einer Partner:in – wie beim Editor des Büros (pdfeditor.ts) als Bild in kern_bild
+    const png = b.form === 'bild' ? bildPruefen(Buffer.from(String(b.png ?? ''), 'base64')) : null, bild = png ? randomUUID() : undefined;
+    const st = strichVonAussen(b, bild);
     if (!st) return reply.code(400).send({ fehler: 'Dieser Strich lässt sich nicht speichern' });
+    if (png) await db.query('insert into kern_bild (id, von, bild) values ($1, $2, $3)', [bild, SYSTEM.id, png]);
     const id = randomUUID();
     await vorgangAusfuehren(db, register, SYSTEM, [{ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'partner', objekt: 'skizzenstrich', art: 'anlegen', objektId: id, werte: {
       projekt: String(x.g.f.projekt), ziel: dateiZiel(x.d.pfad), ...st, von: null, partner: x.g.id, zeit: new Date().toISOString() } }]);

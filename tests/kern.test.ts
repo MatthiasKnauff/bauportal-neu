@@ -3515,6 +3515,21 @@ test('PDF-Editor verbinden: Prüfzahl, Schlüssel genau einmal, nur Editor-Wege,
     const ru = (await app.inject({ method: 'GET', url: dr.runde })).json() as { leute: { id: string; stand: string; ich: boolean }[]; link: string };
     assert.deepEqual(ru.leute.map((x) => [x.id, x.stand, x.ich]), [[leitung.id, 'dabei', true], [mit.id, 'eingeladen', false]]);
     assert.match(ru.link, /\?skizze=datei%3APl%C3%A4ne%2FAnsicht%20Nord\.pdf&projekt=/);
+    // Link für Partner:innen aus dem Editor (04.12.2026): eine Freigabe des Partnerportals nur für diesen Plan, zurückziehbar
+    assert.deepEqual((ru as unknown as { freie: unknown[] }).freie, []);
+    const plk = await app.inject({ method: 'POST', url: dr.runde, payload: { tage: 7 } }); assert.equal(plk.statusCode, 200, plk.body);
+    const pjk = plk.json() as { neu: { id: string; link: string; bis: string }; freie: { id: string; von: string; link: string }[] };
+    assert.match(pjk.neu.link, /\/partner\/[A-Za-z0-9_-]{24,64}\/skizze\/0$/);
+    assert.deepEqual(pjk.freie.map((f) => [f.id, f.von, f.link]), [[pjk.neu.id, leitung.name, pjk.neu.link]]);
+    const psk = new URL(pjk.neu.link).pathname;
+    const pstk = await app.inject({ method: 'POST', url: psk.replace('/skizze/', '/striche/'), payload: { anker: 'ziel:seite:1', form: 'haken', farbe: '#2b8a3e', punkte: [[100, 100]] } });
+    assert.equal(pstk.statusCode, 200, pstk.body);
+    assert.equal((await db.query('select ziel from o_skizzenstrich where id = $1', [(pstk.json() as { id: string }).id])).rows[0].ziel, 'datei:Pläne/Ansicht Nord.pdf', 'derselbe Plan');
+    const gast = ((await app.inject({ method: 'GET', url: dr.runde })).json() as { leute: { id: string; gast: boolean; stand: string }[] }).leute.find((x) => x.gast);
+    assert.deepEqual([gast?.id, gast?.stand], [pjk.neu.id, 'war dabei'], 'Partner:in als Gast in der Runde');
+    const pwk = await app.inject({ method: 'DELETE', url: dr.runde, payload: { id: pjk.neu.id } }); assert.equal(pwk.statusCode, 200, pwk.body);
+    assert.deepEqual((pwk.json() as { freie: unknown[] }).freie, []);
+    assert.equal((await app.inject({ method: 'GET', url: psk.replace('/skizze/', '/striche/') })).statusCode, 404, 'zurückgezogen');
     // eigene Datei vom Rechner teilen (Wunsch 04.12.2026): als Dokument im Projekt (Testserver: im Speicher des Bauportals), gleicher Inhalt nur einmal
     const pdf = Buffer.from('%PDF-1.4\n% Probe\n%%EOF\n'), jpg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
     const teilen = () => app.inject({ method: 'POST', url: '/pdfeditor/konto/teilen', headers: auth, payload: { projekt: p, name: 'Skizze Treppe.pdf', inhalt: pdf.toString('base64'), vorschau: jpg.toString('base64') } });
