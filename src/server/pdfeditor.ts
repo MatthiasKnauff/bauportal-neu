@@ -20,6 +20,7 @@ import { Ablehnung } from './protokoll';
 import { geprueft, signieren } from './signatur';
 import { befehlAusfuehren } from './protokoll';
 import { stricheAuf } from './skizzen';
+import { einladen } from './skizze';
 import type { Db } from './db';
 
 const DAUER = 10 * 3600;   // Sekunden, die ein Schlüssel gilt (ein Arbeitstag, wie Office)
@@ -182,7 +183,8 @@ export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Mod
   app.get(PFAD, async (req, reply) => {
     const d = await schluessel(req), t = `?t=${encodeURIComponent(String((req.query as { t?: string }).t))}`;
     if (!d) return nicht(reply);
-    return reply.header('cache-control', 'no-store').send({ name: name(d), wer: d.n, pdf: `${PFAD}/datei${t}`, striche: `${PFAD}/striche${t}`, bild: `${PFAD}/bild${t}` });
+    return reply.header('cache-control', 'no-store').send({ name: name(d), wer: d.n, pdf: `${PFAD}/datei${t}`, striche: `${PFAD}/striche${t}`, bild: `${PFAD}/bild${t}`,
+      kollegen: `${PFAD}/kollegen${t}`, einladen: `${PFAD}/einladen${t}` });
   });
   app.get(`${PFAD}/datei`, async (req, reply) => {
     const d = await schluessel(req);
@@ -218,6 +220,18 @@ export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Mod
     await befehlAusfuehren(db, register, { id: d.u, name: d.n }, { id: randomUUID(), herkunft: 'pdfeditor', objekt: 'skizzenstrich', art: 'loeschen', objektId: id });
     e.nachBefehlen();
     return { ok: true };
+  });
+  // Kolleg:innen zum Mitskizzieren einladen – dieselbe Einladung wie auf der Webseite (skizze.ts)
+  app.get(`${PFAD}/kollegen`, async (req, reply) => {
+    const d = await schluessel(req);
+    if (!d) return nicht(reply);
+    const z = (await db.query('select id, name from o_benutzer where not geloescht and not gesperrt and id <> $1 order by name', [d.u])).rows;
+    return reply.header('cache-control', 'no-store').send({ kollegen: z.map((x) => ({ id: String(x.id), name: String(x.name ?? '') })) });
+  });
+  app.post(`${PFAD}/einladen`, async (req, reply) => {
+    const d = await schluessel(req);
+    if (!d) return nicht(reply);
+    return einladen(e, { id: d.u, name: d.n }, { an: (req.body as { an?: unknown } | null)?.an, ziel: ziel(d), projekt: d.p, name: name(d) });
   });
   // Bilder (Unterschriften, Stempel) auf diesem Plan – nur, wenn ein Strich des Plans darauf zeigt
   app.get(`${PFAD}/bild/:id`, async (req, reply) => {

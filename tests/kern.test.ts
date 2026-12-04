@@ -3492,6 +3492,14 @@ test('PDF-Editor verbinden: Prüfzahl, Schlüssel genau einmal, nur Editor-Wege,
     assert.equal(ein.length, 1); assert.deepEqual([ein[0]!.pfad, ein[0]!.von, ein[0]!.projekt], ['Pläne/Ansicht Nord.pdf', mit.name, p]);
     assert.equal((await app.inject({ method: 'POST', url: `/pdfeditor/konto/einladungen/${ein[0]!.id}/erledigt`, headers: auth, payload: {} })).statusCode, 200);
     assert.equal(((await app.inject({ method: 'GET', url: '/pdfeditor/konto/einladungen', headers: auth })).json() as { einladungen: unknown[] }).einladungen.length, 0);
+    // aus dem Editor einladen (Wunsch 04.12.2026): dieselbe Einladung wie auf der Webseite, die Kollegin sieht sie
+    const dd = (await app.inject({ method: 'GET', url: a.pathname + a.search })).json() as { kollegen: string; einladen: string };
+    const kol = ((await app.inject({ method: 'GET', url: dd.kollegen })).json() as { kollegen: { id: string; name: string }[] }).kollegen;
+    assert.ok(kol.some((k) => k.id === mit.id) && !kol.some((k) => k.id === leitung.id), 'Kolleg:innen ohne mich');
+    assert.deepEqual((await app.inject({ method: 'POST', url: dd.einladen, payload: { an: [mit.id] } })).json(), { eingeladen: 1 });
+    const zuMir = (await db.query('select von, ziel, projekt from o_skizze_einladung where an = $1 and not geloescht', [mit.id])).rows;
+    assert.deepEqual(zuMir.map((x) => [x.von, x.ziel, x.projekt]), [[leitung.id, 'datei:Pläne/Ansicht Nord.pdf', p]]);
+    assert.equal((await app.inject({ method: 'POST', url: dd.einladen + 'x', payload: { an: [mit.id] } })).statusCode, 404, 'falscher Schlüssel');
     // unter Mein Konto sichtbar und trennbar – danach gilt der Schlüssel nicht mehr
     const ger = (await app.inject({ method: 'GET', url: '/api/pdfeditor/geraete', headers: { cookie } })).json() as { id: string; name: string }[];
     assert.deepEqual(ger.map((g) => g.name), ['Büro-PC']);

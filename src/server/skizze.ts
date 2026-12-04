@@ -13,23 +13,29 @@ export interface Skizzenzeiger { von: string; name: string; anker: string; x: nu
 const ZEIGER = new Map<string, Map<string, Skizzenzeiger & { zeit: number }>>();   // je Ziel, je Person
 const DABEI = new Map<string, Map<string, { von: string; name: string; zeit: number }>>();   // wer gerade mitskizziert (je Ziel, je Person) – auch ohne Bewegung
 
+/** Einladen (wie bisher): je Person eine Einladung nur für sie – sie sieht sie in jeder App („Mitmachen · Später“) und im PDF-Editor.
+ *  Das Programm legt sie an, weil niemand Einträge für eine andere Person schreiben darf; eine noch offene Einladung auf dasselbe Blatt
+ *  wird erneuert, nicht verdoppelt. Benutzt von der Webseite und vom PDF-Editor (pdfeditor.ts). */
+export async function einladen(e: { db: Db; register: Modulregister; nachBefehlen: () => void }, wer: { id: string; name: string },
+  b: { an: unknown; ziel: string; projekt: string | null; name: string }): Promise<{ eingeladen: number }> {
+  const ziel = b.ziel.slice(0, 600), name = b.name.slice(0, 200);
+  if (!/^(druck|datei):/.test(ziel)) throw new Ablehnung('Worauf skizziert wird, fehlt');
+  const an = [...new Set((Array.isArray(b.an) ? b.an : []).map(String))].filter((x) => x !== wer.id);
+  if (!an.length) throw new Ablehnung('Bitte jemanden auswählen');
+  const da = (await e.db.query('select id from "o_benutzer" where id = any($1) and not geloescht and not gesperrt', [an])).rows.map((z) => String(z.id));
+  const offen = (await e.db.query('select id, an from "o_skizze_einladung" where ziel = $1 and an = any($2) and not geloescht and erledigt is not true', [ziel, da])).rows as { id: string; an: string }[];
+  const zeit = new Date().toISOString();
+  const befehle: Befehl[] = da.map((uid): Befehl => { const alt = offen.find((x) => x.an === uid);
+    return { id: randomUUID(), objekt: 'skizze_einladung', art: alt ? 'aendern' as const : 'anlegen' as const, objektId: alt?.id ?? randomUUID(), gesehen: ALLES_GESEHEN,
+      werte: alt ? { von: wer.id, zeit, name } : { an: uid, von: wer.id, ziel, projekt: b.projekt, name, zeit, erledigt: false } }; });
+  if (befehle.length) { await vorgangAusfuehren(e.db, e.register, { ...SYSTEM, name: wer.name }, befehle); e.nachBefehlen(); }
+  return { eingeladen: da.length };
+}
+
 export function skizzeRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nachBefehlen: () => void; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
-  // Einladen (wie bisher): je Person eine Einladung nur für sie – sie sieht sie in jeder App („Mitmachen · Später“). Das Programm legt sie an,
-  // weil niemand Einträge für eine andere Person schreiben darf; eine noch offene Einladung auf dasselbe Blatt wird erneuert, nicht verdoppelt.
   app.post('/api/skizze/einladen', { preHandler: e.nurAngemeldet }, async (req) => {
     const b = (req.body ?? {}) as { an?: unknown; ziel?: unknown; projekt?: unknown; name?: unknown };
-    const ziel = String(b.ziel ?? '').slice(0, 600), name = String(b.name ?? '').slice(0, 200), projekt = String(b.projekt ?? '') || null, wer = req.benutzer!;
-    if (!/^(druck|datei):/.test(ziel)) throw new Ablehnung('Worauf skizziert wird, fehlt');
-    const an = [...new Set((Array.isArray(b.an) ? b.an : []).map(String))].filter((x) => x !== wer.id);
-    if (!an.length) throw new Ablehnung('Bitte jemanden auswählen');
-    const da = (await e.db.query('select id from "o_benutzer" where id = any($1) and not geloescht and not gesperrt', [an])).rows.map((z) => String(z.id));
-    const offen = (await e.db.query('select id, an from "o_skizze_einladung" where ziel = $1 and an = any($2) and not geloescht and erledigt is not true', [ziel, da])).rows as { id: string; an: string }[];
-    const zeit = new Date().toISOString();
-    const befehle: Befehl[] = da.map((uid): Befehl => { const alt = offen.find((x) => x.an === uid);
-      return { id: randomUUID(), objekt: 'skizze_einladung', art: alt ? 'aendern' as const : 'anlegen' as const, objektId: alt?.id ?? randomUUID(), gesehen: ALLES_GESEHEN,
-        werte: alt ? { von: wer.id, zeit, name } : { an: uid, von: wer.id, ziel, projekt, name, zeit, erledigt: false } }; });
-    if (befehle.length) { await vorgangAusfuehren(e.db, e.register, { ...SYSTEM, name: wer.name }, befehle); e.nachBefehlen(); }
-    return { eingeladen: da.length };
+    return einladen(e, req.benutzer!, { an: b.an, ziel: String(b.ziel ?? ''), projekt: String(b.projekt ?? '') || null, name: String(b.name ?? '') });
   });
   // eigenen Zeiger setzen (oder mit leerem Anker zurücknehmen) – Antwort: die Zeiger der anderen auf diesem Ziel
   app.post('/api/skizze/zeiger', { preHandler: e.nurAngemeldet }, async (req) => {
