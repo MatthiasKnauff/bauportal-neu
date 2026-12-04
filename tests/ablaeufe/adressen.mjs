@@ -17,7 +17,7 @@ for (const [n, t] of [['Dachbau Krause GmbH', '0201 55555'], ['dachbau krause', 
 await a.getByRole('button', { name: 'Karten' }).click();
 await a.locator('.kachelliste-eintrag').first().waitFor();
 ok(await a.locator('.kachelliste-eintrag').count() === 6, 'Kacheln: alle Kontakte (mit der Bauherr:in des Musterprojekts)');
-await a.locator('.kachelliste-eintrag', { hasText: 'Dachbau Krause GmbH' }).click();
+await a.locator('.kachelliste-eintrag', { hasText: 'Dachbau Krause GmbH' }).locator('strong').first().click();   // auf den Namen – die Links (☎ ✉ 🧭) wählen nicht
 ok(await a.locator('.karte h2').innerText() === 'Dachbau Krause GmbH', 'Kachel öffnet die Karte');
 ok(await a.locator('.kachelliste-eintrag', { hasText: 'Dachbau Krause GmbH' }).locator('a[href^="tel:"]').count() === 1, 'Telefon zum Antippen');
 await a.screenshot({ path: '/tmp/pruef/adressen-kacheln.png' });
