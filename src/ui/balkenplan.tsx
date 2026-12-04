@@ -12,8 +12,9 @@ import { spaltenwahl, zusatzMessen, spaltenZiehbar } from './baukasten/spalten';
 import { zeilenwahl } from './baukasten/zeilenwahl';
 import { Ebenen, astKlappen, Klappe, Ordner } from './baukasten/baum';
 import { Spaltenfeld } from './baukasten/spaltenfeld';
-import { For, Show, createEffect, createMemo, createResource, createSelector, createSignal, onCleanup, onMount, untrack } from 'solid-js';
+import { For, Show, createEffect, createMemo, createResource, createSelector, createSignal, on, onCleanup, onMount, untrack } from 'solid-js';
 import { unwrap } from 'solid-js/store';
+import { karteImFenster, setKarteImFenster } from './kartendialog';
 import type { Vorlage as KernVorlage, Zeile } from '../kern/befehl';
 import type { Wert } from '../kern/modell';
 import { BUNDESLAENDER, MONATE_KURZ as MONATE, datumLesen, isoAus, kurz, tagAus, tagname, wochentag } from '../module/bauzeitenplan/kalender';
@@ -88,6 +89,8 @@ export function Balkenplan(p: Mitte) {
   const L_ = (): L[] => links().map((l) => ({ id: l.id, von: String(l.werte.von), nach: String(l.werte.nach), art: (l.werte.art || 'ea') as Art, abstand: Number(l.werte.abstand ?? 0),
     vonAbschnitt: l.werte.von_abschnitt == null ? null : Number(l.werte.von_abschnitt), nachAbschnitt: l.werte.nach_abschnitt == null ? null : Number(l.werte.nach_abschnitt) }));
   const zu = () => ({ projekt: z().projekt, version: z().version });
+  // Version gewechselt: ein offenes Fenster „Leistungsinformationen“ einer Leistung der anderen Version schließt (es gehört zu jener Version)
+  createEffect(on(() => z().version, (v) => { const k = untrack(karteImFenster); if (k?.objekt === 'vorgang' && sicht.vorgang?.[k.id]?.werte.version !== v) setKarteImFenster(null); }, { defer: true }));
 
   // Ansicht: eingeklappte Gruppen, Zoom, Pfeile, kritischer Weg, automatisch verknüpfen – je Gerät gemerkt
   const schl = () => `bzp.${z().version}`;
