@@ -3340,7 +3340,16 @@ test('PDF-Editor: Schlüssel je Plan und Person, Striche lesen/anlegen/löschen,
     const neu = await app.inject({ method: 'POST', url: d.striche, payload: { anker: 'ziel:seite:1', form: 'wolke', farbe: '#e0322b', punkte: [[10.04, 20], [300, 400]] } });
     assert.equal(neu.statusCode, 200);
     const eigen = (neu.json() as { id: string }).id;
-    assert.equal((await app.inject({ method: 'POST', url: d.striche, payload: { anker: 'ziel:seite:1', form: 'bild', punkte: [[1, 1], [2, 2]] } })).statusCode, 400, 'keine Unterschriften von außen');
+    assert.equal((await app.inject({ method: 'POST', url: d.striche, payload: { anker: 'ziel:seite:1', form: 'bild', punkte: [[1, 1], [2, 2]] } })).statusCode, 409, 'Bild ohne PNG abgelehnt');
+    // Foto, Stempel, Unterschrift aus dem Editor (04.12.2026): PNG als Base64, zurück über /bild/<Kennung>
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(200, 7)]);
+    const bildNeu = await app.inject({ method: 'POST', url: d.striche, payload: { anker: 'ziel:seite:1', form: 'bild', farbe: '#111111', punkte: [[10, 10], [80, 40]], png: png.toString('base64') } });
+    assert.equal(bildNeu.statusCode, 200, 'Bild aus dem Editor angenommen');
+    const bildStrich = ((await app.inject({ method: 'GET', url: d.striche })).json() as { striche: { id: string; werte: Record<string, unknown> }[] }).striche.find((s) => s.id === (bildNeu.json() as { id: string }).id)!;
+    assert.equal(bildStrich.werte.form, 'bild');
+    const bildZurueck = await app.inject({ method: 'GET', url: mitId(basis.replace('?', '/bild?'), String(bildStrich.werte.bild)) });
+    assert.ok(bildZurueck.statusCode === 200 && Buffer.compare(bildZurueck.rawPayload, png) === 0, 'dasselbe PNG zurück');
+    assert.equal((await app.inject({ method: 'DELETE', url: mitId(d.striche, bildStrich.id) })).statusCode, 200);
     assert.equal((await app.inject({ method: 'POST', url: d.striche, payload: { anker: 'druck:x', form: 'stift', punkte: [[1, 1]] } })).statusCode, 400, 'nur Seiten eines PDFs');
     // ein Strich einer Kollegin auf demselben Plan
     const fremd = randomUUID();

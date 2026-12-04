@@ -7,6 +7,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Modulregister } from '../kern/modul';
 import { dateiZiel, strichVonAussen } from '../kern/skizze';
+import { bildPruefen } from './bild';
 import { istKennung } from '../kern/modell';
 import type { Benutzer } from './anmeldung';
 import { editorBenutzer, editorTrennen, editorVerbinden, istAktiv } from './anmeldung';
@@ -239,11 +240,15 @@ export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Mod
     dabeiMelden(ziel(d), { id: d.u, name: d.n });   // der Editor fragt laufend nach: so sehen alle, dass die Person dabei ist
     return reply.header('cache-control', 'no-store').send({ name: name(d), wer: d.n, striche: await stricheAuf(db, register, d.p, ziel(d), (w) => w.von === d.u) });
   });
-  app.post(`${PFAD}/striche`, async (req, reply) => {
+  app.post(`${PFAD}/striche`, { bodyLimit: 700 * 1024 }, async (req, reply) => {
     const d = await schluessel(req);
     if (!d) return nicht(reply);
-    const st = strichVonAussen((req.body ?? {}) as Record<string, unknown>);
+    const b = (req.body ?? {}) as Record<string, unknown>;
+    // Foto, Stempel, Unterschrift aus dem Editor (04.12.2026): das PNG kommt als Base64 mit und liegt wie eine Unterschrift in kern_bild
+    const png = b.form === 'bild' ? bildPruefen(Buffer.from(String(b.png ?? ''), 'base64')) : null, bild = png ? randomUUID() : undefined;
+    const st = strichVonAussen(b, bild);
     if (!st) return reply.code(400).send({ fehler: 'Dieser Strich lässt sich nicht speichern' });
+    if (png) await db.query('insert into kern_bild (id, von, bild) values ($1, $2, $3)', [bild, d.u, png]);
     const id = randomUUID();
     await befehlAusfuehren(db, register, { id: d.u, name: d.n }, { id: randomUUID(), herkunft: 'pdfeditor', objekt: 'skizzenstrich', art: 'anlegen', objektId: id,
       werte: { projekt: d.p, ziel: ziel(d), ...st, von: d.u, zeit: new Date().toISOString() } });

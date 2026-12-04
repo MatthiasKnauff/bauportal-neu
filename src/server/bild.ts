@@ -9,7 +9,8 @@ import { istKennung } from '../kern/modell';
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const GROESSE = 400 * 1024;
-const pruefen = (b: unknown): Buffer => {
+/** PNG prüfen (Kopf, Größe) – für Unterschriften, Bilder der Skizze und Bilder aus dem PDF-Editor */
+export const bildPruefen = (b: unknown): Buffer => {
   if (!Buffer.isBuffer(b) || b.length < 100 || b.length > GROESSE || !b.subarray(0, 8).equals(PNG)) throw new Ablehnung('Die Unterschrift fehlt oder ist zu groß');
   return b;
 };
@@ -26,7 +27,7 @@ export function bildRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: (re
   // ein Bild ablegen (gezeichnet oder Foto der Unterschrift) – Antwort: seine Kennung für den Skizzenstrich
   app.post('/api/bild', { preHandler: e.nurAngemeldet, bodyLimit: GROESSE }, async (req) => {
     const id = randomUUID();
-    await e.db.query('insert into kern_bild (id, von, bild) values ($1, $2, $3)', [id, req.benutzer!.id, pruefen(req.body)]);
+    await e.db.query('insert into kern_bild (id, von, bild) values ($1, $2, $3)', [id, req.benutzer!.id, bildPruefen(req.body)]);
     return { id };
   });
   app.get('/api/bild/:id', { preHandler: e.nurAngemeldet }, async (req, reply) => {
@@ -42,7 +43,7 @@ export function bildRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: (re
     return reply.header('content-type', 'image/png').header('x-content-type-options', 'nosniff').header('cache-control', 'no-store').send(r.bild);
   });
   app.post('/api/konto/unterschrift', { preHandler: e.nurAngemeldet, bodyLimit: GROESSE }, async (req) => {
-    await e.db.query('insert into kern_unterschrift (benutzer_id, bild) values ($1, $2) on conflict (benutzer_id) do update set bild = excluded.bild, geaendert = now()', [req.benutzer!.id, pruefen(req.body)]);
+    await e.db.query('insert into kern_unterschrift (benutzer_id, bild) values ($1, $2) on conflict (benutzer_id) do update set bild = excluded.bild, geaendert = now()', [req.benutzer!.id, bildPruefen(req.body)]);
     return { ok: true };
   });
   app.post('/api/konto/unterschrift/weg', { preHandler: e.nurAngemeldet }, async (req) => {
