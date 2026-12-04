@@ -94,7 +94,7 @@ const aussen = await a.locator(Z).count();
 ok(aussen > 0 && aussen < vorher, `Chip „außen“ filtert: ${aussen} von ${vorher}`);
 ok(await L.locator('.filterkasten').count() === 1, 'Filterkasten „Lage“ steht oben');
 const summe = await a.locator('.platz-mitte tfoot .summenzeile').innerText();
-ok(summe.includes('Summe (2)') && summe.includes('38,5') && summe.includes('m²'), 'vorläufige Summe der Menge: ' + summe.replace(/\s+/g, ' '));
+ok(summe.includes(`Summe (${aussen})`) && summe.includes('38,5') && summe.includes('m²'), 'vorläufige Summe der Menge: ' + summe.replace(/\s+/g, ' '));   // die zwei Außenwände (38,5 m²), dazu das Fenster in der Außenwand
 await L.locator('.filterwert-text').first().click();
 ok(await a.locator(Z).count() === vorher - aussen, 'Klick auf den Wert: NICHT außen');
 await L.locator('.filterwert-text').first().click();
@@ -117,7 +117,7 @@ await d.getByLabel('Gewerk').fill('Rohbau');
 ok(await d.locator('.sammel-feld.geaendert').count() === 1 && (await d.locator('.sammel-zahl').innerText()).includes('1 Feld'), 'geändertes Feld markiert');
 await a.screenshot({ path: '/tmp/pruef/sammel-2.png' });
 await d.getByRole('button', { name: /Bei allen .* übernehmen/ }).click();
-await a.getByText(/Gewerk geändert – 2 Bauteile/).first().waitFor();
+await a.getByText(new RegExp(`Gewerk geändert – ${aussen} Bauteile`)).first().waitFor();
 
 await a.locator(Z).first().click();
 ok(await a.locator('.karte').getByLabel('Gewerk').inputValue() === 'Rohbau', 'Gewerk steht im Bauteil');

@@ -4,6 +4,7 @@ import sys
 import tempfile
 
 os.environ["DIENST_SCHLUESSEL"] = "test"
+import numpy  # noqa: E402
 import ifcopenshell  # noqa: E402
 import ifcopenshell.api  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -35,10 +36,13 @@ def testdatei(pfad: str, og_wand_laenge: float = 6.0, mit_tuer: bool = True) -> 
         run("spatial.assign_container", f, products=[e], relating_structure=etagen[etage])
         return e
 
-    def wand(name, etage, laenge, aussen, flaeche=None):
+    def wand(name, etage, laenge, aussen, flaeche=None, lage=(0.0, 0.0, 0.0)):
         w = bauteil("IfcWall", name, etage)
         rep = run("geometry.add_wall_representation", f, context=koerper, length=laenge, height=2.75, thickness=0.365)
         run("geometry.assign_representation", f, product=w, representation=rep)
+        # eigene Lage je Wand (m): sonst lägen alle im Ursprung übereinander – im 3D-Bild in derselben Ebene, ein Klick träfe mal die eine, mal die andere
+        matrix = numpy.eye(4); matrix[0:3, 3] = lage
+        run("geometry.edit_object_placement", f, product=w, matrix=matrix)
         p = run("pset.add_pset", f, product=w, name="Pset_WallCommon")
         run("pset.edit_pset", f, pset=p, properties={"IsExternal": aussen, **({"LoadBearing": True} if aussen else {})})
         if flaeche:
@@ -52,8 +56,8 @@ def testdatei(pfad: str, og_wand_laenge: float = 6.0, mit_tuer: bool = True) -> 
         schicht = run("material.add_layer", f, layer_set=schichten, material=run("material.add_material", f, name=name))
         run("material.edit_layer", f, layer=schicht, attributes={"LayerThickness": dicke})
     run("material.assign_material", f, products=[aw], type="IfcMaterialLayerSetUsage", material=schichten)
-    wand("Innenwand Flur", "EG", 4.0, False)                 # ohne Mengenangabe: Fläche aus der Geometrie
-    wand("Außenwand OG", "OG", og_wand_laenge, True)
+    wand("Innenwand Flur", "EG", 4.0, False, lage=(2.0, 3.0, 0.0))   # ohne Mengenangabe: Fläche aus der Geometrie
+    wand("Außenwand OG", "OG", og_wand_laenge, True, lage=(0.0, 0.0, 2.85))
     decke = bauteil("IfcSlab", "Decke über EG", "EG", predefined_type="FLOOR")
     q = run("pset.add_qto", f, product=decke, name="Qto_SlabBaseQuantities")
     run("pset.edit_qto", f, qto=q, properties={"NetArea": 96.5})
