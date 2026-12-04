@@ -135,6 +135,22 @@ ok(await a.locator('.hinweis.fehler').count() >= 1, 'unlesbarer Rechenweg: Meldu
   await a.locator('.am-karte').getByRole('button', { name: /nächste/ }).click(); await a.waitForTimeout(300);
   ok(/01\.0020/.test(await a.locator('.am-karte').innerText()) && /01\.0020/.test(await a.locator('.lvt-zeilen .lvt-zeile.gewaehlt').first().innerText()), 'nächste ▶: Karte und Markierung im Baum auf 01.0020');
   await a.keyboard.press('Alt+ArrowUp'); await a.waitForTimeout(300); ok(/^\s*01\.0010/.test(await a.locator('.am-karte').innerText()), 'Alt+↑: wieder 01.0010'); }
+// Aus dem Raumbuch (wie bisher): Räume des Gebäudemodells → je Raum eine Aufmaßzeile; Rückgängig nimmt alle in einem Schritt zurück
+{ const ver = id(), geb = id(), gs = id();
+  await fetch(B + '/api/befehle', { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ befehle: [
+    an('version', { projekt, bereich: 'gebaeudemodell', name: 'Plan 1', gueltig: true }, ver), an('gebaeude', { projekt, version: ver, name: 'Haus' }, geb),
+    an('geschoss', { projekt, version: ver, gebaeude: geb, name: 'EG' }, gs),
+    an('raum', { projekt, version: ver, geschoss: gs, nummer: '0.01', name: 'Wohnen', flaeche: 20, hoehe: 2.5 }), an('raum', { projekt, version: ver, geschoss: gs, nummer: '0.02', name: 'Bad', flaeche: 12.5, hoehe: 2.5 })] }) });
+  await a.waitForTimeout(1500);
+  const vorher = await a.locator('.am-zeilen input[aria-label="Rechenweg"]').count();
+  await a.locator('.am-karte').getByRole('button', { name: 'Aus dem Raumbuch …' }).click();
+  const f = a.getByRole('dialog', { name: 'Aus dem Raumbuch' }); await f.waitFor();
+  await f.getByRole('radio', { name: /Wandfläche/ }).click(); await f.getByRole('button', { name: 'Übernehmen' }).click(); await a.waitForTimeout(500);
+  const wege = await a.locator('.am-zeilen input[aria-label="Rechenweg"]').evaluateAll((l) => l.map((e) => e.value));
+  const orte = await a.locator('.am-zeilen input[aria-label="Ort"]').evaluateAll((l) => l.map((e) => e.value));
+  ok(wege.length === vorher + 2 && wege.includes('+ 4*4,47*2,5') && wege.includes('+ 4*3,54*2,5') && orte.includes('EG 0.01 Wohnen'), 'Aus dem Raumbuch: je Raum eine Zeile (Wandfläche geschätzt) – ' + JSON.stringify(wege.slice(vorher)));
+  await a.keyboard.press('Control+z'); await a.waitForTimeout(500);
+  ok(await a.locator('.am-zeilen input[aria-label="Rechenweg"]').count() === vorher, 'Rückgängig: beide Zeilen aus dem Raumbuch wieder weg'); }
 // Arbeitsweise „Prüfung je Rechnung“ wie bisher: alle Rechnungen als Baum, nur ansehen; Doppelklick springt zurück ins Erfassen
 { await a.getByRole('button', { name: 'Prüfung je Rechnung' }).click(); await a.locator('.amb-tabelle').waitFor();
   const t = (await a.locator('.amb-tabelle').innerText()).replace(/\s+/g, ' ');

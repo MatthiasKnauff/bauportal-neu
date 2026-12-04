@@ -23,6 +23,9 @@ import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { AufmassBaum } from './aufmassbaum';
 import { holenText, merkenText } from './unterbau/speicher';
+import { Dialog } from './baukasten/dialog';
+import { FeldEingabe } from './baukasten/feld';
+import { RaumWahl, raeumeVon, type Raum } from './raumwahl';
 
 const buero = () => sicht.buero?.[BUERO_ID]?.werte;
 
@@ -187,6 +190,7 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
   const vor = () => a.vor().get(q().id) ?? 0;
   const eh = () => String(q().werte.einheit ?? '');
   const [neu, setNeu] = createSignal('');
+  const [raumbuch, setRaumbuch] = createSignal(false);
   const dazu = () => {
     const t = neu().trim(); if (!t) return;
     const z = zeileAus(t, stand()); if (!z) { hinweis('Den Rechenweg verstehe ich nicht.', { art: 'fehler' }); return; }
@@ -233,8 +237,37 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
         <div class="am-neu"><input ref={(el) => createEffect(() => { if (erfassen() === q().id) queueMicrotask(() => { if (el.isConnected) { el.focus(); setErfassen(null); } }); })} value={neu()} placeholder="Stand (z. B. 4,5*5 + 2*16,25) oder + Zuwachs" aria-label="Neue Aufmaßzeile" onInput={(e) => setNeu(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); dazu(); } }} />
           <button type="button" class="knopf" onClick={dazu}>Hinzufügen</button></div>
         <p class="still-text klein-text">Ohne Zeichen getippt ist es der Stand bis einschließlich dieser Rechnung, mit „+“ davor ein Zuwachs. Text vor einem Doppelpunkt ist Beschriftung („Wand Nord: 2,5*3“).</p>
+        <button type="button" class="knopf klein" title="Flächen aus den Räumen des Gebäudemodells übernehmen – je Raum eine Aufmaßzeile" onClick={() => setRaumbuch(true)}>Aus dem Raumbuch …</button>
       </Show>
+      <Show when={raumbuch()}><AusDemRaumbuch position={q()} rechnung={a.r() && ketteVon(a.r()!) === null ? a.r()!.id : null} zu={() => setRaumbuch(false)} /></Show>
     </Kartenrahmen>
   );
 }
 
+
+/** Aus dem Raumbuch (wie bisher): je gewähltem Raum des Gebäudemodells eine Aufmaßzeile als Zuwachs – Fläche, Fläche × Höhe oder die
+ *  Wandfläche (Umfang × Höhe, der Umfang aus der Fläche als Quadrat geschätzt). Ein Schritt für Rückgängig. */
+const RAUM_MENGE = [{ wert: 'f', titel: 'Fläche (m²) – Boden, Decke, Estrich' }, { wert: 'v', titel: 'Fläche × Höhe (m³)' }, { wert: 'u', titel: 'Wandfläche: Umfang × Höhe (m², Umfang geschätzt)' }];
+function AusDemRaumbuch(p: { position: Zeile; rechnung: string | null; zu: () => void }): JSX.Element {
+  const raeume = createMemo(() => raeumeVon(String(p.position.werte.projekt ?? '')));
+  const [gewaehlt, setGewaehlt] = createSignal(new Set(raeume().map((r) => r.id)));
+  const [art, setArt] = createSignal('f');
+  const k = (x: number) => String(Math.round(x * 100) / 100).replace('.', ',');   // ohne Tausenderpunkt – so liest der Rechenweg die Zahl
+  const formel = (r: Raum) => (art() === 'f' ? k(r.flaeche) : art() === 'v' ? `${k(r.flaeche)}*${k(r.hoehe)}` : `4*${k(Math.sqrt(r.flaeche))}*${k(r.hoehe)}`);
+  const ohneHoehe = () => art() !== 'f' && raeume().some((r) => gewaehlt().has(r.id) && !r.hoehe);
+  const uebernehmen = () => {
+    const l = raeume().filter((r) => gewaehlt().has(r.id) && r.flaeche > 0);
+    ausfuehrenMehrere(l.map((r) => ({ objekt: 'aufmass', art: 'anlegen' as const, objektId: neueKennung(), werte: { projekt: p.position.werte.projekt ?? null, lv: p.position.werte.lv ?? null,
+      position: p.position.id, rechnung: p.rechnung, datum: heute(), quelle: 'eigen', ort: [r.geschoss, r.nr, r.name].filter(Boolean).join(' '), rechenweg: `+ ${formel(r)}`, basis: null } })),
+      `${l.length} Aufmaßzeilen aus dem Raumbuch`);
+    hinweis(`${l.length} ${l.length === 1 ? 'Aufmaßzeile' : 'Aufmaßzeilen'} aus dem Raumbuch – rückgängig mit Strg+Z.`); p.zu();
+  };
+  return (
+    <Dialog titel="Aus dem Raumbuch" onAbbrechen={p.zu} knoepfe={<><button class="knopf" onClick={p.zu}>Abbrechen</button><button class="knopf haupt" disabled={!gewaehlt().size} onClick={uebernehmen}>Übernehmen</button></>}>
+      <Show when={raeume().length}><p class="still-text">Räume aus dem Gebäudemodell. Je Raum entsteht eine Aufmaßzeile (als Zuwachs).</p>
+        <FeldEingabe feld={{ name: 'menge', titel: 'Menge je Raum', art: 'auswahl', alsKnoepfe: true, optionen: RAUM_MENGE }} wert={art()} onWert={(w) => setArt(String(w || 'f'))} />
+        <Show when={ohneHoehe()}><p class="feld-fehler">Bei manchen gewählten Räumen fehlt die lichte Höhe – sie zählen dann mit 0.</p></Show></Show>
+      <RaumWahl raeume={raeume()} gewaehlt={gewaehlt()} onWahl={setGewaehlt} zusatz={(r) => <span class="still-text"> · {k(r.flaeche)} m²{r.hoehe ? ` · h ${k(r.hoehe)} m` : ''}</span>} />
+    </Dialog>
+  );
+}

@@ -10,6 +10,7 @@ import { Schwebefenster } from './baukasten/schwebefenster';
 import { Zeichen } from './baukasten/zeichen';
 import { lvAbgleichen, lvName, modellBauteile, neuesLv, offenIm, positionenVon, tuerQuelle } from './lvquelle';
 import { springeZu } from './sprung';
+import { RaumWahl, raeumeVon } from './raumwahl';
 import { tuerPruefen } from '../module/ava/tuerpruefung';
 import { tabelleEinlesen } from './baukasten/tabelleeinlesen';
 import { ausfuehrenMehrere, lebende, rueckgaengig, sicht, verlauf } from './unterbau/abgleich';
@@ -163,12 +164,9 @@ export function TuerlisteOben(p: { projekt: string }) {
 
 /** Aus dem Raumbuch wie bisher: je gewähltem Raum des Gebäudemodells eine Tür (Nr. = Raumnummer); Räume mit Tür sind abgewählt. */
 function AusRaeumen(p: { projekt: string; liste: string; zu: () => void }) {
-  const raeume = createMemo(() => { const ids = new Set(modellBauteile(p.projekt).map((b) => b.werte.version)); const geschoss = (id: unknown) => String(sicht.geschoss?.[String(id ?? '')]?.werte.name ?? '');
-    return lebende('raum').filter((r) => r.werte.projekt === p.projekt && (!ids.size || ids.has(r.werte.version))).map((r) => ({ id: r.id, nr: String(r.werte.nummer ?? ''), name: String(r.werte.name ?? ''), geschoss: geschoss(r.werte.geschoss) }))
-      .sort((a, b) => a.geschoss.localeCompare(b.geschoss, 'de', { numeric: true }) || a.nr.localeCompare(b.nr, 'de', { numeric: true })); });
+  const raeume = createMemo(() => raeumeVon(p.projekt));
   const schon = new Set(tuerenVon(p.liste).map((t) => String(t.werte.raum ?? '')).filter(Boolean));
   const [gewaehlt, setGewaehlt] = createSignal(new Set(raeume().filter((r) => !schon.has(r.nr)).map((r) => r.id)));
-  const schalten = (id: string) => { const n = new Set(gewaehlt()); if (n.has(id)) n.delete(id); else n.add(id); setGewaehlt(n); };
   const anlegen = () => {
     const neu = raeume().filter((r) => gewaehlt().has(r.id));
     ausfuehrenMehrere(neu.map((r) => ({ objekt: 'tuer', art: 'anlegen' as const, objektId: neueKennung(), werte: { projekt: p.projekt, liste: p.liste, nr: r.nr, raum: r.nr, raumname: r.name, geschoss: r.geschoss, art: 'Innentür', flg: '1-flg.', anzahl: 1 } })),
@@ -177,11 +175,8 @@ function AusRaeumen(p: { projekt: string; liste: string; zu: () => void }) {
   };
   return (
     <Dialog titel="Türen aus den Räumen" onAbbrechen={p.zu} knoepfe={<><button class="knopf" onClick={p.zu}>Abbrechen</button><button class="knopf haupt" disabled={!gewaehlt().size} onClick={anlegen}>Türen anlegen</button></>}>
-      <Show when={raeume().length} fallback={<p class="still-text">Im Gebäudemodell stehen noch keine Räume (IFC einlesen oder Räume anlegen).</p>}>
-        <p class="still-text">Für jeden gewählten Raum wird eine Tür angelegt (Nr. = Raumnummer). Räume, die schon eine Tür haben, sind abgewählt.</p>
-        <label class="haken-zeile"><input type="checkbox" checked={gewaehlt().size === raeume().length} onChange={(e) => setGewaehlt(new Set(e.currentTarget.checked ? raeume().map((r) => r.id) : []))} /> alle</label>
-        <div class="tl-raeume"><For each={raeume()}>{(r) => <label class="haken-zeile"><input type="checkbox" checked={gewaehlt().has(r.id)} onChange={() => schalten(r.id)} /> {r.nr} {r.name} <span class="still-text">{r.geschoss}</span></label>}</For></div>
-      </Show>
+      <Show when={raeume().length}><p class="still-text">Für jeden gewählten Raum wird eine Tür angelegt (Nr. = Raumnummer). Räume, die schon eine Tür haben, sind abgewählt.</p></Show>
+      <RaumWahl raeume={raeume()} gewaehlt={gewaehlt()} onWahl={setGewaehlt} />
     </Dialog>
   );
 }
