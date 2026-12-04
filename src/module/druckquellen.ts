@@ -9,8 +9,9 @@ import { DRUCKQUELLEN as bauantrag } from './bauantrag/anschreiben';
 import { DRUCKQUELLEN as baukosten } from './baukosten/druck';
 import { DRUCKQUELLEN as waermeschutz } from './waermeschutz/nachweis';
 import { DRUCKQUELLEN as honorar } from './honorar/druck';
+import { DRUCKQUELLEN as avaZahlen } from './ava/zahlen';
 
-export const DRUCKQUELLEN: Record<string, Druckquelle> = { ...ava, ...tueren, ...lvdruck, ...abnahme, ...bauantrag, ...baukosten, ...waermeschutz, ...honorar };
+export const DRUCKQUELLEN: Record<string, Druckquelle> = { ...ava, ...tueren, ...lvdruck, ...abnahme, ...bauantrag, ...baukosten, ...waermeschutz, ...honorar, ...avaZahlen };
 
 /** Anlagen (Dokumente mit Anmerkungen, hinten im PDF) – z. B. die Rechnung der Firma mit den Korrekturen. */
 export const ANLAGEN: Record<string, Anlagequelle> = { ...avaAnlagen };

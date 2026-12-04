@@ -521,6 +521,15 @@ export const ava: Beipackzettel = {
     { art: 'lv', titel: 'Leistungsverzeichnis', rolle: 'lv', ansichten: ['lvs', 'positionen'], merkmale: ['leistungsverzeichnis', 'leistungsbeschreibung', 'vorbemerkungen'] },
   ],
   ausdrucke: [{
+    // Kostenkontrolle wie bisher („Drucken“): je LV des Projekts eine Zeile mit Schätzung, bestem Angebot, Auftrag, Nachträgen, Abrechnung
+    id: 'ava.kostenkontrolle', titel: 'Kostenkontrolle', objekt: 'projekt', format: 'quer',
+    dateiname: 'Kostenkontrolle {name} {heute}', fuss: '{buero} · Kostenkontrolle vom {heute}', rolle: 'ausschreibung',
+    bloecke: [
+      { id: 'kopf', art: 'briefkopf' },
+      { id: 'titel', art: 'titel', text: 'Kostenkontrolle', unter: '{nummer} {name}' },
+      { id: 'tabelle', art: 'berechnet', quelle: 'ava.kostenkontrolle', titel: 'Vergabeeinheiten' },
+    ],
+  }, {
     // Bieterliste wie bisher (Versand & Rücklauf): die Bieter:innen eines LV, Spalten frei wählbar – auch Telefon, E-Mail der Firma
     id: 'ava.bieterliste', titel: 'Bieterliste', objekt: 'angebot', verzeichnis: true, format: 'quer',
     dateiname: 'Bieterliste {filter} {datum}', fuss: '{buero} · Bieterliste vom {datum}', rolle: 'ausschreibung',

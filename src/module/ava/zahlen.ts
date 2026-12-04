@@ -1,0 +1,74 @@
+// Die Zahlen eines LV – EINE Rechnung für Oberfläche (Karte, Aufträge, Kostenkontrolle) und Ausdruck (Kostenkontrolle drucken):
+// Schätzung, bestes Angebot, Auftrag (nach Nachlass), Nachträge, Leistungsstand nach Aufmaß, abgerechnet. Reine Rechnung: im Browser,
+// auf dem Server und in den Tests gleich.
+import type { Werte } from '../../kern/modell';
+import type { Druckquelle, Hole } from '../../kern/druck';
+import { auftragsstand, ausgeschrieben, gpVon, nachKennung, nachOz, summeGeschaetzt, wertung, zaehlt, zahl, type Auftragsstand } from './rechnung';
+import { abgerechnetAus, standAus, zeilenBis } from './aufmass';
+import { epAus } from './freigabe';
+import { LV_STATUS } from './beipackzettel';
+
+type E = { id: string; werte: Werte };
+/** Was zu den Zahlen eines LV gehört (alle Positionen mit Nachträgen, die Angebote und ihre Preise, Nachträge, Rechnungen, Aufmaß). */
+export interface LvDaten { lv?: E; positionen: E[]; angebote: E[]; preise: E[]; nachtraege: E[]; rechnungen: E[]; aufmass: E[] }
+export interface LvZahlenRoh { schaetzung: number; bestes: number | null; besterAngebot: string | null; auftrag: E | undefined; haupt: number; nachlass: number;
+  stand: Auftragsstand; leistung: number; abgerechnet: number; rechnungen: number; angebote: number /* gewertete Angebote */ }
+
+export function lvZahlenAus(d: LvDaten): LvZahlenRoh {
+  const alleP = nachOz(d.positionen), pos = alleP.filter(ausgeschrieben);
+  const pr = new Map(d.preise.map((x) => [`${x.werte.angebot}:${x.werte.position}`, x]));
+  const w = wertung(pos, d.angebote, (a, q) => (pr.has(`${a}:${q}`) ? zahl(pr.get(`${a}:${q}`)!.werte.ep) : null));
+  const erster = w.find((x) => x.rang === 1), auftrag = d.angebote.find((x) => x.werte.beauftragt === true);
+  const ohneLv = !!d.lv?.werte.ohne_lv;   // Auftrag ohne LV: die eingetragene Auftragssumme
+  const nachlass = zahl(auftrag?.werte.nachlass), haupt = !auftrag ? 0 : ohneLv ? zahl(d.lv?.werte.auftragssumme) : w.find((x) => x.angebot === auftrag.id)?.nachLass ?? 0;
+  const rechnungen = [...d.rechnungen].sort((a, b) => String(a.werte.datum ?? '').localeCompare(String(b.werte.datum ?? '')));
+  // Leistungsstand: geprüfte Mengen (Aufmaß) × EP des Auftrags (Nachtragspositionen: ihr eigener EP), nach Nachlass
+  const ep = epAus(d.angebote, d.preise), stand = standAus(zeilenBis(d.aufmass, rechnungen, null));
+  const alle = nachKennung(alleP), menge = (y: E) => stand.get(y.id) ?? 0;
+  const leistung = auftrag ? alleP.filter(zaehlt).reduce((s, q) => s + gpVon(q, alle, menge, ep), 0) * (1 - nachlass / 100) : 0;
+  return {
+    leistung: Math.round(leistung * 100) / 100,
+    schaetzung: summeGeschaetzt(pos), bestes: erster?.nachLass ?? null, besterAngebot: erster?.angebot ?? null,
+    auftrag, haupt, nachlass, stand: auftragsstand(haupt, auftrag ? d.nachtraege : [], alleP, nachlass),
+    abgerechnet: Math.round(abgerechnetAus(rechnungen) * (1 - nachlass / 100) * 100) / 100, rechnungen: rechnungen.length, angebote: w.filter((x) => x.rang != null).length,
+  };
+}
+
+/** Eine Zeile der Kostenkontrolle (wie bisher): Schätzung, bestes Angebot, Auftrag, Nachträge, abgerechnet, noch offen, Abweichung zur
+ *  Schätzung – mit Auftrag der aktuelle Auftrag, sonst das beste Angebot. */
+export function kostenZeile(z: LvZahlenRoh) {
+  const v = z.auftrag ? z.stand.aktuell : z.bestes;
+  return { schaetzung: z.schaetzung || null, bestes: z.bestes, auftrag: z.auftrag ? z.haupt : null, nachtraege: z.auftrag && z.stand.beauftragt ? z.stand.beauftragt : null,
+    abgerechnet: z.rechnungen ? z.abgerechnet : null, offen: z.auftrag ? Math.round((z.stand.aktuell - z.abgerechnet) * 100) / 100 : null,
+    abweichung: v == null || !z.schaetzung ? null : Math.round((v - z.schaetzung) * 100) / 100, prozent: v == null || !z.schaetzung ? null : (v - z.schaetzung) / z.schaetzung * 100 };
+}
+export const KK_STAND: Record<string, string> = Object.fromEntries(LV_STATUS.map((x) => [x.wert, x.titel]));
+const e0 = (n: number | null) => (n == null ? '–' : `${Math.round(n).toLocaleString('de-DE')} €`);
+const pz = (p: number | null) => (p == null ? '' : `${p >= 0 ? '+' : ''}${Math.round(p)} %`);
+
+/** Kostenkontrolle drucken (wie bisher „Drucken“): je LV des Projekts eine Zeile, darunter die Summe. */
+export const KOSTENKONTROLLE_QUELLE: Druckquelle = {
+  braucht: [{ objekt: 'lv', feld: 'projekt', wert: 'id' }, { objekt: 'lv_position', feld: 'lv', aus: { objekt: 'lv', feld: 'id' } }, { objekt: 'angebot', feld: 'lv', aus: { objekt: 'lv', feld: 'id' } },
+    { objekt: 'angebot_preis', feld: 'projekt', wert: 'id' }, { objekt: 'nachtrag', feld: 'lv', aus: { objekt: 'lv', feld: 'id' } }, { objekt: 'rechnung', feld: 'lv', aus: { objekt: 'lv', feld: 'id' } },
+    { objekt: 'aufmass', feld: 'lv', aus: { objekt: 'lv', feld: 'id' } }, { objekt: 'kontakt', feld: 'id', aus: { objekt: 'angebot', feld: 'bieter' } }, { objekt: 'gewerk', feld: 'id', aus: { objekt: 'lv', feld: 'gewerk' } }],
+  tabellen: (hole: Hole, projekt) => {
+    const lvs = hole('lv', 'projekt', projekt.id).filter((l) => !l.werte.archiviert).sort((a, b) => String(a.werte.nummer ?? '').localeCompare(String(b.werte.nummer ?? ''), 'de', { numeric: true }));
+    const S = { schaetzung: 0, bestes: 0, auftrag: 0, nachtraege: 0, abgerechnet: 0, offen: 0, v: 0, s: 0 };
+    const zeilen = lvs.map((l) => {
+      const angebote = hole('angebot', 'lv', l.id), ids = new Set(angebote.map((a) => a.id));
+      const z = lvZahlenAus({ lv: l, positionen: hole('lv_position', 'lv', l.id), angebote, preise: hole('angebot_preis', 'projekt', projekt.id).filter((x) => ids.has(String(x.werte.angebot))),
+        nachtraege: hole('nachtrag', 'lv', l.id), rechnungen: hole('rechnung', 'lv', l.id), aufmass: hole('aufmass', 'lv', l.id) });
+      const k = kostenZeile(z), firma = z.auftrag ? String(hole('kontakt', 'id', String(z.auftrag.werte.bieter ?? ''))[0]?.werte.name ?? '') : '';
+      const gewerk = String(hole('gewerk', 'id', String(l.werte.gewerk ?? ''))[0]?.werte.name ?? '');
+      S.schaetzung += k.schaetzung ?? 0; S.bestes += k.bestes ?? 0; S.auftrag += k.auftrag ?? 0; S.nachtraege += k.nachtraege ?? 0; S.abgerechnet += k.abgerechnet ?? 0; S.offen += k.offen ?? 0;
+      if (k.prozent != null) { S.v += (k.schaetzung ?? 0) + (k.abweichung ?? 0); S.s += k.schaetzung ?? 0; }
+      return { zellen: [String(l.werte.nummer ?? ''), [String(l.werte.name ?? ''), gewerk, firma].filter(Boolean).join(' · '), KK_STAND[String(l.werte.status ?? '')] ?? '',
+        e0(k.schaetzung), `${e0(k.bestes)}${z.angebote ? ` (${z.angebote})` : ''}`, e0(k.auftrag), e0(k.nachtraege), e0(k.abgerechnet), e0(k.offen), pz(k.prozent)] };
+    });
+    return [{ spalten: [{ titel: 'Nr.' }, { titel: 'LV' }, { titel: 'Stand' }, { titel: 'Schätzung', rechts: true }, { titel: 'bestes Angebot (Anzahl)', rechts: true }, { titel: 'Auftrag', rechts: true },
+      { titel: 'Nachträge', rechts: true }, { titel: 'abgerechnet', rechts: true }, { titel: 'noch offen', rechts: true }, { titel: 'Abw. zur Schätzung', rechts: true }],
+      zeilen: [...zeilen, { art: 'summe' as const, zellen: ['', 'Summe netto', '', e0(S.schaetzung), e0(S.bestes), e0(S.auftrag), e0(S.nachtraege), e0(S.abgerechnet), e0(S.offen), S.s ? pz((S.v / S.s - 1) * 100) : ''] }] }];
+  },
+};
+
+export const DRUCKQUELLEN: Record<string, Druckquelle> = { 'ava.kostenkontrolle': KOSTENKONTROLLE_QUELLE };

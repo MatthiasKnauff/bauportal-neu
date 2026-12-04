@@ -193,6 +193,10 @@ const kk = await a.locator('.platz-mitte table.tabelle tbody tr', { hasText: 'Ma
 console.log('     ' + kk.replace(/\s+/g, ' '));
 ok(/2\.400 €\s+2\.120 €\s+\d Angebote?\s+2\.220 €\s+200 €\s+1\.000 €\s+1\.420 €\s+\+1 %/.test(kk) && /Malerarbeiten\s+Maler Kunz/.test(kk), 'Kostenkontrolle wie bisher: ganze Euro, darunter Firma bzw. Zahl der Angebote, Abweichung in %');
 ok(await a.locator('.platz-rechts').count() === 0, 'Kostenkontrolle ohne rechte Seite (wie bisher volle Breite)');
+{ await a.getByRole('button', { name: 'Drucken', exact: true }).click(); const d = a.getByRole('dialog').last(); await d.waitFor(); await a.waitForTimeout(2500);
+  const t = (await d.locator('.druck-blatt-wurzel').first().evaluate((el) => el.shadowRoot?.textContent ?? '')).replace(/\s+/g, ' ');
+  ok(/Kostenkontrolle/.test(t) && /Malerarbeiten/.test(t) && /2\.220 €/.test(t) && /Summe netto/.test(t), 'Kostenkontrolle drucken: je LV eine Zeile, Summe – ' + t.slice(0, 120));
+  await d.getByRole('button', { name: /Schließen|Abbrechen/ }).first().click(); await a.waitForTimeout(300); }
 await a.locator('.platz-mitte table.tabelle tbody tr', { hasText: 'Malerarbeiten' }).click();
 await a.locator('.platz-rechts', { hasText: 'Malerarbeiten' }).first().waitFor({ timeout: 5000 }); await a.waitForTimeout(300);
 ok(await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).getAttribute('aria-selected') === 'true' && /Nachträge\s*\+ 200 €/.test(await a.locator('.platz-rechts').innerText()), 'Klick öffnet das LV (wie bisher); Karte mit Nachträgen');

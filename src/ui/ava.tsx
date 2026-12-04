@@ -8,7 +8,7 @@ import { nachfassenFaellig, ruecklaufZaehlen, nachtragNetto, ozVergleich, wertun
 import type { Feld, ObjektModell, Werte } from '../kern/modell';
 import { Tabelle } from './baukasten/tabelle';
 import { auswahlAnlegen } from './baukasten/auswahl';
-import { LV_STATUS, NACHTRAGSSTAENDE, RUECKMELDUNGEN } from '../module/ava/beipackzettel';
+import { NACHTRAGSSTAENDE, RUECKMELDUNGEN } from '../module/ava/beipackzettel';
 import type { Mitte } from './baukasten/anpassung';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { lvBefehle, lvFolge, lvVon, projektdatenOeffnen } from './avakopf';
@@ -28,6 +28,7 @@ import { LvListe } from './lvliste';
 import { allePositionenVon, angeboteVon, aufmassStand, epVon, gaebAusgeben, gpMit, lvZahlen, nachtragNeu, name, positionenVon, preiseVon } from './avadaten';
 import { ergaenzungEinfuegen } from './textergaenzung';
 import { rechenweg } from '../kern/rechenweg';
+import { KK_STAND, kostenZeile } from '../module/ava/zahlen';
 import { gliederungZahlen } from '../module/ava/gliederung';
 import { UST, lvEp } from '../module/ava/rechnung';
 import { positionZeigen } from './lvzeigen';
@@ -43,7 +44,7 @@ import { mailSchreiben } from './versand';
 import type { Anhang } from '../module/verwaltung/versand';
 import { heuteIso as heute, heuteIso } from '../kern/datum';
 import { geld as eur } from '../kern/werttext';
-import { mitProjektordner, OHNE_ORDNER } from './projekt';
+import { mitProjektordner, OHNE_ORDNER, projektId } from './projekt';
 import { spaltenZiehbar } from './baukasten/spalten';
 
 /** Karte eines LV: die Summen – geschätzt, Angebote (günstigstes), Auftrag, abgerechnet. */
@@ -417,16 +418,11 @@ const KOSTENKONTROLLE: ObjektModell = {
   ],
 };
 export function Kostenkontrolle(p: Mitte): JSX.Element {
-  const STAND: Record<string, string> = Object.fromEntries(LV_STATUS.map((x) => [x.wert, x.titel]));
   const zeilen = createMemo((): Zeile[] => p.zeilen().filter((l) => !l.werte.archiviert).map((l) => {
-    const z = lvZahlen(l.id), vergeben = z.auftrag ? z.stand.aktuell : null, v = vergeben ?? z.bestes;
-    const firma = z.auftrag ? name(angeboteVon(l.id).find((a) => a.werte.beauftragt === true)?.werte.bieter) : '';
+    const z = lvZahlen(l.id);
+    const firma = z.auftrag ? name(z.auftrag.werte.bieter) : '';
     return { id: l.id, geloescht: false, werte: { nummer: String(l.werte.nummer ?? ''), lv: String(l.werte.name ?? ''), unter: [sicht.gewerk?.[String(l.werte.gewerk ?? '')]?.werte.name, firma].filter(Boolean).join(' · '),
-      angebote: z.angebote, stand: STAND[String(l.werte.status ?? '')] ?? '',
-      schaetzung: z.schaetzung || null, bestes: z.bestes, auftrag: z.auftrag ? z.haupt : null, nachtraege: z.auftrag && z.stand.beauftragt ? z.stand.beauftragt : null,
-      abgerechnet: z.rechnungen ? z.abgerechnet : null, offen: z.auftrag ? Math.round((z.stand.aktuell - z.abgerechnet) * 100) / 100 : null,
-      // Abweichung zur Schätzung: mit Auftrag der aktuelle Auftrag, sonst das beste Angebot (in % in der Zelle)
-      abweichung: v == null || !z.schaetzung ? null : Math.round((v - z.schaetzung) * 100) / 100, prozent: v == null || !z.schaetzung ? null : (v - z.schaetzung) / z.schaetzung * 100 } };
+      angebote: z.angebote, stand: KK_STAND[String(l.werte.status ?? '')] ?? '', ...kostenZeile(z) } };
   }));
   const zelle = (f: Feld, z: Zeile): JSX.Element | undefined => {
     // wie bisher: LV fett, darunter Gewerk · Firma; unter dem besten Angebot, wie viele es gibt; ganze Euro; Abweichung in % (rot ab +5 %)
@@ -444,7 +440,8 @@ export function Kostenkontrolle(p: Mitte): JSX.Element {
     const Z = zeilen().map((z) => F.map((f) => { const w = z.werte[f.name]; return typeof w === 'number' ? w : String(w ?? ''); }));
     herunterladen(new Blob([xlsxSchreiben([kopf, ...Z], 'Kostenkontrolle')], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `Kostenkontrolle ${heute()}.xlsx`);
   };
-  createEffect(() => p.setKnoepfe([{ titel: 'Export', zeichen: 'export', gruppe: 'Datei', rechts: true, gesperrt: !zeilen().length, tun: excel }]));
+  createEffect(() => p.setKnoepfe([{ titel: 'Export', zeichen: 'export', gruppe: 'Datei', rechts: true, gesperrt: !zeilen().length, tun: excel },
+    { titel: 'Drucken', zeichen: 'drucken', gruppe: 'Datei', rechts: true, gesperrt: !zeilen().length || !projektId(), tun: () => druckOeffnen('ava.kostenkontrolle', projektId()!) }]));
   return (
     <div class="preisspiegel-flaeche">
       <p class="still-text klein-text">Alle Vergabeeinheiten des Projekts: Schätzung im LV, bestes Angebot, Auftrag und beauftragte Nachträge (nach Nachlass), anerkannte Abrechnung. Klick öffnet das LV.</p>
