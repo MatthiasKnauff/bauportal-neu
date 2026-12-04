@@ -1766,6 +1766,12 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .amb-knoten { display: inline-flex; align-items: center; gap: calc(6 * var(--px)); } .klappe-platz { display: inline-block; width: calc(14 * var(--px)); }
 .amb-lv td, .amb-rechnung td { background: var(--still-hell); } .amb-rechnung.an td { background: var(--akzent-hell); } .amb-titel td { font-weight: 500; }
 .amb-tabelle tr.still td { color: var(--text-still); } .amb-ueber { color: var(--warn, #c2410c); font-weight: 600; }
+/* Kontakt vom Bildschirm: aufgenommenes Bild mit Rahmen wie beim Bildschirmfoto, danach die Vorschau */
+.bk-bild { position: relative; cursor: crosshair; user-select: none; -webkit-user-select: none; max-height: 70vh; overflow: auto; border: 1px solid var(--rand); }
+.bk-bild img { display: block; width: 100%; height: auto; pointer-events: none; }
+.bk-rahmen { position: absolute; border: 2px solid var(--akzent); background: color-mix(in srgb, var(--akzent) 12%, transparent); box-shadow: 0 0 0 9999px rgb(0 0 0 / .25); pointer-events: none; }
+.bk-felder { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(220 * var(--px)), 1fr)); gap: calc(8 * var(--px)) calc(12 * var(--px)); }
+.bk-art { display: flex; gap: calc(6 * var(--px)); }
 .kk-zwei { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; } .kk-zwei > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .kk-zwei.zahl { align-items: flex-end; }
 .am-nav { display: flex; align-items: center; gap: calc(8 * var(--px)); margin: 0 0 calc(6 * var(--px)); }
 /* wie bisher: bis zur vorigen · diese Rechnung (Stand) · Zuwachs – die Mitte hervorgehoben */

@@ -42,6 +42,7 @@ import { projektId } from './projekt';
 import { Uebernahmefenster } from './uebernahme';
 import { Aufraeumen } from './aufraeumen';
 import { TabelleEinlesen } from './baukasten/tabelleeinlesen';
+import { KontaktVomBildschirm } from './bildschirmkontakt';
 import { KatalogAusProjekten } from './katalogausprojekten';
 import { RechnungEinlesen } from './rechnungeinlesen';
 import { DokumentAblage } from './dokumentablage';
@@ -108,6 +109,7 @@ export function App() {
       <Uebernahmefenster />
       <Aufraeumen />
       <TabelleEinlesen />
+      <KontaktVomBildschirm />
       <KatalogAusProjekten />
       <RechnungEinlesen />
       <ExcelVorschau />

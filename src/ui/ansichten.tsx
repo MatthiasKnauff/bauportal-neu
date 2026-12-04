@@ -104,6 +104,7 @@ import { BerichtDetails, BerichtLinks, Berichtsseite, berichtDetailsDa } from '.
 import { neuerBericht } from '../module/bautagebuch/beipackzettel';
 import { aufraeumenOeffnen } from './aufraeumen';
 import { adressenEinlesen } from './adresseneinlesen';
+import { kontaktVomBildschirm } from './bildschirmkontakt';
 import { rechnungEinlesen } from './rechnungeinlesen';
 import { EingangAnsicht, ablageZiel, dokumenteAblegen, setAblageZiel } from './dokumentablage';
 import { kontaktAuswahl } from './kontaktauswahl';
@@ -506,7 +507,8 @@ const ANPASSUNG: Record<string, Anpassung> = {
     kartenEinschub: { 'Ansprechpartner:in': (z) => <Kontaktwege kontakt={z} art="person" />, mobil: (z) => <Kontaktwege kontakt={z} art="telefon" />, web: (z) => <Kontaktwege kontakt={z} art="email" />,
       Anschrift: (z) => <><Kontaktwege kontakt={z} art="anschrift" /><Show when={!mitAnsprechpartner(z)}><Kontaktwege kontakt={z} art="person" /></Show></> },
     kartenReiter: (z) => [{ titel: 'Projekte', inhalt: () => <KontaktProjekte kontakt={z} /> }, ...(darf('nachricht', 'lesen') ? [{ titel: 'Schriftverkehr', inhalt: () => <KontaktSchriftverkehr kontakt={z} /> }] : [])],
-    knoepfe: () => [...(darf('kontakt', 'schreiben') ? [{ titel: 'Einlesen …', zeichen: 'datei_hoch', gruppe: 'Datei', rechts: true, tun: () => adressenEinlesen() }] : []), ...(darf('kontakt', 'loeschen') ? [{ titel: 'Aufräumen', zeichen: 'aufraeumen', gruppe: 'Liste', tun: () => aufraeumenOeffnen() }] : [])],
+    knoepfe: () => [...(darf('kontakt', 'schreiben') ? [{ titel: 'Vom Bildschirm …', zeichen: 'foto', gruppe: 'Neu', tun: () => void kontaktVomBildschirm() },
+      { titel: 'Einlesen …', zeichen: 'datei_hoch', gruppe: 'Datei', rechts: true, tun: () => adressenEinlesen() }] : []), ...(darf('kontakt', 'loeschen') ? [{ titel: 'Aufräumen', zeichen: 'aufraeumen', gruppe: 'Liste', tun: () => aufraeumenOeffnen() }] : [])],
     auswahl: kontaktAuswahl,   // mehrere wählen: Projekt, Ändern, Ausgeben, Zusammenführen
   },
   vorgang: { mitte: (m) => <Balkenplan {...m} />, kartenEinschub: { Termine: (z) => <Abhaengigkeiten vorgang={z} /> },
