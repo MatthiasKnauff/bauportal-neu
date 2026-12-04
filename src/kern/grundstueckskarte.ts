@@ -26,7 +26,10 @@ export const EBENEN: Ebene[] = [
   { id: 'versickerung', titel: 'Boden: Versickerungseignung', dienst: '/gd/bk050', layer: 'Versickerungseignung', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'Geologischer Dienst NRW, BK50' },
   { id: 'erdwaerme', titel: 'Erdwärme: Wärmeleitfähigkeit bis 2 m', dienst: '/gd/bk050', layer: '2_Meter_Waermeleitfaehigkeit_in_W_m_K', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'Geologischer Dienst NRW, BK50 (Erdwärmekollektoren)' },
   // Gefährdungspotenziale des Untergrundes (GDU, Bürgerversion): Bergbau, Methan, Karst, Erdbeben – anonymisiert in 500-m-Quadraten
-  { id: 'untergrund', titel: 'Untergrund: Bergbau, Karst, Erdbeben (500-m-Raster)', dienst: '/gd/wms_nw_inspire-gdu', layer: 'NZ.HazardArea', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'Geologischer Dienst NRW und Bezirksregierung Arnsberg, GDU' },
+  { id: 'untergrund', titel: 'Untergrund: Karst, Gas, Erdbeben (500-m-Raster)', dienst: '/gd/wms_nw_inspire-gdu', layer: 'NZ.HazardArea', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'Geologischer Dienst NRW und Bezirksregierung Arnsberg, GDU' },
+  // Bergbau (Wunsch 04.12.2026): die Bergbauberechtigungen der Bezirksregierung Arnsberg – Bergwerksfelder, gültige und erloschene;
+  // die Gefährdungspotenziale oben sind öffentlich nur je 500-m-Quadrat und ohne Bergbau zu haben (Layer 0–16 des Dienstes, je Art)
+  { id: 'bergbau', titel: 'Bergbau: Bergwerksfelder (Berechtigungen)', dienst: '/wms/bebu', layer: '0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16', format: 'image/png', durchsichtig: true, vorgabe: false, deckkraft: 70, quelle: 'Bezirksregierung Arnsberg, Bergbauberechtigungen in NRW' },
   { id: 'starkregen', titel: 'Starkregen (außergewöhnliches Ereignis)', basis: 'bkg', dienst: '/wms_starkregen', layer: 'nw_tiefe_agw', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: '© GeoBasis-DE / BKG, Hinweiskarte Starkregengefahren (dl-de/by-2-0)' },
   { id: 'hochwasser', titel: 'Hochwasser HQ100', dienst: '/umwelt/HW_Gefahrenkarte', layer: 'Tiefen_Ueberflutungsgebiet_mw,Grenze_der_ueberfluteten_Gebiete_mw', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'Land NRW, Hochwassergefahrenkarte' },
   { id: 'bodenrichtwert', titel: 'Bodenrichtwerte', dienst: '/boris/wms_nw_brw', layer: '2,3,5,6,8,9,11,12,14,15,17,18,20,21', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'BORIS-NRW',
@@ -67,6 +70,29 @@ export function getFeatureInfo(basis: string, e: Ebene, x: number, y: number, fo
   const a = ausschnitt(x, y, 1, 101, 101);
   return `${basis}${e.dienst}?${new URLSearchParams({ SERVICE: 'WMS', VERSION: '1.3.0', REQUEST: 'GetFeatureInfo', LAYERS: e.layer, QUERY_LAYERS: e.layer, STYLES: '', CRS: 'EPSG:25832',
     BBOX: a.join(','), WIDTH: '101', HEIGHT: '101', I: '50', J: '50', INFO_FORMAT: format, FEATURE_COUNT: '10' })}`;
+}
+
+/** Sachabfrage am Punkt bei einem beliebigen Dienst (z. B. dem einer Stadt für Bebauungspläne). */
+export function infoBei(adresse: string, layer: string, x: number, y: number, format: string): string {
+  const u = new URL(adresse), a = ausschnitt(x, y, 1, 101, 101);
+  for (const [k, v] of Object.entries({ SERVICE: 'WMS', VERSION: '1.3.0', REQUEST: 'GetFeatureInfo', LAYERS: layer, QUERY_LAYERS: layer, STYLES: '', CRS: 'EPSG:25832',
+    BBOX: a.join(','), WIDTH: '101', HEIGHT: '101', I: '50', J: '50', INFO_FORMAT: format, FEATURE_COUNT: '10' })) u.searchParams.set(k, v);
+  return u.toString();
+}
+/** Links aus einer Sachabfrage (HTML oder Text): Adressen mit http(s), je einmal, mit dem Text des Links bzw. dem Dateinamen – z. B. das PDF
+ *  eines Bebauungsplans. Bilder (Symbole des Dienstes) und Adressen des Dienstes selbst zählen nicht. */
+export function linksAus(text: string, dienst: string): { text: string; url: string }[] {
+  const aus = new Map<string, string>(), host = new URL(dienst).host;
+  const sauber = (u: string) => u.replace(/&amp;/g, '&').replace(/[)\].,;'"]+$/, '');
+  const dazu = (u: string, t?: string) => {
+    let x: URL; try { x = new URL(sauber(u), dienst); } catch { return; }
+    if (!/^https?:$/.test(x.protocol) || /(^|\.)(w3\.org|opengis\.net|inspire\.ec\.europa\.eu)$/i.test(x.hostname) || /\.(png|gif|jpe?g|svg|ico|css|js)$/i.test(x.pathname) || (x.host === host && /request=/i.test(x.search))) return;
+    const name = (t ?? '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+    if (!aus.has(x.toString())) aus.set(x.toString(), name && !/^https?:/i.test(name) ? name : (() => { const l = x.pathname.split('/').filter(Boolean).pop() ?? x.host; try { return decodeURIComponent(l); } catch { return l; } })());
+  };
+  for (const m of text.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)) dazu(m[1]!, m[2]);
+  for (const m of text.matchAll(/https?:\/\/[^\s<>"']+/gi)) dazu(m[0]);
+  return [...aus].map(([url, t]) => ({ text: t, url })).slice(0, 20);
 }
 
 export interface Richtwert { wert: number | null; einheit: string; zone: string; nutzung: string; stichtag: string; weitere: [string, string][] }

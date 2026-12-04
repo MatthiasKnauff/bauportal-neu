@@ -11,7 +11,7 @@ import { alsBenutzer, type Db } from './db';
 import { Ablehnung } from './protokoll';
 import { ortSuchen } from './wetter';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
-import { KACHEL, STUFEN, ausschnittLesen, bplanDienste, ebene, kachelAusschnitt, getFeatureInfo, getMap, getMapBei, inNrwUtm, legendeAus, richtwerteLesen, type Ausschnitt, type Ebene, type Richtwert } from '../kern/grundstueckskarte';
+import { KACHEL, STUFEN, ausschnittLesen, bplanDienste, ebene, infoBei, kachelAusschnitt, linksAus, getFeatureInfo, getMap, getMapBei, inNrwUtm, legendeAus, richtwerteLesen, type Ausschnitt, type Ebene, type Richtwert } from '../kern/grundstueckskarte';
 import { pdfAus } from './druck';
 import type { Benutzer } from './anmeldung';
 
@@ -291,6 +291,25 @@ ${leg.filter((x) => x.bilder.length || x.x.eb.zeichen).map((x) => `<div class="l
     return { e: Math.round(b.e * 100) / 100, n: Math.round(b.n * 100) / 100 };
   });
   app.post('/api/grundstueck/werte', { preHandler: e.nurAngemeldet }, async (req) => grundstueckWerte(e.db, req.benutzer!, wo(req)));
+  // Links aus den Karten (Wunsch 04.12.2026): an der Stelle je eingeschalteter Ebene die Sachabfrage (HTML) – was darin verlinkt ist
+  // (z. B. das PDF eines Bebauungsplans), kommt als Link zurück; Ebenen ohne Antwort fallen still weg
+  app.post('/api/grundstueck/links', { preHandler: e.nurAngemeldet }, async (req) => {
+    const b = (req.body ?? {}) as { ebenen?: unknown };
+    const ids = (Array.isArray(b.ebenen) ? b.ebenen : []).map(String).filter((x) => ebene(x) && !['blass', 'karte', 'luftbild', 'gelaende'].includes(x)).slice(0, 12);
+    if (!ids.length) return { links: [] };
+    const p = await punktVon(e.db, req.benutzer!, wo(req));
+    const ziele = (await Promise.all(ids.map(async (id) => {
+      const eb = ebene(id)!;
+      if (eb.basis !== 'bplan') return [{ titel: eb.titel, dienst: `${basisVon(eb)}${eb.dienst}`, layer: eb.layer }];
+      const t = await alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query('select bplan_dienste from o_buero where id = $1', [BUERO_ID])).rows[0]?.bplan_dienste as string | undefined);
+      return bplanDienste(t).map((d) => ({ titel: `${eb.titel}: ${d.stadt}`, dienst: d.adresse, layer: d.layer }));
+    }))).flat();
+    const links = await Promise.all(ziele.map(async (z) => {
+      const text = await holen(infoBei(z.dienst, z.layer, p.e, p.n, 'text/html'), 'text/html, text/plain').then((x) => x.toString('utf8')).catch(() => '');
+      return { titel: z.titel, links: /ServiceException/i.test(text) ? [] : linksAus(text, z.dienst) };
+    }));
+    return { links: links.filter((x) => x.links.length) };
+  });
   // Kacheln: feste Adresse je Ebene, Maßstab und Lage – gemerkt im Server (bis etwa 200 MB, die zuletzt gebrauchten bleiben) und im Browser
   // (eine Woche). Gleichzeitige Anfragen nach derselben Kachel gehen nur einmal hinaus.
   const kacheln = new Map<string, { bild: Buffer; art: string }>(), unterwegs = new Map<string, Promise<{ bild: Buffer; art: string }>>();

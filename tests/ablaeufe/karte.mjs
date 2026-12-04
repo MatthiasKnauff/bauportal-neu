@@ -16,6 +16,7 @@ const srv = http.createServer((q, r) => {
   if (u.pathname === '/search') { r.setHeader('content-type', 'application/json'); return r.end(JSON.stringify([{ lat: '51.4556', lon: '7.0116', address: { 'ISO3166-2-lvl4': 'DE-NW' } }])); }
   if (u.pathname === '/alkis') return r.end('<wfs:FeatureCollection xmlns:wfs="w" xmlns:ave="a"><wfs:member><ave:Flurstueck><ave:gemarkung>Altendorf</ave:gemarkung><ave:flur>3</ave:flur><ave:flstnrzae>123</ave:flstnrzae><ave:flstnrnen>4</ave:flstnrnen><ave:flaeche>412,5</ave:flaeche><ave:lagebeztxt>Musterweg 1</ave:lagebeztxt></ave:Flurstueck></wfs:member></wfs:FeatureCollection>');
   if (u.pathname === '/dgm') { r.statusCode = 503; return r.end(); }
+  if (u.searchParams.get('REQUEST') === 'GetFeatureInfo' && u.searchParams.get('INFO_FORMAT') === 'text/html') { r.setHeader('content-type', 'text/html'); return r.end('<table><tr><td><a href="https://beispiel.de/plaene/BP-12.pdf">Plan 12 (PDF)</a></td></tr><img src="https://beispiel.de/x.png"></table>'); }
   if (u.searchParams.get('REQUEST') === 'GetFeatureInfo') { r.setHeader('content-type', 'application/geo+json'); return r.end(JSON.stringify({ type: 'FeatureCollection', features: [{ properties: { BRW: '420', NUTA: 'W', BRZNAME: 'Altendorf Süd', STAG: '2026-01-01' } }] })); }
   if (u.searchParams.get('REQUEST') === 'GetMap') {
     const b = Number(u.searchParams.get('WIDTH')), h = Number(u.searchParams.get('HEIGHT'));
@@ -62,6 +63,9 @@ await a.getByRole('checkbox', { name: /Starkregen/ }).check(); await a.waitForTi
 ok(gefragt.some((x) => x.includes('/wms_starkregen') && x.includes('nw_tiefe_agw') && /CRS=EPSG:25832/.test(x)), 'Starkregen: Hinweiskarte des BKG (Überflutungstiefe NRW) geholt');
 await a.getByRole('checkbox', { name: /Bebauungspläne/ }).check(); await a.waitForTimeout(300);
 ok(await a.locator('.kt .gk-schicht[aria-label^="Bebauungspläne (Dienste der Städte): Metropole Ruhr"]').count() === 1, 'Bebauungspläne: ohne Eintrag im Büro die Übersicht Metropole Ruhr (RVR)');
+await a.getByRole('checkbox', { name: /Bodenrichtwerte/ }).check(); await a.locator('.gk-kartenlinks a', { hasText: 'Plan 12 (PDF)' }).first().waitFor({ timeout: 8000 }).catch(() => {});
+ok(await a.locator('.gk-kartenlinks a', { hasText: 'Plan 12 (PDF)' }).first().getAttribute('href').catch(() => '') === 'https://beispiel.de/plaene/BP-12.pdf', 'Links aus den Karten: was der Dienst an der Stelle verlinkt (z. B. ein PDF), als Link bei den Werten');
+await a.getByRole('checkbox', { name: /Bodenrichtwerte/ }).uncheck(); await a.waitForTimeout(300);
 { const sch = a.locator('.kt .gk-schicht[data-ebene="bplan"]'), op = async () => Number(await sch.evaluate((x) => getComputedStyle(x).opacity));
   ok(Math.abs(await op() - 0.6) < 0.01, 'Bebauungspläne ab Werk durchscheinend (60 %)');
   await a.getByRole('slider', { name: /Deckkraft Bebauungspläne/ }).fill('30'); await a.waitForTimeout(200);
@@ -72,6 +76,7 @@ ok(await a.locator('.platz-rechts .gk-ebenen > li').count() >= 10, 'Ebenen stehe
 ok(gefragt.some((x) => /GetCapabilities/i.test(x)) || await a.locator('.platz-rechts .gk-legende img').count() >= 1, 'Legende: eingeschaltete Ebenen holen ihre Legende');
 { const alt0 = await a.locator('.kt .gk-karte .gk-schicht').evaluateAll((L) => L.map((x) => x.getAttribute('aria-label')));
   const von = a.locator('.platz-rechts .gk-ebenen > li', { hasText: 'Topographische Karte' }), nach = a.locator('.platz-rechts .gk-ebenen > li').first();
+  await a.locator('.platz-rechts .gk-ebenen').evaluate((l) => l.scrollIntoView({ block: 'end' })); await a.waitForTimeout(200);
   const v = await von.boundingBox(), z = await nach.boundingBox();
   await a.mouse.move(v.x + 6, v.y + v.height / 2); await a.mouse.down(); await a.mouse.move(v.x + 6, z.y + 2, { steps: 8 }); await a.mouse.up(); await a.waitForTimeout(600);
   const alt1 = await a.locator('.kt .gk-karte .gk-schicht').evaluateAll((L) => L.map((x) => x.getAttribute('aria-label')));

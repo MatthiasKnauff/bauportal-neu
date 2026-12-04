@@ -53,7 +53,7 @@ const mpp = () => ansicht()?.mpp ?? STUFEN[Math.min(stufe(), STUFEN.length - 1)]
 function WerteUndEbenen(): JSX.Element {
   return (<>
     <Show when={wahl() && ziel()} fallback={<div class="gk-werte"><h3>Werte</h3><p class="still-text">{fehler() ? '' : 'Noch kein Ort gewählt – oben suchen oder in die Karte klicken.'}</p></div>}>
-      <GrundstueckWerte wo={wahl()!.wo} onEbene={(id) => eb.schalten(id, true)} />
+      <GrundstueckWerte wo={wahl()!.wo} onEbene={(id) => eb.schalten(id, true)} an={eb.an()} />
     </Show>
     <div class="gk-knoepfe"><button type="button" class="knopf klein" disabled={!ansicht()} onClick={() => void karteAlsPdf({ ansicht: ansicht()!, reihe: eb.reihe(), an: eb.an(), deckkraft: eb.deckkraft,
       titel: `Karte ${wahl()?.titel ?? ''}`.trim(), wo: wahl()?.wo, punkt: ziel() ?? undefined })}>PDF / Drucken</button></div>

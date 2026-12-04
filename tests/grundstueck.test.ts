@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { bplanDienste, getMapBei, EBENEN, ausschnitt, ausschnittLesen, ebene, getFeatureInfo, getMap, inNrwUtm, richtwerteLesen } from '../src/kern/grundstueckskarte';
 
 test('Ebenen: Kataster zuerst eingeschaltet, Luftbild unten, nur bekannte', () => {
-  assert.deepEqual(EBENEN.map((x) => x.id), ['blass', 'karte', 'luftbild', 'gelaende', 'versickerung', 'erdwaerme', 'untergrund', 'starkregen', 'hochwasser', 'bodenrichtwert', 'bplan', 'kataster']);
+  assert.deepEqual(EBENEN.map((x) => x.id), ['blass', 'karte', 'luftbild', 'gelaende', 'versickerung', 'erdwaerme', 'untergrund', 'bergbau', 'starkregen', 'hochwasser', 'bodenrichtwert', 'bplan', 'kataster']);
   assert.equal(ebene('untergrund')!.layer, 'NZ.HazardArea');   // ohne Planquadrate500m: das Bezugsraster zog Linien und Punkte über die ganze Karte (04.12.2026)
   assert.deepEqual(EBENEN.filter((x) => x.vorgabe).map((x) => x.id), ['blass', 'kataster'], 'ab Werk: blasse Karte darunter, Kataster darüber');
   assert.equal(ebene('irgendwas'), undefined);
@@ -69,4 +69,12 @@ test('Kacheln: festes Raster je Maßstab, bedecken den Ausschnitt lückenlos', a
   assert.ok(L.some((k) => k.links <= 0 && k.oben <= 0) && L.some((k) => k.links + KACHEL >= 800 && k.oben + KACHEL >= 600), 'Ecken bedeckt');
   assert.deepEqual(kachelAusschnitt(1, 10, 20), [512, 1024, 563.2, 1075.2], 'Ausschnitt einer Kachel fest');
   assert.ok(kachelnFuer({ e: 362000, n: 5702000 }, 1, 800, 600).length > L.length, 'mit Rand: eine Kachel mehr ringsum');
+});
+
+test('Links aus der Sachabfrage: Text und Adresse, ohne Symbole, Schemata und den Dienst selbst', async () => {
+  const { linksAus } = await import('../src/kern/grundstueckskarte');
+  const html = '<html xmlns="http://www.w3.org/1999/xhtml"><img src="https://stadt.de/wms?request=GetLegendGraphic"><td><a href="https://stadt.de/bplan/123.pdf">Bebauungsplan Nr. 123</a></td>'
+    + '<td>https://stadt.de/bplan/123_begruendung.pdf</td><a href="/info/123.html">Info</a><img src="https://stadt.de/x.png"></html>';
+  assert.deepEqual(linksAus(html, 'https://stadt.de/wms'), [{ text: 'Bebauungsplan Nr. 123', url: 'https://stadt.de/bplan/123.pdf' },
+    { text: 'Info', url: 'https://stadt.de/info/123.html' }, { text: '123_begruendung.pdf', url: 'https://stadt.de/bplan/123_begruendung.pdf' }]);
 });

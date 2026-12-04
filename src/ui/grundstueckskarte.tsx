@@ -91,13 +91,22 @@ const bplanStand = () => String([...String(sicht.buero?.[BUERO_ID]?.werte.bplan_
 
 /** Werte zum Grundstück eines Projekts (Flurstück, Fläche, Höhe, Bodenrichtwert) – rechts neben der Karte, auch in der App „Karte“.
  *  Klick auf einen Wert schaltet seine Ebene ein (onEbene). */
-export function GrundstueckWerte(p: { wo: { projekt?: string; anschrift?: string; punkt?: { e: number; n: number } }; onEbene?: (id: string) => void }) {
+/** an: die eingeschalteten Ebenen – dann stehen darunter die Links, die sie an dieser Stelle haben (z. B. das PDF eines Bebauungsplans). */
+export function GrundstueckWerte(p: { wo: { projekt?: string; anschrift?: string; punkt?: { e: number; n: number } }; onEbene?: (id: string) => void; an?: Set<string> }) {
   const [werte, setWerte] = createSignal<Werte | null>(null);
   const [fehler, setFehler] = createSignal('');
   // gilt nur die Antwort zum zuletzt gewählten Ort (verglichen am Inhalt – der Ort kann jedes Mal ein neues Objekt sein)
   const schluessel = createMemo(() => JSON.stringify(p.wo));
   createEffect(() => { const k = schluessel(); setWerte(null); setFehler('');
     ruf<Werte>('/api/grundstueck/werte', JSON.parse(k)).then((w) => { if (k === schluessel()) setWerte(w); }, (e: Error) => { if (k === schluessel()) setFehler(e.message); }); });
+  // Links aus den Karten (Wunsch 04.12.2026): je eingeschaltete Ebene, was ihr Dienst an der Stelle verlinkt
+  type Links = { titel: string; links: { text: string; url: string }[] }[];
+  const [links, setLinks] = createSignal<Links | null>(null);
+  const linkSchluessel = createMemo(() => (p.an ? JSON.stringify({ ...p.wo, ebenen: [...p.an].sort() }) : ''));
+  // je Ebene eine Abfrage: was schnell antwortet, steht gleich da – ein langsamer Dienst hält die anderen nicht auf
+  createEffect(() => { const k = linkSchluessel(); setLinks(null); if (!k) return;
+    const { ebenen, ...ort } = JSON.parse(k) as { ebenen: string[] };
+    for (const id of ebenen) ruf<{ links: Links }>('/api/grundstueck/links', { ...ort, ebenen: [id] }).then((r) => { if (k === linkSchluessel() && r.links.length) setLinks([...(links() ?? []), ...r.links]); }, () => undefined); });
   const fs = () => werte()?.flurstuecke ?? [];   // schon die der Baustelle (unter dem Punkt, gleiche Anschrift)
   const ein = (id: string) => p.onEbene?.(id);
   return (
@@ -116,6 +125,9 @@ export function GrundstueckWerte(p: { wo: { projekt?: string; anschrift?: string
         <Show when={!w().richtwerte.length}><p class="still-text klein-text">Kein Bodenrichtwert am Punkt.</p></Show>
         <For each={w().hinweise}>{(h) => <p class="still-text klein-text">{h}</p>}</For>
       </>}</Show>
+      <Show when={links()?.length}><div class="gk-kartenlinks"><h3>Links aus den Karten</h3>
+        <For each={links()!}>{(g) => <div><div class="still-text klein-text">{g.titel}</div>
+          <For each={g.links}>{(l) => <a href={l.url} target="_blank" rel="noopener noreferrer" title={l.url}>{l.text}</a>}</For></div>}</For></div></Show>
     </div>
   );
 }
@@ -209,7 +221,7 @@ function Inhalt(p: { projekt: string }) {
       </div>
       <div class="gk-rechts">
         <Show when={punkt()}><p class="still-text klein-text">Angeklickte Stelle – <button type="button" class="knopf klein still" onClick={() => setPunkt(null)}>zurück zur Baustelle</button></p></Show>
-        <GrundstueckWerte wo={punkt() ? { punkt: punkt()! } : { projekt: p.projekt }} onEbene={(id) => eb.schalten(id, true)} />
+        <GrundstueckWerte wo={punkt() ? { punkt: punkt()! } : { projekt: p.projekt }} onEbene={(id) => eb.schalten(id, true)} an={eb.an()} />
         <div class="gk-knoepfe"><button type="button" class="knopf klein" disabled={!ansicht()} onClick={() => void karteAlsPdf({ ansicht: ansicht()!, reihe: eb.reihe(), an: eb.an(), deckkraft: eb.deckkraft,
           titel: `Grundstückskarte ${[sicht.projekt?.[p.projekt]?.werte.nummer, sicht.projekt?.[p.projekt]?.werte.name].filter(Boolean).join(' ')}`, wo: punkt() ? { punkt: punkt()! } : { projekt: p.projekt }, punkt: punkt() ?? baustelle() ?? undefined })}>PDF / Drucken</button></div>
         <h3>Ebenen</h3>
