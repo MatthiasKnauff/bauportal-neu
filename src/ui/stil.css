@@ -2592,6 +2592,7 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .gk-rahmen { flex: 1; min-width: 0; container-type: inline-size; display: flex; }
 .gk { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) calc(280 * var(--px)); gap: calc(12 * var(--px)); min-height: calc(480 * var(--px)); height: 100%; }
 @container (max-width: 720px) { .gk { grid-template-columns: minmax(0, 1fr); } }
+.gk.ohne-rechts { grid-template-columns: minmax(0, 1fr); }   /* App Karte: Werte und Ebenen stehen in der rechten Seite */
 .gk-links { display: flex; flex-direction: column; gap: calc(6 * var(--px)); min-width: 0; }
 .gk-rechts { display: flex; flex-direction: column; gap: calc(8 * var(--px)); min-width: 0; overflow: auto; }
 .gk-rechts h3 { margin: calc(6 * var(--px)) 0 0; }

@@ -3,7 +3,7 @@
 // Höhe, Bodenrichtwert). Dieselben Bausteine wie die Grundstückskarte der Projektdaten (Karte, Ebenenwahl, Werte).
 // Datenschutz (Entscheidung 04.12.2026): gesucht wird nur im Bauportal; eine Kontaktanschrift geht erst hinaus, wenn sie gewählt ist,
 // und dann nur die Anschrift – kein Name.
-import { Show, createEffect, createMemo, createSignal, onMount } from 'solid-js';
+import { Show, createEffect, createMemo, createRoot, createSignal, onMount, type JSX } from 'solid-js';
 import { STUFEN } from '../kern/grundstueckskarte';
 import { GrundstueckWerte, Karte, ebenenWahl, karteAlsPdf, type Ansicht, type Marke } from './grundstueckskarte';
 import { Auswahlliste } from './baukasten/auswahlliste';
@@ -14,6 +14,7 @@ import { ruf } from './unterbau/api';
 import { holen, merken } from './unterbau/speicher';
 import { projektId } from './projekt';
 import { handy } from './unterbau/geraet';
+import { Kartenrahmen } from './baukasten/kartenrahmen';
 
 type Wo = { projekt?: string; anschrift?: string; punkt?: { e: number; n: number } };
 type Punkt = { e: number; n: number };
@@ -37,39 +38,55 @@ async function baustellenOrten(ids: string[]) {
 
 const baustellen = () => lebende('projekt').filter((x) => t(x.werte.status) !== 'archiviert' && t(x.werte.strasse) && (t(x.werte.plz) || t(x.werte.ort)));
 const projektTitel = (w: Record<string, unknown>) => [t(w.nummer), t(w.name)].filter(Boolean).join(' · ');
-const [wahl, setWahl] = createSignal<{ wert: string; wo: Wo; titel: string } | null>(null);
+type Wahl = { wert: string; wo: Wo; titel: string };
+const [wahl, setWahl] = createSignal<Wahl | null>(null);
+// geteilt von der Karte in der Mitte und den Werten rechts (Wunsch 04.12.2026: Werte und Ebenen in der rechten Seite – angeheftet,
+// schwebend oder im eigenen Fenster); die Ebenenwahl gleicht sich mit dem eigenen Fenster über den Speicher ab
+const eb = createRoot(() => ebenenWahl('karte.ebenen', ['karte', 'kataster']));
+const [ziel, setZiel] = createSignal<Punkt | null>(null);
+const [fehler, setFehler] = createSignal('');
+const [stufe, setStufe] = createSignal(holen<number>('karte.stufe', 3));
+const [ansicht, setAnsicht] = createSignal<Ansicht | null>(null);
+const mpp = () => ansicht()?.mpp ?? STUFEN[Math.min(stufe(), STUFEN.length - 1)]!;
+
+/** Werte zum gewählten Ort, PDF und die Ebenen mit Legende – rechts (am Handy unter der Karte) */
+function WerteUndEbenen(): JSX.Element {
+  return (<>
+    <Show when={wahl() && ziel()} fallback={<div class="gk-werte"><h3>Werte</h3><p class="still-text">{fehler() ? '' : 'Noch kein Ort gewählt – oben suchen oder in die Karte klicken.'}</p></div>}>
+      <GrundstueckWerte wo={wahl()!.wo} onEbene={(id) => eb.schalten(id, true)} />
+    </Show>
+    <div class="gk-knoepfe"><button type="button" class="knopf klein" disabled={!ansicht()} onClick={() => void karteAlsPdf({ ansicht: ansicht()!, reihe: eb.reihe(), an: eb.an(),
+      titel: `Karte ${wahl()?.titel ?? ''}`.trim(), wo: wahl()?.wo, punkt: ziel() ?? undefined })}>PDF / Drucken</button></div>
+    <h3>Ebenen</h3>
+    <eb.Liste mpp={mpp()} />
+  </>);
+}
 
 /** links wie in den anderen Apps: die Baustellen als Liste – ein Klick wählt sie (dieselbe Wahl wie oben und auf der Karte) */
 function Baustellen(p: Mitte) {
   const abschnitte = (): SeitenAbschnitt[] => [{ titel: 'Baustellen', suche: true, eintraege: baustellen().map((x) => ({ id: x.id, titel: projektTitel(x.werte),
     marke: (stand(), lagen.get(x.id) === null) ? { text: 'nicht gefunden', offen: true } : undefined })) }];
-  return <Seitenliste name="Baustellen" abschnitte={abschnitte()} aktiv={wahl()?.wo.projekt ?? ''} onWahl={(id) => { const z = baustellen().find((x) => x.id === id); if (z) { setWahl({ wert: `p:${id}`, wo: { projekt: id }, titel: projektTitel(z.werte) }); p.onWahl(id); } }} />;
+  return <Seitenliste name="Baustellen" abschnitte={abschnitte()} aktiv={wahl()?.wo.projekt ?? ''} onWahl={(id) => { const z = baustellen().find((x) => x.id === id); if (z) setWahl({ wert: `p:${id}`, wo: { projekt: id }, titel: projektTitel(z.werte) }); }} />;
 }
 
 function KartenApp(p: Mitte) {
   const projekte = createMemo(baustellen);
   const kontakte = createMemo(() => lebende('kontakt').filter((x) => t(x.werte.strasse) && (t(x.werte.plz) || t(x.werte.ort))));
   const [mitte, setMitte] = createSignal<Punkt | null>(null);
-  const [ziel, setZiel] = createSignal<Punkt | null>(null);
-  const [fehler, setFehler] = createSignal('');
-  const [stufe, setStufe] = createSignal(holen<number>('karte.stufe', 3));
-  const eb = ebenenWahl('karte.ebenen', ['karte', 'kataster']);
   const stufeSetzen = (s: number) => { setStufe(s); merken('karte.stufe', s); };
 
-  // die Projektkarte rechts – nicht am Handy: dort stünde sie statt der Karte
-  const projektWaehlen = (id: string, karteRechts = true) => {
+  // rechts stehen die Werte des gewählten Orts – keine Projektkarte (Wunsch 04.12.2026)
+  const projektWaehlen = (id: string) => {
     const z = projekte().find((x) => x.id === id); if (!z) return;
     setWahl({ wert: `p:${id}`, wo: { projekt: id }, titel: projektTitel(z.werte) });
-    if (karteRechts && !handy()) p.onWahl(id);
   };
   const waehlen = (w: string) => {
     if (w.startsWith('p:')) projektWaehlen(w.slice(2));
-    else if (w.startsWith('k:')) { const k = kontakte().find((x) => x.id === w.slice(2)); if (k) { setWahl({ wert: w, wo: { anschrift: anschrift(k.werte) }, titel: t(k.werte.name) }); p.onWahl(null); } }
+    else if (w.startsWith('k:')) { const k = kontakte().find((x) => x.id === w.slice(2)); if (k) setWahl({ wert: w, wo: { anschrift: anschrift(k.werte) }, titel: t(k.werte.name) }); }
   };
-  const frei = (text: string) => { setWahl({ wert: '', wo: { anschrift: text }, titel: text }); p.onWahl(null); };
+  const frei = (text: string) => setWahl({ wert: '', wo: { anschrift: text }, titel: text });
   // Klick auf eine Stelle der Karte (Wunsch 04.12.2026): diese Stelle wählen – Werte dazu, die Karte bleibt, wo sie ist
-  const stelle = (pt: Punkt) => { setWahl({ wert: '', wo: { punkt: pt }, titel: 'angeklickte Stelle' }); p.onWahl(null); };
-  const [ansicht, setAnsicht] = createSignal<Ansicht | null>(null);
+  const stelle = (pt: Punkt) => setWahl({ wert: '', wo: { punkt: pt }, titel: 'angeklickte Stelle' });
 
   // der gewählte Ort: Punkt holen, dorthin; Fehler (nicht gefunden, nicht in NRW) stehen über der Karte
   createEffect(() => { const w = wahl(); if (!w) return; setFehler('');
@@ -98,7 +115,7 @@ function KartenApp(p: Mitte) {
         <span class="still-text klein-text">{marken().filter((m) => m.id).length} von {projekte().length} Baustellen auf der Karte</span>
       </div>
       <Show when={fehler()}><p class="feld-fehler">{fehler()}</p></Show>
-      <div class="gk">
+      <div class="gk" classList={{ 'ohne-rechts': !handy() }}>
         <div class="gk-links">
           <Show when={mitte()} fallback={<div class="gk-karte gk-leer"><p class="still-text">{wahl() ? 'Der Ort wird gesucht …' : 'Oben eine Anschrift eingeben oder ein Projekt bzw. eine Adresse wählen.'}</p></div>}>
             <Karte mitte={mitte()!} marken={marken()} ziel={ziel() ?? undefined} stufe={Math.min(stufe(), STUFEN.length - 1)} an={eb.an()} reihe={eb.reihe()} onMitte={setMitte} onStufe={stufeSetzen}
@@ -106,15 +123,7 @@ function KartenApp(p: Mitte) {
           </Show>
           {eb.quelle(ansicht()?.mpp ?? STUFEN[stufe()]!)}
         </div>
-        <div class="gk-rechts">
-          <Show when={wahl() && ziel()} fallback={<div class="gk-werte"><h3>Werte</h3><p class="still-text">{fehler() ? '' : 'Noch kein Ort gewählt – oben suchen oder in die Karte klicken.'}</p></div>}>
-            <GrundstueckWerte wo={wahl()!.wo} onEbene={(id) => eb.schalten(id, true)} />
-          </Show>
-          <div class="gk-knoepfe"><button type="button" class="knopf klein" disabled={!ansicht()} onClick={() => void karteAlsPdf({ ansicht: ansicht()!, reihe: eb.reihe(), an: eb.an(),
-            titel: `Karte ${wahl()?.titel ?? ''}`.trim(), wo: wahl()?.wo, punkt: ziel() ?? undefined })}>PDF / Drucken</button></div>
-          <h3>Ebenen</h3>
-          <eb.Liste mpp={ansicht()?.mpp ?? STUFEN[stufe()]!} />
-        </div>
+        <Show when={handy()}><div class="gk-rechts"><WerteUndEbenen /></div></Show>
       </div>
     </div>
   );
@@ -122,5 +131,9 @@ function KartenApp(p: Mitte) {
 
 export const KARTE_MITTE: Record<string, Anpassung> = {
   'karte.baustellen': { mitte: (p) => <KartenApp {...p} />, links: (p) => <Baustellen {...p} />, linksTitel: 'Baustellen', ohneNeu: true, menueMitte: () => <></>,
-    detailsHinweis: 'Ein Projekt wählen (oben oder einen Punkt auf der Karte) – hier steht dann seine Karte.' },
+    detailsOhneWahl: (heftzwecke) => <Kartenrahmen klasse="gk-rechts" label="Werte und Ebenen" titel={wahl()?.titel ?? 'Werte'} heftzwecke={heftzwecke()}><WerteUndEbenen /></Kartenrahmen>,
+    // im eigenen Fenster: Ort, Punkt und Ausschnitt kommen von der Karte
+    fensterStand: { lesen: () => ({ wahl: wahl(), ziel: ziel(), ansicht: ansicht(), fehler: fehler() }),
+      setzen: (v) => { const x = (v ?? {}) as { wahl?: Wahl | null; ziel?: Punkt | null; ansicht?: Ansicht | null; fehler?: string };
+        setWahl(x.wahl ?? null); setZiel(x.ziel ?? null); setAnsicht(x.ansicht ?? null); setFehler(x.fehler ?? ''); } } },
 };

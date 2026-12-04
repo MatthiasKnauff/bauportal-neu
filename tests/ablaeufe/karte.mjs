@@ -32,20 +32,23 @@ await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('m
 await a.locator('.st-raster').waitFor();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Karte$/ }) }).click();
 await a.locator('.kt').waitFor();
-await a.locator('.kt .gk-werte table').waitFor({ timeout: 10000 });
-ok(/123\/4/.test(await a.locator('.kt .gk-werte').innerText()), 'vorgewählt: die Baustelle des Projekts mit Flurstück 123/4');
+await a.locator('.platz-rechts .gk-werte table').waitFor({ timeout: 10000 });
+ok(/123\/4/.test(await a.locator('.platz-rechts .gk-werte').innerText()), 'vorgewählt: die Baustelle des Projekts mit Flurstück 123/4');
 ok(await a.getByRole('checkbox', { name: 'Topographische Karte' }).isChecked() && await a.getByRole('checkbox', { name: /Kataster/ }).isChecked(), 'Ebenen: Topographische Karte und Kataster');
 await a.locator('.kt .gk-schicht').first().waitFor();
 ok(gefragt.some((x) => x.includes('wms_nw_dtk') && x.includes('nw_dtk_col')), 'Grundkarte von Geobasis NRW (DTK) geholt');
 ok(await a.locator('.kt .gk-marke.an').count() === 1, 'die gewählte Baustelle als Punkt hervorgehoben');
-ok(/Musterprojekt/.test(await a.locator('.platz-rechts').innerText()), 'rechts die Karte des Projekts');
+ok(/Musterprojekt/.test(await a.locator('.platz-rechts .gk-rechts').innerText()) && await a.locator('.kt .gk-rechts').count() === 0, 'Werte und Ebenen in der rechten Seite (Wunsch 04.12.2026), nicht in der Mitte');
+{ const l = a.locator('.platz-rechts').getByRole('button', { name: 'Als bewegliches Fenster lösen' }); ok(await l.count() === 1, 'rechte Seite wie überall: anheften, schweben, als Fenster lösen');
+  await l.click(); await a.waitForTimeout(300); ok(/123\/4/.test(await a.locator('.gk-werte').first().innerText()), 'als bewegliches Fenster: Werte bleiben');
+  await a.getByRole('button', { name: 'Wieder rechts andocken' }).click(); await a.waitForTimeout(300); }
 // frei eingegebene Anschrift
 const n0 = gefragt.length;
 await a.locator('.kt-kopf .auswahlliste-knopf').click();
 await a.keyboard.type('Kettwiger Straße 1, 45127 Essen'); await a.waitForTimeout(200);
 await a.getByRole('option', { name: /auf der Karte suchen/ }).click(); await a.waitForTimeout(800);
 ok(gefragt.slice(n0).some((x) => /\/search.*Kettwiger Straße 1, 45127 Essen/.test(x)), 'freie Anschrift: geht an den Ortsdienst');
-await a.locator('.kt .gk-werte table').waitFor({ timeout: 10000 });
+await a.locator('.platz-rechts .gk-werte table').waitFor({ timeout: 10000 });
 ok(await a.locator('.kt .gk-marke.an').count() === 1 && /Kettwiger/.test(await a.locator('.kt-kopf').innerText()), 'freie Anschrift: als Punkt auf der Karte, Werte daneben');
 // Klick auf eine Baustelle wählt das Projekt
 // (die Attrappe setzt jede Anschrift auf denselben Punkt – die Baustelle liegt unter der freien Anschrift)
@@ -60,14 +63,14 @@ ok(gefragt.some((x) => x.includes('/wms_starkregen') && x.includes('nw_tiefe_agw
 await a.getByRole('checkbox', { name: /Bebauungspläne/ }).check(); await a.waitForTimeout(300);
 ok(await a.locator('.kt .gk-schicht[aria-label^="Bebauungspläne (Dienste der Städte): Metropole Ruhr"]').count() === 1, 'Bebauungspläne: ohne Eintrag im Büro die Übersicht Metropole Ruhr (RVR)');
 // Ebenen unter den Werten, mit Legende; Drag & Drop schichtet um (Wunsch 04.12.2026)
-ok(await a.locator('.kt .gk-rechts .gk-ebenen > li').count() >= 10, 'Ebenen stehen rechts unter den Werten');
-ok(gefragt.some((x) => /GetCapabilities/i.test(x)) || await a.locator('.kt .gk-legende img').count() >= 1, 'Legende: eingeschaltete Ebenen holen ihre Legende');
+ok(await a.locator('.platz-rechts .gk-ebenen > li').count() >= 10, 'Ebenen stehen rechts (in der rechten Seite) unter den Werten');
+ok(gefragt.some((x) => /GetCapabilities/i.test(x)) || await a.locator('.platz-rechts .gk-legende img').count() >= 1, 'Legende: eingeschaltete Ebenen holen ihre Legende');
 { const alt0 = await a.locator('.kt .gk-karte .gk-schicht').evaluateAll((L) => L.map((x) => x.getAttribute('aria-label')));
-  const von = a.locator('.kt .gk-ebenen > li', { hasText: 'Topographische Karte' }), nach = a.locator('.kt .gk-ebenen > li').first();
+  const von = a.locator('.platz-rechts .gk-ebenen > li', { hasText: 'Topographische Karte' }), nach = a.locator('.platz-rechts .gk-ebenen > li').first();
   const v = await von.boundingBox(), z = await nach.boundingBox();
   await a.mouse.move(v.x + 6, v.y + v.height / 2); await a.mouse.down(); await a.mouse.move(v.x + 6, z.y + 2, { steps: 8 }); await a.mouse.up(); await a.waitForTimeout(600);
   const alt1 = await a.locator('.kt .gk-karte .gk-schicht').evaluateAll((L) => L.map((x) => x.getAttribute('aria-label')));
-  ok(/Topographische Karte/.test(await a.locator('.kt .gk-ebenen > li').first().innerText()) && alt1.at(-1) === 'Topographische Karte', `Drag & Drop: Topographische Karte jetzt oben (${alt0.join(', ')} → ${alt1.join(', ')})`); }
+  ok(/Topographische Karte/.test(await a.locator('.platz-rechts .gk-ebenen > li').first().innerText()) && alt1.at(-1) === 'Topographische Karte', `Drag & Drop: Topographische Karte jetzt oben (${alt0.join(', ')} → ${alt1.join(', ')})`); }
 // Klick auf eine Stelle der Karte wählt sie (Werte dazu)
 { const k = await a.locator('.kt .gk-karte').boundingBox(); const n0 = gefragt.length;
   await a.mouse.click(k.x + 40, k.y + 60); await a.waitForTimeout(800);

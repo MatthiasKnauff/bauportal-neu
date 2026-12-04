@@ -291,8 +291,8 @@ export function ObjektAnsicht(p: {
   const reiterRechts = a.detailsReiter?.(mitteP);
   if (reiterRechts) createEffect(on(gewaehlt, (g) => { if (g) reiterRechts.onWahl(null); }, { defer: true }));
   // die rechte Seite im eigenen Browserfenster: es zeigt immer die Wahl dieses Fensters und ersetzt hier die rechte Seite (unterbau/fensterabgleich)
-  if (DETAILS_ALLEIN) detailsEmpfangen(p.schluessel, (s) => { setGewaehlt(s.gewaehlt); queueMicrotask(() => reiterRechts?.onWahl(s.reiter)); });
-  else detailsSenden(p.schluessel, () => ({ gewaehlt: gewaehlt(), reiter: reiterRechts?.wahl() ?? null }), (offen) => rahmen.detailsAbgedockt(offen));
+  if (DETAILS_ALLEIN) detailsEmpfangen(p.schluessel, (s) => { setGewaehlt(s.gewaehlt); a.fensterStand?.setzen(s.extra); queueMicrotask(() => reiterRechts?.onWahl(s.reiter)); });
+  else detailsSenden(p.schluessel, () => ({ gewaehlt: gewaehlt(), reiter: reiterRechts?.wahl() ?? null, extra: a.fensterStand?.lesen() }), (offen) => rahmen.detailsAbgedockt(offen));
   const hinweisMitReitern = () => <ReiterOhneWahl hinweis={hinweisRechts} r={reiterRechts!} heftzwecke={rahmen.heftzweckeRechts()} schmal={handy()} fenster={rahmen.detailsFenster} />;
   // die Karte, die rechts steht (eine Ansicht mit eigenen Details kann sie mitbenutzen)
   const standardKarte = () => <Show when={karte()}>{(z) => <Detailkarte modell={m} zeile={z()} blaettern={blaettern()} onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} zusatz={a.kartenZusatz} oben={a.kartenOben} einschub={a.kartenEinschub} reiter={reiterRechts ? (z) => [...(a.kartenReiter?.(z) ?? []), ...reiterRechts.reiter] : a.kartenReiter}

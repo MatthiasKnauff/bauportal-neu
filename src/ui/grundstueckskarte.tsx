@@ -125,6 +125,9 @@ export function ebenenWahl(schluessel: string, vorgabe: string[]) {
   const [an, setAn] = createSignal(new Set(holen<string[]>(schluessel, vorgabe)));
   const [reihe, setReiheRoh] = createSignal(reiheLesen(holen<unknown>(`${schluessel}.reihe`, null)));
   const setReihe = (r: string[]) => { setReiheRoh(r); merken(`${schluessel}.reihe`, r); };
+  // dieselbe Wahl in einem anderen Fenster (z. B. die rechte Seite im eigenen Fenster): hier mitziehen
+  const fremd = (e: StorageEvent) => { if (e.key === schluessel) setAn(new Set(holen<string[]>(schluessel, vorgabe))); else if (e.key === `${schluessel}.reihe`) setReiheRoh(reiheLesen(holen<unknown>(`${schluessel}.reihe`, null))); };
+  addEventListener('storage', fremd); onCleanup(() => removeEventListener('storage', fremd));
   const schalten = (id: string, ein?: boolean) => { const s = new Set(an()); if (ein ?? !s.has(id)) s.add(id); else s.delete(id); setAn(s); merken(schluessel, [...s]); };
   const Liste = (q: { mpp: number }) => {
     let liste!: HTMLOListElement;

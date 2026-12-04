@@ -4,7 +4,7 @@
 // zwischen Fenstern desselben Browsers).
 import { createEffect, onCleanup } from 'solid-js';
 
-export interface DetailsStand { gewaehlt: string | null; reiter: string | null }
+export interface DetailsStand { gewaehlt: string | null; reiter: string | null; extra?: unknown }   // extra: Stellschraube fensterStand der Ansicht
 type Nachricht = { art: 'hallo' } | { art: 'tschuess' } | { art: 'wer' } | ({ art: 'stand' } & DetailsStand);
 
 const kanal = (schluessel: string): BroadcastChannel | null => (typeof BroadcastChannel === 'function' ? new BroadcastChannel(`bp-details-${schluessel}`) : null);
@@ -26,7 +26,7 @@ export function detailsSenden(schluessel: string, stand: () => DetailsStand, abg
 export function detailsEmpfangen(schluessel: string, anwenden: (s: DetailsStand) => void): void {
   const k = kanal(schluessel); if (!k) return;
   k.onmessage = (e: MessageEvent<Nachricht>) => {
-    if (e.data.art === 'stand') anwenden({ gewaehlt: e.data.gewaehlt, reiter: e.data.reiter });
+    if (e.data.art === 'stand') anwenden({ gewaehlt: e.data.gewaehlt, reiter: e.data.reiter, extra: e.data.extra });
     else if (e.data.art === 'wer') k.postMessage({ art: 'hallo' } satisfies Nachricht);
   };
   const tschuess = () => k.postMessage({ art: 'tschuess' } satisfies Nachricht);
