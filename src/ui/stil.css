@@ -1422,6 +1422,8 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .versand tr.vr-ab td { color: var(--text-still); }
 .versand .vr-abgegeben { color: var(--gut); } .versand .vr-gibt_nicht_ab { color: var(--text-still); }
 .versand td .gefahr-text { color: var(--gefahr); }
+/* schmale Fenster: E-Mail-Adressen und Namen dürfen umbrechen – die Tabelle rollt nie waagerecht */
+.versand td { overflow-wrap: anywhere; }
 .link-knopf { background: none; border: 0; padding: 0; font: inherit; color: var(--akzent); cursor: pointer; text-align: left; }
 .link-knopf:hover { text-decoration: underline; }
 .vr-nur { display: inline-flex; gap: calc(4 * var(--px)); align-items: center; margin-left: auto; }
