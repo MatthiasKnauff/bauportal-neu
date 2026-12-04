@@ -64,7 +64,7 @@ export function versionenBauen(p: VersionenEinstellung): { Wahl: () => JSX.Eleme
   // Rechtsklick auf eine Version: ihr Menü
   const Wahl = () => (
     <div class="versionswahl">
-      <Auswahlliste titel={`Versionen ${p.titel}`} vorsatz="Version:" zahl={p.versionen.length} wert={p.aktiv ?? null}
+      <Auswahlliste titel={`Versionen ${p.titel}`} vorsatz="Version:" zahl={p.versionen.length || undefined} platzhalter="noch keine" wert={p.aktiv ?? null}
         optionen={p.versionen.map((v) => ({ wert: v.id, titel: `${String(v.werte.name)}${v.werte.gueltig ? ' ★' : ''}` }))}
         onWert={(id) => p.onWahl(id)} kontext={(e, id) => { const v = p.versionen.find((x) => x.id === id); if (v) menue(e, v); }}
         aktionen={p.darfAendern ? [
