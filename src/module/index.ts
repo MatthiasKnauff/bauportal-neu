@@ -2,6 +2,7 @@
 import { Modulregister } from '../kern/modul';
 import { adressen } from './adressen/beipackzettel';
 import { akquiseModul } from './akquise/beipackzettel';
+import { karteModul } from './karte/beipackzettel';
 import { ava } from './ava/beipackzettel';
 import { bauantragModul } from './bauantrag/beipackzettel';
 import { baukosten } from './baukosten/beipackzettel';
@@ -19,4 +20,4 @@ import { waermeschutz } from './waermeschutz/beipackzettel';
 import { wiki } from './wiki/beipackzettel';
 import { zeiten } from './zeiten/beipackzettel';
 
-export const register = new Modulregister([adressen, projekte, gebaeudemodell, dateien, bautagebuch, bauzeitenplan, ava, baukosten, bauantragModul, waermeschutz, zeiten, honorar, akquiseModul, personalModul, post, wiki, kataloge, verwaltung]);
+export const register = new Modulregister([adressen, projekte, gebaeudemodell, dateien, bautagebuch, bauzeitenplan, ava, baukosten, bauantragModul, waermeschutz, zeiten, honorar, akquiseModul, personalModul, karteModul, post, wiki, kataloge, verwaltung]);

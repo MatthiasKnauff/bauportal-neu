@@ -171,8 +171,20 @@ async function baustelle(db: Db, wer: Parameters<typeof alsBenutzer>[1], projekt
   return { ...utm32(ort.lat, ort.lon), strasse: p.strasse };
 }
 
-export async function katasterFuer(db: Db, wer: Parameters<typeof alsBenutzer>[1], projektId: string) {
-  const { e, n, strasse } = await baustelle(db, wer, projektId);
+/** Punkt einer frei eingegebenen oder ausgewählten Anschrift (App „Karte“, Entscheidung 04.12.2026: nur die Anschrift, kein Name – und erst,
+ *  wenn sie ausdrücklich gewählt ist). „Straße Nr, PLZ Ort“. */
+async function anschriftPunkt(anschrift: string) {
+  const a = anschrift.replace(/\s+/g, ' ').trim().slice(0, 200);
+  if (a.length < 3) throw new Ablehnung('Bitte eine Anschrift eingeben (Straße Nr, PLZ Ort)');
+  const ort = await ortSuchen(a, true);
+  if (!inNrw(ort.lat, ort.lon)) throw new Ablehnung('Die Anschrift liegt nicht in Nordrhein-Westfalen – Kataster und Karten kommen von Geobasis NRW');
+  return { ...utm32(ort.lat, ort.lon), strasse: a.split(',')[0]!.trim() };
+}
+type Wo = { projekt?: string; anschrift?: string };
+const punktVon = (db: Db, wer: Parameters<typeof alsBenutzer>[1], wo: Wo) => (wo.anschrift ? anschriftPunkt(String(wo.anschrift)) : baustelle(db, wer, String(wo.projekt ?? '')));
+
+export async function katasterFuer(db: Db, wer: Parameters<typeof alsBenutzer>[1], wo: string | Wo) {
+  const { e, n, strasse } = await punktVon(db, wer, typeof wo === 'string' ? { projekt: wo } : wo);
   const fs = flurstueckeDerBaustelle(await flurstuecke(e, n), strasse);
   const hinweise: string[] = [];
   let h: number | null = null;
@@ -183,8 +195,8 @@ export async function katasterFuer(db: Db, wer: Parameters<typeof alsBenutzer>[1
 }
 
 /** Grundstückskarte: die Werte zum Punkt – Kataster wie oben, dazu die Bodenrichtwerte (BORIS-NRW, Sachabfrage am Punkt). */
-async function grundstueckWerte(db: Db, wer: Parameters<typeof alsBenutzer>[1], projektId: string) {
-  const k = await katasterFuer(db, wer, projektId);
+async function grundstueckWerte(db: Db, wer: Parameters<typeof alsBenutzer>[1], wo: Wo) {
+  const k = await katasterFuer(db, wer, wo);
   let richtwerte: Richtwert[] = [];
   try { richtwerte = richtwerteLesen((await holen(getFeatureInfo(WMS(), ebene('bodenrichtwert')!, k.punkt.e, k.punkt.n, 'application/geo+json'), 'application/geo+json, application/json')).toString('utf8')); }
   catch (x) { k.hinweise.push(`Bodenrichtwert: ${(x as Error).message}`); }
@@ -194,11 +206,13 @@ async function grundstueckWerte(db: Db, wer: Parameters<typeof alsBenutzer>[1], 
 export function katasterRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
   app.post('/api/kataster', { preHandler: e.nurAngemeldet }, async (req) => katasterFuer(e.db, req.benutzer!, String((req.body as { projekt?: string } | undefined)?.projekt ?? '')));
   // Grundstückskarte: Mitte (Baustelle) und Werte; die Bilder der Ebenen holt der Server – der Browser spricht nur mit dem Bauportal
+  // je Projekt (Baustelle) oder je Anschrift (App „Karte“)
+  const wo = (req: FastifyRequest): Wo => { const b = (req.body ?? {}) as Wo; return b.anschrift ? { anschrift: String(b.anschrift) } : { projekt: String(b.projekt ?? '') }; };
   app.post('/api/grundstueck/ort', { preHandler: e.nurAngemeldet }, async (req) => {
-    const b = await baustelle(e.db, req.benutzer!, String((req.body as { projekt?: string } | undefined)?.projekt ?? ''));
+    const b = await punktVon(e.db, req.benutzer!, wo(req));
     return { e: Math.round(b.e * 100) / 100, n: Math.round(b.n * 100) / 100 };
   });
-  app.post('/api/grundstueck/werte', { preHandler: e.nurAngemeldet }, async (req) => grundstueckWerte(e.db, req.benutzer!, String((req.body as { projekt?: string } | undefined)?.projekt ?? '')));
+  app.post('/api/grundstueck/werte', { preHandler: e.nurAngemeldet }, async (req) => grundstueckWerte(e.db, req.benutzer!, wo(req)));
   app.get('/api/grundstueck/bild', { preHandler: e.nurAngemeldet }, async (req, reply) => {
     const q = req.query as { ebene?: string; bbox?: string; b?: string; h?: string };
     const eb = ebene(String(q.ebene ?? '')), a = ausschnittLesen(String(q.bbox ?? '')), b = Number(q.b), h = Number(q.h);

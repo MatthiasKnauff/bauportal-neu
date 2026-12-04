@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { EBENEN, ausschnitt, ausschnittLesen, ebene, getFeatureInfo, getMap, inNrwUtm, richtwerteLesen } from '../src/kern/grundstueckskarte';
 
 test('Ebenen: Kataster zuerst eingeschaltet, Luftbild unten, nur bekannte', () => {
-  assert.deepEqual(EBENEN.map((x) => x.id), ['luftbild', 'gelaende', 'versickerung', 'erdwaerme', 'hochwasser', 'bodenrichtwert', 'kataster']);
+  assert.deepEqual(EBENEN.map((x) => x.id), ['karte', 'luftbild', 'gelaende', 'versickerung', 'erdwaerme', 'hochwasser', 'bodenrichtwert', 'kataster']);
   assert.deepEqual(EBENEN.filter((x) => x.vorgabe).map((x) => x.id), ['kataster']);
   assert.equal(ebene('irgendwas'), undefined);
 });

@@ -1,0 +1,57 @@
+// App „Karte“ (Wunsch 04.12.2026): Anschrift frei eingeben oder Projekt/Adresse suchen, Karte mit Ebenen und allen Baustellen, Werte daneben.
+// Dieselbe Attrappe der Dienste von NRW wie grundstueck.mjs (8096). Läuft nach f2.mjs.
+import { chromium } from 'playwright';
+import http from 'node:http';
+import { deflateSync } from 'node:zlib';
+const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
+// ein PNG in einer Farbe (b × h), damit die Ebenen zu sehen sind
+const crc = (b) => { let c = ~0; for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; } return ~c >>> 0; };
+const teil = (typ, d) => { const l = Buffer.alloc(4); l.writeUInt32BE(d.length); const t = Buffer.concat([Buffer.from(typ), d]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(t)); return Buffer.concat([l, t, c]); };
+const png = (b, h, [r, g, bl, al]) => { const kopf = Buffer.alloc(13); kopf.writeUInt32BE(b); kopf.writeUInt32BE(h, 4); kopf[8] = 8; kopf[9] = 6;
+  const zeile = Buffer.concat([Buffer.from([0]), Buffer.alloc(b * 4).map((_, i) => [r, g, bl, al][i % 4])]);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), teil('IHDR', kopf), teil('IDAT', deflateSync(Buffer.concat(Array(h).fill(zeile)))), teil('IEND', Buffer.alloc(0))]); };
+const gefragt = [];
+const srv = http.createServer((q, r) => {
+  const u = new URL(q.url, 'http://x'); gefragt.push(decodeURIComponent(q.url));
+  if (u.pathname === '/search') { r.setHeader('content-type', 'application/json'); return r.end(JSON.stringify([{ lat: '51.4556', lon: '7.0116', address: { 'ISO3166-2-lvl4': 'DE-NW' } }])); }
+  if (u.pathname === '/alkis') return r.end('<wfs:FeatureCollection xmlns:wfs="w" xmlns:ave="a"><wfs:member><ave:Flurstueck><ave:gemarkung>Altendorf</ave:gemarkung><ave:flur>3</ave:flur><ave:flstnrzae>123</ave:flstnrzae><ave:flstnrnen>4</ave:flstnrnen><ave:flaeche>412,5</ave:flaeche><ave:lagebeztxt>Musterweg 1</ave:lagebeztxt></ave:Flurstueck></wfs:member></wfs:FeatureCollection>');
+  if (u.pathname === '/dgm') { r.statusCode = 503; return r.end(); }
+  if (u.searchParams.get('REQUEST') === 'GetFeatureInfo') { r.setHeader('content-type', 'application/geo+json'); return r.end(JSON.stringify({ type: 'FeatureCollection', features: [{ properties: { BRW: '420', NUTA: 'W', BRZNAME: 'Altendorf Süd', STAG: '2026-01-01' } }] })); }
+  if (u.searchParams.get('REQUEST') === 'GetMap') {
+    const b = Number(u.searchParams.get('WIDTH')), h = Number(u.searchParams.get('HEIGHT'));
+    const farbe = u.pathname.includes('dop') ? [120, 160, 100, 255] : u.pathname.includes('boris') ? [255, 200, 0, 90] : [0, 0, 0, 0];
+    r.setHeader('content-type', 'image/png'); return r.end(png(b, h, farbe));
+  }
+  r.statusCode = 404; r.end();
+});
+await new Promise((x) => srv.listen(8096, x));
+const br = await chromium.launch(); const fehler = [];
+const a = await (await br.newContext({ viewport: { width: 1500, height: 900 } })).newPage();
+a.on('pageerror', (e) => fehler.push('JS: ' + e.message));
+await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.st-raster').waitFor();
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Karte$/ }) }).click();
+await a.locator('.kt').waitFor();
+await a.locator('.kt .gk-werte table').waitFor({ timeout: 10000 });
+ok(/123\/4/.test(await a.locator('.kt .gk-werte').innerText()), 'vorgewählt: die Baustelle des Projekts mit Flurstück 123/4');
+ok(await a.getByRole('checkbox', { name: 'Topographische Karte' }).isChecked() && await a.getByRole('checkbox', { name: /Kataster/ }).isChecked(), 'Ebenen: Topographische Karte und Kataster');
+await a.locator('.kt .gk-bild').first().waitFor();
+ok(gefragt.some((x) => x.includes('wms_nw_dtk') && x.includes('nw_dtk_col')), 'Grundkarte von Geobasis NRW (DTK) geholt');
+ok(await a.locator('.kt .gk-marke.an').count() === 1, 'die gewählte Baustelle als Punkt hervorgehoben');
+ok(/Musterprojekt/.test(await a.locator('.platz-rechts').innerText()), 'rechts die Karte des Projekts');
+// frei eingegebene Anschrift
+const n0 = gefragt.length;
+await a.locator('.kt-kopf .auswahlliste-knopf').click();
+await a.keyboard.type('Kettwiger Straße 1, 45127 Essen'); await a.waitForTimeout(200);
+await a.getByRole('option', { name: /auf der Karte suchen/ }).click(); await a.waitForTimeout(800);
+ok(gefragt.slice(n0).some((x) => /\/search.*Kettwiger Straße 1, 45127 Essen/.test(x)), 'freie Anschrift: geht an den Ortsdienst');
+await a.locator('.kt .gk-werte table').waitFor({ timeout: 10000 });
+ok(await a.locator('.kt .gk-marke.an').count() === 1 && /Kettwiger/.test(await a.locator('.kt-kopf').innerText()), 'freie Anschrift: als Punkt auf der Karte, Werte daneben');
+// Klick auf eine Baustelle wählt das Projekt
+// (die Attrappe setzt jede Anschrift auf denselben Punkt – die Baustelle liegt unter der freien Anschrift)
+await a.locator('.kt .gk-marke:not(.an)').first().dispatchEvent('click'); await a.waitForTimeout(500);
+ok(/Musterprojekt/.test(await a.locator('.kt-kopf').innerText()), 'Klick auf eine Baustelle wählt ihr Projekt');
+ok(!gefragt.some((x) => /Musterprojekt|M-001/.test(x)), 'hinaus gehen Anschrift und Koordinaten, nie ein Name');
+await a.screenshot({ path: '/tmp/pruef/karte.png' });
+ok(!fehler.length, 'keine JS-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
+await br.close(); srv.close();

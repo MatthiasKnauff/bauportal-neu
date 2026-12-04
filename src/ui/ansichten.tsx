@@ -79,6 +79,7 @@ import { BAUKOSTEN_MITTE, BAUKOSTEN_OBEN, BaukostenHandy } from './baukosten';
 import { ArbeitszeitTabelle, ZEITEN_MITTE, ZEITEN_OBEN, ZeitenHandy } from './zeiten';
 import { HONORAR_KARTE, HONORAR_MITTE } from './honorar';
 import { AKQUISE_KARTE, AKQUISE_MITTE, AkquiseDateien } from './akquise';
+import { KARTE_MITTE } from './karte';
 import { PERSONAL_KARTE, PERSONAL_MITTE, PersonalAkte } from './personal';
 import { WAERMESCHUTZ_MITTE, WAERMESCHUTZ_OBEN, WS_BAUTEIL, WS_KATALOG } from './waermeschutz';
 import { LvDetailsOben, LvDetailsUnten, AngebotSumme, AuftragKarte, GliederungUeberblick, ProjektUeberblick, Kostenkontrolle, Nachverfolgen, Versand, LvUeberblick, BieterKnopf, GliederungNachtrag, MengeAusRechenweg, PositionBilder, PositionSchalter, PositionSumme, Quellverweis, ZuschlagAuf } from './ava';
@@ -581,6 +582,7 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
   ...ZEITEN_MITTE,
   ...HONORAR_MITTE,
   ...AKQUISE_MITTE,
+  ...KARTE_MITTE,
   ...PERSONAL_MITTE,
   'bauzeitenplan.abhaengigkeiten': { mitte: (m) => <KatalogNetz {...m} />, sucheInMitte: true, detailsHinweis: 'Eine Leistung anklicken – hier steht dann ihre Karte.' },
   // wie bisher „↺ Zurücksetzen …“: Leistungen des Katalogs zurück auf den Stand ab Werk (eigene Einträge bleiben) – nur Administrator:innen

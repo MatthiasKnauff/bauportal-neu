@@ -18,7 +18,10 @@ export const grundstueckOeffnen = (projekt: string) => setOffen({ projekt });
 const zahl = (v: number, st = 0) => v.toLocaleString('de-DE', { minimumFractionDigits: st, maximumFractionDigits: st });
 
 /** Die Karte: Bilder der eingeschalteten Ebenen übereinander, verschieben mit der Maus, Maßstab mit Rad oder ＋/−. */
-function Karte(p: { mitte: { e: number; n: number }; baustelle: { e: number; n: number }; stufe: number; an: Set<string>; onMitte: (m: { e: number; n: number }) => void; onStufe: (s: number) => void }) {
+export interface Marke { id: string; e: number; n: number; titel: string; an?: boolean }
+/** Stellschrauben: marken – Punkte auf der Karte (die Baustelle; in der App „Karte“ alle Baustellen), onMarke – Klick auf einen Punkt,
+ *  ziel – wohin „◎“ zurückführt. */
+export function Karte(p: { mitte: { e: number; n: number }; marken: Marke[]; ziel?: { e: number; n: number }; onMarke?: (id: string) => void; stufe: number; an: Set<string>; onMitte: (m: { e: number; n: number }) => void; onStufe: (s: number) => void }) {
   let feld!: HTMLDivElement;
   const [groesse, setGroesse] = createSignal({ b: 0, h: 0 });
   const [zug, setZug] = createSignal({ x: 0, y: 0 });
@@ -41,19 +44,20 @@ function Karte(p: { mitte: { e: number; n: number }; baustelle: { e: number; n: 
     feld.addEventListener('pointermove', bewegt); feld.addEventListener('pointerup', fertig);
   };
   const rad = (e: WheelEvent) => { e.preventDefault(); p.onStufe(Math.max(0, Math.min(STUFEN.length - 1, p.stufe + (e.deltaY > 0 ? 1 : -1)))); };
-  // Baustelle als Punkt: Lage im Bild aus dem Abstand zur Mitte
-  const marke = () => ({ left: `calc(50% + ${(p.baustelle.e - p.mitte.e) / mpp() + zug().x}px)`, top: `calc(50% - ${(p.baustelle.n - p.mitte.n) / mpp() - zug().y}px)` });
+  // Punkte: Lage im Bild aus dem Abstand zur Mitte
+  const lage = (m: Marke) => ({ left: `calc(50% + ${(m.e - p.mitte.e) / mpp() + zug().x}px)`, top: `calc(50% - ${(m.n - p.mitte.n) / mpp() - zug().y}px)` });
   return (
-    <div class="gk-karte" ref={feld} onPointerDown={ziehen} onWheel={rad} role="img" aria-label="Karte der Baustelle">
+    <div class="gk-karte" ref={feld} onPointerDown={ziehen} onWheel={rad} role="img" aria-label="Karte">
       <Show when={bbox()}>
         <For each={EBENEN.filter((x) => p.an.has(x.id))}>{(x) =>
           <Bild src={`/api/grundstueck/bild?${new URLSearchParams({ ebene: x.id, bbox: bbox(), b: String(groesse().b), h: String(groesse().h) })}`} titel={x.titel} zug={zug()} />}</For>
       </Show>
-      <span class="gk-marke" style={marke()} title="Baustelle" />
+      <For each={p.marken}>{(m) => <span class="gk-marke" classList={{ an: !!m.an, klickbar: !!p.onMarke }} style={lage(m)} title={m.titel} role={p.onMarke ? 'button' : undefined} aria-label={p.onMarke ? m.titel : undefined}
+        onPointerDown={(e) => { if (p.onMarke) e.stopPropagation(); }} onClick={() => p.onMarke?.(m.id)} />}</For>
       <div class="gk-zoom" onPointerDown={(e) => e.stopPropagation()}>
         <button type="button" class="knopf klein" aria-label="Näher" disabled={p.stufe === 0} onClick={() => p.onStufe(p.stufe - 1)}>＋</button>
         <button type="button" class="knopf klein" aria-label="Weiter weg" disabled={p.stufe === STUFEN.length - 1} onClick={() => p.onStufe(p.stufe + 1)}>−</button>
-        <button type="button" class="knopf klein" title="Baustelle in die Mitte" aria-label="Zur Baustelle" onClick={() => p.onMitte(p.baustelle)}>◎</button>
+        <Show when={p.ziel}><button type="button" class="knopf klein" title="Baustelle in die Mitte" aria-label="Zur Baustelle" onClick={() => p.onMitte(p.ziel!)}>◎</button></Show>
       </div>
       <span class="gk-massstab">{zahl(mpp() * 100)} m</span>
     </div>
@@ -66,51 +70,71 @@ function Bild(p: { src: string; titel: string; zug: { x: number; y: number } }) 
   return <img class="gk-bild" src={gezeigt()} alt={p.titel} draggable={false} style={{ translate: `${p.zug.x}px ${p.zug.y}px` }} />;
 }
 
-function Inhalt(p: { projekt: string }) {
+/** Werte zum Grundstück eines Projekts (Flurstück, Fläche, Höhe, Bodenrichtwert) – rechts neben der Karte, auch in der App „Karte“.
+ *  Klick auf einen Wert schaltet seine Ebene ein (onEbene). */
+export function GrundstueckWerte(p: { wo: { projekt?: string; anschrift?: string }; onEbene?: (id: string) => void }) {
   const [werte, setWerte] = createSignal<Werte | null>(null);
+  const [fehler, setFehler] = createSignal('');
+  // gilt nur die Antwort zum zuletzt gewählten Ort (verglichen am Inhalt – der Ort kann jedes Mal ein neues Objekt sein)
+  const schluessel = createMemo(() => JSON.stringify(p.wo));
+  createEffect(() => { const k = schluessel(); setWerte(null); setFehler('');
+    ruf<Werte>('/api/grundstueck/werte', JSON.parse(k)).then((w) => { if (k === schluessel()) setWerte(w); }, (e: Error) => { if (k === schluessel()) setFehler(e.message); }); });
+  const fs = () => werte()?.flurstuecke ?? [];   // schon die der Baustelle (unter dem Punkt, gleiche Anschrift)
+  const ein = (id: string) => p.onEbene?.(id);
+  return (
+    <div class="gk-werte">
+      <h3>Werte</h3>
+      <Show when={werte()} fallback={<p class="still-text">{fehler() || 'Werte werden abgefragt …'}</p>}>{(w) => <>
+        <table class="kos-summen klein" aria-label="Werte zum Grundstück"><tbody>
+          <For each={fs()}>{(f) => <tr class="gk-wert" onClick={() => ein('kataster')} title="Ebene Kataster einschalten">
+            <td>Flurstück<div class="still-text klein-text">{f.gemarkung}, Flur {f.flur}</div></td><td class="z">{f.flurstueck}</td></tr>}</For>
+          <Show when={fs().some((f) => f.flaeche != null)}><tr class="gk-wert" onClick={() => ein('kataster')}><td>Fläche</td><td class="z">{zahl(fs().reduce((s, f) => s + (f.flaeche ?? 0), 0))} m²</td></tr></Show>
+          <Show when={w().werte.hoehe_nhn != null}><tr><td>Geländehöhe</td><td class="z">{zahl(Number(w().werte.hoehe_nhn), 2)} m ü. NHN</td></tr></Show>
+          <For each={w().richtwerte}>{(r) => <tr class="gk-wert" onClick={() => ein('bodenrichtwert')} title="Ebene Bodenrichtwerte einschalten">
+            <td>Bodenrichtwert<div class="still-text klein-text">{[r.nutzung, r.zone, r.stichtag && `Stichtag ${r.stichtag.split('-').reverse().join('.')}`].filter(Boolean).join(' · ')}</div></td>
+            <td class="z">{r.wert != null ? `${zahl(r.wert)} ${r.einheit}` : '–'}</td></tr>}</For>
+        </tbody></table>
+        <Show when={!w().richtwerte.length}><p class="still-text klein-text">Kein Bodenrichtwert am Punkt.</p></Show>
+        <For each={w().hinweise}>{(h) => <p class="still-text klein-text">{h}</p>}</For>
+      </>}</Show>
+    </div>
+  );
+}
+
+/** Ebenen ein/aus (gemerkt je Browser unter schluessel) – dieselbe Wahl in der Grundstückskarte und in der App „Karte“. */
+export function ebenenWahl(schluessel: string, vorgabe: string[]) {
+  const [an, setAn] = createSignal(new Set(holen<string[]>(schluessel, vorgabe)));
+  const schalten = (id: string, ein?: boolean) => { const s = new Set(an()); if (ein ?? !s.has(id)) s.add(id); else s.delete(id); setAn(s); merken(schluessel, [...s]); };
+  const Wahl = () => <div class="gk-ebenen" role="group" aria-label="Ebenen">
+    <For each={[...EBENEN].reverse()}>{(x) => <label class="druck-haken"><input type="checkbox" checked={an().has(x.id)} onChange={() => schalten(x.id)} /> {x.titel}</label>}</For>
+  </div>;
+  const quelle = () => <p class="still-text klein-text">{EBENEN.filter((x) => an().has(x.id)).map((x) => x.quelle).join(' · ') || 'Keine Ebene eingeschaltet'} – Datenlizenz Deutschland – Zero 2.0. Keine amtliche Auskunft.</p>;
+  return { an, schalten, Wahl, quelle };
+}
+
+function Inhalt(p: { projekt: string }) {
   const [fehler, setFehler] = createSignal('');
   const [mitte, setMitte] = createSignal<{ e: number; n: number } | null>(null);
   const [stufe, setStufe] = createSignal(holen<number>('grundstueck.stufe', STUFE_AB_WERK));
-  const [an, setAn] = createSignal(new Set(holen<string[]>('grundstueck.ebenen', EBENEN.filter((x) => x.vorgabe).map((x) => x.id))));
-  // erst die Mitte (schnell), dann die Werte (Kataster, Höhe, Bodenrichtwert)
+  const eb = ebenenWahl('grundstueck.ebenen', EBENEN.filter((x) => x.vorgabe).map((x) => x.id));
   onMount(async () => {
-    try { const m = await ruf<{ e: number; n: number }>('/api/grundstueck/ort', { projekt: p.projekt }); setMitte(m);
-      setWerte(await ruf<Werte>('/api/grundstueck/werte', { projekt: p.projekt })); }
+    try { setMitte(await ruf<{ e: number; n: number }>('/api/grundstueck/ort', { projekt: p.projekt })); }
     catch (e) { setFehler((e as Error).message); }
   });
-  const schalten = (id: string, ein?: boolean) => { const s = new Set(an()); if (ein ?? !s.has(id)) s.add(id); else s.delete(id); setAn(s); merken('grundstueck.ebenen', [...s]); };
   const stufeSetzen = (s: number) => { setStufe(s); merken('grundstueck.stufe', s); };
-  const fs = () => werte()?.flurstuecke ?? [];   // schon die der Baustelle (unter dem Punkt, gleiche Anschrift)
   // die Baustelle bleibt, wo sie ist; die Mitte wandert beim Verschieben
   const [baustelle, setBaustelle] = createSignal<{ e: number; n: number } | null>(null);
   createEffect(() => { if (mitte() && !baustelle()) setBaustelle(mitte()); });
   return (
     <div class="gk">
       <div class="gk-links">
-        <div class="gk-ebenen" role="group" aria-label="Ebenen">
-          <For each={[...EBENEN].reverse()}>{(x) => <label class="druck-haken"><input type="checkbox" checked={an().has(x.id)} onChange={() => schalten(x.id)} /> {x.titel}</label>}</For>
-        </div>
+        <eb.Wahl />
         <Show when={mitte() && baustelle()} fallback={<div class="gk-karte gk-leer"><p class="still-text">{fehler() || 'Die Baustelle wird gesucht …'}</p></div>}>
-          <Karte mitte={mitte()!} baustelle={baustelle()!} stufe={stufe()} an={an()} onMitte={setMitte} onStufe={stufeSetzen} />
+          <Karte mitte={mitte()!} marken={[{ id: 'baustelle', ...baustelle()!, titel: 'Baustelle', an: true }]} ziel={baustelle()!} stufe={stufe()} an={eb.an()} onMitte={setMitte} onStufe={stufeSetzen} />
         </Show>
-        <p class="still-text klein-text">{EBENEN.filter((x) => an().has(x.id)).map((x) => x.quelle).join(' · ') || 'Keine Ebene eingeschaltet'} – Datenlizenz Deutschland – Zero 2.0. Keine amtliche Auskunft.</p>
+        {eb.quelle()}
       </div>
-      <div class="gk-werte">
-        <h3>Werte</h3>
-        <Show when={werte()} fallback={<p class="still-text">{fehler() ? '' : 'Werte werden abgefragt …'}</p>}>{(w) => <>
-          <table class="kos-summen klein" aria-label="Werte zum Grundstück"><tbody>
-            <For each={fs()}>{(f) => <tr class="gk-wert" onClick={() => schalten('kataster', true)} title="Ebene Kataster einschalten">
-              <td>Flurstück<div class="still-text klein-text">{f.gemarkung}, Flur {f.flur}</div></td><td class="z">{f.flurstueck}</td></tr>}</For>
-            <Show when={fs().some((f) => f.flaeche != null)}><tr class="gk-wert" onClick={() => schalten('kataster', true)}><td>Fläche</td><td class="z">{zahl(fs().reduce((s, f) => s + (f.flaeche ?? 0), 0))} m²</td></tr></Show>
-            <Show when={w().werte.hoehe_nhn != null}><tr><td>Geländehöhe</td><td class="z">{zahl(Number(w().werte.hoehe_nhn), 2)} m ü. NHN</td></tr></Show>
-            <For each={w().richtwerte}>{(r) => <tr class="gk-wert" onClick={() => schalten('bodenrichtwert', true)} title="Ebene Bodenrichtwerte einschalten">
-              <td>Bodenrichtwert<div class="still-text klein-text">{[r.nutzung, r.zone, r.stichtag && `Stichtag ${r.stichtag.split('-').reverse().join('.')}`].filter(Boolean).join(' · ')}</div></td>
-              <td class="z">{r.wert != null ? `${zahl(r.wert)} ${r.einheit}` : '–'}</td></tr>}</For>
-          </tbody></table>
-          <Show when={!w().richtwerte.length}><p class="still-text klein-text">Kein Bodenrichtwert am Punkt.</p></Show>
-          <For each={w().hinweise}>{(h) => <p class="still-text klein-text">{h}</p>}</For>
-        </>}</Show>
-      </div>
+      <GrundstueckWerte wo={{ projekt: p.projekt }} onEbene={(id) => eb.schalten(id, true)} />
     </div>
   );
 }

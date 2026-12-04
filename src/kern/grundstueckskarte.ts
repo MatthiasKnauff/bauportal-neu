@@ -9,6 +9,8 @@ export interface Ebene {
 }
 /** Reihenfolge = von unten nach oben. Zuerst Kataster (Entscheidung 30.11.2026). */
 export const EBENEN: Ebene[] = [
+  // Grundkarte für die Übersicht (App „Karte“): Topographische Karte, in allen Maßstäben
+  { id: 'karte', titel: 'Topographische Karte', dienst: '/geobasis/wms_nw_dtk', layer: 'nw_dtk_col', format: 'image/png', durchsichtig: false, vorgabe: false, quelle: 'Geobasis NRW, DTK' },
   { id: 'luftbild', titel: 'Luftbild', dienst: '/geobasis/wms_nw_dop', layer: 'nw_dop_rgb', format: 'image/jpeg', durchsichtig: false, vorgabe: false, quelle: 'Geobasis NRW, DOP' },
   { id: 'gelaende', titel: 'Gelände (Schummerung)', dienst: '/geobasis/wms_nw_dgm-schummerung', layer: 'nw_dgm-schummerung_pan', format: 'image/png', durchsichtig: false, vorgabe: false, quelle: 'Geobasis NRW, DGM' },
   { id: 'versickerung', titel: 'Boden: Versickerungseignung', dienst: '/gd/bk050', layer: 'Versickerungseignung', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'Geologischer Dienst NRW, BK50' },
@@ -20,7 +22,7 @@ export const EBENEN: Ebene[] = [
 export const ebene = (id: string) => EBENEN.find((x) => x.id === id);
 
 /** Maßstäbe der Karte: Meter je Bildpunkt (fein → grob). */
-export const STUFEN = [0.1, 0.2, 0.4, 0.8, 1.6, 3.2];
+export const STUFEN = [0.1, 0.2, 0.4, 0.8, 1.6, 3.2, 6.4, 12.8, 25.6, 51.2];   // die groben für die Übersicht aller Baustellen
 export const STUFE_AB_WERK = 1;
 
 export type Ausschnitt = [number, number, number, number];   // Rechtswert/Hochwert links unten, rechts oben (EPSG:25832)
