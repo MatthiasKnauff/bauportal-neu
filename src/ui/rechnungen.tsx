@@ -6,8 +6,8 @@ import { For, Show, createEffect, createMemo, createSignal, useContext, type JSX
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Wert } from '../kern/modell';
 import { geprueft as istGeprueft, ketteVon, nachAufmass, pruefFrist, pruefung, rechnungTitel, standAus, zeilenBis, zeilenSumme } from '../module/ava/aufmass';
-import { bedingungenAus, gp, istZuschlag, leiter, strafeVorschlag, zaehlt, zahl } from '../module/ava/rechnung';
-import { angeboteVon, gpMit, lvZahlen, name } from './avadaten';
+import { EINZELN, gp, istZuschlag, leiter, strafeVorschlag, zaehlt, zahl } from '../module/ava/rechnung';
+import { bedingungenVon, gpMit, lvZahlen, name } from './avadaten';
 import { Aufmasspruefung, AufmassKarte, RechnungsLeiste } from './aufmasspruefung';
 import { lvVon, lvWaehlen } from './avakopf';
 import { projektId } from './projekt';
@@ -24,7 +24,7 @@ import { LvListe } from './lvliste';
 import { abschliessen, aufmassVon, epVon, leistungJetzt, neueRechnung, rechnungenVon, setRechnungWahl, zeilenDer, zuruecknehmbar, zuruecknehmen } from './rechnungpruefen';
 import { belegDazu, rechnungEinlesen } from './rechnungeinlesen';
 import { RechnungImDokument, dokumentDer } from './rechnungdokument';
-import { ausfuehren, ausfuehrenMehrere, lebende, sicht, wirksameWerte } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { datumText, heuteIso as heute } from '../kern/datum';
@@ -59,7 +59,7 @@ function Pruefweg(p: { r: Zeile }): JSX.Element {
   const WEGE = [['aufmass', '📐', 'Nach Aufmaß', 'Je Position die Menge laut Firma und das eigene Aufmaß (Menge oder Rechenweg), kumuliert × EP des Auftrags.'],
     ['ohne', '💶', 'Ohne Aufmaß', 'Pauschal, kleine Rechnungen, Abschlag nach Zahlungsplan: den geprüften Leistungsstand eintragen – oder die Positionen von Hand.']] as const;
   return (
-    <Show when={p.r.werte.art !== 'stundenlohn' && p.r.werte.art !== 'einzel'} fallback={<p class="still-text">{p.r.werte.art === 'einzel' ? 'Rechnung ohne LV: geprüft wird der Betrag – oder die Positionen von Hand. Jede Rechnung steht für sich, ohne Einbehalt.' : 'Stundenlohnrechnung: geprüft wird nach den Stundenzetteln (Lohn, Gerät, Material).'}</p>}>
+    <Show when={!EINZELN.has(String(p.r.werte.art))} fallback={<p class="still-text">{p.r.werte.art === 'sicherheit' ? 'Freigabe der Sicherheit (VOB/B § 17): der einbehaltene Betrag wird gegen die Bürgschaft ausgetauscht oder nach Ablauf der Verjährung zurückgegeben – ohne Nachlass, Einbehalt und Skonto, die Umsatzsteuer kommt dazu.' : p.r.werte.art === 'einzel' ? 'Rechnung ohne LV: geprüft wird der Betrag – oder die Positionen von Hand. Jede Rechnung steht für sich, ohne Einbehalt.' : 'Stundenlohnrechnung: geprüft wird nach den Stundenzetteln (Lohn, Gerät, Material).'}</p>}>
       <div class="re-wege" role="radiogroup" aria-label="Wie wird geprüft?">
         <For each={WEGE}>{([w, ic, t, txt]) => (
           <button type="button" role="radio" class="re-weg" classList={{ an: (p.r.werte.pruefweg || 'aufmass') === w }} aria-checked={(p.r.werte.pruefweg || 'aufmass') === w} disabled={!darfSchreiben(p.r)}
@@ -129,7 +129,7 @@ function Leistung(p: { r: Zeile; zumAufmass?: () => void }): JSX.Element {
   return (
     <div class="re-leistung">
       <Show when={nachAufmass(p.r)} fallback={<>
-        <Show when={p.r.werte.art !== 'stundenlohn' && !zeilenDer(p.r).length}><RFeld r={p.r} n="geprueft" titel={ketteVon(p.r) === null ? 'geprüfter Betrag netto in €' : 'geprüfter Leistungsstand netto (kumuliert) in €'} /></Show>
+        <Show when={p.r.werte.art !== 'stundenlohn' && !zeilenDer(p.r).length}><RFeld r={p.r} n="geprueft" titel={p.r.werte.art === 'sicherheit' ? 'freigegebener Betrag netto in € (leer: der vorbelegte)' : ketteVon(p.r) === null ? 'geprüfter Betrag netto in €' : 'geprüfter Leistungsstand netto (kumuliert) in €'} /></Show>
         <Zeilen r={p.r} /></>}>
         <p class="re-zahlen"><span>Leistungsstand nach Aufmaß <b>{eur(leistungJetzt(p.r))} €</b></span>
           <Show when={vergleich()?.firma}><span>laut Firma <b>{eur(vergleich()!.laut)} €</b></span></Show>
@@ -145,7 +145,7 @@ function Leistung(p: { r: Zeile; zumAufmass?: () => void }): JSX.Element {
  *  Vertragsstrafe aus den Vertragsbedingungen des LV; offene Rechnungen mit dem Stand der Prüfung. */
 export function RechnungLeiter(p: { rechnung: Zeile }): JSX.Element {
   const lvId = () => String(p.rechnung.werte.lv ?? '');
-  const bed = createMemo(() => bedingungenAus(wirksameWerte(modell('lv'), sicht.lv?.[lvId()]?.werte), angeboteVon(lvId()).find((a) => a.werte.beauftragt === true)?.werte));
+  const bed = createMemo(() => bedingungenVon(lvId()));
   const zeilen = createMemo(() => { if (!lvId()) return []; const ep = epVon(lvId()); return leiter(rechnungenVon(lvId()), p.rechnung.id, bed(), (r) => leistungJetzt(r, ep)); });
   // Schlussrechnung mit Abnahme: Vertragsstrafe vorschlagen (Verzug nach der vertraglichen Fertigstellung), solange keine eingetragen ist
   const vorschlag = createMemo(() => {
@@ -187,7 +187,7 @@ function Freigabe(p: { r: Zeile }): JSX.Element {
   const hand = () => p.r.werte.zahlbetrag_hand != null && p.r.werte.zahlbetrag_hand !== '';
   const gefordert = () => zahl(p.r.werte.betrag), kuerzung = () => gefordert() > 0 && leistungJetzt(p.r) < gefordert() - 0.5;
   const vor = createMemo(() => abweichungenText(p.r));
-  const rechnerisch = () => { const lvId = String(p.r.werte.lv ?? ''); const b = bedingungenAus(wirksameWerte(modell('lv'), sicht.lv?.[lvId]?.werte), angeboteVon(lvId).find((a) => a.werte.beauftragt === true)?.werte);
+  const rechnerisch = () => { const lvId = String(p.r.werte.lv ?? ''); const b = bedingungenVon(lvId);
     return leiter(rechnungenVon(lvId), p.r.id, b, (x) => leistungJetzt(x)).find((z) => z.titel === 'Zahlbetrag netto')?.betrag ?? 0; };
   return (
     <div class="re-freigabe">

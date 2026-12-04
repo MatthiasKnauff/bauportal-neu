@@ -3,14 +3,14 @@
 // ohne einander einzubinden (vorher lag das in ava.tsx – Kreise ava ↔ avakopf/preisspiegel/lvbearbeiten/besprechung).
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Wert } from '../kern/modell';
-import { neueKennung } from './unterbau/api';
-import { ausgeschrieben, naechsterNachtrag, type Auftragsstand, gp, gpVon, istZuschlag, lvEp, lvMenge, nachKennung, nachOz } from '../module/ava/rechnung';
+import { modell, neueKennung } from './unterbau/api';
+import { ausgeschrieben, bedingungenAus, naechsterNachtrag, type Auftragsstand, type Bedingungen, gp, gpVon, istZuschlag, lvEp, lvMenge, nachKennung, nachOz } from '../module/ava/rechnung';
 import { lvZahlenAus } from '../module/ava/zahlen';
 import { standAus, zeilenBis } from '../module/ava/aufmass';
 import { epAus } from '../module/ava/freigabe';
 import { lvAlsX83, lvAlsX86 } from '../module/ava/gaeb';
 import { herunterladen } from './baukasten/herunterladen';
-import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
+import { ausfuehrenMehrere, lebende, sicht, wirksameWerte } from './unterbau/abgleich';
 import { heuteIso } from '../kern/datum';
 
 export const name = (kontakt: unknown) => String(sicht.kontakt?.[String(kontakt ?? '')]?.werte.name ?? 'Bieter:in');
@@ -18,6 +18,8 @@ export const name = (kontakt: unknown) => String(sicht.kontakt?.[String(kontakt 
 export const positionenVon = (lv: string) => nachOz(lebende('lv_position').filter((p) => p.werte.lv === lv && ausgeschrieben(p)));
 /** Alle Positionen eines Auftrags, mit Nachträgen – Aufmaß und Abrechnung. */
 export const allePositionenVon = (lv: string) => nachOz(lebende('lv_position').filter((p) => p.werte.lv === lv));
+/** Bedingungen der Rechnungen eines LV: Vertragsbedingungen (mit Erben) und Nachlass, Skonto des beauftragten Angebots. */
+export const bedingungenVon = (lv: string): Bedingungen => bedingungenAus(wirksameWerte(modell('lv'), sicht.lv?.[lv]?.werte), angeboteVon(lv).find((a) => a.werte.beauftragt === true)?.werte);
 export const angeboteVon = (lv: string) => lebende('angebot').filter((a) => a.werte.lv === lv).sort((a, b) => name(a.werte.bieter).localeCompare(name(b.werte.bieter), 'de'));
 /** Preise eines LV: „angebot:position“ → Eintrag. */
 export const preiseVon = (angebote: Zeile[]) => { const ids = new Set(angebote.map((a) => a.id)); return new Map(lebende('angebot_preis').filter((x) => ids.has(String(x.werte.angebot))).map((x) => [`${x.werte.angebot}:${x.werte.position}`, x])); };

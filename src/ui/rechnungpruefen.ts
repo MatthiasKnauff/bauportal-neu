@@ -10,7 +10,9 @@ import { zeigeMenue } from './baukasten/kontextmenue';
 import { neueKennung } from './unterbau/api';
 import { NUR_BEAUFTRAGTE, abrechenbar, leistungAus } from '../module/ava/freigabe';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
-import { angeboteVon, epVon } from './avadaten';
+import { angeboteVon, bedingungenVon, epVon } from './avadaten';
+import { sicherheitStand } from '../module/ava/rechnung';
+import { geld } from '../kern/werttext';
 export { epVon };
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { hinweis } from './unterbau/meldungen';
@@ -75,12 +77,14 @@ export function neueRechnung(e: MouseEvent, lv: Zeile, danach: (id: string) => v
   const R = rechnungenVon(lv.id), auftrag = angeboteVon(lv.id).find((a) => a.werte.beauftragt === true);
   const arten = RECHNUNGSARTEN.filter((a) => (lv.werte.ohne_lv ? a.wert === 'einzel' || a.wert === 'stundenlohn' : a.wert !== 'einzel'));
   zeigeMenue(e, arten.map((a) => {
-    const grund = neueGesperrt(R, a.wert);
-    return { titel: grund ? `${a.titel} – gesperrt` : a.titel, tun: () => {
+    // Freigabe der Sicherheit: vorbelegt mit dem, was noch einbehalten ist – ohne Einbehalt gibt es nichts freizugeben
+    const si = a.wert === 'sicherheit' ? sicherheitStand(R, bedingungenVon(lv.id)) : null;
+    const grund = neueGesperrt(R, a.wert) ?? (si && si.offen <= 0.5 ? 'Es ist nichts einbehalten, das freigegeben werden könnte.' : null);
+    return { titel: grund ? `${a.titel} – gesperrt` : si ? `${a.titel} (noch einbehalten ${geld(si.offen)} €)` : a.titel, tun: () => {
       if (grund) { hinweis(grund); return; }
       const id = neueKennung(), vor = [...R].reverse().find((x) => x.werte.art === a.wert);
       ausfuehren({ objekt: 'rechnung', art: 'anlegen', objektId: id, werte: { projekt: lv.werte.projekt ?? null, lv: lv.id, firma: auftrag?.werte.bieter ?? null, art: a.wert, status: 'offen', eingang: heuteIso(),
-        ...(a.wert === 'abschlag' || a.wert === 'schluss' || a.wert === 'nachtrag' ? { pruefweg: String(vor?.werte.pruefweg ?? 'aufmass') } : {}) } }, `Neue ${a.titel}`);
+        ...(a.wert === 'abschlag' || a.wert === 'schluss' || a.wert === 'nachtrag' ? { pruefweg: String(vor?.werte.pruefweg ?? 'aufmass') } : {}), ...(si ? { betrag: si.offen } : {}) } }, `Neue ${a.titel}`);
       danach(id);
     } };
   }));

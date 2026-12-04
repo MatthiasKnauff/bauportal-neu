@@ -84,13 +84,25 @@ export const bedingungenAus = (lv: Werte = {}, auftrag: Werte = {}): Bedingungen
   strafe: zahl(lv.strafe_prozent), strafeMax: zahl(lv.strafe_max), strafeTagart: String(lv.strafe_tagart ?? 'wt'), fertigstellung: String(lv.ausfuehrung_ende ?? ''),
 });
 const prozent = (x: number) => String(x).replace('.', ',');
+/** Rechnungen, die für sich stehen (keine Kette, kein Aufmaß, kein „bisher“): Stundenlohn, Einzelrechnung ohne LV und die Freigabe der
+ *  Sicherheit (VOB/B § 17, wie bisher: Austausch gegen Bürgschaft oder Rückgabe nach Ablauf der Verjährung – eigene Rechnung über den
+ *  freigegebenen Einbehalt, ohne Nachlass, ohne Einbehalt, ohne Skonto). */
+export const EINZELN: ReadonlySet<string> = new Set(['stundenlohn', 'einzel', 'sicherheit']);
+const r2 = (x: number) => Math.round(x * 100) / 100;
+/** Netto nach Nachlass und Einbehalt einer Rechnung bei Leistungsstand st – eine Rechnung für Rechenleiter und Stand der Sicherheit. */
+function abzuege(r: E, b: Bedingungen, st: number) {
+  const nachlass = r.werte.art === 'sicherheit' ? 0 : r2(st * b.nachlass / 100), netto = r2(st - nachlass);
+  const si = sicherheit(r, b), einbehalt = r2(netto * si.satz / 100);
+  return { nachlass, netto, si, einbehalt, anerkannt: r2(netto - einbehalt) };
+}
 /** Satz der Sicherheit für diese Rechnung: in der Schlussrechnung Mängelansprüche, sonst Vertragserfüllung; ist die Bürgschaft
  *  eingegangen, kein Einbehalt (bis dahin wird einbehalten); von Hand eingetragen geht vor. */
 function sicherheit(r: E, b: Bedingungen): { satz: number; titel: string } {
   const schluss = r.werte.art === 'schluss', ve = b.ve ?? 5, ma = b.ma ?? ve;
   const titel = schluss ? 'Sicherheit Mängelansprüche' : 'Sicherheit Vertragserfüllung';
+  if (r.werte.art === 'sicherheit') return { satz: 0, titel };
   if (r.werte.einbehalt != null && r.werte.einbehalt !== '') return { satz: zahl(r.werte.einbehalt), titel };
-  if (r.werte.art === 'stundenlohn' || r.werte.art === 'einzel') return { satz: 0, titel };
+  if (EINZELN.has(String(r.werte.art))) return { satz: 0, titel };
   return { satz: schluss ? (b.maAbgeloest ? 0 : ma) : (b.veAbgeloest ? 0 : ve), titel };
 }
 const tageNach = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -118,14 +130,12 @@ export const FRIST_WORT: Record<string, string> = { kt: 'Tagen', wt: 'Werktagen'
 export function leiter(rechnungen: E[], id: string, bedingungen: Bedingungen | number, stand?: (r: E) => number | null): Leiterzeile[] {
   const b: Bedingungen = typeof bedingungen === 'number' ? { nachlass: bedingungen } : bedingungen;
   const reihe = [...rechnungen].sort((x, y) => String(x.werte.datum ?? '').localeCompare(String(y.werte.datum ?? '')) || (x.id < y.id ? -1 : 1));
-  const r2 = (x: number) => Math.round(x * 100) / 100;
   const vorher: Record<string, number> = {};
   for (const r of reihe) {
-    const folge = r.werte.art === 'nachtrag' ? 'n' : r.werte.art === 'stundenlohn' || r.werte.art === 'einzel' ? '' : 'h';
+    const folge = r.werte.art === 'nachtrag' ? 'n' : EINZELN.has(String(r.werte.art)) ? '' : 'h', frei = r.werte.art === 'sicherheit';
     const live = stand && r.werte.status !== 'geprueft' && r.werte.status !== 'bezahlt' ? stand(r) : null;
     const st = live ?? zahl(r.werte.geprueft ?? r.werte.betrag);
-    const nachlass = r2(st * b.nachlass / 100), netto = r2(st - nachlass);
-    const si = sicherheit(r, b), einbehalt = r2(netto * si.satz / 100), anerkannt = r2(netto - einbehalt);
+    const { nachlass, netto, si, einbehalt, anerkannt } = abzuege(r, b, st);
     const bisher = folge ? (vorher[folge] ?? 0) : 0, rechnerisch = r2(anerkannt - bisher);
     const hand = r.werte.zahlbetrag_hand != null && r.werte.zahlbetrag_hand !== '' ? r2(zahl(r.werte.zahlbetrag_hand)) : null;
     const zahlNetto = hand ?? rechnerisch, ust = r2(zahlNetto * UST), brutto = r2(zahlNetto + ust);
@@ -134,7 +144,7 @@ export function leiter(rechnungen: E[], id: string, bedingungen: Bedingungen | n
     const datum = String(r.werte.datum ?? r.werte.eingang ?? '');
     const bau = b.bauabzug && !(b.freistellungBis && b.freistellungBis >= (datum || '0000')) && nachStrafe > 0 ? r2(nachStrafe * BAUABZUG) : 0;
     const auszahlung = r2(nachStrafe - bau);
-    const skontoBetrag = b.skonto && auszahlung > 0 ? r2(auszahlung * b.skonto / 100) : 0;
+    const skontoBetrag = b.skonto && auszahlung > 0 && !frei ? r2(auszahlung * b.skonto / 100) : 0;
     if (r.id !== id) {
       // gezahlt (brutto) weniger als freigegeben (Skonto gilt als bezahlt): der Rest zählt nicht als „bisher“ – die nächste Rechnung holt ihn nach
       const gz = r.werte.gezahlt == null || r.werte.gezahlt === '' ? null : zahl(r.werte.gezahlt);
@@ -144,7 +154,7 @@ export function leiter(rechnungen: E[], id: string, bedingungen: Bedingungen | n
       continue;
     }
     const z: Leiterzeile[] = [
-      { titel: `Leistungsstand netto${live != null ? ' (Prüfung)' : r.werte.geprueft != null && r.werte.geprueft !== '' ? ' (geprüft)' : ' (angefordert)'}`, betrag: st },
+      { titel: frei ? 'Freigabe der Sicherheit netto' : `Leistungsstand netto${live != null ? ' (Prüfung)' : r.werte.geprueft != null && r.werte.geprueft !== '' ? ' (geprüft)' : ' (angefordert)'}`, betrag: st },
       ...(nachlass ? [{ titel: `− Nachlass ${prozent(b.nachlass)} %`, betrag: -nachlass }, { titel: 'netto nach Nachlass', betrag: netto, summe: true }] : []),
       ...(einbehalt ? [{ titel: `− ${si.titel} ${prozent(si.satz)} % (Einbehalt)`, betrag: -einbehalt }, { titel: 'anerkannt netto', betrag: anerkannt, summe: true }] : []),
       ...(bisher ? [{ titel: '− bisherige Zahlungen netto', betrag: -bisher }] : []),
@@ -165,6 +175,19 @@ export function leiter(rechnungen: E[], id: string, bedingungen: Bedingungen | n
     return z;
   }
   return [];
+}
+
+/** Stand der Sicherheit (wie bisher „einbehalten · freigegeben · noch einbehalten“): einbehalten ist je Kette der Einbehalt der letzten
+ *  geprüften Rechnung (die Rechnungen kumulieren) und der Einbehalt geprüfter Einzelrechnungen; freigegeben die geprüften Freigaben. */
+export function sicherheitStand(rechnungen: E[], b: Bedingungen): { einbehalten: number; freigegeben: number; offen: number } {
+  const g = [...rechnungen].filter((r) => r.werte.status === 'geprueft' || r.werte.status === 'bezahlt')
+    .sort((x, y) => String(x.werte.datum ?? '').localeCompare(String(y.werte.datum ?? '')) || (x.id < y.id ? -1 : 1));
+  const eb = (r: E) => abzuege(r, b, zahl(r.werte.geprueft ?? r.werte.betrag)).einbehalt;
+  const letzte = (k: string) => g.filter((r) => (r.werte.art === 'nachtrag' ? 'n' : EINZELN.has(String(r.werte.art)) ? '' : 'h') === k).at(-1);
+  const einbehalten = r2((letzte('h') ? eb(letzte('h')!) : 0) + (letzte('n') ? eb(letzte('n')!) : 0)
+    + g.filter((r) => EINZELN.has(String(r.werte.art)) && r.werte.art !== 'sicherheit').reduce((s, r) => s + eb(r), 0));
+  const freigegeben = r2(g.filter((r) => r.werte.art === 'sicherheit').reduce((s, r) => s + zahl(r.werte.geprueft ?? r.werte.betrag), 0));
+  return { einbehalten, freigegeben, offen: r2(einbehalten - freigegeben) };
 }
 
 /** Ende der Verjährungsfrist für Mängelansprüche: Abnahme + Jahre (leer ohne Abnahme). */

@@ -1326,6 +1326,29 @@ test('Ausschreibung: Rechenleiter einer Abschlagsrechnung (Nachlass, USt, Einbeh
   assert.ok(l2.some((x) => x.titel === '− bisherige Zahlungen netto' && x.betrag === -8379));
 });
 
+test('Ausschreibung: Freigabe der Sicherheit (VOB/B § 17) – Stand und eigene Rechnung ohne Nachlass, Einbehalt, Skonto', async () => {
+  const r = await import('../src/module/ava/rechnung');
+  const a = await import('../src/module/ava/aufmass');
+  const b = r.bedingungenAus({ ve_prozent: 5 }, { nachlass: 2, skonto: 3 });
+  const re = [{ id: 'a', werte: { art: 'abschlag', datum: '2026-05-01', geprueft: 10000, status: 'geprueft' } },
+    { id: 'b', werte: { art: 'abschlag', datum: '2026-06-01', geprueft: 20000, status: 'geprueft' } }] as { id: string; werte: Record<string, string | number> }[];
+  // kumuliert: einbehalten ist der Einbehalt der letzten geprüften Abschlagsrechnung – 20.000 − 2 % = 19.600, davon 5 % = 980
+  assert.deepEqual(r.sicherheitStand(re, b), { einbehalten: 980, freigegeben: 0, offen: 980 });
+  const mit = [...re, { id: 's', werte: { art: 'sicherheit', datum: '2026-07-01', betrag: 980 } }] as typeof re;
+  const l = r.leiter(mit, 's', b), w = (t: RegExp) => l.find((x) => t.test(x.titel))?.betrag;
+  assert.equal(w(/^Freigabe der Sicherheit netto/), 980); assert.equal(w(/Nachlass/), undefined); assert.equal(w(/Einbehalt/), undefined);
+  assert.equal(w(/bisherige/), undefined, 'steht für sich'); assert.equal(w(/Skonto/), undefined, 'ohne Skonto');
+  assert.equal(w(/^Zahlbetrag$/), 1166.2, '980 + 19 % USt');
+  assert.equal(a.ketteVon(mit[2]!), null); assert.equal(a.nachAufmass(mit[2]!), false); assert.equal(a.neueGesperrt(re, 'sicherheit'), null);
+  // geprüft: freigegeben, nichts mehr offen; „abgerechnet“ bleibt die Leistung (keine neue Leistung)
+  const gep = mit.map((x) => (x.id === 's' ? { ...x, werte: { ...x.werte, status: 'geprueft' } } : x));
+  assert.deepEqual(r.sicherheitStand(gep, b), { einbehalten: 980, freigegeben: 980, offen: 0 });
+  assert.equal(a.abgerechnetAus(gep), a.abgerechnetAus(re));
+  // die nächste Abschlagsrechnung rechnet „bisher“ ohne die Freigabe
+  const weiter = [...gep, { id: 'c', werte: { art: 'abschlag', datum: '2026-08-01', geprueft: 25000 } }] as typeof re;
+  assert.equal(r.leiter(weiter, 'c', b).find((x) => /bisherige/.test(x.titel))?.betrag, r.leiter(re.concat([{ id: 'c', werte: { art: 'abschlag', datum: '2026-08-01', geprueft: 25000 } }]), 'c', b).find((x) => /bisherige/.test(x.titel))?.betrag);
+});
+
 test('Ausschreibung: Rechenleiter mit Vertragsbedingungen – Sicherheiten, Bauabzugsteuer, Vertragsstrafe, Skonto', async () => {
   const r = await import('../src/module/ava/rechnung');
   const re = [{ id: 'a', werte: { art: 'abschlag', datum: '2026-05-01', geprueft: 10000 } }, { id: 's', werte: { art: 'schluss', datum: '2026-08-01', eingang: '2026-08-03', geprueft: 30000, strafe: 500 } },

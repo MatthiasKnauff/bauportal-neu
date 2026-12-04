@@ -4,7 +4,7 @@ import { dateiZeigen } from './baukasten/ansehen';
 import { gewerkPasst } from '../module/ava/gewerkpasst';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
-import { nachfassenFaellig, ruecklaufZaehlen, nachtragNetto, ozVergleich, wertung, zaehlt, zahl, bedingungenAus, gewaehrleistungBis } from '../module/ava/rechnung';
+import { nachfassenFaellig, ruecklaufZaehlen, nachtragNetto, ozVergleich, wertung, zaehlt, zahl, gewaehrleistungBis, sicherheitStand } from '../module/ava/rechnung';
 import type { Feld, ObjektModell, Werte } from '../kern/modell';
 import { Tabelle } from './baukasten/tabelle';
 import { auswahlAnlegen } from './baukasten/auswahl';
@@ -25,7 +25,7 @@ import { Wahltabelle } from './baukasten/wahltabelle';
 import { Zeichen } from './baukasten/zeichen';
 import { druckOeffnen, verzeichnisDrucken } from './druck';
 import { LvListe } from './lvliste';
-import { allePositionenVon, angeboteVon, aufmassStand, epVon, gaebAusgeben, gpMit, lvZahlen, nachtragNeu, name, positionenVon, preiseVon } from './avadaten';
+import { allePositionenVon, angeboteVon, aufmassStand, bedingungenVon, epVon, gaebAusgeben, gpMit, lvZahlen, nachtragNeu, name, positionenVon, preiseVon } from './avadaten';
 import { ergaenzungEinfuegen } from './textergaenzung';
 import { rechenweg } from '../kern/rechenweg';
 import { KK_STAND, kostenZeile } from '../module/ava/zahlen';
@@ -380,7 +380,8 @@ export function AuftragKarte(p: { lv: Zeile }): JSX.Element {
 /** Sicherheiten des Auftrags (VOB/B § 17, wie im bisherigen Bauportal): Vertragserfüllung und Mängelansprüche – Einbehalt oder
  *  Bürgschaft (eingegangen, zurückgegeben), Abnahme und Ende der Verjährung. Eingetragen wird im LV unter „Sicherheiten“. */
 function Sicherheiten(p: { lv: Zeile }): JSX.Element {
-  const w = () => wirksameWerte(modell('lv'), p.lv.werte), b = () => bedingungenAus(w());
+  const w = () => wirksameWerte(modell('lv'), p.lv.werte), b = () => bedingungenVon(p.lv.id);
+  const stand = () => sicherheitStand(lebende('rechnung').filter((r) => r.werte.lv === p.lv.id), b());
   const de = (d: unknown) => (d ? new Date(`${String(d)}T12:00:00`).toLocaleDateString('de-DE') : '');
   const art = (form: unknown, satz: number | undefined, eingang: unknown, rueckgabe: unknown, standard: number) => {
     const s = `${String(satz ?? standard).replace('.', ',')} %`;
@@ -395,6 +396,10 @@ function Sicherheiten(p: { lv: Zeile }): JSX.Element {
         <dt>Abnahme</dt><dd>{w().abnahme ? de(w().abnahme) : 'noch nicht'}</dd>
         <dt>Mängelansprüche</dt><dd>{art(w().ma_form, b().ma, w().ma_eingang, w().ma_rueckgabe, b().ve ?? 5)}{gewaehrleistungBis(b()) ? ` · Verjährung bis ${de(gewaehrleistungBis(b()))}` : ` · ${b().gewaehrleistungJahre} Jahre ab Abnahme`}</dd>
       </dl>
+      <Show when={stand().einbehalten || stand().freigegeben}>
+        <p class="re-zahlen"><span>einbehalten <b>{eur(stand().einbehalten)} €</b></span><span>freigegeben <b>{eur(stand().freigegeben)} €</b></span><span>noch einbehalten <b>{eur(stand().offen)} €</b></span></p>
+        <Show when={stand().offen > 0.5}><p class="still-text klein-text">Freigeben (Austausch gegen Bürgschaft oder nach Ablauf der Verjährung): unter „Rechnungen“ ＋ Rechnung → „Freigabe der Sicherheit“.</p></Show>
+      </Show>
       <button type="button" class="knopf klein" onClick={() => springeZu('lv', p.lv.id, { modul: 'ava', ansicht: 'lvs' })}>Vertragsbedingungen und Sicherheiten …</button>
     </div>
   );

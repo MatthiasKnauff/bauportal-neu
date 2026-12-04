@@ -334,7 +334,7 @@ export const rechnungsmenge: ObjektModell = {
   ],
 };
 
-export const RECHNUNGSARTEN = [{ wert: 'abschlag', titel: 'Abschlagsrechnung' }, { wert: 'schluss', titel: 'Schlussrechnung' }, { wert: 'nachtrag', titel: 'Nachtrag' }, { wert: 'stundenlohn', titel: 'Stundenlohnrechnung' }, { wert: 'einzel', titel: 'Einzelrechnung (ohne LV)' }];
+export const RECHNUNGSARTEN = [{ wert: 'abschlag', titel: 'Abschlagsrechnung' }, { wert: 'schluss', titel: 'Schlussrechnung' }, { wert: 'nachtrag', titel: 'Nachtrag' }, { wert: 'stundenlohn', titel: 'Stundenlohnrechnung' }, { wert: 'sicherheit', titel: 'Freigabe der Sicherheit' }, { wert: 'einzel', titel: 'Einzelrechnung (ohne LV)' }];
 
 export const rechnung: ObjektModell = {
   name: 'rechnung', titel: 'Rechnung', titelMehrzahl: 'Rechnungen', anzeigeFeld: 'nummer', ersatzName: ['datum'],

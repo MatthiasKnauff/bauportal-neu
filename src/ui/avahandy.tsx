@@ -7,14 +7,13 @@ import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { geprueft as istGeprueft, rechnungTitel, standAus, zeilenBis } from '../module/ava/aufmass';
 import { NACHTRAGSSTAENDE } from '../module/ava/beipackzettel';
-import { bedingungenAus, leiter, lvMenge, nachOz, zaehlt, zahl } from '../module/ava/rechnung';
-import { angeboteVon, epVon, gpMit, lvZahlen, name } from './avadaten';
+import { leiter, lvMenge, nachOz, zaehlt, zahl } from '../module/ava/rechnung';
+import { angeboteVon, bedingungenVon, epVon, gpMit, lvZahlen, name } from './avadaten';
 import { gewaehltesLv, lvFolge, setAktivesLv } from './avakopf';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { projektId } from './projekt';
 import { leistungJetzt, rechnungenVon } from './rechnungpruefen';
-import { lebende, sicht, wirksameWerte } from './unterbau/abgleich';
-import { modell } from './unterbau/api';
+import { lebende, sicht } from './unterbau/abgleich';
 import { istHinweis, istText } from '../kern/lvarten';
 import { lvName } from './lvquelle';
 
@@ -175,7 +174,7 @@ function Aufmass(p: { lv: Zeile | undefined; lang: string | null; setLang: (id: 
 function Rechnungen(p: { lvs: Zeile[] }): JSX.Element {
   const A = createMemo(() => p.lvs.map((l) => ({ l, R: rechnungenVon(l.id) })).filter((x) => x.R.length));
   const zahlbetrag = (r: Zeile) => {
-    const lvId = String(r.werte.lv ?? ''), b = bedingungenAus(wirksameWerte(modell('lv'), sicht.lv?.[lvId]?.werte), angeboteVon(lvId).find((a) => a.werte.beauftragt === true)?.werte);
+    const lvId = String(r.werte.lv ?? ''), b = bedingungenVon(lvId);
     const L = leiter(rechnungenVon(lvId), r.id, b, (x) => leistungJetzt(x));
     return { netto: L.find((z) => z.titel.startsWith('Zahlbetrag netto') && z.summe)?.betrag ?? 0, brutto: L.find((z) => z.titel === 'Zahlbetrag')?.betrag ?? 0 };
   };
