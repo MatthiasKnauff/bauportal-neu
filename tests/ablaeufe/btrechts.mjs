@@ -34,6 +34,6 @@ await a.getByRole('button', { name: 'Übernehmen' }).click(); await a.waitForTim
 await a.screenshot({ path: '/tmp/pruef/btrechts.png' });
 // links unter „Projekt“: Kontakte öffnet die Adressen (mit den Beteiligten des Projekts)
 await a.getByRole('tablist', { name: 'Abschnitte des Berichts' }).getByRole('tab', { name: /Kontakte/ }).click(); await a.waitForTimeout(500);
-ok(await a.locator('.kopf').getByText('Adressen').count() > 0 || /Kontakte/.test(await a.locator('.zaehler').innerText()), 'Kontakte öffnet die Adressen');
+ok(/Kontakte/.test(await a.locator('.ansichten-nav [role=tab][aria-selected=true]').first().innerText()) && await a.locator('.platz-mitte table.tabelle tbody tr').count() >= 1, 'Kontakte öffnet die Kontakte des Projekts');
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

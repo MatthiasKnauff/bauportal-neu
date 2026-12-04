@@ -1755,6 +1755,15 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .am-zeilen input { width: 100%; box-sizing: border-box; font: inherit; padding: calc(3 * var(--px)) calc(5 * var(--px)); border: 1px solid var(--rand-stark); border-radius: calc(calc(4 * var(--px)) * var(--rund-bedien)); } .am-zeilen tr.fest input { background: var(--still-hell); }
 .am-zeilen td:nth-child(1) { width: calc(78 * var(--px)); } .am-zeilen td:nth-child(2) { width: calc(96 * var(--px)); }
 .am-neu { display: flex; gap: calc(6 * var(--px)); } .am-neu input { flex: 1; font: inherit; padding: calc(5 * var(--px)) calc(7 * var(--px)); border: 1px solid var(--rand-stark); border-radius: calc(calc(5 * var(--px)) * var(--rund-bedien)); }
+/* Aufmaßprüfung „Prüfung je Rechnung“ (Baum aller Rechnungen wie bisher) */
+.amb { padding: calc(10 * var(--px)) calc(14 * var(--px)); overflow: auto; display: flex; flex-direction: column; gap: calc(8 * var(--px)); }
+.amb-tabelle { border-collapse: collapse; width: 100%; font-size: calc(13 * var(--px)); }
+.amb-tabelle th { position: sticky; top: 0; background: var(--still-hell); text-align: left; font-weight: 600; padding: calc(6 * var(--px)) calc(8 * var(--px)); border-bottom: 1px solid var(--rand); }
+.amb-tabelle td { padding: calc(4 * var(--px)) calc(8 * var(--px)); border-bottom: 1px solid var(--rand); white-space: nowrap; }
+.amb-tabelle td:first-child { white-space: normal; } .amb-tabelle .zahl { text-align: right; font-variant-numeric: tabular-nums; width: calc(84 * var(--px)); }
+.amb-knoten { display: inline-flex; align-items: center; gap: calc(6 * var(--px)); } .klappe-platz { display: inline-block; width: calc(14 * var(--px)); }
+.amb-lv td, .amb-rechnung td { background: var(--still-hell); } .amb-rechnung.an td { background: var(--akzent-hell); } .amb-titel td { font-weight: 500; }
+.amb-tabelle tr.still td { color: var(--text-still); } .amb-ueber { color: var(--warn, #c2410c); font-weight: 600; }
 .kk-zwei { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; } .kk-zwei > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .kk-zwei.zahl { align-items: flex-end; }
 .am-nav { display: flex; align-items: center; gap: calc(8 * var(--px)); margin: 0 0 calc(6 * var(--px)); }
 /* wie bisher: bis zur vorigen · diese Rechnung (Stand) · Zuwachs – die Mitte hervorgehoben */

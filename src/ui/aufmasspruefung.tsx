@@ -21,6 +21,8 @@ import { hinweis } from './unterbau/meldungen';
 import { istText } from '../kern/lvarten';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { spaltenZiehbar } from './baukasten/spalten';
+import { AufmassBaum } from './aufmassbaum';
+import { holenText, merkenText } from './unterbau/speicher';
 
 const buero = () => sicht.buero?.[BUERO_ID]?.werte;
 
@@ -104,7 +106,14 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
     if (!b.length) { hinweis('Nirgends fordert die Firma mehr als aufgemessen.'); return; }
     ausfuehrenMehrere(b, 'Mengen der Firma übernommen'); hinweis(`${b.length} ${b.length === 1 ? 'Position' : 'Positionen'}: Mehrmenge der Firma als Zeile „lt. Firma“ eingetragen – rückgängig mit Strg+Z.`);
   };
+  // Arbeitsweise wie bisher: Aufmaß erfassen (je gewählte Rechnung) oder Prüfung je Rechnung (alle Rechnungen als Baum, nur ansehen)
+  const [weise, setWeiseRoh] = createSignal(holenText('bp.aufmass.weise', 'erfassen'));
+  const setWeise = (w: string) => { setWeiseRoh(w); merkenText('bp.aufmass.weise', w); };
+  // ein Schalter (eingeschaltet: der Baum) – zwei Knöpfe machten die volle Leiste zu breit
+  const weiseKnoepfe = () => [{ titel: 'Prüfung je Rechnung', zeichen: 'liste', gruppe: 'Arbeitsweise', an: weise() === 'baum', tun: () => setWeise(weise() === 'baum' ? 'erfassen' : 'baum') }];
+  createEffect(() => { if (weise() === 'baum') m.setKnoepfe(weiseKnoepfe()); });
   const knoepfe = () => [
+    ...weiseKnoepfe(),
     ...(a.r() && darf('rechnung', 'schreiben') ? [a.fest() ? { titel: 'Prüfung zurücknehmen', zeichen: 'zurueck', gruppe: 'Prüfen', gesperrt: !zuruecknehmbar(a.r()!), tun: () => zuruecknehmen(a.r()!) }
       : { titel: 'Prüfung abschließen', zeichen: 'haken', gruppe: 'Prüfen', tun: () => abschliessen(a.r()!) }] : []),
     ...(a.r() && schreiben() ? [{ titel: 'Mengen der Firma', zeichen: 'datei_runter', gruppe: 'Übernehmen', tun: uebernehmen }] : []),
@@ -124,6 +133,7 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
       { titel: 'Gliederungspunkt (Nachtrag)', zeichen: 'gruppe_neu', gruppe: 'Neu', tun: () => { const n = nachtragAnlegen(lv()!, 'Neuer Nachtrag'); setLvZeiger(n.titel); hinweis(`Nachtrag ${n.nr} angelegt – Positionen darunter unter „Aufträge“.`); } }] : [])] : []);
   const positionen = () => lebende('lv_position').filter((q) => q.werte.lv === lv()?.id);
   return (
+    <Show when={weise() !== 'baum' || !lv()} fallback={<AufmassBaum lv={lv()!} a={a} onPosition={(r, q) => { if (r) setRechnungWahl(r); setWeise('erfassen'); queueMicrotask(() => setLvZeiger(q)); }} />}>
     <LvBaum m={m} spalten={spalten} speicher={`bp_spalten_aufmass_${kum() ? 'k' : 'e'}`} ansicht="aufmass" mitNachtraegen doppelklick={(q) => { setErfassen(q.id); m.detailsZeigen?.(); }} ohneHinweise knoepfe={() => [...neuKnoepfe(), ...knoepfe()]} nur={mitAufmass} fuss={fuss()}
       oben={() => (<>
         <RechnungsLeiste rechnungen={a.rechnungen()} gewaehlt={a.r()} onWahl={setRechnungWahl} leer="Noch keine Rechnung – unter „Rechnungen“ anlegen. Das Aufmaß lässt sich schon „laufend“ erfassen.">
@@ -133,6 +143,7 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
         <Show when={a.r() && !nachAufmass(a.r()!)}><p class="hinweis-kasten lvt-hinweis-oben">{rechnungTitel(a.r()!, a.rechnungen())} wird ohne Aufmaß geprüft ({a.r()!.werte.art === 'stundenlohn' ? 'Stundenzettel' : 'Betrag oder Positionen von Hand'}) – unter „Rechnungen“.</p></Show>
         <Show when={!a.auftrag()}><p class="hinweis-kasten lvt-hinweis-oben">Dieses LV ist noch nicht vergeben – ohne Auftrag gibt es keine EP für den Leistungsstand.</p></Show>
       </>)} />
+    </Show>
   );
 }
 

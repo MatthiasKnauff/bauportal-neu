@@ -135,6 +135,12 @@ ok(await a.locator('.hinweis.fehler').count() >= 1, 'unlesbarer Rechenweg: Meldu
   await a.locator('.am-karte').getByRole('button', { name: /nächste/ }).click(); await a.waitForTimeout(300);
   ok(/01\.0020/.test(await a.locator('.am-karte').innerText()) && /01\.0020/.test(await a.locator('.lvt-zeilen .lvt-zeile.gewaehlt').first().innerText()), 'nächste ▶: Karte und Markierung im Baum auf 01.0020');
   await a.keyboard.press('Alt+ArrowUp'); await a.waitForTimeout(300); ok(/^\s*01\.0010/.test(await a.locator('.am-karte').innerText()), 'Alt+↑: wieder 01.0010'); }
+// Arbeitsweise „Prüfung je Rechnung“ wie bisher: alle Rechnungen als Baum, nur ansehen; Doppelklick springt zurück ins Erfassen
+{ await a.getByRole('button', { name: 'Prüfung je Rechnung' }).click(); await a.locator('.amb-tabelle').waitFor();
+  const t = (await a.locator('.amb-tabelle').innerText()).replace(/\s+/g, ' ');
+  ok(await a.locator('.amb-rechnung').count() >= 1 && /Wände streichen 210 \+210 7,50 1\.575,00/.test(t), 'Prüfung je Rechnung: Rechnungen als Baum, Menge, Zuwachs, EP, GP – ' + t.slice(0, 160));
+  await a.locator('.amb-tabelle tr', { hasText: '01.0020' }).last().dblclick(); await a.locator('.lvt-tabelle, .lvt-zeilen').first().waitFor(); await a.waitForTimeout(400);
+  ok(await a.locator('.amb-tabelle').count() === 0 && /01\.0020/.test(await a.locator('.lvt-zeilen .lvt-zeile.gewaehlt').first().innerText().catch(() => '')), 'Doppelklick: zurück ins Erfassen, die Position markiert'); }
 await a.screenshot({ path: '/tmp/pruef/aufmass.png' });
 // Aufträge und Nachträge: N1 mit einer Position (4 × 50 = 200), Auftrag nach Nachlass 2.220 (Kunz, ohne Nachlass)
 const nt = id();

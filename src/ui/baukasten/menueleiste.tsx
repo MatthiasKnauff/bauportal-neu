@@ -4,7 +4,7 @@
 // Knöpfe mit amHandy, die Lupe – alles Weitere in „⋯“ (Kontextmenü, höchstens 9 Punkte).
 import { HOECHSTENS, zeigeMenue, zeigeMenueUnter, type Menuepunkt } from './kontextmenue';
 import { handy } from '../unterbau/geraet';
-import { For, Show, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
+import { For, Show, createEffect, createSignal, on, onCleanup, onMount, type JSX } from 'solid-js';
 import { Zeichen, istZeichen } from './zeichen';
 
 export interface Reiter { id: string; titel: string; abschnitt?: string; zeichen?: string; abgesetzt?: boolean; anzahl?: number /* Zahl in der Liste links */ }
@@ -124,6 +124,8 @@ function Band(p: MenueleisteP) {
     if (stufe() < hoechste() && leiste.scrollWidth > frei + 1) { bedarf[stufe()] = leiste.scrollWidth; setStufe(stufe() + 1); queueMicrotask(pruefen); }
     else if (stufe() > 0 && frei >= (bedarf[stufe() - 1] ?? Infinity)) { setStufe(stufe() - 1); queueMicrotask(pruefen); }
   };
+  // andere Knöpfe (z. B. eine andere Arbeitsweise mit wenigen Knöpfen): der gemerkte Bedarf gilt nicht mehr – neu messen, von der vollen Form aus
+  createEffect(on(() => (p.knoepfe ?? []).map((k) => `${k.gruppe ?? ''}:${k.titel}`).join('|'), () => { bedarf.length = 0; setStufe(0); queueMicrotask(pruefen); }, { defer: true }));
   const sichtbar = () => linkeGruppen().slice(0, linkeGruppen().length - weg()), imMehr = () => linkeGruppen().slice(linkeGruppen().length - weg());
   onMount(() => { const ro = new ResizeObserver(pruefen); ro.observe(leiste); const mo = new MutationObserver(() => requestAnimationFrame(pruefen)); mo.observe(leiste, { childList: true, subtree: true }); onCleanup(() => { ro.disconnect(); mo.disconnect(); }); });
   return (
