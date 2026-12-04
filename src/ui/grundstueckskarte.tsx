@@ -160,9 +160,8 @@ export function ebenenWahl(schluessel: string, vorgabe: string[]) {
       zeilenZiehen<number>({ start: ev, ids: () => [id], ziel, onZug: (z) => setLinie(z ? z.ziel : null),
         onAblegen: (z) => { setLinie(null); const o = oben().filter((x) => x !== id), alt = oben().indexOf(id); o.splice(z.ziel > alt ? z.ziel - 1 : z.ziel, 0, id); setReihe([...o].reverse()); } });
     };
-    return <ol class="gk-ebenen" ref={liste} aria-label="Ebenen (oben liegt oben)">
+    return <><ol class="gk-ebenen" ref={liste} aria-label="Ebenen (oben liegt oben)">
       <For each={oben()}>{(id, i) => { const e = ebene(id)!, nah = () => !sichtbar(e, q.mpp);
-        const legenden = () => (e.basis === 'bplan' ? bplaene().map((_, n) => ({ n, i: 0 })) : e.layer.split(',').map((_, i) => ({ n: 0, i })));
         return <li classList={{ an: an().has(id), linie: linie() === i() }} onPointerDown={(ev) => greifen(ev, id)} title="Zum Umschichten ziehen">
           <span class="gk-griff" aria-hidden="true">⋮⋮</span>
           <label class="druck-haken"><input type="checkbox" checked={an().has(id)} onChange={() => schalten(id)} /> {e.titel}</label>
@@ -170,15 +169,20 @@ export function ebenenWahl(schluessel: string, vorgabe: string[]) {
           <Show when={an().has(id)}><label class="gk-deck" title="Deckkraft – weniger lässt die Ebenen darunter durchscheinen">
             <input type="range" min="10" max="100" step="5" value={deckkraft(id)} aria-label={`Deckkraft ${e.titel}`} onInput={(ev) => deckSetzen(id, Number(ev.currentTarget.value))} />
             <small class="still-text">{deckkraft(id)} %</small></label></Show>
-          <Show when={an().has(id) && !nah() && e.id !== 'karte' && e.id !== 'luftbild' && e.id !== 'blass'}>
-            <div class="gk-legende"><Show when={e.zeichen} fallback={<For each={legenden()}>{(l) => <img src={`/api/grundstueck/legende?${new URLSearchParams({ ebene: id, n: String(l.n), i: String(l.i) })}`} alt={`Legende ${e.titel}`} loading="lazy"
+        </li>; }}</For>
+      <Show when={linie() === oben().length}><li class="linie-ende" aria-hidden="true" /></Show>
+    </ol>
+    {/* Legenden unter der letzten Ebene (Wunsch 04.12.2026) – so verschiebt das Einschalten die Liste nicht */}
+    <div class="gk-legenden" aria-label="Legenden">
+      <For each={oben().filter((id) => an().has(id) && !['karte', 'luftbild', 'blass'].includes(id) && sichtbar(ebene(id)!, q.mpp))}>{(id) => { const e = ebene(id)!;
+        const legenden = () => (e.basis === 'bplan' ? bplaene().map((_, n) => ({ n, i: 0 })) : e.layer.split(',').map((_, i) => ({ n: 0, i })));
+        return <section><h4>{e.titel}</h4>
+          <div class="gk-legende"><Show when={e.zeichen} fallback={<For each={legenden()}>{(l) => <img src={`/api/grundstueck/legende?${new URLSearchParams({ ebene: id, n: String(l.n), i: String(l.i) })}`} alt={`Legende ${e.titel}`} loading="lazy"
               draggable={false} onError={(x) => { x.currentTarget.style.display = 'none'; }} />}</For>}>
               <ul class="gk-zeichen"><For each={e.zeichen}>{(z) => <li><span class="gk-z" classList={{ zahl: !!z.zahl }} style={z.linie ? { 'border-color': z.linie } : undefined}>{z.zahl ? '123' : ''}</span>{z.text}</li>}</For></ul></Show>
               <Show when={e.erklaerung}><details class="gk-mehr" data-klapp={`gk.erkl.${id}`}><summary>Ausführliche Legende</summary>
-                <For each={e.erklaerung}>{(g) => <><b>{g.titel}</b><table class="gk-erkl"><tbody><For each={g.zeilen}>{([k, t]) => <tr><td>{k}</td><td>{t}</td></tr>}</For></tbody></table></>}</For></details></Show></div></Show>
-        </li>; }}</For>
-      <Show when={linie() === oben().length}><li class="linie-ende" aria-hidden="true" /></Show>
-    </ol>;
+                <For each={e.erklaerung}>{(g) => <><b>{g.titel}</b><table class="gk-erkl"><tbody><For each={g.zeilen}>{([k, t]) => <tr><td>{k}</td><td>{t}</td></tr>}</For></tbody></table></>}</For></details></Show></div></section>; }}</For>
+    </div></>;
   };
   const quelle = (mpp: number) => <><Show when={an().has('bplan') && !bplaene().length}>
     <p class="still-text klein-text">Bebauungspläne: noch kein Kartendienst einer Stadt hinterlegt – Verwaltung → Büro → Kartendienste („Stadt | https://…WMS-Adresse | Layer“).</p></Show>

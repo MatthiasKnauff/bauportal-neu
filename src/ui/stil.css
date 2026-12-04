@@ -2846,3 +2846,6 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .druck-massstab { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--px)); margin-bottom: calc(8 * var(--px)); }
 .druck-massstab b { min-width: calc(70 * var(--px)); text-align: center; }
 .druck-massstab p { flex-basis: 100%; margin: 0; }
+.gk-legenden section { margin-top: calc(6 * var(--px)); }
+.gk-legenden h4 { margin: calc(6 * var(--px)) 0 calc(2 * var(--px)); font-size: .85em; }
+.gk-legenden .gk-legende { padding-left: 0; }
