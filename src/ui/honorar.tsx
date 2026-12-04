@@ -1,7 +1,7 @@
-import { DruckBlatt } from './druck';
 // Honorar (wie bisher): der Auftrag rechts – oben die Stufen (Anfrage → … → Abgeschlossen) mit „Weiter ›“, unten die Berechnung:
 // Grundhonorar aus der Honorartafel, je Leistungsphase beauftragt, Anteil, Honorar, erbracht und was die Zeiterfassung dafür zeigt,
 // dazu Umbauzuschlag, Nebenkosten, netto, MwSt., brutto und die Hinweise. Gerechnet wird mit module/honorar/rechnen.ts.
+import { DruckBlatt } from './druck';
 import { For, Show, createMemo, createResource, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { LPH, MWST, STATUS, abrechnung, anrechenbar, auftragAus, fremdZeilen, type Fachplaner, type FremdRechnung, phasenLesen, rechne, reNummer, satzText, zahl, type Phasen, type Zeitsumme } from '../module/honorar/rechnen';
