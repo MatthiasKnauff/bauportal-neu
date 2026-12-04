@@ -56,7 +56,7 @@ function KartenApp(p: Mitte) {
   const eb = ebenenWahl('karte.ebenen', ['karte', 'kataster']);
   const stufeSetzen = (s: number) => { setStufe(s); merken('karte.stufe', s); };
 
-  // die Projektkarte rechts nur, wenn man selbst wählt – und nicht am Handy: dort bliebe sonst von der Karte nichts zu sehen
+  // die Projektkarte rechts – nicht am Handy: dort stünde sie statt der Karte
   const projektWaehlen = (id: string, karteRechts = true) => {
     const z = projekte().find((x) => x.id === id); if (!z) return;
     setWahl({ wert: `p:${id}`, wo: { projekt: id }, titel: projektTitel(z.werte) });
@@ -78,7 +78,7 @@ function KartenApp(p: Mitte) {
   // vorgewählt: das Projekt, in dem man gerade ist (sonst das erste); die übrigen Baustellen nach und nach
   onMount(() => {
     const start = projekte().find((x) => x.id === projektId()) ?? projekte()[0];
-    if (!wahl() && start) projektWaehlen(start.id, false);
+    if (!wahl() && start) projektWaehlen(start.id);
     void baustellenOrten(projekte().map((x) => x.id));
   });
   const marken = createMemo((): Marke[] => { stand();
