@@ -2600,11 +2600,12 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .gk-ebenen > li > label { flex: 1; min-width: 0; }
 .gk-legende { flex-basis: 100%; padding: calc(2 * var(--px)) 0 calc(4 * var(--px)) calc(18 * var(--px)); }
 .gk-legende img { display: block; max-width: 100%; height: auto; }
-.gk-bild.blass { opacity: .45; }
+.gk-schicht { position: absolute; inset: 0; pointer-events: none; }
+.gk-schicht.blass { opacity: .45; }
+.gk-kachel { position: absolute; width: 256px; height: 256px; max-width: none; user-select: none; }
 .gk-karte { position: relative; flex: 1; min-height: calc(380 * var(--px)); overflow: hidden; border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: var(--still-hell); cursor: grab; touch-action: none; user-select: none; }
 .gk-karte:active { cursor: grabbing; }
 .gk-leer { display: grid; place-items: center; cursor: default; }
-.gk-bild { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .gk-marke { position: absolute; width: calc(14 * var(--px)); height: calc(14 * var(--px)); margin: calc(-7 * var(--px)) 0 0 calc(-7 * var(--px)); border-radius: 50%; background: var(--gefahr); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--gefahr); pointer-events: none; }
 .gk-marke:not(.an) { background: var(--akzent); box-shadow: 0 0 0 1px var(--akzent); }
 .gk-marke.klickbar { pointer-events: auto; cursor: pointer; }

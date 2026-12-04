@@ -3,7 +3,7 @@
 // (breit) bzw. darunter (schmal) die Werte: Flurstück, Fläche, Geländehöhe, Bodenrichtwert. Klick auf einen Wert schaltet seine Ebene ein.
 // „Im eigenen Fenster“ öffnet dieselbe Karte als Browserfenster (?grundstueck=<Projekt>). Die Bilder holt der Server (kern/grundstueckskarte).
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
-import { EBENEN, STUFEN, STUFE_AB_WERK, ausschnitt, bplanDienste, ebene, reiheLesen, schichten, sichtbar, type Richtwert } from '../kern/grundstueckskarte';
+import { EBENEN, STUFEN, STUFE_AB_WERK, ausschnitt, bplanDienste, ebene, kachelnFuer, reiheLesen, schichten, sichtbar, type Richtwert } from '../kern/grundstueckskarte';
 import { zeilenZiehen } from './baukasten/zeilenzug';
 import { hinweis } from './unterbau/meldungen';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
@@ -37,6 +37,8 @@ export function Karte(p: { mitte: { e: number; n: number }; marken: Marke[]; zie
   const mpp = () => STUFEN[p.stufe]!;
   const bbox = createMemo(() => (groesse().b ? ausschnitt(p.mitte.e, p.mitte.n, mpp(), groesse().b, groesse().h).join(',') : ''));
   createEffect(() => { if (bbox()) p.onAnsicht?.({ bbox: bbox(), mpp: mpp(), b: groesse().b, h: groesse().h }); });
+  // Kacheln als Text „i,j,links,oben“: bleibt eine Kachel beim Verschieben dieselbe, bleibt auch ihr Bild stehen (nichts lädt neu)
+  const kacheln = createMemo(() => (groesse().b ? kachelnFuer(p.mitte, p.stufe, groesse().b, groesse().h).map((k) => `${k.i},${k.j},${k.links},${k.oben}`) : []));
   const ziehen = (e: PointerEvent) => {
     if (e.button !== 0) return;
     e.preventDefault(); feld.setPointerCapture(e.pointerId);
@@ -59,7 +61,11 @@ export function Karte(p: { mitte: { e: number; n: number }; marken: Marke[]; zie
     <div class="gk-karte" classList={{ klickbar: !!p.onPunkt }} ref={feld} onPointerDown={ziehen} onWheel={rad} role="img" aria-label="Karte">
       <Show when={bbox()}>
         <For each={bilder(p.reihe, p.an, mpp())}>{(x) =>
-          <Bild src={`/api/grundstueck/bild?${new URLSearchParams({ ebene: x.ebene.id, bbox: bbox(), b: String(groesse().b), h: String(groesse().h), ...(x.n != null ? { n: String(x.n) } : {}) })}`} titel={x.titel} zug={zug()} blass={!!x.ebene.blass} />}</For>
+          <div class="gk-schicht" classList={{ blass: !!x.ebene.blass }} data-ebene={x.ebene.id} aria-label={x.titel} style={{ translate: `${zug().x}px ${zug().y}px` }}>
+            <For each={kacheln()}>{(kk) => { const [i, j, l, o] = kk.split(',').map(Number);
+              return <img class="gk-kachel" alt="" draggable={false} loading="eager" style={{ left: `${l}px`, top: `${o}px` }} onError={(ev) => { ev.currentTarget.style.visibility = 'hidden'; }}
+                src={`/api/grundstueck/kachel?${new URLSearchParams({ ebene: x.ebene.id, s: String(p.stufe), i: String(i), j: String(j), ...(x.n != null ? { n: String(x.n), v: bplanStand() } : {}) })}`} />; }}</For>
+          </div>}</For>
       </Show>
       <For each={p.marken}>{(m) => <span class="gk-marke" classList={{ an: !!m.an, klickbar: !!p.onMarke }} style={lage(m)} title={m.titel} role={p.onMarke ? 'button' : undefined} aria-label={p.onMarke ? m.titel : undefined}
         onPointerDown={(e) => { if (p.onMarke) e.stopPropagation(); }} onClick={() => p.onMarke?.(m.id)} />}</For>
@@ -78,13 +84,8 @@ const bplaene = () => bplanDienste(sicht.buero?.[BUERO_ID]?.werte.bplan_dienste)
 export const bilder = (reihe: string[], an: Set<string>, mpp: number) => schichten(reihe, an, mpp).flatMap((x) => (x.basis === 'bplan'
   ? bplaene().map((d, n) => ({ ebene: x, n, titel: `${x.titel}: ${d.stadt}` }))
   : [{ ebene: x, n: undefined as number | undefined, titel: x.titel }]));
-/** Ein Bild einer Ebene: das alte bleibt stehen, bis das neue geladen ist (nichts springt, nichts blinkt). */
-function Bild(p: { src: string; titel: string; zug: { x: number; y: number }; blass?: boolean }) {
-  const [gezeigt, setGezeigt] = createSignal(p.src), [fehlt, setFehlt] = createSignal(false);
-  createEffect(() => { const s = p.src, i = new Image(); i.onload = () => { setGezeigt(s); setFehlt(false); }; i.src = s; });
-  // liefert ein Dienst nichts (gerade nicht erreichbar), bleibt die Stelle leer – kein kaputtes Bild über der Karte
-  return <img class="gk-bild" classList={{ blass: !!p.blass }} src={gezeigt()} alt={p.titel} draggable={false} onError={() => setFehlt(true)} style={{ translate: `${p.zug.x}px ${p.zug.y}px`, visibility: fehlt() ? 'hidden' : undefined }} />;
-}
+/** Stand der Stadt-Dienste (für die Adresse der Kacheln: ändert die Büroleitung sie, lädt der Browser neu) */
+const bplanStand = () => String([...String(sicht.buero?.[BUERO_ID]?.werte.bplan_dienste ?? '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7) >>> 0);
 
 /** Werte zum Grundstück eines Projekts (Flurstück, Fläche, Höhe, Bodenrichtwert) – rechts neben der Karte, auch in der App „Karte“.
  *  Klick auf einen Wert schaltet seine Ebene ein (onEbene). */

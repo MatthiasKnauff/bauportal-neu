@@ -59,3 +59,11 @@ test('Schichtung: gemerkte Reihenfolge, neue Ebenen an ihrer Stelle, blasse Kart
   assert.deepEqual(schichten(reiheLesen([]), new Set(['luftbild', 'kataster']), 0.4).map((e) => e.id), ['luftbild', 'kataster'], 'Luftbild deckt: keine blasse Karte');
   assert.equal(legendeAus('<Layer><Name>a</Name><Style><LegendURL><OnlineResource xlink:href="https://x.de/l.png?a=1&amp;b=2"/></LegendURL></Style></Layer>', 'a'), 'https://x.de/l.png?a=1&b=2');
 });
+
+test('Kacheln: festes Raster je Maßstab, bedecken den Ausschnitt lückenlos', async () => {
+  const { kachelnFuer, kachelAusschnitt, KACHEL } = await import('../src/kern/grundstueckskarte');
+  const L = kachelnFuer({ e: 362000, n: 5702000 }, 1, 800, 600, 0);
+  assert.ok(L.some((k) => k.links <= 0 && k.oben <= 0) && L.some((k) => k.links + KACHEL >= 800 && k.oben + KACHEL >= 600), 'Ecken bedeckt');
+  assert.deepEqual(kachelAusschnitt(1, 10, 20), [512, 1024, 563.2, 1075.2], 'Ausschnitt einer Kachel fest');
+  assert.ok(kachelnFuer({ e: 362000, n: 5702000 }, 1, 800, 600).length > L.length, 'mit Rand: eine Kachel mehr ringsum');
+});

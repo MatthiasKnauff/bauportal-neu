@@ -139,3 +139,23 @@ export function legendeAus(xml: string, layer: string): string | null {
 }
 /** GetLegendGraphic (wenn der Dienst keine LegendURL nennt). */
 export const getLegend = (basis: string, e: Ebene, layer: string) => `${basis}${e.dienst}?${new URLSearchParams({ SERVICE: 'WMS', VERSION: '1.3.0', REQUEST: 'GetLegendGraphic', LAYER: layer, FORMAT: 'image/png', SLD_VERSION: '1.1.0' })}`;
+
+// ---------- Kacheln (Wunsch 04.12.2026: schneller, mit Zwischenspeicher) ----------
+// Statt eines Bilds je Ausschnitt ein festes Raster je Maßstab: 256 × 256 Bildpunkte, ausgerichtet am UTM-Gitter. Beim Verschieben kommen
+// nur die neuen Ränder dazu; jede Kachel hat eine feste Adresse – Browser und Server merken sie sich.
+export const KACHEL = 256;
+export const kachelAusschnitt = (stufe: number, i: number, j: number): Ausschnitt => {
+  const k = KACHEL * STUFEN[stufe]!;
+  return [i * k, j * k, (i + 1) * k, (j + 1) * k].map((x) => Math.round(x * 100) / 100) as Ausschnitt;
+};
+/** Die Kacheln, die einen Ausschnitt (Mitte, Maßstab, b × h Bildpunkte) bedecken – mit einem Rand von einer Kachel (schon geladen,
+ *  wenn man verschiebt); links/oben: Lage im Bild in Bildpunkten. */
+export function kachelnFuer(mitte: { e: number; n: number }, stufe: number, b: number, h: number, rand = 1): { i: number; j: number; links: number; oben: number }[] {
+  const mpp = STUFEN[stufe]!, k = KACHEL * mpp;
+  const x0 = mitte.e - (b / 2) * mpp, y1 = mitte.n + (h / 2) * mpp, x1 = mitte.e + (b / 2) * mpp, y0 = mitte.n - (h / 2) * mpp;
+  const aus: { i: number; j: number; links: number; oben: number }[] = [];
+  for (let j = Math.floor(y0 / k) - rand; j <= Math.floor(y1 / k) + rand; j++)
+    for (let i = Math.floor(x0 / k) - rand; i <= Math.floor(x1 / k) + rand; i++)
+      aus.push({ i, j, links: Math.round((i * k - x0) / mpp), oben: Math.round((y1 - (j + 1) * k) / mpp) });
+  return aus;
+}

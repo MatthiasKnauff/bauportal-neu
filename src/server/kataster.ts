@@ -11,7 +11,7 @@ import { alsBenutzer, type Db } from './db';
 import { Ablehnung } from './protokoll';
 import { ortSuchen } from './wetter';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
-import { ausschnittLesen, bplanDienste, ebene, getFeatureInfo, getMap, getMapBei, inNrwUtm, legendeAus, richtwerteLesen, type Ausschnitt, type Ebene, type Richtwert } from '../kern/grundstueckskarte';
+import { KACHEL, STUFEN, ausschnittLesen, bplanDienste, ebene, kachelAusschnitt, getFeatureInfo, getMap, getMapBei, inNrwUtm, legendeAus, richtwerteLesen, type Ausschnitt, type Ebene, type Richtwert } from '../kern/grundstueckskarte';
 import { pdfAus } from './druck';
 import type { Benutzer } from './anmeldung';
 
@@ -291,6 +291,37 @@ ${leg.filter((x) => x.bilder.length).map((x) => `<div class="l"><h2>${esc(x.x.eb
     return { e: Math.round(b.e * 100) / 100, n: Math.round(b.n * 100) / 100 };
   });
   app.post('/api/grundstueck/werte', { preHandler: e.nurAngemeldet }, async (req) => grundstueckWerte(e.db, req.benutzer!, wo(req)));
+  // Kacheln: feste Adresse je Ebene, Maßstab und Lage – gemerkt im Server (bis etwa 200 MB, die zuletzt gebrauchten bleiben) und im Browser
+  // (eine Woche). Gleichzeitige Anfragen nach derselben Kachel gehen nur einmal hinaus.
+  const kacheln = new Map<string, { bild: Buffer; art: string }>(), unterwegs = new Map<string, Promise<{ bild: Buffer; art: string }>>();
+  let kachelBytes = 0;
+  const merke = (k: string, v: { bild: Buffer; art: string }) => {
+    kacheln.set(k, v); kachelBytes += v.bild.length;
+    for (const [alt, x] of kacheln) { if (kachelBytes <= 200 * 1024 * 1024) break; kacheln.delete(alt); kachelBytes -= x.bild.length; }
+  };
+  app.get('/api/grundstueck/kachel', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+    const q = req.query as { ebene?: string; s?: string; i?: string; j?: string; n?: string };
+    const eb = ebene(String(q.ebene ?? '')), st = Number(q.s), i = Number(q.i), j = Number(q.j), n = Number(q.n ?? 0);
+    if (!eb || !Number.isInteger(st) || st < 0 || st >= STUFEN.length || !Number.isInteger(i) || !Number.isInteger(j) || !Number.isInteger(n)) throw new Ablehnung('Kachel ungültig');
+    const a = kachelAusschnitt(st, i, j);
+    if (!inNrwUtm(a)) return reply.code(204).send();   // außerhalb von NRW: nichts
+    const adresse = await bildAdresse(req.benutzer!, eb, n, a, KACHEL, KACHEL);
+    const k = adresse;   // die Adresse beim Dienst ist der Schlüssel (enthält Ebene, Ausschnitt und bei Bebauungsplänen den Dienst der Stadt)
+    let v = kacheln.get(k);
+    if (v) { kacheln.delete(k); kacheln.set(k, v); }   // zuletzt gebraucht: nach hinten
+    else {
+      let w = unterwegs.get(k);
+      if (!w) {
+        w = holen(adresse, eb.format).then((bild) => {
+          if (!/^(\x89PNG|\xff\xd8)/.test(bild.subarray(0, 4).toString('latin1'))) throw new Ablehnung(`${eb.quelle} liefert kein Kartenbild`);
+          const x = { bild, art: bild[0] === 0x89 ? 'image/png' : 'image/jpeg' }; merke(k, x); return x;
+        }).finally(() => unterwegs.delete(k));
+        unterwegs.set(k, w);
+      }
+      v = await w;
+    }
+    return reply.header('content-type', v.art).header('cache-control', 'private, max-age=604800, immutable').send(v.bild);
+  });
   app.get('/api/grundstueck/bild', { preHandler: e.nurAngemeldet }, async (req, reply) => {
     const q = req.query as { ebene?: string; bbox?: string; b?: string; h?: string; n?: string };
     const eb = ebene(String(q.ebene ?? '')), a = ausschnittLesen(String(q.bbox ?? '')), b = Number(q.b), h = Number(q.h);

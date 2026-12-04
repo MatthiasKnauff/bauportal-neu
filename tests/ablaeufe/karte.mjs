@@ -35,7 +35,7 @@ await a.locator('.kt').waitFor();
 await a.locator('.kt .gk-werte table').waitFor({ timeout: 10000 });
 ok(/123\/4/.test(await a.locator('.kt .gk-werte').innerText()), 'vorgewählt: die Baustelle des Projekts mit Flurstück 123/4');
 ok(await a.getByRole('checkbox', { name: 'Topographische Karte' }).isChecked() && await a.getByRole('checkbox', { name: /Kataster/ }).isChecked(), 'Ebenen: Topographische Karte und Kataster');
-await a.locator('.kt .gk-bild').first().waitFor();
+await a.locator('.kt .gk-schicht').first().waitFor();
 ok(gefragt.some((x) => x.includes('wms_nw_dtk') && x.includes('nw_dtk_col')), 'Grundkarte von Geobasis NRW (DTK) geholt');
 ok(await a.locator('.kt .gk-marke.an').count() === 1, 'die gewählte Baustelle als Punkt hervorgehoben');
 ok(/Musterprojekt/.test(await a.locator('.platz-rechts').innerText()), 'rechts die Karte des Projekts');
@@ -58,15 +58,15 @@ ok(!gefragt.some((x) => /Musterprojekt|M-001/.test(x)), 'hinaus gehen Anschrift 
 await a.getByRole('checkbox', { name: /Starkregen/ }).check(); await a.waitForTimeout(800);
 ok(gefragt.some((x) => x.includes('/wms_starkregen') && x.includes('nw_tiefe_agw') && /CRS=EPSG:25832/.test(x)), 'Starkregen: Hinweiskarte des BKG (Überflutungstiefe NRW) geholt');
 await a.getByRole('checkbox', { name: /Bebauungspläne/ }).check(); await a.waitForTimeout(300);
-ok(await a.locator('.kt .gk-bild[alt^="Bebauungspläne (Dienste der Städte): Metropole Ruhr"]').count() === 1, 'Bebauungspläne: ohne Eintrag im Büro die Übersicht Metropole Ruhr (RVR)');
+ok(await a.locator('.kt .gk-schicht[aria-label^="Bebauungspläne (Dienste der Städte): Metropole Ruhr"]').count() === 1, 'Bebauungspläne: ohne Eintrag im Büro die Übersicht Metropole Ruhr (RVR)');
 // Ebenen unter den Werten, mit Legende; Drag & Drop schichtet um (Wunsch 04.12.2026)
 ok(await a.locator('.kt .gk-rechts .gk-ebenen > li').count() >= 10, 'Ebenen stehen rechts unter den Werten');
 ok(gefragt.some((x) => /GetCapabilities/i.test(x)) || await a.locator('.kt .gk-legende img').count() >= 1, 'Legende: eingeschaltete Ebenen holen ihre Legende');
-{ const alt0 = await a.locator('.kt .gk-karte .gk-bild').evaluateAll((L) => L.map((x) => x.getAttribute('alt')));
+{ const alt0 = await a.locator('.kt .gk-karte .gk-schicht').evaluateAll((L) => L.map((x) => x.getAttribute('aria-label')));
   const von = a.locator('.kt .gk-ebenen > li', { hasText: 'Topographische Karte' }), nach = a.locator('.kt .gk-ebenen > li').first();
   const v = await von.boundingBox(), z = await nach.boundingBox();
   await a.mouse.move(v.x + 6, v.y + v.height / 2); await a.mouse.down(); await a.mouse.move(v.x + 6, z.y + 2, { steps: 8 }); await a.mouse.up(); await a.waitForTimeout(600);
-  const alt1 = await a.locator('.kt .gk-karte .gk-bild').evaluateAll((L) => L.map((x) => x.getAttribute('alt')));
+  const alt1 = await a.locator('.kt .gk-karte .gk-schicht').evaluateAll((L) => L.map((x) => x.getAttribute('aria-label')));
   ok(/Topographische Karte/.test(await a.locator('.kt .gk-ebenen > li').first().innerText()) && alt1.at(-1) === 'Topographische Karte', `Drag & Drop: Topographische Karte jetzt oben (${alt0.join(', ')} → ${alt1.join(', ')})`); }
 // Klick auf eine Stelle der Karte wählt sie (Werte dazu)
 { const k = await a.locator('.kt .gk-karte').boundingBox(); const n0 = gefragt.length;

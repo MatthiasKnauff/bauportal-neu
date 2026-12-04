@@ -43,19 +43,20 @@ ok(/123\/4/.test(werte) && /Altendorf, Flur 3/.test(werte) && /413 m²|412,5|413
 ok(/420 €\/m²/.test(werte) && /Stichtag 01\.01\.2026/.test(werte), 'Bodenrichtwert 420 €/m² mit Stichtag');
 ok(/Höhendienst|nicht erreichbar|Fehler/.test(werte), 'Höhe nicht da: Hinweis statt Abbruch');
 ok(await d.getByRole('checkbox', { name: /Kataster/ }).isChecked() && !(await d.getByRole('checkbox', { name: 'Luftbild' }).isChecked()), 'Kataster eingeschaltet, Luftbild aus');
-await d.locator('.gk-bild').first().waitFor();
-ok(await d.locator('.gk-bild').count() === 2 && (await d.locator('.gk-bild').first().getAttribute('alt')) === 'Blasse Karte (Hintergrund)', 'Kataster allein: blasse Karte darunter (nie nur Leere)');
+await d.locator('.gk-schicht').first().waitFor();
+ok(await d.locator('.gk-schicht').count() === 2 && (await d.locator('.gk-schicht').first().getAttribute('aria-label')) === 'Blasse Karte (Hintergrund)', 'Kataster allein: blasse Karte darunter (nie nur Leere)');
 await d.getByRole('checkbox', { name: 'Luftbild' }).check(); await a.waitForTimeout(400);
-ok(await d.locator('.gk-bild').count() === 2 && (await d.locator('.gk-bild').first().getAttribute('alt')) === 'Luftbild', 'Luftbild dazu, unter dem Kataster');
+ok(await d.locator('.gk-schicht').count() === 2 && (await d.locator('.gk-schicht').first().getAttribute('aria-label')) === 'Luftbild', 'Luftbild dazu, unter dem Kataster');
 await d.locator('.gk-wert', { hasText: 'Bodenrichtwert' }).click(); await a.waitForTimeout(400);
-ok(await d.getByRole('checkbox', { name: 'Bodenrichtwerte' }).isChecked() && await d.locator('.gk-bild').count() === 3 && await d.getByRole('checkbox', { name: /Hochwasser/ }).count() === 1, 'Klick auf den Bodenrichtwert schaltet seine Ebene ein');
+ok(await d.getByRole('checkbox', { name: 'Bodenrichtwerte' }).isChecked() && await d.locator('.gk-schicht').count() === 3 && await d.getByRole('checkbox', { name: /Hochwasser/ }).count() === 1, 'Klick auf den Bodenrichtwert schaltet seine Ebene ein');
 // verschieben und Maßstab: neue Ausschnitte, die Marke der Baustelle wandert mit
 const vorher = gefragt.filter((x) => x.includes('GetMap')).length, marke0 = await d.locator('.gk-marke').boundingBox();
 const k = await d.locator('.gk-karte').boundingBox();
 await a.mouse.move(k.x + k.width / 2, k.y + k.height / 2); await a.mouse.down(); await a.mouse.move(k.x + k.width / 2 + 80, k.y + k.height / 2 + 40, { steps: 5 }); await a.mouse.up(); await a.waitForTimeout(600);
 const marke1 = await d.locator('.gk-marke').boundingBox();
 ok(Math.abs(marke1.x - marke0.x - 80) <= 2 && Math.abs(marke1.y - marke0.y - 40) <= 2, `verschoben: die Baustelle wandert mit (${Math.round(marke1.x - marke0.x)}, ${Math.round(marke1.y - marke0.y)})`);
-ok(gefragt.filter((x) => x.includes('GetMap')).length > vorher, 'verschoben: neuer Ausschnitt geholt');
+{ const neu = gefragt.filter((x) => x.includes('GetMap')).length - vorher, alle = await d.locator('.gk-kachel').count();
+  ok(neu < alle / 2, `verschoben: nur neue Randkacheln geholt (${neu} von ${alle} Kacheln)`); }
 const mass0 = await d.locator('.gk-massstab').innerText();
 await d.getByRole('button', { name: 'Weiter weg' }).click(); await a.waitForTimeout(300);
 ok((await d.locator('.gk-massstab').innerText()) !== mass0, `Maßstab: ${mass0} → ${await d.locator('.gk-massstab').innerText()}`);
@@ -64,6 +65,11 @@ const m2 = await d.locator('.gk-marke').boundingBox(), k2 = await d.locator('.gk
 ok(Math.abs(m2.x + m2.width / 2 - (k2.x + k2.width / 2)) <= 2, 'Zur Baustelle: wieder in der Mitte');
 ok(!gefragt.some((x) => /Musterprojekt|M-001/.test(x)), 'hinaus gehen Anschrift und Koordinaten, nie der Projektname');
 ok(gefragt.filter((x) => x.includes('GetMap')).every((x) => /CRS=EPSG:25832/.test(x)), 'Karten in UTM 32');
+// Kacheln: feste Adressen, gemerkt – noch einmal dieselbe Ansicht fragt den Kartendienst nicht erneut
+{ const n0 = gefragt.filter((x) => x.includes('GetMap')).length;
+  const r = await a.request.get('http://localhost:8000' + await d.locator('.gk-kachel').first().getAttribute('src'));
+  ok(r.status() === 200 && /max-age=604800/.test(r.headers()['cache-control'] ?? '') && gefragt.filter((x) => x.includes('GetMap')).length === n0, 'Kachel aus dem Zwischenspeicher des Servers, eine Woche im Browser'); }
+{ const w = gefragt.filter((x) => x.includes('GetMap')).map((x) => /WIDTH=(\d+)/.exec(x)?.[1]); ok(w.length > 0 && w.every((x) => x === '256'), 'Karte aus Kacheln zu 256 × 256'); }
 await a.screenshot({ path: '/tmp/pruef/grundstueck.png' });
 // schmal: Werte unter der Karte
 await a.setViewportSize({ width: 700, height: 900 }); await a.waitForTimeout(400);
