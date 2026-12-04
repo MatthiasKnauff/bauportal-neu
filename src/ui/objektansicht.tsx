@@ -5,7 +5,8 @@ import { anzahlMelden } from './ansichtanzahl';
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, untrack, useContext, type JSX } from 'solid-js';
 import { sprungAbholen } from './sprung';
 import { unwrap } from 'solid-js/store';
-import { ReiterOhneWahl } from './baukasten/kartenrahmen';
+import { detailsEmpfangen, detailsSenden } from './unterbau/fensterabgleich';
+import { DETAILS_ALLEIN, ReiterOhneWahl } from './baukasten/kartenrahmen';
 import { Eingabefehler, leerwert, pruefeWerte, type ObjektModell, type Werte } from '../kern/modell';
 import { enthaeltDazu, satz, werteIn } from '../kern/filterbedingung';
 import { objektFilter } from './baukasten/objektfilter';
@@ -289,6 +290,9 @@ export function ObjektAnsicht(p: {
   const hinweisRechts = a.detailsHinweis ?? `${a.mitte ? 'Einen Eintrag' : 'Eine Zeile'} anklicken – hier stehen dann alle Angaben, direkt änderbar.`;
   const reiterRechts = a.detailsReiter?.(mitteP);
   if (reiterRechts) createEffect(on(gewaehlt, (g) => { if (g) reiterRechts.onWahl(null); }, { defer: true }));
+  // die rechte Seite im eigenen Browserfenster: es zeigt immer die Wahl dieses Fensters und ersetzt hier die rechte Seite (unterbau/fensterabgleich)
+  if (DETAILS_ALLEIN) detailsEmpfangen(p.schluessel, (s) => { setGewaehlt(s.gewaehlt); queueMicrotask(() => reiterRechts?.onWahl(s.reiter)); });
+  else detailsSenden(p.schluessel, () => ({ gewaehlt: gewaehlt(), reiter: reiterRechts?.wahl() ?? null }), (offen) => rahmen.detailsAbgedockt(offen));
   const hinweisMitReitern = () => <ReiterOhneWahl hinweis={hinweisRechts} r={reiterRechts!} heftzwecke={rahmen.heftzweckeRechts()} schmal={handy()} fenster={rahmen.detailsFenster} />;
   // die Karte, die rechts steht (eine Ansicht mit eigenen Details kann sie mitbenutzen)
   const standardKarte = () => <Show when={karte()}>{(z) => <Detailkarte modell={m} zeile={z()} blaettern={blaettern()} onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} zusatz={a.kartenZusatz} oben={a.kartenOben} einschub={a.kartenEinschub} reiter={reiterRechts ? (z) => [...(a.kartenReiter?.(z) ?? []), ...reiterRechts.reiter] : a.kartenReiter}

@@ -26,7 +26,9 @@ export const AppUmgebung = createContext<{ reiter: () => Reiter[]; aktiv: () => 
   ueberInhalt?: () => JSX.Element }>();
 
 export interface RahmenSteuer { detailsZeigen: () => void; detailsZuklappen: () => void; heftzweckeRechts: () => JSX.Element;
-  detailsFenster?: (reiter: string | null) => void }   // die rechte Seite in einem eigenen Browserfenster (fehlt dort selbst)   // die eine Heftzwecke der rechten Seite – auch im Kopf der Karte
+  detailsFenster?: (reiter: string | null) => void;
+  /** die rechte Seite steht im eigenen Browserfenster (es ersetzt sie): solange ist sie hier ganz weg */
+  detailsAbgedockt: (offen: boolean) => void }   // die rechte Seite in einem eigenen Browserfenster (fehlt dort selbst)   // die eine Heftzwecke der rechten Seite – auch im Kopf der Karte
 
 const LINKS = 240, RECHTS = 400;   // Breiten ab Werk wie bisher – rechts breit genug für zwei Spalten in der Karte
 
@@ -130,6 +132,7 @@ export function Rahmen(p: {
   // Details als bewegliches Fenster (wie bisher: jeder Bereich rechts ließ sich abdocken): rechts frei, die Details schweben über der Seite – gemerkt
   const [rechtsFrei, setRechtsFreiRoh] = createSignal(holenText(merk('rechts_frei')) === 'ja');
   const setRechtsFrei = (an: boolean) => { setRechtsFreiRoh(an); merkenText(merk('rechts_frei'), an ? 'ja' : 'nein'); };
+  const [abgedockt, setAbgedockt] = createSignal(false);   // rechts im eigenen Browserfenster (unterbau/fensterabgleich)
   const rechtsWeg = () => (rechtsZu() || rechtsFrei()) && !schmal();   // am Handy gibt es kein Zuklappen: Details sind dort ein eigener Schritt
   // Am Handy (wie im bisherigen Bauportal): der Hauptknopf „Neu“ wandert als ＋ in die Leiste unten – nur in Apps, die dort alles können;
   // in Apps zum Ansehen mit Handgriffen gibt es dort nichts Neues anzulegen.
@@ -156,7 +159,7 @@ export function Rahmen(p: {
   const heftzweckeRechts = () => (DETAILS_ALLEIN ? <></> : <>{loesenKnopf()}<Show when={!rechtsFrei()}>{heftzwecke(rechtsZu, setRechtsZu, setRechtsSchwebt)}</Show></>);
   const detailsFenster = DETAILS_ALLEIN ? undefined : (reiter: string | null) =>
     fensterNebenan(`${location.pathname}?details=${encodeURIComponent(p.schluessel)}${reiter ? `&reiter=${encodeURIComponent(reiter)}` : ''}`, `bp-details-${p.schluessel}`);
-  p.steuer?.({ detailsZeigen: () => { if (rechtsZu() && !rechtsFrei()) setRechtsSchwebt(true); }, detailsZuklappen: () => { setRechtsZu(true); setRechtsSchwebt(false); }, heftzweckeRechts, detailsFenster });
+  p.steuer?.({ detailsZeigen: () => { if (rechtsZu() && !rechtsFrei()) setRechtsSchwebt(true); }, detailsZuklappen: () => { setRechtsZu(true); setRechtsSchwebt(false); }, heftzweckeRechts, detailsFenster, detailsAbgedockt: setAbgedockt });
   const linksInhalt = () => (<>
     <div class="platz-kopf nur-breit-flex"><span>{p.baumTitel ?? ''}</span>{heftzwecke(linksZu, setLinksZu, setLinksSchwebt)}</div>
     {p.linksOben?.()}
@@ -208,7 +211,7 @@ export function Rahmen(p: {
         </button>} mitteTitel={p.menueMitteTitel}>{p.menueMitte}</Menueleiste>
       <Show when={nurAnsehen()}><HandyHinweis /></Show>
       {p.unterMenue}
-      <div class="plaetze" classList={{ 'mit-details': !!p.details && !rechtsWeg(), 'baum-offen': baumAmHandy() }}
+      <div class="plaetze" classList={{ 'mit-details': !!p.details && !rechtsWeg() && !abgedockt(), 'baum-offen': baumAmHandy() }}
         style={{ '--links-breite': `${linksBreite()}px`, '--rechts-breite': `${rechtsBreite()}px` }}>
         <Show when={p.baum || p.linksOben || ansichten().length > 1}>
           <Show when={!linksZu() || baumAmHandy()} fallback={<SchieneLinks />}>
@@ -220,7 +223,7 @@ export function Rahmen(p: {
           </Show>
         </Show>
         <section class="platz-mitte">{app?.ueberInhalt?.()}{p.inhalt}</section>
-        <Show when={p.details || (p.detailsHinweis && !schmal())}>
+        <Show when={(p.details || (p.detailsHinweis && !schmal())) && !(abgedockt() && !schmal())}>
           <Show when={!rechtsWeg()} fallback={<Show when={!rechtsFrei()}><SchieneRechts /></Show>}>
             <Griff titel="Breite der Details" wert={rechtsBreite()} min={280} max={800} werk={RECHTS} richtung={-1} onWert={setRechtsBreite} onFertig={(w) => breiteMerken('rechts', w)} />
             <div class="platz-rechts">{rechtsInhalt()}</div>

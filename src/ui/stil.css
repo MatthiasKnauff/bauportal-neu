@@ -266,13 +266,14 @@ main { flex: 1; min-height: 0; display: flex; }
 .hinweis span { flex: 1; line-height: 1.35; }
 .hinweis.fehler { background: color-mix(in srgb, var(--gefahr) 70%, black); }
 
+/* Handy – nicht in eigenen Fenstern neben dem Bauportal (rechte Seite, Karte): die sind schmal, aber am Rechner (unterbau/geraet) */
 @media (max-width: 820px) {
-  .liste, .karte { border-radius: 0; border-left: 0; border-right: 0; }
-  .karte { width: auto; flex: 1; }
-  .nur-schmal { display: inline-block; } .nur-breit { display: none; }
-  .zaehler { display: none; }
+  html:not(.eigenes-fenster) :is(.liste, .karte) { border-radius: 0; border-left: 0; border-right: 0; }
+  html:not(.eigenes-fenster) .karte { width: auto; flex: 1; }
+  html:not(.eigenes-fenster) .nur-schmal { display: inline-block; } html:not(.eigenes-fenster) .nur-breit { display: none; }
+  html:not(.eigenes-fenster) .zaehler { display: none; }
   .raster { grid-template-columns: 1fr; }
-  .knopf, .feld input, .auswahl button { min-height: calc(44 * var(--px)); }
+  html:not(.eigenes-fenster) :is(.knopf, .feld input, .auswahl button) { min-height: calc(44 * var(--px)); }
 }
 
 /* ---- F2: Rechte, Projekte, Einrichtung ---- */

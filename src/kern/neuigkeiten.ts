@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-04-details-fenster', zeit: '2026-12-04T02:40', stand: 'NEU', titel: 'Rechte Seite im eigenen Fenster',
+    text: 'Die rechte Seite im eigenen Browserfenster (⧉ – z. B. auf dem zweiten Bildschirm) zeigt jetzt den Reiter, aus dem sie geöffnet wurde (z. B. „Planung“ im Bauzeitenplan – vorher blieb sie leer), sieht aus wie rechts im Bauportal und folgt immer der Wahl dort. Solange das Fenster offen ist, ersetzt es die rechte Seite; schließt du es, ist sie wieder da.' },
   { id: '2026-12-04-verwaltung-rahmen', zeit: '2026-12-04T02:00', stand: '075eda8', app: 'verwaltung', ansicht: 'konto', titel: 'Verwaltung: Seiten mit Rahmen',
     text: 'Die Seiten der Verwaltung (Mein Konto, Papierkorb, Updates, Zugänge, System …) stehen jetzt wie alle anderen Apps in der Mitte auf einer Fläche mit Rahmen – vorher lagen sie ohne Rand direkt auf dem Hintergrund.' },
   { id: '2026-12-04-honorar-schritte', zeit: '2026-12-04T01:40', stand: 'ea6c95f', app: 'honorar', ansicht: 'auftraege', titel: 'Honorar: Schritt für Schritt – auch das Angebot',
