@@ -20,7 +20,7 @@ import { Ablehnung } from './protokoll';
 import { geprueft, signieren } from './signatur';
 import { befehlAusfuehren } from './protokoll';
 import { stricheAuf } from './skizzen';
-import { einladen } from './skizze';
+import { dabeiAuf, dabeiMelden, einladen } from './skizze';
 import { dokumentAblegen } from './dokument';
 import { gleicherInhalt, summeVon } from './dateisummen';
 import type { Db } from './db';
@@ -219,7 +219,7 @@ export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Mod
     const d = await schluessel(req), t = `?t=${encodeURIComponent(String((req.query as { t?: string }).t))}`;
     if (!d) return nicht(reply);
     return reply.header('cache-control', 'no-store').send({ name: name(d), wer: d.n, pdf: `${PFAD}/datei${t}`, striche: `${PFAD}/striche${t}`, bild: `${PFAD}/bild${t}`,
-      kollegen: `${PFAD}/kollegen${t}`, einladen: `${PFAD}/einladen${t}` });
+      kollegen: `${PFAD}/kollegen${t}`, einladen: `${PFAD}/einladen${t}`, runde: `${PFAD}/runde${t}` });
   });
   app.get(`${PFAD}/datei`, async (req, reply) => {
     const d = await schluessel(req);
@@ -236,6 +236,7 @@ export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Mod
   app.get(`${PFAD}/striche`, async (req, reply) => {
     const d = await schluessel(req);
     if (!d) return nicht(reply);
+    dabeiMelden(ziel(d), { id: d.u, name: d.n });   // der Editor fragt laufend nach: so sehen alle, dass die Person dabei ist
     return reply.header('cache-control', 'no-store').send({ name: name(d), wer: d.n, striche: await stricheAuf(db, register, d.p, ziel(d), (w) => w.von === d.u) });
   });
   app.post(`${PFAD}/striche`, async (req, reply) => {
@@ -270,6 +271,25 @@ export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Mod
     const d = await schluessel(req);
     if (!d) return nicht(reply);
     return einladen(e, { id: d.u, name: d.n }, { an: (req.body as { an?: unknown } | null)?.an, ziel: ziel(d), projekt: d.p, name: name(d) });
+  });
+  // Zusammenarbeit (Randleiste im Editor, 04.12.2026): wer dabei ist, wer eingeladen ist, wer schon mitskizziert hat – und der Link,
+  // mit dem Kolleg:innen im Browser mitmachen (wie „Link kopieren“ beim Einladen auf der Webseite)
+  app.get(`${PFAD}/runde`, async (req, reply) => {
+    const d = await schluessel(req);
+    if (!d) return nicht(reply);
+    const z = ziel(d), da = new Set(dabeiAuf(z));
+    const offen = (await db.query('select e.an, coalesce(b.name, \'\') as von from o_skizze_einladung e left join o_benutzer b on b.id = e.von where e.ziel = $1 and not e.geloescht and e.erledigt is not true', [z])).rows;
+    const strich = (await db.query('select distinct von from o_skizzenstrich where projekt = $1 and ziel = $2 and not geloescht', [d.p, z])).rows.map((x) => String(x.von));
+    const ids = [...new Set([d.u, ...da, ...offen.map((x) => String(x.an)), ...strich])];
+    const namen = new Map((await db.query('select id, name from o_benutzer where id = any($1)', [ids])).rows.map((x) => [String(x.id), String(x.name ?? '')]));
+    const FARBEN = ['#e5484d', '#2f7fe0', '#1f9d55', '#e08a00', '#8e4ec6', '#0e9aa7'];
+    const rang = { dabei: 0, eingeladen: 1, 'war dabei': 2 } as const;
+    const leute = ids.map((id, i) => { const o = offen.find((x) => String(x.an) === id);
+      const stand = da.has(id) ? 'dabei' as const : o ? 'eingeladen' as const : 'war dabei' as const;
+      return { id, name: namen.get(id) ?? '?', stand, ich: id === d.u, farbe: FARBEN[i % FARBEN.length]!, gast: false, besitzer: false, ...(o && stand === 'eingeladen' ? { von: String(o.von) } : {}) }; })
+      .sort((a, b) => Number(b.ich) - Number(a.ich) || rang[a.stand] - rang[b.stand] || a.name.localeCompare(b.name));
+    const link = `${herkunft(req)}/?skizze=${encodeURIComponent(z)}&projekt=${encodeURIComponent(d.p)}&name=${encodeURIComponent(name(d))}`;
+    return reply.header('cache-control', 'no-store').send({ leute, link });
   });
   // Bilder (Unterschriften, Stempel) auf diesem Plan – nur, wenn ein Strich des Plans darauf zeigt
   app.get(`${PFAD}/bild/:id`, async (req, reply) => {

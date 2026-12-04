@@ -3500,6 +3500,12 @@ test('PDF-Editor verbinden: Prüfzahl, Schlüssel genau einmal, nur Editor-Wege,
     const zuMir = (await db.query('select von, ziel, projekt from o_skizze_einladung where an = $1 and not geloescht', [mit.id])).rows;
     assert.deepEqual(zuMir.map((x) => [x.von, x.ziel, x.projekt]), [[leitung.id, 'datei:Pläne/Ansicht Nord.pdf', p]]);
     assert.equal((await app.inject({ method: 'POST', url: dd.einladen + 'x', payload: { an: [mit.id] } })).statusCode, 404, 'falscher Schlüssel');
+    // Zusammenarbeit (Randleiste im Editor): ich dabei (Editor fragt Striche ab), die Kollegin eingeladen, Link für den Browser
+    const dr = (await app.inject({ method: 'GET', url: a.pathname + a.search })).json() as { runde: string; striche: string };
+    await app.inject({ method: 'GET', url: dr.striche });
+    const ru = (await app.inject({ method: 'GET', url: dr.runde })).json() as { leute: { id: string; stand: string; ich: boolean }[]; link: string };
+    assert.deepEqual(ru.leute.map((x) => [x.id, x.stand, x.ich]), [[leitung.id, 'dabei', true], [mit.id, 'eingeladen', false]]);
+    assert.match(ru.link, /\?skizze=datei%3APl%C3%A4ne%2FAnsicht%20Nord\.pdf&projekt=/);
     // eigene Datei vom Rechner teilen (Wunsch 04.12.2026): als Dokument im Projekt (Testserver: im Speicher des Bauportals), gleicher Inhalt nur einmal
     const pdf = Buffer.from('%PDF-1.4\n% Probe\n%%EOF\n'), jpg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
     const teilen = () => app.inject({ method: 'POST', url: '/pdfeditor/konto/teilen', headers: auth, payload: { projekt: p, name: 'Skizze Treppe.pdf', inhalt: pdf.toString('base64'), vorschau: jpg.toString('base64') } });

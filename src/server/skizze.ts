@@ -13,6 +13,17 @@ export interface Skizzenzeiger { von: string; name: string; anker: string; x: nu
 const ZEIGER = new Map<string, Map<string, Skizzenzeiger & { zeit: number }>>();   // je Ziel, je Person
 const DABEI = new Map<string, Map<string, { von: string; name: string; zeit: number }>>();   // wer gerade mitskizziert (je Ziel, je Person) – auch ohne Bewegung
 
+/** Dabei sein ohne Zeiger (PDF-Editor fragt laufend nach) – und wer gerade dabei ist (Randleiste „Zusammenarbeit“ im Editor). */
+export function dabeiMelden(ziel: string, wer: { id: string; name: string }): void {
+  const da = DABEI.get(ziel) ?? new Map<string, { von: string; name: string; zeit: number }>();
+  DABEI.set(ziel, da);
+  da.set(wer.id, { von: wer.id, name: wer.name, zeit: Date.now() });
+}
+export function dabeiAuf(ziel: string): string[] {
+  const jetzt = Date.now();
+  return [...(DABEI.get(ziel)?.values() ?? [])].filter((z) => jetzt - z.zeit <= FRISCH * 3).map((z) => z.von);
+}
+
 /** Einladen (wie bisher): je Person eine Einladung nur für sie – sie sieht sie in jeder App („Mitmachen · Später“) und im PDF-Editor.
  *  Das Programm legt sie an, weil niemand Einträge für eine andere Person schreiben darf; eine noch offene Einladung auf dasselbe Blatt
  *  wird erneuert, nicht verdoppelt. Benutzt von der Webseite und vom PDF-Editor (pdfeditor.ts). */
