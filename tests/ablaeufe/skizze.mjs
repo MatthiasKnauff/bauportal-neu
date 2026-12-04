@@ -42,6 +42,12 @@ await d.getByRole('radio', { name: /Haken/ }).click();
 await a.mouse.click(x - 100, y + 20); await a.waitForTimeout(500);
 ok((await striche()).length === vorher + 3, 'Haken als dritter Strich');
 ok(await d.getByRole('radio').filter({ hasText: /Marker|Pfeil|Rechteck|Kreuz|Text/ }).count() === 5, 'Werkzeuge wie bisher: auch Marker, Pfeil, Rechteck, Kreuz, Text');
+// Pfeil wie im PDF-Editor (Wunsch 04.12.2026): die Spitze dort, wo man zu ziehen beginnt
+{ const n0 = (await striche()).length; await d.getByRole('radio', { name: /Pfeil/ }).click();
+  await a.mouse.move(x - 160, y + 130); await a.mouse.down(); await a.mouse.move(x - 60, y + 130, { steps: 5 }); await a.mouse.up(); await a.waitForTimeout(500);
+  const m = [...(await ebene()).matchAll(/<path d="M([\d.-]+),([\d.-]+) L([\d.-]+),([\d.-]+) M/g)].at(-1);
+  ok((await striche()).length === n0 + 1 && m && Number(m[3]) < Number(m[1]), 'Pfeil: Spitze am Anfang des Zugs (links), Ende rechts');
+  await d.getByRole('button', { name: 'Meinen letzten Strich löschen' }).click(); await a.waitForTimeout(600); }
 await d.getByRole('radio', { name: /Rechteck/ }).click();
 await a.mouse.move(x - 160, y + 60); await a.mouse.down(); await a.mouse.move(x - 120, y + 90); await a.mouse.up(); await a.waitForTimeout(500);
 ok(/<rect /.test(await ebene()), 'Rechteck');

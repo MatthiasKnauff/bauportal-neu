@@ -145,7 +145,7 @@ export function Skizzenebene(p: { an: () => boolean; werkzeug: () => Werkzeug; s
     return a ? { el: a, anker: a.hasAttribute('data-ziel') ? `ziel:${a.getAttribute('data-ziel')}` : `stelle:${a.getAttribute('data-stelle')}` } : null;
   };
   const punkt = (x: number, y: number, el: Element): [number, number] => { const r = el.getBoundingClientRect(), k = p.jePx(el); return [(x - r.left) * k, (y - r.top) * k]; };
-  let lauf: { el: Element; anker: string; punkte: [number, number][]; id: number } | null = null, bild = 0, zuletztGezeigt = 0;
+  let lauf: { el: Element; anker: string; punkte: [number, number][]; start: [number, number]; id: number } | null = null, bild = 0, zuletztGezeigt = 0;
   const zeigen = () => {   // einmal je Bild: nur der eine Strich, der gerade entsteht
     if (bild) return;
     bild = requestAnimationFrame(() => { bild = 0; if (!lauf) { live.innerHTML = ''; return; } const w = p.werkzeug(), g = lage(lauf.el);
@@ -166,7 +166,7 @@ export function Skizzenebene(p: { an: () => boolean; werkzeug: () => Werkzeug; s
     }
     if ((w.form === 'text' && !w.text.trim()) || (w.form === 'bild' && !w.bild)) return;
     const a = ankerUnter(ev.clientX, ev.clientY); if (!a) return;
-    lauf = { ...a, punkte: [punkt(ev.clientX, ev.clientY, a.el)], id: ev.pointerId };
+    { const q = punkt(ev.clientX, ev.clientY, a.el); lauf = { ...a, punkte: [q], start: q, id: ev.pointerId }; }
     ebene.setPointerCapture(ev.pointerId); zeigen();
   };
   const bewegt = (ev: PointerEvent) => {
@@ -178,7 +178,8 @@ export function Skizzenebene(p: { an: () => boolean; werkzeug: () => Werkzeug; s
     if (p.onZeigen && p.an() && (lauf || Date.now() - zuletztGezeigt > 100)) { zuletztGezeigt = Date.now(); const a = lauf ?? ankerUnter(ev.clientX, ev.clientY); if (a) { const q = punkt(ev.clientX, ev.clientY, a.el); p.onZeigen(a.anker, q[0], q[1]); } }
     if (!lauf || ev.pointerId !== lauf.id) return;
     const f = p.werkzeug().form; if (f === 'auswahl' || EIN_TIPP.includes(f)) return;
-    if (ZWEI_PUNKTE.includes(f)) lauf.punkte = [lauf.punkte[0]!, punkt(ev.clientX, ev.clientY, lauf.el)];
+    // Pfeil wie im PDF-Editor: die Spitze dort, wo man zu ziehen beginnt (im Strich liegt die Spitze am letzten Punkt)
+    if (ZWEI_PUNKTE.includes(f)) { const q = punkt(ev.clientX, ev.clientY, lauf.el); lauf.punkte = f === 'pfeil' ? [q, lauf.start] : [lauf.start, q]; }
     else for (const e of ev.getCoalescedEvents?.() ?? [ev]) { const q = punkt(e.clientX, e.clientY, lauf.el), l = lauf.punkte.at(-1)!; if (Math.hypot(q[0] - l[0], q[1] - l[1]) > 0.25 * p.dicke) lauf.punkte.push(q); }
     zeigen();
   };
