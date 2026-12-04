@@ -25,7 +25,7 @@ interface Gelesen {
   gebaeude: { kennung: string; name: string }[];
   geschosse: { kennung: string; name: string; ebene: number; hoehe: number | null; gebaeude: string | null }[];
   raeume: { kennung: string; nummer: string; name: string; nutzung: string; flaeche: number | null; hoehe: number | null; umfang?: number | null; geschoss: string | null; punkt?: [number, number] }[];
-  bauteile: { kennung: string; art: string; name: string; geschoss: string | null; lage: string; menge: number | null; einheit: string; abmessung: string; schichten?: Schicht[]; gewerk?: string; tragend?: boolean | null; wand?: string | null }[];
+  bauteile: { kennung: string; art: string; name: string; geschoss: string | null; lage: string; menge: number | null; einheit: string; abmessung: string; schichten?: Schicht[]; gewerk?: string; tragend?: boolean | null; wand?: string | null; bruestung?: number | null; raum?: string | null }[];
   uebersprungen: Record<string, number>;
   flaechen_aus_geometrie: number;
   lage_aus_geometrie?: number;
@@ -122,6 +122,7 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
         aufbau: (ab.von.has(b.kennung) && ort.aufbau!.get(ab.von.get(b.kennung)!)) || null,
         material: ohneDicke ? (b.schichten ?? []).map((s) => s.material).filter(Boolean).join(', ') : '',
         wand: (b.wand && ort.bauteil!.get(b.wand)) || null,
+        ...(b.art === 'fenster' || b.art === 'tuer' ? { bruestung: b.bruestung ?? null, raum: (b.raum && ort.raum!.get(b.raum)) || null } : {}),
         kostengruppe: kg.get(kostengruppeNummer(b.art, b.lage, tragend) ?? '') ?? null,
       }) };
     }), (k) => !k.startsWith(RAUMBUCH));   // die Bauteile aus dem Raumbuch führt der Server selbst (gebaeudemodell.ts)

@@ -65,6 +65,11 @@ await a.getByText('„raeume.ifc“ ist ins Gebäudemodell übernommen.').waitFo
 await a.getByRole('tab', { name: 'Räume', exact: true }).click();
 await a.locator(Z, { hasText: 'EG.01' }).waitFor();
 ok(/EG\.01.*Raum.*1[12],\d+/s.test((await a.locator(Z, { hasText: 'EG.01' }).innerText()).replace(/\t/g, ' ')), 'Raum EG.01 mit ermittelter Fläche – ' + (await a.locator(Z, { hasText: 'EG.01' }).innerText()).replace(/\s+/g, ' '));
+{ const snap = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
+  const liste = (o) => (Array.isArray(o) ? o : Object.values(o ?? {})).filter((x) => !x.geloescht);
+  const fenster = liste(snap.bauteil).find((x) => x.werte.name === 'Fenster Süd')?.werte;
+  const raum = liste(snap.raum).find((x) => x.id === fenster?.raum)?.werte;
+  ok(Number(fenster?.bruestung) === 0.9 && raum?.nummer === 'EG.01', `Fenster: Brüstung ${fenster?.bruestung} m, im Raum ${raum?.nummer} (aus dem Plan)`); }
 await a.getByRole('tab', { name: 'Grundriss', exact: true }).click();
 const fl = a.locator('.grundriss-bild g[data-flaeche]');
 await fl.nth(1).waitFor({ timeout: 30000 });

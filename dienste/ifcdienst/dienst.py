@@ -260,6 +260,41 @@ def _aussenwaende(waende: list, koerper: dict, zelle: float = 0.1) -> set:
 HINDERNIS = ("IfcWall", "IfcCurtainWall", "IfcColumn", "IfcDoor", "IfcWindow")   # trennen Räume (Körper ohne Öffnungen – der Sturz schließt die Tür)
 
 
+def _grundflaeche(k):
+    """Grundfläche eines Körpers (Raum): die nach unten zeigenden Dreiecke ganz unten, vereinigt – None ohne Körper."""
+    if k is None:
+        return None
+    from shapely.geometry import Polygon
+    from shapely.ops import unary_union
+    a, b, c, flaeche, normale = _dreiecke(k)
+    z0 = k[0][2]
+    unten = (normale[:, 2] < -0.9) & (np.minimum(np.minimum(a[:, 2], b[:, 2]), c[:, 2]) < z0 + 0.05)
+    g = unary_union([Polygon([p[:2], q[:2], r[:2]]).buffer(0.001) for p, q, r in zip(a[unten], b[unten], c[unten])])
+    return None if g.is_empty else g
+
+
+def _raum_an(k, flaechen: list) -> str | None:
+    """Der Raum vor bzw. hinter einem Fenster oder einer Tür: je eine Probe 40 cm vor und hinter dem Körper, quer zu seiner längsten Seite."""
+    from shapely.geometry import MultiPoint, Point
+    xy = k[2][:, :2]
+    h = MultiPoint([tuple(p) for p in xy]).minimum_rotated_rectangle
+    if h.geom_type != "Polygon":
+        return None
+    ecken = list(h.exterior.coords)[:4]
+    seiten = [(np.array(ecken[i]), np.array(ecken[(i + 1) % 4])) for i in range(4)]
+    a, b = max(seiten, key=lambda s: float(np.linalg.norm(s[1] - s[0])))
+    d = (b - a) / (np.linalg.norm(b - a) or 1.0)
+    n = np.array([-d[1], d[0]])
+    mitte = np.array(h.centroid.coords[0])
+    halb = max(abs(float((p - mitte) @ n)) for p in xy)
+    for sg in (1, -1):
+        q = Point(*(mitte + sg * n * (halb + 0.4)))
+        for kennung, g in flaechen:
+            if g.contains(q):
+                return kennung
+    return None
+
+
 def _kurz(name: str, k: int) -> str:
     """Kürzel eines Geschosses für Raumnummern: „Erdgeschoss“ → EG, „1. Obergeschoss“ → 1OG, „Keller“ → KG …"""
     import re
@@ -411,10 +446,19 @@ def auswerten(pfad: str) -> dict:
                        "flaeche": round(fl * flaeche, 2) if fl else None, "hoehe": round(h * laenge, 3) if h else None,
                        "geschoss": eltern.GlobalId if eltern is not None and eltern.is_a("IfcBuildingStorey") else None})
 
+    # Grundflächen der Räume (für „Fenster und Türen: in welchem Raum“): Geschoss, Kennung, Umriss
+    from shapely.geometry import Polygon
+    grundflaechen = []
+    for r in f.by_type("IfcSpace"):
+        eltern = el.get_aggregate(r)
+        g = _grundflaeche(koerper.get(r.id()))
+        if g is not None and eltern is not None and eltern.is_a("IfcBuildingStorey"):
+            grundflaechen.append((eltern.GlobalId, r.GlobalId, g))
     # Keine Räume im Plan (Allplan gibt sie nur mit, wenn man es beim Export einschaltet): aus den Wänden ermitteln
     if not raeume:
         for i, s in enumerate(etagen):
             for nr, fl in enumerate(_flaechen(inhalt[s.id()], koerper, s.GlobalId), start=1):
+                grundflaechen.append((s.GlobalId, fl["k"], Polygon(fl["u"])))
                 raeume.append({"kennung": fl["k"], "nummer": f"{_kurz(s.LongName or s.Name or '', i)}.{nr:02d}", "name": "Raum", "nutzung": "",
                                "flaeche": fl["f"], "umfang": fl["l"], "hoehe": fl["h"], "geschoss": s.GlobalId, "punkt": fl["p"]})
 
@@ -541,6 +585,22 @@ def auswerten(pfad: str) -> dict:
     for e in lose:
         if e.id() not in in_oeffnung:
             uebersprungen[e.is_a()] = uebersprungen.get(e.is_a(), 0) + 1
+    # Fenster und Türen: Brüstung (Unterkante über dem Boden – Unterkante der Wand, sonst des Geschosses) und der Raum davor bzw. dahinter
+    for b in bauteile:
+        if b["art"] not in ("fenster", "tuer"):
+            continue
+        try:
+            e = f.by_guid(b["kennung"])
+        except RuntimeError:
+            continue
+        k = koerper.get(e.id())
+        if k is None:
+            continue
+        wand = f.by_guid(b["wand"]) if b.get("wand") else None
+        boden = koerper[wand.id()][0][2] if wand is not None and wand.id() in koerper else next((lage_z[x.id()] for x in etagen if x.GlobalId == b["geschoss"]), None)
+        if b["art"] == "fenster" and boden is not None:
+            b["bruestung"] = round(max(0.0, float(k[0][2] - boden)), 2)
+        b["raum"] = _raum_an(k, [(kn, g) for sg, kn, g in grundflaechen if sg == b["geschoss"]])
 
     uhr.schritt("Bauteile")
     uhr.ende(f"{len(bauteile)} Bauteile, {gerechnet} Flächen aus der Geometrie")

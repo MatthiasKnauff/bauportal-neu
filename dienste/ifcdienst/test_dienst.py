@@ -110,6 +110,17 @@ def raumdatei(pfad: str, mit_raum: bool = False) -> None:
             m[0:2, 0:2] = [[0, -1], [1, 0]]
         m[0:3, 3] = (x, y, 0.0)
         run("geometry.edit_object_placement", f, product=w, matrix=m)
+    # ein Fenster in der Südwand (Brüstung 0,90 m, vor dem westlichen Raum) und eine Tür in der Innenwand
+    for klasse, name, laenge, hoehe, x, y, z, quer in (("IfcWindow", "Fenster Süd", 1.2, 1.3, 1.0, 0.1, 0.9, False), ("IfcDoor", "Tür Flur", 0.9, 2.0, 3.1, 1.0, 0.0, True)):
+        e = run("root.create_entity", f, ifc_class=klasse, name=name)
+        run("spatial.assign_container", f, products=[e], relating_structure=eg)
+        rep = run("geometry.add_wall_representation", f, context=koerper, length=laenge, height=hoehe, thickness=0.1)
+        run("geometry.assign_representation", f, product=e, representation=rep)
+        m = numpy.eye(4)
+        if quer:
+            m[0:2, 0:2] = [[0, -1], [1, 0]]
+        m[0:3, 3] = (x, y, z)
+        run("geometry.edit_object_placement", f, product=e, matrix=m)
     if mit_raum:
         raum = run("root.create_entity", f, ifc_class="IfcSpace", name="0.01")
         raum.LongName = "Küche"
@@ -183,6 +194,9 @@ def main() -> None:
         assert [(x["nummer"], x["name"]) for x in R] == [("EG.01", "Raum"), ("EG.02", "Raum")] or [(x["nummer"], x["name"]) for x in R] == [("EG.02", "Raum"), ("EG.01", "Raum")], R
         assert abs(R[0]["flaeche"] - 11.88) < 0.3 and abs(R[1]["flaeche"] - 11.44) < 0.3 and R[0]["hoehe"] == 2.6, R
         assert abs(R[0]["umfang"] - 14.2) < 0.3, R   # 2 × (2,70 + 4,40)
+        F = {x["name"]: x for x in d["bauteile"]}
+        assert F["Fenster Süd"]["bruestung"] == 0.9 and F["Fenster Süd"]["raum"] == R[0]["kennung"], F["Fenster Süd"]
+        assert F["Tür Flur"]["raum"] in {x["kennung"] for x in R} and "bruestung" not in F["Tür Flur"], F["Tür Flur"]
         assert all(x["kennung"].startswith("ermittelt:") and x["geschoss"] == d["geschosse"][0]["kennung"] for x in R), R
         n = json.loads(gzip.decompress(c.post("/netz", content=inhalt, headers={"X-Schluessel": "test"}).content))
         assert sorted(x["k"] for x in n["flaechen"]) == sorted(x["kennung"] for x in R), (n["flaechen"], R)

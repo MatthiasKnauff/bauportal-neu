@@ -221,6 +221,9 @@ export const bauteil: ObjektModell = {
     { name: 'menge', titel: 'Menge', art: 'zahl', inListe: true, breite: 100, gruppe: 'Menge', einheit: 'einheit' },
     { name: 'einheit', titel: 'Einheit', art: 'auswahl', inListe: true, breite: 90, gruppe: 'Menge', optionen: [{ wert: 'm2', titel: 'm²' }, { wert: 'm', titel: 'm' }, { wert: 'stk', titel: 'Stück' }, { wert: 'm3', titel: 'm³' }] },
     { name: 'abmessung', titel: 'Abmessung', art: 'text', inListe: true, breite: 140, gruppe: 'Menge' },
+    // Fenster und Türen (wie bisher in der Fenster- & Türliste): Brüstung und der Raum davor bzw. dahinter – aus dem Plan
+    { name: 'bruestung', titel: 'Brüstung in m', art: 'zahl', breite: 100, gruppe: 'Menge', spalte: true, wenn: { art: ['fenster'] } },
+    { name: 'raum', titel: 'Raum', art: 'verweis', ziel: 'raum', breite: 160, gruppe: 'Bauteil', spalte: true, wenn: { art: ['fenster', 'tuer'] } },
     { name: 'aufbau', titel: 'Aufbau', art: 'verweis', ziel: 'aufbau', inListe: true, breite: 240, gruppe: 'Aufbau' },
     { name: 'material', spalte: true, titel: 'Material laut Plan', art: 'text', gruppe: 'Aufbau' },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Aufbau' },
