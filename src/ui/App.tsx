@@ -14,7 +14,7 @@ import { ERSATZ, desktopGewaehlt, desktopWaehlen, handy, handyPlus, handyleisteP
 import { Projektwahl } from './projektwahl';
 import { For, Match, Show, Switch, createEffect, createMemo, createSignal, onCleanup, onMount, untrack } from 'solid-js';
 import { createStore } from 'solid-js/store';
-import { MERKER, Netzfehler, Serverfehler, darf, darfBereich, ich, istAdmin, merkeZustand, modell, ruf, setZustand, wartetLange, zustand, type Zustand } from './unterbau/api';
+import { MERKER, Netzfehler, Serverfehler, appErlaubt, darf, darfBereich, ich, istAdmin, merkeZustand, modell, ruf, setZustand, wartetLange, zustand, type Zustand } from './unterbau/api';
 import { abgelaufen, geraetLeeren, lage, letzteSchritte, rueckgaengig, rueckgaengigBis, sicht, starte, verlauf, wartendAnzahl, wiederholen } from './unterbau/abgleich';
 import { MeldenFenster, meineFragen } from './melden';
 import { LiveHelfen, LiveTeilen, liveOffen, teiltGerade } from './live';
@@ -269,7 +269,7 @@ function Kartenfenster(p: { objekt: string; id: string }) {
 function Portal() {
   const z = () => zustand()!;
   // App „aus“ für die Rolle (wie bisher): keine Kachel; die Verwaltung bleibt (Mein Konto, Darstellung gehören jeder:m)
-  const module = createMemo(() => z().module.filter((m) => m.id === 'verwaltung' || istAdmin() || darf(`app:${m.id}`, 'lesen')).map((m) => ({ modul: m, ansichten: m.ansichten.filter(sichtbar) })).filter((m) => m.ansichten.length));
+  const module = createMemo(() => z().module.filter((m) => appErlaubt(m.id)).map((m) => ({ modul: m, ansichten: m.ansichten.filter(sichtbar) })).filter((m) => m.ansichten.length));
   // '' = Startseite mit den Kacheln. Beim Neuladen bleibt man, wo man war; nach dem Anmelden beginnt man auf der Startseite.
   const gemerkt = (() => { try { return sessionStorage.getItem('bp_modul') ?? ''; } catch { return ''; } })();
   const [modulId, setModulIdRoh] = createSignal(gemerkt);

@@ -23,6 +23,8 @@ export const darfBereich = (bereich: string, art: 'lesen' | 'schreiben' = 'lesen
 /** Für die Oberfläche: Knopf zeigen oder nicht. Entschieden wird in der Datenbank. */
 // Am Handy in Apps, die dort nur zum Ansehen sind, gilt kein Recht zum Ändern – so blenden alle Bausteine das Bearbeiten von selbst aus.
 export const darf = (objekt: string, art: Rechtart) => zustand()?.rechte?.[objekt]?.[art] === true && (art === 'lesen' || !nurAnsehen());
+/** Darf die App öffnen (Verwaltung jede:r, sonst Recht „app:<id>“) – für das App-Menü und Sprünge in andere Apps. */
+export const appErlaubt = (id: string) => id === 'verwaltung' || istAdmin() || darf(`app:${id}`, 'lesen');
 export const ausdrucke = (objekt: string) => zustand()!.module.flatMap((m) => m.ausdrucke ?? []).filter((a) => a.objekt === objekt);
 export const modell = (name: string) => zustand()!.module.flatMap((m) => m.objekte).find((m) => m.name === name)!;
 export const MERKER = 'bp_zustand';

@@ -12,9 +12,9 @@ import { LV_STATUS, NACHTRAGSSTAENDE, RUECKMELDUNGEN } from '../module/ava/beipa
 import type { Mitte } from './baukasten/anpassung';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { lvBefehle, lvFolge, lvVon, projektdatenOeffnen } from './avakopf';
-import { springeZu } from './sprung';
+import { appOeffnen, springeZu } from './sprung';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht, wirksameWerte } from './unterbau/abgleich';
-import { darf, ich, modell, neueKennung, ruf, zustand } from './unterbau/api';
+import { appErlaubt, darf, ich, modell, neueKennung, ruf, zustand } from './unterbau/api';
 import { holen, merken } from './unterbau/speicher';
 import { hinweis } from './unterbau/meldungen';
 import { zeigeMenue } from './baukasten/kontextmenue';
@@ -133,7 +133,8 @@ export function ProjektUeberblick(p: { projekt: Zeile }): JSX.Element {
         </dl>
         <Show when={d().warn.length}><p class="lvu-warn" role="note">{d().warn.join(' · ')}</p></Show>
         <div class="reihe"><Show when={lvBefehle() && darf('lv', 'schreiben')}><button type="button" class="knopf klein" onClick={() => lvBefehle()?.neuesLv()}>＋ Neues LV</button></Show>
-          <button type="button" class="knopf klein" onClick={() => projektdatenOeffnen(p.projekt.id)}>Projektdaten …</button></div>
+          <button type="button" class="knopf klein" onClick={() => projektdatenOeffnen(p.projekt.id)}>Projektdaten …</button>
+          <Show when={zustand()?.module.some((m) => m.id === 'baukosten') && appErlaubt('baukosten')}><button type="button" class="knopf klein" title="Kostenermittlung nach DIN 276 in der App Baukosten" onClick={() => appOeffnen('baukosten')}>Kostenermittlung ↗</button></Show></div>
     </div>
   );
 }
