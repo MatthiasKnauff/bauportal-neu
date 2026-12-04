@@ -145,7 +145,8 @@ export const version: ObjektModell = {
 // Partnerportal (entschieden 30.11.2026): Freigaben für Bauherr:innen, Fachplaner:innen und Firmen – je Person ein persönlicher Link
 // ohne Anmeldung, mit Ablaufdatum, jederzeit zurückziehbar; läuft im selben Programm unter /partner, streng getrennt: der Link zeigt
 // nur, was diese Freigabe nennt (server/partner.ts). Inhalt: Bauzeitenplan (mitlaufend oder fester Stand), Pläne, Dokumente und Fotos.
-export const FREIGABE_INHALTE = [{ wert: 'bauzeitenplan', titel: 'Bauzeitenplan' }, { wert: 'plaene', titel: 'Pläne' }, { wert: 'dokumente', titel: 'Dokumente und Fotos' }];
+// Kostenermittlung (Entscheidung 04.12.2026): je Stand freigeben – immer ein fester Stand (Zusammenfassung und Kosten nach DIN 276).
+export const FREIGABE_INHALTE = [{ wert: 'bauzeitenplan', titel: 'Bauzeitenplan' }, { wert: 'plaene', titel: 'Pläne' }, { wert: 'dokumente', titel: 'Dokumente und Fotos' }, { wert: 'kosten', titel: 'Kostenermittlung' }];
 export const freigabe: ObjektModell = {
   name: 'freigabe', titel: 'Freigabe', titelMehrzahl: 'Freigaben', anzeigeFeld: 'name', projektFeld: 'projekt', sortierFeld: 'erstellt',
   rechte: { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung'] },

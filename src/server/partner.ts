@@ -13,7 +13,7 @@ import { STANDARD, planDruck, type Plandaten } from '../module/bauzeitenplan/dru
 import { planAus } from '../module/bauzeitenplan/plan';
 import { planJetzt } from '../module/bauzeitenplan/jetzt';
 import type { Druckzeile } from '../module/bauzeitenplan/druck';
-import { freigabeDateien, freigabeOptionen, planFuerPartner, type Planquelle } from '../module/projekte/freigabe';
+import { freigabeDateien, freigabeOptionen, planFuerPartner, tabellenstand, type Planquelle, type Tabellenstand } from '../module/projekte/freigabe';
 import { dateiZiel, strichVonAussen } from '../kern/skizze';
 import { stricheAuf } from './skizzen';
 import { readFileSync, existsSync } from 'node:fs';
@@ -85,6 +85,7 @@ iframe{width:100%;height:calc(100vh - 140px);border:1px solid #e2e2dc;background
 .jetzt h3{margin:18px 0 6px;font-size:15px}.jetzt h3 span{color:#888;font-weight:400}.jk{display:block;background:#fff;border:1px solid #e2e2dc;border-left:4px solid #bbb;border-radius:8px;padding:8px 10px;margin:0 0 6px}
 .jk b{display:block;font-weight:600}.jk small{color:#666}.jk .l{position:relative;display:block;height:6px;background:#eee;border-radius:3px;margin-top:6px;overflow:hidden}.jk .l i{position:absolute;top:0;bottom:0;left:0;background:#4a8a4a}
 .jkopf{display:flex;flex-wrap:wrap;gap:4px 14px;color:#555;font-size:14px;margin:8px 0 4px}details summary{cursor:pointer;font-weight:600;margin:18px 0 6px}
+table.kosten{width:100%;max-width:760px;border-collapse:collapse;background:#fff;border:1px solid #e2e2dc;margin:0 0 16px}table.kosten th,table.kosten td{padding:6px 10px;border-bottom:1px solid #eee;text-align:left}table.kosten .r{text-align:right;white-space:nowrap}table.kosten tr.s td{font-weight:700}.h{color:#666;font-size:13px}
 @media (max-width:760px){.nur-gross{display:none}}@media (min-width:761px){.nur-klein{display:none}}</style></head><body>${innen}</body></html>`;
 
 const kurzTag = (iso: string) => `${['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][new Date(`${iso}T12:00:00`).getDay()]} ${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
@@ -114,7 +115,7 @@ const INHALTSART: Record<string, string> = { pdf: 'application/pdf', jpg: 'image
 /** Die i-te freigegebene Datei – nur, was die Freigabe nennt, nur aus dem Projektordner. */
 async function dateiDer(db: Db, register: Modulregister, s: string, i: string) {
   const g = await freigabeZu(db, register, s);
-  if (!g || g.f.inhalt === 'bauzeitenplan' || !/^\d{1,4}$/.test(i)) return null;
+  if (!g || g.f.inhalt === 'bauzeitenplan' || g.f.inhalt === 'kosten' || !/^\d{1,4}$/.test(i)) return null;
   const d = freigabeDateien(g.f)[Number(i)], ordner = d ? await ordnerDesProjekts(db, g.projektdaten) : null;
   return d && ordner ? { g, d, ordner } : null;
 }
@@ -180,6 +181,13 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     await geoeffnet(db, register, g, e.nachBefehlen);
     const logo = await logoDaten(db), s = sicher((req.params as { s: string }).s);
     const kopf = `<header>${logo ? `<img src="${sicher(logo)}" alt="">` : ''}<div><b>${sicher(g.buero)}</b><small>${sicher(g.projektName)}${g.f.gueltig_bis ? ` · gültig bis ${datum(String(g.f.gueltig_bis))}` : ''}</small></div></header>`;
+    if (g.f.inhalt === 'kosten') {   // Kostenermittlung: der feste Stand beim Freigeben – Zusammenfassung und Kosten nach DIN 276
+      const k = tabellenstand(g.f);
+      const tab = (t: Tabellenstand['tabellen'][number]) => `${t.titel ? `<h3>${sicher(t.titel)}</h3>` : ''}<table class="kosten"><thead><tr>${t.spalten.map((c) => `<th${c.rechts ? ' class="r"' : ''}>${sicher(c.titel)}</th>`).join('')}</tr></thead>
+        <tbody>${t.zeilen.map((z) => `<tr${/^Summe/.test(z.zellen.find((x) => x) ?? '') ? ' class="s"' : ''}>${z.zellen.map((c, i) => `<td${t.spalten[i]?.rechts ? ' class="r"' : ''}>${sicher(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+      return antwort(reply, 200, seite(`Kostenermittlung ${g.projektName}`, `${kopf}<main><h2>${sicher(k?.titel || 'Kostenermittlung')}</h2>${k?.unter ? `<p>${sicher(k.unter)}</p>` : ''}
+        ${k?.tabellen.length ? k.tabellen.map(tab).join('') : '<p>Keine Kosten.</p>'}<p class="h">Stand vom ${datum(String(g.f.erstellt ?? '').slice(0, 10))} – spätere Änderungen sind hier nicht enthalten.</p></main>`));
+    }
     if (g.f.inhalt !== 'bauzeitenplan') {   // Pläne, Dokumente und Fotos: die freigegebenen Dateien aus dem Projektordner
       const L = freigabeDateien(g.f);
       const karten = L.map((d, i) => `<div class="datei"><div class="bild">${BILD.test(d.name) ? `<img src="/partner/${s}/vorschau/${i}" alt="" loading="lazy">` : sicher(endung(d.name).toUpperCase() || 'Datei')}</div>

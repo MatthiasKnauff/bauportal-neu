@@ -40,3 +40,12 @@ export function freigabeDateien(f: Werte): FreigabeDatei[] {
   return (Array.isArray(l) ? l : []).filter((d): d is FreigabeDatei => !!d && typeof d.pfad === 'string' && typeof d.name === 'string' && !!d.pfad && !d.pfad.split(/[\\/]+/).includes('..'))
     .map((d) => ({ pfad: d.pfad, name: d.name }));
 }
+
+/** Fester Stand einer Kostenermittlung (Partnerportal): Titel, Unterzeile und die Tabellen wie im Ausdruck (Zusammenfassung, DIN 276). */
+export interface Tabellenstand { titel: string; unter: string; tabellen: { titel?: string; spalten: { titel: string; rechts?: boolean }[]; zeilen: { zellen: string[] }[] }[] }
+export function tabellenstand(f: Werte): Tabellenstand | null {
+  try {
+    const d = JSON.parse(String(f.stand || 'null')) as Tabellenstand | null;
+    return d && Array.isArray(d.tabellen) ? { titel: String(d.titel ?? ''), unter: String(d.unter ?? ''), tabellen: d.tabellen.filter((t) => t && Array.isArray(t.spalten) && Array.isArray(t.zeilen)) } : null;
+  } catch { return null; }
+}
