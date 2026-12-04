@@ -637,7 +637,7 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
     detailsHinweis: 'Einen Punkt anklicken – hier steht dann, worum es geht: die Karte der Aufgabe, des Mangels oder Vorgangs; bei Termin und Verzug der Weg zur Terminrüge.' },
   'post.verlauf': { mitte: (m) => <PostVerlauf {...m} />, ohneNeu: true, detailsHinweis: 'Einen Vorgang anklicken – hier steht dann seine Karte; eine Nachricht öffnet sich im eigenen Fenster.' },
   'ava.nachverfolgen': { mitte: (m) => <Nachverfolgen {...m} />, detailsHinweis: 'Ein LV in der Tabelle anklicken – hier steht dann seine Karte.' },
-  'ava.kostenkontrolle': { mitte: (m) => <Kostenkontrolle {...m} />, detailsHinweis: 'Eine Zeile anklicken – hier steht dann das Leistungsverzeichnis mit seinen Summen.' },
+  'ava.kostenkontrolle': { mitte: (m) => <Kostenkontrolle {...m} />, ohneDetails: true },
   'ava.aufmass': { mitte: (m) => <Aufmasspruefung {...m} />, ohneNeu: true,
     detailsHinweis: 'Eine Position anklicken – hier stehen dann ihre Aufmaßzeilen (Datum, Ort, Rechenweg).',
     details: (_, heftzwecke, standard) => { const q = lvZeiger() ? sicht.lv_position?.[lvZeiger()!] : undefined; return q && !q.geloescht && q.werte.art !== 'titel' ? <AufmassKarte position={q} heftzwecke={heftzwecke()} /> : standard(); } },

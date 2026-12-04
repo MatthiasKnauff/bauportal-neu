@@ -101,6 +101,8 @@ export interface Anpassung {
   /** Rechts, solange keine Zeile der Ansicht gewählt ist – z. B. ein Eintrag aus einer anderen Objektart, den die Mitte zeigt (Alles offen); undefined: der Hinweis. */
   detailsOhneWahl?: (heftzwecke: () => JSX.Element) => JSX.Element | undefined;
   details?: (z: Zeile, heftzwecke: () => JSX.Element, standard: () => JSX.Element) => JSX.Element | undefined;   // heftzwecke: die eine Heftzwecke der rechten Seite (in den eigenen Kopf setzen); standard: die Karte, die sonst stünde
+  /** keine rechte Seite – die Mitte braucht die ganze Breite (wie bisher die Kostenkontrolle: ein Klick öffnet das LV) */
+  ohneDetails?: boolean;
   /** Was die eigene Mitte der rechten Seite im eigenen Browserfenster mitgibt (z. B. der gewählte Ort der Karte) – lesen hier, setzen dort. */
   fensterStand?: { lesen: () => unknown; setzen: (v: unknown) => void };
   /** Was rechts steht, solange nichts gewählt ist (Vorgabe: „Einen Eintrag anklicken …“). */

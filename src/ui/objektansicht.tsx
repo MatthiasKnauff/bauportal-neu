@@ -353,8 +353,8 @@ export function ObjektAnsicht(p: {
           </div>
         }
         detailsTitel={(karte() && objektname(m, karte()!.werte)) || m.titel}
-        detailsHinweis={hinweisRechts}
-        details={karte() ? (a.details ? a.details(karte()!, () => rahmen.heftzweckeRechts(), standardKarte) : standardKarte())
+        detailsHinweis={a.ohneDetails ? undefined : hinweisRechts}
+        details={a.ohneDetails ? undefined : karte() ? (a.details ? a.details(karte()!, () => rahmen.heftzweckeRechts(), standardKarte) : standardKarte())
           : a.detailsOhneWahl?.(() => rahmen.heftzweckeRechts()) ?? (reiterRechts && (!handy() || reiterRechts.wahl()) ? hinweisMitReitern() : undefined)} />
       <Show when={schwebZeile()}>{(z) => <Schwebefenster titel={objektname(m, z().werte) || m.titel} onZu={() => { setSchwebend(null); tabelle?.fokus(); }}>
         <Detailkarte modell={m} zeile={z()} ohneKopf ohneRahmen onZu={() => setSchwebend(null)} zusatz={a.kartenZusatz} oben={a.kartenOben} einschub={a.kartenEinschub} reiter={a.kartenReiter} symbole={a.kartenSymbole} verborgen={Object.keys(fest())} />

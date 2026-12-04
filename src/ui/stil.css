@@ -105,6 +105,8 @@ main { flex: 1; min-height: 0; display: flex; }
 .tabelle td { padding: calc(8 * var(--px)) calc(10 * var(--px)); border-bottom: 1px solid var(--rand); border-right: 1px solid color-mix(in srgb, var(--rand) 70%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* Trennlinie zwischen den Spalten wie im bisherigen Bauportal */
 .tabelle th { border-right: 1px solid color-mix(in srgb, var(--rand) 70%, transparent); }
 .tabelle td:last-child, .tabelle th:last-child { border-right: 0; }
+/* Zahlen rechtsbündig (wie bisher), auch der Kopf */
+.tabelle td.zahl { text-align: right; font-variant-numeric: tabular-nums; } .tabelle th.zahl button { justify-content: flex-end; text-align: right; }
 .tabelle tbody tr { cursor: pointer; }
 /* Filterzeile unter dem Tabellenkopf, Bearbeiten in der Zelle */
 .filterzeile th { padding: calc(3 * var(--px)) calc(4 * var(--px)); background: var(--still-hell); }
@@ -1753,6 +1755,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .am-zeilen input { width: 100%; box-sizing: border-box; font: inherit; padding: calc(3 * var(--px)) calc(5 * var(--px)); border: 1px solid var(--rand-stark); border-radius: calc(calc(4 * var(--px)) * var(--rund-bedien)); } .am-zeilen tr.fest input { background: var(--still-hell); }
 .am-zeilen td:nth-child(1) { width: calc(78 * var(--px)); } .am-zeilen td:nth-child(2) { width: calc(96 * var(--px)); }
 .am-neu { display: flex; gap: calc(6 * var(--px)); } .am-neu input { flex: 1; font: inherit; padding: calc(5 * var(--px)) calc(7 * var(--px)); border: 1px solid var(--rand-stark); border-radius: calc(calc(5 * var(--px)) * var(--rund-bedien)); }
+.kk-zwei { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; } .kk-zwei > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .kk-zwei.zahl { align-items: flex-end; }
 .am-nav { display: flex; align-items: center; gap: calc(8 * var(--px)); margin: 0 0 calc(6 * var(--px)); }
 /* wie bisher: bis zur vorigen · diese Rechnung (Stand) · Zuwachs – die Mitte hervorgehoben */
 .am-std { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(6 * var(--px)); margin: calc(6 * var(--px)) 0 calc(8 * var(--px)); }

@@ -28,7 +28,7 @@ const rechnungenDes = (lvId: string) => lebende('rechnung').filter((r) => r.wert
 export const aufmassStand = (lvId: string, rechnungen = rechnungenDes(lvId)) => standAus(zeilenBis(lebende('aufmass').filter((a) => a.werte.lv === lvId), rechnungen, null));
 
 /** Die Zahlen eines LV an einer Stelle (Karte, Aufträge, Kostenkontrolle): Schätzung, bestes Angebot, Auftrag, Nachträge, abgerechnet. */
-export interface LvZahlen { schaetzung: number; bestes: number | null; besterBieter: string; auftrag: Zeile | undefined; haupt: number; nachlass: number; stand: Auftragsstand; leistung: number; abgerechnet: number; rechnungen: number }
+export interface LvZahlen { schaetzung: number; bestes: number | null; besterBieter: string; auftrag: Zeile | undefined; haupt: number; nachlass: number; stand: Auftragsstand; leistung: number; abgerechnet: number; rechnungen: number; angebote: number /* gewertete Angebote */ }
 export function lvZahlen(lvId: string): LvZahlen {
   const pos = positionenVon(lvId), ang = angeboteVon(lvId), pr = preiseVon(ang);
   const w = wertung(pos, ang, (a, q) => (pr.has(`${a}:${q}`) ? zahl(pr.get(`${a}:${q}`)!.werte.ep) : null));
@@ -46,7 +46,7 @@ export function lvZahlen(lvId: string): LvZahlen {
     leistung: Math.round(leistung * 100) / 100,
     schaetzung: summeGeschaetzt(pos), bestes: erster?.nachLass ?? null, besterBieter: name(ang.find((a) => a.id === erster?.angebot)?.werte.bieter),
     auftrag, haupt, nachlass, stand: auftragsstand(haupt, auftrag ? nachtraege : [], allePositionenVon(lvId), nachlass),
-    abgerechnet: Math.round(abgerechnetAus(rechnungen) * (1 - nachlass / 100) * 100) / 100, rechnungen: rechnungen.length,
+    abgerechnet: Math.round(abgerechnetAus(rechnungen) * (1 - nachlass / 100) * 100) / 100, rechnungen: rechnungen.length, angebote: w.filter((x) => x.rang != null).length,
   };
 }
 

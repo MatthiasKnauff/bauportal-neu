@@ -387,7 +387,7 @@ export function Tabelle(p: {
             <Show when={p.auswahl}>{(a) => <th class="haken-zelle" rowSpan={p.onFilter ? 2 : 1}><KopfHaken auswahl={a()} reihe={reihe} /></th>}</Show>
             <Show when={p.zeilenNummern}><th class="nummer-zelle" rowSpan={p.onFilter ? 2 : 1} /></Show>
             <For each={gezeigt()}>{(f) => istStreifen(f) ? <th class="streifen" /> : (
-              <th style={fest(f)} classList={{ 'feste-spalte': links()[f.name] !== undefined, 'feste-letzte': f.name === letzteFeste() }} aria-sort={!p.reihenfolgeFest && sort().feld === f.name ? (sort().ab ? 'descending' : 'ascending') : 'none'} {...spalten.ziehbar(f.name)}>
+              <th style={fest(f)} classList={{ zahl: f.art === 'zahl', 'feste-spalte': links()[f.name] !== undefined, 'feste-letzte': f.name === letzteFeste() }} aria-sort={!p.reihenfolgeFest && sort().feld === f.name ? (sort().ab ? 'descending' : 'ascending') : 'none'} {...spalten.ziehbar(f.name)}>
                 <button onClick={() => { if (!p.reihenfolgeFest || p.onSort) setSort((s) => ({ feld: f.name, ab: s.feld === f.name ? !s.ab : false })); }}>
                   <span title={f.kurz ? f.titel : undefined}>{f.kurz ?? f.titel}</span><span class="pfeil">{!p.reihenfolgeFest && sort().feld === f.name ? (sort().ab ? '▼' : '▲') : ''}</span>
                 </button>
@@ -416,7 +416,7 @@ export function Tabelle(p: {
                 <Show when={p.zeilenNummern}><td class="nummer-zelle" onPointerDown={(e) => { if (!p.excel || e.button !== 0) return; const r = fenster().von + i(); if (e.shiftKey && anker()) setEnde({ r, c: nutz().length - 1 }); else { setAnker({ r, c: 0 }); setEnde({ r, c: nutz().length - 1 }); } ziehen = 'markieren'; }}
                   onPointerEnter={(e) => { if (ziehen === 'markieren' && e.buttons & 1) setEnde({ r: fenster().von + i(), c: nutz().length - 1 }); }}>{fenster().von + i() + 1}</td></Show>
                 <For each={gezeigt()}>{(f) => istStreifen(f) ? <td class="streifen" /> : (
-                  <td style={fest(f)} class={z.herkunft?.[f.name] ? `herkunft-${z.herkunft[f.name]}` : undefined} classList={{ 'feste-spalte': links()[f.name] !== undefined, 'feste-letzte': f.name === letzteFeste(), 'in-arbeit': inArbeit()?.id === z.id && inArbeit()?.feld === f.name, 'aktiv-zelle': zelle()?.id === z.id && zelle()?.feld === f.name && istGewaehlt(z.id) && !inArbeit(),
+                  <td style={fest(f)} class={z.herkunft?.[f.name] ? `herkunft-${z.herkunft[f.name]}` : undefined} classList={{ zahl: f.art === 'zahl', 'feste-spalte': links()[f.name] !== undefined, 'feste-letzte': f.name === letzteFeste(), 'in-arbeit': inArbeit()?.id === z.id && inArbeit()?.feld === f.name, 'aktiv-zelle': zelle()?.id === z.id && zelle()?.feld === f.name && istGewaehlt(z.id) && !inArbeit(),
                       'im-bereich': !!p.excel && imBereich(fenster().von + i(), nutz().indexOf(f)), 'fuell-ziel': fuellZiel() !== null && !!bereich() && fenster().von + i() > bereich()!.r2 && fenster().von + i() <= fuellZiel()! && nutz().indexOf(f) >= bereich()!.c1 && nutz().indexOf(f) <= bereich()!.c2 }}
                     title={z.herkunft?.[f.name] ? HERKUNFT[z.herkunft[f.name]!] : undefined}
                     onMouseDown={(e) => { if (e.detail > 1) e.preventDefault(); }}   /* Doppelklick öffnet den Eintrag – kein Wort markieren */

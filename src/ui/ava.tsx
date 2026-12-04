@@ -58,7 +58,6 @@ export function LvUeberblick(p: { lv: Zeile }): JSX.Element {
     return lvLage(p.lv.werte, pos(), ang(), { vergeben: !!z().auftrag, abgerechnet: z().abgerechnet, heute: heute(), hatAngebot: (a) => !!a.werte.eingang || mitPreis.has(a.id) }); });
   const gesamt = () => z().haupt + z().stand.beauftragt;
   const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
-  const e0 = (n: number) => `${Math.round(n).toLocaleString('de-DE')} €`;
   return (
     <div class="lv-ueberblick">
       <div class="lvu-stufen" role="img" aria-label={`Stand: ${STUFEN[lage().stufe]}`}>
@@ -112,7 +111,6 @@ export function ProjektUeberblick(p: { projekt: Zeile }): JSX.Element {
     return { prognose, auftrag, leistung, abgerechnet, stufen, warn, rahmen, zuPruefen: offen.length, erste: offen[0]?.id };
   });
   const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
-  const e0 = (n: number) => `${Math.round(n).toLocaleString('de-DE')} €`;
   const balken = (titel: string, a: number, b: number, text: string) => <Show when={b > 0}>
     <div class="lvu-balken"><div><span>{titel}</span><span>{text}</span></div><div class="lvu-spur"><i classList={{ ueber: a > b }} style={{ width: `${Math.min(100, pct(a, b))}%` }} /></div></div></Show>;
   return (
@@ -146,7 +144,6 @@ export function GliederungUeberblick(p: { titel: Zeile }): JSX.Element {
   const vergeben = createMemo(() => !!lvZahlen(lvId()).auftrag);
   const g = createMemo(() => gliederungZahlen(p.titel.id, allePositionenVon(lvId()), vergeben() ? epVon(lvId()) : lvEp, vergeben() ? aufmassStand(lvId()) : undefined));
   const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
-  const e0 = (n: number) => `${Math.round(n).toLocaleString('de-DE')} €`;
   const pos = (id: string) => sicht.lv_position?.[id]?.werte;
   const kg = (id: string) => String(sicht.kostengruppe?.[id]?.werte.nummer ?? '?');
   const warn = () => [g().ohneMenge ? `${g().ohneMenge} ${g().ohneMenge === 1 ? 'Position' : 'Positionen'} ohne Menge` : '', g().ohnePreis ? `${g().ohnePreis} ohne ${vergeben() ? 'Auftragspreis' : 'Einheitspreis'}` : ''].filter(Boolean);
@@ -405,33 +402,41 @@ function Sicherheiten(p: { lv: Zeile }): JSX.Element {
 /** Kostenkontrolle (wie im bisherigen Bauportal): alle Vergabeeinheiten des Projekts – Schätzung, bestes Angebot, Auftrag,
  *  beauftragte Nachträge, abgerechnet, noch offen und die Abweichung zur Schätzung. Klick öffnet das LV. */
 // Kostenkontrolle als Tabelle (Baustein): je LV eine Zeile – sortieren, Spalten wählen und ordnen wie überall
+/** ganze Euro (wie bisher in Überblicken und der Kostenkontrolle) */
+const e0 = (n: number) => `${Math.round(n).toLocaleString('de-DE')} €`;
 const KK_GELD = ['schaetzung', 'bestes', 'auftrag', 'nachtraege', 'abgerechnet', 'offen', 'abweichung'];
 const KOSTENKONTROLLE: ObjektModell = {
   name: 'ava_kostenkontrolle', titel: 'LV', titelMehrzahl: 'LVs', anzeigeFeld: 'lv', sortierFeld: 'nummer', rechte: { lesen: [], schreiben: [], loeschen: [] },
   felder: [
-    { name: 'nummer', titel: 'Nr.', art: 'text', inListe: true, breite: 60 }, { name: 'lv', titel: 'LV', art: 'text', inListe: true, breite: 220 },
-    { name: 'stand', titel: 'Stand', art: 'text', inListe: true, breite: 110 },
-    { name: 'schaetzung', titel: 'Schätzung', art: 'zahl', inListe: true, breite: 110 }, { name: 'bestes', titel: 'bestes Angebot', art: 'zahl', inListe: true, breite: 120 },
-    { name: 'auftrag', titel: 'Auftrag', art: 'zahl', inListe: true, breite: 110 }, { name: 'nachtraege', titel: 'Nachträge', art: 'zahl', inListe: true, breite: 110 },
-    { name: 'abgerechnet', titel: 'abgerechnet', art: 'zahl', inListe: true, breite: 110 }, { name: 'offen', titel: 'noch offen', art: 'zahl', inListe: true, breite: 110 },
-    { name: 'abweichung', titel: 'Abweichung zur Schätzung', art: 'zahl', inListe: true, breite: 130 },
+    { name: 'nummer', titel: 'Nr.', art: 'text', inListe: true, breite: 44 }, { name: 'lv', titel: 'LV', art: 'text', inListe: true, breite: 200 },
+    { name: 'stand', titel: 'Stand', art: 'text', inListe: true, breite: 90 },
+    { name: 'schaetzung', titel: 'Schätzung', art: 'zahl', inListe: true, breite: 84 }, { name: 'bestes', titel: 'bestes Angebot', art: 'zahl', inListe: true, breite: 104 },
+    { name: 'auftrag', titel: 'Auftrag', art: 'zahl', inListe: true, breite: 84 }, { name: 'nachtraege', titel: 'Nachträge', art: 'zahl', inListe: true, breite: 84 },
+    { name: 'abgerechnet', titel: 'abgerechnet', art: 'zahl', inListe: true, breite: 90 }, { name: 'offen', titel: 'noch offen', art: 'zahl', inListe: true, breite: 84 },
+    { name: 'abweichung', titel: 'Abw. zur Schätzung', art: 'zahl', inListe: true, breite: 90 },
   ],
 };
 export function Kostenkontrolle(p: Mitte): JSX.Element {
   const STAND: Record<string, string> = Object.fromEntries(LV_STATUS.map((x) => [x.wert, x.titel]));
   const zeilen = createMemo((): Zeile[] => p.zeilen().filter((l) => !l.werte.archiviert).map((l) => {
     const z = lvZahlen(l.id), vergeben = z.auftrag ? z.stand.aktuell : null, v = vergeben ?? z.bestes;
-    return { id: l.id, geloescht: false, werte: { nummer: String(l.werte.nummer ?? ''), lv: String(l.werte.name ?? ''), stand: STAND[String(l.werte.status ?? '')] ?? '',
+    const firma = z.auftrag ? name(angeboteVon(l.id).find((a) => a.werte.beauftragt === true)?.werte.bieter) : '';
+    return { id: l.id, geloescht: false, werte: { nummer: String(l.werte.nummer ?? ''), lv: String(l.werte.name ?? ''), unter: [sicht.gewerk?.[String(l.werte.gewerk ?? '')]?.werte.name, firma].filter(Boolean).join(' · '),
+      angebote: z.angebote, stand: STAND[String(l.werte.status ?? '')] ?? '',
       schaetzung: z.schaetzung || null, bestes: z.bestes, auftrag: z.auftrag ? z.haupt : null, nachtraege: z.auftrag && z.stand.beauftragt ? z.stand.beauftragt : null,
       abgerechnet: z.rechnungen ? z.abgerechnet : null, offen: z.auftrag ? Math.round((z.stand.aktuell - z.abgerechnet) * 100) / 100 : null,
       // Abweichung zur Schätzung: mit Auftrag der aktuelle Auftrag, sonst das beste Angebot (in % in der Zelle)
       abweichung: v == null || !z.schaetzung ? null : Math.round((v - z.schaetzung) * 100) / 100, prozent: v == null || !z.schaetzung ? null : (v - z.schaetzung) / z.schaetzung * 100 } };
   }));
   const zelle = (f: Feld, z: Zeile): JSX.Element | undefined => {
+    // wie bisher: LV fett, darunter Gewerk · Firma; unter dem besten Angebot, wie viele es gibt; ganze Euro; Abweichung in % (rot ab +5 %)
+    if (f.name === 'lv') return <span class="kk-zwei"><b>{String(z.werte.lv)}</b><small class="still-text">{String(z.werte.unter ?? '')}</small></span>;
     if (!KK_GELD.includes(f.name)) return undefined;
     const n = z.werte[f.name] as number | null;
-    if (f.name !== 'abweichung') return <span class="zahl">{n == null ? '–' : eur(n)}</span>;
-    return n == null ? <span /> : <span class="zahl" classList={{ 'gefahr-text': n > 0, 'gut-text': n < 0 }}>{`${n > 0 ? '+' : ''}${eur(n)}`} <small>{`${n > 0 ? '+' : ''}${(z.werte.prozent as number).toFixed(1).replace('.', ',')} %`}</small></span>;
+    if (f.name === 'bestes') return <span class="kk-zwei zahl"><span>{n == null ? '–' : e0(n)}</span><Show when={z.werte.angebote}><small class="still-text">{String(z.werte.angebote)} {z.werte.angebote === 1 ? 'Angebot' : 'Angebote'}</small></Show></span>;
+    if (f.name !== 'abweichung') return <span class="zahl">{n == null ? '–' : e0(n)}</span>;
+    const pz = z.werte.prozent as number | null;
+    return pz == null ? <span /> : <span class="zahl" classList={{ 'gefahr-text': pz > 5 }} title={`${n! > 0 ? '+' : ''}${eur(n!)} €`}>{`${pz >= 0 ? '+' : ''}${Math.round(pz)} %`}</span>;
   };
   // wie bisher „Export“: die Tabelle als Excel (Zahlen als Zahlen)
   const excel = () => {
@@ -443,8 +448,13 @@ export function Kostenkontrolle(p: Mitte): JSX.Element {
   return (
     <div class="preisspiegel-flaeche">
       <p class="still-text klein-text">Alle Vergabeeinheiten des Projekts: Schätzung im LV, bestes Angebot, Auftrag und beauftragte Nachträge (nach Nachlass), anerkannte Abrechnung. Klick öffnet das LV.</p>
-      <Tabelle modell={KOSTENKONTROLLE} zeilen={zeilen()} gewaehlt={p.gewaehlt()} onWahl={(id) => { if (id) { p.onWahl(id); p.onOeffnen(); } }} leer="Noch kein LV im Projekt." zelle={zelle}
-        summeTitel="Summe netto in €" summe={(f, l) => (KK_GELD.includes(f.name) && f.name !== 'abweichung' ? eur(Math.round(l.reduce((s, z) => s + ((z.werte[f.name] as number | null) ?? 0), 0) * 100) / 100) : undefined)} />
+      <Tabelle modell={KOSTENKONTROLLE} zeilen={zeilen()} gewaehlt={p.gewaehlt()} onWahl={(id) => { if (id) springeZu('lv', id, { modul: 'ava', ansicht: 'lv' }); }} leer="Noch kein LV im Projekt." zelle={zelle}
+        zeilenHoehe={46}
+        summe={(f, l) => { const S = (n: string) => l.reduce((s, z) => s + ((z.werte[n] as number | null) ?? 0), 0);
+          if (f.name === 'nummer') return ''; if (f.name === 'lv') return 'Summe netto';
+          if (f.name === 'abweichung') { const v = l.reduce((s, z) => s + (z.werte.prozent == null ? 0 : (z.werte.schaetzung as number) + (z.werte.abweichung as number)), 0), sch = l.reduce((s, z) => s + (z.werte.prozent == null ? 0 : (z.werte.schaetzung as number)), 0);
+            return sch ? `${v >= sch ? '+' : ''}${Math.round((v / sch - 1) * 100)} %` : ''; }
+          return KK_GELD.includes(f.name) ? e0(S(f.name)) : undefined; }} />
     </div>
   );
 }

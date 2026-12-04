@@ -24,6 +24,7 @@ import { LvQuellenLeiste } from './lvquelle';
 import { NeuesLv } from './neueslv';
 import { projektId } from './projekt';
 import { AusBaukosten } from './baukosten';
+import { sprung } from './sprung';
 import { lvFolge, lvReiter, lvVon, lvWaehlen, setLvBefehle, setLvReiter } from './avakopf';
 import { druckOeffnen } from './druck';
 import { positionZeigen, setZuZeigen, zuZeigen } from './lvzeigen';
@@ -86,6 +87,8 @@ export const [lvZeiger, setLvZeiger] = createSignal<string | null>(null);
 /** Die Projektzeile im LV ist gewählt – rechts steht dann der Überblick des Projekts (wie bisher „Details“ am Projekt). */
 export const [projektKarte, setProjektKarte] = createSignal(false);
 createRoot(() => createEffect(() => { if (lvZeiger()) setProjektKarte(false); }));
+// ein Sprung zu einem LV (Kostenkontrolle, Suche, Türliste …) zeigt das LV selbst – nicht die Position, die zuletzt markiert war
+createRoot(() => createEffect(() => { if (sprung()?.objekt === 'lv') setLvZeiger(null); }));
 // Blättern in der Karte (wie bisher „3 von 35“): durch die Positionen in der Reihenfolge, die der Baum gerade zeigt
 const [lvReihe, setLvReihe] = createSignal<string[]>([]);
 
