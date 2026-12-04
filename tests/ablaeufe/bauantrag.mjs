@@ -13,21 +13,22 @@ await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Bauant
 // 1. erster Antrag
 await a.getByRole('button', { name: /anlegen …$/ }).click();
 const d = a.getByRole('dialog'); await d.getByLabel('Name der Version').fill('Hauptantrag'); await d.getByRole('button', { name: 'Anlegen' }).click(); await a.waitForTimeout(700);
-const abf = a.locator('ol.abfolge');
-ok(await abf.locator('li').count() === 7 && await abf.locator('li.rot').count() >= 3, 'Abfolge mit sieben Schritten, rot wo Pflichtangaben fehlen');
-const z = async (t) => Number((await abf.locator('li', { hasText: t }).locator('.abfolge-offen').innerText().catch(() => '0')) || 0);
+const abf = a.locator('ol.abfolge:not(.eingebettet)'), teile = a.locator('.ba-teile ol.abfolge');
+const teil = async (n) => { if (!(await teile.count())) { await abf.getByRole('button', { name: /Ausfüllen/ }).click(); await a.waitForTimeout(400); } await teile.getByRole('button', { name: n }).click(); };
+ok(await abf.locator('li').count() === 4 && /Formulare wählen[\s\S]*Ausfüllen[\s\S]*Dokumente[\s\S]*Ausdruck/.test(await abf.innerText()) && await abf.locator('li.rot').count() >= 2, 'Abfolge in vier Schritten (Formulare wählen · Ausfüllen · Dokumente · Ausdruck), rot wo Pflichtangaben fehlen');
+const z = async (t) => Number((await teile.locator('li', { hasText: t }).locator('.abfolge-offen').innerText().catch(() => '0')) || 0);
 // 2. Verfahren: ab Werk „Antrag auf Baugenehmigung“
 const m = a.locator('.ba-schritt');
 ok(/Antrag auf Baugenehmigung/.test(await m.innerText()) && await m.locator('.herkunft-geerbt', { hasText: 'ab Werk' }).count() >= 1, 'Verfahren: Vorschlag ab Werk mit Herkunft');
 // 3. Grundstück: Gemarkung eintragen → steht in den Projektdaten
-await abf.getByRole('button', { name: /Grundstück/ }).click(); await a.waitForTimeout(400);
+await teil(/Grundstück/); await a.waitForTimeout(400);
 const vorher = await z('Grundstück');
 await a.locator('.ba-schritt .feld', { hasText: 'Gemarkung' }).locator('input').fill('Altenessen'); await a.keyboard.press('Tab'); await a.waitForTimeout(500);
 const pr = (await S()).projekt.find((x) => /Musterprojekt/.test(x.werte.name));
 ok(pr.werte.gemarkung === 'Altenessen', 'Gemarkung landet in den Projektdaten');
 ok(await z('Grundstück') === vorher - 1, `Zahl im Schritt sinkt (${vorher} → ${await z('Grundstück')})`);
 // 4. Vorhaben: Bezeichnung aus den Projektdaten
-await abf.getByRole('button', { name: /Vorhaben/ }).click(); await a.waitForTimeout(400);
+await teil(/Vorhaben/); await a.waitForTimeout(400);
 ok(await a.locator('.ba-schritt .feld', { hasText: 'Genaue Bezeichnung' }).locator('.herkunft-geerbt').count() === 1, 'Bezeichnung: Vorschlag aus den Projektdaten');
 await a.locator('.ba-schritt .feld', { hasText: 'Art des Vorhabens' }).locator('.auswahlliste-knopf').click(); await a.getByRole('option', { name: 'Errichtung' }).click(); await a.waitForTimeout(500);
 ok(((await S()).bauantrag ?? []).filter((x) => !x.geloescht).length === 1, 'erste Angabe legt den Antrag an (einmal)');
@@ -36,7 +37,7 @@ await a.locator('.ba-gk [role=radio]', { hasText: 'GK 3' }).click(); await a.wai
 ok((await S()).projekt.find((x) => /Musterprojekt/.test(x.werte.name)).werte.gebaeudeklasse === '3', 'GK 3 gewählt – steht in den Projektdaten');
 await a.locator('.ba-gk [role=radio]', { hasText: 'GK 3' }).click(); await a.keyboard.press('Control+z'); await a.waitForTimeout(400);
 // 4b. Vordrucke: Bundesland wählen, Vordruck hochladen (passt zum Verfahren: Anlage I/2), Angabe eintragen, ausgefüllt holen
-await abf.getByRole('button', { name: /Verfahren/ }).click(); await a.waitForTimeout(300);
+await abf.getByRole('button', { name: /Formulare wählen/ }).click(); await a.waitForTimeout(300);
 await a.locator('.ba-schritt .feld', { hasText: 'Bundesland' }).locator('.auswahlliste-knopf').click(); await a.getByRole('option', { name: 'Nordrhein-Westfalen' }).click(); await a.waitForTimeout(400);
 // wie bisher: die Vordrucke wählt man in Schritt 1 „Verfahren & Formulare“
 const [wahl] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: /Vordruck hochladen/ }).click()]);
@@ -78,7 +79,7 @@ await eu.locator('.ba-datei', { hasText: 'Formular der Stadt' }).waitFor({ timeo
 ok(await eu.locator('.ba-datei', { hasText: 'Formular der Stadt' }).count() === 1 && ((await S()).dokument ?? []).some((x) => x.werte.bezug_objekt === 'bauantrag'), 'Eigene Unterlage am Antrag');
 ok(await a.locator('.platz-links').getByRole('tab', { name: /Formular der Stadt/ }).count() === 1, 'links: Eigene Unterlagen');
 // 4d. Schritt 5 „Angaben der Vordrucke“: eine Liste für alle gewählten Vordrucke
-await abf.getByRole('button', { name: /Angaben der Vordrucke/ }).click(); await a.waitForTimeout(500);
+await teil(/Angaben der Vordrucke/); await a.waitForTimeout(500);
 const ang = a.locator('.ang-tabelle tr', { hasText: 'Anzahl der Aufzüge' });
 ok(/steht/.test(await a.locator('.ang-tabelle').first().innerText()) && /I\/2/.test(await ang.innerText()), 'Angaben: Zeile mit „steht in“ (Anlage I/2)');
 // Spaltenbreite wie in Excel auch in dieser einfachen Tabelle: Griff ziehen, Doppelklick wieder nach dem Inhalt
@@ -89,7 +90,7 @@ ok(/steht/.test(await a.locator('.ang-tabelle').first().innerText()) && /I\/2/.t
   ok(Math.abs(b1 - b0 - 60) < 4 && Math.abs((await th.boundingBox()).width - b0) < 4, `Spalte breiter gezogen (${Math.round(b0)} → ${Math.round(b1)}), Doppelklick zurück`); }
 await ang.locator('input').fill('1'); await a.keyboard.press('Tab'); await a.waitForTimeout(500);
 ok(((await S()).vordruck_angabe ?? []).some((x) => x.werte.schluessel === 'a:anzahl_der_aufzuege' && x.werte.wert === '1'), 'Angabe gilt fürs Projekt');
-ok(await a.locator('.ba-weiter').getByRole('button', { name: /Bauvorlagen ›/ }).count() === 1, 'unten: weiter zum nächsten Schritt');
+ok(await a.locator('.ba-weiter').getByRole('button', { name: /Bauvorlagen & Dokumente ›/ }).count() === 1, 'unten: weiter zum nächsten Schritt');
 // rechts „Im PDF ausfüllen“ (wie bisher): Felder auf dem Vordruck – Antragswerte fließen dorthin zurück, wo sie herkommen, sonst als Angabe
 await a.getByRole('tab', { name: 'Im PDF ausfüllen' }).click();
 await a.locator('.ba-pdf-feld').nth(5).waitFor({ timeout: 20000 });
@@ -109,7 +110,7 @@ await a.locator('.ba-vorschau-kopf').getByRole('button', { name: /Antragspaket/ 
 ok(/Anlage I\/2/.test(await a.locator('.ba-vorschau-kopf').innerText()), 'Klick: der Vordruck steht rechts, „← Antragspaket“ zurück');
 await a.locator('.ba-vorschau-kopf').getByRole('button', { name: /Antragspaket/ }).click();
 // 5. Bauvorlagen: Statik wird nachgereicht bis …
-await abf.getByRole('button', { name: /Bauvorlagen/ }).click(); await a.waitForTimeout(600);
+await abf.getByRole('button', { name: /Dokumente/ }).click(); await a.waitForTimeout(600);
 const st = a.locator('.ba-vorlage', { hasText: 'Standsicherheitsnachweis' });
 await st.getByRole('radio', { name: 'wird nachgereicht' }).click(); await a.waitForTimeout(400);
 await st.locator('.feld', { hasText: 'Bis' }).locator('input').fill('15.01.2027'); await a.keyboard.press('Tab'); await a.waitForTimeout(500);
@@ -132,15 +133,15 @@ ok(await lp.getByRole('button', { name: /Aus dem Projektordner/ }).count() === 1
 await a.locator('.kopf').getByRole('button', { name: 'Einstellungen' }).click(); await a.waitForTimeout(500);
 ok(await a.getByText('Seite, von der die Vordrucke NRW geholt werden').count() > 0 && /Verwaltung/.test(await a.locator('.kopf .modulname').innerText()), '⚙ im Bauantrag: Verwaltung → Apps → Bauantrag (Quelle der Vordrucke)');
 await a.locator('.kopf').getByRole('button', { name: 'Apps' }).click(); await a.locator('.apps-eintrag', { hasText: 'Bauantrag' }).click(); await a.waitForTimeout(500);
-await a.locator('.platz-links').getByText('Bauvorlagen', { exact: true }).first().click(); await abf.waitFor();
+await a.locator('.platz-links').getByText('Bauvorlagen & Dokumente', { exact: true }).first().click(); await abf.waitFor();
 // 6. Prüfen
-await abf.getByRole('button', { name: /Prüfen/ }).click(); await a.waitForTimeout(400);
+await abf.getByRole('button', { name: /Ausdruck/ }).click(); await a.waitForTimeout(400);
 const pt = await a.locator('.ba-pruefen').innerText();
 ok(/Bauvorlage „.+“ fehlt/.test(pt) && !/Standsicherheitsnachweis/.test(pt) && /Gebäudeklasse fehlt – Vorhaben/.test(pt), 'Prüfen: je fehlender Angabe eine Zeile mit Schritt, Nachgereichtes fehlt nicht');
 await a.locator('.ba-pruefen').getByRole('link', { name: 'Grundstück' }).first().click(); await a.waitForTimeout(400);
 ok(await a.locator('.ba-schritt .feld', { hasText: 'Gemarkung' }).count() === 1, 'Sprung zum Schritt');
 // 6b. Paket als PDF (Entwurf: mit Aufdruck) und Einreichen
-await abf.getByRole('button', { name: /Prüfen/ }).click(); await a.waitForTimeout(400);
+await abf.getByRole('button', { name: /Ausdruck/ }).click(); await a.waitForTimeout(400);
 const pk = a.locator('.ba-paket');
 ok(/Anschreiben an die Bauaufsicht mit Anlagenliste/.test(await pk.innerText()) && /Anlage I\/2/.test(await pk.innerText()), 'Paket: Anschreiben und gewählter Vordruck');
 ok(/Eigene Unterlage/.test(await pk.innerText()), 'Paket: mit der eigenen Unterlage');
@@ -174,13 +175,13 @@ await er.getByRole('button', { name: 'Als eingereicht vermerken' }).click(); awa
 const ant = ((await S()).bauantrag ?? []).find((x) => !x.geloescht);
 ok(ant.werte.stand === 'eingereicht' && ant.werte.aktenzeichen === '63-0815/26' && ant.werte.eingereicht_am, 'Einreichen: Stand eingereicht, Datum und Aktenzeichen am Antrag');
 ok(/Az\. 63-0815\/26/.test(await er.locator('.ba-verlauf').innerText()), 'Einreichung im Verlauf');
-await abf.getByRole('button', { name: /Grundstück/ }).click(); await a.waitForTimeout(300);
+await teil(/Grundstück/); await a.waitForTimeout(300);
 ok(await a.locator('.ba-fest').count() === 1 && await a.locator('.ba-schritt .feld', { hasText: 'Gemarkung' }).locator('input').getAttribute('readonly') !== null, 'eingereicht: Angaben stehen fest');
 { const prj = (await S()).projekt.find((x) => /Musterprojekt/.test(x.werte.name));
   await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'projekt', art: 'aendern', objektId: prj.id, werte: { gemarkung: 'Borbeck' } }] } }); await a.waitForTimeout(600);
   ok(await a.locator('.ba-schritt .feld', { hasText: 'Gemarkung' }).locator('input').inputValue() === 'Altenessen', 'eingereicht: Stand beim Einreichen gilt, auch wenn sich das Projekt ändert');
   await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'projekt', art: 'aendern', objektId: prj.id, werte: { gemarkung: 'Altenessen' } }] } }); await a.waitForTimeout(300); }
-await abf.getByRole('button', { name: /Prüfen/ }).click(); await a.waitForTimeout(300);
+await abf.getByRole('button', { name: /Ausdruck/ }).click(); await a.waitForTimeout(300);
 // 7. Alles offen: Nachreichen mit Frist
 await a.getByTitle('Zur Startseite').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Post & Vorgänge$/ }) }).click(); await a.waitForTimeout(700);
 const n = a.locator('.ao-zeile', { hasText: 'Standsicherheitsnachweis' });

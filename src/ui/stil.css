@@ -2761,3 +2761,4 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .ho-schritt.jetzt { border-color: var(--akzent); }
 .ho-schritt.fertig { opacity: .85; }
 .ho-schritt > h3 { margin: 0 0 calc(6 * var(--px)); font-size: calc(15 * var(--px)); display: flex; align-items: center; gap: calc(8 * var(--px)); flex-wrap: wrap; }
+.ba-teile { margin: 0 0 calc(8 * var(--px)); }

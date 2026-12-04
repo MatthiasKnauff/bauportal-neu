@@ -4,7 +4,7 @@
 import { For, Show, createEffect, createMemo, createResource, createSignal, on, onCleanup, useContext, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { gilt, type Feld, type Wert } from '../kern/modell';
-import { ANTRAG_FELDER, BAUVORLAGEN, SCHRITTE, ZIEL_OBJEKT, bvStand, erkennen, fehlt, giltFeld, nachFrist, vorschlaege, type AntragFeld, type Datei, type SchrittId, type Ziel } from '../module/bauantrag/antrag';
+import { ANTRAG_FELDER, BAUVORLAGEN, HAUPTSCHRITTE, SCHRITTE, hauptschrittVon, ZIEL_OBJEKT, bvStand, erkennen, fehlt, giltFeld, nachFrist, vorschlaege, type AntragFeld, type Datei, type SchrittId, type Ziel } from '../module/bauantrag/antrag';
 import { BAUANTRAG_EINSTELLUNG_ID, BV_STAENDE, WEGE } from '../module/bauantrag/beipackzettel';
 import { PLATZ_FELDER, QUELLE_NRW, anlageFuer, ausfuellen, falt, kreuze, platzText, schluessel, texte, zuordnung, type Antragswerte, type Formularfeld, type Platzierung } from '../module/bauantrag/formular';
 import { wertAusText } from '../kern/werttext';
@@ -22,6 +22,7 @@ import { projektId, mitProjektordner, OHNE_ORDNER } from './projekt';
 import { planDerVersion, planVersionen } from './plandaten';
 import { feldAendern } from './baukasten/detailkarte';
 import { FeldEingabe } from './baukasten/feld';
+import { Abfolgeleiste } from './baukasten/abfolgeleiste';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { AppUmgebung } from './baukasten/rahmen';
@@ -201,9 +202,10 @@ function Angaben(p: Mitte & { schritt: SchrittId; vorne?: JSX.Element; children?
   const hinweisOhne = (ziel: Ziel) => (ziel === 'bauherr' ? 'Erst oben die Bauherrschaft aus den Adressen wählen.' : ziel === 'entwurf' ? 'Erst die bauvorlageberechtigte Person wählen.' : '');
   return (
     <div class="blatt frei ba-schritt">
+      <TeileLeiste {...p} />
       {p.vorne}
       <Kartenrahmen label={SCHRITTE.find((s) => s.id === p.schritt)!.titel} ohneKopf>
-        <Show when={eingereicht()}><p class="ba-fest">Der Antrag ist {modell('bauantrag').felder.find((f) => f.name === 'stand')!.optionen!.find((o) => o.wert === txt(d.wirksam('antrag', 'stand')))?.titel} – die Angaben stehen fest. Für Änderungen eine neue Version „Änderung“ anlegen oder unter „Prüfen & PDF“ den Stand zurück auf Entwurf stellen.</p></Show>
+        <Show when={eingereicht()}><p class="ba-fest">Der Antrag ist {modell('bauantrag').felder.find((f) => f.name === 'stand')!.optionen!.find((o) => o.wert === txt(d.wirksam('antrag', 'stand')))?.titel} – die Angaben stehen fest. Für Änderungen eine neue Version „Änderung“ anlegen oder unter „Prüfen & Ausdruck“ den Stand zurück auf Entwurf stellen.</p></Show>
         <For each={abschnitte()}>{(ab) => (
           <fieldset data-gruppe={ab}><legend>{ab}</legend>
             <For each={felder().filter((a) => (a.abschnitt ?? '') === ab)}>{(a) => {
@@ -541,6 +543,7 @@ function VordruckAngaben(p: Mitte): JSX.Element {
       <td class="ang-in still-text">{z.in.join(' · ')}</td></tr>);
   return (
     <div class="blatt frei ba-schritt">
+      <TeileLeiste {...p} schritt="vordrucke" />
       <section class="karte ba-ang">
         <h3 class="ba-k-titel">Angaben der Vordrucke<small class="still-text">jedes Feld aller gewählten Vordrucke – einmal eintragen genügt</small></h3>
         <Show when={gewaehlte().length} fallback={<p class="still-text">Noch kein Vordruck gewählt – in Schritt 1 „Verfahren &amp; Formulare“ anhaken. Vordrucke ohne Formularfelder (z. B. der Erhebungsbogen als leeres PDF): dort „Platzieren …“.</p>}>
@@ -860,7 +863,7 @@ function Einreichen(p: Mitte): JSX.Element {
   );
 }
 
-/** Schritt 7 wie bisher „Prüfen & PDF“: was noch fehlt (mit Sprung dorthin), der Stand des Antrags, das Antragspaket und das Einreichen. */
+/** Schritt 7 wie bisher „Prüfen & Ausdruck“: was noch fehlt (mit Sprung dorthin), der Stand des Antrags, das Antragspaket und das Einreichen. */
 function Pruefen(p: Mitte): JSX.Element {
   const app = useContext(AppUmgebung);
   const offen = createMemo(offenVon(p));
@@ -883,16 +886,27 @@ function Pruefen(p: Mitte): JSX.Element {
   );
 }
 
-/** Abfolge oben (wie bisher): die Schritte, rot mit Zahl, wo Pflichtangaben fehlen. */
+/** Abfolge oben (Wunsch 04.12.2026): vier Schritte – Formulare wählen · Ausfüllen · Dokumente · Ausdruck –, rot mit Zahl, wo Pflichtangaben fehlen.
+ *  Ein Klick öffnet den ersten Teil des Schritts; beim Ausfüllen stehen die Teile darunter in einer eigenen Leiste. */
 function abfolge(p: Mitte, ansicht: string) {
   const offen = offenVon(p)();
   const zahl = (s: SchrittId) => (s === 'bauvorlagen' ? offen.bauvorlagen.length : s === 'pruefen' || s === 'vordrucke' ? 0 : offen.feld.filter((a) => a.schritt === s).length);
-  const schritte = SCHRITTE.map((s) => ({ id: s.id, titel: s.titel, offen: zahl(s.id) }));
+  const schritte = HAUPTSCHRITTE.map((h) => ({ id: h.schritte[0]!, titel: h.titel, offen: h.schritte.reduce((n, s) => n + zahl(s), 0) }));
   const erster = schritte.find((s) => s.offen)?.id ?? 'pruefen';
-  return { schritte, stand: erster, hier: ansicht };
+  return { schritte, stand: erster, hier: hauptschrittVon(ansicht.split('.').pop() ?? '')?.schritte[0] ?? ansicht };
 }
 
-/** Menüleiste wie bisher: Neu → Antrag · Vordrucke → Vordrucke des Landes · rechts Ausgabe → Drucken (das Antragspaket in „Prüfen & PDF“); kein Suchfeld. */
+/** Beim Ausfüllen (mehrere Teile): die Teile als Leiste über den Angaben – wo es offen ist, rot mit Zahl. */
+function TeileLeiste(p: Mitte & { schritt: SchrittId }): JSX.Element {
+  const app = useContext(AppUmgebung), h = hauptschrittVon(p.schritt);
+  const offen = offenVon(p);
+  const zahl = (s: SchrittId) => (s === 'vordrucke' ? 0 : offen().feld.filter((a) => a.schritt === s).length);
+  return <Show when={h && h.schritte.length > 1}>
+    <div class="ba-teile"><Abfolgeleiste eingebettet schritte={h!.schritte.map((s) => ({ id: s, titel: SCHRITTE.find((x) => x.id === s)!.titel, offen: zahl(s) }))} aktiv={p.schritt} onWahl={(id) => app?.onReiter(id)} /></div>
+  </Show>;
+}
+
+/** Menüleiste wie bisher: Neu → Antrag · Vordrucke → Vordrucke des Landes · rechts Ausgabe → Drucken (das Antragspaket in „Prüfen & Ausdruck“); kein Suchfeld. */
 const bauantragKnoepfe = () => [
   ...(darf('version', 'schreiben') ? [{ titel: 'Antrag', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => neueVersionOeffnen() }] : []),
   { titel: 'Vordrucke des Landes', zeichen: 'kataloge', gruppe: 'Vordrucke', tun: () => appOeffnen('bauantrag', 'alle_vordrucke') },

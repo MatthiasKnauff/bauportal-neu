@@ -7,7 +7,13 @@ import { ohneUmlaute } from '../../kern/werttext';
 export type SchrittId = 'verfahren' | 'beteiligte' | 'grundstueck' | 'vorhaben' | 'vordrucke' | 'bauvorlagen' | 'pruefen';
 export const SCHRITTE: { id: SchrittId; titel: string }[] = [
   { id: 'verfahren', titel: 'Verfahren & Formulare' }, { id: 'beteiligte', titel: 'Beteiligte' }, { id: 'grundstueck', titel: 'Grundstück' },
-  { id: 'vorhaben', titel: 'Vorhaben & Kenndaten' }, { id: 'vordrucke', titel: 'Angaben der Vordrucke' }, { id: 'bauvorlagen', titel: 'Bauvorlagen' }, { id: 'pruefen', titel: 'Prüfen & PDF' }];
+  { id: 'vorhaben', titel: 'Vorhaben & Kenndaten' }, { id: 'vordrucke', titel: 'Angaben der Vordrucke' }, { id: 'bauvorlagen', titel: 'Bauvorlagen & Dokumente' }, { id: 'pruefen', titel: 'Prüfen & Ausdruck' }];
+/** Der Ablauf in vier Schritten (Wunsch 04.12.2026): Formulare wählen → ausfüllen → Dokumente dazu → Ausdruck mit Ausfertigungen und Anschreiben.
+ *  Ausfüllen fasst die Angaben zusammen (Beteiligte, Grundstück, Vorhaben, Vordrucke). */
+export const HAUPTSCHRITTE: { id: string; titel: string; schritte: SchrittId[] }[] = [
+  { id: 'formulare', titel: 'Formulare wählen', schritte: ['verfahren'] }, { id: 'ausfuellen', titel: 'Ausfüllen', schritte: ['beteiligte', 'grundstueck', 'vorhaben', 'vordrucke'] },
+  { id: 'dokumente', titel: 'Dokumente', schritte: ['bauvorlagen'] }, { id: 'ausdruck', titel: 'Ausdruck', schritte: ['pruefen'] }];
+export const hauptschrittVon = (s: string) => HAUPTSCHRITTE.find((h) => h.schritte.includes(s as SchrittId));
 
 /** Wo eine Angabe steht: am Antrag, am Projekt, an der Bauherrschaft (Adressen), an der Person der Entwurfsverfasser:in, am Büro. */
 export type Ziel = 'antrag' | 'projekt' | 'bauherr' | 'entwurf' | 'buero';
@@ -21,7 +27,7 @@ const f = (schritt: SchrittId, abschnitt: string, ziel: Ziel, feld: string, pfli
 export const ANTRAG_FELDER: AntragFeld[] = [
   f('verfahren', 'Verfahren', 'antrag', 'verfahren', true), f('verfahren', 'Verfahren', 'antrag', 'verfahrensart'), f('verfahren', 'Verfahren', 'antrag', 'bundesland', true, 'Bundesland'),
   f('verfahren', 'Verfahren', 'projekt', 'behoerde', true),
-  // wie bisher: der Stand steht im letzten Schritt „Prüfen & PDF“
+  // wie bisher: der Stand steht im letzten Schritt „Prüfen & Ausdruck“
   f('pruefen', 'Stand', 'antrag', 'stand'), f('pruefen', 'Stand', 'antrag', 'bezug'), f('pruefen', 'Stand', 'antrag', 'ursprung'), f('pruefen', 'Stand', 'antrag', 'aenderung'),
   f('pruefen', 'Stand', 'antrag', 'aktenzeichen'), f('pruefen', 'Stand', 'antrag', 'eingereicht_am'),
   f('beteiligte', 'Bauherrschaft', 'projekt', 'bauherrschaft', true, 'Bauherrschaft (aus den Adressen)'), f('beteiligte', 'Bauherrschaft', 'projekt', 'bh_vertreter'),
