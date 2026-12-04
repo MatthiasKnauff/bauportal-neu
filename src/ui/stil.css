@@ -420,7 +420,6 @@ th[data-spalte] > .griff:hover, th[data-spalte] > .griff:active { background: va
 .platz-mitte > :is(.blatt, .zt-seite, .kos-seite, .bt-seite, .bt-suche, .kn, .lvt, .preisspiegel-flaeche, .alles-offen, .kachelliste, .wer-darf, .post-verlauf, .leer-seite),
 .platz-mitte > .kachel-flaeche > .kachelliste { margin: 0; padding: 0; border: 0; border-radius: 0; }
 .platz-mitte > .wer-darf { margin-bottom: var(--mitte-rand); padding: calc(8 * var(--px)) calc(12 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); }
-.platz-mitte:has(> .blatt.frei) { background: transparent; border: 0; }
 .platz-rechts { flex: none; display: flex; min-height: 0; }
 .reiter.links { order: -1; }
 /* zugeklappte Seiten: Leiste mit Symbolen (links) bzw. senkrechten Reitern (rechts) – wie im alten Portal */
