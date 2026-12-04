@@ -13,6 +13,11 @@ import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { FeldEingabe } from './baukasten/feld';
 import { feldAendern, loesche } from './baukasten/detailkarte';
 
+/** Anschrift eines Kontakts in einer Zeile (Straße, PLZ Ort) – für Route und Karte. */
+export const anschriftVon = (w: Record<string, unknown>) => [w.strasse, [w.plz, w.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+/** Route dorthin (Kartendienst, mit dem Auto) – dieselbe in der Kontaktkarte und am Handy. */
+export const routeUrl = (anschrift: string) => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(anschrift)}&travelmode=driving`;
+
 const ARTEN: Record<string, { zeichen: string; titel: string; knopf: string; bezeichnung: string; wert?: string }> = {
   telefon: { zeichen: '☎', titel: 'Telefon', knopf: 'weitere Nummer', bezeichnung: 'z. B. Zentrale, Büro, privat', wert: 'Nummer' },
   email: { zeichen: '✉', titel: 'E-Mail', knopf: 'weitere E-Mail', bezeichnung: 'z. B. Rechnungen, Buchhaltung', wert: 'E-Mail' },
@@ -26,7 +31,7 @@ const wegeVon = (kontakt: string) => gemerkt('kontaktweg', `wege:${kontakt}`, ()
 /** Oben in der Karte: direkt anrufen, schreiben, hinfahren, ins Handy übernehmen. */
 export function KontaktOben(p: { kontakt: Zeile }) {
   const w = () => p.kontakt.werte;
-  const anschrift = () => [w().strasse, [w().plz, w().ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  const anschrift = () => anschriftVon(w());
   // Mehrere Nummern bzw. Adressen: ein Knopf, der sie aufklappt (Name der Stelle bzw. der Person und die Nummer/Adresse)
   const wege = (art: 'telefon' | 'email') => [
     ...(w()[art] ? [{ text: art === 'telefon' ? 'Zentrale' : 'Firma', wert: String(w()[art]) }] : []),
@@ -55,7 +60,7 @@ export function KontaktOben(p: { kontakt: Zeile }) {
       {knopf('telefon', '☎ Anrufen')}
       <Show when={w().mobil}><a class="knopf klein" href={`tel:${nur(String(w().mobil))}`}>📱 Mobil</a></Show>
       {knopf('email', '✉ E-Mail')}
-      <Show when={anschrift()}><a class="knopf klein" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(anschrift())}&travelmode=driving`} target="_blank" rel="noopener noreferrer" title="Route in Google Maps planen">🧭 Route</a></Show>
+      <Show when={anschrift()}><a class="knopf klein" href={routeUrl(anschrift())} target="_blank" rel="noopener noreferrer" title="Route in Google Maps planen">🧭 Route</a></Show>
       <a class="knopf klein" href={`/api/kontakt/${p.kontakt.id}.vcf`} title="Visitenkarte – auf dem Handy öffnet sie sich als neuer Kontakt zum Speichern">Ins Handy</a>
       <Show when={darf('kontakt', 'schreiben')}><NetzSuche kontakt={p.kontakt} /></Show>
     </div>

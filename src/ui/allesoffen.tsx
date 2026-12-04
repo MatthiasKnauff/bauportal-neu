@@ -236,14 +236,14 @@ export function AllesOffen(p: Mitte): JSX.Element {
   return (
     <div class="alles-offen">
       <div class="nv-kopf">
-        <div class="auswahl klein" role="radiogroup" aria-label="Was zeigen">
+        <Show when={filterWahl().length > 1}><div class="auswahl klein" role="radiogroup" aria-label="Was zeigen">   {/* nur „Alle“ – nichts zu wählen */}
           <For each={filterWahl()}>{(f) => <button type="button" role="radio" aria-checked={aktiv() === f.k} classList={{ aktiv: aktiv() === f.k }}
-            onClick={() => { setFilter(f.k); merken('post.offen.filter', f.k); }}>{f.titel} {alle().filter((x) => passtFilter(x, f.k)).length}</button>}</For></div>
+            onClick={() => { setFilter(f.k); merken('post.offen.filter', f.k); }}>{f.titel} {alle().filter((x) => passtFilter(x, f.k)).length}</button>}</For></div></Show>
         <Show when={projektId()}><label class="vr-nur"><input type="checkbox" checked={nurProjekt()} onChange={(e) => { setNurProjekt(e.currentTarget.checked); merken('post.offen.projekt', e.currentTarget.checked); }} />
           nur {verweisname('projekt', projektId()!)}</label></Show>
       </div>
       <Show when={darf('aufgabe', 'schreiben')}>
-        <form class="ao-neu" onSubmit={anlegen}>
+        <form class="ao-neu feld" onSubmit={anlegen}>
           <input type="text" placeholder="+ Neue Aufgabe – z. B. „Statik nachfordern“" aria-label="Neue Aufgabe" value={neu()} onInput={(e) => setNeu(e.currentTarget.value)} />
           <button type="submit" class="knopf haupt klein" disabled={!neu().trim()}>Anlegen</button>
         </form>

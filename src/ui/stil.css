@@ -987,7 +987,7 @@ details.feldgruppe > summary { cursor: pointer; font-weight: 600; padding: calc(
 .app-symbol { flex: none; width: calc(40 * var(--px)); height: calc(40 * var(--px)); border-radius: calc(calc(10 * var(--px)) * var(--rund)); display: inline-flex; align-items: center; justify-content: center; }
 .kachel.app-kachel { flex-direction: row; align-items: center; gap: calc(12 * var(--px)); min-height: 0; padding: calc(12 * var(--px)) calc(14 * var(--px)); }
 .app-kachel-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.app-kachel-text strong { font-size: calc(15 * var(--px)); color: var(--text); }
+.app-kachel-text strong { font-size: calc(15 * var(--px)); color: var(--text); hyphens: auto; overflow-wrap: break-word; }   /* lange Namen (Gebäudemodell) in schmalen Kacheln: Silbentrennung statt über den Rand */
 .app-kachel-text span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Startseite als Raster (wie bisher): 12 Spalten, Zeile 64 px, Abstand 10 px; am Handy 2 Spalten */
 .startseite { display: flex; flex-direction: column; gap: calc(14 * var(--px)); }
@@ -2257,7 +2257,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 
 /* Alles offen (Post & Vorgänge) und „Zu tun“ auf der Startseite – dieselbe Zeile */
 .alles-offen { display: flex; flex-direction: column; gap: calc(8 * var(--px)); max-width: calc(900 * var(--px)); padding: calc(12 * var(--px)); }
-.ao-neu { display: flex; gap: calc(8 * var(--px)); }
+.ao-neu { flex-direction: row; gap: calc(8 * var(--px)); }   /* Eingabe im Stil der Felder (Klasse feld), Knopf daneben */
 .ao-neu input { flex: 1; min-width: 0; }
 .ao-liste { display: flex; flex-direction: column; }
 .ao-gruppe { margin: calc(10 * var(--px)) 0 calc(2 * var(--px)); font-size: .85em; font-weight: 600; color: var(--text-still); text-transform: none; }

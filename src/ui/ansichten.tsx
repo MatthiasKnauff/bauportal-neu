@@ -22,7 +22,7 @@ import { BueroStempel } from './stempel';
 import { KatalogNetz } from './katalognetz';
 import { GebaeudeTeile } from './gebaeudeschritte';
 import { Kostenrahmen } from './kostenrahmen';
-import { KontaktOben, Kontaktwege, mitAnsprechpartner } from './kontaktwege';
+import { KontaktOben, Kontaktwege, anschriftVon, mitAnsprechpartner, routeUrl } from './kontaktwege';
 import { Nachschlagen } from './baukasten/nachschlagen';
 import { LvDokument, lvDokumente } from './lvdokument';
 import { KORB_QUELLEN, KorbKnopf, baudatenKnoepfe, korbStellschrauben } from './korb';
@@ -320,6 +320,7 @@ function KontaktKachel(p: { kontakt: Zeile }) {
         <Show when={w().telefon}><a href={`tel:${tel(w().telefon)}`}>☎ {String(w().telefon)}</a></Show>
         <Show when={w().mobil}><a href={`tel:${tel(w().mobil)}`}>📱 {String(w().mobil)}</a></Show>
         <Show when={w().email}><a href={`mailto:${String(w().email)}`}>✉ {String(w().email)}</a></Show>
+        <Show when={w().strasse || w().ort}><a href={routeUrl(anschriftVon(w()))} target="_blank" rel="noopener noreferrer">🧭 Route</a></Show>
       </span>
     </div>
   );
