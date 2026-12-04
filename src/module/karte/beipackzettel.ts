@@ -11,7 +11,7 @@ export const karteModul: Beipackzettel = {
   version: '0.1.0',
   beschreibung: 'Alle Baustellen auf der Karte – mit Kataster, Luftbild, Boden, Hochwasser und Bodenrichtwerten von NRW.',
   braucht: ['projekte'],
-  handy: 'lesen',
+  handy: 'voll',   // die Karte ändert nichts – am Handy ohne den Hinweis „nur zum Ansehen“
   objekte: [],
   ansichten: [
     { id: 'baustellen', titel: 'Baustellen', abschnitt: 'Karte', zeichen: 'zielen', objekt: 'projekt',

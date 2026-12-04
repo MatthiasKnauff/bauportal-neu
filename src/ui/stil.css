@@ -2614,7 +2614,8 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .gk-marke.klickbar { pointer-events: auto; cursor: pointer; }
 .gk-marke.an { z-index: 1; }
 /* App „Karte“: alle Baustellen auf einer Karte, rechts die Projektkarte mit Reiter „Grundstück“ */
-.kt { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: calc(6 * var(--px)); }
+.kt { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: calc(6 * var(--px)); container-type: inline-size; }
+.kt-kopf > :first-child { max-width: 100%; min-width: 0; }
 .kt .gk-karte { min-height: calc(420 * var(--px)); }
 .kt-kopf { display: flex; gap: calc(12 * var(--px)); align-items: center; flex-wrap: wrap; }
 .gk-zoom { position: absolute; top: calc(8 * var(--px)); right: calc(8 * var(--px)); display: flex; flex-direction: column; gap: calc(4 * var(--px)); }

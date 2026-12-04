@@ -13,6 +13,7 @@ import { lebende } from './unterbau/abgleich';
 import { ruf } from './unterbau/api';
 import { holen, merken } from './unterbau/speicher';
 import { projektId } from './projekt';
+import { handy } from './unterbau/geraet';
 
 type Wo = { projekt?: string; anschrift?: string; punkt?: { e: number; n: number } };
 type Punkt = { e: number; n: number };
@@ -55,10 +56,11 @@ function KartenApp(p: Mitte) {
   const eb = ebenenWahl('karte.ebenen', ['karte', 'kataster']);
   const stufeSetzen = (s: number) => { setStufe(s); merken('karte.stufe', s); };
 
-  const projektWaehlen = (id: string) => {
+  // die Projektkarte rechts nur, wenn man selbst wählt – und nicht am Handy: dort bliebe sonst von der Karte nichts zu sehen
+  const projektWaehlen = (id: string, karteRechts = true) => {
     const z = projekte().find((x) => x.id === id); if (!z) return;
     setWahl({ wert: `p:${id}`, wo: { projekt: id }, titel: projektTitel(z.werte) });
-    p.onWahl(id);
+    if (karteRechts && !handy()) p.onWahl(id);
   };
   const waehlen = (w: string) => {
     if (w.startsWith('p:')) projektWaehlen(w.slice(2));
@@ -76,7 +78,7 @@ function KartenApp(p: Mitte) {
   // vorgewählt: das Projekt, in dem man gerade ist (sonst das erste); die übrigen Baustellen nach und nach
   onMount(() => {
     const start = projekte().find((x) => x.id === projektId()) ?? projekte()[0];
-    if (!wahl() && start) projektWaehlen(start.id);
+    if (!wahl() && start) projektWaehlen(start.id, false);
     void baustellenOrten(projekte().map((x) => x.id));
   });
   const marken = createMemo((): Marke[] => { stand();
