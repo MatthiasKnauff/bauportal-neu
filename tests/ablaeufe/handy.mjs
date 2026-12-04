@@ -3,10 +3,14 @@ const B = 'http://localhost:8000';
 const br = await chromium.launch();
 const ein = await (await br.newContext()).request.post(B + '/api/einrichtung', { data: { name: 'Matthias', anmeldename: 'mk', kennwort: 'ein-langes-kennwort', bueroname: 'GK3 Gesellschaft für Architektur und Sachverständigung mbH', musterprojekt: true } });
 const c = await br.newContext({ ...devices['iPhone 14'] }); const a = await c.newPage();
+const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
 const fehler = []; a.on('pageerror', (e) => fehler.push(e.message));
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor();
-await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).waitFor();
+{ const pw = a.locator('.schwebefenster, [role="dialog"]').filter({ has: a.getByRole('listbox', { name: 'Projekte' }) });
+  ok(await pw.getByRole('button', { name: /Neues Projekt/ }).count() === 0 && await pw.getByRole('button', { name: 'Bearbeiten' }).count() === 0 && !/F2 bearbeiten/.test(await pw.innerText()), 'Handy: Projekte nur wählen – kein Anlegen, kein Bearbeiten'); }
+await a.getByRole('option', { name: /Musterprojekt/ }).click();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Bautagebuch$/ }) }).click();
 console.log('vor dem Fenster', await a.evaluate(() => ({ innen: innerWidth, hoehe: innerHeight, seite: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight, breit: [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 2).slice(0, 6).map((e) => e.className + ':' + Math.round(e.getBoundingClientRect().right)) })));
 await a.getByRole('button', { name: /Tagesbericht/ }).first().click({ timeout: 4000 });

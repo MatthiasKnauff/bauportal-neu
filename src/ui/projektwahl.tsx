@@ -11,6 +11,7 @@ import { rolleId } from '../kern/rechte';
 import { Detailkarte, NeuFenster } from './baukasten/detailkarte';
 import { Schwebefenster } from './baukasten/schwebefenster';
 import { bauherrVon, projektId, setProjektId } from './projekt';
+import { handy } from './unterbau/geraet';
 
 type Filter = 'meine' | 'alle' | 'archiv';
 const adresse = (p: Zeile) => [p.werte.strasse, [p.werte.plz, p.werte.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
@@ -67,7 +68,8 @@ function WahlFenster(p: { unter?: HTMLElement; kartenZusatz: (z: Zeile) => JSX.E
   let rahmen!: HTMLDivElement;
   onMount(() => { const ro = new ResizeObserver(() => setBreit(rahmen.clientWidth > 640)); ro.observe(rahmen); onCleanup(() => ro.disconnect()); });
   // Neue Projekte: nur Rollen, die alle Projekte sehen (wie in der Datenbank)
-  const anlegen = darf('projekt', 'schreiben') && (istAdmin() || sicht.rolle?.[ich().rolle]?.werte.alle_projekte === true);
+  // am Handy nur wählen (wie bisher): Projekte anlegen und bearbeiten gibt es am Rechner
+  const anlegen = !handy() && darf('projekt', 'schreiben') && (istAdmin() || sicht.rolle?.[ich().rolle]?.werte.alle_projekte === true);
   onMount(() => { if (anlegen) ruf<{ ordner: string[] }>('/api/ablage/ordner').then((r) => setOrdner(r.ordner)).catch(() => { /* Ablage nicht eingerichtet */ }); });
 
   const passt = (x: Zeile) => { const t = [x.werte.nummer, x.werte.name, x.werte.strasse, x.werte.plz, x.werte.ort, bauherrVon(x.werte, sicht.kontakt)].join(' ').toLowerCase(); return q().trim().toLowerCase().split(/\s+/).every((w) => t.includes(w)); };
@@ -107,7 +109,7 @@ function WahlFenster(p: { unter?: HTMLElement; kartenZusatz: (z: Zeile) => JSX.E
     if (e.key === 'ArrowDown') { e.preventDefault(); setSel((i) => Math.min(n - 1, i + 1)); rollen(); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((i) => Math.max(0, i - 1)); rollen(); }
     else if (e.key === 'Enter' && gewaehlt()) { e.preventDefault(); waehlen(gewaehlt()!); }
-    else if (e.key === 'F2' && gewaehlt()) { e.preventDefault(); setBearbeiten(gewaehlt()!.id); }
+    else if (e.key === 'F2' && gewaehlt() && !handy()) { e.preventDefault(); setBearbeiten(gewaehlt()!.id); }
   };
   let liste!: HTMLDivElement;
   const rollen = () => queueMicrotask(() => liste.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }));
@@ -134,10 +136,10 @@ function WahlFenster(p: { unter?: HTMLElement; kartenZusatz: (z: Zeile) => JSX.E
                   onClick={() => waehlen(x)} onMouseMove={() => { if (!bearbeiten()) setSel(reihe().indexOf(x)); }}>
                   <button type="button" class="pw-stern" classList={{ an: fav(x.id) }} aria-label={fav(x.id) ? 'Favorit entfernen' : 'Als Favorit oben anheften'}
                     onClick={(e) => { e.stopPropagation(); merken(x.id, { favorit: !fav(x.id) }); }}>{fav(x.id) ? '★' : '☆'}</button>
-                  <b>{String(x.werte.nummer ?? '')}</b>
+                  <Show when={x.werte.nummer}><b>{String(x.werte.nummer)}</b></Show>
                   <span class="pw-name">{String(x.werte.name ?? '')}<Show when={x.werte.ort}><small> · {String(x.werte.ort)}</small></Show>
                     <Show when={filter() !== 'meine' && !mein(x.id)}><small title="Projekt anderer Bauleiter:innen"> 👥</small></Show></span>
-                  <button type="button" class="knopf still klein" aria-label="Bearbeiten" title="Bearbeiten (F2)" onClick={(e) => { e.stopPropagation(); setBearbeiten(x.id); }}>✎</button>
+                  <Show when={!handy()}><button type="button" class="knopf still klein" aria-label="Bearbeiten" title="Bearbeiten (F2)" onClick={(e) => { e.stopPropagation(); setBearbeiten(x.id); }}>✎</button></Show>
                 </div>
               )}</For>
             </>}</For>
@@ -147,7 +149,7 @@ function WahlFenster(p: { unter?: HTMLElement; kartenZusatz: (z: Zeile) => JSX.E
               <For each={freieOrdner()}>{(n) => <button type="button" class="pw-zeile pw-ordner" onClick={() => ausOrdner(n)}>＋ {n}</button>}</For>
             </Show>
           </div>
-          <small class="still-text">↑↓ wählen · Enter öffnen · F2 bearbeiten</small>
+          <Show when={!handy()}><small class="still-text">↑↓ wählen · Enter öffnen · F2 bearbeiten</small></Show>
         </div>
         <Show when={bearbeitet()}>{(z) => (
           <div class="pw-einstellungen">
