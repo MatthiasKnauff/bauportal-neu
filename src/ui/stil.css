@@ -687,7 +687,7 @@ td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb,
   .kopf .kopf-undo { display: inline-flex; }
   .st-handy .st-rund { display: none; }   /* Startseite: ↶ ↷ stehen am Handy oben im Kopf */
   .apps-liste { position: fixed; left: calc(8 * var(--px)); right: calc(8 * var(--px)); width: auto; top: calc(var(--kopf-h, calc(52 * var(--px))) + calc(4 * var(--px))); }
-  .apps-liste .apps-raster { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .apps-liste .apps-raster { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; }   /* am Handy kompakt: vier je Zeile */
   .kopf-rund { width: calc(32 * var(--px)); height: calc(32 * var(--px)); }
   .handyleiste { display: grid; flex: none; border-top: 1px solid var(--rand); background: var(--flaeche); padding-bottom: env(safe-area-inset-bottom); }
   .handyleiste button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: calc(6 * var(--px)) 2px; border: 0; background: none; font-size: calc(11 * var(--px)); color: var(--text-still); cursor: pointer; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1043,6 +1043,11 @@ details.feldgruppe > summary { cursor: pointer; font-weight: 600; padding: calc(
 .apps-tab { position: absolute; top: calc(4 * var(--px)); right: calc(4 * var(--px)); width: calc(14 * var(--px)); height: calc(14 * var(--px)); clip-path: polygon(0 0, 100% 0, 100% 100%); background: color-mix(in srgb, var(--auf-kopf) 35%, transparent); border-radius: 0 calc(4 * var(--px)) 0 0; }
 .apps-tab:hover, .apps-tab:focus-visible { background: var(--akzent); outline: none; }
 .apps-zelle .apps-eintrag.an + .apps-tab { background: var(--akzent); }
+@media (max-width: 820px) {   /* App-Raster am Handy kompakt (Wunsch 04.12.2026): vier je Zeile, kleinere Symbole */
+  .menue-liste .apps-eintrag { padding: calc(6 * var(--px)) 1px; gap: calc(4 * var(--px)); font-size: calc(11 * var(--px)); }
+  .apps-eintrag .app-symbol { width: calc(38 * var(--px)); height: calc(38 * var(--px)); }
+  .apps-tab { display: none; }   /* „in neuem Tab“ gibt es am Handy nicht */
+}
 .schwebefenster .pw { flex: 1; min-width: 0; padding: calc(12 * var(--px)); min-height: 0; }
 .schwebefenster .pw-liste { max-height: none; }
 .pw-einstellungen { width: calc(420 * var(--px)); flex: none; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: calc(6 * var(--px)); }
@@ -1205,7 +1210,8 @@ html[data-verlauf="licht"]:not([data-rahmen="verlauf"]) :is(.platz-links, .platz
 html[data-verlauf="zwei"]:not([data-rahmen="verlauf"]) :is(.platz-links, .platz-mitte, .karte, .menueleiste, .bt-karte, .kachel, .sw, .kachelliste-eintrag, .aufbau-kachel, .blatt, .ph-karte) { background-image: linear-gradient(145deg, color-mix(in srgb, var(--vf) 13%, var(--flaeche)) 0%, var(--flaeche) 45%, color-mix(in srgb, #4f8cff 11%, var(--flaeche)) 100%); }
 /* Fenster im Mac-Stil: Leuchtrand im Feld, Menüs mit Milchglas, drei Punkte in Akzentfarbe im Fenstertitel (Zierde) */
 html[data-fenster="mac"] :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus-visible { outline: none; box-shadow: 0 0 0 calc(3 * var(--px)) color-mix(in srgb, var(--akzent) 45%, transparent), inset 0 0 0 1px var(--akzent); }
-html[data-fenster="mac"] :is(.menue-liste, .kontextmenue, .auswahlliste-fenster) { background: color-mix(in srgb, var(--flaeche) 86%, transparent); backdrop-filter: blur(calc(18 * var(--px))) saturate(1.4); }
+/* das App-Raster bleibt dunkel wie die Kopfleiste (eigene Fläche, .menue-liste.apps-liste) */
+html[data-fenster="mac"] :is(.menue-liste:not(.apps-liste), .kontextmenue, .auswahlliste-fenster) { background: color-mix(in srgb, var(--flaeche) 86%, transparent); backdrop-filter: blur(calc(18 * var(--px))) saturate(1.4); }
 /* nur im Mac-Stil, bei festen und beweglichen Fenstern gleich (02.12.2026) */
 html[data-fenster="mac"] .schwebefenster-kopf::before { content: ''; flex: none; height: calc(10 * var(--px)); width: calc(51 * var(--px)); margin-right: calc(10 * var(--px)); background: radial-gradient(circle, var(--akzent) calc(4.5 * var(--px)), transparent calc(5 * var(--px))) 0 0 / calc(17 * var(--px)) calc(10 * var(--px)) repeat-x; }
 html[data-fenster="mac"] .fenster::before { content: ''; flex: none; height: calc(10 * var(--px)); width: calc(51 * var(--px)); margin: calc(14 * var(--px)) 0 calc(-4 * var(--px)) calc(16 * var(--px)); background: radial-gradient(circle, var(--akzent) calc(4.5 * var(--px)), transparent calc(5 * var(--px))) 0 0 / calc(17 * var(--px)) calc(10 * var(--px)) repeat-x; }
