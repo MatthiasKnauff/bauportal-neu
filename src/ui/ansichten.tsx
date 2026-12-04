@@ -95,7 +95,7 @@ import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { indexHeute } from '../module/kataloge/umrechnung';
 import { Balkenplan } from './balkenplan';
 import { PlanAblauf } from './planablauf';
-import { katalogAusProjekten } from './katalogausprojekten';
+import { MehrfachHinweis, katalogAusProjekten } from './katalogausprojekten';
 import { DauerGelernt, VorgaengerGelernt } from './dauergelernt';
 import { tabelleEinlesen } from './baukasten/tabelleeinlesen';
 import { GewerkeFirmen } from './gewerke';
@@ -591,7 +591,7 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
   'bauzeitenplan.abhaengigkeiten': { mitte: (m) => <KatalogNetz {...m} />, sucheInMitte: true, detailsHinweis: 'Eine Leistung anklicken – hier steht dann ihre Karte.' },
   // wie bisher „↺ Zurücksetzen …“: Leistungen des Katalogs zurück auf den Stand ab Werk (eigene Einträge bleiben) – nur Administrator:innen
   // dazu wie bisher „Aus Projekten …“ und Import (Excel/CSV über den Baustein „Tabelle einlesen“)
-  'bauzeitenplan.leistungen': { knoepfe: () => [
+  'bauzeitenplan.leistungen': { oben: () => <MehrfachHinweis />, knoepfe: () => [
     ...(darf('leistungsvorlage', 'schreiben') ? [{ titel: 'Aus Projekten …', zeichen: 'import', gruppe: 'Katalog', tun: () => katalogAusProjekten() }] : []),
     ...(istAdmin() ? [{ titel: 'Zurücksetzen …', zeichen: 'zurueck', gruppe: 'Katalog', tun: () => katalogZuruecksetzen('leistungen', 'Leistungen für den Bauzeitenplan') }] : []),
     ...(darf('leistungsvorlage', 'schreiben') ? [{ titel: 'Import', zeichen: 'datei_hoch', gruppe: 'Datei', rechts: true, tun: () => tabelleEinlesen({ modell: modell('leistungsvorlage'),
