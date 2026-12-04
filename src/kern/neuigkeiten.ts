@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-04-bauantrag-vier', zeit: '2026-12-04T02:00', stand: 'NEU', app: 'bauantrag', ansicht: 'verfahren', titel: 'Bauantrag in vier Schritten',
+  { id: '2026-12-04-bauantrag-vier', zeit: '2026-12-04T02:00', stand: '26a1017', app: 'bauantrag', ansicht: 'verfahren', titel: 'Bauantrag in vier Schritten',
     text: 'Der Ablauf oben folgt jetzt der Arbeit: 1 Formulare wählen · 2 Ausfüllen (darin Beteiligte, Grundstück, Vorhaben & Kenndaten, Angaben der Vordrucke – als eigene Leiste über den Angaben) · 3 Dokumente (Bauvorlagen) · 4 Ausdruck (Prüfen, Ausfertigungen, Anschreiben, PDF). Rot mit Zahl, wo Pflichtangaben fehlen; links dieselbe Gliederung.' },
   { id: '2026-12-04-details-fenster', zeit: '2026-12-04T02:40', stand: '262f128', titel: 'Rechte Seite im eigenen Fenster',
     text: 'Die rechte Seite im eigenen Browserfenster (⧉ – z. B. auf dem zweiten Bildschirm) zeigt jetzt den Reiter, aus dem sie geöffnet wurde (z. B. „Planung“ im Bauzeitenplan – vorher blieb sie leer), sieht aus wie rechts im Bauportal und folgt immer der Wahl dort. Solange das Fenster offen ist, ersetzt es die rechte Seite; schließt du es, ist sie wieder da.' },
