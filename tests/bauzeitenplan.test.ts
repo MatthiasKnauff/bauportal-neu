@@ -240,3 +240,23 @@ test('Druck nach Detail: grob nur die obersten Gruppen, mittel die innersten Gru
   assert.equal(ids('mittel'), 'A A1 A2 B e');
   assert.equal(ids('fein'), 'A A1 a b A2 c B d e');
 });
+
+test('Leistungskatalog lernt die Dauer aus den Plänen (Ist ÷ Vorschlag, ab 2 Plänen, Median, nur Grund „Leistung“)', async () => {
+  const { dauerGelernt, richtdauerVorschlag, katalogVon } = await import('../src/module/bauzeitenplan/lernen');
+  const v = (id: string, plan: string, w: Record<string, unknown>) => ({ id, werte: { kennung: 'assistent:estrich@-1', version: plan, vorschlag: 10, ...w } as never });
+  const liste = [
+    v('a', 'p1', { dauer: 12 }),                                              // von Hand länger: 1,2
+    v('b', 'p1', { dauer: 15 }),                                              // derselbe Plan zählt nur einmal
+    v('c', 'p2', { dauer: 10, ueberzug: 4, ueberzug_grund: 'leistung' }),     // später fertig, lag an der Leistung: 1,4
+    v('d', 'p3', { dauer: 10, ueberzug: 5, ueberzug_grund: 'wetter' }),       // Wetter zählt nicht
+    v('e', 'p4', { dauer: 10 }),                                              // wie vorgeschlagen: nichts gelernt
+    { id: 'f', werte: { kennung: 'assistent:_grp:roh@-1', version: 'p1', vorschlag: 3, dauer: 9 } as never },   // Gruppe: nie
+  ];
+  assert.equal(katalogVon(liste[5]!), null);
+  const g = dauerGelernt(liste, (x) => String(x.werte.version));
+  assert.deepEqual(g.get('estrich'), [1.2, 1.4]);
+  assert.deepEqual(richtdauerVorschlag(10, g.get('estrich')), { dauer: 13, faktor: 1.3, plaene: 2 });
+  assert.equal(richtdauerVorschlag(10, [1.2]), null, 'erst ab zwei Plänen');
+  assert.equal(richtdauerVorschlag(10, [1.02, 1.03]), null, 'gerundet keine Änderung');
+  assert.equal(dauerGelernt(liste, () => null).size, 0, 'ohne Plan (nicht die gültige Version) zählt nichts');
+});

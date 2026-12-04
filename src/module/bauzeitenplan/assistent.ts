@@ -319,7 +319,7 @@ export function assistent(k0: Katalog, a: Angaben) {
         const t = l.filter((x) => x.ph === ph.k);
         if (!t.length) continue;
         zeile(`_grp:${ph.k}@${blk}`, '_grp', blk, { name: ph.n, ebene });
-        for (const x of t) zeile(`${x.id}@${x.sc === 'bau' ? -1 : blk < 0 ? 0 : blk}`, x.id, x.sc === 'bau' ? -1 : blk < 0 ? 0 : blk, { name: x.n, ebene: ebene + 1, dauer: x.vb ? teilDauer(x) : dauer(x.id), gewerk: x.gw, notiz: x.info, abschnitt: ph.n, teil: teilName });
+        for (const x of t) zeile(`${x.id}@${x.sc === 'bau' ? -1 : blk < 0 ? 0 : blk}`, x.id, x.sc === 'bau' ? -1 : blk < 0 ? 0 : blk, { name: x.n, ebene: ebene + 1, dauer: x.vb ? teilDauer(x) : dauer(x.id), ...(x.vb ? {} : { vorschlag: dauer(x.id) }), gewerk: x.gw, notiz: x.info, abschnitt: ph.n, teil: teilName });
       }
     };
     if (!mehr) gruppen(liste, -1, 0);

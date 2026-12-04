@@ -65,6 +65,7 @@ export const vorgang: ObjektModell = {
     { name: 'reihe', titel: 'Reihenfolge', art: 'zahl', verborgen: true },
     { name: 'ebene', titel: 'Gliederungsebene', art: 'zahl', verborgen: true },
     { name: 'kennung', titel: 'Kennung (Übernahme, Assistent)', art: 'text', verborgen: true },
+    { name: 'vorschlag', titel: 'Dauer laut Planungsassistent', art: 'zahl', verborgen: true },   // für das Lernen des Leistungskatalogs (lernen.ts)
     { name: 'master', titel: 'Master (hat Kopien)', art: 'ja_nein', verborgen: true },
     { name: 'kopie_von', titel: 'Kopie von (Gegenstück im Master)', art: 'text', verborgen: true },
   ],
@@ -97,6 +98,7 @@ export const leistungsvorlage: ObjektModell = {
     { name: 'dauer', titel: 'Richtdauer in Arbeitstagen', art: 'zahl', inListe: true, breite: 100, gruppe: 'Dauer' },
     { name: 'fest', titel: 'Dauer nicht hochrechnen', art: 'ja_nein', gruppe: 'Dauer' },
     { name: 'meilenstein', titel: 'Meilenstein', art: 'ja_nein', gruppe: 'Dauer' },
+    { name: 'nicht_lernen', titel: 'Aus den Plänen keine Dauer mehr vorschlagen', art: 'ja_nein', gruppe: 'Dauer' },
     { name: 'bezugsgroesse', spalte: true, titel: 'Menge aus', art: 'auswahl', gruppe: 'Dauer', optionen: [{ wert: '', titel: '–' }, { wert: 'wf', titel: 'Wohnfläche' }, { wert: 'bgf', titel: 'Brutto-Grundfläche' }, { wert: 'gr', titel: 'Grundfläche' }, { wert: 'fas', titel: 'Fassadenfläche' }, { wert: 'dach', titel: 'Dachfläche' }, { wert: 'wand', titel: 'Wandfläche innen' }, { wert: 'u', titel: 'Umfang' }, { wert: 'g', titel: 'Geschosse' }] },
     { name: 'leistungswert', spalte: true, titel: 'Leistung je Kolonne und Tag', art: 'zahl', gruppe: 'Dauer' },
     { name: 'kolonnen', titel: 'höchstens Kolonnen', art: 'zahl', gruppe: 'Dauer' },

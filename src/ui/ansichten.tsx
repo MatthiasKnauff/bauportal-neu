@@ -96,6 +96,7 @@ import { indexHeute } from '../module/kataloge/umrechnung';
 import { Balkenplan } from './balkenplan';
 import { PlanAblauf } from './planablauf';
 import { katalogAusProjekten } from './katalogausprojekten';
+import { DauerGelernt } from './dauergelernt';
 import { tabelleEinlesen } from './baukasten/tabelleeinlesen';
 import { GewerkeFirmen } from './gewerke';
 import { springeZu } from './sprung';
@@ -514,6 +515,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
   vorgang: { mitte: (m) => <Balkenplan {...m} />, kartenEinschub: { Termine: (z) => <Abhaengigkeiten vorgang={z} /> },
     // Doppelklick: „Leistungsinformationen“ wie bisher (bisher 640 × 520 bei kleineren Feldern – hier 720 × 640, Reiter Allgemein · Vorgänger · Abschnitte · Notizen)
     fensterGroesse: { breite: 720, hoehe: 640 }, fensterReiter: (z) => leistungReiter(z) },
+  leistungsvorlage: { kartenEinschub: { dauer: (z) => <DauerGelernt vorlage={z} /> } },   // gelernte Dauer gleich unter der Richtdauer
   ki_anbindung: { kartenZusatz: (z) => <KiEinrichten anbindung={z} /> },
   pruefzugang: { kartenZusatz: (z) => <PruefSchluessel zugang={z} /> },
   benutzer: {

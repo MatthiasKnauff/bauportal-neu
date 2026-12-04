@@ -514,6 +514,7 @@ a.knopf { display: inline-flex; align-items: center; text-decoration: none; colo
 .ordnerliste li { border-bottom: 1px solid var(--rand); } .ordnerliste li:last-child { border-bottom: 0; } .ordnerliste li.still-text { padding: calc(10 * var(--px)); }
 .ordnerliste button { width: 100%; text-align: left; min-height: calc(38 * var(--px)); padding: 0 calc(12 * var(--px)); border: 0; background: transparent; cursor: pointer; } .ordnerliste button:hover { background: var(--still-hell); }
 .hinweis-kasten { background: var(--warn-hell); border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--flaeche)); border-radius: calc(calc(8 * var(--px)) * var(--rund)); padding: calc(8 * var(--px)) calc(12 * var(--px)); margin: 0; font-size: calc(13 * var(--px)); }
+.knopfreihe { display: flex; gap: calc(6 * var(--px)); flex-wrap: wrap; margin-top: calc(6 * var(--px)); }   /* Knöpfe unter einem Hinweis (allgemein) */
 .neues-lv-kopf { align-items: end; gap: calc(12 * var(--px)); } .neues-lv-kopf > :first-child { flex: 2; } .neues-lv-nr { width: calc(90 * var(--px)); }
 .neues-lv-wege { display: grid; grid-template-columns: 1fr 1fr; gap: calc(8 * var(--px)); margin: calc(12 * var(--px)) 0; } .neues-lv-wege > .still-text { grid-column: 1 / -1; }
 .neues-lv-weg { display: grid; grid-template-columns: auto 1fr; column-gap: calc(8 * var(--px)); padding: calc(10 * var(--px)) calc(12 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); cursor: pointer; }
