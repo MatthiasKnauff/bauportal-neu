@@ -8,9 +8,15 @@ export interface Ebene {
   /** über dem Luftbild durchsichtig */ durchsichtig: boolean; vorgabe: boolean; quelle: string;
   /** anderer Kartendienst (Entscheidung 04.12.2026): bkg – Bundesamt für Kartographie und Geodäsie; bplan – die Dienste der Städte, im Büro hinterlegt */
   basis?: 'bkg' | 'bplan';
+  /** nur bis zu diesem Maßstab sichtbar (Meter je Bildpunkt; der Dienst liefert darüber nichts, z. B. Kataster bis 1:5 500) */
+  bis?: number;
+  /** blass gezeigt – als ruhiger Hintergrund unter farbigen Ebenen */
+  blass?: boolean;
 }
 /** Reihenfolge = von unten nach oben. Zuerst Kataster (Entscheidung 30.11.2026). */
 export const EBENEN: Ebene[] = [
+  // blasse Grundkarte (DTK schwarz-weiß, hell gezeigt): Hintergrund für farbige Ebenen; erscheint von selbst, wenn sonst nichts deckt
+  { id: 'blass', titel: 'Blasse Karte (Hintergrund)', dienst: '/geobasis/wms_nw_dtk', layer: 'nw_dtk_sw', format: 'image/png', durchsichtig: false, vorgabe: false, blass: true, quelle: 'Geobasis NRW, DTK' },
   // Grundkarte für die Übersicht (App „Karte“): Topographische Karte, in allen Maßstäben
   { id: 'karte', titel: 'Topographische Karte', dienst: '/geobasis/wms_nw_dtk', layer: 'nw_dtk_col', format: 'image/png', durchsichtig: false, vorgabe: false, quelle: 'Geobasis NRW, DTK' },
   { id: 'luftbild', titel: 'Luftbild', dienst: '/geobasis/wms_nw_dop', layer: 'nw_dop_rgb', format: 'image/jpeg', durchsichtig: false, vorgabe: false, quelle: 'Geobasis NRW, DOP' },
@@ -24,7 +30,7 @@ export const EBENEN: Ebene[] = [
   { id: 'bodenrichtwert', titel: 'Bodenrichtwerte', dienst: '/boris/wms_nw_brw', layer: '2,3,5,6,8,9,11,12,14,15,17,18,20,21', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'BORIS-NRW' },
   // Bebauungspläne gibt es nur je Stadt: die Dienste stehen im Büro (Verwaltung → Büro → Kartendienste), Adresse und Layer kommen von dort
   { id: 'bplan', titel: 'Bebauungspläne (Dienste der Städte)', basis: 'bplan', dienst: '', layer: '', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'Bebauungspläne der Städte – keine Rechtsauskunft' },
-  { id: 'kataster', titel: 'Kataster (Flurstücke, Gebäude)', dienst: '/geobasis/wms_nw_alkis', layer: 'adv_alkis_flurstuecke,adv_alkis_gebaeude', format: 'image/png', durchsichtig: true, vorgabe: true, quelle: 'Geobasis NRW, ALKIS' },
+  { id: 'kataster', titel: 'Kataster (Flurstücke, Gebäude)', dienst: '/geobasis/wms_nw_alkis', layer: 'adv_alkis_flurstuecke,adv_alkis_gebaeude', format: 'image/png', durchsichtig: true, vorgabe: true, bis: 1.5, quelle: 'Geobasis NRW, ALKIS' },
 ];
 export const ebene = (id: string) => EBENEN.find((x) => x.id === id);
 
@@ -104,3 +110,32 @@ export function getMapBei(adresse: string, layer: string, a: Ausschnitt, b: numb
   for (const [k, v] of Object.entries({ SERVICE: 'WMS', VERSION: '1.3.0', REQUEST: 'GetMap', LAYERS: layer, STYLES: '', CRS: 'EPSG:25832', BBOX: a.join(','), WIDTH: String(b), HEIGHT: String(h), FORMAT: 'image/png', TRANSPARENT: 'TRUE' })) u.searchParams.set(k, v);
   return u.toString();
 }
+
+/** Ist die Ebene bei diesem Maßstab zu sehen? */
+export const sichtbar = (e: Ebene, mpp: number) => !e.bis || mpp <= e.bis;
+/** Die Bilder von unten nach oben: in der gewählten Reihenfolge die eingeschalteten und bei diesem Maßstab sichtbaren Ebenen; deckt keine
+ *  davon (alles durchsichtig oder nichts an), liegt die blasse Karte darunter – so ist nie nur Leere zu sehen. */
+export function schichten(reihe: string[], an: Set<string>, mpp: number): Ebene[] {
+  const L = reihe.map(ebene).filter((e): e is Ebene => !!e && an.has(e.id) && sichtbar(e, mpp));
+  const deckt = L.some((e) => !e.durchsichtig);
+  return deckt ? L : [ebene('blass')!, ...L.filter((e) => e.id !== 'blass')];
+}
+/** Reihenfolge aus dem Gespeicherten: bekannte Ebenen in dieser Folge, neue (später dazugekommene) an ihrer Stelle ab Werk. */
+export function reiheLesen(gemerkt: unknown): string[] {
+  const g = Array.isArray(gemerkt) ? gemerkt.filter((x): x is string => typeof x === 'string' && !!ebene(x)) : [];
+  const rest = EBENEN.map((e) => e.id).filter((id) => !g.includes(id));
+  const aus = [...g];
+  for (const id of rest) { const i = EBENEN.findIndex((e) => e.id === id), vor = EBENEN.slice(0, i).map((e) => e.id).filter((x) => aus.includes(x)).pop(); aus.splice(vor ? aus.indexOf(vor) + 1 : 0, 0, id); }
+  return aus;
+}
+/** Legende eines Layers aus den Fähigkeiten (GetCapabilities) des Dienstes: die erste LegendURL des Layers, sonst null. */
+export function legendeAus(xml: string, layer: string): string | null {
+  const i = xml.search(new RegExp(`<Name>\\s*${layer.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*</Name>`));
+  if (i < 0) return null;
+  const rest = xml.slice(i), ende = rest.search(/<Layer[\s>]|<\/Layer>/);
+  const teil = ende < 0 ? rest : rest.slice(0, ende);
+  const m = /<LegendURL[\s\S]*?xlink:href="([^"]+)"/.exec(teil);
+  return m ? m[1]!.replace(/&amp;/g, '&') : null;
+}
+/** GetLegendGraphic (wenn der Dienst keine LegendURL nennt). */
+export const getLegend = (basis: string, e: Ebene, layer: string) => `${basis}${e.dienst}?${new URLSearchParams({ SERVICE: 'WMS', VERSION: '1.3.0', REQUEST: 'GetLegendGraphic', LAYER: layer, FORMAT: 'image/png', SLD_VERSION: '1.1.0' })}`;

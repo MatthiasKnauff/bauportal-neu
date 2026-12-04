@@ -5,7 +5,7 @@
 // und dann nur die Anschrift – kein Name.
 import { Show, createEffect, createMemo, createSignal, onMount } from 'solid-js';
 import { STUFEN } from '../kern/grundstueckskarte';
-import { GrundstueckWerte, Karte, ebenenWahl, type Marke } from './grundstueckskarte';
+import { GrundstueckWerte, Karte, ebenenWahl, karteAlsPdf, type Ansicht, type Marke } from './grundstueckskarte';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Seitenliste, type SeitenAbschnitt } from './baukasten/seitenliste';
 import type { Anpassung, Mitte } from './baukasten/anpassung';
@@ -14,7 +14,7 @@ import { ruf } from './unterbau/api';
 import { holen, merken } from './unterbau/speicher';
 import { projektId } from './projekt';
 
-type Wo = { projekt?: string; anschrift?: string };
+type Wo = { projekt?: string; anschrift?: string; punkt?: { e: number; n: number } };
 type Punkt = { e: number; n: number };
 const t = (v: unknown) => String(v ?? '').trim();
 const anschrift = (w: Record<string, unknown>) => [t(w.strasse), [t(w.plz), t(w.ort)].filter(Boolean).join(' ')].filter(Boolean).join(', ');
@@ -65,9 +65,13 @@ function KartenApp(p: Mitte) {
     else if (w.startsWith('k:')) { const k = kontakte().find((x) => x.id === w.slice(2)); if (k) { setWahl({ wert: w, wo: { anschrift: anschrift(k.werte) }, titel: t(k.werte.name) }); p.onWahl(null); } }
   };
   const frei = (text: string) => { setWahl({ wert: '', wo: { anschrift: text }, titel: text }); p.onWahl(null); };
+  // Klick auf eine Stelle der Karte (Wunsch 04.12.2026): diese Stelle wählen – Werte dazu, die Karte bleibt, wo sie ist
+  const stelle = (pt: Punkt) => { setWahl({ wert: '', wo: { punkt: pt }, titel: 'angeklickte Stelle' }); p.onWahl(null); };
+  const [ansicht, setAnsicht] = createSignal<Ansicht | null>(null);
 
   // der gewählte Ort: Punkt holen, dorthin; Fehler (nicht gefunden, nicht in NRW) stehen über der Karte
   createEffect(() => { const w = wahl(); if (!w) return; setFehler('');
+    if (w.wo.punkt) { setZiel(w.wo.punkt); return; }
     ruf<Punkt>('/api/grundstueck/ort', w.wo).then((m) => { if (wahl() === w) { setZiel(m); setMitte(m); } }, (e: Error) => { if (wahl() === w) { setZiel(null); setFehler(e.message); } }); });
   // vorgewählt: das Projekt, in dem man gerade ist (sonst das erste); die übrigen Baustellen nach und nach
   onMount(() => {
@@ -91,19 +95,24 @@ function KartenApp(p: Mitte) {
         <span class="luecke" />
         <span class="still-text klein-text">{marken().filter((m) => m.id).length} von {projekte().length} Baustellen auf der Karte</span>
       </div>
-      <eb.Wahl />
       <Show when={fehler()}><p class="feld-fehler">{fehler()}</p></Show>
       <div class="gk">
         <div class="gk-links">
           <Show when={mitte()} fallback={<div class="gk-karte gk-leer"><p class="still-text">{wahl() ? 'Der Ort wird gesucht …' : 'Oben eine Anschrift eingeben oder ein Projekt bzw. eine Adresse wählen.'}</p></div>}>
-            <Karte mitte={mitte()!} marken={marken()} ziel={ziel() ?? undefined} stufe={Math.min(stufe(), STUFEN.length - 1)} an={eb.an()} onMitte={setMitte} onStufe={stufeSetzen}
-              onMarke={(id) => { if (id) projektWaehlen(id); }} />
+            <Karte mitte={mitte()!} marken={marken()} ziel={ziel() ?? undefined} stufe={Math.min(stufe(), STUFEN.length - 1)} an={eb.an()} reihe={eb.reihe()} onMitte={setMitte} onStufe={stufeSetzen}
+              onMarke={(id) => { if (id) projektWaehlen(id); }} onPunkt={stelle} onAnsicht={setAnsicht} />
           </Show>
-          {eb.quelle()}
+          {eb.quelle(ansicht()?.mpp ?? STUFEN[stufe()]!)}
         </div>
-        <Show when={wahl() && ziel()} fallback={<div class="gk-werte"><h3>Werte</h3><p class="still-text">{fehler() ? '' : 'Noch kein Ort gewählt.'}</p></div>}>
-          <GrundstueckWerte wo={wahl()!.wo} onEbene={(id) => eb.schalten(id, true)} />
-        </Show>
+        <div class="gk-rechts">
+          <Show when={wahl() && ziel()} fallback={<div class="gk-werte"><h3>Werte</h3><p class="still-text">{fehler() ? '' : 'Noch kein Ort gewählt – oben suchen oder in die Karte klicken.'}</p></div>}>
+            <GrundstueckWerte wo={wahl()!.wo} onEbene={(id) => eb.schalten(id, true)} />
+          </Show>
+          <div class="gk-knoepfe"><button type="button" class="knopf klein" disabled={!ansicht()} onClick={() => void karteAlsPdf({ ansicht: ansicht()!, reihe: eb.reihe(), an: eb.an(),
+            titel: `Karte ${wahl()?.titel ?? ''}`.trim(), wo: wahl()?.wo, punkt: ziel() ?? undefined })}>PDF / Drucken</button></div>
+          <h3>Ebenen</h3>
+          <eb.Liste mpp={ansicht()?.mpp ?? STUFEN[stufe()]!} />
+        </div>
       </div>
     </div>
   );

@@ -59,6 +59,23 @@ await a.getByRole('checkbox', { name: /Starkregen/ }).check(); await a.waitForTi
 ok(gefragt.some((x) => x.includes('/wms_starkregen') && x.includes('nw_tiefe_agw') && /CRS=EPSG:25832/.test(x)), 'Starkregen: Hinweiskarte des BKG (Überflutungstiefe NRW) geholt');
 await a.getByRole('checkbox', { name: /Bebauungspläne/ }).check(); await a.waitForTimeout(300);
 ok(await a.locator('.kt .gk-bild[alt^="Bebauungspläne (Dienste der Städte): Metropole Ruhr"]').count() === 1, 'Bebauungspläne: ohne Eintrag im Büro die Übersicht Metropole Ruhr (RVR)');
+// Ebenen unter den Werten, mit Legende; Drag & Drop schichtet um (Wunsch 04.12.2026)
+ok(await a.locator('.kt .gk-rechts .gk-ebenen > li').count() >= 10, 'Ebenen stehen rechts unter den Werten');
+ok(gefragt.some((x) => /GetCapabilities/i.test(x)) || await a.locator('.kt .gk-legende img').count() >= 1, 'Legende: eingeschaltete Ebenen holen ihre Legende');
+{ const alt0 = await a.locator('.kt .gk-karte .gk-bild').evaluateAll((L) => L.map((x) => x.getAttribute('alt')));
+  const von = a.locator('.kt .gk-ebenen > li', { hasText: 'Topographische Karte' }), nach = a.locator('.kt .gk-ebenen > li').first();
+  const v = await von.boundingBox(), z = await nach.boundingBox();
+  await a.mouse.move(v.x + 6, v.y + v.height / 2); await a.mouse.down(); await a.mouse.move(v.x + 6, z.y + 2, { steps: 8 }); await a.mouse.up(); await a.waitForTimeout(600);
+  const alt1 = await a.locator('.kt .gk-karte .gk-bild').evaluateAll((L) => L.map((x) => x.getAttribute('alt')));
+  ok(/Topographische Karte/.test(await a.locator('.kt .gk-ebenen > li').first().innerText()) && alt1.at(-1) === 'Topographische Karte', `Drag & Drop: Topographische Karte jetzt oben (${alt0.join(', ')} → ${alt1.join(', ')})`); }
+// Klick auf eine Stelle der Karte wählt sie (Werte dazu)
+{ const k = await a.locator('.kt .gk-karte').boundingBox(); const n0 = gefragt.length;
+  await a.mouse.click(k.x + 40, k.y + 60); await a.waitForTimeout(800);
+  ok(/angeklickte Stelle/.test(await a.locator('.kt').innerText()) && gefragt.slice(n0).some((x) => /alkis|GetFeatureInfo/.test(x)), 'Klick in die Karte: diese Stelle gewählt, Werte abgefragt'); }
+// PDF / Drucken: Seite mit Karte, Legende, Werten
+{ const r = await a.request.post('http://localhost:8000/api/grundstueck/pdf', { data: { projekt: (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte.projekt.find((x) => /Musterprojekt/.test(x.werte.name)).id,
+    bbox: '361800,5701850,362200,5702150', titel: 'Karte Test', ebenen: [{ id: 'blass' }, { id: 'kataster' }] } });
+  ok(r.status() === 200 && /pdf/.test(r.headers()['content-type'] ?? ''), 'PDF / Drucken: der Server liefert das PDF (' + r.status() + ')'); }
 await a.screenshot({ path: '/tmp/pruef/karte.png' });
 ok(!fehler.length, 'keine JS-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
 await br.close(); srv.close();

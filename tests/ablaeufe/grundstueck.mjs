@@ -44,7 +44,7 @@ ok(/420 €\/m²/.test(werte) && /Stichtag 01\.01\.2026/.test(werte), 'Bodenrich
 ok(/Höhendienst|nicht erreichbar|Fehler/.test(werte), 'Höhe nicht da: Hinweis statt Abbruch');
 ok(await d.getByRole('checkbox', { name: /Kataster/ }).isChecked() && !(await d.getByRole('checkbox', { name: 'Luftbild' }).isChecked()), 'Kataster eingeschaltet, Luftbild aus');
 await d.locator('.gk-bild').first().waitFor();
-ok(await d.locator('.gk-bild').count() === 1, 'ein Bild: Kataster');
+ok(await d.locator('.gk-bild').count() === 2 && (await d.locator('.gk-bild').first().getAttribute('alt')) === 'Blasse Karte (Hintergrund)', 'Kataster allein: blasse Karte darunter (nie nur Leere)');
 await d.getByRole('checkbox', { name: 'Luftbild' }).check(); await a.waitForTimeout(400);
 ok(await d.locator('.gk-bild').count() === 2 && (await d.locator('.gk-bild').first().getAttribute('alt')) === 'Luftbild', 'Luftbild dazu, unter dem Kataster');
 await d.locator('.gk-wert', { hasText: 'Bodenrichtwert' }).click(); await a.waitForTimeout(400);
