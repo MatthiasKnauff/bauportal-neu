@@ -26,7 +26,9 @@ export interface Ansicht { bbox: string; mpp: number; b: number; h: number }
 /** Stellschrauben: marken – Punkte auf der Karte (die Baustelle; in der App „Karte“ alle Baustellen), onMarke – Klick auf einen Punkt,
  *  ziel – wohin „◎“ zurückführt, onPunkt – Klick auf eine Stelle der Karte (ohne Verschieben), onAnsicht – der jetzige Ausschnitt. */
 export function Karte(p: { mitte: { e: number; n: number }; marken: Marke[]; ziel?: { e: number; n: number }; onMarke?: (id: string) => void; onPunkt?: (pt: { e: number; n: number }) => void;
-  onAnsicht?: (a: Ansicht) => void; stufe: number; an: Set<string>; reihe: string[]; onMitte: (m: { e: number; n: number }) => void; onStufe: (s: number) => void }) {
+  onAnsicht?: (a: Ansicht) => void; stufe: number; an: Set<string>; reihe: string[]; onMitte: (m: { e: number; n: number }) => void; onStufe: (s: number) => void;
+  /** Deckkraft je Ebene in % (Ebenenwahl) – ohne Angabe die ab Werk */
+  deckkraft?: (id: string) => number }) {
   let feld!: HTMLDivElement;
   const [groesse, setGroesse] = createSignal({ b: 0, h: 0 });
   const [zug, setZug] = createSignal({ x: 0, y: 0 });
@@ -61,7 +63,7 @@ export function Karte(p: { mitte: { e: number; n: number }; marken: Marke[]; zie
     <div class="gk-karte" classList={{ klickbar: !!p.onPunkt }} ref={feld} onPointerDown={ziehen} onWheel={rad} role="img" aria-label="Karte">
       <Show when={bbox()}>
         <For each={bilder(p.reihe, p.an, mpp())}>{(x) =>
-          <div class="gk-schicht" classList={{ blass: !!x.ebene.blass }} data-ebene={x.ebene.id} aria-label={x.titel} style={{ translate: `${zug().x}px ${zug().y}px` }}>
+          <div class="gk-schicht" data-ebene={x.ebene.id} aria-label={x.titel} style={{ translate: `${zug().x}px ${zug().y}px`, opacity: String((p.deckkraft?.(x.ebene.id) ?? x.ebene.deckkraft ?? 100) / 100) }}>
             <For each={kacheln()}>{(kk) => { const [i, j, l, o] = kk.split(',').map(Number);
               return <img class="gk-kachel" alt="" draggable={false} loading="eager" style={{ left: `${l}px`, top: `${o}px` }} onError={(ev) => { ev.currentTarget.style.visibility = 'hidden'; }}
                 src={`/api/grundstueck/kachel?${new URLSearchParams({ ebene: x.ebene.id, s: String(p.stufe), i: String(i), j: String(j), ...(x.n != null ? { n: String(x.n), v: bplanStand() } : {}) })}`} />; }}</For>
@@ -126,8 +128,13 @@ export function ebenenWahl(schluessel: string, vorgabe: string[]) {
   const [reihe, setReiheRoh] = createSignal(reiheLesen(holen<unknown>(`${schluessel}.reihe`, null)));
   const setReihe = (r: string[]) => { setReiheRoh(r); merken(`${schluessel}.reihe`, r); };
   // dieselbe Wahl in einem anderen Fenster (z. B. die rechte Seite im eigenen Fenster): hier mitziehen
-  const fremd = (e: StorageEvent) => { if (e.key === schluessel) setAn(new Set(holen<string[]>(schluessel, vorgabe))); else if (e.key === `${schluessel}.reihe`) setReiheRoh(reiheLesen(holen<unknown>(`${schluessel}.reihe`, null))); };
+  const fremd = (e: StorageEvent) => { if (e.key === schluessel) setAn(new Set(holen<string[]>(schluessel, vorgabe))); else if (e.key === `${schluessel}.reihe`) setReiheRoh(reiheLesen(holen<unknown>(`${schluessel}.reihe`, null)));
+    else if (e.key === `${schluessel}.deckkraft`) setDeckRoh(holen<Record<string, number>>(`${schluessel}.deckkraft`, {})); };
   addEventListener('storage', fremd); onCleanup(() => removeEventListener('storage', fremd));
+  // Deckkraft je Ebene (Wunsch 04.12.2026, z. B. Bebauungspläne durchscheinend) – gemerkt wie die Wahl
+  const [deck, setDeckRoh] = createSignal(holen<Record<string, number>>(`${schluessel}.deckkraft`, {}));
+  const deckkraft = (id: string) => deck()[id] ?? ebene(id)?.deckkraft ?? 100;
+  const deckSetzen = (id: string, d: number) => { const n = { ...deck(), [id]: d }; setDeckRoh(n); merken(`${schluessel}.deckkraft`, n); };
   const schalten = (id: string, ein?: boolean) => { const s = new Set(an()); if (ein ?? !s.has(id)) s.add(id); else s.delete(id); setAn(s); merken(schluessel, [...s]); };
   const Liste = (q: { mpp: number }) => {
     let liste!: HTMLOListElement;
@@ -147,6 +154,9 @@ export function ebenenWahl(schluessel: string, vorgabe: string[]) {
           <span class="gk-griff" aria-hidden="true">⋮⋮</span>
           <label class="druck-haken"><input type="checkbox" checked={an().has(id)} onChange={() => schalten(id)} /> {e.titel}</label>
           <Show when={an().has(id) && nah()}><small class="still-text"> – erst näher</small></Show>
+          <Show when={an().has(id)}><label class="gk-deck" title="Deckkraft – weniger lässt die Ebenen darunter durchscheinen">
+            <input type="range" min="10" max="100" step="5" value={deckkraft(id)} aria-label={`Deckkraft ${e.titel}`} onInput={(ev) => deckSetzen(id, Number(ev.currentTarget.value))} />
+            <small class="still-text">{deckkraft(id)} %</small></label></Show>
           <Show when={an().has(id) && !nah() && e.id !== 'karte' && e.id !== 'luftbild' && e.id !== 'blass'}>
             <div class="gk-legende"><Show when={e.zeichen} fallback={<For each={legenden()}>{(l) => <img src={`/api/grundstueck/legende?${new URLSearchParams({ ebene: id, n: String(l.n), i: String(l.i) })}`} alt={`Legende ${e.titel}`} loading="lazy"
               draggable={false} onError={(x) => { x.currentTarget.style.display = 'none'; }} />}</For>}>
@@ -158,15 +168,15 @@ export function ebenenWahl(schluessel: string, vorgabe: string[]) {
   const quelle = (mpp: number) => <><Show when={an().has('bplan') && !bplaene().length}>
     <p class="still-text klein-text">Bebauungspläne: noch kein Kartendienst einer Stadt hinterlegt – Verwaltung → Büro → Kartendienste („Stadt | https://…WMS-Adresse | Layer“).</p></Show>
     <p class="still-text klein-text">{schichten(reihe(), an(), mpp).map((x) => x.quelle).filter((x, i, a) => a.indexOf(x) === i).join(' · ')} – Datenlizenz Deutschland (Zero bzw. Namensnennung 2.0). Keine amtliche Auskunft.</p></>;
-  return { an, schalten, reihe, Liste, quelle };
+  return { an, schalten, reihe, deckkraft, Liste, quelle };
 }
 
 /** Die Karte als PDF (Druck): derselbe Ausschnitt mit Ebenen, Legenden, Werten und Quellen – der Server setzt die Seite. */
-export async function karteAlsPdf(o: { ansicht: Ansicht; reihe: string[]; an: Set<string>; titel: string; wo?: { projekt?: string; anschrift?: string; punkt?: { e: number; n: number } }; punkt?: { e: number; n: number } }) {
+export async function karteAlsPdf(o: { ansicht: Ansicht; reihe: string[]; an: Set<string>; deckkraft?: (id: string) => number; titel: string; wo?: { projekt?: string; anschrift?: string; punkt?: { e: number; n: number } }; punkt?: { e: number; n: number } }) {
   const fenster = window.open('', '_blank');
   try {
     const r = await fetch('/api/grundstueck/pdf', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin',
-      body: JSON.stringify({ ...o.wo, punkt: o.wo?.punkt, bbox: o.ansicht.bbox, titel: o.titel, ebenen: bilder(o.reihe, o.an, o.ansicht.mpp).map((x) => ({ id: x.ebene.id, n: x.n })), marke: o.punkt }) });
+      body: JSON.stringify({ ...o.wo, punkt: o.wo?.punkt, bbox: o.ansicht.bbox, titel: o.titel, ebenen: bilder(o.reihe, o.an, o.ansicht.mpp).map((x) => ({ id: x.ebene.id, n: x.n, d: o.deckkraft?.(x.ebene.id) ?? x.ebene.deckkraft ?? 100 })), marke: o.punkt }) });
     if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { fehler?: string }).fehler ?? 'Das PDF ließ sich nicht erzeugen');
     const url = URL.createObjectURL(await r.blob());
     if (fenster) fenster.location.href = url; else window.open(url, '_blank');
@@ -193,14 +203,14 @@ function Inhalt(p: { projekt: string }) {
       <div class="gk-links">
         <Show when={mitte() && baustelle()} fallback={<div class="gk-karte gk-leer"><p class="still-text">{fehler() || 'Die Baustelle wird gesucht …'}</p></div>}>
           <Karte mitte={mitte()!} marken={[{ id: 'baustelle', ...baustelle()!, titel: 'Baustelle', an: !punkt() }, ...(punkt() ? [{ id: 'punkt', ...punkt()!, titel: 'angeklickte Stelle', an: true }] : [])]}
-            ziel={punkt() ?? baustelle()!} stufe={stufe()} an={eb.an()} reihe={eb.reihe()} onMitte={setMitte} onStufe={stufeSetzen} onAnsicht={setAnsicht} onPunkt={setPunkt} />
+            ziel={punkt() ?? baustelle()!} stufe={stufe()} an={eb.an()} reihe={eb.reihe()} deckkraft={eb.deckkraft} onMitte={setMitte} onStufe={stufeSetzen} onAnsicht={setAnsicht} onPunkt={setPunkt} />
         </Show>
         {eb.quelle(ansicht()?.mpp ?? STUFEN[stufe()]!)}
       </div>
       <div class="gk-rechts">
         <Show when={punkt()}><p class="still-text klein-text">Angeklickte Stelle – <button type="button" class="knopf klein still" onClick={() => setPunkt(null)}>zurück zur Baustelle</button></p></Show>
         <GrundstueckWerte wo={punkt() ? { punkt: punkt()! } : { projekt: p.projekt }} onEbene={(id) => eb.schalten(id, true)} />
-        <div class="gk-knoepfe"><button type="button" class="knopf klein" disabled={!ansicht()} onClick={() => void karteAlsPdf({ ansicht: ansicht()!, reihe: eb.reihe(), an: eb.an(),
+        <div class="gk-knoepfe"><button type="button" class="knopf klein" disabled={!ansicht()} onClick={() => void karteAlsPdf({ ansicht: ansicht()!, reihe: eb.reihe(), an: eb.an(), deckkraft: eb.deckkraft,
           titel: `Grundstückskarte ${[sicht.projekt?.[p.projekt]?.werte.nummer, sicht.projekt?.[p.projekt]?.werte.name].filter(Boolean).join(' ')}`, wo: punkt() ? { punkt: punkt()! } : { projekt: p.projekt }, punkt: punkt() ?? baustelle() ?? undefined })}>PDF / Drucken</button></div>
         <h3>Ebenen</h3>
         <eb.Liste mpp={ansicht()?.mpp ?? STUFEN[stufe()]!} />

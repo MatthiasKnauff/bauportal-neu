@@ -62,6 +62,11 @@ await a.getByRole('checkbox', { name: /Starkregen/ }).check(); await a.waitForTi
 ok(gefragt.some((x) => x.includes('/wms_starkregen') && x.includes('nw_tiefe_agw') && /CRS=EPSG:25832/.test(x)), 'Starkregen: Hinweiskarte des BKG (Überflutungstiefe NRW) geholt');
 await a.getByRole('checkbox', { name: /Bebauungspläne/ }).check(); await a.waitForTimeout(300);
 ok(await a.locator('.kt .gk-schicht[aria-label^="Bebauungspläne (Dienste der Städte): Metropole Ruhr"]').count() === 1, 'Bebauungspläne: ohne Eintrag im Büro die Übersicht Metropole Ruhr (RVR)');
+{ const sch = a.locator('.kt .gk-schicht[data-ebene="bplan"]'), op = async () => Number(await sch.evaluate((x) => getComputedStyle(x).opacity));
+  ok(Math.abs(await op() - 0.6) < 0.01, 'Bebauungspläne ab Werk durchscheinend (60 %)');
+  await a.getByRole('slider', { name: /Deckkraft Bebauungspläne/ }).fill('30'); await a.waitForTimeout(200);
+  ok(Math.abs(await op() - 0.3) < 0.01 && /30 %/.test(await a.locator('.platz-rechts .gk-ebenen > li', { hasText: 'Bebauungspläne' }).innerText()), 'Deckkraft je Ebene einstellbar (Regler, 30 %)');
+  ok(await a.getByRole('slider', { name: /Deckkraft Starkregen/ }).count() === 1, 'Regler bei jeder eingeschalteten Ebene'); }
 // Ebenen unter den Werten, mit Legende; Drag & Drop schichtet um (Wunsch 04.12.2026)
 ok(await a.locator('.platz-rechts .gk-ebenen > li').count() >= 10, 'Ebenen stehen rechts (in der rechten Seite) unter den Werten');
 ok(gefragt.some((x) => /GetCapabilities/i.test(x)) || await a.locator('.platz-rechts .gk-legende img').count() >= 1, 'Legende: eingeschaltete Ebenen holen ihre Legende');

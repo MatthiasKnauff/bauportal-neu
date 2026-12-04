@@ -10,15 +10,15 @@ export interface Ebene {
   basis?: 'bkg' | 'bplan';
   /** nur bis zu diesem Maßstab sichtbar (Meter je Bildpunkt; der Dienst liefert darüber nichts, z. B. Kataster bis 1:5 500) */
   bis?: number;
-  /** blass gezeigt – als ruhiger Hintergrund unter farbigen Ebenen */
-  blass?: boolean;
+  /** Deckkraft ab Werk in % (ohne Angabe 100) – einstellbar je Ebene (Wunsch 04.12.2026); die blasse Karte 45 als ruhiger Hintergrund */
+  deckkraft?: number;
   /** eigene Legende statt der Bilder des Dienstes – wo dieser je Layer nur leere Kästchen liefert (BORIS: 14 Layer, je ein rotes Quadrat) */
   zeichen?: { linie?: string; zahl?: boolean; text: string }[];
 }
 /** Reihenfolge = von unten nach oben. Zuerst Kataster (Entscheidung 30.11.2026). */
 export const EBENEN: Ebene[] = [
   // blasse Grundkarte (DTK schwarz-weiß, hell gezeigt): Hintergrund für farbige Ebenen – eine Ebene wie jede andere, ab Werk an
-  { id: 'blass', titel: 'Blasse Karte (Hintergrund)', dienst: '/geobasis/wms_nw_dtk', layer: 'nw_dtk_sw', format: 'image/png', durchsichtig: false, vorgabe: true, blass: true, quelle: 'Geobasis NRW, DTK' },
+  { id: 'blass', titel: 'Blasse Karte (Hintergrund)', dienst: '/geobasis/wms_nw_dtk', layer: 'nw_dtk_sw', format: 'image/png', durchsichtig: false, vorgabe: true, deckkraft: 45, quelle: 'Geobasis NRW, DTK' },
   // Grundkarte für die Übersicht (App „Karte“): Topographische Karte, in allen Maßstäben
   { id: 'karte', titel: 'Topographische Karte', dienst: '/geobasis/wms_nw_dtk', layer: 'nw_dtk_col', format: 'image/png', durchsichtig: false, vorgabe: false, quelle: 'Geobasis NRW, DTK' },
   { id: 'luftbild', titel: 'Luftbild', dienst: '/geobasis/wms_nw_dop', layer: 'nw_dop_rgb', format: 'image/jpeg', durchsichtig: false, vorgabe: false, quelle: 'Geobasis NRW, DOP' },
@@ -32,7 +32,7 @@ export const EBENEN: Ebene[] = [
   { id: 'bodenrichtwert', titel: 'Bodenrichtwerte', dienst: '/boris/wms_nw_brw', layer: '2,3,5,6,8,9,11,12,14,15,17,18,20,21', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'BORIS-NRW',
     zeichen: [{ linie: '#d7191c', text: 'Grenze einer Bodenrichtwertzone' }, { zahl: true, text: 'Bodenrichtwert in €/m² (steht in der Zone)' }] },
   // Bebauungspläne gibt es nur je Stadt: die Dienste stehen im Büro (Verwaltung → Büro → Kartendienste), Adresse und Layer kommen von dort
-  { id: 'bplan', titel: 'Bebauungspläne (Dienste der Städte)', basis: 'bplan', dienst: '', layer: '', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'Bebauungspläne der Städte – keine Rechtsauskunft' },
+  { id: 'bplan', titel: 'Bebauungspläne (Dienste der Städte)', basis: 'bplan', dienst: '', layer: '', format: 'image/png', durchsichtig: true, vorgabe: false, deckkraft: 60, quelle: 'Bebauungspläne der Städte – keine Rechtsauskunft' },
   { id: 'kataster', titel: 'Kataster (Flurstücke, Gebäude)', dienst: '/geobasis/wms_nw_alkis', layer: 'adv_alkis_flurstuecke,adv_alkis_gebaeude', format: 'image/png', durchsichtig: true, vorgabe: true, bis: 1.5, quelle: 'Geobasis NRW, ALKIS' },
 ];
 export const ebene = (id: string) => EBENEN.find((x) => x.id === id);
