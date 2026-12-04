@@ -11,6 +11,7 @@ import { originalLesen, projektdateiLesen } from './ablage';
 import { BUERO, sender, type Sender } from './postfach';
 import { SYSTEM, alsBenutzer, tabelle, type Absender, type Db } from './db';
 import { pdfVon, seiteBauen, vermerkBefehl, werteAus } from './druck';
+import { kartenAuftragLesen } from '../kern/kartendruck';
 import { rundmailFuerVersand } from './rundmail';
 import { abschaltTeile } from './abmelden';
 import { Ablehnung, ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
@@ -30,7 +31,7 @@ export async function anhaengeBauen(db: Db, register: Modulregister, wer: Absend
   const aus = [];
   for (const a of liste) {
     if (a.art === 'druck') {
-      const s = await seiteBauen(db, register, wer, a.ausdruck, a.id, a.ohne);
+      const s = await seiteBauen(db, register, wer, a.ausdruck, a.id, a.ohne, false, a.karte ? kartenAuftragLesen((() => { try { return JSON.parse(a.karte!) as unknown; } catch { return null; } })()) : undefined);
       aus.push({ filename: s.name, content: await pdfVon(s), contentType: 'application/pdf' });
       continue;
     }

@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import { angeheftet, druckZiel } from '../kern/skizze';
 import { bilderDaten } from './bild';
-import { type Marke, LAYOUT, briefbogenArt, briefbogenUnterlegt, layoutAus, papierNachInhalt, alleBloecke, ohneTeile, dateiname, druckSeite, druckSeiten, listenfolge, passt, uebertragMasse, uebertragSkript, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
+import { type Marke, LAYOUT, briefbogenArt, briefbogenUnterlegt, layoutAus, papierNachInhalt, alleBloecke, ohneTeile, dateiname, druckSeite, kartenFlaeche, druckSeiten, listenfolge, passt, uebertragMasse, uebertragSkript, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
 import { Eingabefehler, KENNUNG, type ObjektModell, type Werte } from '../kern/modell';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { alsBenutzer, darf, spalte, tabelle, type Absender, type Db, type Verbindung } from './db';
@@ -17,6 +17,8 @@ import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
 import { briefbogenRaender, buerodatei, logoDaten } from './buerodatei';
 import { Dienstfehler, ablageHindernis, ablegen, dienst, originalLesen, geheimnisLesen, geheimnisLoeschen, geheimnisSetzen, ordnerZurRolle, platzhalterAus, type Projektdaten } from './ablage';
 import type { Benutzer } from './anmeldung';
+import { kartenDruckDaten } from './kataster';
+import { kartenAuftragLesen, type KartenAuftrag, type KartenDruck } from '../kern/kartendruck';
 
 /** Zeile aus der Datenbank -> Werte des Modells (Zahlen kommen als Text an). */
 
@@ -37,12 +39,13 @@ async function layoutLaden(c: Verbindung, register: Modulregister, e: Einstellun
   return { layout: z ? layoutAus(z.id as string, werteAus(lm, z)) : undefined, variablen };
 }
 
-export async function seiteBauen(db: Db, register: Modulregister, wer: Absender, ausdruckId: string, objektId: string, ohne: string[] = [], mitSkizze = false): Promise<{ html: string; briefbogen?: { daten: Buffer; alle: boolean }; anlagen: { daten: Buffer; marken: Marke[] }[]; name: string; projekt: string | null; projektdaten: Projektdaten | undefined; ordner: string; d: Druckdaten; e: Einstellungen; unterschrieben: boolean }> {
+export async function seiteBauen(db: Db, register: Modulregister, wer: Absender, ausdruckId: string, objektId: string, ohne: string[] = [], mitSkizze = false, karte?: KartenAuftrag): Promise<{ html: string; briefbogen?: { daten: Buffer; alle: boolean }; anlagen: { daten: Buffer; marken: Marke[] }[]; name: string; projekt: string | null; projektdaten: Projektdaten | undefined; ordner: string; d: Druckdaten; e: Einstellungen; unterschrieben: boolean }> {
   const a = register.ausdrucke.find((x) => x.id === ausdruckId);
   if (!a) throw new Ablehnung('Diesen Ausdruck gibt es nicht');
   const m = register.modell(a.objekt)!;
   const t = await alsBenutzer(db, wer, async (c) => {
-    const zeile = (await c.query(`select * from ${tabelle(m.name)} where id = $1 and not geloescht`, [objektId])).rows[0];
+    // ohne Eintrag (a.frei, z. B. die Karte einer Anschrift): leere Werte – Platzhalter nur Büro, Datum und extra
+    const zeile = a.frei && !objektId ? {} : (await c.query(`select * from ${tabelle(m.name)} where id = $1 and not geloescht`, [objektId])).rows[0];
     if (!zeile) throw new Ablehnung(`${m.titel} nicht gefunden`);
     let werte = werteAus(m, zeile);
     // Erbende Felder (z. B. LV ← Projekt ← Büro): gedruckt wird der wirksame Wert
@@ -152,6 +155,13 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
     berechnet: (blockId) => { const b = alleBloecke(a).find((x) => x.id === blockId); const q = b?.art === 'berechnet' ? DRUCKQUELLEN[b.quelle] : undefined;
       return q ? q.tabellen((o, f, w) => t.geholt.get(`${o}|${f}|${w}`) ?? [], { id: objektId, werte: t.werte }) : []; } };
   d.anlage = (blockId) => t.anlagen.get(blockId)?.name;
+  // Karte: Bilder, Legenden und Angaben für den Platz auf dem Blatt – als Bilder im PDF (kataster.ts)
+  const karten = new Map<string, KartenDruck>();
+  if (karte) {
+    d.extra = { ...d.extra, kartentitel: karte.titel, datum: new Date().toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' }), massstab: `1 : ${karte.massstab.toLocaleString('de-DE')}` };
+    for (const b of alleBloecke(a)) if (b.art === 'karte') karten.set(b.id, await kartenDruckDaten(db, wer, karte, kartenFlaeche(a, t.e, d, b.id)));
+    d.karte = (id) => karten.get(id);
+  }
   // Anlagen: das Dokument im Original und die Anmerkungen der Anlagequelle (hinten ans PDF, pdfVon)
   const anlagen: { daten: Buffer; marken: Marke[] }[] = [];
   for (const b of alleBloecke(a)) {
@@ -254,7 +264,7 @@ const ohneAus = (b: { ohne?: unknown }) => (Array.isArray(b.ohne) ? b.ohne.map(S
 
 export function druckRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; umgebung: string; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>; nachBefehlen: () => void }): void {
   app.post('/api/druck/pdf', { preHandler: e.nurAngemeldet }, async (req, reply) => {
-    const b = (req.body ?? {}) as { ausdruck?: string; objekt?: string; ids?: unknown; filter?: unknown; ohne?: unknown; skizze?: unknown; erzeugen?: unknown };
+    const b = (req.body ?? {}) as { ausdruck?: string; objekt?: string; ids?: unknown; filter?: unknown; ohne?: unknown; skizze?: unknown; erzeugen?: unknown; karte?: unknown };
     if (Array.isArray(b.ids)) {   // Verzeichnis: viele Einträge als Liste – sonst mehrere Einträge nacheinander in einem PDF
       const ids = b.ids.map(String).filter((x) => KENNUNG.test(x)).slice(0, 10000);
       if (!ids.length) throw new Ablehnung('Was gedruckt werden soll, fehlt');
@@ -267,12 +277,13 @@ export function druckRouten(app: FastifyInstance, e: { db: Db; register: Modulre
       const pdf = await pdfAus(v.html);
       return reply.header('content-type', 'application/pdf').header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(v.name)}`).send(pdf);
     }
-    if (!KENNUNG.test(b.objekt ?? '')) throw new Ablehnung('Was gedruckt werden soll, fehlt');
-    const seite = await seiteBauen(e.db, e.register, req.benutzer!, String(b.ausdruck ?? ''), b.objekt!, ohneAus(b), b.skizze === true), name = seite.name;
+    const frei = !b.objekt && e.register.ausdrucke.find((x) => x.id === b.ausdruck)?.frei;   // ohne Eintrag (Karte einer Anschrift)
+    if (!frei && !KENNUNG.test(b.objekt ?? '')) throw new Ablehnung('Was gedruckt werden soll, fehlt');
+    const seite = await seiteBauen(e.db, e.register, req.benutzer!, String(b.ausdruck ?? ''), String(b.objekt ?? ''), ohneAus(b), b.skizze === true, kartenAuftragLesen(b.karte)), name = seite.name;
     const pdf = await pdfVon(seite);
     // abgelegt wird nur, was man wirklich erzeugt (Drucken, PDF) – nicht die Vorschau
-    const abgelegt = b.erzeugen === true && await beimErzeugen(req.benutzer!, String(b.ausdruck ?? ''), b.objekt!, seite, pdf, !(Array.isArray(b.ohne) && b.ohne.length) && b.skizze !== true);
-    if (!abgelegt) await vermerken(e.db, e.register, req.benutzer!, String(b.ausdruck ?? ''), b.objekt!, name, false);
+    const abgelegt = b.erzeugen === true && await beimErzeugen(req.benutzer!, String(b.ausdruck ?? ''), String(b.objekt ?? ''), seite, pdf, !(Array.isArray(b.ohne) && b.ohne.length) && b.skizze !== true);
+    if (!abgelegt && !frei) await vermerken(e.db, e.register, req.benutzer!, String(b.ausdruck ?? ''), b.objekt!, name, false);
     e.nachBefehlen();
     if (abgelegt) reply.header('x-abgelegt', '1');
     return reply.header('content-type', 'application/pdf').header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(name)}`).send(pdf);
@@ -305,9 +316,9 @@ export function druckRouten(app: FastifyInstance, e: { db: Db; register: Modulre
 
   // Das PDF in den Projektordner legen – als neue Datei; nur Ausdrucke mit „ersetzen“ (GEPRÜFT) ersetzen eine ältere Fassung
   app.post('/api/druck/ablegen', { preHandler: e.nurAngemeldet }, async (req, reply) => {
-    const b = (req.body ?? {}) as { ausdruck?: string; objekt?: string; ohne?: unknown; skizze?: unknown };
+    const b = (req.body ?? {}) as { ausdruck?: string; objekt?: string; ohne?: unknown; skizze?: unknown; karte?: unknown };
     if (!KENNUNG.test(b.objekt ?? '')) throw new Ablehnung('Was gedruckt werden soll, fehlt');
-    const s = await seiteBauen(e.db, e.register, req.benutzer!, String(b.ausdruck ?? ''), b.objekt!, ohneAus(b), b.skizze === true);
+    const s = await seiteBauen(e.db, e.register, req.benutzer!, String(b.ausdruck ?? ''), String(b.objekt ?? ''), ohneAus(b), b.skizze === true, kartenAuftragLesen(b.karte));
     if (!s.projekt) throw new Ablehnung('Dieser Ausdruck gehört zu keinem Projekt');
     const hindernis = await ablageHindernis(e.db, e.umgebung, s.projektdaten);
     if (hindernis) throw new Ablehnung(hindernis);

@@ -12,8 +12,7 @@ import { Ablehnung } from './protokoll';
 import { ortSuchen } from './wetter';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { KACHEL, STUFEN, ausschnittLesen, bplanDienste, ebene, infoBei, kachelAusschnitt, linksAus, getFeatureInfo, getMap, getMapBei, inNrwUtm, legendeAus, richtwerteLesen, type Ausschnitt, type Ebene, type Richtwert } from '../kern/grundstueckskarte';
-import { pdfAus } from './druck';
-import type { Benutzer } from './anmeldung';
+import { angabenZeilen, bildpunkte, druckAusschnitt, kartenQuellen, type KartenAuftrag, type KartenDruck } from '../kern/kartendruck';
 
 const WFS = () => process.env.ALKIS_URL ?? 'https://www.wfs.nrw.de/geobasis/wfs_nw_alkis_vereinfacht';
 const WCS = () => process.env.DGM_URL ?? 'https://www.wcs.nrw.de/geobasis/wcs_nw_dgm';
@@ -215,33 +214,49 @@ async function grundstueckWerte(db: Db, wer: Parameters<typeof alsBenutzer>[1], 
 
 const basisVon = (eb: Ebene) => (eb.basis === 'bkg' ? BKG() : WMS());
 
-export function katasterRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
-  app.post('/api/kataster', { preHandler: e.nurAngemeldet }, async (req) => katasterFuer(e.db, req.benutzer!, String((req.body as { projekt?: string } | undefined)?.projekt ?? '')));
-  // Grundstückskarte: Mitte (Baustelle) und Werte; die Bilder der Ebenen holt der Server – der Browser spricht nur mit dem Bauportal
-  const bplan = async (wer: Benutzer, n: number) => {   // der n-te Dienst einer Stadt aus dem Büro
-    const t = await alsBenutzer(e.db, wer, async (c) => (await c.query('select bplan_dienste from o_buero where id = $1', [BUERO_ID])).rows[0]?.bplan_dienste as string | undefined);
+async function bplan(db: Db, wer: Parameters<typeof alsBenutzer>[1], n: number) {   // der n-te Dienst einer Stadt aus dem Büro
+    const t = await alsBenutzer(db, wer, async (c) => (await c.query('select bplan_dienste from o_buero where id = $1', [BUERO_ID])).rows[0]?.bplan_dienste as string | undefined);
     const d = bplanDienste(t)[n];
     if (!d) throw new Ablehnung('Diesen Kartendienst für Bebauungspläne gibt es nicht (Verwaltung → Büro → Kartendienste)');
     return d;
-  };
-  const bildAdresse = async (wer: Benutzer, eb: Ebene, n: number, a: Ausschnitt, b: number, h: number) => {
+}
+async function bildAdresse(db: Db, wer: Parameters<typeof alsBenutzer>[1], eb: Ebene, n: number, a: Ausschnitt, b: number, h: number) {
     if (eb.basis !== 'bplan') return getMap(basisVon(eb), eb, a, b, h);
-    const d = await bplan(wer, n); return getMapBei(d.adresse, d.layer, a, b, h);
-  };
+    const d = await bplan(db, wer, n); return getMapBei(d.adresse, d.layer, a, b, h);
+}
   // Legende: aus den Fähigkeiten des Dienstes (LegendURL, nur vom selben Rechner), sonst GetLegendGraphic – je Layer, gemerkt
-  const faehig = new Map<string, Promise<string>>();
-  const legenden = async (wer: Benutzer, eb: Ebene, n: number): Promise<string[]> => {
-    const [dienst, layer]: [string, string] = eb.basis === 'bplan' ? await bplan(wer, n).then((d): [string, string] => [d.adresse, d.layer]) : [`${basisVon(eb)}${eb.dienst}`, eb.layer];
+const faehig = new Map<string, Promise<string>>();
+async function legenden(db: Db, wer: Parameters<typeof alsBenutzer>[1], eb: Ebene, n: number): Promise<string[]> {
+    const [dienst, layer]: [string, string] = eb.basis === 'bplan' ? await bplan(db, wer, n).then((d): [string, string] => [d.adresse, d.layer]) : [`${basisVon(eb)}${eb.dienst}`, eb.layer];
     const u = new URL(dienst); u.searchParams.set('SERVICE', 'WMS'); u.searchParams.set('REQUEST', 'GetCapabilities');
     if (!faehig.has(u.toString())) faehig.set(u.toString(), holen(u.toString(), 'application/xml, text/xml').then((x) => x.toString('utf8')).catch(() => ''));
     const xml = await faehig.get(u.toString())!;
     return layer.split(',').map((l) => { const x = legendeAus(xml, l); return x && new URL(x, dienst).host === new URL(dienst).host ? new URL(x, dienst).toString() : (() => {
       const g = new URL(dienst); for (const [k, v] of Object.entries({ SERVICE: 'WMS', VERSION: '1.3.0', REQUEST: 'GetLegendGraphic', LAYER: l, FORMAT: 'image/png', SLD_VERSION: '1.1.0' })) g.searchParams.set(k, v); return g.toString(); })(); });
-  };
+  }
+
+/** Druckwerk (Block „karte“): Bilder, Legenden und Angaben für einen Platz von mm auf dem Blatt – die Bilder selbst (für das PDF) */
+export async function kartenDruckDaten(db: Db, wer: Parameters<typeof alsBenutzer>[1], k: KartenAuftrag, mm: { breite: number; hoehe: number }): Promise<KartenDruck> {
+  const a = druckAusschnitt(k, mm), { b, h } = bildpunkte(mm, 200);
+  if (!inNrwUtm(a)) throw new Ablehnung('Kartenausschnitt außerhalb von NRW');
+  const daten = (x: Buffer) => `data:${x[0] === 0x89 ? 'image/png' : x[0] === 0xff ? 'image/jpeg' : 'image/gif'};base64,${x.toString('base64')}`;
+  const bild = (x: Buffer) => /^(\x89PNG|\xff\xd8|GIF8)/.test(x.subarray(0, 4).toString('latin1'));
+  const S = k.ebenen.slice(0, 16).map((x) => ({ eb: ebene(String(x.id)), n: Number(x.n ?? 0), d: Math.min(100, Math.max(5, Number(x.d) || 100)) })).filter((x): x is { eb: Ebene; n: number; d: number } => !!x.eb);
+  const bilder = (await Promise.all(S.map(async (x) => { try { const r = await holen(await bildAdresse(db, wer, x.eb, x.n, a, b, h), x.eb.format); return bild(r) ? { src: daten(r), deckkraft: x.d } : null; } catch { return null; } }))).filter((x): x is { src: string; deckkraft: number } => !!x);
+  const L = await Promise.all(S.filter((x) => !['blass', 'karte', 'luftbild'].includes(x.eb.id)).map(async (x) => ({ titel: x.eb.titel, zeichen: x.eb.zeichen,
+    bilder: x.eb.zeichen ? [] : (await Promise.all((await legenden(db, wer, x.eb, x.n).catch(() => [])).map((u) => holen(u, 'image/*').then((r) => (bild(r) ? daten(r) : null)).catch(() => null)))).filter((y): y is string => !!y) })));
+  const w = k.wo ? await grundstueckWerte(db, wer, k.wo.punkt ? { punkt: k.wo.punkt } : k.wo.anschrift ? { anschrift: k.wo.anschrift } : { projekt: String(k.wo.projekt ?? '') }).catch(() => null) : null;
+  return { auftrag: k, bilder, angaben: angabenZeilen(w), legenden: L, quellen: kartenQuellen(S.map((x) => x.eb)) };
+}
+
+export function katasterRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
+  app.post('/api/kataster', { preHandler: e.nurAngemeldet }, async (req) => katasterFuer(e.db, req.benutzer!, String((req.body as { projekt?: string } | undefined)?.projekt ?? '')));
+  // Grundstückskarte: Mitte (Baustelle) und Werte; die Bilder der Ebenen holt der Server – der Browser spricht nur mit dem Bauportal
+
   app.get('/api/grundstueck/legende', { preHandler: e.nurAngemeldet }, async (req, reply) => {
     const q = req.query as { ebene?: string; n?: string; i?: string }, eb = ebene(String(q.ebene ?? ''));
     if (!eb) throw new Ablehnung('Diese Ebene gibt es nicht');
-    const L = await legenden(req.benutzer!, eb, Number(q.n ?? 0)), u = L[Number(q.i ?? 0)];
+    const L = await legenden(e.db, req.benutzer!, eb, Number(q.n ?? 0)), u = L[Number(q.i ?? 0)];
     if (!u) return reply.code(404).send();
     const bild = await holen(u, 'image/png, image/*').catch(() => null);
     if (!bild || !/^(\x89PNG|\xff\xd8|GIF8)/.test(bild.subarray(0, 4).toString('latin1'))) return reply.code(404).send();
@@ -249,39 +264,7 @@ export function katasterRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet:
   });
   app.get('/api/grundstueck/legenden', { preHandler: e.nurAngemeldet }, async (req) => {
     const q = req.query as { ebene?: string; n?: string }, eb = ebene(String(q.ebene ?? ''));
-    return { anzahl: eb ? (await legenden(req.benutzer!, eb, Number(q.n ?? 0))).length : 0 };
-  });
-  // Karte als PDF (Druck): dieselben Bilder, die Legenden, die Werte zum Ort und die Quellen auf einer Seite A4 quer
-  app.post('/api/grundstueck/pdf', { preHandler: e.nurAngemeldet }, async (req, reply) => {
-    const q = (req.body ?? {}) as { ebenen?: { id: string; n?: number; d?: number }[]; bbox?: string; titel?: string; marke?: { e: number; n: number } } & Wo;
-    const a = ausschnittLesen(String(q.bbox ?? '')); if (!a) throw new Ablehnung('Kartenausschnitt ungültig');
-    const B = 1600, H = Math.round(B * (a[3] - a[1]) / (a[2] - a[0]));
-    if (H < 16 || H > 2048) throw new Ablehnung('Kartenausschnitt ungültig');
-    const schichten = (q.ebenen ?? []).slice(0, 16).map((x) => ({ eb: ebene(String(x.id)), n: Number(x.n ?? 0), d: Math.min(100, Math.max(5, Number(x.d ?? 100) || 100)) })).filter((x): x is { eb: Ebene; n: number; d: number } => !!x.eb);
-    const daten = (b: Buffer, art: string) => `data:${art};base64,${b.toString('base64')}`;
-    const bilder = await Promise.all(schichten.map(async (x) => { try { return { x, src: daten(await holen(await bildAdresse(req.benutzer!, x.eb, x.n, a, B, H), x.eb.format), x.eb.format) }; } catch { return null; } }));
-    const leg = await Promise.all(schichten.filter((x) => x.eb.id !== 'blass' && x.eb.id !== 'karte' && x.eb.id !== 'luftbild').map(async (x) => ({ x, bilder: x.eb.zeichen ? [] : (await Promise.all((await legenden(req.benutzer!, x.eb, x.n).catch(() => [])).map((u) => holen(u, 'image/*').then((b) => /^(\x89PNG|\xff\xd8|GIF8)/.test(b.subarray(0, 4).toString('latin1')) ? daten(b, b[0] === 0x89 ? 'image/png' : b[0] === 0xff ? 'image/jpeg' : 'image/gif') : null).catch(() => null)))).filter(Boolean) as string[] })));
-    let werte: Awaited<ReturnType<typeof grundstueckWerte>> | null = null;
-    if (q.projekt || q.anschrift || q.punkt) werte = await grundstueckWerte(e.db, req.benutzer!, wo(req)).catch(() => null);
-    const mk = q.marke ?? q.punkt, marke = mk && Number.isFinite(Number(mk.e)) && Number.isFinite(Number(mk.n)) && mk.e >= a[0] && mk.e <= a[2] && mk.n >= a[1] && mk.n <= a[3] ? { x: (mk.e - a[0]) / (a[2] - a[0]) * 100, y: (a[3] - mk.n) / (a[3] - a[1]) * 100 } : null;
-    const esc = (t: unknown) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
-    const z = (v: number, n = 0) => v.toLocaleString('de-DE', { maximumFractionDigits: n, minimumFractionDigits: n });
-    const fs = werte?.flurstuecke ?? [];
-    const wz = werte ? [...fs.map((f) => [`Flurstück (${f.gemarkung}, Flur ${f.flur})`, f.flurstueck]), ...(fs.some((f) => f.flaeche != null) ? [['Fläche', `${z(fs.reduce((s, f) => s + (f.flaeche ?? 0), 0))} m²`]] : []),
-      ...(werte.werte.hoehe_nhn != null ? [['Geländehöhe', `${z(Number(werte.werte.hoehe_nhn), 2)} m ü. NHN`]] : []), ...werte.richtwerte.map((r) => [`Bodenrichtwert${r.stichtag ? ` (${r.stichtag.split('-').reverse().join('.')})` : ''}`, r.wert != null ? `${z(r.wert)} ${r.einheit}` : '–'])] : [];
-    const breiteM = a[2] - a[0];
-    const html = `<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4 landscape;margin:10mm}body{font:9pt Arial,Helvetica,sans-serif;color:#111;margin:0}
-h1{font-size:14pt;margin:0 0 2mm}.u{color:#555;margin:0 0 3mm}.r{display:flex;gap:5mm}.k{position:relative;width:190mm;height:${(190 * H / B).toFixed(1)}mm;border:0.3mm solid #999;overflow:hidden;flex:none}
-.k img{position:absolute;inset:0;width:100%;height:100%}.m{position:absolute;width:3.5mm;height:3.5mm;margin:-1.75mm 0 0 -1.75mm;border-radius:50%;background:#c22;border:0.5mm solid #fff}
-.s{flex:1;min-width:0}table{border-collapse:collapse;width:100%;margin-bottom:3mm}td{padding:1mm 1.5mm;border-bottom:0.2mm solid #ddd;vertical-align:top}td+td{text-align:right}h2{font-size:10pt;margin:3mm 0 1mm}
-.l img{max-width:100%;max-height:45mm;display:block;margin-bottom:1mm}.z{display:flex;align-items:center;gap:2mm;margin-bottom:1mm}.z span{display:inline-block;min-width:7mm;height:4mm;font-size:7pt;font-weight:bold;text-align:center;line-height:4mm}.q{color:#555;font-size:7.5pt;margin-top:2mm}.ms{font-size:8pt}</style></head><body>
-<h1>${esc(q.titel || 'Karte')}</h1><p class="u">${esc(new Date().toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' }))} · Ausschnitt ${z(breiteM)} m breit · ETRS89 / UTM 32</p>
-<div class="r"><div class="k">${bilder.filter(Boolean).map((x) => `<img src="${x!.src}" alt=""${x!.x.d < 100 ? ` style="opacity:${x!.x.d / 100}"` : ''}>`).join('')}${marke ? `<span class="m" style="left:${marke.x.toFixed(2)}%;top:${marke.y.toFixed(2)}%"></span>` : ''}</div>
-<div class="s">${wz.length ? `<h2>Werte</h2><table>${wz.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>` : ''}
-${leg.filter((x) => x.bilder.length || x.x.eb.zeichen).map((x) => `<div class="l"><h2>${esc(x.x.eb.titel)}</h2>${x.bilder.map((b) => `<img src="${b}" alt="">`).join('')}${(x.x.eb.zeichen ?? []).map((z) => `<div class="z"><span style="${z.linie ? `border:0.5mm solid ${z.linie};` : ''}">${z.zahl ? '123' : ''}</span>${esc(z.text)}</div>`).join('')}</div>`).join('')}
-<p class="q">Ebenen: ${esc(schichten.map((x) => x.eb.titel).join(' · '))}<br>Quellen: ${esc([...new Set(schichten.map((x) => x.eb.quelle))].join(' · '))} – Datenlizenz Deutschland (Zero bzw. Namensnennung 2.0). Keine amtliche Auskunft.</p></div></div></body></html>`;
-    const pdf = await pdfAus(html);
-    return reply.header('content-type', 'application/pdf').header('content-disposition', `inline; filename*=UTF-8''${encodeURIComponent(`${q.titel || 'Karte'}.pdf`)}`).send(pdf);
+    return { anzahl: eb ? (await legenden(e.db, req.benutzer!, eb, Number(q.n ?? 0))).length : 0 };
   });
   // je Projekt (Baustelle) oder je Anschrift (App „Karte“)
   const wo = (req: FastifyRequest): Wo => { const b = (req.body ?? {}) as Wo;
@@ -324,7 +307,7 @@ ${leg.filter((x) => x.bilder.length || x.x.eb.zeichen).map((x) => `<div class="l
     if (!eb || !Number.isInteger(st) || st < 0 || st >= STUFEN.length || !Number.isInteger(i) || !Number.isInteger(j) || !Number.isInteger(n)) throw new Ablehnung('Kachel ungültig');
     const a = kachelAusschnitt(st, i, j);
     if (!inNrwUtm(a)) return reply.code(204).send();   // außerhalb von NRW: nichts
-    const adresse = await bildAdresse(req.benutzer!, eb, n, a, KACHEL, KACHEL);
+    const adresse = await bildAdresse(e.db, req.benutzer!, eb, n, a, KACHEL, KACHEL);
     const k = adresse;   // die Adresse beim Dienst ist der Schlüssel (enthält Ebene, Ausschnitt und bei Bebauungsplänen den Dienst der Stadt)
     let v = kacheln.get(k);
     if (v) { kacheln.delete(k); kacheln.set(k, v); }   // zuletzt gebraucht: nach hinten
@@ -345,7 +328,7 @@ ${leg.filter((x) => x.bilder.length || x.x.eb.zeichen).map((x) => `<div class="l
     const q = req.query as { ebene?: string; bbox?: string; b?: string; h?: string; n?: string };
     const eb = ebene(String(q.ebene ?? '')), a = ausschnittLesen(String(q.bbox ?? '')), b = Number(q.b), h = Number(q.h);
     if (!eb || !a || !Number.isInteger(b) || !Number.isInteger(h) || b < 16 || h < 16 || b > 2048 || h > 2048) throw new Ablehnung('Kartenausschnitt ungültig');
-    const bild = await holen(await bildAdresse(req.benutzer!, eb, Number(q.n), a, b, h), eb.format);
+    const bild = await holen(await bildAdresse(e.db, req.benutzer!, eb, Number(q.n), a, b, h), eb.format);
     if (!/^(\x89PNG|\xff\xd8)/.test(bild.subarray(0, 4).toString('latin1'))) throw new Ablehnung(`${eb.quelle} liefert kein Kartenbild`);
     return reply.header('content-type', eb.format).header('cache-control', 'private, max-age=86400').send(bild);
   });

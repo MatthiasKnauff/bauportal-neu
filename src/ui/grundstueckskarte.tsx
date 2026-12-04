@@ -5,13 +5,14 @@
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
 import { EBENEN, STUFEN, STUFE_AB_WERK, ausschnitt, bplanDienste, ebene, kachelnFuer, reiheLesen, schichten, sichtbar, type Richtwert } from '../kern/grundstueckskarte';
 import { zeilenZiehen } from './baukasten/zeilenzug';
-import { hinweis } from './unterbau/meldungen';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import type { Flurstueck } from '../kern/kataster';
 import { Dialog } from './baukasten/dialog';
 import { ruf } from './unterbau/api';
 import { sicht } from './unterbau/abgleich';
 import { holen, merken } from './unterbau/speicher';
+import { karteDrucken } from './druck';
+import { massstabAus } from '../kern/kartendruck';
 
 interface Werte { punkt: { e: number; n: number }; flurstuecke: Flurstueck[]; werte: Record<string, string | number>; richtwerte: Richtwert[]; hinweise: string[] }
 const [offen, setOffen] = createSignal<{ projekt: string; vollbild?: boolean } | null>(null);
@@ -186,15 +187,11 @@ export function ebenenWahl(schluessel: string, vorgabe: string[]) {
 }
 
 /** Die Karte als PDF (Druck): derselbe Ausschnitt mit Ebenen, Legenden, Werten und Quellen – der Server setzt die Seite. */
-export async function karteAlsPdf(o: { ansicht: Ansicht; reihe: string[]; an: Set<string>; deckkraft?: (id: string) => number; titel: string; wo?: { projekt?: string; anschrift?: string; punkt?: { e: number; n: number } }; punkt?: { e: number; n: number } }) {
-  const fenster = window.open('', '_blank');
-  try {
-    const r = await fetch('/api/grundstueck/pdf', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin',
-      body: JSON.stringify({ ...o.wo, punkt: o.wo?.punkt, bbox: o.ansicht.bbox, titel: o.titel, ebenen: bilder(o.reihe, o.an, o.ansicht.mpp).map((x) => ({ id: x.ebene.id, n: x.n, d: o.deckkraft?.(x.ebene.id) ?? x.ebene.deckkraft ?? 100 })), marke: o.punkt }) });
-    if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { fehler?: string }).fehler ?? 'Das PDF ließ sich nicht erzeugen');
-    const url = URL.createObjectURL(await r.blob());
-    if (fenster) fenster.location.href = url; else window.open(url, '_blank');
-  } catch (e) { fenster?.close(); hinweis((e as Error).message, { art: 'fehler' }); }
+/** „PDF / Drucken“: die gewohnte Druckseite mit dem Ausschnitt von jetzt (Mitte, Maßstab passend zur Ansicht, Ebenen mit Deckkraft) */
+export function karteAlsPdf(o: { ansicht: Ansicht; reihe: string[]; an: Set<string>; deckkraft?: (id: string) => number; titel: string; wo?: { projekt?: string; anschrift?: string; punkt?: { e: number; n: number } }; punkt?: { e: number; n: number } }) {
+  const [x0, y0, x1, y1] = o.ansicht.bbox.split(',').map(Number) as [number, number, number, number];
+  karteDrucken({ titel: o.titel, mitte: { e: (x0 + x1) / 2, n: (y0 + y1) / 2 }, massstab: massstabAus(o.ansicht.mpp), punkt: o.punkt, wo: o.wo,
+    ebenen: bilder(o.reihe, o.an, o.ansicht.mpp).map((x) => ({ id: x.ebene.id, n: x.n, d: o.deckkraft?.(x.ebene.id) ?? x.ebene.deckkraft ?? 100 })) }, o.wo?.projekt);
 }
 
 function Inhalt(p: { projekt: string }) {
@@ -224,7 +221,7 @@ function Inhalt(p: { projekt: string }) {
       <div class="gk-rechts">
         <Show when={punkt()}><p class="still-text klein-text">Angeklickte Stelle – <button type="button" class="knopf klein still" onClick={() => setPunkt(null)}>zurück zur Baustelle</button></p></Show>
         <GrundstueckWerte wo={punkt() ? { punkt: punkt()! } : { projekt: p.projekt }} onEbene={(id) => eb.schalten(id, true)} an={eb.an()} />
-        <div class="gk-knoepfe"><button type="button" class="knopf klein" disabled={!ansicht()} onClick={() => void karteAlsPdf({ ansicht: ansicht()!, reihe: eb.reihe(), an: eb.an(), deckkraft: eb.deckkraft,
+        <div class="gk-knoepfe"><button type="button" class="knopf klein" disabled={!ansicht()} onClick={() => karteAlsPdf({ ansicht: ansicht()!, reihe: eb.reihe(), an: eb.an(), deckkraft: eb.deckkraft,
           titel: `Grundstückskarte ${[sicht.projekt?.[p.projekt]?.werte.nummer, sicht.projekt?.[p.projekt]?.werte.name].filter(Boolean).join(' ')}`, wo: punkt() ? { punkt: punkt()! } : { projekt: p.projekt }, punkt: punkt() ?? baustelle() ?? undefined })}>PDF / Drucken</button></div>
         <h3>Ebenen</h3>
         <eb.Liste mpp={ansicht()?.mpp ?? STUFEN[stufe()]!} />

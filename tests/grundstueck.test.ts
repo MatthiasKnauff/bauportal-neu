@@ -78,3 +78,25 @@ test('Links aus der Sachabfrage: Text und Adresse, ohne Symbole, Schemata und de
   assert.deepEqual(linksAus(html, 'https://stadt.de/wms'), [{ text: 'Bebauungsplan Nr. 123', url: 'https://stadt.de/bplan/123.pdf' },
     { text: 'Info', url: 'https://stadt.de/info/123.html' }, { text: '123_begruendung.pdf', url: 'https://stadt.de/bplan/123_begruendung.pdf' }]);
 });
+
+test('Grundstückskarte über die Druckseite: Platz, Ausschnitt, Einstellungen, Auftrag (04.12.2026)', async () => {
+  const { kartenMass, druckAusschnitt, karteHtml, kartenAuftragLesen, massstabAus, SPALTE, ABSTAND } = await import('../src/kern/kartendruck');
+  const { anhaengeVon, anhangText } = await import('../src/module/verwaltung/versand');
+  const satz = { breite: 273, hoehe: 178 };
+  assert.deepEqual(kartenMass(satz, true, false).breite, 273 - SPALTE - ABSTAND, 'Angaben rechts: Karte schmaler');
+  assert.ok(kartenMass(satz, false, true).hoehe < kartenMass(satz, false, false).hoehe, 'Legende unten: Karte niedriger');
+  const k = { titel: 'T', mitte: { e: 362000, n: 5702000 }, massstab: 1000, ebenen: [{ id: 'kataster', d: 100 }] };
+  const a = druckAusschnitt(k, { breite: 200, hoehe: 100 });
+  assert.deepEqual([a[2] - a[0], a[3] - a[1]], [200, 100], '1 : 1000 – 200 mm sind 200 m');
+  assert.equal(massstabAus(0.2), 1000, '0,2 m je Bildpunkt ≈ 1 : 756 → 1 : 1000');
+  const d = { auftrag: k, bilder: [], angaben: [['Fläche', '413 m²'] as [string, string]], legenden: [{ titel: 'Kataster', bilder: ['x.png'] }], quellen: 'Q' };
+  const h = (st: string, kl: string, i: string) => `<div class="${kl}" data-stelle="${st}">${i}</div>`;
+  assert.match(karteHtml('karte', d, {}, { breite: 200, hoehe: 100 }, h), /kspalte[\s\S]*Fläche[\s\S]*klegende/, 'ab Werk: Angaben und Legende rechts');
+  assert.match(karteHtml('karte', d, { 'karte.legende': 'unten', 'karte.angaben.aus': 'ja' }, { breite: 200, hoehe: 100 }, h), /klegende unten/, 'Legende unten');
+  assert.doesNotMatch(karteHtml('karte', d, { 'karte.legende': 'aus' }, { breite: 200, hoehe: 100 }, h), /klegende/, 'ohne Legende');
+  assert.equal(kartenAuftragLesen({ ...k, massstab: 5 }), undefined, 'Maßstab außerhalb: abgelehnt');
+  assert.equal(kartenAuftragLesen({ ...k, ebenen: Array.from({ length: 30 }, () => ({ id: 'x', d: 500 })) })!.ebenen.length, 16);
+  const t = anhangText({ art: 'druck', ausdruck: 'karte.grundstueck', id: '', karte: JSON.stringify({ ...k, titel: 'A|B' }) });
+  const z = anhaengeVon({ anhaenge: t })[0] as { id: string; karte?: string };
+  assert.equal(z.id, ''); assert.equal(JSON.parse(z.karte!).titel, 'A|B', 'Mail-Anhang trägt den Ausschnitt mit');
+});

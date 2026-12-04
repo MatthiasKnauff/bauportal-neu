@@ -2842,3 +2842,7 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .ho-schritt > h3 { margin: 0 0 calc(6 * var(--px)); font-size: calc(15 * var(--px)); display: flex; align-items: center; gap: calc(8 * var(--px)); flex-wrap: wrap; }
 .ba-teile { margin: 0 0 calc(8 * var(--px)); }
 .freigabe-teile { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)) calc(16 * var(--px)); margin: calc(8 * var(--px)) 0; }
+/* Grundstückskarte in der Druckseite: Maßstab nur für diesen Ausdruck */
+.druck-massstab { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--px)); margin-bottom: calc(8 * var(--px)); }
+.druck-massstab b { min-width: calc(70 * var(--px)); text-align: center; }
+.druck-massstab p { flex-basis: 100%; margin: 0; }

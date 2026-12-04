@@ -11,6 +11,7 @@ import { skizzenEinsetzen, type Angeheftet, type BildAdresse } from './skizze';
 import { istHinweis, istZuschlag, mengeVon, merktext, nachKennung, zaehltZurSumme, zuschlagAuf } from './lvarten';
 import { geld } from './werttext';
 import { htmlText as sicher } from './xml';
+import { KARTE_CSS, karteHtml, kartenMass, angabenAn, legendeWo, type KartenDruck } from './kartendruck';
 
 export type Druckblock =
   | { id: string; art: 'briefkopf' }                                   // Büro links, Projekt rechts
@@ -62,7 +63,9 @@ export type Druckblock =
   | { id: string; art: 'berechnet'; quelle: string; titel: string }
   // Anlage: ein Dokument, das am Eintrag hängt, mit Anmerkungen einer Anlagequelle des Moduls (z. B. die Rechnung der Firma mit den
   // Korrekturen der Prüfung) – im PDF hinten angehängt, in der Vorschau als Zeile „Anlage: …“; weglassen wie jeder Block
-  | { id: string; art: 'anlage'; quelle: string; titel: string };
+  | { id: string; art: 'anlage'; quelle: string; titel: string }
+  // Karte (Grundstückskarte): den Ausschnitt bringt der Druckauftrag mit (kern/kartendruck.ts); rechts Angaben und Legende, einstellbar
+  | { id: string; art: 'karte'; titel: string };
 
 /** Eine Anmerkung auf einer Seite eines angehängten Dokuments (Anteile der Seite, oben links; Seite ab 1). */
 export interface Marke { seite: number; art: 'text' | 'strich' | 'haken' | 'kreuz' | 'rahmen' | 'notiz'; x0: number; y0: number; x1: number; y1: number; text?: string; farbe: string; gross?: boolean }
@@ -120,6 +123,8 @@ export interface Ausdruck {
   vorlagen?: Vorlage[];
   vorlageTitel?: string;
   stil?: 'formular';       // Formular: Tabellen mit Rahmen und grauem Kopf, Zeilen abwechselnd hinterlegt
+  /** ohne Eintrag druckbar (z. B. die Karte einer Anschrift ohne Projekt) – Platzhalter dann nur Büro, Datum und extra */
+  frei?: boolean;
   rand?: Partial<Rand>;    // Seitenränder in mm, wenn anders als ab Werk (z. B. 25 mm links zum Abheften)
   /** Teile, die man für einen einzelnen Ausdruck weglassen kann (wie bisher „mit Fotos“) – je Teil die Blöcke aller Vorlagen. */
   teile?: { titel: string; bloecke: string[] }[];
@@ -213,6 +218,11 @@ export function vorlageVon(a: Ausdruck, e: Einstellungen, layout?: Layout): { bl
   const r = { oben: RAND.oben, links: RAND.seite, rechts: RAND.seite, unten: RAND.unten, ...(v ? v.rand : a.rand) };
   return v ? { bloecke: v.bloecke, fuss: v.fuss ?? a.fuss, kopf: v.kopf ?? a.kopf, stil: v.stil, rand: r } : { bloecke: a.bloecke, fuss: a.fuss, kopf: a.kopf, stil: a.stil, rand: r };
 }
+/** Platz der Karte eines Kartenblocks in mm: Papier minus Ränder und Fuß, rechte Spalte (Angaben oder Legende), Legende unten */
+export function kartenFlaeche(a: Ausdruck, e: Einstellungen, d: Druckdaten | undefined, blockId: string): { breite: number; hoehe: number } {
+  const p = papier(a, e, d), r = vorlageVon(a, e, d?.layout).rand, lw = legendeWo(e, blockId);
+  return kartenMass({ breite: p.breite - r.links - r.rechts, hoehe: p.hoehe - r.oben - r.unten - 6 }, angabenAn(e, blockId) || lw === 'rechts', lw === 'unten');
+}
 /** Alle Blöcke aller Vorlagen – zum Nachschlagen eines Blocks über seine Kennung (die ist über alle Vorlagen eindeutig). */
 export const alleBloecke = (a: Ausdruck): Druckblock[] => [...a.bloecke, ...(a.vorlagen ?? []).flatMap((v) => v.bloecke)];
 /** Gehört ein Eintrag zu einem Block mit Einträgen? (Liste: alle Werte des Filters; Kasten: eine seiner Quellen) */
@@ -278,6 +288,7 @@ export interface Druckdaten {
   papier?: Format;                                 // Papier nach dem Inhalt (Druckquelle), wenn das Büro keins fest eingestellt hat
   layout?: Layout;                                 // das Layout des Büros, wenn „seite.vorlage“ eines wählt
   variablen?: Record<string, string>;              // eigene Variablen des Büros: {eigen.name} → ihr Text (mit Platzhaltern)
+  karte?: (blockId: string, mm: { breite: number; hoehe: number }) => KartenDruck | undefined;   // Kartenblock: Bilder, Angaben, Legende für diesen Platz
 }
 export const SCHRIFT: Record<string, { titel: string; pt: number }> = { klein: { titel: 'klein', pt: 9 }, normal: { titel: 'normal', pt: 10.5 }, gross: { titel: 'groß', pt: 12 } };
 /** Seitenränder in mm – in der Vorschau der Rand des Blatts, im PDF der Rand der Seite. */
@@ -353,7 +364,7 @@ export const wertMarken = (html: string): string => html.replace(/\u0001([a-z0-9
 /** Platzhalter, die ein Text dieses Ausdrucks verwenden kann – für die Erklärung im Einstellfeld. */
 export const platzhalter = (m: ObjektModell): string[] => ['buero', 'projekt', ...m.felder.filter((f) => f.art !== 'verweis' && f.art !== 'langtext' && !f.verborgen).map((f) => f.name)];
 
-export const CSS = (schrift: number) => `
+export const CSS = (schrift: number) => `${KARTE_CSS}
   .seite { font: ${schrift}pt/1.4 Arial, "Liberation Sans", Helvetica, sans-serif; color: #111; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .seite * { box-sizing: border-box; }
   .seite { position: relative; }
@@ -597,6 +608,10 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
       if (!T.length && !bearbeiten) return '';
       return huelle(b.id, `berechnet${T.length ? '' : ' leer'}`, `<h2>${sicher(e[`${b.id}.titel`] || b.titel)}</h2>${T.map((t) => `${t.titel ? `<h3>${sicher(t.titel)}</h3>` : ''}<table${t.fliesstext ? ' class="fliess"' : ''}>${t.spalten.some((x) => x.titel) ? `<thead><tr>${t.spalten.map((x) => `<th class="${x.rechts ? 'rechts' : ''}">${sicher(x.titel)}</th>`).join('')}</tr></thead>` : ''}<tbody>${
         t.zeilen.map((z) => `<tr class="${z.art ?? ''}">${z.zellen.map((c, i) => `<td class="${t.spalten[i]?.rechts ? 'rechts' : ''}">${sicher(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('') || '<p>–</p>'}`);
+    }
+    if (b.art === 'karte') {
+      const mm = kartenFlaeche(a, e, d, b.id);
+      return huelle(b.id, 'kartenblock', karteHtml(b.id, d.karte?.(b.id, mm), e, mm, (st, kl, innen) => huelle(st, kl, innen)));
     }
     if (b.art === 'anlage') {
       const n = d.anlage?.(b.id);

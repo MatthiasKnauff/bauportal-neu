@@ -85,10 +85,22 @@ ok(gefragt.some((x) => /GetCapabilities/i.test(x)) || await a.locator('.platz-re
 { const k = await a.locator('.kt .gk-karte').boundingBox(); const n0 = gefragt.length;
   await a.mouse.click(k.x + 40, k.y + 60); await a.waitForTimeout(800);
   ok(/angeklickte Stelle/.test(await a.locator('.kt').innerText()) && gefragt.slice(n0).some((x) => /alkis|GetFeatureInfo/.test(x)), 'Klick in die Karte: diese Stelle gewählt, Werte abgefragt'); }
-// PDF / Drucken: Seite mit Karte, Legende, Werten
-{ const r = await a.request.post('http://localhost:8000/api/grundstueck/pdf', { data: { projekt: (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte.projekt.find((x) => /Musterprojekt/.test(x.werte.name)).id,
-    bbox: '361800,5701850,362200,5702150', titel: 'Karte Test', ebenen: [{ id: 'blass' }, { id: 'kataster' }] } });
-  ok(r.status() === 200 && /pdf/.test(r.headers()['content-type'] ?? ''), 'PDF / Drucken: der Server liefert das PDF (' + r.status() + ')'); }
+// PDF / Drucken: die gewohnte Druckseite mit Karte, Angaben und Legende; Ziehen verschiebt den Ausschnitt; der Server liefert das PDF
+{ await a.locator('.platz-rechts button', { hasText: 'PDF / Drucken' }).click(); await a.waitForTimeout(1200);
+  const wurzel = a.locator('.druck-blatt-wurzel');
+  const html0 = await wurzel.evaluate((w) => w.shadowRoot?.innerHTML ?? '');
+  ok(/class="kbild"/.test(html0) && /class="kspalte"/.test(html0), 'PDF / Drucken öffnet die Druckseite: Karte mit Angaben rechts');
+  const k = await wurzel.evaluate((w) => { const r = w.shadowRoot.querySelector('.kbild').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+  const bild0 = await wurzel.evaluate((w) => w.shadowRoot.querySelector('.kbild img')?.getAttribute('src'));
+  await a.mouse.move(k.x + k.w / 2, k.y + k.h / 2); await a.mouse.down(); await a.mouse.move(k.x + k.w / 2 + 60, k.y + k.h / 2 + 20, { steps: 5 }); await a.mouse.up(); await a.waitForTimeout(500);
+  const bild1 = await wurzel.evaluate((w) => w.shadowRoot.querySelector('.kbild img')?.getAttribute('src'));
+  ok(bild0 && bild1 && bild0 !== bild1, 'Ziehen in der Vorschau verschiebt den Ausschnitt');
+  const r = await a.request.post('http://localhost:8000/api/druck/pdf', { data: { ausdruck: 'karte.grundstueck', objekt: '', ohne: [],
+    karte: { titel: 'Karte Test', mitte: { e: 362000, n: 5702000 }, massstab: 1000, ebenen: [{ id: 'blass', d: 45 }, { id: 'kataster', d: 100 }] } } });
+  if (r.status() === 200) (await import('node:fs')).writeFileSync('/tmp/pruef/karte.pdf', await r.body());
+  await a.screenshot({ path: '/tmp/pruef/karte-druck.png' });
+  ok(r.status() === 200 && /pdf/.test(r.headers()['content-type'] ?? ''), 'Druckwerk: der Server liefert das PDF der Karte (' + r.status() + (r.status() === 200 ? '' : ' ' + (await r.text()).slice(0, 200)) + ')');
+  await a.locator('.fenster button', { hasText: 'Schließen' }).last().click(); }
 await a.screenshot({ path: '/tmp/pruef/karte.png' });
 ok(!fehler.length, 'keine JS-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
 await br.close(); srv.close();
