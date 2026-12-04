@@ -51,6 +51,8 @@ ok(await a.locator('.kt .gk-marke.an').count() === 1 && /Kettwiger/.test(await a
 // (die Attrappe setzt jede Anschrift auf denselben Punkt – die Baustelle liegt unter der freien Anschrift)
 await a.locator('.kt .gk-marke:not(.an)').first().dispatchEvent('click'); await a.waitForTimeout(500);
 ok(/Musterprojekt/.test(await a.locator('.kt-kopf').innerText()), 'Klick auf eine Baustelle wählt ihr Projekt');
+ok(await a.getByRole('button', { name: 'Tabelle' }).count() === 0, 'kein Umschalter Karten/Tabelle (die Mitte ist die Karte)');
+ok(/Musterprojekt/.test(await a.locator('.platz-links').innerText()), 'links die Baustellen als Liste');
 ok(!gefragt.some((x) => /Musterprojekt|M-001/.test(x)), 'hinaus gehen Anschrift und Koordinaten, nie ein Name');
 await a.screenshot({ path: '/tmp/pruef/karte.png' });
 ok(!fehler.length, 'keine JS-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));

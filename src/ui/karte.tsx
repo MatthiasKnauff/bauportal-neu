@@ -7,6 +7,7 @@ import { Show, createEffect, createMemo, createSignal, onMount } from 'solid-js'
 import { STUFEN } from '../kern/grundstueckskarte';
 import { GrundstueckWerte, Karte, ebenenWahl, type Marke } from './grundstueckskarte';
 import { Auswahlliste } from './baukasten/auswahlliste';
+import { Seitenliste, type SeitenAbschnitt } from './baukasten/seitenliste';
 import type { Anpassung, Mitte } from './baukasten/anpassung';
 import { lebende } from './unterbau/abgleich';
 import { ruf } from './unterbau/api';
@@ -33,10 +34,20 @@ async function baustellenOrten(ids: string[]) {
   } finally { laeuft = false; }
 }
 
+const baustellen = () => lebende('projekt').filter((x) => t(x.werte.status) !== 'archiviert' && t(x.werte.strasse) && (t(x.werte.plz) || t(x.werte.ort)));
+const projektTitel = (w: Record<string, unknown>) => [t(w.nummer), t(w.name)].filter(Boolean).join(' · ');
+const [wahl, setWahl] = createSignal<{ wert: string; wo: Wo; titel: string } | null>(null);
+
+/** links wie in den anderen Apps: die Baustellen als Liste – ein Klick wählt sie (dieselbe Wahl wie oben und auf der Karte) */
+function Baustellen(p: Mitte) {
+  const abschnitte = (): SeitenAbschnitt[] => [{ titel: 'Baustellen', suche: true, eintraege: baustellen().map((x) => ({ id: x.id, titel: projektTitel(x.werte),
+    marke: (stand(), lagen.get(x.id) === null) ? { text: 'nicht gefunden', offen: true } : undefined })) }];
+  return <Seitenliste name="Baustellen" abschnitte={abschnitte()} aktiv={wahl()?.wo.projekt ?? ''} onWahl={(id) => { const z = baustellen().find((x) => x.id === id); if (z) { setWahl({ wert: `p:${id}`, wo: { projekt: id }, titel: projektTitel(z.werte) }); p.onWahl(id); } }} />;
+}
+
 function KartenApp(p: Mitte) {
-  const projekte = createMemo(() => lebende('projekt').filter((x) => t(x.werte.status) !== 'archiviert' && t(x.werte.strasse) && (t(x.werte.plz) || t(x.werte.ort))));
+  const projekte = createMemo(baustellen);
   const kontakte = createMemo(() => lebende('kontakt').filter((x) => t(x.werte.strasse) && (t(x.werte.plz) || t(x.werte.ort))));
-  const [wahl, setWahl] = createSignal<{ wert: string; wo: Wo; titel: string } | null>(null);
   const [mitte, setMitte] = createSignal<Punkt | null>(null);
   const [ziel, setZiel] = createSignal<Punkt | null>(null);
   const [fehler, setFehler] = createSignal('');
@@ -46,7 +57,7 @@ function KartenApp(p: Mitte) {
 
   const projektWaehlen = (id: string) => {
     const z = projekte().find((x) => x.id === id); if (!z) return;
-    setWahl({ wert: `p:${id}`, wo: { projekt: id }, titel: [t(z.werte.nummer), t(z.werte.name)].filter(Boolean).join(' · ') });
+    setWahl({ wert: `p:${id}`, wo: { projekt: id }, titel: projektTitel(z.werte) });
     p.onWahl(id);
   };
   const waehlen = (w: string) => {
@@ -61,7 +72,7 @@ function KartenApp(p: Mitte) {
   // vorgewählt: das Projekt, in dem man gerade ist (sonst das erste); die übrigen Baustellen nach und nach
   onMount(() => {
     const start = projekte().find((x) => x.id === projektId()) ?? projekte()[0];
-    if (start) projektWaehlen(start.id);
+    if (!wahl() && start) projektWaehlen(start.id);
     void baustellenOrten(projekte().map((x) => x.id));
   });
   const marken = createMemo((): Marke[] => { stand();
@@ -99,6 +110,6 @@ function KartenApp(p: Mitte) {
 }
 
 export const KARTE_MITTE: Record<string, Anpassung> = {
-  'karte.baustellen': { mitte: (p) => <KartenApp {...p} />, ohneNeu: true, menueMitte: () => <></>,
+  'karte.baustellen': { mitte: (p) => <KartenApp {...p} />, links: (p) => <Baustellen {...p} />, linksTitel: 'Baustellen', ohneNeu: true, menueMitte: () => <></>,
     detailsHinweis: 'Ein Projekt wählen (oben oder einen Punkt auf der Karte) – hier steht dann seine Karte.' },
 };
