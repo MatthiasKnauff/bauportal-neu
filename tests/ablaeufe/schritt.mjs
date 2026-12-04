@@ -24,6 +24,13 @@ await a.screenshot({ path: '/tmp/pruef/schritt-1.png' });
   ok(Math.abs((f.y + f.height / 2) - 844 / 2) < 30, 'Fenster mittig');
   ok(w.y + w.height <= f.y + f.height && (!leiste || await a.locator('.fenster-hinter').evaluate((el) => getComputedStyle(el).zIndex) > 60), 'Weiter-Knopf im Fenster und über der Leiste unten');
 }
+// Schließen jederzeit (Wunsch 04.12.2026: „Kann man nicht abbrechen“) – die Eingabe gilt schon; wieder öffnen beginnt vorn
+{ const s = await d.getByRole('button', { name: 'Schließen' }).boundingBox(), f = await d.boundingBox(), w = await d.getByRole('button', { name: 'Weiter ›' }).boundingBox();
+  ok(s.x < f.x + f.width / 2 && w.x > s.x && s.y + s.height <= f.y + f.height, 'links „Schließen“, rechts „Weiter ›“, beide im Fenster'); }
+await d.getByRole('button', { name: 'Schließen' }).click(); await d.waitFor({ state: 'detached' });
+await a.getByRole('button', { name: 'Schritt für Schritt' }).click();
+d = a.getByRole('dialog', { name: /Tagesbericht – Wetter/ }); await d.waitFor();
+ok(await d.getByLabel('Temperatur in °C').inputValue() === '7', 'geschlossen: die Temperatur ist gespeichert');
 await d.getByRole('button', { name: 'Weiter ›' }).click();
 d = a.getByRole('dialog', { name: /Tagesbericht – Anwesende/ }); await d.waitFor();
 await d.getByRole('button', { name: 'Weiter ›' }).click();

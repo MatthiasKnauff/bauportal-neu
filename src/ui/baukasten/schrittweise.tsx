@@ -23,8 +23,12 @@ export function Schrittweise(p: { knopf: string; titel: string; schritte: Schrit
       {nr() !== null && (
         <Dialog titel={waehlen() ? `${p.titel} – Schritte wählen` : `${p.titel} – ${s().titel}`} gross onAbbrechen={() => setNr(null)}
           knoepfe={waehlen() ? <button class="knopf haupt" onClick={() => { setWaehlen(false); setNr(0); }}>Fertig</button> : <>
-            <button class="knopf" disabled={nr() === 0} onClick={() => setNr(nr()! - 1)}>‹ Zurück</button>
-            <button class="knopf haupt" onClick={() => setNr(letzter() ? null : nr()! + 1)}>{letzter() ? 'Fertig' : 'Weiter ›'}</button>
+            {/* links: jederzeit schließen – jede Eingabe gilt schon (Dialoge schließen nur über Knöpfe) */}
+            <button class="knopf" onClick={() => setNr(null)}>Schließen</button>
+            <span class="knopf-paar">
+              <button class="knopf" disabled={nr() === 0} onClick={() => setNr(nr()! - 1)}>‹ Zurück</button>
+              <button class="knopf haupt" onClick={() => setNr(letzter() ? null : nr()! + 1)}>{letzter() ? 'Fertig' : 'Weiter ›'}</button>
+            </span>
           </>}>
           {waehlen() ? (
             <div class="schritt-wahl">
