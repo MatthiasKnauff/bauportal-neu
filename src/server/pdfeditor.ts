@@ -21,27 +21,41 @@ import { geprueft, signieren } from './signatur';
 import { befehlAusfuehren } from './protokoll';
 import { stricheAuf } from './skizzen';
 import { einladen } from './skizze';
+import { dokumentAblegen } from './dokument';
+import { gleicherInhalt, summeVon } from './dateisummen';
 import type { Db } from './db';
 
+/** Dokument des Projekts statt Datei im Projektordner (Ziel „datei:dokument/<id>“ wie auf der Webseite) */
+const DOKUMENT = /^dokument\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 const DAUER = 10 * 3600;   // Sekunden, die ein Schlüssel gilt (ein Arbeitstag, wie Office)
 const ZWECK = 'pdfeditor.schluessel';
 const PFAD = '/pdfeditor';
 /** offene Verbindungen (nur im Speicher, 5 Minuten): Code → Prüfzahl, und nach dem Bestätigen der Schlüssel */
 const VERBINDEN = new Map<string, { bis: number; pruefzahl: string; name: string; ip: string; token?: string; wer?: string }>();
 
-interface Schluessel { u: string; n: string; p: string; f: string; e: number; s: string }
+/** a: Name der Datei, wenn f ein Dokument ist (sonst der letzte Teil des Pfads) */
+interface Schluessel { u: string; n: string; p: string; f: string; e: number; s: string; a?: string }
 
-export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nachBefehlen: () => void; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
+export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; umgebung: string; nachBefehlen: () => void; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
   const { db, register } = e;
   const herkunft = (req: FastifyRequest) => `${req.protocol}://${req.host}`;
   const nicht = (reply: FastifyReply) => reply.code(404).send({ fehler: 'Dieser Link gilt nicht (mehr) – bitte im Bauportal neu öffnen' });
 
   /** Adresse eines Plans für den Editor: Schlüssel nur für diese Datei und diese Person (Knopf im Bauportal und verbundener Editor) */
   const planAdresse = async (req: FastifyRequest, wer: Benutzer, projekt: unknown, pfadRoh: unknown) => {
-    const pfad = dateipfad(pfadRoh);
-    if (!/\.pdf$/i.test(pfad) || !istKennung(projekt)) throw new Dienstfehler('Nur PDF-Dateien eines Projekts lassen sich im PDF-Editor öffnen', 415);
-    await projektordnerVon(db, wer, projekt);   // darf das Projekt sehen (sonst Fehler)
-    const d: Schluessel = { u: wer.id, n: wer.name, p: String(projekt), f: pfad, e: Math.floor(Date.now() / 1000) + DAUER, s: randomBytes(6).toString('hex') };
+    const dok = DOKUMENT.exec(String(pfadRoh ?? ''));
+    const pfad = dok ? dok[0] : dateipfad(pfadRoh);
+    let anzeige: string | undefined;
+    if (!istKennung(projekt)) throw new Dienstfehler('Nur PDF-Dateien eines Projekts lassen sich im PDF-Editor öffnen', 415);
+    if (dok) {   // geteilte Datei (Dokument des Projekts, auch aus dem Editor hochgeladen) – darf die Person es sehen?
+      const d = await alsBenutzer(db, wer, async (c) => (await c.query('select name from o_dokument where id = $1 and projekt = $2 and not geloescht', [dok[1], projekt])).rows[0]);
+      if (!d || !/\.pdf$/i.test(String(d.name))) throw new Dienstfehler('Nur PDF-Dateien eines Projekts lassen sich im PDF-Editor öffnen', 415);
+      anzeige = String(d.name);
+    } else {
+      if (!/\.pdf$/i.test(pfad)) throw new Dienstfehler('Nur PDF-Dateien eines Projekts lassen sich im PDF-Editor öffnen', 415);
+      await projektordnerVon(db, wer, projekt);   // darf das Projekt sehen (sonst Fehler)
+    }
+    const d: Schluessel = { u: wer.id, n: wer.name, p: String(projekt), f: pfad, e: Math.floor(Date.now() / 1000) + DAUER, s: randomBytes(6).toString('hex'), ...(anzeige ? { a: anzeige } : {}) };
     return `${herkunft(req)}${PFAD}?t=${encodeURIComponent(await signieren(db, ZWECK, d))}`;
   };
   // Schlüssel und Link für den Editor (GET ändert nichts)
@@ -142,6 +156,27 @@ export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Mod
     try { return { adresse: await planAdresse(req, req.benutzer!, b.projekt, b.pfad) }; }
     catch (err) { return meldeDienstfehler(reply, err); }
   });
+  // Datei vom Rechner teilen (Wunsch 04.12.2026): wer eine eigene Datei im Editor offen hat und einlädt, legt sie als Dokument
+  // im Projekt ab (Projektordner „Skizzen“, auf dem Testserver im Speicher des Bauportals) – dieselbe Datei sehen dann alle.
+  // Gleicher Inhalt wird nicht doppelt abgelegt. Zurück kommt die Adresse wie beim Öffnen eines Plans.
+  app.post(`${PFAD}/konto/teilen`, { preHandler: nurEditor, bodyLimit: 60 * 1024 * 1024 }, async (req, reply) => {
+    const b = (req.body ?? {}) as { projekt?: unknown; name?: unknown; inhalt?: unknown; vorschau?: unknown };
+    try {
+      const daten = Buffer.from(String(b.inhalt ?? ''), 'base64');
+      if (daten.subarray(0, 5).toString() !== '%PDF-') throw new Ablehnung('Teilen geht nur mit einem PDF');
+      const name = /\.pdf$/i.test(String(b.name ?? '')) ? String(b.name) : `${String(b.name ?? 'Datei') || 'Datei'}.pdf`;
+      // gleicher Inhalt schon als Dokument im Projekt: dieses nehmen (kein zweiter Eintrag bei jedem erneuten Teilen)
+      const da = istKennung(b.projekt) ? await gleicherInhalt(db, String(b.projekt), summeVon(daten)) : undefined;
+      const vorh = da ? await alsBenutzer(db, req.benutzer!, async (c) => (await c.query('select id from o_dokument where projekt = $1 and ort = $2 and pfad = $3 and not geloescht limit 1', [b.projekt, da.ort, da.pfad])).rows[0]) : undefined;
+      let id = vorh ? String(vorh.id) : '';
+      if (!id) {
+        id = (await dokumentAblegen(db, register, e.umgebung, req.benutzer!, { id: randomUUID(), projekt: String(b.projekt ?? ''), art: 'Skizze', name, unterordner: 'Skizzen',
+          daten, vorschau: Buffer.from(String(b.vorschau ?? ''), 'base64'), quelle: 'PDF-Editor' })).id;
+        e.nachBefehlen();
+      }
+      return { adresse: await planAdresse(req, req.benutzer!, b.projekt, `dokument/${id}`) };
+    } catch (err) { return meldeDienstfehler(reply, err); }
+  });
   // offene Einladungen zum Skizzieren auf Dateien (für das Hinweisfenster im Editor)
   app.get(`${PFAD}/konto/einladungen`, { preHandler: nurEditor }, async (req) => {
     const z = (await db.query(`select e.id, e.ziel, e.projekt, e.name, e.zeit, coalesce(b.name, '') as von from o_skizze_einladung e left join o_benutzer b on b.id = e.von
@@ -178,7 +213,7 @@ export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Mod
     return d && d.e * 1000 > Date.now() && (await istAktiv(db, d.u)) ? d : null;
   };
   const ziel = (d: Schluessel) => dateiZiel(d.f);
-  const name = (d: Schluessel) => d.f.split('/').pop() ?? 'Plan.pdf';
+  const name = (d: Schluessel) => d.a ?? d.f.split('/').pop() ?? 'Plan.pdf';
 
   app.get(PFAD, async (req, reply) => {
     const d = await schluessel(req), t = `?t=${encodeURIComponent(String((req.query as { t?: string }).t))}`;
@@ -191,7 +226,10 @@ export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Mod
     if (!d) return nicht(reply);
     try {
       const p = (await db.query('select nummer, ordner from o_projekt where id = $1 and not geloescht', [d.p])).rows[0];
-      const strom = await originalLesen(db, { projekt: d.p, projektdaten: p, ort: 'ablage', pfad: d.f });
+      const dok = DOKUMENT.exec(d.f);
+      const o = dok ? (await db.query('select ort, pfad from o_dokument where id = $1 and projekt = $2 and not geloescht', [dok[1], d.p])).rows[0] : { ort: 'ablage', pfad: d.f };
+      if (!o) return nicht(reply);
+      const strom = await originalLesen(db, { projekt: d.p, projektdaten: p, ort: String(o.ort), pfad: String(o.pfad) });
       return reply.header('content-type', 'application/pdf').header('cache-control', 'no-store').header('x-content-type-options', 'nosniff').send(strom);
     } catch (err) { return meldeDienstfehler(reply, err); }
   });

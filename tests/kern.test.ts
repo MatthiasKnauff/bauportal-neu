@@ -3500,6 +3500,28 @@ test('PDF-Editor verbinden: Prüfzahl, Schlüssel genau einmal, nur Editor-Wege,
     const zuMir = (await db.query('select von, ziel, projekt from o_skizze_einladung where an = $1 and not geloescht', [mit.id])).rows;
     assert.deepEqual(zuMir.map((x) => [x.von, x.ziel, x.projekt]), [[leitung.id, 'datei:Pläne/Ansicht Nord.pdf', p]]);
     assert.equal((await app.inject({ method: 'POST', url: dd.einladen + 'x', payload: { an: [mit.id] } })).statusCode, 404, 'falscher Schlüssel');
+    // eigene Datei vom Rechner teilen (Wunsch 04.12.2026): als Dokument im Projekt (Testserver: im Speicher des Bauportals), gleicher Inhalt nur einmal
+    const pdf = Buffer.from('%PDF-1.4\n% Probe\n%%EOF\n'), jpg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+    const teilen = () => app.inject({ method: 'POST', url: '/pdfeditor/konto/teilen', headers: auth, payload: { projekt: p, name: 'Skizze Treppe.pdf', inhalt: pdf.toString('base64'), vorschau: jpg.toString('base64') } });
+    const t1 = await teilen(); assert.equal(t1.statusCode, 200, t1.body);
+    const u1 = new URL((t1.json() as { adresse: string }).adresse), u2 = new URL(((await teilen()).json() as { adresse: string }).adresse);
+    const g1 = (await app.inject({ method: 'GET', url: u1.pathname + u1.search })).json() as { name: string; pdf: string; einladen: string };
+    const g2 = (await app.inject({ method: 'GET', url: u2.pathname + u2.search })).json() as { name: string };
+    assert.equal(g1.name, 'Skizze Treppe.pdf');
+    assert.equal(u1.searchParams.get('t') === u2.searchParams.get('t'), false); assert.equal(g2.name, g1.name);
+    assert.equal((await db.query("select count(*)::int as n from o_dokument where projekt = $1 and name = 'Skizze Treppe.pdf'", [p])).rows[0].n, 1, 'gleicher Inhalt: ein Dokument');
+    const inh = await app.inject({ method: 'GET', url: g1.pdf }); assert.equal(inh.statusCode, 200, inh.body); assert.deepEqual(inh.rawPayload, pdf, 'dieselbe Datei');
+    assert.deepEqual((await app.inject({ method: 'POST', url: g1.einladen, payload: { an: [mit.id] } })).json(), { eingeladen: 1 });
+    const dokZiel = (await db.query("select ziel from o_skizze_einladung where an = $1 and ziel like 'datei:dokument/%' and not geloescht", [mit.id])).rows.map((x) => String(x.ziel));
+    assert.equal(dokZiel.length, 1);
+    // die Kollegin öffnet dieselbe Datei (gleicher Weg wie aus dem Hinweis im Editor)
+    await tun(db, leitung, { objekt: 'projekt_mitglied', art: 'anlegen', objektId: randomUUID(), werte: { projekt: p, benutzer: mit.id } });   // sehen darf das Projekt, wer dazugehört (Rechte der Datenbank)
+    const fmR = await app.inject({ method: 'GET', url: `/api/pdfeditor/oeffnen?projekt=${p}&pfad=${encodeURIComponent(dokZiel[0]!.slice(6))}`, headers: { cookie: cookieMit } }); assert.equal(fmR.statusCode, 200, fmR.body);
+    const fuerMit = fmR.json() as { link: string };
+    const um = new URL(decodeURIComponent(fuerMit.link.split('u=')[1]!));
+    const dm = (await app.inject({ method: 'GET', url: um.pathname + um.search })).json() as { pdf: string };
+    assert.deepEqual((await app.inject({ method: 'GET', url: dm.pdf })).rawPayload, pdf);
+    assert.equal((await app.inject({ method: 'POST', url: '/pdfeditor/konto/teilen', headers: auth, payload: { projekt: p, name: 'x.pdf', inhalt: Buffer.from('kein pdf').toString('base64') } })).statusCode, 409, 'nur PDF');
     // unter Mein Konto sichtbar und trennbar – danach gilt der Schlüssel nicht mehr
     const ger = (await app.inject({ method: 'GET', url: '/api/pdfeditor/geraete', headers: { cookie } })).json() as { id: string; name: string }[];
     assert.deepEqual(ger.map((g) => g.name), ['Büro-PC']);
