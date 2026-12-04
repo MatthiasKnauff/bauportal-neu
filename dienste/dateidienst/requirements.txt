@@ -8,3 +8,4 @@ access-parser==0.0.6
 python-pptx>=1.0,<2
 openpyxl>=3.1,<4
 cryptography>=43,<47
+opentelemetry-api<1.46   # 1.46.0 (04.12.2026) passt nicht zu FastAPI 0.165 (get_logger) – lösen, sobald FastAPI nachzieht

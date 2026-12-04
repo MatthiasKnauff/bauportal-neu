@@ -1,3 +1,4 @@
 fastapi==0.165.*
 uvicorn==0.*
 httpx==0.*
+opentelemetry-api<1.46   # 1.46.0 (04.12.2026) passt nicht zu FastAPI 0.165 (get_logger) – lösen, sobald FastAPI nachzieht
