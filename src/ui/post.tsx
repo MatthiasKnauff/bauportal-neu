@@ -185,7 +185,7 @@ const VERLAUF: ObjektModell = { name: 'postverlauf', titel: 'Eintrag', titelMehr
   { name: 'von', titel: 'Von', art: 'text', inListe: true, breite: 160 },
   { name: 'stand', titel: 'Stand', art: 'text', inListe: true, breite: 130 },
 ] };
-const VERLAUF_ARTEN = [{ k: 'alle', titel: 'Alles' }, { k: 'vorgang', titel: 'Vorgänge' }, { k: 'ruege', titel: 'Rügen' }, { k: 'entwurf', titel: 'Entwürfe' }, { k: 'abnahme', titel: 'Abnahmen' }, { k: 'nachricht', titel: 'Nachrichten' }] as const;
+const VERLAUF_ARTEN = [{ k: 'alle', titel: 'Alles' }, { k: 'vorgang', titel: 'Vorgänge' }, { k: 'ruege', titel: 'Rügen' }, { k: 'entwurf', titel: 'Entwürfe' }, { k: 'abnahme', titel: 'Abnahmen' }, { k: 'nachricht', titel: 'Nachrichten' }, { k: 'pdf', titel: 'PDFs' }] as const;
 
 /** Schreiben an die Firma (Arten mit Satz, z. B. Rügen, Anordnung, Bedenken): ein Entwurf, bis es per Mail rausging oder als PDF gemacht
  *  wurde (wie bisher „Briefe“ – gespeicherte, noch nicht versendete Schreiben). Notizen sind keine Schreiben. */
@@ -207,7 +207,7 @@ export function PostVerlauf(p: Mitte): JSX.Element {
   let steuer: TabellenSteuer | undefined;
   const projekt = () => String(p.fest().projekt ?? '');
   const artTitel = (a: unknown) => VORGANGSARTEN.find((x) => x.wert === a)?.titel ?? String(a ?? '');
-  const zeilen = createMemo((): (Zeile & { quelle: 'postvorgang' | 'nachricht' | 'abnahme'; ruege: boolean; meins: boolean })[] => [
+  const zeilen = createMemo((): (Zeile & { quelle: 'postvorgang' | 'nachricht' | 'abnahme' | 'dokument'; ruege: boolean; meins: boolean })[] => [
     ...lebende('postvorgang').filter((v) => v.werte.projekt === projekt()).map((v) => ({ ...v, quelle: 'postvorgang' as const, ruege: RUEGEN.includes(String(v.werte.art)), meins: v.werte.von === ich().id,
       werte: { datum: v.werte.datum ?? null, art: artTitel(v.werte.art), mit: [v.werte.firma && verweisname('kontakt', String(v.werte.firma)), v.werte.person].filter(Boolean).join(' · '), betreff: v.werte.betreff ?? '',
         von: v.werte.von ? verweisname('benutzer', String(v.werte.von)) : '', stand: standVorgang(v) } })),
@@ -218,13 +218,16 @@ export function PostVerlauf(p: Mitte): JSX.Element {
     ...lebende('abnahme').filter((x) => x.werte.projekt === projekt()).map((x) => ({ ...x, quelle: 'abnahme' as const, ruege: false, meins: false,
       werte: { datum: (x.werte.abnahme_am as string | null) ?? null, art: x.werte.nachtrag_zu ? 'Abnahme (Nachtrag)' : 'Abnahme', mit: x.werte.firma ? verweisname('kontakt', String(x.werte.firma)) : '',
         betreff: x.werte.arbeiten ?? '', von: '', stand: x.werte.abgeschlossen ? 'abgeschlossen' : x.werte.inhalt_fest ? 'unterschrieben' : 'offen' } })),
+    // erzeugte und abgelegte PDFs (Wunsch 04.12.2026): Tagesbericht, Vertrag, Rechnung, Rügen … – mit dem Eintrag verknüpft, hier mit Datum
+    ...lebende('dokument').filter((d) => d.werte.projekt === projekt() && d.werte.bezug_objekt && d.werte.ort === 'ablage' && /\.pdf$/i.test(String(d.werte.name ?? ''))).map((d) => ({ ...d, quelle: 'dokument' as const, ruege: false, meins: false,
+      werte: { datum: (d.werte.eingang as string | null) ?? null, art: String(d.werte.art ?? 'PDF'), mit: '', betreff: String(d.werte.name ?? ''), von: '', stand: 'im Projektordner' } })),
   ]);
   const passt = (z: ReturnType<typeof zeilen>[number], k: (typeof VERLAUF_ARTEN)[number]['k']) =>
-    k === 'alle' || (k === 'nachricht' ? z.quelle === 'nachricht' : k === 'ruege' ? z.ruege : k === 'abnahme' ? z.quelle === 'abnahme'
+    k === 'alle' || (k === 'nachricht' ? z.quelle === 'nachricht' : k === 'pdf' ? z.quelle === 'dokument' : k === 'ruege' ? z.ruege : k === 'abnahme' ? z.quelle === 'abnahme'
       : k === 'entwurf' ? z.quelle === 'postvorgang' && String(z.werte.stand).startsWith('Entwurf') : z.quelle === 'postvorgang');
   const gezeigt = () => { const q = such().trim().toLowerCase(); return zeilen().filter((z) => passt(z, art())
     && (!nurMeine() || z.meins) && (!q || Object.values(z.werte).join(' ').toLowerCase().includes(q))); };
-  const oeffnen = (id: string | null) => { const z = zeilen().find((x) => x.id === id); if (!z) return p.onWahl(null); if (z.quelle === 'postvorgang') p.onWahl(z.id); else if (z.quelle === 'abnahme') springeZu('abnahme', z.id, { projekt: projekt(), modul: 'post', ansicht: 'abnahmen' }); else inEigenemFenster(modell('nachricht'), z.id); };
+  const oeffnen = (id: string | null) => { const z = zeilen().find((x) => x.id === id); if (!z) return p.onWahl(null); if (z.quelle === 'postvorgang') p.onWahl(z.id); else if (z.quelle === 'dokument') window.open(`/api/dokument/original/${z.id}`, '_blank', 'noopener'); else if (z.quelle === 'abnahme') springeZu('abnahme', z.id, { projekt: projekt(), modul: 'post', ansicht: 'abnahmen' }); else inEigenemFenster(modell('nachricht'), z.id); };
   // Export wie bisher als CSV (für Excel: Semikolon, mit BOM)
   const exportieren = () => { const z = steuer?.alsZeilen() ?? []; herunterladen('﻿' + z.map((r) => r.map((w) => `"${String(w instanceof Date ? w.toLocaleDateString('de-DE') : w ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n'),
     `Verlauf ${verweisname('projekt', projekt())}.csv`, 'text/csv;charset=utf-8'); };

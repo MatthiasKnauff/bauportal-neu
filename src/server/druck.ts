@@ -287,6 +287,10 @@ export function druckRouten(app: FastifyInstance, e: { db: Db; register: Modulre
     await e.db.query('insert into kern_abgelegt (ausdruck, objekt_id, stand) values ($1, $2, $3) on conflict (ausdruck, objekt_id) do update set stand = excluded.stand, zeit = now()',
       [ausdruckId, objekt, createHash('sha256').update(s.html).digest('base64')]);
     await vermerken(e.db, e.register, wer, ausdruckId, objekt, `${s.name}${s.unterschrieben ? ' · unterschrieben' : ''}`, true);
+    // mit dem Eintrag verknüpfen (Wunsch 04.12.2026): das PDF steht als Dokument an seiner Karte (Rechnung, Vorgang, Bericht …) und im Verlauf des Projekts
+    await befehlAusfuehren(e.db, e.register, wer, { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'dokument', art: 'anlegen', objektId: randomUUID(),
+      werte: { projekt: s.projekt!, name: wo.pfad.split('/').pop() ?? s.name, art: a?.titel ?? 'PDF', eingang: heuteBerlin(), ort: 'ablage', pfad: wo.pfad, groesse: daten.length, bezug_objekt: a?.objekt ?? null, bezug: objekt } })
+      .catch((err) => console.error('Dokument zum PDF:', err));
     return { pfad: wo.pfad, ...(kw ? { kennwort: true } : {}) };
   };
   /** Beim Erzeugen ablegen (Ausdruck mit „beimErzeugen“): nur der ganze Ausdruck, nur wenn er sich seit dem letzten Ablegen geändert hat, nie auf dem
@@ -333,3 +337,4 @@ export function druckRouten(app: FastifyInstance, e: { db: Db; register: Modulre
   });
 }
 const kennwortName = (objekt: string) => `pdfkennwort.${objekt}`;
+const heuteBerlin = () => new Date().toLocaleDateString('sv', { timeZone: 'Europe/Berlin' });

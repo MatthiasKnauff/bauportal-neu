@@ -66,7 +66,10 @@ ok(await f.getByText('kein Kennwort – PDFs offen').count() === 1 && (await ruf
   ok(pdfIn().length === n0 + 1, 'unverändert noch einmal erzeugt: kein zweites PDF');
   await bef({ objekt: 'honorar_auftrag', art: 'aendern', objektId: auftrag, werte: { pauschal: 12000 } });
   await pdfAbruf({ ausdruck: 'honorar.vertrag', objekt: auftrag, erzeugen: true });
-  ok(pdfIn().length === n0 + 2, 'geändert und erzeugt: neue Fassung abgelegt'); }
+  ok(pdfIn().length === n0 + 2, 'geändert und erzeugt: neue Fassung abgelegt');
+  const doks = (await S()).dokument.filter((d) => d.werte.bezug === auftrag && !d.geloescht);
+  ok(doks.length === pdfIn().length && doks.every((d) => d.werte.bezug_objekt === 'honorar_auftrag' && d.werte.ort === 'ablage' && /\.pdf$/.test(d.werte.pfad) && d.werte.art === 'Architektenvertrag'),
+    `jedes abgelegte PDF als Dokument am Auftrag (${doks.length} Dokumente, ${pdfIn().length} PDFs)`); }
 ok(!fehler.length, 'keine Fehler auf der Seite ' + fehler.join(' | '));
 rmSync(PO, { recursive: true, force: true });
 await br.close();

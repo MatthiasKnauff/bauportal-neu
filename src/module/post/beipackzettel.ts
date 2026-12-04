@@ -179,7 +179,7 @@ export const post: Beipackzettel = {
       hilfe: 'Was mit wem hin und her ging: Vorgänge, Rügen, Abnahmen und gesendete Nachrichten des Projekts in einer Liste – nach Art, Suche und „nur meine“, als CSV zum Weitergeben.' },
   ],
   ausdrucke: [abnahmeAusdruck, {
-    id: 'post.vorgang', titel: 'Vorgang', objekt: 'postvorgang', dateiname: '{art} {datum} {firma}', rolle: 'protokolle', vermerk: 'pdf',
+    id: 'post.vorgang', titel: 'Vorgang', objekt: 'postvorgang', dateiname: '{art} {datum} {firma}', rolle: 'protokolle', vermerk: 'pdf', beimErzeugen: true,   // Rügen und Schreiben an Firmen: gleich in den Projektordner (04.12.2026)
     fuss: '{buero} · {projekt} · {art} vom {datum}',
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },
