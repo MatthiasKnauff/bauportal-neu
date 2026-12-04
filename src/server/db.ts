@@ -257,6 +257,9 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
       create table if not exists kern_passkey (id text primary key, benutzer_id uuid not null, schluessel bytea not null, zaehler bigint not null default 0,
         transports text, name text, angelegt timestamptz not null default now(), zuletzt timestamptz, gesperrt boolean not null default false);
       create table if not exists kern_geraet (token_hash text primary key, benutzer_id uuid not null, bis timestamptz not null);
+      -- PDF-Editor für Windows (server/pdfeditor.ts): verbundene Geräte, 30 Tage seit der letzten Nutzung, unter Mein Konto trennbar
+      create table if not exists kern_pdfeditor (id uuid primary key, token_hash text not null unique, benutzer_id uuid not null, name text not null default '',
+        angelegt timestamptz not null default now(), zuletzt timestamptz not null default now());
       -- Unterschriften und Stempel als Bild (server/bild.ts): klein, vom Browser verkleinert; je Benutzer die eigene gespeicherte
       create table if not exists kern_bild (id uuid primary key, von uuid not null, bild bytea not null, angelegt timestamptz not null default now());
       create table if not exists kern_unterschrift (benutzer_id uuid primary key, bild bytea not null, geaendert timestamptz not null default now());

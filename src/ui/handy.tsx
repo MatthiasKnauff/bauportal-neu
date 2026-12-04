@@ -100,6 +100,9 @@ const tag = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('de-
 export function HandyGeraete(p: { benutzer?: string; einrichten?: boolean }): JSX.Element {
   const [liste, { refetch }] = createResource(() => p.benutzer ?? '', (b) => ruf<Geraet[]>(`/api/handy/geraete${b ? `?benutzer=${encodeURIComponent(b)}` : ''}`));
   const [qr, setQr] = createSignal<HandyVorgang | null>(null);
+  // verbundene PDF-Editoren (server/pdfeditor.ts) – gleiche Liste, Trennen statt Sperren
+  const [editoren, { refetch: editorenNeu }] = createResource(() => p.benutzer ?? '', (b) => ruf<Geraet[]>(`/api/pdfeditor/geraete${b ? `?benutzer=${encodeURIComponent(b)}` : ''}`));
+  const trennen = async (g: Geraet) => { await ruf('/api/pdfeditor/geraet/trennen', { id: g.id }).then(() => { hinweis('PDF-Editor getrennt.'); void editorenNeu(); }, (e: Error) => hinweis(e.message, { art: 'fehler' })); };
   const sperren = async (g: Geraet) => { await ruf('/api/handy/geraet/sperren', { id: g.id, gesperrt: !g.gesperrt }).then(() => { hinweis(g.gesperrt ? 'Gerät wieder freigegeben.' : 'Gerät gesperrt – gemerkte PCs fragen wieder nach dem Handy.'); void refetch(); }, (e: Error) => hinweis(e.message, { art: 'fehler' })); };
   return (
     <div class="handy-geraete">
@@ -109,6 +112,11 @@ export function HandyGeraete(p: { benutzer?: string; einrichten?: boolean }): JS
         <ul class="handy-liste"><For each={liste()}>{(g) => <li classList={{ aus: g.gesperrt }}><span><b>{g.name}</b> <small class="still-text">eingerichtet {tag(g.angelegt)} · zuletzt {tag(g.zuletzt)}{g.gesperrt ? ' · gesperrt' : ''}</small></span>
           <button type="button" class="knopf klein" classList={{ gefahr: !g.gesperrt }} onClick={() => void sperren(g)}>{g.gesperrt ? 'Freigeben' : 'Sperren'}</button></li>}</For></ul>
       </Show>
+      <h3>PDF-Editor</h3>
+      <Show when={editoren()?.length} fallback={<p class="still-text">Kein PDF-Editor verbunden.</p>}>
+        <ul class="handy-liste"><For each={editoren()}>{(g) => <li><span><b>{g.name}</b> <small class="still-text">verbunden {tag(g.angelegt)} · zuletzt {tag(g.zuletzt)}</small></span>
+          <button type="button" class="knopf klein gefahr" onClick={() => void trennen(g)}>Trennen</button></li>}</For></ul>
+      </Show>
       <Show when={p.einrichten}><button type="button" class="knopf" onClick={() => void ruf<HandyVorgang>('/api/handy/einrichten', {}).then(setQr, (e: Error) => hinweis(e.message, { art: 'fehler' }))}>📱 Handy einrichten …</button></Show>
       <Show when={qr()} keyed>{(v) => (
         <Dialog titel="Handy einrichten" breite={560} onAbbrechen={() => setQr(null)} knoepfe={<button type="button" class="knopf" onClick={() => setQr(null)}>Schließen</button>}>
@@ -117,5 +125,32 @@ export function HandyGeraete(p: { benutzer?: string; einrichten?: boolean }): JS
         </Dialog>
       )}</Show>
     </div>
+  );
+}
+
+/** Im Browser: den PDF-Editor für Windows verbinden (?pdfeditor=…, nach der Anmeldung). Beide zeigen dieselbe Prüfzahl. */
+export function PdfEditorVerbinden(p: { code: string }): JSX.Element {
+  const [info] = createResource(() => ruf<{ pruefzahl: string; name: string; ip: string }>(`/api/pdfeditor/verbinden/${encodeURIComponent(p.code)}`));
+  const [stand, setStand] = createSignal<'' | 'laeuft' | 'fertig'>('');
+  const [fehler, setFehler] = createSignal('');
+  const verbinden = async () => {
+    setStand('laeuft'); setFehler('');
+    try { await ruf(`/api/pdfeditor/verbinden/${encodeURIComponent(p.code)}`, {}); setStand('fertig'); }
+    catch (e) { setFehler((e as Error).message); setStand(''); }
+  };
+  return (
+    <div class="mitte"><div class="formular">
+      <h1>PDF-Editor verbinden</h1>
+      <Show when={!info.error} fallback={<p class="feld-fehler" role="alert">{(info.error as Error)?.message}</p>}>
+        <Show when={stand() !== 'fertig'} fallback={<><p>Verbunden – du kannst zum PDF-Editor zurückwechseln. Die Verbindung gilt 30 Tage ab der letzten Nutzung; trennen kannst du sie unter „Mein Konto“.</p><button type="button" class="knopf haupt" onClick={() => location.replace('/')}>Zum Bauportal</button></>}>
+          <p>Der PDF-Editor <b>{info()?.name}</b> ({info()?.ip}) möchte mit deinen Rechten Projekte und Dateien sehen und Pläne kommentieren.</p>
+          <p>Prüfzahl: <b style={{ "font-size": "1.6em", "letter-spacing": ".08em" }}>{info()?.pruefzahl.replace(/(\d{3})(\d{3})/, '$1 $2')}</b></p>
+          <p class="still-text klein-text">Nur verbinden, wenn im PDF-Editor dieselbe Prüfzahl steht und du ihn gerade selbst bedienst.</p>
+          <Show when={fehler()}><p class="feld-fehler" role="alert">{fehler()}</p></Show>
+          <div class="reihe"><button type="button" class="knopf" onClick={() => location.replace("/")}>Abbrechen</button>
+            <button type="button" class="knopf haupt" disabled={!info() || stand() === 'laeuft'} onClick={() => void verbinden()}>Verbinden</button></div>
+        </Show>
+      </Show>
+    </div></div>
   );
 }

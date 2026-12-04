@@ -18,7 +18,7 @@ import { MERKER, Netzfehler, Serverfehler, darf, darfBereich, ich, istAdmin, mer
 import { abgelaufen, geraetLeeren, lage, letzteSchritte, rueckgaengig, rueckgaengigBis, sicht, starte, verlauf, wartendAnzahl, wiederholen } from './unterbau/abgleich';
 import { MeldenFenster, meineFragen } from './melden';
 import { LiveHelfen, LiveTeilen, liveOffen, teiltGerade } from './live';
-import { AnmeldungAmHandy, HandyBestaetigen, HandyEinrichten, type HandyVorgang } from './handy';
+import { AnmeldungAmHandy, HandyBestaetigen, HandyEinrichten, PdfEditorVerbinden, type HandyVorgang } from './handy';
 import { WasIstNeu, neuFuerMich } from './wasistneu';
 import { NEUIGKEITEN } from '../kern/neuigkeiten';
 import { Scheinwerfer, type Schritt } from './baukasten/scheinwerfer';
@@ -96,6 +96,7 @@ export function App() {
         <Match when={zustand() && handyLink.einrichten}><HandyEinrichten token={handyLink.einrichten!} /></Match>
         <Match when={zustand() && !zustand()!.eingerichtet}><Einrichtung /></Match>
         <Match when={zustand() && (!zustand()!.benutzer || abgelaufen())}><Anmeldung hinweis={abgelaufen() ? 'Deine Anmeldung ist abgelaufen. Deine Änderungen im Gerät bleiben erhalten.' : ''} /></Match>
+        <Match when={bereit() && handyLink.pdfeditor}><PdfEditorVerbinden code={handyLink.pdfeditor!} /></Match>
         <Match when={bereit() && einzelkarte}><Kartenfenster objekt={einzelkarte![0]!} id={einzelkarte![1]!} /></Match>
         <Match when={bereit() && druckLink}><DruckAllein schluessel={druckLink!} /></Match>
         <Match when={bereit() && grundstueckLink}><GrundstueckAllein projekt={grundstueckLink!} /></Match>
@@ -204,7 +205,7 @@ function Einrichtung() {
   );
 }
 
-const handyLink = (() => { const q = new URLSearchParams(location.search); return { anmelden: q.get('handy'), einrichten: q.get('handy-einrichten') }; })();
+const handyLink = (() => { const q = new URLSearchParams(location.search); return { anmelden: q.get('handy'), einrichten: q.get('handy-einrichten'), pdfeditor: q.get('pdfeditor') }; })();
 
 function Anmeldung(p: { hinweis: string }) {
   // außerhalb des Büronetzes kommt nach dem Kennwort der QR-Code für das Handy (ui/handy.tsx)

@@ -128,11 +128,7 @@ export function handyRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: (r
   });
 
   // ---------- Geräte: eigene sehen und abmelden; die Verwaltung (wer Benutzer ändern darf) sperrt sie bei allen ----------
-  const darfFuer = async (req: FastifyRequest, wer: string) => {
-    if (wer === req.benutzer!.id || req.benutzer!.admin) return;
-    const ok = await darfDas(e.db, req.benutzer!, 'benutzer', 'schreiben');
-    if (!ok) throw new Ablehnung('Keine Berechtigung');
-  };
+  const darfFuer = (req: FastifyRequest, wer: string) => geraeteRecht(e.db, req.benutzer!, wer);
   app.get('/api/handy/geraete', { preHandler: e.nurAngemeldet }, async (req) => {
     const wer = String((req.query as { benutzer?: string }).benutzer ?? req.benutzer!.id); await darfFuer(req, wer);
     return (await e.db.query('select id, name, angelegt, zuletzt, gesperrt from kern_passkey where benutzer_id = $1 order by angelegt', [wer])).rows
@@ -147,6 +143,12 @@ export function handyRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: (r
     if (b.gesperrt !== false) await e.db.query('delete from kern_geraet where benutzer_id = $1', [k.benutzer_id]);   // gemerkte PCs fragen wieder
     return { ok: true };
   });
+}
+
+/** Geräte einer Person sehen und sperren: die Person selbst, Admins und wer Benutzer ändern darf (auch für den PDF-Editor) */
+export async function geraeteRecht(db: Db, b: Benutzer, wer: string): Promise<void> {
+  if (wer === b.id || b.admin) return;
+  if (!(await darfDas(db, b, 'benutzer', 'schreiben'))) throw new Ablehnung('Keine Berechtigung');
 }
 
 function geraetName(req: FastifyRequest): string {

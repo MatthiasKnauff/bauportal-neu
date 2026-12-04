@@ -3440,3 +3440,53 @@ test('Wärmeschutz: Musteraufbauten wie bisher – Reihenfolge im Gebäudemodell
   assert.equal(m.aufbauSchichten(boden)[0]!.b, 'fliesen', 'Bodenplatte: oben → unten bleibt');
   assert.deepEqual(m.musterBaustoffe(m.MUSTER.find((x) => x.name === 'Fachwerk mit Lehmausfachung 14 (Bestand)')!), ['putz_lehm', 'lehmstein', 'holz_laub', 'putz_kalk'], 'Gefach-Baustoff gehört dazu');
 });
+
+test('PDF-Editor verbinden: Prüfzahl, Schlüssel genau einmal, nur Editor-Wege, Projekte, Plan öffnen, Einladungen, Trennen', async () => {
+  const { sitzungAnlegen } = await import('../src/server/anmeldung');
+  const { db, weg } = await frischeDb();
+  const app = await baueServer({ db, register, version: 'v-test', umgebung: 'test' });
+  try {
+    const { leitung, mit } = await leute(db);
+    const p = randomUUID();
+    await tun(db, leitung, { objekt: 'projekt', art: 'anlegen', objektId: p, werte: { name: 'Haus B', nummer: '2026-07', ordner: 'Haus B' } });
+    const cookie = `bp_sitzung=${await sitzungAnlegen(db, leitung.id)}`;
+    // Editor holt einen Vorgang, im Browser bestätigt die angemeldete Person
+    const v = (await app.inject({ method: 'POST', url: '/pdfeditor/verbinden', payload: { name: 'Büro-PC' } })).json() as { code: string; pruefzahl: string; adresse: string };
+    assert.match(v.pruefzahl, /^\d{6}$/); assert.match(v.adresse, /\/\?pdfeditor=/);
+    assert.deepEqual((await app.inject({ method: 'GET', url: `/pdfeditor/verbinden/${v.code}` })).json(), { fertig: false });
+    assert.equal((await app.inject({ method: 'GET', url: `/api/pdfeditor/verbinden/${v.code}` })).statusCode, 401, 'Bestätigen nur angemeldet');
+    const info = (await app.inject({ method: 'GET', url: `/api/pdfeditor/verbinden/${v.code}`, headers: { cookie } })).json() as { pruefzahl: string; name: string };
+    assert.equal(info.pruefzahl, v.pruefzahl, 'beide Seiten zeigen dieselbe Prüfzahl'); assert.equal(info.name, 'Büro-PC');
+    assert.equal((await app.inject({ method: 'POST', url: `/api/pdfeditor/verbinden/${v.code}`, headers: { cookie }, payload: {} })).statusCode, 200);
+    const fertig = (await app.inject({ method: 'GET', url: `/pdfeditor/verbinden/${v.code}` })).json() as { fertig: boolean; token: string; wer: string };
+    assert.equal(fertig.fertig, true); assert.equal(fertig.wer, leitung.name);
+    assert.equal((await app.inject({ method: 'GET', url: `/pdfeditor/verbinden/${v.code}` })).statusCode, 404, 'Schlüssel kommt nur einmal');
+    const auth = { authorization: `Bearer ${fertig.token}` };
+    // der Schlüssel gilt nur für die Editor-Wege
+    assert.equal((await app.inject({ method: 'GET', url: '/api/schnappschuss', headers: auth })).statusCode, 401, 'keine übrige Schnittstelle');
+    assert.equal((await app.inject({ method: 'GET', url: '/pdfeditor/konto' })).statusCode, 401);
+    assert.deepEqual((await app.inject({ method: 'GET', url: '/pdfeditor/konto', headers: auth })).json(), { wer: leitung.name });
+    const projekte = ((await app.inject({ method: 'GET', url: '/pdfeditor/konto/projekte', headers: auth })).json() as { projekte: { id: string; nummer: string }[] }).projekte;
+    assert.ok(projekte.some((x) => x.id === p && x.nummer === '2026-07'));
+    // Plan öffnen: dieselbe Adresse wie beim Knopf, Striche kommen unter der Person an
+    const o = (await app.inject({ method: 'POST', url: '/pdfeditor/konto/oeffnen', headers: auth, payload: { projekt: p, pfad: 'Pläne/Ansicht Nord.pdf' } })).json() as { adresse: string };
+    const a = new URL(o.adresse), d = (await app.inject({ method: 'GET', url: a.pathname + a.search })).json() as { name: string; striche: string };
+    assert.equal(d.name, 'Ansicht Nord.pdf');
+    const s = (await app.inject({ method: 'POST', url: d.striche, payload: { anker: 'ziel:seite:1', form: 'haken', farbe: '#2b8a3e', punkte: [[500, 500]] } })).json() as { id: string };
+    const z = (await db.query('select von, ziel, projekt from o_skizzenstrich where id = $1', [s.id])).rows[0];
+    assert.deepEqual([z.von, z.ziel, z.projekt], [leitung.id, 'datei:Pläne/Ansicht Nord.pdf', p], 'im Protokoll der Planliste („markiert“) unter der Person');
+    // Einladung zum Skizzieren von einer Kollegin → Hinweis im Editor, nach dem Öffnen erledigt
+    const cookieMit = `bp_sitzung=${await sitzungAnlegen(db, mit.id)}`;
+    assert.equal((await app.inject({ method: 'POST', url: '/api/skizze/einladen', headers: { cookie: cookieMit }, payload: { an: [leitung.id], ziel: 'datei:Pläne/Ansicht Nord.pdf', projekt: p, name: 'Ansicht Nord' } })).statusCode, 200);
+    const ein = ((await app.inject({ method: 'GET', url: '/pdfeditor/konto/einladungen', headers: auth })).json() as { einladungen: { id: string; pfad: string; von: string; projekt: string }[] }).einladungen;
+    assert.equal(ein.length, 1); assert.deepEqual([ein[0]!.pfad, ein[0]!.von, ein[0]!.projekt], ['Pläne/Ansicht Nord.pdf', mit.name, p]);
+    assert.equal((await app.inject({ method: 'POST', url: `/pdfeditor/konto/einladungen/${ein[0]!.id}/erledigt`, headers: auth, payload: {} })).statusCode, 200);
+    assert.equal(((await app.inject({ method: 'GET', url: '/pdfeditor/konto/einladungen', headers: auth })).json() as { einladungen: unknown[] }).einladungen.length, 0);
+    // unter Mein Konto sichtbar und trennbar – danach gilt der Schlüssel nicht mehr
+    const ger = (await app.inject({ method: 'GET', url: '/api/pdfeditor/geraete', headers: { cookie } })).json() as { id: string; name: string }[];
+    assert.deepEqual(ger.map((g) => g.name), ['Büro-PC']);
+    assert.equal((await app.inject({ method: 'GET', url: `/api/pdfeditor/geraete?benutzer=${leitung.id}`, headers: { cookie: cookieMit } })).statusCode, 409, 'fremde Geräte nur mit Recht (Ablehnung)');
+    assert.equal((await app.inject({ method: 'POST', url: '/api/pdfeditor/geraet/trennen', headers: { cookie }, payload: { id: ger[0]!.id } })).statusCode, 200);
+    assert.equal((await app.inject({ method: 'GET', url: '/pdfeditor/konto', headers: auth })).statusCode, 401, 'getrennt');
+  } finally { await app.close(); await weg(); }
+});

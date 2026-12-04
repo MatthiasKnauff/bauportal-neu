@@ -145,6 +145,28 @@ export async function sitzungBenutzer(db: Db, token: string | undefined): Promis
   return (r.rows[0] as Benutzer | undefined) ?? null;
 }
 
+/** Person hinter dem Schlüssel eines verbundenen PDF-Editors (server/pdfeditor.ts) – wie eine Sitzung, 30 Tage seit der letzten Nutzung */
+export async function editorBenutzer(db: Db, token: string | undefined): Promise<Benutzer | null> {
+  if (!token) return null;
+  const r = await db.query(
+    `update kern_pdfeditor s set zuletzt = now() from o_benutzer b
+     where s.token_hash = $1 and b.id = s.benutzer_id and ${AKTIV} and s.zuletzt > now() - make_interval(days => $2)
+     returning b.id, b.name, b.anmeldename, b.rolle, (b.rolle = '${ADMIN_ROLLE}') as admin`,
+    [tokenHash(token), EDITOR_TAGE],
+  );
+  return (r.rows[0] as Benutzer | undefined) ?? null;
+}
+const EDITOR_TAGE = 30;
+/** PDF-Editor verbinden: neuer Schlüssel für diese Person (nur gehasht gespeichert) */
+export async function editorVerbinden(db: Db, benutzerId: string, name: string): Promise<string> {
+  const token = randomBytes(32).toString('base64url');
+  await db.query('insert into kern_pdfeditor (id, token_hash, benutzer_id, name) values ($1, $2, $3, $4)', [randomUUID(), tokenHash(token), benutzerId, name.slice(0, 120)]);
+  return token;
+}
+export async function editorTrennen(db: Db, token: string): Promise<void> {
+  await db.query('delete from kern_pdfeditor where token_hash = $1', [tokenHash(token)]);
+}
+
 export async function istAktiv(db: Db, benutzerId: string): Promise<boolean> {
   return (await db.query(`select 1 from o_benutzer b where b.id = $1 and ${AKTIV}`, [benutzerId])).rowCount! > 0;
 }

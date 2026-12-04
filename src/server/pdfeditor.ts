@@ -9,8 +9,11 @@ import type { Modulregister } from '../kern/modul';
 import { dateiZiel, strichVonAussen } from '../kern/skizze';
 import { istKennung } from '../kern/modell';
 import type { Benutzer } from './anmeldung';
-import { istAktiv } from './anmeldung';
-import { Dienstfehler, dateipfad, meldeDienstfehler, originalLesen, projektordnerVon } from './ablage';
+import { editorBenutzer, editorTrennen, editorVerbinden, istAktiv } from './anmeldung';
+import { geraeteRecht } from './handy';
+import { alsBenutzer } from './db';
+import { Dienstfehler, dateipfad, dienst, meldeDienstfehler, originalLesen, ortVon, projektordnerVon, sauber, type Eintrag } from './ablage';
+import { Ablehnung } from './protokoll';
 import { geprueft, signieren } from './signatur';
 import { befehlAusfuehren } from './protokoll';
 import { stricheAuf } from './skizzen';
@@ -19,6 +22,8 @@ import type { Db } from './db';
 const DAUER = 10 * 3600;   // Sekunden, die ein Schlüssel gilt (ein Arbeitstag, wie Office)
 const ZWECK = 'pdfeditor.schluessel';
 const PFAD = '/pdfeditor';
+/** offene Verbindungen (nur im Speicher, 5 Minuten): Code → Prüfzahl, und nach dem Bestätigen der Schlüssel */
+const VERBINDEN = new Map<string, { bis: number; pruefzahl: string; name: string; ip: string; token?: string; wer?: string }>();
 
 interface Schluessel { u: string; n: string; p: string; f: string; e: number; s: string }
 
@@ -27,17 +32,118 @@ export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Mod
   const herkunft = (req: FastifyRequest) => `${req.protocol}://${req.host}`;
   const nicht = (reply: FastifyReply) => reply.code(404).send({ fehler: 'Dieser Link gilt nicht (mehr) – bitte im Bauportal neu öffnen' });
 
+  /** Adresse eines Plans für den Editor: Schlüssel nur für diese Datei und diese Person (Knopf im Bauportal und verbundener Editor) */
+  const planAdresse = async (req: FastifyRequest, wer: Benutzer, projekt: unknown, pfadRoh: unknown) => {
+    const pfad = dateipfad(pfadRoh);
+    if (!/\.pdf$/i.test(pfad) || !istKennung(projekt)) throw new Dienstfehler('Nur PDF-Dateien eines Projekts lassen sich im PDF-Editor öffnen', 415);
+    await projektordnerVon(db, wer, projekt);   // darf das Projekt sehen (sonst Fehler)
+    const d: Schluessel = { u: wer.id, n: wer.name, p: String(projekt), f: pfad, e: Math.floor(Date.now() / 1000) + DAUER, s: randomBytes(6).toString('hex') };
+    return `${herkunft(req)}${PFAD}?t=${encodeURIComponent(await signieren(db, ZWECK, d))}`;
+  };
   // Schlüssel und Link für den Editor (GET ändert nichts)
   app.get('/api/pdfeditor/oeffnen', { preHandler: e.nurAngemeldet }, async (req, reply) => {
-    const q = req.query as { projekt?: string; pfad?: string }, wer = req.benutzer as Benutzer;
+    const q = req.query as { projekt?: string; pfad?: string };
+    try { return { link: `pdfeditor://open?u=${encodeURIComponent(await planAdresse(req, req.benutzer as Benutzer, q.projekt, q.pfad))}` }; }
+    catch (err) { return meldeDienstfehler(reply, err); }
+  });
+
+  // ---------- Verbundener Editor (Wunsch 04.12.2026): anmelden, Projekt wählen, Dateien sehen, Einladungen zum Skizzieren ----------
+  // Verbinden wie ein Gerät: Der Editor holt einen Vorgang und öffnet /?pdfeditor=<code> im Browser; dort bestätigt die angemeldete
+  // Person (Zwei-Faktor gilt mit). Beide Seiten zeigen dieselbe Prüfzahl – so kann niemand einen fremden Link unterschieben.
+  // Der Schlüssel des Editors (kern_pdfeditor) erlaubt nur die Wege unter /pdfeditor/konto, nicht die übrige Schnittstelle.
+  app.post(`${PFAD}/verbinden`, async (req) => {
+    for (const [k, v] of VERBINDEN) if (v.bis < Date.now()) VERBINDEN.delete(k);
+    const code = randomBytes(24).toString('base64url');
+    const pruefzahl = String(100000 + (randomBytes(4).readUInt32BE() % 900000));
+    const name = String((req.body as { name?: unknown } | null)?.name ?? 'PDF-Editor').slice(0, 80) || 'PDF-Editor';
+    VERBINDEN.set(code, { bis: Date.now() + 5 * 60_000, pruefzahl, name, ip: req.ip });
+    return { code, pruefzahl, adresse: `${herkunft(req)}/?pdfeditor=${code}` };
+  });
+  // Editor fragt nach, ob bestätigt wurde – der Schlüssel kommt genau einmal
+  app.get(`${PFAD}/verbinden/:code`, async (req, reply) => {
+    const code = (req.params as { code: string }).code, v = VERBINDEN.get(code);
+    if (!v || v.bis < Date.now()) return reply.code(404).send({ fehler: 'Die Verbindung ist abgelaufen – bitte im PDF-Editor neu verbinden' });
+    if (!v.token) return reply.header('cache-control', 'no-store').send({ fertig: false });
+    VERBINDEN.delete(code);
+    return reply.header('cache-control', 'no-store').send({ fertig: true, token: v.token, wer: v.wer });
+  });
+  // im Browser: was bestätigt wird (Prüfzahl, Gerät) und das Bestätigen selbst
+  app.get('/api/pdfeditor/verbinden/:code', { preHandler: e.nurAngemeldet }, async (req) => {
+    const v = VERBINDEN.get((req.params as { code: string }).code);
+    if (!v || v.bis < Date.now() || v.token) throw new Ablehnung('Dieser Link ist abgelaufen – bitte im PDF-Editor neu auf „Verbinden“ klicken');
+    return { pruefzahl: v.pruefzahl, name: v.name, ip: v.ip };
+  });
+  app.post('/api/pdfeditor/verbinden/:code', { preHandler: e.nurAngemeldet }, async (req) => {
+    const v = VERBINDEN.get((req.params as { code: string }).code), wer = req.benutzer as Benutzer;
+    if (!v || v.bis < Date.now() || v.token) throw new Ablehnung('Dieser Link ist abgelaufen – bitte im PDF-Editor neu auf „Verbinden“ klicken');
+    v.token = await editorVerbinden(db, wer.id, v.name);
+    v.wer = wer.name;
+    return { ok: true };
+  });
+
+  /** Person hinter dem Schlüssel des Editors (Kopf „Authorization: Bearer …“) */
+  const nurEditor = async (req: FastifyRequest, reply: FastifyReply) => {
+    const m = /^Bearer (.+)$/.exec(String(req.headers.authorization ?? ''));
+    const b = await editorBenutzer(db, m?.[1]);
+    if (!b) return reply.code(401).send({ fehler: 'Der PDF-Editor ist nicht (mehr) mit dem Bauportal verbunden – bitte neu verbinden' });
+    req.benutzer = b;
+  };
+  app.get(`${PFAD}/konto`, { preHandler: nurEditor }, async (req) => ({ wer: req.benutzer!.name }));
+  app.delete(`${PFAD}/konto`, async (req) => {
+    const m = /^Bearer (.+)$/.exec(String(req.headers.authorization ?? ''));
+    if (m) await editorTrennen(db, m[1]!);
+    return { ok: true };
+  });
+  // Projekte, die die Person sehen darf (das entscheidet die Datenbank) – aktive zuerst
+  app.get(`${PFAD}/konto/projekte`, { preHandler: nurEditor }, async (req) => {
+    const z = await alsBenutzer(db, req.benutzer!, async (c) => (await c.query("select id, nummer, name, status from o_projekt where not geloescht order by (status = 'archiviert'), nummer desc nulls last, name")).rows);
+    return { projekte: z.map((p) => ({ id: String(p.id), nummer: String(p.nummer ?? ''), name: String(p.name ?? ''), archiviert: p.status === 'archiviert' })) };
+  });
+  // Inhalt eines Ordners im Projektordner (wie „Dateien“ im Bauportal)
+  app.get(`${PFAD}/konto/liste`, { preHandler: nurEditor }, async (req, reply) => {
+    const q = req.query as { projekt?: string; pfad?: string };
     try {
-      const pfad = dateipfad(q.pfad);
-      if (!/\.pdf$/i.test(pfad) || !istKennung(q.projekt)) throw new Dienstfehler('Nur PDF-Dateien eines Projekts lassen sich im PDF-Editor öffnen', 415);
-      await projektordnerVon(db, wer, q.projekt);   // darf das Projekt sehen (sonst Fehler)
-      const d: Schluessel = { u: wer.id, n: wer.name, p: String(q.projekt), f: pfad, e: Math.floor(Date.now() / 1000) + DAUER, s: randomBytes(6).toString('hex') };
-      const adresse = `${herkunft(req)}${PFAD}?t=${encodeURIComponent(await signieren(db, ZWECK, d))}`;
-      return { link: `pdfeditor://open?u=${encodeURIComponent(adresse)}` };
+      if (!istKennung(q.projekt)) throw new Dienstfehler('Projekt fehlt', 400);
+      const o = await ortVon(db, req.benutzer!, q.projekt);
+      const unter = q.pfad ? dateipfad(q.pfad) : '';
+      const r = (await (await dienst('/liste', { zugang: o.zugang, pfad: sauber(o.ordner, unter) })).json()) as { eintraege: Eintrag[] };
+      return { eintraege: r.eintraege.filter((x) => !x.name.startsWith('.')).map(({ name, ordner, groesse, geaendert }) => ({ name, ordner, groesse, geaendert })) };
     } catch (err) { return meldeDienstfehler(reply, err); }
+  });
+  // Plan öffnen: dieselbe Adresse wie beim Knopf im Bauportal
+  app.post(`${PFAD}/konto/oeffnen`, { preHandler: nurEditor }, async (req, reply) => {
+    const b = (req.body ?? {}) as { projekt?: unknown; pfad?: unknown };
+    try { return { adresse: await planAdresse(req, req.benutzer!, b.projekt, b.pfad) }; }
+    catch (err) { return meldeDienstfehler(reply, err); }
+  });
+  // offene Einladungen zum Skizzieren auf Dateien (für das Hinweisfenster im Editor)
+  app.get(`${PFAD}/konto/einladungen`, { preHandler: nurEditor }, async (req) => {
+    const z = (await db.query(`select e.id, e.ziel, e.projekt, e.name, e.zeit, coalesce(b.name, '') as von from o_skizze_einladung e left join o_benutzer b on b.id = e.von
+      where e.an = $1 and not e.geloescht and e.erledigt is not true and e.ziel like 'datei:%' and e.projekt is not null order by e.zeit desc limit 20`, [req.benutzer!.id])).rows;
+    return { einladungen: z.map((x) => ({ id: String(x.id), projekt: String(x.projekt), pfad: String(x.ziel).slice('datei:'.length), name: String(x.name ?? ''), von: String(x.von), zeit: String(x.zeit ?? '') })) };
+  });
+  app.post(`${PFAD}/konto/einladungen/:id/erledigt`, { preHandler: nurEditor }, async (req) => {
+    const id = (req.params as { id: string }).id;
+    if (!istKennung(id)) throw new Ablehnung('Einladung fehlt');
+    await befehlAusfuehren(db, register, req.benutzer!, { id: randomUUID(), herkunft: 'pdfeditor', objekt: 'skizze_einladung', art: 'aendern', objektId: id, werte: { erledigt: true } });
+    e.nachBefehlen();
+    return { ok: true };
+  });
+
+  // verbundene Editoren einer Person: unter Mein Konto und an der Karte der Person in der Verwaltung (Trennen)
+  app.get('/api/pdfeditor/geraete', { preHandler: e.nurAngemeldet }, async (req) => {
+    const wer = String((req.query as { benutzer?: string }).benutzer ?? req.benutzer!.id);
+    await geraeteRecht(db, req.benutzer!, wer);
+    return (await db.query('select id, name, angelegt, zuletzt from kern_pdfeditor where benutzer_id = $1 order by angelegt', [wer])).rows
+      .map((z) => ({ id: String(z.id), name: String(z.name), angelegt: (z.angelegt as Date).toISOString(), zuletzt: (z.zuletzt as Date).toISOString() }));
+  });
+  app.post('/api/pdfeditor/geraet/trennen', { preHandler: e.nurAngemeldet }, async (req) => {
+    const id = String((req.body as { id?: unknown } | null)?.id ?? '');
+    const z = (await db.query('select benutzer_id from kern_pdfeditor where id = $1', [istKennung(id) ? id : null])).rows[0];
+    if (!z) throw new Ablehnung('Diese Verbindung gibt es nicht');
+    await geraeteRecht(db, req.benutzer!, String(z.benutzer_id));
+    await db.query('delete from kern_pdfeditor where id = $1', [id]);
+    return { ok: true };
   });
 
   /** Der Schlüssel im Pfad – nur, solange er gilt und die Person aktiv ist. */
