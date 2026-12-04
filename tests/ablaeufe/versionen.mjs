@@ -12,7 +12,7 @@ await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabe
 await a.locator('.st-raster').waitFor();
 const projekt = async (name) => { await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: new RegExp(name) }).click(); };
 await app('Bauzeitenplan');
-await a.getByText('Bitte oben ein Projekt wählen.').waitFor();
+await a.getByText('Bitte ein Projekt wählen.').waitFor();
 ok(true, 'ohne Projekt: Hinweis');
 await projekt('Musterprojekt');
 await a.getByText(/gibt es für .* noch nicht/).waitFor();

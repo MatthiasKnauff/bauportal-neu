@@ -2,6 +2,7 @@
 // wie viel erledigt; darunter „Jetzt“ (läuft gerade, beginnt in 14 Tagen, danach, erledigt), „Ablauf“ (nach den Gruppen des
 // Plans) und „Gewerke“ (wer wann dran ist, Firma mit Anrufen und E-Mail). Bearbeitet wird am Computer – „Desktop-Ansicht“
 // schaltet am Handy auf den Balkenplan um. Gerechnet wird nichts Eigenes: alles kommt aus derselben Terminrechnung (plan.ts).
+import { ProjektFehlt } from './projektwahl';
 import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import type { Plan } from '../module/bauzeitenplan/plan';
 import type { Druckzeile } from '../module/bauzeitenplan/druck';
@@ -30,7 +31,7 @@ export function BauzeitenplanHandy(): JSX.Element {
   const wechseln = (m: Modus) => { setModus(m); merken('bzp.handy', m); scrollTo(0, 0); };
   return (
     <div class="mv">
-      <Show when={projektId()} fallback={<p class="still-text">Bitte oben ein Projekt wählen.</p>}>
+      <Show when={projektId()} fallback={<ProjektFehlt />}>
         <Show when={version()} fallback={<p class="still-text">Noch kein Bauzeitenplan in diesem Projekt.</p>}>{(v) => (
           <PlanHandy plan={planDerVersion(v().id)} heute={heuteIso()} ansicht={modus()} onModus={wechseln} onOeffnen={(id) => karteOeffnen({ objekt: 'vorgang', id, titel: String(modell('vorgang').titel) })}
             version={<Auswahlliste titel="Version" wert={v().id} optionen={versionen().map((x) => ({ wert: x.id, titel: `${String(x.werte.name ?? '')}${x.werte.gueltig ? ' ★' : ''}` }))}

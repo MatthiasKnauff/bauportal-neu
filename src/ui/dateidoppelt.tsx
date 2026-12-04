@@ -2,6 +2,7 @@
 // Inhalt im Projektordner, je Inhalt alle Stellen – und was am Portal vorbei geändert wurde. Nur anzeigen und öffnen;
 // löschen oder zusammenführen macht der Mensch. „Projektordner abgleichen“ liest den Ordner neu (am Server, nur lesend):
 // Größe und Änderung zuerst, gerechnet wird nur bei gleicher Größe; Umbenanntes erkennt der Abgleich am Inhalt.
+import { ProjektFehlt } from './projektwahl';
 import { For, Show, createResource, createSignal } from 'solid-js';
 import { Rahmen } from './baukasten/rahmen';
 import { dateiZeigen } from './baukasten/ansehen';
@@ -28,9 +29,8 @@ export function DoppelteDateien() {
   const adresse = (pfad: string, laden = false) => `/api/ablage/datei?projekt=${projekt()!.id}&pfad=${encodeURIComponent(pfad)}${laden ? '&laden=1' : ''}`;
   const zeigen = (pfade: string[], pfad: string) => dateiZeigen(pfade.map((x) => ({ name: x, url: adresse(x), laden: adresse(x, true) })), pfad);
   const gesehen = async (pfad: string) => { await ruf('/api/datei/gesehen', { projekt: projekt()!.id, pfad }); void refetch(); };
-  const leer = (t: string) => <div class="mitte"><p class="still-text">{t}</p></div>;
   return (
-    <Show when={projekt()} fallback={<Rahmen schluessel="dateien.doppelt" inhalt={leer('Bitte oben ein Projekt wählen.')} />}>
+    <Show when={projekt()} fallback={<Rahmen schluessel="dateien.doppelt" inhalt={<ProjektFehlt />} />}>
       <Rahmen schluessel="dateien.doppelt"
         knoepfe={[{ titel: laeuft() ? 'Wird abgeglichen …' : 'Projektordner abgleichen', zeichen: 'aktualisieren', gruppe: 'Abgleich', gesperrt: laeuft(), tun: () => void abgleichen() }]}
         inhalt={<div class="blatt dd">

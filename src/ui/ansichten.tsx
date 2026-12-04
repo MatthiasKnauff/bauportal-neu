@@ -1,5 +1,6 @@
 // Ansichten der Module. Die Ansicht eines Objekts kommt von selbst (ObjektAnsicht: Baum, Tabelle, Detailkarte im Rahmen).
 // Hier steht nur, was ein Modul darüber hinaus zeigt – und was es an den Bausteinen über die Stellschrauben einstellt.
+import { ProjektFehlt } from './projektwahl';
 import { DoppelteDateien } from './dateidoppelt';
 import { projektordnerFragen } from './projektordner';
 import { BaukastenWahl, preisText } from './baukastenwahl';
@@ -723,7 +724,6 @@ function ProjektAnsicht(p: { modul: Beipackzettel; ansicht: Ansicht }) {
       { objekt: 'version', art: 'loeschen', objektId: id },
     ], 'Version löschen'),
   }) : null;
-  const leer = (text: string) => <div class="mitte"><p class="still-text">{text}</p></div>;
   // Leere Seite wie im bisherigen Bauportal: großer Titel, ein Satz, ein Knopf
   const leerAnlegen = () => (
     <div class="mitte leer-seite">
@@ -749,7 +749,7 @@ function ProjektAnsicht(p: { modul: Beipackzettel; ansicht: Ansicht }) {
     <Show when={!alle()} fallback={
       <ObjektAnsicht schluessel={`${schluessel}.alle`} modell={m} baum={[m.projektFeld!, ...(p.ansicht.baum ?? [])]} anpassung={anpassung(m.name, schluessel)} unterMenue={umfangLeiste()}
         fest={() => ({ ...p.ansicht.filter })} />}>
-    <Show when={projekt()} fallback={<Rahmen schluessel={schluessel} unterMenue={umfangMoeglich ? umfangLeiste() : undefined} inhalt={leer('Bitte oben ein Projekt wählen.')} />}>
+    <Show when={projekt()} fallback={<Rahmen schluessel={schluessel} unterMenue={umfangMoeglich ? umfangLeiste() : undefined} inhalt={<ProjektFehlt />} />}>
       <Show when={!bereich || aktiv()} fallback={<Rahmen schluessel={schluessel} unterMenue={versionen_!.Dialoge()} linksOben={linksOben}
         inhalt={leerAnlegen()} />}>
         <ObjektAnsicht schluessel={schluessel} modell={m} baum={p.ansicht.baum} linksFilter={p.ansicht.linksFilter} suchArten={p.ansicht.suchArten} anpassung={anpassung(m.name, schluessel)} unterMenue={bereich ? versionen_!.Dialoge() : umfangMoeglich ? umfangLeiste() : undefined} linksOben={appOben || versionen_ ? linksOben : undefined}

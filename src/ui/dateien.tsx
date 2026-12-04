@@ -1,6 +1,7 @@
 // Modul „Pläne und Dateien“: der Ordner des gewählten Projekts auf dem Dateiserver.
 // Setzt nur fertige Bausteine in den Rahmen: Baum (Ordner) | Tabelle (Inhalt) | Details (Datei).
 // Die Dateien bleiben auf dem Dateiserver und werden nicht ins Gerät geholt – diese Ansicht braucht Verbindung.
+import { ProjektFehlt } from './projektwahl';
 import { freigeben } from './freigaben';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { dateiZeigen } from './baukasten/ansehen';
@@ -152,7 +153,7 @@ export function DateienAnsicht() {
   const leer = (text: string) => <div class="mitte"><p class="still-text">{text}</p></div>;
 
   return (
-    <Show when={projekt()} fallback={<Rahmen schluessel="dateien" inhalt={leer('Bitte oben ein Projekt wählen.')} />}>
+    <Show when={projekt()} fallback={<Rahmen schluessel="dateien" inhalt={<ProjektFehlt />} />}>
       <Rahmen schluessel="dateien" steuer={(s) => (rahmen = s)}
         knoepfe={[...(officeAn() && darf('dokument', 'schreiben') ? [{ titel: 'Neu', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => setNeu(true) } as Knopf] : []),
           ...formKnoepfe(), { titel: 'Aktualisieren', zeichen: 'aktualisieren', gruppe: 'Ansicht', tun: () => void hole(pfad(), true) }]}
@@ -359,7 +360,7 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
   return (
     <Show when={pid()} fallback={<Rahmen schluessel={schluessel} inhalt={p.mein
       ? <div class="mitte"><p class="still-text">{mein.loading ? 'Wird gelesen …' : 'Noch kein eigener Ordner gewählt.'}</p><Show when={!mein.loading}><button type="button" class="knopf" onClick={() => appOeffnen('verwaltung', 'konto')}>In Mein Konto festlegen</button></Show></div>
-      : leer('Bitte oben ein Projekt wählen.')} />}>
+      : <ProjektFehlt />} />}>
       <Rahmen schluessel={schluessel} steuer={(x) => (rahmen = x)}
         knoepfe={[...formKnoepfe(), { titel: 'Neu einlesen', zeichen: 'aktualisieren', gruppe: 'Ansicht', tun: () => void laden(true) }]}
         menueMitte={<>

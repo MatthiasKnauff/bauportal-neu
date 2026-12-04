@@ -2,6 +2,7 @@
 // (module/dateien/planname.ts) – je Plan der neueste Index, ältere Stände auf Wunsch, CAD-Dateien dazu, Gewerk erkannt oder von Hand.
 // Pläne anhaken → Versenden an die Firmen des Projekts (passendes Gewerk vorgewählt) oder Plotauftrag an einen Plotdienst – über den
 // Mail-Baustein und die zentrale Versandstelle; jeder Versand steht in der Planversandliste (Objekt „planversand“).
+import { ProjektFehlt } from './projektwahl';
 import { anzahlMelden } from './ansichtanzahl';
 import { For, Show, createEffect, createMemo, createSignal, on, untrack, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
@@ -267,7 +268,7 @@ export function PlaeneAnsicht(): JSX.Element {
   const adresse = (pfad: string, l = false) => `/api/ablage/datei?projekt=${projekt()!.id}&pfad=${encodeURIComponent(pfad)}${l ? '&laden=1' : ''}`;
   const leer = (text: string) => <div class="mitte"><p class="still-text">{text}</p></div>;
   return (
-    <Show when={projekt()} fallback={<Rahmen schluessel="dateien.plaene" inhalt={leer('Bitte oben ein Projekt wählen.')} />}>
+    <Show when={projekt()} fallback={<Rahmen schluessel="dateien.plaene" inhalt={<ProjektFehlt />} />}>
       <Rahmen schluessel="dateien.plaene" steuer={(x) => (rahmen = x)}
         knoepfe={[
           { titel: 'Versenden …', zeichen: 'senden', gruppe: 'Versand', haupt: true, gesperrt: !auswahl.anzahl() || !darf('nachricht', 'schreiben'), tun: () => senden('plaene') },

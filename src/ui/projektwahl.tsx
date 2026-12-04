@@ -32,8 +32,17 @@ export function projektWaehlen(pid: string) {
   if (sicht.projekt?.[pid]) merken(pid, { zuletzt: new Date().toISOString() });
 }
 
+const [offen, setOffen] = createSignal(false);
+/** Die Projektwahl oben öffnen – z. B. aus der Meldung „Bitte ein Projekt wählen“ in der Mitte. */
+export const projektwahlOeffnen = () => setOffen(true);
+
+/** Meldung in der Mitte, solange eine Ansicht ein Projekt braucht – mit Knopf zur Projektwahl (am Handy ist oben wenig Platz). */
+export function ProjektFehlt(): JSX.Element {
+  return <div class="mitte"><p class="still-text">Bitte ein Projekt wählen.</p>
+    <button type="button" class="knopf haupt" onClick={projektwahlOeffnen}>Projekt wählen …</button></div>;
+}
+
 export function Projektwahl(p: { kartenZusatz: (z: Zeile) => JSX.Element }) {
-  const [offen, setOffen] = createSignal(false);
   let knopf!: HTMLButtonElement;
   const [neu, setNeu] = createSignal<Record<string, string> | null>(null);
   const aktuell = () => (projektId() ? sicht.projekt?.[projektId()!] : undefined);
