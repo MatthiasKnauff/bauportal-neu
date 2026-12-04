@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-04-verwaltung-rahmen', zeit: '2026-12-04T02:00', stand: 'NEU', app: 'verwaltung', ansicht: 'konto', titel: 'Verwaltung: Seiten mit Rahmen',
+  { id: '2026-12-04-verwaltung-rahmen', zeit: '2026-12-04T02:00', stand: '075eda8', app: 'verwaltung', ansicht: 'konto', titel: 'Verwaltung: Seiten mit Rahmen',
     text: 'Die Seiten der Verwaltung (Mein Konto, Papierkorb, Updates, Zugänge, System …) stehen jetzt wie alle anderen Apps in der Mitte auf einer Fläche mit Rahmen – vorher lagen sie ohne Rand direkt auf dem Hintergrund.' },
   { id: '2026-12-04-honorar-schritte', zeit: '2026-12-04T01:40', stand: 'ea6c95f', app: 'honorar', ansicht: 'auftraege', titel: 'Honorar: Schritt für Schritt – auch das Angebot',
     text: 'Wie bisher: Unter der Stufenleiste des Auftrags steht jetzt der gezeigte Schritt mit seinen Angaben – Anfrage, Angebot (Versionen, gesendet, Bindefrist mit Resttagen, Nachfassen, abgelehnt, Angebot als PDF), Auftrag, Vertrag, Abrechnung. Ein Klick auf eine Stufe zeigt sie, ohne die Stufe zu ändern; „Als aktuellen Schritt setzen“ ändert sie, „Weiter ›“ geht zum nächsten.' },
