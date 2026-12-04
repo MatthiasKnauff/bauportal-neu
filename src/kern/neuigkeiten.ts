@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-04-honorar-schritte', zeit: '2026-12-04T01:40', stand: 'NEU', app: 'honorar', ansicht: 'auftraege', titel: 'Honorar: Schritt für Schritt – auch das Angebot',
+  { id: '2026-12-04-honorar-schritte', zeit: '2026-12-04T01:40', stand: 'ea6c95f', app: 'honorar', ansicht: 'auftraege', titel: 'Honorar: Schritt für Schritt – auch das Angebot',
     text: 'Wie bisher: Unter der Stufenleiste des Auftrags steht jetzt der gezeigte Schritt mit seinen Angaben – Anfrage, Angebot (Versionen, gesendet, Bindefrist mit Resttagen, Nachfassen, abgelehnt, Angebot als PDF), Auftrag, Vertrag, Abrechnung. Ein Klick auf eine Stufe zeigt sie, ohne die Stufe zu ändern; „Als aktuellen Schritt setzen“ ändert sie, „Weiter ›“ geht zum nächsten.' },
   { id: '2026-12-04-gebaeudeteile-plan', zeit: '2026-12-04T01:50', stand: '9f8fe97', app: 'bauzeitenplan', titel: 'Bauzeitenplan: Gebäudeteile mit eigenem Ablauf',
     text: 'Wie bisher: Hat das Gebäude weitere Teile (Anbau, Aufstockung, Bestand, eigener neuer Teil – im Gebäudemodell an der Gebäudekarte), bekommt im Planungsassistenten jeder Teil seinen eigenen Ablauf nach seinen Angaben, mit „Beginn“ und „fertig“. Planung, Vorbereitung, Abschluss und die Haustechnik, die es nur einmal gibt (Wärmeerzeuger, PV, Hausanschlüsse …), stehen einmal im Block „Gemeinsames“. Die Aufstockung beginnt über dem obersten Geschoss, ohne Erdarbeiten. Die Seite „Ablauf der Teile“ zeigt die Kisten dazu.' },
