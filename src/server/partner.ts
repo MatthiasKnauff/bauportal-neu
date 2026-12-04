@@ -115,7 +115,7 @@ const INHALTSART: Record<string, string> = { pdf: 'application/pdf', jpg: 'image
 /** Die i-te freigegebene Datei – nur, was die Freigabe nennt, nur aus dem Projektordner. */
 async function dateiDer(db: Db, register: Modulregister, s: string, i: string) {
   const g = await freigabeZu(db, register, s);
-  if (!g || g.f.inhalt === 'bauzeitenplan' || g.f.inhalt === 'kosten' || !/^\d{1,4}$/.test(i)) return null;
+  if (!g || g.f.inhalt === 'bauzeitenplan' || g.f.inhalt === 'kosten' || g.f.inhalt === 'tagesbericht' || !/^\d{1,4}$/.test(i)) return null;
   const d = freigabeDateien(g.f)[Number(i)], ordner = d ? await ordnerDesProjekts(db, g.projektdaten) : null;
   return d && ordner ? { g, d, ordner } : null;
 }
@@ -175,18 +175,28 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     if (!r) return reply.code(404).send();
     return reply.header('content-type', 'image/png').header('cache-control', 'no-store').header('x-content-type-options', 'nosniff').send(r.bild as Buffer);
   });
+  // Tagesbericht: Vorschaubild eines freigegebenen Fotos – nur, wenn es im festen Stand steht und es das Foto noch gibt
+  app.get('/partner/:s/foto/:id', async (req, reply) => {
+    const q = req.params as { s: string; id: string }, g = await freigabeZu(db, register, q.s);
+    if (!g || g.f.inhalt !== 'tagesbericht' || !istKennung(q.id) || !tabellenstand(g.f)?.fotos?.some((f) => f.id === q.id)) return reply.code(404).send();
+    const r = (await db.query('select v.bild from kern_vorschau v join o_foto f on f.id = v.id where v.id = $1 and not f.geloescht and f.projekt = $2', [q.id, g.f.projekt])).rows[0];
+    if (!r) return reply.code(404).send();
+    return reply.header('content-type', 'image/jpeg').header('cache-control', 'no-store').header('x-content-type-options', 'nosniff').send(r.bild as Buffer);
+  });
   app.get('/partner/:s', async (req, reply) => {
     const g = await freigabeZu(db, register, (req.params as { s: string }).s);
     if (!g) return antwort(reply, 404, UNGUELTIG);
     await geoeffnet(db, register, g, e.nachBefehlen);
     const logo = await logoDaten(db), s = sicher((req.params as { s: string }).s);
     const kopf = `<header>${logo ? `<img src="${sicher(logo)}" alt="">` : ''}<div><b>${sicher(g.buero)}</b><small>${sicher(g.projektName)}${g.f.gueltig_bis ? ` · gültig bis ${datum(String(g.f.gueltig_bis))}` : ''}</small></div></header>`;
-    if (g.f.inhalt === 'kosten') {   // Kostenermittlung: der feste Stand beim Freigeben – Zusammenfassung und Kosten nach DIN 276
+    if (g.f.inhalt === 'kosten' || g.f.inhalt === 'tagesbericht') {   // fester Stand beim Freigeben: Kosten (Zusammenfassung, DIN 276) bzw. die gewählten Teile des Tagesberichts
       const k = tabellenstand(g.f);
       const tab = (t: Tabellenstand['tabellen'][number]) => `${t.titel ? `<h3>${sicher(t.titel)}</h3>` : ''}<table class="kosten"><thead><tr>${t.spalten.map((c) => `<th${c.rechts ? ' class="r"' : ''}>${sicher(c.titel)}</th>`).join('')}</tr></thead>
         <tbody>${t.zeilen.map((z) => `<tr${/^Summe/.test(z.zellen.find((x) => x) ?? '') ? ' class="s"' : ''}>${z.zellen.map((c, i) => `<td${t.spalten[i]?.rechts ? ' class="r"' : ''}>${sicher(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-      return antwort(reply, 200, seite(`Kostenermittlung ${g.projektName}`, `${kopf}<main><h2>${sicher(k?.titel || 'Kostenermittlung')}</h2>${k?.unter ? `<p>${sicher(k.unter)}</p>` : ''}
-        ${k?.tabellen.length ? k.tabellen.map(tab).join('') : '<p>Keine Kosten.</p>'}<p class="h">Stand vom ${datum(String(g.f.erstellt ?? '').slice(0, 10))} – spätere Änderungen sind hier nicht enthalten.</p></main>`));
+      const was = g.f.inhalt === 'kosten' ? 'Kostenermittlung' : 'Tagesbericht';
+      const fotos = k?.fotos?.length ? `<h3>Fotos</h3><div class="dateien">${k.fotos.map((f) => `<div class="datei"><div class="bild"><img src="/partner/${s}/foto/${sicher(f.id)}" alt="" loading="lazy"></div>${f.text ? `<b>${sicher(f.text)}</b>` : ''}</div>`).join('')}</div>` : '';
+      return antwort(reply, 200, seite(`${was} ${g.projektName}`, `${kopf}<main><h2>${sicher(k?.titel || was)}</h2>${k?.unter ? `<p>${sicher(k.unter)}</p>` : ''}
+        ${k?.tabellen.length ? k.tabellen.map(tab).join('') : fotos ? '' : '<p>Nichts freigegeben.</p>'}${fotos}<p class="h">Stand vom ${datum(String(g.f.erstellt ?? '').slice(0, 10))} – spätere Änderungen sind hier nicht enthalten.</p></main>`));
     }
     if (g.f.inhalt !== 'bauzeitenplan') {   // Pläne, Dokumente und Fotos: die freigegebenen Dateien aus dem Projektordner
       const L = freigabeDateien(g.f);

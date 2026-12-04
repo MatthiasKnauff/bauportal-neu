@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-04-bericht-freigeben', zeit: '2026-12-04T10:10', stand: 'NEU', app: 'bautagebuch', titel: 'Tagesbericht für die Bauherr:in', text: '„Für Bauherr:in …“ am Tagesbericht (Teilen): Teile wählen – Wetter, Anwesende, Notizen, Mängel, Fotos … –, der Link im Partnerportal zeigt den Bericht im Stand von jetzt, nur mit diesen Teilen.' },
   { id: '2026-12-04-kosten-freigeben', zeit: '2026-12-04T10:05', stand: 'c7573bd', app: 'baukosten', titel: 'Kosten für die Bauherr:in freigeben', text: '„Für Bauherr:in …“ in der Menüleiste der Kosten gibt den jetzigen Stand der Kostenermittlung über das Partnerportal frei – Zusammenfassung und Kosten nach DIN 276, als fester Stand, mit Ablaufdatum und jederzeit zurückziehbar.' },
   { id: '2026-12-04-papierkorb-frist', zeit: '2026-12-04T09:40', stand: '38ccae9', app: 'verwaltung', titel: 'Papierkorb: nach 30 Tagen endgültig', text: 'Was länger als 30 Tage im Papierkorb liegt, wird nachts endgültig gelöscht – danach lässt es sich nicht mehr wiederherstellen. Die Frist steht unter Verwaltung → Büro → Papierkorb (0 = nie).' },
   { id: '2026-12-04-karte-untergrund', zeit: '2026-12-04T09:20', stand: '048e143', app: 'karte', titel: 'Karte: Untergrund', text: 'Neue Ebene „Untergrund“: Bergbau, Karst, Methan und Erdbeben aus dem Auskunftssystem Gefährdungspotenziale des Untergrundes (GDU) – anonymisiert in 500-m-Quadraten.' },

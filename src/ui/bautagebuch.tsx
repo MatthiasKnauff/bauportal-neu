@@ -9,7 +9,7 @@ import { appOeffnen, springeZu } from './sprung';
 import { For, Show, createEffect, createMemo, createResource, createRoot, createSignal, on, onCleanup, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import type { Feld, Wert } from '../kern/modell';
-import { ausfuehren, ausfuehrenMehrere, rueckgaengig, sicht, lebende, beimServer } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, rueckgaengig, sicht, lebende, beimServer, verweisname } from './unterbau/abgleich';
 import { RUEGE_AB, erwartet, laufendAm, taetigkeitVorschlag, type Laufend } from '../module/bautagebuch/soll';
 import { MIT_ERLEDIGT, neuerBericht } from '../module/bautagebuch/beipackzettel';
 import { planDerVersion, planVersionen } from './plandaten';
@@ -32,6 +32,8 @@ import { Zeichen, type Zeichenname } from './baukasten/zeichen';
 import { Dialog } from './baukasten/dialog';
 import { handy } from './unterbau/geraet';
 import { bauherrVon, projektId, setProjektId } from './projekt';
+import { freigeben } from './freigaben';
+import type { Tabellenstand } from '../module/projekte/freigabe';
 import { heuteIso as heute } from '../kern/datum';
 import { merkenText as merke, holenText as hole } from './unterbau/speicher';
 
@@ -63,6 +65,26 @@ async function projektNachStandort(): Promise<void> {
   if (n.meter > NAH_M) { hinweis(`Kein Projekt in der Nähe. Am nächsten: ${n.name} (${entfernung(n.meter)}).`); return; }
   if (n.id === projektId()) { hinweis(`Du bist bei „${n.name}“ (${entfernung(n.meter)}).`); return; }
   setProjektId(n.id); hinweis(`Projekt nach Standort gewählt: ${n.name} (${entfernung(n.meter)})`);
+}
+
+/** Tagesbericht für die Bauherr:in (wie bisher „Für Bauherr:in“, jetzt ein Link im Partnerportal): Teile wählen – Wetter, die Abschnitte,
+ *  Fotos –, der Link zeigt den Bericht im Stand von jetzt, nur mit diesen Teilen. */
+function berichtFreigeben(b: Zeile) {
+  const w = b.werte, eintraege = (art: string) => lebende('bericht_eintrag').filter((e) => e.werte.bericht === b.id && e.werte.art === art)
+    .sort((x, y) => Number(x.werte.reihe ?? 0) - Number(y.werte.reihe ?? 0));
+  const fotos = () => lebende('foto').filter((f) => f.werte.bericht === b.id);
+  const wetterText = [w.wetter ? modell('tagesbericht').felder.find((f) => f.name === 'wetter')?.optionen?.find((o) => o.wert === w.wetter)?.titel : '',
+    w.temperatur != null && w.temperatur !== '' ? `${String(w.temperatur).replace('.', ',')} °C` : '', w.niederschlag ? `Niederschlag ${w.niederschlag} mm` : ''].filter(Boolean).join(' · ');
+  const teile = [...(wetterText ? [{ id: 'wetter', titel: 'Wetter' }] : []),
+    ...ABSCHNITTE.filter((a) => (a.art ? eintraege(a.art).length : fotos().length)).map((a) => ({ id: a.id, titel: a.titel }))];
+  const t = (e: Zeile, k: string) => String(e.werte[k] ?? '');
+  freigeben({ projekt: String(w.projekt ?? ''), inhalt: 'tagesbericht', titel: 'Tagesbericht', version: b.id, teile,
+    stand: (T): Tabellenstand => ({ titel: `Tagesbericht Nr. ${String(w.nummer ?? '')} · ${datumText(w.datum)}`, unter: String(w.titel ?? ''),
+      tabellen: [...(T.includes('wetter') ? [{ titel: 'Wetter', spalten: [{ titel: '' }], zeilen: [{ zellen: [wetterText] }] }] : []),
+        ...ABSCHNITTE.filter((a) => a.art && T.includes(a.id) && eintraege(a.art).length).map((a) => a.art === 'anwesend'
+          ? { titel: a.titel, spalten: [{ titel: 'Firma' }, { titel: 'Personen', rechts: true }, { titel: 'Tätigkeit' }], zeilen: eintraege(a.art).map((e) => ({ zellen: [verweisname('kontakt', t(e, 'firma')) || t(e, 'firma'), t(e, 'personen'), t(e, 'text')] })) }
+          : { titel: a.titel, spalten: [{ titel: 'Text' }, { titel: 'Firma' }, { titel: 'Frist' }], zeilen: eintraege(a.art!).map((e) => ({ zellen: [t(e, 'text'), verweisname('kontakt', t(e, 'firma')) || t(e, 'firma'), e.werte.frist ? datumText(e.werte.frist) : ''] })) })],
+      fotos: T.includes('fotos') ? fotos().map((f) => ({ id: f.id, text: String(f.werte.beschriftung ?? '') })) : [] }) });
 }
 
 const ABSCHNITTE: { id: string; titel: string; zeichen: Zeichenname; art?: string }[] = [
@@ -578,6 +600,7 @@ export function Berichtsseite(p: Mitte) {
       ...ausdrucke('tagesbericht').map((a) => ({ titel: 'PDF', zeichen: 'pdf', gruppe: 'Ausgabe', rechts: true, amHandy: 'betont' as const, tun: () => druckOeffnen(a.id, b.id) })),
       // wie bisher „Teilen → Senden“: der Bericht als PDF per Mail an Beteiligte
       ...ausdrucke('tagesbericht').slice(0, 1).map((a) => ({ titel: 'Senden', zeichen: 'senden', gruppe: 'Teilen', rechts: true, tun: () => perMailSenden(a.id, b.id) })),
+      ...(darf('freigabe', 'schreiben') ? [{ titel: 'Für Bauherr:in …', zeichen: 'personen', gruppe: 'Teilen', rechts: true, tun: () => berichtFreigeben(b) }] : []),
     ] : [])]);
   });
   return (
