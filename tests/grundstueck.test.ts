@@ -100,3 +100,12 @@ test('Grundstückskarte über die Druckseite: Platz, Ausschnitt, Einstellungen, 
   const z = anhaengeVon({ anhaenge: t })[0] as { id: string; karte?: string };
   assert.equal(z.id, ''); assert.equal(JSON.parse(z.karte!).titel, 'A|B', 'Mail-Anhang trägt den Ausschnitt mit');
 });
+
+test('Links aus der Sachabfrage: bei mehreren Plänen steht der Planname vor dem Link (Aufbau wie beim RVR)', async () => {
+  const { linksAus } = await import('../src/kern/grundstueckskarte');
+  const block = (name: string, nr: number) => `<div class="info-block"><table><tr class="odd"><td><b>offizieller Name:</b></td><td>${name}</td></tr>`
+    + `<tr><td><b>Kommune:</b></td><td>Essen</td></tr><tr><td><b>Download des B-Plan:</b></td><td><a href="https://wapps.essen.de/plan?ordnr=${nr}">Link zum Plan</a><br></td></tr></table></div>`;
+  assert.deepEqual(linksAus(block('Altstadt - Ost', 117) + block('Rüttenscheid Nord', 5), 'https://geodaten.metropoleruhr.de/inspire/bodennutzung/metropoleruhr'), [
+    { text: 'Altstadt - Ost: Link zum Plan', url: 'https://wapps.essen.de/plan?ordnr=117' },
+    { text: 'Rüttenscheid Nord: Link zum Plan', url: 'https://wapps.essen.de/plan?ordnr=5' }]);
+});

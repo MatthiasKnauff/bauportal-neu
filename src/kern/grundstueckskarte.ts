@@ -99,7 +99,12 @@ export function linksAus(text: string, dienst: string): { text: string; url: str
     const name = (t ?? '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
     if (!aus.has(x.toString())) aus.set(x.toString(), name && !/^https?:/i.test(name) ? name : (() => { const l = x.pathname.split('/').filter(Boolean).pop() ?? x.host; try { return decodeURIComponent(l); } catch { return l; } })());
   };
-  for (const m of text.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)) dazu(m[1]!, m[2]);
+  // Antworten mit mehreren Objekten (z. B. mehrere Bebauungspläne an einem Punkt): der Name des Objekts kommt vor den Linktext
+  const namen = [...text.matchAll(/<(?:b|th|td)[^>]*>\s*(?:offizieller\s+)?name\s*:?\s*<\/(?:b|th|td)>(?:\s*<\/td>\s*<td[^>]*>)?\s*([^<]+)</gi)].map((n) => ({ bei: n.index, name: n[1]!.trim() }));
+  for (const m of text.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
+    const n = namen.filter((x) => x.bei < m.index).pop()?.name;
+    dazu(m[1]!, n ? `${n}: ${m[2]}` : m[2]);
+  }
   for (const m of text.matchAll(/https?:\/\/[^\s<>"']+/gi)) dazu(m[0]);
   return [...aus].map(([url, t]) => ({ text: t, url })).slice(0, 20);
 }
