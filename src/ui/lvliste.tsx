@@ -29,7 +29,7 @@ export function LvListe(p: { m: Mitte; zusatz?: (lv: Zeile) => string; haken?: {
             title="Mehrere LVs auf einmal verschicken – eine Mail je Firma" onChange={(e) => p.haken!.onHaken(l.id, e.currentTarget.checked)} /></Show>
           <button type="button" class="lv-liste-lv" classList={{ an: lvVon(p.m)?.id === l.id }} aria-current={lvVon(p.m)?.id === l.id ? 'true' : undefined} onClick={() => lvWaehlen(p.m, l.id)}>
             <i class="klappe-platz" /><Ordner /><span class="lv-liste-text"><b>{[l.werte.nummer, l.werte.name].filter(Boolean).join(' ')}</b>
-              <small>{positionen(l.id).filter((q) => !istText(q.werte.art)).length} Pos.{p.zusatz ? ` · ${p.zusatz(l)}` : ''}</small></span>
+              <small>{[`${positionen(l.id).filter((q) => !istText(q.werte.art)).length} Pos.`, p.zusatz?.(l) ?? ''].filter(Boolean).join(' · ')}</small></span>
             <span class="lv-liste-summe">{geld(summe(l))}</span>
           </button></div>)}</For></Show>
         <LvArchiv m={p.m} />
