@@ -32,6 +32,13 @@ wetter: eines von sonnig, bewoelkt, regen, schnee, frost, sturm oder leer. tempe
 Übertrage ihn in ein LV. Antworte nur mit JSON in genau dieser Form: {"items": [{"typ": "titel", "oz": "01", "kurz": "Erdarbeiten"}, {"typ": "pos", "oz": "01.0010", "kurz": "Kurztext, höchstens 120 Zeichen", "lang": "Langtext", "menge": 12.5, "einheit": "m2", "ep": 45.0}]}
 in der Reihenfolge des Dokuments. Übernimm nur, was im Text steht – erfinde nichts. Fehlt die Ordnungszahl: "oz": "". Fehlt die Menge: "menge": null. "ep" nur, wenn ein Einheitspreis dasteht, sonst null. Zahlen mit Punkt (12,50 → 12.5).
 Kopf- und Fußzeilen, Seitenzahlen, Überträge, Summen, Anschreiben und Vertragsbedingungen weglassen.` },
+  // Bauantrag: beim Statistikbogen eine Frage beantworten helfen (die Antwort ist nur ein Vorschlag – übernommen wird von Hand)
+  statistik: { titel: 'Statistikbogen', json: true, eigen: true, anweisung: `Hilf beim Ausfüllen des Erhebungsbogens zur Baugenehmigung (deutsche Hochbaustatistik).
+Der Text nennt eine Frage, ihre möglichen Antworten, den Ausfüllhinweis und was über das Vorhaben bekannt ist.
+Antworte nur mit JSON in genau dieser Form: {"wert": "", "begruendung": ""}
+wert: bei Antworten mit Schlüssel genau ein Schlüssel aus der Liste (bei Mehrfachauswahl mehrere, mit Komma), bei Zahlen nur die Zahl, sonst ein kurzer Text.
+Lässt sich die Frage aus den Angaben nicht sicher beantworten, gib "wert": "" und sag in begruendung in einem Satz, was man nachsehen oder klären muss.
+begruendung: höchstens zwei kurze Sätze, warum diese Antwort passt. Erfinde keine Zahlen.` },
 };
 const RAHMEN_JSON = 'Du arbeitest in der Software eines Architekturbüros. Antworte ausschließlich mit gültigem JSON, ohne Einleitung und ohne Codeblock.';
 const RAHMEN = 'Du arbeitest in der Software eines Architekturbüros. Antworte auf Deutsch und gib ausschließlich den fertigen Text zurück – ohne Einleitung, ohne Erklärung, ohne Anführungszeichen, ohne Formatierungszeichen.';

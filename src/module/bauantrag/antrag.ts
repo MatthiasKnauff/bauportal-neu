@@ -4,14 +4,14 @@
 import type { Wert, Werte } from '../../kern/modell';
 import { ohneUmlaute } from '../../kern/werttext';
 
-export type SchrittId = 'verfahren' | 'beteiligte' | 'grundstueck' | 'vorhaben' | 'vordrucke' | 'bauvorlagen' | 'pruefen';
+export type SchrittId = 'verfahren' | 'beteiligte' | 'grundstueck' | 'vorhaben' | 'vordrucke' | 'statistik' | 'bauvorlagen' | 'pruefen';
 export const SCHRITTE: { id: SchrittId; titel: string }[] = [
   { id: 'verfahren', titel: 'Verfahren & Formulare' }, { id: 'beteiligte', titel: 'Beteiligte' }, { id: 'grundstueck', titel: 'Grundstück' },
-  { id: 'vorhaben', titel: 'Vorhaben & Kenndaten' }, { id: 'vordrucke', titel: 'Angaben der Vordrucke' }, { id: 'bauvorlagen', titel: 'Bauvorlagen & Dokumente' }, { id: 'pruefen', titel: 'Prüfen & Ausdruck' }];
+  { id: 'vorhaben', titel: 'Vorhaben & Kenndaten' }, { id: 'vordrucke', titel: 'Angaben der Vordrucke' }, { id: 'statistik', titel: 'Statistikbogen' }, { id: 'bauvorlagen', titel: 'Bauvorlagen & Dokumente' }, { id: 'pruefen', titel: 'Prüfen & Ausdruck' }];
 /** Der Ablauf in vier Schritten (Wunsch 04.12.2026): Formulare wählen → ausfüllen → Dokumente dazu → Ausdruck mit Ausfertigungen und Anschreiben.
  *  Ausfüllen fasst die Angaben zusammen (Beteiligte, Grundstück, Vorhaben, Vordrucke). */
 export const HAUPTSCHRITTE: { id: string; titel: string; schritte: SchrittId[] }[] = [
-  { id: 'formulare', titel: 'Formulare wählen', schritte: ['verfahren'] }, { id: 'ausfuellen', titel: 'Ausfüllen', schritte: ['beteiligte', 'grundstueck', 'vorhaben', 'vordrucke'] },
+  { id: 'formulare', titel: 'Formulare wählen', schritte: ['verfahren'] }, { id: 'ausfuellen', titel: 'Ausfüllen', schritte: ['beteiligte', 'grundstueck', 'vorhaben', 'vordrucke', 'statistik'] },
   { id: 'dokumente', titel: 'Dokumente', schritte: ['bauvorlagen'] }, { id: 'ausdruck', titel: 'Ausdruck', schritte: ['pruefen'] }];
 export const hauptschrittVon = (s: string) => HAUPTSCHRITTE.find((h) => h.schritte.includes(s as SchrittId));
 

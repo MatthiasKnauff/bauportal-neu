@@ -7,6 +7,8 @@ import { Auswahlliste } from './auswahlliste';
 import { merken, holen } from '../unterbau/speicher';
 
 export interface SeitenEintrag { id: string; titel: string; zeichen?: string; anzahl?: number; nach?: JSX.Element;
+  /** statt des Anfangsbuchstabens im Symbol (z. B. die Nummer einer Frage) */
+  kuerzel?: string;
   /** statt der Anzahl ein kurzer Stand (z. B. „✓“, „fehlt“, „3 offen“) – rot bei offen */
   marke?: { text: string; offen?: boolean } }   // nach: steht unter dem Eintrag (z. B. eine Einstellung)
 export interface SeitenAbschnitt { titel: string; eintraege: SeitenEintrag[]; suche?: boolean; abgesetzt?: boolean; schluessel?: string; zu?: boolean }   // zu: als Filter nur ein Knopf je Feld (Sammelfilter), sonst offen   // abgesetzt: farbig abgesetzt (z. B. „Für mich“); schluessel: zum Merken, wenn der Titel wechselt
@@ -103,7 +105,7 @@ export function Seitenliste(p: { abschnitte: SeitenAbschnitt[]; aktiv: string | 
           <Show when={a.suche}><input class="seitenliste-suche" type="search" placeholder={`${a.titel} suchen (${a.eintraege.length})`} aria-label={`${a.titel} suchen`} value={such()} onInput={(e) => setSuch(e.currentTarget.value)} /></Show>
           <For each={sichtbar()}>{(e) => (<>
             <button type="button" role="tab" aria-selected={an(e.id)} classList={{ aktiv: an(e.id) }} onClick={(ev) => { ev.stopPropagation(); p.onWahl(e.id); }}>
-              <span class="ansichten-zeichen" style={{ background: farbeVon(e.zeichen ?? e.id) }}>{e.zeichen && istZeichen(e.zeichen) ? <Zeichen name={e.zeichen} groesse={17} /> : e.titel.slice(0, 1)}</span>
+              <span class="ansichten-zeichen" style={{ background: farbeVon(e.zeichen ?? e.id) }}>{e.zeichen && istZeichen(e.zeichen) ? <Zeichen name={e.zeichen} groesse={17} /> : e.kuerzel ?? e.titel.slice(0, 1)}</span>
               <span class="seitenliste-titel">{e.titel}</span>
               <Show when={e.marke} fallback={<Show when={e.anzahl !== undefined}><span class="seitenliste-anzahl">{e.anzahl}</span></Show>}>
                 <span class="seitenliste-anzahl" classList={{ offen: !!e.marke!.offen }}>{e.marke!.text}</span></Show>

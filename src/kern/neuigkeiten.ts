@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-04-statistikbogen', zeit: '2026-12-04T08:00', stand: 'NEU', app: 'bauantrag', ansicht: 'statistik', titel: 'Bauantrag: Statistikbogen Frage für Frage', text: 'Neuer Schritt „Statistikbogen“ unter „2 · Ausfüllen“: jede Frage des Erhebungsbogens mit Ausfüllhinweis, grauem Vorschlag aus Gebäudemodell und Kostenermittlung und – mit eingerichteter KI – „✨ KI fragen“ (Vorschlag mit Begründung, gilt erst mit „Übernehmen“). Am Ende die Übersicht mit Schlüsseln zum Abschreiben ins Online-Formular der Statistischen Ämter.' },
   { id: '2026-12-04-honorar-pdfreiter', zeit: '2026-12-04T07:20', stand: 'NEU', titel: 'Honorar: Angebot als Blatt in der Karte', text: 'Am Auftrag gibt es rechts den Reiter „Angebot (PDF)“: Er zeigt das Honorarangebot wie im Ausdruck und zeichnet sich bei jeder Änderung neu – wie bisher die Vorschau rechts.' },
   { id: '2026-12-04-apps-dunkel', zeit: '2026-12-04T07:00', stand: 'NEU', titel: 'App-Auswahl dunkel und kompakt',
     text: 'Die App-Auswahl (⣿ oben) ist wieder dunkel wie die Kopfleiste – auch im Fensterstil „Mac“, wo sie hell und kaum lesbar war. Am Handy stehen vier Apps je Zeile mit kleineren Symbolen.' },

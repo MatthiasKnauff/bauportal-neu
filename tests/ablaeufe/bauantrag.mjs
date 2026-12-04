@@ -90,7 +90,20 @@ ok(/steht/.test(await a.locator('.ang-tabelle').first().innerText()) && /I\/2/.t
   ok(Math.abs(b1 - b0 - 60) < 4 && Math.abs((await th.boundingBox()).width - b0) < 4, `Spalte breiter gezogen (${Math.round(b0)} → ${Math.round(b1)}), Doppelklick zurück`); }
 await ang.locator('input').fill('1'); await a.keyboard.press('Tab'); await a.waitForTimeout(500);
 ok(((await S()).vordruck_angabe ?? []).some((x) => x.werte.schluessel === 'a:anzahl_der_aufzuege' && x.werte.wert === '1'), 'Angabe gilt fürs Projekt');
-ok(await a.locator('.ba-weiter').getByRole('button', { name: /Bauvorlagen & Dokumente ›/ }).count() === 1, 'unten: weiter zum nächsten Schritt');
+ok(await a.locator('.ba-weiter').getByRole('button', { name: /Statistikbogen ›/ }).count() === 1, 'unten: weiter zum nächsten Schritt');
+// Statistikbogen (Wunsch 03.12.2026): Frage für Frage mit Hinweis, Antwort als Angabe im Vordruck, Übersicht zum Abschreiben
+await teil(/Statistikbogen/); await a.waitForTimeout(500);
+{ const st = a.locator('.st-bogen');
+  ok(/Wirtschaftliche Zuordnung/.test(await st.locator('.st-frage h4').innerText()) && await st.locator('.st-hinweis').count() === 1, 'Statistikbogen: erste Frage mit Ausfüllhinweis');
+  await st.getByRole('radio', { name: /privater Haushalt/ }).click(); await a.waitForTimeout(1000);
+  ok(((await S()).vordruck_angabe ?? []).some((x) => x.werte.schluessel === 'statistik:6' && x.werte.wert === '7'), 'Antwort gilt als Angabe fürs Projekt (statistik:6 = 7)');
+  await st.getByRole('button', { name: 'Weiter ›' }).click(); await a.waitForTimeout(300);
+  ok(/Gebäude umfasst/.test(await st.locator('.st-frage h4').innerText()), 'Weiter: nächste Frage');
+  await st.getByText('Übersicht zum Abschreiben').first().click(); await a.waitForTimeout(300);
+  ok(/7 · privater Haushalt/.test(await st.locator('.st-tabelle').innerText()), 'Übersicht: Antwort mit Schlüssel zum Abschreiben');
+  await a.screenshot({ path: '/tmp/pruef/statistik.png' });
+  ok(await a.locator('.ba-weiter').getByRole('button', { name: /Bauvorlagen & Dokumente ›/ }).count() === 1, 'Statistikbogen: weiter zu den Bauvorlagen'); }
+await teil(/Angaben der Vordrucke/); await a.waitForTimeout(500);
 // rechts „Im PDF ausfüllen“ (wie bisher): Felder auf dem Vordruck – Antragswerte fließen dorthin zurück, wo sie herkommen, sonst als Angabe
 await a.getByRole('tab', { name: 'Im PDF ausfüllen' }).click();
 await a.locator('.ba-pdf-feld').nth(5).waitFor({ timeout: 20000 });

@@ -30,6 +30,8 @@ import { Seitenliste, type SeitenAbschnitt } from './baukasten/seitenliste';
 import type { Anpassung, Mitte } from './baukasten/anpassung';
 import { datumText as kurz, heuteIso } from '../kern/datum';
 import { ausfertigungen } from '../module/bauantrag/anschreiben';
+import { FRAGEN, RAUMZAHLEN, SCHLUESSEL as ST_SCHLUESSEL, altNeuLesen, antwortText, geltende, kiFrage, raeumeLesen, raeumeText, vorschlaege as statVorschlaege, type Antworten, type StatFrage } from '../module/bauantrag/statistik';
+import { kiAnbindungen } from './baukasten/ki';
 import { dokumenteAblegen } from './dokumentablage';
 import { OrdnerFenster } from './ordnerfenster';
 import { dateiZeigen } from './baukasten/ansehen';
@@ -897,6 +899,122 @@ function abfolge(p: Mitte, ansicht: string) {
 }
 
 /** Beim Ausfüllen (mehrere Teile): die Teile als Leiste über den Angaben – wo es offen ist, rot mit Zahl. */
+/** Statistikbogen (Wunsch 03.12.2026: „online ausfüllen, begleitet“): Frage für Frage mit Ausfüllhinweis, Vorschlag aus Gebäudemodell und
+ *  Kostenermittlung (grau, gilt bis zur eigenen Eingabe – wie die übrigen Angaben) und auf Wunsch einem KI-Vorschlag mit Begründung,
+ *  der erst mit „Übernehmen“ gilt. Die Antworten sind Angaben im Vordruck (statistik:<nr>) – „Platzieren …“ auf dem leeren Bogen nutzt sie,
+ *  die Übersicht dient zum Abschreiben ins Online-Formular der Statistischen Ämter (eine Schnittstelle bieten sie nicht). */
+function Statistikbogen(p: Mitte): JSX.Element {
+  const d = antragDaten(p);
+  const eigen = createMemo(() => { const r: Antworten = {}; for (const x of lebende('vordruck_angabe')) {
+    const m = /^statistik:(\d+)$/.exec(txt(x.werte.schluessel)); if (m && x.werte.projekt === projektId()) r[Number(m[1])] = txt(x.werte.wert); } return r; });
+  const kosten = () => { const v = kostenVersionen(projektId() ?? '')[0]; return v ? { name: String(v.werte.name ?? ''), kg300: kd.ergebnis().kg300, kg400: kd.ergebnis().kg400 } : undefined; };
+  const kd = datenVon(() => projektId() ?? '', () => kostenVersionen(projektId() ?? '')[0]?.id ?? '');
+  // erst die eigenen Antworten, dann mit den Vorschlägen (Vorschläge hängen an Antworten wie „Neubau“ – zweimal gerechnet genügt)
+  const vor = createMemo(() => { const q = { gebaeude: gebaeude(), kosten: kosten(), herstellung: typeof d.wirksam('antrag', 'herstellung') === 'number' ? d.wirksam('antrag', 'herstellung') as number : null };
+    const v1 = statVorschlaege(q, eigen()); const a1 = { ...Object.fromEntries(Object.entries(v1).map(([k, x]) => [k, x.wert])), ...eigen() };
+    return statVorschlaege(q, a1); });
+  const wirksam = createMemo((): Antworten => ({ ...Object.fromEntries(Object.entries(vor()).map(([k, x]) => [k, x.wert])), ...Object.fromEntries(Object.entries(eigen()).filter(([, w]) => w !== '')) }));
+  const fragen = () => geltende(wirksam());
+  const [nr, setNr] = createSignal<number | 'uebersicht'>(FRAGEN[0]!.nr);
+  const frage = () => (nr() === 'uebersicht' ? undefined : fragen().find((f) => f.nr === nr()) ?? fragen()[0]);
+  const eingereicht = () => !!d.a() && txt(d.wirksam('antrag', 'stand')) !== 'entwurf';
+  const gesperrt = () => !darf('vordruck_angabe', 'schreiben') || eingereicht();
+  const setzen = (n: number, wert: string) => {
+    const s = ST_SCHLUESSEL(n), z = lebende('vordruck_angabe').find((x) => x.werte.projekt === projektId() && x.werte.schluessel === s);
+    const t = `Statistikbogen Frage ${n}`;
+    if (z) ausfuehren({ objekt: 'vordruck_angabe', art: 'aendern', objektId: z.id, werte: { wert } }, t);
+    else ausfuehren({ objekt: 'vordruck_angabe', art: 'anlegen', objektId: neueKennung(), werte: { projekt: projektId(), schluessel: s, wert } }, t);
+  };
+  const beantwortet = (f: StatFrage) => !!String(wirksam()[f.nr] ?? '').trim();
+  const bvSt = createMemo(bauvorlagenStand(p));
+  const entfaellt = () => bvSt().find((b) => b.schluessel === 'statistik')?.stand === 'entfaellt';
+  const abschnitte = (): SeitenAbschnitt[] => [...[...new Set(fragen().map((f) => f.abschnitt))].map((ab): SeitenAbschnitt => ({ titel: ab, eintraege: fragen().filter((f) => f.abschnitt === ab)
+    .map((f) => ({ id: String(f.nr), titel: f.titel, kuerzel: String(f.nr), marke: beantwortet(f) ? { text: eigen()[f.nr] ? '✓' : 'Vorschlag' } : { text: 'offen', offen: true } })) })),
+    { titel: 'Ergebnis', eintraege: [{ id: 'uebersicht', titel: 'Übersicht zum Abschreiben', zeichen: 'liste' }] }];
+  const weiter = (schritt: number) => { const L = fragen(), i = L.findIndex((f) => f.nr === frage()?.nr), n = L[i + schritt]; setNr(n ? n.nr : schritt > 0 ? 'uebersicht' : L[0]!.nr); setKi(null); };
+  // KI (Datenschutz zuerst: über den KI-Ausgang, anonymisiert; nur Angaben zum Gebäude, keine Namen) – ein Vorschlag, übernommen wird von Hand
+  const [ki, setKi] = createSignal<{ nr: number; wert: string; begruendung: string } | 'laeuft' | null>(null);
+  const beschreibung = () => { const g = gebaeude()[0] ?? {}; const t = (k: string) => { const f = modell('gebaeude').felder.find((x) => x.name === k); const w = g[k];
+    if (w === null || w === undefined || w === '') return ''; const o = f?.optionen; const txtw = o ? String(w).split(',').map((x) => o.find((y) => y.wert === x)?.titel ?? x).join(', ') : String(w); return `${f?.titel ?? k}: ${txtw}`; };
+    return [txt(d.wirksam('antrag', 'bezeichnung')) && `Vorhaben: ${txt(d.wirksam('antrag', 'bezeichnung'))}`, ...['nutzung', 'massnahme', 'einheiten', 'geschosszahl', 'wohnflaeche', 'bri', 'tragwerk', 'heizung', 'lueftung', 'dach_oben', 'keller'].map(t),
+      ...fragen().filter((f) => beantwortet(f) && f.nr !== frage()?.nr).map((f) => `Frage ${f.nr} (${f.titel}): ${antwortText(f, wirksam()[f.nr])}`)].filter(Boolean).join('\n'); };
+  const kiFragen = async (f: StatFrage) => {
+    const anb = kiAnbindungen()[0]; if (!anb) return;
+    setKi('laeuft');
+    try {
+      const r = await ruf<{ vorschlag: string }>('/api/ki/text', { anbindung: anb.id, aufgabe: 'statistik', text: kiFrage(f, beschreibung()) });
+      const j = JSON.parse(r.vorschlag.replace(/^```(json)?|```$/g, '')) as { wert?: unknown; begruendung?: unknown };
+      setKi({ nr: f.nr, wert: String(j.wert ?? '').trim(), begruendung: String(j.begruendung ?? '').trim() });
+    } catch (e) { setKi(null); hinweis(e instanceof SyntaxError ? 'Die Antwort der KI ließ sich nicht lesen.' : (e as Error).message, { art: 'fehler' }); }
+  };
+  const feldVon = (f: StatFrage): Feld => (f.art === 'wahl' ? { name: 'wert', titel: f.titel, art: 'auswahl', kacheln: true, optionen: f.optionen!.map(([k, t]) => ({ wert: k, titel: t, beschreibung: `Schlüssel ${k}` })) }
+    : f.art === 'mehrfach' ? { name: 'wert', titel: f.titel, art: 'mehrfach', optionen: f.optionen!.map(([k, t]) => ({ wert: k, titel: t })) }
+    : f.art === 'zahl' ? { name: 'wert', titel: f.einheit ? `${f.titel} (${f.einheit})` : f.titel, art: 'zahl' } : { name: 'wert', titel: f.titel, art: 'text' });
+  const raeume = (f: StatFrage, wert: string, setze: (w: string) => void, titel?: string) => { const r = raeumeLesen(wert); return (
+    <fieldset class="st-raeume"><legend>{titel ?? 'Wohnungen mit … Räumen'}</legend>
+      <For each={RAUMZAHLEN}>{(k) => <FeldEingabe feld={{ name: `r${k}`, titel: k === 7 ? '7 und mehr' : String(k), art: 'zahl', kartenBreite: 1 }} wert={r[k] ?? null} gesperrt={gesperrt()}
+        onWert={(w) => setze(raeumeText({ ...r, [k]: typeof w === 'number' ? w : null }))} />}</For></fieldset>); };
+  const eingabe = (f: StatFrage) => {
+    const e = () => eigen()[f.nr] ?? '', v = () => vor()[f.nr];
+    if (f.art === 'raeume') return raeume(f, e(), (w) => setzen(f.nr, w));
+    if (f.art === 'altneu' || f.art === 'raeume_altneu') { const [a, n] = altNeuLesen(e()); const setz = (i: 0 | 1, w: string) => setzen(f.nr, i ? `${a}|${w}` : `${w}|${n}`);
+      return f.art === 'altneu'
+        ? <div class="st-altneu"><For each={[0, 1] as const}>{(i) => <FeldEingabe feld={{ name: `w${i}`, titel: `${i ? 'nachher' : 'vorher'} (${f.einheit})`, art: 'zahl' }} wert={(i ? n : a) ? Number(i ? n : a) : null} gesperrt={gesperrt()} onWert={(w) => setz(i, w === null ? '' : String(w))} />}</For></div>
+        : <div class="st-altneu">{raeume(f, a, (w) => setz(0, w), 'vorher: Wohnungen mit … Räumen')}{raeume(f, n, (w) => setz(1, w), 'nachher: Wohnungen mit … Räumen')}</div>; }
+    const wert = (): Wert => { const w = e() || v()?.wert || ''; return f.art === 'zahl' ? (w === '' ? null : Number(w)) : w || null; };
+    return <FeldEingabe feld={feldVon(f)} ohneBeschriftung wert={wert()} herkunft={!e() && v() ? v()!.herkunft : undefined} gesperrt={gesperrt()} ohneKi
+      onWert={(w) => setzen(f.nr, w === null || w === undefined ? '' : String(w))} />;
+  };
+  const kopieren = (t: string) => void navigator.clipboard?.writeText(t).then(() => hinweis('Kopiert.'), () => hinweis('Kopieren ging nicht.', { art: 'fehler' }));
+  return (
+    <div class="blatt frei ba-schritt">
+      <TeileLeiste {...p} schritt="statistik" />
+      <section class="karte ba-ang st-bogen">
+        <h3 class="ba-k-titel">Statistikbogen<small class="still-text">Erhebungsbogen zur Baugenehmigung (Hochbaustatistik) – Frage für Frage</small></h3>
+        <div class="ang-kopf">
+          <span class="ba-chip">{fragen().length} Fragen</span>
+          <span class="ba-chip ok">{fragen().filter(beantwortet).length} beantwortet</span>
+          {fragen().some((f) => !beantwortet(f)) ? <span class="ba-chip of">{fragen().filter((f) => !beantwortet(f)).length} offen</span> : <span class="ba-chip ok">nichts offen</span>}
+          <span class="luecke" />
+          <a class="knopf klein still" href={STATISTIK_ONLINE} target="_blank" rel="noopener" title="Online-Formular der Statistischen Ämter (Land wählen) – die Übersicht hier zum Abschreiben daneben legen">Statistische Ämter öffnen ↗</a>
+        </div>
+        <Show when={entfaellt()}><p class="still-text">Der Erhebungsbogen ist bei den Bauvorlagen auf „entfällt“ gestellt – die Fragen bleiben trotzdem ausfüllbar.</p></Show>
+        <div class="st-raster">
+          <Seitenliste name="Fragen des Statistikbogens" abschnitte={abschnitte()} aktiv={nr() === 'uebersicht' ? 'uebersicht' : String(frage()?.nr ?? '')} onWahl={(id) => { setNr(id === 'uebersicht' ? 'uebersicht' : Number(id)); setKi(null); }} />
+          <Show when={frage()} keyed fallback={
+            <div class="st-frage">
+              <h4>Übersicht zum Abschreiben</h4>
+              <p class="still-text">Die Antworten in der Reihenfolge des Bogens – mit dem Schlüssel, den das Online-Formular und der Papierbogen verwenden. Auf den leeren Bogen setzt sie „Platzieren …“ unter „Angaben der Vordrucke“.</p>
+              <table ref={spaltenZiehbar('bauantrag.statistik')} class="ang-tabelle st-tabelle"><thead><tr><th>Nr.</th><th>Frage</th><th>Antwort</th><th /></tr></thead>
+                <tbody><For each={fragen()}>{(f) => { const t = () => antwortText(f, wirksam()[f.nr]); return (
+                  <tr classList={{ 'ang-offen': !t() }}><td>{f.nr}</td><td>{f.titel}</td><td>{t() || <span class="still-text">offen</span>}</td>
+                    <td><Show when={t()}><button type="button" class="knopf klein still" title="Antwort kopieren" aria-label={`Antwort ${f.nr} kopieren`} onClick={() => kopieren(t())}>⧉</button></Show></td></tr>); }}</For></tbody></table>
+            </div>}>{(f) => (
+            <div class="st-frage">
+              <h4><span class="st-nr">{f.nr}</span>{f.titel}</h4>
+              <p class="st-hinweis">{f.hinweis}</p>
+              {eingabe(f)}
+              <Show when={!eigen()[f.nr] && vor()[f.nr]}>{(v) => <p class="still-text klein-text">Grau: Vorschlag aus {v().herkunft} – gilt, bis du etwas anderes wählst.</p>}</Show>
+              <Show when={kiAnbindungen().length && !gesperrt()}>
+                <div class="st-ki">
+                  <Show when={ki()} fallback={<button type="button" class="knopf klein" onClick={() => void kiFragen(f)}>✨ KI fragen</button>}>{(k) => {
+                    const x = k(); if (x === 'laeuft') return <span class="still-text">Die KI überlegt …</span>;
+                    if (x.nr !== f.nr) return <button type="button" class="knopf klein" onClick={() => void kiFragen(f)}>✨ KI fragen</button>;
+                    return <div class="st-ki-antwort"><b>Vorschlag der KI: {x.wert ? antwortText(f, x.wert) : 'keine sichere Antwort'}</b><span>{x.begruendung}</span>
+                      <div class="st-knoepfe"><button type="button" class="knopf klein still" onClick={() => setKi(null)}>Verwerfen</button>
+                        <Show when={x.wert}><button type="button" class="knopf klein haupt" onClick={() => { setzen(f.nr, x.wert); setKi(null); }}>Übernehmen</button></Show></div></div>; }}</Show>
+                </div>
+              </Show>
+              <div class="st-knoepfe st-weiter"><button type="button" class="knopf" onClick={() => weiter(-1)} disabled={fragen()[0]?.nr === f.nr}>‹ Zurück</button>
+                <button type="button" class="knopf haupt" onClick={() => weiter(1)}>Weiter ›</button></div>
+            </div>)}</Show>
+        </div>
+      </section>
+      <SchrittWeiter schritt="statistik" />
+    </div>
+  );
+}
+
 function TeileLeiste(p: Mitte & { schritt: SchrittId }): JSX.Element {
   const app = useContext(AppUmgebung), h = hauptschrittVon(p.schritt);
   const offen = offenVon(p);
@@ -923,6 +1041,7 @@ export const BAUANTRAG_MITTE: Record<string, Anpassung> = {
   'bauantrag.grundstueck': { mitte: (p) => <Angaben {...p} schritt="grundstueck" /> },
   'bauantrag.vorhaben': { mitte: (p) => <Angaben {...p} schritt="vorhaben" /> },
   'bauantrag.vordrucke': { mitte: (p) => <VordruckAngaben {...p} /> },
+  'bauantrag.statistik': { mitte: (p) => <Statistikbogen {...p} /> },
   'bauantrag.bauvorlagen': { mitte: (p) => <Bauvorlagen {...p} /> },
   'bauantrag.pruefen': { mitte: (p) => <Pruefen {...p} /> },
   'bauantrag.alle_vordrucke': { menueMitte: undefined, detailsReiter: undefined, links: undefined },   // dort wieder das Suchfeld (eine Liste)

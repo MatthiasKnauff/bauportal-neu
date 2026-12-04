@@ -67,3 +67,21 @@ test('Bauantrag: Rohbau- und Herstellungskosten aus der gültigen Kostenermittlu
   assert.deepEqual(v['antrag.herstellung'], { wert: 150000, von: 'Kostenermittlung „Startversion“' });
   assert.deepEqual(vorschlaege(basis)['antrag.herstellung'], { wert: 500000, von: 'Kostenrahmen der Projektdaten' });
 });
+
+// Statistikbogen: Fragen je Art der Bautätigkeit, Vorschläge aus Gebäudemodell und Kosten, Texte zum Abschreiben
+import { FRAGEN, antwortText, geltende, raeumeLesen, raeumeText, vorschlaege as statVorschlaege } from '../src/module/bauantrag/statistik';
+test('Statistikbogen: Neubau EFH mit Wärmepumpe – Vorschläge und geltende Fragen', () => {
+  const v = statVorschlaege({ gebaeude: [{ nutzung: 'efh', massnahme: ['neubau'], heizung: 'wp_luft', lueftung: 'zentral', tragwerk: 'holzrahmen', bri: 812.4, geschosszahl: 2, wohnflaeche: 148.6 }],
+    kosten: { name: 'KS 1', kg300: 380000, kg400: 95400 } }, {});
+  assert.equal(v[12]!.wert, '0'); assert.equal(v[11]!.wert, '475'); assert.equal(v[14]!.wert, '1'); assert.equal(v[16]!.wert, '1');
+  assert.equal(v[18]!.wert, '7'); assert.equal(v[19]!.wert, '3'); assert.equal(v[20]!.wert, '07'); assert.equal(v[22]!.wert, '07');
+  assert.equal(v[24]!.wert, '1'); assert.equal(v[26]!.wert, '02,05'); assert.equal(v[27]!.wert, '812'); assert.equal(v[30]!.wert, '149'); assert.equal(v[29]!.wert, '0');
+  const a = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.wert]));
+  const nrn = geltende(a).map((f) => f.nr);
+  assert.ok(nrn.includes(16) && !nrn.includes(17) && !nrn.includes(32) && !nrn.includes(9), nrn.join(','));
+  assert.deepEqual(geltende({ 12: '3', 34: '3' }).map((f) => f.nr).filter((n) => n > 30), [32, 34, 36, 37, 38, 39]);
+  assert.equal(antwortText(FRAGEN.find((f) => f.nr === 20)!, '07'), '07 · Umweltthermie (Luft, Wasser)');
+  assert.equal(antwortText(FRAGEN.find((f) => f.nr === 11)!, '475'), '475 Tsd. €');
+  assert.equal(raeumeText({ ...raeumeLesen('4:1'), 7: 2 }), '4:1;7:2');
+  assert.equal(antwortText(FRAGEN.find((f) => f.nr === 31)!, '4:1;7:2'), '1× 4 Räume, 2× 7+ Räume');
+});
