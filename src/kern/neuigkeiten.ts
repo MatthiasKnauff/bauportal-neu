@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-04-karte-boden', zeit: '2026-12-04T06:40', stand: 'NEU', app: 'projekte', titel: 'Grundstückskarte: Boden und Erdwärme',
+  { id: '2026-12-04-karte-boden', zeit: '2026-12-04T06:40', stand: '6ab6a04', app: 'projekte', titel: 'Grundstückskarte: Boden und Erdwärme',
     text: 'Zwei neue Ebenen aus der Bodenkarte des Geologischen Dienstes NRW (BK50): Versickerungseignung des Bodens und Wärmeleitfähigkeit bis 2 m (für Erdwärmekollektoren).' },
   { id: '2026-12-04-handy-projektwahl', zeit: '2026-12-04T02:10', stand: '3ed4d0f', titel: 'Handy: Projekte nur wählen',
     text: 'Am Handy legt die Projektwahl keine Projekte mehr an und bearbeitet keine (kein „Neues Projekt“, kein ✎) – wie bisher nur wählen und Favoriten setzen. Anlegen und Bearbeiten gibt es am Rechner.' },
