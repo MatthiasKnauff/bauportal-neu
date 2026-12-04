@@ -9,7 +9,9 @@ const opt = (l: [string, string][]) => l.map(([wert, titel]) => ({ wert, titel }
 
 export const honorarAuftrag: ObjektModell = {
   name: 'honorar_auftrag', titel: 'Auftrag', titelMehrzahl: 'Aufträge', anzeigeFeld: 'name', sortierFeld: 'datum', projektFeld: 'projekt',
-  rechte: NUR_BUEROLEITUNG, eingeklappt: ['Anfrage', 'Angebot', 'Auftrag', 'Vertrag', 'Abrechnung'], neuOhne: ['Angebot', 'Auftrag', 'Vertrag', 'Abrechnung', 'Notiz'],
+  rechte: NUR_BUEROLEITUNG,
+  // die Angaben je Stufe stehen oben im Schritt (wie bisher „Honorar in Schritten“), nicht noch einmal unten in der Karte
+  eigeneFenster: ['Anfrage', 'Angebot', 'Auftrag', 'Vertrag', 'Abrechnung'], neuOhne: ['Angebot', 'Auftrag', 'Vertrag', 'Abrechnung', 'Notiz'],
   felder: [
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
     { name: 'name', titel: 'Auftrag', art: 'text', pflicht: true, inListe: true, breite: 260, kartenBreite: 6 },
@@ -52,8 +54,8 @@ export const honorarAuftrag: ObjektModell = {
     { name: 'vertrag_termine', titel: 'Termine (im Vertrag)', art: 'langtext', gruppe: 'Vertrag' },
     { name: 'vertrag_besonderes', titel: 'Besondere Vereinbarungen (im Vertrag)', art: 'langtext', gruppe: 'Vertrag' },
     { name: 'abrechnung_notiz', titel: 'Notiz zur Abrechnung', art: 'text', gruppe: 'Abrechnung', kartenBreite: 6 },
-    { name: 'abgelehnt_datum', titel: 'abgelehnt am', art: 'datum', gruppe: 'Abrechnung', wenn: { status: ['abgelehnt'] } },
-    { name: 'abgelehnt_grund', titel: 'Grund', art: 'text', gruppe: 'Abrechnung', wenn: { status: ['abgelehnt'] } },
+    { name: 'abgelehnt_datum', titel: 'abgelehnt am', art: 'datum', gruppe: 'Angebot', wenn: { status: ['abgelehnt'] } },
+    { name: 'abgelehnt_grund', titel: 'Grund der Absage', art: 'text', gruppe: 'Angebot', wenn: { status: ['abgelehnt'] } },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Notiz' },
   ],
 };

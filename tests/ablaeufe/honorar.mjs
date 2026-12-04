@@ -62,6 +62,13 @@ await karte.getByRole('button', { name: 'Auftrag erhalten ›' }).click(); await
 au = (await S()).honorar_auftrag.find((x) => x.werte.name === 'Neubau EFH LPh 1–9');
 ok(au.werte.status === 'beauftragt' && /^\d{4}-\d{2}-\d{2}$/.test(String(au.werte.auftrag_datum)), 'Weiter ›: beauftragt, mit Datum');
 ok((await S()).honorar_version.filter((v) => !v.geloescht && v.werte.gilt === true).length === 1, '„Auftrag erhalten“: die neueste Version gilt');
+// Schritte wie bisher: unter der Stufenleiste nur der gezeigte Schritt; ein Klick auf eine Stufe zeigt sie, ohne die Stufe zu ändern
+ok(await karte.locator('.ho-schritt').count() === 1 && /Auftrag/.test(await karte.locator('.ho-schritt h3').innerText()) && await karte.locator('.ho-schritt').getByLabel('beauftragt am').count() === 1, 'Schritt Auftrag mit seinen Angaben');
+await karte.locator('.abfolge').getByRole('button', { name: /Angebot/ }).click(); await a.waitForTimeout(300);
+ok(await karte.locator('.ho-schritt').getByLabel('Bindefrist').count() === 1 && /Versionen: \d/.test(await karte.locator('.ho-schritt').innerText()) && await karte.locator('.ho-schritt').getByRole('button', { name: 'Angebot (PDF) …' }).count() === 1, 'Schritt Angebot: Bindefrist, Versionen, Angebot als PDF');
+await karte.locator('.ho-schritt').scrollIntoViewIfNeeded(); await a.screenshot({ path: '/tmp/pruef/honorar-schritt.png' });
+ok((await S()).honorar_auftrag.find((x) => x.werte.name === 'Neubau EFH LPh 1–9').werte.status === 'beauftragt' && /erledigt/.test(await karte.locator('.ho-schritt h3').innerText()), 'Stufe bleibt beauftragt, Angebot „erledigt“');
+await karte.locator('.abfolge').getByRole('button', { name: /Auftrag/ }).click(); await a.waitForTimeout(300);
 // Rückgängig
 await a.getByRole('button', { name: /Zurück/ }).first().click(); await a.waitForTimeout(400);
 ok((await S()).honorar_auftrag.find((x) => x.werte.name === 'Neubau EFH LPh 1–9').werte.status === 'angebot', 'Rückgängig: wieder Angebot');

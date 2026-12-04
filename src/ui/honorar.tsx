@@ -20,7 +20,8 @@ import { FeldEingabe } from './baukasten/feld';
 import { Dialog } from './baukasten/dialog';
 import { Formular } from './baukasten/formular';
 import { ausfuehren, ausfuehrenMehrere, lebende } from './unterbau/abgleich';
-import { darf, ruf } from './unterbau/api';
+import { darf, modell, ruf } from './unterbau/api';
+import { Detailkarte } from './baukasten/detailkarte';
 
 const eur = (x: number) => `${x.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 const eur0 = (x: number) => `${Math.round(x).toLocaleString('de-DE')} €`;
@@ -56,21 +57,50 @@ function versionsGruppen(z: Zeile, je = versionenJe(z.werte.projekt)): VGruppe[]
     .sort((a, b) => b.datum.localeCompare(a.datum) || b.name.localeCompare(a.name, 'de', { numeric: true }));
 }
 
-/** Oben in der Karte: die Stufen des Auftrags; ein Klick setzt die Stufe (Rückgängig wie überall), „Weiter ›“ die nächste. */
+/** Gruppe der Karte je Stufe – die Angaben dieses Schritts (wie bisher je Stufe eine Karte) */
+const SCHRITT_GRUPPE: Record<string, string> = { anfrage: 'Anfrage', angebot: 'Angebot', beauftragt: 'Auftrag', vertrag: 'Vertrag', abrechnung: 'Abrechnung' };
+/** gezeigter Schritt je Auftrag – gilt, solange die Stufe dieselbe ist (sonst, auch nach Rückgängig, der aktuelle) */
+const [gezeigt, setGezeigt] = createSignal<Record<string, { s: string; bei: string }>>({});
+const tageBis = (iso: unknown) => (iso ? Math.round((new Date(`${String(iso)}T12:00:00`).getTime() - Date.now()) / 864e5) : null);
+
+/** Oben in der Karte (wie bisher „Honorar in Schritten“): die Stufenleiste – ein Klick zeigt den Schritt, darunter steht nur dieser
+ *  Schritt mit seinen Angaben und Knöpfen; „Weiter ›“ setzt die nächste Stufe, „Als aktuellen Schritt setzen“ einen anderen. */
 function Stufen(p: { z: Zeile }) {
-  const st = () => String(p.z.werte.status || 'anfrage'), w = () => WEITER[st()];
+  const st = () => String(p.z.werte.status || 'anfrage'), cur = () => (st() === 'abgelehnt' ? 'angebot' : st());
+  const zeig = () => { const g = gezeigt()[p.z.id]; return g && g.bei === st() ? g.s : cur(); }, i = () => STUFEN.findIndex(([k]) => k === zeig()), c = () => STUFEN.findIndex(([k]) => k === cur());
   const schreiben = () => darf('honorar_auftrag', 'schreiben');
+  const w = () => (zeig() === cur() ? WEITER[st()] : undefined);
+  const tag = () => (i() < c() ? 'erledigt' : i() === c() ? (st() === 'abgelehnt' ? 'abgelehnt' : 'aktuell') : i() === c() + 1 ? 'nächster Schritt' : 'später');
+  const versionen = () => lebende('honorar_version').filter((v) => v.werte.auftrag === p.z.id), gilt = () => versionen().find((v) => v.werte.gilt === true);
+  const bf = () => tageBis(p.z.werte.angebot_bindefrist);
+  const gruppe = () => SCHRITT_GRUPPE[zeig()];
   return (
     <div class="ho-stufen">
-      <Abfolgeleiste eingebettet schritte={STUFEN.map(([id, titel]) => ({ id, titel }))} aktiv={st() === 'abgelehnt' ? 'angebot' : st()} onWahl={schreiben() ? (id) => setzen(p.z, { status: id }, `Stufe: ${STATUS.find(([k]) => k === id)?.[1]}`) : undefined} />
-      <Show when={schreiben()}><div class="reihe">
-        <Show when={['anfrage', 'angebot'].includes(st())}><button type="button" class="knopf klein" onClick={() => druckOeffnen('honorar.angebot', p.z.id)}>Angebot (PDF) …</button></Show>
-        <Show when={['beauftragt', 'vertrag'].includes(st())}><button type="button" class="knopf klein" title="Aus dem Stand des Auftrags – in der Vorschau unterschreiben (Skizzieren → Unterschreiben)" onClick={() => druckOeffnen('honorar.vertrag', p.z.id)}>Vertrag (PDF) …</button></Show>
-        <Show when={['beauftragt', 'vertrag'].includes(st()) && p.z.werte.vertrag_verbraucher === true && p.z.werte.vertrag_ort !== 'buero'}><button type="button" class="knopf klein" title="Verbraucher:in, Vertrag außerhalb der Geschäftsräume oder im Fernabsatz: Widerrufsrecht (§§ 312b, 312c, 312g BGB) – ohne Belehrung verlängert sich die Frist auf 12 Monate + 14 Tage und für bis dahin Erbrachtes gibt es kein Honorar (§§ 356 Abs. 3, 357a Abs. 2 BGB)" onClick={() => druckOeffnen('honorar.widerruf', p.z.id)}>Widerrufsbelehrung (PDF) …</button></Show>
-        <Show when={st() === 'angebot'}><button type="button" class="knopf klein" onClick={() => setzen(p.z, { status: 'abgelehnt', abgelehnt_datum: p.z.werte.abgelehnt_datum || heuteIso() }, 'Angebot abgelehnt')}>abgelehnt</button></Show>
-        <Show when={st() === 'abgelehnt'}><span class="still-text">abgelehnt</span><button type="button" class="knopf klein" onClick={() => setzen(p.z, { status: 'angebot' }, 'Wieder Angebot')}>Wieder Angebot</button></Show>
-        <Show when={w()}>{(x) => <button type="button" class="knopf klein haupt" onClick={() => weiterMitVersion(p.z, x()) ?? setzen(p.z, { status: x().nach, ...(x().datum && !p.z.werte[x().datum!] ? { [x().datum!]: heuteIso() } : {}) }, x().titel.replace(' ›', ''))}>{x().titel}</button>}</Show>
-      </div></Show>
+      <Abfolgeleiste eingebettet schritte={STUFEN.map(([id, titel]) => ({ id, titel }))} aktiv={cur()} hier={zeig()} onWahl={(id) => setGezeigt({ ...gezeigt(), [p.z.id]: { s: id, bei: st() } })} />
+      <section class="ho-schritt" classList={{ jetzt: i() === c(), fertig: i() < c() }} aria-label={`Schritt ${STUFEN[i()]?.[1] ?? ''}`}>
+        <h3>{STUFEN[i()]?.[1]} <span class="still-text klein-text">{tag()}</span>
+          <Show when={schreiben() && zeig() !== cur()}> <button type="button" class="knopf klein still" title="Diesen Schritt als aktuellen Stand des Auftrags setzen"
+            onClick={() => setzen(p.z, { status: zeig() }, `Stufe: ${STUFEN[i()]?.[1] ?? ''}`)}>Als aktuellen Schritt setzen</button></Show></h3>
+        <Show when={zeig() === 'angebot'}>
+          <p class="klein-text">Versionen: {versionen().length ? `${versionen().length}${gilt() ? ` · gilt: ${String(gilt()!.werte.name ?? '')}` : ''}` : 'noch keine'}
+            <Show when={bf() != null && st() === 'angebot'}> · <span classList={{ 'warn-text': bf()! < 7 }}>{bf()! < 0 ? 'Bindefrist abgelaufen' : `noch ${bf()} Tag${bf() === 1 ? '' : 'e'} gebunden`}</span></Show></p>
+        </Show>
+        <Show when={zeig() === 'beauftragt'}><p class="klein-text">beauftragte Version: {gilt() ? String(gilt()!.werte.name ?? '') : versionen().length ? 'keine als „gilt“ markiert' : 'der jetzige Stand'}</p></Show>
+        <Show when={gruppe()} fallback={<p class="still-text">{zeig() === cur() ? 'Der Auftrag ist abgeschlossen.' : 'Nach der Schlussrechnung hier abschließen.'}</p>}>
+          <Detailkarte modell={modell('honorar_auftrag')} zeile={p.z} ohneKopf ohneRahmen nurGruppen={[gruppe()!]} verborgen={['projekt']} />
+        </Show>
+        <Show when={schreiben()}><div class="reihe">
+          <Show when={zeig() === 'angebot'}>
+            <button type="button" class="knopf klein" title="Honorarangebot als PDF – drucken, senden, ablegen" onClick={() => druckOeffnen('honorar.angebot', p.z.id)}>Angebot (PDF) …</button>
+            <Show when={st() === 'angebot'}><button type="button" class="knopf klein" onClick={() => setzen(p.z, { status: 'abgelehnt', abgelehnt_datum: p.z.werte.abgelehnt_datum || heuteIso() }, 'Angebot abgelehnt')}>abgelehnt</button></Show>
+            <Show when={st() === 'abgelehnt'}><span class="warn-text">abgelehnt{p.z.werte.abgelehnt_grund ? `: ${String(p.z.werte.abgelehnt_grund)}` : ''}</span><button type="button" class="knopf klein" onClick={() => setzen(p.z, { status: 'angebot' }, 'Wieder Angebot')}>wieder öffnen</button></Show>
+          </Show>
+          <Show when={zeig() === 'anfrage' && cur() === 'anfrage'}><button type="button" class="knopf klein" onClick={() => druckOeffnen('honorar.angebot', p.z.id)}>Angebot (PDF) …</button></Show>
+          <Show when={['beauftragt', 'vertrag'].includes(zeig())}><button type="button" class="knopf klein" title="Aus dem Stand des Auftrags – in der Vorschau unterschreiben (Skizzieren → Unterschreiben)" onClick={() => druckOeffnen('honorar.vertrag', p.z.id)}>Vertrag (PDF) …</button></Show>
+          <Show when={['beauftragt', 'vertrag'].includes(zeig()) && p.z.werte.vertrag_verbraucher === true && p.z.werte.vertrag_ort !== 'buero'}><button type="button" class="knopf klein" title="Verbraucher:in, Vertrag außerhalb der Geschäftsräume oder im Fernabsatz: Widerrufsrecht (§§ 312b, 312c, 356 BGB)" onClick={() => druckOeffnen('honorar.widerruf', p.z.id)}>Widerrufsbelehrung (PDF) …</button></Show>
+          <Show when={w()}>{(x) => <button type="button" class="knopf klein haupt" onClick={() => { weiterMitVersion(p.z, x()) ?? setzen(p.z, { status: x().nach, ...(x().datum && !p.z.werte[x().datum!] ? { [x().datum!]: heuteIso() } : {}) }, x().titel.replace(' ›', '')); }}>{x().titel}</button>}</Show>
+        </div></Show>
+      </section>
     </div>
   );
 }

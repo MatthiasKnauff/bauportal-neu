@@ -2756,3 +2756,8 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .sw-kopfzeile { display: flex; align-items: center; gap: calc(8 * var(--px)); min-width: 0; padding-right: calc(10 * var(--px)); }
 .sw-projekt { flex: 0 1 auto; min-width: 0; margin-left: auto; }
 .ws-muster { display: inline-block; min-width: calc(300 * var(--px)); vertical-align: middle; }
+/* Honorar: der gezeigte Schritt unter der Stufenleiste (wie bisher je Stufe eine Karte) */
+.ho-schritt { border: 1px solid var(--rand); border-radius: 8px; padding: calc(8 * var(--px)) calc(12 * var(--px)); margin: calc(8 * var(--px)) 0; background: var(--flaeche); }
+.ho-schritt.jetzt { border-color: var(--akzent); }
+.ho-schritt.fertig { opacity: .85; }
+.ho-schritt > h3 { margin: 0 0 calc(6 * var(--px)); font-size: calc(15 * var(--px)); display: flex; align-items: center; gap: calc(8 * var(--px)); flex-wrap: wrap; }
