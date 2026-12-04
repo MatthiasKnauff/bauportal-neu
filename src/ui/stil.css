@@ -2849,3 +2849,9 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .gk-legenden section { margin-top: calc(6 * var(--px)); }
 .gk-legenden h4 { margin: calc(6 * var(--px)) 0 calc(2 * var(--px)); font-size: .85em; }
 .gk-legenden .gk-legende { padding-left: 0; }
+/* Neu: ähnliche vorhandene Einträge unter den Feldern (NeuFenster) */
+.neu-aehnlich { margin-top: calc(10 * var(--px)); padding: calc(8 * var(--px)) calc(10 * var(--px)); border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--flaeche)); border-radius: calc(8 * var(--px)); background: var(--warn-hell); }
+.neu-aehnlich ul { list-style: none; margin: calc(4 * var(--px)) 0 0; padding: 0; display: grid; gap: calc(4 * var(--px)); }
+.neu-aehnlich li { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--px)); }
+.neu-aehnlich-name { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.neu-aehnlich li small { margin-right: auto; }

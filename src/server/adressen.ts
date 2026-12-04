@@ -12,16 +12,8 @@ import { werteAus } from './druck';
 import { vcard, vcardName } from '../kern/vcard';
 import { Ablehnung, ALLES_GESEHEN } from './protokoll';
 import { merken, type Vorschau, type Zahl } from './uebernahme';
-import { ohneUmlaute } from '../kern/werttext';
-import { abstand } from '../module/adressen/werte';
-
-const RECHTSFORMEN = /\b(gmbh|mbh|co|kg|ag|ug|ohg|gbr|e\s?k|e\s?v|inh|haftungsbeschraenkt|und|u)\b/g;
-/** Name zum Vergleichen: klein, Umlaute ausgeschrieben, ohne Rechtsform und Satzzeichen. */
-export function nameSchluessel(n: string): string {
-  return ohneUmlaute(n)
-    .replace(/[.,&+()/'"-]/g, ' ').replace(RECHTSFORMEN, ' ').replace(/\s+/g, '');
-}
-const ziffern = (t: unknown) => { const d = String(t ?? '').replace(/^\+49/, '0').replace(/\D/g, ''); return d.length >= 6 ? d : ''; };
+import { nameSchluessel, namenVergleich, ziffern } from '../kern/aehnlich';
+export { nameSchluessel };
 
 export interface Kontakt { id: string; werte: Werte }
 /** Gruppen von Kontakten, die wohl dieselben sind (je mindestens zwei). */
@@ -49,9 +41,8 @@ export function doppelteFinden(kontakte: Kontakt[], stufe: Stufe = 'fein'): { id
     for (const k of kontakte) { const s = nameSchluessel(String(k.werte.name ?? '')); if (s.length >= 4) (fach.get(s.slice(0, 2)) ?? fach.set(s.slice(0, 2), []).get(s.slice(0, 2))!).push({ id: k.id, s }); }
     for (const l of fach.values()) for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) {
       const a = l[i]!, b = l[j]!; if (a.s === b.s) continue;
-      const kurz = Math.min(a.s.length, b.s.length), g = kurz >= 8 ? 2 : 1;
-      if (abstand(a.s, b.s, g) <= g) verbinden(a.id, b.id, 'ähnlicher Name');
-      else if (stufe === 'grob' && kurz >= 5 && (a.s.startsWith(b.s) || b.s.startsWith(a.s))) verbinden(a.id, b.id, 'Name mit Zusatz');
+      const g = namenVergleich(a.s, b.s, stufe === 'grob');
+      if (g) verbinden(a.id, b.id, g);
     }
   }
   const gruppen = new Map<string, string[]>();

@@ -2,6 +2,8 @@
 // zusammenführen, Werte umbenennen. Reine Rechnung – im Browser, auf dem Server und in den Tests gleich.
 import type { Werte } from '../../kern/modell';
 import { ohneUmlaute } from '../../kern/werttext';
+import { abstand } from '../../kern/aehnlich';
+export { abstand };
 
 type E = { id: string; werte: Werte };
 
@@ -18,18 +20,6 @@ export function werteZaehlen(eintraege: E[], feld: string): { wert: string; anza
 /** Zum Vergleichen: klein, Umlaute ausgeschrieben, nur Buchstaben und Ziffern („Elektro-Installation“ = „elektroinstallation“). */
 export const grundform = (t: string) => ohneUmlaute(t).replace(/[^a-z0-9]/g, '');
 
-/** Tippabstand (Levenshtein) – über der Grenze bricht die Rechnung ab und gibt grenze + 1 */
-export function abstand(a: string, b: string, grenze: number): number {
-  if (Math.abs(a.length - b.length) > grenze) return grenze + 1;
-  let vor = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i++) {
-    const jetzt = [i];
-    for (let j = 1; j <= b.length; j++) jetzt[j] = Math.min(vor[j]! + 1, jetzt[j - 1]! + 1, vor[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
-    if (Math.min(...jetzt) > grenze) return grenze + 1;
-    vor = jetzt;
-  }
-  return vor[b.length]!;
-}
 
 /**
  * Gruppen ähnlicher Werte: gleiche Grundform, ein Tippfehler (ab 6 Zeichen zwei) oder einer beginnt mit dem anderen

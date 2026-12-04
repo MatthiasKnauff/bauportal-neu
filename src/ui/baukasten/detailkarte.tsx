@@ -5,7 +5,8 @@ import { For, Show, createEffect, createMemo, createSignal, untrack, type JSX } 
 import { createStore } from 'solid-js/store';
 import { Eingabefehler, artTitelVon, gilt, leerwert, pruefeWerte, type Feld, type ObjektModell, type Wert, type Werte } from '../../kern/modell';
 import type { Zeile } from '../../kern/befehl';
-import { ausfuehren, ausfuehrenMehrere, ebenenWerte, fest, objektname, rueckgaengig, verlauf } from '../unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, ebenenWerte, fest, lebende, objektname, rueckgaengig, verlauf } from '../unterbau/abgleich';
+import { aehnlicheEintraege } from '../../kern/aehnlich';
 import { geerbt, wirksam } from '../../kern/erben';
 import { darf, modell, neueKennung } from '../unterbau/api';
 import { Dialog, VerwerfenFrage } from './dialog';
@@ -213,12 +214,15 @@ export function Detailkarte(p: {
   );
 }
 
-/** Fenster zum Anlegen eines Objekts – Felder aus dem Datenmodell, auf Wunsch vorbelegt (Duplizieren). */
-export function NeuFenster(p: { modell: ObjektModell; start: Werte; verborgen?: string[]; onZu: (id?: string) => void }) {
+/** Fenster zum Anlegen eines Objekts – Felder aus dem Datenmodell, auf Wunsch vorbelegt (Duplizieren). Beim Tippen zeigt es ähnliche vorhandene
+ *  Einträge desselben Zusammenhangs (Wunsch 04.12.2026) mit „Öffnen“ und „Ergänzen“ – dann gibt onZu den vorhandenen mit neu = false. */
+export function NeuFenster(p: { modell: ObjektModell; start: Werte; verborgen?: string[]; onZu: (id?: string, neu?: boolean) => void;
+  /** Zeile unter dem Titel (z. B. „Erkannt aus dem Bildschirm – bitte prüfen“) und ein weiterer Knopf vor „Anlegen“ */
+  unter?: string; knopf?: JSX.Element }) {
   // Verweise (Projekt, Version) kommen aus dem Zusammenhang über „start“ und stehen nicht im Fenster.
   const start: Werte = {};
   for (const f of p.modell.felder) start[f.name] = p.start[f.name] ?? leerwert(f);
-  const [werte, setWerte] = createStore<Werte>(start);
+  const [werte, setWerte] = createStore<Werte>({ ...start });   // eigene Kopie: der Store schreibt sonst in „start“, und nichts gälte als geändert
   const [fehler, setFehler] = createStore<Record<string, string | undefined>>({});
   const ok = () => {
     try {
@@ -231,15 +235,49 @@ export function NeuFenster(p: { modell: ObjektModell; start: Werte; verborgen?: 
       for (const f of p.modell.felder) setFehler(f.name, e.felder[f.name]);
     }
   };
+  // ähnliche vorhandene: nur im selben Zusammenhang (z. B. LVs desselben Projekts) – Name, E-Mail und Telefon wie beim Aufräumen
+  const nach = (art: Feld['art'], w: Werte) => p.modell.felder.filter((f) => f.art === art).map((f) => String(w[f.name] ?? '')).filter(Boolean);
+  const kandidat = (w: Werte) => ({ name: objektname(p.modell, w), emails: nach('email', w), telefone: nach('telefon', w) });
+  const aehnlich = createMemo(() => {
+    const neu = kandidat(werte);
+    if (!neu.name.trim() && !neu.emails.length && !neu.telefone.length) return [];
+    const imZusammenhang = lebende(p.modell.name).filter((z) => (p.verborgen ?? []).every((k) => p.start[k] == null || p.start[k] === '' || z.werte[k] === p.start[k]));
+    const nachId = new Map(imZusammenhang.map((z) => [z.id, z]));
+    return aehnlicheEintraege(neu, imZusammenhang.map((z) => ({ id: z.id, ...kandidat(z.werte) }))).map((a) => ({ ...a, zeile: nachId.get(a.id)! }));
+  });
+  const leer = (w: unknown) => w == null || w === '' || (Array.isArray(w) && !w.length);
+  // Ergänzen: was hier eingetragen ist, kommt in die leeren Felder des vorhandenen – ein Befehl, rückgängig wie jede Änderung
+  const ergaenzen = (z: Zeile) => {
+    const dazu = Object.fromEntries(p.modell.felder.filter((f) => !p.verborgen?.includes(f.name) && !leer(werte[f.name]) && werte[f.name] !== start[f.name] && leer(z.werte[f.name])).map((f) => [f.name, werte[f.name]]));
+    if (!Object.keys(dazu).length) { hinweis(`„${objektname(p.modell, z.werte)}“ hat diese Angaben schon – nichts zu ergänzen.`); p.onZu(z.id, false); return; }
+    try {
+      const sauber = pruefeWerte(p.modell, { ...z.werte, ...dazu }, false);
+      ausfuehren({ objekt: p.modell.name, art: 'aendern', objektId: z.id, werte: Object.fromEntries(Object.keys(dazu).map((k) => [k, sauber[k]!])) }, `„${objektname(p.modell, z.werte)}“ ergänzen`);
+      p.onZu(z.id, false);
+    } catch (e) {
+      if (!(e instanceof Eingabefehler)) throw e;
+      for (const f of p.modell.felder) setFehler(f.name, e.felder[f.name]);
+    }
+  };
   return (
-    <Dialog titel={`${p.modell.titel} anlegen`} breit onAbbrechen={() => p.onZu()} geaendert={() => p.modell.felder.some((f) => werte[f.name] !== start[f.name])}
-      knoepfe={<><button class="knopf" data-abbrechen onClick={() => p.onZu()}>Abbrechen</button><button class="knopf haupt" onClick={ok}>Anlegen</button></>}>
+    <Dialog titel={`${p.modell.titel} anlegen`} unter={p.unter} breit onAbbrechen={() => p.onZu()} geaendert={() => p.modell.felder.some((f) => werte[f.name] !== start[f.name])}
+      knoepfe={<><button class="knopf" data-abbrechen onClick={() => p.onZu()}>Abbrechen</button>{p.knopf}<button class="knopf haupt" onClick={ok}>Anlegen</button></>}>
       <form class="raster" onSubmit={(e) => { e.preventDefault(); ok(); }}>
         <For each={p.modell.felder.filter((f) => (f.art !== 'langtext' || f.name === p.modell.anzeigeFeld) && !f.verborgen && !p.verborgen?.includes(f.name) && !(f.gruppe && p.modell.neuOhne?.includes(f.gruppe)) && gilt(f, werte, p.modell))}>{(f) => (
           <FeldEingabe feld={f} wert={werte[f.name] ?? null} fehler={fehler[f.name]} sofort objekt={p.modell.name} zusammenhang={werte} onWert={(w) => setWerte(f.name, w)} />
         )}</For>
         <button type="submit" hidden />
       </form>
+      <Show when={aehnlich().length}>
+        <div class="neu-aehnlich" role="status">
+          <strong>Schon vorhanden – ähnlich:</strong>
+          <ul><For each={aehnlich()}>{(a) => <li>
+            <span class="neu-aehnlich-name">{objektname(p.modell, a.zeile.werte) || p.modell.titel}</span><small class="still-text">{a.grund}</small>
+            <button type="button" class="knopf klein" title="Diesen Eintrag nehmen statt einen neuen anzulegen" onClick={() => p.onZu(a.id, false)}>Öffnen</button>
+            <Show when={darf(p.modell.name, 'schreiben')}><button type="button" class="knopf klein" title="Die Angaben von hier in die leeren Felder des vorhandenen übernehmen" onClick={() => ergaenzen(a.zeile)}>Ergänzen</button></Show>
+          </li>}</For></ul>
+        </div>
+      </Show>
     </Dialog>
   );
 }

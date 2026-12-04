@@ -48,7 +48,7 @@ export function Projektwahl(p: { kartenZusatz: (z: Zeile) => JSX.Element }) {
       <Show when={offen()}>
         <WahlFenster unter={knopf} kartenZusatz={p.kartenZusatz} onZu={() => setOffen(false)} onNeu={(werte) => { setOffen(false); setNeu(werte); }} />
       </Show>
-      <Show when={neu()}>{(start) => <NeuFenster modell={modell('projekt')} start={start()} onZu={(id) => { setNeu(null); if (id) { projektWaehlen(id); void projektordnerFragen(id); } }} />}</Show>
+      <Show when={neu()}>{(start) => <NeuFenster modell={modell('projekt')} start={start()} onZu={(id, neu) => { setNeu(null); if (id) { projektWaehlen(id); if (neu !== false) void projektordnerFragen(id); } }} />}</Show>
     </>
   );
 }

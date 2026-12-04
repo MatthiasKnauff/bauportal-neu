@@ -5,12 +5,13 @@
 // Unter Windows (Wunsch 04.12.2026, ohne Fensterauswahl): der Knopf öffnet den Rahmen des Ausschneide-Werkzeugs (ms-screenclip:) über dem ganzen
 // Bildschirm; der Ausschnitt kommt aus der Zwischenablage, sobald das Bauportal wieder vorn ist – sonst mit Strg+V. Ein Bild, das in Adressen
 // eingefügt wird, geht immer direkt in die Vorschau.
-import { For, Show, createSignal, onCleanup, type JSX } from 'solid-js';
+import { Show, createSignal, onCleanup, type JSX } from 'solid-js';
 import { kontaktAusText, type KontaktVorschlag } from '../kern/kontaktlesen';
 import { Dialog } from './baukasten/dialog';
+import { NeuFenster } from './baukasten/detailkarte';
+import type { Werte } from '../kern/modell';
 import { springeZu } from './sprung';
-import { ausfuehren } from './unterbau/abgleich';
-import { neueKennung, ruf } from './unterbau/api';
+import { modell, ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 
 type Rahmen = { x: number; y: number; b: number; h: number };
@@ -78,9 +79,6 @@ export async function kontaktVomBildschirm(): Promise<void> {
   } finally { for (const t of strom.getTracks()) t.stop(); }
 }
 
-const FELDER: [keyof KontaktVorschlag, string][] = [['name', 'Firma / Name'], ['anrede', 'Anrede'], ['ansprechpartner', 'Ansprechpartner:in'], ['funktion', 'Funktion'],
-  ['strasse', 'Straße, Nr.'], ['plz', 'PLZ'], ['ort', 'Ort'], ['telefon', 'Telefon'], ['mobil', 'Mobil'], ['email', 'E-Mail'], ['web', 'Internet']];
-
 /** Das Fenster dazu – einmal im Portal eingehängt (App.tsx). */
 export function KontaktVomBildschirm(): JSX.Element {
   const [rahmen, setRahmen] = createSignal<Rahmen | null>(null);
@@ -95,13 +93,6 @@ export function KontaktVomBildschirm(): JSX.Element {
     const fertig = () => { removeEventListener('pointermove', bewegt); removeEventListener('pointerup', fertig); };
     addEventListener('pointermove', bewegt); addEventListener('pointerup', fertig);
   };
-  const anlegen = () => {
-    const v = vorschlag()!, id = neueKennung();
-    const werte = Object.fromEntries(Object.entries(v).filter(([, w]) => String(w).trim()).map(([k, w]) => [k, String(w).trim()]));
-    ausfuehren({ objekt: 'kontakt', art: 'anlegen', objektId: id, werte: werte as never }, 'Kontakt vom Bildschirm');
-    zu(); springeZu('kontakt', id, { modul: 'adressen' });
-    hinweis(`„${v.name}“ angelegt – rückgängig mit Strg+Z.`);
-  };
   // ein Bild in Adressen einfügen (Strg+V) – außer in einem Eingabefeld
   const einfuegen = (e: ClipboardEvent) => {
     if (!einfuegenAn() || bild() || (e.target as HTMLElement | null)?.closest?.('input, textarea, [contenteditable]')) return;
@@ -109,7 +100,6 @@ export function KontaktVomBildschirm(): JSX.Element {
     if (f) { e.preventDefault(); void kontaktAusBild(f); }
   };
   addEventListener('paste', einfuegen); onCleanup(() => removeEventListener('paste', einfuegen));
-  const setze = (k: keyof KontaktVorschlag, w: string) => setVorschlag({ ...vorschlag()!, [k]: w } as KontaktVorschlag);
   return (
     <Show when={bild()}>{(c) => (
       <Show when={vorschlag()} fallback={
@@ -122,17 +112,10 @@ export function KontaktVomBildschirm(): JSX.Element {
           </div>
         </Dialog>}>
         {(v) => (
-          <Dialog titel="Neuer Kontakt – Vorschau" unter="Erkannt aus dem Bildschirm – bitte prüfen" geaendert={() => true} onAbbrechen={zu} knoepfe={<>
-            <button type="button" class="knopf" data-abbrechen onClick={zu}>Abbrechen</button>
-            <button type="button" class="knopf" onClick={() => setVorschlag(null)}>Anderer Ausschnitt</button>
-            <button type="button" class="knopf haupt" disabled={!v().name.trim()} onClick={anlegen}>Anlegen</button></>}>
-            <div class="bk-felder">
-              <label class="feld"><span>Art</span><span class="bk-art">
-                <For each={[['firma', 'Firma'], ['bauherr', 'Bauherr:in / privat']] as const}>{([w, t]) =>
-                  <button type="button" class="knopf klein" classList={{ an: v().art === w }} aria-pressed={v().art === w} onClick={() => setze('art', w)}>{t}</button>}</For></span></label>
-              <For each={FELDER}>{([k, t]) => <label class="feld"><span>{t}</span><input value={String(v()[k])} onInput={(e) => setze(k, e.currentTarget.value)} /></label>}</For>
-            </div>
-          </Dialog>)}
+          // die Vorschau ist das übliche Anlegen-Fenster, vorbelegt mit dem Erkannten – mit dem Hinweis auf ähnliche vorhandene Kontakte
+          <NeuFenster modell={modell('kontakt')} start={Object.fromEntries(Object.entries(v()).map(([k, w]) => [k, String(w).trim()]).filter(([, w]) => w)) as Werte}
+            unter="Erkannt aus dem Bildschirm – bitte prüfen" knopf={<button type="button" class="knopf" onClick={() => setVorschlag(null)}>Anderer Ausschnitt</button>}
+            onZu={(id, neu) => { const name = v().name; zu(); if (!id) return; springeZu('kontakt', id, { modul: 'adressen' }); if (neu !== false) hinweis(`„${name}“ angelegt – rückgängig mit Strg+Z.`); }} />)}
       </Show>)}
     </Show>
   );

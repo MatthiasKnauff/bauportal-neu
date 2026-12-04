@@ -26,12 +26,13 @@ const box = await d.locator('.bk-bild').boundingBox();
 await a.mouse.move(box.x + box.width * 0.48, box.y + box.height * 0.03); await a.mouse.down(); await a.mouse.move(box.x + box.width * 0.98, box.y + box.height * 0.97, { steps: 6 }); await a.mouse.up();
 ok(await d.locator('.bk-rahmen').count() === 1 && await d.getByRole('button', { name: 'Ausschnitt lesen' }).count() === 1, 'Rahmen gezogen');
 await d.getByRole('button', { name: 'Ausschnitt lesen' }).click();
-const v = a.getByRole('dialog', { name: /Vorschau/ }); await v.waitFor({ timeout: 60000 });
-const wert = (t) => v.locator('label.feld', { hasText: t }).locator('input').inputValue();
+const v = a.getByRole('dialog', { name: /Kontakt anlegen/ }); await v.waitFor({ timeout: 60000 });
+const wert = (t) => v.getByLabel(t).first().inputValue();
 ok(/Kunz GmbH/.test(await wert('Firma / Name')) && await wert('PLZ') === '45127' && /Essen/.test(await wert('Ort')) && /info@maler-kunz\.de/.test(await wert('E-Mail')),
   `Vorschau: Firma, PLZ, Ort, E-Mail erkannt (${await wert('Firma / Name')} · ${await wert('Straße, Nr.')} · ${await wert('PLZ')} ${await wert('Ort')} · ${await wert('Telefon')} · ${await wert('E-Mail')})`);
 ok(!/Leistungen|Fassaden/.test(await wert('Firma / Name')), 'nur der Ausschnitt im Rahmen');
-await v.locator('label.feld', { hasText: 'Telefon' }).locator('input').fill('0201 123456');
+ok(/Erkannt aus dem Bildschirm/.test(await v.innerText()) && await v.getByRole('button', { name: 'Anderer Ausschnitt' }).count() === 1, 'Vorschau im üblichen Anlegen-Fenster mit „Anderer Ausschnitt“');
+await v.getByLabel('Telefon').first().fill('0201 123456');
 await v.getByRole('button', { name: 'Anlegen' }).click(); await a.waitForTimeout(800);
 const S = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
 const k = S.kontakt.find((x) => /Kunz GmbH/.test(x.werte.name));
@@ -44,8 +45,8 @@ await a.evaluate(async () => {
   const b = await new Promise((r) => c.toBlob(r, 'image/png')), dt = new DataTransfer(); dt.items.add(new File([b], 'ausschnitt.png', { type: 'image/png' }));
   document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true }));
 });
-const v2 = a.getByRole('dialog', { name: /Vorschau/ }); await v2.waitFor({ timeout: 60000 });
-const wert2 = (t) => v2.locator('label.feld', { hasText: t }).locator('input').inputValue();
+const v2 = a.getByRole('dialog', { name: /Kontakt anlegen/ }); await v2.waitFor({ timeout: 60000 });
+const wert2 = (t) => v2.getByLabel(t).first().inputValue();
 ok(/Berg GmbH/.test(await wert2('Firma / Name')) && await wert2('PLZ') === '44787', `Einfügen: Vorschau direkt (${await wert2('Firma / Name')} · ${await wert2('PLZ')} ${await wert2('Ort')})`);
 await v2.getByRole('button', { name: 'Anlegen' }).click(); await a.waitForTimeout(800);
 ok(!fehler.length, 'keine JS-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
