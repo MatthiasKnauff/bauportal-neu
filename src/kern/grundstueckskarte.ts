@@ -14,6 +14,8 @@ export interface Ebene {
   deckkraft?: number;
   /** eigene Legende statt der Bilder des Dienstes – wo dieser je Layer nur leere Kästchen liefert (BORIS: 14 Layer, je ein rotes Quadrat) */
   zeichen?: { linie?: string; zahl?: boolean; text: string }[];
+  /** ausführliche Erklärung zum Aufklappen unter der Legende (Wunsch 04.12.2026) – je Eintrag Kürzel und Bedeutung */
+  erklaerung?: { titel: string; zeilen: [string, string][] }[];
 }
 /** Reihenfolge = von unten nach oben. Zuerst Kataster (Entscheidung 30.11.2026). */
 export const EBENEN: Ebene[] = [
@@ -26,14 +28,21 @@ export const EBENEN: Ebene[] = [
   { id: 'versickerung', titel: 'Boden: Versickerungseignung', dienst: '/gd/bk050', layer: 'Versickerungseignung', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'Geologischer Dienst NRW, BK50' },
   { id: 'erdwaerme', titel: 'Erdwärme: Wärmeleitfähigkeit bis 2 m', dienst: '/gd/bk050', layer: '2_Meter_Waermeleitfaehigkeit_in_W_m_K', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'Geologischer Dienst NRW, BK50 (Erdwärmekollektoren)' },
   // Gefährdungspotenziale des Untergrundes (GDU, Bürgerversion): Bergbau, Methan, Karst, Erdbeben – anonymisiert in 500-m-Quadraten
-  { id: 'untergrund', titel: 'Untergrund: Karst, Gas, Erdbeben (500-m-Raster)', dienst: '/gd/wms_nw_inspire-gdu', layer: 'NZ.HazardArea', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'Geologischer Dienst NRW und Bezirksregierung Arnsberg, GDU' },
+  { id: 'untergrund', titel: 'Untergrund: Karst, Gas, Erdbeben (500-m-Raster)', dienst: '/gd/wms_nw_inspire-gdu', layer: 'Planquadrate500m,NZ.HazardArea', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'Geologischer Dienst NRW und Bezirksregierung Arnsberg, GDU' },
   // Bergbau (Wunsch 04.12.2026): die Bergbauberechtigungen der Bezirksregierung Arnsberg – Bergwerksfelder, gültige und erloschene;
   // die Gefährdungspotenziale oben sind öffentlich nur je 500-m-Quadrat und ohne Bergbau zu haben (Layer 0–16 des Dienstes, je Art)
   { id: 'bergbau', titel: 'Bergbau: Bergwerksfelder (Berechtigungen)', dienst: '/wms/bebu', layer: '0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16', format: 'image/png', durchsichtig: true, vorgabe: false, deckkraft: 70, quelle: 'Bezirksregierung Arnsberg, Bergbauberechtigungen in NRW' },
   { id: 'starkregen', titel: 'Starkregen (außergewöhnliches Ereignis)', basis: 'bkg', dienst: '/wms_starkregen', layer: 'nw_tiefe_agw', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: '© GeoBasis-DE / BKG, Hinweiskarte Starkregengefahren (dl-de/by-2-0)' },
   { id: 'hochwasser', titel: 'Hochwasser HQ100', dienst: '/umwelt/HW_Gefahrenkarte', layer: 'Tiefen_Ueberflutungsgebiet_mw,Grenze_der_ueberfluteten_Gebiete_mw', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'Land NRW, Hochwassergefahrenkarte' },
   { id: 'bodenrichtwert', titel: 'Bodenrichtwerte', dienst: '/boris/wms_nw_brw', layer: '2,3,5,6,8,9,11,12,14,15,17,18,20,21', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'BORIS-NRW',
-    zeichen: [{ linie: '#d7191c', text: 'Grenze einer Bodenrichtwertzone' }, { zahl: true, text: 'Bodenrichtwert in €/m² (steht in der Zone)' }] },
+    zeichen: [{ linie: '#d7191c', text: 'Grenze einer Bodenrichtwertzone' }, { zahl: true, text: 'Bodenrichtwert in €/m² (steht in der Zone)' }],
+    // Kürzel hinter dem Wert in der Zone (ImmoWertV, BORIS-NRW) – Wert und Stichtag am Punkt stehen rechts bei den Werten
+    erklaerung: [
+      { titel: 'Entwicklungszustand', zeilen: [['B', 'baureifes Land'], ['R', 'Rohbauland'], ['E', 'Bauerwartungsland'], ['LF', 'Fläche der Land- oder Forstwirtschaft'], ['SF', 'sonstige Fläche']] },
+      { titel: 'Art der Nutzung', zeilen: [['W', 'Wohnbaufläche'], ['M', 'gemischte Baufläche'], ['MI', 'Mischgebiet'], ['MK', 'Kerngebiet'], ['G', 'gewerbliche Baufläche'], ['GE', 'Gewerbegebiet'], ['GI', 'Industriegebiet'], ['S', 'Sonderbaufläche'], ['A', 'Acker'], ['GR', 'Grünland'], ['F', 'forstwirtschaftliche Fläche']] },
+      { titel: 'Beitragszustand', zeilen: [['ebf', 'erschließungsbeitrags- und kostenerstattungsbeitragsfrei'], ['ebpf', 'erschließungsbeitrags- und kostenerstattungsbeitragspflichtig']] },
+      { titel: 'Weitere Angaben', zeilen: [['WGFZ', 'wertrelevante Geschossflächenzahl'], ['GRZ', 'Grundflächenzahl'], ['I, II …', 'Zahl der Vollgeschosse']] },
+    ] },
   // Bebauungspläne gibt es nur je Stadt: die Dienste stehen im Büro (Verwaltung → Büro → Kartendienste), Adresse und Layer kommen von dort
   { id: 'bplan', titel: 'Bebauungspläne (Dienste der Städte)', basis: 'bplan', dienst: '', layer: '', format: 'image/png', durchsichtig: true, vorgabe: false, deckkraft: 60, quelle: 'Bebauungspläne der Städte – keine Rechtsauskunft' },
   { id: 'kataster', titel: 'Kataster (Flurstücke, Gebäude)', dienst: '/geobasis/wms_nw_alkis', layer: 'adv_alkis_flurstuecke,adv_alkis_gebaeude', format: 'image/png', durchsichtig: true, vorgabe: true, bis: 1.5, quelle: 'Geobasis NRW, ALKIS' },

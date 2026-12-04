@@ -172,7 +172,9 @@ export function ebenenWahl(schluessel: string, vorgabe: string[]) {
           <Show when={an().has(id) && !nah() && e.id !== 'karte' && e.id !== 'luftbild' && e.id !== 'blass'}>
             <div class="gk-legende"><Show when={e.zeichen} fallback={<For each={legenden()}>{(l) => <img src={`/api/grundstueck/legende?${new URLSearchParams({ ebene: id, n: String(l.n), i: String(l.i) })}`} alt={`Legende ${e.titel}`} loading="lazy"
               draggable={false} onError={(x) => { x.currentTarget.style.display = 'none'; }} />}</For>}>
-              <ul class="gk-zeichen"><For each={e.zeichen}>{(z) => <li><span class="gk-z" classList={{ zahl: !!z.zahl }} style={z.linie ? { 'border-color': z.linie } : undefined}>{z.zahl ? '123' : ''}</span>{z.text}</li>}</For></ul></Show></div></Show>
+              <ul class="gk-zeichen"><For each={e.zeichen}>{(z) => <li><span class="gk-z" classList={{ zahl: !!z.zahl }} style={z.linie ? { 'border-color': z.linie } : undefined}>{z.zahl ? '123' : ''}</span>{z.text}</li>}</For></ul></Show>
+              <Show when={e.erklaerung}><details class="gk-mehr" data-klapp={`gk.erkl.${id}`}><summary>Ausführliche Legende</summary>
+                <For each={e.erklaerung}>{(g) => <><b>{g.titel}</b><table class="gk-erkl"><tbody><For each={g.zeilen}>{([k, t]) => <tr><td>{k}</td><td>{t}</td></tr>}</For></tbody></table></>}</For></details></Show></div></Show>
         </li>; }}</For>
       <Show when={linie() === oben().length}><li class="linie-ende" aria-hidden="true" /></Show>
     </ol>;
