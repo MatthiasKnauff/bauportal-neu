@@ -73,6 +73,11 @@ await karte.locator('.abfolge').getByRole('button', { name: /Auftrag/ }).click()
 await a.getByRole('button', { name: /Zurück/ }).first().click(); await a.waitForTimeout(400);
 ok((await S()).honorar_auftrag.find((x) => x.werte.name === 'Neubau EFH LPh 1–9').werte.status === 'angebot', 'Rückgängig: wieder Angebot');
 await karte.locator('.ho-rechnung').scrollIntoViewIfNeeded(); await a.screenshot({ path: '/tmp/pruef/honorar.png' });
+// Reiter „Angebot (PDF)“: das Honorarangebot als Blatt in der Karte (wie bisher die Vorschau rechts)
+await karte.getByRole('tab', { name: 'Angebot (PDF)' }).click(); await a.waitForTimeout(1500);
+ok(await karte.locator('.druck-eingebettet').getByText(/Honorar/).count() >= 1 && await a.getByRole('dialog', { name: /Druckvorschau/ }).count() === 0, 'Reiter „Angebot (PDF)“ zeigt das Angebot in der Karte, ohne Fenster');
+await a.screenshot({ path: '/tmp/pruef/honorar-pdfreiter.png' });
+await karte.getByRole('tab').first().click(); await a.waitForTimeout(300);
 // Rechnungen (§ 15): Abschlag aus dem Leistungsstand, Stellen vergibt die Nummer, der nächste Abschlag zieht den ersten ab
 await karte.getByRole('button', { name: 'Auftrag erhalten ›' }).click(); await a.waitForTimeout(400);
 await karte.getByRole('button', { name: 'Vertrag (PDF) …' }).click();

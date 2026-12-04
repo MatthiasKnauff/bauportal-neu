@@ -1,3 +1,4 @@
+import { DruckBlatt } from './druck';
 // Honorar (wie bisher): der Auftrag rechts – oben die Stufen (Anfrage → … → Abgeschlossen) mit „Weiter ›“, unten die Berechnung:
 // Grundhonorar aus der Honorartafel, je Leistungsphase beauftragt, Anteil, Honorar, erbracht und was die Zeiterfassung dafür zeigt,
 // dazu Umbauzuschlag, Nebenkosten, netto, MwSt., brutto und die Hinweise. Gerechnet wird mit module/honorar/rechnen.ts.
@@ -414,6 +415,8 @@ export const HONORAR_MITTE: Record<string, Anpassung> = {
   'honorar.rechnungen': { ohneNeu: true, detailsHinweis: 'Eine Rechnung anklicken. Neue Rechnungen legst du am Auftrag an („Abschlag anlegen“, „Schlussrechnung“).' },
   'honorar.auftraege': {
     kartenOben: (z) => <Stufen z={z} />,
+    // wie bisher die Vorschau rechts: das Honorarangebot als Blatt, zeichnet sich bei jeder Änderung neu
+    kartenReiter: (z) => [{ titel: 'Angebot (PDF)', inhalt: () => <DruckBlatt ausdruck="honorar.angebot" objekt={z.id} /> }],
     // neu wie bisher: Stufe Anfrage, heute, nach HOAI mit allen Leistungsphasen, Zone III, Nebenkosten 5 %
     neuVorgabe: () => ({ status: 'anfrage', datum: heuteIso(), art: 'hoai', zone: '3', satz: 0, nk_art: 'pauschal', nk_p: 5, einheit: 15, lph: JSON.stringify(Object.fromEntries(LPH.map(([k, , p]) => [k, { an: true, p, erbracht: 0 }]))) }),
   },

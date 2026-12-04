@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-04-honorar-pdfreiter', zeit: '2026-12-04T07:20', stand: 'NEU', titel: 'Honorar: Angebot als Blatt in der Karte', text: 'Am Auftrag gibt es rechts den Reiter „Angebot (PDF)“: Er zeigt das Honorarangebot wie im Ausdruck und zeichnet sich bei jeder Änderung neu – wie bisher die Vorschau rechts.' },
   { id: '2026-12-04-apps-dunkel', zeit: '2026-12-04T07:00', stand: 'NEU', titel: 'App-Auswahl dunkel und kompakt',
     text: 'Die App-Auswahl (⣿ oben) ist wieder dunkel wie die Kopfleiste – auch im Fensterstil „Mac“, wo sie hell und kaum lesbar war. Am Handy stehen vier Apps je Zeile mit kleineren Symbolen.' },
   { id: '2026-12-04-karte-boden', zeit: '2026-12-04T06:40', stand: '6ab6a04', app: 'projekte', titel: 'Grundstückskarte: Boden und Erdwärme',

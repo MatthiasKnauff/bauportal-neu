@@ -163,7 +163,9 @@ export function perMailSenden(ausdruckId: string, objekt: string, ohne: string[]
     quelle: () => `${a.objekt}|${objekt}` });   // die Mail gehört zum Ausgedruckten (z. B. die Rüge ist damit verschickt, Verlauf)
 }
 
-function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang[]; mehrere?: string[]; unterschreiben?: string[]; layout?: string; modus?: 'ansehen' | 'skizzieren' | 'layout'; vollbild?: boolean }) {
+/** eingebettet: nur das Blatt (z. B. als Reiter „PDF“ in einer Karte, wie bisher die Vorschau rechts) – ohne Fenster, Leiste und Einstellungen;
+ *  es zeichnet sich bei jeder Änderung neu, ein Klick auf einen Wert öffnet ihn wie in der Druckvorschau. */
+function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang[]; mehrere?: string[]; unterschreiben?: string[]; layout?: string; modus?: 'ansehen' | 'skizzieren' | 'layout'; vollbild?: boolean; eingebettet?: boolean }) {
   const a = p.ausdruck;
   const [umfangNr, setUmfangNr] = createSignal(0);
   const umfang = () => p.umfaenge?.[umfangNr()];
@@ -331,6 +333,9 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
 
   // Angeklickt ist ein Verzeichnis (Überschrift oder Spalte): dann lassen sich die Spalten frei wählen und ordnen
   const verzeichnisBlock = () => { const b = alleBloecke(a).find((x) => x.id === stelle().split('.')[0]); return b?.art === 'verzeichnis' ? b : undefined; };
+  if (p.eingebettet) return (
+    <div class="druck druck-eingebettet"><div class="druck-blatt" onClick={klick}><div class="druck-blatt-kasten"><div ref={blatt} class="druck-blatt-wurzel" /></div></div></div>
+  );
   return (
     <Dialog titel={`${a.titel}${p.mehrere ? ` – ${p.mehrere.length} in einem PDF, Vorschau des ersten` : ' – Druckvorschau'}`} gross vollbild={p.vollbild} onAbbrechen={schliessen}
       knoepfe={<><button class="knopf" onClick={schliessen}>Schließen</button>
@@ -434,6 +439,12 @@ function SpaltenWahl(p: { block: { id: string; spalten: string[] }; m: ObjektMod
       <Show when={an().join(',') !== p.block.spalten.join(',')}><button class="knopf still" onClick={() => p.onSetzen('')}>Spalten wie ab Werk</button></Show>
     </div>
   );
+}
+
+/** Das Blatt eines Ausdrucks zu einem Eintrag, eingebettet (Reiter „PDF“ einer Karte) – derselbe Baustein wie die Druckvorschau. */
+export function DruckBlatt(p: { ausdruck: string; objekt: string }) {
+  const a = () => zustand()!.module.flatMap((x) => x.ausdrucke ?? []).find((x) => x.id === p.ausdruck);
+  return <Show when={a()} keyed>{(x) => <Druckfenster ausdruck={x} objekt={p.objekt} eingebettet />}</Show>;
 }
 
 export function Druck() {
