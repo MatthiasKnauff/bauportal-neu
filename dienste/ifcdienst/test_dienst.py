@@ -14,12 +14,17 @@ import dienst  # noqa: E402
 run = ifcopenshell.api.run
 
 
-def testdatei(pfad: str, og_wand_laenge: float = 6.0, mit_tuer: bool = True) -> None:
+def testdatei(pfad: str, og_wand_laenge: float = 6.0, mit_tuer: bool = True, georeferenz: bool = False) -> None:
     f = ifcopenshell.api.run("project.create_file", version="IFC4")
     projekt = run("root.create_entity", f, ifc_class="IfcProject", name="Test")
     run("unit.assign_unit", f)   # Millimeter, wie viele CAD-Programme
     modell = run("context.add_context", f, context_type="Model")
     koerper = run("context.add_context", f, context_type="Model", context_identifier="Body", target_view="MODEL_VIEW", parent=modell)
+    if georeferenz:   # Norden zeigt in Modell-x; Ursprung an einem Punkt in Essen (Rechts-/Hochwert in mm wie die Datei), x-Achse nach Norden
+        modell.TrueNorth = f.createIfcDirection((1.0, 0.0))
+        crs = f.createIfcProjectedCRS(Name="EPSG:25832")
+        f.createIfcMapConversion(SourceCRS=modell, TargetCRS=crs, Eastings=362000000.0, Northings=5702000000.0, OrthogonalHeight=80000.0,
+                                 XAxisAbscissa=0.0, XAxisOrdinate=1.0, Scale=1.0)
     gelaende = run("root.create_entity", f, ifc_class="IfcSite", name="Grundstück")
     haus = run("root.create_entity", f, ifc_class="IfcBuilding", name="Wohnhaus")
     run("aggregate.assign_object", f, products=[gelaende], relating_object=projekt)
@@ -120,6 +125,12 @@ def main() -> None:
         assert [g["ebene"] for g in n["geschosse"]] == [0.0, 2.85], n["geschosse"]
         assert all(e["g"] for e in n["elemente"] if e["t"] == "w") and all(len(e["v"]) % 3 == 0 and e["i"] for e in n["elemente"])
         assert not any(e["k"] == "" for e in n["elemente"])
+        assert n["lage"] == {}, n["lage"]   # ohne Angaben im Plan
+        geo = f"{ordner}/geo.ifc"
+        testdatei(geo, georeferenz=True)
+        with open(geo, "rb") as datei:
+            g = json.loads(gzip.decompress(c.post("/netz", content=datei.read(), headers={"X-Schluessel": "test"}).content))["lage"]
+        assert g["nord"] == [1.0, 0.0] and g["karte"] == {"e": 362000.0, "n": 5702000.0, "h": 80.0, "a": 0.0, "b": 1.0, "s": 1.0}, g
         print("IFC-Dienst: alle Prüfungen bestanden")
 
 

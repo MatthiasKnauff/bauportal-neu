@@ -5,7 +5,8 @@
 import { inflateSync } from 'node:zlib';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { KENNUNG } from '../kern/modell';
-import { geoAusUtm32, umgebungAus, type UmgebungsTeil } from '../kern/umgebung';
+import { geoAusUtm32, inModell, umgebungAus, type UmgebungsTeil } from '../kern/umgebung';
+import { netzLage } from './netz';
 import { flurstueckeDerBaustelle, flurstueckeLesen, inNrw, katasterWerte, utm32, type Flurstueck } from '../kern/kataster';
 import { xmlLesen, type XmlKnoten } from '../kern/xml';
 import { alsBenutzer, type Db } from './db';
@@ -282,7 +283,7 @@ export function katasterRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet:
   app.post('/api/grundstueck/werte', { preHandler: e.nurAngemeldet }, async (req) => grundstueckWerte(e.db, req.benutzer!, wo(req)));
   // Umgebung im 3D-Modell (Entscheidung 04.12.2026): die LoD2-Gebäude bis 80 m um die Baustelle als Dreiecke (kern/umgebung) – hinaus gehen
   // nur Koordinaten; gemerkt je Punkt, solange der Server läuft
-  const umgebungen = new Map<string, Promise<UmgebungsTeil[]>>();
+  const umgebungen = new Map<string, Promise<{ teile: UmgebungsTeil[]; boden: number }>>();
   app.post('/api/grundstueck/umgebung', { preHandler: e.nurAngemeldet }, async (req) => {
     const p = await punktVon(e.db, req.benutzer!, wo(req));
     const k = `${Math.round(p.e)}|${Math.round(p.n)}`;
@@ -294,11 +295,14 @@ export function katasterRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet:
         const j = JSON.parse((await holen(u, 'application/city+json, application/json')).toString('utf8'));
         // ohne Geländehöhe: die tiefste Grundfläche ringsum als Gelände
         const tief = boden ?? Math.min(...(j.vertices as number[][]).map((v) => v[2]! * (j.transform?.scale?.[2] ?? 1) + (j.transform?.translate?.[2] ?? 0)));
-        return umgebungAus(j, p, tief);
+        return { teile: umgebungAus(j, p, tief), boden: tief };
       })();
       umgebungen.set(k, laden); laden.catch(() => umgebungen.delete(k));
     }
-    return { teile: await umgebungen.get(k)!, quelle: 'Geobasis NRW, 3D-Gebäudemodell LoD2 – Datenlizenz Deutschland Zero 2.0' };
+    // in die Achsen des Modells der Version (Nordrichtung, Kartenumrechnung aus dem Plan) – ohne Netz bezogen auf den Punkt der Baustelle
+    const m = await netzLage(e.db, req.benutzer!, String((req.body as { version?: unknown } | undefined)?.version ?? ''));
+    const { teile, boden } = await umgebungen.get(k)!;
+    return { teile: m ? inModell(teile, p, boden, m.lage, m.umriss) : teile, quelle: 'Geobasis NRW, 3D-Gebäudemodell LoD2 – Datenlizenz Deutschland Zero 2.0' };
   });
   // Links aus den Karten (Wunsch 04.12.2026): an der Stelle je eingeschalteter Ebene die Sachabfrage (HTML) – was darin verlinkt ist
   // (z. B. das PDF eines Bebauungsplans), kommt als Link zurück; Ebenen ohne Antwort fallen still weg

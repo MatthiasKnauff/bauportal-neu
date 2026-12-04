@@ -103,3 +103,29 @@ export function umgebungAus(j: CityJson, mitte: { e: number; n: number }, boden:
   }
   return aus;
 }
+
+/** Wo das Modell steht – aus dem Netz des Plans (IFC-Dienst): Nordrichtung in Modellachsen und, wenn georeferenziert, die Kartenumrechnung
+ *  (Ursprung in UTM 32, Richtung der Modell-x-Achse im Kartennetz a/b, Maßstab). */
+export interface ModellLage { nord?: [number, number]; karte?: { e: number; n: number; h: number; a: number; b: number; s: number } }
+/** Umriss des Modells in cm (Modellachsen, z oben): Mitte im Grundriss und Unterkante. */
+export interface ModellUmriss { mx: number; my: number; z0: number }
+
+/** Die Umgebung (cm um den Punkt der Baustelle, Höhe über boden) in die Achsen des Modells (cm, z oben): mit Kartenumrechnung genau, sonst
+ *  steht die Mitte des Grundrisses auf dem Punkt, die Unterkante auf dem Gelände, gedreht nach der Nordrichtung (ohne Angabe: Norden = y). */
+export function inModell(teile: UmgebungsTeil[], punkt: { e: number; n: number }, boden: number, lage: ModellLage, umriss: ModellUmriss): UmgebungsTeil[] {
+  const k = lage.karte;
+  const [nx, ny] = (() => { const [x, y] = lage.nord ?? [0, 1], l = Math.hypot(x, y) || 1; return [x / l, y / l]; })();
+  const um = (x: number, y: number, z: number): [number, number, number] => {
+    if (k) {
+      const dx = (punkt.e + x / 100 - k.e) / k.s, dy = (punkt.n + y / 100 - k.n) / k.s;
+      return [Math.round((k.a * dx + k.b * dy) * 100), Math.round((-k.b * dx + k.a * dy) * 100), Math.round(((boden + z / 100 - k.h) / k.s) * 100)];
+    }
+    // Ost = Nord um 90° im Uhrzeigersinn: (ny, −nx)
+    return [Math.round(umriss.mx + x * ny + y * nx), Math.round(umriss.my - x * nx + y * ny), Math.round(umriss.z0 + z)];
+  };
+  return teile.map((t) => {
+    const v: number[] = [];
+    for (let i = 0; i < t.v.length; i += 3) v.push(...um(t.v[i]!, t.v[i + 1]!, t.v[i + 2]!));
+    return { ...t, v };
+  });
+}

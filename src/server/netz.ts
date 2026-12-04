@@ -1,7 +1,9 @@
 // Das Gebäude als Dreiecke für die 3D-Ansicht. Der IFC-Dienst rechnet es beim Einlesen eines Plans nebenher (mit ausgeschnittenen
 // Öffnungen – das dauert länger als das Einlesen selbst); gespeichert wird es je Version im Speicher des Bauportals (Datenordner),
 // erst wenn der Plan übernommen ist. In der Datenbank steht nichts davon – es ist abgeleitet und jederzeit neu zu rechnen.
-import { mkdir, rename, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
+import { gunzipSync } from 'node:zlib';
+import type { ModellLage, ModellUmriss } from '../kern/umgebung';
 import { createReadStream } from 'node:fs';
 import path from 'node:path';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -33,6 +35,21 @@ export async function netzSpeichern(db: Db, register: Modulregister, version: st
   await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'version', art: 'aendern', objektId: version, werte: { netz: new Date().toISOString() } });
 }
 export const netzDa = async (version: string) => !!(await stat(datei(version)).catch(() => null));
+/** Lage und Umriss des Modells aus dem Netz einer Version (für die Umgebung im 3D) – null ohne Netz. Lesen darf, wer die Version sieht. */
+export async function netzLage(db: Db, wer: Parameters<typeof alsBenutzer>[1], version: string): Promise<{ lage: ModellLage; umriss: ModellUmriss } | null> {
+  if (!KENNUNG.test(version)) return null;
+  const da = await alsBenutzer(db, wer, async (c) => (await c.query('select 1 from o_version where id = $1 and not geloescht', [version])).rowCount);
+  if (!da) return null;
+  const roh = await readFile(datei(version)).catch(() => null);
+  if (!roh) return null;
+  const n = JSON.parse(gunzipSync(roh).toString('utf8')) as { elemente: { v: number[] }[]; lage?: ModellLage };
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity;
+  for (const e of n.elemente) for (let i = 0; i < e.v.length; i += 3) {
+    const x = e.v[i]!, y = e.v[i + 1]!, z = e.v[i + 2]!;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z;
+  }
+  return isFinite(x0) ? { lage: n.lage ?? {}, umriss: { mx: (x0 + x1) / 2, my: (y0 + y1) / 2, z0 } } : null;
+}
 
 export function netzRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
   app.get('/api/netz/:version', { preHandler: e.nurAngemeldet }, async (req, reply) => {

@@ -52,11 +52,11 @@ export function Gebaeude3d(p: Mitte) {
   // Sammelfilter links (UND, ODER, NICHT): das Modell zeigt nur, was er durchlässt – Teile ohne eigenes Bauteil nur ungefiltert
   const gefiltert = createMemo(() => (p.zeilen().length === p.alle().length ? null : new Set(p.zeilen().map((z) => String(z.werte.kennung ?? '')))));
   const zeigen = (k: string) => { const g = gefiltert(); return !g || g.has(k); };
-  // Umgebung (Entscheidung 04.12.2026): die Nachbarhäuser aus LoD2 rund um die Baustelle des Projekts – das Modell steht mit der Mitte seines
-  // Grundrisses auf dem Punkt der Baustelle, Norden oben
+  // Umgebung (Entscheidung 04.12.2026): die Nachbarhäuser aus LoD2 rund um die Baustelle des Projekts – der Server rechnet sie in die Achsen des
+  // Modells: mit Georeferenz des Plans genau, sonst die Mitte des Grundrisses auf dem Punkt der Baustelle, gedreht nach der Nordrichtung
   const projekt = () => String(sicht.version?.[version()]?.werte.projekt ?? p.fest().projekt ?? '');
   const umgebung = { quelle: 'Geobasis NRW, 3D-Gebäudemodell LoD2',
-    laden: async () => (await ruf<{ teile: Netz['elemente'] }>('/api/grundstueck/umgebung', { projekt: projekt() })).teile };
+    laden: async () => (await ruf<{ teile: Netz['elemente'] }>('/api/grundstueck/umgebung', { projekt: projekt(), version: version() })).teile };
   const artTitel = (a: unknown) => BAUTEILARTEN.find((x) => x.wert === a)?.titel ?? '';
   const faerbungen: Faerbung[] = [
     { key: 'art', titel: 'Bauteilart', farbe: (k) => ARTFARBE[String(bt(k)?.werte.art ?? '')] ?? null,

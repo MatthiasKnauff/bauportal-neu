@@ -37,3 +37,13 @@ test('Umgebung aus CityJSON: Nachbar als Dreiecke in cm um die Baustelle, das Ha
   assert.ok(Math.abs(Math.min(...xs) - 2000) < 2 && Math.abs(Math.max(...xs) - 3000) < 2, 'x in cm ab der Baustelle');
   assert.deepEqual([Math.min(...zs), Math.max(...zs)], [0, 800], 'Höhe über dem Gelände an der Baustelle');
 });
+
+test('Umgebung in Modellachsen: ohne Angaben Mitte auf dem Punkt, mit Nordrichtung gedreht, mit Kartenumrechnung genau', async () => {
+  const { inModell } = await import('../src/kern/umgebung');
+  const t = [{ k: 'x', t: 'u' as const, g: '' as const, v: [1000, 0, 300], i: [] }];   // 10 m östlich, 3 m hoch
+  const umriss = { mx: 500, my: 400, z0: -20 };
+  assert.deepEqual(inModell(t, { e: 362000, n: 5702000 }, 80, {}, umriss)[0]!.v, [1500, 400, 280], 'Norden = y: Osten = x');
+  assert.deepEqual(inModell(t, { e: 362000, n: 5702000 }, 80, { nord: [1, 0] }, umriss)[0]!.v, [500, -600, 280], 'Norden = x: Osten = −y');
+  const karte = { e: 361990, n: 5702000, h: 79, a: 0, b: 1, s: 1 };   // Ursprung 10 m westlich, Modell-x zeigt nach Norden, 1 m tiefer
+  assert.deepEqual(inModell(t, { e: 362000, n: 5702000 }, 80, { karte }, umriss)[0]!.v, [0, -2000, 400], 'Karte: 20 m östlich des Ursprungs = −y');
+});

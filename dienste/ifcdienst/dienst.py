@@ -513,7 +513,30 @@ def netz(pfad: str) -> dict:
         geschosse[s.GlobalId] = {"k": s.GlobalId, "name": (s.Name or "").strip() or "Geschoss", "ebene": round(float(s.Elevation or 0) * masz, 2)}
     uhr.schritt("Geometrie mit Öffnungen")
     uhr.ende(f"{len(aus)} Teile")
-    return {"elemente": aus, "geschosse": sorted(geschosse.values(), key=lambda g: g["ebene"])}
+    return {"elemente": aus, "geschosse": sorted(geschosse.values(), key=lambda g: g["ebene"]), "lage": _lage(f, masz)}
+
+
+def _lage(f, masz: float) -> dict:
+    """Wo das Modell in der Welt steht (für die Umgebung im 3D): Nordrichtung (TrueNorth, in Modellachsen) und – wenn der Plan georeferenziert
+    ist (IFC4: IfcMapConversion) – Rechtswert, Hochwert und Höhe des Ursprungs in Metern, Richtung der Modell-x-Achse im Kartennetz, Maßstab."""
+    lage = {}
+    for c in f.by_type("IfcGeometricRepresentationContext"):
+        if c.is_a("IfcGeometricRepresentationSubContext"):
+            continue
+        r = getattr(getattr(c, "TrueNorth", None), "DirectionRatios", None)
+        if r and "nord" not in lage:
+            lage["nord"] = [float(r[0]), float(r[1])]
+        for op in (getattr(c, "HasCoordinateOperation", None) or []) if f.schema != "IFC2X3" else []:
+            if not op.is_a("IfcMapConversion"):
+                continue
+            mu = getattr(op.TargetCRS, "MapUnit", None)
+            einh = {None: 1.0, "MILLI": 0.001, "CENTI": 0.01, "DECI": 0.1, "KILO": 1000.0}.get(mu.Prefix, 1.0) if mu is not None and mu.is_a("IfcSIUnit") else masz
+            a = 1.0 if op.XAxisAbscissa is None else float(op.XAxisAbscissa)   # 0 ist ein gültiger Wert (x-Achse nach Norden)
+            b = 0.0 if op.XAxisOrdinate is None else float(op.XAxisOrdinate)
+            n = (a * a + b * b) ** 0.5 or 1.0
+            lage["karte"] = {"e": float(op.Eastings) * einh, "n": float(op.Northings) * einh, "h": float(op.OrthogonalHeight or 0.0) * einh,
+                             "a": a / n, "b": b / n, "s": 1.0 if op.Scale is None else float(op.Scale)}
+    return lage
 
 
 @app.get("/health")

@@ -49,8 +49,8 @@ export function Ansicht3d(p: {
   onWahl: (k: string | null, dazu: boolean) => void;
   info?: (k: string) => string;
   zeigen?: (k: string) => boolean;   // Stellschraube: nur diese Bauteile zeigen (z. B. nach dem Sammelfilter), die übrigen ausgeblendet
-  /** Stellschraube: Umgebung (z. B. Nachbarhäuser aus LoD2) – Knopf „Umgebung“, geladen beim ersten Einschalten; Punkte in cm bezogen auf die
-   *  Mitte des Grundrisses auf Geländehöhe (x Ost, y Nord, z oben), grau, nicht wählbar */
+  /** Stellschraube: Umgebung (z. B. Nachbarhäuser aus LoD2) – Knopf „Umgebung“, geladen beim ersten Einschalten; Punkte in cm in den Achsen
+   *  des Netzes (wie die Bauteile), grau, nicht wählbar */
   umgebung?: { laden: () => Promise<Netz['elemente']>; quelle: string };
 }) {
   let feld!: HTMLDivElement, leinwand!: HTMLCanvasElement;
@@ -118,13 +118,12 @@ export function Ansicht3d(p: {
       return { n: w, pos: puffer(pos), norm: puffer(norm), farbe: f, id: puffer(id), stock: puffer(stock), weg: puffer(weg), farben, bereiche };
     };
     const teile = [teil(false), teil(true)];
-    // Umgebung (ohne Nummer: nicht wählbar): x/y um die Mitte des Grundrisses, z ab der Unterkante des Modells (Gelände)
-    const lageUmgebung = (v: number, achse: number) => (achse === 0 ? v + mitte[0]! * 100 : achse === 1 ? v - mitte[2]! * 100 : v + lo[1]! * 100);
+    // Umgebung: in den Achsen des Netzes, ohne Nummer (nicht wählbar)
     let umgebungTeil: Teil | null = null;
     createEffect(() => {
       const l = umgebungTeile();
       if (l && !umgebungTeil) {
-        umgebungTeil = teilAus(l.map((e, n) => ({ e, n })), lageUmgebung, false);
+        umgebungTeil = teilAus(l.map((e, n) => ({ e, n })), (v) => v, false);
         const [r, g, bl] = rgb(UMGEBUNG);
         for (let i = 0; i < umgebungTeil.n; i++) umgebungTeil.farben.set([r, g, bl, 1], i * 4);
         gl.bindBuffer(gl.ARRAY_BUFFER, umgebungTeil.farbe); gl.bufferSubData(gl.ARRAY_BUFFER, 0, umgebungTeil.farben);
