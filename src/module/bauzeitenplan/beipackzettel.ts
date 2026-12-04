@@ -104,6 +104,8 @@ export const leistungsvorlage: ObjektModell = {
     { name: 'kolonnen', titel: 'höchstens Kolonnen', art: 'zahl', gruppe: 'Dauer' },
     { name: 'wartezeit', titel: 'Wartezeit (läuft in allen Einheiten zugleich)', art: 'ja_nein', gruppe: 'Dauer' },
     { name: 'vorgaenger', titel: 'folgt auf (Kennungen, z. B. „mauer dach:aa:2“)', art: 'text', gruppe: 'Ablauf' },
+    { name: 'gelernt_aus', titel: 'Pläne, aus denen die Richtdauer schon übernommen ist', art: 'text', verborgen: true },
+    { name: 'nicht_lernen_vor', titel: 'nicht mehr als Vorgänger vorschlagen (Kennungen)', art: 'text', verborgen: true },
     { name: 'ohne_bruecke', titel: 'nicht überbrücken, wenn nicht gewählt', art: 'ja_nein', gruppe: 'Ablauf' },
     { name: 'voraussetzung', titel: 'setzt voraus (Kennung)', art: 'text', gruppe: 'Ablauf' },
     { name: 'info', titel: 'Hinweis', art: 'langtext', gruppe: 'Hinweis' },

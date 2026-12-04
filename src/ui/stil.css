@@ -1111,6 +1111,8 @@ html[data-oben="2"][data-oben-zeigen] .abfolge { display: flex; position: fixed;
 .kw-kopf > span { flex: none; }
 .kw-bezeichnung { flex: 1; min-width: 0; height: calc(28 * var(--px)); padding: 0 calc(8 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(6 * var(--px)) * var(--rund)); background: var(--flaeche); color: var(--text); font: inherit; font-weight: 400; }
 .kw-felder { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0 calc(8 * var(--px)); align-items: end; }   /* Sechstel wie die Karte: Breite je Feld aus dem Modell */
+/* schmale Karte (rechter Bereich in Standardbreite): Knöpfe einer Auswahl über die ganze Zeile, sonst brechen sie um */
+@container (max-width: 469px) { .karte fieldset > .feld.knoepfe, .karte .feldgruppe-inhalt > .feld.knoepfe { grid-column: 1 / -1; } }
 @container (max-width: 359px) { .kw-felder > div { grid-column: 1 / -1 !important; } }
 .kw-neu { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); }
 

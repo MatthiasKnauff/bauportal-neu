@@ -254,9 +254,23 @@ test('Leistungskatalog lernt die Dauer aus den Plänen (Ist ÷ Vorschlag, ab 2 P
   ];
   assert.equal(katalogVon(liste[5]!), null);
   const g = dauerGelernt(liste, (x) => String(x.werte.version));
-  assert.deepEqual(g.get('estrich'), [1.2, 1.4]);
-  assert.deepEqual(richtdauerVorschlag(10, g.get('estrich')), { dauer: 13, faktor: 1.3, plaene: 2 });
-  assert.equal(richtdauerVorschlag(10, [1.2]), null, 'erst ab zwei Plänen');
-  assert.equal(richtdauerVorschlag(10, [1.02, 1.03]), null, 'gerundet keine Änderung');
+  assert.deepEqual(g.get('estrich'), [{ plan: 'p1', f: 1.2 }, { plan: 'p2', f: 1.4 }]);
+  assert.deepEqual(richtdauerVorschlag(10, g.get('estrich')), { dauer: 13, faktor: 1.3, plaene: 2, aus: ['p1', 'p2'] });
+  assert.equal(richtdauerVorschlag(13, g.get('estrich'), 'p1 p2'), null, 'übernommen: dieselben Pläne zählen nicht noch einmal');
+  assert.equal(richtdauerVorschlag(10, [{ plan: 'p1', f: 1.2 }]), null, 'erst ab zwei Plänen');
+  assert.equal(richtdauerVorschlag(10, [{ plan: 'p1', f: 1.02 }, { plan: 'p2', f: 1.03 }]), null, 'gerundet keine Änderung');
   assert.equal(dauerGelernt(liste, () => null).size, 0, 'ohne Plan (nicht die gültige Version) zählt nichts');
+});
+
+test('Leistungskatalog lernt von Hand dazugehängte Vorgänger (ab 2 Plänen, nicht die des Assistenten, Ablehnen merkt sich)', async () => {
+  const { vorgaengerGelernt, vorgaengerVorschlag } = await import('../src/module/bauzeitenplan/lernen');
+  const v = (id: string, k: string, plan: string) => ({ id, werte: { kennung: `assistent:${k}@-1`, version: plan } as never });
+  const l = (id: string, von: string, nach: string, kennung = '') => ({ id, werte: { von, nach, kennung } as never });
+  const vg = [v('m1', 'mauer', 'p1'), v('e1', 'estrich', 'p1'), v('m2', 'mauer', 'p2'), v('e2', 'estrich', 'p2'), v('d2', 'dach', 'p2'), v('d3', 'dach', 'p3'), v('e3', 'estrich', 'p3')];
+  const links = [l('a', 'm1', 'e1'), l('a2', 'm1', 'e1'), l('b', 'm2', 'e2'), l('c', 'd2', 'e2', 'assistent:x'), l('d', 'd3', 'e3')];
+  const g = vorgaengerGelernt(vg, links, (x) => String(x.werte.version));
+  assert.deepEqual([...g.get('estrich')!], [['mauer', 2], ['dach', 1]], 'derselbe Plan zählt einmal, Verknüpfungen des Assistenten gar nicht');
+  assert.deepEqual(vorgaengerVorschlag('dach', '', g.get('estrich')), [{ id: 'mauer', plaene: 2 }]);
+  assert.deepEqual(vorgaengerVorschlag('mauer:aa:2', '', g.get('estrich')), [], 'steht schon in „folgt auf“');
+  assert.deepEqual(vorgaengerVorschlag('', 'mauer', g.get('estrich')), [], 'nicht mehr vorschlagen');
 });
