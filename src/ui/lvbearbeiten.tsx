@@ -206,6 +206,12 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   const gesperrt = () => { frei(); return lvGesperrt(lv()); };
   const schreiben = () => darf('lv_position', 'schreiben') && !gesperrt();
   const wahl = zeilenwahl({ reihe: () => zeilen().map((z) => z.id), sichtbar: () => sichtbar().map((z) => z.id), onZeiger: (id) => { setLvZeiger(id); if (id && !p.m.gewaehlt() && lv()) p.m.onWahl(lv()!.id); } });
+  // Blättern in der Karte rechts („vorige/nächste“) setzt den Zeiger von außen – die Markierung im Baum geht mit und bleibt im Bild
+  createEffect(() => {
+    const id = lvZeiger(); if (!id || id === untrack(wahl.markiert) || !untrack(zeilen).some((z) => z.id === id)) return;
+    wahl.setMarkiert(id);
+    queueMicrotask(() => flaeche.querySelector(`.lvt-zeile[data-id="${id}"]`)?.scrollIntoView({ block: 'nearest' }));
+  });
   // „Im Leistungsverzeichnis / in der Aufmaßprüfung zeigen“ (Kontextmenü): das LV der Position wählen, die Zeile markieren und zeigen
   createEffect(() => {
     const z = zuZeigen(); if (!z || z.ansicht !== p.ansicht) return;

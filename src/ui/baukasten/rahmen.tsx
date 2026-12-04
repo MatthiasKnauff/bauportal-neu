@@ -23,7 +23,9 @@ const LINKS_GEROLLT = new Map<string, number>();
 export const AppUmgebung = createContext<{ reiter: () => Reiter[]; aktiv: () => string; onReiter: (id: string) => void; rueckgaengig: Rueckgaengig;
   /** Stellschraube der App: oben in der Mitte jeder ihrer Ansichten (z. B. in der Verwaltung „Wer darf hier hinein?“) – in der Mitte,
    *  nicht über allen Plätzen: sonst springt die Liste links, wenn eine Ansicht die Zeile hat und die nächste nicht (02.12.2026) */
-  ueberInhalt?: () => JSX.Element }>();
+  ueberInhalt?: () => JSX.Element;
+  /** Sprünge in andere Apps ganz oben links (Beipackzettel „spruenge“) */
+  spruenge?: () => { titel: string; tun: () => void }[] }>();
 
 export interface RahmenSteuer { detailsZeigen: () => void; detailsZuklappen: () => void; heftzweckeRechts: () => JSX.Element;
   detailsFenster?: (reiter: string | null) => void;
@@ -55,8 +57,8 @@ function Griff(p: { titel: string; wert: number; min: number; max: number; werk:
 }
 
 /** Links oben: die Ansichten der App in Abschnitten, mit farbigem Symbol – Baustein Seitenliste. */
-function Ansichtsliste(p: { reiter: Reiter[]; aktiv: string; onWahl: (id: string) => void }) {
-  const abschnitte = (): SeitenAbschnitt[] => { const l: SeitenAbschnitt[] = []; for (const r of p.reiter) { const t = r.abschnitt ?? ''; const e = { id: r.id, titel: r.titel, zeichen: r.zeichen, anzahl: r.anzahl }; const x = l.find((a) => a.schluessel === t); if (x) x.eintraege.push(e); else l.push({ schluessel: t, titel: r.abgesetzt ? `${t} – ${zustand()?.benutzer?.name ?? ''}` : t, eintraege: [e], abgesetzt: r.abgesetzt }); } return l; };
+function Ansichtsliste(p: { reiter: Reiter[]; aktiv: string; onWahl: (id: string) => void; spruenge?: { titel: string; tun: () => void }[] }) {
+  const abschnitte = (): SeitenAbschnitt[] => { const l: SeitenAbschnitt[] = (p.spruenge ?? []).map((s) => ({ titel: s.titel, schluessel: `sprung:${s.titel}`, eintraege: [], sprung: s.tun })); for (const r of p.reiter) { const t = r.abschnitt ?? ''; const e = { id: r.id, titel: r.titel, zeichen: r.zeichen, anzahl: r.anzahl }; const x = l.find((a) => a.schluessel === t); if (x) x.eintraege.push(e); else l.push({ schluessel: t, titel: r.abgesetzt ? `${t} – ${zustand()?.benutzer?.name ?? ''}` : t, eintraege: [e], abgesetzt: r.abgesetzt }); } return l; };
   return <Seitenliste name="Ansichten" abschnitte={abschnitte()} aktiv={p.aktiv} onWahl={p.onWahl} klappbar />;
 }
 
@@ -165,7 +167,7 @@ export function Rahmen(p: {
     {p.linksOben?.()}
     <div class="platz-rollen" ref={(el) => { const k = p.schluessel.split('.')[0]!; queueMicrotask(() => { el.scrollTop = LINKS_GEROLLT.get(k) ?? 0; }); el.addEventListener('scroll', () => LINKS_GEROLLT.set(k, el.scrollTop), { passive: true }); }}>
       <Show when={p.baumZuerst}>{p.baum}</Show>
-      <Show when={ansichten().length > 1}><Ansichtsliste reiter={ansichten()} aktiv={app!.aktiv()} onWahl={app!.onReiter} /></Show>
+      <Show when={ansichten().length > 1}><Ansichtsliste reiter={ansichten()} aktiv={app!.aktiv()} onWahl={app!.onReiter} spruenge={app!.spruenge?.()} /></Show>
       <Show when={!p.baumZuerst}>{p.baum}</Show>
     </div>
   </>);

@@ -440,6 +440,7 @@ function Portal() {
         {/* Schlüssel ist der Name der Ansicht: sie bleibt stehen (Auswahl, Suche), auch wenn sich Rechte oder Zustand ändern. */}
         <AppUmgebung.Provider value={{ reiter: () => modul()?.ansichten.filter((a) => a.imMenue !== false || a.id === ansicht()?.id).map((a) => ({ id: a.id, titel: a.titel, abschnitt: a.abschnitt, zeichen: a.zeichen, anzahl: ansichtAnzahl(`${modul()!.modul.id}.${a.id}`), abgesetzt: !!a.abschnitt && !!modul()?.modul.abgesetzt?.includes(a.abschnitt) })) ?? [], aktiv: () => ansicht()?.id ?? '', onReiter: ansichtWaehlen,
           rueckgaengig: rg,
+          spruenge: () => (modul()?.modul.spruenge ?? []).filter((s) => appIds().includes(s.modul)).map((s) => ({ titel: s.titel, tun: () => oeffne(s.modul) })),
           ueberInhalt: () => <Show when={ansicht()?.bereich}>{(b) => <WerDarfHier bereich={b()} />}</Show> }}>
           <Show when={schluessel()} keyed fallback={
             <div class="start"><div class="start-innen">

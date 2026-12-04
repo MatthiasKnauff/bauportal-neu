@@ -129,6 +129,12 @@ ok(await a.evaluate(() => document.activeElement?.getAttribute('aria-label')) ==
   ok(orte.length === 2 && orte[1] === 'lt. Firma' && wege[0] === 'Wand: 10*12 + 10*8' && wege[1] === '+ 10', 'Karte: eigene Zeile mit Rechenweg und Zeile „lt. Firma“ +10 – ' + JSON.stringify([orte, wege])); }
 { const z = await zelle('01.0010', 'aufgemessen'); await z.click(); await a.keyboard.press("F2"); await a.locator('.lvt-edit').fill('10*'); await a.locator('.lvt-edit').press('Enter'); await a.waitForTimeout(200); }
 ok(await a.locator('.hinweis.fehler').count() >= 1, 'unlesbarer Rechenweg: Meldung'); await a.keyboard.press('Escape');
+{ const std = (await a.locator('.am-karte .am-std').innerText()).replace(/\s+/g, ' ');
+  ok(/bisher|bis zur vorigen/.test(std) && /\(Stand\)\s*210/.test(std) && /Zuwachs\s*\+210/.test(std), 'Karte wie bisher: bisher · Rechnung (Stand) · Zuwachs – ' + std);
+  ok(/1 von \d/.test(await a.locator('.am-karte .am-nav').innerText()), 'Karte: „1 von n“ mit vorige/nächste');
+  await a.locator('.am-karte').getByRole('button', { name: /nächste/ }).click(); await a.waitForTimeout(300);
+  ok(/01\.0020/.test(await a.locator('.am-karte').innerText()) && /01\.0020/.test(await a.locator('.lvt-zeilen .lvt-zeile.gewaehlt').first().innerText()), 'nächste ▶: Karte und Markierung im Baum auf 01.0020');
+  await a.keyboard.press('Alt+ArrowUp'); await a.waitForTimeout(300); ok(/^\s*01\.0010/.test(await a.locator('.am-karte').innerText()), 'Alt+↑: wieder 01.0010'); }
 await a.screenshot({ path: '/tmp/pruef/aufmass.png' });
 // Aufträge und Nachträge: N1 mit einer Position (4 × 50 = 200), Auftrag nach Nachlass 2.220 (Kunz, ohne Nachlass)
 const nt = id();

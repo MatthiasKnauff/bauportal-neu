@@ -4,7 +4,7 @@
 // solange die Position höchstens eine Zeile in dieser Rechnung hat; mehr Zeilen (Datum, Ort, Rechenweg) rechts in der Karte.
 // Prüfung abschließen hält das Aufmaß fest (die laufenden Zeilen bekommen die Rechnung) und trägt den geprüften Leistungsstand ein.
 import { Kartenrahmen } from './baukasten/kartenrahmen';
-import { For, Show, createEffect, createMemo, createSignal, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { beitrag, geprueft as istGeprueft, ketteVon, mehrmenge, nachAufmass, pruefung, rechnungTitel, vorige, zeileAus } from '../module/ava/aufmass';
 import { abschliessen, aufmassVon, neueRechnung, setRechnungWahl, zuruecknehmbar, zuruecknehmen } from './rechnungpruefen';
@@ -13,7 +13,7 @@ import { gpMit } from './avadaten';
 import { AufmassEinlesen } from './aufmasseinlesen';
 import { lvVon } from './avakopf';
 import type { Mitte } from './baukasten/anpassung';
-import { LV_SPALTEN, LvBaum, eur, lvSpalteLesen, setLvZeiger, zahlAus, zahlText, type BaumSpalte, type FussZeile } from './lvbearbeiten';
+import { LV_SPALTEN, LvBaum, eur, lvBlaettern, lvSpalteLesen, setLvZeiger, zahlAus, zahlText, type BaumSpalte, type FussZeile } from './lvbearbeiten';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { nachtragAnlegen } from './avadaten';
 import { darf, neueKennung } from './unterbau/api';
@@ -166,6 +166,15 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
     if (!neu) { hinweis('Den Rechenweg verstehe ich nicht – z. B. „4,5*5 + 2*16,25“ (Stand) oder „+ 2*2,5“ (Zuwachs).', { art: 'fehler' }); return; }
     aendern(z, { rechenweg: neu.rechenweg, basis: neu.basis }, 'Rechenweg');
   };
+  // wie bisher: vorige/nächste Position (auch Alt+↑/↓) und der Stand – was davor war, was diese Rechnung hat, was dazukommt
+  const bl = () => lvBlaettern();   // Baustein des LV-Baums: in der Reihenfolge, die der Baum gerade zeigt
+  const schritt = (d: -1 | 1) => bl()?.onSchritt(d);
+  const taste = (e: KeyboardEvent) => { if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return; e.preventDefault(); schritt(e.key === 'ArrowUp' ? -1 : 1); };
+  document.addEventListener('keydown', taste); onCleanup(() => document.removeEventListener('keydown', taste));
+  const kum = () => !a.r() || ketteVon(a.r()!) !== null;
+  const kurz = (r: Zeile) => `${RART[String(r.werte.art)] ?? ''} ${String(r.werte.nummer ?? '')}`.trim();
+  const vor = () => a.vor().get(q().id) ?? 0;
+  const eh = () => String(q().werte.einheit ?? '');
   const [neu, setNeu] = createSignal('');
   const dazu = () => {
     const t = neu().trim(); if (!t) return;
@@ -175,6 +184,9 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
   };
   return (
     <Kartenrahmen klasse="am-karte" label="Aufmaß der Position" titel={<>{String(q().werte.oz ?? '')} {String(q().werte.kurztext ?? '')}</>} heftzwecke={p.heftzwecke}>
+      <Show when={bl()}>{(b) => <div class="am-nav"><button type="button" class="knopf klein" disabled={b().nr <= 1} title="vorige Position (Alt+↑)" onClick={() => schritt(-1)}>◀ vorige</button>
+        <span class="still-text">{b().nr} von {b().anzahl}</span>
+        <button type="button" class="knopf klein haupt" disabled={b().nr >= b().anzahl} title="nächste Position (Alt+↓)" onClick={() => schritt(1)}>nächste ▶</button></div>}</Show>
       <p class="still-text">LV-Menge {zahlText(menge())} {String(q().werte.einheit ?? '')} · aufgemessen <b>{zahlText(stand())} {String(q().werte.einheit ?? '')}</b>{pct() != null ? ` (${pct()} %)` : ''}
         {a.ep(q()) != null ? ` · ${eur(gp(stand(), a.ep(q())))} € zum EP ${eur(a.ep(q())!)}` : ''}</p>
       <Show when={mehr()}><div class="am-balken" classList={{ rot: mehr() === 'rot' }} title={mehr() === 'rot' ? 'deutlich mehr als im LV: neuer Preis kann verlangt werden (VOB/B § 2 Abs. 3)' : 'mehr als im LV'}><i style={{ width: `${Math.min(100, pct()! - 100) }%` }} /></div></Show>
@@ -183,6 +195,11 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
           <button type="button" class="knopf klein" onClick={() => { const n = nachtragAnlegen(sicht.lv![String(q().werte.lv)]!, `Mehrmenge ${String(q().werte.oz ?? '')} ${String(q().werte.kurztext ?? '')}`.trim(), [{
             kurztext: String(q().werte.kurztext ?? ''), langtext: q().werte.langtext ?? null, einheit: q().werte.einheit ?? null, menge: Math.round((stand() - menge()) * 1000) / 1000, ep: a.ep(q()), kostengruppe: q().werte.kostengruppe ?? null }]);
             hinweis(`Nachtrag ${n.nr} für die Mehrmenge angelegt (Stand „angemeldet“) – unter „Aufträge“ weiter bearbeiten.`); }}>Nachtrag für die Mehrmenge</button></p>
+      </Show>
+      <Show when={kum()} fallback={<div class="am-std"><div class="an"><span>in {a.r() ? kurz(a.r()!) : 'dieser Rechnung'}</span><b>{zahlText(a.eigene(q().id).reduce((x, z) => x + (beitrag(z) ?? 0), 0))} {eh()}</b></div><div><span>Abschlagsstand</span><b class="still-text">unberührt</b></div></div>}>
+        <div class="am-std"><div><span>{a.r() && vorige(a.rechnungen(), a.r()) ? 'bis zur vorigen' : 'bisher'}</span><b>{zahlText(vor()) || '0'} {eh()}</b></div>
+          <div class="an"><span>{a.r() ? `${kurz(a.r()!)} (Stand)` : 'Stand'}</span><b>{zahlText(stand()) || '0'} {eh()}</b></div>
+          <div><span>Zuwachs</span><b>{stand() - vor() > 0 ? '+' : ''}{zahlText(stand() - vor()) || '0'} {eh()}</b></div></div>
       </Show>
       <table ref={spaltenZiehbar('aufmass.zeilen')} class="am-zeilen">
         <thead><tr><th>Datum</th><th>Ort / Bauteil</th><th>Rechenweg</th><th class="zahl">Menge</th><th /></tr></thead>

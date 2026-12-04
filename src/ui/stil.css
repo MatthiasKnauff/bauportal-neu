@@ -1753,6 +1753,12 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .am-zeilen input { width: 100%; box-sizing: border-box; font: inherit; padding: calc(3 * var(--px)) calc(5 * var(--px)); border: 1px solid var(--rand-stark); border-radius: calc(calc(4 * var(--px)) * var(--rund-bedien)); } .am-zeilen tr.fest input { background: var(--still-hell); }
 .am-zeilen td:nth-child(1) { width: calc(78 * var(--px)); } .am-zeilen td:nth-child(2) { width: calc(96 * var(--px)); }
 .am-neu { display: flex; gap: calc(6 * var(--px)); } .am-neu input { flex: 1; font: inherit; padding: calc(5 * var(--px)) calc(7 * var(--px)); border: 1px solid var(--rand-stark); border-radius: calc(calc(5 * var(--px)) * var(--rund-bedien)); }
+.am-nav { display: flex; align-items: center; gap: calc(8 * var(--px)); margin: 0 0 calc(6 * var(--px)); }
+/* wie bisher: bis zur vorigen · diese Rechnung (Stand) · Zuwachs – die Mitte hervorgehoben */
+.am-std { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(6 * var(--px)); margin: calc(6 * var(--px)) 0 calc(8 * var(--px)); }
+.am-std > div { border: 1px solid var(--rand); border-radius: var(--radius, 6px); padding: calc(5 * var(--px)) calc(8 * var(--px)); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.am-std > div > span { font-size: .82em; color: var(--text-still); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.am-std > div.an { border-color: var(--akzent); background: var(--akzent-hell); }
 .am-balken { height: calc(4 * var(--px)); background: var(--still); border-radius: 2px; margin: 2px 0 calc(6 * var(--px)); overflow: hidden; } .am-balken i { display: block; height: 100%; background: #e8b400; } .am-balken.rot i { background: var(--gefahr); }
 .lvt-projekt, .lvt-lv { cursor: pointer; } .lvt-projekt { font-weight: 600; } .lvt-lv.offen { background: color-mix(in srgb, var(--still) 70%, transparent); }
 .lvt-lv:not(.offen):hover { background: var(--still-hell); }

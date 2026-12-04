@@ -26,6 +26,8 @@ export interface Beipackzettel {
   versionen?: Versionsbereich[];   // Bereiche mit benannten Versionen (z. B. der Bauzeitenplan eines Projekts)
   dokumentarten?: Dokumentart[];   // was sich als PDF, Scan oder Foto in diese App ziehen lässt (Ablegen mit Erkennung)
   ablagerollen?: Ablagerolle[];    // Rollen im Projektordner (kern/ablageordner) – Dokumentarten und Ausdrucke aller Apps nennen sie
+  /** Sprünge in andere Apps ganz oben in der Liste links (wie bisher „Kostenberechnung ↗“ in der Ausschreibung) – nur, wenn man die App öffnen darf */
+  spruenge?: { titel: string; modul: string }[];
   abgesetzt?: string[];       // Abschnitte links, die farbig abgesetzt sind und den Namen der angemeldeten Person tragen (z. B. „Für mich“ in der Verwaltung)
   /** Was die App am Handy kann (wie im bisherigen Bauportal): voll – alles · eigen – eigene Handyansicht, alles ·
    *  ansicht – ansehen und kleine Handgriffe, nichts Neues anlegen · lesen – nur ansehen · keine – am Handy nur ein Hinweis. Ohne Angabe: lesen. */

@@ -11,7 +11,9 @@ export interface SeitenEintrag { id: string; titel: string; zeichen?: string; an
   kuerzel?: string;
   /** statt der Anzahl ein kurzer Stand (z. B. „✓“, „fehlt“, „3 offen“) – rot bei offen */
   marke?: { text: string; offen?: boolean } }   // nach: steht unter dem Eintrag (z. B. eine Einstellung)
-export interface SeitenAbschnitt { titel: string; eintraege: SeitenEintrag[]; suche?: boolean; abgesetzt?: boolean; schluessel?: string; zu?: boolean }   // zu: als Filter nur ein Knopf je Feld (Sammelfilter), sonst offen   // abgesetzt: farbig abgesetzt (z. B. „Für mich“); schluessel: zum Merken, wenn der Titel wechselt
+export interface SeitenAbschnitt { titel: string; eintraege: SeitenEintrag[];
+  /** statt Einträgen: die Überschrift führt woandershin (z. B. in eine andere App, „↗“) */
+  sprung?: () => void; suche?: boolean; abgesetzt?: boolean; schluessel?: string; zu?: boolean }   // zu: als Filter nur ein Knopf je Feld (Sammelfilter), sonst offen   // abgesetzt: farbig abgesetzt (z. B. „Für mich“); schluessel: zum Merken, wenn der Titel wechselt
 
 export const FARBEN = ['#e8f0fd', '#e6f4ea', '#f1ebfa', '#fdf0e2', '#fde8e8', '#e7f6f6', '#fbf3dc'];
 
@@ -97,9 +99,11 @@ export function Seitenliste(p: { abschnitte: SeitenAbschnitt[]; aktiv: string | 
         const sichtbar = () => { const t = such().trim().toLowerCase(); const l = t ? a.eintraege.filter((e) => e.titel.toLowerCase().includes(t)) : a.eintraege; return istZu() ? l.filter((e) => an(e.id)) : l; };
         return (<div class="seitenliste-abschnitt" classList={{ abgesetzt: !!a.abgesetzt, zu: istZu() }}>
           <Show when={a.titel}>
+            <Show when={!a.sprung} fallback={<h3><button type="button" class="abschnitt-kopf" onClick={() => a.sprung!()}><span>{a.titel}</span><i aria-hidden="true">↗</i></button></h3>}>
             <Show when={klapp()} fallback={<h3>{a.titel}</h3>}>
               <h3><button type="button" class="abschnitt-kopf" aria-expanded={!istZu()} title={istZu() ? 'Aufklappen' : 'Einklappen – der gewählte Eintrag bleibt sichtbar'} onClick={() => zuSchalten(k)}>
                 <span>{a.titel}</span><i aria-hidden="true">{istZu() ? '▸' : '▾'}</i></button></h3>
+            </Show>
             </Show>
           </Show>
           <Show when={a.suche}><input class="seitenliste-suche" type="search" placeholder={`${a.titel} suchen (${a.eintraege.length})`} aria-label={`${a.titel} suchen`} value={such()} onInput={(e) => setSuch(e.currentTarget.value)} /></Show>

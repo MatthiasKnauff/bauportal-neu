@@ -474,6 +474,7 @@ export const ava: Beipackzettel = {
   handy: 'eigen',   // eigene Handyansicht (nur ansehen): LVs, Aufträge, Aufmaß, Rechnungen
   kacheln: [{ ansicht: 'nachverfolgen', titel: 'Nachverfolgen', beschreibung: 'Bieter:innen anrufen und erinnern – alle verschickten LVs', zeichen: 'telefon' }],   // wie bisher eigene Kachel (Entscheidung 28.11.2026: kein eigenes Recht)
   zeichen: 'ausschreibung',
+  spruenge: [{ titel: 'Kostenberechnung', modul: 'baukosten' }],   // wie bisher oben links: Kostenermittlung nach DIN 276 in der App Baukosten
   farbe: '#f08c00',
   name: 'Ausschreibung',
   version: '0.1.0',

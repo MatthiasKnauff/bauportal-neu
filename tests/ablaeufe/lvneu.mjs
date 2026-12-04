@@ -13,6 +13,7 @@ const rechts = () => a.locator('.platz-rechts').innerText();
 const leiste = a.getByRole('toolbar', { name: 'Menüleiste' });
 await a.locator('.lvt-projekt').click(); await a.waitForTimeout(500);
 pruef(/LVs in Ausschreibung/.test(await rechts()) && /Rechnungen zu prüfen/.test(await rechts()) && /Neues LV/.test(await rechts()), 'Projektzeile: Überblick des Projekts rechts, „＋ Neues LV“');
+pruef(await a.locator('.ansichten-nav').first().getByRole('button', { name: /^Kostenberechnung/ }).count() === 1, 'oben links wie bisher „Kostenberechnung ↗“');
 { const k = a.locator('.platz-rechts').getByRole('button', { name: 'Kostenermittlung ↗' }); pruef(await k.count() === 1, 'Projektzeile wie bisher: „Kostenermittlung ↗“ in die App Baukosten');
   await k.click(); await a.waitForTimeout(600); pruef(/Baukosten/.test(await a.locator('.kopf').innerText()), 'führt in die App Baukosten');
   await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click();
