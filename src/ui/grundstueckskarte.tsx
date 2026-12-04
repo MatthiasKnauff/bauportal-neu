@@ -3,7 +3,8 @@
 // (breit) bzw. darunter (schmal) die Werte: Flurstück, Fläche, Geländehöhe, Bodenrichtwert. Klick auf einen Wert schaltet seine Ebene ein.
 // „Im eigenen Fenster“ öffnet dieselbe Karte als Browserfenster (?grundstueck=<Projekt>). Die Bilder holt der Server (kern/grundstueckskarte).
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
-import { EBENEN, STUFEN, STUFE_AB_WERK, ausschnitt, type Richtwert } from '../kern/grundstueckskarte';
+import { EBENEN, STUFEN, STUFE_AB_WERK, ausschnitt, bplanDienste, type Richtwert } from '../kern/grundstueckskarte';
+import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import type { Flurstueck } from '../kern/kataster';
 import { Dialog } from './baukasten/dialog';
 import { ruf } from './unterbau/api';
@@ -49,8 +50,8 @@ export function Karte(p: { mitte: { e: number; n: number }; marken: Marke[]; zie
   return (
     <div class="gk-karte" ref={feld} onPointerDown={ziehen} onWheel={rad} role="img" aria-label="Karte">
       <Show when={bbox()}>
-        <For each={EBENEN.filter((x) => p.an.has(x.id))}>{(x) =>
-          <Bild src={`/api/grundstueck/bild?${new URLSearchParams({ ebene: x.id, bbox: bbox(), b: String(groesse().b), h: String(groesse().h) })}`} titel={x.titel} zug={zug()} />}</For>
+        <For each={bilder(p.an)}>{(x) =>
+          <Bild src={`/api/grundstueck/bild?${new URLSearchParams({ ebene: x.ebene.id, bbox: bbox(), b: String(groesse().b), h: String(groesse().h), ...(x.n != null ? { n: String(x.n) } : {}) })}`} titel={x.titel} zug={zug()} />}</For>
       </Show>
       <For each={p.marken}>{(m) => <span class="gk-marke" classList={{ an: !!m.an, klickbar: !!p.onMarke }} style={lage(m)} title={m.titel} role={p.onMarke ? 'button' : undefined} aria-label={p.onMarke ? m.titel : undefined}
         onPointerDown={(e) => { if (p.onMarke) e.stopPropagation(); }} onClick={() => p.onMarke?.(m.id)} />}</For>
@@ -63,6 +64,10 @@ export function Karte(p: { mitte: { e: number; n: number }; marken: Marke[]; zie
     </div>
   );
 }
+/** Die Bilder der eingeschalteten Ebenen, von unten nach oben – Bebauungspläne: ein Bild je Dienst einer Stadt (Büro → Kartendienste). */
+const bilder = (an: Set<string>) => EBENEN.filter((x) => an.has(x.id)).flatMap((x) => (x.basis === 'bplan'
+  ? bplanDienste(sicht.buero?.[BUERO_ID]?.werte.bplan_dienste).map((d, n) => ({ ebene: x, n, titel: `${x.titel}: ${d.stadt}` }))
+  : [{ ebene: x, n: undefined as number | undefined, titel: x.titel }]));
 /** Ein Bild einer Ebene: das alte bleibt stehen, bis das neue geladen ist (nichts springt, nichts blinkt). */
 function Bild(p: { src: string; titel: string; zug: { x: number; y: number } }) {
   const [gezeigt, setGezeigt] = createSignal(p.src);
@@ -108,7 +113,9 @@ export function ebenenWahl(schluessel: string, vorgabe: string[]) {
   const Wahl = () => <div class="gk-ebenen" role="group" aria-label="Ebenen">
     <For each={[...EBENEN].reverse()}>{(x) => <label class="druck-haken"><input type="checkbox" checked={an().has(x.id)} onChange={() => schalten(x.id)} /> {x.titel}</label>}</For>
   </div>;
-  const quelle = () => <p class="still-text klein-text">{EBENEN.filter((x) => an().has(x.id)).map((x) => x.quelle).join(' · ') || 'Keine Ebene eingeschaltet'} – Datenlizenz Deutschland – Zero 2.0. Keine amtliche Auskunft.</p>;
+  const quelle = () => <><Show when={an().has('bplan') && !bplanDienste(sicht.buero?.[BUERO_ID]?.werte.bplan_dienste).length}>
+    <p class="still-text klein-text">Bebauungspläne: noch kein Kartendienst einer Stadt hinterlegt – Verwaltung → Büro → Kartendienste („Stadt | https://…WMS-Adresse | Layer“).</p></Show>
+    <p class="still-text klein-text">{EBENEN.filter((x) => an().has(x.id)).map((x) => x.quelle).join(' · ') || 'Keine Ebene eingeschaltet'} – Datenlizenz Deutschland (Zero bzw. Namensnennung 2.0). Keine amtliche Auskunft.</p></>;
   return { an, schalten, Wahl, quelle };
 }
 

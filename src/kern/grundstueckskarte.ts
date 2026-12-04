@@ -4,8 +4,10 @@
 // Datenlizenz Deutschland – Zero 2.0 (Geobasis NRW, BORIS-NRW, Hochwassergefahrenkarte NRW); BK50 des Geologischen Dienstes: Namensnennung 2.0.
 
 export interface Ebene {
-  id: string; titel: string; /** Pfad beim Kartendienst von NRW (www.wms.nrw.de) */ dienst: string; layer: string; format: 'image/png' | 'image/jpeg';
+  id: string; titel: string; /** Pfad beim Kartendienst (Vorgabe: von NRW, www.wms.nrw.de) */ dienst: string; layer: string; format: 'image/png' | 'image/jpeg';
   /** über dem Luftbild durchsichtig */ durchsichtig: boolean; vorgabe: boolean; quelle: string;
+  /** anderer Kartendienst (Entscheidung 04.12.2026): bkg – Bundesamt für Kartographie und Geodäsie; bplan – die Dienste der Städte, im Büro hinterlegt */
+  basis?: 'bkg' | 'bplan';
 }
 /** Reihenfolge = von unten nach oben. Zuerst Kataster (Entscheidung 30.11.2026). */
 export const EBENEN: Ebene[] = [
@@ -15,8 +17,11 @@ export const EBENEN: Ebene[] = [
   { id: 'gelaende', titel: 'Gelände (Schummerung)', dienst: '/geobasis/wms_nw_dgm-schummerung', layer: 'nw_dgm-schummerung_pan', format: 'image/png', durchsichtig: false, vorgabe: false, quelle: 'Geobasis NRW, DGM' },
   { id: 'versickerung', titel: 'Boden: Versickerungseignung', dienst: '/gd/bk050', layer: 'Versickerungseignung', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'Geologischer Dienst NRW, BK50' },
   { id: 'erdwaerme', titel: 'Erdwärme: Wärmeleitfähigkeit bis 2 m', dienst: '/gd/bk050', layer: '2_Meter_Waermeleitfaehigkeit_in_W_m_K', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'Geologischer Dienst NRW, BK50 (Erdwärmekollektoren)' },
+  { id: 'starkregen', titel: 'Starkregen (außergewöhnliches Ereignis)', basis: 'bkg', dienst: '/wms_starkregen', layer: 'nw_tiefe_agw', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: '© GeoBasis-DE / BKG, Hinweiskarte Starkregengefahren (dl-de/by-2-0)' },
   { id: 'hochwasser', titel: 'Hochwasser HQ100', dienst: '/umwelt/HW_Gefahrenkarte', layer: 'Tiefen_Ueberflutungsgebiet_mw,Grenze_der_ueberfluteten_Gebiete_mw', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'Land NRW, Hochwassergefahrenkarte' },
   { id: 'bodenrichtwert', titel: 'Bodenrichtwerte', dienst: '/boris/wms_nw_brw', layer: '2,3,5,6,8,9,11,12,14,15,17,18,20,21', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'BORIS-NRW' },
+  // Bebauungspläne gibt es nur je Stadt: die Dienste stehen im Büro (Verwaltung → Büro → Kartendienste), Adresse und Layer kommen von dort
+  { id: 'bplan', titel: 'Bebauungspläne (Dienste der Städte)', basis: 'bplan', dienst: '', layer: '', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'Bebauungspläne der Städte – keine Rechtsauskunft' },
   { id: 'kataster', titel: 'Kataster (Flurstücke, Gebäude)', dienst: '/geobasis/wms_nw_alkis', layer: 'adv_alkis_flurstuecke,adv_alkis_gebaeude', format: 'image/png', durchsichtig: true, vorgabe: true, quelle: 'Geobasis NRW, ALKIS' },
 ];
 export const ebene = (id: string) => EBENEN.find((x) => x.id === id);
@@ -30,8 +35,8 @@ export type Ausschnitt = [number, number, number, number];   // Rechtswert/Hochw
 export const ausschnitt = (e: number, n: number, mpp: number, b: number, h: number): Ausschnitt =>
   [e - (b / 2) * mpp, n - (h / 2) * mpp, e + (b / 2) * mpp, n + (h / 2) * mpp].map((x) => Math.round(x * 100) / 100) as Ausschnitt;
 
-/** Grob in NRW (UTM 32, mit Rand) – mehr fragt der Server bei Geobasis NRW nicht an. */
-export const inNrwUtm = (a: Ausschnitt) => a[0] >= 250000 && a[2] <= 560000 && a[1] >= 5560000 && a[3] <= 5850000 && a[2] > a[0] && a[3] > a[1] && a[2] - a[0] <= 20000 && a[3] - a[1] <= 20000;
+/** Grob in NRW (UTM 32, mit Rand) – mehr fragt der Server bei den Kartendiensten nicht an. */
+export const inNrwUtm = (a: Ausschnitt) => a[0] >= 250000 && a[2] <= 560000 && a[1] >= 5560000 && a[3] <= 5850000 && a[2] > a[0] && a[3] > a[1] && a[2] - a[0] <= 110000 && a[3] - a[1] <= 110000;   // bis etwa 100 km (Übersicht in der App „Karte“)
 
 /** Ausschnitt aus der Adresse lesen („e1,n1,e2,n2“) – null, wenn er nicht taugt. */
 export function ausschnittLesen(t: string): Ausschnitt | null {
@@ -75,4 +80,25 @@ export function richtwerteLesen(json: string): Richtwert[] {
   }
   // gleiche Zone nur einmal (Fläche und Beschriftung liefern dieselbe)
   return aus.filter((r, i) => aus.findIndex((s) => s.wert === r.wert && s.zone === r.zone && s.nutzung === r.nutzung) === i);
+}
+
+/** Kartendienste der Städte für Bebauungspläne (im Büro, je Zeile „Stadt | https://…WMS-Adresse | Layer“). Nur https, kein Name einer
+ *  Maschine im eigenen Netz – die Adresse trägt die Büroleitung ein, der Server fragt dort nur Kartenbilder ab. */
+export interface BplanDienst { stadt: string; adresse: string; layer: string }
+/** Vorgabe, solange im Büro nichts steht: die Bebauungsplanübersicht des Regionalverbands Ruhr (Umringe der rechtskräftigen Pläne aller
+ *  Städte der Metropole Ruhr, auch Essen) – weitere Städte oder genauere Dienste trägt die Büroleitung ein. */
+export const BPLAN_VORGABE = 'Metropole Ruhr (RVR) | https://geodaten.metropoleruhr.de/inspire/bodennutzung/metropoleruhr | bplan';
+export function bplanDienste(text: unknown): BplanDienst[] {
+  return String(String(text ?? '').trim() ? text : BPLAN_VORGABE).split('\n').map((z) => z.split('|').map((x) => x.trim())).filter((t) => t.length >= 3 && t[1]).flatMap(([stadt, adresse, layer]) => {
+    let u: URL; try { u = new URL(adresse!); } catch { return []; }
+    if (u.protocol !== 'https:' || /^(localhost|\d+\.\d+\.\d+\.\d+|\[.*\])$/i.test(u.hostname) || !u.hostname.includes('.') || !layer) return [];
+    for (const k of [...u.searchParams.keys()]) if (/^(service|request|version|layers|styles|crs|srs|bbox|width|height|format|transparent)$/i.test(k)) u.searchParams.delete(k);
+    return [{ stadt: stadt!, adresse: u.toString().replace(/\?$/, ''), layer: layer! }];
+  });
+}
+/** Kartenabfrage bei einem Dienst einer Stadt (wie getMap, die Adresse kann schon Angaben wie map=… tragen). */
+export function getMapBei(adresse: string, layer: string, a: Ausschnitt, b: number, h: number): string {
+  const u = new URL(adresse);
+  for (const [k, v] of Object.entries({ SERVICE: 'WMS', VERSION: '1.3.0', REQUEST: 'GetMap', LAYERS: layer, STYLES: '', CRS: 'EPSG:25832', BBOX: a.join(','), WIDTH: String(b), HEIGHT: String(h), FORMAT: 'image/png', TRANSPARENT: 'TRUE' })) u.searchParams.set(k, v);
+  return u.toString();
 }

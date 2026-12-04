@@ -1,10 +1,10 @@
 // Grundstückskarte: Ebenen, Ausschnitt in UTM 32, Adressen der Kartendienste, Bodenrichtwerte aus der Sachabfrage.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EBENEN, ausschnitt, ausschnittLesen, ebene, getFeatureInfo, getMap, inNrwUtm, richtwerteLesen } from '../src/kern/grundstueckskarte';
+import { bplanDienste, getMapBei, EBENEN, ausschnitt, ausschnittLesen, ebene, getFeatureInfo, getMap, inNrwUtm, richtwerteLesen } from '../src/kern/grundstueckskarte';
 
 test('Ebenen: Kataster zuerst eingeschaltet, Luftbild unten, nur bekannte', () => {
-  assert.deepEqual(EBENEN.map((x) => x.id), ['karte', 'luftbild', 'gelaende', 'versickerung', 'erdwaerme', 'hochwasser', 'bodenrichtwert', 'kataster']);
+  assert.deepEqual(EBENEN.map((x) => x.id), ['karte', 'luftbild', 'gelaende', 'versickerung', 'erdwaerme', 'starkregen', 'hochwasser', 'bodenrichtwert', 'bplan', 'kataster']);
   assert.deepEqual(EBENEN.filter((x) => x.vorgabe).map((x) => x.id), ['kataster']);
   assert.equal(ebene('irgendwas'), undefined);
 });
@@ -15,7 +15,8 @@ test('Ausschnitt um die Baustelle und nur in NRW', () => {
   assert.ok(inNrwUtm(a));
   assert.deepEqual(ausschnittLesen(a.join(',')), a);
   assert.equal(ausschnittLesen('0,0,10,10'), null, 'außerhalb von NRW');
-  assert.equal(ausschnittLesen('362000,5702000,400000,5740000'), null, 'zu groß');
+  assert.equal(ausschnittLesen('300000,5600000,420000,5720000'), null, 'zu groß (über 110 km)');
+  assert.ok(ausschnittLesen('362000,5702000,400000,5740000'), 'Übersicht bis etwa 100 km (App „Karte“)');
   assert.equal(ausschnittLesen('362000,5702000,x,5702100'), null);
 });
 
@@ -39,4 +40,12 @@ test('Bodenrichtwerte: Wert, Nutzung, Zone, Stichtag – gleiche Zone einmal, Un
   assert.deepEqual([r[0]!.wert, r[0]!.nutzung, r[0]!.zone, r[0]!.stichtag, r[0]!.weitere], [420, 'W - Wohnbaufläche', 'Altendorf Süd', '2026-01-01', [['gfz', '1,2']]]);
   assert.deepEqual(richtwerteLesen('kein json'), []);
   assert.deepEqual(richtwerteLesen(JSON.stringify({ features: [{ properties: { brw: '1.250,50' } }] }))[0]!.wert, 1250.5);
+});
+
+test('Bebauungspläne: Dienste der Städte aus dem Büro – nur https mit Namen, eigene Angaben bleiben, WMS-Angaben setzt die Abfrage', () => {
+  const d = bplanDienste('Essen | https://geo.example.de/wms?map=bplan.map&REQUEST=GetCapabilities | bplan_umring\nKaputt | http://geo.example.de/wms | x\nIntern | https://192.168.1.5/wms | x\nOhne Layer | https://geo.example.de/wms |\n');
+  assert.deepEqual(d, [{ stadt: 'Essen', adresse: 'https://geo.example.de/wms?map=bplan.map', layer: 'bplan_umring' }]);
+  assert.deepEqual(bplanDienste('').map((x) => [x.adresse, x.layer]), [['https://geodaten.metropoleruhr.de/inspire/bodennutzung/metropoleruhr', 'bplan']], 'leer: Metropole Ruhr (RVR)');
+  const u = new URL(getMapBei(d[0]!.adresse, d[0]!.layer, [360000, 5700000, 360100, 5700100], 100, 100));
+  assert.equal(u.searchParams.get('map'), 'bplan.map'); assert.equal(u.searchParams.get('LAYERS'), 'bplan_umring'); assert.equal(u.searchParams.get('CRS'), 'EPSG:25832'); assert.equal(u.searchParams.get('TRANSPARENT'), 'TRUE');
 });

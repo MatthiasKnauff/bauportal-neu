@@ -54,6 +54,11 @@ ok(/Musterprojekt/.test(await a.locator('.kt-kopf').innerText()), 'Klick auf ein
 ok(await a.getByRole('button', { name: 'Tabelle' }).count() === 0, 'kein Umschalter Karten/Tabelle (die Mitte ist die Karte)');
 ok(/Musterprojekt/.test(await a.locator('.platz-links').innerText()), 'links die Baustellen als Liste');
 ok(!gefragt.some((x) => /Musterprojekt|M-001/.test(x)), 'hinaus gehen Anschrift und Koordinaten, nie ein Name');
+// Starkregen vom Bund (BKG) und Bebauungspläne der Städte (Entscheidung 04.12.2026)
+await a.getByRole('checkbox', { name: /Starkregen/ }).check(); await a.waitForTimeout(800);
+ok(gefragt.some((x) => x.includes('/wms_starkregen') && x.includes('nw_tiefe_agw') && /CRS=EPSG:25832/.test(x)), 'Starkregen: Hinweiskarte des BKG (Überflutungstiefe NRW) geholt');
+await a.getByRole('checkbox', { name: /Bebauungspläne/ }).check(); await a.waitForTimeout(300);
+ok(await a.locator('.kt .gk-bild[alt^="Bebauungspläne (Dienste der Städte): Metropole Ruhr"]').count() === 1, 'Bebauungspläne: ohne Eintrag im Büro die Übersicht Metropole Ruhr (RVR)');
 await a.screenshot({ path: '/tmp/pruef/karte.png' });
 ok(!fehler.length, 'keine JS-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
 await br.close(); srv.close();

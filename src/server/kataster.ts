@@ -10,11 +10,13 @@ import { xmlLesen, type XmlKnoten } from '../kern/xml';
 import { alsBenutzer, type Db } from './db';
 import { Ablehnung } from './protokoll';
 import { ortSuchen } from './wetter';
-import { ausschnittLesen, ebene, getFeatureInfo, getMap, richtwerteLesen, type Richtwert } from '../kern/grundstueckskarte';
+import { BUERO_ID } from '../module/verwaltung/beipackzettel';
+import { ausschnittLesen, bplanDienste, ebene, getFeatureInfo, getMap, getMapBei, richtwerteLesen, type Richtwert } from '../kern/grundstueckskarte';
 
 const WFS = () => process.env.ALKIS_URL ?? 'https://www.wfs.nrw.de/geobasis/wfs_nw_alkis_vereinfacht';
 const WCS = () => process.env.DGM_URL ?? 'https://www.wcs.nrw.de/geobasis/wcs_nw_dgm';
 const WMS = () => process.env.WMS_NRW_URL ?? 'https://www.wms.nrw.de';   // Kartendienste von NRW (Grundstückskarte)
+const BKG = () => process.env.BKG_URL ?? 'https://sgx.geodatenzentrum.de';   // Bund: Hinweiskarte Starkregengefahren (Entscheidung 04.12.2026)
 const EPSG = 'urn:ogc:def:crs:EPSG::25832';
 
 async function holen(adresse: string, accept: string): Promise<Buffer> {
@@ -214,10 +216,17 @@ export function katasterRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet:
   });
   app.post('/api/grundstueck/werte', { preHandler: e.nurAngemeldet }, async (req) => grundstueckWerte(e.db, req.benutzer!, wo(req)));
   app.get('/api/grundstueck/bild', { preHandler: e.nurAngemeldet }, async (req, reply) => {
-    const q = req.query as { ebene?: string; bbox?: string; b?: string; h?: string };
+    const q = req.query as { ebene?: string; bbox?: string; b?: string; h?: string; n?: string };
     const eb = ebene(String(q.ebene ?? '')), a = ausschnittLesen(String(q.bbox ?? '')), b = Number(q.b), h = Number(q.h);
     if (!eb || !a || !Number.isInteger(b) || !Number.isInteger(h) || b < 16 || h < 16 || b > 2048 || h > 2048) throw new Ablehnung('Kartenausschnitt ungültig');
-    const bild = await holen(getMap(WMS(), eb, a, b, h), eb.format);
+    let adresse: string;
+    if (eb.basis === 'bplan') {   // der n-te Dienst einer Stadt aus dem Büro
+      const t = await alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query('select bplan_dienste from o_buero where id = $1', [BUERO_ID])).rows[0]?.bplan_dienste as string | undefined);
+      const d = bplanDienste(t)[Number(q.n)];
+      if (!d) throw new Ablehnung('Diesen Kartendienst für Bebauungspläne gibt es nicht (Verwaltung → Büro → Kartendienste)');
+      adresse = getMapBei(d.adresse, d.layer, a, b, h);
+    } else adresse = getMap(eb.basis === 'bkg' ? BKG() : WMS(), eb, a, b, h);
+    const bild = await holen(adresse, eb.format);
     if (!/^(\x89PNG|\xff\xd8)/.test(bild.subarray(0, 4).toString('latin1'))) throw new Ablehnung(`${eb.quelle} liefert kein Kartenbild`);
     return reply.header('content-type', eb.format).header('cache-control', 'private, max-age=86400').send(bild);
   });
