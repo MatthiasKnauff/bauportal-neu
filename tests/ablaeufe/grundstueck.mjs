@@ -44,11 +44,14 @@ ok(/420 €\/m²/.test(werte) && /Stichtag 01\.01\.2026/.test(werte), 'Bodenrich
 ok(/Höhendienst|nicht erreichbar|Fehler/.test(werte), 'Höhe nicht da: Hinweis statt Abbruch');
 ok(await d.getByRole('checkbox', { name: /Kataster/ }).isChecked() && !(await d.getByRole('checkbox', { name: 'Luftbild' }).isChecked()), 'Kataster eingeschaltet, Luftbild aus');
 await d.locator('.gk-schicht').first().waitFor();
-ok(await d.locator('.gk-schicht').count() === 2 && (await d.locator('.gk-schicht').first().getAttribute('aria-label')) === 'Blasse Karte (Hintergrund)', 'Kataster allein: blasse Karte darunter (nie nur Leere)');
+ok(await d.locator('.gk-schicht').count() === 2 && (await d.locator('.gk-schicht').first().getAttribute('aria-label')) === 'Blasse Karte (Hintergrund)', 'ab Werk: blasse Karte unter dem Kataster');
+await d.getByRole('checkbox', { name: 'Blasse Karte (Hintergrund)' }).uncheck(); await a.waitForTimeout(400);
+ok(await d.locator('.gk-schicht').count() === 1 && (await d.locator('.gk-schicht').first().getAttribute('aria-label')) !== 'Blasse Karte (Hintergrund)', 'blasse Karte lässt sich ausschalten');
 await d.getByRole('checkbox', { name: 'Luftbild' }).check(); await a.waitForTimeout(400);
 ok(await d.locator('.gk-schicht').count() === 2 && (await d.locator('.gk-schicht').first().getAttribute('aria-label')) === 'Luftbild', 'Luftbild dazu, unter dem Kataster');
 await d.locator('.gk-wert', { hasText: 'Bodenrichtwert' }).click(); await a.waitForTimeout(400);
 ok(await d.getByRole('checkbox', { name: 'Bodenrichtwerte' }).isChecked() && await d.locator('.gk-schicht').count() === 3 && await d.getByRole('checkbox', { name: /Hochwasser/ }).count() === 1, 'Klick auf den Bodenrichtwert schaltet seine Ebene ein');
+ok(await d.locator('.gk-ebenen li', { hasText: 'Bodenrichtwerte' }).locator('.gk-legende img').count() === 0 && await d.locator('.gk-ebenen li', { hasText: 'Bodenrichtwerte' }).locator('.gk-zeichen li').count() === 2, 'Bodenrichtwerte: eigene Legende (Zonengrenze, Wert) statt der Kästchen des Dienstes');
 // verschieben und Maßstab: neue Ausschnitte, die Marke der Baustelle wandert mit
 const vorher = gefragt.filter((x) => x.includes('GetMap')).length, marke0 = await d.locator('.gk-marke').boundingBox();
 const k = await d.locator('.gk-karte').boundingBox();

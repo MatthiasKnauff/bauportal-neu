@@ -78,7 +78,7 @@ export function Karte(p: { mitte: { e: number; n: number }; marken: Marke[]; zie
     </div>
   );
 }
-/** Die Bilder von unten nach oben in der gewählten Schichtung (kern: schichten – bei Bedarf die blasse Karte darunter); Bebauungspläne:
+/** Die Bilder von unten nach oben in der gewählten Schichtung (kern: schichten – genau die eingeschalteten); Bebauungspläne:
  *  ein Bild je Dienst einer Stadt (Büro → Kartendienste). */
 const bplaene = () => bplanDienste(sicht.buero?.[BUERO_ID]?.werte.bplan_dienste);
 export const bilder = (reihe: string[], an: Set<string>, mpp: number) => schichten(reihe, an, mpp).flatMap((x) => (x.basis === 'bplan'
@@ -145,8 +145,9 @@ export function ebenenWahl(schluessel: string, vorgabe: string[]) {
           <label class="druck-haken"><input type="checkbox" checked={an().has(id)} onChange={() => schalten(id)} /> {e.titel}</label>
           <Show when={an().has(id) && nah()}><small class="still-text"> – erst näher</small></Show>
           <Show when={an().has(id) && !nah() && e.id !== 'karte' && e.id !== 'luftbild' && e.id !== 'blass'}>
-            <div class="gk-legende"><For each={legenden()}>{(l) => <img src={`/api/grundstueck/legende?${new URLSearchParams({ ebene: id, n: String(l.n), i: String(l.i) })}`} alt={`Legende ${e.titel}`} loading="lazy"
-              draggable={false} onError={(x) => { x.currentTarget.style.display = 'none'; }} />}</For></div></Show>
+            <div class="gk-legende"><Show when={e.zeichen} fallback={<For each={legenden()}>{(l) => <img src={`/api/grundstueck/legende?${new URLSearchParams({ ebene: id, n: String(l.n), i: String(l.i) })}`} alt={`Legende ${e.titel}`} loading="lazy"
+              draggable={false} onError={(x) => { x.currentTarget.style.display = 'none'; }} />}</For>}>
+              <ul class="gk-zeichen"><For each={e.zeichen}>{(z) => <li><span class="gk-z" classList={{ zahl: !!z.zahl }} style={z.linie ? { 'border-color': z.linie } : undefined}>{z.zahl ? '123' : ''}</span>{z.text}</li>}</For></ul></Show></div></Show>
         </li>; }}</For>
       <Show when={linie() === oben().length}><li class="linie-ende" aria-hidden="true" /></Show>
     </ol>;

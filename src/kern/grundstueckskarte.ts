@@ -12,11 +12,13 @@ export interface Ebene {
   bis?: number;
   /** blass gezeigt – als ruhiger Hintergrund unter farbigen Ebenen */
   blass?: boolean;
+  /** eigene Legende statt der Bilder des Dienstes – wo dieser je Layer nur leere Kästchen liefert (BORIS: 14 Layer, je ein rotes Quadrat) */
+  zeichen?: { linie?: string; zahl?: boolean; text: string }[];
 }
 /** Reihenfolge = von unten nach oben. Zuerst Kataster (Entscheidung 30.11.2026). */
 export const EBENEN: Ebene[] = [
-  // blasse Grundkarte (DTK schwarz-weiß, hell gezeigt): Hintergrund für farbige Ebenen; erscheint von selbst, wenn sonst nichts deckt
-  { id: 'blass', titel: 'Blasse Karte (Hintergrund)', dienst: '/geobasis/wms_nw_dtk', layer: 'nw_dtk_sw', format: 'image/png', durchsichtig: false, vorgabe: false, blass: true, quelle: 'Geobasis NRW, DTK' },
+  // blasse Grundkarte (DTK schwarz-weiß, hell gezeigt): Hintergrund für farbige Ebenen – eine Ebene wie jede andere, ab Werk an
+  { id: 'blass', titel: 'Blasse Karte (Hintergrund)', dienst: '/geobasis/wms_nw_dtk', layer: 'nw_dtk_sw', format: 'image/png', durchsichtig: false, vorgabe: true, blass: true, quelle: 'Geobasis NRW, DTK' },
   // Grundkarte für die Übersicht (App „Karte“): Topographische Karte, in allen Maßstäben
   { id: 'karte', titel: 'Topographische Karte', dienst: '/geobasis/wms_nw_dtk', layer: 'nw_dtk_col', format: 'image/png', durchsichtig: false, vorgabe: false, quelle: 'Geobasis NRW, DTK' },
   { id: 'luftbild', titel: 'Luftbild', dienst: '/geobasis/wms_nw_dop', layer: 'nw_dop_rgb', format: 'image/jpeg', durchsichtig: false, vorgabe: false, quelle: 'Geobasis NRW, DOP' },
@@ -27,7 +29,8 @@ export const EBENEN: Ebene[] = [
   { id: 'untergrund', titel: 'Untergrund: Bergbau, Karst, Erdbeben (500-m-Raster)', dienst: '/gd/wms_nw_inspire-gdu', layer: 'Planquadrate500m,NZ.HazardArea', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'Geologischer Dienst NRW und Bezirksregierung Arnsberg, GDU' },
   { id: 'starkregen', titel: 'Starkregen (außergewöhnliches Ereignis)', basis: 'bkg', dienst: '/wms_starkregen', layer: 'nw_tiefe_agw', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: '© GeoBasis-DE / BKG, Hinweiskarte Starkregengefahren (dl-de/by-2-0)' },
   { id: 'hochwasser', titel: 'Hochwasser HQ100', dienst: '/umwelt/HW_Gefahrenkarte', layer: 'Tiefen_Ueberflutungsgebiet_mw,Grenze_der_ueberfluteten_Gebiete_mw', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'Land NRW, Hochwassergefahrenkarte' },
-  { id: 'bodenrichtwert', titel: 'Bodenrichtwerte', dienst: '/boris/wms_nw_brw', layer: '2,3,5,6,8,9,11,12,14,15,17,18,20,21', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'BORIS-NRW' },
+  { id: 'bodenrichtwert', titel: 'Bodenrichtwerte', dienst: '/boris/wms_nw_brw', layer: '2,3,5,6,8,9,11,12,14,15,17,18,20,21', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'BORIS-NRW',
+    zeichen: [{ linie: '#d7191c', text: 'Grenze einer Bodenrichtwertzone' }, { zahl: true, text: 'Bodenrichtwert in €/m² (steht in der Zone)' }] },
   // Bebauungspläne gibt es nur je Stadt: die Dienste stehen im Büro (Verwaltung → Büro → Kartendienste), Adresse und Layer kommen von dort
   { id: 'bplan', titel: 'Bebauungspläne (Dienste der Städte)', basis: 'bplan', dienst: '', layer: '', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'Bebauungspläne der Städte – keine Rechtsauskunft' },
   { id: 'kataster', titel: 'Kataster (Flurstücke, Gebäude)', dienst: '/geobasis/wms_nw_alkis', layer: 'adv_alkis_flurstuecke,adv_alkis_gebaeude', format: 'image/png', durchsichtig: true, vorgabe: true, bis: 1.5, quelle: 'Geobasis NRW, ALKIS' },
@@ -113,13 +116,10 @@ export function getMapBei(adresse: string, layer: string, a: Ausschnitt, b: numb
 
 /** Ist die Ebene bei diesem Maßstab zu sehen? */
 export const sichtbar = (e: Ebene, mpp: number) => !e.bis || mpp <= e.bis;
-/** Die Bilder von unten nach oben: in der gewählten Reihenfolge die eingeschalteten und bei diesem Maßstab sichtbaren Ebenen; deckt keine
- *  davon (alles durchsichtig oder nichts an), liegt die blasse Karte darunter – so ist nie nur Leere zu sehen. */
-export function schichten(reihe: string[], an: Set<string>, mpp: number): Ebene[] {
-  const L = reihe.map(ebene).filter((e): e is Ebene => !!e && an.has(e.id) && sichtbar(e, mpp));
-  const deckt = L.some((e) => !e.durchsichtig);
-  return deckt ? L : [ebene('blass')!, ...L.filter((e) => e.id !== 'blass')];
-}
+/** Die Bilder von unten nach oben: in der gewählten Reihenfolge die eingeschalteten und bei diesem Maßstab sichtbaren Ebenen – genau die,
+ *  die eingeschaltet sind (die blasse Karte ist eine Ebene wie jede andere und lässt sich ausschalten, 04.12.2026). */
+export const schichten = (reihe: string[], an: Set<string>, mpp: number): Ebene[] =>
+  reihe.map(ebene).filter((e): e is Ebene => !!e && an.has(e.id) && sichtbar(e, mpp));
 /** Reihenfolge aus dem Gespeicherten: bekannte Ebenen in dieser Folge, neue (später dazugekommene) an ihrer Stelle ab Werk. */
 export function reiheLesen(gemerkt: unknown): string[] {
   const g = Array.isArray(gemerkt) ? gemerkt.filter((x): x is string => typeof x === 'string' && !!ebene(x)) : [];

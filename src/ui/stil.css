@@ -2600,6 +2600,9 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .gk-ebenen > li > label { flex: 1; min-width: 0; }
 .gk-legende { flex-basis: 100%; padding: calc(2 * var(--px)) 0 calc(4 * var(--px)) calc(18 * var(--px)); }
 .gk-legende img { display: block; max-width: 100%; height: auto; }
+.gk-zeichen { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(3 * var(--px)); }
+.gk-zeichen li { display: flex; align-items: center; gap: calc(6 * var(--px)); }
+.gk-z { flex: none; width: calc(26 * var(--px)); height: calc(14 * var(--px)); border: calc(2 * var(--px)) solid transparent; font-size: .75em; font-weight: 600; text-align: center; line-height: calc(10 * var(--px)); }
 .gk-schicht { position: absolute; inset: 0; pointer-events: none; }
 .gk-schicht.blass { opacity: .45; }
 .gk-kachel { position: absolute; width: 256px; height: 256px; max-width: none; user-select: none; }
