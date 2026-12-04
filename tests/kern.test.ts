@@ -3468,6 +3468,16 @@ test('PDF-Editor verbinden: Prüfzahl, Schlüssel genau einmal, nur Editor-Wege,
     assert.deepEqual((await app.inject({ method: 'GET', url: '/pdfeditor/konto', headers: auth })).json(), { wer: leitung.name });
     const projekte = ((await app.inject({ method: 'GET', url: '/pdfeditor/konto/projekte', headers: auth })).json() as { projekte: { id: string; nummer: string }[] }).projekte;
     assert.ok(projekte.some((x) => x.id === p && x.nummer === '2026-07'));
+    // Pläne wie in „Pläne“: neuester Stand zuerst, ältere dahinter, PDFs ohne Plannummer und Fotos nicht (gespeicherte Dateiliste)
+    await tun(db, SYSTEM, { objekt: 'ablage', art: 'aendern', objektId: '00000000-0000-4000-8000-0000000ab1a6', werte: { freigabe: '//srv/projekte' } });
+    const datei = (pfad: string, geaendert = '2026-11-01T10:00:00') => ({ pfad, geaendert, groesse: 100 });
+    await db.query('insert into kern_ordnerliste (ordner, stand, daten) values ($1, now(), $2)', ['Haus B', JSON.stringify({ dateien: [
+      datei('9. Pläne/A526 5.1.1.2 Grundriss EG.pdf'), datei('9. Pläne/A526 5.1.1.2 INDEX B Grundriss EG neu.pdf', '2026-11-20T10:00:00'),
+      datei('9. Pläne/A526 ELT 5.1.1.3 Elektro OG.pdf'), datei('9. Pläne/Baustelleneinrichtung.pdf'), datei('Fotos/A526 5.1.9.9 Foto.pdf')] })]);
+    const plR = await app.inject({ method: 'GET', url: `/pdfeditor/konto/plaene?projekt=${p}`, headers: auth }); assert.equal(plR.statusCode, 200, plR.body);
+    const pl = (plR.json() as { plaene: { nr: string; staende: { index: string; pfad: string }[] }[] }).plaene;
+    assert.deepEqual(pl.map((x) => [x.nr, x.staende.map((st) => st.index)]).sort(), [['5.1.1.2', ['B', '']], ['5.1.1.3', ['']]]);
+    assert.equal(pl.find((x) => x.nr === '5.1.1.2')!.staende[0]!.pfad, '9. Pläne/A526 5.1.1.2 INDEX B Grundriss EG neu.pdf');
     // Plan öffnen: dieselbe Adresse wie beim Knopf, Striche kommen unter der Person an
     const o = (await app.inject({ method: 'POST', url: '/pdfeditor/konto/oeffnen', headers: auth, payload: { projekt: p, pfad: 'Pläne/Ansicht Nord.pdf' } })).json() as { adresse: string };
     const a = new URL(o.adresse), d = (await app.inject({ method: 'GET', url: a.pathname + a.search })).json() as { name: string; striche: string };
