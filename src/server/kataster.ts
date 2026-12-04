@@ -5,6 +5,7 @@
 import { inflateSync } from 'node:zlib';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { KENNUNG } from '../kern/modell';
+import { geoAusUtm32, umgebungAus, type UmgebungsTeil } from '../kern/umgebung';
 import { flurstueckeDerBaustelle, flurstueckeLesen, inNrw, katasterWerte, utm32, type Flurstueck } from '../kern/kataster';
 import { xmlLesen, type XmlKnoten } from '../kern/xml';
 import { alsBenutzer, type Db } from './db';
@@ -18,6 +19,7 @@ const WFS = () => process.env.ALKIS_URL ?? 'https://www.wfs.nrw.de/geobasis/wfs_
 const WCS = () => process.env.DGM_URL ?? 'https://www.wcs.nrw.de/geobasis/wcs_nw_dgm';
 const WMS = () => process.env.WMS_NRW_URL ?? 'https://www.wms.nrw.de';   // Kartendienste von NRW (Grundstückskarte)
 const BKG = () => process.env.BKG_URL ?? 'https://sgx.geodatenzentrum.de';   // Bund: Hinweiskarte Starkregengefahren (Entscheidung 04.12.2026)
+const LOD2 = () => process.env.LOD2_URL ?? 'https://ogc-api.nrw.de/3dg/v1';   // 3D-Gebäudemodell LoD2 von Geobasis NRW (Umgebung im 3D-Modell)
 const EPSG = 'urn:ogc:def:crs:EPSG::25832';
 
 async function holen(adresse: string, accept: string): Promise<Buffer> {
@@ -278,6 +280,26 @@ export function katasterRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet:
     return { e: Math.round(b.e * 100) / 100, n: Math.round(b.n * 100) / 100 };
   });
   app.post('/api/grundstueck/werte', { preHandler: e.nurAngemeldet }, async (req) => grundstueckWerte(e.db, req.benutzer!, wo(req)));
+  // Umgebung im 3D-Modell (Entscheidung 04.12.2026): die LoD2-Gebäude bis 80 m um die Baustelle als Dreiecke (kern/umgebung) – hinaus gehen
+  // nur Koordinaten; gemerkt je Punkt, solange der Server läuft
+  const umgebungen = new Map<string, Promise<UmgebungsTeil[]>>();
+  app.post('/api/grundstueck/umgebung', { preHandler: e.nurAngemeldet }, async (req) => {
+    const p = await punktVon(e.db, req.benutzer!, wo(req));
+    const k = `${Math.round(p.e)}|${Math.round(p.n)}`;
+    if (!umgebungen.has(k)) {
+      const laden = (async () => {
+        const boden = await hoehe(p.e, p.n).catch(() => null);
+        const a = geoAusUtm32(p.e - 80, p.n - 80), b = geoAusUtm32(p.e + 80, p.n + 80);
+        const u = `${LOD2()}/collections/building/items?f=cityjson&limit=1000&bbox=${[a.lon, a.lat, b.lon, b.lat].map((x) => x.toFixed(6)).join(',')}`;
+        const j = JSON.parse((await holen(u, 'application/city+json, application/json')).toString('utf8'));
+        // ohne Geländehöhe: die tiefste Grundfläche ringsum als Gelände
+        const tief = boden ?? Math.min(...(j.vertices as number[][]).map((v) => v[2]! * (j.transform?.scale?.[2] ?? 1) + (j.transform?.translate?.[2] ?? 0)));
+        return umgebungAus(j, p, tief);
+      })();
+      umgebungen.set(k, laden); laden.catch(() => umgebungen.delete(k));
+    }
+    return { teile: await umgebungen.get(k)!, quelle: 'Geobasis NRW, 3D-Gebäudemodell LoD2 – Datenlizenz Deutschland Zero 2.0' };
+  });
   // Links aus den Karten (Wunsch 04.12.2026): an der Stelle je eingeschalteter Ebene die Sachabfrage (HTML) – was darin verlinkt ist
   // (z. B. das PDF eines Bebauungsplans), kommt als Link zurück; Ebenen ohne Antwort fallen still weg
   app.post('/api/grundstueck/links', { preHandler: e.nurAngemeldet }, async (req) => {

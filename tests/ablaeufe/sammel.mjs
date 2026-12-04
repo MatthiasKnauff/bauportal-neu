@@ -1,5 +1,19 @@
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
+import http from 'node:http';
+// Attrappe für Ortssuche und LoD2 (Umgebung im 3D): ein Nachbarhaus 10 × 10 m, rund 25 m östlich der Baustelle – läuft nur für diese
+// Prüfung (sonst bekämen auch Wetter, Kataster … Antworten, und Hinweise lägen über dem 3D-Bild)
+const lod2 = [];
+const srv = http.createServer((q, r) => {
+  const u = new URL(q.url, 'http://x'); r.setHeader('content-type', 'application/json');
+  if (u.pathname === '/search') return r.end(JSON.stringify([{ lat: '51.4556', lon: '7.0116', address: { 'ISO3166-2-lvl4': 'DE-NW' } }]));
+  if (u.pathname.startsWith('/3dg/collections/building/items')) { lod2.push(u.search);
+    const v = []; for (const z of [80, 88]) for (const [x, y] of [[0, 0], [1.4e-4, 0], [1.4e-4, 9e-5], [0, 9e-5]]) v.push([7.0116 + 3.6e-4 + x, 51.4556 + y, z]);
+    const f = (...k) => [k];
+    return r.end(JSON.stringify({ type: 'CityJSON', version: '1.1', vertices: v, CityObjects: { nachbar: { type: 'Building', geometry: [{ type: 'Solid', lod: '2',
+      boundaries: [[f(0, 3, 2, 1), f(4, 5, 6, 7), f(0, 1, 5, 4), f(1, 2, 6, 5), f(2, 3, 7, 6), f(3, 0, 4, 7)]] }] } } })); }
+  r.statusCode = 404; r.end();
+});
 const zu = async (s, n) => { await s.locator('.kopf .marke').click(); await s.locator('.kachel').filter({ has: s.locator('strong', { hasText: new RegExp('^' + (n === 'Projekte' ? 'Verwaltung' : n) + '$') }) }).click(); if (n === 'Projekte') await s.getByRole('tab', { name: 'Projekte', exact: true }).click(); };
 const B = 'http://localhost:8000', I = readFileSync('/tmp/pruef/ifc.txt', 'utf8').trim();
 const br = await chromium.launch(); const fehler = [];
@@ -59,6 +73,14 @@ const L = a.locator('.platz-links');
 const feldKnopf = (t) => L.locator('.filter-feld .auswahlliste-knopf', { hasText: new RegExp('^' + t) });
 const knoepfe = async () => (await L.locator('.filter-feld').allInnerTexts()).map((x) => x.replace(/[▾\s]+$/, '').trim());
 ok(await feldKnopf('Bauteilart').count() === 1, 'Sammelfilter links im 3D: Knopf Bauteilart – ' + (await knoepfe()).join(', '));
+// Umgebung (Entscheidung 04.12.2026): Nachbarhäuser aus LoD2 grau dazu – geladen erst beim Einschalten. Nach der Strg-Klick-Suche: das Testmodell hat zwei
+// Wände in derselben Ebene, welche ein Klick trifft, kippt bei jedem neuen Bild – die Strg-Klick-Suche oben soll davon unberührt bleiben
+{ await new Promise((x) => srv.listen(8096, x)); const k = a.getByRole('button', { name: 'Umgebung' }); ok(await k.count() === 1 && lod2.length === 0, '3D: Knopf „Umgebung“, noch nichts geladen');
+  await k.click(); await a.waitForTimeout(1500);
+  const t = await (await a.request.post(B + '/api/grundstueck/umgebung', { data: { projekt: (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.projekt.find((x) => /Musterprojekt/.test(x.werte.name)).id } })).json();
+  ok(lod2.length >= 1 && /bbox=/.test(lod2[0]) && await a.getByRole('button', { name: 'Umgebung' }).getAttribute('aria-pressed') === 'true' && t.teile?.length === 1 && t.teile[0].i.length === 36,
+    `3D: Umgebung geladen und eingeschaltet (${lod2.length} Abfrage, ${t.teile?.length} Haus, ${(t.teile?.[0]?.i.length ?? 0) / 3} Dreiecke)`);
+  await a.getByRole('button', { name: 'Umgebung' }).click(); srv.close(); }
 await a.getByRole('tab', { name: 'Bauteile', exact: true }).click();
 await a.locator(Z, { hasText: 'Außenwand Nord' }).waitFor();
 const vorher = await a.locator(Z).count();

@@ -6,6 +6,7 @@ import { BAUTEILARTEN } from '../module/gebaeudemodell/beipackzettel';
 import type { Mitte } from './baukasten/anpassung';
 import { Ansicht3d, type Faerbung, type Netz } from './baukasten/ansicht3d';
 import { sicht } from './unterbau/abgleich';
+import { ruf } from './unterbau/api';
 
 const ARTFARBE: Record<string, string> = {
   aussenwand: '#d9c7a7', innenwand: '#ece8df', decke: '#b9b6ad', dach: '#8a5a44', bodenplatte: '#8f8b82', fundament: '#6f6b63',
@@ -51,6 +52,11 @@ export function Gebaeude3d(p: Mitte) {
   // Sammelfilter links (UND, ODER, NICHT): das Modell zeigt nur, was er durchlässt – Teile ohne eigenes Bauteil nur ungefiltert
   const gefiltert = createMemo(() => (p.zeilen().length === p.alle().length ? null : new Set(p.zeilen().map((z) => String(z.werte.kennung ?? '')))));
   const zeigen = (k: string) => { const g = gefiltert(); return !g || g.has(k); };
+  // Umgebung (Entscheidung 04.12.2026): die Nachbarhäuser aus LoD2 rund um die Baustelle des Projekts – das Modell steht mit der Mitte seines
+  // Grundrisses auf dem Punkt der Baustelle, Norden oben
+  const projekt = () => String(sicht.version?.[version()]?.werte.projekt ?? p.fest().projekt ?? '');
+  const umgebung = { quelle: 'Geobasis NRW, 3D-Gebäudemodell LoD2',
+    laden: async () => (await ruf<{ teile: Netz['elemente'] }>('/api/grundstueck/umgebung', { projekt: projekt() })).teile };
   const artTitel = (a: unknown) => BAUTEILARTEN.find((x) => x.wert === a)?.titel ?? '';
   const faerbungen: Faerbung[] = [
     { key: 'art', titel: 'Bauteilart', farbe: (k) => ARTFARBE[String(bt(k)?.werte.art ?? '')] ?? null,
@@ -71,7 +77,7 @@ export function Gebaeude3d(p: Mitte) {
               <p class="still-text">Die 3D-Ansicht entsteht aus dem Plan: „IFC einlesen“ im Menüband. Nach dem Einlesen rechnet der IFC-Dienst sie nebenher – sie erscheint dann hier von selbst.</p>
             </div>
           </Show>}>
-          {(n) => <Ansicht3d netz={n} faerbungen={faerbungen} gewaehlt={gewaehlt} onWahl={wahl} info={info} zeigen={zeigen} />}
+          {(n) => <Ansicht3d netz={n} faerbungen={faerbungen} gewaehlt={gewaehlt} onWahl={wahl} info={info} zeigen={zeigen} umgebung={projekt() ? umgebung : undefined} />}
         </Show>
       </Show>
     </div>

@@ -12,7 +12,7 @@ export interface Netz {
 export interface Faerbung { key: string; titel: string; farbe: (k: string, t: string) => string | null; legende: [string, string][] }
 
 const ART_FARBE: Record<string, string> = { w: '#ece8df', f: '#9cc3e0', d: '#a7805a', s: '#c9c6bd', r: '#5a5d66', x: '#b3afa5' };
-const BLASS = '#e4e2dc', WAHL = '#7b4fd6';
+const BLASS = '#e4e2dc', WAHL = '#7b4fd6', UMGEBUNG = '#cdc9c1';
 const rgb = (h: string) => { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255] as const; };
 
 // ---------- kleine Matrixrechnung (Spalten zuerst, wie WebGL) ----------
@@ -49,6 +49,9 @@ export function Ansicht3d(p: {
   onWahl: (k: string | null, dazu: boolean) => void;
   info?: (k: string) => string;
   zeigen?: (k: string) => boolean;   // Stellschraube: nur diese Bauteile zeigen (z. B. nach dem Sammelfilter), die übrigen ausgeblendet
+  /** Stellschraube: Umgebung (z. B. Nachbarhäuser aus LoD2) – Knopf „Umgebung“, geladen beim ersten Einschalten; Punkte in cm bezogen auf die
+   *  Mitte des Grundrisses auf Geländehöhe (x Ost, y Nord, z oben), grau, nicht wählbar */
+  umgebung?: { laden: () => Promise<Netz['elemente']>; quelle: string };
 }) {
   let feld!: HTMLDivElement, leinwand!: HTMLCanvasElement;
   const [faerbung, setFaerbung] = createSignal(p.faerbungen[0]?.key ?? '');
@@ -58,6 +61,16 @@ export function Ansicht3d(p: {
   const [breit, setBreit] = createSignal(0);   // Bauteile waagerecht auseinander: jedes um seinen Abstand von der Mitte weiter nach außen
   const [zeige, setZeige] = createSignal<string | null>(null);   // Bauteil unter der Maus bzw. zuletzt gewählt
   const [fehler, setFehler] = createSignal('');
+  const [umgebungAn, setUmgebungAn] = createSignal(false);
+  const [umgebungTeile, setUmgebungTeile] = createSignal<Netz['elemente'] | null>(null);
+  const [umgebungLaedt, setUmgebungLaedt] = createSignal(false);
+  const umgebungSchalten = async () => {
+    if (umgebungAn()) { setUmgebungAn(false); return; }
+    setUmgebungAn(true);
+    if (umgebungTeile() || !p.umgebung) return;
+    setUmgebungLaedt(true);
+    try { setUmgebungTeile(await p.umgebung.laden()); } catch (e) { setUmgebungAn(false); setFehler((e as Error).message); } finally { setUmgebungLaedt(false); }
+  };
   const stockNr = new Map(p.netz.geschosse.map((g, i) => [g.k, i]));
 
   onMount(() => {
@@ -76,15 +89,15 @@ export function Ansicht3d(p: {
     if (!isFinite(lo[0]!)) { setFehler('Im Plan ist keine Geometrie.'); return; }
     const mitte = lo.map((x, k) => (x + hi[k]!) / 2), groesse = Math.max(hi[0]! - lo[0]!, hi[1]! - lo[1]!, hi[2]! - lo[2]!, 1);
 
-    const teil = (glas: boolean): Teil => {
-      const els = p.netz.elemente.map((e, n) => ({ e, n })).filter(({ e }) => (e.t === 'f') === glas);
+    const teil = (glas: boolean): Teil => teilAus(p.netz.elemente.map((e, n) => ({ e, n })).filter(({ e }) => (e.t === 'f') === glas), (v) => v, true);
+    const teilAus = (els: { e: Netz['elemente'][number]; n: number }[], lage: (v: number, achse: number) => number, waehlbar: boolean): Teil => {
       const zahl = els.reduce((s, { e }) => s + e.i.length, 0);
       const pos = new Float32Array(zahl * 3), norm = new Float32Array(zahl * 3), id = new Float32Array(zahl * 3), stock = new Float32Array(zahl), weg = new Float32Array(zahl * 2);
       const bereiche: Teil['bereiche'] = [];
       let w = 0;
       for (const { e, n } of els) {
-        const von = w, s = stockNr.get(e.g) ?? 0, nr = n + 1;
-        const punkt = (i: number) => [e.v[i * 3]! / 100 - mitte[0]!, e.v[i * 3 + 2]! / 100 - mitte[1]!, -e.v[i * 3 + 1]! / 100 - mitte[2]!];
+        const von = w, s = stockNr.get(e.g) ?? 0, nr = waehlbar ? n + 1 : 0;
+        const punkt = (i: number) => [lage(e.v[i * 3]!, 0) / 100 - mitte[0]!, lage(e.v[i * 3 + 2]!, 2) / 100 - mitte[1]!, -lage(e.v[i * 3 + 1]!, 1) / 100 - mitte[2]!];
         // Mitte des Bauteils im Grundriss – so weit wandert es beim waagerechten Auseinanderziehen nach außen
         let mx = 0, mz = 0; const nv = e.v.length / 3; for (let i = 0; i < nv; i++) { const q = punkt(i); mx += q[0]!; mz += q[2]!; }
         mx /= nv || 1; mz /= nv || 1;
@@ -105,6 +118,19 @@ export function Ansicht3d(p: {
       return { n: w, pos: puffer(pos), norm: puffer(norm), farbe: f, id: puffer(id), stock: puffer(stock), weg: puffer(weg), farben, bereiche };
     };
     const teile = [teil(false), teil(true)];
+    // Umgebung (ohne Nummer: nicht wählbar): x/y um die Mitte des Grundrisses, z ab der Unterkante des Modells (Gelände)
+    const lageUmgebung = (v: number, achse: number) => (achse === 0 ? v + mitte[0]! * 100 : achse === 1 ? v - mitte[2]! * 100 : v + lo[1]! * 100);
+    let umgebungTeil: Teil | null = null;
+    createEffect(() => {
+      const l = umgebungTeile();
+      if (l && !umgebungTeil) {
+        umgebungTeil = teilAus(l.map((e, n) => ({ e, n })), lageUmgebung, false);
+        const [r, g, bl] = rgb(UMGEBUNG);
+        for (let i = 0; i < umgebungTeil.n; i++) umgebungTeil.farben.set([r, g, bl, 1], i * 4);
+        gl.bindBuffer(gl.ARRAY_BUFFER, umgebungTeil.farbe); gl.bufferSubData(gl.ARRAY_BUFFER, 0, umgebungTeil.farben);
+      }
+      umgebungAn(); zeichnen();
+    });
 
     // Farben je Bauteil: Färbung, Auswahl, ausgeblendet (Alpha 0)
     const faerben = () => {
@@ -143,6 +169,7 @@ export function Ansicht3d(p: {
       const l = [0.35, 0.8, 0.5], ll = Math.hypot(...l); gl.uniform3f(u('u_licht'), l[0]! / ll, l[1]! / ll, l[2]! / ll);
       gl.disable(gl.BLEND); gl.depthMask(true);
       binden(teile[0]!); if (teile[0]!.n) gl.drawArrays(gl.TRIANGLES, 0, teile[0]!.n);
+      if (umgebungTeil?.n && umgebungAn()) { binden(umgebungTeil); gl.drawArrays(gl.TRIANGLES, 0, umgebungTeil.n); }
       if (!pick) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); }
       binden(teile[1]!); if (teile[1]!.n) gl.drawArrays(gl.TRIANGLES, 0, teile[1]!.n);
       gl.depthMask(true);
@@ -230,6 +257,8 @@ export function Ansicht3d(p: {
         <Show when={p.netz.elemente.length > 1}>
           <label class="ansicht3d-regler" title="Wände und Bauteile waagerecht auseinanderziehen">⇔ <input type="range" min="0" max="1" step="0.05" value={breit()} aria-label="Bauteile waagerecht auseinander" onInput={(e) => setBreit(Number(e.currentTarget.value))} /></label>
         </Show>
+        <Show when={p.umgebung}><button type="button" class="chip" aria-pressed={umgebungAn()} classList={{ aktiv: umgebungAn() }} disabled={umgebungLaedt()}
+          title={`Nachbarhäuser grau dazu – ${p.umgebung!.quelle}`} onClick={() => void umgebungSchalten()}>{umgebungLaedt() ? 'Umgebung wird geladen …' : 'Umgebung'}</button></Show>
         <button type="button" class="chip" title="Blick wie beim Öffnen" onClick={() => zuruecksetzen()}>⟲ Ansicht</button>
       </div>
       <Show when={p.faerbungen.length}>
