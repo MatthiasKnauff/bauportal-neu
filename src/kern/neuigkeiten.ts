@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-04-handy-projektwahl', zeit: '2026-12-04T02:10', stand: 'NEU', titel: 'Handy: Projekte nur wählen',
+  { id: '2026-12-04-handy-projektwahl', zeit: '2026-12-04T02:10', stand: '3ed4d0f', titel: 'Handy: Projekte nur wählen',
     text: 'Am Handy legt die Projektwahl keine Projekte mehr an und bearbeitet keine (kein „Neues Projekt“, kein ✎) – wie bisher nur wählen und Favoriten setzen. Anlegen und Bearbeiten gibt es am Rechner.' },
   { id: '2026-12-04-bauantrag-vier', zeit: '2026-12-04T02:00', stand: '26a1017', app: 'bauantrag', ansicht: 'verfahren', titel: 'Bauantrag in vier Schritten',
     text: 'Der Ablauf oben folgt jetzt der Arbeit: 1 Formulare wählen · 2 Ausfüllen (darin Beteiligte, Grundstück, Vorhaben & Kenndaten, Angaben der Vordrucke – als eigene Leiste über den Angaben) · 3 Dokumente (Bauvorlagen) · 4 Ausdruck (Prüfen, Ausfertigungen, Anschreiben, PDF). Rot mit Zahl, wo Pflichtangaben fehlen; links dieselbe Gliederung.' },
