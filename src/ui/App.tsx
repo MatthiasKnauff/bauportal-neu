@@ -391,7 +391,7 @@ function Portal() {
     const P = handyPlus(), L = plaetze().filter((k) => !P || k !== modulId()).slice(0, P ? 4 : 5);
     return P ? [...L.slice(0, Math.ceil(L.length / 2)), '+', ...L.slice(Math.ceil(L.length / 2))] : L;
   };
-  const platzTitel = (k: string) => (k === 'start' ? 'Start' : k === 'suche' ? 'Suche' : (module().find((m) => m.modul.id === k)?.modul.name ?? k).replace(/ und .*$/, ''));
+  const platzTitel = (k: string) => (k === 'start' ? 'Start' : k === 'suche' ? 'Suche' : (module().find((m) => m.modul.id === k)?.modul.name ?? k).replace(/ (und|&) .*$/, ''));   // „Post & Vorgänge“ → „Post“ wie bisher
 
   const taste = (e: KeyboardEvent) => {
     const ziel = e.target as HTMLElement;

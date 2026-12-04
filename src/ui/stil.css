@@ -2625,7 +2625,7 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .gk-zeichen li { display: flex; align-items: center; gap: calc(6 * var(--px)); }
 .gk-z { flex: none; width: calc(26 * var(--px)); height: calc(14 * var(--px)); border: calc(2 * var(--px)) solid transparent; font-size: .75em; font-weight: 600; text-align: center; line-height: calc(10 * var(--px)); }
 .gk-schicht { position: absolute; inset: 0; pointer-events: none; }
-.gk-ebenen > li > label.gk-deck { flex: 1 0 100%; display: flex; align-items: center; gap: calc(6 * var(--px)); margin: 0 0 2px calc(38 * var(--px)); } .gk-deck input { flex: 1; max-width: calc(180 * var(--px)); } .gk-deck small { white-space: nowrap; }
+.gk-ebenen > li > label.gk-deck { flex: 1 0 100%; box-sizing: border-box; display: flex; align-items: center; gap: calc(6 * var(--px)); margin: 0 0 2px; padding-left: calc(38 * var(--px)); } .gk-deck input { flex: 1; max-width: calc(180 * var(--px)); } .gk-deck small { white-space: nowrap; }
 .gk-kachel { position: absolute; width: 256px; height: 256px; max-width: none; user-select: none; }
 .gk-karte { position: relative; flex: 1; min-height: calc(380 * var(--px)); overflow: hidden; border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: var(--still-hell); cursor: grab; touch-action: none; user-select: none; }
 .gk-karte:active { cursor: grabbing; }
