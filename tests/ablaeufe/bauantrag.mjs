@@ -93,14 +93,14 @@ ok(((await S()).vordruck_angabe ?? []).some((x) => x.werte.schluessel === 'a:anz
 ok(await a.locator('.ba-weiter').getByRole('button', { name: /Statistikbogen ›/ }).count() === 1, 'unten: weiter zum nächsten Schritt');
 // Statistikbogen (Wunsch 03.12.2026): Frage für Frage mit Hinweis, Antwort als Angabe im Vordruck, Übersicht zum Abschreiben
 await teil(/Statistikbogen/); await a.waitForTimeout(500);
-{ const st = a.locator('.st-bogen');
-  ok(/Wirtschaftliche Zuordnung/.test(await st.locator('.st-frage h4').innerText()) && await st.locator('.st-hinweis').count() === 1, 'Statistikbogen: erste Frage mit Ausfüllhinweis');
+{ const st = a.locator('.stb-bogen');
+  ok(/Wirtschaftliche Zuordnung/.test(await st.locator('.stb-frage h4').innerText()) && await st.locator('.stb-hinweis').count() === 1, 'Statistikbogen: erste Frage mit Ausfüllhinweis');
   await st.getByRole('radio', { name: /privater Haushalt/ }).click(); await a.waitForTimeout(1000);
   ok(((await S()).vordruck_angabe ?? []).some((x) => x.werte.schluessel === 'statistik:6' && x.werte.wert === '7'), 'Antwort gilt als Angabe fürs Projekt (statistik:6 = 7)');
   await st.getByRole('button', { name: 'Weiter ›' }).click(); await a.waitForTimeout(300);
-  ok(/Gebäude umfasst/.test(await st.locator('.st-frage h4').innerText()), 'Weiter: nächste Frage');
+  ok(/Gebäude umfasst/.test(await st.locator('.stb-frage h4').innerText()), 'Weiter: nächste Frage');
   await st.getByText('Übersicht zum Abschreiben').first().click(); await a.waitForTimeout(300);
-  ok(/7 · privater Haushalt/.test(await st.locator('.st-tabelle').innerText()), 'Übersicht: Antwort mit Schlüssel zum Abschreiben');
+  ok(/7 · privater Haushalt/.test(await st.locator('.stb-tabelle').innerText()), 'Übersicht: Antwort mit Schlüssel zum Abschreiben');
   await a.screenshot({ path: '/tmp/pruef/statistik.png' });
   ok(await a.locator('.ba-weiter').getByRole('button', { name: /Bauvorlagen & Dokumente ›/ }).count() === 1, 'Statistikbogen: weiter zu den Bauvorlagen'); }
 await teil(/Angaben der Vordrucke/); await a.waitForTimeout(500);

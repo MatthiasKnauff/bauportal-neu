@@ -951,7 +951,7 @@ function Statistikbogen(p: Mitte): JSX.Element {
     : f.art === 'mehrfach' ? { name: 'wert', titel: f.titel, art: 'mehrfach', optionen: f.optionen!.map(([k, t]) => ({ wert: k, titel: t })) }
     : f.art === 'zahl' ? { name: 'wert', titel: f.einheit ? `${f.titel} (${f.einheit})` : f.titel, art: 'zahl' } : { name: 'wert', titel: f.titel, art: 'text' });
   const raeume = (f: StatFrage, wert: string, setze: (w: string) => void, titel?: string) => { const r = raeumeLesen(wert); return (
-    <fieldset class="st-raeume"><legend>{titel ?? 'Wohnungen mit … Räumen'}</legend>
+    <fieldset class="stb-raeume"><legend>{titel ?? 'Wohnungen mit … Räumen'}</legend>
       <For each={RAUMZAHLEN}>{(k) => <FeldEingabe feld={{ name: `r${k}`, titel: k === 7 ? '7 und mehr' : String(k), art: 'zahl', kartenBreite: 1 }} wert={r[k] ?? null} gesperrt={gesperrt()}
         onWert={(w) => setze(raeumeText({ ...r, [k]: typeof w === 'number' ? w : null }))} />}</For></fieldset>); };
   const eingabe = (f: StatFrage) => {
@@ -959,8 +959,8 @@ function Statistikbogen(p: Mitte): JSX.Element {
     if (f.art === 'raeume') return raeume(f, e(), (w) => setzen(f.nr, w));
     if (f.art === 'altneu' || f.art === 'raeume_altneu') { const [a, n] = altNeuLesen(e()); const setz = (i: 0 | 1, w: string) => setzen(f.nr, i ? `${a}|${w}` : `${w}|${n}`);
       return f.art === 'altneu'
-        ? <div class="st-altneu"><For each={[0, 1] as const}>{(i) => <FeldEingabe feld={{ name: `w${i}`, titel: `${i ? 'nachher' : 'vorher'} (${f.einheit})`, art: 'zahl' }} wert={(i ? n : a) ? Number(i ? n : a) : null} gesperrt={gesperrt()} onWert={(w) => setz(i, w === null ? '' : String(w))} />}</For></div>
-        : <div class="st-altneu">{raeume(f, a, (w) => setz(0, w), 'vorher: Wohnungen mit … Räumen')}{raeume(f, n, (w) => setz(1, w), 'nachher: Wohnungen mit … Räumen')}</div>; }
+        ? <div class="stb-altneu"><For each={[0, 1] as const}>{(i) => <FeldEingabe feld={{ name: `w${i}`, titel: `${i ? 'nachher' : 'vorher'} (${f.einheit})`, art: 'zahl' }} wert={(i ? n : a) ? Number(i ? n : a) : null} gesperrt={gesperrt()} onWert={(w) => setz(i, w === null ? '' : String(w))} />}</For></div>
+        : <div class="stb-altneu">{raeume(f, a, (w) => setz(0, w), 'vorher: Wohnungen mit … Räumen')}{raeume(f, n, (w) => setz(1, w), 'nachher: Wohnungen mit … Räumen')}</div>; }
     const wert = (): Wert => { const w = e() || v()?.wert || ''; return f.art === 'zahl' ? (w === '' ? null : Number(w)) : w || null; };
     return <FeldEingabe feld={feldVon(f)} ohneBeschriftung wert={wert()} herkunft={!e() && v() ? v()!.herkunft : undefined} gesperrt={gesperrt()} ohneKi
       onWert={(w) => setzen(f.nr, w === null || w === undefined ? '' : String(w))} />;
@@ -969,7 +969,7 @@ function Statistikbogen(p: Mitte): JSX.Element {
   return (
     <div class="blatt frei ba-schritt">
       <TeileLeiste {...p} schritt="statistik" />
-      <section class="karte ba-ang st-bogen">
+      <section class="karte ba-ang stb-bogen">
         <h3 class="ba-k-titel">Statistikbogen<small class="still-text">Erhebungsbogen zur Baugenehmigung (Hochbaustatistik) – Frage für Frage</small></h3>
         <div class="ang-kopf">
           <span class="ba-chip">{fragen().length} Fragen</span>
@@ -979,33 +979,33 @@ function Statistikbogen(p: Mitte): JSX.Element {
           <a class="knopf klein still" href={STATISTIK_ONLINE} target="_blank" rel="noopener" title="Online-Formular der Statistischen Ämter (Land wählen) – die Übersicht hier zum Abschreiben daneben legen">Statistische Ämter öffnen ↗</a>
         </div>
         <Show when={entfaellt()}><p class="still-text">Der Erhebungsbogen ist bei den Bauvorlagen auf „entfällt“ gestellt – die Fragen bleiben trotzdem ausfüllbar.</p></Show>
-        <div class="st-raster">
+        <div class="stb-raster">
           <Seitenliste name="Fragen des Statistikbogens" abschnitte={abschnitte()} aktiv={nr() === 'uebersicht' ? 'uebersicht' : String(frage()?.nr ?? '')} onWahl={(id) => { setNr(id === 'uebersicht' ? 'uebersicht' : Number(id)); setKi(null); }} />
           <Show when={frage()} keyed fallback={
-            <div class="st-frage">
+            <div class="stb-frage">
               <h4>Übersicht zum Abschreiben</h4>
               <p class="still-text">Die Antworten in der Reihenfolge des Bogens – mit dem Schlüssel, den das Online-Formular und der Papierbogen verwenden. Auf den leeren Bogen setzt sie „Platzieren …“ unter „Angaben der Vordrucke“.</p>
-              <table ref={spaltenZiehbar('bauantrag.statistik')} class="ang-tabelle st-tabelle"><thead><tr><th>Nr.</th><th>Frage</th><th>Antwort</th><th /></tr></thead>
+              <table ref={spaltenZiehbar('bauantrag.statistik')} class="ang-tabelle stb-tabelle"><thead><tr><th>Nr.</th><th>Frage</th><th>Antwort</th><th /></tr></thead>
                 <tbody><For each={fragen()}>{(f) => { const t = () => antwortText(f, wirksam()[f.nr]); return (
                   <tr classList={{ 'ang-offen': !t() }}><td>{f.nr}</td><td>{f.titel}</td><td>{t() || <span class="still-text">offen</span>}</td>
                     <td><Show when={t()}><button type="button" class="knopf klein still" title="Antwort kopieren" aria-label={`Antwort ${f.nr} kopieren`} onClick={() => kopieren(t())}>⧉</button></Show></td></tr>); }}</For></tbody></table>
             </div>}>{(f) => (
-            <div class="st-frage">
-              <h4><span class="st-nr">{f.nr}</span>{f.titel}</h4>
-              <p class="st-hinweis">{f.hinweis}</p>
+            <div class="stb-frage">
+              <h4><span class="stb-nr">{f.nr}</span>{f.titel}</h4>
+              <p class="stb-hinweis">{f.hinweis}</p>
               {eingabe(f)}
               <Show when={!eigen()[f.nr] && vor()[f.nr]}>{(v) => <p class="still-text klein-text">Grau: Vorschlag aus {v().herkunft} – gilt, bis du etwas anderes wählst.</p>}</Show>
               <Show when={kiAnbindungen().length && !gesperrt()}>
-                <div class="st-ki">
+                <div class="stb-ki">
                   <Show when={ki()} fallback={<button type="button" class="knopf klein" onClick={() => void kiFragen(f)}>✨ KI fragen</button>}>{(k) => {
                     const x = k(); if (x === 'laeuft') return <span class="still-text">Die KI überlegt …</span>;
                     if (x.nr !== f.nr) return <button type="button" class="knopf klein" onClick={() => void kiFragen(f)}>✨ KI fragen</button>;
-                    return <div class="st-ki-antwort"><b>Vorschlag der KI: {x.wert ? antwortText(f, x.wert) : 'keine sichere Antwort'}</b><span>{x.begruendung}</span>
-                      <div class="st-knoepfe"><button type="button" class="knopf klein still" onClick={() => setKi(null)}>Verwerfen</button>
+                    return <div class="stb-ki-antwort"><b>Vorschlag der KI: {x.wert ? antwortText(f, x.wert) : 'keine sichere Antwort'}</b><span>{x.begruendung}</span>
+                      <div class="stb-knoepfe"><button type="button" class="knopf klein still" onClick={() => setKi(null)}>Verwerfen</button>
                         <Show when={x.wert}><button type="button" class="knopf klein haupt" onClick={() => { setzen(f.nr, x.wert); setKi(null); }}>Übernehmen</button></Show></div></div>; }}</Show>
                 </div>
               </Show>
-              <div class="st-knoepfe st-weiter"><button type="button" class="knopf" onClick={() => weiter(-1)} disabled={fragen()[0]?.nr === f.nr}>‹ Zurück</button>
+              <div class="stb-knoepfe stb-weiter"><button type="button" class="knopf" onClick={() => weiter(-1)} disabled={fragen()[0]?.nr === f.nr}>‹ Zurück</button>
                 <button type="button" class="knopf haupt" onClick={() => weiter(1)}>Weiter ›</button></div>
             </div>)}</Show>
         </div>
