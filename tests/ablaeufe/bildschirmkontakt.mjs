@@ -36,5 +36,17 @@ await v.getByRole('button', { name: 'Anlegen' }).click(); await a.waitForTimeout
 const S = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
 const k = S.kontakt.find((x) => /Kunz GmbH/.test(x.werte.name));
 ok(!!k && k.werte.plz === '45127' && k.werte.telefon === '0201 123456' && k.werte.art === 'firma', 'Anlegen: neuer Kontakt mit den Werten der Vorschau');
+// Strg+V mit einem ausgeschnittenen Bild (Windows-Ausschneidewerkzeug): ohne Fensterauswahl und ohne Rahmen gleich in die Vorschau
+await a.evaluate(async () => {
+  const c = document.createElement('canvas'); c.width = 700; c.height = 420; const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 700, 420); g.fillStyle = '#000'; g.font = '34px Arial';
+  ['Elektro Berg GmbH', 'Ringstraße 5', '44787 Bochum', 'Tel.: 0234 556677'].forEach((t, i) => g.fillText(t, 30, 70 + i * 70));
+  const b = await new Promise((r) => c.toBlob(r, 'image/png')), dt = new DataTransfer(); dt.items.add(new File([b], 'ausschnitt.png', { type: 'image/png' }));
+  document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true }));
+});
+const v2 = a.getByRole('dialog', { name: /Vorschau/ }); await v2.waitFor({ timeout: 60000 });
+const wert2 = (t) => v2.locator('label.feld', { hasText: t }).locator('input').inputValue();
+ok(/Berg GmbH/.test(await wert2('Firma / Name')) && await wert2('PLZ') === '44787', `Einfügen: Vorschau direkt (${await wert2('Firma / Name')} · ${await wert2('PLZ')} ${await wert2('Ort')})`);
+await v2.getByRole('button', { name: 'Anlegen' }).click(); await a.waitForTimeout(800);
 ok(!fehler.length, 'keine JS-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
 await br.close();

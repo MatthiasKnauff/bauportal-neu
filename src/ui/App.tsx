@@ -42,7 +42,7 @@ import { projektId } from './projekt';
 import { Uebernahmefenster } from './uebernahme';
 import { Aufraeumen } from './aufraeumen';
 import { TabelleEinlesen } from './baukasten/tabelleeinlesen';
-import { KontaktVomBildschirm } from './bildschirmkontakt';
+import { KontaktVomBildschirm, setEinfuegenAn } from './bildschirmkontakt';
 import { KatalogAusProjekten } from './katalogausprojekten';
 import { RechnungEinlesen } from './rechnungeinlesen';
 import { DokumentAblage } from './dokumentablage';
@@ -378,6 +378,7 @@ function Portal() {
   // Ein Sprung (aus der Suche oder aus einer Karte) öffnet Modul und Ansicht; den Eintrag holt die Ansicht selbst ab
   createEffect(() => { const s = sprung(); if (s) untrack(() => { oeffne(s.modul, s.ansicht); if (!s.objekt) setSprung(null); }); });
   // Handystufe der geöffneten App (Startseite: alles) – danach richten sich Rechte, Hinweis und das ＋ unten
+  createEffect(() => setEinfuegenAn(modulId() === 'adressen' && darf('kontakt', 'schreiben')));   // ein eingefügtes Bild wird zum Kontakt-Vorschlag
   createEffect(() => setHandystufe(modul()?.modul.ansichten.find((x) => x.id === ansichtId())?.handy ?? modul()?.modul.handy ?? (modulId() ? 'lesen' : 'voll')));
   // App-Farbe der geöffneten App als --app (Verlauf und Strich der Flächen in der Darstellung); ohne App der Akzent
   createEffect(() => { const f = modul()?.modul.farbe; if (f) document.documentElement.style.setProperty('--app', f); else document.documentElement.style.removeProperty('--app'); });
