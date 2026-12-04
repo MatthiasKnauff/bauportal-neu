@@ -6,6 +6,7 @@ import { For, Show, createResource, createSignal, onCleanup, onMount } from 'sol
 import { Dialog } from './baukasten/dialog';
 import { ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { bildschirmAufnehmen } from './unterbau/bildschirm';
 import { liveStarten } from './live';
 
 // die letzten Fehler dieser Seite (für die Meldung) – nur Text, höchstens 20
@@ -33,14 +34,8 @@ const verkleinern = (src: string, max = 1600): Promise<string> => new Promise((o
 /** Diese Ansicht aufnehmen: der Browser fragt, was geteilt wird; ein Bild, dann ist Schluss. */
 async function aufnehmen(): Promise<string> {
   if (!window.isSecureContext || !navigator.mediaDevices?.getDisplayMedia) { hinweis('Aufnehmen geht hier nicht – bitte mit Win+Umschalt+S ein Bildschirmfoto machen und mit Strg+V einfügen.', { art: 'fehler' }); return ''; }
-  const strom = await navigator.mediaDevices.getDisplayMedia({ video: true, preferCurrentTab: true } as DisplayMediaStreamOptions).catch(() => null);
-  if (!strom) return '';
-  try {
-    const v = document.createElement('video'); v.srcObject = strom; v.muted = true; await v.play();
-    await new Promise((r) => setTimeout(r, 300));
-    const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d')!.drawImage(v, 0, 0);
-    return await verkleinern(c.toDataURL('image/png'));
-  } finally { strom.getTracks().forEach((t) => t.stop()); }
+  const c = await bildschirmAufnehmen({ eigenerTab: true });
+  return c ? verkleinern(c.toDataURL('image/png')) : '';
 }
 
 export function MeldenFenster(p: { art: 'fehler' | 'frage' | 'live'; app: string; projekt: string; version: string; onZu: () => void; onGelesen?: () => void }) {

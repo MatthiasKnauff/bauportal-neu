@@ -71,8 +71,9 @@ function HandyLeiste(p: MenueleisteP) {
   const [gesucht, setGesucht] = createSignal(false);   // im Suchfeld steht etwas – die Lupe zeigt es an
   const pruefen = () => { const f = mitte?.querySelector('input'); setSuche(!!f); setGesucht(!!f?.value); };
   onMount(() => { if (!mitte) return; pruefen(); const mo = new MutationObserver(pruefen); mo.observe(mitte, { childList: true, subtree: true }); mitte.addEventListener('input', pruefen);
-    // das Suchfeld bleibt offen, solange etwas darin steht (man sieht, wonach gefiltert ist) – leer klappt es beim Verlassen wieder zur Lupe
-    mitte.addEventListener('focusout', () => setTimeout(() => { pruefen(); if (!gesucht() && !mitte!.contains(document.activeElement)) setSucheAuf(false); }, 150)); onCleanup(() => mo.disconnect()); });
+    // das Suchfeld bleibt offen, solange etwas darin steht (man sieht, wonach gefiltert ist) – leer klappt es beim Verlassen wieder zur Lupe;
+    // wohin der Fokus geht, sagt das Ereignis selbst (relatedTarget)
+    mitte.addEventListener('focusout', (e) => { pruefen(); if (!gesucht() && !mitte!.contains(e.relatedTarget as Node | null)) setSucheAuf(false); }); onCleanup(() => mo.disconnect()); });
   const aufmachen = () => { setSucheAuf(true); queueMicrotask(() => mitte?.querySelector('input')?.focus()); };
   const linksEigen = () => (p.knoepfe ?? []).find((k) => k.handyLinks && k.inhalt);
   const sichtbar = () => (p.knoepfe ?? []).filter((k) => !k.nurHandy && !k.handyLinks && (k.amHandy || k.inhalt));

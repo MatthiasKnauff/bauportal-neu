@@ -13,6 +13,7 @@ import type { Werte } from '../kern/modell';
 import { springeZu } from './sprung';
 import { modell, ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { bildschirmAufnehmen } from './unterbau/bildschirm';
 
 type Rahmen = { x: number; y: number; b: number; h: number };
 const [bild, setBild] = createSignal<HTMLCanvasElement | null>(null);
@@ -69,14 +70,8 @@ export async function kontaktVomBildschirm(): Promise<void> {
     return;
   }
   if (!navigator.mediaDevices?.getDisplayMedia) { hinweis('Dieser Browser kann den Bildschirm nicht aufnehmen.', { art: 'fehler' }); return; }
-  let strom: MediaStream;
-  try { strom = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false }); } catch { return; }   // abgebrochen: nichts
-  try {
-    const v = document.createElement('video'); v.muted = true; v.srcObject = strom; await v.play();
-    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));   // ein fertiges Bild abwarten
-    const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
-    c.getContext('2d')!.drawImage(v, 0, 0); setBild(c);
-  } finally { for (const t of strom.getTracks()) t.stop(); }
+  const c = await bildschirmAufnehmen();   // abgebrochen: nichts
+  if (c) setBild(c);
 }
 
 /** Das Fenster dazu – einmal im Portal eingehängt (App.tsx). */

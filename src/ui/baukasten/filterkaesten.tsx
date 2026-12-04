@@ -4,7 +4,8 @@
 // oder Kasten; darunter die ganze Bedingung als Satz.
 // Filtersuche (oben im Suchfeld): beim Tippen Vorschläge nach Art aus den Daten selbst, mit Anzahl; ein Vorschlag wird
 // Filter, „-wort“ schlägt NICHT vor, freier Text bleibt Volltextsuche.
-import { For, Show, createMemo, createSignal } from 'solid-js';
+import { For, Show, createMemo } from 'solid-js';
+import { vorschlagsliste } from './vorschlagsliste';
 import { umkreisAus, umkreisText, type Umkreis } from '../../kern/umkreis';
 import { nichtWechseln, opWechseln, satz, wertText, wertWeg, gruppeWeg, wort, zwischenWechseln, type Bedingung } from '../../kern/filterbedingung';
 
@@ -58,12 +59,11 @@ export function Filtersuche(p: {
   /** Enter ohne gewählten Vorschlag: das Getippte als „enthält …“ für die Art des ersten Vorschlags übernehmen (auch unvollständig, z. B. „tier“) */
   onEnthaelt?: (art: string, text: string) => void;
 }) {
-  const [offen, setOffen] = createSignal(false);
-  const [markiert, setMarkiert] = createSignal(-1);
+  const v = vorschlagsliste({ eintraege: () => flach(), nehmen: (x: Vorschlag) => nimm(x) });
   // Je Art einmal je Datenstand: welche Werte es gibt, wie oft, und ihr Titel klein geschrieben – beim Tippen wird nur noch darin
   // gesucht (vorher bei jedem Tastendruck alle Einträge mal alle Arten: bei 2000 Adressen über 100 ms).
   const verzeichnis = createMemo(() => {
-    if (!offen()) return [];
+    if (!v.offen()) return [];
     const ids = p.ids();
     return p.arten.filter((art) => art.vorschlagen !== false).map((art) => {
       const z = new Map<string, number>();
@@ -73,51 +73,45 @@ export function Filtersuche(p: {
   });
   const liste = createMemo((): { art: FilterArt; l: [string, number][] }[] => {
     const roh = p.text.trim(), q = klein(roh.startsWith('-') ? roh.slice(1) : roh);
-    if (!offen() || !q) return [];
+    if (!v.offen() || !q) return [];
     return verzeichnis().map(({ art, werte }) => ({ art, l: werte.filter((x) => x.t.includes(q))
       .sort((x, y) => Number(!x.t.startsWith(q)) - Number(!y.t.startsWith(q)) || y.n - x.n).slice(0, 6).map((x): [string, number] => [x.w, x.n]) }))
       .filter((x) => x.l.length);
   });
   // „30 km“ / „+10 km“ getippt: im Umkreis der Baustelle, „Essen + 50 km“: um Essen (bei Arten mit Entfernung, z. B. Ort)
-  const umkreis = createMemo((): Vorschlag[] => { const u = offen() ? umkreisAus(p.text) : null; return u ? p.arten.filter((a) => a.abstand).map((art) => ({ art, umkreis: u })) : []; });
+  const umkreis = createMemo((): Vorschlag[] => { const u = v.offen() ? umkreisAus(p.text) : null; return u ? p.arten.filter((a) => a.abstand).map((art) => ({ art, umkreis: u })) : []; });
   const flach = createMemo((): Vorschlag[] => [...umkreis(), ...liste().flatMap((x) => x.l.map(([w, n]) => ({ art: x.art, w, n }))), ...(liste().length ? [{ text: true as const }] : [])]);
   const nicht = () => p.text.trim().startsWith('-');
-  const nimm = (v: Vorschlag | undefined) => {
-    if (!v) return;
-    setOffen(false); setMarkiert(-1);
-    if ('text' in v) return;
-    if ('umkreis' in v) { p.onNehmen(v.art.key, '', false, v.umkreis); p.onText(''); return; }
-    p.onNehmen(v.art.key, v.w, nicht()); p.onText('');
+  const nimm = (x: Vorschlag | undefined) => {
+    if (!x || 'text' in x) return;
+    if ('umkreis' in x) { p.onNehmen(x.art.key, '', false, x.umkreis); p.onText(''); return; }
+    p.onNehmen(x.art.key, x.w, nicht()); p.onText('');
   };
   return (
     <div class="filtersuche">
-      <input ref={p.ref} class="suche" type="search" placeholder={p.platzhalter} aria-label={p.name ?? 'Suchen und filtern'} value={p.text} autocomplete="off" role="combobox" aria-expanded={offen() && flach().length > 0}
-        onInput={(e) => { p.onText(e.currentTarget.value); setOffen(true); setMarkiert(-1); }} onFocus={() => setOffen(true)} onBlur={() => setTimeout(() => setOffen(false), 150)}
+      <input ref={p.ref} class="suche" type="search" placeholder={p.platzhalter} aria-label={p.name ?? 'Suchen und filtern'} value={p.text} autocomplete="off" role="combobox" aria-expanded={v.offen() && flach().length > 0}
+        onInput={(e) => { p.onText(e.currentTarget.value); v.getippt(); }} onFocus={v.oeffnen} onBlur={v.schliessen}
         onKeyDown={(e) => {
-          const l = flach();
-          if (e.key === 'Escape') { if (offen() && l.length) { e.preventDefault(); setOffen(false); } }
-          else if (e.key === 'ArrowDown' && offen() && l.length && markiert() < l.length - 1) { e.preventDefault(); setMarkiert(markiert() + 1); }
-          else if (e.key === 'ArrowUp' && offen() && markiert() >= 0) { e.preventDefault(); setMarkiert(markiert() - 1); }
-          else if (e.key === 'Enter' && offen() && markiert() >= 0) { e.preventDefault(); nimm(l[markiert()]); }
-          else if (e.key === 'Enter' && umkreis().length) { e.preventDefault(); nimm(umkreis()[0]); }
-          else if (e.key === 'Enter' && p.onEnthaelt && p.text.trim() && !nicht() && liste().length) { e.preventDefault(); const art = liste()[0]!.art.key; setOffen(false); p.onEnthaelt(art, p.text.trim()); p.onText(''); }
-          else if (e.key === 'ArrowDown' || e.key === 'Enter') { e.preventDefault(); setOffen(false); p.onWeiter(); }
+          if (v.taste(e)) return;
+          if (e.key === 'Enter' && umkreis().length) { e.preventDefault(); v.waehlen(umkreis()[0]); }
+          else if (e.key === 'Enter' && p.onEnthaelt && p.text.trim() && !nicht() && liste().length) { e.preventDefault(); const art = liste()[0]!.art.key; v.schliessen(); p.onEnthaelt(art, p.text.trim()); p.onText(''); }
+          else if (e.key === 'ArrowDown' || e.key === 'Enter') { e.preventDefault(); v.schliessen(); p.onWeiter(); }
         }} />
-      <Show when={offen() && flach().length > 0}>
-        <div class="filter-vorschlaege filtersuche-liste" role="listbox" aria-label="Vorschläge">
+      <Show when={v.offen() && flach().length > 0}>
+        <div class="filter-vorschlaege filtersuche-liste" {...v.kasten} aria-label="Vorschläge">
           <For each={umkreis()}>{(u) => { const i = flach().indexOf(u); return (<>
             <h5 style={{ '--f': farbe(p.arten, (u as { art: FilterArt }).art.key) }}><i />{(u as { art: FilterArt }).art.titel}</h5>
-            <div role="option" aria-selected={markiert() === i} classList={{ markiert: markiert() === i }} onMouseDown={(e) => { e.preventDefault(); nimm(u); }}>
+            <div {...v.eintrag(i)}>
               <span>{umkreisText((u as { umkreis: Umkreis }).umkreis)}</span></div></>); }}</For>
           <For each={liste()}>{(x) => (<>
             <h5 style={{ '--f': farbe(p.arten, x.art.key) }}><i />{x.art.titel}</h5>
             <For each={x.l}>{([w, n]) => { const i = flach().findIndex((v) => 'w' in v && v.art === x.art && v.w === w); return (
-              <div role="option" aria-selected={markiert() === i} classList={{ markiert: markiert() === i }} onMouseDown={(e) => { e.preventDefault(); nimm(flach()[i]); }}>
+              <div {...v.eintrag(i)}>
                 <span>{nicht() ? <b class="feld-fehler">NICHT </b> : ''}{x.art.wertTitel?.(w) ?? w}</span><span class="anzahl">{n}</span>
               </div>); }}</For>
           </>)}</For>
           <h5><i />Text</h5>
-          <div role="option" aria-selected={markiert() === flach().length - 1} classList={{ markiert: markiert() === flach().length - 1 }} onMouseDown={(e) => { e.preventDefault(); nimm({ text: true }); }}>
+          <div {...v.eintrag(flach().length - 1)}>
             <span>„{p.text.trim()}“ im Text suchen</span><span class="anzahl">Enter</span>
           </div>
         </div>

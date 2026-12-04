@@ -13,6 +13,7 @@ import { woerter } from './schlagworte';
 import { zeigeMenue, type Menuepunkt } from './kontextmenue';
 import { spaltenFuer, zusatzMessen, type Spaltensatz } from './spalten';
 import { Spaltenfeld } from './spaltenfeld';
+import { vorschlagsliste } from './vorschlagsliste';
 import { Haken, KopfHaken, auswahlKlick, langTippen, type Auswahl } from './auswahl';
 import { objektname } from '../unterbau/abgleich';
 import { handy } from '../unterbau/geraet';
@@ -35,34 +36,30 @@ function Verbinden(p: { f: Feld; w: Wert | undefined }) {
 // Filterfeld mit Vorschlägen aus den Einträgen der Spalte: Der Filter nimmt alles, was den Text enthält
 // („dach“ → Dach, Dachdecker, Dacharbeiten); die Liste darunter zeigt diese Werte mit Anzahl – ↑↓ wählen, Enter übernimmt.
 export function FilterFeld(p: { f: Feld; text: string; werte: () => string[]; onText: (t: string) => void; onFest?: (t: string) => void; onWeiter: () => void }) {
-  const [offen, setOffen] = createSignal(false);
-  const [markiert, setMarkiert] = createSignal(-1);
+  const v = vorschlagsliste({ eintraege: () => vorschlaege(), nehmen: (x: [string, number]) => nehmen(x[0]) });
   const vorschlaege = createMemo(() => {
-    if (!offen()) return [];
+    if (!v.offen()) return [];
     const t = p.text.trim().toLowerCase();
     const zahl = new Map<string, number>();
     for (const w of p.werte()) if (w && (!t || w.toLowerCase().includes(t))) zahl.set(w, (zahl.get(w) ?? 0) + 1);
     return [...zahl].sort((a, b) => Number(!a[0].toLowerCase().startsWith(t)) - Number(!b[0].toLowerCase().startsWith(t)) || vergleich.compare(a[0], b[0])).slice(0, 12);
   });
-  const nehmen = (w: string) => { if (p.onFest) p.onFest(w); else p.onText(w); setOffen(false); setMarkiert(-1); };
+  const nehmen = (w: string) => { if (p.onFest) p.onFest(w); else p.onText(w); };
   return (
     <div class="filterfeld">
-      <input type="search" aria-label={`${p.f.titel} filtern`} placeholder={p.f.umkreis ? "filtern · 30 km" : "filtern"} title={p.f.umkreis ? "Text filtert den Ort; „30 km“ zeigt, was im Umkreis der Baustelle liegt (oben gewähltes Projekt)" : undefined} value={p.text} autocomplete="off" role="combobox" aria-expanded={offen() && vorschlaege().length > 0}
-        onInput={(e) => { p.onText(e.currentTarget.value); setOffen(true); setMarkiert(-1); }} onFocus={() => setOffen(true)} onBlur={() => setTimeout(() => setOffen(false), 150)}
+      <input type="search" aria-label={`${p.f.titel} filtern`} placeholder={p.f.umkreis ? "filtern · 30 km" : "filtern"} title={p.f.umkreis ? "Text filtert den Ort; „30 km“ zeigt, was im Umkreis der Baustelle liegt (oben gewähltes Projekt)" : undefined} value={p.text} autocomplete="off" role="combobox" aria-expanded={v.offen() && vorschlaege().length > 0}
+        onInput={(e) => { p.onText(e.currentTarget.value); v.getippt(); }} onFocus={v.oeffnen} onBlur={v.schliessen}
         onKeyDown={(e) => {
           e.stopPropagation();
-          const l = vorschlaege();
-          if (e.key === 'Escape') { if (offen() && l.length) setOffen(false); else p.onText(''); }
-          else if (e.key === 'ArrowDown' && offen() && l.length) { e.preventDefault(); setMarkiert(Math.min(l.length - 1, markiert() + 1)); }
-          else if (e.key === 'ArrowUp' && offen() && markiert() >= 0) { e.preventDefault(); setMarkiert(markiert() - 1); }
-          else if (e.key === 'Enter' && markiert() >= 0 && l[markiert()]) { e.preventDefault(); nehmen(l[markiert()]![0]); }
-          else if (e.key === 'Enter' && p.text.trim() && p.onFest) { e.preventDefault(); nehmen(p.text); }
-          else if (e.key === 'ArrowDown' || e.key === 'Enter') { e.preventDefault(); setOffen(false); p.onWeiter(); }
+          if (e.key === 'Escape') { e.preventDefault(); v.schliessen(); p.onText(''); return; }   // im Spaltenfilter leert Esc gleich (wie bisher)
+          if (v.taste(e)) return;
+          if (e.key === 'Enter' && p.text.trim() && p.onFest) { e.preventDefault(); v.schliessen(); nehmen(p.text); }
+          else if (e.key === 'ArrowDown' || e.key === 'Enter') { e.preventDefault(); v.schliessen(); p.onWeiter(); }
         }} />
-      <Show when={offen() && vorschlaege().length > 0}>
-        <ul class="filter-vorschlaege" role="listbox" aria-label={`Werte in ${p.f.titel}`}>
+      <Show when={v.offen() && vorschlaege().length > 0}>
+        <ul class="filter-vorschlaege" {...v.kasten} aria-label={`Werte in ${p.f.titel}`}>
           <For each={vorschlaege()}>{([w, n], i) => (
-            <li role="option" aria-selected={markiert() === i()} classList={{ markiert: markiert() === i() }} onMouseDown={(e) => { e.preventDefault(); nehmen(w); }}>
+            <li {...v.eintrag(i())}>
               <span>{w}</span><span class="anzahl">{n}</span>
             </li>
           )}</For>

@@ -237,7 +237,9 @@ export function NeuFenster(p: { modell: ObjektModell; start: Werte; verborgen?: 
   };
   // ähnliche vorhandene: nur im selben Zusammenhang (z. B. LVs desselben Projekts) – Name, E-Mail und Telefon wie beim Aufräumen
   const nach = (art: Feld['art'], w: Werte) => p.modell.felder.filter((f) => f.art === art).map((f) => String(w[f.name] ?? '')).filter(Boolean);
-  const kandidat = (w: Werte) => ({ name: objektname(p.modell, w), emails: nach('email', w), telefone: nach('telefon', w) });
+  // verglichen wird nur ein getippter Name (Anzeigefeld als Text) – ein zusammengesetzter Ersatzname wie „Datum 04.12.2026“ wäre bei jedem Tag „ähnlich“
+  const nameFeld = p.modell.felder.find((f) => f.name === p.modell.anzeigeFeld && f.art === 'text');
+  const kandidat = (w: Werte) => ({ name: nameFeld ? String(w[nameFeld.name] ?? '') : '', emails: nach('email', w), telefone: nach('telefon', w) });
   const aehnlich = createMemo(() => {
     const neu = kandidat(werte);
     if (!neu.name.trim() && !neu.emails.length && !neu.telefone.length) return [];

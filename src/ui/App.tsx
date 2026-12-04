@@ -43,6 +43,7 @@ import { Uebernahmefenster } from './uebernahme';
 import { Aufraeumen } from './aufraeumen';
 import { TabelleEinlesen } from './baukasten/tabelleeinlesen';
 import { KontaktVomBildschirm, setEinfuegenAn } from './bildschirmkontakt';
+import { sobaldDa } from './unterbau/sobald';
 import { KatalogAusProjekten } from './katalogausprojekten';
 import { RechnungEinlesen } from './rechnungeinlesen';
 import { DokumentAblage } from './dokumentablage';
@@ -350,7 +351,9 @@ function Portal() {
     const n = nid ? NEUIGKEITEN.find((x) => x.id === nid) : undefined;
     if (n) {
       if (n.app && module().some((m) => m.modul.id === n.app)) oeffne(n.app, n.ansicht ?? '');
-      setTimeout(() => setRundgang([{ titel: n.titel, text: n.text, ziel: n.ziel, ueber: `Was ist neu · ${n.zeit.slice(8, 10)}.${n.zeit.slice(5, 7)}.` }]), 600);
+      // der Rundgang zeigt auf sein Ziel – erst, wenn die geöffnete Ansicht es gezeichnet hat
+      const r = [{ titel: n.titel, text: n.text, ziel: n.ziel, ueber: `Was ist neu · ${n.zeit.slice(8, 10)}.${n.zeit.slice(5, 7)}.` }];
+      sobaldDa(() => (n.ziel ? document.querySelector(n.ziel) : document.body), () => setRundgang(r), { grenzeMs: 3000, sonst: () => setRundgang(r) });
     } else if (app && module().some((m) => m.modul.id === app)) oeffne(app, ans);
   });
   // Treffer der Suche: Projekt und Version wählen, Ansicht öffnen, die Ansicht holt den Eintrag ab
@@ -369,10 +372,9 @@ function Portal() {
   const zurSeite = (s: Seite) => {
     oeffne(s.modul, s.ansicht);
     if (!s.stelle) return;
-    setTimeout(() => {
-      const l = [...document.querySelectorAll<HTMLElement>('.platz-mitte label, .platz-mitte legend, .platz-mitte h3')].find((x) => x.textContent?.trim().startsWith(s.stelle!));
-      if (l) { l.scrollIntoView({ block: 'center' }); l.classList.add('treffer-blink'); l.addEventListener('animationend', () => l.classList.remove('treffer-blink'), { once: true }); }
-    }, 350);
+    sobaldDa(() => [...document.querySelectorAll<HTMLElement>('.platz-mitte label, .platz-mitte legend, .platz-mitte h3')].find((x) => x.textContent?.trim().startsWith(s.stelle!)), (l) => {
+      l.scrollIntoView({ block: 'center' }); l.classList.add('treffer-blink'); l.addEventListener('animationend', () => l.classList.remove('treffer-blink'), { once: true });
+    });
   };
   const springe = (t: Treffer) => springeZu(t.m.name, t.id, { projekt: t.projekt, version: t.version, modul: t.modul.id, ansicht: t.ansicht });
   // Ein Sprung (aus der Suche oder aus einer Karte) öffnet Modul und Ansicht; den Eintrag holt die Ansicht selbst ab

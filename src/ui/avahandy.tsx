@@ -2,6 +2,7 @@
 // Oben Suche und LV-Wahl, darunter vier Bereiche: LVs (Tippen öffnet die Positionen mit Titelsummen, Tippen auf eine Position den
 // Langtext), Aufträge (Summen und Balken Leistung/abgerechnet), Aufmaß je Position und Rechnungen. Gerechnet wird nichts Eigenes:
 // die Zahlen kommen aus denselben Bausteinen wie am Computer (lvZahlen, Aufmaß, Rechenleiter).
+import { sobaldDa } from './unterbau/sobald';
 import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { geprueft as istGeprueft, rechnungTitel, standAus, zeilenBis } from '../module/ava/aufmass';
@@ -34,7 +35,7 @@ export function AvaHandy(): JSX.Element {
   const [lang, setLang] = createSignal<string | null>(null);
   const [zu, setZu] = createSignal(new Set<string>());
   const oeffne = (id: string, pos?: string) => { setAktivesLv(id); setLvOffen(true); setLang(pos ?? null); setSuche(''); scrollTo(0, 0);
-    if (pos) setTimeout(() => document.querySelector(`[data-mp="${CSS.escape(pos)}"]`)?.scrollIntoView({ block: 'center' }), 60); };
+    if (pos) sobaldDa(() => document.querySelector(`[data-mp="${CSS.escape(pos)}"]`), (x) => x.scrollIntoView({ block: 'center' })); };
   const treffer = createMemo(() => {
     const w = suche().trim().toLowerCase().split(/\s+/).filter(Boolean); if (!w.length || suche().trim().length < 2) return [];
     const ids = new Set(lvs().map((l) => l.id)), passt = (t: string) => w.every((x) => t.toLowerCase().includes(x));
