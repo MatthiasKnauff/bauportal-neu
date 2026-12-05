@@ -15,7 +15,7 @@ await a.locator('.bzp-flaeche').waitFor(); await a.waitForTimeout(600);
 await a.locator('.platz-rechts').getByRole('tab', { name: 'Planung' }).click(); await a.waitForTimeout(400);
 const [pop] = await Promise.all([c.waitForEvent('page'), a.locator('.platz-rechts').getByRole('button', { name: 'In eigenem Fenster öffnen' }).first().click()]);
 await pop.waitForLoadState(); await pop.waitForTimeout(2500);
-ok(/Schritt 1 von 8/.test(await pop.locator('body').innerText()), 'eigenes Fenster (schmal) zeigt den Reiter „Planung“ mit Inhalt');
+ok(/Gebäude[\s\S]*Ablauf/.test(await pop.locator('body').innerText()), 'eigenes Fenster (schmal) zeigt den Reiter „Planung“ mit Inhalt (eine Seite seit 05.12.)');
 ok(await pop.evaluate(() => document.documentElement.classList.contains('eigenes-fenster')) && await pop.locator('.handyleiste').count() === 0, 'kein Handy: keine Leiste unten');
 ok(await a.locator('.platz-rechts').count() === 0, 'im Bauportal ist die rechte Seite durch das Fenster ersetzt');
 // Wahl im Bauportal → im Fenster die Karte der Leistung

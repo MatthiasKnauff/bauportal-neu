@@ -3,7 +3,8 @@
 // bindet ein) und „Betrieb“ (Server-Stellen, Hilfsdienste, Tabellen). Ohne Auswahl stehen Module bzw. Bereiche als
 // Kacheln da; das Gewählte steht in der Mitte, links seine Herkunft, rechts sein Ziel – eine oder zwei Stufen tief.
 // Rechts in der Karte steht, was der gewählte Baustein ist.
-import { Kartenrahmen } from './baukasten/kartenrahmen';
+import { DETAILS_ALLEIN, FensterKnopf, Kartenrahmen } from './baukasten/kartenrahmen';
+import { detailsEmpfangen, detailsSenden } from './unterbau/fensterabgleich';
 import { For, Show, createMemo, createResource, createSignal, type JSX } from 'solid-js';
 import type { ObjektModell } from '../kern/modell';
 import { REGELN, codeNetz, datenNetz, pruefen, umfeld, type Datei, type Netz, type Quelltext } from '../kern/aufbaunetz';
@@ -110,8 +111,12 @@ export function AufbauAnsicht() {
   );
   const befundListe = (id: string) => liste('Prüfung', befunde().filter((b) => b.baustein === id).map((b) => `${b.stufe === 'fehler' ? 'Fehler' : 'Hinweis'}: ${b.text}`), false);
   let rahmen: RahmenSteuer | undefined;   // für die eine Heftzwecke rechts
+  // die rechte Seite (der gewählte Baustein) auch im eigenen Browserfenster – wie in den Listen (unterbau/fensterabgleich)
+  if (DETAILS_ALLEIN) detailsEmpfangen('verwaltung.aufbau', (x) => setWahl(x.gewaehlt ?? ''));
+  else detailsSenden('verwaltung.aufbau', () => ({ gewaehlt: wahl() || null, reiter: null }), (offen) => rahmen?.detailsAbgedockt(offen));
+  const fensterKnopf = () => (rahmen?.detailsFenster ? <FensterKnopf onClick={() => rahmen!.detailsFenster!(null)} /> : undefined);
   const objektKarte = (o: ObjektModell, modul: string) => (
-    <Kartenrahmen label={o.titel} titel={o.titel} heftzwecke={rahmen?.heftzweckeRechts()}>
+    <Kartenrahmen label={o.titel} titel={o.titel} knoepfe={fensterKnopf()} heftzwecke={rahmen?.heftzweckeRechts()}>
       <p class="still-text">Objekt <code>{o.name}</code> im Modul {modul}{o.projektFeld ? ' · gehört zu einem Projekt' : ''}{o.versionsBereich ? ` · in Versionen (${o.versionsBereich})` : ''}{o.einzeln ? ' · gibt es genau einmal' : ''}</p>
       <p class="still-text klein-text">Sehen: {o.rechte.lesen.join(', ') || 'nur Admin'} · Ändern: {o.rechte.schreiben.join(', ') || 'nur Admin'} · Löschen: {o.rechte.loeschen.join(', ') || 'nur Admin'} (ab Werk)</p>
       {befundListe(o.name)}
@@ -124,7 +129,7 @@ export function AufbauAnsicht() {
     </Kartenrahmen>
   );
   const dateiKarte = (d: Datei) => (
-    <Kartenrahmen label={d.pfad} titel={d.pfad.split('/').pop()} heftzwecke={rahmen?.heftzweckeRechts()}>
+    <Kartenrahmen label={d.pfad} titel={d.pfad.split('/').pop()} knoepfe={fensterKnopf()} heftzwecke={rahmen?.heftzweckeRechts()}>
       <p class="still-text"><code>{d.pfad}</code> · {d.zeilen} Zeilen</p>
       <p class="aufbau-text">{d.beschreibung || 'Diese Datei hat noch keine Beschreibung am Anfang.'}</p>
       {befundListe(d.pfad)}

@@ -2,6 +2,8 @@
 // (module/dateien/planname.ts) – je Plan der neueste Index, ältere Stände auf Wunsch, CAD-Dateien dazu, Gewerk erkannt oder von Hand.
 // Pläne anhaken → Versenden an die Firmen des Projekts (passendes Gewerk vorgewählt) oder Plotauftrag an einen Plotdienst – über den
 // Mail-Baustein und die zentrale Versandstelle; jeder Versand steht in der Planversandliste (Objekt „planversand“).
+import { DETAILS_ALLEIN } from './baukasten/kartenrahmen';
+import { detailsEmpfangen, detailsSenden } from './unterbau/fensterabgleich';
 import { ProjektFehlt } from './projektwahl';
 import { anzahlMelden } from './ansichtanzahl';
 import { For, Show, createEffect, createMemo, createSignal, on, untrack, type JSX } from 'solid-js';
@@ -90,6 +92,9 @@ export function PlaeneAnsicht(): JSX.Element {
   const [mitCad, setMitCad] = createSignal(false);
   const auswahl = auswahlAnlegen();
   let rahmen!: RahmenSteuer;
+  // rechte Seite im eigenen Browserfenster: es zeigt den gewählten Plan (unterbau/fensterabgleich)
+  if (DETAILS_ALLEIN) detailsEmpfangen('dateien.plaene', (x) => setGewaehlt(x.gewaehlt));
+  else detailsSenden('dateien.plaene', () => ({ gewaehlt: gewaehlt(), reiter: null }), (offen) => rahmen?.detailsAbgedockt(offen));
   // wie bisher aus der gespeicherten Liste (sofort, mit „Stand“); „Neu einlesen“ liest den Ordner jetzt – die Liste bleibt so lange stehen
   const [liest, setLiest] = createSignal(false);
   const laden = async (neu = false) => {
@@ -315,7 +320,7 @@ export function PlaeneAnsicht(): JSX.Element {
         details={z() ? <div class="pl-details">
           <DateiKarte name={name(z()!.s.pdf!.pfad)} groesse={z()!.s.pdf!.groesse} geaendert={z()!.s.pdf!.geaendert} ordner={z()!.s.pdf!.pfad.split('/').slice(0, -1).join('/')}
             adresse={(l) => adresse(z()!.s.pdf!.pfad, l)} vorschau={vorschauAdresse(projekt()!.id, z()!.s.pdf!.pfad, z()!.s.pdf!.geaendert, 640)}
-            onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} skizze={{ projekt: projekt()!.id, ziel: dateiZiel(z()!.s.pdf!.pfad) }}
+            onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} fenster={rahmen.detailsFenster ? () => rahmen.detailsFenster!(null) : undefined} skizze={{ projekt: projekt()!.id, ziel: dateiZiel(z()!.s.pdf!.pfad) }}
             info={{ projekt: projekt()!.id, pfad: z()!.s.pdf!.pfad, basis: String(projekt()!.werte.ordner ?? '') }} />
           <div class="karte"><div class="karte-inhalt">
             <dl class="angaben">
