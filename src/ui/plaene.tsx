@@ -285,7 +285,7 @@ export function PlaeneAnsicht(): JSX.Element {
         menueMitte={<>
           <Filtersuche text={suche()} onText={setSuche} arten={arten()} ids={() => alleZeilen().map((x) => x.id)} onNehmen={(k, w, nicht) => setBed(umschalten(bed(), k, w, nicht))} onWeiter={() => undefined}
             platzhalter="Pläne durchsuchen und filtern (Nummer, Titel, Gewerk)" name="Pläne durchsuchen" />
-          <span class="zaehler">{daten() ? `${treffer().length === alleZeilen().length ? alleZeilen().length : `${treffer().length} von ${alleZeilen().length}`} ${alleZeilen().length === 1 ? 'Plan' : 'Pläne'}${standText()}` : ''}</span>
+          <span class="zaehler">{daten() ? `${treffer().length === alleZeilen().length ? alleZeilen().length : `${treffer().length} von ${alleZeilen().length}`} ${alleZeilen().length === 1 ? 'Plan' : 'Pläne'}${daten()!.abgeschnitten ? ' – sehr viele Dateien, Suche nicht vollständig (unter „Ordner …“ große Ordner abwählen)' : ''}${standText()}` : ''}</span>
         </>}
         baumTitel="Filter"
         baum={<><FilterLinks bedingung={bed()} arten={arten()} onAendern={setBed} abschnitte={abschnitte()} /></>}

@@ -24,6 +24,7 @@ import { planDerVersion, planVersionen } from './plandaten';
 import { appOeffnen, springeZu } from './sprung';
 import { nachzureichen } from './bauantrag';
 import { inEigenemFenster, Detailkarte } from './baukasten/detailkarte';
+import { karteOeffnen } from './kartendialog';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import type { Mitte } from './baukasten/anpassung';
 import { holen, merken } from './unterbau/speicher';
@@ -212,9 +213,9 @@ export function punktOeffnen(x: OffenPunkt): void {
   else springeZu('kontakt', x.ziel.id, { modul: 'adressen' });
 }
 
-/** Doppelklick (wie überall): die Eigenschaften des Eintrags im eigenen Fenster – derselbe Baustein wie ⧉ an der Detailkarte. */
+/** Doppelklick (wie überall „Eigenschaften“): die Karte des Eintrags als Fenster über der Ansicht – man bleibt in Alles offen. */
 function eigenschaften(x: OffenPunkt): void {
-  if (sicht[x.ziel.objekt]?.[x.ziel.id]) inEigenemFenster(modell(x.ziel.objekt), x.ziel.id);
+  if (sicht[x.ziel.objekt]?.[x.ziel.id]) karteOeffnen({ objekt: x.ziel.objekt, id: x.ziel.id, titel: `Eigenschaften · ${x.titel}`.slice(0, 120), verborgen: ['projekt'] });
   else punktOeffnen(x);
 }
 
@@ -234,7 +235,7 @@ export function OffenZeile(p: { x: OffenPunkt; gewaehlt?: boolean; onKlick: () =
       <Show when={p.onZurueck}><button type="button" class="ao-rueber" title="Zurück zu den Vorschlägen (oder hinüberziehen)" aria-label={`Zurück zu den Vorschlägen: ${p.x.titel}`} onClick={(e) => { e.stopPropagation(); p.onZurueck!(); }}><Zeichen name="todo_raus" groesse={17} /></button></Show>
       <Show when={p.x.haken} fallback={<span class="ao-haken leer" />}>
         <button type="button" class="ao-haken" disabled={!darf(p.x.haken!.objekt, 'schreiben')} title="Erledigt" aria-label={`Erledigt: ${p.x.titel}`} onClick={erledigen} /></Show>
-      <button type="button" class="ao-inhalt" title="Klick: Details · Doppelklick: Eigenschaften" onClick={() => p.onKlick()} onDblClick={() => eigenschaften(p.x)}>
+      <button type="button" class="ao-inhalt" title="Klick: Details · Doppelklick: Eigenschaften als Fenster" onClick={() => p.onKlick()} onDblClick={() => eigenschaften(p.x)}>
         <span class="ao-titel"><span class={`ao-art ao-${p.x.art}`}>{OFFEN_WORT[p.x.art]}</span><Show when={p.x.wichtig}><span class="ao-wichtig" title="wichtig">❗</span></Show>{p.x.titel}</span>
         <span class="ao-text">{[p.mitProjekt && p.x.projekt ? verweisname('projekt', p.x.projekt) : '', p.x.text].filter(Boolean).join(' · ')}</span>
       </button>

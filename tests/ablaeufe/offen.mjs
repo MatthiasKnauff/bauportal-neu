@@ -64,10 +64,12 @@ await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('zutun_regel
   await zeile('Riss in der Wand').locator('.ao-inhalt').click(); await a.waitForTimeout(400);
   const rechts = a.locator('.platz-rechts');
   ok(await rechts.getByText('Riss in der Wand Treppenhaus').count() > 0 && Math.abs((await a.locator('.alles-offen').boundingBox()).width - vorher) < 5, `Karte des Mangels rechts, Liste unverändert breit (${Math.round(vorher)} px)`);
-  // Doppelklick: die Eigenschaften im eigenen Fenster (wie ⧉)
-  const [fenster] = await Promise.all([a.waitForEvent('popup', { timeout: 5000 }).catch(() => null), zeile('Riss in der Wand').locator('.ao-inhalt').dblclick()]);
-  ok(!!fenster && /karte=bericht_eintrag:/.test(fenster.url()), 'Doppelklick öffnet die Eigenschaften im eigenen Fenster');
-  if (fenster) await fenster.close();
+  // Doppelklick: die Eigenschaften als Fenster über der Ansicht (Popup, kein eigenes Browserfenster)
+  await zeile('Riss in der Wand').locator('.ao-inhalt').dblclick(); await a.waitForTimeout(500);
+  const pop = a.getByRole('dialog').filter({ hasText: 'Riss in der Wand' });
+  ok(await pop.count() > 0 && a.context().pages().length === 1, 'Doppelklick öffnet die Eigenschaften als Fenster über der Ansicht');
+  await a.keyboard.press('Escape'); await a.waitForTimeout(300);
+  while (await a.getByRole('dialog').count()) { await a.getByRole('dialog').last().getByRole('button', { name: /^(Schließen|OK|Abbrechen)$/ }).first().click(); await a.waitForTimeout(300); }
 }
 await zeile('Riss in der Wand').locator('.ao-inhalt').click(); await a.waitForTimeout(400);
 ok(await a.getByText('Erledigung').count() > 0, 'rechts die Karte des Mangels');

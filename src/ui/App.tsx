@@ -89,6 +89,8 @@ export function App() {
     if (z.benutzer && !z.benutzer.vorlaeufig) { await starte(z); setBereit(true); }
   };
   onMount(laden);
+  // Design der Person in jedem Fenster des Bauportals (wie bisher): Portal und die eigenen Browserfenster (Karte, Druckvorschau, Details …)
+  designBeobachten();
 
   return (
     <>
@@ -311,7 +313,6 @@ function Portal() {
   const projekte = createMemo(() => Object.values(sicht.projekt ?? {}).filter((x) => !x.geloescht && x.werte.status !== 'archiviert')
     .map((x) => ({ wert: x.id, titel: [x.werte.nummer, x.werte.name].filter(Boolean).join(' · ') })).sort((x, y) => x.titel.localeCompare(y.titel, 'de', { numeric: true })));
   const schluessel = createMemo(() => (ansicht() ? `${modul()!.modul.id}.${ansicht()!.id}` : undefined));
-  designBeobachten();
   // Puls für die Vorschläge in „Zeiten“ (nur die eigenen): App, Ansicht und Projekt der aktiven Minute
   onMount(() => onCleanup(pulsStarten(() => ({ app: modulId(), ansicht: ansicht()?.id ?? '', projekt: projektId() ?? '' }))));
   const [suche, setSuche] = createSignal(false);
