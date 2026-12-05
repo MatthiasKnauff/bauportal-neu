@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-05-ao-rollen', zeit: '2026-12-05T18:10', stand: 'NEU', app: 'post', ansicht: 'offen', titel: 'Alles offen: jede Spalte rollt für sich', text: 'Vorschläge und Meine To-dos haben jetzt je einen eigenen Rollbereich – die Köpfe bleiben stehen. Am schmalen Bildschirm rollt weiter die ganze Seite.' },
+  { id: '2026-12-05-ao-rollen', zeit: '2026-12-05T18:10', stand: '137e731', app: 'post', ansicht: 'offen', titel: 'Alles offen: jede Spalte rollt für sich', text: 'Vorschläge und Meine To-dos haben jetzt je einen eigenen Rollbereich – die Köpfe bleiben stehen. Am schmalen Bildschirm rollt weiter die ganze Seite.' },
   { id: '2026-12-05-ao-projekt-immer', zeit: '2026-12-05T18:00', stand: '4ee8f7f', app: 'post', ansicht: 'offen', titel: 'Alles offen: Projekt immer klein über der Zeile', text: 'Über „Weisung“, „Mangel“, „Frist“ usw. steht jetzt immer klein das Projekt (Nummer · Name) – auch wenn oben ein Projekt gewählt ist; nur in den Projekt-Kästen nicht, dort steht es im Kopf.' },
   { id: '2026-12-05-start-ziehen', zeit: '2026-12-05T17:55', stand: '4a8617a', app: '', titel: 'Startseite: Widgets nach unten schieben', text: 'Beim Einrichten der Startseite bleibt „Zu tun“ jetzt stehen, wenn man ein Widget darüber zieht – das Widget kommt darunter; nur an der obersten Zeile eines Teils wird verdrängt. Am oberen und unteren Rand rollt die Seite beim Ziehen mit.' },
   { id: '2026-12-05-popups', zeit: '2026-12-05T17:55', stand: '4a8617a', app: '', titel: 'Fenster wie die Karten', text: 'Dialoge und schwebende Fenster haben jetzt denselben Verlauf und Rahmen wie die Karten (Darstellung). Schmale Details mit langem Projektnamen ragen nicht mehr über den Rand.' },
