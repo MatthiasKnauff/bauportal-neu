@@ -11,7 +11,7 @@ import { zeilenZiehen } from './baukasten/zeilenzug';
 import { passt, suchworte } from '../module/ava/suche';
 import { avaSuchtext } from './avasuche';
 import { For, Show, createEffect, createMemo, createRoot, createSignal, onCleanup, onMount, untrack, type JSX } from 'solid-js';
-import type { Zeile } from '../kern/befehl';
+import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Wert } from '../kern/modell';
 import { ebeneAendern, gaebPruefung, gliederungEinfuegen, lvZeilen, mitUnterzeilen, maskeBeispiel, maskeLesen, maskePruefen, maskeSchreiben, positionEinfuegen, einfuegeStelle, nummerieren, verschieben, type LvZeile, type OzMaske } from '../module/ava/lvbaum';
 import { Auswahlliste } from './baukasten/auswahlliste';
@@ -84,6 +84,8 @@ export const eur = geld;
 export const zahlText = (w: unknown) => (w === null || w === undefined || w === '' ? '' : zahl(w).toLocaleString('de-DE', { maximumFractionDigits: 3 }));
 /** Zahl aus einer Eingabe – null bei leer, Fehlertext, wenn es keine Zahl ist. */
 export const zahlAus = (t: string): number | null | string => (!t.trim() ? null : /^-?[\d.\s]*,?\d*$/.test(t.trim()) ? zahl(t.replace(/\s/g, '')) : 'Bitte eine Zahl eintragen, z. B. 12,5');
+/** LV, auf das gerade Zeilen gezogen werden – im Baum hervorgehoben. */
+const [lvZiel, setLvZiel] = createSignal<string | null>(null);
 const FREI = new Set<string>();   // freigeschaltete vergebene LVs – bis zum Neuladen
 /** Die markierte Zeile – rechts steht dann ihre Karte (Eigenschaften der Position, wie im bisherigen Bauportal). */
 export const [lvZeiger, setLvZeiger] = createSignal<string | null>(null);
@@ -366,20 +368,34 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   }
   const zugStart = (e: PointerEvent, id: string) => {
     if (e.button !== 0 || !p.struktur || !schreiben() || edit() || (e.target as Element).closest('input, textarea, button, .klappe')) return;
-    zeilenZiehen<{ nach: string | null; y: number }>({
+    // auch auf ein anderes LV links in der Liste (wie bisher): dort ans Ende – verschoben, mit Strg kopiert; aus einem beauftragten LV nur kopiert
+    const anderesLv = (ev: PointerEvent) => { const b = document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>('[data-lv]'); return b && b.dataset.lv !== lv()?.id ? b.dataset.lv! : null; };
+    zeilenZiehen<{ nach: string | null; y: number; lv?: string }>({
       start: e, rollen: flaeche,
       ids: () => { if (!wahl.istGewaehlt(id)) wahl.setMarkiert(id); return wahl.gewaehlt(); },
-      ziel: zielUnter,
-      onZug: (z) => setZug(z ? { ids: z.ids, ...z.ziel } : null),
+      ziel: (ev) => { const l = anderesLv(ev); return l ? { nach: null, y: 0, lv: l } : zielUnter(ev); },
+      onZug: (z) => { setLvZiel(z?.ziel.lv ?? null); setZug(z && !z.ziel.lv ? { ids: z.ids, ...z.ziel } : null); },
       zu: (ev) => { const r = zeileUnter(ev); return r && zu().has(r.dataset.id!) ? r.dataset.id! : null; },
       aufklappen: (x) => umschalten(x),
       onAblegen: (z) => {
+        if (z.ziel.lv) { inAnderesLv(z.ids, z.ziel.lv, z.kopie); return; }
         if (z.kopie) { einfuegenAblage(ablageVon(z.ids), z.ziel.nach); return; }
         const neu = verschieben(zeilen(), z.ids, z.ziel.nach, maske());
         if (!neu.size) { hinweis('Dorthin geht es nicht – ein Titel lässt sich nicht in sich selbst ziehen.', { art: 'fehler' }); return; }
         ozSetzen(neu, z.ids.length === 1 ? 'Zeile verschieben' : `${z.ids.length} Zeilen verschieben`);
       },
     });
+  };
+  /** Gezogene Zeilen in ein anderes LV ans Ende – ein Schritt (ein Rückgängig): dort anlegen und, wenn verschoben, hier löschen. */
+  const inAnderesLv = (ids: string[], zielId: string, kopie: boolean) => {
+    const ziel = sicht.lv?.[zielId], name = [ziel?.werte.nummer, ziel?.werte.name].filter(Boolean).join(' ');
+    if (!ziel) return;
+    if (lvGesperrt(ziel)) { hinweis(`${name} ist beauftragt – dort kommt Neues als Nachtrag dazu.`, { art: 'fehler' }); return; }
+    const nurKopie = kopie || gesperrt(), a = ablageVon(ids);
+    const befehle = ablageNach(a, ziel, null, true);
+    if (!nurKopie) { const alle = new Set(ids); for (const z of zeilen()) if (z.eltern && alle.has(z.eltern)) alle.add(z.id); befehle.push(...[...alle].map((x) => ({ objekt: 'lv_position', art: 'loeschen' as const, objektId: x }))); }
+    ausfuehrenMehrere(befehle, `${a.length === 1 ? 'Zeile' : `${a.length} Zeilen`} ${nurKopie ? 'kopiert' : 'verschoben'} nach ${name}`);
+    hinweis(`${a.length === 1 ? 'Zeile' : `${a.length} Zeilen`} ${nurKopie ? 'kopiert' : 'verschoben'} nach ${name}${!kopie && gesperrt() ? ' (aus einem beauftragten LV nur kopiert)' : ''}.`);
   };
   /** Die Zeilen (mit allem unter ihren Titeln) als Ablage – zum Kopieren über die Zwischenablage oder beim Ziehen mit Strg. */
   const ablageVon = (gewaehlt: string[]): Ablage => ablageAus(zeilen(), (id) => nachId(id)?.werte, gewaehlt);
@@ -391,17 +407,26 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   };
   const einfuegen = () => { einfuegenAblage(holen<Ablage>('bp.lv.ablage', []), wahl.markiert()); };
   /** Ablage hinter „nach“ einfügen (Strg+V unter der markierten Zeile, Ziehen mit Strg an die Stelle der Einfügelinie). */
-  const einfuegenAblage = (a: Ablage, nach: string | null) => {
-    if (!a.length || !p.struktur || !schreiben() || !lv()) return;
-    // vorläufige OZ „~k…“ (Gliederung bleibt), dann wie beim Ziehen hinter die markierte Zeile
+  /** Befehle, mit denen eine Ablage in einem LV hinter „nach“ steht (am Ende: nach = null und ende) – mit den aufgerückten Zeilen. */
+  const ablageNach = (a: Ablage, ziel: Zeile, nach: string | null, ende = false): Vorlage[] & { ids?: string[] } => {
+    const vorhanden = ziel.id === lv()?.id ? zeilen() : lvZeilen(positionenDes(ziel.id, true)), m = maskeLesen(ziel.werte.oz_maske);
+    // vorläufige OZ „~k…“ (Gliederung bleibt), dann wie beim Ziehen hinter die Zeile (am Ende: hinter die letzte der obersten Ebene)
     const wurzeln = a.filter((x) => !a.some((t) => t.titel && t !== x && x.oz.startsWith(`${t.oz}.`)));
     const neueIds = a.map(() => neueKennung()), vorl = a.map((x) => { const w = wurzeln.findIndex((r) => r === x || x.oz.startsWith(`${r.oz}.`)); return `~${w}${x.oz.slice(wurzeln[w]!.oz.length)}`; });
-    const tmp = lvZeilen([...zeilen().map((z) => ({ id: z.id, werte: { oz: z.oz, art: z.titel ? 'titel' : 'normal' } })), ...a.map((x, i) => ({ id: neueIds[i]!, werte: { oz: vorl[i]!, art: x.titel ? 'titel' : 'normal' } }))]);
-    const oz = verschieben(tmp, wurzeln.map((r) => neueIds[a.indexOf(r)]!), nach, maske());
-    ausfuehrenMehrere([...a.map((x, i) => ({ objekt: 'lv_position', art: 'anlegen' as const, objektId: neueIds[i]!, werte: { ...x.werte, projekt: lv()!.werte.projekt ?? null, lv: lv()!.id, oz: oz.get(neueIds[i]!) ?? vorl[i]! } })),
+    const tmp = lvZeilen([...vorhanden.map((z) => ({ id: z.id, werte: { oz: z.oz, art: z.titel ? 'titel' : 'normal' } })), ...a.map((x, i) => ({ id: neueIds[i]!, werte: { oz: vorl[i]!, art: x.titel ? 'titel' : 'normal' } }))]);
+    const anker = ende ? [...vorhanden].reverse().find((z) => !z.eltern)?.id ?? null : nach;
+    const oz = verschieben(tmp, wurzeln.map((r) => neueIds[a.indexOf(r)]!), anker, m);
+    const b: Vorlage[] & { ids?: string[] } = [...a.map((x, i) => ({ objekt: 'lv_position', art: 'anlegen' as const, objektId: neueIds[i]!, werte: { ...x.werte, projekt: ziel.werte.projekt ?? null, lv: ziel.id, oz: oz.get(neueIds[i]!) ?? vorl[i]! } })),
       // aufgerückte Zeilen (kein Platz an der Stelle) im selben Schritt
-      ...[...oz].filter(([k]) => !neueIds.includes(k)).map(([k, v]) => ({ objekt: 'lv_position', art: 'aendern' as const, objektId: k, werte: { oz: v } }))], a.length === 1 ? 'Zeile einfügen' : `${a.length} Zeilen einfügen`);
-    wahl.mehrere(neueIds);
+      ...[...oz].filter(([k]) => !neueIds.includes(k)).map(([k, v]) => ({ objekt: 'lv_position', art: 'aendern' as const, objektId: k, werte: { oz: v } }))];
+    b.ids = neueIds;
+    return b;
+  };
+  const einfuegenAblage = (a: Ablage, nach: string | null) => {
+    if (!a.length || !p.struktur || !schreiben() || !lv()) return;
+    const b = ablageNach(a, lv()!, nach);
+    ausfuehrenMehrere(b, a.length === 1 ? 'Zeile einfügen' : `${a.length} Zeilen einfügen`);
+    wahl.mehrere(b.ids!);
   };
   const [neuFenster, setNeuFenster] = createSignal(false);
   p.m.setNeu(() => setNeuFenster(true));   // „LV“ unter Neu: Womit anfangen? (statt der leeren Karte)
@@ -562,8 +587,8 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     return [sicht.gewerk?.[String(l.werte.gewerk ?? '')]?.werte.name, { bearbeitung: 'Entwurf', versendet: 'versandt', vergeben: 'vergeben', abgerechnet: 'abgerechnet', aufgehoben: 'aufgehoben' }[String(l.werte.status ?? 'bearbeitung')],
       auftrag ? sicht.kontakt?.[String(auftrag.werte.bieter ?? '')]?.werte.name : undefined, l.werte.archiviert ? 'im Archiv' : undefined].filter(Boolean).join(' · ');
   };
-  const OrdnerZeile = (z: { ebene: number; offen: boolean; text: JSX.Element; summe: (s: BaumSpalte) => string; klick: () => void; klasse: string; dbl?: () => void }) => (
-    <div class={`lvt-zeile ${z.klasse}`} role="row" onClick={z.klick} onDblClick={z.dbl}>
+  const OrdnerZeile = (z: { ebene: number; offen: boolean; text: JSX.Element; summe: (s: BaumSpalte) => string; klick: () => void; klasse: string; dbl?: () => void; lv?: string }) => (
+    <div class={`lvt-zeile ${z.klasse}`} classList={{ ziel: !!z.lv && lvZiel() === z.lv }} data-lv={z.lv} role="row" onClick={z.klick} onDblClick={z.dbl}>
       <For each={spalten()}>{(s) => (
         <div class="lvt-zelle" classList={{ rechts: !!s.rechts }} style={{ width: `${s.breite}px` }}>
           <Show when={s.id === 'kurztext'} fallback={z.summe(s)}>
@@ -574,7 +599,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     </div>
   );
   const LvOrdner = (l: Zeile) => (
-    <OrdnerZeile ebene={1} offen={false} klasse="lvt-lv" klick={() => { wahl.setMarkiert(null); setLvZeiger(null); lvWaehlen(p.m, l.id); setLvZu(false); }}
+    <OrdnerZeile ebene={1} offen={false} klasse="lvt-lv" lv={l.id} klick={() => { wahl.setMarkiert(null); setLvZeiger(null); lvWaehlen(p.m, l.id); setLvZu(false); }}
       text={<><b>{lvTitel(l)}</b><span class="lvt-still">{lvHinweis(l)}</span></>} summe={(s) => summeText(s, positionenDes(l.id, !!p.mitNachtraegen))} />
   );
   // ---------- Rechte Spalte (wie bisher): Gliederungspunkt NT · ⇤ · ⇥ · Löschen; Position Eigenschaften · ¶ · Löschen ----------
