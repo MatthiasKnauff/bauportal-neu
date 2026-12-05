@@ -5,7 +5,8 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { GEHEIM } from '../module/personal/beipackzettel';
 import { geheimnisLesen, geheimnisSetzen } from './ablage';
 import { darf, type Db } from './db';
-import { Ablehnung } from './protokoll';
+import { Ablehnung, regelAnmelden } from './protokoll';
+import { randomUUID } from 'node:crypto';
 
 const name = (uid: string, feld: string) => `personal:${uid}:${feld}`;
 /** verdeckt: nur die letzten vier Zeichen */
@@ -40,5 +41,19 @@ export function personalRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet:
     const uid = await pruefen(req, (req.query as { benutzer?: string }).benutzer);
     const r = await e.db.query(`select p.zeit, b.name, p.feld, p.was from kern_personal_einsicht p left join "o_benutzer" b on b.id = p.wer where p.wen = $1 order by p.zeit desc limit 30`, [uid]);
     return { eintraege: r.rows };
+  });
+}
+
+/** Ein Mensch = ein Benutzerkonto (wie bisher, Entscheidung 05.12.2026): wer angelegt wird oder wieder zum Personal gehört, bekommt
+ *  im selben Schritt seinen Eintrag unter Personal (Vertrag, Akte) – Rückgängig nimmt beides zurück. Ausgenommen: „gehört nicht zum Personal“. */
+export function personalRegelAnmelden(): void {
+  regelAnmelden('benutzer', 'personal', {
+    async nach(c, b, vorher, werte) {
+      const e = { ...(vorher ?? {}), ...(werte ?? {}) };
+      if (b.art === 'loeschen' || e.kein_personal === true) return [];
+      if (b.art === 'aendern' && !(werte && 'kein_personal' in werte)) return [];
+      if ((await c.query('select 1 from "o_personal_person" where benutzer = $1 and not geloescht', [b.objektId])).rowCount) return [];
+      return [{ id: randomUUID(), objekt: 'personal_person', art: 'anlegen', objektId: randomUUID(), gesehen: b.gesehen, werte: { benutzer: b.objektId } }];
+    },
   });
 }

@@ -11,7 +11,7 @@ import { meldungRouten, meldungsregelnAnmelden } from './meldung';
 import { liveRouten } from './live';
 import { skizzeRouten } from './skizze';
 import { honorarRouten } from './honorar';
-import { personalRouten } from './personal';
+import { personalRegelAnmelden, personalRouten } from './personal';
 import { GERAET_COOKIE, anmeldungAmHandy, brauchtHandy, handyRouten } from './handy';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import cookie from '@fastify/cookie';
@@ -108,6 +108,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   postfachregelnAnmelden();
   rollenregelnAnmelden();
   meldungsregelnAnmelden();
+  personalRegelAnmelden();
 
   // ---------- Live-Strom: neue Befehle gehen an alle verbundenen Geräte ----------
   interface Geraet { r: ServerResponse; wer: anm.Benutzer; pos: number }
@@ -154,7 +155,11 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
       return reply.code(403).send({ fehler: 'Aufruf von fremder Seite abgelehnt' });
     }
     req.benutzer = await anm.sitzungBenutzer(db, req.cookies[COOKIE]);
+    // Startkennwort (wie bisher): bis ein eigenes Kennwort vergeben ist, geht nur das – und Abmelden
+    if (req.benutzer?.vorlaeufig && !['/api/kennwort', '/api/abmelden', '/api/zustand'].includes(req.url.split('?')[0]!))
+      return reply.code(403).send({ fehler: 'Bitte zuerst ein eigenes Kennwort vergeben', kennwortNeu: true });
   });
+  const wo = (req: FastifyRequest) => ({ geraet: String(req.headers['user-agent'] ?? ''), adresse: req.ip });
   const nurAngemeldet = async (req: FastifyRequest, reply: FastifyReply) => {
     if (!req.benutzer) return reply.code(401).send({ fehler: 'Bitte anmelden' });
   };
@@ -178,7 +183,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
 
   app.post('/api/einrichtung', async (req, reply) => {
     const b = await anm.ersteinrichtung(db, register, (req.body ?? {}) as anm.Einrichtung);
-    setzeCookie(req, reply, await anm.sitzungAnlegen(db, b.id));
+    setzeCookie(req, reply, await anm.sitzungAnlegen(db, b.id, wo(req)));
     return { benutzer: b };
   });
 
@@ -195,7 +200,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
     fehlversuche.delete(schluessel);
     // außerhalb des Büronetzes erst nach der Bestätigung am Handy (server/handy.ts)
     if (await brauchtHandy(db, ok, req.ip, req.cookies[GERAET_COOKIE])) return { handy: await anmeldungAmHandy(db, ok, req) };
-    setzeCookie(req, reply, await anm.sitzungAnlegen(db, ok.id));
+    setzeCookie(req, reply, await anm.sitzungAnlegen(db, ok.id, wo(req)));
     return { benutzer: ok };
   });
 
@@ -225,8 +230,36 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
     } else if (!(await anm.kennwortStimmt(db, ich.id, k.altesKennwort))) {
       throw new Eingabefehler({ altesKennwort: 'Das bisherige Kennwort stimmt nicht' });
     }
-    await anm.kennwortSetzen(db, ziel, k.kennwort);
+    await anm.kennwortSetzen(db, ziel, k.kennwort, ziel !== ich.id);   // von Administrator:innen gesetzt: gilt nur bis zum ersten Anmelden
     await anm.andereSitzungenBeenden(db, ziel, ziel === ich.id ? req.cookies[COOKIE] : undefined);
+    return { ok: true };
+  });
+  // Startkennwort erzeugen (wie bisher „Kennwort zurücksetzen“): nur Administrator:innen, wird nur jetzt gezeigt; alle Sitzungen enden
+  app.post('/api/kennwort/start', { preHandler: nurAngemeldet }, async (req, reply) => {
+    if (!req.benutzer!.admin) return reply.code(403).send({ fehler: 'Das dürfen nur Administrator:innen' });
+    const id = String((req.body as { benutzerId?: unknown } | undefined)?.benutzerId ?? '');
+    if (!(await db.query('select 1 from o_benutzer where id = $1 and not geloescht', [id])).rowCount) throw new Ablehnung('Benutzer gibt es nicht');
+    if (id === req.benutzer!.id) throw new Ablehnung('Das eigene Kennwort ändern unter Mein Konto');
+    return { kennwort: await anm.startkennwort(db, id) };
+  });
+  // Angemeldet (wie bisher): Sitzungen ansehen und beenden – alle nur Administrator:innen, die eigenen jede:r
+  app.get('/api/sitzungen', { preHandler: nurAngemeldet }, async (req) => {
+    const q = req.query as { benutzer?: string };
+    const wen = req.benutzer!.admin ? (q.benutzer || undefined) : req.benutzer!.id;
+    const meine = anm.tokenKurz(req.cookies[COOKIE]);
+    return { sitzungen: (await anm.sitzungen(db, wen)).map((x) => ({ ...x, dieses: x.kurz === meine })) };
+  });
+  app.post('/api/sitzungen/beenden', { preHandler: nurAngemeldet }, async (req) => {
+    const b = (req.body ?? {}) as { kurz?: string; benutzer?: string };
+    const ich = req.benutzer!;
+    if (b.benutzer) {   // „Überall abmelden“
+      if (!ich.admin && b.benutzer !== ich.id) throw new Ablehnung('Das dürfen nur Administrator:innen');
+      await anm.andereSitzungenBeenden(db, b.benutzer, b.benutzer === ich.id ? req.cookies[COOKIE] : undefined);
+      return { ok: true };
+    }
+    const x = (await anm.sitzungen(db)).find((y) => y.kurz === String(b.kurz ?? ''));
+    if (!x || (!ich.admin && x.benutzer !== ich.id)) throw new Ablehnung('Diese Anmeldung gibt es nicht (mehr)');
+    await anm.sitzungBeenden(db, x.kurz);
     return { ok: true };
   });
 
@@ -277,7 +310,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   buerodateiRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   bildRouten(app, { db, nurAngemeldet });
   meldungRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
-  handyRouten(app, { db, nurAngemeldet, sitzungSetzen: async (req, reply, id) => { setzeCookie(req, reply, await anm.sitzungAnlegen(db, id)); } });
+  handyRouten(app, { db, nurAngemeldet, sitzungSetzen: async (req, reply, id) => { setzeCookie(req, reply, await anm.sitzungAnlegen(db, id, wo(req))); } });
   liveRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   honorarRouten(app, { db, nurAngemeldet });
   personalRouten(app, { db, nurAngemeldet });

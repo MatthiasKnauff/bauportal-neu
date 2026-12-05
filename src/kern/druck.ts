@@ -18,7 +18,7 @@ export type Druckblock =
   | { id: string; art: 'titel'; text: string; unter?: string }         // Überschrift; {feld} wird ersetzt
   | { id: string; art: 'felder'; felder: string[]; linien?: string[]; titel?: string; einspaltig?: boolean }   // Beschriftung + Wert, nebeneinander; linien: diese Felder als Linie zum Ausfüllen (Blanko); titel: Überschrift (einstellbar); einspaltig: eine Angabe je Zeile, darf über die Seite laufen (wie ein Protokoll)
   | { id: string; art: 'text'; feld: string; titel?: string; linien?: number; kapitel?: boolean /* Absätze, deren erste Zeile kurz ist und nicht mit Punkt endet, bekommen sie als Überschrift (wie bisher die Vorbemerkungen) */ }   // langer Text mit Überschrift (ab Werk die des Felds, titel '' ohne), über mehrere Seiten; linien: statt des Texts so viele Linien (Blanko)
-  | { id: string; art: 'absatz'; text: string; strich?: boolean }      // fester Text (z. B. Anrede und Gruß eines Briefs); {feld} wird ersetzt, einstellbar; strich: mit Linie links (Hinweis)
+  | { id: string; art: 'absatz'; text: string; strich?: boolean; kapitel?: boolean }      // fester Text (z. B. Anrede und Gruß eines Briefs); {feld} wird ersetzt, einstellbar; strich: mit Linie links (Hinweis); kapitel: Absätze mit Überschrift wie beim Text (z. B. Datenschutzhinweise aus {eigen.…})
   // Kapitelüberschrift mit Linie darunter (wie bisher im LV-Ausdruck „Projekt“, „Angebotsabgabe“ …); {feld} wird ersetzt
   | { id: string; art: 'kapitel'; text: string }
   // neue Seite (z. B. nach dem Deckblatt)
@@ -289,6 +289,11 @@ export interface Druckdaten {
   layout?: Layout;                                 // das Layout des Büros, wenn „seite.vorlage“ eines wählt
   variablen?: Record<string, string>;              // eigene Variablen des Büros: {eigen.name} → ihr Text (mit Platzhaltern)
   karte?: (blockId: string, mm: { breite: number; hoehe: number }) => KartenDruck | undefined;   // Kartenblock: Bilder, Angaben, Legende für diesen Platz
+}
+/** Kapitel aus den Absätzen (wie bisher die Vorbemerkungen): kurze erste Zeile ohne Punkt am Ende wird Überschrift. */
+function kapitelHtml(text: string): string {
+  return text.split(/\n\s*\n/).filter((x) => x.trim()).map((ab) => { const z = ab.trim().split('\n');
+    return z.length > 1 && z[0]!.length < 80 && !/[.,]$/.test(z[0]!.trim()) ? `<h3>${sicher(z[0]!.trim())}</h3><p>${sicher(z.slice(1).join('\n'))}</p>` : `<p>${sicher(ab.trim())}</p>`; }).join('');
 }
 export const SCHRIFT: Record<string, { titel: string; pt: number }> = { klein: { titel: 'klein', pt: 9 }, normal: { titel: 'normal', pt: 10.5 }, gross: { titel: 'groß', pt: 12 } };
 /** Seitenränder in mm – in der Vorschau der Rand des Blatts, im PDF der Rand der Seite. */
@@ -625,7 +630,7 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
       return huelle(b.id, `bilder${bilder.length ? '' : ' leer'}${spalten === '1' ? ' eins' : spalten === '3' ? ' drei' : ''}${b.neueSeite ? ' neueseite' : ''}`, `<h2>${sicher(e[`${b.id}.titel`] || b.titel)}</h2>${unter ? `<div class="unter bildunter">${sicher(unter)}</div>` : ''}<div class="bildraster">${
         bilder.map((z, i) => `<figure data-ziel="${b.objekt}:${z.id}"><img src="${sicher(d.bild(z.id))}" alt=""><figcaption>${b.nummern ? `<b>Foto ${i + 1}</b> ` : ''}${sicher(String(z.werte[b.beschriftung] ?? ''))}</figcaption></figure>`).join('') || '–'}</div>`);
     }
-    if (b.art === 'absatz') { const t = ein(e[`${b.id}.text`] || b.text); return t.trim() || bearbeiten ? huelle(b.id, `absatz${b.strich ? ' strich' : ''}`, `<p>${sicher(t)}</p>`) : ''; }
+    if (b.art === 'absatz') { const t = ein(e[`${b.id}.text`] || b.text); return t.trim() || bearbeiten ? huelle(b.id, `absatz${b.strich ? ' strich' : ''}${b.kapitel ? ' textblock kapitel' : ''}`, b.kapitel ? kapitelHtml(t) : `<p>${sicher(t)}</p>`) : ''; }
     if (b.art === 'kapitel') return huelle(b.id, 'kapitel', `<h2>${sicher(ein(e[`${b.id}.text`] || b.text))}</h2>`);
     if (b.art === 'umbruch') return huelle(b.id, 'umbruch', '');
     if (b.art === 'angaben') {
@@ -641,8 +646,7 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
     const text = String(d.werte[b.feld] ?? '');
     if (!text && !bearbeiten && e[`${b.id}.leer`] !== 'ja') return '';   // leere Abschnitte fallen weg, wenn nicht anders eingestellt
     // Kapitel aus den Absätzen (wie bisher die Vorbemerkungen): kurze erste Zeile ohne Punkt am Ende wird Überschrift
-    const absaetze = () => text.split(/\n\s*\n/).filter((x) => x.trim()).map((ab) => { const z = ab.trim().split('\n');
-      return z.length > 1 && z[0]!.length < 80 && !/[.,]$/.test(z[0]!.trim()) ? `<h3>${sicher(z[0]!.trim())}</h3><p>${sicher(z.slice(1).join('\n'))}</p>` : `<p>${sicher(ab.trim())}</p>`; }).join('');
+    const absaetze = () => kapitelHtml(text);
     const ue = e[`${b.id}.titel`] || (b.titel ?? feld(b.feld).titel);   // titel '' am Block: ohne Überschrift (z. B. der Text unter einer Rechnung)
     return huelle(b.id, `textblock${text ? '' : ' leer'}${b.kapitel ? ' kapitel' : ''}`, `${ue ? `<h2>${sicher(ue)}</h2>` : ''}${wertHuelle(b.feld, b.kapitel && text ? absaetze() : `<p>${sicher(text) || '–'}</p>`, 'div')}`);
   });

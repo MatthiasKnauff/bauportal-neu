@@ -234,3 +234,11 @@ export function teamTage(p: Person, land: string, monat: string, T: { tag: strin
   if (sieht) for (const a of offen) for (const t of tage(a.von > erster ? a.von : erster, a.bis < letzter ? a.bis : letzter)) if (!aus[t] && sollMin(p, t, land) > 0) aus[t] = 'beantragt';
   return aus;
 }
+
+/** Wer über einen Urlaubsantrag entscheidet (wie bisher): die vorgesetzte Person, wenn sie Urlaub entscheiden darf – sonst alle, die es
+ *  dürfen. Nie die Person selbst, außer niemand sonst darf es. */
+export function entscheider(antragsteller: string, vorgesetzt: string | null | undefined, mitRecht: string[]): string[] {
+  if (vorgesetzt && vorgesetzt !== antragsteller && mitRecht.includes(vorgesetzt)) return [vorgesetzt];
+  const andere = mitRecht.filter((x) => x !== antragsteller);
+  return andere.length ? andere : mitRecht;
+}

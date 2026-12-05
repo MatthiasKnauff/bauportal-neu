@@ -11,6 +11,7 @@ import { befehlAusfuehren, vorgangAusfuehren, ALLES_GESEHEN } from './protokoll'
 import type { Befehl } from '../kern/befehl';
 import { MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
 import { TEXTVORLAGEN_AB_WERK } from '../module/verwaltung/versand';
+import { DATENSCHUTZ_AB_WERK } from '../module/personal/beipackzettel';
 import { POST_EINSTELLUNG_AB_WERK, POST_EINSTELLUNG_ID } from '../module/post/beipackzettel';
 import { ZUTUN_REGELN } from '../module/post/zutun';
 import { PLAN_EINSTELLUNG_ID } from '../module/dateien/beipackzettel';
@@ -105,9 +106,13 @@ export async function grundausstattung(db: Db, register: Modulregister): Promise
     if ((await db.query('select 1 from o_textvorlage where id = $1', [id])).rowCount) continue;
     await system('textvorlage', id, { name: v.name, betreff: v.betreff, text: v.text });
   }
+  // Datenschutzhinweise (wie bisher ein Entwurf des Büros): eigene Variable {eigen.datenschutzhinweise} – einmal; Geändertes bleibt
+  { const id = festeKennung('druckvariable:datenschutzhinweise');
+    if (!(await db.query('select 1 from o_druckvariable where id = $1', [id])).rowCount) await system('druckvariable', id, { name: 'datenschutzhinweise', text: DATENSCHUTZ_AB_WERK }); }
   // Erinnerungen, die früher bei gelöschten oder geänderten Sachen nur „verworfen“ wurden: gelöscht wie heute (sie sammeln sich sonst an)
   const verworfen = (await db.query("select id from o_nachricht where stand = 'verworfen' and art = 'erinnerung' and coalesce(quelle, '') <> '' and not geloescht")).rows;
   if (verworfen.length) await vorgangAusfuehren(db, register, SYSTEM, verworfen.map((z) => ({ id: randomUUID(), objekt: 'nachricht', art: 'loeschen', objektId: String(z.id), gesehen: ALLES_GESEHEN } as Befehl)));
+  await personalAbgleichen(db, register);
   // Bauherr:in aus dem Text einer Übernahme: einmal dem Kontakt zuordnen
   await bauherrZuordnen(db, register);
 }
@@ -125,4 +130,16 @@ export async function bauherrZuordnen(db: Db, register: Modulregister): Promise<
     await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'projekt', art: 'aendern', objektId: p.id, werte: { bauherrschaft: kontakt, bauherr: '' }, gesehen: ALLES_GESEHEN });
   }
   return offen.length;
+}
+
+/** Ein Mensch = ein Benutzerkonto (05.12.2026): „kein Personalstatus“ stand früher am Eintrag unter Personal und steht jetzt am Konto;
+ *  wer zum Personal gehört und noch keinen Eintrag unter Personal hat, bekommt ihn (wie beim Anlegen eines Kontos). */
+export async function personalAbgleichen(db: Db, register: Modulregister): Promise<void> {
+  const alt = (await db.query("select 1 from information_schema.columns where table_name = 'o_personal_person' and column_name = 'kein_personal'")).rowCount
+    ? (await db.query(`select distinct p.benutzer from o_personal_person p join o_benutzer b on b.id::text = p.benutzer::text where p.kein_personal and not p.geloescht
+      and not exists (select 1 from kern_befehl k where k.objekt = 'benutzer' and k.objekt_id = b.id and k.werte ? 'kein_personal')`)).rows : [];   // einmal: solange am Konto noch nie etwas dazu stand
+  for (const z of alt) await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'benutzer', art: 'aendern', objektId: String(z.benutzer), werte: { kein_personal: true }, gesehen: ALLES_GESEHEN });
+  const fehlt = (await db.query(`select b.id from o_benutzer b where not b.geloescht and not coalesce(b.kein_personal, false)
+    and not exists (select 1 from o_personal_person p where p.benutzer::text = b.id::text and not p.geloescht)`)).rows;
+  for (const z of fehlt) await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'personal_person', art: 'anlegen', objektId: randomUUID(), werte: { benutzer: String(z.id) }, gesehen: ALLES_GESEHEN });
 }

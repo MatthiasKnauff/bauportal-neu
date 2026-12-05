@@ -7,7 +7,7 @@ import type { Befehl } from '../kern/befehl';
 import type { Modulregister } from '../kern/modul';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { ANTRAG_ARTEN } from '../module/zeiten/beipackzettel';
-import { ABW, NACHWEIS_KOPF, WIRKUNG, konto, nachweisZeilen, teamTage, personAus, sollMin, tage as tageVon, type Tag } from '../module/zeiten/rechnen';
+import { ABW, NACHWEIS_KOPF, WIRKUNG, entscheider, konto, nachweisZeilen, teamTage, personAus, sollMin, tage as tageVon, type Tag } from '../module/zeiten/rechnen';
 import { SYSTEM, darf, type Absender, type Db } from './db';
 import { ALLES_GESEHEN, Ablehnung, vorgangAusfuehren } from './protokoll';
 import { zeitenSummen } from './honorar';
@@ -20,6 +20,14 @@ const arbeitstage = (p: ReturnType<typeof personAus>, l: string, von: string, bi
 const heute = () => minuteBerlin(new Date()).slice(0, 10);
 /** Wer entscheidet: wer die Arbeitszeitmodelle pflegen darf (ab Werk die Büroleitung) – Rechte wie überall aus der Datenbank. */
 const entscheidet = (db: Db, wer: Absender) => darf(db, wer, 'zeit_person', 'schreiben');
+/** Je Antragsteller:in, wer entscheidet (Vorgesetzte:r am Benutzerkonto, sonst alle mit dem Recht – nie über den eigenen Antrag). */
+async function entscheiderFuer(db: Db): Promise<(antragsteller: string) => string[]> {
+  const B = (await db.query('select id, name, vorgesetzt from o_benutzer where not geloescht and not coalesce(gesperrt, false)')).rows as { id: string; name: string; vorgesetzt: string | null }[];
+  const mitRecht: string[] = [];
+  for (const b of B) if (await entscheidet(db, { id: b.id, name: b.name })) mitRecht.push(b.id);
+  const vor = new Map(B.map((b) => [b.id, b.vorgesetzt]));
+  return (id) => entscheider(id, vor.get(id) ?? null, mitRecht);
+}
 
 export function zeitenRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>; nachBefehlen: () => void }): void {
   app.get('/api/zeiten/ich', { preHandler: e.nurAngemeldet }, async (req) => {
@@ -56,8 +64,7 @@ export function zeitenRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     const monat = String((req.query as { monat?: string }).monat ?? '');
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(monat)) throw new Ablehnung('Monat fehlt');
     const l = await land(e.db), zeilen: (string | number)[][] = [NACHWEIS_KOPF];
-    const B = (await e.db.query(`select b.id, b.name from "o_benutzer" b where not b.geloescht and not exists (select 1 from "o_personal_person" p
-      where p.benutzer = b.id and not p.geloescht and p.kein_personal) order by b.name`)).rows as { id: string; name: string }[];
+    const B = (await e.db.query(`select b.id, b.name from "o_benutzer" b where not b.geloescht and not coalesce(b.kein_personal, false) order by b.name`)).rows as { id: string; name: string }[];
     for (const b of B) {
       const p = await personVon(e.db, b.id);
       if (p.aus) continue;
@@ -72,8 +79,7 @@ export function zeitenRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     const monat = String((req.query as { monat?: string }).monat ?? '');
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(monat)) throw new Ablehnung('Monat fehlt');
     const ich = req.benutzer!.id, alles = await entscheidet(e.db, req.benutzer!), l = await land(e.db), personen: unknown[] = [];
-    const B = (await e.db.query(`select b.id, b.name from "o_benutzer" b where not b.geloescht and not exists (select 1 from "o_personal_person" p
-      where p.benutzer = b.id and not p.geloescht and p.kein_personal) order by b.id <> $1, lower(b.name)`, [ich])).rows as { id: string; name: string }[];
+    const B = (await e.db.query(`select b.id, b.name from "o_benutzer" b where not b.geloescht and not coalesce(b.kein_personal, false) order by b.id <> $1, lower(b.name)`, [ich])).rows as { id: string; name: string }[];
     for (const b of B) {
       const p = await personVon(e.db, b.id);
       if (p.aus) continue;
@@ -90,8 +96,9 @@ export function zeitenRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     if (!(await entscheidet(e.db, req.benutzer!))) throw new Ablehnung('Über Urlaubsanträge entscheidet die Büroleitung');
     const A = (await e.db.query(`select a.*, b.name from "o_zeit_antrag" a join "o_benutzer" b on b.id = a.benutzer where not a.geloescht
       and (a.status = 'offen' or a.rueckzug or a.bis >= $1) order by (a.status = 'offen' or a.rueckzug) desc, a.von`, [`${Number(heute().slice(0, 4)) - 1}${heute().slice(4)}`])).rows as Antrag[];   // dazu, was im letzten Jahr lag
-    const l = await land(e.db), aus: unknown[] = [];
+    const l = await land(e.db), aus: unknown[] = [], wer = await entscheiderFuer(e.db);
     for (const a of A) {
+      if (!wer(a.benutzer).includes(req.benutzer!.id)) continue;   // entscheidet jemand anderes (Vorgesetzte:r) oder der eigene Antrag
       const p = await personVon(e.db, a.benutzer);
       const T = (await e.db.query('select tag, kommen, gehen, pause, abw, bestaetigt from "o_zeit_tag" where benutzer = $1 and not geloescht', [a.benutzer])).rows as Partial<Tag>[];
       const k = konto(p, l, T.map((t) => ({ ...t, pause: t.pause == null ? null : Number(t.pause) })), heute());
@@ -108,6 +115,7 @@ export function zeitenRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     if (!(await entscheidet(e.db, wer))) throw new Ablehnung('Über Urlaubsanträge entscheidet die Büroleitung');
     const a = (await e.db.query('select a.*, b.name from "o_zeit_antrag" a join "o_benutzer" b on b.id = a.benutzer where a.id = $1 and not a.geloescht', [String(b.id ?? '')])).rows[0] as Antrag | undefined;
     if (!a) throw new Ablehnung('Den Antrag gibt es nicht (mehr)');
+    if (!(await entscheiderFuer(e.db))(a.benutzer).includes(wer.id)) throw new Ablehnung(a.benutzer === wer.id ? 'Über den eigenen Antrag entscheidet jemand anderes' : 'Über diesen Antrag entscheidet die vorgesetzte Person');
     const antwort = String(b.antwort ?? '').trim().slice(0, 500), aktion = String(b.aktion ?? '');
     if ((aktion === 'ablehnen' || aktion === 'rueckzug_nein') && !antwort) throw new Ablehnung('Bitte eine Begründung angeben');
     if (['genehmigen', 'ablehnen'].includes(aktion) && a.status !== 'offen') throw new Ablehnung('Der Antrag ist nicht mehr offen');

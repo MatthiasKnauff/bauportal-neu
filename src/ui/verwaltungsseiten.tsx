@@ -117,22 +117,50 @@ function AblageRollen() {
   );
 }
 
-// ---------- Verwaltung: Kennwort eines Benutzers setzen ----------
-export function KennwortSetzen(p: { benutzer: Zeile }) {
-  const [offen, setOffen] = createSignal(false);
+// ---------- Verwaltung: Anmeldung eines Benutzers (wie bisher): Startkennwort, Überall abmelden, wo angemeldet ----------
+export interface Sitzung { kurz: string; benutzer: string; name: string; geraet: string; adresse: string; erstellt: string; zuletzt: string; dieses: boolean }
+const wann = (iso: string) => { const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  return m < 2 ? 'gerade eben' : m < 60 ? `vor ${m} Min.` : m < 24 * 60 ? `vor ${Math.round(m / 60)} Std.` : new Date(iso).toLocaleDateString('de-DE'); };
+
+/** Angemeldet (wie bisher): Gerät, Adresse, zuletzt aktiv, Beenden – für eine Person (Karte, Mein Konto) oder alle (Verwaltung → System). */
+export function Sitzungen(p: { benutzer?: string; mitName?: boolean }) {
+  const [liste, setListe] = createSignal<Sitzung[] | null>(null);
+  const laden = () => ruf<{ sitzungen: Sitzung[] }>(`/api/sitzungen${p.benutzer ? `?benutzer=${p.benutzer}` : ''}`).then((r) => setListe(r.sitzungen), (e: Error) => hinweis(e.message, { art: 'fehler' }));
+  void laden();
+  const beenden = (x: Sitzung) => ruf('/api/sitzungen/beenden', { kurz: x.kurz }).then(() => { hinweis(`Anmeldung von ${x.name} beendet.`); void laden(); }, (e: Error) => hinweis(e.message, { art: 'fehler' }));
   return (
-    <Show when={istAdmin()}>
+    <Show when={liste()} fallback={<p class="still-text klein-text">Wird geladen …</p>}>{(l) => (
+      <Show when={l().length} fallback={<p class="still-text klein-text">Nirgends angemeldet.</p>}>
+        <table class="matrix sitzungen"><thead><tr><Show when={p.mitName}><th>Benutzer:in</th></Show><th>Gerät</th><th>Adresse</th><th>Zuletzt aktiv</th><th /></tr></thead>
+          <tbody><For each={l()}>{(x) => <tr>
+            <Show when={p.mitName}><td>{x.name}</td></Show>
+            <td>{x.geraet || '–'}<Show when={x.dieses}> <span class="pille">dieses Gerät</span></Show></td><td>{x.adresse || '–'}</td><td title={new Date(x.zuletzt).toLocaleString('de-DE')}>{wann(x.zuletzt)}</td>
+            <td><Show when={!x.dieses}><button type="button" class="knopf klein" onClick={() => void beenden(x)}>Beenden</button></Show></td></tr>}</For></tbody></table>
+      </Show>)}
+    </Show>
+  );
+}
+
+export function KontoAnmeldung(p: { benutzer: Zeile }) {
+  const [start, setStart] = createSignal<string | null>(null), [neu, setNeu] = createSignal(0);
+  const name = () => String(p.benutzer.werte.name ?? '');
+  const erzeugen = () => ruf<{ kennwort: string }>('/api/kennwort/start', { benutzerId: p.benutzer.id }).then((r) => { setStart(r.kennwort); setNeu((n) => n + 1); }, (e: Error) => hinweis(e.message, { art: 'fehler' }));
+  const ueberall = () => ruf('/api/sitzungen/beenden', { benutzer: p.benutzer.id }).then(() => { hinweis(`${name()} ist überall abgemeldet.`); setNeu((n) => n + 1); }, (e: Error) => hinweis(e.message, { art: 'fehler' }));
+  const kopieren = async () => { try { await navigator.clipboard.writeText(start()!); hinweis('Kopiert.'); } catch { hinweis('Bitte markieren und kopieren.', { art: 'fehler' }); } };
+  return (
+    <Show when={istAdmin() && p.benutzer.id !== ich().id}>
       <fieldset>
         <legend>Anmeldung</legend>
-        <p class="still-text klein-text">Neue Benutzer können sich erst anmelden, wenn ein Kennwort gesetzt ist. Sie ändern es danach selbst über das Menü oben rechts.</p>
-        <div><button class="knopf" onClick={() => setOffen(true)}>Kennwort setzen …</button></div>
+        <p class="still-text klein-text">Neue Benutzer:innen melden sich mit einem Startkennwort an und vergeben dabei ein eigenes. „Startkennwort erzeugen“ ersetzt das bisherige Kennwort und meldet überall ab.</p>
+        <div class="reihe"><button type="button" class="knopf" onClick={() => void erzeugen()}>Startkennwort erzeugen …</button>
+          <button type="button" class="knopf" onClick={() => void ueberall()}>Überall abmelden</button></div>
+        <Show when={neu() + 1} keyed><Sitzungen benutzer={p.benutzer.id} /></Show>
       </fieldset>
-      <Show when={offen()}>
-        <Dialog titel={`Kennwort für ${p.benutzer.werte.name}`} onAbbrechen={() => setOffen(false)} knoepfe={<button class="knopf" onClick={() => setOffen(false)}>Abbrechen</button>}>
-          <Formular knopf="Kennwort setzen" pfad="/api/kennwort" fest={{ benutzerId: p.benutzer.id }}
-            text="Andere Anmeldungen dieses Benutzers werden dabei beendet."
-            felder={[{ name: 'kennwort', titel: 'Neues Kennwort (mindestens 10 Zeichen)', typ: 'password', auto: 'new-password' }]}
-            onFertig={() => { setOffen(false); hinweis(`Kennwort für ${p.benutzer.werte.name} gesetzt.`); }} />
+      <Show when={start()}>
+        <Dialog titel={`Startkennwort für ${name()}`} onAbbrechen={() => setStart(null)} knoepfe={<><button type="button" class="knopf" onClick={() => void kopieren()}>Kopieren</button><button type="button" class="knopf haupt" onClick={() => setStart(null)}>Fertig</button></>}>
+          <p>Wird nur jetzt angezeigt. {name()} vergibt beim ersten Anmelden ein eigenes Kennwort.</p>
+          <p class="startkennwort" aria-label="Startkennwort">{start()}</p>
+          <Show when={!p.benutzer.werte.kein_personal}><p class="still-text klein-text">Datenschutzhinweise und Einwilligung: unter Personal bei {name()} drucken, unterschreiben lassen und unterschrieben in die Akte legen.</p></Show>
         </Dialog>
       </Show>
     </Show>
@@ -159,6 +187,7 @@ export function MeinKonto() {
       </Dialog>
     </Show>
   </Kartenrahmen>
+    <Kartenrahmen label="Wo ich angemeldet bin" titel="Wo ich angemeldet bin"><Sitzungen benutzer={ich().id} /></Kartenrahmen>
     <MeineMeldungen />
     <Kartenrahmen label="Posteingang" titel="Posteingang">
     <p class="still-text klein-text">Mails zu deinen Projekten aus deinem Postfach (unten „Postfach“) – als Übersicht in „Alles offen“; Rechnungen, Nachträge, Angebote und Pläne gleich als Aufgabe mit Frist. Gelesen wird nur, nichts im Postfach geändert.</p>
@@ -179,4 +208,12 @@ export function MeinKonto() {
 }
 export function Darstellung() {
   return <Rahmen schluessel="verwaltung.darstellung" inhalt={<Darstellungsseite />} />;
+}
+
+/** Verwaltung → System → Angemeldet (wie bisher): wer wo angemeldet ist, mit Beenden. */
+export function Angemeldet() {
+  return <Rahmen schluessel="verwaltung.angemeldet" inhalt={<section class="blatt frei"><Kartenrahmen label="Angemeldet" titel="Angemeldet">
+    <p class="still-text klein-text">Alle Anmeldungen der letzten 30 Tage – „Beenden“ meldet das Gerät sofort ab. Gesperrte Konten sind überall abgemeldet.</p>
+    <Sitzungen mitName />
+  </Kartenrahmen></section>} />;
 }

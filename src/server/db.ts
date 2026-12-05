@@ -249,12 +249,15 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
       create table if not exists kern_schrift (familie text primary key, css text not null, geholt timestamptz not null default now());
       create table if not exists kern_schriftdatei (id uuid primary key, familie text not null, daten bytea not null);
       create table if not exists kern_kennwort (benutzer_id uuid primary key, kennwort text not null, geaendert timestamptz not null default now());
+      alter table kern_kennwort add column if not exists vorlaeufig boolean not null default false;
       create table if not exists kern_sitzung (
         token_hash text primary key,
         benutzer_id uuid not null,
         erstellt timestamptz not null default now(),
         zuletzt timestamptz not null default now()
       );
+      alter table kern_sitzung add column if not exists geraet text;
+      alter table kern_sitzung add column if not exists adresse text;
       alter table kern_sitzung drop constraint if exists kern_sitzung_benutzer_id_fkey;
       -- Handy-Anmeldung (server/handy.ts): Passkeys der Handys und gemerkte PCs (30 Tage)
       create table if not exists kern_passkey (id text primary key, benutzer_id uuid not null, schluessel bytea not null, zaehler bigint not null default 0,

@@ -86,7 +86,7 @@ export function App() {
       z = alt;
     }
     setZustand(z);
-    if (z.benutzer) { await starte(z); setBereit(true); }
+    if (z.benutzer && !z.benutzer.vorlaeufig) { await starte(z); setBereit(true); }
   };
   onMount(laden);
 
@@ -99,6 +99,7 @@ export function App() {
         <Match when={zustand() && handyLink.einrichten}><HandyEinrichten token={handyLink.einrichten!} /></Match>
         <Match when={zustand() && !zustand()!.eingerichtet}><Einrichtung /></Match>
         <Match when={zustand() && (!zustand()!.benutzer || abgelaufen())}><Anmeldung hinweis={abgelaufen() ? 'Deine Anmeldung ist abgelaufen. Deine Änderungen im Gerät bleiben erhalten.' : ''} /></Match>
+        <Match when={zustand()?.benutzer?.vorlaeufig}><EigenesKennwort /></Match>
         <Match when={bereit() && handyLink.pdfeditor}><PdfEditorVerbinden code={handyLink.pdfeditor!} /></Match>
         <Match when={bereit() && einzelkarte}><Kartenfenster objekt={einzelkarte![0]!} id={einzelkarte![1]!} /></Match>
         <Match when={bereit() && druckLink}><DruckAllein schluessel={druckLink!} /></Match>
@@ -211,6 +212,21 @@ function Einrichtung() {
 }
 
 const handyLink = (() => { const q = new URLSearchParams(location.search); return { anmelden: q.get('handy'), einrichten: q.get('handy-einrichten'), pdfeditor: q.get('pdfeditor') }; })();
+
+/** Startkennwort (wie bisher): beim ersten Anmelden ein eigenes Kennwort vergeben – vorher geht nichts anderes. */
+function EigenesKennwort() {
+  return (
+    <div class="mitte">
+      <Formular titel="Eigenes Kennwort vergeben" knopf="Kennwort speichern" pfad="/api/kennwort"
+        text={`Willkommen, ${zustand()!.benutzer!.name}! Du bist mit einem Startkennwort angemeldet. Bitte vergib jetzt ein eigenes – mindestens 10 Zeichen.`}
+        felder={[
+          { name: 'altesKennwort', titel: 'Startkennwort', typ: 'password', auto: 'current-password' },
+          { name: 'kennwort', titel: 'Neues Kennwort (mindestens 10 Zeichen)', typ: 'password', auto: 'new-password' },
+        ]} onFertig={() => location.reload()} />
+      <p><button type="button" class="knopf still" onClick={() => void ruf('/api/abmelden', {}).finally(() => location.reload())}>Abmelden</button></p>
+    </div>
+  );
+}
 
 function Anmeldung(p: { hinweis: string }) {
   // außerhalb des Büronetzes kommt nach dem Kennwort der QR-Code für das Handy (ui/handy.tsx)

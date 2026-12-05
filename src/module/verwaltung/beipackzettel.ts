@@ -34,6 +34,10 @@ export const benutzer: ObjektModell = {
     { name: 'gesperrt', titel: 'Gesperrt (kann sich nicht anmelden)', art: 'ja_nein', inListe: true, breite: 110, gruppe: 'Benutzer' },
     { name: 'handy_anmeldung', titel: 'Handy-Anmeldung außerhalb des Büronetzes', art: 'auswahl', gruppe: 'Anmeldung', optionen: [{ wert: 'rolle', titel: 'wie bei der Rolle eingestellt' }, { wert: 'an', titel: 'immer (auch wenn die Rolle sie nicht verlangt)' }, { wert: 'aus', titel: 'nie (nur Kennwort)' }] },
     { name: 'email', titel: 'E-Mail (z. B. für „Kopie an mich“)', art: 'email', spalte: true, breite: 220, gruppe: 'Benutzer' },
+    // wie bisher am Benutzerkonto (Entscheidung 05.12.2026: ein Mensch = ein Konto): gehört zum Personal, wer nicht ausgenommen ist;
+    // Vorgesetzte:r entscheidet über die Urlaubsanträge der Person (sonst alle, die Urlaub entscheiden – nie über den eigenen)
+    { name: 'kein_personal', titel: 'Nicht im Personal (z. B. Externe)', art: 'ja_nein', gruppe: 'Personal' },
+    { name: 'vorgesetzt', titel: 'Vorgesetzt (entscheidet Urlaub)', art: 'verweis', ziel: 'benutzer', gruppe: 'Personal' },
     // wie bisher je Benutzer:in (Mein Konto): wer an Fristen erinnert wird, die man selbst setzt
     { name: 'erinnerung', titel: 'Erinnerungen zur Frist', art: 'auswahl', alsListe: true, gruppe: 'Benutzer',
       optionen: [{ wert: '', titel: 'nur an mich' }, { wert: 'bauleitung', titel: 'an mich und die Bauleitung des Projekts' }] },
@@ -516,6 +520,7 @@ export const verwaltung: Beipackzettel = {
     { id: 'ratschlaege', titel: 'Ratschläge', abschnitt: 'Prüfung', zeichen: 'liste_aufgaben', objekt: 'pruefrat', bereich: 'pruefung', baum: ['stand'] },
     { id: 'pruefki', titel: 'Prüf-KI', abschnitt: 'Prüfung', zeichen: 'pruefung', objekt: 'pruefzugang', bereich: 'pruefung' },
     { id: 'fehler', titel: 'Fehler & Fragen', abschnitt: 'System', zeichen: 'liste_aufgaben', objekt: 'meldung', baum: ['stand'], bereich: 'system', hilfe: 'Was über „?“ → „Fehler melden“ und „Frage stellen“ hereinkommt – mit Bildschirmfoto und den automatisch mitgeschickten Angaben. Eine Antwort sieht, wer gefragt hat.' },
+    { id: 'angemeldet', titel: 'Angemeldet', abschnitt: 'System', zeichen: 'personen', bereich: 'mitarbeiter', hilfe: 'Wie bisher: wer auf welchem Gerät angemeldet ist und wann zuletzt aktiv – „Beenden“ meldet ein Gerät sofort ab. Je Person auch in ihrer Karte unter Benutzer, mit „Überall abmelden“ und „Startkennwort erzeugen“.' },
     { id: 'sicherung', titel: 'Datensicherung', abschnitt: 'System', zeichen: 'archiv', bereich: 'system', hilfe: 'Wie bisher: jede Nacht um 2:30 Uhr eine Momentaufnahme der Datenbank, auf Knopfdruck zusätzlich; je Art bleiben die letzten 30. Herunterladen zum Aufheben außer Haus. Fotos, Pläne und Dokumente liegen auf dem Dateiserver und sind nicht Teil der Datenbank.' },
     { id: 'updates', titel: 'Updates', abschnitt: 'System', zeichen: 'aktualisieren', bereich: 'system', hilfe: 'Kataloge einspielen und aktualisieren (Leistungen, Positionen, Gewerke, Baupreisindex) und der Stand des Programms.' },
     { id: 'aufbau', titel: 'Aufbau', abschnitt: 'System', zeichen: 'bausteine', bereich: 'system' },

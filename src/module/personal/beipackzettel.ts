@@ -4,6 +4,7 @@
 // 03.12.2026: wie bisher). Fristen je Person (Ersthelfer:in, Unterweisung …) erinnern vorab in „Alles offen“. Sehen: ab Werk die Büroleitung.
 import type { Beipackzettel } from '../../kern/modul';
 import type { ObjektModell } from '../../kern/modell';
+import type { Ausdruck } from '../../kern/druck';
 
 const NUR_BUEROLEITUNG = { lesen: ['bueroleitung'], schreiben: ['bueroleitung'], loeschen: ['bueroleitung'] };
 export const VERTRAGSARTEN = ['unbefristet', 'befristet', 'Minijob', 'Werkstudent:in', 'Ausbildung', 'Praktikum', 'freie Mitarbeit'];
@@ -39,7 +40,9 @@ export const personalPerson: ObjektModell = {
     { name: 'krankenkasse', titel: 'Krankenkasse', art: 'text', gruppe: 'Vergütung' },
     { name: 'kontoinhaber', titel: 'Kontoinhaber:in', art: 'text', gruppe: 'Vergütung' },
     { name: 'bic', titel: 'BIC', art: 'text', gruppe: 'Vergütung', kartenBreite: 2 },
-    { name: 'kein_personal', titel: 'Kein Personalstatus (z. B. Admin-Konto, Extern) – nicht in Kalender und Urlaub', art: 'ja_nein', gruppe: 'Notiz' },
+    // Datenschutzhinweise und Einwilligung (wie bisher): gedruckt (Vermerk des PDFs), unterschrieben zurück (Datum) – bis dahin „offen“ in Alles offen
+    { name: 'einw_gedruckt', titel: 'Datenschutzhinweise gedruckt', art: 'text', gruppe: 'Datenschutz' },
+    { name: 'einw_zurueck', titel: 'Unterschrieben zurück am (Blatt in die Akte, Ordner 05)', art: 'datum', gruppe: 'Datenschutz' },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Notiz' },
   ],
 };
@@ -58,6 +61,52 @@ export const personalFrist: ObjektModell = {
   ],
 };
 
+/** Text der Datenschutzhinweise ab Werk (wie bisher ein Entwurf): eine eigene Variable des Büros {eigen.datenschutzhinweise} –
+ *  ändern unter Verwaltung → Eigene Variablen. Absätze mit kurzer erster Zeile werden Überschriften. */
+export const DATENSCHUTZ_AB_WERK = `Entwurf ab Werk
+Vor Gebrauch von der bzw. dem Datenschutzbeauftragten oder einer Anwältin bzw. einem Anwalt prüfen lassen – und diesen Absatz dann löschen (Verwaltung → Eigene Variablen „datenschutzhinweise“).
+
+Wer verantwortlich ist
+{buero.name}, {buero.strasse}, {buero.plz} {buero.ort}. Fragen zum Datenschutz richten Sie an die Geschäftsführung.
+
+Welche Daten das Bauportal über Sie speichert
+Ihr Konto (Name, E-Mail, Rolle, Anmeldungen), Arbeitszeiten und Abwesenheiten, was Sie im Bauportal anlegen oder ändern (Berichte, Fotos, Diktate, Mails, Notizen, Pläne) und wer wann was geändert hat (Verlauf). In der Personalakte liegen Vertrag, Nachweise und Schriftverkehr.
+
+Wozu
+Für das Arbeitsverhältnis und die Arbeit in den Projekten: Planung, Bauleitung, Abrechnung, Nachweise gegenüber Bauherrschaft und Behörden, Sicherheit des Bauportals.
+
+Rechtsgrundlage
+Art. 6 Abs. 1 Buchst. b DSGVO (Arbeitsvertrag), Buchst. c (gesetzliche Pflichten, z. B. Aufbewahrung), Buchst. f (berechtigtes Interesse: Sicherheit, Nachweis). Wo Sie freiwillig einwilligen: Art. 6 Abs. 1 Buchst. a und Art. 7 DSGVO.
+
+Wie lange
+Solange es für den Zweck nötig ist und gesetzliche Fristen es verlangen. Die Personalakte wird drei Jahre nach dem Austritt gelöscht.
+
+Wer die Daten sieht
+Kolleg:innen nur nach ihren Rollen und Rechten; die Personalakte nur, wer Personal pflegt. Dienstleister für Server und Mail arbeiten in unserem Auftrag (Art. 28 DSGVO).
+
+Künstliche Intelligenz
+Die KI im Büro läuft auf eigenen Servern. Externe KI-Dienste nutzt das Bauportal nur, wenn die Verwaltung sie freigibt, und nur anonymisiert: Namen, Adressen, E-Mail-Adressen und Telefonnummern werden vorher durch Kennungen ersetzt.
+
+Ihre Rechte
+Auskunft (Art. 15 DSGVO), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung (Art. 18), Datenübertragbarkeit (Art. 20), Widerspruch (Art. 21) und Beschwerde bei einer Aufsichtsbehörde (Art. 77).
+
+Freiwillige Einwilligung
+☐ Mein Foto darf im Profil des Bauportals erscheinen.
+☐ Mein Name darf in Unterlagen stehen, die die Bauherrschaft im Bauherrenportal sieht.
+Die Einwilligung ist freiwillig und jederzeit für die Zukunft widerruflich; ohne sie entstehen Ihnen keine Nachteile.`;
+export const EINWILLIGUNG_ROT_NACH = 14;   // Tage nach dem Druck, bis „Einwilligung offen“ fällig ist (wie bisher rot)
+
+const einwilligungAusdruck: Ausdruck = {
+  id: 'personal.einwilligung', titel: 'Datenschutzhinweise und Einwilligung', objekt: 'personal_person', dateiname: 'Datenschutzhinweise und Einwilligung {benutzer}',
+  fuss: '{buero.name} · Datenschutzhinweise und Einwilligung · {benutzer}', briefbogen: 'erste', vermerk: 'einw_gedruckt',
+  bloecke: [
+    { id: 'titel', art: 'titel', text: 'Datenschutzhinweise und Einwilligung', unter: '{buero.name} · für: {benutzer}' },
+    { id: 'text', art: 'absatz', text: '{eigen.datenschutzhinweise}', kapitel: true },
+    { id: 'kenntnis', art: 'absatz', text: 'Ich habe diese Hinweise erhalten und zur Kenntnis genommen. Die angekreuzten Einwilligungen erteile ich freiwillig.' },
+    { id: 'unterschrift', art: 'unterschriften', parteien: ['Ort, Datum', 'Unterschrift {benutzer}'] },
+  ],
+};
+
 export const personalModul: Beipackzettel = {
   id: 'personal',
   zeichen: 'personen',
@@ -68,6 +117,7 @@ export const personalModul: Beipackzettel = {
   braucht: ['verwaltung', 'zeiten'],
   handy: 'ansicht',   // wie bisher (Handyansicht je App, 22.11.2026): ansehen und kleine Handgriffe
   objekte: [personalPerson, personalFrist],
+  ausdrucke: [einwilligungAusdruck],
   ansichten: [
     { id: 'personen', titel: 'Mitarbeiter:innen', abschnitt: 'Personal', zeichen: 'personen', objekt: 'personal_person',
       hilfe: 'Je Person Vertrag, persönliche Angaben und Vergütung – was im Benutzerkonto (Name, Rolle) und im Arbeitszeitmodell (Arbeitszeit, Urlaub) steht, steht nur dort.\n\nSteuer-ID, Sozialversicherungsnummer und IBAN liegen verschlüsselt und erscheinen verdeckt; „Aufdecken“ zeigt sie und steht im Protokoll, ebenso jede Änderung (nur, dass sie geändert wurden – nie die Werte).\n\nDie Personalakte (Dokumente) bleibt auf dem Dateiserver unter „Büro/Personal/<Name>“.' },

@@ -2923,3 +2923,4 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 /* Verwaltung → Datensicherung */
 .sicherung-liste { list-style: none; margin: 0; padding: 0; }
 .sicherung-liste li { display: grid; grid-template-columns: 1fr 7rem 6rem auto; gap: calc(10 * var(--px)); align-items: center; padding: calc(5 * var(--px)) 0; border-bottom: 1px solid var(--rand); }
+.startkennwort { font-family: ui-monospace, monospace; font-size: calc(22 * var(--px)); letter-spacing: .05em; padding: calc(10 * var(--px)); background: var(--still); border-radius: calc(8 * var(--px)); text-align: center; user-select: all; }

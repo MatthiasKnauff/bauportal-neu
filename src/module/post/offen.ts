@@ -3,6 +3,7 @@
 // Rechnungen in Prüfung (Frist VOB/B § 16), Nachträge ohne Entscheidung, Wiki-Einträge zu prüfen, fällige Erinnerungen. Post & Vorgänge zeigt die ganze Liste, die Startseite die nächsten Punkte daraus.
 // Reine Rechnung – im Browser und in den Tests gleich.
 import { datumPlus, datumText } from '../../kern/datum';
+import { EINWILLIGUNG_ROT_NACH } from '../personal/beipackzettel';
 import type { Werte } from '../../kern/modell';
 import { RUEGE_AB } from '../bautagebuch/soll';
 import { pruefFrist } from '../ava/aufmass';
@@ -187,6 +188,14 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
     if (bis > q.heute) continue;
     aus.push({ key: `pa:${p.id}`, art: 'personal', titel: `Personalakte löschen: ${q.name('benutzer', String(p.werte.benutzer ?? ''))}`, projekt: '', faellig: bis,
       text: `ausgeschieden ${datumText(a)} – Aufbewahrungsfrist abgelaufen`, ziel: { objekt: 'personal_person', id: p.id }, haken: { objekt: 'personal_person', id: p.id, werte: { akte_geloescht: q.heute } }, regel: 'personal' });
+  }
+  // Datenschutzhinweise (wie bisher): gedruckt, aber noch nicht unterschrieben zurück – fällig 14 Tage nach dem Druck; abhaken vermerkt „zurück“
+  for (const p of q.personen ?? []) {
+    const g = /(\d{2})\.(\d{2})\.(\d{4})/.exec(String(p.werte.einw_gedruckt ?? ''));
+    if (!g || p.werte.einw_zurueck) continue;
+    const gedruckt = `${g[3]}-${g[2]}-${g[1]}`;
+    aus.push({ key: `pe:${p.id}`, art: 'personal', titel: `Einwilligung offen: ${q.name('benutzer', String(p.werte.benutzer ?? ''))}`, projekt: '', faellig: plusTage(gedruckt, EINWILLIGUNG_ROT_NACH),
+      text: `Datenschutzhinweise gedruckt am ${datumText(gedruckt)} – unterschrieben in die Personalakte (Ordner 05) legen`, ziel: { objekt: 'personal_person', id: p.id }, haken: { objekt: 'personal_person', id: p.id, werte: { einw_zurueck: q.heute } }, regel: 'personal' });
   }
   // Urlaub (wie bisher): offene Anträge für wer entscheidet, die eigenen eine Woche lang nach der Entscheidung
   for (const u of q.urlaubOffen ?? []) aus.push({ key: `ua:${u.id}`, art: 'urlaub', titel: `${u.rueckzug ? 'Zurückziehen erbeten' : 'Urlaubsantrag'} von ${u.name}: ${datumText(u.von)} – ${datumText(u.bis)}`, projekt: '', faellig: u.von,

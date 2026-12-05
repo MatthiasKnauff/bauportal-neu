@@ -49,10 +49,16 @@ const benutzer = async (name, an, rolle) => {
   await d.getByLabel('Anmeldename *').fill(an);
   await d.locator('.feld', { hasText: 'Rolle' }).locator('.auswahlliste-knopf').click(); await a.getByRole('option', { name: rolle }).click();
   await d.getByRole('button', { name: 'Anlegen' }).click();
-  await a.locator('.karte').getByRole('button', { name: 'Kennwort setzen …' }).click();
-  await a.getByRole('dialog').getByLabel(/Neues Kennwort/).fill(an + '-kennwort-1');
-  await a.getByRole('dialog').getByRole('button', { name: 'Kennwort setzen' }).click();
-  await a.getByText(`Kennwort für ${name} gesetzt.`).waitFor();
+  // Startkennwort (wie bisher): erzeugt, einmal gezeigt – beim ersten Anmelden ein eigenes vergeben
+  await a.locator('.karte').getByRole('button', { name: 'Startkennwort erzeugen …' }).click();
+  const sd = a.getByRole('dialog', { name: `Startkennwort für ${name}` }); await sd.waitFor();
+  const start = (await sd.getByLabel('Startkennwort').innerText()).trim();
+  await sd.getByRole('button', { name: 'Fertig' }).click();
+  const r = await fetch(B + '/api/anmelden', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ anmeldename: an, kennwort: start }) });
+  const ck = r.headers.get('set-cookie').split(';')[0];
+  const gesperrt = await fetch(B + '/api/schnappschuss', { headers: { cookie: ck } });
+  const neu = await fetch(B + '/api/kennwort', { method: 'POST', headers: { 'content-type': 'application/json', cookie: ck }, body: JSON.stringify({ altesKennwort: start, kennwort: an + '-kennwort-1' }) });
+  ok(/^[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}$/.test(start) && gesperrt.status === 403 && neu.status === 200, `${name}: Startkennwort, vorher gesperrt, eigenes Kennwort vergeben`);
 };
 await benutzer('Anna', 'anna', 'Mitarbeiter:in');
 await benutzer('Bernd', 'bernd', 'Bauleitung');

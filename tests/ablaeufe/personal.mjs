@@ -9,16 +9,17 @@ await a.locator('.st-raster').waitFor();
 const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
 const mk = (await S()).benutzer.find((x) => x.werte.anmeldename === 'mk');
 const bef = (b) => a.request.post(B + '/api/befehle', { data: { befehle: b.map((x) => ({ id: crypto.randomUUID(), gesehen: 0, ...x })) } });
-const pid = crypto.randomUUID(), fid = crypto.randomUUID();
+// den Eintrag unter Personal gibt es mit dem Konto (ein Mensch = ein Konto, 05.12.2026)
+const pid = (await S()).personal_person.find((x) => !x.geloescht && x.werte.benutzer === mk.id).id, fid = crypto.randomUUID();
 const heute = new Date(), bis = new Date(heute.getTime() + 10 * 864e5).toISOString().slice(0, 10);
-await bef([{ objekt: 'personal_person', art: 'anlegen', objektId: pid, werte: { benutzer: mk.id, taetigkeit: 'Architekt', vertragsart: 'unbefristet' } },
+await bef([{ objekt: 'personal_person', art: 'aendern', objektId: pid, werte: { taetigkeit: 'Architekt', vertragsart: 'unbefristet' } },
   { objekt: 'personal_frist', art: 'anlegen', objektId: fid, werte: { benutzer: mk.id, titel: 'Ersthelfer', bis, intervall: 24, vorab: 30, erledigt: false } }]);
 // Geheimes über den Server: verdeckt zurück, Klartext nur mit zeigen=1
 let r = await a.request.post(B + '/api/personal/geheim', { data: { benutzer: mk.id, feld: 'iban', wert: 'DE89 3704 0044 0532 0130 00' } });
 const rj = await r.text(); ok(r.ok() && /•+3000"/.test(rj), 'IBAN gespeichert, verdeckt zurück ' + rj.slice(0, 150));
 ok(!JSON.stringify(await S()).includes('0532 0130'), 'IBAN steht in keinem Eintrag');
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Personal$/ }) }).click(); await a.waitForTimeout(900);
-await a.locator('.platz-mitte tbody tr:not([aria-hidden])').first().click(); await a.waitForTimeout(500);
+await a.locator('.platz-mitte tbody tr:not([aria-hidden])', { hasText: 'Architekt' }).first().click(); await a.waitForTimeout(500);
 const k = a.locator('.platz-rechts .pe-zusatz');
 ok(/•+3000/.test(await k.getByLabel('IBAN').inputValue()), 'Karte: IBAN verdeckt');
 await k.getByRole('button', { name: /Aufdecken/ }).click(); await a.waitForTimeout(500);

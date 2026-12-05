@@ -12,7 +12,7 @@ import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 const scryptP = promisify(scrypt) as (pw: string, salz: Buffer, laenge: number, o?: { N: number; r: number; p: number; maxmem: number }) => Promise<Buffer>;
 const pbkdf2P = promisify(pbkdf2);
 
-export interface Benutzer { id: string; name: string; anmeldename: string; rolle: string; admin: boolean }   // rolle: Kennung des Objekts „rolle“
+export interface Benutzer { id: string; name: string; anmeldename: string; rolle: string; admin: boolean; vorlaeufig?: boolean /* Startkennwort: erst ein eigenes vergeben */ }   // rolle: Kennung des Objekts „rolle“
 
 async function hash(kennwort: string): Promise<string> {
   const salz = randomBytes(16);
@@ -57,12 +57,20 @@ function pruefeKennwort(kennwort: unknown): string {
   return k;
 }
 
-export async function kennwortSetzen(db: Db, benutzerId: string, kennwort: unknown): Promise<void> {
+export async function kennwortSetzen(db: Db, benutzerId: string, kennwort: unknown, vorlaeufig = false): Promise<void> {
   const k = pruefeKennwort(kennwort);
   await db.query(
-    'insert into kern_kennwort (benutzer_id, kennwort) values ($1,$2) on conflict (benutzer_id) do update set kennwort = excluded.kennwort, geaendert = now()',
-    [benutzerId, await hash(k)],
+    'insert into kern_kennwort (benutzer_id, kennwort, vorlaeufig) values ($1,$2,$3) on conflict (benutzer_id) do update set kennwort = excluded.kennwort, vorlaeufig = excluded.vorlaeufig, geaendert = now()',
+    [benutzerId, await hash(k), vorlaeufig],
   );
+}
+/** Startkennwort (wie bisher): zufällig, gut abzuschreiben, nur einmal angezeigt – beim ersten Anmelden muss ein eigenes her. */
+export async function startkennwort(db: Db, benutzerId: string): Promise<string> {
+  const zeichen = 'abcdefghjkmnpqrstuvwxyz23456789', b = randomBytes(12);
+  const k = Array.from(b, (x) => zeichen[x % zeichen.length]).join('').replace(/(.{4})(?!$)/g, '$1-');
+  await kennwortSetzen(db, benutzerId, k, true);
+  await andereSitzungenBeenden(db, benutzerId);
+  return k;
 }
 
 export async function kennwortStimmt(db: Db, benutzerId: string, kennwort: unknown): Promise<boolean> {
@@ -113,9 +121,9 @@ export async function ersteinrichtung(db: Db, register: Modulregister, e: Einric
   }
 }
 
-export async function sitzungAnlegen(db: Db, benutzerId: string): Promise<string> {
+export async function sitzungAnlegen(db: Db, benutzerId: string, wo: { geraet?: string; adresse?: string } = {}): Promise<string> {
   const token = randomBytes(32).toString('base64url');
-  await db.query('insert into kern_sitzung (token_hash, benutzer_id) values ($1,$2)', [tokenHash(token), benutzerId]);
+  await db.query('insert into kern_sitzung (token_hash, benutzer_id, geraet, adresse) values ($1,$2,$3,$4)', [tokenHash(token), benutzerId, geraetName(wo.geraet ?? ''), (wo.adresse ?? '').slice(0, 60)]);
   return token;
 }
 
@@ -139,7 +147,8 @@ export async function sitzungBenutzer(db: Db, token: string | undefined): Promis
   const r = await db.query(
     `update kern_sitzung s set zuletzt = now() from o_benutzer b
      where s.token_hash = $1 and b.id = s.benutzer_id and ${AKTIV} and s.zuletzt > now() - make_interval(days => $2)
-     returning b.id, b.name, b.anmeldename, b.rolle, (b.rolle = '${ADMIN_ROLLE}') as admin`,
+     returning b.id, b.name, b.anmeldename, b.rolle, (b.rolle = '${ADMIN_ROLLE}') as admin,
+       coalesce((select k.vorlaeufig from kern_kennwort k where k.benutzer_id = b.id), false) as vorlaeufig`,
     [tokenHash(token), SITZUNG_TAGE],
   );
   return (r.rows[0] as Benutzer | undefined) ?? null;
@@ -173,6 +182,23 @@ export async function istAktiv(db: Db, benutzerId: string): Promise<boolean> {
 
 export async function abmelden(db: Db, token: string | undefined): Promise<void> {
   if (token) await db.query('delete from kern_sitzung where token_hash = $1', [tokenHash(token)]);
+}
+/** Gerät aus der Kennung des Browsers, kurz (wie bisher in „Angemeldet“): z. B. „Chrome · Windows“ */
+export function geraetName(ua: string): string {
+  const b = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '';
+  const s = /iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '';
+  return [b, s].filter(Boolean).join(' · ') || ua.slice(0, 40);
+}
+/** Angemeldet (wie bisher): Sitzungen – alle oder die eines Benutzers; zuletzt aktiv, Gerät, Adresse. Die Kennung der Sitzung verlässt den Server nie (nur ein Kürzel). */
+export async function sitzungen(db: Db, benutzerId?: string): Promise<{ kurz: string; benutzer: string; name: string; geraet: string; adresse: string; erstellt: string; zuletzt: string }[]> {
+  const r = await db.query(`select left(s.token_hash, 12) as kurz, s.benutzer_id as benutzer, b.name, coalesce(s.geraet, '') as geraet, coalesce(s.adresse, '') as adresse, s.erstellt, s.zuletzt
+    from kern_sitzung s join o_benutzer b on b.id = s.benutzer_id where s.zuletzt > now() - make_interval(days => $1) ${benutzerId ? 'and s.benutzer_id = $2' : ''} order by s.zuletzt desc`,
+    benutzerId ? [SITZUNG_TAGE, benutzerId] : [SITZUNG_TAGE]);
+  return r.rows.map((z) => ({ ...z, erstellt: new Date(z.erstellt).toISOString(), zuletzt: new Date(z.zuletzt).toISOString() }));
+}
+export const tokenKurz = (token: string | undefined) => (token ? tokenHash(token).slice(0, 12) : '');
+export async function sitzungBeenden(db: Db, kurz: string): Promise<void> {
+  await db.query('delete from kern_sitzung where left(token_hash, 12) = $1', [kurz.slice(0, 12)]);
 }
 /** Alle anderen Sitzungen eines Benutzers beenden (nach Kennwortwechsel). */
 export async function andereSitzungenBeenden(db: Db, benutzerId: string, behalten?: string): Promise<void> {

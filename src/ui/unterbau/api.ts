@@ -7,7 +7,7 @@ import type { Rechtart } from '../../kern/modell';
 import type { Rechte } from '../../kern/rechte';
 import { merken, vergessen } from './speicher';
 
-export interface Benutzer { id: string; name: string; anmeldename: string; rolle: string; admin: boolean }   // rolle: Kennung des Objekts „rolle“
+export interface Benutzer { id: string; name: string; anmeldename: string; rolle: string; admin: boolean; vorlaeufig?: boolean }   // rolle: Kennung des Objekts „rolle“
 export interface Zustand {
   version: string; umgebung: string; kennung: string; eingerichtet: boolean;
   benutzer: Benutzer | null; module: Beipackzettel[];

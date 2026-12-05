@@ -122,3 +122,11 @@ test('Mitarbeiter:innen: Grund nur für Berechtigte, sonst „weg“; offene Ant
   assert.deepEqual(teamTage({ ...PERSON_AB_WERK }, 'NW', '2026-12', T, [{ von: '2026-12-04', bis: '2026-12-07' }], true),
     { '2026-12-02': 'krank', '2026-12-04': 'beantragt', '2026-12-07': 'beantragt' });
 });
+
+test('Urlaubsantrag: Vorgesetzte:r entscheidet, sonst alle mit dem Recht – nie über den eigenen (wie bisher)', async () => {
+  const { entscheider } = await import('../src/module/zeiten/rechnen');
+  assert.deepEqual(entscheider('anna', 'chef', ['chef', 'bl']), ['chef']);
+  assert.deepEqual(entscheider('anna', 'bernd', ['chef', 'bl']), ['chef', 'bl'], 'Vorgesetzte:r ohne das Recht: alle mit dem Recht');
+  assert.deepEqual(entscheider('chef', null, ['chef', 'bl']), ['bl'], 'nie über den eigenen Antrag');
+  assert.deepEqual(entscheider('chef', null, ['chef']), ['chef'], 'außer niemand sonst darf');
+});
