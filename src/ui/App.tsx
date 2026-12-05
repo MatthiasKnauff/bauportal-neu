@@ -1,4 +1,5 @@
 // Das Portal: Einrichtung, Anmeldung, Startseite mit den Kacheln und der Rahmen um jedes Modul (Kopfleiste, Reiter, Rückgängig).
+import { NeueTodoFenster } from './neuetodo';
 import { Benachrichtigungen } from './benachrichtigung';
 import { pulsStarten } from './unterbau/puls';
 import { DateiAktionenFenster } from './dateiaktionen';
@@ -132,7 +133,7 @@ export function App() {
       <Show when={bereit() && !einzelkarte && !druckLink && !grundstueckLink && !DETAILS_ALLEIN && darf('aufgabe', 'lesen')}><Benachrichtigungen /></Show>
       <KarteImFensterZeigen />
       <Druck />
-      <NeuWahl /><KatalogEinlesen /><ProjektordnerFenster /><OfficeFenster /><ErinnerungFenster /><FreigebenFenster /><ErkenntnisFenster /><WikiWarnung />
+      <NeuWahl /><NeueTodoFenster /><KatalogEinlesen /><ProjektordnerFenster /><OfficeFenster /><ErinnerungFenster /><FreigebenFenster /><ErkenntnisFenster /><WikiWarnung />
       <AbnahmeVorOrt />
       <KiFenster />
       <Show when={wartetLange() > 0}><div class="warte" role="status">Einen Moment …</div></Show>

@@ -1,6 +1,8 @@
 // Post & Vorgänge in der Oberfläche: was ein Vorgang ab Werk mitbringt (Datum, wer, Satz der Art), der Satz im Schreiben an die Firma,
 // „Neu …“ wie bisher (Vorgang festhalten, Nachricht, Schreiben nach VOB/B) und die Mängel bzw. Ausfälle der Firma aus dem Bautagebuch.
-import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, type JSX } from 'solid-js';
+import { Auswahlliste } from './baukasten/auswahlliste';
+import { neueTodoOeffnen, projektOptionen } from './neuetodo';
 import type { Zeile } from '../kern/befehl';
 import type { ObjektModell, Werte } from '../kern/modell';
 import { KUENDIGUNG, RUEGEN, VORGANGSARTEN } from '../module/post/beipackzettel';
@@ -89,7 +91,7 @@ const NEU: { gruppe: string; wahl: { k: string; zeichen: string; titel: string; 
   { gruppe: 'Vor Ort', wahl: [
     { k: 'abnahme', zeichen: '🏁', titel: 'Abnahme', text: 'Vor Ort: Mängel, Erklärung, drei Unterschriften' }] },
 ];
-export const [neuWahlOffen, setNeuWahlOffen] = createSignal<string | null>(null);   // Projekt, für das „Neu …“ offen ist
+export const [neuWahlOffen, setNeuWahlOffen] = createSignal<string | null>(null);   // Projekt, für das „Neu …“ offen ist ('' = noch keins gewählt; null = zu)
 const [erinnerungFuer, setErinnerungFuer] = createSignal<string | null>(null);   // Projekt der neuen Erinnerung
 
 // Neue Erinnerung (wie bisher): woran, Notiz, Projekt, wann, an wen – je Person eine Nachricht „Erinnerung“ im Postausgang, fällig
@@ -145,8 +147,14 @@ export function vorgangAnlegen(projekt: string, k: string, mehr: Werte = {}): vo
 
 /** „Neu …“: Auswahl, was angelegt wird – ein Vorgang steht danach gleich in seiner Karte. */
 export function NeuWahl() {
+  // oben das Projekt (Wunsch 05.12.2026): ab Werk das aktuelle, hier noch wählbar
+  const [wahl, setWahl] = createSignal('');
+  createEffect(() => { const o = neuWahlOffen(); if (o !== null) setWahl(o); });
   const neu = (k: string) => {
-    const projekt = neuWahlOffen()!; setNeuWahlOffen(null);
+    const projekt = wahl();
+    if (k === 'aufgabe') { setNeuWahlOffen(null); neueTodoOeffnen(projekt || null); return; }   // dasselbe kleine Fenster wie ＋
+    if (!projekt) { hinweis('Bitte oben ein Projekt wählen.', { art: 'fehler' }); return; }
+    setNeuWahlOffen(null);
     if (k === 'abnahme') { springeZu('abnahme', abnahmeNeu(projekt), { projekt, modul: 'post', ansicht: 'abnahmen' }); return; }
     if (k === 'erinnerung') { setErinnerungFuer(projekt); return; }
     if (k === 'nachricht' || k === 'datei') {
@@ -156,17 +164,12 @@ export function NeuWahl() {
       mailSchreiben({ titel: k === 'datei' ? 'Datei versenden' : 'Nachricht', projekt, ids, vorab: [], betreff: '', anhaenge: [], dateien: k === 'datei' });
       return;
     }
-    if (k === 'aufgabe') {
-      const id = neueKennung();
-      ausfuehren({ objekt: 'aufgabe', art: 'anlegen', objektId: id, werte: { titel: 'Neue Aufgabe', von: ich().id, personen: ich().id, projekt } }, 'Aufgabe anlegen');
-      springeZu('aufgabe', id, { projekt, modul: 'post', ansicht: 'offen' });
-      return;
-    }
     vorgangAnlegen(projekt, k);
   };
   return (
-    <Show when={neuWahlOffen()}>
+    <Show when={neuWahlOffen() !== null}>
       <Dialog titel="Neu anlegen" onAbbrechen={() => setNeuWahlOffen(null)} knoepfe={<button type="button" class="knopf" onClick={() => setNeuWahlOffen(null)}>Abbrechen</button>}>
+        <div class="feld"><span class="feld-titel">Projekt</span><Auswahlliste titel="Projekt" platzhalter="Projekt wählen …" optionen={projektOptionen(false)} wert={wahl() || null} onWert={setWahl} /></div>
         {/* dieselben Kacheln wie überall (Baustein Feld, Auswahl als Kacheln) – je Gruppe eine Auswahl */}
         <For each={NEU}>{(g) => <FeldEingabe feld={{ name: g.gruppe, titel: g.gruppe, art: 'auswahl', kacheln: true, optionen: g.wahl.map((x) => ({ wert: x.k, titel: x.titel, zeichen: x.zeichen, beschreibung: x.text })) }}
           wert={null} onWert={(w) => { if (w) neu(String(w)); }} />}</For>
