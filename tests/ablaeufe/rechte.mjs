@@ -28,6 +28,7 @@ await a.getByRole('button', { name: 'Zurück', exact: true }).click(); await a.w
 S = await snap(); ok(S.recht.some((r) => !r.geloescht && r.werte.rolle === pr.id && r.werte.objekt === 'app:bautagebuch' && r.werte.lesen === true), 'Rückgängig: wieder an');
 // aufklappen: Arten mit sehen/ändern/löschen
 await t.getByRole('button', { name: '▸' }).first().click();
+ok(await a.locator('.tabelle-rollen').evaluate((e) => e.scrollWidth <= e.clientWidth + 1), 'Rollen × Rechte: acht Rollen ohne waagerechten Rollbalken');
 ok(await t.locator('tr.art').count() > 0, 'aufgeklappt: Arten von Einträgen');
 // Bereiche der Verwaltung: Mitarbeiter:in darf Ablage sehen
 await a.getByRole('radio', { name: 'Verwaltung' }).click();

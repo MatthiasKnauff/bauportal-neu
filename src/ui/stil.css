@@ -329,6 +329,13 @@ main { flex: 1; min-height: 0; display: flex; }
 .matrix tbody th { text-align: left; font-weight: 600; white-space: nowrap; padding-right: calc(20 * var(--px)); }
 .matrix tbody th small { display: block; font-weight: 400; color: var(--text-still); }
 .matrix.rechte td { border-left: 1px solid var(--rand); vertical-align: middle; }
+/* kein waagerechter Rollbalken bei acht Rollen (05.12.2026): Zellen und die Knöpfe „an · nur lesen · aus“ dichter, Kopf darf umbrechen */
+.matrix.rechte td { padding: calc(5 * var(--px)) calc(4 * var(--px)); }
+.matrix.rechte thead th { white-space: normal; padding: calc(6 * var(--px)) calc(4 * var(--px)); }
+.matrix.rechte .auswahl.segment.klein button { padding: 0 calc(5 * var(--px)); font-size: calc(11.5 * var(--px)); }
+.matrix.rechte tbody th { padding-right: calc(10 * var(--px)); white-space: normal; max-width: calc(200 * var(--px)); }
+.matrix.rechte td { padding-inline: calc(3 * var(--px)); }
+.matrix.rechte .auswahl.segment.klein { gap: 0; }
 .matrix.rechte thead th small { display: block; font-weight: 400; color: var(--text-still); }
 .matrix.rechte tr.gruppe th { background: var(--still-hell); font-size: calc(13 * var(--px)); }
 .matrix.rechte tr.gruppe th small { display: inline; margin-left: calc(6 * var(--px)); }
