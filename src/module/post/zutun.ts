@@ -42,7 +42,7 @@ const R = new Map(ZUTUN_REGELN.map((r) => [r.key, r]));
 export type Wie = 'aus' | 'liste' | 'meldung' | 'mail';
 const WIE: Wie[] = ['aus', 'liste', 'meldung', 'mail'];
 /** wie: aus · nur Liste · Meldung (Windows über Edge) · Mail – Meldung und Mail stehen zusätzlich in der Liste (Entscheidung 05.12.2026).
- *  umfang: Meldung/Mail zu allen Ereignissen der Art oder nur zu den übernommenen (meine To-dos). an = wie ≠ aus. */
+ *  umfang: Meldung/Mail zu allen Ereignissen der Art oder nur zu den übernommenen (meine To-dos – ab Werk, Entscheidung 05.12.2026). an = wie ≠ aus. */
 export interface RegelStand { key: string; an: boolean; wie: Wie; umfang: 'alle' | 'todos'; wert: number | null; fuer: string[]; projekte: 'meine' | 'alle'; eigen: boolean }
 type Z = { id: string; werte: Werte };
 const zahl = (x: unknown) => (x == null || x === '' || !Number.isFinite(Number(x)) ? null : Math.max(0, Math.min(365, Math.round(Number(x)))));
@@ -61,7 +61,7 @@ export function regelnFuer(buero: Z[], eigene: Z[], k: { teams: Z[]; benutzer: Z
   return Object.fromEntries(ZUTUN_REGELN.map((r) => {
     const w = b.get(r.key) ?? {}, x = e.get(r.key) ?? {};
     const wie = wieAus(w) ?? (r.an ? 'meldung' : 'aus');
-    const s: RegelStand = { key: r.key, an: wie !== 'aus', wie, umfang: w.umfang === 'todos' ? 'todos' : 'alle', wert: r.schwelle ? (zahl(w.wert) ?? r.schwelle.wert) : null,
+    const s: RegelStand = { key: r.key, an: wie !== 'aus', wie, umfang: w.umfang === 'alle' ? 'alle' : 'todos', wert: r.schwelle ? (zahl(w.wert) ?? r.schwelle.wert) : null,
       fuer: fuerAufloesen(w, k), projekte: w.projekte === 'meine' ? 'meine' : 'alle', eigen: false };
     const xw = wieAus(x);
     if (xw) { s.wie = xw; s.an = xw !== 'aus'; if (s.an) s.fuer = []; s.eigen = true; }

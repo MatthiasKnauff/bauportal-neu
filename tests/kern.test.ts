@@ -179,7 +179,7 @@ test('Rollen selbst anlegen, Ausnahme je Person, Bereiche der Verwaltung, alle P
     const { admin, leitung, mit } = await leute(db);
     const darf = (wer: Absender, obj: string, art: string) => alsBenutzer(db, wer, async (c) => (await c.query('select bp_darf($1, $2, null) as ok', [obj, art])).rows[0].ok as boolean);
     // Rollen ab Werk sind da, Bereiche ab Werk: Büroleitung ändert das Büro, sonst nur Administrator:innen
-    assert.equal((await db.query('select count(*)::int as n from o_rolle')).rows[0].n, 7);   // mit Teamleitung und Geschäftsführung (05.12.2026)
+    assert.equal((await db.query('select count(*)::int as n from o_rolle')).rows[0].n, 8);   // mit Teamleitung, Geschäftsführung und Projektassistenz (05.12.2026)
     assert.ok(await darf(leitung, 'bereich:buero', 'schreiben') && !(await darf(leitung, 'bereich:ablage', 'lesen')) && !(await darf(mit, 'bereich:buero', 'lesen')));
     assert.ok(await darf(mit, 'app:bautagebuch', 'lesen'), 'Kachel ab Werk an');
     // eigene Rolle als Kopie der Mitarbeiter:in – nur die Administrator:in

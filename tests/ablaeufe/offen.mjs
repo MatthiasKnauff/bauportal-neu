@@ -200,7 +200,7 @@ const zr = a.locator('.zutun-zurueck'); await zr.waitFor();
 ok(/nicht da/.test(await zr.innerText()) && /bis /.test(await zr.innerText()), 'Mein Konto zeigt Zurückgestelltes: ' + (await zr.innerText()).replace(/\s+/g, ' '));
 await zr.getByRole('button', { name: 'wieder zeigen' }).click(); await a.waitForTimeout(400);
 const regeln = a.locator('aside.karte[aria-label="Benachrichtigungen in „Alles offen“"] .zutun-regeln'); ok(await regeln.locator('tbody tr').count() === 22, 'Mein Konto → Meldungen: alle 22 Arten mit Büro-Stand und eigener Wahl');
-ok(/jetzt 1/.test(await regeln.locator('tr', { hasText: 'Firma erwartet, nicht da' }).innerText()), 'Zähler je Art: „Firma erwartet, nicht da“ erzeugt gerade 1 Hinweis');
+{ const t = await regeln.locator('tr', { hasText: 'Firma erwartet, nicht da' }).locator('.meld-zahl').innerText(); ok(/^1 in der Liste/.test(t), 'Zähler je Art (live): „Firma erwartet, nicht da“ – ' + t); }
 // Benachrichtigungen per Mail an mich aus – auch bis zu einem Tag (wie bisher „Keine Mails an mich“)
 const mk = a.locator('aside.karte[aria-label="Benachrichtigungen per Mail"]');
 await mk.getByRole('radio', { name: 'aus', exact: true }).click(); await a.waitForTimeout(500);

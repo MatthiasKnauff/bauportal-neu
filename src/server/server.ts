@@ -12,6 +12,7 @@ import { liveRouten } from './live';
 import { skizzeRouten } from './skizze';
 import { honorarRouten } from './honorar';
 import { teamRegelAnmelden } from './teams';
+import { offenMeldenStarten } from './offenmelden';
 import { personalRegelAnmelden, personalRouten } from './personal';
 import { GERAET_COOKIE, anmeldungAmHandy, brauchtHandy, handyRouten } from './handy';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
@@ -302,6 +303,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   abmeldenRouten(app, { db, register, nachBefehlen: () => void verteilen() });
   rundmailRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   planErinnerungRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
+  offenMeldenStarten({ db, register, umgebung: e.umgebung, nachBefehlen: () => void verteilen() });
   partnerRouten(app, { db, register, nachBefehlen: () => void verteilen(), uiVerzeichnis: e.uiVerzeichnis });
   pdfeditorRouten(app, { db, register, umgebung: e.umgebung, nachBefehlen: () => void verteilen(), nurAngemeldet });
   postfachRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });

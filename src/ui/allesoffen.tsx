@@ -9,9 +9,8 @@ import type { Zeile } from '../kern/befehl';
 import { For, Show, createEffect, createMemo, createSignal, type JSX } from 'solid-js';
 import { verzeichnisDrucken } from './druck';
 import { allesOffen, nachZeit, naechste, passtFilter, OFFEN_FILTER, OFFEN_WORT, type OffenPunkt } from '../module/post/offen';
-import { laufendAm } from '../module/bautagebuch/soll';
-import { wikiStand } from '../module/wiki/wiki';
-import { anwenden, regelnFuer, spaeterBis, wertVon, ZUTUN_REGELN } from '../module/post/zutun';
+import { punktWie, spaeterBis, ZUTUN_REGELN, type RegelStand } from '../module/post/zutun';
+import { ausPlaenen, offenFuer, regelnVon, type OffenDaten } from '../module/post/quellen';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { Zeichen } from './baukasten/zeichen';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgleich';
@@ -41,7 +40,7 @@ import { POST_EINSTELLUNG_ID } from '../module/post/beipackzettel';
 
 
 /** Die Zu-tun-Regeln, wie sie für mich gelten (Büro, dann meine Abweichungen). */
-export const meineRegeln = () => regelnFuer(lebende('zutun_regel'), lebende('zutun_eigen').filter((x) => x.werte.benutzer === ich().id), { teams: lebende('projektteam'), benutzer: lebende('benutzer') });
+export const meineRegeln = () => regelnVon(offenDaten());
 /** Regler je Projekt (lauter · leiser · aus), leer: wie eingestellt */
 export const projektStufe = (projekt: string) => String(lebende('zutun_projekt').find((z) => z.werte.projekt === projekt)?.werte.stufe ?? '');
 
@@ -59,20 +58,17 @@ function urlaubOffen() {
   }
   return urlaubListe();
 }
-export function offenePunkte(projekt?: string | null, roh = false): OffenPunkt[] {
+/** Die Daten für „Alles offen“ aus dem Abgleich – dieselbe Rechnung wie am Server (module/post/quellen.ts) */
+export const offenDaten = (): OffenDaten => ({ lebende, darf: (o, a) => darf(o, a), name: verweisname, ich: ich().id, heute: heute(),
+  honorarZiel: Number(sicht.honorar_einstellung?.[HONORAR_EINSTELLUNG_ID]?.werte.zahlungsziel) || 14 });
+export function offenePunkte(projekt?: string | null, roh = false, regeln?: Record<string, RegelStand>): OffenPunkt[] {
   const im = <T extends { werte: Record<string, unknown> }>(l: T[]) => (projekt ? l.filter((z) => z.werte.projekt === projekt) : l);
-  const rg = meineRegeln(), an = (k: string) => roh || rg[k]?.an !== false;
+  const rg = regeln ?? meineRegeln(), an = (k: string) => roh || rg[k]?.an !== false;
   const projekte = projekt ? [projekt] : [...new Set(lebende('version').filter((v) => v.werte.bereich === 'bauzeitenplan' && v.werte.gueltig).map((v) => String(v.werte.projekt)))];
   const plaene = darf('vorgang', 'lesen') && (an('terminruege') || an('verzug') || an('vergabe') || an('firma') || an('tagesbericht')) ? projekte.flatMap((pr) => {
     const v = planVersionen(pr).find((x) => x.werte.gueltig);
     return v ? [{ projekt: pr, plan: planDerVersion(v.id) }] : [];
   }) : [];
-  const laufend = plaene.flatMap(({ projekt: pr, plan }) => laufendAm(plan, heute()).map((l) => ({ projekt: pr, firma: l.firma, leistung: l.name, id: l.id, verzug: l.verzug, ende: l.ende, ist: l.ist, gewerk: l.gewerk })));
-  const leistungen = plaene.flatMap(({ projekt: pr, plan }) => plan.reihe.flatMap((v) => {
-    const t = plan.erg.termine.get(v.id);
-    return t && !t.gruppe && t.anfang ? [{ projekt: pr, id: v.id, name: String(v.werte.name ?? ''), gewerk: String(v.werte.gewerk ?? ''), firma: String(v.werte.firma ?? ''), anfang: String(t.anfang) }] : [];
-  }));
-  const wert = (k: string) => (an(k) ? wertVon(rg, k) : undefined);
   // Budget: je Projekt Aufträge + beauftragte Nachträge (wie die Kostenkontrolle) gegen den festgehaltenen Stand der Kostenermittlung
   const budget = an('budget') && darf('lv', 'lesen') && darf('kostenermittlung', 'lesen') ? [...new Set(im(lebende('lv')).filter((l) => !l.werte.archiviert).map((l) => String(l.werte.projekt)))].flatMap((pr) => {
     const k = festerStand(pr);
@@ -83,27 +79,8 @@ export function offenePunkte(projekt?: string | null, roh = false): OffenPunkt[]
   // Pläne nicht versendet: Stand der letzten Einlesung je Projekt gegen die Planversandliste
   const plaeneOffen = an('planversand') && darf('planversand', 'lesen') ? im(lebende('plan_projekt')).map((s) => ({ projekt: String(s.werte.projekt), id: s.id, plaene: planStandLesen(s.werte.plaene),
     versendet: new Set(lebende('planversand').filter((v) => v.werte.projekt === s.werte.projekt).flatMap((v) => String(v.werte.dateien ?? '').split('\n').filter(Boolean))) })) : [];
-  const meine = new Set(lebende('projekt_mitglied').filter((m) => m.werte.benutzer === ich().id).map((m) => String(m.werte.projekt)));
-  const mitMitgliedern = new Set(lebende('projekt_mitglied').map((m) => String(m.werte.projekt)));
-  const punkte = allesOffen({ budget, plaene: plaeneOffen, werte: { planTage: wertVon(rg, 'planversand'), budgetToleranz: wertVon(rg, 'budget'), verzugAb: wertVon(rg, 'terminruege'), vergabeWochen: wert('vergabe'), firmaTage: wert('firma'), berichtTage: wert('tagesbericht') },
-    ich: { id: ich().id, email: String(sicht.benutzer?.[ich().id]?.werte.email ?? '') }, heute: heute(),
-    aufgaben: im(lebende('aufgabe')), team: (id) => sicht.projektteam?.[id]?.werte, eintraege: im(lebende('bericht_eintrag')), berichte: sicht.tagesbericht ?? {}, vorgaenge: im(lebende('postvorgang')),
-    nachrichten: im(lebende('nachricht')), verzug: laufend, laufend, leistungen, name: verweisname,
-    rechnungen: darf('rechnung', 'schreiben') ? im(lebende('rechnung')) : [], nachtraege: darf('nachtrag', 'schreiben') ? im(lebende('nachtrag')) : [],
-    angebote: darf('angebot', 'lesen') ? im(lebende('angebot')) : [], lvs: darf('lv', 'lesen') ? im(lebende('lv')) : [],
-    nachreichen: darf('bauvorlage', 'lesen') ? nachzureichen(projekt) : [],
-    akquisen: darf('akquise', 'lesen') ? lebende('akquise') : [],
-    personalFristen: darf('personal_frist', 'lesen') ? lebende('personal_frist') : [],
-    personen: darf('personal_person', 'lesen') ? lebende('personal_person') : [],
-    urlaubOffen: darf('zeit_person', 'schreiben') ? urlaubOffen() : [],
-    eigeneAntraege: lebende('zeit_antrag').filter((a) => a.werte.benutzer === ich().id),
-    honorar: darf('honorar_auftrag', 'lesen') ? im(lebende('honorar_auftrag')) : [],
-    honorarRechnungen: darf('honorar_rechnung', 'lesen') ? im(lebende('honorar_rechnung')).map((z) => ({ z, ziel: Number(sicht.honorar_einstellung?.[HONORAR_EINSTELLUNG_ID]?.werte.zahlungsziel) || 14 })) : [],
-    mails: im(lebende('eingang').filter((x) => x.werte.benutzer === ich().id)), mailTage: Number(sicht.benutzer?.[ich().id]?.werte.eingang_tage) || 1,
-    vordrucke: projekt || !darf('vordruck', 'schreiben') ? [] : lebende('vordruck').filter((v) => ['neu', 'geaendert', 'entfallen'].includes(String(v.werte.abgleich ?? ''))).map((v) => ({ id: v.id, titel: `${v.werte.nr ? `Anlage ${String(v.werte.nr)} ` : ''}${String(v.werte.titel ?? '')}`.trim(), abgleich: String(v.werte.abgleich) })),
-    wiki: projekt || !darf('wiki_pruefung', 'schreiben') ? [] : lebende('wiki_eintrag').filter((w) => !wikiStand(w, lebende('wiki_pruefung')).geprueft).map((w) => ({ id: w.id, titel: String(w.werte.titel ?? '') })) });
-  if (roh) return punkte;
-  return anwenden(punkte, rg, { ich: ich().id, heute: heute(), meine: (pr) => meine.has(pr) || !mitMitgliedern.has(pr), zustand: lebende('zutun_zustand').filter((x) => x.werte.benutzer === ich().id), stufe: projektStufe });
+  return offenFuer(offenDaten(), { ...ausPlaenen(plaene, heute()), budget, plaene: plaeneOffen,
+    nachreichen: darf('bauvorlage', 'lesen') ? nachzureichen(projekt) : [], urlaubOffen: darf('zeit_person', 'schreiben') ? urlaubOffen() : [] }, { projekt, roh, rg });
 }
 
 /** Eine Zu-tun-Regel nur für mich abweichend einstellen (Mein Konto → Meldungen, „Diese Art nicht mehr zeigen“). */
@@ -113,9 +90,15 @@ export function eigeneRegelSetzen(key: string, werte: Werte, text = 'Zu-tun-Rege
   else ausfuehren({ objekt: 'zutun_eigen', art: 'anlegen', objektId: neueKennung(), werte: { benutzer: ich().id, regel: key, ...werte } }, text);
 }
 /** Wie viele Hinweise jede Regel gerade für mich erzeugt – so, als wäre sie an (Zähler unter Meldungen). */
-export function jeRegel(): Record<string, number> {
-  const n: Record<string, number> = {};
-  for (const x of offenePunkte(null, true)) if (x.regel) n[x.regel] = (n[x.regel] ?? 0) + 1;
+/** Je Art, live mit den Einstellungen (05.12.2026): wie viele Punkte gerade in der Liste stehen und wie viele davon als Meldung oder Mail
+ *  hinausgehen (Umfang, Regler je Projekt). rg: andere Regeln als meine – z. B. die des Büros (Verwaltung → Meldungen, ohne „für“). */
+export function jeRegel(rg?: Record<string, RegelStand>): Record<string, { liste: number; melden: number }> {
+  const r = rg ?? meineRegeln(), punkte = offenePunkte(null, false, r), n: Record<string, { liste: number; melden: number }> = {};
+  const { vorschlaege } = teilen(punkte, lebende('aufgabe')), uebernommen = new Set(punkte.filter((x) => !vorschlaege.some((y) => y.key === x.key)).map((x) => x.key));
+  for (const x of punkte) if (x.regel) {
+    const z = (n[x.regel] ??= { liste: 0, melden: 0 }); z.liste++;
+    const w = punktWie(x, r, { stufe: projektStufe, uebernommen }); if (w === 'mail' || w === 'meldung') z.melden++;
+  }
   return n;
 }
 /** Ein Klick: diese Art Hinweis für mich aus (wie bisher „nur für mich“) – Rückgängig wie überall, wieder an unter Mein Konto → Meldungen. */

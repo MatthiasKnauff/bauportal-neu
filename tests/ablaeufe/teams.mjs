@@ -11,7 +11,7 @@ const befehl = (objekt, art, objektId, werte) => ({ id: crypto.randomUUID(), ges
 const post = async (...b) => { const r = await a.request.post(B + '/api/befehle', { data: { befehle: b } }); if (!r.ok()) console.log(await r.text()); return r.ok(); };
 let o = await S();
 const pr = o.projekt.find((x) => /Musterprojekt/.test(x.werte.name)), leute = o.benutzer.filter((b) => b.werte.name !== 'Matthias');
-ok(o.rolle.some((r) => r.werte.kennung === 'teamleitung') && o.rolle.some((r) => r.werte.kennung === 'geschaeftsfuehrung'), 'Rollen ab Werk: Teamleitung und Geschäftsführung');
+ok(o.rolle.some((r) => r.werte.kennung === 'teamleitung') && o.rolle.some((r) => r.werte.kennung === 'geschaeftsfuehrung') && o.rolle.some((r) => r.werte.kennung === 'projektassistenz'), 'Rollen ab Werk: Teamleitung, Geschäftsführung, Projektassistenz');
 const t = crypto.randomUUID(), tn = `Team Hochbau ${t.slice(0, 4)}`;
 ok(await post(befehl('projektteam', 'anlegen', t, { name: tn, leitung: leute[0].id, mitglieder: leute[1]?.id ?? '', projekte: pr.id })), 'Team angelegt');
 o = await S();
@@ -39,6 +39,12 @@ await zeile.getByRole('radio', { name: 'Mail' }).click(); await a.waitForTimeout
 ok((await S()).zutun_regel.find((z) => z.werte.regel === 'skonto')?.werte.wie === 'mail', 'Skonto auf „Mail“ gestellt');
 await zeile.getByRole('radio', { name: 'meinen To-dos' }).click(); await a.waitForTimeout(500);
 ok((await S()).zutun_regel.find((z) => z.werte.regel === 'skonto')?.werte.umfang === 'todos', 'Skonto: Mail nur zu meinen To-dos');
+// „jetzt (live)“: zählt mit den Einstellungen – aus → „–“ (05.12.2026)
+{ const m = tab.locator('tbody tr').filter({ hasText: 'Mängel, Weisungen' });
+  await m.getByRole('radio', { name: 'aus' }).click(); await a.waitForTimeout(600);
+  const aus = await m.locator('.meld-zahl').innerText();
+  await m.getByRole('radio', { name: 'nur Liste' }).click(); await a.waitForTimeout(600);
+  ok(aus === '–' && /in der Liste/.test(await m.locator('.meld-zahl').innerText() + ' in der Liste'), `jetzt (live): aus „${aus}“, nur Liste „${await m.locator('.meld-zahl').innerText()}“`); }
 // „für“ mit Team (05.12.2026): das Team bleibt als Team stehen, eine Person darunter ausgenommen (durchgestrichen)
 { const fuer = zeile.getByRole('group', { name: 'für Personen und Teams' });
   await fuer.getByRole('button', { name: /hinzufügen/ }).click(); await a.getByRole('option', { name: new RegExp(tn) }).click(); await a.waitForTimeout(500);

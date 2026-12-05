@@ -319,6 +319,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .blatt { flex: 1; min-width: 0; overflow: auto; margin: calc(12 * var(--px)); padding: calc(20 * var(--px)); background: var(--flaeche); border: 1px solid var(--rand); border-radius: calc(calc(12 * var(--px)) * var(--rund)); display: flex; flex-direction: column; gap: calc(12 * var(--px)); }
 .blatt.frei { padding: 0; border: 0; background: transparent; }   /* Seiten aus Karten ohne eigenen Rahmen: volle Breite und Höhe, rollt selbst */
 .blatt.frei .karte { width: auto; }
+.blatt.frei > .karte > .karte-inhalt { flex: none; overflow: visible; }   /* die Seite rollt selbst – die Karten darin wachsen mit, kein zweiter Rollbalken (05.12.2026) */
 .blatt > .tabelle-rollen { flex: none; }
 .matrix { border-collapse: collapse; }
 .matrix th, .matrix td { border-bottom: 1px solid var(--rand); padding: calc(6 * var(--px)) calc(8 * var(--px)); text-align: center; }
