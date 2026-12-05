@@ -432,7 +432,9 @@ function Zurueckstellen(p: { x: OffenPunkt }): JSX.Element {
 /** Startseite „Zu tun“ (Widget, wie „Alles offen“ in zwei Teilen – 05.12.2026): oben die nächsten eigenen To-dos, darunter die nächsten
  *  Vorschläge mit → (oder per Drag & Drop nach oben ziehen) – über alle Projekte, mit Projektname; der Kopf führt zur ganzen Liste.
  *  oben: eine Zeile über der Liste (die Startseite setzt dort den Stand der Zeiten heute ein, wie bisher). */
-export function ZuTun(p: { onAlle: () => void; oben?: JSX.Element }): JSX.Element {
+/** Stellschrauben fürs kleine Fenster (Widget, 05.12.2026): nurTodos – nur „Meine To-dos“; anzahl – so viele je Liste; oeffnen – wohin ein Klick führt; kopf – zusätzlich rechts im Kopf */
+export function ZuTun(p: { onAlle: () => void; oben?: JSX.Element; nurTodos?: boolean; anzahl?: number; oeffnen?: (x: OffenPunkt) => void; kopf?: JSX.Element }): JSX.Element {
+  const auf = (x: OffenPunkt) => (p.oeffnen ?? punktOeffnen)(x), n = () => p.anzahl ?? 5;
   const offen = createMemo(() => offenePunkte(null).filter((x) => x.art !== 'warte'));
   const geteilt = createMemo(() => teilen(offen(), lebende('aufgabe')));
   const faellig = () => offen().filter((x) => x.faellig && x.faellig <= heute()).length;
@@ -441,23 +443,40 @@ export function ZuTun(p: { onAlle: () => void; oben?: JSX.Element }): JSX.Elemen
   return (
     <Show when={darf('aufgabe', 'lesen')}>
       <section class="zutun" aria-label="Zu tun">
-        <button type="button" class="zutun-kopf" onClick={() => p.onAlle()}><h2>Zu tun</h2>
-          <span class="still-text">{faellig() ? `${faellig()} fällig · ` : ''}{offen().length} offen – alles zeigen ›</span></button>
+        <div class="zutun-kopfzeile"><button type="button" class="zutun-kopf" onClick={() => p.onAlle()}><h2>{p.nurTodos ? 'Meine To-dos' : 'Zu tun'}</h2>
+          <span class="still-text">{faellig() ? `${faellig()} fällig · ` : ''}{p.nurTodos ? geteilt().todos.length : offen().length} offen – alles zeigen ›</span></button>{p.kopf}</div>
         {p.oben}
         <div class="ao-liste zutun-todos" classList={{ ziel: ziel() }} role="list" aria-label="Meine To-dos"
           onDragOver={(e) => { if (e.dataTransfer?.types.includes('text/x-bp-offen')) { e.preventDefault(); setZiel(true); } }} onDragLeave={() => setZiel(false)} onDrop={fallen}>
           {/* ＋ wie in „Alles offen“ (05.12.2026): kleines Fenster mit Projektwahl, das aktuelle vorgewählt */}
-          <h3 class="ao-gruppe">Meine To-dos · {geteilt().todos.length} <Show when={darf('aufgabe', 'schreiben')}><button type="button" class="ao-plus" title="Neue To-do" aria-label="Neue To-do"
+          <h3 class="ao-gruppe"><Show when={!p.nurTodos}>Meine To-dos · {geteilt().todos.length} </Show><Show when={darf('aufgabe', 'schreiben')}><button type="button" class="ao-plus" title="Neue To-do" aria-label="Neue To-do"
             onPointerDown={(e) => e.stopPropagation()} onClick={() => neueTodoOeffnen(projektId() ?? null)}><Zeichen name="neu" /></button></Show></h3>
-          <For each={naechste(geteilt().todos, heute(), 5)} fallback={<p class="still-text">Keine – einen Vorschlag mit → oder per Drag & Drop hierher holen.</p>}>{(x) => <OffenZeile x={x} mitProjekt onKlick={() => punktOeffnen(x)} />}</For>
+          <For each={naechste(geteilt().todos, heute(), n())} fallback={<p class="still-text">Keine – einen Vorschlag mit → oder per Drag & Drop hierher holen.</p>}>{(x) => <OffenZeile x={x} mitProjekt onKlick={() => auf(x)} />}</For>
         </div>
-        <Show when={geteilt().vorschlaege.length}>
+        <Show when={!p.nurTodos && geteilt().vorschlaege.length}>
           <div class="ao-liste" role="list" aria-label="Vorschläge">
             <h3 class="ao-gruppe">Vorschläge · {geteilt().vorschlaege.length}</h3>
-            <For each={naechste(geteilt().vorschlaege, heute(), 5)}>{(x) => <OffenZeile x={x} mitProjekt onKlick={() => punktOeffnen(x)} onUebernehmen={darf('aufgabe', 'schreiben') ? () => void inMeineTodos(x) : undefined} />}</For>
+            <For each={naechste(geteilt().vorschlaege, heute(), n())}>{(x) => <OffenZeile x={x} mitProjekt onKlick={() => auf(x)} onUebernehmen={darf('aufgabe', 'schreiben') ? () => void inMeineTodos(x) : undefined} />}</For>
           </div>
         </Show>
       </section>
     </Show>
   );
+}
+
+/** Kleines Fenster immer im Vordergrund (05.12.2026): „Zu tun“ oder „Meine To-dos“ als eigenes, schmales Fenster (Bild-im-Bild von Edge und
+ *  Chrome – bleibt über allen Programmen); darin das Bauportal mit ?mini=… – ein Klick auf einen Punkt öffnet ihn als Karte im eigenen Fenster. */
+export async function kleinesFenster(art: 'zutun' | 'todos'): Promise<void> {
+  const pip = (window as unknown as { documentPictureInPicture?: { requestWindow: (o: { width: number; height: number }) => Promise<Window> } }).documentPictureInPicture;
+  if (!pip) { window.open(`/?mini=${art}`, `bauportal-${art}`, 'width=380,height=620'); return; }   // ohne Bild-im-Bild: ein kleines Fenster
+  const w = await pip.requestWindow({ width: 380, height: 620 });
+  w.document.body.style.margin = '0';
+  const f = w.document.createElement('iframe');
+  f.src = `/?mini=${art}`; f.style.cssText = 'border:0;width:100vw;height:100vh;display:block';
+  w.document.body.append(f);
+}
+/** Inhalt des kleinen Fensters */
+export function MiniListe(p: { art: 'zutun' | 'todos' }): JSX.Element {
+  const portal = () => window.open('/?app=post&ansicht=offen', 'bauportal');
+  return <div class="mini-liste"><ZuTun nurTodos={p.art === 'todos'} anzahl={20} onAlle={portal} oeffnen={(x) => window.open(`/?karte=${x.ziel.objekt}:${x.ziel.id}`, '_blank', 'width=560,height=760')} /></div>;
 }

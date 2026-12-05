@@ -1,0 +1,26 @@
+{
+  "name": "Bauportal",
+  "short_name": "Bauportal",
+  "description": "Bauportal – Projekte, Bautagebuch, Post & Vorgänge",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f6f3",
+  "theme_color": "#1f2a37",
+  "lang": "de",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }],
+  "widgets": [
+    {
+      "name": "Zu tun", "short_name": "Zu tun", "description": "Was als Nächstes dran ist – Meine To-dos und Vorschläge aus „Alles offen“, zum Abhaken.",
+      "tag": "zutun", "ms_ac_template": "/widget/vorlage.json", "data": "/api/widget/zutun", "type": "application/json",
+      "screenshots": [{ "src": "/widget/zutun.png", "sizes": "600x400", "label": "Zu tun" }],
+      "icons": [{ "src": "/icon.svg", "sizes": "any" }], "auth": false, "update": 900
+    },
+    {
+      "name": "Meine To-dos", "short_name": "To-dos", "description": "Meine To-dos aus „Alles offen“ – nächste zuerst, zum Abhaken.",
+      "tag": "todos", "ms_ac_template": "/widget/vorlage.json", "data": "/api/widget/todos", "type": "application/json",
+      "screenshots": [{ "src": "/widget/todos.png", "sizes": "600x400", "label": "Meine To-dos" }],
+      "icons": [{ "src": "/icon.svg", "sizes": "any" }], "auth": false, "update": 900
+    }
+  ]
+}

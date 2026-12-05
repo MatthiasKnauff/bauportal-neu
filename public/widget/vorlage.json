@@ -1,0 +1,19 @@
+{
+  "type": "AdaptiveCard", "$schema": "http://adaptivecards.io/schemas/adaptive-card.json", "version": "1.5",
+  "body": [
+    { "type": "TextBlock", "text": "${titel}", "weight": "Bolder", "size": "Medium" },
+    { "type": "TextBlock", "text": "${unter}", "isSubtle": true, "spacing": "None", "size": "Small" },
+    { "type": "Container", "$data": "${punkte}", "separator": true, "spacing": "Small", "items": [
+      { "type": "ColumnSet", "columns": [
+        { "type": "Column", "width": "auto", "verticalContentAlignment": "Center", "items": [
+          { "type": "ActionSet", "$when": "${haken}", "actions": [ { "type": "Action.Execute", "title": "✓", "verb": "haken", "data": { "key": "${key}" }, "tooltip": "Erledigt" } ] } ] },
+        { "type": "Column", "width": "stretch", "verticalContentAlignment": "Center", "items": [
+          { "type": "TextBlock", "text": "${titel}", "size": "Small", "wrap": false, "maxLines": 1 },
+          { "type": "TextBlock", "text": "${art}", "size": "Small", "isSubtle": true, "spacing": "None" } ] },
+        { "type": "Column", "width": "auto", "verticalContentAlignment": "Center", "items": [
+          { "type": "TextBlock", "text": "${datum}", "size": "Small", "color": "${if(rot, 'Attention', 'Default')}" } ] }
+      ] } ] },
+    { "type": "TextBlock", "$when": "${count(punkte) == 0}", "text": "Nichts offen.", "isSubtle": true }
+  ],
+  "actions": [ { "type": "Action.OpenUrl", "title": "Im Bauportal öffnen", "url": "${url}" } ]
+}

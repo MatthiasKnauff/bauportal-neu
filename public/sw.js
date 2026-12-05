@@ -1,6 +1,6 @@
 // Hält die Oberfläche im Gerät vor, damit das Bauportal auch ohne Netz öffnet.
 // Seiten kommen zuerst aus dem Netz (immer aktuell), nur ohne Netz aus dem Vorrat.
-const VORRAT = 'bauportal-oberflaeche-1';
+const VORRAT = 'bauportal-oberflaeche-1';   // dazu: Widgets (unten)
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {
@@ -31,4 +31,38 @@ self.addEventListener('notificationclick', (e) => {
     const offen = l.find((c) => c.url.startsWith(location.origin));
     return offen ? offen.focus() : self.clients.openWindow(ziel);
   }));
+});
+
+// Widgets in Windows 11 (Wunsch 05.12.2026, Bauportal als App aus Edge installiert): „Zu tun“ und „Meine To-dos“ (manifest.json „widgets“).
+// Vorlage (Adaptive Card) und Daten (/api/widget/…) holen, ✓ hakt ab (/api/widget/haken), alle 15 Minuten neu.
+const widgetDaten = async (def) => {
+  const r = await fetch(def.data, { credentials: 'same-origin' });
+  const d = r.ok ? await r.json() : { titel: def.name, unter: 'Bitte im Bauportal anmelden', punkte: [], url: '/' };
+  return JSON.stringify({ ...d, url: new URL(d.url || '/', location.origin).href });
+};
+const widgetZeigen = async (widget) => {
+  const def = widget.definition;
+  const [template, data] = await Promise.all([fetch(def.msAcTemplate).then((r) => r.text()), widgetDaten(def)]);
+  await self.widgets.updateByTag(def.tag, { template, data });
+};
+const alleWidgets = async () => { if (!self.widgets) return; for (const t of ['zutun', 'todos']) { const w = await self.widgets.getByTag(t); if (w) await widgetZeigen(w); } };
+self.addEventListener('widgetinstall', (e) => e.waitUntil((async () => {
+  await widgetZeigen(e.widget);
+  const t = e.widget.definition.tag;
+  if (self.registration.periodicSync) { try { await self.registration.periodicSync.register(t, { minInterval: (e.widget.definition.update || 900) * 1000 }); } catch { /* ohne: beim Öffnen der Leiste */ } }
+})()));
+self.addEventListener('widgetresume', (e) => e.waitUntil(widgetZeigen(e.widget)));
+self.addEventListener('widgetuninstall', (e) => e.waitUntil(self.registration.periodicSync ? self.registration.periodicSync.unregister(e.widget.definition.tag).catch(() => undefined) : Promise.resolve()));
+self.addEventListener('periodicsync', (e) => {
+  if (!self.widgets || !['zutun', 'todos'].includes(e.tag)) return;
+  e.waitUntil(self.widgets.getByTag(e.tag).then((w) => (w ? widgetZeigen(w) : undefined)));
+});
+self.addEventListener('widgetclick', (e) => {
+  if (e.action !== 'haken') return;
+  e.waitUntil((async () => {
+    let key = '';
+    try { key = (e.data && typeof e.data.json === 'function' ? e.data.json() : e.data || {}).key || ''; } catch { /* ohne Schlüssel nichts tun */ }
+    if (key) await fetch('/api/widget/haken', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key }) });
+    await alleWidgets();   // beide Widgets – derselbe Punkt kann in beiden stehen
+  })());
 });

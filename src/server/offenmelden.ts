@@ -59,6 +59,22 @@ async function datenVon(db: Db, register: Modulregister, wer: Absender): Promise
   return { d, l: geladen.l, versionen: (geladen.l.version ?? []).filter((v) => v.werte.bereich === 'bauzeitenplan' && v.werte.gueltig === true) };
 }
 
+/** „Alles offen“ dieser Person, wie der Browser es rechnet (Pläne und Budget nur auf Wunsch – beides ist nicht umsonst) */
+export async function offenVon(db: Db, register: Modulregister, wer: Absender, o: { d?: OffenDaten; versionen?: Z[]; l?: Record<string, Z[]>; rg?: ReturnType<typeof regelnVon>; mitPlaenen?: boolean; mitBudget?: boolean } = {}): Promise<OffenPunkt[]> {
+  const geladen = o.d && o.versionen && o.l ? { d: o.d, versionen: o.versionen, l: o.l } : await datenVon(db, register, wer);
+  const { d, versionen, l } = geladen, rg = o.rg ?? regelnVon(d);
+  const plaene = d.darf('vorgang', 'lesen') && (o.mitPlaenen ?? true)
+    ? (await Promise.all(versionen.map(async (v) => { try { return { projekt: String(v.werte.projekt), plan: (await planLaden(db, register, wer, v.id)).plan }; } catch { return null; } }))).filter((x): x is NonNullable<typeof x> => !!x)
+    : [];
+  const planVon = new Map(plaene.map((x) => [x.projekt, x.plan]));
+  const dazu = { ...ausPlaenen(plaene, d.heute), plaene: rg.planversand?.an && d.darf('planversand', 'lesen') ? planversandAus(d, null) : [],
+    nachreichen: d.darf('bauvorlage', 'lesen') ? nachreichenAus(d, (pr) => planVon.get(pr), null) : [],
+    // Budget: die vielen Positionen nur, wenn verlangt
+    budget: (o.mitBudget ?? !!rg.budget?.an) && d.darf('lv', 'lesen') && d.darf('kostenermittlung', 'lesen')
+      ? (await alsBenutzer(db, wer, async (c) => { await lies(c, register, BUDGET, l); return budgetAus(d, null); })) : [] };
+  return offenFuer(d, dazu, { rg });
+}
+
 const zeile = (x: OffenPunkt, name: (o: string, id: string) => string) => `• ${OFFEN_WORT[x.herkunft ?? x.art]}${x.projekt ? ` · ${name('projekt', x.projekt)}` : ''}: ${x.titel}${x.faellig ? ` (${x.faellig.slice(8, 10)}.${x.faellig.slice(5, 7)}.)` : ''}`;
 
 /** Ein Durchgang für alle. Gibt die Zahl der neuen Mails zurück. */
@@ -75,16 +91,8 @@ export async function offenMeldenLauf(db: Db, register: Modulregister, umgebung:
       const stufen = d.lebende('zutun_projekt').some((z) => z.werte.stufe === 'lauter');
       const wartet = (await db.query("select 1 from o_nachricht where quelle = $1 and stand = 'wartet' and not geloescht", [`offen|${p.id}`])).rowCount;
       if (!laut.length && !stufen && !wartet) continue;   // nichts, das hinausginge (und nichts in der Pipeline)
-      const plaene = d.darf('vorgang', 'lesen') && (stufen || laut.some((s) => PLAN_ARTEN.includes(s.key)))
-        ? (await Promise.all(versionen.map(async (v) => { try { return { projekt: String(v.werte.projekt), plan: (await planLaden(db, register, wer, v.id)).plan }; } catch { return null; } }))).filter((x): x is NonNullable<typeof x> => !!x)
-        : [];
-      const planVon = new Map(plaene.map((x) => [x.projekt, x.plan]));
-      const dazu = { ...ausPlaenen(plaene, d.heute), plaene: rg.planversand?.an && d.darf('planversand', 'lesen') ? planversandAus(d, null) : [],
-        nachreichen: d.darf('bauvorlage', 'lesen') ? nachreichenAus(d, (pr) => planVon.get(pr), null) : [],
-        // Budget: die vielen Positionen nur, wenn die Art für diese Person hinausgehen kann
-        budget: rg.budget?.an && (rg.budget.wie === 'mail' || rg.budget.wie === 'meldung' || stufen) && d.darf('lv', 'lesen') && d.darf('kostenermittlung', 'lesen')
-          ? (await alsBenutzer(db, wer, async (c) => { await lies(c, register, BUDGET, l); return budgetAus(d, null); })) : [] };
-      const punkte = offenFuer(d, dazu, { rg }).filter((x) => x.ziel.objekt !== 'aufgabe' && x.art !== 'warte');   // eigene To-dos erinnern schon selbst (Fälligkeit)
+      const punkte = (await offenVon(db, register, wer, { d, versionen, l, rg, mitPlaenen: stufen || laut.some((s) => PLAN_ARTEN.includes(s.key)), mitBudget: !!rg.budget?.an && (rg.budget.wie === 'mail' || rg.budget.wie === 'meldung' || stufen) }))
+        .filter((x) => x.ziel.objekt !== 'aufgabe' && x.art !== 'warte');   // eigene To-dos erinnern schon selbst (Fälligkeit)
       // Pipeline (05.12.2026): eine wartende Mail je Person im Postausgang; bei jedem Durchgang – auch gleich nach einer Änderung an den
       // Einstellungen – neu gerechnet: was nicht mehr auf „Mail“ steht oder erledigt ist, fällt heraus; ist nichts mehr übrig, wird sie gelöscht
       const da = new Map((await db.query('select key, nachricht from kern_offen_gemeldet where benutzer = $1', [wer.id])).rows.map((z) => [String(z.key), z.nachricht ? String(z.nachricht) : null]));

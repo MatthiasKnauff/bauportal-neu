@@ -11,7 +11,7 @@ import { SPALTEN, STUFE_TITEL, artVon, aufDemRaster, einreihen, inOrdner, ordner
   type Geraet, type Ordner, type Teil } from '../module/verwaltung/startraster';
 import { AppSymbol } from './baukasten/zeichen';
 import { zeigeMenueUnter, type Menuepunkt } from './baukasten/kontextmenue';
-import { ZuTun } from './allesoffen';
+import { ZuTun, kleinesFenster } from './allesoffen';
 import { HeuteZeile } from './zeiten';
 import { BauzeitWidget, HonorarWidget, KostenWidget, TagebuchWidget, projektName } from './startkacheln';
 import { handy } from './unterbau/geraet';
@@ -49,7 +49,9 @@ export function Startseite(p: { name: string; apps: StartApp[]; projekt?: string
   const stuecke = createMemo((): Stueck[] => [
     ...p.apps.map((a) => ({ id: `a:${a.id}`, titel: a.name, zeichen: a.zeichen, app: a.id, text: a.beschreibung })),
     ...p.apps.flatMap((a) => (a.kacheln ?? []).map((k) => ({ id: `a:${a.id}.${k.ansicht}`, titel: k.titel, zeichen: k.zeichen, app: a.id, ansicht: k.ansicht, text: k.beschreibung }))),
-    ...(hat('post') && darf('aufgabe', 'lesen') ? [{ id: 'w:zutun', titel: 'Zu tun', app: 'post', ansicht: 'offen', widget: (w: { onApp: (m: string, a?: string) => void }) => <ZuTun onAlle={() => w.onApp('post', 'offen')} oben={hat('zeiten') ? <HeuteZeile onKlick={() => w.onApp('zeiten')} /> : undefined} /> }] : []),
+    ...(hat('post') && darf('aufgabe', 'lesen') ? [{ id: 'w:zutun', titel: 'Zu tun', app: 'post', ansicht: 'offen', widget: (w: { onApp: (m: string, a?: string) => void }) => <ZuTun onAlle={() => w.onApp('post', 'offen')} oben={hat('zeiten') ? <HeuteZeile onKlick={() => w.onApp('zeiten')} /> : undefined}
+      kopf={<button type="button" class="knopf mini still" title="Als kleines Fenster auf den Desktop – bleibt im Vordergrund" aria-label="Als kleines Fenster" onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => zeigeMenueUnter(e.currentTarget, [{ titel: '„Zu tun“ als kleines Fenster', tun: () => void kleinesFenster('zutun') }, { titel: '„Meine To-dos“ als kleines Fenster', tun: () => void kleinesFenster('todos') }])}>⧉</button>} /> }] : []),
     ...projektWidgets(),
   ]);
   const stueck = (id: string) => stuecke().find((s) => s.id === id);

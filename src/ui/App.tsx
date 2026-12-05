@@ -1,4 +1,5 @@
 // Das Portal: Einrichtung, Anmeldung, Startseite mit den Kacheln und der Rahmen um jedes Modul (Kopfleiste, Reiter, Rückgängig).
+import { MiniListe } from './allesoffen';
 import { NeueTodoFenster } from './neuetodo';
 import { Benachrichtigungen } from './benachrichtigung';
 import { pulsStarten } from './unterbau/puls';
@@ -104,6 +105,7 @@ export function App() {
         <Match when={zustand() && (!zustand()!.benutzer || abgelaufen())}><Anmeldung hinweis={abgelaufen() ? 'Deine Anmeldung ist abgelaufen. Deine Änderungen im Gerät bleiben erhalten.' : ''} /></Match>
         <Match when={zustand()?.benutzer?.vorlaeufig}><EigenesKennwort /></Match>
         <Match when={bereit() && handyLink.pdfeditor}><PdfEditorVerbinden code={handyLink.pdfeditor!} /></Match>
+        <Match when={bereit() && miniLink}><MiniListe art={miniLink!} /></Match>
         <Match when={bereit() && einzelkarte}><Kartenfenster objekt={einzelkarte![0]!} id={einzelkarte![1]!} /></Match>
         <Match when={bereit() && druckLink}><DruckAllein schluessel={druckLink!} /></Match>
         <Match when={bereit() && grundstueckLink}><GrundstueckAllein projekt={grundstueckLink!} /></Match>
@@ -129,8 +131,8 @@ export function App() {
       <MailAnAlleFenster />
       <DateiAktionenFenster />
       <SkizzeEinladenFenster />
-      <Show when={bereit() && !einzelkarte && !druckLink && !grundstueckLink && !DETAILS_ALLEIN}><SkizzeEinladungen /></Show>
-      <Show when={bereit() && !einzelkarte && !druckLink && !grundstueckLink && !DETAILS_ALLEIN && darf('aufgabe', 'lesen')}><Benachrichtigungen /></Show>
+      <Show when={bereit() && !einzelkarte && !miniLink && !druckLink && !grundstueckLink && !DETAILS_ALLEIN}><SkizzeEinladungen /></Show>
+      <Show when={bereit() && !einzelkarte && !miniLink && !druckLink && !grundstueckLink && !DETAILS_ALLEIN && darf('aufgabe', 'lesen')}><Benachrichtigungen /></Show>
       <KarteImFensterZeigen />
       <Druck />
       <NeuWahl /><NeueTodoFenster /><KatalogEinlesen /><ProjektordnerFenster /><OfficeFenster /><ErinnerungFenster /><FreigebenFenster /><ErkenntnisFenster /><WikiWarnung />
@@ -248,6 +250,8 @@ function Anmeldung(p: { hinweis: string }) {
 
 // Eine Karte im eigenen Browserfenster (?karte=objekt:kennung) – z. B. für den zweiten Bildschirm.
 const einzelkarte = new URLSearchParams(location.search).get('karte')?.split(':') ?? null;
+/** kleines Fenster „Zu tun“ / „Meine To-dos“ (Widget, 05.12.2026) */
+const miniLink = ((m) => (m === 'zutun' || m === 'todos' ? m : null))(new URLSearchParams(location.search).get('mini'));
 const druckLink = new URLSearchParams(location.search).get('druck');   // Druckvorschau im eigenen Browserfenster (druck.tsx)
 const grundstueckLink = new URLSearchParams(location.search).get('grundstueck');   // Grundstückskarte im eigenen Browserfenster
 
