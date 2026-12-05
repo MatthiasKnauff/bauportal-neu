@@ -14,6 +14,7 @@ import { pdfVon, seiteBauen, vermerkBefehl, werteAus } from './druck';
 import { kartenAuftragLesen } from '../kern/kartendruck';
 import { rundmailFuerVersand } from './rundmail';
 import { abschaltTeile } from './abmelden';
+import { pushAn, pushSenden } from './webpush';
 import { Ablehnung, ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
 
 
@@ -85,7 +86,7 @@ export async function versandLauf(db: Db, register: Modulregister, umgebung: str
   if (!P.length) return 0;
   const zeit = `${ortszeit(jetzt).tag} ${ortszeit(jetzt).uhr}`;
   const stand = (ids: string[], werte: Record<string, string>) => ids.map((id) => ({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'versand', objekt: 'nachricht', art: 'aendern' as const, objektId: id, werte }));
-  const befehle = [];
+  const befehle = [], push: { fuer: string; titel: string; text: string }[] = [];
   if (umgebung === 'test') {
     for (const p of P) befehle.push(...stand(p.ids, { stand: 'zurueckgehalten', fehler: 'Der Testserver verschickt keine Mails.' }));
   } else {
@@ -108,6 +109,8 @@ export async function versandLauf(db: Db, register: Modulregister, umgebung: str
         const ab = fuer ? await abschaltTeile(db, fuer) : null;
         await v.senden({ to: p.an, subject: p.betreff, text: p.text + (ab?.fuss ?? ''), attachments: [...attachments, ...(gestaltet?.anhaenge ?? [])], ...(gestaltet ? { html: gestaltet.html } : {}), ...(ab ? { headers: ab.headers } : {}) });
         befehle.push(...stand(p.ids, { stand: 'verschickt', verschickt_am: zeit, fehler: '' }));
+        // zugleich als Windows-Meldung auf den Geräten der Benutzer:in (Web-Push, wenn im Büro eingeschaltet)
+        if (fuer) push.push({ fuer, titel: p.betreff, text: p.text.split('\n').find((x) => x.trim()) ?? '' });
         // am Ausgedruckten vermerkt (wie bisher „✉ per Mail … an …“, z. B. der Vertrag): erst, wenn die Mail wirklich hinaus ist
         (p.anhaenge ?? []).forEach((a, i) => { if (a.art !== 'druck') return;   // anhaengeBauen: je Anhang eine Datei, in derselben Reihenfolge
           const b = vermerkBefehl(register, a.ausdruck, a.id, `${attachments[i]?.filename ?? ''} · per Mail an ${p.an}`); if (b) befehle.push({ ...b, herkunft: 'versand' }); });
@@ -116,6 +119,8 @@ export async function versandLauf(db: Db, register: Modulregister, umgebung: str
   }
   if (lauf) befehle.push({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'versand', objekt: 'mailserver', art: 'aendern' as const, objektId: MAILSERVER_ID, werte: { letzter_lauf: lauf } });
   await vorgangAusfuehren(db, register, SYSTEM, befehle);
+  // erst nach dem Vermerk „verschickt“: dieselben Erinnerungen als Windows-Meldung (Web-Push, wenn im Büro eingeschaltet)
+  if (push.length && await pushAn(db)) for (const x of push) await pushSenden(db, x.fuer, x.titel, x.text);
   return P.length;
 }
 

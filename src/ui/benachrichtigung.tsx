@@ -11,6 +11,7 @@ import { teilen } from '../module/post/todo';
 import { lebende } from './unterbau/abgleich';
 import { appOeffnen } from './sprung';
 import { heuteIso } from '../kern/datum';
+import { ruf } from './unterbau/api';
 
 const SCHLUESSEL = 'bp.benachrichtigung', GEMELDET = 'bp.benachrichtigung.gemeldet', ABSTAND_MS = 5 * 60_000;
 const moeglich = () => typeof window !== 'undefined' && 'Notification' in window;
@@ -24,7 +25,27 @@ export async function benachrichtigungSetzen(ja: boolean): Promise<void> {
     merken(GEMELDET, schluessel());   // nur, was ab jetzt kommt
   }
   merken(SCHLUESSEL, ja); setAn(ja);
-  hinweis(ja ? 'Benachrichtigungen auf diesem Gerät an.' : 'Benachrichtigungen auf diesem Gerät aus.');
+  const geschlossen = await pushAbgleichen(ja);
+  hinweis(ja ? `Benachrichtigungen auf diesem Gerät an${geschlossen ? ' – auch bei geschlossenem Browser' : ''}.` : 'Benachrichtigungen auf diesem Gerät aus.');
+}
+
+// Web-Push (Entscheidung 05.12.2026, im Büro unter Verwaltung → Mailserver einstellbar, ab Werk aus): dann meldet sich dieses Gerät beim
+// Push-Dienst des Browsers an, und Erinnerungen kommen auch bei geschlossenem Browser (server/webpush.ts, public/sw.js)
+const [push, setPush] = createSignal<{ an: boolean; schluessel: string | null; geraete: number } | null>(null);
+const bytes = (b64: string) => { const s = atob((b64 + '='.repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(s, (c) => c.charCodeAt(0)); };
+async function pushAbgleichen(ja: boolean): Promise<boolean> {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return false;
+  const reg = await navigator.serviceWorker.getRegistration();
+  if (!reg) return false;   // ohne Service Worker (z. B. in der Entwicklung) nur die Meldungen bei offenem Fenster
+  const p = await ruf<{ an: boolean; schluessel: string | null; geraete: number }>('/api/push'); setPush(p);
+  const abo = await reg.pushManager.getSubscription();
+  if (ja && p.an && p.schluessel) {
+    const neu = abo ?? await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(p.schluessel) });
+    await ruf('/api/push/abo', neu.toJSON());
+    return true;
+  }
+  if (abo) { await ruf('/api/push/ende', { endpoint: abo.endpoint }); await abo.unsubscribe(); }
+  return false;
 }
 
 /** Was gemeldet werden könnte: Vorschläge und heute fällige To-dos – je ein Schlüssel. */
@@ -59,5 +80,6 @@ export function BenachrichtigungSchalter(): JSX.Element {
     <h4>Benachrichtigungen in Windows (über Edge oder Chrome)</h4>
     <p class="still-text klein-text">Auf diesem Gerät: neue Vorschläge in „Alles offen“ und heute fällige To-dos als Windows-Meldung – gebündelt, höchstens alle 5 Minuten, solange ein Fenster des Bauportals offen ist.</p>
     <FeldEingabe feld={{ name: 'windows_meldungen', titel: 'Windows-Meldungen auf diesem Gerät', art: 'ja_nein' }} wert={an()} onWert={(w) => void benachrichtigungSetzen(w === true)} />
+    <Show when={push()?.an}><p class="still-text klein-text">Im Büro eingeschaltet: Erinnerungen kommen auch bei geschlossenem Browser (über den Push-Dienst des Browsers, verschlüsselt).</p></Show>
   </Show>;
 }

@@ -64,6 +64,7 @@ import { planErinnerungRouten } from './planerinnerung';
 import { partnerRouten } from './partner';
 import { pdfeditorRouten } from './pdfeditor';
 import { orteRouten } from './orte';
+import { webpushRouten } from './webpush';
 
 export interface Einstellungen {
   db: Db;
@@ -261,6 +262,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   ablageRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
   officeRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet });
   versandRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
+  webpushRouten(app, { db, nurAngemeldet });
   abmeldenRouten(app, { db, register, nachBefehlen: () => void verteilen() });
   rundmailRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   planErinnerungRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
