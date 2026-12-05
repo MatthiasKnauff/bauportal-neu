@@ -61,10 +61,12 @@ ok(await feld.locator('img').count() === 1, 'kein PDF: Hinweis, der Briefbogen b
   });
   ok(blattSeiten.wechsel >= 1 && !blattSeiten.schlecht.length && Number.isInteger(blattSeiten.hoehe), 'Vorschau in Seiten wie im PDF ' + JSON.stringify(blattSeiten));
   await d.locator('[data-stelle="seite"]').first().click(); await v.waitForTimeout(400);
-  await d.getByRole('radio', { name: 'ohne', exact: true }).or(d.getByRole('button', { name: 'ohne', exact: true })).first().click(); await v.waitForTimeout(800);
+  // Briefbogen ohne · unterlegen · auf Briefpapier, je erste oder alle Seiten – fünf Möglichkeiten: eine Auswahlliste
+  const wahl = async (n) => { await d.getByLabel(/^Briefbogen des Büros/).click(); await v.getByRole('option', { name: n, exact: true }).click(); };
+  await wahl('ohne'); await v.waitForTimeout(800);
   x = await blatt();
   ok(!/briefbogen\.png/.test(x.bild) && x.oben < 44, 'Vorschau: „ohne“ – kein Briefbogen ' + JSON.stringify(x));
-  await d.getByRole('radio', { name: 'auf der ersten Seite' }).or(d.getByRole('button', { name: 'auf der ersten Seite' })).first().click(); await v.waitForTimeout(500);
+  await wahl('unterlegen – erste Seite'); await v.waitForTimeout(500);
   await v.close(); }
 await feld.getByRole('button', { name: 'Entfernen' }).click(); await a.waitForTimeout(800);
 ok(/Noch kein Briefbogen/.test(await feld.innerText()) && (await a.request.get(B + '/api/buero/datei/briefbogen.docx')).status() === 404, 'entfernt – auch die Word-Vorlage (Office-Vorlagen: office.mjs)');

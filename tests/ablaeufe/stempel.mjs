@@ -23,6 +23,9 @@ ok(st[0]?.werte.name === 'Sachlich richtig', 'umbenannt');
 
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Bautagebuch$/ }) }).click();
+await a.waitForTimeout(800);
+// das Musterprojekt bringt keinen Tagesbericht mit – dann einen anlegen
+if (await a.getByText(/Noch kein Tagesbericht/).count()) { await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: /Tagesbericht/ }).first().click(); await a.getByRole('dialog', { name: 'Tagesbericht anlegen' }).getByRole('button', { name: 'Anlegen' }).click(); }
 await a.locator('.bt-kopf').waitFor(); await a.waitForTimeout(500);
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'PDF', exact: true }).click();
 const d = a.getByRole('dialog', { name: /Druckvorschau/ }); await d.waitFor();
