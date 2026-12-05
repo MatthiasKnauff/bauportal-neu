@@ -141,7 +141,7 @@ export function DateiAktionenFenster() {
       return <Dialog titel={f.art === 'kopieren' ? 'Kopieren nach' : 'Verschieben nach'} unter={titelVon(f.pfade)} breite={520} onAbbrechen={() => setNachFrage(null)}
         knoepfe={<><button type="button" class="knopf" onClick={() => setNachFrage(null)}>Abbrechen</button><button type="button" class="knopf haupt" onClick={ok}>{f.art === 'kopieren' ? 'Kopieren' : 'Verschieben'}</button></>}>
         <label class="feld"><span>Projekt</span><Auswahlliste titel="Projekt" optionen={ziele()} wert={zielProjekt()} onWert={(w) => { setZielProjekt(w); setZielOrdner(''); }} /></label>
-        <Show when={zielProjekt()} keyed>{(pr) => <OrdnerBaum projekt={pr} wurzel={wurzel()} gewaehlt={zielOrdner()} onWahl={setZielOrdner} />}</Show>
+        <Show when={zielProjekt()} keyed>{(pr) => <OrdnerBaum projekt={pr} wurzel={wurzel()} gewaehlt={zielOrdner()} onWahl={setZielOrdner} onDoppelklick={(x) => { setZielOrdner(x); ok(); }} />}</Show>
         <p class="still-text klein-text">Ziel: {[wurzel(), zielOrdner()].filter(Boolean).join('/')} – gibt es den Namen dort schon, bekommt die Datei „(2)“ angehängt; überschrieben wird nie.</p>
       </Dialog>; }}</Show>
   </>;

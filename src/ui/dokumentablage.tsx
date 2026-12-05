@@ -242,7 +242,8 @@ function Ablegen(p: { o: Offen; arten: Art[]; rollen: Ablagerolle[]; vor: Art; r
               <div class="feld"><label>Ordner im Projektordner</label>
                 {/* immer der Baum des Projektordners (wie in „Pläne und Dateien“), der Vorschlag vorausgewählt und aufgeklappt; darunter zum Eintippen eines neuen Ordners */}
                 <Show when={mitProjektordner(projekt()) && vorschlag().herkunft !== 'fest'}>
-                  <OrdnerBaum projekt={projekt()} wurzel={String(sicht.projekt?.[projekt()]?.werte.name ?? 'Projektordner')} gewaehlt={ordner()} onWahl={(x) => setEigenerOrdner(x)} />
+                  <OrdnerBaum projekt={projekt()} wurzel={String(sicht.projekt?.[projekt()]?.werte.name ?? 'Projektordner')} gewaehlt={ordner()} onWahl={(x) => setEigenerOrdner(x)}
+                    onDoppelklick={(x) => { setEigenerOrdner(x); if (g() && !fehlt() && !laeuft()) void ablegen(); }} />
                 </Show>
                 <input value={ordnerText()} disabled={vorschlag().herkunft === 'fest'} onInput={(e) => setEigenerOrdner(e.currentTarget.value)} aria-label="Ordner im Projektordner" />
                 <small class="still-text">{eigenerOrdner() != null && ordner() !== vorschlag().ordner ? 'eigene Wahl – das Projekt merkt sie sich' : HERKUNFT_TEXT[vorschlag().herkunft]}</small></div>

@@ -5,7 +5,8 @@ import { For, Show, createResource, createSignal, onCleanup, onMount, type JSX }
 /** Stellschraube darueber: was über den Seiten liegt (z. B. die Zeichenebene der Skizze) – im selben Kasten wie die Seiten,
  *  je Seite ein Element data-ziel="seite:<n>" als Anker. */
 /** Stellschraube aufSeite: was auf einer Seite liegt (z. B. Eingabefelder beim „Im PDF ausfüllen“) – in Prozent der Seite gesetzt. */
-export function PdfAnsicht(p: { inhalt: Blob; titel?: string; darueber?: JSX.Element; aufSeite?: (nr: number) => JSX.Element }) {
+/** Stellschraube zoom: 1 = Seitenbreite (ab Werk), größer zum Hineinsehen – der Kasten rollt dann auch seitlich. */
+export function PdfAnsicht(p: { inhalt: Blob; titel?: string; darueber?: JSX.Element; aufSeite?: (nr: number) => JSX.Element; zoom?: number }) {
   let kasten!: HTMLDivElement;
   const [breite, setBreite] = createSignal(0);
   onMount(() => { const ro = new ResizeObserver(() => setBreite(kasten.clientWidth)); ro.observe(kasten); onCleanup(() => ro.disconnect()); });
@@ -23,7 +24,7 @@ export function PdfAnsicht(p: { inhalt: Blob; titel?: string; darueber?: JSX.Ele
   return (
     <div class="pdf-ansicht" ref={kasten} role="document" aria-label={p.titel ?? 'PDF'}>
       <Show when={!dok.error} fallback={<p class="fehler-text">Das PDF lässt sich nicht anzeigen.</p>}>
-        <div class="pdf-seiten"><For each={seiten()}>{(n) => <PdfSeite dok={dok()!} nr={n} breite={breite()} auf={p.aufSeite?.(n)} />}</For>{p.darueber}</div>
+        <div class="pdf-seiten"><For each={seiten()}>{(n) => <PdfSeite dok={dok()!} nr={n} breite={breite() * (p.zoom ?? 1)} auf={p.aufSeite?.(n)} />}</For>{p.darueber}</div>
       </Show>
     </div>
   );

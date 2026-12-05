@@ -96,7 +96,7 @@ export function versionenBauen(p: VersionenEinstellung): { Wahl: () => JSX.Eleme
             <div class="feld">
               <label>Inhalt</label>
               <div class="auswahl senkrecht" role="radiogroup" aria-label="Inhalt der neuen Version">
-                <For each={moeglich()}>{(w) => <button type="button" role="radio" aria-checked={weg() === w} classList={{ aktiv: weg() === w }} onClick={() => setWeg(w)}>{WEGE[w]}</button>}</For>
+                <For each={moeglich()}>{(w) => <button type="button" role="radio" aria-checked={weg() === w} classList={{ aktiv: weg() === w }} onClick={() => setWeg(w)} onDblClick={() => { setWeg(w); anlegen(); }} title="Doppelklick: gleich anlegen">{WEGE[w]}</button>}</For>
               </div>
             </div>
             <Show when={weg() === 'projekt'}>

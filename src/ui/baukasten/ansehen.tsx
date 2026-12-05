@@ -1,7 +1,7 @@
 // Baustein „Ansehen“: Fotos und PDFs im Fenster des Bauportals ansehen und blättern – nie ein neuer Tab oder der Betrachter des
 // Browsers (wie im bisherigen Bauportal: am Handy käme man sonst nicht zurück). ‹ › , Pfeiltasten und Wischen gehen durch die Reihe,
 // Esc oder × schließt, „Herunterladen“ holt das Original. Aufruf: ansehen([{ url, name, typ }], start).
-import { Show, createEffect, createResource, createSignal, onCleanup, onMount } from 'solid-js';
+import { Show, createEffect, createResource, createSignal, on, onCleanup, onMount } from 'solid-js';
 import { PdfAnsicht } from './pdfansicht';
 import { Zeichen } from './zeichen';
 import { Dialog } from './dialog';
@@ -35,6 +35,12 @@ export function Ansehen() {
   const jetzt = () => { const r = reihe(); return r ? r.l[r.i] : undefined; };
   const schritt = (d: -1 | 1) => { const r = reihe(); if (r && r.l[r.i + d]) { setSkizzieren(false); setReihe({ ...r, i: r.i + d }); } };
   const zu = () => { setSkizzieren(false); setReihe(null); };
+  // Vergrößern wie bisher (ansehen.js): − / % / +, Strg+Mausrad, Doppelklick (100 % → größer, sonst eine Stufe zurück);
+  // 100 % = auf Breite. Beim Blättern wieder 100 %.
+  const [zoom, setZoom] = createSignal(1);
+  createEffect(on(() => reihe()?.i, () => setZoom(1)));
+  const stufe = (d: -1 | 1) => setZoom((z) => Math.max(0.3, Math.min(5, d > 0 ? z * 1.4 : z / 1.4)));
+  const rad = (e: WheelEvent) => { if (!(e.ctrlKey || e.metaKey)) return; e.preventDefault(); stufe(e.deltaY < 0 ? 1 : -1); };
   // Ansehen · Skizzieren (E1): je Seite eine Ebene mit den Strichen, gezeichnet in Tausendsteln der Seitenbreite
   const [skizzieren, setSkizzieren] = createSignal(false);
   createEffect(() => { if (gleichSkizzieren() && reihe()) { setGleichSkizzieren(false); setSkizzieren(true); } });
@@ -102,12 +108,16 @@ export function Ansehen() {
           <Show when={kannSkizzieren() && planPfad()}>
             <button class="knopf still auf-dunkel ohne-rand nur-breit" title="Im Bauportal PDF-Editor für Windows kommentieren – die Skizzen landen hier wie auf der Webseite" onClick={() => void imEditor()}>Im Bauportal PDF-Editor</button>
           </Show>
+          <span class="ansehen-zoom nur-breit-flex" role="group" aria-label="Vergrößerung">
+            <button class="knopf still auf-dunkel ohne-rand" aria-label="Verkleinern" onClick={() => stufe(-1)}>−</button>
+            <button class="knopf still auf-dunkel ohne-rand ansehen-prozent" title="Auf Breite (zurück auf 100 %)" onClick={() => setZoom(1)}>{Math.round(zoom() * 100)} %</button>
+            <button class="knopf still auf-dunkel ohne-rand" aria-label="Vergrößern" onClick={() => stufe(1)}>+</button></span>
           <button class="knopf still auf-dunkel ohne-rand" aria-label="Herunterladen" title="Original herunterladen" onClick={laden}><Zeichen name="export" groesse={18} /></button>
           <button class="knopf still auf-dunkel ohne-rand" aria-label="Schließen" title="Schließen (Esc)" onClick={zu}><Zeichen name="schliessen" groesse={20} /></button>
         </div>
-        <div class="ansehen-inhalt">
-          <Show when={jetzt()!.typ === 'bild'} fallback={<Show when={pdf()} fallback={<p class="still-text">PDF wird geladen …</p>}>{(b) => <PdfAnsicht inhalt={b()} titel={jetzt()!.name} darueber={skizze() ? zeichenebene() : undefined} />}</Show>}>
-            <img src={jetzt()!.url} alt={jetzt()!.name} />
+        <div class="ansehen-inhalt" classList={{ gross: zoom() !== 1 }} onWheel={rad} onDblClick={() => { if (!skizzieren()) stufe(zoom() === 1 ? 1 : -1); }}>
+          <Show when={jetzt()!.typ === 'bild'} fallback={<Show when={pdf()} fallback={<p class="still-text">PDF wird geladen …</p>}>{(b) => <PdfAnsicht inhalt={b()} titel={jetzt()!.name} zoom={zoom()} darueber={skizze() ? zeichenebene() : undefined} />}</Show>}>
+            <img src={jetzt()!.url} alt={jetzt()!.name} style={zoom() !== 1 ? { width: `${zoom() * 100}%`, 'max-width': 'none', 'max-height': 'none' } : undefined} />
           </Show>
           <Show when={skizzieren() && skizze()}>{(s) => <div class="ansehen-skizze"><Skizzenwerkzeug ziel={s().ziel} wert={werkzeug()} onWert={setWerkzeug} dabei={() => mit()?.dabei() ?? []}
             einladen={einladenBeimSkizzieren() ? () => einladenBeimSkizzieren()!({ ziel: s().ziel, projekt: s().projekt, name: jetzt()!.name, pfad: s().ziel.startsWith('datei:') && !s().ziel.startsWith('datei:dokument/') ? s().ziel.slice(6) : undefined }) : undefined} />

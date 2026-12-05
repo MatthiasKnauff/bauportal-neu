@@ -46,6 +46,7 @@ export interface Knoten { id: string; titel: string; anzahl?: number; kinder?: K
 export function Baum(p: {
   titel: string; knoten: Knoten[]; gewaehlt: string; onWahl: (id: string) => void; symbol?: (k: Knoten) => string | undefined;
   onAuf?: (id: string) => void;         // beim Aufklappen – z. B. um die Kinder zu holen
+  onDoppelklick?: (id: string) => void; // Doppelklick auf einen Knoten (wie bisher z. B. im Ordnerbaum eines Dialogs: wählen und OK)
   offen?: string[];                     // zu Beginn aufgeklappt (z. B. der Weg zu einem vorgeschlagenen Ordner)
   knotenMenue?: (k: Knoten) => Menuepunkt[];   // rechte Maustaste auf einem Knoten: Punkte der App – darunter immer Auf-/Zuklappen
   /** Etwas auf einen Knoten ziehen (z. B. Dateien auf einen Ordner): darf er es annehmen, und was beim Loslassen geschieht
@@ -107,7 +108,7 @@ export function Baum(p: {
     <div class="baum" role="tree" aria-label={p.titel} tabindex="0" onKeyDown={taste}>
       <For each={sichtbar()}>{(x) => (
         <div role="treeitem" aria-selected={p.gewaehlt === x.k.id} aria-expanded={eltern(x.k) ? !zu().has(x.k.id) : undefined}
-          class="baum-zeile" classList={{ gewaehlt: p.gewaehlt === x.k.id, 'baum-ziel': ziel() === x.k.id }} style={{ 'padding-left': `calc(${6 + x.tiefe * 16} * var(--px))` }} onClick={() => p.onWahl(x.k.id)} onContextMenu={(e) => menue(e, x.k)}
+          class="baum-zeile" classList={{ gewaehlt: p.gewaehlt === x.k.id, 'baum-ziel': ziel() === x.k.id }} style={{ 'padding-left': `calc(${6 + x.tiefe * 16} * var(--px))` }} onClick={() => p.onWahl(x.k.id)} onDblClick={p.onDoppelklick ? () => { p.onWahl(x.k.id); p.onDoppelklick!(x.k.id); } : undefined} onContextMenu={(e) => menue(e, x.k)}
           onDragOver={p.ablegen ? (e) => ueber(e, x.k) : undefined} onDragLeave={p.ablegen ? (e) => weg(e, x.k) : undefined} onDrop={p.ablegen ? (e) => fallen(e, x.k) : undefined}>
           <Show when={eltern(x.k)} fallback={<i class="klappe-platz" />}>
             <Klappe still zu={zu().has(x.k.id)} onKlick={() => klappe(x.k.id)} />

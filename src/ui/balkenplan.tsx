@@ -589,7 +589,7 @@ export function Balkenplan(p: Mitte) {
   };
   // Auf freier Fläche ziehen: neue Leistung vom ersten bis zum letzten überstrichenen Tag – unter der Zeile, in der gezogen wird
   const aufziehen = (e: PointerEvent) => {
-    if (e.button !== 0 || !schreiben() || (e.target as Element).closest('.bzp-balken-teil, .bzp-meilenstein, .bzp-griff, .bzp-punkt')) return;
+    if (e.button !== 0 || !schreiben() || (e.target as Element).closest('.bzp-balken-teil, .bzp-meilenstein, .bzp-griff, .bzp-punkt, .bzp-pfeil')) return;
     const r = (e.currentTarget as SVGElement).getBoundingClientRect();
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     setZiehen({ id: '', art: 'neu', x0: svgX(e.clientX), dx: 0, y: Math.floor((e.clientY - r.top) / H()) * H(), yMaus: e.clientY - r.top, xs: e.clientX - r.left });
@@ -717,6 +717,18 @@ export function Balkenplan(p: Mitte) {
     return g.art === 'schieben' ? { x: D, w: 0 } : g.art === 'anfang' ? { x: D, w: -D } : g.art === 'dauer' ? { x: 0, w: D } : { x: 0, w: 0 };
   };
 
+  // Doppelklick auf die Fläche wie bisher (gantt-ereignisse.js): auf einen Pfeil – seine Einstellungen; in der Zeile einer Leistung – ihr Fenster;
+  // unter der letzten Zeile – eine neue Leistung an diesem Tag
+  const doppeltInFlaeche = (e: MouseEvent) => {
+    const el = e.target as Element;
+    const pf = el.closest<SVGGElement>('.bzp-pfeil'); if (pf?.dataset.id) { linkMenue(e, pf.dataset.id); return; }
+    if (el.closest('.bzp-vorgang')) return;   // der Balken öffnet selbst
+    const r = (e.currentTarget as SVGElement).getBoundingClientRect(), zeile = Math.floor((e.clientY - r.top) / H());
+    const v = sichtbar()[zeile]; if (v) { oeffnen(v.id); return; }
+    if (!schreiben()) return;
+    const k = kal(), w = k.arbeitstag(achse().t0 + Math.floor((e.clientX - r.left) / px()));
+    neuDarunter({ anfang_nicht_vor: isoAus(k.tag(w)), dauer: 1 }, vorgaenge()[vorgaenge().length - 1]?.id, false);
+  };
   // ---------- Pfeile ----------
   const pfeilListe = createMemo(() => pfeilWege(L_(), erg().termine, new Map(sichtbar().map((v, i) => [v.id, i])), pfeile(), markiert(), { x, xEnde, h: H() }));
   const linkMenue = (e: MouseEvent, id: string) => {
@@ -806,7 +818,7 @@ export function Balkenplan(p: Mitte) {
             </svg>
           </div>
           <svg class="bzp-balken" width={breiteR()} height={flaechenZeilen() * H()} style={{ left: `${breiteT()}px`, top: `${KOPF()}px` }}
-            onPointerDown={aufziehen} onPointerMove={bewegen} onPointerUp={loslassen}>
+            onPointerDown={aufziehen} onPointerMove={bewegen} onPointerUp={loslassen} onDblClick={doppeltInFlaeche}>
             <defs><pattern id="bzp-schraffur" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--gefahr-hell)" /><line x1="0" y1="0" x2="0" y2="6" stroke="var(--gefahr)" stroke-width="2" /></pattern>
 </defs>
             <For each={freieTage()}>{(f) => <rect x={f.x} y={0} width={px()} height="100%" class={f.feiertag ? 'bzp-feiertag' : 'bzp-wochenende'}>{f.feiertag ? <title>{f.feiertag}</title> : null}</rect>}</For>
@@ -872,7 +884,7 @@ export function Balkenplan(p: Mitte) {
                 )}</Show>
               );
             }}</For>
-            <For each={pfeilListe()}>{(a) => <g class="bzp-pfeil" classList={{ kritisch: kritisch() && a.kritisch, vor: a.zuMarkiert === 'vor', nach: a.zuMarkiert === 'nach' }} onContextMenu={(e) => linkMenue(e, a.id)}>
+            <For each={pfeilListe()}>{(a) => <g class="bzp-pfeil" data-id={a.id} classList={{ kritisch: kritisch() && a.kritisch, vor: a.zuMarkiert === 'vor', nach: a.zuMarkiert === 'nach' }} onContextMenu={(e) => linkMenue(e, a.id)}>
               <path d={a.d} /><path d={a.links ? `M${a.x2},${a.yb} l-7,-4.5 v9 z` : `M${a.x2},${a.yb} l7,-4.5 v9 z`} class="bzp-spitze" />
             </g>}</For>
             {/* Vorschau beim Aufziehen: folgt der Maus (bei jeder Bewegung neu gerechnet, nicht nur beim ersten Schritt) */}

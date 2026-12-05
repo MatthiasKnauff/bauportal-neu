@@ -901,7 +901,7 @@ td.aktiv-zelle { outline: 2px solid var(--akzent); outline-offset: -2px; }
 .bt-rechts-leer { padding: calc(12 * var(--px)) calc(16 * var(--px)); }
 .bt-pdf { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: calc(8 * var(--px)); padding: calc(10 * var(--px)) calc(12 * var(--px)) calc(12 * var(--px)); }
 .pdf-ansicht { flex: 1; min-height: 0; overflow: auto; padding: calc(8 * var(--px)); background: var(--still); border-radius: calc(calc(8 * var(--px)) * var(--rund)); }
-.pdf-seiten { position: relative; display: flex; flex-direction: column; align-items: center; gap: calc(8 * var(--px)); }
+.pdf-seiten { position: relative; display: flex; flex-direction: column; align-items: safe center; gap: calc(8 * var(--px)); }
 .pdf-seite { flex: none; background: #fff; box-shadow: 0 1px calc(4 * var(--px)) rgba(0, 0, 0, .18); }
 .pdf-blatt { flex: none; position: relative; line-height: 0; }
 .druck-blatt-kasten { position: relative; }
@@ -1677,6 +1677,8 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .ansehen-zahl { font-variant-numeric: tabular-nums; } .ansehen-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .8; }
 .ansehen-inhalt { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 0 calc(12 * var(--px)) calc(12 * var(--px)); }
 .ansehen-inhalt img { max-width: 100%; max-height: 100%; object-fit: contain; user-select: none; }
+.ansehen-inhalt.gross { overflow: auto; align-items: safe center; justify-content: safe center; }   /* vergrößert: rollt in beide Richtungen */
+.ansehen-zoom { display: inline-flex; align-items: center; } .ansehen-prozent { min-width: calc(54 * var(--px)); font-variant-numeric: tabular-nums; }
 .ansehen-inhalt .pdf-ansicht { align-self: stretch; width: min(100%, calc(1000 * var(--px))); margin: 0 auto; background: transparent; }
 
 /* LV bearbeiten: Baum aus Titeln und Positionen, Zellen wie im Balkenplan */
