@@ -15,8 +15,8 @@ Neuaufbau des Bauportals. Kein Code aus dem alten Bauportal.
 
 | | Server |
 |---|---|
-| Test | docker2 · Port 8300 · https://bauportal-test.knauff.info · Volume `bauportal-neu-test` |
-| Produktiv | docker3 · Port 8300 · https://bauportal.knauff.info · Volume `bauportal-neu-prod` |
+| Test | docker2 · Port 8300 · https://bauportal-test.knauff.info · Container `bauportal-test` (Dienste `bauportal-test-db` …) · Volume `bauportal-neu-test` |
+| Produktiv | docker3 · Port 8300 · https://bauportal.knauff.info · Container `bauportal` (Dienste `bauportal-db` …) · Volume `bauportal-neu-prod` |
 
 ## Was das Programm heute kann (Durchstich)
 

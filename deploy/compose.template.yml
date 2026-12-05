@@ -1,10 +1,10 @@
 # Vorlage für Test- und Produktivserver.
-# Image und Umgebung trägt die Pipeline ein; HOST_PORT und die übrigen Variablen kommen aus dem Portainer-Stack.
+# Image, Umgebung und Name der Container (bauportal bzw. bauportal-test) trägt die Pipeline ein; HOST_PORT und die übrigen Variablen kommen aus dem Portainer-Stack.
 # Die Datenbank ist nur für die App erreichbar (kein Port nach außen).
 services:
   app:
     image: __IMAGE__
-    container_name: bauportal-neu-__APP_ENV__
+    container_name: __NAME__
     restart: unless-stopped
     depends_on:
       db:
@@ -30,7 +30,7 @@ services:
   # Dateidienst: spricht mit dem Dateiserver. Nur für die App erreichbar (kein Port nach außen), merkt sich nichts.
   dateidienst:
     image: __IMAGE_BASE__-dateidienst:__TAG__
-    container_name: bauportal-neu-__APP_ENV__-dateidienst
+    container_name: __NAME__-dateidienst
     restart: unless-stopped
     environment:
       DIENST_SCHLUESSEL: ${DB_PASSWORT:-bauportal}
@@ -41,7 +41,7 @@ services:
   # bei der App im Docker-Netz (WOPI, aliasgroup1) – kein Zugang zum Dateiserver, keine Zugangsdaten. Braucht etwa 1–2 GB Arbeitsspeicher.
   office:
     image: collabora/code:26.04.6.1.1
-    container_name: bauportal-neu-__APP_ENV__-office
+    container_name: __NAME__-office
     restart: unless-stopped
     cap_add: [MKNOD]
     environment:
@@ -58,7 +58,7 @@ services:
 
   db:
     image: postgres:18-alpine
-    container_name: bauportal-neu-__APP_ENV__-db
+    container_name: __NAME__-db
     restart: unless-stopped
     environment:
       POSTGRES_USER: bauportal
@@ -76,7 +76,7 @@ services:
   # IFC-Dienst: liest IFC-Dateien für das Gebäudemodell. Nur für die App erreichbar, merkt sich nichts.
   ifcdienst:
     image: __IMAGE_BASE__-ifcdienst:__TAG__
-    container_name: bauportal-neu-__APP_ENV__-ifcdienst
+    container_name: __NAME__-ifcdienst
     restart: unless-stopped
     environment:
       DIENST_SCHLUESSEL: ${DB_PASSWORT:-bauportal}
@@ -85,7 +85,7 @@ services:
   # Druckdienst: macht aus der fertigen Seite das PDF (Chromium ohne Fenster). Nur für die App erreichbar, merkt sich nichts.
   druckdienst:
     image: __IMAGE_BASE__-druckdienst:__TAG__
-    container_name: bauportal-neu-__APP_ENV__-druckdienst
+    container_name: __NAME__-druckdienst
     restart: unless-stopped
     environment:
       DIENST_SCHLUESSEL: ${DB_PASSWORT:-bauportal}
@@ -95,7 +95,7 @@ services:
   # erreichbar, merkt sich nichts. Ohne eingerichtete KI-Anbindung (Verwaltung → KI) geht hier nichts hinaus.
   kidienst:
     image: __IMAGE_BASE__-kidienst:__TAG__
-    container_name: bauportal-neu-__APP_ENV__-kidienst
+    container_name: __NAME__-kidienst
     restart: unless-stopped
     environment:
       DIENST_SCHLUESSEL: ${DB_PASSWORT:-bauportal}
