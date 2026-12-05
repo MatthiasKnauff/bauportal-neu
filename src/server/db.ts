@@ -303,7 +303,7 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
         await c.query(`alter table ${t} add column if not exists ${spalte(f.name)} ${spaltentyp(f)}`);
         // Feld erbt jetzt (vorher mit Vorgabe): leer heißt dann „wie darüber“ – die Spalte darf leer sein ('' gilt beim Erben ebenfalls als leer)
         if (f.erbt && f.art !== 'zahl') await c.query(`alter table ${t} alter column ${spalte(f.name)} drop not null, alter column ${spalte(f.name)} drop default`);
-        if (f.eindeutig) await c.query(`create unique index if not exists "o_${m.name}_${f.name}_eindeutig" on ${t} (${spalte(f.name)}) where not geloescht`);
+        if (f.eindeutig === true) await c.query(`create unique index if not exists "o_${m.name}_${f.name}_eindeutig" on ${t} (${spalte(f.name)}) where not geloescht`);
         // Jeder Verweis bekommt seinen Index – aus dem Datenmodell, damit keiner vergessen wird (Joins, „alle zu dieser Version“, Rechte je Projekt)
         if (f.art === 'verweis') await c.query(`create index if not exists "o_${m.name}_${f.name}_verweis" on ${t} (${spalte(f.name)})`);
       }

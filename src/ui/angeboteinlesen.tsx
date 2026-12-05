@@ -4,7 +4,7 @@
 // Gerechnet in module/ava/angebotimport, ausgeführt als ein Schritt (ein Rückgängig).
 import { Show, createMemo, createSignal, type JSX } from 'solid-js';
 import { heuteIso } from '../kern/datum';
-import type { Wert } from '../kern/modell';
+import { naechsteLaufnummer, type Wert } from '../kern/modell';
 import { angebotEinlesen as kette, vorschau } from '../module/ava/angebotimport';
 import { alsTabelle } from '../module/ava/lvlesen';
 import { dateiWaehlen, tabelleWaehlen } from './baukasten/dateiwahl';
@@ -39,7 +39,7 @@ function Fenster(p: { a: Auftrag; onZu: () => void }): JSX.Element {
   const v = createMemo(() => { const t = tabelle(); if (!t) return null; try { return vorschau(t, positionen()); } catch (e) { return { fehler: (e as Error).message }; } });
   const firmen = () => lebende('kontakt').filter((k) => k.werte.art !== 'person').map((k) => ({ wert: k.id, titel: [k.werte.name, k.werte.gewerk].filter(Boolean).join(' – ') })).sort((a, b) => a.titel.localeCompare(b.titel, 'de'));
   const vorhanden = () => (lv() === NEU || !bieter() ? null : lebende('angebot').find((x) => x.werte.lv === lv() && x.werte.bieter === bieter()) ?? null);
-  const nr = () => String(Math.max(0, ...lvs().map((l) => Number.parseInt(String(l.werte.nummer ?? ''), 10) || 0)) + 1).padStart(2, '0');
+  const nr = () => naechsteLaufnummer(lvs().map((l) => l.werte.nummer));
 
   const lesen = (t: string[][], d: string) => { setTabelle(t); setDatei(d); if (!name()) setName(d.replace(/\.[^.]+$/, '')); };
   const excel = () => tabelleWaehlen((d, z) => lesen(z, d));

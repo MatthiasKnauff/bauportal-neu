@@ -2,6 +2,7 @@
 // Leistungsbereich (ohne Position aus dem Baukasten: je Kostengruppe) ein LV – ein vorhandenes LV mit passendem Gewerk oder Namen wird
 // ergänzt, sonst ein neues angelegt. Was schon in einem LV steht, bleibt dort (es gleicht sich über die Leiste über dem LV ab).
 // Alles läuft als ein Schritt (ein Rückgängig). Die Rechnung steckt in module/ava/modellplan.ts (aufteilung je Zeile).
+import { naechsteLaufnummer } from '../kern/modell';
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { quelleVon } from '../module/ava/lvplan';
@@ -48,13 +49,14 @@ export function aufteilenAnlegen(projekt: string): Aufteilen {
   const ziel = (g: string) => wahl()[g] ?? vorschlag(gruppen().find((x) => x.name === g) ?? { name: g, schon: [] });
   const ausfuehren = (): string[] => {
     const befehle: Vorlage[] = [], betroffen: string[] = [];
-    let nr = Math.max(0, ...lebende('lv').filter((l) => l.werte.projekt === projekt).map((l) => Number.parseInt(String(l.werte.nummer ?? ''), 10) || 0));
+    const nummern: unknown[] = lebende('lv').filter((l) => l.werte.projekt === projekt).map((l) => l.werte.nummer);
     // Ziel → Gruppen; je neuer Gruppe ein eigenes LV
     const je = new Map<string, { lv: Zeile; neu: boolean; gruppen: Set<string> }>();
     for (const g of gruppen()) {
       const z = ziel(g.name); if (z === NICHT) continue;
       if (z === NEU) {
-        const id = neueKennung(), werte = { projekt, nummer: String(++nr).padStart(2, '0'), name: g.name, status: 'bearbeitung', kosten_gliederung: GLIEDERUNG };
+        const id = neueKennung(), werte = { projekt, nummer: naechsteLaufnummer(nummern), name: g.name, status: 'bearbeitung', kosten_gliederung: GLIEDERUNG };
+        nummern.push(werte.nummer);
         je.set(id, { lv: { id, werte } as unknown as Zeile, neu: true, gruppen: new Set([g.name]) });
       } else (je.get(z) ?? je.set(z, { lv: sicht.lv![z]!, neu: false, gruppen: new Set() }).get(z)!).gruppen.add(g.name);
     }

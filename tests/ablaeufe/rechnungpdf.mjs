@@ -34,7 +34,7 @@ const firma = crypto.randomUUID();
 await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'kontakt', art: 'anlegen', objektId: firma, werte: { name: 'Malerbetrieb Pinsel', art: 'firma' } }] } });
 await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click(); await a.waitForTimeout(600);
 await a.getByRole('tab', { name: 'Rechnungen', exact: true }).click(); await a.waitForTimeout(400);
-await a.locator('.lv-liste-lv').first().click(); await a.waitForTimeout(300);
+await a.locator('.lv-liste-lv', { hasText: 'Maler aus GAEB' }).click(); await a.waitForTimeout(300);   // das aus GAEB eingelesene LV (ohne Nr. eingelesen – hat jetzt die nächste freie)
 await a.getByRole('button', { name: 'Rechnung einlesen …' }).click();
 const d = a.locator('.fenster').filter({ hasText: 'Rechnung einlesen' }); await d.waitFor();
 const [fc] = await Promise.all([a.waitForEvent('filechooser'), d.getByRole('button', { name: /E-Rechnung, PDF/ }).click()]); await fc.setFiles('/tmp/pruef/rechnung-pinsel.pdf');

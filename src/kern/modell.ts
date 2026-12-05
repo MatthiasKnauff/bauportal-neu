@@ -40,7 +40,9 @@ export interface Feld {
   nurWo?: Werte;
   /** bei langem Text: eigene KI-Aufgaben (server/ki.ts) und Felder, die als Grundlage mitgehen – z. B. der Langtext aus Kurztext und Einheit */
   ki?: { aufgaben: string[]; aus: string[] };
-  eindeutig?: boolean;     // Wert darf nur einmal vorkommen
+  /** Wert darf nur einmal vorkommen (true: überhaupt). Mit je: nur unter Einträgen mit denselben Werten in diesen Feldern (z. B. LV-Nr. je Projekt);
+   *  dabei gelten führende Nullen nicht („1“ = „01“). fortlaufend: leer angelegt bekommt der Eintrag die nächste freie Nummer (höchste + 1, so viele Stellen). */
+  eindeutig?: true | { je: string[]; fortlaufend?: number };
   klein?: boolean;         // Text wird in Kleinbuchstaben gespeichert (z. B. Anmeldename)
   umkreis?: string;        // bei Ort: das Feld mit der PLZ – dann lässt sich „im Umkreis von 30 km um die Baustelle“ filtern
   grenze?: number;         // höchstens so viele Zeichen (ab Werk Text 300, langer Text 20000) – mehr nur für Daten, die das Programm selbst führt (z. B. Formularfelder eines Vordrucks)
@@ -270,3 +272,10 @@ export function mengenSumme(werte: Werte[], f: Feld): { einheit: string; summe: 
   }
   return [...je].map(([einheit, s]) => ({ einheit, summe: Math.round(s.summe * 1000) / 1000, anzahl: s.anzahl }));
 }
+
+/** Nummer ohne führende Nullen und in Großbuchstaben – so vergleicht „eindeutig je …“ (z. B. „1“ = „01“). */
+export const ohneNullen = (n: unknown): string => { const t = String(n ?? '').trim().toUpperCase(); return t.replace(/^0+(?=.)/, ''); };
+
+/** Die nächste freie Nummer: höchste Zahl am Anfang + 1, mit so vielen Stellen (wie bisher, nicht „Anzahl + 1“ – das ergab doppelte). */
+export const naechsteLaufnummer = (nummern: unknown[], stellen = 2): string =>
+  String(Math.max(0, ...nummern.map((n) => Number(/^\s*(\d+)/.exec(String(n ?? ''))?.[1] ?? 0))) + 1).padStart(stellen, '0');

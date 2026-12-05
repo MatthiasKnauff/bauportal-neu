@@ -6,7 +6,7 @@ import { lvAbgleichen } from './lvquelle';
 import { ModellAufteilen, aufteilenAnlegen } from './modellaufteilen';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { gliederungText } from '../module/ava/modellplan';
-import type { Wert } from '../kern/modell';
+import { naechsteLaufnummer, ohneNullen, type Wert } from '../kern/modell';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
@@ -25,12 +25,12 @@ const WEGE: { wert: Weg; titel: string; text: string }[] = [
   { wert: 'kosten', titel: 'Aus der Kostenermittlung', text: 'Bauteile mit Mengen und Preisen als Schätzung' },
 ];
 const lvTitel = (l: Zeile) => [l.werte.nummer, l.werte.name].filter(Boolean).join(' · ');
-/** Nächste freie LV-Nummer im Projekt (zweistellig, wie bisher). */
-const naechsteNr = (projekt: string) => String(Math.max(0, ...lebende('lv').filter((l) => l.werte.projekt === projekt).map((l) => Number.parseInt(String(l.werte.nummer ?? ''), 10) || 0)) + 1).padStart(2, '0');
+/** Nummern der LV im Projekt – die nächste freie (zweistellig, wie bisher) und ob eine schon vergeben ist („1“ = „01“). */
+const nummernIm = (projekt: string) => lebende('lv').filter((l) => l.werte.projekt === projekt).map((l) => l.werte.nummer);
 
 export function NeuesLv(p: { projekt: string; onZu: () => void; onFertig: (lv: string, weg: Weg) => void }) {
   const m = modell('lv'), feld = (n: string) => m.felder.find((f) => f.name === n)!;
-  const [name, setName] = createSignal(''), [gewerk, setGewerk] = createSignal<Wert>(null), [nr, setNr] = createSignal(naechsteNr(p.projekt));
+  const [name, setName] = createSignal(''), [gewerk, setGewerk] = createSignal<Wert>(null), [nr, setNr] = createSignal(naechsteLaufnummer(nummernIm(p.projekt)));
   const [weg, setWeg] = createSignal<Weg>('leer');
   const projekte = () => lebende('projekt').filter((x) => lebende('lv').some((l) => l.werte.projekt === x.id)).sort((a, b) => String(a.werte.nummer ?? '').localeCompare(String(b.werte.nummer ?? ''), 'de', { numeric: true }));
   const [quellProjekt, setQuellProjekt] = createSignal(projekte().some((x) => x.id === p.projekt) ? p.projekt : projekte()[0]?.id ?? '');
@@ -47,6 +47,8 @@ export function NeuesLv(p: { projekt: string; onZu: () => void; onFertig: (lv: s
   };
   const auf = aufteilenAnlegen(p.projekt);
   const ok = () => {
+    const n = ohneNullen(nr());
+    if (weg() !== 'aufteilen' && n && nummernIm(p.projekt).some((x) => ohneNullen(x) === n)) { hinweis(`Die Nr. ${nr().trim()} hat schon ein LV im Projekt – frei ist ${naechsteLaufnummer(nummernIm(p.projekt))}.`, { art: 'fehler' }); return; }
     if (weg() === 'kosten') { ausKosten(); return; }
     if (weg() === 'aufteilen') { const ids = auf.ausfuehren(); if (ids.length) { p.onZu(); p.onFertig(ids[0]!, 'aufteilen'); } return; }
     // aus einer Datei: erst lesen, dann das LV anlegen (ohne Bezeichnung heißt es wie die Datei); GAEB legt sein LV selbst an

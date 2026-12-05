@@ -1,7 +1,7 @@
 // Befehlsprotokoll: der einzige Weg, auf dem sich Daten ändern.
 import type { Modulregister } from '../kern/modul';
 import { BEFEHL_ARTEN, herkunftsfelder, type Befehl, type Protokolliert, type Ueberschrieben, type Zeile } from '../kern/befehl';
-import { Eingabefehler, KENNUNG as UUID, pruefeWerte, type ObjektModell, type Werte } from '../kern/modell';
+import { Eingabefehler, KENNUNG as UUID, naechsteLaufnummer, ohneNullen, pruefeWerte, type ObjektModell, type Werte } from '../kern/modell';
 import { SPERRE_PROTOKOLL, alsBenutzer, spalte, tabelle, type Absender, type Db, type Verbindung } from './db';
 
 export class Ablehnung extends Error {}
@@ -100,6 +100,7 @@ export async function fuehreAus(c: Verbindung, register: Modulregister, wer: Abs
         }
       }
     }
+    if (werte) await eindeutigJe(c, m, b.objektId, b.art === 'anlegen', werte, vorher);
     for (const r of alle) await r.vor?.(c, b, vorher, werte);
     // Herkunft gilt für das, was der Absender geliefert hat (und was nicht leer ist) – nicht für ergänzte Vorgaben
     const geliefert = new Set(Object.keys((b.werte ?? {}) as object));
@@ -137,6 +138,21 @@ export async function fuehreAus(c: Verbindung, register: Modulregister, wer: Abs
     } catch (e) {
       deute(e, m);
     }
+}
+
+/** „eindeutig je …“ (z. B. LV-Nr. je Projekt): leer angelegt die nächste freie Nummer, sonst nur, wenn sie hier noch frei ist.
+ *  Die Befehle laufen nacheinander (Sperre des Protokolls) – zwei gleichzeitige bekommen also verschiedene Nummern. */
+async function eindeutigJe(c: Verbindung, m: ObjektModell, id: string, neu: boolean, werte: Werte, vorher: Record<string, unknown> | undefined) {
+  for (const f of m.felder) {
+    const e = f.eindeutig;
+    if (!e || e === true || !neu && ![f.name, ...e.je].some((k) => k in werte)) continue;
+    const je = e.je.map((k) => (k in werte ? werte[k] : vorher?.[k]) ?? null);
+    const andere = (await c.query(`select ${spalte(f.name)} as v from ${tabelle(m.name)} where not geloescht and id <> $1 and ${e.je.map((k, i) => `${spalte(k)} is not distinct from $${i + 2}`).join(' and ')}`,
+      [id, ...je])).rows.map((r) => r.v as unknown);
+    const wert = ohneNullen(werte[f.name]);
+    if (!wert) { if (neu && e.fortlaufend) werte[f.name] = naechsteLaufnummer(andere, e.fortlaufend); continue; }
+    if (andere.some((v) => ohneNullen(v) === wert)) throw new Eingabefehler({ [f.name]: `${f.titel} ${String(werte[f.name])} ist hier schon vergeben – frei ist ${naechsteLaufnummer(andere, e.fortlaufend ?? 1)}` });
+  }
 }
 
 const bekannt = (id: string) => async (c: Verbindung) => {

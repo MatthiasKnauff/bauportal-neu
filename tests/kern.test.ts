@@ -3644,3 +3644,27 @@ test('Personen mit Teams (05.12.2026): Personen, Teams, Ausnahmen – die eine S
   assert.deepEqual(k.personenVon('', team), []);
   assert.deepEqual(k.personenVon('u1,u3,u9,-t:tA', team), ['u9'], 'NICHT Team: seine Leute fallen heraus');
 });
+
+test('LV-Nummern je Projekt eindeutig („1“ = „01“), leer angelegt die nächste freie (wie bisher, 15.11.2026)', async () => {
+  const { naechsteLaufnummer, ohneNullen } = await import('../src/kern/modell');
+  assert.equal(naechsteLaufnummer(['01', '3', 'A', null]), '04');
+  assert.equal(naechsteLaufnummer([]), '01');
+  assert.equal(ohneNullen(' 007a '), '7A');
+  assert.equal(ohneNullen('0'), '0');
+  const { db, weg } = await frischeDb();
+  try {
+    const { admin } = await leute(db);
+    const p1 = randomUUID(), p2 = randomUUID();
+    for (const p of [p1, p2]) await tun(db, admin, { objekt: 'projekt', art: 'anlegen', objektId: p, werte: { name: 'P ' + p.slice(0, 4) } });
+    const lv = async (projekt: string, nummer: string) => { const id = randomUUID(); await tun(db, admin, { objekt: 'lv', art: 'anlegen', objektId: id, werte: { projekt, name: 'LV', nummer } }); return id; };
+    const nr = async (id: string) => (await db.query('select nummer from o_lv where id = $1', [id])).rows[0]?.nummer;
+    const a = await lv(p1, '01');
+    await assert.rejects(lv(p1, '1'), Eingabefehler, '„1“ gibt es als „01“ schon');
+    await lv(p2, '01');   // anderes Projekt: frei
+    const leer = await lv(p1, '');
+    assert.equal(await nr(leer), '02', 'leer: die nächste freie');
+    await assert.rejects(tun(db, admin, { objekt: 'lv', objektId: leer, werte: { nummer: '001' } }), Eingabefehler);
+    await tun(db, admin, { objekt: 'lv', objektId: a, werte: { nummer: '05' } });
+    assert.equal(await nr(await lv(p1, '')), '06');
+  } finally { await weg(); }
+});

@@ -2280,7 +2280,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .ao-spalte { border: 1px solid var(--rand); border-radius: calc(12 * var(--px) * var(--rund)); padding: calc(10 * var(--px)) calc(12 * var(--px)); background: var(--flaeche); display: flex; flex-direction: column; gap: calc(6 * var(--px)); min-width: 0; }
 .ao-spalte-kopf { margin: 0; font-size: calc(15 * var(--px)); display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 calc(8 * var(--px)); }
 .ao-spalte-kopf small { font-weight: 400; font-size: .8em; }
-.ao-spalte.ziel, .zutun-todos.ziel, .korb-liste.ziel { outline: 2px dashed var(--akzent); outline-offset: -4px; background: var(--akzent-hell); }
+.ao-spalte.ziel, .ao-kasten.ziel, .zutun-todos.ziel, .korb-liste.ziel { outline: 2px dashed var(--akzent); outline-offset: -4px; background: var(--akzent-hell); }
 .ao-zeile.ziehbar { cursor: grab; }
 /* In meine To-dos bzw. zurück: Listen-Symbol in einem ruhigen Akzent-Knopf, kräftig, sobald man über der Zeile ist */
 .ao-rueber { flex: none; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: calc(8 * var(--px)); width: calc(32 * var(--px)); height: calc(32 * var(--px));

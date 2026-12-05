@@ -155,10 +155,23 @@ ok(await zeile('Riss in der Wand').count() === 0, 'erledigter Mangel ist weg');
     ok(/Musterprojekt/.test(await d.locator('.auswahlliste-knopf').innerText()), 'Neue Aufgabe im Kasten: das Projekt des Kastens vorgewählt');
     await d.getByLabel('Was ist zu tun?').fill('Kasten-Aufgabe'); await d.getByLabel('Was ist zu tun?').press('Enter'); await a.waitForTimeout(600); }
   ok(await a.locator('.alles-offen .ao-kasten').first().getByText('Kasten-Aufgabe').count() === 1, 'Neue To-do steht im Kasten');
+  // Drag & Drop in einen anderen Projekt-Kasten ändert das Projekt der To-do (nur eigene, nicht aus einem Vorschlag)
+  const zweite = crypto.randomUUID();   // eine To-do ohne Projekt – gibt den zweiten Kasten
+  await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('aufgabe', 'anlegen', zweite, { titel: 'Ohne-Projekt-Aufgabe', personen: ich.id, von: ich.id })] } }); await a.waitForTimeout(800);
+  const alleProjekte = a.locator('.ao-umfang').getByRole('radio', { name: 'Alle Projekte' });
+  if (await alleProjekte.count()) { await alleProjekte.click(); await a.waitForTimeout(300); }
+  if (await a.locator('.alles-offen .ao-kasten').count() >= 2) {
+    const vorher = ((await S()).aufgabe ?? []).find((x) => x.werte.titel === 'Kasten-Aufgabe')?.werte.projekt;
+    await a.locator('.alles-offen .ao-zeile', { hasText: 'Kasten-Aufgabe' }).dragTo(a.locator('.alles-offen .ao-kasten').last()); await a.waitForTimeout(600);
+    const nach = ((await S()).aufgabe ?? []).find((x) => x.werte.titel === 'Kasten-Aufgabe')?.werte.projekt;
+    ok(nach !== vorher && await a.locator('.alles-offen .ao-kasten').last().getByText('Kasten-Aufgabe').count() === 1, 'To-do in einen anderen Projekt-Kasten gezogen: Projekt geändert');
+  } else ok(false, 'Für Drag & Drop zwischen Kästen fehlt ein zweiter Kasten');
+  await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('aufgabe', 'loeschen', zweite)] } }); await a.waitForTimeout(500);
   // To-dos lassen sich im Fenster löschen (Wunsch 05.12.2026) – Doppelklick, „Löschen“ links unten; wieder weg, damit die Zählungen unten stimmen
   await a.locator('.alles-offen .ao-zeile', { hasText: 'Kasten-Aufgabe' }).locator('.ao-inhalt').dblclick();
   { const d = a.getByRole('dialog').filter({ hasText: 'Kasten-Aufgabe' }); await d.getByRole('button', { name: 'Löschen' }).click(); await a.waitForTimeout(500); }
   ok(((await S()).aufgabe ?? []).find((x) => x.werte.titel === 'Kasten-Aufgabe')?.geloescht === true && await a.getByRole('dialog').count() === 0, 'To-do im Fenster gelöscht');
+  if (await alleProjekte.count()) { await a.locator('.ao-umfang').getByRole('radio').first().click(); await a.waitForTimeout(300); }
   await leiste.getByRole('button', { name: 'Nach Projekten' }).click(); await leiste.getByRole('button', { name: 'Erledigte' }).click(); await a.waitForTimeout(300);
 }
 console.log(`     Haken: ${dauer} ms`);

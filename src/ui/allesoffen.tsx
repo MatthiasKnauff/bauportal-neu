@@ -200,6 +200,8 @@ const projektKurz = (id: string) => { const w = sicht.projekt?.[id]?.werte; retu
 /** Eine Zeile der Liste – dieselbe in Post & Vorgänge und auf der Startseite. onUebernehmen: ein Vorschlag, den man in die eigenen
  *  To-dos ziehen (Drag & Drop) oder mit → übernehmen kann. */
 export function OffenZeile(p: { x: OffenPunkt; gewaehlt?: boolean; onKlick: () => void; mitProjekt?: boolean; onUebernehmen?: () => void; onZurueck?: () => void;
+  /** eigene To-do (nicht aus einem Vorschlag): in einen anderen Projekt-Kasten ziehen ändert ihr Projekt */
+  umziehbar?: boolean;
   /** erledigt (unten bei „Erledigte“): durchgestrichen, der Haken nimmt „erledigt“ zurück */ erledigt?: boolean;
   /** kompakt (Vorschläge neben den Kästen „Nach Projekten“): Titel in einer Zeile, ohne Text – das Projekt klein darüber wie sonst */ kompakt?: boolean }): JSX.Element {
   const erledigen = (e: Event) => {
@@ -211,8 +213,12 @@ export function OffenZeile(p: { x: OffenPunkt; gewaehlt?: boolean; onKlick: () =
     else ausfuehren({ objekt: h.objekt, art: 'aendern', objektId: h.id, werte: h.werte ?? { erledigt: true } }, `Erledigt: ${p.x.titel}`);
   };
   return (
-    <div class="ao-zeile" role="listitem" classList={{ erledigt: !!p.erledigt, kompakt: !!p.kompakt, gewaehlt: !!p.gewaehlt, ueberfaellig: !!p.x.faellig && p.x.faellig < heute(), ziehbar: !!p.onUebernehmen || !!p.onZurueck }} onContextMenu={(e) => punktMenue(e, p.x)}
-      draggable={!!p.onUebernehmen || !!p.onZurueck} onDragStart={(e) => { e.dataTransfer!.setData(p.onZurueck ? 'text/x-bp-todo' : 'text/x-bp-offen', p.onZurueck ? p.x.ziel.id : p.x.key); e.dataTransfer!.effectAllowed = 'move'; }}>
+    <div class="ao-zeile" role="listitem" classList={{ erledigt: !!p.erledigt, kompakt: !!p.kompakt, gewaehlt: !!p.gewaehlt, ueberfaellig: !!p.x.faellig && p.x.faellig < heute(), ziehbar: !!p.onUebernehmen || !!p.onZurueck || !!p.umziehbar }} onContextMenu={(e) => punktMenue(e, p.x)}
+      draggable={!!p.onUebernehmen || !!p.onZurueck || !!p.umziehbar} onDragStart={(e) => {
+        if (p.onUebernehmen) e.dataTransfer!.setData('text/x-bp-offen', p.x.key);
+        if (p.onZurueck) e.dataTransfer!.setData('text/x-bp-todo', p.x.ziel.id);
+        if (p.umziehbar) e.dataTransfer!.setData('text/x-bp-todo-projekt', p.x.ziel.id);
+        e.dataTransfer!.effectAllowed = 'move'; }}>
       <Show when={p.x.haken} fallback={<span class="ao-haken leer" />}>
         <button type="button" class="ao-haken" disabled={!darf(p.x.haken!.objekt, 'schreiben')} title={p.erledigt ? 'Wieder offen' : 'Erledigt'} aria-label={`${p.erledigt ? 'Wieder offen' : 'Erledigt'}: ${p.x.titel}`} onClick={erledigen} /></Show>
       <button type="button" class="ao-inhalt" title="Klick: Details · Doppelklick: Eigenschaften als Fenster" onClick={() => p.onKlick()} onDblClick={() => eigenschaften(p.x)}>
@@ -273,6 +279,13 @@ export function AllesOffen(p: Mitte): JSX.Element {
     const e = erledigte({ aufgaben: lebende('aufgabe'), eintraege: lebende('bericht_eintrag'), ich: ich().id, ab: datumPlus(heute(), { tage: -erledigtTage() }), projekt: projekt() ?? null, team: (id) => sicht.projektteam?.[id]?.werte });
     return { todos: e.todos.filter(passtSuche), vorschlaege: e.vorschlaege.filter((x) => passtFilter(x, aktiv()) && passtSuche(x)) }; });
   // Nach Projekten: je Projekt ein Kasten mit den eigenen To-dos
+  // Drag & Drop einer eigenen To-do in einen anderen Projekt-Kasten: sie gehört dann zu diesem Projekt (ohne Projekt: keinem)
+  const [kastenZiel, setKastenZiel] = createSignal<string | null>(null);
+  const inProjekt = (id: string, projekt: string) => {
+    const a = sicht.aufgabe?.[id];
+    if (!a || String(a.werte.projekt ?? '') === projekt) return;
+    ausfuehren({ objekt: 'aufgabe', art: 'aendern', objektId: id, werte: { projekt: projekt || null } }, `To-do ${projekt ? `zu ${verweisname('projekt', projekt)}` : 'ohne Projekt'}: ${String(a.werte.titel ?? '')}`);
+  };
   const kaesten = createMemo(() => {
     const m = new Map<string, OffenPunkt[]>();
     for (const x of todoGruppen().flatMap((g) => g.punkte)) m.set(x.projekt, [...(m.get(x.projekt) ?? []), x]);
@@ -356,10 +369,14 @@ export function AllesOffen(p: Mitte): JSX.Element {
           </div>}>
             <div class="ao-kaesten">
               <For each={kaesten()} fallback={<p class="still-text">Noch keine To-dos.</p>}>{(k) => (
-                <section class="ao-kasten" aria-label={k.titel}><h3 class="ao-kasten-kopf" classList={{ rot: k.rot }}>{k.titel} <small class="still-text">{k.punkte.length}</small>
+                <section class="ao-kasten" aria-label={k.titel} classList={{ ziel: kastenZiel() === k.k }}
+                  onDragOver={(e) => { if (e.dataTransfer?.types.includes('text/x-bp-todo-projekt')) { e.preventDefault(); e.stopPropagation(); setKastenZiel(k.k); } }}
+                  onDragLeave={(e) => { if (!(e.currentTarget as Element).contains(e.relatedTarget as Node)) setKastenZiel(null); }}
+                  onDrop={(e) => { const id = e.dataTransfer?.getData('text/x-bp-todo-projekt'); if (!id) return; e.preventDefault(); e.stopPropagation(); setKastenZiel(null); inProjekt(id, k.k); }}><h3 class="ao-kasten-kopf" classList={{ rot: k.rot }}>{k.titel} <small class="still-text">{k.punkte.length}</small>
                   <Show when={darf('aufgabe', 'schreiben')}><button type="button" class="ao-plus" title={`Neue To-do: ${k.titel}`} aria-label={`Neue To-do: ${k.titel}`} onClick={() => neueTodoOeffnen(k.k || null)}><Zeichen name="neu" /></button></Show></h3>
                   <div class="ao-liste" role="list">
                     <For each={k.punkte}>{(x) => <OffenZeile x={x} gewaehlt={p.gewaehlt() === x.ziel.id} onKlick={() => waehle(x)}
+                      umziehbar={darf('aufgabe', 'schreiben') && x.ziel.objekt === 'aufgabe' && !ausVorschlag(x) && kaesten().length > 1}
                       onZurueck={darf('aufgabe', 'schreiben') && ausVorschlag(x) ? () => { if (p.gewaehlt() === x.ziel.id) p.onWahl(null); zuDenVorschlaegen(x.ziel.id); } : undefined} />}</For>
                     <Erledigt punkte={k.erledigt} onKlick={waehle} />
                   </div></section>)}</For>

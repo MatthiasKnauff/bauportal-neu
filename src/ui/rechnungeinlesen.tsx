@@ -3,6 +3,7 @@
 // kommen aus der Datei; fehlt das LV oder der Auftrag, legt die Kette sie auf Wunsch an. Die Mengen gehen als „Menge laut Firma“
 // ins Aufmaß, das Original liegt danach bei der Rechnung (Projektordner) – mit den Stellen seiner Zahlen für „Prüfen im Dokument“.
 // Gerechnet in module/ava/rechnungimport, ausgeführt als ein Schritt (ein Rückgängig).
+import { naechsteLaufnummer } from '../kern/modell';
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { firmenSchluessel } from '../kern/dokumenterkennung';
@@ -86,7 +87,7 @@ function Fenster(p: { projekt: string; lv: string | null; onZu: () => void }) {
   const angebotDa = () => (lv() && !lvNeu() && firma() ? lebende('angebot').find((a) => a.werte.lv === lv() && a.werte.bieter === firma()) ?? null : null);
   const ohneAuftrag = () => !auftrag();
   const doppelt = createMemo(() => !!nummer() && lebende('rechnung').some((x) => x.werte.projekt === p.projekt && String(x.werte.nummer ?? '') === nummer() && (!firma() || x.werte.firma === firma())));
-  const nr = () => String(Math.max(0, ...lvs().map((l) => Number.parseInt(String(l.werte.nummer ?? ''), 10) || 0)) + 1).padStart(2, '0');
+  const nr = () => naechsteLaufnummer(lvs().map((l) => l.werte.nummer));
   const fehlt = (): string => {
     if (!q()) return 'Bitte erst die Datei wählen.';
     if (!firma()) return 'Bitte die Firma wählen.';
