@@ -190,6 +190,15 @@ export const post: Beipackzettel = {
       hilfe: 'Was mit wem hin und her ging: Vorgänge, Rügen, Abnahmen und gesendete Nachrichten des Projekts in einer Liste – nach Art, Suche und „nur meine“, als CSV zum Weitergeben.' },
   ],
   ausdrucke: [abnahmeAusdruck, {
+    // To-do-Liste zum Mitnehmen (Wunsch 05.12.2026): die eigenen To-dos, die „Alles offen“ gerade zeigt – mit Projekt, Frist und Notiz
+    id: 'post.todoliste', titel: 'To-do-Liste', objekt: 'aufgabe', verzeichnis: true, format: 'quer',
+    dateiname: 'To-dos {filter} {datum}', fuss: '{buero} · To-do-Liste vom {datum}',
+    bloecke: [
+      { id: 'kopf', art: 'briefkopf' },
+      { id: 'titel', art: 'titel', text: 'To-do-Liste', unter: '{filter} · {anzahl}' },
+      { id: 'liste', art: 'verzeichnis', titel: 'To-dos', spalten: ['titel', 'projekt', 'faellig', 'notiz', 'erledigt'] },
+    ],
+  }, {
     id: 'post.vorgang', titel: 'Vorgang', objekt: 'postvorgang', dateiname: '{art} {datum} {firma}', rolle: 'protokolle', vermerk: 'pdf', beimErzeugen: true,   // Rügen und Schreiben an Firmen: gleich in den Projektordner (04.12.2026)
     fuss: '{buero} · {projekt} · {art} vom {datum}',
     bloecke: [

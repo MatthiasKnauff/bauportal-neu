@@ -28,6 +28,8 @@ import { karteOeffnen } from './kartendialog';
 import { Dialog } from './baukasten/dialog';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Griff } from './baukasten/rahmen';
+import { xlsxSchreiben } from '../kern/xlsx';
+import { herunterladen } from './baukasten/herunterladen';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import type { Mitte } from './baukasten/anpassung';
 import { holen, merken } from './unterbau/speicher';
@@ -323,6 +325,16 @@ export function AllesOffen(p: Mitte): JSX.Element {
   p.setNeu(() => setNeuFuer({ projekt: projektId() ?? null, fest: false }));   // Menüleiste „Aufgabe“: dasselbe kleine Fenster
   // Mängelliste als PDF zum Weitergeben (wie bisher): die offenen Mängel, die die Liste gerade zeigt
   const maengel = () => [...gruppen(), ...todoGruppen()].flatMap((g) => g.punkte).filter((x) => x.art === 'mangel').map((x) => x.ziel.id);
+  const todoIds = () => [...todoGruppen().flatMap((g) => g.punkte), ...erledigt().todos].filter((x) => x.ziel.objekt === 'aufgabe').map((x) => x.ziel.id);
+  // Excel: beide Listen, wie gezeigt (mit Erledigten, wenn an) – eine echte .xlsx, Datum rechnet in Excel weiter
+  const excelAusgeben = () => {
+    const datum = (iso: string) => (/^\d{4}-\d{2}-\d{2}/.test(iso) ? new Date(`${iso.slice(0, 10)}T12:00:00`) : null);
+    const zeile = (liste: string, x: OffenPunkt, erl: boolean) => [liste, OFFEN_WORT[x.art], x.titel, x.text, x.projekt ? verweisname('projekt', x.projekt) : '', datum(x.faellig), erl ? 'erledigt' : 'offen'];
+    const zeilen = [['Liste', 'Art', 'Titel', 'Angaben', 'Projekt', 'Fällig', 'Stand'],
+      ...todoGruppen().flatMap((g) => g.punkte).map((x) => zeile('Meine To-dos', x, false)), ...erledigt().todos.map((x) => zeile('Meine To-dos', x, true)),
+      ...gruppen().flatMap((g) => g.punkte).map((x) => zeile('Vorschläge', x, false)), ...erledigt().vorschlaege.map((x) => zeile('Vorschläge', x, true))];
+    herunterladen(new Blob([xlsxSchreiben(zeilen, 'Alles offen')], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `Alles offen ${filterText()} ${heute()}.xlsx`.replace(/[\\/:*?"<>|„“]+/g, ''));
+  };
   const filterText = () => [nurProjekt() && projektId() ? verweisname('projekt', projektId()!) : 'alle Projekte', suche().trim() ? `„${suche().trim()}“` : ''].filter(Boolean).join(' · ');
   createEffect(() => p.setKnoepfe([
     ...(projektId() ? [{ titel: 'Neu …', zeichen: 'neu', gruppe: 'Neu', tun: () => setNeuWahlOffen(projektId()!) }] : []),
@@ -331,7 +343,10 @@ export function AllesOffen(p: Mitte): JSX.Element {
     ...(darf('eingang', 'schreiben') ? [{ titel: 'Postfach lesen', zeichen: 'aktualisieren', gruppe: 'Post', tun: () => void ruf<{ neu: number; aufgaben: number; fehler: string[] }>('/api/eingang/abrufen', {})
       .then((r) => hinweis(r.fehler.length && !r.neu ? r.fehler[0]! : `${r.neu ? `${r.neu} neue ${r.neu === 1 ? 'Mail' : 'Mails'} zu deinen Projekten` : 'Keine neuen Mails zu deinen Projekten'}${r.aufgaben ? ` · ${r.aufgaben} ${r.aufgaben === 1 ? 'Aufgabe' : 'Aufgaben'} mit Prüfpflicht` : ''}`),
         (e: Error) => hinweis(e.message, { art: 'fehler' })) }] : []),
-    ...(maengel().length ? [{ titel: 'Mängelliste', zeichen: 'drucken', gruppe: 'Datei', rechts: true, tun: () => verzeichnisDrucken('bautagebuch.maengelliste', [{ titel: 'Die offenen Mängel der Liste', ids: maengel(), filter: `offen · ${filterText()}` }]) }] : []),
+    // Ausgabe (Wunsch 05.12.2026): was die Liste gerade zeigt – To-dos als Liste, Mängel als Mängelliste, alles als Excel
+    ...(todoIds().length ? [{ titel: 'To-do-Liste', zeichen: 'drucken', gruppe: 'Ausgabe', rechts: true, tun: () => verzeichnisDrucken('post.todoliste', [{ titel: 'Die To-dos der Liste', ids: todoIds(), filter: filterText() }]) }] : []),
+    ...(maengel().length ? [{ titel: 'Mängelliste', zeichen: 'drucken', gruppe: 'Ausgabe', rechts: true, tun: () => verzeichnisDrucken('bautagebuch.maengelliste', [{ titel: 'Die offenen Mängel der Liste', ids: maengel(), filter: `offen · ${filterText()}` }]) }] : []),
+    { titel: 'Excel', zeichen: 'export', gruppe: 'Ausgabe', rechts: true, tun: excelAusgeben },
   ]));
   return (
     <div class="alles-offen">
@@ -339,8 +354,9 @@ export function AllesOffen(p: Mitte): JSX.Element {
         <Show when={filterWahl().length > 1}><div class="auswahl klein" role="radiogroup" aria-label="Was zeigen">   {/* nur „Alle“ – nichts zu wählen */}
           <For each={filterWahl()}>{(f) => <button type="button" role="radio" aria-checked={aktiv() === f.k} classList={{ aktiv: aktiv() === f.k }}
             onClick={() => { setFilter(f.k); merken('post.offen.filter', f.k); }}>{f.titel} {alle().filter((x) => passtFilter(x, f.k)).length}</button>}</For></div></Show>
-        <Show when={projektId()}><label class="vr-nur"><input type="checkbox" checked={nurProjekt()} onChange={(e) => { setNurProjekt(e.currentTarget.checked); merken('post.offen.projekt', e.currentTarget.checked); }} />
-          nur {verweisname('projekt', projektId()!)}</label></Show>
+        <Show when={projektId()}><div class="auswahl segment klein ao-umfang" role="radiogroup" aria-label="Welche Projekte">
+          <button type="button" role="radio" aria-checked={nurProjekt()} classList={{ aktiv: nurProjekt() }} onClick={() => { setNurProjekt(true); merken('post.offen.projekt', true); }}>{String(sicht.projekt?.[projektId()!]?.werte.nummer || verweisname('projekt', projektId()!))}</button>
+          <button type="button" role="radio" aria-checked={!nurProjekt()} classList={{ aktiv: !nurProjekt() }} onClick={() => { setNurProjekt(false); merken('post.offen.projekt', false); }}>Alle Projekte</button></div></Show>
       </div>
       <div class="ao-zwei" classList={{ 'ao-je-projekt': jeProjekt() }} style={{ '--vorschlag-b': `${vorschlagB()}px` }}>
         <section class="ao-spalte" classList={{ ziel: zielLinks() }} aria-label="Vorschläge"

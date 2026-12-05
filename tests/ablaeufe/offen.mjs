@@ -82,13 +82,22 @@ ok(await a.getByText('Erledigung').count() > 0, 'rechts die Karte des Mangels');
 // Auswahl oben
 await liste.getByRole('radio', { name: /^Mängel/ }).click(); await a.waitForTimeout(300);
 ok(await liste.locator('.ao-zeile').count() === 1, 'Auswahl „Mängel“ zeigt nur den Mangel');
-await liste.getByRole('radio', { name: /^Alle/ }).click(); await a.waitForTimeout(300);
+await liste.getByRole('radio', { name: /^Alle \d/ }).click(); await a.waitForTimeout(300);
 // Mängelliste als PDF zum Weitergeben: die offenen Mängel der Liste
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Mängelliste' }).click();
 const dv = a.getByRole('dialog', { name: /Mängelliste/ }); await dv.waitFor(); await a.waitForTimeout(800);
 const dhtml = await a.evaluate(() => document.querySelector('.druck-blatt-wurzel')?.shadowRoot?.innerHTML ?? '');
 ok(/Riss in der Wand Treppenhaus/.test(dhtml) && /Mängelliste/.test(dhtml), 'Mängelliste als PDF: mit dem offenen Mangel');
 await dv.getByRole('button', { name: 'Schließen' }).click(); await a.waitForTimeout(300);
+// To-do-Liste und Excel (Wunsch 05.12.2026): was die Liste zeigt
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'To-do-Liste' }).click();
+{ const dt = a.getByRole('dialog', { name: /To-do-Liste/ }); await dt.waitFor(); await a.waitForTimeout(800);
+  const h = await a.evaluate(() => document.querySelector('.druck-blatt-wurzel')?.shadowRoot?.innerHTML ?? '');
+  ok(/Statik nachfordern/.test(h) && /To-do-Liste/.test(h), 'To-do-Liste als PDF: mit der eigenen To-do');
+  await dt.getByRole('button', { name: 'Schließen' }).click(); await a.waitForTimeout(300); }
+{ const [dl] = await Promise.all([a.waitForEvent('download'), a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Excel' }).click()]);
+  ok(/^Alles offen .*\.xlsx$/.test(dl.suggestedFilename()), 'Excel: ' + dl.suggestedFilename()); }
+ok(await a.locator('.ao-umfang [role="radio"]').count() === 2, 'Umschalter „Projekt | Alle Projekte“ statt Haken');
 // Suchen in der Menüleiste
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByLabel('Suchen').fill('Riss'); await a.waitForTimeout(300);
 ok(await liste.locator('.ao-zeile').count() === 1, 'Suchen in der Menüleiste sucht in der Liste');
