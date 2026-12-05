@@ -59,7 +59,7 @@ h1 { font-size: calc(24 * var(--px)); margin: 0; } h2 { font-size: calc(18 * var
 .auswahl.klein { --wahl-abstand: 2px; flex-wrap: wrap; } .auswahl.klein button { flex: 1 1 auto; min-height: calc(26 * var(--px)); padding: 0 calc(6 * var(--px)); font-size: calc(12 * var(--px)); }
 /* gewählt: ganz gefüllt (wie bisher), nicht fett – sonst würde der Knopf breiter und die anderen sprängen */
 .auswahl button.aktiv, .wahl-chips button.aktiv { border-color: var(--wahl-aktiv-rand); background: var(--wahl-aktiv-hg); color: var(--wahl-aktiv-text); }
-.schalter { width: calc(44 * var(--px)); height: calc(24 * var(--px)); border-radius: calc(99 * var(--px)); border: 0; background: var(--rand-stark); padding: 2px; cursor: pointer; }
+.schalter { flex: none; width: calc(44 * var(--px)); height: calc(24 * var(--px)); border-radius: calc(99 * var(--px)); border: 0; background: var(--rand-stark); padding: 2px; cursor: pointer; }
 .schalter span { display: block; width: calc(20 * var(--px)); height: calc(20 * var(--px)); border-radius: 50%; background: var(--flaeche); transition: transform .12s; }
 .schalter.aktiv { background: var(--akzent); } .schalter.aktiv span { transform: translateX(calc(20 * var(--px))); }
 
