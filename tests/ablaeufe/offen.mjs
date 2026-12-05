@@ -59,6 +59,8 @@ await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('zutun_regel
 ok(await liste.locator('.ao-zeile').filter({ hasText: 'nicht da' }).count() === 0, 'Regel „Firma erwartet, nicht da“ aus: weg');
 await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('zutun_regel', 'aendern', rgl('termine').id, { an: true })] } }); await a.waitForTimeout(500);
 // Klick auf den Mangel: rechts die Karte des Eintrags
+// die Liste rollt in der Mitte (Fehler 05.12.2026: ließ sich nicht nach unten rollen)
+ok(await a.locator('.alles-offen').evaluate((e) => getComputedStyle(e).overflowY === 'auto' && e.getBoundingClientRect().bottom <= e.closest('.platz-mitte').getBoundingClientRect().bottom + 1), 'Alles offen rollt in der Mitte');
 // ein Mangel (Karte des Eintrags): „Später“ steht in der Karte rechts – die Liste bleibt breit, die Details bleiben rechts (Fehler 05.12.2026)
 { const vorher = (await a.locator('.alles-offen').boundingBox()).width;
   await zeile('Riss in der Wand').locator('.ao-inhalt').click(); await a.waitForTimeout(400);
