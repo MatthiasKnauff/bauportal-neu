@@ -1,10 +1,10 @@
 # Vorlage für Test- und Produktivserver.
-# Image und Umgebung trägt die Pipeline ein; HOST_PORT und die übrigen Variablen kommen aus dem Portainer-Stack.
+# Image, Umgebung und Name der Container (bauportal bzw. bauportal-test) trägt die Pipeline ein; HOST_PORT und die übrigen Variablen kommen aus dem Portainer-Stack.
 # Die Datenbank ist nur für die App erreichbar (kein Port nach außen).
 services:
   app:
-    image: ghcr.io/matthiasknauff/bauportal-neu:v0.1.85
-    container_name: bauportal-neu-prod
+    image: ghcr.io/matthiasknauff/bauportal-neu:v0.1.86
+    container_name: bauportal
     restart: unless-stopped
     depends_on:
       db:
@@ -29,8 +29,8 @@ services:
 
   # Dateidienst: spricht mit dem Dateiserver. Nur für die App erreichbar (kein Port nach außen), merkt sich nichts.
   dateidienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-dateidienst:v0.1.85
-    container_name: bauportal-neu-prod-dateidienst
+    image: ghcr.io/matthiasknauff/bauportal-neu-dateidienst:v0.1.86
+    container_name: bauportal-dateidienst
     restart: unless-stopped
     environment:
       DIENST_SCHLUESSEL: ${DB_PASSWORT:-bauportal}
@@ -41,7 +41,7 @@ services:
   # bei der App im Docker-Netz (WOPI, aliasgroup1) – kein Zugang zum Dateiserver, keine Zugangsdaten. Braucht etwa 1–2 GB Arbeitsspeicher.
   office:
     image: collabora/code:26.04.6.1.1
-    container_name: bauportal-neu-prod-office
+    container_name: bauportal-office
     restart: unless-stopped
     cap_add: [MKNOD]
     environment:
@@ -58,8 +58,19 @@ services:
 
   db:
     image: postgres:18-alpine
-    container_name: bauportal-neu-prod-db
+    container_name: bauportal-db
     restart: unless-stopped
+    # Umzug der Volumes (Wunsch 05.12.2026: alles heißt bauportal bzw. bauportal-test): beim ersten Start mit den neuen Volumes holt
+    # die Datenbank – bevor Postgres startet, die alte ist dann schon gestoppt – ihren Stand und die Dateien des Programms aus den
+    # bisherigen Volumes (nur lesend). Einmalig: die neue Datenbank hat dann PG_VERSION, die Dateien die Marke .umgezogen.
+    # Die alten Volumes bleiben unverändert liegen und lassen sich löschen, wenn alles da ist.
+    entrypoint:
+      - sh
+      - -c
+      - |
+        if ! find /var/lib/postgresql -name PG_VERSION | grep -q . && find /alt/datenbank -name PG_VERSION | grep -q .; then echo "Umzug: Datenbank aus dem bisherigen Volume"; cp -a /alt/datenbank/. /var/lib/postgresql/; fi
+        if [ ! -e /daten/.umgezogen ]; then if [ -n "$$(ls -A /alt/daten)" ]; then echo "Umzug: Dateien aus dem bisherigen Volume"; cp -a /alt/daten/. /daten/; fi; touch /daten/.umgezogen; fi
+        exec docker-entrypoint.sh postgres
     environment:
       POSTGRES_USER: bauportal
       POSTGRES_PASSWORD: ${DB_PASSWORT:-bauportal}
@@ -67,16 +78,20 @@ services:
       TZ: Europe/Berlin
     volumes:
       - datenbank:/var/lib/postgresql
+      - daten:/daten
+      - alt-datenbank:/alt/datenbank:ro
+      - alt-daten:/alt/daten:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U bauportal -d bauportal"]
       interval: 5s
       timeout: 5s
       retries: 20
+      start_period: 10m   # Zeit für den einmaligen Umzug
 
   # IFC-Dienst: liest IFC-Dateien für das Gebäudemodell. Nur für die App erreichbar, merkt sich nichts.
   ifcdienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-ifcdienst:v0.1.85
-    container_name: bauportal-neu-prod-ifcdienst
+    image: ghcr.io/matthiasknauff/bauportal-neu-ifcdienst:v0.1.86
+    container_name: bauportal-ifcdienst
     restart: unless-stopped
     environment:
       DIENST_SCHLUESSEL: ${DB_PASSWORT:-bauportal}
@@ -84,8 +99,8 @@ services:
 
   # Druckdienst: macht aus der fertigen Seite das PDF (Chromium ohne Fenster). Nur für die App erreichbar, merkt sich nichts.
   druckdienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-druckdienst:v0.1.85
-    container_name: bauportal-neu-prod-druckdienst
+    image: ghcr.io/matthiasknauff/bauportal-neu-druckdienst:v0.1.86
+    container_name: bauportal-druckdienst
     restart: unless-stopped
     environment:
       DIENST_SCHLUESSEL: ${DB_PASSWORT:-bauportal}
@@ -94,8 +109,8 @@ services:
   # KI-Ausgang: die eine Stelle, die mit einer KI spricht (Ollama im Büro oder Anbieter außerhalb). Nur für die App
   # erreichbar, merkt sich nichts. Ohne eingerichtete KI-Anbindung (Verwaltung → KI) geht hier nichts hinaus.
   kidienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-kidienst:v0.1.85
-    container_name: bauportal-neu-prod-kidienst
+    image: ghcr.io/matthiasknauff/bauportal-neu-kidienst:v0.1.86
+    container_name: bauportal-kidienst
     restart: unless-stopped
     environment:
       DIENST_SCHLUESSEL: ${DB_PASSWORT:-bauportal}
@@ -103,6 +118,11 @@ services:
 
 volumes:
   daten:
-    name: ${VOLUME_NAME}
+    name: bauportal
   datenbank:
-    name: ${VOLUME_NAME}-db
+    name: bauportal-db
+  # bisherige Volumes (bis 05.12.2026 nach VOLUME_NAME aus dem Portainer-Stack benannt) – nur noch für den einmaligen Umzug gelesen
+  alt-daten:
+    name: ${VOLUME_NAME:-bauportal-alt}
+  alt-datenbank:
+    name: ${VOLUME_NAME:-bauportal-alt}-db
