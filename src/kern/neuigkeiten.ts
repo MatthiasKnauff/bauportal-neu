@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-05-vermerk', zeit: '2026-12-05T21:30', stand: 'NEU', app: 'post', ansicht: 'offen', titel: 'Herkunft als Vermerk', text: '„Angelegt von …“ steht unten in der Karte als schlichter Text – kein Abschnitt „Herkunft“ mit Eingabefeld mehr.' },
+  { id: '2026-12-05-vermerk', zeit: '2026-12-05T21:30', stand: 'cfba316', app: 'post', ansicht: 'offen', titel: 'Herkunft als Vermerk', text: '„Angelegt von …“ steht unten in der Karte als schlichter Text – kein Abschnitt „Herkunft“ mit Eingabefeld mehr.' },
   { id: '2026-12-05-handy-start', zeit: '2026-12-05T21:20', stand: '6551be3', app: '', titel: 'Startseite am Handy', text: 'Beim Einrichten stehen die Knöpfe zwei je Zeile in der Breite des Bildschirms; ein App-Ordner öffnet nur so viele Spalten, wie nebeneinander passen.' },
   { id: '2026-12-05-fenster', zeit: '2026-12-05T21:20', stand: '6551be3', app: '', titel: 'Fenster ohne Leerraum unten', text: 'Fenster merken sich ihre Höhe nur noch, wenn man sie an der Ecke größer oder kleiner zieht – sonst sind sie so hoch wie ihr Inhalt. „Angelegt von“ steht nur noch zum Lesen da. Projekte im Team: „＋ Projekt …“.' },
   { id: '2026-12-05-fuermich', zeit: '2026-12-05T21:10', stand: '394e6ef', app: 'verwaltung', ansicht: 'konto', titel: 'Mein Konto → Meldungen: „für mich“ bleibt stehen', text: 'Gab es für eine Art zwei eigene Einstellungen (z. B. zweimal „Diese Art nicht mehr zeigen“), sprang „für mich“ zurück. Jetzt gibt es je Art genau eine; doppelte sind aufgeräumt (die zuletzt geänderte bleibt).' },
