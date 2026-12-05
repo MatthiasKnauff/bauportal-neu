@@ -2330,11 +2330,11 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .ba-angaben summary { cursor: pointer; color: var(--text-still); font-size: .92em; }
 .ba-angaben[open] summary { margin-bottom: calc(6 * var(--px)); }
 /* Schritte wie bisher: je Abschnitt ein Kasten mit Überschrift, unten ‹ voriger · nächster › */
-.ba-schritt > section.karte { display: grid; gap: calc(8 * var(--px)); padding: calc(14 * var(--px)) calc(16 * var(--px)); }
-.ba-k-titel { margin: 0; font-size: calc(13 * var(--px)); text-transform: uppercase; letter-spacing: .04em; color: var(--text-still); display: flex; gap: calc(10 * var(--px)); align-items: baseline; flex-wrap: wrap; }
-.ba-k-titel small { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.ba-schritt .karte > .karte-inhalt { display: grid; gap: calc(8 * var(--px)); align-content: start; }   /* Karten der Schritte (Kartenrahmen): Inhalt untereinander */
+.ba-schritt > .karte, .ba-schritt > .ba-ablegen > .karte { width: auto; }
+.karte-untertitel { margin: 0; padding: 0 calc(16 * var(--px)) calc(4 * var(--px)); }   /* Kartenrahmen unterKopf: eine Zeile Erklärung unter dem Titel */
 .ba-weiter { display: flex; justify-content: space-between; gap: calc(12 * var(--px)); padding: calc(4 * var(--px)) 0 calc(12 * var(--px)); }
-.ba-paket, .ba-einreichen { display: grid; gap: calc(6 * var(--px)); }
+.ba-paket > .karte-inhalt, .ba-einreichen > .karte-inhalt { gap: calc(6 * var(--px)); }
 .ang-kopf { display: flex; gap: calc(8 * var(--px)); align-items: center; flex-wrap: wrap; }
 /* Statistikbogen: links die Fragen (Seitenliste), rechts die Frage mit Hinweis, Eingabe, Vorschlag und KI */
 .stb-raster { display: grid; grid-template-columns: minmax(calc(220 * var(--px)), calc(300 * var(--px))) minmax(0, 1fr); gap: calc(18 * var(--px)); align-items: start; }

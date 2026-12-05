@@ -72,7 +72,7 @@ const fs0 = await import('node:fs'); fs0.writeFileSync('/tmp/ba_stat.pdf', await
 const { execSync } = await import('node:child_process');
 ok(sbpdf.ok() && /Altenessen/.test(execSync('pdftotext /tmp/ba_stat.pdf -').toString()), 'eingedruckt: Gemarkung steht im PDF');
 // 4c'. Eigene Unterlagen (wie bisher): z. B. Formular der Stadt – im Projektordner abgelegt, am Antrag, kommt ins Paket
-const eu = a.locator('section.karte', { has: a.getByRole('heading', { name: /Eigene Unterlagen/ }) });
+const eu = a.locator('aside.karte[aria-label="Eigene Unterlagen"]');
 await eu.locator('input[type=file]').setInputFiles({ name: 'Formular der Stadt.pdf', mimeType: 'application/pdf', buffer: readFileSync(new URL('../daten/anlage_i_2.pdf', import.meta.url)) });
 await a.getByRole('dialog').filter({ has: a.getByRole('button', { name: 'Ablegen', exact: true }) }).getByRole('button', { name: 'Ablegen', exact: true }).click({ timeout: 30000 });
 await eu.locator('.ba-datei', { hasText: 'Formular der Stadt' }).waitFor({ timeout: 15000 });
