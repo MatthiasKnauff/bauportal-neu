@@ -14,7 +14,8 @@ import { ZUTUN_REGELN } from '../module/post/zutun';
 import { ImportKatalogKarte, allplanKatalog, setEinlesenOffen } from './katalogeinlesen';
 import { aufbauPreis, teileLesen } from '../module/gebaeudemodell/baukasten';
 import { positionenZu } from './positionen';
-import { faktorVon } from './umrechnung';
+import { faktorVon, loehne } from './umrechnung';
+import { VerrechnungsloehneKnopf } from './verrechnungsloehne';
 import { EinleitungDerArt, AusDemBautagebuch, setNeuWahlOffen, PostVerlauf, vorgangVorgabe } from './post';
 import { AllesOffen, OffenDetails, OffenSuche, offenGewaehlt } from './allesoffen';
 import { WikiPruefung, WikiTitel } from './wiki';
@@ -812,6 +813,8 @@ function PreiseLinks(): JSX.Element {
     <h3>Preise</h3>
     <p class="still-text klein-text">netto, umgerechnet auf heute<br />
       {h() ? `Baupreisindex ${h()!.wohn.toLocaleString('de-DE', { maximumFractionDigits: 1 })} (${h()!.jahr} ${h()!.quartal}, 2021 = 100)` : 'noch kein Baupreisindex'}<br />
-      {`${String(b()?.regionalfaktor_name || 'Bundesdurchschnitt')} × ${(Number(b()?.regionalfaktor) || 1).toLocaleString('de-DE', { maximumFractionDigits: 3 })}`}</p>
+      {`${String(b()?.regionalfaktor_name || 'Bundesdurchschnitt')} × ${(Number(b()?.regionalfaktor) || 1).toLocaleString('de-DE', { maximumFractionDigits: 3 })}`}<br />
+      {Object.keys(loehne()).length ? `eigene Verrechnungslöhne für ${Object.keys(loehne()).length} ${Object.keys(loehne()).length === 1 ? 'Gewerk' : 'Gewerke'}` : 'Verrechnungslöhne des Katalogs'}</p>
+    <VerrechnungsloehneKnopf />
   </div>;
 }

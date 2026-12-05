@@ -4,8 +4,8 @@
 // die Felder der Karte bleiben dafür aus (Stellschraube nurFelder), die eigenen Preise folgen darunter.
 import { Show, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
-import { umrechnen } from '../module/kataloge/umrechnung';
-import { umrechnungFuer } from './umrechnung';
+import { katalogLohn, STOFFZUSCHLAG } from '../module/kataloge/umrechnung';
+import { katalogPreis, loehne, umrechnungFuer } from './umrechnung';
 import { KorbKnopf } from './korb';
 import { alsEigenePosition } from './eigenepreise';
 import { darf } from './unterbau/api';
@@ -15,12 +15,12 @@ const geld = (n: number | null | undefined) => (n == null || !Number.isFinite(n)
 const zahl = (v: unknown, n = 2) => (v == null || v === '' ? '' : Number(v).toLocaleString('de-DE', { maximumFractionDigits: n }));
 const GENAUIGKEIT: Record<string, string> = { A: 'Standardleistung (−15 % / +20 %)', B: 'mit Produkt-/Mengeneinfluss (−22 % / +30 %)', C: 'stark produkt-/orts-/mengenabhängig (−32 % / +50 %)' };
 /** Zuschlag auf Stoff und Gerät in der Kalkulation der Positionsdatenbank (wie bisher). */
-const ZUSCHLAG = 0.12;
+const ZUSCHLAG = STOFFZUSCHLAG;
 
 export function PositionKarte(p: { zeile: Zeile; quelle: string; favorit?: { an: boolean; umschalten?: () => void } }): JSX.Element {
   const w = () => p.zeile.werte;
   const u = () => umrechnungFuer(w().preisstand);
-  const heute = (f: string) => umrechnen(w()[f], u());
+  const heute = (f: string) => katalogPreis(w(), f);
   const lang = () => [w().grundtext, w().langtext].map((t) => String(t ?? '').trim()).filter(Boolean).join('\n');
   const eigen = () => String(p.zeile.id).startsWith('eigene_position:');
   const kopieren = async () => {
@@ -56,10 +56,13 @@ export function PositionKarte(p: { zeile: Zeile; quelle: string; favorit?: { an:
         <h4 class="pos-abschnitt">Kalkulation{w().preisstand ? ` (Preisstand ${String(w().preisstand)})` : ''}</h4>
         <table class="pos-tabelle"><tbody>
           <Show when={stunden() != null}><tr><td>Zeitansatz</td><td>{zahl(stunden(), 3)} h/{String(w().einheit ?? '')}</td></tr></Show>
-          <Show when={w().gewerk}><tr><td>Gewerk (Verrechnungslohn)</td><td>{String(w().gewerk)}</td></tr></Show>
+          <Show when={w().gewerk && Number(stunden()) > 0}><tr><td>Verrechnungslohn {String(w().gewerk)}</td><td>{loehne()[String(w().gewerk)]
+            ? <>{geld(loehne()[String(w().gewerk)]!)}/h <span class="still-text">(Büro; Katalog {geld(katalogLohn(w()))}/h)</span></>
+            : <>{geld(katalogLohn(w()))}/h <span class="still-text">(Katalog)</span></>}</td></tr></Show>
           <tr><td>Stoff + Gerät (+ {ZUSCHLAG * 100} %)</td><td>{geld(stoffGeraet() * (1 + ZUSCHLAG))}</td></tr>
           <tr><td><b>EP zum Preisstand</b></td><td><b>{geld(w().ep_mittel == null || w().ep_mittel === '' ? null : Number(w().ep_mittel))}</b></td></tr>
-          <tr><td>Umrechnung auf heute (Index × Faktor)</td><td>× {zahl(u().faktor, 4)}</td></tr>
+          <tr><td>{loehne()[String(w().gewerk ?? '')] && stunden() ? 'Stoff + Gerät auf heute (Index × Faktor)' : 'Umrechnung auf heute (Index × Faktor)'}</td><td>× {zahl(u().faktor, 4)}</td></tr>
+          <tr><td><b>EP heute</b></td><td><b>{geld(heute('ep_mittel'))}</b></td></tr>
         </tbody></table>
       </Show>
     </div>
@@ -67,4 +70,4 @@ export function PositionKarte(p: { zeile: Zeile; quelle: string; favorit?: { an:
 }
 
 /** Mittlerer Preis heute als Text für die Liste („11,80 €“, „–“ ohne Preis). */
-export const preisHeute = (w: Zeile['werte']): string => geld(umrechnen(w.ep_mittel, umrechnungFuer(w.preisstand)));
+export const preisHeute = (w: Zeile['werte']): string => geld(katalogPreis(w));

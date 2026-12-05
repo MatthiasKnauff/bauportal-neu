@@ -68,6 +68,22 @@ await a.locator(Z).first().click();
 await a.locator('.karte .pos-lang').first().waitFor();
 ok(await a.locator('.karte .pos-preise > div').count() === 3, 'Klick zeigt die Position rechts wie bisher: Preise tief · mittel · hoch, Langtext');
 await a.screenshot({ path: '/tmp/pruef/positionen.png' });
+// Verrechnungslöhne des Büros (Entscheidung 05.12.2026): Lohn je Gewerk eintragen – die Katalogpreise rechnen damit
+{ const k = a.locator('.karte .pos-tabelle'); const lohnZeile = k.locator('tr', { hasText: 'Verrechnungslohn' });
+  for (let i = 1; i < 25 && !(await lohnZeile.count()); i++) { await a.locator(Z).nth(i).click(); await a.waitForTimeout(250); }   // eine Position mit Zeitansatz
+  if (await lohnZeile.count()) {
+    const gewerk = (await lohnZeile.locator('td').first().innerText()).replace('Verrechnungslohn ', '').trim();
+    const mittel = async () => Number((await a.locator('.karte .pos-preise .mittel b').innerText()).replace(/[^\d,]/g, '').replace(',', '.'));
+    const vorher = await mittel();
+    await a.getByRole('button', { name: 'Verrechnungslöhne …' }).click();
+    const d = a.getByRole('dialog', { name: 'Verrechnungslöhne' }); await d.getByLabel(`Verrechnungslohn ${gewerk}`).waitFor();
+    ok(await d.locator('tbody tr').count() >= 1, `je Gewerk der Lohn des Katalogs: ${await d.locator('tbody tr').count()} Gewerke`);
+    await d.getByLabel(`Verrechnungslohn ${gewerk}`).fill('150'); await d.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(800);
+    ok(await mittel() > vorher && /Büro/.test(await lohnZeile.innerText()), `mit 150 €/h für ${gewerk}: ${vorher} → ${await mittel()} €`);
+    await a.getByRole('button', { name: 'Verrechnungslöhne …' }).click();
+    await d.getByLabel(`Verrechnungslohn ${gewerk}`).fill(''); await d.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(800);
+    ok(await mittel() === vorher, 'leer: wieder der Lohn des Katalogs');
+  } else ok(false, 'Position ohne Kalkulation – Verrechnungslohn nicht prüfbar'); }
 // Mehrfachauswahl wie bisher: Haken, Leiste „＋ In den Korb“ / „Aus dem Korb“
 { const h = a.locator(`${Z} .auswahl-haken`);
   await h.nth(1).check(); await h.nth(2).check();

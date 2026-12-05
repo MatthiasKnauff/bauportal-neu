@@ -2,7 +2,7 @@
 // Regionalfaktor des Büros (Verwaltung → Büro → Baudaten). Gilt überall, wo Katalogpreise gezeigt oder übernommen werden.
 import type { Werte } from '../kern/modell';
 import type { Indexwert } from '../module/gebaeudemodell/kosten';
-import { umrechnung, type Umrechnung } from '../module/kataloge/umrechnung';
+import { loehneLesen, preisMitLohn, umrechnung, type Umrechnung } from '../module/kataloge/umrechnung';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { lebende, sicht } from './unterbau/abgleich';
 
@@ -13,5 +13,12 @@ export function umrechnungFuer(stand: unknown): Umrechnung {
   const b = sicht.buero?.[BUERO_ID]?.werte;
   return umrechnung(reihe(), String(stand ?? ''), Number(b?.regionalfaktor) || 1, String(b?.regionalfaktor_name ?? ''));
 }
-/** Faktor einer Katalogposition (nach ihrem Preisstand). */
-export const faktorVon = (w: Werte | undefined) => umrechnungFuer(w?.preisstand).faktor;
+/** Verrechnungslöhne des Büros je Gewerk (Baudaten → Verrechnungslöhne …) – reaktiv. */
+export const loehne = (): Record<string, number> => loehneLesen(sicht.buero?.[BUERO_ID]?.werte.verrechnungsloehne);
+/** Preis einer Katalogposition heute (Feld ep_von / ep_mittel / ep_bis): mit dem Lohn des Büros, Index und Regionalfaktor. */
+export const katalogPreis = (w: Werte, feld = 'ep_mittel'): number | null => preisMitLohn(w, feld, umrechnungFuer(w.preisstand), loehne());
+/** Faktor einer Katalogposition: Preis heute ÷ Katalogpreis (mit eigenem Lohn je Position verschieden, sonst Index × Regionalfaktor). */
+export const faktorVon = (w: Werte | undefined) => {
+  const u = umrechnungFuer(w?.preisstand), m = Number(w?.ep_mittel), p = w ? preisMitLohn(w, 'ep_mittel', u, loehne()) : null;
+  return p != null && m > 0 ? p / m : u.faktor;
+};

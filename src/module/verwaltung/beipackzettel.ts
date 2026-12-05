@@ -100,6 +100,7 @@ export const buero: ObjektModell = {
     { name: 'bplan_dienste', titel: 'Kartendienste der Städte (je Zeile: Stadt | https://…WMS-Adresse | Layer, für Denkmäler dahinter „| Denkmal“; ohne eigene Bebauungspläne: Übersicht Metropole Ruhr des RVR)', art: 'langtext', gruppe: 'Kartendienste' },
     { name: 'regionalfaktor', titel: 'Regionalfaktor für Katalogpreise (1 = Bundesdurchschnitt)', art: 'zahl', kartenBreite: 3, gruppe: 'Baudaten' },
     { name: 'regionalfaktor_name', titel: 'Region (z. B. Ruhrgebiet)', art: 'text', kartenBreite: 3, gruppe: 'Baudaten' },
+    { name: 'verrechnungsloehne', titel: 'Verrechnungslöhne je Gewerk (€/h)', art: 'langtext', verborgen: true, gruppe: 'Baudaten' },   // JSON { gewerk: €/h } – eingetragen in den Baudaten unter „Verrechnungslöhne …“ (Entscheidung 05.12.2026)
     // Abrechnung (bisher AVA → Einstellungen → Abrechnung): gilt für alle Rechnungsprüfungen und das Aufmaß
     { name: 'nachtraege_leistung', titel: 'Nachträge in der Rechnungsprüfung', art: 'auswahl', gruppe: 'Abrechnung', optionen: [
       { wert: 'alle', titel: 'Angemeldete und beauftragte zählen als Leistung' }, { wert: 'beauftragt', titel: 'Nur beauftragte zählen als Leistung' }] },

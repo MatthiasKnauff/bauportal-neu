@@ -40,3 +40,26 @@ export function umrechnung(reihe: Indexwert[], stand: string, regional = 1, regi
 
 export const umrechnen = (preis: unknown, u: Umrechnung): number | null =>
   (preis == null || preis === '' || !Number.isFinite(Number(preis)) ? null : Math.round(Number(preis) * u.faktor * 100) / 100);
+
+/** Zuschlag auf Stoff und Gerät in der Kalkulation der Positionsdatenbank (wie bisher: EP = Zeitansatz × Verrechnungslohn + (Stoff + Gerät) × 1,12) */
+export const STOFFZUSCHLAG = 0.12;
+/** Verrechnungslöhne des Büros (Entscheidung 05.12.2026): €/h je Gewerk der Positionsdatenbank, gespeichert am Büro als JSON. */
+export function loehneLesen(t: unknown): Record<string, number> {
+  try { const o = JSON.parse(String(t || '{}')) as Record<string, unknown>; return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Number(v)]).filter(([, v]) => Number.isFinite(v as number) && (v as number) > 0)); } catch { return {}; }
+}
+/** Preis einer Katalogposition heute: mit eigenem Verrechnungslohn für das Gewerk der Lohnanteil Zeitansatz × Büro-Lohn (der ist schon von
+ *  heute und aus der Region), Stoff und Gerät wie bisher über Index und Regionalfaktor; „von“ und „bis“ im selben Verhältnis zum Mittel.
+ *  Ohne eigenen Lohn, Zeitansatz oder Gewerk: der ganze Preis über Index und Regionalfaktor. */
+export function preisMitLohn(w: Record<string, unknown>, feld: string, u: Umrechnung, loehne: Record<string, number>): number | null {
+  const preis = w[feld], lohn = loehne[String(w.gewerk ?? '')], h = Number(w.stunden), mittel = Number(w.ep_mittel);
+  if (!lohn || !(h > 0) || !(mittel > 0) || preis == null || preis === '' || !Number.isFinite(Number(preis))) return umrechnen(preis, u);
+  const sg = ((Number(w.stoff) || 0) + (Number(w.geraet) || 0)) * (1 + STOFFZUSCHLAG);
+  const neu = h * lohn + sg * u.faktor;
+  return Math.round(neu * (Number(preis) / mittel) * 100) / 100;
+}
+/** Verrechnungslohn, mit dem der Katalog gerechnet hat (aus Preis, Zeitansatz, Stoff und Gerät) – zum Vergleich. */
+export function katalogLohn(w: Record<string, unknown>): number | null {
+  const h = Number(w.stunden), m = Number(w.ep_mittel);
+  if (!(h > 0) || !(m > 0)) return null;
+  return Math.round((m - ((Number(w.stoff) || 0) + (Number(w.geraet) || 0)) * (1 + STOFFZUSCHLAG)) / h * 100) / 100;
+}

@@ -18,8 +18,7 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { Dialog } from './baukasten/dialog';
 import { hinweis } from './unterbau/meldungen';
 import { positionenGeholt, positionenZu } from './positionen';
-import { faktorVon, umrechnungFuer } from './umrechnung';
-import { umrechnen } from '../module/kataloge/umrechnung';
+import { faktorVon, katalogPreis } from './umrechnung';
 import { GLIEDERUNG_AB_WERK, MODELL, bauteileInsLv, gliederungLesen, gliederungText, modellCodes, type LvGliederung } from '../module/ava/modellplan';
 import { aktuelleVersion, planDerVersion } from './plandaten';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
@@ -402,7 +401,7 @@ export function kostenQuelle(d: ReturnType<typeof datenVon>, kgs: () => Set<stri
     return lebende('bauteil').filter((b) => zeilen.has(b.id)).map((b) => ({ ...b, werte: { ...b.werte, menge: zeilen.get(b.id)!.menge } }));
   };
   const codes = () => modellCodes(bauteile(), sicht.aufbau ?? {}, lebende('aufbau_schicht'));
-  const plan = () => bauteileInsLv(bauteile(), sicht.aufbau ?? {}, lebende('aufbau_schicht'), sicht.kostengruppe ?? {}, positionenZu(codes()), (w) => umrechnen(w.ep_mittel, umrechnungFuer(w.preisstand)), gliederung());
+  const plan = () => bauteileInsLv(bauteile(), sicht.aufbau ?? {}, lebende('aufbau_schicht'), sicht.kostengruppe ?? {}, positionenZu(codes()), (w) => katalogPreis(w), gliederung());
   return { id: MODELL, titel: 'der Kostenermittlung', teil: true, plan, bereit: () => positionenGeholt(codes()),
     alle: () => new Set(plan().filter((z) => z.art === 'normal').map((z) => z.schluessel)) };
 }

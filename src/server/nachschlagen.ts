@@ -1,5 +1,6 @@
 // Nachschlagen in großen Katalogen (Positionsdatenbank …): Suche und Blättern direkt am Server, seitenweise –
 // die Einträge kommen nie als Ganzes in den lokalen Stand der Geräte. Nur lesen; eingespielt wird über die Updates.
+import { STOFFZUSCHLAG } from '../module/kataloge/umrechnung';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Modulregister, Nachschlag } from '../kern/modul';
 import type { Werte } from '../kern/modell';
@@ -112,6 +113,18 @@ export function nachschlagRouten(app: FastifyInstance, e: { db: Db; register: Mo
     const a = await abfrage(req);
     const r = await e.db.query(`select ${ausgabe(a.x)} as werte from (select * from ${a.von} where ${a.wo} order by ${a.reihe} limit ${EXPORT + 1}) k order by ${a.reihe}`, a.werte);
     return { abgeschnitten: r.rows.length > EXPORT, zeilen: r.rows.slice(0, EXPORT).map((x: { werte: Werte }) => x.werte) };
+  });
+
+  // Verrechnungslöhne (Entscheidung 05.12.2026): je Gewerk die Zahl der Positionen und der Lohn, mit dem der Katalog gerechnet hat (Median aus
+  // Preis, Zeitansatz, Stoff und Gerät) – zum Eintragen der Löhne des Büros
+  app.get('/api/nachschlagen/:name/loehne', { preHandler: e.nurAngemeldet }, async (req) => {
+    const n = nachschlag((req.params as { name: string }).name), werte: unknown[] = [];
+    const von = await quelle(n, req.benutzer!, werte);
+    const zahl = (f: string) => `nullif(werte->>'${f}', '')::numeric`;
+    const r = await e.db.query(`select werte->>'gewerk' as gewerk, count(*)::int as n,
+        round(percentile_cont(0.5) within group (order by (${zahl('ep_mittel')} - (coalesce(${zahl('stoff')}, 0) + coalesce(${zahl('geraet')}, 0)) * ${1 + STOFFZUSCHLAG}) / ${zahl('stunden')})::numeric, 2)::float as lohn
+      from ${von} where coalesce(werte->>'gewerk', '') <> '' and ${zahl('stunden')} > 0 and ${zahl('ep_mittel')} > 0 group by 1 order by 1`, werte);
+    return { loehne: r.rows as { gewerk: string; n: number; lohn: number }[] };
   });
 
   // Gliederung mit Anzahl je Ast – für den Baum links (im Verbund: die Kataloge zuoberst, in ihrer Reihenfolge)
