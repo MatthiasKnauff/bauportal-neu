@@ -17,6 +17,8 @@ import { dienst, originalLesen, projektdateiLesen, meldeDienstfehler as fehler }
 import { pdfAus, seiteBauen } from './druck';
 import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
 import { heuteIso } from '../kern/datum';
+import { PDFDocument } from 'pdf-lib';
+import { htmlText } from '../kern/xml';
 import { ausfertigungen } from '../module/bauantrag/anschreiben';
 
 import { BAUANTRAG_EINSTELLUNG_ID } from '../module/bauantrag/beipackzettel';
@@ -90,44 +92,98 @@ export function bauantragRouten(app: FastifyInstance, e: { db: Db; register: Mod
     } catch (err) { return fehler(reply, err); }
   });
 
-  /** Antragspaket als ein PDF (wie bisher): Anschreiben mit Anlagenliste (Druckwerk), die ausgefüllten Vordrucke, die Bauvorlagen aus dem
-   *  Projektordner (PDFs). Ohne Aufdruck „Entwurf“: gedruckt wird vor dem Einreichen – das Paket ist das, was eingereicht wird. Abgelegt wird nichts. */
+  /** Antragspaket als ein PDF (wie bisher): Anschreiben mit Anlagenliste (Druckwerk), Deckblatt mit Inhaltsverzeichnis (Abschnitte =
+   *  Trennblätter, Seitenzahlen), dann die Stücke in der gewählten Reihenfolge – ausgefüllte Vordrucke, Dateien der Bauvorlagen aus dem
+   *  Projektordner, eigene Unterlagen –, je Abschnitt ein Trennblatt; Sprungmarken je Stück. Ohne Aufdruck „Entwurf“: gedruckt wird vor
+   *  dem Einreichen – das Paket ist das, was eingereicht wird. Abgelegt wird nichts. Reihenfolge und Abschnitte: module/bauantrag/paket.ts. */
   app.post('/api/bauantrag/paket', { preHandler: e.nurAngemeldet, bodyLimit: 4 * 1024 * 1024 }, async (req, reply) => {
-    const b = (req.body ?? {}) as { antrag?: string; vordrucke?: { id: string; werte?: Record<string, unknown>; stempel?: unknown[] }[]; dateien?: string[]; dokumente?: string[]; bauherrschaft?: boolean; hintereinander?: boolean };
+    const b = (req.body ?? {}) as { antrag?: string; folge?: PaketStueck[]; deckblatt?: boolean; bauherrschaft?: boolean; hintereinander?: boolean };
     if (!b.antrag || !KENNUNG.test(b.antrag)) throw new Ablehnung('Antrag fehlt');
     try {
-      const a = await alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query('select projekt, ausfertigungen, ohne_bh_anschreiben from o_bauantrag where id = $1 and not geloescht', [b.antrag])).rows[0] as { projekt?: string; ausfertigungen?: number | null; ohne_bh_anschreiben?: boolean | null } | undefined);
+      const a = await alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query('select b.projekt, b.ausfertigungen, b.ohne_bh_anschreiben, p.nummer, p.name from o_bauantrag b join o_projekt p on p.id = b.projekt where b.id = $1 and not b.geloescht', [b.antrag])).rows[0] as
+        { projekt?: string; ausfertigungen?: number | null; ohne_bh_anschreiben?: boolean | null; nummer?: string | null; name?: string } | undefined);
       if (!a?.projekt) throw new Ablehnung('Diesen Antrag gibt es nicht');
-      const teile: Buffer[] = [await pdfAus((await seiteBauen(e.db, e.register, req.benutzer!, 'bauantrag.anschreiben', b.antrag)).html)];
-      for (const v of (b.vordrucke ?? []).slice(0, 30)) {
-        try { teile.push(await ausgefuellt(req, v.id, v)); } catch (err) { if (!(err instanceof Ablehnung)) throw err; }
+      const fehlen: string[] = [], gelesen = new Set<string>();
+      // die Stücke lesen – dieselbe Datei nie doppelt (auch wenn sie zu zwei Bauvorlagen gehört)
+      const stuecke: { titel: string; pdf: Buffer | null; nr?: number }[] = [];
+      for (const x of (b.folge ?? []).slice(0, 130)) {
+        const titel = String(x.titel ?? '').slice(0, 200);
+        if (x.art === 'trenner') { stuecke.push({ titel, pdf: null, nr: Number(x.nr) || 0 }); continue; }
+        try {
+          if (x.art === 'vordruck' && x.id) stuecke.push({ titel, pdf: await ausgefuellt(req, x.id, x) });
+          else if (x.art === 'datei' && x.pfad && !gelesen.has(x.pfad)) {
+            gelesen.add(x.pfad);
+            if (!/\.pdf$/i.test(x.pfad)) { fehlen.push(x.pfad); continue; }
+            stuecke.push({ titel, pdf: await projektdateiLesen(e.db, req.benutzer!, a.projekt, x.pfad) });
+          } else if (x.art === 'dokument' && x.id && KENNUNG.test(x.id) && !gelesen.has(x.id)) {   // eigene Unterlage – wo immer ihr Original liegt
+            gelesen.add(x.id);
+            const d = await alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query("select d.projekt, d.ort, d.pfad, d.name, p.nummer, p.ordner from o_dokument d join o_projekt p on p.id = d.projekt where d.id = $1 and not d.geloescht and d.bezug_objekt = 'bauantrag' and d.bezug = $2", [x.id, b.antrag])).rows[0] as
+              { projekt: string; ort: string; pfad: string; name: string; nummer: string | null; ordner: string | null } | undefined);
+            if (!d || !/\.pdf$/i.test(d.name)) { if (d) fehlen.push(d.name); continue; }
+            const teil: Buffer[] = []; for await (const y of await originalLesen(e.db, { projekt: d.projekt, projektdaten: d, ort: d.ort, pfad: d.pfad })) teil.push(Buffer.from(y as Uint8Array));
+            stuecke.push({ titel: titel || d.name, pdf: Buffer.concat(teil) });
+          }
+        } catch (err) { if (err instanceof Ablehnung) continue; fehlen.push(x.pfad ?? titel); }
       }
-      const fehlen: string[] = [];
-      for (const pfad of [...new Set(b.dateien ?? [])].slice(0, 60)) {   // dieselbe Datei nie doppelt (auch wenn sie zu zwei Bauvorlagen gehört)
-        if (!/\.pdf$/i.test(pfad)) { fehlen.push(pfad); continue; }
-        try { teile.push(await projektdateiLesen(e.db, req.benutzer!, a.projekt, pfad)); } catch { fehlen.push(pfad); }
+      // Trennblätter (nur mit einem Stück dahinter, darauf was im Abschnitt folgt) und das Deckblatt: EIN Druck, danach in Seiten geteilt
+      const fertig: { titel: string; pdf: Buffer | null; trenner?: number; folgt?: string[] }[] = [];
+      for (const [i, x] of stuecke.entries()) {
+        if (x.pdf) { fertig.push({ titel: x.titel, pdf: x.pdf }); continue; }
+        const folgt: string[] = [];
+        for (const y of stuecke.slice(i + 1)) { if (!y.pdf) break; folgt.push(y.titel); }
+        if (folgt.length) fertig.push({ titel: x.titel, pdf: null, trenner: x.nr, folgt });
       }
-      // eigene Unterlagen (Dokumente am Antrag) – wo immer ihr Original liegt (Projektordner oder Speicher des Bauportals)
-      for (const id of [...new Set((b.dokumente ?? []).filter((x) => KENNUNG.test(x)))].slice(0, 30)) {
-        const d = await alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query("select d.projekt, d.ort, d.pfad, d.name, p.nummer, p.ordner from o_dokument d join o_projekt p on p.id = d.projekt where d.id = $1 and not d.geloescht and d.bezug_objekt = 'bauantrag' and d.bezug = $2", [id, b.antrag])).rows[0] as
-          { projekt: string; ort: string; pfad: string; name: string; nummer: string | null; ordner: string | null } | undefined);
-        if (!d || !/\.pdf$/i.test(d.name)) { if (d) fehlen.push(d.name); continue; }
-        try { const teil: Buffer[] = []; for await (const x of await originalLesen(e.db, { projekt: d.projekt, projektdaten: d, ort: d.ort, pfad: d.pfad })) teil.push(Buffer.from(x as Uint8Array)); teile.push(Buffer.concat(teil)); }
-        catch { fehlen.push(d.name); }
+      const anschreiben = await pdfAus((await seiteBauen(e.db, e.register, req.benutzer!, 'bauantrag.anschreiben', b.antrag)).html);
+      const seiten = async (pdf: Buffer) => { try { return (await PDFDocument.load(pdf, { ignoreEncryption: true, updateMetadata: false })).getPageCount(); } catch { return 1; } };
+      const nAnschreiben = await seiten(anschreiben), zahlen = await Promise.all(fertig.map((x) => (x.pdf ? seiten(x.pdf) : 1)));
+      const mitDeckblatt = b.deckblatt !== false && fertig.length > 0;
+      const kopf = [[a.nummer, a.name].filter(Boolean).join(' '), `Stand ${heuteIso().split('-').reverse().join('.')}`];
+      // Seitenzahlen ab der ersten Seite des Pakets (Anschreiben zählt mit); hat das Verzeichnis mehr Seiten als geschätzt, einmal nachrechnen
+      const verzeichnis = (n: number) => { let z = nAnschreiben + n + 1; return fertig.map((x, i) => { const r = { titel: x.titel, trenner: x.trenner, seite: z }; z += zahlen[i]!; return r; }); };
+      const blaetter = fertig.filter((x) => !x.pdf);
+      const drucken = async (n: number) => PDFDocument.load(await pdfAus(sammelHtml(mitDeckblatt ? deckblattHtml(kopf, verzeichnis(n)) : '', blaetter.map((x) => trennblattHtml(x.trenner ?? 0, x.titel, x.folgt ?? [])))));
+      let nDeck = mitDeckblatt ? 1 + Math.max(0, Math.ceil((fertig.length - 26) / 32)) : 0, gedruckt = blaetter.length || mitDeckblatt ? await drucken(nDeck) : null;
+      if (gedruckt && mitDeckblatt && gedruckt.getPageCount() - blaetter.length !== nDeck) { nDeck = gedruckt.getPageCount() - blaetter.length; gedruckt = await drucken(nDeck); }
+      const seitenAus = async (von: number, bis: number) => { const d = await PDFDocument.create(); for (const s of await d.copyPages(gedruckt!, Array.from({ length: bis - von }, (_x, i) => von + i))) d.addPage(s); return Buffer.from(await d.save()); };
+      const teile = [anschreiben], marken: (string | null)[] = ['Anschreiben'];
+      if (mitDeckblatt) { teile.push(await seitenAus(0, nDeck)); marken.push('Inhaltsverzeichnis'); }
+      let blatt = nDeck;
+      for (const x of fertig) {
+        teile.push(x.pdf ?? await seitenAus(blatt, ++blatt));
+        marken.push(x.trenner ? `${x.trenner}  ${x.titel}` : x.titel);
       }
       // Ausfertigungen (wie bisher): auf Wunsch alle hintereinander, jede mit ihrem Vermerk; das Anschreiben an die Bauherrschaft einmal vorne
       const A = ausfertigungen(a), mitBh = A.bauherrschaft && b.bauherrschaft !== false, mehrere = !!b.hintereinander && A.insgesamt > 1;
       const kopien = mehrere ? await Promise.all(Array.from({ length: A.insgesamt }, async (_x, i) => (await pdfAus(vermerk(`Ausfertigung ${i + 1} von ${A.insgesamt}`))).toString('base64'))) : undefined;
-      let r = await dienst('/pdf/zusammen', { teile: teile.map((t) => t.toString('base64')), kopien }, 300000);
+      let r = await dienst('/pdf/zusammen', { teile: teile.map((t) => t.toString('base64')), marken, kopien }, 300000);
       if (mitBh) {
         const vorne = await pdfAus((await seiteBauen(e.db, e.register, req.benutzer!, 'bauantrag.anschreiben_bh', b.antrag)).html);
-        r = await dienst('/pdf/zusammen', { teile: [vorne.toString('base64'), Buffer.from(await r.arrayBuffer()).toString('base64')] }, 300000);
+        r = await dienst('/pdf/zusammen', { teile: [vorne.toString('base64'), Buffer.from(await r.arrayBuffer()).toString('base64')], marken: ['Anschreiben an die Bauherrschaft', null] }, 300000);
       }
       return reply.header('content-type', 'application/pdf').header('x-content-type-options', 'nosniff').header('cache-control', 'private, no-store')
         .header('x-fehlt', encodeURIComponent(fehlen.map((f) => f.split('/').pop()).join(', '))).send(Buffer.from(await r.arrayBuffer()));
     } catch (err) { return fehler(reply, err); }
   });
 }
+
+/** Ein Stück des Pakets, wie es die Seite schickt (in der Reihenfolge des Pakets). */
+interface PaketStueck { art: 'trenner' | 'vordruck' | 'datei' | 'dokument'; titel?: string; nr?: number; id?: string; pfad?: string; werte?: Record<string, unknown>; stempel?: unknown[] }
+
+/** Deckblatt und Trennblätter in einem Druck – jedes Blatt beginnt auf einer neuen Seite. */
+const sammelHtml = (deckblatt: string, blaetter: string[]) => `<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:25mm 25mm 20mm 25mm}
+body{font:10.5pt Arial,sans-serif;color:#1f1f1f;margin:0}section+section{break-before:page}
+.nr{font:700 96pt Arial,sans-serif;margin:55mm 0 0}hr{border:0;border-top:1.2pt solid #1f1f1f;margin:4mm 0 8mm}h1{font:700 22pt Arial,sans-serif;margin:0 0 9mm}
+.trenn li{color:#555;margin:0 0 2.5mm}.trenn ul{list-style:none;padding:0 0 0 5mm}.trenn li::before{content:"–  "}
+.deck h1{font-size:18pt;margin:0 0 4mm}.kopf{margin:0 0 10mm}.kopf div{margin:0 0 1.5mm}table{width:100%;border-collapse:collapse}
+th{text-align:left;border-bottom:.6pt solid #1f1f1f;padding:0 0 2mm}th:last-child,td:last-child{text-align:right;width:18mm}td{padding:1.4mm 0;vertical-align:top}
+tr.t td{font-weight:700;padding-top:3.5mm}tr:not(.t) td:first-child{padding-left:7mm}</style></head><body>${deckblatt}${blaetter.join('')}</body></html>`;
+/** Trennblatt (wie bisher): große Nummer und Titel, darunter was in diesem Abschnitt folgt. */
+const trennblattHtml = (nr: number, titel: string, folgt: string[]) => `<section class="trenn"><div class="nr">${nr}</div><hr><h1>${htmlText(titel)}</h1>
+<ul>${folgt.slice(0, 30).map((t) => `<li>${htmlText(t)}</li>`).join('')}</ul></section>`;
+/** Deckblatt mit Inhaltsverzeichnis: Abschnitte fett mit ihrer Nummer, darunter die Stücke, rechts die Seite. */
+const deckblattHtml = (kopf: string[], zeilen: { titel: string; trenner?: number; seite: number }[]) => `<section class="deck"><h1>Antragsunterlagen</h1>
+<div class="kopf">${kopf.filter(Boolean).map((z) => `<div>${htmlText(z)}</div>`).join('')}</div><table><thead><tr><th>Inhalt</th><th>Seite</th></tr></thead><tbody>
+${zeilen.map((z) => `<tr${z.trenner ? ' class="t"' : ''}><td>${z.trenner ? `${z.trenner}&nbsp;&nbsp;&nbsp;` : ''}${htmlText(z.titel)}</td><td>${z.trenner ? '' : z.seite}</td></tr>`).join('')}</tbody></table></section>`;
 
 /** Vermerk oben rechts auf der ersten Seite einer Ausfertigung – eine A4-Seite ohne Hintergrund. */
 const vermerk = (text: string) => `<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:0}html,body{margin:0;height:297mm;width:210mm;background:transparent}

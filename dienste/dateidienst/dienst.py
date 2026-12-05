@@ -1405,6 +1405,7 @@ def formular_fuellen(a: Formular, x_schluessel: str | None = Header(default=None
 class Paket(BaseModel):
     teile: list[str]                  # PDFs als Base64, in dieser Reihenfolge
     kopien: list[str] | None = None   # mehrere Ausfertigungen hintereinander: je Ausfertigung eine Seite (PDF als Base64), die auf deren erste Seite kommt
+    marken: list[str | None] | None = None   # Sprungmarke je Teil (Titel im Lesezeichen-Bereich des PDF-Programms), None: keine
 
 
 def _auflegen(s, oben, ob, oh):
@@ -1425,8 +1426,9 @@ def pdf_zusammen(a: Paket, x_schluessel: str | None = Header(default=None)):
         raise Fehler("Nichts zum Zusammenfügen")
     try:
         w = PdfWriter()
-        for t in teile:
-            w.append(PdfReader(io.BytesIO(t)))
+        for i, t in enumerate(teile):
+            m = a.marken[i] if a.marken and i < len(a.marken) else None
+            w.append(PdfReader(io.BytesIO(t)), outline_item=m[:120] if m else None)
         for s in w.pages:   # Querformat (Pläne) hochkant gedreht: so druckt es auch ein Druckfenster mit fester Ausrichtung „Hochformat“ richtig (01.12.2026)
             br, ho = float(s.mediabox.width), float(s.mediabox.height)
             if (int(s.get("/Rotate") or 0) // 90) % 2:

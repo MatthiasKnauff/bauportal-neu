@@ -5,7 +5,7 @@
 import { datumText } from '../kern/datum';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
 import { EBENEN, STUFEN, STUFE_AB_WERK, ausschnitt, stadtDienste, type StadtThema, ebene, kachelnFuer, reiheLesen, schichten, sichtbar, type Richtwert } from '../kern/grundstueckskarte';
-import { zeilenZiehen } from './baukasten/zeilenzug';
+import { Reihenliste } from './baukasten/reihenliste';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import type { Flurstueck } from '../kern/kataster';
 import { Dialog } from './baukasten/dialog';
@@ -159,28 +159,16 @@ export function ebenenWahl(schluessel: string, vorgabe: string[]) {
   const deckSetzen = (id: string, d: number) => { const n = { ...deck(), [id]: d }; setDeckRoh(n); merken(`${schluessel}.deckkraft`, n); };
   const schalten = (id: string, ein?: boolean) => { const s = new Set(an()); if (ein ?? !s.has(id)) s.add(id); else s.delete(id); setAn(s); merken(schluessel, [...s]); };
   const Liste = (q: { mpp: number }) => {
-    let liste!: HTMLOListElement;
-    const [linie, setLinie] = createSignal<number | null>(null);
     const oben = () => [...reihe()].reverse();   // oben in der Liste = oberste Schicht
-    const ziel = (ev: PointerEvent) => { const L = [...liste.querySelectorAll<HTMLElement>(':scope > li')]; const i = L.findIndex((li) => { const r = li.getBoundingClientRect(); return ev.clientY < r.top + r.height / 2; }); return i < 0 ? L.length : i; };
-    const greifen = (ev: PointerEvent, id: string) => {
-      if (ev.button !== 0 || (ev.target as HTMLElement).closest('input, a')) return;
-      ev.preventDefault();   // kein Markieren von Text beim Ziehen
-      zeilenZiehen<number>({ start: ev, ids: () => [id], ziel, onZug: (z) => setLinie(z ? z.ziel : null),
-        onAblegen: (z) => { setLinie(null); const o = oben().filter((x) => x !== id), alt = oben().indexOf(id); o.splice(z.ziel > alt ? z.ziel - 1 : z.ziel, 0, id); setReihe([...o].reverse()); } });
-    };
-    return <><ol class="gk-ebenen" ref={liste} aria-label="Ebenen (oben liegt oben)">
-      <For each={oben()}>{(id, i) => { const e = ebene(id)!, nah = () => !sichtbar(e, q.mpp);
-        return <li classList={{ an: an().has(id), linie: linie() === i() }} onPointerDown={(ev) => greifen(ev, id)} title="Zum Umschichten ziehen">
-          <span class="gk-griff" aria-hidden="true">⋮⋮</span>
+    return <><Reihenliste ids={oben()} label="Ebenen (oben liegt oben)" klasse="gk-ebenen" zeilenKlassen={(id) => ({ an: an().has(id) })} onReihe={(o) => setReihe([...o].reverse())}
+      zeile={(id) => { const e = ebene(id)!, nah = () => !sichtbar(e, q.mpp);
+        return <>
           <label class="druck-haken"><input type="checkbox" checked={an().has(id)} onChange={() => schalten(id)} /> {e.titel}</label>
           <Show when={an().has(id) && nah()}><small class="still-text"> – erst näher</small></Show>
           <Show when={an().has(id)}><label class="gk-deck" title="Deckkraft – weniger lässt die Ebenen darunter durchscheinen">
             <input type="range" min="10" max="100" step="5" value={deckkraft(id)} aria-label={`Deckkraft ${e.titel}`} onInput={(ev) => deckSetzen(id, Number(ev.currentTarget.value))} />
             <small class="still-text">{deckkraft(id)} %</small></label></Show>
-        </li>; }}</For>
-      <Show when={linie() === oben().length}><li class="linie-ende" aria-hidden="true" /></Show>
-    </ol>
+        </>; }} />
     {/* Legenden unter der letzten Ebene (Wunsch 04.12.2026) – so verschiebt das Einschalten die Liste nicht */}
     <div class="gk-legenden" aria-label="Legenden">
       <For each={oben().filter((id) => an().has(id) && !['karte', 'luftbild', 'blass'].includes(id) && sichtbar(ebene(id)!, q.mpp))}>{(id) => { const e = ebene(id)!;

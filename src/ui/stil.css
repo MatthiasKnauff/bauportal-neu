@@ -2652,13 +2652,15 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .gk-rechts h3 { margin: calc(6 * var(--px)) 0 0; }
 .gk-knoepfe { display: flex; gap: calc(6 * var(--px)); }
 /* Ebenen unter den Werten (Wunsch 04.12.2026): oben die oberste Schicht, per Drag & Drop umschichten, eingeschaltet mit Legende */
-.gk-ebenen { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.gk-ebenen > li { user-select: none; -webkit-user-select: none; padding: calc(3 * var(--px)) calc(4 * var(--px)); border-top: 2px solid transparent; border-radius: calc(calc(6 * var(--px)) * var(--rund)); cursor: grab; display: flex; flex-wrap: wrap; align-items: center; gap: 0 calc(4 * var(--px)); }
-.gk-ebenen > li:hover { background: var(--akzent-hell); }
-.gk-ebenen > li.linie, .gk-ebenen > li.linie-ende { border-top-color: var(--akzent); }
-.gk-ebenen > li:not(.an) { color: var(--text-still); }
-.gk-griff { color: var(--text-still); font-size: .8em; letter-spacing: -2px; flex: none; }
-.gk-ebenen > li > label { flex: 1; min-width: 0; }
+/* Baustein Reihenliste (baukasten/reihenliste.tsx) */
+.reihenliste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.reihenliste > li { user-select: none; -webkit-user-select: none; padding: calc(3 * var(--px)) calc(4 * var(--px)); border-top: 2px solid transparent; border-radius: calc(calc(6 * var(--px)) * var(--rund)); cursor: grab; display: flex; flex-wrap: wrap; align-items: center; gap: 0 calc(4 * var(--px)); }
+.reihenliste.gesperrt > li { cursor: default; }
+.reihenliste > li:hover { background: var(--akzent-hell); }
+.reihenliste > li.linie, .reihenliste > li.linie-ende { border-top-color: var(--akzent); }
+.reihenliste > li:not(.an) { color: var(--text-still); }
+.reihenliste-griff { color: var(--text-still); font-size: .8em; letter-spacing: -2px; flex: none; }
+.reihenliste > li > label { flex: 1; min-width: 0; }
 .gk-legende { flex-basis: 100%; padding: calc(2 * var(--px)) 0 calc(4 * var(--px)) calc(18 * var(--px)); }
 .gk-legende img { display: block; max-width: 100%; height: auto; }
 .gk-mehr { margin-top: calc(4 * var(--px)); font-size: .92em; }
@@ -2985,3 +2987,11 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .ab-fund-kopf { display: flex; align-items: center; gap: calc(6 * var(--px)); } .ab-fund-kopf .knopf { margin-left: auto; }
 .ab-zeile { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: calc(8 * var(--px)); font-size: .92em; padding-left: calc(12 * var(--px)); }
 .ab-pfad { overflow-wrap: anywhere; cursor: copy; } .ab-hinweis.gut { color: var(--gut); }
+/* Antragspaket: Reihenfolge mit Trennblättern (bauantrag.tsx Paket) */
+.ba-paket-reihe { margin: calc(10 * var(--px)) 0 calc(4 * var(--px)); font-size: .95em; }
+.ba-paket-liste > li .ba-paket-zeile { flex: 1; min-width: 0; }
+.ba-paket-liste > li.trenner { background: var(--akzent-hell); margin-top: calc(4 * var(--px)); }
+.ba-trenner { display: flex; align-items: center; gap: calc(6 * var(--px)); flex: 1; min-width: 0; }
+.ba-trenner-nr { font-weight: 600; white-space: nowrap; }
+.ba-trenner-titel { flex: 1; min-width: 0; }
+.ba-trenner-titel.eigen { background: var(--warn-hell); }

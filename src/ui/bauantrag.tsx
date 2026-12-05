@@ -2,7 +2,7 @@
 // sie hingehört (Antrag, Projekt, Adressen, Konto, Büro) – geändert wird sie dort, mit denselben Bausteinen wie überall (Feldeingabe,
 // Detailkarte-Raster, Auswahlliste). Leere Felder zeigen, was die Quellen vorschlagen (wie das Erben). Gerechnet: module/bauantrag/antrag.ts.
 import { nachreichenAus } from '../module/post/quellen';
-import { For, Show, createEffect, createMemo, createResource, createSignal, on, onCleanup, useContext, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createResource, createRoot, createSignal, onCleanup, useContext, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { gilt, type Feld, type Wert } from '../kern/modell';
 import { ANTRAG_FELDER, BAUVORLAGEN, HAUPTSCHRITTE, SCHRITTE, hauptschrittVon, ZIEL_OBJEKT, bvStand, erkennen, fehlt, giltFeld, nachFrist, vorschlaege, type AntragFeld, type Datei, type SchrittId, type Ziel } from '../module/bauantrag/antrag';
@@ -31,6 +31,8 @@ import { Seitenliste, type SeitenAbschnitt } from './baukasten/seitenliste';
 import type { Anpassung, Mitte } from './baukasten/anpassung';
 import { datumText as kurz, heuteIso } from '../kern/datum';
 import { ausfertigungen } from '../module/bauantrag/anschreiben';
+import { TRENNBLAETTER, istTrenner, paketFolge, paketReihe, schluesselListe, trennListe, trennTitel, type Stueck } from '../module/bauantrag/paket';
+import { Reihenliste } from './baukasten/reihenliste';
 import { FRAGEN, RAUMZAHLEN, SCHLUESSEL as ST_SCHLUESSEL, altNeuLesen, antwortText, geltende, kiFrage, raeumeLesen, raeumeText, vorschlaege as statVorschlaege, type Antworten, type StatFrage } from '../module/bauantrag/statistik';
 import { kiAnbindungen } from './baukasten/ki';
 import { dokumenteAblegen } from './dokumentablage';
@@ -624,18 +626,31 @@ const PDF_OEFFNEN = async (pfad: string, body: unknown, fehlerText: string) => {
   } catch (e) { fenster?.close(); hinweis((e as Error).message, { art: 'fehler' }); }
 };
 
-/** Was ins Antragspaket kann: die gewählten Vordrucke und die PDF der vorliegenden Bauvorlagen (dieselbe Datei nur einmal, wie bisher 30.11.2026). */
-function paketTeile(v: ReturnType<typeof vordruckWahl>, antrag: () => string | undefined) {
+/** Was ins Antragspaket kann: die gewählten Vordrucke, die eigenen Unterlagen und die PDF der vorliegenden Bauvorlagen (dieselbe Datei nur
+ *  einmal, wie bisher 30.11.2026) – in der Reihenfolge des Antrags mit fünf Trennblättern (module/bauantrag/paket.ts). */
+function paketTeile(v: ReturnType<typeof vordruckWahl>, antrag: () => Zeile | undefined) {
   const vordrucke = () => v.desLandes().filter((x) => v.gewaehlt().includes(x.id));
-  const eigene = () => eigeneUnterlagen(antrag()).filter((x) => /\.pdf$/i.test(x.name || x.pfad));
+  const eigene = () => eigeneUnterlagen(antrag()?.id).filter((x) => /\.pdf$/i.test(x.name || x.pfad));
   const dateien = () => [...v.bv().filter((b) => b.stand === 'da').flatMap((b) => b.dateien.filter((x) => /\.pdf$/i.test(x.pfad)).map((x) => ({ b: { titel: b.titel }, pfad: x.pfad })))]
     .filter((x, i, alle) => alle.findIndex((y) => y.pfad === x.pfad) === i);
-  /** Anfrage an /api/bauantrag/paket – an: was hinein soll (Schlüssel v:…, d:…, bh, ausf) */
-  const anfrage = (antrag: string | undefined, an: (k: string) => boolean) => ({ antrag,
-    vordrucke: vordrucke().filter((x) => an(`v:${x.id}`)).map((x) => ({ id: x.id, werte: v.werteVon(x).werte, stempel: v.stempelVon(x) })),
-    dateien: dateien().filter((x) => an(`d:${x.pfad}`)).map((x) => x.pfad), dokumente: eigene().filter((x) => an(`e:${x.dok}`)).map((x) => x.dok),
-    bauherrschaft: an('bh'), hintereinander: an('ausf') });
-  return { vordrucke, dateien, eigene, anfrage };
+  const stuecke = createMemo<(Stueck & { unter: string; anfrage: () => Record<string, unknown> })[]>(() => [
+    ...vordrucke().map((x) => ({ key: `v:${x.id}`, art: 'vordruck' as const, titel: `${x.werte.nr ? `Anlage ${txt(x.werte.nr)} – ` : ''}${txt(x.werte.titel)}`, unter: 'ausgefüllt',
+      anfrage: () => ({ art: 'vordruck', id: x.id, werte: v.werteVon(x).werte, stempel: v.stempelVon(x) }) })),
+    ...eigene().map((x) => ({ key: `e:${x.dok}`, art: 'eigene' as const, titel: x.name || x.pfad.split('/').pop()!, unter: 'Eigene Unterlage', anfrage: () => ({ art: 'dokument', id: x.dok }) })),
+    ...dateien().map((x) => ({ key: `d:${x.pfad}`, art: 'datei' as const, titel: x.pfad.split('/').pop()!, gruppe: x.b.titel, unter: x.b.titel, anfrage: () => ({ art: 'datei', pfad: x.pfad }) })),
+  ]);
+  const trenn = () => trennListe(antrag()?.werte.trennblaetter);
+  const reihe = createMemo(() => paketReihe(stuecke(), schluesselListe(antrag()?.werte.paket_reihe)));
+  const aus = () => new Set(schluesselListe(antrag()?.werte.paket_aus));
+  const titelVon = (k: string) => (istTrenner(k) ? trennTitel(trenn(), Number(k.slice(1))) : stuecke().find((x) => x.key === k)?.titel ?? '');
+  /** Anfrage an /api/bauantrag/paket – an: was hinein soll; bh und ausf entscheidet der Aufrufer */
+  const anfrage = (o: { bauherrschaft: boolean; hintereinander: boolean }) => {
+    const a = antrag(), je = new Map(stuecke().map((x) => [x.key, x]));
+    return { antrag: a?.id, deckblatt: !a?.werte.ohne_deckblatt, ...o,
+      folge: paketFolge(reihe(), (k) => !aus().has(k)).map((f) => (f.trenner ? { art: 'trenner', nr: f.nr, titel: titelVon(f.key) } : { ...je.get(f.key)!.anfrage(), titel: titelVon(f.key) })) };
+  };
+  const anzahl = () => stuecke().filter((x) => !aus().has(x.key)).length;
+  return { stuecke, reihe, aus, trenn, titelVon, anfrage, anzahl };
 }
 
 const [rechtsReiter, setRechtsReiter] = createSignal<string | null>('PDF');
@@ -762,22 +777,29 @@ function ImPdf(p: Mitte): JSX.Element {
 function PaketVorschau(p: Mitte): JSX.Element {
   return <Show when={rechtsEinzeln()} keyed fallback={<PaketGanz {...p} />}>{(e) => <EinzelVorschau titel={e.titel} laden={e.laden} />}</Show>;
 }
-function PaketGanz(p: Mitte): JSX.Element {
-  const d = antragDaten(p), v = vordruckWahl(p, d), t = paketTeile(v, () => d.a()?.id);
-  const anfrage = createMemo(() => (d.a() ? JSON.stringify(t.anfrage(d.a()!.id, (k) => k !== 'ausf' && k !== 'bh')) : ''));
+/** Die Vorschau des Antragspakets gibt es einmal in der App (nicht je eingebauter Ansicht): die rechte Seite wird beim Speichern neu
+ *  aufgebaut – hinge die Anfrage an ihr, ginge jedes Mal eine neue los und die alten stauten sich (höchstens 6 Verbindungen je Server,
+ *  dann wartet sogar das Speichern). So fragt nur eine geänderte Anfrage neu, gesammelt nach 1,2 s; eine neue bricht die laufende ab. */
+const paketVorschau = createRoot(() => {
   const [ruhig, setRuhig] = createSignal('');
-  let uhr = 0;
-  createEffect(on(anfrage, (a) => { clearTimeout(uhr); uhr = window.setTimeout(() => setRuhig(a), ruhig() ? 1200 : 0); }));
-  onCleanup(() => clearTimeout(uhr));
-  const [pdf] = createResource(ruhig, async (body) => {
-    const r = await fetch('/api/bauantrag/paket', { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+  let uhr = 0, gewuenscht = '', laufend: AbortController | null = null;
+  const [pdf] = createResource(() => ruhig() || false, async (body) => {
+    laufend?.abort(); laufend = new AbortController();
+    const r = await fetch('/api/bauantrag/paket', { method: 'POST', headers: { 'content-type': 'application/json' }, body, signal: laufend.signal });
     if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { fehler?: string }).fehler ?? 'Das Paket ließ sich nicht erstellen');
     return r.blob();
   });
+  const wunsch = (a: string) => { if (a === gewuenscht) return; gewuenscht = a; clearTimeout(uhr); uhr = window.setTimeout(() => setRuhig(a), ruhig() ? 1200 : 0); };
+  return { pdf, wunsch };
+});
+function PaketGanz(p: Mitte): JSX.Element {
+  const d = antragDaten(p), v = vordruckWahl(p, d), t = paketTeile(v, d.a);
+  createEffect(() => paketVorschau.wunsch(d.a() ? JSON.stringify(t.anfrage({ bauherrschaft: false, hintereinander: false })) : ''));
+  const pdf = paketVorschau.pdf;
   return (
     <div class="ba-vorschau">
       <Show when={d.a()} fallback={<p class="still-text">Noch kein Antrag – erst Angaben eintragen.</p>}>
-        <p class="still-text klein-text">Antragspaket · {t.vordrucke().length + t.dateien().length + t.eigene().length} Unterlage{t.vordrucke().length + t.dateien().length + t.eigene().length === 1 ? '' : 'n'} · was hinein soll unter „Prüfen &amp; PDF“</p>
+        <p class="still-text klein-text">Antragspaket · {t.anzahl()} Unterlage{t.anzahl() === 1 ? '' : 'n'} · was hinein soll und die Reihenfolge unter „Prüfen &amp; PDF“</p>
         <Show when={!pdf.error} fallback={<p class="feld-fehler">{(pdf.error as Error)?.message}</p>}>
           <Show when={pdf()} fallback={<p class="still-text">Vorschau wird erstellt …</p>}>{(b) => <PdfAnsicht inhalt={b()} titel="Antragspaket" />}</Show>
         </Show>
@@ -786,20 +808,32 @@ function PaketGanz(p: Mitte): JSX.Element {
   );
 }
 
-/** Antragspaket (wie bisher): was hinein soll – Anschreiben, Vordrucke, Bauvorlagen-Dateien –, als Entwurf mit Aufdruck. */
+/** Antragspaket (wie bisher): was hinein soll und in welcher Reihenfolge – Anschreiben, Deckblatt mit Inhaltsverzeichnis, Vordrucke,
+ *  eigene Unterlagen und Bauvorlagen-Dateien, geteilt durch fünf Trennblätter (Titel änderbar, ↺ Standard). Gemerkt am Antrag. */
 function Paket(p: Mitte): JSX.Element {
-  const d = antragDaten(p), v = vordruckWahl(p, d), { vordrucke, dateien, eigene, anfrage } = paketTeile(v, () => d.a()?.id);
-  const [aus, setAus] = createSignal<string[]>([]);   // abgewählt (je Sitzung)
-  const an = (k: string) => !aus().includes(k), schalten = (k: string) => setAus(an(k) ? [...aus(), k] : aus().filter((x) => x !== k));
+  const d = antragDaten(p), v = vordruckWahl(p, d), t = paketTeile(v, d.a);
+  const [bh, setBh] = createSignal(true), [ausf, setAusf] = createSignal(true);   // nur für dieses PDF (je Sitzung)
   const entwurf = () => txt(d.wirksam('antrag', 'stand')) === 'entwurf';
   // Ausfertigungen (wie bisher): 1–5 als Knöpfe oder freie Zahl bis 20 – die Zahl zählt alle Exemplare, eines davon für die Bauherrschaft
   const A = () => ausfertigungen(d.a()?.werte ?? {});
   const fest = () => !entwurf() || !darf('bauantrag', 'schreiben');
   const setze = (werte: Record<string, Wert>, was: string) => { const a = d.a(); if (a) ausfuehren({ objekt: 'bauantrag', art: 'aendern', objektId: a.id, werte }, was); };
   const zahl = (n: number) => { const z = Math.max(1, Math.min(20, Math.round(n))); if (z !== A().insgesamt) setze({ ausfertigungen: z }, `${z}-fache Ausfertigung`); };
-  const erstellen = () => void PDF_OEFFNEN('/api/bauantrag/paket', anfrage(d.a()?.id, an), 'Das Paket ließ sich nicht erstellen');
-  const zeile = (k: string, titel: string, unter?: string, fest?: boolean) => (
-    <label class="ba-paket-zeile"><input type="checkbox" checked={fest || an(k)} disabled={fest} onChange={() => schalten(k)} /> <span>{titel}{unter ? <small class="still-text"> · {unter}</small> : null}</span></label>);
+  const erstellen = () => void PDF_OEFFNEN('/api/bauantrag/paket', t.anfrage({ bauherrschaft: A().bauherrschaft && bh(), hintereinander: ausf() }), 'Das Paket ließ sich nicht erstellen');
+  const schalten = (k: string) => { const a = new Set(t.aus()); const weg = !a.has(k); if (weg) a.add(k); else a.delete(k); setze({ paket_aus: JSON.stringify([...a]) }, `${t.titelVon(k)} ${weg ? 'nicht ins Paket' : 'ins Paket'}`); };
+  const trennSetzen = (nr: number, titel: string) => { const l = [...t.trenn()]; while (l.length < 5) l.push(''); l[nr - 1] = titel.trim() === TRENNBLAETTER[nr - 1] ? '' : titel.trim(); setze({ trennblaetter: JSON.stringify(l) }, titel.trim() ? `Trennblatt ${nr} umbenannt` : `Trennblatt ${nr}: Standardtitel`); };
+  const haken = (titel: string, an: boolean, tun: () => void, unter?: string, gesperrt?: boolean) => (
+    <label class="ba-paket-zeile"><input type="checkbox" checked={an} disabled={gesperrt} onChange={tun} /> <span>{titel}{unter ? <small class="still-text"> · {unter}</small> : null}</span></label>);
+  const zeile = (k: string) => {
+    if (!istTrenner(k)) { const x = t.stuecke().find((y) => y.key === k)!; return haken(x.titel, !t.aus().has(k), () => schalten(k), x.unter, fest()); }
+    const nr = Number(k.slice(1)), eigen = () => !!(t.trenn()[nr - 1] ?? '').trim();
+    return <div class="ba-trenner">
+      <input type="checkbox" checked={!t.aus().has(k)} disabled={fest()} aria-label={`Trennblatt ${nr} ins Paket`} onChange={() => schalten(k)} />
+      <span class="ba-trenner-nr">Trennblatt {nr}</span>
+      <input class="ba-trenner-titel" classList={{ eigen: eigen() }} value={t.titelVon(k)} disabled={fest()} aria-label={`Titel Trennblatt ${nr}`} onChange={(e) => trennSetzen(nr, e.currentTarget.value)} />
+      <Show when={eigen() && !fest()}><button type="button" class="knopf klein" title="Zurück zum Standardtitel" aria-label={`Trennblatt ${nr}: Standardtitel`} onClick={() => trennSetzen(nr, '')}>↺</button></Show>
+    </div>;
+  };
   return (
     <Kartenrahmen label="Antragspaket" titel="Antragspaket" klasse="ba-paket">
       <Show when={d.a()} fallback={<p class="still-text">Erst Angaben eintragen – dann entsteht der Antrag.</p>}>
@@ -814,12 +848,13 @@ function Paket(p: Mitte): JSX.Element {
         </div>
         <label class="ba-paket-zeile"><input type="checkbox" checked={A().bauherrschaft} disabled={fest()} onChange={(e) => setze({ ohne_bh_anschreiben: !e.currentTarget.checked }, 'Anschreiben an die Bauherrschaft')} />
           <span>Anschreiben an die Bauherrschaft<small class="still-text"> · begleitet ihre Ausfertigung – eine der {A().insgesamt}</small></span></label>
-        <Show when={A().bauherrschaft}>{zeile('bh', 'Anschreiben an die Bauherrschaft in dieses PDF', 'einmal vorne')}</Show>
-        {zeile('anschreiben', `Anschreiben an die Bauaufsicht mit Anlagenliste (${A().behoerde}-fach)`, 'aus dem Druckwerk (Layout anpassbar)', true)}
-        <For each={vordrucke()}>{(x) => zeile(`v:${x.id}`, `${x.werte.nr ? `Anlage ${txt(x.werte.nr)} – ` : ''}${txt(x.werte.titel)}`, 'ausgefüllt')}</For>
-        <For each={eigene()}>{(x) => zeile(`e:${x.dok}`, x.name || x.pfad.split('/').pop()!, 'Eigene Unterlage')}</For>
-        <For each={dateien()}>{(x) => zeile(`d:${x.pfad}`, x.pfad.split('/').pop()!, x.b.titel)}</For>
-        <Show when={A().insgesamt > 1}>{zeile('ausf', `${A().insgesamt} Ausfertigungen hintereinander`, `ein PDF zum Durchdrucken, jede mit dem Vermerk „Ausfertigung 1 von ${A().insgesamt}“`)}</Show>
+        <Show when={A().bauherrschaft}>{haken('Anschreiben an die Bauherrschaft in dieses PDF', bh(), () => setBh(!bh()), 'einmal vorne')}</Show>
+        {haken(`Anschreiben an die Bauaufsicht mit Anlagenliste (${A().behoerde}-fach)`, true, () => undefined, 'aus dem Druckwerk (Layout anpassbar)', true)}
+        {haken('Deckblatt mit Inhaltsverzeichnis', !d.a()!.werte.ohne_deckblatt, () => setze({ ohne_deckblatt: !d.a()!.werte.ohne_deckblatt }, 'Deckblatt mit Inhaltsverzeichnis'), 'Abschnitte und Seitenzahlen aus der Reihenfolge unten', fest())}
+        <h4 class="ba-paket-reihe">Reihenfolge mit Trennblättern <small class="still-text">· zum Umstellen ziehen; ein Trennblatt ohne Unterlage dahinter fällt weg</small></h4>
+        <Reihenliste ids={t.reihe()} label="Reihenfolge im Antragspaket" klasse="ba-paket-liste" gesperrt={fest()} zeile={zeile}
+          zeilenKlassen={(k) => ({ an: !t.aus().has(k), trenner: istTrenner(k) })} onReihe={(o) => setze({ paket_reihe: JSON.stringify(o) }, 'Reihenfolge im Antragspaket')} />
+        <Show when={A().insgesamt > 1}>{haken(`${A().insgesamt} Ausfertigungen hintereinander`, ausf(), () => setAusf(!ausf()), `ein PDF zum Durchdrucken, jede mit dem Vermerk „Ausfertigung 1 von ${A().insgesamt}“`)}</Show>
         <div class="ba-paket-fuss">
           <button type="button" class="knopf haupt" onClick={erstellen}>Paket als PDF</button>
         </div>

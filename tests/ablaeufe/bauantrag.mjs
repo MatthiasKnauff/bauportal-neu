@@ -158,6 +158,19 @@ await abf.getByRole('button', { name: /Ausdruck/ }).click(); await a.waitForTime
 const pk = a.locator('.ba-paket');
 ok(/Anschreiben an die Bauaufsicht mit Anlagenliste/.test(await pk.innerText()) && /Anlage I\/2/.test(await pk.innerText()), 'Paket: Anschreiben und gewählter Vordruck');
 ok(/Eigene Unterlage/.test(await pk.innerText()), 'Paket: mit der eigenen Unterlage');
+// Reihenfolge mit Trennblättern (wie bisher): fünf Trennblätter, Titel änderbar mit ↺, Stücke per Drag & Drop umstellen – gemerkt am Antrag
+ok(await pk.locator('.ba-paket-liste > li.trenner').count() === 5, 'Reihenfolge mit fünf Trennblättern');
+{ const t2 = pk.getByLabel('Titel Trennblatt 2');
+  await t2.fill('Lagepläne'); await t2.press('Tab'); await a.waitForTimeout(400);
+  ok(await t2.evaluate((x) => x.classList.contains('eigen')) && await pk.getByRole('button', { name: 'Trennblatt 2: Standardtitel' }).count() === 1, 'Trennblatt mit eigenem Titel: markiert, ↺ da');
+  await pk.getByRole('button', { name: 'Trennblatt 2: Standardtitel' }).click(); await a.waitForTimeout(400);
+  ok(await t2.inputValue() === 'Lageplan und Katasterauszüge', '↺: wieder der Standardtitel');
+  const eig = pk.locator('.ba-paket-liste > li', { hasText: 'Eigene Unterlage' }).first(), oben = pk.locator('.ba-paket-liste > li').first();
+  const q = await eig.boundingBox(), z = await oben.boundingBox();
+  await a.mouse.move(q.x + 8, q.y + q.height / 2); await a.mouse.down(); await a.mouse.move(q.x + 8, q.y + q.height / 2 - 10, { steps: 3 });
+  await a.mouse.move(z.x + 8, z.y + 3, { steps: 8 }); await a.mouse.up(); await a.waitForTimeout(500);
+  const reihe = JSON.parse(((await S()).bauantrag ?? []).find((x) => !x.geloescht).werte.paket_reihe || '[]');
+  ok(reihe[0]?.startsWith('e:') && /Eigene Unterlage/.test(await pk.locator('.ba-paket-liste > li').first().innerText()), 'Drag & Drop: eigene Unterlage ganz nach vorn, gemerkt am Antrag'); }
 // Ausfertigungen (wie bisher): 3 insgesamt – 2 für die Bauaufsicht, 1 für die Bauherrschaft; alle hintereinander in einem PDF
 const seiten = async (antw) => { const { execFileSync } = await import('node:child_process'); const f = '/tmp/ba_seiten.pdf'; (await import('node:fs')).writeFileSync(f, await antw.body());
   return Number(execFileSync('python3', ['-c', 'import sys;from pypdf import PdfReader;print(len(PdfReader(sys.argv[1]).pages))', f], { encoding: 'utf8' })); };
@@ -182,6 +195,9 @@ const pbody = await pantw.body();
 ok(pantw.ok() && pbody.subarray(0, 4).toString() === '%PDF', `Paket als PDF (${Math.round(pbody.length / 1024)} KB)`);
 for (const p of a.context().pages()) if (p !== a) await p.close();
 const fs = await import('node:fs'); fs.writeFileSync('/tmp/ba_paket.pdf', pbody);
+{ const { execFileSync } = await import('node:child_process');
+  const marken = execFileSync('python3', ['-c', 'import sys;from pypdf import PdfReader;r=PdfReader(sys.argv[1]);print("|".join(o.title for o in r.outline if not isinstance(o, list)))', '/tmp/ba_paket.pdf'], { encoding: 'utf8' });
+  ok(/Anschreiben/.test(marken) && /Inhaltsverzeichnis/.test(marken) && /^|\|1 +Antrag und Formulare/.test(marken), 'Paket: Sprungmarken für Anschreiben, Inhaltsverzeichnis und Trennblätter – ' + marken.trim().slice(0, 160)); }
 const er = a.locator('.ba-einreichen');
 await er.locator('.feld', { hasText: 'Aktenzeichen' }).locator('input').fill('63-0815/26');
 await er.getByRole('button', { name: 'Als eingereicht vermerken' }).click(); await a.waitForTimeout(600);

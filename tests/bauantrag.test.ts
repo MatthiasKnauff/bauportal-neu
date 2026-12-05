@@ -85,3 +85,27 @@ test('Statistikbogen: Neubau EFH mit Wärmepumpe – Vorschläge und geltende Fr
   assert.equal(raeumeText({ ...raeumeLesen('4:1'), 7: 2 }), '4:1;7:2');
   assert.equal(antwortText(FRAGEN.find((f) => f.nr === 31)!, '4:1;7:2'), '1× 4 Räume, 2× 7+ Räume');
 });
+
+test('Antragspaket: Reihenfolge mit fünf Trennblättern, Neues ans Ende seines Abschnitts, leere Abschnitte fallen weg', async () => {
+  const { paketReihe, paketFolge, abschnittVon, trennTitel } = await import('../src/module/bauantrag/paket');
+  const S = [
+    { key: 'v:1', art: 'vordruck' as const, titel: 'Bauantrag' },
+    { key: 'd:a/Lageplan.pdf', art: 'datei' as const, titel: 'Lageplan.pdf', gruppe: 'Lageplan' },
+    { key: 'd:a/EG.pdf', art: 'datei' as const, titel: 'EG.pdf', gruppe: 'Bauzeichnungen' },
+    { key: 'd:a/BRI.pdf', art: 'datei' as const, titel: 'BRI.pdf', gruppe: 'Berechnung des Brutto-Rauminhalts' },
+    { key: 'e:x', art: 'eigene' as const, titel: 'Vollmacht.pdf' },
+  ];
+  assert.deepEqual(S.map(abschnittVon), [1, 2, 3, 4, 5]);
+  const r = paketReihe(S, []);
+  assert.deepEqual(r, ['t1', 'v:1', 't2', 'd:a/Lageplan.pdf', 't3', 'd:a/EG.pdf', 't4', 'd:a/BRI.pdf', 't5', 'e:x']);
+  // gespeichert: EG vor den Lageplan gezogen; ein neues Stück (zweiter Vordruck) kommt ans Ende von Abschnitt 1, Weggefallenes fällt raus
+  const g = ['t1', 'v:1', 't2', 'd:a/EG.pdf', 'd:a/Lageplan.pdf', 't3', 't4', 'd:a/BRI.pdf', 't5', 'e:x', 'd:weg.pdf'];
+  const r2 = paketReihe([...S, { key: 'v:2', art: 'vordruck', titel: 'Baubeschreibung' }], g);
+  assert.deepEqual(r2, ['t1', 'v:1', 'v:2', 't2', 'd:a/EG.pdf', 'd:a/Lageplan.pdf', 't3', 't4', 'd:a/BRI.pdf', 't5', 'e:x']);
+  // Trennblatt 3 ohne Stück dahinter fällt weg, die übrigen werden durchgezählt; ausgeschaltetes Trennblatt: kein Blatt
+  const f = paketFolge(r2, (k) => k !== 't5');
+  assert.deepEqual(f.filter((x) => x.trenner).map((x) => [x.key, (x as { nr: number }).nr]), [['t1', 1], ['t2', 2], ['t4', 3]]);
+  assert.equal(f.filter((x) => !x.trenner).length, 6);
+  assert.equal(trennTitel(['', 'Lagepläne'], 2), 'Lagepläne');
+  assert.equal(trennTitel([], 3), 'Bauzeichnungen');
+});

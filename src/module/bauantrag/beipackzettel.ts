@@ -44,6 +44,11 @@ export const bauantrag: ObjektModell = {
     // Antragspaket (wie bisher, 30.11.2026): die Zahl zählt alle Exemplare – mit Anschreiben an die Bauherrschaft geht eines davon an sie
     { name: 'ausfertigungen', titel: 'Ausfertigungen insgesamt', art: 'zahl', verborgen: true },
     { name: 'ohne_bh_anschreiben', titel: 'Kein Anschreiben an die Bauherrschaft', art: 'ja_nein', verborgen: true },
+    // Antragspaket (wie bisher): Reihenfolge der Stücke mit Trennblättern, was nicht hinein soll, eigene Titel der Trennblätter (module/bauantrag/paket.ts)
+    { name: 'paket_reihe', titel: 'Reihenfolge im Antragspaket', art: 'langtext', verborgen: true },   // JSON [Schlüssel]
+    { name: 'paket_aus', titel: 'Nicht im Antragspaket', art: 'langtext', verborgen: true },   // JSON [Schlüssel]
+    { name: 'trennblaetter', titel: 'Titel der Trennblätter', art: 'langtext', verborgen: true },   // JSON [5 Titel, „“ = Standard]
+    { name: 'ohne_deckblatt', titel: 'Ohne Deckblatt mit Inhaltsverzeichnis', art: 'ja_nein', verborgen: true },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Notiz' },
   ],
 };
