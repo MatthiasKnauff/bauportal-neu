@@ -74,7 +74,7 @@ export function MeldungenBuero(): JSX.Element {
     <Einzeln objekt="post_einstellung" id={POST_EINSTELLUNG_ID} felder={['plan_erinnern', 'vorlauf', 'luecke']} />
   </Kartenrahmen>
     <Kartenrahmen label="Alles offen" titel="Alles offen">
-      <p class="still-text klein-text">„Erledigte“ in Post &amp; Vorgänge zeigt unten in beiden Listen, was in so vielen Tagen erledigt wurde (ab Werk 14).</p>
+      <p class="still-text klein-text">„Erledigte“ in Post &amp; Vorgänge zeigt unten in beiden Listen, was in so vielen Tagen erledigt wurde – danach verschwindet es (ab Werk 7).</p>
       <Einzeln objekt="post_einstellung" id={POST_EINSTELLUNG_ID} felder={['erledigt_tage']} />
     </Kartenrahmen></section>} />;
 }

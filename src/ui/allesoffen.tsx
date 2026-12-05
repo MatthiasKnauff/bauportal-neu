@@ -286,7 +286,7 @@ export function AllesOffen(p: Mitte): JSX.Element {
   const [mitErledigt, setMitErledigt] = createSignal(holen('post.offen.erledigt', false)), [jeProjekt, setJeProjekt] = createSignal(holen('post.offen.jeprojekt', false));
   // Breite der Vorschläge neben den Kästen (Wunsch 05.12.2026): ziehbar wie zwischen den Plätzen, nur dezenter – gemerkt je Gerät
   const [vorschlagB, setVorschlagB] = createSignal(holen('post.offen.vorschlagbreite', 360));
-  const erledigtTage = () => Number(sicht.post_einstellung?.[POST_EINSTELLUNG_ID]?.werte.erledigt_tage ?? 14) || 14;
+  const erledigtTage = () => Number(sicht.post_einstellung?.[POST_EINSTELLUNG_ID]?.werte.erledigt_tage ?? 7) || 7;
   const projekt = () => (nurProjekt() ? projektId() : null);
   const alle = createMemo(() => offenePunkte(projekt()));
   const filterWahl = () => OFFEN_FILTER.filter((f) => f.k === 'alle' || alle().some((x) => passtFilter(x, f.k)));

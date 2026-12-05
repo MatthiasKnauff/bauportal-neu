@@ -38,13 +38,13 @@ export const postEinstellung: ObjektModell = {
   rechte: { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'bauleitung'], loeschen: [] },
   felder: [
     { name: 'plan_erinnern', titel: 'Erinnerungen aus den Bauzeitenplänen verschicken', art: 'ja_nein', gruppe: 'Erinnerungen aus dem Bauzeitenplan' },
-    { name: 'erledigt_tage', titel: '„Erledigte zeigen“ in Alles offen: erledigt in den letzten … Tagen', art: 'zahl', gruppe: 'Alles offen' },
+    { name: 'erledigt_tage', titel: 'Erledigtes in Alles offen verschwindet nach … Tagen', art: 'zahl', gruppe: 'Alles offen' },
     { name: 'vorlauf', titel: 'Vorlauf: so viele Tage vor dem ersten Einsatz einer Firma erinnern', art: 'zahl', kartenBreite: 3, gruppe: 'Erinnerungen aus dem Bauzeitenplan' },
     { name: 'luecke', titel: '„Wieder“ ab so vielen Tagen Pause – kürzere Pausen zählen als ein Einsatz', art: 'zahl', kartenBreite: 3, gruppe: 'Erinnerungen aus dem Bauzeitenplan' },
   ],
 };
 /** Ab Werk wie bisher: an, 7 Tage Vorlauf, 10 Tage Lücke. Was „Alles offen“ zeigt, steht in den Zu-tun-Regeln. */
-export const POST_EINSTELLUNG_AB_WERK = { plan_erinnern: true, vorlauf: 7, luecke: 10, erledigt_tage: 14 };
+export const POST_EINSTELLUNG_AB_WERK = { plan_erinnern: true, vorlauf: 7, luecke: 10, erledigt_tage: 7 };
 
 // Zu-tun-Regeln (wie bisher „automatische Aufgaben“, zutun.ts): je Regel eine Einstellung des Büros – an, für wen, welche Projekte,
 // Schwelle. Ab Werk angelegt (Grundausstattung); die Liste der Regeln steht im Programm.

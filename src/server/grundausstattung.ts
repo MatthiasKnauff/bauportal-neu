@@ -86,6 +86,9 @@ export async function grundausstattung(db: Db, register: Modulregister): Promise
     const fehlt = Object.fromEntries(Object.entries(POST_EINSTELLUNG_AB_WERK).filter(([k]) => pe[k] == null));
     if (Object.keys(fehlt).length) await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'post_einstellung', art: 'aendern', objektId: POST_EINSTELLUNG_ID, werte: fehlt, gesehen: ALLES_GESEHEN });
   }
+  // „Erledigtes verschwindet nach … Tagen“: ab Werk jetzt 7 (Wunsch 05.12.2026, vorher kurz 14) – solange niemand es selbst eingestellt hat
+  if (pe && Number(pe.erledigt_tage) === 14 && !(await db.query("select 1 from kern_befehl where objekt = 'post_einstellung' and werte ? 'erledigt_tage' and benutzer_id <> $1", [SYSTEM.id])).rowCount)
+    await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'post_einstellung', art: 'aendern', objektId: POST_EINSTELLUNG_ID, werte: { erledigt_tage: 7 }, gesehen: ALLES_GESEHEN });
   // Zu-tun-Regeln (wie bisher): je Regel einmal mit dem Stand ab Werk. Die früheren Einstellungen „Termine“, „Verzug“ und „Verzug ab“
   // in Post & Vorgänge gehen dabei in die Regeln „Firma erwartet, nicht da“ und „Terminrüge vorschlagen“ über.
   for (const r of ZUTUN_REGELN) {
