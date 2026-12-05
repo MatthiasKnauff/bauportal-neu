@@ -133,12 +133,21 @@ function punktMenue(e: MouseEvent, x: OffenPunkt): void {
  *  kommt per Mail über die zentrale Versandstelle; Outlook & Co. zeigen sie als Termin zum Annehmen. */
 const kalenderZiel = (x: OffenPunkt): { objekt: string; id: string } | null =>
   x.faellig && x.haken && (x.haken.objekt === 'aufgabe' || x.haken.objekt === 'bericht_eintrag') && !x.haken.werte ? { objekt: x.haken.objekt, id: x.haken.id } : null;
-/** Knopf an der Karte (Aufgabe: Fälligkeit, Mangel/Weisung: Frist) – nur mit Datum und solange offen. */
-export const KalenderKnopf = (p: { objekt: string; z: Zeile; datum: string }) => (
-  <Show when={p.z.werte[p.datum] && p.z.werte.erledigt !== true}>
-    <div class="reihe"><button type="button" class="knopf klein" title="Als Termin in meinen Kalender (Einladung per E-Mail)"
-      onClick={() => inMeinenKalender({ objekt: p.objekt, id: p.z.id }, String(p.z.werte.titel ?? p.z.werte.text ?? '').split('\n')[0]!, String(p.z.werte.projekt ?? '') || null)}>📅 In meinen Kalender</button></div>
-  </Show>);
+/** Knöpfe an der Karte (Aufgabe: Fälligkeit, Mangel/Weisung: Frist), wie bisher: „+1 Woche“, „+2 Wo.“ (vom Datum aus, ein vergangenes
+ *  ab heute) und „In meinen Kalender“ – solange offen. */
+export const FristKnoepfe = (p: { objekt: string; z: Zeile; datum: string }) => {
+  const wert = () => String(p.z.werte[p.datum] ?? '');
+  const plus = (tage: number) => { const ab = wert() && wert() > heute() ? wert() : heute(), d = new Date(`${ab}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + tage);
+    ausfuehren({ objekt: p.objekt, art: 'aendern', objektId: p.z.id, werte: { [p.datum]: d.toISOString().slice(0, 10) } }, `${modell(p.objekt).felder.find((f) => f.name === p.datum)?.titel ?? 'Frist'} + ${tage / 7} ${tage === 7 ? 'Woche' : 'Wochen'}`); };
+  return <Show when={p.z.werte.erledigt !== true && darf(p.objekt, 'schreiben')}>
+    <div class="reihe">
+      <button type="button" class="knopf klein" onClick={() => plus(7)}>+1 Woche</button>
+      <button type="button" class="knopf klein" onClick={() => plus(14)}>+2 Wo.</button>
+      <Show when={wert()}><button type="button" class="knopf klein" title="Als Termin in meinen Kalender (Einladung per E-Mail)"
+        onClick={() => inMeinenKalender({ objekt: p.objekt, id: p.z.id }, String(p.z.werte.titel ?? p.z.werte.text ?? '').split('\n')[0]!, String(p.z.werte.projekt ?? '') || null)}>📅 In meinen Kalender</button></Show>
+    </div>
+  </Show>;
+};
 export function inMeinenKalender(z: { objekt: string; id: string }, titel: string, projekt?: string | null): void {
   const an = String(sicht.benutzer?.[ich().id]?.werte.email ?? '');
   if (!an.includes('@')) { hinweis('In deinem Konto fehlt die E-Mail-Adresse (Verwaltung → Benutzer).', { art: 'fehler' }); return; }
@@ -337,7 +346,12 @@ export function AllesOffen(p: Mitte): JSX.Element {
  *  was die Firma betrifft, mit dem Weg zur Terminrüge. Eigene Aufgaben zeigt die Karte der Ansicht. */
 export function OffenDetails(p: { heftzwecke: () => JSX.Element }): JSX.Element {
   const x = () => offenWahl();
-  const karte = (objekt: string, id: string) => { const z = sicht[objekt]?.[id]; return z && !z.geloescht ? <Detailkarte modell={modell(objekt)} zeile={z} heftzwecke={p.heftzwecke()} onZu={() => setOffenWahl(null)} verborgen={['projekt']} /> : undefined; };
+  // Mangel/Weisung/Zu erledigen: dazu die Knöpfe zur Frist (wie bisher „+1 Woche“, „In meinen Kalender“)
+  const karte = (objekt: string, id: string) => { const z = sicht[objekt]?.[id]; return z && !z.geloescht ? <Detailkarte modell={modell(objekt)} zeile={z} heftzwecke={p.heftzwecke()} onZu={() => setOffenWahl(null)} verborgen={['projekt']}
+    zusatz={objekt === 'bericht_eintrag' ? (x) => <><FristKnoepfe objekt="bericht_eintrag" z={x} datum="frist" />
+      {/* wie bisher „Mängelrüge an die Firma“: der Vorgang mit der Firma des Mangels (die offenen Mängel der Firma wählt er selbst) */}
+      <Show when={x.werte.art === 'mangel' && x.werte.firma && x.werte.erledigt !== true && darf('postvorgang', 'schreiben')}>
+        <div class="reihe"><button type="button" class="knopf klein" onClick={() => vorgangAnlegen(String(x.werte.projekt), 'ruege4', { firma: String(x.werte.firma) })}>✉ Mängelrüge an die Firma</button></div></Show></> : undefined} /> : undefined; };
   return <Show when={x()}>{(w) => {
     const k = w().ziel.objekt === 'bericht_eintrag' || w().ziel.objekt === 'postvorgang' || w().ziel.objekt === 'nachricht' ? karte(w().ziel.objekt, w().ziel.id) : undefined;
     return k ? <>{k}<div class="ao-spaeter-unten"><Zurueckstellen x={w()} /></div></> : (

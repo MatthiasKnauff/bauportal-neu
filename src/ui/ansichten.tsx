@@ -17,7 +17,7 @@ import { positionenZu } from './positionen';
 import { faktorVon, loehne } from './umrechnung';
 import { VerrechnungsloehneKnopf } from './verrechnungsloehne';
 import { EinleitungDerArt, AusDemBautagebuch, setNeuWahlOffen, PostVerlauf, vorgangVorgabe } from './post';
-import { AllesOffen, KalenderKnopf, OffenDetails, OffenSuche, offenGewaehlt } from './allesoffen';
+import { AllesOffen, FristKnoepfe, OffenDetails, OffenSuche, offenGewaehlt } from './allesoffen';
 import { WikiPruefung, WikiTitel } from './wiki';
 import { HandyGeraete } from './handy';
 import { AbnahmeKnoepfe, abnahmeNeu } from './abnahme';
@@ -464,8 +464,8 @@ const ANPASSUNG: Record<string, Anpassung> = {
   ws_bauteil: WS_BAUTEIL,
   ws_katalog: WS_KATALOG,
   nachricht: { kartenZusatz: (z) => <NachrichtAnhaenge nachricht={z} /> },
-  aufgabe: { kartenZusatz: (z) => <KalenderKnopf objekt="aufgabe" z={z} datum="faellig" /> },
-  bericht_eintrag: { kartenZusatz: (z) => <KalenderKnopf objekt="bericht_eintrag" z={z} datum="frist" /> },
+  aufgabe: { kartenZusatz: (z) => <FristKnoepfe objekt="aufgabe" z={z} datum="faellig" /> },
+  bericht_eintrag: { kartenZusatz: (z) => <Show when={['mangel', 'weisung', 'aufgabe'].includes(String(z.werte.art))}><FristKnoepfe objekt="bericht_eintrag" z={z} datum="frist" /></Show> },
   // Fehler & Fragen: das Bildschirmfoto der Meldung (verkleinert, nur für den Bereich „System“)
   // Fehler & Fragen: der Eingang für „?“ → „Fehler melden“ / „Frage stellen“ – angelegt wird dort, nicht hier (ohne „Neu“); leer erklärt die Seite sich selbst
   meldung: { kartenZusatz: (z) => <Show when={z.werte.bild === true}><img class="meldung-bild" src={`/api/meldung/${z.id}/bild`} alt="Bildschirmfoto zur Meldung" /></Show>, ohneNeu: true,
