@@ -25,6 +25,7 @@ import { appOeffnen, springeZu } from './sprung';
 import { nachzureichen } from './bauantrag';
 import { inEigenemFenster, Detailkarte } from './baukasten/detailkarte';
 import { karteOeffnen } from './kartendialog';
+import { Griff } from './baukasten/rahmen';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import type { Mitte } from './baukasten/anpassung';
 import { holen, merken } from './unterbau/speicher';
@@ -279,6 +280,8 @@ export function AllesOffen(p: Mitte): JSX.Element {
   const [nurProjekt, setNurProjekt] = createSignal(holen('post.offen.projekt', true));
   // Wunsch 05.12.2026, je Person gemerkt: Erledigte unten in beiden Listen · To-dos in Kästen je Projekt (Vorschläge dann kompakt)
   const [mitErledigt, setMitErledigt] = createSignal(holen('post.offen.erledigt', false)), [jeProjekt, setJeProjekt] = createSignal(holen('post.offen.jeprojekt', false));
+  // Breite der Vorschläge neben den Kästen (Wunsch 05.12.2026): ziehbar wie zwischen den Plätzen, nur dezenter – gemerkt je Gerät
+  const [vorschlagB, setVorschlagB] = createSignal(holen('post.offen.vorschlagbreite', 360));
   const erledigtTage = () => Number(sicht.post_einstellung?.[POST_EINSTELLUNG_ID]?.werte.erledigt_tage ?? 14) || 14;
   const [neu, setNeu] = createSignal('');
   const projekt = () => (nurProjekt() ? projektId() : null);
@@ -338,7 +341,7 @@ export function AllesOffen(p: Mitte): JSX.Element {
         <Show when={projektId()}><label class="vr-nur"><input type="checkbox" checked={nurProjekt()} onChange={(e) => { setNurProjekt(e.currentTarget.checked); merken('post.offen.projekt', e.currentTarget.checked); }} />
           nur {verweisname('projekt', projektId()!)}</label></Show>
       </div>
-      <div class="ao-zwei" classList={{ 'ao-je-projekt': jeProjekt() }}>
+      <div class="ao-zwei" classList={{ 'ao-je-projekt': jeProjekt() }} style={{ '--vorschlag-b': `${vorschlagB()}px` }}>
         <section class="ao-spalte" classList={{ ziel: zielLinks() }} aria-label="Vorschläge"
           onDragOver={(e) => { if (e.dataTransfer?.types.includes('text/x-bp-todo')) { e.preventDefault(); setZielLinks(true); } }} onDragLeave={() => setZielLinks(false)} onDrop={zurueckFallen}>
           <h2 class="ao-spalte-kopf">Vorschläge <small class="still-text">{geteilt().vorschlaege.length} · was das Bauportal findet – herüberziehen, später oder ausblenden</small></h2>
@@ -351,6 +354,7 @@ export function AllesOffen(p: Mitte): JSX.Element {
             <Erledigt punkte={erledigt().vorschlaege} mitProjekt={!projekt()} kompakt={jeProjekt()} onKlick={waehle} />
           </div>
         </section>
+        <Show when={jeProjekt()}><Griff titel="Breite der Vorschläge" dezent wert={vorschlagB()} min={220} max={900} werk={360} richtung={1} onWert={setVorschlagB} onFertig={(w) => merken('post.offen.vorschlagbreite', w)} /></Show>
         <section class="ao-spalte ao-todos" classList={{ ziel: ziel() }} aria-label="Meine To-dos"
           onDragOver={(e) => { if (e.dataTransfer?.types.includes('text/x-bp-offen')) { e.preventDefault(); setZiel(true); } }} onDragLeave={() => setZiel(false)} onDrop={fallen}>
           <h2 class="ao-spalte-kopf">Meine To-dos <small class="still-text">{geteilt().todos.filter((x) => x.art !== 'warte').length} · nur was du anlegst oder herüberziehst</small></h2>

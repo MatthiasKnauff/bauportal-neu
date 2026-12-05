@@ -34,8 +34,9 @@ export interface RahmenSteuer { detailsZeigen: () => void; detailsZuklappen: () 
 
 const LINKS = 240, RECHTS = 400;   // Breiten ab Werk wie bisher – rechts breit genug für zwei Spalten in der Karte
 
-/** Griff ⋮ zwischen zwei Plätzen: ziehen ändert die Breite, Pfeiltasten in Schritten, Doppelklick setzt zurück. */
-function Griff(p: { titel: string; wert: number; min: number; max: number; werk: number; richtung: 1 | -1; onWert: (w: number) => void; onFertig: (w: number) => void }) {
+/** Griff ⋮ zwischen zwei Plätzen: ziehen ändert die Breite, Pfeiltasten in Schritten, Doppelklick setzt zurück.
+ *  Stellschraube dezent: zwischen zwei Teilen einer Seite (z. B. Vorschläge und To-dos) – schmaler und leiser als zwischen den drei Plätzen. */
+export function Griff(p: { titel: string; wert: number; min: number; max: number; werk: number; richtung: 1 | -1; onWert: (w: number) => void; onFertig: (w: number) => void; dezent?: boolean }) {
   const klemmen = (w: number) => Math.max(p.min, Math.min(p.max, w));
   const ziehen = (e: PointerEvent) => {
     e.preventDefault();
@@ -51,7 +52,7 @@ function Griff(p: { titel: string; wert: number; min: number; max: number; werk:
     e.preventDefault(); const w = klemmen(p.wert + d * p.richtung); p.onWert(w); p.onFertig(w);
   };
   return (
-    <div class="griff-trenner" role="separator" aria-orientation="vertical" aria-label={p.titel} aria-valuenow={p.wert} aria-valuemin={p.min} aria-valuemax={p.max} tabindex="0"
+    <div class="griff-trenner" classList={{ dezent: !!p.dezent }} role="separator" aria-orientation="vertical" aria-label={p.titel} aria-valuenow={p.wert} aria-valuemin={p.min} aria-valuemax={p.max} tabindex="0"
       title="Ziehen ändert die Breite · Doppelklick: wie ab Werk" onPointerDown={ziehen} onKeyDown={taste} onDblClick={() => { p.onWert(p.werk); p.onFertig(p.werk); }}><span>⋮</span></div>
   );
 }
