@@ -25,6 +25,8 @@ import { appOeffnen, springeZu } from './sprung';
 import { nachzureichen } from './bauantrag';
 import { inEigenemFenster, Detailkarte } from './baukasten/detailkarte';
 import { karteOeffnen } from './kartendialog';
+import { Dialog } from './baukasten/dialog';
+import { Auswahlliste } from './baukasten/auswahlliste';
 import { Griff } from './baukasten/rahmen';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import type { Mitte } from './baukasten/anpassung';
@@ -283,7 +285,6 @@ export function AllesOffen(p: Mitte): JSX.Element {
   // Breite der Vorschläge neben den Kästen (Wunsch 05.12.2026): ziehbar wie zwischen den Plätzen, nur dezenter – gemerkt je Gerät
   const [vorschlagB, setVorschlagB] = createSignal(holen('post.offen.vorschlagbreite', 360));
   const erledigtTage = () => Number(sicht.post_einstellung?.[POST_EINSTELLUNG_ID]?.werte.erledigt_tage ?? 14) || 14;
-  const [neu, setNeu] = createSignal('');
   const projekt = () => (nurProjekt() ? projektId() : null);
   const alle = createMemo(() => offenePunkte(projekt()));
   const filterWahl = () => OFFEN_FILTER.filter((f) => f.k === 'alle' || alle().some((x) => passtFilter(x, f.k)));
@@ -312,14 +313,14 @@ export function AllesOffen(p: Mitte): JSX.Element {
   const [zielLinks, setZielLinks] = createSignal(false);
   const zurueckFallen = (e: DragEvent) => { e.preventDefault(); setZielLinks(false); const id = e.dataTransfer?.getData('text/x-bp-todo'); if (id) { if (p.gewaehlt() === id) p.onWahl(null); zuDenVorschlaegen(id); } };
   const waehle = (x: OffenPunkt) => { if (x.ziel.objekt === 'aufgabe') { setOffenWahl(null); p.onWahl(x.ziel.id); } else { p.onWahl(null); setOffenWahl(x); } };
-  const anlegen = (e: Event) => {
-    e.preventDefault();
-    const t = neu().trim(); if (!t) return;
+  // Neue To-do (Wunsch 05.12.2026): ＋ öffnet ein kleines Fenster – im Kasten eines Projekts für dieses Projekt, sonst mit Projektwahl (ab Werk das aktuelle)
+  const [neuFuer, setNeuFuer] = createSignal<{ projekt: string | null; fest: boolean } | null>(null);
+  const neuAnlegen = (titel: string, projekt: string | null) => {
     const id = neueKennung();
-    ausfuehren({ objekt: 'aufgabe', art: 'anlegen', objektId: id, werte: { titel: t, von: ich().id, personen: ich().id, projekt: projektId() ?? null } }, 'Aufgabe anlegen');
-    setNeu(''); setOffenWahl(null); p.onWahl(id);
+    ausfuehren({ objekt: 'aufgabe', art: 'anlegen', objektId: id, werte: { titel, von: ich().id, personen: ich().id, projekt } }, 'Aufgabe anlegen');
+    setNeuFuer(null); setOffenWahl(null); p.onWahl(id);
   };
-  p.setNeu(() => { const id = neueKennung(); ausfuehren({ objekt: 'aufgabe', art: 'anlegen', objektId: id, werte: { titel: 'Neue Aufgabe', von: ich().id, personen: ich().id, projekt: projektId() ?? null } }, 'Aufgabe anlegen'); setOffenWahl(null); p.onWahl(id); p.onOeffnen(); });
+  p.setNeu(() => setNeuFuer({ projekt: projektId() ?? null, fest: false }));   // Menüleiste „Aufgabe“: dasselbe kleine Fenster
   // Mängelliste als PDF zum Weitergeben (wie bisher): die offenen Mängel, die die Liste gerade zeigt
   const maengel = () => [...gruppen(), ...todoGruppen()].flatMap((g) => g.punkte).filter((x) => x.art === 'mangel').map((x) => x.ziel.id);
   const filterText = () => [nurProjekt() && projektId() ? verweisname('projekt', projektId()!) : 'alle Projekte', suche().trim() ? `„${suche().trim()}“` : ''].filter(Boolean).join(' · ');
@@ -357,13 +358,7 @@ export function AllesOffen(p: Mitte): JSX.Element {
         <Show when={jeProjekt()}><Griff titel="Breite der Vorschläge" dezent wert={vorschlagB()} min={220} max={900} werk={360} richtung={1} onWert={setVorschlagB} onFertig={(w) => merken('post.offen.vorschlagbreite', w)} /></Show>
         <section class="ao-spalte ao-todos" classList={{ ziel: ziel() }} aria-label="Meine To-dos"
           onDragOver={(e) => { if (e.dataTransfer?.types.includes('text/x-bp-offen')) { e.preventDefault(); setZiel(true); } }} onDragLeave={() => setZiel(false)} onDrop={fallen}>
-          <h2 class="ao-spalte-kopf">Meine To-dos <small class="still-text">{geteilt().todos.filter((x) => x.art !== 'warte').length} · nur was du anlegst oder herüberziehst</small></h2>
-          <Show when={darf('aufgabe', 'schreiben')}>
-            <form class="ao-neu feld" onSubmit={anlegen}>
-              <input type="text" placeholder="+ Neue Aufgabe – z. B. „Statik nachfordern“" aria-label="Neue Aufgabe" value={neu()} onInput={(e) => setNeu(e.currentTarget.value)} />
-              <button type="submit" class="knopf haupt klein" disabled={!neu().trim()}>Anlegen</button>
-            </form>
-          </Show>
+          <h2 class="ao-spalte-kopf">Meine To-dos <Show when={darf('aufgabe', 'schreiben')}><button type="button" class="ao-plus" title="Neue To-do" aria-label="Neue To-do" onClick={() => setNeuFuer({ projekt: projektId() ?? null, fest: false })}>＋</button></Show> <small class="still-text">{geteilt().todos.filter((x) => x.art !== 'warte').length} · nur was du anlegst oder herüberziehst</small></h2>
           <Show when={jeProjekt()} fallback={<div class="ao-liste" role="list">
             <For each={todoGruppen()} fallback={<p class="still-text">{aktiv() === 'warte' ? 'Du wartest auf nichts.' : 'Noch keine To-dos – einen Vorschlag von links herüberziehen oder oben anlegen.'}</p>}>{(g) => <>
               <h3 class="ao-gruppe" classList={{ rot: g.rot }}>{g.titel} · {g.punkte.length}</h3>
@@ -374,7 +369,8 @@ export function AllesOffen(p: Mitte): JSX.Element {
           </div>}>
             <div class="ao-kaesten">
               <For each={kaesten()} fallback={<p class="still-text">Noch keine To-dos.</p>}>{(k) => (
-                <section class="ao-kasten" aria-label={k.titel}><h3 class="ao-kasten-kopf" classList={{ rot: k.rot }}>{k.titel} <small class="still-text">{k.punkte.length}</small></h3>
+                <section class="ao-kasten" aria-label={k.titel}><h3 class="ao-kasten-kopf" classList={{ rot: k.rot }}>{k.titel} <small class="still-text">{k.punkte.length}</small>
+                  <Show when={darf('aufgabe', 'schreiben')}><button type="button" class="ao-plus" title={`Neue To-do: ${k.titel}`} aria-label={`Neue To-do: ${k.titel}`} onClick={() => setNeuFuer({ projekt: k.k || null, fest: true })}>＋</button></Show></h3>
                   <div class="ao-liste" role="list">
                     <For each={k.punkte}>{(x) => <OffenZeile x={x} gewaehlt={p.gewaehlt() === x.ziel.id} onKlick={() => waehle(x)}
                       onZurueck={darf('aufgabe', 'schreiben') && ausVorschlag(x) ? () => { if (p.gewaehlt() === x.ziel.id) p.onWahl(null); zuDenVorschlaegen(x.ziel.id); } : undefined} />}</For>
@@ -384,7 +380,25 @@ export function AllesOffen(p: Mitte): JSX.Element {
           </Show>
         </section>
       </div>
+      <Show when={neuFuer()} keyed>{(n) => <NeueTodo projekt={n.projekt} fest={n.fest} onZu={() => setNeuFuer(null)} onAnlegen={neuAnlegen} />}</Show>
     </div>
+  );
+}
+
+/** Kleines Fenster „Neue To-do“: Titel, Projekt (im Kasten fest, sonst wählbar – ab Werk das aktuelle). */
+function NeueTodo(p: { projekt: string | null; fest: boolean; onZu: () => void; onAnlegen: (titel: string, projekt: string | null) => void }): JSX.Element {
+  const [titel, setTitel] = createSignal(''), [projekt, setProjekt] = createSignal(p.projekt ?? '');
+  const ok = () => { const t = titel().trim(); if (t) p.onAnlegen(t, projekt() || null); };
+  const projekte = () => [{ wert: '', titel: 'ohne Projekt' }, ...lebende('projekt').filter((x) => x.werte.status !== 'archiviert').map((x) => ({ wert: x.id, titel: [x.werte.nummer, x.werte.name].filter(Boolean).join(' · ') }))
+    .sort((a, b) => a.titel.localeCompare(b.titel, 'de', { numeric: true }))];
+  return (
+    <Dialog titel="Neue To-do" unter={p.fest ? (p.projekt ? verweisname('projekt', p.projekt) : 'ohne Projekt') : undefined} breite={420} onAbbrechen={p.onZu} geaendert={() => !!titel().trim()}
+      knoepfe={<><button type="button" class="knopf" onClick={p.onZu}>Abbrechen</button><button type="button" class="knopf haupt" disabled={!titel().trim()} onClick={ok}>Anlegen</button></>}>
+      <div class="formular">
+        <div class="feld"><label for="neue-todo">Was ist zu tun?</label><input id="neue-todo" autofocus placeholder="z. B. „Statik nachfordern“" value={titel()} onInput={(e) => setTitel(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); ok(); } }} /></div>
+        <Show when={!p.fest}><div class="feld"><span class="feld-titel">Projekt</span><Auswahlliste titel="Projekt" optionen={projekte()} wert={projekt()} onWert={setProjekt} /></div></Show>
+      </div>
+    </Dialog>
   );
 }
 

@@ -28,7 +28,11 @@ ok(await zeile('Riss in der Wand').count() === 1, 'Mangel aus dem Bautagebuch st
 ok(/Überfällig/.test(await liste.locator('.ao-gruppe').first().innerText()), 'nach Zeit gegliedert, Überfälliges oben und rot');
 ok(await zeile('Abnahme Fenster vorbereiten').count() === 1, 'Erinnerung an mich steht da');
 // + Neue Aufgabe
-await liste.getByLabel('Neue Aufgabe').fill('Statik nachfordern'); await liste.getByRole('button', { name: 'Anlegen' }).click(); await a.waitForTimeout(700);
+// ＋ neben „Meine To-dos“ (05.12.2026): kleines Fenster mit Projektwahl, ab Werk das aktuelle Projekt
+await liste.getByRole('button', { name: 'Neue To-do', exact: true }).click();
+{ const d = a.getByRole('dialog', { name: 'Neue To-do' }); await d.waitFor();
+  ok(/Musterprojekt/.test(await d.locator('.auswahlliste-knopf').innerText()), 'Neue To-do: Projekt ab Werk das aktuelle');
+  await d.getByLabel('Was ist zu tun?').fill('Statik nachfordern'); await d.getByRole('button', { name: 'Anlegen' }).click(); await a.waitForTimeout(700); }
 const auf = ((await S()).aufgabe ?? []).filter((x) => !x.geloescht);
 ok(auf.length === 1 && auf[0].werte.titel === 'Statik nachfordern' && auf[0].werte.von === ich.id && auf[0].werte.personen === ich.id && auf[0].werte.projekt === pr.id, 'Aufgabe für mich im Projekt angelegt');
 ok(await zeile('Statik nachfordern').count() === 1, 'neue Aufgabe in der Liste (ohne Datum)');
@@ -126,6 +130,13 @@ ok(await zeile('Riss in der Wand').count() === 0, 'erledigter Mangel ist weg');
   ok(await erl.count() === 1 && (((await S()).bericht_eintrag ?? []).find((x) => x.id === m)?.werte.erledigt_am ?? '').length === 10, 'Erledigte: der Mangel steht einmal unten (als To-do), mit Datum');
   await leiste.getByRole('button', { name: 'Nach Projekten' }).click(); await a.waitForTimeout(400);
   ok(await a.locator('.alles-offen .ao-kasten').count() >= 1 && await a.locator('.alles-offen .ao-zeile.kompakt').count() >= 1, 'Nach Projekten: To-dos in Kästen, Vorschläge kompakt');
+  await a.locator('.alles-offen .ao-kasten').first().getByRole('button', { name: /^Neue To-do: / }).click();
+  { const d = a.getByRole('dialog', { name: 'Neue To-do' }); await d.waitFor();
+    ok(await d.locator('.auswahlliste-knopf').count() === 0, 'Neue To-do im Kasten: Projekt steht fest (keine Wahl)');
+    await d.getByLabel('Was ist zu tun?').fill('Kasten-Aufgabe'); await d.getByLabel('Was ist zu tun?').press('Enter'); await a.waitForTimeout(600); }
+  ok(await a.locator('.alles-offen .ao-kasten').first().getByText('Kasten-Aufgabe').count() === 1, 'Neue To-do steht im Kasten');
+  { const ka = ((await S()).aufgabe ?? []).find((x) => x.werte.titel === 'Kasten-Aufgabe');   // wieder weg, damit die Zählungen unten stimmen
+    await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('aufgabe', 'loeschen', ka.id, {})] } }); await a.waitForTimeout(500); }
   await leiste.getByRole('button', { name: 'Nach Projekten' }).click(); await leiste.getByRole('button', { name: 'Erledigte' }).click(); await a.waitForTimeout(300);
 }
 console.log(`     Haken: ${dauer} ms`);
