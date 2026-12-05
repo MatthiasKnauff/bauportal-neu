@@ -60,6 +60,17 @@ services:
     image: postgres:18-alpine
     container_name: __NAME__-db
     restart: unless-stopped
+    # Umzug der Volumes (Wunsch 05.12.2026: alles heißt bauportal bzw. bauportal-test): beim ersten Start mit den neuen Volumes holt
+    # die Datenbank – bevor Postgres startet, die alte ist dann schon gestoppt – ihren Stand und die Dateien des Programms aus den
+    # bisherigen Volumes (nur lesend). Einmalig: die neue Datenbank hat dann PG_VERSION, die Dateien die Marke .umgezogen.
+    # Die alten Volumes bleiben unverändert liegen und lassen sich löschen, wenn alles da ist.
+    entrypoint:
+      - sh
+      - -c
+      - |
+        if ! find /var/lib/postgresql -name PG_VERSION | grep -q . && find /alt/datenbank -name PG_VERSION | grep -q .; then echo "Umzug: Datenbank aus dem bisherigen Volume"; cp -a /alt/datenbank/. /var/lib/postgresql/; fi
+        if [ ! -e /daten/.umgezogen ]; then if [ -n "$$(ls -A /alt/daten)" ]; then echo "Umzug: Dateien aus dem bisherigen Volume"; cp -a /alt/daten/. /daten/; fi; touch /daten/.umgezogen; fi
+        exec docker-entrypoint.sh postgres
     environment:
       POSTGRES_USER: bauportal
       POSTGRES_PASSWORD: ${DB_PASSWORT:-bauportal}
@@ -67,11 +78,15 @@ services:
       TZ: Europe/Berlin
     volumes:
       - datenbank:/var/lib/postgresql
+      - daten:/daten
+      - alt-datenbank:/alt/datenbank:ro
+      - alt-daten:/alt/daten:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U bauportal -d bauportal"]
       interval: 5s
       timeout: 5s
       retries: 20
+      start_period: 10m   # Zeit für den einmaligen Umzug
 
   # IFC-Dienst: liest IFC-Dateien für das Gebäudemodell. Nur für die App erreichbar, merkt sich nichts.
   ifcdienst:
@@ -103,6 +118,11 @@ services:
 
 volumes:
   daten:
-    name: ${VOLUME_NAME}
+    name: __NAME__
   datenbank:
-    name: ${VOLUME_NAME}-db
+    name: __NAME__-db
+  # bisherige Volumes (bis 05.12.2026 nach VOLUME_NAME aus dem Portainer-Stack benannt) – nur noch für den einmaligen Umzug gelesen
+  alt-daten:
+    name: ${VOLUME_NAME:-__NAME__-alt}
+  alt-datenbank:
+    name: ${VOLUME_NAME:-__NAME__-alt}-db
