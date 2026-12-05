@@ -29,7 +29,7 @@ export function BueroStempel() {
             <img src={`/api/bild/${String(z.werte.bild)}`} alt={String(z.werte.name ?? '')} />
             <input aria-label="Name des Stempels" value={String(z.werte.name ?? '')} disabled={!schreiben()}
               onChange={(e) => { const n = e.currentTarget.value.trim(); if (n) ausfuehren({ objekt: 'stempel', art: 'aendern', objektId: z.id, werte: { name: n } }, 'Stempel umbenennen'); }} />
-            <Show when={darf('stempel', 'loeschen')}><button type="button" class="knopf klein still" aria-label={`Stempel ${String(z.werte.name ?? '')} entfernen`}
+            <Show when={darf('stempel', 'loeschen')}><button type="button" class="knopf klein gefahr" aria-label={`Stempel ${String(z.werte.name ?? '')} entfernen`}
               onClick={() => ausfuehren({ objekt: 'stempel', art: 'loeschen', objektId: z.id }, 'Stempel entfernen')}>Entfernen</button></Show>
           </div>}</For>
         </div>

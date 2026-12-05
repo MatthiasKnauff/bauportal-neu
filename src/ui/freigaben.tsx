@@ -138,7 +138,7 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
                   <button type="button" class="knopf klein" onClick={() => ausfuehren({ objekt: 'freigabe', art: 'aendern', objektId: f.id, werte: { zurueckgezogen: f.werte.zurueckgezogen !== true } }, f.werte.zurueckgezogen === true ? 'Link wieder freigeben' : 'Link zurückziehen')}>
                     {f.werte.zurueckgezogen === true ? 'Wieder freigeben' : 'Zurückziehen'}</button>
                 </Show>
-                <Show when={darf('freigabe', 'loeschen')}><button type="button" class="knopf klein still" onClick={() => ausfuehren({ objekt: 'freigabe', art: 'loeschen', objektId: f.id }, 'Link löschen')}>Löschen</button></Show>
+                <Show when={darf('freigabe', 'loeschen')}><button type="button" class="knopf klein gefahr" onClick={() => ausfuehren({ objekt: 'freigabe', art: 'loeschen', objektId: f.id }, 'Link löschen')}>Löschen</button></Show>
               </div>
             </div>;
           }}</For>

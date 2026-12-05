@@ -1,6 +1,7 @@
 // Baustein „Unterschrift“ (wie bisher „✍ Unterschreiben“): mit Maus oder Finger zeichnen oder die gespeicherte nehmen („Meine
 // Unterschrift“ aus Mein Konto), auch für eine andere Person am Gerät (z. B. die Bieter:in in der Angebotsbesprechung).
 // Ergebnis: ein Bild auf dem Server (server/bild.ts) – gesetzt wird es als Skizzenstrich der Form „bild“ (Baustein Skizze).
+import { handy } from '../unterbau/geraet';   // am Handy immer im Vollbild (Wunsch 05.12.2026)
 import { Kartenrahmen } from './kartenrahmen';
 import { Show, createEffect, createResource, createSignal, onMount } from 'solid-js';
 import { Dialog } from './dialog';
@@ -71,7 +72,7 @@ export function UnterschriftFenster(p: { onFertig: (g: Gesetzt) => void; onZu: (
     finally { setLaeuft(false); }
   };
   return (
-    <Dialog titel="Unterschreiben" breit onAbbrechen={p.onZu} knoepfe={<>
+    <Dialog titel="Unterschreiben" breit vollbild={handy()} onAbbrechen={p.onZu} knoepfe={<>
       <button class="knopf" onClick={p.onZu}>Abbrechen</button>
       <button class="knopf haupt" disabled={laeuft()} onClick={() => void ok()}>{laeuft() ? 'Einen Moment …' : p.knopf ?? 'Weiter: Stelle antippen'}</button></>}>
       <div class="unterschrift">
@@ -112,7 +113,7 @@ export function MeineUnterschrift() {
         <div class="reihe"><button class="knopf" onClick={() => setNeu(false)}>Abbrechen</button><button class="knopf haupt" onClick={() => void speichern()}>Speichern</button></div></>}>
         <Show when={da()} fallback={<p class="still-text">Noch keine gespeichert.</p>}><img class="unterschrift-meine" src={`/api/konto/unterschrift?v=${stand()}`} alt="Meine Unterschrift" /></Show>
         <div class="reihe"><button class="knopf" onClick={() => setNeu(true)}>{da() ? 'Neu unterschreiben' : 'Unterschrift hinterlegen'}</button>
-          <Show when={da()}><button class="knopf still" onClick={() => void weg()}>Löschen</button></Show></div>
+          <Show when={da()}><button class="knopf gefahr" onClick={() => void weg()}>Löschen</button></Show></div>
       </Show>
     </Kartenrahmen>
   );

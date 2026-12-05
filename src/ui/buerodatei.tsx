@@ -61,7 +61,7 @@ export function BueroDatei(p: { name: 'logo' | 'briefbogen' }) {
         <div class="reihe">
           <input ref={eingabe} type="file" accept={a.annehmen} hidden onChange={(e) => void hoch(e.currentTarget.files?.[0])} />
           <button type="button" class="knopf" disabled={laeuft()} onClick={() => eingabe.click()}>{laeuft() ? 'Wird übernommen …' : da() ? `Anderen ${a.titel} …`.replace('Anderen Logo', 'Anderes Logo') : `${a.titel} hochladen …`}</button>
-          <Show when={da()}>{a.zusatz?.()}<button type="button" class="knopf" onClick={() => void weg()}>Entfernen</button></Show>
+          <Show when={da()}>{a.zusatz?.()}<button type="button" class="knopf gefahr" onClick={() => void weg()}>Entfernen</button></Show>
         </div>
       </Show>
     </fieldset>

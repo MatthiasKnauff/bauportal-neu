@@ -247,7 +247,7 @@ export function Planung(p: { projekt: string; version?: string; gebaeudeVersion?
           <Show when={vorlagen().length} fallback={<p>Noch keine Vorlagen.</p>}>
             <For each={vorlagen()}>{(v) => <div class="pa-vs"><span><b>{String(v.werte.name ?? '')}</b></span>
               <button type="button" class="knopf klein" disabled={!geb()} onClick={() => vorlageLaden(v)}>Laden</button>
-              <Show when={darf('planvorlage', 'loeschen')}><button type="button" class="knopf klein still" aria-label={`Vorlage „${String(v.werte.name ?? '')}“ löschen`} onClick={() => ausfuehren({ objekt: 'planvorlage', art: 'loeschen', objektId: v.id }, 'Vorlage löschen')}>Löschen</button></Show>
+              <Show when={darf('planvorlage', 'loeschen')}><button type="button" class="knopf klein gefahr" aria-label={`Vorlage „${String(v.werte.name ?? '')}“ löschen`} onClick={() => ausfuehren({ objekt: 'planvorlage', art: 'loeschen', objektId: v.id }, 'Vorlage löschen')}>Löschen</button></Show>
             </div>}</For>
           </Show>
         </Dialog>
