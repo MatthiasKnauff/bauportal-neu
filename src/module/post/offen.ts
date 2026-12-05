@@ -88,7 +88,7 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
   const aus: OffenPunkt[] = [], w = q.werte ?? {}, verzugAb = w.verzugAb ?? RUEGE_AB;
   const firma = (id: unknown) => (id ? q.name('kontakt', String(id)) : '');
   for (const a of q.aufgaben) {
-    if (a.werte.erledigt === true) continue;
+    if (a.werte.erledigt === true || a.werte.zurueckgelegt === true) continue;
     const an = String(a.werte.personen ?? '').split(',').filter(Boolean), von = String(a.werte.von ?? '');
     const meins = an.includes(q.ich.id) || (!an.length && von === q.ich.id), warte = von === q.ich.id && an.length > 0 && !an.includes(q.ich.id);
     if (!meins && !warte) continue;

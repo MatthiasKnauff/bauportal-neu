@@ -2253,7 +2253,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .ao-spalte { border: 1px solid var(--rand); border-radius: calc(12 * var(--px) * var(--rund)); padding: calc(10 * var(--px)) calc(12 * var(--px)); background: var(--flaeche); display: flex; flex-direction: column; gap: calc(6 * var(--px)); min-width: 0; }
 .ao-spalte-kopf { margin: 0; font-size: calc(15 * var(--px)); display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 calc(8 * var(--px)); }
 .ao-spalte-kopf small { font-weight: 400; font-size: .8em; }
-.ao-todos.ziel, .zutun-todos.ziel, .korb-liste.ziel { outline: 2px dashed var(--akzent); outline-offset: -4px; background: var(--akzent-hell); }
+.ao-spalte.ziel, .zutun-todos.ziel, .korb-liste.ziel { outline: 2px dashed var(--akzent); outline-offset: -4px; background: var(--akzent-hell); }
 .ao-zeile.ziehbar { cursor: grab; }
 .ao-rueber { flex: none; border: 1px solid var(--rand); background: none; border-radius: calc(999 * var(--px)); width: calc(26 * var(--px)); height: calc(26 * var(--px)); color: var(--text-still); cursor: pointer; line-height: 1; }
 .ao-rueber:hover { color: var(--akzent); border-color: var(--akzent); }

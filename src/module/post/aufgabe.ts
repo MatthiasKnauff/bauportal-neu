@@ -9,9 +9,9 @@ const titel = (e: Werte) => String(e.titel ?? '').trim().split('\n')[0]!.slice(0
 /** Für wen die Aufgabe ist: die gewählten Personen, ohne Wahl wer sie angelegt hat. */
 export const aufgabeFuer = (e: Werte): string[] => { const p = String(e.personen ?? '').split(',').filter(Boolean); return p.length ? p : e.von ? [String(e.von)] : []; };
 
-/** Soll eine Erinnerung warten? null: keine (ohne Fälligkeit oder erledigt). */
+/** Soll eine Erinnerung warten? null: keine (ohne Fälligkeit, erledigt oder zurück bei den Vorschlägen – dort steht der Vorschlag selbst). */
 export function aufgabeErinnerung(e: Werte, projekt: string): { betreff: string; text: string; faellig: string } | null {
-  if (!e.faellig || e.erledigt === true) return null;
+  if (!e.faellig || e.erledigt === true || e.zurueckgelegt === true) return null;
   return { faellig: String(e.faellig), betreff: `Aufgabe fällig: ${titel(e).slice(0, 80)}`,
     text: [`${projekt ? `${projekt} – ` : ''}${titel(e)}`, `Fällig am ${tag(e.faellig)}`, String(e.notiz ?? '').trim()].filter(Boolean).join('\n') };
 }

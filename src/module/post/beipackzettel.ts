@@ -124,6 +124,9 @@ export const aufgabe: ObjektModell = {
     { name: 'von', titel: 'Angelegt von', art: 'verweis', ziel: 'benutzer', spalte: true, breite: 160, gruppe: 'Herkunft' },
     // aus einem Vorschlag in „Alles offen“ herübergezogen (module/post/todo.ts): Schlüssel, Ziel und Haken des Vorschlags (JSON)
     { name: 'herkunft', titel: 'Aus dem Vorschlag', art: 'text', verborgen: true, grenze: 2000 },
+    // zurück zu den Vorschlägen gezogen (Wunsch 05.12.2026): nicht erledigt, nicht gelöscht – die To-do ruht, der Vorschlag steht wieder links;
+    // zieht man ihn erneut herüber, kommt dieselbe To-do mit ihren Notizen zurück
+    { name: 'zurueckgelegt', titel: 'Zurück bei den Vorschlägen', art: 'ja_nein', verborgen: true },
   ],
 };
 

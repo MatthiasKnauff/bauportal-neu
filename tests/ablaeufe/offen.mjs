@@ -80,6 +80,20 @@ const vorschlaege = liste.locator('section[aria-label="Vorschläge"]'), todos = 
 ok(await vorschlaege.locator('.ao-zeile', { hasText: 'Riss in der Wand' }).count() === 1 && await todos.locator('.ao-zeile', { hasText: 'Riss in der Wand' }).count() === 0, 'Mangel steht links bei den Vorschlägen');
 await vorschlaege.locator('.ao-zeile', { hasText: 'Riss in der Wand' }).locator('.ao-rueber').click(); await a.waitForTimeout(500);
 ok(await vorschlaege.locator('.ao-zeile', { hasText: 'Riss in der Wand' }).count() === 0 && await todos.locator('.ao-zeile', { hasText: 'Riss in der Wand' }).count() === 1, '→: der Mangel ist jetzt eine To-do (rechts), links weg');
+// zurückziehen (Wunsch 05.12.2026): per Drag & Drop nach links – weder erledigt noch gelöscht, der Vorschlag steht wieder links
+await todos.locator('.ao-zeile', { hasText: 'Riss in der Wand' }).dragTo(vorschlaege); await a.waitForTimeout(500);
+const rissAufgabe = async () => ((await S()).aufgabe ?? []).find((x) => /Riss in der Wand/.test(String(x.werte.titel)));
+ok(await vorschlaege.locator('.ao-zeile', { hasText: 'Riss in der Wand' }).count() === 1 && await todos.locator('.ao-zeile', { hasText: 'Riss in der Wand' }).count() === 0
+  && (await rissAufgabe())?.werte.zurueckgelegt === true && !(await rissAufgabe())?.geloescht && (await rissAufgabe())?.werte.erledigt !== true, 'Drag & Drop nach links: zurück bei den Vorschlägen – nicht erledigt, nicht gelöscht');
+// und per Drag & Drop wieder herüber: dieselbe To-do kommt zurück
+const vorher = (await rissAufgabe()).id;
+await vorschlaege.locator('.ao-zeile', { hasText: 'Riss in der Wand' }).dragTo(todos); await a.waitForTimeout(500);
+ok(await todos.locator('.ao-zeile', { hasText: 'Riss in der Wand' }).count() === 1 && (await rissAufgabe()).id === vorher && !(await rissAufgabe()).werte.zurueckgelegt
+  && ((await S()).aufgabe ?? []).filter((x) => /Riss in der Wand/.test(String(x.werte.titel))).length === 1, 'Drag & Drop nach rechts: dieselbe To-do wieder da (keine zweite)');
+// ← an der To-do geht auch, Strg+Z holt sie wieder
+await todos.locator('.ao-zeile', { hasText: 'Riss in der Wand' }).getByRole('button', { name: /Zurück zu den Vorschlägen/ }).click(); await a.waitForTimeout(400);
+ok(await vorschlaege.locator('.ao-zeile', { hasText: 'Riss in der Wand' }).count() === 1, '←: zurück bei den Vorschlägen');
+await vorschlaege.locator('.ao-zeile', { hasText: 'Riss in der Wand' }).locator('.ao-rueber').click(); await a.waitForTimeout(500);
 // Haken an der To-do: erledigt auch den Mangel
 const t0 = Date.now(); await todos.locator('.ao-zeile', { hasText: 'Riss in der Wand' }).locator('.ao-haken').click(); const dauer = Date.now() - t0; await a.waitForTimeout(600);
 ok(((await S()).bericht_eintrag ?? []).find((x) => x.id === m)?.werte.erledigt === true, 'Haken an der To-do erledigt den Mangel im Bautagebuch');
