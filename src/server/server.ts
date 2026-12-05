@@ -85,7 +85,9 @@ declare module 'fastify' {
 
 export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   const { db, register } = e;
-  const app = Fastify({ trustProxy: true, bodyLimit: 2 * 1024 * 1024 });
+  // maxParamLength: die Kennung einer Datei in /wopi/files/:f (Projekt + Pfad, Base64) wird schnell über 100 Zeichen lang – ab Werk
+  // fand der Router die Route dann nicht und die Startseite antwortete (Bauportal Office: „Unautorisierter WOPI-Host“, 05.12.2026)
+  const app = Fastify({ trustProxy: true, bodyLimit: 2 * 1024 * 1024, maxParamLength: 2048 });
   // jede Server-Stelle merken – die Verwaltung zeigt sie unter „Aufbau“
   const routen: string[] = [];
   app.addHook('onRoute', (r) => { if (r.url.startsWith('/api/') || r.url === '/health') for (const m of [r.method].flat()) if (m !== 'HEAD') routen.push(`${m} ${r.url}`); });

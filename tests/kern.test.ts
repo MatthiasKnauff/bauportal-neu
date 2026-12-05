@@ -849,6 +849,8 @@ test('Server: Einrichtungsassistent, Anmeldung, Kennwort, Befehle, gefilterter L
   const { db, weg } = await frischeDb();
   const app = await baueServer({ db, register, version: 'v-test', umgebung: 'test' });
   try {
+    // lange Platzhalter (z. B. Kennung einer Datei für Bauportal Office, Projekt + Pfad in Base64): die Route wird gefunden (05.12.2026)
+    assert.equal((await app.inject({ method: 'GET', url: '/api/bild/' + 'x'.repeat(600) })).statusCode, 401, 'lange Kennung trifft die Route');
     const adresse = await app.listen({ host: '127.0.0.1', port: 0 });
     const ruf = async (pfad: string, o: { body?: unknown; cookie?: string } = {}) => {
       const r = await fetch(adresse + pfad, {
