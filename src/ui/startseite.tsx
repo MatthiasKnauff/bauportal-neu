@@ -210,8 +210,10 @@ export function Startseite(p: { name: string; apps: StartApp[]; projekt?: string
     const zu = () => setOffen(null);
     const raus = (a: string) => ordnerSetzen(inOrdner(ordner(), a, null), `„${titelVon(a)}“ aus dem Ordner`);
     // die Apps im Ordner so groß wie die Kacheln auf der Startseite (Breite der Ordner-Kachel), bis zu drei nebeneinander
-    const n = q.o.apps.filter((a) => stueck(a)).length, spalten = n <= 3 ? Math.max(1, n) : n === 4 ? 2 : 3;
-    const kachel = offen()!.el.offsetWidth, breite = spalten * kachel + (spalten - 1) * 8 + 2 * 20 + 2;
+    // nie mehr Spalten, als nebeneinander passen (am Handy sonst zu schmal, die Namen brachen Silbe für Silbe – 05.12.2026)
+    const kachel = offen()!.el.offsetWidth, passen = Math.max(1, Math.floor((innerWidth - 20 - 2 * 20 - 2 + 8) / (kachel + 8)));
+    const n = q.o.apps.filter((a) => stueck(a)).length, spalten = Math.min(passen, n <= 3 ? Math.max(1, n) : n === 4 ? 2 : 3);
+    const breite = spalten * kachel + (spalten - 1) * 8 + 2 * 20 + 2;
     return <Schwebefenster titel={q.o.titel} onZu={zu} unter={offen()!.el} passend breite={breite}
       fuss={einrichten() ? <div class="reihe"><button type="button" class="knopf klein still" onClick={() => { zu(); ordnerSetzen(ordner().filter((o) => o.id !== q.o.id), `Ordner „${q.o.titel}“ aufgelöst`); }}>Ordner auflösen</button></div> : undefined}>
       <div class="st-ordner-auf" style={{ '--spalten': spalten }}>

@@ -63,5 +63,22 @@ ok((await S()).zutun_regel.find((z) => z.werte.regel === 'skonto')?.werte.umfang
   const e1 = await post(befehl('zutun_eigen', 'anlegen', crypto.randomUUID(), { benutzer: ich.id, regel: 'wiki', wie: 'aus' }));
   const r = await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('zutun_eigen', 'anlegen', crypto.randomUUID(), { benutzer: ich.id, regel: 'wiki', wie: 'mail' })] } });
   ok(e1 && /schon eine eigene Einstellung/.test(await r.text()), 'zweite eigene Abweichung für dieselbe Art abgelehnt'); }
+// Pipeline am Server (05.12.2026): neue Punkte auf „Mail“ in einer wartenden Mail je Person; umgestellt → neu gerechnet, leer → gelöscht
+{ const ich = (await S()).benutzer.find((b) => b.werte.name === 'Matthias');
+  await post(befehl('benutzer', 'aendern', ich.id, { email: 'mk@buero.example' }));
+  const rgM = (await S()).zutun_regel.find((z) => z.werte.regel === 'maengel');
+  await post(befehl('zutun_regel', 'aendern', rgM.id, { wie: 'mail', umfang: 'alle', projekte: 'alle', fuer: '' }));
+  const lauf = async () => (await a.request.post(B + '/api/offen/melden')).json();
+  await lauf();   // zum ersten Mal: was da ist, gilt als bekannt
+  const tb = crypto.randomUUID();
+  await post(befehl('tagesbericht', 'anlegen', tb, { projekt: pr.id, datum: new Date().toLocaleDateString('sv') }),
+    befehl('bericht_eintrag', 'anlegen', crypto.randomUUID(), { projekt: pr.id, bericht: tb, art: 'mangel', text: 'Pipeline-Mangel am Fenster' }));
+  await lauf();
+  const wartet = () => S().then((o) => (o.nachricht ?? []).filter((n) => !n.geloescht && n.werte.quelle === `offen|${ich.id}` && n.werte.stand === 'wartet'));
+  const w1 = await wartet();
+  ok(w1.length === 1 && /Pipeline-Mangel/.test(String(w1[0].werte.text)), 'neuer Mangel auf „Mail“: eine wartende Mail im Postausgang');
+  await post(befehl('zutun_regel', 'aendern', rgM.id, { wie: 'liste' })); await lauf();
+  ok((await wartet()).length === 0, 'auf „nur Liste“ umgestellt: die wartende Mail ist wieder weg');
+  await post(befehl('zutun_regel', 'aendern', rgM.id, { wie: 'meldung', umfang: 'todos' })); }
 ok(!fehler.length, 'keine JS-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
 await br.close();

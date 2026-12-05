@@ -6,7 +6,8 @@ import { Show, onCleanup, onMount, type JSX } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { merken } from '../unterbau/speicher';
 
-interface Lage { x: number; y: number; b?: number; h?: number }
+/** hg: Höhe, an der Ecke gezogen (05.12.2026 – vorher „h“, gemerkt auch ohne Ziehen; das alte gilt nicht mehr) */
+interface Lage { x: number; y: number; b?: number; hg?: number }
 
 export function Schwebefenster(p: { titel: string; onZu: () => void; children: JSX.Element; schluessel?: string; breite?: number; hoehe?: number; kopfZusatz?: JSX.Element;
   unter?: HTMLElement;   // öffnet sich direkt unter diesem Element (z. B. unter dem Projektnamen) – die Größe bleibt gemerkt
@@ -24,10 +25,11 @@ export function Schwebefenster(p: { titel: string; onZu: () => void; children: J
   const gemerkt = (): Lage => {
     try { return JSON.parse(localStorage.getItem(merk) ?? '') as Lage; } catch { const b = p.breite ?? 460; return { x: Math.max(20, innerWidth - b - 40), y: 90 }; }
   };
-  const speichern = () => {
+  /** groesse: an der Ecke gezogen – dann auch Breite und Höhe; sonst nur, wo das Fenster steht */
+  const speichern = (groesse = false) => {
     if (p.passend) return;
-    const r = feld.getBoundingClientRect();
-    merken(merk, { x: Math.round(r.left), y: Math.round(r.top), b: Math.round(r.width), h: Math.round(r.height) });
+    const r = feld.getBoundingClientRect(), alt = gemerkt();
+    merken(merk, { x: Math.round(r.left), y: Math.round(r.top), b: groesse ? Math.round(r.width) : alt.b, hg: groesse ? Math.round(r.height) : alt.hg });
   };
   const setzen = (x: number, y: number) => {
     feld.style.left = `${Math.max(0, Math.min(innerWidth - 120, x))}px`;
@@ -58,13 +60,19 @@ export function Schwebefenster(p: { titel: string; onZu: () => void; children: J
   onMount(() => {
     const l: Lage = p.passend ? { x: 0, y: 0 } : gemerkt();
     feld.style.width = `${Math.min(innerWidth - 20, l.b ?? p.breite ?? 460)}px`;
-    if (!p.passend && (l.h ?? p.hoehe)) feld.style.height = `${Math.min(innerHeight - 20, (l.h ?? p.hoehe)!)}px`;
+    if (!p.passend && (l.hg ?? p.hoehe)) feld.style.height = `${Math.min(innerHeight - 20, (l.hg ?? p.hoehe)!)}px`;
     if (p.unter) { const r = p.unter.getBoundingClientRect(); setzen(Math.min(r.left, innerWidth - feld.offsetWidth - 10), r.bottom + 4); }
     else setzen(Math.min(l.x, innerWidth - 140), l.y);
     document.addEventListener('keydown', taste, true);
     // Größe an der Ecke geändert (CSS resize): merken
     if (p.passend) return;
-    const ro = new ResizeObserver(() => { if (feld.isConnected) speichern(); });
+    // Größe an der Ecke geändert: nur merken, solange jemand mit der Maus zieht – sonst merkte sich das Fenster die Höhe seines Inhalts,
+    // und ein kürzerer Inhalt beim nächsten Mal hatte Leerraum unten (05.12.2026)
+    let zieht = false;
+    const los = () => { zieht = false; };
+    feld.addEventListener('pointerdown', (e) => { const r = feld.getBoundingClientRect(); zieht = e.clientX > r.right - 20 && e.clientY > r.bottom - 20; });   // nur an der Ecke
+    addEventListener('pointerup', los); onCleanup(() => removeEventListener('pointerup', los));
+    const ro = new ResizeObserver(() => { if (feld.isConnected && zieht) speichern(true); });
     ro.observe(feld); onCleanup(() => ro.disconnect());
   });
   onCleanup(() => document.removeEventListener('keydown', taste, true));

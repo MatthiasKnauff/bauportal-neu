@@ -3,14 +3,13 @@
 // Gerechnet wird in module/post/offen.ts – hier nur, woher die Einträge kommen und wie sie aussehen.
 import { erledigen as todoErledigen, erledigte, herkunftLesen, teilen, uebernehmen as todoUebernehmen, zuruecklegen } from '../module/post/todo';
 import { HONORAR_EINSTELLUNG_ID } from '../module/honorar/beipackzettel';
-import { planStandLesen } from '../module/dateien/planname';
 import type { Werte } from '../kern/modell';
 import type { Zeile } from '../kern/befehl';
 import { For, Show, createEffect, createMemo, createSignal, type JSX } from 'solid-js';
 import { verzeichnisDrucken } from './druck';
 import { allesOffen, nachZeit, naechste, passtFilter, OFFEN_FILTER, OFFEN_WORT, type OffenPunkt } from '../module/post/offen';
 import { punktWie, spaeterBis, ZUTUN_REGELN, type RegelStand } from '../module/post/zutun';
-import { ausPlaenen, offenFuer, regelnVon, type OffenDaten } from '../module/post/quellen';
+import { ausPlaenen, offenFuer, planversandAus, regelnVon, type OffenDaten } from '../module/post/quellen';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { Zeichen } from './baukasten/zeichen';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgleich';
@@ -76,9 +75,7 @@ export function offenePunkte(projekt?: string | null, roh = false, regeln?: Reco
     const auftraege = lebende('lv').filter((l) => l.werte.projekt === pr && !l.werte.archiviert).reduce((s, l) => { const z = lvZahlen(l.id); return s + (z.auftrag ? z.stand.aktuell : 0); }, 0);
     return auftraege ? [{ projekt: pr, id: k.id, auftraege, budget: k.ergebnis.kg300 + k.ergebnis.kg400 }] : [];
   }) : [];
-  // Pläne nicht versendet: Stand der letzten Einlesung je Projekt gegen die Planversandliste
-  const plaeneOffen = an('planversand') && darf('planversand', 'lesen') ? im(lebende('plan_projekt')).map((s) => ({ projekt: String(s.werte.projekt), id: s.id, plaene: planStandLesen(s.werte.plaene),
-    versendet: new Set(lebende('planversand').filter((v) => v.werte.projekt === s.werte.projekt).flatMap((v) => String(v.werte.dateien ?? '').split('\n').filter(Boolean))) })) : [];
+  const plaeneOffen = an('planversand') && darf('planversand', 'lesen') ? planversandAus({ lebende }, projekt ?? null) : [];
   return offenFuer(offenDaten(), { ...ausPlaenen(plaene, heute()), budget, plaene: plaeneOffen,
     nachreichen: darf('bauvorlage', 'lesen') ? nachzureichen(projekt) : [], urlaubOffen: darf('zeit_person', 'schreiben') ? urlaubOffen() : [] }, { projekt, roh, rg });
 }

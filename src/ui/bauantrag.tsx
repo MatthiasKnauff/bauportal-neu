@@ -1,6 +1,7 @@
 // App Bauantrag in der Oberfläche (wie bisher): Schritte als Abfolge oben, je Schritt die Angaben mit Herkunft. Jede Angabe steht dort, wo
 // sie hingehört (Antrag, Projekt, Adressen, Konto, Büro) – geändert wird sie dort, mit denselben Bausteinen wie überall (Feldeingabe,
 // Detailkarte-Raster, Auswahlliste). Leere Felder zeigen, was die Quellen vorschlagen (wie das Erben). Gerechnet: module/bauantrag/antrag.ts.
+import { nachreichenAus } from '../module/post/quellen';
 import { For, Show, createEffect, createMemo, createResource, createSignal, on, onCleanup, useContext, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { gilt, type Feld, type Wert } from '../kern/modell';
@@ -15,7 +16,7 @@ import { dateiWaehlen } from './baukasten/dateiwahl';
 import { mailSchreiben } from './versand';
 import { base64 } from './baukasten/dateiwahl';
 import { BUERO_ID, KONTO_FELDER } from '../module/verwaltung/beipackzettel';
-import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung, ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { projektId, mitProjektordner, OHNE_ORDNER } from './projekt';
@@ -130,13 +131,9 @@ const vorgaengeDesPlans = () => {
 const beginnVon = (id: string) => vorgaengeDesPlans().find((z) => z.id === id)?.termin.anfang;
 
 /** Für „Alles offen“: Bauvorlagen „wird nachgereicht“ mit ihrer Frist (die Leistung im Bauzeitenplan des jeweiligen Projekts). */
+/** Bauvorlagen „wird nachgereicht“ (für „Alles offen“) – dieselbe Rechnung wie am Server (module/post/quellen.ts); Bezug: der gültige Plan, sonst der erste */
 export function nachzureichen(nurProjekt?: string | null) {
-  return lebende('bauvorlage').filter((b) => b.werte.stand === 'nachgereicht' && (!nurProjekt || b.werte.projekt === nurProjekt)).map((b) => {
-    const pr = String(b.werte.projekt ?? ''), pv = planVersionen(pr).find((x) => x.werte.gueltig) ?? planVersionen(pr)[0];
-    const beginn = (id: string) => (pv ? planDerVersion(pv.id).zeilen.find((z) => z.id === id)?.termin.anfang : undefined);
-    return { id: b.id, projekt: pr, frist: nachFrist(b.werte, beginn), titel: BAUVORLAGEN.find((x) => x.schluessel === b.werte.schluessel)?.titel ?? 'Bauvorlage',
-      liefert: b.werte.liefert ? String(sicht.kontakt?.[String(b.werte.liefert)]?.werte.name ?? '') : '', antrag: String(sicht.version?.[String(b.werte.version)]?.werte.name ?? '') };
-  });
+  return nachreichenAus({ lebende, name: verweisname }, (pr) => { const pv = planVersionen(pr).find((x) => x.werte.gueltig) ?? planVersionen(pr)[0]; return pv ? planDerVersion(pv.id) : undefined; }, nurProjekt ?? null);
 }
 
 function bauvorlagenStand(p: Mitte) {

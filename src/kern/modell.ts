@@ -44,6 +44,7 @@ export interface Feld {
   klein?: boolean;         // Text wird in Kleinbuchstaben gespeichert (z. B. Anmeldename)
   umkreis?: string;        // bei Ort: das Feld mit der PLZ – dann lässt sich „im Umkreis von 30 km um die Baustelle“ filtern
   grenze?: number;         // höchstens so viele Zeichen (ab Werk Text 300, langer Text 20000) – mehr nur für Daten, die das Programm selbst führt (z. B. Formularfelder eines Vordrucks)
+  nurLesen?: boolean;      // steht in der Karte, lässt sich aber nicht ändern (z. B. „Angelegt von“ – wer es angelegt hat, 05.12.2026)
   verborgen?: boolean;     // führt das Programm selbst (z. B. die Reihenfolge) – steht in keiner Karte
   nurMit?: string;         // Feld gilt nur, wenn es das im Büro gibt (Merkmal, z. B. „ki_extern“: eine externe KI ist eingerichtet) – sonst steht es nirgends
   einheit?: string;        // bei art = zahl: Feld mit der Einheit dieser Menge – die Tabelle zeigt dann unten die Summe der gezeigten Zeilen

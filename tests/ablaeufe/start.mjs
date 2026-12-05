@@ -106,11 +106,17 @@ ok(!(await h.locator('.kopf-status').isVisible()), 'Kopf am Handy: Punkt nur bei
 const p0 = await ht('a:adressen').boundingBox();
 await h.mouse.move(p0.x + 20, p0.y + 20); await h.mouse.down(); await h.waitForTimeout(600); await h.mouse.up();
 ok(await h.locator('.st-einrichten').count() === 1, 'Handy: lange drücken → einrichten');
+ok(await h.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1) && (await h.locator('.st-knoepfe').boundingBox()).width <= 390, 'Handy beim Einrichten: Knöpfe passen in die Breite, nichts rutscht seitlich (05.12.2026)');
 await ht('a:adressen').getByRole('button', { name: 'Größe ändern' }).click(); await h.waitForTimeout(400);
 ok((await raster('start_handy'))?.items.find((x) => x.i === 'a:adressen')?.gr === 'b', 'Handy: ⤢ macht die Kachel breit – eigene Einrichtung fürs Handy');
 ok((await ht('a:adressen').boundingBox()).width > 300, '… und sie ist breit');
 await h.getByRole('button', { name: 'Fertig', exact: true }).click();
 ok(await ht('a:dateien').count() === 1, 'Handy: „nur am Handy“ ist hier zu sehen');
+{ const o = h.locator('.st-teil[data-id^="o:"]').first();
+  if (await o.count()) { await o.locator('button').first().click(); await h.waitForTimeout(400);
+    const k = await h.locator('.st-ordner-app').first().boundingBox();
+    ok(k && k.width >= 140 && await h.locator('.schwebefenster').evaluate((f) => f.getBoundingClientRect().right <= innerWidth), `Handy: Ordner mit nicht zu schmalen Apps (${Math.round(k?.width ?? 0)} px)`);
+    await h.locator('.schwebefenster').getByRole('button', { name: 'Fenster schließen' }).click(); } }
 await h.screenshot({ path: '/tmp/pruef/start-handy.png', fullPage: true });
 // ↶ am Handy oben im Kopf (wie bisher): Zahl der Schritte, Tippen öffnet die Schritte
 const undo = h.locator('.kopf .kopf-undo');

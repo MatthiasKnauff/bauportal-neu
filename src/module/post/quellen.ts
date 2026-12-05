@@ -7,6 +7,8 @@ import { anwenden, regelnFuer, wertVon, type RegelStand } from './zutun';
 import { wikiStand } from '../wiki/wiki';
 import { laufendAm } from '../bautagebuch/soll';
 import type { Plan } from '../bauzeitenplan/plan';
+import { planStandLesen } from '../dateien/planname';
+import { BAUVORLAGEN, nachFrist } from '../bauantrag/antrag';
 
 type Z = { id: string; werte: Werte };
 export interface OffenDaten {
@@ -31,6 +33,21 @@ export function ausPlaenen(plaene: { projekt: string; plan: Plan }[], heute: str
     return t && !t.gruppe && t.anfang ? [{ projekt: pr, id: v.id, name: String(v.werte.name ?? ''), gewerk: String(v.werte.gewerk ?? ''), firma: String(v.werte.firma ?? ''), anfang: String(t.anfang) }] : [];
   }));
   return { verzug: laufend, laufend, leistungen };
+}
+
+/** Pläne nicht versendet: Stand der letzten Einlesung je Projekt gegen die Planversandliste (Browser und Server gleich) */
+export function planversandAus(d: Pick<OffenDaten, 'lebende'>, projekt: string | null): NonNullable<OffenQuellen['plaene']> {
+  return d.lebende('plan_projekt').filter((s) => !projekt || s.werte.projekt === projekt).map((s) => ({ projekt: String(s.werte.projekt), id: s.id, plaene: planStandLesen(s.werte.plaene),
+    versendet: new Set(d.lebende('planversand').filter((v) => v.werte.projekt === s.werte.projekt).flatMap((v) => String(v.werte.dateien ?? '').split('\n').filter(Boolean))) }));
+}
+/** Bauvorlagen „wird nachgereicht“ mit ihrer Frist (Bezug: Beginn einer Leistung im gültigen Bauzeitenplan) */
+export function nachreichenAus(d: Pick<OffenDaten, 'lebende' | 'name'>, plan: (projekt: string) => Plan | undefined, projekt: string | null): NonNullable<OffenQuellen['nachreichen']> {
+  return d.lebende('bauvorlage').filter((b) => b.werte.stand === 'nachgereicht' && (!projekt || b.werte.projekt === projekt)).map((b) => {
+    const pr = String(b.werte.projekt ?? ''), pl = plan(pr);
+    const beginn = (id: string) => pl?.zeilen.find((z) => z.id === id)?.termin.anfang;
+    return { id: b.id, projekt: pr, frist: nachFrist(b.werte, beginn), titel: BAUVORLAGEN.find((x) => x.schluessel === b.werte.schluessel)?.titel ?? 'Bauvorlage',
+      liefert: b.werte.liefert ? d.name('kontakt', String(b.werte.liefert)) : '', antrag: b.werte.version ? d.name('version', String(b.werte.version)) : '' };
+  });
 }
 
 /** Alle Punkte – roh (ohne Regeln) oder so, wie diese Person sie sieht. projekt: nur dieses Projekt. */

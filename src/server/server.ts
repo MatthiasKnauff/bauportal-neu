@@ -307,7 +307,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   abmeldenRouten(app, { db, register, nachBefehlen: () => void verteilen() });
   rundmailRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   planErinnerungRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
-  offenMeldenStarten({ db, register, umgebung: e.umgebung, nachBefehlen: () => void verteilen() });
+  offenMeldenStarten(app, { db, register, umgebung: e.umgebung, nachBefehlen: () => void verteilen(), nurAngemeldet });
   partnerRouten(app, { db, register, nachBefehlen: () => void verteilen(), uiVerzeichnis: e.uiVerzeichnis });
   pdfeditorRouten(app, { db, register, umgebung: e.umgebung, nachBefehlen: () => void verteilen(), nurAngemeldet, officeOeffnen });
   postfachRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });

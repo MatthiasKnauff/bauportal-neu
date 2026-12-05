@@ -1009,6 +1009,8 @@ details.feldgruppe > summary { cursor: pointer; font-weight: 600; padding: calc(
 .st-hinweis { flex: 1; min-width: 0; }
 .st-handy .st-gruss h1 { font-size: calc(21 * var(--px)); } .st-handy .st-hinweis { order: 3; flex-basis: 100%; }
 .st-knoepfe { display: inline-flex; align-items: center; gap: calc(6 * var(--px)); margin-left: auto; align-self: center; }
+/* am Handy (05.12.2026): die Knöpfe beim Einrichten zwei je Zeile über die ganze Breite – vorher eine Reihe breiter als der Bildschirm, die Seite rutschte seitlich */
+.st-handy .st-knoepfe { display: grid; grid-template-columns: 1fr 1fr; width: 100%; margin-left: 0; order: 2; } .st-handy .st-knoepfe > .knopf { min-width: 0; white-space: normal; }
 .kopf-rund.st-rund { border-color: var(--rand-stark); color: var(--text); font-size: calc(17 * var(--px)); font-weight: 700; }
 .kopf-rund.st-rund:disabled { opacity: .35; cursor: default; }
 .st-raster { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: var(--st-zeile); gap: var(--st-luecke); touch-action: pan-y; }

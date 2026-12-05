@@ -2,7 +2,7 @@
 // Person „Alles offen“ – mit derselben Rechnung wie der Browser (module/post/quellen.ts) und mit ihren Rechten (alsBenutzer). Neue Punkte
 // der Arten auf „Mail“ kommen gebündelt als eine Mail in den Postausgang (verschickt wie alles über die zentrale Versandstelle, die
 // zugleich die Windows-Meldung schickt); Arten auf „Meldung“ als Windows-Meldung (Web-Push, wenn im Büro an). Was schon da war, als die
-// Person zum ersten Mal gerechnet wurde, gilt als bekannt – es kommt keine Flut. Budget, Planversand und Bauvorlagen rechnet nur der Browser.
+// Person zum ersten Mal gerechnet wurde, gilt als bekannt – es kommt keine Flut. Nur „Budget überschritten“ rechnet allein der Browser.
 // Der Testserver legt die Mails nur an (die Versandstelle schickt dort nichts) und schickt keine Meldungen.
 import { randomUUID } from 'node:crypto';
 import type { Befehl } from '../kern/befehl';
@@ -12,9 +12,10 @@ import { benennen } from '../kern/druck';
 import type { Werte } from '../kern/modell';
 import { alsBenutzer, SYSTEM, tabelle, type Absender, type Db } from './db';
 import { werteAus } from './druck';
-import { ALLES_GESEHEN, regelAnmelden, vorgangAusfuehren } from './protokoll';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { Ablehnung, ALLES_GESEHEN, regelAnmelden, vorgangAusfuehren } from './protokoll';
 import { planLaden } from './bauzeitenplan';
-import { ausPlaenen, offenFuer, regelnVon, stufeVon, type OffenDaten } from '../module/post/quellen';
+import { ausPlaenen, nachreichenAus, offenFuer, planversandAus, regelnVon, stufeVon, type OffenDaten } from '../module/post/quellen';
 import { punktWie } from '../module/post/zutun';
 import { teilen } from '../module/post/todo';
 import { OFFEN_WORT, type OffenPunkt } from '../module/post/offen';
@@ -24,10 +25,10 @@ import { pushAn, pushSenden } from './webpush';
 type Z = { id: string; werte: Werte };
 const OBJEKTE = ['zutun_regel', 'zutun_eigen', 'zutun_zustand', 'zutun_projekt', 'projektteam', 'benutzer', 'projekt', 'projekt_mitglied', 'tagesbericht', 'aufgabe', 'bericht_eintrag',
   'postvorgang', 'nachricht', 'rechnung', 'nachtrag', 'angebot', 'lv', 'akquise', 'personal_frist', 'personal_person', 'zeit_antrag', 'honorar_auftrag', 'honorar_rechnung', 'eingang',
-  'vordruck', 'wiki_eintrag', 'wiki_pruefung', 'version', 'kontakt'];
+  'vordruck', 'wiki_eintrag', 'wiki_pruefung', 'version', 'kontakt', 'plan_projekt', 'planversand', 'bauvorlage'];
 const RECHTE = ['rechnung:schreiben', 'nachtrag:schreiben', 'angebot:lesen', 'lv:lesen', 'akquise:lesen', 'personal_frist:lesen', 'personal_person:lesen', 'honorar_auftrag:lesen',
-  'honorar_rechnung:lesen', 'vordruck:schreiben', 'wiki_pruefung:schreiben', 'vorgang:lesen'];
-const PLAN_ARTEN = ['terminruege', 'verzug', 'vergabe', 'firma', 'tagesbericht', 'termine'];
+  'honorar_rechnung:lesen', 'vordruck:schreiben', 'wiki_pruefung:schreiben', 'vorgang:lesen', 'planversand:lesen', 'bauvorlage:lesen'];
+const PLAN_ARTEN = ['terminruege', 'verzug', 'vergabe', 'firma', 'tagesbericht', 'termine', 'nachreichen'];
 
 /** Alles, was eine Person sehen darf – einmal geladen, mit ihren Rechten */
 async function datenVon(db: Db, register: Modulregister, wer: Absender): Promise<{ d: OffenDaten; versionen: Z[] }> {
@@ -70,7 +71,10 @@ export async function offenMeldenLauf(db: Db, register: Modulregister, umgebung:
       const plaene = d.darf('vorgang', 'lesen') && (stufen || laut.some((s) => PLAN_ARTEN.includes(s.key)))
         ? (await Promise.all(versionen.map(async (v) => { try { return { projekt: String(v.werte.projekt), plan: (await planLaden(db, register, wer, v.id)).plan }; } catch { return null; } }))).filter((x): x is NonNullable<typeof x> => !!x)
         : [];
-      const punkte = offenFuer(d, ausPlaenen(plaene, d.heute), { rg }).filter((x) => x.ziel.objekt !== 'aufgabe' && x.art !== 'warte');   // eigene To-dos erinnern schon selbst (Fälligkeit)
+      const planVon = new Map(plaene.map((x) => [x.projekt, x.plan]));
+      const dazu = { ...ausPlaenen(plaene, d.heute), plaene: rg.planversand?.an && d.darf('planversand', 'lesen') ? planversandAus(d, null) : [],
+        nachreichen: d.darf('bauvorlage', 'lesen') ? nachreichenAus(d, (pr) => planVon.get(pr), null) : [] };   // Budget rechnet nur der Browser (Kostenermittlung, LV-Zahlen)
+      const punkte = offenFuer(d, dazu, { rg }).filter((x) => x.ziel.objekt !== 'aufgabe' && x.art !== 'warte');   // eigene To-dos erinnern schon selbst (Fälligkeit)
       // Pipeline (05.12.2026): eine wartende Mail je Person im Postausgang; bei jedem Durchgang – auch gleich nach einer Änderung an den
       // Einstellungen – neu gerechnet: was nicht mehr auf „Mail“ steht oder erledigt ist, fällt heraus; ist nichts mehr übrig, wird sie gelöscht
       const da = new Map((await db.query('select key, nachricht from kern_offen_gemeldet where benutzer = $1', [wer.id])).rows.map((z) => [String(z.key), z.nachricht ? String(z.nachricht) : null]));
@@ -103,7 +107,7 @@ export async function offenMeldenLauf(db: Db, register: Modulregister, umgebung:
   return befehle.length;
 }
 
-export function offenMeldenStarten(e: { db: Db; register: Modulregister; umgebung: string; nachBefehlen: () => void }): void {
+export function offenMeldenStarten(app: FastifyInstance, e: { db: Db; register: Modulregister; umgebung: string; nachBefehlen: () => void; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
   let laeuft = false, nochmal = false;
   const lauf = async (): Promise<void> => {
     if (laeuft) { nochmal = true; return; } laeuft = true;
@@ -115,6 +119,12 @@ export function offenMeldenStarten(e: { db: Db; register: Modulregister; umgebun
   const gleich = () => { clearTimeout(bald); bald = setTimeout(() => void lauf(), 3000); bald.unref(); };
   for (const o of ['zutun_regel', 'zutun_eigen', 'zutun_projekt', 'zutun_zustand', 'projektteam', 'projekt_mitglied', 'aufgabe', 'bericht_eintrag', 'postvorgang', 'rechnung', 'nachtrag'])
     regelAnmelden(o, 'offenmelden', { async nach() { gleich(); return []; } });
+  // gleich jetzt rechnen (Administrator:innen; die Abläufe prüfen damit die Pipeline)
+  app.post('/api/offen/melden', { preHandler: e.nurAngemeldet }, async (req) => {
+    if (!req.benutzer?.admin) throw new Ablehnung('Nur für Administrator:innen');
+    while (laeuft) await new Promise((r) => setTimeout(r, 100));
+    laeuft = true; try { const n = await offenMeldenLauf(e.db, e.register, e.umgebung); if (n) e.nachBefehlen(); return { befehle: n }; } finally { laeuft = false; }
+  });
   setInterval(() => void lauf(), 15 * 60000).unref();
   setTimeout(() => void lauf(), 60000).unref();
 }

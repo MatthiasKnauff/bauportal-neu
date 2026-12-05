@@ -123,7 +123,7 @@ export const postvorgang: ObjektModell = {
     { name: 'einleitung', titel: 'Einleitung im Schreiben an die Firma', art: 'langtext', gruppe: 'Schreiben an die Firma' },
     { name: 'frist', titel: 'Frist (bis wann)', art: 'datum', spalte: true, breite: 110, gruppe: 'Folgen' },
     { name: 'erledigt', titel: 'Erledigt', art: 'ja_nein', spalte: true, breite: 80, gruppe: 'Folgen' },
-    { name: 'von', titel: 'Festgehalten von', art: 'verweis', ziel: 'benutzer', spalte: true, breite: 160, gruppe: 'Herkunft' },
+    { name: 'von', titel: 'Festgehalten von', art: 'verweis', ziel: 'benutzer', nurLesen: true, spalte: true, breite: 160, gruppe: 'Herkunft' },
     { name: 'pdf', titel: 'Als PDF', art: 'text', spalte: true, breite: 200, gruppe: 'Herkunft' },
   ],
 };
@@ -145,7 +145,7 @@ export const aufgabe: ObjektModell = {
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', inListe: true, breite: 220, gruppe: 'Aufgabe' },
     { name: 'personen', titel: 'Für wen', art: 'mehrfach', ziel: 'benutzer', teams: true, inListe: true, breite: 200, gruppe: 'Aufgabe' },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Aufgabe' },
-    { name: 'von', titel: 'Angelegt von', art: 'verweis', ziel: 'benutzer', spalte: true, breite: 160, gruppe: 'Herkunft' },
+    { name: 'von', titel: 'Angelegt von', art: 'verweis', ziel: 'benutzer', nurLesen: true, spalte: true, breite: 160, gruppe: 'Herkunft' },
     // aus einem Vorschlag in „Alles offen“ herübergezogen (module/post/todo.ts): Schlüssel, Ziel und Haken des Vorschlags (JSON)
     { name: 'herkunft', titel: 'Aus dem Vorschlag', art: 'text', verborgen: true, grenze: 2000 },
     // zurück zu den Vorschlägen gezogen (Wunsch 05.12.2026): nicht erledigt, nicht gelöscht – die To-do ruht, der Vorschlag steht wieder links;
