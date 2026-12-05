@@ -10,6 +10,8 @@ interface Lage { x: number; y: number; b?: number; h?: number }
 
 export function Schwebefenster(p: { titel: string; onZu: () => void; children: JSX.Element; schluessel?: string; breite?: number; hoehe?: number; kopfZusatz?: JSX.Element;
   unter?: HTMLElement;   // öffnet sich direkt unter diesem Element (z. B. unter dem Projektnamen) – die Größe bleibt gemerkt
+  /** so groß wie der Inhalt (Breite aus „breite“, Höhe nach Inhalt) – nichts gemerkt, keine Ecke zum Ziehen (z. B. App-Ordner der Startseite) */
+  passend?: boolean;
   ohneKreuz?: boolean;   // ohne × oben (geschlossen wird unten, z. B. „Schließen“)
   /** ohne eigenen Kopf: der Kopf der Karte darin (.karte-kopf, sonst ihre Reiterzeile) ist der Griff – sonst stünde der Titel doppelt (z. B. abgedockte Details) */
   kopfAusInhalt?: boolean;
@@ -23,6 +25,7 @@ export function Schwebefenster(p: { titel: string; onZu: () => void; children: J
     try { return JSON.parse(localStorage.getItem(merk) ?? '') as Lage; } catch { const b = p.breite ?? 460; return { x: Math.max(20, innerWidth - b - 40), y: 90 }; }
   };
   const speichern = () => {
+    if (p.passend) return;
     const r = feld.getBoundingClientRect();
     merken(merk, { x: Math.round(r.left), y: Math.round(r.top), b: Math.round(r.width), h: Math.round(r.height) });
   };
@@ -53,20 +56,21 @@ export function Schwebefenster(p: { titel: string; onZu: () => void; children: J
     if ((vor && b.vor) || (nach && b.nach)) { e.preventDefault(); e.stopPropagation(); b.schritt(vor ? -1 : 1); }
   };
   onMount(() => {
-    const l = gemerkt();
+    const l: Lage = p.passend ? { x: 0, y: 0 } : gemerkt();
     feld.style.width = `${Math.min(innerWidth - 20, l.b ?? p.breite ?? 460)}px`;
-    if (l.h ?? p.hoehe) feld.style.height = `${Math.min(innerHeight - 20, (l.h ?? p.hoehe)!)}px`;
+    if (!p.passend && (l.h ?? p.hoehe)) feld.style.height = `${Math.min(innerHeight - 20, (l.h ?? p.hoehe)!)}px`;
     if (p.unter) { const r = p.unter.getBoundingClientRect(); setzen(Math.min(r.left, innerWidth - feld.offsetWidth - 10), r.bottom + 4); }
     else setzen(Math.min(l.x, innerWidth - 140), l.y);
     document.addEventListener('keydown', taste, true);
     // Größe an der Ecke geändert (CSS resize): merken
+    if (p.passend) return;
     const ro = new ResizeObserver(() => { if (feld.isConnected) speichern(); });
     ro.observe(feld); onCleanup(() => ro.disconnect());
   });
   onCleanup(() => document.removeEventListener('keydown', taste, true));
   // Im Portal: das Fenster liegt über der Seite und erbt nichts von der Stelle, an der es geöffnet wird (z. B. aus der Kopfleiste)
   return (
-    <Portal><div class="schwebefenster" classList={{ 'kopf-aus-inhalt': !!p.kopfAusInhalt }} ref={feld} role="dialog" aria-label={p.titel} onPointerDown={p.kopfAusInhalt ? ziehen : undefined}>
+    <Portal><div class="schwebefenster" classList={{ 'kopf-aus-inhalt': !!p.kopfAusInhalt, passend: !!p.passend }} ref={feld} role="dialog" aria-label={p.titel} onPointerDown={p.kopfAusInhalt ? ziehen : undefined}>
       <Show when={!p.kopfAusInhalt}><div class="schwebefenster-kopf" onPointerDown={ziehen} title="Am Kopf ziehen, um das Fenster zu verschieben – an der Ecke unten rechts die Größe ändern">
         <strong>{p.titel}</strong>{p.kopfZusatz}
         <Show when={p.blaettern}>{(b) => <>

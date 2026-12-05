@@ -69,6 +69,7 @@ await a.getByRole('button', { name: 'Ordner-Vorschlag' }).click(); await a.waitF
 await teil('o:v1').click();   // beim Einrichten: Klick auf den Ordner öffnet ihn
 const auf = a.getByRole('list', { name: 'Ordner Projekt' });
 ok(await auf.getByRole('listitem').filter({ hasText: 'Bautagebuch' }).count() === 1, 'Klick öffnet den Ordner darunter mit seinen Apps');
+ok(await a.locator('.schwebefenster').evaluate((f) => f.scrollHeight <= f.clientHeight + 1 && f.getBoundingClientRect().height - f.querySelector('.st-ordner-auf').getBoundingClientRect().height < 140), 'Ordner so groß wie nötig – ohne Leerraum unten (05.12.2026)');
 await auf.getByRole('button', { name: 'Bautagebuch aus dem Ordner' }).click(); await a.waitForTimeout(500);
 ok(await teil('a:bautagebuch').count() === 1 && !(await raster()).ordner[0].apps.includes('a:bautagebuch'), '✕ nimmt eine App heraus – sie liegt wieder auf der Startseite');
 await a.getByLabel('Name des Ordners').fill('Baustelle'); await a.getByLabel('Name des Ordners').press('Enter'); await a.waitForTimeout(400);

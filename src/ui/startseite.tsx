@@ -212,7 +212,7 @@ export function Startseite(p: { name: string; apps: StartApp[]; projekt?: string
     // die Apps im Ordner so groß wie die Kacheln auf der Startseite (Breite der Ordner-Kachel), bis zu drei nebeneinander
     const n = q.o.apps.filter((a) => stueck(a)).length, spalten = n <= 3 ? Math.max(1, n) : n === 4 ? 2 : 3;
     const kachel = offen()!.el.offsetWidth, breite = spalten * kachel + (spalten - 1) * 8 + 2 * 20 + 2;
-    return <Schwebefenster titel={q.o.titel} onZu={zu} unter={offen()!.el} schluessel={`startordner${spalten}`} breite={breite}
+    return <Schwebefenster titel={q.o.titel} onZu={zu} unter={offen()!.el} passend breite={breite}
       fuss={einrichten() ? <div class="reihe"><button type="button" class="knopf klein still" onClick={() => { zu(); ordnerSetzen(ordner().filter((o) => o.id !== q.o.id), `Ordner „${q.o.titel}“ aufgelöst`); }}>Ordner auflösen</button></div> : undefined}>
       <div class="st-ordner-auf" style={{ '--spalten': spalten }}>
       <Show when={einrichten()}>
