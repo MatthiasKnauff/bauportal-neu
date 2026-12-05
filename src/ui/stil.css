@@ -2916,3 +2916,4 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .filter-vorschlaege li.filter-vorschlaege-kopf:hover { background: none; }
 /* Suchwörter markiert – überall gleich (Bautagebuch-Suche, Baudaten) */
 mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
+.mitte-3d-hinweis { margin: 0 0 calc(6 * var(--px)); }

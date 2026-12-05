@@ -1,6 +1,7 @@
 // Assistent-Logik: aus wenigen Antworten zum Gebäude (Art, Größe, Bauweise) ein erstes, grobes Gebäudemodell schätzen –
 // Geschosse und die großen Bauteile mit Mengen. Alles daraus trägt die Marke „geschätzt“ und wird ersetzt,
 // sobald ein Plan (IFC) eingelesen ist. Reine Rechnung ohne Datenbank: läuft auf dem Server und in den Tests.
+import { SEITEN } from '../../kern/massenmodell';   // angenommenes Seitenverhältnis des Grundrisses (Länge : Breite) – dasselbe im 3D
 import type { Werte } from '../../kern/modell';
 import { gebaeude } from './beipackzettel';
 
@@ -23,7 +24,6 @@ const ART: Record<string, { nutz: number; fenster: number; innenwand: number; ho
 };
 const NEIGUNG: Record<string, number> = { sattel: 35, walm: 30, pult: 12 };
 const DECKE = 0.35;        // Deckenaufbau zwischen Raumhöhe und Geschosshöhe in m
-const SEITEN = 1.5;        // angenommenes Seitenverhältnis des Grundrisses (Länge : Breite)
 const DG_ANTEIL = 0.7;     // nutzbarer Anteil eines ausgebauten Dachgeschosses
 const STAFFEL_ANTEIL = 0.7; // Grundfläche eines Staffelgeschosses (zurückgesetzt) im Verhältnis zum Geschoss darunter
 

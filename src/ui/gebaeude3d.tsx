@@ -5,7 +5,8 @@ import type { Zeile } from '../kern/befehl';
 import { BAUTEILARTEN } from '../module/gebaeudemodell/beipackzettel';
 import type { Mitte } from './baukasten/anpassung';
 import { Ansicht3d, type Faerbung, type Netz } from './baukasten/ansicht3d';
-import { sicht } from './unterbau/abgleich';
+import { lebende, sicht } from './unterbau/abgleich';
+import { massenmodell } from '../kern/massenmodell';
 import { ruf } from './unterbau/api';
 
 const ARTFARBE: Record<string, string> = {
@@ -28,8 +29,14 @@ export const netzDerVersion = (version: () => string) =>
 export function Gebaeude3d(p: Mitte) {
   const version = () => String(p.fest().version ?? '');
   const [netz] = netzDerVersion(version);
+  // ohne Plan (Assistent, Baukasten): das Massenmodell aus Geschossen und Bauteilen der Version (kern/massenmodell) – anklickbar wie das aus dem IFC
+  const masse = createMemo(() => {
+    const gs = lebende('geschoss').filter((g) => g.werte.version === version());
+    return massenmodell(gs.map((g) => ({ kennung: g.id, name: String(g.werte.name ?? ''), ebene: Number(g.werte.ebene ?? 0), hoehe: Number(g.werte.hoehe ?? 0), flaeche: Number(g.werte.flaeche ?? 0) })),
+      p.alle().map((z) => ({ kennung: String(z.werte.kennung || z.id), art: String(z.werte.art ?? ''), geschoss: z.werte.geschoss ? String(z.werte.geschoss) : null, menge: Number(z.werte.menge ?? 0) })));
+  });
   const nachKennung = createMemo(() => new Map(p.alle().filter((z) => z.werte.kennung).map((z) => [String(z.werte.kennung), z])));
-  const bt = (k: string): Zeile | undefined => nachKennung().get(k);
+  const bt = (k: string): Zeile | undefined => nachKennung().get(k) ?? (k ? p.alle().find((z) => z.id === k) : undefined);
   // Strg-Klick wählt dazu – in die Auswahl der Ansicht (wie Strg in der Tabelle): unten die Leiste mit „Gemeinsam bearbeiten …“
   const kennungVon = (id: string | null | undefined) => (id ? String(sicht.bauteil?.[id]?.werte.kennung ?? '') : '');
   const gewaehlt = () => {
@@ -74,10 +81,12 @@ export function Gebaeude3d(p: Mitte) {
       <Show when={netz.state !== 'errored'} fallback={<p class="still-text">{String((netz.error as Error)?.message ?? 'Die 3D-Ansicht lässt sich nicht laden.')}</p>}>
         <Show when={netz()} keyed fallback={
           <Show when={netz.state === 'ready'} fallback={<p class="still-text">3D-Ansicht wird geladen …</p>}>
-            <div class="leer-seite">
+            <Show when={masse()} keyed fallback={<div class="leer-seite">
               <h2>Noch keine 3D-Ansicht</h2>
-              <p class="still-text">Die 3D-Ansicht entsteht aus dem Plan: „IFC einlesen“ im Menüband. Nach dem Einlesen rechnet der IFC-Dienst sie nebenher – sie erscheint dann hier von selbst.</p>
-            </div>
+              <p class="still-text">Die 3D-Ansicht entsteht aus dem Plan: „IFC einlesen“ im Menüband, oder aus dem Assistenten bzw. dem Baukasten, sobald es Geschosse mit Fläche und Höhe gibt.</p>
+            </div>}>{(m) => <>
+              <p class="still-text klein-text mitte-3d-hinweis">Massenmodell aus Geschossen und Bauteilen (Rechteck 1,5 : 1, wie geschätzt) – die genaue Form kommt mit dem Plan („IFC einlesen“).</p>
+              <Ansicht3d netz={m} faerbungen={faerbungen} gewaehlt={gewaehlt} onWahl={wahl} info={info} zeigen={zeigen} umgebung={projekt() ? umgebung : undefined} /></>}</Show>
           </Show>}>
           {(n) => <Ansicht3d netz={n} faerbungen={faerbungen} gewaehlt={gewaehlt} onWahl={wahl} info={info} zeigen={zeigen} umgebung={projekt() ? umgebung : undefined} />}
         </Show>
