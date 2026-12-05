@@ -2,7 +2,7 @@
 // für wen, für welche Projekte (meine/alle) und ab welcher Schwelle. Das Büro stellt sie ein (Verwaltung → Zu-tun-Regeln), jede:r
 // kann für sich abweichen (Mein Konto); einzelne Punkte lassen sich je Person „später“ zeigen oder ausblenden.
 // Reine Rechnung – im Browser und in den Tests gleich.
-import { personenVon } from '../../kern/personen';
+import { ausgenommen, personenVon } from '../../kern/personen';
 import type { Werte } from '../../kern/modell';
 import type { OffenPunkt } from './offen';
 import { datumPlus } from '../../kern/datum';
@@ -43,7 +43,7 @@ export type Wie = 'aus' | 'liste' | 'meldung' | 'mail';
 const WIE: Wie[] = ['aus', 'liste', 'meldung', 'mail'];
 /** wie: aus · nur Liste · Meldung (Windows über Edge) · Mail – Meldung und Mail stehen zusätzlich in der Liste (Entscheidung 05.12.2026).
  *  umfang: Meldung/Mail zu allen Ereignissen der Art oder nur zu den übernommenen (meine To-dos – ab Werk, Entscheidung 05.12.2026). an = wie ≠ aus. */
-export interface RegelStand { key: string; an: boolean; wie: Wie; umfang: 'alle' | 'todos'; wert: number | null; fuer: string[]; projekte: 'meine' | 'alle'; eigen: boolean }
+export interface RegelStand { key: string; an: boolean; wie: Wie; umfang: 'alle' | 'todos'; wert: number | null; fuer: string[]; ohne: string[]; projekte: 'meine' | 'alle'; eigen: boolean }
 type Z = { id: string; werte: Werte };
 const zahl = (x: unknown) => (x == null || x === '' || !Number.isFinite(Number(x)) ? null : Math.max(0, Math.min(365, Math.round(Number(x)))));
 const wieAus = (w: Werte): Wie | null => (WIE.includes(w.wie as Wie) ? w.wie as Wie : typeof w.an === 'boolean' ? (w.an ? 'liste' : 'aus') : null);
@@ -62,9 +62,9 @@ export function regelnFuer(buero: Z[], eigene: Z[], k: { teams: Z[]; benutzer: Z
     const w = b.get(r.key) ?? {}, x = e.get(r.key) ?? {};
     const wie = wieAus(w) ?? (r.an ? 'meldung' : 'aus');
     const s: RegelStand = { key: r.key, an: wie !== 'aus', wie, umfang: w.umfang === 'alle' ? 'alle' : 'todos', wert: r.schwelle ? (zahl(w.wert) ?? r.schwelle.wert) : null,
-      fuer: fuerAufloesen(w, k), projekte: w.projekte === 'meine' ? 'meine' : 'alle', eigen: false };
+      fuer: fuerAufloesen(w, k), ohne: ausgenommen(w.fuer, (id) => k.teams.find((x) => x.id === id)?.werte), projekte: w.projekte === 'meine' ? 'meine' : 'alle', eigen: false };
     const xw = wieAus(x);
-    if (xw) { s.wie = xw; s.an = xw !== 'aus'; if (s.an) s.fuer = []; s.eigen = true; }
+    if (xw) { s.wie = xw; s.an = xw !== 'aus'; if (s.an) { s.fuer = []; s.ohne = []; } s.eigen = true; }
     if (x.umfang === 'alle' || x.umfang === 'todos') { s.umfang = x.umfang; s.eigen = true; }
     if (r.schwelle && zahl(x.wert) != null) { s.wert = zahl(x.wert); s.eigen = true; }
     if (x.projekte === 'alle' || x.projekte === 'meine') { s.projekte = x.projekte; s.eigen = true; }
@@ -103,7 +103,7 @@ export function anwenden(punkte: OffenPunkt[], rg: Record<string, RegelStand>, o
     if (p.projekt && o.stufe?.(p.projekt) === 'aus' && p.ziel.objekt !== 'aufgabe') return false;   // Projekt-Regler „aus“: nur die eigenen To-dos bleiben
     const s = p.regel ? rg[p.regel] : undefined;
     if (s) {
-      if (!s.an || (s.fuer.length && !s.fuer.includes(o.ich))) return false;
+      if (!s.an || (s.fuer.length && !s.fuer.includes(o.ich)) || s.ohne.includes(o.ich)) return false;   // „für“ leer = alle Beteiligten, durchgestrichen = nicht
       if (s.projekte === 'meine' && p.projekt && !o.meine(p.projekt)) return false;
       const r = R.get(p.regel!);
       if (r?.schwelle?.vorher && p.faellig && p.faellig > plusTage(o.heute, s.wert ?? 0)) return false;

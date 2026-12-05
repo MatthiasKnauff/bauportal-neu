@@ -33,7 +33,11 @@ ok(await t.locator('tr.art').count() > 0, 'aufgeklappt: Arten von Einträgen');
 await a.getByRole('radio', { name: 'Verwaltung' }).click();
 await t.getByRole('radiogroup', { name: 'Mitarbeiter:in: Ablage & Server' }).getByRole('radio', { name: 'sehen' }).click(); await a.waitForTimeout(400);
 // Ausnahme für Anna: Kontakte nicht ändern
-await a.getByRole('radio', { name: 'Wer darf was?' }).click();
+// klein unter den Reitern (kein eigener Reiter mehr, 05.12.2026): eine Person wählen
+await a.getByRole('radio', { name: 'Rollen × Rechte' }).click();
+ok(await a.getByRole('radio', { name: 'Wer darf was?' }).count() === 0, 'kein eigener Reiter für Ausnahmen');
+await a.getByRole('button', { name: /^Ausnahme für/ }).click(); await a.getByRole('option', { name: /^Anna/ }).click(); await a.waitForTimeout(300);
+ok(await t.locator('thead th').count() === 2, 'Ausnahme: nur die eine Person als Spalte');
 // Adressen ist noch aufgeklappt (bleibt beim Wechsel der Ansicht)
 await t.getByRole('checkbox', { name: 'Anna: Kontakte ändern' }).click(); await a.waitForTimeout(400);
 ok(await t.locator('.ausnahme').count() >= 1, 'Ausnahme für Anna markiert');

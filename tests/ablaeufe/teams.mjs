@@ -51,5 +51,12 @@ ok((await S()).zutun_regel.find((z) => z.werte.regel === 'skonto')?.werte.umfang
   ok(String((await S()).zutun_regel.find((z) => z.werte.regel === 'skonto')?.werte.fuer) === `t:${t}`, 'für: Team gewählt – gespeichert als Team');
   await fuer.locator('.personenwahl-mitglied').first().click(); await a.waitForTimeout(500);
   ok(String((await S()).zutun_regel.find((z) => z.werte.regel === 'skonto')?.werte.fuer).includes(`,-${leute[0].id}`) && await fuer.locator('.personenwahl-mitglied.ohne').count() === 1, 'Person im Team angeklickt: ausgenommen, durchgestrichen'); }
+// gewählter Knopf in der Mitte: NICHT (durchgestrichen), ✕ nimmt heraus (05.12.2026)
+{ const fuer = zeile.getByRole('group', { name: 'für Personen und Teams' });
+  await fuer.locator('.personenwahl-chip').first().locator('button').first().click(); await a.waitForTimeout(500);
+  const w = String((await S()).zutun_regel.find((z) => z.werte.regel === 'skonto')?.werte.fuer);
+  ok(w.split(',').includes(`-t:${t}`) && await fuer.locator('.personenwahl-chip.nicht').count() === 1, 'Team-Knopf in der Mitte angeklickt: NICHT – ' + w);
+  await fuer.locator('.personenwahl-chip.nicht .personenwahl-weg').click(); await a.waitForTimeout(500);
+  ok(!String((await S()).zutun_regel.find((z) => z.werte.regel === 'skonto')?.werte.fuer).includes(t), '✕ nimmt das Team heraus'); }
 ok(!fehler.length, 'keine JS-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
 await br.close();

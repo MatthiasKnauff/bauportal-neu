@@ -3638,6 +3638,7 @@ test('Personen mit Teams (05.12.2026): Personen, Teams, Ausnahmen – die eine S
   const k = await import('../src/kern/personen');
   const team = (id: string) => (id === 'tA' ? { leitung: 'u1', mitglieder: 'u2,u3' } : undefined);
   assert.deepEqual(k.personenVon('u9,t:tA,-u2', team).sort(), ['u1', 'u3', 'u9']);
-  assert.deepEqual(k.personenTeile('u9,t:tA,-u2'), { personen: ['u9'], teams: ['tA'], ohne: ['u2'] });
+  assert.deepEqual(k.personenTeile('u9,t:tA,-u2,-t:tB'), { personen: ['u9'], teams: ['tA'], ohne: ['u2'], ohneTeams: ['tB'] });
   assert.deepEqual(k.personenVon('', team), []);
+  assert.deepEqual(k.personenVon('u1,u3,u9,-t:tA', team), ['u9'], 'NICHT Team: seine Leute fallen heraus');
 });

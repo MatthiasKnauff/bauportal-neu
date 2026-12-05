@@ -4,6 +4,8 @@
 // (je Gerät gemerkt), dann alle. Jede Person steht nur im ersten passenden Abschnitt.
 // Stellschraube teams (Feld „teams“, z. B. „Für wen“): ein Team bleibt als Team stehen – wer später dazukommt, ist dabei; seine Leute stehen
 // darunter, ein Klick nimmt eine Person aus (durchgestrichen wie bei den Filtern), noch einer nimmt sie wieder auf. Ohne: das Team setzt seine Leute ein.
+// Mit teams heißt ein gewählter Knopf, in der Mitte angeklickt, NICHT (durchgestrichen, 05.12.2026) – ✕ nimmt ihn heraus; bei wenigen Leuten
+// wechselt ein Klick: nicht gewählt → gewählt → nicht (durchgestrichen) → nicht gewählt.
 import { For, Show, createMemo, type JSX } from 'solid-js';
 import { Auswahlliste, type Option } from './auswahlliste';
 import { lebende, sicht, verweisname } from '../unterbau/abgleich';
@@ -38,31 +40,45 @@ export function PersonenWahl(p: { id: string; titel: string; wert: string; gespe
   };
   const weg = (id: string) => p.onWert(roh().filter((x) => x !== id).join(','));
   const ohne = (id: string) => p.onWert((teile().ohne.includes(id) ? roh().filter((x) => x !== OHNE + id) : [...roh(), OHNE + id]).join(','));
-  const gewaehlteTeams = createMemo(() => teile().teams.map((id) => teams().find((t) => t.id === id) ?? { id, titel: verweisname('projektteam', id), leute: [] as string[] }));
+  /** NICHT umschalten: x (Person oder „t:Team“) ↔ „-x“ an derselben Stelle */
+  const nicht = (x: string) => p.onWert(roh().map((y) => (y === x ? OHNE + x : y === OHNE + x ? x : y)).join(','));
+  const team = (id: string) => teams().find((t) => t.id === id) ?? { id, titel: verweisname('projektteam', id), leute: [] as string[] };
+  const gewaehlteTeams = createMemo(() => teile().teams.map(team));
+  const nichtTeams = createMemo(() => teile().ohneTeams.map(team));
+  // durchgestrichene Personen, die nicht unter einem gewählten Team stehen (die stehen dort)
+  const nichtPersonen = createMemo(() => { const unter = new Set(gewaehlteTeams().flatMap((t) => t.leute)); return teile().ohne.filter((id) => !unter.has(id)); });
+  const wenigeKlick = (id: string) => (drin().has(id) ? (p.teams ? nicht(id) : weg(id)) : teile().ohne.includes(id) ? weg(OHNE + id) : setzen([...drin(), id]));
+  const chip = (x: string, titel: string, istNicht: boolean) => <span class="personenwahl-chip" classList={{ nicht: istNicht }}>
+    <button type="button" role="checkbox" aria-checked={istNicht ? 'mixed' : 'true'} class="aktiv" disabled={p.gesperrt || !p.teams}
+      title={istNicht ? 'NICHT – Klick: wieder gemeint' : 'Klick: NICHT (durchgestrichen)'} onClick={() => nicht(x)}>{titel}</button>
+    <button type="button" class="personenwahl-weg" disabled={p.gesperrt} aria-label={`${titel} herausnehmen`} title="Herausnehmen" onClick={() => weg(istNicht ? OHNE + x : x)}>✕</button>
+  </span>;
   // Abschnitte: Teams · Meine Leute · Am Projekt beteiligt · Oft gewählt · Alle (wer schon gewählt ist, fehlt)
   const optionen = createMemo((): Option[] => {
-    const frei = leute().filter((b) => !drin().has(b.wert)), schon = new Set<string>(), aus = (gruppe: string, ids: string[]) => {
+    const frei = leute().filter((b) => !drin().has(b.wert) && !teile().ohne.includes(b.wert)), schon = new Set<string>(), aus = (gruppe: string, ids: string[]) => {
       const s = new Set(ids); const r = frei.filter((b) => s.has(b.wert) && !schon.has(b.wert)).map((b) => ({ ...b, gruppe })); r.forEach((b) => schon.add(b.wert)); return r; };
     const meine = liste(sicht.benutzer?.[ich().id]?.werte.meine_leute);
     const projekt = String(p.zusammenhang?.projekt ?? '');
     const beteiligt = projekt ? lebende('projekt_mitglied').filter((m) => m.werte.projekt === projekt).map((m) => String(m.werte.benutzer)) : [];
     const oft = Object.entries(holen<Record<string, number>>(OFT, {})).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([i]) => i);
-    return [...teams().filter((t) => (p.teams ? !teile().teams.includes(t.id) : t.leute.some((i) => !drin().has(i)))).map((t) => ({ wert: `team:${t.id}`, titel: `${t.titel} (${t.leute.length})`, gruppe: p.teams ? 'Teams' : 'Teams – alle einsetzen' })),
+    return [...teams().filter((t) => (p.teams ? !teile().teams.includes(t.id) && !teile().ohneTeams.includes(t.id) : t.leute.some((i) => !drin().has(i)))).map((t) => ({ wert: `team:${t.id}`, titel: `${t.titel} (${t.leute.length})`, gruppe: p.teams ? 'Teams' : 'Teams – alle einsetzen' })),
       ...aus('Meine Leute', meine), ...aus('Am Projekt beteiligt', beteiligt), ...aus('Oft gewählt', oft), ...aus('Alle', frei.map((b) => b.wert))];
   });
   const viele = () => leute().length > PERSONEN_VIELE;
   return (
     <div class="auswahl personenwahl" classList={{ klein: !!p.klein }} role="group" id={p.id} aria-label={p.titel}>
-      <Show when={viele()} fallback={<For each={leute()}>{(o) => <button type="button" role="checkbox" aria-checked={drin().has(o.wert)} classList={{ aktiv: drin().has(o.wert) }} disabled={p.gesperrt}
-        onClick={() => (drin().has(o.wert) ? weg(o.wert) : setzen([...drin(), o.wert]))}>{o.titel}</button>}</For>}>
-        <For each={leute().filter((o) => drin().has(o.wert))}>{(o) => <button type="button" role="checkbox" aria-checked="true" class="aktiv" disabled={p.gesperrt} title="Herausnehmen"
-          onClick={() => weg(o.wert)}>{o.titel} ✕</button>}</For>
+      <Show when={viele()} fallback={<For each={leute()}>{(o) => <button type="button" role="checkbox" aria-checked={drin().has(o.wert) ? 'true' : teile().ohne.includes(o.wert) ? 'mixed' : 'false'}
+        classList={{ aktiv: drin().has(o.wert) || teile().ohne.includes(o.wert), nicht: teile().ohne.includes(o.wert) }} disabled={p.gesperrt}
+        title={p.teams ? 'Klick: gewählt → NICHT (durchgestrichen) → nicht gewählt' : undefined} onClick={() => wenigeKlick(o.wert)}>{o.titel}</button>}</For>}>
+        <For each={leute().filter((o) => drin().has(o.wert))}>{(o) => chip(o.wert, o.titel, false)}</For>
+        <For each={nichtPersonen()}>{(id) => chip(id, verweisname('benutzer', id), true)}</For>
       </Show>
       <For each={gewaehlteTeams()}>{(t) => <span class="personenwahl-team">
-        <button type="button" role="checkbox" aria-checked="true" class="aktiv" disabled={p.gesperrt} title="Team herausnehmen" onClick={() => weg(TEAM + t.id)}>👥 {t.titel} ✕</button>
+        {chip(TEAM + t.id, `👥 ${t.titel}`, false)}
         <For each={t.leute}>{(id) => <button type="button" class="personenwahl-mitglied" classList={{ ohne: teile().ohne.includes(id) }} disabled={p.gesperrt}
           aria-pressed={!teile().ohne.includes(id)} title={teile().ohne.includes(id) ? 'Wieder dabei' : 'Ausnehmen'} onClick={() => ohne(id)}>{verweisname('benutzer', id)}</button>}</For>
       </span>}</For>
+      <For each={nichtTeams()}>{(t) => chip(TEAM + t.id, `👥 ${t.titel}`, true)}</For>
       <Show when={!p.gesperrt && (viele() || teams().length)}>
         <Auswahlliste titel={`${p.titel}: hinzufügen`} aussehen="chip" platzhalter={viele() ? '＋ Person oder Team …' : '＋ Team …'} wert={null}
           optionen={viele() ? optionen() : optionen().filter((o) => o.wert.startsWith('team:'))} onWert={nimm} />

@@ -1,7 +1,7 @@
 // Verwaltung → Rollen & Rechte (Entscheidung 28.11.2026, verglichen mit dem bisherigen Bauportal):
 // - Rollen × Rechte: je Rolle und App „an · nur lesen · aus“, aufklappbar je Art von Eintrag sehen · ändern · löschen; „Alle Projekte sehen“
-// - Wer darf was?: Personen × dieselben Zeilen – ein Klick ist eine Ausnahme nur für diese Person (＋ zusätzlich, − entzogen), stimmt sie
-//   wieder mit der Rolle überein, verschwindet sie
+// - Ausnahme für eine Person (klein unter den Reitern, selten nötig – 05.12.2026, vorher Reiter „Wer darf was?“): dieselben Zeilen für diese
+//   eine Person – ein Klick ist eine Ausnahme nur für sie (＋ zusätzlich, − entzogen), stimmt sie wieder mit der Rolle überein, verschwindet sie
 // - Verwaltung: je Rolle und Bereich „– · sehen · ändern“ (Zugänge: „neu setzen“) – dieselben Knöpfe stehen als „Wer darf hier hinein?“
 //   oben auf jeder Seite der Verwaltung
 // Rollen lassen sich anlegen (als Kopie einer vorhandenen), umbenennen (Karte) und löschen, solange niemand sie hat.
@@ -116,13 +116,15 @@ export function WerDarfHier(p: { bereich: string }) {
 }
 
 // ---------- die Seite ----------
-type Sicht = 'rollen' | 'personen' | 'verwaltung';
+type Sicht = 'rollen' | 'verwaltung';
 // „＋ Rolle“ steht in der Menüleiste (Gruppe Neu) wie jedes Anlegen – der Dialog dazu hier unten
 const [neu, setNeu] = createSignal(false);
 export const RECHTE_KNOEPFE = () => (istAdmin() ? [{ titel: 'Rolle', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => setNeu(true) }] : []);
 
 export function Rechte() {
   const [sichtArt, setSicht] = createSignal<Sicht>('rollen');
+  // Ausnahmen für eine Person (wie bisher ＋/−): selten nötig – kein eigener Reiter, klein unter den Reitern, eine Person auf einmal (05.12.2026)
+  const [person, setPerson] = createSignal<string | null>(null);
   const [auf, setAuf] = createSignal(new Set<string>());
   const umschalten = (id: string) => setAuf((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   // die Verwaltung steht nicht unter den Apps: „Für mich“ hat jede:r, ihre Bereiche regelt der Reiter „Verwaltung“ (unten ein Hinweis darauf)
@@ -130,10 +132,11 @@ export function Rechte() {
   const bereiche = () => zustand()!.module.flatMap((m) => m.bereiche ?? []);
   const personen = createMemo(() => lebende('benutzer').filter((b) => !b.werte.gesperrt && b.werte.rolle !== ADMIN_ROLLE).sort((a, b) => String(a.werte.name).localeCompare(String(b.werte.name), 'de')));
   // Spalten: Rollen oder Personen (mit ihrer Rolle)
-  const spalten = (): { wer: Wer; titel: string; unter: string; id: string }[] => sichtArt() === 'personen'
-    ? personen().map((b) => ({ wer: { rolle: String(b.werte.rolle), benutzer: b.id }, titel: String(b.werte.name), unter: rolleName(String(b.werte.rolle)), id: b.id }))
+  const spalten = (): { wer: Wer; titel: string; unter: string; id: string }[] => person() && sichtArt() === 'rollen'
+    ? personen().filter((b) => b.id === person()).map((b) => ({ wer: { rolle: String(b.werte.rolle), benutzer: b.id }, titel: String(b.werte.name), unter: rolleName(String(b.werte.rolle)), id: b.id }))
     : rollenListe().map((r) => ({ wer: { rolle: r.id }, titel: String(r.werte.titel), unter: ((n) => `${n} ${n === 1 ? 'Person' : 'Personen'}`)(lebende('benutzer').filter((b) => b.werte.rolle === r.id).length), id: r.id }));
   const wer = (w: Wer) => (w.benutzer ? personName(w.benutzer) : rolleName(w.rolle));
+  const mitAusnahme = createMemo(() => new Set(lebende('recht').map((r) => String(r.werte.benutzer ?? '')).filter(Boolean)));
   const loeschbar = (r: Zeile) => !ROLLEN.some((x) => x.id === r.id) && !lebende('benutzer').some((b) => b.werte.rolle === r.id);
   const loeschen = (r: Zeile) => tun([{ objekt: 'rolle', art: 'loeschen', objektId: r.id }, ...lebende('recht').filter((z) => z.werte.rolle === r.id).map((z): Vorlage => ({ objekt: 'recht', art: 'loeschen', objektId: z.id }))], `Rolle „${r.werte.titel}“ löschen`);
   const ausnahmeZeichen = (w: Wer, objekte: string[]) => {
@@ -145,24 +148,29 @@ export function Rechte() {
     <section class="blatt">
       <div class="rechte-kopf">
         <div class="auswahl segment" role="radiogroup" aria-label="Ansicht">
-          <For each={[['rollen', 'Rollen × Rechte'], ['personen', 'Wer darf was?'], ['verwaltung', 'Verwaltung']] as const}>{([k, t]) =>
-            <button type="button" role="radio" aria-checked={sichtArt() === k} classList={{ aktiv: sichtArt() === k }} onClick={() => setSicht(k)}>{t}</button>}</For>
+          <For each={[['rollen', 'Rollen × Rechte'], ['verwaltung', 'Verwaltung']] as const}>{([k, t]) =>
+            <button type="button" role="radio" aria-checked={sichtArt() === k} classList={{ aktiv: sichtArt() === k }} onClick={() => { setSicht(k); setPerson(null); }}>{t}</button>}</For>
         </div>
+        <Show when={sichtArt() === 'rollen'}><span class="rechte-ausnahme still-text klein-text">Ausnahme für eine Person (selten nötig):
+          <Auswahlliste titel="Ausnahme für" aussehen="chip" platzhalter={person() ? personName(person()!) : 'Person …'} wert={person()} aktiv={!!person()}
+            optionen={[...(person() ? [{ wert: '', titel: '– zurück zu den Rollen' }] : []), ...personen().map((b) => ({ wert: b.id, titel: `${String(b.werte.name)}${mitAusnahme().has(b.id) ? ' (hat Ausnahmen)' : ''}` }))]}
+            onWert={(w) => setPerson(w || null)} />
+          <Show when={!person() && mitAusnahme().size}><span> · Ausnahmen haben: {[...mitAusnahme()].map(personName).join(', ')}</span></Show></span></Show>
       </div>
-      <p class="still-text klein-text">{sichtArt() === 'personen'
+      <p class="still-text klein-text">{person() && sichtArt() === 'rollen'
         ? 'Ein Klick hier ist eine Ausnahme nur für diese Person (＋ zusätzlich, − entzogen); stimmt sie wieder mit der Rolle überein, gilt wieder die Rolle.'
         : sichtArt() === 'verwaltung' ? '– taucht nicht auf · sehen = nur lesen · ändern. „Zugänge“ = Kennwörter und Schlüssel neu setzen – sehen kann sie niemand.'
           : 'Ein Klick gilt sofort für alle mit dieser Rolle – Rückgängig wie überall. Administrator:innen dürfen immer alles. Klick auf den Namen einer Rolle: umbenennen, erklären, „sieht alle Projekte“. ' + (istAdmin() ? 'Eine neue Rolle legt „＋ Rolle“ oben in der Menüleiste an (als Kopie einer vorhandenen).' : 'Neue Rollen anlegen dürfen nur Administrator:innen.')}</p>
       <div class="tabelle-rollen">
         <table ref={spaltenZiehbar('rechte.matrix')} class="matrix rechte">
           <thead><tr><th>{sichtArt() === 'verwaltung' ? 'Bereich' : 'Recht'}</th><For each={spalten()}>{(s) => (
-            <th><Show when={sichtArt() !== 'personen' && istAdmin()} fallback={<span>{s.titel}</span>}>
+            <th><Show when={!person() && istAdmin()} fallback={<span>{s.titel}</span>}>
               <button type="button" class="verweis-knopf" title="Rolle bearbeiten" onClick={() => inEigenemFenster(modell('rolle'), s.id)}>{s.titel}</button>
               <Show when={sicht.rolle?.[s.id] && loeschbar(sicht.rolle[s.id]!)}><button type="button" class="knopf klein still" aria-label={`Rolle „${s.titel}“ löschen`} title="Rolle löschen (niemand hat sie)" onClick={() => loeschen(sicht.rolle![s.id]!)}>×</button></Show>
             </Show><small>{s.unter}</small></th>)}</For></tr></thead>
           <tbody>
             <Show when={sichtArt() === 'verwaltung'} fallback={<>
-              <Show when={sichtArt() === 'rollen'}>
+              <Show when={sichtArt() === 'rollen' && !person()}>
                 <tr><th scope="row">Alle Projekte sehen<small>auch Projekte, in denen die Person nicht Mitglied ist</small></th><For each={spalten()}>{(s) => {
                   const an = () => sicht.rolle?.[s.id]?.werte.alle_projekte === true;
                   return <td><button type="button" role="checkbox" class="haken" classList={{ an: an() }} aria-checked={an()} aria-label={`${s.titel}: alle Projekte sehen`} disabled={!istAdmin()}

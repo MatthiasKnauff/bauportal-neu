@@ -41,7 +41,7 @@ export function MeldungenBuero(): JSX.Element {
   const mail = () => sicht.mailserver?.[MAILSERVER_ID]?.werte;
   const buero = createMemo(() => regelnFuer(lebende('zutun_regel'), [], { teams: lebende('projektteam'), benutzer: lebende('benutzer') }));
   // live: die Regeln des Büros, „für“ außen vor (so zählt, was die Einstellung bewirkt – nicht, ob sie gerade dich meint)
-  const zahl = createMemo(() => jeRegel(Object.fromEntries(Object.entries(buero()).map(([k, s]) => [k, { ...s, fuer: [] }]))));
+  const zahl = createMemo(() => jeRegel(Object.fromEntries(Object.entries(buero()).map(([k, s]) => [k, { ...s, fuer: [], ohne: [] }]))));
   const zeile = (key: string) => lebende('zutun_regel').find((z) => z.werte.regel === key);
   const regelSetzen = (key: string, n: string, w: Wert) => { const z = zeile(key); if (z) ausfuehren({ objekt: 'zutun_regel', art: 'aendern', objektId: z.id, werte: { [n]: w } }, `Zu-tun-Regel: ${feld('zutun_regel', n).titel}`); };
   const schreiben = () => darf('zutun_regel', 'schreiben');

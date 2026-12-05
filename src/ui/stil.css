@@ -888,7 +888,13 @@ td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb,
 /* Personenwahl mit Teams (05.12.2026): das Team als Knopf, seine Leute klein dahinter – ausgenommen durchgestrichen wie bei den Filtern */
 .personenwahl-team { display: inline-flex; flex-wrap: wrap; align-items: center; gap: calc(4 * var(--px)); padding: calc(3 * var(--px)); border: 1px dashed var(--wahl-aktiv-rand); border-radius: var(--wahl-rund); }
 .auswahl .personenwahl-mitglied { min-height: calc(26 * var(--px)); padding: 0 calc(8 * var(--px)); font-size: .85em; }
-.auswahl .personenwahl-mitglied.ohne { text-decoration: line-through; opacity: .55; }   /* so groß wie der Inhalt (Stellschraube passend) */
+.auswahl .personenwahl-mitglied.ohne { text-decoration: line-through; opacity: .55; }
+/* gewählter Knopf: Mitte = NICHT umschalten, ✕ = herausnehmen; NICHT durchgestrichen (05.12.2026) */
+.personenwahl-chip { display: inline-flex; align-items: stretch; }
+.auswahl .personenwahl-chip > button:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; padding-right: calc(6 * var(--px)); }
+.auswahl .personenwahl-chip > .personenwahl-weg { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 0; padding: 0 calc(8 * var(--px)); }
+.auswahl .personenwahl-chip.nicht > button:first-child, .auswahl button.nicht { text-decoration: line-through; background: var(--wahl-hg); color: var(--fehler, #b42318); border-color: currentColor; }
+.auswahl .personenwahl-chip > button:first-child:disabled:not(.nicht) { cursor: default; opacity: 1; }   /* so groß wie der Inhalt (Stellschraube passend) */
 .schwebefenster-kopf strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(18 * var(--px)); }
 .schwebefenster-inhalt > * { width: 100%; }
 .blaetter-pfeil { width: calc(38 * var(--px)); height: calc(38 * var(--px)); padding: 0; font-size: calc(20 * var(--px)); margin-left: calc(4 * var(--px)); }   /* ↑ ↓ groß wie bisher */

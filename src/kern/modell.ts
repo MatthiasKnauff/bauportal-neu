@@ -200,7 +200,7 @@ function pruefeFeld(f: Feld, roh: unknown): Wert {
       if (roh !== null && roh !== undefined && typeof roh !== 'string') throw new Error('Auswahl erwartet');
       const teile = (roh ?? '').split(',').filter(Boolean);
       // mehrere Verweise (Feld mit „ziel“, z. B. Bauleitung vor Ort): Kennungen, jede einmal
-      if (f.ziel) { const k = (w: string) => (f.teams ? w.replace(/^(t:|-)/, '') : w);
+      if (f.ziel) { const k = (w: string) => (f.teams ? w.replace(/^-?(t:)?/, '') : w);
         if (teile.some((w) => !KENNUNG.test(k(w)))) throw new Error('Ungültiger Verweis'); return [...new Set(teile.map((w) => w.toLowerCase()))].join(','); }
       if (teile.some((w) => !f.optionen!.some((o) => o.wert === w))) throw new Error('Bitte Einträge aus der Liste wählen');
       return f.optionen!.filter((o) => teile.includes(o.wert)).map((o) => o.wert).join(',');
