@@ -128,6 +128,16 @@ services:
       DIENST_SCHLUESSEL: ${DB_PASSWORT:-bauportal}
       TZ: Europe/Berlin
 
+  # Alte Images aufräumen (05.12.2026): jede Pipeline lädt Images mit eigener Versionsnummer, die alten blieben liegen.
+  # Beim Start und dann täglich löscht dieser Dienst Images, die seit über 7 Tagen keinen Container mehr haben (gilt für den ganzen Server).
+  aufraeumen:
+    image: docker:27-cli
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["while true; do docker image prune -af --filter until=168h; docker builder prune -af --filter until=168h; sleep 86400; done"]
+
 volumes:
   daten:
     name: __NAME__
