@@ -120,7 +120,7 @@ import { kontaktAuswahl } from './kontaktauswahl';
 import { PruefSchluessel } from './pruefki';
 import { MailVersand, NachrichtAnhaenge } from './versand';
 import { AvaSuche } from './avasuche';
-import { Rechte } from './rechte';
+import { RECHTE_KNOEPFE, Rechte } from './rechte';
 import { Schwebefenster } from './baukasten/schwebefenster';
 import { leistungReiter } from './leistungsfenster';
 import { karteImFenster, setKarteImFenster } from './kartendialog';
@@ -405,7 +405,7 @@ const EINSTELLUNG_ZUSATZ: Record<string, () => JSX.Element> = { 'verwaltung.app_
 
 // Für mich: eigenes Konto (Kennwort) und Darstellung (Design) – für jede:n, wie im bisherigen Bauportal
 
-const EIGENE: Record<string, () => JSX.Element> = { 'verwaltung.konto': MeinKonto, 'verwaltung.darstellung': Darstellung, 'verwaltung.rechte': () => <Rahmen schluessel="verwaltung.rechte" inhalt={<Rechte />} />, 'verwaltung.buero': Buero, 'verwaltung.meldungen': MeldungenBuero, 'verwaltung.ablage': AblageVerbindung, 'verwaltung.mail': MailVersand, 'verwaltung.updates': Updates, 'verwaltung.sicherung': Datensicherung, 'verwaltung.aufbau': AufbauAnsicht, 'verwaltung.uebernahme': Altdaten, 'verwaltung.neumail': NeuigkeitenMail, 'verwaltung.app_office': OfficeEinstellungen, 'verwaltung.papierkorb': Papierkorb, 'dateien.dateien': DateienAnsicht, 'dateien.alle': () => <AlleDateien />, 'dateien.ich': () => <AlleDateien mein />, 'personal.akte': PersonalAkte, 'akquise.dateien': AkquiseDateien, 'bautagebuch.suche': BautagebuchSuche, 'dateien.plaene': PlaeneAnsicht, 'dateien.doppelt': DoppelteDateien, 'dateien.eingang': EingangAnsicht };
+const EIGENE: Record<string, () => JSX.Element> = { 'verwaltung.konto': MeinKonto, 'verwaltung.darstellung': Darstellung, 'verwaltung.rechte': () => <Rahmen schluessel="verwaltung.rechte" knoepfe={RECHTE_KNOEPFE()} inhalt={<Rechte />} />, 'verwaltung.buero': Buero, 'verwaltung.meldungen': MeldungenBuero, 'verwaltung.ablage': AblageVerbindung, 'verwaltung.mail': MailVersand, 'verwaltung.updates': Updates, 'verwaltung.sicherung': Datensicherung, 'verwaltung.aufbau': AufbauAnsicht, 'verwaltung.uebernahme': Altdaten, 'verwaltung.neumail': NeuigkeitenMail, 'verwaltung.app_office': OfficeEinstellungen, 'verwaltung.papierkorb': Papierkorb, 'dateien.dateien': DateienAnsicht, 'dateien.alle': () => <AlleDateien />, 'dateien.ich': () => <AlleDateien mein />, 'personal.akte': PersonalAkte, 'akquise.dateien': AkquiseDateien, 'bautagebuch.suche': BautagebuchSuche, 'dateien.plaene': PlaeneAnsicht, 'dateien.doppelt': DoppelteDateien, 'dateien.eingang': EingangAnsicht };
 // Was die Module an den Bausteinen einstellen – nur über die vorgesehenen Stellschrauben (baukasten/anpassung.ts).
 // Mehrere wählen: ein Feld für alle setzen und die Auswahl als Excel – dazu kommt vom Baustein der Papierkorb
 const ANPASSUNG: Record<string, Anpassung> = {

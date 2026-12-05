@@ -117,10 +117,13 @@ export function WerDarfHier(p: { bereich: string }) {
 
 // ---------- die Seite ----------
 type Sicht = 'rollen' | 'personen' | 'verwaltung';
+// „＋ Rolle“ steht in der Menüleiste (Gruppe Neu) wie jedes Anlegen – der Dialog dazu hier unten
+const [neu, setNeu] = createSignal(false);
+export const RECHTE_KNOEPFE = () => (istAdmin() ? [{ titel: 'Rolle', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => setNeu(true) }] : []);
+
 export function Rechte() {
   const [sichtArt, setSicht] = createSignal<Sicht>('rollen');
   const [auf, setAuf] = createSignal(new Set<string>());
-  const [neu, setNeu] = createSignal(false);
   const umschalten = (id: string) => setAuf((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   // die Verwaltung steht nicht unter den Apps: „Für mich“ hat jede:r, ihre Bereiche regelt der Reiter „Verwaltung“ (unten ein Hinweis darauf)
   const apps = () => zustand()!.module.filter((m) => m.id !== 'verwaltung');
@@ -129,7 +132,7 @@ export function Rechte() {
   // Spalten: Rollen oder Personen (mit ihrer Rolle)
   const spalten = (): { wer: Wer; titel: string; unter: string; id: string }[] => sichtArt() === 'personen'
     ? personen().map((b) => ({ wer: { rolle: String(b.werte.rolle), benutzer: b.id }, titel: String(b.werte.name), unter: rolleName(String(b.werte.rolle)), id: b.id }))
-    : rollenListe().map((r) => ({ wer: { rolle: r.id }, titel: String(r.werte.titel), unter: `${lebende('benutzer').filter((b) => b.werte.rolle === r.id).length} Personen`, id: r.id }));
+    : rollenListe().map((r) => ({ wer: { rolle: r.id }, titel: String(r.werte.titel), unter: ((n) => `${n} ${n === 1 ? 'Person' : 'Personen'}`)(lebende('benutzer').filter((b) => b.werte.rolle === r.id).length), id: r.id }));
   const wer = (w: Wer) => (w.benutzer ? personName(w.benutzer) : rolleName(w.rolle));
   const loeschbar = (r: Zeile) => !ROLLEN.some((x) => x.id === r.id) && !lebende('benutzer').some((b) => b.werte.rolle === r.id);
   const loeschen = (r: Zeile) => tun([{ objekt: 'rolle', art: 'loeschen', objektId: r.id }, ...lebende('recht').filter((z) => z.werte.rolle === r.id).map((z): Vorlage => ({ objekt: 'recht', art: 'loeschen', objektId: z.id }))], `Rolle „${r.werte.titel}“ löschen`);
@@ -145,7 +148,6 @@ export function Rechte() {
           <For each={[['rollen', 'Rollen × Rechte'], ['personen', 'Wer darf was?'], ['verwaltung', 'Verwaltung']] as const}>{([k, t]) =>
             <button type="button" role="radio" aria-checked={sichtArt() === k} classList={{ aktiv: sichtArt() === k }} onClick={() => setSicht(k)}>{t}</button>}</For>
         </div>
-        <Show when={istAdmin()}><button type="button" class="knopf" onClick={() => setNeu(true)}>＋ Rolle …</button></Show>
       </div>
       <p class="still-text klein-text">{sichtArt() === 'personen'
         ? 'Ein Klick hier ist eine Ausnahme nur für diese Person (＋ zusätzlich, − entzogen); stimmt sie wieder mit der Rolle überein, gilt wieder die Rolle.'

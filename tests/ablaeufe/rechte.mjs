@@ -13,7 +13,7 @@ const t = a.locator('table.rechte');
 await t.waitFor();
 ok(await t.locator('thead th').count() >= 5, 'Spalten je Rolle (ohne Administrator:in)');
 // neue Rolle als Kopie
-await a.getByRole('button', { name: '＋ Rolle …' }).click();
+await a.locator('.menueleiste').getByRole('button', { name: /^Rolle$/ }).click();
 const d = a.getByRole('dialog', { name: 'Neue Rolle' });
 await d.getByLabel('Name der Rolle').fill('Praktikum');
 await d.getByRole('button', { name: 'Anlegen' }).click(); await a.waitForTimeout(600);

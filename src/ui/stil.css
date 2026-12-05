@@ -495,7 +495,7 @@ th[data-spalte] > .griff:hover, th[data-spalte] > .griff:active { background: va
 .projektwahl { width: calc(260 * var(--px)); flex: none; }
 .versionswahl { position: relative; flex: none; margin: calc(4 * var(--px)) calc(8 * var(--px)) calc(8 * var(--px)); }
 .auswahl.segment { flex-wrap: nowrap; gap: 0; padding: 2px; border-radius: calc(999 * var(--px)); background: var(--still); }   /* zwei, drei Möglichkeiten als Umschalter (Kalender | Liste) */
-.auswahl.segment button { flex: 1; min-height: calc(28 * var(--px)); border: 0; border-radius: calc(999 * var(--px)); background: transparent; color: var(--text-still); box-shadow: none; }
+.auswahl.segment button { flex: 1; white-space: nowrap; min-height: calc(28 * var(--px)); border: 0; border-radius: calc(999 * var(--px)); background: transparent; color: var(--text-still); box-shadow: none; }
 .auswahl.segment button.aktiv { background: var(--flaeche); color: var(--text); font-weight: 600; box-shadow: 0 1px calc(3 * var(--px)) rgba(0, 0, 0, .14); }
 .auswahl.senkrecht { flex-direction: column; } .auswahl.senkrecht button { text-align: left; flex: none; }
 .rahmen > .mitte, .platz-mitte > .mitte { flex: 1; }
