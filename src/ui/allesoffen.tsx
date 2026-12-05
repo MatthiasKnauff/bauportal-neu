@@ -13,6 +13,7 @@ import { laufendAm } from '../module/bautagebuch/soll';
 import { wikiStand } from '../module/wiki/wiki';
 import { anwenden, regelnFuer, spaeterBis, wertVon, ZUTUN_REGELN } from '../module/post/zutun';
 import { zeigeMenue } from './baukasten/kontextmenue';
+import { Zeichen } from './baukasten/zeichen';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgleich';
 import { vorschlag } from '../module/post/eingang';
 import { anhangText } from '../module/verwaltung/versand';
@@ -224,7 +225,7 @@ export function OffenZeile(p: { x: OffenPunkt; gewaehlt?: boolean; onKlick: () =
   return (
     <div class="ao-zeile" role="listitem" classList={{ gewaehlt: !!p.gewaehlt, ueberfaellig: !!p.x.faellig && p.x.faellig < heute(), ziehbar: !!p.onUebernehmen || !!p.onZurueck }} onContextMenu={(e) => punktMenue(e, p.x)}
       draggable={!!p.onUebernehmen || !!p.onZurueck} onDragStart={(e) => { e.dataTransfer!.setData(p.onZurueck ? 'text/x-bp-todo' : 'text/x-bp-offen', p.onZurueck ? p.x.ziel.id : p.x.key); e.dataTransfer!.effectAllowed = 'move'; }}>
-      <Show when={p.onZurueck}><button type="button" class="ao-rueber" title="Zurück zu den Vorschlägen (oder hinüberziehen)" aria-label={`Zurück zu den Vorschlägen: ${p.x.titel}`} onClick={(e) => { e.stopPropagation(); p.onZurueck!(); }}>←</button></Show>
+      <Show when={p.onZurueck}><button type="button" class="ao-rueber" title="Zurück zu den Vorschlägen (oder hinüberziehen)" aria-label={`Zurück zu den Vorschlägen: ${p.x.titel}`} onClick={(e) => { e.stopPropagation(); p.onZurueck!(); }}><Zeichen name="todo_raus" groesse={17} /></button></Show>
       <Show when={p.x.haken} fallback={<span class="ao-haken leer" />}>
         <button type="button" class="ao-haken" disabled={!darf(p.x.haken!.objekt, 'schreiben')} title="Erledigt" aria-label={`Erledigt: ${p.x.titel}`} onClick={erledigen} /></Show>
       <button type="button" class="ao-inhalt" onClick={() => p.onKlick()}>
@@ -232,7 +233,7 @@ export function OffenZeile(p: { x: OffenPunkt; gewaehlt?: boolean; onKlick: () =
         <span class="ao-text">{[p.mitProjekt && p.x.projekt ? verweisname('projekt', p.x.projekt) : '', p.x.text].filter(Boolean).join(' · ')}</span>
       </button>
       <em class="ao-datum">{kurz(p.x.faellig)}</em>
-      <Show when={p.onUebernehmen}><button type="button" class="ao-rueber" title="In meine To-dos (oder herüberziehen)" aria-label={`In meine To-dos: ${p.x.titel}`} onClick={(e) => { e.stopPropagation(); p.onUebernehmen!(); }}>→</button></Show>
+      <Show when={p.onUebernehmen}><button type="button" class="ao-rueber" title="In meine To-dos (oder herüberziehen)" aria-label={`In meine To-dos: ${p.x.titel}`} onClick={(e) => { e.stopPropagation(); p.onUebernehmen!(); }}><Zeichen name="todo_rein" groesse={17} /></button></Show>
     </div>
   );
 }

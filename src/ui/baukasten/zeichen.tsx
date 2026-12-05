@@ -5,7 +5,7 @@ import { Stamp, Euro, PanelsTopLeft,
   Archive, ArchiveRestore, Bell, GripVertical, ArrowRightLeft, Database, IndentIncrease, IndentDecrease, ArrowUp, ArrowDown, Blocks, BookOpen, BookUser, Building2, Calendar, CalendarClock, CalendarPlus, Camera, ChartGantt, Check, ChevronDown, ChevronLeft,
   ChevronRight, CircleCheck, CircleHelp, ClipboardCheck, ClipboardList, Cloud, Columns3, Contact, Copy, Diamond, Download, ExternalLink, Eye,
   FileDown, FileText, FileUp, Flag, Folder, FolderKanban, GitBranch, Grid3x3, History, House, ImagePlus, Info, KeyRound, LayoutGrid, Library,
-  List, ListPlus, ListTree, Mail, MapPin, Merge, Mic, NotebookPen, NotebookText, PanelLeft, PanelRight, PanelRightClose, Paintbrush, Pencil, Plus, Printer,
+  List, ListPlus, ListMinus, ListTree, Mail, MapPin, Merge, Mic, NotebookPen, NotebookText, PanelLeft, PanelRight, PanelRightClose, Paintbrush, Pencil, Plus, Printer,
   Redo2, RefreshCw, Search, Send, Settings, Share2, ShieldCheck, Sparkles, StickyNote, Table, Trash2, TriangleAlert, Undo2, Upload, UserPlus,
   User, Users, Workflow, Maximize2, Crosshair, X, Route, Spline, ZoomIn, ZoomOut, Pin, PinOff, Scissors, SquareSplitHorizontal, ClipboardPaste, CopyPlus, Link, Unlink, Box, ScrollText, Receipt, Scale, Lightbulb, Ruler, Handshake, FilePlus2, Mailbox, MessagesSquare, ChartColumn, PhoneCall, AppWindow, DoorOpen, Palette, MessageSquareText, ThermometerSnowflake, Clock3, Car, type IconNode, FilePen, MailOpen,
 } from 'lucide';
@@ -16,7 +16,7 @@ const ZEICHEN = {
   zuklappen: PanelRightClose, abdocken: AppWindow, andocken: PanelRight, suche: Search, aktualisieren: RefreshCw, hilfe: CircleHelp, info: Info, apps: Grid3x3, einstellungen: Settings,
   links: ChevronLeft, rechts: ChevronRight, runter: ChevronDown, haken: Check, erledigt: CircleCheck, ansehen: Eye, schluessel: KeyRound,
   // Ansicht und Liste
-  gliederung: PanelLeft, tabelle: Table, kacheln: LayoutGrid, grundriss: PanelsTopLeft, spalten: Columns3, liste: List, baum: ListTree, aufraeumen: Paintbrush,
+  gliederung: PanelLeft, tabelle: Table, kacheln: LayoutGrid, grundriss: PanelsTopLeft, spalten: Columns3, liste: List, baum: ListTree, todo_rein: ListPlus, todo_raus: ListMinus, aufraeumen: Paintbrush,
   zusammenfuehren: Merge, tauschen: ArrowRightLeft, verlauf: History, kalender: Calendar, arbeitszeit: CalendarClock,
   // Ausgabe und Austausch
   pdf: FileText, drucken: Printer, export: Download, import: Upload, datei_hoch: FileUp, datei_runter: FileDown, senden: Mail, teilen: Share2,
