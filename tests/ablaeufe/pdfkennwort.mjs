@@ -33,7 +33,7 @@ ok(/Architektenvertrag .* · im Projektordner · \d\d\.\d\d\.\d{4}/.test(String(
 const br = await chromium.launch(); const ctx = await br.newContext({ viewport: { width: 1500, height: 950 } });
 await ctx.addCookies([{ name: cookie.split('=')[0], value: cookie.split('=').slice(1).join('='), url: B }]);
 const a = await ctx.newPage(); a.on('pageerror', (e) => fehler.push(e.message));
-await a.goto(B + '/?app=honorar&ansicht=einstellungen'); await a.waitForTimeout(1500);
+await a.goto(B + '/?app=verwaltung&ansicht=app_honorar'); await a.waitForTimeout(1500);
 while (await a.locator('.fenster-hinter').count()) { await a.keyboard.press('Escape'); await a.waitForTimeout(300); const x = a.getByRole('button', { name: /Schließen|Später|Verstanden|Gesehen/ }).first(); if (await x.count()) await x.click().catch(() => {}); }
 const f = a.locator('fieldset.ho-kennwort');
 ok(await f.getByText('kein Kennwort – PDFs offen').count() === 1, 'Einstellungen: kein Kennwort');

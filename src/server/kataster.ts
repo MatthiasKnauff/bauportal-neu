@@ -220,7 +220,7 @@ const basisVon = (eb: Ebene) => (eb.basis === 'bkg' ? BKG() : WMS());
 async function stadtDienst(db: Db, wer: Parameters<typeof alsBenutzer>[1], thema: StadtThema, n: number) {   // der n-te Dienst einer Stadt zum Thema aus dem Büro
     const t = await alsBenutzer(db, wer, async (c) => (await c.query('select bplan_dienste from o_buero where id = $1', [BUERO_ID])).rows[0]?.bplan_dienste as string | undefined);
     const d = stadtDienste(t, thema)[n];
-    if (!d) throw new Ablehnung('Diesen Kartendienst einer Stadt gibt es nicht (Verwaltung → Büro → Kartendienste)');
+    if (!d) throw new Ablehnung('Diesen Kartendienst einer Stadt gibt es nicht (Verwaltung → Apps → Karte)');
     return d;
 }
 async function bildAdresse(db: Db, wer: Parameters<typeof alsBenutzer>[1], eb: Ebene, n: number, a: Ausschnitt, b: number, h: number) {

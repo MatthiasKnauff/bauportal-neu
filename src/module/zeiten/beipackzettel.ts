@@ -148,7 +148,6 @@ export const zeiten: Beipackzettel = {
       hilfe: 'Stunden je Projekt und Leistungsphase aus der Zeiterfassung aller Personen, mit Kosten nach Stundensatz (Arbeitszeitmodell, sonst der des Büros). Spalten wählen und sortieren wie in jeder Tabelle; „Excel“ in der Menüleiste.\n\nSehen darf, wer die Arbeitszeitmodelle pflegt (ab Werk die Büroleitung).' },
     { id: 'personen', titel: 'Arbeitszeitmodelle', abschnitt: 'Büro', zeichen: 'personen', objekt: 'zeit_person',
       hilfe: 'Je Person: Wochenstunden, Arbeitstage, Urlaubstage, Resturlaub aus dem Vorjahr, Startsaldo und ab wann die Zeiterfassung zählt. Ohne Eintrag gilt 40 Stunden, Mo–Fr, 30 Tage Urlaub.' },
-    { id: 'einstellungen', titel: 'Einstellungen', abschnitt: 'Büro', zeichen: 'einstellungen', objekt: 'zeit_einstellung', einstellungen: 'zeit_einstellung',
-      hilfe: 'Takt (auf so viele Minuten werden alle Zeiten gerundet) und die Arbeitszeit des Büros je Wochentag mit Pause – sie gilt, wenn bei einer Person nichts eigenes steht, und ist die Vorgabe für Kommen und Gehen.' },
+    // die Einstellungen stehen unter Verwaltung → Apps (Entscheidung 05.12.2026, wie bisher) – ⚙ in der App führt dorthin
   ],
 };

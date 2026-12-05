@@ -193,7 +193,7 @@ export function ebenenWahl(schluessel: string, vorgabe: string[]) {
     </div></>;
   };
   const quelle = (mpp: number) => <><For each={EBENEN.filter((x) => x.basis === 'stadt' && an().has(x.id) && !dienste(x.thema ?? 'bplan').length)}>{(x) =>
-    <p class="still-text klein-text">{x.titel}: noch kein Kartendienst einer Stadt hinterlegt – Verwaltung → Büro → Kartendienste („Stadt | https://…WMS-Adresse | Layer{x.thema === 'denkmal' ? ' | Denkmal' : ''}“).</p>}</For>
+    <p class="still-text klein-text">{x.titel}: noch kein Kartendienst einer Stadt hinterlegt – Verwaltung → Apps → Karte („Stadt | https://…WMS-Adresse | Layer{x.thema === 'denkmal' ? ' | Denkmal' : ''}“).</p>}</For>
     <p class="still-text klein-text">{schichten(reihe(), an(), mpp).map((x) => x.quelle).filter((x, i, a) => a.indexOf(x) === i).join(' · ')} – Datenlizenz Deutschland (Zero bzw. Namensnennung 2.0). Keine amtliche Auskunft.</p></>;
   return { an, schalten, reihe, deckkraft, Liste, quelle };
 }

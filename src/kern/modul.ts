@@ -106,6 +106,8 @@ export interface Ansicht {
   /** am Handy anders als die App (wie bisher Mein Konto und Darstellung: für jede:n voll, auch in der Verwaltung, die sonst „keine“ ist) */
   handy?: Handystufe;
   einstellungen?: string;     // eigene Seite, die dieses Objekt einstellt (z. B. „buero“) – die Suche findet dann jedes seiner Felder
+  gruppen?: string[];         // auf der Einstellungsseite nur diese Gruppen des Objekts (z. B. aus „buero“ nur, was zur Ausschreibung gehört)
+  dazu?: { objekt: string; gruppen?: string[] }[];   // auf derselben Seite darunter: Gruppen eines weiteren Objekts, das es einmal gibt
   abschnitt?: string;         // Überschrift, unter der die Ansicht links steht (z. B. „Terminplan“, „Vorlagen“)
   appEinstellungen?: string;  // Verwaltung → Apps: das sind die Einstellungen dieser App – ⚙ in der App führt hierher (wie bisher)
   imMenue?: false;            // nicht im Menü links – erreichbar über Verweise, die Suche und „Zur Liste“ (z. B. die Liste aller Nachträge)

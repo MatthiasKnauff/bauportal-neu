@@ -290,7 +290,6 @@ export const honorar: Beipackzettel = {
       hilfe: 'Nebenkosten nach Aufwand (§ 14 HOAI) je Auftrag: Plotaufträge, Fahrten, Sonstiges. Sie zählen bei Aufträgen mit „Nebenkosten nach Aufwand“.' },
     { id: 'ueberschlag', titel: 'Honorar überschlagen', abschnitt: 'Büro', zeichen: 'kosten', objekt: 'honorar_ueberschlag',
       hilfe: 'Schnell ein Honorar überschlagen – ohne Projekt: anrechenbare Kosten, Honorarzone, Honorarsatz, Umbau und Nebenkosten, Leistungsphasen wie bei einem Auftrag. Abgelegt bleibt der Überschlag hier, bis er in ein Projekt übernommen (dann ein Auftrag im Stand „Angebot“) oder gelöscht wird.' },
-    { id: 'einstellungen', titel: 'Einstellungen', abschnitt: 'Büro', zeichen: 'einstellungen', objekt: 'honorar_einstellung', einstellungen: 'honorar_einstellung',
-      hilfe: 'Stundensatz des Büros (für die Kosten der Zeiten, wenn bei der Person keiner steht), Muster der Rechnungsnummer und Zahlungsziel, Angaben zum Vertrag und das Kennwort der PDFs im Projektordner (Verträge und Rechnungen).' },
+    // die Einstellungen stehen unter Verwaltung → Apps (Entscheidung 05.12.2026, wie bisher) – ⚙ in der App führt dorthin
   ],
 };

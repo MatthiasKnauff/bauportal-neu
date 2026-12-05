@@ -386,15 +386,21 @@ function KontaktSchriftverkehr(p: { kontakt: Zeile }) {
 
 // ---------- Verwaltung: Bürodaten (gibt es genau einmal) ----------
 /** Eine Einstellungsseite: das Objekt, das es einmal gibt (Stellschraube „einzeln“), in seiner Detailkarte. */
-function Einstellungsseite(p: { objekt: string; schluessel: string; zusatz?: () => JSX.Element }) {
-  const m = () => modell(p.objekt);
-  const z = () => sicht[p.objekt]?.[m().einzeln!];
+function Einstellungsseite(p: { objekt: string; schluessel: string; gruppen?: string[]; dazu?: { objekt: string; gruppen?: string[] }[]; zusatz?: () => JSX.Element }) {
   // dazu, was das Objekt in jeder Karte bringt (ANPASSUNG.kartenZusatz, z. B. die Arbeitszeit je Wochentag); im Kopf der Titel der
   // Einstellungen – nicht der Wert des Anzeigefelds (sonst stand z. B. „phase, variante, planart, lfd“ über den Plan-Einstellungen)
-  const zusatz = (zeile: Zeile) => (p.zusatz || ANPASSUNG[p.objekt]?.kartenZusatz ? () => <>{p.zusatz?.()}{ANPASSUNG[p.objekt]?.kartenZusatz?.(zeile)}</> : undefined);
-  return <Rahmen schluessel={p.schluessel} inhalt={<section class="blatt frei"><Show when={z()} fallback={<p class="still-text">Wird geladen …</p>}>{(zeile) => <Detailkarte modell={m()} zeile={zeile()} zusatz={zusatz(zeile())} kopfTitel={() => m().titel} gruppenAlsKarten />}</Show></section>} />;
+  const karte = (objekt: string, gruppen?: string[], extra?: () => JSX.Element) => {
+    const m = modell(objekt), z = () => sicht[objekt]?.[m.einzeln!];
+    const zusatz = (zeile: Zeile) => (extra || ANPASSUNG[objekt]?.kartenZusatz ? () => <>{extra?.()}{ANPASSUNG[objekt]?.kartenZusatz?.(zeile)}</> : undefined);
+    return <Show when={z()} fallback={<p class="still-text">Wird geladen …</p>}>{(zeile) => <Detailkarte modell={m} zeile={zeile()} zusatz={zusatz(zeile())} kopfTitel={() => m.titel} nurGruppen={gruppen} gruppenAlsKarten />}</Show>;
+  };
+  // eine App kann Gruppen eines weiteren Objekts dazunehmen, das es einmal gibt (z. B. beim Bauantrag die Bauvorlageberechtigte:n des Büros)
+  return <Rahmen schluessel={p.schluessel} inhalt={<section class="blatt frei">{karte(p.objekt, p.gruppen, p.zusatz)}<For each={p.dazu ?? []}>{(d) => karte(d.objekt, d.gruppen)}</For></section>} />;
 }
-const Buero = () => <Einstellungsseite objekt="buero" schluessel="verwaltung.buero" zusatz={() => <><BueroDatei name="logo" /><BueroDatei name="briefbogen" /><BueroStempel /></>} />;
+// Büro & Standort: nur, was fürs ganze Büro gilt – was eine App betrifft, steht unter Verwaltung → Apps (Entscheidung 05.12.2026)
+const Buero = () => <Einstellungsseite objekt="buero" schluessel="verwaltung.buero" gruppen={['Büro', 'Anmeldung', 'Anschrift', 'Papierkorb', 'Entwicklung']} zusatz={() => <><BueroDatei name="logo" /><BueroDatei name="briefbogen" /><BueroStempel /></>} />;
+/** Was eine App-Einstellungsseite unter der Karte zusätzlich bringt (z. B. bei den Baudaten die Verrechnungslöhne). */
+const EINSTELLUNG_ZUSATZ: Record<string, () => JSX.Element> = { 'verwaltung.app_kataloge': () => <VerrechnungsloehneKnopf /> };
 
 // Für mich: eigenes Konto (Kennwort) und Darstellung (Design) – für jede:n, wie im bisherigen Bauportal
 
@@ -778,7 +784,10 @@ export function AnsichtZeigen(p: { modul: Beipackzettel; ansicht: Ansicht }) {
   const eigene = EIGENE[`${p.modul.id}.${p.ansicht.id}`];
   if (eigene) return eigene();
   // Einstellungen einer App (ein einzelner Eintrag fürs Büro): immer dieselbe Seite
-  if (p.ansicht.einstellungen && modell(p.ansicht.einstellungen).einzeln) return <Einstellungsseite objekt={p.ansicht.einstellungen} schluessel={`${p.modul.id}.${p.ansicht.id}`} />;
+  if (p.ansicht.einstellungen && modell(p.ansicht.einstellungen).einzeln) {
+    const k = `${p.modul.id}.${p.ansicht.id}`;
+    return <Einstellungsseite objekt={p.ansicht.einstellungen} schluessel={k} gruppen={p.ansicht.gruppen} dazu={p.ansicht.dazu} zusatz={EINSTELLUNG_ZUSATZ[k]} />;
+  }
   if (p.ansicht.brauchtProjekt) return <ProjektAnsicht modul={p.modul} ansicht={p.ansicht} />;
   if (p.ansicht.nachschlag) {
     // Positionen der Kataloge lassen sich im Korb sammeln (wie bisher): Knopf an der Karte, rechte Maustaste, Reiter „Korb“ rechts

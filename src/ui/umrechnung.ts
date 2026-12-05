@@ -1,5 +1,5 @@
 // Katalogpreise auf heute und die Region (module/kataloge/umrechnung.ts) – mit dem Baupreisindex aus den Baudaten und dem
-// Regionalfaktor des Büros (Verwaltung → Büro → Baudaten). Gilt überall, wo Katalogpreise gezeigt oder übernommen werden.
+// Regionalfaktor des Büros (Verwaltung → Apps → Baudaten). Gilt überall, wo Katalogpreise gezeigt oder übernommen werden.
 import type { Werte } from '../kern/modell';
 import type { Indexwert } from '../module/gebaeudemodell/kosten';
 import { loehneLesen, preisMitLohn, umrechnung, type Umrechnung } from '../module/kataloge/umrechnung';

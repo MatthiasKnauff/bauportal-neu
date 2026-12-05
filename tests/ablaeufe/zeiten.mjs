@@ -67,7 +67,9 @@ await a.screenshot({ path: '/tmp/pruef/zeiten-monat.png' });
 // Büroleitung: Arbeitszeitmodell
 await a.locator('.platz-links').getByText('Arbeitszeitmodelle', { exact: true }).click(); await a.waitForTimeout(300);
 ok(await M.locator('table').count() >= 1, 'Arbeitszeitmodelle: Tabelle');
-await a.locator('.platz-links').getByText('Einstellungen', { exact: true }).click(); await a.waitForTimeout(400);
+// die Einstellungen stehen unter Verwaltung → Apps (wie bisher) – ⚙ in der App führt dorthin
+await a.getByRole('button', { name: 'Einstellungen', exact: true }).click(); await a.waitForTimeout(600);
+ok(await a.locator('.platz-links').getByText('Büro & Standort', { exact: true }).count() === 1, '⚙ führt in die Verwaltung (Apps → Zeiten)');
 ok(/Arbeitszeit je Wochentag/.test(await a.locator('main').innerText()), 'Einstellungen: Arbeitszeit je Wochentag');
 { const fr = a.locator('.zt-az tr', { hasText: /^Fr/ }).locator('input').nth(1); ok(await fr.inputValue() === '14:00', 'Freitag bis 14:00 ab Werk');
   await fr.fill('15'); await fr.press('Tab'); await a.waitForTimeout(300);
@@ -80,6 +82,7 @@ await a.screenshot({ path: '/tmp/pruef/zeiten-einst.png' });
   const werte = [];
   for (let m = 480; m < 660; m++) werte.push(`('${ich}', '2026-12-01 ${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}', '${m < 600 ? 'bautagebuch' : 'ava'}', '${m < 600 ? 'tag' : 'lv'}', '${pr}')`);
   execFileSync('psql', ['-h', '/tmp/pg', '-p', '5433', '-U', 'postgres', '-d', 'bp_dev', '-q', '-c', `insert into kern_zeitpuls values ${werte.join(',')}`]);
+  await a.goto('http://localhost:8000/?app=zeiten'); await a.waitForTimeout(1200);
   await a.locator('.platz-links').getByText('Mein Tag', { exact: true }).click(); await a.waitForTimeout(300);
   for (let i = 0; i < 40; i++) { const t = iso(await M.locator('.zt-datum').innerText()); if (t === '2026-12-01') break; await M.getByRole('button', { name: t > '2026-12-01' ? 'Tag davor' : 'Tag danach' }).click(); }
   await M.locator('.zt-vorschlag').first().waitFor({ timeout: 5000 });

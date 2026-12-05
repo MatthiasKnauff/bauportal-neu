@@ -565,7 +565,7 @@ function Auswertung(p: Mitte) {
     { titel: 'Excel', zeichen: 'export', gruppe: 'Datei', rechts: true, tun: () => { if (tabelle) xlsx(tabelle.alsZeilen(), 'Projektzeiten', `Projektzeiten ${heuteIso()}.xlsx`); } }]);
   return (
     <div class="zt-seite">
-      <p class="still-text klein-text">Stunden je Projekt und Tätigkeit aus der Zeiterfassung (alle Personen), Kosten nach dem Stundensatz der Person (Arbeitszeitmodell), sonst dem des Büros (Honorar → Einstellungen). „Arbeitszeitnachweis …“: je Person und Tag eines Monats Kommen, Gehen, Pause und Arbeitszeit – für Lohn und Steuerbüro.</p>
+      <p class="still-text klein-text">Stunden je Projekt und Tätigkeit aus der Zeiterfassung (alle Personen), Kosten nach dem Stundensatz der Person (Arbeitszeitmodell), sonst dem des Büros (Verwaltung → Apps → Honorar). „Arbeitszeitnachweis …“: je Person und Tag eines Monats Kommen, Gehen, Pause und Arbeitszeit – für Lohn und Steuerbüro.</p>
       <Show when={d()} fallback={<p class="still-text">Wird gerechnet …</p>}>
         <Tabelle modell={AUSWERTUNG} zeilen={zeilen()} gewaehlt={null} reihenfolgeFest steuer={(s) => (tabelle = s)} leer="Noch keine Zeiten mit Projekt." onWahl={() => undefined} />
       </Show>
