@@ -5,7 +5,8 @@ import { For, Show, createEffect, createMemo, createSignal, untrack, type JSX } 
 import { createStore } from 'solid-js/store';
 import { Eingabefehler, artTitelVon, gilt, leerwert, pruefeWerte, type Feld, type ObjektModell, type Wert, type Werte } from '../../kern/modell';
 import type { Zeile } from '../../kern/befehl';
-import { ausfuehren, ausfuehrenMehrere, ebenenWerte, fest, lebende, objektname, rueckgaengig, verlauf } from '../unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, ebenenWerte, fest, lebende, objektname, rueckgaengig, verlauf, verweisname } from '../unterbau/abgleich';
+import { feldtext } from '../../kern/druck';
 import { aehnlicheEintraege } from '../../kern/aehnlich';
 import { geerbt, wirksam } from '../../kern/erben';
 import { darf, modell, neueKennung } from '../unterbau/api';
@@ -17,7 +18,7 @@ import { spaltenZiehbar } from './spalten';
 export function gruppen(m: ObjektModell, werte: Werte, verborgen: string[] = []): { titel: string; felder: Feld[] }[] {
   const aus: { titel: string; felder: Feld[] }[] = [];
   for (const f of m.felder) {
-    if (f.verborgen || verborgen.includes(f.name) || !gilt(f, werte, m)) continue;
+    if (f.verborgen || f.nurLesen || verborgen.includes(f.name) || !gilt(f, werte, m)) continue;   // nurLesen: unten als Vermerk
     const t = f.gruppe ?? '';
     let g = aus.find((x) => x.titel === t);
     if (!g) aus.push((g = { titel: t, felder: [] }));
@@ -186,6 +187,9 @@ export function Detailkarte(p: {
     }}</For></Show>
     <Show when={p.abschnitte}>{abschnitte()}</Show>
     {p.zusatz?.(p.zeile)}
+    {/* Felder „nur lesen“ (z. B. Angelegt von) als schlichter Vermerk, kein Eingabefeld (05.12.2026) */}
+    <For each={p.modell.felder.filter((f) => f.nurLesen && !(p.verborgen ?? []).includes(f.name) && p.zeile.werte[f.name] != null && p.zeile.werte[f.name] !== '')}>{(f) =>
+      <p class="still-text klein-text karte-vermerk">{f.titel} {feldtext(f, p.zeile.werte[f.name], verweisname)}</p>}</For>
     <Show when={!darf(p.modell.name, 'schreiben')}><p class="still-text klein-text">Du kannst diese Angaben ansehen, aber nicht ändern.</p></Show>
     <Show when={schreiben() && fest(p.modell.name, p.zeile.werte)}><p class="still-text klein-text">Unterschrieben und gesperrt – Ergänzungen bitte als Nachtrag.</p></Show>
     <Show when={p.onZu && !p.modell.einzeln && darf(p.modell.name, 'loeschen') && !fest(p.modell.name, p.zeile.werte)}>

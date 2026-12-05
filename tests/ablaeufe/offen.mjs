@@ -38,6 +38,7 @@ const auf = ((await S()).aufgabe ?? []).filter((x) => !x.geloescht);
 ok(auf.length === 1 && auf[0].werte.titel === 'Statik nachfordern' && auf[0].werte.von === ich.id && auf[0].werte.personen === ich.id && auf[0].werte.projekt === pr.id, 'Aufgabe für mich im Projekt angelegt');
 ok(await zeile('Statik nachfordern').count() === 1, 'neue Aufgabe in der Liste (ohne Datum)');
 ok(await a.locator('aside, .details, .rechts').getByText('Was ist zu tun?').count() > 0, 'rechts die Karte der Aufgabe');
+ok(/Angelegt von Matthias/.test(await a.locator('.platz-rechts .karte-vermerk').first().innerText().catch(() => '')) && await a.locator('.platz-rechts').getByLabel('Angelegt von').count() === 0, 'Herkunft als Textvermerk „Angelegt von …“, kein Eingabefeld');
 // schmale Details, langer Projektname (05.12.2026): die Karte bleibt so breit wie die Seite – kein Querscrollen (Ursache: <fieldset> hat ab Browser min-width: min-content)
 { const alt = pr.werte.name; await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('projekt', 'aendern', pr.id, { name: alt + ' Volckmarstraße 31, Erweiterung Wohnhaus' })] } }); await a.waitForTimeout(700);
   await a.evaluate(() => document.querySelector('.plaetze').style.setProperty('--rechts-breite', '290px')); await a.waitForTimeout(200);
