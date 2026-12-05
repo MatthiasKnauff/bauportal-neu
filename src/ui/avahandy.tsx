@@ -2,6 +2,7 @@
 // Oben Suche und LV-Wahl, darunter vier Bereiche: LVs (Tippen öffnet die Positionen mit Titelsummen, Tippen auf eine Position den
 // Langtext), Aufträge (Summen und Balken Leistung/abgerechnet), Aufmaß je Position und Rechnungen. Gerechnet wird nichts Eigenes:
 // die Zahlen kommen aus denselben Bausteinen wie am Computer (lvZahlen, Aufmaß, Rechenleiter).
+import { datumText } from '../kern/datum';
 import { sobaldDa } from './unterbau/sobald';
 import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
@@ -185,7 +186,7 @@ function Rechnungen(p: { lvs: Zeile[] }): JSX.Element {
         <For each={[...R].reverse()}>{(r) => { const g = istGeprueft(r), zb = zahlbetrag(r); return (
           <div class="mv-karte" classList={{ gut: g, warn: !g }}>
             <span class="mv-kopf"><b>{rechnungTitel(r, R)}</b><span class="pille" classList={{ gut: g }}>{g ? 'geprüft' : 'in Prüfung'}</span></span>
-            <small>{[r.werte.nummer ? `Nr. ${String(r.werte.nummer)}` : '', name(r.werte.firma), r.werte.eingang ? `Eingang ${String(r.werte.eingang).split('-').reverse().join('.')}` : ''].filter(Boolean).join(' · ')}</small>
+            <small>{[r.werte.nummer ? `Nr. ${String(r.werte.nummer)}` : '', name(r.werte.firma), r.werte.eingang ? `Eingang ${datumText(String(r.werte.eingang))}` : ''].filter(Boolean).join(' · ')}</small>
             <Show when={zahl(r.werte.betrag)}><span class="mv-zeile"><span>gefordert</span>{eur(zahl(r.werte.betrag))}</span></Show>
             <span class="mv-zeile"><span>Leistungsstand {g ? 'geprüft' : '(Prüfung)'}</span>{eur(g ? zahl(r.werte.geprueft) : leistungJetzt(r))}</span>
             <span class="mv-zeile"><span>Zahlbetrag netto · brutto</span><b>{eur(zb.netto)} · {eur(zb.brutto)}</b></span>

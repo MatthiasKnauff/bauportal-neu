@@ -1,5 +1,6 @@
 // AVA: ein gewähltes LV für alle Ansichten der App (LV bearbeiten, Versand, Preisspiegel, Aufträge, Aufmaß …) und oben sein Kopf –
 // Bezeichnung, Stand, an wen vergeben, Eckdaten; darunter der Ablauf (Abfolge-Leiste), wie weit das LV ist. Wie im bisherigen Bauportal.
+import { datumText } from '../kern/datum';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, useContext, type JSX } from 'solid-js';
 import { angeboteVon, lvZahlen, positionenVon } from './avadaten';
 import { istZuschlag, zaehlt } from '../module/ava/rechnung';
@@ -40,7 +41,7 @@ export function ausschreibungsdatenOeffnen(z: { id: string; werte: Record<string
   karteOeffnen({ objekt: 'lv', id: z.id, titel: 'Ausschreibungsdaten', unter: `LV ${[z.werte.nummer, z.werte.name].filter(Boolean).join(' ')}`, breite: 620, ohneOben: true,
     nurGruppen: modell('lv').eigeneFenster,
     abschnitte: { schluessel: 'lvdaten', oben: { titel: 'Nur dieses LV', felder: NUR_DIESES_LV,
-      kurz: (l) => [sicht.gewerk?.[String(l.werte.gewerk ?? '')]?.werte.name, kg(l.werte), l.werte.abgabe ? `Abgabe ${String(l.werte.abgabe).split('-').reverse().join('.')}` : '',
+      kurz: (l) => [sicht.gewerk?.[String(l.werte.gewerk ?? '')]?.werte.name, kg(l.werte), l.werte.abgabe ? `Abgabe ${datumText(String(l.werte.abgabe))}` : '',
         l.werte.budget ? `${Number(l.werte.budget).toLocaleString('de-DE', { maximumFractionDigits: 0 })} €` : ''].filter(Boolean).join(' · ') } } });
 }
 /** Felder „Nur dieses LV“ wie bisher (bpcore/ausschreibung.py NUR_LV und VORSCHLAG) */

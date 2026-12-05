@@ -2,6 +2,7 @@
 // darüber an Ort und Stelle die geprüften Werte – geprüfte Menge, Auftrags-EP und neuer Gesamtpreis rot über der durchgestrichenen
 // Zahl der Firma; Netto ebenso und unten „Zahlbetrag lt. Prüfung“. Die Stellen der Zahlen kommen vom Einlesen (rechnungimport.Auslese).
 // Nur Anzeige – geprüft wird im Aufmaß wie immer; jede Änderung dort steht sofort hier.
+import { datumText } from '../kern/datum';
 import { For, Show, createMemo, createResource, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { ausleseVon, notizRahmen, pruefMarken } from '../module/ava/belegpruefung';
@@ -72,7 +73,7 @@ export function RechnungImDokument(p: { r: Zeile }): JSX.Element {
       <Show when={korrigieren()}>
         <Dialog titel="Korrekturversion beginnen" onAbbrechen={() => setKorrigieren(false)}
           knoepfe={<><button type="button" class="knopf" data-abbrechen>Abbrechen</button><button type="button" class="knopf haupt" onClick={() => { ausfuehren({ objekt: 'rechnung', art: 'aendern', objektId: p.r.id, werte: { korrektur_am: jetzt(), pruef_zusatz: 'NEU' } }, 'Korrekturversion der Prüfung'); setKorrigieren(false); }}>Korrekturversion beginnen</button></>}>
-          <p>Die Rechnungsprüfung ist verschickt ({freigabeVerschickt(p.r).split(' ')[0]!.split('-').reverse().join('.')}) und bleibt so abgelegt.</p>
+          <p>Die Rechnungsprüfung ist verschickt ({datumText(freigabeVerschickt(p.r))}) und bleibt so abgelegt.</p>
           <p>Für Änderungen eine Korrekturversion beginnen? Die verschickte Fassung bleibt unverändert; die Korrektur wird neu abgelegt („GEPRÜFT NEU“).</p>
         </Dialog>
       </Show>
@@ -91,7 +92,7 @@ export function RechnungImDokument(p: { r: Zeile }): JSX.Element {
         <Show when={ausleseVon(p.r)} fallback={<p class="still-text klein-text">Zu diesem Dokument sind keine Stellen gelesen – die Korrekturen erscheinen, wenn die Rechnung mit „Rechnung einlesen …“ kommt.</p>}>
           <p class="still-text klein-text">Rot über der Zahl der Firma: was die Prüfung ergibt (Aufmaß, Auftragspreise). Geprüft wird im Aufmaß – jede Änderung steht sofort hier. Mit der Maus einen Rahmen ziehen: Notiz dazu.</p>
         </Show>
-        <Show when={gesperrt()}><p class="hinweis-kasten re-dok-sperre">Verschickt am {freigabeVerschickt(p.r).split(' ')[0]!.split('-').reverse().join('.')} – Notizen bleiben, wie sie verschickt sind.
+        <Show when={gesperrt()}><p class="hinweis-kasten re-dok-sperre">Verschickt am {datumText(freigabeVerschickt(p.r))} – Notizen bleiben, wie sie verschickt sind.
           <Show when={darf('rechnung', 'schreiben')}> <button type="button" class="knopf klein" onClick={() => setKorrigieren(true)}>Korrekturversion beginnen …</button></Show></p></Show>
         <Show when={pdf()} fallback={<p class="still-text">Wird geladen …</p>}>{(b) => <div class="re-dok-seiten"><PdfAnsicht inhalt={b()} titel={String(dok()!.werte.name ?? 'Rechnung')} aufSeite={(n) => <>{notizenAuf(n)}{auf(n)}{zeichenAuf(n)}</>} /></div>}</Show>
       </details>

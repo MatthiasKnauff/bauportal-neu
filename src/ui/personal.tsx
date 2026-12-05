@@ -1,5 +1,6 @@
 // Personal (wie bisher): an der Karte der Person Steuer-ID, SV-Nummer und IBAN – verdeckt, „Aufdecken“ und Ändern über den Server
 // (stehen im Einsichtsprotokoll, nie der Wert) –, die Fristen der Person und wer zuletzt Einsicht hatte.
+import { datumText } from '../kern/datum';
 import { For, Show, createResource, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { GEHEIM } from '../module/personal/beipackzettel';
@@ -19,7 +20,6 @@ export const PersonalAkte = () => (
     {(a) => <AlleDateien ort={{ pid: `akte:${a.benutzer}`, titel: `Akte ${a.name}`, schluessel: 'personal.akte', ohneVorschau: true }} />}
   </Show>
 );
-const tag = (iso: string) => (iso ? iso.slice(0, 10).split('-').reverse().join('.') : '');
 function Geheim(p: { z: Zeile }) {
   const uid = () => String(p.z.werte.benutzer ?? '');
   const [zeigen, setZeigen] = createSignal(false);
@@ -38,10 +38,10 @@ function Geheim(p: { z: Zeile }) {
       <Show when={darf('personal_person', 'schreiben')}>
         <p><button type="button" class="knopf klein" onClick={() => setZeigen(!zeigen())}>{zeigen() ? 'Wieder verdecken' : 'Aufdecken (steht im Protokoll) …'}</button></p>
       </Show>
-      <Show when={einsicht()?.eintraege.length}><p class="still-text klein-text">Zuletzt: {einsicht()!.eintraege.slice(0, 3).map((x) => `${tag(x.zeit)} ${x.name} ${x.was}`).join(' · ')}</p></Show>
+      <Show when={einsicht()?.eintraege.length}><p class="still-text klein-text">Zuletzt: {einsicht()!.eintraege.slice(0, 3).map((x) => `${datumText(x.zeit)} ${x.name} ${x.was}`).join(' · ')}</p></Show>
       <h4>Fristen</h4>
       <Show when={fristen().length} fallback={<p class="still-text klein-text">Keine offenen Fristen – unter „Fristen“ anlegen.</p>}>
-        <ul><For each={fristen()}>{(f) => <li>{String(f.werte.titel ?? '')} · fällig {tag(String(f.werte.bis ?? ''))}</li>}</For></ul>
+        <ul><For each={fristen()}>{(f) => <li>{String(f.werte.titel ?? '')} · fällig {datumText(String(f.werte.bis ?? ''))}</li>}</For></ul>
       </Show>
       <h4>Akte 🔒</h4>
       <Show when={darf('personal_person', 'schreiben')} fallback={<p class="still-text klein-text">Die Personalakte sieht nur, wer Personal pflegt.</p>}>

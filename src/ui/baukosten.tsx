@@ -5,7 +5,7 @@ import { For, Show, createMemo, createSignal } from 'solid-js';
 import { holen, merken } from './unterbau/speicher';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Feld, Wert } from '../kern/modell';
-import { heuteIso } from '../kern/datum';
+import { heuteIso, datumText } from '../kern/datum';
 import { STUFEN } from '../module/baukosten/beipackzettel';
 import { ZIEL_QUELLE, bereichVon, einstellungen, kostenzeilen, mittelabfluss, modellZeilen, rechnen, standGeaendert, standLesen, type Ansatz, type Basiszeile, type Einstellungen, type Ergebnis, type Kostenzeile } from '../module/baukosten/rechnen';
 import { teileLesen } from '../module/gebaeudemodell/baukasten';
@@ -32,7 +32,6 @@ import { druckOeffnen } from './druck';
 import { DRUCKQUELLEN as KOSTEN_DRUCK } from '../module/baukosten/druck';
 import { freigeben } from './freigaben';
 import type { Tabellenstand } from '../module/projekte/freigabe';
-import { datumText } from '../kern/datum';
 import { kostenTabelle } from '../module/baukosten/excel';
 import { xlsxSchreiben } from '../kern/xlsx';
 import { herunterladen } from './baukasten/herunterladen';
@@ -168,7 +167,7 @@ function Genauigkeit(p: { d: Daten }) {
 function excelAusgeben(d: Daten) {
   const kg = (nr: string) => String(lebende('kostengruppe').find((k) => k.werte.nummer === nr)?.werte.name ?? '');
   const pr = sicht.projekt?.[d.projekt()]?.werte, v = sicht.version?.[d.version()]?.werte, stufe = STUFEN.find((t) => t.wert === d.e().stufe)?.titel ?? 'Kosten';
-  const zellen = kostenTabelle(d.ergebnis(), d.e(), kg, { projekt: [pr?.nummer, pr?.name].filter(Boolean).join(' '), stufe, stand: heuteIso().split('-').reverse().join('.') });
+  const zellen = kostenTabelle(d.ergebnis(), d.e(), kg, { projekt: [pr?.nummer, pr?.name].filter(Boolean).join(' '), stufe, stand: datumText(heuteIso()) });
   herunterladen(new Blob([xlsxSchreiben(zellen, stufe.slice(0, 30))], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `${stufe} ${String(pr?.nummer ?? '')} ${String(v?.name ?? '')}.xlsx`.replace(/\s+/g, ' '));
 }
 

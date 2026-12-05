@@ -33,12 +33,11 @@ import { freigeben } from './freigaben';
 import { dokumenteAblegen } from './dokumentablage';
 import { hinweis } from './unterbau/meldungen';
 import { holen, merken } from './unterbau/speicher';
-import { heuteIso } from '../kern/datum';
+import { heuteIso, datumText } from '../kern/datum';
 
 /** Ordner, die nie Pläne enthalten (wie bisher): Fotos, Bautagebuch, Papierkorb. */
 const name = (pfad: string) => pfad.split('/').pop()!;
 const datum = (iso: string) => (iso ? new Date(iso).toLocaleDateString('de-DE') : '');
-const tag = (iso: string) => (iso ? iso.slice(0, 10).split('-').reverse().join('.') : '');
 const zeit = (iso: string) => (iso ? new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
 
 const PLAENE: ObjektModell = {
@@ -167,7 +166,7 @@ export function PlaeneAnsicht(): JSX.Element {
     eintraege: [...new Set(alleZeilen().flatMap((z) => werteVon(z, k)))].sort((a, b) => a.localeCompare(b, 'de', { numeric: true })).map((w) => ({ id: `${k}:${w}`, titel: w, anzahl: zahl(k, w) })) })));
   function zeileVon(z: Z): Zeile { const v = versendet(z.s)[0]; return { id: z.id, geloescht: false, werte: {
     nr: z.p.frei ? '' : [z.p.kennung, z.p.nr].filter(Boolean).join(' '), index: z.p.frei ? '' : z.s.index || '–', titel: z.alt ? `älterer Stand · ${z.p.titel}` : z.p.titel,
-    geaendert: datum(z.s.pdf!.geaendert), gewerk: z.p.gewerk || 'ohne Gewerk', versendet: v ? `✓ ${tag(v.datum)} ${v.an}` : '', phase: [z.p.phase, z.p.phaseName].filter(Boolean).join(' '),
+    geaendert: datum(z.s.pdf!.geaendert), gewerk: z.p.gewerk || 'ohne Gewerk', versendet: v ? `✓ ${datumText(v.datum)} ${v.an}` : '', phase: [z.p.phase, z.p.phaseName].filter(Boolean).join(' '),
     planart: [z.p.planartName, z.p.geschoss].filter(Boolean).join(' '), cad: z.s.cad.length ? String(z.s.cad.length) : '',
     markiert: markiert(z.s).map((x) => x.name).join(', '), staende: z.alt ? 'älterer Stand' : String(Math.max(0, z.p.staende.filter((s) => s.pdf).length - 1) || '') } }; }
   const zeilen = createMemo((): Zeile[] => treffer().map(zeileVon));
@@ -201,10 +200,10 @@ export function PlaeneAnsicht(): JSX.Element {
     if (f.name === 'markiert') {
       const m = markiert(x.s); if (!m.length) return <span class="still-text">–</span>;
       const n = m.reduce((a, y) => a + y.anzahl, 0), z = m.reduce((a, y) => (y.zuletzt > a.zuletzt ? y : a)), us = unterschrieben(x.s);
-      return <span class="pl-mark" classList={{ us }} title={`${n} ${n === 1 ? 'Markierung' : 'Markierungen'} · zuletzt ${zeit(z.zuletzt)} · von ${z.name}\n${m.map((y) => `${y.name}: ${y.anzahl}`).join(', ')}`}>{us ? '✍ unterschrieben' : '📌 markiert'} · {tag(z.zuletzt)} · {z.name}</span>;
+      return <span class="pl-mark" classList={{ us }} title={`${n} ${n === 1 ? 'Markierung' : 'Markierungen'} · zuletzt ${zeit(z.zuletzt)} · von ${z.name}\n${m.map((y) => `${y.name}: ${y.anzahl}`).join(', ')}`}>{us ? '✍ unterschrieben' : '📌 markiert'} · {datumText(z.zuletzt)} · {z.name}</span>;
     }
     if (f.name === 'nr') return x.p.frei ? <span class="still-text">ohne Nr.</span> : <span>{x.p.kennung ? <span class="pille">{x.p.kennung}</span> : null} <b>{x.p.nr}</b></span>;
-    if (f.name === 'versendet') { const v = versendet(x.s); return v.length ? <div class="pl-zelle gut-text" title={v.map((y) => `${tag(y.datum)} an ${y.an}`).join('\n')}><span>✓ {tag(v[0]!.datum)}</span><small>{v[0]!.an}{v.length > 1 ? ` (+${v.length - 1})` : ''}</small></div> : <small class="still-text">noch nicht versendet</small>; }
+    if (f.name === 'versendet') { const v = versendet(x.s); return v.length ? <div class="pl-zelle gut-text" title={v.map((y) => `${datumText(y.datum)} an ${y.an}`).join('\n')}><span>✓ {datumText(v[0]!.datum)}</span><small>{v[0]!.an}{v.length > 1 ? ` (+${v.length - 1})` : ''}</small></div> : <small class="still-text">noch nicht versendet</small>; }
     if (f.name === 'staende') { const n = x.p.staende.filter((st) => st.pdf).length - 1; return x.alt ? <span class="still-text">älterer Stand</span> : n > 0
       ? <button type="button" class="knopf mini still pl-staende-knopf" aria-expanded={offen().has(x.p.key)} title={`${n} ältere ${n === 1 ? 'Stand' : 'Stände'} ${offen().has(x.p.key) ? 'zuklappen' : 'zeigen'}`}
         onClick={(e) => { e.stopPropagation(); const o = new Set(offen()); if (o.has(x.p.key)) o.delete(x.p.key); else o.add(x.p.key); setOffen(o); }}>{offen().has(x.p.key) ? '▾' : '▸'} {n}</button> : <span />; }
@@ -334,11 +333,11 @@ export function PlaeneAnsicht(): JSX.Element {
               <Show when={z()!.s.kopien}><dt>Kopien</dt><dd>{z()!.s.kopien} weitere Datei{z()!.s.kopien === 1 ? '' : 'en'} desselben Stands (die jüngste gilt)</dd></Show>
             </dl>
             <Show when={z()!.p.staende.filter((s) => s.pdf).length > 1}><h4>Stände</h4>
-              <ul class="pl-staende"><For each={z()!.p.staende.filter((s) => s.pdf)}>{(s) => <li><b>{s.index || 'ohne Index'}</b> {datum(s.pdf!.geaendert)}{versendet(s).length ? ` · versendet ${tag(versendet(s)[0]!.datum)}` : ''}</li>}</For></ul></Show>
+              <ul class="pl-staende"><For each={z()!.p.staende.filter((s) => s.pdf)}>{(s) => <li><b>{s.index || 'ohne Index'}</b> {datum(s.pdf!.geaendert)}{versendet(s).length ? ` · versendet ${datumText(versendet(s)[0]!.datum)}` : ''}</li>}</For></ul></Show>
             <Show when={markiert(z()!.s).length}><h4>Markiert</h4>
               <ul class="pl-staende"><For each={markiert(z()!.s)}>{(m) => <li>{m.name}: {m.anzahl} {m.anzahl === 1 ? 'Markierung' : 'Markierungen'}, zuletzt {zeit(m.zuletzt)}</li>}</For></ul></Show>
             <Show when={versendet(z()!.s).length}><h4>Versendet</h4>
-              <ul class="pl-staende"><For each={versendet(z()!.s)}>{(v) => <li>{tag(v.datum)} an {v.an}</li>}</For></ul></Show>
+              <ul class="pl-staende"><For each={versendet(z()!.s)}>{(v) => <li>{datumText(v.datum)} an {v.an}</li>}</For></ul></Show>
           </>} />
         </div> : undefined} />
       <Show when={ordnerWahl()}>{(w) =>

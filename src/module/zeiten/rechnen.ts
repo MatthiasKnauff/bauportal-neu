@@ -2,6 +2,7 @@
 // Hier die reine Rechnung – im Browser und in den Tests gleich: Sollzeit je Tag (Arbeitstage, Feiertage des Bundeslands), Takt und
 // Ordnen der Zeiten (Überschneidungen, Gleiches verbinden), Pause (Lücken, gesetzliche Mindestpause, Vorgabe), Ist, Zeitkonto und Urlaub.
 // Gezählt wird erst, was bestätigt ist; Abwesenheiten wirken nach ihrer Art (Urlaub, Krank, Ausgleich, ohne Soll).
+import { datumText } from '../../kern/datum';
 import { feiertage, tagAus, wochentag } from '../bauzeitenplan/kalender';
 
 export const ARTEN: [string, string][] = [['lph1', 'LPh 1 Grundlagenermittlung'], ['lph2', 'LPh 2 Vorplanung'], ['lph3', 'LPh 3 Entwurfsplanung'],
@@ -215,7 +216,7 @@ export function nachweisZeilen(name: string, p: Person, land: string, monat: str
     const r = je.get(t), abw = String(r?.abw ?? ''), fest = !!r?.bestaetigt, soll = sollMitAbw(sollMin(p, t, land), abw);
     if (!fest && !abw && !soll) return [];
     const k = minuten(r?.kommen), g = minuten(r?.gehen), pause = Number(r?.pause) || 0;
-    return [[name, t.split('-').reverse().join('.'), WT[new Date(`${t}T12:00:00Z`).getUTCDay()]!, fest ? String(r!.kommen ?? '') : '', fest ? String(r!.gehen ?? '') : '',
+    return [[name, datumText(t), WT[new Date(`${t}T12:00:00Z`).getUTCDay()]!, fest ? String(r!.kommen ?? '') : '', fest ? String(r!.gehen ?? '') : '',
       fest ? std(pause) : '', fest && k != null && g != null ? std(Math.max(0, g - k - pause)) : '', std(soll), abw ? abwName.get(abw) ?? abw : feiertag(t, land),
       fest ? 'ja' : abw || !soll ? '' : 'offen']];
   });

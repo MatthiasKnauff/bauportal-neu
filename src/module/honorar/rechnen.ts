@@ -2,6 +2,7 @@
 // mit ihrem Anteil (§ 34 Abs. 3), Umbauzuschlag (§ 36) und Nebenkosten (§ 14); Abgleich mit der Zeiterfassung; Abschlags- und
 // Schlussrechnung aus dem erbrachten Leistungsstand (§ 15). Die Werte der Honorartafel sind Orientierungswerte – das Honorar ist frei
 // vereinbar (seit 2021 kein verbindliches Preisrecht). Reine Rechnung, ohne Datenbank.
+import { datumText } from '../../kern/datum';
 
 /** § 35 Abs. 1 HOAI 2021 – Honorartafel Gebäude: anrechenbare Kosten → je Honorarzone I–V (von, bis) in € netto. */
 export const TAFEL: [number, [number, number][]][] = [
@@ -172,7 +173,7 @@ export function weiterberechnen(f: Fachplaner, r: FremdRechnung): { netto: numbe
 /** Für unsere Rechnung: die weiterzuberechnenden Rechnungen der Fachplaner, kumuliert – schon weiterberechnete (in einer der Rechnungen
  *  bis hierher) und noch offene. neu: noch in keiner unserer Rechnungen. */
 export function fremdZeilen(F: Fachplaner[], R: FremdRechnung[], bisher: Set<string>): { id: string; text: string; betrag: number; neu: boolean }[] {
-  const tag = (iso: string) => (iso.length >= 10 ? iso.slice(0, 10).split('-').reverse().join('.') : '');
+  const tag = (iso: string) => (iso.length >= 10 ? datumText(iso) : '');
   return R.flatMap((r) => {
     const f = F.find((x) => x.id === r.fremd); if (!f || (r.re && !bisher.has(r.re))) return [];
     const w = weiterberechnen(f, r); if (!w.netto) return [];

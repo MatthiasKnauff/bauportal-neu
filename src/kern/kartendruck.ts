@@ -2,6 +2,7 @@
 // Ebenen, Punkt) bringt der Druckauftrag mit – er gilt nur für diesen Ausdruck; wie die Seite aussieht (Angaben rechts ein/aus, Legende
 // rechts · unten · aus, Papier) stellt das Büro in der Druckseite ein. Die Bilder holt im Browser der Kartendienst des Bauportals, im PDF
 // der Server – mit derselben Rechnung für Größe und Ausschnitt (hier), damit Vorschau und PDF gleich sind. Reine Textfunktion.
+import { datumText } from './datum';
 import type { Ausschnitt } from './grundstueckskarte';
 import type { Flurstueck } from './kataster';
 import type { Richtwert } from './grundstueckskarte';
@@ -85,7 +86,7 @@ export function angabenZeilen(w: GrundstueckAngaben | null | undefined): [string
     ...fs.map((f): [string, string] => [`Flurstück (${f.gemarkung}, Flur ${f.flur})`, f.flurstueck]),
     ...(fs.some((f) => f.flaeche != null) ? [['Fläche', `${zahl(fs.reduce((s, f) => s + (f.flaeche ?? 0), 0))} m²`] as [string, string]] : []),
     ...(w.werte.hoehe_nhn != null ? [['Geländehöhe', `${zahl(Number(w.werte.hoehe_nhn), 2)} m ü. NHN`] as [string, string]] : []),
-    ...w.richtwerte.map((r): [string, string] => [`Bodenrichtwert${r.stichtag ? ` (${r.stichtag.split('-').reverse().join('.')})` : ''}`, r.wert != null ? `${zahl(r.wert)} ${r.einheit}` : '–']),
+    ...w.richtwerte.map((r): [string, string] => [`Bodenrichtwert${r.stichtag ? ` (${datumText(r.stichtag)})` : ''}`, r.wert != null ? `${zahl(r.wert)} ${r.einheit}` : '–']),
   ];
 }
 

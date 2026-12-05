@@ -3,6 +3,7 @@
 // (GModG Anlage 1) und weitere Maßstäbe fürs ganze Gebäude (BEG, Effizienzhaus, Passivhaus, Nachbarländer) – je mit Quelle und Stand.
 // Dazu: welche Fassung gilt (§ 111 Abs. 2 GModG: Datum des Antrags), Bewertung gegen das Soll und die Schichten eines Aufbaus als
 // Rechenmodell (physik.ts). Reine Rechnung – im Browser, auf dem Server und in den Tests gleich.
+import { datumText } from '../../kern/datum';
 import type { Werte } from '../../kern/modell';
 import type { Bauteil, Schicht, Stoff } from './physik';
 
@@ -88,7 +89,7 @@ export function stufe(u: number | null, umax: number | null): { stufe: number; z
 export const GMODG_AB = '2026-07-29';
 export function fassung(antrag: string, eingereicht: string, heute: string): { kurz: string; text: string } {
   const d = antrag || eingereicht || heute, wo = antrag ? 'Antragsdatum' : eingereicht ? 'Bauantrag eingereicht' : 'heute, Antrag noch nicht gestellt';
-  const tag = d.split('-').reverse().join('.');
+  const tag = datumText(d);
   return d >= GMODG_AB ? { kurz: 'GModG', text: `GModG (seit 29.07.2026) – maßgeblich: ${wo} ${tag}` } : { kurz: 'GEG 2024', text: `GEG 2024 – Antrag vor dem 29.07.2026 (${tag}); Höchstwerte der Anlage 7 sind gleich` };
 }
 

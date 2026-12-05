@@ -3,6 +3,7 @@
 // ein Dialog zeigt alles zum Prüfen → „Ablegen“ legt das Original in den Projektordner und den Eintrag an (Rechnung, Angebot …).
 // Vorbelegt ist die Art der Seite, auf der man steht; erkennt der Text ausdrücklich etwas anderes (eine Rechnung, ein anderes
 // Projekt), steht das Erkannte drin und das Feld blinkt rot. Was es gibt, sagen die Beipackzettel (dokumentarten).
+import { groesse } from './ordnerfenster';
 import { dateiZeigen } from './baukasten/ansehen';
 import { dateiZiel } from '../kern/skizze';
 import { For, Show, createEffect, createMemo, createResource, createSignal, onCleanup, onMount, untrack, type JSX } from 'solid-js';
@@ -297,7 +298,6 @@ export function EingangAnsicht(): JSX.Element {
     }
   };
   const neue = () => (stand()?.dateien ?? []).filter((d) => ENDUNGEN.test(d.name) && !abgelegt().has(quelle(d)));
-  const groesse = (b: number) => (b > 1048576 ? `${(b / 1048576).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
   return (
     <div class="eingang">
       <div class="ps-kopf">

@@ -473,7 +473,7 @@ function VordruckWahl(p: Mitte): JSX.Element {
                   <div class="ba-vorlage-kopf">
                     <button type="button" role="switch" aria-checked={an()} class="schalter" classList={{ aktiv: an() }} disabled={!darf('bauantrag', 'schreiben')} aria-label={`${txt(v.werte.titel)} im Antrag`} onClick={() => umschalten(v.id)}><span /></button>
                     <b>{vordruckTitel(v)}</b>
-                    <small class="still-text">{v.id === vorschlag()?.id ? 'passt zum Verfahren · ' : ''}{felderVon(v).length} Felder, {f().zugeordnet} aus dem Antrag{v.werte.fassung ? ` · Fassung ${txt(v.werte.fassung).split('-').reverse().join('.')}` : ''}</small>
+                    <small class="still-text">{v.id === vorschlag()?.id ? 'passt zum Verfahren · ' : ''}{felderVon(v).length} Felder, {f().zugeordnet} aus dem Antrag{v.werte.fassung ? ` · Fassung ${kurz(txt(v.werte.fassung))}` : ''}</small>
                     <Show when={darf('vordruck', 'schreiben')}><button type="button" class="knopf klein" title="Werte auf den Vordruck setzen – für Vordrucke ohne Formularfelder" onClick={() => setPlatzieren(v)}>Platzieren …{platzierungenVon(v).length ? ` (${platzierungenVon(v).length})` : ''}</button></Show>
                     <button type="button" class="knopf klein" onClick={() => void vordruckAnsehen(v, W(), angaben(), stempelVon(v))}>Ausgefüllt ansehen</button>
                   </div>

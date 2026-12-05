@@ -15,7 +15,7 @@ import { Rahmen } from './baukasten/rahmen';
 import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
 import { darf, ich, modell, ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
-import { heuteIso } from '../kern/datum';
+import { heuteIso, datumText } from '../kern/datum';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { eigeneRegelSetzen, jeRegel } from './allesoffen';
 
@@ -113,7 +113,7 @@ export function MeineMeldungen(): JSX.Element {
       <Show when={zurueck().length}>
         <h4>Zurückgestellt und ausgeblendet</h4>
         <ul class="zutun-zurueck"><For each={zurueck()}>{(z) => (
-          <li>{String(z.werte.titel ?? z.werte.key)} <span class="still-text">· {z.werte.aus === true ? 'ausgeblendet' : `bis ${String(z.werte.bis).split('-').reverse().join('.')}`}</span>{' '}
+          <li>{String(z.werte.titel ?? z.werte.key)} <span class="still-text">· {z.werte.aus === true ? 'ausgeblendet' : `bis ${datumText(String(z.werte.bis))}`}</span>{' '}
             <button type="button" class="verweis-knopf" onClick={() => ausfuehren({ objekt: 'zutun_zustand', art: 'loeschen', objektId: z.id }, 'Wieder zeigen')}>wieder zeigen</button></li>)}</For></ul>
       </Show>
       </Kartenrahmen>

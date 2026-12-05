@@ -2,6 +2,7 @@
 // öffentlichen Geodaten um die Baustelle – Ebenen einzeln schaltbar (zuerst Kataster, dazu Luftbild und Bodenrichtwerte) – und daneben
 // (breit) bzw. darunter (schmal) die Werte: Flurstück, Fläche, Geländehöhe, Bodenrichtwert. Klick auf einen Wert schaltet seine Ebene ein.
 // „Im eigenen Fenster“ öffnet dieselbe Karte als Browserfenster (?grundstueck=<Projekt>). Die Bilder holt der Server (kern/grundstueckskarte).
+import { datumText } from '../kern/datum';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
 import { EBENEN, STUFEN, STUFE_AB_WERK, ausschnitt, stadtDienste, type StadtThema, ebene, kachelnFuer, reiheLesen, schichten, sichtbar, type Richtwert } from '../kern/grundstueckskarte';
 import { zeilenZiehen } from './baukasten/zeilenzug';
@@ -128,7 +129,7 @@ export function GrundstueckWerte(p: { wo: { projekt?: string; anschrift?: string
           <Show when={fs().some((f) => f.flaeche != null)}><tr class="gk-wert" onClick={() => ein('kataster')}><td>Fläche</td><td class="z">{zahl(fs().reduce((s, f) => s + (f.flaeche ?? 0), 0))} m²</td></tr></Show>
           <Show when={w().werte.hoehe_nhn != null}><tr><td>Geländehöhe</td><td class="z">{zahl(Number(w().werte.hoehe_nhn), 2)} m ü. NHN</td></tr></Show>
           <For each={w().richtwerte}>{(r) => <tr class="gk-wert" onClick={() => ein('bodenrichtwert')} title="Ebene Bodenrichtwerte einschalten">
-            <td>Bodenrichtwert<div class="still-text klein-text">{[r.nutzung, r.zone, r.stichtag && `Stichtag ${r.stichtag.split('-').reverse().join('.')}`].filter(Boolean).join(' · ')}</div></td>
+            <td>Bodenrichtwert<div class="still-text klein-text">{[r.nutzung, r.zone, r.stichtag && `Stichtag ${datumText(r.stichtag)}`].filter(Boolean).join(' · ')}</div></td>
             <td class="z">{r.wert != null ? `${zahl(r.wert)} ${r.einheit}` : '–'}</td></tr>}</For>
         </tbody></table>
         <Show when={!w().richtwerte.length}><p class="still-text klein-text">Kein Bodenrichtwert am Punkt.</p></Show>

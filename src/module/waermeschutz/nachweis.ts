@@ -1,5 +1,6 @@
 // Wärmeschutz – der Nachweis gerechnet (wie bisher Prüfung und PDF): je Bauteil Rechenmodell aus dem Aufbau, Ergebnis der Bauphysik,
 // Höchstwert nach dem Soll, Bewertung; dazu Fassung und 10-%-Regel. Dieselbe Rechnung in der Oberfläche und im Ausdruck (Druckquellen).
+import { datumText } from '../../kern/datum';
 import type { DruckTabelle, Druckquelle, Hole } from '../../kern/druck';
 import type { Werte } from '../../kern/modell';
 import { berechne, type Bauteil, type Ergebnis, type Glaser } from './physik';
@@ -54,7 +55,6 @@ export const grenzen = (g: Glaser) => g.knoten.filter((k, i, a) => i === 0 || i 
 
 // ---------- Ausdruck ----------
 const de = (v: number | null | undefined, n = 2) => (v == null || !Number.isFinite(v) ? '–' : v.toLocaleString('de-DE', { minimumFractionDigits: n, maximumFractionDigits: n }));
-const tag = (d: string) => d.split('-').reverse().join('.');
 function datenAus(hole: Hole, e: Eintrag): Daten {
   const bt = hole('ws_bauteil', 'version', String(e.werte.version ?? ''));
   return {
@@ -95,7 +95,7 @@ export const DRUCKQUELLEN: Record<string, Druckquelle> = {
         { zellen: ['Anforderung', `${S.titel} – ${S.quelle} (Stand ${S.stand})`] },
         ...(zehn ? [{ zellen: ['10-%-Regel (§ 36 Satz 2)', `geänderte Außenwand ${de(zehn.geaendert, 1)} m² von ${de(zehn.gesamt, 1)} m² = ${de(zehn.anteil * 100, 0)} % – ${zehn.gilt ? 'Anforderungen gelten' : 'unter 10 %, die Anforderungen der Anlage 7 gelten nicht'}`] }] : []),
         { zellen: ['Ergebnis', !z.length ? 'noch keine Bauteile' : no ? `${no} von ${z.length} Bauteilen erfüllen die Anforderung nicht` : of ? `${of} von ${z.length} Bauteilen noch offen` : `alle ${z.length} Bauteile erfüllen die Anforderung`], art: 'summe' as const },
-        ...(e.werte.eingereicht ? [{ zellen: ['eingereicht am', tag(String(e.werte.eingereicht))] }] : [])] }];
+        ...(e.werte.eingereicht ? [{ zellen: ['eingereicht am', datumText(String(e.werte.eingereicht))] }] : [])] }];
     },
   },
   'waermeschutz.uebersicht': {

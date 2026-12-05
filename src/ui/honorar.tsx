@@ -13,7 +13,7 @@ import { festerStand, kostenVersionen } from './baukosten';
 import { sicht } from './unterbau/abgleich';
 import { hinweis } from './unterbau/meldungen';
 import { neueKennung } from './unterbau/api';
-import { heuteIso } from '../kern/datum';
+import { heuteIso, datumText } from '../kern/datum';
 import type { Anpassung } from './baukasten/anpassung';
 import { Abfolgeleiste } from './baukasten/abfolgeleiste';
 import { Auswahlliste } from './baukasten/auswahlliste';
@@ -323,7 +323,7 @@ function VersionenAmAuftrag(p: { z: Zeile; netto: () => number }) {
           <tr classList={{ gilt: v.gilt }}>
             <td><input class="ho-vname" value={v.name} disabled={!schreiben()} aria-label="Name der Version"
               onChange={(e) => { const n = e.currentTarget.value.trim(); if (n && n !== v.name) ausfuehrenMehrere(setzeAlle(v, { name: n }), 'Version umbenannt'); }} /></td>
-            <td class="still-text klein-text">{v.datum.split('-').reverse().join('.')}</td>
+            <td class="still-text klein-text">{datumText(v.datum)}</td>
             <td class="zahl">{eur(v.netto)}<Show when={je() === 'projekt'}><span class="still-text klein-text"> · {v.glieder.length} {v.glieder.length === 1 ? 'Auftrag' : 'Aufträge'}</span></Show></td>
             <td class="ho-va">
               <button type="button" class="knopf klein" classList={{ an: v.gilt }} disabled={!schreiben()} title={v.gilt ? 'gilt nicht mehr' : 'Diese Version gilt (z. B. beauftragt)'} onClick={() => gilt(v, !v.gilt)}>{v.gilt ? '✓ gilt' : 'gilt'}</button>

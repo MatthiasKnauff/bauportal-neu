@@ -1,6 +1,7 @@
 // Erinnerung zur Frist der Bautagebuch-Einträge (module/bautagebuch/erinnerung.ts): Wer eine Frist setzt, wird daran erinnert.
 // Die Erinnerung ist eine Nachricht im Postausgang (Art „Erinnerung“, fällig am Tag der Frist) – die zentrale Versandstelle bündelt
 // und verschickt sie. Ändert sich die Frist oder wird der Eintrag erledigt bzw. gelöscht, ändert sich die wartende Erinnerung mit.
+import { datumText } from '../kern/datum';
 import { randomUUID } from 'node:crypto';
 import type { Befehl } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
@@ -116,7 +117,7 @@ async function vorortAbgleichen(c: Abfrage, b: Befehl, v: Werte, neu: boolean, w
   const ber = (await c.query("select nummer, pdf from o_tagesbericht where projekt = $1 and datum = $2 and not geloescht order by nummer limit 1", [v.projekt, v.tag])).rows[0];
   const an = (await c.query('select email from o_benutzer where id = $1 and not geloescht and not gesperrt', [v.benutzer])).rows.map((z) => String(z.email ?? '').trim().toLowerCase()).filter((x) => x.includes('@'));
   const pr = (await c.query('select nummer, name from o_projekt where id = $1', [v.projekt])).rows[0], projekt = [pr?.nummer, pr?.name].filter(Boolean).join(' ');
-  const datum = String(v.tag).split('-').reverse().join('.');
+  const datum = datumText(String(v.tag));
   const soll = (einst ? einst.erinnern === true : VORORT_AB_WERK.erinnern) && !ber?.pdf && an.length
     ? { betreff: `Tagesbericht ${projekt} vom ${datum} ${ber ? 'noch nicht fertig' : 'fehlt'}`, faellig: String(v.tag), uhrzeit: String(einst?.bis || VORORT_AB_WERK.bis),
       text: ber ? `Du warst heute vor Ort (${projekt}). Der Tagesbericht Nr. ${String(ber.nummer)} ist angelegt, aber noch nicht als PDF erstellt – bitte ergänzen und fertigstellen.`

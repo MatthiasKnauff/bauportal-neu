@@ -1,4 +1,5 @@
 // Ausschreibung: Summen und Wertung – reine Rechnung, im Browser, auf dem Server und in den Tests gleich.
+import { datumText } from '../../kern/datum';
 import type { Werte } from '../../kern/modell';
 import { nachOz } from '../../kern/oz';
 import { mengeVon, nachKennung } from '../../kern/lvarten';
@@ -168,10 +169,10 @@ export function leiter(rechnungen: E[], id: string, bedingungen: Bedingungen | n
     ];
     if (skontoBetrag) {
       const sk = skontoBetrag, eingang = String(r.werte.eingang ?? '');
-      z.push({ titel: `bei Zahlung ${b.skontoTage ? (eingang ? `bis ${fristEnde(eingang, b.skontoTage, b.skontoArt).split('-').reverse().join('.')}` : `binnen ${b.skontoTage} ${FRIST_WORT[b.skontoArt ?? 'kt'] ?? 'Tagen'}`) : 'mit Skonto'}: − ${prozent(b.skonto ?? 0)} % Skonto`, betrag: -sk, hinweis: true },
+      z.push({ titel: `bei Zahlung ${b.skontoTage ? (eingang ? `bis ${datumText(fristEnde(eingang, b.skontoTage, b.skontoArt))}` : `binnen ${b.skontoTage} ${FRIST_WORT[b.skontoArt ?? 'kt'] ?? 'Tagen'}`) : 'mit Skonto'}: − ${prozent(b.skonto ?? 0)} % Skonto`, betrag: -sk, hinweis: true },
         { titel: 'Auszahlung mit Skonto', betrag: r2(auszahlung - sk), summe: true, hinweis: true });
     }
-    if (r.werte.gezahlt != null && r.werte.gezahlt !== '') z.push({ titel: `gezahlt${r.werte.bezahlt_am ? ` am ${String(r.werte.bezahlt_am).split('-').reverse().join('.')}` : ''}`, betrag: zahl(r.werte.gezahlt), hinweis: true });
+    if (r.werte.gezahlt != null && r.werte.gezahlt !== '') z.push({ titel: `gezahlt${r.werte.bezahlt_am ? ` am ${datumText(String(r.werte.bezahlt_am))}` : ''}`, betrag: zahl(r.werte.gezahlt), hinweis: true });
     return z;
   }
   return [];

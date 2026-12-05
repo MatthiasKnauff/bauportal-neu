@@ -30,7 +30,7 @@ import { holen, merken } from './unterbau/speicher';
 import { setNeuWahlOffen, vorgangAnlegen } from './post';
 import { festerStand } from './baukosten';
 import { lvZahlen } from './avadaten';
-import { datumKurz as kurz, heuteIso as heute } from '../kern/datum';
+import { datumKurz as kurz, heuteIso as heute, datumText } from '../kern/datum';
 
 
 /** Die Zu-tun-Regeln, wie sie für mich gelten (Büro, dann meine Abweichungen). */
@@ -165,7 +165,7 @@ export function zurueckstellen(x: OffenPunkt, w: { bis?: string; aus?: boolean }
   if (da) ausfuehren({ objekt: 'zutun_zustand', art: 'aendern', objektId: da.id, werte }, w.aus ? `Ausgeblendet: ${x.titel}` : `Später: ${x.titel}`);
   else ausfuehren({ objekt: 'zutun_zustand', art: 'anlegen', objektId: neueKennung(), werte: { benutzer: ich().id, key: x.key, titel: x.titel.slice(0, 200), ...werte } }, w.aus ? `Ausgeblendet: ${x.titel}` : `Später: ${x.titel}`);
   setOffenWahl(null);
-  hinweis(w.aus ? 'Ausgeblendet – unter Mein Konto → Zu tun wieder zeigen.' : `Zurückgestellt bis ${w.bis!.split('-').reverse().join('.')}.`);
+  hinweis(w.aus ? 'Ausgeblendet – unter Mein Konto → Zu tun wieder zeigen.' : `Zurückgestellt bis ${datumText(w.bis!)}.`);
 }
 
 /** Vorschlag zu einer Mail (wie bisher): antworten in zwei Tagen, Termin einen Tag vorher, Behinderung, Mangel – sonst nichts. */
@@ -179,7 +179,7 @@ function mailAufgabe(x: OffenPunkt, v: { titel: string; faellig: string; notiz: 
   ausfuehrenMehrere([{ objekt: 'aufgabe', art: 'anlegen', objektId: id, werte: { titel: v.titel, faellig: v.faellig, notiz: v.notiz, von: ich().id, personen: ich().id, projekt: x.projekt || null } },
     { objekt: 'eingang', art: 'aendern', objektId: x.ziel.id, werte: { aufgabe: id } }], `Aufgabe aus der Mail: ${v.titel}`);
   setOffenWahl(null);
-  hinweis(`Aufgabe angelegt – fällig am ${v.faellig.split('-').reverse().join('.')}.`);
+  hinweis(`Aufgabe angelegt – fällig am ${datumText(v.faellig)}.`);
 }
 
 /** Ein Punkt öffnen: dorthin, wo er herkommt. */
@@ -360,16 +360,16 @@ export function OffenDetails(p: { heftzwecke: () => JSX.Element }): JSX.Element 
           <p>{w().text}</p>
           <Show when={w().projekt}><p class="still-text">Projekt: {verweisname('projekt', w().projekt)}</p></Show>
           {/* wie bisher („war da“): ein Tag, an dem die Firma doch da war – der Eintrag im Tagesbericht gilt dann als da */}
-          <Show when={w().tage?.length}><ul class="ao-tage"><For each={w().tage}>{(t) => <li><span>{t.tag.split('-').reverse().join('.')}</span>
+          <Show when={w().tage?.length}><ul class="ao-tage"><For each={w().tage}>{(t) => <li><span>{datumText(t.tag)}</span>
             <Show when={darf('bericht_eintrag', 'schreiben')}><button type="button" class="knopf klein" title="Firma war doch da – im Tagesbericht als anwesend"
-              onClick={() => ausfuehren({ objekt: 'bericht_eintrag', art: 'aendern', objektId: t.eintrag, werte: { nicht_da: false } }, `War doch da (${t.tag.split('-').reverse().join('.')})`)}>war doch da</button></Show></li>}</For></ul></Show>
+              onClick={() => ausfuehren({ objekt: 'bericht_eintrag', art: 'aendern', objektId: t.eintrag, werte: { nicht_da: false } }, `War doch da (${datumText(t.tag)})`)}>war doch da</button></Show></li>}</For></ul></Show>
           <div class="knopfreihe">
             <button type="button" class="knopf" onClick={() => punktOeffnen(w())}>{w().art === 'verzug' ? 'Im Bauzeitenplan zeigen' : w().art === 'termin' ? 'Firma zeigen' : 'Öffnen'}</button>
             <Show when={(w().art === 'termin' || w().art === 'verzug') && w().projekt && darf('postvorgang', 'schreiben')}>
               <button type="button" class="knopf haupt" onClick={() => vorgangAnlegen(w().projekt, 'terminruege', { firma: w().firma ?? null })}>Terminrüge schreiben</button></Show>
           </div>
           <Show when={w().ziel.objekt === 'eingang' && mailVorschlag(w().ziel.id)}>{(v) => (
-            <p class="ao-vorschlag"><button type="button" class="knopf" onClick={() => mailAufgabe(w(), v())}>Aufgabe: {v().titel} – bis {v().faellig.split('-').reverse().join('.')}</button></p>)}</Show>
+            <p class="ao-vorschlag"><button type="button" class="knopf" onClick={() => mailAufgabe(w(), v())}>Aufgabe: {v().titel} – bis {datumText(v().faellig)}</button></p>)}</Show>
           <Zurueckstellen x={w()} />
       </Kartenrahmen>);
   }}</Show>;

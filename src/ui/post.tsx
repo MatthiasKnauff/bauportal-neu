@@ -19,7 +19,7 @@ import { abnahmeNeu } from './abnahme';
 import { erkennen, ruegeText, ruegeVorschlaege } from '../module/post/ruegesuche';
 import type { Befehl } from './suche';
 import { projektId } from './projekt';
-import { heuteIso } from '../kern/datum';
+import { heuteIso, datumText } from '../kern/datum';
 
 const datumDe = (iso: unknown) => { const t = String(iso ?? ''); return /^\d{4}-\d{2}-\d{2}/.test(t) ? `${t.slice(8, 10)}.${t.slice(5, 7)}.${t.slice(0, 4)}` : '[Datum]'; };
 
@@ -107,9 +107,9 @@ function NeueErinnerung(p: { projekt: string; onZu: () => void }) {
     if (!ids.length) { hinweis('Bitte mindestens eine Person mit E-Mail-Adresse wählen (Verwaltung → Benutzer).', { art: 'fehler' }); return; }
     const pname = projekt() ? verweisname('projekt', projekt()!) : '', quelle = `erinnerung|${neueKennung()}`;
     ausfuehrenMehrere(ids.map((id) => ({ objekt: 'nachricht', art: 'anlegen' as const, objektId: neueKennung(), werte: { an: String(sicht.benutzer![id]!.werte.email), betreff: `Erinnerung: ${t}`,
-      text: [notiz().trim(), pname ? `Projekt: ${pname}` : '', `Eingetragen von ${ich().name} am ${heute().split('-').reverse().join('.')}.`].filter(Boolean).join('\n\n'),
+      text: [notiz().trim(), pname ? `Projekt: ${pname}` : '', `Eingetragen von ${ich().name} am ${datumText(heute())}.`].filter(Boolean).join('\n\n'),
       art: 'erinnerung', stand: 'wartet', faellig: wann() || null, projekt: projekt(), quelle } })), 'Erinnerung anlegen');
-    hinweis(`Erinnerung steht im Postausgang – fällig am ${(wann() || heute()).split('-').reverse().join('.')}.`);
+    hinweis(`Erinnerung steht im Postausgang – fällig am ${datumText((wann() || heute()))}.`);
     p.onZu();
   };
   return (
@@ -193,12 +193,12 @@ export function istSchreiben(v: Zeile): boolean { return !!VORGANGSARTEN.find((a
 export function verschickt(v: Zeile): string {
   const mail = lebende('nachricht').filter((n) => n.werte.quelle === `postvorgang|${v.id}` && n.werte.stand !== 'verworfen');
   const raus = mail.find((n) => n.werte.stand === 'verschickt');
-  return raus ? `verschickt ${String(raus.werte.verschickt_am ?? '').slice(0, 10).split('-').reverse().join('.')}`.trim() : mail.length ? 'im Postausgang' : v.werte.pdf ? 'als PDF' : '';
+  return raus ? `verschickt ${datumText(String(raus.werte.verschickt_am ?? ''))}`.trim() : mail.length ? 'im Postausgang' : v.werte.pdf ? 'als PDF' : '';
 }
 function standVorgang(v: Zeile): string {
   if (v.werte.erledigt) return 'erledigt';
   const raus = istSchreiben(v) ? verschickt(v) || 'Entwurf' : '';
-  return [raus, v.werte.frist ? `Frist ${String(v.werte.frist).split('-').reverse().join('.')}` : ''].filter(Boolean).join(' · ');
+  return [raus, v.werte.frist ? `Frist ${datumText(String(v.werte.frist))}` : ''].filter(Boolean).join(' · ');
 }
 
 export function PostVerlauf(p: Mitte): JSX.Element {

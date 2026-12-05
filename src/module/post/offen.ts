@@ -2,6 +2,7 @@
 // aus dem Bautagebuch, Termine (Firma laut Plan erwartet, nicht da), Verzug laut Bauzeitenplan, Fristen der Vorgänge und Rügen,
 // Rechnungen in Prüfung (Frist VOB/B § 16), Nachträge ohne Entscheidung, Wiki-Einträge zu prüfen, fällige Erinnerungen. Post & Vorgänge zeigt die ganze Liste, die Startseite die nächsten Punkte daraus.
 // Reine Rechnung – im Browser und in den Tests gleich.
+import { datumText } from '../../kern/datum';
 import type { Werte } from '../../kern/modell';
 import { RUEGE_AB } from '../bautagebuch/soll';
 import { pruefFrist } from '../ava/aufmass';
@@ -72,7 +73,6 @@ export interface OffenQuellen {
 
 const plus = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv'); };
 /** Arbeitstage (Mo–Fr) nach „von“ bis einschließlich „bis“. */
-const tagDe = (iso: string) => iso.slice(0, 10).split('-').reverse().join('.');
 const plusTage = (iso: string, n: number) => { const d = new Date(`${iso.slice(0, 10)}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 export function arbeitstageZwischen(von: string, bis: string): number {
   let n = 0;
@@ -139,7 +139,7 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
   for (const v of q.verzug) {
     if (!v.ende || v.ende >= q.heute) continue;
     aus.push({ key: `u:${v.id}`, art: 'verzug', titel: `Im Verzug: ${v.leistung || 'Leistung'}`, projekt: v.projekt, faellig: v.ende,
-      text: [`Ende war ${v.ende.split('-').reverse().join('.')}`, `${String(v.ist ?? 0).replace('.', ',')} % fertig`, v.gewerk ?? '', firma(v.firma)].filter(Boolean).join(' · '),
+      text: [`Ende war ${datumText(v.ende)}`, `${String(v.ist ?? 0).replace('.', ',')} % fertig`, v.gewerk ?? '', firma(v.firma)].filter(Boolean).join(' · '),
       ziel: { objekt: 'vorgang', id: v.id }, firma: v.firma || undefined, regel: 'verzug' });
   }
   // Budget überschritten (wie bisher): Aufträge + beauftragte Nachträge über der Kostenermittlung KG 300 + 400 (plus Toleranz)
@@ -149,7 +149,7 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
   for (const s of q.plaene ?? []) for (const x of s.plaene) {
     if (s.versendet.has(x.pfad.split('/').pop()!) || !x.datum || x.datum < planAb) continue;
     aus.push({ key: `pv:${s.projekt}:${x.pfad}`, art: 'planversand', titel: `Plan versenden: ${x.name}`, projekt: s.projekt, faellig: '',
-      text: `Index ${x.index || '–'} vom ${x.datum.split('-').reverse().join('.')}${x.gewerk ? ` · ${x.gewerk}` : ''}`, ziel: { objekt: 'plan_projekt', id: s.id }, regel: 'planversand' });
+      text: `Index ${x.index || '–'} vom ${datumText(x.datum)}${x.gewerk ? ` · ${x.gewerk}` : ''}`, ziel: { objekt: 'plan_projekt', id: s.id }, regel: 'planversand' });
   }
   for (const b of q.budget ?? []) {
     if (!b.budget || b.auftraege <= b.budget * (1 + (w.budgetToleranz ?? 0) / 100)) continue;
@@ -166,11 +166,11 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
   for (const a of q.honorar ?? []) {
     const st = String(a.werte.status ?? ''), name = String(a.werte.name ?? 'Auftrag'), projekt = String(a.werte.projekt ?? ''), ziel = { objekt: 'honorar_auftrag', id: a.id };
     if (st === 'angebot' && a.werte.nachfassen_erledigt !== true && a.werte.angebot_nachfassen && String(a.werte.angebot_nachfassen) <= q.heute)
-      aus.push({ key: `hn:${a.id}`, art: 'honorar', titel: `Angebot nachfassen: ${name}`, projekt, faellig: String(a.werte.angebot_nachfassen), text: a.werte.angebot_gesendet ? `gesendet ${tagDe(String(a.werte.angebot_gesendet))}` : '', ziel, haken: { objekt: 'honorar_auftrag', id: a.id, werte: { nachfassen_erledigt: true } }, regel: 'honorar' });
+      aus.push({ key: `hn:${a.id}`, art: 'honorar', titel: `Angebot nachfassen: ${name}`, projekt, faellig: String(a.werte.angebot_nachfassen), text: a.werte.angebot_gesendet ? `gesendet ${datumText(String(a.werte.angebot_gesendet))}` : '', ziel, haken: { objekt: 'honorar_auftrag', id: a.id, werte: { nachfassen_erledigt: true } }, regel: 'honorar' });
     if (st === 'angebot' && a.werte.angebot_bindefrist)
       aus.push({ key: `hb:${a.id}`, art: 'honorar', titel: `Bindefrist des Angebots: ${name}`, projekt, faellig: String(a.werte.angebot_bindefrist), text: String(a.werte.angebot_bindefrist) < q.heute ? 'abgelaufen' : 'läuft ab', ziel, regel: 'honorar' });
     if (st === 'beauftragt')
-      aus.push({ key: `hv:${a.id}`, art: 'honorar', titel: `Vertrag fehlt: ${name}`, projekt, faellig: '', text: a.werte.auftrag_datum ? `beauftragt ${tagDe(String(a.werte.auftrag_datum))}` : 'beauftragt', ziel, regel: 'honorar' });
+      aus.push({ key: `hv:${a.id}`, art: 'honorar', titel: `Vertrag fehlt: ${name}`, projekt, faellig: '', text: a.werte.auftrag_datum ? `beauftragt ${datumText(String(a.werte.auftrag_datum))}` : 'beauftragt', ziel, regel: 'honorar' });
   }
   // Personal (wie bisher): Fristen je Person – so viele Tage vorher, wie an der Frist steht
   for (const f of q.personalFristen ?? []) {
@@ -186,15 +186,15 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
     const bis = `${Number(a.slice(0, 4)) + AKTE_FRIST_JAHRE}${a.slice(4, 10)}`;
     if (bis > q.heute) continue;
     aus.push({ key: `pa:${p.id}`, art: 'personal', titel: `Personalakte löschen: ${q.name('benutzer', String(p.werte.benutzer ?? ''))}`, projekt: '', faellig: bis,
-      text: `ausgeschieden ${tagDe(a)} – Aufbewahrungsfrist abgelaufen`, ziel: { objekt: 'personal_person', id: p.id }, haken: { objekt: 'personal_person', id: p.id, werte: { akte_geloescht: q.heute } }, regel: 'personal' });
+      text: `ausgeschieden ${datumText(a)} – Aufbewahrungsfrist abgelaufen`, ziel: { objekt: 'personal_person', id: p.id }, haken: { objekt: 'personal_person', id: p.id, werte: { akte_geloescht: q.heute } }, regel: 'personal' });
   }
   // Urlaub (wie bisher): offene Anträge für wer entscheidet, die eigenen eine Woche lang nach der Entscheidung
-  for (const u of q.urlaubOffen ?? []) aus.push({ key: `ua:${u.id}`, art: 'urlaub', titel: `${u.rueckzug ? 'Zurückziehen erbeten' : 'Urlaubsantrag'} von ${u.name}: ${tagDe(u.von)} – ${tagDe(u.bis)}`, projekt: '', faellig: u.von,
+  for (const u of q.urlaubOffen ?? []) aus.push({ key: `ua:${u.id}`, art: 'urlaub', titel: `${u.rueckzug ? 'Zurückziehen erbeten' : 'Urlaubsantrag'} von ${u.name}: ${datumText(u.von)} – ${datumText(u.bis)}`, projekt: '', faellig: u.von,
     text: `${u.tage.toLocaleString('de-DE')} Arbeitstag${u.tage === 1 ? '' : 'e'}${u.vertretung ? ` · Vertretung ${u.vertretung}` : ''}`, ziel: { objekt: 'zeit_antrag', id: u.id }, regel: 'urlaub' });
   for (const a of q.eigeneAntraege ?? []) {
     const st = String(a.werte.status ?? ''), e = String(a.werte.entschieden ?? '').slice(0, 10);
     if (!['genehmigt', 'abgelehnt'].includes(st) || !e || plusTage(e, 7) < q.heute) continue;
-    aus.push({ key: `ue:${a.id}`, art: 'urlaub', titel: `Urlaub ${tagDe(String(a.werte.von))} – ${tagDe(String(a.werte.bis))} ${st}`, projekt: '', faellig: '',
+    aus.push({ key: `ue:${a.id}`, art: 'urlaub', titel: `Urlaub ${datumText(String(a.werte.von))} – ${datumText(String(a.werte.bis))} ${st}`, projekt: '', faellig: '',
       text: String(a.werte.antwort || `entschieden von ${String(a.werte.entschieden_von ?? '')}`), ziel: { objekt: 'zeit_antrag', id: a.id }, regel: 'urlaub' });
   }
   // Akquise (wie bisher): Wiedervorlage – bis sie verschoben, umgewandelt oder archiviert ist
@@ -209,7 +209,7 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
     const bis = plusTage(String(r.werte.datum), ziel);
     if (bis >= q.heute) continue;
     aus.push({ key: `hr:${r.id}`, art: 'honorar', titel: `Honorarrechnung überfällig: ${String(r.werte.titel ?? 'Rechnung')} ${String(r.werte.nr ?? '')}`.trim(), projekt: String(r.werte.projekt ?? ''), faellig: bis,
-      text: `gestellt ${tagDe(String(r.werte.datum))}, Zahlungsziel ${ziel} Tage`, ziel: { objekt: 'honorar_rechnung', id: r.id }, regel: 'honorar' });
+      text: `gestellt ${datumText(String(r.werte.datum))}, Zahlungsziel ${ziel} Tage`, ziel: { objekt: 'honorar_rechnung', id: r.id }, regel: 'honorar' });
   }
   for (const x of q.rechnungen ?? []) {
     if ((x.werte.status ?? 'offen') !== 'offen') continue;

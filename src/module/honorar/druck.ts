@@ -1,6 +1,7 @@
 // Ausdruck der Honorarrechnung (wie bisher): Blatt 1 Empfänger und Rechnungsbetrag, Blatt 2 die Erläuterung – Grundlagen, Leistungsstand
 // je Phase, Umbauzuschlag, Nebenkosten, Fremdleistungen und die bisherigen Rechnungen. Gedruckt wird aus der Berechnung, die an der
 // Rechnung steht (beim Stellen eingefroren) – im Browser und auf dem Server gleich.
+import { datumText } from '../../kern/datum';
 import type { DruckTabelle, Druckquelle } from '../../kern/druck';
 import type { Werte } from '../../kern/modell';
 import { empfaenger } from '../bauantrag/anschreiben';
@@ -17,7 +18,6 @@ export function standLesen(w: Werte): Stand | null { try { const x = JSON.parse(
 
 const eur = (v: number) => `${(v ?? 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 const pz = (v: number) => `${(v ?? 0).toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`;
-const tag = (iso: string) => (iso ? iso.slice(0, 10).split('-').reverse().join('.') : '');
 const zwei = (zeilen: [string, string, ('summe' | undefined)?][]): DruckTabelle => ({ spalten: [{ titel: '' }, { titel: '', rechts: true }], zeilen: zeilen.map(([a, b, art]) => ({ zellen: [a, b], ...(art ? { art } : {}) })) });
 
 /** Vertragstext, wenn das Büro (noch) keinen eigenen hat – ein Vorschlag, vor der ersten Verwendung prüfen. */
@@ -131,7 +131,7 @@ export const DRUCKQUELLEN: Record<string, Druckquelle> = {
   },
   'honorar.bindefrist': {   // nur mit Bindefrist
     braucht: [],
-    tabellen: (_h, e): DruckTabelle[] => (e.werte.angebot_bindefrist ? [{ fliesstext: true, spalten: [{ titel: '' }], zeilen: [{ zellen: [`An dieses Angebot halten wir uns bis zum ${tag(String(e.werte.angebot_bindefrist))} gebunden.`] }] }] : []),
+    tabellen: (_h, e): DruckTabelle[] => (e.werte.angebot_bindefrist ? [{ fliesstext: true, spalten: [{ titel: '' }], zeilen: [{ zellen: [`An dieses Angebot halten wir uns bis zum ${datumText(String(e.werte.angebot_bindefrist))} gebunden.`] }] }] : []),
   },
   'honorar.angebot_an': {
     braucht: [{ objekt: 'kontakt', feld: 'id', wert: 'auftraggeber' }],
@@ -165,7 +165,7 @@ export const DRUCKQUELLEN: Record<string, Druckquelle> = {
       z.push([s.nk_art === 'pauschal' ? `Nebenkosten ${pz(s.nk_p)}` : 'Nebenkosten nach Aufwand', eur(s.nk)]);
       for (const f of s.fremd) z.push([f.text, eur(f.betrag)]);
       z.push(['Leistung kumuliert netto', eur(s.kum), 'summe']);
-      for (const f of s.frueher) z.push([`abzüglich ${f.art === 'schluss' ? 'Schlussrechnung' : 'Abschlagsrechnung'} ${f.nr} vom ${tag(f.datum)}`, `− ${eur(f.betrag)}`]);
+      for (const f of s.frueher) z.push([`abzüglich ${f.art === 'schluss' ? 'Schlussrechnung' : 'Abschlagsrechnung'} ${f.nr} vom ${datumText(f.datum)}`, `− ${eur(f.betrag)}`]);
       z.push(['Rechnungsbetrag netto', eur(s.betrag), 'summe']);
       t.push(zwei(z));
       return t;

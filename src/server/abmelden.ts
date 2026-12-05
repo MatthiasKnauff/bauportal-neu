@@ -8,7 +8,7 @@ import type { Modulregister } from '../kern/modul';
 import { SYSTEM, type Db } from './db';
 import { ALLES_GESEHEN, befehlAusfuehren } from './protokoll';
 import { geprueft, signieren } from './signatur';
-import { heuteIso } from '../kern/datum';
+import { heuteIso, datumText } from '../kern/datum';
 
 const ZWECK = 'mails.abschalten';
 const PFAD = '/api/mails/aus/';
@@ -33,7 +33,6 @@ const WAHL: Record<string, { mails: string; mails_bis: string | null; text: stri
   an: { mails: '', mails_bis: null, text: 'Benachrichtigungen sind wieder an.' },
 };
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const datum = (iso: string) => iso.split('-').reverse().join('.');
 
 function seite(name: string, stand: string, meldung: string): string {
   const knopf = (w: string, t: string, haupt = false) => `<button name="wahl" value="${w}"${haupt ? ' class="haupt"' : ''}>${t}</button>`;
@@ -58,7 +57,7 @@ export function abmeldenRouten(app: FastifyInstance, e: { db: Db; register: Modu
   };
   const standText = (b: { mails: string | null; mails_bis: unknown }) => {
     const bis = b.mails_bis ? String(b.mails_bis instanceof Date ? b.mails_bis.toLocaleDateString('sv') : b.mails_bis).slice(0, 10) : '';
-    return b.mails !== 'aus' || (bis && bis < heuteIso()) ? 'Zurzeit: Benachrichtigungen per Mail sind an.' : bis ? `Zurzeit: pausiert bis einschließlich ${datum(bis)}.` : 'Zurzeit: Benachrichtigungen per Mail sind aus.';
+    return b.mails !== 'aus' || (bis && bis < heuteIso()) ? 'Zurzeit: Benachrichtigungen per Mail sind an.' : bis ? `Zurzeit: pausiert bis einschließlich ${datumText(bis)}.` : 'Zurzeit: Benachrichtigungen per Mail sind aus.';
   };
   app.register(async (inner) => {
     // Formular und „One-Click“ der Mailprogramme kommen als application/x-www-form-urlencoded
@@ -79,7 +78,7 @@ export function abmeldenRouten(app: FastifyInstance, e: { db: Db; register: Modu
       await befehlAusfuehren(db, e.register, SYSTEM, { id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'abschalten', objekt: 'benutzer', art: 'aendern', objektId: b.id, werte: { mails: w.mails, mails_bis: bis } });
       e.nachBefehlen();
       const neu = { mails: w.mails, mails_bis: bis };
-      return reply.type('text/html; charset=utf-8').header('cache-control', 'no-store').send(seite(b.name, standText(neu), bis ? `${w.text} ${datum(bis)}.` : w.text));
+      return reply.type('text/html; charset=utf-8').header('cache-control', 'no-store').send(seite(b.name, standText(neu), bis ? `${w.text} ${datumText(bis)}.` : w.text));
     });
   });
 }

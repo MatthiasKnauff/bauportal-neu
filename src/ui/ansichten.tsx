@@ -124,7 +124,7 @@ import { Rechte } from './rechte';
 import { Schwebefenster } from './baukasten/schwebefenster';
 import { leistungReiter } from './leistungsfenster';
 import { karteImFenster, setKarteImFenster } from './kartendialog';
-import { heuteIso } from '../kern/datum';
+import { heuteIso, datumText } from '../kern/datum';
 import { holenText, merkenText } from './unterbau/speicher';
 import { langtextMenue } from './textergaenzung';
 import { AblageVerbindung, Darstellung, KennwortSetzen, MeinKonto } from './verwaltungsseiten';
@@ -378,7 +378,7 @@ function KontaktSchriftverkehr(p: { kontakt: Zeile }) {
       <Show when={liste().length} fallback={<p class="still-text klein-text">Noch keine Mails an diesen Kontakt (Bieteranfragen, Erinnerungen, Mail an alle …).</p>}>
         <ul class="kontakt-projekte"><For each={liste()}>{(n) => (
           <li><button class="verweis" onClick={() => inEigenemFenster(modell('nachricht'), n.id)}>{String(n.werte.betreff ?? '')}</button>
-            <span class="still-text klein-text">{[zeit(n).slice(0, 10).split('-').reverse().join('.'), stand(n.werte.stand), n.werte.projekt ? verweisname('projekt', String(n.werte.projekt)) : ''].filter(Boolean).join(' · ')}</span></li>
+            <span class="still-text klein-text">{[datumText(zeit(n)), stand(n.werte.stand), n.werte.projekt ? verweisname('projekt', String(n.werte.projekt)) : ''].filter(Boolean).join(' · ')}</span></li>
         )}</For></ul>
       </Show>
     </fieldset>
