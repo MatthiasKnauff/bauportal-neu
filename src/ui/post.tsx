@@ -14,7 +14,8 @@ import { herunterladen } from './baukasten/herunterladen';
 import type { Mitte } from './baukasten/anpassung';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
-import { mailSchreiben } from './versand';
+import { NachrichtAnhaenge, mailSchreiben } from './versand';
+import { karteOeffnen } from './kartendialog';
 import { hinweis } from './unterbau/meldungen';
 import { springeZu } from './sprung';
 import { abnahmeNeu } from './abnahme';
@@ -197,6 +198,28 @@ export function verschickt(v: Zeile): string {
   const mail = lebende('nachricht').filter((n) => n.werte.quelle === `postvorgang|${v.id}` && n.werte.stand !== 'verworfen');
   const raus = mail.find((n) => n.werte.stand === 'verschickt');
   return raus ? `verschickt ${datumText(String(raus.werte.verschickt_am ?? ''))}`.trim() : mail.length ? 'im Postausgang' : v.werte.pdf ? 'als PDF' : '';
+}
+/** Schriftverkehr eines Vorgangs (Wunsch 05.12.2026): die Mails dazu (mit und ohne PDF) mit Stand und Anhängen – Klick öffnet die
+ *  Nachricht im Fenster; dazu die abgelegten PDFs des Vorgangs zum Öffnen. Aus denselben Einträgen wie der Verlauf. */
+export function VorgangSchriftverkehr(p: { z: Zeile }): JSX.Element {
+  const mails = () => lebende('nachricht').filter((n) => n.werte.quelle === `postvorgang|${p.z.id}` && n.werte.stand !== 'verworfen')
+    .sort((a, b) => String(b.werte.verschickt_am || b.werte.faellig || '').localeCompare(String(a.werte.verschickt_am || a.werte.faellig || '')));
+  const pdfs = () => lebende('dokument').filter((d) => d.werte.bezug_objekt === 'postvorgang' && d.werte.bezug === p.z.id);
+  const stand = (n: Zeile) => modell('nachricht').felder.find((f) => f.name === 'stand')?.optionen?.find((o) => o.wert === n.werte.stand)?.titel ?? String(n.werte.stand ?? '');
+  return (
+    <Show when={mails().length || pdfs().length}>
+      <fieldset class="vg-schrift"><legend>Schriftverkehr</legend>
+        <For each={mails()}>{(n) => (
+          <div class="vg-mail">
+            <button type="button" class="verweis-knopf" title="Die Mail im Fenster öffnen" onClick={() => karteOeffnen({ objekt: 'nachricht', id: n.id, titel: `Mail · ${String(n.werte.betreff ?? '')}`.slice(0, 120) })}>
+              ✉ {String(n.werte.betreff ?? '(ohne Betreff)')}</button>
+            <small class="still-text"> an {String(n.werte.an ?? '')} · {stand(n)}{n.werte.verschickt_am ? ` ${datumText(String(n.werte.verschickt_am).slice(0, 10))}` : ''}</small>
+            <NachrichtAnhaenge nachricht={n} kurz />
+          </div>)}</For>
+        <For each={pdfs()}>{(d) => <div class="vg-mail"><a href={`/api/dokument/original/${d.id}`} target="_blank" rel="noopener">📄 {String(d.werte.name ?? 'PDF')}</a> <small class="still-text">im Projektordner</small></div>}</For>
+      </fieldset>
+    </Show>
+  );
 }
 function standVorgang(v: Zeile): string {
   if (v.werte.erledigt) return 'erledigt';

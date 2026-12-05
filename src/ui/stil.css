@@ -2947,3 +2947,4 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .ao-kasten-kopf { display: flex; align-items: center; gap: calc(6 * var(--px)); } .ao-kasten-kopf .ao-plus { margin-left: auto; width: calc(22 * var(--px)); height: calc(22 * var(--px)); }
 .ao-projekt-klein { display: block; max-width: 100%; font-size: .72em; line-height: 1.2; color: var(--text-still); letter-spacing: .01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* Projekt klein über Art und Titel (alle Projekte) */
 .ao-plus svg { width: 62%; height: 62%; stroke-width: 2.6; }
+.vg-schrift .vg-mail { padding: calc(4 * var(--px)) 0; border-bottom: 1px solid var(--rand); } .vg-schrift .vg-mail:last-child { border-bottom: 0; }

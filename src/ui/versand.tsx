@@ -292,7 +292,8 @@ function MailDialog(p: { a: MailAuftrag; onZu: () => void }) {
 }
 
 /** Postausgang: welche Anhänge eine Nachricht bekommt – lesbar statt „druck|ava.lv|…“; sie entstehen erst beim Versand. */
-export function NachrichtAnhaenge(p: { nachricht: Zeile }) {
+/** Stellschraube kurz: nur die Namen in einer Zeile (z. B. im Schriftverkehr eines Vorgangs) */
+export function NachrichtAnhaenge(p: { nachricht: Zeile; kurz?: boolean }) {
   const liste = () => anhaengeVon(p.nachricht.werte).map((a) => {
     if (a.art === 'dokument') { const d = sicht.dokument?.[a.id]; return d && !d.geloescht ? String(d.werte.name ?? 'Dokument') : 'Dokument – gibt es nicht mehr'; }
     if (a.art === 'datei') return `${a.pfad.split('/').pop()} (Projektordner)`;
@@ -302,6 +303,7 @@ export function NachrichtAnhaenge(p: { nachricht: Zeile }) {
     const d = zustand()!.module.flatMap((m) => m.ausdrucke ?? []).find((x) => x.id === a.ausdruck), z = d && sicht[d.objekt]?.[a.id];
     return d && z && !z.geloescht ? `${d.titel}: ${String(z.werte[modell(d.objekt).anzeigeFeld] ?? '')}.pdf` : 'PDF – der Eintrag ist nicht mehr da';
   });
+  if (p.kurz) return <Show when={liste().length}><div class="klein-text still-text">📎 {liste().join(' · ')}</div></Show>;
   return <Show when={liste().length}><fieldset><legend>Anhänge</legend><p class="klein-text">{liste().join(' · ')}</p>
     <p class="still-text klein-text">Entstehen beim Verschicken aus dem dann aktuellen Stand – mit den Rechten der Person, die die Nachricht angelegt hat.</p></fieldset></Show>;
 }

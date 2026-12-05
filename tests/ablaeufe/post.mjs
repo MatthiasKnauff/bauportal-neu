@@ -63,5 +63,11 @@ const [dl] = await Promise.all([a.waitForEvent('download'), leiste.getByRole('bu
 ok(/Verlauf .*\.csv$/.test(dl.suggestedFilename()), 'Export als CSV: ' + dl.suggestedFilename());
 await vl.locator('tbody tr:not([aria-hidden])').first().click(); await a.waitForTimeout(400);
 ok(await a.locator('.platz-rechts').getByLabel('Betreff').count() === 1, 'Klick auf einen Vorgang zeigt seine Karte');
+// Schriftverkehr (Wunsch 05.12.2026): die Mail zum Vorgang mit Stand, Klick öffnet sie im Fenster
+{ const sv = a.locator('.platz-rechts .vg-schrift');
+  ok(await sv.count() === 1 && /Mängelrüge/.test(await sv.innerText()) && /firma@example\.org/.test(await sv.innerText()), 'Karte des Vorgangs: Schriftverkehr mit der Mail');
+  await sv.getByRole('button', { name: /Mängelrüge/ }).click(); await a.waitForTimeout(400);
+  ok(await a.getByRole('dialog', { name: /^Mail · Mängelrüge/ }).count() === 1, 'Klick öffnet die Mail im Fenster');
+  await a.getByRole('dialog').getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(300); }
 ok(fehler.length === 0, 'keine Fehler auf der Seite: ' + fehler.join(' | '));
 await br.close();
