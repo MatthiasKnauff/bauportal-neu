@@ -3,7 +3,7 @@
 # Die Datenbank ist nur für die App erreichbar (kein Port nach außen).
 services:
   app:
-    image: ghcr.io/matthiasknauff/bauportal-neu:test-890821a
+    image: ghcr.io/matthiasknauff/bauportal-neu:test-179b49f
     container_name: bauportal-test
     restart: unless-stopped
     depends_on:
@@ -29,7 +29,7 @@ services:
 
   # Dateidienst: spricht mit dem Dateiserver. Nur für die App erreichbar (kein Port nach außen), merkt sich nichts.
   dateidienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-dateidienst:test-890821a
+    image: ghcr.io/matthiasknauff/bauportal-neu-dateidienst:test-179b49f
     container_name: bauportal-test-dateidienst
     restart: unless-stopped
     environment:
@@ -70,6 +70,18 @@ services:
       - |
         if ! find /var/lib/postgresql -name PG_VERSION | grep -q . && find /alt/datenbank -name PG_VERSION | grep -q .; then echo "Umzug: Datenbank aus dem bisherigen Volume"; cp -a /alt/datenbank/. /var/lib/postgresql/; fi
         if [ ! -e /daten/.umgezogen ]; then if [ -n "$$(ls -A /alt/daten)" ]; then echo "Umzug: Dateien aus dem bisherigen Volume"; cp -a /alt/daten/. /daten/; fi; touch /daten/.umgezogen; fi
+        # Datensicherung (wie bisher, 05.12.2026): täglich ab 2:30 Uhr und auf Wunsch der App (Datei .jetzt) eine Momentaufnahme mit dem
+        # pg_dump dieses Containers (gleiche Fassung wie der Server) ins Daten-Volume, Ordner „sicherung“ – die App liest ihn unter
+        # /data/sicherung (Verwaltung → Datensicherung). Je Art bleiben die letzten 30.
+        S=/daten/sicherung; mkdir -p $$S; chmod 777 $$S
+        (while sleep 60; do
+          art=""; [ -e $$S/.jetzt ] && art=manuell
+          if [ -z "$$art" ] && [ "$$(date +%H%M)" -ge 230 ] && ! ls $$S/bauportal-$$(date +%Y%m%d)-*-auto.dump >/dev/null 2>&1; then art=auto; fi
+          [ -z "$$art" ] && continue
+          rm -f $$S/.jetzt; n=$$S/bauportal-$$(date +%Y%m%d-%H%M%S)-$$art.dump
+          if pg_dump -U bauportal -d bauportal -Fc -f $$n.part 2>$$S/.fehler; then mv $$n.part $$n; chmod 644 $$n; rm -f $$S/.fehler; else rm -f $$n.part; chmod 644 $$S/.fehler; fi
+          ls -1 $$S/bauportal-*-$$art.dump 2>/dev/null | sort -r | tail -n +31 | xargs -r rm -f
+        done) &
         exec docker-entrypoint.sh postgres
     environment:
       POSTGRES_USER: bauportal
@@ -90,7 +102,7 @@ services:
 
   # IFC-Dienst: liest IFC-Dateien für das Gebäudemodell. Nur für die App erreichbar, merkt sich nichts.
   ifcdienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-ifcdienst:test-890821a
+    image: ghcr.io/matthiasknauff/bauportal-neu-ifcdienst:test-179b49f
     container_name: bauportal-test-ifcdienst
     restart: unless-stopped
     environment:
@@ -99,7 +111,7 @@ services:
 
   # Druckdienst: macht aus der fertigen Seite das PDF (Chromium ohne Fenster). Nur für die App erreichbar, merkt sich nichts.
   druckdienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-druckdienst:test-890821a
+    image: ghcr.io/matthiasknauff/bauportal-neu-druckdienst:test-179b49f
     container_name: bauportal-test-druckdienst
     restart: unless-stopped
     environment:
@@ -109,7 +121,7 @@ services:
   # KI-Ausgang: die eine Stelle, die mit einer KI spricht (Ollama im Büro oder Anbieter außerhalb). Nur für die App
   # erreichbar, merkt sich nichts. Ohne eingerichtete KI-Anbindung (Verwaltung → KI) geht hier nichts hinaus.
   kidienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-kidienst:test-890821a
+    image: ghcr.io/matthiasknauff/bauportal-neu-kidienst:test-179b49f
     container_name: bauportal-test-kidienst
     restart: unless-stopped
     environment:
