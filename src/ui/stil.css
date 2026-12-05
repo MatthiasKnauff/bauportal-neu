@@ -2920,3 +2920,7 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 /* Suchwörter markiert – überall gleich (Bautagebuch-Suche, Baudaten) */
 mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
 .mitte-3d-hinweis { margin: 0 0 calc(6 * var(--px)); }
+
+/* Verwaltung → Datensicherung */
+.sicherung-liste { list-style: none; margin: 0; padding: 0; }
+.sicherung-liste li { display: grid; grid-template-columns: 1fr 7rem 6rem auto; gap: calc(10 * var(--px)); align-items: center; padding: calc(5 * var(--px)) 0; border-bottom: 1px solid var(--rand); }

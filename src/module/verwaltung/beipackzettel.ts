@@ -451,7 +451,7 @@ export const verwaltung: Beipackzettel = {
     { id: 'postausgang', titel: 'Postausgang', erklaerung: 'alle Mails des Bauportals ansehen', stufen: 2 },
     { id: 'ki', titel: 'KI', erklaerung: 'KI-Anbindungen an/aus, Modell, Kostendeckel – die Schlüssel setzt, wer „Zugänge“ hat', stufen: 3, objekte: ['ki_anbindung'] },
     { id: 'pruefung', titel: 'Prüfung', erklaerung: 'Ratschläge und Zugänge der Prüf-KI', stufen: 3, objekte: ['pruefrat', 'pruefzugang'] },
-    { id: 'system', titel: 'System', erklaerung: 'Updates, Aufbau, Übernahme aus dem alten Bauportal, Fehler & Fragen – ändern nur Administrator:innen', stufen: 2, objekte: ['meldung'] },
+    { id: 'system', titel: 'System', erklaerung: 'Datensicherung, Updates, Aufbau, Übernahme aus dem alten Bauportal, Fehler & Fragen – ändern nur Administrator:innen', stufen: 2, objekte: ['meldung'] },
     { id: 'zugaenge', titel: 'Zugänge: Schlüssel & Kennwörter', erklaerung: 'Kennwörter von Dateiserver und Mailserver, KI-Schlüssel neu setzen – den Wert sieht niemand', stufen: 1 },
   ],
   kacheln: [{ ansicht: 'papierkorb', titel: 'Papierkorb', beschreibung: 'Gelöschtes aus allen Apps wiederherstellen', zeichen: 'loeschen' }],   // wie bisher eigene Kachel im Apps-Menü
@@ -499,6 +499,7 @@ export const verwaltung: Beipackzettel = {
     { id: 'ratschlaege', titel: 'Ratschläge', abschnitt: 'Prüfung', zeichen: 'liste_aufgaben', objekt: 'pruefrat', bereich: 'pruefung', baum: ['stand'] },
     { id: 'pruefki', titel: 'Prüf-KI', abschnitt: 'Prüfung', zeichen: 'pruefung', objekt: 'pruefzugang', bereich: 'pruefung' },
     { id: 'fehler', titel: 'Fehler & Fragen', abschnitt: 'System', zeichen: 'liste_aufgaben', objekt: 'meldung', baum: ['stand'], bereich: 'system', hilfe: 'Was über „?“ → „Fehler melden“ und „Frage stellen“ hereinkommt – mit Bildschirmfoto und den automatisch mitgeschickten Angaben. Eine Antwort sieht, wer gefragt hat.' },
+    { id: 'sicherung', titel: 'Datensicherung', abschnitt: 'System', zeichen: 'archiv', bereich: 'system', hilfe: 'Wie bisher: jede Nacht um 2:30 Uhr eine Momentaufnahme der Datenbank, auf Knopfdruck zusätzlich; je Art bleiben die letzten 30. Herunterladen zum Aufheben außer Haus. Fotos, Pläne und Dokumente liegen auf dem Dateiserver und sind nicht Teil der Datenbank.' },
     { id: 'updates', titel: 'Updates', abschnitt: 'System', zeichen: 'aktualisieren', bereich: 'system', hilfe: 'Kataloge einspielen und aktualisieren (Leistungen, Positionen, Gewerke, Baupreisindex) und der Stand des Programms.' },
     { id: 'aufbau', titel: 'Aufbau', abschnitt: 'System', zeichen: 'bausteine', bereich: 'system' },
     { id: 'uebernahme', titel: 'Übernahme', abschnitt: 'System', zeichen: 'import', bereich: 'system' },
