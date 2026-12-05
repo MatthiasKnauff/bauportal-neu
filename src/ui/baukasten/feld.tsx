@@ -125,7 +125,7 @@ export function FeldEingabe(p: {
     if (w !== text()) p.onWert(w);
   };
   const ereignis = () => (p.sofort ? { onInput: melden } : { onChange: melden });
-  const eingabe = () => <input id={id} type={typ()} inputMode={p.feld.art === 'zahl' ? 'decimal' : undefined} value={text()} autocomplete="off" readOnly={p.gesperrt}
+  const eingabe = () => <input id={id} type={typ()} inputMode={p.feld.art === 'zahl' ? 'decimal' : undefined} value={text()} autocomplete="off" readOnly={p.gesperrt} maxLength={p.feld.art === 'text' && p.feld.grenze ? p.feld.grenze : undefined}
     onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} {...ereignis()} />;
   // Stellschraube „ki“: die Felder, die als Grundlage mitgehen (z. B. Kurztext und Einheit), vor dem eigenen Text
   const kiText = () => [...(p.objekt ? p.feld.ki?.aus ?? [] : []).map((n) => [n, String(p.zusammenhang?.[n] ?? '').trim()]).filter(([, w]) => w).map(([n, w]) => `${modell(p.objekt!).felder.find((f) => f.name === n)?.titel ?? n}: ${w}`), text()].filter(Boolean).join('\n\n');

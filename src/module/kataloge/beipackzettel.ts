@@ -175,7 +175,7 @@ export const eigenePosition: ObjektModell = {
   felder: [
     { name: 'bereich', titel: 'Leistungsbereich', art: 'text', vorschlagen: true, spalte: true, breite: 200, gruppe: 'Position' },
     { name: 'code', titel: 'Nr.', art: 'text', inListe: true, breite: 150, kartenBreite: 2, gruppe: 'Position' },
-    { name: 'kurz', titel: 'Kurztext', art: 'text', pflicht: true, inListe: true, breite: 420, kartenBreite: 4, gruppe: 'Position' },
+    { name: 'kurz', titel: 'Kurztext (fürs LV nach GAEB höchstens 70 Zeichen)', art: 'text', grenze: 70, pflicht: true, inListe: true, breite: 420, kartenBreite: 4, gruppe: 'Position' },
     { name: 'einheit', titel: 'Einheit', art: 'text', vorschlagen: true, inListe: true, breite: 64, kartenBreite: 2, gruppe: 'Position' },
     { name: 'kg', titel: 'KG', art: 'text', inListe: true, breite: 60, kartenBreite: 2, gruppe: 'Position' },
     { name: 'gewerk', titel: 'Gewerk', art: 'text', vorschlagen: true, spalte: true, kartenBreite: 2, gruppe: 'Position' },
