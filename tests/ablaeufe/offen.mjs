@@ -37,6 +37,12 @@ const auf = ((await S()).aufgabe ?? []).filter((x) => !x.geloescht);
 ok(auf.length === 1 && auf[0].werte.titel === 'Statik nachfordern' && auf[0].werte.von === ich.id && auf[0].werte.personen === ich.id && auf[0].werte.projekt === pr.id, 'Aufgabe für mich im Projekt angelegt');
 ok(await zeile('Statik nachfordern').count() === 1, 'neue Aufgabe in der Liste (ohne Datum)');
 ok(await a.locator('aside, .details, .rechts').getByText('Was ist zu tun?').count() > 0, 'rechts die Karte der Aufgabe');
+// schmale Details, langer Projektname (05.12.2026): die Karte bleibt so breit wie die Seite – kein Querscrollen (Ursache: <fieldset> hat ab Browser min-width: min-content)
+{ const alt = pr.werte.name; await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('projekt', 'aendern', pr.id, { name: alt + ' Volckmarstraße 31, Erweiterung Wohnhaus' })] } }); await a.waitForTimeout(700);
+  await a.evaluate(() => document.querySelector('.plaetze').style.setProperty('--rechts-breite', '290px')); await a.waitForTimeout(200);
+  ok(await a.locator('.platz-rechts .karte').evaluate((k) => [...k.querySelectorAll('*')].every((e) => e.getBoundingClientRect().right <= k.getBoundingClientRect().right + 1)), 'schmale Details mit langem Projektnamen: nichts ragt über die Karte');
+  await a.evaluate(() => document.querySelector('.plaetze').style.removeProperty('--rechts-breite'));
+  await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('projekt', 'aendern', pr.id, { name: alt })] } }); await a.waitForTimeout(500); }
 // Fälligkeit setzen: Erinnerung wartet im Postausgang, steht aber nicht doppelt in der Liste; Aufgabe an jemand anderen: Mitteilung
 await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('aufgabe', 'aendern', auf[0].id, { faellig: tag(2) })] } }); await a.waitForTimeout(800);
 const erin = () => S().then((o) => (o.nachricht ?? []).filter((x) => !x.geloescht && x.werte.quelle === `aufgabe|${auf[0].id}`));
@@ -190,7 +196,7 @@ await a.getByRole('tab', { name: 'Mein Konto', exact: true }).click();
 const zr = a.locator('.zutun-zurueck'); await zr.waitFor();
 ok(/nicht da/.test(await zr.innerText()) && /bis /.test(await zr.innerText()), 'Mein Konto zeigt Zurückgestelltes: ' + (await zr.innerText()).replace(/\s+/g, ' '));
 await zr.getByRole('button', { name: 'wieder zeigen' }).click(); await a.waitForTimeout(400);
-const regeln = a.locator('aside.karte[aria-label="Hinweise in „Alles offen“"] .zutun-regeln'); ok(await regeln.locator('tbody tr').count() === 22, 'Mein Konto → Meldungen: alle 22 Arten mit Büro-Stand und eigener Wahl');
+const regeln = a.locator('aside.karte[aria-label="Benachrichtigungen in „Alles offen“"] .zutun-regeln'); ok(await regeln.locator('tbody tr').count() === 22, 'Mein Konto → Meldungen: alle 22 Arten mit Büro-Stand und eigener Wahl');
 ok(/jetzt 1/.test(await regeln.locator('tr', { hasText: 'Firma erwartet, nicht da' }).innerText()), 'Zähler je Art: „Firma erwartet, nicht da“ erzeugt gerade 1 Hinweis');
 // Benachrichtigungen per Mail an mich aus – auch bis zu einem Tag (wie bisher „Keine Mails an mich“)
 const mk = a.locator('aside.karte[aria-label="Benachrichtigungen per Mail"]');

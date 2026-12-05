@@ -232,7 +232,7 @@ const projektKurz = (id: string) => { const w = sicht.projekt?.[id]?.werte; retu
  *  To-dos ziehen (Drag & Drop) oder mit → übernehmen kann. */
 export function OffenZeile(p: { x: OffenPunkt; gewaehlt?: boolean; onKlick: () => void; mitProjekt?: boolean; onUebernehmen?: () => void; onZurueck?: () => void;
   /** erledigt (unten bei „Erledigte“): durchgestrichen, der Haken nimmt „erledigt“ zurück */ erledigt?: boolean;
-  /** kompakt (Vorschläge neben den Kästen „Nach Projekten“): eine Zeile, Projektnummer statt zweiter Zeile */ kompakt?: boolean }): JSX.Element {
+  /** kompakt (Vorschläge neben den Kästen „Nach Projekten“): Titel in einer Zeile, ohne Text – das Projekt klein darüber wie sonst */ kompakt?: boolean }): JSX.Element {
   const erledigen = (e: Event) => {
     e.stopPropagation();
     const h = p.x.haken!, a = h.objekt === 'aufgabe' ? sicht.aufgabe?.[h.id] : undefined;
@@ -247,11 +247,10 @@ export function OffenZeile(p: { x: OffenPunkt; gewaehlt?: boolean; onKlick: () =
       <Show when={p.x.haken} fallback={<span class="ao-haken leer" />}>
         <button type="button" class="ao-haken" disabled={!darf(p.x.haken!.objekt, 'schreiben')} title={p.erledigt ? 'Wieder offen' : 'Erledigt'} aria-label={`${p.erledigt ? 'Wieder offen' : 'Erledigt'}: ${p.x.titel}`} onClick={erledigen} /></Show>
       <button type="button" class="ao-inhalt" title="Klick: Details · Doppelklick: Eigenschaften als Fenster" onClick={() => p.onKlick()} onDblClick={() => eigenschaften(p.x)}>
-        <Show when={!p.kompakt && p.mitProjekt && p.x.projekt}><span class="ao-projekt-klein">{projektKurz(p.x.projekt)}</span></Show>
+        <Show when={p.mitProjekt && p.x.projekt}><span class="ao-projekt-klein">{projektKurz(p.x.projekt)}</span></Show>
         <span class="ao-titel"><span class={`ao-art ao-${p.x.art}`}>{OFFEN_WORT[p.x.art]}</span><Show when={p.x.wichtig}><span class="ao-wichtig" title="wichtig">❗</span></Show>{p.x.titel}</span>
         <Show when={!p.kompakt}><span class="ao-text">{p.x.text}</span></Show>
       </button>
-      <Show when={p.kompakt && p.mitProjekt && p.x.projekt}><span class="ao-nr">{String(sicht.projekt?.[p.x.projekt]?.werte.nummer ?? '')}</span></Show>
       <em class="ao-datum">{kurz(p.x.faellig)}</em>
       {/* zurück zu den Vorschlägen rechts – wie → bei den Vorschlägen; so stehen die Haken genau untereinander (05.12.2026) */}
       <Show when={p.onZurueck}><button type="button" class="ao-rueber" title="Zurück zu den Vorschlägen (oder hinüberziehen)" aria-label={`Zurück zu den Vorschlägen: ${p.x.titel}`} onClick={(e) => { e.stopPropagation(); p.onZurueck!(); }}><Zeichen name="todo_raus" groesse={17} /></button></Show>

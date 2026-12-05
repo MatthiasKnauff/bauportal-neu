@@ -104,6 +104,7 @@ export function Startseite(p: { name: string; apps: StartApp[]; projekt?: string
   let druck: { id: string; art: 'ziehen' | 'groesse'; x0: number; y0: number; t: Teil; dx: number; dy: number; bewegt: boolean } | null = null;
   const [ordnerZiel, setOrdnerZiel] = createSignal<string | null>(null);   // App über einem Ordner: loslassen legt sie hinein
   let langTimer: ReturnType<typeof setTimeout> | undefined;
+  const RAND = 48;   // px vom Rand der Startseite, ab da rollt sie beim Ziehen mit
   const masse = () => { const b = raster.getBoundingClientRect(), sp = (b.width - (SPALTEN - 1) * LUECKE) / SPALTEN; return { b, sp }; };
   const runter = (e: PointerEvent, id: string, art: 'ziehen' | 'groesse') => {
     if (e.button !== 0) return;
@@ -120,10 +121,25 @@ export function Startseite(p: { name: string; apps: StartApp[]; projekt?: string
     addEventListener('pointermove', bewegen); addEventListener('pointerup', los); addEventListener('pointercancel', los);
     e.preventDefault(); e.stopPropagation();
   };
+  // Am oberen/unteren Rand rollt die Seite mit (05.12.2026: nach unten ziehen ging nicht weiter als bis zum Fensterrand)
+  let rollen: ReturnType<typeof setInterval> | undefined, letztes: PointerEvent | null = null;
+  const randRollen = (e: PointerEvent) => {
+    const flaeche = raster.closest<HTMLElement>('.start'), r = flaeche?.getBoundingClientRect();
+    const schritt = !r ? 0 : e.clientY > r.bottom - RAND ? 14 : e.clientY < r.top + RAND ? -14 : 0;
+    letztes = e;
+    if (!schritt) { clearInterval(rollen); rollen = undefined; return; }
+    if (rollen === undefined) rollen = setInterval(() => { const f = raster.closest<HTMLElement>('.start'); if (!f || !letztes) return; const vor = f.scrollTop;
+      f.scrollTop += schritt; if (f.scrollTop !== vor) ziehenRechnen(letztes); }, 30);
+  };
   const bewegen = (e: PointerEvent) => {
     if (!druck) return;
     if (!druck.bewegt && Math.hypot(e.clientX - druck.x0, e.clientY - druck.y0) < 5) return;
     druck.bewegt = true;
+    if (geraet() === 'pc') randRollen(e);
+    ziehenRechnen(e);
+  };
+  const ziehenRechnen = (e: PointerEvent) => {
+    if (!druck) return;
     if (druck.art === 'ziehen' && druck.id.startsWith('a:')) {
       const ziel = document.elementsFromPoint(e.clientX, e.clientY).map((el) => el.closest<HTMLElement>('.st-teil')?.dataset.id).find((i) => i?.startsWith('o:') && i !== druck!.id);
       setOrdnerZiel(ziel ?? null);
@@ -140,6 +156,7 @@ export function Startseite(p: { name: string; apps: StartApp[]; projekt?: string
     else setVorschau(groesse(basis, druck.id, druck.t.w + (e.clientX - druck.x0) / (sp + LUECKE), druck.t.h + (e.clientY - druck.y0) / (ZEILE + LUECKE)));
   };
   const los = () => {
+    clearInterval(rollen); rollen = undefined; letztes = null;
     removeEventListener('pointermove', bewegen); removeEventListener('pointerup', los); removeEventListener('pointercancel', los);
     const d = druck; druck = null;
     const ziel = ordnerZiel(); setOrdnerZiel(null);

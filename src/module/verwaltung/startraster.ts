@@ -66,7 +66,8 @@ export function sichtbar(L: Teil[], geraet: Geraet, fest: boolean): Teil[] {
   return fest ? verdichten(L.filter((it) => it.nur !== 'handy').map((it) => ({ ...it }))) : L;
 }
 
-/** Verschieben auf ein Feld. Trifft es genau ein gleich großes Teil derselben Art, wird eingereiht (die dazwischen rücken einen Platz weiter). */
+/** Verschieben auf ein Feld. Trifft es genau ein gleich großes Teil derselben Art, wird eingereiht (die dazwischen rücken einen Platz weiter);
+ *  mitten in ein Teil gezogen, kommt es darunter, an dessen oberer Zeile verdrängt es. */
 export function verschieben(L0: Teil[], id: string, x: number, y: number): Teil[] {
   const L = L0.map((r) => ({ ...r })), it = L.find((r) => r.i === id);
   if (!it) return L;
@@ -78,6 +79,10 @@ export function verschieben(L0: Teil[], id: string, x: number, y: number): Teil[
     const reihe = alt.map((r) => r.i).filter((i) => i !== id);
     reihe.splice(alt.findIndex((r) => r.i === u[0]!.i), 0, id);
     reihe.forEach((i, k) => { const r = L.find((q) => q.i === i)!; r.x = plaetze[k]!.x; r.y = plaetze[k]!.y; });
+  } else {
+    // Mitten in ein Teil gezogen (unterhalb seiner oberen Zeile): es kommt darunter – das Teil bleibt stehen. Nur an der oberen Zeile wird
+    // verdrängt. Sonst rutschte ein großes Teil („Zu tun“) unter das gezogene, alles darunter sprang hoch und das Ziel lief weg (05.12.2026).
+    for (let r = L.find((q) => q !== it && ueberlappt(q, it) && q.y < it.y); r; r = L.find((q) => q !== it && ueberlappt(q, it) && q.y < it.y)) it.y = r.y + r.h;
   }
   return verdichten(L, it);
 }

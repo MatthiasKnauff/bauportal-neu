@@ -2265,6 +2265,11 @@ test('Startseite als Raster (wie bisher): Vorgabe, Neues bei den Kacheln, versch
   // verschieben auf eine gleich große Kachel: einreihen – die dazwischen rücken weiter
   const v = r.verschieben(L, 'a:wiki', 0, 0);
   assert.deepEqual([von(v, 'a:wiki'), von(v, 'a:adressen'), von(v, 'a:dateien')], [[0, 0, 3, 1], [3, 0, 3, 1], [0, 1, 3, 1]]);
+  // mitten in „Zu tun“ gezogen (Video 05.12.2026): das Widget kommt darunter, „Zu tun“ bleibt stehen; an der oberen Zeile verdrängt es
+  const u = r.verschieben(L, 'w:bauzeit', 2, 6);
+  assert.deepEqual([von(u, 'w:zutun'), von(u, 'w:bauzeit')], [[0, 2, 6, 9], [2, 11, 6, 4]]);
+  const o = r.verschieben(L, 'w:bauzeit', 0, 2);
+  assert.deepEqual([von(o, 'w:bauzeit'), von(o, 'w:zutun')], [[0, 2, 6, 4], [0, 6, 6, 9]]);
   // Größe: in den Grenzen der Art; alles andere weicht aus
   const g = r.groesse(L, 'a:adressen', 99, 99);
   assert.deepEqual(von(g, 'a:adressen'), [0, 0, 6, 2]);

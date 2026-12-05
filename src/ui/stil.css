@@ -124,7 +124,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .karte-kopf { flex: none; display: flex; align-items: center; gap: calc(8 * var(--px)); padding: calc(10 * var(--px)) calc(10 * var(--px)) calc(10 * var(--px)) calc(16 * var(--px)); border-bottom: 1px solid var(--rand); }
 .karte-kopf h2 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .karte-inhalt { flex: 1; overflow: auto; padding: 0 calc(16 * var(--px)); border-block: solid transparent; border-width: calc(4 * var(--px)) 0 calc(16 * var(--px)); }   /* Abstand oben/unten als Rand: er rollt nicht mit, Inhalte laufen nicht bis an die Kante */
-.karte fieldset, .schritt-inhalt fieldset { border: 0; padding: 0; margin: calc(14 * var(--px)) 0 0; display: flex; flex-direction: column; gap: calc(10 * var(--px)); }
+.karte fieldset, .schritt-inhalt fieldset { border: 0; padding: 0; margin: calc(14 * var(--px)) 0 0; display: flex; flex-direction: column; min-width: 0; gap: calc(10 * var(--px)); }
 /* Karte zweispaltig, sobald Platz ist (wie im bisherigen Bauportal): kurze Felder nebeneinander, Name, Langtexte und Auswahlknöpfe über die ganze Breite */
 .karte-inhalt { container-type: inline-size; }
 /* Fenster „Eigenschaften“ einer Position wie bisher: Beschriftung links neben dem Feld (Stellschraube angabenReiter.links) */
@@ -881,7 +881,7 @@ td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb,
 /* Baustein Schwebefenster: frei beweglich über der Seite */
 .schwebefenster { position: fixed; z-index: 75; width: calc(460 * var(--px)); max-height: calc(100vh - calc(20 * var(--px))); min-width: calc(300 * var(--px)); min-height: calc(160 * var(--px)); resize: both; overflow: hidden; display: flex; flex-direction: column; background: var(--flaeche); border: 1px solid var(--rand-stark); border-radius: var(--pop-rund); box-shadow: var(--pop-schatten); }
 /* wie die übrigen Fenster: Titel groß auf der Fläche */
-.schwebefenster-kopf { display: flex; align-items: center; justify-content: space-between; padding: calc(14 * var(--px)) calc(12 * var(--px)) calc(4 * var(--px)) calc(20 * var(--px)); cursor: move; user-select: none; background: var(--flaeche); border-radius: calc(calc(12 * var(--px)) * var(--rund)) calc(calc(12 * var(--px)) * var(--rund)) 0 0; }
+.schwebefenster-kopf { display: flex; align-items: center; justify-content: space-between; padding: calc(14 * var(--px)) calc(12 * var(--px)) calc(4 * var(--px)) calc(20 * var(--px)); cursor: move; user-select: none; }   /* durchsichtig: der Verlauf des Fensters geht durch */
 .schwebefenster-inhalt { flex: 1; min-height: 0; overflow: auto; display: flex; }
 .schwebefenster-kopf strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(18 * var(--px)); }
 .schwebefenster-inhalt > * { width: 100%; }
@@ -1193,19 +1193,19 @@ html[data-scrollbalken="pille"] ::-webkit-scrollbar { width: calc(10 * var(--px)
 html[data-scrollbalken="pille"] ::-webkit-scrollbar-track { background: transparent; }
 html[data-scrollbalken="pille"] ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text-still) 40%, transparent); border-radius: calc(999 * var(--px)); border: 2px solid transparent; background-clip: padding-box; }
 html[data-scrollbalken="pille"] ::-webkit-scrollbar-thumb:hover { background-color: var(--akzent); }
-/* Rahmen und Verlauf der Flächen (wie im bisherigen Bauportal): Bereiche links/Mitte/rechts, Karten, Kacheln, Menüleiste.
+/* Rahmen und Verlauf der Flächen (wie im bisherigen Bauportal): Bereiche links/Mitte/rechts, Karten, Kacheln, Menüleiste – und Fenster (Dialoge, schwebende Fenster), damit jedes Popup wie die Karten aussieht (05.12.2026).
    --app ist die Farbe der geöffneten App (Beipackzettel „farbe“), ohne App der Akzent. */
 html[data-rahmen="mac"] :is(.platz-links, .platz-mitte, .karte, .menueleiste, .bt-karte, .kachel, .sw, .kachelliste-eintrag, .aufbau-kachel, .blatt, .ph-karte) { border-color: transparent; box-shadow: 0 0 0 .5px color-mix(in srgb, currentColor 22%, transparent), 0 calc(8 * var(--px)) calc(26 * var(--px)) rgba(0, 0, 0, .12); }
 html[data-rahmen="glas"] :is(.platz-links, .platz-mitte, .karte, .menueleiste, .bt-karte, .kachel, .sw, .kachelliste-eintrag, .aufbau-kachel, .blatt, .ph-karte) { border-color: transparent; background-color: color-mix(in srgb, var(--flaeche) 72%, transparent); backdrop-filter: blur(calc(14 * var(--px))); box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 12%, transparent), inset 0 0 0 1px color-mix(in srgb, currentColor 9%, transparent); }
-html[data-rahmen="verlauf"] :is(.platz-links, .platz-mitte, .karte, .menueleiste, .bt-karte, .kachel, .sw, .kachelliste-eintrag, .aufbau-kachel, .blatt, .ph-karte) { border: 1.5px solid transparent; background: linear-gradient(var(--flaeche), var(--flaeche)) padding-box, linear-gradient(135deg, var(--app, var(--akzent)), #ff5fb3) border-box; }
+html[data-rahmen="verlauf"] :is(.platz-links, .platz-mitte, .karte, .menueleiste, .bt-karte, .kachel, .sw, .kachelliste-eintrag, .aufbau-kachel, .blatt, .ph-karte, .fenster, .schwebefenster) { border: 1.5px solid transparent; background: linear-gradient(var(--flaeche), var(--flaeche)) padding-box, linear-gradient(135deg, var(--app, var(--akzent)), #ff5fb3) border-box; }
 html[data-rahmen="strich"] :is(.platz-links, .platz-mitte, .karte, .menueleiste, .bt-karte, .kachel, .sw, .kachelliste-eintrag, .aufbau-kachel, .blatt, .ph-karte) { border-color: transparent; border-left: calc(3 * var(--px)) solid var(--app, var(--akzent)); border-top-left-radius: 0; border-bottom-left-radius: 0; }
 html[data-rahmen="kantig"] { --rund: 0 !important; }
 html[data-rahmen="kantig"] :is(.platz-links, .platz-mitte, .karte, .menueleiste, .bt-karte, .kachel, .sw, .kachelliste-eintrag, .aufbau-kachel, .blatt, .ph-karte) { border-color: color-mix(in srgb, currentColor 35%, transparent); box-shadow: calc(4 * var(--px)) calc(4 * var(--px)) 0 rgba(0, 0, 0, .3); }
 html[data-verlauf="app"] { --vf: var(--app, var(--akzent)); } html[data-verlauf]:not([data-verlauf="app"]) { --vf: var(--akzent); }
-html[data-verlauf]:not([data-rahmen="verlauf"]) :is(.platz-links, .platz-mitte, .karte, .menueleiste, .bt-karte, .kachel, .sw, .kachelliste-eintrag, .aufbau-kachel, .blatt, .ph-karte) { background-image: linear-gradient(145deg, color-mix(in srgb, var(--vf) 14%, var(--flaeche)) 0%, var(--flaeche) 60%); }
-html[data-verlauf="kopf"]:not([data-rahmen="verlauf"]) :is(.platz-links, .platz-mitte, .karte, .menueleiste, .bt-karte, .kachel, .sw, .kachelliste-eintrag, .aufbau-kachel, .blatt, .ph-karte) { background-image: linear-gradient(180deg, color-mix(in srgb, var(--vf) 12%, var(--flaeche)) 0, var(--flaeche) 3.2rem); }
-html[data-verlauf="licht"]:not([data-rahmen="verlauf"]) :is(.platz-links, .platz-mitte, .karte, .menueleiste, .bt-karte, .kachel, .sw, .kachelliste-eintrag, .aufbau-kachel, .blatt, .ph-karte) { background-image: radial-gradient(120% 90% at 0 0, color-mix(in srgb, #ff5fb3 16%, var(--flaeche)), var(--flaeche) 60%); }
-html[data-verlauf="zwei"]:not([data-rahmen="verlauf"]) :is(.platz-links, .platz-mitte, .karte, .menueleiste, .bt-karte, .kachel, .sw, .kachelliste-eintrag, .aufbau-kachel, .blatt, .ph-karte) { background-image: linear-gradient(145deg, color-mix(in srgb, var(--vf) 13%, var(--flaeche)) 0%, var(--flaeche) 45%, color-mix(in srgb, #4f8cff 11%, var(--flaeche)) 100%); }
+html[data-verlauf]:not([data-rahmen="verlauf"]) :is(.platz-links, .platz-mitte, .karte, .menueleiste, .bt-karte, .kachel, .sw, .kachelliste-eintrag, .aufbau-kachel, .blatt, .ph-karte, .fenster, .schwebefenster) { background-image: linear-gradient(145deg, color-mix(in srgb, var(--vf) 14%, var(--flaeche)) 0%, var(--flaeche) 60%); }
+html[data-verlauf="kopf"]:not([data-rahmen="verlauf"]) :is(.platz-links, .platz-mitte, .karte, .menueleiste, .bt-karte, .kachel, .sw, .kachelliste-eintrag, .aufbau-kachel, .blatt, .ph-karte, .fenster, .schwebefenster) { background-image: linear-gradient(180deg, color-mix(in srgb, var(--vf) 12%, var(--flaeche)) 0, var(--flaeche) 3.2rem); }
+html[data-verlauf="licht"]:not([data-rahmen="verlauf"]) :is(.platz-links, .platz-mitte, .karte, .menueleiste, .bt-karte, .kachel, .sw, .kachelliste-eintrag, .aufbau-kachel, .blatt, .ph-karte, .fenster, .schwebefenster) { background-image: radial-gradient(120% 90% at 0 0, color-mix(in srgb, #ff5fb3 16%, var(--flaeche)), var(--flaeche) 60%); }
+html[data-verlauf="zwei"]:not([data-rahmen="verlauf"]) :is(.platz-links, .platz-mitte, .karte, .menueleiste, .bt-karte, .kachel, .sw, .kachelliste-eintrag, .aufbau-kachel, .blatt, .ph-karte, .fenster, .schwebefenster) { background-image: linear-gradient(145deg, color-mix(in srgb, var(--vf) 13%, var(--flaeche)) 0%, var(--flaeche) 45%, color-mix(in srgb, #4f8cff 11%, var(--flaeche)) 100%); }
 /* Fenster im Mac-Stil: Leuchtrand im Feld, Menüs mit Milchglas, drei Punkte in Akzentfarbe im Fenstertitel (Zierde) */
 html[data-fenster="mac"] :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus-visible { outline: none; box-shadow: 0 0 0 calc(3 * var(--px)) color-mix(in srgb, var(--akzent) 45%, transparent), inset 0 0 0 1px var(--akzent); }
 /* das App-Raster bleibt dunkel wie die Kopfleiste (eigene Fläche, .menue-liste.apps-liste) */
@@ -2935,7 +2935,6 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 @media (max-width: 900px) { .ao-zwei.ao-je-projekt { grid-template-columns: minmax(0, 1fr); } .ao-zwei .griff-trenner { display: none; } }
 .ao-zeile.kompakt { padding-top: calc(2 * var(--px)); padding-bottom: calc(2 * var(--px)); align-items: center; font-size: .92em; }
 .ao-zeile.kompakt .ao-titel { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; display: block; }
-.ao-nr { flex: none; font-size: .8em; color: var(--text-still); }
 .ao-kaesten { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(260 * var(--px)), 1fr)); gap: calc(10 * var(--px)); align-items: start; }
 .ao-kasten { border: 1px solid var(--rand); border-radius: calc(10 * var(--px) * var(--rund)); padding: calc(6 * var(--px)) calc(8 * var(--px)); min-width: 0; }
 .ao-kasten-kopf { margin: 0 0 calc(4 * var(--px)); font-size: .95em; } .ao-kasten-kopf.rot { color: var(--gefahr); }

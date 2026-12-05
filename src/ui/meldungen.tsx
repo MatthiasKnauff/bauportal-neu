@@ -1,6 +1,6 @@
 // Meldungen (02.12.2026, „maximal einfach“ – zu viele Meldungen ohne einfache Einstellung sind der Tod der Software):
 // alles, was das Bauportal von sich aus meldet, an EINER Stelle. Verwaltung → Meldungen fürs Büro: Notbremse, Bündeln,
-// Hinweise in „Alles offen“ (Zu-tun-Regeln) mit Zähler, Erinnerungen aus dem Bauzeitenplan. Mein Konto → Meldungen für mich:
+// Benachrichtigungen in „Alles offen“ (Zu-tun-Regeln) mit Zähler, Erinnerungen aus dem Bauzeitenplan. Mein Konto → Meldungen für mich:
 // Benachrichtigungen per Mail an/aus (auch bis zu einem Tag), an wen Fristen erinnern, Hinweise für mich abweichend, Zurückgestelltes.
 import { BenachrichtigungSchalter } from './benachrichtigung';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
@@ -22,7 +22,7 @@ import { eigeneRegelSetzen, jeRegel } from './allesoffen';
 const WAHL = [{ wert: '', titel: 'wie im Büro' }, { wert: 'ja', titel: 'an' }, { wert: 'nein', titel: 'aus' }];
 const feld = (objekt: string, name: string) => modell(objekt).felder.find((f) => f.name === name)!;
 /** Zahl der Hinweise je Regel – „jetzt 3“, leer bei 0. */
-const Zaehler = (p: { n: number | undefined }) => <span class="meld-zahl" classList={{ leer: !p.n }} title="So viele Hinweise erzeugt diese Art gerade für dich">{p.n ? `jetzt ${p.n}` : '–'}</span>;
+const Zaehler = (p: { n: number | undefined }) => <span class="meld-zahl" classList={{ leer: !p.n }} title="So viele Benachrichtigungen erzeugt diese Art gerade für dich">{p.n ? `jetzt ${p.n}` : '–'}</span>;
 
 /** Eine Einstellung eines einzelnen Eintrags des Büros (Mailserver, Post & Vorgänge) – gespeichert als Befehl wie überall. */
 export function Einzeln(p: { objekt: string; id: string; felder: string[] }): JSX.Element {
@@ -44,7 +44,7 @@ export function MeldungenBuero(): JSX.Element {
     <Show when={mail()}>
       <div class="meld-notbremse" classList={{ aktiv: !!mail()!.mail_aus }}>
         <h3>Notbremse</h3>
-        <p class="still-text klein-text">„Benachrichtigungen aus“ hält alles an, was das Bauportal von sich aus mailt (Erinnerungen, Hinweise); „gar nichts verschicken“ auch, was jemand selbst abschickt. Was dabei fällig wird, steht als „zurückgehalten“ im Postausgang und geht nicht nachträglich hinaus.</p>
+        <p class="still-text klein-text">„Benachrichtigungen aus“ hält alles an, was das Bauportal von sich aus mailt (Erinnerungen, Benachrichtigungen); „gar nichts verschicken“ auch, was jemand selbst abschickt. Was dabei fällig wird, steht als „zurückgehalten“ im Postausgang und geht nicht nachträglich hinaus.</p>
         <Einzeln objekt="mailserver" id={MAILSERVER_ID} felder={['mail_aus']} />
       </div>
     </Show>
@@ -53,8 +53,8 @@ export function MeldungenBuero(): JSX.Element {
       <p class="still-text klein-text">Je Adresse in einer Mail zusammen. Erinnerungen, deren Termin mehr als drei Tage zurückliegt, gehen nie nachträglich hinaus.</p>
       <Einzeln objekt="mailserver" id={MAILSERVER_ID} felder={['buendeln', 'uhrzeit']} />
     </Kartenrahmen></Show>
-    <Kartenrahmen label="Hinweise in „Alles offen“" titel="Hinweise in „Alles offen“">
-    <p class="still-text klein-text">Je Art an oder aus, für wen (leer: alle), für welche Projekte und ab welcher Schwelle. Die Zahl zeigt, wie viele Hinweise die Art gerade für dich erzeugen würde.</p>
+    <Kartenrahmen label="Benachrichtigungen in „Alles offen“" titel="Benachrichtigungen in „Alles offen“">
+    <p class="still-text klein-text">Je Art an oder aus, für wen (leer: alle), für welche Projekte und ab welcher Schwelle. Die Zahl zeigt, wie viele Benachrichtigungen die Art gerade für dich erzeugen würde.</p>
     <table ref={spaltenZiehbar('meldungen.regeln')} class="zutun-regeln meld-regeln">
       <thead><tr><th>Art</th><th>an</th><th>Schwelle</th><th>für</th><th>Projekte</th><th>jetzt</th></tr></thead>
       <tbody><For each={ZUTUN_REGELN}>{(r) => <Show when={zeile(r.key)}>{(z) => (
@@ -94,13 +94,13 @@ export function MeineMeldungen(): JSX.Element {
     <>
       <Kartenrahmen label="Benachrichtigungen per Mail" titel="Benachrichtigungen per Mail">
       <p class="still-text klein-text">Was das Bauportal dir von sich aus meldet. Ab Werk gilt, was das Büro eingestellt hat (Verwaltung → Meldungen); hier weichst du nur für dich ab.</p>
-      <p class="still-text klein-text">Erinnerungen und Hinweise, die das Bauportal von sich aus schickt. Was jemand dir ausdrücklich schickt, kommt immer.{String(meins().email ?? '').includes('@') ? '' : ' Für Mails fehlt in deinem Konto noch die E-Mail-Adresse.'}</p>
+      <p class="still-text klein-text">Erinnerungen und Benachrichtigungen, die das Bauportal von sich aus schickt. Was jemand dir ausdrücklich schickt, kommt immer.{String(meins().email ?? '').includes('@') ? '' : ' Für Mails fehlt in deinem Konto noch die E-Mail-Adresse.'}</p>
       <FeldEingabe feld={feld('benutzer', 'mails')} wert={meins().mails ?? ''} onWert={(w) => konto('mails', w)} />
       <Show when={meins().mails === 'aus'}><FeldEingabe feld={feld('benutzer', 'mails_bis')} wert={meins().mails_bis ?? null} onWert={(w) => konto('mails_bis', w)} /></Show>
       <FeldEingabe feld={feld('benutzer', 'erinnerung')} wert={meins().erinnerung ?? ''} onWert={(w) => konto('erinnerung', w)} />
       </Kartenrahmen>
       <BenachrichtigungSchalter />
-      <Kartenrahmen label="Hinweise in „Alles offen“" titel="Hinweise in „Alles offen“">
+      <Kartenrahmen label="Benachrichtigungen in „Alles offen“" titel="Benachrichtigungen in „Alles offen“">
       <table ref={spaltenZiehbar('zutun.regeln')} class="zutun-regeln">
         <thead><tr><th>Art</th><th>im Büro</th><th>für mich</th><th>Schwelle</th><th>jetzt</th></tr></thead>
         <tbody><For each={ZUTUN_REGELN}>{(r) => (
