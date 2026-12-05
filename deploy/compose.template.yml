@@ -39,6 +39,7 @@ services:
   # Bauportal Office (wie bisher): Collabora Online bearbeitet Word-, Excel-, PowerPoint- und OpenDocument-Dateien im Browser.
   # Kein Port nach außen – die App reicht /office (Seiten und WebSocket) hierher weiter. Dateien holt und speichert der Editor nur
   # bei der App im Docker-Netz (WOPI, aliasgroup1) – kein Zugang zum Dateiserver, keine Zugangsdaten. Braucht etwa 1–2 GB Arbeitsspeicher.
+  # frame_ancestors: auch der PDF-Editor (Windows-App, Seite unter tauri.localhost) darf den Editor als Reiter zeigen (05.12.2026).
   office:
     image: collabora/code:26.04.6.1.1
     container_name: __NAME__-office
@@ -52,6 +53,7 @@ services:
       extra_params: >-
         --o:ssl.enable=false --o:ssl.termination=${OFFICE_SSL_TERMINATION:-true}
         --o:net.service_root=/office --o:welcome.enable=false
+        --o:net.frame_ancestors=http://tauri.localhost
       username: admin
       password: ${OFFICE_ADMIN_PW:-}   # Verwaltung von Collabora – leer: aus
       TZ: Europe/Berlin
