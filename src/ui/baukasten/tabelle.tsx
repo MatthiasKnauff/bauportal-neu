@@ -2,6 +2,7 @@
 // Bearbeiten direkt in der Zelle wie im bisherigen Bauportal: Zelle anklicken und tippen (oder F2); Doppelklick öffnet den
 // Eintrag (onDoppelklick, z. B. im Schwebefenster). Tastatur, Kontextmenü.
 // Im Dokument stehen nur die sichtbaren Zeilen – die Tabelle bleibt auch mit tausenden Einträgen schnell.
+import { hinweis } from '../unterbau/meldungen';
 import { datumAusText, datumText } from '../../kern/datum';
 import { For, Show, createEffect, createMemo, createSelector, createSignal, onCleanup, onMount, untrack, type JSX } from 'solid-js';
 import { unwrap } from 'solid-js/store';
@@ -197,11 +198,13 @@ export function Tabelle(p: {
     } else for (const z of l.slice(b.r1, b.r2 + 1)) { const t = zellText(z, sp[b.c1]!); for (const f of sp.slice(b.c1 + 1, b.c2 + 1)) a.push({ z, f, text: t }); }
     if (a.length) p.excel!.onZellen(a, richtung === 'unten' ? 'Nach unten ausfüllen' : 'Nach rechts ausfüllen');
   };
-  const zwischenablage = (t: string) => { void navigator.clipboard?.writeText(t).catch(() => undefined); };
+  // ohne Zugriff auf die Zwischenablage (Browser fragt nicht oder lehnt ab) sagen wir es – sonst wäre z. B. Ausgeschnittenes still weg
+  const ablageFehler = () => hinweis('Kein Zugriff auf die Zwischenablage – bitte im Browser erlauben.', { art: 'fehler' });
+  const zwischenablage = (t: string) => navigator.clipboard.writeText(t).then(() => true, () => { ablageFehler(); return false; });
   const excelMenue = (z: Zeile): Menuepunkt[] => { const b = bereich()!, ids = sortiert().slice(b.r1, b.r2 + 1).map((x) => x.id); return [
-    { titel: 'Ausschneiden (Strg+X)', tun: () => { zwischenablage(kopieren()); leeren(); } },
-    { titel: 'Kopieren (Strg+C)', tun: () => zwischenablage(kopieren()) },
-    { titel: 'Einfügen (Strg+V)', tun: () => { void navigator.clipboard?.readText().then(einfuegen).catch(() => undefined); } },
+    { titel: 'Ausschneiden (Strg+X)', tun: () => { void zwischenablage(kopieren()).then((ok) => { if (ok) leeren(); }); } },
+    { titel: 'Kopieren (Strg+C)', tun: () => { void zwischenablage(kopieren()); } },
+    { titel: 'Einfügen (Strg+V)', tun: () => { void navigator.clipboard.readText().then(einfuegen, ablageFehler); } },
     { titel: 'Nach unten ausfüllen (Strg+D)', gesperrt: b.r1 === b.r2, tun: () => ausfuellen('unten') },
     { titel: 'Nach rechts ausfüllen (Strg+R)', gesperrt: b.c1 === b.c2, tun: () => ausfuellen('rechts') },
     { titel: 'Inhalte löschen (Entf)', tun: leeren },

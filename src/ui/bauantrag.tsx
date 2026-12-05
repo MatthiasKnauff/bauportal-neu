@@ -111,9 +111,11 @@ function antragDaten(p: Mitte) {
 
 // ---------- Bauvorlagen: Dateien im Projektordner (je Projekt einmal gelesen, „↻“ liest neu) ----------
 const [neuLesen, setNeuLesen] = createSignal(0);
+const [dateienFehler, setDateienFehler] = createSignal('');
 const [dateien] = createResource(() => [projektId(), neuLesen()] as const, async ([pr]) => {
   if (!pr) return [] as Datei[];
-  try { return (await ruf<{ dateien: Datei[] }>(`/api/ablage/alle?projekt=${pr}`)).dateien; } catch { return [] as Datei[]; }
+  // nicht lesbar (Ablage nicht eingerichtet, Dateiserver weg): sagen, warum keine Unterlagen erkannt werden – nicht still leer
+  try { setDateienFehler(''); return (await ruf<{ dateien: Datei[] }>(`/api/ablage/alle?projekt=${pr}`)).dateien; } catch (e) { setDateienFehler((e as Error).message); return [] as Datei[]; }
 });
 /** Von Hand dazu (wie bisher): Dokumente an der Bauvorlage – vom Rechner abgelegt oder aus dem Projektordner gewählt –, dazu frühere Pfade (Übernahme). */
 const handDateien = (w: Zeile | undefined): Datei[] => [
@@ -261,6 +263,7 @@ function Bauvorlagen(p: Mitte): JSX.Element {
     <div class="blatt ba-vorlagen">
       <Show when={ausOrdner()}><OrdnerFenster start="" datei={{ projekt: projektId()!, onDatei: (x, n) => void gewaehlt(x, n) }} onWahl={() => setAusOrdner(null)} onZu={() => setAusOrdner(null)} /></Show>
       <Show when={dateien.loading}><p class="still-text klein-text">Projektordner wird gelesen …</p></Show>
+      <Show when={dateienFehler()}><p class="feld-fehler">Projektordner nicht lesbar: {dateienFehler()}</p></Show>
       <Show when={!mitProjektordner(projektId() ?? '')}><p class="still-text klein-text">{OHNE_ORDNER}</p></Show>
       <ul class="ba-liste">
         <For each={liste()}>{(b) => (

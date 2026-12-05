@@ -379,7 +379,7 @@ function Ueberschlag(p: { z: Zeile }) {
 /** Kennwort der PDFs im Projektordner (wie bisher in den Einstellungen): Verträge und Rechnungen, die abgelegt werden, sind damit
  *  verschlüsselt (AES-256) und lassen sich auch ohne Bauportal öffnen – nur mit dem Kennwort. Es wird nie wieder angezeigt. */
 function PdfKennwort(p: { objekt: string }) {
-  const [lage, { refetch }] = createResource(() => ruf<{ gesetzt: boolean }>(`/api/druck/kennwort?objekt=${p.objekt}`).catch(() => null));
+  const [lage, { refetch }] = createResource(() => ruf<{ gesetzt: boolean; fehler?: string }>(`/api/druck/kennwort?objekt=${p.objekt}`).catch((e: Error) => ({ gesetzt: false, fehler: e.message })));
   const [offen, setOffen] = createSignal<'setzen' | 'entfernen' | null>(null);
   const schreiben = () => darf(p.objekt, 'schreiben');
   const entfernen = async () => { try { await ruf('/api/druck/kennwort', { objekt: p.objekt, entfernen: true }); hinweis('Kennwort entfernt – was ab jetzt abgelegt wird, ist ohne Kennwort lesbar.'); } catch (e) { hinweis((e as Error).message); } setOffen(null); void refetch(); };
@@ -387,7 +387,7 @@ function PdfKennwort(p: { objekt: string }) {
     <fieldset class="ho-kennwort">
       <legend>Kennwort der PDFs im Projektordner</legend>
       <p class="still-text klein-text">Verträge und Rechnungen, die im Projektordner abgelegt werden, sind damit verschlüsselt (AES-256). Sie lassen sich auch ohne Bauportal öffnen – nur mit diesem Kennwort. Das Kennwort wird nie wieder angezeigt – bitte gut aufbewahren. Es gilt für alles, was ab jetzt abgelegt wird.</p>
-      <div class="reihe"><span>{lage() === undefined ? '…' : lage()?.gesetzt ? '●●●●●●●● gesetzt' : 'kein Kennwort – PDFs offen'}</span>
+      <div class="reihe"><span classList={{ 'feld-fehler': !!lage()?.fehler }}>{lage() === undefined ? '…' : lage()!.fehler ? `Nicht abzufragen: ${lage()!.fehler}` : lage()!.gesetzt ? '●●●●●●●● gesetzt' : 'kein Kennwort – PDFs offen'}</span>
         <Show when={schreiben()}><button type="button" class="knopf klein" onClick={() => setOffen('setzen')}>{lage()?.gesetzt ? 'Ändern …' : 'Kennwort setzen …'}</button>
           <Show when={lage()?.gesetzt}><button type="button" class="knopf klein" onClick={() => setOffen('entfernen')}>Entfernen …</button></Show></Show></div>
       <Show when={offen() === 'setzen'}>

@@ -240,6 +240,13 @@ function DruckAllein(p: { schluessel: string }) {
 
 /** Die rechte Seite einer Ansicht im eigenen Browserfenster (?details=modul.ansicht&reiter=…): dieselbe Ansicht, ihr Rahmen zeigt nur die Details
  *  (Stellschraube DETAILS_ALLEIN); das Projekt ist das gewählte (gemerkt im Gerät). */
+
+/** Der Speicherstand unten bzw. in der Kopfleiste – derselbe Text im Hauptfenster und in den eigenen Fenstern. */
+const speicherStand = () => lage() === 'verbunden'
+  ? (wartendAnzahl() ? 'Wird gespeichert …' : 'Alles gespeichert')
+  : lage() === 'laden' ? 'Verbinde …'
+  : (wartendAnzahl() ? `Ohne Verbindung – ${wartendAnzahl()} ${wartendAnzahl() === 1 ? 'Änderung wartet' : 'Änderungen warten'}` : 'Ohne Verbindung');
+
 function DetailsFenster(p: { schluessel: string }) {
   const [mid, aid] = p.schluessel.split('.');
   const modul = () => zustand()?.module.find((m) => m.id === mid && (m.id === 'verwaltung' || istAdmin() || darf(`app:${m.id}`, 'lesen')));
@@ -250,7 +257,7 @@ function DetailsFenster(p: { schluessel: string }) {
       <Show when={ansicht()} fallback={<div class="mitte"><p class="still-text">Diese Ansicht gibt es nicht (mehr) oder du darfst sie nicht sehen.</p></div>}>
         <AnsichtZeigen modul={modul()!} ansicht={ansicht()!} />
       </Show>
-      <div class="status" classList={{ getrennt: lage() === 'getrennt', wartet: wartendAnzahl() > 0 }}><i />{lage() === 'verbunden' ? (wartendAnzahl() ? 'Wird gespeichert …' : 'Alles gespeichert') : 'Ohne Verbindung'}</div>
+      <div class="status" classList={{ getrennt: lage() === 'getrennt', wartet: wartendAnzahl() > 0 }}><i />{speicherStand()}</div>
     </div>
   );
 }
@@ -266,7 +273,7 @@ function Kartenfenster(p: { objekt: string; id: string }) {
       <Show when={z()} fallback={<div class="mitte"><p class="still-text">Diesen Eintrag gibt es nicht (mehr) oder du darfst ihn nicht sehen.</p></div>}>
         {(zeile) => <Detailkarte modell={m} zeile={zeile()} {...karteVon(p.objekt)} />}
       </Show>
-      <div class="status" classList={{ getrennt: lage() === 'getrennt', wartet: wartendAnzahl() > 0 }}><i />{lage() === 'verbunden' ? (wartendAnzahl() ? 'Wird gespeichert …' : 'Alles gespeichert') : 'Ohne Verbindung'}</div>
+      <div class="status" classList={{ getrennt: lage() === 'getrennt', wartet: wartendAnzahl() > 0 }}><i />{speicherStand()}</div>
     </div>
   );
 }
@@ -419,11 +426,6 @@ function Portal() {
     location.reload();
   };
 
-  const status = () => lage() === 'verbunden'
-    ? (wartendAnzahl() ? 'Wird gespeichert …' : 'Alles gespeichert')
-    : lage() === 'laden' ? 'Verbinde …'
-    : (wartendAnzahl() ? `Ohne Verbindung – ${wartendAnzahl()} ${wartendAnzahl() === 1 ? 'Änderung wartet' : 'Änderungen warten'}` : 'Ohne Verbindung');
-
   /** ⚙ wie bisher: in einer App ihre Einstellungen (Verwaltung → Apps), sonst die eigene Darstellung */
   const einstellungenOeffnen = () => {
     const e = z().module.find((m) => m.id === 'verwaltung')?.ansichten.find((a) => a.appEinstellungen && a.appEinstellungen === modul()?.modul.id);
@@ -437,7 +439,7 @@ function Portal() {
     <div class="portal">
       <DokumentAblage module={z().module} modul={modul()?.modul} ansicht={ansicht()} />
       <Kopfleiste marke="Bauportal" aktuell={modul()?.modul.name} aktuellId={modul()?.modul.id} aktuellZeichen={modul()?.modul.zeichen} rueckgaengig={rg} onEinstellungen={einstellungenOeffnen} onStart={() => { setModulId(''); setAnsichtId(''); }}
-        status={{ text: status(), art: lage() === 'getrennt' ? 'getrennt' : wartendAnzahl() > 0 ? 'wartet' : 'gut' }}
+        status={{ text: speicherStand(), art: lage() === 'getrennt' ? 'getrennt' : wartendAnzahl() > 0 ? 'wartet' : 'gut' }}
         projekt={<Show when={projekte().length || darf('projekt', 'schreiben')}><Projektwahl kartenZusatz={kartenZusatz('projekt')} /></Show>}
         onSuche={() => setSuche(true)} hilfe={hilfeMenue} hilfeNeu={neuAnzahl() + antworten() + wartende()}
         apps={appsReihe()} aktuellAnsicht={ansichtId()} appAdresse={(id, ans) => `${location.pathname}${id ? `?app=${encodeURIComponent(id)}${ans ? `&ansicht=${encodeURIComponent(ans)}` : ''}` : ''}`} projektName={projektId() && sicht.projekt?.[projektId()!] ? String(sicht.projekt[projektId()!]!.werte.name ?? '') : ''} onApp={(id, ans) => oeffne(id, ans ?? '')}
