@@ -1,6 +1,6 @@
 // Verwaltung → Rollen & Rechte (Entscheidung 28.11.2026, verglichen mit dem bisherigen Bauportal):
 // - Rollen × Rechte: je Rolle und App „an · nur lesen · aus“, aufklappbar je Art von Eintrag sehen · ändern · löschen; „Alle Projekte sehen“
-// - Ausnahme für eine Person (klein unter den Reitern, selten nötig – 05.12.2026, vorher Reiter „Wer darf was?“): dieselben Zeilen für diese
+// - Ausnahme für eine Person (klein gleich neben den Reitern, selten nötig – 05.12.2026, vorher Reiter „Wer darf was?“): dieselben Zeilen für diese
 //   eine Person – ein Klick ist eine Ausnahme nur für sie (＋ zusätzlich, − entzogen), stimmt sie wieder mit der Rolle überein, verschwindet sie
 // - Verwaltung: je Rolle und Bereich „– · sehen · ändern“ (Zugänge: „neu setzen“) – dieselben Knöpfe stehen als „Wer darf hier hinein?“
 //   oben auf jeder Seite der Verwaltung

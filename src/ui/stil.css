@@ -337,7 +337,8 @@ main { flex: 1; min-height: 0; display: flex; }
 .matrix.rechte .ausnahme { font-style: normal; font-weight: 700; color: var(--akzent); margin-left: calc(4 * var(--px)); }
 .haken-drei { display: inline-flex; gap: calc(4 * var(--px)); }
 .auswahl.segment.klein button { min-height: calc(24 * var(--px)); font-size: calc(12 * var(--px)); padding: 0 calc(8 * var(--px)); white-space: nowrap; }
-.rechte-kopf { display: flex; gap: calc(12 * var(--px)); align-items: center; justify-content: space-between; margin-bottom: calc(6 * var(--px)); }
+.rechte-kopf { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)) calc(24 * var(--px)); align-items: center; margin-bottom: calc(6 * var(--px)); }
+.rechte-ausnahme { display: inline-flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--px)); }
 .wer-darf { flex: none; margin: calc(8 * var(--px)) calc(12 * var(--px)) 0; padding: calc(8 * var(--px)) calc(12 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: var(--flaeche); font-size: calc(14 * var(--px)); }
 .wer-darf summary { cursor: pointer; }
 .wer-darf-liste { display: grid; grid-template-columns: max-content max-content; gap: calc(6 * var(--px)) calc(14 * var(--px)); align-items: center; margin-top: calc(8 * var(--px)); }
