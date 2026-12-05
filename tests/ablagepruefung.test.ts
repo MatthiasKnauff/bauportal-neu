@@ -1,0 +1,46 @@
+// Ablage aufräumen: Auswertung ohne Dateiserver (module/dateien/ablagepruefung.ts)
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { auswerten, gleicheGroesse, haupt, norm, schluessel, type Datei } from '../src/module/dateien/ablagepruefung';
+
+const d = (pfad: string, groesse = 10, geaendert = '2026-01-01T00:00:00'): Datei => ({ pfad, groesse, geaendert });
+
+test('Ablage aufräumen: Kürzel, Namen, Schlüssel', () => {
+  assert.equal(haupt('A450.7 Kordts'), 'A450');
+  assert.equal(haupt('2026-11-12 Foto'), '');
+  assert.equal(haupt('EG Grundriss'), '');
+  assert.equal(norm('A483 8.Fotos+Bautagebuch'), '8fotosbautagebuch');
+  assert.equal(schluessel('doppelt', ['b', 'a']), schluessel('doppelt', ['a', 'b']));
+  assert.match(schluessel('leer', ['x']), /^leer:[0-9a-f]{16}$/);
+});
+
+test('Ablage aufräumen: alle Arten von Funden', () => {
+  const dateien = [
+    d('A100 Haus/A100 Pläne/A100 Grundriss.pdf', 500, '2026-01-01'), d('A200 Halle/Kopie/A100 Grundriss.pdf', 500, '2026-03-01'),   // doppelt + am falschen Ort
+    d('A100 Haus/Fotos/a.jpg'), d('A100 Haus/Fotos/b.jpg', 11), d('A100 Haus/Fotos/c.jpg', 12),
+    d('A100 Haus/Fotos Kopie/a.jpg'), d('A100 Haus/Fotos Kopie/b.jpg', 11), d('A100 Haus/Fotos Kopie/c.jpg', 12),   // gleicher Inhalt
+    d('A100 Haus/A100 8. Bautagebuch/Bericht_old1.pdf', 7),
+    d('A999 Alt/x.txt', 3), d('Muster Wohnhaus/plan.pdf', 4), d('A100 Haus/_Papierkorb/weg.pdf', 500),
+  ];
+  const ordner = ['A100 Haus', 'A100 Haus/A100 Pläne', 'A100 Haus/Pläne', 'A100 Haus/Fotos', 'A100 Haus/Fotos Kopie', 'A100 Haus/A100 8. Bautagebuch',
+    'A100 Haus/Leer', 'A100 Haus/Leer/Tiefer', 'A100 Haus/9. Abrechnung', 'A100 Haus/Unterlagen/Unterlagen', 'A200 Halle', 'A200 Halle/Kopie', 'A999 Alt', 'Muster Wohnhaus'];
+  const summen = new Map(gleicheGroesse(dateien).flat().map((x) => [x.pfad, `s${x.groesse}`]));
+  const a = auswerten({ dateien, ordner, summen, vorlage: ['A000 Vorlage/A000 9. Abrechnung'],
+    projekte: [{ nummer: 'A100', name: 'Haus' }, { nummer: 'A200', name: 'Halle' }, { nummer: 'A300', name: 'Muster Wohnhaus' }, { nummer: 'A400', name: 'Archiv', archiviert: true }] });
+  const g = a.funde.doppelt.find((f) => f.titel.startsWith('A100 Grundriss.pdf'))!;
+  assert.ok(g, 'doppelte Datei gefunden');
+  assert.equal(g.zeilen[0]!.pfad, 'A100 Haus/A100 Pläne/A100 Grundriss.pdf', 'die im eigenen Projekt ist vermutlich richtig');
+  assert.equal(g.zeilen[1]!.hinweis, 'anderes Projekt');
+  assert.ok(!a.funde.doppelt.some((f) => f.zeilen.some((z) => z.pfad.includes('_Papierkorb'))), 'Papierkorb zählt nicht');
+  assert.ok(a.funde.ordner.some((f) => f.zeilen.map((z) => z.pfad).join() === 'A100 Haus/A100 Pläne,A100 Haus/Pläne'), 'gleicher Name bis auf Kürzel');
+  assert.ok(a.funde.ordner.some((f) => /gleicher Inhalt an 2 Stellen/.test(f.titel)), 'gleicher Inhalt');
+  assert.ok(a.funde.ordner.some((f) => f.titel === 'Unterlagen im gleichnamigen Ordner'));
+  assert.ok(a.funde.ort.some((f) => f.zeilen[0]!.pfad === 'A200 Halle/Kopie/A100 Grundriss.pdf' && /A100/.test(f.text)), 'fremdes Kürzel');
+  assert.deepEqual(a.funde.verwaist.map((f) => f.text).sort(), ['Projekt im Bauportal ohne Ordner auf dem Dateiserver', 'Projektordner ohne Projekt im Bauportal']);
+  assert.ok(a.funde.verwaist.some((f) => f.titel === 'A300 Muster Wohnhaus'), 'Projekt ohne Ordner (archivierte nicht)');
+  assert.equal(a.funde.ohne_nr[0]!.text, 'vermutlich A300 Muster Wohnhaus');
+  assert.equal(a.funde.alt[0]!.titel, 'Bericht_old1.pdf');
+  assert.deepEqual(a.funde.leer.map((f) => f.zeilen[0]!.pfad), ['A100 Haus/Leer', 'A100 Haus/Pläne', 'A100 Haus/Unterlagen/Unterlagen'], 'nur der oberste leere („Tiefer“ nicht), Ordner der Vorlage („9. Abrechnung“) nicht');
+  const nur = auswerten({ dateien, ordner, summen, vorlage: [], projekte: [], nurEiner: true });
+  assert.equal(nur.anzahl.verwaist + nur.anzahl.ohne_nr, 0, 'nur ein Projekt: keine Aussagen über die erste Ebene');
+});

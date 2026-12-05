@@ -44,6 +44,7 @@ import { assistentRouten as planAssistentRouten, bauzeitenplanRouten, planEinles
 import { kiRouten } from './ki';
 import { updateRouten } from './updates';
 import { sicherungRouten } from './sicherung';
+import { ablagepruefungRouten } from './ablagepruefung';
 import { nachschlagRouten } from './nachschlagen';
 import { allplanRouten, baudatenImportRouten } from './baudatenimport';
 import { wetterRouten } from './wetter';
@@ -354,6 +355,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   altdatenRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
   updateRouten(app, { db, register, version: e.version, umgebung: e.umgebung, nurAngemeldet });
   sicherungRouten(app, { nurAngemeldet });
+  ablagepruefungRouten(app, db, { nurAngemeldet });
   nachschlagRouten(app, { db, register, nurAngemeldet });
   uebernahmeRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
 

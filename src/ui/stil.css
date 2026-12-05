@@ -2972,3 +2972,16 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .ao-plus svg { width: 62%; height: 62%; stroke-width: 2.6; }
 .vg-schrift .vg-mail { padding: calc(4 * var(--px)) 0; border-bottom: 1px solid var(--rand); } .vg-schrift .vg-mail:last-child { border-bottom: 0; }
 .fenster.vollbild .unterschrift-feld { max-height: 62vh; margin-inline: auto; }   /* Unterschreiben im Vollbild (Handy): so groß wie möglich, im Hochformat quer drehen hilft */
+/* Baustein Fortschritt (baukasten/fortschritt.tsx) */
+.fortschritt { display: grid; gap: calc(4 * var(--px)); }
+.fortschritt-kopf, .fortschritt-text { display: flex; justify-content: space-between; align-items: center; gap: calc(8 * var(--px)); }
+.fortschritt-spur { height: calc(8 * var(--px)); border-radius: 999px; background: var(--rand); overflow: hidden; }
+.fortschritt-spur > i { display: block; height: 100%; background: var(--akzent); transition: width .4s; }
+/* Ablage aufräumen (ablagepruefung.tsx) */
+.ab-zahlen { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(130 * var(--px)), 1fr)); gap: calc(6 * var(--px)); margin: calc(8 * var(--px)) 0; }
+.ab-zahl { display: grid; text-align: left; padding: calc(6 * var(--px)) calc(10 * var(--px)); border: 1px solid var(--rand); border-radius: calc(8 * var(--px) * var(--rund)); background: none; cursor: pointer; color: inherit; font: inherit; }
+.ab-zahl b { font-size: 1.3em; } .ab-zahl.an { border-color: var(--akzent); background: var(--akzent-hell); }
+.ab-fund { border-top: 1px solid var(--rand); padding: calc(6 * var(--px)) 0; } .ab-fund.ok { opacity: .55; }
+.ab-fund-kopf { display: flex; align-items: center; gap: calc(6 * var(--px)); } .ab-fund-kopf .knopf { margin-left: auto; }
+.ab-zeile { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: calc(8 * var(--px)); font-size: .92em; padding-left: calc(12 * var(--px)); }
+.ab-pfad { overflow-wrap: anywhere; cursor: copy; } .ab-hinweis.gut { color: var(--gut); }
