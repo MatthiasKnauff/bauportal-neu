@@ -69,5 +69,14 @@ ok(await a.locator('.platz-rechts').getByLabel('Betreff').count() === 1, 'Klick 
   await sv.getByRole('button', { name: /Mängelrüge/ }).click(); await a.waitForTimeout(400);
   ok(await a.getByRole('dialog', { name: /^Mail · Mängelrüge/ }).count() === 1, 'Klick öffnet die Mail im Fenster');
   await a.getByRole('dialog').getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(300); }
+// nicht angeheftete Details (Fehler 05.12.2026): eine Firma aus der aufgeklappten Auswahl mit der Maus wählen – die Seite bleibt offen
+await a.locator('.platz-rechts').getByRole('button', { name: /^Lösen/ }).first().click(); await a.waitForTimeout(400);
+{ const r = await a.locator('.schiene.rechts .schiene-senk').boundingBox(); await a.mouse.move(r.x + r.width / 2, r.y + r.height / 2, { steps: 3 }); await a.waitForTimeout(400);
+  const sw = a.locator('.platz-rechts.schwebend');
+  await sw.locator('.feld', { hasText: 'Firma' }).locator('.auswahlliste-knopf').first().click(); await a.waitForTimeout(300);
+  const opt = a.locator('.auswahlliste-fenster [role="option"]').nth(1); const ob = await opt.boundingBox();
+  await a.mouse.move(ob.x + ob.width / 2, ob.y + ob.height / 2, { steps: 8 }); await a.waitForTimeout(300);
+  const offenNoch = await sw.count(); await opt.click(); await a.waitForTimeout(400);
+  ok(offenNoch === 1 && await sw.count() === 1, 'Details nicht angeheftet: Auswahl mit der Maus – die Seite bleibt offen'); }
 ok(fehler.length === 0, 'keine Fehler auf der Seite: ' + fehler.join(' | '));
 await br.close();
