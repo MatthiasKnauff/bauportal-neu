@@ -17,6 +17,12 @@ export function zutunRegelAnmelden(): void {
   });
 }
 
+/** Das alte „an“ eigener Abweichungen wird „wie“ (aus · nur Liste) – einmal, beim Start (05.12.2026) */
+export async function zutunEigenWie(db: Db, register: Modulregister): Promise<void> {
+  for (const z of (await db.query("select id, an from o_zutun_eigen where coalesce(wie, '') = '' and an is not null and not geloescht and not exists (select 1 from kern_befehl k where k.objekt = 'zutun_eigen' and k.objekt_id = o_zutun_eigen.id and k.werte ? 'wie')")).rows)
+    await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'zutun_eigen', art: 'aendern', objektId: String(z.id), werte: { wie: z.an === true ? 'liste' : 'aus' }, gesehen: ALLES_GESEHEN });
+}
+
 /** Doppelte eigene Abweichungen zusammenführen: es bleibt die zuletzt geänderte (Grundausstattung, beim Start). */
 export async function zutunDoppelteAufraeumen(db: Db, register: Modulregister): Promise<void> {
   const doppelt = (await db.query(`select e.id, e.benutzer, e.regel, coalesce((select max(seq) from kern_befehl k where k.objekt = 'zutun_eigen' and k.objekt_id = e.id), 0) as seq

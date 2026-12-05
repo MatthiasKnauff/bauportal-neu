@@ -9,7 +9,7 @@ import { For, Show, createEffect, createMemo, createSignal, type JSX } from 'sol
 import { verzeichnisDrucken } from './druck';
 import { allesOffen, nachZeit, naechste, passtFilter, OFFEN_FILTER, OFFEN_WORT, type OffenPunkt } from '../module/post/offen';
 import { punktWie, spaeterBis, ZUTUN_REGELN, type RegelStand } from '../module/post/zutun';
-import { ausPlaenen, offenFuer, planversandAus, regelnVon, type OffenDaten } from '../module/post/quellen';
+import { ausPlaenen, budgetAus, offenFuer, planversandAus, regelnVon, type OffenDaten } from '../module/post/quellen';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { Zeichen } from './baukasten/zeichen';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgleich';
@@ -32,8 +32,6 @@ import { Kartenrahmen } from './baukasten/kartenrahmen';
 import type { Mitte } from './baukasten/anpassung';
 import { holen, merken } from './unterbau/speicher';
 import { setNeuWahlOffen, vorgangAnlegen } from './post';
-import { festerStand } from './baukosten';
-import { lvZahlen } from './avadaten';
 import { datumKurz as kurz, heuteIso as heute, datumPlus, datumText } from '../kern/datum';
 import { POST_EINSTELLUNG_ID } from '../module/post/beipackzettel';
 
@@ -61,20 +59,13 @@ function urlaubOffen() {
 export const offenDaten = (): OffenDaten => ({ lebende, darf: (o, a) => darf(o, a), name: verweisname, ich: ich().id, heute: heute(),
   honorarZiel: Number(sicht.honorar_einstellung?.[HONORAR_EINSTELLUNG_ID]?.werte.zahlungsziel) || 14 });
 export function offenePunkte(projekt?: string | null, roh = false, regeln?: Record<string, RegelStand>): OffenPunkt[] {
-  const im = <T extends { werte: Record<string, unknown> }>(l: T[]) => (projekt ? l.filter((z) => z.werte.projekt === projekt) : l);
   const rg = regeln ?? meineRegeln(), an = (k: string) => roh || rg[k]?.an !== false;
   const projekte = projekt ? [projekt] : [...new Set(lebende('version').filter((v) => v.werte.bereich === 'bauzeitenplan' && v.werte.gueltig).map((v) => String(v.werte.projekt)))];
   const plaene = darf('vorgang', 'lesen') && (an('terminruege') || an('verzug') || an('vergabe') || an('firma') || an('tagesbericht')) ? projekte.flatMap((pr) => {
     const v = planVersionen(pr).find((x) => x.werte.gueltig);
     return v ? [{ projekt: pr, plan: planDerVersion(v.id) }] : [];
   }) : [];
-  // Budget: je Projekt Aufträge + beauftragte Nachträge (wie die Kostenkontrolle) gegen den festgehaltenen Stand der Kostenermittlung
-  const budget = an('budget') && darf('lv', 'lesen') && darf('kostenermittlung', 'lesen') ? [...new Set(im(lebende('lv')).filter((l) => !l.werte.archiviert).map((l) => String(l.werte.projekt)))].flatMap((pr) => {
-    const k = festerStand(pr);
-    if (!k) return [];
-    const auftraege = lebende('lv').filter((l) => l.werte.projekt === pr && !l.werte.archiviert).reduce((s, l) => { const z = lvZahlen(l.id); return s + (z.auftrag ? z.stand.aktuell : 0); }, 0);
-    return auftraege ? [{ projekt: pr, id: k.id, auftraege, budget: k.ergebnis.kg300 + k.ergebnis.kg400 }] : [];
-  }) : [];
+  const budget = an('budget') && darf('lv', 'lesen') && darf('kostenermittlung', 'lesen') ? budgetAus({ lebende }, projekt ?? null) : [];
   const plaeneOffen = an('planversand') && darf('planversand', 'lesen') ? planversandAus({ lebende }, projekt ?? null) : [];
   return offenFuer(offenDaten(), { ...ausPlaenen(plaene, heute()), budget, plaene: plaeneOffen,
     nachreichen: darf('bauvorlage', 'lesen') ? nachzureichen(projekt) : [], urlaubOffen: darf('zeit_person', 'schreiben') ? urlaubOffen() : [] }, { projekt, roh, rg });

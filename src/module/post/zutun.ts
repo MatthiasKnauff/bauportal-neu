@@ -63,7 +63,7 @@ export function regelnFuer(buero: Z[], eigene: Z[], k: { teams: Z[]; benutzer: Z
     const wie = wieAus(w) ?? (r.an ? 'meldung' : 'aus');
     const s: RegelStand = { key: r.key, an: wie !== 'aus', wie, umfang: w.umfang === 'alle' ? 'alle' : 'todos', wert: r.schwelle ? (zahl(w.wert) ?? r.schwelle.wert) : null,
       fuer: fuerAufloesen(w, k), ohne: ausgenommen(w.fuer, (id) => k.teams.find((x) => x.id === id)?.werte), projekte: w.projekte === 'meine' ? 'meine' : 'alle', eigen: false };
-    const xw = wieAus(x);
+    const xw = WIE.includes(x.wie as Wie) ? x.wie as Wie : null;   // eigene: nur „wie“ – das alte „an“ ist beim Start übernommen (ja/nein kann nicht leer sein, „wie im Büro“ ging sonst nicht)
     if (xw) { s.wie = xw; s.an = xw !== 'aus'; if (s.an) { s.fuer = []; s.ohne = []; } s.eigen = true; }
     if (x.umfang === 'alle' || x.umfang === 'todos') { s.umfang = x.umfang; s.eigen = true; }
     if (r.schwelle && zahl(x.wert) != null) { s.wert = zahl(x.wert); s.eigen = true; }

@@ -9,6 +9,8 @@ import { laufendAm } from '../bautagebuch/soll';
 import type { Plan } from '../bauzeitenplan/plan';
 import { planStandLesen } from '../dateien/planname';
 import { BAUVORLAGEN, nachFrist } from '../bauantrag/antrag';
+import { lvZahlenAus } from '../ava/zahlen';
+import { einstellungen, kostenzeilen, rechnen, standLesen, type Ansatz } from '../baukosten/rechnen';
 
 type Z = { id: string; werte: Werte };
 export interface OffenDaten {
@@ -47,6 +49,27 @@ export function nachreichenAus(d: Pick<OffenDaten, 'lebende' | 'name'>, plan: (p
     const beginn = (id: string) => pl?.zeilen.find((z) => z.id === id)?.termin.anfang;
     return { id: b.id, projekt: pr, frist: nachFrist(b.werte, beginn), titel: BAUVORLAGEN.find((x) => x.schluessel === b.werte.schluessel)?.titel ?? 'Bauvorlage',
       liefert: b.werte.liefert ? d.name('kontakt', String(b.werte.liefert)) : '', antrag: b.werte.version ? d.name('version', String(b.werte.version)) : '' };
+  });
+}
+
+/** Budget überschritten: je Projekt Aufträge + beauftragte Nachträge (wie die Kostenkontrolle) gegen den festgehaltenen Stand der
+ *  Kostenermittlung (gültige Version, sonst die erste) – Browser und Server gleich (05.12.2026) */
+export function budgetAus(d: Pick<OffenDaten, 'lebende'>, projekt: string | null): NonNullable<OffenQuellen['budget']> {
+  const lvs = d.lebende('lv').filter((l) => !l.werte.archiviert && (!projekt || l.werte.projekt === projekt));
+  const je = (o: string, feld: string) => { const m = new Map<string, Z[]>(); for (const z of d.lebende(o)) { const k = String(z.werte[feld] ?? ''); (m.get(k) ?? m.set(k, []).get(k)!).push(z); } return m; };
+  const pos = je('lv_position', 'lv'), ang = je('angebot', 'lv'), nach = je('nachtrag', 'lv'), rech = je('rechnung', 'lv'), auf = je('aufmass', 'lv');
+  const preis = je('angebot_preis', 'angebot');
+  return [...new Set(lvs.map((l) => String(l.werte.projekt)))].flatMap((pr) => {
+    const kv = d.lebende('version').filter((v) => v.werte.projekt === pr && v.werte.bereich === 'baukosten')
+      .sort((a, b) => Number(b.werte.gueltig === true) - Number(a.werte.gueltig === true) || String(a.werte.name).localeCompare(String(b.werte.name), 'de'))[0];
+    const ke = kv && d.lebende('kostenermittlung').find((k) => k.werte.version === kv.id), st = ke && standLesen(ke.werte.stand);
+    if (!kv || !ke || !st) return [];
+    const an: Record<string, Ansatz> = Object.fromEntries(d.lebende('kostenansatz').filter((a) => a.werte.version === kv.id).map((a) => [String(a.werte.schluessel), { ep: a.werte.ep as number | null, menge: a.werte.menge as number | null }]));
+    const erg = rechnen(kostenzeilen(st, an), einstellungen(ke.werte));
+    const auftraege = lvs.filter((l) => l.werte.projekt === pr).reduce((s, l) => {
+      const a = ang.get(l.id) ?? [], z = lvZahlenAus({ lv: l, positionen: pos.get(l.id) ?? [], angebote: a, preise: a.flatMap((x) => preis.get(x.id) ?? []), nachtraege: nach.get(l.id) ?? [], rechnungen: rech.get(l.id) ?? [], aufmass: auf.get(l.id) ?? [] });
+      return s + (z.auftrag ? z.stand.aktuell : 0); }, 0);
+    return auftraege ? [{ projekt: pr, id: ke.id, auftraege, budget: erg.kg300 + erg.kg400 }] : [];
   });
 }
 

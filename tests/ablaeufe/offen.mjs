@@ -202,6 +202,11 @@ ok(/nicht da/.test(await zr.innerText()) && /bis /.test(await zr.innerText()), '
 await zr.getByRole('button', { name: 'wieder zeigen' }).click(); await a.waitForTimeout(400);
 const regeln = a.locator('aside.karte[aria-label="Benachrichtigungen in „Alles offen“"] .zutun-regeln'); ok(await regeln.locator('tbody tr').count() === 22, 'Mein Konto → Meldungen: alle 22 Arten mit Büro-Stand und eigener Wahl');
 { const t = await regeln.locator('tr', { hasText: 'Firma erwartet, nicht da' }).locator('.meld-zahl').innerText(); ok(/^1 in der Liste/.test(t), 'Zähler je Art (live): „Firma erwartet, nicht da“ – ' + t); }
+// „für mich“ zurück auf „wie im Büro“ (05.12.2026: blieb auf „aus“ stehen – das alte „an“ war nicht leer zu bekommen)
+{ const z = regeln.locator('tr', { hasText: 'Firma erwartet, nicht da' });
+  await z.getByRole('button', { name: /für mich/ }).click(); await a.getByRole('option', { name: 'aus', exact: true }).click(); await a.waitForTimeout(500);
+  await z.getByRole('button', { name: /für mich/ }).click(); await a.getByRole('option', { name: 'wie im Büro', exact: true }).click(); await a.waitForTimeout(800);
+  ok(/wie im Büro/.test(await z.getByRole('button', { name: /für mich/ }).innerText()) && /^\d+ in der Liste/.test(await z.locator('.meld-zahl').innerText()), '„für mich“: aus → wie im Büro – bleibt stehen, die Art zählt wieder'); }
 // Benachrichtigungen per Mail an mich aus – auch bis zu einem Tag (wie bisher „Keine Mails an mich“)
 const mk = a.locator('aside.karte[aria-label="Benachrichtigungen per Mail"]');
 await mk.getByRole('radio', { name: 'aus', exact: true }).click(); await a.waitForTimeout(500);

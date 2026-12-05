@@ -2,7 +2,7 @@
 // Person „Alles offen“ – mit derselben Rechnung wie der Browser (module/post/quellen.ts) und mit ihren Rechten (alsBenutzer). Neue Punkte
 // der Arten auf „Mail“ kommen gebündelt als eine Mail in den Postausgang (verschickt wie alles über die zentrale Versandstelle, die
 // zugleich die Windows-Meldung schickt); Arten auf „Meldung“ als Windows-Meldung (Web-Push, wenn im Büro an). Was schon da war, als die
-// Person zum ersten Mal gerechnet wurde, gilt als bekannt – es kommt keine Flut. Nur „Budget überschritten“ rechnet allein der Browser.
+// Person zum ersten Mal gerechnet wurde, gilt als bekannt – es kommt keine Flut. Alle Arten rechnen Browser und Server gleich.
 // Der Testserver legt die Mails nur an (die Versandstelle schickt dort nichts) und schickt keine Meldungen.
 import { randomUUID } from 'node:crypto';
 import type { Befehl } from '../kern/befehl';
@@ -10,12 +10,12 @@ import type { Modulregister } from '../kern/modul';
 import { heuteIso } from '../kern/datum';
 import { benennen } from '../kern/druck';
 import type { Werte } from '../kern/modell';
-import { alsBenutzer, SYSTEM, tabelle, type Absender, type Db } from './db';
+import { alsBenutzer, SYSTEM, tabelle, type Absender, type Db, type Verbindung } from './db';
 import { werteAus } from './druck';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { Ablehnung, ALLES_GESEHEN, regelAnmelden, vorgangAusfuehren } from './protokoll';
 import { planLaden } from './bauzeitenplan';
-import { ausPlaenen, nachreichenAus, offenFuer, planversandAus, regelnVon, stufeVon, type OffenDaten } from '../module/post/quellen';
+import { ausPlaenen, budgetAus, nachreichenAus, offenFuer, planversandAus, regelnVon, stufeVon, type OffenDaten } from '../module/post/quellen';
 import { punktWie } from '../module/post/zutun';
 import { teilen } from '../module/post/todo';
 import { OFFEN_WORT, type OffenPunkt } from '../module/post/offen';
@@ -27,20 +27,27 @@ const OBJEKTE = ['zutun_regel', 'zutun_eigen', 'zutun_zustand', 'zutun_projekt',
   'postvorgang', 'nachricht', 'rechnung', 'nachtrag', 'angebot', 'lv', 'akquise', 'personal_frist', 'personal_person', 'zeit_antrag', 'honorar_auftrag', 'honorar_rechnung', 'eingang',
   'vordruck', 'wiki_eintrag', 'wiki_pruefung', 'version', 'kontakt', 'plan_projekt', 'planversand', 'bauvorlage'];
 const RECHTE = ['rechnung:schreiben', 'nachtrag:schreiben', 'angebot:lesen', 'lv:lesen', 'akquise:lesen', 'personal_frist:lesen', 'personal_person:lesen', 'honorar_auftrag:lesen',
-  'honorar_rechnung:lesen', 'vordruck:schreiben', 'wiki_pruefung:schreiben', 'vorgang:lesen', 'planversand:lesen', 'bauvorlage:lesen'];
+  'honorar_rechnung:lesen', 'vordruck:schreiben', 'wiki_pruefung:schreiben', 'vorgang:lesen', 'planversand:lesen', 'bauvorlage:lesen', 'lv:lesen', 'kostenermittlung:lesen'];
 const PLAN_ARTEN = ['terminruege', 'verzug', 'vergabe', 'firma', 'tagesbericht', 'termine', 'nachreichen'];
 
 /** Alles, was eine Person sehen darf – einmal geladen, mit ihren Rechten */
-async function datenVon(db: Db, register: Modulregister, wer: Absender): Promise<{ d: OffenDaten; versionen: Z[] }> {
+/** Einträge mit den Rechten der Person (was sie nicht lesen darf, bleibt leer) */
+async function lies(c: Verbindung, register: Modulregister, objekte: string[], l: Record<string, Z[]>): Promise<void> {
+  for (const o of objekte) {
+    const m = register.modell(o);
+    if (!m) { l[o] = []; continue; }
+    await c.query('savepoint lesen');
+    try { l[o] = (await c.query(`select * from ${tabelle(o)} where not geloescht`)).rows.map((z) => ({ id: String(z.id), werte: werteAus(m, z) as Werte })); await c.query('release savepoint lesen'); }
+    catch { await c.query('rollback to savepoint lesen'); l[o] = []; }   // darf es gar nicht lesen
+  }
+}
+/** Für „Budget überschritten“ – nur geladen, wenn die Art für die Person hinausgehen kann (viele Positionen) */
+const BUDGET = ['lv_position', 'angebot_preis', 'aufmass', 'kostenermittlung', 'kostenansatz'];
+
+async function datenVon(db: Db, register: Modulregister, wer: Absender): Promise<{ d: OffenDaten; versionen: Z[]; l: Record<string, Z[]> }> {
   const geladen = await alsBenutzer(db, wer, async (c) => {
     const l: Record<string, Z[]> = {};
-    for (const o of OBJEKTE) {
-      const m = register.modell(o);
-      if (!m) { l[o] = []; continue; }
-      await c.query('savepoint lesen');
-      try { l[o] = (await c.query(`select * from ${tabelle(o)} where not geloescht`)).rows.map((z) => ({ id: String(z.id), werte: werteAus(m, z) as Werte })); await c.query('release savepoint lesen'); }
-      catch { await c.query('rollback to savepoint lesen'); l[o] = []; }   // darf es gar nicht lesen
-    }
+    await lies(c, register, OBJEKTE, l);
     const r: Record<string, boolean> = {};
     for (const x of RECHTE) { const [o, a] = x.split(':'); r[x] = (await c.query('select bp_darf($1, $2, null) as ja', [o, a])).rows[0]?.ja === true; }
     const ziel = Number((await c.query('select zahlungsziel from o_honorar_einstellung where id = $1', [HONORAR_EINSTELLUNG_ID]).catch(() => ({ rows: [] }))).rows[0]?.zahlungsziel) || 14;
@@ -49,7 +56,7 @@ async function datenVon(db: Db, register: Modulregister, wer: Absender): Promise
   const idx = new Map(Object.entries(geladen.l).map(([o, z]) => [o, new Map(z.map((x) => [x.id, x.werte]))]));
   const name = (o: string, id: string): string => { const w = idx.get(o)?.get(id), m = register.modell(o); return w && m ? benennen(m, w, name) : ''; };
   const d: OffenDaten = { lebende: (o) => geladen.l[o] ?? [], darf: (o, a) => geladen.r[`${o}:${a}`] === true, name, ich: wer.id, heute: heuteIso(), honorarZiel: geladen.ziel };
-  return { d, versionen: (geladen.l.version ?? []).filter((v) => v.werte.bereich === 'bauzeitenplan' && v.werte.gueltig === true) };
+  return { d, l: geladen.l, versionen: (geladen.l.version ?? []).filter((v) => v.werte.bereich === 'bauzeitenplan' && v.werte.gueltig === true) };
 }
 
 const zeile = (x: OffenPunkt, name: (o: string, id: string) => string) => `• ${OFFEN_WORT[x.herkunft ?? x.art]}${x.projekt ? ` · ${name('projekt', x.projekt)}` : ''}: ${x.titel}${x.faellig ? ` (${x.faellig.slice(8, 10)}.${x.faellig.slice(5, 7)}.)` : ''}`;
@@ -62,7 +69,7 @@ export async function offenMeldenLauf(db: Db, register: Modulregister, umgebung:
   for (const p of leute) {
     try {
       const wer: Absender = { id: String(p.id), name: String(p.name ?? '') };
-      const { d, versionen } = await datenVon(db, register, wer);
+      const { d, versionen, l } = await datenVon(db, register, wer);
       const rg = regelnVon(d);
       const laut = Object.values(rg).filter((s) => s.wie === 'mail' || s.wie === 'meldung');
       const stufen = d.lebende('zutun_projekt').some((z) => z.werte.stufe === 'lauter');
@@ -73,7 +80,10 @@ export async function offenMeldenLauf(db: Db, register: Modulregister, umgebung:
         : [];
       const planVon = new Map(plaene.map((x) => [x.projekt, x.plan]));
       const dazu = { ...ausPlaenen(plaene, d.heute), plaene: rg.planversand?.an && d.darf('planversand', 'lesen') ? planversandAus(d, null) : [],
-        nachreichen: d.darf('bauvorlage', 'lesen') ? nachreichenAus(d, (pr) => planVon.get(pr), null) : [] };   // Budget rechnet nur der Browser (Kostenermittlung, LV-Zahlen)
+        nachreichen: d.darf('bauvorlage', 'lesen') ? nachreichenAus(d, (pr) => planVon.get(pr), null) : [],
+        // Budget: die vielen Positionen nur, wenn die Art für diese Person hinausgehen kann
+        budget: rg.budget?.an && (rg.budget.wie === 'mail' || rg.budget.wie === 'meldung' || stufen) && d.darf('lv', 'lesen') && d.darf('kostenermittlung', 'lesen')
+          ? (await alsBenutzer(db, wer, async (c) => { await lies(c, register, BUDGET, l); return budgetAus(d, null); })) : [] };
       const punkte = offenFuer(d, dazu, { rg }).filter((x) => x.ziel.objekt !== 'aufgabe' && x.art !== 'warte');   // eigene To-dos erinnern schon selbst (Fälligkeit)
       // Pipeline (05.12.2026): eine wartende Mail je Person im Postausgang; bei jedem Durchgang – auch gleich nach einer Änderung an den
       // Einstellungen – neu gerechnet: was nicht mehr auf „Mail“ steht oder erledigt ist, fällt heraus; ist nichts mehr übrig, wird sie gelöscht

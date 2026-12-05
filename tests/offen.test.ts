@@ -64,7 +64,8 @@ test('Alles offen: Quellen, Rügen ersetzen Termin und Verzug, Gliederung', asyn
   const R = an(allesOffen({ ...q, werte: { verzugAb: 9 } }), [regel({ regel: 'termine', an: false })]);
   assert.ok(!R.some((x) => x.art === 'termin') && !R.some((x) => x.key === 'v:p|f1'));
   assert.ok(!an(L, [regel({ regel: 'terminruege', an: false })]).some((x) => x.art === 'verzug'));
-  assert.ok(an(L, [regel({ regel: 'terminruege', an: false })], [regel({ regel: 'terminruege', an: true })]).some((x) => x.art === 'verzug'), 'eigenes „an“ gilt auch, wenn das Büro sie aus hat');
+  assert.ok(an(L, [regel({ regel: 'terminruege', an: false })], [regel({ regel: 'terminruege', wie: 'liste' })]).some((x) => x.art === 'verzug'), 'eigenes „wie“ gilt auch, wenn das Büro sie aus hat');
+  assert.ok(!an(L, [regel({ regel: 'terminruege', wie: 'aus' })], [regel({ regel: 'terminruege', wie: '', an: false })]).some((x) => x.art === 'verzug') && an(L, [regel({ regel: 'terminruege', wie: 'liste' })], [regel({ regel: 'terminruege', wie: '', an: false })]).some((x) => x.art === 'verzug'), 'eigenes „wie im Büro“ (wie leer) gilt, auch wenn das alte „an“ noch falsch steht');
   assert.ok(an(L, []).some((x) => x.key === 'a:a5'), 'eigene Aufgaben haben keine Regel – immer da');
 });
 

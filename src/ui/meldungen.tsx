@@ -97,7 +97,7 @@ export function MeineMeldungen(): JSX.Element {
   const buero = () => regelnFuer(lebende('zutun_regel'), []);
   const eigen = (key: string) => eigene().find((x) => x.werte.regel === key);
   const setzen = (key: string, werte: Werte) => eigeneRegelSetzen(key, werte);
-  const wieWahl = (key: string) => { const x = eigen(key)?.werte; return x?.wie ? String(x.wie) : x?.an === true ? 'liste' : x?.an === false ? 'aus' : ''; };
+  const wieWahl = (key: string) => String(eigen(key)?.werte.wie ?? '');
   const zurueck = () => lebende('zutun_zustand').filter((x) => x.werte.benutzer === ich().id && (x.werte.aus === true || String(x.werte.bis ?? '') > heuteIso()));
   const zahl = createMemo(() => jeRegel());
   return (
