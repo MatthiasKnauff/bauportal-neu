@@ -228,7 +228,7 @@ export function OffenZeile(p: { x: OffenPunkt; gewaehlt?: boolean; onKlick: () =
       <Show when={p.x.haken} fallback={<span class="ao-haken leer" />}>
         <button type="button" class="ao-haken" disabled={!darf(p.x.haken!.objekt, 'schreiben')} title="Erledigt" aria-label={`Erledigt: ${p.x.titel}`} onClick={erledigen} /></Show>
       <button type="button" class="ao-inhalt" onClick={() => p.onKlick()}>
-        <span class="ao-titel"><span class={`ao-art ao-${p.x.art}`}>{OFFEN_WORT[p.x.art]}</span>{p.x.titel}</span>
+        <span class="ao-titel"><span class={`ao-art ao-${p.x.art}`}>{OFFEN_WORT[p.x.art]}</span><Show when={p.x.wichtig}><span class="ao-wichtig" title="wichtig">❗</span></Show>{p.x.titel}</span>
         <span class="ao-text">{[p.mitProjekt && p.x.projekt ? verweisname('projekt', p.x.projekt) : '', p.x.text].filter(Boolean).join(' · ')}</span>
       </button>
       <em class="ao-datum">{kurz(p.x.faellig)}</em>

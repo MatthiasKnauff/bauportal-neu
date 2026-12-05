@@ -42,7 +42,7 @@ export function erinnerungsregelnAnmelden(): void {
       const pr = e.projekt ? (await c.query('select nummer, name from o_projekt where id = $1', [e.projekt])).rows[0] : undefined, projekt = [pr?.nummer, pr?.name].filter(Boolean).join(' ');
       const fuer = aufgabeFuer(e), mails = async (ids: string[]) => ids.length ? (await c.query('select email from o_benutzer where id = any($1) and not geloescht and not gesperrt', [ids])).rows
         .map((z) => String(z.email ?? '').trim().toLowerCase()).filter((x) => x.includes('@')) : [];
-      const neu = b.art === 'anlegen' || 'faellig' in (werte ?? {}) || 'personen' in (werte ?? {}) || (werte?.erledigt === false && vorher?.erledigt === true);
+      const neu = b.art === 'anlegen' || 'faellig' in (werte ?? {}) || 'erinnerung' in (werte ?? {}) || 'personen' in (werte ?? {}) || (werte?.erledigt === false && vorher?.erledigt === true);
       const aus = await abgleichen(c, b, quelle, aufgabeErinnerung(e, projekt), [...new Set(await mails(fuer))], neu, e.projekt ?? null);
       if (b.art === 'anlegen' || 'personen' in (werte ?? {})) {
         const ich = String((await c.query('select bp_ich() as ich')).rows[0].ich ?? ''), vorherFuer = b.art === 'anlegen' ? [] : aufgabeFuer(vorher as Werte);

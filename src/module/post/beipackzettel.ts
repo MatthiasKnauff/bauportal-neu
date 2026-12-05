@@ -6,6 +6,7 @@ import { ZUTUN_REGELN } from './zutun';
 import type { ObjektModell } from '../../kern/modell';
 import { MAILARTEN, RHYTHMEN } from './eingang';
 import { OHNE_GAST } from '../../kern/rechte';
+import { ERINNERUNG_VORLAUF } from './aufgabe';
 import { abnahme, abnahme_mangel, abnahmeAusdruck } from './abnahme';
 
 /** Arten wie bisher – mit dem Satz, der im Schreiben an die Firma vor dem Text steht ({projekt} wird eingesetzt). */
@@ -118,6 +119,9 @@ export const aufgabe: ObjektModell = {
     { name: 'faellig', titel: 'Fällig am', art: 'datum', inListe: true, breite: 110, kartenBreite: 3, gruppe: 'Aufgabe',
       datumVorschlaege: [{ titel: 'Heute', tage: 0 }, { titel: 'Morgen', tage: 1 }, { titel: '+1 Woche', wochen: 1 }] },
     { name: 'erledigt', titel: 'Erledigt', art: 'ja_nein', inListe: true, breite: 90, kartenBreite: 3, gruppe: 'Aufgabe' },
+    // wie bisher: wann die Erinnerung per Mail kommt (an alle, für die sie ist) – leer: am Fälligkeitstag
+    { name: 'erinnerung', titel: 'Erinnerung', art: 'auswahl', kartenBreite: 3, gruppe: 'Aufgabe', optionen: ERINNERUNG_VORLAUF.map((x) => ({ wert: x.wert, titel: x.titel })) },
+    { name: 'prio', titel: '❗ wichtig', art: 'ja_nein', inListe: true, breite: 80, kartenBreite: 3, gruppe: 'Aufgabe' },
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', inListe: true, breite: 220, gruppe: 'Aufgabe' },
     { name: 'personen', titel: 'Für wen', art: 'mehrfach', ziel: 'benutzer', inListe: true, breite: 200, gruppe: 'Aufgabe' },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Aufgabe' },

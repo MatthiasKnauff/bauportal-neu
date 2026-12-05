@@ -29,6 +29,7 @@ export interface OffenPunkt {
   haken?: { objekt: string; id: string; werte?: Werte };   // abhakbar: ab Werk Feld „erledigt“ dieses Objekts, sonst diese Werte (z. B. Vordruck „gesehen“)
   firma?: string;          // bei Termin und Verzug: die Firma (für die Terminrüge)
   tage?: { tag: string; eintrag: string }[];   // bei Termin: die Tage „nicht da“ mit ihrem Eintrag im Tagesbericht (zum Zurücknehmen: „war doch da“)
+  wichtig?: boolean;       // eigene Aufgabe „❗ wichtig“ (wie bisher): steht am selben Tag zuerst
   regel?: string;          // Zu-tun-Regel, nach der der Punkt erscheint (zutun.ts) – eigene Aufgaben haben keine
 }
 type Z = { id: string; werte: Werte };
@@ -95,7 +96,7 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
     if (!meins && !warte) continue;
     aus.push({ key: `a:${a.id}`, art: warte ? 'warte' : 'aufgabe', titel: erste(a.werte.titel) || 'Aufgabe', projekt: String(a.werte.projekt ?? ''), faellig: String(a.werte.faellig ?? ''),
       text: [warte ? an.map((id) => q.name('benutzer', id)).join(', ') : von && von !== q.ich.id ? `von ${q.name('benutzer', von)}` : '', erste(a.werte.notiz)].filter(Boolean).join(' · '),
-      ziel: { objekt: 'aufgabe', id: a.id }, haken: { objekt: 'aufgabe', id: a.id } });
+      ziel: { objekt: 'aufgabe', id: a.id }, haken: { objekt: 'aufgabe', id: a.id }, ...(a.werte.prio === true ? { wichtig: true } : {}) });
   }
   for (const e of q.eintraege) {
     const art = String(e.werte.art);
@@ -298,7 +299,7 @@ export const passtFilter = (x: OffenPunkt, k: string) => (k === 'alle' ? x.art !
 export function nachZeit(punkte: OffenPunkt[], heute: string): { titel: string; rot: boolean; punkte: OffenPunkt[] }[] {
   const d = new Date(`${heute}T12:00:00`), so = new Date(d); so.setDate(d.getDate() + (7 - ((d.getDay() + 6) % 7)) - 1);
   const wo = so.toLocaleDateString('sv');
-  const sort = (a: OffenPunkt, b: OffenPunkt) => a.faellig.localeCompare(b.faellig) || a.titel.localeCompare(b.titel, 'de');
+  const sort = (a: OffenPunkt, b: OffenPunkt) => a.faellig.localeCompare(b.faellig) || Number(!!b.wichtig) - Number(!!a.wichtig) || a.titel.localeCompare(b.titel, 'de');
   return ([['Überfällig', (x: OffenPunkt) => !!x.faellig && x.faellig < heute, true], ['Heute', (x: OffenPunkt) => x.faellig === heute, false],
     ['Diese Woche', (x: OffenPunkt) => x.faellig > heute && x.faellig <= wo, false], ['Später', (x: OffenPunkt) => x.faellig > wo, false], ['Ohne Datum', (x: OffenPunkt) => !x.faellig, false]] as const)
     .map(([titel, fn, rot]) => ({ titel, rot, punkte: punkte.filter(fn).sort(sort) })).filter((g) => g.punkte.length);

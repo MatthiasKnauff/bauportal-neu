@@ -74,6 +74,9 @@ test('Aufgabe: für wen, Erinnerung zur Fälligkeit, Mitteilung', async () => {
   assert.deepEqual(aufgabeFuer({ personen: '', von: 'c' }), ['c']);
   assert.equal(aufgabeErinnerung({ titel: 'X' }, ''), null);
   assert.equal(aufgabeErinnerung({ titel: 'X', faellig: '2026-12-01', erledigt: true }, ''), null);
+  assert.equal(aufgabeErinnerung({ titel: 'X', faellig: '2026-12-01', erinnerung: '1w' }, '')!.faellig, '2026-11-24', 'eine Woche vorher');
+  assert.equal(aufgabeErinnerung({ titel: 'X', faellig: '2026-12-01', erinnerung: 'keine' }, ''), null, 'keine Erinnerung');
+  assert.equal(aufgabeErinnerung({ titel: 'X', faellig: '2026-12-01' }, '')!.faellig, '2026-12-01', 'ab Werk am Tag');
   const e = aufgabeErinnerung({ titel: 'Statik nachfordern', faellig: '2026-12-01', notiz: 'Büro Meier' }, 'A48 Tierheim')!;
   assert.equal(e.faellig, '2026-12-01'); assert.equal(e.betreff, 'Aufgabe fällig: Statik nachfordern');
   assert.equal(e.text, 'A48 Tierheim – Statik nachfordern\nFällig am 01.12.2026\nBüro Meier');
