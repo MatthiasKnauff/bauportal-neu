@@ -319,6 +319,21 @@ export const drucklayout: ObjektModell = {
 };
 
 // Eigene Variablen des Büros: {eigen.<name>} in jedem Layout und jedem Text des Druckwerks – fester Text oder aus Platzhaltern.
+// Textvorlagen für Mails (wie bisher „📋 Vorlage“ im Versand): fürs ganze Büro, in jedem Mail-Fenster gleich.
+// Platzhalter beim Einsetzen: {firma} {projekt} {frist} {ich}; {anrede} wie in jeder Mail je Empfänger:in.
+export const textvorlage: ObjektModell = {
+  name: 'textvorlage',
+  titel: 'Textvorlage',
+  titelMehrzahl: 'Textvorlagen',
+  anzeigeFeld: 'name',
+  rechte: { lesen: ALLE, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung', 'mitarbeiter'] },
+  felder: [
+    { name: 'name', titel: 'Name', art: 'text', pflicht: true, inListe: true, breite: 240, grenze: 80, gruppe: 'Vorlage' },
+    { name: 'betreff', titel: 'Betreff', art: 'text', inListe: true, breite: 280, grenze: 200, gruppe: 'Vorlage' },
+    { name: 'text', titel: 'Text (Platzhalter: {anrede} {firma} {projekt} {frist} {ich})', art: 'langtext', inListe: true, breite: 420, grenze: 5000, gruppe: 'Vorlage' },
+  ],
+};
+
 export const druckvariable: ObjektModell = {
   name: 'druckvariable',
   titel: 'Eigene Variable',
@@ -440,7 +455,7 @@ export const verwaltung: Beipackzettel = {
   version: '0.1.0',
   beschreibung: 'Benutzer, Rollen und Rechte, Bürodaten, Ablage, KI, Updates, Aufbau und Prüf-KI.',
   braucht: [],
-  objekte: [rolle, benutzer, recht, buero, ablage, mailserver, postfach, nachricht, rundmail, meldung, druckeinstellung, drucklayout, druckvariable, stempel, ki_anbindung, pruefzugang, pruefrat, design, designWahl],
+  objekte: [rolle, benutzer, recht, buero, ablage, mailserver, postfach, nachricht, rundmail, meldung, druckeinstellung, drucklayout, druckvariable, textvorlage, stempel, ki_anbindung, pruefzugang, pruefrat, design, designWahl],
   abgesetzt: ['Für mich'],   // wie im bisherigen Bauportal: „Für mich – <Name>“ farbig abgesetzt
   // Bereiche der Verwaltung (wie bisher je Rolle „– · sehen · ändern“, Entscheidung 28.11.2026); ab Werk nur Administrator:innen
   bereiche: [
@@ -470,6 +485,8 @@ export const verwaltung: Beipackzettel = {
       hilfe: 'Die Layouts der Ausdrucke: je Ausdruck benannte Layouts mit frei verschiebbaren Feldern (Logo, Absender, Empfänger, Datum, Betreff …) und dem Bereich, in dem der Inhalt fließt. „Layout bearbeiten“ öffnet den Ausdruck mit dem jüngsten Eintrag als Muster; dasselbe geht in jeder Druckvorschau unter „Layout“. Gewählt wird ein Layout wie eine Vorlage unter „Einstellungen der Seite“.' },
     { id: 'variablen', titel: 'Eigene Variablen', abschnitt: 'Büro', zeichen: 'liste', objekt: 'druckvariable', bereich: 'buero',
       hilfe: 'Texte, die in jedem Ausdruck als {eigen.name} stehen können – z. B. {eigen.bank} für die Bankverbindung oder {eigen.gruss} für die Grußformel. Auch mit Platzhaltern wie {buero.ort} oder {datum}.' },
+    { id: 'textvorlagen', titel: 'Textvorlagen', abschnitt: 'Büro', zeichen: 'senden', objekt: 'textvorlage',
+      hilfe: 'Texte für Mails, fürs ganze Büro (wie bisher „Vorlage“ im Versand): in jedem Mail-Fenster unter „Vorlage …“ einsetzen, dort auch „Als Vorlage speichern“. Beim Einsetzen werden {firma}, {projekt}, {frist} (heute in einer Woche) und {ich} ersetzt, {anrede} je Empfänger:in.' },
     { id: 'neumail', titel: 'Neuigkeiten-Mail', abschnitt: 'Büro', zeichen: 'senden', bereich: 'system', hilfe: 'Neue Funktionen – oder solche, die es schon gibt („Schon gewusst?“) – als gestaltete Mail an eine Adresse schicken: links Meldungen aus „Was ist neu“ aufnehmen oder frei schreiben, in der Mitte Betreff, Einleitung und die gewählte Meldung (Schild, Überschrift, Erklärung, Bild, Schritte, Ziel des Knopfs), rechts die Vorschau. „Test an mich“ schickt sie erst an dich; verschickt wird über den Postausgang.' },
     { id: 'postausgang', titel: 'Postausgang', abschnitt: 'Büro', zeichen: 'senden', objekt: 'nachricht', baum: ['stand'], bereich: 'postausgang', hilfe: 'Alle Mails des Bauportals – was wartet, was verschickt ist, was nicht ging. Nichts verlässt das Bauportal an dieser Stelle vorbei.' },
     // Einstellungen der Apps (wie bisher Verwaltung → Apps): fürs ganze Büro – ⚙ in einer App führt direkt zu ihrer Seite

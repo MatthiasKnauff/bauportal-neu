@@ -4,6 +4,7 @@
 // Reine Rechnung – im Browser und in den Tests gleich.
 import type { Werte } from '../../kern/modell';
 import type { OffenPunkt } from './offen';
+import { datumPlus } from '../../kern/datum';
 
 export interface Regel {
   key: string; titel: string; text: string; an: boolean;
@@ -59,7 +60,7 @@ export function regelnFuer(buero: Z[], eigene: Z[]): Record<string, RegelStand> 
 /** Schwelle einer Regel für die Rechnung (z. B. Wochen vor Beginn) – ab Werk, wenn es die Regel nicht gibt. */
 export const wertVon = (rg: Record<string, RegelStand>, key: string) => rg[key]?.wert ?? R.get(key)?.schwelle?.wert ?? 0;
 
-const plusTage = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv'); };
+const plusTage = (iso: string, n: number) => datumPlus(iso.slice(0, 10), { tage: n });
 
 /** Was ich sehe: Regel an und für mich, Projekt passt (meine = Mitglied oder ohne Mitglieder), ab der Schwelle (Tage vorher),
  *  nicht ausgeblendet und nicht zurückgestellt. Punkte ohne Regel (eigene Aufgaben) bleiben immer. */

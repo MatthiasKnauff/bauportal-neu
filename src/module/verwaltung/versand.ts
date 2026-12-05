@@ -87,3 +87,21 @@ export function anredeVon(k: Werte): string {
   if (k.anrede === 'Herr' && nach) return `Sehr geehrter Herr ${titel ? `${titel} ` : ''}${nach},`;
   return 'Sehr geehrte Damen und Herren,';
 }
+
+// ---------- Textvorlagen (wie bisher „📋 Vorlage“): fürs ganze Büro, ab Werk diese vier ----------
+export const TEXTVORLAGEN_AB_WERK = [
+  { schluessel: 'termin', name: 'Bitte um Terminbestätigung', betreff: 'Terminbestätigung {projekt}',
+    text: '{anrede}\n\nbitte bestätigen Sie uns den Ausführungstermin für Ihre Leistungen im Bauvorhaben {projekt} bis zum {frist}.\n\nMit freundlichen Grüßen\n{ich}' },
+  { schluessel: 'nachtrag', name: 'Aufforderung Nachtragsangebot', betreff: 'Nachtragsangebot {projekt}',
+    text: '{anrede}\n\nzu der angekündigten Mehrleistung bitten wir um ein prüffähiges Nachtragsangebot auf Grundlage Ihrer Urkalkulation (§ 2 Abs. 5/6 VOB/B) bis zum {frist}.\n\nMit freundlichen Grüßen\n{ich}' },
+  { schluessel: 'unterlagen', name: 'Unterlagen anfordern', betreff: 'Fehlende Unterlagen {projekt}',
+    text: '{anrede}\n\nfür das Bauvorhaben {projekt} fehlen uns noch folgende Unterlagen:\n\n- \n\nBitte senden Sie diese bis zum {frist}.\n\nMit freundlichen Grüßen\n{ich}' },
+  { schluessel: 'anbei', name: 'Unterlagen anbei', betreff: 'Unterlagen – {projekt}',
+    text: '{anrede}\n\nanbei erhalten Sie die Unterlagen zum Bauvorhaben {projekt}.\n\nMit freundlichen Grüßen\n{ich}' },
+];
+/** Vorlage einsetzen: {projekt}, {frist} und {ich} gleich; {anrede} und {firma} bleiben stehen und werden je Empfänger:in ersetzt. */
+export function vorlageEinsetzen(t: string, o: { projekt: string; frist: string; ich: string }): string {
+  return t.replaceAll('{projekt}', o.projekt).replaceAll('{frist}', o.frist).replaceAll('{ich}', o.ich);
+}
+/** „Als Vorlage speichern“: der Projektname wird wieder zu {projekt}, damit die Vorlage in jedem Projekt passt. */
+export function alsVorlage(t: string, projekt: string): string { return projekt.trim() ? t.split(projekt).join('{projekt}') : t; }

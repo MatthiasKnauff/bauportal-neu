@@ -10,6 +10,7 @@ import { SYSTEM, tabelle, type Db } from './db';
 import { befehlAusfuehren, vorgangAusfuehren, ALLES_GESEHEN } from './protokoll';
 import type { Befehl } from '../kern/befehl';
 import { MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
+import { TEXTVORLAGEN_AB_WERK } from '../module/verwaltung/versand';
 import { POST_EINSTELLUNG_AB_WERK, POST_EINSTELLUNG_ID } from '../module/post/beipackzettel';
 import { ZUTUN_REGELN } from '../module/post/zutun';
 import { PLAN_EINSTELLUNG_ID } from '../module/dateien/beipackzettel';
@@ -97,6 +98,12 @@ export async function grundausstattung(db: Db, register: Modulregister): Promise
     const id = festeKennung(`design:${v.schluessel}`);
     if ((await db.query('select 1 from o_design where id = $1', [id])).rowCount) continue;
     await system('design', id, { name: v.name, hell: JSON.stringify(v.design.hell), dunkel: JSON.stringify(v.design.dunkel), quelle: 'vorinstalliert', gruppe: v.gruppe, beschreibung: v.beschreibung });
+  }
+  // Textvorlagen für Mails wie bisher: je einmal; was das Büro gelöscht oder geändert hat, bleibt so
+  for (const v of TEXTVORLAGEN_AB_WERK) {
+    const id = festeKennung(`textvorlage:${v.schluessel}`);
+    if ((await db.query('select 1 from o_textvorlage where id = $1', [id])).rowCount) continue;
+    await system('textvorlage', id, { name: v.name, betreff: v.betreff, text: v.text });
   }
   // Erinnerungen, die früher bei gelöschten oder geänderten Sachen nur „verworfen“ wurden: gelöscht wie heute (sie sammeln sich sonst an)
   const verworfen = (await db.query("select id from o_nachricht where stand = 'verworfen' and art = 'erinnerung' and coalesce(quelle, '') <> '' and not geloescht")).rows;

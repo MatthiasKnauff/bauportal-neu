@@ -91,7 +91,7 @@ export function eingangRouten(app: FastifyInstance, e: { db: Db; register: Modul
     (async () => {
       const jetzt = jetztBerlin();
       const leute = (await e.db.query(`select b.id, b.name, b.anmeldename, b.eingang_rhythmus, b.eingang_uhrzeit, b.eingang_stand from o_benutzer b where not b.geloescht and not coalesce(b.gesperrt, false)
-        and (exists (select 1 from o_postfach p where p.inhaber = b.id and not p.geloescht) or exists (select 1 from o_mailserver s where s.id = $1 and b.id = any(string_to_array(coalesce(s.eingang_fuer, ''), ','))))`, [MAILSERVER_ID])).rows;
+        and (exists (select 1 from o_postfach p where p.inhaber = b.id and not p.geloescht) or exists (select 1 from o_mailserver s where s.id = $1 and b.id::text = any(string_to_array(coalesce(s.eingang_fuer, ''), ','))))`, [MAILSERVER_ID])).rows;
       for (const l of leute) {
         const t = letzterTermin(String(l.eingang_rhythmus || 'tag'), String(l.eingang_uhrzeit || '08:00'), jetzt);
         const stand = l.eingang_stand ? new Date(String(l.eingang_stand)).toLocaleString('sv', { timeZone: 'Europe/Berlin' }).replace(' ', 'T').slice(0, 16) : '';

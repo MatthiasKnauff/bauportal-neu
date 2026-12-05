@@ -5,7 +5,7 @@ import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { BUERO_ID, MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
-import { anhaengeVon, anhangText, anredeVon, type Anhang } from '../module/verwaltung/versand';
+import { alsVorlage, anhaengeVon, anhangText, anredeVon, vorlageEinsetzen, type Anhang } from '../module/verwaltung/versand';
 import { Detailkarte } from './baukasten/detailkarte';
 import { FeldEingabe } from './baukasten/feld';
 import { gilt, type Werte } from '../kern/modell';
@@ -13,14 +13,14 @@ import { Dialog } from './baukasten/dialog';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Formular } from './baukasten/formular';
 import { Rahmen } from './baukasten/rahmen';
-import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung, ruf, zustand } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
-import { springeZu } from './sprung';
+import { appOeffnen, springeZu } from './sprung';
 import { OrdnerFenster } from './ordnerfenster';
 import { dateiWaehlen } from './baukasten/dateiwahl';
 import { base64 } from './baukasten/dateiwahl';
-import { heuteIso } from '../kern/datum';
+import { datumPlus, datumText, heuteIso } from '../kern/datum';
 
 // ---------- Postfach einrichten (Büro in der Verwaltung, eigenes unter Mein Konto) ----------
 interface PostfachLage { buero: { kennwort: boolean; m365: boolean }; mein: { id: string; kennwort: boolean; m365: boolean } | null; appGeheimnis: boolean; nurTest: boolean }
@@ -198,12 +198,26 @@ function MailDialog(p: { a: MailAuftrag; onZu: () => void }) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)) { hinweis('Bitte eine gültige E-Mail-Adresse eintragen.', { art: 'fehler' }); return; }
     if (!freie().includes(x)) setFreie((l) => [...l, x]); setNeueAdresse('');
   };
+  // Textvorlagen fürs ganze Büro (wie bisher „📋 Vorlage“): einsetzen, aus dem Geschriebenen speichern, verwalten unter Verwaltung → Textvorlagen
+  const projektName = () => (a.projekt ? verweisname('projekt', a.projekt) : '');
+  const vorlageNehmen = (id: string) => {
+    const v = sicht.textvorlage?.[id]; if (!v) return;
+    const o = { projekt: projektName(), frist: datumText(datumPlus(heuteIso(), { tage: 7 })), ich: String(sicht.benutzer?.[ich().id]?.werte.name ?? '') };
+    if (String(v.werte.betreff ?? '').trim()) setBetreff(vorlageEinsetzen(String(v.werte.betreff), o));
+    setText(vorlageEinsetzen(String(v.werte.text ?? ''), o));
+  };
+  const vorlageSpeichern = () => {
+    if (!text().trim()) { hinweis('Erst einen Text schreiben.', { art: 'fehler' }); return; }
+    const name = (betreff().trim() || text().trim().split('\n')[0]!).slice(0, 60);
+    ausfuehren({ objekt: 'textvorlage', art: 'anlegen', objektId: neueKennung(), werte: { name, betreff: alsVorlage(betreff().trim(), projektName()), text: alsVorlage(text().trim(), projektName()) } }, 'Als Vorlage speichern');
+    hinweis(`Als Vorlage „${name}“ gespeichert${projektName() ? ' – der Projektname wird beim Einsetzen ersetzt' : ''}.`);
+  };
   const anzahl = () => mit().length + freie().length;
   const ok = () => {
     if (!betreff().trim()) { hinweis('Bitte einen Betreff eintragen.', { art: 'fehler' }); return; }
     if (a.dateien && !dateien().length) { hinweis('Bitte mindestens eine Datei wählen.', { art: 'fehler' }); return; }
     const anhaengeFuer = (k: Zeile) => [...(a.anhaengeJe?.(k.id) ?? a.anhaenge ?? []), ...dateien()].map((x) => anhangText(x.anhang)).join('\n') || null;
-    const fuellen = (t: string, k?: Zeile) => Object.entries(k ? a.platzhalter?.(k.id) ?? {} : {}).reduce((x, [n, w]) => x.replaceAll(`{${n}}`, w), t.replaceAll('{anrede}', k ? anrede(k) : 'Sehr geehrte Damen und Herren,'));
+    const fuellen = (t: string, k?: Zeile) => Object.entries(k ? a.platzhalter?.(k.id) ?? {} : {}).reduce((x, [n, w]) => x.replaceAll(`{${n}}`, w), t.replaceAll('{anrede}', k ? anrede(k) : 'Sehr geehrte Damen und Herren,').replaceAll('{firma}', k ? String(k.werte.name ?? '') : ''));
     const namen = [...mit().map((k) => String(k.werte.name ?? '')), ...freie()];
     const erste = mit()[0], pf = vonMir() ? meinPostfach()!.id : null;
     ausfuehrenMehrere([...mit().map((k) => ({ objekt: 'nachricht', art: 'anlegen' as const, objektId: neueKennung(), werte: { an: adresse(k), kontakt: k.id, betreff: betreff().trim(), postfach: pf,
@@ -252,6 +266,9 @@ function MailDialog(p: { a: MailAuftrag; onZu: () => void }) {
         <div class="reihe mail-optionen">
           <Show when={a.merken}><label><input type="checkbox" checked={merk()} onChange={(e) => setMerk(e.currentTarget.checked)} /> {a.merken!.titel}</label></Show>
           <label title={meineMail() ? `Eine Kopie geht an ${meineMail()}${anBuero() ? ' (Büro – eigene Adresse unter Verwaltung → Benutzer)' : ''}` : 'Dafür fehlt eine E-Mail-Adresse (Verwaltung → Benutzer oder Büro)'}><input type="checkbox" disabled={!meineMail().includes('@')} checked={kopie()} onChange={(e) => setKopie(e.currentTarget.checked)} /> Kopie an mich</label>
+          <Auswahlliste titel="Textvorlage" aussehen="kapsel" platzhalter="Vorlage …" wert={null} onWert={vorlageNehmen}
+            optionen={lebende('textvorlage').map((v) => ({ wert: v.id, titel: String(v.werte.name ?? '') })).sort((x, y) => x.titel.localeCompare(y.titel, 'de'))}
+            aktionen={[{ titel: 'Als Vorlage speichern', tun: vorlageSpeichern, gesperrt: !darf('textvorlage', 'schreiben') }, { titel: 'Vorlagen verwalten …', tun: () => { p.onZu(); appOeffnen('verwaltung', 'textvorlagen'); } }]} />
           <Show when={a.vorlage}><button type="button" class="knopf klein still" onClick={() => { setBetreff(a.vorlage!.betreff); setText(a.vorlage!.text); }}>↺ Text der Vorlage</button></Show>
         </div>
         <Show when={a.dateien && a.projekt}>
