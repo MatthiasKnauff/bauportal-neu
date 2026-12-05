@@ -16,4 +16,14 @@ const s = a.locator('.menueleiste input.suche').first(); await s.click(); await 
 const w = (await s.boundingBox()).width;
 ok(await a.locator('.menueleiste.band-kompakt').count() === 1 && w > 400, `enge Leiste: die Suche geht beim Klick über die Leiste (${Math.round(w)} px)`);
 await a.locator('.menueleiste').screenshot({ path: '/tmp/pruef/bzp-suche.png' });
+await a.evaluate(() => document.activeElement?.blur?.());
+// Druckdialog wie bisher (05.12.2026): Titel, Bänderung, Standard, Drucken, Senden – und „auf N Seiten hoch“
+await a.setViewportSize({ width: 1600, height: 950 }); await a.waitForTimeout(400);
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: /Drucken/ }).first().click();
+const d = a.getByRole('dialog', { name: 'Bauzeitenplan drucken' }); await d.waitFor();
+const kn = await d.locator('.fenster-knoepfe button').allInnerTexts();
+ok(['Standard', 'Drucken …', 'Senden …'].every((t) => kn.includes(t)) && await d.getByText('Bänderung').count() === 1 && await d.getByLabel('Titel').count() === 1, 'Druckdialog: ' + kn.join(' | '));
+await d.getByRole('button', { name: 'Senden …' }).click(); await a.waitForTimeout(500);
+ok(/Bauzeitenplan „Startplan“\.pdf/.test(await a.getByRole('dialog', { name: 'Bauzeitenplan senden' }).innerText()), 'Senden: Mail-Dialog mit dem Plan als Anhang');
+await a.screenshot({ path: '/tmp/pruef/bzp-senden.png' });
 await br.close();

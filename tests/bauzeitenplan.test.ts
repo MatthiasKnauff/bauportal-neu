@@ -123,7 +123,15 @@ test('Austausch und Ausdruck: Gantt-Plan lesen, Sicherung, CSV, MS Project, Seit
   assert.equal(planDruck(d, STANDARD).seiten, 1);
   const viele = { ...d, zeilen: Array.from({ length: 200 }, (_, i) => ({ ...plan.zeilen[1]!, id: `z${i}`, nr: i + 1 })) };
   assert.ok(planDruck(viele, { ...STANDARD, format: 'A4', quer: false }).seiten >= 4);
+  // „auf N Seiten hoch“ ist eine Zusage (wie bisher): 200 Zeilen auf A4 hoch passen auf 1 bzw. 2 Seiten – alles wird kleiner
+  assert.equal(planDruck(viele, { ...STANDARD, format: 'A4', quer: false, seitenHoch: 1 }).seiten, 1, '200 Zeilen auf 1 Seite hoch');
+  assert.equal(planDruck(viele, { ...STANDARD, format: 'A4', quer: false, seitenHoch: 2 }).seiten, 2, '200 Zeilen auf 2 Seiten hoch');
+  assert.equal(planDruck({ ...d, zeilen: viele.zeilen.slice(0, 10) }, { ...STANDARD, format: 'A4', quer: true, seitenHoch: 3 }).seiten, 1, 'wenige Zeilen: nicht mehr Seiten als nötig');
   assert.equal(planDruck(d, { ...STANDARD, anpassen: 'breite', seitenBreit: 2 }).seiten, 2, 'auf zwei Seiten breit');
+  // wie bisher im Druck: Bänderung, markierte Leistungen rot gestrichelt, eigener Titel
+  const mitOpt = planDruck(d, { ...STANDARD, baender: true, markieren: true, markiert: [plan.zeilen[1]!.id], titel: 'Baubesprechung 12' }).html;
+  assert.ok(mitOpt.includes('fill="#f3f4f1"') && mitOpt.includes('stroke-dasharray="1 .6"') && mitOpt.includes('Baubesprechung 12'));
+  assert.ok(!planDruck(d, STANDARD).html.includes('fill="#f3f4f1"'), 'ohne Bänderung keine Tönung');
   const rolle = planDruck(d, { ...STANDARD, format: 'ROLLE', rolle: 914, anpassen: 'fest', mmJeTag: 5 });
   assert.ok(rolle.seiten === 1 && rolle.blatt.b > 300 && rolle.html.includes('@page { size: '));
 });

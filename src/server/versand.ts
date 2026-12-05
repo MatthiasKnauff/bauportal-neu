@@ -10,7 +10,9 @@ import { lvAlsX83 } from '../module/ava/gaeb';
 import { originalLesen, projektdateiLesen } from './ablage';
 import { BUERO, sender, type Sender } from './postfach';
 import { SYSTEM, alsBenutzer, tabelle, type Absender, type Db } from './db';
-import { pdfVon, seiteBauen, vermerkBefehl, werteAus } from './druck';
+import { pdfAus, pdfVon, seiteBauen, vermerkBefehl, werteAus } from './druck';
+import { dateiname as planDateiname, optionen as planOptionen, planLaden, plandaten } from './bauzeitenplan';
+import { planDruck } from '../module/bauzeitenplan/druck';
 import { kartenAuftragLesen } from '../kern/kartendruck';
 import { terminEinladung } from '../kern/termin';
 import { rundmailFuerVersand } from './rundmail';
@@ -46,6 +48,11 @@ export async function anhaengeBauen(db: Db, register: Modulregister, wer: Absend
       const von = typeof post.von === 'string' ? { name: 'Bauportal', adresse: post.von } : { name: post.von.name, adresse: post.von.address };
       aus.push({ filename: 'termin.ics', contentType: 'text/calendar; method=REQUEST; charset=utf-8',
         content: terminEinladung({ uid: `${a.objekt}-${a.id}-${post.an}@bauportal`, datum: String(t.datum).slice(0, 10), uhrzeit: t.uhrzeit, titel: t.titel, text: t.text, ort, von, an: { name: post.an, adresse: post.an } }) });
+      continue;
+    }
+    if (a.art === 'bauzeitenplan') {   // wie bisher „✉ Senden“ im Druckdialog: der Plan mit den Einstellungen des Dialogs, aus dem Stand beim Versand
+      const l = await planLaden(db, register, wer, a.version);
+      aus.push({ filename: planDateiname(l), content: await pdfAus(planDruck(plandaten(l), planOptionen((() => { try { return JSON.parse(a.optionen) as unknown; } catch { return {}; } })())).html), contentType: 'application/pdf' });
       continue;
     }
     if (a.art === 'druck') {

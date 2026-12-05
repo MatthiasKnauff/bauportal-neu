@@ -33,6 +33,8 @@ export interface Druckoptionen {
   pfeile: 'keine' | 'kritisch' | 'alle';
   schrift: number;                 // pt
   detail?: Detailstufe;            // grob · mittel · fein wie in der Ansicht (ohne: fein)
+  // wie bisher im Druck: Bänderung, die im Plan markierten Leistungen gestrichelt rot umrahmt (z. B. für die Baubesprechung), eigener Titel
+  baender?: boolean; markieren?: boolean; markiert?: string[]; titel?: string;
 }
 
 /** Detail wie in der Ansicht des Balkenplans: grob = oberste Gruppen zu, mittel = innerste Gruppen zu, fein = alles offen.
@@ -76,7 +78,12 @@ export function planDruck(d: Plandaten, o: Druckoptionen): { html: string; seite
     const zeilen = sichtbareZeilen(d.zeilen, zuNachDetail(d.zeilen, o.detail)), da = new Set(zeilen.map((z) => z.id));
     d = { ...d, zeilen, links: d.links.filter((l) => da.has(l.von) && da.has(l.nach)) };
   }
-  const k = d.kal, pt = Math.max(5, Math.min(14, o.schrift || 7));
+  if (o.titel?.trim()) d = { ...d, titel: o.titel.trim() };
+  const k = d.kal;
+  let pt = Math.max(5, Math.min(14, o.schrift || 7));
+  // „auf N Seiten hoch“ ist eine Zusage (wie bisher): passen die Zeilen nicht, wird alles kleiner – Schrift, Zeilen, Kopf und Achse zusammen
+  const hochZiel = o.seitenHoch && o.seitenHoch > 0 && o.format !== 'ROLLE' && d.zeilen.length ? Math.ceil(d.zeilen.length / o.seitenHoch) : 0;   // Zeilen je Seite
+  if (hochZiel) pt = Math.min(pt, (blatt(o).h - 2 * o.rand) / (0.3528 * ((o.kopf ? 6 : 0) + 3.4 + (o.legende ? 3 : 0) + (o.seitenzahl ? 2.4 : 0) + hochZiel * 1.9)) - 0.001);
   let zeileMm = pt * 0.3528 * 1.9;
   const kopfMm = o.kopf ? pt * 0.3528 * 6 : 0, achseMm = pt * 0.3528 * 3.4;
   const legendeMm = o.legende ? pt * 0.3528 * 3 : 0, fussMm = o.seitenzahl ? pt * 0.3528 * 2.4 : 0;
@@ -108,8 +115,8 @@ export function planDruck(d: Plandaten, o: Druckoptionen): { html: string; seite
     streifen = Math.max(1, 1 + Math.ceil(Math.max(0, tage * mmTag - erste) / Math.max(10, weitere)));
   }
   const nutzH = b0.h - 2 * o.rand - kopfMm - achseMm - legendeMm - fussMm;
-  // auf N Seiten hoch: die Zeilen füllen die Höhe (höchstens dreimal so hoch wie aus der Schrift)
-  if (o.seitenHoch && o.seitenHoch > 0 && o.format !== 'ROLLE' && d.zeilen.length) zeileMm = Math.min(zeileMm * 3, Math.max(zeileMm * 0.6, (nutzH * o.seitenHoch) / d.zeilen.length - 0.01));
+  // auf N Seiten hoch: so viele Zeilen je Seite, dass N Seiten reichen – die Zeilen füllen die Höhe (höchstens dreimal so hoch wie aus der Schrift)
+  if (hochZiel) zeileMm = Math.min(zeileMm * 3, nutzH / hochZiel - 0.001);
   const jeSeite = Math.max(1, Math.floor(nutzH / zeileMm));
   const hoch = o.format === 'ROLLE' ? 1 : Math.max(1, Math.ceil(d.zeilen.length / jeSeite));
   const zeilenJeBlatt = o.format === 'ROLLE' ? d.zeilen.length : jeSeite;
@@ -205,7 +212,9 @@ function seite(d: Plandaten, o: Druckoptionen, t: Teil): string {
   t.zeilen.forEach((z, i) => zeileY.set(z.id, t.achseMm + i * t.zeileMm));
   t.zeilen.forEach((z, i) => {
     const y = t.achseMm + i * t.zeileMm, mitte = y + t.zeileMm / 2;
+    if (o.baender && z.nr % 2 === 0) teile.unshift(`<rect x="0" y="${y}" width="${breite}" height="${t.zeileMm}" fill="#f3f4f1"/>`);   // jede zweite Leistung leicht getönt (unter allem)
     teile.push(`<line x1="0" x2="${breite}" y1="${y + t.zeileMm}" y2="${y + t.zeileMm}" stroke="#eee" stroke-width=".15"/>`);
+    if (o.markieren && o.markiert?.includes(z.id)) teile.push(`<rect x=".2" y="${y + .2}" width="${breite - .4}" height="${t.zeileMm - .4}" fill="none" stroke="#d32f2f" stroke-width=".3" stroke-dasharray="1 .6"/>`);
     if (t.mitTabelle) {
       let x = 0;
       for (const sp of t.spalten) {

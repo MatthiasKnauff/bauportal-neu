@@ -6,9 +6,8 @@ import { KENNUNG, type Werte } from '../kern/modell';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { STANDARD, planDruck, type Druckoptionen, type Plandaten } from '../module/bauzeitenplan/druck';
 import { planAus, type Plan } from '../module/bauzeitenplan/plan';
-import { alsBenutzer, tabelle, type Db, type Verbindung } from './db';
+import { alsBenutzer, tabelle, type Absender, type Db, type Verbindung } from './db';
 import { Ablehnung, ALLES_GESEHEN } from './protokoll';
-import type { Benutzer } from './anmeldung';
 import { pdfAus, werteAus } from './druck';
 import { Dienstfehler, ablageHindernis, ablegen, ordnerZurRolle, type Projektdaten } from './ablage';
 import { ortSuchen } from './wetter';
@@ -21,7 +20,7 @@ import { planMitTeilen, type TeilArt } from '../module/bauzeitenplan/teile';
 import { abgleicher, merken, type Vorschau, type Zahl } from './uebernahme';
 import { heuteIso } from '../kern/datum';
 
-export async function planLaden(db: Db, register: Modulregister, wer: Benutzer, version: string): Promise<{ plan: Plan; projekt: string; projektName: string; versionName: string; buero: string; projektdaten: Projektdaten; nummer: string }> {
+export async function planLaden(db: Db, register: Modulregister, wer: Absender, version: string): Promise<{ plan: Plan; projekt: string; projektName: string; versionName: string; buero: string; projektdaten: Projektdaten; nummer: string }> {
   if (!KENNUNG.test(version)) throw new Ablehnung('Version fehlt');
   const d = await alsBenutzer(db, wer, async (c) => {
     const v = (await c.query("select id, projekt, name from o_version where id = $1 and bereich = 'bauzeitenplan' and not geloescht", [version])).rows[0];
@@ -42,8 +41,8 @@ export const plandaten = (l: Awaited<ReturnType<typeof planLaden>>): Plandaten =
   kal: l.plan.kal, ende: l.plan.erg.endeDatum, heute: heuteIso(),
 });
 
-const optionen = (o: unknown): Druckoptionen => ({ ...STANDARD, ...((o && typeof o === 'object' ? o : {}) as Partial<Druckoptionen>) });
-const dateiname = (l: Awaited<ReturnType<typeof planLaden>>) => `Bauzeitenplan ${l.projektName} ${l.versionName} ${heuteIso()}.pdf`.replace(/[\\/:*?"<>|]+/g, '-');
+export const optionen = (o: unknown): Druckoptionen => ({ ...STANDARD, ...((o && typeof o === 'object' ? o : {}) as Partial<Druckoptionen>) });
+export const dateiname = (l: Awaited<ReturnType<typeof planLaden>>) => `Bauzeitenplan ${l.projektName} ${l.versionName} ${heuteIso()}.pdf`.replace(/[\\/:*?"<>|]+/g, '-');
 
 /** Notizen je Abschnitt des Planungsassistenten bleiben beim Übernehmen erhalten (sie stehen nur am Kalender, nicht in den Angaben). */
 function alteNotizen(json: unknown): unknown { try { return (JSON.parse(String(json || '{}')) as { notizen?: unknown }).notizen; } catch { return undefined; } }

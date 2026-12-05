@@ -10,13 +10,15 @@ export interface Paket { an: string; ids: string[]; betreff: string; text: strin
  *  „dokument|<Kennung>“ (ein abgelegtes Dokument – Plan, Datei aus dem Projektordner, vom Rechner – im Original). */
 export type Anhang = { art: 'druck'; ausdruck: string; id: string; ohne?: string[]; karte?: string /* Kartenauftrag als JSON (Grundstückskarte) */ } | { art: 'x83'; id: string } | { art: 'dokument'; id: string }
   | { art: 'datei'; projekt: string; pfad: string }   // „datei|<Projekt>|<Pfad im Projektordner>“ – z. B. Pläne beim Planversand, im Original
-  | { art: 'termin'; objekt: string; id: string };   // „termin|<Objekt>|<Kennung>“ – Fälligkeit bzw. Frist als Kalendereinladung (termin.ics), wie bisher „in meinen Kalender“
-export const anhangText = (a: Anhang) => (a.art === 'druck' ? `druck|${a.ausdruck}|${a.id || '-'}${a.ohne?.length || a.karte ? `|${(a.ohne ?? []).join(';')}` : ''}${a.karte ? `|${encodeURIComponent(a.karte)}` : ''}` : a.art === 'datei' ? `datei|${a.projekt}|${a.pfad}` : a.art === 'termin' ? `termin|${a.objekt}|${a.id}` : `${a.art}|${a.id}`);
+  | { art: 'termin'; objekt: string; id: string }
+  | { art: 'bauzeitenplan'; version: string; optionen: string /* Druckoptionen als JSON */ };   // „bauzeitenplan|<Version>|<Optionen, kodiert>“ – der Ausdruck des Plans mit den Einstellungen des Druckdialogs   // „termin|<Objekt>|<Kennung>“ – Fälligkeit bzw. Frist als Kalendereinladung (termin.ics), wie bisher „in meinen Kalender“
+export const anhangText = (a: Anhang) => (a.art === 'druck' ? `druck|${a.ausdruck}|${a.id || '-'}${a.ohne?.length || a.karte ? `|${(a.ohne ?? []).join(';')}` : ''}${a.karte ? `|${encodeURIComponent(a.karte)}` : ''}` : a.art === 'datei' ? `datei|${a.projekt}|${a.pfad}` : a.art === 'termin' ? `termin|${a.objekt}|${a.id}` : a.art === 'bauzeitenplan' ? `bauzeitenplan|${a.version}|${encodeURIComponent(a.optionen)}` : `${a.art}|${a.id}`);
 export function anhaengeVon(w: Werte): Anhang[] {
   return String(w.anhaenge ?? '').split('\n').map((z) => z.trim().split('|')).flatMap((t): Anhang[] =>
     t[0] === 'druck' && t[1] && t[2] ? [{ art: 'druck', ausdruck: t[1], id: t[2] === '-' ? '' : t[2], ...(t[3] ? { ohne: t[3].split(';') } : {}), ...(t[4] ? { karte: decodeURIComponent(t[4]) } : {}) }] : (t[0] === 'x83' || t[0] === 'dokument') && t[1] ? [{ art: t[0], id: t[1] }]
       : t[0] === 'datei' && t[1] && t[2] ? [{ art: 'datei', projekt: t[1], pfad: t.slice(2).join('|') }]
-      : t[0] === 'termin' && t[1] && t[2] ? [{ art: 'termin', objekt: t[1], id: t[2] }] : []);
+      : t[0] === 'termin' && t[1] && t[2] ? [{ art: 'termin', objekt: t[1], id: t[2] }]
+      : t[0] === 'bauzeitenplan' && t[1] ? [{ art: 'bauzeitenplan', version: t[1], optionen: decodeURIComponent(t[2] ?? '') }] : []);
 }
 export interface Einstellung { buendeln?: string; uhrzeit?: string; letzter?: string }
 
