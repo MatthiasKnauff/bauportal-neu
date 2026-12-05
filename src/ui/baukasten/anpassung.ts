@@ -77,6 +77,8 @@ export interface Anpassung {
   mitte?: (p: Mitte) => JSX.Element;
   /** Beschriftung des Neu-Knopfs, wenn die eigene Mitte etwas anderes anlegt (z. B. „Gewerk“ statt „Beteiligte:r“) – mit setNeu der Mitte. */
   neuTitel?: string;
+  /** ohne das „Drucken“ der Liste (Verzeichnis) – wenn die Mitte ihre eigene Ausgabe hat (z. B. Alles offen: ein „Drucken“ mit Wahl) */
+  ohneDrucken?: boolean;
   /** kein allgemeiner „Neu“-Knopf (die eigene Mitte bringt ihre eigenen, z. B. „Bieter:in“) */
   ohneNeu?: boolean;
   /** Die Einträge auch als Kacheln: was in einer Kachel steht. Die Ansicht bietet dann Tabelle oder Kacheln zum Umschalten (am Handy zuerst Kacheln). */

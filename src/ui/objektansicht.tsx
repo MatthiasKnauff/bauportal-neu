@@ -310,7 +310,7 @@ export function ObjektAnsicht(p: {
             { titel: 'Tabelle', zeichen: 'tabelle', gruppe: 'Ansicht', an: !kacheln(), tun: () => { if (kacheln()) formWechseln(); } }] : []),
           // Spalten wählen: Rechtsklick auf den Tabellenkopf (kein eigener Knopf – Entscheidung 27.11.2026)
           ...(a.mitte || alsKarten() ? [] : [{ titel: 'Excel', zeichen: 'export', gruppe: 'Datei', rechts: true, tun: () => excelSpeichern(tabelle.alsZeilen()) }]),
-          ...(verzeichnis() ? [{ titel: 'Drucken', zeichen: 'drucken', gruppe: 'Datei', rechts: true, tun: () => drucken() }] : []),
+          ...(verzeichnis() && !a.ohneDrucken ? [{ titel: 'Drucken', zeichen: 'drucken', gruppe: 'Datei', rechts: true, tun: () => drucken() }] : []),
         ]}
         menueMitteTitel={a.menueMitte ? '' : undefined}
         menueMitte={a.sucheInMitte ? <></> : a.menueMitte ? a.menueMitte(mitteP) : <Suchfeld />}

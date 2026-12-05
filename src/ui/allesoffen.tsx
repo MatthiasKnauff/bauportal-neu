@@ -27,6 +27,7 @@ import { inEigenemFenster, Detailkarte } from './baukasten/detailkarte';
 import { karteOeffnen } from './kartendialog';
 import { neueTodoOeffnen } from './neuetodo';
 import { Griff } from './baukasten/rahmen';
+import { zeigeMenueUnter } from './baukasten/kontextmenue';
 import { xlsxSchreiben } from '../kern/xlsx';
 import { herunterladen } from './baukasten/herunterladen';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
@@ -343,8 +344,11 @@ export function AllesOffen(p: Mitte): JSX.Element {
       .then((r) => hinweis(r.fehler.length && !r.neu ? r.fehler[0]! : `${r.neu ? `${r.neu} neue ${r.neu === 1 ? 'Mail' : 'Mails'} zu deinen Projekten` : 'Keine neuen Mails zu deinen Projekten'}${r.aufgaben ? ` · ${r.aufgaben} ${r.aufgaben === 1 ? 'Aufgabe' : 'Aufgaben'} mit Prüfpflicht` : ''}`),
         (e: Error) => hinweis(e.message, { art: 'fehler' })) }] : []),
     // Ausgabe (Wunsch 05.12.2026): was die Liste gerade zeigt – To-dos als Liste, Mängel als Mängelliste, alles als Excel
-    ...(todoIds().length ? [{ titel: 'To-do-Liste', zeichen: 'drucken', gruppe: 'Ausgabe', rechts: true, tun: () => verzeichnisDrucken('post.todoliste', [{ titel: 'Die To-dos der Liste', ids: todoIds(), filter: filterText() }]) }] : []),
-    ...(maengel().length ? [{ titel: 'Mängelliste', zeichen: 'drucken', gruppe: 'Ausgabe', rechts: true, tun: () => verzeichnisDrucken('bautagebuch.maengelliste', [{ titel: 'Die offenen Mängel der Liste', ids: maengel(), filter: `offen · ${filterText()}` }]) }] : []),
+    // ein „Drucken“ (Wunsch 05.12.2026: Gleiches zusammenfassen) – was gedruckt wird, entscheidet das Menü: To-do-Liste oder Mängelliste
+    ...(todoIds().length || maengel().length ? [{ titel: 'Drucken', zeichen: 'drucken', gruppe: 'Ausgabe', rechts: true, tun: (e: MouseEvent) => {
+      const punkte = [...(todoIds().length ? [{ titel: `To-do-Liste (${todoIds().length})`, tun: () => verzeichnisDrucken('post.todoliste', [{ titel: 'Die To-dos der Liste', ids: todoIds(), filter: filterText() }]) }] : []),
+        ...(maengel().length ? [{ titel: `Mängelliste (${maengel().length})`, tun: () => verzeichnisDrucken('bautagebuch.maengelliste', [{ titel: 'Die offenen Mängel der Liste', ids: maengel(), filter: `offen · ${filterText()}` }]) }] : [])];
+      if (punkte.length === 1) punkte[0]!.tun(); else zeigeMenueUnter(e.currentTarget as Element, punkte); } }] : []),
     { titel: 'Excel', zeichen: 'export', gruppe: 'Ausgabe', rechts: true, tun: excelAusgeben },
   ]));
   return (

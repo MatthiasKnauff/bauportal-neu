@@ -84,13 +84,14 @@ await liste.getByRole('radio', { name: /^Mängel/ }).click(); await a.waitForTim
 ok(await liste.locator('.ao-zeile').count() === 1, 'Auswahl „Mängel“ zeigt nur den Mangel');
 await liste.getByRole('radio', { name: /^Alle \d/ }).click(); await a.waitForTimeout(300);
 // Mängelliste als PDF zum Weitergeben: die offenen Mängel der Liste
-await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Mängelliste' }).click();
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Drucken' }).click(); await a.getByRole('menuitem', { name: /^Mängelliste/ }).click();
 const dv = a.getByRole('dialog', { name: /Mängelliste/ }); await dv.waitFor(); await a.waitForTimeout(800);
 const dhtml = await a.evaluate(() => document.querySelector('.druck-blatt-wurzel')?.shadowRoot?.innerHTML ?? '');
 ok(/Riss in der Wand Treppenhaus/.test(dhtml) && /Mängelliste/.test(dhtml), 'Mängelliste als PDF: mit dem offenen Mangel');
 await dv.getByRole('button', { name: 'Schließen' }).click(); await a.waitForTimeout(300);
 // To-do-Liste und Excel (Wunsch 05.12.2026): was die Liste zeigt
-await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'To-do-Liste' }).click();
+ok(await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Drucken' }).count() === 1, 'ein „Drucken“ (Gleiches zusammengefasst)');
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Drucken' }).click(); await a.getByRole('menuitem', { name: /^To-do-Liste/ }).click();
 { const dt = a.getByRole('dialog', { name: /To-do-Liste/ }); await dt.waitFor(); await a.waitForTimeout(800);
   const h = await a.evaluate(() => document.querySelector('.druck-blatt-wurzel')?.shadowRoot?.innerHTML ?? '');
   ok(/Statik nachfordern/.test(h) && /To-do-Liste/.test(h), 'To-do-Liste als PDF: mit der eigenen To-do');
