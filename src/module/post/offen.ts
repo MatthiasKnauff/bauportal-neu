@@ -13,8 +13,8 @@ import type { PlanStandZeile } from '../dateien/planname';
 
 export type OffenArt = 'aufgabe' | 'mangel' | 'weisung' | 'termin' | 'verzug' | 'rechnung' | 'skonto' | 'nachtrag' | 'vergabe' | 'firma' | 'bericht' | 'nachreichen' | 'mail' | 'vordruck' | 'wiki' | 'erinnerung' | 'frist' | 'warte' | 'budget' | 'planversand' | 'honorar' | 'akquise' | 'personal' | 'urlaub';
 /** Auswahl oben in der Liste (wie bisher): „Alle“ ohne „Warte auf“. */
-export const OFFEN_FILTER: { k: 'alle' | OffenArt | 'bautagebuch'; titel: string }[] = [
-  { k: 'alle', titel: 'Alle' }, { k: 'aufgabe', titel: 'Aufgaben' }, { k: 'mail', titel: 'Mails' }, { k: 'mangel', titel: 'Mängel' }, { k: 'weisung', titel: 'Weisungen' },
+export const OFFEN_FILTER: { k: 'alle' | OffenArt | 'bautagebuch' | 'wichtig'; titel: string }[] = [
+  { k: 'alle', titel: 'Alle' }, { k: 'wichtig', titel: '❗ Wichtig' }, { k: 'aufgabe', titel: 'Aufgaben' }, { k: 'mail', titel: 'Mails' }, { k: 'mangel', titel: 'Mängel' }, { k: 'weisung', titel: 'Weisungen' },
   { k: 'termin', titel: 'Termine' }, { k: 'verzug', titel: 'Verzug' }, { k: 'budget', titel: 'Budget' }, { k: 'planversand', titel: 'Pläne' }, { k: 'frist', titel: 'Fristen' }, { k: 'rechnung', titel: 'Rechnungen' }, { k: 'skonto', titel: 'Skonto' }, { k: 'nachtrag', titel: 'Nachträge' }, { k: 'vergabe', titel: 'Vergabe' }, { k: 'firma', titel: 'Firma fehlt' }, { k: 'bericht', titel: 'Tagesbericht' }, { k: 'nachreichen', titel: 'Nachreichen' }, { k: 'vordruck', titel: 'Vordrucke' }, { k: 'wiki', titel: 'Wiki' }, { k: 'erinnerung', titel: 'Erinnerungen' }, { k: 'warte', titel: 'Warte auf' }];
 export const OFFEN_WORT: Record<OffenArt, string> = { aufgabe: 'Aufgabe', mangel: 'Mangel', weisung: 'Weisung', termin: 'Termin', verzug: 'Verzug', rechnung: 'Rechnung', skonto: 'Skonto', nachtrag: 'Nachtrag', vergabe: 'Vergabe', firma: 'Firma fehlt', bericht: 'Tagesbericht', nachreichen: 'Nachreichen', mail: 'Mail', vordruck: 'Vordruck', wiki: 'Wiki', erinnerung: 'Erinnerung', frist: 'Frist', warte: 'Warte auf', budget: 'Budget', planversand: 'Plan', honorar: 'Honorar', akquise: 'Akquise', personal: 'Personal', urlaub: 'Urlaub' };
 
@@ -293,7 +293,7 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
 }
 
 /** Passt der Punkt zur Auswahl oben? „Alle“ ohne „Warte auf“. */
-export const passtFilter = (x: OffenPunkt, k: string) => (k === 'alle' ? x.art !== 'warte' : x.art === k);
+export const passtFilter = (x: OffenPunkt, k: string) => (k === 'alle' ? x.art !== 'warte' : k === 'wichtig' ? !!x.wichtig : x.art === k);
 
 /** Nach Zeit gegliedert (wie bisher): Überfällig · Heute · Diese Woche · Später · Ohne Datum – je nach Datum sortiert. */
 export function nachZeit(punkte: OffenPunkt[], heute: string): { titel: string; rot: boolean; punkte: OffenPunkt[] }[] {
