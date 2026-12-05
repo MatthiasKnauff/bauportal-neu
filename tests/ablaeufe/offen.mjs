@@ -25,6 +25,7 @@ const liste = a.locator('.alles-offen');
 await liste.waitFor();
 const zeile = (t) => liste.locator('.ao-zeile').filter({ hasText: t });
 ok(await zeile('Riss in der Wand').count() === 1, 'Mangel aus dem Bautagebuch steht da');
+ok(/Musterprojekt/.test(await zeile('Riss in der Wand').locator('.ao-projekt-klein').innerText()), 'Projekt klein über Art und Titel – auch mit gewähltem Projekt (05.12.2026)');
 ok(/Überfällig/.test(await liste.locator('.ao-gruppe').first().innerText()), 'nach Zeit gegliedert, Überfälliges oben und rot');
 ok(await zeile('Abnahme Fenster vorbereiten').count() === 1, 'Erinnerung an mich steht da');
 // + Neue Aufgabe

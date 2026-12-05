@@ -367,10 +367,10 @@ export function AllesOffen(p: Mitte): JSX.Element {
           <div class="ao-liste" role="list">
             <For each={gruppen()} fallback={<p class="still-text">Keine Vorschläge.</p>}>{(g) => <>
               <h3 class="ao-gruppe" classList={{ rot: g.rot }}>{g.titel} · {g.punkte.length}</h3>
-              <For each={g.punkte}>{(x) => <OffenZeile x={x} mitProjekt={!projekt()} kompakt={jeProjekt()} gewaehlt={offenWahl()?.key === x.key} onKlick={() => waehle(x)}
+              <For each={g.punkte}>{(x) => <OffenZeile x={x} mitProjekt kompakt={jeProjekt()} gewaehlt={offenWahl()?.key === x.key} onKlick={() => waehle(x)}
                 onUebernehmen={darf('aufgabe', 'schreiben') ? () => rueber(x) : undefined} />}</For>
             </>}</For>
-            <Erledigt punkte={erledigt().vorschlaege} mitProjekt={!projekt()} kompakt={jeProjekt()} onKlick={waehle} />
+            <Erledigt punkte={erledigt().vorschlaege} mitProjekt kompakt={jeProjekt()} onKlick={waehle} />
           </div>
         </section>
         <Show when={jeProjekt()}><Griff titel="Breite der Vorschläge" dezent wert={vorschlagB()} min={220} max={900} werk={360} richtung={1} onWert={setVorschlagB} onFertig={(w) => merken('post.offen.vorschlagbreite', w)} /></Show>
@@ -380,10 +380,10 @@ export function AllesOffen(p: Mitte): JSX.Element {
           <Show when={jeProjekt()} fallback={<div class="ao-liste" role="list">
             <For each={todoGruppen()} fallback={<p class="still-text">{aktiv() === 'warte' ? 'Du wartest auf nichts.' : 'Noch keine To-dos – einen Vorschlag von links herüberziehen oder oben anlegen.'}</p>}>{(g) => <>
               <h3 class="ao-gruppe" classList={{ rot: g.rot }}>{g.titel} · {g.punkte.length}</h3>
-              <For each={g.punkte}>{(x) => <OffenZeile x={x} mitProjekt={!projekt()} gewaehlt={p.gewaehlt() === x.ziel.id} onKlick={() => waehle(x)}
+              <For each={g.punkte}>{(x) => <OffenZeile x={x} mitProjekt gewaehlt={p.gewaehlt() === x.ziel.id} onKlick={() => waehle(x)}
                 onZurueck={darf('aufgabe', 'schreiben') && ausVorschlag(x) ? () => { if (p.gewaehlt() === x.ziel.id) p.onWahl(null); zuDenVorschlaegen(x.ziel.id); } : undefined} />}</For>
             </>}</For>
-            <Erledigt punkte={erledigt().todos} mitProjekt={!projekt()} onKlick={waehle} />
+            <Erledigt punkte={erledigt().todos} mitProjekt onKlick={waehle} />
           </div>}>
             <div class="ao-kaesten">
               <For each={kaesten()} fallback={<p class="still-text">Noch keine To-dos.</p>}>{(k) => (
