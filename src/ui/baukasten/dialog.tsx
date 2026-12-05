@@ -6,6 +6,7 @@ import type { JSX } from 'solid-js';
 import { Show, createSignal, onCleanup, onMount } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { handy } from '../unterbau/geraet';
+import { ziehenAmFenster } from '../unterbau/ziehen';
 
 export function Dialog(p: { titel: string; children: JSX.Element; knoepfe: JSX.Element; onAbbrechen?: () => void; geaendert?: () => boolean; breit?: boolean; gross?: boolean;
   /** Stellschraube: feste Breite in px (höchstens der Bildschirm), z. B. „Arbeitszeit & Feiertage“ wie bisher 860 */
@@ -29,8 +30,7 @@ export function Dialog(p: { titel: string; children: JSX.Element; knoepfe: JSX.E
       const dy = Math.min(innerHeight - 40 - r0.top, Math.max(-r0.top, x.clientY - start.y));
       setVersatz({ x: v0.x + dx, y: v0.y + dy });
     };
-    const fertig = () => { removeEventListener('pointermove', bewegt); removeEventListener('pointerup', fertig); };
-    addEventListener('pointermove', bewegt); addEventListener('pointerup', fertig);
+    ziehenAmFenster(bewegt);
   };
   /** Schließen über Abbrechen: bei Änderungen erst fragen. */
   const abbrechen = (tun: () => void) => { if (p.geaendert?.()) setFrage(() => tun); else tun(); };

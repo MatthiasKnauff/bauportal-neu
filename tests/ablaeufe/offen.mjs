@@ -75,9 +75,14 @@ await dv.getByRole('button', { name: 'Schließen' }).click(); await a.waitForTim
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByLabel('Suchen').fill('Riss'); await a.waitForTimeout(300);
 ok(await liste.locator('.ao-zeile').count() === 1, 'Suchen in der Menüleiste sucht in der Liste');
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByLabel('Suchen').fill(''); await a.waitForTimeout(200);
-// Haken
-const t0 = Date.now(); await zeile('Riss in der Wand').locator('.ao-haken').click(); const dauer = Date.now() - t0; await a.waitForTimeout(600);
-ok(((await S()).bericht_eintrag ?? []).find((x) => x.id === m)?.werte.erledigt === true, 'Haken erledigt den Mangel im Bautagebuch');
+// Zwei Spalten (05.12.2026): links Vorschläge, rechts „Meine To-dos“ – → übernimmt den Mangel als To-do (Drag & Drop geht genauso)
+const vorschlaege = liste.locator('section[aria-label="Vorschläge"]'), todos = liste.locator('section[aria-label="Meine To-dos"]');
+ok(await vorschlaege.locator('.ao-zeile', { hasText: 'Riss in der Wand' }).count() === 1 && await todos.locator('.ao-zeile', { hasText: 'Riss in der Wand' }).count() === 0, 'Mangel steht links bei den Vorschlägen');
+await vorschlaege.locator('.ao-zeile', { hasText: 'Riss in der Wand' }).locator('.ao-rueber').click(); await a.waitForTimeout(500);
+ok(await vorschlaege.locator('.ao-zeile', { hasText: 'Riss in der Wand' }).count() === 0 && await todos.locator('.ao-zeile', { hasText: 'Riss in der Wand' }).count() === 1, '→: der Mangel ist jetzt eine To-do (rechts), links weg');
+// Haken an der To-do: erledigt auch den Mangel
+const t0 = Date.now(); await todos.locator('.ao-zeile', { hasText: 'Riss in der Wand' }).locator('.ao-haken').click(); const dauer = Date.now() - t0; await a.waitForTimeout(600);
+ok(((await S()).bericht_eintrag ?? []).find((x) => x.id === m)?.werte.erledigt === true, 'Haken an der To-do erledigt den Mangel im Bautagebuch');
 ok(await zeile('Riss in der Wand').count() === 0, 'erledigter Mangel ist weg');
 console.log(`     Haken: ${dauer} ms`);
 // Startseite: Zu tun

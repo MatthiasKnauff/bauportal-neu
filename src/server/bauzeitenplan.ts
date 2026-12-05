@@ -148,7 +148,7 @@ export function assistentRouten(app: FastifyInstance, e: { db: Db; register: Mod
       };
       const r = await planUebernehmen(c, e.register, { projekt: v.projekt, version: b.version! }, alt, 'assistent:');
       // die Angaben bleiben am Kalender der Version – der Assistent öffnet beim nächsten Mal mit ihnen
-      const merk = JSON.stringify({ geb: a.geb, mass: a.mass, ber: a.ber, denkmal: a.denkmal, flaeche: a.flaeche, einheiten: a.einheiten, geschosse: a.geschosse, dg: a.dg, takt: a.takt, wahl: a.wahl, auswahl: a.auswahl, dauern: a.dauern, faktor: a.faktor, eigene: a.eigene, reihenfolge: a.reihenfolge, notizen: alteNotizen(zp?.assistent) });
+      const merk = JSON.stringify({ geb: a.geb, mass: a.mass, ber: a.ber, denkmal: a.denkmal, flaeche: a.flaeche, einheiten: a.einheiten, geschosse: a.geschosse, dg: a.dg, takt: a.takt, wahl: a.wahl, auswahl: a.auswahl, dauern: a.dauern, faktor: a.faktor, eigene: a.eigene, reihenfolge: a.reihenfolge, geschossweise: a.geschossweise, planung: a.planung, notizen: alteNotizen(zp?.assistent) });
       const zpBefehl = r.liste.find((x) => x.objekt === 'zeitplan');
       if (zpBefehl?.werte) zpBefehl.werte.assistent = merk;
       else if (zp && zp.assistent !== merk) r.liste.unshift({ id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'zeitplan', art: 'aendern', objektId: zp.id, werte: { assistent: merk } });
@@ -180,6 +180,7 @@ function angabenPruefen(x: Angaben, tiefe = 0): Angaben {
     ...(Array.isArray(x.eigene) ? { eigene: x.eigene.slice(0, 100).filter((e) => e && typeof e === 'object' && typeof e.id === 'string' && e.id.startsWith('eigen:') && typeof e.n === 'string' && e.n.trim())
       .map((e) => ({ id: e.id.slice(0, 60), n: e.n.trim().slice(0, 120), ph: String(e.ph ?? '').slice(0, 60), d: Math.min(999, Math.max(1, Math.round(zahl(e.d)) || 1)), gw: String(e.gw ?? '').slice(0, 60) })) } : {}),
     ...(zahl(x.abGeschoss) > 0 ? { abGeschoss: Math.min(30, Math.round(zahl(x.abGeschoss))) } : {}),
+    ...(x.geschossweise === true ? { geschossweise: true } : {}), ...(x.planung === false ? { planung: false } : {}),
     ...(!tiefe && Array.isArray(x.teile) ? { teile: x.teile.slice(0, 12).filter((t) => t && typeof t === 'object' && typeof t.k === 'string' && t.angaben && typeof t.angaben === 'object')
       .map((t) => { const { takt: _t, teile: _x, ...an } = angabenPruefen({ ...(t.angaben as Angaben) }, 1); return { k: t.k.slice(0, 60), n: String(t.n ?? '').slice(0, 120), art: TEIL_ARTEN.includes(t.art) ? t.art : 'neu', angaben: an }; }) } : {}),
   };

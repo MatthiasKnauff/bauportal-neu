@@ -21,7 +21,7 @@ fs.writeFileSync(`${dir}/Notizen.txt`, 'x');
 const id = crypto.randomUUID();
 await bef([{ objekt: 'besprechung', art: 'anlegen', objektId: id, werte: { projekt: lv.werte.projekt, lv: lv.id, angebot: an.id, stand: 'entwurf', bieter: firma } }]);
 await a.waitForTimeout(600);
-await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click(); await a.waitForTimeout(600);
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click(); await a.waitForTimeout(600);
 await a.getByRole('tab', { name: 'Angebote & Preisspiegel' }).click();
 await a.locator('.ansicht-kopf .kopf-lv .auswahlliste-knopf').click(); await a.getByRole('listbox', { name: 'Leistungsverzeichnis' }).getByRole('option', { name: /Malerarbeiten/ }).click(); await a.waitForTimeout(300);
 await a.locator('.lvt-kopf .ps-kopf-bieter', { hasText: firma.split(' ')[0] }).first().click();

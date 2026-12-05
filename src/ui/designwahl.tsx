@@ -2,6 +2,7 @@
 // Farben (hell/dunkel, Akzent, Design), Schrift (Art, Größe) und Stil (fertige Zusammenstellung, Ecken, Feinheiten).
 // Jede Wahl wirkt sofort und ist gespeichert; „Zurück“ nimmt sie zurück. „Design einfügen“ nimmt ein Theme im
 // shadcn-Format (tweakcn, shadcn.io …), übersetzt es (kern/design) und holt seine Schriften einmal auf den eigenen Server.
+import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { Farbwahl } from './baukasten/farbwahl';
 import { For, Show, createSignal } from 'solid-js';
 import { AKZENTE, SCHRIFTMASS, SCHRIFTWAHL, schriftmass, STANDARD, STIL, STIL_PAKETE, satzFuer, schriften, themeLesen } from '../kern/design';
@@ -111,8 +112,7 @@ export function Darstellungsseite() {
     );
   };
   return (
-    <section class="blatt darstellung">
-      <h2>Darstellung</h2>
+    <section class="blatt frei darstellung"><Kartenrahmen label="Darstellung" titel="Darstellung">
       <p class="still-text">Gilt für dich in allen Apps und wirkt sofort. „Zurück“ oben nimmt eine Wahl zurück.</p>
 
       <h3>Farben</h3>
@@ -194,7 +194,7 @@ export function Darstellungsseite() {
       <h3>Leiste unten am Handy</h3>
       <p class="still-text klein-text">Bis zu fünf Plätze, in der Reihenfolge des Antippens. In Apps mit ＋ steht das ＋ in der Mitte und nimmt den Platz der App selbst ein.</p>
       <Handyleiste wert={wert('handyleiste')} onWert={(v) => setzen({ handyleiste: v }, 'Leiste unten am Handy')} />
-    </section>
+    </Kartenrahmen></section>
   );
 }
 

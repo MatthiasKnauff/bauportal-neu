@@ -144,7 +144,7 @@ ok(/statistik-bw/.test(await a.locator('.ba-vorlage', { hasText: 'Statistischer 
 ok(await lp.getByRole('button', { name: /Aus dem Projektordner/ }).count() === 1, 'Aus dem Projektordner … immer da – ohne Ordner gesperrt mit Hinweis');
 // App-Einstellungen (wie bisher ⚙): eigene Ansicht, ⚙ im Kopf führt hin
 await a.locator('.kopf').getByRole('button', { name: 'Einstellungen' }).click(); await a.waitForTimeout(500);
-ok(await a.getByText('Seite, von der die Vordrucke NRW geholt werden').count() > 0 && /Verwaltung/.test(await a.locator('.kopf .modulname').innerText()), '⚙ im Bauantrag: Verwaltung → Apps → Bauantrag (Quelle der Vordrucke)');
+ok(await a.getByRole('textbox', { name: 'Seite der Vordrucke Bayern' }).count() > 0 && /Verwaltung/.test(await a.locator('.kopf .modulname').innerText()), '⚙ im Bauantrag: Verwaltung → Apps → Bauantrag (Quelle der Vordrucke)');
 await a.locator('.kopf').getByRole('button', { name: 'Apps' }).click(); await a.locator('.apps-eintrag', { hasText: 'Bauantrag' }).click(); await a.waitForTimeout(500);
 await a.locator('.platz-links').getByText('Bauvorlagen & Dokumente', { exact: true }).first().click(); await abf.waitFor();
 // 6. Prüfen

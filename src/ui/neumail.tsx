@@ -3,6 +3,7 @@
 // (verschickte grau); Mitte An, Betreff, Einleitung und die gewählte Meldung; rechts die Vorschau – dieselbe Mail wie beim Versand
 // (kern/rundmail.ts). Jede Änderung ist ein Befehl (Rückgängig); Texte werden beim Verlassen des Felds übernommen.
 // Je Person ein Entwurf (Objekt „rundmail“); gesendet wird über den Postausgang (server/rundmail.ts).
+import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import { NEUIGKEITEN } from '../kern/neuigkeiten';
 import { FARBE, mailHtml, meldungenLesen, type Meldung } from '../kern/rundmail';
@@ -97,7 +98,8 @@ export function NeuigkeitenMail() {
         : <input id={id} placeholder={platz} value={wert} onChange={(e) => setze(e.currentTarget.value.trim())} />}</div>);
 
   const mitte = () => (
-    <section class="blatt nm-ed" onPaste={(e) => { const f = [...(e.clipboardData?.files ?? [])].find((x) => x.type.startsWith('image/')); if (f && m()) { e.preventDefault(); void bild(f); } }}>
+    <section class="blatt frei nm-ed" onPaste={(e) => { const f = [...(e.clipboardData?.files ?? [])].find((x) => x.type.startsWith('image/')); if (f && m()) { e.preventDefault(); void bild(f); } }}>
+      <Kartenrahmen label="Neuigkeiten-Mail" titel="Neuigkeiten-Mail"><div class="nm-formular">
       {feld('nm-an', 'An (E-Mail)', String(entwurf()?.werte.an ?? ''), (v) => setzen({ an: v }, 'Empfänger:in ändern'), false, 'name@buero.de')}
       {feld('nm-betreff', 'Betreff', String(entwurf()?.werte.betreff ?? 'Neu im Bauportal'), (v) => setzen({ betreff: v }, 'Betreff ändern'))}
       {feld('nm-einl', 'Einleitung (optional)', String(entwurf()?.werte.einleitung ?? ''), (v) => setzen({ einleitung: v }, 'Einleitung ändern'), true, 'Hallo zusammen, …')}
@@ -125,6 +127,7 @@ export function NeuigkeitenMail() {
             </Show>
           </Show>
         </div>)}</Show>
+      </div></Kartenrahmen>
     </section>
   );
 

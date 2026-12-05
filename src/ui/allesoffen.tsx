@@ -1,6 +1,7 @@
 // „Alles offen“ in der Oberfläche (wie bisher, eine Liste, zwei Orte): in Post & Vorgänge die ganze Liste, nach Zeit gegliedert,
 // mit Auswahl oben, Haken und „+ Neue Aufgabe“; die Startseite zeigt die nächsten Punkte daraus (startkacheln.tsx).
 // Gerechnet wird in module/post/offen.ts – hier nur, woher die Einträge kommen und wie sie aussehen.
+import { erledigen as todoErledigen, teilen, uebernehmen as todoUebernehmen } from '../module/post/todo';
 import { HONORAR_EINSTELLUNG_ID } from '../module/honorar/beipackzettel';
 import { planStandLesen } from '../module/dateien/planname';
 import type { Werte } from '../kern/modell';
@@ -178,11 +179,19 @@ export function punktOeffnen(x: OffenPunkt): void {
   else springeZu('kontakt', x.ziel.id, { modul: 'adressen' });
 }
 
-/** Eine Zeile der Liste – dieselbe in Post & Vorgänge und auf der Startseite. */
-export function OffenZeile(p: { x: OffenPunkt; gewaehlt?: boolean; onKlick: () => void; mitProjekt?: boolean }): JSX.Element {
-  const erledigen = (e: Event) => { e.stopPropagation(); const h = p.x.haken!; ausfuehren({ objekt: h.objekt, art: 'aendern', objektId: h.id, werte: h.werte ?? { erledigt: true } }, `Erledigt: ${p.x.titel}`); };
+/** Eine Zeile der Liste – dieselbe in Post & Vorgänge und auf der Startseite. onUebernehmen: ein Vorschlag, den man in die eigenen
+ *  To-dos ziehen (Drag & Drop) oder mit → übernehmen kann. */
+export function OffenZeile(p: { x: OffenPunkt; gewaehlt?: boolean; onKlick: () => void; mitProjekt?: boolean; onUebernehmen?: () => void }): JSX.Element {
+  const erledigen = (e: Event) => {
+    e.stopPropagation();
+    const h = p.x.haken!, a = h.objekt === 'aufgabe' ? sicht.aufgabe?.[h.id] : undefined;
+    // eine To-do aus einem Vorschlag erledigt den Vorschlag gleich mit (z. B. den Mangel) – ein Schritt
+    if (a) ausfuehrenMehrere(todoErledigen(a), `Erledigt: ${p.x.titel}`);
+    else ausfuehren({ objekt: h.objekt, art: 'aendern', objektId: h.id, werte: h.werte ?? { erledigt: true } }, `Erledigt: ${p.x.titel}`);
+  };
   return (
-    <div class="ao-zeile" role="listitem" classList={{ gewaehlt: !!p.gewaehlt, ueberfaellig: !!p.x.faellig && p.x.faellig < heute() }} onContextMenu={(e) => punktMenue(e, p.x)}>
+    <div class="ao-zeile" role="listitem" classList={{ gewaehlt: !!p.gewaehlt, ueberfaellig: !!p.x.faellig && p.x.faellig < heute(), ziehbar: !!p.onUebernehmen }} onContextMenu={(e) => punktMenue(e, p.x)}
+      draggable={!!p.onUebernehmen} onDragStart={(e) => { e.dataTransfer!.setData('text/x-bp-offen', p.x.key); e.dataTransfer!.effectAllowed = 'copy'; }}>
       <Show when={p.x.haken} fallback={<span class="ao-haken leer" />}>
         <button type="button" class="ao-haken" disabled={!darf(p.x.haken!.objekt, 'schreiben')} title="Erledigt" aria-label={`Erledigt: ${p.x.titel}`} onClick={erledigen} /></Show>
       <button type="button" class="ao-inhalt" onClick={() => p.onKlick()}>
@@ -190,11 +199,19 @@ export function OffenZeile(p: { x: OffenPunkt; gewaehlt?: boolean; onKlick: () =
         <span class="ao-text">{[p.mitProjekt && p.x.projekt ? verweisname('projekt', p.x.projekt) : '', p.x.text].filter(Boolean).join(' · ')}</span>
       </button>
       <em class="ao-datum">{kurz(p.x.faellig)}</em>
+      <Show when={p.onUebernehmen}><button type="button" class="ao-rueber" title="In meine To-dos (oder herüberziehen)" aria-label={`In meine To-dos: ${p.x.titel}`} onClick={(e) => { e.stopPropagation(); p.onUebernehmen!(); }}>→</button></Show>
     </div>
   );
 }
 
 const [offenWahl, setOffenWahl] = createSignal<OffenPunkt | null>(null);
+/** Einen Vorschlag in die eigenen To-dos übernehmen (→ oder Drag & Drop) – gibt die Kennung der neuen Aufgabe. */
+export function inMeineTodos(x: OffenPunkt): string | null {
+  if (!darf('aufgabe', 'schreiben')) return null;
+  const id = neueKennung();
+  ausfuehren(todoUebernehmen(x, ich().id, id), `In meine To-dos: ${x.titel}`);
+  return id;
+}
 const [suche, setSuche] = createSignal('');
 /** Suchen in der Menüleiste: die Liste sucht selbst (Titel, Text, Projekt). */
 export function OffenSuche(): JSX.Element {
@@ -213,7 +230,13 @@ export function AllesOffen(p: Mitte): JSX.Element {
   const filterWahl = () => OFFEN_FILTER.filter((f) => f.k === 'alle' || alle().some((x) => passtFilter(x, f.k)));
   const aktiv = () => (filterWahl().some((f) => f.k === filter()) ? filter() : 'alle');
   const passtSuche = (x: OffenPunkt) => { const q = suche().trim().toLowerCase(); return !q || `${x.titel} ${x.text} ${OFFEN_WORT[x.art]} ${x.projekt ? verweisname('projekt', x.projekt) : ''}`.toLowerCase().includes(q); };
-  const gruppen = createMemo(() => nachZeit(alle().filter((x) => passtFilter(x, aktiv()) && passtSuche(x)), heute()));
+  // zwei Spalten (05.12.2026): links Vorschläge, rechts die eigenen To-dos – beide gefiltert wie bisher
+  const geteilt = createMemo(() => teilen(alle().filter((x) => passtFilter(x, aktiv()) && passtSuche(x)), lebende('aufgabe')));
+  const gruppen = createMemo(() => nachZeit(geteilt().vorschlaege, heute()));
+  const todoGruppen = createMemo(() => nachZeit(geteilt().todos, heute()));
+  const rueber = (x: OffenPunkt) => { const id = inMeineTodos(x); if (id && offenWahl()?.key === x.key) { setOffenWahl(null); p.onWahl(id); } };
+  const [ziel, setZiel] = createSignal(false);
+  const fallen = (e: DragEvent) => { e.preventDefault(); setZiel(false); const k = e.dataTransfer?.getData('text/x-bp-offen'); const x = k ? alle().find((y) => y.key === k) : undefined; if (x) rueber(x); };
   const waehle = (x: OffenPunkt) => { if (x.ziel.objekt === 'aufgabe') { setOffenWahl(null); p.onWahl(x.ziel.id); } else { p.onWahl(null); setOffenWahl(x); } };
   const anlegen = (e: Event) => {
     e.preventDefault();
@@ -224,10 +247,10 @@ export function AllesOffen(p: Mitte): JSX.Element {
   };
   p.setNeu(() => { const id = neueKennung(); ausfuehren({ objekt: 'aufgabe', art: 'anlegen', objektId: id, werte: { titel: 'Neue Aufgabe', von: ich().id, personen: ich().id, projekt: projektId() ?? null } }, 'Aufgabe anlegen'); setOffenWahl(null); p.onWahl(id); p.onOeffnen(); });
   // Mängelliste als PDF zum Weitergeben (wie bisher): die offenen Mängel, die die Liste gerade zeigt
-  const maengel = () => gruppen().flatMap((g) => g.punkte).filter((x) => x.art === 'mangel').map((x) => x.ziel.id);
+  const maengel = () => [...gruppen(), ...todoGruppen()].flatMap((g) => g.punkte).filter((x) => x.art === 'mangel').map((x) => x.ziel.id);
   const filterText = () => [nurProjekt() && projektId() ? verweisname('projekt', projektId()!) : 'alle Projekte', suche().trim() ? `„${suche().trim()}“` : ''].filter(Boolean).join(' · ');
   createEffect(() => p.setKnoepfe([
-    ...(projektId() ? [{ titel: 'Neu …', zeichen: 'plus', gruppe: 'Neu', tun: () => setNeuWahlOffen(projektId()!) }] : []),
+    ...(projektId() ? [{ titel: 'Neu …', zeichen: 'neu', gruppe: 'Neu', tun: () => setNeuWahlOffen(projektId()!) }] : []),
     ...(darf('eingang', 'schreiben') ? [{ titel: 'Postfach lesen', zeichen: 'aktualisieren', gruppe: 'Post', tun: () => void ruf<{ neu: number; aufgaben: number; fehler: string[] }>('/api/eingang/abrufen', {})
       .then((r) => hinweis(r.fehler.length && !r.neu ? r.fehler[0]! : `${r.neu ? `${r.neu} neue ${r.neu === 1 ? 'Mail' : 'Mails'} zu deinen Projekten` : 'Keine neuen Mails zu deinen Projekten'}${r.aufgaben ? ` · ${r.aufgaben} ${r.aufgaben === 1 ? 'Aufgabe' : 'Aufgaben'} mit Prüfpflicht` : ''}`),
         (e: Error) => hinweis(e.message, { art: 'fehler' })) }] : []),
@@ -242,17 +265,33 @@ export function AllesOffen(p: Mitte): JSX.Element {
         <Show when={projektId()}><label class="vr-nur"><input type="checkbox" checked={nurProjekt()} onChange={(e) => { setNurProjekt(e.currentTarget.checked); merken('post.offen.projekt', e.currentTarget.checked); }} />
           nur {verweisname('projekt', projektId()!)}</label></Show>
       </div>
-      <Show when={darf('aufgabe', 'schreiben')}>
-        <form class="ao-neu feld" onSubmit={anlegen}>
-          <input type="text" placeholder="+ Neue Aufgabe – z. B. „Statik nachfordern“" aria-label="Neue Aufgabe" value={neu()} onInput={(e) => setNeu(e.currentTarget.value)} />
-          <button type="submit" class="knopf haupt klein" disabled={!neu().trim()}>Anlegen</button>
-        </form>
-      </Show>
-      <div class="ao-liste" role="list">
-        <For each={gruppen()} fallback={<p class="still-text">{aktiv() === 'warte' ? 'Du wartest auf nichts.' : 'Nichts offen.'}</p>}>{(g) => <>
-          <h3 class="ao-gruppe" classList={{ rot: g.rot }}>{g.titel} · {g.punkte.length}</h3>
-          <For each={g.punkte}>{(x) => <OffenZeile x={x} mitProjekt={!projekt()} gewaehlt={x.ziel.objekt === 'aufgabe' ? p.gewaehlt() === x.ziel.id : offenWahl()?.key === x.key} onKlick={() => waehle(x)} />}</For>
-        </>}</For>
+      <div class="ao-zwei">
+        <section class="ao-spalte" aria-label="Vorschläge">
+          <h2 class="ao-spalte-kopf">Vorschläge <small class="still-text">{geteilt().vorschlaege.length} · was das Bauportal findet – herüberziehen, später oder ausblenden</small></h2>
+          <div class="ao-liste" role="list">
+            <For each={gruppen()} fallback={<p class="still-text">Keine Vorschläge.</p>}>{(g) => <>
+              <h3 class="ao-gruppe" classList={{ rot: g.rot }}>{g.titel} · {g.punkte.length}</h3>
+              <For each={g.punkte}>{(x) => <OffenZeile x={x} mitProjekt={!projekt()} gewaehlt={offenWahl()?.key === x.key} onKlick={() => waehle(x)}
+                onUebernehmen={darf('aufgabe', 'schreiben') ? () => rueber(x) : undefined} />}</For>
+            </>}</For>
+          </div>
+        </section>
+        <section class="ao-spalte ao-todos" classList={{ ziel: ziel() }} aria-label="Meine To-dos"
+          onDragOver={(e) => { if (e.dataTransfer?.types.includes('text/x-bp-offen')) { e.preventDefault(); setZiel(true); } }} onDragLeave={() => setZiel(false)} onDrop={fallen}>
+          <h2 class="ao-spalte-kopf">Meine To-dos <small class="still-text">{geteilt().todos.filter((x) => x.art !== 'warte').length} · nur was du anlegst oder herüberziehst</small></h2>
+          <Show when={darf('aufgabe', 'schreiben')}>
+            <form class="ao-neu feld" onSubmit={anlegen}>
+              <input type="text" placeholder="+ Neue Aufgabe – z. B. „Statik nachfordern“" aria-label="Neue Aufgabe" value={neu()} onInput={(e) => setNeu(e.currentTarget.value)} />
+              <button type="submit" class="knopf haupt klein" disabled={!neu().trim()}>Anlegen</button>
+            </form>
+          </Show>
+          <div class="ao-liste" role="list">
+            <For each={todoGruppen()} fallback={<p class="still-text">{aktiv() === 'warte' ? 'Du wartest auf nichts.' : 'Noch keine To-dos – einen Vorschlag von links herüberziehen oder oben anlegen.'}</p>}>{(g) => <>
+              <h3 class="ao-gruppe" classList={{ rot: g.rot }}>{g.titel} · {g.punkte.length}</h3>
+              <For each={g.punkte}>{(x) => <OffenZeile x={x} mitProjekt={!projekt()} gewaehlt={p.gewaehlt() === x.ziel.id} onKlick={() => waehle(x)} />}</For>
+            </>}</For>
+          </div>
+        </section>
       </div>
     </div>
   );
@@ -299,20 +338,32 @@ function Zurueckstellen(p: { x: OffenPunkt }): JSX.Element {
   );
 }
 
-/** Startseite „Zu tun“: die nächsten Punkte aus „Alles offen“ – über alle Projekte, mit Projektname; der Kopf führt zur ganzen Liste.
+/** Startseite „Zu tun“ (Widget, wie „Alles offen“ in zwei Teilen – 05.12.2026): oben die nächsten eigenen To-dos, darunter die nächsten
+ *  Vorschläge mit → (oder per Drag & Drop nach oben ziehen) – über alle Projekte, mit Projektname; der Kopf führt zur ganzen Liste.
  *  oben: eine Zeile über der Liste (die Startseite setzt dort den Stand der Zeiten heute ein, wie bisher). */
 export function ZuTun(p: { onAlle: () => void; oben?: JSX.Element }): JSX.Element {
   const offen = createMemo(() => offenePunkte(null).filter((x) => x.art !== 'warte'));
+  const geteilt = createMemo(() => teilen(offen(), lebende('aufgabe')));
   const faellig = () => offen().filter((x) => x.faellig && x.faellig <= heute()).length;
+  const [ziel, setZiel] = createSignal(false);
+  const fallen = (e: DragEvent) => { e.preventDefault(); setZiel(false); const k = e.dataTransfer?.getData('text/x-bp-offen'); const x = k ? offen().find((y) => y.key === k) : undefined; if (x) inMeineTodos(x); };
   return (
     <Show when={darf('aufgabe', 'lesen')}>
       <section class="zutun" aria-label="Zu tun">
         <button type="button" class="zutun-kopf" onClick={() => p.onAlle()}><h2>Zu tun</h2>
           <span class="still-text">{faellig() ? `${faellig()} fällig · ` : ''}{offen().length} offen – alles zeigen ›</span></button>
         {p.oben}
-        <div class="ao-liste" role="list">
-          <For each={naechste(offen(), heute(), 6)} fallback={<p class="still-text">Nichts offen.</p>}>{(x) => <OffenZeile x={x} mitProjekt onKlick={() => punktOeffnen(x)} />}</For>
+        <div class="ao-liste zutun-todos" classList={{ ziel: ziel() }} role="list" aria-label="Meine To-dos"
+          onDragOver={(e) => { if (e.dataTransfer?.types.includes('text/x-bp-offen')) { e.preventDefault(); setZiel(true); } }} onDragLeave={() => setZiel(false)} onDrop={fallen}>
+          <h3 class="ao-gruppe">Meine To-dos · {geteilt().todos.length}</h3>
+          <For each={naechste(geteilt().todos, heute(), 5)} fallback={<p class="still-text">Keine – einen Vorschlag mit → oder per Drag & Drop hierher holen.</p>}>{(x) => <OffenZeile x={x} mitProjekt onKlick={() => punktOeffnen(x)} />}</For>
         </div>
+        <Show when={geteilt().vorschlaege.length}>
+          <div class="ao-liste" role="list" aria-label="Vorschläge">
+            <h3 class="ao-gruppe">Vorschläge · {geteilt().vorschlaege.length}</h3>
+            <For each={naechste(geteilt().vorschlaege, heute(), 5)}>{(x) => <OffenZeile x={x} mitProjekt onKlick={() => punktOeffnen(x)} onUebernehmen={darf('aufgabe', 'schreiben') ? () => void inMeineTodos(x) : undefined} />}</For>
+          </div>
+        </Show>
       </section>
     </Show>
   );

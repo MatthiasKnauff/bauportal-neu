@@ -38,7 +38,7 @@ for (const name of apps) {
 }
 // Ausschreibung mit LV (nach ava.mjs): LV öffnen – Positionen am Handy ohne seitliches Herausragen
 await start();
-await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click();
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click();
 if (await a.getByText('034 · Malerarbeiten').count()) {
   await a.getByText('034 · Malerarbeiten').first().click(); await a.waitForTimeout(1000);
   const u = await breit(); ok(!u.length, 'Ausschreibung, LV geöffnet: nichts ragt seitlich heraus ' + u.join(', '));

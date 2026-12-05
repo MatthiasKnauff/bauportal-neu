@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Modulregister } from '../kern/modul';
 import { KENNUNG } from '../kern/modell';
-import { ERSATZ_NRW, QUELLE_NRW, anlagenLesen, fassungVon, nrRaten, ueberlageHtml } from '../module/bauantrag/formular';
+import { ERSATZ_NRW, QUELLE_NRW, anlagenLesen, fassungVon, nrRaten, ueberlageHtml, vordruckQuellen } from '../module/bauantrag/formular';
 import { lookup } from 'node:dns/promises';
 import { vorgangAusfuehren } from './protokoll';
 import type { Befehl } from '../kern/befehl';
@@ -134,7 +134,6 @@ const vermerk = (text: string) => `<!doctype html><html><head><meta charset="utf
 div{position:absolute;top:8mm;right:14mm;font:700 10pt Arial,sans-serif;color:#262626}</style></head><body><div>${text}</div></body></html>`;
 
 // ---------- Vordrucke aus dem Netz (GO 30.11.2026, wie bisher): NRW täglich von der AKNW-Seite ----------
-const NRW = 'Nordrhein-Westfalen';
 /** Nur https und nichts im eigenen Netz – der Server ruft die Seite ab, er darf dabei nichts Internes erreichbar machen. */
 async function sicher(url: string): Promise<void> {
   const u = new URL(url);
@@ -163,11 +162,22 @@ async function laden(url: string, grenze: number, holen: typeof fetch, pruefen =
 const isoFassung = (f: string): string => { let m = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(f); if (m) return `${m[3]}-${m[2]}-${m[1]}`; m = /^(\d{2})\/(\d{4})$/.exec(f); return m ? `${m[2]}-${m[1]}-01` : ''; };
 
 export interface Abgleich { neu: string[]; geaendert: string[]; entfallen: string[]; fehler: string }
-/** Seite lesen, mit dem Bestand abgleichen, neue oder geänderte Vordrucke holen. Erster Abgleich: alles gilt als aktuell (keine Flut). */
+/** Je Bundesland mit einer Seite (Einstellung, NRW ab Werk die Architektenkammer): lesen, mit dem Bestand abgleichen, neue oder geänderte
+ *  Vordrucke holen. Erster Abgleich eines Landes: alles gilt als aktuell (keine Flut). */
 export async function vordruckeAbgleichen(db: Db, register: Modulregister, holen: typeof fetch = fetch, pruefen = true): Promise<Abgleich> {
+  const e = (await db.query('select vordrucke_quellen, vordrucke_quelle from o_bauantrag_einstellung where id = $1', [BAUANTRAG_EINSTELLUNG_ID])).rows[0];
+  const quellen = vordruckQuellen(e?.vordrucke_quellen, e?.vordrucke_quelle), erg: Abgleich = { neu: [], geaendert: [], entfallen: [], fehler: '' };
+  for (const [land, quelle] of quellen) {
+    const x = await landAbgleichen(db, register, land, quelle, holen, pruefen);
+    erg.neu.push(...x.neu); erg.geaendert.push(...x.geaendert); erg.entfallen.push(...x.entfallen);
+    if (x.fehler) erg.fehler = `${erg.fehler}${erg.fehler ? ' · ' : ''}${quellen.size > 1 ? `${land}: ` : ''}${x.fehler}`.slice(0, 600);
+  }
+  return erg;
+}
+
+async function landAbgleichen(db: Db, register: Modulregister, land: string, quelle: string, holen: typeof fetch, pruefen: boolean): Promise<Abgleich> {
   const erg: Abgleich = { neu: [], geaendert: [], entfallen: [], fehler: '' };
-  const alt = (await db.query("select id, schluessel, url, datei, abgleich, nr, titel from o_vordruck where land = $1 and coalesce(url, '') <> '' and not geloescht", [NRW])).rows as { id: string; schluessel: string; url: string; datei: string; abgleich: string; nr: string; titel: string }[];
-  const quelle = String((await db.query('select vordrucke_quelle from o_bauantrag_einstellung where id = $1', [BAUANTRAG_EINSTELLUNG_ID])).rows[0]?.vordrucke_quelle ?? '').trim() || QUELLE_NRW;
+  const alt = (await db.query("select id, schluessel, url, datei, abgleich, nr, titel from o_vordruck where land = $1 and coalesce(url, '') <> '' and not geloescht", [land])).rows as { id: string; schluessel: string; url: string; datei: string; abgleich: string; nr: string; titel: string }[];
   let A: ReturnType<typeof anlagenLesen> = [], seite = '', ziel = quelle;
   try {
     let s = await laden(quelle, 3 * 1024 * 1024, holen, pruefen); seite = s.daten.toString('utf8'); ziel = s.url; A = anlagenLesen(seite, ziel);
@@ -189,7 +199,7 @@ export async function vordruckeAbgleichen(db: Db, register: Modulregister, holen
     try { ({ felder, seiten } = (await (await dienst('/formular/felder', { inhalt: pdf.toString('base64') }, 120000)).json()) as { felder: unknown[]; seiten: unknown[] }); } catch { /* ohne Felder: platzieren */ }
     mkdirSync(ordner(), { recursive: true });
     if (!existsSync(datei(sha))) writeFileSync(datei(sha), pdf);
-    const werte = { land: NRW, nr: a.nr || nrRaten(a.titel, a.url), titel: a.titel.slice(0, 200), url: a.url, schluessel: a.schluessel, dateiname: a.url.split('/').pop()!.slice(0, 200),
+    const werte = { land, nr: a.nr || nrRaten(a.titel, a.url), titel: a.titel.slice(0, 200), url: a.url, schluessel: a.schluessel, dateiname: a.url.split('/').pop()!.slice(0, 200),
       datei: sha, felder: JSON.stringify(felder), seiten: JSON.stringify(seiten), fassung };
     if (!x) { befehle.push({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'vordrucke', objekt: 'vordruck', art: 'anlegen', objektId: randomUUID(), werte: { ...werte, abgleich: erst ? 'aktuell' : 'neu' } }); if (!erst) erg.neu.push(a.nr || a.titel); }
     else { befehle.push({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'vordrucke', objekt: 'vordruck', art: 'aendern', objektId: x.id, werte: { ...werte, abgleich: x.abgleich === 'neu' ? 'neu' : 'geaendert' } }); erg.geaendert.push(a.nr || a.titel); }

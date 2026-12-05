@@ -2286,6 +2286,20 @@ test('Startseite als Raster (wie bisher): Vorgabe, Neues bei den Kacheln, versch
   assert.deepEqual(r.rasterLesen(JSON.stringify(r.zumSpeichern(L, ['a:x', 'a:x'], false)))!.weg, ['a:x']);
 });
 
+test('Startseite: Ordner (Wunsch 05.12.2026) – Vorschlag, hinein/heraus, Raster, speichern', async () => {
+  const r = await import('../src/module/verwaltung/startraster');
+  const ids = ['a:adressen', 'a:bautagebuch', 'a:dateien', 'a:ava', 'a:wiki', 'w:zutun'];
+  const O = r.ordnerVorschlag(ids);
+  assert.deepEqual(O.map((o) => [o.titel, o.apps]), [['Projekt', ['a:dateien', 'a:bautagebuch']]], 'nur Ordner mit mindestens zwei vorhandenen Apps');
+  assert.deepEqual(r.aufDemRaster(ids, O), ['a:adressen', 'a:ava', 'a:wiki', 'w:zutun', 'o:v1']);
+  const O2 = r.inOrdner(O, 'a:wiki', 'v1');
+  assert.deepEqual(O2[0]!.apps, ['a:dateien', 'a:bautagebuch', 'a:wiki']);
+  assert.deepEqual(r.inOrdner(r.inOrdner(r.inOrdner(O2, 'a:wiki', null), 'a:dateien', null), 'a:bautagebuch', null), [], 'ein leerer Ordner fällt weg');
+  const L = r.layout(null, r.aufDemRaster(ids, O), 'pc');
+  assert.deepEqual(L.find((t) => t.i === 'o:v1')!.w, 3, 'ein Ordner liegt wie eine App-Kachel');
+  assert.deepEqual(r.rasterLesen(JSON.stringify(r.zumSpeichern(L, [], true, O2)))!.ordner, O2);
+});
+
 test('Bietertextergänzung: im Langtext, im Ausdruck und in GAEB (TextComplement) hin und zurück', async () => {
   const t = await import('../src/kern/textergaenzung');
   const g = await import('../src/module/ava/gaeb');

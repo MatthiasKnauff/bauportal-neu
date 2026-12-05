@@ -5,7 +5,7 @@ import { For, Show, createMemo } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
 import { lvZeilen, maskeLesen, nummerieren, type LvZeile } from '../module/ava/lvbaum';
-import { abgleichen, quelleVon, teilplan, type Abgleich, type LvZeilePlan } from '../module/ava/lvplan';
+import { abgleichen, quelleVon, standVon, teilplan, type Abgleich, type LvZeilePlan } from '../module/ava/lvplan';
 import { MODELL, bauteileInsLv, modellCodes, gliederungLesen } from '../module/ava/modellplan';
 import { positionenGeholt, positionenZu } from './positionen';
 import { insLvArt, tuerenInsLv } from '../module/ava/tueren';
@@ -70,7 +70,7 @@ function lvBefehle(lv: Zeile, a: Abgleich): Vorlage[] {
     const zeile: LvZeile = { id, ebene: titel ? (ordnung.find((x) => x.id === titel)?.ebene ?? 0) + 1 : 0, titel: z.art === 'titel', oz: '', eltern: titel };
     if (vor) ordnung.splice(nach + 1, 0, zeile); else ordnung.push(zeile);
     schluessel.set(id, z.schluessel);
-    neuWerte.set(id, { projekt: lv.werte.projekt ?? null, lv: lv.id, art: z.art, kurztext: z.kurztext, langtext: z.langtext || null, menge: z.menge, einheit: z.einheit || null, quelle: z.schluessel, ...(z.katalog ? { katalog: z.katalog } : {}), ...(z.ep != null ? { ep: z.ep } : {}) });
+    neuWerte.set(id, { projekt: lv.werte.projekt ?? null, lv: lv.id, art: z.art, kurztext: z.kurztext, langtext: z.langtext || null, menge: z.menge, einheit: z.einheit || null, quelle: z.schluessel, quelle_stand: standVon(z), ...(z.katalog ? { katalog: z.katalog } : {}), ...(z.ep != null ? { ep: z.ep } : {}) });
   }
   const oz = nummerieren(ordnung, maskeLesen(lv.werte.oz_maske));
   const befehle: Vorlage[] = [...neuWerte].map(([id, w]) => ({ objekt: 'lv_position', art: 'anlegen' as const, objektId: id, werte: { ...w, oz: oz.get(id) ?? '' } }));
@@ -94,12 +94,18 @@ export const lvName = (lv: Zeile) => [lv.werte.nummer, lv.werte.name].filter(Boo
 export function lvAbgleichen(lv: Zeile, q: LvQuelle, gewaehlt?: Set<string>, davor: Vorlage[] = []): boolean {
   if (String(lv.werte.status ?? 'bearbeitung') !== 'bearbeitung') { hinweis(`Das LV ist ${lv.werte.status === 'versendet' ? 'versandt' : 'vergeben'} – Änderungen nach dem Versand gehen über einen Nachtrag.`, { art: 'fehler' }); return false; }
   if (q.bereit && !q.bereit()) { hinweis('Die Positionen aus der Positionsdatenbank werden noch geholt – bitte gleich noch einmal.'); return false; }
-  const a = lvAbgleich(lv, q, gewaehlt), b = lvBefehle(lv, a);
+  const { abgleich: a, befehle: b } = lvAbgleichBefehle(lv, q, gewaehlt);
   if (!b.length && !davor.length) { hinweis(`Das LV ist schon auf dem Stand ${q.titel}.`); return false; }
   ausfuehrenMehrere([...davor, ...b], `LV an ${q.titel} angleichen`);
   const pos = a.neu.filter((z) => z.art === 'normal').length;
   hinweis(`LV ${lvName(lv)}: ${pos} ${pos === 1 ? 'Position' : 'Positionen'} neu, ${a.aendern.length} angepasst${a.null.length ? `, ${a.null.length} auf Menge 0 (nicht mehr in ${q.titel})` : ''}.`);
   return true;
+}
+
+/** Die Befehle, die ein LV auf den Stand der Quelle bringen (mit `gewaehlt` kommen diese Zeilen dazu) – zum Bündeln mehrerer LVs in einem Schritt. */
+export function lvAbgleichBefehle(lv: Zeile, q: LvQuelle, gewaehlt?: Set<string>): { abgleich: Abgleich; befehle: Vorlage[] } {
+  const abgleich = lvAbgleich(lv, q, gewaehlt);
+  return { abgleich, befehle: lvBefehle(lv, abgleich) };
 }
 
 /** Wie viele Änderungen der Quelle noch nicht im LV sind. */

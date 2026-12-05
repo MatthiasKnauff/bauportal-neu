@@ -145,7 +145,8 @@ export const lvPosition: ObjektModell = {
     { name: 'neue_seite_nach', titel: 'Neue Seite nachher', art: 'ja_nein', kartenBreite: 3, gruppe: 'Druck' },
     { name: 'zuschlag_auf', titel: 'Zuschlag auf (Positionen)', art: 'text', verborgen: true },   // Kennungen „a,b,c“ – gewählt an der Karte (kern/lvarten.ts)
     { name: 'nachtrag', titel: 'Nachtrag', art: 'verweis', ziel: 'nachtrag', inListe: true, breite: 160, gruppe: 'Position' },   // leer: Position der Ausschreibung; mit Nachtrag: erst nach der Vergabe, nicht im Preisspiegel
-    { name: 'quelle', titel: 'Aus Liste oder Modell', art: 'text', verborgen: true },   // Schlüssel „Quelle|Gruppe|…“ (module/ava/lvplan.ts) – hält LV und Quelle abgleichbar
+    { name: 'quelle', titel: 'Aus Liste oder Modell', art: 'text', verborgen: true },
+    { name: 'quelle_stand', titel: 'Stand der Quelle bei der letzten Übernahme', art: 'text', verborgen: true },   // je Feld, was die Quelle zuletzt geliefert hat (module/ava/lvplan.ts standVon) – Änderungen im LV bleiben, bis ↩   // Schlüssel „Quelle|Gruppe|…“ (module/ava/lvplan.ts) – hält LV und Quelle abgleichbar
     { name: 'reihe', titel: 'Reihenfolge', art: 'zahl', verborgen: true },
     { name: 'kennung', titel: 'Kennung (GAEB)', art: 'text', verborgen: true },
   ],
@@ -476,7 +477,7 @@ export const ava: Beipackzettel = {
   zeichen: 'ausschreibung',
   spruenge: [{ titel: 'Kostenberechnung', modul: 'baukosten' }],   // wie bisher oben links: Kostenermittlung nach DIN 276 in der App Baukosten
   farbe: '#f08c00',
-  name: 'Ausschreibung',
+  name: 'Ausschreibung & Abrechnung',   // wie bisher (Wunsch 05.12.2026)
   version: '0.1.0',
   beschreibung: 'Leistungsverzeichnisse je Projekt, Angebote mit Preisspiegel und Vergabe, Rechnungen je Auftrag.',
   braucht: ['projekte', 'adressen', 'kataloge'],

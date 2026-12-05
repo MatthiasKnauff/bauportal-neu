@@ -8,6 +8,7 @@ import type { Feld, ObjektModell, Wert } from '../kern/modell';
 import { ausfuehren, lebende, rueckgaengig, sicht } from './unterbau/abgleich';
 import { modell, neueKennung } from './unterbau/api';
 import { FeldEingabe } from './baukasten/feld';
+import { ziehenAmFenster } from './unterbau/ziehen';
 
 /** Das gewählte Feld des Layouts – das Druckfenster hebt es im Blatt hervor. */
 export const [layoutWahl, setLayoutWahl] = createSignal<string | null>(null);
@@ -74,7 +75,7 @@ export function Layouteditor(p: { a: Ausdruck; m: ObjektModell; e: () => Einstel
       if (platz < liste.length) fluss.insertBefore(linie, liste[platz]!); else fluss.appendChild(linie);
     };
     const los = () => {
-      removeEventListener('pointermove', bewegen); removeEventListener('pointerup', los); linie.remove(); teil.classList.remove('zieht');
+      linie.remove(); teil.classList.remove('zieht');
       if (platz < 0) return;
       const reihe = teile().map((c) => c.getAttribute('data-stelle')!), alt = reihe.indexOf(teil.getAttribute('data-stelle')!);
       const neu = [...reihe]; neu.splice(alt, 1); neu.splice(platz > alt ? platz - 1 : platz, 0, reihe[alt]!);
@@ -84,7 +85,7 @@ export function Layouteditor(p: { a: Ausdruck; m: ObjektModell; e: () => Einstel
         aendern({ reihenfolge: [...neu, ...rest].join(',') }, 'Reihenfolge im Layout ändern');
       }
     };
-    addEventListener('pointermove', bewegen); addEventListener('pointerup', los);
+    ziehenAmFenster(bewegen, los);
   };
 
   // Im Blatt: anklicken wählt, ziehen verschiebt, an der Ecke ziehen ändert die Größe – erst beim Loslassen ein Befehl
@@ -112,11 +113,7 @@ export function Layouteditor(p: { a: Ausdruck; m: ObjektModell; e: () => Einstel
         if (neu.w !== undefined) el.style.width = `${neu.w}mm`;
         if (neu.h !== undefined && f.art !== 'linie') el.style.height = `${neu.h}mm`;
       };
-      const los = () => {
-        removeEventListener('pointermove', bewegen); removeEventListener('pointerup', los);
-        if (Object.entries(neu).some(([k, w]) => f[k as keyof Layoutfeld] !== w)) feldAendern(id, neu);
-      };
-      addEventListener('pointermove', bewegen); addEventListener('pointerup', los);
+      ziehenAmFenster(bewegen, () => { if (Object.entries(neu).some(([k, w]) => f[k as keyof Layoutfeld] !== w)) feldAendern(id, neu); });
     };
     p.blatt.addEventListener('pointerdown', unten);
     onCleanup(() => p.blatt.removeEventListener('pointerdown', unten));

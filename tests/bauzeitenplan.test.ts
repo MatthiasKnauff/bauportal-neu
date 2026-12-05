@@ -163,7 +163,7 @@ test('Planungsassistent: Empfehlung, Bauweise, Überbrücken, Dauern aus Mengen,
   // Dauer aus Menge: Bodenplatte mit echter Grundfläche aus dem Gebäudemodell
   const g = angabenAusGebaeude({ nutzung: 'efh', massnahme: 'neubau', wohnflaeche: 140, einheiten: 3, bgf: 200 } as never, [{ werte: { art: 'bodenplatte', menge: 100, einheit: 'm2' } }] as never, 2);
   assert.deepEqual([g.geb, g.mass, g.mengen?.gr, g.geschosse], ['ef', ['nb'], 100, 2]);
-  const m = assistent(kat, { ...g, takt: 'versetzt' })!;
+  const m = assistent(kat, { ...g, takt: 'versetzt', geschossweise: true })!;   // Rohbau je Geschoss nur auf Wunsch (seit 05.12.2026)
   assert.equal(m.dauer('grund'), 10, '100 m² ÷ 10 m²/Tag');
   // drei Einheiten im Takt: Maler der Einheit 2 wartet auf den Maler der Einheit 1, das Trocknen läuft überall zugleich
   const p = m.plan();
@@ -174,7 +174,7 @@ test('Planungsassistent: Empfehlung, Bauweise, Überbrücken, Dauern aus Mengen,
   const namen = p.zeilen.filter((z) => z.kennung.includes('mauer~')).map((z) => z.werte.name);
   assert.deepEqual(namen, ['Mauerwerk EG', 'Decke über EG (Stahlbeton)', 'Mauerwerk 1.OG', 'Decke über 1.OG (Stahlbeton)', 'Drempel und Giebel DG']);
   assert.ok(hat('grund@-1', 'mauer~w0@-1') && hat('mauer~w0@-1', 'mauer~d0@-1') && hat('mauer~d1@-1', 'mauer~w2@-1'), 'Kette Geschoss für Geschoss');
-  const st = assistent(kat, { ...g, dg: 'staffel', takt: 'versetzt' })!.plan().zeilen.filter((z) => z.kennung.includes('mauer~')).map((z) => z.werte.name);
+  const st = assistent(kat, { ...g, dg: 'staffel', takt: 'versetzt', geschossweise: true })!.plan().zeilen.filter((z) => z.kennung.includes('mauer~')).map((z) => z.werte.name);
   assert.deepEqual(st.slice(-3), ['Decke über 1.OG (Stahlbeton)', 'Mauerwerk Staffelgeschoss', 'Dachdecke über Staffelgeschoss'], 'Staffelgeschoss mit eigener Dachdecke');
   const am = assistent(kat, { ...g, takt: 'versetzt', geschossweise: false })!.plan();
   assert.ok(am.zeilen.some((z) => z.kennung === 'assistent:mauer@-1') && !am.zeilen.some((z) => z.kennung.includes('mauer~')), 'ausgeschaltet: ein Block');

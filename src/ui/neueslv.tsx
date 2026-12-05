@@ -3,6 +3,7 @@
 import { For, Show, createSignal } from 'solid-js';
 import { kostenWahl } from './baukosten';
 import { lvAbgleichen } from './lvquelle';
+import { ModellAufteilen, aufteilenAnlegen } from './modellaufteilen';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { gliederungText } from '../module/ava/modellplan';
 import type { Wert } from '../kern/modell';
@@ -14,12 +15,13 @@ import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 
-type Weg = 'leer' | 'datei' | 'kopie' | 'modell' | 'kosten';
+type Weg = 'leer' | 'datei' | 'kopie' | 'modell' | 'aufteilen' | 'kosten';
 const WEGE: { wert: Weg; titel: string; text: string }[] = [
   { wert: 'leer', titel: 'Leer anfangen', text: 'Positionen selbst schreiben oder aus einem anderen LV kopieren' },
   { wert: 'datei', titel: 'Aus einer Datei', text: 'GAEB (X83, X86, X81, auch GAEB 2000 P83 …), Excel/CSV oder PDF, Scan, Foto, Word – die Art erkennt das LV an der Endung' },
   { wert: 'kopie', titel: 'Kopie eines LV', text: 'auch aus anderen Projekten – ohne Preise' },
   { wert: 'modell', titel: 'Aus dem Gebäudemodell', text: 'Schichten der Aufbauten wählen – Mengen aus den Bauteilen' },
+  { wert: 'aufteilen', titel: 'Gebäudemodell auf mehrere LVs', text: 'ein LV pro Leistungsbereich – vorhandene LVs werden ergänzt' },
   { wert: 'kosten', titel: 'Aus der Kostenermittlung', text: 'Bauteile mit Mengen und Preisen als Schätzung' },
 ];
 const lvTitel = (l: Zeile) => [l.werte.nummer, l.werte.name].filter(Boolean).join(' · ');
@@ -43,8 +45,10 @@ export function NeuesLv(p: { projekt: string; onZu: () => void; onFertig: (lv: s
     const id = neueKennung(), werte = { projekt: p.projekt, nummer: nr().trim(), name: bez, gewerk: gewerk() ?? null, status: 'bearbeitung', kosten_gliederung: gliederungText(kw.gliederung()) };
     if (lvAbgleichen({ id, werte } as unknown as Zeile, kq, kq.alle(), [{ objekt: 'lv', art: 'anlegen', objektId: id, werte }])) { p.onZu(); p.onFertig(id, 'kosten'); }
   };
+  const auf = aufteilenAnlegen(p.projekt);
   const ok = () => {
     if (weg() === 'kosten') { ausKosten(); return; }
+    if (weg() === 'aufteilen') { const ids = auf.ausfuehren(); if (ids.length) { p.onZu(); p.onFertig(ids[0]!, 'aufteilen'); } return; }
     // aus einer Datei: erst lesen, dann das LV anlegen (ohne Bezeichnung heißt es wie die Datei); GAEB legt sein LV selbst an
     if (weg() === 'datei') { p.onZu(); neuesLvAusDatei(p.projekt, (datei) => { const id = anlegen(datei); if (id) p.onFertig(id, 'datei'); return id ? sicht.lv?.[id] : undefined; }); return; }
     const id = anlegen(); if (id) { const w = weg(); p.onZu(); p.onFertig(id, w); }
@@ -67,13 +71,13 @@ export function NeuesLv(p: { projekt: string; onZu: () => void; onFertig: (lv: s
   };
   return (
     <Dialog titel="Neues Leistungsverzeichnis" breit onAbbrechen={p.onZu}
-      knoepfe={<><button class="knopf" onClick={p.onZu}>Abbrechen</button><button class="knopf haupt" onClick={ok}>{weg() === 'datei' ? 'Datei wählen …' : 'Anlegen'}</button></>}>
+      knoepfe={<><button class="knopf" onClick={p.onZu}>Abbrechen</button><button class="knopf haupt" onClick={ok}>{weg() === 'datei' ? 'Datei wählen …' : weg() === 'aufteilen' ? 'Aufteilen' : 'Anlegen'}</button></>}>
       <div class="formular">
-        <div class="reihe neues-lv-kopf">
+        <Show when={weg() !== 'aufteilen'}><div class="reihe neues-lv-kopf">
           <label class="feld"><span>Bezeichnung</span><input value={name()} placeholder="z. B. Rohbauarbeiten, Trockenbau, Fliesen" onInput={(e) => setName(e.currentTarget.value)} /></label>
           <FeldEingabe feld={feld('gewerk')} wert={gewerk()} onWert={setGewerk} />
           <label class="feld neues-lv-nr"><span>Nr.</span><input value={nr()} onInput={(e) => setNr(e.currentTarget.value)} /></label>
-        </div>
+        </div></Show>
         <div class="neues-lv-wege" role="radiogroup" aria-label="Womit anfangen?">
           <span class="still-text">Womit anfangen?</span>
           <For each={WEGE}>{(w) => (
@@ -81,6 +85,7 @@ export function NeuesLv(p: { projekt: string; onZu: () => void; onFertig: (lv: s
               <b>{w.titel}</b><small>{w.wert === 'kosten' && !kv.length ? 'Für das Projekt gibt es noch keine Kostenermittlung' : w.text}</small></label>)}</For>
         </div>
         <Show when={weg() === 'kosten' && kv.length}><kw.Wahl /></Show>
+        <Show when={weg() === 'aufteilen'}><ModellAufteilen a={auf} projekt={p.projekt} /></Show>
         <Show when={weg() === 'kopie'}>
           <div class="reihe">
             <Auswahlliste titel="Projekt" wert={quellProjekt()} optionen={projekte().map((x) => ({ wert: x.id, titel: [x.werte.nummer, x.werte.name].filter(Boolean).join(' · ') }))} onWert={(w) => { setQuellProjekt(w); setQuelle(lvs()[0]?.id ?? ''); }} />

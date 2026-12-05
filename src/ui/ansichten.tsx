@@ -1,5 +1,8 @@
 // Ansichten der Module. Die Ansicht eines Objekts kommt von selbst (ObjektAnsicht: Baum, Tabelle, Detailkarte im Rahmen).
 // Hier steht nur, was ein Modul darüber hinaus zeigt – und was es an den Bausteinen über die Stellschrauben einstellt.
+import { VordruckQuellen } from './vordruckquellen';
+import type { Feld } from '../kern/modell';
+import { PositionKarte, preisHeute } from './positionkarte';
 import { raumbuchVorschlaege } from './raumbuch';
 import { ProjektFehlt } from './projektwahl';
 import { DoppelteDateien } from './dateidoppelt';
@@ -385,9 +388,10 @@ function KontaktSchriftverkehr(p: { kontakt: Zeile }) {
 function Einstellungsseite(p: { objekt: string; schluessel: string; zusatz?: () => JSX.Element }) {
   const m = () => modell(p.objekt);
   const z = () => sicht[p.objekt]?.[m().einzeln!];
-  // dazu, was das Objekt in jeder Karte bringt (ANPASSUNG.kartenZusatz, z. B. die Arbeitszeit je Wochentag)
+  // dazu, was das Objekt in jeder Karte bringt (ANPASSUNG.kartenZusatz, z. B. die Arbeitszeit je Wochentag); im Kopf der Titel der
+  // Einstellungen – nicht der Wert des Anzeigefelds (sonst stand z. B. „phase, variante, planart, lfd“ über den Plan-Einstellungen)
   const zusatz = (zeile: Zeile) => (p.zusatz || ANPASSUNG[p.objekt]?.kartenZusatz ? () => <>{p.zusatz?.()}{ANPASSUNG[p.objekt]?.kartenZusatz?.(zeile)}</> : undefined);
-  return <Rahmen schluessel={p.schluessel} inhalt={<section class="blatt frei"><Show when={z()} fallback={<p class="still-text">Wird geladen …</p>}>{(zeile) => <Detailkarte modell={m()} zeile={zeile()} zusatz={zusatz(zeile())} />}</Show></section>} />;
+  return <Rahmen schluessel={p.schluessel} inhalt={<section class="blatt frei"><Show when={z()} fallback={<p class="still-text">Wird geladen …</p>}>{(zeile) => <Detailkarte modell={m()} zeile={zeile()} zusatz={zusatz(zeile())} kopfTitel={() => m().titel} />}</Show></section>} />;
 }
 const Buero = () => <Einstellungsseite objekt="buero" schluessel="verwaltung.buero" zusatz={() => <><BueroDatei name="logo" /><BueroDatei name="briefbogen" /><BueroStempel /></>} />;
 
@@ -408,6 +412,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
   eigene_position: { kartenZusatz: (z) => <EigenePreise zeile={z} /> },
   importposition: { kartenZusatz: (z) => <EigenePreise zeile={z} katalog /> },
   katalogposition: { kartenZusatz: (z) => <EigenePreise zeile={z} katalog={!String(z.id).startsWith('eigene_position:')} /> },
+  bauantrag_einstellung: { kartenZusatz: (z) => <VordruckQuellen zeile={z} /> },
   // Zu-tun-Regeln: worum es geht und was die Schwelle bedeutet (die Liste der Regeln steht im Programm – nichts anlegen)
   zutun_regel: { kartenZusatz: (z) => { const r = ZUTUN_REGELN.find((x) => x.key === z.werte.regel); return <Show when={r}>{(x) => <p class="still-text">{x().text}{x().schwelle ? ` · Schwelle: ${x().schwelle!.titel} (${x().schwelle!.einheit}, ab Werk ${x().schwelle!.wert})` : ' · ohne Schwelle'}</p>}</Show>; } },
   importkatalog: { kartenZusatz: (z) => <Show when={darf('importkatalog', 'schreiben')}><ImportKatalogKarte katalog={z} /></Show> },
@@ -459,7 +464,9 @@ const ANPASSUNG: Record<string, Anpassung> = {
   ws_katalog: WS_KATALOG,
   nachricht: { kartenZusatz: (z) => <NachrichtAnhaenge nachricht={z} /> },
   // Fehler & Fragen: das Bildschirmfoto der Meldung (verkleinert, nur für den Bereich „System“)
-  meldung: { kartenZusatz: (z) => <Show when={z.werte.bild === true}><img class="meldung-bild" src={`/api/meldung/${z.id}/bild`} alt="Bildschirmfoto zur Meldung" /></Show> },
+  // Fehler & Fragen: der Eingang für „?“ → „Fehler melden“ / „Frage stellen“ – angelegt wird dort, nicht hier (ohne „Neu“); leer erklärt die Seite sich selbst
+  meldung: { kartenZusatz: (z) => <Show when={z.werte.bild === true}><img class="meldung-bild" src={`/api/meldung/${z.id}/bild`} alt="Bildschirmfoto zur Meldung" /></Show>, ohneNeu: true,
+    leer: () => <div class="leer-seite"><h2>Noch nichts gemeldet</h2><p class="still-text">Hier kommt an, was jemand im Bauportal oben über „?“ → „Fehler melden“ oder „Frage stellen“ schickt – mit Bildschirmfoto und den Angaben, wo es passiert ist (App, Projekt, Browser). Eine Antwort hier sieht, wer gefragt hat, unter seinen Fragen am „?“. Links nach Stand gegliedert: neu, in Arbeit, beantwortet, erledigt.</p></div> },
   // Ausschreibung: Summen in den Karten
   lv: { kartenOben: (z) => <><WikiHinweis worte={() => [z.werte.name, verweisname('gewerk', String(z.werte.gewerk ?? '')),
     ...lebende('lv_position').filter((q) => q.werte.lv === z.id && q.werte.art === 'titel').map((q) => q.werte.kurztext)]} /><LvUeberblick lv={z} /></>, kartenEinschub: { vergabenummer: (z) => <VergabenummerVorschlag lv={z} /> } },
@@ -740,23 +747,23 @@ function ProjektAnsicht(p: { modul: Beipackzettel; ansicht: Ansicht }) {
   const umfangMoeglich = !bereich && !anpassung(m.name, schluessel).mitte && !anpassung(m.name, schluessel).fest;   // mit festem Zusammenhang (z. B. eine Türliste) nur im Projekt
   const [alle, setAlle] = createSignal(umfangMoeglich && holenText(`bp.umfang.${schluessel}`) === 'alle');
   const umfang = (a: boolean) => { setAlle(a); merkenText(`bp.umfang.${schluessel}`, a ? 'alle' : 'projekt'); };
+  // oben in der Gliederung links (wie „dieses LV · Projekt · alle Projekte“ in der Ausschreibung), nicht frei über dem Rahmen
   const umfangLeiste = () => (
     <div class="umfang-leiste">
-      <div class="auswahl" role="radiogroup" aria-label="Umfang">
+      <div class="auswahl klein" role="radiogroup" aria-label="Umfang" title={alle() ? 'Gegliedert nach Projekt – du siehst die Projekte, in denen du mitarbeitest.' : undefined}>
         <button type="button" role="radio" aria-checked={!alle()} classList={{ aktiv: !alle() }} disabled={!projekt()} onClick={() => umfang(false)}>Dieses Projekt</button>
         <button type="button" role="radio" aria-checked={alle()} classList={{ aktiv: alle() }} onClick={() => umfang(true)}>Alle Projekte</button>
       </div>
-      <Show when={alle()}><span class="still-text klein-text">Gegliedert nach Projekt – du siehst die Projekte, in denen du mitarbeitest.</span></Show>
     </div>
   );
   return (
     <Show when={!alle()} fallback={
-      <ObjektAnsicht schluessel={`${schluessel}.alle`} modell={m} baum={[m.projektFeld!, ...(p.ansicht.baum ?? [])]} anpassung={anpassung(m.name, schluessel)} unterMenue={umfangLeiste()}
+      <ObjektAnsicht schluessel={`${schluessel}.alle`} modell={m} baum={[m.projektFeld!, ...(p.ansicht.baum ?? [])]} anpassung={anpassung(m.name, schluessel)} linksOben={umfangLeiste}
         fest={() => ({ ...p.ansicht.filter })} />}>
-    <Show when={projekt()} fallback={<Rahmen schluessel={schluessel} unterMenue={umfangMoeglich ? umfangLeiste() : undefined} inhalt={<ProjektFehlt />} />}>
+    <Show when={projekt()} fallback={<Rahmen schluessel={schluessel} linksOben={umfangMoeglich ? umfangLeiste : undefined} inhalt={<ProjektFehlt />} />}>
       <Show when={!bereich || aktiv()} fallback={<Rahmen schluessel={schluessel} unterMenue={versionen_!.Dialoge()} linksOben={linksOben}
         inhalt={leerAnlegen()} />}>
-        <ObjektAnsicht schluessel={schluessel} modell={m} baum={p.ansicht.baum} linksFilter={p.ansicht.linksFilter} suchArten={p.ansicht.suchArten} anpassung={anpassung(m.name, schluessel)} unterMenue={bereich ? versionen_!.Dialoge() : umfangMoeglich ? umfangLeiste() : undefined} linksOben={appOben || versionen_ ? linksOben : undefined}
+        <ObjektAnsicht schluessel={schluessel} modell={m} baum={p.ansicht.baum} linksFilter={p.ansicht.linksFilter} suchArten={p.ansicht.suchArten} anpassung={anpassung(m.name, schluessel)} unterMenue={bereich ? versionen_!.Dialoge() : undefined} linksOben={appOben || versionen_ || umfangMoeglich ? () => <>{linksOben()}{umfangMoeglich ? umfangLeiste() : null}</> : undefined}
           fest={() => ({ [m.projektFeld!]: projekt()!.id, ...(bereich ? { version: aktiv()!.id } : {}), ...p.ansicht.filter })} />
       </Show>
     </Show>
@@ -777,8 +784,13 @@ export function AnsichtZeigen(p: { modul: Beipackzettel; ansicht: Ansicht }) {
     const verbund = !!p.modul.nachschlagen!.find((n) => n.name === nn)?.verbund;
     return <Nachschlagen schluessel={`${p.modul.id}.${p.ansicht.id}`} nachschlag={p.modul.nachschlagen!.find((n) => n.name === nn)!}
       knoepfe={[...(verbund ? baudatenKnoepfe(nn) : []), ...(ANSICHT_ANPASSUNG[`${p.modul.id}.${p.ansicht.id}`]?.knoepfe?.({}) ?? [])]}
-      {...(verbund ? { filtern: true, baumTitel: 'Kataloge', alleTitel: 'Alle Kataloge', linksUnten: <PreiseLinks />, linksZuerst: true } : {})}
-      zusatz={mitKorb ? (z) => <><KorbKnopf quelle={nn} zeile={z} />{zusatz?.(z)}</> : zusatz} {...(mitKorb ? korbStellschrauben(nn) : {})} />;
+      {...(verbund ? { filtern: true, baumTitel: 'Kataloge', alleTitel: 'Alle Kataloge', linksUnten: <PreiseLinks />, linksZuerst: true,
+        suchHinweis: 'z. B. „Kalksand 17,5“, „Fliesen 60x60“, „Wärmepumpe“ oder Code', zuletzt: true,
+        // die Karte wie bisher (Kacheln tief · mittel · hoch, Langtext, Knöpfe, Kalkulation), darunter die eigenen Preise
+        karte: (z: Zeile, fav: { an: boolean; umschalten?: () => void }) => <PositionKarte zeile={z} quelle={nn} favorit={fav} />,
+        // EP wie bisher: der Preis heute (Baupreisindex und Regionalfaktor)
+        zelle: (f: Feld, z: Zeile) => (f.name === 'ep_mittel' ? <span class="zahl">{preisHeute(z.werte)}</span> : undefined) } : {})}
+      zusatz={verbund ? (z) => <EigenePreise zeile={z} katalog={!String(z.id).startsWith('eigene_position:')} ohneHeute /> : mitKorb ? (z) => <><KorbKnopf quelle={nn} zeile={z} />{zusatz?.(z)}</> : zusatz} {...(mitKorb ? korbStellschrauben(nn) : {})} />;
   }
   return <ObjektAnsicht schluessel={`${p.modul.id}.${p.ansicht.id}`} modell={modell(p.ansicht.objekt!)} baum={p.ansicht.baum} linksFilter={p.ansicht.linksFilter} suchArten={p.ansicht.suchArten} anpassung={anpassung(p.ansicht.objekt!, `${p.modul.id}.${p.ansicht.id}`)} fest={p.ansicht.filter ? () => p.ansicht.filter! : undefined} />;
 }

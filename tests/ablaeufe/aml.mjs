@@ -8,7 +8,7 @@ a.on('pageerror', (e) => fehler.push('JS: ' + e.message));
 await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 writeFileSync('/tmp/pruef/aufmass.csv', 'Aufmaß Malerarbeiten;;\nPos.;Bezeichnung;Menge\n1.10;Wand Nord;100\n1.10;Wand Süd;120,5\n01.0020;Decke;80\n99.99;Unbekannt;3\n');
-await zu(a, 'Ausschreibung');
+await zu(a, 'Ausschreibung & Abrechnung');
 await a.getByRole('tab', { name: 'Aufmaßprüfung' }).click();
 await a.locator('.lvt-lv', { hasText: 'Malerarbeiten' }).first().click(); await a.locator('.am-einlesen').waitFor();
 const firmaVon = async (oz) => (await a.locator('.lvt-zeilen .lvt-zeile[data-id]', { hasText: oz }).first().locator('.lvt-zelle[data-spalte="firma"]').innerText()).trim();

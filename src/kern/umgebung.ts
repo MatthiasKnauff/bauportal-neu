@@ -129,3 +129,27 @@ export function inModell(teile: UmgebungsTeil[], punkt: { e: number; n: number }
     return { ...t, v };
   });
 }
+
+/** Gebäudehöhen für die Karte (Wunsch 05.12.2026: die Nachbarn aus dem 3D-Gebäudemodell auch in der App „Karte“): je Gebäude bzw.
+ *  Gebäudeteil die Grundfläche in UTM 32 (m) und die Höhe vom tiefsten Punkt der Grundfläche bis zum höchsten Punkt (First). */
+export interface GebaeudeHoehe { k: string; ring: [number, number][]; hoehe: number }
+export function hoehenAus(j: CityJson): GebaeudeHoehe[] {
+  const t = j.transform ?? { scale: [1, 1, 1], translate: [0, 0, 0] };
+  const pkt = j.vertices.map((v) => { const u = utm32(v[1]! * t.scale[1]! + t.translate[1]!, v[0]! * t.scale[0]! + t.translate[0]!);
+    return [Math.round(u.e * 100) / 100, Math.round(u.n * 100) / 100, v[2]! * t.scale[2]! + t.translate[2]!] as Punkt3; });
+  const aus: GebaeudeHoehe[] = [];
+  for (const [id, o] of Object.entries(j.CityObjects)) for (const g of o.geometry ?? []) {
+    const b = g.boundaries as unknown[];
+    const f: number[][] = g.type === 'Solid' ? (b as number[][][][]).flatMap((h) => h.map((x) => x[0]!)) : g.type === 'MultiSolid' || g.type === 'CompositeSolid'
+      ? (b as number[][][][][]).flatMap((s) => s.flatMap((h) => h.map((x) => x[0]!))) : (b as number[][][]).map((x) => x[0]!);
+    const werte = g.semantics?.values as unknown;
+    const art = (i: number) => { const v = Array.isArray(werte) ? (Array.isArray(werte[0]) ? (werte[0] as (number | null)[])[i] : (werte as (number | null)[])[i]) : null; return v == null ? '' : g.semantics!.surfaces[v]?.type ?? ''; };
+    // Grundfläche: laut Angabe (GroundSurface), sonst die Flächen ganz unten
+    const z0 = Math.min(...f.flat().map((x) => pkt[x]![2])), sem = f.filter((_, i) => art(i) === 'GroundSurface');
+    const boden = sem.length ? sem : f.filter((r) => r.every((x) => pkt[x]![2] - z0 < 0.05));
+    if (!boden.length) continue;
+    const alle = f.flat(), oben = Math.max(...alle.map((x) => pkt[x]![2])), unten = Math.min(...boden.flat().map((x) => pkt[x]![2]));
+    boden.forEach((r, n) => aus.push({ k: `${id}:${n}`, ring: r.map((x) => [pkt[x]![0], pkt[x]![1]] as [number, number]), hoehe: Math.round((oben - unten) * 10) / 10 }));
+  }
+  return aus;
+}

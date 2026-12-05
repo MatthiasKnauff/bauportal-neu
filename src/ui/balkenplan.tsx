@@ -99,8 +99,11 @@ export function Balkenplan(p: Mitte) {
   const [zoom, setZoom] = createSignal<number>(holen('bzp.zoom', 2));
   const [pfeile, setPfeile] = createSignal<'markiert' | 'alle' | 'kritisch' | 'keine'>(holen('bzp.pfeile', 'markiert'));
   const [kritisch, setKritisch] = createSignal<boolean>(holen('bzp.kritisch', true));
+  // Planung und Ingenieurleistungen ausblenden (Wunsch 05.12.2026) – nur die Ansicht, gerechnet wird mit allen
+  const [planungZeigen, setPlanungZeigen] = createSignal<boolean>(holen('bzp.planung', true));
+  const istPlanung = (v: Zeile) => /planung/i.test(String(v.werte.abschnitt ?? '')) || (/^Ingenieur:in \/ Planung$/.test(String(v.werte.name ?? '')));
   const [autom, setAutom] = createSignal<boolean>(holen('bzp.autom', true));
-  createEffect(() => { merken('bzp.zoom', zoom()); merken('bzp.pfeile', pfeile()); merken('bzp.kritisch', kritisch()); merken('bzp.autom', autom()); });
+  createEffect(() => { merken('bzp.zoom', zoom()); merken('bzp.pfeile', pfeile()); merken('bzp.kritisch', kritisch()); merken('bzp.planung', planungZeigen()); merken('bzp.autom', autom()); });
   const px = () => ZOOM[zoom()] ?? 12;
   // Darstellung wie bisher (je Gerät gemerkt): Beschriftung der Balken links · im Balken · rechts, Dauer der Gruppen, Zeilen,
   // beim Löschen fragen (Gesamtzeit verkürzen oder die Dauer auf eine Hauptleistung umlegen)
@@ -163,6 +166,7 @@ export function Balkenplan(p: Mitte) {
     { titel: 'Heute', zeichen: 'kalender', gruppe: 'Ansicht', tun: () => zumTag(tagAus(heuteIso()), 0.3) },
     { titel: 'Zur Leistung', zeichen: 'zielen', gruppe: 'Ansicht', gesperrt: !markiert(), tun: zurLeistung },
     { titel: 'Krit. Weg', zeichen: 'kritisch', gruppe: 'Ansicht', an: kritisch(), tun: () => setKritisch(!kritisch()) },
+    ...(vorgaenge().some(istPlanung) ? [{ titel: 'Planung', zeichen: 'liste', gruppe: 'Ansicht', an: planungZeigen(), tun: () => setPlanungZeigen(!planungZeigen()) }] : []),
     ...(sollJetzt() ? [{ titel: 'Soll', zeichen: 'version', gruppe: 'Ansicht', an: !sollAus(), tun: () => setSollAus(!sollAus()) }] : []),
     { titel: 'Darstellung', zeichen: 'pfeile', gruppe: 'Ansicht', tun: () => setDarstellung(true) },
     { titel: 'Export', zeichen: 'export', gruppe: 'Datei', rechts: true, tun: (e) => austauschMenue(e) },
@@ -249,6 +253,7 @@ export function Balkenplan(p: Mitte) {
     const gefiltert = p.zeilen().length !== p.alle().length ? new Set(p.zeilen().map((x) => x.id)) : null;
     return vorgaenge().filter((v) => {
       if (gefiltert && !gefiltert.has(v.id)) return false;
+      if (!planungZeigen() && istPlanung(v)) return false;
       for (let e = t.get(v.id)?.eltern; e; e = t.get(e)?.eltern) if (zuSet.has(e)) return false;
       return true;
     });

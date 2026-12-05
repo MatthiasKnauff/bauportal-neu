@@ -34,7 +34,8 @@ export function wsDaten(projekt: () => string, version: () => string) {
     bauteile: lebende('ws_bauteil').filter((b) => b.werte.version === version()),
     schichten: (a) => lebende('aufbau_schicht').filter((s) => s.werte.aufbau === a).map((s) => s.werte),
     baustoff: (id) => (id ? sicht.baustoff?.[String(id)]?.werte : undefined),
-    modellFlaeche: (a) => { const b = lebende('bauteil').filter((x) => x.werte.aufbau === a && String(x.werte.einheit ?? 'm2') === 'm2'); return b.length ? b.reduce((s, x) => s + (Number(x.werte.menge) || 0), 0) : null; },
+    modellFlaeche: (a0) => { const a = String(sicht.aufbau?.[a0]?.werte.ursprung || a0);   // Arbeitsstand: die Fläche der Bauteile des Modell-Aufbaus
+      const b = lebende('bauteil').filter((x) => x.werte.aufbau === a && String(x.werte.einheit ?? 'm2') === 'm2'); return b.length ? b.reduce((s, x) => s + (Number(x.werte.menge) || 0), 0) : null; },
     aufbauName: (a) => String(sicht.aufbau?.[a]?.werte.name ?? ''),
   });
   const liste = createMemo(() => zeilen(nachweis()?.werte, daten()));
@@ -221,6 +222,33 @@ function KatalogSchichten(p: { k: Zeile }) {
         <td>{x.gefach_baustoff ? `${stoffName(x.gefach_baustoff)} ${de(Number(x.gefach_breite) || 0, 1)}/${de(Number(x.gefach_abstand) || 0, 1)} cm` : ''}</td></tr>}</For></tbody></table>;
 }
 
+// Arbeitsstand im Wärmeschutz (Wunsch 05.12.2026): Schichten ändern sich hier erst in einer Kopie des Aufbaus (Feld „ursprung“ – kein
+// Bauteil des Modells zeigt darauf, darum nicht in Kosten und LV; Liste und Auswahl im Modell lassen sie weg); ↩ gibt sie ins Gebäudemodell
+// zurück – dann rechnen Kosten und Ausschreibung damit.
+const BAUPHYSIK = ['material', 'dicke', 'baustoff', 'lambda', 'mu', 'sd', 'gefach_baustoff', 'gefach_breite', 'gefach_abstand', 'gefach_flucht'];
+const schichtenVon = (a: string) => lebende('aufbau_schicht').filter((x) => x.werte.aufbau === a).sort((x, y) => Number(x.werte.reihe ?? 0) - Number(y.werte.reihe ?? 0));
+function arbeitsstand(b: Zeile, a: Zeile) {
+  const id = neueKennung();   // in der Version des Modells (Versionen gehören zu ihrem Bereich) – Liste und Auswahl im Modell zeigen sie nicht (ursprung)
+  ausfuehrenMehrere([{ objekt: 'aufbau', art: 'anlegen', objektId: id, werte: { ...a.werte, ursprung: a.id } },
+    ...schichtenVon(a.id).map((s) => ({ objekt: 'aufbau_schicht', art: 'anlegen' as const, objektId: neueKennung(), werte: { ...s.werte, aufbau: id } })),
+    { objekt: 'ws_bauteil', art: 'aendern', objektId: b.id, werte: { aufbau: id } }], `Schichten von „${String(a.werte.name ?? '')}“ im Wärmeschutz ändern`);
+}
+/** ↩ (zurueck) bzw. verwerfen: das Bauteil zeigt wieder auf den Aufbau des Modells, die Kopie geht weg. */
+function arbeitsstandEnde(b: Zeile, k: Zeile, zurueck: boolean) {
+  const ur = String(k.werte.ursprung), alt = schichtenVon(ur), neu = schichtenVon(k.id), befehle: Parameters<typeof ausfuehrenMehrere>[0] = [];
+  if (zurueck) {
+    neu.forEach((s, i) => {
+      const w = Object.fromEntries(BAUPHYSIK.map((f) => [f, s.werte[f] ?? null]));
+      if (alt[i]) { const d = Object.fromEntries(Object.entries(w).filter(([f, v]) => (alt[i]!.werte[f] ?? null) !== v)); if (Object.keys(d).length) befehle.push({ objekt: 'aufbau_schicht', art: 'aendern', objektId: alt[i]!.id, werte: d }); }
+      else befehle.push({ objekt: 'aufbau_schicht', art: 'anlegen', objektId: neueKennung(), werte: { ...s.werte, projekt: sicht.aufbau?.[ur]?.werte.projekt ?? null, version: sicht.aufbau?.[ur]?.werte.version ?? null, aufbau: ur } });
+    });
+    alt.slice(neu.length).forEach((s) => befehle.push({ objekt: 'aufbau_schicht', art: 'loeschen', objektId: s.id }));
+  }
+  befehle.push({ objekt: 'ws_bauteil', art: 'aendern', objektId: b.id, werte: { aufbau: ur } }, ...neu.map((s) => ({ objekt: 'aufbau_schicht', art: 'loeschen' as const, objektId: s.id })), { objekt: 'aufbau', art: 'loeschen', objektId: k.id });
+  ausfuehrenMehrere(befehle, zurueck ? `Schichten von „${String(k.werte.name ?? '')}“ ins Gebäudemodell` : 'Arbeitsstand im Wärmeschutz verworfen');
+  if (zurueck) hinweis('Ins Gebäudemodell übernommen – Kosten und Ausschreibung rechnen jetzt damit.');
+}
+
 function BauteilBauphysik(p: { b: Zeile }) {
   const d = wsDaten(() => String(p.b.werte.projekt ?? ''), () => String(p.b.werte.version ?? ''));
   const z = () => d.zeilen().find((x) => x.id === p.b.id);
@@ -231,12 +259,17 @@ function BauteilBauphysik(p: { b: Zeile }) {
       <Show when={!ohneSchichten(x().typ)}>
         <Show when={aufbau() && !aufbau()!.geloescht ? aufbau() : undefined} fallback={<p class="still-text">Oben einen Aufbau aus dem Gebäudemodell wählen{schreiben() ? ' oder ' : '.'}<Show when={schreiben()}><button type="button" class="knopf klein" onClick={() => aufbauAnlegen(p.b)}>Neuer Aufbau</button> oder <span class="ws-muster"><VorlageWahl b={p.b} /></span></Show></p>}>
           {(a) => <>
-            <Unterliste titel="Schichten (wie im Plan: außen → innen, Decken oben → unten)" objekt="aufbau_schicht" fest={{ projekt: a().werte.projekt ?? null, version: a().werte.version ?? null, aufbau: a().id }}
+            <Unterliste titel="Schichten (wie im Plan: außen → innen, Decken oben → unten)" objekt="aufbau_schicht" fest={{ projekt: a().werte.projekt ?? null, version: a().werte.version ?? null, aufbau: a().id }} nurLesen={!a().werte.ursprung}
               haupt="material" neben={['dicke', 'baustoff', 'lambda', 'mu']} platzhalter="Schicht eingeben und Enter"
               zusatz={(s) => <button type="button" class="knopf klein still" title="Gefach (Sparren, Ständer, Balken): zweiter Baustoff mit Breite und Abstand"
                 onClick={() => karteOeffnen({ objekt: 'aufbau_schicht', id: s.id, titel: `Gefach – ${String(s.werte.material || 'Schicht')}`, nurGruppen: ['Gefach'] })}>{s.werte.gefach_baustoff ? 'Gefach ✓' : 'Gefach …'}</button>} />
-            <p class="still-text klein-text">Der Aufbau „{String(a().werte.name ?? '')}“ gehört zum Gebäudemodell – geänderte Schichten gelten überall, wo er verwendet wird (Kosten, Ausschreibung).
-              <Show when={darf('ws_katalog', 'schreiben')}> <button type="button" class="knopf klein still" onClick={() => inDenKatalog(p.b, a())}>In den Bauteilkatalog …</button></Show></p>
+            <Show when={a().werte.ursprung} fallback={<p class="still-text klein-text">Der Aufbau „{String(a().werte.name ?? '')}“ kommt aus dem Gebäudemodell.
+                <Show when={schreiben()}> <button type="button" class="knopf klein" onClick={() => arbeitsstand(p.b, a())}>Schichten hier ändern</button></Show>
+                <Show when={darf('ws_katalog', 'schreiben')}> <button type="button" class="knopf klein still" onClick={() => inDenKatalog(p.b, a())}>In den Bauteilkatalog …</button></Show></p>}>
+              <p class="still-text klein-text">Arbeitsstand im Wärmeschutz – das Gebäudemodell (Kosten, Ausschreibung) ändert sich erst mit ↩.
+                <Show when={schreiben()}> <button type="button" class="knopf klein haupt" onClick={() => arbeitsstandEnde(p.b, a(), true)}>↩ Ins Gebäudemodell</button>
+                  <button type="button" class="knopf klein still" onClick={() => arbeitsstandEnde(p.b, a(), false)}>Verwerfen</button></Show></p>
+            </Show>
           </>}
         </Show>
       </Show>

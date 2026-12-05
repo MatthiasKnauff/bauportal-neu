@@ -7,7 +7,8 @@
 import { For, Show, createMemo } from 'solid-js';
 import { vorschlagsliste } from './vorschlagsliste';
 import { umkreisAus, umkreisText, type Umkreis } from '../../kern/umkreis';
-import { nichtWechseln, opWechseln, satz, wertText, wertWeg, gruppeWeg, wort, zwischenWechseln, type Bedingung } from '../../kern/filterbedingung';
+import { hat, nichtWechseln, opWechseln, satz, umschalten, werteIn, wertText, wertWeg, gruppeWeg, wort, zwischenWechseln, type Bedingung } from '../../kern/filterbedingung';
+import { Seitenliste, type SeitenAbschnitt } from './seitenliste';
 
 export interface FilterArt { key: string; titel: string; werte: (id: string) => string[]; wertTitel?: (w: string) => string; vorschlagen?: boolean;
   /** Entfernung des Eintrags zur Baustelle in km (null: unbekannt) – dann lässt sich „im Umkreis von 30 km“ filtern (Ort) */
@@ -15,6 +16,17 @@ export interface FilterArt { key: string; titel: string; werte: (id: string) => 
 
 const FARBEN = ['#3b6fd8', '#2e9b57', '#8a5cc9', '#d9822b', '#c94a4a', '#22918f', '#b8902a', '#5a6b7d'];
 const farbe = (arten: FilterArt[], key: string) => FARBEN[Math.max(0, arten.findIndex((a) => a.key === key)) % FARBEN.length];
+
+/** Links in einer Liste (z. B. Pläne, Dateien): die Filterkästen und darunter je Art ihre Werte zum Anklicken – Kennung „Art:Wert“;
+ *  ein Klick schaltet den Wert dazu bzw. weg, ein Wert unter NICHT steht durchgestrichen. Die Abschnitte kommen von der Liste. */
+export function FilterLinks(p: { bedingung: Bedingung; arten: FilterArt[]; onAendern: (b: Bedingung) => void; abschnitte: SeitenAbschnitt[] }) {
+  const teile = (id: string) => { const i = id.indexOf(':'); return [id.slice(0, i), id.slice(i + 1)] as const; };
+  return <>
+    <Filterkaesten bedingung={p.bedingung} arten={p.arten} onAendern={p.onAendern} />
+    <Seitenliste name="Filter" art="filter" abschnitte={p.abschnitte} aktiv={(id) => { const [k, w] = teile(id); return werteIn(p.bedingung, k).includes(w); }}
+      nicht={(id) => { const [k, w] = teile(id); return hat(p.bedingung, k, w) && !werteIn(p.bedingung, k).includes(w); }} onWahl={(id) => { const [k, w] = teile(id); p.onAendern(umschalten(p.bedingung, k, w)); }} />
+  </>;
+}
 
 export function Filterkaesten(p: { bedingung: Bedingung; arten: FilterArt[]; onAendern: (b: Bedingung) => void }) {
   const art = (key: string) => p.arten.find((a) => a.key === key);

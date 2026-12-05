@@ -23,7 +23,7 @@ await a.request.post(B + '/api/befehle', { data: { befehle: [
   { id: crypto.randomUUID(), gesehen: 0, objekt: 'lv', art: 'aendern', objektId: l1.id, werte: { abgabe: '2026-12-10', rueckmeldung_bis: '2026-12-01' } },
   { id: crypto.randomUUID(), gesehen: 0, objekt: 'lv', art: 'aendern', objektId: l2.id, werte: { abgabe: '2026-12-14', rueckmeldung_bis: '2026-12-01' } }] } });
 await a.waitForTimeout(800);
-await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click(); await a.waitForTimeout(600);
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click(); await a.waitForTimeout(600);
 await a.getByRole('tab', { name: 'Versand & Rücklauf' }).click(); await a.waitForTimeout(500);
 const name = (l) => [l.werte.nummer, l.werte.name].filter(Boolean).join(' ');
 await a.getByRole('checkbox', { name: `${name(l1)} mitverschicken` }).check();

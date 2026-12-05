@@ -4,6 +4,7 @@ import { createSignal } from 'solid-js';
 import { createStore } from 'solid-js/store';
 import type { Feld, ObjektModell } from '../../kern/modell';
 import { merken as speichern } from '../unterbau/speicher';
+import { ziehenAmFenster } from '../unterbau/ziehen';
 
 interface Stand { reihenfolge: string[]; aus: string[]; breiten: Record<string, number> }
 /** Was eine Spalte mindestens hat; „fest“ = lässt sich nicht ausblenden (z. B. Nr. und Leistung im Balkenplan). */
@@ -152,8 +153,7 @@ export function spaltenwahl<S extends Spaltenart>(schluessel: string, moeglich: 
       vorher?.(); kante = true;
       const start = e.clientX, b0 = this_.breite(spalte(n));
       const bewegt = (x: PointerEvent) => this_.setzeBreite(n, b0 + x.clientX - start, false);
-      const fertig = (x: PointerEvent) => { kante = false; this_.setzeBreite(n, b0 + x.clientX - start, true); removeEventListener('pointermove', bewegt); removeEventListener('pointerup', fertig); };
-      addEventListener('pointermove', bewegt); addEventListener('pointerup', fertig);
+      ziehenAmFenster(bewegt, (x) => { kante = false; this_.setzeBreite(n, b0 + x.clientX - start, true); });
     },
   };
   return this_;
@@ -203,8 +203,7 @@ export function spaltenZiehbar(schluessel: string) {
       const b = lies() ?? koepfe().map((th) => th.getBoundingClientRect().width), x0 = e.clientX, b0 = b[i]!;
       const setze = (x: number) => { b[i] = Math.max(32, Math.round(b0 + x - x0)); anwenden(b); };
       const bewegt = (x: PointerEvent) => setze(x.clientX);
-      const fertig = (x: PointerEvent) => { setze(x.clientX); speichern(k, b); removeEventListener('pointermove', bewegt); removeEventListener('pointerup', fertig); };
-      addEventListener('pointermove', bewegt); addEventListener('pointerup', fertig);
+      ziehenAmFenster(bewegt, (x) => { setze(x.clientX); speichern(k, b); });
     };
     const ausstatten = () => {
       koepfe().forEach((th, i) => {

@@ -15,7 +15,7 @@ const B1 = [{ objekt: 'lv', art: 'anlegen', objektId: lv2, werte: { projekt: pr,
   { objekt: 'lv_position', art: 'anlegen', objektId: crypto.randomUUID(), werte: { projekt: pr, lv: lv2, oz: '01', art: 'normal', kurztext: 'Wand', menge: 1, einheit: 'm2' } },
   { objekt: 'angebot', art: 'anlegen', objektId: an, werte: { projekt: pr, lv: lv2, bieter: k.id } }];
 await a.request.post(B + '/api/befehle', { data: { befehle: B1.map((b) => ({ id: crypto.randomUUID(), gesehen: 0, ...b })) } });
-await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click(); await a.waitForTimeout(600);
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click(); await a.waitForTimeout(600);
 await a.locator('.lvt-lv', { hasText: 'Prüf-LV Vergabe' }).first().click(); await a.waitForTimeout(600);
 const kopf = await a.locator('.ansicht-kopf').innerText();
 ok(/Abgabe\s*10\.12\.2026 10:00/.test(kopf) && /Bindefrist\s*15\.01\.2027/.test(kopf), 'Kopf: Abgabe mit Uhrzeit, Bindefrist');

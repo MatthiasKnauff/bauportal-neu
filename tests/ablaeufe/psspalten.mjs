@@ -11,7 +11,7 @@ const lv = S.lv.find((x) => !x.geloescht && /Maler/.test(x.werte.name)), firmen 
 const schon = new Set(S.angebot.filter((x) => !x.geloescht && x.werte.lv === lv.id).map((x) => x.werte.bieter));
 await a.request.post(B + '/api/befehle', { data: { befehle: firmen.filter((k) => !schon.has(k.id)).map((k) => ({ id: crypto.randomUUID(), gesehen: 0, objekt: 'angebot', art: 'anlegen', objektId: crypto.randomUUID(), werte: { projekt: lv.werte.projekt, lv: lv.id, bieter: k.id, eingang: '2026-12-01' } })) } });
 const oeffnen = async () => {
-  if (await a.locator('.st-raster').count()) { await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click(); await a.waitForTimeout(600); }
+  if (await a.locator('.st-raster').count()) { await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click(); await a.waitForTimeout(600); }
   await a.getByRole('tab', { name: 'Angebote & Preisspiegel' }).click(); await a.waitForTimeout(500);
   const r = a.locator('.lvt-lv:not(.offen)', { hasText: lv.werte.name }); if (await r.count()) await r.first().click(); await a.waitForTimeout(500);
 };

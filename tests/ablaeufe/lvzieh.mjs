@@ -14,7 +14,7 @@ await a.request.post(B + '/api/befehle', { data: { befehle: [{ objekt: 'lv', art
   ...[['01', 'titel', 'Erdarbeiten'], ['01.0010', 'normal', 'Aushub'], ['01.0020', 'normal', 'Verfüllen'], ['02', 'titel', 'Mauerwerk'], ['02.0010', 'normal', 'Wand 24']]
     .map(([oz, art, k]) => ({ objekt: 'lv_position', art: 'anlegen', objektId: crypto.randomUUID(), werte: { projekt: pr, lv: lv2, oz, art, kurztext: k, menge: art === 'titel' ? null : 1, einheit: art === 'titel' ? '' : 'm' } }))]
   .map((b) => ({ id: crypto.randomUUID(), gesehen: 0, ...b })) } });
-await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click(); await a.waitForTimeout(600);
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click(); await a.waitForTimeout(600);
 await a.locator('.lvt-lv', { hasText: 'Zieh-LV' }).first().click(); await a.waitForTimeout(600);
 const zeile = (t) => a.locator('.lvt-zeilen .lvt-zeile[data-id]', { hasText: t }).first();
 const ziehen = async (von, nach, unten = true, strg = false) => {

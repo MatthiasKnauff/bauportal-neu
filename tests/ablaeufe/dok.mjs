@@ -7,7 +7,7 @@ const a = await (await br.newContext({ viewport: { width: 1400, height: 900 } })
 a.on('pageerror', (e) => fehler.push('JS: ' + e.message));
 await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
-await zu(a, 'Ausschreibung'); await a.getByRole('tab', { name: 'Angebote & Preisspiegel' }).click();
+await zu(a, 'Ausschreibung & Abrechnung'); await a.getByRole('tab', { name: 'Angebote & Preisspiegel' }).click();
 const ziehen = async (datei, name) => {
   const dt = await a.evaluateHandle(([b, n]) => { const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], n, { type: 'application/pdf' })); return d; }, [readFileSync(datei).toString('base64'), name]);
   await a.dispatchEvent('main, .portal', 'dragenter', { dataTransfer: dt });

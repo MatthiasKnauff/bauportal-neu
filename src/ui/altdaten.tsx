@@ -1,6 +1,7 @@
 // Verwaltung → Übernahme: die Daten des bisherigen Bautagebuchs ins neue Bauportal holen. Am einfachsten holt das
 // Bauportal selbst: Es meldet sich am alten Bautagebuch an, holt den Export (Vorschau wie bei jeder Übernahme) und danach
 // die Fotos. Ohne Verbindung geht es weiter mit dem Export als Datei und den Fotos als Dateien.
+import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { For, Show, createResource, createSignal, onCleanup } from 'solid-js';
 import { Dialog } from './baukasten/dialog';
 import { Formular } from './baukasten/formular';
@@ -73,7 +74,7 @@ export function Altdaten() {
   };
   return (
     <Rahmen schluessel="verwaltung.uebernahme" inhalt={<section class="blatt frei">
-      <h2>Aus dem bisherigen Bautagebuch übernehmen</h2>
+      <Kartenrahmen label="Übernahme" titel="Aus dem bisherigen Bautagebuch übernehmen">
       <p class="still-text">Projekte, Kontakte, Berichte mit ihren Einträgen und Fotos. Das alte Bautagebuch bleibt dabei unverändert und läuft weiter. Die Übernahme lässt sich wiederholen: Sie ergänzt, was neu dazugekommen ist, und legt nichts doppelt an.</p>
       <div class="update-kasten">
         <h3>1. Daten</h3>
@@ -139,6 +140,7 @@ export function Altdaten() {
           <div class="reihe"><button class="knopf haupt" onClick={darstellung}>Benutzer übernehmen</button></div>
         </Show>
       </div>
+      </Kartenrahmen>
     </section>} />
   );
 }

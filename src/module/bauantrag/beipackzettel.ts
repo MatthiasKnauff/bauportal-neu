@@ -94,7 +94,9 @@ export const bauantragEinstellung: ObjektModell = {
   name: 'bauantrag_einstellung', titel: 'Einstellungen Bauantrag', titelMehrzahl: 'Einstellungen Bauantrag', anzeigeFeld: 'vordrucke_quelle', einzeln: BAUANTRAG_EINSTELLUNG_ID,
   rechte: { lesen: OHNE_GAST, schreiben: ['bueroleitung'], loeschen: [] },
   felder: [
-    { name: 'vordrucke_quelle', titel: 'Seite, von der die Vordrucke NRW geholt werden (leer: Architektenkammer NRW)', art: 'text', gruppe: 'Vordrucke aus dem Netz' },
+    // je Bundesland die Seite mit den Vordrucken (JSON { Land: Adresse }) – eingetragen in der Tabelle der Einstellungsseite (ui/vordruckquellen.tsx)
+    { name: 'vordrucke_quellen', titel: 'Vordrucke aus dem Netz je Bundesland', art: 'langtext', verborgen: true },
+    { name: 'vordrucke_quelle', titel: 'Seite der Vordrucke NRW (früher; jetzt in der Tabelle je Bundesland)', art: 'text', verborgen: true },
   ],
 };
 /** Angabe eines Vordrucks, die nicht aus dem Antrag kommt (wie bisher): einmal eingetragen, gilt sie in jedem Vordruck mit derselben

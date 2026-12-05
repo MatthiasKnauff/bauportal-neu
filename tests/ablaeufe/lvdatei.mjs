@@ -33,7 +33,7 @@ let S = await snap();
 const lv0 = S.lv.find((x) => !x.geloescht && /Maler/.test(x.werte.name)), pr = lv0.werte.projekt;
 const lv2 = crypto.randomUUID();
 await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'lv', art: 'anlegen', objektId: lv2, werte: { projekt: pr, nummer: '094', name: 'Prüf-LV Datei' } }] } });
-await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click(); await a.waitForTimeout(600);
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click(); await a.waitForTimeout(600);
 await a.locator('.lvt-lv', { hasText: 'Prüf-LV Datei' }).first().click(); await a.waitForTimeout(500);
 const [wahl] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Import' }).click()]);
 ok(await a.locator('.kontextmenue').count() === 0, 'Import: ein Knopf, gleich die Dateiwahl (Art nach der Endung)');

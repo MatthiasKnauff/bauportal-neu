@@ -48,3 +48,14 @@ test('Umgebung in Modellachsen: ohne Angaben Mitte auf dem Punkt, mit Nordrichtu
   const karte = { e: 361990, n: 5702000, h: 79, a: 0, b: 1, s: 1 };   // Ursprung 10 m westlich, Modell-x zeigt nach Norden, 1 m tiefer
   assert.deepEqual(inModell(t, { e: 362000, n: 5702000 }, 80, { karte }, umriss)[0]!.v, [0, -2000, 400], 'Karte: 20 m östlich des Ursprungs = −y');
 });
+
+test('Gebäudehöhen für die Karte: Grundfläche in UTM, Höhe vom Boden bis First – auch ohne Angabe der Flächenart', async () => {
+  const { hoehenAus } = await import('../src/kern/umgebung');
+  const v: number[][] = []; for (const z of [80, 88]) for (const [x, y] of [[0, 0], [1.4e-4, 0], [1.4e-4, 9e-5], [0, 9e-5]] as const) v.push([7.0116 + x, 51.4556 + y, z]);
+  const f = (...k: number[]) => [k];
+  const h = hoehenAus({ vertices: v, CityObjects: { n: { type: 'Building', geometry: [{ type: 'Solid', boundaries: [[f(0, 3, 2, 1), f(4, 5, 6, 7), f(0, 1, 5, 4), f(1, 2, 6, 5), f(2, 3, 7, 6), f(3, 0, 4, 7)]] }] } } });
+  assert.equal(h.length, 1);
+  assert.equal(h[0]!.hoehe, 8);
+  assert.equal(h[0]!.ring.length, 4);
+  assert.ok(h[0]!.ring.every(([e, n]) => e > 350000 && e < 370000 && n > 5690000 && n < 5710000), 'UTM 32');
+});

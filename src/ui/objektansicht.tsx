@@ -89,7 +89,7 @@ export function ObjektAnsicht(p: {
   const lebend = createMemo(() => {
     geaendert(m.name);
     const f = Object.entries(fest());
-    return untrack(() => Object.values(sicht[m.name] ?? {}).filter((z) => { const r = roh(z); return !r.geloescht && f.every(([k, w]) => r.werte[k] === w); }));
+    return untrack(() => Object.values(sicht[m.name] ?? {}).filter((z) => { const r = roh(z); return !r.geloescht && f.every(([k, w]) => (r.werte[k] ?? null) === w); }));   // null = leer (auch, wenn das Feld fehlt)
   });
   // Neu im gewählten Ast des Baums: bekommt dessen Werte (z. B. eine neue Position im gewählten LV) – abgelesen an einem Eintrag dort
   const ausAst = (): Werte => {

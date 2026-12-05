@@ -30,16 +30,20 @@ await a.getByRole('button', { name: /^Altbau \/ Denkmal/ }).click(); await a.wai
 const alt = await zahl(); console.log(`     Altbau: ${alt} in ${Date.now() - t0} ms`);
 ok(alt > 0 && alt < alle, `Altbau / Denkmal: ${alt} von ${alle}`);
 await a.getByRole('button', { name: /^Altbau \/ Denkmal/ }).click(); await a.waitForTimeout(1200);
-// Sortieren am Spaltenkopf (Mittelpreis): aufsteigend, dann absteigend – über alle, nicht nur die geladene Seite
-const kopf = a.locator('thead th').filter({ hasText: /^Mittel/ }).first();
+// Sortieren am Spaltenkopf (EP, der mittlere Preis): aufsteigend, dann absteigend – über alle, nicht nur die geladene Seite
+const kopf = a.locator('thead th').filter({ hasText: /^EP/ }).first();
 const titel = (await kopf.innerText()).trim();
 const spalte = await kopf.evaluate((th) => [...th.parentElement.children].indexOf(th));
-const preise = async () => (await a.locator(Z).evaluateAll((l, i) => l.slice(0, 6).map((tr) => tr.children[i]?.textContent?.trim() ?? ''), spalte)).map((t) => (t ? Number(t.replace(/\./g, '').replace(',', '.')) : NaN));
+const preise = async () => (await a.locator(Z).evaluateAll((l, i) => l.slice(0, 6).map((tr) => tr.children[i]?.textContent?.trim() ?? ''), spalte)).map((t) => (t && t !== '–' ? Number(t.replace(/[.\s€]/g, '').replace(',', '.')) : NaN));
 await kopf.click(); await a.waitForTimeout(1500);
 let p = await preise(); ok(p.every((x, i) => i === 0 || Number.isNaN(x) || Number.isNaN(p[i - 1]) || x >= p[i - 1]) && p.some((x) => !Number.isNaN(x)), `Sortiert nach „${titel}“ aufsteigend: ${p.join(' ')}`);
 await kopf.click(); await a.waitForTimeout(1500);
 p = await preise(); ok(p.every((x, i) => i === 0 || Number.isNaN(x) || Number.isNaN(p[i - 1]) || x <= p[i - 1]) && p[0] > 1000, `absteigend: ${p.join(' ')}`);
 await a.screenshot({ path: '/tmp/pruef/baudatenfav.png' });
+// Spaltenfilter mit Zahlenbereich (wie bisher „Preis von – bis“): „100 – 200“ in der Filterzeile unter EP
+// (die Haken-Spalte vorn reicht über beide Kopfzeilen – in der Filterzeile eine Zelle weniger)
+{ const f = a.locator('thead .filterzeile th').nth(spalte - 1).locator('input'); await f.fill('100 – 200'); await a.waitForTimeout(1500);
+  const q = await preise(); ok(q.length && q.every((x) => x >= 100 && x <= 200), `Filter EP „100 – 200“: ${q.join(' ')}`); await f.fill(''); await a.waitForTimeout(800); }
 // rechts wie überall: Heftzwecke statt × (Wunsch 03.12.2026)
 await a.locator('.platz-mitte ' + Z).nth(2).click(); await a.waitForTimeout(500);
 { const k = a.locator('.platz-rechts .karte').first();

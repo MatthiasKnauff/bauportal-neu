@@ -1,5 +1,6 @@
 // Verwaltung → Updates: welche Programmversion läuft und was die neueste Freigabe ist; darunter die Kataloge aus dem
 // Katalog-Kanal – aktualisieren auf Knopfdruck, mit derselben Vorschau wie bei IFC und Assistent.
+import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { For, Show, createResource } from 'solid-js';
 import { ruf } from './unterbau/api';
 import { Rahmen } from './baukasten/rahmen';
@@ -26,8 +27,7 @@ export function Updates() {
   return (
     <Rahmen schluessel="verwaltung.updates" inhalt={<section class="blatt frei">
       <Show when={z()} fallback={<p class="still-text">{z.error ? (z.error as Error).message : 'Updates werden abgefragt …'}</p>}>{(s) => (<>
-        <h2>Programm</h2>
-        <div class="update-kasten">
+        <Kartenrahmen label="Programm" titel="Programm"><div class="update-kasten">
           {(() => { const p = s().programm; const n = p.neueste;
             const test = p.umgebung === 'test';
             return (<>
@@ -41,8 +41,8 @@ export function Updates() {
                   <Show when={n.wert.text}><p class="update-text">{n.wert.text}</p></Show>
                 </>}
             </>); })()}
-        </div>
-        <h2>Kataloge</h2>
+        </div></Kartenrahmen>
+        <Kartenrahmen label="Kataloge" titel="Kataloge">
         <Show when={s().kanalFehler}><p class="feld-fehler" role="alert">{s().kanalFehler}</p></Show>
         <For each={s().kataloge}>{(k) => {
           const neu = () => !!k.angebot && (!k.eingespielt || k.angebot.version > k.eingespielt.version);
@@ -57,6 +57,7 @@ export function Updates() {
           );
         }}</For>
         <p class="still-text klein-text">Kataloge kommen unabhängig von Programmversionen. Vor dem Einspielen siehst du, was sich ändern würde; eigene Einträge und vom Büro geänderte Werte bleiben.</p>
+        </Kartenrahmen>
       </>)}</Show>
     </section>} />
   );

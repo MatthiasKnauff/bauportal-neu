@@ -1,6 +1,6 @@
 // Filterbedingung (kern/filterbedingung.ts – dieselbe wie in jeder Liste) für große Kataloge am Server: als SQL über die Werte
 // der Einträge. Arten „f:<feld>“ wie in der Filterzeile der Tabelle; nur Felder des Katalogs, alles als Parameter.
-import type { Bedingung } from '../kern/filterbedingung';
+import { zahlBereich, type Bedingung } from '../kern/filterbedingung';
 
 const muster = (t: string) => `%${t.replace(/[\\%_]/g, (x) => `\\${x}`)}%`;
 
@@ -16,6 +16,16 @@ export function filterSql(b: Bedingung, felder: Set<string>, werte: unknown[], s
       const x = eigen?.(feld);
       if (!x) werte.push(feld);
       const f = x ? `coalesce(${x}, '')` : `coalesce(${spalte}->>$${werte.length}, '')`;
+      // Zahlenbereich („> 100“, „100 – 200“): nur Werte, die Zahlen sind
+      const zb = v.enthaelt ? zahlBereich(String(v.w)) : null;
+      if (zb) {
+        const n = `(case when ${f} ~ '^-?[0-9]+(\\.[0-9]+)?$' then (${f})::numeric end)`;
+        const t: string[] = [];
+        if (zb.von != null) { werte.push(zb.von); t.push(`${n} >= $${werte.length}`); }
+        if (zb.bis != null) { werte.push(zb.bis); t.push(`${n} <= $${werte.length}`); }
+        const sql = `(${t.join(' and ')})`;
+        return v.nicht ? `not coalesce(${sql}, false)` : `coalesce(${sql}, false)`;
+      }
       werte.push(v.enthaelt ? muster(String(v.w)) : String(v.w));
       const sql = v.enthaelt ? `${f} ilike $${werte.length}` : `lower(${f}) = lower($${werte.length})`;
       return v.nicht ? `not (${sql})` : sql;

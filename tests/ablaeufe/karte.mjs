@@ -13,6 +13,11 @@ const png = (b, h, [r, g, bl, al]) => { const kopf = Buffer.alloc(13); kopf.writ
 const gefragt = [];
 const srv = http.createServer((q, r) => {
   const u = new URL(q.url, 'http://x'); gefragt.push(decodeURIComponent(q.url));
+  if (u.pathname.startsWith('/3dg/collections/building/items')) { r.setHeader('content-type', 'application/json');   // ein Nachbarhaus, 8 m hoch (LoD2)
+    const v = []; for (const z of [80, 88]) for (const [x, y] of [[0, 0], [1.4e-4, 0], [1.4e-4, 9e-5], [0, 9e-5]]) v.push([7.0116 + 3.6e-4 + x, 51.4556 + y, z]);
+    const f = (...k) => [k];
+    return r.end(JSON.stringify({ type: 'CityJSON', version: '1.1', vertices: v, CityObjects: { nachbar: { type: 'Building', geometry: [{ type: 'Solid', lod: '2',
+      boundaries: [[f(0, 3, 2, 1), f(4, 5, 6, 7), f(0, 1, 5, 4), f(1, 2, 6, 5), f(2, 3, 7, 6), f(3, 0, 4, 7)]] }] } } })); }
   if (u.pathname === '/search') { r.setHeader('content-type', 'application/json'); return r.end(JSON.stringify([{ lat: '51.4556', lon: '7.0116', address: { 'ISO3166-2-lvl4': 'DE-NW' } }])); }
   if (u.pathname === '/alkis') return r.end('<wfs:FeatureCollection xmlns:wfs="w" xmlns:ave="a"><wfs:member><ave:Flurstueck><ave:gemarkung>Altendorf</ave:gemarkung><ave:flur>3</ave:flur><ave:flstnrzae>123</ave:flstnrzae><ave:flstnrnen>4</ave:flstnrnen><ave:flaeche>412,5</ave:flaeche><ave:lagebeztxt>Musterweg 1</ave:lagebeztxt></ave:Flurstueck></wfs:member></wfs:FeatureCollection>');
   if (u.pathname === '/dgm') { r.statusCode = 503; return r.end(); }
@@ -101,6 +106,15 @@ ok(gefragt.some((x) => /GetCapabilities/i.test(x)) || await a.locator('.platz-re
   await a.screenshot({ path: '/tmp/pruef/karte-druck.png' });
   ok(r.status() === 200 && /pdf/.test(r.headers()['content-type'] ?? ''), 'Druckwerk: der Server liefert das PDF der Karte (' + r.status() + (r.status() === 200 ? '' : ' ' + (await r.text()).slice(0, 200)) + ')');
   await a.locator('.fenster button', { hasText: 'Schließen' }).last().click(); }
+// Gebäudehöhen aus dem 3D-Gebäudemodell (Wunsch 05.12.2026): schaltbar bei den Ebenen, nah dran mit der Höhe
+{ const sch = a.getByRole('checkbox', { name: /Gebäudehöhen/ }); await sch.check();
+  for (let i = 0; i < 6 && /näher heran/.test(await a.locator('.gk-hoehen-schalter').innerText()); i++) { await a.getByRole('button', { name: 'Näher' }).first().click(); await a.waitForTimeout(300); }
+  await a.locator('.gk-ueber .gk-hoehe').first().waitFor({ timeout: 10000 });
+  ok(await a.locator('.gk-ueber .gk-hoehe').count() >= 1, 'Gebäudehöhen: das Nachbarhaus als getönte Grundfläche über der Karte');
+  for (let i = 0; i < 3 && !(await a.locator('.gk-hoehe-text').count()); i++) { await a.getByRole('button', { name: 'Näher' }).first().click(); await a.waitForTimeout(300); }
+  ok(/^8 m$/.test((await a.locator('.gk-hoehe-text').first().textContent().catch(() => '')) ?? ''), 'nah dran mit der Höhe: 8 m');
+  await a.screenshot({ path: '/tmp/pruef/karte-hoehen.png' });
+  await sch.uncheck(); }
 // Denkmäler: Dienste der Städte wie Bebauungspläne – ohne eingetragenen Dienst der Hinweis auf Verwaltung → Büro → Kartendienste
 { const h = a.getByRole('checkbox', { name: /Denkmäler/ }).first(); await h.check(); await a.waitForTimeout(400);
   ok(/Denkmäler \(Dienste der Städte\): noch kein Kartendienst/.test(await a.locator('body').innerText()), 'Denkmäler: ohne Dienst der Hinweis auf die Kartendienste im Büro');

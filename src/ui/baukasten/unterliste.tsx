@@ -32,10 +32,12 @@ export function Unterliste(p: {
   onDateien?: (z: Zeile, dateien: File[]) => void;   // Dateien auf die Zeile gezogen (z. B. Fotos an den Eintrag)
   /** Fotos gleich beim Anlegen (wie bisher „Foto aufnehmen · Aus Mediathek“): gewählt wird vorher, mit dem neuen Eintrag gehen sie hoch */
   neuFotos?: (id: string, dateien: File[]) => void;
+  /** Stellschraube „nurLesen“: nur ansehen, auch wer schreiben darf (z. B. die Schichten des Gebäudemodells im Wärmeschutz, bis man sie dort ändert) */
+  nurLesen?: boolean;
 }) {
   const m = (): ObjektModell => modell(p.objekt);
   const feld = (n: string): Feld => m().felder.find((f) => f.name === n)!;
-  const schreiben = () => darf(p.objekt, 'schreiben') && !fest(p.objekt, p.fest);   // hängt die Liste an einem gesperrten Eintrag: nur ansehen
+  const schreiben = () => !p.nurLesen && darf(p.objekt, 'schreiben') && !fest(p.objekt, p.fest);   // hängt die Liste an einem gesperrten Eintrag: nur ansehen
   const eintraege = createMemo(() => Object.values(sicht[p.objekt] ?? {}).filter((z) => !z.geloescht && Object.entries(p.fest).every(([k, w]) => z.werte[k] === w)).sort(listenfolge));
   const [fotos, setFotos] = createSignal<File[]>([]);
   const neu = (werte: Werte) => {

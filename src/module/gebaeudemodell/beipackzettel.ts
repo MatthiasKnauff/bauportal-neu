@@ -180,6 +180,7 @@ export const aufbau: ObjektModell = {
     { name: 'teile', titel: 'immer enthaltene Positionen', art: 'text', verborgen: true },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Notiz' },
     { name: 'kennung', titel: 'Kennung (Plan oder Schätzung)', art: 'text', verborgen: true },
+    { name: 'ursprung', titel: 'Arbeitsstand im Wärmeschutz von', art: 'verweis', ziel: 'aufbau', verborgen: true },   // Kopie im Wärmeschutz (Version des Nachweises) – ↩ gibt sie ins Gebäudemodell zurück
   ],
 };
 
@@ -224,7 +225,7 @@ export const bauteil: ObjektModell = {
     // Fenster und Türen (wie bisher in der Fenster- & Türliste): Brüstung und der Raum davor bzw. dahinter – aus dem Plan
     { name: 'bruestung', titel: 'Brüstung in m', art: 'zahl', breite: 100, gruppe: 'Menge', spalte: true, wenn: { art: ['fenster'] } },
     { name: 'raum', titel: 'Raum', art: 'verweis', ziel: 'raum', breite: 160, gruppe: 'Bauteil', spalte: true, wenn: { art: ['fenster', 'tuer'] } },
-    { name: 'aufbau', titel: 'Aufbau', art: 'verweis', ziel: 'aufbau', inListe: true, breite: 240, gruppe: 'Aufbau' },
+    { name: 'aufbau', titel: 'Aufbau', art: 'verweis', ziel: 'aufbau', nurWo: { ursprung: null }, inListe: true, breite: 240, gruppe: 'Aufbau' },
     { name: 'material', spalte: true, titel: 'Material laut Plan', art: 'text', gruppe: 'Aufbau' },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Aufbau' },
     { name: 'kennung', titel: 'Kennung im Plan (IFC)', art: 'text', gruppe: 'Aus dem Plan' },
@@ -255,7 +256,7 @@ export const gebaeudemodell: Beipackzettel = {
     { id: 'tueren', titel: 'Türliste', abschnitt: 'Listen', zeichen: 'tuer', objekt: 'bauteil', filter: { art: 'tuer' }, baum: ['geschoss'], brauchtProjekt: true,
       hilfe: 'Alle Türen und Tore des Modells nach Geschoss – mit Abmessung, Lage und Wand. Spalten über „Spalten“ wählen; „Excel“ gibt die Liste aus.' },
     { id: 'kosten', titel: 'nach Kostengruppen', abschnitt: 'Modell', zeichen: 'liste_aufgaben', objekt: 'bauteil', baum: ['kostengruppe'], brauchtProjekt: true },
-    { id: 'aufbauten', titel: 'Aufbauten', abschnitt: 'Modell', zeichen: 'baum', objekt: 'aufbau', baum: ['art'], brauchtProjekt: true },
+    { id: 'aufbauten', titel: 'Aufbauten', abschnitt: 'Modell', zeichen: 'baum', objekt: 'aufbau', baum: ['art'], brauchtProjekt: true, filter: { ursprung: null } },   // ohne die Arbeitsstände im Wärmeschutz
   ],
   versionen: [{ bereich: 'gebaeudemodell', titel: 'Gebäudemodell', wege: ['kopie', 'leer', 'projekt'] }],
 };

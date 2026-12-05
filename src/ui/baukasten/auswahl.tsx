@@ -7,6 +7,7 @@ import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import { HOECHSTENS, zeigeMenue, type Menuepunkt } from './kontextmenue';
 import { handy } from '../unterbau/geraet';
 import { Zeichen } from './zeichen';
+import { ziehenAmFenster } from '../unterbau/ziehen';
 
 export interface Auswahl {
   ids: () => Set<string>;
@@ -108,8 +109,7 @@ function ziehen(e: PointerEvent, leiste: HTMLElement) {
     const dx = Math.max(-r0.left, Math.min(innerWidth - r0.right, m.clientX - start.x)), dy = Math.max(-r0.top, Math.min(innerHeight - r0.bottom, m.clientY - start.y));
     setVerschub({ x: v0.x + dx, y: v0.y + dy });
   };
-  const fertig = () => { removeEventListener('pointermove', bewegt); removeEventListener('pointerup', fertig); };
-  addEventListener('pointermove', bewegt); addEventListener('pointerup', fertig);
+  ziehenAmFenster(bewegt);
 }
 
 /** Schwebende Leiste unten über der Liste: „n von m gewählt“, Befehle. reihe: die gerade gezeigten (gefilterten) Einträge. */

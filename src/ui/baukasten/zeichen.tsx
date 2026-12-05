@@ -45,10 +45,11 @@ export function Zeichen(p: { name: Zeichenname; groesse?: number; class?: string
 // Symbol einer App: farbiges Feld mit Zeichen – Startseite und Apps-Menü zeigen dasselbe (wie im bisherigen Bauportal)
 const APPFARBEN = ['#2563eb', '#16a34a', '#7c3aed', '#ea580c', '#dc2626', '#0d9488', '#ca8a04', '#db2777', '#4f46e5', '#65a30d'];
 export function appFarbe(id: string): string { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return APPFARBEN[h % APPFARBEN.length]!; }
-export function AppSymbol(p: { id: string; zeichen?: string; groesse?: number }) {
+/** Stellschraube „mass“: Kantenlänge des Felds in px (sonst 40 – z. B. 18 für die kleinen Symbole auf einem Ordner der Startseite) */
+export function AppSymbol(p: { id: string; zeichen?: string; groesse?: number; mass?: number }) {
   const f = () => appFarbe(p.id);
   return (
-    <span class="app-symbol" style={{ color: f(), background: `color-mix(in srgb, ${f()} 13%, var(--flaeche))` }} aria-hidden="true">
+    <span class="app-symbol" style={{ color: f(), background: `color-mix(in srgb, ${f()} 13%, var(--flaeche))`, ...(p.mass ? { width: `calc(${p.mass} * var(--px))`, height: `calc(${p.mass} * var(--px))`, 'border-radius': `calc(${Math.round(p.mass / 4)} * var(--px) * var(--rund))` } : {}) }} aria-hidden="true">
       {p.zeichen && istZeichen(p.zeichen) ? <Zeichen name={p.zeichen} groesse={p.groesse ?? 20} /> : null}
     </span>
   );

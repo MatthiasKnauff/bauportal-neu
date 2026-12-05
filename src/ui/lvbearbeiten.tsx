@@ -20,7 +20,10 @@ import { lvAblage, setLvAblage, setLvZielfeld } from './kopierquelle';
 import { istZuschlag, summeGeschaetzt, zaehlt, zahl } from '../module/ava/rechnung';
 import { Dialog } from './baukasten/dialog';
 import { langtextMenue, ErgaenzungFenster } from './textergaenzung';
-import { LvQuellenLeiste } from './lvquelle';
+import { LvQuellenLeiste, modellQuelle } from './lvquelle';
+import { MODELL } from '../module/ava/modellplan';
+import { imLvGeaendert, standVon, type LvZeilePlan } from '../module/ava/lvplan';
+import { rueckgabe, type Rueckgabe } from '../module/ava/rueckfuehrung';
 import { NeuesLv } from './neueslv';
 import { projektId } from './projekt';
 import { AusBaukosten } from './baukosten';
@@ -594,6 +597,21 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     ausfuehrenMehrere([befehl,
       ...ids.map((x) => ({ objekt: 'lv_position', art: 'aendern' as const, objektId: x, werte: { nachtrag: id } }))], `Nachtrag ${nr}`);
   };
+  // ↩ ins Gebäudemodell (Wunsch 05.12.2026): je Zeile aus dem Modell, was im LV geändert ist und zurück kann
+  const modellPlan = createMemo((): Map<string, LvZeilePlan> => {
+    const l = lv();
+    if (!l || !positionen().some((x) => String(x.werte.quelle ?? '').startsWith(`${MODELL}|`))) return new Map();
+    return new Map(modellQuelle(String(l.werte.projekt)).plan(l).map((z) => [z.schluessel, z]));
+  });
+  const zurueck = (id: string): Rueckgabe | null => {
+    const q = nachId(id), z = q && modellPlan().get(String(q.werte.quelle ?? ''));
+    return q && z ? rueckgabe(q, z.herkunft, imLvGeaendert(q, z), sicht.bauteil ?? {}, sicht.aufbau ?? {}, lebende('aufbau_schicht')) : null;
+  };
+  const insModell = (id: string, r: Rueckgabe) => {
+    const q = nachId(id)!;
+    ausfuehrenMehrere([...r.befehle, { objekt: 'lv_position', art: 'aendern', objektId: id, werte: { quelle_stand: standVon(q.werte) } }], 'Ins Gebäudemodell zurück');
+    hinweis(`Ins Gebäudemodell übernommen: ${r.was}.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
+  };
   const Aktionen = (z: LvZeile) => {
     const q = () => nachId(z.id), darfS = () => schreiben(), darfL = () => schreiben() && darf('lv_position', 'loeschen');
     const weg = () => { wahl.setMarkiert(z.id); loeschen(); };
@@ -606,6 +624,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
       <button type="button" class="lvt-akt" title="Eigenschaften … (Fenster mit allen Angaben, ‹ › blättert)" aria-label="Eigenschaften" onClick={() => eigenschaften(z.id)}><Zeichen name="bearbeiten" groesse={13} /></button>
       <button type="button" class="lvt-akt" classList={{ an: lang().has(z.id) || !!q()?.werte.langtext }} title="Langtext" onClick={() => umschaltenLang(z.id)}>¶</button>
       <Show when={darfL()}><button type="button" class="lvt-akt" title="Position löschen" aria-label="Position löschen" onClick={weg}><Zeichen name="loeschen" groesse={13} /></button></Show>
+      <Show when={darfS() && darf('aufbau', 'schreiben') && zurueck(z.id)}>{(r) => <button type="button" class="lvt-akt" title={`Im LV geändert – ins Gebäudemodell zurückgeben: ${r().was}`} aria-label="Ins Gebäudemodell zurück" onClick={() => insModell(z.id, r())}>↩</button>}</Show>
     </>;
   };
   const Art = (q: Zeile | undefined) => { const k = ART_KURZ[String(q?.werte.art ?? 'normal')] ?? 'N'; return <i class={`lvt-art a-${k}`} classList={{ nt: !!q?.werte.nachtrag }} aria-hidden="true">{k === 'N' || k === 'H' ? '' : k}</i>; };

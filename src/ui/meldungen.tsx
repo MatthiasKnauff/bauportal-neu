@@ -2,6 +2,8 @@
 // alles, was das Bauportal von sich aus meldet, an EINER Stelle. Verwaltung → Meldungen fürs Büro: Notbremse, Bündeln,
 // Hinweise in „Alles offen“ (Zu-tun-Regeln) mit Zähler, Erinnerungen aus dem Bauzeitenplan. Mein Konto → Meldungen für mich:
 // Benachrichtigungen per Mail an/aus (auch bis zu einem Tag), an wen Fristen erinnern, Hinweise für mich abweichend, Zurückgestelltes.
+import { BenachrichtigungSchalter } from './benachrichtigung';
+import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { For, Show, createMemo, type JSX } from 'solid-js';
 import type { Wert, Werte } from '../kern/modell';
 import { ZUTUN_REGELN, regelnFuer } from '../module/post/zutun';
@@ -23,7 +25,7 @@ const feld = (objekt: string, name: string) => modell(objekt).felder.find((f) =>
 const Zaehler = (p: { n: number | undefined }) => <span class="meld-zahl" classList={{ leer: !p.n }} title="So viele Hinweise erzeugt diese Art gerade für dich">{p.n ? `jetzt ${p.n}` : '–'}</span>;
 
 /** Eine Einstellung eines einzelnen Eintrags des Büros (Mailserver, Post & Vorgänge) – gespeichert als Befehl wie überall. */
-function Einzeln(p: { objekt: string; id: string; felder: string[] }): JSX.Element {
+export function Einzeln(p: { objekt: string; id: string; felder: string[] }): JSX.Element {
   const z = () => sicht[p.objekt]?.[p.id];
   const setzen = (name: string, w: Wert) => ausfuehren({ objekt: p.objekt, art: 'aendern', objektId: p.id, werte: { [name]: w } }, feld(p.objekt, name).titel);
   return <Show when={z()}>{(zeile) => <div class="meld-felder"><For each={p.felder}>{(n) =>
@@ -37,8 +39,7 @@ export function MeldungenBuero(): JSX.Element {
   const zeile = (key: string) => lebende('zutun_regel').find((z) => z.werte.regel === key);
   const regelSetzen = (key: string, n: string, w: Wert) => { const z = zeile(key); if (z) ausfuehren({ objekt: 'zutun_regel', art: 'aendern', objektId: z.id, werte: { [n]: w } }, `Zu-tun-Regel: ${feld('zutun_regel', n).titel}`); };
   const schreiben = () => darf('zutun_regel', 'schreiben');
-  return <Rahmen schluessel="verwaltung.meldungen" inhalt={<section class="blatt frei meldungen">
-    <h2>Meldungen</h2>
+  return <Rahmen schluessel="verwaltung.meldungen" inhalt={<section class="blatt frei meldungen"><Kartenrahmen label="Meldungen" titel="Meldungen">
     <p class="still-text klein-text">Alles, was das Bauportal von sich aus meldet – an einer Stelle und zurückhaltend voreingestellt. Jede:r kann unter Mein Konto → Meldungen für sich abweichen.</p>
     <Show when={mail()}>
       <div class="meld-notbremse" classList={{ aktiv: !!mail()!.mail_aus }}>
@@ -68,7 +69,7 @@ export function MeldungenBuero(): JSX.Element {
     <h3>Erinnerungen aus dem Bauzeitenplan</h3>
     <p class="still-text klein-text">Kommt eine Firma zum ersten Mal auf die Baustelle, bekommt die Bauleitung des Projekts einige Tage vorher eine Erinnerung – nur aus der gültigen Version. Wird eine Leistung gelöscht oder verschoben, verschwindet die wartende Erinnerung gleich mit.</p>
     <Einzeln objekt="post_einstellung" id={POST_EINSTELLUNG_ID} felder={['plan_erinnern', 'vorlauf', 'luecke']} />
-  </section>} />;
+  </Kartenrahmen></section>} />;
 }
 
 /** Mein Konto → Meldungen: nur für mich. */
@@ -91,6 +92,7 @@ export function MeineMeldungen(): JSX.Element {
       <FeldEingabe feld={feld('benutzer', 'mails')} wert={meins().mails ?? ''} onWert={(w) => konto('mails', w)} />
       <Show when={meins().mails === 'aus'}><FeldEingabe feld={feld('benutzer', 'mails_bis')} wert={meins().mails_bis ?? null} onWert={(w) => konto('mails_bis', w)} /></Show>
       <FeldEingabe feld={feld('benutzer', 'erinnerung')} wert={meins().erinnerung ?? ''} onWert={(w) => konto('erinnerung', w)} />
+      <BenachrichtigungSchalter />
       <h4>Hinweise in „Alles offen“</h4>
       <table ref={spaltenZiehbar('zutun.regeln')} class="zutun-regeln">
         <thead><tr><th>Art</th><th>im Büro</th><th>für mich</th><th>Schwelle</th><th>jetzt</th></tr></thead>

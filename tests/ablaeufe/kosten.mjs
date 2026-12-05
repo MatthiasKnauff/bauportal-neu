@@ -42,7 +42,7 @@ await dv.getByRole('button', { name: /Schließen|Abbrechen/ }).first().click(); 
   ok(JSON.stringify(await r.getByRole('tab').allInnerTexts()) === JSON.stringify(['Bauteile', 'Planung']), 'Reiter rechts: ' + (await r.getByRole('tab').allInnerTexts()).join(' · '));
   ok(/Gebäudemodell „Vorentwurf“/i.test(await r.innerText()) && /Aufbau/.test(await r.innerText()), 'Reiter „Bauteile“: die Bauteile des Gebäudemodells – ' + (await r.innerText()).replace(/\s+/g, ' ').slice(0, 160));
   await r.getByRole('tab', { name: 'Planung' }).click(); await a.waitForTimeout(300);
-  ok(await r.getByText('Schritt für Schritt', { exact: true }).count() === 1, 'Reiter „Planung“: der Planungsassistent');
+  ok(await r.locator('.pa [data-pa-sec="gebaeude"]').count() === 1, 'Reiter „Planung“: der Planungsassistent');
   await r.getByRole('tab', { name: 'Bauteile' }).click(); }
 // Bauteile: Preis von Hand
 await a.locator('.platz-links').getByText('Bauteile', { exact: true }).click();
@@ -108,7 +108,7 @@ await a.screenshot({ path: '/tmp/pruef/kosten.png' });
   ok(zahl(await summe('Summe netto')) === 59069, 'Betrag geändert (wie ein Preis von Hand): ' + await summe('Summe netto'));
   await a.screenshot({ path: '/tmp/pruef/kosten-excel.png' }); }
 // Ausschreibung: Neues LV „Aus der Kostenermittlung“ (wie bisher) – Bauteile mit Mengen, Positionen mit Schätzpreis
-await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click();
+await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click();
 await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click();
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'LV', exact: true }).click();
 const nd = a.getByRole('dialog', { name: 'Neues Leistungsverzeichnis' }); await nd.getByRole('radio', { name: /Aus der Kostenermittlung/ }).check();
@@ -128,7 +128,7 @@ await a.getByText(/schon auf dem Stand der Kostenermittlung/).waitFor({ timeout:
   await ab2.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300); }
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'LV', exact: true }).click();
 { const nd2 = a.getByRole('dialog', { name: 'Neues Leistungsverzeichnis' }); await nd2.getByRole('radio', { name: /Aus der Kostenermittlung/ }).check();
-  await nd2.getByRole('radio', { name: /je Leistung/ }).click(); await nd2.getByRole('radio', { name: 'Leistungsbereich' }).click();
+  await nd2.getByRole('radio', { name: /je Leistung/ }).click(); await nd2.getByRole('radio', { name: 'Leistungsbereich', exact: true }).click();
   await nd2.getByRole('button', { name: 'Anlegen' }).click(); await nd2.waitFor({ state: 'detached' }); await a.waitForTimeout(800);
   const S2 = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte;
   const lv2 = S2.lv.filter((l) => l.werte.kosten_gliederung).sort((x, y) => String(y.werte.nummer).localeCompare(String(x.werte.nummer)))[0];

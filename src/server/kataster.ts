@@ -5,7 +5,7 @@
 import { inflateSync } from 'node:zlib';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { KENNUNG } from '../kern/modell';
-import { geoAusUtm32, inModell, umgebungAus, type UmgebungsTeil } from '../kern/umgebung';
+import { geoAusUtm32, hoehenAus, inModell, umgebungAus, type GebaeudeHoehe, type UmgebungsTeil } from '../kern/umgebung';
 import { netzLage } from './netz';
 import { flurstueckeDerBaustelle, flurstueckeLesen, inNrw, katasterWerte, utm32, type Flurstueck } from '../kern/kataster';
 import { xmlLesen, type XmlKnoten } from '../kern/xml';
@@ -303,6 +303,24 @@ export function katasterRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet:
     const m = await netzLage(e.db, req.benutzer!, String((req.body as { version?: unknown } | undefined)?.version ?? ''));
     const { teile, boden } = await umgebungen.get(k)!;
     return { teile: m ? inModell(teile, p, boden, m.lage, m.umriss) : teile, quelle: 'Geobasis NRW, 3D-Gebäudemodell LoD2 – Datenlizenz Deutschland Zero 2.0' };
+  });
+  // Gebäudehöhen für die App „Karte“ (Wunsch 05.12.2026): die Gebäude aus LoD2 bis 250 m um die Mitte der Karte (auf 100 m gerundet,
+  // gemerkt, solange der Server läuft) – hinaus gehen nur Koordinaten
+  const hoehen = new Map<string, Promise<GebaeudeHoehe[]>>();
+  app.post('/api/grundstueck/hoehen', { preHandler: e.nurAngemeldet }, async (req) => {
+    const b = (req.body ?? {}) as { e?: unknown; n?: unknown };
+    const me = Math.round(Number(b.e) / 100) * 100, mn = Math.round(Number(b.n) / 100) * 100;
+    if (!Number.isFinite(me) || !Number.isFinite(mn)) throw new Ablehnung('Ohne Ort keine Gebäudehöhen');
+    const k = `${me}|${mn}`;
+    if (!hoehen.has(k)) {
+      const laden = (async () => {
+        const a = geoAusUtm32(me - 250, mn - 250), z = geoAusUtm32(me + 250, mn + 250);
+        const j = JSON.parse((await holen(`${LOD2()}/collections/building/items?f=cityjson&limit=2000&bbox=${[a.lon, a.lat, z.lon, z.lat].map((x) => x.toFixed(6)).join(',')}`, 'application/city+json, application/json')).toString('utf8'));
+        return hoehenAus(j);
+      })();
+      hoehen.set(k, laden); laden.catch(() => hoehen.delete(k));
+    }
+    return { gebaeude: await hoehen.get(k)!, quelle: 'Geobasis NRW, 3D-Gebäudemodell LoD2 – Datenlizenz Deutschland Zero 2.0' };
   });
   // Links aus den Karten (Wunsch 04.12.2026): an der Stelle je eingeschalteter Ebene die Sachabfrage (HTML) – was darin verlinkt ist
   // (z. B. das PDF eines Bebauungsplans), kommt als Link zurück; Ebenen ohne Antwort fallen still weg

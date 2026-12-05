@@ -71,7 +71,7 @@ export function bauteileInsLv(bauteile: E[], aufbauten: Record<string, E | undef
       for (const b of bts) { const e = t(b.werte, 'einheit') || 'm2'; (jeEinheit.get(e) ?? jeEinheit.set(e, []).get(e)!).push(b); }
       const bauteileText = `Bauteile: ${namen.length > 12 ? `${namen.slice(0, 12).join(', ')} … (${namen.length})` : namen.join(', ')}`;
       const menge = (be: E[]) => Math.round(be.reduce((x, b) => x + (Number(b.werte.menge) || 0), 0) * 100) / 100;
-      const dazu = (z: LvZeilePlan, w?: Werte) => blk.pos.push({ ...z, bereich: t(w, 'bereich'), gruppe: t(w, 'gruppe'), aufbauName: an, text: posText(w) });
+      const dazu = (z: LvZeilePlan, w?: Werte) => blk.pos.push({ ...z, aufteilung: t(w, 'bereich') || (kg === 'ohne' ? 'Weitere Leistungen' : kgTitel), bereich: t(w, 'bereich'), gruppe: t(w, 'gruppe'), aufbauName: an, text: posText(w) });
       // ohne Schichten (z. B. vom Assistenten geschätzt): eine Position für den ganzen Aufbau
       if (!S.length) for (const [e, be] of jeEinheit) dazu({ schluessel: `${k0}|${aid}|-|${e}`, art: 'normal', kurztext: an, einheit: EINHEIT[e] ?? e, menge: menge(be), langtext: bauteileText, herkunft: be.map((b) => b.id) });
       // Positionen aus dem Baukasten: Menge = Bauteilmenge × Faktor, Text und Einheit von der Position

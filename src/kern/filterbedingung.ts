@@ -11,6 +11,19 @@ export interface Bedingung { gruppen: FilterGruppe[]; zwischen: Verknuepfung[] }
 
 export const LEER: Bedingung = { gruppen: [], zwischen: [] };
 const klein = (s: string) => s.toLocaleLowerCase('de');
+
+/** Zahlenbereich aus einem getippten Filter (wie bisher „Preis von – bis“): „> 100“, „>= 100“, „< 50“, „≤ 50“, „100 - 200“ (mit Leerzeichen), „100 – 200“.
+ *  Komma als Dezimalzeichen, Punkte als Tausender. Eine einzelne Zahl ohne Zeichen bleibt ein Text („enthält“) – null. */
+export function zahlBereich(text: string): { von: number | null; bis: number | null } | null {
+  const z = (s: string) => { const t = s.trim().replace(/\s/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'); return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : NaN; };
+  const t = text.trim();
+  const m = /^(>=|<=|≥|≤|>|<)\s*(.+)$/.exec(t);
+  if (m) { const n = z(m[2]!); if (!Number.isFinite(n)) return null; return m[1]!.startsWith('>') || m[1] === '≥' ? { von: n, bis: null } : { von: null, bis: n }; }
+  const b = /^(.+?)\s*(?:\s-\s|–|—|\.\.)\s*(.+)$/.exec(t);   // „100 - 200“ mit Leerzeichen (sonst wäre „2026-11“ ein Bereich)
+  if (b) { const a = z(b[1]!), c = z(b[2]!); return Number.isFinite(a) && Number.isFinite(c) ? { von: Math.min(a, c), bis: Math.max(a, c) } : null; }
+  return null;
+}
+const imBereich = (w: string, r: { von: number | null; bis: number | null }) => { const n = Number(String(w).replace(',', '.')); return w !== '' && Number.isFinite(n) && (r.von == null || n >= r.von) && (r.bis == null || n <= r.bis); };
 const gleich = (a: string, b: string) => klein(a) === klein(b);
 
 /** Passt ein Eintrag? werteVon(art) liefert die Werte des Eintrags in dieser Art; titel(art, w) wie sie angezeigt werden
@@ -20,7 +33,8 @@ export function erfuellt(b: Bedingung, werteVon: (art: string) => string[], tite
   let erg: boolean | null = null;
   b.gruppen.forEach((g, i) => {
     const roh = werteVon(g.art), hat = roh.map(klein), gezeigt = roh.map((w) => klein(titel(g.art, w)));
-    const r = g.werte.map((v) => (v.km ? (abstand(g.art, v.um) ?? Infinity) <= v.km : v.enthaelt ? gezeigt.some((h) => h.includes(klein(v.w))) : hat.includes(klein(v.w))) !== v.nicht);
+    const r = g.werte.map((v) => { const zb = v.enthaelt ? zahlBereich(v.w) : null;
+      return (v.km ? (abstand(g.art, v.um) ?? Infinity) <= v.km : zb ? roh.some((w) => imBereich(w, zb)) : v.enthaelt ? gezeigt.some((h) => h.includes(klein(v.w))) : hat.includes(klein(v.w))) !== v.nicht; });
     const x = g.op === 'und' ? r.every(Boolean) : r.some(Boolean);
     erg = erg === null ? x : (b.zwischen[i - 1] ?? 'und') === 'oder' ? erg || x : erg && x;
   });

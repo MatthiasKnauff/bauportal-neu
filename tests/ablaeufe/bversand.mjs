@@ -16,7 +16,7 @@ await a.request.post(B + '/api/befehle', { data: { befehle: [
   ...ang.map((x, i) => ({ id: crypto.randomUUID(), gesehen: 0, objekt: 'kontakt', art: 'aendern', objektId: x.werte.bieter, werte: { email: `bieter${i}@beispiel.de` } })),
   { id: crypto.randomUUID(), gesehen: 0, objekt: 'lv', art: 'aendern', objektId: lv.id, werte: { abgabe: '2026-12-10', rueckmeldung_bis: '2026-12-01' } }] } });
 await a.waitForTimeout(800);
-await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click(); await a.waitForTimeout(600);
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click(); await a.waitForTimeout(600);
 await a.getByRole('tab', { name: 'Versand & Rücklauf' }).click(); await a.waitForTimeout(500);
 await a.locator('.lv-liste-lv', { hasText: 'Malerarbeiten' }).first().click(); await a.waitForTimeout(300);
 const leiste = a.getByRole('toolbar', { name: 'Menüleiste' });

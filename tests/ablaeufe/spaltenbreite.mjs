@@ -35,7 +35,7 @@ const pruefen = async (name, kopf, alle) => {
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Adressen$/ }) }).click(); await a.locator('.tabelle th[data-spalte]').first().waitFor();
 await pruefen('Adressen', a.locator('.tabelle th[data-spalte]').nth(1), a.locator('.tabelle th[data-spalte]'));
 // Preisspiegel: LV-Spalte und Spalte je Bieter:in
-await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click(); await a.waitForTimeout(600);
+await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click(); await a.waitForTimeout(600);
 await a.getByRole('tab', { name: 'Angebote & Preisspiegel' }).click(); await a.waitForTimeout(500);
 { const r = a.locator('.lvt-lv:not(.offen)', { hasText: lv.werte.name }); if (await r.count()) await r.first().click(); await a.waitForTimeout(500); }
 const lvKopf = a.locator('.lvt-kopf [role=columnheader][data-spalte]');

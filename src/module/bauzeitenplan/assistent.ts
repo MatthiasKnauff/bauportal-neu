@@ -31,7 +31,8 @@ export interface Angaben {
   dauern?: Record<string, number>;         // von Hand gesetzte Dauern
   reihenfolge?: string[];                  // von Hand gezogene Reihenfolge der Leistungen (wie bisher ⠿ ziehen)
   eigene?: Eigene[];                       // eigene Leistungen je Abschnitt (wie bisher „＋ Leistung“ im Abschnitt)
-  geschossweise?: boolean;                 // Rohbau und Treppen je Geschoss (Vorgabe an; aus nur auf Wunsch)
+  geschossweise?: boolean;                 // Rohbau und Treppen je Geschoss (seit 05.12.2026 ab Werk aus – sonst zu kleinteilig; an nur auf Wunsch)
+  planung?: boolean;                       // false: ohne die Leistungen der Planung und Ingenieur:innen (Abschnitt „planung“) – Wunsch 05.12.2026
   faktor?: number;                         // Bauzeit-Faktor für alle Überschläge (z. B. 1,2 = 20 % länger); von Hand gesetzte Dauern bleiben
   abGeschoss?: number;                     // unterstes Geschoss (Aufstockung: über dem Bestand, 2 = 2.OG)
   teile?: TeilAngaben[];                   // Gebäudeteile (aus dem Gebäudemodell): je Teil ein eigener Ablauf (teile.ts)
@@ -232,7 +233,7 @@ export function assistent(k0: Katalog, a: Angaben) {
     switch (p.naming) { case 'whg': return `Wohnung ${i + 1}`; case 'gesch': return `Wohnung ${og}`; case 'ge': return og; default: return `Einheit ${i + 1}`; }
   });
 
-  // ---------- Rohbau Geschoss für Geschoss (wie bisher „Rohbau und Treppen geschossweise aufteilen“, ab Werk an) ----------
+  // ---------- Rohbau Geschoss für Geschoss (wie bisher „Rohbau und Treppen geschossweise aufteilen“; seit 05.12.2026 ab Werk aus, Mischbau immer) ----------
   // Wände → Decke je Geschoss, oben Drempel/Giebel (ausgebautes Dach) oder Staffelgeschoss mit Dachdecke; Treppe je Geschossübergang
   // (mit Keller ab KG). Bei „gemischt“ ein Strang: EG massiv, darüber Holz. Verweise auf die Grundleistung zeigen auf ihr letztes Teil.
   const TEILNAMEN: Record<string, [(l: string) => string, (l: string) => string, string]> = {
@@ -244,7 +245,7 @@ export function assistent(k0: Katalog, a: Angaben) {
   function geschossweise(liste: KLeistung[]): { liste: KLeistung[]; teile: Map<string, KLeistung>; um: Map<string, string> } {
     const teile = new Map<string, KLeistung>(), um = new Map<string, string>();
     const tg = GR.get('tragwerk'), tw = tg && lebt(tg) ? wahl('tragwerk') : 'massiv';
-    if (a.geschossweise === false && tw !== 'misch') return { liste, teile, um };
+    if (a.geschossweise !== true && tw !== 'misch') return { liste, teile, um };
     const df = GR.get('dachform'), mitDach = !!df && lebt(df), flachD = mitDach && wahl('dachform') === 'flach';
     const oben = dg === 'staffel' && (flachD || !mitDach) ? 'staffel' : dg === 'aus' && !flachD ? 'aus' : dg === 'direkt' && !flachD ? 'direkt' : 'none';
     const ab = Math.max(0, Math.round(a.abGeschoss ?? 0)), G = Array.from({ length: Math.min(30, geschosse) }, (_, i) => (i + ab ? `${i + ab}.OG` : 'EG')), letzt = G.length - 1;
@@ -311,7 +312,7 @@ export function assistent(k0: Katalog, a: Angaben) {
     const sel = auswahl(), mehr = einheiten > 1, Z: { kennung: string; id: string; blk: number; werte: Record<string, Wert> }[] = [];
     const zeile = (kennung: string, id: string, blk: number, werte: Record<string, Wert>) => Z.push({ kennung: `assistent:${kennung}`, id, blk, werte: { dauer: 0, fortschritt: 0, gewerk: '', unternehmer: '', notiz: '', farbe: '', unterbrechung: '', anfang_nicht_vor: null, ...werte } });
     zeile('_start', '_start', -1, { name: 'Projektstart', ebene: 0 });
-    const roh = geschossweise([...sel].sort((x, y) => reihe(x) - reihe(y)).map((id) => leistung(id)!)), liste = roh.liste;
+    const roh = geschossweise([...sel].filter((id) => a.planung !== false || leistung(id)?.ph !== 'planung').sort((x, y) => reihe(x) - reihe(y)).map((id) => leistung(id)!)), liste = roh.liste;
     const kat = (id: string) => roh.teile.get(id) ?? k.leistungen.get(id), lst = (id: string) => roh.teile.get(id) ?? leistung(id);
     let teilName = '';   // Gebäudeteil der Leistungen, die gerade entstehen (bei mehreren Einheiten)
     const gruppen = (l: KLeistung[], blk: number, ebene: number) => {

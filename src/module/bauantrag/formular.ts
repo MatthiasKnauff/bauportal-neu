@@ -195,6 +195,17 @@ section:last-child{break-after:auto}section div{position:absolute;transform:tran
 export const QUELLE_NRW = 'https://www.aknw.de/berufspraxis/planen-und-bauen/bauantragsformulare';
 export const ERSATZ_NRW = 'https://recht.nrw.de/taxonomy/term/33405';   // amtliche Anlagen der VV BauPrüfVO, wenn die AKNW-Seite nicht lesbar ist
 
+/** Seiten, von denen die Vordrucke geholt werden, je Bundesland (Einstellung „vordrucke_quellen“, JSON { Land: Adresse }). NRW hat ab Werk
+ *  die Seite der Architektenkammer (oder die frühere Einstellung „vordrucke_quelle“); andere Länder nur, wenn eine Adresse eingetragen ist. */
+export function vordruckQuellen(quellen: unknown, nrwAlt: unknown = ''): Map<string, string> {
+  let o: Record<string, unknown> = {};
+  try { const x = JSON.parse(String(quellen || '{}')); if (x && typeof x === 'object' && !Array.isArray(x)) o = x as Record<string, unknown>; } catch { /* unlesbar: keine */ }
+  const m = new Map<string, string>();
+  for (const [land, url] of Object.entries(o)) { const u = String(url ?? '').trim(); if (/^https?:\/\//i.test(u)) m.set(land, u); }
+  if (!m.has('Nordrhein-Westfalen')) m.set('Nordrhein-Westfalen', String(nrwAlt ?? '').trim() || QUELLE_NRW);
+  return m;
+}
+
 const entitaeten = (t: string) => t.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ')
   .replace(/&#(\d+);/g, (_g, n: string) => String.fromCharCode(Number(n)));
 /** PDF-Links einer Seite: je Anlage (I/1 …) einer, sonst je Link – mit Nummer, Titel und Adresse. */

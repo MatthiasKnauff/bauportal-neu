@@ -122,7 +122,8 @@ export function Rechte() {
   const [auf, setAuf] = createSignal(new Set<string>());
   const [neu, setNeu] = createSignal(false);
   const umschalten = (id: string) => setAuf((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const apps = () => zustand()!.module;
+  // die Verwaltung steht nicht unter den Apps: „Für mich“ hat jede:r, ihre Bereiche regelt der Reiter „Verwaltung“ (unten ein Hinweis darauf)
+  const apps = () => zustand()!.module.filter((m) => m.id !== 'verwaltung');
   const bereiche = () => zustand()!.module.flatMap((m) => m.bereiche ?? []);
   const personen = createMemo(() => lebende('benutzer').filter((b) => !b.werte.gesperrt && b.werte.rolle !== ADMIN_ROLLE).sort((a, b) => String(a.werte.name).localeCompare(String(b.werte.name), 'de')));
   // Spalten: Rollen oder Personen (mit ihrer Rolle)
@@ -171,10 +172,10 @@ export function Rechte() {
                 <tr>
                   <th scope="row"><button type="button" class="klapp" aria-expanded={auf().has(m.id)} onClick={() => umschalten(m.id)}>{auf().has(m.id) ? '▾' : '▸'}</button> {m.name}</th>
                   <For each={spalten()}>{(s) => (
-                    <td><Show when={m.id !== 'verwaltung'} fallback={<small class="still-text">immer da (Für mich) – Bereiche unter „Verwaltung“</small>}><div class="auswahl segment klein" role="radiogroup" aria-label={`${s.titel}: ${m.name}`}>
+                    <td><div class="auswahl segment klein" role="radiogroup" aria-label={`${s.titel}: ${m.name}`}>
                       <For each={STUFEN}>{(x) => <button type="button" role="radio" aria-checked={appStufe(s.wer, m) === x.wert} classList={{ aktiv: appStufe(s.wer, m) === x.wert }} disabled={!istAdmin()}
                         onClick={() => tun(appSetzen(s.wer, m, x.wert), `${wer(s.wer)}: ${m.name} ${x.titel}`)}>{x.titel}</button>}</For>
-                    </div><Show when={appStufe(s.wer, m) === 'angepasst'}><small class="still-text">angepasst</small></Show></Show>
+                    </div><Show when={appStufe(s.wer, m) === 'angepasst'}><small class="still-text">angepasst</small></Show>
                     <Show when={ausnahmeZeichen(s.wer, [`app:${m.id}`, ...objekteDer(m).map((o) => o.name)])}>{(z) => <i class="ausnahme" title="Ausnahme für diese Person">{z()}</i>}</Show></td>)}</For>
                 </tr>
                 <Show when={auf().has(m.id)}>
@@ -191,6 +192,8 @@ export function Rechte() {
                   )}</For>
                 </Show>
               </>)}</For>
+              <tr class="gruppe"><th colSpan={99}>Verwaltung <small>„Für mich“ (Mein Konto, Darstellung, Papierkorb) hat jede:r. Wer welche Bereiche der Verwaltung sieht oder ändert, steht im Reiter
+                <button type="button" class="knopf klein still" onClick={() => setSicht('verwaltung')}>Verwaltung</button></small></th></tr>
             </>}>
               <For each={bereiche()}>{(b) => (
                 <tr><th scope="row">{b.titel}<small>{b.erklaerung}</small></th>

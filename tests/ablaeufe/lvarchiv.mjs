@@ -7,7 +7,7 @@ const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) proces
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 const snap = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
-await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click(); await a.waitForTimeout(600);
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click(); await a.waitForTimeout(600);
 let S = await snap();
 // wie bisher: Archivieren in der Karte des LV („Im Archiv“), nicht in der Menüleiste
 ok(await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Archivieren' }).count() === 0, 'Menüleiste wie bisher: kein Archivieren');

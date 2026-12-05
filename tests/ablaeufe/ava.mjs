@@ -21,7 +21,7 @@ const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) proces
 const a = await (await br.newContext({ viewport: { width: 1600, height: 950 } })).newPage(); a.on('pageerror', (e) => { fehler.push(e.message); console.log('JSFEHLER', e.stack.split('\n').slice(0,8).join(' | ')); });
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
-await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click();
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click();
 // Hilfen für den LV-Baum: Zeile nach OZ/Text, Zelle nach Spaltenkopf, Wert eintragen
 const baumZeile = (text) => a.locator('.lvt-zeilen .lvt-zeile[data-id]', { hasText: text }).first();
 const spalteNr = async (kopf) => (await a.locator('.lvt-kopf .lvt-zelle').allInnerTexts()).findIndex((x) => x.trim().startsWith(kopf));

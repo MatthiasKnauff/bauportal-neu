@@ -169,8 +169,8 @@ export function AufbauAnsicht() {
         </Show>
         <a class="knopf" href="/api/aufbau/text" download="Bauportal-Aufbau.md">Als Text</a>
       </>}
-      inhalt={<section class="blatt aufbau">
-        <Show when={passendeSicht() !== 'betrieb'}>
+      inhalt={<section class="blatt frei aufbau">
+        <Show when={passendeSicht() !== 'betrieb'}><Kartenrahmen label="Aufbau" titel={passendeSicht() === 'daten' ? 'Daten – Module und Objekte' : 'Code – Bausteine'}>
           <Show when={netz()} fallback={<p class="still-text">{a.loading ? 'Der Aufbau wird gelesen …' : a.error ? (a.error as Error).message : 'Der Quelltext-Aufbau liegt nur im gebauten Programm vor (npm run build).'}</p>}>{(n) => (
             <Show when={wahl() && n().knoten.some((k) => k.id === wahl())} fallback={<>
               <p class="still-text">{passendeSicht() === 'daten'
@@ -182,10 +182,10 @@ export function AufbauAnsicht() {
               <Fokus netz={n()} wahl={wahl()} tiefe={tiefe()} onWahl={setWahl} />
             </Show>
           )}</Show>
-        </Show>
+        </Kartenrahmen></Show>
         <Show when={passendeSicht() === 'betrieb'}>
           <Show when={a()} fallback={<p class="still-text">{a.error ? (a.error as Error).message : 'Wird abgefragt …'}</p>}>{(x) => (<>
-            <h2>Server</h2>
+            <Kartenrahmen label="Server" titel="Server">
             <p>Läuft seit {zeitpunkt(x().gestartet)} · Datenbank-Verbindungen: {x().db.offen} offen, {x().db.frei} frei{x().db.wartend ? `, ${x().db.wartend} wartend` : ''}</p>
             <h3>Langsame Anfragen (ab 1 s, seit dem Start)</h3>
             <Show when={x().langsam.length} fallback={<p class="still-text">Keine – alles unter 1 s.</p>}>
@@ -193,15 +193,19 @@ export function AufbauAnsicht() {
                 <For each={x().langsam}>{(l) => <tr><td>{zeitpunkt(l.zeit)}</td><td><code>{l.stelle}</code></td><td>{(l.ms / 1000).toLocaleString('de', { maximumFractionDigits: 1 })} s</td><td>{l.status}</td><td>{l.wer}</td><td>{l.dbWartend}</td></tr>}</For>
               </tbody></table>
             </Show>
-            <h2>Hilfsdienste</h2>
+            </Kartenrahmen>
+            <Kartenrahmen label="Hilfsdienste" titel="Hilfsdienste">
             <table ref={spaltenZiehbar('aufbau.matrix2')} class="matrix"><thead><tr><th>Dienst</th><th>Zweck</th><th>Zustand</th></tr></thead><tbody>
               <For each={x().dienste}>{(d) => <tr><th scope="row">{d.name}</th><td>{d.zweck}</td><td classList={{ 'gut-text': d.erreichbar, 'feld-fehler': !d.erreichbar }}>{d.erreichbar ? `läuft${d.version ? ` (${d.version})` : ''}` : 'nicht erreichbar'}</td></tr>}</For>
             </tbody></table>
-            <h2>Server-Stellen ({x().routen.length})</h2>
+            </Kartenrahmen>
+            <Kartenrahmen label="Server-Stellen" titel={`Server-Stellen (${x().routen.length})`}>
             <ul class="aufbau-liste spalten"><For each={x().routen}>{(r) => <li><code>{r}</code></li>}</For></ul>
-            <h2>Tabellen ({x().tabellen.length})</h2>
+            </Kartenrahmen>
+            <Kartenrahmen label="Tabellen" titel={`Tabellen (${x().tabellen.length})`}>
             <p class="still-text klein-text">„o_…“ sind die Objekte (aus dem Datenmodell erzeugt), „kern_…“ führt das Programm selbst. Zeilen sind die Schätzung der Datenbank.</p>
             <ul class="aufbau-liste spalten"><For each={x().tabellen}>{(t) => <li><code>{t.name}</code> <span class="still-text">{Number(t.zeilen).toLocaleString('de')}</span></li>}</For></ul>
+            </Kartenrahmen>
           </>)}</Show>
         </Show>
       </section>} />

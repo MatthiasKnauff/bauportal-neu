@@ -25,7 +25,7 @@ await d.getByLabel('EP netto in €').fill('61,5'); await d.getByLabel('EP netto
 await d.getByRole('button', { name: 'Anlegen' }).click(); await d.waitFor({ state: 'detached' });
 await karte.locator('.eigene-preise-tabelle tr').first().waitFor();
 ok(/notiert/.test(await karte.locator('.eigene-preise-tabelle').innerText()) && /61,50 €/.test(await karte.locator('.eigene-preise').innerText()), 'Preis notiert: steht in der Karte mit Median – ' + (await karte.locator('.eigene-preise p').first().innerText()));
-await karte.getByRole('button', { name: 'In eigene Positionen übernehmen' }).click();
+await karte.getByRole('button', { name: '⎘ Als eigene Position' }).click();
 d = a.getByRole('dialog', { name: /Eigene Position/ });
 await d.getByLabel('Kurztext').fill('KS-Mauerwerk 17,5 (Büro)'); await d.getByLabel('Kurztext').blur();
 await d.getByRole('button', { name: 'OK' }).click(); await d.waitFor({ state: 'detached' });

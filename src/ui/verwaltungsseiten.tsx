@@ -1,5 +1,6 @@
 // Seiten der Verwaltung und „Für mich“ (aus ansichten.tsx gelöst, Ratschlag Prüf-KI 01.12.2026): Ablage und Projektordner,
 // Ablageordner je Rolle, Kennwort eines Benutzers, Mein Konto, Darstellung.
+import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { MeineMeldungen } from './meldungen';
 import { MeineUnterschrift } from './baukasten/unterschrift';
 import { HandyGeraete } from './handy';
@@ -144,8 +145,8 @@ export function KennwortSetzen(p: { benutzer: Zeile }) {
 export function MeinKonto() {
   const rolle = () => String(sicht.rolle?.[ich().rolle]?.werte.titel ?? '');
   const [kennwort, setKennwort] = createSignal(false);   // Kennwort ändern erst über den Knopf (Wunsch 01.12.2026), nicht offen oben auf der Seite
-  return <Rahmen schluessel="verwaltung.konto" inhalt={<section class="blatt frei">
-    <h2>{ich().name}</h2><p class="still-text">{rolle()} · angemeldet als {ich().anmeldename}</p>
+  return <Rahmen schluessel="verwaltung.konto" inhalt={<section class="blatt frei"><Kartenrahmen label="Mein Konto" titel={ich().name}>
+    <p class="still-text">{rolle()} · angemeldet als {ich().anmeldename}</p>
     <p><button type="button" class="knopf" onClick={() => setKennwort(true)}>Kennwort ändern …</button></p>
     <Show when={kennwort()}>
       <Dialog titel="Kennwort ändern" onAbbrechen={() => setKennwort(false)} knoepfe={<>
@@ -173,7 +174,7 @@ export function MeinKonto() {
     <VorOrtErkennen />
     <MeineUnterschrift />
     <MeinPostfach />
-  </section>} />;
+  </Kartenrahmen></section>} />;
 }
 export function Darstellung() {
   return <Rahmen schluessel="verwaltung.darstellung" inhalt={<Darstellungsseite />} />;

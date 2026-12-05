@@ -17,8 +17,8 @@ import { createStore } from 'solid-js/store';
 import type { Zeile } from '../kern/befehl';
 import type { ObjektModell } from '../kern/modell';
 
-import { LEER, artWeg, erfuellt, hat, umschalten, werteIn, type Bedingung } from '../kern/filterbedingung';
-import { Filterkaesten, Filtersuche, type FilterArt } from './baukasten/filterkaesten';
+import { LEER, artWeg, erfuellt, umschalten, type Bedingung } from '../kern/filterbedingung';
+import { FilterLinks, Filtersuche, type FilterArt } from './baukasten/filterkaesten';
 import { darf, ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { Auswahlliste } from './baukasten/auswahlliste';
@@ -29,7 +29,6 @@ import { Tabelle } from './baukasten/tabelle';
 import { Kacheln } from './baukasten/kacheln';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import type { Knopf } from './baukasten/menueleiste';
-import { Seitenliste } from './baukasten/seitenliste';
 import { gewaehltesProjekt } from './projekt';
 import { OfficeFassungen, OfficeNeu, imOffice, officeAn, officeOeffnen } from './office';
 import { endungVon as endung } from '../kern/ablageordner';
@@ -346,8 +345,6 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
       .map((x) => ({ id: x, titel: x === PAPIERKORB ? '🗑 Papierkorb' : x.split('/').pop()!, anzahl: n.get(x) ?? 0, kinder: kinder(x) }));
     return [{ id: '', titel: (p.ort ? p.ort.titel : p.mein ? mein()?.ordner : String(projekt()?.werte.ordner ?? 'Projektordner').split('/').pop()) || 'Projektordner', anzahl: alle().filter((d) => !imPk(d.pfad)).length, kinder: kinder('') }];
   });
-  const teile = (id: string) => { const i = id.indexOf(':'); return [id.slice(0, i), id.slice(i + 1)] as const; };
-  const wahl = (id: string) => { const [k, w] = teile(id); setBed(umschalten(bed(), k, w)); };
   const zeilen = createMemo((): Zeile[] => [...treffer()].sort((a, b) => (a.geaendert < b.geaendert ? 1 : -1)).map((d) => ({ id: d.pfad, geloescht: false,
     werte: { name: d.name, ordner: d.ordner, art: endung(d.name).toUpperCase() || 'Datei', groesse: d.groesse, geaendert: d.geaendert } })));
   const datei = createMemo(() => alle().find((d) => d.pfad === gewaehlt()));
@@ -370,9 +367,7 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
           <span class="zaehler">{daten() ? `${treffer().length === alle().length ? alle().length : `${treffer().length} von ${alle().length}`} Dateien${daten()!.abgeschnitten ? ' – sehr viele, nicht alle eingelesen' : ''}${standText()}` : ''}</span>
         </>}
         baumTitel="Filter"
-        baum={<><Filterkaesten bedingung={bed()} arten={arten()} onAendern={setBed} />
-          <Seitenliste name="Filter" art="filter" abschnitte={abschnitte()} aktiv={(id) => { const [k, w] = teile(id); return werteIn(bed(), k).includes(w); }}
-            nicht={(id) => { const [k, w] = teile(id); return hat(bed(), k, w) && !werteIn(bed(), k).includes(w); }} onWahl={wahl} />
+        baum={<><FilterLinks bedingung={bed()} arten={arten()} onAendern={setBed} abschnitte={abschnitte()} />
           <div class="alle-baum"><Baum titel="Ordner" knoten={baumKnoten()} gewaehlt={ordner()} onWahl={(id) => { setOrdner(id); setGewaehlt(null); auswahl.leeren(); }} offen={['']} knotenMenue={(k) => ordnerMenue(ort(), k.id)} ablegen={{ darf: zugDarf, fallen: (id, k) => zugFallen(ort(), id, k) }} /></div></>}
         inhalt={
           <Show when={!stoerung()} fallback={leer(stoerung())}>

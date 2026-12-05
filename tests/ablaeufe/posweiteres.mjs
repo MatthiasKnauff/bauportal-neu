@@ -14,7 +14,7 @@ const lv2 = crypto.randomUUID(), id = () => crypto.randomUUID();
 const B1 = [{ objekt: 'lv', art: 'anlegen', objektId: lv2, werte: { projekt: pr, nummer: '091', name: 'Prüf-LV Eigenschaften' } },
   ...[['01', 'titel', 'Mauerwerk', null], ['01.0010', 'normal', 'Wand 24', 10], ['01.0020', 'bedarf', 'Sturz', 2], ['01.0030', 'normal', 'Wand 11,5', 5]].map(([oz, art, k, ep]) => ({ objekt: 'lv_position', art: 'anlegen', objektId: id(), werte: { projekt: pr, lv: lv2, oz, art, kurztext: k, menge: art === 'titel' ? null : 1, einheit: art === 'titel' ? '' : 'm2', ep } }))];
 await a.request.post(B + '/api/befehle', { data: { befehle: B1.map((b) => ({ id: crypto.randomUUID(), gesehen: 0, ...b })) } });
-await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click(); await a.waitForTimeout(600);
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click(); await a.waitForTimeout(600);
 await a.locator('.lvt-lv', { hasText: 'Prüf-LV Eigenschaften' }).first().click(); await a.waitForTimeout(600);
 const zeile = (t) => a.locator('.lvt-zeilen .lvt-zeile[data-id]', { hasText: t }).first();
 const p = (k) => S.lv_position.find((x) => x.werte.lv === lv2 && x.werte.kurztext === k && !x.geloescht);

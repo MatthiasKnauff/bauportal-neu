@@ -89,8 +89,41 @@ await a.locator('.bk-preis').waitFor();
   ok(werte.some((w) => /^Mauerwerk KS: /.test(w)), 'Schicht „Mauerwerk KS“ 24 cm wird zur Option aus dem Baukasten: ' + werte.find((w) => /^Mauerwerk KS/.test(w)));
   ok(/Preis [\d,]+ €\/m²/.test(await a.locator('.bk-preis').innerText()), 'mit Preis: ' + (await a.locator('.bk-preis').innerText())); }
 await a.screenshot({ path: '/tmp/pruef/schichten.png' });
+// Gebäudemodell auf mehrere LVs (Wunsch 05.12.2026): je Leistungsbereich ein LV, alles in einem Schritt – solange das Modell Aufbauten hat
+await zu(a, 'Ausschreibung & Abrechnung');
+await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click();
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'LV', exact: true }).click();
+{ const nd = a.getByRole('dialog', { name: 'Neues Leistungsverzeichnis' }); await nd.getByRole('radio', { name: /Gebäudemodell auf mehrere LVs/ }).check();
+  const reihen = nd.locator('.modell-aufteilen tbody tr'); await reihen.first().waitFor();
+  const n = await reihen.count(), texte = (await reihen.allInnerTexts()).map((t) => t.split('\t')[0]);
+  ok(n >= 2, `je Leistungsbereich eine Zeile: ${texte.join(' · ')}`);
+  const lvVor = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte.lv?.filter((x) => !x.geloescht).length ?? 0;
+  await nd.getByRole('button', { name: 'Aufteilen' }).click(); await nd.waitFor({ state: 'detached' }); await a.waitForTimeout(600);
+  const o = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte;
+  const neu = (o.lv ?? []).filter((x) => !x.geloescht).length - lvVor, pos = (o.lv_position ?? []).filter((x) => !x.geloescht && String(x.werte.quelle ?? '').startsWith('modell|') && x.werte.art === 'normal');
+  ok(neu === n && pos.length >= n, `${neu} LVs angelegt, ${pos.length} Positionen aus dem Modell`);
+  ok(new Set(pos.map((x) => x.werte.lv)).size === n, 'jede Position in genau einem LV ihres Leistungsbereichs'); }
+// ↩ ins Gebäudemodell (Wunsch 05.12.2026): im LV eine andere Baudaten-Position eingesetzt – der Pfeil gibt sie an die Schicht zurück
+{ let o = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte;
+  const offen = await a.locator('.lvt-zeile[data-id]:not(.titel)').first().getAttribute('data-id');
+  const pz = o.lv_position.find((x) => x.id === offen), teile = String(pz.werte.quelle).split('|'), alt = teile[teile.length - 2];
+  const neu = alt.replace(/\d$/, (d) => String((Number(d) + 1) % 10));
+  await a.request.post('http://localhost:8000/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, art: 'aendern', objekt: 'lv_position', objektId: offen, werte: { katalog: neu } }] } });
+  const pfeil = a.locator(`.lvt-zeile[data-id="${offen}"]`).locator('button[aria-label="Ins Gebäudemodell zurück"]');   // erscheint wie die anderen Knöpfe der Zeile beim Darüberfahren
+  await a.reload(); await a.locator(`.lvt-zeile[data-id="${offen}"]`).waitFor({ timeout: 15000 });   // die Änderung kam über eine andere Verbindung
+  await pfeil.waitFor({ state: 'attached', timeout: 10000 });
+  ok(/→/.test(await pfeil.getAttribute('title')), '↩ am Ende der Zeile: ' + await pfeil.getAttribute('title'));
+  await pfeil.click({ force: true }); await a.waitForTimeout(800);
+  o = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte;
+  const imModell = [...o.aufbau_schicht, ...o.aufbau].filter((x) => !x.geloescht && String(x.werte.teile ?? '').includes(`"${neu}"`));
+  ok(imModell.length >= 1 && String(o.lv_position.find((x) => x.id === offen).werte.quelle).includes(`|${neu}|`), `↩: Position ${alt} → ${neu} in der Schicht, die Zeile bleibt verbunden`); }
+await zu(a, 'Gebäudemodell');
 // Raumbuch (wie bisher): Plan ohne Räume → zwei Räume aus den Wänden; „Raumbuch: Vorschläge“ gibt Boden, Wand, Decke aus dem Baukasten –
-// gleiche Aufbauten = eine Zeile der Bauteile (Böden 11,88 + 11,44 m², Wände Umfang × Höhe), Rückgängig nimmt alles zurück
+// gleiche Aufbauten = eine Zeile der Bauteile (Böden 11,88 + 11,44 m², Wände Umfang × Höhe), Rückgängig nimmt alles zurück.
+// In einer eigenen Version – die gültige behält ihre Aufbauten (danach rechnet kosten.mjs damit)
+await a.locator('.platz-links .versionswahl .auswahlliste-knopf').click(); await a.getByRole('button', { name: /Neue Version/ }).click();
+await a.getByRole('dialog').getByLabel('Name der Version').fill('Raumbuch'); await a.getByRole('dialog').getByRole('button', { name: 'Anlegen' }).click();
+await a.locator('.versionswahl .auswahlliste-knopf', { hasText: 'Raumbuch' }).waitFor();
 await a.getByRole('tab', { name: 'Räume', exact: true }).click();
 { const [w] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('button', { name: /IFC einlesen/ }).click()]); await w.setFiles(`${I}/raeume.ifc`); }
 await a.getByRole('dialog').getByText(/Das würde sich ändern/).waitFor();

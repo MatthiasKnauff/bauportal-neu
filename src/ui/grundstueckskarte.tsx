@@ -2,7 +2,7 @@
 // öffentlichen Geodaten um die Baustelle – Ebenen einzeln schaltbar (zuerst Kataster, dazu Luftbild und Bodenrichtwerte) – und daneben
 // (breit) bzw. darunter (schmal) die Werte: Flurstück, Fläche, Geländehöhe, Bodenrichtwert. Klick auf einen Wert schaltet seine Ebene ein.
 // „Im eigenen Fenster“ öffnet dieselbe Karte als Browserfenster (?grundstueck=<Projekt>). Die Bilder holt der Server (kern/grundstueckskarte).
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
 import { EBENEN, STUFEN, STUFE_AB_WERK, ausschnitt, stadtDienste, type StadtThema, ebene, kachelnFuer, reiheLesen, schichten, sichtbar, type Richtwert } from '../kern/grundstueckskarte';
 import { zeilenZiehen } from './baukasten/zeilenzug';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
@@ -29,7 +29,10 @@ export interface Ansicht { bbox: string; mpp: number; b: number; h: number }
 export function Karte(p: { mitte: { e: number; n: number }; marken: Marke[]; ziel?: { e: number; n: number }; onMarke?: (id: string) => void; onPunkt?: (pt: { e: number; n: number }) => void;
   onAnsicht?: (a: Ansicht) => void; stufe: number; an: Set<string>; reihe: string[]; onMitte: (m: { e: number; n: number }) => void; onStufe: (s: number) => void;
   /** Deckkraft je Ebene in % (Ebenenwahl) – ohne Angabe die ab Werk */
-  deckkraft?: (id: string) => number }) {
+  deckkraft?: (id: string) => number;
+  /** Stellschraube „ueber“: eigene Zeichnung über den Ebenen (SVG in Bildpunkten) – bild rechnet UTM 32 in die Lage im Bild um
+   *  (z. B. die Gebäudehöhen aus dem 3D-Gebäudemodell in der App „Karte“); zieht beim Verschieben mit */
+  ueber?: (bild: (e: number, n: number) => [number, number]) => JSX.Element }) {
   let feld!: HTMLDivElement;
   const [groesse, setGroesse] = createSignal({ b: 0, h: 0 });
   const [zug, setZug] = createSignal({ x: 0, y: 0 });
@@ -69,6 +72,11 @@ export function Karte(p: { mitte: { e: number; n: number }; marken: Marke[]; zie
               return <img class="gk-kachel" alt="" draggable={false} loading="eager" style={{ left: `${l}px`, top: `${o}px` }} onError={(ev) => { ev.currentTarget.style.visibility = 'hidden'; }}
                 src={`/api/grundstueck/kachel?${new URLSearchParams({ ebene: x.ebene.id, s: String(p.stufe), i: String(i), j: String(j), ...(x.n != null ? { n: String(x.n), v: bplanStand() } : {}) })}`} />; }}</For>
           </div>}</For>
+      </Show>
+      <Show when={p.ueber && groesse().b}>
+        <svg class="gk-ueber" width={groesse().b} height={groesse().h} style={{ translate: `${zug().x}px ${zug().y}px` }} aria-hidden="true">
+          {p.ueber!((e, n) => [groesse().b / 2 + (e - p.mitte.e) / mpp(), groesse().h / 2 - (n - p.mitte.n) / mpp()])}
+        </svg>
       </Show>
       <For each={p.marken}>{(m) => <span class="gk-marke" classList={{ an: !!m.an, klickbar: !!p.onMarke }} style={lage(m)} title={m.titel} role={p.onMarke ? 'button' : undefined} aria-label={p.onMarke ? m.titel : undefined}
         onPointerDown={(e) => { if (p.onMarke) e.stopPropagation(); }} onClick={() => p.onMarke?.(m.id)} />}</For>

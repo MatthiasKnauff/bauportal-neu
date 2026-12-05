@@ -1,7 +1,7 @@
 // Modul Baudaten (früher „Kataloge“, wie im bisherigen Bauportal): Nachschlagelisten aus dem Katalog-Kanal –
 // Gewerke nach VOB/C, Kostengruppen nach DIN 276, später die Positionsdatenbank.
 import type { Beipackzettel, Nachschlag } from '../../kern/modul';
-import type { ObjektModell } from '../../kern/modell';
+import type { Feld, ObjektModell } from '../../kern/modell';
 import { ALLE, OHNE_GAST } from '../../kern/rechte';
 
 // Kataloge: Nachschlagelisten, die über den Katalog-Kanal kommen (Verwaltung → Updates) und die das Büro ergänzen darf.
@@ -248,8 +248,15 @@ export const katalogposition: Nachschlag = {
   // in der Liste wie bisher nur der mittlere Preis (von/bis über die Spaltenwahl)
   felder: [{ name: 'favorit', titel: '★', art: 'ja_nein', inListe: true, breite: 44, gruppe: 'Gliederung' },   // Favorit des Büros – steht in der Liste zuerst
     { name: 'bau', titel: 'Neubau/Altbau', art: 'auswahl', gruppe: 'Gliederung', optionen: [{ wert: 'Neubau', titel: 'Neubau' }, { wert: 'Altbau', titel: 'Altbau / Denkmal' }, { wert: 'Neubau und Altbau', titel: 'Neubau und Altbau' }] },
-    { name: 'katalog', titel: 'Katalog', art: 'text', gruppe: 'Gliederung' }, ...position.felder.filter((f) => f.name !== 'sammlung').map((f) => (f.name === 'ep_von' || f.name === 'ep_bis' ? { ...f, inListe: false } : f))],
+    { name: 'katalog', titel: 'Katalog', art: 'text', gruppe: 'Gliederung' }, ...positionsSpalten(position.felder.filter((f) => f.name !== 'sammlung').map((f) => (f.name === 'ep_von' || f.name === 'ep_bis' ? { ...f, inListe: false } : f)))],
 };
+/** Spalten der Liste wie bisher: Bezeichnung · Code · EH · EP (der Preis heute) – die Bezeichnung vorn, kurze Köpfe; KG dahinter. */
+function positionsSpalten(felder: Feld[]): Feld[] {
+  const KOPF: Record<string, string> = { kurz: 'Bezeichnung', code: 'Code', einheit: 'EH', ep_mittel: 'EP' };
+  const vorn = ['kurz', 'code', 'einheit', 'kg', 'ep_mittel'];
+  const mit = felder.map((f) => (KOPF[f.name] ? { ...f, kurz: KOPF[f.name], ...(f.name === 'ep_mittel' ? { breite: 118 } : {}) } : f));
+  return [...vorn.map((n) => mit.find((f) => f.name === n)!).filter(Boolean), ...mit.filter((f) => !vorn.includes(f.name))];
+}
 
 // Bauteil-Baukasten: Vorlagen je Kostengruppe (3. Ebene) mit Schichten zur Auswahl. Jede Option hängt mit einem Mengenfaktor an
 // Positionen der Positionsdatenbank (Menge der Position je Einheit des Bauteils) – der Preis eines Aufbaus ist Σ Faktor × Einheitspreis.

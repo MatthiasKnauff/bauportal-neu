@@ -9,7 +9,7 @@ await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').c
 const B = 'http://localhost:8000';
 const snap = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
 const befehl = (objekt, objektId, werte) => a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt, art: 'aendern', objektId, werte }] } });
-await zu(a, 'Ausschreibung'); await a.getByRole('tab', { name: 'Angebote & Preisspiegel' }).click();
+await zu(a, 'Ausschreibung & Abrechnung'); await a.getByRole('tab', { name: 'Angebote & Preisspiegel' }).click();
 await a.locator('.ansicht-kopf .kopf-lv .auswahlliste-knopf').click(); await a.getByRole('listbox', { name: 'Leistungsverzeichnis' }).getByRole('option', { name: /Malerarbeiten/ }).click(); await a.waitForTimeout(300);   // oben das LV wählen: die Liste zeigt seine Angebote
 // Klick auf den Namen wählt immer (auch ein zweites Mal) und zeigt die Angaben zum Angebot rechts – dort die Bieter:in änderbar
 await a.locator('.lvt-kopf .ps-kopf-bieter', { hasText: 'Kunz' }).first().click(); await a.waitForTimeout(200);

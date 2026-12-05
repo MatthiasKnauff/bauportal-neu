@@ -4,7 +4,7 @@ const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok 
 const a = await (await br.newContext({ viewport: { width: 1600, height: 900 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
 await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
-await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click();
+await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click();
 await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click(); await a.waitForTimeout(300);
 { const r = a.locator('.lvt-lv:not(.offen)', { hasText: 'Maler aus GAEB' }); if (await r.count()) await r.first().click(); await a.waitForTimeout(400); }
 const zeilen = a.locator('.lvt-lv.offen ~ .lvt-zeilen .lvt-zeile[data-id], .lvt-zeilen .lvt-zeile[data-id]');
@@ -54,6 +54,6 @@ await a.screenshot({ path: '/tmp/pruef/kopierquelle.png' });
   else { const unter = a.getByRole('menuitem', { name: /Neu/ }); await unter.first().hover(); await a.waitForTimeout(200); ok(false, 'Kontextmenü: ' + (await a.locator('.kontextmenue').innerText()).replace(/\s+/g, ' ')); }
   await a.keyboard.press('Escape');
   await r.getByRole('tab', { name: 'Planung' }).click(); await a.waitForTimeout(400);
-  ok(await r.getByText('Schritt für Schritt', { exact: true }).count() === 1, 'Reiter „Planung“: der Planungsassistent'); }
+  ok(await r.locator('.pa [data-pa-sec="gebaeude"]').count() === 1, 'Reiter „Planung“: der Planungsassistent'); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

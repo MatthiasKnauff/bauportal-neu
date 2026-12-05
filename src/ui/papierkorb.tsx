@@ -1,6 +1,7 @@
 // Papierkorb (wie bisher eine Seite für alle Apps, Kachel im Apps-Menü): was gelöscht ist – je Schritt mit allem, was dabei mitging
 // (z. B. ein Bericht mit seinen Fotos). „Wiederherstellen“ holt den ganzen Schritt zurück (Befehle, Rückgängig wie überall).
 // Filter wie bisher: App, Person (Administration), Suche. Endgültig gelöscht wird nach der Frist im Büro (Vorgabe 30 Tage).
+import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { For, Show, createMemo, createResource, createSignal, type JSX } from 'solid-js';
 import type { PapierkorbSchritt } from '../kern/papierkorb';
 import { Rahmen } from './baukasten/rahmen';
@@ -30,8 +31,7 @@ export function Papierkorb(): JSX.Element {
   const gruppen = createMemo(() => { const g: [string, PapierkorbSchritt[]][] = [];
     for (const s of schritte()) { const t = tagGruppe(s.zeit), l = g.at(-1); if (l && l[0] === t) l[1].push(s); else g.push([t, [s]]); } return g; });
   return (
-    <Rahmen schluessel="verwaltung.papierkorb" inhalt={<section class="blatt frei papierkorb">
-      <h1>Papierkorb</h1>
+    <Rahmen schluessel="verwaltung.papierkorb" inhalt={<section class="blatt frei papierkorb"><Kartenrahmen label="Papierkorb" titel="Papierkorb">
       <p class="still-text">{daten()?.alle ? 'Gelöschtes aus allen Apps und von allen Benutzer:innen – mit allem, was im selben Schritt mitging.' : 'Was du gelöscht hast – mit allem, was im selben Schritt mitging (Berichte, Fotos, Positionen …).'} „Wiederherstellen“ bringt es an seine alte Stelle.{daten() ? (daten()!.tage ? ` Nach ${daten()!.tage} Tagen wird endgültig gelöscht (Verwaltung → Büro → Papierkorb).` : ' Endgültig gelöscht wird nichts (Verwaltung → Büro → Papierkorb).') : ''}</p>
       <div class="pk-filter">
         <input class="suche" type="search" placeholder="Suchen …" aria-label="Im Papierkorb suchen" value={suche()} onInput={(e) => setSuche(e.currentTarget.value)} />
@@ -58,6 +58,6 @@ export function Papierkorb(): JSX.Element {
               </li>); }}</For></ul></>}</For>
         </Show>
       </Show>
-    </section>} />
+    </Kartenrahmen></section>} />
   );
 }

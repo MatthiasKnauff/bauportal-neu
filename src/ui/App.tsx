@@ -1,4 +1,5 @@
 // Das Portal: Einrichtung, Anmeldung, Startseite mit den Kacheln und der Rahmen um jedes Modul (Kopfleiste, Reiter, Rückgängig).
+import { Benachrichtigungen } from './benachrichtigung';
 import { pulsStarten } from './unterbau/puls';
 import { DateiAktionenFenster } from './dateiaktionen';
 import { SkizzeEinladenFenster, SkizzeEinladungen, skizzeOeffnen } from './skizzeeinladen';
@@ -125,6 +126,7 @@ export function App() {
       <DateiAktionenFenster />
       <SkizzeEinladenFenster />
       <Show when={bereit() && !einzelkarte && !druckLink && !grundstueckLink && !DETAILS_ALLEIN}><SkizzeEinladungen /></Show>
+      <Show when={bereit() && !einzelkarte && !druckLink && !grundstueckLink && !DETAILS_ALLEIN && darf('aufgabe', 'lesen')}><Benachrichtigungen /></Show>
       <KarteImFensterZeigen />
       <Druck />
       <NeuWahl /><KatalogEinlesen /><ProjektordnerFenster /><OfficeFenster /><ErinnerungFenster /><FreigebenFenster /><ErkenntnisFenster /><WikiWarnung />

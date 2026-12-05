@@ -8,7 +8,8 @@ type E = { id: string; werte: Werte };
 
 /** Eine geplante LV-Zeile. `herkunft`: Kennungen der Einträge in der Quelle, aus denen sie entsteht. */
 /** katalog: Nr. der Position in den Baudaten (für die eigenen Preise aus Vergaben) */
-export interface LvZeilePlan { schluessel: string; art: 'titel' | 'hinweis' | 'normal'; kurztext: string; langtext: string; menge: number | null; einheit: string; herkunft: string[]; katalog?: string; ep?: number | null }   // ep: Schätzpreis (nur beim Anlegen, z. B. aus der Kostenermittlung)
+/** aufteilung: wohin die Zeile beim Aufteilen auf mehrere LVs gehört (Gebäudemodell: Leistungsbereich, sonst Kostengruppe) */
+export interface LvZeilePlan { schluessel: string; art: 'titel' | 'hinweis' | 'normal'; kurztext: string; langtext: string; menge: number | null; einheit: string; herkunft: string[]; katalog?: string; ep?: number | null; aufteilung?: string }   // ep: Schätzpreis (nur beim Anlegen, z. B. aus der Kostenermittlung)
 
 /** Kurzer, fester Fingerabdruck eines Textes (FNV-1a, 8 Hex-Zeichen). */
 export function abdruck(s: string): string {
@@ -18,6 +19,20 @@ export function abdruck(s: string): string {
 }
 
 export const quelleVon = (p: E) => String(p.werte.quelle ?? '').split('|')[0] ?? '';
+
+/** Stand der Quelle bei der letzten Übernahme (Wunsch 05.12.2026): je Feld ein Fingerabdruck. Damit ist klar, wer geändert hat –
+ *  die Quelle (Abgleichen bringt es ins LV) oder das LV (bleibt, bis ↩ es ins Gebäudemodell zurückgibt). */
+const FELDER = ['kurztext', 'langtext', 'menge'] as const;
+type StandFeld = typeof FELDER[number];
+const fp = (f: StandFeld, v: unknown) => (f === 'menge' ? String(v == null ? '' : Number(v)) : abdruck(String(v ?? '')));
+export const standVon = (w: { kurztext?: unknown; langtext?: unknown; menge?: unknown }): string => FELDER.map((f) => fp(f, w[f])).join('|');
+const standLesen = (t: unknown): Record<StandFeld, string> | null => { const x = String(t ?? '').split('|'); return x.length === 3 ? { kurztext: x[0]!, langtext: x[1]!, menge: x[2]! } : null; };
+/** Felder, die im LV geändert sind, während die Quelle noch auf dem Stand der letzten Übernahme ist – die gibt ↩ zurück. */
+export function imLvGeaendert(p: E, z: LvZeilePlan): StandFeld[] {
+  const st = standLesen(p.werte.quelle_stand);
+  if (!st) return [];
+  return FELDER.filter((f) => (f !== 'langtext' || z.art !== 'titel') && fp(f, p.werte[f]) !== st[f] && fp(f, z[f]) === st[f]);
+}
 
 export interface Abgleich { neu: LvZeilePlan[]; aendern: { id: string; werte: Werte }[]; null: string[]; gleich: number }
 /** Was sich im LV ändern muss, damit es zur Quelle passt: neue Zeilen, geänderte Mengen und Texte, weggefallene Positionen auf Menge 0
@@ -29,10 +44,13 @@ export function abgleichen(plan: LvZeilePlan[], vorhanden: E[], quelle: string):
   for (const z of plan) {
     const p = da.get(z.schluessel);
     if (!p) { erg.neu.push(z); continue; }
-    const w: Werte = {};
-    if (String(p.werte.kurztext ?? '') !== z.kurztext) w.kurztext = z.kurztext;
-    if (z.art !== 'titel' && String(p.werte.langtext ?? '') !== z.langtext) w.langtext = z.langtext;
-    if (z.menge != null && Number(p.werte.menge ?? 0) !== z.menge) w.menge = z.menge;
+    const w: Werte = {}, st = standLesen(p.werte.quelle_stand);
+    // mit Stand: nur, was die Quelle seitdem geändert hat – Änderungen im LV bleiben; ohne Stand (ältere Zeilen): wie die Quelle
+    const quelleNeu = (f: StandFeld) => !st || fp(f, z[f]) !== st[f];
+    if (quelleNeu('kurztext') && String(p.werte.kurztext ?? '') !== z.kurztext) w.kurztext = z.kurztext;
+    if (z.art !== 'titel' && quelleNeu('langtext') && String(p.werte.langtext ?? '') !== z.langtext) w.langtext = z.langtext;
+    if (z.menge != null && quelleNeu('menge') && Number(p.werte.menge ?? 0) !== z.menge) w.menge = z.menge;
+    if (Object.keys(w).length || (st && standVon(z) !== String(p.werte.quelle_stand))) w.quelle_stand = standVon(z);
     if (Object.keys(w).length) erg.aendern.push({ id: p.id, werte: w }); else erg.gleich++;
   }
   for (const [k, p] of da) if (!geplant.has(k) && !istText(p.werte.art) && Number(p.werte.menge ?? 0) !== 0) erg.null.push(p.id);

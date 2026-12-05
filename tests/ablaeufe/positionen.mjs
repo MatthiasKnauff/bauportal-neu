@@ -28,11 +28,19 @@ let t0 = Date.now(); await a.getByRole('searchbox', { name: 'Suchen' }).fill('ka
 await a.waitForFunction(() => /^\d[\d.]* Positionen?$/.test(document.querySelector('.zaehler')?.textContent ?? '') && !/70\.780/.test(document.querySelector('.zaehler')?.textContent ?? ''));
 console.log(`     Suche „kalksandstein 17,5“: ${await a.locator('.zaehler').innerText()} in ${Date.now() - t0} ms`);
 ok(Number((await a.locator('.zaehler').innerText()).split(' ')[0].replace('.', '')) > 0, 'Suche nach Wortanfängen findet Positionen');
+ok(await a.locator(`${Z} mark`).count() > 0 && /kalksandstein/i.test(await a.locator(`${Z} mark`).first().innerText()), 'Suchwörter in der Bezeichnung markiert (wie bisher)');
+await a.getByRole('searchbox', { name: 'Suchen' }).press('Enter');
 await a.getByRole('searchbox', { name: 'Suchen' }).fill('012.02');
 await a.waitForTimeout(800);
 ok((await a.locator(Z).first().innerText()).includes('012.02'), 'Suche nach Nummer');
 await a.getByRole('searchbox', { name: 'Suchen' }).fill('');
 await a.getByText(/70\.780 Positionen/).waitFor();
+await a.getByRole('searchbox', { name: 'Suchen' }).focus();
+ok(/kalksandstein 17,5/.test(await a.getByRole('listbox', { name: 'zuletzt gesucht' }).innerText().catch(() => '')), 'unter dem Suchfeld: zuletzt gesucht (wie bisher)');
+await a.getByRole('listbox', { name: 'zuletzt gesucht' }).getByRole('option', { name: 'kalksandstein 17,5' }).click(); await a.waitForTimeout(600);
+ok(await a.getByRole('searchbox', { name: 'Suchen' }).inputValue() === 'kalksandstein 17,5', 'ein Klick sucht wieder danach');
+await a.getByRole('searchbox', { name: 'Suchen' }).fill(''); await a.getByText(/70\.780 Positionen/).waitFor();
+await a.locator('.platz-mitte').click({ position: { x: 5, y: 5 } }).catch(() => {});
 // wie bisher alle Kataloge in einer Liste: links „Kataloge“ mit „Alle Kataloge“; Filter wie in jeder Liste (Filterzeile, Enter → Kasten links)
 ok(await a.getByRole('treeitem', { name: /^Alle Kataloge/ }).count() === 1 && /Baupreisindex \d/.test(await a.locator('.preise-links').innerText()), 'links „Alle Kataloge“, darunter der Stand der Preise');
 { const vorher = await a.locator('.zaehler').innerText();
@@ -57,9 +65,20 @@ await a.waitForFunction((v) => document.querySelector('.tabelle-rollen').scrollH
 const nachher = await hoehe();
 ok(nachher > vorher, 'Rollen ans Ende lädt die nächste Seite');
 await a.locator(Z).first().click();
-await a.locator('.karte').getByText('Grundtext').first().waitFor();
-ok(true, 'Klick zeigt die Position rechts mit Langtext');
+await a.locator('.karte .pos-lang').first().waitFor();
+ok(await a.locator('.karte .pos-preise > div').count() === 3, 'Klick zeigt die Position rechts wie bisher: Preise tief · mittel · hoch, Langtext');
 await a.screenshot({ path: '/tmp/pruef/positionen.png' });
+// Mehrfachauswahl wie bisher: Haken, Leiste „＋ In den Korb“ / „Aus dem Korb“
+{ const h = a.locator(`${Z} .auswahl-haken`);
+  await h.nth(1).check(); await h.nth(2).check();
+  const leiste = a.getByRole('toolbar', { name: 'Auswahl' });
+  await leiste.getByRole('button', { name: '＋ In den Korb' }).click();
+  await a.getByRole('list', { name: 'Positionen im Korb' }).locator('li').nth(1).waitFor();
+  ok(await a.getByRole('list', { name: 'Positionen im Korb' }).locator('li').count() === 2, 'zwei gewählt → „＋ In den Korb“ legt beide hinein');
+  await leiste.getByRole('button', { name: 'Aus dem Korb' }).click();
+  await a.getByText('Der Korb ist leer.', { exact: false }).waitFor();
+  ok(true, '„Aus dem Korb“ nimmt sie wieder heraus');
+  await a.keyboard.press('Escape'); }
 // Gebäudekennwerte
 await a.getByRole('tab', { name: 'Gebäudekennwerte', exact: true }).click();
 await a.getByText(/77 Gebäudekennwerte/).waitFor();

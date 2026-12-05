@@ -14,6 +14,7 @@ import { springeZu } from './sprung';
 import { modell, ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { bildschirmAufnehmen } from './unterbau/bildschirm';
+import { ziehenAmFenster } from './unterbau/ziehen';
 
 type Rahmen = { x: number; y: number; b: number; h: number };
 const [bild, setBild] = createSignal<HTMLCanvasElement | null>(null);
@@ -85,8 +86,7 @@ export function KontaktVomBildschirm(): JSX.Element {
     const p = (x: PointerEvent) => ({ x: Math.max(0, Math.min(c.width, (x.clientX - r.left) * f)), y: Math.max(0, Math.min(c.height, (x.clientY - r.top) * f)) });
     const a = p(e);
     const bewegt = (x: PointerEvent) => { const b = p(x); setRahmen({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), b: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) }); };
-    const fertig = () => { removeEventListener('pointermove', bewegt); removeEventListener('pointerup', fertig); };
-    addEventListener('pointermove', bewegt); addEventListener('pointerup', fertig);
+    ziehenAmFenster(bewegt);
   };
   // ein Bild in Adressen einfügen (Strg+V) – außer in einem Eingabefeld
   const einfuegen = (e: ClipboardEvent) => {

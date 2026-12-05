@@ -30,7 +30,7 @@ ok((await imKorb()).length === 1, '✕ nimmt eine heraus');
 await a.getByRole('button', { name: 'Rückgängig' }).first().click(); await a.waitForTimeout(500);
 ok((await imKorb()).length === 2, 'Rückgängig legt sie zurück');
 // Ausschreibung: Kopierquelle „Baudaten-Korb“
-await zu('Ausschreibung'); await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click(); await a.waitForTimeout(300);
+await zu('Ausschreibung & Abrechnung'); await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click(); await a.waitForTimeout(300);
 { const r = a.locator('.lvt-lv:not(.offen)', { hasText: 'Maler aus GAEB' }); if (await r.count()) await r.first().click(); await a.waitForTimeout(400); }
 await a.locator('.lvt-zeile', { hasText: 'Wände streichen' }).first().click(); await a.waitForTimeout(200);
 const posZahl = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.lv_position.filter((x) => !x.geloescht).length;

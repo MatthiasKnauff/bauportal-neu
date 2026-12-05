@@ -6,7 +6,7 @@ import type { Zeile } from '../kern/befehl';
 import { gilt, type Feld, type Wert } from '../kern/modell';
 import { ANTRAG_FELDER, BAUVORLAGEN, HAUPTSCHRITTE, SCHRITTE, hauptschrittVon, ZIEL_OBJEKT, bvStand, erkennen, fehlt, giltFeld, nachFrist, vorschlaege, type AntragFeld, type Datei, type SchrittId, type Ziel } from '../module/bauantrag/antrag';
 import { BAUANTRAG_EINSTELLUNG_ID, BV_STAENDE, WEGE } from '../module/bauantrag/beipackzettel';
-import { PLATZ_FELDER, QUELLE_NRW, anlageFuer, ausfuellen, falt, kreuze, platzText, schluessel, texte, zuordnung, type Antragswerte, type Formularfeld, type Platzierung } from '../module/bauantrag/formular';
+import { PLATZ_FELDER, vordruckQuellen, anlageFuer, ausfuellen, falt, kreuze, platzText, schluessel, texte, zuordnung, type Antragswerte, type Formularfeld, type Platzierung } from '../module/bauantrag/formular';
 import { wertAusText } from '../kern/werttext';
 import { Dialog } from './baukasten/dialog';
 import { datenVon, kostenVersionen } from './baukosten';
@@ -444,12 +444,13 @@ function VordruckWahl(p: Mitte): JSX.Element {
     try { const r = await ruf<{ felder: number }>('/api/vordruck', { name: f.name, inhalt: await base64(f), land: land() }); hinweis(`Vordruck hochgeladen – ${r.felder} Formularfelder.`); }
     catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
   });
-  const quelle = () => String(sicht.bauantrag_einstellung?.[BAUANTRAG_EINSTELLUNG_ID]?.werte.vordrucke_quelle ?? '').trim() || QUELLE_NRW;
+  // Seite der Vordrucke für das Land des Antrags (Verwaltung → Apps → Bauantrag, je Bundesland) – leer: dieses Land nicht aus dem Netz
+  const quelle = () => { const e = sicht.bauantrag_einstellung?.[BAUANTRAG_EINSTELLUNG_ID]?.werte; return vordruckQuellen(e?.vordrucke_quellen, e?.vordrucke_quelle).get(land()) ?? ''; };
   const abgleichen = () => void ruf<{ neu: string[]; geaendert: string[]; entfallen: string[]; fehler: string }>('/api/vordruck/abgleichen', {}).then((r) =>
     hinweis(r.fehler || [r.neu.length ? `${r.neu.length} neu` : '', r.geaendert.length ? `${r.geaendert.length} mit neuer Fassung` : '', r.entfallen.length ? `${r.entfallen.length} nicht mehr veröffentlicht` : ''].filter(Boolean).join(' · ') || 'Die Vordrucke sind aktuell.', r.fehler ? { art: 'fehler' } : {}),
   (e: Error) => hinweis(e.message, { art: 'fehler' }));
   p.setKnoepfe(darf('vordruck', 'schreiben') ? [{ titel: 'Vordruck hochladen …', zeichen: 'datei_hoch', gruppe: 'Vordrucke', tun: hochladen },
-    ...(land() === 'Nordrhein-Westfalen' ? [{ titel: 'Aus dem Netz holen', zeichen: 'aktualisieren', gruppe: 'Vordrucke', tun: abgleichen }] : [])] : []);
+    ...(quelle() ? [{ titel: 'Aus dem Netz holen', zeichen: 'aktualisieren', gruppe: 'Vordrucke', tun: abgleichen }] : [])] : []);
   return (
     <section class="karte ba-vordrucke">
       <h3 class="ba-k-titel">Amtliche Vordrucke für diesen Antrag<small class="still-text">{desLandes().length ? `${gewaehlt().length} gewählt · Vorschlag nach Verfahren und Vorhaben` : ''}</small></h3>
@@ -483,11 +484,9 @@ function VordruckWahl(p: Mitte): JSX.Element {
           </Show>
         </Show>
       </Show>
-      <Show when={land() === 'Nordrhein-Westfalen'}>
-        {/* woher „Aus dem Netz holen“ (und der tägliche Abgleich) die Vordrucke liest – einstellbar fürs Büro */}
-        <p class="still-text klein-text">Vordrucke aus dem Netz von <a href={quelle()} target="_blank" rel="noopener">{quelle()} ↗</a>
-          <Show when={darf('bauantrag_einstellung', 'schreiben')}> · <a href="#" onClick={(e) => { e.preventDefault(); appOeffnen('verwaltung', 'app_bauantrag'); }}>ändern unter Verwaltung → Apps</a></Show></p>
-      </Show>
+      {/* woher „Aus dem Netz holen“ (und der tägliche Abgleich) die Vordrucke dieses Landes liest – einstellbar fürs Büro je Bundesland */}
+      <p class="still-text klein-text"><Show when={quelle()} fallback={`Für ${land()} ist keine Seite für Vordrucke aus dem Netz eingetragen`}>Vordrucke aus dem Netz von <a href={quelle()} target="_blank" rel="noopener">{quelle()} ↗</a></Show>
+        <Show when={darf('bauantrag_einstellung', 'schreiben')}> · <a href="#" onClick={(e) => { e.preventDefault(); appOeffnen('verwaltung', 'app_bauantrag'); }}>{quelle() ? 'ändern' : 'eintragen'} unter Verwaltung → Apps → Bauantrag</a></Show></p>
       <Show when={platzieren()}>{(v) => <Platzieren vordruck={v()} onZu={() => setPlatzieren(null)} />}</Show>
     </section>
   );

@@ -7,7 +7,7 @@ const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) proces
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click().catch(() => {});
 await a.getByRole('option', { name: /Musterprojekt/ }).click().catch(async () => { await a.keyboard.press('Escape'); });
-await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click(); await a.waitForTimeout(600);
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click(); await a.waitForTimeout(600);
 await a.getByRole('tab', { name: 'Aufmaßprüfung' }).click(); await a.waitForTimeout(600);
 await a.locator('.lvt-lv', { hasText: 'Malerarbeiten' }).first().click().catch(() => {}); await a.waitForTimeout(500);
 const kopf = a.locator('.lvt-kopf');

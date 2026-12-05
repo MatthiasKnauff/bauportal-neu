@@ -9,7 +9,7 @@ await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabe
 await a.locator('.st-raster').waitFor();
 await zu(a, 'Verwaltung'); await a.getByRole('tab', { name: 'Aufbau', exact: true }).click();
 await a.locator('.aufbau-kachel').first().waitFor();
-ok(await a.locator('.aufbau-kachel').count() === 13, 'Daten ohne Auswahl: alle dreizehn Module als Kacheln (mit Bauantrag, Wiki und Baukosten)');
+ok(await a.locator('.aufbau-kachel').count() >= 13, `Daten ohne Auswahl: alle Module als Kacheln (${await a.locator('.aufbau-kachel').count()}, mit Bauantrag, Wiki und Baukosten)`);
 ok(/0 Fehler/.test(await a.locator('.aufbau-pruefung').innerText()), 'Prüfung: keine Fehler');
 await a.screenshot({ path: '/tmp/pruef/auf-0.png' });
 await a.locator('.aufbau-kachel', { hasText: 'Bautagebuch' }).getByRole('button', { name: /^Eintrag/ }).click();

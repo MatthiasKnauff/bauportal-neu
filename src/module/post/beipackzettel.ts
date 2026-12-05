@@ -122,6 +122,8 @@ export const aufgabe: ObjektModell = {
     { name: 'personen', titel: 'Für wen', art: 'mehrfach', ziel: 'benutzer', inListe: true, breite: 200, gruppe: 'Aufgabe' },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Aufgabe' },
     { name: 'von', titel: 'Angelegt von', art: 'verweis', ziel: 'benutzer', spalte: true, breite: 160, gruppe: 'Herkunft' },
+    // aus einem Vorschlag in „Alles offen“ herübergezogen (module/post/todo.ts): Schlüssel, Ziel und Haken des Vorschlags (JSON)
+    { name: 'herkunft', titel: 'Aus dem Vorschlag', art: 'text', verborgen: true, grenze: 2000 },
   ],
 };
 
@@ -170,7 +172,7 @@ export const post: Beipackzettel = {
   ] }],
   ansichten: [
     { id: 'offen', titel: 'Alles offen', abschnitt: 'Post & Vorgänge', zeichen: 'aufgabe', objekt: 'aufgabe',
-      hilfe: 'Eine Liste für alles, was zu erledigen ist: eigene Aufgaben, Mängel, Weisungen und „Zu erledigen“ aus dem Bautagebuch, Termine (Firma laut Bauzeitenplan erwartet, aber nicht da), Verzug, Fristen der Vorgänge und Rügen und fällige Erinnerungen – nach Zeit gegliedert. Oben wählen, was gezeigt wird; „Warte auf“ sind Aufgaben, die du anderen gegeben hast.\n\nDer Haken erledigt. Ein Klick zeigt rechts, worum es geht. Die Startseite zeigt die nächsten Punkte aus derselben Liste.' },
+      hilfe: 'Zwei Spalten: links die Vorschläge – was das Bauportal von sich aus findet –, rechts deine To-dos. Einen Vorschlag mit Drag & Drop (oder →) nach rechts ziehen macht ihn zur To-do; erledigst du sie, ist auch der Vorschlag erledigt (z. B. der Mangel). Vorschläge, die dich nicht betreffen: rechte Maustaste → später, ausblenden oder diese Art nicht mehr zeigen.\n\nZusammen alles, was zu erledigen ist: eigene Aufgaben, Mängel, Weisungen und „Zu erledigen“ aus dem Bautagebuch, Termine (Firma laut Bauzeitenplan erwartet, aber nicht da), Verzug, Fristen der Vorgänge und Rügen und fällige Erinnerungen – nach Zeit gegliedert. Oben wählen, was gezeigt wird; „Warte auf“ sind Aufgaben, die du anderen gegeben hast.\n\nDer Haken erledigt. Ein Klick zeigt rechts, worum es geht. Die Startseite zeigt die nächsten Punkte aus derselben Liste.' },
     { id: 'vorgaenge', titel: 'Vorgänge', abschnitt: 'Post & Vorgänge', zeichen: 'vorgang', objekt: 'postvorgang', brauchtProjekt: true, baum: ['art'],
       hilfe: 'Was auf der Baustelle mit wem besprochen, angeordnet oder festgestellt wurde – Telefonnotiz, Gesprächs- und Aktennotiz, Anordnung, Behinderung (§ 6 VOB/B), Bedenken (§ 4 Abs. 3 VOB/B), Begehung.\n\nFotos und Scans hängen über „Dokumente“ an der Karte. Drucken macht das Schreiben an die Firma (mit dem passenden Satz der VOB/B); „Per Mail senden …“ schickt es über den Postausgang.' },
     { id: 'abnahmen', titel: 'Abnahmen', abschnitt: 'Post & Vorgänge', zeichen: 'pruefung', objekt: 'abnahme', brauchtProjekt: true,

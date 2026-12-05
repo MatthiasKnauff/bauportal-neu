@@ -55,13 +55,32 @@ ok(await teil('a:adressen').count() === 1, '„＋ App / Widget“ holt zurück'
 // nur am Handy
 await teil('a:dateien').getByLabel('PC').uncheck(); await a.waitForTimeout(400);
 ok((await raster()).items.find((x) => x.i === 'a:dateien')?.nur === 'handy' && await teil('a:dateien').evaluate((e) => e.classList.contains('st-blass')), 'Haken „PC“ weg: nur am Handy (beim Einrichten blass)');
-// Rückgängig beim Einrichten
-await a.getByRole('button', { name: 'Zurück', exact: true }).first().click(); await a.waitForTimeout(500);
-ok((await raster()).items.find((x) => x.i === 'a:dateien')?.nur !== 'handy', '↶ Rückgängig beim Einrichten holt den Haken zurück');
+// Rückgängig beim Einrichten: Strg+Z (Knöpfe Zurück/Wieder gibt es auf der Startseite nicht mehr – Wunsch 05.12.2026)
+ok(await a.getByRole('button', { name: 'Zurück', exact: true }).count() === 0, 'keine Knöpfe Zurück/Wieder auf der Startseite');
+await a.locator('.st-gruss h1').click(); await a.keyboard.press('Control+z'); await a.waitForTimeout(500);
+ok((await raster()).items.find((x) => x.i === 'a:dateien')?.nur !== 'handy', 'Strg+Z beim Einrichten holt den Haken zurück');
+// Ordner (Wunsch 05.12.2026): Vorschlag, öffnen, heraus, hineinziehen, umbenennen
+await a.getByRole('button', { name: 'Ordner-Vorschlag' }).click(); await a.waitForTimeout(500);
+{ const R = await raster(); ok(R.ordner?.length === 3 && R.ordner[0].titel === 'Projekt' && R.ordner[0].apps.includes('a:dateien') && await teil('a:dateien').count() === 0 && await teil('o:v1').count() === 1,
+    `Ordner-Vorschlag: ${R.ordner?.map((o) => o.titel + ' ' + o.apps.length).join(', ')}`); }
+await teil('o:v1').click();   // beim Einrichten: Klick auf den Ordner öffnet ihn
+const auf = a.getByRole('list', { name: 'Ordner Projekt' });
+ok(await auf.getByRole('listitem').filter({ hasText: 'Bautagebuch' }).count() === 1, 'Klick öffnet den Ordner darunter mit seinen Apps');
+await auf.getByRole('button', { name: 'Bautagebuch aus dem Ordner' }).click(); await a.waitForTimeout(500);
+ok(await teil('a:bautagebuch').count() === 1 && !(await raster()).ordner[0].apps.includes('a:bautagebuch'), '✕ nimmt eine App heraus – sie liegt wieder auf der Startseite');
+await a.getByLabel('Name des Ordners').fill('Baustelle'); await a.getByLabel('Name des Ordners').press('Enter'); await a.waitForTimeout(400);
+ok((await raster()).ordner[0].titel === 'Baustelle', 'Ordner umbenannt');
+await a.locator('.schwebefenster').getByRole('button', { name: 'Fenster schließen' }).click();
+{ const q = await teil('a:adressen').boundingBox(), z = await teil('o:v1').boundingBox();
+  await a.mouse.move(q.x + 30, q.y + 30); await a.mouse.down(); await a.mouse.move(q.x + 60, q.y + 40, { steps: 3 });
+  await a.mouse.move(z.x + z.width / 2, z.y + z.height / 2, { steps: 8 }); await a.mouse.up(); await a.waitForTimeout(500); }
+ok((await raster()).ordner[0].apps.includes('a:adressen') && await teil('a:adressen').count() === 0, 'App auf den Ordner gezogen: liegt darin');
+await a.screenshot({ path: '/tmp/pruef/st-ordner.png' });
+await a.getByRole('button', { name: 'Standard-Anordnung' }).click(); await a.waitForTimeout(500);
+ok(!(await raster())?.ordner?.length, '„Standard-Anordnung“ ohne Ordner');
 await teil('a:dateien').getByLabel('PC').uncheck(); await a.waitForTimeout(400);
 await a.getByRole('button', { name: 'Fertig', exact: true }).click();
 ok(await teil('a:dateien').count() === 0, 'nach „Fertig“: am Rechner nicht zu sehen');
-ok(await a.getByRole('button', { name: 'Zurück', exact: true }).count() === 0, 'Rückgängig/Wiederholen nur beim Einrichten');
 // im Einrichten öffnet ein Klick nichts, sonst schon
 await teil('a:bautagebuch').locator('.kachel').click(); await a.locator('.bt-kacheln, .platz-mitte').first().waitFor();
 ok(await a.locator('.st-raster').count() === 0, 'Klick auf die Kachel öffnet die App');

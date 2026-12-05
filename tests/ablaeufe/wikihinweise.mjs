@@ -16,7 +16,7 @@ await befehle([{ objekt: 'wiki_eintrag', art: 'anlegen', objektId: ig, werte: g 
   { objekt: 'wiki_pruefung', art: 'anlegen', objektId: crypto.randomUUID(), werte: { eintrag: ig, fassung: fassung(g), am: '2026-11-30' } }]);
 await a.reload(); await a.locator('.st-raster').waitFor();
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
-await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click();
+await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click();
 await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click();
 const zeilen = a.locator('.lvt-zeilen .lvt-zeile[data-id]'); await zeilen.first().waitFor();
 const leiste = a.getByRole('toolbar', { name: 'Menüleiste' });

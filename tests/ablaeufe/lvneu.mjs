@@ -6,7 +6,7 @@ const fehler = []; a.on('pageerror', (e) => fehler.push(e.message));
 const pruef = (ok, t) => console.log(ok ? 'ok  ' : 'FEHLT', t);
 await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
-await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click();
+await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click();
 await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click();
 const zeilen = a.locator('.lvt-zeilen .lvt-zeile'); await zeilen.first().waitFor(); await a.waitForTimeout(600);
 const rechts = () => a.locator('.platz-rechts').innerText();
@@ -16,7 +16,7 @@ pruef(/LVs in Ausschreibung/.test(await rechts()) && /Rechnungen zu prüfen/.tes
 pruef(await a.locator('.ansichten-nav').first().getByRole('button', { name: /^Kostenberechnung/ }).count() === 1, 'oben links wie bisher „Kostenberechnung ↗“');
 { const k = a.locator('.platz-rechts').getByRole('button', { name: 'Kostenermittlung ↗' }); pruef(await k.count() === 1, 'Projektzeile wie bisher: „Kostenermittlung ↗“ in die App Baukosten');
   await k.click(); await a.waitForTimeout(600); pruef(/Baukosten/.test(await a.locator('.kopf').innerText()), 'führt in die App Baukosten');
-  await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click();
+  await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click();
   await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click(); await zeilen.first().waitFor(); await a.waitForTimeout(600); }
 await zeilen.filter({ hasText: 'Maler aus GAEB' }).first().locator('.lvt-zelle').first().click(); await a.waitForTimeout(500);
 pruef(await a.locator('.platz-rechts').getByRole('button', { name: 'Eigenschaften …' }).count() === 1 && await a.locator('.platz-rechts input').count() === 0, 'LV-Zeile wie bisher: nur der Überblick, „Eigenschaften …“');

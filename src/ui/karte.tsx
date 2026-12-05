@@ -3,7 +3,7 @@
 // Höhe, Bodenrichtwert). Dieselben Bausteine wie die Grundstückskarte der Projektdaten (Karte, Ebenenwahl, Werte).
 // Datenschutz (Entscheidung 04.12.2026): gesucht wird nur im Bauportal; eine Kontaktanschrift geht erst hinaus, wenn sie gewählt ist,
 // und dann nur die Anschrift – kein Name.
-import { Show, createEffect, createMemo, createRoot, createSignal, onMount, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createRoot, createSignal, onMount, type JSX } from 'solid-js';
 import { STUFEN } from '../kern/grundstueckskarte';
 import { GrundstueckWerte, Karte, ebenenWahl, karteAlsPdf, type Ansicht, type Marke } from './grundstueckskarte';
 import { Auswahlliste } from './baukasten/auswahlliste';
@@ -48,6 +48,29 @@ const [fehler, setFehler] = createSignal('');
 const [stufe, setStufe] = createSignal(holen<number>('karte.stufe', 3));
 const [ansicht, setAnsicht] = createSignal<Ansicht | null>(null);
 const mpp = () => ansicht()?.mpp ?? STUFEN[Math.min(stufe(), STUFEN.length - 1)]!;
+// Gebäudehöhen aus dem 3D-Gebäudemodell (Wunsch 05.12.2026: die Nachbarn wie im 3D des Gebäudemodells auch hier) – als eigene Zeichnung
+// über der Karte (Baustein Karte, Stellschraube „ueber“), je Gebäude die Grundfläche nach Höhe getönt, nah dran mit der Höhe in m
+const [hoehenAn, setHoehenAn] = createSignal<boolean>(holen('karte.hoehen', false));
+const HOEHEN_BIS = 1.6;   // Meter je Bildpunkt: weiter weg wären es zu viele Gebäude
+type Hoehe = { k: string; ring: [number, number][]; hoehe: number };
+const hoehenGeladen = new Map<string, Hoehe[]>();
+const [hoehenStand, setHoehenStand] = createSignal(0);
+const hoehenHolen = (e: number, n: number) => {
+  const k = `${Math.round(e / 100) * 100}|${Math.round(n / 100) * 100}`;
+  if (hoehenGeladen.has(k)) return;
+  hoehenGeladen.set(k, []);
+  ruf<{ gebaeude: Hoehe[] }>('/api/grundstueck/hoehen', { e, n }).then((r) => { hoehenGeladen.set(k, r.gebaeude); setHoehenStand(hoehenStand() + 1); }, () => hoehenGeladen.delete(k));
+};
+const flaecheVon = (ring: [number, number][]) => Math.abs(ring.reduce((s, [x, y], i) => { const [x2, y2] = ring[(i + 1) % ring.length]!; return s + x * y2 - x2 * y; }, 0) / 2);
+/** Die Zeichnung: alle geladenen Gebäude (doppelte aus benachbarten Abschnitten nur einmal), Farbe von hell (niedrig) bis dunkel (30 m und mehr) */
+function Hoehen(q: { bild: (e: number, n: number) => [number, number] }): JSX.Element {
+  const alle = createMemo(() => { hoehenStand(); const m = new Map<string, Hoehe>(); for (const L of hoehenGeladen.values()) for (const g of L) m.set(g.k, g); return [...m.values()]; });
+  const ton = (h: number) => `hsl(220 45% ${Math.round(88 - Math.min(1, h / 30) * 50)}%)`;
+  return <For each={alle()}>{(g) => { const pkt = () => g.ring.map(([e, n]) => q.bild(e, n));
+    const mitte = () => { const p = pkt(); return [p.reduce((s, x) => s + x[0], 0) / p.length, p.reduce((s, x) => s + x[1], 0) / p.length]; };
+    return <g><polygon class="gk-hoehe" points={pkt().map((x) => x.join(',')).join(' ')} fill={ton(g.hoehe)} />
+      <Show when={mpp() <= 0.4 && flaecheVon(g.ring) > 40}><text class="gk-hoehe-text" x={mitte()[0]} y={mitte()[1]}>{String(g.hoehe).replace('.', ',')} m</text></Show></g>; }}</For>;
+}
 
 /** Werte zum gewählten Ort, PDF und die Ebenen mit Legende – rechts (am Handy unter der Karte) */
 function WerteUndEbenen(): JSX.Element {
@@ -58,6 +81,9 @@ function WerteUndEbenen(): JSX.Element {
     <div class="gk-knoepfe"><button type="button" class="knopf klein" disabled={!ansicht()} onClick={() => karteAlsPdf({ ansicht: ansicht()!, reihe: eb.reihe(), an: eb.an(), deckkraft: eb.deckkraft,
       titel: `Karte ${wahl()?.titel ?? ''}`.trim(), wo: wahl()?.wo, punkt: ziel() ?? undefined })}>PDF / Drucken</button></div>
     <h3>Ebenen</h3>
+    <label class="gk-hoehen-schalter" title={mpp() > HOEHEN_BIS ? 'Erst näher heranzoomen' : 'Gebäude aus dem 3D-Gebäudemodell (LoD2) nach Höhe getönt – wie die Nachbarn im 3D des Gebäudemodells'}>
+      <input type="checkbox" checked={hoehenAn()} onChange={(e) => { setHoehenAn(e.currentTarget.checked); merken('karte.hoehen', e.currentTarget.checked); }} />
+      Gebäudehöhen (3D-Gebäudemodell){mpp() > HOEHEN_BIS ? ' – näher heran' : ''}</label>
     <eb.Liste mpp={mpp()} />
   </>);
 }
@@ -103,6 +129,8 @@ function KartenApp(p: Mitte) {
     const z = ziel(); if (z && !wahl()?.wo.projekt) L.push({ id: '', ...z, titel: wahl()?.titel ?? 'Anschrift', an: true });
     return L; });
 
+  // Gebäudehöhen: je 100-m-Abschnitt der Mitte einmal geholt (der Server liefert 250 m ringsum)
+  createEffect(() => { const m = mitte(); if (m && hoehenAn() && mpp() <= HOEHEN_BIS) hoehenHolen(m.e, m.n); });
   const optionen = () => projekte().map((x) => ({ wert: `p:${x.id}`, titel: `${[t(x.werte.nummer), t(x.werte.name)].filter(Boolean).join(' · ')} – ${anschrift(x.werte)}` }));
   return (
     <div class="blatt kt">
@@ -119,9 +147,11 @@ function KartenApp(p: Mitte) {
         <div class="gk-links">
           <Show when={mitte()} fallback={<div class="gk-karte gk-leer"><p class="still-text">{wahl() ? 'Der Ort wird gesucht …' : 'Oben eine Anschrift eingeben oder ein Projekt bzw. eine Adresse wählen.'}</p></div>}>
             <Karte mitte={mitte()!} marken={marken()} ziel={ziel() ?? undefined} stufe={Math.min(stufe(), STUFEN.length - 1)} an={eb.an()} reihe={eb.reihe()} deckkraft={eb.deckkraft} onMitte={setMitte} onStufe={stufeSetzen}
-              onMarke={(id) => { if (id) projektWaehlen(id); }} onPunkt={stelle} onAnsicht={setAnsicht} />
+              onMarke={(id) => { if (id) projektWaehlen(id); }} onPunkt={stelle} onAnsicht={setAnsicht}
+              ueber={hoehenAn() && mpp() <= HOEHEN_BIS ? (bild) => <Hoehen bild={bild} /> : undefined} />
           </Show>
           {eb.quelle(ansicht()?.mpp ?? STUFEN[stufe()]!)}
+          <Show when={hoehenAn() && mpp() <= HOEHEN_BIS}><p class="still-text klein-text">Gebäudehöhen: Geobasis NRW, 3D-Gebäudemodell LoD2 – Datenlizenz Deutschland Zero 2.0</p></Show>
         </div>
         <Show when={handy()}><div class="gk-rechts"><WerteUndEbenen /></div></Show>
       </div>

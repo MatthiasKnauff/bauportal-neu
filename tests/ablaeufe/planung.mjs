@@ -1,6 +1,6 @@
-// Planungsassistent wie im bisherigen Bauportal (29.11.2026): Reiter „Planung“ rechts neben „Details“, Schritt für Schritt mit Punkten
-// (8 Schritte), Kacheln „Was wird gebaut?“ legen das Gebäude im Gebäudemodell an, Leistungen in Abschnitten mit n/m, Dauer von Hand,
-// Bauzeit-Faktor, Baubeginn, „Bauzeitenplan aus den Angaben erzeugen“; „Alles auf einer Seite“ – läuft nach f2.mjs (Kataloge über den Kanal)
+// Planungsassistent (zusammengestrichen 05.12.2026): Reiter „Planung“ rechts neben „Details“, eine Seite – Gebäude (Kacheln legen das
+// Gebäude im Gebäudemodell an), Ablauf (Baubeginn, Bauzeit-Faktor, Planung ein/aus, Rohbau je Geschoss ab Werk aus), „Leistungen anpassen“
+// zugeklappt (Abschnitte mit n/m, Dauer von Hand, eigene, Reihenfolge, Vorlagen), „Bauzeitenplan erzeugen“ – läuft nach f2.mjs (Kataloge über den Kanal)
 import { chromium } from 'playwright';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
@@ -29,29 +29,20 @@ ok(await rechts.getByRole('tab', { name: 'Details' }).count() === 1 && await rec
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Assistent' }).click(); await a.waitForTimeout(600);
 ok((await rechts.getByRole('tab', { name: 'Planung' }).getAttribute('aria-selected')) === 'true', '„Assistent“ springt auf den Reiter „Planung“');
 const pa = rechts.locator('.pa');
-ok(await pa.locator('.pa-dots button').count() === 8, 'acht Schritte als Punkte');
-const titel = async () => (await pa.locator('h3').first().textContent()).trim();
-const weiter = async () => { await pa.locator('.pa-weiter .knopf.haupt').click(); await a.waitForTimeout(500); };
-// zu „Was wird gebaut?“
-await pa.locator('.pa-dots button').nth(1).click(); await a.waitForTimeout(400);
-ok(await titel() === 'Was wird gebaut?', 'Schritt „Was wird gebaut?“');
-ok(/Schritt 2 von 8/.test(await pa.innerText()), 'Schritt 2 von 8');
+ok(await pa.locator('[data-pa-sec]').count() === 3 && !(await pa.locator('.pa-dots').count()), 'eine Seite: Gebäude · Ablauf · Leistungen anpassen (keine Schritte mehr)');
 const vorher = (await S()).gebaeude?.filter((x) => !x.geloescht).length ?? 0;
 await pa.getByRole('radio', { name: /Ein-\/Zweifamilienhaus/ }).click(); await a.waitForTimeout(800);
 const gebs = (await S()).gebaeude.filter((x) => !x.geloescht);
 ok(gebs.length >= 1 && gebs.some((g) => g.werte.nutzung === 'efh'), `Kachel legt das Gebäude im Gebäudemodell an (vorher ${vorher})`);
-await weiter(); ok(await titel() === 'Größe des Gebäudes', 'Weiter: Größe');
 const fl = pa.getByLabel('Wohn-/Nutzfläche in m²'); await fl.fill('140'); await fl.blur(); await a.waitForTimeout(400);
 const gs = pa.getByLabel('Geschosse (ohne Keller und Dach)'); await gs.fill('2'); await gs.blur(); await a.waitForTimeout(400);
 ok((await S()).gebaeude.some((g) => Number(g.werte.wohnflaeche) === 140), 'Fläche steht am Gebäude');
-ok(await pa.locator('.pa-eg').count() === 1, 'Notizen zu diesem Abschnitt');
-await pa.getByLabel('Notiz', { exact: true }).fill('Bodengutachten abwarten'); await pa.getByRole('button', { name: '＋ Notiz' }).click(); await a.waitForTimeout(400);
-ok(JSON.parse((await S()).zeitplan.find((z) => !z.geloescht).werte.assistent || '{}').notizen?.eck?.[0] === 'Bodengutachten abwarten', 'Notiz steht am Kalender');
-await weiter(); ok(await titel() === 'Bauweise', 'Weiter: Bauweise');
-ok(await pa.getByRole('radiogroup', { name: /Tragwerk/ }).count() === 1, 'Bauweise als Kacheln');
-await weiter(); ok(await titel() === 'Was liegt über dem obersten Geschoss?', 'Weiter: Dach');
-await pa.getByRole('radio', { name: /ausgebautes Dach/ }).click(); await a.waitForTimeout(400);
-await weiter(); ok(await titel() === 'Leistungen', 'Weiter: Leistungen');
+ok(!(await pa.getByRole('radiogroup', { name: /Fassade|Dachdeckung/ }).count()), 'nur was den Ablauf bestimmt – Fassade, Dachdeckung usw. stehen im Gebäudemodell');
+const imPlan = async () => parseInt((await pa.locator('.pa-anpassen > summary .pa-z').textContent()) ?? '0');
+const mitPlanung = await imPlan();
+await pa.getByRole('switch', { name: 'Planung und Ingenieurleistungen im Plan' }).click(); await a.waitForTimeout(500);
+ok(await imPlan() < mitPlanung && JSON.parse((await S()).zeitplan.find((z) => !z.geloescht).werte.assistent || '{}').planung === false, `Planung ausgeblendet: ${mitPlanung} → ${await imPlan()} Leistungen im Plan`);
+await pa.locator('.pa-anpassen > summary').click(); await a.waitForTimeout(300);
 const n = parseInt((await pa.locator('.pa-h b').first().textContent()) ?? '0');
 ok(n > 20, `Empfehlung des Katalogs: ${n} Leistungen`);
 ok(await pa.locator('details.pa-ph').count() > 3 && /\d+ \/ \d+/.test(await pa.locator('details.pa-ph summary').first().innerText()), 'Abschnitte mit n / m');
@@ -66,8 +57,9 @@ ok(Object.values(JSON.parse(zp.werte.assistent || '{}').dauern ?? {}).includes(1
 await pa.getByLabel('Bauzeit-Faktor').fill('1,2'); await pa.getByLabel('Bauzeit-Faktor').blur(); await a.waitForTimeout(500);
 zp = (await S()).zeitplan.find((z) => !z.geloescht);
 ok(JSON.parse(zp.werte.assistent).faktor === 1.2, 'Bauzeit-Faktor 1,2');
-// eigene Leistung im ersten Abschnitt
-const erster = pa.locator('details.pa-ph').first();
+// eigene Leistung im Abschnitt „Vorbereitung“ (die Planung ist oben ausgeblendet)
+const erster = pa.locator('details.pa-ph').filter({ has: a.locator('summary', { hasText: 'Vorbereitung' }) });
+if (!(await erster.getAttribute('open') !== null)) { await erster.locator('summary').click(); await a.waitForTimeout(300); }
 await erster.getByLabel('Name der eigenen Leistung').fill('Baumschutz einrichten'); await erster.getByLabel('Dauer in Arbeitstagen').fill('3');
 await erster.getByRole('button', { name: '＋ Leistung' }).click(); await a.waitForTimeout(500);
 ok(/Baumschutz einrichten/.test(await erster.innerText()) && /eigene/.test(await erster.innerText()), 'eigene Leistung im Abschnitt, gleich gewählt');
@@ -84,18 +76,15 @@ await pa.getByRole('button', { name: 'Vorlage laden ▾' }).click();
 await pa.getByLabel('Leistung suchen').fill('estrich'); await a.waitForTimeout(300);
 ok((await pa.locator('label.pa-l:visible').allInnerTexts()).every((t) => /estrich/i.test(t)), 'Suche über alle Abschnitte');
 await pa.getByLabel('Leistung suchen').fill('');
-await weiter(); ok(await titel() === 'Wann ist Baubeginn?', 'Weiter: Baubeginn');
-await weiter(); ok(await titel() === 'Was daraus entsteht', 'Weiter: Was daraus entsteht');
-ok(/Ein-\/Zweifamilienhaus/.test(await pa.innerText()), 'Zusammenfassung des Gebäudes');
-await pa.getByRole('button', { name: /Bauzeitenplan aus den Angaben erzeugen/ }).click();
+await pa.getByRole('button', { name: /Bauzeitenplan erzeugen/ }).click();
 const v = a.getByRole('dialog'); await v.getByRole('button', { name: /Übernehmen/ }).first().waitFor({ timeout: 60000 });
 await v.getByRole('button', { name: /Übernehmen/ }).first().click(); await a.waitForTimeout(1500);
 const vg = (await S()).vorgang.filter((x) => !x.geloescht);
 ok(vg.length > 20, `Plan erzeugt: ${vg.length} Vorgänge`);
 ok(vg.some((x) => x.werte.name === 'Baumschutz einrichten' && Number(x.werte.dauer) === 3), 'eigene Leistung im Plan, 3 AT');
-// „Alles auf einer Seite“
-await pa.getByRole('radio', { name: 'Alles auf einer Seite' }).click(); await a.waitForTimeout(500);
-ok(await pa.locator('.pa-sec').count() === 7, 'Alles auf einer Seite: sieben Abschnitte');
+{ const imPlanV = vg.filter((x) => x.werte.version === zp.werte.version);
+  ok(imPlanV.length > 20 && !imPlanV.some((x) => /Planung/.test(String(x.werte.abschnitt ?? ''))), 'ohne Planung und Ingenieurleistungen'); }
+ok(!vg.some((x) => x.werte.version === zp.werte.version && String(x.kennung ?? x.werte.kennung ?? '').includes('~')) && !vg.some((x) => x.werte.version === zp.werte.version && /^Decke über (EG|\d\.OG)/.test(String(x.werte.name))), 'Rohbau ab Werk nicht je Geschoss (nicht zu kleinteilig)');
 await a.screenshot({ path: '/tmp/pa/neu-planung.png' });
 // Gebäudeteile (wie bisher): ein Anbau bekommt seinen eigenen Ablauf, dazu „Gemeinsames“ – Beginn und fertig je Teil
 { const O = await S(), g = O.gebaeude.find((x) => !x.geloescht);
@@ -103,7 +92,7 @@ await a.screenshot({ path: '/tmp/pa/neu-planung.png' });
     werte: { projekt: g.werte.projekt, version: g.werte.version, gebaeude: g.id, name: 'Anbau Ost', lage: 'anbau', reihe: 1 } }] } });
   ok(r.ok(), 'Gebäudeteil angelegt'); await a.waitForTimeout(1200);
   ok(/2 Gebäudeteilen \(.*Anbau Ost\)/.test(await pa.innerText()), 'Planung nennt die Gebäudeteile');
-  await pa.getByRole('button', { name: /Bauzeitenplan aus den Angaben erzeugen/ }).click();
+  await pa.getByRole('button', { name: /Bauzeitenplan erzeugen/ }).click();
   const v2 = a.getByRole('dialog'); await v2.getByRole('button', { name: /Übernehmen/ }).first().waitFor({ timeout: 60000 });
   ok(/Gebäudeteile/.test(await v2.innerText()), 'Vorschau: Hinweis auf die Gebäudeteile');
   await v2.getByRole('button', { name: /Übernehmen/ }).first().click(); await a.waitForTimeout(1500);

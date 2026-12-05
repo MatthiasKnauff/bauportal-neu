@@ -10,6 +10,7 @@ import { PdfAnsicht } from './baukasten/pdfansicht';
 import { ausfuehren, lebende } from './unterbau/abgleich';
 import { darf, neueKennung } from './unterbau/api';
 import { Dialog } from './baukasten/dialog';
+import { ziehenAmFenster } from './unterbau/ziehen';
 
 /** Was die Sicht hat, als Abrechnung (dieselbe Rechnung wie im Ausdruck). */
 const hole = (o: string, f: string, w: string) => lebende(o).filter((k) => (f === 'id' ? k.id : String(k.werte[f] ?? '')) === w);
@@ -50,9 +51,8 @@ export function RechnungImDokument(p: { r: Zeile }): JSX.Element {
     const zieh = (m: PointerEvent) => { const a = (m.clientX - q.left) / q.width, b = (m.clientY - q.top) / q.height;
       if (!bewegt && Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) < 8) return; bewegt = true;
       setZug({ seite, x0: k(Math.min(x, a)), y0: k(Math.min(y, b)), x1: k(Math.max(x, a)), y1: k(Math.max(y, b)) }); };
-    const los = () => { removeEventListener('pointermove', zieh); removeEventListener('pointerup', los); const z = zug(); setZug(null);
-      if (bewegt && z && z.x1 - z.x0 > 0.005 && z.y1 - z.y0 > 0.003) setOffen({ seite, rahmen: [z.x0, z.y0, z.x1, z.y1].join(' '), text: '', intern: false }); };
-    addEventListener('pointermove', zieh); addEventListener('pointerup', los);
+    ziehenAmFenster(zieh, () => { const z = zug(); setZug(null);
+      if (bewegt && z && z.x1 - z.x0 > 0.005 && z.y1 - z.y0 > 0.003) setOffen({ seite, rahmen: [z.x0, z.y0, z.x1, z.y1].join(' '), text: '', intern: false }); });
   };
   const speichern = () => { const o = offen()!; if (!o.text.trim()) return;
     ausfuehren(o.id ? { objekt: 'rechnung_notiz', art: 'aendern', objektId: o.id, werte: { text: o.text.trim(), intern: o.intern } }

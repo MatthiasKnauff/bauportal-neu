@@ -5,7 +5,7 @@ const a = await (await br.newContext({ viewport: { width: 1600, height: 900 } })
 await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor();
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
-await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click();
+await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click();
 await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click();
 const kopf = a.locator('.ansicht-kopf'); await kopf.waitFor();
 const waehle = async (d, label, option) => { await d.locator('.feld').filter({ has: a.locator('label', { hasText: new RegExp('^' + label.replace(/[/()]/g, '\\$&')) }) }).first().locator('.auswahlliste-knopf').click(); await a.getByRole('option', { name: option }).first().click(); await a.waitForTimeout(300); };

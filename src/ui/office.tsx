@@ -2,6 +2,9 @@
 // der Seite; gespeichert wird von selbst in dieselbe Datei, die vorige Fassung liegt unter „_Fassungen“ und lässt sich in der Karte
 // zurückholen. „＋ Neu“ legt im Ordner ein leeres Dokument, eine Tabelle, Präsentation, Zeichnung oder eine Kopie einer Büro-Vorlage an.
 // Server: server/office.ts. Der Editor (Collabora) läuft unter /office der eigenen Adresse.
+import { ABLAGE_ID } from '../module/verwaltung/beipackzettel';
+import { Einzeln } from './meldungen';
+import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { For, Show, createResource, createSignal } from 'solid-js';
 import { Dialog } from './baukasten/dialog';
 import { Rahmen } from './baukasten/rahmen';
@@ -133,29 +136,32 @@ export function OfficeFassungen(p: { projekt: string; pfad: string; nachher: () 
   );
 }
 
-/** Verwaltung → Apps → Office (Wunsch 01.12.2026): wo die Büro-Vorlagen liegen, welche es gibt, und welche Platzhalter darin beim
- *  „Neu ▸ aus Vorlage“ eingesetzt werden – dieselbe Schreibweise wie in den Ausdrucken ({projekt.name}, {heute}, {eigen.gruss} …). */
+/** Verwaltung → Apps → Office (Wunsch 01.12.2026, kompakter 05.12.2026): in einem Satz, was Office kann; der Ordner der Büro-Vorlagen als
+ *  Einstellung (dieselbe wie unter Ablage & Server) mit den Vorlagen darin; die Platzhalter als eine durchsuchbare Liste – Klick kopiert. */
 type Ph = { name: string; titel: string };
 export function OfficeEinstellungen() {
   const [v] = createResource(() => ruf<{ ordner: string; vorlagen: { name: string }[] }>('/api/office/vorlagen').catch((e: Error) => ({ ordner: '', vorlagen: [], fehler: e.message })));
   const [ph] = createResource(() => ruf<{ allgemein: Ph[]; projekt: Ph[]; verweise: { titel: string; felder: Ph[] }[]; buero: Ph[]; eigen: Ph[] }>('/api/office/platzhalter'));
+  const [suche, setSuche] = createSignal('');
   const kopieren = (n: string) => void navigator.clipboard?.writeText(`{${n}}`).then(() => hinweis(`{${n}} kopiert – in die Vorlage einfügen.`));
-  const Gruppe = (q: { titel: string; liste: Ph[] }) => <Show when={q.liste.length}><h4>{q.titel}</h4>
-    <table class="kos-summen klein"><tbody><For each={q.liste}>{(x) => <tr><td><button type="button" class="knopf klein still" title="Kopieren" onClick={() => kopieren(x.name)}><code>{`{${x.name}}`}</code></button></td><td>{x.titel}</td></tr>}</For></tbody></table></Show>;
+  const alle = () => { const p = ph(); return p ? [...p.allgemein.map((x) => ({ ...x, gruppe: 'Allgemein' })), ...p.projekt.map((x) => ({ ...x, gruppe: 'Projekt' })),
+    ...p.verweise.flatMap((g) => g.felder.map((x) => ({ ...x, gruppe: `Projekt → ${g.titel}` }))), ...p.buero.map((x) => ({ ...x, gruppe: 'Büro' })), ...p.eigen.map((x) => ({ ...x, gruppe: 'Eigene Variablen' }))] : []; };
+  const gezeigt = () => { const w = suche().toLocaleLowerCase('de').split(/\s+/).filter(Boolean); return alle().filter((x) => w.every((t) => `${x.name} ${x.titel} ${x.gruppe}`.toLocaleLowerCase('de').includes(t))); };
   return <Rahmen schluessel="verwaltung.app_office" inhalt={<section class="blatt frei">
-    <h2>Office</h2>
-    <p class="still-text">Vorlagen liegen auf dem Dateiserver im Ordner „{v()?.ordner || 'Büro/Vorlagen'}“ (einstellbar unter Ablage &amp; Server). In jeder App mit Dateien: Neu ▸ aus Vorlage. Dazu kommen „Kopfbogen“ und „Geschäftsbrief“ aus dem Briefbogen des Büros.</p>
-    <Show when={v()?.vorlagen.length} fallback={<p class="still-text klein-text">{v.loading ? 'Wird gelesen …' : 'Noch keine Vorlagen.'}</p>}>
-      <ul><For each={v()!.vorlagen}>{(x) => <li>{x.name}</li>}</For></ul>
-    </Show>
-    <h3>Platzhalter</h3>
-    <p class="still-text">Steht in einer Vorlage (Word, Excel, PowerPoint, OpenDocument) ein Platzhalter in geschweiften Klammern, setzt das Bauportal beim Anlegen den Wert des Projekts ein. Klick kopiert ihn. Mehrere zur Wahl: {'{bauherr.name|projekt.bauherr}'} – der erste mit Wert.</p>
-    <Show when={ph()}>{(p) => <>
-      <Gruppe titel="Allgemein" liste={p().allgemein} />
-      <Gruppe titel="Projekt" liste={p().projekt} />
-      <For each={p().verweise}>{(x) => <Gruppe titel={`Projekt → ${x.titel}`} liste={x.felder} />}</For>
-      <Gruppe titel="Büro" liste={p().buero} />
-      <Gruppe titel="Eigene Variablen (Verwaltung → Eigene Variablen)" liste={p().eigen} />
-    </>}</Show>
+    <Kartenrahmen label="Office" titel="Office">
+      <p class="still-text">Word-, Excel- und PowerPoint-Dateien direkt im Bauportal öffnen und bearbeiten. Neue Dateien entstehen in jeder App mit Dateien über „Neu ▸ aus Vorlage“ – aus den Büro-Vorlagen, dazu „Kopfbogen“ und „Geschäftsbrief“ aus dem Briefbogen des Büros.</p>
+      <h3>Büro-Vorlagen</h3>
+      <Einzeln objekt="ablage" id={ABLAGE_ID} felder={['vorlagen']} />
+      <Show when={v()?.vorlagen.length} fallback={<p class="still-text klein-text">{v.loading ? 'Wird gelesen …' : `Im Ordner „${v()?.ordner || 'Büro/Vorlagen'}“ liegen noch keine Vorlagen.`}</p>}>
+        <p class="still-text klein-text">Im Ordner „{v()!.ordner}“: {v()!.vorlagen.map((x) => x.name).join(' · ')}</p>
+      </Show>
+      <h3>Platzhalter</h3>
+      <p class="still-text klein-text">In geschweiften Klammern in einer Vorlage – beim Anlegen setzt das Bauportal den Wert ein. Mehrere zur Wahl: {'{bauherr.name|projekt.bauherr}'} – der erste mit Wert. Klick kopiert.</p>
+      <input type="search" class="suche" placeholder="Platzhalter suchen, z. B. Bauherr, Datum, Adresse …" aria-label="Platzhalter suchen" value={suche()} onInput={(e) => setSuche(e.currentTarget.value)} />
+      <table class="office-platzhalter"><tbody><For each={gezeigt()}>{(x) => <tr>
+        <td><button type="button" class="knopf klein still" title="Kopieren" onClick={() => kopieren(x.name)}><code>{`{${x.name}}`}</code></button></td>
+        <td>{x.titel}</td><td class="still-text klein-text">{x.gruppe}</td></tr>}</For></tbody></table>
+      <Show when={ph() && !gezeigt().length}><p class="still-text">Kein Platzhalter passt.</p></Show>
+    </Kartenrahmen>
   </section>} />;
 }

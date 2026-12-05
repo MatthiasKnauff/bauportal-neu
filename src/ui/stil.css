@@ -159,7 +159,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .fenster.breit { max-width: calc(680 * var(--px)); }
 .fenster-unter { margin-left: calc(8 * var(--px)); font-weight: 400; font-size: calc(13 * var(--px)); color: var(--text-still); }
 .fenster.gross { width: min(calc(1180 * var(--px)), 100%); max-width: 100%; height: 100%; resize: both; overflow: hidden; min-width: calc(420 * var(--px)); min-height: calc(320 * var(--px)); }   /* Ecke unten rechts: Größe ändern */
-.update-kasten { border: 1px solid var(--rand); border-radius: calc(calc(12 * var(--px)) * var(--rund)); padding: calc(14 * var(--px)) calc(16 * var(--px)); margin: 0 0 calc(14 * var(--px)); background: var(--flaeche); }
+.update-kasten { border: 1px solid var(--rand); border-radius: calc(calc(12 * var(--px)) * var(--rund)); padding: calc(14 * var(--px)) calc(16 * var(--px)); margin: calc(12 * var(--px)) 0 0; background: var(--flaeche); }   /* in einer Karte (Updates): Abstand zum Kopf und zueinander */
 .update-kasten h3 { margin: 0 0 calc(4 * var(--px)); font-size: calc(15 * var(--px)); }
 .update-kasten .reihe { margin-top: calc(10 * var(--px)); }
 .update-text { white-space: pre-wrap; font-size: calc(13 * var(--px)); max-height: calc(220 * var(--px)); overflow: auto; margin: calc(8 * var(--px)) 0 0; }
@@ -625,21 +625,14 @@ td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb,
 .planliste li { display: flex; justify-content: space-between; align-items: center; gap: calc(8 * var(--px)); padding: calc(6 * var(--px)) 0; border-bottom: 1px solid var(--rand); font-size: calc(14 * var(--px)); }
 /* Planungsassistent (Reiter „Planung“ rechts, wie im bisherigen Bauportal) */
 .pa { display: flex; flex-direction: column; gap: calc(10 * var(--px)); font-size: calc(14 * var(--px)); }
-.pa h3 { margin: 2px 0 0; font-size: calc(16 * var(--px)); }
-.pa .pa-n { font-size: calc(12 * var(--px)); color: var(--text-still); }
 .pa .pa-h { margin: 0; font-size: calc(13 * var(--px)); color: var(--text-still); line-height: 1.4; }
 .pa .pa-h b { color: var(--text); }
-.pa .pa-um { align-self: flex-start; }
-.pa-dots { display: flex; gap: calc(5 * var(--px)); flex-wrap: wrap; }
-.pa-dots button { width: calc(22 * var(--px)); height: calc(8 * var(--px)); padding: 0; border: 0; border-radius: calc(calc(4 * var(--px)) * var(--rund-bedien)); background: var(--rand); cursor: pointer; }
-.pa-dots button.ok { background: var(--gut); }
-.pa-dots button.cur { background: var(--akzent); }
-.pa-inhalt { display: flex; flex-direction: column; gap: calc(8 * var(--px)); }
 .pa-nav { display: flex; gap: calc(8 * var(--px)); align-items: center; }
 .pa-nav > span { flex: 1; }
-.pa-fl { font-size: calc(12 * var(--px)); color: var(--text-still); border-top: 1px solid var(--rand); padding-top: calc(8 * var(--px)); }
 .pa-sec { display: flex; flex-direction: column; gap: calc(8 * var(--px)); border-top: 1px solid var(--rand); padding-top: calc(10 * var(--px)); }
 .pa-sec h4 { margin: 0; font-size: calc(15 * var(--px)); }
+.pa-anpassen > summary { cursor: pointer; display: flex; gap: calc(8 * var(--px)); align-items: baseline; }
+.pa-anpassen[open] > summary { margin-bottom: calc(8 * var(--px)); }
 .pa-lk { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)) calc(12 * var(--px)); align-items: center; font-size: calc(13 * var(--px)); }
 .pa-lk input { width: calc(56 * var(--px)); text-align: right; }
 .pa-q { position: sticky; top: 0; z-index: 2; width: 100%; box-sizing: border-box; }
@@ -655,12 +648,8 @@ td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb,
 .pa-dz { white-space: nowrap; font-size: calc(12 * var(--px)); color: var(--text-still); }
 .pa-d { width: calc(52 * var(--px)); min-height: calc(24 * var(--px)); text-align: right; border: 1px solid var(--rand-stark); border-radius: calc(calc(6 * var(--px)) * var(--rund)); padding: 0 calc(4 * var(--px)); }
 .pa-d.mod { background: #fff4c2; }
-.pa-eg { display: flex; flex-direction: column; gap: calc(4 * var(--px)); border-top: 1px dashed var(--rand); padding-top: calc(8 * var(--px)); font-size: calc(13 * var(--px)); }
-.pa-ez { display: flex; gap: calc(8 * var(--px)); align-items: baseline; } .pa-ez span { flex: 1; }
 .pa-ei { display: flex; gap: calc(6 * var(--px)); flex-wrap: wrap; } .pa-ei input { flex: 1 1 10rem; min-width: 0; } .pa-ei input.k { flex: 0 0 4.5rem; }
 .pa-eig { font-size: calc(11 * var(--px)); border: 1px solid var(--rand); border-radius: 1em; padding: 0 .4em; margin-left: calc(4 * var(--px)); }
-.pa-t { border-collapse: collapse; font-size: calc(13 * var(--px)); } .pa-t th { text-align: left; font-weight: 600; font-size: calc(12 * var(--px)); color: var(--text-still); padding: 2px calc(8 * var(--px)) 2px 0; }
-.pa-t td { padding: 2px calc(8 * var(--px)) 2px 0; } .pa-t input { width: calc(90 * var(--px)); }
 .pa-vs { display: flex; gap: calc(8 * var(--px)); align-items: center; padding: calc(6 * var(--px)) 0; border-bottom: 1px solid var(--rand); } .pa-vs span { flex: 1; }
 .bzp-woche.frei { fill: var(--gefahr); }
 .bzp-pct { font-size: calc(9 * var(--px)); fill: rgba(0,0,0,.65); pointer-events: none; }
@@ -870,12 +859,13 @@ td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb,
 .ansichten-nav button { display: flex; align-items: center; gap: calc(9 * var(--px)); border: 0; background: transparent; padding: calc(5 * var(--px)) calc(8 * var(--px)); border-radius: calc(calc(8 * var(--px)) * var(--rund-bedien)); font: inherit; text-align: left; cursor: pointer; }
 .ansichten-nav button:hover { background: var(--still); }
 .ansichten-nav button.aktiv { background: var(--akzent-hell); font-weight: 600; }
-.ansichten-nav .seitenliste-titel { flex: 1; min-width: 0; } .ansichten-nav .seitenliste-anzahl { color: var(--text-still); font-variant-numeric: tabular-nums; font-weight: 400; } .ansichten-nav .seitenliste-anzahl.offen { color: #b3261e; }   /* Anzahl rechtsbündig wie im bisherigen Bauportal */
+.ansichten-nav .seitenliste-titel { flex: 1; min-width: 0; overflow-wrap: break-word; hyphens: auto; } .ansichten-nav .seitenliste-anzahl { flex: 0 1 auto; max-width: 45%; text-align: right; color: var(--text-still); font-variant-numeric: tabular-nums; font-weight: 400; } .ansichten-nav .seitenliste-anzahl.offen { color: #b3261e; }   /* Anzahl rechtsbündig wie im bisherigen Bauportal */
 .ansichten-zeichen { width: calc(28 * var(--px)); height: calc(28 * var(--px)); flex: none; border-radius: calc(calc(8 * var(--px)) * var(--rund)); display: inline-flex; align-items: center; justify-content: center; color: var(--text-still); font-weight: 700; }
 @media (max-width: 820px) { .ansichten-nav:not(.seitenliste-filter) { display: none; } }
 
 .bzp-warnung { margin: 0; padding: calc(4 * var(--px)) calc(12 * var(--px)); border-bottom: 1px solid var(--rand); }
-.umfang-leiste { display: flex; align-items: center; gap: calc(12 * var(--px)); padding: calc(8 * var(--px)) calc(12 * var(--px)) 0; }
+.umfang-leiste { display: flex; margin-bottom: calc(8 * var(--px)); }
+.umfang-leiste .auswahl { flex: 1; }
 /* Heftzwecke: angeheftet bleibt die Seite stehen, gelöst gleitet sie bei Bedarf über den Inhalt */
 .plaetze { position: relative; }
 .heftzwecke { border: 0; background: transparent; color: var(--text-still); width: calc(30 * var(--px)); height: calc(28 * var(--px)); padding: 0; align-items: center; justify-content: center; flex: none; border-radius: calc(calc(6 * var(--px)) * var(--rund)); cursor: pointer; display: inline-flex; }
@@ -1187,7 +1177,7 @@ html[data-oben="2"][data-oben-zeigen] .abfolge { display: flex; position: fixed;
 .auswahlleiste-griff:active { cursor: grabbing; }
 @media (max-width: 820px) { .auswahlleiste { left: calc(8 * var(--px)); right: calc(8 * var(--px)); width: auto; padding: calc(10 * var(--px)) calc(12 * var(--px)); transform: translate(var(--vx, 0px), var(--vy, 0px)); bottom: calc(var(--handyleiste-h, calc(64 * var(--px))) + calc(8 * var(--px))); } }
 /* Darstellung direkt auf der Seite: Abschnitte Farben, Schrift, Stil – je Zeile Bezeichnung links, Wahl rechts */
-.darstellung { max-width: calc(980 * var(--px)); } .darstellung h3 { margin: calc(18 * var(--px)) 0 calc(4 * var(--px)); font-size: calc(15 * var(--px)); border-bottom: 1px solid var(--rand); padding-bottom: calc(4 * var(--px)); }
+.darstellung h3 { margin: calc(18 * var(--px)) 0 calc(4 * var(--px)); font-size: calc(15 * var(--px)); border-bottom: 1px solid var(--rand); padding-bottom: calc(4 * var(--px)); }
 .darstellung-reihe { display: grid; grid-template-columns: calc(140 * var(--px)) minmax(0, 1fr); gap: calc(12 * var(--px)); align-items: center; }
 @media (max-width: 820px) { .darstellung-reihe { grid-template-columns: 1fr; gap: calc(4 * var(--px)); } }
 .design-raster.offen { max-height: none; overflow: visible; }
@@ -2256,7 +2246,17 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 @media (max-width: 820px) { .partner-flaeche { flex-direction: column; } .partner-werkzeug { width: auto; border-left: 0; border-top: 1px solid var(--rand); max-height: 40vh; } }
 
 /* Alles offen (Post & Vorgänge) und „Zu tun“ auf der Startseite – dieselbe Zeile */
-.alles-offen { display: flex; flex-direction: column; gap: calc(8 * var(--px)); max-width: calc(900 * var(--px)); padding: calc(12 * var(--px)); }
+.alles-offen { display: flex; flex-direction: column; gap: calc(8 * var(--px)); padding: calc(12 * var(--px)); min-height: 0; }
+/* zwei Spalten (05.12.2026): links Vorschläge, rechts die eigenen To-dos – schmal untereinander */
+.ao-zwei { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: calc(14 * var(--px)); align-items: start; }
+@media (max-width: 900px) { .ao-zwei { grid-template-columns: minmax(0, 1fr); } }
+.ao-spalte { border: 1px solid var(--rand); border-radius: calc(12 * var(--px) * var(--rund)); padding: calc(10 * var(--px)) calc(12 * var(--px)); background: var(--flaeche); display: flex; flex-direction: column; gap: calc(6 * var(--px)); min-width: 0; }
+.ao-spalte-kopf { margin: 0; font-size: calc(15 * var(--px)); display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 calc(8 * var(--px)); }
+.ao-spalte-kopf small { font-weight: 400; font-size: .8em; }
+.ao-todos.ziel, .zutun-todos.ziel, .korb-liste.ziel { outline: 2px dashed var(--akzent); outline-offset: -4px; background: var(--akzent-hell); }
+.ao-zeile.ziehbar { cursor: grab; }
+.ao-rueber { flex: none; border: 1px solid var(--rand); background: none; border-radius: calc(999 * var(--px)); width: calc(26 * var(--px)); height: calc(26 * var(--px)); color: var(--text-still); cursor: pointer; line-height: 1; }
+.ao-rueber:hover { color: var(--akzent); border-color: var(--akzent); }
 .ao-neu { flex-direction: row; gap: calc(8 * var(--px)); }   /* Eingabe im Stil der Felder (Klasse feld), Knopf daneben */
 .ao-neu input { flex: 1; min-width: 0; }
 .ao-liste { display: flex; flex-direction: column; }
@@ -2386,7 +2386,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .eigene-preise-tabelle td { padding: calc(3 * var(--px)) calc(4 * var(--px)); border-bottom: 1px solid var(--rand); }
 .eigene-preise-tabelle td.zahl { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .eigene-preise-tabelle tr.notiert { cursor: pointer; } .eigene-preise-tabelle tr.notiert:hover { background: var(--akzent-hell); }
-.eigene-preise .karte-fuss { margin-top: calc(10 * var(--px)); display: flex; gap: calc(8 * var(--px)); flex-wrap: wrap; }
+.ep-fuss { margin-top: calc(10 * var(--px)); display: flex; gap: calc(8 * var(--px)); flex-wrap: wrap; }
 .raster > .feld.breit { grid-column: 1 / -1; }
 .preis-heute .zahl-zeile { font-variant-numeric: tabular-nums; margin: 0; }
 /* Alles offen: später zeigen / ausblenden */
@@ -2440,7 +2440,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .nm-k button:disabled { opacity: .3; cursor: default; }
 .nm-q { width: 100%; box-sizing: border-box; margin-bottom: calc(4 * var(--px)); }
 .nm-ed textarea, .nm-ed input { width: 100%; box-sizing: border-box; }
-.nm-ed { display: flex; flex-direction: column; gap: calc(10 * var(--px)); }   /* ein Formular, keine Karten: mit Rand wie jedes Blatt (02.12.2026) */
+.nm-formular { display: flex; flex-direction: column; gap: calc(10 * var(--px)); }   /* in der Karte wie Büro & Standort (05.12.2026) */
 .nm-bl { border: 1px solid var(--rand); border-radius: calc(calc(10 * var(--px)) * var(--rund)); padding: calc(12 * var(--px)); margin-top: calc(10 * var(--px)); background: var(--still-hell); }
 .nm-ch { display: flex; gap: calc(6 * var(--px)); align-items: center; flex-wrap: wrap; color: var(--text-still); margin-bottom: calc(8 * var(--px)); }
 .nm-vs { width: 100%; height: 100%; min-height: calc(560 * var(--px)); border: 0; background: #f1f3f6; display: block; }
@@ -2604,7 +2604,6 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .bt-fund:hover { border-color: var(--akzent); }
 .bt-fund-art { display: flex; flex-direction: column; }
 .bt-fund-text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
-.bt-fund mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
 /* Pläne: Plotauftrag und Ordnerwahl */
 .pl-plot { display: grid; gap: calc(8 * var(--px)); }
 .pl-ordner { list-style: none; margin: 0; padding: 0; max-height: 60vh; overflow-y: auto; }
@@ -2873,3 +2872,43 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .gr-flaeche.weg path { fill: color-mix(in srgb, #8a8780 10%, transparent); stroke: #8a8780; }
 .gr-flaeche.an path { stroke: #7b4fd6; stroke-width: .07; }
 .gr-flaeche text { fill: #8a6a12; pointer-events: none; } .gr-flaeche.weg text { fill: var(--text-still); }
+/* Position in den Baudaten (wie bisher): Katalog-Marke, Titel, Preiskacheln tief · mittel · hoch, Langtext, Kalkulation */
+.pos-karte { display: flex; flex-direction: column; gap: calc(6 * var(--px)); }
+.pos-marke { display: inline-block; font-size: .85em; border: 1px solid var(--rand); border-radius: calc(999 * var(--px)); padding: 0 calc(7 * var(--px)); margin-right: calc(5 * var(--px)); }
+.pos-preise { display: flex; gap: calc(8 * var(--px)); margin: calc(4 * var(--px)) 0; }
+.pos-preise > div { flex: 1; background: var(--still); border-radius: calc(10 * var(--px) * var(--rund)); padding: calc(8 * var(--px)) calc(10 * var(--px)); text-align: center; }
+.pos-preise > div.mittel { outline: 2px solid var(--akzent); }
+.pos-preise small { display: block; color: var(--text-still); font-size: .75rem; }
+.pos-preise b { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.pos-lang { white-space: pre-wrap; font: inherit; font-size: .92rem; line-height: 1.45; margin: 0; background: var(--still); padding: calc(10 * var(--px)) calc(11 * var(--px)); border-radius: calc(8 * var(--px) * var(--rund-bedien)); }
+.pos-knoepfe { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); margin: calc(4 * var(--px)) 0; }
+.pos-abschnitt { margin: calc(10 * var(--px)) 0 0; font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: var(--text-still); }
+.pos-tabelle { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.pos-tabelle td { padding: calc(4 * var(--px)) calc(5 * var(--px)); border-bottom: 1px solid var(--rand); }
+.pos-tabelle td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+/* kleine Tabelle in Formularen und Dialogen (Vordrucke je Bundesland, Gebäudemodell auf LVs aufteilen) */
+.form-tabelle { width: 100%; border-collapse: collapse; }
+.form-tabelle th { text-align: left; font-weight: 500; white-space: nowrap; padding: calc(3 * var(--px)) calc(12 * var(--px)) calc(3 * var(--px)) 0; width: 1%; }
+.form-tabelle td { padding: calc(3 * var(--px)) calc(12 * var(--px)) calc(3 * var(--px)) 0; }
+.form-tabelle .zahl { text-align: right; font-variant-numeric: tabular-nums; }
+/* Verwaltung → Office: Platzhalter als eine durchsuchbare Liste */
+.office-platzhalter { width: 100%; border-collapse: collapse; margin-top: calc(6 * var(--px)); }
+.office-platzhalter td { padding: calc(2 * var(--px)) calc(8 * var(--px)) calc(2 * var(--px)) 0; border-bottom: 1px solid var(--rand); vertical-align: middle; }
+.office-platzhalter td:first-child { width: 1%; white-space: nowrap; }
+
+/* Startseite: Ordner (Wunsch 05.12.2026) – Kachel mit bis zu vier kleinen Symbolen, geöffnet unter der Kachel */
+.st-ordner-symbole { flex: none; width: calc(40 * var(--px)); height: calc(40 * var(--px)); display: grid; grid-template-columns: 1fr 1fr; gap: 2px; place-items: center; }
+.st-teil.st-ordner-ziel .kachel { outline: 2px dashed var(--akzent); outline-offset: 2px; background: var(--akzent-hell); }
+.st-ordner-inhalt { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(220 * var(--px)), 1fr)); gap: calc(8 * var(--px)); }
+.st-ordner-app { position: relative; }
+.st-ordner-app .st-mini { position: absolute; top: -6px; right: -6px; }
+/* App Karte: Gebäudehöhen aus dem 3D-Gebäudemodell (Stellschraube „ueber“ des Bausteins Karte) */
+.gk-ueber { position: absolute; left: 0; top: 0; pointer-events: none; }
+.gk-hoehe { stroke: hsl(220 40% 35%); stroke-width: 0.8; fill-opacity: .75; }
+.gk-hoehe-text { font-size: calc(11 * var(--px)); text-anchor: middle; dominant-baseline: middle; fill: var(--text); paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+.gk-hoehen-schalter { display: flex; gap: calc(6 * var(--px)); align-items: center; font-size: calc(13 * var(--px)); margin: calc(4 * var(--px)) 0 calc(8 * var(--px)); }
+/* Nachschlagen (Baudaten): „zuletzt gesucht“ unter dem Suchfeld, Suchwörter markiert */
+.filter-vorschlaege li.filter-vorschlaege-kopf { font-size: calc(11 * var(--px)); color: var(--text-still); text-transform: uppercase; letter-spacing: .04em; pointer-events: none; }
+.filter-vorschlaege li.filter-vorschlaege-kopf:hover { background: none; }
+/* Suchwörter markiert – überall gleich (Bautagebuch-Suche, Baudaten) */
+mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }

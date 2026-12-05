@@ -60,6 +60,19 @@ S = await snap();
 ok(S.ws_bauteil.find((b) => b.id === wb[0].id).werte.massnahme === '5a', 'Art Steildach: Maßnahme wird 5a');
 await bef([{ objekt: 'ws_bauteil', objektId: wb[0].id, werte: { typ: 'wand', massnahme: '1b' } }], 'aendern');
 await bef([{ objekt: 'aufbau_schicht', objektId: s1.id, werte: { dicke: 16 } }], 'aendern'); await a.waitForTimeout(800);
+// Arbeitsstand (Wunsch 05.12.2026): Schichten des Modells hier nur ansehen; „Schichten hier ändern“ macht eine Kopie – das Modell ändert sich erst mit ↩
+ok(await a.locator('.platz-rechts .unterliste input[readonly]').count() >= 3, 'Schichten des Gebäudemodells: im Wärmeschutz nur zum Ansehen');
+await a.locator('.platz-rechts').getByRole('button', { name: 'Schichten hier ändern' }).click(); await a.waitForTimeout(600);
+{ S = await snap(); const kopie = S.aufbau.find((x) => !x.geloescht && x.werte.ursprung === auf), wbx = S.ws_bauteil.find((b) => b.id === wb[0].id);
+  ok(kopie && wbx.werte.aufbau === kopie.id, 'Kopie des Aufbaus, das Bauteil im Nachweis zeigt darauf');
+  const k1 = S.aufbau_schicht.find((x) => !x.geloescht && x.werte.aufbau === kopie.id && x.werte.reihe === 1);
+  await bef([{ objekt: 'aufbau_schicht', objektId: k1.id, werte: { dicke: 10 } }], 'aendern'); await a.waitForTimeout(1000);
+  ok(/U = 0,310/.test(await rechts()) && (await snap()).aufbau_schicht.find((x) => x.id === s1.id).werte.dicke === 16, 'im Wärmeschutz gerechnet, das Gebäudemodell bleibt (16 cm)');
+  await a.locator('.platz-rechts').getByRole('button', { name: '↩ Ins Gebäudemodell' }).click(); await a.waitForTimeout(800);
+  S = await snap();
+  ok(S.aufbau_schicht.find((x) => x.id === s1.id).werte.dicke === 10 && S.ws_bauteil.find((b) => b.id === wb[0].id).werte.aufbau === auf && S.aufbau.find((x) => x.id === kopie.id).geloescht,
+    '↩: Dicke im Gebäudemodell, das Bauteil zeigt wieder auf den Aufbau des Modells, die Kopie ist weg'); }
+await bef([{ objekt: 'aufbau_schicht', objektId: s1.id, werte: { dicke: 16 } }], 'aendern'); await a.waitForTimeout(800);
 // Musteraufbau (wie bisher „＋ Bauteil … als Musteraufbau“): Aufbau im Gebäudemodell mit den Schichten in dessen Reihenfolge (außen → innen)
 { const K = { putz_kalkgips: 0.7, ks_1800: 0.99, eps_035: 0.035, putz_wdvs: 0.7 };
   await bef(Object.entries(K).map(([k, l]) => ({ objekt: 'baustoff', werte: { name: `Muster ${k}`, kategorie: 'Dämmstoffe', lambda: l, rho: 1000, mu: 10, c: 1000, kennung: `bs-${k}` } })));

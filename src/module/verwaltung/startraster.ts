@@ -1,16 +1,18 @@
 // Startseite als Raster (wie bisher): 12 Spalten, App-Kacheln und Widgets liegen auf Feldern – verschieben, Größe ändern, ausblenden,
 // zurückholen; je Person und Gerät (Rechner / Handy) eine eigene Einrichtung. Hier nur die Rechnung, ohne Oberfläche.
-// Kennungen: „a:<App>“ = App-Kachel, „w:<Name>“ = Widget.
+// Kennungen: „a:<App>“ = App-Kachel, „w:<Name>“ = Widget, „o:<Kennung>“ = Ordner mit App-Kacheln (liegt wie eine App-Kachel).
 
 /** p: bei Projekt-Widgets ein fest gewähltes Projekt (wie bisher „▾“) – ohne folgt das Widget der Projektwahl oben */
 export interface Teil { i: string; x: number; y: number; w: number; h: number; nur?: 'pc' | 'handy'; gr?: Stufe; p?: string }
-export interface Raster { items: Teil[]; weg: string[]; fest?: boolean }
+/** Ordner (Wunsch 05.12.2026): App-Kacheln gruppiert; apps = Kennungen „a:…“ in ihrer Reihenfolge */
+export interface Ordner { id: string; titel: string; apps: string[] }
+export interface Raster { items: Teil[]; weg: string[]; fest?: boolean; ordner?: Ordner[] }
 export type Stufe = 'k' | 'b' | 'g';
 export type Geraet = 'pc' | 'handy';
 
 export const SPALTEN = 12;
 type Art = 'a' | 'w';
-export const artVon = (i: string): Art => (i[0] === 'a' ? 'a' : 'w');
+export const artVon = (i: string): Art => (i[0] === 'w' ? 'w' : 'a');   // ein Ordner liegt wie eine App-Kachel
 /** je Art: Breite und Höhe von–bis in Feldern, und die Größe einer neuen Kachel / eines neuen Widgets */
 export const GRENZEN: Record<Art, { w: [number, number]; h: [number, number]; d: [number, number] }> = { a: { w: [2, 6], h: [1, 2], d: [3, 1] }, w: { w: [3, 12], h: [2, 16], d: [6, 4] } };
 const STANDARD: Record<string, [number, number]> = { 'w:zutun': [6, 9], 'w:kosten': [4, 4], 'w:honorar': [4, 4] };
@@ -118,11 +120,35 @@ export function projektFest(L0: Teil[], id: string, pid: string | null): Teil[] 
 }
 
 /** Zum Speichern: die Teile, was ausgeblendet ist, gesperrt oder nicht. */
-export const zumSpeichern = (L: Teil[], weg: string[], fest: boolean): Raster => ({ items: L.map(({ i, x, y, w, h, nur, gr, p }) => ({ i, x, y, w, h, ...(nur ? { nur } : {}), ...(gr ? { gr } : {}), ...(p ? { p } : {}) })), weg: [...new Set(weg)], fest });
+export const zumSpeichern = (L: Teil[], weg: string[], fest: boolean, ordner: Ordner[] = []): Raster => ({ items: L.map(({ i, x, y, w, h, nur, gr, p }) => ({ i, x, y, w, h, ...(nur ? { nur } : {}), ...(gr ? { gr } : {}), ...(p ? { p } : {}) })), weg: [...new Set(weg)], fest,
+  ...(ordner.length ? { ordner: ordner.filter((o) => o.apps.length).map(({ id, titel, apps }) => ({ id, titel, apps: [...new Set(apps)] })) } : {}) });
 export function rasterLesen(text: unknown): Raster | null {
   try {
     const r = JSON.parse(String(text ?? '')) as Raster;
     if (!r || !Array.isArray(r.items)) return null;
-    return { items: r.items.filter((t) => t && typeof t.i === 'string' && [t.x, t.y, t.w, t.h].every((n) => Number.isFinite(n))), weg: Array.isArray(r.weg) ? r.weg.map(String) : [], fest: r.fest !== false };
+    return { items: r.items.filter((t) => t && typeof t.i === 'string' && [t.x, t.y, t.w, t.h].every((n) => Number.isFinite(n))), weg: Array.isArray(r.weg) ? r.weg.map(String) : [], fest: r.fest !== false,
+      ordner: Array.isArray(r.ordner) ? r.ordner.filter((o) => o && typeof o.id === 'string' && Array.isArray(o.apps)).map((o) => ({ id: o.id, titel: String(o.titel ?? 'Ordner'), apps: o.apps.map(String) })) : [] };
   } catch { return null; }
+}
+
+// ---------- Ordner ----------
+/** Vorschlag beim Einrichten (Wunsch 05.12.2026): was zusammengehört in Ordner – Adressen, Post & Vorgänge und Zeiten bleiben
+ *  einzeln, weil man sie täglich braucht. Nur Apps, die es gibt; ein Ordner mit nur einer App bleibt aus. */
+export const ORDNER_VORSCHLAG: { titel: string; apps: string[] }[] = [
+  { titel: 'Projekt', apps: ['gebaeudemodell', 'dateien', 'bautagebuch', 'bauzeitenplan', 'bauantrag', 'waermeschutz', 'karte'] },
+  { titel: 'Kosten & Vergabe', apps: ['ava', 'ava.nachverfolgen', 'baukosten', 'kataloge', 'honorar'] },
+  { titel: 'Büro', apps: ['akquise', 'personal', 'wiki', 'verwaltung', 'verwaltung.papierkorb'] },
+];
+export function ordnerVorschlag(da: string[]): Ordner[] {
+  const hat = new Set(da);
+  return ORDNER_VORSCHLAG.map((v, k) => ({ id: `v${k + 1}`, titel: v.titel, apps: v.apps.map((a) => `a:${a}`).filter((a) => hat.has(a)) })).filter((o) => o.apps.length > 1);
+}
+/** Eine App in einen Ordner (ziel) oder aus jedem heraus (null) – ein leerer Ordner fällt weg. */
+export function inOrdner(O: Ordner[], app: string, ziel: string | null): Ordner[] {
+  return O.map((o) => ({ ...o, apps: o.id === ziel ? [...o.apps.filter((a) => a !== app), app] : o.apps.filter((a) => a !== app) })).filter((o) => o.apps.length);
+}
+/** Was auf dem Raster liegt: die Teile ohne die Apps in Ordnern, dazu je Ordner mit einer vorhandenen App seine Kachel. */
+export function aufDemRaster(ids: string[], O: Ordner[]): string[] {
+  const drin = new Set(O.flatMap((o) => o.apps)), hat = new Set(ids);
+  return [...ids.filter((i) => !drin.has(i)), ...O.filter((o) => o.apps.some((a) => hat.has(a))).map((o) => `o:${o.id}`)];
 }

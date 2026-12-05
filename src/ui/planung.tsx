@@ -1,6 +1,7 @@
-// Planungsassistent wie im bisherigen Bauportal (nachgebaut 29.11.2026): Reiter „Planung“ rechts neben „Details“, zwei Ansichten –
-// Schritt für Schritt (Punkte oben, Zurück/Weiter, „Diese Angaben fließen in …“) oder alles auf einer Seite. Die Schritte:
-// Aus dem Gebäudemodell · Was wird gebaut? · Größe · Bauweise · Was liegt über dem obersten Geschoss? · Leistungen · Baubeginn · Was daraus entsteht.
+// Planungsassistent (Reiter „Planung“ rechts neben „Details“), zusammengestrichen am 05.12.2026 (Wunsch: der Nachbau der acht Schritte
+// war zu kompliziert und brachte wenig): eine Seite mit drei Teilen – Gebäude (die wenigen Angaben, die den Ablauf bestimmen; alles
+// Weitere steht im Gebäudemodell) · Ablauf (Baubeginn, Bauzeit-Faktor, Planung und Ingenieurleistungen ein/aus, Rohbau je Geschoss –
+// ab Werk aus, damit der Plan nicht zu kleinteilig wird) · „Leistungen anpassen“ zugeklappt (Auswahl, Dauern, Reihenfolge, Vorlagen).
 // Die Angaben zum Gebäude stehen am Gebäude im Gebäudemodell (alle Apps lesen dort; jede Eingabe ein Befehl mit Rückgängig);
 // was nur den Plan betrifft (Takt, Auswahl der Leistungen, eigene Dauern, Bauzeit-Faktor), steht am Kalender der Version.
 // Gerechnet wird mit denselben Bausteinen wie beim Übernehmen (module/bauzeitenplan/assistent.ts).
@@ -17,32 +18,18 @@ import { feldAendern } from './baukasten/detailkarte';
 import { GebaeudeTeile } from './gebaeudeschritte';
 import { vorschauZeigen, type Vorschau } from './uebernahme';
 import { appOeffnen } from './sprung';
-import { spaltenZiehbar } from './baukasten/spalten';
 
 /** Welcher Reiter rechts im Balkenplan gilt (null: Details, sonst sein Titel) – „Assistent“ in der Menüleiste springt auf „Planung“. */
 export const [planungsReiter, setPlanungsReiter] = createSignal<string | null>(null);
 
-const merk = (k: string, v?: string): string | null => { try { if (v === undefined) return localStorage.getItem(`bp.pa.${k}`); localStorage.setItem(`bp.pa.${k}`, v); } catch { /* ohne Speicher */ } return null; };
-
-// wohin die Angaben eines Schritts fließen (wie bisher unter dem Schritt)
-const SCHRITTE: { k: string; titel: string; fliesst: string }[] = [
-  { k: 'plaene', titel: 'Aus dem Gebäudemodell', fliesst: 'alle Apps' },
-  { k: 'type', titel: 'Was wird gebaut?', fliesst: 'Termine · Kosten · Ausschreibung · Honorar' },
-  { k: 'eck', titel: 'Größe des Gebäudes', fliesst: 'Kosten · Termine · Bauantrag · Wärmeschutz · Honorar' },
-  { k: 'bau', titel: 'Bauweise', fliesst: 'Termine · Kosten · Ausschreibung · Wärmeschutz' },
-  { k: 'dg', titel: 'Was liegt über dem obersten Geschoss?', fliesst: 'Termine · Kosten · Bauantrag' },
-  { k: 'lst', titel: 'Leistungen', fliesst: 'Termine · Ausschreibung' },
-  { k: 'start', titel: 'Wann ist Baubeginn?', fliesst: 'Termine · Bautagebuch' },
-  { k: 'fertig', titel: 'Was daraus entsteht', fliesst: '' },
-];
-type Planteil = Pick<Angaben, 'takt' | 'auswahl' | 'dauern' | 'faktor' | 'eigene' | 'reihenfolge' | 'geschossweise'> & { notizen?: Record<string, string[]> };
+/** planung: false = ohne die Leistungen der Planung und Ingenieur:innen (Abschnitt „planung“); notizen: aus dem früheren Assistenten (bleiben gespeichert) */
+type Planteil = Pick<Angaben, 'takt' | 'auswahl' | 'dauern' | 'faktor' | 'eigene' | 'reihenfolge' | 'geschossweise' | 'planung'> & { notizen?: Record<string, string[]> };
+/** Was den Ablauf bestimmt – der Rest der Angaben zum Gebäude steht im Gebäudemodell */
+const GEBAEUDE = ['nutzung', 'massnahme', 'geschosszahl', 'wohnflaeche', 'einheiten', 'keller', 'tragwerk', 'dach_oben'];
 
 /** version: die Version des Bauzeitenplans (ohne: nur die Angaben zum Gebäude, z. B. im Gebäudemodell ohne Bauzeitenplan);
  *  gebaeudeVersion: im Gebäudemodell die Version, die man gerade sieht (sonst die gültige). */
 export function Planung(p: { projekt: string; version?: string; gebaeudeVersion?: string }) {
-  // im Gebäudemodell entfällt „Aus dem Gebäudemodell“; ohne Bauzeitenplan auch Leistungen und Baubeginn
-  const schritte = SCHRITTE.filter((x) => !(p.gebaeudeVersion && x.k === 'plaene') && (p.version || !['lst', 'start'].includes(x.k)));
-  const stelle = (k: string) => schritte.findIndex((x) => x.k === k);
   const katalog = createMemo(() => katalogAus(lebende('leistungsvorlage'), lebende('planregel')));
   const zp = () => lebende('zeitplan').find((z) => z.werte.version === p.version);
   // das Gebäude aus der gültigen Version des Gebäudemodells
@@ -69,6 +56,8 @@ export function Planung(p: { projekt: string; version?: string; gebaeudeVersion?
   });
   const as = createMemo(() => (a() && katalog().leistungen.size ? assistent(katalog(), a()!) : null));
   const gewaehlt = createMemo(() => as()?.auswahl() ?? new Set<string>());
+  // was in den Plan geht: ohne Planung und Ingenieurleistungen, wenn ausgeschaltet
+  const fuerPlan = createMemo(() => [...gewaehlt()].filter((id) => plan().planung !== false || katalog().leistungen.get(id)?.ph !== 'planung'));
 
   // Gibt es noch kein Gebäude, legt die erste Wahl es an (mit Version des Gebäudemodells, falls keine da ist)
   const gebaeudeAnlegen = (werte: Record<string, unknown>) => {
@@ -78,7 +67,7 @@ export function Planung(p: { projekt: string; version?: string; gebaeudeVersion?
     ausfuehrenMehrere(vs, 'Gebäude anlegen');
   };
   const feldVon = (name: string) => gm.felder.find((f) => f.name === name)!;
-  // ein Feld des Gebäudes, wie in seiner Karte (Herkunft, Bedingungen) – auf Wunsch als Kacheln wie bisher
+  // ein Feld des Gebäudes, wie in seiner Karte (Herkunft, Bedingungen) – auf Wunsch als Kacheln (die Gebäudeart, solange sie fehlt)
   const feld = (name: string, kacheln = false): JSX.Element => {
     const f0 = feldVon(name), f: Feld = kacheln && f0.art === 'auswahl' ? { ...f0, kacheln: true } : f0;
     return <Show when={geb()} fallback={<FeldEingabe feld={f} wert={null} objekt="gebaeude" gesperrt={!darfGeb()} onWert={(w) => gebaeudeAnlegen({ [name]: w })} />}>{(g) => (
@@ -88,8 +77,7 @@ export function Planung(p: { projekt: string; version?: string; gebaeudeVersion?
       </Show>)}
     </Show>;
   };
-  const gruppe = (g: string, kacheln = true) => gm.felder.filter((f) => f.gruppe === g && !f.verborgen).map((f) => feld(f.name, kacheln));
-  const erstWaehlen = () => <><p class="pa-h">Bitte zuerst wählen, was gebaut wird.</p><div class="pa-nav"><button type="button" class="knopf" onClick={() => setNr(stelle('type'))}>Zu „Was wird gebaut?“</button></div></>;
+  const erstWaehlen = () => <p class="pa-h">Bitte zuerst oben wählen, was gebaut wird.</p>;
   const beschreibung = () => {
     const w = geb()?.werte; if (!w) return '';
     const t = (n: string) => { const f = feldVon(n), x = w[n]; return f.optionen?.find((o) => o.wert === x)?.titel ?? ''; };
@@ -97,33 +85,6 @@ export function Planung(p: { projekt: string; version?: string; gebaeudeVersion?
     return [t('nutzung'), (w.massnahme ? String(w.massnahme).split(',').map((m) => feldVon('massnahme').optionen?.find((o) => o.wert === m)?.titel).filter(Boolean).join(', ') : ''),
       g ? `${g} ${g === 1 ? 'Geschoss' : 'Geschosse'}` : '', t('dach_oben'), t('dachform'), w.wohnflaeche ? `${w.wohnflaeche} m²` : ''].filter(Boolean).join(' · ');
   };
-
-  // Notizen zu einem Abschnitt (wie bisher unter Größe, Bauweise und Dach)
-  const Notizen = (q: { k: string }) => {
-    if (!zp()) return null;   // Notizen stehen am Kalender des Bauzeitenplans
-    const [text, setText] = createSignal('');
-    const liste = () => plan().notizen?.[q.k] ?? [];
-    const setzen = (l: string[]) => planSetzen({ notizen: { ...(plan().notizen ?? {}), [q.k]: l } }, 'Notiz ändern');
-    const dazu = () => { const t = text().trim(); if (!t) return; setzen([...liste(), t]); setText(''); };
-    return (
-      <div class="pa-eg">
-        <b>Notizen zu diesem Abschnitt{liste().length ? ` (${liste().length})` : ''}</b>
-        <For each={liste()}>{(t, i) => <div class="pa-ez"><span>{t}</span><button type="button" class="knopf klein still" onClick={() => setzen(liste().filter((_, j) => j !== i()))}>entfernen</button></div>}</For>
-        <div class="pa-ei"><input value={text()} onInput={(e) => setText(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); dazu(); } }} placeholder="Notiz zu diesem Abschnitt" aria-label="Notiz" />
-          <button type="button" class="knopf klein" disabled={!zp() || !text().trim()} onClick={dazu}>＋ Notiz</button></div>
-      </div>);
-  };
-  // Flächen und Höhen je Geschoss (wie bisher die Tabelle unter „Größe“) – die Geschosse des Gebäudes im Gebäudemodell
-  const geschossListe = () => { const g = geb(); return g ? lebende('geschoss').filter((x) => x.werte.gebaeude === g.id).sort((x, y) => Number(x.werte.ebene ?? 0) - Number(y.werte.ebene ?? 0)) : []; };
-  const geschossTabelle = () => (
-    <Show when={geschossListe().length} fallback={<p class="pa-h ganz">Geschosse mit Flächen und Höhen entstehen im Gebäudemodell (aus dem Plan oder geschätzt) – dann stehen sie hier zum Ändern.</p>}>
-      <table ref={spaltenZiehbar('planung.geschosse')} class="pa-t ganz"><thead><tr><th>Geschoss</th><th>Fläche m²</th><th>Geschosshöhe m</th></tr></thead><tbody>
-        <For each={geschossListe()}>{(x) => <tr><td>{String(x.werte.name ?? '')}</td>
-          <For each={['flaeche', 'hoehe']}>{(n) => <td><input type="number" min={0} step={n === 'hoehe' ? 0.01 : 1} aria-label={`${String(x.werte.name ?? '')} ${n === 'hoehe' ? 'Geschosshöhe' : 'Fläche'}`} value={x.werte[n] == null ? '' : String(x.werte[n])}
-            disabled={!darf('geschoss', 'schreiben')} onChange={(e) => { const v = e.currentTarget.value.trim(); ausfuehren({ objekt: 'geschoss', art: 'aendern', objektId: x.id, werte: { [n]: v === '' ? null : Math.max(0, Number(v)) } }, `Geschoss ${String(x.werte.name ?? '')} ändern`); }} /></td>}</For>
-        </tr>}</For>
-      </tbody></table>
-    </Show>);
 
   // Eigene Vorlagen des Büros (wie bisher „Vorlage speichern … / Vorlage laden ▾“): Bauweise des Gebäudes und was den Plan betrifft;
   // Größe und Baubeginn bleiben beim Laden die dieses Projekts
@@ -211,22 +172,11 @@ export function Planung(p: { projekt: string; version?: string; gebaeudeVersion?
     <Show when={katalog().leistungen.size} fallback={<p class="pa-h">Der Assistent braucht die Kataloge „Leistungen für den Bauzeitenplan“ und „Regeln des Planungsassistenten“. {istAdmin() ? 'Bitte unter Verwaltung → Updates einspielen.' : 'Bitte die Verwaltung bitten, sie unter Verwaltung → Updates einzuspielen.'}</p>}>
       <Show when={as()} fallback={geb() ? <p class="pa-h">Diese Gebäudeart kennt der Katalog nicht.</p> : erstWaehlen()}>{(x) => <>
         <p class="pa-h"><b>{gewaehlt().size} Leistungen</b> gewählt{plan().auswahl ? '' : ' – Empfehlung des Katalogs für diese Angaben'}. Die Dauer ist ein Überschlag aus der Größe des Gebäudes.</p>
-        <Show when={(a()?.teile?.length ?? 0) > 1}><p class="pa-h">Mit {a()!.teile!.length} Gebäudeteilen ({a()!.teile!.map((t) => t.n).join(', ')}) bekommt jeder Teil seinen eigenen Ablauf nach seinen Angaben, mit „Beginn“ und „fertig“; Planung, Vorbereitung, Abschluss und die Haustechnik, die es nur einmal gibt, stehen im Block „Gemeinsames“. Was du hier abwählst, fehlt in allen Teilen.</p></Show>
         <div class="pa-lk">
-          <label>Bauzeit-Faktor <input inputmode="decimal" aria-label="Bauzeit-Faktor" value={String(plan().faktor ?? 1).replace('.', ',')} title="für alle Leistungen – z. B. 1,2 = 20 % länger (Winter, enge Baustelle); von Hand gesetzte Dauern bleiben"
-            onChange={(e) => { const f = Number(e.currentTarget.value.replace(',', '.')); planSetzen({ faktor: f > 0 && Math.abs(f - 1) > 1e-9 ? Math.min(5, Math.max(0.2, f)) : undefined }, 'Bauzeit-Faktor ändern'); }} /></label>
           <Show when={darf('planvorlage', 'schreiben')}><button type="button" class="knopf klein" onClick={() => { setVorlageName(beschreibung()); setVorlageFenster('speichern'); }}>Vorlage speichern …</button></Show>
           <button type="button" class="knopf klein" onClick={() => setVorlageFenster('laden')}>Vorlage laden ▾</button>
           <button type="button" class="knopf klein" onClick={() => setAuf(auf().size ? new Set<string>() : new Set([...abschnitte().je.map((ab) => ab.k), '_mehr']))}>{auf().size ? '⊟ alle zu' : '⊞ alle auf'}</button>
         </div>
-        <FeldEingabe feld={{ name: 'geschossweise', titel: 'Rohbau und Treppen geschossweise aufteilen (Wände → Decke je Geschoss, Treppe je Geschossübergang)', art: 'ja_nein' }}
-          wert={plan().geschossweise !== false} gesperrt={!zp() || !darf('zeitplan', 'schreiben')} onWert={(w) => planSetzen({ geschossweise: w ? undefined : false }, 'Rohbau geschossweise ändern')} />
-        <Show when={x().einheiten > 1}>
-          <div class="auswahl" role="radiogroup" aria-label="Ablauf der Einheiten">
-            <button type="button" role="radio" aria-checked={plan().takt === 'versetzt'} classList={{ aktiv: plan().takt === 'versetzt' }} onClick={() => planSetzen({ takt: 'versetzt' }, 'Ablauf ändern')}>im Takt (jedes Gewerk zieht von Einheit zu Einheit)</button>
-            <button type="button" role="radio" aria-checked={plan().takt === 'parallel'} classList={{ aktiv: plan().takt === 'parallel' }} onClick={() => planSetzen({ takt: 'parallel' }, 'Ablauf ändern')}>alle Einheiten parallel</button>
-          </div>
-        </Show>
         <input type="search" class="pa-q" value={suche()} onInput={(e) => setSuche(e.currentTarget.value)} placeholder="Leistung suchen – in allen Abschnitten und unter „Weitere Leistungen“" aria-label="Leistung suchen" />
         <For each={abschnitte().je.map((ab) => ab.k)}>{(k) => abschnitt(k, katalog().abschnitte.find((ab) => ab.k === k)?.n ?? k, () => abschnitte().je.find((ab) => ab.k === k)?.leistungen ?? [])}</For>
         {abschnitt('_mehr', 'Weitere Leistungen', () => abschnitte().mehr, false)}
@@ -237,69 +187,50 @@ export function Planung(p: { projekt: string; version?: string; gebaeudeVersion?
   const erzeugen = () => {
     const x = a(); if (!x) return;
     void vorschauZeigen({ titel: 'Planungsassistent', wartetext: 'Leistungen, Dauern und Abfolge werden gerechnet und mit dem Plan verglichen …', fertig: 'Der Plan ist erstellt.' },
-      () => ruf<Vorschau>('/api/bauzeitenplan/assistent', { version: p.version, angaben: { ...x, auswahl: [...gewaehlt()] } }));
+      () => ruf<Vorschau>('/api/bauzeitenplan/assistent', { version: p.version, angaben: { ...x, auswahl: [...gewaehlt()] } }));   // ohne Planung: das rechnet der Assistent (planung: false)
   };
 
-  const inhalt = (k: string): JSX.Element => {
-    if (k === 'plaene') {
-      const n = bauteile().length;
-      return <>
-        <Show when={n} fallback={<p class="pa-h">Noch kein Plan im Gebäudemodell. Liest du dort einen Plan ein (IFC, DXF oder PDF), füllt der Assistent Fläche, Geschosse und Bauteile vor. Ohne Plan: die Angaben in den nächsten Schritten von Hand.</p>}>
-          <p class="pa-h">Aus dem <b>Gebäudemodell</b>: {n} Bauteile in {geschosse()} Geschossen{geb()?.werte.wohnflaeche ? ` · ${String(geb()!.werte.wohnflaeche).replace('.', ',')} m²` : ''}. Die Werte stehen in den nächsten Schritten schon drin – du kannst sie dort ändern.</p>
-        </Show>
-        <div class="pa-nav"><button type="button" class="knopf" onClick={() => appOeffnen('gebaeudemodell')}>↗ Gebäudemodell</button></div>
-      </>;
-    }
-    if (k === 'type') return <>{feld('nutzung', true)}<Show when={geb()}>{(g) => <>{feld('massnahme')}{feld('bereiche')}{feld('denkmal')}<GebaeudeTeile gebaeude={g()} /></>}</Show></>;
-    const mitGeb = (x: () => JSX.Element) => <Show when={geb()} fallback={erstWaehlen()}>{x()}</Show>;
-    if (k === 'eck') return mitGeb(() => <><div class="raster">{['wohnflaeche', 'einheiten', 'geschosszahl', 'bgf', 'raumhoehe'].map((n) => feld(n))}{geschossTabelle()}<p class="pa-h ganz">Flächen und Höhen je Geschoss sind freiwillig – je mehr hier steht, desto genauer werden Kosten, Mengen und Dauern.</p></div><Notizen k="eck" /></>);
-    if (k === 'bau') return mitGeb(() => <>{gruppe('Bestand')}{gruppe('Bauweise')}{gruppe('Technik und Ausbau')}<Notizen k="bau" /></>);
-    if (k === 'dg') return mitGeb(() => <>{feld('dach_oben', true)}<p class="pa-h">Gebäude: <b>{beschreibung()}</b></p><Notizen k="dg" /></>);
-    if (k === 'lst') return leistungen();
-    if (k === 'start') return <Show when={zp()} fallback={<p class="pa-h">Diese Version hat noch keinen Kalender.</p>}>{(z) => <>
-      <FeldEingabe feld={{ ...modell('zeitplan').felder.find((f) => f.name === 'anfang')!, titel: 'Baubeginn' }} wert={z().werte.anfang ?? null} objekt="zeitplan" gesperrt={!darf('zeitplan', 'schreiben')}
-        onWert={(w) => ausfuehren({ objekt: 'zeitplan', art: 'aendern', objektId: z().id, werte: { anfang: w } }, 'Baubeginn ändern')} />
-      <p class="pa-h">Ab diesem Tag rechnet der Bauzeitenplan (Arbeitswoche und Feiertage unter „Arbeitszeit & Feiertage“).</p></>}</Show>;
-    return <>
-      <p class="pa-h"><b>{beschreibung() || 'Noch keine Angaben'}</b>{zp()?.werte.anfang ? ` · Baubeginn ${String(zp()!.werte.anfang).slice(0, 10).split('-').reverse().join('.')}` : ''}</p>
-      <p class="pa-h">Die Angaben stehen am Gebäude im Gebäudemodell – Kosten, Ausschreibung, Bauantrag und die anderen Apps lesen dort; Auswahl und Dauern der Leistungen stehen an dieser Version des Bauzeitenplans.</p>
-      <Show when={p.version} fallback={<p class="pa-h">Leistungen und Baubeginn kommen dazu, sobald es zu diesem Projekt einen Bauzeitenplan gibt.</p>}>
-        <div class="pa-nav"><button type="button" class="knopf haupt" disabled={!as() || !gewaehlt().size || !darf('vorgang', 'schreiben')} onClick={erzeugen}>Bauzeitenplan aus den Angaben erzeugen ({gewaehlt().size})</button></div>
-      </Show>
-      <div class="pa-nav">{p.gebaeudeVersion
-        ? <button type="button" class="knopf" onClick={() => appOeffnen('bauzeitenplan')}>↗ Bauzeitenplan</button>
-        : <button type="button" class="knopf" onClick={() => appOeffnen('gebaeudemodell')}>↗ Gebäudemodell</button>}</div>
-    </>;
-  };
-
-  // ------------------------------------------------------------------ Schritt für Schritt · Alles auf einer Seite
-  const [art, setArt] = createSignal(merk('sicht') === 'alles' ? 'alles' : 'schritt');
-  const merkSchritt = `schritt.${p.version ?? p.gebaeudeVersion ?? ''}`;
-  const [nr, setNrRoh] = createSignal(Math.min(schritte.length - 1, Number(merk(merkSchritt)) || (geb() ? Math.max(0, stelle('type')) : 0)));
-  const setNr = (i: number) => { const n = Math.max(0, Math.min(schritte.length - 1, i)); setNrRoh(n); merk(merkSchritt, String(n)); };
-  const s = () => schritte[nr()]!;
-  const fertigBis = (i: number) => i < nr() && (schritte[i]!.k === 'plaene' || !!geb());
+  const n = () => bauteile().length;
   return (
-    <div class="pa" data-pa-schritt={art() === 'alles' ? 'alles' : s().k}>
-      <div class="auswahl pa-um" role="radiogroup" aria-label="Ansicht des Assistenten">
-        <button type="button" role="radio" aria-checked={art() === 'schritt'} classList={{ aktiv: art() === 'schritt' }} onClick={() => { setArt('schritt'); merk('sicht', 'schritt'); }}>Schritt für Schritt</button>
-        <button type="button" role="radio" aria-checked={art() === 'alles'} classList={{ aktiv: art() === 'alles' }} onClick={() => { setArt('alles'); merk('sicht', 'alles'); }}>Alles auf einer Seite</button>
-      </div>
-      <Show when={art() === 'schritt'} fallback={
-        <For each={schritte.filter((x) => x.k !== 'plaene')}>{(x) => <section class="pa-sec" data-pa-sec={x.k}><h4>{x.titel}</h4>{inhalt(x.k)}</section>}</For>}>
-        <div class="pa-dots">
-          <For each={schritte}>{(x, i) => <button type="button" classList={{ cur: i() === nr(), ok: fertigBis(i()) }} title={x.titel} aria-label={x.titel} aria-current={i() === nr() ? 'step' : undefined} onClick={() => setNr(i())} />}</For>
-        </div>
-        <div><div class="pa-n">Schritt {nr() + 1} von {schritte.length} · {geb() ? 'gespeichert' : 'noch leer'}</div><h3>{s().titel}</h3></div>
-        <div class="pa-inhalt"><Show when={s().k} keyed>{(k) => inhalt(k)}</Show></div>
-        <div class="pa-nav pa-weiter">
-          <button type="button" class="knopf" disabled={nr() === 0} onClick={() => setNr(nr() - 1)}>Zurück</button><span />
-          <Show when={nr() < schritte.length - 1} fallback={<button type="button" class="knopf haupt" onClick={() => setPlanungsReiter(null)}>Fertig</button>}>
-            <button type="button" class="knopf haupt" onClick={() => setNr(nr() + 1)}>{s().k === 'plaene' ? 'Überspringen' : 'Weiter'}</button>
-          </Show>
-        </div>
-        <Show when={s().fliesst}><div class="pa-fl">Diese Angaben fließen in: <b>{s().fliesst}</b></div></Show>
-      </Show>
+    <div class="pa">
+      <section class="pa-sec" data-pa-sec="gebaeude">
+        <h4>Gebäude</h4>
+        <p class="pa-h">{n() ? `Aus dem Gebäudemodell: ${n()} Bauteile in ${geschosse()} Geschossen.` : 'Noch kein Plan im Gebäudemodell – die Angaben hier reichen für den Überschlag.'}
+          {' '}Alles Weitere zum Gebäude (Bauweise, Technik, Flächen je Geschoss) steht im Gebäudemodell.</p>
+        <Show when={geb()?.werte.nutzung} fallback={feld('nutzung', true)}>{feld('nutzung')}</Show><div class="raster">{GEBAEUDE.filter((x) => x !== 'nutzung').map((x) => feld(x))}</div>
+        <Show when={geb()}>{(g) => <GebaeudeTeile gebaeude={g()} />}</Show>
+        <div class="pa-nav">{p.gebaeudeVersion
+          ? <button type="button" class="knopf" onClick={() => appOeffnen('bauzeitenplan')}>↗ Bauzeitenplan</button>
+          : <button type="button" class="knopf" onClick={() => appOeffnen('gebaeudemodell')}>↗ Gebäudemodell</button>}</div>
+      </section>
+      <Show when={p.version ? zp() : undefined} fallback={<Show when={!p.version}><p class="pa-h">Ablauf und Leistungen kommen dazu, sobald es zu diesem Projekt einen Bauzeitenplan gibt.</p></Show>}>{(z) => <>
+        <section class="pa-sec" data-pa-sec="ablauf">
+          <h4>Ablauf</h4>
+          <div class="raster">
+            <FeldEingabe feld={{ ...modell('zeitplan').felder.find((f) => f.name === 'anfang')!, titel: 'Baubeginn' }} wert={z().werte.anfang ?? null} objekt="zeitplan" gesperrt={!darf('zeitplan', 'schreiben')}
+              onWert={(w) => ausfuehren({ objekt: 'zeitplan', art: 'aendern', objektId: z().id, werte: { anfang: w } }, 'Baubeginn ändern')} />
+            <div class="pa-lk">
+              <label>Bauzeit-Faktor <input inputmode="decimal" aria-label="Bauzeit-Faktor" value={String(plan().faktor ?? 1).replace('.', ',')} title="für alle Leistungen – z. B. 1,2 = 20 % länger (Winter, enge Baustelle); von Hand gesetzte Dauern bleiben"
+            onChange={(e) => { const f = Number(e.currentTarget.value.replace(',', '.')); planSetzen({ faktor: f > 0 && Math.abs(f - 1) > 1e-9 ? Math.min(5, Math.max(0.2, f)) : undefined }, 'Bauzeit-Faktor ändern'); }} /></label>
+            </div>
+          </div>
+          <Show when={(a()?.teile?.length ?? 0) > 1}><p class="pa-h">Mit {a()!.teile!.length} Gebäudeteilen ({a()!.teile!.map((t) => t.n).join(', ')}) bekommt jeder Teil seinen eigenen Ablauf nach seinen Angaben, mit „Beginn“ und „fertig“; Planung, Vorbereitung, Abschluss und die Haustechnik, die es nur einmal gibt, stehen im Block „Gemeinsames“. Was du hier abwählst, fehlt in allen Teilen.</p></Show>
+          <FeldEingabe feld={{ name: 'planung', titel: 'Planung und Ingenieurleistungen im Plan', art: 'ja_nein' }}
+            wert={plan().planung !== false} gesperrt={!darf('zeitplan', 'schreiben')} onWert={(w) => planSetzen({ planung: w ? undefined : false }, w ? 'Planung im Plan' : 'Planung ausgeblendet')} />
+        <FeldEingabe feld={{ name: 'geschossweise', titel: 'Rohbau und Treppen geschossweise aufteilen (Wände → Decke je Geschoss, Treppe je Geschossübergang)', art: 'ja_nein' }}
+          wert={plan().geschossweise === true} gesperrt={!zp() || !darf('zeitplan', 'schreiben')} onWert={(w) => planSetzen({ geschossweise: w ? true : undefined }, 'Rohbau geschossweise ändern')} />
+        <Show when={(as()?.einheiten ?? 1) > 1}>
+          <div class="auswahl" role="radiogroup" aria-label="Ablauf der Einheiten">
+            <button type="button" role="radio" aria-checked={plan().takt === 'versetzt'} classList={{ aktiv: plan().takt === 'versetzt' }} onClick={() => planSetzen({ takt: 'versetzt' }, 'Ablauf ändern')}>im Takt (jedes Gewerk zieht von Einheit zu Einheit)</button>
+            <button type="button" role="radio" aria-checked={plan().takt === 'parallel'} classList={{ aktiv: plan().takt === 'parallel' }} onClick={() => planSetzen({ takt: 'parallel' }, 'Ablauf ändern')}>alle Einheiten parallel</button>
+          </div>
+        </Show>
+        </section>
+        <section class="pa-sec" data-pa-sec="lst">
+          <details class="pa-anpassen"><summary><b>Leistungen anpassen</b> <span class="pa-z">{fuerPlan().length} im Plan</span></summary>{leistungen()}</details>
+        </section>
+        <div class="pa-nav"><button type="button" class="knopf haupt" disabled={!as() || !fuerPlan().length || !darf('vorgang', 'schreiben')} onClick={erzeugen}>Bauzeitenplan erzeugen ({fuerPlan().length} Leistungen)</button></div>
+      </>}</Show>
       <Show when={vorlageFenster() === 'speichern'}>
         <Dialog titel="Vorlage speichern" onAbbrechen={() => setVorlageFenster(null)} knoepfe={<>
           <button type="button" class="knopf" onClick={() => setVorlageFenster(null)}>Abbrechen</button>

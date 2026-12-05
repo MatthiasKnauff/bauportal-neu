@@ -249,7 +249,7 @@ export function verweisziele(f: Feld, zusammenhang?: Werte): { wert: string; tit
   const zus: Werte = { ...zusammenhang, ...(v && m.versionsBereich && bereich !== m.versionsBereich ? { version: geltendeVersion(String(zusammenhang?.projekt ?? ''), m.versionsBereich)?.id ?? null } : {}) };
   const gleich = ['projekt', 'version', ...(f.gleich ?? [])].filter((k) => zus[k] && m.felder.some((x) => x.name === k));
   const nur = Object.entries(f.nurWo ?? {});   // Stellschraube „nurWo“: feste Werte am Ziel
-  const alle = gemerkt(f.ziel!, `ziele:${gleich.map((k) => `${k}=${String(zus[k])}`).join(':')}:${nur.map(([k, w]) => `${k}==${String(w)}`).join(':')}`, () => lebende(f.ziel!).filter((z) => gleich.every((k) => z.werte[k] === zus[k]) && nur.every(([k, w]) => z.werte[k] === w))
+  const alle = gemerkt(f.ziel!, `ziele:${gleich.map((k) => `${k}=${String(zus[k])}`).join(':')}:${nur.map(([k, w]) => `${k}==${String(w)}`).join(':')}`, () => lebende(f.ziel!).filter((z) => gleich.every((k) => z.werte[k] === zus[k]) && nur.every(([k, w]) => (z.werte[k] ?? null) === w))
     .map((z) => ({ wert: z.id, titel: objektname(m, z.werte) })).sort((a, b) => a.titel.localeCompare(b.titel, 'de', { numeric: true })));
   // Stellschraube „zuerst“: die passenden oben (z. B. Firmen, deren Gewerk zum Gewerk der Leistung passt), sonst wie gehabt
   const such = f.zuerst ? String(zusammenhang?.[f.zuerst.feld] ?? '').trim().toLowerCase() : '';

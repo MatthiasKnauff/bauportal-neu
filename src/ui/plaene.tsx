@@ -9,14 +9,13 @@ import type { Zeile } from '../kern/befehl';
 import type { Feld, ObjektModell, Wert } from '../kern/modell';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
-import { LEER, artWeg, enthaeltDazu, erfuellt, hat, umschalten, werteIn, type Bedingung } from '../kern/filterbedingung';
+import { LEER, artWeg, enthaeltDazu, erfuellt, umschalten, type Bedingung } from '../kern/filterbedingung';
 import { PLAN_EINSTELLUNG_ID } from '../module/dateien/beipackzettel';
 import { PLANVERSAND_VORLAGE, PLOT_AB_WERK, firmaPasst, ohnePlaene, planOrdner, type PlotOptionen, ordnen, planEinstellung, planStaende, planStandText, planzeile, plotText, versandplan, type Datei, type Plan, type Stand } from '../module/dateien/planname';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
-import { Filterkaesten, Filtersuche, type FilterArt } from './baukasten/filterkaesten';
+import { FilterLinks, Filtersuche, type FilterArt } from './baukasten/filterkaesten';
 import { Rahmen, type RahmenSteuer } from './baukasten/rahmen';
 import { Tabelle } from './baukasten/tabelle';
-import { Seitenliste } from './baukasten/seitenliste';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { auswahlAnlegen } from './baukasten/auswahl';
 import { DateiKarte, vorschauAdresse } from './dateien';
@@ -161,7 +160,6 @@ export function PlaeneAnsicht(): JSX.Element {
   const zahl = (art: string, wert: string) => { const b = artWeg(bed(), art); return alleZeilen().filter((z) => passt(z, b) && werteVon(z, art).includes(wert)).length; };
   const abschnitte = createMemo(() => Object.entries(TITEL).map(([k, t]) => ({ titel: t,
     eintraege: [...new Set(alleZeilen().flatMap((z) => werteVon(z, k)))].sort((a, b) => a.localeCompare(b, 'de', { numeric: true })).map((w) => ({ id: `${k}:${w}`, titel: w, anzahl: zahl(k, w) })) })));
-  const teile = (id: string) => { const i = id.indexOf(':'); return [id.slice(0, i), id.slice(i + 1)] as const; };
   function zeileVon(z: Z): Zeile { const v = versendet(z.s)[0]; return { id: z.id, geloescht: false, werte: {
     nr: z.p.frei ? '' : [z.p.kennung, z.p.nr].filter(Boolean).join(' '), index: z.p.frei ? '' : z.s.index || '–', titel: z.alt ? `älterer Stand · ${z.p.titel}` : z.p.titel,
     geaendert: datum(z.s.pdf!.geaendert), gewerk: z.p.gewerk || 'ohne Gewerk', versendet: v ? `✓ ${tag(v.datum)} ${v.an}` : '', phase: [z.p.phase, z.p.phaseName].filter(Boolean).join(' '),
@@ -286,9 +284,7 @@ export function PlaeneAnsicht(): JSX.Element {
           <span class="zaehler">{daten() ? `${treffer().length === alleZeilen().length ? alleZeilen().length : `${treffer().length} von ${alleZeilen().length}`} ${alleZeilen().length === 1 ? 'Plan' : 'Pläne'}${standText()}` : ''}</span>
         </>}
         baumTitel="Filter"
-        baum={<><Filterkaesten bedingung={bed()} arten={arten()} onAendern={setBed} />
-          <Seitenliste name="Filter" art="filter" abschnitte={abschnitte()} aktiv={(id) => { const [k, w] = teile(id); return werteIn(bed(), k).includes(w); }}
-            nicht={(id) => { const [k, w] = teile(id); return hat(bed(), k, w) && !werteIn(bed(), k).includes(w); }} onWahl={(id) => { const [k, w] = teile(id); setBed(umschalten(bed(), k, w)); }} /></>}
+        baum={<><FilterLinks bedingung={bed()} arten={arten()} onAendern={setBed} abschnitte={abschnitte()} /></>}
         inhalt={
           <Show when={!stoerung()} fallback={leer(stoerung())}>
             <Show when={daten()} fallback={leer('Der Projektordner wird gelesen …')}>

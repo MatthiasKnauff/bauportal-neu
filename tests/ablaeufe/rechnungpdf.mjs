@@ -32,7 +32,7 @@ const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).jso
 const projekt = (await S()).projekt.find((x) => /Musterprojekt/.test(x.werte.name)).id;
 const firma = crypto.randomUUID();
 await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'kontakt', art: 'anlegen', objektId: firma, werte: { name: 'Malerbetrieb Pinsel', art: 'firma' } }] } });
-await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung$/ }) }).click(); await a.waitForTimeout(600);
+await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click(); await a.waitForTimeout(600);
 await a.getByRole('tab', { name: 'Rechnungen', exact: true }).click(); await a.waitForTimeout(400);
 await a.locator('.lv-liste-lv').first().click(); await a.waitForTimeout(300);
 await a.getByRole('button', { name: 'Rechnung einlesen …' }).click();

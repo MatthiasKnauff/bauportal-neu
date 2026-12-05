@@ -19,7 +19,7 @@ const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).jso
 ok((await S()).vorbemerkung?.filter((x) => !x.geloescht).length === 70, '70 Vorbemerkungen eingespielt');
 // im LV
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
-await zu(a, 'Ausschreibung'); await a.waitForTimeout(800);
+await zu(a, 'Ausschreibung & Abrechnung'); await a.waitForTimeout(800);
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Vorbemerkungen' }).click();
 const vb = a.locator('.lvt-vorbem'); await vb.waitFor();
 const vorher = await vb.locator('textarea').inputValue();
