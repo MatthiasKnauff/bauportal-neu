@@ -246,7 +246,7 @@ export function OffenZeile(p: { x: OffenPunkt; gewaehlt?: boolean; onKlick: () =
         <button type="button" class="ao-haken" disabled={!darf(p.x.haken!.objekt, 'schreiben')} title={p.erledigt ? 'Wieder offen' : 'Erledigt'} aria-label={`${p.erledigt ? 'Wieder offen' : 'Erledigt'}: ${p.x.titel}`} onClick={erledigen} /></Show>
       <button type="button" class="ao-inhalt" title="Klick: Details · Doppelklick: Eigenschaften als Fenster" onClick={() => p.onKlick()} onDblClick={() => eigenschaften(p.x)}>
         <Show when={p.mitProjekt && p.x.projekt}><span class="ao-projekt-klein">{projektKurz(p.x.projekt)}</span></Show>
-        <span class="ao-titel"><span class={`ao-art ao-${p.x.art}`}>{OFFEN_WORT[p.x.art]}</span><Show when={p.x.wichtig}><span class="ao-wichtig" title="wichtig">❗</span></Show>{p.x.titel}</span>
+        <span class="ao-titel"><Show when={p.x.art !== 'aufgabe' || p.x.herkunft}><span class={`ao-art ao-${p.x.herkunft ?? p.x.art}`}>{OFFEN_WORT[p.x.herkunft ?? p.x.art]}</span></Show><Show when={p.x.wichtig}><span class="ao-wichtig" title="wichtig">❗</span></Show>{p.x.titel}</span>
         <Show when={!p.kompakt}><span class="ao-text">{p.x.text}</span></Show>
       </button>
       <em class="ao-datum">{kurz(p.x.faellig)}</em>

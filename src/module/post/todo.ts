@@ -6,7 +6,8 @@ import type { Vorlage } from '../../kern/befehl';
 import type { Werte } from '../../kern/modell';
 import type { OffenPunkt } from './offen';
 
-export interface Herkunft { key: string; objekt: string; id: string; haken?: OffenPunkt['haken'] }
+/** art: was der Vorschlag war (Mangel, Weisung, Frist …) – die To-do trägt die Bezeichnung weiter (05.12.2026) */
+export interface Herkunft { key: string; objekt: string; id: string; haken?: OffenPunkt['haken']; art?: OffenPunkt['art'] }
 
 /** Herkunft einer Aufgabe lesen (Feld „herkunft“, JSON) – null bei eigenen Aufgaben. */
 export function herkunftLesen(text: unknown): Herkunft | null {
@@ -27,7 +28,7 @@ export function uebernehmen(x: OffenPunkt, ich: string, id: string, aufgaben: { 
   // schon einmal herübergezogen und zurückgelegt: dieselbe To-do kommt wieder (mit dem, was man inzwischen eingetragen hat)
   const frueher = aufgaben.find((a) => a.werte.zurueckgelegt === true && herkunftLesen(a.werte.herkunft)?.key === x.key);
   if (frueher) return { objekt: 'aufgabe', art: 'aendern', objektId: frueher.id, werte: { zurueckgelegt: null } };
-  const h: Herkunft = { key: x.key, objekt: x.ziel.objekt, id: x.ziel.id, ...(x.haken ? { haken: x.haken } : {}) };
+  const h: Herkunft = { key: x.key, objekt: x.ziel.objekt, id: x.ziel.id, art: x.art, ...(x.haken ? { haken: x.haken } : {}) };
   return { objekt: 'aufgabe', art: 'anlegen', objektId: id, werte: { titel: x.titel.slice(0, 300), notiz: x.text || null, faellig: x.faellig || null, projekt: x.projekt || null,
     personen: ich, von: ich, herkunft: JSON.stringify(h) } };
 }

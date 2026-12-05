@@ -137,6 +137,7 @@ if (await kal.count()) { await kal.click(); await a.waitForTimeout(500);
   const n = ((await S()).nachricht ?? []).find((x) => /^termin\|aufgabe\|/.test(String(x.werte.anhaenge ?? '')));
   ok(!!n || await a.getByText(/fehlt die E-Mail-Adresse/).count() > 0, 'In meinen Kalender: Nachricht mit Kalendereinladung im Postausgang (oder Hinweis auf fehlende Adresse)');
 } else { ok(false, 'Kontextmenü an der To-do: „In meinen Kalender“'); await a.keyboard.press('Escape'); }
+ok(await todos.locator('.ao-zeile', { hasText: 'Riss in der Wand' }).locator('.ao-art').innerText() === 'Mangel' && await todos.locator('.ao-zeile', { hasText: 'Statik nachfordern' }).locator('.ao-art').count() === 0, 'To-do aus einem Mangel heißt weiter „Mangel“, eine eigene trägt kein „To-do“ (steht schon drüber)');
 // Haken an der To-do: erledigt auch den Mangel
 const t0 = Date.now(); await todos.locator('.ao-zeile', { hasText: 'Riss in der Wand' }).locator('.ao-haken').click(); const dauer = Date.now() - t0; await a.waitForTimeout(600);
 ok(((await S()).bericht_eintrag ?? []).find((x) => x.id === m)?.werte.erledigt === true, 'Haken an der To-do erledigt den Mangel im Bautagebuch');

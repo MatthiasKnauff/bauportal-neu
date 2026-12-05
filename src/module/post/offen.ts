@@ -32,6 +32,7 @@ export interface OffenPunkt {
   firma?: string;          // bei Termin und Verzug: die Firma (für die Terminrüge)
   tage?: { tag: string; eintrag: string }[];   // bei Termin: die Tage „nicht da“ mit ihrem Eintrag im Tagesbericht (zum Zurücknehmen: „war doch da“)
   wichtig?: boolean;       // eigene Aufgabe „❗ wichtig“ (wie bisher): steht am selben Tag zuerst
+  herkunft?: OffenArt;     // To-do aus einem Vorschlag: was er war (Mangel, Weisung …) – steht statt „To-do“ an der Zeile
   regel?: string;          // Zu-tun-Regel, nach der der Punkt erscheint (zutun.ts) – eigene Aufgaben haben keine
 }
 type Z = { id: string; werte: Werte };
@@ -88,6 +89,15 @@ const tageText = (n: number) => `${String(n).replace('.', ',')} AT`;
 /** Alle offenen Punkte. Was schon als Rüge mit Frist läuft (Terminrüge an die Firma, nicht erledigt), steht dort als Frist –
  *  Termine und Verzug derselben Firma kommen dann nicht noch einmal. */
 export function allesOffen(q: OffenQuellen): OffenPunkt[] {
+  // Herkunft einer übernommenen To-do: gemerkt beim Herüberziehen, bei älteren aus dem Eintrag im Bautagebuch
+  const eintragArt = new Map(q.eintraege.map((e) => [e.id, String(e.werte.art)]));
+  const herkunftArt = (text: unknown): OffenArt | undefined => {
+    let h: { art?: string; objekt?: string; id?: string } | null = null; try { h = JSON.parse(String(text || 'null')); } catch { /* keine */ }
+    if (!h) return undefined;
+    if (h.art && h.art in OFFEN_WORT && h.art !== 'aufgabe') return h.art as OffenArt;
+    const e = h.objekt === 'bericht_eintrag' && h.id ? eintragArt.get(h.id) : undefined;
+    return e === 'aufgabe' ? 'erledigen' : e === 'mangel' || e === 'weisung' ? e : undefined;
+  };
   const aus: OffenPunkt[] = [], w = q.werte ?? {}, verzugAb = w.verzugAb ?? RUEGE_AB;
   const firma = (id: unknown) => (id ? q.name('kontakt', String(id)) : '');
   for (const a of q.aufgaben) {
@@ -97,7 +107,7 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
     if (!meins && !warte) continue;
     aus.push({ key: `a:${a.id}`, art: warte ? 'warte' : 'aufgabe', titel: erste(a.werte.titel) || 'Aufgabe', projekt: String(a.werte.projekt ?? ''), faellig: String(a.werte.faellig ?? ''),
       text: [warte ? an.map((id) => q.name('benutzer', id)).join(', ') : von && von !== q.ich.id ? `von ${q.name('benutzer', von)}` : '', erste(a.werte.notiz)].filter(Boolean).join(' · '),
-      ziel: { objekt: 'aufgabe', id: a.id }, haken: { objekt: 'aufgabe', id: a.id }, ...(a.werte.prio === true ? { wichtig: true } : {}) });
+      ziel: { objekt: 'aufgabe', id: a.id }, haken: { objekt: 'aufgabe', id: a.id }, ...(a.werte.prio === true ? { wichtig: true } : {}), ...(herkunftArt(a.werte.herkunft) ? { herkunft: herkunftArt(a.werte.herkunft)! } : {}) });
   }
   for (const e of q.eintraege) {
     const art = String(e.werte.art);
