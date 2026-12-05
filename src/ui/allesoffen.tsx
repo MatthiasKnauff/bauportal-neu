@@ -212,6 +212,12 @@ export function punktOeffnen(x: OffenPunkt): void {
   else springeZu('kontakt', x.ziel.id, { modul: 'adressen' });
 }
 
+/** Doppelklick (wie überall): die Eigenschaften des Eintrags im eigenen Fenster – derselbe Baustein wie ⧉ an der Detailkarte. */
+function eigenschaften(x: OffenPunkt): void {
+  if (sicht[x.ziel.objekt]?.[x.ziel.id]) inEigenemFenster(modell(x.ziel.objekt), x.ziel.id);
+  else punktOeffnen(x);
+}
+
 /** Eine Zeile der Liste – dieselbe in Post & Vorgänge und auf der Startseite. onUebernehmen: ein Vorschlag, den man in die eigenen
  *  To-dos ziehen (Drag & Drop) oder mit → übernehmen kann. */
 export function OffenZeile(p: { x: OffenPunkt; gewaehlt?: boolean; onKlick: () => void; mitProjekt?: boolean; onUebernehmen?: () => void; onZurueck?: () => void }): JSX.Element {
@@ -228,7 +234,7 @@ export function OffenZeile(p: { x: OffenPunkt; gewaehlt?: boolean; onKlick: () =
       <Show when={p.onZurueck}><button type="button" class="ao-rueber" title="Zurück zu den Vorschlägen (oder hinüberziehen)" aria-label={`Zurück zu den Vorschlägen: ${p.x.titel}`} onClick={(e) => { e.stopPropagation(); p.onZurueck!(); }}><Zeichen name="todo_raus" groesse={17} /></button></Show>
       <Show when={p.x.haken} fallback={<span class="ao-haken leer" />}>
         <button type="button" class="ao-haken" disabled={!darf(p.x.haken!.objekt, 'schreiben')} title="Erledigt" aria-label={`Erledigt: ${p.x.titel}`} onClick={erledigen} /></Show>
-      <button type="button" class="ao-inhalt" onClick={() => p.onKlick()}>
+      <button type="button" class="ao-inhalt" title="Klick: Details · Doppelklick: Eigenschaften" onClick={() => p.onKlick()} onDblClick={() => eigenschaften(p.x)}>
         <span class="ao-titel"><span class={`ao-art ao-${p.x.art}`}>{OFFEN_WORT[p.x.art]}</span><Show when={p.x.wichtig}><span class="ao-wichtig" title="wichtig">❗</span></Show>{p.x.titel}</span>
         <span class="ao-text">{[p.mitProjekt && p.x.projekt ? verweisname('projekt', p.x.projekt) : '', p.x.text].filter(Boolean).join(' · ')}</span>
       </button>
@@ -348,14 +354,16 @@ export function AllesOffen(p: Mitte): JSX.Element {
 export function OffenDetails(p: { heftzwecke: () => JSX.Element }): JSX.Element {
   const x = () => offenWahl();
   // Mangel/Weisung/Zu erledigen: dazu die Knöpfe zur Frist (wie bisher „+1 Woche“, „In meinen Kalender“)
-  const karte = (objekt: string, id: string) => { const z = sicht[objekt]?.[id]; return z && !z.geloescht ? <Detailkarte modell={modell(objekt)} zeile={z} heftzwecke={p.heftzwecke()} onZu={() => setOffenWahl(null)} verborgen={['projekt']}
-    zusatz={objekt === 'bericht_eintrag' ? (x) => <><FristKnoepfe objekt="bericht_eintrag" z={x} datum="frist" />
+  const karte = (objekt: string, id: string, punkt: OffenPunkt) => { const z = sicht[objekt]?.[id]; return z && !z.geloescht ? <Detailkarte modell={modell(objekt)} zeile={z} heftzwecke={p.heftzwecke()} onZu={() => setOffenWahl(null)} verborgen={['projekt']}
+    zusatz={(x) => <><Show when={objekt === 'bericht_eintrag'}><FristKnoepfe objekt="bericht_eintrag" z={x} datum="frist" />
       {/* wie bisher „Mängelrüge an die Firma“: der Vorgang mit der Firma des Mangels (die offenen Mängel der Firma wählt er selbst) */}
       <Show when={x.werte.art === 'mangel' && x.werte.firma && x.werte.erledigt !== true && darf('postvorgang', 'schreiben')}>
-        <div class="reihe"><button type="button" class="knopf klein" onClick={() => vorgangAnlegen(String(x.werte.projekt), 'ruege4', { firma: String(x.werte.firma) })}>✉ Mängelrüge an die Firma</button></div></Show></> : undefined} /> : undefined; };
+        <div class="reihe"><button type="button" class="knopf klein" onClick={() => vorgangAnlegen(String(x.werte.projekt), 'ruege4', { firma: String(x.werte.firma) })}>✉ Mängelrüge an die Firma</button></div></Show></Show>
+      {/* Später zeigen / ausblenden über die Stellschraube der Karte (zusatz) – nicht als zweites Element neben der Karte */}
+      <Zurueckstellen x={punkt} /></>} /> : undefined; };
   return <Show when={x()}>{(w) => {
-    const k = w().ziel.objekt === 'bericht_eintrag' || w().ziel.objekt === 'postvorgang' || w().ziel.objekt === 'nachricht' ? karte(w().ziel.objekt, w().ziel.id) : undefined;
-    return k ? <>{k}<div class="ao-spaeter-unten"><Zurueckstellen x={w()} /></div></> : (
+    const k = w().ziel.objekt === 'bericht_eintrag' || w().ziel.objekt === 'postvorgang' || w().ziel.objekt === 'nachricht' ? karte(w().ziel.objekt, w().ziel.id, w()) : undefined;
+    return k ? k : (
       <Kartenrahmen label={w().titel} titel={w().titel} heftzwecke={p.heftzwecke()} onZu={() => setOffenWahl(null)}>
           <p>{w().text}</p>
           <Show when={w().projekt}><p class="still-text">Projekt: {verweisname('projekt', w().projekt)}</p></Show>

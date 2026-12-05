@@ -59,6 +59,16 @@ await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('zutun_regel
 ok(await liste.locator('.ao-zeile').filter({ hasText: 'nicht da' }).count() === 0, 'Regel „Firma erwartet, nicht da“ aus: weg');
 await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('zutun_regel', 'aendern', rgl('termine').id, { an: true })] } }); await a.waitForTimeout(500);
 // Klick auf den Mangel: rechts die Karte des Eintrags
+// ein Mangel (Karte des Eintrags): „Später“ steht in der Karte rechts – die Liste bleibt breit, die Details bleiben rechts (Fehler 05.12.2026)
+{ const vorher = (await a.locator('.alles-offen').boundingBox()).width;
+  await zeile('Riss in der Wand').locator('.ao-inhalt').click(); await a.waitForTimeout(400);
+  const rechts = a.locator('.platz-rechts');
+  ok(await rechts.getByText('Riss in der Wand Treppenhaus').count() > 0 && Math.abs((await a.locator('.alles-offen').boundingBox()).width - vorher) < 5, `Karte des Mangels rechts, Liste unverändert breit (${Math.round(vorher)} px)`);
+  // Doppelklick: die Eigenschaften im eigenen Fenster (wie ⧉)
+  const [fenster] = await Promise.all([a.waitForEvent('popup', { timeout: 5000 }).catch(() => null), zeile('Riss in der Wand').locator('.ao-inhalt').dblclick()]);
+  ok(!!fenster && /karte=bericht_eintrag:/.test(fenster.url()), 'Doppelklick öffnet die Eigenschaften im eigenen Fenster');
+  if (fenster) await fenster.close();
+}
 await zeile('Riss in der Wand').locator('.ao-inhalt').click(); await a.waitForTimeout(400);
 ok(await a.getByText('Erledigung').count() > 0, 'rechts die Karte des Mangels');
 // Auswahl oben
