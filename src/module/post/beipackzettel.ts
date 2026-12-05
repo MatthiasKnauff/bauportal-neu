@@ -113,7 +113,7 @@ export const postvorgang: ObjektModell = {
 // Eigene Aufgaben (wie bisher „To-dos“): für mich oder für Kolleg:innen, mit oder ohne Projekt. Wer sie anderen gibt, sieht sie unter
 // „Warte auf“. Sie stehen mit allem anderen Offenen in einer Liste (offen.ts).
 export const aufgabe: ObjektModell = {
-  name: 'aufgabe', titel: 'Aufgabe', titelMehrzahl: 'Aufgaben', anzeigeFeld: 'titel', sortierFeld: 'faellig', projektFeld: 'projekt',
+  name: 'aufgabe', titel: 'To-do', titelMehrzahl: 'To-dos', anzeigeFeld: 'titel', sortierFeld: 'faellig', projektFeld: 'projekt',
   rechte: { lesen: OHNE_GAST, schreiben: OHNE_GAST, loeschen: OHNE_GAST },
   felder: [
     { name: 'titel', titel: 'Was ist zu tun?', art: 'text', pflicht: true, inListe: true, breite: 360, gruppe: 'Aufgabe' },

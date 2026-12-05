@@ -243,7 +243,6 @@ export function OffenZeile(p: { x: OffenPunkt; gewaehlt?: boolean; onKlick: () =
   return (
     <div class="ao-zeile" role="listitem" classList={{ erledigt: !!p.erledigt, kompakt: !!p.kompakt, gewaehlt: !!p.gewaehlt, ueberfaellig: !!p.x.faellig && p.x.faellig < heute(), ziehbar: !!p.onUebernehmen || !!p.onZurueck }} onContextMenu={(e) => punktMenue(e, p.x)}
       draggable={!!p.onUebernehmen || !!p.onZurueck} onDragStart={(e) => { e.dataTransfer!.setData(p.onZurueck ? 'text/x-bp-todo' : 'text/x-bp-offen', p.onZurueck ? p.x.ziel.id : p.x.key); e.dataTransfer!.effectAllowed = 'move'; }}>
-      <Show when={p.onZurueck}><button type="button" class="ao-rueber" title="Zurück zu den Vorschlägen (oder hinüberziehen)" aria-label={`Zurück zu den Vorschlägen: ${p.x.titel}`} onClick={(e) => { e.stopPropagation(); p.onZurueck!(); }}><Zeichen name="todo_raus" groesse={17} /></button></Show>
       <Show when={p.x.haken} fallback={<span class="ao-haken leer" />}>
         <button type="button" class="ao-haken" disabled={!darf(p.x.haken!.objekt, 'schreiben')} title={p.erledigt ? 'Wieder offen' : 'Erledigt'} aria-label={`${p.erledigt ? 'Wieder offen' : 'Erledigt'}: ${p.x.titel}`} onClick={erledigen} /></Show>
       <button type="button" class="ao-inhalt" title="Klick: Details · Doppelklick: Eigenschaften als Fenster" onClick={() => p.onKlick()} onDblClick={() => eigenschaften(p.x)}>
@@ -253,6 +252,8 @@ export function OffenZeile(p: { x: OffenPunkt; gewaehlt?: boolean; onKlick: () =
       </button>
       <Show when={p.kompakt && p.mitProjekt && p.x.projekt}><span class="ao-nr">{String(sicht.projekt?.[p.x.projekt]?.werte.nummer ?? '')}</span></Show>
       <em class="ao-datum">{kurz(p.x.faellig)}</em>
+      {/* zurück zu den Vorschlägen rechts – wie → bei den Vorschlägen; so stehen die Haken genau untereinander (05.12.2026) */}
+      <Show when={p.onZurueck}><button type="button" class="ao-rueber" title="Zurück zu den Vorschlägen (oder hinüberziehen)" aria-label={`Zurück zu den Vorschlägen: ${p.x.titel}`} onClick={(e) => { e.stopPropagation(); p.onZurueck!(); }}><Zeichen name="todo_raus" groesse={17} /></button></Show>
       <Show when={p.onUebernehmen}><button type="button" class="ao-rueber" title="In meine To-dos (oder herüberziehen)" aria-label={`In meine To-dos: ${p.x.titel}`} onClick={(e) => { e.stopPropagation(); p.onUebernehmen!(); }}><Zeichen name="todo_rein" groesse={17} /></button></Show>
     </div>
   );

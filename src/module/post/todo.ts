@@ -58,7 +58,7 @@ export function erledigte(q: { aufgaben: { id: string; werte: Werte }[]; eintrae
   return {
     todos: todos.map((a) => ({ key: `ea:${a.id}`, art: 'aufgabe' as const, titel: erste(a.werte.titel) || 'Aufgabe', text: datum(a.werte), projekt: String(a.werte.projekt ?? ''), faellig: '',
       ziel: { objekt: 'aufgabe', id: a.id }, haken: { objekt: 'aufgabe', id: a.id, werte: { erledigt: false } } })),
-    vorschlaege: q.eintraege.filter((e) => frisch(e.werte) && !schon.has(e.id)).map((e) => ({ key: `ee:${e.id}`, art: (e.werte.art === 'mangel' || e.werte.art === 'weisung' ? e.werte.art : 'aufgabe') as OffenPunkt['art'],
+    vorschlaege: q.eintraege.filter((e) => frisch(e.werte) && !schon.has(e.id)).map((e) => ({ key: `ee:${e.id}`, art: (e.werte.art === 'mangel' || e.werte.art === 'weisung' ? e.werte.art : 'erledigen') as OffenPunkt['art'],
       titel: erste(e.werte.text) || 'Eintrag', text: datum(e.werte), projekt: String(e.werte.projekt ?? ''), faellig: '',
       ziel: { objekt: 'bericht_eintrag', id: e.id }, haken: { objekt: 'bericht_eintrag', id: e.id, werte: { erledigt: false } } })),
   };

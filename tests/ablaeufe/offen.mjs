@@ -30,7 +30,7 @@ ok(await zeile('Abnahme Fenster vorbereiten').count() === 1, 'Erinnerung an mich
 // + Neue Aufgabe
 // ＋ neben „Meine To-dos“ (05.12.2026): kleines Fenster mit Projektwahl, ab Werk das aktuelle Projekt
 await liste.getByRole('button', { name: 'Neue To-do', exact: true }).click();
-{ const d = a.getByRole('dialog', { name: 'Neue Aufgabe' }); await d.waitFor();
+{ const d = a.getByRole('dialog', { name: 'Neue To-do' }); await d.waitFor();
   ok(/Musterprojekt/.test(await d.locator('.auswahlliste-knopf').innerText()) && (await d.locator('.fenster-knoepfe button').allInnerTexts()).join('|') === 'Abbrechen|OK', 'Neue Aufgabe: oben das Projekt (ab Werk das aktuelle), Abbrechen · OK');
   await d.getByLabel('Was ist zu tun?').fill('Statik nachfordern'); await d.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(700); }
 const auf = ((await S()).aufgabe ?? []).filter((x) => !x.geloescht);
@@ -140,7 +140,7 @@ ok(await zeile('Riss in der Wand').count() === 0, 'erledigter Mangel ist weg');
   await leiste.getByRole('button', { name: 'Nach Projekten' }).click(); await a.waitForTimeout(400);
   ok(await a.locator('.alles-offen .ao-kasten').count() >= 1 && await a.locator('.alles-offen .ao-zeile.kompakt').count() >= 1, 'Nach Projekten: To-dos in Kästen, Vorschläge kompakt');
   await a.locator('.alles-offen .ao-kasten').first().getByRole('button', { name: /^Neue To-do: / }).click();
-  { const d = a.getByRole('dialog', { name: 'Neue Aufgabe' }); await d.waitFor();
+  { const d = a.getByRole('dialog', { name: 'Neue To-do' }); await d.waitFor();
     ok(/Musterprojekt/.test(await d.locator('.auswahlliste-knopf').innerText()), 'Neue Aufgabe im Kasten: das Projekt des Kastens vorgewählt');
     await d.getByLabel('Was ist zu tun?').fill('Kasten-Aufgabe'); await d.getByLabel('Was ist zu tun?').press('Enter'); await a.waitForTimeout(600); }
   ok(await a.locator('.alles-offen .ao-kasten').first().getByText('Kasten-Aufgabe').count() === 1, 'Neue To-do steht im Kasten');
@@ -162,8 +162,8 @@ ok((await erin()).length === 0, 'erledigt: die Erinnerung ist gelöscht (sammelt
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Post & Vorgänge$/ }) }).click(); await a.waitForTimeout(500);
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Neu …' }).click();
 const n = a.getByRole('dialog', { name: 'Neu anlegen' }); ok(/Musterprojekt/.test(await n.locator('.auswahlliste-knopf').first().innerText()), 'Neu anlegen: oben das Projekt (ab Werk das aktuelle)');
-await n.getByRole('radio', { name: /^Aufgabe/ }).click(); await n.waitFor({ state: 'detached' });
-{ const d = a.getByRole('dialog', { name: 'Neue Aufgabe' }); await d.getByLabel('Was ist zu tun?').fill('Neue Aufgabe'); await d.getByRole('button', { name: 'OK' }).click(); } await a.waitForTimeout(700);
+await n.getByRole('radio', { name: /^To-do/ }).click(); await n.waitFor({ state: 'detached' });
+{ const d = a.getByRole('dialog', { name: 'Neue To-do' }); await d.getByLabel('Was ist zu tun?').fill('Neue Aufgabe'); await d.getByRole('button', { name: 'OK' }).click(); } await a.waitForTimeout(700);
 ok(((await S()).aufgabe ?? []).filter((x) => !x.geloescht && x.werte.erledigt !== true).length === 1 && await a.locator('.alles-offen').count() === 1, 'Neu … → Aufgabe legt an und zeigt „Alles offen“');
 // Rechnung in Prüfung: steht mit Prüffrist (VOB/B § 16) da, Klick führt in die Rechnungen des LVs
 { const sch = await S(), pr = sch.projekt.find((x) => /Musterprojekt/.test(x.werte.name)), lv = { id: crypto.randomUUID() };

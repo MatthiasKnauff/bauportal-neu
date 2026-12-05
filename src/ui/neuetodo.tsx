@@ -24,11 +24,11 @@ function NeueTodo(p: { projekt: string | null; onZu: () => void }): JSX.Element 
   const ok = () => {
     const t = titel().trim(); if (!t) return;
     const id = neueKennung(), pr = projekt() || null;
-    ausfuehren({ objekt: 'aufgabe', art: 'anlegen', objektId: id, werte: { titel: t, von: ich().id, personen: ich().id, projekt: pr } }, 'Aufgabe anlegen');
+    ausfuehren({ objekt: 'aufgabe', art: 'anlegen', objektId: id, werte: { titel: t, von: ich().id, personen: ich().id, projekt: pr } }, 'To-do anlegen');
     p.onZu(); springeZu('aufgabe', id, { projekt: pr, modul: 'post', ansicht: 'offen' });
   };
   return (
-    <Dialog titel="Neue Aufgabe" breite={440} onAbbrechen={p.onZu} geaendert={() => !!titel().trim()}
+    <Dialog titel="Neue To-do" breite={440} onAbbrechen={p.onZu} geaendert={() => !!titel().trim()}
       knoepfe={<><button type="button" class="knopf" onClick={p.onZu}>Abbrechen</button><button type="button" class="knopf haupt" disabled={!titel().trim()} onClick={ok}>OK</button></>}>
       <div class="formular">
         <div class="feld"><span class="feld-titel">Projekt</span><Auswahlliste titel="Projekt" optionen={projektOptionen(true)} wert={projekt()} onWert={setProjekt} /></div>

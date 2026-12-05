@@ -13,12 +13,12 @@ import { sichtbarBis } from './eingang';
 import { ohneUmlaute } from '../../kern/werttext';
 import type { PlanStandZeile } from '../dateien/planname';
 
-export type OffenArt = 'aufgabe' | 'mangel' | 'weisung' | 'termin' | 'verzug' | 'rechnung' | 'skonto' | 'nachtrag' | 'vergabe' | 'firma' | 'bericht' | 'nachreichen' | 'mail' | 'vordruck' | 'wiki' | 'erinnerung' | 'frist' | 'warte' | 'budget' | 'planversand' | 'honorar' | 'akquise' | 'personal' | 'urlaub';
+export type OffenArt = 'aufgabe' | 'erledigen' | 'mangel' | 'weisung' | 'termin' | 'verzug' | 'rechnung' | 'skonto' | 'nachtrag' | 'vergabe' | 'firma' | 'bericht' | 'nachreichen' | 'mail' | 'vordruck' | 'wiki' | 'erinnerung' | 'frist' | 'warte' | 'budget' | 'planversand' | 'honorar' | 'akquise' | 'personal' | 'urlaub';
 /** Auswahl oben in der Liste (wie bisher): „Alle“ ohne „Warte auf“. */
 export const OFFEN_FILTER: { k: 'alle' | OffenArt | 'bautagebuch' | 'wichtig'; titel: string }[] = [
-  { k: 'alle', titel: 'Alle' }, { k: 'wichtig', titel: '❗ Wichtig' }, { k: 'aufgabe', titel: 'Aufgaben' }, { k: 'mail', titel: 'Mails' }, { k: 'mangel', titel: 'Mängel' }, { k: 'weisung', titel: 'Weisungen' },
+  { k: 'alle', titel: 'Alle' }, { k: 'wichtig', titel: '❗ Wichtig' }, { k: 'aufgabe', titel: 'To-dos' }, { k: 'erledigen', titel: 'Zu erledigen' }, { k: 'mail', titel: 'Mails' }, { k: 'mangel', titel: 'Mängel' }, { k: 'weisung', titel: 'Weisungen' },
   { k: 'termin', titel: 'Termine' }, { k: 'verzug', titel: 'Verzug' }, { k: 'budget', titel: 'Budget' }, { k: 'planversand', titel: 'Pläne' }, { k: 'frist', titel: 'Fristen' }, { k: 'rechnung', titel: 'Rechnungen' }, { k: 'skonto', titel: 'Skonto' }, { k: 'nachtrag', titel: 'Nachträge' }, { k: 'vergabe', titel: 'Vergabe' }, { k: 'firma', titel: 'Firma fehlt' }, { k: 'bericht', titel: 'Tagesbericht' }, { k: 'nachreichen', titel: 'Nachreichen' }, { k: 'vordruck', titel: 'Vordrucke' }, { k: 'wiki', titel: 'Wiki' }, { k: 'erinnerung', titel: 'Erinnerungen' }, { k: 'warte', titel: 'Warte auf' }];
-export const OFFEN_WORT: Record<OffenArt, string> = { aufgabe: 'Aufgabe', mangel: 'Mangel', weisung: 'Weisung', termin: 'Termin', verzug: 'Verzug', rechnung: 'Rechnung', skonto: 'Skonto', nachtrag: 'Nachtrag', vergabe: 'Vergabe', firma: 'Firma fehlt', bericht: 'Tagesbericht', nachreichen: 'Nachreichen', mail: 'Mail', vordruck: 'Vordruck', wiki: 'Wiki', erinnerung: 'Erinnerung', frist: 'Frist', warte: 'Warte auf', budget: 'Budget', planversand: 'Plan', honorar: 'Honorar', akquise: 'Akquise', personal: 'Personal', urlaub: 'Urlaub' };
+export const OFFEN_WORT: Record<OffenArt, string> = { aufgabe: 'To-do', erledigen: 'Zu erledigen', mangel: 'Mangel', weisung: 'Weisung', termin: 'Termin', verzug: 'Verzug', rechnung: 'Rechnung', skonto: 'Skonto', nachtrag: 'Nachtrag', vergabe: 'Vergabe', firma: 'Firma fehlt', bericht: 'Tagesbericht', nachreichen: 'Nachreichen', mail: 'Mail', vordruck: 'Vordruck', wiki: 'Wiki', erinnerung: 'Erinnerung', frist: 'Frist', warte: 'Warte auf', budget: 'Budget', planversand: 'Plan', honorar: 'Honorar', akquise: 'Akquise', personal: 'Personal', urlaub: 'Urlaub' };
 
 export interface OffenPunkt {
   key: string;
@@ -103,7 +103,8 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
     const art = String(e.werte.art);
     if (!['mangel', 'weisung', 'aufgabe'].includes(art) || e.werte.erledigt === true) continue;
     const frist = String(e.werte.frist ?? '');
-    aus.push({ key: `b:${e.id}`, art: art === 'aufgabe' ? 'aufgabe' : (art as OffenArt), titel: erste(e.werte.text) || (art === 'mangel' ? 'Mangel' : art === 'weisung' ? 'Weisung' : 'Zu erledigen'),
+    // Bautagebuch „zu erledigen“ heißt so – eine To-do ist es erst, wenn herübergezogen (Begriffe 05.12.2026)
+    aus.push({ key: `b:${e.id}`, art: art === 'aufgabe' ? 'erledigen' : (art as OffenArt), titel: erste(e.werte.text) || (art === 'mangel' ? 'Mangel' : art === 'weisung' ? 'Weisung' : 'Zu erledigen'),
       projekt: String(e.werte.projekt ?? ''), faellig: frist,
       text: [firma(e.werte.firma), art === 'aufgabe' ? 'aus dem Bautagebuch' : '', frist && frist < q.heute ? 'Frist abgelaufen' : frist ? (e.werte.frist_uhrzeit ? `bis ${String(e.werte.frist_uhrzeit)} Uhr` : '') : 'ohne Frist'].filter(Boolean).join(' · '),
       ziel: { objekt: 'bericht_eintrag', id: e.id }, haken: { objekt: 'bericht_eintrag', id: e.id }, regel: 'maengel' });
