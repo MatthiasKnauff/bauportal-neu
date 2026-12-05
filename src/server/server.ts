@@ -12,6 +12,7 @@ import { liveRouten } from './live';
 import { skizzeRouten } from './skizze';
 import { honorarRouten } from './honorar';
 import { teamRegelAnmelden } from './teams';
+import { zutunRegelAnmelden } from './zutun';
 import { offenMeldenStarten } from './offenmelden';
 import { personalRegelAnmelden, personalRouten } from './personal';
 import { GERAET_COOKIE, anmeldungAmHandy, brauchtHandy, handyRouten } from './handy';
@@ -114,6 +115,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   meldungsregelnAnmelden();
   personalRegelAnmelden();
   teamRegelAnmelden();
+  zutunRegelAnmelden();
 
   // ---------- Live-Strom: neue Befehle gehen an alle verbundenen Geräte ----------
   interface Geraet { r: ServerResponse; wer: anm.Benutzer; pos: number }

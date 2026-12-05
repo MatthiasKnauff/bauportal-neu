@@ -8,6 +8,7 @@ import type { Modulregister } from '../kern/modul';
 import { ROLLEN, rolleId, rolleIn } from '../kern/rechte';
 import { SYSTEM, tabelle, type Db } from './db';
 import { befehlAusfuehren, vorgangAusfuehren, ALLES_GESEHEN } from './protokoll';
+import { zutunDoppelteAufraeumen } from './zutun';
 import type { Befehl } from '../kern/befehl';
 import { MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
 import { TEXTVORLAGEN_AB_WERK } from '../module/verwaltung/versand';
@@ -98,6 +99,7 @@ export async function grundausstattung(db: Db, register: Modulregister): Promise
     const an = typeof frueher.an === 'boolean' ? frueher.an : r.an;
     await system('zutun_regel', id, { regel: r.key, wie: an ? 'meldung' : 'aus', wert: 'wert' in frueher && frueher.wert != null ? frueher.wert : r.schwelle?.wert ?? null, projekte: 'alle' });
   }
+  await zutunDoppelteAufraeumen(db, register);   // je Person und Art eine eigene Abweichung (server/zutun.ts)
   // „an“ wird „wie“ (05.12.2026): an → Meldung (wie bisher: die Windows-Meldung schaltet jede:r je Gerät ein), aus → aus – einmal
   for (const z of (await db.query("select id, an from o_zutun_regel where coalesce(wie, '') = '' and not geloescht")).rows)
     await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'zutun_regel', art: 'aendern', objektId: String(z.id), werte: { wie: z.an === true ? 'meldung' : 'aus' }, gesehen: ALLES_GESEHEN });

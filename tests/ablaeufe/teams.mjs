@@ -58,5 +58,10 @@ ok((await S()).zutun_regel.find((z) => z.werte.regel === 'skonto')?.werte.umfang
   ok(w.split(',').includes(`-t:${t}`) && await fuer.locator('.personenwahl-chip.nicht').count() === 1, 'Team-Knopf in der Mitte angeklickt: NICHT – ' + w);
   await fuer.locator('.personenwahl-chip.nicht .personenwahl-weg').click(); await a.waitForTimeout(500);
   ok(!String((await S()).zutun_regel.find((z) => z.werte.regel === 'skonto')?.werte.fuer).includes(t), '✕ nimmt das Team heraus'); }
+// je Person und Art nur eine eigene Abweichung (05.12.2026: zwei widersprachen sich, „für mich“ sprang zurück)
+{ const ich = (await S()).benutzer.find((b) => b.werte.name === 'Matthias');
+  const e1 = await post(befehl('zutun_eigen', 'anlegen', crypto.randomUUID(), { benutzer: ich.id, regel: 'wiki', wie: 'aus' }));
+  const r = await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('zutun_eigen', 'anlegen', crypto.randomUUID(), { benutzer: ich.id, regel: 'wiki', wie: 'mail' })] } });
+  ok(e1 && /schon eine eigene Einstellung/.test(await r.text()), 'zweite eigene Abweichung für dieselbe Art abgelehnt'); }
 ok(!fehler.length, 'keine JS-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
 await br.close();

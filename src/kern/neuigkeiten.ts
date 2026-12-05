@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-05-fuermich', zeit: '2026-12-05T21:10', stand: 'NEU', app: 'verwaltung', ansicht: 'konto', titel: 'Mein Konto → Meldungen: „für mich“ bleibt stehen', text: 'Gab es für eine Art zwei eigene Einstellungen (z. B. zweimal „Diese Art nicht mehr zeigen“), sprang „für mich“ zurück. Jetzt gibt es je Art genau eine; doppelte sind aufgeräumt (die zuletzt geänderte bleibt).' },
   { id: '2026-12-05-nicht', zeit: '2026-12-05T20:05', stand: '4b2641c', app: '', titel: 'Personenwahl: NICHT', text: 'Bei „Für wen“ und „für“: einen gewählten Knopf in der Mitte anklicken heißt NICHT (durchgestrichen), z. B. „Rolle Bauleitung, nicht Pagano“ oder ein Team ausnehmen; ✕ nimmt ihn heraus.' },
   { id: '2026-12-05-ausnahmen', zeit: '2026-12-05T20:05', stand: '4b2641c', app: 'verwaltung', ansicht: 'rechte', titel: 'Rollen & Rechte: Ausnahmen klein', text: 'Den Reiter „Wer darf was?“ gibt es nicht mehr: Ausnahmen für eine Person (selten nötig) wählt man klein unter den Reitern – dann steht nur diese Person als Spalte da. Daneben steht, wer schon Ausnahmen hat.' },
   { id: '2026-12-05-schalter', zeit: '2026-12-05T19:40', stand: '9192058', app: '', titel: 'Schalter neben langer Beschriftung', text: 'Schalter werden neben einer langen Beschriftung (z. B. „Außerhalb des Büronetzes mit dem Handy bestätigen“) nicht mehr zusammengedrückt.' },
