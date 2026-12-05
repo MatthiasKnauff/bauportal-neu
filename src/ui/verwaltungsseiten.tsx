@@ -29,8 +29,7 @@ function ProjektOrdner() {
   const setzen = (z: Zeile, ordner: string) => ausfuehren({ objekt: 'projekt', art: 'aendern', objektId: z.id, werte: { ordner } }, ordner ? `Ordner von „${z.werte.name}“ zuordnen` : `Ordner von „${z.werte.name}“: wieder nach Projektnummer`);
   const schreiben = () => darf('projekt', 'schreiben');
   return (
-    <fieldset>
-      <legend>Projektordner</legend>
+    <Kartenrahmen label="Projektordner" titel="Projektordner">
       <p class="still-text klein-text">Ohne Eintrag findet das Bauportal den Ordner über die Projektnummer (Ordner, dessen Name mit ihr beginnt).</p>
       <table ref={spaltenZiehbar('ablagerollen')} class="ablagerollen">
         <thead><tr><th>Projekt</th><th>Ordner auf dem Dateiserver</th><th /></tr></thead>
@@ -47,7 +46,7 @@ function ProjektOrdner() {
         </tbody>
       </table>
       <Show when={wahl()} keyed>{(z) => <OrdnerFenster start={String(z.werte.ordner ?? '')} onZu={() => setWahl(null)} onWahl={(pfad) => { setWahl(null); setzen(z, pfad); }} />}</Show>
-    </fieldset>
+    </Kartenrahmen>
   );
 }
 
@@ -98,8 +97,7 @@ function AblageRollen() {
   };
   const schreiben = () => darf('ablageregel', 'schreiben');
   return (
-    <fieldset>
-      <legend>Ablage je Dokumentart</legend>
+    <Kartenrahmen label="Ablage je Dokumentart" titel="Ablage je Dokumentart">
       <p class="still-text klein-text">Beim Ablegen wird der Ordner nur vorgeschlagen; eine andere Wahl merkt sich das Projekt. Leer: Vorschlag wie im Projektordner A481. „fest“: Es wird immer dieser Ordner genommen. Platzhalter: {'{projekt} {lv} {gewerk} {firma} {datum}'}.</p>
       <table ref={spaltenZiehbar('ablagerollen')} class="ablagerollen">
         <thead><tr><th>Rolle</th><th>Ordner im Projektordner</th><th>fest</th></tr></thead>
@@ -115,7 +113,7 @@ function AblageRollen() {
           )}</For>
         </tbody>
       </table>
-    </fieldset>
+    </Kartenrahmen>
   );
 }
 
@@ -160,21 +158,24 @@ export function MeinKonto() {
           onFertig={() => { setKennwort(false); hinweis('Kennwort geändert.'); }} />
       </Dialog>
     </Show>
+  </Kartenrahmen>
     <MeineMeldungen />
-    <h3>Posteingang</h3>
+    <Kartenrahmen label="Posteingang" titel="Posteingang">
     <p class="still-text klein-text">Mails zu deinen Projekten aus deinem Postfach (unten „Postfach“) – als Übersicht in „Alles offen“; Rechnungen, Nachträge, Angebote und Pläne gleich als Aufgabe mit Frist. Gelesen wird nur, nichts im Postfach geändert.</p>
     <For each={['eingang_rhythmus', 'eingang_uhrzeit', 'eingang_tage']}>{(n) => <FeldEingabe feld={modell('benutzer').felder.find((f) => f.name === n)!} wert={sicht.benutzer?.[ich().id]?.werte[n] ?? (n === 'eingang_rhythmus' ? 'tag' : n === 'eingang_uhrzeit' ? '08:00' : 1)}
       onWert={(w) => void ruf('/api/konto/einstellung', { feld: n, wert: w ?? '' }).then(() => hinweis('Gespeichert.'), (e: Error) => hinweis(e.message, { art: 'fehler' }))} />}</For>
+    </Kartenrahmen>
     <MeinOrdnerWahl />
-    <h3>Bauvorlage</h3>
+    <Kartenrahmen label="Bauvorlage" titel="Bauvorlage">
     <p class="still-text klein-text">Für Bauanträge: bist du bauvorlageberechtigt, schlägt der Antrag dich als Entwurfsverfasser:in vor.</p>
     <For each={['bauvorlage', 'beruf', 'kammer', 'kammernr']}>{(n) => <FeldEingabe feld={modell('benutzer').felder.find((f) => f.name === n)!} wert={sicht.benutzer?.[ich().id]?.werte[n] ?? null}
       onWert={(w) => void ruf('/api/konto/einstellung', { feld: n, wert: w ?? '' }).then(() => hinweis('Gespeichert.'), (e: Error) => hinweis(e.message, { art: 'fehler' }))} />}</For>
-    <HandyGeraete einrichten />
+    </Kartenrahmen>
+    <Kartenrahmen label="Geräte" titel="Geräte"><HandyGeraete einrichten /></Kartenrahmen>
     <VorOrtErkennen />
     <MeineUnterschrift />
     <MeinPostfach />
-  </Kartenrahmen></section>} />;
+  </section>} />;
 }
 export function Darstellung() {
   return <Rahmen schluessel="verwaltung.darstellung" inhalt={<Darstellungsseite />} />;

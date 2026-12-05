@@ -47,11 +47,13 @@ export function MeldungenBuero(): JSX.Element {
         <p class="still-text klein-text">„Benachrichtigungen aus“ hält alles an, was das Bauportal von sich aus mailt (Erinnerungen, Hinweise); „gar nichts verschicken“ auch, was jemand selbst abschickt. Was dabei fällig wird, steht als „zurückgehalten“ im Postausgang und geht nicht nachträglich hinaus.</p>
         <Einzeln objekt="mailserver" id={MAILSERVER_ID} felder={['mail_aus']} />
       </div>
-      <h3>Erinnerungen per Mail</h3>
+    </Show>
+    </Kartenrahmen>
+    <Show when={mail()}><Kartenrahmen label="Erinnerungen per Mail" titel="Erinnerungen per Mail">
       <p class="still-text klein-text">Je Adresse in einer Mail zusammen. Erinnerungen, deren Termin mehr als drei Tage zurückliegt, gehen nie nachträglich hinaus.</p>
       <Einzeln objekt="mailserver" id={MAILSERVER_ID} felder={['buendeln', 'uhrzeit']} />
-    </Show>
-    <h3>Hinweise in „Alles offen“</h3>
+    </Kartenrahmen></Show>
+    <Kartenrahmen label="Hinweise in „Alles offen“" titel="Hinweise in „Alles offen“">
     <p class="still-text klein-text">Je Art an oder aus, für wen (leer: alle), für welche Projekte und ab welcher Schwelle. Die Zahl zeigt, wie viele Hinweise die Art gerade für dich erzeugen würde.</p>
     <table ref={spaltenZiehbar('meldungen.regeln')} class="zutun-regeln meld-regeln">
       <thead><tr><th>Art</th><th>an</th><th>Schwelle</th><th>für</th><th>Projekte</th><th>jetzt</th></tr></thead>
@@ -66,7 +68,8 @@ export function MeldungenBuero(): JSX.Element {
           <td><Zaehler n={zahl()[r.key]} /></td>
         </tr>)}</Show>}</For></tbody>
     </table>
-    <h3>Erinnerungen aus dem Bauzeitenplan</h3>
+    </Kartenrahmen>
+      <Kartenrahmen label="Erinnerungen aus dem Bauzeitenplan" titel="Erinnerungen aus dem Bauzeitenplan">
     <p class="still-text klein-text">Kommt eine Firma zum ersten Mal auf die Baustelle, bekommt die Bauleitung des Projekts einige Tage vorher eine Erinnerung – nur aus der gültigen Version. Wird eine Leistung gelöscht oder verschoben, verschwindet die wartende Erinnerung gleich mit.</p>
     <Einzeln objekt="post_einstellung" id={POST_EINSTELLUNG_ID} felder={['plan_erinnern', 'vorlauf', 'luecke']} />
   </Kartenrahmen></section>} />;
@@ -84,16 +87,16 @@ export function MeineMeldungen(): JSX.Element {
   const zurueck = () => lebende('zutun_zustand').filter((x) => x.werte.benutzer === ich().id && (x.werte.aus === true || String(x.werte.bis ?? '') > heuteIso()));
   const zahl = createMemo(() => jeRegel());
   return (
-    <div class="meldungen">
-      <h3>Meldungen</h3>
+    <>
+      <Kartenrahmen label="Benachrichtigungen per Mail" titel="Benachrichtigungen per Mail">
       <p class="still-text klein-text">Was das Bauportal dir von sich aus meldet. Ab Werk gilt, was das Büro eingestellt hat (Verwaltung → Meldungen); hier weichst du nur für dich ab.</p>
-      <h4>Benachrichtigungen per Mail</h4>
       <p class="still-text klein-text">Erinnerungen und Hinweise, die das Bauportal von sich aus schickt. Was jemand dir ausdrücklich schickt, kommt immer.{String(meins().email ?? '').includes('@') ? '' : ' Für Mails fehlt in deinem Konto noch die E-Mail-Adresse.'}</p>
       <FeldEingabe feld={feld('benutzer', 'mails')} wert={meins().mails ?? ''} onWert={(w) => konto('mails', w)} />
       <Show when={meins().mails === 'aus'}><FeldEingabe feld={feld('benutzer', 'mails_bis')} wert={meins().mails_bis ?? null} onWert={(w) => konto('mails_bis', w)} /></Show>
       <FeldEingabe feld={feld('benutzer', 'erinnerung')} wert={meins().erinnerung ?? ''} onWert={(w) => konto('erinnerung', w)} />
+      </Kartenrahmen>
       <BenachrichtigungSchalter />
-      <h4>Hinweise in „Alles offen“</h4>
+      <Kartenrahmen label="Hinweise in „Alles offen“" titel="Hinweise in „Alles offen“">
       <table ref={spaltenZiehbar('zutun.regeln')} class="zutun-regeln">
         <thead><tr><th>Art</th><th>im Büro</th><th>für mich</th><th>Schwelle</th><th>jetzt</th></tr></thead>
         <tbody><For each={ZUTUN_REGELN}>{(r) => (
@@ -113,6 +116,7 @@ export function MeineMeldungen(): JSX.Element {
           <li>{String(z.werte.titel ?? z.werte.key)} <span class="still-text">· {z.werte.aus === true ? 'ausgeblendet' : `bis ${String(z.werte.bis).split('-').reverse().join('.')}`}</span>{' '}
             <button type="button" class="verweis-knopf" onClick={() => ausfuehren({ objekt: 'zutun_zustand', art: 'loeschen', objektId: z.id }, 'Wieder zeigen')}>wieder zeigen</button></li>)}</For></ul>
       </Show>
-    </div>
+      </Kartenrahmen>
+    </>
   );
 }

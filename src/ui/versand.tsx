@@ -1,6 +1,7 @@
 // Zentrale Versandstelle in der Oberfläche: Verwaltung → Mail & Versand (Mailserver, Kennwort, Prüfen) und „Mail an alle“ –
 // ein Dialog für jede Liste von Kontakten (Adressen, Gewerke & Firmen). Verschickt wird nie von hier, sondern über den
 // Postausgang (server/versand.ts): Jede Mail ist eine Nachricht, die man dort sieht.
+import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { BUERO_ID, MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
@@ -105,14 +106,13 @@ export function MeinPostfach() {
   const setzen = (name: string, w: unknown) => void ruf('/api/postfach/mein', { [name]: w }).then(() => postfachLageHolen(), (e: Error) => hinweis(e.message, { art: 'fehler' }));
   const felder = () => m().felder.filter((f) => f.name !== 'inhaber' && f.name !== 'm365_konto' && gilt(f, (z()?.werte ?? { art: '' }) as Werte, m()));
   return (
-    <section class="mein-postfach">
-      <h3>Mein Postfach</h3>
+    <Kartenrahmen label="Mein Postfach" titel="Mein Postfach">
       <p class="still-text klein-text">Projektmails gehen ab Werk über das Büro. Mit einem eigenen Postfach kannst du beim Schreiben „von mir“ wählen.</p>
       <Show when={z()} fallback={<button class="knopf" onClick={() => setzen('absender', String(sicht.benutzer?.[ich().id]?.werte.email ?? ''))}>Eigenes Postfach einrichten</button>}>{(pf) => <>
         <div class="formular"><For each={felder()}>{(f) => <FeldEingabe feld={f} wert={(pf().werte[f.name] as never) ?? null} onWert={(w) => setzen(f.name, w)} />}</For></div>
         <PostfachEinrichten postfach={pf().id} werte={pf().werte} />
       </>}</Show>
-    </section>
+    </Kartenrahmen>
   );
 }
 

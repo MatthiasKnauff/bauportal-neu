@@ -2,6 +2,7 @@
 // neue Vorschläge in „Alles offen“ und To-dos, die heute fällig werden – gebündelt (höchstens eine Meldung je 5 Minuten) und nur, solange
 // ein Fenster des Bauportals offen ist. Was schon gemeldet wurde, merkt sich das Gerät; nach dem Einschalten zählt erst, was danach kommt.
 // Klick auf die Meldung holt das Fenster nach vorn und öffnet „Alles offen“. Schon gemeldete Schlüssel merkt sich das Gerät (höchstens 2000).
+import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { FeldEingabe } from './baukasten/feld';
 import { Show, createSignal, onCleanup, type JSX } from 'solid-js';
 import { holen, merken } from './unterbau/speicher';
@@ -76,10 +77,9 @@ export function Benachrichtigungen(): JSX.Element {
 
 /** Schalter in Mein Konto → Meldungen. */
 export function BenachrichtigungSchalter(): JSX.Element {
-  return <Show when={moeglich()}>
-    <h4>Benachrichtigungen in Windows (über Edge oder Chrome)</h4>
+  return <Show when={moeglich()}><Kartenrahmen label="Benachrichtigungen in Windows" titel="Benachrichtigungen in Windows (über Edge oder Chrome)">
     <p class="still-text klein-text">Auf diesem Gerät: neue Vorschläge in „Alles offen“ und heute fällige To-dos als Windows-Meldung – gebündelt, höchstens alle 5 Minuten, solange ein Fenster des Bauportals offen ist.</p>
     <FeldEingabe feld={{ name: 'windows_meldungen', titel: 'Windows-Meldungen auf diesem Gerät', art: 'ja_nein' }} wert={an()} onWert={(w) => void benachrichtigungSetzen(w === true)} />
     <Show when={push()?.an}><p class="still-text klein-text">Im Büro eingeschaltet: Erinnerungen kommen auch bei geschlossenem Browser (über den Push-Dienst des Browsers, verschlüsselt).</p></Show>
-  </Show>;
+  </Kartenrahmen></Show>;
 }

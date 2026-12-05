@@ -1,5 +1,6 @@
 // Verwaltung → Bauantrag: von welcher Seite die Vordrucke je Bundesland geholt werden (täglich, wie bisher NRW von der Architektenkammer).
 // Eine Zeile je Bundesland; leer heißt: für dieses Land nichts aus dem Netz (NRW: ab Werk die Seite der AKNW). Ein Befehl je Änderung.
+import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { For, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { BUNDESLAENDER } from '../module/verwaltung/beipackzettel';
@@ -20,7 +21,7 @@ export function VordruckQuellen(p: { zeile: Zeile }): JSX.Element {
     ausfuehren({ objekt: 'bauantrag_einstellung', art: 'aendern', objektId: p.zeile.id, werte: { vordrucke_quellen: Object.keys(neu).length ? JSON.stringify(neu) : '' } }, `Vordrucke ${land}: Seite ${u ? 'eintragen' : 'entfernen'}`);
   };
   return (
-    <fieldset class="vordruck-quellen"><legend>Vordrucke aus dem Netz</legend>
+    <Kartenrahmen label="Vordrucke aus dem Netz" titel="Vordrucke aus dem Netz">
       <p class="still-text klein-text">Je Bundesland die Seite, auf der die amtlichen Vordrucke (PDF) liegen – das Bauportal holt sie täglich und meldet Neues in „Alles offen“. Leer: für dieses Land nichts aus dem Netz; NRW ab Werk von der Architektenkammer.</p>
       <table class="form-tabelle"><tbody>
         <For each={BUNDESLAENDER}>{(land) => (
@@ -29,6 +30,6 @@ export function VordruckQuellen(p: { zeile: Zeile }): JSX.Element {
               placeholder={land === 'Nordrhein-Westfalen' ? nrwAlt() || QUELLE_NRW : 'https://…'} onChange={(e) => setzen(land, e.currentTarget.value)} /></div></td></tr>
         )}</For>
       </tbody></table>
-    </fieldset>
+    </Kartenrahmen>
   );
 }

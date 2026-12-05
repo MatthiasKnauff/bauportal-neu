@@ -121,10 +121,10 @@ await a.getByRole('tab', { name: 'Mein Konto', exact: true }).click();
 const zr = a.locator('.zutun-zurueck'); await zr.waitFor();
 ok(/nicht da/.test(await zr.innerText()) && /bis /.test(await zr.innerText()), 'Mein Konto zeigt Zurückgestelltes: ' + (await zr.innerText()).replace(/\s+/g, ' '));
 await zr.getByRole('button', { name: 'wieder zeigen' }).click(); await a.waitForTimeout(400);
-const regeln = a.locator('.meldungen .zutun-regeln'); ok(await regeln.locator('tbody tr').count() === 22, 'Mein Konto → Meldungen: alle 22 Arten mit Büro-Stand und eigener Wahl');
+const regeln = a.locator('aside.karte[aria-label="Hinweise in „Alles offen“"] .zutun-regeln'); ok(await regeln.locator('tbody tr').count() === 22, 'Mein Konto → Meldungen: alle 22 Arten mit Büro-Stand und eigener Wahl');
 ok(/jetzt 1/.test(await regeln.locator('tr', { hasText: 'Firma erwartet, nicht da' }).innerText()), 'Zähler je Art: „Firma erwartet, nicht da“ erzeugt gerade 1 Hinweis');
 // Benachrichtigungen per Mail an mich aus – auch bis zu einem Tag (wie bisher „Keine Mails an mich“)
-const mk = a.locator('.meldungen');
+const mk = a.locator('aside.karte[aria-label="Benachrichtigungen per Mail"]');
 await mk.getByRole('radio', { name: 'aus', exact: true }).click(); await a.waitForTimeout(500);
 const ichW = async () => (await S()).benutzer.find((x) => x.werte.mails === 'aus')?.werte ?? {};
 ok((await ichW()).mails === 'aus' && await mk.getByText(/aus bis einschließlich/).count() > 0, 'Benachrichtigungen per Mail: aus – „aus bis“ erscheint');

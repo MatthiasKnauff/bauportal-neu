@@ -20,7 +20,7 @@ ok(i('BETEILIGTE') >= 0 && i('BETEILIGTE') < i('NOTIZ') && i('NOTIZ') < i('WER A
 await d.getByRole('button', { name: 'Abbrechen' }).click();
 await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Verwaltung$/ }) }).click(); await a.waitForTimeout(600);
 await a.getByText('Ablage & Server', { exact: true }).first().click(); await a.waitForTimeout(800);
-const f = a.locator('fieldset', { has: a.locator('legend', { hasText: 'Projektordner' }) });
+const f = a.locator('aside.karte[aria-label="Projektordner"]');
 ok(await f.locator('tr', { hasText: 'Musterprojekt' }).count() === 1 && /nach Projektnummer/.test(await f.locator('tr', { hasText: 'Musterprojekt' }).innerText()), 'Verwaltung: Projektordner je Projekt (leer: nach Projektnummer)');
 ok(await f.getByRole('button', { name: /Ordner für .*Musterprojekt.* wählen/ }).count() === 1, 'Ordner dort wählbar');
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));

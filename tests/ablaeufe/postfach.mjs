@@ -24,7 +24,7 @@ await a.getByRole('tab', { name: 'Mein Konto' }).evaluate((e) => e.click()); awa
 await a.getByRole('button', { name: 'Eigenes Postfach einrichten' }).click(); await a.waitForTimeout(800);
 S = await snap(); const pf = (S.postfach ?? []).find((x) => !x.geloescht && x.werte.inhaber === ich.id);
 ok(pf && pf.werte.absender === 'mk@beispiel.de', 'Mein Konto: eigenes Postfach mit der eigenen Adresse');
-ok(/Kennwort eintragen/.test(await a.locator('.mein-postfach').innerText()), 'eigenes Postfach: Kennwort bzw. Anmeldung wie beim Büro');
+ok(/Kennwort eintragen/.test(await a.locator('aside.karte[aria-label="Mein Postfach"]').innerText()), 'eigenes Postfach: Kennwort bzw. Anmeldung wie beim Büro');
 // Mail-Dialog: über das Büro (ab Werk) oder von mir
 await zu('Adressen');
 const k = S.kontakt.find((x) => !x.geloescht && x.werte.email);

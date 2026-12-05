@@ -115,7 +115,8 @@ export function Darstellungsseite() {
     <section class="blatt frei darstellung"><Kartenrahmen label="Darstellung" titel="Darstellung">
       <p class="still-text">Gilt für dich in allen Apps und wirkt sofort. „Zurück“ oben nimmt eine Wahl zurück.</p>
 
-      <h3>Farben</h3>
+      </Kartenrahmen>
+      <Kartenrahmen label="Farben" titel="Farben">
       <Wahl titel="Hell oder dunkel" werte={[['system', 'Wie das Gerät'], ['hell', 'Hell'], ['dunkel', 'Dunkel']]} wert={wert('modus') || 'hell'} onWert={(m) => setzen({ modus: m }, 'Hell oder dunkel ändern')} />
       <div class="darstellung-reihe">
         <span class="design-etikett">Akzent</span>
@@ -163,7 +164,8 @@ export function Darstellungsseite() {
         </div>
       </Show>
 
-      <h3>Schrift</h3>
+      </Kartenrahmen>
+      <Kartenrahmen label="Schrift" titel="Schrift">
       <Wahl titel="Schriftart" werte={SCHRIFTWAHL.map(([k, t]) => [k, t])} wert={wert('schrift')} onWert={(v) => setzen({ schrift: v }, 'Schrift ändern')}
         stil={(k) => { const s = SCHRIFTWAHL.find(([x]) => x === k)?.[2]; return s ? { 'font-family': s } : ({} as Record<string, string>); }} />
       <div class="darstellung-reihe">
@@ -179,7 +181,8 @@ export function Darstellungsseite() {
         {/* 80 % entspricht dem bisherigen Bauportal: Schrift 12 statt 15 px, Zeilen und Leisten im selben Maß kleiner (27.11.2026: als Design-Wahl) */}
       </div>
 
-      <h3>Stil</h3>
+      </Kartenrahmen>
+      <Kartenrahmen label="Stil" titel="Stil">
       <Wahl titel="Zusammenstellung" werte={STIL_PAKETE.map((pk) => [pk.titel, pk.titel])} wert={paket()}
         onWert={(t) => { const pk = STIL_PAKETE.find((x) => x.titel === t)!; setzen({ rund: pk.rund, ...Object.fromEntries(STIL.map((x) => [x.feld, pk.stil[x.feld] ?? ''])) }, `Stil „${t}“`); }} />
       <div class="darstellung-reihe">
@@ -191,7 +194,8 @@ export function Darstellungsseite() {
         </label>
       </div>
       <For each={STIL}>{(x) => <Wahl titel={x.titel} werte={x.werte} wert={wert(x.feld)} onWert={(v) => setzen({ [x.feld]: v }, `${x.titel} ändern`)} />}</For>
-      <h3>Leiste unten am Handy</h3>
+      </Kartenrahmen>
+      <Kartenrahmen label="Leiste unten am Handy" titel="Leiste unten am Handy">
       <p class="still-text klein-text">Bis zu fünf Plätze, in der Reihenfolge des Antippens. In Apps mit ＋ steht das ＋ in der Mitte und nimmt den Platz der App selbst ein.</p>
       <Handyleiste wert={wert('handyleiste')} onWert={(v) => setzen({ handyleiste: v }, 'Leiste unten am Handy')} />
     </Kartenrahmen></section>

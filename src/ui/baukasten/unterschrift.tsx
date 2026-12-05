@@ -1,6 +1,7 @@
 // Baustein „Unterschrift“ (wie bisher „✍ Unterschreiben“): mit Maus oder Finger zeichnen oder die gespeicherte nehmen („Meine
 // Unterschrift“ aus Mein Konto), auch für eine andere Person am Gerät (z. B. die Bieter:in in der Angebotsbesprechung).
 // Ergebnis: ein Bild auf dem Server (server/bild.ts) – gesetzt wird es als Skizzenstrich der Form „bild“ (Baustein Skizze).
+import { Kartenrahmen } from './kartenrahmen';
 import { Show, createEffect, createResource, createSignal, onMount } from 'solid-js';
 import { Dialog } from './dialog';
 import { FeldEingabe } from './feld';
@@ -105,8 +106,7 @@ export function MeineUnterschrift() {
   };
   const weg = async () => { try { await ruf('/api/konto/unterschrift/weg', {}); setStand(stand() + 1); } catch (err) { hinweis((err as Error).message, { art: 'fehler' }); } };
   return (
-    <section class="meine-unterschrift">
-      <h3>Meine Unterschrift</h3>
+    <Kartenrahmen label="Meine Unterschrift" titel="Meine Unterschrift">
       <p class="still-text klein-text">Zum Unterschreiben in der Druckvorschau und auf PDFs (Skizzieren → Unterschreiben). Sie liegt nur für dich gespeichert.</p>
       <Show when={!neu()} fallback={<><Zeichenfeld bereit={(f) => { feld = f; }} />
         <div class="reihe"><button class="knopf" onClick={() => setNeu(false)}>Abbrechen</button><button class="knopf haupt" onClick={() => void speichern()}>Speichern</button></div></>}>
@@ -114,6 +114,6 @@ export function MeineUnterschrift() {
         <div class="reihe"><button class="knopf" onClick={() => setNeu(true)}>{da() ? 'Neu unterschreiben' : 'Unterschrift hinterlegen'}</button>
           <Show when={da()}><button class="knopf still" onClick={() => void weg()}>Löschen</button></Show></div>
       </Show>
-    </section>
+    </Kartenrahmen>
   );
 }

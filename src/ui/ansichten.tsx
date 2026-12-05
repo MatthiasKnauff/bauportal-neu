@@ -392,7 +392,7 @@ function Einstellungsseite(p: { objekt: string; schluessel: string; zusatz?: () 
   // dazu, was das Objekt in jeder Karte bringt (ANPASSUNG.kartenZusatz, z. B. die Arbeitszeit je Wochentag); im Kopf der Titel der
   // Einstellungen – nicht der Wert des Anzeigefelds (sonst stand z. B. „phase, variante, planart, lfd“ über den Plan-Einstellungen)
   const zusatz = (zeile: Zeile) => (p.zusatz || ANPASSUNG[p.objekt]?.kartenZusatz ? () => <>{p.zusatz?.()}{ANPASSUNG[p.objekt]?.kartenZusatz?.(zeile)}</> : undefined);
-  return <Rahmen schluessel={p.schluessel} inhalt={<section class="blatt frei"><Show when={z()} fallback={<p class="still-text">Wird geladen …</p>}>{(zeile) => <Detailkarte modell={m()} zeile={zeile()} zusatz={zusatz(zeile())} kopfTitel={() => m().titel} />}</Show></section>} />;
+  return <Rahmen schluessel={p.schluessel} inhalt={<section class="blatt frei"><Show when={z()} fallback={<p class="still-text">Wird geladen …</p>}>{(zeile) => <Detailkarte modell={m()} zeile={zeile()} zusatz={zusatz(zeile())} kopfTitel={() => m().titel} gruppenAlsKarten />}</Show></section>} />;
 }
 const Buero = () => <Einstellungsseite objekt="buero" schluessel="verwaltung.buero" zusatz={() => <><BueroDatei name="logo" /><BueroDatei name="briefbogen" /><BueroStempel /></>} />;
 

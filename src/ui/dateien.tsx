@@ -402,8 +402,7 @@ type MeinStand = { ordner: string; wurzel?: string; liste?: string[]; vorschlag?
 export function MeinOrdnerWahl() {
   const [d, { mutate }] = createResource(() => ruf<MeinStand>('/api/meinordner?liste=1').catch((e: Error): MeinStand => ({ ordner: '', fehler: e.message })));
   const setzen = (o: string) => void ruf<{ ordner: string }>('/api/meinordner', { ordner: o }).then((r) => { mutate({ ...d()!, ordner: r.ordner }); hinweis(r.ordner ? `Mein Ordner: ${r.ordner}` : 'Kein eigener Ordner mehr gewählt.'); }, (e: Error) => hinweis(e.message, { art: 'fehler' }));
-  return <>
-    <h3>Mein Ordner</h3>
+  return <Kartenrahmen label="Mein Ordner" titel="Mein Ordner">
     <p class="still-text klein-text">Dein Ordner auf dem Dateiserver – in „Pläne &amp; Dateien“ unter „Benutzerordner“, nur für dich sichtbar.{d()?.wurzel ? ` Gewählt wird ein Ordner in ${d()!.wurzel}.` : ''}</p>
     <Show when={!d()?.fehler} fallback={<p class="feld-fehler">{d()!.fehler}</p>}>
       <div class="feld"><label>Ordner</label>
@@ -411,5 +410,5 @@ export function MeinOrdnerWahl() {
           optionen={[{ wert: '', titel: '– keiner –' }, ...(d()?.liste ?? []).map((x) => ({ wert: x, titel: x }))]} onWert={setzen} /></div>
       <Show when={d()?.vorschlag && !d()?.ordner}><p><button type="button" class="knopf" onClick={() => setzen(d()!.vorschlag!)}>„{d()!.vorschlag}“ übernehmen</button></p></Show>
     </Show>
-  </>;
+  </Kartenrahmen>;
 }

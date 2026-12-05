@@ -23,7 +23,7 @@ const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).jso
   if (!mk0.werte.email) await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'benutzer', art: 'aendern', objektId: mk0.id, werte: { email: 'mk@example.org' } }] } }); }
 await a.locator('.kopf').getByRole('button', { name: /^M$|Matthias/ }).first().click();
 await a.getByText('Mein Konto · Kennwort …').click();
-const v = a.locator('.vorort'); await v.waitFor();
+const v = a.locator('aside.karte[aria-label="Vor Ort erkennen"]'); await v.waitFor();
 ok(await v.getByRole('button', { name: /Vor Ort erkennen einrichten/ }).count() === 1 && await v.locator('.vorort-adresse').count() === 0, 'noch nicht eingerichtet: nur der Knopf');
 await v.getByRole('button', { name: /Vor Ort erkennen einrichten/ }).click(); await a.waitForTimeout(500);
 const karte = v.locator('.karte');

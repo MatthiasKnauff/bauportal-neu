@@ -150,12 +150,14 @@ export function OfficeEinstellungen() {
   return <Rahmen schluessel="verwaltung.app_office" inhalt={<section class="blatt frei">
     <Kartenrahmen label="Office" titel="Office">
       <p class="still-text">Word-, Excel- und PowerPoint-Dateien direkt im Bauportal öffnen und bearbeiten. Neue Dateien entstehen in jeder App mit Dateien über „Neu ▸ aus Vorlage“ – aus den Büro-Vorlagen, dazu „Kopfbogen“ und „Geschäftsbrief“ aus dem Briefbogen des Büros.</p>
-      <h3>Büro-Vorlagen</h3>
+      </Kartenrahmen>
+      <Kartenrahmen label="Büro-Vorlagen" titel="Büro-Vorlagen">
       <Einzeln objekt="ablage" id={ABLAGE_ID} felder={['vorlagen']} />
       <Show when={v()?.vorlagen.length} fallback={<p class="still-text klein-text">{v.loading ? 'Wird gelesen …' : `Im Ordner „${v()?.ordner || 'Büro/Vorlagen'}“ liegen noch keine Vorlagen.`}</p>}>
         <p class="still-text klein-text">Im Ordner „{v()!.ordner}“: {v()!.vorlagen.map((x) => x.name).join(' · ')}</p>
       </Show>
-      <h3>Platzhalter</h3>
+      </Kartenrahmen>
+      <Kartenrahmen label="Platzhalter" titel="Platzhalter">
       <p class="still-text klein-text">In geschweiften Klammern in einer Vorlage – beim Anlegen setzt das Bauportal den Wert ein. Mehrere zur Wahl: {'{bauherr.name|projekt.bauherr}'} – der erste mit Wert. Klick kopiert.</p>
       <input type="search" class="suche" placeholder="Platzhalter suchen, z. B. Bauherr, Datum, Adresse …" aria-label="Platzhalter suchen" value={suche()} onInput={(e) => setSuche(e.currentTarget.value)} />
       <table class="office-platzhalter"><tbody><For each={gezeigt()}>{(x) => <tr>

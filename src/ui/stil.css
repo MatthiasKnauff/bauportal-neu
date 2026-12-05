@@ -231,7 +231,6 @@ main { flex: 1; min-height: 0; display: flex; }
 .unterschrift-linie { position: absolute; left: 8%; right: 8%; bottom: 24%; border-bottom: 1px solid #b9bec7; pointer-events: none; }
 .unterschrift-feld .knopf { position: absolute; right: calc(8 * var(--px)); top: calc(8 * var(--px)); }
 .unterschrift-meine { display: block; max-width: 100%; max-height: calc(120 * var(--px)); background: #fff; border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); }
-.meine-unterschrift { display: flex; flex-direction: column; gap: calc(10 * var(--px)); max-width: calc(560 * var(--px)); }
 /* Einstellungen auf- und zuklappen gibt es nur schmal (Handy) */
 .druck-arten > .druck-einstellungen-knopf { display: none; }
 /* schmal (Handy): erst das ganze Blatt, darunter das Einstellen – das Fenster rollt als Ganzes */
@@ -915,6 +914,7 @@ td.aktiv-zelle { outline: 2px solid var(--akzent); outline-offset: -2px; }
 /* Baustein Kartenrahmen: ohneRahmen – steht schon in einer Fläche und füllt sie; ohneInhaltRand – Inhalt bis an den Rand; Heftzwecke in der Reiterzeile */
 .karte.ohne-rahmen { flex: 1; min-height: 0; width: auto; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
 .karte-inhalt.ohne-rand { padding: 0; border-width: 0; display: flex; flex-direction: column; min-height: 0; }
+.karten-seite > .karte-inhalt { gap: calc(12 * var(--px)); overflow: visible; }   /* Detailkarte als ganze Seite: jede Gruppe eine Karte (Stellschraube gruppenAlsKarten) */
 .karte-reiter-zwecke { margin-left: auto; display: inline-flex; align-self: center; }
 .karte-reiter { display: flex; flex-wrap: wrap; gap: 0 2px; padding: 0 calc(12 * var(--px)); border-bottom: 1px solid var(--rand); }
 .karte-reiter button[role="tab"] { border: 0; background: transparent; padding: calc(8 * var(--px)) calc(10 * var(--px)); cursor: pointer; color: var(--text-still); border-bottom: 2px solid transparent; font-weight: 600; }
@@ -2899,8 +2899,9 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 /* Startseite: Ordner (Wunsch 05.12.2026) – Kachel mit bis zu vier kleinen Symbolen, geöffnet unter der Kachel */
 .st-ordner-symbole { flex: none; width: calc(40 * var(--px)); height: calc(40 * var(--px)); display: grid; grid-template-columns: 1fr 1fr; gap: 2px; place-items: center; }
 .st-teil.st-ordner-ziel .kachel { outline: 2px dashed var(--akzent); outline-offset: 2px; background: var(--akzent-hell); }
-.st-ordner-inhalt { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(220 * var(--px)), 1fr)); gap: calc(8 * var(--px)); }
-.st-ordner-app { position: relative; }
+.st-ordner-auf { padding: calc(4 * var(--px)) calc(20 * var(--px)) calc(20 * var(--px)); display: flex; flex-direction: column; gap: calc(12 * var(--px)); }
+.st-ordner-inhalt { display: grid; grid-template-columns: repeat(var(--spalten), minmax(0, 1fr)); gap: calc(8 * var(--px)); }
+.st-ordner-app { position: relative; min-width: 0; display: flex; } .st-ordner-app > .kachel { flex: 1; min-width: 0; }
 .st-ordner-app .st-mini { position: absolute; top: -6px; right: -6px; }
 /* App Karte: Gebäudehöhen aus dem 3D-Gebäudemodell (Stellschraube „ueber“ des Bausteins Karte) */
 .gk-ueber { position: absolute; left: 0; top: 0; pointer-events: none; }

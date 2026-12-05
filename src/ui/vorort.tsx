@@ -1,6 +1,7 @@
 // Mein Konto → Vor Ort erkennen (wie bisher): Einstellungen (Detailkarte), die persönliche Adresse für den iPhone-Kurzbefehl
 // (auch für „Fahrt beginnt“ bei CarPlay verbindet), Anleitung, Test mit diesem Gerät und die letzten Besuche.
 // Die Adresse trägt einen persönlichen Schlüssel – wer sie kennt, kann Besuche melden; „Neuer Schlüssel“ macht die alte ungültig.
+import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { For, Show, createMemo, createResource } from 'solid-js';
 import { VORORT_AB_WERK } from '../module/zeiten/beipackzettel';
 import { tagname } from '../module/bauzeitenplan/kalender';
@@ -26,8 +27,7 @@ export function VorOrtErkennen() {
       () => hinweis('Kein Standort – bitte den Zugriff erlauben.', { art: 'fehler' }), { enableHighAccuracy: true, timeout: 15000 });
   };
   return (
-    <div class="vorort">
-      <h3>Vor Ort erkennen (iPhone)</h3>
+    <Kartenrahmen label="Vor Ort erkennen" titel="Vor Ort erkennen (iPhone)">
       <p class="still-text klein-text">Dein iPhone meldet über einen Kurzbefehl, wo du bist. Liegt der Standort in der Arbeitszeit an einer Baustelle, merkt sich das Bauportal nur <b>Projekt, Tag und Uhrzeit</b> – keine Koordinaten. Die Besuche erscheinen in „Zeiten“ als Vorschlag; fehlt für den Tag der Tagesbericht, wird er angelegt.</p>
       <Show when={einstellung()} fallback={<p><button type="button" class="knopf" onClick={einrichten}>📍 Vor Ort erkennen einrichten</button></p>}>
         {(z) => <Detailkarte modell={modell('vorort_einstellung')} zeile={z()} ohneKopf />}
@@ -61,6 +61,6 @@ export function VorOrtErkennen() {
           <ul class="vorort-besuche"><For each={besuche()}>{(b) => <li>{tagname(String(b.werte.tag))} · <b>{projektName(String(b.werte.projekt ?? ''))}</b> · {String(b.werte.von)}{b.werte.bis && b.werte.bis !== b.werte.von ? `–${String(b.werte.bis)}` : ''} Uhr{b.werte.bericht ? ' · Tagesbericht angelegt' : ''}</li>}</For></ul>
         </Show>
       </Show>
-    </div>
+    </Kartenrahmen>
   );
 }

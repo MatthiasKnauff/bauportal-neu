@@ -7,7 +7,7 @@ a.on('pageerror', (e) => fehler.push('JS: ' + e.message));
 await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor();
 await zu(a, 'Verwaltung'); await a.getByRole('tab', { name: 'Ablage & Server' }).click();
-const t = a.locator('fieldset', { has: a.locator('legend', { hasText: 'Ablage je Dokumentart' }) }).locator('table.ablagerollen'); await t.waitFor();
+const t = a.locator('aside.karte[aria-label="Ablage je Dokumentart"]').locator('table.ablagerollen'); await t.waitFor();
 { const n = await t.locator('tbody tr').count(); ok(n === 18, 'alle Rollen (mit Kostenermittlungen, Honorar, Eingang): ' + n); }
 ok(/Abschlagsrechnung.*Rechnungsfreigabe \(Ausdruck\)/s.test(await t.locator('tr', { hasText: 'Rechnungsprüfung je Firma' }).innerText()), 'Arten und Ausdrucke je Rolle');
 await a.getByLabel('Ordner für Protokolle').fill('{projekt} 5. Protokolle/Baubesprechungen'); await a.getByLabel('Ordner für Protokolle').press('Tab');

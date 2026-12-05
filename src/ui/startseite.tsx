@@ -192,8 +192,12 @@ export function Startseite(p: { name: string; apps: StartApp[]; projekt?: string
   const OrdnerAuf = (q: { o: Ordner }) => {
     const zu = () => setOffen(null);
     const raus = (a: string) => ordnerSetzen(inOrdner(ordner(), a, null), `„${titelVon(a)}“ aus dem Ordner`);
-    return <Schwebefenster titel={q.o.titel} onZu={zu} unter={offen()!.el} schluessel="startordner" breite={560}
+    // die Apps im Ordner so groß wie die Kacheln auf der Startseite (Breite der Ordner-Kachel), bis zu drei nebeneinander
+    const n = q.o.apps.filter((a) => stueck(a)).length, spalten = n <= 3 ? Math.max(1, n) : n === 4 ? 2 : 3;
+    const kachel = offen()!.el.offsetWidth, breite = spalten * kachel + (spalten - 1) * 8 + 2 * 20 + 2;
+    return <Schwebefenster titel={q.o.titel} onZu={zu} unter={offen()!.el} schluessel={`startordner${spalten}`} breite={breite}
       fuss={einrichten() ? <div class="reihe"><button type="button" class="knopf klein still" onClick={() => { zu(); ordnerSetzen(ordner().filter((o) => o.id !== q.o.id), `Ordner „${q.o.titel}“ aufgelöst`); }}>Ordner auflösen</button></div> : undefined}>
+      <div class="st-ordner-auf" style={{ '--spalten': spalten }}>
       <Show when={einrichten()}>
         <FeldEingabe feld={{ name: 'ordner', titel: 'Name des Ordners', art: 'text' }} wert={q.o.titel}
           onWert={(w) => { const t = String(w ?? '').trim(); if (t && t !== q.o.titel) ordnerSetzen(ordner().map((o) => (o.id === q.o.id ? { ...o, titel: t } : o)), `Ordner heißt „${t}“`); }} />
@@ -204,6 +208,7 @@ export function Startseite(p: { name: string; apps: StartApp[]; projekt?: string
             <span class="app-kachel-text"><strong>{stueck(a)!.titel}</strong><span title={stueck(a)!.text}>{stueck(a)!.text}</span></span></button>
           <Show when={einrichten()}><button type="button" class="st-mini" title="Aus dem Ordner" aria-label={`${stueck(a)!.titel} aus dem Ordner`} onClick={() => raus(a)}>✕</button></Show>
         </div>}</For>
+      </div>
       </div>
     </Schwebefenster>;
   };
