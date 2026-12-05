@@ -72,7 +72,11 @@ export function MeldungenBuero(): JSX.Element {
       <Kartenrahmen label="Erinnerungen aus dem Bauzeitenplan" titel="Erinnerungen aus dem Bauzeitenplan">
     <p class="still-text klein-text">Kommt eine Firma zum ersten Mal auf die Baustelle, bekommt die Bauleitung des Projekts einige Tage vorher eine Erinnerung – nur aus der gültigen Version. Wird eine Leistung gelöscht oder verschoben, verschwindet die wartende Erinnerung gleich mit.</p>
     <Einzeln objekt="post_einstellung" id={POST_EINSTELLUNG_ID} felder={['plan_erinnern', 'vorlauf', 'luecke']} />
-  </Kartenrahmen></section>} />;
+  </Kartenrahmen>
+    <Kartenrahmen label="Alles offen" titel="Alles offen">
+      <p class="still-text klein-text">„Erledigte“ in Post &amp; Vorgänge zeigt unten in beiden Listen, was in so vielen Tagen erledigt wurde (ab Werk 14).</p>
+      <Einzeln objekt="post_einstellung" id={POST_EINSTELLUNG_ID} felder={['erledigt_tage']} />
+    </Kartenrahmen></section>} />;
 }
 
 /** Mein Konto → Meldungen: nur für mich. */

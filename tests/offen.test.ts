@@ -188,3 +188,14 @@ test('Zu tun: Pläne nicht versendet – neuester Stand je Plan, an niemanden ve
   assert.equal(L[0]!.text, 'Index B vom 01.12.2026 · Rohbau');
   assert.equal(allesOffen({ ...q, werte: { planTage: 90 }, plaene: [{ projekt: 'p', id: 's1', plaene, versendet: new Set() }] }).filter((x) => x.art === 'planversand').length, 3);
 });
+
+test('Erledigte zeigen (05.12.2026): eigene To-dos und Einträge der letzten Tage, ein übernommener Eintrag nur einmal', async () => {
+  const { erledigte } = await import('../src/module/post/todo');
+  const e = erledigte({ ich: 'ich', ab: '2026-11-21', projekt: null,
+    aufgaben: [{ id: 'a1', werte: { titel: 'Statik', erledigt: true, erledigt_am: '2026-12-01', personen: 'ich', herkunft: JSON.stringify({ key: 'm:e1', objekt: 'bericht_eintrag', id: 'e1' }) } },
+      { id: 'a2', werte: { titel: 'Alt', erledigt: true, erledigt_am: '2026-11-01', personen: 'ich' } }, { id: 'a3', werte: { titel: 'Fremd', erledigt: true, erledigt_am: '2026-12-01', personen: 'du' } }],
+    eintraege: [{ id: 'e1', werte: { art: 'mangel', text: 'Riss', erledigt: true, erledigt_am: '2026-12-01' } }, { id: 'e2', werte: { art: 'weisung', text: 'Gerüst', erledigt: true, erledigt_am: '2026-12-02' } }] });
+  assert.deepEqual(e.todos.map((x) => x.ziel.id), ['a1']);
+  assert.deepEqual(e.vorschlaege.map((x) => [x.ziel.id, x.art]), [['e2', 'weisung']]);
+  assert.deepEqual(e.todos[0]!.haken?.werte, { erledigt: false });
+});

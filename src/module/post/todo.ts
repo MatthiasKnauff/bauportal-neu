@@ -44,3 +44,22 @@ export function erledigen(aufgabe: { id: string; werte: Werte }): Vorlage[] {
   return [{ objekt: 'aufgabe', art: 'aendern', objektId: aufgabe.id, werte: { erledigt: true } },
     ...(h?.haken ? [{ objekt: h.haken.objekt, art: 'aendern' as const, objektId: h.haken.id, werte: h.haken.werte ?? { erledigt: true } }] : [])];
 }
+
+/** „Erledigte zeigen“ (Wunsch 05.12.2026): was in den letzten Tagen erledigt wurde, unten in beiden Listen – eigene To-dos und erledigte
+ *  Einträge aus dem Bautagebuch (Mängel, Weisungen, zu erledigen). Ein Eintrag, der als To-do herübergezogen war, steht nur einmal (als To-do).
+ *  ab: ISO-Datum, ab dem erledigt (erledigt_am); projekt: nur dieses Projekt (sonst alle). */
+export function erledigte(q: { aufgaben: { id: string; werte: Werte }[]; eintraege: { id: string; werte: Werte }[]; ich: string; ab: string; projekt: string | null }): { todos: OffenPunkt[]; vorschlaege: OffenPunkt[] } {
+  const frisch = (w: Werte) => w.erledigt === true && String(w.erledigt_am ?? '') >= q.ab && (!q.projekt || w.projekt === q.projekt);
+  const mir = (w: Werte) => { const an = String(w.personen ?? '').split(',').filter(Boolean); return an.includes(q.ich) || (!an.length && w.von === q.ich); };
+  const todos = q.aufgaben.filter((a) => frisch(a.werte) && mir(a.werte));
+  const schon = new Set(todos.map((a) => herkunftLesen(a.werte.herkunft)?.id).filter(Boolean));
+  const datum = (w: Werte) => `erledigt ${String(w.erledigt_am).slice(8, 10)}.${String(w.erledigt_am).slice(5, 7)}.`;
+  const erste = (t: unknown) => String(t ?? '').split('\n')[0]!.trim();
+  return {
+    todos: todos.map((a) => ({ key: `ea:${a.id}`, art: 'aufgabe' as const, titel: erste(a.werte.titel) || 'Aufgabe', text: datum(a.werte), projekt: String(a.werte.projekt ?? ''), faellig: '',
+      ziel: { objekt: 'aufgabe', id: a.id }, haken: { objekt: 'aufgabe', id: a.id, werte: { erledigt: false } } })),
+    vorschlaege: q.eintraege.filter((e) => frisch(e.werte) && !schon.has(e.id)).map((e) => ({ key: `ee:${e.id}`, art: (e.werte.art === 'mangel' || e.werte.art === 'weisung' ? e.werte.art : 'aufgabe') as OffenPunkt['art'],
+      titel: erste(e.werte.text) || 'Eintrag', text: datum(e.werte), projekt: String(e.werte.projekt ?? ''), faellig: '',
+      ziel: { objekt: 'bericht_eintrag', id: e.id }, haken: { objekt: 'bericht_eintrag', id: e.id, werte: { erledigt: false } } })),
+  };
+}

@@ -91,6 +91,7 @@ export const berichtEintrag: ObjektModell = {
     { name: 'frist_uhrzeit', titel: 'um (Uhrzeit)', art: 'auswahl', eigeneWerte: true, eigenerWert: { titel: 'Andere Zeit …', beispiel: 'Uhrzeit, z. B. 7:20' }, breite: 80, kartenBreite: 1,
       gruppe: 'Erledigung', wenn: { art: MIT_FRIST }, optionen: UHRZEITEN },
     { name: 'erledigt', titel: 'Erledigt', art: 'ja_nein', inListe: true, breite: 100, gruppe: 'Erledigung', wenn: { art: MIT_ERLEDIGT } },
+    { name: 'erledigt_am', titel: 'Erledigt am', art: 'datum', verborgen: true },   // führt das Programm (Regel in server/erinnerung.ts)
     { name: 'erinnern', titel: 'Erinnerung zur Frist an', art: 'verweis', ziel: 'benutzer', verborgen: true },   // wer die Frist gesetzt hat (server/erinnerung.ts)
     { name: 'reihe', titel: 'Reihenfolge im Bericht', art: 'zahl', verborgen: true },
     { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },

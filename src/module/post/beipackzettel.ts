@@ -38,12 +38,13 @@ export const postEinstellung: ObjektModell = {
   rechte: { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'bauleitung'], loeschen: [] },
   felder: [
     { name: 'plan_erinnern', titel: 'Erinnerungen aus den Bauzeitenplänen verschicken', art: 'ja_nein', gruppe: 'Erinnerungen aus dem Bauzeitenplan' },
+    { name: 'erledigt_tage', titel: '„Erledigte zeigen“ in Alles offen: erledigt in den letzten … Tagen', art: 'zahl', gruppe: 'Alles offen' },
     { name: 'vorlauf', titel: 'Vorlauf: so viele Tage vor dem ersten Einsatz einer Firma erinnern', art: 'zahl', kartenBreite: 3, gruppe: 'Erinnerungen aus dem Bauzeitenplan' },
     { name: 'luecke', titel: '„Wieder“ ab so vielen Tagen Pause – kürzere Pausen zählen als ein Einsatz', art: 'zahl', kartenBreite: 3, gruppe: 'Erinnerungen aus dem Bauzeitenplan' },
   ],
 };
 /** Ab Werk wie bisher: an, 7 Tage Vorlauf, 10 Tage Lücke. Was „Alles offen“ zeigt, steht in den Zu-tun-Regeln. */
-export const POST_EINSTELLUNG_AB_WERK = { plan_erinnern: true, vorlauf: 7, luecke: 10 };
+export const POST_EINSTELLUNG_AB_WERK = { plan_erinnern: true, vorlauf: 7, luecke: 10, erledigt_tage: 14 };
 
 // Zu-tun-Regeln (wie bisher „automatische Aufgaben“, zutun.ts): je Regel eine Einstellung des Büros – an, für wen, welche Projekte,
 // Schwelle. Ab Werk angelegt (Grundausstattung); die Liste der Regeln steht im Programm.
@@ -119,6 +120,7 @@ export const aufgabe: ObjektModell = {
     { name: 'faellig', titel: 'Fällig am', art: 'datum', inListe: true, breite: 110, kartenBreite: 3, gruppe: 'Aufgabe',
       datumVorschlaege: [{ titel: 'Heute', tage: 0 }, { titel: 'Morgen', tage: 1 }, { titel: '+1 Woche', wochen: 1 }] },
     { name: 'erledigt', titel: 'Erledigt', art: 'ja_nein', inListe: true, breite: 90, kartenBreite: 3, gruppe: 'Aufgabe' },
+    { name: 'erledigt_am', titel: 'Erledigt am', art: 'datum', verborgen: true },   // führt das Programm (Regel in server/erinnerung.ts)
     // wie bisher: wann die Erinnerung per Mail kommt (an alle, für die sie ist) – leer: am Fälligkeitstag
     { name: 'erinnerung', titel: 'Erinnerung', art: 'auswahl', kartenBreite: 3, gruppe: 'Aufgabe', optionen: ERINNERUNG_VORLAUF.map((x) => ({ wert: x.wert, titel: x.titel })) },
     { name: 'prio', titel: '❗ wichtig', art: 'ja_nein', inListe: true, breite: 80, kartenBreite: 3, gruppe: 'Aufgabe' },

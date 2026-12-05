@@ -119,6 +119,15 @@ if (await kal.count()) { await kal.click(); await a.waitForTimeout(500);
 const t0 = Date.now(); await todos.locator('.ao-zeile', { hasText: 'Riss in der Wand' }).locator('.ao-haken').click(); const dauer = Date.now() - t0; await a.waitForTimeout(600);
 ok(((await S()).bericht_eintrag ?? []).find((x) => x.id === m)?.werte.erledigt === true, 'Haken an der To-do erledigt den Mangel im Bautagebuch');
 ok(await zeile('Riss in der Wand').count() === 0, 'erledigter Mangel ist weg');
+// „Erledigte“ (Wunsch 05.12.2026): unten in den Listen, durchgestrichen; der Haken nimmt es zurück · „Nach Projekten“: Kästen je Projekt
+{ const leiste = a.getByRole('toolbar', { name: 'Menüleiste' });
+  await leiste.getByRole('button', { name: 'Erledigte' }).click(); await a.waitForTimeout(400);
+  const erl = a.locator('.alles-offen .ao-zeile.erledigt', { hasText: 'Riss in der Wand' });
+  ok(await erl.count() === 1 && (((await S()).bericht_eintrag ?? []).find((x) => x.id === m)?.werte.erledigt_am ?? '').length === 10, 'Erledigte: der Mangel steht einmal unten (als To-do), mit Datum');
+  await leiste.getByRole('button', { name: 'Nach Projekten' }).click(); await a.waitForTimeout(400);
+  ok(await a.locator('.alles-offen .ao-kasten').count() >= 1 && await a.locator('.alles-offen .ao-zeile.kompakt').count() >= 1, 'Nach Projekten: To-dos in Kästen, Vorschläge kompakt');
+  await leiste.getByRole('button', { name: 'Nach Projekten' }).click(); await leiste.getByRole('button', { name: 'Erledigte' }).click(); await a.waitForTimeout(300);
+}
 console.log(`     Haken: ${dauer} ms`);
 // Startseite: Zu tun
 await a.getByTitle('Zur Startseite').click(); await a.locator('.st-raster').waitFor();
