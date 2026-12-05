@@ -302,14 +302,16 @@ export function AllesOffen(p: Mitte): JSX.Element {
   const erledigt = createMemo(() => { if (!mitErledigt()) return { todos: [], vorschlaege: [] };
     const e = erledigte({ aufgaben: lebende('aufgabe'), eintraege: lebende('bericht_eintrag'), ich: ich().id, ab: datumPlus(heute(), { tage: -erledigtTage() }), projekt: projekt() ?? null });
     return { todos: e.todos.filter(passtSuche), vorschlaege: e.vorschlaege.filter((x) => passtFilter(x, aktiv()) && passtSuche(x)) }; });
-  // Nach Projekten: je Projekt ein Kasten mit den eigenen To-dos (Projekte mit Überfälligem zuerst, ohne Projekt zuletzt)
+  // Nach Projekten: je Projekt ein Kasten mit den eigenen To-dos
   const kaesten = createMemo(() => {
     const m = new Map<string, OffenPunkt[]>();
     for (const x of todoGruppen().flatMap((g) => g.punkte)) m.set(x.projekt, [...(m.get(x.projekt) ?? []), x]);
     for (const x of erledigt().todos) if (!m.has(x.projekt)) m.set(x.projekt, []);
     const name = (k: string) => (k ? verweisname('projekt', k) : 'ohne Projekt');
     return [...m.entries()].map(([k, L]) => ({ k, titel: name(k), punkte: L, erledigt: erledigt().todos.filter((x) => x.projekt === k), rot: L.some((x) => !!x.faellig && x.faellig < heute()) }))
-      .sort((a, b) => Number(!a.k) - Number(!b.k) || Number(b.rot) - Number(a.rot) || a.titel.localeCompare(b.titel, 'de', { numeric: true }));
+      // Reihenfolge (Wunsch 05.12.2026): nach Projektnummer, dann nach Name; ohne Nummer danach, ohne Projekt zuletzt
+      .sort((a, b) => { const nr = (k: string) => String(sicht.projekt?.[k]?.werte.nummer ?? ''), name = (k: string) => String(sicht.projekt?.[k]?.werte.name ?? '');
+        return Number(!a.k) - Number(!b.k) || Number(!nr(a.k)) - Number(!nr(b.k)) || nr(a.k).localeCompare(nr(b.k), 'de', { numeric: true }) || name(a.k).localeCompare(name(b.k), 'de'); });
   });
   const rueber = (x: OffenPunkt) => { const id = inMeineTodos(x); if (id && offenWahl()?.key === x.key) { setOffenWahl(null); p.onWahl(id); } };
   const [ziel, setZiel] = createSignal(false);
