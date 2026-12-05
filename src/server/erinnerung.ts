@@ -48,12 +48,13 @@ export function erinnerungsregelnAnmelden(): void {
       if (b.art === 'loeschen') return abgleichen(c, b, quelle, null, [], false, null);
       const e = { ...(vorher as Werte | undefined), ...werte } as Werte;
       const pr = e.projekt ? (await c.query('select nummer, name from o_projekt where id = $1', [e.projekt])).rows[0] : undefined, projekt = [pr?.nummer, pr?.name].filter(Boolean).join(' ');
-      const fuer = aufgabeFuer(e), mails = async (ids: string[]) => ids.length ? (await c.query('select email from o_benutzer where id = any($1) and not geloescht and not gesperrt', [ids])).rows
+      const teams = new Map((await c.query('select id, leitung, mitglieder from o_projektteam where not geloescht')).rows.map((z) => [String(z.id), z as Werte])), team = (id: string) => teams.get(id);
+      const fuer = aufgabeFuer(e, team), mails = async (ids: string[]) => ids.length ? (await c.query('select email from o_benutzer where id = any($1) and not geloescht and not gesperrt', [ids])).rows
         .map((z) => String(z.email ?? '').trim().toLowerCase()).filter((x) => x.includes('@')) : [];
       const neu = b.art === 'anlegen' || 'faellig' in (werte ?? {}) || 'erinnerung' in (werte ?? {}) || 'personen' in (werte ?? {}) || (werte?.erledigt === false && vorher?.erledigt === true);
       const aus = await abgleichen(c, b, quelle, aufgabeErinnerung(e, projekt), [...new Set(await mails(fuer))], neu, e.projekt ?? null);
       if (b.art === 'anlegen' || 'personen' in (werte ?? {})) {
-        const ich = String((await c.query('select bp_ich() as ich')).rows[0].ich ?? ''), vorherFuer = b.art === 'anlegen' ? [] : aufgabeFuer(vorher as Werte);
+        const ich = String((await c.query('select bp_ich() as ich')).rows[0].ich ?? ''), vorherFuer = b.art === 'anlegen' ? [] : aufgabeFuer(vorher as Werte, team);
         const dazu = fuer.filter((id) => id !== ich && !vorherFuer.includes(id));
         const name = ich ? String((await c.query('select name from o_benutzer where id = $1', [ich])).rows[0]?.name ?? '') : '', m = aufgabeMitteilung(e, projekt, name);
         for (const an of [...new Set(await mails(dazu))]) aus.push({ id: randomUUID(), objekt: 'nachricht', art: 'anlegen', objektId: randomUUID(), gesehen: b.gesehen,

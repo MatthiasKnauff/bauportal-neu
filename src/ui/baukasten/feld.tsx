@@ -7,6 +7,7 @@ import { feldtext } from '../../kern/druck';
 import { ausfuehren, feldWerte, gemerkt, lebende, objektname, sicht, verweisname } from '../unterbau/abgleich';
 import { darf, modell, neueKennung } from '../unterbau/api';
 import { Auswahlliste } from './auswahlliste';
+import { PersonenWahl } from './personenwahl';
 import { Datumsfeld } from './datum';
 import { geltendeVersion } from '../unterbau/versionswahl';
 import { hinweis } from '../unterbau/meldungen';
@@ -190,6 +191,9 @@ export function FeldEingabe(p: {
                 onClick={() => { if (wert() !== o.wert && !p.gesperrt) p.onWert(o.wert); }}><Show when={o.zeichen}><span class="auswahl-zeichen" aria-hidden="true">{o.zeichen}</span></Show><Show when={p.feld.alsFarben} fallback={o.titel}><span class="nur-vorlesen">{o.titel}</span></Show></button>
             )}</For>
           </div>
+        </Match>
+        <Match when={p.feld.art === 'mehrfach' && p.feld.ziel === 'benutzer'}>
+          <PersonenWahl id={id} titel={p.feld.titel} wert={text()} gesperrt={p.gesperrt} klein={!!p.knoepfeKlein} teams={!!p.feld.teams} zusammenhang={p.zusammenhang} onWert={(w) => p.onWert(w)} />
         </Match>
         <Match when={p.feld.art === 'mehrfach' && mehrfachOptionen(p.feld, text()).length > MEHRFACH_VIELE}>
           {/* viele zur Wahl (z. B. 100 Mitarbeiter:innen, 05.12.2026): nur die gewählten als Knöpfe (Klick nimmt heraus), dazu „＋“ mit Suche */}

@@ -71,8 +71,7 @@ export const zutunRegel: ObjektModell = {
     { name: 'an', titel: 'an (bis 05.12.2026)', art: 'ja_nein', verborgen: true },
     { name: 'umfang', titel: 'Meldung/Mail zu', art: 'auswahl', optionen: UMFANG_WAHL, inListe: true, breite: 200 },
     { name: 'wert', titel: 'Schwelle', art: 'zahl', inListe: true, breite: 90 },
-    { name: 'fuer', titel: 'für (leer: alle Beteiligten)', art: 'mehrfach', ziel: 'benutzer', inListe: true, breite: 220 },
-    { name: 'fuer_teams', titel: 'für Teams', art: 'mehrfach', ziel: 'projektteam' },
+    { name: 'fuer', titel: 'für (leer: alle Beteiligten)', art: 'mehrfach', ziel: 'benutzer', teams: true, inListe: true, breite: 220 },
     { name: 'fuer_rollen', titel: 'für Rollen', art: 'mehrfach', ziel: 'rolle' },
     { name: 'projekte', titel: 'Projekte', art: 'auswahl', inListe: true, breite: 150, optionen: [{ wert: 'meine', titel: 'meine (Mitglied)' }, { wert: 'alle', titel: 'alle, die ich sehe' }] },
   ],
@@ -144,7 +143,7 @@ export const aufgabe: ObjektModell = {
     { name: 'erinnerung', titel: 'Erinnerung', art: 'auswahl', kartenBreite: 3, gruppe: 'Aufgabe', optionen: ERINNERUNG_VORLAUF.map((x) => ({ wert: x.wert, titel: x.titel })) },
     { name: 'prio', titel: '❗ wichtig', art: 'ja_nein', inListe: true, breite: 80, kartenBreite: 3, gruppe: 'Aufgabe' },
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', inListe: true, breite: 220, gruppe: 'Aufgabe' },
-    { name: 'personen', titel: 'Für wen', art: 'mehrfach', ziel: 'benutzer', inListe: true, breite: 200, gruppe: 'Aufgabe' },
+    { name: 'personen', titel: 'Für wen', art: 'mehrfach', ziel: 'benutzer', teams: true, inListe: true, breite: 200, gruppe: 'Aufgabe' },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Aufgabe' },
     { name: 'von', titel: 'Angelegt von', art: 'verweis', ziel: 'benutzer', spalte: true, breite: 160, gruppe: 'Herkunft' },
     // aus einem Vorschlag in „Alles offen“ herübergezogen (module/post/todo.ts): Schlüssel, Ziel und Haken des Vorschlags (JSON)

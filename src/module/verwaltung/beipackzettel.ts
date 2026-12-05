@@ -39,6 +39,8 @@ export const benutzer: ObjektModell = {
     { name: 'kein_personal', titel: 'Nicht im Personal (z. B. Externe)', art: 'ja_nein', gruppe: 'Personal' },
     { name: 'vorgesetzt', titel: 'Vorgesetzt (entscheidet Urlaub)', art: 'verweis', ziel: 'benutzer', gruppe: 'Personal' },
     // wie bisher je Benutzer:in (Mein Konto): wer an Fristen erinnert wird, die man selbst setzt
+    // Meine Leute (05.12.2026): stehen in jeder Personenwahl oben – Mein Konto
+    { name: 'meine_leute', titel: 'Meine Leute (oben in jeder Personenwahl)', art: 'mehrfach', ziel: 'benutzer', gruppe: 'Benutzer' },
     { name: 'erinnerung', titel: 'Erinnerungen zur Frist', art: 'auswahl', alsListe: true, gruppe: 'Benutzer',
       optionen: [{ wert: '', titel: 'nur an mich' }, { wert: 'bauleitung', titel: 'an mich und die Bauleitung des Projekts' }] },
     // Mails an mich (wie bisher „Keine Mails an mich“): Benachrichtigungen (Erinnerungen, automatische Mitteilungen) – was jemand selbst abschickt, kommt immer
@@ -49,7 +51,7 @@ export const benutzer: ObjektModell = {
   ],
 };
 /** Was jede:r am eigenen Konto selbst einstellt (server: /api/konto/einstellung) – sonst ändert Benutzer nur die Verwaltung. */
-export const KONTO_FELDER = ['erinnerung', 'mails', 'mails_bis', 'schritte_aus', 'neu_gesehen', 'bauvorlage', 'beruf', 'kammer', 'kammernr', 'eingang_rhythmus', 'eingang_uhrzeit', 'eingang_tage'];   // Bauvorlage: App Bauantrag · Posteingang: Post & Vorgänge   // Bauvorlage: Felder der App Bauantrag
+export const KONTO_FELDER = ['meine_leute', 'erinnerung', 'mails', 'mails_bis', 'schritte_aus', 'neu_gesehen', 'bauvorlage', 'beruf', 'kammer', 'kammernr', 'eingang_rhythmus', 'eingang_uhrzeit', 'eingang_tage'];   // Bauvorlage: App Bauantrag · Posteingang: Post & Vorgänge   // Bauvorlage: Felder der App Bauantrag
 
 export const recht: ObjektModell = {
   name: 'recht',

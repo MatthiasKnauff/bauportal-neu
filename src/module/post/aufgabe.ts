@@ -1,13 +1,14 @@
 // Eigene Aufgaben und die zentrale Versandstelle (wie bisher „To-do“ mit Mail): Wer eine Aufgabe bekommt, erfährt es mit einer
 // Mitteilung; ist sie fällig und nicht erledigt, wartet für alle, für die sie ist, eine Erinnerung am Tag der Fälligkeit.
 // Reine Rechnung; der Server führt aus (server/erinnerung.ts).
+import { personenVon } from '../../kern/personen';
 import type { Werte } from '../../kern/modell';
 import { datumText as tag } from '../../kern/datum';
 
 const titel = (e: Werte) => String(e.titel ?? '').trim().split('\n')[0]!.slice(0, 160) || 'Aufgabe';
 
 /** Für wen die Aufgabe ist: die gewählten Personen, ohne Wahl wer sie angelegt hat. */
-export const aufgabeFuer = (e: Werte): string[] => { const p = String(e.personen ?? '').split(',').filter(Boolean); return p.length ? p : e.von ? [String(e.von)] : []; };
+export const aufgabeFuer = (e: Werte, team?: (id: string) => Werte | undefined): string[] => { const p = personenVon(e.personen, team); return String(e.personen ?? '') ? p : e.von ? [String(e.von)] : []; };
 
 /** Wann die Erinnerung an eine Aufgabe kommt (wie bisher: keine, am Tag, 1 oder 2 Tage, 1 Woche vorher) – leer heißt am Fälligkeitstag. */
 export const ERINNERUNG_VORLAUF: { wert: string; titel: string; tage: number | null }[] = [

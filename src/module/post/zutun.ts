@@ -2,6 +2,7 @@
 // für wen, für welche Projekte (meine/alle) und ab welcher Schwelle. Das Büro stellt sie ein (Verwaltung → Zu-tun-Regeln), jede:r
 // kann für sich abweichen (Mein Konto); einzelne Punkte lassen sich je Person „später“ zeigen oder ausblenden.
 // Reine Rechnung – im Browser und in den Tests gleich.
+import { personenVon } from '../../kern/personen';
 import type { Werte } from '../../kern/modell';
 import type { OffenPunkt } from './offen';
 import { datumPlus } from '../../kern/datum';
@@ -47,12 +48,10 @@ type Z = { id: string; werte: Werte };
 const zahl = (x: unknown) => (x == null || x === '' || !Number.isFinite(Number(x)) ? null : Math.max(0, Math.min(365, Math.round(Number(x)))));
 const wieAus = (w: Werte): Wie | null => (WIE.includes(w.wie as Wie) ? w.wie as Wie : typeof w.an === 'boolean' ? (w.an ? 'liste' : 'aus') : null);
 const liste = (x: unknown) => String(x ?? '').split(',').filter(Boolean);
-/** Für wen: Personen, dazu Leitung und Mitglieder der Teams und alle mit einer der Rollen – leer heißt alle Beteiligten. */
+/** Für wen: Personen und Teams (ohne Ausnahmen, kern/personen.ts), dazu alle mit einer der Rollen – leer heißt alle Beteiligten. */
 export function fuerAufloesen(w: Werte, k: { teams: Z[]; benutzer: Z[] }): string[] {
-  const t = new Set(liste(w.fuer_teams)), r = new Set(liste(w.fuer_rollen));
-  return [...new Set([...liste(w.fuer),
-    ...k.teams.filter((x) => t.has(x.id)).flatMap((x) => [String(x.werte.leitung ?? ''), ...liste(x.werte.mitglieder)]).filter(Boolean),
-    ...k.benutzer.filter((b) => r.has(String(b.werte.rolle ?? ''))).map((b) => b.id)])];
+  const r = new Set(liste(w.fuer_rollen)), t = new Map(k.teams.map((x) => [x.id, x.werte]));
+  return [...new Set([...personenVon(w.fuer, (id) => t.get(id)), ...k.benutzer.filter((b) => r.has(String(b.werte.rolle ?? ''))).map((b) => b.id)])];
 }
 
 /** Regeln, wie sie für mich gelten (ab Werk alle Projekte, die ich sehe – wie in „Alles offen“ bisher; „meine“ = Mitglied): ab Werk ← Büro (zutun_regel) ← eigene Abweichung (zutun_eigen, nur meine). Eigenes „wie“ gilt auch,

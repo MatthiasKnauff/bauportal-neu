@@ -188,6 +188,11 @@ export function MeinKonto() {
     </Show>
   </Kartenrahmen>
     <Kartenrahmen label="Wo ich angemeldet bin" titel="Wo ich angemeldet bin"><Sitzungen benutzer={ich().id} /></Kartenrahmen>
+    <Kartenrahmen label="Meine Leute" titel="Meine Leute">
+      <p class="still-text klein-text">Mit wem du oft zu tun hast – sie stehen in jeder Personenwahl („Für wen“, Bauleitung vor Ort …) ganz oben.</p>
+      <FeldEingabe feld={modell('benutzer').felder.find((f) => f.name === 'meine_leute')!} wert={sicht.benutzer?.[ich().id]?.werte.meine_leute ?? ''}
+        onWert={(w) => void ruf('/api/konto/einstellung', { feld: 'meine_leute', wert: w ?? '' }).then(() => hinweis('Gespeichert.'), (e: Error) => hinweis(e.message, { art: 'fehler' }))} />
+    </Kartenrahmen>
     <MeineMeldungen />
     <Kartenrahmen label="Posteingang" titel="Posteingang">
     <p class="still-text klein-text">Mails zu deinen Projekten aus deinem Postfach (unten „Postfach“) – als Übersicht in „Alles offen“; Rechnungen, Nachträge, Angebote und Pläne gleich als Aufgabe mit Frist. Gelesen wird nur, nichts im Postfach geändert.</p>

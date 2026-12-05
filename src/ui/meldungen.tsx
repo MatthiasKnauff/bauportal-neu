@@ -68,9 +68,8 @@ export function MeldungenBuero(): JSX.Element {
           <td><Show when={r.schwelle}>{(s) => <label class="zutun-schwelle"><input type="number" min="0" max="365" disabled={!schreiben()} aria-label={`${r.titel}: ${s().titel}`}
             value={z().werte.wert == null ? String(s().wert) : String(z().werte.wert)} onChange={(e) => regelSetzen(r.key, 'wert', e.currentTarget.value === '' ? null : Number(e.currentTarget.value))} /> <span class="still-text klein-text">{s().einheit}</span></label>}</Show></td>
           <Show when={schreiben()}><td class="meld-fuer">
-            <FeldEingabe feld={feld('zutun_regel', 'fuer_teams')} wert={z().werte.fuer_teams ?? null} knoepfeKlein onWert={(w) => regelSetzen(r.key, 'fuer_teams', w)} />
             <FeldEingabe feld={feld('zutun_regel', 'fuer_rollen')} wert={z().werte.fuer_rollen ?? null} knoepfeKlein onWert={(w) => regelSetzen(r.key, 'fuer_rollen', w)} />
-            <FeldEingabe feld={{ ...feld('zutun_regel', 'fuer'), titel: 'für Personen' }} wert={z().werte.fuer ?? null} knoepfeKlein onWert={(w) => regelSetzen(r.key, 'fuer', w)} />
+            <FeldEingabe feld={{ ...feld('zutun_regel', 'fuer'), titel: 'für Personen und Teams' }} wert={z().werte.fuer ?? null} knoepfeKlein onWert={(w) => regelSetzen(r.key, 'fuer', w)} />
           </td></Show>
           <td><FeldEingabe feld={feld('zutun_regel', 'projekte')} wert={z().werte.projekte ?? 'alle'} ohneBeschriftung knoepfeKlein gesperrt={!schreiben()} onWert={(w) => regelSetzen(r.key, 'projekte', w)} /></td>
           <td><Zaehler n={zahl()[r.key]} /></td>

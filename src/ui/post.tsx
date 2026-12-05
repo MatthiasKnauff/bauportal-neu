@@ -102,7 +102,6 @@ function NeueErinnerung(p: { projekt: string; onZu: () => void }) {
   const plus = (t: number) => new Date(Date.now() + t * 86400000).toLocaleDateString('sv');
   const [titel, setTitel] = createSignal(''), [notiz, setNotiz] = createSignal(''), [projekt, setProjekt] = createSignal<string | null>(p.projekt || null);
   const [wann, setWann] = createSignal<string>(plus(7)), [an, setAn] = createSignal<string>(ich().id);
-  const leute = () => lebende('benutzer').filter((b) => !b.werte.gesperrt).sort((x, y) => String(x.werte.name ?? '').localeCompare(String(y.werte.name ?? ''), 'de'));
   const ohneMail = () => an().split(',').filter(Boolean).filter((id) => !String(sicht.benutzer?.[id]?.werte.email ?? '').includes('@'));
   const ok = () => {
     const t = titel().trim(), ids = an().split(',').filter(Boolean).filter((id) => String(sicht.benutzer?.[id]?.werte.email ?? '').includes('@'));
@@ -125,7 +124,7 @@ function NeueErinnerung(p: { projekt: string; onZu: () => void }) {
         <FeldEingabe feld={{ name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt' }} wert={projekt()} onWert={(w) => setProjekt(w ? String(w) : null)} />
         <FeldEingabe feld={{ name: 'wann', titel: 'Wann?', art: 'datum', datumVorschlaege: [{ titel: 'morgen', tage: 1 }, { titel: '+1 Woche', wochen: 1 }, { titel: '+2 Wochen', wochen: 2 }] }}
           wert={wann()} onWert={(w) => setWann(w ? String(w) : '')} />
-        <FeldEingabe feld={{ name: 'an', titel: 'An wen (E-Mail)?', art: 'mehrfach', optionen: leute().map((b) => ({ wert: b.id, titel: String(b.werte.name ?? '') })) }}
+        <FeldEingabe feld={{ name: 'an', titel: 'An wen (E-Mail)?', art: 'mehrfach', ziel: 'benutzer' }} zusammenhang={{ projekt: projekt() }}
           wert={an()} onWert={(w) => setAn(String(w ?? ''))} />
         <Show when={ohneMail().length}><p class="still-text klein-text">Ohne E-Mail-Adresse, bekommen nichts: {ohneMail().map((id) => String(sicht.benutzer?.[id]?.werte.name ?? '')).join(', ')} – Adresse unter Verwaltung → Benutzer.</p></Show>
         <p class="still-text klein-text">Verschickt wird am gewählten Tag gebündelt zur Uhrzeit der zentralen Versandstelle (Verwaltung → Mail & Versand).</p>

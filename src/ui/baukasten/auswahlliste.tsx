@@ -4,7 +4,8 @@
 import { For, Show, createMemo, createSignal, onCleanup } from 'solid-js';
 import { Portal } from 'solid-js/web';
 
-export interface Option { wert: string; titel: string; anzahl?: number }   // anzahl: rechts neben dem Titel (z. B. Treffer eines Filterwerts)
+/** anzahl: rechts neben dem Titel (z. B. Treffer eines Filterwerts) · gruppe: Abschnitt – wechselt sie, steht eine Zwischenzeile (z. B. „Teams“, „Meine Leute“) */
+export interface Option { wert: string; titel: string; anzahl?: number; gruppe?: string }
 
 /** Stellschraube „neu“: Steht das Gesuchte nicht in der Liste, bietet die Liste „＋ „…“ neu anlegen“ an (z. B. eine neue Firma) – mit dem getippten Text. */
 /** Stellschraube „weitere“: oben nur die naheliegenden (z. B. die Beteiligten des Projekts), der Rest erst über die Suche unten in der Liste. */
@@ -83,6 +84,7 @@ export function Auswahlliste(p: { id?: string; optionen: Option[]; wert: string 
           <div role="listbox" tabindex="-1" aria-label={p.titel}>
             <For each={treffer()}>{(o, i) => (<>
               <Show when={i() === nahe().length && p.weitere}><div class="auswahlliste-trenner" role="presentation">{p.weitere!.titel}</div></Show>
+              <Show when={o.gruppe && o.gruppe !== treffer()[i() - 1]?.gruppe}><div class="auswahlliste-trenner" role="presentation">{o.gruppe}</div></Show>
               <div role="option" aria-selected={o.wert === p.wert || !!p.gewaehlt?.(o.wert)} classList={{ zeiger: zeiger() === i(), gewaehlt: o.wert === p.wert || !!p.gewaehlt?.(o.wert) }}
                 onMouseEnter={() => setZeiger(i())} onClick={() => nimm(o)} onContextMenu={(e) => { if (p.kontext) { e.preventDefault(); zu(); p.kontext(e, o.wert); } }}>{o.titel}<Show when={o.anzahl !== undefined}><span class="auswahlliste-anzahl">{o.anzahl}</span></Show></div>
             </>)}</For>

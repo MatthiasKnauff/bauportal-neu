@@ -27,6 +27,8 @@ export interface Feld {
   breite?: number;         // Spaltenbreite in px
   kartenBreite?: number;   // Breite in der Karte in Sechsteln (ab Werk 3 = halbe Breite; 6 = ganze), z. B. Anrede 1, Name 3
   ziel?: string;           // bei art = verweis: Name des Objekts, auf das verwiesen wird; bei art = mehrfach: mehrere Verweise darauf („a,b“)
+  /** bei art = mehrfach, ziel = benutzer: auch Teams wählbar („t:<Team>“, wer später dazukommt, ist dabei) und Ausnahmen („-<Person>“) – gelesen über kern/personen.ts */
+  teams?: boolean;
   zuerst?: { feld: string; ziel: string };   // bei Verweis: oben die Ziele, deren Feld „ziel“ den Wert des eigenen Felds „feld“ enthält (z. B. Firmen des Gewerks)
   /** bei Verweis: oben die Ziele, die im Projekt schon vorkommen – in diesem Feld früherer Einträge und in den genannten Objekten (z. B. Beteiligte) */
   imProjekt?: { objekt: string; feld: string }[];
@@ -198,7 +200,8 @@ function pruefeFeld(f: Feld, roh: unknown): Wert {
       if (roh !== null && roh !== undefined && typeof roh !== 'string') throw new Error('Auswahl erwartet');
       const teile = (roh ?? '').split(',').filter(Boolean);
       // mehrere Verweise (Feld mit „ziel“, z. B. Bauleitung vor Ort): Kennungen, jede einmal
-      if (f.ziel) { if (teile.some((w) => !KENNUNG.test(w))) throw new Error('Ungültiger Verweis'); return [...new Set(teile.map((w) => w.toLowerCase()))].join(','); }
+      if (f.ziel) { const k = (w: string) => (f.teams ? w.replace(/^(t:|-)/, '') : w);
+        if (teile.some((w) => !KENNUNG.test(k(w)))) throw new Error('Ungültiger Verweis'); return [...new Set(teile.map((w) => w.toLowerCase()))].join(','); }
       if (teile.some((w) => !f.optionen!.some((o) => o.wert === w))) throw new Error('Bitte Einträge aus der Liste wählen');
       return f.optionen!.filter((o) => teile.includes(o.wert)).map((o) => o.wert).join(',');
     }

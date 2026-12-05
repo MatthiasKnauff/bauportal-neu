@@ -2,6 +2,7 @@
 // aus dem Bautagebuch, Termine (Firma laut Plan erwartet, nicht da), Verzug laut Bauzeitenplan, Fristen der Vorgänge und Rügen,
 // Rechnungen in Prüfung (Frist VOB/B § 16), Nachträge ohne Entscheidung, Wiki-Einträge zu prüfen, fällige Erinnerungen. Post & Vorgänge zeigt die ganze Liste, die Startseite die nächsten Punkte daraus.
 // Reine Rechnung – im Browser und in den Tests gleich.
+import { personenVon } from '../../kern/personen';
 import { datumPlus, datumText } from '../../kern/datum';
 import { EINWILLIGUNG_ROT_NACH } from '../personal/beipackzettel';
 import type { Werte } from '../../kern/modell';
@@ -43,6 +44,7 @@ export interface OffenQuellen {
   ich: { id: string; email: string };
   heute: string;
   aufgaben: Z[];        // eigene Aufgaben (Post & Vorgänge)
+  team?: (id: string) => Werte | undefined;   // Teams in „Für wen“ (Leitung, Mitglieder)
   eintraege: Z[];       // Einträge der Tagesberichte
   berichte: Record<string, Z | undefined>;   // Tagesberichte (für das Datum der „nicht da“-Einträge)
   vorgaenge: Z[];       // Vorgänge und Rügen (Post & Vorgänge)
@@ -102,7 +104,7 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
   const firma = (id: unknown) => (id ? q.name('kontakt', String(id)) : '');
   for (const a of q.aufgaben) {
     if (a.werte.erledigt === true || a.werte.zurueckgelegt === true) continue;
-    const an = String(a.werte.personen ?? '').split(',').filter(Boolean), von = String(a.werte.von ?? '');
+    const an = personenVon(a.werte.personen, q.team), von = String(a.werte.von ?? '');
     const meins = an.includes(q.ich.id) || (!an.length && von === q.ich.id), warte = von === q.ich.id && an.length > 0 && !an.includes(q.ich.id);
     if (!meins && !warte) continue;
     aus.push({ key: `a:${a.id}`, art: warte ? 'warte' : 'aufgabe', titel: erste(a.werte.titel) || 'Aufgabe', projekt: String(a.werte.projekt ?? ''), faellig: String(a.werte.faellig ?? ''),

@@ -39,5 +39,11 @@ await zeile.getByRole('radio', { name: 'Mail' }).click(); await a.waitForTimeout
 ok((await S()).zutun_regel.find((z) => z.werte.regel === 'skonto')?.werte.wie === 'mail', 'Skonto auf „Mail“ gestellt');
 await zeile.getByRole('radio', { name: 'meinen To-dos' }).click(); await a.waitForTimeout(500);
 ok((await S()).zutun_regel.find((z) => z.werte.regel === 'skonto')?.werte.umfang === 'todos', 'Skonto: Mail nur zu meinen To-dos');
+// „für“ mit Team (05.12.2026): das Team bleibt als Team stehen, eine Person darunter ausgenommen (durchgestrichen)
+{ const fuer = zeile.getByRole('group', { name: 'für Personen und Teams' });
+  await fuer.getByRole('button', { name: /hinzufügen/ }).click(); await a.getByRole('option', { name: new RegExp(tn) }).click(); await a.waitForTimeout(500);
+  ok(String((await S()).zutun_regel.find((z) => z.werte.regel === 'skonto')?.werte.fuer) === `t:${t}`, 'für: Team gewählt – gespeichert als Team');
+  await fuer.locator('.personenwahl-mitglied').first().click(); await a.waitForTimeout(500);
+  ok(String((await S()).zutun_regel.find((z) => z.werte.regel === 'skonto')?.werte.fuer).includes(`,-${leute[0].id}`) && await fuer.locator('.personenwahl-mitglied.ohne').count() === 1, 'Person im Team angeklickt: ausgenommen, durchgestrichen'); }
 ok(!fehler.length, 'keine JS-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
 await br.close();

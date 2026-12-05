@@ -205,10 +205,10 @@ test('Benachrichtigungen (05.12.2026): wie · Umfang · für Teams/Rollen · Reg
   const { teamPaare } = await import('../src/server/teams');
   const z = (id: string, werte: Record<string, unknown>) => ({ id, werte: werte as never });
   // ab Werk: an → Meldung, aus → aus; altes „an“ gilt noch, bis „wie“ gesetzt ist
-  const rg = zt.regelnFuer([z('a', { regel: 'skonto', wie: 'mail', umfang: 'todos', fuer_teams: 't1', fuer_rollen: 'r1' }), z('b', { regel: 'vergabe', an: true })], [],
+  const rg = zt.regelnFuer([z('a', { regel: 'skonto', wie: 'mail', umfang: 'todos', fuer: 't:t1,-u3', fuer_rollen: 'r1' }), z('b', { regel: 'vergabe', an: true })], [],
     { teams: [z('t1', { leitung: 'u1', mitglieder: 'u2,u3' })], benutzer: [z('u4', { rolle: 'r1' }), z('u5', { rolle: 'r2' })] });
   assert.equal(rg.skonto!.wie, 'mail'); assert.equal(rg.vergabe!.wie, 'liste'); assert.equal(rg.maengel!.wie, 'meldung'); assert.equal(rg.verzug!.wie, 'aus');
-  assert.deepEqual(rg.skonto!.fuer.sort(), ['u1', 'u2', 'u3', 'u4'], 'für: Leitung und Mitglieder des Teams, dazu alle mit der Rolle');
+  assert.deepEqual(rg.skonto!.fuer.sort(), ['u1', 'u2', 'u4'], 'für: Leitung und Mitglieder des Teams ohne die Ausnahme, dazu alle mit der Rolle');
   // Regler je Projekt
   assert.deepEqual(['aus', 'liste', 'meldung', 'mail'].map((w) => zt.projektWie(w as never, 'lauter')), ['aus', 'meldung', 'meldung', 'mail']);
   assert.deepEqual(['aus', 'liste', 'meldung', 'mail'].map((w) => zt.projektWie(w as never, 'leiser')), ['aus', 'liste', 'liste', 'liste']);

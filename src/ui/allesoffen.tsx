@@ -87,7 +87,7 @@ export function offenePunkte(projekt?: string | null, roh = false): OffenPunkt[]
   const mitMitgliedern = new Set(lebende('projekt_mitglied').map((m) => String(m.werte.projekt)));
   const punkte = allesOffen({ budget, plaene: plaeneOffen, werte: { planTage: wertVon(rg, 'planversand'), budgetToleranz: wertVon(rg, 'budget'), verzugAb: wertVon(rg, 'terminruege'), vergabeWochen: wert('vergabe'), firmaTage: wert('firma'), berichtTage: wert('tagesbericht') },
     ich: { id: ich().id, email: String(sicht.benutzer?.[ich().id]?.werte.email ?? '') }, heute: heute(),
-    aufgaben: im(lebende('aufgabe')), eintraege: im(lebende('bericht_eintrag')), berichte: sicht.tagesbericht ?? {}, vorgaenge: im(lebende('postvorgang')),
+    aufgaben: im(lebende('aufgabe')), team: (id) => sicht.projektteam?.[id]?.werte, eintraege: im(lebende('bericht_eintrag')), berichte: sicht.tagesbericht ?? {}, vorgaenge: im(lebende('postvorgang')),
     nachrichten: im(lebende('nachricht')), verzug: laufend, laufend, leistungen, name: verweisname,
     rechnungen: darf('rechnung', 'schreiben') ? im(lebende('rechnung')) : [], nachtraege: darf('nachtrag', 'schreiben') ? im(lebende('nachtrag')) : [],
     angebote: darf('angebot', 'lesen') ? im(lebende('angebot')) : [], lvs: darf('lv', 'lesen') ? im(lebende('lv')) : [],
@@ -299,7 +299,7 @@ export function AllesOffen(p: Mitte): JSX.Element {
   const gruppen = createMemo(() => nachZeit(geteilt().vorschlaege, heute()));
   const todoGruppen = createMemo(() => nachZeit(geteilt().todos, heute()));
   const erledigt = createMemo(() => { if (!mitErledigt()) return { todos: [], vorschlaege: [] };
-    const e = erledigte({ aufgaben: lebende('aufgabe'), eintraege: lebende('bericht_eintrag'), ich: ich().id, ab: datumPlus(heute(), { tage: -erledigtTage() }), projekt: projekt() ?? null });
+    const e = erledigte({ aufgaben: lebende('aufgabe'), eintraege: lebende('bericht_eintrag'), ich: ich().id, ab: datumPlus(heute(), { tage: -erledigtTage() }), projekt: projekt() ?? null, team: (id) => sicht.projektteam?.[id]?.werte });
     return { todos: e.todos.filter(passtSuche), vorschlaege: e.vorschlaege.filter((x) => passtFilter(x, aktiv()) && passtSuche(x)) }; });
   // Nach Projekten: je Projekt ein Kasten mit den eigenen To-dos
   const kaesten = createMemo(() => {

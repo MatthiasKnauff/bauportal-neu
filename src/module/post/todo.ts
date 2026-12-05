@@ -5,6 +5,7 @@
 import type { Vorlage } from '../../kern/befehl';
 import type { Werte } from '../../kern/modell';
 import type { OffenPunkt } from './offen';
+import { personenVon } from '../../kern/personen';
 
 /** art: was der Vorschlag war (Mangel, Weisung, Frist …) – die To-do trägt die Bezeichnung weiter (05.12.2026) */
 export interface Herkunft { key: string; objekt: string; id: string; haken?: OffenPunkt['haken']; art?: OffenPunkt['art'] }
@@ -49,9 +50,9 @@ export function erledigen(aufgabe: { id: string; werte: Werte }): Vorlage[] {
 /** „Erledigte zeigen“ (Wunsch 05.12.2026): was in den letzten Tagen erledigt wurde, unten in beiden Listen – eigene To-dos und erledigte
  *  Einträge aus dem Bautagebuch (Mängel, Weisungen, zu erledigen). Ein Eintrag, der als To-do herübergezogen war, steht nur einmal (als To-do).
  *  ab: ISO-Datum, ab dem erledigt (erledigt_am); projekt: nur dieses Projekt (sonst alle). */
-export function erledigte(q: { aufgaben: { id: string; werte: Werte }[]; eintraege: { id: string; werte: Werte }[]; ich: string; ab: string; projekt: string | null }): { todos: OffenPunkt[]; vorschlaege: OffenPunkt[] } {
+export function erledigte(q: { aufgaben: { id: string; werte: Werte }[]; eintraege: { id: string; werte: Werte }[]; ich: string; ab: string; projekt: string | null; team?: (id: string) => Werte | undefined }): { todos: OffenPunkt[]; vorschlaege: OffenPunkt[] } {
   const frisch = (w: Werte) => w.erledigt === true && String(w.erledigt_am ?? '') >= q.ab && (!q.projekt || w.projekt === q.projekt);
-  const mir = (w: Werte) => { const an = String(w.personen ?? '').split(',').filter(Boolean); return an.includes(q.ich) || (!an.length && w.von === q.ich); };
+  const mir = (w: Werte) => { const an = personenVon(w.personen, q.team); return an.includes(q.ich) || (!String(w.personen ?? '') && w.von === q.ich); };
   const todos = q.aufgaben.filter((a) => frisch(a.werte) && mir(a.werte));
   const schon = new Set(todos.map((a) => herkunftLesen(a.werte.herkunft)?.id).filter(Boolean));
   const datum = (w: Werte) => `erledigt ${String(w.erledigt_am).slice(8, 10)}.${String(w.erledigt_am).slice(5, 7)}.`;
