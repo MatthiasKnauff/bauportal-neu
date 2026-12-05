@@ -297,7 +297,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   });
 
   ablageRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
-  officeRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet });
+  const officeOeffnen = officeRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet });
   versandRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
   webpushRouten(app, { db, nurAngemeldet });
   abmeldenRouten(app, { db, register, nachBefehlen: () => void verteilen() });
@@ -305,7 +305,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   planErinnerungRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   offenMeldenStarten({ db, register, umgebung: e.umgebung, nachBefehlen: () => void verteilen() });
   partnerRouten(app, { db, register, nachBefehlen: () => void verteilen(), uiVerzeichnis: e.uiVerzeichnis });
-  pdfeditorRouten(app, { db, register, umgebung: e.umgebung, nachBefehlen: () => void verteilen(), nurAngemeldet });
+  pdfeditorRouten(app, { db, register, umgebung: e.umgebung, nachBefehlen: () => void verteilen(), nurAngemeldet, officeOeffnen });
   postfachRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
   ifcRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   baudatenImportRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });

@@ -63,7 +63,10 @@ async function ersetzen(db: Db, ordner: string, pfad: string, daten: Buffer, fas
   await dienst('/ersetzen', { zugang: await zugang(db), pfad: sauber(ordner, ...t), name, inhalt: daten.toString('base64'), fassung: fassung ? [sauber(ordner, fassung.ordner), fassung.name] : null }, 300000);
 }
 
-export function officeRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; umgebung: string; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
+/** Was officeRouten anderen Stellen gibt: Schlüssel und Adresse des Editors für eine Datei (auch für den PDF-Editor) */
+export type OfficeOeffnen = (req: FastifyRequest, wer: Benutzer, projekt: unknown, pfad: unknown) => Promise<{ url: string; token: string; ttl: number; schreiben: boolean; herkunft: string }>;
+
+export function officeRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; umgebung: string; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): OfficeOeffnen {
   const { db } = e;
   const nurLesen = e.umgebung === 'test';
   const sitzungen = new Map<string, number>();   // erste Speicherung je Öffnen → eine Fassung (nicht je automatischem Speichern)
@@ -75,17 +78,18 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; register: Modulr
   app.get('/api/office/an', { preHandler: e.nurAngemeldet }, async () => ({ an: officeAn(), nurLesen }));
 
   // Schlüssel und Adresse für den Editor (GET ändert nichts; ohne Schreibrecht oder auf dem Testserver: nur ansehen)
+  const oeffnen: OfficeOeffnen = async (req, wer, projekt, roh) => {
+    if (!officeAn()) throw new Dienstfehler('Bauportal Office ist nicht eingerichtet', 409);
+    const pfad = dateipfad(roh);
+    if (!bearbeitbar(pfad)) throw new Dienstfehler('Diese Datei kann Bauportal Office nicht öffnen', 415);
+    await ordnerFuer(wer, projekt);
+    const schreiben = !nurLesen && await darfSchreiben(wer);
+    const f = dateiKennung(String(projekt), pfad), s = await schluessel(db, wer, f, schreiben, herkunft(req));
+    return { url: editorAdresse(await discovery(), pfad, schreiben, herkunft(req), WOPI + f), token: s.token, ttl: s.bis, schreiben, herkunft: herkunft(req) };
+  };
   app.get('/api/office/oeffnen', { preHandler: e.nurAngemeldet }, async (req, reply) => {
     const q = req.query as { projekt?: string; pfad?: string };
-    try {
-      if (!officeAn()) throw new Dienstfehler('Bauportal Office ist nicht eingerichtet', 409);
-      const pfad = dateipfad(q.pfad);
-      if (!bearbeitbar(pfad)) throw new Dienstfehler('Diese Datei kann Bauportal Office nicht öffnen', 415);
-      await ordnerFuer(req.benutzer!, q.projekt);
-      const schreiben = !nurLesen && await darfSchreiben(req.benutzer!);
-      const f = dateiKennung(String(q.projekt), pfad), s = await schluessel(db, req.benutzer!, f, schreiben, herkunft(req));
-      return { url: editorAdresse(await discovery(), pfad, schreiben, herkunft(req), WOPI + f), token: s.token, ttl: s.bis, schreiben, herkunft: herkunft(req) };
-    } catch (err) { return melde(reply, err); }
+    try { return await oeffnen(req, req.benutzer!, q.projekt, q.pfad); } catch (err) { return melde(reply, err); }
   });
 
   // ---------- WOPI (vom Editor im Docker-Netz, ohne Anmeldung, nur mit dem Schlüssel) ----------
@@ -231,7 +235,7 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; register: Modulr
   });
 
   // ---------- der Editor selbst: /office an den Container weiterreichen (Seiten und WebSocket) ----------
-  if (!officeAn()) return;
+  if (!officeAn()) return oeffnen;
   const ziel = new URL(INTERN);
   app.addHook('onRequest', async (req, reply) => {
     if (req.url !== PFAD && !req.url.startsWith(`${PFAD}/`)) return;
@@ -255,4 +259,5 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     const zu = () => { z.destroy(); socket.destroy(); };
     z.on('error', zu); socket.on('error', zu);
   });
+  return oeffnen;
 }

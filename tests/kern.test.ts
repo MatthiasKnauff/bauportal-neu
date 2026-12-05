@@ -3530,6 +3530,10 @@ test('PDF-Editor verbinden: Prüfzahl, Schlüssel genau einmal, nur Editor-Wege,
     const pl = (plR.json() as { plaene: { nr: string; staende: { index: string; pfad: string }[] }[] }).plaene;
     assert.deepEqual(pl.map((x) => [x.nr, x.staende.map((st) => st.index)]).sort(), [['5.1.1.2', ['B', '']], ['5.1.1.3', ['']]]);
     assert.equal(pl.find((x) => x.nr === '5.1.1.2')!.staende[0]!.pfad, '9. Pläne/A526 5.1.1.2 INDEX B Grundriss EG neu.pdf');
+    // Word/Excel mit Bauportal Office (05.12.2026): derselbe Weg wie in „Dateien“ – hier ist Office nicht eingerichtet, eine PDF nie Office
+    const of = await app.inject({ method: 'POST', url: '/pdfeditor/konto/office', headers: auth, payload: { projekt: p, pfad: 'Pläne/Kosten.xlsx' } });
+    assert.equal(of.statusCode, 409, of.body); assert.match(of.json().fehler, /nicht eingerichtet/);
+    assert.equal((await app.inject({ method: 'POST', url: '/pdfeditor/konto/office', payload: { projekt: p, pfad: 'Pläne/Kosten.xlsx' } })).statusCode, 401, 'nur mit dem Schlüssel des Editors');
     // Plan öffnen: dieselbe Adresse wie beim Knopf, Striche kommen unter der Person an
     const o = (await app.inject({ method: 'POST', url: '/pdfeditor/konto/oeffnen', headers: auth, payload: { projekt: p, pfad: 'Pläne/Ansicht Nord.pdf' } })).json() as { adresse: string };
     const a = new URL(o.adresse), d = (await app.inject({ method: 'GET', url: a.pathname + a.search })).json() as { name: string; striche: string };
