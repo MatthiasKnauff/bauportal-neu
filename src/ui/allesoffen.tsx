@@ -5,6 +5,7 @@ import { erledigen as todoErledigen, herkunftLesen, teilen, uebernehmen as todoU
 import { HONORAR_EINSTELLUNG_ID } from '../module/honorar/beipackzettel';
 import { planStandLesen } from '../module/dateien/planname';
 import type { Werte } from '../kern/modell';
+import type { Zeile } from '../kern/befehl';
 import { For, Show, createEffect, createMemo, createSignal, type JSX } from 'solid-js';
 import { verzeichnisDrucken } from './druck';
 import { allesOffen, nachZeit, naechste, passtFilter, OFFEN_FILTER, OFFEN_WORT, type OffenPunkt } from '../module/post/offen';
@@ -14,6 +15,7 @@ import { anwenden, regelnFuer, spaeterBis, wertVon, ZUTUN_REGELN } from '../modu
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgleich';
 import { vorschlag } from '../module/post/eingang';
+import { anhangText } from '../module/verwaltung/versand';
 import { darf, ich, modell, neueKennung, ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { projektId, setProjektId, waehleVersion } from './projekt';
@@ -21,6 +23,7 @@ import { planDerVersion, planVersionen } from './plandaten';
 import { appOeffnen, springeZu } from './sprung';
 import { nachzureichen } from './bauantrag';
 import { inEigenemFenster, Detailkarte } from './baukasten/detailkarte';
+import { Kartenrahmen } from './baukasten/kartenrahmen';
 import type { Mitte } from './baukasten/anpassung';
 import { holen, merken } from './unterbau/speicher';
 import { setNeuWahlOffen, vorgangAnlegen } from './post';
@@ -122,7 +125,27 @@ function punktMenue(e: MouseEvent, x: OffenPunkt): void {
       { titel: 'Später: nächsten Montag', tun: () => zurueckstellen(x, { bis: spaeterBis(heute(), 'montag') }) },
       { titel: 'Später: in einer Woche', tun: () => zurueckstellen(x, { bis: spaeterBis(heute(), 'woche') }) },
       { titel: 'Ausblenden', tun: () => zurueckstellen(x, { aus: true }) },
-      { titel: `Diese Art nicht mehr zeigen`, tun: () => artAus(x) }] : [])]);
+      { titel: `Diese Art nicht mehr zeigen`, tun: () => artAus(x) }] : []),
+    ...(kalenderZiel(x) ? [{ titel: 'In meinen Kalender (Einladung per Mail)', tun: () => inMeinenKalender(kalenderZiel(x)!, x.titel, x.projekt) }] : [])]);
+}
+
+/** Wie bisher „Als Termin in meinen Kalender“: Aufgaben mit Fälligkeit und Mängel/Weisungen mit Frist – die Einladung (termin.ics)
+ *  kommt per Mail über die zentrale Versandstelle; Outlook & Co. zeigen sie als Termin zum Annehmen. */
+const kalenderZiel = (x: OffenPunkt): { objekt: string; id: string } | null =>
+  x.faellig && x.haken && (x.haken.objekt === 'aufgabe' || x.haken.objekt === 'bericht_eintrag') && !x.haken.werte ? { objekt: x.haken.objekt, id: x.haken.id } : null;
+/** Knopf an der Karte (Aufgabe: Fälligkeit, Mangel/Weisung: Frist) – nur mit Datum und solange offen. */
+export const KalenderKnopf = (p: { objekt: string; z: Zeile; datum: string }) => (
+  <Show when={p.z.werte[p.datum] && p.z.werte.erledigt !== true}>
+    <div class="reihe"><button type="button" class="knopf klein" title="Als Termin in meinen Kalender (Einladung per E-Mail)"
+      onClick={() => inMeinenKalender({ objekt: p.objekt, id: p.z.id }, String(p.z.werte.titel ?? p.z.werte.text ?? '').split('\n')[0]!, String(p.z.werte.projekt ?? '') || null)}>📅 In meinen Kalender</button></div>
+  </Show>);
+export function inMeinenKalender(z: { objekt: string; id: string }, titel: string, projekt?: string | null): void {
+  const an = String(sicht.benutzer?.[ich().id]?.werte.email ?? '');
+  if (!an.includes('@')) { hinweis('In deinem Konto fehlt die E-Mail-Adresse (Verwaltung → Benutzer).', { art: 'fehler' }); return; }
+  ausfuehren({ objekt: 'nachricht', art: 'anlegen', objektId: neueKennung(), werte: { an, betreff: `Termin: ${titel.slice(0, 120)}`,
+    text: 'Im Anhang der Termin für deinen Kalender – öffnen und annehmen.', art: 'mitteilung', stand: 'wartet', projekt: projekt || null,
+    quelle: `${z.objekt}|${z.id}`, anhaenge: anhangText({ art: 'termin', objekt: z.objekt, id: z.id }) } }, 'In meinen Kalender');
+  hinweis('Die Einladung für deinen Kalender geht per Mail hinaus.');
 }
 
 /** Später zeigen oder ausblenden (je Person, wie bisher) – nur Hinweise nach einer Zu-tun-Regel, eigene Aufgaben erledigt man. */
@@ -318,10 +341,13 @@ export function OffenDetails(p: { heftzwecke: () => JSX.Element }): JSX.Element 
   return <Show when={x()}>{(w) => {
     const k = w().ziel.objekt === 'bericht_eintrag' || w().ziel.objekt === 'postvorgang' || w().ziel.objekt === 'nachricht' ? karte(w().ziel.objekt, w().ziel.id) : undefined;
     return k ? <>{k}<div class="ao-spaeter-unten"><Zurueckstellen x={w()} /></div></> : (
-      <div class="karte"><div class="karte-kopf">{p.heftzwecke()}<h2>{w().titel}</h2></div>
-        <div class="karte-inhalt">
+      <Kartenrahmen label={w().titel} titel={w().titel} heftzwecke={p.heftzwecke()} onZu={() => setOffenWahl(null)}>
           <p>{w().text}</p>
           <Show when={w().projekt}><p class="still-text">Projekt: {verweisname('projekt', w().projekt)}</p></Show>
+          {/* wie bisher („war da“): ein Tag, an dem die Firma doch da war – der Eintrag im Tagesbericht gilt dann als da */}
+          <Show when={w().tage?.length}><ul class="ao-tage"><For each={w().tage}>{(t) => <li><span>{t.tag.split('-').reverse().join('.')}</span>
+            <Show when={darf('bericht_eintrag', 'schreiben')}><button type="button" class="knopf klein" title="Firma war doch da – im Tagesbericht als anwesend"
+              onClick={() => ausfuehren({ objekt: 'bericht_eintrag', art: 'aendern', objektId: t.eintrag, werte: { nicht_da: false } }, `War doch da (${t.tag.split('-').reverse().join('.')})`)}>war doch da</button></Show></li>}</For></ul></Show>
           <div class="knopfreihe">
             <button type="button" class="knopf" onClick={() => punktOeffnen(w())}>{w().art === 'verzug' ? 'Im Bauzeitenplan zeigen' : w().art === 'termin' ? 'Firma zeigen' : 'Öffnen'}</button>
             <Show when={(w().art === 'termin' || w().art === 'verzug') && w().projekt && darf('postvorgang', 'schreiben')}>
@@ -330,8 +356,7 @@ export function OffenDetails(p: { heftzwecke: () => JSX.Element }): JSX.Element 
           <Show when={w().ziel.objekt === 'eingang' && mailVorschlag(w().ziel.id)}>{(v) => (
             <p class="ao-vorschlag"><button type="button" class="knopf" onClick={() => mailAufgabe(w(), v())}>Aufgabe: {v().titel} – bis {v().faellig.split('-').reverse().join('.')}</button></p>)}</Show>
           <Zurueckstellen x={w()} />
-        </div>
-      </div>);
+      </Kartenrahmen>);
   }}</Show>;
 }
 

@@ -12,6 +12,7 @@ import { BUERO, sender, type Sender } from './postfach';
 import { SYSTEM, alsBenutzer, tabelle, type Absender, type Db } from './db';
 import { pdfVon, seiteBauen, vermerkBefehl, werteAus } from './druck';
 import { kartenAuftragLesen } from '../kern/kartendruck';
+import { terminEinladung } from '../kern/termin';
 import { rundmailFuerVersand } from './rundmail';
 import { abschaltTeile } from './abmelden';
 import { pushAn, pushSenden } from './webpush';
@@ -28,9 +29,25 @@ export async function anlegerVon(db: Db, id: string): Promise<Absender | null> {
 const DATEIART: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', dwg: 'application/acad', dxf: 'application/dxf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   doc: 'application/msword', xls: 'application/vnd.ms-excel', odt: 'application/vnd.oasis.opendocument.text', ods: 'application/vnd.oasis.opendocument.spreadsheet', rtf: 'application/rtf', txt: 'text/plain; charset=utf-8', csv: 'text/csv; charset=utf-8', webp: 'image/webp', tif: 'image/tiff', tiff: 'image/tiff' };
 /** Die Anhänge eines Pakets aus dem aktuellen Stand: PDF über das Druckwerk, X83 aus LV und Positionen, abgelegte Dokumente im Original. */
-export async function anhaengeBauen(db: Db, register: Modulregister, wer: Absender, liste: Anhang[]): Promise<{ filename: string; content: Buffer | string; contentType: string }[]> {
+export async function anhaengeBauen(db: Db, register: Modulregister, wer: Absender, liste: Anhang[], post?: { an: string; von: Sender['von'] }): Promise<{ filename: string; content: Buffer | string; contentType: string }[]> {
   const aus = [];
   for (const a of liste) {
+    if (a.art === 'termin') {   // wie bisher „Als Termin in meinen Kalender“: Fälligkeit (ganztags) bzw. Frist mit Uhrzeit, aus dem Stand beim Versand
+      const t = await alsBenutzer(db, wer, async (c) => {
+        if (a.objekt === 'aufgabe') { const z = (await c.query('select titel, notiz, faellig, projekt from o_aufgabe where id = $1 and not geloescht', [a.id])).rows[0];
+          return z ? { titel: `Aufgabe: ${String(z.titel).split('\n')[0]!.slice(0, 120)}`, text: String(z.notiz ?? ''), datum: z.faellig as string | null, uhrzeit: null, projekt: z.projekt as string | null } : null; }
+        if (a.objekt === 'bericht_eintrag') { const z = (await c.query('select text, frist, frist_uhrzeit, projekt from o_bericht_eintrag where id = $1 and not geloescht', [a.id])).rows[0];
+          return z ? { titel: `Frist: ${String(z.text).split('\n')[0]!.slice(0, 120)}`, text: String(z.text ?? ''), datum: z.frist as string | null, uhrzeit: (z.frist_uhrzeit as string | null) || null, projekt: z.projekt as string | null } : null; }
+        return null;
+      });
+      if (!t?.datum) throw new Ablehnung('Für den Kalender fehlt das Datum (Fälligkeit bzw. Frist)');
+      if (!post) throw new Ablehnung('Eine Kalendereinladung braucht Absender und Empfänger:in');
+      const ort = t.projekt ? String((await db.query('select name from o_projekt where id = $1', [t.projekt])).rows[0]?.name ?? '') : '';
+      const von = typeof post.von === 'string' ? { name: 'Bauportal', adresse: post.von } : { name: post.von.name, adresse: post.von.address };
+      aus.push({ filename: 'termin.ics', contentType: 'text/calendar; method=REQUEST; charset=utf-8',
+        content: terminEinladung({ uid: `${a.objekt}-${a.id}-${post.an}@bauportal`, datum: String(t.datum).slice(0, 10), uhrzeit: t.uhrzeit, titel: t.titel, text: t.text, ort, von, an: { name: post.an, adresse: post.an } }) });
+      continue;
+    }
     if (a.art === 'druck') {
       const s = await seiteBauen(db, register, wer, a.ausdruck, a.id, a.ohne, false, a.karte ? kartenAuftragLesen((() => { try { return JSON.parse(a.karte!) as unknown; } catch { return null; } })()) : undefined);
       aus.push({ filename: s.name, content: await pdfVon(s), contentType: 'application/pdf' });
@@ -101,7 +118,7 @@ export async function versandLauf(db: Db, register: Modulregister, umgebung: str
         if (p.anhaenge?.length) {
           const wer = await anlegerVon(db, p.ids[0]!);
           if (!wer) throw new Ablehnung('Wer die Nachricht angelegt hat, steht nicht im Protokoll – Anhänge entstehen nur mit deren Rechten');
-          attachments = await anhaengeBauen(db, register, wer, p.anhaenge);
+          attachments = await anhaengeBauen(db, register, wer, p.anhaenge, { an: p.an, von: v.von });
         }
         const gestaltet = p.quelle?.startsWith('rundmail|') ? await rundmailFuerVersand(db, register, p.quelle.split('|')[1]!) : null;   // HTML aus dem Stand beim Versand
         // Benachrichtigung an eine Benutzer:in: unten der persönliche Link „abschalten · pausieren“ und List-Unsubscribe (wie bisher)

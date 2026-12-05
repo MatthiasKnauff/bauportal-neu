@@ -2394,6 +2394,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 /* Alles offen: später zeigen / ausblenden */
 .ao-spaeter { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); align-items: center; margin-top: calc(14 * var(--px)); }
 .ao-spaeter-unten { padding: 0 calc(16 * var(--px)) calc(12 * var(--px)); }
+.ao-tage { list-style: none; padding: 0; margin: calc(6 * var(--px)) 0; display: grid; gap: calc(4 * var(--px)); } .ao-tage li { display: flex; align-items: center; gap: calc(10 * var(--px)); } .ao-tage li span { min-width: calc(80 * var(--px)); font-variant-numeric: tabular-nums; }
 /* Mein Konto → Zu tun */
 .zutun-regeln { width: 100%; border-collapse: collapse; font-size: calc(13 * var(--px)); }
 .zutun-regeln th, .zutun-regeln td { text-align: left; vertical-align: top; padding: calc(6 * var(--px)); border-bottom: 1px solid var(--rand); }

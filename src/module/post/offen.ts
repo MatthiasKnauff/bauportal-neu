@@ -28,6 +28,7 @@ export interface OffenPunkt {
   ziel: { objekt: string; id: string };   // wohin ein Klick führt
   haken?: { objekt: string; id: string; werte?: Werte };   // abhakbar: ab Werk Feld „erledigt“ dieses Objekts, sonst diese Werte (z. B. Vordruck „gesehen“)
   firma?: string;          // bei Termin und Verzug: die Firma (für die Terminrüge)
+  tage?: { tag: string; eintrag: string }[];   // bei Termin: die Tage „nicht da“ mit ihrem Eintrag im Tagesbericht (zum Zurücknehmen: „war doch da“)
   regel?: string;          // Zu-tun-Regel, nach der der Punkt erscheint (zutun.ts) – eigene Aufgaben haben keine
 }
 type Z = { id: string; werte: Werte };
@@ -111,16 +112,16 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
     const k = `${String(v.werte.projekt)}|${String(v.werte.firma)}`, d = String(v.werte.datum ?? '');
     if (v.werte.erledigt !== true) ruege.set(k, '9999'); else if (!ruege.has(k) || ruege.get(k)! < d) ruege.set(k, d);
   }
-  const termine = new Map<string, { projekt: string; firma: string; tage: string[] }>();
+  const termine = new Map<string, { projekt: string; firma: string; tage: { tag: string; eintrag: string }[] }>();
   for (const e of q.eintraege) {
     if (e.werte.art !== 'anwesend' || e.werte.nicht_da !== true || !e.werte.firma) continue;
     const tag = String(q.berichte[String(e.werte.bericht)]?.werte.datum ?? ''), k = `${String(e.werte.projekt)}|${String(e.werte.firma)}`;
     if (!tag || (ruege.get(k) ?? '') >= tag) continue;
-    (termine.get(k) ?? termine.set(k, { projekt: String(e.werte.projekt), firma: String(e.werte.firma), tage: [] }).get(k)!).tage.push(tag);
+    (termine.get(k) ?? termine.set(k, { projekt: String(e.werte.projekt), firma: String(e.werte.firma), tage: [] }).get(k)!).tage.push({ tag, eintrag: e.id });
   }
   for (const [k, t] of termine) {
-    t.tage.sort();
-    aus.push({ key: `t:${k}`, art: 'termin', titel: `${firma(t.firma)} – ${t.tage.length} ${t.tage.length === 1 ? 'Tag' : 'Tage'} nicht da`, projekt: t.projekt, faellig: t.tage[0]!,
+    t.tage.sort((a, b) => a.tag.localeCompare(b.tag));
+    aus.push({ key: `t:${k}`, art: 'termin', titel: `${firma(t.firma)} – ${t.tage.length} ${t.tage.length === 1 ? 'Tag' : 'Tage'} nicht da`, projekt: t.projekt, faellig: t.tage[0]!.tag, tage: t.tage,
       text: 'laut Bauzeitenplan erwartet, im Bautagebuch nicht da', ziel: { objekt: 'kontakt', id: t.firma }, firma: t.firma, regel: 'termine' });
   }
   const verzug = new Map<string, { projekt: string; firma: string; at: number; leistungen: string[]; id: string }>();

@@ -94,6 +94,13 @@ ok(await todos.locator('.ao-zeile', { hasText: 'Riss in der Wand' }).count() ===
 await todos.locator('.ao-zeile', { hasText: 'Riss in der Wand' }).getByRole('button', { name: /Zurück zu den Vorschlägen/ }).click(); await a.waitForTimeout(400);
 ok(await vorschlaege.locator('.ao-zeile', { hasText: 'Riss in der Wand' }).count() === 1, '←: zurück bei den Vorschlägen');
 await vorschlaege.locator('.ao-zeile', { hasText: 'Riss in der Wand' }).locator('.ao-rueber').click(); await a.waitForTimeout(500);
+// In meinen Kalender (wie bisher): Rechtsklick auf die To-do mit Fälligkeit → Mail an mich mit termin.ics
+await todos.locator('.ao-zeile', { hasText: 'Riss in der Wand' }).click({ button: 'right' }); await a.waitForTimeout(200);
+const kal = a.locator('.kontextmenue').getByRole('menuitem', { name: /In meinen Kalender/ });
+if (await kal.count()) { await kal.click(); await a.waitForTimeout(500);
+  const n = ((await S()).nachricht ?? []).find((x) => /^termin\|aufgabe\|/.test(String(x.werte.anhaenge ?? '')));
+  ok(!!n || await a.getByText(/fehlt die E-Mail-Adresse/).count() > 0, 'In meinen Kalender: Nachricht mit Kalendereinladung im Postausgang (oder Hinweis auf fehlende Adresse)');
+} else { ok(false, 'Kontextmenü an der To-do: „In meinen Kalender“'); await a.keyboard.press('Escape'); }
 // Haken an der To-do: erledigt auch den Mangel
 const t0 = Date.now(); await todos.locator('.ao-zeile', { hasText: 'Riss in der Wand' }).locator('.ao-haken').click(); const dauer = Date.now() - t0; await a.waitForTimeout(600);
 ok(((await S()).bericht_eintrag ?? []).find((x) => x.id === m)?.werte.erledigt === true, 'Haken an der To-do erledigt den Mangel im Bautagebuch');
