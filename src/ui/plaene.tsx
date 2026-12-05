@@ -321,8 +321,8 @@ export function PlaeneAnsicht(): JSX.Element {
           <DateiKarte name={name(z()!.s.pdf!.pfad)} groesse={z()!.s.pdf!.groesse} geaendert={z()!.s.pdf!.geaendert} ordner={z()!.s.pdf!.pfad.split('/').slice(0, -1).join('/')}
             adresse={(l) => adresse(z()!.s.pdf!.pfad, l)} vorschau={vorschauAdresse(projekt()!.id, z()!.s.pdf!.pfad, z()!.s.pdf!.geaendert, 640)}
             onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} fenster={rahmen.detailsFenster ? () => rahmen.detailsFenster!(null) : undefined} skizze={{ projekt: projekt()!.id, ziel: dateiZiel(z()!.s.pdf!.pfad) }}
-            info={{ projekt: projekt()!.id, pfad: z()!.s.pdf!.pfad, basis: String(projekt()!.werte.ordner ?? '') }} />
-          <div class="karte"><div class="karte-inhalt">
+            info={{ projekt: projekt()!.id, pfad: z()!.s.pdf!.pfad, basis: String(projekt()!.werte.ordner ?? '') }} zusatz={<>
+            <h4>Plan</h4>
             <dl class="angaben">
               <Show when={!z()!.p.frei}><dt>Plan</dt><dd>{[z()!.p.proj, z()!.p.kennung, z()!.p.nr].filter(Boolean).join(' ')}{z()!.s.index ? ` · Index ${z()!.s.index}` : ' · Ursprungsplan'}</dd>
                 <dt>Phase</dt><dd>{[z()!.p.phase, z()!.p.phaseName].filter(Boolean).join(' ') || '–'}</dd>
@@ -339,7 +339,7 @@ export function PlaeneAnsicht(): JSX.Element {
               <ul class="pl-staende"><For each={markiert(z()!.s)}>{(m) => <li>{m.name}: {m.anzahl} {m.anzahl === 1 ? 'Markierung' : 'Markierungen'}, zuletzt {zeit(m.zuletzt)}</li>}</For></ul></Show>
             <Show when={versendet(z()!.s).length}><h4>Versendet</h4>
               <ul class="pl-staende"><For each={versendet(z()!.s)}>{(v) => <li>{tag(v.datum)} an {v.an}</li>}</For></ul></Show>
-          </div></div>
+          </>} />
         </div> : undefined} />
       <Show when={ordnerWahl()}>{(w) =>
         <Dialog titel="Ordner der Planliste" breite={560} unter="angehakt: hier werden Pläne gelesen" onAbbrechen={() => setOrdnerWahl(null)}

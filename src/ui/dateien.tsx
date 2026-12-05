@@ -206,7 +206,9 @@ export function DateiKarte(p: { name: string; groesse: number; geaendert: string
   /** Stellschraube: Angaben aus der Datei (Fotodaten, PDF, Office) und „Pfad kopieren“ (Datei im Projektordner, wie bisher) */
   info?: { projekt: string; pfad: string; basis: string };
   /** Stellschraube: ⧉ die Karte im eigenen Browserfenster (die rechte Seite der Ansicht) */
-  fenster?: () => void }) {
+  fenster?: () => void;
+  /** Stellschraube: was die Ansicht unten in der Karte dazu zeigt (z. B. Plan, Stände, Versand in der Planliste) */
+  zusatz?: JSX.Element }) {
   const [fehlt, setFehlt] = createSignal(false);
   /** Vorschaubild und „Öffnen“: Office-Dateien im Bauportal Office, sonst ansehen (was der Browser kann) bzw. laden */
   const oeffnen = () => (p.office && imOffice(p.name) ? void officeOeffnen(p.office.projekt, p.office.pfad, p.office.nachher)
@@ -231,6 +233,7 @@ export function DateiKarte(p: { name: string; groesse: number; geaendert: string
         <Show when={p.office && imOffice(p.name)}><OfficeFassungen projekt={p.office!.projekt} pfad={p.office!.pfad} nachher={p.office!.nachher} /></Show>
         <Show when={p.info}>{(i) => <DateiInfo projekt={i().projekt} pfad={i().pfad} basis={i().basis} stand={p.geaendert} />}</Show>
         <p class="still-text klein-text">Das Original liegt auf dem Dateiserver und bleibt dort.</p>
+      {p.zusatz}
     </Kartenrahmen>
   );
 }
