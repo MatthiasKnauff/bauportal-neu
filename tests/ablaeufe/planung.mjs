@@ -95,8 +95,10 @@ await a.screenshot({ path: '/tmp/pa/neu-planung.png' });
   await pa.getByRole('button', { name: /Bauzeitenplan erzeugen/ }).click();
   const v2 = a.getByRole('dialog'); await v2.getByRole('button', { name: /Übernehmen/ }).first().waitFor({ timeout: 60000 });
   ok(/Gebäudeteile/.test(await v2.innerText()), 'Vorschau: Hinweis auf die Gebäudeteile');
-  await v2.getByRole('button', { name: /Übernehmen/ }).first().click(); await a.waitForTimeout(1500);
-  const vg2 = (await S()).vorgang.filter((x) => !x.geloescht), namen = vg2.map((x) => x.werte.name);
+  await v2.getByRole('button', { name: /Übernehmen/ }).first().click();
+  let vg2 = [];
+  for (let i = 0; i < 20 && !vg2.some((x) => x.werte.name === 'Anbau Ost – fertig'); i++) { await a.waitForTimeout(500); vg2 = (await S()).vorgang.filter((x) => !x.geloescht); }
+  const namen = vg2.map((x) => x.werte.name);
   ok(namen.includes('Gemeinsames') && namen.includes('Anbau Ost') && namen.includes('Anbau Ost – Beginn') && namen.includes('Anbau Ost – fertig'), 'Plan mit Block „Gemeinsames“ und dem Anbau mit Beginn und fertig');
   ok(vg2.filter((x) => x.werte.teil === 'Anbau Ost' && /Bodenplatte|Fundament/.test(String(x.werte.name))).length > 0 && vg2.filter((x) => x.werte.teil === 'Gemeinsames' && /Baustelleneinrichtung/.test(String(x.werte.name))).length === 2,
     'Anbau mit eigener Gründung, Baustelleneinrichtung nur einmal (einrichten und räumen)'); }

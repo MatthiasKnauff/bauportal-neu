@@ -23,7 +23,7 @@ import { appOeffnen } from './sprung';
 export const [planungsReiter, setPlanungsReiter] = createSignal<string | null>(null);
 
 /** planung: false = ohne die Leistungen der Planung und Ingenieur:innen (Abschnitt „planung“); notizen: aus dem früheren Assistenten (bleiben gespeichert) */
-type Planteil = Pick<Angaben, 'takt' | 'auswahl' | 'dauern' | 'faktor' | 'eigene' | 'reihenfolge' | 'geschossweise' | 'planung'> & { notizen?: Record<string, string[]> };
+type Planteil = Pick<Angaben, 'takt' | 'auswahl' | 'dauern' | 'faktor' | 'eigene' | 'reihenfolge' | 'geschossweise' | 'planung' | 'zusammenfassen'> & { notizen?: Record<string, string[]> };
 /** Was den Ablauf bestimmt – der Rest der Angaben zum Gebäude steht im Gebäudemodell */
 const GEBAEUDE = ['nutzung', 'massnahme', 'geschosszahl', 'wohnflaeche', 'einheiten', 'keller', 'tragwerk', 'dach_oben'];
 
@@ -215,6 +215,8 @@ export function Planung(p: { projekt: string; version?: string; gebaeudeVersion?
             </div>
           </div>
           <Show when={(a()?.teile?.length ?? 0) > 1}><p class="pa-h">Mit {a()!.teile!.length} Gebäudeteilen ({a()!.teile!.map((t) => t.n).join(', ')}) bekommt jeder Teil seinen eigenen Ablauf nach seinen Angaben, mit „Beginn“ und „fertig“; Planung, Vorbereitung, Abschluss und die Haustechnik, die es nur einmal gibt, stehen im Block „Gemeinsames“. Was du hier abwählst, fehlt in allen Teilen.</p></Show>
+          <FeldEingabe feld={{ name: 'zusammenfassen', titel: 'Gleiche Gewerke hintereinander als ein Balken', art: 'ja_nein' }}
+            wert={plan().zusammenfassen !== false} gesperrt={!darf('zeitplan', 'schreiben')} onWert={(w) => planSetzen({ zusammenfassen: w ? undefined : false }, w ? 'Gewerke zusammenfassen' : 'Jede Leistung einzeln')} />
           <FeldEingabe feld={{ name: 'planung', titel: 'Planung und Ingenieurleistungen im Plan', art: 'ja_nein' }}
             wert={plan().planung !== false} gesperrt={!darf('zeitplan', 'schreiben')} onWert={(w) => planSetzen({ planung: w ? undefined : false }, w ? 'Planung im Plan' : 'Planung ausgeblendet')} />
         <FeldEingabe feld={{ name: 'geschossweise', titel: 'Rohbau und Treppen geschossweise aufteilen (Wände → Decke je Geschoss, Treppe je Geschossübergang)', art: 'ja_nein' }}

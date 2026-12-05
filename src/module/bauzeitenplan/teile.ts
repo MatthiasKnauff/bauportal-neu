@@ -5,7 +5,7 @@
 // über die gemeinsame Haustechnik hängen die Teile zusammen. Verknüpfungen zwischen den Teilen, die über andere Wege ohnehin gelten,
 // entfallen. Mit nur einem Teil gilt der Plan wie bisher (assistent.ts). Reine Rechnung, im Browser und auf dem Server.
 import type { Wert, Werte } from '../../kern/modell';
-import { angabenAusGebaeude, assistent, type Angaben, type Katalog } from './assistent';
+import { angabenAusGebaeude, assistent, gewerkeZusammenfassen, leistungAusKennung, type Angaben, type Katalog } from './assistent';
 
 export type TeilArt = 'haupt' | 'bestand' | 'anbau' | 'aufstock' | 'neu';
 /** Ein Gebäudeteil mit seinen Angaben als eigene Planung. k: stabil (Kennung des Gebäudeteils, „haupt“ fürs Gebäude). */
@@ -64,7 +64,7 @@ export function planMitTeilen(k: Katalog, a: Angaben): { zeilen: Z[]; links: { k
   const links: L[] = [];
   /** Einen Teilplan übernehmen: Kennungen mit Vorsatz, ohne eigenen Start und Ende; Verweise auf den eigenen Start kommen als „S“ zurück. */
   const ein = (angaben: Angaben, auswahl: string[], vorsatz: string, teil: string) => {
-    const p = assistent(k, { ...angaben, auswahl });
+    const p = assistent(k, { ...angaben, auswahl, zusammenfassen: false });   // zusammengefasst wird erst der ganze Plan
     if (!p) return { zeilen: [] as Z[], links: [] as L[] };
     const um = (x: string) => (x === START ? 'S' : `assistent:${vorsatz}:${x.slice('assistent:'.length)}`);
     const plan = p.plan();
@@ -96,7 +96,7 @@ export function planMitTeilen(k: Katalog, a: Angaben): { zeilen: Z[]; links: { k
   const dazu = (a.auswahl ?? []).filter((x) => !empfohlen.has(x));
   const gemSel = new Set<string>(), bloecke: Z[][] = [], alleEnden: string[] = [], teilZeilen: Z[] = [];
   T.forEach((t, i) => {
-    const ang = { ...t.angaben, takt: a.takt, dauern: a.dauern, faktor: a.faktor } as Angaben;
+    const ang = { ...t.angaben, takt: a.takt, dauern: a.dauern, faktor: a.faktor, planung: a.planung } as Angaben;
     const eigen = assistent(k, ang);
     const basis = [...new Set([...(eigen ? eigen.empfehlung() : []).filter((x) => !ab.has(x)), ...(i === 0 ? dazu : [])])];
     const sel = basis.filter((id) => {
@@ -149,7 +149,8 @@ export function planMitTeilen(k: Katalog, a: Angaben): { zeilen: Z[]; links: { k
   const gemKopf = zeile('assistent:gem:_teil', { name: 'Gemeinsames', ebene: 0, teil: 'Gemeinsames', farbe: GEM_FARBE });
   const alle = [zeile(START, { name: 'Projektstart', ebene: 0 }), gemKopf, ...kopf, ...gemT, ...fuss, ...teilZeilen, zeile(ENDE, { name: 'Gesamtabnahme / Übergabe', ebene: 0 })];
   alle.forEach((z, i) => { z.werte.reihe = i + 1; });
-  return { zeilen: alle, links: ohneUmwege(links, new Map(alle.map((z) => [z.kennung, String(z.werte.teil ?? '')]))).map((l) => ({ kennung: `${l.von}>${l.nach}`, von: l.von, nach: l.nach, werte: { art: l.art, abstand: l.abstand, von_abschnitt: null, nach_abschnitt: null } })) };
+  const ganzerPlan = { zeilen: alle, links: ohneUmwege(links, new Map(alle.map((z) => [z.kennung, String(z.werte.teil ?? '')]))).map((l) => ({ kennung: `${l.von}>${l.nach}`, von: l.von, nach: l.nach, werte: { art: l.art, abstand: l.abstand, von_abschnitt: null, nach_abschnitt: null } as Record<string, Wert> })) };
+  return a.zusammenfassen === false ? ganzerPlan : gewerkeZusammenfassen(ganzerPlan, (kn) => !!k.leistungen.get(leistungAusKennung(kn))?.w);
 }
 
 /** Nur die nötigen Verknüpfungen zwischen den Teilen: eine Verknüpfung von einem Teil in einen anderen entfällt, wenn ihr Ziel über

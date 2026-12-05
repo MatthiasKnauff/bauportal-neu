@@ -33,6 +33,7 @@ export interface Angaben {
   eigene?: Eigene[];                       // eigene Leistungen je Abschnitt (wie bisher „＋ Leistung“ im Abschnitt)
   geschossweise?: boolean;                 // Rohbau und Treppen je Geschoss (seit 05.12.2026 ab Werk aus – sonst zu kleinteilig; an nur auf Wunsch)
   planung?: boolean;                       // false: ohne die Leistungen der Planung und Ingenieur:innen (Abschnitt „planung“) – Wunsch 05.12.2026
+  zusammenfassen?: boolean;                // false: jede Leistung ein Vorgang; sonst gleiche Gewerke hintereinander ein Balken (Entscheidung 05.12.2026)
   faktor?: number;                         // Bauzeit-Faktor für alle Überschläge (z. B. 1,2 = 20 % länger); von Hand gesetzte Dauern bleiben
   abGeschoss?: number;                     // unterstes Geschoss (Aufstockung: über dem Bestand, 2 = 2.OG)
   teile?: TeilAngaben[];                   // Gebäudeteile (aus dem Gebäudemodell): je Teil ein eigener Ablauf (teile.ts)
@@ -400,7 +401,8 @@ export function assistent(k0: Katalog, a: Angaben) {
     }
     for (const f of fertig) if (!L.get(f.kennung)) dazu(f, start);
     const links = [...L.entries()].flatMap(([nach, m]) => [...m.entries()].map(([von, v]) => ({ kennung: `${von}>${nach}`, von, nach, werte: { art: v.art, abstand: v.abstand, von_abschnitt: null, nach_abschnitt: null } as Record<string, Wert> })));
-    return { zeilen: Z.map((z) => ({ kennung: z.kennung, werte: z.werte })), links };
+    const fertigPlan = { zeilen: Z.map((z) => ({ kennung: z.kennung, werte: z.werte })), links };
+    return a.zusammenfassen === false ? fertigPlan : gewerkeZusammenfassen(fertigPlan, (kn) => !!kat(leistungAusKennung(kn))?.w);
   }
 
   const fragen = k.bauweisen.filter((g) => lebt(g) && !p.fest?.[g.k]).map((g) => ({ k: g.k, ph: g.ph, n: g.n, wert: wahl(g.k), optionen: optionen(g).map((o) => ({ k: o.k, n: o.n })) })).filter((g) => g.optionen.length > 1);
@@ -431,4 +433,47 @@ export function angabenAusGebaeude(g: Werte, bauteile: { werte: Werte }[], gesch
     flaeche: Number(g.wohnflaeche) || 0, einheiten: Number(g.einheiten) || 0, geschosse: Number(g.geschosszahl) || geschosse || 0,
     dg: g.dach_oben === 'ausgebaut' ? 'aus' : g.dach_oben === 'nichts' ? 'direkt' : g.dach_oben === 'kalt' ? 'kalt' : g.dach_oben === 'staffel' ? 'staffel' : '', wahl, mengen,
   };
+}
+
+type PlanZeile = { kennung: string; werte: Record<string, Wert> };
+type PlanLink = { kennung: string; von: string; nach: string; werte: Record<string, Wert> };
+/** Gleiche Gewerke zusammenfassen (Entscheidung 05.12.2026: „Gruppierung intelligenter“, der Plan war zu kleinteilig): Leistungen
+ *  desselben Gewerks, die im selben Abschnitt direkt nacheinander laufen (einzige Verknüpfung Ende → Anfang ohne Abstand), werden ein
+ *  Balken – Dauer zusammen, Name aus den Leistungen, die einzelnen stehen in der Notiz. Meilensteine und Wartezeiten bleiben einzeln. */
+/** Leistung einer Kennung „assistent:[Teil:]<Leistung>@<Block>“ */
+export const leistungAusKennung = (k: string) => k.replace(/@[^@]*$/, '').split(':').pop() ?? '';
+export function gewerkeZusammenfassen(p: { zeilen: PlanZeile[]; links: PlanLink[] }, warten: (kennung: string) => boolean = () => false): { zeilen: PlanZeile[]; links: PlanLink[] } {
+  const vor = new Map<string, PlanLink[]>(), nach = new Map<string, PlanLink[]>();
+  for (const l of p.links) { (vor.get(l.nach) ?? vor.set(l.nach, []).get(l.nach)!).push(l); (nach.get(l.von) ?? nach.set(l.von, []).get(l.von)!).push(l); }
+  const passt = (z: PlanZeile | undefined) => !!z && !z.kennung.includes(':_') && !!String(z.werte.gewerk ?? '') && Number(z.werte.dauer) > 0 && !warten(z.kennung);
+  const kette = (a: PlanZeile, b: PlanZeile) => {
+    const v = vor.get(b.kennung) ?? [], n = nach.get(a.kennung) ?? [];
+    return v.length === 1 && n.length === 1 && v[0] === n[0] && v[0]!.von === a.kennung && String(v[0]!.werte.art ?? 'ea') === 'ea' && !Number(v[0]!.werte.abstand);
+  };
+  const zeilen: PlanZeile[] = [], weg = new Map<string, string>();   // zusammengefasste Kennung → die erste der Gruppe
+  for (let i = 0; i < p.zeilen.length;) {
+    const a = p.zeilen[i]!, gruppe = [a];
+    while (passt(a)) {
+      const b = p.zeilen[i + gruppe.length];
+      if (!passt(b) || b!.werte.gewerk !== a.werte.gewerk || b!.werte.ebene !== a.werte.ebene || b!.werte.abschnitt !== a.werte.abschnitt || b!.werte.teil !== a.werte.teil || !kette(gruppe[gruppe.length - 1]!, b!)) break;
+      gruppe.push(b!);
+    }
+    if (gruppe.length === 1) zeilen.push(a);
+    else {
+      const namen = gruppe.map((z) => String(z.werte.name));
+      zeilen.push({ kennung: a.kennung, werte: { ...a.werte, dauer: gruppe.reduce((s, z) => s + Number(z.werte.dauer), 0), vorschlag: null,
+        name: gruppe.length <= 2 ? namen.join(' · ') : `${String(a.werte.gewerk)}: ${namen[0]} … ${namen[namen.length - 1]}`,
+        notiz: [`Zusammengefasst: ${namen.join(' · ')}`, ...gruppe.map((z) => String(z.werte.notiz ?? '')).filter(Boolean)].join('\n') } });
+      for (const z of gruppe.slice(1)) weg.set(z.kennung, a.kennung);
+    }
+    i += gruppe.length;
+  }
+  zeilen.forEach((z, i) => (z.werte.reihe = i + 1));
+  const neu = (k: string) => weg.get(k) ?? k, gesehen = new Set<string>(), links: PlanLink[] = [];
+  for (const l of p.links) {
+    const von = neu(l.von), nachK = neu(l.nach);
+    if (von === nachK || gesehen.has(`${von}>${nachK}`)) continue;
+    gesehen.add(`${von}>${nachK}`); links.push({ ...l, kennung: `${von}>${nachK}`, von, nach: nachK });
+  }
+  return { zeilen, links };
 }

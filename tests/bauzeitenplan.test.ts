@@ -276,3 +276,14 @@ test('Leistungskatalog lernt von Hand dazugehängte Vorgänger (ab 2 Plänen, ni
   assert.deepEqual(vorgaengerVorschlag('mauer:aa:2', '', g.get('estrich')), [], 'steht schon in „folgt auf“');
   assert.deepEqual(vorgaengerVorschlag('', 'mauer', g.get('estrich')), [], 'nicht mehr vorschlagen');
 });
+
+test('Gleiche Gewerke zusammenfassen (Entscheidung 05.12.2026): Kette desselben Gewerks im Abschnitt wird ein Balken', async () => {
+  const { gewerkeZusammenfassen } = await import('../src/module/bauzeitenplan/assistent');
+  const z = (k: string, gewerk: string, dauer: number, name = k) => ({ kennung: `assistent:${k}`, werte: { name, gewerk, dauer, ebene: 1, abschnitt: 'Ausbau', teil: '', notiz: '' } });
+  const l = (von: string, nach: string, abstand = 0) => ({ kennung: `${von}>${nach}`, von: `assistent:${von}`, nach: `assistent:${nach}`, werte: { art: 'ea', abstand } });
+  const p = gewerkeZusammenfassen({
+    zeilen: [z('_start', '', 0), z('a', 'Maler', 2, 'Spachteln'), z('b', 'Maler', 3, 'Streichen'), z('c', 'Boden', 4), z('d', 'Boden', 1), z('_end', '', 0)],
+    links: [l('_start', 'a'), l('a', 'b'), l('b', 'c'), l('c', 'd', 2), l('d', '_end')] });
+  assert.deepEqual(p.zeilen.map((x) => [x.kennung, x.werte.dauer, x.werte.name]), [['assistent:_start', 0, '_start'], ['assistent:a', 5, 'Spachteln · Streichen'], ['assistent:c', 4, 'c'], ['assistent:d', 1, 'd'], ['assistent:_end', 0, '_end']], 'mit Abstand (Trocknen) bleibt es getrennt');
+  assert.deepEqual(p.links.map((x) => x.kennung), ['assistent:_start>assistent:a', 'assistent:a>assistent:c', 'assistent:c>assistent:d', 'assistent:d>assistent:_end']);
+});
