@@ -30,6 +30,16 @@ S = await snap(); ok(S.recht.some((r) => !r.geloescht && r.werte.rolle === pr.id
 await t.getByRole('button', { name: '▸' }).first().click();
 ok(await a.locator('.tabelle-rollen').evaluate((e) => e.scrollWidth <= e.clientWidth + 1), 'Rollen × Rechte: acht Rollen ohne waagerechten Rollbalken');
 ok(await t.locator('tr.art').count() > 0, 'aufgeklappt: Arten von Einträgen');
+// ein Klick weiter unten: die Tabelle bleibt stehen (05.12.2026: sprang nach jedem Klick nach oben und zurück)
+{ const bl = a.locator('section.blatt').first();
+  await bl.evaluate((e) => { e.scrollTop = e.scrollHeight; }); await a.waitForTimeout(200);
+  const vor = await bl.evaluate((e) => e.scrollTop);
+  const sprung = await bl.evaluate((e) => new Promise((fertig) => { let min = e.scrollTop; const f = () => { min = Math.min(min, e.scrollTop); }; e.addEventListener('scroll', f); setTimeout(() => fertig(min), 1500); }).then((m) => m), null);
+  void sprung;
+  const g = t.getByRole('radiogroup', { name: /^Bauleitung: Wiki/ }); await g.getByRole('radio', { name: 'nur lesen' }).click();
+  await a.waitForTimeout(1500);
+  ok(Math.abs(await bl.evaluate((e) => e.scrollTop) - vor) < 5 && await t.locator('tbody tr').first().evaluate((r) => r.isConnected), 'Klick unten in der Tabelle: sie bleibt stehen');
+  await g.getByRole('radio', { name: 'an' }).click(); await a.waitForTimeout(500); }
 // Bereiche der Verwaltung: Mitarbeiter:in darf Ablage sehen
 await a.getByRole('radio', { name: 'Verwaltung' }).click();
 await t.getByRole('radiogroup', { name: 'Mitarbeiter:in: Ablage & Server' }).getByRole('radio', { name: 'sehen' }).click(); await a.waitForTimeout(400);

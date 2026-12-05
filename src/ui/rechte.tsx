@@ -6,6 +6,7 @@
 //   oben auf jeder Seite der Verwaltung
 // Rollen lassen sich anlegen (als Kopie einer vorhandenen), umbenennen (Karte) und löschen, solange niemand sie hat.
 // Alles sind Befehle auf „rolle“ und „recht“ – Rückgängig wie überall; entschieden wird in der Datenbank (bp_darf).
+import { bestaendig } from './unterbau/bestaendig';
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Bereich, Beipackzettel } from '../kern/modul';
@@ -128,13 +129,15 @@ export function Rechte() {
   const [auf, setAuf] = createSignal(new Set<string>());
   const umschalten = (id: string) => setAuf((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   // die Verwaltung steht nicht unter den Apps: „Für mich“ hat jede:r, ihre Bereiche regelt der Reiter „Verwaltung“ (unten ein Hinweis darauf)
-  const apps = () => zustand()!.module.filter((m) => m.id !== 'verwaltung');
-  const bereiche = () => zustand()!.module.flatMap((m) => m.bereiche ?? []);
+  // Zeilen und Spalten bleiben dieselben Objekte, solange es sie gibt (05.12.2026: nach jedem Klick kamen Module, Rollen und Personen neu
+  // vom Server – die ganze Tabelle wurde neu gebaut und sprang nach oben); was sich ändert, lesen die Zellen trotzdem frisch
+  const apps = bestaendig(() => zustand()!.module.filter((m) => m.id !== 'verwaltung'), (m) => m.id);
+  const bereiche = bestaendig(() => zustand()!.module.flatMap((m) => m.bereiche ?? []), (b) => b.id);
   const personen = createMemo(() => lebende('benutzer').filter((b) => !b.werte.gesperrt && b.werte.rolle !== ADMIN_ROLLE).sort((a, b) => String(a.werte.name).localeCompare(String(b.werte.name), 'de')));
   // Spalten: Rollen oder Personen (mit ihrer Rolle)
-  const spalten = (): { wer: Wer; titel: string; unter: string; id: string }[] => person() && sichtArt() === 'rollen'
+  const spalten = bestaendig((): { wer: Wer; titel: string; unter: string; id: string }[] => person() && sichtArt() === 'rollen'
     ? personen().filter((b) => b.id === person()).map((b) => ({ wer: { rolle: String(b.werte.rolle), benutzer: b.id }, titel: String(b.werte.name), unter: rolleName(String(b.werte.rolle)), id: b.id }))
-    : rollenListe().map((r) => ({ wer: { rolle: r.id }, titel: String(r.werte.titel), unter: ((n) => `${n} ${n === 1 ? 'Person' : 'Personen'}`)(lebende('benutzer').filter((b) => b.werte.rolle === r.id).length), id: r.id }));
+    : rollenListe().map((r) => ({ wer: { rolle: r.id }, titel: String(r.werte.titel), unter: ((n) => `${n} ${n === 1 ? 'Person' : 'Personen'}`)(lebende('benutzer').filter((b) => b.werte.rolle === r.id).length), id: r.id })), (x) => x.id);
   const wer = (w: Wer) => (w.benutzer ? personName(w.benutzer) : rolleName(w.rolle));
   const mitAusnahme = createMemo(() => new Set(lebende('recht').map((r) => String(r.werte.benutzer ?? '')).filter(Boolean)));
   const loeschbar = (r: Zeile) => !ROLLEN.some((x) => x.id === r.id) && !lebende('benutzer').some((b) => b.werte.rolle === r.id);

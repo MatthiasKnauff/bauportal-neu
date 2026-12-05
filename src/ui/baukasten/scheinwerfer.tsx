@@ -33,7 +33,9 @@ export function Scheinwerfer(p: { schritte: Schritt[]; onZu: () => void }) {
         <h3>{s().titel}</h3>
         <p>{s().text}</p>
         <div class="scheinwerfer-knoepfe">
-          <div class="scheinwerfer-punkte"><For each={p.schritte}>{(_, i) => <i classList={{ an: i() === nr() }} />}</For></div>
+          {/* viele Schritte: „3 / 24“ statt einer Punktreihe, die breiter als die Karte wurde (05.12.2026) */}
+          <div class="scheinwerfer-punkte"><Show when={p.schritte.length <= 8} fallback={<span class="still-text klein-text">{nr() + 1} / {p.schritte.length}</span>}>
+            <For each={p.schritte}>{(_, i) => <i classList={{ an: i() === nr() }} />}</For></Show></div>
           <button type="button" class="knopf still" onClick={p.onZu}>Beenden</button>
           <button type="button" class="knopf" disabled={nr() === 0} onClick={() => setNr(nr() - 1)}>Zurück</button>
           <button type="button" class="knopf haupt" ref={(b) => queueMicrotask(() => b.focus())} onClick={() => (letzter() ? p.onZu() : setNr(nr() + 1))}>{letzter() ? 'Fertig' : 'Weiter'}</button>

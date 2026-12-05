@@ -47,9 +47,11 @@ export function PersonenWahl(p: { id: string; titel: string; wert: string; gespe
   const nichtTeams = createMemo(() => teile().ohneTeams.map(team));
   // durchgestrichene Personen, die nicht unter einem gewählten Team stehen (die stehen dort)
   const nichtPersonen = createMemo(() => { const unter = new Set(gewaehlteTeams().flatMap((t) => t.leute)); return teile().ohne.filter((id) => !unter.has(id)); });
-  const wenigeKlick = (id: string) => (drin().has(id) ? (p.teams ? nicht(id) : weg(id)) : teile().ohne.includes(id) ? weg(OHNE + id) : setzen([...drin(), id]));
+  // NICHT für eine Person ergibt nur Sinn, wenn ein Team gewählt ist, aus dem sie herausfällt (05.12.2026: allein durchgestrichen hieß es nichts)
+  const nichtMoeglich = () => !!p.teams && teile().teams.length > 0;
+  const wenigeKlick = (id: string) => (drin().has(id) ? (nichtMoeglich() ? nicht(id) : weg(id)) : teile().ohne.includes(id) ? weg(OHNE + id) : setzen([...drin(), id]));
   const chip = (x: string, titel: string, istNicht: boolean) => <span class="personenwahl-chip" classList={{ nicht: istNicht }}>
-    <button type="button" role="checkbox" aria-checked={istNicht ? 'mixed' : 'true'} class="aktiv" disabled={p.gesperrt || !p.teams}
+    <button type="button" role="checkbox" aria-checked={istNicht ? 'mixed' : 'true'} class="aktiv" disabled={p.gesperrt || !p.teams || (!istNicht && !x.startsWith(TEAM) && !nichtMoeglich())}
       title={istNicht ? 'NICHT – Klick: wieder gemeint' : 'Klick: NICHT (durchgestrichen)'} onClick={() => nicht(x)}>{titel}</button>
     <button type="button" class="personenwahl-weg" disabled={p.gesperrt} aria-label={`${titel} herausnehmen`} title="Herausnehmen" onClick={() => weg(istNicht ? OHNE + x : x)}>✕</button>
   </span>;
@@ -69,7 +71,7 @@ export function PersonenWahl(p: { id: string; titel: string; wert: string; gespe
     <div class="auswahl personenwahl" classList={{ klein: !!p.klein }} role="group" id={p.id} aria-label={p.titel}>
       <Show when={viele()} fallback={<For each={leute()}>{(o) => <button type="button" role="checkbox" aria-checked={drin().has(o.wert) ? 'true' : teile().ohne.includes(o.wert) ? 'mixed' : 'false'}
         classList={{ aktiv: drin().has(o.wert) || teile().ohne.includes(o.wert), nicht: teile().ohne.includes(o.wert) }} disabled={p.gesperrt}
-        title={p.teams ? 'Klick: gewählt → NICHT (durchgestrichen) → nicht gewählt' : undefined} onClick={() => wenigeKlick(o.wert)}>{o.titel}</button>}</For>}>
+        title={nichtMoeglich() ? 'Klick: gewählt → NICHT (durchgestrichen) → nicht gewählt' : undefined} onClick={() => wenigeKlick(o.wert)}>{o.titel}</button>}</For>}>
         <For each={leute().filter((o) => drin().has(o.wert))}>{(o) => chip(o.wert, o.titel, false)}</For>
         <For each={nichtPersonen()}>{(id) => chip(id, verweisname('benutzer', id), true)}</For>
       </Show>
