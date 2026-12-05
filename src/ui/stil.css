@@ -2933,6 +2933,8 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .ao-zeile.erledigt .ao-haken { background: var(--ok, #2e7d32); border-color: var(--ok, #2e7d32); }
 .ao-zwei.ao-je-projekt { grid-template-columns: var(--vorschlag-b, 360px) auto minmax(0, 1fr); gap: calc(4 * var(--px)); }   /* Breite der Vorschläge ziehbar (Griff dezent dazwischen) */
 @media (max-width: 900px) { .ao-zwei.ao-je-projekt { grid-template-columns: minmax(0, 1fr); } .ao-zwei .griff-trenner { display: none; } }
+/* jede Spalte rollt für sich (05.12.2026) – die Köpfe bleiben stehen; schmal untereinander rollt die ganze Seite */
+@media (min-width: 901px) { .alles-offen { overflow: hidden; } .ao-zwei { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); } .ao-spalte { max-height: 100%; min-height: 0; } .ao-spalte > :is(.ao-liste, .ao-kaesten) { flex: 1 1 auto; min-height: 0; overflow-y: auto; } }
 .ao-zeile.kompakt { padding-top: calc(2 * var(--px)); padding-bottom: calc(2 * var(--px)); align-items: center; font-size: .92em; }
 .ao-zeile.kompakt .ao-titel { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; display: block; }
 .ao-kaesten { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(260 * var(--px)), 1fr)); gap: calc(10 * var(--px)); align-items: start; }
