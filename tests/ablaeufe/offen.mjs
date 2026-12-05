@@ -65,10 +65,10 @@ const firma = (await S()).kontakt.find((x) => !x.geloescht);
 await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('bericht_eintrag', 'anlegen', crypto.randomUUID(), { projekt: pr.id, bericht: b, art: 'anwesend', firma: firma.id, nicht_da: true })] } }); await a.waitForTimeout(700);
 ok(await liste.locator('.ao-zeile').filter({ hasText: '1 Tag nicht da' }).count() === 1, 'Termin: Firma nicht da steht da');
 const rg = ((await S()).zutun_regel ?? []), rgl = (k) => rg.find((x) => x.werte.regel === k);
-ok(rg.length >= 15 && rgl('termine')?.werte.an === true && rgl('terminruege')?.werte.wert === 5 && rgl('vergabe')?.werte.an === false, 'Zu-tun-Regeln ab Werk (wie bisher): Termine an, Terminrüge ab 5 AT, Vergabe aus');
-await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('zutun_regel', 'aendern', rgl('termine').id, { an: false })] } }); await a.waitForTimeout(700);
+ok(rg.length >= 15 && rgl('termine')?.werte.wie === 'meldung' && rgl('terminruege')?.werte.wert === 5 && rgl('vergabe')?.werte.wie === 'aus', 'Zu-tun-Regeln ab Werk (wie bisher): Termine an, Terminrüge ab 5 AT, Vergabe aus');
+await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('zutun_regel', 'aendern', rgl('termine').id, { wie: 'aus' })] } }); await a.waitForTimeout(700);
 ok(await liste.locator('.ao-zeile').filter({ hasText: 'nicht da' }).count() === 0, 'Regel „Firma erwartet, nicht da“ aus: weg');
-await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('zutun_regel', 'aendern', rgl('termine').id, { an: true })] } }); await a.waitForTimeout(500);
+await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('zutun_regel', 'aendern', rgl('termine').id, { wie: 'liste' })] } }); await a.waitForTimeout(500);
 // Klick auf den Mangel: rechts die Karte des Eintrags
 // die Liste rollt in der Mitte (Fehler 05.12.2026: ließ sich nicht nach unten rollen) – jede Spalte für sich (Wunsch 05.12.2026)
 ok(await a.locator('.alles-offen').evaluate((e) => e.getBoundingClientRect().bottom <= e.closest('.platz-mitte').getBoundingClientRect().bottom + 1
@@ -214,7 +214,7 @@ await liste.locator('.ao-zeile').filter({ hasText: 'nicht da' }).click({ button:
 const km = a.locator('.kontextmenue');
 ok(await km.getByRole('menuitem', { name: 'Diese Art nicht mehr zeigen' }).count() === 1 && await km.getByRole('menuitem').count() <= 9, 'Kontextmenü am Hinweis: öffnen, später, ausblenden, diese Art nicht mehr zeigen');
 await km.getByRole('menuitem', { name: 'Diese Art nicht mehr zeigen' }).click(); await a.waitForTimeout(500);
-ok(await liste.locator('.ao-zeile').filter({ hasText: 'nicht da' }).count() === 0 && ((await S()).zutun_eigen ?? []).some((x) => x.werte.regel === 'termine' && x.werte.an === false), 'ein Klick: die Art ist für mich aus (Büro-Regel bleibt an)');
+ok(await liste.locator('.ao-zeile').filter({ hasText: 'nicht da' }).count() === 0 && ((await S()).zutun_eigen ?? []).some((x) => x.werte.regel === 'termine' && x.werte.wie === 'aus'), 'ein Klick: die Art ist für mich aus (Büro-Regel bleibt an)');
 // ⚙ in Post & Vorgänge → Verwaltung → Meldungen: Notbremse, Bündeln, alle Arten mit Zähler, Erinnerungen aus dem Bauzeitenplan
 await a.locator('.kopf').getByRole('button', { name: 'Einstellungen' }).click(); await a.waitForTimeout(600);
 const mb = a.locator('.platz-mitte .meldungen');

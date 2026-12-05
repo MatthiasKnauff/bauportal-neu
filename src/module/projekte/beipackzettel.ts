@@ -96,10 +96,29 @@ export const projektMitglied: ObjektModell = {
   titelMehrzahl: 'Projektmitglieder',
   anzeigeFeld: 'benutzer',
   projektFeld: 'projekt',
-  rechte: { lesen: ALLE, schreiben: ['bueroleitung'], loeschen: ['bueroleitung'] },
+  rechte: { lesen: ALLE, schreiben: ['bueroleitung', 'teamleitung'], loeschen: ['bueroleitung', 'teamleitung'] },
   felder: [
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
     { name: 'benutzer', titel: 'Benutzer', art: 'verweis', ziel: 'benutzer', pflicht: true },
+    // über ein Projektteam beteiligt (05.12.2026): der Server legt diese Einträge an und nimmt sie weg (server/teams.ts) – leer: einzeln Mitglied
+    { name: 'team', titel: 'über Team', art: 'verweis', ziel: 'projektteam' },
+  ],
+};
+
+/** Projektteams (05.12.2026): Leitung und Mitglieder sind an allen Projekten des Teams beteiligt – sehen sie und bekommen ihre
+ *  Benachrichtigungen. Zugeordnet von beiden Seiten: am Team die Projekte, am Projekt (Wer arbeitet mit) die Teams – gespeichert ist es einmal, am Team. */
+export const projektteam: ObjektModell = {
+  name: 'projektteam',
+  titel: 'Projektteam',
+  titelMehrzahl: 'Projektteams',
+  anzeigeFeld: 'name',
+  rechte: { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'teamleitung'], loeschen: ['bueroleitung', 'teamleitung'] },
+  felder: [
+    { name: 'name', titel: 'Name', art: 'text', pflicht: true, inListe: true, breite: 220 },
+    { name: 'leitung', titel: 'Teamleitung', art: 'verweis', ziel: 'benutzer', inListe: true, breite: 160 },
+    { name: 'mitglieder', titel: 'Mitglieder', art: 'mehrfach', ziel: 'benutzer', inListe: true, breite: 260 },
+    { name: 'projekte', titel: 'Projekte', art: 'mehrfach', ziel: 'projekt', inListe: true, breite: 260 },
+    { name: 'notiz', titel: 'Notiz', art: 'langtext' },
   ],
 };
 
@@ -175,6 +194,6 @@ export const projekte: Beipackzettel = {
   version: '0.1.0',
   beschreibung: 'Projekte und wer daran mitarbeitet. Daran hängen später Bautagebuch, Termine und Kosten.',
   braucht: ['verwaltung', 'adressen'],
-  objekte: [projekt, projektMitglied, projektKontakt, projektMerker, version, freigabe],
+  objekte: [projekt, projektMitglied, projektteam, projektKontakt, projektMerker, version, freigabe],
   ansichten: [],   // Projekte stehen wie im bisherigen Bauportal in der Verwaltung (Büro → Projekte), gewählt wird oben in der Kopfleiste
 };

@@ -1,5 +1,5 @@
 // Windows-Benachrichtigungen über den Browser (Edge, Chrome – Wunsch 05.12.2026): auf diesem Gerät eingeschaltet, meldet das Bauportal
-// neue Vorschläge in „Alles offen“ und To-dos, die heute fällig werden – gebündelt (höchstens eine Meldung je 5 Minuten) und nur, solange
+// neue Punkte der Arten, die auf „Meldung“ stehen (Verwaltung → Meldungen), in „Alles offen“ und To-dos, die heute fällig werden – gebündelt (höchstens eine Meldung je 5 Minuten) und nur, solange
 // ein Fenster des Bauportals offen ist. Was schon gemeldet wurde, merkt sich das Gerät; nach dem Einschalten zählt erst, was danach kommt.
 // Klick auf die Meldung holt das Fenster nach vorn und öffnet „Alles offen“. Schon gemeldete Schlüssel merkt sich das Gerät (höchstens 2000).
 import { Kartenrahmen } from './baukasten/kartenrahmen';
@@ -7,7 +7,8 @@ import { FeldEingabe } from './baukasten/feld';
 import { Show, createSignal, onCleanup, type JSX } from 'solid-js';
 import { holen, merken } from './unterbau/speicher';
 import { hinweis } from './unterbau/meldungen';
-import { offenePunkte } from './allesoffen';
+import { meineRegeln, offenePunkte, projektStufe } from './allesoffen';
+import { punktWie } from '../module/post/zutun';
 import { teilen } from '../module/post/todo';
 import { lebende } from './unterbau/abgleich';
 import { appOeffnen } from './sprung';
@@ -51,7 +52,11 @@ async function pushAbgleichen(ja: boolean): Promise<boolean> {
 
 /** Was gemeldet werden könnte: Vorschläge und heute fällige To-dos – je ein Schlüssel. */
 function kandidaten() {
-  const { vorschlaege, todos } = teilen(offenePunkte(null), lebende('aufgabe'));
+  const alle = offenePunkte(null), aufgaben = lebende('aufgabe'), rg = meineRegeln();
+  const { vorschlaege: v, todos } = teilen(alle, aufgaben);
+  // je Art „Meldung“ (05.12.2026) – mit Regler je Projekt und „nur meine To-dos“ (die übernommenen Vorschläge stehen nicht mehr links)
+  const uebernommen = new Set(alle.map((x) => x.key).filter((k) => !v.some((y) => y.key === k)));
+  const vorschlaege = alle.filter((x) => x.ziel.objekt !== 'aufgabe' && punktWie(x, rg, { stufe: projektStufe, uebernommen }) === 'meldung');
   const heute = heuteIso();
   return [...vorschlaege.map((x) => ({ k: x.key, t: x.titel })), ...todos.filter((x) => x.art !== 'warte' && x.faellig && x.faellig <= heute).map((x) => ({ k: `f:${x.key}:${heute}`, t: `Fällig: ${x.titel}` }))];
 }

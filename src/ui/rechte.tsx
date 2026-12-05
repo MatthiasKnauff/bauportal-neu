@@ -10,7 +10,7 @@ import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Bereich, Beipackzettel } from '../kern/modul';
 import type { ObjektModell, Rechtart } from '../kern/modell';
-import { ADMIN_ROLLE, ROLLEN } from '../kern/rechte';
+import { ADMIN_ROLLE, ROLLEN, rolleIn } from '../kern/rechte';
 import { ausfuehrenMehrere, gemerkt, lebende, sicht } from './unterbau/abgleich';
 import { istAdmin, modell, neueKennung, zustand } from './unterbau/api';
 import { Dialog } from './baukasten/dialog';
@@ -59,7 +59,7 @@ const objekteDer = (m: Beipackzettel) => m.objekte.filter((o) => !NUR_ADMIN.has(
 /** „an“: wie ab Werk für die Rolle (Beipackzettel); für eigene Rollen und wo die Rolle ab Werk nichts ändert: ändern und löschen, was überhaupt jemand darf. */
 function anStand(w: Wer, m: Beipackzettel, o: ObjektModell): Stand {
   const k = String(sicht.rolle?.[w.rolle]?.werte.kennung ?? '');
-  if (k && objekteDer(m).some((x) => x.rechte.schreiben.includes(k))) return { lesen: true, schreiben: o.rechte.schreiben.includes(k), loeschen: o.rechte.loeschen.includes(k) };
+  if (k && objekteDer(m).some((x) => rolleIn(x.rechte.schreiben, k))) return { lesen: true, schreiben: rolleIn(o.rechte.schreiben, k), loeschen: rolleIn(o.rechte.loeschen, k) };
   return { lesen: true, schreiben: o.rechte.schreiben.length > 0, loeschen: o.rechte.loeschen.length > 0 };
 }
 /** an: alles zu sehen, manches zu ändern · nur lesen: nichts zu ändern · aus: keine Kachel · angepasst: nicht alles zu sehen */

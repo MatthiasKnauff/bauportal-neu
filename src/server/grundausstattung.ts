@@ -5,7 +5,7 @@ import { HONORAR_EINSTELLUNG_ID } from '../module/honorar/beipackzettel';
 import { ARBEITSZEIT_AB_WERK } from '../module/zeiten/rechnen';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
-import { ROLLEN, rolleId } from '../kern/rechte';
+import { ROLLEN, rolleId, rolleIn } from '../kern/rechte';
 import { SYSTEM, tabelle, type Db } from './db';
 import { befehlAusfuehren, vorgangAusfuehren, ALLES_GESEHEN } from './protokoll';
 import type { Befehl } from '../kern/befehl';
@@ -57,11 +57,11 @@ export async function grundausstattung(db: Db, register: Modulregister): Promise
   };
   for (const r of ROLLEN) {
     if (r.name === 'admin') continue;   // darf immer alles
-    for (const m of register.alleModelle) await recht(r.name, m.name, { lesen: m.rechte.lesen.includes(r.name), schreiben: m.rechte.schreiben.includes(r.name), loeschen: m.rechte.loeschen.includes(r.name) });
+    for (const m of register.alleModelle) await recht(r.name, m.name, { lesen: rolleIn(m.rechte.lesen, r.name), schreiben: rolleIn(m.rechte.schreiben, r.name), loeschen: rolleIn(m.rechte.loeschen, r.name) });
     // Bereiche der Verwaltung: ab Werk „ändern“, wo die Rolle schon alle Objekte des Bereichs schreiben darf (z. B. Büroleitung: Büro), sonst –
     for (const b of register.bereiche) {
       const o = (b.objekte ?? []).map((n) => register.modell(n)!);
-      const aendern = o.length > 0 && o.every((m) => m.rechte.schreiben.includes(r.name));
+      const aendern = o.length > 0 && o.every((m) => rolleIn(m.rechte.schreiben, r.name));
       await recht(r.name, `bereich:${b.id}`, { lesen: aendern, schreiben: aendern, loeschen: false });
     }
     for (const z of register.module) await recht(r.name, `app:${z.id}`, { lesen: true, schreiben: false, loeschen: false });   // Kachel: ab Werk an
@@ -95,8 +95,12 @@ export async function grundausstattung(db: Db, register: Modulregister): Promise
     const id = festeKennung(`zutun:${r.key}`);
     if ((await db.query('select 1 from o_zutun_regel where id = $1', [id])).rowCount) continue;
     const frueher = r.key === 'termine' ? { an: pe?.zutun_termine } : r.key === 'terminruege' ? { an: pe?.zutun_verzug, wert: pe?.verzug_ab == null ? undefined : Number(pe.verzug_ab) } : {};
-    await system('zutun_regel', id, { regel: r.key, an: typeof frueher.an === 'boolean' ? frueher.an : r.an, wert: 'wert' in frueher && frueher.wert != null ? frueher.wert : r.schwelle?.wert ?? null, projekte: 'alle' });
+    const an = typeof frueher.an === 'boolean' ? frueher.an : r.an;
+    await system('zutun_regel', id, { regel: r.key, wie: an ? 'meldung' : 'aus', wert: 'wert' in frueher && frueher.wert != null ? frueher.wert : r.schwelle?.wert ?? null, projekte: 'alle' });
   }
+  // „an“ wird „wie“ (05.12.2026): an → Meldung (wie bisher: die Windows-Meldung schaltet jede:r je Gerät ein), aus → aus – einmal
+  for (const z of (await db.query("select id, an from o_zutun_regel where coalesce(wie, '') = '' and not geloescht")).rows)
+    await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'zutun_regel', art: 'aendern', objektId: String(z.id), werte: { wie: z.an === true ? 'meldung' : 'aus' }, gesehen: ALLES_GESEHEN });
   // Vorinstallierte Designs (die Farbschemen des bisherigen Bauportals): je einmal; was das Büro gelöscht oder geändert hat, bleibt so
   for (const v of VORINSTALLIERT) {
     const id = festeKennung(`design:${v.schluessel}`);

@@ -38,23 +38,57 @@ export const ZUTUN_REGELN: Regel[] = [
 ];
 const R = new Map(ZUTUN_REGELN.map((r) => [r.key, r]));
 
-export interface RegelStand { key: string; an: boolean; wert: number | null; fuer: string[]; projekte: 'meine' | 'alle'; eigen: boolean }
+export type Wie = 'aus' | 'liste' | 'meldung' | 'mail';
+const WIE: Wie[] = ['aus', 'liste', 'meldung', 'mail'];
+/** wie: aus · nur Liste · Meldung (Windows über Edge) · Mail – Meldung und Mail stehen zusätzlich in der Liste (Entscheidung 05.12.2026).
+ *  umfang: Meldung/Mail zu allen Ereignissen der Art oder nur zu den übernommenen (meine To-dos). an = wie ≠ aus. */
+export interface RegelStand { key: string; an: boolean; wie: Wie; umfang: 'alle' | 'todos'; wert: number | null; fuer: string[]; projekte: 'meine' | 'alle'; eigen: boolean }
 type Z = { id: string; werte: Werte };
 const zahl = (x: unknown) => (x == null || x === '' || !Number.isFinite(Number(x)) ? null : Math.max(0, Math.min(365, Math.round(Number(x)))));
+const wieAus = (w: Werte): Wie | null => (WIE.includes(w.wie as Wie) ? w.wie as Wie : typeof w.an === 'boolean' ? (w.an ? 'liste' : 'aus') : null);
+const liste = (x: unknown) => String(x ?? '').split(',').filter(Boolean);
+/** Für wen: Personen, dazu Leitung und Mitglieder der Teams und alle mit einer der Rollen – leer heißt alle Beteiligten. */
+export function fuerAufloesen(w: Werte, k: { teams: Z[]; benutzer: Z[] }): string[] {
+  const t = new Set(liste(w.fuer_teams)), r = new Set(liste(w.fuer_rollen));
+  return [...new Set([...liste(w.fuer),
+    ...k.teams.filter((x) => t.has(x.id)).flatMap((x) => [String(x.werte.leitung ?? ''), ...liste(x.werte.mitglieder)]).filter(Boolean),
+    ...k.benutzer.filter((b) => r.has(String(b.werte.rolle ?? ''))).map((b) => b.id)])];
+}
 
-/** Regeln, wie sie für mich gelten (ab Werk alle Projekte, die ich sehe – wie in „Alles offen“ bisher; „meine“ = Mitglied): ab Werk ← Büro (zutun_regel) ← eigene Abweichung (zutun_eigen, nur meine). Eigenes „an“ gilt auch,
- *  wenn die Regel im Büro aus ist oder für andere eingestellt ist (wie bisher). */
-export function regelnFuer(buero: Z[], eigene: Z[]): Record<string, RegelStand> {
+/** Regeln, wie sie für mich gelten (ab Werk alle Projekte, die ich sehe – wie in „Alles offen“ bisher; „meine“ = Mitglied): ab Werk ← Büro (zutun_regel) ← eigene Abweichung (zutun_eigen, nur meine). Eigenes „wie“ gilt auch,
+ *  wenn die Regel im Büro aus ist oder für andere eingestellt ist (wie bisher). Ab Werk: was an ist, als Meldung (die Windows-Meldung schaltet jede:r je Gerät selbst ein). */
+export function regelnFuer(buero: Z[], eigene: Z[], k: { teams: Z[]; benutzer: Z[] } = { teams: [], benutzer: [] }): Record<string, RegelStand> {
   const b = new Map(buero.map((z) => [String(z.werte.regel), z.werte])), e = new Map(eigene.map((z) => [String(z.werte.regel), z.werte]));
   return Object.fromEntries(ZUTUN_REGELN.map((r) => {
     const w = b.get(r.key) ?? {}, x = e.get(r.key) ?? {};
-    const s: RegelStand = { key: r.key, an: typeof w.an === 'boolean' ? w.an : r.an, wert: r.schwelle ? (zahl(w.wert) ?? r.schwelle.wert) : null,
-      fuer: String(w.fuer ?? '').split(',').filter(Boolean), projekte: w.projekte === 'meine' ? 'meine' : 'alle', eigen: false };
-    if (typeof x.an === 'boolean') { s.an = x.an; if (x.an) s.fuer = []; s.eigen = true; }
+    const wie = wieAus(w) ?? (r.an ? 'meldung' : 'aus');
+    const s: RegelStand = { key: r.key, an: wie !== 'aus', wie, umfang: w.umfang === 'todos' ? 'todos' : 'alle', wert: r.schwelle ? (zahl(w.wert) ?? r.schwelle.wert) : null,
+      fuer: fuerAufloesen(w, k), projekte: w.projekte === 'meine' ? 'meine' : 'alle', eigen: false };
+    const xw = wieAus(x);
+    if (xw) { s.wie = xw; s.an = xw !== 'aus'; if (s.an) s.fuer = []; s.eigen = true; }
+    if (x.umfang === 'alle' || x.umfang === 'todos') { s.umfang = x.umfang; s.eigen = true; }
     if (r.schwelle && zahl(x.wert) != null) { s.wert = zahl(x.wert); s.eigen = true; }
     if (x.projekte === 'alle' || x.projekte === 'meine') { s.projekte = x.projekte; s.eigen = true; }
     return [r.key, s];
   }));
+}
+
+/** Der Regler je Projekt (lauter · leiser · aus) auf ein „wie“: lauter hebt die Liste zur Meldung, leiser senkt Meldung und Mail zur Liste, aus nimmt alles weg. */
+export function projektWie(wie: Wie, stufe: string): Wie {
+  if (wie === 'aus' || stufe === 'aus') return 'aus';
+  if (stufe === 'lauter' && wie === 'liste') return 'meldung';
+  if (stufe === 'leiser' && (wie === 'meldung' || wie === 'mail')) return 'liste';
+  return wie;
+}
+
+/** Wie ein Punkt mich erreicht (für Meldung und Mail): Regel, Projekt-Regler, Umfang. Eigene To-dos ohne Regel: als Meldung (fällig). */
+export function punktWie(p: OffenPunkt, rg: Record<string, RegelStand>, o: { stufe: (projekt: string) => string; uebernommen: Set<string> }): Wie {
+  const s = p.regel ? rg[p.regel] : undefined;
+  const stufe = p.projekt ? o.stufe(p.projekt) : '';
+  if (!s) return projektWie('meldung', stufe);
+  const w = projektWie(s.wie, stufe);
+  if ((w === 'meldung' || w === 'mail') && s.umfang === 'todos' && !o.uebernommen.has(p.key)) return 'liste';
+  return w;
 }
 
 /** Schwelle einer Regel für die Rechnung (z. B. Wochen vor Beginn) – ab Werk, wenn es die Regel nicht gibt. */
@@ -64,9 +98,10 @@ const plusTage = (iso: string, n: number) => datumPlus(iso.slice(0, 10), { tage:
 
 /** Was ich sehe: Regel an und für mich, Projekt passt (meine = Mitglied oder ohne Mitglieder), ab der Schwelle (Tage vorher),
  *  nicht ausgeblendet und nicht zurückgestellt. Punkte ohne Regel (eigene Aufgaben) bleiben immer. */
-export function anwenden(punkte: OffenPunkt[], rg: Record<string, RegelStand>, o: { ich: string; heute: string; meine: (projekt: string) => boolean; zustand: Z[] }): OffenPunkt[] {
+export function anwenden(punkte: OffenPunkt[], rg: Record<string, RegelStand>, o: { ich: string; heute: string; meine: (projekt: string) => boolean; zustand: Z[]; stufe?: (projekt: string) => string }): OffenPunkt[] {
   const z = new Map(o.zustand.map((x) => [String(x.werte.key), x.werte]));
   return punkte.filter((p) => {
+    if (p.projekt && o.stufe?.(p.projekt) === 'aus' && p.ziel.objekt !== 'aufgabe') return false;   // Projekt-Regler „aus“: nur die eigenen To-dos bleiben
     const s = p.regel ? rg[p.regel] : undefined;
     if (s) {
       if (!s.an || (s.fuer.length && !s.fuer.includes(o.ich))) return false;

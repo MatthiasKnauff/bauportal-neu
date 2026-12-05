@@ -49,14 +49,31 @@ export const POST_EINSTELLUNG_AB_WERK = { plan_erinnern: true, vorlauf: 7, lueck
 // Zu-tun-Regeln (wie bisher „automatische Aufgaben“, zutun.ts): je Regel eine Einstellung des Büros – an, für wen, welche Projekte,
 // Schwelle. Ab Werk angelegt (Grundausstattung); die Liste der Regeln steht im Programm.
 const REGEL_WAHL = ZUTUN_REGELN.map((r) => ({ wert: r.key, titel: r.titel }));
+export const WIE_WAHL = [{ wert: 'aus', titel: 'aus' }, { wert: 'liste', titel: 'nur Liste' }, { wert: 'meldung', titel: 'Meldung' }, { wert: 'mail', titel: 'Mail' }];
+export const UMFANG_WAHL = [{ wert: 'alle', titel: 'allen Ereignissen' }, { wert: 'todos', titel: 'meinen To-dos' }];
+/** Benachrichtigungen je Projekt (05.12.2026, ein Regler): lauter = was in der Liste steht, kommt mindestens als Meldung; leiser = höchstens Liste; aus = nichts aus diesem Projekt */
+export const PROJEKT_STUFEN = [{ wert: '', titel: 'wie eingestellt' }, { wert: 'lauter', titel: 'lauter' }, { wert: 'leiser', titel: 'leiser' }, { wert: 'aus', titel: 'aus' }];
+export const zutunProjekt: ObjektModell = {
+  name: 'zutun_projekt', titel: 'Benachrichtigungen im Projekt', titelMehrzahl: 'Benachrichtigungen je Projekt', anzeigeFeld: 'stufe', projektFeld: 'projekt',
+  rechte: { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'teamleitung'], loeschen: ['bueroleitung', 'teamleitung'] },
+  felder: [
+    { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
+    { name: 'stufe', titel: 'Benachrichtigungen in diesem Projekt', art: 'auswahl', optionen: PROJEKT_STUFEN },
+  ],
+};
 export const zutunRegel: ObjektModell = {
   name: 'zutun_regel', titel: 'Zu-tun-Regel', titelMehrzahl: 'Zu-tun-Regeln', anzeigeFeld: 'regel',
-  rechte: { lesen: OHNE_GAST, schreiben: ['bueroleitung'], loeschen: [] },
+  rechte: { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'teamleitung'], loeschen: [] },
   felder: [
     { name: 'regel', titel: 'Regel', art: 'auswahl', optionen: REGEL_WAHL, pflicht: true, inListe: true, breite: 280 },
-    { name: 'an', titel: 'an', art: 'ja_nein', inListe: true, breite: 60 },
+    // wie (05.12.2026): aus · nur Liste („Alles offen“) · Meldung (dazu Windows-Meldung über Edge) · Mail (dazu eine Mail) – ersetzt „an“
+    { name: 'wie', titel: 'Wie', art: 'auswahl', optionen: WIE_WAHL, inListe: true, breite: 220 },
+    { name: 'an', titel: 'an (bis 05.12.2026)', art: 'ja_nein', verborgen: true },
+    { name: 'umfang', titel: 'Meldung/Mail zu', art: 'auswahl', optionen: UMFANG_WAHL, inListe: true, breite: 200 },
     { name: 'wert', titel: 'Schwelle', art: 'zahl', inListe: true, breite: 90 },
-    { name: 'fuer', titel: 'für (leer: alle)', art: 'mehrfach', ziel: 'benutzer', inListe: true, breite: 220 },
+    { name: 'fuer', titel: 'für (leer: alle Beteiligten)', art: 'mehrfach', ziel: 'benutzer', inListe: true, breite: 220 },
+    { name: 'fuer_teams', titel: 'für Teams', art: 'mehrfach', ziel: 'projektteam' },
+    { name: 'fuer_rollen', titel: 'für Rollen', art: 'mehrfach', ziel: 'rolle' },
     { name: 'projekte', titel: 'Projekte', art: 'auswahl', inListe: true, breite: 150, optionen: [{ wert: 'meine', titel: 'meine (Mitglied)' }, { wert: 'alle', titel: 'alle, die ich sehe' }] },
   ],
 };
@@ -67,7 +84,9 @@ export const zutunEigen: ObjektModell = {
   felder: [
     { name: 'benutzer', titel: 'Für', art: 'verweis', ziel: 'benutzer', pflicht: true, verborgen: true },
     { name: 'regel', titel: 'Regel', art: 'auswahl', optionen: REGEL_WAHL, pflicht: true },
-    { name: 'an', titel: 'an (leer: wie im Büro)', art: 'ja_nein' },
+    { name: 'an', titel: 'an (bis 05.12.2026)', art: 'ja_nein', verborgen: true },
+    { name: 'wie', titel: 'Wie (leer: wie im Büro)', art: 'auswahl', optionen: [{ wert: '', titel: 'wie im Büro' }, ...WIE_WAHL] },
+    { name: 'umfang', titel: 'Meldung/Mail zu (leer: wie im Büro)', art: 'auswahl', optionen: [{ wert: '', titel: 'wie im Büro' }, ...UMFANG_WAHL] },
     { name: 'wert', titel: 'Schwelle (leer: wie im Büro)', art: 'zahl' },
     { name: 'projekte', titel: 'Projekte', art: 'auswahl', optionen: [{ wert: '', titel: 'wie im Büro' }, { wert: 'meine', titel: 'meine' }, { wert: 'alle', titel: 'alle' }] },
   ],
@@ -118,7 +137,7 @@ export const aufgabe: ObjektModell = {
   felder: [
     { name: 'titel', titel: 'Was ist zu tun?', art: 'text', pflicht: true, inListe: true, breite: 360, gruppe: 'Aufgabe' },
     { name: 'faellig', titel: 'Fällig am', art: 'datum', inListe: true, breite: 110, kartenBreite: 3, gruppe: 'Aufgabe',
-      datumVorschlaege: [{ titel: 'Heute', tage: 0 }, { titel: 'Morgen', tage: 1 }, { titel: '+1 Woche', wochen: 1 }] },
+      datumVorschlaege: [{ titel: 'Morgen', tage: 1 }, { titel: '+1 Woche', wochen: 1 }, { titel: '+2 Wochen', wochen: 2 }] },
     { name: 'erledigt', titel: 'Erledigt', art: 'ja_nein', inListe: true, breite: 90, kartenBreite: 3, gruppe: 'Aufgabe' },
     { name: 'erledigt_am', titel: 'Erledigt am', art: 'datum', verborgen: true },   // führt das Programm (Regel in server/erinnerung.ts)
     // wie bisher: wann die Erinnerung per Mail kommt (an alle, für die sie ist) – leer: am Fälligkeitstag
@@ -169,7 +188,7 @@ export const post: Beipackzettel = {
   beschreibung: 'Vorgänge auf der Baustelle festhalten (Telefonat, Gespräch, Anordnung, Behinderung, Bedenken, Begehung …), als PDF an die Firma und im Verlauf je Projekt und Kontakt.',
   braucht: ['projekte', 'adressen', 'dateien'],
   handy: 'voll',
-  objekte: [aufgabe, postvorgang, abnahme, abnahme_mangel, postEinstellung, eingang, zutunRegel, zutunEigen, zutunZustand],
+  objekte: [aufgabe, postvorgang, abnahme, abnahme_mangel, postEinstellung, eingang, zutunRegel, zutunEigen, zutunZustand, zutunProjekt],
   // Posteingang je Person (Mein Konto): wann abgerufen wird, wie lange eine Mail in „Alles offen“ steht; der Stand setzt der Abruf
   ergaenzt: [{ objekt: 'benutzer', felder: [
     { name: 'eingang_rhythmus', titel: 'Postfach lesen', art: 'auswahl', alsListe: true, optionen: RHYTHMEN, gruppe: 'Posteingang' },

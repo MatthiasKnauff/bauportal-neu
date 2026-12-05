@@ -21,6 +21,9 @@ ok(z.y > app.y && z.x < 760, '„Zu tun“ unter den Kacheln, links');
 ok(Math.abs(app.height - 64) <= 1, 'Kachel eine Zeile hoch (64 px)');
 ok(await teil('w:bauzeit').locator('.bz-z').count() > 0 || /noch keinen Bauzeitenplan|nichts geplant/.test(await teil('w:bauzeit').innerText()), 'Bauzeitenplan: Leistungen der nächsten drei Wochen als Balken (oder der Hinweis, dass es noch keinen gibt)');
 ok(/Heute( seit \d\d:\d\d| abwesend)?( · \d+:\d\d von \d+:\d\d h)?/.test(await teil('w:zutun').locator('.zutun-heute').innerText().catch(() => '')), 'Zu tun: Stand der Zeiten heute oben (wie bisher)');
+// ＋ an „Meine To-dos“ (05.12.2026): das kleine Fenster „Neue To-do“ mit Projektwahl
+await teil('w:zutun').getByRole('button', { name: 'Neue To-do', exact: true }).click();
+{ const d = a.getByRole('dialog', { name: 'Neue To-do' }); ok(await d.count() === 1 && await d.locator('.auswahlliste-knopf').count() >= 1, 'Zu tun: ＋ öffnet „Neue To-do“ mit Projektwahl'); await d.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300); }
 { const k = await teil('w:kosten').innerText().catch(() => ''), h = await teil('w:honorar').innerText().catch(() => '');
   ok(/Schätzung LVs[\s\S]*Aufträge[\s\S]*mit Nachträgen[\s\S]*abgerechnet[\s\S]*noch offen/.test(k) || /Noch keine Kostenermittlung/.test(k), 'Kostenstand wie bisher: Schätzung, Aufträge, mit Nachträgen, abgerechnet, noch offen – ' + k.slice(0, 80));
   ok(/Honorar netto[\s\S]*Aufwand/.test(h) || /Noch kein Honorarauftrag/.test(h), 'Honorarstand wie bisher: je Auftrag Honorar und Aufwand – ' + h.slice(0, 80)); }

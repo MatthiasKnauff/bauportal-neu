@@ -41,7 +41,9 @@ import { POST_EINSTELLUNG_ID } from '../module/post/beipackzettel';
 
 
 /** Die Zu-tun-Regeln, wie sie für mich gelten (Büro, dann meine Abweichungen). */
-export const meineRegeln = () => regelnFuer(lebende('zutun_regel'), lebende('zutun_eigen').filter((x) => x.werte.benutzer === ich().id));
+export const meineRegeln = () => regelnFuer(lebende('zutun_regel'), lebende('zutun_eigen').filter((x) => x.werte.benutzer === ich().id), { teams: lebende('projektteam'), benutzer: lebende('benutzer') });
+/** Regler je Projekt (lauter · leiser · aus), leer: wie eingestellt */
+export const projektStufe = (projekt: string) => String(lebende('zutun_projekt').find((z) => z.werte.projekt === projekt)?.werte.stufe ?? '');
 
 /** Alle offenen Punkte, die ich sehen darf – nach den Zu-tun-Regeln, ohne Zurückgestelltes; auf Wunsch nur eines Projekts.
  *  Verzug, Leistungen und laufende Firmen kommen aus den gültigen Bauzeitenplänen. „roh“: so, als wären alle Regeln an und nichts
@@ -101,7 +103,7 @@ export function offenePunkte(projekt?: string | null, roh = false): OffenPunkt[]
     vordrucke: projekt || !darf('vordruck', 'schreiben') ? [] : lebende('vordruck').filter((v) => ['neu', 'geaendert', 'entfallen'].includes(String(v.werte.abgleich ?? ''))).map((v) => ({ id: v.id, titel: `${v.werte.nr ? `Anlage ${String(v.werte.nr)} ` : ''}${String(v.werte.titel ?? '')}`.trim(), abgleich: String(v.werte.abgleich) })),
     wiki: projekt || !darf('wiki_pruefung', 'schreiben') ? [] : lebende('wiki_eintrag').filter((w) => !wikiStand(w, lebende('wiki_pruefung')).geprueft).map((w) => ({ id: w.id, titel: String(w.werte.titel ?? '') })) });
   if (roh) return punkte;
-  return anwenden(punkte, rg, { ich: ich().id, heute: heute(), meine: (pr) => meine.has(pr) || !mitMitgliedern.has(pr), zustand: lebende('zutun_zustand').filter((x) => x.werte.benutzer === ich().id) });
+  return anwenden(punkte, rg, { ich: ich().id, heute: heute(), meine: (pr) => meine.has(pr) || !mitMitgliedern.has(pr), zustand: lebende('zutun_zustand').filter((x) => x.werte.benutzer === ich().id), stufe: projektStufe });
 }
 
 /** Eine Zu-tun-Regel nur für mich abweichend einstellen (Mein Konto → Meldungen, „Diese Art nicht mehr zeigen“). */
@@ -120,7 +122,7 @@ export function jeRegel(): Record<string, number> {
 export function artAus(x: OffenPunkt): void {
   const r = ZUTUN_REGELN.find((y) => y.key === x.regel);
   if (!r) return;
-  eigeneRegelSetzen(r.key, { an: false }, `Nicht mehr zeigen: ${r.titel}`);
+  eigeneRegelSetzen(r.key, { wie: 'aus', an: null }, `Nicht mehr zeigen: ${r.titel}`);
   setOffenWahl(null);
   hinweis(`„${r.titel}“ ist für dich aus – wieder an unter Mein Konto → Meldungen.`);
 }
@@ -141,18 +143,14 @@ function punktMenue(e: MouseEvent, x: OffenPunkt): void {
  *  kommt per Mail über die zentrale Versandstelle; Outlook & Co. zeigen sie als Termin zum Annehmen. */
 const kalenderZiel = (x: OffenPunkt): { objekt: string; id: string } | null =>
   x.faellig && x.haken && (x.haken.objekt === 'aufgabe' || x.haken.objekt === 'bericht_eintrag') && !x.haken.werte ? { objekt: x.haken.objekt, id: x.haken.id } : null;
-/** Knöpfe an der Karte (Aufgabe: Fälligkeit, Mangel/Weisung: Frist), wie bisher: „+1 Woche“, „+2 Wo.“ (vom Datum aus, ein vergangenes
- *  ab heute) und „In meinen Kalender“ – solange offen. */
+/** An der Karte (Aufgabe: Fälligkeit, Mangel/Weisung: Frist), wie bisher: „In meinen Kalender“ – solange offen und mit Datum.
+ *  „+1 Woche“ usw. stehen nur noch im Datumsfeld selbst (Vorschläge im Kalender) – vorher gab es sie doppelt (05.12.2026). */
 export const FristKnoepfe = (p: { objekt: string; z: Zeile; datum: string }) => {
   const wert = () => String(p.z.werte[p.datum] ?? '');
-  const plus = (tage: number) => { const ab = wert() && wert() > heute() ? wert() : heute(), d = new Date(`${ab}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + tage);
-    ausfuehren({ objekt: p.objekt, art: 'aendern', objektId: p.z.id, werte: { [p.datum]: d.toISOString().slice(0, 10) } }, `${modell(p.objekt).felder.find((f) => f.name === p.datum)?.titel ?? 'Frist'} + ${tage / 7} ${tage === 7 ? 'Woche' : 'Wochen'}`); };
-  return <Show when={p.z.werte.erledigt !== true && darf(p.objekt, 'schreiben')}>
+  return <Show when={p.z.werte.erledigt !== true && wert()}>
     <div class="reihe">
-      <button type="button" class="knopf klein" onClick={() => plus(7)}>+1 Woche</button>
-      <button type="button" class="knopf klein" onClick={() => plus(14)}>+2 Wo.</button>
-      <Show when={wert()}><button type="button" class="knopf klein" title="Als Termin in meinen Kalender (Einladung per E-Mail)"
-        onClick={() => inMeinenKalender({ objekt: p.objekt, id: p.z.id }, String(p.z.werte.titel ?? p.z.werte.text ?? '').split('\n')[0]!, String(p.z.werte.projekt ?? '') || null)}>📅 In meinen Kalender</button></Show>
+      <button type="button" class="knopf klein" title="Als Termin in meinen Kalender (Einladung per E-Mail)"
+        onClick={() => inMeinenKalender({ objekt: p.objekt, id: p.z.id }, String(p.z.werte.titel ?? p.z.werte.text ?? '').split('\n')[0]!, String(p.z.werte.projekt ?? '') || null)}>📅 In meinen Kalender</button>
     </div>
   </Show>;
 };
@@ -477,7 +475,9 @@ export function ZuTun(p: { onAlle: () => void; oben?: JSX.Element }): JSX.Elemen
         {p.oben}
         <div class="ao-liste zutun-todos" classList={{ ziel: ziel() }} role="list" aria-label="Meine To-dos"
           onDragOver={(e) => { if (e.dataTransfer?.types.includes('text/x-bp-offen')) { e.preventDefault(); setZiel(true); } }} onDragLeave={() => setZiel(false)} onDrop={fallen}>
-          <h3 class="ao-gruppe">Meine To-dos · {geteilt().todos.length}</h3>
+          {/* ＋ wie in „Alles offen“ (05.12.2026): kleines Fenster mit Projektwahl, das aktuelle vorgewählt */}
+          <h3 class="ao-gruppe">Meine To-dos · {geteilt().todos.length} <Show when={darf('aufgabe', 'schreiben')}><button type="button" class="ao-plus" title="Neue To-do" aria-label="Neue To-do"
+            onPointerDown={(e) => e.stopPropagation()} onClick={() => neueTodoOeffnen(projektId() ?? null)}><Zeichen name="neu" /></button></Show></h3>
           <For each={naechste(geteilt().todos, heute(), 5)} fallback={<p class="still-text">Keine – einen Vorschlag mit → oder per Drag & Drop hierher holen.</p>}>{(x) => <OffenZeile x={x} mitProjekt onKlick={() => punktOeffnen(x)} />}</For>
         </div>
         <Show when={geteilt().vorschlaege.length}>

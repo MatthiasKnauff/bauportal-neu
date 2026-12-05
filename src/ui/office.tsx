@@ -2,6 +2,9 @@
 // der Seite; gespeichert wird von selbst in dieselbe Datei, die vorige Fassung liegt unter „_Fassungen“ und lässt sich in der Karte
 // zurückholen. „＋ Neu“ legt im Ordner ein leeres Dokument, eine Tabelle, Präsentation, Zeichnung oder eine Kopie einer Büro-Vorlage an.
 // Server: server/office.ts. Der Editor (Collabora) läuft unter /office der eigenen Adresse.
+import type { Zeile } from '../kern/befehl';
+import type { ObjektModell } from '../kern/modell';
+import { Tabelle } from './baukasten/tabelle';
 import { ABLAGE_ID } from '../module/verwaltung/beipackzettel';
 import { Einzeln } from './meldungen';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
@@ -139,14 +142,19 @@ export function OfficeFassungen(p: { projekt: string; pfad: string; nachher: () 
 /** Verwaltung → Apps → Office (Wunsch 01.12.2026, kompakter 05.12.2026): in einem Satz, was Office kann; der Ordner der Büro-Vorlagen als
  *  Einstellung (dieselbe wie unter Ablage & Server) mit den Vorlagen darin; die Platzhalter als eine durchsuchbare Liste – Klick kopiert. */
 type Ph = { name: string; titel: string };
+const PLATZHALTER: ObjektModell = { name: 'office_platzhalter', titel: 'Platzhalter', titelMehrzahl: 'Platzhalter', anzeigeFeld: 'name', rechte: { lesen: [], schreiben: [], loeschen: [] }, felder: [
+  { name: 'name', titel: 'Platzhalter', art: 'text', inListe: true, breite: 260 }, { name: 'titel', titel: 'Bedeutung', art: 'text', inListe: true, breite: 420 },
+  { name: 'gruppe', titel: 'Gruppe', art: 'text', inListe: true, breite: 200 }] };
 export function OfficeEinstellungen() {
   const [v] = createResource(() => ruf<{ ordner: string; vorlagen: { name: string }[] }>('/api/office/vorlagen').catch((e: Error) => ({ ordner: '', vorlagen: [], fehler: e.message })));
   const [ph] = createResource(() => ruf<{ allgemein: Ph[]; projekt: Ph[]; verweise: { titel: string; felder: Ph[] }[]; buero: Ph[]; eigen: Ph[] }>('/api/office/platzhalter'));
-  const [suche, setSuche] = createSignal('');
+  const [filter, setFilter] = createSignal<Record<string, string>>({});
   const kopieren = (n: string) => void navigator.clipboard?.writeText(`{${n}}`).then(() => hinweis(`{${n}} kopiert – in die Vorlage einfügen.`));
   const alle = () => { const p = ph(); return p ? [...p.allgemein.map((x) => ({ ...x, gruppe: 'Allgemein' })), ...p.projekt.map((x) => ({ ...x, gruppe: 'Projekt' })),
     ...p.verweise.flatMap((g) => g.felder.map((x) => ({ ...x, gruppe: `Projekt → ${g.titel}` }))), ...p.buero.map((x) => ({ ...x, gruppe: 'Büro' })), ...p.eigen.map((x) => ({ ...x, gruppe: 'Eigene Variablen' }))] : []; };
-  const gezeigt = () => { const w = suche().toLocaleLowerCase('de').split(/\s+/).filter(Boolean); return alle().filter((x) => w.every((t) => `${x.name} ${x.titel} ${x.gruppe}`.toLocaleLowerCase('de').includes(t))); };
+  // als Tabelle wie überall (05.12.2026): Filterzeile je Spalte, Spaltenauswahl, Sortieren – Klick auf eine Zeile kopiert
+  const zeilen = () => alle().map((x) => ({ id: x.name, geloescht: false, werte: { name: `{${x.name}}`, titel: x.titel, gruppe: x.gruppe } })) as unknown as Zeile[];
+  const gezeigt = () => zeilen().filter((z) => Object.entries(filter()).every(([f, t]) => !t.trim() || String(z.werte[f] ?? '').toLocaleLowerCase('de').includes(t.trim().toLocaleLowerCase('de'))));
   return <Rahmen schluessel="verwaltung.app_office" inhalt={<section class="blatt frei">
     <Kartenrahmen label="Office" titel="Office">
       <p class="still-text">Word-, Excel- und PowerPoint-Dateien direkt im Bauportal öffnen und bearbeiten. Neue Dateien entstehen in jeder App mit Dateien über „Neu ▸ aus Vorlage“ – aus den Büro-Vorlagen, dazu „Kopfbogen“ und „Geschäftsbrief“ aus dem Briefbogen des Büros.</p>
@@ -159,11 +167,9 @@ export function OfficeEinstellungen() {
       </Kartenrahmen>
       <Kartenrahmen label="Platzhalter" titel="Platzhalter">
       <p class="still-text klein-text">In geschweiften Klammern in einer Vorlage – beim Anlegen setzt das Bauportal den Wert ein. Mehrere zur Wahl: {'{bauherr.name|projekt.bauherr}'} – der erste mit Wert. Klick kopiert.</p>
-      <input type="search" class="suche" placeholder="Platzhalter suchen, z. B. Bauherr, Datum, Adresse …" aria-label="Platzhalter suchen" value={suche()} onInput={(e) => setSuche(e.currentTarget.value)} />
-      <table class="office-platzhalter"><tbody><For each={gezeigt()}>{(x) => <tr>
-        <td><button type="button" class="knopf klein still" title="Kopieren" onClick={() => kopieren(x.name)}><code>{`{${x.name}}`}</code></button></td>
-        <td>{x.titel}</td><td class="still-text klein-text">{x.gruppe}</td></tr>}</For></tbody></table>
-      <Show when={ph() && !gezeigt().length}><p class="still-text">Kein Platzhalter passt.</p></Show>
+      <div class="office-platzhalter"><Tabelle modell={PLATZHALTER} zeilen={gezeigt()} gewaehlt={null} onWahl={(id) => { if (id) kopieren(id); }}
+        filter={filter()} onFilter={(f, t) => setFilter({ ...filter(), [f]: t })} filterWerte={(f) => zeilen().map((z) => String(z.werte[f.name] ?? ''))}
+        leer={ph() ? 'Kein Platzhalter passt.' : 'Wird gelesen …'} /></div>
     </Kartenrahmen>
   </section>} />;
 }

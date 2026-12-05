@@ -20,6 +20,8 @@ const EIGEN = '\u0000eigen';
 export const optionenFuer = (f: Feld, zusammenhang?: Werte) =>
   f.optionen!.filter((o) => !o.wenn || Object.entries(o.wenn).every(([k, l]) => l.includes(String(zusammenhang?.[k] ?? ''))));
 /** Optionen einer Mehrfach-Auswahl: fest aus dem Modell oder – mit „ziel“ – die Einträge des Ziels (z. B. Benutzer:innen); Gewähltes bleibt. */
+/** Ab so vielen Möglichkeiten zeigt „mehrfach“ nur die gewählten und eine Auswahl mit Suche zum Hinzufügen */
+const MEHRFACH_VIELE = 12;
 function mehrfachOptionen(f: Feld, wert: string): { wert: string; titel: string }[] {
   if (!f.ziel) return f.optionen!;
   const da = new Set(wert.split(',').filter(Boolean));
@@ -188,6 +190,16 @@ export function FeldEingabe(p: {
                 onClick={() => { if (wert() !== o.wert && !p.gesperrt) p.onWert(o.wert); }}><Show when={o.zeichen}><span class="auswahl-zeichen" aria-hidden="true">{o.zeichen}</span></Show><Show when={p.feld.alsFarben} fallback={o.titel}><span class="nur-vorlesen">{o.titel}</span></Show></button>
             )}</For>
           </div>
+        </Match>
+        <Match when={p.feld.art === 'mehrfach' && mehrfachOptionen(p.feld, text()).length > MEHRFACH_VIELE}>
+          {/* viele zur Wahl (z. B. 100 Mitarbeiter:innen, 05.12.2026): nur die gewählten als Knöpfe (Klick nimmt heraus), dazu „＋“ mit Suche */}
+          {(() => { const alle = () => mehrfachOptionen(p.feld, text()), drin = () => new Set(text().split(',').filter(Boolean));
+            return <div class="auswahl" classList={{ klein: !!p.knoepfeKlein }} role="group" id={id} aria-label={p.feld.titel}>
+              <For each={alle().filter((o) => drin().has(o.wert))}>{(o) => <button type="button" role="checkbox" aria-checked="true" class="aktiv" disabled={p.gesperrt} title="Herausnehmen"
+                onClick={() => p.onWert(text().split(',').filter((w) => w && w !== o.wert).join(','))}>{o.titel} ✕</button>}</For>
+              <Show when={!p.gesperrt}><Auswahlliste titel={`${p.feld.titel}: hinzufügen`} aussehen="chip" platzhalter="＋ …" wert={null} optionen={alle().filter((o) => !drin().has(o.wert))}
+                onWert={(w) => { if (w) p.onWert([...drin(), w].join(',')); }} /></Show>
+            </div>; })()}
         </Match>
         <Match when={p.feld.art === 'mehrfach'}>
           <div class="auswahl" classList={{ klein: !!p.knoepfeKlein }} role="group" id={id} aria-label={p.feld.titel}>

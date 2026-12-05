@@ -1,7 +1,8 @@
 // Ansichten der Module. Die Ansicht eines Objekts kommt von selbst (ObjektAnsicht: Baum, Tabelle, Detailkarte im Rahmen).
 // Hier steht nur, was ein Modul darüber hinaus zeigt – und was es an den Bausteinen über die Stellschrauben einstellt.
 import { VordruckQuellen } from './vordruckquellen';
-import type { Feld } from '../kern/modell';
+import type { Feld, Wert } from '../kern/modell';
+import { FeldEingabe } from './baukasten/feld';
 import { PositionKarte, preisHeute } from './positionkarte';
 import { raumbuchVorschlaege } from './raumbuch';
 import { ProjektFehlt } from './projektwahl';
@@ -144,19 +145,38 @@ function Mitglieder(p: { projekt: Zeile }) {
     else if (e.geloescht) ausfuehren({ ...kopf, art: 'wiederherstellen' }, `Mitglied ${wo} hinzufügen`);
     else ausfuehren({ ...kopf, art: 'loeschen' }, `Mitglied ${wo} entfernen`);
   };
+  // Teams (05.12.2026): gespeichert am Team (Projekte), hier von der anderen Seite zugeordnet – ihre Leute sind dann „über Team“ dabei
+  const teamsHier = () => lebende('projektteam').filter((t) => String(t.werte.projekte ?? '').split(',').includes(p.projekt.id)).map((t) => t.id).join(',');
+  const teamsSetzen = (w: Wert) => {
+    const soll = new Set(String(w ?? '').split(',').filter(Boolean));
+    ausfuehrenMehrere(lebende('projektteam').flatMap((t) => {
+      const pr = String(t.werte.projekte ?? '').split(',').filter(Boolean), drin = pr.includes(p.projekt.id);
+      if (drin === soll.has(t.id)) return [];
+      return [{ objekt: 'projektteam', art: 'aendern' as const, objektId: t.id, werte: { projekte: (drin ? pr.filter((x) => x !== p.projekt.id) : [...pr, p.projekt.id]).join(',') } }];
+    }), `Teams – Projekt „${p.projekt.werte.name}“`);
+  };
+  const ueberTeam = (b: Zeile) => { const e = eintrag(b.id); return e && !e.geloescht && e.werte.team ? verweisname('projektteam', String(e.werte.team)) : ''; };
+  const stufe = () => lebende('zutun_projekt').find((z) => z.werte.projekt === p.projekt.id);
+  const stufeSetzen = (w: Wert) => { const z = stufe(); if (z) ausfuehren({ objekt: 'zutun_projekt', art: 'aendern', objektId: z.id, werte: { stufe: w } }, 'Benachrichtigungen im Projekt');
+    else ausfuehren({ objekt: 'zutun_projekt', art: 'anlegen', objektId: neueKennung(), werte: { projekt: p.projekt.id, stufe: w } }, 'Benachrichtigungen im Projekt'); };
   return (
     <fieldset>
       <legend>Wer arbeitet mit</legend>
-      <p class="still-text klein-text">Mitglieder sehen dieses Projekt und alles, was daran hängt.</p>
+      <p class="still-text klein-text">Mitglieder sehen dieses Projekt und alles, was daran hängt – einzeln oder über ein Projektteam.</p>
+      <FeldEingabe feld={{ name: 'teams', titel: 'Teams', art: 'mehrfach', ziel: 'projektteam' }} wert={teamsHier()} gesperrt={!darf('projektteam', 'schreiben')} onWert={teamsSetzen} />
+      <Show when={darf('zutun_projekt', 'schreiben')}>
+        <FeldEingabe feld={modell('zutun_projekt').felder.find((f) => f.name === 'stufe')!} wert={String(stufe()?.werte.stufe ?? '')} onWert={stufeSetzen} />
+        <p class="still-text klein-text">lauter: was in der Liste steht, kommt mindestens als Meldung · leiser: höchstens in der Liste · aus: nichts aus diesem Projekt (die eigenen To-dos bleiben).</p>
+      </Show>
       <ul class="schaltliste">
         <For each={leute()}>{(b) => {
           const alle = () => rolle(b.werte.rolle)?.alle_projekte === true;
           const an = () => { const e = eintrag(b.id); return !!e && !e.geloescht; };
           return (
             <li>
-              <span><strong>{String(b.werte.name)}</strong><small>{String(rolle(b.werte.rolle)?.titel ?? '')}{alle() ? ' – sieht alle Projekte' : ''}</small></span>
+              <span><strong>{String(b.werte.name)}</strong><small>{String(rolle(b.werte.rolle)?.titel ?? '')}{alle() ? ' – sieht alle Projekte' : ''}{ueberTeam(b) ? ` – über ${ueberTeam(b)}` : ''}</small></span>
               <Show when={!alle()}>
-                <button type="button" role="switch" aria-checked={an()} aria-label={`${b.werte.name} ist Mitglied`} class="schalter" classList={{ aktiv: an() }} disabled={!darfAendern()} onClick={() => schalten(b)}><span /></button>
+                <button type="button" role="switch" aria-checked={an()} aria-label={`${b.werte.name} ist Mitglied`} class="schalter" classList={{ aktiv: an() }} disabled={!darfAendern() || !!ueberTeam(b)} onClick={() => schalten(b)}><span /></button>
               </Show>
             </li>
           );

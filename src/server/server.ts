@@ -11,6 +11,7 @@ import { meldungRouten, meldungsregelnAnmelden } from './meldung';
 import { liveRouten } from './live';
 import { skizzeRouten } from './skizze';
 import { honorarRouten } from './honorar';
+import { teamRegelAnmelden } from './teams';
 import { personalRegelAnmelden, personalRouten } from './personal';
 import { GERAET_COOKIE, anmeldungAmHandy, brauchtHandy, handyRouten } from './handy';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
@@ -109,6 +110,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   rollenregelnAnmelden();
   meldungsregelnAnmelden();
   personalRegelAnmelden();
+  teamRegelAnmelden();
 
   // ---------- Live-Strom: neue Befehle gehen an alle verbundenen Geräte ----------
   interface Geraet { r: ServerResponse; wer: anm.Benutzer; pos: number }

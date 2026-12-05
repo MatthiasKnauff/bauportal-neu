@@ -2900,9 +2900,7 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .form-tabelle td { padding: calc(3 * var(--px)) calc(12 * var(--px)) calc(3 * var(--px)) 0; }
 .form-tabelle .zahl { text-align: right; font-variant-numeric: tabular-nums; }
 /* Verwaltung → Office: Platzhalter als eine durchsuchbare Liste */
-.office-platzhalter { width: 100%; border-collapse: collapse; margin-top: calc(6 * var(--px)); }
-.office-platzhalter td { padding: calc(2 * var(--px)) calc(8 * var(--px)) calc(2 * var(--px)) 0; border-bottom: 1px solid var(--rand); vertical-align: middle; }
-.office-platzhalter td:first-child { width: 1%; white-space: nowrap; }
+.office-platzhalter { display: flex; flex-direction: column; height: calc(460 * var(--px)); margin-top: calc(6 * var(--px)); }   /* Tabelle wie überall (05.12.2026) – rollt in sich */
 
 /* Startseite: Ordner (Wunsch 05.12.2026) – Kachel mit bis zu vier kleinen Symbolen, geöffnet unter der Kachel */
 .st-ordner-symbole { flex: none; width: calc(40 * var(--px)); height: calc(40 * var(--px)); display: grid; grid-template-columns: 1fr 1fr; gap: 2px; place-items: center; }

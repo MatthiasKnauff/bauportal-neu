@@ -199,3 +199,26 @@ test('Erledigte zeigen (05.12.2026): eigene To-dos und Einträge der letzten Tag
   assert.deepEqual(e.vorschlaege.map((x) => [x.ziel.id, x.art]), [['e2', 'weisung']]);
   assert.deepEqual(e.todos[0]!.haken?.werte, { erledigt: false });
 });
+
+test('Benachrichtigungen (05.12.2026): wie · Umfang · für Teams/Rollen · Regler je Projekt; Teams ergeben Beteiligungen', async () => {
+  const zt = await import('../src/module/post/zutun');
+  const { teamPaare } = await import('../src/server/teams');
+  const z = (id: string, werte: Record<string, unknown>) => ({ id, werte: werte as never });
+  // ab Werk: an → Meldung, aus → aus; altes „an“ gilt noch, bis „wie“ gesetzt ist
+  const rg = zt.regelnFuer([z('a', { regel: 'skonto', wie: 'mail', umfang: 'todos', fuer_teams: 't1', fuer_rollen: 'r1' }), z('b', { regel: 'vergabe', an: true })], [],
+    { teams: [z('t1', { leitung: 'u1', mitglieder: 'u2,u3' })], benutzer: [z('u4', { rolle: 'r1' }), z('u5', { rolle: 'r2' })] });
+  assert.equal(rg.skonto!.wie, 'mail'); assert.equal(rg.vergabe!.wie, 'liste'); assert.equal(rg.maengel!.wie, 'meldung'); assert.equal(rg.verzug!.wie, 'aus');
+  assert.deepEqual(rg.skonto!.fuer.sort(), ['u1', 'u2', 'u3', 'u4'], 'für: Leitung und Mitglieder des Teams, dazu alle mit der Rolle');
+  // Regler je Projekt
+  assert.deepEqual(['aus', 'liste', 'meldung', 'mail'].map((w) => zt.projektWie(w as never, 'lauter')), ['aus', 'meldung', 'meldung', 'mail']);
+  assert.deepEqual(['aus', 'liste', 'meldung', 'mail'].map((w) => zt.projektWie(w as never, 'leiser')), ['aus', 'liste', 'liste', 'liste']);
+  assert.equal(zt.projektWie('mail', 'aus'), 'aus');
+  // Umfang „meine To-dos“: Mail nur zu übernommenen Vorschlägen, sonst nur in der Liste
+  const p = { key: 'k1', regel: 'skonto', projekt: 'p1' } as never;
+  assert.equal(zt.punktWie(p, rg, { stufe: () => '', uebernommen: new Set() }), 'liste');
+  assert.equal(zt.punktWie(p, rg, { stufe: () => '', uebernommen: new Set(['k1']) }), 'mail');
+  assert.equal(zt.punktWie(p, rg, { stufe: () => 'leiser', uebernommen: new Set(['k1']) }), 'liste');
+  // Teams: je Projekt Leitung und Mitglieder, gelöscht nichts
+  assert.deepEqual(teamPaare({ leitung: 'u1', mitglieder: 'u1,u2', projekte: 'p1,p2' }, false).sort(), ['p1|u1', 'p1|u2', 'p2|u1', 'p2|u2']);
+  assert.deepEqual(teamPaare({ leitung: 'u1', projekte: 'p1' }, true), []);
+});

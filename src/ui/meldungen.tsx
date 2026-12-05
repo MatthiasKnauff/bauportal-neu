@@ -8,7 +8,7 @@ import { For, Show, createMemo, type JSX } from 'solid-js';
 import type { Wert, Werte } from '../kern/modell';
 import { ZUTUN_REGELN, regelnFuer } from '../module/post/zutun';
 import { MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
-import { POST_EINSTELLUNG_ID } from '../module/post/beipackzettel';
+import { POST_EINSTELLUNG_ID, UMFANG_WAHL, WIE_WAHL } from '../module/post/beipackzettel';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { FeldEingabe } from './baukasten/feld';
 import { Rahmen } from './baukasten/rahmen';
@@ -19,7 +19,9 @@ import { heuteIso, datumText } from '../kern/datum';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { eigeneRegelSetzen, jeRegel } from './allesoffen';
 
-const WAHL = [{ wert: '', titel: 'wie im Büro' }, { wert: 'ja', titel: 'an' }, { wert: 'nein', titel: 'aus' }];
+const WAHL = [{ wert: '', titel: 'wie im Büro' }, ...WIE_WAHL];
+const UMFANG = [{ wert: '', titel: 'wie im Büro' }, ...UMFANG_WAHL];
+const WIE_TITEL: Record<string, string> = Object.fromEntries(WIE_WAHL.map((x) => [x.wert, x.titel]));
 const feld = (objekt: string, name: string) => modell(objekt).felder.find((f) => f.name === name)!;
 /** Zahl der Hinweise je Regel – „jetzt 3“, leer bei 0. */
 const Zaehler = (p: { n: number | undefined }) => <span class="meld-zahl" classList={{ leer: !p.n }} title="So viele Benachrichtigungen erzeugt diese Art gerade für dich">{p.n ? `jetzt ${p.n}` : '–'}</span>;
@@ -39,6 +41,7 @@ export function MeldungenBuero(): JSX.Element {
   const zeile = (key: string) => lebende('zutun_regel').find((z) => z.werte.regel === key);
   const regelSetzen = (key: string, n: string, w: Wert) => { const z = zeile(key); if (z) ausfuehren({ objekt: 'zutun_regel', art: 'aendern', objektId: z.id, werte: { [n]: w } }, `Zu-tun-Regel: ${feld('zutun_regel', n).titel}`); };
   const schreiben = () => darf('zutun_regel', 'schreiben');
+  const buero = createMemo(() => regelnFuer(lebende('zutun_regel'), []));
   return <Rahmen schluessel="verwaltung.meldungen" inhalt={<section class="blatt frei meldungen"><Kartenrahmen label="Meldungen" titel="Meldungen">
     <p class="still-text klein-text">Alles, was das Bauportal von sich aus meldet – an einer Stelle und zurückhaltend voreingestellt. Jede:r kann unter Mein Konto → Meldungen für sich abweichen.</p>
     <Show when={mail()}>
@@ -54,16 +57,21 @@ export function MeldungenBuero(): JSX.Element {
       <Einzeln objekt="mailserver" id={MAILSERVER_ID} felder={['buendeln', 'uhrzeit']} />
     </Kartenrahmen></Show>
     <Kartenrahmen label="Benachrichtigungen in „Alles offen“" titel="Benachrichtigungen in „Alles offen“">
-    <p class="still-text klein-text">Je Art an oder aus, für wen (leer: alle), für welche Projekte und ab welcher Schwelle. Die Zahl zeigt, wie viele Benachrichtigungen die Art gerade für dich erzeugen würde.</p>
+    <p class="still-text klein-text">Je Art: aus · nur Liste („Alles offen“) · Meldung (dazu eine Windows-Meldung über Edge, wer sie auf dem Gerät eingeschaltet hat) · Mail (dazu eine Mail, gebündelt wie die Erinnerungen). „Meldung/Mail zu“: zu allen Ereignissen der Art oder nur zu den übernommenen (meine To-dos). Dazu für wen (leer: alle Beteiligten), für welche Projekte und ab welcher Schwelle; je Projekt lauter oder leiser in der Projektkarte. Die Zahl zeigt, wie viele Punkte die Art gerade für dich erzeugen würde.</p>
     <table ref={spaltenZiehbar('meldungen.regeln')} class="zutun-regeln meld-regeln">
-      <thead><tr><th>Art</th><th>an</th><th>Schwelle</th><th>für</th><th>Projekte</th><th>jetzt</th></tr></thead>
+      <thead><tr><th>Art</th><th>Wie</th><th>Meldung/Mail zu</th><th>Schwelle</th><Show when={schreiben()}><th>für</th></Show><th>Projekte</th><th>jetzt</th></tr></thead>
       <tbody><For each={ZUTUN_REGELN}>{(r) => <Show when={zeile(r.key)}>{(z) => (
-        <tr classList={{ aus: z().werte.an !== true }}>
+        <tr classList={{ aus: buero()[r.key]!.wie === 'aus' }}>
           <td><b>{r.titel}</b><br /><span class="still-text klein-text">{r.text}</span></td>
-          <td><FeldEingabe feld={feld('zutun_regel', 'an')} wert={z().werte.an ?? false} ohneBeschriftung gesperrt={!schreiben()} onWert={(w) => regelSetzen(r.key, 'an', w)} /></td>
+          <td><FeldEingabe feld={feld('zutun_regel', 'wie')} wert={buero()[r.key]!.wie} ohneBeschriftung knoepfeKlein gesperrt={!schreiben()} onWert={(w) => regelSetzen(r.key, 'wie', w)} /></td>
+          <td><FeldEingabe feld={feld('zutun_regel', 'umfang')} wert={buero()[r.key]!.umfang} ohneBeschriftung knoepfeKlein gesperrt={!schreiben() || buero()[r.key]!.wie === 'aus' || buero()[r.key]!.wie === 'liste'} onWert={(w) => regelSetzen(r.key, 'umfang', w)} /></td>
           <td><Show when={r.schwelle}>{(s) => <label class="zutun-schwelle"><input type="number" min="0" max="365" disabled={!schreiben()} aria-label={`${r.titel}: ${s().titel}`}
             value={z().werte.wert == null ? String(s().wert) : String(z().werte.wert)} onChange={(e) => regelSetzen(r.key, 'wert', e.currentTarget.value === '' ? null : Number(e.currentTarget.value))} /> <span class="still-text klein-text">{s().einheit}</span></label>}</Show></td>
-          <td><FeldEingabe feld={feld('zutun_regel', 'fuer')} wert={z().werte.fuer ?? null} ohneBeschriftung knoepfeKlein gesperrt={!schreiben()} onWert={(w) => regelSetzen(r.key, 'fuer', w)} /></td>
+          <Show when={schreiben()}><td class="meld-fuer">
+            <FeldEingabe feld={feld('zutun_regel', 'fuer_teams')} wert={z().werte.fuer_teams ?? null} knoepfeKlein onWert={(w) => regelSetzen(r.key, 'fuer_teams', w)} />
+            <FeldEingabe feld={feld('zutun_regel', 'fuer_rollen')} wert={z().werte.fuer_rollen ?? null} knoepfeKlein onWert={(w) => regelSetzen(r.key, 'fuer_rollen', w)} />
+            <FeldEingabe feld={{ ...feld('zutun_regel', 'fuer'), titel: 'für Personen' }} wert={z().werte.fuer ?? null} knoepfeKlein onWert={(w) => regelSetzen(r.key, 'fuer', w)} />
+          </td></Show>
           <td><FeldEingabe feld={feld('zutun_regel', 'projekte')} wert={z().werte.projekte ?? 'alle'} ohneBeschriftung knoepfeKlein gesperrt={!schreiben()} onWert={(w) => regelSetzen(r.key, 'projekte', w)} /></td>
           <td><Zaehler n={zahl()[r.key]} /></td>
         </tr>)}</Show>}</For></tbody>
@@ -87,7 +95,7 @@ export function MeineMeldungen(): JSX.Element {
   const buero = () => regelnFuer(lebende('zutun_regel'), []);
   const eigen = (key: string) => eigene().find((x) => x.werte.regel === key);
   const setzen = (key: string, werte: Werte) => eigeneRegelSetzen(key, werte);
-  const anWahl = (key: string) => { const a = eigen(key)?.werte.an; return a === true ? 'ja' : a === false ? 'nein' : ''; };
+  const wieWahl = (key: string) => { const x = eigen(key)?.werte; return x?.wie ? String(x.wie) : x?.an === true ? 'liste' : x?.an === false ? 'aus' : ''; };
   const zurueck = () => lebende('zutun_zustand').filter((x) => x.werte.benutzer === ich().id && (x.werte.aus === true || String(x.werte.bis ?? '') > heuteIso()));
   const zahl = createMemo(() => jeRegel());
   return (
@@ -102,12 +110,13 @@ export function MeineMeldungen(): JSX.Element {
       <BenachrichtigungSchalter />
       <Kartenrahmen label="Benachrichtigungen in „Alles offen“" titel="Benachrichtigungen in „Alles offen“">
       <table ref={spaltenZiehbar('zutun.regeln')} class="zutun-regeln">
-        <thead><tr><th>Art</th><th>im Büro</th><th>für mich</th><th>Schwelle</th><th>jetzt</th></tr></thead>
+        <thead><tr><th>Art</th><th>im Büro</th><th>für mich</th><th>Meldung/Mail zu</th><th>Schwelle</th><th>jetzt</th></tr></thead>
         <tbody><For each={ZUTUN_REGELN}>{(r) => (
           <tr>
             <td><b>{r.titel}</b><br /><span class="still-text klein-text">{r.text}</span></td>
-            <td>{buero()[r.key]!.an ? 'an' : 'aus'}{r.schwelle ? ` · ${buero()[r.key]!.wert} ${r.schwelle.einheit}` : ''}</td>
-            <td><Auswahlliste titel={`${r.titel}: für mich`} optionen={WAHL} wert={anWahl(r.key)} onWert={(w) => setzen(r.key, { an: w === '' ? null : w === 'ja' })} /></td>
+            <td>{WIE_TITEL[buero()[r.key]!.wie]}{r.schwelle ? ` · ${buero()[r.key]!.wert} ${r.schwelle.einheit}` : ''}</td>
+            <td><Auswahlliste titel={`${r.titel}: für mich`} optionen={WAHL} wert={wieWahl(r.key)} onWert={(w) => setzen(r.key, { wie: w, an: null })} /></td>
+            <td><Auswahlliste titel={`${r.titel}: Meldung/Mail zu`} optionen={UMFANG} wert={String(eigen(r.key)?.werte.umfang ?? '')} onWert={(w) => setzen(r.key, { umfang: w })} /></td>
             <td><Show when={r.schwelle}>{(s) => <label class="zutun-schwelle"><input type="number" min="0" max="365" aria-label={`${r.titel}: ${s().titel}`} placeholder={String(buero()[r.key]!.wert ?? '')}
               value={eigen(r.key)?.werte.wert == null ? '' : String(eigen(r.key)!.werte.wert)}
               onChange={(e) => setzen(r.key, { wert: e.currentTarget.value === '' ? null : Number(e.currentTarget.value) })} /> <span class="still-text klein-text">{s().titel}</span></label>}</Show></td>
