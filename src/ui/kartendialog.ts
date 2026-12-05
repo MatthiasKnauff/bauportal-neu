@@ -23,6 +23,8 @@ export interface KartenAuftrag { objekt: string; id: string; titel: string; ohne
   unter?: string;
   /** nur diese Felder (wie bisher: ein Wert in der Druckvorschau angeklickt – nur dieses Feld, gespeichert, wo es herkommt) */
   nurFelder?: string[];
+  /** Stellschraube: unten links „Löschen“ (in den Papierkorb, Rückgängig wie überall) – z. B. eine To-do aus „Alles offen“ */
+  loeschbar?: boolean;
   /** Breite des Fensters in px (wie bisher: Projektdaten 580, Ausschreibungsdaten 620) */
   breite?: number }
 const [karteImFenster, setKarteImFenster] = createSignal<KartenAuftrag | null>(null);

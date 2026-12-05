@@ -220,9 +220,12 @@ export function punktOeffnen(x: OffenPunkt): void {
 
 /** Doppelklick (wie überall „Eigenschaften“): die Karte des Eintrags als Fenster über der Ansicht – man bleibt in Alles offen. */
 function eigenschaften(x: OffenPunkt): void {
-  if (sicht[x.ziel.objekt]?.[x.ziel.id]) karteOeffnen({ objekt: x.ziel.objekt, id: x.ziel.id, titel: `Eigenschaften · ${x.titel}`.slice(0, 120), verborgen: ['projekt'] });
+  if (sicht[x.ziel.objekt]?.[x.ziel.id]) karteOeffnen({ objekt: x.ziel.objekt, id: x.ziel.id, titel: `Eigenschaften · ${x.titel}`.slice(0, 120), verborgen: ['projekt'], loeschbar: x.ziel.objekt === 'aufgabe' });
   else punktOeffnen(x);
 }
+
+/** Projekt klein über der Zeile (Wunsch 05.12.2026): Nummer und Name, gekürzt */
+const projektKurz = (id: string) => { const w = sicht.projekt?.[id]?.werte; return w ? [w.nummer, w.name].filter(Boolean).join(' · ') : ''; };
 
 /** Eine Zeile der Liste – dieselbe in Post & Vorgänge und auf der Startseite. onUebernehmen: ein Vorschlag, den man in die eigenen
  *  To-dos ziehen (Drag & Drop) oder mit → übernehmen kann. */
@@ -244,8 +247,9 @@ export function OffenZeile(p: { x: OffenPunkt; gewaehlt?: boolean; onKlick: () =
       <Show when={p.x.haken} fallback={<span class="ao-haken leer" />}>
         <button type="button" class="ao-haken" disabled={!darf(p.x.haken!.objekt, 'schreiben')} title={p.erledigt ? 'Wieder offen' : 'Erledigt'} aria-label={`${p.erledigt ? 'Wieder offen' : 'Erledigt'}: ${p.x.titel}`} onClick={erledigen} /></Show>
       <button type="button" class="ao-inhalt" title="Klick: Details · Doppelklick: Eigenschaften als Fenster" onClick={() => p.onKlick()} onDblClick={() => eigenschaften(p.x)}>
+        <Show when={!p.kompakt && p.mitProjekt && p.x.projekt}><span class="ao-projekt-klein">{projektKurz(p.x.projekt)}</span></Show>
         <span class="ao-titel"><span class={`ao-art ao-${p.x.art}`}>{OFFEN_WORT[p.x.art]}</span><Show when={p.x.wichtig}><span class="ao-wichtig" title="wichtig">❗</span></Show>{p.x.titel}</span>
-        <Show when={!p.kompakt}><span class="ao-text">{[p.mitProjekt && p.x.projekt ? verweisname('projekt', p.x.projekt) : '', p.x.text].filter(Boolean).join(' · ')}</span></Show>
+        <Show when={!p.kompakt}><span class="ao-text">{p.x.text}</span></Show>
       </button>
       <Show when={p.kompakt && p.mitProjekt && p.x.projekt}><span class="ao-nr">{String(sicht.projekt?.[p.x.projekt]?.werte.nummer ?? '')}</span></Show>
       <em class="ao-datum">{kurz(p.x.faellig)}</em>
@@ -366,7 +370,7 @@ export function AllesOffen(p: Mitte): JSX.Element {
         <Show when={jeProjekt()}><Griff titel="Breite der Vorschläge" dezent wert={vorschlagB()} min={220} max={900} werk={360} richtung={1} onWert={setVorschlagB} onFertig={(w) => merken('post.offen.vorschlagbreite', w)} /></Show>
         <section class="ao-spalte ao-todos" classList={{ ziel: ziel() }} aria-label="Meine To-dos"
           onDragOver={(e) => { if (e.dataTransfer?.types.includes('text/x-bp-offen')) { e.preventDefault(); setZiel(true); } }} onDragLeave={() => setZiel(false)} onDrop={fallen}>
-          <h2 class="ao-spalte-kopf">Meine To-dos <Show when={darf('aufgabe', 'schreiben')}><button type="button" class="ao-plus" title="Neue To-do" aria-label="Neue To-do" onClick={() => neueTodoOeffnen(projektId() ?? null)}>＋</button></Show> <small class="still-text">{geteilt().todos.filter((x) => x.art !== 'warte').length} · nur was du anlegst oder herüberziehst</small></h2>
+          <h2 class="ao-spalte-kopf">Meine To-dos <Show when={darf('aufgabe', 'schreiben')}><button type="button" class="ao-plus" title="Neue To-do" aria-label="Neue To-do" onClick={() => neueTodoOeffnen(projektId() ?? null)}><Zeichen name="neu" /></button></Show> <small class="still-text">{geteilt().todos.filter((x) => x.art !== 'warte').length} · nur was du anlegst oder herüberziehst</small></h2>
           <Show when={jeProjekt()} fallback={<div class="ao-liste" role="list">
             <For each={todoGruppen()} fallback={<p class="still-text">{aktiv() === 'warte' ? 'Du wartest auf nichts.' : 'Noch keine To-dos – einen Vorschlag von links herüberziehen oder oben anlegen.'}</p>}>{(g) => <>
               <h3 class="ao-gruppe" classList={{ rot: g.rot }}>{g.titel} · {g.punkte.length}</h3>
@@ -378,7 +382,7 @@ export function AllesOffen(p: Mitte): JSX.Element {
             <div class="ao-kaesten">
               <For each={kaesten()} fallback={<p class="still-text">Noch keine To-dos.</p>}>{(k) => (
                 <section class="ao-kasten" aria-label={k.titel}><h3 class="ao-kasten-kopf" classList={{ rot: k.rot }}>{k.titel} <small class="still-text">{k.punkte.length}</small>
-                  <Show when={darf('aufgabe', 'schreiben')}><button type="button" class="ao-plus" title={`Neue To-do: ${k.titel}`} aria-label={`Neue To-do: ${k.titel}`} onClick={() => neueTodoOeffnen(k.k || null)}>＋</button></Show></h3>
+                  <Show when={darf('aufgabe', 'schreiben')}><button type="button" class="ao-plus" title={`Neue To-do: ${k.titel}`} aria-label={`Neue To-do: ${k.titel}`} onClick={() => neueTodoOeffnen(k.k || null)}><Zeichen name="neu" /></button></Show></h3>
                   <div class="ao-liste" role="list">
                     <For each={k.punkte}>{(x) => <OffenZeile x={x} gewaehlt={p.gewaehlt() === x.ziel.id} onKlick={() => waehle(x)}
                       onZurueck={darf('aufgabe', 'schreiben') && ausVorschlag(x) ? () => { if (p.gewaehlt() === x.ziel.id) p.onWahl(null); zuDenVorschlaegen(x.ziel.id); } : undefined} />}</For>

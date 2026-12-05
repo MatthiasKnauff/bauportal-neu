@@ -144,8 +144,10 @@ ok(await zeile('Riss in der Wand').count() === 0, 'erledigter Mangel ist weg');
     ok(/Musterprojekt/.test(await d.locator('.auswahlliste-knopf').innerText()), 'Neue Aufgabe im Kasten: das Projekt des Kastens vorgewählt');
     await d.getByLabel('Was ist zu tun?').fill('Kasten-Aufgabe'); await d.getByLabel('Was ist zu tun?').press('Enter'); await a.waitForTimeout(600); }
   ok(await a.locator('.alles-offen .ao-kasten').first().getByText('Kasten-Aufgabe').count() === 1, 'Neue To-do steht im Kasten');
-  { const ka = ((await S()).aufgabe ?? []).find((x) => x.werte.titel === 'Kasten-Aufgabe');   // wieder weg, damit die Zählungen unten stimmen
-    await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('aufgabe', 'loeschen', ka.id, {})] } }); await a.waitForTimeout(500); }
+  // To-dos lassen sich im Fenster löschen (Wunsch 05.12.2026) – Doppelklick, „Löschen“ links unten; wieder weg, damit die Zählungen unten stimmen
+  await a.locator('.alles-offen .ao-zeile', { hasText: 'Kasten-Aufgabe' }).locator('.ao-inhalt').dblclick();
+  { const d = a.getByRole('dialog').filter({ hasText: 'Kasten-Aufgabe' }); await d.getByRole('button', { name: 'Löschen' }).click(); await a.waitForTimeout(500); }
+  ok(((await S()).aufgabe ?? []).find((x) => x.werte.titel === 'Kasten-Aufgabe')?.geloescht === true && await a.getByRole('dialog').count() === 0, 'To-do im Fenster gelöscht');
   await leiste.getByRole('button', { name: 'Nach Projekten' }).click(); await leiste.getByRole('button', { name: 'Erledigte' }).click(); await a.waitForTimeout(300);
 }
 console.log(`     Haken: ${dauer} ms`);

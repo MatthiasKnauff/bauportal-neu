@@ -591,8 +591,11 @@ export function KarteImFensterZeigen() {
       </Schwebefenster>;
     }
     return <Dialog titel={titel()} unter={k.unter} breit breite={k.breite} onAbbrechen={verwerfen} geaendert={() => schritte() > 0}
-      knoepfe={<><Show when={k.neu && darf(k.objekt, 'schreiben')}><button type="button" class="knopf" title="neuer Eintrag darunter" onClick={() => gehe(k.neu!(id()))}>Neu</button></Show>
-        <button type="button" class="knopf" data-abbrechen onClick={verwerfen}>Abbrechen</button><button type="button" class="knopf haupt" onClick={zu}>OK</button></>}>
+      knoepfe={<><Show when={k.loeschbar && zeile() && darf(k.objekt, 'loeschen')}><button type="button" class="knopf gefahr-text" title="In den Papierkorb – Rückgängig wie überall" onClick={() => {
+          ausfuehren({ objekt: k.objekt, art: 'loeschen', objektId: id() }, `${m.titel} löschen`); zu(); hinweis(`${m.titel} gelöscht – rückgängig mit Strg+Z.`); }}>Löschen</button></Show>
+        {(() => { const rest = () => <><Show when={k.neu && darf(k.objekt, 'schreiben')}><button type="button" class="knopf" title="neuer Eintrag darunter" onClick={() => gehe(k.neu!(id()))}>Neu</button></Show>
+        <button type="button" class="knopf" data-abbrechen onClick={verwerfen}>Abbrechen</button><button type="button" class="knopf haupt" onClick={zu}>OK</button></>;
+        return <Show when={k.loeschbar} fallback={rest()}><div class="knopf-paar">{rest()}</div></Show>; })()}</>}>
       {karte(true)}
     </Dialog>;
   }}</Show>;
