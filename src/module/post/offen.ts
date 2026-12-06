@@ -11,7 +11,7 @@ import { pruefFrist } from '../ava/aufmass';
 import { fristEnde } from '../ava/rechnung';
 import { NT_FRISTEN } from '../ava/nachtragsablauf';
 import { sichtbarBis } from './eingang';
-import { ohneUmlaute } from '../../kern/werttext';
+import { ohneUmlaute, euro0 } from '../../kern/werttext';
 import type { PlanStandZeile } from '../dateien/planname';
 
 export type OffenArt = 'aufgabe' | 'erledigen' | 'mangel' | 'weisung' | 'termin' | 'verzug' | 'rechnung' | 'skonto' | 'nachtrag' | 'vergabe' | 'firma' | 'bericht' | 'nachreichen' | 'mail' | 'vordruck' | 'wiki' | 'erinnerung' | 'frist' | 'warte' | 'budget' | 'planversand' | 'honorar' | 'akquise' | 'personal' | 'urlaub';
@@ -156,7 +156,6 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
       ziel: { objekt: 'vorgang', id: v.id }, firma: v.firma || undefined, regel: 'verzug' });
   }
   // Budget überschritten (wie bisher): Aufträge + beauftragte Nachträge über der Kostenermittlung KG 300 + 400 (plus Toleranz)
-  const eu = (n: number) => `${Math.round(n).toLocaleString('de-DE')} €`;
   // Pläne nicht versendet (wie bisher): neuester PDF-Stand je Plan, an niemanden verschickt, höchstens so viele Tage alt
   const planAb = plus(q.heute, -(w.planTage ?? 30));
   for (const s of q.plaene ?? []) for (const x of s.plaene) {
@@ -166,8 +165,8 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
   }
   for (const b of q.budget ?? []) {
     if (!b.budget || b.auftraege <= b.budget * (1 + (w.budgetToleranz ?? 0) / 100)) continue;
-    aus.push({ key: `k:${b.projekt}`, art: 'budget', titel: `Budget überschritten um ${eu(b.auftraege - b.budget)}`, projekt: b.projekt, faellig: '',
-      text: `Aufträge + Nachträge ${eu(b.auftraege)} · Kostenermittlung KG 300 + 400 ${eu(b.budget)}`, ziel: { objekt: 'kostenermittlung', id: b.id }, regel: 'budget' });
+    aus.push({ key: `k:${b.projekt}`, art: 'budget', titel: `Budget überschritten um ${euro0(b.auftraege - b.budget)}`, projekt: b.projekt, faellig: '',
+      text: `Aufträge + Nachträge ${euro0(b.auftraege)} · Kostenermittlung KG 300 + 400 ${euro0(b.budget)}`, ziel: { objekt: 'kostenermittlung', id: b.id }, regel: 'budget' });
   }
   for (const v of q.vorgaenge) {
     if (!v.werte.frist || v.werte.erledigt === true) continue;

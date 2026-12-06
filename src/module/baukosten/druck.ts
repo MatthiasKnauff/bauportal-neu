@@ -5,8 +5,8 @@ import type { DruckTabelle, Druckquelle, Hole } from '../../kern/druck';
 import type { Werte } from '../../kern/modell';
 import { STUFEN } from './beipackzettel';
 import { ZIEL_QUELLE, einstellungen, kostenzeilen, rechnen, standLesen, type Ansatz, type Ergebnis } from './rechnen';
+import { euro0 } from '../../kern/werttext';
 
-const euro = (v: number) => `${Math.round(v).toLocaleString('de-DE')} €`;
 const pz = (v: number) => `${v.toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`;
 const zahl = (v: number, n = 2) => v.toLocaleString('de-DE', { maximumFractionDigits: n });
 
@@ -24,7 +24,7 @@ export const DRUCKQUELLEN: Record<string, Druckquelle> = {
     braucht,
     tabellen: (hole, e): DruckTabelle[] => {
       const c = ergebnis(hole, e), s = einstellungen(e.werte), st = STUFEN.find((x) => x.wert === s.stufe)?.titel ?? '';
-      const z = (t: string, v: number) => ({ zellen: [t, euro(v)] });
+      const z = (t: string, v: number) => ({ zellen: [t, euro0(v)] });
       return [{ titel: st, spalten: [{ titel: 'Kostengruppe' }, { titel: 'Betrag', rechts: true }], zeilen: [
         z('300 Bauwerk – Baukonstruktionen', c.kg300), z('400 Bauwerk – Technische Anlagen', c.kg400), ...(c.extra ? [z('weitere Kostengruppen', c.extra)] : []),
         z(`Unvorhergesehenes (${zahl(s.risiko)} %)`, c.risiko), z(s.nk_fest != null ? '700 Baunebenkosten (fest)' : `700 Baunebenkosten (${zahl(s.nk)} %)`, c.nk),
@@ -35,12 +35,12 @@ export const DRUCKQUELLEN: Record<string, Druckquelle> = {
     braucht,
     tabellen: (hole, e): DruckTabelle[] => {
       const c = ergebnis(hole, e), n = kgNamen(hole), s = einstellungen(e.werte);
-      const z = (k: string, v: number) => ({ zellen: [k, n.get(k) ?? '', euro(v)] });
+      const z = (k: string, v: number) => ({ zellen: [k, n.get(k) ?? '', euro0(v)] });
       const unter = (h: string) => Object.entries(c.kg2).filter(([k]) => k[0] === h).sort().map(([k, v]) => z(k, v));
       const weitere = (vor: boolean) => Object.entries(c.kg1).filter(([k]) => k !== '300' && k !== '400' && k !== '700' && (vor ? k < '300' : k > '400')).sort().map(([k, v]) => z(k, v));
       return [{ spalten: [{ titel: 'KG' }, { titel: 'Bezeichnung' }, { titel: 'Betrag', rechts: true }], zeilen: [
         ...weitere(true), z('300', c.kg300), ...unter('3'), z('400', c.kg400), ...unter('4'), ...weitere(false),
-        { zellen: ['', `Unvorhergesehenes (${zahl(s.risiko)} %)`, euro(c.risiko)] }, z('700', c.nk), { zellen: ['', 'Summe netto', euro(c.total)] }] }];
+        { zellen: ['', `Unvorhergesehenes (${zahl(s.risiko)} %)`, euro0(c.risiko)] }, z('700', c.nk), { zellen: ['', 'Summe netto', euro0(c.total)] }] }];
     },
   },
   'baukosten.genauigkeit': {
@@ -48,7 +48,7 @@ export const DRUCKQUELLEN: Record<string, Druckquelle> = {
     tabellen: (hole, e): DruckTabelle[] => {
       const g = ergebnis(hole, e).genau; if (!g) return [];
       return [{ spalten: [{ titel: '' }, { titel: '', rechts: true }], zeilen: [
-        { zellen: ['Band (90 % Wahrscheinlichkeit)', `${euro(g.unten)} – ${euro(g.oben)}`] }, { zellen: ['Abweichung', `−${pz(g.minus)} / +${pz(g.plus)}`] },
+        { zellen: ['Band (90 % Wahrscheinlichkeit)', `${euro0(g.unten)} – ${euro0(g.oben)}`] }, { zellen: ['Abweichung', `−${pz(g.minus)} / +${pz(g.plus)}`] },
         { zellen: ['Ziel der Stufe', `±${g.ziel[0]}–${g.ziel[1]} %`] }, { zellen: ['Preise (Spannen der Positionen)', `±${pz(g.teile.preise)}`] },
         { zellen: ['Markt, Index, Region', `±${pz(g.teile.markt)}`] }, { zellen: ['Mengen (nach Herkunft)', `±${pz(g.teile.mengen)}`] },
         ...(g.offen ? [{ zellen: ['ohne Preis (offen)', String(g.offen)] }] : []), { zellen: [`Ziel: ${ZIEL_QUELLE}`, ''] }] }];
@@ -59,8 +59,8 @@ export const DRUCKQUELLEN: Record<string, Druckquelle> = {
     tabellen: (hole, e): DruckTabelle[] => {
       const c = ergebnis(hole, e);
       return [{ spalten: [{ titel: 'Bauteil' }, { titel: 'KG' }, { titel: 'Menge', rechts: true }, { titel: 'EP', rechts: true }, { titel: 'Betrag', rechts: true }],
-        zeilen: [...c.zeilen.map((z) => ({ zellen: [[z.name, z.aufbau].filter(Boolean).join(' – '), z.kg, `${zahl(z.menge)} ${z.einheit}`, z.ep == null ? 'offen' : `${zahl(z.ep)} €`, euro(z.betrag)] })),
-          { zellen: ['Summe Bauteile', '', '', '', euro(c.bauwerk + c.extra)] }] }];
+        zeilen: [...c.zeilen.map((z) => ({ zellen: [[z.name, z.aufbau].filter(Boolean).join(' – '), z.kg, `${zahl(z.menge)} ${z.einheit}`, z.ep == null ? 'offen' : `${zahl(z.ep)} €`, euro0(z.betrag)] })),
+          { zellen: ['Summe Bauteile', '', '', '', euro0(c.bauwerk + c.extra)] }] }];
     },
   },
 };

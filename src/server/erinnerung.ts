@@ -1,14 +1,13 @@
 // Erinnerung zur Frist der Bautagebuch-Einträge (module/bautagebuch/erinnerung.ts): Wer eine Frist setzt, wird daran erinnert.
 // Die Erinnerung ist eine Nachricht im Postausgang (Art „Erinnerung“, fällig am Tag der Frist) – die zentrale Versandstelle bündelt
 // und verschickt sie. Ändert sich die Frist oder wird der Eintrag erledigt bzw. gelöscht, ändert sich die wartende Erinnerung mit.
-import { datumText } from '../kern/datum';
+import { datumText, heuteBerlin } from '../kern/datum';
 import { randomUUID } from 'node:crypto';
 import type { Befehl } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
 import { erinnerungFuer } from '../module/bautagebuch/erinnerung';
 import { NT_FRISTEN, nachtragsErinnerung } from '../module/ava/nachtragsablauf';
 import { regelAnmelden } from './protokoll';
-const heuteBerlin = () => new Date().toLocaleDateString('sv', { timeZone: 'Europe/Berlin' });
 import { VORORT_AB_WERK } from '../module/zeiten/beipackzettel';
 import { aufgabeErinnerung, aufgabeFuer, aufgabeMitteilung } from '../module/post/aufgabe';
 

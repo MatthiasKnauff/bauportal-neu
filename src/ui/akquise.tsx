@@ -20,8 +20,8 @@ import { schrittExtern } from './unterbau/abgleich';
 import { PAPIERKORB } from '../kern/ablageordner';
 import { darf, neueKennung, ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { euro0 } from '../kern/werttext';
 
-const eur0 = (x: number) => `${Math.round(x).toLocaleString('de-DE')} €`;
 const ueberschlaegeVon = (id: string) => lebende('honorar_ueberschlag').filter((u) => u.werte.akquise === id);
 
 function Umwandeln(p: { z: Zeile; onZu: () => void }) {
@@ -100,7 +100,7 @@ function AkquiseKarte(p: { z: Zeile }) {
       <Show when={u().length} fallback={<p class="still-text klein-text">Keine – in Honorar → „Honorar überschlagen“ lässt sich ein Überschlag an diese Akquise hängen.</p>}>
         {/* wie bisher: Doppelklick (oder der Name) öffnet den Überschlag im Honorar-Rechner */}
         <ul><For each={u()}>{(x) => <li onDblClick={() => springeZu('honorar_ueberschlag', x.id, { modul: 'honorar', ansicht: 'ueberschlag' })} title="Doppelklick: im Honorar-Rechner öffnen">
-          <button type="button" class="verweis-knopf" onClick={() => springeZu('honorar_ueberschlag', x.id, { modul: 'honorar', ansicht: 'ueberschlag' })}>{String(x.werte.wofuer ?? 'Überschlag')}</button> · {eur0(rechne(auftragAus({ ...x.werte, art: 'hoai', nk_art: 'pauschal' })).netto)} netto</li>}</For></ul>
+          <button type="button" class="verweis-knopf" onClick={() => springeZu('honorar_ueberschlag', x.id, { modul: 'honorar', ansicht: 'ueberschlag' })}>{String(x.werte.wofuer ?? 'Überschlag')}</button> · {euro0(rechne(auftragAus({ ...x.werte, art: 'hoai', nk_art: 'pauschal' })).netto)} netto</li>}</For></ul>
       </Show>
       <h4>Dateien</h4>
       <p><button type="button" class="knopf klein" onClick={() => dateienOeffnen(p.z)}>Dateien öffnen …</button>

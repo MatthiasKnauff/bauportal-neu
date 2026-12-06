@@ -20,6 +20,7 @@ import type { Benutzer } from './anmeldung';
 import { unterschriebenAblegen } from './signieren';
 import { kartenDruckDaten } from './kataster';
 import { kartenAuftragLesen, type KartenAuftrag, type KartenDruck } from '../kern/kartendruck';
+import { heuteBerlin } from '../kern/datum';
 
 /** Zeile aus der Datenbank -> Werte des Modells (Zahlen kommen als Text an). */
 
@@ -382,4 +383,3 @@ export function druckRouten(app: FastifyInstance, e: { db: Db; register: Modulre
   });
 }
 const kennwortName = (objekt: string) => `pdfkennwort.${objekt}`;
-const heuteBerlin = () => new Date().toLocaleDateString('sv', { timeZone: 'Europe/Berlin' });

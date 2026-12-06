@@ -6,6 +6,8 @@ const zwei = (n: number) => String(n).padStart(2, '0');
 export const isoVon = (d: Date) => `${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())}`;
 /** Heute als JJJJ-MM-TT, nach der Uhr hier – nie über toISOString (Weltzeit: kurz nach Mitternacht wäre das noch gestern). */
 export const heuteIso = (): string => isoVon(new Date());
+/** heute in Deutschland – auf dem Server (läuft in UTC) statt heuteIso */
+export const heuteBerlin = (): string => new Date().toLocaleDateString('sv', { timeZone: 'Europe/Berlin' });
 const gueltig = (j: number, m: number, t: number) => { const d = new Date(j, m - 1, t); return d.getFullYear() === j && d.getMonth() === m - 1 && d.getDate() === t ? isoVon(d) : null; };
 
 /** Abstand zu einem Datum (ISO) – Tage, Wochen, Monate (Monatsende bleibt im Monat: 31.01. + 1 Monat = 28./29.02.). */

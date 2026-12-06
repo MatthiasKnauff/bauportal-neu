@@ -23,9 +23,9 @@ import { Formular } from './baukasten/formular';
 import { ausfuehren, ausfuehrenMehrere, lebende } from './unterbau/abgleich';
 import { darf, modell, ruf } from './unterbau/api';
 import { Detailkarte } from './baukasten/detailkarte';
+import { euro0 } from '../kern/werttext';
 
 const eur = (x: number) => `${x.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
-const eur0 = (x: number) => `${Math.round(x).toLocaleString('de-DE')} €`;
 const h = (min: number) => (min ? `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} h` : '–');
 const STUFEN = STATUS.filter(([k]) => k !== 'abgelehnt');
 /** „Weiter ›“ je Stufe (wie bisher) – setzt die nächste Stufe und trägt das Datum dazu ein, wenn es noch fehlt. */
@@ -157,7 +157,7 @@ function FachplanerAmAuftrag(p: { z: Zeile }) {
   return <Show when={l().length}>
     <h4>Fachplaner & Fremdleistungen</h4>
     <ul class="ho-fremd"><For each={l()}>{(x) => <li classList={{ 'fehler-text': x.ueber }}>{x.f.leistung}{x.f.firma ? `, ${x.f.firma}` : ''} · {x.f.beauftragt === 'buero' ? 'über uns' : 'Bauherr:in direkt'}
-      {x.f.auftrag_netto != null ? ` · Auftrag ${eur0(x.f.auftrag_netto)}` : ''} · Rechnungen {eur0(x.ein)}{x.pruefen ? ` · ${x.pruefen} zu prüfen` : ''}{x.ueber ? ' – über dem Auftrag' : ''}</li>}</For></ul>
+      {x.f.auftrag_netto != null ? ` · Auftrag ${euro0(x.f.auftrag_netto)}` : ''} · Rechnungen {euro0(x.ein)}{x.pruefen ? ` · ${x.pruefen} zu prüfen` : ''}{x.ueber ? ' – über dem Auftrag' : ''}</li>}</For></ul>
   </Show>;
 }
 
@@ -227,8 +227,8 @@ function KostenAusBaukosten(p: { z: Zeile }) {
   const betrag = () => { const x = st(); return x ? anrechenbar(x.ergebnis.kg300, x.ergebnis.kg400) : 0; };
   return <Show when={st() && betrag() && darf('honorar_auftrag', 'schreiben')}>
     <p class="klein-text"><button type="button" class="knopf klein" title="KG 300 voll, KG 400 bis 25 % voll, darüber zur Hälfte (§ 33 Abs. 2)"
-      onClick={() => setzen(p.z, { kosten: betrag(), kosten_info: `Kostenermittlung „${name()}“: KG 300 ${eur0(st()!.ergebnis.kg300)} + KG 400 ${eur0(st()!.ergebnis.kg400)} (§ 33 Abs. 2)` }, 'Anrechenbare Kosten aus der Kostenermittlung')}>
-      Aus der Kostenermittlung: {eur0(betrag())}</button>{zahl(p.z.werte.kosten) && Math.abs(zahl(p.z.werte.kosten) - betrag()) > 1 ? <span class="still-text"> – steht anders am Auftrag</span> : ''}</p>
+      onClick={() => setzen(p.z, { kosten: betrag(), kosten_info: `Kostenermittlung „${name()}“: KG 300 ${euro0(st()!.ergebnis.kg300)} + KG 400 ${euro0(st()!.ergebnis.kg400)} (§ 33 Abs. 2)` }, 'Anrechenbare Kosten aus der Kostenermittlung')}>
+      Aus der Kostenermittlung: {euro0(betrag())}</button>{zahl(p.z.werte.kosten) && Math.abs(zahl(p.z.werte.kosten) - betrag()) > 1 ? <span class="still-text"> – steht anders am Auftrag</span> : ''}</p>
   </Show>;
 }
 
@@ -256,10 +256,10 @@ function Berechnung(p: { z: Zeile }) {
               <td><label class="ho-an" title={`${ph.key.replace('lph', 'LPh ')} ${ph.name} – Vorgabe ${ph.vorgabe} %`}><input type="checkbox" checked={ph.an} disabled={!schreiben()} onChange={(e) => phase(ph.key, { an: e.currentTarget.checked }, `${ph.name} ${e.currentTarget.checked ? 'beauftragt' : 'nicht beauftragt'}`)} /><span>{ph.key.replace('lph', 'LPh ')} {ph.name}</span></label></td>
               <td class="zahl"><input class="ho-zahl" value={String(ph.p).replace('.', ',')} disabled={!schreiben() || !ph.an} title={`Vorgabe ${ph.vorgabe} %`} aria-label={`Anteil ${ph.name}`}
                 onChange={(e) => phase(ph.key, { p: prozent(e.currentTarget.value) }, `Anteil ${ph.name}`)} /></td>
-              <td class="zahl">{ph.an ? eur0(ph.honorar) : '–'}</td>
+              <td class="zahl">{ph.an ? euro0(ph.honorar) : '–'}</td>
               <td class="zahl"><input class="ho-zahl" value={String(ph.erbracht).replace('.', ',')} disabled={!schreiben() || !ph.an} aria-label={`erbracht ${ph.name}`} title={phasenLesen(p.z.werte.lph)[ph.key]?.notiz ?? ''}
                 onChange={(e) => phase(ph.key, { erbracht: prozent(e.currentTarget.value) }, `Leistungsstand ${ph.name}`)} /></td>
-              <td class="zahl" title={ph.istMin ? `${h(ph.istMin)} laut Zeiterfassung` : 'keine Zeiten'}>{ph.istKosten ? eur0(ph.istKosten) : ph.istMin ? h(ph.istMin) : '–'}</td>
+              <td class="zahl" title={ph.istMin ? `${h(ph.istMin)} laut Zeiterfassung` : 'keine Zeiten'}>{ph.istKosten ? euro0(ph.istKosten) : ph.istMin ? h(ph.istMin) : '–'}</td>
             </tr>)}</For></tbody>
         </table>
       </Show>

@@ -73,6 +73,8 @@ export const rund2 = (x: number): number => Math.round(x * 100) / 100;
 export const kennungen = (x: unknown): string[] => String(x ?? '').split(',').filter(Boolean);
 /** ein Wert als Text ohne Rand – leer bei null/undefined */
 export const textVon = (w: unknown): string => (w == null ? '' : String(w)).trim();
+/** ganze Euro mit Tausenderpunkt: „12.500 €“ */
+export const euro0 = (n: number): string => `${Math.round(n).toLocaleString('de-DE')} €`;
 export const geld = (n: number): string => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** Klein und ohne Umlaute (ä → ae, ß → ss) – zum Vergleichen und Suchen von Namen. */
