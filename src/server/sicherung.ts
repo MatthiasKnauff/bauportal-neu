@@ -177,6 +177,17 @@ export function sicherungRouten(app: FastifyInstance, e: { db: Db; umgebung: str
     warteAufZurueck(name);
     return stand();
   });
+  // eine Sicherung löschen (wie bisher) – nicht die, die gerade zurückgespielt wird
+  app.post('/api/sicherung/loeschen', { preHandler: e.nurAngemeldet }, async (req) => {
+    nurAdmin(req);
+    const name = String((req.body as { name?: unknown } | null)?.name ?? '');
+    const st = await stand();
+    if (!NAME.test(name) || !st.liste.some((x) => x.name === name)) throw new Ablehnung('Diese Sicherung gibt es nicht');
+    if (st.zurueck.wartet === name) throw new Ablehnung('Diese Sicherung wird gerade zurückgespielt');
+    await rm(join(ORDNER(), name));
+    console.log(`Datensicherung: ${req.benutzer!.name} löscht ${name}`);
+    return stand();
+  });
   // Sicherungen außer Haus zum Zurückspielen
   app.get('/api/sicherung/aussen/liste', { preHandler: e.nurAngemeldet }, async (req) => { nurAdmin(req); return { liste: await aussenListe(db) }; });
 

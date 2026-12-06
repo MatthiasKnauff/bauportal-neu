@@ -65,5 +65,12 @@ execFileSync('sh', ['-c', `S=${S}\n${skript}`]);
 await new Promise((r) => setTimeout(r, 4000));
 const st = (await ruf('/api/sicherung')).d;
 ok(/beschädigt/.test(st.zurueck.fehler) && !st.zurueck.wartet && (await kontakte()).includes('Vorher GmbH'), 'beschädigt: abgelehnt, Server läuft, Stand unverändert – ' + st.zurueck.fehler.slice(0, 80));
+// löschen (wie bisher): mit Rückfrage
+{ const z = a.locator('.sicherung-liste li').filter({ hasText: 'vor dem Zurückspielen' }).first();
+  await a.goto(B + '/?app=verwaltung&ansicht=sicherung'); await a.locator('.sicherung-liste').waitFor();
+  const vorher = readdirSync(S).filter((n) => /-vor\.dump$/.test(n)).length;
+  await z.getByRole('button', { name: 'Löschen …' }).click();
+  const ld = a.getByRole('dialog', { name: 'Sicherung löschen' }); await ld.getByRole('button', { name: 'Löschen', exact: true }).click(); await ld.waitFor({ state: 'detached' });
+  ok(readdirSync(S).filter((n) => /-vor\.dump$/.test(n)).length === vorher - 1, 'eine Sicherung gelöscht'); }
 ok(!fehler.length, 'keine Fehler in der Seite ' + fehler.join(' | '));
 await br.close();

@@ -2963,7 +2963,7 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .sicherung-aussen summary { cursor: pointer; }
 .sicherung-aussen .sicherung-liste li { grid-template-columns: 1fr 10rem 6rem auto; }
 @media (max-width: 640px) { .sicherung-liste li { grid-template-columns: 1fr auto; } }
-.sicherung-liste li { display: grid; grid-template-columns: 1fr 10rem 6rem auto auto; gap: calc(10 * var(--px)); align-items: center; padding: calc(5 * var(--px)) 0; border-bottom: 1px solid var(--rand); }
+.sicherung-liste li { display: grid; grid-template-columns: 1fr 10rem 6rem auto auto auto; gap: calc(10 * var(--px)); align-items: center; padding: calc(5 * var(--px)) 0; border-bottom: 1px solid var(--rand); }
 .startkennwort { font-family: ui-monospace, monospace; font-size: calc(22 * var(--px)); letter-spacing: .05em; padding: calc(10 * var(--px)); background: var(--still); border-radius: calc(8 * var(--px)); text-align: center; user-select: all; }
 /* Alles offen (05.12.2026): „Erledigte“ unten – durchgestrichen und blass; „Nach Projekten“ – To-dos in Kästen je Projekt, Vorschläge kompakt */
 .ao-gruppe.erledigt { color: var(--ok, #2e7d32); border-top: 1px dashed var(--rand); padding-top: calc(6 * var(--px)); }

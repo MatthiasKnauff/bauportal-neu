@@ -20,6 +20,7 @@ interface Stand { liste: Sicherung[]; wartet: boolean; fehler: string; ordner: b
 const ART: Record<Sicherung['art'], string> = { auto: 'nachts', manuell: 'von Hand', vor: 'vor dem Zurückspielen' };
 /** Was zurückgespielt werden soll – die Rückfrage dazu */
 const [zurueckWahl, setZurueckWahl] = createSignal<{ x: Sicherung; aussen: boolean } | null>(null);
+const [loeschWahl, setLoeschWahl] = createSignal<Sicherung | null>(null);
 interface Aussen { an: boolean; name: string; zeit: string; fehler: string; ziel: string; testserver: boolean }
 const zeitText = (z: string) => new Date(z).toLocaleString('de', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
@@ -50,11 +51,18 @@ export function Datensicherung() {
             <ul class="sicherung-liste"><For each={st().liste}>{(x) => (
               <li><span>{zeitText(x.zeit)}</span><span class="still-text">{ART[x.art]}</span><span class="zahl">{groesse(x.groesse)}</span>
                 <a class="knopf klein" href={`/api/sicherung/datei/${encodeURIComponent(x.name)}`} download={x.name}>Herunterladen</a>
-                <button type="button" class="knopf klein" disabled={!!st().zurueck.wartet} onClick={() => setZurueckWahl({ x, aussen: false })}>Zurückspielen …</button></li>
+                <button type="button" class="knopf klein" disabled={!!st().zurueck.wartet} onClick={() => setZurueckWahl({ x, aussen: false })}>Zurückspielen …</button>
+                <button type="button" class="knopf klein still" disabled={st().zurueck.wartet === x.name} onClick={() => setLoeschWahl(x)}>Löschen …</button></li>
             )}</For></ul>
           </Show>
           <p class="still-text klein-text">Die Dateien sind im Format „custom“ von pg_dump – zurückspielen lassen sie sich auch mit pg_restore.</p>
         </Kartenrahmen>
+        <Show when={loeschWahl()}>{(x) => (
+          <Dialog titel="Sicherung löschen" onAbbrechen={() => setLoeschWahl(null)} knoepfe={<>
+            <button class="knopf" onClick={() => setLoeschWahl(null)}>Abbrechen</button>
+            <button class="knopf haupt" onClick={() => void ruf<Stand>('/api/sicherung/loeschen', { name: x().name }).then((neu) => { mutate(neu); setLoeschWahl(null); hinweis('Sicherung gelöscht.'); }, (e: Error) => hinweis(e.message, { art: 'fehler' }))}>Löschen</button></>}>
+            <p>Die Sicherung vom <b>{zeitText(x().zeit)}</b> ({ART[x().art]}) endgültig löschen? Das lässt sich nicht rückgängig machen.</p>
+          </Dialog>)}</Show>
         <Show when={zurueckWahl()}>{(w) => <Zurueckspielen x={w().x} aussen={w().aussen} onFertig={(neu) => { setZurueckWahl(null); if (neu) mutate(neu); }} />}</Show>
       </>)}</Show>
     </section>} />
