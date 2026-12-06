@@ -3015,3 +3015,15 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .preisspiegel.versand.vr-fest { table-layout: fixed; width: 100%; } .preisspiegel.versand td { vertical-align: middle; }
 .vr-kurz { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vr-kopfzeile { display: flex; align-items: center; justify-content: space-between; gap: calc(10 * var(--px)); }
+/* Fensterbau (06.12.2026): Ansicht von innen, Felder anklickbar, Pfosten ziehbar */
+.fensterbau { display: flex; flex-direction: column; gap: calc(8 * var(--px)); margin-top: calc(8 * var(--px)); }
+.fb-kopf { margin: 0; font-size: calc(14 * var(--px)); }
+.fb-zeile { display: flex; flex-direction: column; gap: calc(4 * var(--px)); } .fb-titel { font-size: calc(12 * var(--px)); color: var(--text-still); }
+.fb-vorlagen { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(64 * var(--px)), 1fr)); gap: calc(6 * var(--px)); }
+.fb-vorlage { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: calc(4 * var(--px)) 2px; border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: var(--flaeche); cursor: pointer; font: inherit; color: inherit; }
+.fb-vorlage span { font-size: calc(10 * var(--px)); line-height: 1.15; } .fb-vorlage.aktiv { border-color: var(--akzent); background: var(--akzent-hell); }
+.fb-ansicht { display: block; max-width: 100%; background: #fff; } .fb-ansicht text, .fb-ansicht line { pointer-events: none; }   /* Klicks gehen ans Feld darunter */
+.fb-feld { fill: transparent; cursor: pointer; } .fb-feld:hover { fill: color-mix(in srgb, var(--akzent) 6%, transparent); } .fb-feld.an { fill: color-mix(in srgb, var(--akzent) 12%, transparent); stroke: var(--akzent); stroke-width: 3; }
+.fb-pfosten { fill: color-mix(in srgb, var(--akzent) 8%, transparent); cursor: ns-resize; touch-action: none; } .fb-pfosten.senkrecht { cursor: ew-resize; } .fb-pfosten:hover { fill: color-mix(in srgb, var(--akzent) 25%, transparent); }
+.fb-feldkarte { display: flex; flex-direction: column; gap: calc(8 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(10 * var(--px)) * var(--rund)); padding: calc(10 * var(--px)) calc(12 * var(--px)); background: var(--still-hell); }
+.fb-knoepfe, .fb-mass { gap: calc(6 * var(--px)); flex-wrap: wrap; align-items: center; } .fb-zahl { width: calc(90 * var(--px)); text-align: right; }

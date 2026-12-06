@@ -47,6 +47,7 @@ import { hinweis } from './unterbau/meldungen';
 import type { Anpassung } from './baukasten/anpassung';
 import { AVA_OBEN, AvaProjektKopf, ausschreibungsdatenOeffnen, lvBefehle, lvReiter, lvVon, setLvReiter } from './avakopf';
 import { KatasterHolen } from './kataster';
+import { Fensterbau } from './fensterbau';
 import { TUER_SAETZE, TuerlisteOben, gewaehlteListe, neueZeileVorgabe, tuerKnoepfe } from './tuerliste';
 import { AUSSTATTUNG } from '../module/ava/tueren';
 import { Detailkarte, inEigenemFenster } from './baukasten/detailkarte';
@@ -439,6 +440,8 @@ const ANPASSUNG: Record<string, Anpassung> = {
   ...PERSONAL_KARTE,
   zeit_einstellung: { kartenZusatz: (z) => <ArbeitszeitTabelle zeile={z} objekt="zeit_einstellung" /> },
   partnerportal: { kartenZusatz: () => <PartnerportalStand /> },
+  // Fenster- & Türliste: jedes Element bauen wie in Schüco Polyplan (Typ, Form, Teilung, Öffnung je Feld) – Entscheidung 06.12.2026
+  tuer: { kartenZusatz: (z) => <Fensterbau zeile={z} /> },
   zeit_person: { kartenZusatz: (z) => <ArbeitszeitTabelle zeile={z} objekt="zeit_person" /> },
   // Baudaten: eigene Preise unter jeder Position (Positionsdatenbank und eigene)
   position: { kartenZusatz: (z) => <EigenePreise zeile={z} katalog /> },

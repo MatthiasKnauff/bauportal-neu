@@ -5,6 +5,7 @@
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 import type { Werte } from '../../kern/modell';
 import { abdruck, type LvZeilePlan } from './lvplan';
+import { alsSvg, aufbauSchluessel, aufbauText, aufbauVon, inMm } from './fensterbau';
 
 type E = { id: string; werte: Werte };
 // erste Wahl leer – sonst stünde in jeder neuen Tür schon der erste Vorschlag
@@ -31,7 +32,7 @@ export const AUSSTATTUNG: { wert: string; titel: string }[] = [['licht', 'Lichta
   ['sa', 'Schließanlage'], ['stopper', 'Türstopper'], ['kanten', 'Kantenschutz'], ['nass', 'Feuchtraum']].map(([wert, titel]) => ({ wert: wert!, titel: titel! }));
 
 /** Wo die Tür sitzt – gehört nicht zur Ausführung (zwei Türen mit gleicher Ausführung an verschiedenen Orten sind eine Position). */
-const ORT = new Set(['nr', 'geschoss', 'raum', 'raumname', 'zu', 'bem', 'anzahl', 'liste', 'projekt', 'bauteil', 'reihe']);
+const ORT = new Set(['nr', 'geschoss', 'raum', 'raumname', 'zu', 'bem', 'anzahl', 'liste', 'projekt', 'bauteil', 'reihe', 'aufbau']);
 /** Merkmale in der Reihenfolge der LV-Texte. */
 const MERKMALE: [string, string][] = [['art', 'Typ'], ['flg', 'Flügel'], ['din', 'Öffnungsrichtung'], ['oeffnung', 'Öffnungsart'], ['bruestung', 'Brüstungshöhe'],
   ['fb_innen', 'Innenfensterbank'], ['fb_aussen', 'Außenfensterbank'], ['rollo', 'Rollo'], ['wand', 'Wanddicke'], ['zarge', 'Zarge'], ['blatt', 'Türblatt'],
@@ -40,6 +41,7 @@ const MERKMALE: [string, string][] = [['art', 'Typ'], ['flg', 'Flügel'], ['din'
 /** Im LV immer mit ja/nein genannt (wie bisher), sonst nur, wenn angehakt. */
 const JA_NEIN: Record<string, string[]> = { Innentüren: ['licht', 'umfz', 'lueft'] };
 export const GRUPPEN = ['Fenster', 'Außentüren', 'Innentüren'] as const;
+export const ROHBAU = 'Alle Maße sind Rohbaumaße (Maueröffnung). Die Fenstermaße ermittelt der Auftragnehmer am Bau unter Berücksichtigung der Anschlussfugen. Die Ansichten sind von innen gesehen.';
 
 const t = (w: Werte, k: string) => String(w[k] ?? '').trim();
 const ausstattung = (w: Werte) => new Set(t(w, 'ausstattung').split(',').map((x) => x.trim()).filter(Boolean));
@@ -56,7 +58,8 @@ export function tuerGruppe(w: Werte): (typeof GRUPPEN)[number] {
 
 /** Die Ausführung einer Tür als Text (alles außer dem Ort) – gleiche Ausführung, gleiche Position. */
 export function ausfuehrung(w: Werte, dinTrennen = true): string {
-  return JSON.stringify(Object.keys(w).filter((k) => !ORT.has(k) && (dinTrennen || k !== 'din') && w[k] !== null && w[k] !== '' && w[k] !== false).sort().map((k) => [k, k === 'ausstattung' ? [...ausstattung(w)].sort().join(',') : w[k]]));
+  // der Aufbau (Fensterbau) zählt ohne seine Kennungen: gleich gebaute Fenster sind eine Position
+  return (w.aufbau ? `${aufbauSchluessel(aufbauVon(w))}|` : '') + JSON.stringify(Object.keys(w).filter((k) => !ORT.has(k) && (dinTrennen || k !== 'din') && w[k] !== null && w[k] !== '' && w[k] !== false).sort().map((k) => [k, k === 'ausstattung' ? [...ausstattung(w)].sort().join(',') : w[k]]));
 }
 const zeileMerkmal = (k: string, titel: string, v: string) => `${titel}: ${k === 'din' ? ({ 'DIN L': 'L', 'DIN R': 'R' } as Record<string, string>)[v] ?? v : k === 'bruestung' ? mass(v) : k === 'brand' ? v.replace('-', '') : v}`;
 
@@ -65,6 +68,8 @@ function systemText(gruppe: string, gemeinsam: Werte): string {
   const z: string[] = [];
   for (const [k, titel] of MERKMALE.slice(1)) if (k in gemeinsam && !['din', 'brand', 'art'].includes(k)) z.push(zeileMerkmal(k, titel, t(gemeinsam, k)));
   for (const a of AUSSTATTUNG) if (ausstattung(gemeinsam).has(a.wert) && !(JA_NEIN[gruppe] ?? []).includes(a.wert)) z.push(a.titel);
+  // Fenster (Entscheidung 06.12.2026): die Maße sind Rohbaumaße – einmal hier, nicht in jeder Position
+  if (gruppe === 'Fenster') z.unshift(ROHBAU);
   return z.length ? z.join('\n') : '(Hersteller/System, Profile, Oberfläche, Beschläge, Anschlüsse – bitte ergänzen)';
 }
 /** Langtext einer Position: Einbaupositionen, Räume, Typ, Maße und was von der Systembeschreibung abweicht. */
@@ -74,6 +79,7 @@ function positionsText(liste: E[], gemeinsam: Werte, gruppe: string): string {
   if (raeume.length) z.push(`Raum: ${raeume.join(', ')}`);
   z.push(zeileMerkmal('art', 'Typ', t(w, 'art')));
   if (t(w, 'b') || t(w, 'h')) z.push(`Maße (bxh): ${mass(w.b) || '?'}x${mass(w.h) || '?'}`);
+  if (w.aufbau) z.push(aufbauText(aufbauVon(w)), 'Ausführung nach Ansicht (von innen gesehen).');
   for (const [k, titel] of MERKMALE.slice(1)) if (t(w, k) && (k === 'din' || k === 'brand' || !(k in gemeinsam))) z.push(zeileMerkmal(k, titel, t(w, k)));
   const hat = ausstattung(w);
   for (const k of JA_NEIN[gruppe] ?? []) z.push(`${AUSSTATTUNG.find((a) => a.wert === k)!.titel}: ${hat.has(k) ? 'ja' : 'nein'}`);
@@ -108,6 +114,7 @@ export function tuerenInsLv(tueren: E[], listeId: string, art: InsLvArt | boolea
     }
     aus.push({ schluessel: `${listeId}|${gruppe}`, art: 'titel', kurztext: gruppe, langtext: '', menge: null, einheit: '', herkunft: [] });
     if (!lang) aus.push({ schluessel: `${listeId}|${gruppe}|system`, art: 'hinweis', kurztext: `Systembeschreibung ${gruppe}`, langtext: systemText(gruppe, gemeinsam), menge: null, einheit: '', herkunft: [] });
+    else if (gruppe === 'Fenster') aus.push({ schluessel: `${listeId}|${gruppe}|vorbemerkung`, art: 'hinweis', kurztext: 'Vorbemerkung Fenster', langtext: ROHBAU, menge: null, einheit: '', herkunft: [] });
     for (const [k, zeilen] of je) {
       const w = zeilen[0]!.werte;
       aus.push({
@@ -116,6 +123,8 @@ export function tuerenInsLv(tueren: E[], listeId: string, art: InsLvArt | boolea
         kurztext: lang ? `${t(w, 'art') || (gruppe === 'Fenster' ? 'Fenster' : 'Tür')}${t(w, 'b') && t(w, 'h') ? ` ${t(w, 'b')} × ${t(w, 'h')}` : ''}` : `${t(w, 'art') || (gruppe === 'Fenster' ? 'Fenster' : 'Tür')} gemäß vorangegangener Systembeschreibung`,
         langtext: positionsText(zeilen, gemeinsam, gruppe), menge: zeilen.reduce((s, x) => s + Math.max(1, Math.round(Number(x.werte.anzahl ?? 1)) || 1), 0), einheit: 'St',
         herkunft: zeilen.map((x) => x.id),
+        // die Ansicht steht in der Position (Entscheidung 06.12.2026) – wo ein Aufbau gebaut ist
+        ...(w.aufbau ? { skizze: alsSvg(aufbauVon(w), inMm(w.b), inMm(w.h), 220, false, `p${abdruck(k)}`) } : {}),
       });
     }
   }

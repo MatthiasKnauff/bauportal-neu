@@ -511,7 +511,7 @@ export const CSS = (schrift: number) => `${KARTE_CSS}
   .lv tr.seite-vor { break-before: page; }
   .lv tr.lv-uebertrag td { font-style: italic; color: #333; border-bottom: 0; border-top: .2mm solid #999; }
   .lv tr.lv-uebertrag.oben { break-before: page; } .lv tr.lv-uebertrag.oben td { border-top: 0; border-bottom: .2mm solid #999; }
-  .lv .lv-bilder { display: flex; flex-wrap: wrap; gap: 3mm; margin-top: 2mm; } .lv .lv-bilder img { max-width: 80mm; max-height: 60mm; object-fit: contain; }
+  .lv .lv-bilder { display: flex; flex-wrap: wrap; gap: 3mm; margin-top: 2mm; } .lv .lv-bilder img { max-width: 80mm; max-height: 60mm; object-fit: contain; } .lv .lv-bilder img.lv-skizze { max-width: 45mm; max-height: 45mm; }
   .lv tr.seite-nach { break-after: page; }
   .lv .oz { width: 1%; white-space: nowrap; }
   .lv .zahl { width: 1%; white-space: nowrap; text-align: right; }
@@ -705,6 +705,8 @@ const zahlVon = (w: Wert | undefined) => { const n = typeof w === 'number' ? w :
 
 /** Die Tabelle des LV: Titel öffnen eine Gruppe (Ebene aus der OZ), nach ihrer letzten Position steht die Titelsumme. */
 /** Bilder je Position: Kennung der Position → <img> der Vorschaubilder. */
+/** Ansicht aus der Fenster- & Türliste (module/ava/fensterbau.ts) als Bild unter dem Langtext – als img, damit im SVG nichts ausgeführt wird. */
+export const skizzeImg = (s: unknown) => (typeof s === 'string' && s.startsWith('<svg') ? `<img class="lv-skizze" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(s)}" alt="Ansicht">` : '');
 function bilderJe(eintraege: { id: string; werte: Werte }[], quelle: { objekt: string; bezug: string }, d: Druckdaten): Map<string, string[]> {
   const je = new Map<string, string[]>();
   for (const x of eintraege) { const k = String(x.werte[quelle.bezug] ?? ''), src = d.bild(x.id, quelle.objekt); if (k && src) je.set(k, [...(je.get(k) ?? []), `<img src="${sicher(src)}" alt="">`]); }
@@ -737,7 +739,7 @@ function lvTabelle(b: { id: string; titel: string; objekt: string }, eintraege: 
     const ep = zahlVon(w.ep), gp = Math.round(menge * ep * 100) / 100, zaehlt = zaehltZurSumme(w), merk = merktext(w);
     if (zaehlt) { if (offen.length) offen[offen.length - 1]!.summe += gp; else gesamt += gp; }
     const umbruch = [w.neue_seite_vor === true ? 'vor' : '', w.neue_seite_nach === true ? 'nach' : ''].filter(Boolean).map((k) => `seite-${k}`).join(' ');
-    zeilen.push(`<tr${umbruch ? ` class="${umbruch}"` : ''}${zaehlt && gp ? ` data-gp="${gp}"` : ''} data-ziel="${b.objekt}:${id}"><td class="oz">${sicher(oz)}</td><td><div class="kurz">${kurz}${w.schwerpunkt === true ? ' [S]' : ''}</div>${lang ? `<div class="lang">${sicher(lang)}</div>` : ''}${!nurKurz && bilder?.get(id) ? `<div class="lv-bilder">${bilder.get(id)!.join('')}</div>` : ''}${merk ? `<div class="merk">${merk}</div>` : ''}</td>`
+    zeilen.push(`<tr${umbruch ? ` class="${umbruch}"` : ''}${zaehlt && gp ? ` data-gp="${gp}"` : ''} data-ziel="${b.objekt}:${id}"><td class="oz">${sicher(oz)}</td><td><div class="kurz">${kurz}${w.schwerpunkt === true ? ' [S]' : ''}</div>${lang ? `<div class="lang">${sicher(lang)}</div>` : ''}${!nurKurz && (bilder?.get(id) || skizzeImg(w.skizze)) ? `<div class="lv-bilder">${skizzeImg(w.skizze)}${(bilder?.get(id) ?? []).join('')}</div>` : ''}${merk ? `<div class="merk">${merk}</div>` : ''}</td>`
       + `<td class="zahl">${zu ? `auf ${zuschlagAuf(w).length} Pos.` : w.menge != null && w.menge !== '' ? sicher(menge.toLocaleString('de', { maximumFractionDigits: 3 })) : ''}</td><td>${zu ? '%' : sicher(String(w.einheit ?? ''))}</td>`
       + `<td class="betrag">${preise ? (ep ? geld(ep) : '') : leer}</td><td class="betrag">${zaehlt ? (preise ? geld(gp) : leer) : ''}</td></tr>`);
   }

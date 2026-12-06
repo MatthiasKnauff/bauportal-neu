@@ -1,0 +1,52 @@
+// Fensterbau in der Fenster- & Türliste (Entscheidung 06.12.2026, wie Schüco Polyplan): Teilung wählen, Feld anklicken, Öffnungsart,
+// Feld teilen, Pfosten ziehen, Sprossen/Paneel – und die Ansicht in der LV-Position. Läuft nach tueren.mjs (Liste mit F01).
+import { chromium } from 'playwright';
+const B = 'http://localhost:8000';
+const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
+const a = await (await br.newContext({ viewport: { width: 1600, height: 1000 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.st-raster').waitFor();
+await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click();
+await a.getByRole('tab', { name: 'Fenster- & Türliste', exact: true }).click(); await a.waitForTimeout(400);
+const snap = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
+const f01 = () => snap().then((S) => S.tuer.find((x) => !x.geloescht && x.werte.nr === 'F01'));
+await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'tuer', art: 'aendern', objektId: (await f01()).id, werte: { b: 1230, h: 1480 } }] } });
+await a.locator('.platz-mitte tbody tr', { hasText: 'F01' }).first().locator('td').nth(2).click(); await a.waitForTimeout(500);
+const fb = a.locator('.platz-rechts .fensterbau');
+ok(await fb.count() === 1, 'Karte des Fensters: Abschnitt „Ansicht und Teilung“');
+await fb.getByRole('button', { name: 'Teilung mit Oberlicht' }).click(); await a.waitForTimeout(400);
+let au = JSON.parse((await f01()).werte.aufbau);
+ok(au.feld.t === 'h' && au.feld.teile[0].k.art === 'k', 'Vorlage „mit Oberlicht“: Kipp oben, darunter Dreh-Kipp');
+ok(await fb.locator('.fb-ansicht .fb-feld').count() === 2 && await fb.locator('.fb-ansicht .fb-pfosten').count() === 1, 'Ansicht: zwei Felder, ein Kämpfer');
+// unteres Feld anklicken → Öffnungsart, dann senkrecht teilen
+await fb.locator('.fb-ansicht .fb-feld').nth(1).click(); await a.waitForTimeout(200);
+ok(/Feld 2/.test(await fb.locator('.fb-feldkarte').innerText()), 'Feld 2 gewählt');
+await fb.getByRole('radio', { name: 'Dreh, Band rechts' }).click(); await a.waitForTimeout(300);
+await fb.getByRole('button', { name: 'Senkrecht teilen' }).click(); await a.waitForTimeout(300);
+au = JSON.parse((await f01()).werte.aufbau);
+ok(au.feld.teile[1].k.t === 'v' && au.feld.teile[1].k.teile[0].k.art === 'd_r', 'Feld 2: Dreh rechts, senkrecht geteilt');
+await fb.getByRole('button', { name: 'Stulp (ohne Pfosten)' }).count().then(async (n) => { ok(n === 0, 'neben Festverglasung kein Stulp'); });
+// Sprossen ins gewählte Feld, Paneel ins neue Feld
+await fb.getByRole('radio', { name: 'Kreuz' }).click(); await a.waitForTimeout(300);
+await fb.locator('.fb-ansicht .fb-feld').nth(2).click(); await a.waitForTimeout(200); await fb.getByRole('radio', { name: 'Paneel' }).click(); await a.waitForTimeout(300);
+au = JSON.parse((await f01()).werte.aufbau);
+ok(au.feld.teile[1].k.teile[0].k.sprossen === '1x1' && au.feld.teile[1].k.teile[1].k.fuell === 'paneel', 'Sprossen und Paneel je Feld');
+// Kämpfer ziehen: Oberlicht wird höher
+const vorher = au.feld.teile[0].g;
+await fb.locator('.fb-ansicht .fb-pfosten').first().evaluate((e) => e.scrollIntoView({ block: 'center' })); await a.waitForTimeout(200);
+const k = await fb.locator('.fb-ansicht .fb-pfosten').first().boundingBox();
+await a.mouse.move(k.x + k.width / 2, k.y + k.height / 2); await a.mouse.down(); await a.mouse.move(k.x + k.width / 2, k.y + k.height / 2 + 30, { steps: 5 }); await a.mouse.up(); await a.waitForTimeout(400);
+au = JSON.parse((await f01()).werte.aufbau);
+ok(au.feld.teile[0].g > vorher + 50, `Kämpfer gezogen: Oberlicht ${Math.round(vorher)} → ${Math.round(au.feld.teile[0].g)} mm`);
+// ins LV: die Ansicht steht in der Position
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'In LV übernehmen …' }).click();
+const d = a.getByRole('dialog', { name: 'Ins LV übernehmen' }); await d.waitFor();
+await d.getByRole('button', { name: 'Übernehmen' }).click(); await a.waitForTimeout(1000);
+const S = await snap();
+const pos = S.lv_position.filter((x) => !x.geloescht && String(x.werte.skizze ?? '').startsWith('<svg'));
+ok(pos.length >= 1 && /Ausführung nach Ansicht/.test(pos[0].werte.langtext), 'LV-Position mit Ansicht und „Ausführung nach Ansicht“');
+ok(S.lv_position.some((x) => !x.geloescht && /Rohbaumaße \(Maueröffnung\)/.test(String(x.werte.langtext ?? ''))), 'Rohbaumaße einmal in der Systembeschreibung');
+await a.screenshot({ path: '/tmp/pruef/fensterbau.png' });
+ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
+await br.close();

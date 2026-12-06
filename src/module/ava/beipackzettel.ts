@@ -154,6 +154,7 @@ export const lvPosition: ObjektModell = {
     { name: 'zuschlag_auf', titel: 'Zuschlag auf (Positionen)', art: 'text', verborgen: true },   // Kennungen „a,b,c“ – gewählt an der Karte (kern/lvarten.ts)
     { name: 'nachtrag', titel: 'Nachtrag', art: 'verweis', ziel: 'nachtrag', inListe: true, breite: 160, gruppe: 'Position' },   // leer: Position der Ausschreibung; mit Nachtrag: erst nach der Vergabe, nicht im Preisspiegel
     { name: 'quelle', titel: 'Aus Liste oder Modell', art: 'text', verborgen: true },
+    { name: 'skizze', titel: 'Ansicht (aus der Fenster- & Türliste)', art: 'text', verborgen: true, grenze: 200000 },
     { name: 'quelle_stand', titel: 'Stand der Quelle bei der letzten Übernahme', art: 'text', verborgen: true },   // je Feld, was die Quelle zuletzt geliefert hat (module/ava/lvplan.ts standVon) – Änderungen im LV bleiben, bis ↩   // Schlüssel „Quelle|Gruppe|…“ (module/ava/lvplan.ts) – hält LV und Quelle abgleichbar
     { name: 'reihe', titel: 'Reihenfolge', art: 'zahl', verborgen: true },
     { name: 'kennung', titel: 'Kennung (GAEB)', art: 'text', verborgen: true },
@@ -218,6 +219,8 @@ export const tuer: ObjektModell = {
     { name: 'ausstattung', titel: 'Ausstattung', art: 'mehrfach', optionen: AUSSTATTUNG, inListe: false, breite: 200, gruppe: 'Ausstattung' },
     { name: 'bem', titel: 'Bemerkung', art: 'text', inListe: true, breite: 180, gruppe: 'Hinweis' },
     { name: 'bauteil', titel: 'Bauteil im Gebäudemodell', art: 'verweis', ziel: 'bauteil', gruppe: 'Herkunft' },
+    // Fensterbau (06.12.2026): Elementtyp, Form und Teilung als JSON (module/ava/fensterbau.ts) – gebaut in der Karte, nicht als Spalte
+    { name: 'aufbau', titel: 'Aufbau (Teilung und Öffnung)', art: 'text', verborgen: true, grenze: 20000 },
   ],
 };
 

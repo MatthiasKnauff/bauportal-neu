@@ -9,7 +9,7 @@ type E = { id: string; werte: Werte };
 /** Eine geplante LV-Zeile. `herkunft`: Kennungen der Einträge in der Quelle, aus denen sie entsteht. */
 /** katalog: Nr. der Position in den Baudaten (für die eigenen Preise aus Vergaben) */
 /** aufteilung: wohin die Zeile beim Aufteilen auf mehrere LVs gehört (Gebäudemodell: Leistungsbereich, sonst Kostengruppe) */
-export interface LvZeilePlan { schluessel: string; art: 'titel' | 'hinweis' | 'normal'; kurztext: string; langtext: string; menge: number | null; einheit: string; herkunft: string[]; katalog?: string; ep?: number | null; aufteilung?: string }   // ep: Schätzpreis (nur beim Anlegen, z. B. aus der Kostenermittlung)
+export interface LvZeilePlan { schluessel: string; art: 'titel' | 'hinweis' | 'normal'; kurztext: string; langtext: string; menge: number | null; einheit: string; herkunft: string[]; katalog?: string; ep?: number | null; aufteilung?: string; skizze?: string }   // skizze: Ansicht (SVG) aus der Fenster- & Türliste   // ep: Schätzpreis (nur beim Anlegen, z. B. aus der Kostenermittlung)
 
 /** Kurzer, fester Fingerabdruck eines Textes (FNV-1a, 8 Hex-Zeichen). */
 export function abdruck(s: string): string {
@@ -50,6 +50,7 @@ export function abgleichen(plan: LvZeilePlan[], vorhanden: E[], quelle: string):
     if (quelleNeu('kurztext') && String(p.werte.kurztext ?? '') !== z.kurztext) w.kurztext = z.kurztext;
     if (z.art !== 'titel' && quelleNeu('langtext') && String(p.werte.langtext ?? '') !== z.langtext) w.langtext = z.langtext;
     if (z.menge != null && quelleNeu('menge') && Number(p.werte.menge ?? 0) !== z.menge) w.menge = z.menge;
+    if ((z.skizze ?? '') !== String(p.werte.skizze ?? '')) w.skizze = z.skizze || null;   // die Ansicht folgt immer der Liste
     if (Object.keys(w).length || (st && standVon(z) !== String(p.werte.quelle_stand))) w.quelle_stand = standVon(z);
     if (Object.keys(w).length) erg.aendern.push({ id: p.id, werte: w }); else erg.gleich++;
   }
