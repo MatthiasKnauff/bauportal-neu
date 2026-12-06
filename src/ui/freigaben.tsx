@@ -60,6 +60,8 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
   const kosten = a.inhalt === 'kosten' || a.inhalt === 'tagesbericht' ? a : null;   // immer ein fester Stand
   const [teile, setTeile] = createSignal<string[]>(kosten?.teile?.map((t) => t.id) ?? []);
   const [dateien, setDateien] = createSignal<FreigabeDatei[]>(a.inhalt === 'dokumente' || a.inhalt === 'plaene' ? a.dateien : []), [ordner, setOrdner] = createSignal(false);
+  // wie im bisherigen Bauherrenportal: an das Büro schreiben und Dateien schicken – je Link, Vorgabe aus
+  const [nachrichten, setNachrichten] = createSignal(false), [hochladen, setHochladen] = createSignal(false);
   const [einzeichnen, setEinzeichnen] = createSignal(a.inhalt === 'plaene');   // Pläne zum Scribbeln: PDFs mit Zeichenebene für die Partner:in
   const inhalt = () => (plan ? 'bauzeitenplan' : kosten ? kosten.inhalt : einzeichnen() ? 'plaene' : 'dokumente');
   const schreiben = () => darf('freigabe', 'schreiben');
@@ -74,7 +76,7 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
       projekt: a.projekt, name: wer, kontakt: kontakt(), inhalt: inhalt(), ...(plan ? { art: art() } : kosten ? { art: 'fest' } : {}),
       ziel: plan ? (fest ? plan.version : null) : kosten ? kosten.version : JSON.stringify(dateien()),
       stand: fest ? JSON.stringify(plan.stand()) : kosten ? JSON.stringify(kosten.stand(teile())) : null, optionen: plan ? JSON.stringify(o()) : null, gueltig_bis: bis() || null, zurueckgezogen: false,
-      schluessel: neuerSchluessel(), erstellt: new Date().toISOString() } }, `Freigabe für ${wer}`);
+      nachrichten: nachrichten(), hochladen: hochladen(), schluessel: neuerSchluessel(), erstellt: new Date().toISOString() } }, `Freigabe für ${wer}`);
     setKontakt(null); setName('');
     hinweis(`Link für ${wer} angelegt – jetzt kopieren oder senden.`);
   };
@@ -83,7 +85,7 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
   return (
     <Dialog titel={`${a.titel} freigeben`} breit onAbbrechen={p.onZu} knoepfe={<button type="button" class="knopf" onClick={p.onZu}>Schließen</button>}>
       <div class="freigeben">
-        <p class="still-text klein-text">Ein persönlicher Link je Person über das Partnerportal – ohne Anmeldung, nur zum Ansehen{plan || kosten ? '' : ' und Herunterladen'}, mit Ablaufdatum und jederzeit zurückziehbar.</p>
+        <p class="still-text klein-text">Ein persönlicher Link je Person über das Partnerportal – ohne Anmeldung, zum Ansehen{plan || kosten ? '' : ' und Herunterladen'}, mit Ablaufdatum und jederzeit zurückziehbar. Auf Wunsch schreibt die Person dort an das Büro oder schickt Dateien – das kommt als To-do bei dir an, Dateien liegen im Projektordner unter „Partnerportal“.</p>
         <Show when={schreiben()}>
           <fieldset class="freigeben-neu"><legend>Neuer Link</legend>
             <div class="raster">
@@ -91,6 +93,8 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
               <Show when={!kontakt()}><FeldEingabe feld={{ name: 'name', titel: 'oder Name', art: 'text' }} wert={name()} sofort onWert={(w) => setName(String(w ?? ''))} /></Show>
               <FeldEingabe feld={{ name: 'bis', titel: 'Gültig bis', art: 'datum', datumVorschlaege: [{ titel: '1 Monat', monate: 1 }, { titel: '3 Monate', monate: 3 }, { titel: '6 Monate', monate: 6 }] }}
                 wert={bis()} onWert={(w) => setBis(w ? String(w) : '')} />
+              <FeldEingabe feld={{ name: 'nachrichten', titel: 'Darf Nachrichten an das Büro schreiben', art: 'ja_nein' }} wert={nachrichten()} onWert={(w) => setNachrichten(!!w)} />
+              <FeldEingabe feld={{ name: 'hochladen', titel: 'Darf Dateien schicken (PDF, Fotos)', art: 'ja_nein' }} wert={hochladen()} onWert={(w) => setHochladen(!!w)} />
               <Show when={plan}>{(pl) => <>
                 <FeldEingabe feld={{ name: 'art', titel: 'Stand', art: 'auswahl', optionen: [{ wert: 'mitlaufend', titel: 'mitlaufend' }, { wert: 'fest', titel: 'fester Stand' }] }}
                   wert={art()} onWert={(w) => setArt(w === 'fest' ? 'fest' : 'mitlaufend')} />
@@ -129,7 +133,8 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
               <div class="freigabe-kopf"><b>{String(f.werte.name ?? '')}</b>
                 <span class="pille">{kosten ? `Stand ${datum(f.werte.erstellt)}` : plan ? (f.werte.art === 'fest' ? `fest · ${datum(f.werte.erstellt)}` : 'mitlaufend') : `${freigabeDateien(f.werte).length} Dateien${f.werte.inhalt === 'plaene' ? ' · zum Einzeichnen' : ''}`}</span>
                 <span class="still-text klein-text">{f.werte.zurueckgezogen === true ? 'zurückgezogen' : aus() ? `abgelaufen am ${datum(f.werte.gueltig_bis)}` : f.werte.gueltig_bis ? `gültig bis ${datum(f.werte.gueltig_bis)}` : 'ohne Ablauf'}
-                  {f.werte.geoeffnet ? ` · zuletzt geöffnet ${datum(f.werte.geoeffnet)}` : ' · noch nicht geöffnet'}</span></div>
+                  {f.werte.geoeffnet ? ` · zuletzt geöffnet ${datum(f.werte.geoeffnet)}` : ' · noch nicht geöffnet'}
+                  {[f.werte.nachrichten === true ? 'schreibt' : '', f.werte.hochladen === true ? 'schickt Dateien' : ''].filter(Boolean).map((x) => ` · ${x}`).join('')}</span></div>
               <div class="knopf-reihe">
                 <button type="button" class="knopf klein" onClick={() => kopieren(String(f.werte.schluessel))}>Kopieren</button>
                 <button type="button" class="knopf klein" disabled={aus()} onClick={() => senden(f)}>Senden …</button>

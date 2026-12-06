@@ -155,6 +155,8 @@ export const aufgabe: ObjektModell = {
     // zurück zu den Vorschlägen gezogen (Wunsch 05.12.2026): nicht erledigt, nicht gelöscht – die To-do ruht, der Vorschlag steht wieder links;
     // zieht man ihn erneut herüber, kommt dieselbe To-do mit ihren Notizen zurück
     { name: 'zurueckgelegt', titel: 'Zurück bei den Vorschlägen', art: 'ja_nein', verborgen: true },
+    // aus dem Partnerportal (Nachricht oder Datei über einen Link): die Partner:in sieht dort, was sie geschickt hat
+    { name: 'partner', titel: 'Aus dem Partnerportal', art: 'verweis', ziel: 'freigabe', verborgen: true },
   ],
 };
 

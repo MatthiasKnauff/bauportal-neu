@@ -7,7 +7,7 @@ import { zahlenDerZeile } from '../module/ava/rechnungimport';
 import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import { KENNUNG } from '../kern/modell';
-import { alsBenutzer, type Db } from './db';
+import { alsBenutzer, type Absender, type Db } from './db';
 import { ablegen, dateiLesen, ordnerDesProjekts, originalSenden, type Projektdaten, vorschauAusAblage, vorschauSenden, woerterLesen, meldeDienstfehler as fehler } from './ablage';
 import { lvAusZeilen, zeilenAus } from '../module/ava/lvlesen';
 import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
@@ -25,7 +25,7 @@ const ordnername = (n: string) => n.split(/[\\/]+/).map((t) => t.replace(/[:*?"<
 
 export interface Abzulegen { id: string; projekt: string; art: string; name: string; unterordner: string; daten: Buffer; vorschau: Buffer; bezugObjekt?: string; bezug?: string; eingang?: string; quelle?: string; zweiteKopie?: boolean }
 
-export async function dokumentAblegen(db: Db, register: Modulregister, umgebung: string, wer: Benutzer, d: Abzulegen): Promise<{ id: string; ort: string; name: string; schon?: boolean; pfad: string }> {
+export async function dokumentAblegen(db: Db, register: Modulregister, umgebung: string, wer: Absender, d: Abzulegen): Promise<{ id: string; ort: string; name: string; schon?: boolean; pfad: string }> {
   if (!KENNUNG.test(d.projekt) || !KENNUNG.test(d.id)) throw new Ablehnung('Projekt fehlt');
   if (!d.daten.length || d.daten.length > GRENZE) throw new Ablehnung('Die Datei fehlt oder ist größer als 40 MB');
   const mitBild = !!ARTEN[endung(d.name)];
@@ -33,7 +33,8 @@ export async function dokumentAblegen(db: Db, register: Modulregister, umgebung:
   if (mitBild && (d.vorschau.length > 800 * 1024 || !(d.vorschau[0] === 0xff && d.vorschau[1] === 0xd8))) throw new Ablehnung('Das Vorschaubild fehlt');
   if (d.bezug && !KENNUNG.test(d.bezug)) throw new Ablehnung('Ungültiger Bezug');
   const ordner = await alsBenutzer(db, wer, async (c) => {
-    if (!(await c.query("select bp_darf('dokument', 'schreiben', $1) as d", [d.projekt])).rows[0].d) throw new Ablehnung('Dazu fehlt dir das Recht');
+    // das System (z. B. eine Datei aus dem Partnerportal) legt ab, was eine erlaubte Freigabe zulässt – die Rechte galten beim Anlegen der Freigabe
+    if (!wer.system && !(await c.query("select bp_darf('dokument', 'schreiben', $1) as d", [d.projekt])).rows[0].d) throw new Ablehnung('Dazu fehlt dir das Recht');
     return (await c.query('select nummer, ordner from o_projekt where id = $1 and not geloescht', [d.projekt])).rows[0] as Projektdaten | undefined;
   });
   const wo = await ablegen(db, { umgebung, projekt: d.projekt, projektdaten: ordner, unterordner: ordnername(d.unterordner), name: dateiname(d.name), daten: d.daten, zweiteKopie: d.zweiteKopie });

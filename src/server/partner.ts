@@ -2,6 +2,8 @@
 // ohne Anmeldung (/partner/<Schlüssel>), mit Ablaufdatum und jederzeit zurückziehbar. Streng getrennt vom übrigen Programm: kein
 // Cookie, keine Sitzung, nur Lesen – der Link zeigt genau das, was seine Freigabe nennt. Gelesen wird als System; ob jemand die
 // Freigabe anlegen durfte, entschied die Datenbank beim Anlegen (Rechte am Objekt „freigabe“).
+// Wie im bisherigen Bauherrenportal (entschieden 06.12.2026) darf ein Link auch an das Büro schreiben und Dateien schicken (je Link
+// eingeschaltet): beides kommt als To-do an die Person, die den Link angelegt hat; Dateien landen im Projektordner unter „Partnerportal“.
 // Bauzeitenplan (mitlaufend oder fester Stand, Fortschritt, Meilensteine, nur ein Gewerk) – als Seite und als PDF; Pläne, Dokumente
 // und Fotos: ausgewählte Dateien aus dem Projektordner zum Ansehen und Herunterladen (Stufe 2).
 import type { FastifyInstance, FastifyReply } from 'fastify';
@@ -20,7 +22,9 @@ import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { SYSTEM, tabelle, type Db } from './db';
 import { pdfAus, werteAus } from './druck';
-import { Dienstfehler, ordnerDesProjekts, originalLesen, vorschauAusAblage, type Projektdaten } from './ablage';
+import { Dienstfehler, dateiLesen, ordnerDesProjekts, originalLesen, vorschauAusAblage, type Projektdaten } from './ablage';
+import { dokumentAblegen } from './dokument';
+import { formteile, grenzeAus } from '../kern/mehrteilig';
 import { logoDaten } from './buerodatei';
 import { ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
 
@@ -86,6 +90,10 @@ iframe{width:100%;height:calc(100vh - 140px);border:1px solid #e2e2dc;background
 .jk b{display:block;font-weight:600}.jk small{color:#666}.jk .l{position:relative;display:block;height:6px;background:#eee;border-radius:3px;margin-top:6px;overflow:hidden}.jk .l i{position:absolute;top:0;bottom:0;left:0;background:#4a8a4a}
 .jkopf{display:flex;flex-wrap:wrap;gap:4px 14px;color:#555;font-size:14px;margin:8px 0 4px}details summary{cursor:pointer;font-weight:600;margin:18px 0 6px}
 table.kosten{width:100%;max-width:760px;border-collapse:collapse;background:#fff;border:1px solid #e2e2dc;margin:0 0 16px}table.kosten th,table.kosten td{padding:6px 10px;border-bottom:1px solid #eee;text-align:left}table.kosten .r{text-align:right;white-space:nowrap}table.kosten tr.s td{font-weight:700}.h{color:#666;font-size:13px}
+section.buero{max-width:760px;margin:26px 0 0;padding:14px 16px;background:#fff;border:1px solid #e2e2dc;border-radius:10px}section.buero h2{margin:0 0 10px;font-size:17px}
+section.buero form{display:flex;flex-direction:column;gap:8px;margin:0 0 14px}section.buero textarea,section.buero input[type=text]{font:inherit;min-height:90px;padding:8px;border:1px solid #cfcfc8;border-radius:8px}
+section.buero button{align-self:flex-start;font:inherit;padding:7px 16px;border:1px solid #2f6f4f;border-radius:999px;background:#2f6f4f;color:#fff;cursor:pointer}
+section.buero ul{margin:4px 0 0;padding-left:18px;color:#444}.ok{color:#2f6f4f;font-weight:600}.fehler{color:#a33;font-weight:600}
 @media (max-width:760px){.nur-gross{display:none}}@media (min-width:761px){.nur-klein{display:none}}</style></head><body>${innen}</body></html>`;
 
 const kurzTag = (iso: string) => `${['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][new Date(`${iso}T12:00:00`).getDay()]} ${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
@@ -105,7 +113,8 @@ function jetztHtml(zeilen: Druckzeile[], ende: string, heute: string, fortschrit
 
 function antwort(reply: FastifyReply, code: number, html: string, art = 'text/html; charset=utf-8') {
   return reply.code(code).header('content-type', art).header('cache-control', 'no-store').header('x-robots-tag', 'noindex, nofollow')
-    .header('referrer-policy', 'no-referrer').header('x-frame-options', 'SAMEORIGIN').header('x-content-type-options', 'nosniff').send(html);
+    .header('referrer-policy', 'same-origin')   // der Schlüssel im Link geht nie an fremde Seiten; eigene Formulare schicken so ihre Herkunft (Origin) mit
+    .header('x-frame-options', 'SAMEORIGIN').header('x-content-type-options', 'nosniff').send(html);
 }
 const UNGUELTIG = seite('Link gilt nicht', '<p class="leer"><b>Dieser Link gilt nicht (mehr).</b><br>Bitte beim Büro nachfragen – vielleicht ist er abgelaufen oder wurde zurückgezogen.</p>');
 
@@ -120,11 +129,83 @@ async function dateiDer(db: Db, register: Modulregister, s: string, i: string) {
   return d && ordner ? { g, d, ordner } : null;
 }
 
-export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nachBefehlen: () => void; uiVerzeichnis?: string }): void {
+/** Was eine Partner:in schicken darf (je Link eingeschaltet) – Dateien wie bisher nur PDF und Bilder. */
+const SCHICKBAR: Record<string, (b: Buffer) => boolean> = {
+  pdf: (b) => b.subarray(0, 5).toString('latin1') === '%PDF-', jpg: (b) => b[0] === 0xff && b[1] === 0xd8, jpeg: (b) => b[0] === 0xff && b[1] === 0xd8,
+  png: (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) };
+const DATEI_GRENZE = 40 * 1024 * 1024, TEXT_GRENZE = 4000;
+/** Rückmeldung nach dem Abschicken – nur feste Texte (die Kennung steht in der Adresse, ein freier Text ließe sich unterschieben). */
+const MELDUNGEN: Record<string, string> = { gesendet: 'Danke – Ihre Nachricht ist beim Büro angekommen.', datei: 'Danke – Ihre Datei ist beim Büro angekommen.',
+  leer: 'Bitte eine Nachricht eintragen.', ohne: 'Bitte eine Datei wählen.', gross: 'Die Datei ist größer als 40 MB.', art: 'Bitte nur PDF, JPG oder PNG schicken.',
+  fehler: 'Die Datei ließ sich gerade nicht ablegen – bitte später noch einmal oder per Mail an das Büro.' };
+
+/** Wer den Link angelegt hat (aus dem Protokoll) – an sie gehen Nachrichten und Dateien als To-do. */
+async function ansprechpartner(db: Db, freigabe: string): Promise<string | null> {
+  const id = (await db.query("select benutzer_id from kern_befehl where objekt = 'freigabe' and art = 'anlegen' and objekt_id = $1 order by seq limit 1", [freigabe])).rows[0]?.benutzer_id;
+  return id && id !== SYSTEM.id ? String(id) : null;
+}
+
+/** Unter jeder Partnerseite: an das Büro schreiben und Dateien schicken (wenn der Link es erlaubt), darunter das bisher Geschickte. */
+async function anDasBuero(db: Db, g: Gefunden, s: string, meldung: string): Promise<string> {
+  if (g.f.nachrichten !== true && g.f.hochladen !== true) return '';
+  const N = (await db.query("select titel, notiz, faellig from o_aufgabe where partner = $1 and not geloescht order by faellig desc nulls last, id desc limit 30", [g.id])).rows;
+  // je Nachricht und je Datei ein To-do – die Liste zeigt sie (ohne den Namen, an den es ging)
+  const geschickt = N.map((n) => `<li>${datum(String(n.faellig ?? ''))}: ${sicher(String(n.notiz ?? n.titel ?? '').split('\n')[0]!.slice(0, 120))}</li>`);
+  const t = MELDUNGEN[meldung], m = t ? `<p class="${meldung === 'gesendet' || meldung === 'datei' ? 'ok' : 'fehler'}">${t}</p>` : '';
+  return `<section class="buero" id="buero"><h2>An das Büro</h2>${m}
+    ${g.f.nachrichten === true ? `<form method="post" action="/partner/${s}/nachricht"><label for="pn-text">Nachricht</label><textarea id="pn-text" name="text" maxlength="${TEXT_GRENZE}" required></textarea><button type="submit">Nachricht senden</button></form>` : ''}
+    ${g.f.hochladen === true ? `<form method="post" action="/partner/${s}/datei" enctype="multipart/form-data"><label for="pn-datei">Datei wählen (PDF, JPG oder PNG, bis 40 MB)</label><input id="pn-datei" type="file" name="datei" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required><input type="text" name="text" maxlength="300" placeholder="Worum geht es? (freiwillig)" aria-label="Worum geht es?"><button type="submit">Datei schicken</button></form>` : ''}
+    ${geschickt.length ? `<details><summary>Bisher geschickt (${geschickt.length})</summary><ul>${geschickt.join('')}</ul></details>` : ''}</section>`;
+}
+
+export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; umgebung: string; nachBefehlen: () => void; uiVerzeichnis?: string }): void {
   const { db, register } = e;
+  const fremd = (req: { headers: Record<string, unknown>; host: string }) => { const o = req.headers.origin; return typeof o === 'string' && new URL(o).host !== req.host; };
+  // Nachricht und Datei an das Büro: Formulare ohne Skript (die Seite erlaubt keins) – urlencoded bzw. multipart, nur hier
+  app.register(async (inner) => {
+    inner.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string', bodyLimit: 64 * 1024 }, (_req, body, fertig) => fertig(null, new URLSearchParams(String(body))));
+    inner.addContentTypeParser('multipart/form-data', { parseAs: 'buffer', bodyLimit: DATEI_GRENZE + 1024 * 1024 }, (_req, body, fertig) => fertig(null, body));
+    const zurueck = (reply: FastifyReply, s: string, meldung: string) => reply.code(303).header('location', `/partner/${encodeURIComponent(s)}?m=${encodeURIComponent(meldung)}#buero`).send();
+    const todo = async (g: Gefunden, titel: string, notiz: string) => {
+      const wer = await ansprechpartner(db, g.id);
+      await vorgangAusfuehren(db, register, SYSTEM, [{ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'partner', objekt: 'aufgabe', art: 'anlegen', objektId: randomUUID(), werte: {
+        titel: titel.slice(0, 200), notiz, faellig: heuteIso(), erledigt: false, projekt: String(g.f.projekt), personen: wer, von: null, partner: g.id } }]);
+    };
+    inner.post('/partner/:s/nachricht', async (req, reply) => {
+      if (fremd(req)) return reply.code(403).send({ fehler: 'Aufruf von fremder Seite abgelehnt' });
+      const s = (req.params as { s: string }).s, g = await freigabeZu(db, register, s);
+      if (!g || g.f.nachrichten !== true) return antwort(reply, 404, UNGUELTIG);
+      const text = (req.body instanceof URLSearchParams ? req.body.get('text') ?? '' : '').replace(/\r\n/g, '\n').trim().slice(0, TEXT_GRENZE);
+      if (!text) return zurueck(reply, s, 'leer');
+      await todo(g, `Nachricht von ${g.f.name}: ${text.split('\n')[0]!.slice(0, 80)}`, text);
+      e.nachBefehlen();
+      return zurueck(reply, s, 'gesendet');
+    });
+    inner.post('/partner/:s/datei', async (req, reply) => {
+      if (fremd(req)) return reply.code(403).send({ fehler: 'Aufruf von fremder Seite abgelehnt' });
+      const s = (req.params as { s: string }).s, g = await freigabeZu(db, register, s);
+      if (!g || g.f.hochladen !== true) return antwort(reply, 404, UNGUELTIG);
+      const grenze = grenzeAus(req.headers['content-type']), T = grenze && Buffer.isBuffer(req.body) ? formteile(req.body, grenze) : [];
+      const d = T.find((t) => t.feld === 'datei' && t.name), text = (T.find((t) => t.feld === 'text')?.daten.toString('utf8') ?? '').trim().slice(0, 300);
+      const art = d?.name ? endung(d.name).toLowerCase() : '';
+      if (!d || !d.daten.length) return zurueck(reply, s, 'ohne');
+      if (d.daten.length > DATEI_GRENZE) return zurueck(reply, s, 'gross');
+      if (!SCHICKBAR[art] || !SCHICKBAR[art]!(d.daten)) return zurueck(reply, s, 'art');
+      try {
+        const vorschau = Buffer.from((await dateiLesen(d.name!, d.daten)).vorschau, 'base64');
+        const r = await dokumentAblegen(db, register, e.umgebung, SYSTEM, { id: randomUUID(), projekt: String(g.f.projekt), art: 'Partnerportal', name: d.name!, unterordner: `Partnerportal/${String(g.f.name)}`,
+          daten: d.daten, vorschau, bezugObjekt: 'freigabe', bezug: g.id });
+        await todo(g, `Datei von ${g.f.name}: ${r.name}`, text ? `${text}\n\nDatei: ${r.name}` : `Datei: ${r.name}`);
+      } catch (err) {
+        req.log.warn({ err }, 'Partnerportal: Datei nicht abgelegt');
+        return zurueck(reply, s, 'fehler');
+      }
+      e.nachBefehlen();
+      return zurueck(reply, s, 'datei');
+    });
+  });
   // Pläne zum Scribbeln (Stufe 3): eine eigene kleine Seite (ui: partner.html) mit dem PDF und der Skizze – Striche der Partner:in
   // tragen die Freigabe als Absender; sie sieht auch die Striche des Büros auf diesem Plan.
-  const fremd = (req: { headers: Record<string, unknown>; host: string }) => { const o = req.headers.origin; return typeof o === 'string' && new URL(o).host !== req.host; };
   const scribbeln = async (s: string, i: string) => { const x = await dateiDer(db, register, s, i); return x && x.g.f.inhalt === 'plaene' && /\.pdf$/i.test(x.d.name) ? x : null; };
   app.get('/partner/:s/skizze/:i', async (req, reply) => {
     const q = req.params as { s: string; i: string }, x = await scribbeln(q.s, q.i);
@@ -187,6 +268,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     if (!g) return antwort(reply, 404, UNGUELTIG);
     await geoeffnet(db, register, g, e.nachBefehlen);
     const logo = await logoDaten(db), s = sicher((req.params as { s: string }).s);
+    const buero = await anDasBuero(db, g, s, String((req.query as { m?: string }).m ?? ''));
     const kopf = `<header>${logo ? `<img src="${sicher(logo)}" alt="">` : ''}<div><b>${sicher(g.buero)}</b><small>${sicher(g.projektName)}${g.f.gueltig_bis ? ` · gültig bis ${datum(String(g.f.gueltig_bis))}` : ''}</small></div></header>`;
     if (g.f.inhalt === 'kosten' || g.f.inhalt === 'tagesbericht') {   // fester Stand beim Freigeben: Kosten (Zusammenfassung, DIN 276) bzw. die gewählten Teile des Tagesberichts
       const k = tabellenstand(g.f);
@@ -195,19 +277,19 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
       const was = g.f.inhalt === 'kosten' ? 'Kostenermittlung' : 'Tagesbericht';
       const fotos = k?.fotos?.length ? `<h3>Fotos</h3><div class="dateien">${k.fotos.map((f) => `<div class="datei"><div class="bild"><img src="/partner/${s}/foto/${sicher(f.id)}" alt="" loading="lazy"></div>${f.text ? `<b>${sicher(f.text)}</b>` : ''}</div>`).join('')}</div>` : '';
       return antwort(reply, 200, seite(`${was} ${g.projektName}`, `${kopf}<main><h2>${sicher(k?.titel || was)}</h2>${k?.unter ? `<p>${sicher(k.unter)}</p>` : ''}
-        ${k?.tabellen.length ? k.tabellen.map(tab).join('') : fotos ? '' : '<p>Nichts freigegeben.</p>'}${fotos}<p class="h">Stand vom ${datum(String(g.f.erstellt ?? '').slice(0, 10))} – spätere Änderungen sind hier nicht enthalten.</p></main>`));
+        ${k?.tabellen.length ? k.tabellen.map(tab).join('') : fotos ? '' : '<p>Nichts freigegeben.</p>'}${fotos}<p class="h">Stand vom ${datum(String(g.f.erstellt ?? '').slice(0, 10))} – spätere Änderungen sind hier nicht enthalten.</p>${buero}</main>`));
     }
     if (g.f.inhalt !== 'bauzeitenplan') {   // Pläne, Dokumente und Fotos: die freigegebenen Dateien aus dem Projektordner
       const L = freigabeDateien(g.f);
       const karten = L.map((d, i) => `<div class="datei"><div class="bild">${BILD.test(d.name) ? `<img src="/partner/${s}/vorschau/${i}" alt="" loading="lazy">` : sicher(endung(d.name).toUpperCase() || 'Datei')}</div>
         <b>${sicher(d.name)}</b><div class="k">${g.f.inhalt === 'plaene' && /\.pdf$/i.test(d.name) ? `<a class="knopf" href="/partner/${s}/skizze/${i}">Ansehen &amp; einzeichnen</a>` : ZEIGBAR.test(d.name) ? `<a class="knopf" href="/partner/${s}/datei/${i}" target="_blank" rel="noopener">Ansehen</a>` : ''}<a class="knopf" href="/partner/${s}/datei/${i}?laden=1">Herunterladen</a></div></div>`).join('');
-      return antwort(reply, 200, seite(g.projektName, `${kopf}<main><h2>${g.f.inhalt === 'plaene' ? 'Pläne' : 'Dokumente und Fotos'}</h2>${L.length ? `<div class="dateien">${karten}</div>` : '<p>Keine Dateien.</p>'}</main>`));
+      return antwort(reply, 200, seite(g.projektName, `${kopf}<main><h2>${g.f.inhalt === 'plaene' ? 'Pläne' : 'Dokumente und Fotos'}</h2>${L.length ? `<div class="dateien">${karten}</div>` : '<p>Keine Dateien.</p>'}${buero}</main>`));
     }
     // am Handy wie im Bauportal „Jetzt“ (module/bauzeitenplan/jetzt.ts), am großen Bildschirm der Plan
     const d = await plandaten(db, register, g);
     return antwort(reply, 200, seite(`Bauzeitenplan ${g.projektName}`, `${kopf}<main><a class="knopf" href="/partner/${s}/pdf">PDF herunterladen</a>
       <div class="nur-gross"><iframe src="/partner/${s}/plan" title="Bauzeitenplan" loading="lazy"></iframe></div>
-      <div class="nur-klein jetzt">${d ? jetztHtml(d.zeilen, d.ende, d.heute, freigabeOptionen(g.f).fortschritt) : '<p>Noch kein Bauzeitenplan.</p>'}</div></main>`));
+      <div class="nur-klein jetzt">${d ? jetztHtml(d.zeilen, d.ende, d.heute, freigabeOptionen(g.f).fortschritt) : '<p>Noch kein Bauzeitenplan.</p>'}</div>${buero}</main>`));
   });
   app.get('/partner/:s/datei/:i', async (req, reply) => {
     const q = req.params as { s: string; i: string }, x = await dateiDer(db, register, q.s, q.i);

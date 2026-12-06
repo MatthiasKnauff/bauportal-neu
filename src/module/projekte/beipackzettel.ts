@@ -183,6 +183,9 @@ export const freigabe: ObjektModell = {
     { name: 'schluessel', titel: 'Schlüssel des Links', art: 'text', verborgen: true, eindeutig: true },
     { name: 'erstellt', titel: 'Erstellt', art: 'text', verborgen: true },
     { name: 'geoeffnet', titel: 'Zuletzt geöffnet', art: 'text', verborgen: true },           // setzt der Server (höchstens stündlich)
+    // wie im bisherigen Bauherrenportal: an das Büro schreiben und Dateien schicken (Vorgabe aus) – kommt als To-do an die Person, die den Link anlegte
+    { name: 'nachrichten', titel: 'Darf Nachrichten schreiben', art: 'ja_nein' },
+    { name: 'hochladen', titel: 'Darf Dateien schicken', art: 'ja_nein' },
   ],
 };
 
