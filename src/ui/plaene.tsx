@@ -2,6 +2,7 @@
 // (module/dateien/planname.ts) – je Plan der neueste Index, ältere Stände auf Wunsch, CAD-Dateien dazu, Gewerk erkannt oder von Hand.
 // Pläne anhaken → Versenden an die Firmen des Projekts (passendes Gewerk vorgewählt) oder Plotauftrag an einen Plotdienst – über den
 // Mail-Baustein und die zentrale Versandstelle; jeder Versand steht in der Planversandliste (Objekt „planversand“).
+import { alleDateienLaden } from './alledateien';
 import { DETAILS_ALLEIN } from './baukasten/kartenrahmen';
 import { detailsEmpfangen, detailsSenden } from './unterbau/fensterabgleich';
 import { ProjektFehlt } from './projektwahl';
@@ -28,7 +29,7 @@ import { groesse } from './ordnerfenster';
 import { gewaehltesProjekt } from './projekt';
 import { mailSchreiben } from './versand';
 import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
-import { darf, ich, neueKennung, ruf } from './unterbau/api';
+import { darf, ich, neueKennung } from './unterbau/api';
 import { freigeben } from './freigaben';
 import { dokumenteAblegen } from './dokumentablage';
 import { hinweis } from './unterbau/meldungen';
@@ -81,8 +82,7 @@ const PLOT_FELDER: Feld[] = [
 
 export function PlaeneAnsicht(): JSX.Element {
   const projekt = gewaehltesProjekt;
-  const [daten, setDaten] = createSignal<{ dateien: Datei[]; abgeschnitten: boolean; stand?: string } | null>(null);
-  const [stoerung, setStoerung] = createSignal('');
+  const { daten, stoerung, laden, standText } = alleDateienLaden<{ dateien: Datei[]; abgeschnitten: boolean; stand?: string }>(() => projekt()?.id);
   const [bed, setBed] = createSignal<Bedingung>(LEER);
   const [suche, setSuche] = createSignal('');
   const [gewaehlt, setGewaehlt] = createSignal<string | null>(null);
@@ -94,14 +94,6 @@ export function PlaeneAnsicht(): JSX.Element {
   // rechte Seite im eigenen Browserfenster: es zeigt den gewählten Plan (unterbau/fensterabgleich)
   if (DETAILS_ALLEIN) detailsEmpfangen('dateien.plaene', (x) => setGewaehlt(x.gewaehlt));
   else detailsSenden('dateien.plaene', () => ({ gewaehlt: gewaehlt(), reiter: null }), (offen) => rahmen?.detailsAbgedockt(offen));
-  // wie bisher aus der gespeicherten Liste (sofort, mit „Stand“); „Neu einlesen“ liest den Ordner jetzt – die Liste bleibt so lange stehen
-  const [liest, setLiest] = createSignal(false);
-  const laden = async (neu = false) => {
-    const p = projekt(); if (!p) return;
-    if (!neu) setDaten(null); setStoerung(''); setLiest(true);
-    try { setDaten(await ruf(`/api/ablage/alle?projekt=${p.id}${neu ? '&neu=1' : ''}`)); } catch (e) { setStoerung((e as Error).message); } finally { setLiest(false); }
-  };
-  const standText = () => (liest() && daten() ? ' · wird neu eingelesen …' : daten()?.stand ? ` · Stand ${new Date(daten()!.stand!).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : '');
   createEffect(on(() => [projekt()?.id, projekt()?.werte.ordner], () => { setGewaehlt(null); setBed(LEER); auswahl.leeren(); void laden(); }));
   const E = createMemo(() => planEinstellung(sicht.plan_einstellung?.[PLAN_EINSTELLUNG_ID]?.werte));
   const zuordnung = createMemo(() => Object.fromEntries(lebende('plan_gewerk').filter((z) => z.werte.projekt === projekt()?.id).map((z) => [String(z.werte.plan), String(z.werte.gewerk ?? '')])));

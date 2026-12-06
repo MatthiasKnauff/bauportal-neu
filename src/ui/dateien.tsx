@@ -1,6 +1,7 @@
 // Modul „Pläne und Dateien“: der Ordner des gewählten Projekts auf dem Dateiserver.
 // Setzt nur fertige Bausteine in den Rahmen: Baum (Ordner) | Tabelle (Inhalt) | Details (Datei).
 // Die Dateien bleiben auf dem Dateiserver und werden nicht ins Gerät geholt – diese Ansicht braucht Verbindung.
+import { alleDateienLaden, type Gelistet } from './alledateien';
 import { ProjektFehlt } from './projektwahl';
 import { freigeben } from './freigaben';
 import { DETAILS_ALLEIN, FensterKnopf, Kartenrahmen } from './baukasten/kartenrahmen';
@@ -295,7 +296,7 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
     for (const d of f) { try { await ruf('/api/ablage/hochladen', { projekt: id, ordner: ordner(), name: d.name, inhalt: await base64(d) }); n++; } catch (e) { hinweis(`${d.name}: ${(e as Error).message}`, { art: 'fehler' }); } }
     if (n) { hinweis(`${n === 1 ? 'Dokument' : `${n} Dokumente`} abgelegt – in „${ordner() || 'oberster Ordner'}“.`); void laden(true); }
   };
-  const [daten, setDaten] = createSignal<{ dateien: { pfad: string; groesse: number; geaendert: string }[]; ordner?: string[]; abgeschnitten: boolean; stand?: string } | null>(null);
+  const { daten, stoerung, laden, standText } = alleDateienLaden<{ dateien: Gelistet[]; ordner?: string[]; abgeschnitten: boolean; stand?: string }>(pid);
   // Ordnerbaum links wie bisher: Ordner wählen (Zahl mit Unterordnern), „mit Unterordnern“ oder „nur dieser Ordner“; der Papierkorb zeigt
   // sich nur, wenn er gewählt ist
   const [ordner, setOrdner] = createSignal(''), [unter, setUnter] = createSignal(holen('alle.unter', true));
@@ -307,19 +308,10 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
   const markierte = () => (auswahl.anzahl() ? [...auswahl.ids()] : gewaehlt() ? [gewaehlt()!] : []);
   const taste = (e: KeyboardEvent) => { if (pid()) dateiTaste(e, ort(), markierte, () => ordner()); };
   onMount(() => addEventListener('keydown', taste)); onCleanup(() => removeEventListener('keydown', taste));
-  const [stoerung, setStoerung] = createSignal('');
   const [bed, setBed] = createSignal<Bedingung>(LEER);   // Sammelfilter wie in den Adressen: Art, Geändert, Ordner – UND, ODER, NICHT
   const [suche, setSuche] = createSignal('');
   const [gewaehlt, setGewaehlt] = createSignal<string | null>(null);
   let rahmen!: RahmenSteuer;
-  // wie bisher aus der gespeicherten Liste (sofort, mit „Stand“); „Neu einlesen“ liest den Ordner jetzt – die Liste bleibt so lange stehen
-  const [liest, setLiest] = createSignal(false);
-  const laden = async (neu = false) => {
-    const id = pid(); if (!id) return;
-    if (!neu) setDaten(null); setStoerung(''); setLiest(true);
-    try { setDaten(await ruf(`/api/ablage/alle?projekt=${id}${neu ? '&neu=1' : ''}`)); } catch (e) { setStoerung((e as Error).message); } finally { setLiest(false); }
-  };
-  const standText = () => (liest() && daten() ? ' · wird neu eingelesen …' : daten()?.stand ? ` · Stand ${new Date(daten()!.stand!).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : '');
   createEffect(on(() => [pid(), p.ort ? p.ort.pid : p.mein ? mein()?.ordner : projekt()?.werte.ordner], () => { setGewaehlt(null); setBed(LEER); setOrdner(''); void laden(); }));
   const oben = (pfad: string) => (pfad.includes('/') ? pfad.split('/')[0]! : '');
   const alle = createMemo(() => (daten()?.dateien ?? []).map((d) => ({ ...d, name: d.pfad.split('/').pop()!, art: artVon(d.pfad), ordner: d.pfad.split('/').slice(0, -1).join('/') })));
