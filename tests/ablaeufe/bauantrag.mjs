@@ -215,6 +215,10 @@ const fs = await import('node:fs'); fs.writeFileSync('/tmp/ba_paket.pdf', pbody)
   ok(/unterschrieben von Max Muster am 06\.12\.2026 \(Zertifikat von Test-CA qualifiziert\)/.test(await sg.locator('.ba-signiert').innerText()), 'zurück: ' + (await sg.innerText()).split('\n').slice(-2).join(' | '));
 }
 const er = a.locator('.ba-einreichen');
+{ const r = er.getByRole('radio', { name: 'über das Bauportal des Landes' });
+  if (await r.count()) await r.click(); else { await er.locator('.feld', { hasText: 'Weg' }).locator('.auswahlliste-knopf').click(); await a.getByRole('option', { name: 'über das Bauportal des Landes' }).click(); }
+  await a.waitForTimeout(300);
+  ok(/Elektronisch unterschrieben: Bauantrag unterschrieben\.pdf/.test(await er.innerText()), 'digital einreichen: das unterschriebene Paket steht dabei'); }
 await er.locator('.feld', { hasText: 'Aktenzeichen' }).locator('input').fill('63-0815/26');
 await er.getByRole('button', { name: 'Als eingereicht vermerken' }).click(); await a.waitForTimeout(600);
 const ant = ((await S()).bauantrag ?? []).find((x) => !x.geloescht);

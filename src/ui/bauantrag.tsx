@@ -863,10 +863,12 @@ function Paket(p: Mitte): JSX.Element {
  *  (sign-me nimmt nur PDF/A, bis 10 MB), dort qualifiziert unterschreiben, das unterschriebene PDF hier zurückgeben – es liegt dann
  *  im Ordner der Baugenehmigung und hängt am Antrag. Welche Unterschriften es trägt, liest der Dateidienst. */
 export const SIGN_ME = 'https://cloud.sign-me.de/signature/start';
+/** Die elektronisch unterschrieben zurückgegebenen PDFs eines Antrags, das neueste zuerst. */
+const unterschrieben = (antrag: string) => lebende('dokument').filter((x) => x.werte.bezug_objekt === 'bauantrag' && x.werte.bezug === antrag && x.werte.art === 'Bauantrag (elektronisch unterschrieben)')
+  .sort((a, b) => String(b.werte.eingang ?? '').localeCompare(String(a.werte.eingang ?? '')));
 function Unterschreiben(p: { antrag: string; anfrage: () => Record<string, unknown> }): JSX.Element {
   const [laeuft, setLaeuft] = createSignal(''), [ziel, setZiel] = createSignal(false);
-  const zurueck = () => lebende('dokument').filter((x) => x.werte.bezug_objekt === 'bauantrag' && x.werte.bezug === p.antrag && x.werte.art === 'Bauantrag (elektronisch unterschrieben)')
-    .sort((a, b) => String(b.werte.eingang ?? '').localeCompare(String(a.werte.eingang ?? '')));
+  const zurueck = () => unterschrieben(p.antrag);
   const pdfa = async () => {
     setLaeuft('pdfa');
     try {
@@ -939,6 +941,11 @@ function Einreichen(p: Mitte): JSX.Element {
         <div class="ba-nach">
           <For each={['weg', 'datum', 'aktenzeichen', 'notiz']}>{(n) => <FeldEingabe feld={{ ...f(n), kartenBreite: undefined }} wert={w()[n] ?? null} sofort onWert={(x) => setW({ ...w(), [n]: x })} />}</For>
         </div>
+        {/* digital über das Bauportal des Landes: dafür braucht es das elektronisch unterschriebene Paket (Antragspaket → sign-me) */}
+        <Show when={w().weg === 'bauportal'}>
+          <Show when={unterschrieben(d.a()!.id)[0]} fallback={<p class="warn-kasten klein-text">Digital einreichen: Noch kein elektronisch unterschriebenes Paket – im Antragspaket unter „Elektronisch unterschreiben (sign-me)“.</p>}>{(x) => (
+            <p class="still-text klein-text">Elektronisch unterschrieben: <a href={`/api/dokument/original/${x().id}`} target="_blank" rel="noopener">{String(x().werte.name ?? '')}</a> (zurück am {kurz(String(x().werte.eingang ?? ''))})</p>)}</Show>
+        </Show>
         <div><button type="button" class="knopf haupt" disabled={!w().datum} onClick={einreichen}>Als eingereicht vermerken</button></div>
       </Show>
       <Show when={liste().length}>
