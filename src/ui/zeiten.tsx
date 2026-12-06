@@ -579,7 +579,7 @@ export const ZEITEN_MITTE: Record<string, Anpassung> = {
   'zeiten.woche': { mitte: (p) => <Woche {...p} /> },
   'zeiten.monat': { mitte: (p) => <Monat {...p} /> },
   'zeiten.team': { mitte: () => <Team />, ohneNeu: true },
-  'zeiten.antraege': { mitte: () => <Antraege /> },
+  'zeiten.antraege': { mitte: () => <Antraege />, menueMitte: () => <></> },   // eigene Liste – kein Suchfeld über die Arbeitszeitmodelle
 };
 /** Am Handy (Beipackzettel handy: 'eigen'): Mein Tag. */
 export const ZeitenHandy = () => <MeinTag {...({} as Mitte)} />;

@@ -46,6 +46,7 @@ import { heuteIso as heute, heuteIso } from '../kern/datum';
 import { geld as eur } from '../kern/werttext';
 import { mitProjektordner, OHNE_ORDNER, projektId } from './projekt';
 import { spaltenZiehbar } from './baukasten/spalten';
+import { LvFehlt } from './lvbearbeiten';
 
 /** Karte eines LV: die Summen – geschätzt, Angebote (günstigstes), Auftrag, abgerechnet. */
 
@@ -341,7 +342,7 @@ export function AuftragKarte(p: { lv: Zeile }): JSX.Element {
   const posVon = (n: Zeile) => alle().filter((q) => q.werte.nachtrag === n.id && q.werte.art !== 'titel');
   return (
     <div class="preisspiegel-flaeche">
-      <Show when={lv()} fallback={<p class="still-text">Noch kein Leistungsverzeichnis – unter „Leistungsverzeichnisse“ anlegen.</p>}>
+      <Show when={lv()} fallback={<LvFehlt />}>
         <h3>Auftrag {[lv()!.werte.nummer, lv()!.werte.name].filter(Boolean).join(' ')}</h3>
         <Show when={auftrag()} fallback={<p class="still-text">Dieses LV ist noch nicht vergeben – unter „Preisspiegel“ mit „Vergeben an …“ beauftragen. Nachträge gibt es erst mit Auftrag.</p>}>
           <div class="ps-rollen">
@@ -609,7 +610,7 @@ export function Versand(p: Mitte): JSX.Element {
   return (
     <LvListe m={p} haken={darf('nachricht', 'schreiben') ? haken : undefined} zusatz={(l) => { const n = angeboteVon(l.id).length; return n ? `${n} ${n === 1 ? 'Bieter:in' : 'Bieter:innen'}` : ''; }}>
       <Show when={mehr().length < 2} fallback={<MehrereVersand ids={mehr()} onAufheben={() => setMehr([])} />}>
-      <Show when={lv()} fallback={<p class="still-text">Noch kein Leistungsverzeichnis – unter „Leistungsverzeichnis“ mit „LV“ anlegen.</p>}>
+      <Show when={lv()} fallback={<LvFehlt />}>
         <div class="vr-kopf">
           <div class="vr-termine">
             <FeldEingabe feld={feld('abgabe')} wert={lv()!.werte.abgabe ?? null} gesperrt={!darf('lv', 'schreiben')} onWert={(w) => ausfuehren({ objekt: 'lv', art: 'aendern', objektId: lv()!.id, werte: { abgabe: w } }, 'Abgabe der Angebote')} />

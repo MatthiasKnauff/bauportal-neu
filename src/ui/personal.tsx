@@ -55,6 +55,7 @@ function Geheim(p: { z: Zeile }) {
 export const PERSONAL_KARTE: Record<string, Anpassung> = { personal_person: { kartenZusatz: (z) => <Geheim z={z} /> } };
 export const PERSONAL_MITTE: Record<string, Anpassung> = {
   'personal.abwesenheiten': { mitte: () => <Team eintragen />, ohneNeu: true },
-  'personal.antraege': { mitte: () => <Antraege />, ohneNeu: true },
+  // die Anträge haben ihre eigene Liste – oben kein Suchfeld über die Arbeitszeitmodelle (das Objekt der Ansicht)
+  'personal.antraege': { mitte: () => <Antraege />, menueMitte: () => <></>, ohneNeu: true },
   'personal.fristen': { neuVorgabe: () => ({ intervall: 0, vorab: 30, erledigt: false }) },
 };

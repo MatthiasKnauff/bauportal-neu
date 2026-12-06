@@ -659,10 +659,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
       <Show when={p.struktur}><LvExcelFenster /><LvAusDateiFenster /></Show>
       <Show when={ausBaukosten() && lv()}><AusBaukosten lv={lv()!} onZu={() => setAusBaukosten(false)} /></Show>
       <Show when={p.struktur && neuFenster() && projektId()}><NeuesLv projekt={projektId()!} onZu={() => setNeuFenster(false)} onFertig={(id, weg) => { lvWaehlen(p.m, id); setLvZu(false); if (weg === 'modell') setLvReiter('Bauteile'); }} /></Show>
-      <Show when={lv()} fallback={<LeereSeite mitte titel={`Ein Leistungsverzeichnis gibt es für ${verweisname('projekt', projektId() ?? '') || 'dieses Projekt'} noch nicht`}>
-        <p class="still-text">Neu anlegen – leer, aus dem Gebäudemodell, aus der Kostenermittlung, aus einer Datei oder als Kopie eines anderen LV.</p>
-        <Show when={p.struktur && projektId() && darf('lv', 'schreiben')}><div><button type="button" class="knopf haupt" onClick={() => setNeuFenster(true)}>Leistungsverzeichnis anlegen …</button></div></Show>
-      </LeereSeite>}>
+      <Show when={lv()} fallback={<LvFehlt struktur={p.struktur} anlegen={() => setNeuFenster(true)} />}>
         <Show when={p.struktur && vorbem()}>
           <div class="lvt-vorbem"><div class="reihe"><label for="lvt-vorbem">Vorbemerkungen</label>
             <Show when={darf('lv', 'schreiben') && !gesperrt() && lebende('vorbemerkung').length}>
@@ -765,5 +762,16 @@ function NummerierenFenster(p: { maske: OzMaske; beispiel: LvZeile[]; onZu: () =
         <Show when={warnung().length}><p class="fehler-text">⚠ {warnung().join(' ')}</p></Show>
       </div>
     </Dialog>
+  );
+}
+
+/** Noch kein LV im Projekt (Baustein „Leere Seite“): im LV selbst mit „Leistungsverzeichnis anlegen …“, in Versand, Angeboten, Aufmaß …
+ *  der Hinweis, wo es entsteht. */
+export function LvFehlt(p: { struktur?: boolean; anlegen?: () => void }): JSX.Element {
+  return (
+    <LeereSeite mitte titel={`Ein Leistungsverzeichnis gibt es für ${verweisname('projekt', projektId() ?? '') || 'dieses Projekt'} noch nicht`}>
+      <p class="still-text">{p.struktur ? 'Neu anlegen – leer, aus dem Gebäudemodell, aus der Kostenermittlung, aus einer Datei oder als Kopie eines anderen LV.' : 'Zuerst unter „Leistungsverzeichnis“ ein LV anlegen – danach geht es hier weiter.'}</p>
+      <Show when={p.struktur && p.anlegen && projektId() && darf('lv', 'schreiben')}><div><button type="button" class="knopf haupt" onClick={() => p.anlegen!()}>Leistungsverzeichnis anlegen …</button></div></Show>
+    </LeereSeite>
   );
 }
