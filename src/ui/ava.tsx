@@ -500,7 +500,7 @@ export function versandOeffnen(l: Zeile, lauf: Lauf, nur?: Zeile[]): void {
       const f = lebende('freigabe').find((x) => x.werte.inhalt === 'angebot' && x.werte.ziel === a.id && x.werte.zurueckgezogen !== true);
       links.set(a.id, f ? { id: f.id, schluessel: String(f.werte.schluessel), neu: false } : { id: neueKennung(), schluessel: neuerSchluessel(), neu: true });
     }
-    if (!t.text.includes('{link}')) t.text = t.text.replace(/\n\nMit freundlichen Grüßen/, `\n\nIhr Angebot können Sie direkt online abgeben – der Link gilt nur für Sie${lw.abgabe ? `, bis zur Angebotsabgabe am ${datumText(lw.abgabe)}` : ''}:\n{link}\n\nMit freundlichen Grüßen`);
+    if (!t.text.includes('{link}')) t.text = t.text.replace(/\n\nMit freundlichen Grüßen/, `\n\nIhr Angebot können Sie direkt online abgeben – der Link gilt nur für Sie${lw.abgabe ? `, bis zur Angebotsabgabe am ${datumText(lw.abgabe)}` : ''}:\n{link}\nBeim ersten Aufruf legen Sie ein Passwort fest; danach öffnen Sie die Seite immer mit diesem Link und Ihrem Passwort.\n\nMit freundlichen Grüßen`);
   }
   mailSchreiben({ titel: nur?.length === 1 ? `${LAEUFE[lauf].titel}: ${name(nur[0]!.werte.bieter)}` : LAEUFE[lauf].titel, projekt: String(l.werte.projekt ?? '') || undefined, betreff: t.betreff, text: t.text,
     ids: (nur ?? b).map((a) => String(a.werte.bieter)), vorab: (nur ?? vorab(lauf, b)).map((a) => String(a.werte.bieter)),

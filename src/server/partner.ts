@@ -2,7 +2,7 @@
 // jederzeit zurückziehbar – nur zwei Inhalte: der Terminplan (Bauzeitenplan) für die Bauherr:in und das Online-Angebot für die Bieter:innen
 // (server/partnerangebot.ts). Läuft im Bauportal mit oder auf dem eigenen Server (server/partnerportal.ts); was die Partner:in tut, wird
 // ein Eingang (server/partnereingang.ts). Gelesen wird als System; ob jemand die Freigabe anlegen durfte, entschied die Datenbank.
-import type { FastifyInstance, FastifyReply } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Modulregister } from '../kern/modul';
 import type { Werte } from '../kern/modell';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
@@ -21,6 +21,7 @@ import { angebotHtml, angebotLage, entwurfAusFormular, entwurfAusGaeb, entwurfSp
 import { datumText as datum, heuteIso } from '../kern/datum';
 import { endungVon as endung } from '../kern/ablageordner';
 import { htmlText as sicher } from '../kern/xml';
+import { festlegen, passwortPruefen, zugang, zugangHtml, zuruecksetzenAnfordern, zuruecksetzenGilt } from './partnerpasswort';
 
 const SCHLUESSEL = /^[A-Za-z0-9_-]{24,64}$/;
 
@@ -79,16 +80,12 @@ header{display:flex;gap:14px;align-items:center;padding:12px 18px;background:#ff
 header div{flex:1;min-width:0}header b{display:block;font-size:17px}header small{color:#666}
 main{padding:14px 18px}.knopf{display:inline-block;padding:7px 14px;border:1px solid #cfcfc8;border-radius:999px;background:#fff;color:inherit;text-decoration:none}
 iframe{width:100%;height:calc(100vh - 140px);border:1px solid #e2e2dc;background:#fff;margin-top:10px}
-.dateien{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}.datei{background:#fff;border:1px solid #e2e2dc;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px}
-.datei .bild{height:150px;display:flex;align-items:center;justify-content:center;background:#f3f3f0;border-radius:6px;color:#888;font-weight:600}.datei img{max-width:100%;max-height:150px;object-fit:contain}.datei b{overflow-wrap:anywhere;font-weight:600}.datei div.k{display:flex;gap:6px;flex-wrap:wrap}.leer{max-width:520px;margin:60px auto;text-align:center;color:#555}
 .jetzt h3{margin:18px 0 6px;font-size:15px}.jetzt h3 span{color:#888;font-weight:400}.jk{display:block;background:#fff;border:1px solid #e2e2dc;border-left:4px solid #bbb;border-radius:8px;padding:8px 10px;margin:0 0 6px}
 .jk b{display:block;font-weight:600}.jk small{color:#666}.jk .l{position:relative;display:block;height:6px;background:#eee;border-radius:3px;margin-top:6px;overflow:hidden}.jk .l i{position:absolute;top:0;bottom:0;left:0;background:#4a8a4a}
 .jkopf{display:flex;flex-wrap:wrap;gap:4px 14px;color:#555;font-size:14px;margin:8px 0 4px}details summary{cursor:pointer;font-weight:600;margin:18px 0 6px}
 table.kosten{width:100%;max-width:760px;border-collapse:collapse;background:#fff;border:1px solid #e2e2dc;margin:0 0 16px}table.kosten th,table.kosten td{padding:6px 10px;border-bottom:1px solid #eee;text-align:left}table.kosten .r{text-align:right;white-space:nowrap}table.kosten tr.s td{font-weight:700}.h{color:#666;font-size:13px}
-section.buero{max-width:760px;margin:26px 0 0;padding:14px 16px;background:#fff;border:1px solid #e2e2dc;border-radius:10px}section.buero h2{margin:0 0 10px;font-size:17px}
-section.buero form{display:flex;flex-direction:column;gap:8px;margin:0 0 14px}section.buero textarea,section.buero input[type=text]{font:inherit;min-height:90px;padding:8px;border:1px solid #cfcfc8;border-radius:8px}
-section.buero button{align-self:flex-start;font:inherit;padding:7px 16px;border:1px solid #2f6f4f;border-radius:999px;background:#2f6f4f;color:#fff;cursor:pointer}
-section.buero ul{margin:4px 0 0;padding-left:18px;color:#444}.ok{color:#2f6f4f;font-weight:600}.fehler{color:#a33;font-weight:600}
+.ok{color:#2f6f4f;font-weight:600}.fehler{color:#a33;font-weight:600}
+.zugang{max-width:420px;margin:30px auto;background:#fff;border:1px solid #e2e2dc;border-radius:10px;padding:16px 18px}.zugang h1{margin:0 0 10px;font-size:20px}.zugang form{display:flex;flex-direction:column;gap:10px;margin:0 0 10px}.zugang label{display:flex;flex-direction:column;gap:4px;font-size:14px}.zugang input{font:inherit;padding:8px 10px;border:1px solid #cfcfc8;border-radius:8px}.zugang .haupt{align-self:flex-start;font:inherit;padding:7px 16px;border:1px solid #2f6f4f;border-radius:999px;background:#2f6f4f;color:#fff;cursor:pointer}.zugang .hinweis{background:#fff4d6;color:#5b4300;padding:8px 10px;border-radius:8px}.knopf-link{border:0;background:none;color:#2f6f4f;text-decoration:underline;cursor:pointer;font:inherit;padding:0}
 table.lv td{vertical-align:top}table.lv summary{font-weight:400;margin:0}table.lv tr.titel td{background:#f3f3f0}table.lv tr.rot td{background:#fbebeb}input.z{width:96px;text-align:right;font:inherit;padding:4px 6px;border:1px solid #cfcfc8;border-radius:6px}input.e{width:60px;font:inherit;padding:4px 6px;border:1px solid #cfcfc8;border-radius:6px}table.lv input[type=text]:not(.z){width:100%;font:inherit;padding:4px 6px;border:1px solid #cfcfc8;border-radius:6px;box-sizing:border-box}.kond{display:flex;gap:16px;flex-wrap:wrap}.summe{font-size:16px}.knoepfe button,form.gaeb button,button.zweit{font:inherit;padding:8px 16px;border:1px solid #2f6f4f;border-radius:999px;background:#2f6f4f;color:#fff;cursor:pointer}button.zweit{background:#fff;color:#2f6f4f}textarea#pa-bem{display:block;width:100%;max-width:760px;min-height:70px;font:inherit;padding:8px;border:1px solid #cfcfc8;border-radius:8px;box-sizing:border-box}
 @media (max-width:760px){.nur-gross{display:none}}@media (min-width:761px){.nur-klein{display:none}}</style></head><body>${innen}</body></html>`;
 
@@ -139,11 +136,36 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     inner.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string', bodyLimit: 2 * 1024 * 1024 }, (_req, body, fertig) => fertig(null, new URLSearchParams(String(body))));
     inner.addContentTypeParser('multipart/form-data', { parseAs: 'buffer', bodyLimit: 20 * 1024 * 1024 }, (_req, body, fertig) => fertig(null, body));
     const hin = (reply: FastifyReply, s: string, m: string) => reply.code(303).header('location', `/partner/${encodeURIComponent(s)}?m=${encodeURIComponent(m)}`).send();
-    const lage = async (s: string) => { const g = await freigabeZu(db, register, s); if (!g || g.f.inhalt !== 'angebot') return null; const l = await angebotLage(db, register, g); return l ? { g, l } : null; };
+    // Online-Angebot nur nach Anmeldung mit dem Passwort des Links (06.12.2026) – sonst zurück auf die Seite (Passwort festlegen / anmelden)
+    const lage = async (req: FastifyRequest, s: string) => { const g = await freigabeZu(db, register, s); if (!g || g.f.inhalt !== 'angebot' || (await zugang(db, req, g.id)) !== 'drin') return null;
+      const l = await angebotLage(db, register, g); return l ? { g, l } : null; };
+    const angebotLink = async (s: string) => { const g = await freigabeZu(db, register, s); return g && g.f.inhalt === 'angebot' ? g : null; };
+    const feld = (req: FastifyRequest, n: string) => (req.body instanceof URLSearchParams ? req.body.get(n) ?? '' : '');
+    inner.post('/partner/:s/passwort', async (req, reply) => {
+      const s = (req.params as { s: string }).s, g = await angebotLink(s);
+      if (!g) return antwort(reply, 404, UNGUELTIG);
+      const zurueck = feld(req, 'zurueck'), grund = await festlegen(db, reply, g.id, s, feld(req, 'passwort'), feld(req, 'wiederholen'), zurueck);
+      if (grund && zurueck) return reply.code(303).header('location', `/partner/${encodeURIComponent(s)}/neu/${encodeURIComponent(zurueck)}?m=${grund}`).send();
+      return hin(reply, s, grund ?? '');
+    });
+    inner.post('/partner/:s/anmelden', async (req, reply) => {
+      const s = (req.params as { s: string }).s, g = await angebotLink(s);
+      if (!g) return antwort(reply, 404, UNGUELTIG);
+      return hin(reply, s, (await passwortPruefen(db, reply, g.id, s, feld(req, 'passwort'))) ?? '');
+    });
+    // „Passwort vergessen“: der Link zum Neusetzen geht über das Bauportal an die hinterlegte Adresse (Eingang, beim nächsten Abgleich)
+    inner.post('/partner/:s/vergessen', async (req, reply) => {
+      const s = (req.params as { s: string }).s, g = await angebotLink(s);
+      if (!g) return antwort(reply, 404, UNGUELTIG);
+      const t = await zuruecksetzenAnfordern(db, g.id);
+      const basis = (process.env.BAUPORTAL_URL || `${req.protocol}://${req.headers.host ?? ''}`).replace(/\/+$/, '');
+      if (t) await e.eingang({ art: 'zuruecksetzen', freigabe: g.id, link: `${basis}/partner/${encodeURIComponent(s)}/neu/${t}` });
+      return hin(reply, s, 'vergessen');
+    });
     const melden = async (g: Gefunden, e2: Entwurf) => { await entwurfSpeichern(db, g.id, e2); await e.eingang({ art: 'angebot', freigabe: g.id, daten: e2 as unknown as Record<string, unknown> }); };
     inner.post('/partner/:s/angebot', async (req, reply) => {
-      const s = (req.params as { s: string }).s, x = await lage(s);
-      if (!x) return antwort(reply, 404, UNGUELTIG);
+      const s = (req.params as { s: string }).s, x = await lage(req, s);
+      if (!x) return hin(reply, s, '');
       const b = req.body instanceof URLSearchParams ? req.body : new URLSearchParams(), aktion = b.get('aktion') ?? 'speichern';
       if (aktion === 'verlaengerung') { await e.eingang({ art: 'verlaengerung', freigabe: x.g.id }); return hin(reply, s, 'verlaengerung'); }
       if (x.l.entwurf.fertig) return hin(reply, s, 'zu');
@@ -156,8 +178,8 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
       return hin(reply, s, aktion === 'fertig' ? 'fertig' : 'gespeichert');
     });
     inner.post('/partner/:s/angebot/gaeb', async (req, reply) => {
-      const s = (req.params as { s: string }).s, x = await lage(s);
-      if (!x) return antwort(reply, 404, UNGUELTIG);
+      const s = (req.params as { s: string }).s, x = await lage(req, s);
+      if (!x) return hin(reply, s, '');
       if (x.l.entwurf.fertig) return hin(reply, s, 'zu');
       const grenze = grenzeAus(req.headers['content-type']), T = grenze && Buffer.isBuffer(req.body) ? formteile(req.body, grenze) : [];
       const d = T.find((t) => t.feld === 'datei' && t.name);
@@ -171,8 +193,8 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     });
     // die unterschriebene erste oder letzte Seite (PDF oder Foto) – kommt im Bauportal in den Projektordner unter „Partnerportal“
     inner.post('/partner/:s/unterschrift', async (req, reply) => {
-      const s = (req.params as { s: string }).s, x = await lage(s);
-      if (!x) return antwort(reply, 404, UNGUELTIG);
+      const s = (req.params as { s: string }).s, x = await lage(req, s);
+      if (!x) return hin(reply, s, '');
       const grenze = grenzeAus(req.headers['content-type']), T = grenze && Buffer.isBuffer(req.body) ? formteile(req.body, grenze) : [];
       const d = T.find((t) => t.feld === 'datei' && t.name), art = d?.name ? endung(d.name).toLowerCase() : '';
       if (!d || !d.daten.length || !UNTERSCHRIFT[art] || !UNTERSCHRIFT[art]!(d.daten)) return hin(reply, s, 'unterschrift_art');
@@ -183,7 +205,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
   });
   app.get('/partner/:s/quittung', async (req, reply) => {
     const g = await freigabeZu(db, register, (req.params as { s: string }).s);
-    const l = g && g.f.inhalt === 'angebot' ? await angebotLage(db, register, g) : null;
+    const l = g && g.f.inhalt === 'angebot' && (await zugang(db, req, g.id)) === 'drin' ? await angebotLage(db, register, g) : null;
     if (!g || !l) return antwort(reply, 404, UNGUELTIG);
     const pdf = await e.dateien.pdf(quittungHtml(l, String(g.f.name ?? ''), g.buero));
     const name = `Angebot ${String(l.lv.nummer ?? '')} ${String(l.lv.name ?? '')} ${heuteIso()}.pdf`.replace(/[\\/:*?"<>|]+/g, '-');
@@ -196,6 +218,8 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     const logo = await logoDaten(db), s = sicher((req.params as { s: string }).s);
     const kopf = `<header>${logo ? `<img src="${sicher(logo)}" alt="">` : ''}<div><b>${sicher(g.buero)}</b><small>${sicher(g.projektName)}${g.f.gueltig_bis ? ` · gültig bis ${datum(String(g.f.gueltig_bis))}` : ''}</small></div></header>`;
     if (g.f.inhalt === 'angebot') {   // Online-Angebot: Preise eintragen, GAEB einlesen, Quittung, „Jetzt bin ich fertig“
+      const z = await zugang(db, req, g.id), m = String((req.query as { m?: string }).m ?? '');
+      if (z !== 'drin') return antwort(reply, 200, seite(`Angebot ${g.projektName}`, `${kopf}<main>${zugangHtml(z, (req.params as { s: string }).s, m)}</main>`));
       const l = await angebotLage(db, register, g);
       if (!l) return antwort(reply, 404, UNGUELTIG);
       return antwort(reply, 200, seite(`Angebot ${g.projektName}`, `${kopf}<main>${angebotHtml(l, s, g.f, String((req.query as { m?: string }).m ?? ''))}</main>`));
@@ -206,6 +230,13 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     return antwort(reply, 200, seite(`Bauzeitenplan ${g.projektName}`, `${kopf}<main><a class="knopf" href="/partner/${s}/pdf">PDF herunterladen</a>
       <div class="nur-gross"><iframe src="/partner/${s}/plan" title="Bauzeitenplan" loading="lazy"></iframe></div>
       <div class="nur-klein jetzt">${d ? jetztHtml(d.zeilen, d.ende, d.heute, freigabeOptionen(g.f).fortschritt) : '<p>Noch kein Bauzeitenplan.</p>'}</div></main>`));
+  });
+  // Link zum Neusetzen des Passworts (aus der Mail „Passwort vergessen“, eine Stunde gültig)
+  app.get('/partner/:s/neu/:t', async (req, reply) => {
+    const { s, t } = req.params as { s: string; t: string }, g = await freigabeZu(db, register, s);
+    if (!g || g.f.inhalt !== 'angebot') return antwort(reply, 404, UNGUELTIG);
+    const gilt = await zuruecksetzenGilt(db, g.id, t);
+    return antwort(reply, 200, seite(`Angebot ${g.projektName}`, `<main>${gilt ? zugangHtml('neu', s, String((req.query as { m?: string }).m ?? ''), t) : zugangHtml('anmelden', s, 'abgelaufen')}</main>`));
   });
   app.get('/partner/:s/plan', async (req, reply) => {
     const g = await freigabeZu(db, register, (req.params as { s: string }).s);

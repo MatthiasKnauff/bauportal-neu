@@ -73,7 +73,7 @@ test('Zubehör der Fenster: Vorbemerkung je Liste, Auswahl je Fenster, Positione
     { id: 'a', werte: { nr: 'F1', art: 'Fenster', b: 1230, h: 1480, anzahl: 2, zubehoer: JSON.stringify({ fbi: 0, fba: 0 }) } },
     { id: 'b', werte: { nr: 'F2', art: 'Fenster', b: '0,76', h: 760, zubehoer: JSON.stringify({ fba: 0, fbi2: 0 }) } },
     { id: 'c', werte: { nr: 'F3', art: 'Fenster', b: 1000, h: 1000 } },
-  ];
+  ] as { id: string; werte: Record<string, string | number> }[];
   const P = zubehoerPositionen(arten, F);
   assert.deepEqual(P.map((p) => [p.k, p.menge, p.einheit]), [['fbi', 2.56, 'm'], ['fba', 3.22, 'm'], ['fbi2', 1, 'm']], 'innen: (1230 + 50) × 2; außen: 1230 × 2 + 760; aus den Baudaten mit deren Einheit');
   assert.equal(P[2]!.code, '014.01'); assert.equal(P[2]!.ep, 104);

@@ -26,6 +26,32 @@ await bef('freigabe', 'anlegen', fid, { projekt: p.id, name: 'Dach Meier GmbH', 
 const g = await (await br.newContext()).newPage(); g.on('pageerror', (e) => fehler.push(e.message));
 await g.goto(`${B}/partner/${s}`);
 const text = async () => g.locator('main').innerText();
+// Passwort am Bieter-Link (06.12.2026): beim ersten Aufruf festlegen, mindestens 10 Zeichen
+ok(/Passwort festlegen/.test(await text()) && await g.getByLabel('Einheitspreis 01.0010').count() === 0, 'erster Aufruf: Passwort festlegen, noch kein Angebot');
+ok((await g.request.post(`${B}/partner/${s}/angebot`, { form: { aktion: 'speichern' }, maxRedirects: 0 })).status() === 303 && !(await S()).angebot_preis?.some((x) => x.werte.angebot === ang), 'ohne Anmeldung nichts speichern');
+await g.getByLabel(/^Passwort/).fill('kurz'); await g.getByLabel('Noch einmal').fill('kurz'); await g.locator('form').evaluate((f) => { for (const i of f.querySelectorAll('input')) i.removeAttribute('minlength'); });
+await g.getByRole('button', { name: 'Festlegen' }).click();
+ok(/mindestens 10 Zeichen/.test(await text()), 'zu kurz: abgelehnt');
+await g.getByLabel(/^Passwort/).fill('dach-meier-2026'); await g.getByLabel('Noch einmal').fill('dach-meier-2026'); await g.getByRole('button', { name: 'Festlegen' }).click();
+// neue Sitzung (anderes Gerät): anmelden – falsch, dann richtig
+{ const h = await (await br.newContext()).newPage(); await h.goto(`${B}/partner/${s}`);
+  ok(/Anmelden/.test(await h.locator('main').innerText()) && /Passwort vergessen/.test(await h.locator('main').innerText()), 'zweites Gerät: anmelden (Passwort schon festgelegt)');
+  await h.getByLabel('Passwort').fill('falsch-falsch'); await h.getByRole('button', { name: 'Anmelden' }).click();
+  ok(/stimmt nicht/.test(await h.locator('main').innerText()), 'falsches Passwort');
+  await h.getByLabel('Passwort').fill('dach-meier-2026'); await h.getByRole('button', { name: 'Anmelden' }).click();
+  ok(await h.getByLabel('Einheitspreis 01.0010').count() === 1, 'richtiges Passwort: das Angebot');
+  // Passwort vergessen: Mail an die hinterlegte Adresse, sofort (Ausnahme), mit Link zum Neusetzen
+  const v = await (await br.newContext()).newPage(); await v.goto(`${B}/partner/${s}`); await v.getByRole('button', { name: 'Passwort vergessen' }).click();
+  ok(/Link zum Neusetzen/.test(await v.locator('main').innerText()), 'Passwort vergessen: Hinweis');
+  await g.waitForTimeout(800);
+  const n = (await S()).nachricht.find((x) => !x.geloescht && x.werte.an === 'dach@example.org' && /Neues Passwort/.test(x.werte.betreff));
+  ok(n && n.werte.stand !== 'entwurf' && /\/partner\/[^/]+\/neu\//.test(n.werte.text), 'Mail „Neues Passwort“ an die Firma, wartet auf den Versand (keine Freigabe nötig)');
+  const link = /(http\S+\/neu\/\S+)/.exec(n?.werte.text ?? '')?.[1] ?? '';
+  await v.goto(link.replace(/^https?:\/\/[^/]+/, B)); await v.getByLabel(/^Passwort/).fill('neues-passwort-1'); await v.getByLabel('Noch einmal').fill('neues-passwort-1'); await v.getByRole('button', { name: 'Festlegen' }).click();
+  ok(await v.getByLabel('Einheitspreis 01.0010').count() === 1, 'neues Passwort gesetzt: direkt im Angebot');
+  await h.reload(); ok(/Anmelden/.test(await h.locator('main').innerText()), 'nach dem Neusetzen: andere Geräte müssen sich neu anmelden');
+  await v.goto(link.replace(/^https?:\/\/[^/]+/, B)); ok(/gilt nicht mehr/.test(await v.locator('main').innerText()), 'der Link zum Neusetzen gilt nur einmal'); }
+await g.reload(); if (/Anmelden/.test(await text())) { await g.getByLabel('Passwort').fill('neues-passwort-1'); await g.getByRole('button', { name: 'Anmelden' }).click(); }
 ok(/Angebot: .*Dachdeckung/.test(await text()) && /Abgabe bis 29\.01\.2099/.test(await text()), 'Seite des Online-Angebots mit Frist');
 ok(await g.getByLabel('Einheitspreis 01.0010').count() === 1 && await g.getByLabel('Einheitspreis 01.0020').count() === 1, 'Preisfelder je Position (auch Bedarf)');
 
@@ -75,6 +101,7 @@ const p2 = crypto.randomUUID(); await bef('lv_position', 'anlegen', p2, { projek
 await bef('angebot', 'anlegen', ang2, { projekt: p.id, lv: lv2, bieter: firma });
 await bef('freigabe', 'anlegen', fid2, { projekt: p.id, name: 'Dach Meier GmbH', kontakt: firma, inhalt: 'angebot', ziel: ang2, gueltig_bis: '2099-01-29', zurueckgezogen: false, schluessel: s2, erstellt: new Date().toISOString() });
 await g.goto(`${B}/partner/${s2}`);
+await g.getByLabel(/^Passwort/).fill('rohbau-passwort'); await g.getByLabel('Noch einmal').fill('rohbau-passwort'); await g.getByRole('button', { name: 'Festlegen' }).click();   // eigener Link, eigenes Passwort
 await g.getByRole('button', { name: 'Um Verlängerung bitten' }).click();
 ok(/Verlängerung ist angekommen/.test(await text()) && /Abgabe bis 05\.02\.2099/.test(await text()), 'erste Verlängerung: eine Woche automatisch');
 await g.getByRole('button', { name: 'Um Verlängerung bitten' }).click();

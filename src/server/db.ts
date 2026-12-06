@@ -216,6 +216,10 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
       create table if not exists kern_partner_datei (schluessel text primary key, signatur text not null, geaendert timestamptz not null default now());
       create table if not exists kern_partner_eingang (id uuid primary key, zeit timestamptz not null default now(), art text not null, freigabe uuid, konto uuid,
         daten jsonb not null, datei bytea, verarbeitet timestamptz, fehler text);
+      -- Passwort am Bieter-Link (06.12.2026, server/partnerpasswort.ts): nur Prüfsummen, dort, wo die Seite läuft
+      create table if not exists kern_partner_passwort (freigabe uuid primary key, hash text not null, fehl int not null default 0, gesperrt_bis timestamptz,
+        zurueck_hash text, zurueck_bis timestamptz, zurueck_zuletzt timestamptz);
+      create table if not exists kern_partner_anmeldung (token_hash text primary key, freigabe uuid not null, bis timestamptz not null);
       create table if not exists kern_personal_einsicht (zeit timestamptz not null default now(), wer uuid not null, wen uuid not null, feld text not null, was text not null);
       create table if not exists kern_ki_ausgang (
         id bigserial primary key, zeit timestamptz not null default now(), benutzer_id uuid not null, benutzer_name text not null,

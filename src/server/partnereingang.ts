@@ -19,7 +19,8 @@ export type Eingang =
   | { art: 'datei'; freigabe: string; name: string; text: string }
   | { art: 'geoeffnet'; freigabe: string; zeit: string }
   | { art: 'angebot'; freigabe: string; daten: Record<string, unknown> }
-  | { art: 'verlaengerung'; freigabe: string };
+  | { art: 'verlaengerung'; freigabe: string }
+  | { art: 'zuruecksetzen'; freigabe: string; link: string };   // „Passwort vergessen“ am Bieter-Link: Mail mit dem Link zum Neusetzen
 
 /** Mit Vorschaubild abgelegt (PDF, Bilder) – Word und Excel kommen im Original ohne Vorschau. */
 const MIT_VORSCHAU = new Set(['pdf', 'jpg', 'jpeg', 'png', 'webp']);
@@ -76,6 +77,15 @@ async function verarbeiten(db: Db, register: Modulregister, umgebung: string, e:
       return true;
     }
     case 'geoeffnet': await befehl('freigabe', 'aendern', String(freigabe.id), { geoeffnet: e.zeit }); return true;
+    case 'zuruecksetzen': {
+      // Ausnahme der Regel „keine Mail ohne Blick aus dem Büro“ (06.12.2026): geht gleich hinaus, nur an die hinterlegte Adresse der Bieter:in
+      const a = (await db.query('select bieter, an_email, projekt from o_angebot where id::text = $1 and not geloescht', [String(freigabe.ziel ?? '')])).rows[0];
+      const an = String(a?.an_email || (a ? (await db.query('select email from o_kontakt where id = $1', [a.bieter])).rows[0]?.email : '') || '').trim();
+      if (!an.includes('@') || !/^https?:\/\//.test(e.link)) return true;
+      await befehl('nachricht', 'anlegen', randomUUID(), { an, betreff: 'Neues Passwort für Ihr Online-Angebot', projekt: a?.projekt ?? null, art: 'mitteilung', automatisch: true, stand: 'wartet', quelle: `angebot|${String(freigabe.ziel)}`,
+        text: `Guten Tag,\n\nüber den folgenden Link legen Sie ein neues Passwort fest – er gilt eine Stunde:\n${e.link}\n\nDanach öffnen Sie die Seite wie bisher mit Ihrem ursprünglichen Link.\nHaben Sie das nicht angefordert, können Sie diese Mail einfach löschen.` });
+      return true;
+    }
   }
 }
 

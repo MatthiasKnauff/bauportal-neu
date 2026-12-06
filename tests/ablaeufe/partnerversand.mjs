@@ -30,6 +30,8 @@ const mails = s1.nachricht.filter((x) => /Angebotsanfrage/.test(String(x.werte.b
 ok(mails.length === ang.length && mails.every((m) => fr.some((f) => String(m.werte.text).includes(`/partner/${f.werte.schluessel}`))), 'jede Mail mit dem eigenen Link');
 const g = await (await br.newContext()).newPage();
 await g.goto(`${B}/partner/${fr[0].werte.schluessel}`);
-ok(/Angebot: .*Maler/.test(await g.locator('main').innerText()), 'Link öffnet das Online-Angebot');
+ok(/Passwort festlegen/.test(await g.locator('main').innerText()), 'Link öffnet die Seite des Online-Angebots (erst Passwort festlegen)');
+await g.getByLabel(/^Passwort/).fill('maler-passwort'); await g.getByLabel('Noch einmal').fill('maler-passwort'); await g.getByRole('button', { name: 'Festlegen' }).click();
+ok(/Angebot: .*Maler/.test(await g.locator('main').innerText()), 'danach das Online-Angebot');
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

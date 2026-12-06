@@ -54,11 +54,12 @@ await bef('angebot', 'anlegen', ang, { projekt: p.id, lv, bieter: firma });
 await bef('freigabe', 'anlegen', crypto.randomUUID(), { projekt: p.id, name: 'Fliesen Kaya', inhalt: 'angebot', ziel: ang, gueltig_bis: '2099-01-29', zurueckgezogen: false, schluessel: sa, erstellt: new Date().toISOString() });
 await abgleichen();
 await g.goto(`${P}/partner/${sa}`);
+await g.getByLabel(/^Passwort/).fill('fliesen-passwort'); await g.getByLabel('Noch einmal').fill('fliesen-passwort'); await g.getByRole('button', { name: 'Festlegen' }).click();   // Passwort liegt auf dem eigenen Server
 ok(/Angebot: .*Fliesen/.test(await g.locator('main').innerText()), 'Online-Angebot auf dem eigenen Server');
 await g.getByLabel('Einheitspreis 01').fill('64,90'); await g.getByRole('button', { name: /Jetzt bin ich fertig/ }).click();
 ok(/ist abgegeben/.test(await g.locator('main').innerText()), 'dort abgegeben');
 const q = await g.request.get(`${P}/partner/${sa}/quittung`);
-ok(q.status() === 200 && /pdf/.test(q.headers()['content-type'] ?? ''), 'PDF-Quittung vom eigenen Server');
+ok(q.status() === 200 && /pdf/.test(q.headers()['content-type'] ?? ''), 'PDF-Quittung vom eigenen Server ' + (q.status() === 200 ? '' : q.status()));
 await abgleichen();
 ok((await S()).angebot_preis.some((x) => x.werte.angebot === ang && x.werte.ep === 64.9) && /abgegeben/.test(String((await S()).angebot.find((x) => x.id === ang)?.werte.online ?? '')), 'nach dem Abgleich: Preis und „abgegeben“ im Bauportal');
 
