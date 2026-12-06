@@ -39,7 +39,7 @@ async function laden(db: Db, register: Modulregister, pf: PostfachId): Promise<{
 }
 
 /** Microsoft-Anmeldung der Büro-App: Mandant, Anwendungs-ID und Geheimnis. */
-async function app(db: Db, buero: Werte): Promise<{ mandant: string; id: string; geheimnis: string }> {
+export async function app(db: Db, buero: Werte): Promise<{ mandant: string; id: string; geheimnis: string }> {
   const geheimnis = await geheimnisLesen(db, APP_GEHEIMNIS);
   if (!buero.m365_mandant || !buero.m365_app || !geheimnis) throw new Ablehnung('Microsoft 365 ist noch nicht eingerichtet (Verwaltung → Mail & Versand: Mandant, Anwendungs-ID, Geheimnis)');
   return { mandant: String(buero.m365_mandant), id: String(buero.m365_app), geheimnis };

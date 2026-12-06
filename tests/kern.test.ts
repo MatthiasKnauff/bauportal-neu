@@ -3124,6 +3124,27 @@ test('Nachtrag mit Prüfablauf: Fristen warten als Erinnerung und fallen mit der
   } finally { await weg(); }
 });
 
+test('Benutzer aus Microsoft 365: App des Büros als Anwendung, alle Seiten, ohne Berechtigung eine klare Auskunft', async () => {
+  const { m365Konten } = await import('../src/server/m365benutzer');
+  const { db, weg } = await frischeDb();
+  try {
+    await leute(db);
+    await tun(db, SYSTEM, { objekt: 'mailserver', art: 'aendern', objektId: '00000000-0000-4000-8000-0000000e0a11', werte: { art: 'm365', m365_mandant: 'gk3.de', m365_app: 'app-1' } });
+    await geheimnisSetzen(db, 'm365.geheimnis', 'g');
+    const aufrufe: string[] = [];
+    const holen: typeof fetch = async (url, o) => {
+      const u = String(url); aufrufe.push(u + ' ' + String(o?.body ?? ''));
+      if (u.includes('/token')) return new Response(JSON.stringify({ access_token: 'AT' }), { status: 200 });
+      if (u.includes('seite2')) return new Response(JSON.stringify({ value: [{ id: '2', displayName: 'Zoe Zweite', userPrincipalName: 'zoe@gk3.de', userType: 'Member' }] }), { status: 200 });
+      return new Response(JSON.stringify({ value: [{ id: '1', displayName: 'Max Muster', mail: 'max@gk3.de', userPrincipalName: 'max@gk3.de', userType: 'Member' }], '@odata.nextLink': 'https://graph.microsoft.com/v1.0/users?seite2' }), { status: 200 });
+    };
+    const k = await m365Konten(db, register, holen);
+    assert.deepEqual(k.map((x) => x.anmeldename), ['max', 'zoe'], 'beide Seiten');
+    assert.ok(aufrufe[0]!.includes('grant_type=client_credentials') && aufrufe[0]!.includes(encodeURIComponent('https://graph.microsoft.com/.default')), 'als Anwendung: ' + aufrufe[0]);
+    await assert.rejects(m365Konten(db, register, async (url) => (String(url).includes('/token') ? new Response(JSON.stringify({ access_token: 'AT' })) : new Response('{}', { status: 403 }))), /User\.Read\.All/);
+  } finally { await weg(); }
+});
+
 test('Postfächer: Microsoft 365 (Anmeldung, Graph), eigenes Postfach nur für die Inhaber:in, Bündeln je Postfach', async () => {
   const { anmeldeAdresse, tokenHolen, sender, BUERO } = await import('../src/server/postfach');
   const u = new URL(anmeldeAdresse({ mandant: 'gk3.de', id: 'app-1' }, 'https://bp.test/api/postfach/m365/zurueck', 'zustand1'));

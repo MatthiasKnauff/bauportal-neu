@@ -7,9 +7,10 @@ import { HandyGeraete } from './handy';
 import { FeldEingabe } from './baukasten/feld';
 import { MeinPostfach } from './versand';
 import { Darstellungsseite } from './designwahl';
-import { For, Show, createSignal } from 'solid-js';
+import { For, Show, createResource, createSignal } from 'solid-js';
+import { rolleId } from '../kern/rechte';
 import type { Zeile } from '../kern/befehl';
-import { ausfuehren, sicht, lebende } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, sicht, lebende } from './unterbau/abgleich';
 import { darf, ich, istAdmin, modell, neueKennung, ruf, zustand } from './unterbau/api';
 import { Dialog } from './baukasten/dialog';
 import { Formular } from './baukasten/formular';
@@ -245,4 +246,43 @@ export function Angemeldet() {
     <p class="still-text klein-text">Alle Anmeldungen der letzten 30 Tage – „Beenden“ meldet das Gerät sofort ab. Gesperrte Konten sind überall abgemeldet.</p>
     <Sitzungen mitName />
   </Kartenrahmen></section>} />;
+}
+
+// ---------- Verwaltung → Benutzer: aus Microsoft 365 holen (wie bisher) ----------
+interface M365Konto { id: string; name: string; email: string; anmeldename: string; titel: string; aktiv: boolean; da: string | null }
+const [m365Offen, setM365Offen] = createSignal(false);
+export const m365Holen = () => setM365Offen(true);
+/** Fenster: die Konten aus Microsoft 365 anhaken und als Benutzer:innen übernehmen (Rolle Mitarbeiter:in, Kennwort danach als Startkennwort). */
+export function M365Fenster() {
+  return <Show when={m365Offen()}><M365Wahl onZu={() => setM365Offen(false)} /></Show>;
+}
+function M365Wahl(p: { onZu: () => void }) {
+  const [l] = createResource(() => ruf<{ konten: M365Konto[] }>('/api/benutzer/m365').then((r) => r.konten));
+  const [wahl, setWahl] = createSignal<Set<string>>(new Set());
+  const neu = () => (l() ?? []).filter((k) => !k.da);
+  const umschalten = (id: string) => { const n = new Set(wahl()); if (n.has(id)) n.delete(id); else n.add(id); setWahl(n); };
+  const uebernehmen = () => {
+    const K = neu().filter((k) => wahl().has(k.id));
+    if (!K.length) return;
+    ausfuehrenMehrere(K.map((k) => ({ objekt: 'benutzer', art: 'anlegen' as const, objektId: neueKennung(), werte: { name: k.name, anmeldename: k.anmeldename, email: k.email, rolle: rolleId('mitarbeiter') } })),
+      K.length === 1 ? `${K[0]!.name} aus Microsoft 365` : `${K.length} Benutzer:innen aus Microsoft 365`);
+    hinweis(`${K.length} übernommen – das Kennwort bekommen sie als Startkennwort (Karte → Anmeldung).`);
+    p.onZu();
+  };
+  return (
+    <Dialog titel="Benutzer aus Microsoft 365" breit onAbbrechen={p.onZu}
+      knoepfe={<><button type="button" class="knopf" onClick={p.onZu}>Abbrechen</button><button type="button" class="knopf haupt" disabled={!wahl().size} onClick={uebernehmen}>{wahl().size ? `${wahl().size} übernehmen` : 'Übernehmen'}</button></>}>
+      <Show when={!l.error} fallback={<p class="feld-fehler" role="alert">{(l.error as Error)?.message}</p>}>
+        <Show when={l()} fallback={<p class="still-text">Microsoft 365 wird gefragt …</p>}>{(alle) => (<>
+          <p class="still-text klein-text">{alle().length} Konten, davon {alle().length - neu().length} schon hier. Übernommen werden Name, Anmeldename und E-Mail, Rolle „Mitarbeiter:in“ – ändern in der Karte.</p>
+          <table class="matrix m365-konten"><thead><tr><th /><th>Name</th><th>Anmeldename</th><th>E-Mail</th><th>Funktion</th></tr></thead>
+            <tbody><For each={alle()}>{(k) => (
+              <tr classList={{ still: !!k.da || !k.aktiv }}>
+                <td><input type="checkbox" checked={wahl().has(k.id)} disabled={!!k.da} aria-label={`${k.name} übernehmen`} onChange={() => umschalten(k.id)} /></td>
+                <td>{k.name}{k.da ? <small class="still-text"> · schon hier</small> : !k.aktiv ? <small class="still-text"> · in Microsoft gesperrt</small> : null}</td>
+                <td>{k.anmeldename}</td><td>{k.email}</td><td>{k.titel}</td></tr>)}</For></tbody></table>
+        </>)}</Show>
+      </Show>
+    </Dialog>
+  );
 }

@@ -129,7 +129,7 @@ import { karteImFenster, setKarteImFenster } from './kartendialog';
 import { heuteIso, datumText } from '../kern/datum';
 import { holenText, merkenText } from './unterbau/speicher';
 import { langtextMenue } from './textergaenzung';
-import { AblageVerbindung, Angemeldet, Darstellung, KontoAnmeldung, MeinKonto } from './verwaltungsseiten';
+import { AblageVerbindung, Angemeldet, Darstellung, KontoAnmeldung, MeinKonto, m365Holen } from './verwaltungsseiten';
 
 const rolle = (id: unknown) => sicht.rolle?.[String(id ?? '')]?.werte;
 
@@ -563,6 +563,8 @@ const ANPASSUNG: Record<string, Anpassung> = {
   pruefzugang: { kartenZusatz: (z) => <PruefSchluessel zugang={z} /> },
   benutzer: {
     kartenZusatz: (z) => <><KontoAnmeldung benutzer={z} /><HandyGeraete benutzer={z.id} /></>,
+    // wie bisher: Konten aus Microsoft 365 übernehmen (nur Administrator:innen)
+    knoepfe: () => (istAdmin() ? [{ titel: 'Aus Microsoft 365 …', zeichen: 'import', gruppe: 'Neu', tun: () => m365Holen() }] : []),
     zelle: (f, z) => (f.name === 'gesperrt' && z.werte.gesperrt ? <span class="marke-gesperrt">gesperrt</span> : undefined),
   },
 };

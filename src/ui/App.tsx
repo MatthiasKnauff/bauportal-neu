@@ -10,6 +10,7 @@ import { ProjektordnerFenster } from './projektordner';
 import { OfficeFenster } from './office';
 import { ErinnerungFenster, NeuWahl } from './post';
 import { FreigebenFenster } from './freigaben';
+import { M365Fenster } from './verwaltungsseiten';
 import { AbnahmeVorOrt } from './abnahme';
 import { Ansehen } from './baukasten/ansehen';
 import { designBeobachten, meineWahl } from './unterbau/design';
@@ -135,7 +136,7 @@ export function App() {
       <Show when={bereit() && !einzelkarte && !miniLink && !druckLink && !grundstueckLink && !DETAILS_ALLEIN && darf('aufgabe', 'lesen')}><Benachrichtigungen /></Show>
       <KarteImFensterZeigen />
       <Druck />
-      <NeuWahl /><NeueTodoFenster /><KatalogEinlesen /><ProjektordnerFenster /><OfficeFenster /><ErinnerungFenster /><FreigebenFenster /><ErkenntnisFenster /><WikiWarnung />
+      <NeuWahl /><NeueTodoFenster /><KatalogEinlesen /><ProjektordnerFenster /><OfficeFenster /><ErinnerungFenster /><FreigebenFenster /><M365Fenster /><ErkenntnisFenster /><WikiWarnung />
       <AbnahmeVorOrt />
       <KiFenster />
       <Show when={wartetLange() > 0}><div class="warte" role="status">Einen Moment …</div></Show>
