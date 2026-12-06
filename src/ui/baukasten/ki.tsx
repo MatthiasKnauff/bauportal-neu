@@ -10,6 +10,7 @@ import { Formular } from './formular';
 import { hinweis } from '../unterbau/meldungen';
 import { holen as aus, merken } from '../unterbau/speicher';
 import { geld as eur } from '../../kern/werttext';
+import { pruefzeile } from './pruefzeile';
 
 /** Eingeschaltete Anbindungen, die der Benutzer sehen darf – die KI im Büro zuerst. */
 export const kiAnbindungen = (): Zeile[] => Object.values(sicht.ki_anbindung ?? {}).filter((z) => !z.geloescht && z.werte.aktiv === true && z.werte.modell)
@@ -92,11 +93,8 @@ export function KiEinrichten(p: { anbindung: Zeile }) {
   type Verbrauch = { monat: { ein: number; aus: number; anfragen: number; euro: number; jeTag: number }; deckel: number | null; erreicht: boolean; guthaben: number | null };
   const [verbrauch, { refetch: verbrauchNeu }] = createResource(() => (z().werte.art !== 'ollama' ? [z().id, z().werte.preis_ein, z().werte.preis_aus, z().werte.deckel, z().werte.aufgeladen, z().werte.aufgeladen_am].join('|') : false),
     () => ruf<Verbrauch>('/api/ki/verbrauch', { anbindung: z().id }));
-  const [ergebnis, setErgebnis] = createSignal<{ gut: boolean; text: string } | null>(null);
-  const melde = async (tun: () => Promise<string>) => {
-    setErgebnis({ gut: true, text: 'Einen Moment …' });
-    try { setErgebnis({ gut: true, text: await tun() }); } catch (e) { setErgebnis({ gut: false, text: (e as Error).message }); }
-  };
+  const pz = pruefzeile();
+  const melde = (tun: () => Promise<string>) => pz.pruefen('Einen Moment …', tun);
   const abrufen = () => melde(async () => { const r = await ruf<{ modelle: string[] }>('/api/ki/modelle', { anbindung: z().id }); setModelle(r.modelle); return r.modelle.length ? `${r.modelle.length} Modelle gefunden – wähle eins aus.` : 'Der Anbieter hat keine Modelle gemeldet.'; });
   const probe = () => melde(async () => { const t = `Antwort der KI: ${(await ruf<{ vorschlag: string }>('/api/ki/text', { anbindung: z().id, aufgabe: 'ausformulieren', text: 'Bodenplatte betoniert, Wetter trocken, keine Mängel' })).vorschlag}`; void verbrauchNeu(); return t; });
   return (
@@ -116,7 +114,7 @@ export function KiEinrichten(p: { anbindung: Zeile }) {
             onClick={() => ausfuehren({ objekt: 'ki_anbindung', art: 'aendern', objektId: z().id, werte: { modell: m } }, `Modell von „${z().werte.name}“ ändern`)}>{m}</button>}</For>
         </div>
       </Show>
-      <Show when={ergebnis()}>{(e) => <p classList={{ 'feld-fehler': !e().gut, 'gut-text': e().gut }} role="status">{e().text}</p>}</Show>
+      <pz.Zeile />
       <Show when={verbrauch()}>{(v) => (
         <div class="ki-verbrauch">
           <h3>Verbrauch in diesem Monat</h3>

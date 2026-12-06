@@ -12,11 +12,12 @@ import { Antraege, Team } from './zeiten';
 import { AlleDateien } from './dateien';
 import { Rahmen } from './baukasten/rahmen';
 import { appOeffnen } from './sprung';
+import { Mittetext } from './baukasten/leereseite';
 
 // welche Akte die Ansicht „Personalakte“ zeigt – gesetzt aus der Karte der Person
 const [akteFuer, setAkteFuer] = createSignal<{ benutzer: string; name: string } | null>(null);
 export const PersonalAkte = () => (
-  <Show when={akteFuer()} keyed fallback={<Rahmen schluessel="personal.akte" inhalt={<div class="mitte"><p class="still-text">Die Akte öffnest du in der Karte einer Person (Personal → Mitarbeiter:innen).</p></div>} />}>
+  <Show when={akteFuer()} keyed fallback={<Rahmen schluessel="personal.akte" inhalt={<Mittetext text="Die Akte öffnest du in der Karte einer Person (Personal → Mitarbeiter:innen)." />} />}>
     {(a) => <AlleDateien ort={{ pid: `akte:${a.benutzer}`, titel: `Akte ${a.name}`, schluessel: 'personal.akte', ohneVorschau: true }} />}
   </Show>
 );

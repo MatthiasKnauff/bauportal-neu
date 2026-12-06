@@ -19,7 +19,8 @@ export const BEFUND: Record<BefundArt, [string, '' | 'gefahr' | 'warn']> = { rec
   luecke: ['Lücke', 'warn'], ohne_aufteilung: ['aus anderer Datei', ''], umgesetzt: ['umgesetzt', ''] };
 const REIHE: BefundArt[] = ['rechenfehler', 'gefahr', 'pruefen', 'luecke', 'ohne_aufteilung', 'umgesetzt'];
 const euro2 = (v: number) => `${v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
-const kgName = (nr: string) => String(lebende('kostengruppe').find((k) => k.werte.nummer === nr)?.werte.name ?? '');
+/** Name einer Kostengruppe (DIN 276) zur Nummer – leer, wenn es sie nicht gibt */
+export const kgName = (nr: string) => String(lebende('kostengruppe').find((k) => k.werte.nummer === nr)?.werte.name ?? '');
 
 /** Die Befunde als Liste, nach Art geordnet; mit „→ 444 übernehmen“, wo es einen Vorschlag gibt. */
 export function Befunde(p: { befunde: Befund[]; onNach?: (b: Befund) => void }) {

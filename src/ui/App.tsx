@@ -68,6 +68,7 @@ import { BUNDESLAENDER } from '../module/verwaltung/beipackzettel';
 import { MailAnAlleFenster } from './versand';
 import { holen, vergessen } from './unterbau/speicher';
 import { ansichtAnzahl } from './ansichtanzahl';
+import { Mittetext } from './baukasten/leereseite';
 
 /** Reihenfolge im Apps-Menü wie im bisherigen Bauportal (nach der Startseite) */
 const APPS_REIHE = ['bautagebuch', 'bauzeitenplan', 'adressen', 'baukosten', 'post', 'dateien', 'ava', 'kataloge', 'zeiten', 'bauantrag', 'waermeschutz', 'wiki', 'akquise', 'personal', 'gebaeudemodell', 'honorar', 'verwaltung'];
@@ -98,7 +99,7 @@ export function App() {
   return (
     <>
       <Show when={zustand()?.umgebung === 'test'}><div class="banner">Testserver – wird {zustand()!.version}</div></Show>
-      <Switch fallback={<div class="mitte"><p class="still-text">{stoerung() || 'Bauportal wird geladen …'}</p><Show when={stoerung()}><button class="knopf" onClick={laden}>Erneut versuchen</button></Show></div>}>
+      <Switch fallback={<Mittetext text={stoerung() || 'Bauportal wird geladen …'}><Show when={stoerung()}><button class="knopf" onClick={laden}>Erneut versuchen</button></Show></Mittetext>}>
         {/* Handy: Seiten hinter den QR-Codes der Handy-Anmeldung – auch ohne Anmeldung am Handy */}
         <Match when={zustand() && handyLink.anmelden}><HandyBestaetigen token={handyLink.anmelden!} /></Match>
         <Match when={zustand() && handyLink.einrichten}><HandyEinrichten token={handyLink.einrichten!} /></Match>
@@ -259,7 +260,7 @@ const grundstueckLink = new URLSearchParams(location.search).get('grundstueck');
 /** Druckvorschau im eigenen Browserfenster: übernimmt den Auftrag aus dem Speicher (einmal); die Vorschau selbst zeigt <Druck />. */
 function DruckAllein(p: { schluessel: string }) {
   const da = druckAusFenster(p.schluessel);
-  return <Show when={!da}><div class="mitte"><p class="still-text">Diese Druckvorschau ist nicht mehr da – bitte im Bauportal erneut öffnen.</p></div></Show>;
+  return <Show when={!da}><Mittetext text="Diese Druckvorschau ist nicht mehr da – bitte im Bauportal erneut öffnen." /></Show>;
 }
 
 /** Die rechte Seite einer Ansicht im eigenen Browserfenster (?details=modul.ansicht&reiter=…): dieselbe Ansicht, ihr Rahmen zeigt nur die Details
@@ -278,7 +279,7 @@ function DetailsFenster(p: { schluessel: string }) {
   createEffect(() => { document.title = `${ansicht()?.titel ?? 'Bauportal'} – Details`; const f = modul()?.farbe; if (f) document.documentElement.style.setProperty('--app', f); });
   return (
     <div class="kartenfenster">
-      <Show when={ansicht()} fallback={<div class="mitte"><p class="still-text">Diese Ansicht gibt es nicht (mehr) oder du darfst sie nicht sehen.</p></div>}>
+      <Show when={ansicht()} fallback={<Mittetext text="Diese Ansicht gibt es nicht (mehr) oder du darfst sie nicht sehen." />}>
         <AnsichtZeigen modul={modul()!} ansicht={ansicht()!} />
       </Show>
       <div class="status" classList={{ getrennt: lage() === 'getrennt', wartet: wartendAnzahl() > 0 }}><i />{speicherStand()}</div>
@@ -306,7 +307,7 @@ function Kartenfenster(p: { objekt: string; id: string }) {
   }, 400));
   return (
     <div class="kartenfenster">
-      <Show when={z()} fallback={<div class="mitte"><p class="still-text">Diesen Eintrag gibt es nicht (mehr) oder du darfst ihn nicht sehen.</p></div>}>
+      <Show when={z()} fallback={<Mittetext text="Diesen Eintrag gibt es nicht (mehr) oder du darfst ihn nicht sehen." />}>
         {(zeile) => <Detailkarte modell={m} zeile={zeile()} {...karteVon(p.objekt)} />}
       </Show>
       <div class="status" classList={{ getrennt: lage() === 'getrennt', wartet: wartendAnzahl() > 0 }}><i />{speicherStand()}</div>

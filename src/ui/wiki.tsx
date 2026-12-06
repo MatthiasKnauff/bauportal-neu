@@ -17,6 +17,7 @@ import { ordnerName } from '../kern/ablageordner';
 import { AlleDateien } from './dateien';
 import { Rahmen } from './baukasten/rahmen';
 import { appOeffnen } from './sprung';
+import { Mittetext } from './baukasten/leereseite';
 
 
 /** Unter der Karte: geprüft (von, am) oder zu prüfen – und für Prüfer:innen „Fachlich geprüft – ins Wiki“. */
@@ -50,7 +51,7 @@ function wikiDateienOeffnen(z: Zeile) {
   setWikiOffen(z); appOeffnen('wiki', 'dateien');
 }
 export const WikiDateien = () => (
-  <Show when={wikiOffen()} keyed fallback={<Rahmen schluessel="wiki.dateien" inhalt={<div class="mitte"><p class="still-text">Die Dateien öffnest du in der Karte eines Wiki-Eintrags.</p></div>} />}>
+  <Show when={wikiOffen()} keyed fallback={<Rahmen schluessel="wiki.dateien" inhalt={<Mittetext text="Die Dateien öffnest du in der Karte eines Wiki-Eintrags." />} />}>
     {(z) => <AlleDateien ort={{ pid: `wiki:${z.id}`, titel: `Büro/Wiki/${wikiOrdner(sicht.wiki_eintrag?.[z.id] ?? z)}`, schluessel: 'wiki.dateien' }} />}
   </Show>
 );

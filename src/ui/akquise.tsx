@@ -21,6 +21,7 @@ import { PAPIERKORB } from '../kern/ablageordner';
 import { darf, neueKennung, ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { euro0 } from '../kern/werttext';
+import { Mittetext } from './baukasten/leereseite';
 
 const ueberschlaegeVon = (id: string) => lebende('honorar_ueberschlag').filter((u) => u.werte.akquise === id);
 
@@ -77,7 +78,7 @@ async function insProjekt(z: Zeile) {
   } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
 }
 export const AkquiseDateien = () => (
-  <Show when={offen()} keyed fallback={<Rahmen schluessel="akquise.dateien" inhalt={<div class="mitte"><p class="still-text">Die Dateien öffnest du in der Karte einer Akquise.</p></div>} />}>
+  <Show when={offen()} keyed fallback={<Rahmen schluessel="akquise.dateien" inhalt={<Mittetext text="Die Dateien öffnest du in der Karte einer Akquise." />} />}>
     {(z) => <AlleDateien ort={{ pid: `akquise:${z.id}`, titel: `Akquise/${ordnerVon(sicht.akquise?.[z.id] ?? z)}`, schluessel: 'akquise.dateien' }} />}
   </Show>
 );

@@ -36,6 +36,7 @@ import { dokumenteAblegen } from './dokumentablage';
 import { hinweis } from './unterbau/meldungen';
 import { holen, merken } from './unterbau/speicher';
 import { heuteIso, datumText } from '../kern/datum';
+import { Mittetext } from './baukasten/leereseite';
 
 /** Ordner, die nie Pläne enthalten (wie bisher): Fotos, Bautagebuch, Papierkorb. */
 const name = (pfad: string) => pfad.split('/').pop()!;
@@ -261,7 +262,6 @@ export function PlaeneAnsicht(): JSX.Element {
     return <div class={`pl-plot-feld pl-plot-${name}`}><FeldEingabe feld={f} wert={plot()[name] as Wert} ohneBeschriftung={ohneBeschriftung} onWert={(w) => plotFeld(name, w)} /></div>; };
   const z = createMemo(() => nachId().get(gewaehlt() ?? ''));
   const adresse = (pfad: string, l = false) => `/api/ablage/datei?projekt=${projekt()!.id}&pfad=${encodeURIComponent(pfad)}${l ? '&laden=1' : ''}`;
-  const leer = (text: string) => <div class="mitte"><p class="still-text">{text}</p></div>;
   return (
     <Show when={projekt()} fallback={<Rahmen schluessel="dateien.plaene" inhalt={<ProjektFehlt />} />}>
       <Rahmen schluessel="dateien.plaene" steuer={(x) => (rahmen = x)}
@@ -283,8 +283,8 @@ export function PlaeneAnsicht(): JSX.Element {
         baumTitel="Filter"
         baum={<><FilterLinks bedingung={bed()} arten={arten()} onAendern={setBed} abschnitte={abschnitte()} /></>}
         inhalt={
-          <Show when={!stoerung()} fallback={leer(stoerung())}>
-            <Show when={daten()} fallback={leer('Der Projektordner wird gelesen …')}>
+          <Show when={!stoerung()} fallback={<Mittetext text={stoerung()} />}>
+            <Show when={daten()} fallback={<Mittetext text="Der Projektordner wird gelesen …" />}>
               <div class="pl-liste">
                 <Tabelle zeileDateien={aufPlan} modell={PLAENE} zeilen={zeilen()} gewaehlt={gewaehlt()} reihenfolgeFest auswahl={auswahl} zelle={zelle} zeilenHoehe={84}
                   filter={spaltenText()} onFilter={(f, t) => setSpaltenText({ ...spaltenText(), [f]: t })}

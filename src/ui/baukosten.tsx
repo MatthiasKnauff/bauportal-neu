@@ -38,7 +38,7 @@ import { herunterladen } from './baukasten/herunterladen';
 import type { Anpassung, Mitte } from './baukasten/anpassung';
 import { geltendeVersion, projektId } from './projekt';
 import { excelMetaLesen, type Befund } from '../module/baukosten/exceleinlesen';
-import { Befunde, excelEinlesen } from './kostenexcel';
+import { Befunde, excelEinlesen, kgName } from './kostenexcel';
 
 const euro = (v: number | null | undefined) => (v == null ? '–' : `${Math.round(v).toLocaleString('de-DE')} €`);
 const pz = (v: number) => `${v.toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`;
@@ -165,9 +165,8 @@ function Genauigkeit(p: { d: Daten }) {
 
 /** Excel wie bisher (gewohnter Aufbau: Kostengruppen mit Summen, darunter die Bauteile; DIN 276:2018-12). */
 function excelAusgeben(d: Daten) {
-  const kg = (nr: string) => String(lebende('kostengruppe').find((k) => k.werte.nummer === nr)?.werte.name ?? '');
   const pr = sicht.projekt?.[d.projekt()]?.werte, v = sicht.version?.[d.version()]?.werte, stufe = STUFEN.find((t) => t.wert === d.e().stufe)?.titel ?? 'Kosten';
-  const zellen = kostenTabelle(d.ergebnis(), d.e(), kg, { projekt: [pr?.nummer, pr?.name].filter(Boolean).join(' '), stufe, stand: datumText(heuteIso()) });
+  const zellen = kostenTabelle(d.ergebnis(), d.e(), kgName, { projekt: [pr?.nummer, pr?.name].filter(Boolean).join(' '), stufe, stand: datumText(heuteIso()) });
   herunterladen(new Blob([xlsxSchreiben(zellen, stufe.slice(0, 30))], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `${stufe} ${String(pr?.nummer ?? '')} ${String(v?.name ?? '')}.xlsx`.replace(/\s+/g, ' '));
 }
 
@@ -216,7 +215,6 @@ function Uebersicht(p: Mitte) {
 function Bauteile(p: Mitte) {
   const d = daten(p);
   // je Kostengruppe der 2. Ebene (330 Außenwände …), ohne Kostengruppe zuletzt
-  const kgName = (nr: string) => String(lebende('kostengruppe').find((k) => k.werte.nummer === nr)?.werte.name ?? '');
   // gruppiert nach Kostengruppe (2. Ebene) oder wie bisher nach Bereich – umschaltbar, gemerkt
   const [nach, setNach] = createSignal<'kg' | 'bereich'>(holen<'kg' | 'bereich'>('baukosten.gruppen', 'kg'));
   const gruppen = createMemo(() => {
@@ -331,7 +329,6 @@ function Kennwerte(p: Mitte) {
 
 function Din(p: Mitte) {
   const d = daten(p), c = () => d.ergebnis();
-  const kgName = (nr: string) => String(lebende('kostengruppe').find((k) => k.werte.nummer === nr)?.werte.name ?? '');
   const Zeile = (q: { kg: string; wert: number; haupt?: boolean }) => <tr classList={{ 'kos-gruppe': !!q.haupt }}><td>{q.kg}</td><td>{kgName(q.kg)}</td><td class="z">{euro(q.wert)}</td></tr>;
   const unter = (h: '3' | '4') => Object.entries(c().kg2).filter(([k]) => k[0] === h).sort();
   const weitere = (vor: boolean) => Object.entries(c().kg1).filter(([k]) => k !== '300' && k !== '400' && k !== '700' && (vor ? k < '300' : k > '400')).sort();
@@ -423,12 +420,12 @@ export function kostenWahl(projekt: string, lv?: Zeile) {
   const fest = () => !!lv && lebende('lv_position').some((x) => x.werte.lv === lv.id && String(x.werte.quelle ?? '').startsWith(`${MODELL}|`));
   const gFeld = (f: Feld) => <FeldEingabe feld={f} wert={gliederung()[f.name as keyof LvGliederung]} gesperrt={fest() || (f.name === 'titel' && (gliederung().bloecke !== 'leistung' || gliederung().ebenen !== 'gliederung'))}
     onWert={(w) => setGliederung({ ...gliederung(), [f.name]: String(w) } as LvGliederung)} />;
-  const kgName = (nr: string) => (nr ? `${nr} ${String(lebende('kostengruppe').find((k) => k.werte.nummer === nr)?.werte.name ?? '')}` : 'ohne Kostengruppe');
+  const kgTitel = (nr: string) => (nr ? `${nr} ${kgName(nr)}` : 'ohne Kostengruppe');
   const Wahl = () => <>
     <div class="reihe"><Auswahlliste titel="Kostenermittlung" wert={kVersion()} optionen={versionen.map((v) => ({ wert: v.id, titel: `${String(v.werte.name ?? '')}${v.werte.gueltig ? ' ★' : ''}` }))} onWert={setKVersion} /></div>
     <div class="neues-lv-kgs" role="group" aria-label="Kostengruppen">
       <For each={liste()} fallback={<p class="still-text">In dieser Kostenermittlung hat noch kein Bauteil einen Preis.</p>}>{(k) =>
-        <label class="druck-haken"><input type="checkbox" checked={!aus().has(k)} onChange={(e) => { const s2 = new Set(aus()); if (e.currentTarget.checked) s2.delete(k); else s2.add(k); setAus(s2); }} /> {kgName(k)}</label>}</For>
+        <label class="druck-haken"><input type="checkbox" checked={!aus().has(k)} onChange={(e) => { const s2 = new Set(aus()); if (e.currentTarget.checked) s2.delete(k); else s2.add(k); setAus(s2); }} /> {kgTitel(k)}</label>}</For>
     </div>
     <div class="neues-lv-gliederung" role="group" aria-label="Gliederung des LV"><For each={GLIEDERUNG_FELDER}>{gFeld}</For></div>
     <Show when={fest()}><p class="still-text klein-text">Die Gliederung steht fest, solange Positionen aus den Bauteilen im LV stehen.</p></Show>
@@ -464,7 +461,6 @@ export function BaukostenHandy() {
   const version = () => geltendeVersion(projektId() ?? '', 'baukosten');
   const d = datenVon(() => projektId() ?? '', () => version()?.id ?? '');
   const c = () => d.ergebnis(), stufe = () => STUFEN.find((t) => t.wert === d.e().stufe)?.titel ?? '';
-  const kgName = (nr: string) => String(lebende('kostengruppe').find((k) => k.werte.nummer === nr)?.werte.name ?? '');
   return (
     <div class="mv">
       <Show when={version()} fallback={<p class="still-text">Für das Projekt gibt es noch keine Kostenermittlung – angelegt wird am Computer.</p>}>

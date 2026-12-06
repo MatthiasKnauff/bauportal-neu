@@ -21,6 +21,7 @@ import { Rahmen } from './baukasten/rahmen';
 import { MeinOrdnerWahl } from './dateien';
 import { OrdnerFenster } from './ordnerfenster';
 import { spaltenZiehbar } from './baukasten/spalten';
+import { pruefzeile } from './baukasten/pruefzeile';
 
 
 // ---------- Verwaltung → Ablage & Server: Projektordner je Projekt (leer: gefunden nach der Projektnummer) ----------
@@ -56,15 +57,11 @@ export function AblageVerbindung() {
   const m = () => modell('ablage');
   const z = () => sicht.ablage?.[m().einzeln!];
   const [lage, setLage] = createSignal<{ eingerichtet: boolean; kennwortGesetzt: boolean; nurLesen: boolean } | null>(null);
-  const [ergebnis, setErgebnis] = createSignal<{ gut: boolean; text: string } | null>(null);
+  const pz = pruefzeile();
   const [kennwort, setKennwort] = createSignal(false);
   const holeLage = () => ruf<{ eingerichtet: boolean; kennwortGesetzt: boolean; nurLesen: boolean }>('/api/ablage/zustand').then(setLage, () => undefined);
   void holeLage();
-  const pruefen = async () => {
-    setErgebnis({ gut: true, text: 'Verbindung wird geprüft …' });
-    try { const r = await ruf<{ ordner: number; dateien: number }>('/api/ablage/pruefen', {}); setErgebnis({ gut: true, text: `Verbindung steht. In der Freigabe liegen ${r.ordner} Ordner und ${r.dateien} Dateien.` }); }
-    catch (e) { setErgebnis({ gut: false, text: (e as Error).message }); }
-  };
+  const pruefen = () => pz.pruefen('Verbindung wird geprüft …', async () => { const r = await ruf<{ ordner: number; dateien: number }>('/api/ablage/pruefen', {}); return `Verbindung steht. In der Freigabe liegen ${r.ordner} Ordner und ${r.dateien} Dateien.`; });
   return (
     <Rahmen schluessel="verwaltung.ablage" inhalt={<section class="blatt frei"><Show when={z()} fallback={<p class="still-text">Wird geladen …</p>}>{(zeile) => (
       <Detailkarte modell={m()} zeile={zeile()} zusatz={() => (
@@ -73,7 +70,7 @@ export function AblageVerbindung() {
           
           <Show when={lage()?.nurLesen}><p class="hinweis-kasten">Testserver: Die Ablage wird hier nur gelesen. Auf dem Dateiserver wird nichts angelegt, geändert oder gelöscht.</p></Show>
           <div class="reihe"><button class="knopf" onClick={() => setKennwort(true)}>Kennwort eintragen …</button><button class="knopf haupt" onClick={pruefen}>Verbindung prüfen</button></div>
-          <Show when={ergebnis()}>{(e) => <p classList={{ 'feld-fehler': !e().gut, 'gut-text': e().gut }} role="status">{e().text}</p>}</Show>
+          <pz.Zeile />
           <Show when={kennwort()}>
             <Dialog titel="Kennwort für den Dateiserver" onAbbrechen={() => setKennwort(false)} knoepfe={<button class="knopf" onClick={() => setKennwort(false)}>Abbrechen</button>}>
               <Formular knopf="Speichern" pfad="/api/ablage/kennwort" felder={[{ name: 'kennwort', titel: 'Kennwort des Benutzers auf dem Dateiserver', typ: 'password', auto: 'new-password' }]}

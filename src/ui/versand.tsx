@@ -21,6 +21,7 @@ import { OrdnerFenster } from './ordnerfenster';
 import { dateiWaehlen } from './baukasten/dateiwahl';
 import { base64 } from './baukasten/dateiwahl';
 import { datumPlus, datumText, heuteIso } from '../kern/datum';
+import { pruefzeile } from './baukasten/pruefzeile';
 
 // ---------- Postfach einrichten (Büro in der Verwaltung, eigenes unter Mein Konto) ----------
 interface PostfachLage { buero: { kennwort: boolean; m365: boolean }; mein: { id: string; kennwort: boolean; m365: boolean } | null; appGeheimnis: boolean; nurTest: boolean }
@@ -30,20 +31,13 @@ export { postfachLage };
 
 /** Kennwort bzw. Microsoft-Anmeldung und Prüfen – für jedes Postfach derselbe Baustein. postfach: „buero“ oder die Kennung. */
 export function PostfachEinrichten(p: { postfach: string; werte: Record<string, unknown> | undefined }) {
-  const [ergebnis, setErgebnis] = createSignal<{ gut: boolean; text: string } | null>(null);
+  const pz = pruefzeile();
   const [kennwort, setKennwort] = createSignal(false);
   if (!postfachLage()) void postfachLageHolen();
   const lage = () => (p.postfach === 'buero' ? postfachLage()?.buero : postfachLage()?.mein);
   const m365 = () => p.werte?.art === 'm365';
-  const pruefen = async () => {
-    setErgebnis({ gut: true, text: 'Anmeldung wird geprüft …' });
-    try { await ruf('/api/postfach/pruefen', { postfach: p.postfach }); setErgebnis({ gut: true, text: 'Das Postfach nimmt die Anmeldung an. Verschickt wurde dabei nichts.' }); }
-    catch (e) { setErgebnis({ gut: false, text: (e as Error).message }); }
-  };
-  const anmelden = async () => {
-    try { const r = await ruf<{ adresse: string }>('/api/postfach/m365/start', { postfach: p.postfach }); window.open(r.adresse, '_blank', 'noopener,width=520,height=720'); setErgebnis({ gut: true, text: 'Im neuen Fenster bei Microsoft anmelden – danach hier „Anmeldung prüfen“.' }); }
-    catch (e) { setErgebnis({ gut: false, text: (e as Error).message }); }
-  };
+  const pruefen = () => pz.pruefen('Anmeldung wird geprüft …', async () => { await ruf('/api/postfach/pruefen', { postfach: p.postfach }); return 'Das Postfach nimmt die Anmeldung an. Verschickt wurde dabei nichts.'; });
+  const anmelden = () => pz.pruefen('Einen Moment …', async () => { const r = await ruf<{ adresse: string }>('/api/postfach/m365/start', { postfach: p.postfach }); window.open(r.adresse, '_blank', 'noopener,width=520,height=720'); return 'Im neuen Fenster bei Microsoft anmelden – danach hier „Anmeldung prüfen“.'; });
   return (
     <fieldset>
       <legend>{m365() ? 'Anmeldung bei Microsoft 365' : 'Kennwort und Prüfung'}</legend>
@@ -55,7 +49,7 @@ export function PostfachEinrichten(p: { postfach: string; werte: Record<string, 
         <Show when={m365()} fallback={<button class="knopf" onClick={() => setKennwort(true)}>Kennwort eintragen …</button>}><button class="knopf" onClick={() => void anmelden()}>Mit Microsoft anmelden …</button></Show>
         <button class="knopf haupt" onClick={() => void pruefen()}>Anmeldung prüfen</button>
       </div>
-      <Show when={ergebnis()}>{(e) => <p classList={{ 'feld-fehler': !e().gut, 'gut-text': e().gut }} role="status">{e().text}</p>}</Show>
+      <pz.Zeile />
       <Show when={kennwort()}>
         <Dialog titel="Kennwort des Postfachs" onAbbrechen={() => setKennwort(false)} knoepfe={<button class="knopf" onClick={() => setKennwort(false)}>Abbrechen</button>}>
           <Formular knopf="Speichern" pfad="/api/postfach/kennwort" fest={{ postfach: p.postfach }} felder={[{ name: 'kennwort', titel: 'Kennwort am Mailserver', typ: 'password', auto: 'new-password' }]}

@@ -12,6 +12,7 @@ import { Detailkarte, NeuFenster } from './baukasten/detailkarte';
 import { Schwebefenster } from './baukasten/schwebefenster';
 import { bauherrVon, projektId, setProjektId } from './projekt';
 import { handy } from './unterbau/geraet';
+import { Mittetext } from './baukasten/leereseite';
 
 type Filter = 'meine' | 'alle' | 'archiv';
 const adresse = (p: Zeile) => [p.werte.strasse, [p.werte.plz, p.werte.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
@@ -38,8 +39,8 @@ export const projektwahlOeffnen = () => setOffen(true);
 
 /** Meldung in der Mitte, solange eine Ansicht ein Projekt braucht – mit Knopf zur Projektwahl (am Handy ist oben wenig Platz). */
 export function ProjektFehlt(): JSX.Element {
-  return <div class="mitte"><p class="still-text">Bitte ein Projekt wählen.</p>
-    <button type="button" class="knopf haupt" onClick={projektwahlOeffnen}>Projekt wählen …</button></div>;
+  return <Mittetext text="Bitte ein Projekt wählen.">
+    <button type="button" class="knopf haupt" onClick={projektwahlOeffnen}>Projekt wählen …</button></Mittetext>;
 }
 
 export function Projektwahl(p: { kartenZusatz: (z: Zeile) => JSX.Element }) {

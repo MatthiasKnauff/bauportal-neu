@@ -37,6 +37,7 @@ import { endungVon as endung } from '../kern/ablageordner';
 import { holen, merken, merkenText } from './unterbau/speicher';
 import { PAPIERKORB } from '../kern/ablageordner';
 import { MIT_VORSCHAU } from '../module/dateien/vorschauarten';
+import { Mittetext } from './baukasten/leereseite';
 
 
 // Der Inhalt der Projektordner, einmal geholt für alle Stellen (Dateien-Ansicht, Ordner beim Ablegen): Projekt|Pfad -> Einträge
@@ -154,7 +155,6 @@ export function DateienAnsicht() {
   // Partnerportal: diese Datei (weitere lassen sich im Fenster dazunehmen) per persönlichem Link freigeben
   const dateiFreigeben = (name: string) => freigeben({ projekt: projekt()!.id, inhalt: 'dokumente', titel: 'Dokumente und Fotos', dateien: [{ pfad: pfad() ? `${pfad()}/${name}` : name, name }] });
   const krumen = () => pfad().split('/').filter(Boolean);
-  const leer = (text: string) => <div class="mitte"><p class="still-text">{text}</p></div>;
 
   return (
     <Show when={projekt()} fallback={<Rahmen schluessel="dateien" inhalt={<ProjektFehlt />} />}>
@@ -170,7 +170,7 @@ export function DateienAnsicht() {
         baumTitel="Ordner"
         baum={<Baum titel="Ordner" knoten={knoten()} gewaehlt={pfad()} onWahl={gehe} onAuf={(id) => void hole(id)} symbol={() => '▤'} knotenMenue={(k) => [{ titel: 'Öffnen', tun: () => gehe(k.id) }]} />}
         inhalt={
-          <Show when={!stoerung()} fallback={leer(stoerung())}>
+          <Show when={!stoerung()} fallback={<Mittetext text={stoerung()} />}>
             <Show when={form() === 'liste'} fallback={
               <Kacheln zeilen={zeilen()} gewaehlt={gewaehlt()} breite={kachelBreite()} leer={ordner[pfad()] ? 'Dieser Ordner ist leer.' : 'Ordner wird gelesen …'}
                 onWahl={(id) => setGewaehlt(id)} onOeffnen={() => { const e = eintrag(gewaehlt()); if (e?.ordner) gehe(pfad() ? `${pfad()}/${e.name}` : e.name); else if (e) rahmen.detailsZeigen(); }}
@@ -354,10 +354,9 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
   const office = (pfad: string) => !eigen && imOffice(pfad);
   const zeigen = (pfad: string) => (office(pfad) ? void officeOeffnen(pid()!, pfad, () => void laden())
     : dateiZeigen(zeilen().filter((z) => !office(z.id)).map((z) => ({ name: z.id, url: adresse(z.id), laden: adresse(z.id, true), ...(eigen ? {} : { skizze: { projekt: pid()!, ziel: dateiZiel(z.id) } }) })), pfad));
-  const leer = (text: string) => <div class="mitte"><p class="still-text">{text}</p></div>;
   return (
     <Show when={pid()} fallback={<Rahmen schluessel={schluessel} inhalt={p.mein
-      ? <div class="mitte"><p class="still-text">{mein.loading ? 'Wird gelesen …' : 'Noch kein eigener Ordner gewählt.'}</p><Show when={!mein.loading}><button type="button" class="knopf" onClick={() => appOeffnen('verwaltung', 'konto')}>In Mein Konto festlegen</button></Show></div>
+      ? <Mittetext text={mein.loading ? 'Wird gelesen …' : 'Noch kein eigener Ordner gewählt.'}><Show when={!mein.loading}><button type="button" class="knopf" onClick={() => appOeffnen('verwaltung', 'konto')}>In Mein Konto festlegen</button></Show></Mittetext>
       : <ProjektFehlt />} />}>
       <Rahmen schluessel={schluessel} steuer={(x) => (rahmen = x)}
         knoepfe={[...formKnoepfe(), { titel: 'Neu einlesen', zeichen: 'aktualisieren', gruppe: 'Ansicht', tun: () => void laden(true) }]}
@@ -371,8 +370,8 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
         baum={<><FilterLinks bedingung={bed()} arten={arten()} onAendern={setBed} abschnitte={abschnitte()} />
           <div class="alle-baum"><Baum titel="Ordner" knoten={baumKnoten()} gewaehlt={ordner()} onWahl={(id) => { setOrdner(id); setGewaehlt(null); auswahl.leeren(); }} offen={['']} knotenMenue={(k) => ordnerMenue(ort(), k.id)} ablegen={{ darf: zugDarf, fallen: (id, k) => zugFallen(ort(), id, k) }} /></div></>}
         inhalt={
-          <Show when={!stoerung()} fallback={leer(stoerung())}>
-            <Show when={daten()} fallback={leer('Der Projektordner wird gelesen …')}>
+          <Show when={!stoerung()} fallback={<Mittetext text={stoerung()} />}>
+            <Show when={daten()} fallback={<Mittetext text="Der Projektordner wird gelesen …" />}>
               <Show when={form() === 'liste'} fallback={
                 <Kacheln ziehen={(z, e) => zugStart(ort(), auswahl.hat(z.id) ? [...auswahl.ids()] : [z.id], e)} zeilen={zeilen()} gewaehlt={gewaehlt()} breite={kachelBreite()} leer="Keine Dateien zu diesen Filtern." gruppe={(z) => zeitGruppe(String(z.werte.geaendert))} onWahl={(id) => setGewaehlt(id)}
                   auswahl={auswahl} auswahlMenue={(e) => zeigeMenue(e, dateiMenue(ort(), [...auswahl.ids()]))} name={(z) => String(z.werte.name)}
