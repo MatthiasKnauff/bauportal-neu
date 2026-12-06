@@ -5,11 +5,11 @@
 // Stufe 2: amtliche Vordrucke je Land ausfüllen · Stufe 3: Antragspaket als PDF und Einreichen.
 import type { Beipackzettel } from '../../kern/modul';
 import type { ObjektModell } from '../../kern/modell';
-import { OHNE_GAST } from '../../kern/rechte';
+import { OHNE_GAST, PROJEKTARBEIT_BUERO } from '../../kern/rechte';
 import { BUNDESLAENDER } from '../verwaltung/beipackzettel';
 import { BAUVORLAGEN } from './antrag';
 
-const rechte = { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung'] };
+const rechte = PROJEKTARBEIT_BUERO;
 const basis = [
   { name: 'projekt', titel: 'Projekt', art: 'verweis' as const, ziel: 'projekt', pflicht: true },
   { name: 'version', titel: 'Antrag', art: 'verweis' as const, ziel: 'version', pflicht: true },

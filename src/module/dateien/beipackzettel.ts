@@ -2,11 +2,11 @@
 import type { Ablagerolle } from '../../kern/ablageordner';
 import type { Beipackzettel } from '../../kern/modul';
 import type { ObjektModell } from '../../kern/modell';
-import { ALLE } from '../../kern/rechte';
+import { ALLE, PROJEKTARBEIT } from '../../kern/rechte';
 import { FORMEN, FORM_TITEL } from '../../kern/skizze';
 
 const SKIZZIEREN = ['bueroleitung', 'bauleitung', 'mitarbeiter'];
-const rechte = { lesen: ALLE, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung'] };
+const rechte = PROJEKTARBEIT;
 
 /** Ein abgelegtes Dokument (PDF, Scan, Foto): Das Original liegt im Projektordner (auf dem Testserver im Speicher des Bauportals),
  *  im Bauportal nur das Vorschaubild. Gehört es zu einem Eintrag (Rechnung, Angebot …), steht der als Bezug dabei. */

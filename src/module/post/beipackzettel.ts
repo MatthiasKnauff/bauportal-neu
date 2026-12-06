@@ -5,7 +5,7 @@ import type { Beipackzettel } from '../../kern/modul';
 import { ZUTUN_REGELN } from './zutun';
 import type { ObjektModell } from '../../kern/modell';
 import { MAILARTEN, RHYTHMEN } from './eingang';
-import { OHNE_GAST } from '../../kern/rechte';
+import { OHNE_GAST, PROJEKTARBEIT_BUERO } from '../../kern/rechte';
 import { ERINNERUNG_VORLAUF } from './aufgabe';
 import { abnahme, abnahme_mangel, abnahmeAusdruck } from './abnahme';
 
@@ -103,7 +103,7 @@ export const zutunZustand: ObjektModell = {
   ],
 };
 
-const rechte = { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung'] };
+const rechte = PROJEKTARBEIT_BUERO;
 
 // Name „postvorgang“: „vorgang“ ist der Vorgang im Bauzeitenplan
 export const postvorgang: ObjektModell = {

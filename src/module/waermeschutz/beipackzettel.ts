@@ -5,12 +5,12 @@
 // Versionen (einer gilt). Gerechnet wird in physik.ts, geprüft in regeln.ts.
 import type { Beipackzettel } from '../../kern/modul';
 import type { ObjektModell } from '../../kern/modell';
-import { OHNE_GAST } from '../../kern/rechte';
+import { OHNE_GAST, PROJEKTARBEIT_BUERO } from '../../kern/rechte';
 import { ANLAGE7, SOLL, TYPEN, massnahmen } from './regeln';
 
 const zahl = (v: number) => v.toLocaleString('de-DE', { minimumFractionDigits: 2 });
 
-const rechte = { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung'] };
+const rechte = PROJEKTARBEIT_BUERO;
 const basis = [
   { name: 'projekt', titel: 'Projekt', art: 'verweis' as const, ziel: 'projekt', pflicht: true },
   { name: 'version', titel: 'Nachweis', art: 'verweis' as const, ziel: 'version', pflicht: true },

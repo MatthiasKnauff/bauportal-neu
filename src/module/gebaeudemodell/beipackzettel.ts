@@ -2,13 +2,13 @@
 // in Versionen – gespeist aus IFC oder vom Assistenten.
 import type { Beipackzettel } from '../../kern/modul';
 import type { Feld, ObjektModell } from '../../kern/modell';
-import { ALLE } from '../../kern/rechte';
+import { PROJEKTARBEIT } from '../../kern/rechte';
 
 // Das Gebäudemodell: Gebäude → Geschosse → Räume und Bauteile.
 // Es darf ungenau beginnen oder leer bleiben. Jeder Wert trägt seine Herkunft (von Hand, aus IFC, geschätzt …) –
 // das führt der Kern für alle Objekte, hier wird es zuerst gebraucht.
 // Quellen (IFC, Assistent, 2D-Pläne) und Abnehmer (Termine, Kosten, AVA) hängen sich später an diese Objekte.
-const rechte = { lesen: ALLE, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung'] };
+const rechte = PROJEKTARBEIT;
 const zusammenhang: Feld[] = [
   { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
   { name: 'version', titel: 'Version', art: 'verweis', ziel: 'version', pflicht: true },

@@ -4,14 +4,14 @@
 import { AUSSTATTUNG, TUER_WERTE } from './tueren';
 import type { Beipackzettel } from '../../kern/modul';
 import type { ObjektModell } from '../../kern/modell';
-import { ALLE } from '../../kern/rechte';
+import { PROJEKTARBEIT } from '../../kern/rechte';
 import { GRUNDLAGEN } from './besprechung';
 import { AG_ARTEN } from './vertrag';
 import { NACHTRAGSABLAEUFE } from './nachtragsablauf';
 import { vorgabeFelder } from '../../kern/erben';
 import { ABGABEORTE, AUFFORDERUNGEN, AUSTAUSCHFORMATE, ENERGIE, NACHUNTERNEHMER, NACHWEISE, RECHNUNGSSTELLUNG, UHRZEITEN, VERGABEARTEN, VEREINBARUNGEN, ZAHLUNGSFRISTEN } from './ausschreibungsdaten';
 
-const rechte = { lesen: ALLE, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung'] };
+const rechte = PROJEKTARBEIT;
 
 export const NICHT_GRUENDE = [{ wert: '', titel: '– ohne Angabe –' }, { wert: 'entfallen', titel: 'Leistung entfällt' }, { wert: 'aufgehoben', titel: 'Ausschreibung aufgehoben' },
   { wert: 'anderweitig', titel: 'anderweitig vergeben' }, { wert: 'zurueckgestellt', titel: 'zurückgestellt' }];

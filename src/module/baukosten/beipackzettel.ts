@@ -5,9 +5,9 @@
 // Mehrere Kostenermittlungen eines Projekts sind Versionen (eine gilt). Die Rechnung: rechnen.ts.
 import type { Beipackzettel } from '../../kern/modul';
 import type { ObjektModell } from '../../kern/modell';
-import { OHNE_GAST } from '../../kern/rechte';
+import { PROJEKTARBEIT_BUERO } from '../../kern/rechte';
 
-const rechte = { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung'] };
+const rechte = PROJEKTARBEIT_BUERO;
 const basis = [
   { name: 'projekt', titel: 'Projekt', art: 'verweis' as const, ziel: 'projekt', pflicht: true },
   { name: 'version', titel: 'Kostenermittlung', art: 'verweis' as const, ziel: 'version', pflicht: true },

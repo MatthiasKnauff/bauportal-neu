@@ -3,8 +3,8 @@
 // werden seine Honoraraufträge. Sehen und bearbeiten: ab Werk die Büroleitung.
 import type { Beipackzettel } from '../../kern/modul';
 import type { ObjektModell } from '../../kern/modell';
+import { NUR_BUEROLEITUNG } from '../../kern/rechte';
 
-const NUR_BUEROLEITUNG = { lesen: ['bueroleitung'], schreiben: ['bueroleitung'], loeschen: ['bueroleitung'] };
 export const AKQUISE_STAENDE: [string, string][] = [['anfrage', 'Anfrage'], ['angebot', 'Angebot abgegeben'], ['zusage', 'Zusage'], ['absage', 'Absage']];
 
 export const akquise: ObjektModell = {

@@ -5,8 +5,8 @@
 import type { Beipackzettel } from '../../kern/modul';
 import type { ObjektModell } from '../../kern/modell';
 import type { Ausdruck } from '../../kern/druck';
+import { NUR_BUEROLEITUNG } from '../../kern/rechte';
 
-const NUR_BUEROLEITUNG = { lesen: ['bueroleitung'], schreiben: ['bueroleitung'], loeschen: ['bueroleitung'] };
 export const VERTRAGSARTEN = ['unbefristet', 'befristet', 'Minijob', 'Werkstudent:in', 'Ausbildung', 'Praktikum', 'freie Mitarbeit'];
 /** Angaben, die nie in einem Eintrag stehen – verschlüsselt, verdeckt, Aufdecken protokolliert. */
 export const GEHEIM: [string, string][] = [['steuer_id', 'Steuer-ID'], ['sv_nr', 'Sozialversicherungsnummer'], ['iban', 'IBAN']];

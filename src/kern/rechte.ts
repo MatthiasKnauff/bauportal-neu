@@ -24,5 +24,11 @@ export const ADMIN_ROLLE = rolleId('admin');
 // Rechte ab Werk in den Beipackzetteln: je Objekt die Namen der Rollen (für neue Rollen gilt die Rolle, von der sie kopiert sind)
 export const ALLE = ROLLEN.map((r) => r.name);
 export const OHNE_GAST = ALLE.filter((r) => r !== 'gast');
+/** Projektarbeit ab Werk: Büroleitung, Bauleitung und Mitarbeiter:innen schreiben, löschen nur Büroleitung und Bauleitung – lesen alle (auch Gäste) */
+export const PROJEKTARBEIT = { lesen: ALLE, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung'] };
+/** wie PROJEKTARBEIT, aber nur im Büro – Gäste sehen es nicht */
+export const PROJEKTARBEIT_BUERO = { ...PROJEKTARBEIT, lesen: OHNE_GAST };
+/** nur die Büroleitung (Personal, Honorar, Akquise) */
+export const NUR_BUEROLEITUNG = { lesen: ['bueroleitung'], schreiben: ['bueroleitung'], loeschen: ['bueroleitung'] };
 
 export type Rechte = Record<string, { lesen: boolean; schreiben: boolean; loeschen: boolean }>;

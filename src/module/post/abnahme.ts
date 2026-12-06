@@ -4,10 +4,10 @@
 // (eigene Abnahme mit Bezug). Texte der Erklärungen wörtlich aus der Niederschrift des Büros.
 import type { ObjektModell, Werte } from '../../kern/modell';
 import type { Ausdruck, Druckquelle } from '../../kern/druck';
-import { OHNE_GAST } from '../../kern/rechte';
+import { PROJEKTARBEIT_BUERO } from '../../kern/rechte';
 import { datumText as de } from '../../kern/datum';
 
-const rechte = { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung'] };
+const rechte = PROJEKTARBEIT_BUERO;
 
 /** Die drei, die unterschreiben – Reihenfolge wie in der Niederschrift. */
 export const PARTEIEN: { k: 'ag' | 'an' | 'arch'; titel: string; fuer: string }[] = [

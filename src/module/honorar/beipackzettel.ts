@@ -3,8 +3,8 @@
 import type { Beipackzettel } from '../../kern/modul';
 import type { ObjektModell } from '../../kern/modell';
 import { ARTEN, FREMD_LEISTUNGEN, LPH, STATUS, ZONEN } from './rechnen';
+import { NUR_BUEROLEITUNG } from '../../kern/rechte';
 
-const NUR_BUEROLEITUNG = { lesen: ['bueroleitung'], schreiben: ['bueroleitung'], loeschen: ['bueroleitung'] };
 const opt = (l: [string, string][]) => l.map(([wert, titel]) => ({ wert, titel }));
 
 export const honorarAuftrag: ObjektModell = {
