@@ -64,7 +64,12 @@ ok(await a.locator('.lvt-zelle.guenstig').count() === 2, 'je Position das günst
     { id: crypto.randomUUID(), gesehen: 0, objekt: 'lv_position', art: 'aendern', objektId: q.id, werte: { langtext: `${q.werte.langtext ?? ''} [[Bieter: Fabrikat]]` } }] }) });
   await a.waitForTimeout(800);
   const z = a.locator('.lvt-fuss .lvt-zeile', { hasText: 'Fehlende Angaben' });
-  ok(await z.count() === 1 && (await z.locator('.ps-fehlt').count()) === 2 && /01\.0010 Fabrikat/.test(await z.locator('.ps-fehlt').first().getAttribute('title')), 'Fehlende Angaben: je Bieter:in 1 Position (01.0010 Fabrikat)'); }
+  ok(await z.count() === 1 && (await z.locator('.ps-fehlt').count()) === 2 && /01\.0010 Fabrikat/.test(await z.locator('.ps-fehlt').first().getAttribute('title')), 'Fehlende Angaben: je Bieter:in 1 Position (01.0010 Fabrikat)');
+  const an = o.angebot.find((x) => !x.geloescht && o.kontakt.find((k) => k.id === x.werte.bieter)?.werte.name === 'Maler Kunz');
+  await fetch(B + '/api/befehle', { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ befehle: [
+    { id: crypto.randomUUID(), gesehen: 0, objekt: 'telefonnotiz', art: 'anlegen', objektId: crypto.randomUUID(), werte: { projekt: an.werte.projekt, angebot: an.id, zeit: '2026-12-04T10:00', wer: 'mk', text: 'Preis 01.0020 bestätigt' } }] }) });
+  await a.waitForTimeout(600);
+  ok(/Telefonnotizen:\n04\.12\.2026 Preis 01\.0020 bestätigt/.test(await a.locator('.ps-kopf-bieter', { hasText: 'Maler Kunz' }).getAttribute('title')), 'Telefonnotizen im Tooltip der Bieter:in'); }
 const vNr = await spalteNr('Maler Kunz');
 await a.locator('.lvt-fuss .lvt-zeile').last().locator('.lvt-zelle').nth(vNr).getByRole('button', { name: 'Vergeben …' }).click();
 await a.getByRole('dialog', { name: 'Vergeben' }).getByRole('button', { name: 'Vergeben' }).click();

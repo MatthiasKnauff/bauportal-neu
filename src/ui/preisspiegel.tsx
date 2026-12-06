@@ -25,7 +25,7 @@ import { ausfuehren, ausfuehrenMehrere, lebende } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { verweisNeu } from './baukasten/feld';
 import { hinweis } from './unterbau/meldungen';
-import { heuteIso as heute } from '../kern/datum';
+import { datumText, heuteIso as heute } from '../kern/datum';
 
 /** Gewählte Bieter:in im Preisspiegel (Klick auf den Spaltenkopf, wie bisher) – rechts steht ihre Karte. */
 export const [psAngebot, setPsAngebot] = createSignal<string | null>(null);
@@ -62,10 +62,13 @@ export function Preisspiegel(m: Mitte): JSX.Element {
   // fehlende Angaben der Bieter:in (Fabrikat, Typ … ohne Vorschlag des Büros) – vor der Vergabe nachfordern (module/ava/bieterangaben.ts)
   const fehlendeVon = (a: Zeile, pos: Zeile[]) => fehlendeAngaben(pos.map((q) => ({ id: q.id, oz: String(q.werte.oz ?? ''), langtext: String(q.werte.langtext ?? '') })),
     (id) => { const x = preise().get(`${a.id}:${id}`)?.werte.angaben; return x == null ? undefined : String(x); }, (id) => preis(a.id, id) != null);
+  // wie bisher geplant: die Telefonnotizen der Bieter:in im Tooltip über ihrem Namen (die letzten drei)
+  const telefon = (a: Zeile) => { const n = lebende('telefonnotiz').filter((x) => x.werte.angebot === a.id).sort((x, y) => String(y.werte.zeit ?? '').localeCompare(String(x.werte.zeit ?? ''))).slice(0, 3);
+    return n.length ? `\nTelefonnotizen:\n${n.map((x) => `${datumText(String(x.werte.zeit ?? '').slice(0, 10))} ${String(x.werte.text ?? '')}`).join('\n')}` : ''; };
   const fragtNachAngaben = createMemo(() => positionen().some((q) => ergaenzungen(String(q.werte.langtext ?? '')).some((e) => e.art === 'bieter' && !e.wert.trim())));
   const bieterSpalte = (a: Zeile): BaumSpalte => ({
     id: `a:${a.id}`, titel: name(a.werte.bieter), breite: 108, rechts: true, frei: true,
-    kopf: () => <span class="ps-kopf-bieter" classList={{ aus: a.werte.ausgeschlossen === true, gewaehlt: psAngebot() === a.id }} role="button" tabIndex={0} title={a.werte.ausgeschlossen === true ? 'ausgeschlossen – nicht gewertet' : 'Klick: Angaben zum Angebot rechts'}
+    kopf: () => <span class="ps-kopf-bieter" classList={{ aus: a.werte.ausgeschlossen === true, gewaehlt: psAngebot() === a.id }} role="button" tabIndex={0} title={`${a.werte.ausgeschlossen === true ? 'ausgeschlossen – nicht gewertet' : 'Klick: Angaben zum Angebot rechts'}${telefon(a)}`}
       onClick={(e) => { e.stopPropagation(); setLvZeiger(null); setPsAngebot(a.id); m.detailsZeigen?.(); }}>{name(a.werte.bieter)}{a.werte.beauftragt === true ? ' ✓' : ''}</span>,
     wert: (q) => { const e = preis(a.id, q.id); return e == null ? '' : `${eur(e)}${istZuschlag(q.werte.art) ? ' %' : ''}`; }, roh: (q) => zahlText(preis(a.id, q.id)),
     // Bieterangaben (wie bisher): die Angabe der Bieter:in – fehlt sie, gilt der Vorschlag des Büros als angeboten (VHB 213 Nr. 8)
