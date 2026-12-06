@@ -21,7 +21,9 @@ await bef('freigabe', 'anlegen', crypto.randomUUID(), { projekt: p.id, name: 'Je
 await a.goto(B + '/?app=verwaltung&ansicht=partnerkonten'); await a.waitForTimeout(1500);
 await a.locator('.platz-mitte tbody tr:not([aria-hidden])', { hasText: 'Bauherrin Weber' }).click(); await a.waitForTimeout(800);
 ok(/kein Kennwort/.test(await a.locator('.partner-konto').innerText()) && /1 Freigabe\b/.test(await a.locator('.partner-konto').innerText()), 'Karte: Stand der Anmeldung, 1 Freigabe');
-await a.getByRole('button', { name: 'Zugang senden …' }).click(); await a.waitForTimeout(1200);
+await a.getByRole('button', { name: 'Zugang senden …' }).click(); await a.waitForTimeout(800);
+ok(!(await S()).nachricht.some((x) => x.werte.an === 'weber@example.org'), 'Zugang: ohne Blick aus dem Büro geht keine Mail raus');
+await a.getByRole('button', { name: /In den Postausgang/ }).click(); await a.waitForTimeout(1200);
 const mail = (await S()).nachricht.find((x) => x.werte.an === 'weber@example.org');
 const link = /\/partner\/anmelden\/([A-Za-z0-9_-]+)/.exec(mail?.werte.text ?? '')?.[1];
 ok(!!link && /Zugang zum Partnerportal/.test(mail.werte.betreff), 'Zugang: Mail mit Anmeldelink an die Adresse');
@@ -79,7 +81,8 @@ ok(kopplung, 'Mein Zugang: QR-Code zum Koppeln');
   await tablet.goto(kl); const t2 = await (await br.newContext()).newPage(); await t2.goto(kl);
   ok(/gilt nicht \(mehr\)/.test(await t2.locator('main').innerText()), 'Kopplungslink nur einmal'); }
 // Rechner mit dem Handy anmelden: Handy zuerst per Anmeldelink anmelden (zweiter Faktor gilt auch hier)
-await a.getByRole('button', { name: 'Zugang senden …' }).click(); await a.waitForTimeout(1200);
+await a.getByRole('button', { name: 'Zugang senden …' }).click(); await a.waitForTimeout(800);
+await a.getByRole('button', { name: /In den Postausgang/ }).click(); await a.waitForTimeout(1200);
 const mail2 = (await S()).nachricht.filter((x) => x.werte.an === 'weber@example.org').map((x) => /\/partner\/anmelden\/([A-Za-z0-9_-]+)/.exec(x.werte.text)?.[1]).filter((x) => x && x !== link);
 await handy.goto(`${B}/partner/anmelden/${mail2[0]}`);
 ok(await handy.getByLabel('Code (6 Ziffern)').count() === 1, 'Anmeldelink mit zweitem Faktor: fragt nach dem Code');

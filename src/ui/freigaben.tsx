@@ -171,13 +171,19 @@ export function PartnerKontoZusatz(p: { zeile: Zeile }): JSX.Element {
   const schreiben = () => darf('partner_konto', 'schreiben') && p.zeile.werte.gesperrt !== true;
   const tun = (pfad: string, text: string) => void ruf<{ an?: string }>(pfad, { konto: p.zeile.id }).then((r) => { hinweis(r.an ? `${text} an ${r.an}.` : text); void refetch(); }, fehlerMelden);
   const freigaben = () => lebende('freigabe').filter((f) => f.werte.konto === p.zeile.id);
+  // der Server legt nur den Anmeldelink an (7 Tage, einmal) – die Mail geht über den einen Mail-Dialog, das Büro sieht sie vorher
+  const zugangSenden = () => void ruf<{ an: string; adresse: string }>('/api/partner/zugang', { konto: p.zeile.id }).then((r) => {
+    const buero = String(sicht.buero?.[BUERO_ID]?.werte.name ?? '');
+    mailSchreiben({ titel: 'Zugang zum Partnerportal senden', ids: [], freie: [r.an], betreff: `Ihr Zugang zum Partnerportal von ${buero}`,
+      text: `{anrede}\n\nwir haben für Sie einen Zugang zum Partnerportal eingerichtet. Dort sehen Sie, was wir für Sie freigegeben haben.\n\nMit diesem Link melden Sie sich an (einmal gültig, 7 Tage):\n${r.adresse}\n\nDanach können Sie unter „Mein Zugang“ ein Kennwort festlegen und Ihr Handy koppeln.\n\nMit freundlichen Grüßen\n${buero}` });
+  }, fehlerMelden);
   return (
     <div class="partner-konto">
       <p class="still-text klein-text">{stand() ? `${stand()!.kennwort ? 'Kennwort festgelegt' : 'kein Kennwort (meldet sich per Link an)'} · ${p.zeile.werte.zweiter_faktor === true ? 'mit zweitem Faktor' : 'ohne zweiten Faktor'} · ${stand()!.geraete} angemeldete${stand()!.geraete === 1 ? 's Gerät' : ' Geräte'}` : ''}
         {` · ${freigaben().length} Freigabe${freigaben().length === 1 ? '' : 'n'}`}</p>
       <Show when={schreiben()}>
         <div class="knopf-reihe">
-          <button type="button" class="knopf klein" onClick={() => tun('/api/partner/zugang', 'Zugang (Anmeldelink, 7 Tage gültig) geschickt')}>Zugang senden …</button>
+          <button type="button" class="knopf klein" onClick={zugangSenden}>Zugang senden …</button>
           <button type="button" class="knopf klein" disabled={!stand()?.geraete} onClick={() => tun('/api/partner/abmelden', 'Auf allen Geräten abgemeldet')}>Überall abmelden</button>
           <Show when={p.zeile.werte.zweiter_faktor === true}>
             <button type="button" class="knopf klein" title="Handy verloren: der zweite Faktor wird zurückgesetzt, die Partner:in ist überall abgemeldet und richtet ihn nach der nächsten Anmeldung neu ein" onClick={() => tun('/api/partner/zweiter-faktor-aus', 'Zweiter Faktor zurückgesetzt')}>Zweiten Faktor zurücksetzen</button>

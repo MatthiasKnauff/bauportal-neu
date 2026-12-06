@@ -70,13 +70,13 @@ export async function kontoDerSitzung(db: Db, req: FastifyRequest): Promise<Kont
 const adresseVon = (req: FastifyRequest) => process.env.BAUPORTAL_URL?.replace(/\/$/, '') || `${String(req.headers['x-forwarded-proto'] ?? req.protocol)}://${String(req.headers['x-forwarded-host'] ?? req.headers.host)}`;
 const bueroName = async (db: Db) => String((await db.query('select name from o_buero where id = $1', [BUERO_ID])).rows[0]?.name ?? 'Bauportal');
 
-/** Mail mit Anmeldelink über die zentrale Versandstelle (Mitteilung: gleich) */
-async function linkSenden(db: Db, register: Modulregister, req: FastifyRequest, k: Konto, zweck: 'anmelden' | 'zugang', nachBefehlen: () => void): Promise<void> {
-  const t = await linkAnlegen(db, zweck, k.id), buero = await bueroName(db), adresse = `${adresseVon(req)}/partner/anmelden/${t}`;
-  const gilt = zweck === 'zugang' ? '7 Tage' : '30 Minuten';
+/** Anmeldelink, den die Partner:in selbst anfordert: geht gleich über die zentrale Versandstelle – die einzige Mail ohne Blick aus dem
+ *  Büro (Entscheidung 06.12.2026: nur an die hinterlegte Adresse, die Mail enthält nur den Link). Den Zugang schickt das Büro über den Mail-Dialog. */
+async function anmeldelinkSenden(db: Db, register: Modulregister, req: FastifyRequest, k: Konto, nachBefehlen: () => void): Promise<void> {
+  const t = await linkAnlegen(db, 'anmelden', k.id), buero = await bueroName(db), adresse = `${adresseVon(req)}/partner/anmelden/${t}`;
   await vorgangAusfuehren(db, register, SYSTEM, [{ id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'nachricht', art: 'anlegen', objektId: randomUUID(), werte: {
-    an: k.email, betreff: zweck === 'zugang' ? `Ihr Zugang zum Partnerportal von ${buero}` : `Anmelden im Partnerportal von ${buero}`, art: 'mitteilung', stand: 'wartet', quelle: `partner_konto|${k.id}`,
-    text: `Guten Tag ${k.name},\n\n${zweck === 'zugang' ? `${buero} hat für Sie einen Zugang zum Partnerportal eingerichtet. Dort sehen Sie, was das Büro für Sie freigegeben hat.\n\n` : ''}mit diesem Link melden Sie sich an (einmal gültig, ${gilt}):\n${adresse}\n\nDanach können Sie unter „Mein Zugang“ ein Kennwort festlegen und Ihr Handy koppeln. Haben Sie den Link nicht angefordert, können Sie diese Mail einfach löschen.\n\nMit freundlichen Grüßen\n${buero}` } }]);
+    an: k.email, betreff: `Anmelden im Partnerportal von ${buero}`, art: 'mitteilung', stand: 'wartet', quelle: `partner_konto|${k.id}`,
+    text: `Guten Tag ${k.name},\n\nmit diesem Link melden Sie sich an (einmal gültig, 30 Minuten):\n${adresse}\n\nHaben Sie den Link nicht angefordert, können Sie diese Mail einfach löschen.\n\nMit freundlichen Grüßen\n${buero}` } }]);
   nachBefehlen();
 }
 
@@ -180,7 +180,7 @@ export function partnerkontoRouten(app: FastifyInstance, e: { db: Db; register: 
       const b = form(req), email = String(b.get('email') ?? '').trim().slice(0, 200);
       if (zuOft(`ip|${req.ip}`, 10) || zuOft(`link|${email.toLowerCase()}`, 3)) return zurueck(reply, '/partner', 'oft');
       const k = email.includes('@') ? await kontoZu(db, { email }) : null;
-      if (k) await linkSenden(db, register, req, k, 'anmelden', e.nachBefehlen);
+      if (k) await anmeldelinkSenden(db, register, req, k, e.nachBefehlen);
       return zurueck(reply, '/partner', 'link');
     });
     inner.post('/partner/anmelden/kennwort', async (req, reply) => {
@@ -327,8 +327,8 @@ export function partnerkontoRouten(app: FastifyInstance, e: { db: Db; register: 
     await pruefeSchreiben(req, id);
     const k = await kontoZu(db, { id });
     if (!k) throw new Ablehnung('Das Konto gibt es nicht oder es ist gesperrt');
-    await linkSenden(db, register, req, k, 'zugang', e.nachBefehlen);
-    return { an: k.email };
+    // nur den Link anlegen – die Mail schreibt das Büro im Mail-Dialog (keine Mail ohne Blick aus dem Büro)
+    return { an: k.email, adresse: `${adresseVon(req)}/partner/anmelden/${await linkAnlegen(db, 'zugang', k.id)}` };
   });
   app.post('/api/partner/stand', { preHandler: e.nurAngemeldet }, async (req) => {
     const id = String(((req.body ?? {}) as { konto?: unknown }).konto ?? '');
