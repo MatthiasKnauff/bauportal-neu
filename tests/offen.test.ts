@@ -231,6 +231,8 @@ test('Alles offen: Honorar-Überschläge ohne Akquise zum Zuordnen (wie bisher)'
   assert.deepEqual(u.map((x) => x.ziel.id), ['u1', 'u3']);   // zugeordnet: kein Punkt mehr
   assert.equal(u[0]!.titel, 'Honorar-Überschlag zuordnen: EFH Schmidt'); assert.equal(u[1]!.titel, 'Honorar-Überschlag zuordnen: ohne Angabe');
   assert.equal(u[0]!.regel, 'akquise');
+  const s = allesOffen({ ...q, ueberschlaegeSammeln: true }).filter((x) => x.key.startsWith('ue:'));   // Einstellung: ein Sammel-Eintrag
+  assert.deepEqual(s.map((x) => [x.key, x.titel, x.text, x.faellig]), [['ue:alle', '2 Honorar-Überschläge zuordnen', 'EFH Schmidt · ohne Angabe', '2026-12-01']]);
 });
 
 test('Alles offen: Personalakte löschen nach der eingestellten Aufbewahrungsfrist', async () => {

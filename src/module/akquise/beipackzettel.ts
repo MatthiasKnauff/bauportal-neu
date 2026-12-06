@@ -17,6 +17,7 @@ export const akquiseEinstellung: ObjektModell = {
   felder: [
     { name: 'ordner', titel: 'Ordner der Akquisen in der Ablage (leer: Akquise)', art: 'text', gruppe: 'Ordner' },
     { name: 'archiv', titel: 'Ordner des Archivs darin (leer: _Archiv)', art: 'text', gruppe: 'Ordner' },
+    { name: 'ue_sammel', titel: 'Honorar-Überschläge zuordnen: ein Sammel-Eintrag in „Alles offen“ statt einer je Überschlag', art: 'ja_nein', gruppe: 'Alles offen' },
   ],
 };
 /** Ordner aus den Einstellungen – leere gelten wie ab Werk */

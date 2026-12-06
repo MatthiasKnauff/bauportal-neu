@@ -63,6 +63,7 @@ export interface OffenQuellen {
   eigeneAntraege?: Z[]; // eigene Urlaubsanträge (entschieden in der letzten Woche)
   akquisen?: Z[];       // Akquisen (nur, wer sie sieht): Wiedervorlage fällig
   ueberschlaege?: Z[];  // Honorar-Überschläge (nur, wer Akquisen sieht): die ohne Akquise zum Zuordnen
+  ueberschlaegeSammeln?: boolean;   // Einstellungen Akquise: ein Sammel-Eintrag statt einer je Überschlag (wie bisher)
   honorar?: Z[];        // Honoraraufträge (nur die Büroleitung): nachfassen, Bindefrist, Vertrag fehlt
   honorarRechnungen?: { z: Z; ziel: number }[];   // gestellte Honorarrechnungen mit Zahlungsziel in Tagen – überfällig, bis bezahlt
   mails?: Z[];          // eigener Posteingang (nur, was noch nicht erledigt ist und keine Aufgabe hat)
@@ -227,8 +228,12 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
       ziel: { objekt: 'akquise', id: a.id }, regel: 'akquise' });
   }
   // Honorar-Überschläge ohne Akquise (wie bisher): zuordnen – einer Akquise zugeordnet oder gelöscht, verschwindet der Punkt von selbst
-  for (const u of q.ueberschlaege ?? []) {
-    if (u.werte.akquise) continue;
+  const lose = (q.ueberschlaege ?? []).filter((u) => !u.werte.akquise);
+  if (q.ueberschlaegeSammeln && lose.length) {
+    const n = lose.length, w = (u: Z) => String(u.werte.wofuer ?? '') || 'ohne Angabe';
+    aus.push({ key: 'ue:alle', art: 'akquise', titel: `${n} Honorar-Überschl${n === 1 ? 'ag' : 'äge'} zuordnen`, projekt: '', faellig: lose.map((u) => String(u.werte.datum ?? '')).filter(Boolean).sort()[0] ?? '',
+      text: lose.slice(0, 4).map(w).join(' · ') + (n > 4 ? ' …' : ''), ziel: { objekt: 'honorar_ueberschlag', id: lose[0]!.id }, regel: 'akquise' });
+  } else for (const u of lose) {
     aus.push({ key: `ue:${u.id}`, art: 'akquise', titel: `Honorar-Überschlag zuordnen: ${String(u.werte.wofuer ?? '') || 'ohne Angabe'}`, projekt: '', faellig: String(u.werte.datum ?? ''),
       text: u.werte.datum ? `abgelegt ${datumText(String(u.werte.datum))}` : '', ziel: { objekt: 'honorar_ueberschlag', id: u.id }, regel: 'akquise' });
   }
