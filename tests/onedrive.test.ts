@@ -32,3 +32,11 @@ test('OneDrive: Hochladen in Stücken mit Content-Range', async () => {
   assert.deepEqual(entschluesseln(Buffer.concat(bekommen.map((x) => x.daten)), 'kennwort-kennwort'), roh);
   await assert.rejects(sitzungFuellen('https://upload', aus(Buffer.alloc(10)), 10, (async () => new Response(null, { status: 500 })) as typeof fetch), /bricht das Hochladen ab/);
 });
+
+test('OneDrive: entschlüsseln im Strom (Zurückholen), falsches Kennwort meldet sich', async () => {
+  const { entschluesselnStrom } = await import('../src/server/onedrive');
+  const roh = Buffer.from('PGDMP '.repeat(5000)), v = await sammeln(verschluesseln(aus(roh), 'richtiges-kennwort'));
+  const teile = function* () { for (let i = 0; i < v.length; i += 7) yield v.subarray(i, i + 7); };
+  assert.deepEqual(await sammeln(entschluesselnStrom((async function* () { yield* teile(); })(), 'richtiges-kennwort')), roh);
+  await assert.rejects(sammeln(entschluesselnStrom(aus(v), 'falsches-kennwort')), /Kennwort passt nicht/);
+});

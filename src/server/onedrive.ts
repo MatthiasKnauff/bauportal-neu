@@ -5,7 +5,10 @@
 // Auf dem Testserver wird nichts hochgeladen.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { createCipheriv, createDecipheriv, pbkdf2Sync, randomBytes } from 'node:crypto';
-import { createReadStream } from 'node:fs';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { rename, rm, stat } from 'node:fs/promises';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { join } from 'node:path';
 import type { Modulregister } from '../kern/modul';
 import { MAILSERVER_ID, SICHERUNG_ONEDRIVE_ID } from '../module/verwaltung/beipackzettel';
@@ -39,6 +42,21 @@ export function entschluesseln(daten: Buffer, kennwort: string): Buffer {
   if (daten.subarray(0, 8).toString('latin1') !== 'Salted__') throw new Error('Keine verschlüsselte Sicherung');
   const { key, iv } = schluessel(kennwort, daten.subarray(8, 16)), d = createDecipheriv('aes-256-cbc', key, iv);
   return Buffer.concat([d.update(daten.subarray(16)), d.final()]);
+}
+
+/** Entschlüsseln im Strom (Zurückholen großer Sicherungen) */
+export async function* entschluesselnStrom(quelle: AsyncIterable<Buffer>, kennwort: string): AsyncGenerator<Buffer> {
+  let kopf = Buffer.alloc(0), d: ReturnType<typeof createDecipheriv> | null = null;
+  for await (const t of quelle) {
+    if (d) { const x = d.update(t); if (x.length) yield x; continue; }
+    kopf = Buffer.concat([kopf, t]);
+    if (kopf.length < 16) continue;
+    if (kopf.subarray(0, 8).toString('latin1') !== 'Salted__') throw new Error('Keine verschlüsselte Sicherung');
+    const { key, iv } = schluessel(kennwort, kopf.subarray(8, 16)); d = createDecipheriv('aes-256-cbc', key, iv);
+    const x = d.update(kopf.subarray(16)); if (x.length) yield x;
+  }
+  if (!d) throw new Error('Keine verschlüsselte Sicherung');
+  try { yield d.final(); } catch { throw new Error('Das Kennwort passt nicht zu dieser Sicherung (oder sie ist beschädigt)'); }
 }
 
 /** In gleich große Stücke schneiden (das letzte kürzer) */
@@ -101,6 +119,31 @@ export async function hochladen(db: Db, register: Modulregister, z: Ziel, datei:
   return name;
 }
 
+/** Die verschlüsselten Sicherungen auf OneDrive (neueste zuerst) – Namen ohne „.enc“, wie im Haus */
+export async function onedriveListe(db: Db, register: Modulregister, holen: typeof fetch = fetch): Promise<{ name: string; art: string; groesse: number; zeit: string }[]> {
+  const z = await ziel(db);
+  if (!z) throw new Ablehnung('Auf OneDrive ist aus');
+  const g = await graph(db, register, holen), r = await g(`/users/${encodeURIComponent(z.konto)}/drive/root:/${pfadTeile(z.ordner)}:/children?$select=name,size&$top=999`);
+  if (r.status === 404) return [];
+  const alle = ((await r.json().catch(() => ({}))) as { value?: { name: string; size: number }[] }).value ?? [];
+  return alle.flatMap((x) => { const m = NAME.exec(x.name.endsWith(ENDUNG) ? x.name.slice(0, -ENDUNG.length) : ''); return m ? [{ name: x.name.slice(0, -ENDUNG.length), art: m[3]!, groesse: x.size,
+    zeit: `${m[1]!.slice(0, 4)}-${m[1]!.slice(4, 6)}-${m[1]!.slice(6)}T${m[2]!.slice(0, 2)}:${m[2]!.slice(2, 4)}:${m[2]!.slice(4)}` }] : []; })
+    .sort((a, b) => b.zeit.localeCompare(a.zeit));
+}
+/** Eine Sicherung von OneDrive holen und entschlüsselt in den Ordner der Datensicherung legen (halbe Dateien bleiben nicht liegen) */
+export async function vonOnedriveHolen(db: Db, register: Modulregister, name: string, ordner = ORDNER(), holen: typeof fetch = fetch): Promise<void> {
+  if (!NAME.test(name)) throw new Ablehnung('Diese Sicherung gibt es nicht');
+  const ziel_ = join(ordner, name);
+  if (await stat(ziel_).then(() => true, () => false)) return;   // liegt schon im Haus
+  const z = await ziel(db), kennwort = await geheimnisLesen(db, GEHEIMNIS);
+  if (!z) throw new Ablehnung('Auf OneDrive ist aus');
+  if (!kennwort) throw new Ablehnung('Es fehlt das Kennwort zum Entschlüsseln');
+  const g = await graph(db, register, holen), r = await g(`/users/${encodeURIComponent(z.konto)}/drive/root:/${pfadTeile(`${z.ordner}/${name}${ENDUNG}`)}:/content`);
+  if (!r.ok || !r.body) throw new Ablehnung(`Die Sicherung ließ sich nicht von OneDrive holen (${r.status})`);
+  try { await pipeline(Readable.from(entschluesselnStrom(Readable.fromWeb(r.body as never) as AsyncIterable<Buffer>, kennwort)), createWriteStream(`${ziel_}.part`)); await rename(`${ziel_}.part`, ziel_); }
+  catch (err) { await rm(`${ziel_}.part`, { force: true }); throw new Ablehnung(`Die Sicherung ließ sich nicht von OneDrive holen: ${(err as Error).message}`); }
+}
+
 export const liesmich = (behalten: number) => `Bauportal – Datensicherung auf OneDrive\r
 ======================================\r
 \r
@@ -155,6 +198,13 @@ export function onedriveRouten(app: FastifyInstance, e: { db: Db; register: Modu
     nurAdmin(req);
     if (laeuft) throw new Ablehnung('Die Sicherung wird gerade auf OneDrive hochgeladen');
     return lauf('immer');
+  });
+  app.get('/api/sicherung/onedrive/liste', { preHandler: e.nurAngemeldet }, async (req) => { nurAdmin(req); return { liste: await onedriveListe(db, e.register) }; });
+  // vor dem Zurückspielen: von OneDrive holen und entschlüsseln – zurückgespielt wird dann wie jede Sicherung im Haus
+  app.post('/api/sicherung/onedrive/holen', { preHandler: e.nurAngemeldet }, async (req) => {
+    nurAdmin(req);
+    await vonOnedriveHolen(db, e.register, String(((req.body ?? {}) as { name?: unknown }).name ?? ''));
+    return { ok: true };
   });
   app.post('/api/sicherung/onedrive/kennwort', { preHandler: e.nurAngemeldet }, async (req) => {
     await pruefeBereich(db, req, 'zugaenge', 'schreiben');
