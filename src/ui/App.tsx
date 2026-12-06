@@ -295,7 +295,8 @@ function Kartenfenster(p: { objekt: string; id: string }) {
   // Farbe wie die Karte in ihrer App (und wie im beweglichen Fenster): die App-Farbe des Moduls, zu dem der Eintrag gehört
   createEffect(() => { const f = zustand()?.module.find((mo) => mo.objekte.some((o) => o.name === p.objekt))?.farbe; if (f) document.documentElement.style.setProperty('--app', f); });
   // so hoch wie die Karte (05.12.2026: das Fenster öffnete immer gleich hoch, kurze Karten hatten viel Leerraum) – einmal, wenn sie steht
-  onMount(() => setTimeout(() => {
+  // (sobald der Inhalt der Karte steht – statt einer geratenen Wartezeit)
+  onMount(() => sobaldDa(() => document.querySelector<HTMLElement>('.kartenfenster .karte-inhalt > *'), () => requestAnimationFrame(() => {
     const k = document.querySelector<HTMLElement>('.kartenfenster .karte'), st = document.querySelector<HTMLElement>('.kartenfenster .status');
     const kopf = k?.querySelector<HTMLElement>('.karte-kopf'), inhalt = k?.querySelector<HTMLElement>('.karte-inhalt');
     if (!k || !inhalt) return;
@@ -305,7 +306,7 @@ function Kartenfenster(p: { objekt: string; id: string }) {
     const noetig = (kopf?.offsetHeight ?? 0) + inhaltH + (st?.offsetHeight ?? 0) + 4;
     const ziel = Math.min(screen.availHeight - 20, noetig + (outerHeight - innerHeight));
     if (Math.abs(ziel - outerHeight) > 24) try { resizeTo(outerWidth, ziel); } catch { /* nicht von uns geöffnet: bleibt */ }
-  }, 400));
+  })));
   return (
     <div class="kartenfenster">
       <Show when={z()} fallback={<Mittetext text="Diesen Eintrag gibt es nicht (mehr) oder du darfst ihn nicht sehen." />}>
