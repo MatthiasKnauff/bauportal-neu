@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import { angeheftet, druckZiel } from '../kern/skizze';
 import { bilderDaten } from './bild';
-import { type Marke, LAYOUT, bloeckeUeber, briefbogenArt, briefbogenUnterlegt, layoutAus, papierNachInhalt, alleBloecke, ohneTeile, dateiname, druckSeite, kartenFlaeche, druckSeiten, listenfolge, passt, uebertragMasse, uebertragSkript, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
+import { type Marke, ANLAGEN_HOECHSTENS, anlageBezug, LAYOUT, bloeckeUeber, briefbogenArt, briefbogenUnterlegt, layoutAus, papierNachInhalt, alleBloecke, ohneTeile, dateiname, druckSeite, kartenFlaeche, druckSeiten, listenfolge, passt, uebertragMasse, uebertragSkript, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
 import { Eingabefehler, KENNUNG, type ObjektModell, type Werte } from '../kern/modell';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { alsBenutzer, darf, spalte, tabelle, type Absender, type Db, type Verbindung } from './db';
@@ -138,11 +138,14 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
     const ordner = rolle && projektId ? await ordnerZurRolle(c, rolle, { projekt: projektId }, await platzhalterAus(c, register, m.name, objektId, werte, String(pz?.nummer ?? ''))) : '';
     // die Skizze über diesem Ausdruck (eigene Ebene) – nur auf Wunsch, so wie der Benutzer sie sehen darf
     const skizze = mitSkizze ? angeheftet((await c.query('select * from o_skizzenstrich where ziel = $1 and not geloescht order by zeit, id', [druckZiel(a.id, objektId)])).rows.map((z) => ({ werte: werteAus(register.modell('skizzenstrich')!, z) }))) : [];
-    // Anlagen: das jüngste PDF mit diesem Bezug am Eintrag, so wie der Benutzer es sehen darf (gelesen wird es nach dem Lesen der Daten)
-    const anlagen = new Map<string, { projekt: string; ort: string; pfad: string; name: string }>();
+    // Anlagen: das jüngste PDF mit diesem Bezug am Eintrag (bzw. alle), so wie der Benutzer es sehen darf (gelesen wird es nach dem Lesen der Daten)
+    const anlagen = new Map<string, { projekt: string; ort: string; pfad: string; name: string }[]>();
     for (const b of alleBloecke(a)) if (b.art === 'anlage' && ANLAGEN[b.quelle] && e[`${b.id}.aus`] !== 'ja') {
-      const d = (await c.query("select projekt, ort, pfad, name from o_dokument where bezug_objekt = $1 and bezug = $2 and not geloescht and lower(name) like '%.pdf' order by eingang desc nulls last, id desc limit 1", [ANLAGEN[b.quelle]!.bezug, objektId])).rows[0];
-      if (d) anlagen.set(b.id, d);
+      const q = ANLAGEN[b.quelle]!, bezug = anlageBezug(q, { id: objektId, werte });
+      if (!bezug) continue;
+      const D = (await c.query(`select projekt, ort, pfad, name from o_dokument where bezug_objekt = $1 and bezug = $2 and not geloescht and lower(name) like '%.pdf' ${q.alle ? 'order by eingang nulls last, id' : 'order by eingang desc nulls last, id desc'} limit $3`,
+        [q.bezug, bezug, q.alle ? ANLAGEN_HOECHSTENS : 1])).rows;
+      if (D.length) anlagen.set(b.id, D);
     }
     return { werte, buero, projekt, namen, ziele, kinder, e, bildIds, projektId, projektdaten, projektwerte, geholt, ordner, skizze, anlagen, lay: await layoutLaden(c, register, e) };
   });
@@ -155,7 +158,7 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
   const d: Druckdaten = { ...t.lay, werte: t.werte, buero: t.buero, logo: await logoDaten(db), projekt: t.projekt, projektwerte: t.projektwerte, verweis: (ziel, id) => t.namen.get(`${ziel}:${id}`) ?? '', zielwerte: (ziel, id) => t.ziele.get(`${ziel}:${id}`), kinder: (id) => t.kinder.get(id) ?? [], modell: (o) => register.modell(o)!, bild: (id, objekt) => (objekt === 'bild' ? unterschriften.get(id) : bilder.get(id)) ?? '',
     berechnet: (blockId) => { const b = alleBloecke(a).find((x) => x.id === blockId); const q = b?.art === 'berechnet' ? DRUCKQUELLEN[b.quelle] : undefined;
       return q ? q.tabellen((o, f, w) => t.geholt.get(`${o}|${f}|${w}`) ?? [], { id: objektId, werte: t.werte }) : []; } };
-  d.anlage = (blockId) => t.anlagen.get(blockId)?.name;
+  d.anlage = (blockId) => t.anlagen.get(blockId)?.map((x) => x.name).join(', ');
   // Karte: Bilder, Legenden und Angaben für den Platz auf dem Blatt – als Bilder im PDF (kataster.ts)
   const karten = new Map<string, KartenDruck>();
   if (karte) {
@@ -166,10 +169,12 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
   // Anlagen: das Dokument im Original und die Anmerkungen der Anlagequelle (hinten ans PDF, pdfVon)
   const anlagen: { daten: Buffer; marken: Marke[] }[] = [];
   for (const b of alleBloecke(a)) {
-    const x = b.art === 'anlage' ? t.anlagen.get(b.id) : undefined; if (!x || b.art !== 'anlage') continue;
-    const teile: Buffer[] = [];
-    for await (const s of await originalLesen(db, { projekt: x.projekt, projektdaten: t.projektdaten, ort: x.ort, pfad: x.pfad })) teile.push(Buffer.from(s as Uint8Array));
-    anlagen.push({ daten: Buffer.concat(teile), marken: ANLAGEN[b.quelle]!.marken((o, f, w) => t.geholt.get(`${o}|${f}|${w}`) ?? [], { id: objektId, werte: t.werte }) });
+    if (b.art !== 'anlage') continue;
+    for (const x of t.anlagen.get(b.id) ?? []) {
+      const teile: Buffer[] = [];
+      for await (const s of await originalLesen(db, { projekt: x.projekt, projektdaten: t.projektdaten, ort: x.ort, pfad: x.pfad })) teile.push(Buffer.from(s as Uint8Array));
+      anlagen.push({ daten: Buffer.concat(teile), marken: ANLAGEN[b.quelle]!.marken((o, f, w) => t.geholt.get(`${o}|${f}|${w}`) ?? [], { id: objektId, werte: t.werte }) });
+    }
   }
   d.papier = papierNachInhalt(a, t.e, d, DRUCKQUELLEN);   // z. B. Preisspiegel ab 7 Bieter:innen A3 quer
   // Briefbogen des Büros unterlegen (wie bisher das LV-Deckblatt): Ränder aus dem Briefbogen, unterlegt wird nach dem PDF (pdfVon)

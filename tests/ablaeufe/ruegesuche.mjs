@@ -24,6 +24,24 @@ const r = (await S()).postvorgang.filter((x) => !x.geloescht && x.werte.art === 
 ok(r.length === 1 && r[0].werte.firma === firma.id && r[0].werte.projekt === pr.id && /1\. Riss im Sockelputz Nordseite/.test(r[0].werte.text) && r[0].werte.frist, 'Enter: Rüge als Entwurf angelegt – Firma, Projekt, Mangel, Frist');
 ok(((await S()).nachricht ?? []).filter((x) => !x.geloescht).length === 0, 'nichts verschickt');
 ok(await a.locator('.platz-rechts').getByLabel('Betreff').count() === 1, 'die Rüge steht in ihrer Karte');
+// wie bisher: ohne Mangel aus dem Schriftverkehr – Satz „bereits hingewiesen“ in der Einleitung, die PDFs des Vorgangs als Anlage
+const vg = crypto.randomUUID();
+await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('postvorgang', 'anlegen', vg, { projekt: pr.id, art: 'gespraech', firma: firma.id, datum: '2026-11-20', betreff: 'Fenster im Bad undicht', text: 'Am Fenster im Bad läuft Wasser herein.' }),
+  befehl('dokument', 'anlegen', crypto.randomUUID(), { projekt: pr.id, name: 'Aktennotiz Fenster.pdf', ort: 'ablage', pfad: 'Aktennotiz Fenster.pdf', bezug_objekt: 'postvorgang', bezug: vg })] } });
+await a.waitForTimeout(600);
+await a.keyboard.press('Control+k'); await d.waitFor();
+await d.getByLabel('Suchen in allen Apps').fill(`mängelrüge fenster ${wort}`); await a.waitForTimeout(500);
+ok(/aus dem Schriftverkehr/.test(await d.locator('li[role=option]').first().innerText()), 'Vorschlag aus dem Schriftverkehr');
+await d.getByLabel('Suchen in allen Apps').press('Enter'); await a.waitForTimeout(900);
+const r2 = (await S()).postvorgang.find((x) => !x.geloescht && x.werte.art === 'ruege4' && x.werte.bezug_auf === vg);
+ok(r2 && /festgestellt\. Auf die Mängel hatten wir Sie bereits am 20\.11\.2026 hingewiesen\. Gemäß/.test(r2.werte.einleitung ?? ''), 'Rüge bezieht sich auf den Vorgang: Satz hinter dem ersten Satz');
+const k2 = a.locator('.platz-rechts');
+ok(await k2.getByRole('button', { name: /Satz zur Art einsetzen/ }).count() === 0, 'die Einleitung passt zur Art (mit Bezug)');
+await k2.getByRole('button', { name: /Drucken \/ PDF/ }).click();
+const pv = a.getByRole('dialog', { name: /Druckvorschau/ }); await pv.waitFor(); await a.waitForTimeout(400);
+const html = await a.evaluate(() => document.querySelector('.druck-blatt-wurzel')?.shadowRoot?.innerHTML ?? '');
+ok(/Anlage: Schriftverkehr, auf den wir uns beziehen – Aktennotiz Fenster\.pdf/.test(html), 'Druck: das PDF am Vorgang als Anlage');
+await pv.getByRole('button', { name: 'Schließen' }).click();
 await a.keyboard.press('Control+k'); await d.waitFor();
 await d.getByLabel('Suchen in allen Apps').fill(`${wort}`); await a.waitForTimeout(300);
 ok(!(await d.locator('li[role=option]').first().innerText()).includes('Erledigen'), 'ohne Befehlswort kein Vorschlag');

@@ -70,8 +70,13 @@ export type Druckblock =
 
 /** Eine Anmerkung auf einer Seite eines angehängten Dokuments (Anteile der Seite, oben links; Seite ab 1). */
 export interface Marke { seite: number; art: 'text' | 'strich' | 'haken' | 'kreuz' | 'rahmen' | 'notiz'; x0: number; y0: number; x1: number; y1: number; text?: string; farbe: string; gross?: boolean }
-/** Anlagequelle eines Moduls: welches Dokument (Dokumente mit diesem bezug_objekt am Eintrag), was sie braucht und welche Anmerkungen sie rechnet. */
-export interface Anlagequelle { bezug: string; braucht: Druckquelle['braucht']; marken: (hole: Hole, eintrag: { id: string; werte: Werte }) => Marke[] }
+/** Anlagequelle eines Moduls: welches Dokument (Dokumente mit diesem bezug_objekt am Eintrag), was sie braucht und welche Anmerkungen sie rechnet.
+ *  ueber: Feld des Eintrags, auf dessen Wert die Dokumente zeigen (sonst der Eintrag selbst) – z. B. der Schriftverkehr, auf den sich eine Rüge
+ *  bezieht; alle: alle PDFs dieses Bezugs (älteste zuerst, höchstens ANLAGEN_HOECHSTENS) statt nur das jüngste. */
+export interface Anlagequelle { bezug: string; ueber?: string; alle?: boolean; braucht: Druckquelle['braucht']; marken: (hole: Hole, eintrag: { id: string; werte: Werte }) => Marke[] }
+export const ANLAGEN_HOECHSTENS = 12;
+/** Worauf die Dokumente einer Anlagequelle zeigen: der Eintrag selbst oder der Wert seines Felds „ueber“ (leer: keine Anlage). */
+export const anlageBezug = (q: Anlagequelle, eintrag: { id: string; werte: Werte }): string => (q.ueber ? String(eintrag.werte[q.ueber] ?? '') : eintrag.id);
 
 /** Zelle eines Rasters: Beschriftung, Text, kleine Zeile darunter, Breite in %, groß (z. B. das Bauvorhaben), grau hinterlegt. */
 export interface RasterZelle { titel: string; text: string; unter?: string[] /* Teile, leere fallen weg, verbunden mit „ · “ */; breite?: number; gross?: boolean; grau?: boolean; mitte?: boolean }

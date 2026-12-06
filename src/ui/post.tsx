@@ -20,7 +20,7 @@ import { karteOeffnen } from './kartendialog';
 import { hinweis } from './unterbau/meldungen';
 import { springeZu } from './sprung';
 import { abnahmeNeu } from './abnahme';
-import { erkennen, ruegeText, ruegeVorschlaege } from '../module/post/ruegesuche';
+import { bezugAuf, erkennen, mitBezug, ruegeText, ruegeVorschlaege } from '../module/post/ruegesuche';
 import type { Befehl } from './suche';
 import { projektId } from './projekt';
 import { heuteIso, datumText } from '../kern/datum';
@@ -34,7 +34,9 @@ export function satzDerArt(w: Werte): string {
   if (!satz) return '';
   const projekt = w.projekt ? verweisname('projekt', String(w.projekt)) : '';
   const text = satz.replace(/\{projekt\}/g, projekt).replace(/\{frist\}/g, datumDe(w.frist)) + (w.art === 'ruege4' ? (w.kuendigung === true ? KUENDIGUNG.ja : KUENDIGUNG.nein) : '');
-  return `Sehr geehrte Damen und Herren,\n\n${text}`;
+  // bezieht sich die Rüge auf früheren Schriftverkehr: der Satz dazu hinter dem ersten Satz (wie bisher)
+  const bz = w.bezug_auf ? lebende('postvorgang').find((v) => v.id === w.bezug_auf) : undefined;
+  return `Sehr geehrte Damen und Herren,\n\n${mitBezug(text, bz ? bezugAuf(bz) : null)}`;
 }
 
 const inTagen = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv'); };
@@ -339,6 +341,6 @@ export function ruegeAusSuche(text: string): Befehl[] {
     unter: [v.projektName, v.art === 'ruege13' ? '§ 13 Abs. 5 VOB/B' : v.art === 'ruege4' ? '§ 4 Abs. 7 VOB/B' : '§ 5 Abs. 3/4 VOB/B',
       v.art === 'terminruege' ? '' : v.maengel.length ? `${v.maengel.length} passende${v.maengel.length > 1 ? '' : 'r'} Mangel` : v.quelle ? `noch kein Mangel erfasst – aus dem Schriftverkehr` : v.stichwort ? 'kein passender Mangel – wird neue Zeile' : `${v.offen} offene Mängel`,
       ...v.hinweise].filter(Boolean).join(' · '),
-    tun: () => vorgangAnlegen(v.projekt, v.art, { firma: v.firma, text: ruegeText(v) || null, ...(v.maengelIds.length ? { maengel: v.maengelIds.join(',') } : {}) }),
+    tun: () => vorgangAnlegen(v.projekt, v.art, { firma: v.firma, text: ruegeText(v) || null, ...(v.maengelIds.length ? { maengel: v.maengelIds.join(',') } : {}), ...(v.bezug ? { bezug_auf: v.bezug.id } : {}) }),
   }));
 }

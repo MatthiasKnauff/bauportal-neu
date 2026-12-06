@@ -7,6 +7,7 @@
 //   VOB/B        nach einer unterschriebenen Abnahme der Firma im Projekt § 13 Abs. 5, sonst § 4 Abs. 7
 // Ohne KI, feste Regeln. Abgeschickt wird nie von hier – der Vorschlag legt die Rüge als Entwurf an. Reine Rechnung.
 import type { Werte } from '../../kern/modell';
+import type { Anlagequelle } from '../../kern/druck';
 import { datumText as tag } from '../../kern/datum';
 import { ohneUmlaute } from '../../kern/werttext';
 
@@ -23,9 +24,30 @@ export interface RuegeVorschlag {
   maengel: string[];      // passende offene Mängel (Texte), sonst leer
   maengelIds: string[];   // ihre Kennungen – die Rüge merkt sie sich (Fotos als Anlage)
   quelle: string;         // ohne passenden Mangel: Zeile aus dem Schriftverkehr
+  bezug: Bezug | null;    // …und woher sie stammt (Satz in der Einleitung, ein Vorgang mit seinen PDFs als Anlage)
   offen: number;          // offene Mängel der Firma im Projekt
   hinweise: string[];
   punkte: number;
+}
+
+/** Schriftverkehr, auf den sich die Rüge bezieht: ein Vorgang (z. B. eine frühere Rüge; eine gesendete Mail zählt als ihr Vorgang). */
+export interface Bezug { id: string; datum: string; schreiben: boolean }
+const RUEGEARTEN = ['ruege4', 'ruege13', 'terminruege'];
+/** Der Bezug auf einen Vorgang: Rügen sind Schreiben an die Firma, die übrigen Vorgänge Hinweise. */
+export const bezugAuf = (v: Z): Bezug => ({ id: v.id, datum: String(v.werte.datum ?? ''), schreiben: RUEGEARTEN.includes(String(v.werte.art)) });
+
+/** Satz in der Einleitung (wie bisher): frühere Rüge → „bestehen weiterhin“, sonst → „hingewiesen“. */
+export function bezugSatz(bz: Bezug | null): string {
+  if (!bz || !/^\d{4}-\d{2}-\d{2}/.test(bz.datum)) return '';
+  const d = tag(bz.datum.slice(0, 10));
+  return bz.schreiben ? `Wie Ihnen bereits mit Schreiben vom ${d} mitgeteilt, bestehen die Mängel weiterhin.` : `Auf die Mängel hatten wir Sie bereits am ${d} hingewiesen.`;
+}
+/** Der Satz kommt hinter den ersten Satz der Rüge („… festgestellt.“ bzw. „… aufgetreten.“). */
+export function mitBezug(text: string, bz: Bezug | null): string {
+  const s = bezugSatz(bz);
+  if (!s) return text;
+  for (const marke of [' festgestellt. ', ' aufgetreten. ']) if (text.includes(marke)) return text.replace(marke, `${marke}${s} `);
+  return text;
 }
 
 /** Kleinschreibung, Umlaute als ae/oe/ue/ss – wie bisher. */
@@ -70,8 +92,11 @@ export function ruegeVorschlaege(q: string, d: RuegeQuellen): RuegeVorschlag[] {
   for (const { k, hit } of F) {
     const stich = worte.filter((w) => !hit.includes(w)), name = String(k.werte.name ?? '');
     const M = d.eintraege.filter((e) => e.werte.art === 'mangel' && e.werte.erledigt !== true && e.werte.firma === k.id && d.projekte[String(e.werte.projekt)]);
-    const S = [...d.vorgaenge.filter((v) => v.werte.firma === k.id).map((v) => ({ projekt: String(v.werte.projekt ?? ''), datum: String(v.werte.datum ?? ''), betreff: v.werte.betreff, text: v.werte.text })),
-      ...d.nachrichten.filter((n) => n.werte.kontakt === k.id).map((n) => ({ projekt: String(n.werte.projekt ?? ''), datum: String(n.werte.verschickt_am ?? n.werte.faellig ?? ''), betreff: n.werte.betreff, text: n.werte.text }))]
+    // Schriftverkehr der Firma; eine gesendete Mail eines Vorgangs (quelle „postvorgang|…“) bezieht sich auf diesen Vorgang
+    const vorgangVon = (q: unknown) => { const m = /^postvorgang\|(.+)$/.exec(String(q ?? '')); return m ? d.vorgaenge.find((v) => v.id === m[1]) : undefined; };
+    const S = [...d.vorgaenge.filter((v) => v.werte.firma === k.id).map((v) => ({ projekt: String(v.werte.projekt ?? ''), datum: String(v.werte.datum ?? ''), betreff: v.werte.betreff, text: v.werte.text, bezug: bezugAuf(v) })),
+      ...d.nachrichten.filter((n) => n.werte.kontakt === k.id).map((n) => { const v = vorgangVon(n.werte.quelle);
+        return { projekt: String(n.werte.projekt ?? ''), datum: String(n.werte.verschickt_am ?? n.werte.faellig ?? ''), betreff: n.werte.betreff, text: n.werte.text, bezug: v ? bezugAuf(v) : null }; })]
       .filter((s) => d.projekte[s.projekt]);
     const projekte = new Set([...M.map((m) => String(m.werte.projekt)), ...S.map((s) => s.projekt), ...(d.aktuell && d.projekte[d.aktuell] ? [d.aktuell] : [])]);
     for (const p of projekte) {
@@ -81,7 +106,7 @@ export function ruegeVorschlaege(q: string, d: RuegeQuellen): RuegeVorschlag[] {
       const hinweise: string[] = [];
       if (art === 'termin') {
         if (fruehere.length) hinweise.push(`Schon ${fruehere.length} Terminrüge${fruehere.length > 1 ? 'n' : ''} an diese Firma (zuletzt ${tag(fruehere[fruehere.length - 1])}).`);
-        out.push({ art: 'terminruege', firma: k.id, firmaName: name, projekt: p, projektName: d.projekte[p]!, stichwort: stich.join(' '), maengel: [], maengelIds: [], quelle: '', offen: imP.length, hinweise, punkte: p === d.aktuell ? 1 : 0 });
+        out.push({ art: 'terminruege', firma: k.id, firmaName: name, projekt: p, projektName: d.projekte[p]!, stichwort: stich.join(' '), maengel: [], maengelIds: [], quelle: '', bezug: null, offen: imP.length, hinweise, punkte: p === d.aktuell ? 1 : 0 });
         continue;
       }
       const treffer = stich.length ? imP.filter((m) => alleWorte(m.werte.text, stich)) : [];
@@ -92,7 +117,7 @@ export function ruegeVorschlaege(q: string, d: RuegeQuellen): RuegeVorschlag[] {
       if (ab !== undefined) hinweise.push(`Abnahme ${ab ? `am ${tag(ab)}` : 'erfolgt'} – daher § 13 Abs. 5 VOB/B.`);
       if (fruehere.length) hinweise.push(`An diese Firma ging in diesem Projekt schon ${fruehere.length} Mängelrüge${fruehere.length > 1 ? 'n' : ''} (zuletzt ${tag(fruehere[fruehere.length - 1])}).`);
       out.push({ art: ab !== undefined ? 'ruege13' : 'ruege4', firma: k.id, firmaName: name, projekt: p, projektName: d.projekte[p]!, stichwort: stich.join(' '),
-        maengel: treffer.map((m) => String(m.werte.text ?? '')), maengelIds: treffer.map((m) => m.id), quelle: quelle ? mangeltext(quelle.betreff, quelle.text, stich.join(' ')) : '', offen: imP.length, hinweise,
+        maengel: treffer.map((m) => String(m.werte.text ?? '')), maengelIds: treffer.map((m) => m.id), quelle: quelle ? mangeltext(quelle.betreff, quelle.text, stich.join(' ')) : '', bezug: quelle?.bezug ?? null, offen: imP.length, hinweise,
         punkte: (treffer.length ? 3 : quelle ? 2 : 0) + (p === d.aktuell ? 1 : 0) + (imP.length ? 0.5 : 0) });
     }
   }
@@ -104,3 +129,8 @@ export function ruegeText(v: RuegeVorschlag): string {
   const z = v.maengel.length ? v.maengel : v.quelle ? [v.quelle] : v.stichwort && v.art !== 'terminruege' ? [v.stichwort.charAt(0).toUpperCase() + v.stichwort.slice(1)] : [];
   return z.map((t, i) => `${i + 1}. ${t}`).join('\n');
 }
+
+/** Anlage im Ausdruck der Rüge (wie bisher): die PDFs am Vorgang, auf den sie sich bezieht – das frühere Schreiben, Scans, Mails. */
+export const ANLAGEN: Record<string, Anlagequelle> = {
+  'post.bezug': { bezug: 'postvorgang', ueber: 'bezug_auf', alle: true, braucht: [], marken: () => [] },
+};

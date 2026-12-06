@@ -1,6 +1,7 @@
 // Alle Druckquellen der Module (berechnete Tabellen im Ausdruck) – Browser und Server lesen dieselbe Liste.
 import type { Anlagequelle, Druckquelle } from '../kern/druck';
 import { ANLAGEN as avaAnlagen } from './ava/belegpruefung';
+import { ANLAGEN as postAnlagen } from './post/ruegesuche';
 import { DRUCKQUELLEN as ava } from './ava/freigabe';
 import { DRUCKQUELLEN as tueren } from './ava/tueranlage';
 import { DRUCKQUELLEN as lvdruck } from './ava/lvdruck';
@@ -14,4 +15,4 @@ import { DRUCKQUELLEN as avaZahlen } from './ava/zahlen';
 export const DRUCKQUELLEN: Record<string, Druckquelle> = { ...ava, ...tueren, ...lvdruck, ...abnahme, ...bauantrag, ...baukosten, ...waermeschutz, ...honorar, ...avaZahlen };
 
 /** Anlagen (Dokumente mit Anmerkungen, hinten im PDF) – z. B. die Rechnung der Firma mit den Korrekturen. */
-export const ANLAGEN: Record<string, Anlagequelle> = { ...avaAnlagen };
+export const ANLAGEN: Record<string, Anlagequelle> = { ...avaAnlagen, ...postAnlagen };

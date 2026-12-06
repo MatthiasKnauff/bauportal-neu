@@ -126,6 +126,8 @@ export const postvorgang: ObjektModell = {
     { name: 'von', titel: 'Festgehalten von', art: 'verweis', ziel: 'benutzer', nurLesen: true, nichtKopieren: true, spalte: true, breite: 160, gruppe: 'Herkunft' },
     // Mängel aus dem Bautagebuch, die in der Rüge stehen (wie bisher): ihre Fotos kommen als Anlage in den Ausdruck
     { name: 'maengel', titel: 'Mängel aus dem Bautagebuch', art: 'mehrfach', ziel: 'bericht_eintrag', verborgen: true },
+    // Schriftverkehr, auf den sich eine Rüge bezieht (wie bisher, Rüge aus der Suche): der Satz dazu steht in der Einleitung, seine PDFs als Anlage
+    { name: 'bezug_auf', titel: 'Bezieht sich auf', art: 'verweis', ziel: 'postvorgang', verborgen: true },
     { name: 'pdf', titel: 'Als PDF', art: 'text', nichtKopieren: true, spalte: true, breite: 200, gruppe: 'Herkunft' },
   ],
 };
@@ -228,7 +230,9 @@ export const post: Beipackzettel = {
       { id: 'einleitung', art: 'absatz', text: '{einleitung}' },
       { id: 'text', art: 'text', feld: 'text', titel: 'Sachverhalt' },
       { id: 'fotos', art: 'bilder', objekt: 'foto', ueber: 'eintrag', aus: 'maengel', titel: 'Anlage – Fotos zu den Mängeln', beschriftung: 'beschriftung', neueSeite: true },
+      { id: 'bezug', art: 'anlage', quelle: 'post.bezug', titel: 'Schriftverkehr, auf den wir uns beziehen' },
     ],
-    teile: [{ titel: 'Fotos zu den Mängeln', bloecke: ['fotos'] }],   // wie bisher: auf Wunsch mit den Fotos der Mängel als Anlage
+    // wie bisher: auf Wunsch mit den Fotos der Mängel und den Schreiben, auf die sich die Rüge bezieht, als Anlage
+    teile: [{ titel: 'Fotos zu den Mängeln', bloecke: ['fotos'] }, { titel: 'Schriftverkehr, auf den wir uns beziehen', bloecke: ['bezug'] }],
   }],
 };
