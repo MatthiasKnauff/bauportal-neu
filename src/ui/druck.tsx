@@ -453,13 +453,14 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
 }
 
 /** Spalten eines Verzeichnisses wählen und ordnen – mit dem Baustein Spaltenfeld (Liste): Häkchen, ⋮⋮ ziehen; angehakte oben in ihrer Reihenfolge, darunter die übrigen Felder. */
-function SpaltenWahl(p: { block: { id: string; spalten: string[] }; m: ObjektModell; e: Einstellungen; onSetzen: (w: string) => void }) {
+function SpaltenWahl(p: { block: { id: string; spalten: string[]; waehlbar?: string[] }; m: ObjektModell; e: Einstellungen; onSetzen: (w: string) => void }) {
   const an = () => verzeichnisSpalten(p.block, p.m, p.e, modell);
-  // wählbar: die eigenen Felder und die kurzen Felder der verwiesenen Einträge (z. B. Telefon der Bieter:in)
-  const moeglich = (): { name: string; titel: string }[] => [
+  // wählbar: die eigenen Felder und die kurzen Felder der verwiesenen Einträge (z. B. Telefon der Bieter:in) – oder nur, was der Ausdruck nennt (Stellschraube „waehlbar“)
+  const alle = (): { name: string; titel: string }[] => [
     ...p.m.felder.filter((f) => !f.verborgen && f.art !== 'langtext').map((f) => ({ name: f.name, titel: f.titel })),
     ...verweisSpalten(p.m, modell).flatMap((v) => v.felder.map((f) => ({ name: `${v.verweis.name}.${f.name}`, titel: `${v.verweis.titel} · ${f.titel}` }))),
   ];
+  const moeglich = () => (p.block.waehlbar ? alle().filter((x) => p.block.waehlbar!.includes(x.name)).sort((x, y) => p.block.waehlbar!.indexOf(x.name) - p.block.waehlbar!.indexOf(y.name)) : alle());
   const titel = (n: string) => moeglich().find((x) => x.name === n)?.titel ?? spaltenFeld(p.m, n, modell)?.titel ?? n;
   const setzen = (namen: string[]) => p.onSetzen(namen.join(',') === p.block.spalten.join(',') ? '' : namen.join(','));
   // die Reihenfolge der Liste: angehakte, dann die übrigen; Ziehen eines nicht angehakten Felds zwischen die angehakten nimmt es dazu

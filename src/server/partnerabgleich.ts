@@ -64,6 +64,9 @@ async function sammeln(db: Db, register: Modulregister): Promise<{ tabellen: Rec
   const fotos = gelten.flatMap((z) => (w(z).inhalt === 'tagesbericht' ? tabellenstand(w(z))?.fotos?.map((x) => x.id) ?? [] : []));
   const plaene = gelten.flatMap((z) => (w(z).inhalt === 'plaene' ? freigabeDateien(w(z)).map((d) => ({ projekt: String(z.projekt), ziel: dateiZiel(d.pfad) })) : []));
   const striche = plaene.length ? await zeilen(db, 'select * from o_skizzenstrich where not geloescht and (projekt::text || $2 || ziel) = any($1::text[])', [plaene.map((p) => `${p.projekt}|${p.ziel}`), '|']) : [];
+  // Online-Angebote: das Angebot der Bieter:in, ihr LV und dessen Positionen
+  const angebote = gelten.filter((z) => w(z).inhalt === 'angebot').map((z) => String(w(z).ziel ?? '')).filter(Boolean);
+  const lvs = angebote.length ? (await db.query('select distinct lv from o_angebot where id::text = any($1::text[])', [angebote])).rows.map((r) => String(r.lv)) : [];
   const vonIds = [...new Set(striche.map((s) => s.von).filter(Boolean))] as string[];
   const tabellen: Record<string, Record<string, unknown>[]> = {
     o_buero: await zeilen(db, 'select * from o_buero'),
@@ -84,6 +87,9 @@ async function sammeln(db: Db, register: Modulregister): Promise<{ tabellen: Rec
     o_foto: await zeilen(db, 'select * from o_foto where not geloescht and id::text = any($1::text[])', [fotos]),
     kern_vorschau: await zeilen(db, 'select * from kern_vorschau where id::text = any($1::text[])', [fotos]),
     o_skizzenstrich: striche,
+    o_angebot: await zeilen(db, 'select * from o_angebot where not geloescht and id::text = any($1::text[])', [angebote]),
+    o_lv: await zeilen(db, 'select * from o_lv where not geloescht and id::text = any($1::text[])', [lvs]),
+    o_lv_position: await zeilen(db, 'select * from o_lv_position where not geloescht and lv::text = any($1::text[])', [lvs]),
     kern_bild: await zeilen(db, 'select * from kern_bild where id::text = any($1::text[])', [striche.map((s) => String(s.bild ?? '')).filter(Boolean)]),
   };
   // Dateien: Original und Vorschau je freigegebener Datei, 3D-Netze, Bauzeitenpläne als PDF

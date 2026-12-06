@@ -73,7 +73,7 @@ import { versandRouten } from './versand';
 import { abmeldenRouten } from './abmelden';
 import { rundmailRouten } from './rundmail';
 import { planErinnerungRouten } from './planerinnerung';
-import { eingangsstelle } from './partnereingang';
+import { eingaengeVerarbeiten, eingangsstelle } from './partnereingang';
 import { kontostelleDort, partnerAbgleichen, partnerportalAdresse } from './partnerabgleich';
 import { dateienAusDerAblage, partnerRouten } from './partner';
 import { pdfeditorRouten } from './pdfeditor';
@@ -330,9 +330,13 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   const partnerLog = (err: unknown) => app.log.warn({ err }, 'Partnerportal: Abgleich');
   let partnerLaeuft = false;
   const partnerJetzt = async () => {
-    if (partnerLaeuft || !(await partnerStand())) return null;
+    if (partnerLaeuft) return null;
     partnerLaeuft = true;
-    try { return await partnerAbgleichen(db, register, e.umgebung, () => void verteilen(), partnerLog); }
+    try {
+      // ohne eigenen Server: nur liegengebliebene Eingänge (z. B. Angebote, die auf die Eröffnung warten) wieder versuchen
+      if (!(await partnerStand())) { await eingaengeVerarbeiten(db, register, e.umgebung, () => void verteilen(), partnerLog); return null; }
+      return await partnerAbgleichen(db, register, e.umgebung, () => void verteilen(), partnerLog);
+    }
     catch (err) {
       partnerLog(err);
       await db.query("insert into kern_meta (schluessel, wert) values ('partnerportal.abgleich', $1) on conflict (schluessel) do update set wert = excluded.wert",

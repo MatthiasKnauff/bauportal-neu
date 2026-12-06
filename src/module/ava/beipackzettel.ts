@@ -26,6 +26,10 @@ export const TAGARTEN = [{ wert: 'wt', titel: 'Werktag' }, { wert: 'at', titel: 
 /** Wie eine Skontofrist gezählt wird (wie im bisherigen Bauportal). */
 export const FRISTARTEN = [{ wert: 'kt', titel: 'Kalendertagen (Mo–So)' }, { wert: 'wt', titel: 'Werktagen (Mo–Sa)' }, { wert: 'at', titel: 'Arbeitstagen (Mo–Fr)' }, { wert: 'wo', titel: 'Wochen' }];
 
+/** Online-Angebot: bis wann die Bieter:in ändern kann – „Fertig“ ist immer endgültig (Entscheidung 06.12.2026). */
+export const ONLINE_AENDERN = [{ wert: 'fertig', titel: 'bis sie „Fertig“ sagt' }, { wert: 'frist', titel: 'bis zur Angebotsfrist (der letzte Stand gilt)' }];
+/** Online-Angebot: Bedarfspositionen Pflicht wie im LV (zählt in die Summe), nie oder immer. */
+export const ONLINE_BEDARF = [{ wert: 'lv', titel: 'wie im LV' }, { wert: 'nie', titel: 'nie Pflicht' }, { wert: 'immer', titel: 'immer Pflicht' }];
 export const lv: ObjektModell = {
   name: 'lv', titel: 'Leistungsverzeichnis', titelMehrzahl: 'Leistungsverzeichnisse', anzeigeFeld: 'name', ersatzName: ['nummer'], sortierFeld: 'nummer',
   projektFeld: 'projekt', rechte,
@@ -66,6 +70,11 @@ export const lv: ObjektModell = {
     { name: 'bindefrist', spalte: true, titel: 'Zuschlags- und Bindefrist bis', art: 'datum', datumVorschlaege: [{ titel: '4 Wochen nach Abgabe', wochen: 4, ab: 'abgabe' }, { titel: '6 Wochen nach Abgabe', wochen: 6, ab: 'abgabe' }, { titel: '8 Wochen nach Abgabe', wochen: 8, ab: 'abgabe' }], kartenBreite: 3, gruppe: 'Ausschreibung' },
     { name: 'zuschlag', spalte: true, titel: 'Zuschlag erteilt am', art: 'datum', kartenBreite: 3, gruppe: 'Ausschreibung' },
     { name: 'nebenangebote', titel: 'Nebenangebote zugelassen', art: 'ja_nein', erbt: true, kartenBreite: 3, gruppe: 'Ausschreibung' },
+    // Online-Angebot (06.12.2026): je Bieter:in ein Link ins Partnerportal, gültig bis zur Angebotsabgabe – Vorgabe im Büro, je LV änderbar
+    { name: 'online_angebot', titel: 'Angebot online abgeben lassen (Link je Bieter:in)', art: 'ja_nein', erbt: true, kartenBreite: 6, gruppe: 'Ausschreibung' },
+    { name: 'online_aendern', titel: 'Ändern', art: 'auswahl', optionen: ONLINE_AENDERN, erbt: true, kartenBreite: 3, gruppe: 'Ausschreibung' },
+    { name: 'online_bedarf', titel: 'Bedarfspositionen ausfüllen', art: 'auswahl', optionen: ONLINE_BEDARF, erbt: true, kartenBreite: 3, gruppe: 'Ausschreibung' },
+    { name: 'online_zusatz', titel: 'Bieter:innen dürfen zusätzliche Positionen anbieten', art: 'ja_nein', erbt: true, kartenBreite: 6, gruppe: 'Ausschreibung' },
     // Angebotsaufforderung: Deckblatt des LV
     { name: 'aufforderung', titel: 'Text der Angebotsaufforderung', art: 'auswahl', optionen: AUFFORDERUNGEN, eigeneWerte: true, erbt: true, gruppe: 'Angebotsaufforderung' },
     { name: 'austauschformat', titel: 'Austauschformat', art: 'auswahl', optionen: AUSTAUSCHFORMATE, eigeneWerte: true, erbt: true, gruppe: 'Angebotsaufforderung' },
@@ -248,6 +257,9 @@ export const angebot: ObjektModell = {
     { name: 'auftragsdatum', spalte: true, titel: 'Auftrag vom', art: 'datum', gruppe: 'Wertung' },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Notiz' },
     { name: 'kennung', titel: 'Kennung (GAEB)', art: 'text', verborgen: true },
+    // Online-Angebot im Partnerportal (06.12.2026): Stand und was die Bieter:in zusätzlich anbietet – nur lesen, es kommt aus dem Portal
+    { name: 'online', titel: 'Online-Angebot', art: 'text', nurLesen: true, kartenBreite: 6, gruppe: 'Angebot' },
+    { name: 'online_zusatz', titel: 'Zusätzliche Positionen der Bieter:in', art: 'langtext', nurLesen: true, gruppe: 'Angebot' },
   ],
 };
 
@@ -537,7 +549,10 @@ export const ava: Beipackzettel = {
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },
       { id: 'titel', art: 'titel', text: 'Bieterliste', unter: '{filter} · {anzahl}' },
-      { id: 'liste', art: 'verzeichnis', titel: 'Bieter:innen', spalten: ['bieter', 'bieter.ansprechpartner', 'bieter.telefon', 'bieter.email', 'angeschrieben', 'rueckmeldung', 'nachfassen', 'eingang'] },
+      { id: 'liste', art: 'verzeichnis', titel: 'Bieter:innen', spalten: ['bieter', 'bieter.ansprechpartner', 'bieter.telefon', 'bieter.email', 'angeschrieben', 'rueckmeldung', 'nachfassen', 'eingang'],
+        // zur Wahl nur, was in eine Bieterliste gehört (Wunsch 06.12.2026: nicht jedes Feld der Adresse und des Angebots)
+        waehlbar: ['bieter', 'bieter.ansprechpartner', 'bieter.funktion', 'bieter.telefon', 'bieter.mobil', 'bieter.email', 'bieter.strasse', 'bieter.plz', 'bieter.ort',
+          'angeschrieben', 'rueckmeldung', 'zusage_bis', 'absage_grund', 'nachfassen', 'eingang', 'online', 'nummer', 'angebot_vom', 'bindefrist', 'nachlass', 'skonto', 'beauftragt'] },
     ],
   }, {
     // Fenster- & Türliste wie bisher: die gefilterte Liste (z. B. eine Liste, ein Geschoss) als Tabelle quer – auch als Anlage zum LV

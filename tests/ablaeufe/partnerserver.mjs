@@ -65,6 +65,23 @@ await a.request.post(B + '/api/partner/abmelden', { data: { konto } });
 await w.goto(`${P}/partner/${schluessel}`);
 ok(/Anmelden/.test(await w.locator('main').innerText()), 'überall abmelden wirkt dort');
 
+// Online-Angebot über den eigenen Server: LV und Positionen im Spiegel, Preis dort eintragen, nach dem Abgleich am Angebot im Bauportal
+const lv = crypto.randomUUID(), pos = crypto.randomUUID(), firma = crypto.randomUUID(), ang = crypto.randomUUID(), sa = crypto.randomUUID().replace(/-/g, '');
+await bef('lv', 'anlegen', lv, { projekt: p.id, name: 'Fliesen', online_angebot: true, vergabeart: 'Preisanfrage (privat)', abgabe: '2099-01-29' });
+await bef('lv_position', 'anlegen', pos, { projekt: p.id, lv, reihe: 1, oz: '01', art: 'normal', kurztext: 'Bodenfliesen', menge: 40, einheit: 'm2' });
+await bef('kontakt', 'anlegen', firma, { art: 'firma', name: 'Fliesen Kaya' });
+await bef('angebot', 'anlegen', ang, { projekt: p.id, lv, bieter: firma });
+await bef('freigabe', 'anlegen', crypto.randomUUID(), { projekt: p.id, name: 'Fliesen Kaya', inhalt: 'angebot', ziel: ang, gueltig_bis: '2099-01-29', zurueckgezogen: false, nachrichten: true, hochladen: true, schluessel: sa, erstellt: new Date().toISOString() });
+await abgleichen();
+await g.goto(`${P}/partner/${sa}`);
+ok(/Angebot: .*Fliesen/.test(await g.locator('main').innerText()), 'Online-Angebot auf dem eigenen Server');
+await g.getByLabel('Einheitspreis 01').fill('64,90'); await g.getByRole('button', { name: /Jetzt bin ich fertig/ }).click();
+ok(/ist abgegeben/.test(await g.locator('main').innerText()), 'dort abgegeben');
+const q = await g.request.get(`${P}/partner/${sa}/quittung`);
+ok(q.status() === 200 && /pdf/.test(q.headers()['content-type'] ?? ''), 'PDF-Quittung vom eigenen Server');
+await abgleichen();
+ok((await S()).angebot_preis.some((x) => x.werte.angebot === ang && x.werte.ep === 64.9) && /abgegeben/.test(String((await S()).angebot.find((x) => x.id === ang)?.werte.online ?? '')), 'nach dem Abgleich: Preis und „abgegeben“ im Bauportal');
+
 // zurückziehen: nach dem Abgleich ist die Seite dort weg
 await bef('freigabe', 'aendern', fid2, { zurueckgezogen: true });
 await abgleichen();

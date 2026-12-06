@@ -9,6 +9,7 @@ import path from 'node:path';
 import type { Readable } from 'node:stream';
 import type { Db } from './db';
 import { Dienstfehler } from './ablage';
+import { pdfAus } from './druck';
 import type { Partnerdateien } from './partner';
 import type { Kontostelle } from './partnerkonto';
 
@@ -16,7 +17,7 @@ import type { Kontostelle } from './partnerkonto';
 export const SPIEGEL: Record<string, string> = {
   o_buero: 'id', kern_buerodatei: 'name', o_projekt: 'id', o_partner_konto: 'id', o_freigabe: 'id', o_aufgabe: 'id', o_benutzer: 'id',
   o_version: 'id', o_vorgang: 'id', o_verknuepfung: 'id', o_zeitplan: 'id', o_freier_tag: 'id', o_geschoss: 'id', o_raum: 'id',
-  o_foto: 'id', kern_vorschau: 'id', o_skizzenstrich: 'id', kern_bild: 'id',
+  o_foto: 'id', kern_vorschau: 'id', o_skizzenstrich: 'id', kern_bild: 'id', o_lv: 'id', o_lv_position: 'id', o_angebot: 'id',
 };
 
 /** Schlüssel der Dateien im Spiegel: Original und Vorschau je Projekt und Pfad, 3D-Netz je Version, Bauzeitenplan-PDF je Freigabe. */
@@ -40,6 +41,7 @@ export function dateienAusDemSpiegel(): Partnerdateien {
     vorschau: async (projekt, _p, pfad) => readFileSync(da(dateiSchluessel.vorschau(projekt, pfad))),
     netz: (version) => (existsSync(datei(dateiSchluessel.netz(version))) ? datei(dateiSchluessel.netz(version)) : null),
     planPdf: async (freigabe) => readFileSync(da(dateiSchluessel.plan(freigabe))),
+    pdf: (html) => pdfAus(html),   // der Druckdienst läuft im Stack des Partnerportals mit
   };
 }
 

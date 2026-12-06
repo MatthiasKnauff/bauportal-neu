@@ -48,7 +48,7 @@ export type Druckblock =
   // steht der Kasten nur da, wenn immer gesetzt ist.
   | { id: string; art: 'kasten'; objekt: string; ueber: string; titel: string; quellen: { wenn: Werte; vorne?: string; text: string }[]; erledigt?: string; immer?: boolean }
   // Verzeichnis: die gewählten bzw. gefilterten Einträge des Objekts selbst als Tabelle (z. B. Adressverzeichnis)
-  | { id: string; art: 'verzeichnis'; titel: string; spalten: string[] }
+  | { id: string; art: 'verzeichnis'; titel: string; spalten: string[]; /** Stellschraube: nur diese Spalten zur Wahl (ab Werk alle eigenen Felder und die kurzen der verwiesenen Einträge) */ waehlbar?: string[] }
   // Leistungsverzeichnis: Titel und Positionen nach OZ mit Kurz- und Langtext, Menge, Einheit, EP/GP – zum Ausfüllen durch die
   // Bieter:in oder mit den geschätzten Preisen (Stelle „<block>.preise“); Titelsummen, Zusammenstellung, Angebotssumme.
   // Die Einträge brauchen oz, art (titel, normal, bedarf, alternativ, pauschal, stundenlohn, hinweis), kurztext, langtext, menge, einheit, ep;

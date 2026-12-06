@@ -42,7 +42,9 @@ import { STUFEN, lvLage } from '../module/ava/lvlage';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { mailSchreiben } from './versand';
 import type { Anhang } from '../module/verwaltung/versand';
-import { heuteIso as heute, heuteIso } from '../kern/datum';
+import { datumText, heuteIso as heute, heuteIso } from '../kern/datum';
+import { neuerSchluessel } from '../module/projekte/freigabe';
+import { partnerLink } from './freigaben';
 import { geld as eur, nummerUndName } from '../kern/werttext';
 import { mitProjektordner, OHNE_ORDNER, projektId } from './projekt';
 import { spaltenZiehbar } from './baukasten/spalten';
@@ -490,6 +492,16 @@ export function versandOeffnen(l: Zeile, lauf: Lauf, nur?: Zeile[]): void {
   const b = angeboteVon(l.id), pw = sicht.projekt?.[String(l.werte.projekt)]?.werte, bw = sicht.buero?.[BUERO_ID]?.werte;
   const t = laufText(lauf, l.werte, pw, bw);
   const von = (k: string) => b.find((a) => a.werte.bieter === k);
+  // Online-Angebot (06.12.2026): je Bieter:in ein eigener Link ins Partnerportal, gültig bis zur Angebotsabgabe – {link} je Firma
+  const lw = wirksameWerte(modell('lv'), l.werte), online = lw.online_angebot === true && lauf !== 'nachversand';
+  const links = new Map<string, { id: string; schluessel: string; neu: boolean }>();
+  if (online) {
+    for (const a of b) {
+      const f = lebende('freigabe').find((x) => x.werte.inhalt === 'angebot' && x.werte.ziel === a.id && x.werte.zurueckgezogen !== true);
+      links.set(a.id, f ? { id: f.id, schluessel: String(f.werte.schluessel), neu: false } : { id: neueKennung(), schluessel: neuerSchluessel(), neu: true });
+    }
+    if (!t.text.includes('{link}')) t.text = t.text.replace(/\n\nMit freundlichen Grüßen/, `\n\nIhr Angebot können Sie direkt online abgeben – der Link gilt nur für Sie${lw.abgabe ? `, bis zur Angebotsabgabe am ${datumText(lw.abgabe)}` : ''}:\n{link}\n\nMit freundlichen Grüßen`);
+  }
   mailSchreiben({ titel: nur?.length === 1 ? `${LAEUFE[lauf].titel}: ${name(nur[0]!.werte.bieter)}` : LAEUFE[lauf].titel, projekt: String(l.werte.projekt ?? '') || undefined, betreff: t.betreff, text: t.text,
     ids: (nur ?? b).map((a) => String(a.werte.bieter)), vorab: (nur ?? vorab(lauf, b)).map((a) => String(a.werte.bieter)),
     an: (k) => { const a = von(k); return a ? adresseVon(a) : undefined; }, anrede: (k) => { const a = von(k); return a ? anredeVonAngebot(a) : undefined; },
@@ -497,8 +509,14 @@ export function versandOeffnen(l: Zeile, lauf: Lauf, nur?: Zeile[]): void {
     merken: darf('lv', 'schreiben') ? { titel: 'Text für dieses LV merken', tun: (bt, tx) => [{ objekt: 'lv', art: 'aendern', objektId: l.id, werte: { versand_texte: textMerken(lauf, l.werte, pw, bw, bt, tx) } }] } : undefined,
     anhaenge: LAEUFE[lauf].unterlagen ? lvAnhaenge(l) : undefined,
     quelle: (k) => `angebot|${von(k)?.id ?? ''}`,
-    dazu: lauf === 'versand' ? (ks) => b.filter((a) => ks.includes(String(a.werte.bieter)) && !a.werte.angeschrieben)
-      .map((a) => ({ objekt: 'angebot', art: 'aendern' as const, objektId: a.id, werte: { angeschrieben: heute() } })) : undefined });
+    platzhalter: online ? (k) => { const a = von(k), x = a ? links.get(a.id) : undefined; return { link: x ? partnerLink(x.schluessel) : '' }; } : undefined,
+    dazu: (ks) => [
+      ...(lauf === 'versand' ? b.filter((a) => ks.includes(String(a.werte.bieter)) && !a.werte.angeschrieben).map((a) => ({ objekt: 'angebot', art: 'aendern' as const, objektId: a.id, werte: { angeschrieben: heute() } })) : []),
+      // die Links der angeschriebenen Firmen, die noch keinen haben (Nachrichten und Dateien an das Büro: für Fragen und die unterschriebene Seite)
+      ...b.filter((a) => ks.includes(String(a.werte.bieter)) && links.get(a.id)?.neu).map((a) => ({ objekt: 'freigabe', art: 'anlegen' as const, objektId: links.get(a.id)!.id, werte: {
+        projekt: String(l.werte.projekt), name: name(a.werte.bieter), kontakt: String(a.werte.bieter), inhalt: 'angebot', ziel: a.id, stand: null, optionen: null,
+        gueltig_bis: lw.abgabe ? String(lw.abgabe).slice(0, 10) : null, zurueckgezogen: false, nachrichten: true, hochladen: true, schluessel: links.get(a.id)!.schluessel, erstellt: new Date().toISOString() } })),
+    ] });
 }
 
 /** Wie bisher beim Entfernen einer schon angeschriebenen Firma: „Bitte nicht beachten“ über den Mail-Dialog (nichts automatisch). */

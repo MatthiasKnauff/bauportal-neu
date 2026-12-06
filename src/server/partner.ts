@@ -29,6 +29,7 @@ import { Dienstfehler, ordnerDesProjekts, originalLesen, vorschauAusAblage, type
 import { formteile, grenzeAus } from '../kern/mehrteilig';
 import { logoDaten } from './buerodatei';
 import { DATEI_GRENZE, heuteGeschickt, type Eingangsstelle } from './partnereingang';
+import { angebotHtml, angebotLage, entwurfAusFormular, entwurfAusGaeb, entwurfSpeichern, fehlt, quittungHtml, type Entwurf } from './partnerangebot';
 
 import { datumText as datum, heuteIso } from '../kern/datum';
 import { endungVon as endung } from '../kern/ablageordner';
@@ -110,6 +111,7 @@ section.buero{max-width:760px;margin:26px 0 0;padding:14px 16px;background:#fff;
 section.buero form{display:flex;flex-direction:column;gap:8px;margin:0 0 14px}section.buero textarea,section.buero input[type=text]{font:inherit;min-height:90px;padding:8px;border:1px solid #cfcfc8;border-radius:8px}
 section.buero button{align-self:flex-start;font:inherit;padding:7px 16px;border:1px solid #2f6f4f;border-radius:999px;background:#2f6f4f;color:#fff;cursor:pointer}
 section.buero ul{margin:4px 0 0;padding-left:18px;color:#444}.ok{color:#2f6f4f;font-weight:600}.fehler{color:#a33;font-weight:600}
+table.lv td{vertical-align:top}table.lv summary{font-weight:400;margin:0}table.lv tr.titel td{background:#f3f3f0}table.lv tr.rot td{background:#fbebeb}input.z{width:96px;text-align:right;font:inherit;padding:4px 6px;border:1px solid #cfcfc8;border-radius:6px}input.e{width:60px;font:inherit;padding:4px 6px;border:1px solid #cfcfc8;border-radius:6px}table.lv input[type=text]:not(.z){width:100%;font:inherit;padding:4px 6px;border:1px solid #cfcfc8;border-radius:6px;box-sizing:border-box}.kond{display:flex;gap:16px;flex-wrap:wrap}.summe{font-size:16px}.knoepfe button,form.gaeb button,button.zweit{font:inherit;padding:8px 16px;border:1px solid #2f6f4f;border-radius:999px;background:#2f6f4f;color:#fff;cursor:pointer}button.zweit{background:#fff;color:#2f6f4f}textarea#pa-bem{display:block;width:100%;max-width:760px;min-height:70px;font:inherit;padding:8px;border:1px solid #cfcfc8;border-radius:8px;box-sizing:border-box}
 @media (max-width:760px){.nur-gross{display:none}}@media (min-width:761px){.nur-klein{display:none}}</style></head><body>${innen}</body></html>`;
 
 const kurzTag = (iso: string) => `${['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][new Date(`${iso}T12:00:00`).getDay()]} ${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
@@ -140,7 +142,7 @@ const INHALTSART: Record<string, string> = { pdf: 'application/pdf', jpg: 'image
 /** Die i-te freigegebene Datei – nur, was die Freigabe nennt, nur aus dem Projektordner. */
 async function dateiDer(db: Db, register: Modulregister, s: string, i: string) {
   const g = await freigabeZu(db, register, s);
-  if (!g || g.f.inhalt === 'bauzeitenplan' || g.f.inhalt === 'gebaeude' || g.f.inhalt === 'kosten' || g.f.inhalt === 'tagesbericht' || !/^\d{1,4}$/.test(i)) return null;
+  if (!g || !(g.f.inhalt === 'plaene' || g.f.inhalt === 'dokumente') || !/^\d{1,4}$/.test(i)) return null;
   const d = freigabeDateien(g.f)[Number(i)];
   return d ? { g, d } : null;
 }
@@ -154,6 +156,8 @@ export interface Partnerdateien {
   netz(version: string): string | null;
   /** der Bauzeitenplan einer Freigabe als PDF (html: die Seite, wie sie gerade aussieht) */
   planPdf(freigabe: string, html: string): Promise<Buffer>;
+  /** eine Druckseite als PDF (Quittung des Online-Angebots) */
+  pdf(html: string): Promise<Buffer>;
 }
 const KEIN_ORDNER = 'Für dieses Projekt ist kein Projektordner eingetragen';
 export function dateienAusDerAblage(db: Db): Partnerdateien {
@@ -163,6 +167,7 @@ export function dateienAusDerAblage(db: Db): Partnerdateien {
     vorschau: async (_projekt, projektdaten, pfad) => vorschauAusAblage(db, await ordner(projektdaten), pfad, 400),
     netz: (version) => (existsSync(netzDatei(version)) ? netzDatei(version) : null),
     planPdf: (_freigabe, html) => pdfAus(html),
+    pdf: (html) => pdfAus(html),
   };
 }
 
@@ -232,6 +237,50 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
       if (!(await e.eingang({ art: 'datei', freigabe: g.id, name: d.name!, text }, d.daten))) return zurueck(reply, s, 'fehler');
       return zurueck(reply, s, 'datei');
     });
+  });
+  // Online-Angebot: speichern, „Jetzt bin ich fertig“, um Verlängerung bitten, GAEB-Datei einlesen – jeder Stand wird ein Eingang
+  app.register(async (inner) => {
+    inner.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string', bodyLimit: 2 * 1024 * 1024 }, (_req, body, fertig) => fertig(null, new URLSearchParams(String(body))));
+    inner.addContentTypeParser('multipart/form-data', { parseAs: 'buffer', bodyLimit: 20 * 1024 * 1024 }, (_req, body, fertig) => fertig(null, body));
+    const hin = (reply: FastifyReply, s: string, m: string) => reply.code(303).header('location', `/partner/${encodeURIComponent(s)}?m=${encodeURIComponent(m)}`).send();
+    const lage = async (s: string) => { const g = await freigabeZu(db, register, s); if (!g || g.f.inhalt !== 'angebot') return null; const l = await angebotLage(db, register, g); return l ? { g, l } : null; };
+    const melden = async (g: Gefunden, e2: Entwurf) => { await entwurfSpeichern(db, g.id, e2); await e.eingang({ art: 'angebot', freigabe: g.id, daten: e2 as unknown as Record<string, unknown> }); };
+    inner.post('/partner/:s/angebot', async (req, reply) => {
+      const s = (req.params as { s: string }).s, x = await lage(s);
+      if (!x) return antwort(reply, 404, UNGUELTIG);
+      const b = req.body instanceof URLSearchParams ? req.body : new URLSearchParams(), aktion = b.get('aktion') ?? 'speichern';
+      if (aktion === 'verlaengerung') { await e.eingang({ art: 'verlaengerung', freigabe: x.g.id }); return hin(reply, s, 'verlaengerung'); }
+      if (x.l.entwurf.fertig) return hin(reply, s, 'zu');
+      const neu = { ...entwurfAusFormular(x.l, b), geaendert: new Date().toISOString() };
+      if (aktion === 'fertig') {
+        if (fehlt({ ...x.l, entwurf: neu }).length) { await melden(x.g, neu); return hin(reply, s, 'fehlt'); }
+        neu.fertig = new Date().toISOString();
+      }
+      await melden(x.g, neu);
+      return hin(reply, s, aktion === 'fertig' ? 'fertig' : 'gespeichert');
+    });
+    inner.post('/partner/:s/angebot/gaeb', async (req, reply) => {
+      const s = (req.params as { s: string }).s, x = await lage(s);
+      if (!x) return antwort(reply, 404, UNGUELTIG);
+      if (x.l.entwurf.fertig) return hin(reply, s, 'zu');
+      const grenze = grenzeAus(req.headers['content-type']), T = grenze && Buffer.isBuffer(req.body) ? formteile(req.body, grenze) : [];
+      const d = T.find((t) => t.feld === 'datei' && t.name);
+      if (!d || !d.daten.length) return hin(reply, s, 'gaeb_fehler');
+      try {
+        const r = entwurfAusGaeb(x.l, d.daten);
+        if (!r.treffer) return hin(reply, s, 'gaeb_leer');
+        await melden(x.g, { ...r.entwurf, geaendert: new Date().toISOString() });
+        return hin(reply, s, 'gaeb');
+      } catch { return hin(reply, s, 'gaeb_fehler'); }
+    });
+  });
+  app.get('/partner/:s/quittung', async (req, reply) => {
+    const g = await freigabeZu(db, register, (req.params as { s: string }).s);
+    const l = g && g.f.inhalt === 'angebot' ? await angebotLage(db, register, g) : null;
+    if (!g || !l) return antwort(reply, 404, UNGUELTIG);
+    const pdf = await e.dateien.pdf(quittungHtml(l, String(g.f.name ?? ''), g.buero));
+    const name = `Angebot ${String(l.lv.nummer ?? '')} ${String(l.lv.name ?? '')} ${heuteIso()}.pdf`.replace(/[\\/:*?"<>|]+/g, '-');
+    return reply.header('content-type', 'application/pdf').header('cache-control', 'no-store').header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(name)}`).send(pdf);
   });
   // Pläne zum Scribbeln (Stufe 3): eine eigene kleine Seite (ui: partner.html) mit dem PDF und der Skizze – Striche der Partner:in
   // tragen die Freigabe als Absender; sie sieht auch die Striche des Büros auf diesem Plan.
@@ -318,6 +367,11 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
       const fotos = k?.fotos?.length ? `<h3>Fotos</h3><div class="dateien">${k.fotos.map((f) => `<div class="datei"><div class="bild"><img src="/partner/${s}/foto/${sicher(f.id)}" alt="" loading="lazy"></div>${f.text ? `<b>${sicher(f.text)}</b>` : ''}</div>`).join('')}</div>` : '';
       return antwort(reply, 200, seite(`${was} ${g.projektName}`, `${kopf}<main><h2>${sicher(k?.titel || was)}</h2>${k?.unter ? `<p>${sicher(k.unter)}</p>` : ''}
         ${k?.tabellen.length ? k.tabellen.map(tab).join('') : fotos ? '' : '<p>Nichts freigegeben.</p>'}${fotos}<p class="h">Stand vom ${datum(String(g.f.erstellt ?? '').slice(0, 10))} – spätere Änderungen sind hier nicht enthalten.</p>${buero}</main>`));
+    }
+    if (g.f.inhalt === 'angebot') {   // Online-Angebot: Preise eintragen, GAEB einlesen, Quittung, „Jetzt bin ich fertig“
+      const l = await angebotLage(db, register, g);
+      if (!l) return antwort(reply, 404, UNGUELTIG);
+      return antwort(reply, 200, seite(`Angebot ${g.projektName}`, `${kopf}<main>${angebotHtml(l, s, g.f, String((req.query as { m?: string }).m ?? ''))}${buero}</main>`));
     }
     if (g.f.inhalt === 'gebaeude') {   // Gebäude: die Geschosse und die 3D-Ansicht (eigene kleine Seite, wie das Einzeichnen)
       const v = await gebaeudeVersion(db, g);

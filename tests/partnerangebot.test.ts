@@ -1,0 +1,49 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { entwurfAusFormular, entwurfAusGaeb, fehlt, pflicht, summe, zahlAus, type Lage } from '../src/server/partnerangebot';
+import { gaebSchreiben } from '../src/module/ava/gaeb';
+
+const lage = (bedarf = 'lv', zusatz = false): Lage => ({
+  lv: { nummer: '01', name: 'Dach' }, lvId: 'l', angebot: 'a',
+  positionen: [
+    { id: 't', w: { oz: '01', art: 'titel', kurztext: 'Dach' } },
+    { id: 'n', w: { oz: '01.0010', art: 'normal', kurztext: 'Ziegel', menge: 120, einheit: 'm2', kennung: 'K1' } },
+    { id: 'b', w: { oz: '01.0020', art: 'bedarf', kurztext: 'Lattung tauschen', menge: 10, einheit: 'm2', mit_gp: false } },
+    { id: 'p', w: { oz: '01.0030', art: 'pauschal', kurztext: 'Gerüst', menge: 1, einheit: 'psch' } },
+  ],
+  einstellung: { aendern: 'fertig', bedarf, zusatz, oeffentlich: false },
+  entwurf: { ep: {}, angaben: {}, zusatz: [], nachlass: null, skonto: null, skonto_tage: null, bemerkung: '', fertig: null, geaendert: null },
+});
+
+test('Online-Angebot: Zahlen wie eingegeben (1.234,56 und 1234.56)', () => {
+  assert.equal(zahlAus('1.234,56'), 1234.56); assert.equal(zahlAus('1234.56'), 1234.56); assert.equal(zahlAus('1.500'), 1500); assert.equal(zahlAus('12,5'), 12.5); assert.equal(zahlAus(' '), null); assert.equal(zahlAus('abc'), null);
+});
+
+test('Online-Angebot: Bedarfspositionen Pflicht wie im LV, nie oder immer', () => {
+  const l = lage(), b = l.positionen[2]!;
+  assert.equal(pflicht(b, 'lv'), false); assert.equal(pflicht({ w: { ...b.w, mit_gp: true } }, 'lv'), true);
+  assert.equal(pflicht(b, 'immer'), true); assert.equal(pflicht({ w: { ...b.w, mit_gp: true } }, 'nie'), false);
+  assert.equal(pflicht(l.positionen[1]!, 'nie'), true);
+});
+
+test('Online-Angebot: Formular, fehlende Pflichtpreise, Summe mit Nachlass, zusätzliche Positionen nur wenn erlaubt', () => {
+  const l = lage('lv', true);
+  const f = new URLSearchParams({ ep_n: '25,00', ep_p: '1.500', ep_b: '', ag_n: 'Braas', nachlass: '2', zk_0: 'Schneefang', zm_0: '12', ze_0: 'm', zp_0: '30' });
+  const e = entwurfAusFormular(l, f);
+  assert.deepEqual(e.ep, { n: 25, p: 1500, b: null }); assert.equal(e.angaben.n, 'Braas'); assert.equal(e.zusatz.length, 1);
+  assert.deepEqual(fehlt({ ...l, entwurf: e }), []);
+  assert.deepEqual(summe({ ...l, entwurf: e }), { netto: 120 * 25 + 1500 + 12 * 30, nachNachlass: Math.round((120 * 25 + 1500 + 360) * 0.98 * 100) / 100 });
+  assert.equal(entwurfAusFormular(lage('lv', false), f).zusatz.length, 0, 'ohne Erlaubnis keine zusätzlichen Positionen');
+  assert.deepEqual(fehlt({ ...l, entwurf: { ...e, ep: { n: 25 } } }), ['01.0030']);
+});
+
+test('Online-Angebot: Preise aus der GAEB-Datei der Bieter:in (X84) – über OZ', () => {
+  const l = lage();
+  const x84 = gaebSchreiben({ projekt: 'P', name: 'Dach', nummer: '01' }, [
+    { oz: '01', art: 'titel', kurztext: 'Dach', langtext: '', menge: null, einheit: '', ep: null },
+    { oz: '01.0010', art: 'normal', kurztext: 'Ziegel', langtext: '', menge: 120, einheit: 'm2', ep: null },
+    { oz: '01.0030', art: 'pauschal', kurztext: 'Gerüst', langtext: '', menge: 1, einheit: 'psch', ep: null },
+  ], '84', (oz) => (oz === '01.0010' ? 27.4 : oz === '01.0030' ? 1800 : null));
+  const r = entwurfAusGaeb(l, new TextEncoder().encode(x84));
+  assert.equal(r.treffer, 2); assert.equal(r.entwurf.ep.n, 27.4); assert.equal(r.entwurf.ep.p, 1800);
+});

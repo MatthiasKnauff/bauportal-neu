@@ -1,0 +1,84 @@
+// Online-Angebot im Partnerportal (Entscheidung 06.12.2026): Link je Bieter:in (Freigabe „angebot“), Preise eintragen, speichern,
+// Pflichtpositionen vor „Fertig“, zusätzliche Positionen, „Jetzt bin ich fertig“ sperrt, Verlängerung (eine Woche automatisch, dann der
+// Bauleiter), Preise am Angebot im Bauportal; öffentliche Ausschreibung: erst ab der Eröffnung. Läuft nach f2.mjs
+import { chromium } from 'playwright';
+const B = 'http://localhost:8000';
+const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
+const a = await (await br.newContext({ viewport: { width: 1500, height: 950 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.st-raster').waitFor();
+const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
+const bef = (objekt, art, objektId, werte) => a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt, art, objektId, werte }] } });
+const p = (await S()).projekt.find((x) => /Musterprojekt/.test(x.werte.name));
+
+// LV mit Titel, Position, Bedarfsposition (ohne GP), Pauschale – Online-Angebot mit zusätzlichen Positionen
+const lv = crypto.randomUUID(), firma = crypto.randomUUID(), ang = crypto.randomUUID(), fid = crypto.randomUUID(), s = crypto.randomUUID().replace(/-/g, '');
+await bef('lv', 'anlegen', lv, { projekt: p.id, name: 'Dachdeckung', online_angebot: true, online_zusatz: true, online_bedarf: 'lv', online_aendern: 'fertig', vergabeart: 'Preisanfrage (privat)', abgabe: '2099-01-29' });
+const pos = {}; let r = 0;
+for (const [k, w] of [['t', { oz: '01', art: 'titel', kurztext: 'Dach' }], ['n', { oz: '01.0010', art: 'normal', kurztext: 'Dachziegel verlegen', menge: 120, einheit: 'm2' }],
+  ['b', { oz: '01.0020', art: 'bedarf', kurztext: 'Lattung tauschen', menge: 10, einheit: 'm2' }], ['p', { oz: '01.0030', art: 'pauschal', kurztext: 'Gerüst stellen', menge: 1, einheit: 'psch' }]]) {
+  pos[k] = crypto.randomUUID(); await bef('lv_position', 'anlegen', pos[k], { projekt: p.id, lv, reihe: ++r, ...w });
+}
+await bef('kontakt', 'anlegen', firma, { art: 'firma', name: 'Dach Meier GmbH', email: 'dach@example.org' });
+await bef('angebot', 'anlegen', ang, { projekt: p.id, lv, bieter: firma });
+await bef('freigabe', 'anlegen', fid, { projekt: p.id, name: 'Dach Meier GmbH', kontakt: firma, inhalt: 'angebot', ziel: ang, gueltig_bis: '2099-01-29', zurueckgezogen: false, nachrichten: true, hochladen: true, schluessel: s, erstellt: new Date().toISOString() });
+
+const g = await (await br.newContext()).newPage(); g.on('pageerror', (e) => fehler.push(e.message));
+await g.goto(`${B}/partner/${s}`);
+const text = async () => g.locator('main').innerText();
+ok(/Angebot: .*Dachdeckung/.test(await text()) && /Abgabe bis 29\.01\.2099/.test(await text()), 'Seite des Online-Angebots mit Frist');
+ok(await g.getByLabel('Einheitspreis 01.0010').count() === 1 && await g.getByLabel('Einheitspreis 01.0020').count() === 1, 'Preisfelder je Position (auch Bedarf)');
+
+// speichern: Preise kommen ans Angebot im Bauportal
+await g.getByLabel('Einheitspreis 01.0010').fill('25,40');
+await g.getByRole('button', { name: 'Speichern' }).click();
+ok(/Gespeichert/.test(await text()), 'gespeichert');
+let preise = (await S()).angebot_preis.filter((x) => x.werte.angebot === ang);
+ok(preise.length === 1 && preise[0].werte.ep === 25.4, 'Preis am Angebot im Bauportal');
+ok(/in Arbeit/.test(String((await S()).angebot.find((x) => x.id === ang)?.werte.online ?? '')), 'Angebot im Bauportal: „in Arbeit“');
+
+// fertig ohne Pauschale: geht nicht, Zeile rot
+await g.getByRole('button', { name: /Jetzt bin ich fertig/ }).click();
+ok(/es fehlen Preise/.test(await text()) && await g.locator('tr.rot').count() === 1, 'Pflichtposition fehlt: nicht abgegeben, rot');
+
+// zusätzliche Position, Nachlass, dann fertig
+await g.getByLabel('Einheitspreis 01.0030').fill('1.500');
+await g.getByLabel('Kurztext zusätzliche Position 1').fill('Schneefanggitter'); await g.getByLabel('Menge', { exact: true }).first().fill('12'); await g.getByLabel('Einheit', { exact: true }).first().fill('m'); await g.getByLabel('EP', { exact: true }).first().fill('30');
+await g.getByLabel('Nachlass in %').fill('2');
+ok(/Summe netto/.test(await text()), 'Summe steht da');
+await g.getByRole('button', { name: /Jetzt bin ich fertig/ }).click();
+ok(/ist abgegeben/.test(await text()) && await g.getByLabel('Einheitspreis 01.0010').count() === 0, 'abgegeben: nur noch lesen');
+ok(/Schneefanggitter/.test(await text()) && /4\.908,00/.test(await text()), 'zusätzliche Position und Summe (120 × 25,40 + 1.500 + 12 × 30)');
+const an = (await S()).angebot.find((x) => x.id === ang)?.werte;
+ok(/abgegeben am/.test(String(an?.online ?? '')) && !!an?.eingang && an?.nachlass === 2, 'Bauportal: abgegeben, Eingang, Nachlass');
+ok(/Schneefanggitter/.test(String(an?.online_zusatz ?? '')), 'Bauportal: zusätzliche Position am Angebot');
+preise = (await S()).angebot_preis.filter((x) => x.werte.angebot === ang);
+ok(preise.length === 2, 'Bauportal: zwei Preise (Bedarf ohne Preis bleibt leer)');
+const nochmal = await g.request.post(`${B}/partner/${s}/angebot`, { form: { aktion: 'speichern', [`ep_${pos.n}`]: '1' }, maxRedirects: 0 });
+ok(/m=zu/.test(nochmal.headers().location ?? ''), 'nach „Fertig“ nimmt die Seite nichts mehr an');
+
+// Quittung als PDF
+const q = await g.request.get(`${B}/partner/${s}/quittung`);
+ok(q.status() === 200 && /pdf/.test(q.headers()['content-type'] ?? ''), 'PDF-Quittung');
+
+// Verlängerung: die erste eine Woche automatisch, die zweite geht an den Bauleiter
+const lv2 = crypto.randomUUID(), ang2 = crypto.randomUUID(), fid2 = crypto.randomUUID(), s2 = crypto.randomUUID().replace(/-/g, '');
+await bef('lv', 'anlegen', lv2, { projekt: p.id, name: 'Rohbau', online_angebot: true, vergabeart: 'Öffentliche Ausschreibung', eroeffnung: '2099-02-01', abgabe: '2099-01-29' });
+const p2 = crypto.randomUUID(); await bef('lv_position', 'anlegen', p2, { projekt: p.id, lv: lv2, reihe: 1, oz: '01', art: 'normal', kurztext: 'Mauerwerk', menge: 50, einheit: 'm2' });
+await bef('angebot', 'anlegen', ang2, { projekt: p.id, lv: lv2, bieter: firma });
+await bef('freigabe', 'anlegen', fid2, { projekt: p.id, name: 'Dach Meier GmbH', kontakt: firma, inhalt: 'angebot', ziel: ang2, gueltig_bis: '2099-01-29', zurueckgezogen: false, nachrichten: true, hochladen: true, schluessel: s2, erstellt: new Date().toISOString() });
+await g.goto(`${B}/partner/${s2}`);
+await g.getByRole('button', { name: 'Um Verlängerung bitten' }).click();
+ok(/Verlängerung ist angekommen/.test(await text()) && /Abgabe bis 05\.02\.2099/.test(await text()), 'erste Verlängerung: eine Woche automatisch');
+await g.getByRole('button', { name: 'Um Verlängerung bitten' }).click();
+ok((await S()).aufgabe.some((x) => /bittet um weitere Verlängerung/.test(String(x.werte.titel ?? ''))) && /Abgabe bis 05\.02\.2099/.test(await text()), 'zweite Verlängerung: To-do für den Bauleiter, Frist bleibt');
+
+// öffentliche Ausschreibung: das Büro sieht den Preis erst ab der Eröffnung
+await g.getByLabel('Einheitspreis 01').fill('88'); await g.getByRole('button', { name: /Jetzt bin ich fertig/ }).click();
+ok(/ist abgegeben/.test(await text()), 'öffentlich: abgegeben');
+ok(!(await S()).angebot_preis.some((x) => x.werte.angebot === ang2), 'öffentlich: vor der Eröffnung kein Preis im Bauportal');
+await bef('lv', 'aendern', lv2, { eroeffnung: new Date().toISOString().slice(0, 10) });
+await a.request.post(B + '/api/partner/abgleich', { data: {} });
+ok((await S()).angebot_preis.some((x) => x.werte.angebot === ang2 && x.werte.ep === 88), 'öffentlich: ab der Eröffnung ist der Preis da');
+ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
+await br.close();
