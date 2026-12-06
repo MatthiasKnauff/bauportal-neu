@@ -79,6 +79,21 @@ export function AusDemBautagebuch(p: { z: Zeile }) {
   );
 }
 
+/** Unter der Frist einer Mängelrüge (wie bisher „Frist in die Mängel eintragen“): die Frist bei den übernommenen Mängeln im Bautagebuch
+ *  setzen – ein Schritt, nur wo sie noch anders ist. */
+export function FristInDieMaengel(p: { z: Zeile }) {
+  const anders = () => {
+    const f = p.z.werte.frist; if (!f || !RUEGEN.includes(String(p.z.werte.art))) return [];
+    return String(p.z.werte.maengel ?? '').split(',').map((id) => sicht.bericht_eintrag?.[id]).filter((e): e is Zeile => !!e && !e.geloescht && e.werte.frist !== f);
+  };
+  const eintragen = () => ausfuehrenMehrere(anders().map((e) => ({ objekt: 'bericht_eintrag', art: 'aendern' as const, objektId: e.id, werte: { frist: p.z.werte.frist ?? null } })), 'Frist in die Mängel eintragen');
+  return (
+    <Show when={darf('bericht_eintrag', 'schreiben') && anders().length}>
+      <button type="button" class="knopf klein" onClick={eintragen}>Frist bei {anders().length === 1 ? 'dem Mangel' : `den ${anders().length} Mängeln`} im Bautagebuch eintragen</button>
+    </Show>
+  );
+}
+
 // „Neu …“ wie bisher: was angelegt werden soll, in Gruppen
 const NEU: { gruppe: string; wahl: { k: string; zeichen: string; titel: string; text: string }[] }[] = [
   { gruppe: 'Nachrichten & Vorgänge', wahl: [

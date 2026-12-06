@@ -43,6 +43,12 @@ await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.random
 await a.waitForTimeout(800);
 await k.getByRole('button', { name: /Offene Mängel der Firma aus dem Bautagebuch übernehmen/ }).click(); await a.waitForTimeout(500);
 ok(((await S()).postvorgang.find((x) => x.id === r4.id).werte.text ?? '').includes(firma.werte.text), 'offene Mängel der Firma in den Sachverhalt übernommen');
+// wie bisher: die Rüge merkt sich die Mängel (Fotos als Anlage) und trägt ihre Frist auf Knopfdruck bei den Mängeln ein
+{ const r = (await S()).postvorgang.find((x) => x.id === r4.id);
+  ok(String(r.werte.maengel ?? '').split(',').includes(firma.id), 'Rüge merkt sich die übernommenen Mängel');
+  await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'postvorgang', art: 'aendern', objektId: r4.id, werte: { frist: '2027-01-15' } }] } }); await a.waitForTimeout(800);
+  await k.getByRole('button', { name: /Frist bei .* im Bautagebuch eintragen/ }).click(); await a.waitForTimeout(500);
+  ok(((await S()).bericht_eintrag ?? []).find((x) => x.id === firma.id)?.werte.frist === '2027-01-15' && await k.getByRole('button', { name: /Frist bei .* im Bautagebuch eintragen/ }).count() === 0, 'Frist der Rüge bei den Mängeln eingetragen'); }
 await k.getByRole('checkbox', { name: /Kündigungsandrohung/ }).uncheck().catch(async () => { await k.getByLabel(/Kündigungsandrohung/).click(); }); await a.waitForTimeout(400);
 ok(await k.getByRole('button', { name: /Satz zur Art einsetzen/ }).count() === 1, 'ohne Kündigungsandrohung: neuer Satz zum Einsetzen');
 // Verlauf: Vorgänge und Rügen (und gesendete Nachrichten) in einer Liste, nach Art, als CSV

@@ -17,7 +17,7 @@ import { aufbauPreis, teileLesen } from '../module/gebaeudemodell/baukasten';
 import { positionenZu } from './positionen';
 import { faktorVon, loehne } from './umrechnung';
 import { VerrechnungsloehneKnopf } from './verrechnungsloehne';
-import { EinleitungDerArt, AusDemBautagebuch, setNeuWahlOffen, PostVerlauf, VorgangSchriftverkehr, vorgangVorgabe } from './post';
+import { EinleitungDerArt, AusDemBautagebuch, FristInDieMaengel, setNeuWahlOffen, PostVerlauf, VorgangSchriftverkehr, vorgangVorgabe } from './post';
 import { AllesOffen, FristKnoepfe, OffenDetails, OffenSuche, offenGewaehlt } from './allesoffen';
 import { WikiPruefung, WikiTitel } from './wiki';
 import { HandyGeraete } from './handy';
@@ -532,7 +532,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
   // Wiki: Prüfung unter der Karte, „zu prüfen“ vor dem Titel in der Liste
   wiki_eintrag: { kartenZusatz: (z) => <WikiPruefung z={z} />, zelle: (f, z) => (f.name === 'titel' ? <WikiTitel z={z} /> : undefined),
     neuVorgabe: () => ({ von: ich().id, am: heuteIso() }) },
-  postvorgang: { neuVorgabe: () => vorgangVorgabe(), ohneNeu: true, kartenZusatz: (z) => <VorgangSchriftverkehr z={z} />, kartenEinschub: { einleitung: (z) => <EinleitungDerArt z={z} />, text: (z) => <AusDemBautagebuch z={z} /> },
+  postvorgang: { neuVorgabe: () => vorgangVorgabe(), ohneNeu: true, kartenZusatz: (z) => <VorgangSchriftverkehr z={z} />, kartenEinschub: { einleitung: (z) => <EinleitungDerArt z={z} />, text: (z) => <AusDemBautagebuch z={z} />, frist: (z) => <FristInDieMaengel z={z} /> },
     knoepfe: (f) => (darf('postvorgang', 'schreiben') && f.projekt ? [{ titel: 'Neu …', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => setNeuWahlOffen(String(f.projekt)) }] : []) },
   besprechung: { kartenOben: (z) => <BesprechungAbgleich z={z} />, kartenEinschub: { [GRUNDLAGEN[GRUNDLAGEN.length - 1]![0]]: (z) => <GrundlagenMerken z={z} /> } },
   rechnung: { kartenZusatz: (z) => <RechnungLeiter rechnung={z} />,
