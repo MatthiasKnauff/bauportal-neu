@@ -33,6 +33,17 @@ ok(!!a.d.fehler && /Anmeldung|Kennwort|verweigert|nicht erreichbar/.test(a.d.feh
 await ruf('/api/sicherung/kennwort', { kennwort: 'geheim-geheim' });
 a = await ruf('/api/sicherung/aussen', {});
 ok(!a.d.fehler && existsSync(`${SMB}/NAS/Sicherung/${name}`), 'eigene Freigabe mit eigenem Kennwort');
+// Dateien, die nur im Bauportal liegen: mit außer Haus gespiegelt und nach einem Ausfall (hier: neuer Start ohne sie) zurückgeholt
+{ const pid = randomUUID(), datei = `${DATEN}/originale/${pid}/0123456789abcdef-Notiz.pdf`;
+  mkdirSync(`${DATEN}/originale/${pid}`, { recursive: true }); writeFileSync(datei, '%PDF-1.4 Notiz');
+  a = await ruf('/api/sicherung/aussen', {});
+  const dort = `${SMB}/NAS/Sicherung/Dateien des Bauportals/${pid}/0123456789abcdef-Notiz.pdf`;
+  ok(!a.d.fehler && existsSync(dort) && readFileSync(dort, 'utf8') === '%PDF-1.4 Notiz', 'Dateien des Bauportals außer Haus gespiegelt' + (a.d.fehler ? ': ' + a.d.fehler : ''));
+  rmSync(datei);
+  const { execSync } = await import('node:child_process');
+  execSync("pkill -f '^node dist/server.mjs'; sleep 1"); execSync(`cd ${readFileSync('/tmp/pruef/bp_repo.txt', 'utf8').trim()} && ${readFileSync('/tmp/pruef/frisch.sh', 'utf8').split('\n')[8]}`);
+  await new Promise((r) => setTimeout(r, 6000));
+  ok(existsSync(datei) && readFileSync(datei, 'utf8') === '%PDF-1.4 Notiz', 'nach dem Neustart: fehlende Datei von außer Haus zurückgeholt'); }
 // Zurückspielen von außer Haus (wie bisher): die Liste dort, die Sicherung wird ins Haus geholt und für den Container der Datenbank bereitgelegt
 { const l = await ruf('/api/sicherung/aussen/liste');
   ok(l.status === 200 && l.d.liste.some((x) => x.name === name && x.groesse === 300_005), 'Sicherungen außer Haus: ' + l.d.liste.map((x) => x.name).join(', '));

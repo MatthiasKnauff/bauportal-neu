@@ -7,16 +7,16 @@
 // über den Dateidienst als Strom; dort bleiben die letzten 14 (einstellbar). Der Testserver legt nichts ab (er liest die Ablage nur).
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { pipeline } from 'node:stream/promises';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { nurAdmin, pruefeBereich } from './bereich';
 import { Ablehnung } from './protokoll';
 import type { Db } from './db';
-import { dienst, geheimnisLesen, geheimnisSetzen, zugang, type Zugang } from './ablage';
+import { Dienstfehler, dienst, geheimnisLesen, geheimnisSetzen, zugang, type Zugang } from './ablage';
 import { SICHERUNGSZIEL_ID } from '../module/verwaltung/beipackzettel';
-import { Eingabefehler } from '../kern/modell';
+import { Eingabefehler, KENNUNG } from '../kern/modell';
 
 export const ORDNER = () => join(process.env.DATEN_PFAD ?? '/data', 'sicherung');
 /** auto: nachts · manuell: „Jetzt sichern“ · vor: vor dem Zurückspielen (wie bisher „vor-wiederherstellung“, die letzten 10 bleiben) */
@@ -79,19 +79,68 @@ export async function aussen(db: Db, umgebung: string, wie: 'lesen' | 'neu' | 'i
   try { zl = await ziel(db); } catch (err) { return { an: true, ...vorher, fehler: (err as Error).message, ziel: '', testserver }; }
   if (!zl) return { an: false, ...vorher, ziel: '', testserver };
   const neueste = (await stand(ordner)).liste.find((x) => x.art !== 'vor');   // die vor dem Zurückspielen bleibt im Haus
-  if (wie === 'lesen' || testserver || !neueste || (wie === 'neu' && vorher.name === neueste.name && !vorher.fehler)) return { an: true, ...vorher, ziel: zl.text, testserver };
-  let fehler = '';
-  try {
-    const q = new URLSearchParams({ pfad: zl.ordner, name: neueste.name, behalten: String(zl.behalten) });
-    const r = await fetch(`${process.env.DATEIDIENST_URL ?? 'http://dateidienst:8000'}/sicherung/ablegen?${q}`, {
-      method: 'POST', duplex: 'half', body: Readable.toWeb(createReadStream(join(ordner, neueste.name))) as ReadableStream, signal: AbortSignal.timeout(3 * 3600_000),
-      headers: { 'content-type': 'application/octet-stream', 'x-schluessel': process.env.DIENST_SCHLUESSEL ?? '', 'x-zugang': Buffer.from(JSON.stringify(zl.z)).toString('base64') },
-    } as RequestInit);
-    if (!r.ok) fehler = ((await r.json().catch(() => ({}))) as { fehler?: string }).fehler ?? `Dateidienst meldet Fehler ${r.status}`;
-  } catch (err) { fehler = `Der Dateidienst antwortet nicht (${(err as Error).message})`; }
-  const w = fehler ? { ...vorher, fehler } : { name: neueste.name, zeit: new Date().toISOString(), fehler: '' };
-  await merke(db, w);
+  if (wie === 'lesen' || testserver) return { an: true, ...vorher, ziel: zl.text, testserver };
+  let w = vorher;
+  if (neueste && !(wie === 'neu' && vorher.name === neueste.name && !vorher.fehler)) {
+    let fehler = '';
+    try {
+      const q = new URLSearchParams({ pfad: zl.ordner, name: neueste.name, behalten: String(zl.behalten) });
+      const r = await fetch(`${process.env.DATEIDIENST_URL ?? 'http://dateidienst:8000'}/sicherung/ablegen?${q}`, {
+        method: 'POST', duplex: 'half', body: Readable.toWeb(createReadStream(join(ordner, neueste.name))) as ReadableStream, signal: AbortSignal.timeout(3 * 3600_000),
+        headers: { 'content-type': 'application/octet-stream', 'x-schluessel': process.env.DIENST_SCHLUESSEL ?? '', 'x-zugang': Buffer.from(JSON.stringify(zl.z)).toString('base64') },
+      } as RequestInit);
+      if (!r.ok) fehler = ((await r.json().catch(() => ({}))) as { fehler?: string }).fehler ?? `Dateidienst meldet Fehler ${r.status}`;
+    } catch (err) { fehler = `Der Dateidienst antwortet nicht (${(err as Error).message})`; }
+    w = fehler ? { ...vorher, fehler } : { name: neueste.name, zeit: new Date().toISOString(), fehler: '' };
+  }
+  // dazu die Dateien, die nur im Bauportal liegen – auch zwischen zwei Sicherungen
+  try { await originaleAblegen(zl); if (w.fehler.startsWith(DATEIEN_FEHLER)) w = { ...w, fehler: '' }; }
+  catch (err) { w = { ...w, fehler: w.fehler || `${DATEIEN_FEHLER}: ${(err as Error).message}` }; }
+  if (JSON.stringify(w) !== JSON.stringify(vorher)) await merke(db, w);
   return { an: true, ...w, ziel: zl.text, testserver };
+}
+const DATEIEN_FEHLER = 'Dateien des Bauportals nicht abgelegt';
+
+// Dateien, die nur im Bauportal liegen (Projekte ohne Ordner auf dem Dateiserver, Daten-Volume „originale“) – wie bisher der Dateispeicher:
+// außer Haus gespiegelt (nur dazu, nie gelöscht; die Namen sind eindeutig) und nach einem Ausfall oder Zurückspielen von dort zurückgeholt.
+const DATEIEN = 'Dateien des Bauportals';
+const ORIGINALE = () => join(process.env.DATEN_PFAD ?? '/data', 'originale');
+const namenDort = async (zl: { z: Zugang }, pfad: string): Promise<string[]> => {
+  try { return ((await (await dienst('/liste', { zugang: zl.z, pfad })).json()) as { eintraege: { name: string; ordner: boolean }[] }).eintraege.filter((x) => !x.ordner).map((x) => x.name); }
+  catch (err) { if (err instanceof Dienstfehler && err.status === 404) return []; throw err; }
+};
+const namenHier = (pfad: string) => readdir(pfad).then((l) => l.filter((n) => !n.startsWith('.')), () => [] as string[]);
+/** Was hier liegt und dort fehlt, außer Haus ablegen → Zahl der Dateien. */
+export async function originaleAblegen(zl: { z: Zugang; ordner: string }): Promise<number> {
+  let n = 0;
+  for (const p of (await namenHier(ORIGINALE())).filter((x) => KENNUNG.test(x))) {
+    const hier = await namenHier(join(ORIGINALE(), p));
+    if (!hier.length) continue;
+    const dort = new Set(await namenDort(zl, `${zl.ordner}/${DATEIEN}/${p}`));
+    for (const d of hier.filter((x) => !dort.has(x))) {
+      await dienst('/schreiben', { zugang: zl.z, pfad: `${zl.ordner}/${DATEIEN}/${p}`, name: d, inhalt: (await readFile(join(ORIGINALE(), p, d))).toString('base64') }, 300000);
+      n++;
+    }
+  }
+  return n;
+}
+/** Was außer Haus liegt und hier fehlt, zurückholen (z. B. nach einem neuen Server oder dem Zurückspielen) → Zahl der Dateien. */
+export async function originaleHolen(zl: { z: Zugang; ordner: string }): Promise<number> {
+  let n = 0;
+  const r = await dienst('/liste', { zugang: zl.z, pfad: `${zl.ordner}/${DATEIEN}` }).catch((err) => { if (err instanceof Dienstfehler && err.status === 404) return null; throw err; });
+  const projekte = r ? ((await r.json()) as { eintraege: { name: string; ordner: boolean }[] }).eintraege.filter((x) => x.ordner && KENNUNG.test(x.name)).map((x) => x.name) : [];
+  for (const p of projekte) {
+    const hier = new Set(await namenHier(join(ORIGINALE(), p)));
+    for (const d of (await namenDort(zl, `${zl.ordner}/${DATEIEN}/${p}`)).filter((x) => !hier.has(x))) {
+      const ziel_ = join(ORIGINALE(), p, d);
+      await mkdir(join(ORIGINALE(), p), { recursive: true });
+      const a = await dienst('/datei', { zugang: zl.z, pfad: `${zl.ordner}/${DATEIEN}/${p}/${d}` }, 600000);
+      try { await pipeline(Readable.fromWeb(a.body as never), createWriteStream(`${ziel_}.part`)); await rename(`${ziel_}.part`, ziel_); }
+      catch (err) { await rm(`${ziel_}.part`, { force: true }); throw err; }
+      n++;
+    }
+  }
+  return n;
 }
 
 /** Die Sicherungen außer Haus – neueste zuerst. */
@@ -132,6 +181,9 @@ export function sicherungRouten(app: FastifyInstance, e: { db: Db; umgebung: str
   let laeuft = false;
   const takt = setInterval(() => { if (laeuft) return; laeuft = true; void aussen(db, e.umgebung, 'neu').catch((err) => console.error('Datensicherung außer Haus:', (err as Error).message)).finally(() => { laeuft = false; }); }, 10 * 60_000);
   app.addHook('onClose', async () => { clearInterval(takt); if (wacht) clearInterval(wacht); });
+  // beim Start (auch nach dem Zurückspielen oder auf einem neuen Server): fehlende Dateien des Bauportals von außer Haus zurückholen
+  if (e.umgebung !== 'test') void ziel(db).then(async (zl) => { if (zl) { const n = await originaleHolen(zl); if (n) console.log(`Datensicherung: ${n} Dateien des Bauportals von außer Haus zurückgeholt`); } })
+    .catch((err) => console.error('Datensicherung: Dateien des Bauportals nicht zurückgeholt:', (err as Error).message));
   // ein Zurückspielen, das schon vor dem Start des Servers wartete, weiter beobachten
   void stand().then((st) => { if (st.zurueck.wartet) warteAufZurueck(st.zurueck.wartet); });
   app.get('/api/sicherung/aussen', { preHandler: e.nurAngemeldet }, async (req) => { nurAdmin(req); return aussen(db, e.umgebung, 'lesen'); });

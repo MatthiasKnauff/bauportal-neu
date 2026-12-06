@@ -83,7 +83,8 @@ function AusserHaus() {
   return (
     <Kartenrahmen label="Außer Haus" titel="Außer Haus">
       <p class="still-text">Jede neue Sicherung wird von selbst zusätzlich auf einem anderen Dateiserver abgelegt (z. B. einem NAS), dort bleiben die letzten 14.
-        Ohne eigene Freigabe kommt sie in die Freigabe der Ablage, Ordner „_Bauportal Datensicherung“.</p>
+        Ohne eigene Freigabe kommt sie in die Freigabe der Ablage, Ordner „_Bauportal Datensicherung“. Dazu kommen die Dateien, die nur im Bauportal liegen
+        (Projekte ohne Ordner auf dem Dateiserver) – fehlen sie nach einem Ausfall, holt das Bauportal sie beim Start von dort zurück.</p>
       <Show when={z()}>{(zeile) => <Detailkarte modell={modell('sicherungsziel')} zeile={zeile()} />}</Show>
       <Show when={a()}>{(x) => <>
         <Show when={x().testserver}><p class="hinweis-kasten">Testserver: Hier wird nichts außer Haus abgelegt – das macht der Produktivserver.</p></Show>
