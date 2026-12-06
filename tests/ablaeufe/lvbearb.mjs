@@ -52,7 +52,7 @@ await w.click(); await a.keyboard.press('Delete'); await a.waitForTimeout(300);
 ok(await zeilen.filter({ hasText: 'Wand streichen' }).count() === 0, 'Entf löscht');
 await leiste.getByRole('button', { name: 'Zurück', exact: true }).click(); await a.waitForTimeout(300);
 ok(await zeilen.filter({ hasText: 'Wand streichen' }).count() === 1, 'Rückgängig holt sie wieder');
-await zeilen.nth(1).click(); await a.waitForTimeout(300);
+await zeilen.filter({ hasText: 'Decken streichen' }).click(); await a.waitForTimeout(300);   // eine Position (ein Titel zeigt seine Summen)
 ok(await a.locator('.platz-rechts .karte').getByLabel('Kurztext').count() === 1, 'rechts die Karte der markierten Position');
 await a.locator('.lvt-kopf .griff').nth(1).dblclick(); await a.waitForTimeout(200);
 ok(await a.locator('.lvt-zeilen .lvt-zelle').evaluateAll((l) => l.filter((e) => e.scrollWidth > e.clientWidth + 1).length) === 0, 'Doppelklick auf eine Trennlinie: nichts abgeschnitten');
