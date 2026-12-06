@@ -16,6 +16,7 @@ import { hinweis } from './unterbau/meldungen';
 import { modell, neueKennung } from './unterbau/api';
 import { imVieleck, ohneRaumLesen, punktLesen, type OhneRaum } from '../module/gebaeudemodell/grundriss';
 import type { Zeile } from '../kern/befehl';
+import { LeereSeite } from './baukasten/leereseite';
 
 type Dreiecke = { v: number[]; i: number[] };
 /** Dreiecke von oben als SVG-Pfad (m, y nach unten = Norden oben); senkrechte Flächen fallen weg, alle gleich herum (sonst heben sie sich auf).
@@ -137,7 +138,7 @@ export function Grundriss(p: Mitte) {
     <div class="grundriss" tabindex="0" onKeyDown={taste}>
       <Show when={netz.state !== 'errored'} fallback={<p class="still-text">{String((netz.error as Error)?.message ?? 'Der Grundriss lässt sich nicht laden.')}</p>}>
         <Show when={netz()} fallback={<Show when={netz.state === 'ready'} fallback={<p class="still-text">Grundriss wird geladen …</p>}>
-          <div class="leer-seite"><h2>Noch kein Grundriss</h2><p class="still-text">Den Grundriss gibt es mit einem eingelesenen Plan: „IFC einlesen“ in der Menüleiste. Nach dem Einlesen rechnet der IFC-Dienst ihn nebenher – er erscheint dann hier von selbst.</p></div></Show>}>
+          <LeereSeite titel="Noch kein Grundriss"><p class="still-text">Den Grundriss gibt es mit einem eingelesenen Plan: „IFC einlesen“ in der Menüleiste. Nach dem Einlesen rechnet der IFC-Dienst ihn nebenher – er erscheint dann hier von selbst.</p></LeereSeite></Show>}>
           <div class="grundriss-kopf">
             <div class="auswahl" role="tablist" aria-label="Geschoss">
               <For each={geschosse()}>{(g) => <button type="button" role="tab" aria-selected={geschoss()?.k === g.k} classList={{ aktiv: geschoss()?.k === g.k }} onClick={() => waehlen(g.k)}>{g.name}</button>}</For>

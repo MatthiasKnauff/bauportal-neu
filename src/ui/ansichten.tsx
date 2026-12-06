@@ -131,6 +131,7 @@ import { holenText, merkenText } from './unterbau/speicher';
 import { langtextMenue } from './textergaenzung';
 import { AblageVerbindung, Angemeldet, Darstellung, KontoAnmeldung, MeinKonto, m365Holen } from './verwaltungsseiten';
 import { freigeben } from './freigaben';
+import { LeereSeite } from './baukasten/leereseite';
 
 const rolle = (id: unknown) => sicht.rolle?.[String(id ?? '')]?.werte;
 
@@ -470,15 +471,14 @@ const ANPASSUNG: Record<string, Anpassung> = {
       kartenZusatz: (z: Zeile) => <><Kostenrahmen gebaeude={z} /><GebaeudeTeile gebaeude={z} /></>,
       // ohne Gebäude: wie im bisherigen Bauportal fragen, wie man beginnen will
       leer: (z: Record<string, string | number | boolean | null>, neu: () => void) => (
-        <div class="mitte leer-seite">
-          <h2>Noch kein Gebäude in diesem Projekt</h2>
+        <LeereSeite mitte titel="Noch kein Gebäude in diesem Projekt">
           <p class="still-text">Wie willst du beginnen? Am genauesten mit dem Plan aus dem CAD-Programm (IFC). Ohne Plan schätzt der Assistent aus wenigen Angaben ein erstes Modell – der Plan ersetzt es später.</p>
           <Show when={darf('bauteil', 'schreiben')}><div class="reihe">
             <button class="knopf haupt" onClick={() => ifcEinlesen(String(z.projekt), String(z.version))}>Plan einlesen (IFC) …</button>
             <button class="knopf" onClick={() => assistentStarten(String(z.projekt), String(z.version))}>Mit dem Assistenten …</button>
             <button class="knopf" onClick={neu}>Von Hand anlegen</button>
           </div></Show>
-        </div>
+        </LeereSeite>
       ),
     } : {}),
   } satisfies Anpassung])),
@@ -501,7 +501,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
   // Fehler & Fragen: das Bildschirmfoto der Meldung (verkleinert, nur für den Bereich „System“)
   // Fehler & Fragen: der Eingang für „?“ → „Fehler melden“ / „Frage stellen“ – angelegt wird dort, nicht hier (ohne „Neu“); leer erklärt die Seite sich selbst
   meldung: { kartenZusatz: (z) => <Show when={z.werte.bild === true}><img class="meldung-bild" src={`/api/meldung/${z.id}/bild`} alt="Bildschirmfoto zur Meldung" /></Show>, ohneNeu: true,
-    leer: () => <div class="leer-seite"><h2>Noch nichts gemeldet</h2><p class="still-text">Hier kommt an, was jemand im Bauportal oben über „?“ → „Fehler melden“ oder „Frage stellen“ schickt – mit Bildschirmfoto und den Angaben, wo es passiert ist (App, Projekt, Browser). Eine Antwort hier sieht, wer gefragt hat, unter seinen Fragen am „?“. Links nach Stand gegliedert: neu, in Arbeit, beantwortet, erledigt.</p></div> },
+    leer: () => <LeereSeite titel="Noch nichts gemeldet"><p class="still-text">Hier kommt an, was jemand im Bauportal oben über „?“ → „Fehler melden“ oder „Frage stellen“ schickt – mit Bildschirmfoto und den Angaben, wo es passiert ist (App, Projekt, Browser). Eine Antwort hier sieht, wer gefragt hat, unter seinen Fragen am „?“. Links nach Stand gegliedert: neu, in Arbeit, beantwortet, erledigt.</p></LeereSeite> },
   // Ausschreibung: Summen in den Karten
   lv: { kartenOben: (z) => <><WikiHinweis worte={() => [z.werte.name, verweisname('gewerk', String(z.werte.gewerk ?? '')),
     ...lebende('lv_position').filter((q) => q.werte.lv === z.id && q.werte.art === 'titel').map((q) => q.werte.kurztext)]} /><LvUeberblick lv={z} /></>, kartenEinschub: { vergabenummer: (z) => <VergabenummerVorschlag lv={z} /> } },
@@ -777,11 +777,10 @@ function ProjektAnsicht(p: { modul: Beipackzettel; ansicht: Ansicht }) {
   }) : null;
   // Leere Seite wie im bisherigen Bauportal: großer Titel, ein Satz, ein Knopf
   const leerAnlegen = () => (
-    <div class="mitte leer-seite">
-      <h2>„{bereich!.titel}“ gibt es für {String(projekt()?.werte.name ?? 'dieses Projekt')} noch nicht</h2>
+    <LeereSeite mitte titel={<>„{bereich!.titel}“ gibt es für {String(projekt()?.werte.name ?? 'dieses Projekt')} noch nicht</>}>
       <p class="still-text">Neu anlegen – leer, aus einer vorhandenen Version oder aus einem anderen Projekt.</p>
       <Show when={darf('version', 'schreiben')}><div><button class="knopf haupt" onClick={() => versionen_?.oeffneNeu()}>{bereich!.titel} anlegen …</button></div></Show>
-    </div>
+    </LeereSeite>
   );
   // Listen ohne Versionen und ohne eigene Seite: auch über alle Projekte (Schalter über der Liste, gemerkt je Ansicht)
   const umfangMoeglich = !bereich && !anpassung(m.name, schluessel).mitte && !anpassung(m.name, schluessel).fest;   // mit festem Zusammenhang (z. B. eine Türliste) nur im Projekt

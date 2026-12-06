@@ -14,7 +14,7 @@ export const GEHEIM: [string, string][] = [['steuer_id', 'Steuer-ID'], ['sv_nr',
 export const AKTE_ORDNER = ['01 Vertrag & Nachträge', '02 Bewerbung, Zeugnisse, Nachweise', '03 Lohn & Gehalt', '04 Arbeitsschutz & Unterweisungen', '05 Datenschutz & Einwilligungen', '06 Schriftverkehr', '07 Austritt'];
 
 export const personalPerson: ObjektModell = {
-  name: 'personal_person', titel: 'Person', titelMehrzahl: 'Personal', anzeigeFeld: 'benutzer', rechte: NUR_BUEROLEITUNG,
+  name: 'personal_person', titel: 'Person', titelMehrzahl: 'Personen', anzeigeFeld: 'benutzer', rechte: NUR_BUEROLEITUNG,
   eingeklappt: ['Vergütung'],
   felder: [
     { name: 'benutzer', titel: 'Person (Benutzerkonto)', art: 'verweis', ziel: 'benutzer', pflicht: true, eindeutig: true, inListe: true, breite: 200 },

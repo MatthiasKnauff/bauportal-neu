@@ -42,7 +42,7 @@ import type { Knopf } from './baukasten/menueleiste';
 import { spaltenwahl, zusatzMessen, type Spaltenart } from './baukasten/spalten';
 import { Zeichen } from './baukasten/zeichen';
 import { zeilenwahl } from './baukasten/zeilenwahl';
-import { ausfuehren, ausfuehrenMehrere, lebende, rueckgaengig, sicht } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, rueckgaengig, sicht, verweisname } from './unterbau/abgleich';
 import { eigenesLoeschen, loesche } from './baukasten/detailkarte';
 import { dateiWaehlen } from './baukasten/dateiwahl';
 import { ablageZiel, dokumenteAblegen, setAblageZiel } from './dokumentablage';
@@ -53,6 +53,7 @@ import { istHinweis } from '../kern/lvarten';
 import { geld } from '../kern/werttext';
 import { merken, holen } from './unterbau/speicher';
 import { positionsfenster } from './kartendialog';
+import { LeereSeite } from './baukasten/leereseite';
 
 /** Eine Spalte des LV-Baums (die erste, „Bezeichnung“, bringt der Baustein selbst mit). */
 export interface BaumSpalte {
@@ -658,7 +659,10 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
       <Show when={p.struktur}><LvExcelFenster /><LvAusDateiFenster /></Show>
       <Show when={ausBaukosten() && lv()}><AusBaukosten lv={lv()!} onZu={() => setAusBaukosten(false)} /></Show>
       <Show when={p.struktur && neuFenster() && projektId()}><NeuesLv projekt={projektId()!} onZu={() => setNeuFenster(false)} onFertig={(id, weg) => { lvWaehlen(p.m, id); setLvZu(false); if (weg === 'modell') setLvReiter('Bauteile'); }} /></Show>
-      <Show when={lv()} fallback={<p class="still-text">Noch kein Leistungsverzeichnis – oben unter Neu „LV“ anlegen.</p>}>
+      <Show when={lv()} fallback={<LeereSeite mitte titel={`Ein Leistungsverzeichnis gibt es für ${verweisname('projekt', projektId() ?? '') || 'dieses Projekt'} noch nicht`}>
+        <p class="still-text">Neu anlegen – leer, aus dem Gebäudemodell, aus der Kostenermittlung, aus einer Datei oder als Kopie eines anderen LV.</p>
+        <Show when={p.struktur && projektId() && darf('lv', 'schreiben')}><div><button type="button" class="knopf haupt" onClick={() => setNeuFenster(true)}>Leistungsverzeichnis anlegen …</button></div></Show>
+      </LeereSeite>}>
         <Show when={p.struktur && vorbem()}>
           <div class="lvt-vorbem"><div class="reihe"><label for="lvt-vorbem">Vorbemerkungen</label>
             <Show when={darf('lv', 'schreiben') && !gesperrt() && lebende('vorbemerkung').length}>

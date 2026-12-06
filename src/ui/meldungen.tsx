@@ -103,8 +103,7 @@ export function MeineMeldungen(): JSX.Element {
   return (
     <>
       <Kartenrahmen label="Benachrichtigungen per Mail" titel="Benachrichtigungen per Mail">
-      <p class="still-text klein-text">Was das Bauportal dir von sich aus meldet. Ab Werk gilt, was das Büro eingestellt hat (Verwaltung → Meldungen); hier weichst du nur für dich ab.</p>
-      <p class="still-text klein-text">Erinnerungen und Benachrichtigungen, die das Bauportal von sich aus schickt. Was jemand dir ausdrücklich schickt, kommt immer.{String(meins().email ?? '').includes('@') ? '' : ' Für Mails fehlt in deinem Konto noch die E-Mail-Adresse.'}</p>
+      <p class="still-text klein-text">Erinnerungen und Benachrichtigungen, die das Bauportal von sich aus schickt. Ab Werk gilt, was das Büro eingestellt hat (Verwaltung → Meldungen); hier weichst du nur für dich ab. Was jemand dir ausdrücklich schickt, kommt immer.{String(meins().email ?? '').includes('@') ? '' : ' Für Mails fehlt in deinem Konto noch die E-Mail-Adresse.'}</p>
       <FeldEingabe feld={feld('benutzer', 'mails')} wert={meins().mails ?? ''} onWert={(w) => konto('mails', w)} />
       <Show when={meins().mails === 'aus'}><FeldEingabe feld={feld('benutzer', 'mails_bis')} wert={meins().mails_bis ?? null} onWert={(w) => konto('mails_bis', w)} /></Show>
       <FeldEingabe feld={feld('benutzer', 'erinnerung')} wert={meins().erinnerung ?? ''} onWert={(w) => konto('erinnerung', w)} />

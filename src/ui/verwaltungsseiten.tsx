@@ -158,8 +158,10 @@ export function Sitzungen(p: { benutzer?: string; mitName?: boolean }) {
       <Show when={l().length} fallback={<p class="still-text klein-text">Nirgends angemeldet.</p>}>
         <table class="matrix sitzungen"><thead><tr><Show when={p.mitName}><th>Benutzer:in</th></Show><th>Gerät</th><th>Adresse</th><th>Zuletzt aktiv</th><th /></tr></thead>
           <tbody><For each={l()}>{(x) => <tr>
-            <Show when={p.mitName}><td>{x.name}</td></Show>
-            <td>{x.geraet || '–'}<Show when={x.dieses}> <span class="pille">dieses Gerät</span></Show></td><td>{x.adresse || '–'}</td><td title={new Date(x.zuletzt).toLocaleString('de-DE')}>{wann(x.zuletzt)}</td>
+            <Show when={p.mitName}><th scope="row">{x.name}</th></Show>
+            {/* die erste Spalte ist die Kopfzelle der Zeile – der Baustein „matrix“ setzt sie links, die übrigen mittig */}
+            <Show when={p.mitName} fallback={<th scope="row">{x.geraet || '–'}<Show when={x.dieses}> <span class="pille">dieses Gerät</span></Show></th>}>
+              <td>{x.geraet || '–'}<Show when={x.dieses}> <span class="pille">dieses Gerät</span></Show></td></Show><td>{x.adresse || '–'}</td><td title={new Date(x.zuletzt).toLocaleString('de-DE')}>{wann(x.zuletzt)}</td>
             <td><Show when={!x.dieses}><button type="button" class="knopf klein" onClick={() => void beenden(x)}>Beenden</button></Show></td></tr>}</For></tbody></table>
       </Show>)}
     </Show>
@@ -215,7 +217,7 @@ export function MeinKonto() {
     <Kartenrahmen label="Wo ich angemeldet bin" titel="Wo ich angemeldet bin"><Sitzungen benutzer={ich().id} /></Kartenrahmen>
     <Kartenrahmen label="Meine Leute" titel="Meine Leute">
       <p class="still-text klein-text">Mit wem du oft zu tun hast – sie stehen in jeder Personenwahl („Für wen“, Bauleitung vor Ort …) ganz oben.</p>
-      <FeldEingabe feld={modell('benutzer').felder.find((f) => f.name === 'meine_leute')!} wert={sicht.benutzer?.[ich().id]?.werte.meine_leute ?? ''}
+      <FeldEingabe ohneBeschriftung feld={modell('benutzer').felder.find((f) => f.name === 'meine_leute')!} wert={sicht.benutzer?.[ich().id]?.werte.meine_leute ?? ''}
         onWert={(w) => void ruf('/api/konto/einstellung', { feld: 'meine_leute', wert: w ?? '' }).then(() => hinweis('Gespeichert.'), (e: Error) => hinweis(e.message, { art: 'fehler' }))} />
     </Kartenrahmen>
     <MeineMeldungen />

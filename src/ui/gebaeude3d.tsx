@@ -8,6 +8,7 @@ import { Ansicht3d, type Faerbung, type Netz } from './baukasten/ansicht3d';
 import { lebende, sicht } from './unterbau/abgleich';
 import { massenmodell } from '../kern/massenmodell';
 import { ruf } from './unterbau/api';
+import { LeereSeite } from './baukasten/leereseite';
 
 const ARTFARBE: Record<string, string> = {
   aussenwand: '#d9c7a7', innenwand: '#ece8df', decke: '#b9b6ad', dach: '#8a5a44', bodenplatte: '#8f8b82', fundament: '#6f6b63',
@@ -81,10 +82,9 @@ export function Gebaeude3d(p: Mitte) {
       <Show when={netz.state !== 'errored'} fallback={<p class="still-text">{String((netz.error as Error)?.message ?? 'Die 3D-Ansicht lässt sich nicht laden.')}</p>}>
         <Show when={netz()} keyed fallback={
           <Show when={netz.state === 'ready'} fallback={<p class="still-text">3D-Ansicht wird geladen …</p>}>
-            <Show when={masse()} keyed fallback={<div class="leer-seite">
-              <h2>Noch keine 3D-Ansicht</h2>
+            <Show when={masse()} keyed fallback={<LeereSeite titel="Noch keine 3D-Ansicht">
               <p class="still-text">Die 3D-Ansicht entsteht aus dem Plan: „IFC einlesen“ im Menüband, oder aus dem Assistenten bzw. dem Baukasten, sobald es Geschosse mit Fläche und Höhe gibt.</p>
-            </div>}>{(m) => <>
+            </LeereSeite>}>{(m) => <>
               <p class="still-text klein-text mitte-3d-hinweis">Massenmodell aus Geschossen und Bauteilen (Rechteck 1,5 : 1, wie geschätzt) – die genaue Form kommt mit dem Plan („IFC einlesen“).</p>
               <Ansicht3d netz={m} faerbungen={faerbungen} gewaehlt={gewaehlt} onWahl={wahl} info={info} zeigen={zeigen} umgebung={projekt() ? umgebung : undefined} /></>}</Show>
           </Show>}>
