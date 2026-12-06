@@ -13,10 +13,11 @@ import { VORORT_AB_WERK } from '../module/zeiten/beipackzettel';
 import { aufgabeErinnerung, aufgabeFuer, aufgabeMitteilung } from '../module/post/aufgabe';
 
 export function erinnerungsregelnAnmelden(): void {
-  // Wann erledigt (für „Erledigte zeigen“ in Alles offen, 05.12.2026): Haken an → heute, Haken weg → leer
+  // Wann erledigt (für „Erledigte zeigen“ in Alles offen, 05.12.2026): Haken an → heute, Haken weg → leer – ein Datum, das der Befehl
+  // selbst mitbringt (von Hand eingetragen, Entscheidung 06.12.2026), gilt
   for (const o of ['aufgabe', 'bericht_eintrag']) regelAnmelden(o, 'erledigt_am', {
     async vor(_c, _b, vorher, werte) {
-      if (werte && 'erledigt' in werte && werte.erledigt !== vorher?.erledigt) werte.erledigt_am = werte.erledigt === true ? heuteBerlin() : '';
+      if (werte && 'erledigt' in werte && !('erledigt_am' in werte) && werte.erledigt !== vorher?.erledigt) werte.erledigt_am = werte.erledigt === true ? heuteBerlin() : '';
     },
   });
   // Fristen der Nachtragsakte (Prüfablauf): je Frist eine wartende Erinnerung an die Person, die sie gesetzt hat – sie fällt weg,

@@ -148,6 +148,10 @@ ok(await zeile('Riss in der Wand').count() === 0, 'erledigter Mangel ist weg');
   await leiste.getByRole('button', { name: 'Erledigte' }).click(); await a.waitForTimeout(400);
   const erl = a.locator('.alles-offen .ao-zeile.erledigt', { hasText: 'Riss in der Wand' });
   ok(await erl.count() === 1 && (((await S()).bericht_eintrag ?? []).find((x) => x.id === m)?.werte.erledigt_am ?? '').length === 10, 'Erledigte: der Mangel steht einmal unten (als To-do), mit Datum');
+  // Erledigt am: vorbelegt, von Hand änderbar (Entscheidung 06.12.2026)
+  const am = async (werte) => { await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'bericht_eintrag', art: 'aendern', objektId: m, werte }] } }); return ((await S()).bericht_eintrag ?? []).find((x) => x.id === m)?.werte.erledigt_am ?? ''; };
+  ok(await am({ erledigt_am: '2026-11-30' }) === '2026-11-30', 'Erledigt am von Hand geändert');
+  ok(await am({ erledigt: false }) === '' && await am({ erledigt: true, erledigt_am: '2026-11-28' }) === '2026-11-28', 'Haken weg: leer; mit eigenem Datum abgehakt: das Datum gilt');
   await leiste.getByRole('button', { name: 'Nach Projekten' }).click(); await a.waitForTimeout(400);
   ok(await a.locator('.alles-offen .ao-kasten').count() >= 1 && await a.locator('.alles-offen .ao-zeile.kompakt').count() >= 1, 'Nach Projekten: To-dos in Kästen, Vorschläge kompakt');
   await a.locator('.alles-offen .ao-kasten').first().getByRole('button', { name: /^Neue To-do: / }).click();

@@ -142,7 +142,8 @@ export const aufgabe: ObjektModell = {
     { name: 'faellig', titel: 'Fällig am', art: 'datum', inListe: true, breite: 110, kartenBreite: 3, gruppe: 'Aufgabe',
       datumVorschlaege: [{ titel: 'Morgen', tage: 1 }, { titel: '+1 Woche', wochen: 1 }, { titel: '+2 Wochen', wochen: 2 }] },
     { name: 'erledigt', titel: 'Erledigt', art: 'ja_nein', inListe: true, breite: 90, kartenBreite: 3, gruppe: 'Aufgabe' },
-    { name: 'erledigt_am', titel: 'Erledigt am', art: 'datum', verborgen: true },   // führt das Programm (Regel in server/erinnerung.ts)
+    // vorbelegt beim Abhaken (Regel in server/erinnerung.ts), von Hand änderbar (Entscheidung 06.12.2026)
+    { name: 'erledigt_am', titel: 'Erledigt am', art: 'datum', kartenBreite: 3, gruppe: 'Aufgabe', wenn: { erledigt: ['true'] } },
     // wie bisher: wann die Erinnerung per Mail kommt (an alle, für die sie ist) – leer: am Fälligkeitstag
     { name: 'erinnerung', titel: 'Erinnerung', art: 'auswahl', kartenBreite: 3, gruppe: 'Aufgabe', optionen: ERINNERUNG_VORLAUF.map((x) => ({ wert: x.wert, titel: x.titel })) },
     { name: 'prio', titel: '❗ wichtig', art: 'ja_nein', inListe: true, breite: 80, kartenBreite: 3, gruppe: 'Aufgabe' },
