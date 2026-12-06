@@ -39,6 +39,16 @@ const k = await fb.locator('.fb-ansicht .fb-pfosten').first().boundingBox();
 await a.mouse.move(k.x + k.width / 2, k.y + k.height / 2); await a.mouse.down(); await a.mouse.move(k.x + k.width / 2, k.y + k.height / 2 + 30, { steps: 5 }); await a.mouse.up(); await a.waitForTimeout(400);
 au = JSON.parse((await f01()).werte.aufbau);
 ok(au.feld.teile[0].g > vorher + 50, `Kämpfer gezogen: Oberlicht ${Math.round(vorher)} → ${Math.round(au.feld.teile[0].g)} mm`);
+// Zubehör: Zeile der Vorbemerkung dazu (Liste → Zubehör), beim Element wählen
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Fenster- & Türliste', exact: true }).click(); await a.getByRole('menuitem', { name: /Zubehör/ }).click();
+{ const z = a.getByRole('dialog', { name: /Zubehör der Liste/ }); await z.waitFor();
+  ok(await z.locator('.zb-art').count() === 4, 'Zubehör ab Werk: vier Zeilen');
+  await z.getByRole('button', { name: '＋ Insektenschutz' }).click();
+  await z.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(400); }
+ok(JSON.parse((await snap()).tuerliste.find((x) => !x.geloescht).werte.zubehoer).some((x) => x.k === 'insekt'), 'Vorbemerkung der Liste gespeichert');
+await fb.locator('.fb-zub-zeile', { hasText: 'Fensterbank innen' }).getByRole('radio', { name: 'ja' }).click(); await a.waitForTimeout(300);
+await fb.locator('.fb-zub-zeile', { hasText: 'Insektenschutz' }).getByRole('radio', { name: 'ja' }).click(); await a.waitForTimeout(300);
+ok(JSON.stringify(JSON.parse((await f01()).werte.zubehoer)) === JSON.stringify({ fbi: 0, insekt: 0 }), 'beim Element gewählt: Fensterbank innen, Insektenschutz');
 // ins LV: die Ansicht steht in der Position
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'In LV übernehmen …' }).click();
 const d = a.getByRole('dialog', { name: 'Ins LV übernehmen' }); await d.waitFor();
@@ -46,6 +56,7 @@ await d.getByRole('button', { name: 'Übernehmen' }).click(); await a.waitForTim
 const S = await snap();
 const pos = S.lv_position.filter((x) => !x.geloescht && String(x.werte.skizze ?? '').startsWith('<svg'));
 ok(pos.length >= 1 && /Ausführung nach Ansicht/.test(pos[0].werte.langtext), 'LV-Position mit Ansicht und „Ausführung nach Ansicht“');
+ok(S.lv_position.some((x) => !x.geloescht && /Fensterbank innen gemäß Vorbemerkung/.test(String(x.werte.kurztext)) && Number(x.werte.menge) === 1.28 && x.werte.einheit === 'm'), 'LV: Fensterbank innen 1,28 m (1230 + 50 mm)');
 ok(S.lv_position.some((x) => !x.geloescht && /Rohbaumaße \(Maueröffnung\)/.test(String(x.werte.langtext ?? ''))), 'Rohbaumaße einmal in der Systembeschreibung');
 await a.screenshot({ path: '/tmp/pruef/fensterbau.png' });
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));

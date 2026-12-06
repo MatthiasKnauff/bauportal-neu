@@ -13,6 +13,7 @@ import { RaumWahl, raeumeVon } from './raumwahl';
 import { tuerPruefen } from '../module/ava/tuerpruefung';
 import { tabelleEinlesen } from './baukasten/tabelleeinlesen';
 import { zeigeMenue } from './baukasten/kontextmenue';
+import { ZubehoerDialog } from './fensterzubehoer';
 import { ausfuehrenMehrere, lebende, rueckgaengig, sicht, verlauf } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
@@ -69,6 +70,7 @@ const [insLvOffen, setInsLvOffen] = createSignal(false);
 const [pruefOffen, setPruefOffen] = createSignal(false);
 const [raeumeOffen, setRaeumeOffen] = createSignal(false);
 const [umbenennen, setUmbenennen] = createSignal(false);
+const [zubehoerOffen, setZubehoerOffen] = createSignal(false);
 // Die gewählte Liste je Projekt (wie bisher gemerkt); ohne Wahl die erste
 const [listeWahl, setListeWahl] = createSignal<Record<string, string>>(holen<Record<string, string>>('bp_tuerliste_wahl', {}));
 export const gewaehlteListe = (projekt: string): string | undefined => { const l = listenVon(projekt); return l.find((x) => x.id === listeWahl()[projekt])?.id ?? l[0]?.id; };
@@ -100,6 +102,7 @@ const listenMenue = (e: MouseEvent, projekt: string) => zeigeMenue(e, [
   ...listenVon(projekt).map((l) => ({ titel: `${l.id === gewaehlteListe(projekt) ? '● ' : ''}${String(l.werte.name)} · ${tuerenVon(l.id).length} ${tuerenVon(l.id).length === 1 ? 'Zeile' : 'Zeilen'}, ${stueck(tuerenVon(l.id))} Stück`, tun: () => listeWaehlen(projekt, l.id) })),
   ...(darf('tuerliste', 'schreiben') ? [{ titel: 'Neue Liste (z. B. je Bauteil oder Stand)', tun: () => listeNeu(projekt) }] : []),
   ...(darf('tuerliste', 'schreiben') && gewaehlteListe(projekt) ? [{ titel: 'Umbenennen …', tun: () => setUmbenennen(true) }] : []),
+  ...(gewaehlteListe(projekt) ? [{ titel: 'Zubehör (Vorbemerkung) …', tun: () => setZubehoerOffen(true) }] : []),
   ...(darf('tuerliste', 'loeschen') && gewaehlteListe(projekt) ? [{ titel: 'Liste löschen', gefahr: true, tun: () => listeLoeschen(projekt) }] : []),
 ]);
 
@@ -145,6 +148,7 @@ export function TuerlisteOben(p: { projekt: string }) {
       </Dialog>
     </Show>
     <Show when={insLvOffen()}><InsLv projekt={p.projekt} liste={liste()} zu={() => setInsLvOffen(false)} /></Show>
+    <Show when={zubehoerOffen() && liste()}><ZubehoerDialog liste={liste()!} zu={() => setZubehoerOffen(false)} /></Show>
     <Show when={umbenennen() && liste()}><Schwebefenster titel="Liste umbenennen" ohneKreuz onZu={() => setUmbenennen(false)}>
       <Detailkarte modell={modell('tuerliste')} zeile={sicht.tuerliste![liste()!]!} ohneKopf ohneRahmen bestaetigen onZu={() => setUmbenennen(false)} verborgen={['projekt']} />
     </Schwebefenster></Show>

@@ -6,6 +6,7 @@ import type { Zeile } from '../kern/befehl';
 import { ARTEN, ARTEN_JE_TYP, FORMEN, SPROSSEN, TYPEN, VORLAGEN, aufbauVon, aufheben, blattAendern, blaetter, feldMass, finde, inMm, istBlatt, ohneIds, stulpMoeglich,
   stulpUm, teilen, typSetzen, zeichne, type Art, type Aufbau, type Form, type Typ, type Zeichnung } from '../module/ava/fensterbau';
 import { ausfuehren } from './unterbau/abgleich';
+import { ElementZubehoer } from './fensterzubehoer';
 import { darf } from './unterbau/api';
 
 /** Die Zeichnung als SVG-Elemente; mit felder/pfosten anklickbar bzw. ziehbar. */
@@ -116,6 +117,7 @@ export function Fensterbau(p: { zeile: Zeile }): JSX.Element {
                 <span class="still-text">mm – der Nachbar gleicht aus</span></div>)}</Show>
           </Show>
         </div>)}</Show>
+      <ElementZubehoer zeile={p.zeile} />
     </section>
   );
 }

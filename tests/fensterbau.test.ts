@@ -64,3 +64,23 @@ test('Fensterbau ins LV: gleich gebaut = eine Position (ohne Kennungen), Ansicht
   assert.ok(pos.every((z) => !z.langtext.includes('Rohbaumaß')), 'nicht in jeder Position');
   assert.ok(tuerenInsLv(T, 'L', { lang: true }).some((z) => z.kurztext === 'Vorbemerkung Fenster' && z.langtext === ROHBAU), 'ausführlich: eigene Vorbemerkung');
 });
+
+test('Zubehör der Fenster: Vorbemerkung je Liste, Auswahl je Fenster, Positionen mit Menge aus den Breiten', async () => {
+  const { ZUBEHOER_AB_WERK, zubehoerDerListe, zubehoerPositionen, zubehoerVorbemerkung } = await import('../src/module/ava/fensterzubehoer');
+  assert.equal(zubehoerDerListe({}).length, 4, 'ab Werk: Fensterbank innen/außen, Rollladen, Sonnenschutz');
+  const arten = [...ZUBEHOER_AB_WERK.slice(0, 2).map((a) => ({ ...a })), { k: 'fbi2', titel: 'X', mehr: 'X', eh: 'St' as const, ausf: [{ name: 'a', code: '014.01', kurz: 'Granit', einheit: 'm', ep: 104 }] }];
+  const F = [
+    { id: 'a', werte: { nr: 'F1', art: 'Fenster', b: 1230, h: 1480, anzahl: 2, zubehoer: JSON.stringify({ fbi: 0, fba: 0 }) } },
+    { id: 'b', werte: { nr: 'F2', art: 'Fenster', b: '0,76', h: 760, zubehoer: JSON.stringify({ fba: 0, fbi2: 0 }) } },
+    { id: 'c', werte: { nr: 'F3', art: 'Fenster', b: 1000, h: 1000 } },
+  ];
+  const P = zubehoerPositionen(arten, F);
+  assert.deepEqual(P.map((p) => [p.k, p.menge, p.einheit]), [['fbi', 2.56, 'm'], ['fba', 3.22, 'm'], ['fbi2', 1, 'm']], 'innen: (1230 + 50) × 2; außen: 1230 × 2 + 760; aus den Baudaten mit deren Einheit');
+  assert.equal(P[2]!.code, '014.01'); assert.equal(P[2]!.ep, 104);
+  assert.equal(zubehoerVorbemerkung(arten, F).length, 3);
+  const plan = tuerenInsLv(F, 'L', { zubehoer: arten });
+  const zub = plan.filter((z) => z.schluessel.includes('|zub|'));
+  assert.equal(zub.length, 3); assert.equal(zub[2]!.katalog, '014.01'); assert.match(zub[0]!.langtext, /F1/);
+  assert.match(plan.find((z) => z.art === 'hinweis')!.langtext, /Innenfensterbänke: Innenfensterbank/);
+  assert.equal(plan.filter((z) => z.art === 'normal' && !z.schluessel.includes('|zub|')).length, 3, 'das Zubehör trennt die Fenster nicht in mehr Positionen (F1 und F3 nur wegen der Maße)');
+});

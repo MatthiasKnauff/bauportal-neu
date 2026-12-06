@@ -3027,3 +3027,16 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .fb-pfosten { fill: color-mix(in srgb, var(--akzent) 8%, transparent); cursor: ns-resize; touch-action: none; } .fb-pfosten.senkrecht { cursor: ew-resize; } .fb-pfosten:hover { fill: color-mix(in srgb, var(--akzent) 25%, transparent); }
 .fb-feldkarte { display: flex; flex-direction: column; gap: calc(8 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(10 * var(--px)) * var(--rund)); padding: calc(10 * var(--px)) calc(12 * var(--px)); background: var(--still-hell); }
 .fb-knoepfe, .fb-mass { gap: calc(6 * var(--px)); flex-wrap: wrap; align-items: center; } .fb-zahl { width: calc(90 * var(--px)); text-align: right; }
+/* Zubehör der Fenster (06.12.2026): je Element nein/Ausführung, das Fenster „Zubehör der Liste“ mit Baudaten-Suche */
+.fb-zubehoer { display: flex; flex-direction: column; gap: calc(6 * var(--px)); border-top: 1px solid var(--rand); padding-top: calc(8 * var(--px)); }
+.fb-zubehoer small { color: var(--text-still); font-size: calc(11 * var(--px)); }
+.fb-zub-zeile { display: flex; align-items: center; gap: calc(8 * var(--px)); flex-wrap: wrap; } .fb-zub-zeile > span { flex: 0 0 calc(130 * var(--px)); font-size: calc(13 * var(--px)); }
+.zb-liste { display: flex; flex-direction: column; gap: calc(10 * var(--px)); max-height: 60vh; overflow: auto; }
+.zb-art { border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); padding: calc(8 * var(--px)) calc(10 * var(--px)); display: flex; flex-direction: column; gap: calc(6 * var(--px)); }
+.zb-kopf { gap: calc(8 * var(--px)); flex-wrap: wrap; align-items: center; } .zb-kopf input { width: calc(180 * var(--px)); }
+.zb-ausf { display: grid; grid-template-columns: calc(130 * var(--px)) minmax(0, 1fr) auto auto; gap: calc(6 * var(--px)); align-items: start; }
+.zb-ausf textarea { width: 100%; box-sizing: border-box; font: inherit; } .zb-bd { font-size: calc(13 * var(--px)); }
+.zb-suche { grid-column: 1 / -1; display: flex; flex-direction: column; gap: calc(4 * var(--px)); background: var(--still-hell); padding: calc(6 * var(--px)); border-radius: calc(calc(6 * var(--px)) * var(--rund)); }
+.zb-treffer { list-style: none; margin: 0; padding: 0; max-height: calc(220 * var(--px)); overflow: auto; }
+.zb-treffer button { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto calc(110 * var(--px)); gap: calc(8 * var(--px)); text-align: left; border: 0; background: none; padding: calc(4 * var(--px)) calc(6 * var(--px)); font: inherit; cursor: pointer; } .zb-treffer button:hover { background: var(--akzent-hell); }
+.zb-treffer small { color: var(--text-still); } .zb-dazu { gap: calc(8 * var(--px)); margin-top: calc(8 * var(--px)); }

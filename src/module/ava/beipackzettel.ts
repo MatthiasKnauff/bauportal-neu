@@ -190,6 +190,8 @@ export const tuerliste: ObjektModell = {
       { wert: '', titel: 'Systembeschreibung je Titel + Positionen „… gemäß vorangegangener Systembeschreibung“' }, { wert: 'lang', titel: 'ausführlicher Langtext je Position' }] },
     { name: 'din_zusammen', titel: 'Links und rechts angeschlagene zusammen (eine Position)', art: 'ja_nein', gruppe: 'Ins LV' },
     { name: 'obertitel', titel: 'Obertitel (leer: Titel Fenster / Außentüren / Innentüren direkt)', art: 'text', gruppe: 'Ins LV' },
+    // Zeilen der Vorbemerkung (Fensterbänke, Rollläden, Sonnenschutz …) mit Ausführungen aus den Baudaten – Fenster „Zubehör“ der Liste
+    { name: 'zubehoer', titel: 'Zubehör (Vorbemerkung)', art: 'text', verborgen: true, grenze: 20000 },
   ],
 };
 const tw = (name: string, titel: string, gruppe: string, breite = 110, inListe = false) => ({ name, titel, art: 'auswahl' as const, optionen: TUER_WERTE[name]!, eigeneWerte: true, inListe, spalte: true, breite, gruppe });   // in der Türliste ist jedes Merkmal eine Spalte (wie bisher)
@@ -221,6 +223,8 @@ export const tuer: ObjektModell = {
     { name: 'bauteil', titel: 'Bauteil im Gebäudemodell', art: 'verweis', ziel: 'bauteil', gruppe: 'Herkunft' },
     // Fensterbau (06.12.2026): Elementtyp, Form und Teilung als JSON (module/ava/fensterbau.ts) – gebaut in der Karte, nicht als Spalte
     { name: 'aufbau', titel: 'Aufbau (Teilung und Öffnung)', art: 'text', verborgen: true, grenze: 20000 },
+    // Zubehör (06.12.2026): je Zeile der Vorbemerkung der Liste die gewählte Ausführung (module/ava/fensterzubehoer.ts)
+    { name: 'zubehoer', titel: 'Zubehör', art: 'text', verborgen: true, grenze: 2000 },
   ],
 };
 

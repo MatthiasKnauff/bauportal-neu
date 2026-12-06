@@ -6,6 +6,7 @@
 import type { Werte } from '../../kern/modell';
 import { abdruck, type LvZeilePlan } from './lvplan';
 import { alsSvg, aufbauSchluessel, aufbauText, aufbauVon, inMm } from './fensterbau';
+import { zubehoerDerListe, zubehoerPositionen, zubehoerVorbemerkung, type ZubehoerArt } from './fensterzubehoer';
 
 type E = { id: string; werte: Werte };
 // erste Wahl leer – sonst stünde in jeder neuen Tür schon der erste Vorschlag
@@ -32,7 +33,7 @@ export const AUSSTATTUNG: { wert: string; titel: string }[] = [['licht', 'Lichta
   ['sa', 'Schließanlage'], ['stopper', 'Türstopper'], ['kanten', 'Kantenschutz'], ['nass', 'Feuchtraum']].map(([wert, titel]) => ({ wert: wert!, titel: titel! }));
 
 /** Wo die Tür sitzt – gehört nicht zur Ausführung (zwei Türen mit gleicher Ausführung an verschiedenen Orten sind eine Position). */
-const ORT = new Set(['nr', 'geschoss', 'raum', 'raumname', 'zu', 'bem', 'anzahl', 'liste', 'projekt', 'bauteil', 'reihe', 'aufbau']);
+const ORT = new Set(['nr', 'geschoss', 'raum', 'raumname', 'zu', 'bem', 'anzahl', 'liste', 'projekt', 'bauteil', 'reihe', 'aufbau', 'zubehoer']);   // Zubehör: eigene Positionen, nicht Teil der Ausführung
 /** Merkmale in der Reihenfolge der LV-Texte. */
 const MERKMALE: [string, string][] = [['art', 'Typ'], ['flg', 'Flügel'], ['din', 'Öffnungsrichtung'], ['oeffnung', 'Öffnungsart'], ['bruestung', 'Brüstungshöhe'],
   ['fb_innen', 'Innenfensterbank'], ['fb_aussen', 'Außenfensterbank'], ['rollo', 'Rollo'], ['wand', 'Wanddicke'], ['zarge', 'Zarge'], ['blatt', 'Türblatt'],
@@ -64,12 +65,13 @@ export function ausfuehrung(w: Werte, dinTrennen = true): string {
 const zeileMerkmal = (k: string, titel: string, v: string) => `${titel}: ${k === 'din' ? ({ 'DIN L': 'L', 'DIN R': 'R' } as Record<string, string>)[v] ?? v : k === 'bruestung' ? mass(v) : k === 'brand' ? v.replace('-', '') : v}`;
 
 /** Text der Systembeschreibung: was für alle Türen der Gruppe gleich ist. */
-function systemText(gruppe: string, gemeinsam: Werte): string {
+function systemText(gruppe: string, gemeinsam: Werte, zubehoer: string[] = []): string {
   const z: string[] = [];
   for (const [k, titel] of MERKMALE.slice(1)) if (k in gemeinsam && !['din', 'brand', 'art'].includes(k)) z.push(zeileMerkmal(k, titel, t(gemeinsam, k)));
   for (const a of AUSSTATTUNG) if (ausstattung(gemeinsam).has(a.wert) && !(JA_NEIN[gruppe] ?? []).includes(a.wert)) z.push(a.titel);
   // Fenster (Entscheidung 06.12.2026): die Maße sind Rohbaumaße – einmal hier, nicht in jeder Position
   if (gruppe === 'Fenster') z.unshift(ROHBAU);
+  z.push(...zubehoer);   // Zeilen der Vorbemerkung: Fensterbänke, Rollläden, Sonnenschutz …
   return z.length ? z.join('\n') : '(Hersteller/System, Profile, Oberfläche, Beschläge, Anschlüsse – bitte ergänzen)';
 }
 /** Langtext einer Position: Einbaupositionen, Räume, Typ, Maße und was von der Systembeschreibung abweicht. */
@@ -90,10 +92,10 @@ function positionsText(liste: E[], gemeinsam: Werte, gruppe: string): string {
 
 /** Türen → Zeilen fürs LV, je Gruppe: Titel, Systembeschreibung (Hinweistext), Positionen „… gemäß vorangegangener Systembeschreibung“. */
 /** Wie die Liste ins LV geht (Felder der Türliste, Gruppe „Ins LV“): links/rechts getrennt, Textform, Obertitel über den Gruppen. */
-export interface InsLvArt { dinTrennen?: boolean; lang?: boolean; obertitel?: string }
-export const insLvArt = (liste: Werte): InsLvArt => ({ dinTrennen: !liste.din_zusammen, lang: liste.lv_text === 'lang', obertitel: String(liste.obertitel ?? '').trim() || undefined });
+export interface InsLvArt { dinTrennen?: boolean; lang?: boolean; obertitel?: string; zubehoer?: ZubehoerArt[] }
+export const insLvArt = (liste: Werte): InsLvArt => ({ dinTrennen: !liste.din_zusammen, lang: liste.lv_text === 'lang', obertitel: String(liste.obertitel ?? '').trim() || undefined, zubehoer: zubehoerDerListe(liste) });
 export function tuerenInsLv(tueren: E[], listeId: string, art: InsLvArt | boolean = true): LvZeilePlan[] {
-  const { dinTrennen = true, lang = false, obertitel } = typeof art === 'boolean' ? { dinTrennen: art } : art;
+  const { dinTrennen = true, lang = false, obertitel, zubehoer = [] } = typeof art === 'boolean' ? { dinTrennen: art } : art;
   const aus: LvZeilePlan[] = [];
   // Obertitel: Schlüssel = die Liste selbst – die Gruppen-Titel („Liste|Fenster“) stehen dann darunter
   if (obertitel && tueren.length) aus.push({ schluessel: listeId, art: 'titel', kurztext: obertitel, langtext: '', menge: null, einheit: '', herkunft: [] });
@@ -113,8 +115,9 @@ export function tuerenInsLv(tueren: E[], listeId: string, art: InsLvArt | boolea
       }
     }
     aus.push({ schluessel: `${listeId}|${gruppe}`, art: 'titel', kurztext: gruppe, langtext: '', menge: null, einheit: '', herkunft: [] });
-    if (!lang) aus.push({ schluessel: `${listeId}|${gruppe}|system`, art: 'hinweis', kurztext: `Systembeschreibung ${gruppe}`, langtext: systemText(gruppe, gemeinsam), menge: null, einheit: '', herkunft: [] });
-    else if (gruppe === 'Fenster') aus.push({ schluessel: `${listeId}|${gruppe}|vorbemerkung`, art: 'hinweis', kurztext: 'Vorbemerkung Fenster', langtext: ROHBAU, menge: null, einheit: '', herkunft: [] });
+    const zv = gruppe === 'Fenster' ? zubehoerVorbemerkung(zubehoer, T) : [];
+    if (!lang) aus.push({ schluessel: `${listeId}|${gruppe}|system`, art: 'hinweis', kurztext: `Systembeschreibung ${gruppe}`, langtext: systemText(gruppe, gemeinsam, zv), menge: null, einheit: '', herkunft: [] });
+    else if (gruppe === 'Fenster') aus.push({ schluessel: `${listeId}|${gruppe}|vorbemerkung`, art: 'hinweis', kurztext: 'Vorbemerkung Fenster', langtext: [ROHBAU, ...zv].join('\n'), menge: null, einheit: '', herkunft: [] });
     for (const [k, zeilen] of je) {
       const w = zeilen[0]!.werte;
       aus.push({
@@ -127,6 +130,10 @@ export function tuerenInsLv(tueren: E[], listeId: string, art: InsLvArt | boolea
         ...(w.aufbau ? { skizze: alsSvg(aufbauVon(w), inMm(w.b), inMm(w.h), 220, false, `p${abdruck(k)}`) } : {}),
       });
     }
+    // Zubehör je Ausführung (Fensterbänke, Rollläden …): Menge aus den Fenstern, Nummer und Preis aus den Baudaten
+    if (gruppe === 'Fenster') for (const z of zubehoerPositionen(zubehoer, T)) aus.push({ schluessel: `${listeId}|${gruppe}|zub|${z.k}|${z.j}`, art: 'normal', kurztext: z.kurztext,
+      langtext: `Einbauposition: ${z.herkunft.map((id) => t(T.find((x) => x.id === id)!.werte, 'nr') || '?').join(', ')}`, menge: z.menge, einheit: z.einheit, herkunft: z.herkunft,
+      ...(z.code ? { katalog: z.code } : {}), ...(z.ep != null ? { ep: z.ep } : {}) });
   }
   return aus;
 }
