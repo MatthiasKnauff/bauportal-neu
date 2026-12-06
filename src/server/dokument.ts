@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import { KENNUNG } from '../kern/modell';
 import { alsBenutzer, type Absender, type Db } from './db';
-import { ablegen, dateiLesen, ordnerDesProjekts, originalSenden, type Projektdaten, vorschauAusAblage, vorschauSenden, woerterLesen, meldeDienstfehler as fehler } from './ablage';
+import { ablegen, dateiLesen, dienst, ordnerDesProjekts, originalLesen, originalSenden, type Projektdaten, vorschauAusAblage, vorschauSenden, woerterLesen, meldeDienstfehler as fehler } from './ablage';
 import { lvAusZeilen, zeilenAus } from '../module/ava/lvlesen';
 import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
 import type { Benutzer } from './anmeldung';
@@ -114,4 +114,14 @@ export function dokumentRouten(app: FastifyInstance, e: { db: Db; register: Modu
     return vorschauSenden(db, reply, id, !!(await dokument(req.benutzer!, id)));
   });
   app.get('/api/dokument/original/:id', { preHandler: e.nurAngemeldet }, async (req, reply) => originalSenden(db, reply, await dokument(req.benutzer!, (req.params as { id: string }).id)));
+  /** Elektronische Unterschriften eines PDFs (Inhaber, Aussteller, Zeit, deckt alles ab) – gelesen vom Dateidienst, gespeichert wird nichts. */
+  app.get('/api/dokument/signaturen/:id', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+    try {
+      const d = await dokument(req.benutzer!, (req.params as { id: string }).id);
+      if (!d || !/\.pdf$/i.test(d.name)) return { signaturen: [] };
+      const teile: Buffer[] = [];
+      for await (const x of await originalLesen(db, { projekt: d.projekt, projektdaten: { nummer: d.nummer, ordner: d.ordner }, ort: d.ort, pfad: d.pfad })) teile.push(Buffer.from(x as Uint8Array));
+      return await (await dienst('/pdf/signaturen', { inhalt: Buffer.concat(teile).toString('base64') }, 120000)).json();
+    } catch (err) { return fehler(reply, err); }
+  });
 }

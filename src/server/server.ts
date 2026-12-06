@@ -330,7 +330,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   avaRouten(app, { db, register, nurAngemeldet });
   eingangRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   vordruckAbgleichRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
-  bauantragRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
+  bauantragRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
   assistentRouten(app, { db, register, nurAngemeldet });
   druckRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
   bauzeitenplanRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet });

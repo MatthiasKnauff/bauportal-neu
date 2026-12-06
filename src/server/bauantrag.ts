@@ -13,7 +13,9 @@ import { lookup } from 'node:dns/promises';
 import { vorgangAusfuehren } from './protokoll';
 import type { Befehl } from '../kern/befehl';
 import { SYSTEM, alsBenutzer, darf as darfDas, type Db } from './db';
-import { dienst, originalLesen, projektdateiLesen, meldeDienstfehler as fehler } from './ablage';
+import { dateiLesen, dienst, ordnerZurRolle, originalLesen, projektdateiLesen, meldeDienstfehler as fehler } from './ablage';
+import { dokumentAblegen } from './dokument';
+import { ABLAGEROLLEN } from '../module/dateien/beipackzettel';
 import { pdfAus, seiteBauen } from './druck';
 import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
 import { heuteIso } from '../kern/datum';
@@ -28,7 +30,7 @@ const ordner = () => path.join(process.env.DATEN_PFAD ?? '/data', 'vordrucke');
 const datei = (sha: string) => path.join(ordner(), `${sha}.pdf`);
 const SHA = /^[0-9a-f]{64}$/;
 
-export function bauantragRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>; nachBefehlen: () => void }): void {
+export function bauantragRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; umgebung: string; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>; nachBefehlen: () => void }): void {
   /** Das PDF eines Vordrucks, den man sehen darf. */
   const vordruckLesen = async (req: FastifyRequest, id: string): Promise<{ pdf: Buffer; seiten: [number, number][] }> => {
     if (!KENNUNG.test(id)) throw new Ablehnung('Diesen Vordruck gibt es nicht');
@@ -97,7 +99,7 @@ export function bauantragRouten(app: FastifyInstance, e: { db: Db; register: Mod
    *  Projektordner, eigene Unterlagen –, je Abschnitt ein Trennblatt; Sprungmarken je Stück. Ohne Aufdruck „Entwurf“: gedruckt wird vor
    *  dem Einreichen – das Paket ist das, was eingereicht wird. Abgelegt wird nichts. Reihenfolge und Abschnitte: module/bauantrag/paket.ts. */
   app.post('/api/bauantrag/paket', { preHandler: e.nurAngemeldet, bodyLimit: 4 * 1024 * 1024 }, async (req, reply) => {
-    const b = (req.body ?? {}) as { antrag?: string; folge?: PaketStueck[]; deckblatt?: boolean; bauherrschaft?: boolean; hintereinander?: boolean };
+    const b = (req.body ?? {}) as { antrag?: string; folge?: PaketStueck[]; deckblatt?: boolean; bauherrschaft?: boolean; hintereinander?: boolean; pdfa?: boolean };
     if (!b.antrag || !KENNUNG.test(b.antrag)) throw new Ablehnung('Antrag fehlt');
     try {
       const a = await alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query('select b.projekt, b.ausfertigungen, b.ohne_bh_anschreiben, p.nummer, p.name from o_bauantrag b join o_projekt p on p.id = b.projekt where b.id = $1 and not b.geloescht', [b.antrag])).rows[0] as
@@ -153,18 +155,43 @@ export function bauantragRouten(app: FastifyInstance, e: { db: Db; register: Mod
         marken.push(x.trenner ? `${x.trenner}  ${x.titel}` : x.titel);
       }
       // Ausfertigungen (wie bisher): auf Wunsch alle hintereinander, jede mit ihrem Vermerk; das Anschreiben an die Bauherrschaft einmal vorne
-      const A = ausfertigungen(a), mitBh = A.bauherrschaft && b.bauherrschaft !== false, mehrere = !!b.hintereinander && A.insgesamt > 1;
+      const A = ausfertigungen(a), mitBh = A.bauherrschaft && b.bauherrschaft !== false, mehrere = !b.pdfa && !!b.hintereinander && A.insgesamt > 1;
       const kopien = mehrere ? await Promise.all(Array.from({ length: A.insgesamt }, async (_x, i) => (await pdfAus(vermerk(`Ausfertigung ${i + 1} von ${A.insgesamt}`))).toString('base64'))) : undefined;
       let r = await dienst('/pdf/zusammen', { teile: teile.map((t) => t.toString('base64')), marken, kopien }, 300000);
-      if (mitBh) {
+      if (mitBh && !b.pdfa) {
         const vorne = await pdfAus((await seiteBauen(e.db, e.register, req.benutzer!, 'bauantrag.anschreiben_bh', b.antrag)).html);
         r = await dienst('/pdf/zusammen', { teile: [vorne.toString('base64'), Buffer.from(await r.arrayBuffer()).toString('base64')], marken: ['Anschreiben an die Bauherrschaft', null] }, 300000);
       }
+      // zum qualifizierten Unterschreiben (sign-me nimmt nur PDF/A): eine Ausfertigung, als PDF/A-2b
+      if (b.pdfa) r = await dienst('/pdf/pdfa', { inhalt: Buffer.from(await r.arrayBuffer()).toString('base64'), titel: kopf[0] }, 300000);
       return reply.header('content-type', 'application/pdf').header('x-content-type-options', 'nosniff').header('cache-control', 'private, no-store')
         .header('x-fehlt', encodeURIComponent(fehlen.map((f) => f.split('/').pop()).join(', '))).send(Buffer.from(await r.arrayBuffer()));
     } catch (err) { return fehler(reply, err); }
   });
+
+  // Elektronisch unterschrieben zurück (sign-me, 06.12.2026): das PDF muss eine Signatur tragen; es kommt in den Ordner der Baugenehmigung
+  // und hängt am Antrag. Die Signaturen liest der Dateidienst (Inhaber, Aussteller, Zeit) – die Gültigkeit prüft ein Validierungsdienst.
+  app.post('/api/bauantrag/unterschrieben', { preHandler: e.nurAngemeldet, bodyLimit: 60 * 1024 * 1024 }, async (req, reply) => {
+    const b = (req.body ?? {}) as { antrag?: string; name?: string; inhalt?: string };
+    try {
+      if (!b.antrag || !KENNUNG.test(b.antrag)) throw new Ablehnung('Antrag fehlt');
+      const a = await alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query('select b.projekt, p.nummer from o_bauantrag b join o_projekt p on p.id = b.projekt where b.id = $1 and not b.geloescht', [b.antrag])).rows[0] as { projekt?: string; nummer?: string | null } | undefined);
+      if (!a?.projekt) throw new Ablehnung('Diesen Antrag gibt es nicht');
+      const daten = Buffer.from(String(b.inhalt ?? ''), 'base64'), name = String(b.name ?? '').trim() || 'Bauantrag unterschrieben.pdf';
+      if (!/\.pdf$/i.test(name) || !daten.subarray(0, 5).equals(Buffer.from('%PDF-'))) throw new Ablehnung('Bitte das unterschriebene PDF wählen');
+      const sig = (await (await dienst('/pdf/signaturen', { inhalt: daten.toString('base64') }, 120000)).json()) as { signaturen: Signatur[] };
+      if (!sig.signaturen.length) throw new Ablehnung('Dieses PDF trägt keine elektronische Unterschrift – bitte das bei sign-me unterschriebene PDF wählen');
+      const unterordner = await alsBenutzer(e.db, req.benutzer!, (c) => ordnerZurRolle(c, ABLAGEROLLEN.find((x) => x.id === 'baugenehmigung')!, { projekt: a.projekt! }, { projekt: String(a.nummer ?? ''), datum: heuteIso() }));
+      const d = await dokumentAblegen(e.db, e.register, e.umgebung, req.benutzer!, { id: randomUUID(), projekt: a.projekt, art: 'Bauantrag (elektronisch unterschrieben)', name, unterordner,
+        daten, vorschau: Buffer.from((await dateiLesen(name, daten)).vorschau, 'base64'), bezugObjekt: 'bauantrag', bezug: b.antrag });
+      e.nachBefehlen();
+      return { dokument: d.id, signaturen: sig.signaturen };
+    } catch (err) { return fehler(reply, err); }
+  });
 }
+
+/** Eine elektronische Unterschrift im PDF, wie der Dateidienst sie liest (/pdf/signaturen). */
+export interface Signatur { feld: string; name: string; zeit: string; grund: string; ort: string; ganz: boolean; inhaber: string; aussteller: string; gueltig_bis: string }
 
 /** Ein Stück des Pakets, wie es die Seite schickt (in der Reihenfolge des Pakets). */
 interface PaketStueck { art: 'trenner' | 'vordruck' | 'datei' | 'dokument'; titel?: string; nr?: number; id?: string; pfad?: string; werte?: Record<string, unknown>; stempel?: unknown[] }

@@ -47,6 +47,41 @@ def docx(absaetze: list[str]) -> bytes:
     return roh.getvalue()
 
 
+def signiertes_pdf() -> bytes:
+    """Kleines PDF mit einer Signatur (PKCS#7, abgetrennt) – Inhaber „Max Muster“, ausgestellt von einer Test-CA."""
+    import datetime as dt
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.primitives.serialization import pkcs7
+    from cryptography.x509.oid import NameOID
+    jetzt = dt.datetime.now(dt.timezone.utc)
+    def zert(cn, schluessel, aussteller, aus_schluessel):
+        n = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn)])
+        return (x509.CertificateBuilder().subject_name(n).issuer_name(aussteller or n).public_key(schluessel.public_key()).serial_number(x509.random_serial_number())
+                .not_valid_before(jetzt - dt.timedelta(days=1)).not_valid_after(jetzt + dt.timedelta(days=700)).sign(aus_schluessel, hashes.SHA256()))
+    ka, kb = ec.generate_private_key(ec.SECP256R1()), ec.generate_private_key(ec.SECP256R1())
+    ca = zert("Test-CA qualifiziert", ka, None, ka)
+    du = zert("Max Muster", kb, ca.subject, ka)
+    platz = "0" * 8192
+    obj = ["<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R] /SigFlags 3 >> >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+           "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Annots [4 0 R] >>",
+           "<< /Type /Annot /Subtype /Widget /FT /Sig /T (Unterschrift) /Rect [0 0 0 0] /P 3 0 R /V 5 0 R >>",
+           f"<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /adbe.pkcs7.detached /Name (Max Muster) /M (D:20261206090000+01'00') /Reason (Bauantrag) /ByteRange [0 0000000000 0000000000 0000000000] /Contents <{platz}> >>"]
+    pdf, lage = b"%PDF-1.7\n", []
+    for i, o in enumerate(obj, 1):
+        lage.append(len(pdf)); pdf += f"{i} 0 obj\n{o}\nendobj\n".encode()
+    xref = len(pdf)
+    pdf += f"xref\n0 {len(obj) + 1}\n0000000000 65535 f \n".encode() + b"".join(f"{x:010d} 00000 n \n".encode() for x in lage)
+    pdf += f"trailer\n<< /Size {len(obj) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    a = pdf.index(b"/Contents <") + len(b"/Contents "); e = a + len(platz) + 2
+    br = f"[0 {a:010d} {e:010d} {len(pdf) - e:010d}]".encode()
+    pdf = pdf.replace(b"[0 0000000000 0000000000 0000000000]", br, 1)
+    s = (pkcs7.PKCS7SignatureBuilder().set_data(pdf[:a] + pdf[e:]).add_signer(du, kb, hashes.SHA256()).add_certificate(ca)
+         .sign(serialization.Encoding.DER, [pkcs7.PKCS7Options.DetachedSignature]))
+    return pdf[:a + 1] + s.hex().encode().ljust(len(platz), b"0") + pdf[e - 1:]
+
+
 def main() -> None:
     with tempfile.TemporaryDirectory() as ordner:
         os.makedirs(f"{ordner}/2026-01 Haus A/Pläne")
@@ -286,6 +321,21 @@ def main() -> None:
         p = zeilen[2]
         assert p["lang"] == t and (p["ep_von"], p["ep_mittel"], p["ep_bis"]) == (50, 62, 80) and p["kg"] == "331" and stand == "2019-07", p
         assert c.post("/katalog/ava", json={"name": "x.ava", "inhalt": base64.b64encode(b"keine access-datei").decode()}, headers=k).status_code == 422
+        # Qualifiziert unterschreiben (sign-me): PDF/A-2b zum Hochladen, danach die Signaturen des zurückgegebenen PDFs lesen
+        from pypdf import PdfReader as Leser, PdfWriter as Schreiber
+        w = Schreiber(); w.add_blank_page(200, 200); roh = io.BytesIO(); w.write(roh)
+        r = c.post("/pdf/pdfa", json={"inhalt": base64.b64encode(roh.getvalue()).decode(), "titel": "Bauantrag (Test)"}, headers=k)
+        assert r.status_code == 200 and r.content.startswith(b"%PDF"), r.text[:200]
+        pa = Leser(io.BytesIO(r.content))
+        assert "/OutputIntents" in pa.trailer["/Root"] and b"pdfaid:part" in pa.trailer["/Root"]["/Metadata"].get_object().get_data(), "PDF/A: Farbprofil und Kennung"
+        assert c.post("/pdf/pdfa", json={"inhalt": base64.b64encode(b"kein pdf").decode()}, headers=k).status_code == 400
+        sig = signiertes_pdf()
+        r = c.post("/pdf/signaturen", json={"inhalt": base64.b64encode(sig).decode()}, headers=k).json()
+        s0 = r["signaturen"][0]
+        assert (s0["name"], s0["grund"], s0["inhaber"], s0["aussteller"], s0["ganz"]) == ("Max Muster", "Bauantrag", "Max Muster", "Test-CA qualifiziert", True), r
+        r = c.post("/pdf/signaturen", json={"inhalt": base64.b64encode(sig + b"\n% angehaengt\n").decode()}, headers=k).json()
+        assert r["signaturen"][0]["ganz"] is False, "danach etwas angehängt"
+        assert c.post("/pdf/signaturen", json={"inhalt": base64.b64encode(roh.getvalue()).decode()}, headers=k).json()["signaturen"] == []
         # SMB-Credits: ein Server, der nur so viele Credits gewährt, wie verlangt (Fenster 1) – gleichzeitige Anfragen über dieselbe
         # Verbindung gehen trotzdem, weil der Dienst je Verbindung einmal um einen Vorrat bittet (vorher: „only 0 credits are available“)
         import smbclient._pool as pool

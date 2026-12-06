@@ -13,6 +13,7 @@ import { Dialog } from './baukasten/dialog';
 import { datenVon, kostenVersionen } from './baukosten';
 import { PdfAnsicht } from './baukasten/pdfansicht';
 import { dateiWaehlen } from './baukasten/dateiwahl';
+import { herunterladen } from './baukasten/herunterladen';
 import { mailSchreiben } from './versand';
 import { base64 } from './baukasten/dateiwahl';
 import { BUERO_ID, KONTO_FELDER } from '../module/verwaltung/beipackzettel';
@@ -852,8 +853,65 @@ function Paket(p: Mitte): JSX.Element {
         <div class="ba-paket-fuss">
           <button type="button" class="knopf haupt" onClick={erstellen}>Paket als PDF</button>
         </div>
+        <Unterschreiben antrag={d.a()!.id} anfrage={() => t.anfrage({ bauherrschaft: false, hintereinander: false })} />
       </Show>
     </Kartenrahmen>
+  );
+}
+
+/** Elektronisch unterschreiben mit sign-me (Entscheidung 06.12.2026, erst über das Portal von sign-me): das Paket als PDF/A
+ *  (sign-me nimmt nur PDF/A, bis 10 MB), dort qualifiziert unterschreiben, das unterschriebene PDF hier zurückgeben – es liegt dann
+ *  im Ordner der Baugenehmigung und hängt am Antrag. Welche Unterschriften es trägt, liest der Dateidienst. */
+export const SIGN_ME = 'https://cloud.sign-me.de/signature/start';
+function Unterschreiben(p: { antrag: string; anfrage: () => Record<string, unknown> }): JSX.Element {
+  const [laeuft, setLaeuft] = createSignal(''), [ziel, setZiel] = createSignal(false);
+  const zurueck = () => lebende('dokument').filter((x) => x.werte.bezug_objekt === 'bauantrag' && x.werte.bezug === p.antrag && x.werte.art === 'Bauantrag (elektronisch unterschrieben)')
+    .sort((a, b) => String(b.werte.eingang ?? '').localeCompare(String(a.werte.eingang ?? '')));
+  const pdfa = async () => {
+    setLaeuft('pdfa');
+    try {
+      const r = await fetch('/api/bauantrag/paket', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...p.anfrage(), pdfa: true }) });
+      if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { fehler?: string }).fehler ?? 'Das PDF/A ließ sich nicht erstellen');
+      const b = await r.blob();
+      herunterladen(b, `Bauantrag ${String(sicht.bauantrag?.[p.antrag]?.werte.name ?? '').trim() || 'Paket'} (PDF-A).pdf`.replace(/[\\/:*?"<>|]+/g, '-'), 'application/pdf');
+      if (b.size > 10 * 1024 * 1024) hinweis(`Das PDF/A hat ${Math.round(b.size / 1024 / 1024)} MB – sign-me nimmt bis 10 MB. Bitte Pläne kleiner speichern oder Teile getrennt unterschreiben.`, { art: 'fehler' });
+    } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); } finally { setLaeuft(''); }
+  };
+  const abgeben = async (f: File) => {
+    setLaeuft('zurueck');
+    try {
+      const r = await ruf<{ signaturen: Signatur[] }>('/api/bauantrag/unterschrieben', { antrag: p.antrag, name: f.name, inhalt: await base64(f) });
+      hinweis(`Zurück: ${f.name} – ${signaturText(r.signaturen[0]!)}`);
+    } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); } finally { setLaeuft(''); }
+  };
+  return (
+    <fieldset class="ba-signieren" classList={{ ziel: ziel() }} onDragOver={(e) => { if (e.dataTransfer?.types.includes('Files')) { e.preventDefault(); setZiel(true); } }}
+      onDragLeave={() => setZiel(false)} onDrop={(e) => { e.preventDefault(); setZiel(false); const f = e.dataTransfer?.files[0]; if (f) void abgeben(f); }}>
+      <legend>Elektronisch unterschreiben (sign-me)</legend>
+      <p class="still-text klein-text">Für die digitale Einreichung: das Paket als PDF/A laden (eine Ausfertigung), bei sign-me qualifiziert unterschreiben und das unterschriebene PDF hier zurückgeben – per Drag & Drop oder „Zurückgeben …“.</p>
+      <div class="knopf-reihe">
+        <button type="button" class="knopf" disabled={!!laeuft()} onClick={() => void pdfa()}>{laeuft() === 'pdfa' ? 'PDF/A entsteht …' : '1. Als PDF/A laden'}</button>
+        <a class="knopf" href={SIGN_ME} target="_blank" rel="noopener">2. sign-me öffnen ↗</a>
+        <button type="button" class="knopf" disabled={!!laeuft() || !darf('dokument', 'schreiben')} onClick={() => dateiWaehlen('.pdf,application/pdf', abgeben)}>{laeuft() === 'zurueck' ? 'Wird geprüft …' : '3. Unterschrieben zurückgeben …'}</button>
+      </div>
+      <For each={zurueck()}>{(x) => <SignaturZeile dok={x} />}</For>
+    </fieldset>
+  );
+}
+interface Signatur { name: string; zeit: string; grund: string; ganz: boolean; inhaber: string; aussteller: string; gueltig_bis: string }
+/** „D:20261206090000+01'00'“ → 06.12.2026 */
+const pdfDatum = (z: string) => { const m = /D:(\d{4})(\d{2})(\d{2})/.exec(z); return m ? `${m[3]}.${m[2]}.${m[1]}` : ''; };
+const signaturText = (s: Signatur) => `unterschrieben von ${s.inhaber || s.name || 'unbekannt'}${pdfDatum(s.zeit) ? ` am ${pdfDatum(s.zeit)}` : ''}${s.aussteller ? ` (Zertifikat von ${s.aussteller})` : ''}`;
+/** Ein zurückgegebenes PDF mit seinen Unterschriften (gelesen, wenn es gezeigt wird). */
+function SignaturZeile(p: { dok: Zeile }): JSX.Element {
+  const [s] = createResource(() => p.dok.id, (id) => ruf<{ signaturen: Signatur[] }>(`/api/dokument/signaturen/${id}`).catch(() => null));
+  return (
+    <div class="ba-signiert">
+      <a href={`/api/dokument/original/${p.dok.id}`} target="_blank" rel="noopener">📄 {String(p.dok.werte.name ?? '')}</a>
+      <small class="still-text"> · zurück am {kurz(String(p.dok.werte.eingang ?? ''))}</small>
+      <Show when={s()} fallback={<small class="still-text"> · Unterschriften werden gelesen …</small>}>{(x) => (
+        <ul><For each={x().signaturen}>{(g) => <li classList={{ 'feld-fehler': !g.ganz }}>✍ {signaturText(g)}{g.ganz ? '' : ' – danach wurde das PDF noch geändert'}</li>}</For></ul>)}</Show>
+    </div>
   );
 }
 

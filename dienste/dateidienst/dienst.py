@@ -1652,6 +1652,92 @@ def pdf_kennwort(a: Kennwort, x_schluessel: str | None = Header(default=None)):
     return Response(aus.getvalue(), media_type="application/pdf")
 
 
+class PdfEin(BaseModel):
+    inhalt: str          # das PDF (base64)
+    titel: str = ""
+
+
+def _icc_srgb() -> str:
+    """Ein sRGB-Farbprofil für PDF/A – Ghostscript bringt es mit."""
+    import glob
+    for p in ["/usr/share/color/icc/ghostscript/srgb.icc", "/usr/share/color/icc/ghostscript/default_rgb.icc", *glob.glob("/usr/share/ghostscript/*/iccprofiles/srgb.icc")]:
+        if os.path.exists(p):
+            return p
+    raise Fehler("Für PDF/A fehlt das Farbprofil (Ghostscript im Dateidienst)", 500)
+
+
+@app.post("/pdf/pdfa")
+def pdf_pdfa(a: PdfEin, x_schluessel: str | None = Header(default=None)):
+    """PDF als PDF/A-2b (Ghostscript, sRGB) – zum qualifizierten Unterschreiben (sign-me nimmt nur PDF/A, bis 10 MB). Gespeichert wird nichts."""
+    _pruefe(x_schluessel)
+    import subprocess
+    import tempfile
+    try:
+        roh = base64.b64decode(a.inhalt, validate=True)
+    except (binascii.Error, ValueError):
+        raise Fehler("Das ist kein PDF") from None
+    if not roh.startswith(b"%PDF"):
+        raise Fehler("Das ist kein PDF")
+    icc = _icc_srgb()
+    titel = re.sub(r"[()\\\x00-\x1f]", " ", a.titel)[:200] or "Dokument"
+    with tempfile.TemporaryDirectory() as t:
+        ein, aus, defi = os.path.join(t, "ein.pdf"), os.path.join(t, "aus.pdf"), os.path.join(t, "pdfa_def.ps")
+        open(ein, "wb").write(roh)
+        open(defi, "w").write(
+            f"[ /Title ({titel}) /DOCINFO pdfmark\n/ICCProfile ({icc}) def\n"
+            "[/_objdef {icc_PDFA} /type /stream /OBJ pdfmark\n[{icc_PDFA} << /N 3 >> /PUT pdfmark\n"
+            "[{icc_PDFA} ICCProfile (r) file /PUT pdfmark\n"
+            "[/_objdef {OutputIntent_PDFA} /type /dict /OBJ pdfmark\n"
+            "[{OutputIntent_PDFA} << /Type /OutputIntent /S /GTS_PDFA1 /DestOutputProfile {icc_PDFA} /OutputConditionIdentifier (sRGB) >> /PUT pdfmark\n"
+            "[{Catalog} << /OutputIntents [ {OutputIntent_PDFA} ] >> /PUT pdfmark\n")
+        r = subprocess.run(["gs", "-dPDFA=2", "-dBATCH", "-dNOPAUSE", "-dNOOUTERSAVE", "-dQUIET", "-sColorConversionStrategy=RGB", "-dPDFACompatibilityPolicy=1",
+                            f"--permit-file-read={icc}", "-sDEVICE=pdfwrite", f"-sOutputFile={aus}", defi, ein], capture_output=True, timeout=300)
+        if r.returncode or not os.path.exists(aus):
+            raise Fehler(f"PDF/A ließ sich nicht erzeugen ({r.stderr.decode(errors='replace').strip()[:200] or r.returncode})", 422)
+        return Response(open(aus, "rb").read(), media_type="application/pdf")
+
+
+@app.post("/pdf/signaturen")
+def pdf_signaturen(a: PdfEin, x_schluessel: str | None = Header(default=None)):
+    """Welche elektronischen Signaturen ein PDF trägt: Name, Zeit, Grund, Zertifikat (Inhaber, Aussteller, gültig bis) und ob sie das
+    ganze Dokument abdeckt (nichts danach angehängt). Die Gültigkeit selbst prüft das nicht – dafür gibt es die Validierungsdienste."""
+    _pruefe(x_schluessel)
+    from pypdf import PdfReader
+    from pypdf.errors import PdfReadError
+    from cryptography.hazmat.primitives.serialization import pkcs7
+    from cryptography.x509.oid import NameOID
+    try:
+        roh = base64.b64decode(a.inhalt, validate=True)
+        r = PdfReader(io.BytesIO(roh))
+        felder = r.get_fields() or {}
+    except (binascii.Error, ValueError, PdfReadError):
+        raise Fehler("Das ist kein PDF") from None
+    def cn(n) -> str:
+        x = n.get_attributes_for_oid(NameOID.COMMON_NAME)
+        return x[0].value if x else n.rfc4514_string()
+    aus = []
+    for name, f in felder.items():
+        if f.get("/FT") != "/Sig" or not f.get("/V"):
+            continue
+        v = f["/V"].get_object()
+        br = [int(x) for x in v.get("/ByteRange", [])]
+        e = {"feld": name, "name": str(v.get("/Name", "")), "zeit": str(v.get("/M", "")), "grund": str(v.get("/Reason", "")), "ort": str(v.get("/Location", "")),
+             "ganz": len(br) == 4 and br[2] + br[3] >= len(roh.rstrip()), "inhaber": "", "aussteller": "", "gueltig_bis": ""}
+        try:
+            c = bytes(v["/Contents"])   # DER, mit Nullen aufgefüllt – nur so lang, wie die Länge im Kopf sagt
+            n = c[1] & 0x7F if c[1] & 0x80 else 0
+            certs = pkcs7.load_der_pkcs7_certificates(c[:2 + n + int.from_bytes(c[2:2 + n], "big")] if n else c[:2 + c[1]])
+            # der Inhaber: das Zertifikat, das kein anderes ausgestellt hat (die übrigen sind die Kette)
+            aussteller = {c.issuer.rfc4514_string() for c in certs}
+            inh = next((c for c in certs if c.subject.rfc4514_string() not in aussteller), certs[0] if certs else None)
+            if inh is not None:
+                e.update(inhaber=cn(inh.subject), aussteller=cn(inh.issuer), gueltig_bis=inh.not_valid_after_utc.date().isoformat())
+        except Exception:  # noqa: BLE001 – eine Signatur ohne lesbares Zertifikat zeigen wir trotzdem
+            pass
+        aus.append(e)
+    return {"signaturen": aus, "seiten": len(r.pages)}
+
+
 class Anmerken(BaseModel):
     inhalt: str          # das PDF (base64)
     marken: list[dict]   # je Marke: seite (ab 1), art (text · strich · haken · kreuz), x0 y0 x1 y1 (Anteile, oben links), text, farbe, gross

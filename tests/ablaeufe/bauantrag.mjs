@@ -198,6 +198,22 @@ const fs = await import('node:fs'); fs.writeFileSync('/tmp/ba_paket.pdf', pbody)
 { const { execFileSync } = await import('node:child_process');
   const marken = execFileSync('python3', ['-c', 'import sys;from pypdf import PdfReader;r=PdfReader(sys.argv[1]);print("|".join(o.title for o in r.outline if not isinstance(o, list)))', '/tmp/ba_paket.pdf'], { encoding: 'utf8' });
   ok(/Anschreiben/.test(marken) && /Inhaltsverzeichnis/.test(marken) && /^|\|1 +Antrag und Formulare/.test(marken), 'Paket: Sprungmarken für Anschreiben, Inhaltsverzeichnis und Trennblätter – ' + marken.trim().slice(0, 160)); }
+// Elektronisch unterschreiben (sign-me, 06.12.2026): PDF/A laden, unterschrieben zurückgeben – nur mit Unterschrift
+{ const sg = pk.locator('.ba-signieren');
+  ok(await sg.getByRole('link', { name: /sign-me öffnen/ }).getAttribute('href') === 'https://cloud.sign-me.de/signature/start', 'sign-me öffnen: das Portal von sign-me');
+  const [dl] = await Promise.all([a.waitForEvent('download'), sg.getByRole('button', { name: '1. Als PDF/A laden' }).click()]);
+  const pa = fs.readFileSync(await dl.path());
+  ok(/\(PDF-A\)\.pdf$/.test(dl.suggestedFilename()) && pa.includes('pdfaid:part') && pa.includes('/OutputIntents'), 'PDF/A geladen: ' + dl.suggestedFilename());
+  const { execFileSync } = await import('node:child_process');
+  const sigpdf = execFileSync('python3', ['-c', 'import sys;sys.path.insert(0,sys.argv[1]);import test_dienst;sys.stdout.buffer.write(test_dienst.signiertes_pdf())', new URL('../../dienste/dateidienst', import.meta.url).pathname]);
+  const antrag = ((await S()).bauantrag ?? []).find((x) => !x.geloescht);
+  const ohne = await a.request.post(B + '/api/bauantrag/unterschrieben', { data: { antrag: antrag.id, name: 'ohne.pdf', inhalt: pbody.toString('base64') } });
+  ok(ohne.status() === 409 && /keine elektronische Unterschrift/.test(await ohne.text()), 'ohne Unterschrift: abgelehnt');
+  fs.writeFileSync('/tmp/Bauantrag unterschrieben.pdf', sigpdf);
+  const [wahl] = await Promise.all([a.waitForEvent('filechooser'), sg.getByRole('button', { name: '3. Unterschrieben zurückgeben …' }).click()]);
+  await wahl.setFiles('/tmp/Bauantrag unterschrieben.pdf'); await a.waitForTimeout(2500);
+  ok(/unterschrieben von Max Muster am 06\.12\.2026 \(Zertifikat von Test-CA qualifiziert\)/.test(await sg.locator('.ba-signiert').innerText()), 'zurück: ' + (await sg.innerText()).split('\n').slice(-2).join(' | '));
+}
 const er = a.locator('.ba-einreichen');
 await er.locator('.feld', { hasText: 'Aktenzeichen' }).locator('input').fill('63-0815/26');
 await er.getByRole('button', { name: 'Als eingereicht vermerken' }).click(); await a.waitForTimeout(600);
