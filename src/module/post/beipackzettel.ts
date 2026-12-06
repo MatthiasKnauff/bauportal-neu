@@ -124,6 +124,8 @@ export const postvorgang: ObjektModell = {
     { name: 'frist', titel: 'Frist (bis wann)', art: 'datum', spalte: true, breite: 110, gruppe: 'Folgen' },
     { name: 'erledigt', titel: 'Erledigt', art: 'ja_nein', nichtKopieren: true, spalte: true, breite: 80, gruppe: 'Folgen' },
     { name: 'von', titel: 'Festgehalten von', art: 'verweis', ziel: 'benutzer', nurLesen: true, nichtKopieren: true, spalte: true, breite: 160, gruppe: 'Herkunft' },
+    // Mängel aus dem Bautagebuch, die in der Rüge stehen (wie bisher): ihre Fotos kommen als Anlage in den Ausdruck
+    { name: 'maengel', titel: 'Mängel aus dem Bautagebuch', art: 'mehrfach', ziel: 'bericht_eintrag', verborgen: true },
     { name: 'pdf', titel: 'Als PDF', art: 'text', nichtKopieren: true, spalte: true, breite: 200, gruppe: 'Herkunft' },
   ],
 };
@@ -225,6 +227,8 @@ export const post: Beipackzettel = {
       { id: 'angaben', art: 'felder', felder: ['datum', 'uhrzeit', 'firma', 'person', 'betreff', 'frist'] },
       { id: 'einleitung', art: 'absatz', text: '{einleitung}' },
       { id: 'text', art: 'text', feld: 'text', titel: 'Sachverhalt' },
+      { id: 'fotos', art: 'bilder', objekt: 'foto', ueber: 'eintrag', aus: 'maengel', titel: 'Anlage – Fotos zu den Mängeln', beschriftung: 'beschriftung', neueSeite: true },
     ],
+    teile: [{ titel: 'Fotos zu den Mängeln', bloecke: ['fotos'] }],   // wie bisher: auf Wunsch mit den Fotos der Mängel als Anlage
   }],
 };

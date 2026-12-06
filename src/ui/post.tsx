@@ -67,7 +67,9 @@ export function AusDemBautagebuch(p: { z: Zeile }) {
   };
   const uebernehmen = () => {
     const alt = String(w().text ?? '').trim();
-    ausfuehren({ objekt: 'postvorgang', art: 'aendern', objektId: p.z.id, werte: { text: [alt, eintraege().map(zeile).join('\n')].filter(Boolean).join('\n\n') } }, 'Aus dem Bautagebuch übernehmen');
+    // die Mängel merkt sich die Rüge (wie bisher): ihre Fotos stehen dann als Anlage im Ausdruck
+    const maengel = [...new Set([...String(w().maengel ?? '').split(',').filter(Boolean), ...(w().art === 'terminruege' ? [] : eintraege().map((e) => e.id))])].join(',');
+    ausfuehren({ objekt: 'postvorgang', art: 'aendern', objektId: p.z.id, werte: { text: [alt, eintraege().map(zeile).join('\n')].filter(Boolean).join('\n\n'), ...(maengel ? { maengel } : {}) } }, 'Aus dem Bautagebuch übernehmen');
   };
   return (
     <Show when={darf('postvorgang', 'schreiben') && eintraege().length}>
@@ -292,6 +294,6 @@ export function ruegeAusSuche(text: string): Befehl[] {
     unter: [v.projektName, v.art === 'ruege13' ? '§ 13 Abs. 5 VOB/B' : v.art === 'ruege4' ? '§ 4 Abs. 7 VOB/B' : '§ 5 Abs. 3/4 VOB/B',
       v.art === 'terminruege' ? '' : v.maengel.length ? `${v.maengel.length} passende${v.maengel.length > 1 ? '' : 'r'} Mangel` : v.quelle ? `noch kein Mangel erfasst – aus dem Schriftverkehr` : v.stichwort ? 'kein passender Mangel – wird neue Zeile' : `${v.offen} offene Mängel`,
       ...v.hinweise].filter(Boolean).join(' · '),
-    tun: () => vorgangAnlegen(v.projekt, v.art, { firma: v.firma, text: ruegeText(v) || null }),
+    tun: () => vorgangAnlegen(v.projekt, v.art, { firma: v.firma, text: ruegeText(v) || null, ...(v.maengelIds.length ? { maengel: v.maengelIds.join(',') } : {}) }),
   }));
 }

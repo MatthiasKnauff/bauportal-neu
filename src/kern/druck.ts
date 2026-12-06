@@ -34,7 +34,8 @@ export type Druckblock =
   // spaltenTitel: eigene Beschriftung je Spalte ab Werk; leerzeile: eine freie Zeile zum Nachtragen; titel '' – ohne Überschrift
   | { id: string; art: 'liste'; objekt: string; ueber: string; filter?: Werte; titel: string; spalten: string[]; spaltenTitel?: Record<string, string>; leerzeile?: boolean }
   // Bilder, die am Objekt hängen – ab Werk zwei nebeneinander (spalten), nie beschnitten, mit Beschriftung; neueSeite: beginnt auf einer neuen Seite
-  | { id: string; art: 'bilder'; objekt: string; ueber: string; titel: string; beschriftung: string; spalten?: 1 | 2 | 3; neueSeite?: boolean; unter?: string; nummern?: boolean /* „Foto 1“, „Foto 2“ … vor der Beschriftung */ }
+  // aus: statt am Objekt selbst die Bilder der Einträge, deren Kennungen in diesem Feld des Objekts stehen (z. B. die Fotos der Mängel einer Rüge)
+  | { id: string; art: 'bilder'; objekt: string; ueber: string; titel: string; beschriftung: string; spalten?: 1 | 2 | 3; neueSeite?: boolean; unter?: string; nummern?: boolean /* „Foto 1“, „Foto 2“ … vor der Beschriftung */; aus?: string }
   // Formularkopf: großer Titel links, rechts das Logo (sonst der Name des Büros), darunter eine kräftige Linie
   | { id: string; art: 'formularkopf'; text: string }
   // Raster aus beschrifteten Zellen (Zeilen × Zellen, breite in %), Text mit Platzhaltern; je Zeile die Art der Beschriftung (RasterZeile)
@@ -781,4 +782,11 @@ export function druckSeiten(a: Ausdruck, m: ObjektModell, alle: Druckdaten[], e:
   .seite + .seite { break-before: page; }
   @media screen { .seite { width: ${um.breiteMm}mm; } }   /* gemessen wird vor dem Drucken – so breit wie auf dem Papier */
   ${CSS(schriftgroesse(e))}</style></head><body>${alle.map((d, i) => skizzenEinsetzen(`<div class="seite${v.stil ? ` ${v.stil}` : ''}${briefbogen ? ' mit-briefbogen' : ''}" data-ziel="blatt" style="page: s${i}">${druckInhalt(a, m, d, e)}</div>`, skizzen[i] ?? [], bild)).join('')}${skript ? `<script>${skript.code}</script>` : ''}</body></html>`;
+}
+
+/** Für welche Kennungen ein Listen- oder Bilder-Block seine Einträge zeigt: das gedruckte Objekt selbst – oder (Bilder mit „aus“) die
+ *  Einträge, die in diesem Feld stehen („a,b“). Einmal hier, für Vorschau und Server. */
+export function bloeckeUeber(b: Druckblock, objektId: string, werte: Werte): string[] {
+  if (b.art === 'bilder' && b.aus) return String(werte[b.aus] ?? '').split(',').filter(Boolean);
+  return [objektId];
 }

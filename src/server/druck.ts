@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import { angeheftet, druckZiel } from '../kern/skizze';
 import { bilderDaten } from './bild';
-import { type Marke, LAYOUT, briefbogenArt, briefbogenUnterlegt, layoutAus, papierNachInhalt, alleBloecke, ohneTeile, dateiname, druckSeite, kartenFlaeche, druckSeiten, listenfolge, passt, uebertragMasse, uebertragSkript, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
+import { type Marke, LAYOUT, bloeckeUeber, briefbogenArt, briefbogenUnterlegt, layoutAus, papierNachInhalt, alleBloecke, ohneTeile, dateiname, druckSeite, kartenFlaeche, druckSeiten, listenfolge, passt, uebertragMasse, uebertragSkript, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
 import { Eingabefehler, KENNUNG, type ObjektModell, type Werte } from '../kern/modell';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { alsBenutzer, darf, spalte, tabelle, type Absender, type Db, type Verbindung } from './db';
@@ -76,7 +76,7 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
       const k = register.modell(b.objekt)!;
       const filter = Object.entries(b.art === 'liste' ? b.filter ?? {} : {});
       const ohne = b.art === 'lv' && b.ohne ? ` and ${spalte(b.ohne)} is null` : '';
-      const zeilen = (await c.query(`select * from ${tabelle(k.name)} where ${spalte(b.ueber)} = $1 and not geloescht${ohne}${filter.map(([n], i) => ` and ${spalte(n)} = $${i + 2}`).join('')}`, [objektId, ...filter.map(([, w]) => w)])).rows
+      const zeilen = (await c.query(`select * from ${tabelle(k.name)} where ${spalte(b.ueber)}::text = any($1) and not geloescht${ohne}${filter.map(([n], i) => ` and ${spalte(n)} = $${i + 2}`).join('')}`, [bloeckeUeber(b, objektId, werte), ...filter.map(([, w]) => w)])).rows
         .map((z) => ({ id: z.id as string, werte: werteAus(k, z) })).filter((z) => passt(b, z.werte)).sort(listenfolge);
       kinder.set(b.id, zeilen);
       if (b.art === 'lv') {   // Reihenfolge nach OZ, keine Verweise; Bilder je Position (Skizzen, Fotos) – nur die, die der Benutzer sehen darf

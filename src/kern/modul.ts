@@ -231,6 +231,7 @@ export class Modulregister {
       for (const n of (a.teile ?? []).flatMap((t) => t.bloecke)) if (!bloecke.some((b) => b.id === n)) throw new Error(`Ausdruck „${a.id}“: Teil nennt den Block „${n}“, den es nicht gibt`);
       for (const b of bloecke) if (b.art === 'verzeichnis') for (const n of b.spalten) if (!spaltenFeld(m, n, (o) => this.modelle.get(o))) throw new Error(`Ausdruck „${a.id}“: Spalte „${n}“ fehlt`);
       for (const b of bloecke) if (b.art === 'liste' || b.art === 'bilder' || b.art === 'lv') {
+        if (b.art === 'bilder' && b.aus && !m.felder.some((f) => f.name === b.aus)) throw new Error(`Ausdruck „${a.id}“: Bilder „${b.id}“ – Feld „${m.name}.${b.aus}“ fehlt`);
         const k = this.modelle.get(b.objekt);
         for (const n of b.art === 'liste' ? [b.ueber, ...b.spalten, ...Object.keys(b.filter ?? {})] : b.art === 'lv' ? [b.ueber, 'oz', 'art', 'kurztext', 'langtext', 'menge', 'einheit', 'ep', ...(b.ohne ? [b.ohne] : [])] : [b.ueber, b.beschriftung]) if (!k?.felder.some((f) => f.name === n)) throw new Error(`Ausdruck „${a.id}“: Liste „${b.id}“ – Feld „${b.objekt}.${n}“ fehlt`);
         if (b.art === 'lv' && b.bilder && !this.modelle.get(b.bilder.objekt)?.felder.some((f) => f.name === b.bilder!.bezug)) throw new Error(`Ausdruck „${a.id}“: Bilder je Position – Feld „${b.bilder.objekt}.${b.bilder.bezug}“ fehlt`);

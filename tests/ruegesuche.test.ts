@@ -18,7 +18,7 @@ test('Rüge aus dem Suchfeld', () => {
     nachrichten: [], projekte: { p1: 'Wohnhaus', p2: 'Tierheim' }, aktuell: 'p2',
   };
   const L = ruegeVorschlaege('mängelrüge wasserschaden assenmacher', d);
-  assert.equal(L[0]!.projekt, 'p1'); assert.equal(L[0]!.art, 'ruege4'); assert.deepEqual(L[0]!.maengel, ['Wasserschaden im Keller']);
+  assert.equal(L[0]!.projekt, 'p1'); assert.equal(L[0]!.art, 'ruege4'); assert.deepEqual(L[0]!.maengel, ['Wasserschaden im Keller']); assert.equal(L[0]!.maengelIds.length, 1, 'die Kennung des Mangels für die Fotos');
   assert.equal(ruegeText(L[0]!), '1. Wasserschaden im Keller');
   const t = L.find((x) => x.projekt === 'p2')!;
   assert.equal(t.art, 'ruege13'); assert.match(t.hinweise[0]!, /Abnahme am 01\.10\.2026/); assert.equal(ruegeText(t), '1. Wasserschaden');

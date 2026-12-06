@@ -21,6 +21,7 @@ export interface RuegeVorschlag {
   firma: string; firmaName: string; projekt: string; projektName: string;
   stichwort: string;
   maengel: string[];      // passende offene Mängel (Texte), sonst leer
+  maengelIds: string[];   // ihre Kennungen – die Rüge merkt sie sich (Fotos als Anlage)
   quelle: string;         // ohne passenden Mangel: Zeile aus dem Schriftverkehr
   offen: number;          // offene Mängel der Firma im Projekt
   hinweise: string[];
@@ -80,7 +81,7 @@ export function ruegeVorschlaege(q: string, d: RuegeQuellen): RuegeVorschlag[] {
       const hinweise: string[] = [];
       if (art === 'termin') {
         if (fruehere.length) hinweise.push(`Schon ${fruehere.length} Terminrüge${fruehere.length > 1 ? 'n' : ''} an diese Firma (zuletzt ${tag(fruehere[fruehere.length - 1])}).`);
-        out.push({ art: 'terminruege', firma: k.id, firmaName: name, projekt: p, projektName: d.projekte[p]!, stichwort: stich.join(' '), maengel: [], quelle: '', offen: imP.length, hinweise, punkte: p === d.aktuell ? 1 : 0 });
+        out.push({ art: 'terminruege', firma: k.id, firmaName: name, projekt: p, projektName: d.projekte[p]!, stichwort: stich.join(' '), maengel: [], maengelIds: [], quelle: '', offen: imP.length, hinweise, punkte: p === d.aktuell ? 1 : 0 });
         continue;
       }
       const treffer = stich.length ? imP.filter((m) => alleWorte(m.werte.text, stich)) : [];
@@ -91,7 +92,7 @@ export function ruegeVorschlaege(q: string, d: RuegeQuellen): RuegeVorschlag[] {
       if (ab !== undefined) hinweise.push(`Abnahme ${ab ? `am ${tag(ab)}` : 'erfolgt'} – daher § 13 Abs. 5 VOB/B.`);
       if (fruehere.length) hinweise.push(`An diese Firma ging in diesem Projekt schon ${fruehere.length} Mängelrüge${fruehere.length > 1 ? 'n' : ''} (zuletzt ${tag(fruehere[fruehere.length - 1])}).`);
       out.push({ art: ab !== undefined ? 'ruege13' : 'ruege4', firma: k.id, firmaName: name, projekt: p, projektName: d.projekte[p]!, stichwort: stich.join(' '),
-        maengel: treffer.map((m) => String(m.werte.text ?? '')), quelle: quelle ? mangeltext(quelle.betreff, quelle.text, stich.join(' ')) : '', offen: imP.length, hinweise,
+        maengel: treffer.map((m) => String(m.werte.text ?? '')), maengelIds: treffer.map((m) => m.id), quelle: quelle ? mangeltext(quelle.betreff, quelle.text, stich.join(' ')) : '', offen: imP.length, hinweise,
         punkte: (treffer.length ? 3 : quelle ? 2 : 0) + (p === d.aktuell ? 1 : 0) + (imP.length ? 0.5 : 0) });
     }
   }

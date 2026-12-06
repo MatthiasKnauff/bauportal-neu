@@ -3668,3 +3668,23 @@ test('LV-Nummern je Projekt eindeutig („1“ = „01“), leer angelegt die n�
     assert.equal(await nr(await lv(p1, '')), '06');
   } finally { await weg(); }
 });
+
+test('Rüge: die Fotos der übernommenen Mängel als Anlage im Ausdruck (wie bisher), abwählbar als Teil', async () => {
+  const { db, weg } = await frischeDb();
+  try {
+    const { leitung } = await leute(db);
+    const wer = { ...leitung, anmeldename: leitung.name, rolle: rolleId('bueroleitung'), admin: false };
+    const [p, b, m1, m2, f1, v] = [randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+    await tun(db, leitung, { objekt: 'projekt', art: 'anlegen', objektId: p, werte: { name: 'Rügehaus' } });
+    await tun(db, leitung, { objekt: 'tagesbericht', art: 'anlegen', objektId: b, werte: { projekt: p, nummer: 1, datum: '2026-12-01' } });
+    await tun(db, leitung, { objekt: 'bericht_eintrag', art: 'anlegen', objektId: m1, werte: { projekt: p, bericht: b, art: 'mangel', text: 'Riss', reihe: 1 } });
+    await tun(db, leitung, { objekt: 'bericht_eintrag', art: 'anlegen', objektId: m2, werte: { projekt: p, bericht: b, art: 'mangel', text: 'anderer Mangel', reihe: 2 } });
+    await tun(db, leitung, { objekt: 'foto', art: 'anlegen', objektId: f1, werte: { projekt: p, bericht: b, eintrag: m1, name: 'riss.jpg', beschriftung: 'Riss an der Ecke' } });
+    await tun(db, leitung, { objekt: 'foto', art: 'anlegen', werte: { projekt: p, bericht: b, eintrag: m2, name: 'anders.jpg', beschriftung: 'Gehört nicht dazu' } as never });
+    await tun(db, leitung, { objekt: 'postvorgang', art: 'anlegen', objektId: v, werte: { projekt: p, art: 'ruege4', betreff: 'Mängel', maengel: m1 } });
+    const s = await seiteBauen(db, register, wer, 'post.vorgang', v);
+    assert.ok(s.html.includes('Anlage – Fotos zu den Mängeln') && s.html.includes('Riss an der Ecke') && !s.html.includes('Gehört nicht dazu'), 'nur die Fotos der Mängel der Rüge');
+    const ohne = await seiteBauen(db, register, wer, 'post.vorgang', v, ['Fotos zu den Mängeln']);
+    assert.ok(!ohne.html.includes('Riss an der Ecke'), 'Teil „Fotos zu den Mängeln“ abgewählt');
+  } finally { await weg(); }
+});
