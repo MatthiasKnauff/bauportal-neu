@@ -137,6 +137,19 @@ export const sicherungsziel: ObjektModell = {
     { name: 'behalten', titel: 'Wie viele dort bleiben (ab Werk 14)', art: 'zahl', gruppe: 'Außer Haus' },
   ],
 };
+/** Datensicherung zusätzlich auf OneDrive (Entscheidung 06.12.2026): jede neue Sicherung verschlüsselt (AES-256, Kennwort des Büros) in den
+ *  OneDrive eines Kontos des Büros – über die App des Büros in Microsoft 365 (Anwendungsberechtigung „Files.ReadWrite.All“). */
+export const SICHERUNG_ONEDRIVE_ID = '00000000-0000-4000-8000-00000005c4e2';
+export const sicherungOnedrive: ObjektModell = {
+  name: 'sicherung_onedrive', titel: 'Datensicherung auf OneDrive', titelMehrzahl: 'Datensicherung auf OneDrive', anzeigeFeld: 'konto', einzeln: SICHERUNG_ONEDRIVE_ID,
+  rechte: { lesen: [], schreiben: [], loeschen: [] },
+  felder: [
+    { name: 'an', titel: 'Jede Sicherung verschlüsselt auch auf OneDrive ablegen', art: 'ja_nein', gruppe: 'OneDrive' },
+    { name: 'konto', titel: 'In den OneDrive dieses Kontos (E-Mail-Adresse in Microsoft 365)', art: 'text', gruppe: 'OneDrive' },
+    { name: 'ordner', titel: 'Ordner darin (leer: „Bauportal Datensicherung“)', art: 'text', gruppe: 'OneDrive' },
+    { name: 'behalten', titel: 'Wie viele dort bleiben (ab Werk 14)', art: 'zahl', gruppe: 'OneDrive' },
+  ],
+};
 export const ablage: ObjektModell = {
   name: 'ablage',
   titel: 'Ablage',
@@ -478,7 +491,7 @@ export const verwaltung: Beipackzettel = {
   version: '0.1.0',
   beschreibung: 'Benutzer, Rollen und Rechte, Bürodaten, Ablage, KI, Updates, Aufbau und Prüf-KI.',
   braucht: [],
-  objekte: [rolle, benutzer, recht, buero, ablage, sicherungsziel, mailserver, postfach, nachricht, rundmail, meldung, druckeinstellung, drucklayout, druckvariable, textvorlage, stempel, ki_anbindung, pruefzugang, pruefrat, design, designWahl],
+  objekte: [rolle, benutzer, recht, buero, ablage, sicherungsziel, sicherungOnedrive, mailserver, postfach, nachricht, rundmail, meldung, druckeinstellung, drucklayout, druckvariable, textvorlage, stempel, ki_anbindung, pruefzugang, pruefrat, design, designWahl],
   abgesetzt: ['Für mich'],   // wie im bisherigen Bauportal: „Für mich – <Name>“ farbig abgesetzt
   // Bereiche der Verwaltung (wie bisher je Rolle „– · sehen · ändern“, Entscheidung 28.11.2026); ab Werk nur Administrator:innen
   bereiche: [

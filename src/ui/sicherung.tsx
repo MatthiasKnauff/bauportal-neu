@@ -1,6 +1,7 @@
 // Verwaltung → Datensicherung (wie bisher): die Momentaufnahmen der Datenbank – jede Nacht um 2:30 Uhr von selbst, „Jetzt sichern“
 // zusätzlich. Herunterladen zum Aufheben außer Haus. Server: src/server/sicherung.ts, gemacht im Container der Datenbank.
 // Stufe 2 (06.12.2026): jede neue Sicherung von selbst außer Haus ablegen – Ziel, Kennwort und Stand in der Karte „Außer Haus“;
+// Dazu auf OneDrive (06.12.2026): verschlüsselt in den OneDrive eines Kontos des Büros (Karte „Auf OneDrive“).
 // Zurückspielen wie bisher aus der Verwaltung, auch eine Sicherung von außer Haus (Rückfrage, vorher entsteht eine Sicherung „vor“).
 import { For, Show, createResource, createSignal, onCleanup } from 'solid-js';
 import { Detailkarte } from './baukasten/detailkarte';
@@ -9,7 +10,7 @@ import { Formular } from './baukasten/formular';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { modell } from './unterbau/api';
 import { sicht } from './unterbau/abgleich';
-import { SICHERUNGSZIEL_ID } from '../module/verwaltung/beipackzettel';
+import { SICHERUNGSZIEL_ID, SICHERUNG_ONEDRIVE_ID } from '../module/verwaltung/beipackzettel';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { Rahmen } from './baukasten/rahmen';
 import { ruf } from './unterbau/api';
@@ -46,6 +47,7 @@ export function Datensicherung() {
           </div>
         </Kartenrahmen>
         <AusserHaus />
+        <AufOnedrive />
         <Kartenrahmen label="Sicherungen" titel={`Sicherungen (${st().liste.length})`}>
           <Show when={st().liste.length} fallback={<p class="still-text">Noch keine Sicherung.</p>}>
             <ul class="sicherung-liste"><For each={st().liste}>{(x) => (
@@ -102,6 +104,47 @@ function AusserHaus() {
         <Dialog titel="Kennwort für die Datensicherung außer Haus" onAbbrechen={() => setKennwort(false)} knoepfe={<button class="knopf" onClick={() => setKennwort(false)}>Abbrechen</button>}>
           <Formular knopf="Speichern" pfad="/api/sicherung/kennwort" felder={[{ name: 'kennwort', titel: 'Kennwort des Benutzers auf diesem Dateiserver', typ: 'password', auto: 'new-password' }]}
             onFertig={() => { setKennwort(false); hinweis('Kennwort gespeichert.'); }} />
+        </Dialog>
+      </Show>
+    </Kartenrahmen>
+  );
+}
+
+interface Onedrive { an: boolean; name: string; zeit: string; fehler: string; ziel: string; kennwort: boolean; testserver: boolean }
+/** Auf OneDrive (Entscheidung 06.12.2026): verschlüsselt in den OneDrive eines Kontos des Büros – Konto, Kennwort, Stand, von Hand hochladen. */
+function AufOnedrive() {
+  const z = () => sicht.sicherung_onedrive?.[SICHERUNG_ONEDRIVE_ID];
+  const [o, { mutate }] = createResource(() => ['an', 'konto', 'ordner'].map((f) => String(z()?.werte[f] ?? '')).join('|'), () => ruf<Onedrive>('/api/sicherung/onedrive'));
+  const [kennwort, setKennwort] = createSignal(false), [laeuft, setLaeuft] = createSignal(false);
+  const jetzt = async () => {
+    setLaeuft(true);
+    try { const x = await ruf<Onedrive>('/api/sicherung/onedrive', {}); mutate(x); hinweis(x.fehler ? `Nicht hochgeladen: ${x.fehler}` : 'Auf OneDrive hochgeladen.', x.fehler ? { art: 'fehler' } : undefined); }
+    catch (e) { fehlerMelden(e); } finally { setLaeuft(false); }
+  };
+  return (
+    <Kartenrahmen label="Auf OneDrive" titel="Auf OneDrive">
+      <p class="still-text">Jede neue Sicherung wird zusätzlich verschlüsselt (AES-256) in den OneDrive eines Kontos des Büros hochgeladen, dort bleiben die letzten 14.
+        Lesen lässt sie sich nur mit dem Kennwort – auch im Ernstfall ohne Bauportal (Anleitung LIESMICH daneben). Die App des Büros in Microsoft 365 braucht dafür in Entra
+        die Anwendungsberechtigung „Files.ReadWrite.All“.</p>
+      <Show when={z()}>{(zeile) => <Detailkarte modell={modell('sicherung_onedrive')} zeile={zeile()} />}</Show>
+      <Show when={o()}>{(x) => <>
+        <Show when={x().testserver}><p class="hinweis-kasten">Testserver: Hier wird nichts hochgeladen – das macht der Produktivserver.</p></Show>
+        <Show when={x().an} fallback={<p class="still-text">Zurzeit aus.</p>}>
+          <p classList={{ 'feld-fehler': !!x().fehler, 'still-text': !x().fehler }} role={x().fehler ? 'alert' : undefined}>
+            {x().fehler ? `Zuletzt nicht hochgeladen: ${x().fehler}` : x().name ? `Zuletzt hochgeladen: ${x().name} am ${zeitText(x().zeit)}` : 'Noch nichts hochgeladen.'}
+            {x().ziel ? ` · Ziel: ${x().ziel}` : ''}</p>
+        </Show>
+        <Show when={!x().kennwort}><p class="feld-fehler">Es fehlt noch das Kennwort zum Verschlüsseln.</p></Show>
+        <div class="reihe">
+          <button type="button" class="knopf" onClick={() => setKennwort(true)}>{x().kennwort ? 'Kennwort ändern …' : 'Kennwort festlegen …'}</button>
+          <button type="button" class="knopf" disabled={!x().an || x().testserver || laeuft()} onClick={() => void jetzt()}>{laeuft() ? 'Wird hochgeladen …' : 'Neueste jetzt hochladen'}</button>
+        </div></>}</Show>
+      <Show when={kennwort()}>
+        <Dialog titel="Kennwort zum Verschlüsseln" onAbbrechen={() => setKennwort(false)} knoepfe={<button class="knopf" onClick={() => setKennwort(false)}>Abbrechen</button>}>
+          <p class="hinweis-kasten">Bitte das Kennwort zusätzlich sicher aufbewahren (z. B. im Tresor der Büroleitung): Ohne es lassen sich die Sicherungen auf OneDrive nicht mehr lesen.
+            Ein neues Kennwort gilt ab der nächsten Sicherung – die älteren bleiben mit dem alten verschlüsselt.</p>
+          <Formular knopf="Speichern" pfad="/api/sicherung/onedrive/kennwort" felder={[{ name: 'kennwort', titel: 'Kennwort (mindestens 12 Zeichen)', typ: 'password', auto: 'new-password' }]}
+            onFertig={() => { setKennwort(false); hinweis('Kennwort gespeichert.'); void ruf<Onedrive>('/api/sicherung/onedrive').then(mutate); }} />
         </Dialog>
       </Show>
     </Kartenrahmen>
