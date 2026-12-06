@@ -12,13 +12,16 @@ import { holen as aus, merken } from '../unterbau/speicher';
 import { geld as eur } from '../../kern/werttext';
 import { pruefzeile } from './pruefzeile';
 
-/** Eingeschaltete Anbindungen, die der Benutzer sehen darf – die KI im Büro zuerst. */
-export const kiAnbindungen = (): Zeile[] => Object.values(sicht.ki_anbindung ?? {}).filter((z) => !z.geloescht && z.werte.aktiv === true && z.werte.modell)
+/** Eingeschaltete Anbindungen, die der Benutzer sehen darf – die KI im Büro zuerst. Mit Projekt: ohne externe, wenn das Projekt sie
+ *  ausschließt („Keine externe KI“, Vorgabe der Bauherrschaft – der KI-Ausgang lehnt sie dann ohnehin ab). */
+export const externAus = (projekt?: string) => !!projekt && sicht.projekt?.[projekt]?.werte.ki_extern_aus === true;
+export const kiAnbindungen = (projekt?: string): Zeile[] => Object.values(sicht.ki_anbindung ?? {}).filter((z) => !z.geloescht && z.werte.aktiv === true && z.werte.modell
+  && (z.werte.art === 'ollama' || !externAus(projekt)))
   .sort((a, b) => Number(b.werte.art === 'ollama') - Number(a.werte.art === 'ollama') || String(a.werte.name).localeCompare(String(b.werte.name), 'de'));
 // Felder mit nurMit „ki_extern“ (z. B. „Keine externe KI“ am Projekt) gibt es erst, wenn eine externe KI eingerichtet ist
 merkmalSetzen('ki_extern', () => kiAnbindungen().some((z) => z.werte.art !== 'ollama'));
 
-interface Auftrag { titel: string; text: string; aufgaben?: string[] /* Stellschraube „ki“ des Felds: nur diese Aufgaben */; onUebernehmen: (text: string) => void }
+interface Auftrag { titel: string; text: string; projekt?: string /* Projekt des Eintrags (Keine externe KI) */; aufgaben?: string[] /* Stellschraube „ki“ des Felds: nur diese Aufgaben */; onUebernehmen: (text: string) => void }
 const [auftrag, setAuftrag] = createSignal<Auftrag | null>(null);
 export const kiOeffnen = (a: Auftrag) => setAuftrag(a);
 const MERKER = 'bp_ki';
@@ -27,7 +30,7 @@ const [aufgaben] = createResource(() => (auftrag() ? true : undefined), () => ru
 function KiTextFenster(p: { auftrag: Auftrag }) {
   const zu = () => setAuftrag(null);
   const gemerkt = aus<{ anbindung?: string; aufgabe?: string }>(MERKER, {});
-  const [anbindung, setAnbindung] = createSignal(kiAnbindungen().find((z) => z.id === gemerkt.anbindung)?.id ?? kiAnbindungen()[0]?.id ?? '');
+  const [anbindung, setAnbindung] = createSignal(kiAnbindungen(p.auftrag.projekt).find((z) => z.id === gemerkt.anbindung)?.id ?? kiAnbindungen(p.auftrag.projekt)[0]?.id ?? '');
   // Aufgaben des Felds (z. B. Langtext kurz · mittel · lang), sonst die allgemeinen
   const wahl = () => (aufgaben() ?? []).filter((a) => (p.auftrag.aufgaben ? p.auftrag.aufgaben.includes(a.wert) : !a.eigen));
   const [aufgabe, setAufgabe] = createSignal(p.auftrag.aufgaben ? (p.auftrag.aufgaben.includes(gemerkt.aufgabe ?? '') ? gemerkt.aufgabe! : p.auftrag.aufgaben[0]!) : gemerkt.aufgabe && !gemerkt.aufgabe.startsWith('langtext') ? gemerkt.aufgabe : 'ausformulieren');
@@ -38,7 +41,7 @@ function KiTextFenster(p: { auftrag: Auftrag }) {
     merken(MERKER, { anbindung: anbindung(), aufgabe: aufgabe() });
     setLage({ art: 'laeuft' });
     try {
-      const r = await ruf<{ vorschlag: string; extern: boolean; ersetzt: number }>('/api/ki/text', { anbindung: anbindung(), aufgabe: aufgabe(), text: p.auftrag.text });
+      const r = await ruf<{ vorschlag: string; extern: boolean; ersetzt: number }>('/api/ki/text', { anbindung: anbindung(), aufgabe: aufgabe(), text: p.auftrag.text, projekt: p.auftrag.projekt });
       setVorschlag(r.vorschlag); setLage({ art: 'vorschlag', ersetzt: r.ersetzt, extern: r.extern });
     } catch (e) { setLage({ art: 'fehler', text: (e as Error).message }); }
   };
@@ -54,10 +57,10 @@ function KiTextFenster(p: { auftrag: Auftrag }) {
           <div class="auswahl" role="radiogroup" aria-label="Was soll die KI tun?">
             <For each={wahl()}>{(a) => <button type="button" role="radio" aria-checked={aufgabe() === a.wert} classList={{ aktiv: aufgabe() === a.wert }} onClick={() => setAufgabe(a.wert)}>{a.titel}</button>}</For>
           </div></div>
-        <Show when={kiAnbindungen().length > 1}>
+        <Show when={kiAnbindungen(p.auftrag.projekt).length > 1}>
           <div class="feld"><label>Welche KI?</label>
             <div class="auswahl" role="radiogroup" aria-label="Welche KI?">
-              <For each={kiAnbindungen()}>{(z) => <button type="button" role="radio" aria-checked={anbindung() === z.id} classList={{ aktiv: anbindung() === z.id }} onClick={() => setAnbindung(z.id)}>{String(z.werte.name)}</button>}</For>
+              <For each={kiAnbindungen(p.auftrag.projekt)}>{(z) => <button type="button" role="radio" aria-checked={anbindung() === z.id} classList={{ aktiv: anbindung() === z.id }} onClick={() => setAnbindung(z.id)}>{String(z.werte.name)}</button>}</For>
             </div></div>
         </Show>
         <p class="still-text klein-text">{extern()

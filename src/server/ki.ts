@@ -90,7 +90,7 @@ async function bekannteNamen(db: Db): Promise<string[]> {
 }
 const ANREDEN = new Set(['herr', 'frau', 'familie', 'eheleute', 'dipl', 'dipl.-ing', 'prof']);
 
-export async function kiText(db: Db, wer: Benutzer, anbindungId: string, aufgabe: string, text: string): Promise<{ vorschlag: string; extern: boolean; ersetzt: number }> {
+export async function kiText(db: Db, wer: Benutzer, anbindungId: string, aufgabe: string, text: string, projekt?: string): Promise<{ vorschlag: string; extern: boolean; ersetzt: number }> {
   const auf = AUFGABEN[aufgabe];
   if (!auf) throw new Ablehnung('Diese Aufgabe gibt es nicht');
   if (typeof text !== 'string' || !text.trim()) throw new Ablehnung('Es steht noch kein Text da');
@@ -98,6 +98,9 @@ export async function kiText(db: Db, wer: Benutzer, anbindungId: string, aufgabe
   const a = await anbindung(db, wer, anbindungId);
   if (!a.aktiv) throw new Ablehnung('Diese KI-Anbindung ist ausgeschaltet');
   const extern = a.art !== 'ollama';
+  // Vorgabe der Bauherrschaft am Projekt: keine externe KI – dann geht dazu nichts hinaus, nur die KI im Büro
+  if (extern && projekt && KENNUNG.test(projekt) && (await db.query('select ki_extern_aus from o_projekt where id = $1', [projekt])).rows[0]?.ki_extern_aus === true)
+    throw new Ablehnung('Für dieses Projekt ist externe KI abgeschaltet (Vorgabe der Bauherrschaft) – bitte die KI im Büro nehmen');
   // Kostendeckel: ist der Monat ausgeschöpft, geht nichts mehr hinaus
   if (extern && a.deckel) {
     const m = await tokensSeit(db, a.id, monatsanfang());
@@ -120,13 +123,13 @@ export async function kiText(db: Db, wer: Benutzer, anbindungId: string, aufgabe
 
 export function kiRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
   const { db } = e;
-  type Ein = { anbindung?: string; schluessel?: string; aufgabe?: string; text?: string };
+  type Ein = { anbindung?: string; schluessel?: string; aufgabe?: string; text?: string; projekt?: string };
 
   app.get('/api/ki/aufgaben', { preHandler: e.nurAngemeldet }, async () => Object.entries(AUFGABEN).filter(([, a]) => !a.json).map(([wert, a]) => ({ wert, titel: a.titel, ...(a.eigen ? { eigen: true } : {}) })));
 
   app.post('/api/ki/text', { preHandler: e.nurAngemeldet }, async (req) => {
     const b = (req.body ?? {}) as Ein;
-    return kiText(db, req.benutzer!, String(b.anbindung ?? ''), String(b.aufgabe ?? ''), b.text as string);
+    return kiText(db, req.benutzer!, String(b.anbindung ?? ''), String(b.aufgabe ?? ''), b.text as string, typeof b.projekt === 'string' ? b.projekt : undefined);
   });
 
   // ---- Einrichten (nur Administrator:innen) ----

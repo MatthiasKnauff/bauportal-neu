@@ -71,7 +71,7 @@ export function diktatRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: (
     const hinweise: string[] = [];
     let g: Geordnet | null = null;
     if (b.anbindung) {
-      const k = await kiText(e.db, req.benutzer!, b.anbindung, 'diktat', t);
+      const k = await kiText(e.db, req.benutzer!, b.anbindung, 'diktat', t, d.bericht.projekt);
       g = diktatLesen(k.vorschlag);
       if (!g) hinweise.push('Die KI hat den Text nicht gegliedert – er kommt ganz als Notiz in den Bericht.');
       else hinweise.push(`Von der KI geordnet${k.extern ? ' (außerhalb des Büros, ohne Namen und Anschriften übertragen)' : ' (im Büro)'} – bitte prüfen, bevor du übernimmst. Alles bleibt danach im Bericht änderbar.`);

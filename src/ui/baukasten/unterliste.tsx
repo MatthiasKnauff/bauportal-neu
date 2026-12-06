@@ -90,8 +90,8 @@ export function Unterliste(p: {
                   ref={(el) => queueMicrotask(() => wachse(el))} onInput={(e) => wachse(e.currentTarget)}
                   onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) e.currentTarget.blur(); }} onChange={(e) => feldAendern(m(), z, feld(p.haupt), e.currentTarget.value)} />
               </Show>
-              <Show when={schreiben() && feld(p.haupt).art === 'langtext' && kiAnbindungen().length && String(z.werte[p.haupt] ?? '').trim()}>
-                <button type="button" class="ki-knopf" title="Die KI macht einen Vorschlag – übernommen wird erst nach deiner Bestätigung" onClick={() => kiOeffnen({ titel: p.titel, text: String(z.werte[p.haupt] ?? ''), onUebernehmen: (t) => feldAendern(m(), z, feld(p.haupt), t, 'ki') })}>✦ KI</button>
+              <Show when={schreiben() && feld(p.haupt).art === 'langtext' && kiAnbindungen(String(z.werte.projekt ?? '') || undefined).length && String(z.werte[p.haupt] ?? '').trim()}>
+                <button type="button" class="ki-knopf" title="Die KI macht einen Vorschlag – übernommen wird erst nach deiner Bestätigung" onClick={() => kiOeffnen({ titel: p.titel, text: String(z.werte[p.haupt] ?? ''), projekt: String(z.werte.projekt ?? '') || undefined, onUebernehmen: (t) => feldAendern(m(), z, feld(p.haupt), t, 'ki') })}>✦ KI</button>
               </Show>
               {p.zusatz?.(z)}
               <Show when={darf(p.objekt, 'loeschen')}><button class="knopf klein still" aria-label={`Entfernen: ${zeilentitel(z)}`} title="Entfernen" onClick={() => weg(z)}>×</button></Show>

@@ -986,10 +986,10 @@ function Statistikbogen(p: Mitte): JSX.Element {
     return [txt(d.wirksam('antrag', 'bezeichnung')) && `Vorhaben: ${txt(d.wirksam('antrag', 'bezeichnung'))}`, ...['nutzung', 'massnahme', 'einheiten', 'geschosszahl', 'wohnflaeche', 'bri', 'tragwerk', 'heizung', 'lueftung', 'dach_oben', 'keller'].map(t),
       ...fragen().filter((f) => beantwortet(f) && f.nr !== frage()?.nr).map((f) => `Frage ${f.nr} (${f.titel}): ${antwortText(f, wirksam()[f.nr])}`)].filter(Boolean).join('\n'); };
   const kiFragen = async (f: StatFrage) => {
-    const anb = kiAnbindungen()[0]; if (!anb) return;
+    const anb = kiAnbindungen(projektId() || undefined)[0]; if (!anb) return;
     setKi('laeuft');
     try {
-      const r = await ruf<{ vorschlag: string }>('/api/ki/text', { anbindung: anb.id, aufgabe: 'statistik', text: kiFrage(f, beschreibung()) });
+      const r = await ruf<{ vorschlag: string }>('/api/ki/text', { anbindung: anb.id, aufgabe: 'statistik', text: kiFrage(f, beschreibung()), projekt: projektId() || undefined });
       const j = JSON.parse(r.vorschlag.replace(/^```(json)?|```$/g, '')) as { wert?: unknown; begruendung?: unknown };
       setKi({ nr: f.nr, wert: String(j.wert ?? '').trim(), begruendung: String(j.begruendung ?? '').trim() });
     } catch (e) { setKi(null); hinweis(e instanceof SyntaxError ? 'Die Antwort der KI ließ sich nicht lesen.' : (e as Error).message, { art: 'fehler' }); }
@@ -1041,7 +1041,7 @@ function Statistikbogen(p: Mitte): JSX.Element {
               <p class="stb-hinweis">{f.hinweis}</p>
               {eingabe(f)}
               <Show when={!eigen()[f.nr] && vor()[f.nr]}>{(v) => <p class="still-text klein-text">Grau: Vorschlag aus {v().herkunft} – gilt, bis du etwas anderes wählst.</p>}</Show>
-              <Show when={kiAnbindungen().length && !gesperrt()}>
+              <Show when={kiAnbindungen(projektId() || undefined).length && !gesperrt()}>
                 <div class="stb-ki">
                   <Show when={ki()} fallback={<button type="button" class="knopf klein" onClick={() => void kiFragen(f)}>✨ KI fragen</button>}>{(k) => {
                     const x = k(); if (x === 'laeuft') return <span class="still-text">Die KI überlegt …</span>;

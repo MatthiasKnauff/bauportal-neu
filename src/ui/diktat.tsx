@@ -9,10 +9,11 @@ import { kiAnbindungen } from './baukasten/ki';
 import { vorschauZeigen, type Vorschau } from './uebernahme';
 
 export function Diktieren(p: { bericht: Zeile; steuer?: (oeffnen: () => void) => void }) {   // mit steuer: Knopf steht woanders (Menüleiste)
+  const projekt = () => String(p.bericht.werte.projekt ?? '') || undefined;   // „Keine externe KI“ am Projekt
   const [offen, setOffen] = createSignal(false);
   const [text, setText] = createSignal('');
-  const [anbindung, setAnbindung] = createSignal(kiAnbindungen()[0]?.id ?? '');
-  const oeffnen = () => { setAnbindung(kiAnbindungen()[0]?.id ?? ''); setOffen(true); };
+  const [anbindung, setAnbindung] = createSignal(kiAnbindungen(projekt())[0]?.id ?? '');
+  const oeffnen = () => { setAnbindung(kiAnbindungen(projekt())[0]?.id ?? ''); setOffen(true); };
   p.steuer?.(oeffnen);
   const weiter = () => {
     const t = text().trim();
@@ -35,7 +36,7 @@ export function Diktieren(p: { bericht: Zeile; steuer?: (oeffnen: () => void) =>
             placeholder="z. B. Heute sonnig, 14 Grad. Firma Müller mit drei Leuten beim Mauern im EG. Am Fenster Küche fehlt die Abdichtung, Müller bis Freitag nachbessern …" />
           <div class="diktat-ki"><span>KI</span>
             <Auswahlliste titel="KI" wert={anbindung()} onWert={setAnbindung}
-              optionen={[...kiAnbindungen().map((k) => ({ wert: k.id, titel: `${String(k.werte.name)}${k.werte.art === 'ollama' ? ' (im Büro)' : ''}` })), { wert: '', titel: 'ohne KI – alles als Notiz' }]} />
+              optionen={[...kiAnbindungen(projekt()).map((k) => ({ wert: k.id, titel: `${String(k.werte.name)}${k.werte.art === 'ollama' ? ' (im Büro)' : ''}` })), { wert: '', titel: 'ohne KI – alles als Notiz' }]} />
           </div>
         </Dialog>
       </Show>

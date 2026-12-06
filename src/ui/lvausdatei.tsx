@@ -58,11 +58,11 @@ function Fenster(p: { lv: Zeile; datei: File; g: Gelesen; liegtSchon?: boolean; 
   const genommen = () => new Set(gewaehlt().flatMap((x) => x.zeilen));
   // KI: der Text des Dokuments geht über den KI-Ausgang (anonymisiert); der Vorschlag ersetzt die Liste – übernommen wird erst unten
   const mitKi = async () => {
-    const anb = kiAnbindungen()[0]; if (!anb) return;
+    const anb = kiAnbindungen(String(p.lv.werte.projekt ?? '') || undefined)[0]; if (!anb) return;
     setKi('laeuft');
     try {
       const text = p.g.zeilen.map((z) => z.text).join('\n').slice(0, 20000);
-      const r = await ruf<{ vorschlag: string }>('/api/ki/text', { anbindung: anb.id, aufgabe: 'lv_lesen', text });
+      const r = await ruf<{ vorschlag: string }>('/api/ki/text', { anbindung: anb.id, aufgabe: 'lv_lesen', text, projekt: String(p.lv.werte.projekt ?? '') || undefined });
       const j = JSON.parse(r.vorschlag.replace(/^```(json)?|```$/g, '')) as { items?: { typ?: string; oz?: string; kurz?: string; lang?: string; menge?: number | null; einheit?: string; ep?: number | null }[] };
       const v = (j.items ?? []).filter((x) => String(x.kurz ?? '').trim()).map((x): Eintrag => ({ art: x.typ === 'titel' ? 'titel' : 'normal', oz: String(x.oz ?? '').replace(/\.$/, ''), kurztext: String(x.kurz).trim().slice(0, 250),
         langtext: String(x.lang ?? ''), menge: typeof x.menge === 'number' ? x.menge : null, einheit: String(x.einheit ?? ''), ep: typeof x.ep === 'number' ? x.ep : null, gp: null, zeilen: [], an: true }));
@@ -83,7 +83,7 @@ function Fenster(p: { lv: Zeile; datei: File; g: Gelesen; liegtSchon?: boolean; 
     <Dialog titel={`LV aus dem Dokument – ${p.datei.name}`} gross onAbbrechen={p.onZu} geaendert={() => true}
       knoepfe={<>
         <button type="button" class="knopf" onClick={p.onZu}>Abbrechen</button>
-        <Show when={kiAnbindungen().length}><button type="button" class="knopf" disabled={ki() === 'laeuft'} title="Die KI liest das Dokument und schlägt Titel und Positionen vor – auch bei Angeboten, Listen oder Fotos ohne festes LV-Schema" onClick={() => void mitKi()}>{ki() === 'laeuft' ? 'Die KI liest …' : 'Mit KI lesen …'}</button></Show>
+        <Show when={kiAnbindungen(String(p.lv.werte.projekt ?? '') || undefined).length}><button type="button" class="knopf" disabled={ki() === 'laeuft'} title="Die KI liest das Dokument und schlägt Titel und Positionen vor – auch bei Angeboten, Listen oder Fotos ohne festes LV-Schema" onClick={() => void mitKi()}>{ki() === 'laeuft' ? 'Die KI liest …' : 'Mit KI lesen …'}</button></Show>
         <button type="button" class="knopf haupt" disabled={!gewaehlt().length} onClick={weiter}>Weiter ({positionen()} Positionen)</button></>}>
       <div class="lvd">
         <div class="lvd-liste">
