@@ -126,12 +126,16 @@ export async function offenMeldenLauf(db: Db, register: Modulregister, umgebung:
 }
 
 export function offenMeldenStarten(app: FastifyInstance, e: { db: Db; register: Modulregister; umgebung: string; nachBefehlen: () => void; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
-  let laeuft = false, nochmal = false;
-  const lauf = async (): Promise<void> => {
-    if (laeuft) { nochmal = true; return; } laeuft = true;
-    try { if (await offenMeldenLauf(e.db, e.register, e.umgebung)) e.nachBefehlen(); } catch (err) { console.error('Alles offen melden:', err); }
-    finally { laeuft = false; if (nochmal) { nochmal = false; void lauf(); } }
-  };
+  // Ein Lauf nach dem anderen, nie zwei gleichzeitig: ein neuer reiht sich hinter den laufenden – wartet dort schon einer, gilt der
+  // (er rechnet ja erst, wenn er dran ist, also mit dem neuesten Stand)
+  let kette: Promise<number> = Promise.resolve(0), wartet: Promise<number> | null = null;
+  const einreihen = (): Promise<number> => wartet ?? (wartet = kette = kette.catch(() => 0).then(async () => {
+    wartet = null;
+    const n = await offenMeldenLauf(e.db, e.register, e.umgebung);
+    if (n) e.nachBefehlen();
+    return n;
+  }));
+  const lauf = () => { einreihen().catch((err) => console.error('Alles offen melden:', err)); };
   // Ändern sich die Einstellungen (oder wird etwas erledigt), gleich danach die Pipeline nachziehen – nicht erst nach 15 Minuten
   let bald: ReturnType<typeof setTimeout> | undefined;
   const gleich = () => { clearTimeout(bald); bald = setTimeout(() => void lauf(), 3000); bald.unref(); };
@@ -140,8 +144,7 @@ export function offenMeldenStarten(app: FastifyInstance, e: { db: Db; register: 
   // gleich jetzt rechnen (Administrator:innen; die Abläufe prüfen damit die Pipeline)
   app.post('/api/offen/melden', { preHandler: e.nurAngemeldet }, async (req) => {
     if (!req.benutzer?.admin) throw new Ablehnung('Nur für Administrator:innen');
-    while (laeuft) await new Promise((r) => setTimeout(r, 100));
-    laeuft = true; try { const n = await offenMeldenLauf(e.db, e.register, e.umgebung); if (n) e.nachBefehlen(); return { befehle: n }; } finally { laeuft = false; }
+    return { befehle: await einreihen() };
   });
   setInterval(() => void lauf(), 15 * 60000).unref();
   setTimeout(() => void lauf(), 60000).unref();
