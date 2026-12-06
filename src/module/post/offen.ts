@@ -11,7 +11,7 @@ import { pruefFrist } from '../ava/aufmass';
 import { fristEnde } from '../ava/rechnung';
 import { NT_FRISTEN } from '../ava/nachtragsablauf';
 import { sichtbarBis } from './eingang';
-import { ohneUmlaute, euro0 } from '../../kern/werttext';
+import { ohneUmlaute, euro0, nummerUndName } from '../../kern/werttext';
 import type { PlanStandZeile } from '../dateien/planname';
 
 export type OffenArt = 'aufgabe' | 'erledigen' | 'mangel' | 'weisung' | 'termin' | 'verzug' | 'rechnung' | 'skonto' | 'nachtrag' | 'vergabe' | 'firma' | 'bericht' | 'nachreichen' | 'mail' | 'vordruck' | 'wiki' | 'erinnerung' | 'frist' | 'warte' | 'budget' | 'planversand' | 'honorar' | 'akquise' | 'personal' | 'urlaub';
@@ -253,7 +253,7 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
     const st = String(x.werte.stand ?? 'angemeldet');
     if (st === 'beauftragt' || st === 'abgelehnt') continue;
     const f = NT_FRISTEN.filter((g) => !(g.erledigt as readonly string[]).includes(st) && x.werte[g.feld]).sort((a, b) => String(x.werte[a.feld]).localeCompare(String(x.werte[b.feld])))[0];
-    aus.push({ key: `n:${x.id}`, art: 'nachtrag', titel: `${[x.werte.nummer, x.werte.name].filter(Boolean).join(' ') || 'Nachtrag'} – ${f ? f.titel : 'ohne Entscheidung'}`, projekt: String(x.werte.projekt ?? ''),
+    aus.push({ key: `n:${x.id}`, art: 'nachtrag', titel: `${nummerUndName(x.werte) || 'Nachtrag'} – ${f ? f.titel : 'ohne Entscheidung'}`, projekt: String(x.werte.projekt ?? ''),
       faellig: f ? String(x.werte[f.feld]) : '', text: [q.name('lv', String(x.werte.lv ?? '')), st === 'strittig' ? 'strittig' : ''].filter(Boolean).join(' · '), ziel: { objekt: 'nachtrag', id: x.id }, regel: 'nachtraege' });
   }
   // Vergabe vor Baubeginn (wie bisher): ein Gewerk beginnt laut Bauzeitenplan in den nächsten Wochen, im AVA ist dafür nichts vergeben

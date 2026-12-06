@@ -69,6 +69,7 @@ import { MailAnAlleFenster } from './versand';
 import { holen, vergessen } from './unterbau/speicher';
 import { ansichtAnzahl } from './ansichtanzahl';
 import { Mittetext } from './baukasten/leereseite';
+import { nummerUndName } from '../kern/werttext';
 
 /** Reihenfolge im Apps-Menü wie im bisherigen Bauportal (nach der Startseite) */
 const APPS_REIHE = ['bautagebuch', 'bauzeitenplan', 'adressen', 'baukosten', 'post', 'dateien', 'ava', 'kataloge', 'zeiten', 'bauantrag', 'waermeschutz', 'wiki', 'akquise', 'personal', 'gebaeudemodell', 'honorar', 'verwaltung'];
@@ -513,7 +514,7 @@ function Portal() {
       <LiveTeilen />
       <Show when={helfen()}><LiveHelfen onZu={() => { setHelfen(false); setWartende(0); }} /></Show>
       <Show when={melden()}>{(art) => <MeldenFenster art={art()} app={modul()?.modul.name ?? ''} version={z().version}
-        projekt={projektId() && sicht.projekt?.[projektId()!] ? [sicht.projekt[projektId()!]!.werte.nummer, sicht.projekt[projektId()!]!.werte.name].filter(Boolean).join(' ') : ''}
+        projekt={projektId() && sicht.projekt?.[projektId()!] ? nummerUndName(sicht.projekt[projektId()!]!.werte) : ''}
         onZu={() => { setMelden(null); antwortenZaehlen(); }} onGelesen={antwortenZaehlen} />}</Show>
       <Show when={hilfe()}><Hilfe modul={modul()?.modul} ansicht={ansicht()} onZu={() => setHilfe(false)} neu={neuAnzahl()} onWasNeu={() => { setHilfe(false); setWasNeu(true); }} /></Show>
       <Show when={wasNeu()}><WasIstNeu apps={appIds()} onZu={() => setWasNeu(false)} onZeigen={(n, alle) => {

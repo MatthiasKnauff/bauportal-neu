@@ -132,6 +132,7 @@ import { langtextMenue } from './textergaenzung';
 import { AblageVerbindung, Angemeldet, Darstellung, KontoAnmeldung, MeinKonto, m365Holen } from './verwaltungsseiten';
 import { freigeben } from './freigaben';
 import { LeereSeite } from './baukasten/leereseite';
+import { nummerUndName } from '../kern/werttext';
 
 const rolle = (id: unknown) => sicht.rolle?.[String(id ?? '')]?.werte;
 
@@ -488,7 +489,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
     mitte: (m) => <Berichtsseite {...m} />,
     links: (m) => <BerichtLinks {...m} />,
     // wie im bisherigen Bautagebuch: oben links das Projekt und wie viele Berichte es hat
-    linksTitel: (m) => { const n = m.alle().length, pr = sicht.projekt?.[projektId() ?? '']?.werte; return `${pr ? [pr.nummer, pr.name].filter(Boolean).join(' ') + ' · ' : ''}${n} ${n === 1 ? 'Bericht' : 'Berichte'}`; },
+    linksTitel: (m) => { const n = m.alle().length, pr = sicht.projekt?.[projektId() ?? '']?.werte; return `${pr ? nummerUndName(pr) + ' · ' : ''}${n} ${n === 1 ? 'Bericht' : 'Berichte'}`; },
     linksZuerst: true,
     details: (z, heftzwecke) => (berichtDetailsDa() || !handy() ? BerichtDetails(z, heftzwecke) : undefined),
   },
@@ -663,7 +664,7 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
       const rechts = { heftzwecke: heftzwecke(), reiter: () => lvRechtsReiter(() => lv), reiterGewaehlt: lvReiter(), onReiterGewaehlt: setLvReiter, angabenTitel: 'Details' };
       const projekt = sicht.projekt?.[String(lv.werte.projekt)];
       // die Projektzeile: Überblick des Projekts mit „＋ Neues LV“ und „Projektdaten …“
-      if (projektKarte() && projekt) return <Detailkarte modell={modell('projekt')} zeile={projekt} {...rechts} nurFelder={[]} kopfTitel={(x) => [x.werte.nummer, x.werte.name].filter(Boolean).join(' ')} oben={(x) => <ProjektUeberblick projekt={x} />} />;
+      if (projektKarte() && projekt) return <Detailkarte modell={modell('projekt')} zeile={projekt} {...rechts} nurFelder={[]} kopfTitel={(x) => nummerUndName(x.werte)} oben={(x) => <ProjektUeberblick projekt={x} />} />;
       const z = lvZeiger() ? sicht.lv_position?.[lvZeiger()!] : undefined;
       // eine Position wie bisher: Kopf „OZ Kurztext“, nur Kurztext, Menge, Einheit, EP, Art, Kostengruppe, Langtext – alles Weitere unter „Details bearbeiten …“;
       // ein Gliederungspunkt zeigt nur seinen Überblick

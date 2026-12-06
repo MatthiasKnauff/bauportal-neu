@@ -6,7 +6,7 @@ import { FRIST_WORT, UST, vertragsbedingungenText } from './rechnung';
 import type { Werte } from '../../kern/modell';
 import { istText } from '../../kern/lvarten';
 import { datumText as de } from '../../kern/datum';
-import { geld as eur } from '../../kern/werttext';
+import { geld as eur, nummerUndName } from '../../kern/werttext';
 
 /** Vertragsgrundlagen ab Werk: (Feld, Beschriftung, Vorgabe) – wie im Vordruck des bisherigen Bauportals. */
 export const GRUNDLAGEN: [string, string, string][] = [
@@ -139,7 +139,7 @@ export function rueckweg(protokoll: Werte, bieter: { id: string; werte: Werte } 
     if (ma) dazu('kontakt', bieter, k, 'mitarbeiter', 'Mitarbeiter:innen', Number(ma));
   }
   if (lv && beauftragt) {
-    const z = `LV ${[lv.werte.nummer, lv.werte.name].filter(Boolean).join(' ')}`;
+    const z = `LV ${nummerUndName(lv.werte)}`;
     const b = datumAus(protokoll.beginn), e = datumAus(protokoll.fertig, true);
     if (b) dazu('lv', lv, z, 'ausfuehrung_beginn', 'Ausführung ab', b, deIso(b));
     if (e) dazu('lv', lv, z, 'ausfuehrung_ende', 'Ausführung bis', e, deIso(e));

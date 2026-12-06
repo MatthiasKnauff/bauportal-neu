@@ -10,6 +10,7 @@ import { projektId } from './projekt';
 import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
 import { darf } from './unterbau/api';
 import { istText } from '../kern/lvarten';
+import { nummerUndName } from '../kern/werttext';
 
 const geld = (n: number) => (n ? n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '');
 const positionen = (lv: string) => lebende('lv_position').filter((q) => q.werte.lv === lv && !q.werte.nachtrag);
@@ -23,12 +24,12 @@ export function LvListe(p: { m: Mitte; zusatz?: (lv: Zeile) => string; haken?: {
   return (
     <div class="lv-geteilt">
       <nav class="lv-liste" aria-label="Leistungsverzeichnisse">
-        <div class="lv-liste-projekt"><Klappe zu={zu()} titel={zu() ? 'LVs zeigen' : 'LVs zuklappen'} onKlick={() => setZu(!zu())} /><Ordner offen={!zu()} /><b>{[projekt()?.nummer, projekt()?.name].filter(Boolean).join(' ')}</b><span>{geld(lvs().reduce((s, l) => s + summe(l), 0))}</span></div>
+        <div class="lv-liste-projekt"><Klappe zu={zu()} titel={zu() ? 'LVs zeigen' : 'LVs zuklappen'} onKlick={() => setZu(!zu())} /><Ordner offen={!zu()} /><b>{nummerUndName(projekt())}</b><span>{geld(lvs().reduce((s, l) => s + summe(l), 0))}</span></div>
         <Show when={!zu()}><For each={lvs()}>{(l) => (
-          <div class="lv-liste-reihe"><Show when={p.haken}><input type="checkbox" class="lv-liste-haken" checked={p.haken!.an(l.id)} aria-label={`${[l.werte.nummer, l.werte.name].filter(Boolean).join(' ')} mitverschicken`}
+          <div class="lv-liste-reihe"><Show when={p.haken}><input type="checkbox" class="lv-liste-haken" checked={p.haken!.an(l.id)} aria-label={`${nummerUndName(l.werte)} mitverschicken`}
             title="Mehrere LVs auf einmal verschicken – eine Mail je Firma" onChange={(e) => p.haken!.onHaken(l.id, e.currentTarget.checked)} /></Show>
           <button type="button" class="lv-liste-lv" classList={{ an: lvVon(p.m)?.id === l.id }} aria-current={lvVon(p.m)?.id === l.id ? 'true' : undefined} onClick={() => lvWaehlen(p.m, l.id)}>
-            <i class="klappe-platz" /><Ordner /><span class="lv-liste-text"><b>{[l.werte.nummer, l.werte.name].filter(Boolean).join(' ')}</b>
+            <i class="klappe-platz" /><Ordner /><span class="lv-liste-text"><b>{nummerUndName(l.werte)}</b>
               <small>{[`${positionen(l.id).filter((q) => !istText(q.werte.art)).length} Pos.`, p.zusatz?.(l) ?? ''].filter(Boolean).join(' · ')}</small></span>
             <span class="lv-liste-summe">{geld(summe(l))}</span>
           </button></div>)}</For></Show>
@@ -51,7 +52,7 @@ export function LvArchiv(p: { m: Mitte; ausser?: string }): JSX.Element {
         <div class="lv-archiv-kopf" title="Archivierte LVs – alles bleibt erhalten" onClick={() => setAuf(!auf())}>
           <Klappe zu={!auf()} fokus titel={auf() ? 'Archiv zuklappen' : 'Archiv zeigen'} onKlick={() => setAuf(!auf())} /><Ordner offen={auf()} /><b>Archiv</b><small>{liste().length}</small></div>
         <Show when={auf()}><For each={liste()}>{(l) => (
-          <div class="lv-archiv-lv"><button type="button" class="lv-archiv-name" onClick={() => lvWaehlen(p.m, l.id)}>{[l.werte.nummer, l.werte.name].filter(Boolean).join(' ')}</button>
+          <div class="lv-archiv-lv"><button type="button" class="lv-archiv-name" onClick={() => lvWaehlen(p.m, l.id)}>{nummerUndName(l.werte)}</button>
             <Show when={darf('lv', 'schreiben')}><button type="button" class="knopf klein" title="Wieder in die Listen holen" onClick={() => zurueck(l)}>Zurückholen</button></Show></div>)}</For></Show>
       </div>
     </Show>

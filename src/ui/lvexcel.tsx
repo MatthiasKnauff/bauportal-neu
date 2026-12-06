@@ -12,8 +12,9 @@ import { herunterladen } from './baukasten/herunterladen';
 import { ausfuehrenMehrere, lebende } from './unterbau/abgleich';
 import { neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { nummerUndName } from '../kern/werttext';
 
-const lvName = (lv: Zeile) => [lv.werte.nummer, lv.werte.name].filter(Boolean).join(' ') || 'LV';
+const lvName = (lv: Zeile) => nummerUndName(lv.werte) || 'LV';
 const positionen = (lv: string) => lebende('lv_position').filter((q) => q.werte.lv === lv && !q.werte.nachtrag);
 
 export function lvExcelAusgeben(lv: Zeile): void {

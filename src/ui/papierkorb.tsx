@@ -8,6 +8,7 @@ import { Rahmen } from './baukasten/rahmen';
 import { ausfuehrenMehrere, geaendert, sicht } from './unterbau/abgleich';
 import { modell, ruf, zustand } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { nummerUndName } from '../kern/werttext';
 
 const wann = (t: string) => { const d = new Date(t); return `${d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })} ${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`; };
 const tagGruppe = (t: string) => { const d = new Date(t), h = new Date(), tage = Math.floor((new Date(h.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 864e5);
@@ -53,7 +54,7 @@ export function Papierkorb(): JSX.Element {
             <ul class="pk-liste"><For each={L}>{(s) => { const e = s.eintraege[0]!, m = modell(e.objekt), p = e.projekt ? sicht.projekt?.[e.projekt]?.werte : undefined; return (
               <li class="pk-eintrag">
                 <div class="pk-text"><span class="pk-art">{m.titel}{appVon(e.objekt) ? ` · ${appVon(e.objekt)!.name}` : ''}</span><b>{e.name || m.titel}</b>
-                  <small>gelöscht {wann(s.zeit)}{daten()?.alle ? ` von ${s.wer}` : ''}{p ? ` · ${[p.nummer, p.name].filter(Boolean).join(' ')}` : ''}{s.eintraege.length > 1 ? ` · mit ${s.eintraege.length - 1} ${s.eintraege.length === 2 ? 'weiteren Eintrag' : 'weiteren Einträgen'}` : ''}</small></div>
+                  <small>gelöscht {wann(s.zeit)}{daten()?.alle ? ` von ${s.wer}` : ''}{p ? ` · ${nummerUndName(p)}` : ''}{s.eintraege.length > 1 ? ` · mit ${s.eintraege.length - 1} ${s.eintraege.length === 2 ? 'weiteren Eintrag' : 'weiteren Einträgen'}` : ''}</small></div>
                 <button type="button" class="knopf klein" onClick={() => zurueck(s)}>Wiederherstellen</button>
               </li>); }}</For></ul></>}</For>
         </Show>

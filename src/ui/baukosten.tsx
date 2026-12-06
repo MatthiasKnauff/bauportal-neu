@@ -39,6 +39,7 @@ import type { Anpassung, Mitte } from './baukasten/anpassung';
 import { geltendeVersion, projektId } from './projekt';
 import { excelMetaLesen, type Befund } from '../module/baukosten/exceleinlesen';
 import { Befunde, excelEinlesen, kgName } from './kostenexcel';
+import { nummerUndName } from '../kern/werttext';
 
 const euro = (v: number | null | undefined) => (v == null ? '–' : `${Math.round(v).toLocaleString('de-DE')} €`);
 const pz = (v: number) => `${v.toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`;
@@ -166,7 +167,7 @@ function Genauigkeit(p: { d: Daten }) {
 /** Excel wie bisher (gewohnter Aufbau: Kostengruppen mit Summen, darunter die Bauteile; DIN 276:2018-12). */
 function excelAusgeben(d: Daten) {
   const pr = sicht.projekt?.[d.projekt()]?.werte, v = sicht.version?.[d.version()]?.werte, stufe = STUFEN.find((t) => t.wert === d.e().stufe)?.titel ?? 'Kosten';
-  const zellen = kostenTabelle(d.ergebnis(), d.e(), kgName, { projekt: [pr?.nummer, pr?.name].filter(Boolean).join(' '), stufe, stand: datumText(heuteIso()) });
+  const zellen = kostenTabelle(d.ergebnis(), d.e(), kgName, { projekt: nummerUndName(pr), stufe, stand: datumText(heuteIso()) });
   herunterladen(new Blob([xlsxSchreiben(zellen, stufe.slice(0, 30))], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `${stufe} ${String(pr?.nummer ?? '')} ${String(v?.name ?? '')}.xlsx`.replace(/\s+/g, ' '));
 }
 
@@ -292,7 +293,7 @@ function Kennwerte(p: Mitte) {
     const gv = lebende('version').filter((v) => v.werte.projekt === pr.id && v.werte.bereich === 'gebaeudemodell'), g = gv.find((v) => v.werte.gueltig) ?? gv[0];
     if (!k || !g) return [];
     const geb = lebende('gebaeude').filter((x) => x.werte.version === g.id);
-    return [{ projekt: pr.id, name: [pr.werte.nummer, pr.werte.name].filter(Boolean).join(' '), art: String(geb[0]?.werte.nutzung ?? ''), bgf: geb.reduce((x, y) => x + bgfVon(y), 0),
+    return [{ projekt: pr.id, name: nummerUndName(pr.werte), art: String(geb[0]?.werte.nutzung ?? ''), bgf: geb.reduce((x, y) => x + bgfVon(y), 0),
       bauwerk: k.ergebnis.bauwerk, stufe: STUFEN.find((t) => t.wert === k.e.stufe)?.titel ?? '' }];
   }), art()));
   const m2 = (v: number) => `${Math.round(v).toLocaleString('de-DE')} €/m²`;

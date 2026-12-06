@@ -4,7 +4,7 @@
 // Es zählen die letzten 5 Jahre; Preise außerhalb von 0,3- bis 3-fach des Katalogpreises gelten als Ausreißer (wie bisher).
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 import type { Werte } from '../../kern/modell';
-import { rund2 } from '../../kern/werttext';
+import { rund2, nummerUndName } from '../../kern/werttext';
 
 type E = { id: string; werte: Werte };
 export interface Erfahrung { ep: number; datum: string; art: 'auftrag' | 'median' | 'hand'; projekt: string | null; firma: string | null; menge: number | null; notiz: string; lv?: string; id?: string }
@@ -35,7 +35,7 @@ export function erfahrungspreise(q: Quellen, heute: string, ref: (code: string) 
     const auftrag = A.find((a) => a.werte.beauftragt === true);
     if (!auftrag || !P) continue;   // erst mit Auftrag zählt eine Vergabe
     const datum = String(auftrag.werte.auftragsdatum ?? auftrag.werte.angebot_vom ?? auftrag.werte.eingang ?? '').slice(0, 10);
-    const lvName = [lv?.werte.nummer, lv?.werte.name].filter(Boolean).join(' ');
+    const lvName = nummerUndName(lv?.werte);
     const menge = p.werte.menge == null ? null : Number(p.werte.menge), projekt = String(p.werte.projekt ?? '') || null;
     const ep = P.get(auftrag.id);
     if (ep && passt(code, netto(auftrag, ep))) dazu(code, { ep: rund2(netto(auftrag, ep)), datum, art: 'auftrag', projekt, firma: String(auftrag.werte.bieter ?? '') || null, menge, notiz: `Auftrag · LV ${lvName}`, lv: lv?.id });

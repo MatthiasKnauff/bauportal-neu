@@ -18,6 +18,7 @@ import { ALLES_GESEHEN, Ablehnung, vorgangAusfuehren } from './protokoll';
 import type { Benutzer } from './anmeldung';
 import { heuteIso } from '../kern/datum';
 import { gleicherInhalt, summeEintragen, summeVon } from './dateisummen';
+import { nummerUndName } from '../kern/werttext';
 
 // ---------- Geheimnisse: verschlüsselt in der Datenbank, der Schlüssel liegt im Daten-Volume ----------
 let schluessel: Buffer | undefined;
@@ -146,7 +147,7 @@ export async function platzhalterAus(c: Verbindung, register: Modulregister, obj
   // Firma: das Feld „firma“ bzw. „bieter“, wenn es auf einen Kontakt verweist (im Protokoll der Besprechung ist „bieter“ ein Text)
   const firmaFeld = register.modell(objekt)?.felder.find((f) => (f.name === 'firma' || f.name === 'bieter') && f.art === 'verweis' && f.ziel === 'kontakt');
   const firmaId = firmaFeld ? ((werte[firmaFeld.name] as string | undefined) || null) : null;
-  return { projekt: projektnummer, lv: lv ? [lv.nummer, lv.name].filter(Boolean).join(' ') : '', gewerk: lv ? await name('gewerk', lv.gewerk) : '',
+  return { projekt: projektnummer, lv: lv ? nummerUndName(lv) : '', gewerk: lv ? await name('gewerk', lv.gewerk) : '',
     firma: await name('kontakt', firmaId), datum: heuteIso(), firmaId };
 }
 

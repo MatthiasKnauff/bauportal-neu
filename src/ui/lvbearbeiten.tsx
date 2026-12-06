@@ -50,7 +50,7 @@ import { LvArchiv } from './lvliste';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { istHinweis } from '../kern/lvarten';
-import { geld } from '../kern/werttext';
+import { geld, nummerUndName } from '../kern/werttext';
 import { merken, holen } from './unterbau/speicher';
 import { positionsfenster } from './kartendialog';
 import { LeereSeite } from './baukasten/leereseite';
@@ -305,7 +305,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   // Dateien ins LV ziehen = Import (02.12.2026): GAEB, Excel/CSV, PDF, Scan, Foto, Word – nach der Endung wie „Import …“
   if (p.struktur) {
     const vorher = untrack(ablageZiel);
-    createEffect(() => { const l = lv(); setAblageZiel(l && !gesperrt() && darf('lv_position', 'schreiben') ? { titel: `Import ins LV ${[l.werte.nummer, l.werte.name].filter(Boolean).join(' ')} · GAEB, Excel, PDF, Scan, Foto oder Word`, dateien: (f) => { for (const d of f) void lvImportDatei(l, d); } } : vorher); });
+    createEffect(() => { const l = lv(); setAblageZiel(l && !gesperrt() && darf('lv_position', 'schreiben') ? { titel: `Import ins LV ${nummerUndName(l.werte)} · GAEB, Excel, PDF, Scan, Foto oder Word`, dateien: (f) => { for (const d of f) void lvImportDatei(l, d); } } : vorher); });
     onCleanup(() => setAblageZiel(vorher));
   }
   /** Neue Zeile (wie bisher) direkt unter der markierten; ohne Markierung am Ende der Gliederungsebene, in der zuletzt gearbeitet wurde
@@ -389,7 +389,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   };
   /** Gezogene Zeilen in ein anderes LV ans Ende – ein Schritt (ein Rückgängig): dort anlegen und, wenn verschoben, hier löschen. */
   const inAnderesLv = (ids: string[], zielId: string, kopie: boolean) => {
-    const ziel = sicht.lv?.[zielId], name = [ziel?.werte.nummer, ziel?.werte.name].filter(Boolean).join(' ');
+    const ziel = sicht.lv?.[zielId], name = nummerUndName(ziel?.werte);
     if (!ziel) return;
     if (lvGesperrt(ziel)) { hinweis(`${name} ist beauftragt – dort kommt Neues als Nachtrag dazu.`, { art: 'fehler' }); return; }
     const nurKopie = kopie || gesperrt(), a = ablageVon(ids);
@@ -449,7 +449,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
       { titel: 'Aus Baukosten', zeichen: 'kosten', gruppe: 'Bearbeiten', gesperrt: gesperrt(), tun: () => setAusBaukosten(true) },
       ...(darf('dokument', 'schreiben') ? [{ titel: 'Dokument ablegen', zeichen: 'datei_hoch', gruppe: 'Bearbeiten',
         // wie bisher: das Dokument gehört zum LV (Reiter „Dokument“ rechts)
-        tun: () => dateiWaehlen('.pdf,.jpg,.jpeg,.png,.webp,.tif,.tiff', (d) => dokumenteAblegen([d], { zu: { objekt: 'lv', id: lv()!.id, titel: `LV ${[lv()!.werte.nummer, lv()!.werte.name].filter(Boolean).join(' ')}`, art: 'lv' } }), { mehrere: true }) }] : [])] : []),
+        tun: () => dateiWaehlen('.pdf,.jpg,.jpeg,.png,.webp,.tif,.tiff', (d) => dokumenteAblegen([d], { zu: { objekt: 'lv', id: lv()!.id, titel: `LV ${nummerUndName(lv()!.werte)}`, art: 'lv' } }), { mehrere: true }) }] : [])] : []),
     ...(p.knoepfe?.() ?? []),
     ...(lv() ? [{ titel: 'Langtexte', zeichen: 'notiz', gruppe: 'Ansicht', an: lang().size > 0, tun: () => setLang(lang().size ? new Set<string>() : new Set(zeilen().filter((z) => !z.titel).map((z) => z.id))) }] : []),
     // Vorbemerkungen bleiben in der Leiste: hier werden sie auch angelegt (mit Auswahl aus den Baudaten) – im alten Portal kamen sie als Katalogzeilen
@@ -582,7 +582,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     spwFrei().allePassend((n) => zeilen().map((z) => wert(z, spalteVon(n)!)), getComputedStyle(zelle).font, kopf, zusatz);   // auch je Bieter:in
   };
   // ---------- Zeilen über dem LV-Inhalt: Projekt und LVs ----------
-  const lvTitel = (l: Zeile) => [l.werte.nummer, l.werte.name].filter(Boolean).join(' ');
+  const lvTitel = (l: Zeile) => nummerUndName(l.werte);
   const lvHinweis = (l: Zeile) => {
     const auftrag = lebende('angebot').find((a) => a.werte.lv === l.id && a.werte.beauftragt === true);
     return [sicht.gewerk?.[String(l.werte.gewerk ?? '')]?.werte.name, { bearbeitung: 'Entwurf', versendet: 'versandt', vergeben: 'vergeben', abgerechnet: 'abgerechnet', aufgehoben: 'aufgehoben' }[String(l.werte.status ?? 'bearbeitung')],
@@ -685,7 +685,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
           </div>
           <div class="lvt-zeilen">
             <Show when={zug()}>{(g) => <div class="lvt-ziel" style={{ top: `${g().y - 1}px` }} />}</Show>
-            <OrdnerZeile ebene={0} offen klasse={`lvt-projekt${projektKarte() && p.struktur ? ' gewaehlt' : ''}`} klick={() => { if (!p.struktur) return; wahl.setMarkiert(null); setLvZeiger(null); setProjektKarte(true); p.m.onOeffnen(); }} text={<><b>{[projekt()?.werte.nummer, projekt()?.werte.name].filter(Boolean).join(' ')}</b><span class="lvt-zahl">{lvs().length}</span></>}
+            <OrdnerZeile ebene={0} offen klasse={`lvt-projekt${projektKarte() && p.struktur ? ' gewaehlt' : ''}`} klick={() => { if (!p.struktur) return; wahl.setMarkiert(null); setLvZeiger(null); setProjektKarte(true); p.m.onOeffnen(); }} text={<><b>{nummerUndName(projekt()?.werte)}</b><span class="lvt-zahl">{lvs().length}</span></>}
               summe={(s) => summeText(s, lvs().flatMap((l) => positionenDes(l.id, !!p.mitNachtraegen)))} />
             <For each={vorher()}>{LvOrdner}</For>
             <OrdnerZeile ebene={1} offen={!lvZu()} klasse="lvt-lv offen" dbl={() => ausschreibungsdatenOeffnen(lv()!)} klick={() => { if (projektKarte()) { setProjektKarte(false); p.m.onWahl(lv()!.id); } else if (lvZeiger() || wahl.markiert()) { wahl.setMarkiert(null); setLvZeiger(null); p.m.onWahl(lv()!.id); } else setLvZu(!lvZu()); }}

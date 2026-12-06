@@ -9,6 +9,7 @@ import { Dialog } from './baukasten/dialog';
 import { ausfuehrenMehrere, lebende, rueckgaengig, sicht } from './unterbau/abgleich';
 import { zustand } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { nummerUndName } from '../kern/werttext';
 
 const [offen, setOffen] = createSignal<string | null>(null);
 eigenesLoeschen.lv = (z) => setOffen(z.id);
@@ -34,7 +35,7 @@ function kette(lv: string): { objekt: string; titel: string; ids: string[] }[] {
 
 function Fenster(p: { lv: string }) {
   const lv = () => sicht.lv?.[p.lv];
-  const name = () => [lv()?.werte.nummer, lv()?.werte.name].filter(Boolean).join(' ') || 'LV';
+  const name = () => nummerUndName(lv()?.werte) || 'LV';
   const k = createMemo(() => kette(p.lv));
   const ernst = () => k().some((x) => x.objekt === 'rechnung' || x.objekt === 'nachtrag' || x.objekt === 'aufmass') || lebende('angebot').some((a) => a.werte.lv === p.lv && a.werte.beauftragt === true);
   const [sicher, setSicher] = createSignal(false);

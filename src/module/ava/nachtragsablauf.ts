@@ -3,6 +3,7 @@
 // Je LV wählbar, geerbt vom Projekt und vom Büro; überall leer: ab der Auftragssumme, die das Büro festlegt. Reine Rechnung.
 import type { Werte } from '../../kern/modell';
 import { datumText as tag } from '../../kern/datum';
+import { nummerUndName } from '../../kern/werttext';
 
 export const NACHTRAGSABLAEUFE = [{ wert: 'einfach', titel: 'einfach (Stand und Betrag)' }, { wert: 'pruefung', titel: 'mit Prüfablauf (Akte, drei Beträge, Fristen, Empfehlung)' }];
 
@@ -27,7 +28,7 @@ export function nachtragsErinnerung(e: Werte, feld: string, projekt: string, lv:
   const f = NT_FRISTEN.find((x) => x.feld === feld); if (!f) return null;
   const frist = String(e[feld] ?? '');
   if (!/^\d{4}-\d\d-\d\d/.test(frist) || !e.erinnern || (f.erledigt as readonly string[]).includes(String(e.stand ?? ''))) return null;
-  const nt = [e.nummer, e.name].filter(Boolean).join(' ');
+  const nt = nummerUndName(e);
   return { faellig: frist.slice(0, 10), betreff: `Nachtrag – fällig: ${f.titel}${nt ? ` „${nt.slice(0, 60)}“` : ''}`,
     text: `${projekt ? `${projekt} – ` : ''}${lv ? `${lv} – ` : ''}Nachtrag ${nt}\n${f.titel}: Frist ${tag(frist)}` };
 }

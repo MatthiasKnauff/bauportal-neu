@@ -19,6 +19,7 @@ import { geerbt, istLeer } from '../kern/erben';
 import type { Wert } from '../kern/modell';
 import { darf, modell } from './unterbau/api';
 import { merken } from './unterbau/speicher';
+import { nummerUndName } from '../kern/werttext';
 
 const [aktivesLv, setAktivesLv] = createSignal<string | null>(null);
 export { setAktivesLv };
@@ -38,7 +39,7 @@ export const lvFolge = (a: Zeile, b: Zeile) => Number(!!a.werte.archiviert) - Nu
 export function ausschreibungsdatenOeffnen(z: { id: string; werte: Record<string, unknown> }): void {
   // wie bisher (ava-lv.js lvDaten, Entscheidung D1): eine Seite – „Nur dieses LV“ oben, darunter einklappbar, was für alle LVs des Projekts gilt
   const kg = (w: Record<string, unknown>) => (w.kostengruppe ? `KG ${String(sicht.kostengruppe?.[String(w.kostengruppe)]?.werte.nummer ?? w.kostengruppe)}` : '');
-  karteOeffnen({ objekt: 'lv', id: z.id, titel: 'Ausschreibungsdaten', unter: `LV ${[z.werte.nummer, z.werte.name].filter(Boolean).join(' ')}`, breite: 620, ohneOben: true,
+  karteOeffnen({ objekt: 'lv', id: z.id, titel: 'Ausschreibungsdaten', unter: `LV ${nummerUndName(z.werte)}`, breite: 620, ohneOben: true,
     nurGruppen: modell('lv').eigeneFenster,
     abschnitte: { schluessel: 'lvdaten', oben: { titel: 'Nur dieses LV', felder: NUR_DIESES_LV,
       kurz: (l) => [sicht.gewerk?.[String(l.werte.gewerk ?? '')]?.werte.name, kg(l.werte), l.werte.abgabe ? `Abgabe ${datumText(String(l.werte.abgabe))}` : '',

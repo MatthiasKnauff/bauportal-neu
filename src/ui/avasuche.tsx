@@ -8,6 +8,7 @@ import { projektId } from './projekt';
 import { springeZu } from './sprung';
 import { positionZeigen } from './lvzeigen';
 import { lebende, sicht } from './unterbau/abgleich';
+import { nummerUndName } from '../kern/werttext';
 
 const [suchtext, setSuchtext] = createSignal('');
 const [bereich, setBereich] = createSignal<SuchBereich>('lv');
@@ -34,7 +35,7 @@ export function AvaSuche() {
   let feld!: HTMLInputElement;
   onMount(() => { const t = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') { e.preventDefault(); feld.focus(); feld.select(); } };
     addEventListener('keydown', t); onCleanup(() => removeEventListener('keydown', t)); });
-  const lvName = (id: unknown) => { const l = sicht.lv?.[String(id ?? '')]?.werte; return `LV ${[l?.nummer, l?.name].filter(Boolean).join(' ')}`; };
+  const lvName = (id: unknown) => { const l = sicht.lv?.[String(id ?? '')]?.werte; return `LV ${nummerUndName(l)}`; };
   const oeffne = (lv: string, ansicht = 'lv') => { setAktivesLv(lv); springeZu('lv', lv, { modul: 'ava', ansicht, projekt: String(sicht.lv?.[lv]?.werte.projekt ?? '') || null }); };
   const leer = () => worte().length > 0 && !positionen().length && !firmen().length && !tueren().length && !aufmass().length;
   return (

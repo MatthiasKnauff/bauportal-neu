@@ -25,6 +25,7 @@ import { ausfertigungen } from '../module/bauantrag/anschreiben';
 
 import { BAUANTRAG_EINSTELLUNG_ID } from '../module/bauantrag/beipackzettel';
 import { dateiGroessePruefen } from './dokument';
+import { nummerUndName } from '../kern/werttext';
 
 const ordner = () => path.join(process.env.DATEN_PFAD ?? '/data', 'vordrucke');
 const datei = (sha: string) => path.join(ordner(), `${sha}.pdf`);
@@ -134,7 +135,7 @@ export function bauantragRouten(app: FastifyInstance, e: { db: Db; register: Mod
     const seiten = async (pdf: Buffer) => { try { return (await PDFDocument.load(pdf, { ignoreEncryption: true, updateMetadata: false })).getPageCount(); } catch { return 1; } };
     const nAnschreiben = await seiten(anschreiben), zahlen = await Promise.all(fertig.map((x) => (x.pdf ? seiten(x.pdf) : 1)));
     const mitDeckblatt = b.deckblatt !== false && fertig.length > 0;
-    const kopf = [[a.nummer, a.name].filter(Boolean).join(' '), `Stand ${heuteIso().split('-').reverse().join('.')}`];
+    const kopf = [nummerUndName(a), `Stand ${heuteIso().split('-').reverse().join('.')}`];
     // Seitenzahlen ab der ersten Seite des Pakets (Anschreiben zählt mit); hat das Verzeichnis mehr Seiten als geschätzt, einmal nachrechnen
     const verzeichnis = (n: number) => { let z = nAnschreiben + n + 1; return fertig.map((x, i) => { const r = { titel: x.titel, trenner: x.trenner, seite: z }; z += zahlen[i]!; return r; }); };
     const blaetter = fertig.filter((x) => !x.pdf);

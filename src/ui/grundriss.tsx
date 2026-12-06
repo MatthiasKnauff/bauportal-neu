@@ -17,6 +17,7 @@ import { modell, neueKennung } from './unterbau/api';
 import { imVieleck, ohneRaumLesen, punktLesen, type OhneRaum } from '../module/gebaeudemodell/grundriss';
 import type { Zeile } from '../kern/befehl';
 import { LeereSeite } from './baukasten/leereseite';
+import { nummerUndName } from '../kern/werttext';
 
 type Dreiecke = { v: number[]; i: number[] };
 /** Dreiecke von oben als SVG-Pfad (m, y nach unten = Norden oben); senkrechte Flächen fallen weg, alle gleich herum (sonst heben sie sich auf).
@@ -40,7 +41,7 @@ function vonOben(teile: Dreiecke[], nurOben = false): { d: string; box: [number,
 /** Umriss (m, Norden = +y) als SVG-Pfad im Bild (y gespiegelt). */
 const umrissPfad = (u: number[][]) => 'M' + u.map(([x, y]) => `${x!.toFixed(2)} ${(-y!).toFixed(2)}`).join('L') + 'Z';
 const zahl = (x: number) => x.toLocaleString('de-DE', { maximumFractionDigits: 2 });
-const nameVon = (z: Zeile) => [z.werte.nummer, z.werte.name].filter(Boolean).join(' ') || 'Raum';
+const nameVon = (z: Zeile) => nummerUndName(z.werte) || 'Raum';
 
 type Flaeche = NonNullable<Netz['flaechen']>[number];
 type Stueck = { f: Flaeche; z?: Zeile; weg?: OhneRaum };

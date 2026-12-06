@@ -10,6 +10,7 @@ import { istHinweis, istZuschlag, zuschlagAuf } from '../../kern/lvarten';
 import type { Werte } from '../../kern/modell';
 import { nachOz } from '../../kern/oz';
 import { heuteIso } from '../../kern/datum';
+import { nummerUndName } from '../../kern/werttext';
 
 export interface GaebPosten {
   kennung: string;                 // ID aus der Datei oder die OZ – bleibt beim nächsten Einlesen derselbe Eintrag
@@ -287,5 +288,5 @@ function lvAlsGaeb(lv: Werte, positionen: { id: string; werte: Werte }[], projek
     ...(angaben ? { antworten: antwortenAus(String(x.werte.langtext ?? ''), angaben(x)) } : {}),
     ...(istZuschlag(x.werte.art) ? { zuschlagAuf: zuschlagAuf(x.werte).map((id) => oz.get(id) ?? '').filter(Boolean) } : {}) }));
   return { xml: gaebSchreiben({ projekt, name: String(lv.name ?? ''), nummer: String(lv.nummer ?? '') }, posten, dp, dp === '83' ? undefined : (o) => preis.get(o) ?? null),
-    name: `${[lv.nummer, lv.name].filter(Boolean).join(' ') || 'LV'}.X${dp}` };
+    name: `${nummerUndName(lv) || 'LV'}.X${dp}` };
 }

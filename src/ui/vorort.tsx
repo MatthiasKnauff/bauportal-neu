@@ -9,8 +9,9 @@ import { Detailkarte } from './baukasten/detailkarte';
 import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
 import { ich, modell, neueKennung, ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { nummerUndName } from '../kern/werttext';
 
-const projektName = (id: string) => [sicht.projekt?.[id]?.werte.nummer, sicht.projekt?.[id]?.werte.name].filter(Boolean).join(' ') || 'Projekt';
+const projektName = (id: string) => nummerUndName(sicht.projekt?.[id]?.werte) || 'Projekt';
 
 export function VorOrtErkennen() {
   const [ich_, { mutate }] = createResource(() => ruf<{ schluessel: string }>('/api/vorort/ich'));

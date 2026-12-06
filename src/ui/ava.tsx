@@ -43,7 +43,7 @@ import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { mailSchreiben } from './versand';
 import type { Anhang } from '../module/verwaltung/versand';
 import { heuteIso as heute, heuteIso } from '../kern/datum';
-import { geld as eur } from '../kern/werttext';
+import { geld as eur, nummerUndName } from '../kern/werttext';
 import { mitProjektordner, OHNE_ORDNER, projektId } from './projekt';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { LvFehlt } from './lvbearbeiten';
@@ -104,7 +104,7 @@ export function ProjektUeberblick(p: { projekt: Zeile }): JSX.Element {
       prognose += z.auftrag ? z.stand.aktuell + z.stand.offen : z.bestes ?? z.schaetzung;
       if (z.auftrag) { auftrag += z.stand.aktuell; leistung += z.leistung; }
       abgerechnet += z.abgerechnet;
-      for (const w of lage.warnungen) if (w.startsWith('Abgabe')) warn.push(`${w.replace('Abgabe', `Abgabe „${[l.werte.nummer, l.werte.name].filter(Boolean).join(' ')}“`)}`);
+      for (const w of lage.warnungen) if (w.startsWith('Abgabe')) warn.push(`${w.replace('Abgabe', `Abgabe „${nummerUndName(l.werte)}“`)}`);
     }
     const rahmen = zahl(p.projekt.werte.kostenrahmen) / (1 + UST);
     if (rahmen && prognose > rahmen) warn.push(`Prognose ${Math.round(prognose - rahmen).toLocaleString('de-DE')} € über dem Kostenrahmen`);
@@ -343,7 +343,7 @@ export function AuftragKarte(p: { lv: Zeile }): JSX.Element {
   return (
     <div class="preisspiegel-flaeche">
       <Show when={lv()} fallback={<LvFehlt />}>
-        <h3>Auftrag {[lv()!.werte.nummer, lv()!.werte.name].filter(Boolean).join(' ')}</h3>
+        <h3>Auftrag {nummerUndName(lv()!.werte)}</h3>
         <Show when={auftrag()} fallback={<p class="still-text">Dieses LV ist noch nicht vergeben – unter „Preisspiegel“ mit „Vergeben an …“ beauftragen. Nachträge gibt es erst mit Auftrag.</p>}>
           <div class="ps-rollen">
             <table ref={spaltenZiehbar('ava.auftragsliste')} class="preisspiegel auftraege">
@@ -479,7 +479,7 @@ const ohneUnterlage = (l: Zeile) => new Set(String(l.werte.versand_ohne ?? '').s
 
 /** Was mit einem LV an die Bieter:innen geht: LV als PDF, GAEB X83 (abschaltbar) und die Unterlagen, die mitgehen sollen. */
 function lvAnhaenge(l: Zeile): { titel: string; anhang: Anhang }[] {
-  const dateiname = [l.werte.nummer, l.werte.name].filter(Boolean).join(' ');
+  const dateiname = nummerUndName(l.werte);
   return [{ titel: `LV ${dateiname}.pdf`, anhang: { art: 'druck', ausdruck: 'ava.lv', id: l.id } },
     ...(l.werte.versand_ohne_x83 === true ? [] : [{ titel: `LV ${dateiname}.X83`, anhang: { art: 'x83' as const, id: l.id } }]),
     ...unterlagenVon(l).filter((d) => !ohneUnterlage(l).has(d.id)).map((d) => ({ titel: String(d.werte.name ?? 'Dokument'), anhang: { art: 'dokument' as const, id: d.id } }))];
@@ -503,7 +503,7 @@ export function versandOeffnen(l: Zeile, lauf: Lauf, nur?: Zeile[]): void {
 
 /** Wie bisher beim Entfernen einer schon angeschriebenen Firma: „Bitte nicht beachten“ über den Mail-Dialog (nichts automatisch). */
 function bitteNichtBeachten(l: Zeile, a: Zeile): void {
-  const lvName = [l.werte.nummer, l.werte.name].filter(Boolean).join(' ');
+  const lvName = nummerUndName(l.werte);
   mailSchreiben({ titel: `Bitte nicht beachten: ${name(a.werte.bieter)}`, projekt: String(l.werte.projekt ?? '') || undefined, ids: [String(a.werte.bieter)],
     an: () => adresseVon(a), anrede: () => anredeVonAngebot(a), betreff: `Bitte nicht beachten – ${lvName}`,
     text: `{anrede}\n\nunsere Anfrage zu „${lvName}“ hat Sie versehentlich erreicht. Bitte betrachten Sie sie als gegenstandslos – ein Angebot ist nicht nötig.\n\nMit freundlichen Grüßen\n\n${String(sicht.buero?.[BUERO_ID]?.werte.name ?? '')}` });
@@ -512,7 +512,7 @@ function bitteNichtBeachten(l: Zeile, a: Zeile): void {
 /** Unterlagen für die Bieter:innen (wie bisher): LV als PDF (immer), GAEB X83 (an/aus) und die Dokumente beim LV – je mit „mitschicken“,
  *  dazu „Vom Rechner …“ und „Aus dem Projektordner …“. Neu seit dem letzten Versand steht dabei. */
 function Unterlagen(p: { lv: Zeile; stand: string }): JSX.Element {
-  const l = () => p.lv, name = () => [l().werte.nummer, l().werte.name].filter(Boolean).join(' ');
+  const l = () => p.lv, name = () => nummerUndName(l().werte);
   const schreiben = () => darf('lv', 'schreiben');
   const docs = () => unterlagenVon(l()), ohne = () => ohneUnterlage(l());
   const zuletzt = () => lebende('nachricht').filter((x) => String(x.werte.anhaenge ?? '').includes(`x83|${l().id}`) || String(x.werte.anhaenge ?? '').includes(`druck|ava.lv|${l().id}`))
@@ -644,7 +644,7 @@ export function Versand(p: Mitte): JSX.Element {
  *  den einen Mail-Dialog – je Firma eine Mail mit allen ihren LVs und deren Unterlagen; „angeschrieben am“ setzt derselbe Schritt je LV. */
 function MehrereVersand(p: { ids: string[]; onAufheben: () => void }): JSX.Element {
   const lvs = createMemo(() => p.ids.map((id) => sicht.lv?.[id]).filter((l): l is Zeile => !!l && !l.geloescht).sort(lvFolge));
-  const lvName = (l: Zeile) => [l.werte.nummer, l.werte.name].filter(Boolean).join(' ');
+  const lvName = (l: Zeile) => nummerUndName(l.werte);
   /** je Firma: ihr Angebot je LV */
   const firmen = createMemo(() => {
     const f = new Map<string, Map<string, Zeile>>();
@@ -765,7 +765,7 @@ export function Nachverfolgen(_p: Mitte): JSX.Element {
           return <section class="nv-lv" classList={{ [`nv-${x.stand}`]: true }}>
             <div class="nv-lv-zeile">
               <button type="button" class="vr-auf" aria-expanded={offen()} onClick={() => umschalten(x.l.id)}>{offen() ? '▾' : '▸'}</button>
-              <span class="nv-lv-name"><b>{[x.projekt?.nummer, x.projekt?.name].filter(Boolean).join(' · ')}</b> · <button type="button" class="link-knopf" title="Versand dieses LV öffnen" onClick={() => zeigen(x.l, 'versand')}>LV {[x.l.werte.nummer, x.l.werte.name].filter(Boolean).join(' ')}</button></span>
+              <span class="nv-lv-name"><b>{[x.projekt?.nummer, x.projekt?.name].filter(Boolean).join(' · ')}</b> · <button type="button" class="link-knopf" title="Versand dieses LV öffnen" onClick={() => zeigen(x.l, 'versand')}>LV {nummerUndName(x.l.werte)}</button></span>
               <span>verschickt {datum(x.verschickt)}</span>
               <span>Abgabe {x.ab ? datum(x.ab) : '–'} <Show when={t() != null}><small classList={{ 'gefahr-text': t()! < 0 }}>{t()! < 0 ? 'vorbei' : `(${t()} T.)`}</small></Show></span>
               <span>Rücklauf {x.z.abgegeben}/{x.b.length}</span>

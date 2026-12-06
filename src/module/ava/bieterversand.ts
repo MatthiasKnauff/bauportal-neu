@@ -3,6 +3,7 @@
 // (Postausgang); {anrede} ersetzt der Mail-Dialog je Firma, alles andere steht hier schon fest.
 import type { Werte } from '../../kern/modell';
 import { datumText } from '../../kern/datum';
+import { nummerUndName } from '../../kern/werttext';
 
 type E = { id: string; werte: Werte };
 export type Lauf = 'versand' | 'erinnerung' | 'nachversand';
@@ -25,7 +26,7 @@ export const LAEUFE: Record<Lauf, { titel: string; knopf: string; betreff: strin
 const tag = (iso: unknown) => datumText(iso) || '…';
 
 const werteFuer = (lv: Werte, projekt: Werte | undefined, buero: Werte | undefined): Record<string, string> => ({
-  lv: `LV ${[lv.nummer, lv.name].filter(Boolean).join(' ')}`.trim(), projekt: [projekt?.nummer, projekt?.name].filter(Boolean).join(' '), bauvorhaben: String(projekt?.name ?? projekt?.nummer ?? ''),
+  lv: `LV ${nummerUndName(lv)}`.trim(), projekt: nummerUndName(projekt), bauvorhaben: String(projekt?.name ?? projekt?.nummer ?? ''),
   abgabe: tag(lv.abgabe), rueckmeldung: tag(lv.rueckmeldung_bis), signatur: String(buero?.name ?? '') });
 
 /** Die für dieses LV gemerkten Texte je Lauf (mit Platzhaltern) – „Text für dieses LV merken“ im Mail-Dialog. */
@@ -82,7 +83,7 @@ export function sammelText(projekt: Werte | undefined, buero: Werte | undefined)
 }
 /** {lv}: „LV 01 Rohbau und LV 02 Abbruch“; Fristen: gleiche einmal, verschiedene je LV. */
 export function sammelWerte(lvs: Werte[]): Record<string, string> {
-  const name = (l: Werte) => `LV ${[l.nummer, l.name].filter(Boolean).join(' ')}`.trim();
+  const name = (l: Werte) => `LV ${nummerUndName(l)}`.trim();
   const und = (n: string[]) => (n.length < 2 ? n.join('') : `${n.slice(0, -1).join(', ')} und ${n.at(-1)}`);
   const frist = (f: string) => { const t = lvs.map((l) => tag(l[f])); return new Set(t).size === 1 ? t[0]! : und(lvs.map((l, i) => `${t[i]} (${name(l)})`)); };
   return { lv: und(lvs.map(name)), abgabe: frist('abgabe'), rueckmeldung: frist('rueckmeldung_bis') };

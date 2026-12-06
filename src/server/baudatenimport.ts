@@ -17,6 +17,7 @@ import { allplanZip, standardelemente } from '../module/kataloge/allplan';
 import { schichtFamilien } from '../module/kataloge/schichten';
 import { alleCodes, vorlageLesen } from '../module/gebaeudemodell/baukasten';
 import { heuteIso } from '../kern/datum';
+import { nummerUndName } from '../kern/werttext';
 
 const GRENZE = 200 * 1024 * 1024;
 
@@ -38,7 +39,7 @@ export function baudatenImportRouten(app: FastifyInstance, e: { db: Db; register
       const w = new Map(pos.map((p) => [p.id, p.werte]));
       zeilen = ausLv(lvZeilen(pos).map((z) => ({ ebene: z.ebene, titel: z.titel, oz: z.oz, werte: w.get(z.id) ?? {} })));
       const lv = (await e.db.query('select nummer, name from o_lv where id = $1', [b.lv])).rows[0] as { nummer?: string; name?: string } | undefined;
-      quelle = `LV ${[lv?.nummer, lv?.name].filter(Boolean).join(' ')}`;
+      quelle = `LV ${nummerUndName(lv)}`;
       stand ||= new Date().toISOString().slice(0, 7);
     } else {
       const daten = Buffer.from(String(b.inhalt ?? ''), 'base64');

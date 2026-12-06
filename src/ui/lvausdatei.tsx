@@ -14,6 +14,7 @@ import { dokumenteAblegen } from './dokumentablage';
 import { lvTabelleEinlesen } from './lvexcel';
 import { darf, ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { nummerUndName } from '../kern/werttext';
 
 const [offen, setOffen] = createSignal<{ lv: Zeile; datei: File; g: Gelesen; liegtSchon?: boolean } | null>(null);
 /** Ein Dokument, das schon beim LV liegt (Reiter „Dokument“), lesen und übernehmen – ohne es noch einmal abzulegen. */
@@ -75,7 +76,7 @@ function Fenster(p: { lv: Zeile; datei: File; g: Gelesen; liegtSchon?: boolean; 
     const datei = p.datei, lv = p.lv;
     const mitAblegen = ablegen();
     lvTabelleEinlesen(lv, datei.name, alsTabelle(gewaehlt(), { mengen: mengen(), preise: preise() }),
-      () => { if (mitAblegen) dokumenteAblegen([datei], { zu: { objekt: 'lv', id: lv.id, titel: `LV ${[lv.werte.nummer, lv.werte.name].filter(Boolean).join(' ')}`, art: 'lv' } }); });
+      () => { if (mitAblegen) dokumenteAblegen([datei], { zu: { objekt: 'lv', id: lv.id, titel: `LV ${nummerUndName(lv.werte)}`, art: 'lv' } }); });
     p.onZu();
   };
   return (

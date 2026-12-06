@@ -27,6 +27,7 @@ import { appOeffnen } from './sprung';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { holen, merken, vergessen } from './unterbau/speicher';
 import { Ablage, Ausschnitt, Zeitstrahl, bereichVon, type StrahlMehrere, type Karte, type StrahlAktionen, type StrahlTag } from './zeitstrahl';
+import { nummerUndName } from '../kern/werttext';
 
 const [tag, setTag] = createSignal(heuteIso());
 const verschoben = (t: string, n: number) => new Date((tagAus(t) + n) * 864e5).toISOString().slice(0, 10);
@@ -85,7 +86,7 @@ const TEXT = (name: string, titel: string): Feld => ({ name, titel, art: 'text' 
 const ZAHL: Feld = { name: 'pause', titel: 'Pause in Minuten', art: 'zahl' };
 const projektOptionen = () => [{ wert: '', titel: 'ohne Projekt' }, ...lebende('projekt').filter((p) => !p.werte.archiviert)
   .sort((a, b) => String(a.werte.nummer ?? '').localeCompare(String(b.werte.nummer ?? ''), 'de', { numeric: true }))
-  .map((p) => ({ wert: p.id, titel: [p.werte.nummer, p.werte.name].filter(Boolean).join(' ') }))];
+  .map((p) => ({ wert: p.id, titel: nummerUndName(p.werte) }))];
 
 /** Uhrzeit-Feld: tippen wie „8“, „830“, „8:30“; leer = automatisch. */
 function Uhr(p: { titel: string; wert: string; vorgabe?: string; gesperrt: boolean; onWert: (w: string) => void }) {
@@ -110,7 +111,7 @@ const appName = (id: string) => zustand()?.module.find((m) => m.id === id)?.name
 const woher = (v: Vorschlag) => (v.quelle === 'vorort' ? '📍 vor Ort (Baustelle)' : v.quelle === 'fahrt' ? '≈🚗 Fahrt (geschätzt)' : `🖥 ${v.apps.map(appName).join(', ')} (${v.aktiv} Min. aktiv)`);
 const verworfenLesen = (t: string): [number, number][] => { try { const v = JSON.parse(String(tagZeile(t)?.werte.verworfen || '[]')) as [number, number][]; return Array.isArray(v) ? v : []; } catch { return []; } };
 
-const projektName = (id: string) => [sicht.projekt?.[id]?.werte.nummer, sicht.projekt?.[id]?.werte.name].filter(Boolean).join(' ') || 'Projekt';
+const projektName = (id: string) => nummerUndName(sicht.projekt?.[id]?.werte) || 'Projekt';
 const artName = (a: string) => ARTEN.find(([k]) => k === a)?.[1].replace(/^LPh (\d) .*/, 'LPh $1') ?? a;
 /** Kärtchen zum Hineinziehen (wie bisher): das gewählte und die Projekte der letzten zwei Wochen zuerst, dann Büro. */
 const karten = createMemo((): Karte[] => {
@@ -246,7 +247,7 @@ function MeinTag(_: Mitte) {
           </tr>}</For>
           <For each={vor()}>{(v) => <tr class="zt-vorschlag" title="Vorschlag aus der Arbeit in der Plattform – zählt erst, wenn er übernommen oder der Tag bestätigt ist">
             <td>{v.von}</td><td>{v.bis}</td>
-            <td>{v.projekt ? [sicht.projekt?.[v.projekt]?.werte.nummer, sicht.projekt?.[v.projekt]?.werte.name].filter(Boolean).join(' ') : 'ohne Projekt'}</td>
+            <td>{v.projekt ? nummerUndName(sicht.projekt?.[v.projekt]?.werte) : 'ohne Projekt'}</td>
             <td>{ARTEN.find(([k]) => k === v.art)?.[1] ?? v.art}</td>
             <td class="still-text klein-text">{woher(v)}</td>
             <td class="z">{dauer((minuten(v.bis) ?? 0) - (minuten(v.von) ?? 0))}</td>
@@ -276,7 +277,7 @@ function Woche(_: Mitte) {
     for (const t of tage(montag(), verschoben(montag(), 6))) for (const e of zeitenAm(t).map(alsEintrag)) m.set(e.projekt, (m.get(e.projekt) ?? 0) + Math.max(0, (minuten(e.bis) ?? 0) - (minuten(e.von) ?? 0)));
     return [...m].sort((a, b) => b[1] - a[1]);
   });
-  const pName = (id: string) => (id ? [sicht.projekt?.[id]?.werte.nummer, sicht.projekt?.[id]?.werte.name].filter(Boolean).join(' ') || 'Projekt' : 'ohne Projekt');
+  const pName = (id: string) => (id ? nummerUndName(sicht.projekt?.[id]?.werte) || 'Projekt' : 'ohne Projekt');
   return (
     <div class="zt-seite">
       <div class="zt-leiste">

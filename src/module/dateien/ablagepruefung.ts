@@ -3,7 +3,7 @@
 // Funde je Art: doppelte Dateien (gleicher Inhalt, auch quer über Projekte), doppelte Ordner, Dateien am falschen Ort (fremdes
 // Projektkürzel im Namen), verwaiste Ordner und Projekte ohne Ordner, Ordner der ersten Ebene ohne Projektnummer, alte Stände
 // („…_old1“) und leere Ordner (ohne die Ordner der Projektvorlage). „Kein Problem“ merkt sich ein Fund an seinem Schlüssel.
-import { ohneUmlaute } from '../../kern/werttext';
+import { ohneUmlaute, nummerUndName } from '../../kern/werttext';
 import { PAPIERKORB } from '../../kern/ablageordner';
 import { FASSUNGEN } from './office';
 import { stamm, unwichtig } from '../projekte/projektordner';
@@ -154,13 +154,13 @@ export function auswerten(q: Pruefdaten): Auswertung {
       if (k && !codes.has(k)) fund('verwaist', o, 'Projektordner ohne Projekt im Bauportal', [ordnerzeile(o)]);
       else if (!k) {
         const n = norm(o), best = q.projekte.map((p) => ({ p, r: aehnlich(n, norm(p.name)) })).sort((a, b) => b.r - a.r)[0];
-        fund('ohne_nr', o, best && best.r >= 0.6 ? `vermutlich ${[best.p.nummer, best.p.name].filter(Boolean).join(' ')}` : 'kein passendes Projekt gefunden', [ordnerzeile(o)]);
+        fund('ohne_nr', o, best && best.r >= 0.6 ? `vermutlich ${nummerUndName(best.p)}` : 'kein passendes Projekt gefunden', [ordnerzeile(o)]);
       }
     }
     const da = new Set(oben.map(haupt));
     for (const p of q.projekte) {
       const k = haupt(p.nummer);
-      if (k && !p.archiviert && !da.has(k) && !p.ordner) fund('verwaist', [p.nummer, p.name].filter(Boolean).join(' '), 'Projekt im Bauportal ohne Ordner auf dem Dateiserver', [{ pfad: [p.nummer, p.name].filter(Boolean).join(' '), groesse: 0, geaendert: '', hinweis: 'Ordner fehlt' }]);
+      if (k && !p.archiviert && !da.has(k) && !p.ordner) fund('verwaist', nummerUndName(p), 'Projekt im Bauportal ohne Ordner auf dem Dateiserver', [{ pfad: nummerUndName(p), groesse: 0, geaendert: '', hinweis: 'Ordner fehlt' }]);
     }
   }
 

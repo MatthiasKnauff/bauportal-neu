@@ -11,6 +11,7 @@ import { OrdnerBaum } from './dateien';
 import { lebende, schrittExtern } from './unterbau/abgleich';
 import { darf, ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { nummerUndName } from '../kern/werttext';
 
 type Schritt = { art: string; projekt: string; pfade?: string[]; ziel?: string; zielProjekt?: string; name?: string };
 const [lage] = createResource(() => ruf<{ nurLesen: boolean }>('/api/ablage/zustand').catch(() => ({ nurLesen: true })));
@@ -125,7 +126,7 @@ export function DateiAktionenFenster() {
   const [text, setText] = createSignal('');
   const [zielProjekt, setZielProjekt] = createSignal(''), [zielOrdner, setZielOrdner] = createSignal('');
   const projekte = () => lebende('projekt').filter((p) => p.werte.ordner && p.werte.archiviert !== true)
-    .map((p) => ({ wert: p.id, titel: [p.werte.nummer, p.werte.name].filter(Boolean).join(' ') })).sort((a, b) => a.titel.localeCompare(b.titel, 'de', { numeric: true }));
+    .map((p) => ({ wert: p.id, titel: nummerUndName(p.werte) })).sort((a, b) => a.titel.localeCompare(b.titel, 'de', { numeric: true }));
   // „Mein Ordner“ steht obenan, wenn er gewählt ist (wie bisher: auch zwischen Projekt und eigenem Ordner)
   const [mein] = createResource(() => !!nachFrage(), () => ruf<{ ordner: string }>('/api/meinordner').catch(() => ({ ordner: '' })));
   const ziele = () => [...(mein()?.ordner ? [{ wert: 'ich', titel: `Mein Ordner – ${mein()!.ordner}` }] : []), ...projekte()];

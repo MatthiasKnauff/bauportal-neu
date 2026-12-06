@@ -18,6 +18,7 @@ import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abglei
 import { darf, ich, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { datumKurz as kurz, heuteIso } from '../kern/datum';
+import { nummerUndName } from '../kern/werttext';
 
 export const heute = heuteIso;
 const jetzt = () => { const d = new Date(); return `${d.toLocaleDateString('sv')}T${d.toTimeString().slice(0, 5)}`; };
@@ -141,7 +142,7 @@ function BieterEinzelheiten(p: { a: Zeile; onEinzeln?: (a: Zeile) => void }): JS
   // wie bisher: dieselbe Firma auch für ein anderes LV des Projekts anfragen (das noch nicht vergeben ist und sie noch nicht hat)
   const andereLvs = () => { const hat = new Set(lebende('angebot').filter((x) => x.werte.bieter === kontakt()).map((x) => String(x.werte.lv)));
     return lebende('lv').filter((l) => l.werte.projekt === a().werte.projekt && !hat.has(l.id) && !['vergeben', 'aufgehoben'].includes(String(l.werte.status ?? '')) && !l.werte.archiviert)
-      .map((l) => ({ wert: l.id, titel: `LV ${[l.werte.nummer, l.werte.name].filter(Boolean).join(' ')}` })); };
+      .map((l) => ({ wert: l.id, titel: `LV ${nummerUndName(l.werte)}` })); };
   const notizen = () => notizenVon(a());
   let eingabe!: HTMLInputElement;
   return (

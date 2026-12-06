@@ -23,7 +23,7 @@ import { Formular } from './baukasten/formular';
 import { ausfuehren, ausfuehrenMehrere, lebende } from './unterbau/abgleich';
 import { darf, modell, ruf } from './unterbau/api';
 import { Detailkarte } from './baukasten/detailkarte';
-import { euro0 } from '../kern/werttext';
+import { euro0, nummerUndName } from '../kern/werttext';
 
 const eur = (x: number) => `${x.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 const h = (min: number) => (min ? `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} h` : '–');
@@ -369,7 +369,7 @@ function Ueberschlag(p: { z: Zeile }) {
       <Show when={darf('honorar_auftrag', 'schreiben') && projekte().length}>
         <div class="feld"><label>In ein Projekt übernehmen</label>
           <Auswahlliste titel="In ein Projekt übernehmen" platzhalter="Projekt wählen …" wert={null} onWert={(v) => { if (v) uebernehmen(v); }}
-            optionen={projekte().map((x) => ({ wert: x.id, titel: [x.werte.nummer, x.werte.name].filter(Boolean).join(' ') }))} /></div>
+            optionen={projekte().map((x) => ({ wert: x.id, titel: nummerUndName(x.werte) }))} /></div>
       </Show>
     </div>
   );

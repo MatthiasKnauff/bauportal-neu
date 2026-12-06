@@ -22,6 +22,7 @@ import { dateiWaehlen } from './baukasten/dateiwahl';
 import { base64 } from './baukasten/dateiwahl';
 import { datumPlus, datumText, heuteIso } from '../kern/datum';
 import { pruefzeile } from './baukasten/pruefzeile';
+import { nummerUndName } from '../kern/werttext';
 
 // ---------- Postfach einrichten (Büro in der Verwaltung, eigenes unter Mein Konto) ----------
 interface PostfachLage { buero: { kennwort: boolean; m365: boolean }; mein: { id: string; kennwort: boolean; m365: boolean } | null; appGeheimnis: boolean; nurTest: boolean }
@@ -293,7 +294,7 @@ export function NachrichtAnhaenge(p: { nachricht: Zeile; kurz?: boolean }) {
     if (a.art === 'datei') return `${a.pfad.split('/').pop()} (Projektordner)`;
     if (a.art === 'termin') return 'termin.ics (Kalendereinladung)';
     if (a.art === 'bauzeitenplan') { const v = sicht.version?.[a.version]; return v && !v.geloescht ? `Bauzeitenplan „${String(v.werte.name ?? '')}“.pdf` : 'Bauzeitenplan – die Version gibt es nicht mehr'; }
-    if (a.art === 'x83') { const lv = sicht.lv?.[a.id]; return lv && !lv.geloescht ? `LV ${[lv.werte.nummer, lv.werte.name].filter(Boolean).join(' ')}.X83` : 'X83 – das LV gibt es nicht mehr'; }
+    if (a.art === 'x83') { const lv = sicht.lv?.[a.id]; return lv && !lv.geloescht ? `LV ${nummerUndName(lv.werte)}.X83` : 'X83 – das LV gibt es nicht mehr'; }
     const d = zustand()!.module.flatMap((m) => m.ausdrucke ?? []).find((x) => x.id === a.ausdruck), z = d && sicht[d.objekt]?.[a.id];
     return d && z && !z.geloescht ? `${d.titel}: ${String(z.werte[modell(d.objekt).anzeigeFeld] ?? '')}.pdf` : 'PDF – der Eintrag ist nicht mehr da';
   });
