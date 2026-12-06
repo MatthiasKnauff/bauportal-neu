@@ -61,6 +61,7 @@ export interface OffenQuellen {
   urlaubOffen?: { id: string; name: string; von: string; bis: string; art: string; tage: number; vertretung: string; rueckzug: boolean }[];   // für wer Urlaub entscheidet (vom Server)
   eigeneAntraege?: Z[]; // eigene Urlaubsanträge (entschieden in der letzten Woche)
   akquisen?: Z[];       // Akquisen (nur, wer sie sieht): Wiedervorlage fällig
+  ueberschlaege?: Z[];  // Honorar-Überschläge (nur, wer Akquisen sieht): die ohne Akquise zum Zuordnen
   honorar?: Z[];        // Honoraraufträge (nur die Büroleitung): nachfassen, Bindefrist, Vertrag fehlt
   honorarRechnungen?: { z: Z; ziel: number }[];   // gestellte Honorarrechnungen mit Zahlungsziel in Tagen – überfällig, bis bezahlt
   mails?: Z[];          // eigener Posteingang (nur, was noch nicht erledigt ist und keine Aufgabe hat)
@@ -223,6 +224,12 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
     aus.push({ key: `ak:${a.id}`, art: 'akquise', titel: `Wiedervorlage Akquise: ${String(a.werte.name ?? '')}`, projekt: '', faellig: String(a.werte.wiedervorlage),
       text: [a.werte.bauherr ? String(a.werte.bauherr) : a.werte.kontakt ? q.name('kontakt', String(a.werte.kontakt)) : '', a.werte.stand === 'angebot' ? 'Angebot abgegeben' : 'Anfrage'].filter(Boolean).join(' · '),
       ziel: { objekt: 'akquise', id: a.id }, regel: 'akquise' });
+  }
+  // Honorar-Überschläge ohne Akquise (wie bisher): zuordnen – einer Akquise zugeordnet oder gelöscht, verschwindet der Punkt von selbst
+  for (const u of q.ueberschlaege ?? []) {
+    if (u.werte.akquise) continue;
+    aus.push({ key: `ue:${u.id}`, art: 'akquise', titel: `Honorar-Überschlag zuordnen: ${String(u.werte.wofuer ?? '') || 'ohne Angabe'}`, projekt: '', faellig: String(u.werte.datum ?? ''),
+      text: u.werte.datum ? `abgelegt ${datumText(String(u.werte.datum))}` : '', ziel: { objekt: 'honorar_ueberschlag', id: u.id }, regel: 'akquise' });
   }
   for (const { z: r, ziel } of q.honorarRechnungen ?? []) {
     if (r.werte.status !== 'gestellt' || !r.werte.datum) continue;

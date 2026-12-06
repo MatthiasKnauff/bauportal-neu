@@ -10,12 +10,13 @@ const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).jso
 const o = await S();
 const ich = o.benutzer.find((x) => x.werte.name === 'Matthias'), pr = o.projekt.find((x) => /Musterprojekt/.test(x.werte.name));
 const tag = (n) => new Date(Date.now() + n * 86400000).toLocaleDateString('sv');
-const b = crypto.randomUUID(), m = crypto.randomUUID(), e = crypto.randomUUID();
+const b = crypto.randomUUID(), m = crypto.randomUUID(), e = crypto.randomUUID(), ue = crypto.randomUUID();
 const befehl = (objekt, art, objektId, werte) => ({ id: crypto.randomUUID(), gesehen: 0, objekt, art, objektId, werte });
 const r = await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('benutzer', 'aendern', ich.id, { email: 'mk@buero.example' }),
   befehl('tagesbericht', 'anlegen', b, { projekt: pr.id, datum: tag(-3) }),
   befehl('bericht_eintrag', 'anlegen', m, { projekt: pr.id, bericht: b, art: 'mangel', text: 'Riss in der Wand Treppenhaus', frist: tag(-1) }),
-  befehl('nachricht', 'anlegen', e, { an: 'mk@buero.example', betreff: 'Erinnerung: Abnahme Fenster vorbereiten', text: 'Notiz', art: 'erinnerung', stand: 'wartet', faellig: tag(0), projekt: pr.id })] } });
+  befehl('nachricht', 'anlegen', e, { an: 'mk@buero.example', betreff: 'Erinnerung: Abnahme Fenster vorbereiten', text: 'Notiz', art: 'erinnerung', stand: 'wartet', faellig: tag(0), projekt: pr.id }),
+  befehl('honorar_ueberschlag', 'anlegen', ue, { wofuer: 'EFH Am Hang', datum: tag(-2) })] } });
 ok(r.ok(), 'Ausgangslage angelegt');
 await a.reload(); await a.locator('.st-raster').waitFor();
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
@@ -28,6 +29,9 @@ ok(await zeile('Riss in der Wand').count() === 1, 'Mangel aus dem Bautagebuch st
 ok(/Musterprojekt/.test(await zeile('Riss in der Wand').locator('.ao-projekt-klein').innerText()), 'Projekt klein über Art und Titel – auch mit gewähltem Projekt (05.12.2026)');
 ok(/Überfällig/.test(await liste.locator('.ao-gruppe').first().innerText()), 'nach Zeit gegliedert, Überfälliges oben und rot');
 ok(await zeile('Abnahme Fenster vorbereiten').count() === 1, 'Erinnerung an mich steht da');
+ok(await zeile('Honorar-Überschlag zuordnen: EFH Am Hang').count() === 1, 'Honorar-Überschlag ohne Akquise: zuordnen (wie bisher)');
+await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('honorar_ueberschlag', 'loeschen', ue, {})] } }); await a.waitForTimeout(800);
+ok(await zeile('Honorar-Überschlag zuordnen').count() === 0, 'Überschlag gelöscht: der Punkt ist weg');
 // + Neue Aufgabe
 // ＋ neben „Meine To-dos“ (05.12.2026): kleines Fenster mit Projektwahl, ab Werk das aktuelle Projekt
 await liste.getByRole('button', { name: 'Neue To-do', exact: true }).click();

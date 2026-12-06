@@ -89,6 +89,7 @@ export function offenFuer(d: OffenDaten, dazu: Partial<OffenQuellen>, o: { proje
     rechnungen: d.darf('rechnung', 'schreiben') ? im(d.lebende('rechnung')) : [], nachtraege: d.darf('nachtrag', 'schreiben') ? im(d.lebende('nachtrag')) : [],
     angebote: d.darf('angebot', 'lesen') ? im(d.lebende('angebot')) : [], lvs: d.darf('lv', 'lesen') ? im(d.lebende('lv')) : [],
     akquisen: d.darf('akquise', 'lesen') ? d.lebende('akquise') : [],
+    ueberschlaege: d.darf('akquise', 'lesen') && d.darf('honorar_ueberschlag', 'lesen') ? d.lebende('honorar_ueberschlag') : [],
     personalFristen: d.darf('personal_frist', 'lesen') ? d.lebende('personal_frist') : [],
     personen: d.darf('personal_person', 'lesen') ? d.lebende('personal_person') : [],
     eigeneAntraege: d.lebende('zeit_antrag').filter((a) => a.werte.benutzer === d.ich),
