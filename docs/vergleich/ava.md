@@ -73,7 +73,7 @@ Zeichen:
 |---|---|---|---|
 | V1 | Versand & Rücklauf: links die LVs (Anzahl Positionen, Summe), Termine Abgabe/Rückmeldung, Zähler (angeschrieben, abgegeben, wollen abgeben, geben nicht ab, offen) | ✓ | Layout wie bisher |
 | V2 | Unterlagen für Bieter:innen: LV-PDF ohne Preise (immer dabei), GAEB X83, Pläne & Dateien, Dateien vom Rechner. Status „noch nicht verschickt“. | ◐ (LV-PDF, X83 – entstehen beim Versand aus dem aktuellen Stand; Pläne & Dateien und Dateien vom Rechner fehlen noch) | Unterlagen-Karte (Versand selbst später über die zentrale Versandstelle) |
-| V3 | Bieter:innen suchen und mehrere anhaken, passendes Gewerk zuerst, neue Firma direkt anlegen | ◐ | |
+| V3 | Bieter:innen suchen und mehrere anhaken, passendes Gewerk zuerst, neue Firma direkt anlegen | ✓ | Wahltabelle mit Stellschraube „neu“ (06.12.2026) |
 | V4 | Je Bieter:in ein Verlauf: angeschrieben · nachgesandt · nachgefragt (Telefonnotiz, höchstens 10) · nächster Anruf (To-do) · Rückmeldung · Angebot eingegangen. Entfernen (🗑, Entf). | ✓ (Verlauf je Bieter:in mit Telefonnotiz und nächstem Anruf – Stand 06.12.) | |
 | V5 | Senden (Mail mit Vorlagen je LV/Firma, Erinnerung, Nachsenden), mehrere LVs in einem Versand | ✓ (27.11.: An Bieter:innen senden · Erinnern · Nachversand über die zentrale Versandstelle, Texte wie bisher, Empfänger:innen anhakbar, „angeschrieben am“ im selben Schritt; mehrere LVs in einer Mail fehlt noch) | Später über die zentrale Versandstelle (Entscheidung 26.11.) |
 | V6 | Bieterliste drucken/Excel mit eigener Spaltenwahl | ✓ (27.11.: Knopf „Bieterliste“ im Versand, Spalten frei – auch Telefon, E-Mail, Ort der Firma; Excel über den Druck noch nicht) | Druck |

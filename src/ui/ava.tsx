@@ -707,6 +707,8 @@ function BieterWahl(p: { lv: Zeile; onZu: () => void }): JSX.Element {
   };
   return <Wahltabelle schluessel="ava.bieterwahl" modell={modell('kontakt')} projektId={() => String(p.lv.werte.projekt ?? '')} start={[{ feld: 'art', werte: ['firma'] }, ...(gewerke.length ? [{ feld: 'gewerk', werte: gewerke }] : [])]} linksFilter={ansicht()?.linksFilter} suchArten={ansicht()?.suchArten} titel="Bieter:innen aus den Adressen wählen"
     nur={(z) => !da.has(z.id) && z.werte.art !== 'person'} knopf={(n) => (n ? `${n} ${n === 1 ? 'Bieter:in' : 'Bieter:innen'} übernehmen` : 'Übernehmen')}
+    neu={{ titel: 'als neue Firma anlegen', tun: (name) => { const id = neueKennung();   // wie bisher: direkt hier, mit dem Gewerk des LV (bleibt so im Filter)
+      ausfuehren({ objekt: 'kontakt', art: 'anlegen', objektId: id, werte: { name, art: 'firma', gewerk: gewerke[0] ?? (gewerkName || null) } }, `Firma „${name}“ anlegen`); return id; } }}
     hinweis={gewerke.length ? `Gefiltert auf das Gewerk des LV (${gewerkName}) – den Filter entfernen für alle Firmen.` : gewerkName ? `Keine Firma mit passendem Gewerk zu „${gewerkName}“ – alle Firmen.` : undefined} onUebernehmen={uebernehmen} onAbbrechen={p.onZu} />;
 }
 

@@ -25,6 +25,8 @@ export function Wahltabelle(p: {
   titel: string; knopf: (n: number) => string; hinweis?: JSX.Element;
   projektId?: () => string | null | undefined;   // das gewählte Projekt (Filter „Beteiligte“)
   start?: { feld: string; werte: string[] }[];     // Filter zu Beginn (z. B. Art = Firmen)
+  /** Neuer Eintrag aus dem Suchtext (z. B. „als neue Firma anlegen“): legt an, gibt die Kennung zurück – er ist dann gleich angehakt */
+  neu?: { titel: string; tun: (text: string) => string };
   onUebernehmen: (ids: string[]) => void; onAbbrechen: () => void;
 }): JSX.Element {
   const m = p.modell;
@@ -57,6 +59,9 @@ export function Wahltabelle(p: {
       </div>
       <div class="wt-fuss">
         <Show when={p.hinweis}><span class="still-text klein-text">{p.hinweis}</span></Show>
+        <Show when={p.neu && f.suche().trim()}>
+          <button type="button" class="knopf klein" onClick={() => { const id = p.neu!.tun(f.suche().trim()); if (!auswahl.ids().has(id)) auswahl.umschalten(id); }}>＋ „{f.suche().trim()}“ {p.neu!.titel}</button>
+        </Show>
         <span class="wt-knoepfe">
           <button type="button" class="knopf" onClick={() => p.onAbbrechen()}>Abbrechen</button>
           <button type="button" class="knopf haupt" disabled={!auswahl.anzahl()} onClick={() => p.onUebernehmen([...auswahl.ids()])}>{p.knopf(auswahl.anzahl())}</button>

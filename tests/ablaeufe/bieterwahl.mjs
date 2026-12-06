@@ -25,6 +25,14 @@ ok(await a.locator('.wahltabelle').count() === 0, 'nach dem Übernehmen wieder a
 ok(await zahl() === vorher + 2, `Bieter:innen: ${vorher} → ${await zahl()}`);
 await a.keyboard.press('Control+z'); await a.waitForTimeout(400);
 ok(await zahl() === vorher, 'ein Rückgängig nimmt beide zurück');
+// wie bisher: eine neue Firma direkt hier anlegen – sie ist gleich angehakt
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Bieter:in' }).click(); await w.waitFor();
+await w.locator('.wt-kopf input').first().fill('Malerbetrieb Zuckerhut'); await a.waitForTimeout(300);
+await w.getByRole('button', { name: /„Malerbetrieb Zuckerhut“ als neue Firma anlegen/ }).click(); await a.waitForTimeout(300);
+ok(/1 Bieter:in übernehmen/.test(await w.locator('.wt-fuss .knopf.haupt').innerText()), 'neue Firma angelegt und angehakt');
+await w.locator('.wt-fuss .knopf.haupt').click(); await a.waitForTimeout(500);
+{ const o = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte;
+  ok(o.kontakt.some((k) => k.werte.name === 'Malerbetrieb Zuckerhut' && k.werte.art === 'firma') && await zahl() === vorher + 1, 'als Bieter:in übernommen, steht in den Adressen'); }
 await a.screenshot({ path: '/tmp/pruef/bieterwahl.png' });
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();
