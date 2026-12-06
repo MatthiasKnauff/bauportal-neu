@@ -2037,12 +2037,6 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .spaltensaetze button small { color: var(--text-still); font-weight: 400; font-size: calc(11 * var(--px)); }
 .tabelle-hinweis { flex: none; margin: calc(6 * var(--px)) calc(8 * var(--px)) 2px; }
 /* Fenster- & Türliste wie bisher: Listen als Reiter, Knopfzeile, Ausstattung als Marken */
-.tl-listen { display: flex; align-items: center; gap: calc(6 * var(--px)); padding: calc(6 * var(--px)) calc(12 * var(--px)) 2px; flex-wrap: wrap; }
-.tl-listen [role="tab"] { border: 1px solid var(--rand-stark); background: var(--flaeche); border-radius: calc(999 * var(--px)); padding: calc(4 * var(--px)) calc(12 * var(--px)); font: inherit; font-size: calc(13 * var(--px)); cursor: pointer; color: var(--text); }
-.tl-listen [role="tab"].aktiv { background: var(--akzent); border-color: var(--akzent); color: #fff; font-weight: 600; } .tl-listen [role="tab"] small { opacity: .75; margin-left: 2px; }
-.tl-listen .tl-plus { border: 1px dashed var(--akzent); background: transparent; color: var(--akzent); border-radius: calc(999 * var(--px)); padding: calc(4 * var(--px)) calc(12 * var(--px)); font: inherit; font-size: calc(13 * var(--px)); cursor: pointer; }
-.tl-listen .abstand, .tl-leiste .abstand { flex: 1; }
-.tl-leiste { display: flex; align-items: center; gap: calc(8 * var(--px)); padding: calc(4 * var(--px)) calc(12 * var(--px)) calc(6 * var(--px)); flex-wrap: wrap; }
 .marken { display: inline-flex; gap: calc(3 * var(--px)); flex-wrap: nowrap; } .marke { font-size: calc(11 * var(--px)); padding: 1px calc(6 * var(--px)); border-radius: calc(999 * var(--px)); background: var(--akzent-hell); color: var(--text); white-space: nowrap; }
 /* Tabelle wie in Excel (Stellschraube excel): markierter Bereich, Ausfüllkästchen unten rechts, Ziel beim Ausfüllen */
 .tabelle-rollen.excel { user-select: none; } .tabelle-rollen.excel td { position: relative; }
@@ -2050,7 +2044,6 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .tabelle td.fuell-ziel { background: color-mix(in srgb, var(--akzent) 7%, var(--flaeche)) !important; outline: 1px dashed var(--akzent); outline-offset: -1px; }
 .tabelle .fuellgriff { position: absolute; right: -1px; bottom: -1px; width: calc(7 * var(--px)); height: calc(7 * var(--px)); background: var(--akzent); border: 1px solid #fff; cursor: crosshair; z-index: 2; }
 .tabelle-rollen.excel .nummer-zelle { cursor: e-resize; }
-.tl-leiste .knopf.warnung { border-color: var(--gefahr); color: var(--gefahr); }
 .tl-pruefung { max-height: 60vh; overflow: auto; border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); }
 .tl-befund { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--rand); background: none; color: inherit; padding: calc(8 * var(--px)) calc(10 * var(--px)); cursor: pointer; font: inherit; }
 .tl-befund:hover { background: var(--still); } .tl-befund span.warnung, .tl-befund span.hinweis { display: block; font-size: calc(12.5 * var(--px)); } .tl-befund span.warnung { color: var(--gefahr); } .tl-befund span.hinweis { color: var(--text-still); }

@@ -8,7 +8,8 @@ await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { nam
 await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click();
 await a.getByRole('tab', { name: 'Fenster- & Türliste', exact: true }).click(); await a.waitForTimeout(300);
 const leiste = a.getByRole('toolbar').first();
-await a.getByRole('button', { name: 'Liste anlegen' }).click(); await a.waitForTimeout(300);
+ok(await a.locator('.tl-listen, .tl-leiste').count() === 0, 'keine Zeile über der Tabelle (Wunsch 06.12.: verschiebt alles)');
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Liste', exact: true }).click(); await a.getByRole('menuitem', { name: /Neue Liste/ }).click(); await a.waitForTimeout(300);
 // drei Türen über „+ Tür / Fenster“
 const neu = async (nr, art, din) => {
   await leiste.getByRole('button', { name: /Tür \/ Fenster/ }).click();
@@ -22,7 +23,7 @@ const neu = async (nr, art, din) => {
 await a.screenshot({ path: '/tmp/pruef/tueren0.png' });
 await neu('T01', 'Innentür', 'DIN L'); await neu('T02', 'Innentür', 'DIN L'); await neu('F01', 'Fenster');
 ok(await a.locator('.platz-mitte tbody tr').count() >= 3, 'drei Zeilen in der Liste');
-await a.getByRole('button', { name: '→ In LV übernehmen …' }).click();
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'In LV übernehmen …' }).click();
 const d = a.getByRole('dialog', { name: 'Ins LV übernehmen' });
 ok(/3 Türen\/Fenster → 2 Positionen/.test(await d.innerText()), 'gleiche Ausführung zusammengefasst: 3 → 2 Positionen');
 await d.getByRole('button', { name: 'Übernehmen' }).click(); await a.waitForTimeout(800);

@@ -7,12 +7,12 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { Detailkarte } from './baukasten/detailkarte';
 import { Dialog } from './baukasten/dialog';
 import { Schwebefenster } from './baukasten/schwebefenster';
-import { Zeichen } from './baukasten/zeichen';
 import { lvAbgleichen, lvName, modellBauteile, neuesLv, offenIm, positionenVon, tuerQuelle } from './lvquelle';
 import { springeZu } from './sprung';
 import { RaumWahl, raeumeVon } from './raumwahl';
 import { tuerPruefen } from '../module/ava/tuerpruefung';
 import { tabelleEinlesen } from './baukasten/tabelleeinlesen';
+import { zeigeMenue } from './baukasten/kontextmenue';
 import { ausfuehrenMehrere, lebende, rueckgaengig, sicht, verlauf } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
@@ -66,6 +66,9 @@ export const TUER_SAETZE = [
     'zarge', 'blatt', 'oberfl', 'farbe', 'glas', 'brand', 'schall', 'rc', 'klima', 'schloss', 'beschlag', 'ausstattung', 'bem'] },
 ];
 const [insLvOffen, setInsLvOffen] = createSignal(false);
+const [pruefOffen, setPruefOffen] = createSignal(false);
+const [raeumeOffen, setRaeumeOffen] = createSignal(false);
+const [umbenennen, setUmbenennen] = createSignal(false);
 // Die gewählte Liste je Projekt (wie bisher gemerkt); ohne Wahl die erste
 const [listeWahl, setListeWahl] = createSignal<Record<string, string>>(holen<Record<string, string>>('bp_tuerliste_wahl', {}));
 export const gewaehlteListe = (projekt: string): string | undefined => { const l = listenVon(projekt); return l.find((x) => x.id === listeWahl()[projekt])?.id ?? l[0]?.id; };
@@ -88,12 +91,29 @@ export const neueZeileVorgabe = (vorhandene: Zeile[]): Record<string, string | n
 const stueck = (zeilen: Zeile[]) => zeilen.reduce((s, z) => s + Math.max(1, Number(z.werte.anzahl ?? 1) || 1), 0);
 
 /** Die Knöpfe der Ansicht (Menüleiste) – wie bisher rechts die Liste selbst löschen. */
+/** Befunde der Plausibilität einer Liste, nach Nr. */
+const befundeVon = (liste: string | undefined) => { const zeilen = liste ? tuerenVon(liste) : [], alle = zeilen.map((z) => z.werte);
+  return zeilen.map((z) => ({ z, b: tuerPruefen(z.werte, alle) })).filter((x) => x.b.length).sort((a, b) => String(a.z.werte.nr ?? '').localeCompare(String(b.z.werte.nr ?? ''), 'de', { numeric: true })); };
+const warnungenVon = (liste: string | undefined) => befundeVon(liste).reduce((n, x) => n + x.b.filter((y) => y.stufe === 'warnung').length, 0);
+/** Die Liste wählen und verwalten (wie bisher die Reiter „Liste 1 · Liste 2 · ＋ Liste“) – als Menü am Knopf, damit über der Tabelle nichts springt. */
+const listenMenue = (e: MouseEvent, projekt: string) => zeigeMenue(e, [
+  ...listenVon(projekt).map((l) => ({ titel: `${l.id === gewaehlteListe(projekt) ? '● ' : ''}${String(l.werte.name)} · ${tuerenVon(l.id).length} ${tuerenVon(l.id).length === 1 ? 'Zeile' : 'Zeilen'}, ${stueck(tuerenVon(l.id))} Stück`, tun: () => listeWaehlen(projekt, l.id) })),
+  ...(darf('tuerliste', 'schreiben') ? [{ titel: 'Neue Liste (z. B. je Bauteil oder Stand)', tun: () => listeNeu(projekt) }] : []),
+  ...(darf('tuerliste', 'schreiben') && gewaehlteListe(projekt) ? [{ titel: 'Umbenennen …', tun: () => setUmbenennen(true) }] : []),
+  ...(darf('tuerliste', 'loeschen') && gewaehlteListe(projekt) ? [{ titel: 'Liste löschen', gefahr: true, tun: () => listeLoeschen(projekt) }] : []),
+]);
+
 export const tuerKnoepfe = (projekt: string) => [
+  { titel: gewaehlteListe(projekt) ? String(sicht.tuerliste?.[gewaehlteListe(projekt)!]?.werte.name ?? 'Liste') : 'Liste', zeichen: 'liste', gruppe: 'Liste', tun: (e: MouseEvent) => listenMenue(e, projekt) },
+  // legt die Liste selbst an, wenn es noch keine gibt
+  ...(darf('tuer', 'schreiben') ? [{ titel: 'Aus dem Gebäudemodell', zeichen: 'gebaeude', gruppe: 'Einlesen', tun: () => ausDemModell(projekt, gewaehlteListe(projekt)) }] : []),
+  ...(darf('tuer', 'schreiben') && gewaehlteListe(projekt) ? [{ titel: 'Aus den Räumen …', zeichen: 'haus', gruppe: 'Einlesen', tun: () => setRaeumeOffen(true) }] : []),
+  ...(gewaehlteListe(projekt) && tuerenVon(gewaehlteListe(projekt)!).length ? [{ titel: warnungenVon(gewaehlteListe(projekt)) ? `${warnungenVon(gewaehlteListe(projekt))} prüfen` : 'Prüfen', zeichen: 'haken', gruppe: 'Prüfen', tun: () => setPruefOffen(true) }] : []),
+  ...(gewaehlteListe(projekt) && tuerenVon(gewaehlteListe(projekt)!).length && darf('lv_position', 'schreiben') ? [{ titel: 'In LV übernehmen …', zeichen: 'tabelle', gruppe: 'LV', haupt: true, tun: () => setInsLvOffen(true) }] : []),
   // Import wie bisher: Excel/CSV mit Spaltenzuordnung in die gewählte Liste (Baustein „Tabelle einlesen“)
   ...(darf('tuer', 'schreiben') && gewaehlteListe(projekt) ? [{ titel: 'Import', zeichen: 'import', gruppe: 'Datei', rechts: true,
     tun: () => tabelleEinlesen({ modell: modell('tuer'), felder: TUER_SAETZE.at(-1)!.spalten.map((n) => modell('tuer').felder.find((f) => f.name === n)!).filter(Boolean), fest: { projekt, liste: gewaehlteListe(projekt)! },
       vorschau: ['nr', 'geschoss', 'raumname', 'art', 'anzahl', 'b', 'h', 'brand'] }) }] : []),
-  ...(darf('tuerliste', 'loeschen') && gewaehlteListe(projekt) ? [{ titel: 'Löschen', zeichen: 'loeschen', rot: true, gruppe: 'Türliste', rechts: true, tun: () => listeLoeschen(projekt) }] : []),
 ];
 const listeLoeschen = (projekt: string) => {
   const id = gewaehlteListe(projekt); if (!id) return;
@@ -103,19 +123,14 @@ const listeLoeschen = (projekt: string) => {
   hinweis(`„${String(l.werte.name)}“ mit ${zeilen.length} ${zeilen.length === 1 ? 'Zeile' : 'Zeilen'} gelöscht – Rückgängig holt sie zurück. Positionen im LV bleiben.`);
 };
 
-/** Über der Tabelle wie bisher: die Listen des Projekts als Reiter (+ Liste, Umbenennen, Liste löschen), darunter die LVs, die aus der
- *  Liste gespeist werden, und die Knöpfe der Liste (Stückzahl, Aus dem Gebäudemodell, In LV übernehmen). */
+/** Über der Tabelle nur noch, was gerade zu tun ist: ob die LVs aus der Liste auf dem Stand sind (Abgleichen), dazu die Fenster der
+ *  Menüleiste (Liste wählen und verwalten, Aus den Räumen, Prüfen, In LV übernehmen) – Wunsch 06.12.2026: keine Zeile, die alles verschiebt. */
 export function TuerlisteOben(p: { projekt: string }) {
   const liste = () => gewaehlteListe(p.projekt);
   const stand = createMemo(() => (liste() ? lvStand(p.projekt, liste()!) : []));
-  const [umbenennen, setUmbenennen] = createSignal(false);
   const zeilen = () => (liste() ? tuerenVon(liste()!) : []);
-  const schreiben = () => darf('tuer', 'schreiben');
-  const befunde = createMemo(() => { const alle = zeilen().map((z) => z.werte); return zeilen().map((z) => ({ z, b: tuerPruefen(z.werte, alle) })).filter((x) => x.b.length)
-    .sort((a, b) => String(a.z.werte.nr ?? '').localeCompare(String(b.z.werte.nr ?? ''), 'de', { numeric: true })); });
-  const warnungen = () => befunde().reduce((n, x) => n + x.b.filter((y) => y.stufe === 'warnung').length, 0);
-  const [pruefOffen, setPruefOffen] = createSignal(false);
-  const [raeumeOffen, setRaeumeOffen] = createSignal(false);
+  const befunde = createMemo(() => befundeVon(liste()));
+  const warnungen = () => warnungenVon(liste());
   return (<>
     <Show when={raeumeOffen() && liste()}><AusRaeumen projekt={p.projekt} liste={liste()!} zu={() => setRaeumeOffen(false)} /></Show>
     <Show when={pruefOffen()}>
@@ -130,14 +145,6 @@ export function TuerlisteOben(p: { projekt: string }) {
       </Dialog>
     </Show>
     <Show when={insLvOffen()}><InsLv projekt={p.projekt} liste={liste()} zu={() => setInsLvOffen(false)} /></Show>
-    <div class="tl-listen" role="tablist" aria-label="Fenster- & Türlisten">
-      <For each={listenVon(p.projekt)}>{(l) => <button type="button" role="tab" aria-label={`Liste ${String(l.werte.name)} – ${tuerenVon(l.id).length} Zeilen`} aria-selected={l.id === liste()} classList={{ aktiv: l.id === liste() }} onClick={() => listeWaehlen(p.projekt, l.id)}>
-        {String(l.werte.name)} <small>{tuerenVon(l.id).length}</small></button>}</For>
-      <Show when={darf('tuerliste', 'schreiben')}><button type="button" class="tl-plus" title="Weitere Liste anlegen (z. B. je Bauteil, Bauabschnitt oder Stand)" onClick={() => listeNeu(p.projekt)}>＋ Liste</button></Show>
-      <span class="abstand" />
-      <Show when={liste() && darf('tuerliste', 'schreiben')}><button type="button" class="knopf klein" onClick={() => setUmbenennen(true)}><Zeichen name="bearbeiten" groesse={14} /> Umbenennen</button></Show>
-      <Show when={liste() && darf('tuerliste', 'loeschen')}><button type="button" class="knopf klein gefahr" onClick={() => listeLoeschen(p.projekt)}>Liste löschen</button></Show>
-    </div>
     <Show when={umbenennen() && liste()}><Schwebefenster titel="Liste umbenennen" ohneKreuz onZu={() => setUmbenennen(false)}>
       <Detailkarte modell={modell('tuerliste')} zeile={sicht.tuerliste![liste()!]!} ohneKopf ohneRahmen bestaetigen onZu={() => setUmbenennen(false)} verborgen={['projekt']} />
     </Schwebefenster></Show>
@@ -149,16 +156,6 @@ export function TuerlisteOben(p: { projekt: string }) {
             {' '}<button type="button" class="knopf klein still" onClick={() => springeZu('lv', s.lv.id, { modul: 'ava', ansicht: 'lv' })}>Zum LV</button></span>)}</For>
       </div>
     </Show>
-    <div class="tl-leiste">
-      <Show when={!liste() && darf('tuerliste', 'schreiben')}><button type="button" class="knopf haupt klein" onClick={() => listeNeu(p.projekt)}>Liste anlegen</button></Show>
-      {/* legt die Liste selbst an, wenn es noch keine gibt */}
-      <Show when={schreiben()}><button type="button" class="knopf klein" title="Türen und Fenster des Gebäudemodells in die Liste – nur die, die noch nicht drinstehen" onClick={() => ausDemModell(p.projekt, liste())}>Aus dem Gebäudemodell</button></Show>
-      <Show when={liste() && schreiben()}><button type="button" class="knopf klein" title="Für Räume des Gebäudemodells (Raumbuch) je eine Tür anlegen" onClick={() => setRaeumeOffen(true)}>Aus den Räumen …</button></Show>
-      <span class="abstand" />
-      <Show when={liste()}><span class="still-text">{zeilen().length} {zeilen().length === 1 ? 'Zeile' : 'Zeilen'} · {stueck(zeilen())} Stück</span></Show>
-      <Show when={zeilen().length}><button type="button" class="knopf klein" classList={{ warnung: warnungen() > 0 }} title="Plausibilität prüfen: fehlende Angaben, ungewöhnliche Maße, 2. Rettungsweg, Absturzsicherung, Brandschutz …" onClick={() => setPruefOffen(true)}>{warnungen() ? `⚠ ${warnungen()} prüfen` : '✓ Prüfen'}</button></Show>
-      <Show when={liste() && zeilen().length && darf('lv_position', 'schreiben')}><button type="button" class="knopf haupt klein" onClick={() => setInsLvOffen(true)}>→ In LV übernehmen …</button></Show>
-    </div>
   </>);
 }
 
