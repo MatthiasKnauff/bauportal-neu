@@ -128,6 +128,7 @@ def main() -> None:
         assert r[1]["groesse"] == 5 and r[1]["geaendert"].endswith("+00:00")
         r = c.post("/alle", json={"zugang": z, "pfad": "2026-01 Haus A"}, headers=k).json()
         assert sorted(d["pfad"] for d in r["dateien"]) == ["Notiz.txt", "Pläne/Grundriss EG.pdf"] and not r["abgeschnitten"], r   # mit Unterordnern
+        assert all(d["erstellt"] for d in r["dateien"]) and list(r["ordnerzeit"]) == ["Pläne"], r   # Erstellzeit, Zeit der Ordner (Zeitraum)
         r = c.post("/datei", json={"zugang": z, "pfad": "2026-01 Haus A/Pläne/Grundriss EG.pdf"}, headers=k)
         assert r.status_code == 200 and len(r.content) == 3_000_009 and r.content.startswith(b"%PDF")
         # Prüfsummen (Dubletten-Schutz): nur lesen; was fehlt, steht nicht im Ergebnis

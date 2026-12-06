@@ -3,6 +3,8 @@
 // Funde je Art: doppelte Dateien (gleicher Inhalt, auch quer über Projekte), doppelte Ordner, Dateien am falschen Ort (fremdes
 // Projektkürzel im Namen), verwaiste Ordner und Projekte ohne Ordner, Ordner der ersten Ebene ohne Projektnummer, alte Stände
 // („…_old1“) und leere Ordner (ohne die Ordner der Projektvorlage). „Kein Problem“ merkt sich ein Fund an seinem Schlüssel.
+// Zeitraum (06.12.2026): nur Funde, in denen seit dann etwas geändert oder hineinkopiert wurde (Datei: jüngeres aus Änderung und
+// Erstellung; Ordner: das jüngste von ihm und den Dateien darunter); verglichen werden nur Größen mit einer jüngeren Datei.
 import { ohneUmlaute, nummerUndName } from '../../kern/werttext';
 import { PAPIERKORB } from '../../kern/ablageordner';
 import { FASSUNGEN } from './office';
@@ -15,12 +17,13 @@ export const FUND_ARTEN: Record<FundArt, string> = {
 /** So viele Funde je Art werden gespeichert und gezeigt – gezählt wird alles. */
 export const HOECHSTENS = 3000;
 
-export interface Datei { pfad: string; groesse: number; geaendert: string }
+/** erstellt: Erstellzeit auf dem Dateiserver – eine Kopie behält das Änderungsdatum des Originals, bekommt aber eine neue Erstellzeit */
+export interface Datei { pfad: string; groesse: number; geaendert: string; erstellt?: string }
 export interface Fundzeile { pfad: string; groesse: number; geaendert: string; hinweis: string }
 export interface Fund { schluessel: string; titel: string; text: string; zeilen: Fundzeile[] }
 export interface Auswertung { funde: Record<FundArt, Fund[]>; anzahl: Record<FundArt, number> }
 /** Was eine Untersuchung gespeichert hat (Verwaltung → Ablage aufräumen). */
-export interface Ergebnis extends Auswertung { zeit: string; wer: string; bereich: 'alles' | 'projekt'; ordner: number; dateien: number; bytes: number; dauer: number; fehlt: string[]; angehalten: boolean }
+export interface Ergebnis extends Auswertung { zeit: string; wer: string; bereich: 'alles' | 'projekt'; seit?: string; ordner: number; dateien: number; bytes: number; dauer: number; fehlt: string[]; angehalten: boolean }
 
 /** Ordner, die nie mitzählen (Papierkörbe, frühere Fassungen, Systemordner). */
 const AUSSEN = new Set(['$recycle.bin', '#recycle', '@eadir', '.snapshot', 'system volume information', PAPIERKORB.toLowerCase(), FASSUNGEN.toLowerCase(), 'papierkorb']);
@@ -38,11 +41,25 @@ export function schluessel(art: FundArt, pfade: string[]): string {
   return `${art}:${h.toString(16).padStart(8, '0')}${g.toString(16).padStart(8, '0')}`;
 }
 
-/** Dateien gleicher Größe (über 0 Byte) – nur von denen braucht es eine Prüfsumme. */
-export function gleicheGroesse(dateien: Datei[]): Datei[][] {
-  const je = new Map<number, Datei[]>();
+/** Zeitraum (06.12.2026, wie im alten Bauportal): 1 Tag · 1 Woche · 1 Monat · 1 Jahr zurück, frei ab einem Tag, oder alles. */
+export const ZEITRAUM = { tag: '1 Tag', woche: '1 Woche', monat: '1 Monat', jahr: '1 Jahr', frei: 'frei …', alles: 'alles' } as const;
+export type Zeitraum = keyof typeof ZEITRAUM;
+const TAGE: Partial<Record<Zeitraum, number>> = { tag: 1, woche: 7, monat: 30, jahr: 365 };
+/** Zeitraum → Zeitpunkt (ISO) oder '' = alles; frei ohne gültiges Datum → null (die Seite fragt nach dem Datum). */
+export function seitAus(zeitraum: unknown, ab: unknown, jetzt = Date.now()): string | null {
+  const t = TAGE[zeitraum as Zeitraum];
+  if (t) return new Date(jetzt - t * 86400000).toISOString();
+  if (zeitraum === 'frei') return typeof ab === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(ab) ? new Date(`${ab}T00:00:00`).toISOString() : null;
+  return '';
+}
+/** Datum einer Datei: das jüngere aus Änderung und Erstellung (ms) – eine frische Kopie zählt als neu und nie als Original. */
+export const zeitVon = (d: { geaendert: string; erstellt?: string }) => Math.max(Date.parse(d.geaendert) || 0, Date.parse(d.erstellt ?? '') || 0);
+
+/** Dateien gleicher Größe (über 0 Byte) – nur von denen braucht es eine Prüfsumme; mit seit nur Größen, unter denen eine Datei seit dann geändert wurde. */
+export function gleicheGroesse(dateien: Datei[], seit = ''): Datei[][] {
+  const je = new Map<number, Datei[]>(), ab = seit ? Date.parse(seit) : 0;
   for (const d of dateien) if (d.groesse > 0) je.set(d.groesse, [...(je.get(d.groesse) ?? []), d]);
-  return [...je.values()].filter((g) => g.length > 1);
+  return [...je.values()].filter((g) => g.length > 1 && (!ab || g.some((d) => zeitVon(d) >= ab)));
 }
 
 const name = (p: string) => p.split('/').at(-1) ?? p;
@@ -64,7 +81,7 @@ function aehnlich(a: string, b: string): number {
 /** Die vermutlich richtige Datei einer Gruppe zuerst: Kürzel im Namen passt zum Ordner, dann die älteste, dann der kürzeste Pfad. */
 function richtigZuerst(g: Datei[]): Datei[] {
   const passt = (d: Datei) => { const k = haupt(name(d.pfad)); return k && k === kuerzelDarueber(d.pfad) ? 0 : 1; };
-  return [...g].sort((a, b) => passt(a) - passt(b) || a.geaendert.localeCompare(b.geaendert) || a.pfad.length - b.pfad.length || a.pfad.localeCompare(b.pfad));
+  return [...g].sort((a, b) => passt(a) - passt(b) || zeitVon(a) - zeitVon(b) || a.pfad.length - b.pfad.length || a.pfad.localeCompare(b.pfad));
 }
 function wieAnders(o: string, d: string): string {
   const to = o.split('/'), td = d.split('/');
@@ -86,30 +103,39 @@ export interface Pruefdaten {
   eigene?: string[];
   /** nur ein Projektordner untersucht: keine Aussagen über die erste Ebene (verwaist, ohne Nummer) */
   nurEiner?: boolean;
+  /** Änderungszeit der Ordner (ISO) – ein Ordnerfund trägt das jüngste Datum von ihm und den Dateien darunter */
+  ordnerzeit?: Record<string, string>;
+  /** Zeitraum: nur Funde mit einer Änderung seit dann (ISO); leer = alles */
+  seit?: string;
 }
 
+const iso = (ms: number) => (ms ? new Date(ms).toISOString() : '');
+
 export function auswerten(q: Pruefdaten): Auswertung {
-  const funde = Object.fromEntries(Object.keys(FUND_ARTEN).map((k) => [k, [] as Fund[]])) as Record<FundArt, Fund[]>;
+  const funde = Object.fromEntries(Object.keys(FUND_ARTEN).map((k) => [k, [] as Fund[]])) as Record<FundArt, Fund[]>, ab = q.seit ? Date.parse(q.seit) : 0;
   const anzahl = Object.fromEntries(Object.keys(FUND_ARTEN).map((k) => [k, 0])) as Record<FundArt, number>;
   const fund = (art: FundArt, titel: string, text: string, zeilen: Fundzeile[]) => {
+    if (ab && !zeilen.some((z) => (Date.parse(z.geaendert) || 0) >= ab)) return;   // Zeitraum: nichts seit dann geändert
     anzahl[art]++;
     if (funde[art].length < HOECHSTENS) funde[art].push({ schluessel: schluessel(art, zeilen.length ? zeilen.map((z) => z.pfad) : [titel]), titel, text, zeilen });
   };
   const eigen = new Set(q.eigene ?? []), fremd = (pfad: string) => !eigen.has(pfad.split('/')[0]!);   // Ordner des Bauportals selbst: nicht untersuchen
   const dateien = q.dateien.filter((d) => mitzaehlen(d.pfad) && fremd(d.pfad)), ordner = q.ordner.filter((o) => o && mitzaehlen(o) && fremd(o) && !/projektvorlage/i.test(o.split('/')[0]!));
-  const zeile = (d: Datei, hinweis = ''): Fundzeile => ({ pfad: d.pfad, groesse: d.groesse, geaendert: d.geaendert, hinweis });
+  const zeile = (d: Datei, hinweis = ''): Fundzeile => ({ pfad: d.pfad, groesse: d.groesse, geaendert: iso(zeitVon(d)), hinweis });
 
   // Dateien darunter (gesamt) und je Ordner ein Fingerabdruck seines Inhalts (Pfad darin und Größe, Reihenfolge egal)
   const unter = new Map<string, number>(), abdruck = new Map<string, number>();
+  const neu = new Map<string, number>(Object.entries(q.ordnerzeit ?? {}).map(([o, z]) => [o, Date.parse(z) || 0]));   // jüngstes Datum je Ordner
   for (const d of dateien) {
-    const t = d.pfad.split('/');
+    const t = d.pfad.split('/'), z = zeitVon(d);
     for (let i = 1; i < t.length; i++) {
       const o = t.slice(0, i).join('/'), rest = `${t.slice(i).join('/')}\0${d.groesse}`;
       let h = 0x811c9dc5; for (const ch of rest) h = Math.imul(h ^ ch.codePointAt(0)!, 0x01000193) >>> 0;
       unter.set(o, (unter.get(o) ?? 0) + 1); abdruck.set(o, ((abdruck.get(o) ?? 0) ^ h) >>> 0);
+      if (z > (neu.get(o) ?? 0)) neu.set(o, z);
     }
   }
-  const ordnerzeile = (o: string): Fundzeile => ({ pfad: o, groesse: 0, geaendert: '', hinweis: `${unter.get(o) ?? 0} Dateien` });
+  const ordnerzeile = (o: string): Fundzeile => ({ pfad: o, groesse: 0, geaendert: iso(neu.get(o) ?? 0), hinweis: `${unter.get(o) ?? 0} Dateien` });
 
   // doppelte Dateien: gleicher Inhalt – die größte Verschwendung zuerst
   const je = new Map<string, Datei[]>();
@@ -172,6 +198,6 @@ export function auswerten(q: Pruefdaten): Auswertung {
   // leere Ordner: nur der oberste, ohne die Ordner der Projektvorlage
   const gewollt = new Set(q.vorlage.map((v) => norm(name(v))).filter(Boolean));
   const leer = new Set(ordner.filter((o) => o.includes('/') && !unter.get(o) && !gewollt.has(norm(name(o)))));
-  for (const o of [...leer].sort()) if (!leer.has(eltern(o))) fund('leer', name(o), '', [{ pfad: o, groesse: 0, geaendert: '', hinweis: 'leer' }]);
+  for (const o of [...leer].sort()) if (!leer.has(eltern(o))) fund('leer', name(o), '', [{ pfad: o, groesse: 0, geaendert: iso(neu.get(o) ?? 0), hinweis: 'leer' }]);
   return { funde, anzahl };
 }

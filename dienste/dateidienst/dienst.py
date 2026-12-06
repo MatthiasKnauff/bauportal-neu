@@ -164,12 +164,13 @@ def liste(a: Anfrage, x_schluessel: str | None = Header(default=None)):
 
 @app.post("/alle")
 def alle(a: Anfrage, x_schluessel: str | None = Header(default=None)):
-    """Alle Dateien unter einem Ordner, mit Unterordnern (Pfad relativ dazu, Größe, Änderung) – höchstens 20 000;
-    darüber steht „abgeschnitten“. Eine Ordnerliste je Ordner, keine Anfrage je Datei."""
+    """Alle Dateien unter einem Ordner, mit Unterordnern (Pfad relativ dazu, Größe, Änderung, Erstellung) – höchstens 20 000;
+    darüber steht „abgeschnitten“. Eine Ordnerliste je Ordner, keine Anfrage je Datei. ordnerzeit: jüngeres aus Änderung und
+    Erstellung je Unterordner (für den Zeitraum in „Ablage aufräumen“)."""
     _pruefe(x_schluessel)
     try:
         v, wurzel = _ziel(a.zugang)
-        dateien, ordner, offen, abgeschnitten = [], [], [""], False
+        dateien, ordner, ordnerzeit, offen, abgeschnitten = [], [], {}, [""], False
         while offen and not abgeschnitten:
             rel = offen.pop()
             for e in smbclient.scandir(_pfad(wurzel, "/".join(t for t in (a.pfad, rel) if t)), **v):
@@ -179,12 +180,14 @@ def alle(a: Anfrage, x_schluessel: str | None = Header(default=None)):
                 if i.file_attributes & 0x10:
                     offen.append(pfad)
                     ordner.append(pfad)   # auch leere Ordner (Ordnerbaum in „Alle Dateien“)
+                    ordnerzeit[pfad] = max(i.last_write_time, i.creation_time).isoformat(timespec="seconds")
                 elif len(dateien) >= 20000:
                     abgeschnitten = True
                     break
                 else:
-                    dateien.append({"pfad": pfad, "groesse": i.end_of_file, "geaendert": i.last_write_time.isoformat(timespec="seconds")})
-        return {"dateien": dateien, "ordner": ordner, "abgeschnitten": abgeschnitten}
+                    dateien.append({"pfad": pfad, "groesse": i.end_of_file, "geaendert": i.last_write_time.isoformat(timespec="seconds"),
+                                    "erstellt": i.creation_time.isoformat(timespec="seconds")})
+        return {"dateien": dateien, "ordner": ordner, "ordnerzeit": ordnerzeit, "abgeschnitten": abgeschnitten}
     except Fehler:
         raise
     except Exception as e:  # noqa: BLE001

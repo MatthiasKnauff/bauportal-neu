@@ -51,3 +51,24 @@ test('Ablage aufräumen: alle Arten von Funden', () => {
     ordner: [...ordner, S], summen: new Map([...summen, [`${S}/bauportal-1.zip`, 'x'], [`${S}/bauportal-2.zip`, 'x']]), vorlage: [], projekte: [], eigene: [S] });
   assert.ok(!JSON.stringify(mitSicherung.funde).includes(S), 'Ordner der Datensicherung: kein Fund (06.12.2026)');
 });
+
+test('Ablage aufräumen: Zeitraum (06.12.2026)', async () => {
+  const { seitAus, zeitVon } = await import('../src/module/dateien/ablagepruefung');
+  const jetzt = Date.parse('2026-12-06T12:00:00Z');
+  assert.equal(seitAus('woche', '', jetzt), '2026-11-29T12:00:00.000Z');
+  assert.equal(seitAus('alles', ''), '');
+  assert.equal(seitAus('frei', ''), null, 'frei ohne Datum');
+  assert.ok(seitAus('frei', '2026-12-01'));
+  assert.equal(zeitVon({ geaendert: '2020-01-01T00:00:00', erstellt: '2026-12-05T10:00:00Z' }), Date.parse('2026-12-05T10:00:00Z'), 'Kopie: Erstellzeit zählt');
+  const alt = '2025-01-01T00:00:00Z', neu = '2026-12-06T10:00:00Z', seit = '2026-12-05T12:00:00Z';
+  const dateien = [d('A1 X/a.pdf', 5, alt), { pfad: 'A1 X/b.pdf', groesse: 5, geaendert: alt, erstellt: neu }, d('A1 X/c.pdf', 7, alt), d('A1 X/d.pdf', 7, alt)];
+  assert.deepEqual(gleicheGroesse(dateien, seit).flat().map((x) => x.pfad), ['A1 X/a.pdf', 'A1 X/b.pdf'], 'nur Größen mit einer jüngeren Datei');
+  const summen = new Map(dateien.map((x) => [x.pfad, `s${x.groesse}`]));
+  const a = auswerten({ dateien, ordner: ['A1 X', 'A1 X/Leer neu', 'A1 X/Leer alt'], summen, vorlage: [], projekte: [{ nummer: 'A1', name: 'X' }, { nummer: 'A2', name: 'Ohne' }],
+    ordnerzeit: { 'A1 X/Leer neu': neu, 'A1 X/Leer alt': alt }, seit });
+  assert.equal(a.anzahl.doppelt, 1, 'alte Kopien fallen weg');
+  assert.equal(a.funde.doppelt[0]!.zeilen[0]!.pfad, 'A1 X/a.pdf', 'das Original ist die ältere');
+  assert.deepEqual(a.funde.leer.map((f) => [f.zeilen[0]!.pfad, f.zeilen[0]!.geaendert]), [['A1 X/Leer neu', new Date(neu).toISOString()]], 'nur der neue leere Ordner, mit Datum');
+  assert.equal(a.anzahl.verwaist, 0, 'Projekt ohne Ordner hat kein Datum');
+  assert.equal(auswerten({ dateien, ordner: ['A1 X'], summen, vorlage: [], projekte: [] }).anzahl.doppelt, 2, 'ohne Zeitraum alles');
+});

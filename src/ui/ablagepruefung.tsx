@@ -2,6 +2,7 @@
 // Oben der Fortschritt (läuft im Hintergrund weiter, auch wenn die Seite zu ist), darunter je Art eine Kachel mit der Zahl und die
 // Funde der gewählten Art; „Kein Problem“ blendet einen Fund aus, ein Klick auf einen Pfad kopiert ihn für den Explorer.
 // Bericht als Excel. Server: src/server/ablagepruefung.ts, Auswertung: module/dateien/ablagepruefung.ts.
+// Zeitraum (06.12.2026): 1 Tag · 1 Woche · 1 Monat · 1 Jahr · frei ab Datum · alles – gilt für die nächste Untersuchung, gemerkt im Browser.
 import { For, Show, createResource, createSignal, onCleanup } from 'solid-js';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { Rahmen } from './baukasten/rahmen';
@@ -13,7 +14,9 @@ import { projektId } from './projekt';
 import { verweisname } from './unterbau/abgleich';
 import { groesse } from './ordnerfenster';
 import { xlsxSchreiben } from '../kern/xlsx';
-import { FUND_ARTEN, type Ergebnis, type Fund, type FundArt } from '../module/dateien/ablagepruefung';
+import { Datumsfeld } from './baukasten/datum';
+import { holen, merken } from './unterbau/speicher';
+import { FUND_ARTEN, ZEITRAUM, type Ergebnis, type Fund, type FundArt, type Zeitraum } from '../module/dateien/ablagepruefung';
 
 interface Antwort { stand: { laeuft: boolean; start: string; prozent: number; text: string; dateien: number; fehler: string; halt: boolean }; ergebnis: Ergebnis | null; ok: string[] }
 const zeitText = (z: string) => (z ? new Date(z).toLocaleString('de', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
@@ -23,6 +26,8 @@ const ARTEN = Object.keys(FUND_ARTEN) as FundArt[];
 
 export function AblageAufraeumen() {
   const [d, { mutate, refetch }] = createResource(() => ruf<Antwort>('/api/ablagepruefung'));
+  const [zr, setZr] = createSignal<Zeitraum>(holen('ablagepruefung.zeitraum', 'alles')), [ab, setAb] = createSignal(holen('ablagepruefung.ab', ''));
+  const zeitraum = () => ({ zeitraum: zr(), ab: ab() });
   const [art, setArt] = createSignal<FundArt>('doppelt'), [mitOk, setMitOk] = createSignal(false), [auf, setAuf] = createSignal(new Set<string>());
   const uhr = setInterval(() => { if (d()?.stand.laeuft) void refetch(); }, 3000);
   onCleanup(() => clearInterval(uhr));
@@ -62,14 +67,21 @@ export function AblageAufraeumen() {
           <p class="still-text">Untersucht den Dateiserver: doppelte Dateien und Ordner, Dateien am falschen Ort, verwaiste Ordner, Ordner ohne Projektnummer,
             alte Stände und leere Ordner. Es wird nur gelesen – verschoben oder gelöscht wird nichts.</p>
           <Show when={!a().stand.laeuft && a().stand.fehler}><p class="feld-fehler" role="alert">Die Untersuchung ist abgebrochen: {a().stand.fehler}</p></Show>
+          <div class="reihe" role="group" aria-label="Zeitraum"><span class="still-text">Geändert in den letzten:</span>
+            <For each={Object.keys(ZEITRAUM) as Zeitraum[]}>{(k) => (
+              <button type="button" class="knopf klein" classList={{ haupt: zr() === k }} aria-pressed={zr() === k} disabled={a().stand.laeuft}
+                onClick={() => { setZr(k); merken('ablagepruefung.zeitraum', k); }}>{ZEITRAUM[k]}</button>)}</For>
+            <Show when={zr() === 'frei'}><span class="still-text">ab</span><Datumsfeld titel="ab Datum" wert={ab()} vorschlaege={[]} gesperrt={a().stand.laeuft}
+              onWert={(w) => { setAb(w); merken('ablagepruefung.ab', w); }} /></Show>
+          </div>
           <div class="reihe">
-            <Show when={projektId()}><button type="button" class="knopf" disabled={a().stand.laeuft} onClick={() => void tun('/api/ablagepruefung/start', { projekt: projektId() })}>Nur {verweisname('projekt', projektId()!)}</button></Show>
-            <button type="button" class="knopf haupt" disabled={a().stand.laeuft} onClick={() => void tun('/api/ablagepruefung/start', {})}>{a().ergebnis ? 'Neu untersuchen' : 'Untersuchen'}</button>
+            <Show when={projektId()}><button type="button" class="knopf" disabled={a().stand.laeuft} onClick={() => void tun('/api/ablagepruefung/start', { projekt: projektId(), ...zeitraum() })}>Nur {verweisname('projekt', projektId()!)}</button></Show>
+            <button type="button" class="knopf haupt" disabled={a().stand.laeuft} onClick={() => void tun('/api/ablagepruefung/start', zeitraum())}>{a().ergebnis ? 'Neu untersuchen' : 'Untersuchen'}</button>
             <Show when={a().ergebnis}><button type="button" class="knopf" onClick={excel}>Bericht als Excel</button>
               <button type="button" class="knopf" onClick={() => setMitOk(!mitOk())}>{mitOk() ? '„Kein Problem“ ausblenden' : '„Kein Problem“ auch zeigen'}</button></Show>
           </div>
           <Show when={a().ergebnis}>{(e) => <>
-            <p class="still-text klein-text">Letzte Untersuchung: {zeitText(e().zeit)}{e().wer ? ` · ${e().wer}` : ''}{e().bereich === 'projekt' ? ' · nur ein Projekt' : ''} · {e().ordner} Ordner oben,
+            <p class="still-text klein-text">Letzte Untersuchung: {zeitText(e().zeit)}{e().wer ? ` · ${e().wer}` : ''}{e().bereich === 'projekt' ? ' · nur ein Projekt' : ''}{e().seit ? ` · geändert seit ${tag(e().seit!)}` : ''} · {e().ordner} Ordner oben,
               {' '}{e().dateien.toLocaleString('de')} Dateien, {groesse(e().bytes)} · {Math.max(1, Math.round(e().dauer / 60))} Min.{e().angehalten ? ' · angehalten – nicht ausgewertet' : ''}</p>
             <Show when={e().fehlt.length}><details class="klein-text"><summary>{e().fehlt.length} Ordner nicht (ganz) gelesen</summary><For each={e().fehlt}>{(x) => <div class="still-text">{x}</div>}</For></details></Show>
           </>}</Show>
