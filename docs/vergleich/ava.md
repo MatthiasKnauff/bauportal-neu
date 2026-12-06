@@ -21,7 +21,7 @@ Zeichen:
 | R3 | Ablaufleiste mit 7 Stufen über die ganze Breite, Unterstrich als Fortschritt, Stufe ergibt sich aus dem Inhalt | ✓ (27.11.: Reiter über die ganze Breite mit Balken unten wie bisher – Entscheidung Matthias) | Optik angleichen |
 | R4 | Kennzahlen in der Menüleiste: Schätzung, bestes Angebot, Auftrag, Nachträge beauftragt, Leistungsstand, abgerechnet. Je Bereich passend, Reihenfolge ziehbar. | ✓ | Baustein „Kennzahl“ in der Menüleiste |
 | R5 | Volltextsuche links oben mit Bereich „dieses LV · Projekt · alle Projekte“. Sie durchsucht Kurz- und Langtext, OZ, Titel, Nachträge, Bieter:innen, Aufmaß, Rechnungen und Türliste. | ✓ (27.11.: links oben in allen Ansichten der Ausschreibung, Bereich „dieses LV · Projekt · alle Projekte“; Treffer bei Positionen, Firmen und Türliste, der LV-Baum blendet aus – Entscheidung Matthias; Aufmaß/Rechnungen fehlen noch) | Suchfeld links mit den drei Bereichen |
-| R6 | Rechte Seite mit Reitern je Bereich: LV (Details, Baudaten, Bauteile, Planung, Baukasten, Fragen & Antworten), Aufträge (Position, Auftrag), Aufmaß/Rechnungen (PDF, Dokument, Abzüge) | ◐ Nur Details | Reiter über den Baustein Detailkarte (kartenReiter) |
+| R6 | Rechte Seite mit Reitern je Bereich: LV (Details, Baudaten, Bauteile, Planung, Baukasten, Fragen & Antworten), Aufträge (Position, Auftrag), Aufmaß/Rechnungen (PDF, Dokument, Abzüge) | ◐ (Details · Dokument · Baudaten · Bauteile · Planung; Baukasten und Fragen & Antworten später, 01.12.) | Reiter über den Baustein Detailkarte (kartenReiter) |
 | R7 | Datei: Import · Export · Drucken und Löschen je Bereich (immer an derselben Stelle) | ◐ | Gruppe „Datei“ je Bereich |
 | R8 | Ablagefeld „Datei ablegen“ mit Zolli | ⊘ | Gestrichen (Entscheidung 26.11.) |
 | R9 | Eingangsordner (Scans vom Kopierer) | ◐ Einstellungen vorhanden | Später mit der Rechnungsprüfung |
@@ -40,8 +40,8 @@ Zeichen:
 | L5 | Neu: LV (Womit anfangen?), Gliederung, Position, Hinweistext darunter | ✓ | |
 | L6 | Nummerieren mit OZ-Maske und Vorschau | ✓ | |
 | L7 | Langtext aufklappen; der offene Langtext wandert mit der Auswahl | ✓ (27.11.: ist genau ein Langtext offen, wandert er mit der Auswahl) | Langtext folgt |
-| L8 | Fotos zu Positionen (im Langtext, im Druck) | ✗ | Später (Dateiablage) |
-| L9 | Kopierquelle „Baudaten“ rechts: Kataloge (Gliederung, ★ häufig) oder ein LV aus einem anderen Projekt. Mehrere Zeilen wählen, ins LV ziehen oder einfügen. Bei Titel oder Bauteil die Teile einzeln ankreuzen. Korb. | ✗ | Reiter „Baudaten“ mit LVs anderer Projekte; Kataloge, sobald der Positionskatalog kommt |
+| L8 | Fotos zu Positionen (im Langtext, im Druck) | ✓ (Fotos/Skizzen zur Position im Langtext und im Druck – Stand 06.12.) | Später (Dateiablage) |
+| L9 | Kopierquelle „Baudaten“ rechts: Kataloge (Gliederung, ★ häufig) oder ein LV aus einem anderen Projekt. Mehrere Zeilen wählen, ins LV ziehen oder einfügen. Bei Titel oder Bauteil die Teile einzeln ankreuzen. Korb. | ✓ (Kopierquelle „Baudaten“ rechts – Stand 06.12.) | Reiter „Baudaten“ mit LVs anderer Projekte; Kataloge, sobald der Positionskatalog kommt |
 | L10 | Bauteile aus dem Gebäudemodell übernehmen, verknüpft halten, abgleichen | ✓ (Dialog) | |
 | L11 | Zeilen an der OZ ziehen; auf ein anderes LV ziehen (verschieben/kopieren, beauftragte LVs nur kopieren). Über zugeklappten Titeln kurz verweilen klappt sie auf. | ✓ (06.12.: auf ein anderes LV im Baum – ans Ende, Strg kopiert, aus beauftragten nur kopiert) | |
 | L12 | Kopieren/Ausschneiden/Einfügen, Mehrfachauswahl wie unter Windows, Leiste für mehrere Zeilen, „Als Normal/Bedarf/Wahl“ für mehrere | ✓ (Art für mehrere, 27.11.) | Art für mehrere |
@@ -64,7 +64,7 @@ Zeichen:
 |---|---|---|---|
 | T1 | Mehrere Listen je Projekt, Gruppen und Systembeschreibung, ins LV, Abgleich | ✓ | |
 | T2 | Tabelle wie Excel: Ausfüllkästchen mit Reihen, Strg+D/R, Strg+Enter, Kopieren/Einfügen aus Excel, Spaltenbreite und Zeilenhöhe | ◐ (Tabellen-Baustein) | Ausfüllen im Tabellen-Baustein |
-| T3 | Darstellung: Ansichten, feste Lage-Spalten, Ausstattung als Marken, große Schrift | ✗ | |
+| T3 | Darstellung: Ansichten, feste Lage-Spalten, Ausstattung als Marken, große Schrift | ◐ (Ansichten als Reiter da; Ausstattung als Marken, feste Lage-Spalten und große Schrift offen – feste Spalten braucht es nur mit Querrollen, das gibt es in der Standardbreite nicht) | |
 | T4 | Räume aus dem Gebäudemodell, Türliste als PDF/Excel, Anlage zum LV-Druck | ✓ (Türliste drucken; 27.11.: Anlage zum LV-Druck, nur wenn Positionen aus einer Türliste stammen) | Druck und Anlage |
 
 ## Vergabe
@@ -74,7 +74,7 @@ Zeichen:
 | V1 | Versand & Rücklauf: links die LVs (Anzahl Positionen, Summe), Termine Abgabe/Rückmeldung, Zähler (angeschrieben, abgegeben, wollen abgeben, geben nicht ab, offen) | ✓ | Layout wie bisher |
 | V2 | Unterlagen für Bieter:innen: LV-PDF ohne Preise (immer dabei), GAEB X83, Pläne & Dateien, Dateien vom Rechner. Status „noch nicht verschickt“. | ◐ (LV-PDF, X83 – entstehen beim Versand aus dem aktuellen Stand; Pläne & Dateien und Dateien vom Rechner fehlen noch) | Unterlagen-Karte (Versand selbst später über die zentrale Versandstelle) |
 | V3 | Bieter:innen suchen und mehrere anhaken, passendes Gewerk zuerst, neue Firma direkt anlegen | ◐ | |
-| V4 | Je Bieter:in ein Verlauf: angeschrieben · nachgesandt · nachgefragt (Telefonnotiz, höchstens 10) · nächster Anruf (To-do) · Rückmeldung · Angebot eingegangen. Entfernen (🗑, Entf). | ◐ | |
+| V4 | Je Bieter:in ein Verlauf: angeschrieben · nachgesandt · nachgefragt (Telefonnotiz, höchstens 10) · nächster Anruf (To-do) · Rückmeldung · Angebot eingegangen. Entfernen (🗑, Entf). | ✓ (Verlauf je Bieter:in mit Telefonnotiz und nächstem Anruf – Stand 06.12.) | |
 | V5 | Senden (Mail mit Vorlagen je LV/Firma, Erinnerung, Nachsenden), mehrere LVs in einem Versand | ✓ (27.11.: An Bieter:innen senden · Erinnern · Nachversand über die zentrale Versandstelle, Texte wie bisher, Empfänger:innen anhakbar, „angeschrieben am“ im selben Schritt; mehrere LVs in einer Mail fehlt noch) | Später über die zentrale Versandstelle (Entscheidung 26.11.) |
 | V6 | Bieterliste drucken/Excel mit eigener Spaltenwahl | ✓ (27.11.: Knopf „Bieterliste“ im Versand, Spalten frei – auch Telefon, E-Mail, Ort der Firma; Excel über den Druck noch nicht) | Druck |
 | V7 | Nachverfolgen über alle LVs | ✓ | |
