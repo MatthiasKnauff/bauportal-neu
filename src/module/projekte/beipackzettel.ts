@@ -173,6 +173,8 @@ export const freigabe: ObjektModell = {
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
     { name: 'name', titel: 'Für wen', art: 'text', pflicht: true, inListe: true, breite: 220 },
     { name: 'kontakt', titel: 'Kontakt', art: 'verweis', ziel: 'kontakt', inListe: true, breite: 200 },
+    // dauerhafte Partner:in mit Anmeldung (Entscheidung 06.12.2026): die Freigabe steht in ihrer Übersicht und öffnet sich nur angemeldet
+    { name: 'konto', titel: 'Konto im Partnerportal (mit Anmeldung)', art: 'verweis', ziel: 'partner_konto', inListe: true, breite: 200 },
     { name: 'inhalt', titel: 'Was', art: 'auswahl', optionen: FREIGABE_INHALTE, pflicht: true, inListe: true, breite: 150 },
     { name: 'ziel', titel: 'Welcher Stand / welche Dateien', art: 'text', verborgen: true },   // Bauzeitenplan: Version; Pläne/Dokumente: Kennungen „a,b“
     { name: 'art', titel: 'Art', art: 'auswahl', optionen: [{ wert: 'mitlaufend', titel: 'mitlaufend (immer der aktuelle Stand)' }, { wert: 'fest', titel: 'fester Stand (wie beim Freigeben)' }] },
@@ -189,6 +191,22 @@ export const freigabe: ObjektModell = {
   ],
 };
 
+/** Konto im Partnerportal (Entscheidung 06.12.2026, wie bisher das Bauherrenportal mit Anmeldung): für dauerhafte Partner:innen – Anmeldung
+ *  per Link an die Adresse, wahlweise Kennwort mit zweitem Faktor, Handy per QR-Code koppeln (server/partnerkonto.ts). Nach der Anmeldung
+ *  sieht sie alle Freigaben, die ihrem Konto zugeordnet sind. Kennwort, zweiter Faktor und Sitzungen liegen außerhalb der Einträge. */
+export const partnerKonto: ObjektModell = {
+  name: 'partner_konto', titel: 'Partner:in', titelMehrzahl: 'Partner:innen', anzeigeFeld: 'name', sortierFeld: 'name',
+  rechte: { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung'] },
+  felder: [
+    { name: 'name', titel: 'Name', art: 'text', pflicht: true, inListe: true, breite: 220 },
+    { name: 'email', titel: 'E-Mail (meldet sich damit an)', art: 'email', pflicht: true, eindeutig: true, inListe: true, breite: 240 },
+    { name: 'kontakt', titel: 'Kontakt', art: 'verweis', ziel: 'kontakt', inListe: true, breite: 200 },
+    { name: 'gesperrt', titel: 'Gesperrt (kann sich nicht mehr anmelden)', art: 'ja_nein', inListe: true, breite: 100 },
+    { name: 'zweiter_faktor', titel: 'Zweiter Faktor eingerichtet', art: 'ja_nein', nurLesen: true, inListe: true, breite: 100 },   // setzt der Server
+    { name: 'angemeldet', titel: 'Zuletzt angemeldet', art: 'text', nurLesen: true, inListe: true, breite: 150 },                // setzt der Server
+  ],
+};
+
 export const projekte: Beipackzettel = {
   id: 'projekte',
   zeichen: 'projekte',
@@ -197,6 +215,6 @@ export const projekte: Beipackzettel = {
   version: '0.1.0',
   beschreibung: 'Projekte und wer daran mitarbeitet. Daran hängen später Bautagebuch, Termine und Kosten.',
   braucht: ['verwaltung', 'adressen'],
-  objekte: [projekt, projektMitglied, projektteam, projektKontakt, projektMerker, version, freigabe],
+  objekte: [projekt, projektMitglied, projektteam, projektKontakt, projektMerker, version, freigabe, partnerKonto],
   ansichten: [],   // Projekte stehen wie im bisherigen Bauportal in der Verwaltung (Büro → Projekte), gewählt wird oben in der Kopfleiste
 };

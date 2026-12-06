@@ -47,6 +47,7 @@ import { updateRouten } from './updates';
 import { sicherungRouten } from './sicherung';
 import { onedriveRouten } from './onedrive';
 import { wikiAblageStarten } from './wikiablage';
+import { partnerkontoRouten } from './partnerkonto';
 import { ablagepruefungRouten } from './ablagepruefung';
 import { nachschlagRouten } from './nachschlagen';
 import { allplanRouten, baudatenImportRouten } from './baudatenimport';
@@ -318,6 +319,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   planErinnerungRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   widgetRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   offenMeldenStarten(app, { db, register, umgebung: e.umgebung, nachBefehlen: () => void verteilen(), nurAngemeldet });
+  partnerkontoRouten(app, { db, register, nachBefehlen: () => void verteilen(), nurAngemeldet });   // vor den Seiten der Freigaben: deren Anmeldepflicht
   partnerRouten(app, { db, register, umgebung: e.umgebung, nachBefehlen: () => void verteilen(), uiVerzeichnis: e.uiVerzeichnis });
   pdfeditorRouten(app, { db, register, umgebung: e.umgebung, nachBefehlen: () => void verteilen(), nurAngemeldet, officeOeffnen });
   postfachRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });

@@ -211,6 +211,11 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
       create table if not exists kern_vorort (benutzer uuid primary key, schluessel text not null unique);
       create table if not exists kern_zeitpuls (benutzer uuid not null, ts text not null, app text not null default '', ansicht text not null default '', projekt text not null default '', primary key (benutzer, ts));
       create table if not exists kern_geheimnis (name text primary key, wert text not null, geaendert timestamptz not null default now());
+      -- Partnerportal mit Anmeldung (06.12.2026): Kennwort, Sitzungen und einmalige Links (Anmelden, Code, Handy koppeln, QR) – nur Prüfsummen der Schlüssel
+      create table if not exists kern_partner_kennwort (konto uuid primary key, kennwort text not null, geaendert timestamptz not null default now());
+      create table if not exists kern_partner_sitzung (token_hash text primary key, konto uuid not null, geraet text not null default '', erstellt timestamptz not null default now(), zuletzt timestamptz not null default now());
+      create table if not exists kern_partner_link (token_hash text primary key, konto uuid, zweck text not null, bis timestamptz not null, benutzt boolean not null default false,
+        geheimnis_hash text, erlaubt uuid, erstellt timestamptz not null default now());
       create table if not exists kern_personal_einsicht (zeit timestamptz not null default now(), wer uuid not null, wen uuid not null, feld text not null, was text not null);
       create table if not exists kern_ki_ausgang (
         id bigserial primary key, zeit timestamptz not null default now(), benutzer_id uuid not null, benutzer_name text not null,

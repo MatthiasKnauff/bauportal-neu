@@ -1,15 +1,16 @@
 // Partnerportal – Freigeben (wie bisher „Teilen ohne Anmeldung“, jetzt über das Partnerportal): je Person ein persönlicher Link mit
 // Ablaufdatum; die Liste der Links mit Kopieren, Senden, Öffnen, Zurückziehen und Löschen. Jede Änderung ist ein Befehl (Rückgängig).
 // Was der Link zeigt, rechnet module/projekte/freigabe.ts; die Seite selbst liefert server/partner.ts.
-import { For, Show, createSignal } from 'solid-js';
+import { For, Show, createResource, createSignal, type JSX } from 'solid-js';
+import type { Zeile } from '../kern/befehl';
 import type { Wert } from '../kern/modell';
 import { OPTIONEN_AB_WERK, freigabeDateien, neuerSchluessel, type FreigabeDatei, type Freigabeoptionen, type Planquelle, type Tabellenstand } from '../module/projekte/freigabe';
 import { OrdnerFenster } from './ordnerfenster';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { ausfuehren, lebende, sicht, verweisname } from './unterbau/abgleich';
-import { darf, neueKennung } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { darf, neueKennung, ruf } from './unterbau/api';
+import { fehlerMelden, hinweis } from './unterbau/meldungen';
 import { mailSchreiben } from './versand';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { datumText as datum, heuteIso } from '../kern/datum';
@@ -39,9 +40,11 @@ export const partnerLink = (schluessel: string) => `${location.origin}/partner/$
 const plus = (monate: number) => { const d = new Date(); d.setMonth(d.getMonth() + monate); return d.toLocaleDateString('sv'); };
 
 /** Einen Link per Mail schicken – über den einen Mail-Dialog (zentrale Versandstelle). */
-export const freigabeSenden = (f: { werte: Record<string, Wert> }, titel: string, projekt: string, freie: string[] = []) => mailSchreiben({ titel: `${titel} senden`, projekt, ids: f.werte.kontakt ? [String(f.werte.kontakt)] : [], freie,
+// mit Konto (06.12.2026): der Link öffnet sich erst nach der Anmeldung im Partnerportal
+const ohneAnmeldung = (f: { werte: Record<string, Wert> }) => (f.werte.konto ? 'nach der Anmeldung mit Ihrem Zugang' : 'ohne Anmeldung');
+export const freigabeSenden = (f: { werte: Record<string, Wert> }, titel: string, projekt: string, freie: string[] = [], ohne = ohneAnmeldung(f)) => mailSchreiben({ titel: `${titel} senden`, projekt, ids: f.werte.kontakt ? [String(f.werte.kontakt)] : [], freie,
   betreff: `${titel} ${verweisname('projekt', projekt)}`,
-  text: `{anrede}\n\nüber diesen Link sehen Sie ${f.werte.inhalt === 'kosten' || f.werte.inhalt === 'tagesbericht' ? `${f.werte.inhalt === 'kosten' ? 'die' : 'den'} ${titel} im Stand vom ${datum(f.werte.erstellt)} – ohne Anmeldung` : f.werte.inhalt === 'bauzeitenplan' || f.werte.inhalt === 'gebaeude' ? `${f.werte.inhalt === 'gebaeude' ? 'das Gebäude als 3D-Ansicht' : `den ${titel}`} – ohne Anmeldung, ${f.werte.art === 'fest' ? 'im Stand vom ' + datum(f.werte.erstellt) : 'immer im aktuellen Stand'}` : `${f.werte.inhalt === 'plaene' ? 'die Pläne – ohne Anmeldung, zum Ansehen und Einzeichnen' : 'die Dokumente und Fotos – ohne Anmeldung, zum Ansehen und Herunterladen'}`}${f.werte.gueltig_bis ? `, gültig bis ${datum(f.werte.gueltig_bis)}` : ''}:\n\n${partnerLink(String(f.werte.schluessel))}\n\nMit freundlichen Grüßen\n${String(sicht.buero?.[BUERO_ID]?.werte.name ?? '')}` });
+  text: `{anrede}\n\nüber diesen Link sehen Sie ${f.werte.inhalt === 'kosten' || f.werte.inhalt === 'tagesbericht' ? `${f.werte.inhalt === 'kosten' ? 'die' : 'den'} ${titel} im Stand vom ${datum(f.werte.erstellt)} – ${ohne}` : f.werte.inhalt === 'bauzeitenplan' || f.werte.inhalt === 'gebaeude' ? `${f.werte.inhalt === 'gebaeude' ? 'das Gebäude als 3D-Ansicht' : `den ${titel}`} – ${ohne}, ${f.werte.art === 'fest' ? 'im Stand vom ' + datum(f.werte.erstellt) : 'immer im aktuellen Stand'}` : `${f.werte.inhalt === 'plaene' ? `die Pläne – ${ohne}, zum Ansehen und Einzeichnen` : `die Dokumente und Fotos – ${ohne}, zum Ansehen und Herunterladen`}`}${f.werte.gueltig_bis ? `, gültig bis ${datum(f.werte.gueltig_bis)}` : ''}:\n\n${partnerLink(String(f.werte.schluessel))}\n\nMit freundlichen Grüßen\n${String(sicht.buero?.[BUERO_ID]?.werte.name ?? '')}` });
 /** Einen Link zum Einzeichnen in Dateien anlegen (derselbe Befehl wie in „Freigeben“) – gibt seine Werte zurück. */
 export function planLinkAnlegen(q: { projekt: string; wer: string; kontakt: string | null; dateien: FreigabeDatei[]; bis: string }): Record<string, Wert> {
   const werte: Record<string, Wert> = { projekt: q.projekt, name: q.wer, kontakt: q.kontakt, inhalt: 'plaene', ziel: JSON.stringify(q.dateien), stand: null, optionen: null,
@@ -65,6 +68,8 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
   const [teile, setTeile] = createSignal<string[]>(kosten?.teile?.map((t) => t.id) ?? []);
   const [dateien, setDateien] = createSignal<FreigabeDatei[]>(a.inhalt === 'dokumente' || a.inhalt === 'plaene' ? a.dateien : []), [ordner, setOrdner] = createSignal(false);
   // wie im bisherigen Bauherrenportal: an das Büro schreiben und Dateien schicken – je Link, Vorgabe aus
+  // dauerhafte Partner:in mit Anmeldung (06.12.2026): der Link steht in ihrer Übersicht und öffnet sich nur angemeldet
+  const [konto, setKonto] = createSignal<string | null>(null);
   const [nachrichten, setNachrichten] = createSignal(false), [hochladen, setHochladen] = createSignal(false);
   const [einzeichnen, setEinzeichnen] = createSignal(a.inhalt === 'plaene');   // Pläne zum Scribbeln: PDFs mit Zeichenebene für die Partner:in
   const inhalt = () => (plan ? 'bauzeitenplan' : geb ? 'gebaeude' : kosten ? kosten.inhalt : einzeichnen() ? 'plaene' : 'dokumente');
@@ -80,8 +85,8 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
       projekt: a.projekt, name: wer, kontakt: kontakt(), inhalt: inhalt(), ...(plan || geb ? { art: art() } : kosten ? { art: 'fest' } : {}),
       ziel: plan ? (fest ? plan.version : null) : geb ? (fest ? geb.version : null) : kosten ? kosten.version : JSON.stringify(dateien()),
       stand: fest && plan ? JSON.stringify(plan.stand()) : kosten ? JSON.stringify(kosten.stand(teile())) : null, optionen: plan ? JSON.stringify(o()) : null, gueltig_bis: bis() || null, zurueckgezogen: false,
-      nachrichten: nachrichten(), hochladen: hochladen(), schluessel: neuerSchluessel(), erstellt: new Date().toISOString() } }, `Freigabe für ${wer}`);
-    setKontakt(null); setName('');
+      nachrichten: nachrichten(), hochladen: hochladen(), konto: konto(), schluessel: neuerSchluessel(), erstellt: new Date().toISOString() } }, `Freigabe für ${wer}`);
+    setKontakt(null); setName(''); setKonto(null);
     hinweis(`Link für ${wer} angelegt – jetzt kopieren oder senden.`);
   };
   const kopieren = (s: string) => void navigator.clipboard.writeText(partnerLink(s)).then(() => hinweis('Link kopiert.'), () => hinweis(partnerLink(s)));
@@ -97,6 +102,7 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
               <Show when={!kontakt()}><FeldEingabe feld={{ name: 'name', titel: 'oder Name', art: 'text' }} wert={name()} sofort onWert={(w) => setName(String(w ?? ''))} /></Show>
               <FeldEingabe feld={{ name: 'bis', titel: 'Gültig bis', art: 'datum', datumVorschlaege: [{ titel: '1 Monat', monate: 1 }, { titel: '3 Monate', monate: 3 }, { titel: '6 Monate', monate: 6 }] }}
                 wert={bis()} onWert={(w) => setBis(w ? String(w) : '')} />
+              <FeldEingabe feld={{ name: 'konto', titel: 'Mit Anmeldung (Konto im Partnerportal, Verwaltung → Partner:innen)', art: 'verweis', ziel: 'partner_konto' }} wert={konto()} onWert={(w) => setKonto(w ? String(w) : null)} />
               <FeldEingabe feld={{ name: 'nachrichten', titel: 'Darf Nachrichten an das Büro schreiben', art: 'ja_nein' }} wert={nachrichten()} onWert={(w) => setNachrichten(!!w)} />
               <FeldEingabe feld={{ name: 'hochladen', titel: 'Darf Dateien schicken (PDF, Fotos, Word, Excel)', art: 'ja_nein' }} wert={hochladen()} onWert={(w) => setHochladen(!!w)} />
               <Show when={plan || geb}>
@@ -140,7 +146,7 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
                 <span class="pille">{kosten ? `Stand ${datum(f.werte.erstellt)}` : plan || geb ? (f.werte.art === 'fest' ? `fest · ${datum(f.werte.erstellt)}` : 'mitlaufend') : `${freigabeDateien(f.werte).length} Dateien${f.werte.inhalt === 'plaene' ? ' · zum Einzeichnen' : ''}`}</span>
                 <span class="still-text klein-text">{f.werte.zurueckgezogen === true ? 'zurückgezogen' : aus() ? `abgelaufen am ${datum(f.werte.gueltig_bis)}` : f.werte.gueltig_bis ? `gültig bis ${datum(f.werte.gueltig_bis)}` : 'ohne Ablauf'}
                   {f.werte.geoeffnet ? ` · zuletzt geöffnet ${datum(f.werte.geoeffnet)}` : ' · noch nicht geöffnet'}
-                  {[f.werte.nachrichten === true ? 'schreibt' : '', f.werte.hochladen === true ? 'schickt Dateien' : ''].filter(Boolean).map((x) => ` · ${x}`).join('')}</span></div>
+                  {[f.werte.konto ? `mit Anmeldung (${verweisname('partner_konto', String(f.werte.konto))})` : '', f.werte.nachrichten === true ? 'schreibt' : '', f.werte.hochladen === true ? 'schickt Dateien' : ''].filter(Boolean).map((x) => ` · ${x}`).join('')}</span></div>
               <div class="knopf-reihe">
                 <button type="button" class="knopf klein" onClick={() => kopieren(String(f.werte.schluessel))}>Kopieren</button>
                 <button type="button" class="knopf klein" disabled={aus()} onClick={() => senden(f)}>Senden …</button>
@@ -156,5 +162,28 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
         </Show>
       </div>
     </Dialog>
+  );
+}
+
+/** Unter der Karte einer Partner:in (Verwaltung → Partner:innen): Zugang senden, Stand der Anmeldung, überall abmelden, zweiten Faktor zurücksetzen. */
+export function PartnerKontoZusatz(p: { zeile: Zeile }): JSX.Element {
+  const [stand, { refetch }] = createResource(() => p.zeile.id, (id) => ruf<{ kennwort: boolean; geraete: number }>('/api/partner/stand', { konto: id }));
+  const schreiben = () => darf('partner_konto', 'schreiben') && p.zeile.werte.gesperrt !== true;
+  const tun = (pfad: string, text: string) => void ruf<{ an?: string }>(pfad, { konto: p.zeile.id }).then((r) => { hinweis(r.an ? `${text} an ${r.an}.` : text); void refetch(); }, fehlerMelden);
+  const freigaben = () => lebende('freigabe').filter((f) => f.werte.konto === p.zeile.id);
+  return (
+    <div class="partner-konto">
+      <p class="still-text klein-text">{stand() ? `${stand()!.kennwort ? 'Kennwort festgelegt' : 'kein Kennwort (meldet sich per Link an)'} · ${p.zeile.werte.zweiter_faktor === true ? 'mit zweitem Faktor' : 'ohne zweiten Faktor'} · ${stand()!.geraete} angemeldete${stand()!.geraete === 1 ? 's Gerät' : ' Geräte'}` : ''}
+        {` · ${freigaben().length} Freigabe${freigaben().length === 1 ? '' : 'n'}`}</p>
+      <Show when={schreiben()}>
+        <div class="knopf-reihe">
+          <button type="button" class="knopf klein" onClick={() => tun('/api/partner/zugang', 'Zugang (Anmeldelink, 7 Tage gültig) geschickt')}>Zugang senden …</button>
+          <button type="button" class="knopf klein" disabled={!stand()?.geraete} onClick={() => tun('/api/partner/abmelden', 'Auf allen Geräten abgemeldet')}>Überall abmelden</button>
+          <Show when={p.zeile.werte.zweiter_faktor === true}>
+            <button type="button" class="knopf klein" title="Handy verloren: der zweite Faktor wird zurückgesetzt, die Partner:in ist überall abgemeldet und richtet ihn nach der nächsten Anmeldung neu ein" onClick={() => tun('/api/partner/zweiter-faktor-aus', 'Zweiter Faktor zurückgesetzt')}>Zweiten Faktor zurücksetzen</button>
+          </Show>
+        </div>
+      </Show>
+    </div>
   );
 }

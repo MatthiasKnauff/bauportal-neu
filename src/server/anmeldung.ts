@@ -14,11 +14,11 @@ const pbkdf2P = promisify(pbkdf2);
 
 export interface Benutzer { id: string; name: string; anmeldename: string; rolle: string; admin: boolean; vorlaeufig?: boolean /* Startkennwort: erst ein eigenes vergeben */ }   // rolle: Kennung des Objekts „rolle“
 
-async function hash(kennwort: string): Promise<string> {
+export async function hash(kennwort: string): Promise<string> {
   const salz = randomBytes(16);
   return `scrypt$${salz.toString('base64')}$${(await scryptP(kennwort, salz, 64)).toString('base64')}`;
 }
-async function passt(kennwort: string, gespeichert: string): Promise<boolean> {
+export async function passt(kennwort: string, gespeichert: string): Promise<boolean> {
   if (gespeichert.startsWith(ALT)) return passtAlt(kennwort, gespeichert.slice(ALT.length));
   const [, s, h] = gespeichert.split('$');
   if (!s || !h) return false;
@@ -44,7 +44,7 @@ export async function pruefwertUebernehmen(db: Db, benutzerId: string, pruefwert
   const r = await db.query('insert into kern_kennwort (benutzer_id, kennwort) values ($1,$2) on conflict (benutzer_id) do nothing', [benutzerId, ALT + pruefwert]);
   return r.rowCount === 1;
 }
-const tokenHash = (t: string) => createHash('sha256').update(t).digest('hex');
+export const tokenHash = (t: string) => createHash('sha256').update(t).digest('hex');
 const AKTIV = 'not b.gesperrt and not b.geloescht';
 
 export async function eingerichtet(db: Db): Promise<boolean> {

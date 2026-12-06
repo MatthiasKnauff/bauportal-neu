@@ -1,6 +1,7 @@
 // Partnerportal (entschieden 30.11.2026): Freigaben für Bauherr:innen, Fachplaner:innen und Firmen – je Person ein persönlicher Link
 // ohne Anmeldung (/partner/<Schlüssel>), mit Ablaufdatum und jederzeit zurückziehbar. Streng getrennt vom übrigen Programm: kein
-// Cookie, keine Sitzung, nur Lesen – der Link zeigt genau das, was seine Freigabe nennt. Gelesen wird als System; ob jemand die
+// Cookie, keine Sitzung, nur Lesen – der Link zeigt genau das, was seine Freigabe nennt. Ausnahme (06.12.2026): eine Freigabe mit Konto öffnet
+// sich nur mit der Anmeldung dieses Kontos (server/partnerkonto.ts). Gelesen wird als System; ob jemand die
 // Freigabe anlegen durfte, entschied die Datenbank beim Anlegen (Rechte am Objekt „freigabe“).
 // Wie im bisherigen Bauherrenportal (entschieden 06.12.2026) darf ein Link auch an das Büro schreiben und Dateien schicken (je Link
 // eingeschaltet): beides kommt als To-do an die Person, die den Link angelegt hat; Dateien landen im Projektordner unter „Partnerportal“.
@@ -86,7 +87,7 @@ async function plandaten(db: Db, register: Modulregister, g: Gefunden): Promise<
 }
 const OPTIONEN = { ...STANDARD, format: 'A3', quer: true, pfeile: 'keine' as const };
 
-const seite = (titel: string, innen: string) => `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+export const seite = (titel: string, innen: string) => `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; frame-src 'self'"><title>${sicher(titel)}</title>
 <style>body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#1e1e1e;background:#f6f6f3}
 header{display:flex;gap:14px;align-items:center;padding:12px 18px;background:#fff;border-bottom:1px solid #e2e2dc}header img{max-height:38px;max-width:150px}
@@ -120,12 +121,12 @@ function jetztHtml(zeilen: Druckzeile[], ende: string, heute: string, fortschrit
     + abschnitt('Beginnt in den nächsten 14 Tagen', j.bald, 'In den nächsten zwei Wochen beginnt nichts Neues.') + abschnitt('Danach', j.danach, '', true) + abschnitt('Erledigt / vorbei', j.vorbei, '', true);
 }
 
-function antwort(reply: FastifyReply, code: number, html: string, art = 'text/html; charset=utf-8') {
+export function antwort(reply: FastifyReply, code: number, html: string, art = 'text/html; charset=utf-8') {
   return reply.code(code).header('content-type', art).header('cache-control', 'no-store').header('x-robots-tag', 'noindex, nofollow')
     .header('referrer-policy', 'same-origin')   // der Schlüssel im Link geht nie an fremde Seiten; eigene Formulare schicken so ihre Herkunft (Origin) mit
     .header('x-frame-options', 'SAMEORIGIN').header('x-content-type-options', 'nosniff').send(html);
 }
-const UNGUELTIG = seite('Link gilt nicht', '<p class="leer"><b>Dieser Link gilt nicht (mehr).</b><br>Bitte beim Büro nachfragen – vielleicht ist er abgelaufen oder wurde zurückgezogen.</p>');
+export const UNGUELTIG = seite('Link gilt nicht', '<p class="leer"><b>Dieser Link gilt nicht (mehr).</b><br>Bitte beim Büro nachfragen – vielleicht ist er abgelaufen oder wurde zurückgezogen.</p>');
 
 const BILD = /\.(pdf|jpe?g|png|webp|gif|tiff?)$/i, ZEIGBAR = /\.(pdf|jpe?g|png|webp|gif)$/i;
 const INHALTSART: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
