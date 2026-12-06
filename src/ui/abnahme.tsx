@@ -3,7 +3,7 @@
 // Auftragnehmer:in unterschrieben hat, ist der Inhalt fest (Sperre im Modell, entschieden in der Datenbank); danach gehen nur noch
 // die übrigen Unterschriften und „Abschließen“. Ergänzungen danach: Nachtrag (eine neue Abnahme mit Bezug).
 import { For, Show, createSignal } from 'solid-js';
-import type { Zeile } from '../kern/befehl';
+import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
 import { PARTEIEN, alleDa, fehltNoch, gewaehrleistung } from '../module/post/abnahme';
 import { Schrittweise } from './baukasten/schrittweise';
@@ -133,6 +133,26 @@ function Ablauf(p: { id: string }) {
         ausfuehren({ objekt: 'lv', art: 'aendern', objektId: lv.id, werte: { abnahme: w().abnahme_am ?? null, ...(Number(w().gw_jahre) ? { gewaehrleistung_jahre: Number(w().gw_jahre) } : {}) } }, 'Abnahme in die Ausschreibung');
         folgen.push(`Abnahme am ${de(w().abnahme_am)} in der Ausschreibung eingetragen`);
       }
+      // wie bisher: die Mängel als To-do mit der Frist, drei Monate vor dem Ende der Gewährleistung eine Erinnerung (To-do) – ein Schritt
+      const firma = w().firma ? verweisname('kontakt', String(w().firma)) : '', todos: Vorlage[] = [];
+      const todo = (titel: string, faellig: string, notiz: string) => todos.push({ objekt: 'aufgabe', art: 'anlegen', objektId: neueKennung(),
+        werte: { titel, faellig, notiz, projekt: w().projekt ?? null, personen: ich().id, von: ich().id } });
+      if (maengel().length && w().frist && darf('aufgabe', 'schreiben')) {
+        todo(`Mängel aus der Abnahme beseitigen: ${firma} (${maengel().length})`.replace(':  (', ' ('), String(w().frist),
+          `${maengel().map((x, i) => `${i + 1}. ${String(x.werte.text ?? '')}`).join('\n')}\n\nAus der Abnahme vom ${de(w().abnahme_am)}`);
+        folgen.push(`${maengel().length} ${maengel().length === 1 ? 'Mangel' : 'Mängel'} als To-do mit Frist ${de(w().frist)}`);
+      }
+      const gw = gewaehrleistung(w());
+      if (gw?.ende && darf('aufgabe', 'schreiben')) {
+        const vor = new Date(`${gw.ende}T12:00:00`); vor.setDate(vor.getDate() - 90);
+        const tag = vor.toLocaleDateString('sv');
+        if (tag > heute()) {
+          todo(`Gewährleistung ${firma} endet am ${de(gw.ende)} – Mängel vorher rügen`.replace('Gewährleistung  endet', 'Gewährleistung endet'), tag,
+            `Abnahme vom ${de(w().abnahme_am)}, Gewährleistung ${Number(w().gw_jahre ?? 4)} Jahre`);
+          folgen.push(`Erinnerung drei Monate vor Ende der Gewährleistung (${de(gw.ende)})`);
+        }
+      }
+      if (todos.length) ausfuehrenMehrere(todos, 'Folgen der Abnahme');
       // das PDF in den Projektordner („Abnahmen + Mängel“) – der Testserver legt nichts ab
       if (zustand()?.umgebung === 'test') folgen.push('PDF nicht abgelegt (Testserver darf den Projektordner nur lesen)');
       else { const r = await ruf<{ pfad: string }>('/api/druck/ablegen', { ausdruck: 'post.abnahme', objekt: p.id }); setzen({ pdf: r.pfad.split('/').pop() ?? r.pfad }, 'PDF abgelegt'); folgen.push(`Im Projektordner abgelegt: ${r.pfad}`); }

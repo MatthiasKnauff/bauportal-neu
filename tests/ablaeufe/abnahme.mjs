@@ -62,6 +62,10 @@ ok(await abschliessen.isEnabled(), 'alle da → Abschließen geht');
 await abschliessen.click(); await a.waitForTimeout(1200);
 ab = await hol('abnahme', ab.id);
 ok(!!ab.werte.abgeschlossen && /^[0-9a-f]{64}$/.test(ab.werte.pruefsumme ?? ''), `abgeschlossen am ${ab.werte.abgeschlossen}, mit Prüfsumme`);
+// Folgen wie bisher: Mängel als To-do mit der Frist (wenn eine gesetzt ist), Erinnerung drei Monate vor Ende der Gewährleistung
+{ const auf = ((await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.aufgabe ?? []).filter((x) => !x.geloescht && x.werte.projekt === ab.werte.projekt);
+  ok(auf.some((x) => /^Gewährleistung .*endet am .* – Mängel vorher rügen$/.test(x.werte.titel) && x.werte.faellig > new Date().toLocaleDateString('sv')), 'Folgen: Erinnerung vor Ende der Gewährleistung als To-do');
+  ok(!ab.werte.frist || auf.some((x) => /^Mängel aus der Abnahme beseitigen/.test(x.werte.titel) && x.werte.faellig === ab.werte.frist), 'Folgen: Mängel als To-do mit der Frist'); }
 // Ausdruck: Niederschrift mit Erklärung, Mängeln und den Unterschriften
 await d.getByRole('button', { name: 'Vorschau als PDF' }).click(); await a.waitForTimeout(1200);
 const blatt = await a.evaluate(() => { const w = document.querySelector('.druck-blatt-wurzel').shadowRoot; return { text: w.querySelector('.seite').innerText, bilder: w.querySelectorAll('.unterschriften img').length }; });
