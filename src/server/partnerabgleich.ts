@@ -1,5 +1,5 @@
 // Abgleich mit dem eigenen Server des Partnerportals (Entscheidung 06.12.2026), von der Seite des Bauportals: Ist unter
-// Verwaltung → Partnerportal eine Adresse eingetragen und der Schlüssel im Stack gesetzt (PARTNERPORTAL_SCHLUESSEL), schickt das
+// Verwaltung → Partnerportal eine Adresse eingetragen und mit „Verbinden“ ein Schlüssel ausgetauscht (server/partnerschluessel.ts), schickt das
 // Bauportal alle 30 Sekunden, was freigegeben ist (Terminpläne, Online-Angebote), und holt die Eingänge ab. Nur das Bauportal
 // ruft an – der Server des Partnerportals kann das Bauportal nicht erreichen. Links auf /partner/… leitet das Bauportal dann dorthin.
 import { createHash } from 'node:crypto';
@@ -12,15 +12,42 @@ import { pdfAus } from './druck';
 import { bauzeitenplanSeite } from './partner';
 import { eingaengeVerarbeiten } from './partnereingang';
 import { dateiSchluessel } from './partnerspiegel';
+import { MINDESTLAENGE, neuerAbgleichSchluessel, schluesselHier, schluesselSetzen } from './partnerschluessel';
 
-/** Adresse des Partnerportals (Verwaltung → Partnerportal) – null: es läuft im Bauportal mit. Ohne Schlüssel im Stack kein Abgleich. */
-export async function partnerportalAdresse(db: Db): Promise<string | null> {
+/** Die eingetragene Adresse (Verwaltung → Partnerportal), ohne Schrägstrich am Ende – leer: keine. */
+export async function eingetrageneAdresse(db: Db): Promise<string> {
   const a = String((await db.query('select adresse from o_partnerportal where id = $1 and not geloescht', [PARTNERPORTAL_ID])).rows[0]?.adresse ?? '').trim().replace(/\/+$/, '');
-  return /^https?:\/\/[^\s/]+/.test(a) && (process.env.PARTNERPORTAL_SCHLUESSEL ?? '').length >= 24 ? a : null;
+  return /^https?:\/\/[^\s/]+/.test(a) ? a : '';
+}
+let schluessel = '';   // der Schlüssel der Verbindung (aus der Datenbank, bei jedem Blick auf die Adresse neu gelesen)
+/** Adresse des Partnerportals – null: es läuft im Bauportal mit (keine Adresse oder noch nicht verbunden). */
+export async function partnerportalAdresse(db: Db): Promise<string | null> {
+  const a = await eingetrageneAdresse(db);
+  schluessel = await schluesselHier(db);
+  return a && schluessel.length >= MINDESTLAENGE ? a : null;
+}
+
+/** Verbinden: Schlüssel erzeugen, dem Partnerportal einmal übergeben, hier speichern. */
+export async function partnerVerbinden(db: Db): Promise<void> {
+  const a = await eingetrageneAdresse(db);
+  if (!a) throw new Error('Bitte zuerst die Adresse des Partnerportals eintragen.');
+  if ((await schluesselHier(db)).length >= MINDESTLAENGE) throw new Error('Schon verbunden – zum Wechseln erst „Trennen“.');
+  const s = neuerAbgleichSchluessel();
+  const r = await fetch(`${a}/abgleich/verbinden`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ schluessel: s }), signal: AbortSignal.timeout(30_000) })
+    .catch((e: Error) => { throw new Error(`Das Partnerportal unter ${a} ist nicht erreichbar (${e.message}).`); });
+  if (!r.ok) throw new Error(String(((await r.json().catch(() => ({}))) as { fehler?: string }).fehler ?? `Das Partnerportal antwortet mit ${r.status}.`));
+  await schluesselSetzen(db, s);
+}
+/** Trennen: dem Partnerportal sagen, dass es frei ist (wenn erreichbar), hier den Schlüssel löschen – danach läuft alles wieder im Bauportal. */
+export async function partnerTrennen(db: Db): Promise<void> {
+  const a = await eingetrageneAdresse(db), s = await schluesselHier(db);
+  if (a && s) await fetch(`${a}/abgleich/trennen`, { method: 'POST', headers: { authorization: `Bearer ${s}` }, signal: AbortSignal.timeout(30_000) }).catch(() => undefined);
+  await schluesselSetzen(db, null);
+  await db.query("delete from kern_meta where schluessel = 'partnerportal.abgleich'");
 }
 
 const anfrage = async (adresse: string, pfad: string, init: RequestInit = {}): Promise<Response> => {
-  const r = await fetch(`${adresse}${pfad}`, { ...init, headers: { authorization: `Bearer ${process.env.PARTNERPORTAL_SCHLUESSEL}`, ...(init.body && !(init.body instanceof Uint8Array) ? { 'content-type': 'application/json' } : {}), ...(init.headers ?? {}) }, signal: AbortSignal.timeout(120_000) });
+  const r = await fetch(`${adresse}${pfad}`, { ...init, headers: { authorization: `Bearer ${schluessel}`, ...(init.body && !(init.body instanceof Uint8Array) ? { 'content-type': 'application/json' } : {}), ...(init.headers ?? {}) }, signal: AbortSignal.timeout(120_000) });
   if (!r.ok) throw new Error(`Partnerportal ${pfad}: ${r.status} ${(await r.text()).slice(0, 200)}`);
   return r;
 };

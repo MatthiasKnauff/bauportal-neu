@@ -142,7 +142,7 @@ export const sicherungsziel: ObjektModell = {
  *  OneDrive eines Kontos des Büros – über die App des Büros in Microsoft 365 (Anwendungsberechtigung „Files.ReadWrite.All“). */
 export const SICHERUNG_ONEDRIVE_ID = '00000000-0000-4000-8000-00000005c4e2';
 export const PARTNERPORTAL_ID = '00000000-0000-4000-8000-00000005c4e3';
-/** Eigener Server des Partnerportals (06.12.2026): Adresse hier, der Schlüssel für den Abgleich im Stack (PARTNERPORTAL_SCHLUESSEL). */
+/** Eigener Server des Partnerportals (06.12.2026): Adresse hier; „Verbinden“ tauscht den Schlüssel für den Abgleich aus (server/partnerschluessel.ts). */
 export const partnerportal: ObjektModell = {
   name: 'partnerportal', titel: 'Partnerportal', titelMehrzahl: 'Partnerportal', anzeigeFeld: 'adresse', einzeln: PARTNERPORTAL_ID,
   rechte: { lesen: [], schreiben: [], loeschen: [] },
@@ -555,7 +555,7 @@ export const verwaltung: Beipackzettel = {
     { id: 'benutzer', titel: 'Benutzer', abschnitt: 'Einstellungen', zeichen: 'personen', objekt: 'benutzer', baum: ['rolle'], bereich: 'mitarbeiter' },
     { id: 'rechte', titel: 'Rollen & Rechte', abschnitt: 'Einstellungen', zeichen: 'schluessel', bereich: 'mitarbeiter', hilfe: 'Wer darf was: je Rolle und App „an · nur lesen · aus“, aufklappbar je Art von Eintrag sehen, ändern, löschen. Unter „Wer darf was?“ Ausnahmen für einzelne Personen (＋ zusätzlich, − entzogen). Unter „Verwaltung“ je Rolle, welche Bereiche der Verwaltung sie sehen oder ändern darf. Rollen lassen sich anlegen (als Kopie einer vorhandenen), umbenennen und löschen, solange niemand sie hat.' },
     { id: 'partnerportal', titel: 'Partnerportal', abschnitt: 'Einstellungen', zeichen: 'personen', einstellungen: 'partnerportal',
-      hilfe: 'Das Partnerportal läuft im Bauportal mit – oder auf einem eigenen Server mit eigener Adresse (z. B. partnerportal.ihr-buero.de). Dann schickt das Bauportal alle 30 Sekunden, was freigegeben ist, und holt Nachrichten, Dateien und Striche ab; der Server des Partnerportals kann das Bauportal selbst nie erreichen. Der Schlüssel für den Abgleich steht nicht hier, sondern im Stack beider Server (PARTNERPORTAL_SCHLUESSEL, mindestens 24 Zeichen).' },
+      hilfe: 'Das Partnerportal läuft im Bauportal mit – oder auf einem eigenen Server mit eigener Adresse (z. B. partnerportal.ihr-buero.de). Dann schickt das Bauportal alle 30 Sekunden, was freigegeben ist, und holt Nachrichten, Dateien und Striche ab; der Server des Partnerportals kann das Bauportal selbst nie erreichen. Adresse eintragen, dann einmal „Verbinden“: das Bauportal erzeugt den Schlüssel für den Abgleich und übergibt ihn – das Partnerportal nimmt nur die erste Verbindung an, eine neue erst nach „Trennen“.' },
     { id: 'ablage', titel: 'Ablage & Server', abschnitt: 'Einstellungen', zeichen: 'dateien', bereich: 'ablage', einstellungen: 'ablage', hilfe: 'Verbindung zum Dateiserver (Freigabe, Benutzer, Kennwort) für Pläne & Dateien und die Projektordner.' },
     { id: 'mail', titel: 'Mail & Versand', abschnitt: 'Einstellungen', zeichen: 'senden', bereich: 'mail', einstellungen: 'mailserver', hilfe: 'Die zentrale Versandstelle: Mailserver (SMTP, Kennwort) und Absender. Notbremse und Bündeln der Erinnerungen stehen unter Meldungen.' },
     { id: 'vorlagen', titel: 'Vorlagen', abschnitt: 'Büro', zeichen: 'drucken', objekt: 'drucklayout', baum: ['ausdruck'], bereich: 'buero',

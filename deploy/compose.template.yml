@@ -24,7 +24,6 @@ services:
       OFFICE_INTERN_URL: http://office:9980   # Bauportal Office (Collabora) – leer: aus
       OFFICE_WOPI_URL: http://app:8000
       DIENST_SCHLUESSEL: ${DB_PASSWORT:-bauportal}
-      PARTNERPORTAL_SCHLUESSEL: ${PARTNERPORTAL_SCHLUESSEL:-}   # Abgleich mit dem eigenen Server des Partnerportals (Verwaltung → Partnerportal) – derselbe Schlüssel wie dort, mind. 24 Zeichen
     volumes:
       - daten:/data
 

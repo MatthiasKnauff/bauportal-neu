@@ -1,12 +1,13 @@
 // Partnerportal auf dem eigenen Server (Entscheidung 06.12.2026): dasselbe Programm, gestartet mit BAUPORTAL_ROLLE=partnerportal.
 // Es hat nur die Partnerseiten und einen Spiegel: Was freigegeben ist, schickt das Bauportal hierher (Zeilen der Freigaben, Projekte,
 // Bauzeitenpläne, LVs der Online-Angebote und die Bauzeitenpläne als PDF); Eingänge (server/partnereingang.ts) holt es ab.
-// Dieser Server ruft das Bauportal nie selbst auf – er antwortet nur, und nur mit dem Schlüssel (PARTNERPORTAL_SCHLUESSEL).
+// Dieser Server ruft das Bauportal nie selbst auf – er antwortet nur, und nur mit dem Schlüssel, den das Bauportal beim Verbinden übergeben hat.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Db } from './db';
+import { MINDESTLAENGE, schluesselHier, schluesselSetzen } from './partnerschluessel';
 import { Dienstfehler } from './ablage';
 import { pdfAus } from './druck';
 import type { Partnerdateien } from './partner';
@@ -49,15 +50,26 @@ async function ersetzen(db: Db, tabelle: string, zeilen: Record<string, unknown>
 export function partnerspiegelRouten(app: FastifyInstance, e: { db: Db }): void {
   const { db } = e;
   mkdirSync(ordner(), { recursive: true });
-  const schluessel = process.env.PARTNERPORTAL_SCHLUESSEL ?? '';
-  const erlaubt = (req: FastifyRequest) => {
-    const a = Buffer.from(String(req.headers.authorization ?? '')), b = Buffer.from(`Bearer ${schluessel}`);
-    return schluessel.length >= 24 && a.length === b.length && timingSafeEqual(a, b);
+  let schluessel: string | null = null;   // aus der Datenbank, beim ersten Aufruf gelesen
+  const aktuell = async () => (schluessel ??= await schluesselHier(db));
+  const erlaubt = async (req: FastifyRequest) => {
+    const s = await aktuell(), a = Buffer.from(String(req.headers.authorization ?? '')), b = Buffer.from(`Bearer ${s}`);
+    return s.length >= MINDESTLAENGE && a.length === b.length && timingSafeEqual(a, b);
   };
-  const nein = (reply: FastifyReply) => reply.code(schluessel.length >= 24 ? 401 : 503).send({ fehler: schluessel ? 'Schlüssel stimmt nicht' : 'Kein Schlüssel für den Abgleich eingestellt' });
+  const nein = async (reply: FastifyReply) => reply.code((await aktuell()) ? 401 : 503).send({ fehler: (await aktuell()) ? 'Schlüssel stimmt nicht' : 'Noch mit keinem Bauportal verbunden' });
+  /** Verbinden: nur die erste Verbindung wird angenommen – eine neue erst nach „Trennen“ im verbundenen Bauportal. */
+  app.post('/abgleich/verbinden', async (req, reply) => {
+    const s = String((req.body as { schluessel?: string } | null)?.schluessel ?? '');
+    if (s.length < MINDESTLAENGE) return reply.code(400).send({ fehler: 'Schlüssel fehlt' });
+    if (await aktuell()) return reply.code(409).send({ fehler: 'Dieses Partnerportal ist schon mit einem Bauportal verbunden – dort zuerst „Trennen“.' });
+    await schluesselSetzen(db, s); schluessel = s;
+    return { ok: true };
+  });
   app.register(async (inner) => {
     inner.addContentTypeParser('application/octet-stream', { parseAs: 'buffer', bodyLimit: 120 * 1024 * 1024 }, (_req, body, fertig) => fertig(null, body));
-    inner.addHook('onRequest', async (req, reply) => { if (!erlaubt(req)) return nein(reply); });
+    inner.addHook('onRequest', async (req, reply) => { if (!(await erlaubt(req))) return nein(reply); });
+    /** Trennen (vom verbundenen Bauportal): der Schlüssel ist weg, ein anderes Bauportal kann sich verbinden. */
+    inner.post('/abgleich/trennen', async () => { await schluesselSetzen(db, null); schluessel = ''; await db.query("delete from kern_meta where schluessel = 'partnerportal.stand'"); return { ok: true }; });
 
     /** Was hier liegt: Prüfsumme der Tabellen und je Datei ihre Signatur */
     inner.get('/abgleich/stand', async () => {

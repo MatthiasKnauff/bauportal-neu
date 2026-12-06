@@ -2,7 +2,7 @@
 import { officeRouten } from './office';
 import { erinnerungsregelnAnmelden } from './erinnerung';
 import { postfachRouten, postfachregelnAnmelden } from './postfach';
-import { rollenregelnAnmelden } from './bereich';
+import { nurAdmin, rollenregelnAnmelden } from './bereich';
 import { randomUUID } from 'node:crypto';
 import { KONTO_FELDER } from '../module/verwaltung/beipackzettel';
 import { buerodateiRouten } from './buerodatei';
@@ -73,7 +73,7 @@ import { abmeldenRouten } from './abmelden';
 import { rundmailRouten } from './rundmail';
 import { planErinnerungRouten } from './planerinnerung';
 import { eingaengeVerarbeiten, eingangsstelle } from './partnereingang';
-import { partnerAbgleichen, partnerportalAdresse } from './partnerabgleich';
+import { eingetrageneAdresse, partnerAbgleichen, partnerTrennen, partnerVerbinden, partnerportalAdresse } from './partnerabgleich';
 import { dateienHier, partnerRouten } from './partner';
 import { pdfeditorRouten } from './pdfeditor';
 import { orteRouten } from './orte';
@@ -327,10 +327,9 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   await partnerStand();
   app.addHook('onRequest', async (req, reply) => { if (partnerDort && (req.url === '/partner' || req.url.startsWith('/partner/') || req.url.startsWith('/partner?'))) return reply.redirect(`${partnerDort}${req.url}`, 307); });
   const partnerLog = (err: unknown) => app.log.warn({ err }, 'Partnerportal: Abgleich');
-  let partnerLaeuft = false;
-  const partnerJetzt = async () => {
-    if (partnerLaeuft) return null;
-    partnerLaeuft = true;
+  // ein Abgleich zur Zeit; wer währenddessen fragt („Jetzt abgleichen“), bekommt das Ergebnis des laufenden
+  let partnerLauf: Promise<Awaited<ReturnType<typeof partnerAbgleichen>> | null> | null = null;
+  const partnerJetzt = () => (partnerLauf ??= (async () => {
     try {
       // ohne eigenen Server: nur liegengebliebene Eingänge (z. B. Angebote, die auf die Eröffnung warten) wieder versuchen
       if (!(await partnerStand())) { await eingaengeVerarbeiten(db, register, e.umgebung, () => void verteilen(), partnerLog); return null; }
@@ -341,14 +340,18 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
       await db.query("insert into kern_meta (schluessel, wert) values ('partnerportal.abgleich', $1) on conflict (schluessel) do update set wert = excluded.wert",
         [JSON.stringify({ zeit: new Date().toISOString(), fehler: String((err as Error).message ?? err).slice(0, 300) })]);
       return null;
-    } finally { partnerLaeuft = false; }
-  };
+    } finally { partnerLauf = null; }
+  })());
   const partnerTakt = setInterval(() => void partnerJetzt(), 30_000);
   app.addHook('onClose', async () => clearInterval(partnerTakt));
   app.get('/api/partner/abgleich', { preHandler: nurAngemeldet }, async () => {
     const r = (await db.query("select wert from kern_meta where schluessel = 'partnerportal.abgleich'")).rows[0];
-    return { adresse: await partnerStand(), schluessel: (process.env.PARTNERPORTAL_SCHLUESSEL ?? '').length >= 24, letzter: r ? JSON.parse(String(r.wert)) : null };
+    return { adresse: await partnerStand(), eingetragen: await eingetrageneAdresse(db), verbunden: !!partnerDort, letzter: r ? JSON.parse(String(r.wert)) : null };
   });
+  // Verbinden / Trennen (Entscheidung 06.12.2026: kein Schlüssel mehr im Stack) – nur für die Verwaltung
+  // der Abgleich folgt im 30-s-Takt (oder mit „Jetzt abgleichen“)
+  app.post('/api/partner/verbinden', { preHandler: nurAngemeldet }, async (req) => { nurAdmin(req); await partnerVerbinden(db); await partnerStand(); return { ok: true }; });
+  app.post('/api/partner/trennen', { preHandler: nurAngemeldet }, async (req) => { nurAdmin(req); await partnerTrennen(db); await partnerStand(); return { ok: true }; });
   app.post('/api/partner/abgleich', { preHandler: nurAngemeldet }, async () => ({ ergebnis: await partnerJetzt() }));
   partnerRouten(app, { db, register, eingang: partnerEingang, dateien: dateienHier() });
   pdfeditorRouten(app, { db, register, umgebung: e.umgebung, nachBefehlen: () => void verteilen(), nurAngemeldet, officeOeffnen });

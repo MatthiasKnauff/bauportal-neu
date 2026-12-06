@@ -23,7 +23,11 @@ const [auftrag, setAuftrag] = createSignal<FreigebenAuftrag | null>(null);
 /** Das Fenster „Freigeben“ öffnen (aus dem Bauzeitenplan). */
 export const freigeben = (a: FreigebenAuftrag) => setAuftrag(a);
 /** Wo das Partnerportal läuft: der eigene Server (Verwaltung → Partnerportal) oder hier im Bauportal. */
-export const partnerAdresse = () => String(sicht.partnerportal?.[PARTNERPORTAL_ID]?.werte.adresse ?? '').trim().replace(/\/+$/, '') || location.origin;
+// Wohin die Links zeigen: auf den eigenen Server nur, wenn das Bauportal wirklich dorthin abgleicht (Adresse UND Schlüssel im Stack) –
+// sonst kennt der eigene Server die Freigabe nicht („Link gilt nicht“, 06.12.2026). Das sagt der Server; ohne Abgleich das Bauportal selbst.
+const [abgleichAdresse] = createResource(() => String(sicht.partnerportal?.[PARTNERPORTAL_ID]?.werte.adresse ?? ''),
+  () => ruf<{ adresse: string | null }>('/api/partner/abgleich').then((x) => x.adresse).catch(() => null));
+export const partnerAdresse = () => (abgleichAdresse() ?? '').replace(/\/+$/, '') || location.origin;
 export const partnerLink = (schluessel: string) => `${partnerAdresse()}/partner/${schluessel}`;
 
 const plus = (monate: number) => { const d = new Date(); d.setMonth(d.getMonth() + monate); return d.toLocaleDateString('sv'); };
@@ -109,22 +113,29 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
 
 /** Unter der Einstellung „Partnerportal“: Stand des Abgleichs mit dem eigenen Server und „Jetzt abgleichen“. */
 export function PartnerportalStand(): JSX.Element {
-  const [stand, { refetch }] = createResource(() => ruf<{ adresse: string | null; schluessel: boolean; letzter: { zeit: string; eingaenge?: number; dateien?: number; fehler: string | null } | null }>('/api/partner/abgleich'));
+  const [stand, { refetch }] = createResource(() => ruf<{ adresse: string | null; eingetragen: string; verbunden: boolean; letzter: { zeit: string; eingaenge?: number; dateien?: number; fehler: string | null } | null }>('/api/partner/abgleich'));
   const [laeuft, setLaeuft] = createSignal(false);
-  const jetzt = () => { setLaeuft(true); void ruf('/api/partner/abgleich', {}).then(() => refetch(), fehlerMelden).finally(() => setLaeuft(false)); };
+  const tun = (pfad: string, danach?: string) => { setLaeuft(true); void ruf(pfad, {}).then(() => { refetch(); if (danach) hinweis(danach); }, fehlerMelden).finally(() => setLaeuft(false)); };
   const zeit = (iso: string) => new Date(iso).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'medium' });
   return (
     <div class="partner-stand">
       <Show when={stand()} fallback={<p class="still-text klein-text">Stand wird geladen …</p>}>{(s) => (
         <>
-          <p class="still-text klein-text">{!s().schluessel ? 'Läuft im Bauportal mit – für einen eigenen Server fehlt der Schlüssel im Stack (PARTNERPORTAL_SCHLUESSEL).'
-            : !s().adresse ? 'Läuft im Bauportal mit (keine Adresse eingetragen).'
-            : !s().letzter ? `Eigener Server: ${s().adresse} – noch nicht abgeglichen.`
-            : s().letzter!.fehler ? `Eigener Server: ${s().adresse} – letzter Abgleich ${zeit(s().letzter!.zeit)} ging nicht: ${s().letzter!.fehler}`
-            : `Eigener Server: ${s().adresse} – zuletzt abgeglichen ${zeit(s().letzter!.zeit)} (alle 30 Sekunden).`}</p>
-          <Show when={s().adresse}><div class="knopf-reihe"><button type="button" class="knopf klein" disabled={laeuft()} onClick={jetzt}>{laeuft() ? 'Gleicht ab …' : 'Jetzt abgleichen'}</button></div></Show>
-        </>
-      )}</Show>
+          <p class="still-text klein-text">{!s().eingetragen ? 'Läuft im Bauportal mit (keine Adresse eingetragen).'
+            : !s().verbunden ? `Noch nicht verbunden mit ${s().eingetragen} – bis dahin laufen die Links im Bauportal mit.`
+            : !s().letzter ? `Verbunden mit ${s().adresse} – noch nicht abgeglichen.`
+            : s().letzter!.fehler ? `Verbunden mit ${s().adresse} – letzter Abgleich ${zeit(s().letzter!.zeit)} ging nicht: ${s().letzter!.fehler}`
+            : `Verbunden mit ${s().adresse} – zuletzt abgeglichen ${zeit(s().letzter!.zeit)} (alle 30 Sekunden).`}</p>
+          <Show when={s().eingetragen && darf('partnerportal', 'schreiben')}>
+            <div class="knopf-reihe">
+              <Show when={!s().verbunden} fallback={<>
+                <button type="button" class="knopf klein" disabled={laeuft()} onClick={() => tun('/api/partner/abgleich')}>{laeuft() ? 'Gleicht ab …' : 'Jetzt abgleichen'}</button>
+                <button type="button" class="knopf klein" disabled={laeuft()} title="Die Verbindung lösen – danach laufen die Links wieder im Bauportal, das Partnerportal kann neu verbunden werden" onClick={() => tun('/api/partner/trennen', 'Getrennt – die Links laufen wieder im Bauportal.')}>Trennen</button></>}>
+                <button type="button" class="knopf klein haupt" disabled={laeuft()} title="Einen Schlüssel erzeugen und dem Partnerportal übergeben – es nimmt nur die erste Verbindung an" onClick={() => tun('/api/partner/verbinden', 'Verbunden – der Abgleich läuft.')}>{laeuft() ? 'Verbindet …' : 'Verbinden'}</button>
+              </Show>
+            </div>
+          </Show>
+        </>)}</Show>
     </div>
   );
 }

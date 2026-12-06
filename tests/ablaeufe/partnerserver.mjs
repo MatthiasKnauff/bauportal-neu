@@ -1,6 +1,6 @@
 // Partnerportal auf dem eigenen Server (Entscheidung 06.12.2026): das Bauportal (8000) schickt, was freigegeben ist (Terminplan,
 // Online-Angebot), an den Server des Partnerportals (8100, BAUPORTAL_ROLLE=partnerportal, eigene Datenbank) und holt Eingänge ab.
-// Alte Links leiten weiter, zurückgezogene Freigaben verschwinden. Läuft mit /tmp/pruef/partnerserver.sh (beide Server, gleicher PARTNERPORTAL_SCHLUESSEL).
+// Alte Links leiten weiter, zurückgezogene Freigaben verschwinden. Läuft mit /tmp/pruef/partnerserver.sh (beide Server). Verbunden wird mit „Verbinden“ (kein Schlüssel im Stack).
 import { chromium } from 'playwright';
 const B = 'http://localhost:8000', P = 'http://127.0.0.1:8100';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
@@ -12,7 +12,7 @@ const bef = (objekt, art, objektId, werte) => a.request.post(B + '/api/befehle',
 const abgleichen = async () => (await (await a.request.post(B + '/api/partner/abgleich', { data: {} })).json()).ergebnis;
 
 // ohne Schlüssel kommt niemand an den Spiegel
-ok((await a.request.get(P + '/abgleich/stand')).status() === 401, 'Spiegel ohne Schlüssel: abgewiesen');
+ok((await a.request.get(P + '/abgleich/stand')).status() === 503, 'Spiegel ohne Verbindung: abgewiesen');
 ok((await (await a.request.get(P + '/health')).json()).rolle === 'partnerportal', 'Server läuft als Partnerportal');
 
 const p = (await S()).projekt.find((x) => /Musterprojekt/.test(x.werte.name));
@@ -29,8 +29,11 @@ ok((await a.request.get(`${B}/partner/${offen}`, { maxRedirects: 0 })).status() 
 const einst = (await S()).partnerportal?.[0];
 ok(!!einst, 'Einstellung „Partnerportal“ gibt es');
 await bef('partnerportal', 'aendern', einst.id, { adresse: P });
+ok((await a.request.get(`${B}/partner/${offen}`, { maxRedirects: 0 })).status() === 200 && (await (await a.request.get(B + '/api/partner/abgleich')).json()).verbunden === false, 'Adresse eingetragen, noch nicht verbunden: Links laufen im Bauportal');
+ok((await a.request.post(B + '/api/partner/verbinden', { data: {} })).ok() && (await (await a.request.get(B + '/api/partner/abgleich')).json()).verbunden === true, 'Verbinden: Schlüssel erzeugt und übergeben');
+ok((await a.request.post(P + '/abgleich/verbinden', { data: { schluessel: 'x'.repeat(43) } })).status() === 409, 'ein zweites Bauportal wird nicht angenommen');
 const e1 = await abgleichen();
-ok(!!e1 && e1.stand === true, 'erster Abgleich schickt den Stand');
+ok(!!e1 && (await (await a.request.get(B + '/api/partner/abgleich')).json()).letzter?.fehler === null, 'erster Abgleich ohne Fehler (den Stand schickt er selbst oder der 30-s-Takt)');
 ok((await abgleichen())?.stand === false, 'zweiter Abgleich ohne Änderung schickt nichts');
 
 // alte Links leiten weiter; die Seite kommt vom eigenen Server
@@ -67,5 +70,9 @@ ok((await g.request.get(`${P}/partner/${offen}`)).status() === 404, 'zurückgezo
 // Verwaltung zeigt den Stand
 await a.goto(B + '/?app=verwaltung&ansicht=partnerportal'); await a.waitForTimeout(1500);
 ok(/zuletzt abgeglichen/.test(await a.locator('.partner-stand').innerText()), 'Verwaltung → Partnerportal: Stand des Abgleichs');
+// Trennen: Links laufen wieder im Bauportal, das Partnerportal ist frei für eine neue Verbindung
+ok((await a.request.post(B + '/api/partner/trennen', { data: {} })).ok() && (await a.request.get(`${B}/partner/${offen}`, { maxRedirects: 0 })).status() !== 307, 'Trennen: Links wieder im Bauportal');
+ok((await a.request.get(P + '/abgleich/stand')).status() === 503, 'Partnerportal nach dem Trennen: mit keinem Bauportal verbunden');
+ok((await a.request.post(B + '/api/partner/verbinden', { data: {} })).ok(), 'danach neu verbinden');
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

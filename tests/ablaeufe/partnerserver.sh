@@ -1,6 +1,5 @@
 #!/bin/bash
 # Bauportal + eigener Server des Partnerportals (Port 8100, eigene Datenbank), dann f2 und der Ablauf partnerserver
-export PARTNERPORTAL_SCHLUESSEL=test-schluessel-fuer-den-abgleich-0123456789
 bash /tmp/pruef/frisch.sh >/dev/null 2>&1; sleep 2
 cd /home/claude/bauportal-neu
 psql -h /tmp/pg -p 5433 -U postgres -q -c "drop database if exists bp_partner" -c "create database bp_partner"
