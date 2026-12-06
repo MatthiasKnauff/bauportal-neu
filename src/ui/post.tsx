@@ -3,7 +3,8 @@
 import { For, Show, createEffect, createMemo, createSignal, type JSX } from 'solid-js';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { neueTodoOeffnen, projektOptionen } from './neuetodo';
-import type { Zeile } from '../kern/befehl';
+import type { Vorlage, Zeile } from '../kern/befehl';
+import { neuerBericht } from '../module/bautagebuch/beipackzettel';
 import { kopieWerte, type ObjektModell, type Werte } from '../kern/modell';
 import { KUENDIGUNG, RUEGEN, VORGANGSARTEN } from '../module/post/beipackzettel';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgleich';
@@ -75,6 +76,35 @@ export function AusDemBautagebuch(p: { z: Zeile }) {
     <Show when={darf('postvorgang', 'schreiben') && eintraege().length}>
       <button type="button" class="knopf klein" onClick={uebernehmen}>
         {w().art === 'terminruege' ? `Ausfälle der Firma aus dem Bautagebuch übernehmen (${eintraege().length})` : `Offene Mängel der Firma aus dem Bautagebuch übernehmen (${eintraege().length})`}</button>
+    </Show>
+  );
+}
+
+/** Mängel, die in der Rüge selbst stehen (nummerierte Zeilen des Sachverhalts, wie bisher „Liste ergänzbar“) und noch nicht im
+ *  Bautagebuch: auf Knopfdruck ins heutige Bautagebuch (der Bericht entsteht, wenn es ihn noch nicht gibt) – mit Firma und Frist der
+ *  Rüge; die Rüge merkt sie sich wie übernommene. Ein Schritt. */
+export function NeueMaengelInsBautagebuch(p: { z: Zeile }) {
+  const w = () => p.z.werte;
+  const neue = () => {
+    if (!['ruege4', 'ruege13'].includes(String(w().art)) || !w().firma || !w().projekt) return [];
+    const da = new Set(lebende('bericht_eintrag').filter((e) => e.werte.projekt === w().projekt && e.werte.art === 'mangel').map((e) => String(e.werte.text ?? '').trim().toLowerCase()));
+    return String(w().text ?? '').split('\n').map((z) => /^\s*\d+[.)]\s+(.+?)\s*(?:\(festgestellt am [^)]*\))?\s*$/.exec(z)?.[1]?.trim() ?? '')
+      .filter((t) => t && !da.has(t.toLowerCase())).filter((t, i, a) => a.indexOf(t) === i);
+  };
+  const eintragen = () => {
+    const heute = new Date().toLocaleDateString('sv'), berichte = lebende('tagesbericht').filter((b) => b.werte.projekt === w().projekt);
+    const befehle: Vorlage[] = [];
+    let bericht = berichte.find((b) => b.werte.datum === heute)?.id;
+    if (!bericht) { bericht = neueKennung(); befehle.push({ objekt: 'tagesbericht', art: 'anlegen', objektId: bericht, werte: { ...neuerBericht(berichte, ich().id), projekt: w().projekt ?? null } }); }
+    const ids = neue().map((text) => { const id = neueKennung(); befehle.push({ objekt: 'bericht_eintrag', art: 'anlegen', objektId: id,
+      werte: { projekt: w().projekt ?? null, bericht: bericht!, art: 'mangel', text, firma: w().firma ?? null, frist: w().frist ?? null } }); return id; });
+    befehle.push({ objekt: 'postvorgang', art: 'aendern', objektId: p.z.id, werte: { maengel: [...String(w().maengel ?? '').split(',').filter(Boolean), ...ids].join(',') } });
+    ausfuehrenMehrere(befehle, 'Mängel der Rüge ins Bautagebuch');
+    hinweis(`${ids.length === 1 ? 'Ein Mangel steht' : `${ids.length} Mängel stehen`} jetzt im Bautagebuch vom ${datumText(heute)}.`);
+  };
+  return (
+    <Show when={darf('bericht_eintrag', 'schreiben') && neue().length}>
+      <button type="button" class="knopf klein" title={neue().join(' · ')} onClick={eintragen}>{neue().length === 1 ? 'Neuen Mangel' : `${neue().length} neue Mängel`} ins heutige Bautagebuch</button>
     </Show>
   );
 }

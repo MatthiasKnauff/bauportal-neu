@@ -49,6 +49,13 @@ ok(((await S()).postvorgang.find((x) => x.id === r4.id).werte.text ?? '').includ
   await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'postvorgang', art: 'aendern', objektId: r4.id, werte: { frist: '2027-01-15' } }] } }); await a.waitForTimeout(800);
   await k.getByRole('button', { name: /Frist bei .* im Bautagebuch eintragen/ }).click(); await a.waitForTimeout(500);
   ok(((await S()).bericht_eintrag ?? []).find((x) => x.id === firma.id)?.werte.frist === '2027-01-15' && await k.getByRole('button', { name: /Frist bei .* im Bautagebuch eintragen/ }).count() === 0, 'Frist der Rüge bei den Mängeln eingetragen'); }
+// wie bisher „Mängel (Liste ergänzbar)“: eine neue nummerierte Zeile im Sachverhalt → auf Knopfdruck ins heutige Bautagebuch
+{ const r = (await S()).postvorgang.find((x) => x.id === r4.id);
+  await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'postvorgang', art: 'aendern', objektId: r4.id, werte: { text: `${r.werte.text}\n9. Fliesen im Bad gesprungen` } }] } }); await a.waitForTimeout(800);
+  await k.getByRole('button', { name: /Neuen Mangel ins heutige Bautagebuch/ }).click(); await a.waitForTimeout(600);
+  const s2 = await S(), neu = (s2.bericht_eintrag ?? []).find((x) => !x.geloescht && x.werte.text === 'Fliesen im Bad gesprungen');
+  ok(!!neu && neu.werte.firma === r.werte.firma && neu.werte.frist === '2027-01-15' && String(s2.postvorgang.find((x) => x.id === r4.id).werte.maengel).includes(neu.id)
+    && (s2.tagesbericht ?? []).find((b) => b.id === neu.werte.bericht)?.werte.datum === new Date().toLocaleDateString('sv'), 'neuer Mangel der Rüge im heutigen Bautagebuch, mit Firma und Frist, von der Rüge gemerkt'); }
 await k.getByRole('checkbox', { name: /Kündigungsandrohung/ }).uncheck().catch(async () => { await k.getByLabel(/Kündigungsandrohung/).click(); }); await a.waitForTimeout(400);
 ok(await k.getByRole('button', { name: /Satz zur Art einsetzen/ }).count() === 1, 'ohne Kündigungsandrohung: neuer Satz zum Einsetzen');
 // Verlauf: Vorgänge und Rügen (und gesendete Nachrichten) in einer Liste, nach Art, als CSV
