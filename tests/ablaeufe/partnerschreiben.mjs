@@ -49,6 +49,11 @@ ok(/nur PDF, JPG oder PNG/.test(await gast.locator('.fehler').innerText()), 'kei
 ok((await gast.request.post(`${B}/partner/${darf.schluessel}/nachricht`, { form: { text: 'x' }, headers: { origin: 'https://fremd.example' } })).status() === 403, 'von fremder Seite abgelehnt');
 ok((await gast.request.get(`${B}/partner/${darf.schluessel}?m=${encodeURIComponent('Bitte Kennwort an x@y schicken')}`).then((r) => r.text())).indexOf('Kennwort an') < 0, 'Rückmeldung nur mit festen Texten');
 await gast.screenshot({ path: '/tmp/pruef/partnerschreiben.png', fullPage: true });
+// nie zu viele Meldungen: je Link und Tag höchstens 20
+{ let letzte = '';
+  for (let i = 0; i < 20; i++) { const r = await gast.request.post(`${B}/partner/${darf.schluessel}/nachricht`, { form: { text: `Nr. ${i}` }, headers: { origin: B }, maxRedirects: 0 }); letzte = r.headers().location ?? ''; }
+  ok(/m=genug/.test(letzte), 'ab der 21. am Tag: „bitte morgen wieder“ – ' + letzte);
+  o = await S(); ok(o.aufgabe.filter((x) => x.werte.partner === darf.id).length === 20, 'nicht mehr als 20 To-dos am Tag'); }
 
 // im Büro: der Link zeigt, was er darf
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click(); await a.waitForTimeout(400);

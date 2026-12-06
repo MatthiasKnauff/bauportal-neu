@@ -134,10 +134,13 @@ const SCHICKBAR: Record<string, (b: Buffer) => boolean> = {
   pdf: (b) => b.subarray(0, 5).toString('latin1') === '%PDF-', jpg: (b) => b[0] === 0xff && b[1] === 0xd8, jpeg: (b) => b[0] === 0xff && b[1] === 0xd8,
   png: (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) };
 const DATEI_GRENZE = 40 * 1024 * 1024, TEXT_GRENZE = 4000;
+/** Je Link und Tag höchstens so viele Nachrichten und Dateien – jede wird ein To-do (nie zu viele Meldungen). */
+export const JE_TAG = 20;
 /** Rückmeldung nach dem Abschicken – nur feste Texte (die Kennung steht in der Adresse, ein freier Text ließe sich unterschieben). */
 const MELDUNGEN: Record<string, string> = { gesendet: 'Danke – Ihre Nachricht ist beim Büro angekommen.', datei: 'Danke – Ihre Datei ist beim Büro angekommen.',
   leer: 'Bitte eine Nachricht eintragen.', ohne: 'Bitte eine Datei wählen.', gross: 'Die Datei ist größer als 40 MB.', art: 'Bitte nur PDF, JPG oder PNG schicken.',
-  fehler: 'Die Datei ließ sich gerade nicht ablegen – bitte später noch einmal oder per Mail an das Büro.' };
+  fehler: 'Die Datei ließ sich gerade nicht ablegen – bitte später noch einmal oder per Mail an das Büro.',
+  genug: `Heute sind schon ${JE_TAG} Nachrichten und Dateien angekommen – bitte morgen wieder oder per Mail an das Büro.` };
 
 /** Wer den Link angelegt hat (aus dem Protokoll) – an sie gehen Nachrichten und Dateien als To-do. */
 async function ansprechpartner(db: Db, freigabe: string): Promise<string | null> {
@@ -166,6 +169,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     inner.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string', bodyLimit: 64 * 1024 }, (_req, body, fertig) => fertig(null, new URLSearchParams(String(body))));
     inner.addContentTypeParser('multipart/form-data', { parseAs: 'buffer', bodyLimit: DATEI_GRENZE + 1024 * 1024 }, (_req, body, fertig) => fertig(null, body));
     const zurueck = (reply: FastifyReply, s: string, meldung: string) => reply.code(303).header('location', `/partner/${encodeURIComponent(s)}?m=${encodeURIComponent(meldung)}#buero`).send();
+    const heuteSchon = async (g: Gefunden) => Number((await db.query("select count(*)::int as n from o_aufgabe where partner = $1 and faellig = $2", [g.id, heuteIso()])).rows[0].n) >= JE_TAG;
     const todo = async (g: Gefunden, titel: string, notiz: string) => {
       const wer = await ansprechpartner(db, g.id);
       await vorgangAusfuehren(db, register, SYSTEM, [{ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'partner', objekt: 'aufgabe', art: 'anlegen', objektId: randomUUID(), werte: {
@@ -177,6 +181,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
       if (!g || g.f.nachrichten !== true) return antwort(reply, 404, UNGUELTIG);
       const text = (req.body instanceof URLSearchParams ? req.body.get('text') ?? '' : '').replace(/\r\n/g, '\n').trim().slice(0, TEXT_GRENZE);
       if (!text) return zurueck(reply, s, 'leer');
+      if (await heuteSchon(g)) return zurueck(reply, s, 'genug');
       await todo(g, `Nachricht von ${g.f.name}: ${text.split('\n')[0]!.slice(0, 80)}`, text);
       e.nachBefehlen();
       return zurueck(reply, s, 'gesendet');
@@ -189,6 +194,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
       const d = T.find((t) => t.feld === 'datei' && t.name), text = (T.find((t) => t.feld === 'text')?.daten.toString('utf8') ?? '').trim().slice(0, 300);
       const art = d?.name ? endung(d.name).toLowerCase() : '';
       if (!d || !d.daten.length) return zurueck(reply, s, 'ohne');
+      if (await heuteSchon(g)) return zurueck(reply, s, 'genug');
       if (d.daten.length > DATEI_GRENZE) return zurueck(reply, s, 'gross');
       if (!SCHICKBAR[art] || !SCHICKBAR[art]!(d.daten)) return zurueck(reply, s, 'art');
       try {
