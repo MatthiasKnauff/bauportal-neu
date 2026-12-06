@@ -2819,6 +2819,25 @@ test('Neustart mit vorhandenen Daten: das Schema anlegen schreibt nie in die Tab
   } finally { await weg(); }
 });
 
+test('Erledigt am (06.12.2026): beim Abhaken heute, ein mitgebrachtes Datum gilt; Erledigtes von früher ohne Datum bekommt es beim Start aus dem Protokoll', async () => {
+  const { db, weg } = await frischeDb();
+  try {
+    const { admin } = await leute(db);
+    const a = randomUUID(), b = randomUUID(), c = randomUUID(), heute = new Date().toLocaleDateString('sv', { timeZone: 'Europe/Berlin' });
+    await tun(db, admin, { objekt: 'aufgabe', art: 'anlegen', objektId: a, werte: { titel: 'abgehakt' } });
+    await tun(db, admin, { objekt: 'aufgabe', art: 'aendern', objektId: a, werte: { erledigt: true } });
+    await tun(db, admin, { objekt: 'aufgabe', art: 'anlegen', objektId: b, werte: { titel: 'früher erledigt', erledigt: true, erledigt_am: '2026-11-30' } });
+    await tun(db, admin, { objekt: 'aufgabe', art: 'anlegen', objektId: c, werte: { titel: 'alt, ohne Datum', erledigt: true, erledigt_am: '' } });
+    const am = async (id: string) => String((await db.query('select erledigt_am from o_aufgabe where id = $1', [id])).rows[0].erledigt_am ?? '');
+    assert.equal(await am(a), heute, 'Haken an: heute');
+    assert.equal(await am(b), '2026-11-30', 'mitgebrachtes Datum gilt');
+    assert.equal(await am(c), '', 'wie früher: ohne Datum');
+    await grundausstattung(db, register);
+    assert.equal(await am(c), heute, 'beim Start aus dem Protokoll nachgetragen');
+    assert.equal(await am(b), '2026-11-30', 'vorhandenes Datum bleibt');
+  } finally { await weg(); }
+});
+
 test('Datum: tippen wie man schreibt (27.11.2026, 27.11., +2w, heute), Vorschläge rechnen ab einem anderen Feld, Monatsende bleibt im Monat', async () => {
   const { datumAusText, datumPlus, datumText } = await import('../src/kern/datum');
   const heute = new Date(2026, 10, 27);

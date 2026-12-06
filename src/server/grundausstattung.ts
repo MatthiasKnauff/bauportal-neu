@@ -123,6 +123,13 @@ export async function grundausstattung(db: Db, register: Modulregister): Promise
   const verworfen = (await db.query("select id from o_nachricht where stand = 'verworfen' and art = 'erinnerung' and coalesce(quelle, '') <> '' and not geloescht")).rows;
   if (verworfen.length) await vorgangAusfuehren(db, register, SYSTEM, verworfen.map((z) => ({ id: randomUUID(), objekt: 'nachricht', art: 'loeschen', objektId: String(z.id), gesehen: ALLES_GESEHEN } as Befehl)));
   await personalAbgleichen(db, register);
+  // Erledigt am (Entscheidung 06.12.2026): Erledigtes von früher ohne Datum bekommt es aus dem Protokoll – wann der Haken zuletzt gesetzt wurde
+  for (const o of ['aufgabe', 'bericht_eintrag']) {
+    const L = (await db.query(`select distinct on (k.objekt_id) k.objekt_id as id, to_char(k.zeit at time zone 'Europe/Berlin', 'YYYY-MM-DD') as tag from kern_befehl k
+      join ${tabelle(o)} x on x.id = k.objekt_id and x.erledigt and coalesce(x.erledigt_am::text, '') = '' and not x.geloescht
+      where k.objekt = $1 and k.werte->>'erledigt' = 'true' order by k.objekt_id, k.seq desc`, [o])).rows as { id: string; tag: string }[];
+    if (L.length) await vorgangAusfuehren(db, register, SYSTEM, L.map((z) => ({ id: randomUUID(), objekt: o, art: 'aendern', objektId: z.id, werte: { erledigt_am: z.tag }, gesehen: ALLES_GESEHEN } as Befehl)));
+  }
   // Bauherr:in aus dem Text einer Übernahme: einmal dem Kontakt zuordnen
   await bauherrZuordnen(db, register);
 }
