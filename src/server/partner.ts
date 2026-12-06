@@ -18,7 +18,8 @@ import type { Druckzeile } from '../module/bauzeitenplan/druck';
 import { freigabeDateien, freigabeOptionen, planFuerPartner, tabellenstand, type Planquelle, type Tabellenstand } from '../module/projekte/freigabe';
 import { dateiZiel } from '../kern/skizze';
 import { bildAufPlan, stricheAuf, strichVonDraussen } from './skizzen';
-import { readFileSync, existsSync } from 'node:fs';
+import { createReadStream, readFileSync, existsSync } from 'node:fs';
+import { netzDatei } from './netz';
 import path from 'node:path';
 import { SYSTEM, tabelle, type Db } from './db';
 import { pdfAus, werteAus } from './druck';
@@ -65,6 +66,14 @@ async function planquelle(db: Db, register: Modulregister, g: Gefunden): Promise
   if (!v) return null;
   const lies = async (o: string) => (await db.query(`select * from ${tabelle(o)} where version = $1 and projekt = $2 and not geloescht`, [v, g.f.projekt])).rows.map((z) => ({ id: z.id as string, werte: werteAus(register.modell(o)!, z) }));
   return { vorgaenge: await lies('vorgang'), links: await lies('verknuepfung'), zeitplan: (await lies('zeitplan'))[0]?.werte ?? {}, frei: await lies('freier_tag') };
+}
+
+/** Gebäude (wie im bisherigen Bauherrenportal): fest die freigegebene Version des Gebäudemodells, mitlaufend die gültige. */
+async function gebaeudeVersion(db: Db, g: Gefunden): Promise<{ id: string; name: string } | null> {
+  const fest = g.f.art === 'fest' && !!g.f.ziel;
+  const r = (await db.query(`select id, name from o_version where projekt = $1 and bereich = 'gebaeudemodell' and not geloescht and ${fest ? 'id = $2' : 'gueltig'}`,
+    fest ? [g.f.projekt, g.f.ziel] : [g.f.projekt])).rows[0] as { id: string; name: string | null } | undefined;
+  return r ? { id: r.id, name: String(r.name ?? '') } : null;
 }
 
 async function plandaten(db: Db, register: Modulregister, g: Gefunden): Promise<Plandaten | null> {
@@ -124,7 +133,7 @@ const INHALTSART: Record<string, string> = { pdf: 'application/pdf', jpg: 'image
 /** Die i-te freigegebene Datei – nur, was die Freigabe nennt, nur aus dem Projektordner. */
 async function dateiDer(db: Db, register: Modulregister, s: string, i: string) {
   const g = await freigabeZu(db, register, s);
-  if (!g || g.f.inhalt === 'bauzeitenplan' || g.f.inhalt === 'kosten' || g.f.inhalt === 'tagesbericht' || !/^\d{1,4}$/.test(i)) return null;
+  if (!g || g.f.inhalt === 'bauzeitenplan' || g.f.inhalt === 'gebaeude' || g.f.inhalt === 'kosten' || g.f.inhalt === 'tagesbericht' || !/^\d{1,4}$/.test(i)) return null;
   const d = freigabeDateien(g.f)[Number(i)], ordner = d ? await ordnerDesProjekts(db, g.projektdaten) : null;
   return d && ordner ? { g, d, ordner } : null;
 }
@@ -226,6 +235,20 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     if (!x || !seiteHtml || !existsSync(seiteHtml)) return antwort(reply, 404, UNGUELTIG);
     return antwort(reply, 200, readFileSync(seiteHtml, 'utf8'));
   });
+  // Gebäude in 3D: dieselbe kleine Seite (partner.html) zeigt das Netz der Version – nur lesen
+  app.get('/partner/:s/gebaeude', async (req, reply) => {
+    const g = await freigabeZu(db, register, (req.params as { s: string }).s);
+    const seiteHtml = e.uiVerzeichnis ? path.join(e.uiVerzeichnis, 'partner.html') : '';
+    if (!g || g.f.inhalt !== 'gebaeude' || !seiteHtml || !existsSync(seiteHtml)) return antwort(reply, 404, UNGUELTIG);
+    return antwort(reply, 200, readFileSync(seiteHtml, 'utf8'));
+  });
+  app.get('/partner/:s/netz', async (req, reply) => {
+    const g = await freigabeZu(db, register, (req.params as { s: string }).s);
+    const v = g && g.f.inhalt === 'gebaeude' ? await gebaeudeVersion(db, g) : null;
+    if (!v || !existsSync(netzDatei(v.id))) return reply.code(404).send({ fehler: 'Für dieses Gebäude gibt es noch keine 3D-Ansicht' });
+    return reply.header('content-type', 'application/json').header('content-encoding', 'gzip').header('cache-control', 'no-store').header('x-content-type-options', 'nosniff')
+      .send(createReadStream(netzDatei(v.id)));
+  });
   app.get('/partner/:s/striche/:i', async (req, reply) => {
     const q = req.params as { s: string; i: string }, x = await scribbeln(q.s, q.i);
     if (!x) return reply.code(404).send({ fehler: 'Dieser Link gilt nicht (mehr)' });
@@ -291,6 +314,20 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
       const fotos = k?.fotos?.length ? `<h3>Fotos</h3><div class="dateien">${k.fotos.map((f) => `<div class="datei"><div class="bild"><img src="/partner/${s}/foto/${sicher(f.id)}" alt="" loading="lazy"></div>${f.text ? `<b>${sicher(f.text)}</b>` : ''}</div>`).join('')}</div>` : '';
       return antwort(reply, 200, seite(`${was} ${g.projektName}`, `${kopf}<main><h2>${sicher(k?.titel || was)}</h2>${k?.unter ? `<p>${sicher(k.unter)}</p>` : ''}
         ${k?.tabellen.length ? k.tabellen.map(tab).join('') : fotos ? '' : '<p>Nichts freigegeben.</p>'}${fotos}<p class="h">Stand vom ${datum(String(g.f.erstellt ?? '').slice(0, 10))} – spätere Änderungen sind hier nicht enthalten.</p>${buero}</main>`));
+    }
+    if (g.f.inhalt === 'gebaeude') {   // Gebäude: die Geschosse und die 3D-Ansicht (eigene kleine Seite, wie das Einzeichnen)
+      const v = await gebaeudeVersion(db, g);
+      const gs = v ? (await db.query('select id, name, ebene, hoehe, flaeche from o_geschoss where version = $1 and not geloescht order by ebene', [v.id])).rows as { id: string; name: string | null; ebene: number | null; hoehe: number | null; flaeche: number | null }[] : [];
+      const rs = v ? (await db.query('select r.geschoss, r.nummer, r.name, r.flaeche from o_raum r where r.version = $1 and not r.geloescht', [v.id])).rows as { geschoss: string | null; nummer: string | null; name: string | null; flaeche: number | null }[] : [];
+      const zahl = (x: number | null, e: string) => (x == null ? '' : `${Number(x).toLocaleString('de-DE', { maximumFractionDigits: 2 })} ${e}`);
+      const da = !!v && existsSync(netzDatei(v.id));
+      return antwort(reply, 200, seite(`Gebäude ${g.projektName}`, `${kopf}<main><h2>Gebäude${v?.name ? ` <small>· ${sicher(v.name)}</small>` : ''}</h2>
+        ${!v ? '<p>Noch kein Gebäudemodell.</p>' : da ? `<p><a class="knopf" href="/partner/${s}/gebaeude">3D-Ansicht öffnen</a></p>` : '<p>Die 3D-Ansicht entsteht aus dem Plan des Büros – sie ist noch nicht da.</p>'}
+        ${gs.length ? `<h3>Geschosse</h3><table class="kosten"><thead><tr><th>Geschoss</th><th class="r">Höhe</th><th class="r">Fläche</th></tr></thead><tbody>${gs.map((x) => `<tr><td>${sicher(x.name ?? '')}</td><td class="r">${zahl(x.hoehe, 'm')}</td><td class="r">${zahl(x.flaeche, 'm²')}</td></tr>`).join('')}</tbody></table>` : ''}
+        ${rs.length ? `<h3>Räume</h3><table class="kosten"><thead><tr><th>Geschoss</th><th>Nr.</th><th>Raum</th><th class="r">Fläche</th></tr></thead><tbody>${[...rs]
+          .sort((a, b) => (gs.findIndex((x) => x.id === a.geschoss) - gs.findIndex((x) => x.id === b.geschoss)) || String(a.nummer ?? '').localeCompare(String(b.nummer ?? ''), 'de', { numeric: true }))
+          .map((x) => `<tr><td>${sicher(gs.find((y) => y.id === x.geschoss)?.name ?? '')}</td><td>${sicher(x.nummer ?? '')}</td><td>${sicher(x.name ?? '')}</td><td class="r">${zahl(x.flaeche, 'm²')}</td></tr>`).join('')}</tbody></table>` : ''}
+        ${g.f.art === 'fest' ? `<p class="h">Fester Stand vom ${datum(String(g.f.erstellt ?? '').slice(0, 10))} – spätere Versionen sind hier nicht enthalten.</p>` : ''}${buero}</main>`));
     }
     if (g.f.inhalt !== 'bauzeitenplan') {   // Pläne, Dokumente und Fotos: die freigegebenen Dateien aus dem Projektordner
       const L = freigabeDateien(g.f);

@@ -25,6 +25,9 @@ export type FreigebenAuftrag = {
   teile?: { id: string; titel: string }[];   // was die Bauherr:in sehen soll (Tagesbericht: Wetter, Notizen, Fotos …) – alle vorgewählt
   stand: (teile: string[]) => Tabellenstand; // Kosten: Zusammenfassung und DIN 276 wie im Ausdruck; Tagesbericht: die gewählten Teile
 } | {
+  projekt: string; inhalt: 'gebaeude'; titel: string;
+  version: string;                 // Gebäudemodell (Version) für einen festen Stand – mitlaufend zeigt immer die gültige; wie im bisherigen Bauherrenportal „Gebäude“
+} | {
   projekt: string; inhalt: 'dokumente' | 'plaene'; titel: string;
   dateien: FreigabeDatei[];        // vorgewählte Dateien im Projektordner (weitere lassen sich dazunehmen)
 };
@@ -38,7 +41,7 @@ const plus = (monate: number) => { const d = new Date(); d.setMonth(d.getMonth()
 /** Einen Link per Mail schicken – über den einen Mail-Dialog (zentrale Versandstelle). */
 export const freigabeSenden = (f: { werte: Record<string, Wert> }, titel: string, projekt: string, freie: string[] = []) => mailSchreiben({ titel: `${titel} senden`, projekt, ids: f.werte.kontakt ? [String(f.werte.kontakt)] : [], freie,
   betreff: `${titel} ${verweisname('projekt', projekt)}`,
-  text: `{anrede}\n\nüber diesen Link sehen Sie ${f.werte.inhalt === 'kosten' || f.werte.inhalt === 'tagesbericht' ? `${f.werte.inhalt === 'kosten' ? 'die' : 'den'} ${titel} im Stand vom ${datum(f.werte.erstellt)} – ohne Anmeldung` : f.werte.inhalt === 'bauzeitenplan' ? `den ${titel} – ohne Anmeldung, ${f.werte.art === 'fest' ? 'im Stand vom ' + datum(f.werte.erstellt) : 'immer im aktuellen Stand'}` : `${f.werte.inhalt === 'plaene' ? 'die Pläne – ohne Anmeldung, zum Ansehen und Einzeichnen' : 'die Dokumente und Fotos – ohne Anmeldung, zum Ansehen und Herunterladen'}`}${f.werte.gueltig_bis ? `, gültig bis ${datum(f.werte.gueltig_bis)}` : ''}:\n\n${partnerLink(String(f.werte.schluessel))}\n\nMit freundlichen Grüßen\n${String(sicht.buero?.[BUERO_ID]?.werte.name ?? '')}` });
+  text: `{anrede}\n\nüber diesen Link sehen Sie ${f.werte.inhalt === 'kosten' || f.werte.inhalt === 'tagesbericht' ? `${f.werte.inhalt === 'kosten' ? 'die' : 'den'} ${titel} im Stand vom ${datum(f.werte.erstellt)} – ohne Anmeldung` : f.werte.inhalt === 'bauzeitenplan' || f.werte.inhalt === 'gebaeude' ? `${f.werte.inhalt === 'gebaeude' ? 'das Gebäude als 3D-Ansicht' : `den ${titel}`} – ohne Anmeldung, ${f.werte.art === 'fest' ? 'im Stand vom ' + datum(f.werte.erstellt) : 'immer im aktuellen Stand'}` : `${f.werte.inhalt === 'plaene' ? 'die Pläne – ohne Anmeldung, zum Ansehen und Einzeichnen' : 'die Dokumente und Fotos – ohne Anmeldung, zum Ansehen und Herunterladen'}`}${f.werte.gueltig_bis ? `, gültig bis ${datum(f.werte.gueltig_bis)}` : ''}:\n\n${partnerLink(String(f.werte.schluessel))}\n\nMit freundlichen Grüßen\n${String(sicht.buero?.[BUERO_ID]?.werte.name ?? '')}` });
 /** Einen Link zum Einzeichnen in Dateien anlegen (derselbe Befehl wie in „Freigeben“) – gibt seine Werte zurück. */
 export function planLinkAnlegen(q: { projekt: string; wer: string; kontakt: string | null; dateien: FreigabeDatei[]; bis: string }): Record<string, Wert> {
   const werte: Record<string, Wert> = { projekt: q.projekt, name: q.wer, kontakt: q.kontakt, inhalt: 'plaene', ziel: JSON.stringify(q.dateien), stand: null, optionen: null,
@@ -58,24 +61,25 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
   const [o, setO] = createSignal<Freigabeoptionen>({ ...OPTIONEN_AB_WERK });
   const plan = a.inhalt === 'bauzeitenplan' ? a : null;
   const kosten = a.inhalt === 'kosten' || a.inhalt === 'tagesbericht' ? a : null;   // immer ein fester Stand
+  const geb = a.inhalt === 'gebaeude' ? a : null;   // mitlaufend oder fest wie der Bauzeitenplan
   const [teile, setTeile] = createSignal<string[]>(kosten?.teile?.map((t) => t.id) ?? []);
   const [dateien, setDateien] = createSignal<FreigabeDatei[]>(a.inhalt === 'dokumente' || a.inhalt === 'plaene' ? a.dateien : []), [ordner, setOrdner] = createSignal(false);
   // wie im bisherigen Bauherrenportal: an das Büro schreiben und Dateien schicken – je Link, Vorgabe aus
   const [nachrichten, setNachrichten] = createSignal(false), [hochladen, setHochladen] = createSignal(false);
   const [einzeichnen, setEinzeichnen] = createSignal(a.inhalt === 'plaene');   // Pläne zum Scribbeln: PDFs mit Zeichenebene für die Partner:in
-  const inhalt = () => (plan ? 'bauzeitenplan' : kosten ? kosten.inhalt : einzeichnen() ? 'plaene' : 'dokumente');
+  const inhalt = () => (plan ? 'bauzeitenplan' : geb ? 'gebaeude' : kosten ? kosten.inhalt : einzeichnen() ? 'plaene' : 'dokumente');
   const schreiben = () => darf('freigabe', 'schreiben');
-  const liste = () => lebende('freigabe').filter((f) => f.werte.projekt === a.projekt && (plan ? f.werte.inhalt === 'bauzeitenplan' : kosten ? f.werte.inhalt === kosten.inhalt && f.werte.ziel === kosten.version : f.werte.inhalt === 'dokumente' || f.werte.inhalt === 'plaene')).sort((x, y) => String(y.werte.erstellt ?? '').localeCompare(String(x.werte.erstellt ?? '')));
+  const liste = () => lebende('freigabe').filter((f) => f.werte.projekt === a.projekt && (plan ? f.werte.inhalt === 'bauzeitenplan' : geb ? f.werte.inhalt === 'gebaeude' : kosten ? f.werte.inhalt === kosten.inhalt && f.werte.ziel === kosten.version : f.werte.inhalt === 'dokumente' || f.werte.inhalt === 'plaene')).sort((x, y) => String(y.werte.erstellt ?? '').localeCompare(String(x.werte.erstellt ?? '')));
   const anlegen = () => {
     const wer = (kontakt() ? verweisname('kontakt', kontakt()!) : '') || name().trim();
     if (!wer) { hinweis('Bitte wählen oder eintragen, für wen der Link ist.', { art: 'fehler' }); return; }
-    if (!plan && !kosten && !dateien().length) { hinweis('Bitte mindestens eine Datei wählen.', { art: 'fehler' }); return; }
+    if (!plan && !geb && !kosten && !dateien().length) { hinweis('Bitte mindestens eine Datei wählen.', { art: 'fehler' }); return; }
     if (kosten?.teile && !teile().length) { hinweis('Bitte mindestens einen Teil wählen.', { art: 'fehler' }); return; }
-    const fest = !!plan && art() === 'fest';
+    const fest = (!!plan || !!geb) && art() === 'fest';
     ausfuehren({ objekt: 'freigabe', art: 'anlegen', objektId: neueKennung(), werte: {
-      projekt: a.projekt, name: wer, kontakt: kontakt(), inhalt: inhalt(), ...(plan ? { art: art() } : kosten ? { art: 'fest' } : {}),
-      ziel: plan ? (fest ? plan.version : null) : kosten ? kosten.version : JSON.stringify(dateien()),
-      stand: fest ? JSON.stringify(plan.stand()) : kosten ? JSON.stringify(kosten.stand(teile())) : null, optionen: plan ? JSON.stringify(o()) : null, gueltig_bis: bis() || null, zurueckgezogen: false,
+      projekt: a.projekt, name: wer, kontakt: kontakt(), inhalt: inhalt(), ...(plan || geb ? { art: art() } : kosten ? { art: 'fest' } : {}),
+      ziel: plan ? (fest ? plan.version : null) : geb ? (fest ? geb.version : null) : kosten ? kosten.version : JSON.stringify(dateien()),
+      stand: fest && plan ? JSON.stringify(plan.stand()) : kosten ? JSON.stringify(kosten.stand(teile())) : null, optionen: plan ? JSON.stringify(o()) : null, gueltig_bis: bis() || null, zurueckgezogen: false,
       nachrichten: nachrichten(), hochladen: hochladen(), schluessel: neuerSchluessel(), erstellt: new Date().toISOString() } }, `Freigabe für ${wer}`);
     setKontakt(null); setName('');
     hinweis(`Link für ${wer} angelegt – jetzt kopieren oder senden.`);
@@ -85,7 +89,7 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
   return (
     <Dialog titel={`${a.titel} freigeben`} breit onAbbrechen={p.onZu} knoepfe={<button type="button" class="knopf" onClick={p.onZu}>Schließen</button>}>
       <div class="freigeben">
-        <p class="still-text klein-text">Ein persönlicher Link je Person über das Partnerportal – ohne Anmeldung, zum Ansehen{plan || kosten ? '' : ' und Herunterladen'}, mit Ablaufdatum und jederzeit zurückziehbar. Auf Wunsch schreibt die Person dort an das Büro oder schickt Dateien – das kommt als To-do bei dir an, Dateien liegen im Projektordner unter „Partnerportal“.</p>
+        <p class="still-text klein-text">Ein persönlicher Link je Person über das Partnerportal – ohne Anmeldung, zum Ansehen{plan || geb || kosten ? '' : ' und Herunterladen'}, mit Ablaufdatum und jederzeit zurückziehbar. Auf Wunsch schreibt die Person dort an das Büro oder schickt Dateien – das kommt als To-do bei dir an, Dateien liegen im Projektordner unter „Partnerportal“.</p>
         <Show when={schreiben()}>
           <fieldset class="freigeben-neu"><legend>Neuer Link</legend>
             <div class="raster">
@@ -95,9 +99,11 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
                 wert={bis()} onWert={(w) => setBis(w ? String(w) : '')} />
               <FeldEingabe feld={{ name: 'nachrichten', titel: 'Darf Nachrichten an das Büro schreiben', art: 'ja_nein' }} wert={nachrichten()} onWert={(w) => setNachrichten(!!w)} />
               <FeldEingabe feld={{ name: 'hochladen', titel: 'Darf Dateien schicken (PDF, Fotos, Word, Excel)', art: 'ja_nein' }} wert={hochladen()} onWert={(w) => setHochladen(!!w)} />
-              <Show when={plan}>{(pl) => <>
+              <Show when={plan || geb}>
                 <FeldEingabe feld={{ name: 'art', titel: 'Stand', art: 'auswahl', optionen: [{ wert: 'mitlaufend', titel: 'mitlaufend' }, { wert: 'fest', titel: 'fester Stand' }] }}
                   wert={art()} onWert={(w) => setArt(w === 'fest' ? 'fest' : 'mitlaufend')} />
+              </Show>
+              <Show when={plan}>{(pl) => <>
                 <FeldEingabe feld={{ name: 'fortschritt', titel: 'Fortschritt zeigen', art: 'ja_nein' }} wert={o().fortschritt} onWert={(w) => setO({ ...o(), fortschritt: !!w })} />
                 <FeldEingabe feld={{ name: 'meilensteine', titel: 'Meilensteine zeigen', art: 'ja_nein' }} wert={o().meilensteine} onWert={(w) => setO({ ...o(), meilensteine: !!w })} />
                 <Show when={pl().gewerke.length}>
@@ -111,7 +117,7 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
                 <For each={T()}>{(t) => <label class="druck-haken"><input type="checkbox" checked={teile().includes(t.id)} onChange={(e) => setTeile(e.currentTarget.checked ? [...teile(), t.id] : teile().filter((x) => x !== t.id))} /> {t.titel}</label>}</For>
               </div>}</Show>
               <p class="still-text klein-text">Fester Stand: zeigt {kosten!.inhalt === 'kosten' ? 'die Kostenermittlung, wie sie jetzt ist – Zusammenfassung und Kosten nach DIN 276' : 'den Bericht, wie er jetzt ist – nur die angehakten Teile'}. Spätere Änderungen sieht die Bauherr:in erst mit einem neuen Link.</p></>}>
-            <Show when={plan} fallback={<div class="freigabe-dateien">
+            <Show when={plan || geb} fallback={<div class="freigabe-dateien">
               <For each={dateien()}>{(d, i) => <div class="mail-datei"><span>{d.name} <small class="still-text">{d.pfad.includes('/') ? d.pfad.slice(0, d.pfad.lastIndexOf('/')) : ''}</small></span>
                 <button type="button" class="knopf klein still" aria-label={`${d.name} herausnehmen`} onClick={() => setDateien((l) => l.filter((_, j) => j !== i()))}>✕</button></div>}</For>
               <div class="knopf-reihe"><button type="button" class="knopf klein" onClick={() => setOrdner(true)}>Weitere aus dem Projektordner …</button></div>
@@ -119,7 +125,7 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
               <Show when={ordner()}><OrdnerFenster start="" datei={{ projekt: a.projekt, onDatei: (pfad) => { setOrdner(false); if (!dateien().some((x) => x.pfad === pfad)) setDateien((l) => [...l, { pfad, name: pfad.split('/').pop()! }]); } }}
                 onWahl={() => setOrdner(false)} onZu={() => setOrdner(false)} /></Show>
             </div>}>
-              <p class="still-text klein-text">{art() === 'fest' ? 'Fester Stand: zeigt genau den Plan von jetzt – spätere Änderungen sieht die Partner:in nicht.' : 'Mitlaufend: zeigt immer die gültige Version im aktuellen Stand.'}</p>
+              <p class="still-text klein-text">{art() === 'fest' ? (geb ? 'Fester Stand: zeigt genau diese Version des Gebäudemodells – spätere Versionen sieht die Partner:in nicht.' : 'Fester Stand: zeigt genau den Plan von jetzt – spätere Änderungen sieht die Partner:in nicht.') : 'Mitlaufend: zeigt immer die gültige Version im aktuellen Stand.'}</p>
             </Show>
             </Show>
             <div class="knopf-reihe"><button type="button" class="knopf haupt" onClick={anlegen}>Link anlegen</button></div>
@@ -131,7 +137,7 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
             const aus = () => f.werte.zurueckgezogen === true || (!!f.werte.gueltig_bis && String(f.werte.gueltig_bis).slice(0, 10) < heuteIso());
             return <div class="freigabe-link" classList={{ aus: aus() }}>
               <div class="freigabe-kopf"><b>{String(f.werte.name ?? '')}</b>
-                <span class="pille">{kosten ? `Stand ${datum(f.werte.erstellt)}` : plan ? (f.werte.art === 'fest' ? `fest · ${datum(f.werte.erstellt)}` : 'mitlaufend') : `${freigabeDateien(f.werte).length} Dateien${f.werte.inhalt === 'plaene' ? ' · zum Einzeichnen' : ''}`}</span>
+                <span class="pille">{kosten ? `Stand ${datum(f.werte.erstellt)}` : plan || geb ? (f.werte.art === 'fest' ? `fest · ${datum(f.werte.erstellt)}` : 'mitlaufend') : `${freigabeDateien(f.werte).length} Dateien${f.werte.inhalt === 'plaene' ? ' · zum Einzeichnen' : ''}`}</span>
                 <span class="still-text klein-text">{f.werte.zurueckgezogen === true ? 'zurückgezogen' : aus() ? `abgelaufen am ${datum(f.werte.gueltig_bis)}` : f.werte.gueltig_bis ? `gültig bis ${datum(f.werte.gueltig_bis)}` : 'ohne Ablauf'}
                   {f.werte.geoeffnet ? ` · zuletzt geöffnet ${datum(f.werte.geoeffnet)}` : ' · noch nicht geöffnet'}
                   {[f.werte.nachrichten === true ? 'schreibt' : '', f.werte.hochladen === true ? 'schickt Dateien' : ''].filter(Boolean).map((x) => ` · ${x}`).join('')}</span></div>

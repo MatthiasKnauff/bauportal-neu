@@ -13,7 +13,9 @@ import type { Modulregister } from '../kern/modul';
 import { SYSTEM, alsBenutzer, type Db } from './db';
 import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
 
-const datei = (version: string) => path.join(process.env.DATEN_PFAD ?? '/data', 'netz', `${version}.json.gz`);
+/** Wo das gepackte Netz einer Version liegt (auch für das Partnerportal) */
+export const netzDatei = (version: string) => path.join(process.env.DATEN_PFAD ?? '/data', 'netz', `${version}.json.gz`);
+const datei = netzDatei;
 
 /** Startet die Rechnung im IFC-Dienst; liefert das gepackte Netz oder null (ohne Fehler: die 3D-Ansicht fehlt dann nur). */
 export async function netzRechnen(ifc: Buffer): Promise<Buffer | null> {

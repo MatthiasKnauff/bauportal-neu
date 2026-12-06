@@ -130,6 +130,7 @@ import { heuteIso, datumText } from '../kern/datum';
 import { holenText, merkenText } from './unterbau/speicher';
 import { langtextMenue } from './textergaenzung';
 import { AblageVerbindung, Angemeldet, Darstellung, KontoAnmeldung, MeinKonto, m365Holen } from './verwaltungsseiten';
+import { freigeben } from './freigaben';
 
 const rolle = (id: unknown) => sicht.rolle?.[String(id ?? '')]?.werte;
 
@@ -455,8 +456,11 @@ const ANPASSUNG: Record<string, Anpassung> = {
   },
   // Gebäudemodell: in jeder seiner Ansichten lässt sich der Assistent starten und eine IFC-Datei einlesen
   ...Object.fromEntries(['bauteil', 'raum', 'geschoss', 'gebaeude'].map((o) => [o, {
-    knoepfe: (z) => (darf('bauteil', 'schreiben') ? [{ titel: 'Assistent', zeichen: 'assistent', gruppe: 'Planen', tun: () => assistentStarten(String(z.projekt), String(z.version)) }, { titel: 'IFC einlesen', zeichen: 'datei_hoch', gruppe: 'Planen', tun: () => ifcEinlesen(String(z.projekt), String(z.version)) },
+    knoepfe: (z) => [...(darf('bauteil', 'schreiben') ? [{ titel: 'Assistent', zeichen: 'assistent', gruppe: 'Planen', tun: () => assistentStarten(String(z.projekt), String(z.version)) }, { titel: 'IFC einlesen', zeichen: 'datei_hoch', gruppe: 'Planen', tun: () => ifcEinlesen(String(z.projekt), String(z.version)) },
       ...(o === 'raum' ? [{ titel: 'Raumbuch: Vorschläge', zeichen: 'assistent', gruppe: 'Planen', tun: () => void raumbuchVorschlaege(String(z.projekt), String(z.version)) }] : [])] : []),
+      // wie im bisherigen Bauherrenportal „Gebäude“: Geschosse, Räume und 3D über einen Link im Partnerportal
+      ...(darf('freigabe', 'schreiben') && z.projekt && z.version ? [{ titel: 'Freigeben', zeichen: 'senden', gruppe: 'Ausgabe', rechts: true,
+        tun: () => freigeben({ projekt: String(z.projekt), inhalt: 'gebaeude', titel: 'Gebäude', version: String(z.version) }) }] : [])],
     // derselbe Reiter „Planung“ wie im Bauzeitenplan (statt eigener Schritte): die Angaben zum Gebäude dieser Version, mit dem gültigen Bauzeitenplan auch Leistungen und Baubeginn
     detailsReiter: (m) => ({ reiter: [{ titel: 'Planung', inhalt: () => <Planung projekt={String(m.fest().projekt ?? '')} gebaeudeVersion={String(m.fest().version ?? '')}
       version={lebende('version').find((v) => v.werte.projekt === m.fest().projekt && v.werte.bereich === 'bauzeitenplan' && v.werte.gueltig)?.id} /> }], wahl: planungsReiter, onWahl: setPlanungsReiter }),

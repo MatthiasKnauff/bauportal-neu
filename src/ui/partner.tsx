@@ -1,4 +1,4 @@
-// Partnerportal – Pläne zum Scribbeln (Stufe 3): eigene kleine Seite ohne Anmeldung (/partner/<Schlüssel>/skizze/<Nr.>). Dieselben
+// Partnerportal – Pläne zum Scribbeln (Stufe 3) und das Gebäude in 3D (/partner/<Schlüssel>/gebaeude): eigene kleine Seite ohne Anmeldung (/partner/<Schlüssel>/skizze/<Nr.>). Dieselben
 // Bausteine wie im Bauportal – PDF-Ansicht, Zeichenebene, Werkzeug (mit der Stellschraube „ablage“) –, aber kein Abgleich, keine
 // Sitzung: Striche kommen über die Wege des Links (server/partner.ts) und tragen die Freigabe als Absender. Die Striche des Büros
 // sind zu sehen; löschen lassen sich nur die eigenen. Alle paar Sekunden kommt der neue Stand.
@@ -7,6 +7,7 @@ import { Show, createResource, createSignal, onCleanup, onMount } from 'solid-js
 import './stil.css';
 import { angeheftet, type Strich } from '../kern/skizze';
 import { PdfAnsicht } from './baukasten/pdfansicht';
+import { Ansicht3d, type Netz } from './baukasten/ansicht3d';
 import { Skizzenebene, Skizzenwerkzeug, WERKZEUG_AB_WERK, auswahl, nachStrich, type Strichablage } from './baukasten/skizze';
 
 type Gelesen = { name: string; wer: string; striche: { id: string; eigen: boolean; werte: Record<string, unknown> }[] };
@@ -45,4 +46,18 @@ function Partnerplan() {
     </div>
   );
 }
-render(() => <Partnerplan />, document.getElementById('partner')!);
+/** Gebäude in 3D (wie im bisherigen Bauherrenportal): das Netz der freigegebenen Version – drehen, Geschosse ausblenden, nur ansehen. */
+function Partnergebaeude() {
+  const [netz] = createResource(async () => { const r = await fetch(`${basis}/netz`); if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { fehler?: string }).fehler ?? 'Dieser Link gilt nicht (mehr).'); return (await r.json()) as Netz; });
+  const [gewaehlt, setGewaehlt] = createSignal(new Set<string>());
+  return (
+    <div class="partner-plan">
+      <header class="partner-kopf"><a class="knopf klein" href={basis}>‹ Zurück</a><b>Gebäude</b><span class="still-text klein-text">Ziehen dreht, das Mausrad zoomt</span></header>
+      <div class="partner-flaeche"><div class="partner-3d">
+        <Show when={netz()} fallback={<p class="still-text">{netz.error ? (netz.error as Error).message : '3D-Ansicht wird geladen …'}</p>}>{(n) =>
+          <Ansicht3d netz={n()} faerbungen={[]} gewaehlt={gewaehlt} onWahl={(k) => setGewaehlt(new Set(k ? [k] : []))} />}</Show>
+      </div></div>
+    </div>
+  );
+}
+render(() => (location.pathname.split('/')[3] === 'gebaeude' ? <Partnergebaeude /> : <Partnerplan />), document.getElementById('partner')!);
