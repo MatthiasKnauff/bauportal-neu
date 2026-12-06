@@ -43,7 +43,10 @@ export function lvZahlen(lvId: string): LvZahlen {
 export function gaebX86Ausgeben(lv: Zeile): void {
   const projekt = sicht.projekt?.[String(lv.werte.projekt)]?.werte;
   const weg = new Set(lebende('nachtrag').filter((n) => n.werte.lv === lv.id && n.werte.stand === 'abgelehnt').map((n) => n.id));
-  const x = lvAlsX86(lv.werte, allePositionenVon(lv.id).filter((q) => !weg.has(String(q.werte.nachtrag ?? ''))), [projekt?.nummer, projekt?.name].filter(Boolean).join(' '), epVon(lv.id));
+  // die Angaben der beauftragten Firma (Fabrikat, Typ …) stehen im Auftrag (wie bisher geplant: X86 mit den Bietertextergänzungen)
+  const auftrag = angeboteVon(lv.id).find((a) => a.werte.beauftragt === true), P = auftrag ? preiseVon([auftrag]) : undefined;
+  const x = lvAlsX86(lv.werte, allePositionenVon(lv.id).filter((q) => !weg.has(String(q.werte.nachtrag ?? ''))), [projekt?.nummer, projekt?.name].filter(Boolean).join(' '), epVon(lv.id),
+    auftrag ? (q) => { const a = P!.get(`${auftrag.id}:${q.id}`)?.werte.angaben; return a == null ? undefined : String(a); } : undefined);
   herunterladen(x.xml, x.name, 'application/xml');
 }
 /** Das LV als GAEB-Datei herunterladen: X83 Angebotsaufforderung (ohne Preise). */

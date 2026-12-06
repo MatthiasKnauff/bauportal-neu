@@ -18,3 +18,11 @@ export function fehlendeAngaben(pos: { id: string; oz: string; langtext: string 
 
 /** Für die Liste (Fuß des Preisspiegels, Nachfordern): „01.0010 Fabrikat, Typ · 01.0020 Hersteller“ */
 export const fehlendeText = (l: FehlendeAngabe[]): string => l.map((x) => `${x.oz} ${x.fragen.join(', ')}`).join(' · ');
+
+/** Die Antworten der Bieter:in je Bietertextergänzung des Langtexts (in ihrer Reihenfolge) aus „Frage: Antwort; …“ (so liest der X84-Import
+ *  sie, „Angeboten“ unter der Frage davor) – für den Auftrag (X86): die beauftragte Firma steht mit ihren Angaben darin. */
+export function antwortenAus(langtext: string, angaben: string | undefined): string[] {
+  const a = new Map<string, string>();
+  for (const teil of String(angaben ?? '').split(/;\s*/)) { const i = teil.indexOf(':'); if (i > 0) a.set(teil.slice(0, i).trim().toLowerCase(), teil.slice(i + 1).trim()); }
+  return ergaenzungen(langtext).filter((e) => e.art === 'bieter').map((e) => a.get(e.frage.trim().toLowerCase()) ?? '');
+}
