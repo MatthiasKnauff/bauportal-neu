@@ -108,7 +108,7 @@ export const zeitPerson: ObjektModell = {
     { name: 'saldo_start', titel: 'Startsaldo in Stunden', art: 'zahl', kartenBreite: 2, gruppe: 'Zeitkonto' },
     { name: 'ab', titel: 'Zeiterfassung ab', art: 'datum', inListe: true, gruppe: 'Zeitkonto' },
     { name: 'aus', titel: 'Keine Zeiterfassung (z. B. Externe)', art: 'ja_nein', inListe: true, gruppe: 'Zeitkonto' },
-    { name: 'satz', titel: 'Stundensatz (€; leer: der des Büros)', art: 'zahl', gruppe: 'Honorar' },   // wie bisher: Kosten der Zeiten im Honorar
+    { name: 'satz', titel: 'Stundensatz (€; aus dem Gehalt, wenn eins in Personal steht; leer: der des Büros)', art: 'zahl', gruppe: 'Honorar' },   // wie bisher: Kosten der Zeiten im Honorar
   ],
 };
 /** Einstellungen des Büros (wie bisher Verwaltung → Zeiten): Takt, Pause, Arbeitszeit je Wochentag. */

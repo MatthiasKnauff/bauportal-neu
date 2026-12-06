@@ -7,6 +7,18 @@ import type { ObjektModell } from '../../kern/modell';
 import type { Ausdruck } from '../../kern/druck';
 import { NUR_BUEROLEITUNG } from '../../kern/rechte';
 
+/** Einstellungen der App (wie bisher Verwaltung → Einstellungen → Personal): woraus der Kostensatz je Stunde aus dem Gehalt rechnet
+ *  (module/personal/kostensatz.ts) – leere Felder gelten wie ab Werk (21 %, 5 %, 10 Tage). */
+export const PERSONAL_EINSTELLUNG_ID = '00000000-0000-4000-8000-0000000a5e11';
+export const personalEinstellung: ObjektModell = {
+  name: 'personal_einstellung', titel: 'Einstellungen Personal', titelMehrzahl: 'Einstellungen Personal', anzeigeFeld: 'ag_pct', einzeln: PERSONAL_EINSTELLUNG_ID, rechte: NUR_BUEROLEITUNG,
+  felder: [
+    { name: 'ag_pct', titel: 'Arbeitgeberanteil (Sozialversicherung, Umlagen …) in % (leer: 21)', art: 'zahl', gruppe: 'Kostensatz aus dem Gehalt' },
+    { name: 'ausfall_pct', titel: 'Ausfall (Krankheit, Fortbildung, Büroarbeit ohne Projekt) in % (leer: 5)', art: 'zahl', gruppe: 'Kostensatz aus dem Gehalt' },
+    { name: 'feiertage', titel: 'Feiertage im Jahr (leer: 10)', art: 'zahl', gruppe: 'Kostensatz aus dem Gehalt' },
+  ],
+};
+
 export const VERTRAGSARTEN = ['unbefristet', 'befristet', 'Minijob', 'Werkstudent:in', 'Ausbildung', 'Praktikum', 'freie Mitarbeit'];
 /** Angaben, die nie in einem Eintrag stehen – verschlüsselt, verdeckt, Aufdecken protokolliert. */
 export const GEHEIM: [string, string][] = [['steuer_id', 'Steuer-ID'], ['sv_nr', 'Sozialversicherungsnummer'], ['iban', 'IBAN']];
@@ -116,7 +128,7 @@ export const personalModul: Beipackzettel = {
   beschreibung: 'Mitarbeiter:innen und Personalakte – Vertrag, Person, Vergütung (Steuer-ID, SV-Nummer, IBAN verdeckt), Fristen mit Erinnerung.',
   braucht: ['verwaltung', 'zeiten'],
   handy: 'ansicht',   // wie bisher (Handyansicht je App, 22.11.2026): ansehen und kleine Handgriffe
-  objekte: [personalPerson, personalFrist],
+  objekte: [personalPerson, personalFrist, personalEinstellung],
   ausdrucke: [einwilligungAusdruck],
   ansichten: [
     { id: 'personen', titel: 'Mitarbeiter:innen', abschnitt: 'Personal', zeichen: 'personen', objekt: 'personal_person',

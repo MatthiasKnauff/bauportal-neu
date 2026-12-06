@@ -13,6 +13,7 @@ import { skizzeRouten } from './skizze';
 import { honorarRouten } from './honorar';
 import { teamRegelAnmelden } from './teams';
 import { zutunRegelAnmelden } from './zutun';
+import { kostensatzAnmelden } from './kostensatz';
 import { offenMeldenStarten } from './offenmelden';
 import { widgetRouten } from './widget';
 import { personalRegelAnmelden, personalRouten } from './personal';
@@ -120,6 +121,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   personalRegelAnmelden();
   teamRegelAnmelden();
   zutunRegelAnmelden();
+  kostensatzAnmelden();
 
   // ---------- Live-Strom: neue Befehle gehen an alle verbundenen Geräte ----------
   interface Geraet { r: ServerResponse; wer: anm.Benutzer; pos: number }

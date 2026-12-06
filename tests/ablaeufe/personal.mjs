@@ -52,5 +52,15 @@ await a.goto(B + '/?app=personal&ansicht=abwesenheiten'); const M = a.locator('.
   ok(await krank() === 0, 'Rückgängig: wieder ausgetragen'); }
 await a.goto(B + '/?app=personal&ansicht=antraege'); await a.waitForTimeout(1200);
 ok(/Offen/.test(await a.locator('.platz-mitte').innerText()), 'Überblick → Urlaubsanträge');
+// Kostensatz aus dem Gehalt (wie bisher): Gehalt oder Arbeitszeit geändert → Stundensatz im Arbeitszeitmodell nachgezogen
+{ let zp = (await S()).zeit_person.find((x) => !x.geloescht && x.werte.benutzer === mk.id);
+  if (!zp) { await bef([{ objekt: 'zeit_person', art: 'anlegen', objektId: crypto.randomUUID(), werte: { benutzer: mk.id, soll_woche: 40, tage: '0,1,2,3,4', urlaub: 30 } }]); }
+  else await bef([{ objekt: 'zeit_person', art: 'aendern', objektId: zp.id, werte: { soll_woche: 40, tage: '0,1,2,3,4', urlaub: 30 } }]);
+  await bef([{ objekt: 'personal_person', art: 'aendern', objektId: pid, werte: { gehalt: 3800 } }]);
+  zp = (await S()).zeit_person.find((x) => !x.geloescht && x.werte.benutzer === mk.id);
+  ok(Number(zp?.werte.satz) === 33, `Gehalt 3800 €, 40 h, 30 Tage Urlaub → Stundensatz 33,00 € (${zp?.werte.satz})`);
+  await bef([{ objekt: 'personal_einstellung', art: 'aendern', objektId: '00000000-0000-4000-8000-0000000a5e11', werte: { ag_pct: 0, ausfall_pct: 0, feiertage: 0 } }]);
+  zp = (await S()).zeit_person.find((x) => !x.geloescht && x.werte.benutzer === mk.id);
+  ok(Number(zp?.werte.satz) === Math.round(45600 / 1840 * 100) / 100, `Einstellungen Personal geändert → neu gerechnet (${zp?.werte.satz})`); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();
