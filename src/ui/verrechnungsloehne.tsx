@@ -8,8 +8,8 @@ import { Dialog } from './baukasten/dialog';
 import { ausfuehren } from './unterbau/abgleich';
 import { darf, ruf } from './unterbau/api';
 import { loehne } from './umrechnung';
+import { geld } from '../kern/werttext';
 
-const geld = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const zahl = (t: string) => { const n = Number(t.replace(/\./g, '').replace(',', '.')); return Number.isFinite(n) && n > 0 ? n : null; };
 
 export function VerrechnungsloehneKnopf() {

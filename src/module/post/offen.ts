@@ -3,7 +3,7 @@
 // Rechnungen in Prüfung (Frist VOB/B § 16), Nachträge ohne Entscheidung, Wiki-Einträge zu prüfen, fällige Erinnerungen. Post & Vorgänge zeigt die ganze Liste, die Startseite die nächsten Punkte daraus.
 // Reine Rechnung – im Browser und in den Tests gleich.
 import { personenVon } from '../../kern/personen';
-import { datumPlus, datumText } from '../../kern/datum';
+import { datumText, plusTage } from '../../kern/datum';
 import { EINWILLIGUNG_ROT_NACH } from '../personal/beipackzettel';
 import type { Werte } from '../../kern/modell';
 import { RUEGE_AB } from '../bautagebuch/soll';
@@ -77,7 +77,6 @@ export interface OffenQuellen {
 
 const plus = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv'); };
 /** Arbeitstage (Mo–Fr) nach „von“ bis einschließlich „bis“. */
-const plusTage = (iso: string, n: number) => datumPlus(iso.slice(0, 10), { tage: n });
 export function arbeitstageZwischen(von: string, bis: string): number {
   let n = 0;
   for (let d = plus(von, 1); d <= bis; d = plus(d, 1)) { const t = new Date(`${d}T12:00:00`).getDay(); if (t !== 0 && t !== 6) n++; }

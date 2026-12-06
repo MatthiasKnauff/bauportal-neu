@@ -67,6 +67,12 @@ export function tabellenText(text: string): string[][] {
 export const alsTabellenText = (zellen: string[][]): string => zellen.map((z) => z.map((x) => (/[\t\n"]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x)).join('\t')).join('\n');
 
 /** Betrag, wie man ihn hier schreibt: 1.234,50 – immer zwei Stellen, ohne Währung. */
+/** auf Cent gerundet (zwei Nachkommastellen) – Rechnungen, Kosten, Honorar */
+export const rund2 = (x: number): number => Math.round(x * 100) / 100;
+/** Kennungen aus einem Feld „a,b,c“ (Mehrfachauswahl, Personen, Teams) */
+export const kennungen = (x: unknown): string[] => String(x ?? '').split(',').filter(Boolean);
+/** ein Wert als Text ohne Rand – leer bei null/undefined */
+export const textVon = (w: unknown): string => (w == null ? '' : String(w)).trim();
 export const geld = (n: number): string => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** Klein und ohne Umlaute (ä → ae, ß → ss) – zum Vergleichen und Suchen von Namen. */

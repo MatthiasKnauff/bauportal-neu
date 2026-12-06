@@ -3,6 +3,7 @@
 // Schlussrechnung aus dem erbrachten Leistungsstand (§ 15). Die Werte der Honorartafel sind Orientierungswerte – das Honorar ist frei
 // vereinbar (seit 2021 kein verbindliches Preisrecht). Reine Rechnung, ohne Datenbank.
 import { datumText } from '../../kern/datum';
+import { rund2 } from '../../kern/werttext';
 
 /** § 35 Abs. 1 HOAI 2021 – Honorartafel Gebäude: anrechenbare Kosten → je Honorarzone I–V (von, bis) in € netto. */
 export const TAFEL: [number, [number, number][]][] = [
@@ -36,7 +37,6 @@ export const MWST = 19;
 export const STATUS: [string, string][] = [['anfrage', 'Anfrage'], ['angebot', 'Angebot'], ['beauftragt', 'Auftrag'], ['vertrag', 'Vertrag'], ['abrechnung', 'Abrechnung'], ['abgeschlossen', 'Abgeschlossen'], ['abgelehnt', 'abgelehnt']];
 export const ARTEN: [string, string][] = [['hoai', 'nach HOAI'], ['stunden', 'nach Aufwand (Stunden)'], ['pauschal', 'pauschal']];
 
-const r2 = (x: number) => Math.round(x * 100) / 100;
 const klemme = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 /** Zahl aus einer Eingabe: „850.000,50“, „850000,5“, „1.250.000“ oder 850000.5 – sonst d. */
 export function zahl(v: unknown, d = 0): number {
@@ -62,7 +62,7 @@ export function tafel(kosten: number, zone: number): [number, number] | null {
   if (kosten < TAFEL[0]![0] || kosten > TAFEL[TAFEL.length - 1]![0]) return null;
   for (let i = 0; i < TAFEL.length - 1; i++) {
     const [k1, w1] = TAFEL[i]!, [k2, w2] = TAFEL[i + 1]!;
-    if (k1 <= kosten && kosten <= k2) { const t = (kosten - k1) / (k2 - k1); return [r2(w1[z]![0] + (w2[z]![0] - w1[z]![0]) * t), r2(w1[z]![1] + (w2[z]![1] - w1[z]![1]) * t)]; }
+    if (k1 <= kosten && kosten <= k2) { const t = (kosten - k1) / (k2 - k1); return [rund2(w1[z]![0] + (w2[z]![0] - w1[z]![0]) * t), rund2(w1[z]![1] + (w2[z]![1] - w1[z]![1]) * t)]; }
   }
   return null;
 }
@@ -70,7 +70,7 @@ export function tafel(kosten: number, zone: number): [number, number] | null {
 /** § 33 Abs. 2: Kosten der Technischen Anlagen (KG 400) voll bis 25 % der sonstigen anrechenbaren Kosten, darüber zur Hälfte. */
 export function anrechenbar(kg300: number, kg400: number): number {
   const grenze = 0.25 * kg300;
-  return r2(kg300 + Math.min(kg400, grenze) + Math.max(0, kg400 - grenze) * 0.5);
+  return rund2(kg300 + Math.min(kg400, grenze) + Math.max(0, kg400 - grenze) * 0.5);
 }
 
 /** Leistungsphasen eines Auftrags: beauftragt (an), Anteil laut Vertrag (p) und erbracht (in % der Phase), Notiz zum Stand. */
@@ -83,13 +83,13 @@ export function phasenLesen(text: unknown): Phasen {
   try { const x = JSON.parse(String(text || '{}')); if (x && typeof x === 'object') roh = x as Record<string, Partial<Phase>>; } catch { /* wie ab Werk */ }
   const leer = !Object.keys(roh).length;
   return Object.fromEntries(LPH.map(([k, , p]) => { const x = roh[k] ?? {};
-    return [k, { an: leer ? true : x.an === true, p: r2(klemme(zahl(x.p, p), 0, 100)), erbracht: Math.round(klemme(zahl(x.erbracht, 0), 0, 100) * 10) / 10, ...(x.notiz ? { notiz: String(x.notiz).slice(0, 500) } : {}) }]; }));
+    return [k, { an: leer ? true : x.an === true, p: rund2(klemme(zahl(x.p, p), 0, 100)), erbracht: Math.round(klemme(zahl(x.erbracht, 0), 0, 100) * 10) / 10, ...(x.notiz ? { notiz: String(x.notiz).slice(0, 500) } : {}) }]; }));
 }
 
 /** Ein Auftrag, wie gerechnet wird (Werte des Eintrags). */
 export interface Auftrag { art: string; kosten: number; zone: number; satz: number; umbau: number; lph: Phasen; nk_art: string; nk_p: number; pauschal: number }
 export function auftragAus(w: Record<string, unknown>): Auftrag {
-  return { art: ['hoai', 'stunden', 'pauschal'].includes(String(w.art)) ? String(w.art) : 'hoai', kosten: r2(Math.max(0, zahl(w.kosten))), zone: klemme(Math.round(zahl(w.zone, 3)), 1, 5),
+  return { art: ['hoai', 'stunden', 'pauschal'].includes(String(w.art)) ? String(w.art) : 'hoai', kosten: rund2(Math.max(0, zahl(w.kosten))), zone: klemme(Math.round(zahl(w.zone, 3)), 1, 5),
     satz: klemme(zahl(w.satz, 0), 0, 100), umbau: klemme(zahl(w.umbau, 0), 0, 100), lph: phasenLesen(w.lph),
     nk_art: w.nk_art === 'aufwand' ? 'aufwand' : 'pauschal', nk_p: klemme(zahl(w.nk_p, 5), 0, 30), pauschal: Math.max(0, zahl(w.pauschal)) };
 }
@@ -109,11 +109,11 @@ export function rechne(a: Auftrag, zeiten: Record<string, Zeitsumme> = {}, nkAuf
   const warn: string[] = [];
   const sp = a.art === 'hoai' ? tafel(a.kosten, a.zone) : null;
   if (a.art === 'hoai' && !sp && a.kosten > 0) warn.push('Anrechenbare Kosten außerhalb der Honorartafel (25.000 € bis 25 Mio. €) – Honorar frei vereinbaren.');
-  const grund = sp ? r2(sp[0] + ((sp[1] - sp[0]) * a.satz) / 100) : 0;
+  const grund = sp ? rund2(sp[0] + ((sp[1] - sp[0]) * a.satz) / 100) : 0;
   let summeLph = 0, erbracht = 0;
   const phasen = LPH.map(([key, name, vorgabe]) => {
-    const x = a.lph[key]!, honorar = x.an && a.art === 'hoai' ? r2((grund * x.p) / 100) : 0, z = zeiten[key];
-    const ph = { key, name, vorgabe, an: x.an, p: x.p, erbracht: x.erbracht, honorar, istMin: z?.min ?? 0, istKosten: r2(z?.kosten ?? 0) };
+    const x = a.lph[key]!, honorar = x.an && a.art === 'hoai' ? rund2((grund * x.p) / 100) : 0, z = zeiten[key];
+    const ph = { key, name, vorgabe, an: x.an, p: x.p, erbracht: x.erbracht, honorar, istMin: z?.min ?? 0, istKosten: rund2(z?.kosten ?? 0) };
     if (honorar && ph.istKosten > honorar) warn.push(`${name}: Aufwand ${eur(ph.istKosten)} € übersteigt das Honorar der Phase (${eur(honorar)} €).`);
     summeLph += honorar; erbracht += (honorar * x.erbracht) / 100;
     return ph;
@@ -121,14 +121,14 @@ export function rechne(a: Auftrag, zeiten: Record<string, Zeitsumme> = {}, nkAuf
   const alle = Object.values(zeiten);
   if (a.art === 'pauschal') summeLph = a.pauschal;
   if (a.art === 'stunden') summeLph = alle.reduce((s, z) => s + z.abrechnung, 0);
-  summeLph = r2(summeLph);
-  const istMin = alle.reduce((s, z) => s + z.min, 0), istKosten = r2(alle.reduce((s, z) => s + z.kosten, 0));
-  const umbau = a.art === 'hoai' ? r2((summeLph * a.umbau) / 100) : 0;
-  const nk = a.nk_art === 'pauschal' ? r2(((summeLph + umbau) * a.nk_p) / 100) : r2(nkAufwand);
-  const netto = r2(summeLph + umbau + nk);
+  summeLph = rund2(summeLph);
+  const istMin = alle.reduce((s, z) => s + z.min, 0), istKosten = rund2(alle.reduce((s, z) => s + z.kosten, 0));
+  const umbau = a.art === 'hoai' ? rund2((summeLph * a.umbau) / 100) : 0;
+  const nk = a.nk_art === 'pauschal' ? rund2(((summeLph + umbau) * a.nk_p) / 100) : rund2(nkAufwand);
+  const netto = rund2(summeLph + umbau + nk);
   if (a.art !== 'stunden' && netto && istKosten > summeLph + umbau) warn.push(`Der Aufwand laut Zeiterfassung (${eur(istKosten)} €) übersteigt das Honorar (${eur(summeLph + umbau)} €).`);
-  const mwst = r2((netto * MWST) / 100);
-  return { art: a.art, grund, spanne: sp, phasen, summeLph, umbau, nk, netto, mwst, brutto: r2(netto + mwst), erbracht: r2(erbracht * (1 + a.umbau / 100)), istMin, istKosten, warnungen: warn };
+  const mwst = rund2((netto * MWST) / 100);
+  return { art: a.art, grund, spanne: sp, phasen, summeLph, umbau, nk, netto, mwst, brutto: rund2(netto + mwst), erbracht: rund2(erbracht * (1 + a.umbau / 100)), istMin, istKosten, warnungen: warn };
 }
 
 /** Abrechnung je Eintrag auf die Einheit aufrunden (Vorgabe Viertelstunde). */
@@ -139,15 +139,15 @@ export interface Frueher { nr: string; art: string; datum: string; betrag: numbe
 /** Abschlags- bzw. Schlussrechnung (§ 15): die bis heute erbrachte Leistung kumuliert abzüglich der bisherigen (gestellten, nicht
  *  stornierten) Rechnungen. anteil: bei Pauschalhonorar der erbrachte Anteil in %; fremd: weiterberechnete Fremdleistungen kumuliert. */
 export function abrechnung(a: Auftrag, k: Ergebnis, frueher: Frueher[] = [], anteilPauschal = 0, fremd: { text: string; betrag: number }[] = []) {
-  const zeilen = a.art === 'hoai' ? k.phasen.filter((p) => p.an && p.honorar).map((p) => ({ key: p.key, name: p.name, p: p.p, honorar: p.honorar, erbracht: p.erbracht, betrag: r2((p.honorar * p.erbracht) / 100) })) : [];
+  const zeilen = a.art === 'hoai' ? k.phasen.filter((p) => p.an && p.honorar).map((p) => ({ key: p.key, name: p.name, p: p.p, honorar: p.honorar, erbracht: p.erbracht, betrag: rund2((p.honorar * p.erbracht) / 100) })) : [];
   let lph: number, anteil: number | null, umbau = 0;
-  if (a.art === 'hoai') { lph = r2(zeilen.reduce((s, z) => s + z.betrag, 0)); umbau = r2((lph * a.umbau) / 100); anteil = k.summeLph ? Math.round((lph / k.summeLph) * 1000) / 10 : 0; }
-  else if (a.art === 'pauschal') { anteil = Math.round(klemme(anteilPauschal, 0, 100) * 10) / 10; lph = r2((k.summeLph * anteil) / 100); }
+  if (a.art === 'hoai') { lph = rund2(zeilen.reduce((s, z) => s + z.betrag, 0)); umbau = rund2((lph * a.umbau) / 100); anteil = k.summeLph ? Math.round((lph / k.summeLph) * 1000) / 10 : 0; }
+  else if (a.art === 'pauschal') { anteil = Math.round(klemme(anteilPauschal, 0, 100) * 10) / 10; lph = rund2((k.summeLph * anteil) / 100); }
   else { anteil = null; lph = k.summeLph; }
-  const nk = a.nk_art === 'pauschal' ? r2(((lph + umbau) * a.nk_p) / 100) : k.nk;
-  const fremdSumme = r2(fremd.reduce((s, x) => s + x.betrag, 0));
-  const kum = r2(lph + umbau + nk + fremdSumme), bisher = r2(frueher.reduce((s, x) => s + x.betrag, 0)), betrag = r2(kum - bisher), mwst = r2((betrag * MWST) / 100);
-  return { zeilen, anteil, lph, umbau, nk, fremd, fremdSumme, kum, frueher, bisher, betrag, mwst, brutto: r2(betrag + mwst) };
+  const nk = a.nk_art === 'pauschal' ? rund2(((lph + umbau) * a.nk_p) / 100) : k.nk;
+  const fremdSumme = rund2(fremd.reduce((s, x) => s + x.betrag, 0));
+  const kum = rund2(lph + umbau + nk + fremdSumme), bisher = rund2(frueher.reduce((s, x) => s + x.betrag, 0)), betrag = rund2(kum - bisher), mwst = rund2((betrag * MWST) / 100);
+  return { zeilen, anteil, lph, umbau, nk, fremd, fremdSumme, kum, frueher, bisher, betrag, mwst, brutto: rund2(betrag + mwst) };
 }
 
 /** Rechnungsnummer aus dem Muster des Büros: „{jahr}-{lfd:03}“ → 2026-007, „HR{jahr2}/{lfd}“ → HR26/7. */
@@ -168,7 +168,7 @@ export interface FremdRechnung { id: string; fremd: string; nr: string; datum: s
 /** Was aus einer Rechnung des Fachplaners in unsere Rechnung geht: netto und Zuschlag. */
 export function weiterberechnen(f: Fachplaner, r: FremdRechnung): { netto: number; zuschlag: number } {
   if (f.beauftragt !== 'buero' || f.weiter === 'keine' || !r.weiter || !['freigegeben', 'bezahlt'].includes(r.status)) return { netto: 0, zuschlag: 0 };
-  const n = r2(r.netto); return { netto: n, zuschlag: f.weiter === 'zuschlag' ? r2((n * f.zuschlag_p) / 100) : 0 };
+  const n = rund2(r.netto); return { netto: n, zuschlag: f.weiter === 'zuschlag' ? rund2((n * f.zuschlag_p) / 100) : 0 };
 }
 /** Für unsere Rechnung: die weiterzuberechnenden Rechnungen der Fachplaner, kumuliert – schon weiterberechnete (in einer der Rechnungen
  *  bis hierher) und noch offene. neu: noch in keiner unserer Rechnungen. */
@@ -179,6 +179,6 @@ export function fremdZeilen(F: Fachplaner[], R: FremdRechnung[], bisher: Set<str
     const w = weiterberechnen(f, r); if (!w.netto) return [];
     const text = [`${f.leistung || 'Fachplanung'}${f.firma ? `, ${f.firma}` : ''}`, r.nr ? `Rechnung ${r.nr}` : '', r.datum ? `vom ${tag(r.datum)}` : ''].filter(Boolean).join(' – ').replace(' – vom', ' vom')
       + (w.zuschlag ? ` (+ ${String(f.zuschlag_p).replace('.', ',')} % Zuschlag)` : '');
-    return [{ id: r.id, text, betrag: r2(w.netto + w.zuschlag), neu: !r.re }];
+    return [{ id: r.id, text, betrag: rund2(w.netto + w.zuschlag), neu: !r.re }];
   });
 }

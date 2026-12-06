@@ -3,6 +3,7 @@
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 import type { Werte } from '../../kern/modell';
 import { aufbauPreis } from '../gebaeudemodell/baukasten';
+import { rund2 } from '../../kern/werttext';
 
 /** Ziel-Band je Stufe (± %, von – bis): OLG Hamm, Beschluss vom 17.09.2020 – 17 U 75/19 (Kostenschätzung 30–40 %, Kostenberechnung 20–25 %,
  *  Kostenanschlag 10–15 %, jeweils bezogen auf die Kostenfeststellung). Kostenrahmen und -voranschlag dort nicht genannt: wie Schätzung bzw.
@@ -31,7 +32,6 @@ export interface Kostenzeile extends Basiszeile { mengeModell: number; handMenge
 export interface Ansatz { ep?: number | null; menge?: number | null }
 type E = { id: string; werte: Werte };
 const n = (v: unknown) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
-const r2 = (x: number) => Math.round(x * 100) / 100;
 const EINHEIT: Record<string, string> = { m2: 'm²', m: 'm', stk: 'St', m3: 'm³' };
 
 /** Zeilen aus dem Gebäudemodell wie bisher: je Bauteil eine – Menge, Preis seines Aufbaus je Einheit (Σ Faktor × Preis der Positionen
@@ -43,7 +43,7 @@ export function modellZeilen(bauteile: E[], aufbauten: Record<string, E | undefi
     const a = aufbauten[String(b.werte.aufbau ?? '')], pr = a ? aufbauPreis(a, schichten, positionen, faktor) : null;
     return { schluessel: b.id, art: t(b.werte, 'art'), kg: t(kgs[String(b.werte.kostengruppe ?? '')]?.werte, 'nummer'), aufbau: t(a?.werte, 'name'), element: t(a?.werte, 'vorlage'),
       name: t(b.werte, 'name'), einheit: EINHEIT[t(b.werte, 'einheit') || 'm2'] ?? t(b.werte, 'einheit'), menge: n(b.werte.menge) ?? 0,
-      ep: pr && pr.mittel > 0 ? r2(pr.mittel) : null, epVon: pr && pr.von > 0 ? r2(pr.von) : null, epBis: pr && pr.bis > 0 ? r2(pr.bis) : null,
+      ep: pr && pr.mittel > 0 ? rund2(pr.mittel) : null, epVon: pr && pr.von > 0 ? rund2(pr.von) : null, epBis: pr && pr.bis > 0 ? rund2(pr.bis) : null,
       quelle: t(b.werte, 'kennung') ? 'ifc' : 'hand' };
   });
 }
@@ -51,7 +51,7 @@ export function modellZeilen(bauteile: E[], aufbauten: Record<string, E | undefi
 /** Kostenzeilen: Menge und Preis von Hand aus den Ansätzen (Schlüssel = Bauteil), Betrag = Menge × Preis. */
 export const kostenzeilen = (basis: Basiszeile[], ansaetze: Record<string, Ansatz>): Kostenzeile[] => basis.map((z) => {
   const a = ansaetze[z.schluessel] ?? {}, ep = n(a.ep) ?? z.ep, menge = n(a.menge) ?? z.menge;
-  return { ...z, ep, menge, epModell: z.ep, mengeModell: z.menge, handEp: n(a.ep) != null, handMenge: n(a.menge) != null, betrag: r2(menge * (ep ?? 0)) };
+  return { ...z, ep, menge, epModell: z.ep, mengeModell: z.menge, handEp: n(a.ep) != null, handMenge: n(a.menge) != null, betrag: rund2(menge * (ep ?? 0)) };
 });
 
 /** Festgehaltener Stand einer Kostenermittlung (Feld „stand“) – null, solange keiner festgehalten ist. */
@@ -86,17 +86,17 @@ export function rechnen(zeilen: Kostenzeile[], e: Einstellungen): Ergebnis {
   const kg2: Record<string, number> = {}, kg1: Record<string, number> = {};
   for (const z of zeilen) {
     const k = z.kg;
-    if (k.length === 3 && (k[0] === '3' || k[0] === '4')) { kg2[`${k.slice(0, 2)}0`] = r2((kg2[`${k.slice(0, 2)}0`] ?? 0) + z.betrag); if (k[0] === '3') k3 += z.betrag; else k4 += z.betrag; }
+    if (k.length === 3 && (k[0] === '3' || k[0] === '4')) { kg2[`${k.slice(0, 2)}0`] = rund2((kg2[`${k.slice(0, 2)}0`] ?? 0) + z.betrag); if (k[0] === '3') k3 += z.betrag; else k4 += z.betrag; }
     else if (k[0] === '7') k7 += z.betrag;
     else extra += z.betrag;
     const h = /^\d/.test(k) ? `${k[0]}00` : '';
-    if (h) kg1[h] = r2((kg1[h] ?? 0) + z.betrag);
+    if (h) kg1[h] = rund2((kg1[h] ?? 0) + z.betrag);
   }
   const bau = k3 + k4, risiko = (bau + extra) * e.risiko / 100;
   const nk = e.nk_fest != null ? e.nk_fest : zeilen.some((z) => z.kg[0] === '7') ? k7 : (bau + extra + risiko) * e.nk / 100;
   const total = bau + extra + risiko + nk;
-  return { zeilen, kg300: r2(k3), kg400: r2(k4), extra: r2(extra), bauwerk: r2(bau), risiko: r2(risiko), nk: r2(nk), total: r2(total),
-    mwst: r2(total * e.mwst / 100), brutto: r2(total * (1 + e.mwst / 100)), kg2, kg1, genau: genau(zeilen, e.stufe, bau + extra) };
+  return { zeilen, kg300: rund2(k3), kg400: rund2(k4), extra: rund2(extra), bauwerk: rund2(bau), risiko: rund2(risiko), nk: rund2(nk), total: rund2(total),
+    mwst: rund2(total * e.mwst / 100), brutto: rund2(total * (1 + e.mwst / 100)), kg2, kg1, genau: genau(zeilen, e.stufe, bau + extra) };
 }
 
 /** Band um die Summe der Bauteile (90 %): Preise je Zeile unabhängig (Spanne von–bis ≈ 90 %-Band, von Hand 5 %, ohne Spanne 15 %), dazu der
@@ -119,7 +119,7 @@ export function genau(zeilen: Kostenzeile[], stufe: string, summe: number): Gena
   const ziel = ZIEL[stufe] ?? [20, 25], weit = Math.max(pz(summe - unten), pz(oben - summe));
   const besser = [...new Set(offen.map((z) => `„${z.name}“: ${z.aufbau ? 'Preis eintragen' : 'Aufbau wählen'}`))].slice(0, 3);
   for (const [, name] of beitrag.sort((a, b) => b[0] - a[0]).slice(0, Math.max(0, 3 - besser.length))) besser.push(`„${name}“ genauer fassen (Menge prüfen, Preis anfragen)`);
-  return { unten: r2(unten), oben: r2(oben), minus: pz(summe - unten), plus: pz(oben - summe), ampel: weit <= ziel[0] ? 'gruen' : weit <= ziel[1] ? 'gelb' : 'rot', ziel,
+  return { unten: rund2(unten), oben: rund2(oben), minus: pz(summe - unten), plus: pz(oben - summe), ampel: weit <= ziel[0] ? 'gruen' : weit <= ziel[1] ? 'gelb' : 'rot', ziel,
     teile: { preise: pz(1.645 * Math.sqrt(vp)), markt: pz(1.645 * Math.sqrt(vmarkt)), mengen: pz(1.645 * Math.sqrt(vm)) }, offen: offen.length, besser };
 }
 
@@ -142,6 +142,6 @@ export function mittelabfluss(basis: number, leistungen: Leistung[], rate: numbe
   return [...monate].sort((x, y) => x[0].localeCompare(y[0])).map(([monat, v]) => {
     const mit = v * (1 + rate / 100) ** Math.max(0, (tag(`${monat}-15`) - h) / 365.25);
     kum += mit;
-    return { monat, betrag: r2(v), mitSteigerung: r2(mit), kumuliert: r2(kum) };
+    return { monat, betrag: rund2(v), mitSteigerung: rund2(mit), kumuliert: rund2(kum) };
   });
 }

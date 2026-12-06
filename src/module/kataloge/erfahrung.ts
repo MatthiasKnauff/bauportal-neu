@@ -4,6 +4,7 @@
 // Es zählen die letzten 5 Jahre; Preise außerhalb von 0,3- bis 3-fach des Katalogpreises gelten als Ausreißer (wie bisher).
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 import type { Werte } from '../../kern/modell';
+import { rund2 } from '../../kern/werttext';
 
 type E = { id: string; werte: Werte };
 export interface Erfahrung { ep: number; datum: string; art: 'auftrag' | 'median' | 'hand'; projekt: string | null; firma: string | null; menge: number | null; notiz: string; lv?: string; id?: string }
@@ -14,7 +15,6 @@ export const median = (xs: number[]): number | null => {
   const v = [...xs].sort((a, b) => a - b), n = v.length;
   return n ? (n % 2 ? v[(n - 1) / 2]! : (v[n / 2 - 1]! + v[n / 2]!) / 2) : null;
 };
-const rund = (x: number) => Math.round(x * 100) / 100;
 /** Ab wann Preise zählen: heute vor 5 Jahren (JJJJ-MM-TT). */
 export const grenze = (heute: string) => `${Number(heute.slice(0, 4)) - JAHRE}${heute.slice(4, 10)}`;
 
@@ -38,9 +38,9 @@ export function erfahrungspreise(q: Quellen, heute: string, ref: (code: string) 
     const lvName = [lv?.werte.nummer, lv?.werte.name].filter(Boolean).join(' ');
     const menge = p.werte.menge == null ? null : Number(p.werte.menge), projekt = String(p.werte.projekt ?? '') || null;
     const ep = P.get(auftrag.id);
-    if (ep && passt(code, netto(auftrag, ep))) dazu(code, { ep: rund(netto(auftrag, ep)), datum, art: 'auftrag', projekt, firma: String(auftrag.werte.bieter ?? '') || null, menge, notiz: `Auftrag · LV ${lvName}`, lv: lv?.id });
+    if (ep && passt(code, netto(auftrag, ep))) dazu(code, { ep: rund2(netto(auftrag, ep)), datum, art: 'auftrag', projekt, firma: String(auftrag.werte.bieter ?? '') || null, menge, notiz: `Auftrag · LV ${lvName}`, lv: lv?.id });
     const alle = A.flatMap((a) => { const x = P.get(a.id); return x && passt(code, netto(a, x)) ? [netto(a, x)] : []; });
-    if (alle.length >= 2) dazu(code, { ep: rund(median(alle)!), datum, art: 'median', projekt, firma: null, menge, notiz: `Median ${alle.length} Angebote · LV ${lvName}`, lv: lv?.id });
+    if (alle.length >= 2) dazu(code, { ep: rund2(median(alle)!), datum, art: 'median', projekt, firma: null, menge, notiz: `Median ${alle.length} Angebote · LV ${lvName}`, lv: lv?.id });
   }
   for (const h of q.hand) {
     const code = String(h.werte.code ?? '').trim(), ep = Number(h.werte.ep);

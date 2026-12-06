@@ -22,6 +22,7 @@ import { MIT_ERLEDIGT } from '../module/bautagebuch/beipackzettel';
 import { planUebernehmen } from './bauzeitenplan';
 import { abgleicher, merken, type Vorschau, type Zahl } from './uebernahme';
 import { bauherrZuordnen } from './grundausstattung';
+import { textVon } from '../kern/werttext';
 
 type Alt = Record<string, unknown>;
 interface Export { format?: number; tables?: Record<string, Alt[]> }
@@ -29,9 +30,8 @@ type Fest = { kennung: string; werte: Werte };
 export interface Uebersetzt { kontakte: Fest[]; projekte: Fest[]; berichte: (Fest & { projekt: string; bauleitung: string })[]; eintraege: (Fest & { bericht: string; firma: string })[]; bilder: { datei: string; bericht: string; beschriftung: string; reihe: number }[]; hinweise: string[] }
 
 const ARTEN: Record<string, string> = { anwesende: 'anwesend', notizen: 'notiz', maengel: 'mangel', zu_erledigen: 'aufgabe', weisungen: 'weisung' };
-const text = (w: unknown) => (w == null ? '' : String(w)).trim();
-const zahl = (w: unknown) => { const n = Number(text(w).replace(',', '.').replace(/[^\d.-]/g, '')); return text(w) && Number.isFinite(n) ? n : null; };
-const datum = (w: unknown) => (/^\d{4}-\d{2}-\d{2}/.exec(text(w))?.[0] ?? '');
+const zahl = (w: unknown) => { const n = Number(textVon(w).replace(',', '.').replace(/[^\d.-]/g, '')); return textVon(w) && Number.isFinite(n) ? n : null; };
+const datum = (w: unknown) => (/^\d{4}-\d{2}-\d{2}/.exec(textVon(w))?.[0] ?? '');
 function wetter(lage: string, niederschlag: string): string {
   const t = `${lage} ${niederschlag}`.toLowerCase();
   if (t.includes('gewitter') || t.includes('sturm')) return 'sturm';
@@ -48,15 +48,15 @@ export function altdatenLesen(roh: unknown): Uebersetzt {
   if (!t || !Array.isArray(t.projects) || !Array.isArray(t.reports)) throw new Ablehnung('Das ist kein Export des Bautagebuchs (Datei „bautagebuch-…json“ aus Einstellungen → Export)');
   const hinweise: string[] = [];
   // Art: leer = Firma wie im bisherigen Bauportal, sonst eine feste oder eigene Art
-  const kontakte = (t.contacts ?? []).filter((k) => text(k.name)).map((k): Fest => ({ kennung: `alt:kontakt:${k.id}`, werte: {
-    name: text(k.name).slice(0, 300), art: text(k.art).replace(/\s+/g, ' ').trim().slice(0, 60) || 'firma', ansprechpartner: text(k.contact_person), gewerk: text(k.trade),
-    strasse: text(k.street), plz: text(k.zip), ort: text(k.city), telefon: text(k.phone), mobil: text(k.mobile), email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text(k.email)) ? text(k.email) : '', web: text(k.website), notiz: text(k.notes), ...kontaktZusatz(k) } }));
-  const projekte = t.projects.filter((p) => text(p.name)).map((p): Fest => ({ kennung: `alt:projekt:${p.id}`, werte: {
-    name: text(p.name), bauherr: text(p.client), strasse: text(p.street), plz: text(p.zip), ort: text(p.city), ordner: text(p.folder), status: Number(p.archived) ? 'archiviert' : 'aktiv' } }));
+  const kontakte = (t.contacts ?? []).filter((k) => textVon(k.name)).map((k): Fest => ({ kennung: `alt:kontakt:${k.id}`, werte: {
+    name: textVon(k.name).slice(0, 300), art: textVon(k.art).replace(/\s+/g, ' ').trim().slice(0, 60) || 'firma', ansprechpartner: textVon(k.contact_person), gewerk: textVon(k.trade),
+    strasse: textVon(k.street), plz: textVon(k.zip), ort: textVon(k.city), telefon: textVon(k.phone), mobil: textVon(k.mobile), email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(textVon(k.email)) ? textVon(k.email) : '', web: textVon(k.website), notiz: textVon(k.notes), ...kontaktZusatz(k) } }));
+  const projekte = t.projects.filter((p) => textVon(p.name)).map((p): Fest => ({ kennung: `alt:projekt:${p.id}`, werte: {
+    name: textVon(p.name), bauherr: textVon(p.client), strasse: textVon(p.street), plz: textVon(p.zip), ort: textVon(p.city), ordner: textVon(p.folder), status: Number(p.archived) ? 'archiviert' : 'aktiv' } }));
   const projektDa = new Set(projekte.map((p) => p.kennung));
-  const berichte = t.reports.filter((r) => projektDa.has(`alt:projekt:${r.project_id}`) && datum(r.date)).map((r) => ({ kennung: `alt:bericht:${r.id}`, projekt: `alt:projekt:${r.project_id}`, bauleitung: text(r.site_manager), werte: {
-    nummer: zahl(r.number), datum: datum(r.date), uhrzeit: /^\d{1,2}:\d{2}/.exec(text(r.time))?.[0] ?? '', titel: `Tagesbericht ${zahl(r.number) ?? ''}`.trim(),
-    wetter: wetter(text(r.weather), text(r.precip)), temperatur: zahl(r.temp), luftfeuchte: zahl(r.humidity), wind: zahl(r.wind),
+  const berichte = t.reports.filter((r) => projektDa.has(`alt:projekt:${r.project_id}`) && datum(r.date)).map((r) => ({ kennung: `alt:bericht:${r.id}`, projekt: `alt:projekt:${r.project_id}`, bauleitung: textVon(r.site_manager), werte: {
+    nummer: zahl(r.number), datum: datum(r.date), uhrzeit: /^\d{1,2}:\d{2}/.exec(textVon(r.time))?.[0] ?? '', titel: `Tagesbericht ${zahl(r.number) ?? ''}`.trim(),
+    wetter: wetter(textVon(r.weather), textVon(r.precip)), temperatur: zahl(r.temp), luftfeuchte: zahl(r.humidity), wind: zahl(r.wind),
     aufgeraeumt: !!Number(r.chk_tidy), masskontrolle: !!Number(r.chk_measure), fotodoku: !!Number(r.chk_photos), firmen_angesprochen: !!Number(r.chk_firms) } as Werte }));
   const ohneDatum = t.reports.length - berichte.length;
   if (ohneDatum) hinweise.push(`${ohneDatum} Berichte ohne Datum oder ohne Projekt wurden ausgelassen.`);
@@ -64,21 +64,21 @@ export function altdatenLesen(roh: unknown): Uebersetzt {
   const namen = new Map(kontakte.map((k) => [String(k.werte.name).toLowerCase(), k.kennung]));
   const reihe = new Map<string, number>();
   let fremd = 0;
-  const eintraege = (t.items ?? []).filter((i) => { const ok = berichtDa.has(`alt:bericht:${i.report_id}`) && ARTEN[text(i.kind)]; if (!ok) fremd++; return ok; }).sort((a, b) => Number(a.id) - Number(b.id)).map((i) => {
-    const art = ARTEN[text(i.kind)]!, bericht = `alt:bericht:${i.report_id}`;
+  const eintraege = (t.items ?? []).filter((i) => { const ok = berichtDa.has(`alt:bericht:${i.report_id}`) && ARTEN[textVon(i.kind)]; if (!ok) fremd++; return ok; }).sort((a, b) => Number(a.id) - Number(b.id)).map((i) => {
+    const art = ARTEN[textVon(i.kind)]!, bericht = `alt:bericht:${i.report_id}`;
     const n = (reihe.get(bericht + art) ?? 0) + 1; reihe.set(bericht + art, n);
     // Firma: verknüpfter Kontakt, sonst der Name (bei Anwesenden steht er im Text, bei Mängeln und Weisungen im Feld „company“)
-    const firmenname = art === 'anwesend' ? text(i.text) : text(i.company);
+    const firmenname = art === 'anwesend' ? textVon(i.text) : textVon(i.company);
     const firma = i.contact_id != null ? `alt:kontakt:${i.contact_id}` : namen.get(firmenname.toLowerCase()) ?? '';
     return { kennung: `alt:eintrag:${i.id}`, bericht, firma, werte: {
-      art, text: art === 'anwesend' ? [firma ? '' : firmenname, text(i.activity)].filter(Boolean).join(' – ') : [text(i.text), !firma && firmenname ? `(${firmenname})` : ''].filter(Boolean).join(' '),
+      art, text: art === 'anwesend' ? [firma ? '' : firmenname, textVon(i.activity)].filter(Boolean).join(' – ') : [textVon(i.text), !firma && firmenname ? `(${firmenname})` : ''].filter(Boolean).join(' '),
       personen: art === 'anwesend' ? zahl(i.headcount) : null, frist: art === 'anwesend' ? '' : datum(i.due), erledigt: MIT_ERLEDIGT.includes(art) && !!Number(i.done), reihe: n } as Werte };
   });
   if (fremd) hinweise.push(`${fremd} Einträge aus Abschnitten, die es im neuen Bautagebuch nicht gibt, wurden ausgelassen.`);
   const bildreihe = new Map<string, number>();
-  const bilder = (t.images ?? []).filter((b) => berichtDa.has(`alt:bericht:${b.report_id}`) && text(b.file)).sort((a, b) => Number(a.id) - Number(b.id)).map((b) => {
+  const bilder = (t.images ?? []).filter((b) => berichtDa.has(`alt:bericht:${b.report_id}`) && textVon(b.file)).sort((a, b) => Number(a.id) - Number(b.id)).map((b) => {
     const bericht = `alt:bericht:${b.report_id}`; const n = (bildreihe.get(bericht) ?? 0) + 1; bildreihe.set(bericht, n);
-    return { datei: text(b.file), bericht, beschriftung: text(b.caption).slice(0, 300), reihe: n };
+    return { datei: textVon(b.file), bericht, beschriftung: textVon(b.caption).slice(0, 300), reihe: n };
   });
   return { kontakte, projekte, berichte, eintraege, bilder, hinweise };
 }
@@ -330,13 +330,13 @@ function rolleAusAlt(a: { admin?: boolean; rolle?: string }): string {
 
 /** Die Angaben, die das bisherige Bauportal je Kontakt im Feld „extra“ führt (Ansprechpartner zerlegt, Firma / Rechnung), dazu Funktion und Stichwörter. */
 function kontaktZusatz(k: Alt): Werte {
-  let x: Record<string, unknown> = {}; try { x = JSON.parse(text(k.extra) || '{}') as Record<string, unknown>; } catch { /* kein JSON */ }
-  const t = (n: string) => text(x[n]);
+  let x: Record<string, unknown> = {}; try { x = JSON.parse(textVon(k.extra) || '{}') as Record<string, unknown>; } catch { /* kein JSON */ }
+  const t = (n: string) => textVon(x[n]);
   const zahl = Number(t('mitarbeiter'));
   return {
-    anrede: ['Herr', 'Frau'].includes(t('ap_anrede')) ? t('ap_anrede') : '', titel: t('ap_titel'), zusatz: t('ap_zusatz'), funktion: text(k.role),
+    anrede: ['Herr', 'Frau'].includes(t('ap_anrede')) ? t('ap_anrede') : '', titel: t('ap_titel'), zusatz: t('ap_zusatz'), funktion: textVon(k.role),
     ist_firma: t('ist_firma') === 'ja', rechtsform: t('rechtsform'), sitz: t('sitz'), hrb: t('hrb'), mitarbeiter: t('mitarbeiter') && Number.isFinite(zahl) ? zahl : null,
     ustid: t('ustid'), rechnung: t('rechnung'), oeffentlich: t('oeffentlich') === 'ja',
-    stichworte: text(k.stichworte), tags: text(k.tags), ...(t('amt') && !text(k.trade) ? { gewerk: t('amt') } : {}),
+    stichworte: textVon(k.stichworte), tags: textVon(k.tags), ...(t('amt') && !textVon(k.trade) ? { gewerk: t('amt') } : {}),
   };
 }

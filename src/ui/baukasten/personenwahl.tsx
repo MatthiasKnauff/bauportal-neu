@@ -13,15 +13,15 @@ import { ich } from '../unterbau/api';
 import { holen, merken } from '../unterbau/speicher';
 import type { Werte } from '../../kern/modell';
 import { OHNE, TEAM, personenTeile, teamLeute } from '../../kern/personen';
+import { kennungen } from '../../kern/werttext';
 
 export const PERSONEN_VIELE = 12;
 const OFT = 'bp.personen.oft';
-const liste = (x: unknown) => String(x ?? '').split(',').filter(Boolean);
 
 export function PersonenWahl(p: { id: string; titel: string; wert: string; gesperrt?: boolean; klein?: boolean; teams?: boolean; zusammenhang?: Werte; onWert: (w: string) => void }): JSX.Element {
   const teile = createMemo(() => personenTeile(p.wert));
   const drin = createMemo(() => new Set(teile().personen));
-  const roh = () => liste(p.wert);
+  const roh = () => kennungen(p.wert);
   const leute = createMemo(() => lebende('benutzer').filter((b) => b.werte.gesperrt !== true || drin().has(b.id))
     .map((b) => ({ wert: b.id, titel: verweisname('benutzer', b.id) })).sort((a, b) => a.titel.localeCompare(b.titel, 'de')));
   const teams = createMemo(() => lebende('projektteam').map((t) => ({ id: t.id, titel: String(t.werte.name ?? ''), leute: teamLeute(t.werte) }))
@@ -59,7 +59,7 @@ export function PersonenWahl(p: { id: string; titel: string; wert: string; gespe
   const optionen = createMemo((): Option[] => {
     const frei = leute().filter((b) => !drin().has(b.wert) && !teile().ohne.includes(b.wert)), schon = new Set<string>(), aus = (gruppe: string, ids: string[]) => {
       const s = new Set(ids); const r = frei.filter((b) => s.has(b.wert) && !schon.has(b.wert)).map((b) => ({ ...b, gruppe })); r.forEach((b) => schon.add(b.wert)); return r; };
-    const meine = liste(sicht.benutzer?.[ich().id]?.werte.meine_leute);
+    const meine = kennungen(sicht.benutzer?.[ich().id]?.werte.meine_leute);
     const projekt = String(p.zusammenhang?.projekt ?? '');
     const beteiligt = projekt ? lebende('projekt_mitglied').filter((m) => m.werte.projekt === projekt).map((m) => String(m.werte.benutzer)) : [];
     const oft = Object.entries(holen<Record<string, number>>(OFT, {})).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([i]) => i);

@@ -4,14 +4,14 @@
 import { randomUUID } from 'node:crypto';
 import type { Befehl } from '../kern/befehl';
 import { regelAnmelden } from './protokoll';
+import { kennungen } from '../kern/werttext';
 
-const liste = (x: unknown) => String(x ?? '').split(',').filter(Boolean);
 
 /** Was ein Team an Beteiligungen ergibt: je Projekt Leitung und Mitglieder (gelöscht: nichts). */
 export function teamPaare(werte: Record<string, unknown> | undefined, geloescht: boolean): string[] {
   if (!werte || geloescht) return [];
-  const leute = [...new Set([String(werte.leitung ?? ''), ...liste(werte.mitglieder)].filter(Boolean))];
-  return liste(werte.projekte).flatMap((p) => leute.map((b) => `${p}|${b}`));
+  const leute = [...new Set([String(werte.leitung ?? ''), ...kennungen(werte.mitglieder)].filter(Boolean))];
+  return kennungen(werte.projekte).flatMap((p) => leute.map((b) => `${p}|${b}`));
 }
 
 export function teamRegelAnmelden(): void {

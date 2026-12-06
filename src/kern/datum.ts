@@ -16,6 +16,8 @@ export function datumPlus(iso: string, o: { tage?: number; wochen?: number; mona
 }
 
 /** Text → JJJJ-MM-TT; '' bleibt leer; null: kein Datum. */
+/** ISO-Datum (auch mit Uhrzeit) plus n Tage → ISO-Datum */
+export const plusTage = (iso: string, n: number): string => datumPlus(iso.slice(0, 10), { tage: n });
 export function datumAusText(roh: string, heute: Date = new Date()): string | null {
   const t = roh.trim().toLowerCase();
   if (!t) return '';

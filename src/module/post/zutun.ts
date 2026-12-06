@@ -5,7 +5,8 @@
 import { ausgenommen, personenVon } from '../../kern/personen';
 import type { Werte } from '../../kern/modell';
 import type { OffenPunkt } from './offen';
-import { datumPlus } from '../../kern/datum';
+import { plusTage } from '../../kern/datum';
+import { kennungen } from '../../kern/werttext';
 
 export interface Regel {
   key: string; titel: string; text: string; an: boolean;
@@ -47,10 +48,9 @@ export interface RegelStand { key: string; an: boolean; wie: Wie; umfang: 'alle'
 type Z = { id: string; werte: Werte };
 const zahl = (x: unknown) => (x == null || x === '' || !Number.isFinite(Number(x)) ? null : Math.max(0, Math.min(365, Math.round(Number(x)))));
 const wieAus = (w: Werte): Wie | null => (WIE.includes(w.wie as Wie) ? w.wie as Wie : typeof w.an === 'boolean' ? (w.an ? 'liste' : 'aus') : null);
-const liste = (x: unknown) => String(x ?? '').split(',').filter(Boolean);
 /** Für wen: Personen und Teams (ohne Ausnahmen, kern/personen.ts), dazu alle mit einer der Rollen – leer heißt alle Beteiligten. */
 export function fuerAufloesen(w: Werte, k: { teams: Z[]; benutzer: Z[] }): string[] {
-  const r = new Set(liste(w.fuer_rollen)), t = new Map(k.teams.map((x) => [x.id, x.werte]));
+  const r = new Set(kennungen(w.fuer_rollen)), t = new Map(k.teams.map((x) => [x.id, x.werte]));
   return [...new Set([...personenVon(w.fuer, (id) => t.get(id)), ...k.benutzer.filter((b) => r.has(String(b.werte.rolle ?? ''))).map((b) => b.id)])];
 }
 
@@ -93,7 +93,6 @@ export function punktWie(p: OffenPunkt, rg: Record<string, RegelStand>, o: { stu
 /** Schwelle einer Regel für die Rechnung (z. B. Wochen vor Beginn) – ab Werk, wenn es die Regel nicht gibt. */
 export const wertVon = (rg: Record<string, RegelStand>, key: string) => rg[key]?.wert ?? R.get(key)?.schwelle?.wert ?? 0;
 
-const plusTage = (iso: string, n: number) => datumPlus(iso.slice(0, 10), { tage: n });
 
 /** Was ich sehe: Regel an und für mich, Projekt passt (meine = Mitglied oder ohne Mitglieder), ab der Schwelle (Tage vorher),
  *  nicht ausgeblendet und nicht zurückgestellt. Punkte ohne Regel (eigene Aufgaben) bleiben immer. */

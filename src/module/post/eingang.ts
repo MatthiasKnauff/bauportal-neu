@@ -2,7 +2,7 @@
 // Projekte zuordnen (Projektnummer, Absender und Beteiligte als Firmen des Projekts, Stichworte, Firmennamen im Text, gelernte Absender),
 // eigene Kopien und reine CC-Mails ausblenden (außer man wird persönlich angesprochen), Prüfpflichten mit Frist als Aufgabe vorschlagen
 // und wann der nächste Abruf fällig ist. Gespeichert wird nur die Übersicht (Absender, Betreff, Zeit, kurze Vorschau, Anhangnamen).
-import { datumPlus, datumText as de, heuteIso } from '../../kern/datum';
+import { datumPlus, datumText as de, heuteIso, plusTage } from '../../kern/datum';
 import { ohneUmlaute } from '../../kern/werttext';
 
 export interface RohMail {
@@ -95,7 +95,6 @@ export function zuordnen(m: RohMail, P: Projektmerkmale[], namen: string[], gele
   return null;
 }
 
-const plusTage = (iso: string, n: number) => datumPlus(iso.slice(0, 10), { tage: n });
 const werktage = (iso: string, n: number) => { let d = iso; while (n > 0) { d = plusTage(d, 1); const w = new Date(`${d}T12:00:00Z`).getUTCDay(); if (w !== 0 && w !== 6) n--; } return d; };
 
 /** Prüfpflicht (wie bisher): erkannte Rechnungen, Nachträge, Angebote und Pläne werden gleich zur Aufgabe mit Frist ab Eingang. */
