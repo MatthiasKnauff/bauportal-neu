@@ -441,7 +441,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
   zeit_einstellung: { kartenZusatz: (z) => <ArbeitszeitTabelle zeile={z} objekt="zeit_einstellung" /> },
   partnerportal: { kartenZusatz: () => <PartnerportalStand /> },
   // Fenster- & Türliste: jedes Element bauen wie in Schüco Polyplan (Typ, Form, Teilung, Öffnung je Feld) – Entscheidung 06.12.2026
-  tuer: { kartenZusatz: (z) => <Fensterbau zeile={z} /> },
+  tuer: { kartenEinschub: { 'Maße': (z) => <Fensterbau zeile={z} /> } },   // gleich nach den Maßen
   zeit_person: { kartenZusatz: (z) => <ArbeitszeitTabelle zeile={z} objekt="zeit_person" /> },
   // Baudaten: eigene Preise unter jeder Position (Positionsdatenbank und eigene)
   position: { kartenZusatz: (z) => <EigenePreise zeile={z} katalog /> },
