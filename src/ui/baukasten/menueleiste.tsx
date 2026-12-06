@@ -99,7 +99,11 @@ function HandyLeiste(p: MenueleisteP) {
       <For each={sichtbar()}>{(k) => <Bandknopf k={k} />}</For>
       <Show when={p.children}>
         <div class="menue-mitte mh-mitte" classList={{ 'mh-versteckt': suche() && !sucheAuf() }} ref={mitte}>{p.children}</div>
-        <Show when={suche() && !sucheAuf()}><Bandknopf k={{ titel: 'Suchen', zeichen: 'suche', an: gesucht() || undefined, tun: aufmachen }} /></Show>
+        {/* die Suche ist am Handy der häufigste Weg (Wunsch 06.12.2026: auffälliger) – ein breites Feld „Suchen“ statt nur der Lupe */}
+        <Show when={suche() && !sucheAuf()}>
+          <button type="button" class="mh-suchen" classList={{ an: gesucht() }} aria-label="Suchen" title="Suchen" onClick={aufmachen}>
+            <Zeichen name="suche" groesse={20} /><span>{gesucht() ? 'Gefiltert …' : 'Suchen'}</span></button>
+        </Show>
       </Show>
       <Show when={mehrPunkte().length}>
         <button type="button" class="band-knopf mh-mehr" ref={mehrKnopf} aria-label="Weitere Befehle" title="Weitere Befehle" aria-haspopup="menu" onClick={(e) => zeigeMenueUnter(e.currentTarget, mehrPunkte())}>⋯</button>

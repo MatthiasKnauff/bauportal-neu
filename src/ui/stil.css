@@ -2226,6 +2226,10 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .mh-luecke { flex: 1; }
 .mh-mitte { flex: 0 1 auto; min-width: 0; overflow: hidden; } .mh-mitte .zaehler { display: none; }
 .mh-mitte.mh-versteckt { display: none; }
+.mh-suchen { flex: 1 1 calc(120 * var(--px)); max-width: calc(260 * var(--px)); min-width: calc(96 * var(--px)); min-height: calc(40 * var(--px)); display: flex; align-items: center; gap: calc(8 * var(--px));
+  padding: 0 calc(12 * var(--px)); border: 1.5px solid var(--akzent); border-radius: calc(20 * var(--px)); background: var(--flaeche); color: var(--akzent); font-weight: 600; font-size: calc(15 * var(--px)); cursor: pointer; }
+.mh-suchen.an { background: var(--akzent-hell); }
+.menueleiste-handy:has(.mh-suchen) .mh-luecke { flex: 0 0 calc(4 * var(--px)); }
 .mh-mehr { font-size: calc(20 * var(--px)); font-weight: 700; color: var(--text-still); }
 .menueleiste-handy.suche-auf > :not(.mh-mitte) { display: none; }
 .menueleiste-handy.suche-auf .mh-mitte { flex: 1; } .menueleiste-handy.suche-auf .mh-mitte .suche, .menueleiste-handy.suche-auf .mh-mitte .filtersuche { width: 100%; }
