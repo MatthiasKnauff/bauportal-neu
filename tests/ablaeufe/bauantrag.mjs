@@ -205,7 +205,7 @@ const fs = await import('node:fs'); fs.writeFileSync('/tmp/ba_paket.pdf', pbody)
   const pa = fs.readFileSync(await dl.path());
   ok(/\(PDF-A\)\.pdf$/.test(dl.suggestedFilename()) && pa.includes('pdfaid:part') && pa.includes('/OutputIntents'), 'PDF/A geladen: ' + dl.suggestedFilename());
   const { execFileSync } = await import('node:child_process');
-  const sigpdf = execFileSync('python3', ['-c', 'import sys;sys.path.insert(0,sys.argv[1]);import test_dienst;sys.stdout.buffer.write(test_dienst.signiertes_pdf())', new URL('../../dienste/dateidienst', import.meta.url).pathname]);
+  const sigpdf = execFileSync('python3', ['-c', 'import sys;sys.path.insert(0,sys.argv[1]);import test_dienst;sys.stdout.buffer.write(test_dienst.signiertes_pdf())', (fs.existsSync(new URL('../../dienste/dateidienst', import.meta.url)) ? new URL('../..', import.meta.url).pathname : fs.readFileSync('/tmp/pruef/bp_repo.txt', 'utf8').trim()) + '/dienste/dateidienst']);
   const antrag = ((await S()).bauantrag ?? []).find((x) => !x.geloescht);
   const ohne = await a.request.post(B + '/api/bauantrag/unterschrieben', { data: { antrag: antrag.id, name: 'ohne.pdf', inhalt: pbody.toString('base64') } });
   ok(ohne.status() === 409 && /keine elektronische Unterschrift/.test(await ohne.text()), 'ohne Unterschrift: abgelehnt');

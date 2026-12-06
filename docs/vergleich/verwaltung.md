@@ -1,22 +1,22 @@
 # Verwaltung – Vergleich mit dem bisherigen Bauportal
 
-Stand 26.11.2026. Grundlage: `admin.html` und `admin-*.js` des bisherigen Bauportals.
+Stand 26.11.2026, nachgeprüft 06.12.2026. Grundlage: `admin.html` und `admin-*.js` des bisherigen Bauportals.
 
 ## Haben wir
 - Mein Konto, Darstellung (Farben, Designs, Schrift, Stil), Büro & Standort, Projekte, Benutzer, Rechte, Ablage & Server, KI, Ratschläge, Prüf-KI, Updates, Aufbau (mit Betrieb), Übernahme aus dem bisherigen Bauportal
 
-## Fehlt
-1. **Rollen & Rechte als Tabelle** Rechte × Rollen (Kästchen, mit Rückgängig) und „Wer darf was?“ je Bereich (– / sehen / ändern)
-2. **KI-Verbrauch** je Dienst: dieser Monat, Ø je Tag, Guthaben aus eingetragenen Aufladungen
-3. **Projektordner aufräumen**: Ordner auf dem Dateiserver mit einem Muster vergleichen und angleichen (01–06 anlegen) – auf dem Testserver nur lesen
-4. **Einstellungen durchsuchen**: Stichwortverzeichnis aller Einstellungen
-5. Projekte: Felder je Projekt (Bautagebuch, Bauzeitenplan, Baukosten) – Öffnen, Archivieren, Zurückholen; Projekte als Karten
-6. Benutzer aus Microsoft 365 holen, Kennwort zurücksetzen, überall abmelden
-7. Büro-Logo (Briefkopf der Ausdrucke)
-8. Mail: Versand (SMTP) mit Testmail, Postfach probeweise lesen – gehört zur **zentralen Versandstelle**
-9. Sicherung: jetzt sichern, wiederherstellen, Notfallpaket
-10. Bauherrenportal: an/aus, Adresse, Schlüssel, Zugänge über alle Projekte
-11. Kataloge erzeugen (Umfang, Allplan-Kataloge übertragen)
+## Stand der Punkte (nachgeprüft 06.12.2026)
+1. ✓ **Rollen & Rechte als Tabelle** – Verwaltung → Rollen & Rechte, „Wer darf was?“ je Bereich
+2. ✓ **KI-Verbrauch** – je Anbindung Preise, Kostendeckel, Guthaben/Aufladung (Verwaltung → KI)
+3. ✓ **Projektordner nach Muster** – Projektvorlage (Ordner anlegen), dazu „Ablage aufräumen“ (System)
+4. ✓ **Einstellungen durchsuchen** – über die Suche (Strg K) mit Seiten und Einstellungen aus den Beipackzetteln
+5. ✓ Projekte: Felder je Projekt, Archivieren, Projekte als Karten
+6. ◐ Benutzer: Startkennwort, überall abmelden ✓; Benutzer aus Microsoft 365 holen – offen (Postfach über Microsoft-Anmeldung gibt es)
+7. ✓ Büro-Logo (Briefkopf der Ausdrucke)
+8. ✓ Mail & Versand mit Prüfen (zentrale Versandstelle), Postfach mit Microsoft-Anmeldung
+9. ✓ Sicherung: jetzt sichern, nachts, herunterladen; außer Haus (Stufe 2, 06.12.2026). Zurückspielen bewusst nicht in der Oberfläche (pg_restore, Server-Verwaltung). Das Notfallpaket des alten Wikis entfällt (das neue Wiki ist das Erfahrungswissen, kein Notfallhandbuch).
+10. ✓ Partnerportal statt Bauherrenportal (Links je Person, entschieden 30.11.2026); Nachrichten und Dateien an das Büro je Link (06.12.2026)
+11. ✓ Kataloge erzeugen/einlesen (Allplan)
 
 ## Regelfragen
 - Microsoft 365 und Postfach lesen: Zugangsdaten nur in der Verwaltung, nie im Chat – wie bei Dateiserver und KI
