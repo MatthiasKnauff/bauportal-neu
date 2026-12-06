@@ -3,7 +3,7 @@
 # Die Datenbank ist nur für die App erreichbar (kein Port nach außen).
 services:
   app:
-    image: ghcr.io/matthiasknauff/bauportal-neu:v0.1.109
+    image: ghcr.io/matthiasknauff/bauportal-neu:v0.1.110
     container_name: bauportal
     restart: unless-stopped
     depends_on:
@@ -24,12 +24,13 @@ services:
       OFFICE_INTERN_URL: http://office:9980   # Bauportal Office (Collabora) – leer: aus
       OFFICE_WOPI_URL: http://app:8000
       DIENST_SCHLUESSEL: ${DB_PASSWORT:-bauportal}
+      PARTNERPORTAL_SCHLUESSEL: ${PARTNERPORTAL_SCHLUESSEL:-}   # Abgleich mit dem eigenen Server des Partnerportals (Verwaltung → Partnerportal) – derselbe Schlüssel wie dort, mind. 24 Zeichen
     volumes:
       - daten:/data
 
   # Dateidienst: spricht mit dem Dateiserver. Nur für die App erreichbar (kein Port nach außen), merkt sich nichts.
   dateidienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-dateidienst:v0.1.109
+    image: ghcr.io/matthiasknauff/bauportal-neu-dateidienst:v0.1.110
     container_name: bauportal-dateidienst
     restart: unless-stopped
     environment:
@@ -121,7 +122,7 @@ services:
 
   # IFC-Dienst: liest IFC-Dateien für das Gebäudemodell. Nur für die App erreichbar, merkt sich nichts.
   ifcdienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-ifcdienst:v0.1.109
+    image: ghcr.io/matthiasknauff/bauportal-neu-ifcdienst:v0.1.110
     container_name: bauportal-ifcdienst
     restart: unless-stopped
     environment:
@@ -130,7 +131,7 @@ services:
 
   # Druckdienst: macht aus der fertigen Seite das PDF (Chromium ohne Fenster). Nur für die App erreichbar, merkt sich nichts.
   druckdienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-druckdienst:v0.1.109
+    image: ghcr.io/matthiasknauff/bauportal-neu-druckdienst:v0.1.110
     container_name: bauportal-druckdienst
     restart: unless-stopped
     environment:
@@ -140,7 +141,7 @@ services:
   # KI-Ausgang: die eine Stelle, die mit einer KI spricht (Ollama im Büro oder Anbieter außerhalb). Nur für die App
   # erreichbar, merkt sich nichts. Ohne eingerichtete KI-Anbindung (Verwaltung → KI) geht hier nichts hinaus.
   kidienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-kidienst:v0.1.109
+    image: ghcr.io/matthiasknauff/bauportal-neu-kidienst:v0.1.110
     container_name: bauportal-kidienst
     restart: unless-stopped
     environment:
