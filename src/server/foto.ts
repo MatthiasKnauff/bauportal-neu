@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import { KENNUNG } from '../kern/modell';
 import { alsBenutzer, spalte, tabelle, type Db } from './db';
-import { Dienstfehler, ablegen, originalSenden, vorschauSenden, type Projektdaten } from './ablage';
+import { ablegen, originalSenden, vorschauSenden, type Projektdaten } from './ablage';
 import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
 import type { Benutzer } from './anmeldung';
 
@@ -57,15 +57,13 @@ export function fotoRouten(app: FastifyInstance, e: { db: Db; register: Modulreg
   const foto = (wer: Benutzer, id: string) => alsBenutzer(db, wer, async (c) =>
     (KENNUNG.test(id) ? (await c.query('select f.projekt, f.ort, f.pfad, f.name, p.nummer, p.ordner from o_foto f join o_projekt p on p.id = f.projekt where f.id = $1', [id])).rows[0] : undefined) as { projekt: string; ort: string; pfad: string; name: string; nummer: string | null; ordner: string | null } | undefined);
 
-  app.post('/api/foto', { preHandler: e.nurAngemeldet, bodyLimit: 60 * 1024 * 1024 }, async (req, reply) => {
+  app.post('/api/foto', { preHandler: e.nurAngemeldet, bodyLimit: 60 * 1024 * 1024 }, async (req) => {
     const b = (req.body ?? {}) as { projekt?: string; bericht?: string; bezug_objekt?: string; bezug?: string; teil?: string; eintrag?: string; name?: string; original?: string; vorschau?: string };
     if (b.eintrag && !KENNUNG.test(String(b.eintrag))) throw new Ablehnung('Eintrag unbekannt');
-    try {
-      const r = await fotoAblegen(db, e.register, e.umgebung, req.benutzer!, { projekt: String(b.projekt ?? ''), bericht: b.bericht ? String(b.bericht) : undefined, bezugObjekt: b.bezug_objekt ? String(b.bezug_objekt) : undefined, bezug: b.bezug ? String(b.bezug) : undefined, teil: b.teil ? String(b.teil) : undefined, eintrag: b.eintrag ? String(b.eintrag) : undefined, name: String(b.name ?? ''),
-        original: Buffer.from(String(b.original ?? ''), 'base64'), vorschau: Buffer.from(String(b.vorschau ?? ''), 'base64') });
-      e.nachBefehlen();
-      return r;
-    } catch (err) { if (err instanceof Dienstfehler) return reply.code(err.status).send({ fehler: err.message }); throw err; }
+    const r = await fotoAblegen(db, e.register, e.umgebung, req.benutzer!, { projekt: String(b.projekt ?? ''), bericht: b.bericht ? String(b.bericht) : undefined, bezugObjekt: b.bezug_objekt ? String(b.bezug_objekt) : undefined, bezug: b.bezug ? String(b.bezug) : undefined, teil: b.teil ? String(b.teil) : undefined, eintrag: b.eintrag ? String(b.eintrag) : undefined, name: String(b.name ?? ''),
+      original: Buffer.from(String(b.original ?? ''), 'base64'), vorschau: Buffer.from(String(b.vorschau ?? ''), 'base64') });
+    e.nachBefehlen();
+    return r;
   });
 
   app.get('/api/foto/vorschau/:id', { preHandler: e.nurAngemeldet }, async (req, reply) => {

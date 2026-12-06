@@ -13,7 +13,7 @@ import { lookup } from 'node:dns/promises';
 import { vorgangAusfuehren } from './protokoll';
 import type { Befehl } from '../kern/befehl';
 import { SYSTEM, alsBenutzer, darf as darfDas, type Db } from './db';
-import { dienst, ordnerZurRolle, originalLesen, projektdateiLesen, meldeDienstfehler as fehler } from './ablage';
+import { dienst, ordnerZurRolle, originalLesen, projektdateiLesen } from './ablage';
 import { unterschriebenAblegen } from './signieren';
 import { ABLAGEROLLEN } from '../module/dateien/beipackzettel';
 import { pdfAus, seiteBauen } from './druck';
@@ -24,8 +24,8 @@ import { htmlText } from '../kern/xml';
 import { ausfertigungen } from '../module/bauantrag/anschreiben';
 
 import { BAUANTRAG_EINSTELLUNG_ID } from '../module/bauantrag/beipackzettel';
+import { dateiGroessePruefen } from './dokument';
 
-const GRENZE = 40 * 1024 * 1024;
 const ordner = () => path.join(process.env.DATEN_PFAD ?? '/data', 'vordrucke');
 const datei = (sha: string) => path.join(ordner(), `${sha}.pdf`);
 const SHA = /^[0-9a-f]{64}$/;
@@ -58,14 +58,13 @@ export function bauantragRouten(app: FastifyInstance, e: { db: Db; register: Mod
   app.post('/api/vordruck', { preHandler: e.nurAngemeldet, bodyLimit: 60 * 1024 * 1024 }, async (req, reply) => {
     const b = (req.body ?? {}) as { name?: string; inhalt?: string; land?: string; id?: string };
     const daten = Buffer.from(String(b.inhalt ?? ''), 'base64'), name = String(b.name ?? '').slice(0, 200);
-    if (!daten.length || daten.length > GRENZE) return reply.code(400).send({ fehler: 'Die Datei fehlt oder ist größer als 40 MB' });
+    dateiGroessePruefen(daten);
     if (daten.subarray(0, 4).toString() !== '%PDF') return reply.code(415).send({ fehler: 'Ein Vordruck muss ein PDF sein' });
     const id = b.id && KENNUNG.test(b.id) ? b.id : randomUUID();
     const darf = await darfDas(e.db, req.benutzer!, 'vordruck', 'schreiben');
     if (!darf) throw new Ablehnung('Dazu fehlt dir das Recht');
     let felder: unknown[], seiten: unknown[];
-    try { ({ felder, seiten } = (await (await dienst('/formular/felder', { inhalt: daten.toString('base64') }, 120000)).json()) as { felder: unknown[]; seiten: unknown[] }); }
-    catch (err) { return fehler(reply, err); }
+    ({ felder, seiten } = (await (await dienst('/formular/felder', { inhalt: daten.toString('base64') }, 120000)).json()) as { felder: unknown[]; seiten: unknown[] });
     const sha = createHash('sha256').update(daten).digest('hex');
     mkdirSync(ordner(), { recursive: true });
     if (!existsSync(datei(sha))) writeFileSync(datei(sha), daten);
@@ -81,17 +80,14 @@ export function bauantragRouten(app: FastifyInstance, e: { db: Db; register: Mod
     reply.header('content-type', 'application/pdf').header('x-content-type-options', 'nosniff').header('cache-control', 'private, no-store').send(await lies(req)));
 
   /** Die Felder des Vordrucks mit ihrer Lage auf dem Blatt – für „Im PDF ausfüllen“ (wie bisher), aus der Datei gelesen. */
-  app.get('/api/vordruck/:id/felder', { preHandler: e.nurAngemeldet }, async (req, reply) => {
-    try { return await (await dienst('/formular/felder', { inhalt: (await lies(req)).toString('base64') }, 120000)).json(); }
-    catch (err) { return fehler(reply, err); }
+  app.get('/api/vordruck/:id/felder', { preHandler: e.nurAngemeldet }, async (req) => {
+    return await (await dienst('/formular/felder', { inhalt: (await lies(req)).toString('base64') }, 120000)).json();
   });
 
   /** Ausgefüllt: die Werte je Feld und die platzierten Texte kommen aus dem Browser (module/bauantrag/formular.ts). */
   app.post('/api/vordruck/:id/ausfuellen', { preHandler: e.nurAngemeldet, bodyLimit: 2 * 1024 * 1024 }, async (req, reply) => {
-    try {
-      const pdf = await ausgefuellt(req, (req.params as { id: string }).id, (req.body ?? {}) as { werte?: Record<string, unknown>; stempel?: unknown[] });
-      return reply.header('content-type', 'application/pdf').header('x-content-type-options', 'nosniff').header('cache-control', 'private, no-store').send(pdf);
-    } catch (err) { return fehler(reply, err); }
+    const pdf = await ausgefuellt(req, (req.params as { id: string }).id, (req.body ?? {}) as { werte?: Record<string, unknown>; stempel?: unknown[] });
+    return reply.header('content-type', 'application/pdf').header('x-content-type-options', 'nosniff').header('cache-control', 'private, no-store').send(pdf);
   });
 
   /** Antragspaket als ein PDF (wie bisher): Anschreiben mit Anlagenliste (Druckwerk), Deckblatt mit Inhaltsverzeichnis (Abschnitte =
@@ -101,90 +97,86 @@ export function bauantragRouten(app: FastifyInstance, e: { db: Db; register: Mod
   app.post('/api/bauantrag/paket', { preHandler: e.nurAngemeldet, bodyLimit: 4 * 1024 * 1024 }, async (req, reply) => {
     const b = (req.body ?? {}) as { antrag?: string; folge?: PaketStueck[]; deckblatt?: boolean; bauherrschaft?: boolean; hintereinander?: boolean; pdfa?: boolean };
     if (!b.antrag || !KENNUNG.test(b.antrag)) throw new Ablehnung('Antrag fehlt');
-    try {
-      const a = await alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query('select b.projekt, b.ausfertigungen, b.ohne_bh_anschreiben, p.nummer, p.name from o_bauantrag b join o_projekt p on p.id = b.projekt where b.id = $1 and not b.geloescht', [b.antrag])).rows[0] as
-        { projekt?: string; ausfertigungen?: number | null; ohne_bh_anschreiben?: boolean | null; nummer?: string | null; name?: string } | undefined);
-      if (!a?.projekt) throw new Ablehnung('Diesen Antrag gibt es nicht');
-      const fehlen: string[] = [], gelesen = new Set<string>();
-      // die Stücke lesen – dieselbe Datei nie doppelt (auch wenn sie zu zwei Bauvorlagen gehört)
-      const stuecke: { titel: string; pdf: Buffer | null; nr?: number }[] = [];
-      for (const x of (b.folge ?? []).slice(0, 130)) {
-        const titel = String(x.titel ?? '').slice(0, 200);
-        if (x.art === 'trenner') { stuecke.push({ titel, pdf: null, nr: Number(x.nr) || 0 }); continue; }
-        try {
-          if (x.art === 'vordruck' && x.id) stuecke.push({ titel, pdf: await ausgefuellt(req, x.id, x) });
-          else if (x.art === 'datei' && x.pfad && !gelesen.has(x.pfad)) {
-            gelesen.add(x.pfad);
-            if (!/\.pdf$/i.test(x.pfad)) { fehlen.push(x.pfad); continue; }
-            stuecke.push({ titel, pdf: await projektdateiLesen(e.db, req.benutzer!, a.projekt, x.pfad) });
-          } else if (x.art === 'dokument' && x.id && KENNUNG.test(x.id) && !gelesen.has(x.id)) {   // eigene Unterlage – wo immer ihr Original liegt
-            gelesen.add(x.id);
-            const d = await alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query("select d.projekt, d.ort, d.pfad, d.name, p.nummer, p.ordner from o_dokument d join o_projekt p on p.id = d.projekt where d.id = $1 and not d.geloescht and d.bezug_objekt = 'bauantrag' and d.bezug = $2", [x.id, b.antrag])).rows[0] as
-              { projekt: string; ort: string; pfad: string; name: string; nummer: string | null; ordner: string | null } | undefined);
-            if (!d || !/\.pdf$/i.test(d.name)) { if (d) fehlen.push(d.name); continue; }
-            const teil: Buffer[] = []; for await (const y of await originalLesen(e.db, { projekt: d.projekt, projektdaten: d, ort: d.ort, pfad: d.pfad })) teil.push(Buffer.from(y as Uint8Array));
-            stuecke.push({ titel: titel || d.name, pdf: Buffer.concat(teil) });
-          }
-        } catch (err) { if (err instanceof Ablehnung) continue; fehlen.push(x.pfad ?? titel); }
-      }
-      // Trennblätter (nur mit einem Stück dahinter, darauf was im Abschnitt folgt) und das Deckblatt: EIN Druck, danach in Seiten geteilt
-      const fertig: { titel: string; pdf: Buffer | null; trenner?: number; folgt?: string[] }[] = [];
-      for (const [i, x] of stuecke.entries()) {
-        if (x.pdf) { fertig.push({ titel: x.titel, pdf: x.pdf }); continue; }
-        const folgt: string[] = [];
-        for (const y of stuecke.slice(i + 1)) { if (!y.pdf) break; folgt.push(y.titel); }
-        if (folgt.length) fertig.push({ titel: x.titel, pdf: null, trenner: x.nr, folgt });
-      }
-      const anschreiben = await pdfAus((await seiteBauen(e.db, e.register, req.benutzer!, 'bauantrag.anschreiben', b.antrag)).html);
-      const seiten = async (pdf: Buffer) => { try { return (await PDFDocument.load(pdf, { ignoreEncryption: true, updateMetadata: false })).getPageCount(); } catch { return 1; } };
-      const nAnschreiben = await seiten(anschreiben), zahlen = await Promise.all(fertig.map((x) => (x.pdf ? seiten(x.pdf) : 1)));
-      const mitDeckblatt = b.deckblatt !== false && fertig.length > 0;
-      const kopf = [[a.nummer, a.name].filter(Boolean).join(' '), `Stand ${heuteIso().split('-').reverse().join('.')}`];
-      // Seitenzahlen ab der ersten Seite des Pakets (Anschreiben zählt mit); hat das Verzeichnis mehr Seiten als geschätzt, einmal nachrechnen
-      const verzeichnis = (n: number) => { let z = nAnschreiben + n + 1; return fertig.map((x, i) => { const r = { titel: x.titel, trenner: x.trenner, seite: z }; z += zahlen[i]!; return r; }); };
-      const blaetter = fertig.filter((x) => !x.pdf);
-      const drucken = async (n: number) => PDFDocument.load(await pdfAus(sammelHtml(mitDeckblatt ? deckblattHtml(kopf, verzeichnis(n)) : '', blaetter.map((x) => trennblattHtml(x.trenner ?? 0, x.titel, x.folgt ?? [])))));
-      let nDeck = mitDeckblatt ? 1 + Math.max(0, Math.ceil((fertig.length - 26) / 32)) : 0, gedruckt = blaetter.length || mitDeckblatt ? await drucken(nDeck) : null;
-      if (gedruckt && mitDeckblatt && gedruckt.getPageCount() - blaetter.length !== nDeck) { nDeck = gedruckt.getPageCount() - blaetter.length; gedruckt = await drucken(nDeck); }
-      const seitenAus = async (von: number, bis: number) => { const d = await PDFDocument.create(); for (const s of await d.copyPages(gedruckt!, Array.from({ length: bis - von }, (_x, i) => von + i))) d.addPage(s); return Buffer.from(await d.save()); };
-      const teile = [anschreiben], marken: (string | null)[] = ['Anschreiben'];
-      if (mitDeckblatt) { teile.push(await seitenAus(0, nDeck)); marken.push('Inhaltsverzeichnis'); }
-      let blatt = nDeck;
-      for (const x of fertig) {
-        teile.push(x.pdf ?? await seitenAus(blatt, ++blatt));
-        marken.push(x.trenner ? `${x.trenner}  ${x.titel}` : x.titel);
-      }
-      // Ausfertigungen (wie bisher): auf Wunsch alle hintereinander, jede mit ihrem Vermerk; das Anschreiben an die Bauherrschaft einmal vorne
-      const A = ausfertigungen(a), mitBh = A.bauherrschaft && b.bauherrschaft !== false, mehrere = !b.pdfa && !!b.hintereinander && A.insgesamt > 1;
-      const kopien = mehrere ? await Promise.all(Array.from({ length: A.insgesamt }, async (_x, i) => (await pdfAus(vermerk(`Ausfertigung ${i + 1} von ${A.insgesamt}`))).toString('base64'))) : undefined;
-      let r = await dienst('/pdf/zusammen', { teile: teile.map((t) => t.toString('base64')), marken, kopien }, 300000);
-      if (mitBh && !b.pdfa) {
-        const vorne = await pdfAus((await seiteBauen(e.db, e.register, req.benutzer!, 'bauantrag.anschreiben_bh', b.antrag)).html);
-        r = await dienst('/pdf/zusammen', { teile: [vorne.toString('base64'), Buffer.from(await r.arrayBuffer()).toString('base64')], marken: ['Anschreiben an die Bauherrschaft', null] }, 300000);
-      }
-      // zum qualifizierten Unterschreiben (sign-me nimmt nur PDF/A): eine Ausfertigung, als PDF/A-2b
-      if (b.pdfa) r = await dienst('/pdf/pdfa', { inhalt: Buffer.from(await r.arrayBuffer()).toString('base64'), titel: kopf[0] }, 300000);
-      return reply.header('content-type', 'application/pdf').header('x-content-type-options', 'nosniff').header('cache-control', 'private, no-store')
-        .header('x-fehlt', encodeURIComponent(fehlen.map((f) => f.split('/').pop()).join(', '))).send(Buffer.from(await r.arrayBuffer()));
-    } catch (err) { return fehler(reply, err); }
+    const a = await alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query('select b.projekt, b.ausfertigungen, b.ohne_bh_anschreiben, p.nummer, p.name from o_bauantrag b join o_projekt p on p.id = b.projekt where b.id = $1 and not b.geloescht', [b.antrag])).rows[0] as
+      { projekt?: string; ausfertigungen?: number | null; ohne_bh_anschreiben?: boolean | null; nummer?: string | null; name?: string } | undefined);
+    if (!a?.projekt) throw new Ablehnung('Diesen Antrag gibt es nicht');
+    const fehlen: string[] = [], gelesen = new Set<string>();
+    // die Stücke lesen – dieselbe Datei nie doppelt (auch wenn sie zu zwei Bauvorlagen gehört)
+    const stuecke: { titel: string; pdf: Buffer | null; nr?: number }[] = [];
+    for (const x of (b.folge ?? []).slice(0, 130)) {
+      const titel = String(x.titel ?? '').slice(0, 200);
+      if (x.art === 'trenner') { stuecke.push({ titel, pdf: null, nr: Number(x.nr) || 0 }); continue; }
+      try {
+        if (x.art === 'vordruck' && x.id) stuecke.push({ titel, pdf: await ausgefuellt(req, x.id, x) });
+        else if (x.art === 'datei' && x.pfad && !gelesen.has(x.pfad)) {
+          gelesen.add(x.pfad);
+          if (!/\.pdf$/i.test(x.pfad)) { fehlen.push(x.pfad); continue; }
+          stuecke.push({ titel, pdf: await projektdateiLesen(e.db, req.benutzer!, a.projekt, x.pfad) });
+        } else if (x.art === 'dokument' && x.id && KENNUNG.test(x.id) && !gelesen.has(x.id)) {   // eigene Unterlage – wo immer ihr Original liegt
+          gelesen.add(x.id);
+          const d = await alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query("select d.projekt, d.ort, d.pfad, d.name, p.nummer, p.ordner from o_dokument d join o_projekt p on p.id = d.projekt where d.id = $1 and not d.geloescht and d.bezug_objekt = 'bauantrag' and d.bezug = $2", [x.id, b.antrag])).rows[0] as
+            { projekt: string; ort: string; pfad: string; name: string; nummer: string | null; ordner: string | null } | undefined);
+          if (!d || !/\.pdf$/i.test(d.name)) { if (d) fehlen.push(d.name); continue; }
+          const teil: Buffer[] = []; for await (const y of await originalLesen(e.db, { projekt: d.projekt, projektdaten: d, ort: d.ort, pfad: d.pfad })) teil.push(Buffer.from(y as Uint8Array));
+          stuecke.push({ titel: titel || d.name, pdf: Buffer.concat(teil) });
+        }
+      } catch (err) { if (err instanceof Ablehnung) continue; fehlen.push(x.pfad ?? titel); }
+    }
+    // Trennblätter (nur mit einem Stück dahinter, darauf was im Abschnitt folgt) und das Deckblatt: EIN Druck, danach in Seiten geteilt
+    const fertig: { titel: string; pdf: Buffer | null; trenner?: number; folgt?: string[] }[] = [];
+    for (const [i, x] of stuecke.entries()) {
+      if (x.pdf) { fertig.push({ titel: x.titel, pdf: x.pdf }); continue; }
+      const folgt: string[] = [];
+      for (const y of stuecke.slice(i + 1)) { if (!y.pdf) break; folgt.push(y.titel); }
+      if (folgt.length) fertig.push({ titel: x.titel, pdf: null, trenner: x.nr, folgt });
+    }
+    const anschreiben = await pdfAus((await seiteBauen(e.db, e.register, req.benutzer!, 'bauantrag.anschreiben', b.antrag)).html);
+    const seiten = async (pdf: Buffer) => { try { return (await PDFDocument.load(pdf, { ignoreEncryption: true, updateMetadata: false })).getPageCount(); } catch { return 1; } };
+    const nAnschreiben = await seiten(anschreiben), zahlen = await Promise.all(fertig.map((x) => (x.pdf ? seiten(x.pdf) : 1)));
+    const mitDeckblatt = b.deckblatt !== false && fertig.length > 0;
+    const kopf = [[a.nummer, a.name].filter(Boolean).join(' '), `Stand ${heuteIso().split('-').reverse().join('.')}`];
+    // Seitenzahlen ab der ersten Seite des Pakets (Anschreiben zählt mit); hat das Verzeichnis mehr Seiten als geschätzt, einmal nachrechnen
+    const verzeichnis = (n: number) => { let z = nAnschreiben + n + 1; return fertig.map((x, i) => { const r = { titel: x.titel, trenner: x.trenner, seite: z }; z += zahlen[i]!; return r; }); };
+    const blaetter = fertig.filter((x) => !x.pdf);
+    const drucken = async (n: number) => PDFDocument.load(await pdfAus(sammelHtml(mitDeckblatt ? deckblattHtml(kopf, verzeichnis(n)) : '', blaetter.map((x) => trennblattHtml(x.trenner ?? 0, x.titel, x.folgt ?? [])))));
+    let nDeck = mitDeckblatt ? 1 + Math.max(0, Math.ceil((fertig.length - 26) / 32)) : 0, gedruckt = blaetter.length || mitDeckblatt ? await drucken(nDeck) : null;
+    if (gedruckt && mitDeckblatt && gedruckt.getPageCount() - blaetter.length !== nDeck) { nDeck = gedruckt.getPageCount() - blaetter.length; gedruckt = await drucken(nDeck); }
+    const seitenAus = async (von: number, bis: number) => { const d = await PDFDocument.create(); for (const s of await d.copyPages(gedruckt!, Array.from({ length: bis - von }, (_x, i) => von + i))) d.addPage(s); return Buffer.from(await d.save()); };
+    const teile = [anschreiben], marken: (string | null)[] = ['Anschreiben'];
+    if (mitDeckblatt) { teile.push(await seitenAus(0, nDeck)); marken.push('Inhaltsverzeichnis'); }
+    let blatt = nDeck;
+    for (const x of fertig) {
+      teile.push(x.pdf ?? await seitenAus(blatt, ++blatt));
+      marken.push(x.trenner ? `${x.trenner}  ${x.titel}` : x.titel);
+    }
+    // Ausfertigungen (wie bisher): auf Wunsch alle hintereinander, jede mit ihrem Vermerk; das Anschreiben an die Bauherrschaft einmal vorne
+    const A = ausfertigungen(a), mitBh = A.bauherrschaft && b.bauherrschaft !== false, mehrere = !b.pdfa && !!b.hintereinander && A.insgesamt > 1;
+    const kopien = mehrere ? await Promise.all(Array.from({ length: A.insgesamt }, async (_x, i) => (await pdfAus(vermerk(`Ausfertigung ${i + 1} von ${A.insgesamt}`))).toString('base64'))) : undefined;
+    let r = await dienst('/pdf/zusammen', { teile: teile.map((t) => t.toString('base64')), marken, kopien }, 300000);
+    if (mitBh && !b.pdfa) {
+      const vorne = await pdfAus((await seiteBauen(e.db, e.register, req.benutzer!, 'bauantrag.anschreiben_bh', b.antrag)).html);
+      r = await dienst('/pdf/zusammen', { teile: [vorne.toString('base64'), Buffer.from(await r.arrayBuffer()).toString('base64')], marken: ['Anschreiben an die Bauherrschaft', null] }, 300000);
+    }
+    // zum qualifizierten Unterschreiben (sign-me nimmt nur PDF/A): eine Ausfertigung, als PDF/A-2b
+    if (b.pdfa) r = await dienst('/pdf/pdfa', { inhalt: Buffer.from(await r.arrayBuffer()).toString('base64'), titel: kopf[0] }, 300000);
+    return reply.header('content-type', 'application/pdf').header('x-content-type-options', 'nosniff').header('cache-control', 'private, no-store')
+      .header('x-fehlt', encodeURIComponent(fehlen.map((f) => f.split('/').pop()).join(', '))).send(Buffer.from(await r.arrayBuffer()));
   });
 
   // Elektronisch unterschrieben zurück (sign-me, 06.12.2026): das PDF muss eine Signatur tragen; es kommt in den Ordner der Baugenehmigung
   // und hängt am Antrag – geprüft und abgelegt vom Baustein in signieren.ts.
-  app.post('/api/bauantrag/unterschrieben', { preHandler: e.nurAngemeldet, bodyLimit: 60 * 1024 * 1024 }, async (req, reply) => {
+  app.post('/api/bauantrag/unterschrieben', { preHandler: e.nurAngemeldet, bodyLimit: 60 * 1024 * 1024 }, async (req) => {
     const b = (req.body ?? {}) as { antrag?: string; name?: string; inhalt?: string };
-    try {
-      if (!b.antrag || !KENNUNG.test(b.antrag)) throw new Ablehnung('Antrag fehlt');
-      const a = await alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query('select b.projekt, p.nummer from o_bauantrag b join o_projekt p on p.id = b.projekt where b.id = $1 and not b.geloescht', [b.antrag])).rows[0] as { projekt?: string; nummer?: string | null } | undefined);
-      if (!a?.projekt) throw new Ablehnung('Diesen Antrag gibt es nicht');
-      const name = String(b.name ?? '').trim() || 'Bauantrag unterschrieben.pdf';
-      if (!/\.pdf$/i.test(name)) throw new Ablehnung('Bitte das unterschriebene PDF wählen');
-      const unterordner = await alsBenutzer(e.db, req.benutzer!, (c) => ordnerZurRolle(c, ABLAGEROLLEN.find((x) => x.id === 'baugenehmigung')!, { projekt: a.projekt! }, { projekt: String(a.nummer ?? ''), datum: heuteIso() }));
-      const r = await unterschriebenAblegen(e, req.benutzer!, { projekt: a.projekt, art: 'Bauantrag (elektronisch unterschrieben)', name, unterordner,
-        daten: Buffer.from(String(b.inhalt ?? ''), 'base64'), bezugObjekt: 'bauantrag', bezug: b.antrag });
-      e.nachBefehlen();
-      return r;
-    } catch (err) { return fehler(reply, err); }
+    if (!b.antrag || !KENNUNG.test(b.antrag)) throw new Ablehnung('Antrag fehlt');
+    const a = await alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query('select b.projekt, p.nummer from o_bauantrag b join o_projekt p on p.id = b.projekt where b.id = $1 and not b.geloescht', [b.antrag])).rows[0] as { projekt?: string; nummer?: string | null } | undefined);
+    if (!a?.projekt) throw new Ablehnung('Diesen Antrag gibt es nicht');
+    const name = String(b.name ?? '').trim() || 'Bauantrag unterschrieben.pdf';
+    if (!/\.pdf$/i.test(name)) throw new Ablehnung('Bitte das unterschriebene PDF wählen');
+    const unterordner = await alsBenutzer(e.db, req.benutzer!, (c) => ordnerZurRolle(c, ABLAGEROLLEN.find((x) => x.id === 'baugenehmigung')!, { projekt: a.projekt! }, { projekt: String(a.nummer ?? ''), datum: heuteIso() }));
+    const r = await unterschriebenAblegen(e, req.benutzer!, { projekt: a.projekt, art: 'Bauantrag (elektronisch unterschrieben)', name, unterordner,
+      daten: Buffer.from(String(b.inhalt ?? ''), 'base64'), bezugObjekt: 'bauantrag', bezug: b.antrag });
+    e.nachBefehlen();
+    return r;
   });
 }
 

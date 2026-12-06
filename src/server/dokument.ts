@@ -6,9 +6,9 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { zahlenDerZeile } from '../module/ava/rechnungimport';
 import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
-import { KENNUNG } from '../kern/modell';
+import { Eingabefehler, KENNUNG } from '../kern/modell';
 import { alsBenutzer, type Absender, type Db } from './db';
-import { ablegen, dateiLesen, dienst, ordnerDesProjekts, originalLesen, originalSenden, type Projektdaten, vorschauAusAblage, vorschauSenden, woerterLesen, meldeDienstfehler as fehler } from './ablage';
+import { ablegen, dateiLesen, dienst, ordnerDesProjekts, originalLesen, originalSenden, type Projektdaten, vorschauAusAblage, vorschauSenden, woerterLesen } from './ablage';
 import { lvAusZeilen, zeilenAus } from '../module/ava/lvlesen';
 import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
 import type { Benutzer } from './anmeldung';
@@ -16,6 +16,8 @@ import { heuteIso } from '../kern/datum';
 import { endungVon as endung } from '../kern/ablageordner';
 
 const GRENZE = 40 * 1024 * 1024;
+/** Eine Datei zum Ablegen oder Lesen ist da und höchstens 40 MB groß – sonst die Meldung (eine Stelle für alle Wege). */
+export const dateiGroessePruefen = (daten: Buffer) => { if (!daten.length || daten.length > GRENZE) throw new Eingabefehler({ inhalt: 'Die Datei fehlt oder ist größer als 40 MB' }); };
 const ARTEN: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', tif: 'image/tiff', tiff: 'image/tiff' };
 /** Büro-Dateien (wie bisher beim Versenden): abgelegt im Original, ohne Vorschaubild und ohne Texterkennung. */
 const OHNE_VORSCHAU = new Set(['doc', 'docx', 'xls', 'xlsx', 'odt', 'ods', 'rtf', 'txt', 'csv']);
@@ -27,7 +29,7 @@ export interface Abzulegen { id: string; projekt: string; art: string; name: str
 
 export async function dokumentAblegen(db: Db, register: Modulregister, umgebung: string, wer: Absender, d: Abzulegen): Promise<{ id: string; ort: string; name: string; schon?: boolean; pfad: string }> {
   if (!KENNUNG.test(d.projekt) || !KENNUNG.test(d.id)) throw new Ablehnung('Projekt fehlt');
-  if (!d.daten.length || d.daten.length > GRENZE) throw new Ablehnung('Die Datei fehlt oder ist größer als 40 MB');
+  dateiGroessePruefen(d.daten);
   const mitBild = !!ARTEN[endung(d.name)];
   if (!mitBild && !OHNE_VORSCHAU.has(endung(d.name))) throw new Ablehnung('Ablegen geht bei PDF, Bildern (Scan, Foto), Word, Excel und Text');
   if (mitBild && (d.vorschau.length > 800 * 1024 || !(d.vorschau[0] === 0xff && d.vorschau[1] === 0xd8))) throw new Ablehnung('Das Vorschaubild fehlt');
@@ -56,9 +58,9 @@ export function dokumentRouten(app: FastifyInstance, e: { db: Db; register: Modu
   app.post('/api/dokument/lesen', { preHandler: e.nurAngemeldet, bodyLimit: 60 * 1024 * 1024 }, async (req, reply) => {
     const b = (req.body ?? {}) as { name?: string; inhalt?: string };
     const daten = Buffer.from(String(b.inhalt ?? ''), 'base64'), name = String(b.name ?? '');
-    if (!daten.length || daten.length > GRENZE) return reply.code(400).send({ fehler: 'Die Datei fehlt oder ist größer als 40 MB' });
+    dateiGroessePruefen(daten);
     if (!ARTEN[endung(name)]) return reply.code(415).send({ fehler: 'Ablegen geht bei PDF und Bildern (Scan, Foto)' });
-    try { return await dateiLesen(name, daten); } catch (err) { return fehler(reply, err); }
+    return await dateiLesen(name, daten);
   });
 
   /** LV oder Angebot aus einer Datei (PDF, Scan, Foto, Word): Seitenbilder, Zeilen mit Stelle und ein Vorschlag für Titel und Positionen
@@ -66,17 +68,15 @@ export function dokumentRouten(app: FastifyInstance, e: { db: Db; register: Modu
   app.post('/api/datei/lv', { preHandler: e.nurAngemeldet, bodyLimit: 60 * 1024 * 1024 }, async (req, reply) => {
     const b = (req.body ?? {}) as { name?: string; inhalt?: string };
     const daten = Buffer.from(String(b.inhalt ?? ''), 'base64'), name = String(b.name ?? '');
-    if (!daten.length || daten.length > GRENZE) return reply.code(400).send({ fehler: 'Die Datei fehlt oder ist größer als 40 MB' });
-    try {
-      const w = await woerterLesen(name, daten), zeilen = zeilenAus(w.seiten);
-      // je Zeile die Zahlen mit ihrer Stelle (Rechnung prüfen im Dokument: geprüfte Werte über den Zahlen der Firma)
-      return { seiten: w.seiten.map((s) => ({ bild: s.bild })), ocr: w.ocr, zeilen: zeilen.map(({ woerter, ...z }) => ({ ...z, zahlen: zahlenDerZeile(woerter) })), vorschlag: lvAusZeilen(zeilen, w.seiten.length) };
-    } catch (err) { return fehler(reply, err); }
+    dateiGroessePruefen(daten);
+    const w = await woerterLesen(name, daten), zeilen = zeilenAus(w.seiten);
+    // je Zeile die Zahlen mit ihrer Stelle (Rechnung prüfen im Dokument: geprüfte Werte über den Zahlen der Firma)
+    return { seiten: w.seiten.map((s) => ({ bild: s.bild })), ocr: w.ocr, zeilen: zeilen.map(({ woerter, ...z }) => ({ ...z, zahlen: zahlenDerZeile(woerter) })), vorschlag: lvAusZeilen(zeilen, w.seiten.length) };
   });
 
   /** Eine Datei aus dem Projektordner als Dokument dazunehmen (z. B. Unterlage für die Bieter:innen) – sie bleibt, wo sie ist:
    *  das Dokument verweist nur darauf (Ort „ablage“), in die Datenbank kommt nur das Vorschaubild. Geht auch auf dem Testserver. */
-  app.post('/api/dokument/verweis', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+  app.post('/api/dokument/verweis', { preHandler: e.nurAngemeldet }, async (req) => {
     const b = (req.body ?? {}) as Record<string, string | undefined>;
     const projekt = String(b.projekt ?? ''), pfad = String(b.pfad ?? '').replace(/\\/g, '/').replace(/^\/+/, ''), id = String(b.id ?? '');
     if (!KENNUNG.test(projekt) || !KENNUNG.test(id) || !pfad || pfad.split('/').includes('..')) throw new Ablehnung('Datei oder Projekt fehlt');
@@ -85,28 +85,24 @@ export function dokumentRouten(app: FastifyInstance, e: { db: Db; register: Modu
       if (!(await c.query("select bp_darf('dokument', 'schreiben', $1) as d", [projekt])).rows[0].d) throw new Ablehnung('Dazu fehlt dir das Recht');
       return (await c.query('select nummer, ordner from o_projekt where id = $1 and not geloescht', [projekt])).rows[0] as Projektdaten | undefined;
     });
-    try {
-      const projektordner = await ordnerDesProjekts(db, ordner);
-      if (!projektordner) throw new Ablehnung('Auf dem Dateiserver gibt es keinen Ordner, der mit der Projektnummer beginnt – bitte unter Projekte einen Ordner wählen');
-      const name = pfad.split('/').pop()!;
-      const bild = ARTEN[endung(name)] ? await vorschauAusAblage(db, projektordner, pfad).catch((err) => { console.error('Vorschau aus der Ablage:', pfad, err); return null; }) : null;   // ohne Vorschau abgelegt – der Grund steht im Protokoll des Servers
-      if (bild) await db.query('insert into kern_vorschau (id, bild) values ($1, $2) on conflict (id) do nothing', [id, bild]);
-      await befehlAusfuehren(db, e.register, req.benutzer!, { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'dokument', art: 'anlegen', objektId: id,
-        werte: { projekt, name, art: String(b.art ?? '').slice(0, 120), eingang: heuteIso(), ort: 'ablage', pfad, groesse: Number(b.groesse) > 0 ? Math.round(Number(b.groesse)) : null, bezug_objekt: b.bezug_objekt || null, bezug: b.bezug || null } });
-      e.nachBefehlen();
-      return { id, name };
-    } catch (err) { return fehler(reply, err); }
+    const projektordner = await ordnerDesProjekts(db, ordner);
+    if (!projektordner) throw new Ablehnung('Auf dem Dateiserver gibt es keinen Ordner, der mit der Projektnummer beginnt – bitte unter Projekte einen Ordner wählen');
+    const name = pfad.split('/').pop()!;
+    const bild = ARTEN[endung(name)] ? await vorschauAusAblage(db, projektordner, pfad).catch((err) => { console.error('Vorschau aus der Ablage:', pfad, err); return null; }) : null;   // ohne Vorschau abgelegt – der Grund steht im Protokoll des Servers
+    if (bild) await db.query('insert into kern_vorschau (id, bild) values ($1, $2) on conflict (id) do nothing', [id, bild]);
+    await befehlAusfuehren(db, e.register, req.benutzer!, { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'dokument', art: 'anlegen', objektId: id,
+      werte: { projekt, name, art: String(b.art ?? '').slice(0, 120), eingang: heuteIso(), ort: 'ablage', pfad, groesse: Number(b.groesse) > 0 ? Math.round(Number(b.groesse)) : null, bezug_objekt: b.bezug_objekt || null, bezug: b.bezug || null } });
+    e.nachBefehlen();
+    return { id, name };
   });
 
-  app.post('/api/dokument/ablegen', { preHandler: e.nurAngemeldet, bodyLimit: 60 * 1024 * 1024 }, async (req, reply) => {
+  app.post('/api/dokument/ablegen', { preHandler: e.nurAngemeldet, bodyLimit: 60 * 1024 * 1024 }, async (req) => {
     const b = (req.body ?? {}) as Record<string, string | undefined>;
-    try {
-      const r = await dokumentAblegen(db, e.register, e.umgebung, req.benutzer!, { id: String(b.id ?? ''), projekt: String(b.projekt ?? ''), art: String(b.art ?? ''), name: String(b.name ?? ''),
-        unterordner: String(b.unterordner ?? ''), daten: Buffer.from(String(b.inhalt ?? ''), 'base64'), vorschau: Buffer.from(String(b.vorschau ?? ''), 'base64'),
-        bezugObjekt: b.bezug_objekt || undefined, bezug: b.bezug || undefined, eingang: /^\d{4}-\d{2}-\d{2}$/.test(String(b.eingang ?? '')) ? b.eingang : undefined, quelle: b.quelle || undefined, zweiteKopie: b.zweite_kopie === 'ja' });
-      e.nachBefehlen();
-      return r;
-    } catch (err) { return fehler(reply, err); }
+    const r = await dokumentAblegen(db, e.register, e.umgebung, req.benutzer!, { id: String(b.id ?? ''), projekt: String(b.projekt ?? ''), art: String(b.art ?? ''), name: String(b.name ?? ''),
+      unterordner: String(b.unterordner ?? ''), daten: Buffer.from(String(b.inhalt ?? ''), 'base64'), vorschau: Buffer.from(String(b.vorschau ?? ''), 'base64'),
+      bezugObjekt: b.bezug_objekt || undefined, bezug: b.bezug || undefined, eingang: /^\d{4}-\d{2}-\d{2}$/.test(String(b.eingang ?? '')) ? b.eingang : undefined, quelle: b.quelle || undefined, zweiteKopie: b.zweite_kopie === 'ja' });
+    e.nachBefehlen();
+    return r;
   });
 
   app.get('/api/dokument/vorschau/:id', { preHandler: e.nurAngemeldet }, async (req, reply) => {
@@ -115,13 +111,11 @@ export function dokumentRouten(app: FastifyInstance, e: { db: Db; register: Modu
   });
   app.get('/api/dokument/original/:id', { preHandler: e.nurAngemeldet }, async (req, reply) => originalSenden(db, reply, await dokument(req.benutzer!, (req.params as { id: string }).id)));
   /** Elektronische Unterschriften eines PDFs (Inhaber, Aussteller, Zeit, deckt alles ab) – gelesen vom Dateidienst, gespeichert wird nichts. */
-  app.get('/api/dokument/signaturen/:id', { preHandler: e.nurAngemeldet }, async (req, reply) => {
-    try {
-      const d = await dokument(req.benutzer!, (req.params as { id: string }).id);
-      if (!d || !/\.pdf$/i.test(d.name)) return { signaturen: [] };
-      const teile: Buffer[] = [];
-      for await (const x of await originalLesen(db, { projekt: d.projekt, projektdaten: { nummer: d.nummer, ordner: d.ordner }, ort: d.ort, pfad: d.pfad })) teile.push(Buffer.from(x as Uint8Array));
-      return await (await dienst('/pdf/signaturen', { inhalt: Buffer.concat(teile).toString('base64') }, 120000)).json();
-    } catch (err) { return fehler(reply, err); }
+  app.get('/api/dokument/signaturen/:id', { preHandler: e.nurAngemeldet }, async (req) => {
+    const d = await dokument(req.benutzer!, (req.params as { id: string }).id);
+    if (!d || !/\.pdf$/i.test(d.name)) return { signaturen: [] };
+    const teile: Buffer[] = [];
+    for await (const x of await originalLesen(db, { projekt: d.projekt, projektdaten: { nummer: d.nummer, ordner: d.ordner }, ort: d.ort, pfad: d.pfad })) teile.push(Buffer.from(x as Uint8Array));
+    return await (await dienst('/pdf/signaturen', { inhalt: Buffer.concat(teile).toString('base64') }, 120000)).json();
   });
 }

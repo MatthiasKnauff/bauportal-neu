@@ -32,6 +32,9 @@ export interface Uebersetzt { kontakte: Fest[]; projekte: Fest[]; berichte: (Fes
 const ARTEN: Record<string, string> = { anwesende: 'anwesend', notizen: 'notiz', maengel: 'mangel', zu_erledigen: 'aufgabe', weisungen: 'weisung' };
 const zahl = (w: unknown) => { const n = Number(textVon(w).replace(',', '.').replace(/[^\d.-]/g, '')); return textVon(w) && Number.isFinite(n) ? n : null; };
 const datum = (w: unknown) => (/^\d{4}-\d{2}-\d{2}/.exec(textVon(w))?.[0] ?? '');
+/** Kopf eines Befehls aus der Übernahme – gilt als gesehen, Herkunft „uebernahme“ */
+const kopf = () => ({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'uebernahme' as const });
+
 function wetter(lage: string, niederschlag: string): string {
   const t = `${lage} ${niederschlag}`.toLowerCase();
   if (t.includes('gewitter') || t.includes('sturm')) return 'sturm';
@@ -234,7 +237,6 @@ export function altdatenRouten(app: FastifyInstance, e: { db: Db; register: Modu
     catch (x) { throw x instanceof Ablehnung ? x : new Ablehnung(`Der Plan ist nicht lesbar (${(x as Error).message})`); }
     const plan = await alsBenutzer(db, req.benutzer!, async (c) => {
       const vorweg: Befehl[] = [], hinweise: string[] = [];
-      const kopf = () => ({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'uebernahme' });
       // Projekt: das aus dem alten Bautagebuch übernommene, mit dem der Plan verknüpft war – sonst ein neues
       let projekt = (alt.bt !== null ? (await c.query('select id from o_projekt where kennung = $1 and not geloescht', [`alt:projekt:${alt.bt}`])).rows[0]?.id : undefined)
         ?? (await c.query('select id from o_projekt where kennung = $1 and not geloescht', [`alt-gantt:${id}`])).rows[0]?.id as string | undefined;
@@ -273,7 +275,6 @@ export function altdatenRouten(app: FastifyInstance, e: { db: Db; register: Modu
       const liste: Befehl[] = [];
       let neu = 0, geaendert = 0, gleich = 0, neuB = 0, gleichB = 0;
       const benutzer = (await c.query('select id, name, anmeldename from o_benutzer where not geloescht')).rows as { id: string; name: string; anmeldename: string }[];
-      const kopf = () => ({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'uebernahme' });
       for (const a of l) {
         const n = String(a.name ?? '').trim().toLowerCase();
         if (!n || n === 'admin') continue;

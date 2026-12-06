@@ -15,7 +15,7 @@ import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { alsBenutzer, darf, spalte, tabelle, type Absender, type Db, type Verbindung } from './db';
 import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
 import { briefbogenRaender, buerodatei, logoDaten } from './buerodatei';
-import { Dienstfehler, ablageHindernis, ablegen, dienst, originalLesen, geheimnisLesen, geheimnisLoeschen, geheimnisSetzen, ordnerZurRolle, platzhalterAus, type Projektdaten } from './ablage';
+import { ablageHindernis, ablegen, dienst, originalLesen, geheimnisLesen, geheimnisLoeschen, geheimnisSetzen, ordnerZurRolle, platzhalterAus, type Projektdaten } from './ablage';
 import type { Benutzer } from './anmeldung';
 import { unterschriebenAblegen } from './signieren';
 import { kartenDruckDaten } from './kataster';
@@ -331,37 +331,33 @@ export function druckRouten(app: FastifyInstance, e: { db: Db; register: Modulre
   };
 
   // Das PDF in den Projektordner legen – als neue Datei; nur Ausdrucke mit „ersetzen“ (GEPRÜFT) ersetzen eine ältere Fassung
-  app.post('/api/druck/ablegen', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+  app.post('/api/druck/ablegen', { preHandler: e.nurAngemeldet }, async (req) => {
     const b = (req.body ?? {}) as { ausdruck?: string; objekt?: string; ohne?: unknown; skizze?: unknown; karte?: unknown };
     if (!KENNUNG.test(b.objekt ?? '')) throw new Ablehnung('Was gedruckt werden soll, fehlt');
     const s = await seiteBauen(e.db, e.register, req.benutzer!, String(b.ausdruck ?? ''), String(b.objekt ?? ''), ohneAus(b), b.skizze === true, kartenAuftragLesen(b.karte));
     if (!s.projekt) throw new Ablehnung('Dieser Ausdruck gehört zu keinem Projekt');
     const hindernis = await ablageHindernis(e.db, e.umgebung, s.projektdaten);
     if (hindernis) throw new Ablehnung(hindernis);
-    try {
-      const r = await seiteAblegen(req.benutzer!, String(b.ausdruck ?? ''), b.objekt!, s, await pdfVon(s));
-      e.nachBefehlen();
-      return r;
-    } catch (err) { if (err instanceof Dienstfehler) return reply.code(err.status).send({ fehler: err.message }); throw err; }
+    const r = await seiteAblegen(req.benutzer!, String(b.ausdruck ?? ''), b.objekt!, s, await pdfVon(s));
+    e.nachBefehlen();
+    return r;
   });
 
   // Elektronisch unterschrieben zurück (sign-me, wie bisher bei Rügen): geprüft gegen das Schreiben, wie es jetzt ist (Text unverändert),
   // abgelegt neben dem PDF des Ausdrucks und an seinem Eintrag; der Vermerk sagt „elektronisch unterschrieben“. Verschickt wird danach per Mail.
-  app.post('/api/druck/unterschrieben', { preHandler: e.nurAngemeldet, bodyLimit: 60 * 1024 * 1024 }, async (req, reply) => {
+  app.post('/api/druck/unterschrieben', { preHandler: e.nurAngemeldet, bodyLimit: 60 * 1024 * 1024 }, async (req) => {
     const b = (req.body ?? {}) as { ausdruck?: string; objekt?: string; inhalt?: string };
-    try {
-      const a = e.register.ausdrucke.find((x) => x.id === b.ausdruck);
-      if (!a?.signieren) throw new Ablehnung('Dieser Ausdruck wird nicht elektronisch unterschrieben');
-      if (!KENNUNG.test(b.objekt ?? '')) throw new Ablehnung('Was unterschrieben wurde, fehlt');
-      const s = await seiteBauen(e.db, e.register, req.benutzer!, a.id, b.objekt!);
-      if (!s.projekt) throw new Ablehnung('Dieser Ausdruck gehört zu keinem Projekt');
-      const name = s.name.replace(/\.pdf$/i, '') + ' (signiert).pdf';
-      const r = await unterschriebenAblegen(e, req.benutzer!, { projekt: s.projekt, art: `${a.titel} (elektronisch unterschrieben)`, name, unterordner: s.ordner,
-        daten: Buffer.from(String(b.inhalt ?? ''), 'base64'), bezugObjekt: a.objekt, bezug: b.objekt!, original: await pdfVon(s) });
-      await vermerken(e.db, e.register, req.benutzer!, a.id, b.objekt!, `${name} · elektronisch unterschrieben`, true);
-      e.nachBefehlen();
-      return r;
-    } catch (err) { if (err instanceof Dienstfehler) return reply.code(err.status).send({ fehler: err.message }); throw err; }
+    const a = e.register.ausdrucke.find((x) => x.id === b.ausdruck);
+    if (!a?.signieren) throw new Ablehnung('Dieser Ausdruck wird nicht elektronisch unterschrieben');
+    if (!KENNUNG.test(b.objekt ?? '')) throw new Ablehnung('Was unterschrieben wurde, fehlt');
+    const s = await seiteBauen(e.db, e.register, req.benutzer!, a.id, b.objekt!);
+    if (!s.projekt) throw new Ablehnung('Dieser Ausdruck gehört zu keinem Projekt');
+    const name = s.name.replace(/\.pdf$/i, '') + ' (signiert).pdf';
+    const r = await unterschriebenAblegen(e, req.benutzer!, { projekt: s.projekt, art: `${a.titel} (elektronisch unterschrieben)`, name, unterordner: s.ordner,
+      daten: Buffer.from(String(b.inhalt ?? ''), 'base64'), bezugObjekt: a.objekt, bezug: b.objekt!, original: await pdfVon(s) });
+    await vermerken(e.db, e.register, req.benutzer!, a.id, b.objekt!, `${name} · elektronisch unterschrieben`, true);
+    e.nachBefehlen();
+    return r;
   });
 
   // Kennwort der PDFs im Projektordner (Stellschraube „kennwort“ am Ausdruck): ob gesetzt; setzen und entfernen darf, wer die Einstellungen

@@ -149,7 +149,7 @@ const SCHICKBAR: Record<string, (b: Buffer) => boolean> = {
   doc: (b) => b.subarray(0, 8).equals(OLE), xls: (b) => b.subarray(0, 8).equals(OLE) };
 /** Mit Vorschaubild abgelegt (PDF, Bilder) – Word und Excel kommen im Original ohne Vorschau. */
 const MIT_VORSCHAU = new Set(['pdf', 'jpg', 'jpeg', 'png', 'webp']);
-const DATEI_GRENZE = 40 * 1024 * 1024, TEXT_GRENZE = 4000;
+const DATEI_GRENZE = 40 * 1024 * 1024, TEXT_GRENZE = 5000;   // Nachricht wie bisher im Bauherrenportal bis 5000 Zeichen
 /** Je Link und Tag höchstens so viele Nachrichten und Dateien – jede wird ein To-do (nie zu viele Meldungen). */
 export const JE_TAG = 20;
 /** Rückmeldung nach dem Abschicken – nur feste Texte (die Kennung steht in der Adresse, ein freier Text ließe sich unterschieben). */
@@ -179,7 +179,6 @@ async function anDasBuero(db: Db, g: Gefunden, s: string, meldung: string): Prom
 
 export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; umgebung: string; nachBefehlen: () => void; uiVerzeichnis?: string }): void {
   const { db, register } = e;
-  const fremd = (req: { headers: Record<string, unknown>; host: string }) => { const o = req.headers.origin; return typeof o === 'string' && new URL(o).host !== req.host; };
   // Nachricht und Datei an das Büro: Formulare ohne Skript (die Seite erlaubt keins) – urlencoded bzw. multipart, nur hier
   app.register(async (inner) => {
     inner.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string', bodyLimit: 64 * 1024 }, (_req, body, fertig) => fertig(null, new URLSearchParams(String(body))));
@@ -192,7 +191,6 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
         titel: titel.slice(0, 200), notiz, faellig: heuteIso(), erledigt: false, projekt: String(g.f.projekt), personen: wer, von: null, partner: g.id } }]);
     };
     inner.post('/partner/:s/nachricht', async (req, reply) => {
-      if (fremd(req)) return reply.code(403).send({ fehler: 'Aufruf von fremder Seite abgelehnt' });
       const s = (req.params as { s: string }).s, g = await freigabeZu(db, register, s);
       if (!g || g.f.nachrichten !== true) return antwort(reply, 404, UNGUELTIG);
       const text = (req.body instanceof URLSearchParams ? req.body.get('text') ?? '' : '').replace(/\r\n/g, '\n').trim().slice(0, TEXT_GRENZE);
@@ -203,7 +201,6 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
       return zurueck(reply, s, 'gesendet');
     });
     inner.post('/partner/:s/datei', async (req, reply) => {
-      if (fremd(req)) return reply.code(403).send({ fehler: 'Aufruf von fremder Seite abgelehnt' });
       const s = (req.params as { s: string }).s, g = await freigabeZu(db, register, s);
       if (!g || g.f.hochladen !== true) return antwort(reply, 404, UNGUELTIG);
       const grenze = grenzeAus(req.headers['content-type']), T = grenze && Buffer.isBuffer(req.body) ? formteile(req.body, grenze) : [];
@@ -256,7 +253,6 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     return reply.header('cache-control', 'no-store').send({ name: x.d.name, wer: String(x.g.f.name ?? ''), striche });
   });
   app.post('/partner/:s/striche/:i', { bodyLimit: 700 * 1024 }, async (req, reply) => {
-    if (fremd(req)) return reply.code(403).send({ fehler: 'Aufruf von fremder Seite abgelehnt' });
     const q = req.params as { s: string; i: string }, x = await scribbeln(q.s, q.i);
     if (!x) return reply.code(404).send({ fehler: 'Dieser Link gilt nicht (mehr)' });
     // Foto, Stempel, Unterschrift aus dem PDF-Editor einer Partner:in – wie beim Editor des Büros (pdfeditor.ts)
@@ -269,7 +265,6 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     return { id };
   });
   app.delete('/partner/:s/striche/:i/:id', async (req, reply) => {
-    if (fremd(req)) return reply.code(403).send({ fehler: 'Aufruf von fremder Seite abgelehnt' });
     const q = req.params as { s: string; i: string; id: string }, x = await scribbeln(q.s, q.i);
     if (!x || !istKennung(q.id)) return reply.code(404).send({ fehler: 'Dieser Link gilt nicht (mehr)' });
     const z = (await db.query('select partner from o_skizzenstrich where id = $1 and not geloescht', [q.id])).rows[0];

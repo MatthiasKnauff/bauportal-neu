@@ -31,7 +31,7 @@ import * as anm from './anmeldung';
 import { versionKopieren, versionsregelnAnmelden } from './versionen';
 import { gebaeudemodellRegelnAnmelden } from './gebaeudemodell';
 import { waermeschutzRegelnAnmelden } from './waermeschutz';
-import { ablageRouten } from './ablage';
+import { Dienstfehler, ablageRouten } from './ablage';
 import { ifcRouten } from './ifc';
 import { netzRouten } from './netz';
 import { avaRouten } from './ava';
@@ -150,6 +150,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   app.setErrorHandler((err: Error & { statusCode?: number }, _req, reply) => {
     if (err instanceof Eingabefehler) return reply.code(400).send({ fehler: err.message, felder: err.felder });
     if (err instanceof Ablehnung) return reply.code(409).send({ fehler: err.message });
+    if (err instanceof Dienstfehler) return reply.code(err.status).send({ fehler: err.message });
     if (err.statusCode && err.statusCode < 500) return reply.code(err.statusCode).send({ fehler: err.message });
     app.log.error(err);
     console.error(err);
@@ -159,12 +160,12 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   // ---------- Sitzung ----------
   app.decorateRequest('benutzer', null);
   app.addHook('onRequest', async (req, reply) => {
-    if (!req.url.startsWith('/api/')) return;
-    // Schreibende Aufrufe nur von der eigenen Seite
+    // Schreibende Aufrufe nur von der eigenen Seite – überall, auch im Partnerportal
     const herkunft = req.headers.origin;
     if (req.method !== 'GET' && herkunft && new URL(herkunft).host !== req.host) {
       return reply.code(403).send({ fehler: 'Aufruf von fremder Seite abgelehnt' });
     }
+    if (!req.url.startsWith('/api/')) return;
     req.benutzer = await anm.sitzungBenutzer(db, req.cookies[COOKIE]);
     // Startkennwort (wie bisher): bis ein eigenes Kennwort vergeben ist, geht nur das – und Abmelden
     if (req.benutzer?.vorlaeufig && !['/api/kennwort', '/api/abmelden', '/api/zustand'].includes(req.url.split('?')[0]!))

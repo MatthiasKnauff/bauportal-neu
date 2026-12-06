@@ -13,7 +13,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { ABLAGE_ID } from '../module/verwaltung/beipackzettel';
 import { FASSUNGEN, OFFICE_ENDUNGEN, OFFICE_NEU, ausDateiKennung, bearbeitbar, dateiKennung, discoveryLesen, editorAdresse, fassungsZiel, neuerName } from '../module/dateien/office';
 import type { Benutzer } from './anmeldung';
-import { Dienstfehler, dateipfad, dienst, meldeDienstfehler, ordnerDesProjekts, projektordnerVon, sauber, zugang, type Eintrag } from './ablage';
+import { Dienstfehler, dateipfad, dienst, ordnerDesProjekts, projektordnerVon, sauber, zugang, type Eintrag } from './ablage';
 import { alsBenutzer, darf, tabelle, type Db } from './db';
 import type { Modulregister } from '../kern/modul';
 import { einsetzen, type Druckdaten } from '../kern/druck';
@@ -71,7 +71,6 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; register: Modulr
   const { db } = e;
   const nurLesen = e.umgebung === 'test';
   const sitzungen = new Map<string, number>();   // erste Speicherung je Öffnen → eine Fassung (nicht je automatischem Speichern)
-  const melde = meldeDienstfehler;
   const ordnerFuer = (wer: Benutzer, projekt: unknown) => projektordnerVon(db, wer, projekt);
   const darfSchreiben = (wer: Benutzer) => darf(db, wer, 'dokument', 'schreiben');
   const herkunft = (req: FastifyRequest) => `${req.protocol}://${req.host}`;
@@ -88,9 +87,9 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     const f = dateiKennung(String(projekt), pfad), s = await schluessel(db, wer, f, schreiben, herkunft(req));
     return { url: editorAdresse(await discovery(), pfad, schreiben, herkunft(req), WOPI + f), token: s.token, ttl: s.bis, schreiben, herkunft: herkunft(req) };
   };
-  app.get('/api/office/oeffnen', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+  app.get('/api/office/oeffnen', { preHandler: e.nurAngemeldet }, async (req) => {
     const q = req.query as { projekt?: string; pfad?: string };
-    try { return await oeffnen(req, req.benutzer!, q.projekt, q.pfad); } catch (err) { return melde(reply, err); }
+    return await oeffnen(req, req.benutzer!, q.projekt, q.pfad);
   });
 
   // ---------- WOPI (vom Editor im Docker-Netz, ohne Anmeldung, nur mit dem Schlüssel) ----------
@@ -146,33 +145,30 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     const da = new Set((await db.query('select name from kern_buerodatei where name = any($1)', [BUERO_VORLAGEN.map((x) => x.datei)])).rows.map((x) => String(x.name)));
     return BUERO_VORLAGEN.filter((v) => da.has(v.datei) && !liste.some((x) => x.name === v.name)).map((v) => ({ name: v.name, art: 'docx' }));
   };
-  app.get('/api/office/vorlagen', { preHandler: e.nurAngemeldet }, async (_req, reply) => {
-    try { const v = await vorlagen(); return { ordner: v.ordner, vorlagen: [...await bueroVorlagen(v.liste), ...v.liste.map((x) => ({ name: x.name, art: OFFICE_ENDUNGEN[endungVon(x.name)] ?? '' }))] }; }
-    catch (err) { return melde(reply, err); }
+  app.get('/api/office/vorlagen', { preHandler: e.nurAngemeldet }, async (_req) => {
+    const v = await vorlagen(); return { ordner: v.ordner, vorlagen: [...await bueroVorlagen(v.liste), ...v.liste.map((x) => ({ name: x.name, art: OFFICE_ENDUNGEN[endungVon(x.name)] ?? '' }))] };
   });
-  app.post('/api/office/neu', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+  app.post('/api/office/neu', { preHandler: e.nurAngemeldet }, async (req) => {
     const b = (req.body ?? {}) as { projekt?: string; ordner?: string; name?: string; art?: string; vorlage?: string };
-    try {
-      const ordner = await ordnerFuer(req.benutzer!, b.projekt);
-      if (!(await darfSchreiben(req.benutzer!))) throw new Dienstfehler('Dazu fehlt dir das Recht', 403);
-      const ziel = sauber(String(b.ordner ?? ''));
-      if ([FASSUNGEN, '_Papierkorb'].includes(ziel.split('/')[0] ?? '')) throw new Dienstfehler('Bitte einen normalen Ordner wählen', 400);
-      let daten: Buffer, art: string;
-      if (b.vorlage) {
-        const v = await vorlagen(), x = v.liste.find((y) => y.name === b.vorlage);
-        const bv = x ? undefined : BUERO_VORLAGEN.find((y) => y.name === b.vorlage), bp = bv ? await buerodatei(db, bv.datei) : null;
-        if (!x && !bp) throw new Dienstfehler('Diese Vorlage gibt es nicht mehr', 404);
-        daten = bp ?? await lesen(db, v.ordner, x!.name); art = bp ? 'docx' : endungVon(x!.name);
-        daten = await platzhalterEinsetzen(req.benutzer!, String(b.projekt ?? ''), daten, art);
-      } else {
-        art = OFFICE_NEU.some((x) => x.art === b.art) ? String(b.art) : 'docx';
-        daten = Buffer.from(await (await dienst('/leer', { art })).arrayBuffer());
-      }
-      const name = neuerName(String(b.name ?? (b.vorlage ? b.vorlage.replace(/\.[^.]+$/, '') : '')), art);
-      if (nurLesen) return { pfad: sauber(ziel, name), testserver: true };
-      const r = (await (await dienst('/schreiben', { zugang: await zugang(db), pfad: sauber(ordner, ziel), name, inhalt: daten.toString('base64') })).json()) as { name: string };
-      return { pfad: sauber(ziel, r.name), testserver: false };   // gleicher Name: die neue Datei bekommt „ (2)“ – überschrieben wird nie
-    } catch (err) { return melde(reply, err); }
+    const ordner = await ordnerFuer(req.benutzer!, b.projekt);
+    if (!(await darfSchreiben(req.benutzer!))) throw new Dienstfehler('Dazu fehlt dir das Recht', 403);
+    const ziel = sauber(String(b.ordner ?? ''));
+    if ([FASSUNGEN, '_Papierkorb'].includes(ziel.split('/')[0] ?? '')) throw new Dienstfehler('Bitte einen normalen Ordner wählen', 400);
+    let daten: Buffer, art: string;
+    if (b.vorlage) {
+      const v = await vorlagen(), x = v.liste.find((y) => y.name === b.vorlage);
+      const bv = x ? undefined : BUERO_VORLAGEN.find((y) => y.name === b.vorlage), bp = bv ? await buerodatei(db, bv.datei) : null;
+      if (!x && !bp) throw new Dienstfehler('Diese Vorlage gibt es nicht mehr', 404);
+      daten = bp ?? await lesen(db, v.ordner, x!.name); art = bp ? 'docx' : endungVon(x!.name);
+      daten = await platzhalterEinsetzen(req.benutzer!, String(b.projekt ?? ''), daten, art);
+    } else {
+      art = OFFICE_NEU.some((x) => x.art === b.art) ? String(b.art) : 'docx';
+      daten = Buffer.from(await (await dienst('/leer', { art })).arrayBuffer());
+    }
+    const name = neuerName(String(b.name ?? (b.vorlage ? b.vorlage.replace(/\.[^.]+$/, '') : '')), art);
+    if (nurLesen) return { pfad: sauber(ziel, name), testserver: true };
+    const r = (await (await dienst('/schreiben', { zugang: await zugang(db), pfad: sauber(ordner, ziel), name, inhalt: daten.toString('base64') })).json()) as { name: string };
+    return { pfad: sauber(ziel, r.name), testserver: false };   // gleicher Name: die neue Datei bekommt „ (2)“ – überschrieben wird nie
   });
   // Platzhalter in Vorlagen (Wunsch 01.12.2026): {projekt.name}, {projekt.ort}, {bauherr.name}, {buero.ort}, {heute}, {ich}, {eigen.gruss} … –
   // dieselbe Schreibweise und dieselbe Rechnung wie in den Ausdrucken (kern/druck einsetzen), hier für das Projekt, in dem die Datei entsteht
@@ -213,26 +209,24 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     };
   });
   const fassungsOrdner = (pfad: string) => fassungsZiel(pfad, '', new Date()).ordner;
-  app.get('/api/office/fassungen', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+  app.get('/api/office/fassungen', { preHandler: e.nurAngemeldet }, async (req) => {
     const q = req.query as { projekt?: string; pfad?: string };
     try {
       const ordner = await ordnerFuer(req.benutzer!, q.projekt), pfad = dateipfad(q.pfad);
       const l = ((await (await dienst('/liste', { zugang: await zugang(db), pfad: sauber(ordner, fassungsOrdner(pfad)) })).json()) as { eintraege: Eintrag[] }).eintraege;
       return { fassungen: l.filter((x) => !x.ordner && endungVon(x.name) === endungVon(pfad)).sort((a, b) => b.name.localeCompare(a.name)).slice(0, 50).map((x) => ({ name: x.name, groesse: x.groesse, geaendert: x.geaendert })) };
-    } catch (err) { if (err instanceof Dienstfehler && err.status === 404) return { fassungen: [] }; return melde(reply, err); }
+    } catch (err) { if (err instanceof Dienstfehler && err.status === 404) return { fassungen: [] }; throw err; }
   });
-  app.post('/api/office/zurueckholen', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+  app.post('/api/office/zurueckholen', { preHandler: e.nurAngemeldet }, async (req) => {
     const b = (req.body ?? {}) as { projekt?: string; pfad?: string; fassung?: string };
-    try {
-      const ordner = await ordnerFuer(req.benutzer!, b.projekt), pfad = dateipfad(b.pfad), fassung = String(b.fassung ?? '');
-      if (!fassung || /[\\/]/.test(fassung)) throw new Dienstfehler('Fassung fehlt', 400);
-      if (!(await darfSchreiben(req.benutzer!))) throw new Dienstfehler('Dazu fehlt dir das Recht', 403);
-      if (nurLesen) return { testserver: true };
-      const alt = await lesen(db, ordner, `${fassungsOrdner(pfad)}/${fassung}`);
-      // der Stand davor wird selbst eine Fassung – so lässt sich auch das Zurückholen zurücknehmen
-      await ersetzen(db, ordner, pfad, alt, (await eintrag(db, ordner, pfad)) ? fassungsZiel(pfad, req.benutzer!.name, new Date(), ' vor Zurückholen') : undefined);
-      return { testserver: false };
-    } catch (err) { return melde(reply, err); }
+    const ordner = await ordnerFuer(req.benutzer!, b.projekt), pfad = dateipfad(b.pfad), fassung = String(b.fassung ?? '');
+    if (!fassung || /[\\/]/.test(fassung)) throw new Dienstfehler('Fassung fehlt', 400);
+    if (!(await darfSchreiben(req.benutzer!))) throw new Dienstfehler('Dazu fehlt dir das Recht', 403);
+    if (nurLesen) return { testserver: true };
+    const alt = await lesen(db, ordner, `${fassungsOrdner(pfad)}/${fassung}`);
+    // der Stand davor wird selbst eine Fassung – so lässt sich auch das Zurückholen zurücknehmen
+    await ersetzen(db, ordner, pfad, alt, (await eintrag(db, ordner, pfad)) ? fassungsZiel(pfad, req.benutzer!.name, new Date(), ' vor Zurückholen') : undefined);
+    return { testserver: false };
   });
 
   // ---------- der Editor selbst: /office an den Container weiterreichen (Seiten und WebSocket) ----------

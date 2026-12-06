@@ -9,7 +9,7 @@ import type { Modulregister } from '../kern/modul';
 import { gaebDekodieren, gaebLesen } from '../module/ava/gaeb';
 import { lvZeilen } from '../module/ava/lvbaum';
 import { ausGaeb, ausLv, katalogEintraege, standAusName, type Rohzeile } from '../module/kataloge/importieren';
-import { Dienstfehler, dienst } from './ablage';
+import { dienst } from './ablage';
 import { SYSTEM, alsBenutzer, type Db, darf as darfDas } from './db';
 import { ALLES_GESEHEN, Ablehnung, vorgangAusfuehren } from './protokoll';
 import { nachschlagEinspielen } from './updates';
@@ -24,38 +24,36 @@ export function baudatenImportRouten(app: FastifyInstance, e: { db: Db; register
   const darf = (req: FastifyRequest) => darfDas(e.db, req.benutzer!, 'importkatalog', 'schreiben');
   const vorhanden = async (name: string) => (await e.db.query("select id from o_importkatalog where lower(name) = lower($1) and not geloescht", [name])).rows[0]?.id as string | undefined;
 
-  app.post('/api/baudaten/import', { preHandler: e.nurAngemeldet, bodyLimit: Math.ceil(GRENZE * 1.4) }, async (req, reply) => {
+  app.post('/api/baudaten/import', { preHandler: e.nurAngemeldet, bodyLimit: Math.ceil(GRENZE * 1.4) }, async (req) => {
     const b = (req.body ?? {}) as { name?: string; art?: 'gaeb' | 'ava' | 'lv'; inhalt?: string; dateiname?: string; lv?: string; lizenz?: string; preisstand?: string };
     if (!(await darf(req))) throw new Ablehnung('Kataloge einlesen darf die Büroleitung');
     const name = String(b.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
     if (!name) throw new Ablehnung('Bitte einen Namen für den Katalog angeben');
     const dateiname = String(b.dateiname ?? '').slice(0, 200);
     let zeilen: Rohzeile[], quelle: string, stand = /^\d{4}-\d{2}$/.test(String(b.preisstand ?? '')) ? String(b.preisstand) : '';
-    try {
-      if (b.art === 'lv') {
-        if (!b.lv || !KENNUNG.test(b.lv)) throw new Ablehnung('LV fehlt');
-        const pos = await alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query("select id, to_jsonb(p) - '_stand' as werte from o_lv_position p where lv = $1 and not geloescht and nachtrag is null", [b.lv])).rows as { id: string; werte: Werte }[]);
-        if (!pos.length) throw new Ablehnung('Dieses LV hat keine Positionen (oder du darfst es nicht sehen)');
-        const w = new Map(pos.map((p) => [p.id, p.werte]));
-        zeilen = ausLv(lvZeilen(pos).map((z) => ({ ebene: z.ebene, titel: z.titel, oz: z.oz, werte: w.get(z.id) ?? {} })));
-        const lv = (await e.db.query('select nummer, name from o_lv where id = $1', [b.lv])).rows[0] as { nummer?: string; name?: string } | undefined;
-        quelle = `LV ${[lv?.nummer, lv?.name].filter(Boolean).join(' ')}`;
-        stand ||= new Date().toISOString().slice(0, 7);
+    if (b.art === 'lv') {
+      if (!b.lv || !KENNUNG.test(b.lv)) throw new Ablehnung('LV fehlt');
+      const pos = await alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query("select id, to_jsonb(p) - '_stand' as werte from o_lv_position p where lv = $1 and not geloescht and nachtrag is null", [b.lv])).rows as { id: string; werte: Werte }[]);
+      if (!pos.length) throw new Ablehnung('Dieses LV hat keine Positionen (oder du darfst es nicht sehen)');
+      const w = new Map(pos.map((p) => [p.id, p.werte]));
+      zeilen = ausLv(lvZeilen(pos).map((z) => ({ ebene: z.ebene, titel: z.titel, oz: z.oz, werte: w.get(z.id) ?? {} })));
+      const lv = (await e.db.query('select nummer, name from o_lv where id = $1', [b.lv])).rows[0] as { nummer?: string; name?: string } | undefined;
+      quelle = `LV ${[lv?.nummer, lv?.name].filter(Boolean).join(' ')}`;
+      stand ||= new Date().toISOString().slice(0, 7);
+    } else {
+      const daten = Buffer.from(String(b.inhalt ?? ''), 'base64');
+      if (!daten.length || daten.length > GRENZE) throw new Ablehnung('Die Datei fehlt oder ist größer als 200 MB');
+      if (b.art === 'ava') {
+        const r = (await (await dienst('/katalog/ava', { inhalt: daten.toString('base64'), name: dateiname }, 300000)).json()) as { zeilen: Rohzeile[]; stand: string };
+        zeilen = r.zeilen; stand ||= r.stand || standAusName(dateiname);
+        quelle = `${/sirados/i.test(dateiname) ? 'sirAdos' : 'Katalogdatei'} ${dateiname}`.trim();
       } else {
-        const daten = Buffer.from(String(b.inhalt ?? ''), 'base64');
-        if (!daten.length || daten.length > GRENZE) throw new Ablehnung('Die Datei fehlt oder ist größer als 200 MB');
-        if (b.art === 'ava') {
-          const r = (await (await dienst('/katalog/ava', { inhalt: daten.toString('base64'), name: dateiname }, 300000)).json()) as { zeilen: Rohzeile[]; stand: string };
-          zeilen = r.zeilen; stand ||= r.stand || standAusName(dateiname);
-          quelle = `${/sirados/i.test(dateiname) ? 'sirAdos' : 'Katalogdatei'} ${dateiname}`.trim();
-        } else {
-          let g;
-          try { g = gaebLesen(gaebDekodieren(daten)); } catch (err) { throw new Ablehnung((err as Error).message); }
-          zeilen = ausGaeb(g.posten); stand ||= standAusName(dateiname);
-          quelle = `GAEB ${dateiname || `${g.format === '2000' ? 'P' : 'X'}${g.dp}`}`.trim();
-        }
+        let g;
+        try { g = gaebLesen(gaebDekodieren(daten)); } catch (err) { throw new Ablehnung((err as Error).message); }
+        zeilen = ausGaeb(g.posten); stand ||= standAusName(dateiname);
+        quelle = `GAEB ${dateiname || `${g.format === '2000' ? 'P' : 'X'}${g.dp}`}`.trim();
       }
-    } catch (err) { if (err instanceof Dienstfehler) return reply.code(err.status).send({ fehler: err.message }); throw err; }
+    }
     const eintraege = katalogEintraege(name, zeilen, stand);
     if (!eintraege.length) throw new Ablehnung('Darin stehen keine Positionen');
     // erst der Eintrag (Befehl, prüft die Rechte), dann die Positionen

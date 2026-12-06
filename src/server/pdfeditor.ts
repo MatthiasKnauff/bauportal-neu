@@ -13,7 +13,7 @@ import type { Benutzer } from './anmeldung';
 import { editorBenutzer, editorTrennen, editorVerbinden, istAktiv } from './anmeldung';
 import { geraeteRecht } from './handy';
 import { alsBenutzer } from './db';
-import { Dienstfehler, dateipfad, dienst, meldeDienstfehler, originalLesen, ordnerListe, ortVon, projektordnerVon, sauber, type Eintrag } from './ablage';
+import { Dienstfehler, dateipfad, dienst, originalLesen, ordnerListe, ortVon, projektordnerVon, sauber, type Eintrag } from './ablage';
 import { ohnePlaene, ordnen, planEinstellung, type Datei as PlanDatei } from '../module/dateien/planname';
 import { PLAN_EINSTELLUNG_ID } from '../module/dateien/beipackzettel';
 import { werteAus } from './druck';
@@ -62,10 +62,9 @@ export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Mod
     return `${herkunft(req)}${PFAD}?t=${encodeURIComponent(await signieren(db, ZWECK, d))}`;
   };
   // Schlüssel und Link für den Editor (GET ändert nichts)
-  app.get('/api/pdfeditor/oeffnen', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+  app.get('/api/pdfeditor/oeffnen', { preHandler: e.nurAngemeldet }, async (req) => {
     const q = req.query as { projekt?: string; pfad?: string };
-    try { return { link: `pdfeditor://open?u=${encodeURIComponent(await planAdresse(req, req.benutzer as Benutzer, q.projekt, q.pfad))}` }; }
-    catch (err) { return meldeDienstfehler(reply, err); }
+    return { link: `pdfeditor://open?u=${encodeURIComponent(await planAdresse(req, req.benutzer as Benutzer, q.projekt, q.pfad))}` };
   });
 
   // ---------- Verbundener Editor (Wunsch 04.12.2026): anmelden, Projekt wählen, Dateien sehen, Einladungen zum Skizzieren ----------
@@ -121,73 +120,64 @@ export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Mod
     return { projekte: z.map((p) => ({ id: String(p.id), nummer: String(p.nummer ?? ''), name: String(p.name ?? ''), archiviert: p.status === 'archiviert' })) };
   });
   // Inhalt eines Ordners im Projektordner (wie „Dateien“ im Bauportal)
-  app.get(`${PFAD}/konto/liste`, { preHandler: nurEditor }, async (req, reply) => {
+  app.get(`${PFAD}/konto/liste`, { preHandler: nurEditor }, async (req) => {
     const q = req.query as { projekt?: string; pfad?: string };
-    try {
-      if (!istKennung(q.projekt)) throw new Dienstfehler('Projekt fehlt', 400);
-      const o = await ortVon(db, req.benutzer!, q.projekt);
-      const unter = q.pfad ? dateipfad(q.pfad) : '';
-      const r = (await (await dienst('/liste', { zugang: o.zugang, pfad: sauber(o.ordner, unter) })).json()) as { eintraege: Eintrag[] };
-      return { eintraege: r.eintraege.filter((x) => !x.name.startsWith('.')).map(({ name, ordner, groesse, geaendert }) => ({ name, ordner, groesse, geaendert })) };
-    } catch (err) { return meldeDienstfehler(reply, err); }
+    if (!istKennung(q.projekt)) throw new Dienstfehler('Projekt fehlt', 400);
+    const o = await ortVon(db, req.benutzer!, q.projekt);
+    const unter = q.pfad ? dateipfad(q.pfad) : '';
+    const r = (await (await dienst('/liste', { zugang: o.zugang, pfad: sauber(o.ordner, unter) })).json()) as { eintraege: Eintrag[] };
+    return { eintraege: r.eintraege.filter((x) => !x.name.startsWith('.')).map(({ name, ordner, groesse, geaendert }) => ({ name, ordner, groesse, geaendert })) };
   });
   // Pläne des Projekts wie in „Dateien & Pläne → Pläne“ (gleicher Baustein ordnen, gleiche Einstellungen und Ordner ohne Pläne):
   // je Plan der neueste Stand mit PDF, dazu die älteren Stände (Wunsch 04.12.2026: im Editor zuerst die neuesten Planstände)
-  app.get(`${PFAD}/konto/plaene`, { preHandler: nurEditor }, async (req, reply) => {
+  app.get(`${PFAD}/konto/plaene`, { preHandler: nurEditor }, async (req) => {
     const q = req.query as { projekt?: string };
-    try {
-      if (!istKennung(q.projekt)) throw new Dienstfehler('Projekt fehlt', 400);
-      const o = await ortVon(db, req.benutzer!, q.projekt);
-      const daten = (await ordnerListe(db, o.ordner)) as { dateien?: PlanDatei[] };
-      const [einst, gewerke, pp] = await alsBenutzer(db, req.benutzer!, async (c) => [
-        (await c.query('select * from o_plan_einstellung where id = $1 and not geloescht', [PLAN_EINSTELLUNG_ID])).rows[0],
-        (await c.query('select plan, gewerk from o_plan_gewerk where projekt = $1 and not geloescht', [q.projekt])).rows,
-        (await c.query('select * from o_plan_projekt where projekt = $1 and not geloescht', [q.projekt])).rows[0],
-      ] as const);
-      const E = planEinstellung(einst ? werteAus(register.modell('plan_einstellung')!, einst) : undefined);
-      const w = pp ? werteAus(register.modell('plan_projekt')!, pp) : {};
-      const aus = String(w.aus ?? '').split('\n').filter(Boolean);
-      const plaene = ordnen((daten.dateien ?? []).filter((d) => !ohnePlaene(d.pfad, w.aus_eigen === true, aus)), E,
-        Object.fromEntries(gewerke.map((z) => [String(z.plan), String(z.gewerk ?? '')])));
-      return { plaene: plaene.filter((p) => !p.frei).map((p) => ({ nr: p.nr, titel: p.titel, gewerk: p.gewerk,
-        staende: p.staende.filter((s) => s.pdf).map((s) => ({ index: s.index, pfad: s.pdf!.pfad, geaendert: s.pdf!.geaendert })) })).filter((p) => p.staende.length) };
-    } catch (err) { return meldeDienstfehler(reply, err); }
+    if (!istKennung(q.projekt)) throw new Dienstfehler('Projekt fehlt', 400);
+    const o = await ortVon(db, req.benutzer!, q.projekt);
+    const daten = (await ordnerListe(db, o.ordner)) as { dateien?: PlanDatei[] };
+    const [einst, gewerke, pp] = await alsBenutzer(db, req.benutzer!, async (c) => [
+      (await c.query('select * from o_plan_einstellung where id = $1 and not geloescht', [PLAN_EINSTELLUNG_ID])).rows[0],
+      (await c.query('select plan, gewerk from o_plan_gewerk where projekt = $1 and not geloescht', [q.projekt])).rows,
+      (await c.query('select * from o_plan_projekt where projekt = $1 and not geloescht', [q.projekt])).rows[0],
+    ] as const);
+    const E = planEinstellung(einst ? werteAus(register.modell('plan_einstellung')!, einst) : undefined);
+    const w = pp ? werteAus(register.modell('plan_projekt')!, pp) : {};
+    const aus = String(w.aus ?? '').split('\n').filter(Boolean);
+    const plaene = ordnen((daten.dateien ?? []).filter((d) => !ohnePlaene(d.pfad, w.aus_eigen === true, aus)), E,
+      Object.fromEntries(gewerke.map((z) => [String(z.plan), String(z.gewerk ?? '')])));
+    return { plaene: plaene.filter((p) => !p.frei).map((p) => ({ nr: p.nr, titel: p.titel, gewerk: p.gewerk,
+      staende: p.staende.filter((s) => s.pdf).map((s) => ({ index: s.index, pfad: s.pdf!.pfad, geaendert: s.pdf!.geaendert })) })).filter((p) => p.staende.length) };
   });
   // Plan öffnen: dieselbe Adresse wie beim Knopf im Bauportal
-  app.post(`${PFAD}/konto/oeffnen`, { preHandler: nurEditor }, async (req, reply) => {
+  app.post(`${PFAD}/konto/oeffnen`, { preHandler: nurEditor }, async (req) => {
     const b = (req.body ?? {}) as { projekt?: unknown; pfad?: unknown };
-    try { return { adresse: await planAdresse(req, req.benutzer!, b.projekt, b.pfad) }; }
-    catch (err) { return meldeDienstfehler(reply, err); }
+    return { adresse: await planAdresse(req, req.benutzer!, b.projekt, b.pfad) };
   });
   // Word, Excel & Co. aus dem Projekt mit Bauportal Office (Wunsch 05.12.2026): derselbe Schlüssel wie beim Öffnen in „Dateien“ –
   // der Editor zeigt die Adresse in einem eigenen Reiter. Auf dem Testserver und ohne Schreibrecht nur zum Ansehen.
-  app.post(`${PFAD}/konto/office`, { preHandler: nurEditor }, async (req, reply) => {
+  app.post(`${PFAD}/konto/office`, { preHandler: nurEditor }, async (req) => {
     const b = (req.body ?? {}) as { projekt?: unknown; pfad?: unknown };
-    try {
-      if (!istKennung(b.projekt)) throw new Dienstfehler('Projekt fehlt', 400);
-      return await e.officeOeffnen(req, req.benutzer!, b.projekt, b.pfad);
-    } catch (err) { return meldeDienstfehler(reply, err); }
+    if (!istKennung(b.projekt)) throw new Dienstfehler('Projekt fehlt', 400);
+    return await e.officeOeffnen(req, req.benutzer!, b.projekt, b.pfad);
   });
   // Datei vom Rechner teilen (Wunsch 04.12.2026): wer eine eigene Datei im Editor offen hat und einlädt, legt sie als Dokument
   // im Projekt ab (Projektordner „Skizzen“, auf dem Testserver im Speicher des Bauportals) – dieselbe Datei sehen dann alle.
   // Gleicher Inhalt wird nicht doppelt abgelegt. Zurück kommt die Adresse wie beim Öffnen eines Plans.
-  app.post(`${PFAD}/konto/teilen`, { preHandler: nurEditor, bodyLimit: 60 * 1024 * 1024 }, async (req, reply) => {
+  app.post(`${PFAD}/konto/teilen`, { preHandler: nurEditor, bodyLimit: 60 * 1024 * 1024 }, async (req) => {
     const b = (req.body ?? {}) as { projekt?: unknown; name?: unknown; inhalt?: unknown; vorschau?: unknown };
-    try {
-      const daten = Buffer.from(String(b.inhalt ?? ''), 'base64');
-      if (daten.subarray(0, 5).toString() !== '%PDF-') throw new Ablehnung('Teilen geht nur mit einem PDF');
-      const name = /\.pdf$/i.test(String(b.name ?? '')) ? String(b.name) : `${String(b.name ?? 'Datei') || 'Datei'}.pdf`;
-      // gleicher Inhalt schon als Dokument im Projekt: dieses nehmen (kein zweiter Eintrag bei jedem erneuten Teilen)
-      const da = istKennung(b.projekt) ? await gleicherInhalt(db, String(b.projekt), summeVon(daten)) : undefined;
-      const vorh = da ? await alsBenutzer(db, req.benutzer!, async (c) => (await c.query('select id from o_dokument where projekt = $1 and ort = $2 and pfad = $3 and not geloescht limit 1', [b.projekt, da.ort, da.pfad])).rows[0]) : undefined;
-      let id = vorh ? String(vorh.id) : '';
-      if (!id) {
-        id = (await dokumentAblegen(db, register, e.umgebung, req.benutzer!, { id: randomUUID(), projekt: String(b.projekt ?? ''), art: 'Skizze', name, unterordner: 'Skizzen',
-          daten, vorschau: Buffer.from(String(b.vorschau ?? ''), 'base64'), quelle: 'Bauportal PDF-Editor' })).id;
-        e.nachBefehlen();
-      }
-      return { adresse: await planAdresse(req, req.benutzer!, b.projekt, `dokument/${id}`) };
-    } catch (err) { return meldeDienstfehler(reply, err); }
+    const daten = Buffer.from(String(b.inhalt ?? ''), 'base64');
+    if (daten.subarray(0, 5).toString() !== '%PDF-') throw new Ablehnung('Teilen geht nur mit einem PDF');
+    const name = /\.pdf$/i.test(String(b.name ?? '')) ? String(b.name) : `${String(b.name ?? 'Datei') || 'Datei'}.pdf`;
+    // gleicher Inhalt schon als Dokument im Projekt: dieses nehmen (kein zweiter Eintrag bei jedem erneuten Teilen)
+    const da = istKennung(b.projekt) ? await gleicherInhalt(db, String(b.projekt), summeVon(daten)) : undefined;
+    const vorh = da ? await alsBenutzer(db, req.benutzer!, async (c) => (await c.query('select id from o_dokument where projekt = $1 and ort = $2 and pfad = $3 and not geloescht limit 1', [b.projekt, da.ort, da.pfad])).rows[0]) : undefined;
+    let id = vorh ? String(vorh.id) : '';
+    if (!id) {
+      id = (await dokumentAblegen(db, register, e.umgebung, req.benutzer!, { id: randomUUID(), projekt: String(b.projekt ?? ''), art: 'Skizze', name, unterordner: 'Skizzen',
+        daten, vorschau: Buffer.from(String(b.vorschau ?? ''), 'base64'), quelle: 'Bauportal PDF-Editor' })).id;
+      e.nachBefehlen();
+    }
+    return { adresse: await planAdresse(req, req.benutzer!, b.projekt, `dokument/${id}`) };
   });
   // offene Einladungen zum Skizzieren auf Dateien (für das Hinweisfenster im Editor)
   app.get(`${PFAD}/konto/einladungen`, { preHandler: nurEditor }, async (req) => {
@@ -236,14 +226,12 @@ export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Mod
   app.get(`${PFAD}/datei`, async (req, reply) => {
     const d = await schluessel(req);
     if (!d) return nicht(reply);
-    try {
-      const p = (await db.query('select nummer, ordner from o_projekt where id = $1 and not geloescht', [d.p])).rows[0];
-      const dok = DOKUMENT.exec(d.f);
-      const o = dok ? (await db.query('select ort, pfad from o_dokument where id = $1 and projekt = $2 and not geloescht', [dok[1], d.p])).rows[0] : { ort: 'ablage', pfad: d.f };
-      if (!o) return nicht(reply);
-      const strom = await originalLesen(db, { projekt: d.p, projektdaten: p, ort: String(o.ort), pfad: String(o.pfad) });
-      return reply.header('content-type', 'application/pdf').header('cache-control', 'no-store').header('x-content-type-options', 'nosniff').send(strom);
-    } catch (err) { return meldeDienstfehler(reply, err); }
+    const p = (await db.query('select nummer, ordner from o_projekt where id = $1 and not geloescht', [d.p])).rows[0];
+    const dok = DOKUMENT.exec(d.f);
+    const o = dok ? (await db.query('select ort, pfad from o_dokument where id = $1 and projekt = $2 and not geloescht', [dok[1], d.p])).rows[0] : { ort: 'ablage', pfad: d.f };
+    if (!o) return nicht(reply);
+    const strom = await originalLesen(db, { projekt: d.p, projektdaten: p, ort: String(o.ort), pfad: String(o.pfad) });
+    return reply.header('content-type', 'application/pdf').header('cache-control', 'no-store').header('x-content-type-options', 'nosniff').send(strom);
   });
   app.get(`${PFAD}/striche`, async (req, reply) => {
     const d = await schluessel(req);

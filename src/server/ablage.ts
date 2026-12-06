@@ -48,6 +48,7 @@ export async function geheimnisLesen(db: Db, name: string): Promise<string | nul
 }
 
 // ---------- Dateidienst ----------
+/** Störung des Dateiservers oder der Ablage mit dem Status der Antwort (immer unter 500) – die zentrale Fehlerbehandlung (server.ts) meldet sie so. */
 class Dienstfehler extends Error { constructor(text: string, public status: number) { super(text); } }
 export interface Zugang { freigabe: string; benutzer: string; kennwort: string; domaene: string }
 export interface Eintrag { name: string; ordner: boolean; groesse: number; geaendert: string; kennung: string }
@@ -275,11 +276,6 @@ export async function ortVon(db: Db, wer: Absender, projekt: unknown): Promise<O
 }
 /** Einsichtsprotokoll der Personalakte (wie bisher: wer, wen, was – nie ein Inhalt) */
 export const akteProtokoll = (db: Db, wer: Absender, o: Ort, was: string) => (o.akte ? db.query('insert into kern_personal_einsicht (wer, wen, feld, was) values ($1, $2, $3, $4)', [wer.id, o.akte, 'akte', was.slice(0, 300)]) : undefined);
-/** Störung des Dateiservers als Antwort mit ihrem Status – alles andere ist ein Programmfehler und geht weiter. */
-export const meldeDienstfehler = (reply: FastifyReply, err: unknown) => {
-  if (err instanceof Dienstfehler) return reply.code(err.status).send({ fehler: err.message });
-  throw err;
-};
 /** Vorschaubild aus der Datenbank senden (Foto, Dokument) – wer es sehen darf, hat der Aufrufer geprüft. */
 export async function vorschauSenden(db: Db, reply: FastifyReply, id: string, darf: boolean): Promise<FastifyReply> {
   const bild = darf ? (await db.query('select bild from kern_vorschau where id = $1', [id])).rows[0]?.bild as Buffer | undefined : undefined;
@@ -290,12 +286,10 @@ const DATEIARTEN: Record<string, string> = { pdf: 'application/pdf', jpg: 'image
 /** Original senden (Foto, Dokument): im Browser zeigen, was er kann, sonst herunterladen. */
 export async function originalSenden(db: Db, reply: FastifyReply, d: { projekt: string; nummer: string | null; ordner: string | null; ort: string; pfad: string; name: string } | undefined): Promise<FastifyReply> {
   if (!d) return reply.code(404).send({ fehler: 'Das gibt es nicht (mehr)' });
-  try {
-    const strom = await originalLesen(db, { projekt: d.projekt, projektdaten: d, ort: d.ort, pfad: d.pfad });
-    const art = DATEIARTEN[endungVon(d.name)];
-    return reply.header('content-type', art ?? 'application/octet-stream').header('content-disposition', `${art ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(d.name)}`)
-      .header('cache-control', 'private, no-store').header('x-content-type-options', 'nosniff').send(strom);
-  } catch (err) { if (err instanceof Dienstfehler) return reply.code(err.status).send({ fehler: err.message }); throw err; }
+  const strom = await originalLesen(db, { projekt: d.projekt, projektdaten: d, ort: d.ort, pfad: d.pfad });
+  const art = DATEIARTEN[endungVon(d.name)];
+  return reply.header('content-type', art ?? 'application/octet-stream').header('content-disposition', `${art ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(d.name)}`)
+    .header('cache-control', 'private, no-store').header('x-content-type-options', 'nosniff').send(strom);
 }
 export { Dienstfehler };
 
@@ -312,7 +306,6 @@ const ARTEN: Record<string, string> = { pdf: 'application/pdf', png: 'image/png'
 export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; umgebung: string; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>; nachBefehlen: () => void }): void {
   const { db } = e;
   const nurLesen = e.umgebung === 'test';   // der Testserver verändert die Ablage nie
-  const melde = meldeDienstfehler;
   const projektordner = (wer: Benutzer, projekt: unknown) => projektordnerVon(db, wer, projekt);
   const ortHolen = (wer: Benutzer, projekt: unknown) => ortVon(db, wer, projekt);
 
@@ -325,27 +318,21 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     return { ordner: sauber(z.eingang as string), fertig: sauber(z.eingang as string, (z.eingang_fertig as string) || 'verarbeitet') };
   };
   const dateiImEingang = (q: unknown) => { const n = String((q as { name?: unknown } | null)?.name ?? ''); if (!n || /[\\/]/.test(n)) throw new Ablehnung('Ungültiger Dateiname'); return n; };
-  app.get('/api/eingang', { preHandler: e.nurAngemeldet }, async (req, reply) => {
-    try {
-      const o = await eingang(req);
-      const r = (await (await dienst('/liste', { zugang: await zugang(db), pfad: o.ordner })).json()) as { eintraege: Eintrag[] };
-      return { dateien: r.eintraege.filter((x) => !x.ordner), nurLesen, fertig: o.fertig };
-    } catch (err) { return melde(reply, err); }
+  app.get('/api/eingang', { preHandler: e.nurAngemeldet }, async (req) => {
+    const o = await eingang(req);
+    const r = (await (await dienst('/liste', { zugang: await zugang(db), pfad: o.ordner })).json()) as { eintraege: Eintrag[] };
+    return { dateien: r.eintraege.filter((x) => !x.ordner), nurLesen, fertig: o.fertig };
   });
   app.get('/api/eingang/datei', { preHandler: e.nurAngemeldet }, async (req, reply) => {
-    try {
-      const o = await eingang(req), name = dateiImEingang(req.query);
-      const r = await dienst('/datei', { zugang: await zugang(db), pfad: sauber(o.ordner, name) });
-      return reply.header('content-type', 'application/octet-stream').header('cache-control', 'private, no-store').send(Readable.fromWeb(r.body as never));
-    } catch (err) { return melde(reply, err); }
+    const o = await eingang(req), name = dateiImEingang(req.query);
+    const r = await dienst('/datei', { zugang: await zugang(db), pfad: sauber(o.ordner, name) });
+    return reply.header('content-type', 'application/octet-stream').header('cache-control', 'private, no-store').send(Readable.fromWeb(r.body as never));
   });
-  app.post('/api/eingang/fertig', { preHandler: e.nurAngemeldet }, async (req, reply) => {
-    try {
-      const o = await eingang(req), name = dateiImEingang(req.body);
-      if (nurLesen) return { verschoben: false };
-      await dienst('/verschieben', { zugang: await zugang(db), pfad: sauber(o.ordner, name), nach: o.fertig });
-      return { verschoben: true };
-    } catch (err) { return melde(reply, err); }
+  app.post('/api/eingang/fertig', { preHandler: e.nurAngemeldet }, async (req) => {
+    const o = await eingang(req), name = dateiImEingang(req.body);
+    if (nurLesen) return { verschoben: false };
+    await dienst('/verschieben', { zugang: await zugang(db), pfad: sauber(o.ordner, name), nach: o.fertig });
+    return { verschoben: true };
   });
 
   app.get('/api/ablage/zustand', { preHandler: e.nurAngemeldet }, async () => {
@@ -361,12 +348,10 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     return { ok: true };
   });
 
-  app.post('/api/ablage/pruefen', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+  app.post('/api/ablage/pruefen', { preHandler: e.nurAngemeldet }, async (req) => {
     await pruefeBereich(e.db, req, 'ablage', 'lesen');
-    try {
-      const r = (await (await dienst('/liste', { zugang: await zugang(db), pfad: '' })).json()) as { eintraege: Eintrag[] };
-      return { ok: true, ordner: r.eintraege.filter((x) => x.ordner).length, dateien: r.eintraege.filter((x) => !x.ordner).length };
-    } catch (err) { return melde(reply, err); }
+    const r = (await (await dienst('/liste', { zugang: await zugang(db), pfad: '' })).json()) as { eintraege: Eintrag[] };
+    return { ok: true, ordner: r.eintraege.filter((x) => x.ordner).length, dateien: r.eintraege.filter((x) => !x.ordner).length };
   });
 
   // Projektordner nach der Projektvorlage des Büros (wie bisher, nach „Anlegen“ eines Projekts): Zustand fürs Fenster und Anlegen.
@@ -391,81 +376,68 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     const dateien = (da ?? []).filter((x) => !x.ordner).map((x) => ({ name: x.name, ziel: einsortieren(x.name, plan.ordner) }));
     return { ...aus, vorlage, ordner: plan.ordner, kopien: plan.kopien, dateien, zustand: (!da ? 'neu' : dateien.length ? 'dateien' : 'leer') as 'neu' | 'leer' | 'dateien', zugeordnet: !!pr.ordner };
   };
-  app.get('/api/ablage/projektordner', { preHandler: e.nurAngemeldet }, async (req, reply) => {
-    try { const { kopien: _k, ...s } = await ordnerstand(req.benutzer!, (req.query as { projekt?: string }).projekt); return s; }
-    catch (err) { return melde(reply, err); }
+  app.get('/api/ablage/projektordner', { preHandler: e.nurAngemeldet }, async (req) => {
+    const { kopien: _k, ...s } = await ordnerstand(req.benutzer!, (req.query as { projekt?: string }).projekt); return s;
   });
   app.post('/api/ablage/projektordner', { preHandler: e.nurAngemeldet }, async (req, reply) => {
     const b = (req.body ?? {}) as { projekt?: string; zuordnung?: { name?: string; ziel?: string }[] };
-    try {
-      const s = await ordnerstand(req.benutzer!, b.projekt);
-      if (s.zustand !== 'neu' && s.zustand !== 'leer' && s.zustand !== 'dateien') return reply.code(409).send({ fehler: 'Der Projektordner ist schon eingerichtet – es wurde nichts geändert.' });
-      if (nurLesen) return { testserver: true, pfad: s.pfad, ordner: 0, dateien: 0, einsortiert: 0, fehler: [] };
-      const r = (await (await dienst('/vorlage', { zugang: await zugang(db), pfad: s.pfad, vorlage: s.vorlage, ordner: s.ordner, kopien: s.kopien }, 300000)).json()) as { ordner: number; dateien: number; fehler: string[] };
-      const lose = new Set(s.dateien.map((d) => d.name)), erlaubt = new Set(s.ordner);
-      let einsortiert = 0;
-      for (const x of b.zuordnung ?? []) {
-        const name = String(x?.name ?? ''), ziel = String(x?.ziel ?? '');
-        if (!lose.has(name) || !erlaubt.has(ziel)) continue;   // nur lose Dateien, nur in Ordner der Vorlage – nie ein frei übergebener Pfad
-        try { await dienst('/verschieben', { zugang: await zugang(db), pfad: sauber(s.pfad, name), nach: sauber(s.pfad, ziel) }); einsortiert++; }
-        catch (err) { if (!(err instanceof Dienstfehler)) throw err; r.fehler.push(`${name}: ${err.message}`); }
-      }
-      return { testserver: false, pfad: s.pfad, ordner: r.ordner, dateien: r.dateien, einsortiert, fehler: r.fehler };
-    } catch (err) { return melde(reply, err); }
+    const s = await ordnerstand(req.benutzer!, b.projekt);
+    if (s.zustand !== 'neu' && s.zustand !== 'leer' && s.zustand !== 'dateien') return reply.code(409).send({ fehler: 'Der Projektordner ist schon eingerichtet – es wurde nichts geändert.' });
+    if (nurLesen) return { testserver: true, pfad: s.pfad, ordner: 0, dateien: 0, einsortiert: 0, fehler: [] };
+    const r = (await (await dienst('/vorlage', { zugang: await zugang(db), pfad: s.pfad, vorlage: s.vorlage, ordner: s.ordner, kopien: s.kopien }, 300000)).json()) as { ordner: number; dateien: number; fehler: string[] };
+    const lose = new Set(s.dateien.map((d) => d.name)), erlaubt = new Set(s.ordner);
+    let einsortiert = 0;
+    for (const x of b.zuordnung ?? []) {
+      const name = String(x?.name ?? ''), ziel = String(x?.ziel ?? '');
+      if (!lose.has(name) || !erlaubt.has(ziel)) continue;   // nur lose Dateien, nur in Ordner der Vorlage – nie ein frei übergebener Pfad
+      try { await dienst('/verschieben', { zugang: await zugang(db), pfad: sauber(s.pfad, name), nach: sauber(s.pfad, ziel) }); einsortiert++; }
+      catch (err) { if (!(err instanceof Dienstfehler)) throw err; r.fehler.push(`${name}: ${err.message}`); }
+    }
+    return { testserver: false, pfad: s.pfad, ordner: r.ordner, dateien: r.dateien, einsortiert, fehler: r.fehler };
   });
 
   // Ordner der ganzen Freigabe durchblättern, um einem Projekt seinen Ordner zuzuordnen – für alle, die Projekte ändern dürfen.
-  app.get('/api/ablage/ordner', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+  app.get('/api/ablage/ordner', { preHandler: e.nurAngemeldet }, async (req) => {
     if (!(await darf(db, req.benutzer!, 'projekt', 'schreiben'))) throw new Ablehnung('Dazu fehlt dir das Recht');
-    try {
-      const r = (await (await dienst('/liste', { zugang: await zugang(db), pfad: sauber(String((req.query as { pfad?: string }).pfad ?? '')) })).json()) as { eintraege: Eintrag[] };
-      return { ordner: r.eintraege.filter((x) => x.ordner).map((x) => x.name) };
-    } catch (err) { return melde(reply, err); }
+    const r = (await (await dienst('/liste', { zugang: await zugang(db), pfad: sauber(String((req.query as { pfad?: string }).pfad ?? '')) })).json()) as { eintraege: Eintrag[] };
+    return { ordner: r.eintraege.filter((x) => x.ordner).map((x) => x.name) };
   });
 
-  app.get('/api/ablage/liste', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+  app.get('/api/ablage/liste', { preHandler: e.nurAngemeldet }, async (req) => {
     const q = req.query as { projekt?: string; pfad?: string };
-    try {
-      const o = await ortHolen(req.benutzer!, q.projekt);
-      return await (await dienst('/liste', { zugang: o.zugang, pfad: sauber(o.ordner, q.pfad ?? '') })).json();
-    } catch (err) { return melde(reply, err); }
+    const o = await ortHolen(req.benutzer!, q.projekt);
+    return await (await dienst('/liste', { zugang: o.zugang, pfad: sauber(o.ordner, q.pfad ?? '') })).json();
   });
 
   // „Mein Ordner“ (wie bisher, GO 19.11.2026): jede Person wählt in Mein Konto einen Unterordner der Benutzerordner – kein freier Pfad,
   // also kommt niemand per Pfad in fremde Ordner. Vorgeschlagen: der Ordner mit dem eigenen Namen, wenn es ihn gibt.
   const unterordnerDerWurzel = async () => { const w = await benutzerWurzel(db); return { w, liste: ((await ordnerIn(w.zugang, w.pfad)) ?? []).filter((x) => x.ordner && !x.name.startsWith('.')).map((x) => x.name).sort((a, b) => a.localeCompare(b, 'de')) }; };
-  app.get('/api/meinordner', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+  app.get('/api/meinordner', { preHandler: e.nurAngemeldet }, async (req) => {
     const ordner = await meinOrdner(db, req.benutzer!);
     if (!(req.query as { liste?: string }).liste) return { ordner };
-    try {
-      const { w, liste } = await unterordnerDerWurzel(), name = String(req.benutzer!.name ?? '').toLowerCase();
-      return { ordner, wurzel: w.text, liste, vorschlag: ordner || liste.find((x) => x.toLowerCase() === name) || liste.find((x) => name.split(/\s+/).some((t) => t.length > 2 && x.toLowerCase() === t)) || '' };
-    } catch (err) { return melde(reply, err); }
+    const { w, liste } = await unterordnerDerWurzel(), name = String(req.benutzer!.name ?? '').toLowerCase();
+    return { ordner, wurzel: w.text, liste, vorschlag: ordner || liste.find((x) => x.toLowerCase() === name) || liste.find((x) => name.split(/\s+/).some((t) => t.length > 2 && x.toLowerCase() === t)) || '' };
   });
   app.post('/api/meinordner', { preHandler: e.nurAngemeldet }, async (req, reply) => {
     const o = ordnerName(String((req.body as { ordner?: unknown } | null)?.ordner ?? '')).slice(0, 120);
-    try {
-      if (o && !(await unterordnerDerWurzel()).liste.includes(o)) return reply.code(400).send({ fehler: 'Diesen Ordner gibt es unter den Benutzerordnern nicht' });
-      await db.query('insert into kern_meinordner (benutzer, ordner) values ($1, $2) on conflict (benutzer) do update set ordner = excluded.ordner', [req.benutzer!.id, o]);
-      return { ordner: o };
-    } catch (err) { return melde(reply, err); }
+    if (o && !(await unterordnerDerWurzel()).liste.includes(o)) return reply.code(400).send({ fehler: 'Diesen Ordner gibt es unter den Benutzerordnern nicht' });
+    await db.query('insert into kern_meinordner (benutzer, ordner) values ($1, $2) on conflict (benutzer) do update set ordner = excluded.ordner', [req.benutzer!.id, o]);
+    return { ordner: o };
   });
 
   // Alle Dateien des Projektordners mit Unterordnern (für „Pläne“ und „Alle Dateien“) – wie bisher aus der gespeicherten Liste (sofort da,
   // mit „Stand“); neu=1 liest jetzt neu ein
-  app.get('/api/ablage/alle', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+  app.get('/api/ablage/alle', { preHandler: e.nurAngemeldet }, async (req) => {
     const q = req.query as { projekt?: string; neu?: string };
-    try {
-      const o = await ortHolen(req.benutzer!, q.projekt);
-      // Mein Ordner: immer frisch gelesen (die gespeicherte Liste gilt den Projektordnern der Ablage)
-      if (!o.akte && /^(akquise|wiki):/.test(String(q.projekt ?? '')) && !nurLesen) await dienst('/aktion', { zugang: o.zugang, art: 'pfad', ziel: o.ordner });   // Ordner der Akquise anlegen
-      if (o.akte) {   // Ordner der Akte beim ersten Öffnen anlegen (nicht am Testserver – der liest nur)
-        if (!nurLesen) for (const x of AKTE_ORDNER) await dienst('/aktion', { zugang: o.zugang, art: 'pfad', ziel: sauber(o.ordner, x) });
-        await akteProtokoll(db, req.benutzer!, o, 'Akte geöffnet');
-      }
-      if (o.eigen) return { ...((await (await dienst('/alle', { zugang: o.zugang, pfad: o.ordner }, 120000)).json()) as Record<string, unknown>), stand: new Date().toISOString() };
-      return await ordnerListe(db, o.ordner, q.neu === '1');
-    } catch (err) { return melde(reply, err); }
+    const o = await ortHolen(req.benutzer!, q.projekt);
+    // Mein Ordner: immer frisch gelesen (die gespeicherte Liste gilt den Projektordnern der Ablage)
+    if (!o.akte && /^(akquise|wiki):/.test(String(q.projekt ?? '')) && !nurLesen) await dienst('/aktion', { zugang: o.zugang, art: 'pfad', ziel: o.ordner });   // Ordner der Akquise anlegen
+    if (o.akte) {   // Ordner der Akte beim ersten Öffnen anlegen (nicht am Testserver – der liest nur)
+      if (!nurLesen) for (const x of AKTE_ORDNER) await dienst('/aktion', { zugang: o.zugang, art: 'pfad', ziel: sauber(o.ordner, x) });
+      await akteProtokoll(db, req.benutzer!, o, 'Akte geöffnet');
+    }
+    if (o.eigen) return { ...((await (await dienst('/alle', { zugang: o.zugang, pfad: o.ordner }, 120000)).json()) as Record<string, unknown>), stand: new Date().toISOString() };
+    return await ordnerListe(db, o.ordner, q.neu === '1');
   });
 
   // Vorschaubild einer Datei (PDF: erste Seite, Bilder verkleinert) – erzeugt vom Dateidienst, nur das Vorschaubild kommt in
@@ -474,19 +446,17 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
   app.get('/api/ablage/vorschau', { preHandler: e.nurAngemeldet }, async (req, reply) => {
     const q = req.query as { projekt?: string; pfad?: string; geaendert?: string; breite?: string };
     const breite = BREITEN.find((b) => b >= Number(q.breite ?? 0)) ?? BREITEN.at(-1)!;
-    try {
-      const o = await ortHolen(req.benutzer!, q.projekt);
-      if (o.akte) return reply.code(404).send({ fehler: 'In der Personalakte gibt es keine Vorschaubilder' });   // nichts aus der Akte in der Datenbank
-      const pfad = sauber(o.ordner, q.pfad ?? '');
-      const h = createHash('sha256').update(`ablage|${o.eigen ? `${o.zugang.freigabe}|` : ''}${pfad}|${q.geaendert ?? ''}|${breite}`).digest('hex');
-      const id = `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`;
-      let bild = (await db.query('select bild from kern_vorschau where id = $1', [id])).rows[0]?.bild as Buffer | undefined;
-      if (!bild) {
-        bild = Buffer.from(await (await dienst('/vorschau', { zugang: o.zugang, pfad, breite }, 60000)).arrayBuffer());
-        await db.query('insert into kern_vorschau (id, bild) values ($1, $2) on conflict (id) do nothing', [id, bild]);
-      }
-      return reply.header('Content-Type', 'image/jpeg').header('Cache-Control', 'private, max-age=604800, immutable').header('X-Content-Type-Options', 'nosniff').send(bild);
-    } catch (err) { return melde(reply, err); }
+    const o = await ortHolen(req.benutzer!, q.projekt);
+    if (o.akte) return reply.code(404).send({ fehler: 'In der Personalakte gibt es keine Vorschaubilder' });   // nichts aus der Akte in der Datenbank
+    const pfad = sauber(o.ordner, q.pfad ?? '');
+    const h = createHash('sha256').update(`ablage|${o.eigen ? `${o.zugang.freigabe}|` : ''}${pfad}|${q.geaendert ?? ''}|${breite}`).digest('hex');
+    const id = `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`;
+    let bild = (await db.query('select bild from kern_vorschau where id = $1', [id])).rows[0]?.bild as Buffer | undefined;
+    if (!bild) {
+      bild = Buffer.from(await (await dienst('/vorschau', { zugang: o.zugang, pfad, breite }, 60000)).arrayBuffer());
+      await db.query('insert into kern_vorschau (id, bild) values ($1, $2) on conflict (id) do nothing', [id, bild]);
+    }
+    return reply.header('Content-Type', 'image/jpeg').header('Cache-Control', 'private, max-age=604800, immutable').header('X-Content-Type-Options', 'nosniff').send(bild);
   });
 
   // Skizze „in den Plan übernehmen“ (E3, entschieden 29.11.2026): das PDF mit den Kommentaren neben den Plan –
@@ -495,36 +465,32 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     const b = (req.body ?? {}) as { projekt?: string; pfad?: string; inhalt?: string };
     const daten = Buffer.from(String(b.inhalt ?? ''), 'base64'), pfad = sauber(String(b.pfad ?? ''));
     if (daten.subarray(0, 5).toString() !== '%PDF-' || !/\.pdf$/i.test(pfad)) return reply.code(400).send({ fehler: 'Übernehmen geht nur mit einem PDF' });
-    try {
-      const ordner = await projektordner(req.benutzer!, b.projekt);
-      const hindernis = await ablageHindernis(db, e.umgebung, { ordner });
-      if (hindernis) return reply.code(409).send({ fehler: hindernis });
-      const teile = pfad.split('/'), datei = teile.pop()!;
-      const tag = new Date().toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric' });
-      const wo = await ablegen(db, { umgebung: e.umgebung, projekt: String(b.projekt), projektdaten: { ordner }, unterordner: teile.join('/'), name: `${datei.replace(/\.pdf$/i, '')} kommentiert am ${tag}.pdf`, daten });
-      return { pfad: wo.pfad };
-    } catch (err) { return melde(reply, err); }
+    const ordner = await projektordner(req.benutzer!, b.projekt);
+    const hindernis = await ablageHindernis(db, e.umgebung, { ordner });
+    if (hindernis) return reply.code(409).send({ fehler: hindernis });
+    const teile = pfad.split('/'), datei = teile.pop()!;
+    const tag = new Date().toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric' });
+    const wo = await ablegen(db, { umgebung: e.umgebung, projekt: String(b.projekt), projektdaten: { ordner }, unterordner: teile.join('/'), name: `${datei.replace(/\.pdf$/i, '')} kommentiert am ${tag}.pdf`, daten });
+    return { pfad: wo.pfad };
   });
 
   // Angaben aus einer Datei (wie bisher in den Details): Fotodaten, PDF, Office – gemerkt je Stand der Datei; beim Aufnahmeort die nächste
   // Baustelle (Koordinaten der Projekte nach „PLZ Ort“, wie für den Umkreis)
   app.get('/api/ablage/info', { preHandler: e.nurAngemeldet }, async (req, reply) => {
     const q = req.query as { projekt?: string; pfad?: string; stand?: string };
-    try {
-      const o = await ortHolen(req.benutzer!, q.projekt);
-      if (o.akte) return reply.code(404).send({ fehler: 'Angaben aus Dokumenten der Personalakte werden nicht gelesen' });
-      const pfad = sauber(o.ordner, q.pfad ?? ''), schluessel = `${o.eigen ? `${o.zugang.freigabe}|` : ''}${pfad}|${q.stand ?? ''}`;
-      let info = (await db.query('select info from kern_dateiinfo where schluessel = $1', [schluessel])).rows[0]?.info as { gruppen: unknown[]; gps: [number, number] | null } | undefined;
-      if (!info) {
-        info = (await (await dienst('/info', { zugang: o.zugang, pfad }, 120000)).json()) as { gruppen: unknown[]; gps: [number, number] | null };
-        await db.query('insert into kern_dateiinfo (schluessel, info) values ($1, $2) on conflict (schluessel) do update set info = excluded.info', [schluessel, JSON.stringify(info)]);
-      }
-      if (!info.gps) return info;
-      const orte = (await db.query(`select p.id, coalesce(nullif(p.nummer, '') || ' ', '') || p.name as name, o.lat, o.lon from o_projekt p
-        join kern_ort o on o.schluessel = trim(coalesce(p.plz, '') || ' ' || coalesce(p.ort, '')) where not p.geloescht and o.lat is not null`)).rows as { id: string; name: string; lat: number; lon: number }[];
-      const m = (o: { lat: number; lon: number }) => entfernung(info!.gps!, [o.lat, o.lon]), n = orte.sort((a, b) => m(a) - m(b))[0];
-      return n ? { ...info, naehe: { projekt: n.name, meter: Math.round(m(n)), eigenes: n.id === q.projekt } } : info;
-    } catch (err) { return melde(reply, err); }
+    const o = await ortHolen(req.benutzer!, q.projekt);
+    if (o.akte) return reply.code(404).send({ fehler: 'Angaben aus Dokumenten der Personalakte werden nicht gelesen' });
+    const pfad = sauber(o.ordner, q.pfad ?? ''), schluessel = `${o.eigen ? `${o.zugang.freigabe}|` : ''}${pfad}|${q.stand ?? ''}`;
+    let info = (await db.query('select info from kern_dateiinfo where schluessel = $1', [schluessel])).rows[0]?.info as { gruppen: unknown[]; gps: [number, number] | null } | undefined;
+    if (!info) {
+      info = (await (await dienst('/info', { zugang: o.zugang, pfad }, 120000)).json()) as { gruppen: unknown[]; gps: [number, number] | null };
+      await db.query('insert into kern_dateiinfo (schluessel, info) values ($1, $2) on conflict (schluessel) do update set info = excluded.info', [schluessel, JSON.stringify(info)]);
+    }
+    if (!info.gps) return info;
+    const orte = (await db.query(`select p.id, coalesce(nullif(p.nummer, '') || ' ', '') || p.name as name, o.lat, o.lon from o_projekt p
+      join kern_ort o on o.schluessel = trim(coalesce(p.plz, '') || ' ' || coalesce(p.ort, '')) where not p.geloescht and o.lat is not null`)).rows as { id: string; name: string; lat: number; lon: number }[];
+    const m = (o: { lat: number; lon: number }) => entfernung(info!.gps!, [o.lat, o.lon]), n = orte.sort((a, b) => m(a) - m(b))[0];
+    return n ? { ...info, naehe: { projekt: n.name, meter: Math.round(m(n)), eigenes: n.id === q.projekt } } : info;
   });
 
   // Dateien ändern wie bisher in „Alle Dateien“: Kopieren, Verschieben (auch in ein anderes Projekt), Umbenennen, Neuer Ordner, Löschen in
@@ -571,58 +537,50 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
   };
   // Akquise archivieren bzw. zurückholen (wie bisher): der Haken und der Ordner auf dem Dateiserver (nach „Akquise/_Archiv“ und zurück)
   // in einem Schritt – Rückgängig ruft dasselbe umgekehrt. Am Testserver nur der Haken (der Dateiserver wird dort nur gelesen).
-  app.post('/api/akquise/archiv', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+  app.post('/api/akquise/archiv', { preHandler: e.nurAngemeldet }, async (req) => {
     const b = (req.body ?? {}) as { id?: string; an?: boolean }, wer = req.benutzer!, an = b.an === true;
-    try {
-      if (!(await darf(db, wer, 'akquise', 'schreiben'))) throw new Ablehnung('Archivieren darf, wer die Akquise schreiben darf');
-      const a = await alsBenutzer(db, wer, async (c) => (await c.query('select name, ordner, archiviert from "o_akquise" where id = $1 and not geloescht', [istKennung(b.id) ? b.id : null])).rows[0]) as { name: string; ordner: string; archiviert: boolean } | undefined;
-      if (!a) throw new Ablehnung('Die Akquise gibt es nicht');
-      if (!!a.archiviert === an) return { ok: true };
-      if (!nurLesen) {
-        const z = await zugang(db), von = akquiseOrdner(a), nach = akquiseOrdner({ ...a, archiviert: an });
-        if (await ordnerIn(z, von)) await dienst('/aktion', { zugang: z, art: 'verschieben', pfade: [von], ziel: nach.split('/').slice(0, -1).join('/') });
-      }
-      await vorgangAusfuehren(db, e.register, wer, [{ id: randomUUID(), objekt: 'akquise', art: 'aendern', objektId: String(b.id), werte: { archiviert: an }, gesehen: ALLES_GESEHEN }]);
-      e.nachBefehlen();
-      return { ok: true };
-    } catch (err) { return melde(reply, err); }
+    if (!(await darf(db, wer, 'akquise', 'schreiben'))) throw new Ablehnung('Archivieren darf, wer die Akquise schreiben darf');
+    const a = await alsBenutzer(db, wer, async (c) => (await c.query('select name, ordner, archiviert from "o_akquise" where id = $1 and not geloescht', [istKennung(b.id) ? b.id : null])).rows[0]) as { name: string; ordner: string; archiviert: boolean } | undefined;
+    if (!a) throw new Ablehnung('Die Akquise gibt es nicht');
+    if (!!a.archiviert === an) return { ok: true };
+    if (!nurLesen) {
+      const z = await zugang(db), von = akquiseOrdner(a), nach = akquiseOrdner({ ...a, archiviert: an });
+      if (await ordnerIn(z, von)) await dienst('/aktion', { zugang: z, art: 'verschieben', pfade: [von], ziel: nach.split('/').slice(0, -1).join('/') });
+    }
+    await vorgangAusfuehren(db, e.register, wer, [{ id: randomUUID(), objekt: 'akquise', art: 'aendern', objektId: String(b.id), werte: { archiviert: an }, gesehen: ALLES_GESEHEN }]);
+    e.nachBefehlen();
+    return { ok: true };
   });
   // Dateien vom Rechner in einen Ordner legen (Drag & Drop oder „Hochladen …“) – Projekt, Mein Ordner, Personalakte; überschrieben wird nie
-  app.post('/api/ablage/hochladen', { preHandler: e.nurAngemeldet, bodyLimit: 45 * 1024 * 1024 }, async (req, reply) => {
+  app.post('/api/ablage/hochladen', { preHandler: e.nurAngemeldet, bodyLimit: 45 * 1024 * 1024 }, async (req) => {
     const b = (req.body ?? {}) as { projekt?: string; ordner?: string; name?: string; inhalt?: string };
-    try {
-      if (nurLesen) throw new Ablehnung('Der Testserver darf den Dateiserver nur lesen – Ablegen geht auf dem Produktivserver');
-      const pr = String(b.projekt ?? '');
-      if (pr.startsWith('akquise:') ? !(await darf(db, req.benutzer!, 'akquise', 'schreiben')) : pr.startsWith('wiki:') ? !(await darf(db, req.benutzer!, 'wiki_eintrag', 'schreiben')) : pr !== MEIN && !pr.startsWith('akte:') && !(await darf(db, req.benutzer!, 'dokument', 'schreiben'))) throw new Ablehnung('Ablegen darf, wer Dokumente bzw. die Akquise schreiben darf');
-      const o = await ortHolen(req.benutzer!, b.projekt), name = String(b.name ?? '').replace(/[\\/:*?"<>|\x00-\x1f]+/g, '-').trim();
-      if (!name) throw new Ablehnung('Dateiname fehlt');
-      const r = (await (await dienst('/schreiben', { zugang: o.zugang, pfad: sauber(o.ordner, b.ordner ?? ''), name, inhalt: String(b.inhalt ?? '') }, 300000)).json()) as { name: string };
-      await akteProtokoll(db, req.benutzer!, o, `Dokument abgelegt: ${sauber(b.ordner ?? '', r.name)}`);
-      return { pfad: sauber(b.ordner ?? '', r.name) };
-    } catch (err) { return melde(reply, err); }
+    if (nurLesen) throw new Ablehnung('Der Testserver darf den Dateiserver nur lesen – Ablegen geht auf dem Produktivserver');
+    const pr = String(b.projekt ?? '');
+    if (pr.startsWith('akquise:') ? !(await darf(db, req.benutzer!, 'akquise', 'schreiben')) : pr.startsWith('wiki:') ? !(await darf(db, req.benutzer!, 'wiki_eintrag', 'schreiben')) : pr !== MEIN && !pr.startsWith('akte:') && !(await darf(db, req.benutzer!, 'dokument', 'schreiben'))) throw new Ablehnung('Ablegen darf, wer Dokumente bzw. die Akquise schreiben darf');
+    const o = await ortHolen(req.benutzer!, b.projekt), name = String(b.name ?? '').replace(/[\\/:*?"<>|\x00-\x1f]+/g, '-').trim();
+    if (!name) throw new Ablehnung('Dateiname fehlt');
+    const r = (await (await dienst('/schreiben', { zugang: o.zugang, pfad: sauber(o.ordner, b.ordner ?? ''), name, inhalt: String(b.inhalt ?? '') }, 300000)).json()) as { name: string };
+    await akteProtokoll(db, req.benutzer!, o, `Dokument abgelegt: ${sauber(b.ordner ?? '', r.name)}`);
+    return { pfad: sauber(b.ordner ?? '', r.name) };
   });
-  app.post('/api/ablage/aktion', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+  app.post('/api/ablage/aktion', { preHandler: e.nurAngemeldet }, async (req) => {
     const b = (req.body ?? {}) as { schritte?: Schritt[] } & Partial<Schritt>;
-    try {
-      // Rückgängig/Wiederholen: mehrere Schritte nacheinander, zurück kommen ihre Gegenschritte (in umgekehrter Reihenfolge)
-      const liste = b.schritte ?? [b as Schritt], neu: string[] = [], zurueck: Schritt[] = [];
-      for (const s of liste) { const r = await ausfuehrenAktion(req.benutzer!, s); neu.push(...r.neu); zurueck.unshift(...r.zurueck); }
-      return { neu, zurueck };
-    } catch (err) { return melde(reply, err); }
+    // Rückgängig/Wiederholen: mehrere Schritte nacheinander, zurück kommen ihre Gegenschritte (in umgekehrter Reihenfolge)
+    const liste = b.schritte ?? [b as Schritt], neu: string[] = [], zurueck: Schritt[] = [];
+    for (const s of liste) { const r = await ausfuehrenAktion(req.benutzer!, s); neu.push(...r.neu); zurueck.unshift(...r.zurueck); }
+    return { neu, zurueck };
   });
 
   app.get('/api/ablage/datei', { preHandler: e.nurAngemeldet }, async (req, reply) => {
     const q = req.query as { projekt?: string; pfad?: string; laden?: string };
-    try {
-      const o = await ortHolen(req.benutzer!, q.projekt);
-      const r = await dienst('/datei', { zugang: o.zugang, pfad: sauber(o.ordner, q.pfad ?? '') });
-      await akteProtokoll(db, req.benutzer!, o, `Dokument geöffnet: ${sauber(q.pfad ?? '')}`);
-      const name = sauber(q.pfad ?? '').split('/').pop() ?? 'datei';
-      const art = ARTEN[name.split('.').pop()!.toLowerCase()];
-      reply.header('Content-Type', art ?? 'application/octet-stream').header('Content-Length', r.headers.get('content-length') ?? undefined)
-        .header('Content-Disposition', `${art && !q.laden ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(name)}`)
-        .header('Cache-Control', 'private, no-store').header('X-Content-Type-Options', 'nosniff');   // im Browser gezeigt werden nur PDF, Bilder und reiner Text
-      return reply.send(Readable.fromWeb(r.body as never));
-    } catch (err) { return melde(reply, err); }
+    const o = await ortHolen(req.benutzer!, q.projekt);
+    const r = await dienst('/datei', { zugang: o.zugang, pfad: sauber(o.ordner, q.pfad ?? '') });
+    await akteProtokoll(db, req.benutzer!, o, `Dokument geöffnet: ${sauber(q.pfad ?? '')}`);
+    const name = sauber(q.pfad ?? '').split('/').pop() ?? 'datei';
+    const art = ARTEN[name.split('.').pop()!.toLowerCase()];
+    reply.header('Content-Type', art ?? 'application/octet-stream').header('Content-Length', r.headers.get('content-length') ?? undefined)
+      .header('Content-Disposition', `${art && !q.laden ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(name)}`)
+      .header('Cache-Control', 'private, no-store').header('X-Content-Type-Options', 'nosniff');   // im Browser gezeigt werden nur PDF, Bilder und reiner Text
+    return reply.send(Readable.fromWeb(r.body as never));
   });
 }

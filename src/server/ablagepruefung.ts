@@ -6,7 +6,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { nurAdmin } from './bereich';
 import { Ablehnung } from './protokoll';
 import type { Db } from './db';
-import { dienst, meldeDienstfehler, ordnerDesProjekts, sauber, zugang } from './ablage';
+import { dienst, ordnerDesProjekts, sauber, zugang } from './ablage';
 import { auswerten, gleicheGroesse, mitzaehlen, type Datei, type Ergebnis } from '../module/dateien/ablagepruefung';
 import { vorlageFinden } from '../module/projekte/projektordner';
 import { ordnerInDerAblage } from './sicherung';
@@ -78,11 +78,11 @@ async function durchfuehren(db: Db, wer: string, projekt: string | null): Promis
 export function ablagepruefungRouten(app: FastifyInstance, db: Db, e: { nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
   const antwort = async () => ({ stand, ergebnis: await lies<Ergebnis | null>(db, ERGEBNIS, null), ok: await lies<string[]>(db, OK, []) });
   app.get('/api/ablagepruefung', { preHandler: e.nurAngemeldet }, async (req) => { nurAdmin(req); return antwort(); });
-  app.post('/api/ablagepruefung/start', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+  app.post('/api/ablagepruefung/start', { preHandler: e.nurAngemeldet }, async (req) => {
     nurAdmin(req);
     if (stand.laeuft) throw new Ablehnung('Die Untersuchung läuft schon');
     const p = (req.body as { projekt?: unknown } | null)?.projekt;
-    try { await zugang(db); } catch (err) { return meldeDienstfehler(reply, err); }   // Ablage nicht eingerichtet: gleich sagen, nicht erst im Hintergrund
+    await zugang(db);   // Ablage nicht eingerichtet: gleich sagen, nicht erst im Hintergrund
     stand = { laeuft: true, start: new Date().toISOString(), prozent: 0, text: 'Beginne …', dateien: 0, fehler: '', halt: false };
     void durchfuehren(db, req.benutzer!.name ?? '', typeof p === 'string' && p ? p : null)
       .then(() => { stand = { ...stand, laeuft: false, prozent: 100, text: '' }; }, (x: Error) => { stand = { ...stand, laeuft: false, fehler: x.message }; });

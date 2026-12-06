@@ -9,7 +9,7 @@ import { planAus, type Plan } from '../module/bauzeitenplan/plan';
 import { alsBenutzer, tabelle, type Absender, type Db, type Verbindung } from './db';
 import { Ablehnung, ALLES_GESEHEN } from './protokoll';
 import { pdfAus, werteAus } from './druck';
-import { Dienstfehler, ablageHindernis, ablegen, ordnerZurRolle, type Projektdaten } from './ablage';
+import { ablageHindernis, ablegen, ordnerZurRolle, type Projektdaten } from './ablage';
 import { ortSuchen } from './wetter';
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
@@ -54,17 +54,15 @@ export function bauzeitenplanRouten(app: FastifyInstance, e: { db: Db; register:
     const pdf = await pdfAus(planDruck(plandaten(l), optionen(b.optionen)).html);
     return reply.header('content-type', 'application/pdf').header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(dateiname(l))}`).send(pdf);
   });
-  app.post('/api/bauzeitenplan/ablegen', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+  app.post('/api/bauzeitenplan/ablegen', { preHandler: e.nurAngemeldet }, async (req) => {
     const b = (req.body ?? {}) as { version?: string; optionen?: unknown };
     const l = await planLaden(e.db, e.register, req.benutzer!, String(b.version ?? ''));
     const hindernis = await ablageHindernis(e.db, e.umgebung, l.projektdaten);
     if (hindernis) throw new Ablehnung(hindernis);
-    try {
-      const rolle = e.register.ablagerolle('bauzeitenplan')!;
-      const unterordner = await alsBenutzer(e.db, req.benutzer!, (c) => ordnerZurRolle(c, rolle, { projekt: l.projekt }, { projekt: l.nummer, datum: heuteIso() }));
-      const wo = await ablegen(e.db, { umgebung: e.umgebung, projekt: l.projekt, projektdaten: l.projektdaten, unterordner, name: dateiname(l), daten: await pdfAus(planDruck(plandaten(l), optionen(b.optionen)).html) });
-      return { pfad: wo.pfad };
-    } catch (err) { if (err instanceof Dienstfehler) return reply.code(err.status).send({ fehler: err.message }); throw err; }
+    const rolle = e.register.ablagerolle('bauzeitenplan')!;
+    const unterordner = await alsBenutzer(e.db, req.benutzer!, (c) => ordnerZurRolle(c, rolle, { projekt: l.projekt }, { projekt: l.nummer, datum: heuteIso() }));
+    const wo = await ablegen(e.db, { umgebung: e.umgebung, projekt: l.projekt, projektdaten: l.projektdaten, unterordner, name: dateiname(l), daten: await pdfAus(planDruck(plandaten(l), optionen(b.optionen)).html) });
+    return { pfad: wo.pfad };
   });
 }
 

@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import { KENNUNG } from '../kern/modell';
 import { SYSTEM, alsBenutzer, spalte, tabelle, type Absender, type Db } from './db';
-import { dienst, meldeDienstfehler, ordnerDesProjekts, ordnerListe, projektordnerVon, sauber, zugang, type Projektdaten } from './ablage';
+import { dienst, ordnerDesProjekts, ordnerListe, projektordnerVon, sauber, zugang, type Projektdaten } from './ablage';
 import { IST_SUMME, gleicherInhalt } from './dateisummen';
 import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
 import type { Benutzer } from './anmeldung';
@@ -85,11 +85,10 @@ export function dateiabgleichRouten(app: FastifyInstance, e: { db: Db; register:
     return da ? { ort: da.ort, pfad: da.pfad, name: da.pfad.split('/').pop()!.replace(/^[0-9a-f]{16}-/, '') } : {};
   });
   /** Den Projektordner abgleichen (am Portal vorbei hinzugekommen, umbenannt, verschoben, geändert). */
-  app.post('/api/datei/abgleich', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+  app.post('/api/datei/abgleich', { preHandler: e.nurAngemeldet }, async (req) => {
     const projekt = String(((req.body ?? {}) as { projekt?: string }).projekt ?? '');
     await darfLesen(req.benutzer!, projekt);
-    try { const r = await abgleichen(db, e.register, req.benutzer!, projekt, await projektordnerVon(db, req.benutzer!, projekt)); if (r.umbenannt.length) e.nachBefehlen(); return r; }
-    catch (err) { return meldeDienstfehler(reply, err); }
+    const r = await abgleichen(db, e.register, req.benutzer!, projekt, await projektordnerVon(db, req.benutzer!, projekt)); if (r.umbenannt.length) e.nachBefehlen(); return r;
   });
   /** Aufräumliste: Dateien mit gleichem Inhalt (je Inhalt alle Stellen) und was am Portal vorbei geändert wurde. Nur anzeigen. */
   app.get('/api/datei/uebersicht', { preHandler: e.nurAngemeldet }, async (req) => {
