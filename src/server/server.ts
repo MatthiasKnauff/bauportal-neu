@@ -46,6 +46,7 @@ import { kiRouten } from './ki';
 import { updateRouten } from './updates';
 import { sicherungRouten } from './sicherung';
 import { onedriveRouten } from './onedrive';
+import { wikiAblageStarten } from './wikiablage';
 import { ablagepruefungRouten } from './ablagepruefung';
 import { nachschlagRouten } from './nachschlagen';
 import { allplanRouten, baudatenImportRouten } from './baudatenimport';
@@ -364,6 +365,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   updateRouten(app, { db, register, version: e.version, umgebung: e.umgebung, nurAngemeldet });
   sicherungRouten(app, { db, umgebung: e.umgebung, nurAngemeldet });
   onedriveRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet });
+  wikiAblageStarten(app, { db, register, umgebung: e.umgebung, nurAngemeldet });
   ablagepruefungRouten(app, db, { nurAngemeldet });
   nachschlagRouten(app, { db, register, nurAngemeldet });
   uebernahmeRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
