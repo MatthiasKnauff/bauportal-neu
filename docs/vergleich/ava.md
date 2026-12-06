@@ -64,7 +64,7 @@ Zeichen:
 |---|---|---|---|
 | T1 | Mehrere Listen je Projekt, Gruppen und Systembeschreibung, ins LV, Abgleich | ✓ | |
 | T2 | Tabelle wie Excel: Ausfüllkästchen mit Reihen, Strg+D/R, Strg+Enter, Kopieren/Einfügen aus Excel, Spaltenbreite und Zeilenhöhe | ✓ (06.12. nachgeprüft: Ausfüllkästchen, Strg+D/R im Tabellen-Baustein) | Ausfüllen im Tabellen-Baustein |
-| T3 | Darstellung: Ansichten, feste Lage-Spalten, Ausstattung als Marken, große Schrift | ◐ (Ansichten als Reiter da; Ausstattung als Marken, feste Lage-Spalten und große Schrift offen – feste Spalten braucht es nur mit Querrollen, das gibt es in der Standardbreite nicht) | |
+| T3 | Darstellung: Ansichten, feste Lage-Spalten, Ausstattung als Marken, große Schrift | ✓ (06.12. nachgeprüft: Ansichten als Reiter, Ausstattung als eine Spalte mit Marken (Mehrfachauswahl), Schriftgröße über die Darstellung; feste Lage-Spalten braucht es ohne Querrollen nicht) | |
 | T4 | Räume aus dem Gebäudemodell, Türliste als PDF/Excel, Anlage zum LV-Druck | ✓ (Türliste drucken; 27.11.: Anlage zum LV-Druck, nur wenn Positionen aus einer Türliste stammen) | Druck und Anlage |
 
 ## Vergabe
