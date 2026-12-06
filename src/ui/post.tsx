@@ -253,10 +253,16 @@ export function VorgangSchriftverkehr(p: { z: Zeile }): JSX.Element {
   const mails = () => lebende('nachricht').filter((n) => n.werte.quelle === `postvorgang|${p.z.id}` && n.werte.stand !== 'verworfen')
     .sort((a, b) => String(b.werte.verschickt_am || b.werte.faellig || '').localeCompare(String(a.werte.verschickt_am || a.werte.faellig || '')));
   const pdfs = () => lebende('dokument').filter((d) => d.werte.bezug_objekt === 'postvorgang' && d.werte.bezug === p.z.id);
+  // eingegangene Mails, die jemand diesem Vorgang zugeordnet hat (Posteingang, je Person – jede:r sieht die eigenen)
+  const eingegangen = () => lebende('eingang').filter((m) => m.werte.vorgang === p.z.id).sort((a, b) => String(b.werte.zeit ?? '').localeCompare(String(a.werte.zeit ?? '')));
+  const mailOeffnen = (m: Zeile) => { const l = String(m.werte.link ?? ''); if (/^https:\/\//.test(l)) window.open(l, '_blank', 'noopener'); else karteOeffnen({ objekt: 'eingang', id: m.id, titel: `Mail · ${String(m.werte.betreff ?? '')}`.slice(0, 120) }); };
   const stand = (n: Zeile) => modell('nachricht').felder.find((f) => f.name === 'stand')?.optionen?.find((o) => o.wert === n.werte.stand)?.titel ?? String(n.werte.stand ?? '');
   return (
-    <Show when={mails().length || pdfs().length}>
+    <Show when={mails().length || pdfs().length || eingegangen().length}>
       <fieldset class="vg-schrift"><legend>Schriftverkehr</legend>
+        <For each={eingegangen()}>{(m) => (
+          <div class="vg-mail"><button type="button" class="verweis-knopf" title="Die Mail öffnen" onClick={() => mailOeffnen(m)}>📨 {String(m.werte.betreff ?? '(ohne Betreff)')}</button>
+            <small class="still-text"> von {String(m.werte.von_name || m.werte.von || '')} · eingegangen {datumText(String(m.werte.zeit ?? '').slice(0, 10))}</small></div>)}</For>
         <For each={mails()}>{(n) => (
           <div class="vg-mail">
             <button type="button" class="verweis-knopf" title="Die Mail im Fenster öffnen" onClick={() => karteOeffnen({ objekt: 'nachricht', id: n.id, titel: `Mail · ${String(n.werte.betreff ?? '')}`.slice(0, 120) })}>

@@ -34,6 +34,22 @@ await vk.click(); await a.waitForTimeout(600);
   ok(au && au.werte.faellig === in2 && au.werte.personen === mk.id, 'Aufgabe mit Frist in zwei Tagen, an der Mail vermerkt');
   ok(await a.locator('.ao-zeile', { hasText: 'Fallrohr Nordseite' }).filter({ has: a.locator('.ao-mail') }).count() === 0 && await a.locator('.ao-zeile', { hasText: 'Fallrohr Nordseite' }).count() === 1,   // eine eigene To-do trägt kein „To-do“ (steht schon drüber, 05.12.2026)
     'statt der Mail steht die Aufgabe da'); }
+// Zum Vorgang (Entscheidung 06.12.2026): das Bauportal schlägt den Vorgang vor (gleicher Betreff, Firma als Absender), der Mensch bestätigt
+{ const kr = crypto.randomUUID(), vg = crypto.randomUUID(), id3 = crypto.randomUUID();
+  await a.request.post(B + '/api/befehle', { data: { befehle: [
+    { id: crypto.randomUUID(), gesehen: 0, objekt: 'kontakt', art: 'anlegen', objektId: kr, werte: { name: 'Dachbau Krüger GmbH', art: 'firma', email: 'info@dachbau-krueger.de' } },
+    { id: crypto.randomUUID(), gesehen: 0, objekt: 'postvorgang', art: 'anlegen', objektId: vg, werte: { projekt: pr.id, art: 'ruege4', firma: kr, datum: '2026-11-20', betreff: 'Mängelrüge Dachrinne' } },
+    { id: crypto.randomUUID(), gesehen: 0, objekt: 'eingang', art: 'anlegen', objektId: id3, werte: { benutzer: mk.id, betreff: 'AW: Mängelrüge Dachrinne', vorschau: 'Wir kommen am Montag.', von_name: 'Dachbau Krüger',
+      von: 'info@dachbau-krueger.de', zeit: new Date().toISOString(), art: 'Mangel', projekt: pr.id, mail_id: 'test:3' } }] } });
+  await a.waitForTimeout(600);
+  await a.locator('.ao-zeile', { hasText: 'AW: Mängelrüge Dachrinne' }).locator('.ao-inhalt').click(); await a.waitForTimeout(300);
+  const zv = a.locator('.platz-rechts .ao-vorschlag', { hasText: 'Zum Vorgang' });
+  ok(/Zum Vorgang: Mängelrüge Dachrinne \(20\.11\.2026\)/.test(await zv.innerText()) && /gleicher Betreff, Absender ist die Firma/.test(await zv.innerText()), 'Vorschlag: ' + await zv.innerText());
+  await zv.getByRole('button').click(); await a.waitForTimeout(500);
+  ok((await S()).eingang.find((x) => x.id === id3).werte.vorgang === vg, 'bestätigt: die Mail gehört zum Vorgang');
+  await a.locator('.platz-rechts').getByRole('button', { name: 'Mängelrüge Dachrinne' }).click(); await a.waitForTimeout(900);
+  ok(/AW: Mängelrüge Dachrinne/.test(await a.locator('.vg-schrift').innerText()), 'im Schriftverkehr des Vorgangs');
+}
 // Mein Konto: Rhythmus
 
 await a.getByRole('button', { name: /Matthias/ }).click(); await a.getByRole('menuitem', { name: 'Mein Konto · Kennwort …' }).click(); await a.waitForTimeout(500);

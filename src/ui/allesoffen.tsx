@@ -13,7 +13,7 @@ import { ausPlaenen, budgetAus, offenFuer, planversandAus, regelnVon, type Offen
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { Zeichen } from './baukasten/zeichen';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgleich';
-import { vorschlag } from '../module/post/eingang';
+import { vorgangVorschlag, vorschlag } from '../module/post/eingang';
 import { anhangText } from '../module/verwaltung/versand';
 import { darf, ich, modell, neueKennung, ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
@@ -148,6 +148,16 @@ export function zurueckstellen(x: OffenPunkt, w: { bis?: string; aus?: boolean }
 function mailVorschlag(id: string) {
   const m = sicht.eingang?.[id]?.werte;
   return m ? vorschlag({ betreff: String(m.betreff ?? ''), vorschau: String(m.vorschau ?? ''), von: String(m.von ?? ''), vonName: String(m.von_name ?? ''), zeit: String(m.zeit ?? '') }, String(m.art ?? 'Nachricht')) : null;
+}
+/** Zu welchem Vorgang die Mail vermutlich gehört (Entscheidung 06.12.2026: Vorschlag, der Mensch bestätigt) – nur, solange keiner gewählt ist. */
+function mailVorgang(id: string) {
+  const m = sicht.eingang?.[id]?.werte;
+  if (!m || m.vorgang) return null;
+  const mails = (k: unknown) => String(sicht.kontakt?.[String(k ?? '')]?.werte.email ?? '').split(/[;,\s]+/).filter((x) => x.includes('@'));
+  const V = lebende('postvorgang').filter((v) => v.werte.projekt === m.projekt).map((v) => ({ id: v.id, projekt: String(v.werte.projekt ?? ''), betreff: String(v.werte.betreff ?? ''),
+    datum: String(v.werte.datum ?? ''), erledigt: v.werte.erledigt === true, firmaMails: mails(v.werte.firma) }));
+  const r = vorgangVorschlag({ betreff: String(m.betreff ?? ''), von: String(m.von ?? ''), zeit: String(m.zeit ?? ''), projekt: m.projekt ? String(m.projekt) : null }, V);
+  return r ? { ...r, betreff: String(sicht.postvorgang?.[r.id]?.werte.betreff ?? ''), datum: String(sicht.postvorgang?.[r.id]?.werte.datum ?? '') } : null;
 }
 /** Aus der Mail eine Aufgabe für mich mit Frist; die Mail steht dann nicht mehr extra in der Liste (wie bei der Prüfpflicht). */
 function mailAufgabe(x: OffenPunkt, v: { titel: string; faellig: string; notiz: string }) {
@@ -425,6 +435,13 @@ export function OffenDetails(p: { heftzwecke: () => JSX.Element }): JSX.Element 
           </div>
           <Show when={w().ziel.objekt === 'eingang' && mailVorschlag(w().ziel.id)}>{(v) => (
             <p class="ao-vorschlag"><button type="button" class="knopf" onClick={() => mailAufgabe(w(), v())}>Aufgabe: {v().titel} – bis {datumText(v().faellig)}</button></p>)}</Show>
+          <Show when={w().ziel.objekt === 'eingang' && darf('eingang', 'schreiben') && mailVorgang(w().ziel.id)}>{(v) => (
+            <p class="ao-vorschlag"><button type="button" class="knopf" title={`Vorschlag: ${v().grund}`}
+              onClick={() => ausfuehren({ objekt: 'eingang', art: 'aendern', objektId: w().ziel.id, werte: { vorgang: v().id } }, `Mail zum Vorgang „${v().betreff}“`)}>
+              Zum Vorgang: {v().betreff}{v().datum ? ` (${datumText(v().datum)})` : ''}</button> <small class="still-text">{v().grund}</small></p>)}</Show>
+          <Show when={w().ziel.objekt === 'eingang' && sicht.eingang?.[w().ziel.id]?.werte.vorgang}>{(vg) => (
+            <p class="still-text">Gehört zu Vorgang <button type="button" class="verweis-knopf" onClick={() => springeZu('postvorgang', String(vg()), { projekt: w().projekt || null, modul: 'post', ansicht: 'vorgaenge' })}>
+              {verweisname('postvorgang', String(vg()))}</button></p>)}</Show>
           <Zurueckstellen x={w()} />
       </Kartenrahmen>);
   }}</Show>;

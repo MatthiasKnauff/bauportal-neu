@@ -1,7 +1,7 @@
 // Posteingang: Art, Zuordnung zu den eigenen Projekten, persönlich angesprochen, nur CC, Prüfpflicht, Abrufzeiten.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { angesprochen, artVon, letzterTermin, merkmale, namenVon, nurKenntnis, pruefpflicht, sichtbarBis, zuordnen, type RohMail } from '../src/module/post/eingang';
+import { angesprochen, artVon, betreffKern, letzterTermin, merkmale, namenVon, nurKenntnis, pruefpflicht, sichtbarBis, vorgangVorschlag, zuordnen, type RohMail } from '../src/module/post/eingang';
 
 const mail = (x: Partial<RohMail>): RohMail => ({ id: 'm1', postfach: 'ich@buero.de', von: '', vonName: '', an: ['ich@buero.de'], cc: [], betreff: '', zeit: '2026-11-30T08:00:00Z', vorschau: '', suchtext: '', anhaenge: [], link: '', ...x });
 const P = [merkmale({ id: 'p1', name: 'Erweiterung Tierheim Grillostraße', nummer: 'A481', strasse: 'Grillostraße 24', ort: 'Essen' }, [{ name: 'Dachbau Krüger GmbH', email: 'info@dachbau-krueger.de' }, { name: 'Max Privat', email: 'max@gmail.com' }]),
@@ -49,4 +49,21 @@ test('Posteingang: Vorschlag wie bisher – antworten in zwei Tagen, Termin eine
   assert.equal(vorschlag(m('Mängelmeldung Treppe'), 'Mangel')?.faellig, '2026-12-05');
   assert.equal(vorschlag(m('Rechnung 7'), 'Rechnung'), null, 'Rechnungen gehen über die Prüfpflicht');
   assert.match(vorschlag(m('Mängelmeldung Treppe'), 'Mangel')!.notiz, /von Müller \(mueller@bau\.de\), eingegangen 30\.11\.2026/);
+});
+
+test('Mail einem Vorgang zuordnen: Vorschlag aus Betreff, Absender und offen', () => {
+  const V = [
+    { id: 'r1', projekt: 'p1', betreff: 'Mängelrüge Fenster Bad', datum: '2026-11-20', erledigt: false, firmaMails: ['info@fenster-meier.de'] },
+    { id: 'r0', projekt: 'p1', betreff: 'Mängelrüge Fenster Bad', datum: '2026-10-01', erledigt: true, firmaMails: ['info@fenster-meier.de'] },
+    { id: 'b1', projekt: 'p1', betreff: 'Behinderungsanzeige Gerüst', datum: '2026-11-25', erledigt: false, firmaMails: ['bau@geruest.de'] },
+    { id: 'x1', projekt: 'p2', betreff: 'Mängelrüge Fenster Bad', datum: '2026-11-21', erledigt: false, firmaMails: ['info@fenster-meier.de'] },
+  ];
+  const m = (betreff: string, von = 'info@fenster-meier.de', projekt: string | null = 'p1') => vorgangVorschlag({ betreff, von, zeit: '2026-12-01T09:00:00Z', projekt }, V);
+  assert.equal(betreffKern('AW: WG: Re: Mängelrüge Fenster Bad'), 'maengelruege fenster bad');
+  assert.deepEqual(m('AW: Mängelrüge Fenster Bad'), { id: 'r1', grund: 'gleicher Betreff, Absender ist die Firma' }, 'offen und neuer vor erledigt');
+  assert.deepEqual(m('Re: Mängelrüge Fenster Bad', 'kollege@andere.de'), { id: 'r1', grund: 'gleicher Betreff' });
+  assert.deepEqual(m('Rückfrage', 'bau@geruest.de'), { id: 'b1', grund: 'einziger offener Vorgang mit dieser Firma' });
+  assert.equal(m('Rückfrage', 'fremd@x.de'), null, 'ohne Betreff und Firma: kein Vorschlag');
+  assert.equal(m('AW: Mängelrüge Fenster Bad', 'info@fenster-meier.de', null), null, 'ohne Projekt: kein Vorschlag');
+  assert.equal(vorgangVorschlag({ betreff: 'AW: Mängelrüge Fenster Bad', von: '', zeit: '2026-11-19T10:00:00Z', projekt: 'p1' }, V)?.id, 'r0', 'nur Vorgänge bis zur Mail');
 });

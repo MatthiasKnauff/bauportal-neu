@@ -179,6 +179,8 @@ export const eingang: ObjektModell = {
     { name: 'anhaenge', titel: 'Anhänge', art: 'text', spalte: true, breite: 200, gruppe: 'Mail' },
     { name: 'erledigt', titel: 'Erledigt', art: 'ja_nein', inListe: true, breite: 80, gruppe: 'Mail' },
     { name: 'aufgabe', titel: 'Aufgabe dazu', art: 'verweis', ziel: 'aufgabe', spalte: true, breite: 200, gruppe: 'Mail' },
+    // zu welchem Vorgang die Mail gehört (Entscheidung 06.12.2026): das Bauportal schlägt vor (module/post/eingang.ts), der Mensch bestätigt
+    { name: 'vorgang', titel: 'Gehört zu Vorgang', art: 'verweis', ziel: 'postvorgang', spalte: true, breite: 220, gruppe: 'Mail' },
     { name: 'link', titel: 'Im Mailprogramm öffnen', art: 'text', verborgen: true },
     { name: 'postfach', titel: 'Postfach', art: 'text', spalte: true, breite: 180, gruppe: 'Herkunft' },
     { name: 'mail_id', titel: 'Kennung der Mail', art: 'text', verborgen: true },

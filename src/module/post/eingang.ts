@@ -156,3 +156,28 @@ export function sichtbarBis(eingang: string, tage: number): string {
   while (n > 0) { d = plusTage(d, 1); const w = new Date(`${d}T12:00:00Z`).getUTCDay(); if (w !== 0 && w !== 6) n--; }
   return d;
 }
+
+/** Betreff ohne „Re:“, „AW:“, „WG:“, „Fwd:“ … – zum Vergleich mit dem Betreff eines Vorgangs. */
+export const betreffKern = (b: string): string => falt(b.replace(/^(\s*(re|aw|wg|fw|fwd|antw|antwort|wtr)\s*(\[\d+\])?\s*:\s*)+/i, '')).replace(/[^a-z0-9]+/g, ' ').trim();
+
+export interface VorgangFuerMail { id: string; projekt: string; betreff: string; datum: string; erledigt: boolean; firmaMails: string[] }
+/** Zu welchem Vorgang eine Mail vermutlich gehört (Entscheidung 06.12.2026: das Bauportal schlägt vor, der Mensch bestätigt) – im selben
+ *  Projekt, höchstens ein Jahr zurück: gleicher Betreff (Antwort auf unser Schreiben) zählt am meisten, dazu die Firma als Absender und
+ *  ob der Vorgang noch offen ist. Ohne passenden Betreff nur, wenn die Firma genau einen offenen Vorgang hat. */
+export function vorgangVorschlag(m: { betreff: string; von: string; zeit: string; projekt: string | null }, V: VorgangFuerMail[]): { id: string; grund: string } | null {
+  if (!m.projekt) return null;
+  const tag = m.zeit.slice(0, 10), ab = datumPlus(tag, { tage: -365 }), kern = betreffKern(m.betreff), von = m.von.toLowerCase();
+  const L = V.filter((v) => v.projekt === m.projekt && v.datum.slice(0, 10) <= tag && v.datum.slice(0, 10) >= ab);
+  const vonFirma = (v: VorgangFuerMail) => !!von && v.firmaMails.some((x) => x.toLowerCase() === von);
+  let best: { v: VorgangFuerMail; punkte: number; grund: string } | null = null;
+  for (const v of L) {
+    const vk = betreffKern(v.betreff), gleich = vk.length >= 6 && kern.includes(vk);
+    const punkte = (gleich ? 3 : 0) + (vonFirma(v) ? 2 : 0) + (v.erledigt ? 0 : 1);
+    if (!gleich) continue;
+    if (!best || punkte > best.punkte || (punkte === best.punkte && v.datum > best.v.datum))
+      best = { v, punkte, grund: vonFirma(v) ? 'gleicher Betreff, Absender ist die Firma' : 'gleicher Betreff' };
+  }
+  if (best) return { id: best.v.id, grund: best.grund };
+  const offen = L.filter((v) => !v.erledigt && vonFirma(v));
+  return offen.length === 1 ? { id: offen[0]!.id, grund: 'einziger offener Vorgang mit dieser Firma' } : null;
+}
