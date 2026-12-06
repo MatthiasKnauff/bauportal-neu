@@ -1697,24 +1697,94 @@ def pdf_pdfa(a: PdfEin, x_schluessel: str | None = Header(default=None)):
         return Response(open(aus, "rb").read(), media_type="application/pdf")
 
 
+class SignaturEin(BaseModel):
+    inhalt: str               # das unterschriebene PDF (base64)
+    original: str = ""        # wenn angegeben: das PDF, das unterschrieben werden sollte (base64) – steht sein Text unverändert darin?
+
+
+_QC_STATEMENTS = "1.3.6.1.5.5.7.1.3"
+_QC_COMPLIANCE = bytes.fromhex("060604008e460101")   # OID 0.4.0.1862.1.1 (ETSI QcCompliance): qualifiziertes Zertifikat
+_HASH = {"sha1": "SHA1", "sha224": "SHA224", "sha256": "SHA256", "sha384": "SHA384", "sha512": "SHA512"}
+
+
+def _eine_signatur(roh: bytes, v) -> dict:
+    """Eine Signatur nachrechnen: Prüfsumme über die signierten Bereiche, die Signatur mit dem Schlüssel des Zertifikats, ob es zur Zeit
+    der Signatur galt und ob es qualifiziert ist. Die Vertrauenskette bis zur Bundesnetzagentur zeigt der PDF-Betrachter des Empfängers."""
+    import datetime as dt
+    from asn1crypto import cms
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
+    from cryptography.x509.oid import NameOID
+    br = [int(x) for x in v.get("/ByteRange", [])]
+    if len(br) != 4:
+        raise ValueError("Die Signatur sagt nicht, was sie abdeckt")
+    c = bytes(v["/Contents"])   # DER, mit Nullen aufgefüllt
+    sd = cms.ContentInfo.load(c, strict=False)["content"]
+    si = sd["signer_infos"][0]
+    H = getattr(hashes, _HASH.get(si["digest_algorithm"]["algorithm"].native, "SHA256"))
+    h = hashes.Hash(H())
+    h.update(roh[br[0]:br[0] + br[1]] + roh[br[2]:br[2] + br[3]])
+    pruefsumme = h.finalize()
+    attrs, zeit = si["signed_attrs"], None
+    if attrs:
+        werte = {x["type"].native: x["values"][0].native for x in attrs}
+        if werte.get("message_digest") != pruefsumme:
+            raise ValueError("Das PDF wurde nach dem Unterschreiben geändert")
+        zeit = werte.get("signing_time")
+        daten = b"\x31" + attrs.dump()[1:]   # die signierten Angaben als SET OF
+    else:
+        daten = roh[br[0]:br[0] + br[1]] + roh[br[2]:br[2] + br[3]]
+    sid, alle = si["sid"], [x.chosen for x in sd["certificates"] or [] if x.name == "certificate"]
+    if sid.name == "issuer_and_serial_number":
+        z = next((x for x in alle if x.issuer == sid.chosen["issuer"] and x.serial_number == sid.chosen["serial_number"].native), None)
+    else:
+        z = next((x for x in alle if x.key_identifier == sid.chosen.native), None)
+    if z is None:
+        raise ValueError("Das Zertifikat der Unterzeichner:in fehlt in der Signatur")
+    xc = x509.load_der_x509_certificate(z.dump())
+    pub, sig, salg = xc.public_key(), si["signature"].native, si["signature_algorithm"]
+    if isinstance(pub, rsa.RSAPublicKey):
+        if salg["algorithm"].native == "rsassa_pss":
+            ph = getattr(hashes, _HASH.get(salg["parameters"]["hash_algorithm"]["algorithm"].native, "SHA256"))()
+            pub.verify(sig, daten, padding.PSS(mgf=padding.MGF1(ph), salt_length=salg["parameters"]["salt_length"].native), ph)
+        else:
+            pub.verify(sig, daten, padding.PKCS1v15(), H())
+    elif isinstance(pub, ec.EllipticCurvePublicKey):
+        pub.verify(sig, daten, ec.ECDSA(H()))
+    else:
+        raise ValueError("Unbekanntes Schlüsselverfahren")
+    if zeit is None:   # PAdES: die Zeit steht im Signaturfeld (D:JJJJMMTThhmmss…)
+        m = re.match(r"D:(\d{4})(\d\d)(\d\d)(\d\d)?(\d\d)?(\d\d)?", str(v.get("/M", "")))
+        zeit = dt.datetime(*[int(x or 0) for x in m.groups()], tzinfo=dt.timezone.utc) if m else None
+    if zeit is not None and not (xc.not_valid_before_utc <= zeit <= xc.not_valid_after_utc):
+        raise ValueError("Das Zertifikat galt zur Zeit der Unterschrift nicht")
+    qualifiziert = any(e.oid.dotted_string == _QC_STATEMENTS and _QC_COMPLIANCE in e.value.value for e in xc.extensions
+                       if isinstance(e.value, x509.UnrecognizedExtension))
+    cn = lambda n: (n.get_attributes_for_oid(NameOID.COMMON_NAME) or [None])[0]
+    return {"inhaber": cn(xc.subject).value if cn(xc.subject) else xc.subject.rfc4514_string(), "aussteller": cn(xc.issuer).value if cn(xc.issuer) else xc.issuer.rfc4514_string(),
+            "gueltig_bis": xc.not_valid_after_utc.date().isoformat(), "qualifiziert": qualifiziert}
+
+
+def _seitentexte(r) -> list[str]:
+    """Text je Seite ohne Leerraum – wie Wörter getrennt ausgelesen werden, hängt vom Erzeuger ab (z. B. nach der Umwandlung in PDF/A)."""
+    return [re.sub(r"\s+", "", s.extract_text() or "") for s in r.pages]
+
+
 @app.post("/pdf/signaturen")
-def pdf_signaturen(a: PdfEin, x_schluessel: str | None = Header(default=None)):
-    """Welche elektronischen Signaturen ein PDF trägt: Name, Zeit, Grund, Zertifikat (Inhaber, Aussteller, gültig bis) und ob sie das
-    ganze Dokument abdeckt (nichts danach angehängt). Die Gültigkeit selbst prüft das nicht – dafür gibt es die Validierungsdienste."""
+def pdf_signaturen(a: SignaturEin, x_schluessel: str | None = Header(default=None)):
+    """Welche elektronischen Signaturen ein PDF trägt (Name, Zeit, Grund, Inhaber, Aussteller, gültig bis, qualifiziert), jede nachgerechnet
+    (gueltig, sonst fehler) und ob sie das ganze Dokument abdeckt (nichts danach angehängt). Mit „original“: ob dessen Text unverändert im
+    unterschriebenen PDF steht (inhalt). ok: die letzte Signatur ist gültig, deckt das Ganze ab und der Text stimmt (wie bisher)."""
     _pruefe(x_schluessel)
     from pypdf import PdfReader
     from pypdf.errors import PdfReadError
-    from cryptography.hazmat.primitives.serialization import pkcs7
-    from cryptography.x509.oid import NameOID
     try:
         roh = base64.b64decode(a.inhalt, validate=True)
         r = PdfReader(io.BytesIO(roh))
         felder = r.get_fields() or {}
     except (binascii.Error, ValueError, PdfReadError):
         raise Fehler("Das ist kein PDF") from None
-    def cn(n) -> str:
-        x = n.get_attributes_for_oid(NameOID.COMMON_NAME)
-        return x[0].value if x else n.rfc4514_string()
     aus = []
     for name, f in felder.items():
         if f.get("/FT") != "/Sig" or not f.get("/V"):
@@ -1722,20 +1792,25 @@ def pdf_signaturen(a: PdfEin, x_schluessel: str | None = Header(default=None)):
         v = f["/V"].get_object()
         br = [int(x) for x in v.get("/ByteRange", [])]
         e = {"feld": name, "name": str(v.get("/Name", "")), "zeit": str(v.get("/M", "")), "grund": str(v.get("/Reason", "")), "ort": str(v.get("/Location", "")),
-             "ganz": len(br) == 4 and br[2] + br[3] >= len(roh.rstrip()), "inhaber": "", "aussteller": "", "gueltig_bis": ""}
+             "ganz": len(br) == 4 and br[0] == 0 and br[2] + br[3] >= len(roh.rstrip()), "inhaber": "", "aussteller": "", "gueltig_bis": "", "qualifiziert": False,
+             "gueltig": False, "fehler": ""}
         try:
-            c = bytes(v["/Contents"])   # DER, mit Nullen aufgefüllt – nur so lang, wie die Länge im Kopf sagt
-            n = c[1] & 0x7F if c[1] & 0x80 else 0
-            certs = pkcs7.load_der_pkcs7_certificates(c[:2 + n + int.from_bytes(c[2:2 + n], "big")] if n else c[:2 + c[1]])
-            # der Inhaber: das Zertifikat, das kein anderes ausgestellt hat (die übrigen sind die Kette)
-            aussteller = {c.issuer.rfc4514_string() for c in certs}
-            inh = next((c for c in certs if c.subject.rfc4514_string() not in aussteller), certs[0] if certs else None)
-            if inh is not None:
-                e.update(inhaber=cn(inh.subject), aussteller=cn(inh.issuer), gueltig_bis=inh.not_valid_after_utc.date().isoformat())
-        except Exception:  # noqa: BLE001 – eine Signatur ohne lesbares Zertifikat zeigen wir trotzdem
-            pass
+            e.update(_eine_signatur(roh, v), gueltig=True)
+        except Exception as x:  # noqa: BLE001 – eine Signatur, die sich nicht nachrechnen lässt, ist ungültig; der Grund steht dabei
+            e["fehler"] = str(x) or type(x).__name__
         aus.append(e)
-    return {"signaturen": aus, "seiten": len(r.pages)}
+    inhalt = None
+    if a.original:
+        try:
+            o, s = _seitentexte(PdfReader(io.BytesIO(base64.b64decode(a.original, validate=True)))), _seitentexte(r)
+        except (binascii.Error, ValueError, PdfReadError):
+            raise Fehler("Das Original ist kein PDF") from None
+        inhalt = len(s) >= len(o) and all(x in y for x, y in zip(o, s))   # je Seite steht der Text des Originals unverändert darin
+    fehler = ("Im PDF ist keine elektronische Unterschrift – bitte das bei sign-me unterschriebene PDF herunterladen und wählen" if not aus
+              else next((f"Unterschrift ungültig: {x['fehler']}" for x in aus if x["fehler"]), "")
+              or ("" if aus[-1]["ganz"] else "Nach dem Unterschreiben wurde am PDF noch etwas geändert")
+              or ("Das unterschriebene PDF enthält nicht den Text des Schreibens – bitte die zuletzt gespeicherte Fassung unterschreiben" if inhalt is False else ""))
+    return {"signaturen": aus, "seiten": len(r.pages), "inhalt": inhalt, "ok": not fehler, "fehler": fehler}
 
 
 class Anmerken(BaseModel):

@@ -126,6 +126,9 @@ export interface Ausdruck {
   /** Im Projektordner mit Kennwort (wie bisher Verträge und Rechnungen, AES-256): das Einstellungsobjekt der App – wer es ändern darf,
    *  setzt das Kennwort (server/druck.ts, nie wieder angezeigt). Ohne gesetztes Kennwort wird offen abgelegt. */
   kennwort?: string;
+  /** Elektronisch unterschreiben (sign-me, wie bisher bei Rügen): in der Druckvorschau „Unterschreiben (sign-me) …“ – das PDF als PDF/A laden,
+   *  bei sign-me unterschreiben, zurückgeben (geprüft: Signatur und Text) und per Mail schicken. Nur, wenn das Büro sign-me eingeschaltet hat. */
+  signieren?: boolean;
   bloecke: Druckblock[];
   /** Verzeichnis statt eines einzelnen Eintrags: gedruckt werden viele Einträge (die gefilterte Liste oder die Auswahl).
    *  Platzhalter dann: {anzahl}, {filter}, {datum}, {buero}. */

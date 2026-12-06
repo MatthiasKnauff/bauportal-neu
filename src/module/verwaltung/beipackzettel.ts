@@ -101,6 +101,8 @@ export const buero: ObjektModell = {
     { name: 'vergabenummer_schema', titel: 'Schema der Vergabenummer ({projekt} {lv} {jahr} {gewerk}; leer: {projekt}-{lv}-{jahr})', art: 'text', gruppe: 'Ausschreibung' },
     // Baudaten (bisher Baudaten → Einstellungen „Faktor“): Katalogpreise × Baupreisindex heute ÷ Index zum Preisstand × Regionalfaktor
     // Papierkorb (Entscheidung 04.12.2026): nach so vielen Tagen endgültig löschen – Vorgabe 30 wie bisher, 0 = nie
+    // Elektronisch unterschreiben (wie bisher Büro-Einstellung „sign-me“): Schreiben und Bauantrag qualifiziert bei sign-me (D-Trust) unterschreiben
+    { name: 'signme', titel: 'Mit sign-me elektronisch unterschreiben (Rügen und andere Schreiben, Bauantrag)', art: 'ja_nein', gruppe: 'Unterschreiben' },
     { name: 'papierkorb_tage', titel: 'Papierkorb: endgültig löschen nach … Tagen (leer: 30, 0: nie)', art: 'zahl', kartenBreite: 3, gruppe: 'Papierkorb' },
     // Karte (Entscheidung 04.12.2026): Bebauungspläne gibt es nur je Stadt – hier die Kartendienste, je Zeile „Stadt | https://…WMS-Adresse | Layer“
     { name: 'bplan_dienste', titel: 'Kartendienste der Städte (je Zeile: Stadt | https://…WMS-Adresse | Layer, für Denkmäler dahinter „| Denkmal“; ohne eigene Bebauungspläne: Übersicht Metropole Ruhr des RVR)', art: 'langtext', gruppe: 'Kartendienste' },

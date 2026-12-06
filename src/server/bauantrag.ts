@@ -13,8 +13,8 @@ import { lookup } from 'node:dns/promises';
 import { vorgangAusfuehren } from './protokoll';
 import type { Befehl } from '../kern/befehl';
 import { SYSTEM, alsBenutzer, darf as darfDas, type Db } from './db';
-import { dateiLesen, dienst, ordnerZurRolle, originalLesen, projektdateiLesen, meldeDienstfehler as fehler } from './ablage';
-import { dokumentAblegen } from './dokument';
+import { dienst, ordnerZurRolle, originalLesen, projektdateiLesen, meldeDienstfehler as fehler } from './ablage';
+import { unterschriebenAblegen } from './signieren';
 import { ABLAGEROLLEN } from '../module/dateien/beipackzettel';
 import { pdfAus, seiteBauen } from './druck';
 import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
@@ -170,28 +170,24 @@ export function bauantragRouten(app: FastifyInstance, e: { db: Db; register: Mod
   });
 
   // Elektronisch unterschrieben zurück (sign-me, 06.12.2026): das PDF muss eine Signatur tragen; es kommt in den Ordner der Baugenehmigung
-  // und hängt am Antrag. Die Signaturen liest der Dateidienst (Inhaber, Aussteller, Zeit) – die Gültigkeit prüft ein Validierungsdienst.
+  // und hängt am Antrag – geprüft und abgelegt vom Baustein in signieren.ts.
   app.post('/api/bauantrag/unterschrieben', { preHandler: e.nurAngemeldet, bodyLimit: 60 * 1024 * 1024 }, async (req, reply) => {
     const b = (req.body ?? {}) as { antrag?: string; name?: string; inhalt?: string };
     try {
       if (!b.antrag || !KENNUNG.test(b.antrag)) throw new Ablehnung('Antrag fehlt');
       const a = await alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query('select b.projekt, p.nummer from o_bauantrag b join o_projekt p on p.id = b.projekt where b.id = $1 and not b.geloescht', [b.antrag])).rows[0] as { projekt?: string; nummer?: string | null } | undefined);
       if (!a?.projekt) throw new Ablehnung('Diesen Antrag gibt es nicht');
-      const daten = Buffer.from(String(b.inhalt ?? ''), 'base64'), name = String(b.name ?? '').trim() || 'Bauantrag unterschrieben.pdf';
-      if (!/\.pdf$/i.test(name) || !daten.subarray(0, 5).equals(Buffer.from('%PDF-'))) throw new Ablehnung('Bitte das unterschriebene PDF wählen');
-      const sig = (await (await dienst('/pdf/signaturen', { inhalt: daten.toString('base64') }, 120000)).json()) as { signaturen: Signatur[] };
-      if (!sig.signaturen.length) throw new Ablehnung('Dieses PDF trägt keine elektronische Unterschrift – bitte das bei sign-me unterschriebene PDF wählen');
+      const name = String(b.name ?? '').trim() || 'Bauantrag unterschrieben.pdf';
+      if (!/\.pdf$/i.test(name)) throw new Ablehnung('Bitte das unterschriebene PDF wählen');
       const unterordner = await alsBenutzer(e.db, req.benutzer!, (c) => ordnerZurRolle(c, ABLAGEROLLEN.find((x) => x.id === 'baugenehmigung')!, { projekt: a.projekt! }, { projekt: String(a.nummer ?? ''), datum: heuteIso() }));
-      const d = await dokumentAblegen(e.db, e.register, e.umgebung, req.benutzer!, { id: randomUUID(), projekt: a.projekt, art: 'Bauantrag (elektronisch unterschrieben)', name, unterordner,
-        daten, vorschau: Buffer.from((await dateiLesen(name, daten)).vorschau, 'base64'), bezugObjekt: 'bauantrag', bezug: b.antrag });
+      const r = await unterschriebenAblegen(e, req.benutzer!, { projekt: a.projekt, art: 'Bauantrag (elektronisch unterschrieben)', name, unterordner,
+        daten: Buffer.from(String(b.inhalt ?? ''), 'base64'), bezugObjekt: 'bauantrag', bezug: b.antrag });
       e.nachBefehlen();
-      return { dokument: d.id, signaturen: sig.signaturen };
+      return r;
     } catch (err) { return fehler(reply, err); }
   });
 }
 
-/** Eine elektronische Unterschrift im PDF, wie der Dateidienst sie liest (/pdf/signaturen). */
-export interface Signatur { feld: string; name: string; zeit: string; grund: string; ort: string; ganz: boolean; inhaber: string; aussteller: string; gueltig_bis: string }
 
 /** Ein Stück des Pakets, wie es die Seite schickt (in der Reihenfolge des Pakets). */
 interface PaketStueck { art: 'trenner' | 'vordruck' | 'datei' | 'dokument'; titel?: string; nr?: number; id?: string; pfad?: string; werte?: Record<string, unknown>; stempel?: unknown[] }

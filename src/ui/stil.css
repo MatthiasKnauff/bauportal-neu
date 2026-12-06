@@ -2396,11 +2396,11 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .ba-ausf-frei input { width: calc(64 * var(--px)); }
 .ba-paket-zeile { display: flex; gap: calc(8 * var(--px)); align-items: baseline; }
 .ba-paket-fuss { display: flex; gap: calc(12 * var(--px)); align-items: center; margin-top: calc(6 * var(--px)); }
-.ba-signieren { margin-top: calc(14 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); padding: calc(8 * var(--px)) calc(12 * var(--px)); }
-.ba-signieren.ziel { outline: 2px dashed var(--akzent); outline-offset: 2px; }
-.ba-signieren legend { font-weight: 600; padding: 0 calc(4 * var(--px)); }
-.ba-signiert { margin-top: calc(6 * var(--px)); }
-.ba-signiert ul { margin: calc(2 * var(--px)) 0 0; padding-left: calc(18 * var(--px)); list-style: none; }
+.signieren { margin-top: calc(14 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); padding: calc(8 * var(--px)) calc(12 * var(--px)); }
+.signieren.ziel { outline: 2px dashed var(--akzent); outline-offset: 2px; }
+.signieren legend { font-weight: 600; padding: 0 calc(4 * var(--px)); }
+.signiert { margin-top: calc(6 * var(--px)); }
+.signiert ul { margin: calc(2 * var(--px)) 0 0; padding-left: calc(18 * var(--px)); list-style: none; }
 .ba-verlauf { margin: 0; padding-left: calc(18 * var(--px)); }
 .ba-fest { margin: calc(10 * var(--px)) 0 0; padding: calc(6 * var(--px)) calc(10 * var(--px)); border-radius: calc(calc(6 * var(--px)) * var(--rund)); background: #eef7ee; color: #2e6b30; font-size: .92em; }
 .ba-quelle { display: flex; flex-direction: column; gap: calc(4 * var(--px)); margin-bottom: calc(12 * var(--px)); }

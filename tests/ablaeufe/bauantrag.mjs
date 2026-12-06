@@ -199,7 +199,10 @@ const fs = await import('node:fs'); fs.writeFileSync('/tmp/ba_paket.pdf', pbody)
   const marken = execFileSync('python3', ['-c', 'import sys;from pypdf import PdfReader;r=PdfReader(sys.argv[1]);print("|".join(o.title for o in r.outline if not isinstance(o, list)))', '/tmp/ba_paket.pdf'], { encoding: 'utf8' });
   ok(/Anschreiben/.test(marken) && /Inhaltsverzeichnis/.test(marken) && /^|\|1 +Antrag und Formulare/.test(marken), 'Paket: Sprungmarken für Anschreiben, Inhaltsverzeichnis und Trennblätter – ' + marken.trim().slice(0, 160)); }
 // Elektronisch unterschreiben (sign-me, 06.12.2026): PDF/A laden, unterschrieben zurückgeben – nur mit Unterschrift
-{ const sg = pk.locator('.ba-signieren');
+ok(!(await pk.locator('.signieren').count()), 'sign-me in Verwaltung → Büro aus: kein Unterschreiben');
+await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'buero', art: 'aendern', objektId: '00000000-0000-4000-8000-0000000b0e01', werte: { signme: true } }] } });
+await a.waitForTimeout(1000);
+{ const sg = pk.locator('.signieren');
   ok(await sg.getByRole('link', { name: /sign-me öffnen/ }).getAttribute('href') === 'https://cloud.sign-me.de/signature/start', 'sign-me öffnen: das Portal von sign-me');
   const [dl] = await Promise.all([a.waitForEvent('download'), sg.getByRole('button', { name: '1. Als PDF/A laden' }).click()]);
   const pa = fs.readFileSync(await dl.path());
@@ -212,7 +215,7 @@ const fs = await import('node:fs'); fs.writeFileSync('/tmp/ba_paket.pdf', pbody)
   fs.writeFileSync('/tmp/Bauantrag unterschrieben.pdf', sigpdf);
   const [wahl] = await Promise.all([a.waitForEvent('filechooser'), sg.getByRole('button', { name: '3. Unterschrieben zurückgeben …' }).click()]);
   await wahl.setFiles('/tmp/Bauantrag unterschrieben.pdf'); await a.waitForTimeout(2500);
-  ok(/unterschrieben von Max Muster am 06\.12\.2026 \(Zertifikat von Test-CA qualifiziert\)/.test(await sg.locator('.ba-signiert').innerText()), 'zurück: ' + (await sg.innerText()).split('\n').slice(-2).join(' | '));
+  ok(/qualifiziert unterschrieben von Max Muster am 06\.12\.2026 \(Zertifikat von Test-CA qualifiziert\)/.test(await sg.locator('.signiert').innerText()), 'zurück: ' + (await sg.innerText()).split('\n').slice(-2).join(' | '));
 }
 const er = a.locator('.ba-einreichen');
 { const r = er.getByRole('radio', { name: 'über das Bauportal des Landes' });

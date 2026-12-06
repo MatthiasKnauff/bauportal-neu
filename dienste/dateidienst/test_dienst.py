@@ -29,7 +29,7 @@ def text_pdf(zeilen: list[str], inhalt: str | None = None) -> bytes:
     inhalt = inhalt or "BT /F1 11 Tf 60 780 Td 14 TL " + " ".join(f"({z}) Tj T*" for z in zeilen) + " ET"
     teile = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
              "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
-             f"<< /Length {len(inhalt)} >>\nstream\n{inhalt}\nendstream", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+             f"<< /Length {len(inhalt)} >>\nstream\n{inhalt}\nendstream", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"]
     aus, stellen = "%PDF-1.4\n", []
     for i, t in enumerate(teile, 1):
         stellen.append(len(aus)); aus += f"{i} 0 obj\n{t}\nendobj\n"
@@ -47,8 +47,30 @@ def docx(absaetze: list[str]) -> bytes:
     return roh.getvalue()
 
 
-def signiertes_pdf() -> bytes:
-    """Kleines PDF mit einer Signatur (PKCS#7, abgetrennt) – Inhaber „Max Muster“, ausgestellt von einer Test-CA."""
+def strom(text: str) -> bytes:
+    """Inhalt einer Seite: der Text in Zeilen zu zehn Wörtern (WinAnsi, auch Umlaute)."""
+    w = text.split()
+    zeilen = [" ".join(w[i:i + 10]) for i in range(0, len(w), 10)] or [""]
+    roh = b"BT /F1 9 Tf 10 190 Td 11 TL " + b" ".join(b"(" + z.encode("cp1252", "replace").replace(b"\\", b"\\\\").replace(b"(", b"\\(").replace(b")", b"\\)") + b") '" for z in zeilen) + b" ET"
+    return f"<< /Length {len(roh)} >>\nstream\n".encode() + roh + b"\nendstream"
+
+
+def textpdf(text: str) -> bytes:
+    """Ein PDF mit einer Zeile Text (zum Vergleich mit dem unterschriebenen)."""
+    obj = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+           "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R /Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >> >> >> >>",
+           strom(text)]
+    pdf, lage = b"%PDF-1.7\n", []
+    for i, o in enumerate(obj, 1):
+        lage.append(len(pdf)); pdf += f"{i} 0 obj\n".encode() + (o if isinstance(o, bytes) else o.encode()) + b"\nendobj\n"
+    xref = len(pdf)
+    pdf += f"xref\n0 {len(obj) + 1}\n0000000000 65535 f \n".encode() + b"".join(f"{x:010d} 00000 n \n".encode() for x in lage)
+    return pdf + f"trailer\n<< /Size {len(obj) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+
+
+def signiertes_pdf(text: str = "Bauantrag Haus Muster", qualifiziert: bool = True) -> bytes:
+    """Kleines PDF mit einer Zeile Text und einer Signatur (PKCS#7, abgetrennt) – Inhaber „Max Muster“, ausgestellt von einer Test-CA;
+    qualifiziert: das Zertifikat trägt die Kennung „QcCompliance“ wie bei sign-me."""
     import datetime as dt
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes, serialization
@@ -56,21 +78,25 @@ def signiertes_pdf() -> bytes:
     from cryptography.hazmat.primitives.serialization import pkcs7
     from cryptography.x509.oid import NameOID
     jetzt = dt.datetime.now(dt.timezone.utc)
-    def zert(cn, schluessel, aussteller, aus_schluessel):
+    def zert(cn, schluessel, aussteller, aus_schluessel, qc=False):
         n = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn)])
-        return (x509.CertificateBuilder().subject_name(n).issuer_name(aussteller or n).public_key(schluessel.public_key()).serial_number(x509.random_serial_number())
-                .not_valid_before(jetzt - dt.timedelta(days=1)).not_valid_after(jetzt + dt.timedelta(days=700)).sign(aus_schluessel, hashes.SHA256()))
+        b = (x509.CertificateBuilder().subject_name(n).issuer_name(aussteller or n).public_key(schluessel.public_key()).serial_number(x509.random_serial_number())
+             .not_valid_before(jetzt - dt.timedelta(days=1)).not_valid_after(jetzt + dt.timedelta(days=700)))
+        if qc:   # qcStatements mit QcCompliance (0.4.0.1862.1.1)
+            b = b.add_extension(x509.UnrecognizedExtension(x509.ObjectIdentifier("1.3.6.1.5.5.7.1.3"), bytes.fromhex("300a3008060604008e460101")), critical=False)
+        return b.sign(aus_schluessel, hashes.SHA256())
     ka, kb = ec.generate_private_key(ec.SECP256R1()), ec.generate_private_key(ec.SECP256R1())
     ca = zert("Test-CA qualifiziert", ka, None, ka)
-    du = zert("Max Muster", kb, ca.subject, ka)
+    du = zert("Max Muster", kb, ca.subject, ka, qualifiziert)
     platz = "0" * 8192
     obj = ["<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R] /SigFlags 3 >> >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-           "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Annots [4 0 R] >>",
+           "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Annots [4 0 R] /Contents 6 0 R /Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >> >> >> >>",
            "<< /Type /Annot /Subtype /Widget /FT /Sig /T (Unterschrift) /Rect [0 0 0 0] /P 3 0 R /V 5 0 R >>",
-           f"<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /adbe.pkcs7.detached /Name (Max Muster) /M (D:20261206090000+01'00') /Reason (Bauantrag) /ByteRange [0 0000000000 0000000000 0000000000] /Contents <{platz}> >>"]
+           f"<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /adbe.pkcs7.detached /Name (Max Muster) /M (D:20261206090000+01'00') /Reason (Bauantrag) /ByteRange [0 0000000000 0000000000 0000000000] /Contents <{platz}> >>",
+           strom(text)]
     pdf, lage = b"%PDF-1.7\n", []
     for i, o in enumerate(obj, 1):
-        lage.append(len(pdf)); pdf += f"{i} 0 obj\n{o}\nendobj\n".encode()
+        lage.append(len(pdf)); pdf += f"{i} 0 obj\n".encode() + (o if isinstance(o, bytes) else o.encode()) + b"\nendobj\n"
     xref = len(pdf)
     pdf += f"xref\n0 {len(obj) + 1}\n0000000000 65535 f \n".encode() + b"".join(f"{x:010d} 00000 n \n".encode() for x in lage)
     pdf += f"trailer\n<< /Size {len(obj) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
@@ -78,7 +104,7 @@ def signiertes_pdf() -> bytes:
     br = f"[0 {a:010d} {e:010d} {len(pdf) - e:010d}]".encode()
     pdf = pdf.replace(b"[0 0000000000 0000000000 0000000000]", br, 1)
     s = (pkcs7.PKCS7SignatureBuilder().set_data(pdf[:a] + pdf[e:]).add_signer(du, kb, hashes.SHA256()).add_certificate(ca)
-         .sign(serialization.Encoding.DER, [pkcs7.PKCS7Options.DetachedSignature]))
+         .sign(serialization.Encoding.DER, [pkcs7.PKCS7Options.DetachedSignature, pkcs7.PKCS7Options.Binary]))
     return pdf[:a + 1] + s.hex().encode().ljust(len(platz), b"0") + pdf[e - 1:]
 
 
@@ -332,10 +358,21 @@ def main() -> None:
         sig = signiertes_pdf()
         r = c.post("/pdf/signaturen", json={"inhalt": base64.b64encode(sig).decode()}, headers=k).json()
         s0 = r["signaturen"][0]
-        assert (s0["name"], s0["grund"], s0["inhaber"], s0["aussteller"], s0["ganz"]) == ("Max Muster", "Bauantrag", "Max Muster", "Test-CA qualifiziert", True), r
+        assert (s0["name"], s0["grund"], s0["inhaber"], s0["aussteller"], s0["ganz"], s0["gueltig"], s0["qualifiziert"]) == (
+            "Max Muster", "Bauantrag", "Max Muster", "Test-CA qualifiziert", True, True, True), r
+        assert r["ok"] and r["inhalt"] is None, r
         r = c.post("/pdf/signaturen", json={"inhalt": base64.b64encode(sig + b"\n% angehaengt\n").decode()}, headers=k).json()
-        assert r["signaturen"][0]["ganz"] is False, "danach etwas angehängt"
-        assert c.post("/pdf/signaturen", json={"inhalt": base64.b64encode(roh.getvalue()).decode()}, headers=k).json()["signaturen"] == []
+        assert r["signaturen"][0]["ganz"] is False and not r["ok"] and "geändert" in r["fehler"], "danach etwas angehängt"
+        r = c.post("/pdf/signaturen", json={"inhalt": base64.b64encode(sig.replace(b"(Bauantrag Haus Muster)", b"(Bauantrag Haus Mustar)")).decode()}, headers=k).json()
+        assert r["signaturen"][0]["gueltig"] is False and "geändert" in r["signaturen"][0]["fehler"] and not r["ok"], "im signierten Bereich geändert: die Prüfsumme stimmt nicht"
+        r = c.post("/pdf/signaturen", json={"inhalt": base64.b64encode(signiertes_pdf(qualifiziert=False)).decode()}, headers=k).json()
+        assert r["ok"] and r["signaturen"][0]["qualifiziert"] is False, "fortgeschritten statt qualifiziert: gültig, aber nicht qualifiziert"
+        o = lambda t: base64.b64encode(textpdf(t)).decode()
+        assert c.post("/pdf/signaturen", json={"inhalt": base64.b64encode(sig).decode(), "original": o("Bauantrag Haus Muster")}, headers=k).json()["inhalt"] is True
+        r = c.post("/pdf/signaturen", json={"inhalt": base64.b64encode(sig).decode(), "original": o("Bauantrag Haus Anders")}, headers=k).json()
+        assert r["inhalt"] is False and not r["ok"] and "zuletzt gespeicherte" in r["fehler"], "anderer Text als das Schreiben"
+        r = c.post("/pdf/signaturen", json={"inhalt": base64.b64encode(roh.getvalue()).decode()}, headers=k).json()
+        assert r["signaturen"] == [] and not r["ok"] and "keine elektronische Unterschrift" in r["fehler"]
         # SMB-Credits: ein Server, der nur so viele Credits gewährt, wie verlangt (Fenster 1) – gleichzeitige Anfragen über dieselbe
         # Verbindung gehen trotzdem, weil der Dienst je Verbindung einmal um einen Vorrat bittet (vorher: „only 0 credits are available“)
         import smbclient._pool as pool

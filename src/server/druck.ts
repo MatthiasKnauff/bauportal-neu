@@ -17,6 +17,7 @@ import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
 import { briefbogenRaender, buerodatei, logoDaten } from './buerodatei';
 import { Dienstfehler, ablageHindernis, ablegen, dienst, originalLesen, geheimnisLesen, geheimnisLoeschen, geheimnisSetzen, ordnerZurRolle, platzhalterAus, type Projektdaten } from './ablage';
 import type { Benutzer } from './anmeldung';
+import { unterschriebenAblegen } from './signieren';
 import { kartenDruckDaten } from './kataster';
 import { kartenAuftragLesen, type KartenAuftrag, type KartenDruck } from '../kern/kartendruck';
 
@@ -272,7 +273,7 @@ const ohneAus = (b: { ohne?: unknown }) => (Array.isArray(b.ohne) ? b.ohne.map(S
 
 export function druckRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; umgebung: string; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>; nachBefehlen: () => void }): void {
   app.post('/api/druck/pdf', { preHandler: e.nurAngemeldet }, async (req, reply) => {
-    const b = (req.body ?? {}) as { ausdruck?: string; objekt?: string; ids?: unknown; filter?: unknown; ohne?: unknown; skizze?: unknown; erzeugen?: unknown; karte?: unknown };
+    const b = (req.body ?? {}) as { ausdruck?: string; objekt?: string; ids?: unknown; filter?: unknown; ohne?: unknown; skizze?: unknown; erzeugen?: unknown; karte?: unknown; pdfa?: unknown };
     if (Array.isArray(b.ids)) {   // Verzeichnis: viele Einträge als Liste – sonst mehrere Einträge nacheinander in einem PDF
       const ids = b.ids.map(String).filter((x) => KENNUNG.test(x)).slice(0, 10000);
       if (!ids.length) throw new Ablehnung('Was gedruckt werden soll, fehlt');
@@ -289,6 +290,12 @@ export function druckRouten(app: FastifyInstance, e: { db: Db; register: Modulre
     if (!frei && !KENNUNG.test(b.objekt ?? '')) throw new Ablehnung('Was gedruckt werden soll, fehlt');
     const seite = await seiteBauen(e.db, e.register, req.benutzer!, String(b.ausdruck ?? ''), String(b.objekt ?? ''), ohneAus(b), b.skizze === true, kartenAuftragLesen(b.karte)), name = seite.name;
     const pdf = await pdfVon(seite);
+    if (b.pdfa === true) {   // zum Unterschreiben bei sign-me (nimmt nur PDF/A): der ganze Ausdruck, nichts abgelegt oder vermerkt
+      if (!e.register.ausdrucke.find((x) => x.id === b.ausdruck)?.signieren) throw new Ablehnung('Dieser Ausdruck wird nicht elektronisch unterschrieben');
+      const r = await dienst('/pdf/pdfa', { inhalt: pdf.toString('base64'), titel: name.replace(/\.pdf$/i, '') }, 300000);
+      return reply.header('content-type', 'application/pdf').header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(name.replace(/\.pdf$/i, ' (PDF-A).pdf'))}`)
+        .send(Buffer.from(await r.arrayBuffer()));
+    }
     // abgelegt wird nur, was man wirklich erzeugt (Drucken, PDF) – nicht die Vorschau
     const abgelegt = b.erzeugen === true && await beimErzeugen(req.benutzer!, String(b.ausdruck ?? ''), String(b.objekt ?? ''), seite, pdf, !(Array.isArray(b.ohne) && b.ohne.length) && b.skizze !== true);
     if (!abgelegt && !frei) await vermerken(e.db, e.register, req.benutzer!, String(b.ausdruck ?? ''), b.objekt!, name, false);
@@ -332,6 +339,25 @@ export function druckRouten(app: FastifyInstance, e: { db: Db; register: Modulre
     if (hindernis) throw new Ablehnung(hindernis);
     try {
       const r = await seiteAblegen(req.benutzer!, String(b.ausdruck ?? ''), b.objekt!, s, await pdfVon(s));
+      e.nachBefehlen();
+      return r;
+    } catch (err) { if (err instanceof Dienstfehler) return reply.code(err.status).send({ fehler: err.message }); throw err; }
+  });
+
+  // Elektronisch unterschrieben zurück (sign-me, wie bisher bei Rügen): geprüft gegen das Schreiben, wie es jetzt ist (Text unverändert),
+  // abgelegt neben dem PDF des Ausdrucks und an seinem Eintrag; der Vermerk sagt „elektronisch unterschrieben“. Verschickt wird danach per Mail.
+  app.post('/api/druck/unterschrieben', { preHandler: e.nurAngemeldet, bodyLimit: 60 * 1024 * 1024 }, async (req, reply) => {
+    const b = (req.body ?? {}) as { ausdruck?: string; objekt?: string; inhalt?: string };
+    try {
+      const a = e.register.ausdrucke.find((x) => x.id === b.ausdruck);
+      if (!a?.signieren) throw new Ablehnung('Dieser Ausdruck wird nicht elektronisch unterschrieben');
+      if (!KENNUNG.test(b.objekt ?? '')) throw new Ablehnung('Was unterschrieben wurde, fehlt');
+      const s = await seiteBauen(e.db, e.register, req.benutzer!, a.id, b.objekt!);
+      if (!s.projekt) throw new Ablehnung('Dieser Ausdruck gehört zu keinem Projekt');
+      const name = s.name.replace(/\.pdf$/i, '') + ' (signiert).pdf';
+      const r = await unterschriebenAblegen(e, req.benutzer!, { projekt: s.projekt, art: `${a.titel} (elektronisch unterschrieben)`, name, unterordner: s.ordner,
+        daten: Buffer.from(String(b.inhalt ?? ''), 'base64'), bezugObjekt: a.objekt, bezug: b.objekt!, original: await pdfVon(s) });
+      await vermerken(e.db, e.register, req.benutzer!, a.id, b.objekt!, `${name} · elektronisch unterschrieben`, true);
       e.nachBefehlen();
       return r;
     } catch (err) { if (err instanceof Dienstfehler) return reply.code(err.status).send({ fehler: err.message }); throw err; }

@@ -8,6 +8,7 @@ import { For, Show, createEffect, createMemo, createResource, createSignal, onCl
 import { ANLAGEN, DRUCKQUELLEN } from '../module/druckquellen';
 import { ANLAGEN_HOECHSTENS, alsAnlage, anlageBezug, BRIEFBOGEN_WAHL, CSS, bloeckeUeber, FORMATE, briefbogenArt, LAYOUT, SCHRIFT, layoutAus, papier, uebertragMasse, papierNachInhalt, alleBloecke, dateiname, druckInhalt, ohneTeile, passt, vorlageVon, fusszeile, listenfolge, platzhalter, schriftgroesse, spaltenFeld, verweisSpalten, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
 import type { Feld, ObjektModell, Wert } from '../kern/modell';
+import type { Zeile } from '../kern/befehl';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { bueroDateiAdresse } from './buerodatei';
 import { ausfuehren, lebende, objektname, sicht, verweisname } from './unterbau/abgleich';
@@ -16,6 +17,7 @@ import { DruckNachFormat, formateVon } from './druckformat';
 import { teilPdf } from '../kern/papierformat';
 import type { Formatgruppe } from '../kern/papierformat';
 import { Dialog } from './baukasten/dialog';
+import { Unterschreiben, alsAnfrage, type Signatur } from './baukasten/signieren';
 import { karteOeffnen, positionsfenster } from './kartendialog';
 import { FeldEingabe } from './baukasten/feld';
 import { SpaltenListe } from './baukasten/spaltenfeld';
@@ -163,14 +165,19 @@ function objektDaten(a: Ausdruck, m: ObjektModell, objekt: string): Druckdaten |
 }
 
 /** Ausdruck per Mail (wie bisher „Senden“ und aus der Druckvorschau): an Beteiligte des Projekts, das PDF entsteht beim Versand aus dem dann aktuellen Stand. */
-export function perMailSenden(ausdruckId: string, objekt: string, ohne: string[] = [], karte?: KartenAuftrag) {
+/** sign-me ist eingeschaltet (Verwaltung → Büro, wie bisher in den Büro-Einstellungen) – für Ausdrucke mit „signieren“ und den Bauantrag. */
+export const signMeAn = () => sicht.buero?.[BUERO_ID]?.werte.signme === true;
+
+export function perMailSenden(ausdruckId: string, objekt: string, ohne: string[] = [], karte?: KartenAuftrag, signiert?: Zeile) {
   const a = zustand()!.module.flatMap((x) => x.ausdrucke ?? []).find((x) => x.id === ausdruckId);
   if (!a) return;
   const m = modell(a.objekt), d = objektDaten(a, m, objekt), datei = karte ? `${karte.titel}.pdf` : d ? dateiname(a, m, d) : `${a.titel}.pdf`;
   const pid = m.projektFeld === 'id' ? objekt : m.projektFeld ? String(sicht[a.objekt]?.[objekt]?.werte[m.projektFeld] ?? '') : '';
   const ids = [...new Set(lebende('projekt_kontakt').filter((z) => z.werte.projekt === pid).map((z) => String(z.werte.kontakt ?? '')).filter(Boolean))];
   mailSchreiben({ titel: `${a.titel} per Mail senden`, projekt: pid || undefined, ids, vorab: [], betreff: datei.replace(/\.pdf$/, ''),
-    anhaenge: [{ titel: datei, anhang: { art: 'druck', ausdruck: a.id, id: objekt, ...(ohne.length ? { ohne } : {}), ...(karte ? { karte: JSON.stringify(karte) } : {}) } }],
+    // elektronisch unterschrieben (sign-me): genau das zurückgegebene PDF – nicht neu erzeugt, sonst wäre die Unterschrift weg
+    anhaenge: [signiert ? { titel: String(signiert.werte.name ?? datei), anhang: { art: 'dokument', id: signiert.id } }
+      : { titel: datei, anhang: { art: 'druck', ausdruck: a.id, id: objekt, ...(ohne.length ? { ohne } : {}), ...(karte ? { karte: JSON.stringify(karte) } : {}) } }],
     quelle: () => `${a.objekt}|${objekt}` });   // die Mail gehört zum Ausgedruckten (z. B. die Rüge ist damit verschickt, Verlauf)
 }
 
@@ -201,6 +208,10 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   /** „mit Skizze?“ (E4) – nur, wenn auf dem Ausdruck skizziert wurde */
   const mitSkizzeFragen = (tun: (mit: boolean) => void) => (skizze().length ? setFrageSkizze(() => tun) : tun(false));
   const [laeuft, setLaeuft] = createSignal(false);
+  // elektronisch unterschreiben (Ausdruck mit „signieren“, z. B. Rügen): die zurückgegebenen PDFs dieses Eintrags, das neueste zuerst
+  const [signieren, setSignieren] = createSignal(false);
+  const signiertZurueck = () => lebende('dokument').filter((d) => d.werte.bezug_objekt === a.objekt && d.werte.bezug === p.objekt && d.werte.art === `${a.titel} (elektronisch unterschrieben)`)
+    .sort((x, y) => String(y.werte.eingang ?? '').localeCompare(String(x.werte.eingang ?? '')) || String(y.werte.name ?? '').localeCompare(String(x.werte.name ?? '')));
   const [nachFormat, setNachFormat] = createSignal<{ blob: Blob; gruppen: Formatgruppe[] } | null>(null);
   const [gedruckt, setGedruckt] = createSignal(new Set<string>());   // gedruckte Formate – bleiben, solange die Druckvorschau offen ist
   const test = () => zustand()!.umgebung === 'test';   // der Testserver legt nichts im Projektordner ab
@@ -359,7 +370,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
     <Dialog titel={`${a.titel}${p.mehrere ? ` – ${p.mehrere.length} in einem PDF, Vorschau des ersten` : ' – Druckvorschau'}`} gross vollbild={p.vollbild} onAbbrechen={schliessen}
       knoepfe={<><button class="knopf" onClick={schliessen}>Schließen</button>
         <Show when={!p.vollbild}><button class="knopf" title="Die Druckvorschau in einem eigenen Browserfenster – z. B. auf dem zweiten Bildschirm" onClick={() =>
-          druckInNeuemFenster({ ausdruck: a.id, objekt: p.objekt, umfaenge: p.umfaenge, mehrere: p.mehrere, layout: bearbeitet() ?? undefined, modus: modus() === 'skizzieren' ? 'ansehen' : modus() })}>⧉ In neuem Fenster</button></Show><Show when={a.rolle && !p.mehrere}><button class="knopf" disabled={laeuft() || !daten() || test()} title={test() ? 'Der Testserver darf den Dateiserver nur lesen – ablegen geht auf dem Produktivserver' : ''} onClick={ablegen}>Im Projektordner ablegen</button></Show><Show when={projektId() && !p.mehrere && !a.verzeichnis}><button class="knopf" disabled={laeuft() || !daten()} onClick={perMail}>Per Mail senden …</button></Show><button class="knopf" disabled={laeuft() || !daten()} onClick={pdf}>PDF herunterladen</button><button class="knopf haupt" disabled={laeuft() || !daten()} onClick={drucken}>{laeuft() ? 'PDF wird erzeugt …' : 'Drucken'}</button></>}>
+          druckInNeuemFenster({ ausdruck: a.id, objekt: p.objekt, umfaenge: p.umfaenge, mehrere: p.mehrere, layout: bearbeitet() ?? undefined, modus: modus() === 'skizzieren' ? 'ansehen' : modus() })}>⧉ In neuem Fenster</button></Show><Show when={a.rolle && !p.mehrere}><button class="knopf" disabled={laeuft() || !daten() || test()} title={test() ? 'Der Testserver darf den Dateiserver nur lesen – ablegen geht auf dem Produktivserver' : ''} onClick={ablegen}>Im Projektordner ablegen</button></Show><Show when={a.signieren && einzeln && projektId() && signMeAn()}><button class="knopf" disabled={laeuft() || !daten()} title="Qualifiziert unterschreiben bei sign-me – danach per Mail senden" onClick={() => setSignieren(true)}>✍ Unterschreiben …</button></Show><Show when={projektId() && !p.mehrere && !a.verzeichnis}><button class="knopf" disabled={laeuft() || !daten()} onClick={perMail}>Per Mail senden …</button></Show><button class="knopf" disabled={laeuft() || !daten()} onClick={pdf}>PDF herunterladen</button><button class="knopf haupt" disabled={laeuft() || !daten()} onClick={drucken}>{laeuft() ? 'PDF wird erzeugt …' : 'Drucken'}</button></>}>
       <div class="druck">
         <div class="druck-blatt" onClick={klick}><div class="druck-blatt-kasten"><div ref={blatt} class="druck-blatt-wurzel" />
           {/* Skizzieren: eine eigene Ebene über dem Blatt – das Blatt wird beim Zeichnen nie neu aufgebaut; Maße in mm des Blatts */}
@@ -417,6 +428,14 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
           </div>
         </Show>
       </div>
+      <Show when={signieren()}>
+        <Dialog titel={`${a.titel} elektronisch unterschreiben`} onAbbrechen={() => setSignieren(false)} knoepfe={<button class="knopf" onClick={() => setSignieren(false)}>Schließen</button>}>
+          <Unterschreiben erklaerung="Das Schreiben, wie es jetzt ist, als PDF/A laden, bei sign-me qualifiziert unterschreiben und hier zurückgeben – geprüft wird die Unterschrift und ob der Text unverändert ist. Danach per Mail senden."
+            pdfa={async () => holeDatei('/api/druck/pdf', { ausdruck: a.id, objekt: p.objekt, pdfa: true })} dokumente={signiertZurueck}
+            zurueckgeben={async (f) => (await ruf<{ signaturen: Signatur[] }>('/api/druck/unterschrieben', { ausdruck: a.id, objekt: p.objekt, inhalt: (await alsAnfrage(f)).inhalt })).signaturen}
+            extra={(d) => <Show when={d === signiertZurueck()[0]}><button type="button" class="knopf klein" onClick={() => { setSignieren(false); setOffen(null); perMailSenden(a.id, p.objekt, [], undefined, d); }}>Per Mail senden …</button></Show>} />
+        </Dialog>
+      </Show>
       <Show when={nachFormat()}>{(n) => <DruckNachFormat titel={a.titel} blob={n().blob} gruppen={n().gruppen} gedruckt={gedruckt}
         onGedruckt={(k) => setGedruckt(new Set([...gedruckt(), k]))} onZu={() => setNachFormat(null)} />}</Show>
       <Show when={frageSkizze()}>{(tun) => (
