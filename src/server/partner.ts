@@ -149,12 +149,13 @@ const SCHICKBAR: Record<string, (b: Buffer) => boolean> = {
   doc: (b) => b.subarray(0, 8).equals(OLE), xls: (b) => b.subarray(0, 8).equals(OLE) };
 /** Mit Vorschaubild abgelegt (PDF, Bilder) – Word und Excel kommen im Original ohne Vorschau. */
 const MIT_VORSCHAU = new Set(['pdf', 'jpg', 'jpeg', 'png', 'webp']);
-const DATEI_GRENZE = 40 * 1024 * 1024, TEXT_GRENZE = 5000;   // Nachricht wie bisher im Bauherrenportal bis 5000 Zeichen
+const DATEI_GRENZE = 50 * 1024 * 1024,   // wie bisher im Bauherrenportal je Datei bis 50 MB
+  TEXT_GRENZE = 5000;   // Nachricht wie bisher im Bauherrenportal bis 5000 Zeichen
 /** Je Link und Tag höchstens so viele Nachrichten und Dateien – jede wird ein To-do (nie zu viele Meldungen). */
 export const JE_TAG = 20;
 /** Rückmeldung nach dem Abschicken – nur feste Texte (die Kennung steht in der Adresse, ein freier Text ließe sich unterschieben). */
 const MELDUNGEN: Record<string, string> = { gesendet: 'Danke – Ihre Nachricht ist beim Büro angekommen.', datei: 'Danke – Ihre Datei ist beim Büro angekommen.',
-  leer: 'Bitte eine Nachricht eintragen.', ohne: 'Bitte eine Datei wählen.', gross: 'Die Datei ist größer als 40 MB.', art: 'Bitte nur PDF, Bilder (JPG, PNG, WebP) oder Word- und Excel-Dateien schicken.',
+  leer: 'Bitte eine Nachricht eintragen.', ohne: 'Bitte eine Datei wählen.', gross: 'Die Datei ist größer als 50 MB.', art: 'Bitte nur PDF, Bilder (JPG, PNG, WebP) oder Word- und Excel-Dateien schicken.',
   fehler: 'Die Datei ließ sich gerade nicht ablegen – bitte später noch einmal oder per Mail an das Büro.',
   genug: `Heute sind schon ${JE_TAG} Nachrichten und Dateien angekommen – bitte morgen wieder oder per Mail an das Büro.` };
 
@@ -173,7 +174,7 @@ async function anDasBuero(db: Db, g: Gefunden, s: string, meldung: string): Prom
   const t = MELDUNGEN[meldung], m = t ? `<p class="${meldung === 'gesendet' || meldung === 'datei' ? 'ok' : 'fehler'}">${t}</p>` : '';
   return `<section class="buero" id="buero"><h2>An das Büro</h2>${m}
     ${g.f.nachrichten === true ? `<form method="post" action="/partner/${s}/nachricht"><label for="pn-text">Nachricht</label><textarea id="pn-text" name="text" maxlength="${TEXT_GRENZE}" required></textarea><button type="submit">Nachricht senden</button></form>` : ''}
-    ${g.f.hochladen === true ? `<form method="post" action="/partner/${s}/datei" enctype="multipart/form-data"><label for="pn-datei">Datei wählen (PDF, Bild, Word oder Excel, bis 40 MB)</label><input id="pn-datei" type="file" name="datei" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx" required><input type="text" name="text" maxlength="300" placeholder="Worum geht es? (freiwillig)" aria-label="Worum geht es?"><button type="submit">Datei schicken</button></form>` : ''}
+    ${g.f.hochladen === true ? `<form method="post" action="/partner/${s}/datei" enctype="multipart/form-data"><label for="pn-datei">Datei wählen (PDF, Bild, Word oder Excel, bis 50 MB)</label><input id="pn-datei" type="file" name="datei" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx" required><input type="text" name="text" maxlength="300" placeholder="Worum geht es? (freiwillig)" aria-label="Worum geht es?"><button type="submit">Datei schicken</button></form>` : ''}
     ${geschickt.length ? `<details><summary>Bisher geschickt (${geschickt.length})</summary><ul>${geschickt.join('')}</ul></details>` : ''}</section>`;
 }
 
@@ -182,8 +183,14 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
   // Nachricht und Datei an das Büro: Formulare ohne Skript (die Seite erlaubt keins) – urlencoded bzw. multipart, nur hier
   app.register(async (inner) => {
     inner.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string', bodyLimit: 64 * 1024 }, (_req, body, fertig) => fertig(null, new URLSearchParams(String(body))));
-    inner.addContentTypeParser('multipart/form-data', { parseAs: 'buffer', bodyLimit: DATEI_GRENZE + 1024 * 1024 }, (_req, body, fertig) => fertig(null, body));
+    // bis zum Doppelten ganz lesen: dann sagt die Seite „größer als 50 MB“ (bricht der Server früher ab, zeigt der Browser nur einen Verbindungsfehler)
+    inner.addContentTypeParser('multipart/form-data', { parseAs: 'buffer', bodyLimit: 2 * DATEI_GRENZE }, (_req, body, fertig) => fertig(null, body));
     const zurueck = (reply: FastifyReply, s: string, meldung: string) => reply.code(303).header('location', `/partner/${encodeURIComponent(s)}?m=${encodeURIComponent(meldung)}#buero`).send();
+    // Datei zu groß: die Seite sagt es mit ihrem festen Text (statt einer nackten Fehlerantwort des Servers) – alles andere wie überall
+    inner.setErrorHandler((err: Error & { code?: string }, req, reply) => {
+      if (err.code === 'FST_ERR_CTP_BODY_TOO_LARGE') return zurueck(reply, (req.params as { s: string }).s, 'gross');
+      throw err;
+    });
     const heuteSchon = async (g: Gefunden) => Number((await db.query("select count(*)::int as n from o_aufgabe where partner = $1 and faellig = $2", [g.id, heuteIso()])).rows[0].n) >= JE_TAG;
     const todo = async (g: Gefunden, titel: string, notiz: string) => {
       const wer = await ansprechpartner(db, g.id);
@@ -213,7 +220,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
       try {
         const vorschau = MIT_VORSCHAU.has(art) ? Buffer.from((await dateiLesen(d.name!, d.daten)).vorschau, 'base64') : Buffer.alloc(0);
         const r = await dokumentAblegen(db, register, e.umgebung, SYSTEM, { id: randomUUID(), projekt: String(g.f.projekt), art: 'Partnerportal', name: d.name!, unterordner: `Partnerportal/${String(g.f.name)}`,
-          daten: d.daten, vorschau, bezugObjekt: 'freigabe', bezug: g.id });
+          daten: d.daten, vorschau, bezugObjekt: 'freigabe', bezug: g.id, grenze: DATEI_GRENZE });
         await todo(g, `Datei von ${g.f.name}: ${r.name}`, text ? `${text}\n\nDatei: ${r.name}` : `Datei: ${r.name}`);
       } catch (err) {
         req.log.warn({ err }, 'Partnerportal: Datei nicht abgelegt');

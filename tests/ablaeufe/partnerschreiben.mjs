@@ -48,6 +48,15 @@ ok(o.aufgabe.some((x) => x.werte.partner === darf.id && /Datei von Bauherrin Web
   await gast.locator('input[type=file]').setInputFiles({ name: 'Wunschliste.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: docx });
   await gast.getByRole('button', { name: 'Datei schicken' }).click(); await gast.waitForTimeout(1500);
   ok((await S()).dokument.some((x) => !x.geloescht && x.werte.bezug === darf.id && x.werte.name === 'Wunschliste.docx'), 'Word-Datei angekommen'); }
+// Größe wie bisher im Bauherrenportal: bis 50 MB je Datei
+{ const gross = (mb) => Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.alloc(mb * 1024 * 1024)]);
+  await gast.locator('input[type=file]').setInputFiles({ name: 'Grundriss gross.docx', mimeType: 'application/octet-stream', buffer: gross(45) });
+  await gast.getByRole('button', { name: 'Datei schicken' }).click(); await gast.waitForTimeout(4000);
+  ok((await S()).dokument.some((x) => !x.geloescht && x.werte.bezug === darf.id && x.werte.name === 'Grundriss gross.docx'), 'Datei mit 45 MB angekommen');
+  const { writeFileSync } = await import('node:fs'); writeFileSync('/tmp/zu-gross.docx', gross(51));   // Playwright nimmt über 50 MB nur aus einer Datei
+  await gast.locator('input[type=file]').setInputFiles('/tmp/zu-gross.docx');
+  await gast.getByRole('button', { name: 'Datei schicken' }).click(); await gast.locator('.fehler').waitFor();
+  ok(/größer als 50 MB/.test(await gast.locator('.fehler').innerText()), 'über 50 MB: abgelehnt'); }
 // falsche Datei, fremde Seite
 await gast.locator('input[type=file]').setInputFiles({ name: 'boese.pdf', mimeType: 'application/pdf', buffer: Buffer.from('<script>alert(1)</script>') });
 await gast.getByRole('button', { name: 'Datei schicken' }).click(); await gast.locator('.fehler').waitFor();

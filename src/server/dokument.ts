@@ -15,9 +15,9 @@ import type { Benutzer } from './anmeldung';
 import { heuteIso } from '../kern/datum';
 import { endungVon as endung } from '../kern/ablageordner';
 
-const GRENZE = 40 * 1024 * 1024;
+const MB = 1024 * 1024, GRENZE = 40 * MB;
 /** Eine Datei zum Ablegen oder Lesen ist da und höchstens 40 MB groß – sonst die Meldung (eine Stelle für alle Wege). */
-export const dateiGroessePruefen = (daten: Buffer) => { if (!daten.length || daten.length > GRENZE) throw new Eingabefehler({ inhalt: 'Die Datei fehlt oder ist größer als 40 MB' }); };
+export const dateiGroessePruefen = (daten: Buffer, grenze = GRENZE) => { if (!daten.length || daten.length > grenze) throw new Eingabefehler({ inhalt: `Die Datei fehlt oder ist größer als ${grenze / MB} MB` }); };
 const ARTEN: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', tif: 'image/tiff', tiff: 'image/tiff' };
 /** Büro-Dateien (wie bisher beim Versenden): abgelegt im Original, ohne Vorschaubild und ohne Texterkennung. */
 const OHNE_VORSCHAU = new Set(['doc', 'docx', 'xls', 'xlsx', 'odt', 'ods', 'rtf', 'txt', 'csv']);
@@ -25,11 +25,11 @@ const OHNE_VORSCHAU = new Set(['doc', 'docx', 'xls', 'xlsx', 'odt', 'ods', 'rtf'
 export const dateiname = (n: string) => n.replace(/[\\/:*?"<>|\x00-\x1f]+/g, '-').replace(/^\.+/, '').replace(/\s+/g, ' ').trim().slice(0, 160);
 const ordnername = (n: string) => n.split(/[\\/]+/).map((t) => t.replace(/[:*?"<>|\x00-\x1f]+/g, '-').replace(/^\.+/, '').trim()).filter(Boolean).join('/');
 
-export interface Abzulegen { id: string; projekt: string; art: string; name: string; unterordner: string; daten: Buffer; vorschau: Buffer; bezugObjekt?: string; bezug?: string; eingang?: string; quelle?: string; zweiteKopie?: boolean }
+export interface Abzulegen { id: string; projekt: string; art: string; name: string; unterordner: string; daten: Buffer; vorschau: Buffer; bezugObjekt?: string; bezug?: string; eingang?: string; quelle?: string; zweiteKopie?: boolean; grenze?: number /* Stellschraube: größte Datei in Byte (ab Werk 40 MB) */ }
 
 export async function dokumentAblegen(db: Db, register: Modulregister, umgebung: string, wer: Absender, d: Abzulegen): Promise<{ id: string; ort: string; name: string; schon?: boolean; pfad: string }> {
   if (!KENNUNG.test(d.projekt) || !KENNUNG.test(d.id)) throw new Ablehnung('Projekt fehlt');
-  dateiGroessePruefen(d.daten);
+  dateiGroessePruefen(d.daten, d.grenze);
   const mitBild = !!ARTEN[endung(d.name)];
   if (!mitBild && !OHNE_VORSCHAU.has(endung(d.name))) throw new Ablehnung('Ablegen geht bei PDF, Bildern (Scan, Foto), Word, Excel und Text');
   if (mitBild && (d.vorschau.length > 800 * 1024 || !(d.vorschau[0] === 0xff && d.vorschau[1] === 0xd8))) throw new Ablehnung('Das Vorschaubild fehlt');
