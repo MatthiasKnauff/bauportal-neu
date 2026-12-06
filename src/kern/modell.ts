@@ -44,6 +44,7 @@ export interface Feld {
    *  dabei gelten führende Nullen nicht („1“ = „01“). fortlaufend: leer angelegt bekommt der Eintrag die nächste freie Nummer (höchste + 1, so viele Stellen). */
   eindeutig?: true | { je: string[]; fortlaufend?: number };
   klein?: boolean;         // Text wird in Kleinbuchstaben gespeichert (z. B. Anmeldename)
+  nichtKopieren?: boolean; // beim Duplizieren nicht mitgenommen – es gilt die Vorgabe für Neues (z. B. Datum, Erledigt, das abgelegte PDF)
   umkreis?: string;        // bei Ort: das Feld mit der PLZ – dann lässt sich „im Umkreis von 30 km um die Baustelle“ filtern
   grenze?: number;         // höchstens so viele Zeichen (ab Werk Text 300, langer Text 20000) – mehr nur für Daten, die das Programm selbst führt (z. B. Formularfelder eines Vordrucks)
   nurLesen?: boolean;      // steht in der Karte, lässt sich aber nicht ändern (z. B. „Angelegt von“ – wer es angelegt hat, 05.12.2026)
@@ -279,3 +280,11 @@ export const ohneNullen = (n: unknown): string => { const t = String(n ?? '').tr
 /** Die nächste freie Nummer: höchste Zahl am Anfang + 1, mit so vielen Stellen (wie bisher, nicht „Anzahl + 1“ – das ergab doppelte). */
 export const naechsteLaufnummer = (nummern: unknown[], stellen = 2): string =>
   String(Math.max(0, ...nummern.map((n) => Number(/^\s*(\d+)/.exec(String(n ?? ''))?.[1] ?? 0))) + 1).padStart(stellen, '0');
+
+/** Werte für eine Kopie (Duplizieren, „Erneut bearbeiten“): ohne eindeutige Felder und ohne die, die nicht mitkopiert werden –
+ *  für sie gilt dann die Vorgabe für Neues bzw. die nächste freie Nummer. */
+export function kopieWerte(m: ObjektModell, werte: Werte): Werte {
+  const w = { ...werte };
+  for (const f of m.felder) if (f.eindeutig || f.nichtKopieren) delete w[f.name];
+  return w;
+}

@@ -7,7 +7,7 @@ import { sprungAbholen } from './sprung';
 import { unwrap } from 'solid-js/store';
 import { detailsEmpfangen, detailsSenden } from './unterbau/fensterabgleich';
 import { DETAILS_ALLEIN, ReiterOhneWahl } from './baukasten/kartenrahmen';
-import { Eingabefehler, leerwert, pruefeWerte, type ObjektModell, type Werte } from '../kern/modell';
+import { Eingabefehler, kopieWerte, pruefeWerte, type ObjektModell, type Werte } from '../kern/modell';
 import { enthaeltDazu, satz, werteIn } from '../kern/filterbedingung';
 import { objektFilter } from './baukasten/objektfilter';
 import { projektId } from './projekt';
@@ -137,8 +137,7 @@ export function ObjektAnsicht(p: {
   const schwebZeile = createMemo(() => { const id = schwebend(); return id ? lebend().find((z) => z.id === id) : undefined; });
   const insErsteFeld = () => { rahmen.detailsZeigen(); queueMicrotask(() => wurzel.querySelector<HTMLElement>('.karte input:not([readonly]), .karte textarea')?.focus()); };
   const duplizieren = (z: Zeile) => {
-    const werte = { ...z.werte };
-    for (const f of m.felder) if (f.eindeutig) werte[f.name] = leerwert(f);
+    const werte = kopieWerte(m, z.werte);
     werte[m.anzeigeFeld] = `${z.werte[m.anzeigeFeld]} (Kopie)`;
     neuStart(werte);
   };
@@ -175,7 +174,8 @@ export function ObjektAnsicht(p: {
       setGewaehlt(id);
     },
     onDuplizieren: (ids) => {
-      const befehle: Vorlage[] = ids.map((id) => { const w = { ...roh(lebend().find((z) => z.id === id)!).werte }; for (const f of m.felder) if (f.eindeutig) w[f.name] = leerwert(f); return { objekt: m.name, art: 'anlegen' as const, objektId: neueKennung(), werte: w }; });
+      const befehle: Vorlage[] = ids.map((id) => ({ objekt: m.name, art: 'anlegen' as const, objektId: neueKennung(),
+        werte: { ...(a.neuVorgabe?.(lebend(), fest()) ?? {}), ...kopieWerte(m, roh(lebend().find((z) => z.id === id)!).werte) } }));
       ausfuehrenMehrere(befehle, `${ids.length} ${ids.length === 1 ? 'Zeile' : 'Zeilen'} duplizieren`);
     },
     onZeilenLoeschen: darfLoeschen() ? (ids) => { ausfuehrenMehrere(ids.map((id) => ({ objekt: m.name, art: 'loeschen' as const, objektId: id })), `${ids.length} ${ids.length === 1 ? 'Zeile' : 'Zeilen'} löschen`);

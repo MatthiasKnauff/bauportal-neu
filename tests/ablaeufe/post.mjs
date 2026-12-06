@@ -68,7 +68,16 @@ ok(await a.locator('.platz-rechts').getByLabel('Betreff').count() === 1, 'Klick 
   ok(await sv.count() === 1 && /Mängelrüge/.test(await sv.innerText()) && /firma@example\.org/.test(await sv.innerText()), 'Karte des Vorgangs: Schriftverkehr mit der Mail');
   await sv.getByRole('button', { name: /Mängelrüge/ }).click(); await a.waitForTimeout(400);
   ok(await a.getByRole('dialog', { name: /^Mail · Mängelrüge/ }).count() === 1, 'Klick öffnet die Mail im Fenster');
-  await a.getByRole('dialog').getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(300); }
+  await a.getByRole('dialog').getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(300);
+  // wie bisher: das verschickte Schreiben „Erneut bearbeiten …“ – derselbe Brief als neuer Entwurf, das verschickte bleibt
+  const vor = ((await S()).postvorgang ?? []).filter((x) => !x.geloescht);
+  await sv.getByRole('button', { name: /Erneut bearbeiten/ }).click(); await a.waitForTimeout(700);
+  const nach = ((await S()).postvorgang ?? []).filter((x) => !x.geloescht), neu = nach.find((x) => !vor.some((y) => y.id === x.id));
+  const alt = vor.find((x) => /Mängelrüge/.test(String(x.werte.art ?? '') + String(x.werte.betreff ?? '')) || x.werte.art === neu?.werte.art);
+  ok(!!neu && neu.werte.betreff === alt?.werte.betreff && neu.werte.art === alt?.werte.art && !neu.werte.pdf && neu.werte.datum === new Date().toLocaleDateString('sv'), 'Erneut bearbeiten: neuer Entwurf mit Art und Betreff, heutiges Datum, ohne PDF');
+  if (neu) { await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'postvorgang', art: 'loeschen', objektId: neu.id }] } }); await a.waitForTimeout(400); }
+  await a.locator('.platz-links').getByText('Verlauf', { exact: true }).click(); await a.waitForTimeout(600);
+  await vl.locator('tbody tr:not([aria-hidden])').first().click(); await a.waitForTimeout(400); }
 // nicht angeheftete Details (Fehler 05.12.2026): eine Firma aus der aufgeklappten Auswahl mit der Maus wählen – die Seite bleibt offen
 await a.locator('.platz-rechts').getByRole('button', { name: /^Lösen/ }).first().click(); await a.waitForTimeout(400);
 { const r = await a.locator('.schiene.rechts .schiene-senk').boundingBox(); await a.mouse.move(r.x + r.width / 2, r.y + r.height / 2, { steps: 3 }); await a.waitForTimeout(400);

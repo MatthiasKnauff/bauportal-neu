@@ -4,7 +4,7 @@ import { For, Show, createEffect, createMemo, createSignal, type JSX } from 'sol
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { neueTodoOeffnen, projektOptionen } from './neuetodo';
 import type { Zeile } from '../kern/befehl';
-import type { ObjektModell, Werte } from '../kern/modell';
+import { kopieWerte, type ObjektModell, type Werte } from '../kern/modell';
 import { KUENDIGUNG, RUEGEN, VORGANGSARTEN } from '../module/post/beipackzettel';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung } from './unterbau/api';
@@ -216,9 +216,18 @@ export function VorgangSchriftverkehr(p: { z: Zeile }): JSX.Element {
             <NachrichtAnhaenge nachricht={n} kurz />
           </div>)}</For>
         <For each={pdfs()}>{(d) => <div class="vg-mail"><a href={`/api/dokument/original/${d.id}`} target="_blank" rel="noopener">📄 {String(d.werte.name ?? 'PDF')}</a> <small class="still-text">im Projektordner</small></div>}</For>
+        <Show when={istSchreiben(p.z) && verschickt(p.z) && darf('postvorgang', 'schreiben')}>
+          <div><button type="button" class="knopf klein" title="Dasselbe Schreiben als neuer Entwurf – das verschickte bleibt, wie es ist" onClick={() => erneutBearbeiten(p.z)}>✎ Erneut bearbeiten …</button></div>
+        </Show>
       </fieldset>
     </Show>
   );
+}
+/** Ein verschicktes Schreiben (z. B. eine Rüge) erneut bearbeiten (wie bisher): derselbe Brief als neuer Entwurf mit heutigem Datum. */
+function erneutBearbeiten(z: Zeile): void {
+  const id = neueKennung();
+  ausfuehren({ objekt: 'postvorgang', art: 'anlegen', objektId: id, werte: { ...vorgangVorgabe(), ...kopieWerte(modell('postvorgang'), z.werte) } }, `${String(z.werte.betreff ?? 'Schreiben')} erneut bearbeiten`);
+  springeZu('postvorgang', id, { projekt: String(z.werte.projekt ?? '') || null });
 }
 function standVorgang(v: Zeile): string {
   if (v.werte.erledigt) return 'erledigt';

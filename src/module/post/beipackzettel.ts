@@ -112,8 +112,8 @@ export const postvorgang: ObjektModell = {
   felder: [
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
     { name: 'art', titel: 'Art', art: 'auswahl', pflicht: true, inListe: true, breite: 190, kartenBreite: 3, gruppe: 'Vorgang', optionen: VORGANGSARTEN.map(({ wert, titel }) => ({ wert, titel })) },
-    { name: 'datum', titel: 'Datum', art: 'datum', inListe: true, breite: 110, kartenBreite: 2, gruppe: 'Vorgang' },
-    { name: 'uhrzeit', titel: 'Uhrzeit', art: 'text', spalte: true, kartenBreite: 1, gruppe: 'Vorgang' },
+    { name: 'datum', titel: 'Datum', art: 'datum', nichtKopieren: true, inListe: true, breite: 110, kartenBreite: 2, gruppe: 'Vorgang' },
+    { name: 'uhrzeit', titel: 'Uhrzeit', art: 'text', nichtKopieren: true, spalte: true, kartenBreite: 1, gruppe: 'Vorgang' },
     { name: 'firma', titel: 'Firma / Beteiligte:r', art: 'verweis', ziel: 'kontakt', inListe: true, breite: 220, gruppe: 'Vorgang' },
     { name: 'person', titel: 'Gesprochen mit', art: 'text', spalte: true, breite: 160, gruppe: 'Vorgang' },
     { name: 'betreff', titel: 'Betreff', art: 'text', inListe: true, breite: 320, gruppe: 'Vorgang' },
@@ -122,9 +122,9 @@ export const postvorgang: ObjektModell = {
     // Satz im Schreiben an die Firma – ab Werk der Satz der Art (VORGANGSARTEN), änderbar
     { name: 'einleitung', titel: 'Einleitung im Schreiben an die Firma', art: 'langtext', gruppe: 'Schreiben an die Firma' },
     { name: 'frist', titel: 'Frist (bis wann)', art: 'datum', spalte: true, breite: 110, gruppe: 'Folgen' },
-    { name: 'erledigt', titel: 'Erledigt', art: 'ja_nein', spalte: true, breite: 80, gruppe: 'Folgen' },
-    { name: 'von', titel: 'Festgehalten von', art: 'verweis', ziel: 'benutzer', nurLesen: true, spalte: true, breite: 160, gruppe: 'Herkunft' },
-    { name: 'pdf', titel: 'Als PDF', art: 'text', spalte: true, breite: 200, gruppe: 'Herkunft' },
+    { name: 'erledigt', titel: 'Erledigt', art: 'ja_nein', nichtKopieren: true, spalte: true, breite: 80, gruppe: 'Folgen' },
+    { name: 'von', titel: 'Festgehalten von', art: 'verweis', ziel: 'benutzer', nurLesen: true, nichtKopieren: true, spalte: true, breite: 160, gruppe: 'Herkunft' },
+    { name: 'pdf', titel: 'Als PDF', art: 'text', nichtKopieren: true, spalte: true, breite: 200, gruppe: 'Herkunft' },
   ],
 };
 
