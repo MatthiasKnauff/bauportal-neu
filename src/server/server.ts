@@ -388,7 +388,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
         if (teil.length < 2000) break;
         ab = teil[teil.length - 1]!.seq;
       }
-      r.write(`event: aktuell\ndata: {}\n\n`);
+      r.write(`event: aktuell\ndata: ${JSON.stringify({ kennung: dbKennung })}\n\n`);   // eine andere Kennung (z. B. nach dem Zurückspielen einer Sicherung): das Gerät lädt neu
       geraete.add(g);
     });
     req.raw.on('close', () => geraete.delete(g));

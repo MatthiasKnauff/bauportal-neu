@@ -6,27 +6,31 @@
 // Stufe 2 (06.12.2026): jede neue Sicherung zusätzlich außer Haus – auf eine Freigabe eines anderen Dateiservers (leer: die der Ablage),
 // über den Dateidienst als Strom; dort bleiben die letzten 14 (einstellbar). Der Testserver legt nichts ab (er liest die Ablage nur).
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { createReadStream } from 'node:fs';
-import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { pipeline } from 'node:stream/promises';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { nurAdmin, pruefeBereich } from './bereich';
 import { Ablehnung } from './protokoll';
 import type { Db } from './db';
-import { geheimnisLesen, geheimnisSetzen, zugang, type Zugang } from './ablage';
+import { dienst, geheimnisLesen, geheimnisSetzen, zugang, type Zugang } from './ablage';
 import { SICHERUNGSZIEL_ID } from '../module/verwaltung/beipackzettel';
 import { Eingabefehler } from '../kern/modell';
 
 export const ORDNER = () => join(process.env.DATEN_PFAD ?? '/data', 'sicherung');
-export const NAME = /^bauportal-(\d{8})-(\d{6})-(auto|manuell)\.dump$/;
+/** auto: nachts · manuell: „Jetzt sichern“ · vor: vor dem Zurückspielen (wie bisher „vor-wiederherstellung“, die letzten 10 bleiben) */
+export const NAME = /^bauportal-(\d{8})-(\d{6})-(auto|manuell|vor)\.dump$/;
 
-export interface Sicherung { name: string; zeit: string; art: 'auto' | 'manuell'; groesse: number }
-export interface Sicherungsstand { liste: Sicherung[]; wartet: boolean; fehler: string; ordner: boolean }
+export interface Sicherung { name: string; zeit: string; art: 'auto' | 'manuell' | 'vor'; groesse: number }
+/** zurueck: Zurückspielen – wartet (Name, der Container der Datenbank holt es in der nächsten Minute ab), fertig (Name) oder Fehler */
+export interface Zurueckspielen { wartet: string; fertig: string; fehler: string }
+export interface Sicherungsstand { liste: Sicherung[]; wartet: boolean; fehler: string; ordner: boolean; zurueck: Zurueckspielen }
 
 /** Was im Ordner liegt – neueste zuerst; halbe Dateien (.part) und Fremdes zählen nicht. */
 export async function stand(ordner = ORDNER()): Promise<Sicherungsstand> {
   let namen: string[];
-  try { namen = await readdir(ordner); } catch { return { liste: [], wartet: false, fehler: '', ordner: false }; }
+  try { namen = await readdir(ordner); } catch { return { liste: [], wartet: false, fehler: '', ordner: false, zurueck: { wartet: '', fertig: '', fehler: '' } }; }
   const liste: Sicherung[] = [];
   for (const n of namen) {
     const m = NAME.exec(n);
@@ -36,7 +40,9 @@ export async function stand(ordner = ORDNER()): Promise<Sicherungsstand> {
       zeit: `${d!.slice(0, 4)}-${d!.slice(4, 6)}-${d!.slice(6)}T${u!.slice(0, 2)}:${u!.slice(2, 4)}:${u!.slice(4)}` });
   }
   const fehler = await readFile(join(ordner, '.fehler'), 'utf8').then((t) => t.trim().slice(0, 500), () => '');
-  return { liste: liste.sort((a, b) => b.zeit.localeCompare(a.zeit)), wartet: namen.includes('.jetzt'), fehler, ordner: true };
+  const lesen = (n: string) => readFile(join(ordner, n), 'utf8').then((t) => t.trim().slice(0, 500), () => '');
+  const zurueck = { wartet: await lesen('.zurueck'), fertig: await lesen('.zurueck-ok'), fehler: await lesen('.zurueck-fehler') };
+  return { liste: liste.sort((a, b) => b.zeit.localeCompare(a.zeit)), wartet: namen.includes('.jetzt'), fehler, ordner: true, zurueck };
 }
 
 export const ZIELORDNER = '_Bauportal Datensicherung';
@@ -72,7 +78,7 @@ export async function aussen(db: Db, umgebung: string, wie: 'lesen' | 'neu' | 'i
   let zl: Awaited<ReturnType<typeof ziel>>;
   try { zl = await ziel(db); } catch (err) { return { an: true, ...vorher, fehler: (err as Error).message, ziel: '', testserver }; }
   if (!zl) return { an: false, ...vorher, ziel: '', testserver };
-  const neueste = (await stand(ordner)).liste[0];
+  const neueste = (await stand(ordner)).liste.find((x) => x.art !== 'vor');   // die vor dem Zurückspielen bleibt im Haus
   if (wie === 'lesen' || testserver || !neueste || (wie === 'neu' && vorher.name === neueste.name && !vorher.fehler)) return { an: true, ...vorher, ziel: zl.text, testserver };
   let fehler = '';
   try {
@@ -88,12 +94,46 @@ export async function aussen(db: Db, umgebung: string, wie: 'lesen' | 'neu' | 'i
   return { an: true, ...w, ziel: zl.text, testserver };
 }
 
+/** Die Sicherungen außer Haus – neueste zuerst. */
+export async function aussenListe(db: Db): Promise<Sicherung[]> {
+  const zl = await ziel(db);
+  if (!zl) throw new Ablehnung('Außer Haus ist aus');
+  const r = (await (await dienst('/liste', { zugang: zl.z, pfad: zl.ordner })).json()) as { eintraege: { name: string; ordner: boolean; groesse: number; geaendert: string }[] };
+  return r.eintraege.flatMap((x) => { const m = NAME.exec(x.name); return m && !x.ordner ? [{ name: x.name, art: m[3] as Sicherung['art'], groesse: x.groesse,
+    zeit: `${m[1]!.slice(0, 4)}-${m[1]!.slice(4, 6)}-${m[1]!.slice(6)}T${m[2]!.slice(0, 2)}:${m[2]!.slice(2, 4)}:${m[2]!.slice(4)}` }] : []; })
+    .sort((a, b) => b.zeit.localeCompare(a.zeit));
+}
+/** Eine Sicherung von außer Haus in den Ordner der Datensicherung holen (als Strom; halbe Dateien bleiben nicht liegen). */
+async function vonAussenHolen(db: Db, name: string): Promise<void> {
+  const ziel_ = join(ORDNER(), name);
+  if (await stat(ziel_).then(() => true, () => false)) return;   // liegt schon im Haus
+  const zl = await ziel(db);
+  if (!zl) throw new Ablehnung('Außer Haus ist aus');
+  const r = await dienst('/datei', { zugang: zl.z, pfad: `${zl.ordner}/${name}` }, 3 * 3600_000);
+  try { await pipeline(Readable.fromWeb(r.body as never), createWriteStream(`${ziel_}.part`)); await rename(`${ziel_}.part`, ziel_); }
+  catch (err) { await rm(`${ziel_}.part`, { force: true }); throw new Ablehnung(`Die Sicherung ließ sich nicht von außer Haus holen (${(err as Error).message})`); }
+}
+/** Nach dem Auftrag: ist die Sicherung zurückgespielt, startet der Server neu; ein Fehler steht in der Verwaltung. */
+let wacht: ReturnType<typeof setInterval> | null = null;
+function warteAufZurueck(name: string, ordner = ORDNER()): void {
+  if (wacht) clearInterval(wacht);
+  const bis = Date.now() + 6 * 3600_000;
+  wacht = setInterval(() => void (async () => {
+    const ok = await readFile(join(ordner, '.zurueck-ok'), 'utf8').then((t) => t.trim(), () => '');
+    const fehler = await readFile(join(ordner, '.zurueck-fehler'), 'utf8').then(() => true, () => false);
+    if (ok === name) { console.log(`Datensicherung: ${name} ist zurückgespielt – der Server startet neu`); process.exit(0); }
+    if (fehler || Date.now() > bis) { clearInterval(wacht!); wacht = null; }
+  })(), 3000);
+}
+
 export function sicherungRouten(app: FastifyInstance, e: { db: Db; umgebung: string; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
   const { db } = e;
   // alle zehn Minuten: eine neue Sicherung (nachts oder von Hand) außer Haus ablegen, wenn das eingeschaltet ist
   let laeuft = false;
   const takt = setInterval(() => { if (laeuft) return; laeuft = true; void aussen(db, e.umgebung, 'neu').catch((err) => console.error('Datensicherung außer Haus:', (err as Error).message)).finally(() => { laeuft = false; }); }, 10 * 60_000);
-  app.addHook('onClose', async () => clearInterval(takt));
+  app.addHook('onClose', async () => { clearInterval(takt); if (wacht) clearInterval(wacht); });
+  // ein Zurückspielen, das schon vor dem Start des Servers wartete, weiter beobachten
+  void stand().then((st) => { if (st.zurueck.wartet) warteAufZurueck(st.zurueck.wartet); });
   app.get('/api/sicherung/aussen', { preHandler: e.nurAngemeldet }, async (req) => { nurAdmin(req); return aussen(db, e.umgebung, 'lesen'); });
   app.post('/api/sicherung/aussen', { preHandler: e.nurAngemeldet }, async (req) => {
     nurAdmin(req);
@@ -117,6 +157,28 @@ export function sicherungRouten(app: FastifyInstance, e: { db: Db; umgebung: str
     await writeFile(join(ORDNER(), '.jetzt'), req.benutzer!.name ?? '');
     return stand();
   });
+
+  // Zurückspielen (wie bisher aus der Verwaltung): der Container der Datenbank spielt die Sicherung ein (gleiche Fassung von pg_restore),
+  // vorher macht er eine Sicherung „vor dem Zurückspielen“ und gibt der Datenbank danach eine neue Kennung – jedes Gerät lädt dann neu.
+  // Ist es fertig, startet der Server neu (Docker startet ihn wieder), damit er alles aus der zurückgespielten Datenbank liest.
+  app.post('/api/sicherung/zurueckspielen', { preHandler: e.nurAngemeldet }, async (req) => {
+    nurAdmin(req);
+    const b = (req.body ?? {}) as { name?: unknown; aussen?: unknown };
+    const name = String(b.name ?? '');
+    if (!NAME.test(name)) throw new Ablehnung('Diese Sicherung gibt es nicht');
+    const st = await stand();
+    if (!st.ordner) throw new Ablehnung('Der Ordner der Datensicherung fehlt – der Container der Datenbank legt ihn beim Start an');
+    if (st.zurueck.wartet) throw new Ablehnung(`Es wird schon zurückgespielt: ${st.zurueck.wartet}`);
+    if (b.aussen === true) await vonAussenHolen(db, name);
+    else if (!st.liste.some((x) => x.name === name)) throw new Ablehnung('Diese Sicherung gibt es nicht');
+    for (const n of ['.zurueck-ok', '.zurueck-fehler']) await rm(join(ORDNER(), n), { force: true });
+    await writeFile(join(ORDNER(), '.zurueck'), name);
+    console.log(`Datensicherung: ${req.benutzer!.name} spielt ${name} zurück`);
+    warteAufZurueck(name);
+    return stand();
+  });
+  // Sicherungen außer Haus zum Zurückspielen
+  app.get('/api/sicherung/aussen/liste', { preHandler: e.nurAngemeldet }, async (req) => { nurAdmin(req); return { liste: await aussenListe(db) }; });
 
   app.get<{ Params: { name: string } }>('/api/sicherung/datei/:name', { preHandler: e.nurAngemeldet }, async (req, reply) => {
     nurAdmin(req);

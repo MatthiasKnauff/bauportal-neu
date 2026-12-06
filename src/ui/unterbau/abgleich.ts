@@ -142,6 +142,7 @@ export async function starte(z: Zustand): Promise<void> {
     }
   }
   sichtKennung = z.sichtKennung ?? '';
+  kennungJetzt = z.kennung;
   allesRechnen();
   setWartendAnzahl(wartend.length);
   if (stand === 0) await ladeSchnappschuss();
@@ -186,12 +187,19 @@ async function ladeSchnappschuss(): Promise<void> {
 }
 
 // ---------- Live-Strom ----------
+/** Kennung der Datenbank beim Start dieser Seite */
+let kennungJetzt = '';
 function verbinde(): void {
   if (strom && strom.readyState !== EventSource.CLOSED) return;
   strom?.close();
   const s = (strom = new EventSource(`/api/strom?seit=${stand}`));
   s.onmessage = (e) => vomServer(JSON.parse(e.data) as Protokolliert);
-  s.addEventListener('aktuell', () => { setLage('verbunden'); void senden(); });
+  s.addEventListener('aktuell', (e) => {
+    // eine andere Datenbank (z. B. eine Sicherung zurückgespielt): nichts Altes zeigen und nichts Wartendes senden – neu starten
+    const k = (JSON.parse((e as MessageEvent<string>).data || '{}') as { kennung?: string }).kennung;
+    if (k && k !== kennungJetzt) { s.close(); location.reload(); return; }
+    setLage('verbunden'); void senden();
+  });
   s.addEventListener('rechte', () => void sichtPruefen());
   s.onerror = () => {
     setLage('getrennt');

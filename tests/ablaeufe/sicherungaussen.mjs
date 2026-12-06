@@ -1,7 +1,7 @@
 // Datensicherung außer Haus (Stufe 2, 06.12.2026): eingeschaltet, kommt die neueste Sicherung auf den Dateiserver – ohne eigene
 // Freigabe in die der Ablage, Ordner „_Bauportal Datensicherung“; dort bleiben die letzten 14. Gegen den SMB-Testserver, frischer Stand.
 import { chromium } from 'playwright';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 const B = 'http://localhost:8000', SMB = readFileSync('/tmp/pruef/smb.txt', 'utf8').trim(), DATEN = '/tmp/bp-ablauf-daten';
 const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
@@ -33,6 +33,14 @@ ok(!!a.d.fehler && /Anmeldung|Kennwort|verweigert|nicht erreichbar/.test(a.d.feh
 await ruf('/api/sicherung/kennwort', { kennwort: 'geheim-geheim' });
 a = await ruf('/api/sicherung/aussen', {});
 ok(!a.d.fehler && existsSync(`${SMB}/NAS/Sicherung/${name}`), 'eigene Freigabe mit eigenem Kennwort');
+// Zurückspielen von außer Haus (wie bisher): die Liste dort, die Sicherung wird ins Haus geholt und für den Container der Datenbank bereitgelegt
+{ const l = await ruf('/api/sicherung/aussen/liste');
+  ok(l.status === 200 && l.d.liste.some((x) => x.name === name && x.groesse === 300_005), 'Sicherungen außer Haus: ' + l.d.liste.map((x) => x.name).join(', '));
+  rmSync(`${DATEN}/sicherung/${name}`);
+  const z = await ruf('/api/sicherung/zurueckspielen', { name, aussen: true });
+  ok(z.status === 200 && readFileSync(`${DATEN}/sicherung/${name}`).length === 300_005 && readFileSync(`${DATEN}/sicherung/.zurueck`, 'utf8') === name && z.d.zurueck.wartet === name,
+    'von außer Haus geholt und zum Zurückspielen bereitgelegt');
+  rmSync(`${DATEN}/sicherung/.zurueck`); }   // den Container der Datenbank gibt es hier nicht – Zurückspielen selbst: zurueckspielen.mjs
 
 const br = await chromium.launch(); const fehler = [];
 const p = await (await br.newContext({ viewport: { width: 1500, height: 950 } })).newPage(); p.on('pageerror', (e) => fehler.push(e.message));
