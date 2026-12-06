@@ -14,9 +14,8 @@ import { planAus } from '../module/bauzeitenplan/plan';
 import { planJetzt } from '../module/bauzeitenplan/jetzt';
 import type { Druckzeile } from '../module/bauzeitenplan/druck';
 import { freigabeDateien, freigabeOptionen, planFuerPartner, tabellenstand, type Planquelle, type Tabellenstand } from '../module/projekte/freigabe';
-import { dateiZiel, strichVonAussen } from '../kern/skizze';
-import { stricheAuf } from './skizzen';
-import { bildPruefen } from './bild';
+import { dateiZiel } from '../kern/skizze';
+import { bildAufPlan, stricheAuf, strichVonDraussen } from './skizzen';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { SYSTEM, tabelle, type Db } from './db';
@@ -143,12 +142,9 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     if (fremd(req)) return reply.code(403).send({ fehler: 'Aufruf von fremder Seite abgelehnt' });
     const q = req.params as { s: string; i: string }, x = await scribbeln(q.s, q.i);
     if (!x) return reply.code(404).send({ fehler: 'Dieser Link gilt nicht (mehr)' });
-    const b = (req.body ?? {}) as Record<string, unknown>;
-    // Foto, Stempel, Unterschrift aus dem PDF-Editor einer Partner:in – wie beim Editor des Büros (pdfeditor.ts) als Bild in kern_bild
-    const png = b.form === 'bild' ? bildPruefen(Buffer.from(String(b.png ?? ''), 'base64')) : null, bild = png ? randomUUID() : undefined;
-    const st = strichVonAussen(b, bild);
+    // Foto, Stempel, Unterschrift aus dem PDF-Editor einer Partner:in – wie beim Editor des Büros (pdfeditor.ts)
+    const st = await strichVonDraussen(db, (req.body ?? {}) as Record<string, unknown>, SYSTEM.id);
     if (!st) return reply.code(400).send({ fehler: 'Dieser Strich lässt sich nicht speichern' });
-    if (png) await db.query('insert into kern_bild (id, von, bild) values ($1, $2, $3)', [bild, SYSTEM.id, png]);
     const id = randomUUID();
     await vorgangAusfuehren(db, register, SYSTEM, [{ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'partner', objekt: 'skizzenstrich', art: 'anlegen', objektId: id, werte: {
       projekt: String(x.g.f.projekt), ziel: dateiZiel(x.d.pfad), ...st, von: null, partner: x.g.id, zeit: new Date().toISOString() } }]);
@@ -176,9 +172,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
   app.get('/partner/:s/bild/:i/:id', async (req, reply) => {
     const q = req.params as { s: string; i: string; id: string }, x = await scribbeln(q.s, q.i);
     if (!x || !istKennung(q.id)) return reply.code(404).send();
-    const r = (await db.query('select b.bild from kern_bild b where b.id = $1 and exists (select 1 from o_skizzenstrich s where s.bild = $1::text and s.projekt = $2 and s.ziel = $3 and not s.geloescht)', [q.id, x.g.f.projekt, dateiZiel(x.d.pfad)])).rows[0];
-    if (!r) return reply.code(404).send();
-    return reply.header('content-type', 'image/png').header('cache-control', 'no-store').header('x-content-type-options', 'nosniff').send(r.bild as Buffer);
+    return bildAufPlan(db, reply, q.id, x.g.f.projekt, dateiZiel(x.d.pfad));
   });
   // Tagesbericht: Vorschaubild eines freigegebenen Fotos – nur, wenn es im festen Stand steht und es das Foto noch gibt
   app.get('/partner/:s/foto/:id', async (req, reply) => {

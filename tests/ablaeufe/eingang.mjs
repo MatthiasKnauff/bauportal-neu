@@ -32,7 +32,8 @@ await vk.click(); await a.waitForTimeout(600);
 { const s2 = await S(), m2 = s2.eingang.find((x) => x.id === id2), au = (s2.aufgabe ?? []).find((x) => x.id === m2.werte.aufgabe);
   const in2 = new Date(Date.now() + 2 * 86400000).toLocaleDateString('sv');
   ok(au && au.werte.faellig === in2 && au.werte.personen === mk.id, 'Aufgabe mit Frist in zwei Tagen, an der Mail vermerkt');
-  ok(await a.locator('.ao-zeile', { hasText: 'Fallrohr Nordseite' }).filter({ has: a.locator('.ao-mail') }).count() === 0 && await a.locator('.ao-zeile', { hasText: 'Fallrohr Nordseite' }).filter({ has: a.locator('.ao-aufgabe') }).count() === 1, 'statt der Mail steht die Aufgabe da'); }
+  ok(await a.locator('.ao-zeile', { hasText: 'Fallrohr Nordseite' }).filter({ has: a.locator('.ao-mail') }).count() === 0 && await a.locator('.ao-zeile', { hasText: 'Fallrohr Nordseite' }).count() === 1,   // eine eigene To-do trägt kein „To-do“ (steht schon drüber, 05.12.2026)
+    'statt der Mail steht die Aufgabe da'); }
 // Mein Konto: Rhythmus
 
 await a.getByRole('button', { name: /Matthias/ }).click(); await a.getByRole('menuitem', { name: 'Mein Konto · Kennwort …' }).click(); await a.waitForTimeout(500);

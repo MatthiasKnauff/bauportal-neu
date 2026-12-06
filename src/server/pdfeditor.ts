@@ -7,8 +7,7 @@ import type { OfficeOeffnen } from './office';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Modulregister } from '../kern/modul';
-import { dateiZiel, strichVonAussen } from '../kern/skizze';
-import { bildPruefen } from './bild';
+import { dateiZiel } from '../kern/skizze';
 import { istKennung } from '../kern/modell';
 import type { Benutzer } from './anmeldung';
 import { editorBenutzer, editorTrennen, editorVerbinden, istAktiv } from './anmeldung';
@@ -21,7 +20,7 @@ import { werteAus } from './druck';
 import { Ablehnung } from './protokoll';
 import { geprueft, signieren } from './signatur';
 import { befehlAusfuehren } from './protokoll';
-import { stricheAuf } from './skizzen';
+import { bildAufPlan, stricheAuf, strichVonDraussen } from './skizzen';
 import { dabeiAuf, dabeiMelden, einladen } from './skizze';
 import { freigabeDateien, neuerSchluessel } from '../module/projekte/freigabe';
 import { heuteIso } from '../kern/datum';
@@ -255,12 +254,9 @@ export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Mod
   app.post(`${PFAD}/striche`, { bodyLimit: 700 * 1024 }, async (req, reply) => {
     const d = await schluessel(req);
     if (!d) return nicht(reply);
-    const b = (req.body ?? {}) as Record<string, unknown>;
     // Foto, Stempel, Unterschrift aus dem Editor (04.12.2026): das PNG kommt als Base64 mit und liegt wie eine Unterschrift in kern_bild
-    const png = b.form === 'bild' ? bildPruefen(Buffer.from(String(b.png ?? ''), 'base64')) : null, bild = png ? randomUUID() : undefined;
-    const st = strichVonAussen(b, bild);
+    const st = await strichVonDraussen(db, (req.body ?? {}) as Record<string, unknown>, d.u);
     if (!st) return reply.code(400).send({ fehler: 'Dieser Strich lässt sich nicht speichern' });
-    if (png) await db.query('insert into kern_bild (id, von, bild) values ($1, $2, $3)', [bild, d.u, png]);
     const id = randomUUID();
     await befehlAusfuehren(db, register, { id: d.u, name: d.n }, { id: randomUUID(), herkunft: 'pdfeditor', objekt: 'skizzenstrich', art: 'anlegen', objektId: id,
       werte: { projekt: d.p, ziel: ziel(d), ...st, von: d.u, zeit: new Date().toISOString() } });
@@ -353,8 +349,6 @@ export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Mod
   app.get(`${PFAD}/bild/:id`, async (req, reply) => {
     const d = await schluessel(req), id = (req.params as { id: string }).id;
     if (!d || !istKennung(id)) return reply.code(404).send();
-    const r = (await db.query('select b.bild from kern_bild b where b.id = $1 and exists (select 1 from o_skizzenstrich s where s.bild = $1::text and s.projekt = $2 and s.ziel = $3 and not s.geloescht)', [id, d.p, ziel(d)])).rows[0];
-    if (!r) return reply.code(404).send();
-    return reply.header('content-type', 'image/png').header('cache-control', 'no-store').header('x-content-type-options', 'nosniff').send(r.bild as Buffer);
+    return bildAufPlan(db, reply, id, d.p, ziel(d));
   });
 }

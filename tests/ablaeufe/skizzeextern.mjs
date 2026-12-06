@@ -57,6 +57,6 @@ ok((await gast.request.get(url)).status() >= 400 || !/Grundriss EG\.pdf/.test(aw
 await e.getByLabel('oder E-Mail / Name').fill('bauherrin@extern.de');
 await e.getByRole('button', { name: '✉ Per E-Mail einladen' }).click();
 const m = a.getByRole('dialog', { name: /senden/ }); await m.waitFor();
-ok(/bauherrin@extern\.de/.test(await m.innerText()) && /\/partner\//.test(await m.getByLabel('Text').inputValue()), 'Mail-Dialog: Adresse und Link');
+ok(/bauherrin@extern\.de/.test(await m.innerText()) && /\/partner\//.test(await m.getByLabel('Text', { exact: true }).inputValue()), 'Mail-Dialog: Adresse und Link');
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

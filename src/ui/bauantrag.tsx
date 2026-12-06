@@ -495,13 +495,7 @@ function VordruckWahl(p: Mitte): JSX.Element {
 
 /** Einen Vordruck ausgefüllt in einem neuen Fenster zeigen. */
 async function vordruckAnsehen(v: Zeile, W: Antragswerte, angaben: Record<string, string>, stempel: ReturnType<ReturnType<typeof vordruckWahl>['stempelVon']>) {
-  const fenster = window.open('', '_blank');
-  try {
-    const r = await fetch(`/api/vordruck/${v.id}/ausfuellen`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ werte: ausfuellen(felderVon(v), W, angaben, v.id).werte, stempel }) });
-    if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { fehler?: string }).fehler ?? 'Der Vordruck lässt sich nicht ausfüllen');
-    const url = URL.createObjectURL(await r.blob());
-    if (fenster) fenster.location.href = url; else window.open(url, '_blank');
-  } catch (e) { fenster?.close(); hinweis((e as Error).message, { art: 'fehler' }); }
+  await PDF_OEFFNEN(`/api/vordruck/${v.id}/ausfuellen`, { werte: ausfuellen(felderVon(v), W, angaben, v.id).werte, stempel }, 'Der Vordruck lässt sich nicht ausfüllen');
 }
 
 /** Schritt 5 wie bisher „Angaben der Vordrucke“: eine Liste für alle gewählten Vordrucke – jedes Feld einmal. Was die Behörde ausfüllt
@@ -613,7 +607,7 @@ function Verfahren(p: Mitte): JSX.Element {
   );
 }
 
-/** Prüfen: was vor dem Einreichen noch fehlt – je Schritt, mit Sprung dorthin. */
+/** Ein PDF vom Server in einem neuen Fenster zeigen (Fenster gleich öffnen, sonst blockt der Browser es); x-fehlt meldet, was fehlte. */
 const PDF_OEFFNEN = async (pfad: string, body: unknown, fehlerText: string) => {
   const fenster = window.open('', '_blank');
   try {

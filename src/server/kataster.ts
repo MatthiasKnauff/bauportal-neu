@@ -11,7 +11,7 @@ import { flurstueckeDerBaustelle, flurstueckeLesen, inNrw, katasterWerte, utm32,
 import { xmlLesen, type XmlKnoten } from '../kern/xml';
 import { alsBenutzer, type Db } from './db';
 import { Ablehnung } from './protokoll';
-import { ortSuchen } from './wetter';
+import { baustelleVon, ortSuchen } from './wetter';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { KACHEL, STUFEN, ausschnittLesen, stadtDienste, type StadtThema, ebene, infoBei, kachelAusschnitt, linksAus, getFeatureInfo, getMap, getMapBei, inNrwUtm, legendeAus, richtwerteLesen, type Ausschnitt, type Ebene, type Richtwert } from '../kern/grundstueckskarte';
 import { angabenZeilen, bildpunkte, druckAusschnitt, kartenQuellen, type KartenAuftrag, type KartenDruck } from '../kern/kartendruck';
@@ -169,8 +169,7 @@ function praediktor(d: Buffer, praed: number, breite: number, zeilen: number, pi
 /** Punkt der Baustelle in UTM 32 aus der Anschrift des Projekts (wie beim Wetter über OpenStreetMap). */
 async function baustelle(db: Db, wer: Parameters<typeof alsBenutzer>[1], projektId: string) {
   if (!KENNUNG.test(projektId)) throw new Ablehnung('Projekt fehlt');
-  const p = await alsBenutzer(db, wer, async (c) => (await c.query('select strasse, plz, ort from o_projekt where id = $1 and not geloescht', [projektId])).rows[0] as { strasse: string; plz: string; ort: string } | undefined);
-  if (!p) throw new Ablehnung('Das Projekt gibt es nicht');
+  const p = await baustelleVon(db, wer, projektId);
   if (!p.strasse || (!p.ort && !p.plz)) throw new Ablehnung('Am Projekt fehlt die Anschrift der Baustelle (Straße mit Hausnummer, PLZ, Ort)');
   const ort = await ortSuchen([p.strasse, [p.plz, p.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '), true);
   if (!inNrw(ort.lat, ort.lon)) throw new Ablehnung('Die Baustelle liegt nicht in Nordrhein-Westfalen – der Kataster kommt von Geobasis NRW');

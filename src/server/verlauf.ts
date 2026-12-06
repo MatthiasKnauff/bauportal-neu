@@ -1,9 +1,9 @@
 // Verlauf eines Eintrags: wer hat wann was geändert – aus dem Befehlsprotokoll, so weit der Benutzer es sehen darf.
 // Auf Wunsch mit den Einträgen, die an ihm hängen (z. B. Anwesende, Mängel und Fotos eines Tagesberichts).
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { KENNUNG } from '../kern/modell';
+import { KENNUNG, type ObjektModell } from '../kern/modell';
 import type { Modulregister } from '../kern/modul';
-import { alsBenutzer, spalte, tabelle, type Db } from './db';
+import { alsBenutzer, spalte, tabelle, type Db, type Verbindung } from './db';
 import { Ablehnung } from './protokoll';
 
 export interface Verlaufseintrag { seq: number; zeit: string; wer: string; objekt: string; art: string; objektId: string; werte: Record<string, unknown> | null; herkunft: string | null }
@@ -46,8 +46,17 @@ export function rueckschritte(befehle: { seq: number; objekt: string; art: strin
   return aus;
 }
 
+const alsEintrag = (r: Record<string, unknown>): Verlaufseintrag => ({ seq: Number(r.seq), zeit: (r.zeit as Date).toISOString(), wer: r.benutzer_name as string, objekt: r.objekt as string,
+  art: r.art as string, objektId: r.objekt_id as string, werte: r.werte as Record<string, unknown> | null, herkunft: (r.herkunft as string | null) ?? null });
+
 export function verlaufRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
   // Einträge, um die es geht: das Objekt und, was an ihm hängt (nur Verweise, die das Datenmodell wirklich hat)
+  /** Der Eintrag und, was an ihm hängt (z. B. die Zeilen eines Berichts) – deren Kennungen. */
+  const mitUnter = async (c: Verbindung, id: string, unter: { m?: ObjektModell; feld: string }[]) => {
+    const ids = [id];
+    for (const u of unter) ids.push(...(await c.query(`select id from ${tabelle(u.m!.name)} where ${spalte(u.feld)} = $1`, [id])).rows.map((r: { id: string }) => r.id));
+    return ids;
+  };
   const auswahl = (b: { objekt?: string; id?: string; unter?: { objekt?: string; feld?: string }[] }) => {
     const m = e.register.modell(String(b.objekt ?? ''));
     if (!m || !KENNUNG.test(b.id ?? '')) throw new Ablehnung('Was gezeigt werden soll, fehlt');
@@ -62,8 +71,7 @@ export function verlaufRouten(app: FastifyInstance, e: { db: Db; register: Modul
     const { unter } = auswahl(b);
     if (!Number.isInteger(b.bis)) throw new Ablehnung('Der Stand fehlt');
     return alsBenutzer(e.db, req.benutzer!, async (c) => {
-      const ids = [b.id!];
-      for (const u of unter) ids.push(...(await c.query(`select id from ${tabelle(u.m!.name)} where ${spalte(u.feld)} = $1`, [b.id])).rows.map((r) => r.id as string));
+      const ids = await mitUnter(c, b.id!, unter);
       const befehle = (await c.query('select seq, objekt, art, objekt_id, werte from kern_befehl where objekt_id = any($1) order by seq', [ids])).rows
         .map((r) => ({ seq: Number(r.seq), objekt: r.objekt as string, art: r.art as string, objekt_id: r.objekt_id as string, werte: r.werte as Record<string, unknown> | null }));
       return rueckschritte(befehle, b.bis!, (o) => e.register.modell(o)?.felder.map((f) => f.name), new Set(b.ohne ?? []));
@@ -75,16 +83,15 @@ export function verlaufRouten(app: FastifyInstance, e: { db: Db; register: Modul
     const m = e.register.modell(String((req.body as { objekt?: string } | null)?.objekt ?? ''));
     if (!m) throw new Ablehnung('Was gezeigt werden soll, fehlt');
     return alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query('select seq, zeit, benutzer_name, objekt, art, objekt_id, werte, herkunft from kern_befehl where objekt = $1 order by seq desc limit 300', [m.name])).rows
-      .map((r) => ({ seq: Number(r.seq), zeit: (r.zeit as Date).toISOString(), wer: r.benutzer_name as string, objekt: r.objekt as string, art: r.art as string, objektId: r.objekt_id as string, werte: r.werte, herkunft: r.herkunft })));
+      .map(alsEintrag));
   });
   app.post('/api/verlauf', { preHandler: e.nurAngemeldet }, async (req): Promise<Verlaufseintrag[]> => {
     const b = (req.body ?? {}) as { objekt?: string; id?: string; unter?: { objekt?: string; feld?: string }[] };
     const { unter } = auswahl(b);
     return alsBenutzer(e.db, req.benutzer!, async (c) => {
-      const ids = [b.id!];
-      for (const u of unter) ids.push(...(await c.query(`select id from ${tabelle(u.m!.name)} where ${spalte(u.feld)} = $1`, [b.id])).rows.map((r) => r.id as string));
+      const ids = await mitUnter(c, b.id!, unter);
       return (await c.query('select seq, zeit, benutzer_name, objekt, art, objekt_id, werte, herkunft from kern_befehl where objekt_id = any($1) order by seq desc limit 300', [ids])).rows
-        .map((r) => ({ seq: Number(r.seq), zeit: (r.zeit as Date).toISOString(), wer: r.benutzer_name as string, objekt: r.objekt as string, art: r.art as string, objektId: r.objekt_id as string, werte: r.werte, herkunft: r.herkunft }));
+        .map(alsEintrag);
     });
   });
 }

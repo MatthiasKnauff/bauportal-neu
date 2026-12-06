@@ -48,10 +48,16 @@ export function wetterlage(code: number, wind: number, temperatur: number): stri
   return code <= 1 ? 'sonnig' : 'bewoelkt';
 }
 
-export async function wetterFuer(db: Db, wer: Benutzer, projektId: string, datum: string, uhrzeit: string): Promise<{ wetter: string; temperatur: number; luftfeuchte: number; wind: number; niederschlag: number; ort: string }> {
-  if (!KENNUNG.test(projektId) || !/^\d{4}-\d{2}-\d{2}$/.test(datum)) throw new Ablehnung('Projekt und Datum fehlen');
+/** Anschrift der Baustelle eines Projekts, das die Person sehen darf (Wetter, Kataster). */
+export async function baustelleVon(db: Db, wer: Parameters<typeof alsBenutzer>[1], projektId: string): Promise<{ strasse: string; plz: string; ort: string }> {
   const p = await alsBenutzer(db, wer, async (c) => (await c.query('select strasse, plz, ort from o_projekt where id = $1 and not geloescht', [projektId])).rows[0] as { strasse: string; plz: string; ort: string } | undefined);
   if (!p) throw new Ablehnung('Das Projekt gibt es nicht');
+  return p;
+}
+
+export async function wetterFuer(db: Db, wer: Benutzer, projektId: string, datum: string, uhrzeit: string): Promise<{ wetter: string; temperatur: number; luftfeuchte: number; wind: number; niederschlag: number; ort: string }> {
+  if (!KENNUNG.test(projektId) || !/^\d{4}-\d{2}-\d{2}$/.test(datum)) throw new Ablehnung('Projekt und Datum fehlen');
+  const p = await baustelleVon(db, wer, projektId);
   const anschrift = [p.strasse, [p.plz, p.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   if (!p.ort && !p.plz) throw new Ablehnung('Am Projekt fehlt die Anschrift der Baustelle (Projekte → Baustelle: PLZ und Ort)');
   if (new Date(`${datum}T00:00:00Z`).getTime() > Date.now() + 14 * 86400000) throw new Ablehnung('Für dieses Datum gibt es noch kein Wetter');
