@@ -59,6 +59,7 @@ import { papierkorbRouten } from './papierkorb';
 import { schriftRouten } from './schriften';
 import { fotoRouten } from './foto';
 import { dateiabgleichRouten } from './dateiabgleich';
+import { ablageUmbenennenRouten } from './ablageumbenennen';
 import { dokumentRouten } from './dokument';
 import { aufbauRouten, type Langsam } from './aufbau';
 import { altdatenRouten } from './altdaten';
@@ -349,6 +350,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   fotoRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
   dokumentRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
   dateiabgleichRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
+  ablageUmbenennenRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
   aufbauRouten(app, { db, register, routen, langsam, nurAngemeldet });
   handbuchRouten(app, { db, register, version: e.version, routen, nurAngemeldet });
   prueferRouten(app, { db, register, routen, version: e.version, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });

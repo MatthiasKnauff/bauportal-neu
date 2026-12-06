@@ -96,6 +96,20 @@ function AblageRollen() {
     else ausfuehren({ objekt: 'ablageregel', art: 'anlegen', objektId: neueKennung(), werte: { rolle, ordner: '', fest: false, ...werte } }, 'Ablageordner einstellen');
   };
   const schreiben = () => darf('ablageregel', 'schreiben');
+  // heißt ein Ordner jetzt anders: fragen, ob der vorhandene Ordner in den Projekten mit umbenannt wird (Entscheidung 06.12.2026: jedes Mal fragen)
+  const [frage, setFrage] = createSignal<{ alt: string; neu: string; projekte: string[]; nurLesen: boolean; von: string; nach: string } | null>(null);
+  const ordnerSetzen = (r: { id: string; ordner: string }, wert: string) => {
+    const alt = String(regel(r.id)?.werte.ordner ?? '') || r.ordner, neu = wert || r.ordner;
+    setze(r.id, { ordner: wert });
+    if (alt !== neu) void ruf<{ projekte: string[]; nurLesen: boolean; von?: string; nach?: string }>('/api/ablage/rolle-umbenennen', { alt, neu })
+      .then((x) => { if (x.projekte.length) setFrage({ alt, neu, projekte: x.projekte, nurLesen: x.nurLesen, von: x.von ?? '', nach: x.nach ?? '' }); }, () => undefined);
+  };
+  const umbenennen = (f: { alt: string; neu: string }) => {
+    setFrage(null);
+    void ruf<{ umbenannt: number; fehler: string[] }>('/api/ablage/rolle-umbenennen', { ...f, los: true }).then(
+      (x) => hinweis(x.fehler.length ? `In ${x.umbenannt} Projekten umbenannt – nicht in: ${x.fehler.join(' · ')}` : `In ${x.umbenannt} Projekten umbenannt.`, x.fehler.length ? { art: 'fehler' } : undefined),
+      (e: Error) => hinweis(e.message, { art: 'fehler' }));
+  };
   return (
     <Kartenrahmen label="Ablage je Dokumentart" titel="Ablage je Dokumentart">
       <p class="still-text klein-text">Beim Ablegen wird der Ordner nur vorgeschlagen; eine andere Wahl merkt sich das Projekt. Leer: Vorschlag wie im Projektordner A481. „fest“: Es wird immer dieser Ordner genommen. Platzhalter: {'{projekt} {lv} {gewerk} {firma} {datum}'}.</p>
@@ -106,13 +120,23 @@ function AblageRollen() {
             <tr>
               <td>{r.titel}<small class="still-text">{arten(r.id).join(' · ')}</small></td>
               <td><input value={String(regel(r.id)?.werte.ordner ?? '')} placeholder={r.ordner} disabled={!schreiben()} aria-label={`Ordner für ${r.titel}`}
-                onChange={(e) => setze(r.id, { ordner: e.currentTarget.value.trim() })} /></td>
+                onChange={(e) => ordnerSetzen(r, e.currentTarget.value.trim())} /></td>
               <td><input type="checkbox" checked={regel(r.id)?.werte.fest === true} disabled={!schreiben()} aria-label={`${r.titel} fest`}
                 onChange={(e) => setze(r.id, { fest: e.currentTarget.checked })} /></td>
             </tr>
           )}</For>
         </tbody>
       </table>
+      <Show when={frage()}>{(f) => (
+        <Dialog titel="Ordner auch in den Projekten umbenennen?" onAbbrechen={() => setFrage(null)}
+          knoepfe={<><button type="button" class="knopf" onClick={() => setFrage(null)}>Nein, nur für neue Ablagen</button>
+            <button type="button" class="knopf haupt" disabled={f().nurLesen} onClick={() => umbenennen(f())}>In {f().projekte.length} {f().projekte.length === 1 ? 'Projekt' : 'Projekten'} umbenennen</button></>}>
+          <p>„{f().von}“ heißt jetzt „{f().nach}“. Den alten Ordner gibt es in {f().projekte.length === 1 ? 'diesem Projekt' : `diesen ${f().projekte.length} Projekten`}:</p>
+          <ul><For each={f().projekte.slice(0, 12)}>{(p) => <li>{p}</li>}</For></ul>
+          <Show when={f().projekte.length > 12}><p class="still-text">… und {f().projekte.length - 12} weitere</p></Show>
+          <p class="still-text klein-text">Die Dateien bleiben darin; Dokumente und Fotos im Bauportal folgen ihnen.</p>
+          <Show when={f().nurLesen}><p class="hinweis-kasten">Testserver: Die Ablage wird hier nur gelesen – umbenennen geht auf dem Produktivserver.</p></Show>
+        </Dialog>)}</Show>
     </Kartenrahmen>
   );
 }

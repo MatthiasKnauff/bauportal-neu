@@ -45,3 +45,24 @@ export const ordnerName = (t: string): string => (t ?? '').replace(/[<>:"/\\|?*\
 
 /** Ordner im Projektordner, in den Gelöschtes und ersetzte Fassungen wandern (30 Tage, wie bisher) */
 export const PAPIERKORB = '_Papierkorb';
+
+/** Der feste Teil eines Ordnermusters: die Ordner vor dem ersten mit Platzhalter („07 Rechnungen/{firma}“ → „07 Rechnungen“). */
+export const festerTeil = (muster: string): string => {
+  const t = muster.split('/').map((x) => x.trim()).filter(Boolean), i = t.findIndex((x) => x.includes('{'));
+  return (i < 0 ? t : t.slice(0, i)).join('/');
+};
+
+/** Platzhalter einsetzen, die für das ganze Projekt gelten (z. B. {projekt}) – die übrigen bleiben stehen. */
+export const projektEinsetzen = (muster: string, p: Platzhalter): string =>
+  muster.replace(PLATZ, (ganz, k: keyof Platzhalter) => (p[k] !== undefined ? p[k]!.replace(/[\\/:*?"<>|]+/g, '-') : ganz));
+
+/** Heißt ein Ablageordner jetzt anders (Verwaltung), lässt sich der vorhandene Ordner in einem Projekt umbenennen – nur wenn der feste
+ *  Teil (mit den Platzhaltern des Projekts) am selben Platz bleibt und nur sein letzter Ordner einen neuen Namen hat
+ *  (Entscheidung 06.12.2026: jedes Mal fragen). */
+export function ordnerUmbenennung(alt: string, neu: string, p: Platzhalter = {}): { von: string; name: string } | null {
+  const a = festerTeil(projektEinsetzen(alt, p)).split('/').filter(Boolean), n = festerTeil(projektEinsetzen(neu, p)).split('/').filter(Boolean);
+  if (!a.length || a.length !== n.length || a.join('/') === n.join('/')) return null;
+  if (a.slice(0, -1).join('/') !== n.slice(0, -1).join('/')) return null;
+  const name = n[n.length - 1]!;
+  return /[\\:*?"<>|]/.test(name) ? null : { von: a.join('/'), name };
+}

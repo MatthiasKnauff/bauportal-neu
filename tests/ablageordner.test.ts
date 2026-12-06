@@ -1,0 +1,19 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { festerTeil, ordnerUmbenennung, projektEinsetzen } from '../src/kern/ablageordner';
+
+
+test('Ablageordner umbenannt: der vorhandene Ordner in den Projekten lässt sich mitnehmen', () => {
+  assert.equal(festerTeil('07 Rechnungen/{firma}/{datum}'), '07 Rechnungen');
+  assert.equal(festerTeil('{lv}/Angebote'), '');
+  assert.deepEqual(ordnerUmbenennung('07 Rechnungen/{firma}', '07 Abrechnung/{firma}'), { von: '07 Rechnungen', name: '07 Abrechnung' });
+  assert.deepEqual(ordnerUmbenennung('05 Ausschreibung/Angebote', '05 Ausschreibung/Angebote eingegangen'), { von: '05 Ausschreibung/Angebote', name: 'Angebote eingegangen' });
+  assert.equal(ordnerUmbenennung('05 Ausschreibung/Angebote', '06 Vergabe/Angebote'), null, 'anderer Platz: nur künftig');
+  assert.equal(ordnerUmbenennung('07 Rechnungen', '07 Rechnungen/{firma}'), null, 'gleicher fester Teil');
+  assert.equal(ordnerUmbenennung('{lv}', '{lv} neu'), null, 'ohne festen Teil');
+  assert.equal(ordnerUmbenennung('A', 'B:C'), null, 'unzulässiger Name');
+  // Platzhalter des Projekts (wie ab Werk: „{projekt} 5. Protokolle“)
+  assert.equal(projektEinsetzen('{projekt} 4. Durchführung/{firma}', { projekt: 'A481' }), 'A481 4. Durchführung/{firma}');
+  assert.deepEqual(ordnerUmbenennung('{projekt} 5. Protokolle', '{projekt} 5. Besprechungen', { projekt: 'A481' }), { von: 'A481 5. Protokolle', name: 'A481 5. Besprechungen' });
+  assert.equal(ordnerUmbenennung('{projekt} 5. Protokolle', '{projekt} 5. Besprechungen'), null, 'ohne Projektnummer: kein fester Teil');
+});
