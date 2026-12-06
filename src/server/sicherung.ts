@@ -93,6 +93,9 @@ export async function aussen(db: Db, umgebung: string, wie: 'lesen' | 'neu' | 'i
     } catch (err) { fehler = `Der Dateidienst antwortet nicht (${(err as Error).message})`; }
     w = fehler ? { ...vorher, fehler } : { name: neueste.name, zeit: new Date().toISOString(), fehler: '' };
   }
+  // wie bisher: eine Anleitung für den Ernstfall liegt daneben (einmal; wer sie dort ändert, behält seine Fassung)
+  if (!w.fehler && !(await namenDort(zl, zl.ordner).catch(() => [LIESMICH])).includes(LIESMICH))
+    await dienst('/schreiben', { zugang: zl.z, pfad: zl.ordner, name: LIESMICH, inhalt: Buffer.from(liesmich(zl.behalten), 'utf8').toString('base64') }).catch((err) => console.error('Datensicherung: LIESMICH nicht abgelegt:', (err as Error).message));
   // dazu die Dateien, die nur im Bauportal liegen – auch zwischen zwei Sicherungen
   try { await originaleAblegen(zl); if (w.fehler.startsWith(DATEIEN_FEHLER)) w = { ...w, fehler: '' }; }
   catch (err) { w = { ...w, fehler: w.fehler || `${DATEIEN_FEHLER}: ${(err as Error).message}` }; }
@@ -100,6 +103,23 @@ export async function aussen(db: Db, umgebung: string, wie: 'lesen' | 'neu' | 'i
   return { an: true, ...w, ziel: zl.text, testserver };
 }
 const DATEIEN_FEHLER = 'Dateien des Bauportals nicht abgelegt';
+const LIESMICH = 'LIESMICH.txt';
+const liesmich = (behalten: number) => `Bauportal – Datensicherung außer Haus\r
+=====================================\r
+\r
+bauportal-JJJJMMTT-hhmmss-….dump   Momentaufnahmen der Datenbank (pg_dump, Format „custom“), die letzten ${behalten}\r
+${DATEIEN}/          Dateien, die nur im Bauportal liegen (Projekte ohne Ordner auf dem Dateiserver), je Projekt\r
+\r
+Fotos, Pläne und Dokumente in den Projektordnern liegen auf dem Dateiserver selbst und sind hier nicht dabei.\r
+\r
+Nach einem Ausfall des Servers:\r
+1. Bauportal neu installieren und als Administrator:in anmelden.\r
+2. Verwaltung → Ablage: Zugang zum Dateiserver eintragen.\r
+3. Verwaltung → Datensicherung → Außer Haus: dieses Ziel eintragen und einschalten (Kennwort der eigenen Freigabe, falls eine).\r
+4. „Sicherungen außer Haus“ aufklappen und die gewünschte „Zurückspielen …“. Das Bauportal startet danach neu\r
+   und holt die Dateien aus „${DATEIEN}“ von selbst zurück.\r
+Ohne Bauportal: pg_restore --clean --if-exists --no-owner -d <Datenbank> <Datei>.dump\r
+`;
 
 // Dateien, die nur im Bauportal liegen (Projekte ohne Ordner auf dem Dateiserver, Daten-Volume „originale“) – wie bisher der Dateispeicher:
 // außer Haus gespiegelt (nur dazu, nie gelöscht; die Namen sind eindeutig) und nach einem Ausfall oder Zurückspielen von dort zurückgeholt.

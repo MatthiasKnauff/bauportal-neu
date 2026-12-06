@@ -25,6 +25,7 @@ a = await ruf('/api/sicherung/aussen', {});
 ok(a.status === 200 && a.d.name === name && !a.d.fehler, 'abgelegt: ' + (a.d.fehler || a.d.name));
 const dort = `${SMB}/_Bauportal Datensicherung/${name}`;
 ok(existsSync(dort) && readFileSync(dort).length === 300_005, 'liegt vollständig auf dem Dateiserver');
+ok(/Nach einem Ausfall/.test(readFileSync(`${SMB}/_Bauportal Datensicherung/LIESMICH.txt`, 'utf8')), 'Anleitung für den Ernstfall liegt daneben');
 // eigene Freigabe mit falschem Kennwort: klare Auskunft, nichts kaputt
 await bef({ objekt: 'sicherungsziel', art: 'aendern', objektId: '00000000-0000-4000-8000-00000005c4e1', werte: { freigabe: '\\\\127.0.0.1:4456\\projekte', benutzer: 'bauportal', ordner: 'NAS/Sicherung' } });
 await ruf('/api/sicherung/kennwort', { kennwort: 'falsch' });
