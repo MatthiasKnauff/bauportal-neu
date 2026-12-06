@@ -4,7 +4,7 @@ import { For, Show, createResource, createSignal, onCleanup, type JSX } from 'so
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import { Dialog } from './baukasten/dialog';
 import { ruf, rufOhneUhr } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 
 export interface HandyVorgang { vorgang: string; qr: string; adresse: string }
 
@@ -102,8 +102,8 @@ export function HandyGeraete(p: { benutzer?: string; einrichten?: boolean }): JS
   const [qr, setQr] = createSignal<HandyVorgang | null>(null);
   // verbundene PDF-Editoren (server/pdfeditor.ts) – gleiche Liste, Trennen statt Sperren
   const [editoren, { refetch: editorenNeu }] = createResource(() => p.benutzer ?? '', (b) => ruf<Geraet[]>(`/api/pdfeditor/geraete${b ? `?benutzer=${encodeURIComponent(b)}` : ''}`));
-  const trennen = async (g: Geraet) => { await ruf('/api/pdfeditor/geraet/trennen', { id: g.id }).then(() => { hinweis('Bauportal PDF-Editor getrennt.'); void editorenNeu(); }, (e: Error) => hinweis(e.message, { art: 'fehler' })); };
-  const sperren = async (g: Geraet) => { await ruf('/api/handy/geraet/sperren', { id: g.id, gesperrt: !g.gesperrt }).then(() => { hinweis(g.gesperrt ? 'Gerät wieder freigegeben.' : 'Gerät gesperrt – gemerkte PCs fragen wieder nach dem Handy.'); void refetch(); }, (e: Error) => hinweis(e.message, { art: 'fehler' })); };
+  const trennen = async (g: Geraet) => { await ruf('/api/pdfeditor/geraet/trennen', { id: g.id }).then(() => { hinweis('Bauportal PDF-Editor getrennt.'); void editorenNeu(); }, fehlerMelden); };
+  const sperren = async (g: Geraet) => { await ruf('/api/handy/geraet/sperren', { id: g.id, gesperrt: !g.gesperrt }).then(() => { hinweis(g.gesperrt ? 'Gerät wieder freigegeben.' : 'Gerät gesperrt – gemerkte PCs fragen wieder nach dem Handy.'); void refetch(); }, fehlerMelden); };
   return (
     <div class="handy-geraete">
       <h3>Handy-Anmeldung</h3>
@@ -117,7 +117,7 @@ export function HandyGeraete(p: { benutzer?: string; einrichten?: boolean }): JS
         <ul class="handy-liste"><For each={editoren()}>{(g) => <li><span><b>{g.name}</b> <small class="still-text">verbunden {tag(g.angelegt)} · zuletzt {tag(g.zuletzt)}</small></span>
           <button type="button" class="knopf klein gefahr" onClick={() => void trennen(g)}>Trennen</button></li>}</For></ul>
       </Show>
-      <Show when={p.einrichten}><button type="button" class="knopf" onClick={() => void ruf<HandyVorgang>('/api/handy/einrichten', {}).then(setQr, (e: Error) => hinweis(e.message, { art: 'fehler' }))}>📱 Handy einrichten …</button></Show>
+      <Show when={p.einrichten}><button type="button" class="knopf" onClick={() => void ruf<HandyVorgang>('/api/handy/einrichten', {}).then(setQr, fehlerMelden)}>📱 Handy einrichten …</button></Show>
       <Show when={qr()} keyed>{(v) => (
         <Dialog titel="Handy einrichten" breite={560} onAbbrechen={() => setQr(null)} knoepfe={<button type="button" class="knopf" onClick={() => setQr(null)}>Schließen</button>}>
           <QrWarten v={v} pfad="/api/handy/einrichten" onFertig={() => { setQr(null); hinweis('Handy eingerichtet.'); void refetch(); }}

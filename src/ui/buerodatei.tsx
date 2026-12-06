@@ -5,7 +5,7 @@ import { Show, createSignal, type JSX } from 'solid-js';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { sicht } from './unterbau/abgleich';
 import { darf, ruf } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 
 const RAND = { breite: 900, hoehe: 360 };   // größer braucht der Briefkopf nicht
 
@@ -51,7 +51,7 @@ export function BueroDatei(p: { name: 'logo' | 'briefbogen' }) {
     } catch (e) { hinweis(`${a.titel} nicht übernommen: ${(e as Error).message}`, { art: 'fehler' }); }
     finally { setLaeuft(false); eingabe.value = ''; }
   };
-  const weg = async () => { try { await ruf(`/api/buero/datei/${p.name}/weg`, {}); } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); } };
+  const weg = async () => { try { await ruf(`/api/buero/datei/${p.name}/weg`, {}); } catch (e) { fehlerMelden(e); } };
   return (
     <fieldset class="buero-datei" classList={{ [`buero-${p.name}`]: true }}><legend>{a.titel}</legend>
       <div class="buero-datei-feld">

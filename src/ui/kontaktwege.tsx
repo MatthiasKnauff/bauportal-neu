@@ -7,7 +7,7 @@ import type { Zeile } from '../kern/befehl';
 import { gilt, type Feld } from '../kern/modell';
 import { ausfuehren, gemerkt, lebende, rueckgaengig, sicht } from './unterbau/abgleich';
 import { darf, modell, neueKennung, ruf } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { Dialog } from './baukasten/dialog';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { FeldEingabe } from './baukasten/feld';
@@ -75,7 +75,7 @@ function NetzSuche(p: { kontakt: Zeile }) {
   const suchen = async () => {
     setLaeuft(true);
     try { setListe((await ruf<{ vorschlaege: Record<string, string>[] }>('/api/kontakt/netz', { name: p.kontakt.werte.name, ort: p.kontakt.werte.ort || sicht.buero?.[BUERO_ID]?.werte.ort || '' })).vorschlaege); }
-    catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
+    catch (e) { fehlerMelden(e); }
     finally { setLaeuft(false); }
   };
   const neu = (v: Record<string, string>) => Object.fromEntries(NETZ_FELDER.filter((f) => v[f] && !String(p.kontakt.werte[f] ?? '').trim()).map((f) => [f, v[f]!]));

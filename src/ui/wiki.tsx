@@ -14,7 +14,7 @@ import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { datumText as tag, heuteIso } from '../kern/datum';
 import { ordnerName } from '../kern/ablageordner';
-import { AlleDateien } from './dateien';
+import { AlleDateien, ordnerFestlegen } from './dateien';
 import { Rahmen } from './baukasten/rahmen';
 import { appOeffnen } from './sprung';
 import { Mittetext } from './baukasten/leereseite';
@@ -43,11 +43,7 @@ const wikiOrdner = (z: Zeile) => String(z.werte.ordner || ordnerName(String(z.we
 const [wikiOffen, setWikiOffen] = createSignal<Zeile | null>(null);
 function wikiDateienOeffnen(z: Zeile) {
   // der Ordner bleibt fest, sobald die Dateien das erste Mal geöffnet werden – eindeutig unter den Einträgen
-  if (!z.werte.ordner && darf('wiki_eintrag', 'schreiben')) {
-    const basis = wikiOrdner(z), belegt = new Set(lebende('wiki_eintrag').filter((x) => x.id !== z.id).map((x) => String(x.werte.ordner ?? '').toLowerCase()));
-    let o = basis; for (let n = 2; belegt.has(o.toLowerCase()); n++) o = `${basis} (${n})`;
-    ausfuehren({ objekt: 'wiki_eintrag', art: 'aendern', objektId: z.id, werte: { ordner: o } }, `Ordner des Wiki-Eintrags „${o}“`);
-  }
+  ordnerFestlegen('wiki_eintrag', z, wikiOrdner(z), 'des Wiki-Eintrags');
   setWikiOffen(z); appOeffnen('wiki', 'dateien');
 }
 export const WikiDateien = () => (

@@ -8,7 +8,7 @@ import { tagname } from '../module/bauzeitenplan/kalender';
 import { Detailkarte } from './baukasten/detailkarte';
 import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
 import { ich, modell, neueKennung, ruf } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { nummerUndName } from '../kern/werttext';
 
 const projektName = (id: string) => nummerUndName(sicht.projekt?.[id]?.werte) || 'Projekt';
@@ -20,11 +20,11 @@ export function VorOrtErkennen() {
   const besuche = createMemo(() => lebende('vorort_besuch').filter((z) => z.werte.benutzer === ich().id).sort((a, b) => String(b.werte.tag).localeCompare(String(a.werte.tag))).slice(0, 10));
   const einrichten = () => ausfuehren({ objekt: 'vorort_einstellung', art: 'anlegen', objektId: neueKennung(), werte: { benutzer: ich().id, ...VORORT_AB_WERK } }, 'Vor Ort erkennen eingerichtet');
   const kopieren = (t: string) => void navigator.clipboard.writeText(t).then(() => hinweis('Adresse kopiert.'), () => hinweis('Kopieren ging nicht – bitte markieren und kopieren.', { art: 'fehler' }));
-  const neu = () => void ruf<{ schluessel: string }>('/api/vorort/neu', {}).then((r) => { mutate(r); hinweis('Neuer Schlüssel – die alte Adresse gilt nicht mehr. Im Kurzbefehl die neue eintragen.'); }, (e: Error) => hinweis(e.message, { art: 'fehler' }));
+  const neu = () => void ruf<{ schluessel: string }>('/api/vorort/neu', {}).then((r) => { mutate(r); hinweis('Neuer Schlüssel – die alte Adresse gilt nicht mehr. Im Kurzbefehl die neue eintragen.'); }, fehlerMelden);
   const testen = () => {
     if (!navigator.geolocation) { hinweis('Dieses Gerät gibt keinen Standort heraus.', { art: 'fehler' }); return; }
     navigator.geolocation.getCurrentPosition(
-      (p) => void fetch(`${adresse()}${p.coords.latitude}&lon=${p.coords.longitude}`).then((r) => r.text()).then((t) => hinweis(t), (e: Error) => hinweis(e.message, { art: 'fehler' })),
+      (p) => void fetch(`${adresse()}${p.coords.latitude}&lon=${p.coords.longitude}`).then((r) => r.text()).then((t) => hinweis(t), fehlerMelden),
       () => hinweis('Kein Standort – bitte den Zugriff erlauben.', { art: 'fehler' }), { enableHighAccuracy: true, timeout: 15000 });
   };
   return (

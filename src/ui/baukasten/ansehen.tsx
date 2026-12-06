@@ -7,7 +7,7 @@ import { Zeichen } from './zeichen';
 import { Dialog } from './dialog';
 import { darf, ruf, zustand } from '../unterbau/api';
 import { base64 } from './dateiwahl';
-import { hinweis } from '../unterbau/meldungen';
+import { hinweis, fehlerMelden } from '../unterbau/meldungen';
 import { angeheftet } from '../../kern/skizze';
 import { Skizzenwerkzeug, WERKZEUG_AB_WERK, auswahl, gemeinsam, nachStrich, pdfMitSkizze, Skizzenebene, strichSpeichern, striche, zeigerAlsStriche, type Dabei, type Zeiger } from './skizze';
 import { herunterladen } from './herunterladen';
@@ -90,7 +90,7 @@ export function Ansehen() {
       const neu = await pdfMitSkizze(new Uint8Array(await b.arrayBuffer()), aufDatei());
       const r = await ruf<{ pfad: string }>('/api/ablage/kommentiert', { projekt: s.projekt, pfad: planPfad(), inhalt: await base64(new Blob([neu as BlobPart])) });
       hinweis(`Neben den Plan gelegt: ${r.pfad}`);
-    } catch (err) { hinweis((err as Error).message, { art: 'fehler' }); }
+    } catch (err) { fehlerMelden(err); }
     finally { setLaeuft(false); }
   };
   return (

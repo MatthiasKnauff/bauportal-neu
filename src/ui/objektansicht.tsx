@@ -27,7 +27,7 @@ import { Detailkarte, NeuFenster, inEigenemFenster, loesche, feldAendern } from 
 import { anzeige, excelWert } from './baukasten/feld';
 import { AppUmgebung, Rahmen, type RahmenSteuer } from './baukasten/rahmen';
 import { Tabelle, sortieren, type ExcelBedienung, type Sortierung, type TabellenSteuer } from './baukasten/tabelle';
-import { wertAusText } from '../kern/werttext';
+import { wertAusText, vergleich } from '../kern/werttext';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Kacheln, Standardkarte } from './baukasten/kacheln';
 import { Auswahlleiste, auswahlAnlegen, auswahlMenue, type AuswahlBefehl } from './baukasten/auswahl';
@@ -40,7 +40,6 @@ import { handy } from './unterbau/geraet';
 import { heuteIso } from '../kern/datum';
 import { holenText, merken, merkenText } from './unterbau/speicher';
 
-const vergleich = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
 const TRENNER = '\u0001';
 
 export function ObjektAnsicht(p: {

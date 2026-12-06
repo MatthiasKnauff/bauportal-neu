@@ -24,7 +24,7 @@ import { DOKUMENTE, type Gelesen } from './dateilesen';
 import { dokumenteAblegen } from './dokumentablage';
 import { ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgleich';
 import { modell, neueKennung, ruf } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { spaltenZiehbar } from './baukasten/spalten';
 
 const [offen, setOffen] = createSignal<{ projekt: string; lv: string | null } | null>(null);
@@ -45,7 +45,7 @@ export async function lesen(f: File): Promise<Quelle | null> {
   if (/\.xml$/i.test(f.name)) return e ? { name: f.name, r: e, titel: [], text: e.firma, erechnung: true } : null;
   let g: (Gelesen & { zeilen: LeseZeile[] }) | null = null;
   try { g = await ruf<Gelesen & { zeilen: LeseZeile[] }>('/api/datei/lv', { name: f.name, inhalt: await base64(f) }); }
-  catch (err) { if (!e) { hinweis((err as Error).message, { art: 'fehler' }); return null; } }
+  catch (err) { if (!e) { fehlerMelden(err); return null; } }
   const d = g ? rechnungAusDatei(g.zeilen, g.vorschlag) : null;
   // E-Rechnung: Zahlen aus den Daten der Firma, die Stellen aus dem Text daneben
   return { name: f.name, r: e ?? d!.r, titel: d?.titel ?? [], auslese: d?.auslese, datei: f, text: (g?.zeilen ?? []).filter((z) => z.seite <= 1).map((z) => z.text).join('\n'), erechnung: !!e };
@@ -76,7 +76,7 @@ function Fenster(p: { projekt: string; lv: string | null; onZu: () => void }) {
     const zeilen = z.filter((x) => x.art !== 'titel').map((x) => ({ oz: x.oz, kurztext: x.kurztext, menge: x.menge, einheit: x.einheit, ep: x.ep, gp: x.menge != null && x.ep != null ? Math.round(x.menge * x.ep * 100) / 100 : null }));
     const titel = z.filter((x) => x.art === 'titel').map((x): Vorschlag => ({ art: 'titel', oz: x.oz, kurztext: x.kurztext, langtext: '', menge: null, einheit: '', ep: null, gp: null, zeilen: [] }));
     geladen({ name: d, r: { nummer: '', datum: '', firma: '', netto: Math.round(zeilen.reduce((s, x) => s + (x.gp ?? 0), 0) * 100) / 100, ust: null, brutto: null, zahlbetrag: null, zeilen, abzuege: [] }, titel, text: '', erechnung: false });
-  } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); } });
+  } catch (e) { fehlerMelden(e); } });
 
   const lvNeu = () => lv() === NEU;
   const auftrag = () => (lv() && !lvNeu() ? auftragVon(lv()) : undefined);

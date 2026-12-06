@@ -18,7 +18,7 @@ import { darf, ich, modell, neueKennung, ruf } from './unterbau/api';
 import { protokollSuchen, type Fund } from '../module/ava/protokollsuche';
 import { aktuelleVersion, planDerVersion } from './plandaten';
 import { springeZu } from './sprung';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { druckOeffnen, unterschreibenOeffnen } from './druck';
 import { dateiZeigen } from './baukasten/ansehen';
 import { dokumenteAblegen } from './dokumentablage';
@@ -197,11 +197,11 @@ function PapierZeile(p: { z: Zeile }) {
     const bieter = String(sicht.kontakt?.[String(a?.werte.bieter ?? '')]?.werte.name ?? p.z.werte.bieter ?? '');
     const gewerk = String(sicht.gewerk?.[String(l?.werte.gewerk ?? '')]?.werte.name ?? l?.werte.name ?? '');
     try { setFunde(protokollSuchen((await ruf<{ dateien: { pfad: string; geaendert: string }[] }>(`/api/ablage/alle?projekt=${projekt()}`)).dateien, bieter, gewerk)); }
-    catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
+    catch (e) { fehlerMelden(e); }
   };
   const zuordnen = async (f: Fund) => {
     try { await ruf('/api/dokument/verweis', { id: neueKennung(), projekt: projekt(), pfad: f.pfad, art: 'Protokoll', bezug_objekt: 'besprechung', bezug: p.z.id }); setFunde(null); hinweis(`„${f.name}“ gehört jetzt zum Protokoll.`); }
-    catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
+    catch (e) { fehlerMelden(e); }
   };
   return <div class="bsp-zeile"><span class="still-text klein-text">Auf Papier: Blanko für die Baustelle, ausgefülltes Blatt zurück ins Bauportal.</span>
     <span class="reihe"><button type="button" class="knopf klein" onClick={() => druckOeffnen('ava.besprechung_blanko', p.z.id)}>Blanko drucken</button>

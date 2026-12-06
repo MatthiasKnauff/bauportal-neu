@@ -14,9 +14,9 @@ import { Readable } from 'node:stream';
 import { nurAdmin, pruefeBereich } from './bereich';
 import { Ablehnung } from './protokoll';
 import type { Db } from './db';
-import { Dienstfehler, dienst, geheimnisLesen, geheimnisSetzen, zugang, type Zugang } from './ablage';
+import { Dienstfehler, dienst, geheimnisLesen, geheimnisSetzen, kennwortAus, zugang, type Zugang } from './ablage';
 import { SICHERUNGSZIEL_ID } from '../module/verwaltung/beipackzettel';
-import { Eingabefehler, KENNUNG } from '../kern/modell';
+import { KENNUNG } from '../kern/modell';
 
 export const ORDNER = () => join(process.env.DATEN_PFAD ?? '/data', 'sicherung');
 /** auto: nachts · manuell: „Jetzt sichern“ · vor: vor dem Zurückspielen (wie bisher „vor-wiederherstellung“, die letzten 10 bleiben) */
@@ -215,9 +215,7 @@ export function sicherungRouten(app: FastifyInstance, e: { db: Db; umgebung: str
   });
   app.post('/api/sicherung/kennwort', { preHandler: e.nurAngemeldet }, async (req) => {
     await pruefeBereich(db, req, 'zugaenge', 'schreiben');
-    const k = (req.body as { kennwort?: unknown } | null)?.kennwort;
-    if (typeof k !== 'string' || !k) throw new Eingabefehler({ kennwort: 'Bitte das Kennwort eintragen' });
-    await geheimnisSetzen(db, 'sicherungsziel.kennwort', k);
+    await geheimnisSetzen(db, 'sicherungsziel.kennwort', kennwortAus(req.body));
     return { ok: true };
   });
 

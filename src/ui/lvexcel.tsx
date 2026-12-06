@@ -11,7 +11,7 @@ import { Dialog } from './baukasten/dialog';
 import { herunterladen } from './baukasten/herunterladen';
 import { ausfuehrenMehrere, lebende } from './unterbau/abgleich';
 import { neueKennung } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { nummerUndName } from '../kern/werttext';
 
 const lvName = (lv: Zeile) => nummerUndName(lv.werte) || 'LV';
@@ -28,7 +28,7 @@ export async function lvExcelDatei(lv: Zeile, d: File): Promise<void> {
 }
 /** Eine Tabelle (Excel, CSV – oder der Vorschlag aus einem Dokument, ui/lvausdatei) ins LV: erst zeigen, was kommt, dann übernehmen. */
 export function lvTabelleEinlesen(lv: Zeile, datei: string, zeilen: string[][], nachher?: () => void): void {   // nachher: nach dem Übernehmen (z. B. die Datei ablegen)
-  try { setEinlesen({ lv, datei, e: lvAusTabelle(zeilen, positionen(lv.id)), nachher }); } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
+  try { setEinlesen({ lv, datei, e: lvAusTabelle(zeilen, positionen(lv.id)), nachher }); } catch (e) { fehlerMelden(e); }
 }
 
 export function LvExcelFenster(): JSX.Element {

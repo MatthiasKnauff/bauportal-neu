@@ -12,7 +12,7 @@ import { zeigeMenue } from './baukasten/kontextmenue';
 import { darf, darfBereich, neueKennung, ruf, zustand } from './unterbau/api';
 import { handyleistePlaetze } from './unterbau/geraet';
 import { designAus, meineDarstellungSetzen, meineWahl, schriftenNeu } from './unterbau/design';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import type { Zeile } from '../kern/befehl';
 
 const STANDARD_HELL: Record<string, string> = { akzent: '#1d4ed8', grund: '#f6f6f3', flaeche: '#fff', still: '#f1f1ed', text: '#1c1c1a' };
@@ -69,7 +69,7 @@ export function Darstellungsseite() {
   const [laeuft, setLaeuft] = createSignal(false);
   const uebernehmen = async () => {
     let d;
-    try { d = themeLesen(css()); } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); return; }
+    try { d = themeLesen(css()); } catch (e) { fehlerMelden(e); return; }
     const n = name().trim() || `Design ${designs().length + 1}`;
     setLaeuft(true);
     try {
@@ -84,7 +84,7 @@ export function Darstellungsseite() {
       ausfuehren({ objekt: 'design', art: 'anlegen', objektId: id, werte: { name: n, hell: JSON.stringify(d.hell), dunkel: JSON.stringify(d.dunkel), quelle: 'eingefügt' } }, `Design „${n}“ einfügen`);
       setzen({ design: id }, `Design „${n}“ wählen`);
       setEinfuegen(false); setCss(''); setName('');
-    } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); } finally { setLaeuft(false); }
+    } catch (e) { fehlerMelden(e); } finally { setLaeuft(false); }
   };
   // Karte wie im bisherigen Bauportal: Hintergrund, darauf eine Karte mit zwei Schriftzeilen, daneben der Akzent
   const karte = (id: string, titel: string, satz: Record<string, string>, beschreibung = '') => {

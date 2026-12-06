@@ -10,7 +10,7 @@ import { ImapFlow } from 'imapflow';
 import { Eingabefehler, type Werte, istKennung } from '../kern/modell';
 import type { Modulregister } from '../kern/modul';
 import { MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
-import { geheimnisLesen, geheimnisSetzen } from './ablage';
+import { geheimnisLesen, geheimnisSetzen, kennwortAus } from './ablage';
 import { SYSTEM, type Db } from './db';
 import { pruefeBereich } from './bereich';
 import { werteAus } from './druck';
@@ -197,9 +197,7 @@ export function postfachRouten(app_: FastifyInstance, e: { db: Db; register: Mod
   });
   app_.post('/api/postfach/kennwort', { preHandler: e.nurAngemeldet }, async (req) => {
     const pf = pfAus(req.body); await darfEinrichten(db, req, pf, true);
-    const k = (req.body as { kennwort?: unknown }).kennwort;
-    if (typeof k !== 'string' || !k) throw new Eingabefehler({ kennwort: 'Bitte das Kennwort eintragen' });
-    await geheimnisSetzen(db, geheim(pf, 'kennwort'), k);
+    await geheimnisSetzen(db, geheim(pf, 'kennwort'), kennwortAus(req.body));
     return { ok: true };
   });
   app_.post('/api/postfach/app-geheimnis', { preHandler: e.nurAngemeldet }, async (req) => {

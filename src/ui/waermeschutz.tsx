@@ -6,7 +6,7 @@ import type { Zeile } from '../kern/befehl';
 import type { Wert, Werte } from '../kern/modell';
 import { heuteIso } from '../kern/datum';
 import { neuesBauteil } from '../module/waermeschutz/beipackzettel';
-import { bauantragEingereicht, grenzen, grundlagen, typTitel, zehnProzent, zeilen, type Daten, type Zeile as WsZeile } from '../module/waermeschutz/nachweis';
+import { bauantragEingereicht, de, grenzen, grundlagen, typTitel, zehnProzent, zeilen, type Daten, type Zeile as WsZeile } from '../module/waermeschutz/nachweis';
 import { fassung, ohneSchichten, sollVon, typVonArt } from '../module/waermeschutz/regeln';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
@@ -23,7 +23,6 @@ import { appOeffnen } from './sprung';
 import { modellBauteile, modellVersion } from './lvquelle';
 import type { Anpassung, Mitte } from './baukasten/anpassung';
 
-const de = (v: number | null | undefined, n = 2) => (v == null || !Number.isFinite(v) ? '–' : v.toLocaleString('de-DE', { minimumFractionDigits: n, maximumFractionDigits: n }));
 const feld = (objekt: string, name: string) => modell(objekt).felder.find((f) => f.name === name)!;
 const KLASSE = ['gut', 'gut', 'warn', 'gefahr', 'gefahr'] as const;
 

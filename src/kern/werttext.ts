@@ -72,6 +72,8 @@ export const rund2 = (x: number): number => Math.round(x * 100) / 100;
 /** Kennungen aus einem Feld „a,b,c“ (Mehrfachauswahl, Personen, Teams) */
 export const kennungen = (x: unknown): string[] => String(x ?? '').split(',').filter(Boolean);
 /** ein Wert als Text ohne Rand – leer bei null/undefined */
+/** Sortieren wie in allen Tabellen und Filtern: deutsch, Zahlen als Zahlen („Pos 2“ vor „Pos 10“), Groß/klein und Akzente gleich */
+export const vergleich = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
 /** „A528 Neubau Müller“: Nummer und Name eines Projekts, LVs, Kontakts … – was fehlt, fällt weg */
 export const nummerUndName = (w: { nummer?: unknown; name?: unknown } | null | undefined): string => [w?.nummer, w?.name].filter(Boolean).join(' ');
 export const textVon = (w: unknown): string => (w == null ? '' : String(w)).trim();

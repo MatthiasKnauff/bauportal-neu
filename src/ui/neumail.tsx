@@ -14,7 +14,7 @@ import { pngSenden } from './baukasten/unterschrift';
 import { verkleinern } from './buerodatei';
 import { ausfuehren, sicht } from './unterbau/abgleich';
 import { ich, neueKennung, ruf, zustand } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { datumText as datum } from '../kern/datum';
 
 const GROESSE = 400 * 1024;   // wie der Baustein Bild (server/bild.ts)
@@ -60,12 +60,12 @@ export function NeuigkeitenMail() {
   const bild = async (datei: File | undefined) => {
     const x = m(); if (!datei || !x) return;
     if (!/^image\//.test(datei.type)) { hinweis('Bitte ein Bild wählen (PNG, JPG oder WebP).', { art: 'fehler' }); return; }
-    try { aendern(x.k, { bild: await bildAblegen(datei) }, 'Bild einfügen'); } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
+    try { aendern(x.k, { bild: await bildAblegen(datei) }, 'Bild einfügen'); } catch (e) { fehlerMelden(e); }
   };
   const senden = async (test: boolean) => {
     const e = entwurf(); if (!e) return;
     try { const r = await ruf<{ an: string }>('/api/rundmail/senden', { id: e.id, test }); hinweis(test ? `Test an ${r.an} – steht im Postausgang.` : `An ${r.an} – steht im Postausgang und geht gleich hinaus.`); }
-    catch (err) { hinweis((err as Error).message, { art: 'fehler' }); }
+    catch (err) { fehlerMelden(err); }
   };
 
   const links = () => (

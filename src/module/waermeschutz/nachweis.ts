@@ -54,7 +54,8 @@ export function zehnProzent(z: Zeile[], n: Werte | undefined): { geaendert: numb
 export const grenzen = (g: Glaser) => g.knoten.filter((k, i, a) => i === 0 || i === a.length - 1 || a[i + 1]!.schicht !== k.schicht);
 
 // ---------- Ausdruck ----------
-const de = (v: number | null | undefined, n = 2) => (v == null || !Number.isFinite(v) ? '–' : v.toLocaleString('de-DE', { minimumFractionDigits: n, maximumFractionDigits: n }));
+/** Zahl im Nachweis: deutsch mit n Nachkommastellen, fehlt sie: „–“ */
+export const de = (v: number | null | undefined, n = 2) => (v == null || !Number.isFinite(v) ? '–' : v.toLocaleString('de-DE', { minimumFractionDigits: n, maximumFractionDigits: n }));
 function datenAus(hole: Hole, e: Eintrag): Daten {
   const bt = hole('ws_bauteil', 'version', String(e.werte.version ?? ''));
   return {

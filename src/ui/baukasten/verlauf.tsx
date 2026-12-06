@@ -4,7 +4,7 @@
 import { For, Show, createResource, createSignal, type JSX } from 'solid-js';
 import { HERKUNFT } from '../../kern/befehl';
 import { ausfuehren, ausfuehrenMehrere, geaendert, sicht, verweisname } from '../unterbau/abgleich';
-import { hinweis } from '../unterbau/meldungen';
+import { hinweis, fehlerMelden } from '../unterbau/meldungen';
 import { darf, modell, ruf } from '../unterbau/api';
 import { Dialog } from './dialog';
 import { anzeige } from './feld';
@@ -37,7 +37,7 @@ export function Verlauf(p: { objekt: string; id: string; unter?: { objekt: strin
       if (!befehle.length) { hinweis('Das ist schon der Stand von damals.'); return; }
       ausfuehrenMehrere(befehle, `Auf den Stand vom ${zeit(e.zeit)}`);
       setOffen(false);
-    } catch (err) { hinweis((err as Error).message, { art: 'fehler' }); }
+    } catch (err) { fehlerMelden(err); }
     finally { setLaeuft(false); }
   };
   const zeit = (z: string) => new Date(z).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });

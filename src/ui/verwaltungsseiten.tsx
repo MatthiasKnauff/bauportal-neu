@@ -14,7 +14,7 @@ import { ausfuehren, ausfuehrenMehrere, sicht, lebende } from './unterbau/abglei
 import { darf, ich, istAdmin, modell, neueKennung, ruf, zustand } from './unterbau/api';
 import { Dialog } from './baukasten/dialog';
 import { Formular } from './baukasten/formular';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { Detailkarte } from './baukasten/detailkarte';
 import { VorOrtErkennen } from './vorort';
 import { Rahmen } from './baukasten/rahmen';
@@ -106,7 +106,7 @@ function AblageRollen() {
     setFrage(null);
     void ruf<{ umbenannt: number; fehler: string[] }>('/api/ablage/rolle-umbenennen', { ...f, los: true }).then(
       (x) => hinweis(x.fehler.length ? `In ${x.umbenannt} Projekten umbenannt – nicht in: ${x.fehler.join(' · ')}` : `In ${x.umbenannt} Projekten umbenannt.`, x.fehler.length ? { art: 'fehler' } : undefined),
-      (e: Error) => hinweis(e.message, { art: 'fehler' }));
+      fehlerMelden);
   };
   return (
     <Kartenrahmen label="Ablage je Dokumentart" titel="Ablage je Dokumentart">
@@ -147,9 +147,9 @@ const wann = (iso: string) => { const m = Math.round((Date.now() - new Date(iso)
 /** Angemeldet (wie bisher): Gerät, Adresse, zuletzt aktiv, Beenden – für eine Person (Karte, Mein Konto) oder alle (Verwaltung → System). */
 export function Sitzungen(p: { benutzer?: string; mitName?: boolean }) {
   const [liste, setListe] = createSignal<Sitzung[] | null>(null);
-  const laden = () => ruf<{ sitzungen: Sitzung[] }>(`/api/sitzungen${p.benutzer ? `?benutzer=${p.benutzer}` : ''}`).then((r) => setListe(r.sitzungen), (e: Error) => hinweis(e.message, { art: 'fehler' }));
+  const laden = () => ruf<{ sitzungen: Sitzung[] }>(`/api/sitzungen${p.benutzer ? `?benutzer=${p.benutzer}` : ''}`).then((r) => setListe(r.sitzungen), fehlerMelden);
   void laden();
-  const beenden = (x: Sitzung) => ruf('/api/sitzungen/beenden', { kurz: x.kurz }).then(() => { hinweis(`Anmeldung von ${x.name} beendet.`); void laden(); }, (e: Error) => hinweis(e.message, { art: 'fehler' }));
+  const beenden = (x: Sitzung) => ruf('/api/sitzungen/beenden', { kurz: x.kurz }).then(() => { hinweis(`Anmeldung von ${x.name} beendet.`); void laden(); }, fehlerMelden);
   return (
     <Show when={liste()} fallback={<p class="still-text klein-text">Wird geladen …</p>}>{(l) => (
       <Show when={l().length} fallback={<p class="still-text klein-text">Nirgends angemeldet.</p>}>
@@ -168,8 +168,8 @@ export function Sitzungen(p: { benutzer?: string; mitName?: boolean }) {
 export function KontoAnmeldung(p: { benutzer: Zeile }) {
   const [start, setStart] = createSignal<string | null>(null), [neu, setNeu] = createSignal(0);
   const name = () => String(p.benutzer.werte.name ?? '');
-  const erzeugen = () => ruf<{ kennwort: string }>('/api/kennwort/start', { benutzerId: p.benutzer.id }).then((r) => { setStart(r.kennwort); setNeu((n) => n + 1); }, (e: Error) => hinweis(e.message, { art: 'fehler' }));
-  const ueberall = () => ruf('/api/sitzungen/beenden', { benutzer: p.benutzer.id }).then(() => { hinweis(`${name()} ist überall abgemeldet.`); setNeu((n) => n + 1); }, (e: Error) => hinweis(e.message, { art: 'fehler' }));
+  const erzeugen = () => ruf<{ kennwort: string }>('/api/kennwort/start', { benutzerId: p.benutzer.id }).then((r) => { setStart(r.kennwort); setNeu((n) => n + 1); }, fehlerMelden);
+  const ueberall = () => ruf('/api/sitzungen/beenden', { benutzer: p.benutzer.id }).then(() => { hinweis(`${name()} ist überall abgemeldet.`); setNeu((n) => n + 1); }, fehlerMelden);
   const kopieren = async () => { try { await navigator.clipboard.writeText(start()!); hinweis('Kopiert.'); } catch { hinweis('Bitte markieren und kopieren.', { art: 'fehler' }); } };
   return (
     <Show when={istAdmin() && p.benutzer.id !== ich().id}>
@@ -215,19 +215,19 @@ export function MeinKonto() {
     <Kartenrahmen label="Meine Leute" titel="Meine Leute">
       <p class="still-text klein-text">Mit wem du oft zu tun hast – sie stehen in jeder Personenwahl („Für wen“, Bauleitung vor Ort …) ganz oben.</p>
       <FeldEingabe ohneBeschriftung feld={modell('benutzer').felder.find((f) => f.name === 'meine_leute')!} wert={sicht.benutzer?.[ich().id]?.werte.meine_leute ?? ''}
-        onWert={(w) => void ruf('/api/konto/einstellung', { feld: 'meine_leute', wert: w ?? '' }).then(() => hinweis('Gespeichert.'), (e: Error) => hinweis(e.message, { art: 'fehler' }))} />
+        onWert={(w) => void ruf('/api/konto/einstellung', { feld: 'meine_leute', wert: w ?? '' }).then(() => hinweis('Gespeichert.'), fehlerMelden)} />
     </Kartenrahmen>
     <MeineMeldungen />
     <Kartenrahmen label="Posteingang" titel="Posteingang">
     <p class="still-text klein-text">Mails zu deinen Projekten aus deinem Postfach (unten „Postfach“) – als Übersicht in „Alles offen“; Rechnungen, Nachträge, Angebote und Pläne gleich als Aufgabe mit Frist. Gelesen wird nur, nichts im Postfach geändert.</p>
     <For each={['eingang_rhythmus', 'eingang_uhrzeit', 'eingang_tage']}>{(n) => <FeldEingabe feld={modell('benutzer').felder.find((f) => f.name === n)!} wert={sicht.benutzer?.[ich().id]?.werte[n] ?? (n === 'eingang_rhythmus' ? 'tag' : n === 'eingang_uhrzeit' ? '08:00' : 1)}
-      onWert={(w) => void ruf('/api/konto/einstellung', { feld: n, wert: w ?? '' }).then(() => hinweis('Gespeichert.'), (e: Error) => hinweis(e.message, { art: 'fehler' }))} />}</For>
+      onWert={(w) => void ruf('/api/konto/einstellung', { feld: n, wert: w ?? '' }).then(() => hinweis('Gespeichert.'), fehlerMelden)} />}</For>
     </Kartenrahmen>
     <MeinOrdnerWahl />
     <Kartenrahmen label="Bauvorlage" titel="Bauvorlage">
     <p class="still-text klein-text">Für Bauanträge: bist du bauvorlageberechtigt, schlägt der Antrag dich als Entwurfsverfasser:in vor.</p>
     <For each={['bauvorlage', 'beruf', 'kammer', 'kammernr']}>{(n) => <FeldEingabe feld={modell('benutzer').felder.find((f) => f.name === n)!} wert={sicht.benutzer?.[ich().id]?.werte[n] ?? null}
-      onWert={(w) => void ruf('/api/konto/einstellung', { feld: n, wert: w ?? '' }).then(() => hinweis('Gespeichert.'), (e: Error) => hinweis(e.message, { art: 'fehler' }))} />}</For>
+      onWert={(w) => void ruf('/api/konto/einstellung', { feld: n, wert: w ?? '' }).then(() => hinweis('Gespeichert.'), fehlerMelden)} />}</For>
     </Kartenrahmen>
     <Kartenrahmen label="Geräte" titel="Geräte"><HandyGeraete einrichten /></Kartenrahmen>
     <VorOrtErkennen />

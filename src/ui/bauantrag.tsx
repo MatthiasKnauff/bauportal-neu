@@ -18,7 +18,7 @@ import { base64 } from './baukasten/dateiwahl';
 import { BUERO_ID, KONTO_FELDER } from '../module/verwaltung/beipackzettel';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung, ruf } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { projektId, mitProjektordner, OHNE_ORDNER } from './projekt';
 import { planDerVersion, planVersionen } from './plandaten';
 import { feldAendern } from './baukasten/detailkarte';
@@ -100,7 +100,7 @@ function antragDaten(p: Mitte) {
     if (!z) return 'Dazu fehlt noch der Eintrag';
     // eigenes Konto: über „Mein Konto“ (Benutzer ändert sonst nur die Verwaltung)
     if (ziel === 'entwurf' && z.id === ich().id && !darf('benutzer', 'schreiben')) {
-      void ruf('/api/konto/einstellung', { feld: f.name, wert: w ?? '' }).catch((e: Error) => hinweis(e.message, { art: 'fehler' }));
+      void ruf('/api/konto/einstellung', { feld: f.name, wert: w ?? '' }).catch(fehlerMelden);
       return undefined;
     }
     return feldAendern(modell(ZIEL_OBJEKT[ziel]), z, f, w);
@@ -257,7 +257,7 @@ function Bauvorlagen(p: Mitte): JSX.Element {
   const gewaehlt = async (pfad: string, bytes: number) => {
     const b = ausOrdner()!; setAusOrdner(null);
     try { await ruf('/api/dokument/verweis', { id: neueKennung(), projekt: projektId(), pfad, groesse: bytes, art: `Bauvorlage ${b.titel}`, bezug_objekt: 'bauvorlage', bezug: eintragFuer(b) }); hinweis(`„${pfad.split('/').pop()}“ gehört jetzt zu „${b.titel}“.`); }
-    catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
+    catch (e) { fehlerMelden(e); }
   };
   const loesen = (x: Datei, b: { titel: string }) => ausfuehren({ objekt: 'dokument', art: 'loeschen', objektId: x.dok! }, `„${x.name ?? x.pfad}“ nicht mehr bei „${b.titel}“`);
   return (
@@ -446,13 +446,13 @@ function VordruckWahl(p: Mitte): JSX.Element {
   };
   const hochladen = () => dateiWaehlen('.pdf', async (f) => {
     try { const r = await ruf<{ felder: number }>('/api/vordruck', { name: f.name, inhalt: await base64(f), land: land() }); hinweis(`Vordruck hochgeladen – ${r.felder} Formularfelder.`); }
-    catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
+    catch (e) { fehlerMelden(e); }
   });
   // Seite der Vordrucke für das Land des Antrags (Verwaltung → Apps → Bauantrag, je Bundesland) – leer: dieses Land nicht aus dem Netz
   const quelle = () => { const e = sicht.bauantrag_einstellung?.[BAUANTRAG_EINSTELLUNG_ID]?.werte; return vordruckQuellen(e?.vordrucke_quellen, e?.vordrucke_quelle).get(land()) ?? ''; };
   const abgleichen = () => void ruf<{ neu: string[]; geaendert: string[]; entfallen: string[]; fehler: string }>('/api/vordruck/abgleichen', {}).then((r) =>
     hinweis(r.fehler || [r.neu.length ? `${r.neu.length} neu` : '', r.geaendert.length ? `${r.geaendert.length} mit neuer Fassung` : '', r.entfallen.length ? `${r.entfallen.length} nicht mehr veröffentlicht` : ''].filter(Boolean).join(' · ') || 'Die Vordrucke sind aktuell.', r.fehler ? { art: 'fehler' } : {}),
-  (e: Error) => hinweis(e.message, { art: 'fehler' }));
+  fehlerMelden);
   p.setKnoepfe(darf('vordruck', 'schreiben') ? [{ titel: 'Vordruck hochladen …', zeichen: 'datei_hoch', gruppe: 'Vordrucke', tun: hochladen },
     ...(quelle() ? [{ titel: 'Aus dem Netz holen', zeichen: 'aktualisieren', gruppe: 'Vordrucke', tun: abgleichen }] : [])] : []);
   return (
@@ -619,7 +619,7 @@ const PDF_OEFFNEN = async (pfad: string, body: unknown, fehlerText: string) => {
     if (fehlt) hinweis(`Nicht im Paket (kein PDF oder nicht lesbar): ${fehlt}`);
     const url = URL.createObjectURL(await r.blob());
     if (fenster) fenster.location.href = url; else window.open(url, '_blank');
-  } catch (e) { fenster?.close(); hinweis((e as Error).message, { art: 'fehler' }); }
+  } catch (e) { fenster?.close(); fehlerMelden(e); }
 };
 
 /** Was ins Antragspaket kann: die gewählten Vordrucke, die eigenen Unterlagen und die PDF der vorliegenden Bauvorlagen (dieselbe Datei nur

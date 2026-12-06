@@ -6,7 +6,7 @@ import { Show, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { ruf } from './unterbau/api';
 import { Dialog } from './baukasten/dialog';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 
 const wann = (iso: unknown) => { const d = new Date(String(iso ?? '')); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }); };
 const gilt = (iso: unknown) => !!iso && Date.parse(String(iso)) > Date.now();
@@ -18,14 +18,14 @@ export function PruefSchluessel(p: { zugang: Zeile }) {
   const erzeugen = async (art: 'schluessel' | 'link') => {
     setFrage(null);
     try { setNeu({ art, ...(await ruf<{ schluessel: string; bis: string }>(art === 'link' ? '/api/pruefer/link' : '/api/pruefer/schluessel', { zugang: p.zugang.id })) }); }
-    catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
+    catch (e) { fehlerMelden(e); }
   };
   const anleitung = () => { const n = neu()!; return n.art === 'link'
     ? `Du prüfst das Bauportal und berätst uns. Öffne diese Adresse (nur lesen, gilt bis ${wann(n.bis)}):\n${location.origin}/api/pruefer?schluessel=${n.schluessel}\nDort stehen Auftrag, Regeln und alle Wege als Adressen zum Öffnen. Schreibe deine Ratschläge am Ende als JSON-Liste [{"titel": "…", "text": "…", "baustein": "Datei oder Objekt", "regel": "…"}].`
     : `Du prüfst das Bauportal und berätst uns. Schnittstelle: ${location.origin}/api/pruefer\nJede Anfrage mit dem Kopf „Authorization: Bearer ${n.schluessel}“ (gilt bis ${wann(n.bis)}). Beginne mit GET /api/pruefer – dort stehen Auftrag, Regeln und alle Wege. Ratschläge schickst du mit POST /api/pruefer/ratschlag.`; };
   const uebernehmen = async () => {
     try { const r = await ruf<{ anzahl: number }>('/api/pruefer/einfuegen', { zugang: p.zugang.id, text: text() }); setEinfuegen(false); setText(''); hinweis(`${r.anzahl} Ratschläge eingefügt – unter Ratschläge.`); }
-    catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
+    catch (e) { fehlerMelden(e); }
   };
   const stand = (iso: unknown, was: string) => (gilt(iso) ? `${was} gilt bis ${wann(iso)}` : iso ? `${was} abgelaufen (${wann(iso)})` : `noch kein ${was}`);
   return (

@@ -15,7 +15,7 @@ import { Formular } from './baukasten/formular';
 import { Rahmen } from './baukasten/rahmen';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung, ruf, zustand } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { appOeffnen, springeZu } from './sprung';
 import { OrdnerFenster } from './ordnerfenster';
 import { dateiWaehlen } from './baukasten/dateiwahl';
@@ -98,7 +98,7 @@ export function MeinPostfach() {
   void postfachLageHolen();
   const m = () => modell('postfach');
   const z = () => Object.values(sicht.postfach ?? {}).find((x) => !x.geloescht && x.werte.inhaber === ich().id);
-  const setzen = (name: string, w: unknown) => void ruf('/api/postfach/mein', { [name]: w }).then(() => postfachLageHolen(), (e: Error) => hinweis(e.message, { art: 'fehler' }));
+  const setzen = (name: string, w: unknown) => void ruf('/api/postfach/mein', { [name]: w }).then(() => postfachLageHolen(), fehlerMelden);
   const felder = () => m().felder.filter((f) => f.name !== 'inhaber' && f.name !== 'm365_konto' && gilt(f, (z()?.werte ?? { art: '' }) as Werte, m()));
   return (
     <Kartenrahmen label="Mein Postfach" titel="Mein Postfach">
@@ -174,7 +174,7 @@ function MailDialog(p: { a: MailAuftrag; onZu: () => void }) {
   const dazuNehmen = (id: string, titel: string) => setDateien((l) => [...l, { titel, anhang: { art: 'dokument', id } }]);
   const ausOrdner = async (pfad: string, bytes: number) => {
     setOrdner(false);
-    const r = await ruf<{ id: string; name: string }>('/api/dokument/verweis', { id: neueKennung(), projekt: a.projekt!, pfad, groesse: bytes, art: 'Versandte Datei' }).catch((e: Error) => { hinweis(e.message, { art: 'fehler' }); return null; });
+    const r = await ruf<{ id: string; name: string }>('/api/dokument/verweis', { id: neueKennung(), projekt: a.projekt!, pfad, groesse: bytes, art: 'Versandte Datei' }).catch((e: Error) => { fehlerMelden(e); return null; });
     if (r) dazuNehmen(r.id, r.name);
   };
   const vomGeraet = async (d: File) => {

@@ -1,7 +1,7 @@
 // Eine Datei vom Rechner wählen (Einlesen von Excel, GAEB, IFC, E-Rechnung, Plan …): die eine Stelle dafür, statt in jeder App
 // ein eigenes Dateifeld. Was beim Lesen schiefgeht, steht als Hinweis da – die App bekommt nur die gelesene Datei.
 import { tabelleLesen } from '../../kern/tabellendatei';
-import { hinweis } from '../unterbau/meldungen';
+import { fehlerMelden } from '../unterbau/meldungen';
 
 /** Datei wählen lassen (Endungen wie „.ifc“ oder „.xlsx,.csv“) und damit weitermachen.
  *  Stellschraube mehrere: mehrere Dateien auf einmal – tun läuft dann je Datei nacheinander. */
@@ -10,7 +10,7 @@ export function dateiWaehlen(endungen: string, tun: (datei: File) => void | Prom
   wahl.type = 'file'; wahl.accept = endungen; wahl.multiple = !!o.mehrere;
   wahl.onchange = async () => {
     for (const d of [...(wahl.files ?? [])]) {
-      try { await tun(d); } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
+      try { await tun(d); } catch (e) { fehlerMelden(e); }
     }
   };
   wahl.click();

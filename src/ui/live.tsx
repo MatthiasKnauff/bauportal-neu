@@ -6,7 +6,7 @@
 import { For, Show, createEffect, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
 import { Dialog } from './baukasten/dialog';
 import { rufOhneUhr } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 
 interface Nachricht { n: number; helfer: boolean; name: string; text: string; zeit: string }
 interface Zeiger { x: number; y: number; text: string }
@@ -25,7 +25,7 @@ export async function liveStarten(text: string, kontext: string, app: string, pr
     if (e.name !== 'NotAllowedError') hinweis(`Teilen hat nicht geklappt: ${e.message}`, { art: 'fehler' }); return null; });
   if (!strom) return false;
   try { const { id } = await rufOhneUhr<{ id: string }>('/api/live', { text, kontext, app, projekt }); setTeilen({ id, strom }); hinweis('Die Helfer im Büro sehen jetzt, dass du wartest.'); return true; }
-  catch (e) { strom.getTracks().forEach((t) => t.stop()); hinweis((e as Error).message, { art: 'fehler' }); return false; }
+  catch (e) { strom.getTracks().forEach((t) => t.stop()); fehlerMelden(e); return false; }
 }
 
 export function LiveTeilen(): JSX.Element {
@@ -68,7 +68,7 @@ function Teilen(p: { id: string; strom: MediaStream }): JSX.Element {
   const uhr = setInterval(() => void takt(), 800);
   onMount(() => { video.srcObject = p.strom; video.muted = true; void video.play().catch(() => undefined); p.strom.getVideoTracks()[0]?.addEventListener('ended', () => void ende()); });
   onCleanup(() => { if (!aus) { aus = true; clearInterval(uhr); p.strom.getTracks().forEach((t) => t.stop()); } });
-  const senden = async () => { const t = eingabe().trim(); if (!t) return; setEingabe(''); await rufOhneUhr(`/api/live/${p.id}/nachricht`, { text: t }).catch((e: Error) => hinweis(e.message, { art: 'fehler' })); };
+  const senden = async () => { const t = eingabe().trim(); if (!t) return; setEingabe(''); await rufOhneUhr(`/api/live/${p.id}/nachricht`, { text: t }).catch(fehlerMelden); };
   return (
     <>
       <div class="live-leiste" role="status"><span>🔴 <b>Du teilst deinen Bildschirm</b> · {helfer() ? `${helfer()} sieht zu` : 'wartet auf Hilfe aus dem Büro …'}</span>
@@ -140,10 +140,10 @@ function Zuschauen(p: { sitzung: LiveOffen; onZu: () => void }): JSX.Element {
   const uhr = setInterval(() => void takt(), 700);
   onMount(() => void rufOhneUhr<{ nachrichten: Nachricht[]; zeiger: Zeiger | null }>(`/api/live/${id}/zuschauen`, {}).then((r) => { setChat(r.nachrichten); setZeiger(r.zeiger); void takt(); }, (e: Error) => zu(e.message)));
   onCleanup(() => { aus = true; clearInterval(uhr); });
-  const zeigen = async (z: Zeiger | null) => { setZeiger(z); await rufOhneUhr(`/api/live/${id}/zeiger`, { zeiger: z }).catch((e: Error) => hinweis(e.message, { art: 'fehler' })); };
+  const zeigen = async (z: Zeiger | null) => { setZeiger(z); await rufOhneUhr(`/api/live/${id}/zeiger`, { zeiger: z }).catch(fehlerMelden); };
   const klick = (e: MouseEvent & { currentTarget: HTMLImageElement }) => { const r = e.currentTarget.getBoundingClientRect();
     void zeigen({ x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100, text: zeigerText().trim() }); };
-  const senden = async () => { const t = eingabe().trim(); if (!t) return; setEingabe(''); await rufOhneUhr(`/api/live/${id}/nachricht`, { text: t }).catch((e: Error) => hinweis(e.message, { art: 'fehler' })); };
+  const senden = async () => { const t = eingabe().trim(); if (!t) return; setEingabe(''); await rufOhneUhr(`/api/live/${id}/nachricht`, { text: t }).catch(fehlerMelden); };
   const beenden = async (erledigt: boolean) => { await rufOhneUhr(`/api/live/${id}/beenden`, { erledigt }).catch(() => undefined); zu(erledigt ? 'Live-Hilfe als erledigt abgeschlossen.' : 'Live-Hilfe beendet.'); };
   return (
     <Dialog titel={`Live-Hilfe – ${p.sitzung.name}${p.sitzung.app ? ` · ${p.sitzung.app}` : ''}`} gross onAbbrechen={() => void beenden(false)}

@@ -5,7 +5,7 @@
 import { For, Show, createResource, createSignal, onCleanup, onMount } from 'solid-js';
 import { Dialog } from './baukasten/dialog';
 import { ruf } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { bildschirmAufnehmen } from './unterbau/bildschirm';
 import { liveStarten } from './live';
 
@@ -50,7 +50,7 @@ export function MeldenFenster(p: { art: 'fehler' | 'frage' | 'live'; app: string
   ].filter(Boolean).join('\n');
   const ausDatei = (f: File | null | undefined) => {
     if (!f || !f.type.startsWith('image/')) return;
-    const r = new FileReader(); r.onload = () => { verkleinern(String(r.result)).then(setBild, (e: Error) => hinweis(e.message, { art: 'fehler' })); }; r.readAsDataURL(f);
+    const r = new FileReader(); r.onload = () => { verkleinern(String(r.result)).then(setBild, fehlerMelden); }; r.readAsDataURL(f);
   };
   const einfuegen = (e: ClipboardEvent) => { const it = [...(e.clipboardData?.items ?? [])].find((x) => x.type.startsWith('image/')); if (it) { e.preventDefault(); ausDatei(it.getAsFile()); } };
   onMount(() => document.addEventListener('paste', einfuegen, true));
@@ -63,7 +63,7 @@ export function MeldenFenster(p: { art: 'fehler' | 'frage' | 'live'; app: string
       await ruf('/api/meldung', { art: p.art, text: text(), bild: bild() || undefined, kontext: kontext(), app: p.app, projekt: p.projekt });
       hinweis(p.art === 'frage' ? 'Danke! Die Frage ist im Büro angekommen – die Antwort steht dann hier unter „Frage stellen“.' : 'Danke! Die Meldung ist bei der Verwaltung angekommen.');
       p.onZu();
-    } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); setLaeuft(false); }
+    } catch (e) { fehlerMelden(e); setLaeuft(false); }
   };
   const [fragen] = createResource(() => p.art === 'frage', async (an) => (an ? meineFragen() : []));
   // gezeigte Antworten gelten als gelesen

@@ -14,7 +14,7 @@ import { RUEGE_AB, erwartet, laufendAm, taetigkeitVorschlag, type Laufend } from
 import { MIT_ERLEDIGT, neuerBericht } from '../module/bautagebuch/beipackzettel';
 import { planDerVersion, planVersionen } from './plandaten';
 import { ausdrucke, darf, holeDatei, ich, modell, neueKennung, ruf } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import type { Mitte } from './baukasten/anpassung';
 import { Bilder, FotoGross, fotosHochladen } from './baukasten/bilder';
 import { PdfAnsicht } from './baukasten/pdfansicht';
@@ -59,7 +59,7 @@ async function projektNachStandort(): Promise<void> {
   const pos = await new Promise<GeolocationPosition | null>((ok) => navigator.geolocation.getCurrentPosition(ok, () => ok(null), { enableHighAccuracy: true, timeout: 15000 }));
   if (!pos) { hinweis('Standort nicht verfügbar – in den Einstellungen des Geräts erlauben.', { art: 'fehler' }); return; }
   let r: { projekt: { id: string; name: string; meter: number } | null };
-  try { r = await ruf('/api/projekt/naechstes', { lat: pos.coords.latitude, lon: pos.coords.longitude }); } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); return; }
+  try { r = await ruf('/api/projekt/naechstes', { lat: pos.coords.latitude, lon: pos.coords.longitude }); } catch (e) { fehlerMelden(e); return; }
   const n = r.projekt;
   if (!n) { hinweis('Kein aktives Projekt mit Anschrift der Baustelle gefunden.'); return; }
   if (n.meter > NAH_M) { hinweis(`Kein Projekt in der Nähe. Am nächsten: ${n.name} (${entfernung(n.meter)}).`); return; }
@@ -385,7 +385,7 @@ async function wetterEintragen(b: Zeile, still = false) {
     const { ort, ...w } = await ruf<{ ort: string; wetter: string; temperatur: number; luftfeuchte: number; wind: number; niederschlag: number }>('/api/wetter', { projekt: b.werte.projekt, datum: b.werte.datum, uhrzeit: b.werte.uhrzeit });
     ausfuehren({ objekt: 'tagesbericht', art: 'aendern', objektId: b.id, werte: w, herkunft: 'wetterdienst' }, 'Wetter eintragen');
     hinweis(`Wetter für ${ort} am ${datumText(b.werte.datum)} ${still ? 'automatisch ' : ''}eingetragen.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
-  } catch (e) { if (!still) hinweis((e as Error).message, { art: 'fehler' }); }
+  } catch (e) { if (!still) fehlerMelden(e); }
 }
 
 export function WetterHolen(p: { bericht: Zeile }) {
@@ -425,7 +425,7 @@ function Schritte(p: { bericht: Zeile; steuer?: (oeffnen: () => void, waehlen: (
   ];
   // Schritte wählen (wie bisher je Benutzer:in, auf allen Geräten)
   const wahl = { aus: () => String(sicht.benutzer?.[ich().id]?.werte.schritte_aus ?? '').split(',').filter(Boolean),
-    setzen: (aus: string[]) => void ruf('/api/konto/einstellung', { feld: 'schritte_aus', wert: aus.join(',') }).catch((e: Error) => hinweis(e.message, { art: 'fehler' })) };
+    setzen: (aus: string[]) => void ruf('/api/konto/einstellung', { feld: 'schritte_aus', wert: aus.join(',') }).catch(fehlerMelden) };
   return <Schrittweise knopf="Schritt für Schritt" titel="Tagesbericht" schritte={schritte} steuer={p.steuer} wahl={wahl} />;
 }
 

@@ -9,7 +9,7 @@ import { ausfuehren, ausfuehrenMehrere, lebende, sicht, verweisname } from './un
 import { ich, ruf } from './unterbau/api';
 import { ansehen } from './baukasten/ansehen';
 import { druckOeffnen } from './druck';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { mailSchreiben } from './versand';
 import { freigabeSenden, partnerLink, planLinkAnlegen } from './freigaben';
 import { freigabeDateien } from '../module/projekte/freigabe';
@@ -118,7 +118,7 @@ function Fenster(p: { e: Einladung; onZu: () => void }) {
   const einladen = async () => {
     const ids = [...wahl()], an = kolleg().filter((b) => wahl().has(b.id)).map((b) => String(b.werte.email));
     try { await ruf('/api/skizze/einladen', { an: ids, ziel: p.e.ziel, projekt: p.e.projekt, name: p.e.name }); }
-    catch (e) { hinweis((e as Error).message, { art: 'fehler' }); return; }
+    catch (e) { fehlerMelden(e); return; }
     p.onZu();
     if (mail()) mailSchreiben({ ids: [], titel: 'Zum gemeinsamen Skizzieren einladen', projekt: p.e.projekt || undefined, freie: an, betreff: `Gemeinsam skizzieren: ${p.e.name}`, text: `Hallo,\n\n${text}` });
     else hinweis(`Eingeladen – sobald ${ids.length === 1 ? 'sie oder er mitmacht' : 'sie mitmachen'}, siehst du die Zeiger.`);

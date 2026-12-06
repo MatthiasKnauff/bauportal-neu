@@ -8,7 +8,7 @@ import { Formular } from './baukasten/formular';
 import { ruf } from './unterbau/api';
 import { vorschaubild } from './baukasten/bilder';
 import { base64 } from './baukasten/dateiwahl';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { Rahmen } from './baukasten/rahmen';
 import { vorschauZeigen, type Vorschau } from './uebernahme';
 
@@ -30,7 +30,7 @@ export function Altdaten() {
   const [planLage, setPlanLage] = createSignal('');
   const plaeneHolen = async () => {
     setPlanLage('Wird abgerufen …');
-    try { setPlaene((await ruf<{ plaene: AltPlan[] }>('/api/altdaten/plaene', {})).plaene); } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); } finally { setPlanLage(''); }
+    try { setPlaene((await ruf<{ plaene: AltPlan[] }>('/api/altdaten/plaene', {})).plaene); } catch (e) { fehlerMelden(e); } finally { setPlanLage(''); }
   };
   const einen = (pl: AltPlan) => void vorschauZeigen({ titel: `Bauzeitenplan übernehmen – ${pl.name}`, wartetext: 'Der Plan wird geholt und mit dem Bauportal verglichen …', fertig: `„${pl.name}“ ist übernommen.`, danach: () => void plaeneHolen() },
     () => ruf<Vorschau>('/api/altdaten/plan', { id: pl.id }));
@@ -47,7 +47,7 @@ export function Altdaten() {
     hinweis(`${l.length - fehler} von ${l.length} Bauzeitenplänen übernommen.`);
     void plaeneHolen();
   };
-  const fotosHolen = async () => { try { await ruf('/api/altdaten/fotos-holen', {}); void refetch(); } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); } };
+  const fotosHolen = async () => { try { await ruf('/api/altdaten/fotos-holen', {}); void refetch(); } catch (e) { fehlerMelden(e); } };
   const [lage, setLage] = createSignal('');
   let exportWahl!: HTMLInputElement, fotoWahl!: HTMLInputElement;
   const exportGewaehlt = () => {

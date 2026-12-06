@@ -11,7 +11,7 @@ import type { Zeile } from '../../kern/befehl';
 import { ausfuehren, rueckgaengig, sicht } from '../unterbau/abgleich';
 import { darf, modell, ruf } from '../unterbau/api';
 import { feldAendern } from './detailkarte';
-import { hinweis } from '../unterbau/meldungen';
+import { hinweis, fehlerMelden } from '../unterbau/meldungen';
 
 /** Fotos hochladen – jedes einzeln mit Vorschaubild, Fortschritt über lage (Bilder, Fotos an Einträgen). */
 export async function fotosHochladen(adresse: string, fest: Werte, dateien: File[], lage: (t: string) => void): Promise<void> {
@@ -19,7 +19,7 @@ export async function fotosHochladen(adresse: string, fest: Werte, dateien: File
   for (const d of dateien) {
     lage(`Foto ${++n} von ${dateien.length} wird abgelegt …`);
     try { await ruf(adresse, { ...fest, name: d.name, original: await base64(d), vorschau: await base64(await vorschaubild(d)) }); }
-    catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
+    catch (e) { fehlerMelden(e); }
   }
   lage('');
 }

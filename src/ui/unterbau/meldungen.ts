@@ -14,4 +14,6 @@ export function hinweis(text: string, o: { art?: Hinweis['art']; aktion?: Hinwei
   setListe(produce((l) => { l.splice(0, l.length, { nr, text, art, aktion: o.aktion }); }));
   setTimeout(() => meldungSchliessen(nr), art === 'fehler' || o.aktion ? 12000 : 5000);
 }
+/** Fehler als Meldung zeigen (die Meldung des Servers bzw. des Fehlers) – für jedes .catch und catch in der Oberfläche */
+export const fehlerMelden = (e: unknown): void => hinweis(e instanceof Error ? e.message : String(e), { art: 'fehler' });
 export function meldungSchliessen(nr: number): void { setListe((l) => l.filter((h) => h.nr !== nr)); }

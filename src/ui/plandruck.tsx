@@ -9,7 +9,7 @@ import { sicht } from './unterbau/abgleich';
 import { darf, ladeDatei, ruf, zustand } from './unterbau/api';
 import { mailSchreiben } from './versand';
 import { Dialog } from './baukasten/dialog';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { heuteIso } from '../kern/datum';
 import { merken, holen } from './unterbau/speicher';
@@ -35,8 +35,8 @@ export function PlanDrucken(p: { plan: Plan; projekt: string; version: string; o
   const beobachten = (el: HTMLElement) => { const r = new ResizeObserver(() => setPlatz(Math.max(200, el.clientWidth - 30))); r.observe(el); onCleanup(() => r.disconnect()); };
   const zoom = () => Math.min(1, platz() / (seite().blatt.b * 3.7795));
   const vorschau = () => seite().html.replace('</style>', `body { background: #e9e9e4; zoom: ${zoom()}; padding: 12px; } .blatt { margin: 0 auto 16px; box-shadow: 0 1px 6px rgba(0,0,0,.25); }</style>`);
-  const pdf = async () => { setLaeuft(true); try { await ladeDatei('/api/bauzeitenplan/pdf', { version: p.version, optionen: mit() }); } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); } finally { setLaeuft(false); } };
-  const ablegen = async () => { setLaeuft(true); try { const r = await ruf<{ pfad: string }>('/api/bauzeitenplan/ablegen', { version: p.version, optionen: mit() }); hinweis(`Im Projektordner abgelegt: ${r.pfad}`); } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); } finally { setLaeuft(false); } };
+  const pdf = async () => { setLaeuft(true); try { await ladeDatei('/api/bauzeitenplan/pdf', { version: p.version, optionen: mit() }); } catch (e) { fehlerMelden(e); } finally { setLaeuft(false); } };
+  const ablegen = async () => { setLaeuft(true); try { const r = await ruf<{ pfad: string }>('/api/bauzeitenplan/ablegen', { version: p.version, optionen: mit() }); hinweis(`Im Projektordner abgelegt: ${r.pfad}`); } catch (e) { fehlerMelden(e); } finally { setLaeuft(false); } };
   // Drucken wie bisher über den Drucker des Rechners: die Seiten in einem unsichtbaren Rahmen, dessen Druckdialog öffnet sich
   const drucken = () => {
     const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0'; f.srcdoc = seite().html;

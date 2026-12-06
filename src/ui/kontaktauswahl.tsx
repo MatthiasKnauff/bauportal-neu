@@ -7,7 +7,7 @@ import type { Wert } from '../kern/modell';
 import type { Vorlage } from '../kern/befehl';
 import { ausfuehrenMehrere, lebende, rueckgaengig, sicht } from './unterbau/abgleich';
 import { darf, ladeDatei, modell, neueKennung } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import type { AuswahlBefehl } from './baukasten/auswahl';
@@ -43,7 +43,7 @@ export function kontaktAuswahl(h: AuswahlHilfen): AuswahlBefehl[] {
     { titel: 'Ausgeben', menue: (ids) => [
       { titel: `Excel (${zahl(ids.length)})`, tun: () => h.excel(ids) },
       ...(h.drucken ? [{ titel: 'Drucken / PDF', tun: () => h.drucken!(ids) }] : []),
-      { titel: 'Visitenkarten (vCard)', tun: () => void ladeDatei('/api/kontakte.vcf', { ids }).catch((e) => hinweis((e as Error).message, { art: 'fehler' })) },
+      { titel: 'Visitenkarten (vCard)', tun: () => void ladeDatei('/api/kontakte.vcf', { ids }).catch((e) => fehlerMelden(e)) },
     ] },
     { titel: 'Mail an alle', gesperrt: () => (darf('nachricht', 'schreiben') ? undefined : 'Dazu fehlt dir das Recht'), tun: (ids) => mailAnAlle(ids) },
     { titel: 'Zusammenführen', gesperrt: (ids) => (!darf('kontakt', 'loeschen') ? 'Dazu fehlt dir das Recht' : ids.length < 2 ? 'Ab zwei gewählten Kontakten' : ids.length > 8 ? 'Höchstens 8 auf einmal' : undefined),

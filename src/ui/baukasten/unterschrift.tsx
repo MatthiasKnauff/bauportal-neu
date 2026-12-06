@@ -7,7 +7,7 @@ import { Show, createEffect, createResource, createSignal, onMount } from 'solid
 import { Dialog } from './dialog';
 import { FeldEingabe } from './feld';
 import { ich, ruf } from '../unterbau/api';
-import { hinweis } from '../unterbau/meldungen';
+import { hinweis, fehlerMelden } from '../unterbau/meldungen';
 
 export const pngSenden = async (pfad: string, png: Blob): Promise<{ id?: string }> => {
   const r = await fetch(pfad, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'image/png' }, body: png });
@@ -68,7 +68,7 @@ export function UnterschriftFenster(p: { onFertig: (g: Gesetzt) => void; onZu: (
       }
       const tag = new Date().toLocaleDateString('de-DE');
       p.onFertig({ bild: id, text: [fremd() ? name().trim() : ich().name, tag].filter(Boolean).join(' · ') });
-    } catch (err) { hinweis((err as Error).message, { art: 'fehler' }); }
+    } catch (err) { fehlerMelden(err); }
     finally { setLaeuft(false); }
   };
   return (
@@ -103,9 +103,9 @@ export function MeineUnterschrift() {
     const png = await feld?.bild();
     if (!png) { hinweis('Bitte erst im Feld unterschreiben.', { art: 'fehler' }); return; }
     try { await pngSenden('/api/konto/unterschrift', png); setNeu(false); setStand(stand() + 1); hinweis('Unterschrift gespeichert.'); }
-    catch (err) { hinweis((err as Error).message, { art: 'fehler' }); }
+    catch (err) { fehlerMelden(err); }
   };
-  const weg = async () => { try { await ruf('/api/konto/unterschrift/weg', {}); setStand(stand() + 1); } catch (err) { hinweis((err as Error).message, { art: 'fehler' }); } };
+  const weg = async () => { try { await ruf('/api/konto/unterschrift/weg', {}); setStand(stand() + 1); } catch (err) { fehlerMelden(err); } };
   return (
     <Kartenrahmen label="Meine Unterschrift" titel="Meine Unterschrift">
       <p class="still-text klein-text">Zum Unterschreiben in der Druckvorschau und auf PDFs (Skizzieren → Unterschreiben). Sie liegt nur für dich gespeichert.</p>

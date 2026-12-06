@@ -13,7 +13,7 @@ import { Dialog } from './baukasten/dialog';
 import { Rahmen } from './baukasten/rahmen';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { ruf } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { holen, merken } from './unterbau/speicher';
 import { OFFICE_NEU, bearbeitbar } from '../module/dateien/office';
 
@@ -34,7 +34,7 @@ const groesseSetzen = (g: number) => { setGroesse(g); merken('bp.office.groesse'
 /** Datei im Editor öffnen (nachher: z. B. den Ordner neu lesen, wenn das Fenster zu ist). */
 export async function officeOeffnen(projekt: string, pfad: string, nachher?: () => void): Promise<void> {
   try { setOffen({ projekt, pfad, nachher, ...(await ruf<Omit<Offen, 'projekt' | 'pfad' | 'nachher'>>(`/api/office/oeffnen?projekt=${projekt}&pfad=${encodeURIComponent(pfad)}`)) }); }
-  catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
+  catch (e) { fehlerMelden(e); }
 }
 
 // Aussehen des Editors (wie bisher): Registerkarten statt Menüzeile, Seitenleiste zu, Lineal aus; Farben aus der Darstellung
@@ -100,7 +100,7 @@ export function OfficeNeu(p: { projekt: string; ordner: string; onZu: () => void
       const r = await ruf<{ pfad: string; testserver: boolean }>('/api/office/neu', { projekt: p.projekt, ordner: p.ordner, name: name(), art: art(), vorlage: vorlage() || undefined });
       if (r.testserver) { hinweis('Testserver: Die Ablage wird nur gelesen – die Datei wurde nicht angelegt.'); p.onZu(); return; }
       p.onFertig(r.pfad);
-    } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); } finally { setLaeuft(false); }
+    } catch (e) { fehlerMelden(e); } finally { setLaeuft(false); }
   };
   return (
     <Dialog titel="Neue Datei" onAbbrechen={p.onZu} geaendert={() => !!name() || !!vorlage()}
@@ -128,7 +128,7 @@ export function OfficeFassungen(p: { projekt: string; pfad: string; nachher: () 
       const r = await ruf<{ testserver: boolean }>('/api/office/zurueckholen', { projekt: p.projekt, pfad: p.pfad, fassung });
       hinweis(r.testserver ? 'Testserver: nichts geändert (die Ablage wird hier nur gelesen).' : `Fassung „${fassung}“ zurückgeholt – der Stand davor liegt selbst als Fassung bereit.`);
       void refetch(); p.nachher();
-    } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
+    } catch (e) { fehlerMelden(e); }
   };
   return (
     <Show when={liste()?.fassungen.length}>

@@ -3,7 +3,7 @@
 import type { Vorschlag } from '../module/ava/lvlesen';
 import { base64 } from './baukasten/dateiwahl';
 import { ruf } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { fehlerMelden } from './unterbau/meldungen';
 
 /** Was „LV aus einer Datei“ annimmt (GAEB und Excel haben ihr eigenes Einlesen). */
 export const DOKUMENTE = '.pdf,.jpg,.jpeg,.png,.webp,.tif,.tiff,.docx,.txt';
@@ -13,6 +13,6 @@ export interface Gelesen { seiten: { bild: string | null }[]; ocr: boolean; zeil
 /** Datei lesen lassen (Seitenbilder, Zeilen, Vorschlag) – null, wenn es nicht ging (der Hinweis steht dann schon da). */
 export async function vorschlagAus(f: File): Promise<Gelesen | null> {
   try { return await ruf<Gelesen>('/api/datei/lv', { name: f.name, inhalt: await base64(f) }); }
-  catch (e) { hinweis((e as Error).message, { art: 'fehler' }); return null; }
+  catch (e) { fehlerMelden(e); return null; }
 }
 

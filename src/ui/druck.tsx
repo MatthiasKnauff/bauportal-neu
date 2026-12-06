@@ -22,7 +22,7 @@ import { karteOeffnen, positionsfenster } from './kartendialog';
 import { FeldEingabe } from './baukasten/feld';
 import { SpaltenListe } from './baukasten/spaltenfeld';
 import type { Spaltenwahl } from './baukasten/spalten';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { mailSchreiben } from './versand';
 import { angeheftet, druckZiel } from '../kern/skizze';
 import { LAYOUT_CSS, Layouteditor, layoutWahl } from './layouteditor';
@@ -355,7 +355,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   const ablegen = () => mitSkizzeFragen(async (mit) => {
     setLaeuft(true);
     try { const r = await ruf<{ pfad: string; kennwort?: boolean }>('/api/druck/ablegen', { ausdruck: a.id, objekt: p.objekt, ohne: ohne(), ...(mit ? { skizze: true } : {}), ...(karte() ? { karte: karte() } : {}) }); hinweis(`Im Projektordner abgelegt${r.kennwort ? ' (mit Kennwort)' : ''}: ${r.pfad}`); }
-    catch (err) { hinweis((err as Error).message, { art: 'fehler' }); }
+    catch (err) { fehlerMelden(err); }
     finally { setLaeuft(false); }
   });
   const projektId = () => (m.projektFeld === 'id' ? p.objekt : m.projektFeld ? String(sicht[a.objekt]?.[p.objekt]?.werte[m.projektFeld] ?? '') : '');

@@ -7,7 +7,7 @@ import { For, Show, createResource, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../../kern/befehl';
 import { datumText } from '../../kern/datum';
 import { darf, ruf } from '../unterbau/api';
-import { hinweis } from '../unterbau/meldungen';
+import { hinweis, fehlerMelden } from '../unterbau/meldungen';
 import { base64, dateiWaehlen } from './dateiwahl';
 import { herunterladen } from './herunterladen';
 
@@ -42,12 +42,12 @@ export function Unterschreiben(p: { erklaerung: string; pdfa: () => Promise<{ bl
       const { blob, name } = await p.pdfa();
       herunterladen(blob, name.replace(/[\\/:*?"<>|]+/g, '-'), 'application/pdf');
       if (blob.size > 10 * 1024 * 1024) hinweis(`Das PDF/A hat ${Math.round(blob.size / 1024 / 1024)} MB – sign-me nimmt bis 10 MB. Bitte Pläne kleiner speichern oder Teile getrennt unterschreiben.`, { art: 'fehler' });
-    } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); } finally { setLaeuft(''); }
+    } catch (e) { fehlerMelden(e); } finally { setLaeuft(''); }
   };
   const abgeben = async (f: File) => {
     setLaeuft('zurueck');
     try { const s = await p.zurueckgeben(f); hinweis(`Zurück: ${f.name} – ${s[s.length - 1] ? signaturText(s[s.length - 1]!) : 'unterschrieben'}`); }
-    catch (e) { hinweis((e as Error).message, { art: 'fehler' }); } finally { setLaeuft(''); }
+    catch (e) { fehlerMelden(e); } finally { setLaeuft(''); }
   };
   return (
     <fieldset class="signieren" classList={{ ziel: ziel() }} onDragOver={(e) => { if (e.dataTransfer?.types.includes('Files')) { e.preventDefault(); setZiel(true); } }}

@@ -7,7 +7,7 @@ import { datumAusText, datumText } from '../../kern/datum';
 import { For, Show, createEffect, createMemo, createSelector, createSignal, onCleanup, onMount, untrack, type JSX } from 'solid-js';
 import { unwrap } from 'solid-js/store';
 import { mengenSumme, type Feld, type ObjektModell, type Wert } from '../../kern/modell';
-import { alsTabellenText, reiheFortsetzen, tabellenText } from '../../kern/werttext';
+import { alsTabellenText, reiheFortsetzen, tabellenText, vergleich } from '../../kern/werttext';
 import { HERKUNFT, type Zeile } from '../../kern/befehl';
 import { anzeige, excelWert } from './feld';
 import { woerter } from './schlagworte';
@@ -21,7 +21,6 @@ import { handy } from '../unterbau/geraet';
 import { masz } from '../unterbau/design';
 import { holen, merken } from '../unterbau/speicher';
 
-const vergleich = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
 /** Zeilenhöhe wie in stil.css (.tabelle td) – mit dem Maßstab der Oberfläche */
 const ZEILE_AB_WERK = 37;
 /** Diese Feldarten lassen sich in der Zelle schreiben; Ja/Nein schaltet der Doppelklick um. Alles andere öffnet die Karte. */

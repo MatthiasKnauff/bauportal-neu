@@ -16,7 +16,7 @@ import { ausfuehren, ausfuehrenMehrere, lebende, sicht, verweisname } from './un
 import { vorgangVorschlag, vorschlag } from '../module/post/eingang';
 import { anhangText } from '../module/verwaltung/versand';
 import { darf, ich, modell, neueKennung, ruf } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { projektId, setProjektId, waehleVersion } from './projekt';
 import { planDerVersion, planVersionen } from './plandaten';
 import { appOeffnen, springeZu } from './sprung';
@@ -333,7 +333,7 @@ export function AllesOffen(p: Mitte): JSX.Element {
     { titel: 'Nach Projekten', zeichen: 'kacheln', gruppe: 'Ansicht', an: jeProjekt(), tun: () => { setJeProjekt(!jeProjekt()); merken('post.offen.jeprojekt', jeProjekt()); } },
     ...(darf('eingang', 'schreiben') ? [{ titel: 'Postfach lesen', zeichen: 'aktualisieren', gruppe: 'Post', tun: () => void ruf<{ neu: number; aufgaben: number; fehler: string[] }>('/api/eingang/abrufen', {})
       .then((r) => hinweis(r.fehler.length && !r.neu ? r.fehler[0]! : `${r.neu ? `${r.neu} neue ${r.neu === 1 ? 'Mail' : 'Mails'} zu deinen Projekten` : 'Keine neuen Mails zu deinen Projekten'}${r.aufgaben ? ` · ${r.aufgaben} ${r.aufgaben === 1 ? 'Aufgabe' : 'Aufgaben'} mit Prüfpflicht` : ''}`),
-        (e: Error) => hinweis(e.message, { art: 'fehler' })) }] : []),
+        fehlerMelden) }] : []),
     // Ausgabe (Wunsch 05.12.2026): was die Liste gerade zeigt – To-dos als Liste, Mängel als Mängelliste, alles als Excel
     // ein „Drucken“ (Wunsch 05.12.2026: Gleiches zusammenfassen) – was gedruckt wird, entscheidet das Menü: To-do-Liste oder Mängelliste
     ...(todoIds().length || maengel().length ? [{ titel: 'Drucken', zeichen: 'drucken', gruppe: 'Ausgabe', rechts: true, tun: (e: MouseEvent) => {

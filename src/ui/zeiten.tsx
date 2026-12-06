@@ -21,7 +21,7 @@ import type { Anpassung, Mitte } from './baukasten/anpassung';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung, ruf, zustand } from './unterbau/api';
 import { feldAendern } from './baukasten/detailkarte';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { projektId } from './projekt';
 import { appOeffnen } from './sprung';
 import { zeigeMenue } from './baukasten/kontextmenue';
@@ -346,12 +346,12 @@ function AntragDialog(p: { von: string; bis: string; art: string; onZu: () => vo
 /** Büroleitung: offene Anträge entscheiden (wie bisher) – mit Resturlaub und wer sonst weg ist. Die Anträge kommen vom Server. */
 interface Antrag { id: string; name: string; von: string; bis: string; art: string; tage: number; notiz: string; vertretung: string; status: string; antwort: string; rueckzug: boolean; rest: number; beantragt: number; auchWeg: { name: string; von: string; bis: string; status: string }[] }
 export function Antraege() {
-  const [liste, { refetch }] = createResource(() => ruf<{ antraege: Antrag[] }>('/api/zeiten/antraege').catch((e: Error) => { hinweis(e.message, { art: 'fehler' }); return { antraege: [] }; }));
+  const [liste, { refetch }] = createResource(() => ruf<{ antraege: Antrag[] }>('/api/zeiten/antraege').catch((e: Error) => { fehlerMelden(e); return { antraege: [] }; }));
   const [ablehnen, setAblehnen] = createSignal<{ a: Antrag; aktion: string } | null>(null);
   const [grund, setGrund] = createSignal('');
   const entscheiden = async (a: Antrag, aktion: string, antwort = '') => {
     try { await ruf('/api/zeiten/antrag', { id: a.id, aktion, antwort }); hinweis(aktion === 'genehmigen' ? `${a.name}: genehmigt` : aktion === 'ablehnen' ? `${a.name}: abgelehnt` : 'Entschieden'); void refetch(); }
-    catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
+    catch (e) { fehlerMelden(e); }
   };
   const offen = () => liste()?.antraege.filter((a) => a.status === 'offen' || a.rueckzug) ?? [];
   const sonst = () => liste()?.antraege.filter((a) => !(a.status === 'offen' || a.rueckzug)) ?? [];
@@ -401,7 +401,7 @@ type TeamPerson = { id: string; name: string; abw: Record<string, string>; soll_
  *  Abwesenheit eintragen bzw. beantragen; in der eigenen Zeile immer, in anderen, wer Urlaub entscheidet. */
 export function Team(p: { eintragen?: boolean }) {
   const monat = () => tag().slice(0, 7);
-  const [d, { refetch }] = createResource(monat, (m) => ruf<{ alles: boolean; personen: TeamPerson[] }>(`/api/zeiten/team?monat=${m}`).catch((e: Error) => { hinweis(e.message, { art: 'fehler' }); return { alles: false, personen: [] }; }));
+  const [d, { refetch }] = createResource(monat, (m) => ruf<{ alles: boolean; personen: TeamPerson[] }>(`/api/zeiten/team?monat=${m}`).catch((e: Error) => { fehlerMelden(e); return { alles: false, personen: [] }; }));
   const T = createMemo(() => { const [j, m] = monat().split('-').map(Number) as [number, number]; return tage(`${monat()}-01`, new Date(Date.UTC(j, m, 0)).toISOString().slice(0, 10)); });
   const frei = (t: string) => { const w = new Date(`${t}T12:00:00Z`).getUTCDay(); return w === 0 || w === 6 || !!feiertag(t, land()); };
   const n = (v: number | undefined) => String(v ?? 0).replace('.', ',');
@@ -552,7 +552,7 @@ const AUSWERTUNG: ObjektModell = { name: 'zeit_auswertung', titel: 'Projekt', ti
     { name: 'kosten', titel: 'Kosten (€)', art: 'zahl', inListe: true, breite: 110 }, { name: 'personen', titel: 'Wer', art: 'text', inListe: true, breite: 260 }] };
 function Auswertung(p: Mitte) {
   const [d] = createResource(() => ruf<{ projekte: { id: string; name: string; je: Record<string, { min: number; kosten: number }>; personen: { name: string; min: number }[]; ohneSatz: number }[] }>('/api/zeiten/auswertung')
-    .catch((e: Error) => { hinweis(e.message, { art: 'fehler' }); return { projekte: [] }; }));
+    .catch((e: Error) => { fehlerMelden(e); return { projekte: [] }; }));
   const std = (m: number) => Math.round((m / 60) * 100) / 100;
   const zeilen = createMemo((): Zeile[] => (d()?.projekte ?? []).map((x) => ({ id: x.id, geloescht: false, werte: {
     projekt: x.name, gesamt: std(Object.values(x.je).reduce((s, z) => s + z.min, 0)), ...Object.fromEntries(ARTEN.map(([k]) => [k, x.je[k] ? std(x.je[k]!.min) : null])),
@@ -560,7 +560,7 @@ function Auswertung(p: Mitte) {
   let tabelle: TabellenSteuer | undefined;
   const xlsx = (z: Parameters<typeof xlsxSchreiben>[0], blatt: string, datei: string) => herunterladen(new Blob([xlsxSchreiben(z, blatt)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), datei);
   // Arbeitszeitnachweis (wie bisher, für Lohn/Steuerbüro): Monat wählen – die letzten sechs
-  const nachweis = (monat: string) => void ruf<{ zeilen: (string | number)[][] }>(`/api/zeiten/nachweis?monat=${monat}`).then((r) => xlsx(r.zeilen, 'Arbeitszeit', `Arbeitszeitnachweis ${monat}.xlsx`), (e: Error) => hinweis(e.message, { art: 'fehler' }));
+  const nachweis = (monat: string) => void ruf<{ zeilen: (string | number)[][] }>(`/api/zeiten/nachweis?monat=${monat}`).then((r) => xlsx(r.zeilen, 'Arbeitszeit', `Arbeitszeitnachweis ${monat}.xlsx`), fehlerMelden);
   const monate = () => { const h = heuteIso(); return [0, 1, 2, 3, 4, 5].map((i) => { const d = new Date(Date.UTC(Number(h.slice(0, 4)), Number(h.slice(5, 7)) - 1 - i, 1)); return d.toISOString().slice(0, 7); }); };
   p.setKnoepfe([{ titel: 'Arbeitszeitnachweis …', zeichen: 'export', gruppe: 'Datei', rechts: true, tun: (e: MouseEvent) => zeigeMenue(e, monate().map((m) => ({ titel: new Date(`${m}-15T12:00:00Z`).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }), tun: () => nachweis(m) }))) },
     { titel: 'Excel', zeichen: 'export', gruppe: 'Datei', rechts: true, tun: () => { if (tabelle) xlsx(tabelle.alsZeilen(), 'Projektzeiten', `Projektzeiten ${heuteIso()}.xlsx`); } }]);

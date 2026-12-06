@@ -4,7 +4,7 @@ import { Show, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { ausfuehren, rueckgaengig } from './unterbau/abgleich';
 import { darf, ruf } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { grundstueckOeffnen } from './grundstueckskarte';
 
 export function KatasterHolen(p: { projekt: Zeile }) {
@@ -19,7 +19,7 @@ export function KatasterHolen(p: { projekt: Zeile }) {
         hinweis([w.gemarkung ? `Gemarkung ${w.gemarkung}, Flur ${w.flur}, Flurstück ${w.flurstueck}` : '', w.hoehe_nhn != null ? `Gelände ${String(w.hoehe_nhn).replace('.', ',')} m ü. NHN` : '', ...r.hinweise].filter(Boolean).join(' · '),
           { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
       } else hinweis(r.hinweise.join(' ') || 'Im Kataster wurde nichts gefunden.', { art: 'fehler' });
-    } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
+    } catch (e) { fehlerMelden(e); }
     finally { setLaeuft(false); }
   };
   return (

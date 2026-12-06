@@ -11,7 +11,7 @@ import { tabelleLesen, type Tabelle } from '../../kern/tabellendatei';
 import { nurLeereFuellen, wertAusText, ohneUmlaute } from '../../kern/werttext';
 import { ausfuehrenMehrere, sicht } from '../unterbau/abgleich';
 import { neueKennung } from '../unterbau/api';
-import { hinweis } from '../unterbau/meldungen';
+import { hinweis, fehlerMelden } from '../unterbau/meldungen';
 import { Auswahlliste } from './auswahlliste';
 import { Dialog } from './dialog';
 import { TABELLEN, dateiWaehlen } from './dateiwahl';
@@ -36,7 +36,7 @@ const [offen, setOffen] = createSignal<{ name: string; t: Tabelle; e: Einlesung 
 export function tabelleEinlesen(e: Einlesung): void {
   dateiWaehlen(TABELLEN, async (d) => {
     try { setOffen({ name: d.name, t: await tabelleLesen(d.name, new Uint8Array(await d.arrayBuffer())), e }); }
-    catch (err) { hinweis((err as Error).message, { art: 'fehler' }); }
+    catch (err) { fehlerMelden(err); }
   });
 }
 

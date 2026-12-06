@@ -10,16 +10,16 @@ import { auftragAus, rechne } from '../module/honorar/rechnen';
 import type { Anpassung } from './baukasten/anpassung';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
-import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
+import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { ordnerName } from '../kern/ablageordner';
-import { AlleDateien } from './dateien';
+import { AlleDateien, ordnerFestlegen } from './dateien';
 import { Rahmen } from './baukasten/rahmen';
 import { appOeffnen, springeZu } from './sprung';
 import { nach } from './dateiaktionen';
 import { schrittExtern } from './unterbau/abgleich';
 import { PAPIERKORB } from '../kern/ablageordner';
 import { darf, neueKennung, ruf } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { euro0 } from '../kern/werttext';
 import { Mittetext } from './baukasten/leereseite';
 
@@ -61,11 +61,7 @@ function Umwandeln(p: { z: Zeile; onZu: () => void }) {
 const ordnerVon = (z: Zeile) => String(z.werte.ordner || ordnerName(String(z.werte.name ?? '')) || 'Akquise');
 const [offen, setOffen] = createSignal<Zeile | null>(null);
 function dateienOeffnen(z: Zeile) {
-  if (!z.werte.ordner && darf('akquise', 'schreiben')) {
-    const basis = ordnerVon(z), belegt = new Set(lebende('akquise').filter((x) => x.id !== z.id).map((x) => String(x.werte.ordner ?? '').toLowerCase()));
-    let o = basis; for (let n = 2; belegt.has(o.toLowerCase()); n++) o = `${basis} (${n})`;
-    ausfuehren({ objekt: 'akquise', art: 'aendern', objektId: z.id, werte: { ordner: o } }, `Ordner der Akquise „${o}“`);
-  }
+  ordnerFestlegen('akquise', z, ordnerVon(z), 'der Akquise');
   setOffen(z); appOeffnen('akquise', 'dateien');
 }
 /** Nach dem Umwandeln (wie bisher): die Dateien der Akquise in den Projektordner – „Verschieben nach“ mit dem Projekt vorgewählt */
@@ -75,7 +71,7 @@ async function insProjekt(z: Zeile) {
     const pfade = l.eintraege.map((e) => e.name).filter((n) => n !== PAPIERKORB);
     if (!pfade.length) { hinweis('Im Ordner der Akquise liegt nichts.'); return; }
     nach({ projekt: `akquise:${z.id}`, nachher: () => undefined }, pfade, 'verschieben', String(z.werte.projekt));
-  } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
+  } catch (e) { fehlerMelden(e); }
 }
 export const AkquiseDateien = () => (
   <Show when={offen()} keyed fallback={<Rahmen schluessel="akquise.dateien" inhalt={<Mittetext text="Die Dateien öffnest du in der Karte einer Akquise." />} />}>
@@ -89,7 +85,7 @@ async function archivieren(z: Zeile, an: boolean) {
   try {
     await los(an); hinweis(an ? `„${String(z.werte.name)}“ archiviert.` : `„${String(z.werte.name)}“ wieder unter Akquisen.`);
     schrittExtern(an ? 'Akquise archiviert' : 'Akquise aus dem Archiv', { zurueck: () => los(!an), wieder: () => los(an) });
-  } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
+  } catch (e) { fehlerMelden(e); }
 }
 
 function AkquiseKarte(p: { z: Zeile }) {

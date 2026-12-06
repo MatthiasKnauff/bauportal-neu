@@ -12,7 +12,7 @@ import { NeuFenster } from './baukasten/detailkarte';
 import type { Werte } from '../kern/modell';
 import { springeZu } from './sprung';
 import { modell, ruf } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { bildschirmAufnehmen } from './unterbau/bildschirm';
 import { ziehenAmFenster } from './unterbau/ziehen';
 
@@ -37,7 +37,7 @@ async function lesen(c: HTMLCanvasElement, rahmen: Rahmen | null): Promise<void>
     const v = kontaktAusText(t.seiten.join('\n'));
     if (!v.name && !v.email && !v.plz && !v.telefon) { hinweis('Im Ausschnitt habe ich keine Anschrift erkannt – Rahmen enger um die Anschrift ziehen.', { art: 'fehler' }); return; }
     setVorschlag(v);
-  } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); } finally { setLiest(false); }
+  } catch (e) { fehlerMelden(e); } finally { setLiest(false); }
 }
 
 /** Ein ausgeschnittenes Bild (Zwischenablage, Einfügen): es ist schon der Ausschnitt – gleich lesen, das Bild bleibt für „Anderer Ausschnitt“. */

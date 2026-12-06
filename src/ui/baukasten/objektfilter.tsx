@@ -14,8 +14,8 @@ import type { SeitenAbschnitt } from './seitenliste';
 import { anzeige } from './feld';
 import { geaendert, lebende, sicht } from '../unterbau/abgleich';
 import { holenText, merkenText } from '../unterbau/speicher';
+import { vergleich } from '../../kern/werttext';
 
-const vergleich = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
 
 /** projektId: das oben gewählte Projekt (für „Beteiligte“) – von der Ansicht hereingereicht, der Baukasten kennt die Projektwahl nicht. */
 export function objektFilter(o: { schluessel: string; modell: ObjektModell; lfs: LinksFilter[]; suchArten?: { titel: string; felder: string[] }[]; lebend: () => Zeile[]; projektId: () => string | null | undefined;

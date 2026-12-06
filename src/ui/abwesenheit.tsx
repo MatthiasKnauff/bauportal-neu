@@ -7,7 +7,7 @@ import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { schrittExtern } from './unterbau/abgleich';
 import { ruf } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 
 interface Lage { benutzer: string; name: string; art: string; artText: string; von: string; bis: string; tage: string[]; offen: boolean; ab: string;
   an: { id: string; name: string; rolle: string; vor: boolean }[]; antrag: { status: string; entschieden_von: string } | null }
@@ -25,7 +25,7 @@ export function AbwesenheitFenster() {
 }
 
 function Fenster(p: { benutzer: string; tag: string; nachher: () => void; zu: () => void }) {
-  const [l] = createResource(() => ruf<Lage>(`/api/zeiten/abwesenheit?benutzer=${p.benutzer}&tag=${p.tag}`).catch((e: Error) => { hinweis(e.message, { art: 'fehler' }); p.zu(); return undefined; }));
+  const [l] = createResource(() => ruf<Lage>(`/api/zeiten/abwesenheit?benutzer=${p.benutzer}&tag=${p.tag}`).catch((e: Error) => { fehlerMelden(e); p.zu(); return undefined; }));
   const [modus, setModus] = createSignal('');
   const [wahl, setWahl] = createSignal<string[]>([]);
   const [an, setAn] = createSignal<Set<string> | null>(null);
@@ -59,7 +59,7 @@ function Fenster(p: { benutzer: string; tag: string; nachher: () => void; zu: ()
         zurueck: async () => { await ruf('/api/zeiten/abwesenheit/zurueck', r.rueck); p.nachher(); },
         wieder: async () => { r = await senden({ ...auftrag, an: [] }); p.nachher(); },
       });
-    } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); } finally { setLaeuft(false); }
+    } catch (e) { fehlerMelden(e); } finally { setLaeuft(false); }
   };
   return (
     <Show when={l()}>{(x) => (
@@ -98,7 +98,7 @@ export function EintragenFenster(p: { arten: { wert: string; titel: string }[]; 
           zurueck: async () => { await ruf('/api/zeiten/abwesenheit/zurueck', rueck); o.nachher(); },
           wieder: async () => { rueck = (await ruf<{ rueck: unknown }>('/api/zeiten/abwesenheit/eintragen', b)).rueck; o.nachher(); },
         });
-      } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
+      } catch (e) { fehlerMelden(e); }
     };
     return <Dialog titel={o.benutzer === p.ich ? 'Abwesend / Urlaub beantragen' : `Abwesenheit eintragen – ${o.name}`} onAbbrechen={zu} geaendert={() => !!notiz()}
       knoepfe={<><button type="button" class="knopf" onClick={zu}>Abbrechen</button><button type="button" class="knopf haupt" onClick={() => void ok()}>OK</button></>}>

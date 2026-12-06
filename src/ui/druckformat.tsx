@@ -5,7 +5,7 @@ import { For, Show, createSignal } from 'solid-js';
 import { formatGruppen, seitenText, teilPdf, type Formatgruppe } from '../kern/papierformat';
 import { Dialog } from './baukasten/dialog';
 import { druckeBlob } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { fehlerMelden } from './unterbau/meldungen';
 
 /** Seitengrößen eines PDFs in pt, so wie die Seite angezeigt wird (gedrehte Seiten getauscht). */
 export async function formateVon(blob: Blob): Promise<Formatgruppe[]> {
@@ -21,7 +21,7 @@ export function DruckNachFormat(p: { titel: string; blob: Blob; gruppen: Formatg
   const drucken = async (g: Formatgruppe) => {
     setLaeuft(g.schluessel);
     try { druckeBlob(await teilPdf(p.blob, g.seiten)); p.onGedruckt(g.schluessel); }
-    catch (err) { hinweis((err as Error).message, { art: 'fehler' }); }
+    catch (err) { fehlerMelden(err); }
     finally { setLaeuft(''); }
   };
   const gross = () => p.gruppen.filter((g) => g.gross).map((g) => g.name);

@@ -8,7 +8,7 @@ import { Rahmen } from './baukasten/rahmen';
 import { Fortschritt } from './baukasten/fortschritt';
 import { herunterladen } from './baukasten/herunterladen';
 import { ruf } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { projektId } from './projekt';
 import { verweisname } from './unterbau/abgleich';
 import { groesse } from './ordnerfenster';
@@ -26,7 +26,7 @@ export function AblageAufraeumen() {
   const [art, setArt] = createSignal<FundArt>('doppelt'), [mitOk, setMitOk] = createSignal(false), [auf, setAuf] = createSignal(new Set<string>());
   const uhr = setInterval(() => { if (d()?.stand.laeuft) void refetch(); }, 3000);
   onCleanup(() => clearInterval(uhr));
-  const tun = (pfad: string, body: unknown = {}) => ruf<Antwort>(pfad, body).then(mutate, (e: Error) => hinweis(e.message, { art: 'fehler' }));
+  const tun = (pfad: string, body: unknown = {}) => ruf<Antwort>(pfad, body).then(mutate, fehlerMelden);
   const ok = () => new Set(d()?.ok ?? []);
   const funde = () => (d()?.ergebnis?.funde[art()] ?? []).filter((f) => mitOk() || !ok().has(f.schluessel));
   const excel = () => {

@@ -6,7 +6,7 @@ import { For, Show, createResource, createSignal, onCleanup } from 'solid-js';
 import { Detailkarte } from './baukasten/detailkarte';
 import { Dialog } from './baukasten/dialog';
 import { Formular } from './baukasten/formular';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { modell } from './unterbau/api';
 import { sicht } from './unterbau/abgleich';
 import { SICHERUNGSZIEL_ID } from '../module/verwaltung/beipackzettel';
@@ -60,7 +60,7 @@ export function Datensicherung() {
         <Show when={loeschWahl()}>{(x) => (
           <Dialog titel="Sicherung löschen" onAbbrechen={() => setLoeschWahl(null)} knoepfe={<>
             <button class="knopf" onClick={() => setLoeschWahl(null)}>Abbrechen</button>
-            <button class="knopf haupt" onClick={() => void ruf<Stand>('/api/sicherung/loeschen', { name: x().name }).then((neu) => { mutate(neu); setLoeschWahl(null); hinweis('Sicherung gelöscht.'); }, (e: Error) => hinweis(e.message, { art: 'fehler' }))}>Löschen</button></>}>
+            <button class="knopf haupt" onClick={() => void ruf<Stand>('/api/sicherung/loeschen', { name: x().name }).then((neu) => { mutate(neu); setLoeschWahl(null); hinweis('Sicherung gelöscht.'); }, fehlerMelden)}>Löschen</button></>}>
             <p>Die Sicherung vom <b>{zeitText(x().zeit)}</b> ({ART[x().art]}) endgültig löschen? Das lässt sich nicht rückgängig machen.</p>
           </Dialog>)}</Show>
         <Show when={zurueckWahl()}>{(w) => <Zurueckspielen x={w().x} aussen={w().aussen} onFertig={(neu) => { setZurueckWahl(null); if (neu) mutate(neu); }} />}</Show>
@@ -78,7 +78,7 @@ function AusserHaus() {
   const jetzt = async () => {
     setLaeuft(true);
     try { const x = await ruf<Aussen>('/api/sicherung/aussen', {}); mutate(x); hinweis(x.fehler ? `Nicht abgelegt: ${x.fehler}` : 'Außer Haus abgelegt.', x.fehler ? { art: 'fehler' } : undefined); }
-    catch (e) { hinweis((e as Error).message, { art: 'fehler' }); } finally { setLaeuft(false); }
+    catch (e) { fehlerMelden(e); } finally { setLaeuft(false); }
   };
   return (
     <Kartenrahmen label="Außer Haus" titel="Außer Haus">
@@ -129,7 +129,7 @@ function Zurueckspielen(p: { x: Sicherung; aussen: boolean; onFertig: (neu?: Sta
   const los = async () => {
     setLaeuft(true);
     try { p.onFertig(await ruf<Stand>('/api/sicherung/zurueckspielen', { name: p.x.name, aussen: p.aussen })); hinweis('Zurückspielen ist beauftragt.'); }
-    catch (e) { hinweis((e as Error).message, { art: 'fehler' }); setLaeuft(false); }
+    catch (e) { fehlerMelden(e); setLaeuft(false); }
   };
   return (
     <Dialog titel="Sicherung zurückspielen" onAbbrechen={() => p.onFertig()} knoepfe={<>

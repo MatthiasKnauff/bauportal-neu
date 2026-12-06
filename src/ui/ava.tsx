@@ -16,7 +16,7 @@ import { appOeffnen, springeZu } from './sprung';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht, wirksameWerte } from './unterbau/abgleich';
 import { appErlaubt, darf, ich, modell, neueKennung, ruf, zustand } from './unterbau/api';
 import { holen, merken } from './unterbau/speicher';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { herunterladen } from './baukasten/herunterladen';
 import { xlsxSchreiben } from '../kern/xlsx';
@@ -525,7 +525,7 @@ function Unterlagen(p: { lv: Zeile; stand: string }): JSX.Element {
   const ausOrdner = async (pfad: string, bytes: number) => {
     setOrdner(false);
     try { await ruf('/api/dokument/verweis', { id: neueKennung(), projekt: String(l().werte.projekt ?? ''), pfad, groesse: bytes, art: 'Unterlage für die Bieter:innen', bezug_objekt: 'lv', bezug: l().id }); hinweis(`„${pfad.split('/').pop()}“ liegt jetzt bei den Unterlagen.`); }
-    catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
+    catch (e) { fehlerMelden(e); }
   };
   const mitZahl = () => 1 + (l().werte.versand_ohne_x83 === true ? 0 : 1) + docs().filter((d) => !ohne().has(d.id)).length;
   // wie bisher: hineingezogene Dateien werden Unterlagen dieses LV

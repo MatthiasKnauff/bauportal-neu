@@ -22,7 +22,7 @@ import { FeldEingabe } from './baukasten/feld';
 import { projektId, mitProjektordner } from './projekt';
 import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, neueKennung, ruf, rufOhneUhr } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { heuteIso as heute } from '../kern/datum';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { nummerUndName } from '../kern/werttext';
@@ -203,7 +203,7 @@ function Ablegen(p: { o: Offen; arten: Art[]; rollen: Ablagerolle[]; vor: Art; r
       hinweis(r.schon ? `Gleicher Inhalt lag schon im Projekt („${r.pfad}“) – eingetragen ist ein Verweis darauf, keine zweite Kopie.`
         : `„${r.name}“ ${r.ort === 'ablage' ? `liegt im Projektordner unter ${ordner()}` : 'liegt im Bauportal (Testserver oder Projekt ohne Ordner)'}.`);
       weiter();
-    } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
+    } catch (e) { fehlerMelden(e); }
     finally { setLaeuft(false); }
   };
   const blink = (k: string, inhalt: JSX.Element) => <div class="dok-feld" classList={{ 'dok-rot': rot().has(k) }}>{inhalt}</div>;

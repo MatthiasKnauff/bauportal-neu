@@ -7,7 +7,7 @@ import { Dialog } from './baukasten/dialog';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { ausfuehren, beimServer, sicht } from './unterbau/abgleich';
 import { ruf } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 
 interface Stand { zustand: 'neu' | 'leer' | 'dateien' | 'fertig' | 'ohne_vorlage'; pfad: string; vorlage: string; ordner: string[]; dateien: { name: string; ziel: string }[]; testserver: boolean; zugeordnet: boolean }
 
@@ -51,7 +51,7 @@ function Fenster(p: { projekt: string; stand: Stand }) {
       if (!sicht.projekt?.[id]?.werte.ordner) zuordnen(id, r.pfad);
       hinweis(`Projektordner angelegt – ${r.ordner} Ordner${r.dateien ? `, ${r.dateien} Datei${r.dateien === 1 ? '' : 'en'} aus der Vorlage` : ''}${r.einsortiert ? `, ${r.einsortiert} einsortiert` : ''}.${r.fehler.length ? ` Hinweise: ${r.fehler.slice(0, 3).join(' · ')}` : ''}`,
         r.fehler.length ? { art: 'fehler' } : {});
-    } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); } finally { setLaeuft(false); }
+    } catch (e) { fehlerMelden(e); } finally { setLaeuft(false); }
   };
   return (
     <Dialog titel="Projektordner anlegen?" breit onAbbrechen={() => setOffen(null)}

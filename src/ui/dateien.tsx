@@ -22,7 +22,8 @@ import type { ObjektModell } from '../kern/modell';
 import { LEER, artWeg, erfuellt, umschalten, type Bedingung } from '../kern/filterbedingung';
 import { FilterLinks, Filtersuche, type FilterArt } from './baukasten/filterkaesten';
 import { darf, ruf } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { ausfuehren, lebende } from './unterbau/abgleich';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Baum, type Knoten } from './baukasten/baum';
 import { groesse, type Eintrag } from './ordnerfenster';
@@ -277,6 +278,14 @@ const ALLE: ObjektModell = {
  *  nur für die Person selbst; dieselben Wege wie im Projekt (Liste, Ansehen, Kopieren/Verschieben auch in Projekte, Papierkorb). */
 /** Ort ohne Projekt (Stellschraube ort): Personalakte, Akquise … – Kennung am Server (z. B. „akte:<Person>“), Titel des obersten Ordners,
  *  Schlüssel der Ansicht; ohneVorschau: keine Vorschaubilder und keine Angaben aus den Dateien (Personalakte) */
+/** Eigener Ordner eines Objekts in der Ablage (Akquise, Wiki-Eintrag …): beim ersten Öffnen aus dem Namen festgelegt, eindeutig unter
+ *  den Objekten derselben Art („Name (2)“), danach fest am Objekt – Umbenennen trennt die Dateien nicht. */
+export function ordnerFestlegen(objekt: string, z: Zeile, basis: string, was: string): void {
+  if (z.werte.ordner || !darf(objekt, 'schreiben')) return;
+  const belegt = new Set(lebende(objekt).filter((x) => x.id !== z.id).map((x) => String(x.werte.ordner ?? '').toLowerCase()));
+  let o = basis; for (let n = 2; belegt.has(o.toLowerCase()); n++) o = `${basis} (${n})`;
+  ausfuehren({ objekt, art: 'aendern', objektId: z.id, werte: { ordner: o } }, `Ordner ${was} „${o}“`);
+}
 export interface DateiOrtFremd { pid: string; titel: string; schluessel: string; ohneVorschau?: boolean }
 export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
   const projekt = gewaehltesProjekt;
@@ -401,7 +410,7 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
 type MeinStand = { ordner: string; wurzel?: string; liste?: string[]; vorschlag?: string; fehler?: string };
 export function MeinOrdnerWahl() {
   const [d, { mutate }] = createResource(() => ruf<MeinStand>('/api/meinordner?liste=1').catch((e: Error): MeinStand => ({ ordner: '', fehler: e.message })));
-  const setzen = (o: string) => void ruf<{ ordner: string }>('/api/meinordner', { ordner: o }).then((r) => { mutate({ ...d()!, ordner: r.ordner }); hinweis(r.ordner ? `Mein Ordner: ${r.ordner}` : 'Kein eigener Ordner mehr gewählt.'); }, (e: Error) => hinweis(e.message, { art: 'fehler' }));
+  const setzen = (o: string) => void ruf<{ ordner: string }>('/api/meinordner', { ordner: o }).then((r) => { mutate({ ...d()!, ordner: r.ordner }); hinweis(r.ordner ? `Mein Ordner: ${r.ordner}` : 'Kein eigener Ordner mehr gewählt.'); }, fehlerMelden);
   return <Kartenrahmen label="Mein Ordner" titel="Mein Ordner">
     <p class="still-text klein-text">Dein Ordner auf dem Dateiserver – in „Pläne &amp; Dateien“ unter „Benutzerordner“, nur für dich sichtbar.{d()?.wurzel ? ` Gewählt wird ein Ordner in ${d()!.wurzel}.` : ''}</p>
     <Show when={!d()?.fehler} fallback={<p class="feld-fehler">{d()!.fehler}</p>}>

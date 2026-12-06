@@ -9,7 +9,7 @@ import { base64 } from './baukasten/dateiwahl';
 import { lebende, sicht } from './unterbau/abgleich';
 import { ruf, holeDatei } from './unterbau/api';
 import { herunterladen } from './baukasten/herunterladen';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 
 /** offen: leer = neuer Katalog, sonst der Katalog, der neu eingelesen wird */
 export const [einlesenOffen, setEinlesenOffen] = createSignal<{ katalog?: Zeile } | null>(null);
@@ -38,7 +38,7 @@ function Einlesen(p: { katalog?: Zeile }) {
         inhalt: art() !== 'lv' && f ? await base64(f) : undefined, dateiname: f?.name, preisstand: stand() || undefined, lizenz: lizenz() || undefined });
       hinweis(`${r.anzahl.toLocaleString('de-DE')} Positionen in „${name()}“ eingelesen${r.ersetzt ? ' – der bisherige Stand ist ersetzt' : ''}. Zu finden unter Baudaten → Eingelesene Kataloge und in der Kopierquelle.`);
       setEinlesenOffen(null);
-    } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); } finally { setLaeuft(false); }
+    } catch (e) { fehlerMelden(e); } finally { setLaeuft(false); }
   };
   return (
     <Dialog titel={p.katalog ? `Katalog „${String(p.katalog.werte.name)}“ neu einlesen` : 'Katalog einlesen'} breit onAbbrechen={() => setEinlesenOffen(null)} geaendert={() => !!datei() || !!lv()}
@@ -64,7 +64,7 @@ export function ImportKatalogKarte(p: { katalog: Zeile }) {
   const loeschen = async () => {
     setFrage(false);
     try { await ruf(`/api/baudaten/import/${p.katalog.id}/loeschen`, {}); hinweis(`Katalog „${String(p.katalog.werte.name)}“ ist gelöscht.`); }
-    catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
+    catch (e) { fehlerMelden(e); }
   };
   return (
     <div class="karte-fuss">
@@ -85,5 +85,5 @@ export async function allplanKatalog(): Promise<void> {
   try {
     herunterladen((await holeDatei('/api/baudaten/allplan.zip')).blob, 'allplan-bauteilkatalog.zip');
     hinweis('Allplan-Katalog geladen – Ordner kukat1 … kukat5 in den Bürostandard kopieren (siehe LIESMICH.txt im ZIP).');
-  } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
+  } catch (e) { fehlerMelden(e); }
 }

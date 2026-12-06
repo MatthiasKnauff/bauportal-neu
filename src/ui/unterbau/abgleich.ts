@@ -9,7 +9,7 @@ import { gesperrt, type Feld, type ObjektModell, type Wert, type Werte } from '.
 import { benennen } from '../../kern/druck';
 import { wirksam } from '../../kern/erben';
 import { Netzfehler, Serverfehler, merkeZustand, modell, neueKennung, rufOhneUhr, type Benutzer, type Zustand } from './api';
-import { hinweis } from './meldungen';
+import { hinweis, fehlerMelden } from './meldungen';
 
 const anzeige = (f: Feld, w: Wert | undefined) => f.optionen?.find((o) => o.wert === w)?.titel ?? String(w ?? '');
 
@@ -291,7 +291,7 @@ export function schrittExtern(titel: string, extern: NonNullable<Schritt['extern
   vor.length = 0;
   setVerlauf({ zurueck: zurueck.length, vor: 0 });
 }
-const zuruecknehmen = (s: Schritt) => { if (s.extern) void s.extern.zurueck().catch((e: Error) => hinweis(e.message, { art: 'fehler' })); else batch(() => { for (const g of s.gegen) eigenAnwenden(g); }); };
+const zuruecknehmen = (s: Schritt) => { if (s.extern) void s.extern.zurueck().catch(fehlerMelden); else batch(() => { for (const g of s.gegen) eigenAnwenden(g); }); };
 export function rueckgaengig(): void {
   const s = zurueck.pop();
   if (!s) return;
@@ -314,7 +314,7 @@ export function wiederholen(): void {
   if (!s) return;
   zurueck.push(s);
   setVerlauf({ zurueck: zurueck.length, vor: vor.length });
-  if (s.extern) void s.extern.wieder().catch((e: Error) => hinweis(e.message, { art: 'fehler' }));
+  if (s.extern) void s.extern.wieder().catch(fehlerMelden);
   else batch(() => { for (const w of s.wieder) eigenAnwenden(w); });
   hinweis(`Wiederholt: ${s.titel}`);
 }

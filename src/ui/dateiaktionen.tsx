@@ -10,7 +10,7 @@ import type { Menuepunkt } from './baukasten/kontextmenue';
 import { OrdnerBaum } from './dateien';
 import { lebende, schrittExtern } from './unterbau/abgleich';
 import { darf, ruf } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { nummerUndName } from '../kern/werttext';
 
 type Schritt = { art: string; projekt: string; pfade?: string[]; ziel?: string; zielProjekt?: string; name?: string };
@@ -33,7 +33,7 @@ async function aktion(s: Schritt, titel: string, nachher: () => void): Promise<s
     });
     hinweis(titel); nachher();
     return r.neu;
-  } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); return []; }
+  } catch (e) { fehlerMelden(e); return []; }
 }
 
 // Zwischenablage (Strg+C / Strg+X) – gilt über Projekte hinweg

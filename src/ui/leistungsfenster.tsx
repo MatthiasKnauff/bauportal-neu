@@ -16,7 +16,7 @@ import { karteOeffnen } from './kartendialog';
 import { planDerVersion } from './plandaten';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { fehlerMelden } from './unterbau/meldungen';
 
 const tag = (iso?: string) => (iso ? new Date(`${iso}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit' }) : '');
 const feld = (name: string, titel?: string): Feld => { const f = modell('vorgang').felder.find((x) => x.name === name)!; return titel ? { ...f, titel } : f; };
@@ -79,7 +79,7 @@ function Vorgaenger(p: { v: Zeile }) {
     const L = links().map((x) => ({ id: x.id, von: String(x.werte.von), nach: String(x.werte.nach), art: String(x.werte.art || 'ea') as Art, abstand: Number(x.werte.abstand ?? 0),
       vonAbschnitt: x.werte.von_abschnitt == null ? null : Number(x.werte.von_abschnitt), nachAbschnitt: x.werte.nach_abschnitt == null ? null : Number(x.werte.nach_abschnitt) }));
     try { ausfuehrenMehrere(vorgaengerSetzen(V as never, L as never, p.v.id, l, { projekt: p.v.werte.projekt ?? null, version: version() }, neueKennung), `${titel}: ${String(p.v.werte.name ?? '')}`); }
-    catch (x) { hinweis((x as Error).message, { art: 'fehler' }); }
+    catch (x) { fehlerMelden(x); }
   };
   const optionen = () => reihe().filter((x) => x.id !== p.v.id).map((x, i) => ({ wert: String(nrVon(x.id)), titel: `${nrVon(x.id)} – ${String(x.werte.name ?? '')}`, i }));
   const darfS = () => darf('verknuepfung', 'schreiben');

@@ -32,6 +32,12 @@ function holeSchluessel(): Buffer {
   }
   return (schluessel = readFileSync(datei));
 }
+/** Kennwort aus einer Anfrage zum Speichern (Ablage, Postfach, Sicherungsziel) – fehlt es, die Meldung am Feld */
+export const kennwortAus = (body: unknown): string => {
+  const k = (body as { kennwort?: unknown } | null)?.kennwort;
+  if (typeof k !== 'string' || !k) throw new Eingabefehler({ kennwort: 'Bitte das Kennwort eintragen' });
+  return k;
+};
 export async function geheimnisSetzen(db: Db, name: string, wert: string): Promise<void> {
   const iv = randomBytes(12);
   const c = createCipheriv('aes-256-gcm', holeSchluessel(), iv);
@@ -343,9 +349,7 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
 
   app.post('/api/ablage/kennwort', { preHandler: e.nurAngemeldet }, async (req) => {
     await pruefeBereich(e.db, req, 'zugaenge', 'schreiben');
-    const k = (req.body as { kennwort?: unknown } | null)?.kennwort;
-    if (typeof k !== 'string' || !k) throw new Eingabefehler({ kennwort: 'Bitte das Kennwort eintragen' });
-    await geheimnisSetzen(db, 'ablage.kennwort', k);
+    await geheimnisSetzen(db, 'ablage.kennwort', kennwortAus(req.body));
     return { ok: true };
   });
 

@@ -7,7 +7,7 @@ import { GEHEIM } from '../module/personal/beipackzettel';
 import type { Anpassung } from './baukasten/anpassung';
 import { lebende } from './unterbau/abgleich';
 import { darf, ruf } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { Antraege, Team } from './zeiten';
 import { AlleDateien } from './dateien';
 import { Rahmen } from './baukasten/rahmen';
@@ -24,9 +24,9 @@ export const PersonalAkte = () => (
 function Geheim(p: { z: Zeile }) {
   const uid = () => String(p.z.werte.benutzer ?? '');
   const [zeigen, setZeigen] = createSignal(false);
-  const [d, { refetch }] = createResource(() => ({ uid: uid(), zeigen: zeigen() }), (q) => (q.uid ? ruf<{ werte: Record<string, string> }>(`/api/personal/geheim?benutzer=${q.uid}${q.zeigen ? '&zeigen=1' : ''}`) : Promise.resolve({ werte: {} as Record<string, string> })).catch((e: Error) => { hinweis(e.message, { art: 'fehler' }); return { werte: {} as Record<string, string> }; }));
+  const [d, { refetch }] = createResource(() => ({ uid: uid(), zeigen: zeigen() }), (q) => (q.uid ? ruf<{ werte: Record<string, string> }>(`/api/personal/geheim?benutzer=${q.uid}${q.zeigen ? '&zeigen=1' : ''}`) : Promise.resolve({ werte: {} as Record<string, string> })).catch((e: Error) => { fehlerMelden(e); return { werte: {} as Record<string, string> }; }));
   const [einsicht, { refetch: neuEinsicht }] = createResource(() => (zeigen() ? 1 : 0) + uid(), () => ruf<{ eintraege: { zeit: string; name: string; feld: string; was: string }[] }>(`/api/personal/einsicht?benutzer=${uid()}`).catch(() => ({ eintraege: [] })));
-  const setzen = (feld: string, wert: string) => void ruf('/api/personal/geheim', { benutzer: uid(), feld, wert }).then(() => { hinweis('Gespeichert – steht im Einsichtsprotokoll (ohne den Wert).'); void refetch(); void neuEinsicht(); }, (e: Error) => hinweis(e.message, { art: 'fehler' }));
+  const setzen = (feld: string, wert: string) => void ruf('/api/personal/geheim', { benutzer: uid(), feld, wert }).then(() => { hinweis('Gespeichert – steht im Einsichtsprotokoll (ohne den Wert).'); void refetch(); void neuEinsicht(); }, fehlerMelden);
   const fristen = () => lebende('personal_frist').filter((f) => f.werte.benutzer === uid() && f.werte.erledigt !== true).sort((a, b) => String(a.werte.bis).localeCompare(String(b.werte.bis)));
   return (
     <div class="pe-zusatz">

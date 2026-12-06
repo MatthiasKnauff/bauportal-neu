@@ -9,7 +9,7 @@ import { dateiZeigen } from './baukasten/ansehen';
 import { gewaehltesProjekt } from './projekt';
 import { groesse } from './ordnerfenster';
 import { ruf } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { fehlerMelden } from './unterbau/meldungen';
 
 interface Uebersicht { doppelt: { summe: string; groesse: number | null; dateien: { ort: string; pfad: string }[] }[]; geaendert: { pfad: string; geaendert: string | null }[] }
 interface Abgleich { dateien: number; gerechnet: number; umbenannt: { von: string; nach: string }[]; weg: number; geaendert: string[] }
@@ -23,7 +23,7 @@ export function DoppelteDateien() {
     const p = projekt(); if (!p || laeuft()) return;
     setLaeuft(true);
     try { setLetzter(await ruf<Abgleich>('/api/datei/abgleich', { projekt: p.id })); void refetch(); }
-    catch (e) { hinweis((e as Error).message, { art: 'fehler' }); }
+    catch (e) { fehlerMelden(e); }
     finally { setLaeuft(false); }
   };
   const adresse = (pfad: string, laden = false) => `/api/ablage/datei?projekt=${projekt()!.id}&pfad=${encodeURIComponent(pfad)}${laden ? '&laden=1' : ''}`;

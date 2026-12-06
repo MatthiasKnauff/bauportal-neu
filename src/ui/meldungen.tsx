@@ -14,7 +14,7 @@ import { FeldEingabe } from './baukasten/feld';
 import { Rahmen } from './baukasten/rahmen';
 import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
 import { darf, ich, modell, ruf } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { heuteIso, datumText } from '../kern/datum';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { eigeneRegelSetzen, jeRegel, meineRegeln } from './allesoffen';
@@ -92,7 +92,7 @@ export function MeldungenBuero(): JSX.Element {
 /** Mein Konto → Meldungen: nur für mich. */
 export function MeineMeldungen(): JSX.Element {
   const meins = () => sicht.benutzer?.[ich().id]?.werte ?? {};
-  const konto = (n: string, w: Wert) => void ruf('/api/konto/einstellung', { feld: n, wert: w ?? '' }).then(() => hinweis('Gespeichert.'), (e: Error) => hinweis(e.message, { art: 'fehler' }));
+  const konto = (n: string, w: Wert) => void ruf('/api/konto/einstellung', { feld: n, wert: w ?? '' }).then(() => hinweis('Gespeichert.'), fehlerMelden);
   const eigene = () => lebende('zutun_eigen').filter((x) => x.werte.benutzer === ich().id);
   const buero = () => regelnFuer(lebende('zutun_regel'), []);
   const eigen = (key: string) => eigene().find((x) => x.werte.regel === key);

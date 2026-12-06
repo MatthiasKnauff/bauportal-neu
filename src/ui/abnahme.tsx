@@ -15,7 +15,7 @@ import { fotosHochladen } from './baukasten/bilder';
 import { dateiWaehlen } from './baukasten/dateiwahl';
 import { ausfuehren, ausfuehrenMehrere, fest, lebende, sicht, verweisname } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung, ruf, zustand } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { druckOeffnen } from './druck';
 import { bauherrVon } from './projekt';
 import { datumText as de, heuteIso as heute } from '../kern/datum';
@@ -157,7 +157,7 @@ function Ablauf(p: { id: string }) {
       if (zustand()?.umgebung === 'test') folgen.push('PDF nicht abgelegt (Testserver darf den Projektordner nur lesen)');
       else { const r = await ruf<{ pfad: string }>('/api/druck/ablegen', { ausdruck: 'post.abnahme', objekt: p.id }); setzen({ pdf: r.pfad.split('/').pop() ?? r.pfad }, 'PDF abgelegt'); folgen.push(`Im Projektordner abgelegt: ${r.pfad}`); }
       hinweis(['Abnahme abgeschlossen.', ...folgen].join(' · '));
-    } catch (err) { hinweis((err as Error).message, { art: 'fehler' }); }
+    } catch (err) { fehlerMelden(err); }
     finally { setLaeuft(false); }
   };
   const unterschriften = () => (<>
