@@ -24,7 +24,7 @@ Zeichen:
 | R6 | Rechte Seite mit Reitern je Bereich: LV (Details, Baudaten, Bauteile, Planung, Baukasten, Fragen & Antworten), Aufträge (Position, Auftrag), Aufmaß/Rechnungen (PDF, Dokument, Abzüge) | ◐ (Details · Dokument · Baudaten · Bauteile · Planung; Baukasten und Fragen & Antworten später, 01.12.) | Reiter über den Baustein Detailkarte (kartenReiter) |
 | R7 | Datei: Import · Export · Drucken und Löschen je Bereich (immer an derselben Stelle) | ◐ | Gruppe „Datei“ je Bereich |
 | R8 | Ablagefeld „Datei ablegen“ mit Zolli | ⊘ | Gestrichen (Entscheidung 26.11.) |
-| R9 | Eingangsordner (Scans vom Kopierer) | ◐ Einstellungen vorhanden | Später mit der Rechnungsprüfung |
+| R9 | Eingangsordner (Scans vom Kopierer) | ✓ (06.12. nachgeprüft: Eingangsordner beim Ablegen von Dokumenten) | Später mit der Rechnungsprüfung |
 | R10 | Versionen der AVA (Startversion …) | ⊘ | Entscheidung 36: Die AVA folgt der Abfolge |
 | R11 | Rückgängig mit Verlauf (↶ ▾ Anzahl) | ✓ | |
 | R12 | Handyansicht (nur lesen): Aufträge (Summen, Balken Leistung/abgerechnet), LVs mit Titelsummen und Positionen (Tippen zeigt den Langtext), Nachträge, Rechnungen | ✓ (27.11.) | Eigene Handyansicht |
@@ -46,10 +46,10 @@ Zeichen:
 | L11 | Zeilen an der OZ ziehen; auf ein anderes LV ziehen (verschieben/kopieren, beauftragte LVs nur kopieren). Über zugeklappten Titeln kurz verweilen klappt sie auf. | ✓ (06.12.: auf ein anderes LV im Baum – ans Ende, Strg kopiert, aus beauftragten nur kopiert) | |
 | L12 | Kopieren/Ausschneiden/Einfügen, Mehrfachauswahl wie unter Windows, Leiste für mehrere Zeilen, „Als Normal/Bedarf/Wahl“ für mehrere | ✓ (Art für mehrere, 27.11.) | Art für mehrere |
 | L13 | Eigenschaften der Position (Allgemein · Weiteres · Menge · Grafik), Blättern „1 von 35“ | ✓ (Detailkarte; 27.11.: Blättern „1 von n“ in der Reihenfolge des Baums) | Blättern in der Karte |
-| L14 | KG-Spalte mit Vorschlägen (KG des LV, benutzte, passend zum Gewerk). Ändert sich die KG des LV, ziehen Positionen ohne eigene KG mit. | ◐ (KG an der Position) | KG an der Position |
+| L14 | KG-Spalte mit Vorschlägen (KG des LV, benutzte, passend zum Gewerk). Ändert sich die KG des LV, ziehen Positionen ohne eigene KG mit. | ✓ (06.12. nachgeprüft: KG an der Position, leer wie das LV) | KG an der Position |
 | L15 | GAEB-Prüfhinweis: Positionen außerhalb der häufigsten Titeltiefe, übersprungene Ebene, mehr als 4 Ebenen | ✓ (27.11.) | Hinweis in der Leiste |
 | L16 | Sperre nach Vergabe 🔒/🔓, Warnung vor der ersten Änderung, beauftragte Nachträge einzeln gesperrt | ✓ (🔒 nach Vergabe, beauftragte Nachträge einzeln gesperrt – 27.11.) | |
-| L17 | Kontextmenü: Position/Gliederungspunkt darin bzw. darunter, Hinweistext darunter, Eigenschaften, Langtext, Kopieren/Ausschneiden/Einfügen, Art setzen, Bietertextergänzung, Nachtrag aus dieser Position, In der Aufmaßprüfung zeigen, Umbenennen, Löschen | ◐ | Ergänzen (höchstens 6 Punkte, Rest unter „Weitere“) |
+| L17 | Kontextmenü: Position/Gliederungspunkt darin bzw. darunter, Hinweistext darunter, Eigenschaften, Langtext, Kopieren/Ausschneiden/Einfügen, Art setzen, Bietertextergänzung, Nachtrag aus dieser Position, In der Aufmaßprüfung zeigen, Umbenennen, Löschen | ✓ (06.12. nachgeprüft: höchstens 9 Punkte, Neu/Art als Untermenü, Nachtrag aus Position, Aufmaßprüfung) | Ergänzen (höchstens 6 Punkte, Rest unter „Weitere“) |
 | L18 | Doppelklick auf das LV öffnet die LV- & Auftragsdaten. Diese haben drei Ebenen (Projekt → LV → Auftrag) mit Schildern für geerbte und eigene Werte. | ◐ | Doppelklick; Vererbung später |
 | L19 | Export GAEB X83/X86, Excel, PDF (Druck mit Layout). Import GAEB, Excel/Tabelle. | ✓ (Excel aus und ein, 27.11.) | Excel aus und ein |
 | L20 | LV löschen: Kette zeigen (Angebote, Auftrag, Rechnungen), zwei Warnungen, Papierkorb, wiederherstellen | ✓ (Kette, zweite Bestätigung, ein Rückgängig – 27.11.) | |
@@ -63,7 +63,7 @@ Zeichen:
 | # | Bisher | Neu | Plan |
 |---|---|---|---|
 | T1 | Mehrere Listen je Projekt, Gruppen und Systembeschreibung, ins LV, Abgleich | ✓ | |
-| T2 | Tabelle wie Excel: Ausfüllkästchen mit Reihen, Strg+D/R, Strg+Enter, Kopieren/Einfügen aus Excel, Spaltenbreite und Zeilenhöhe | ◐ (Tabellen-Baustein) | Ausfüllen im Tabellen-Baustein |
+| T2 | Tabelle wie Excel: Ausfüllkästchen mit Reihen, Strg+D/R, Strg+Enter, Kopieren/Einfügen aus Excel, Spaltenbreite und Zeilenhöhe | ✓ (06.12. nachgeprüft: Ausfüllkästchen, Strg+D/R im Tabellen-Baustein) | Ausfüllen im Tabellen-Baustein |
 | T3 | Darstellung: Ansichten, feste Lage-Spalten, Ausstattung als Marken, große Schrift | ◐ (Ansichten als Reiter da; Ausstattung als Marken, feste Lage-Spalten und große Schrift offen – feste Spalten braucht es nur mit Querrollen, das gibt es in der Standardbreite nicht) | |
 | T4 | Räume aus dem Gebäudemodell, Türliste als PDF/Excel, Anlage zum LV-Druck | ✓ (Türliste drucken; 27.11.: Anlage zum LV-Druck, nur wenn Positionen aus einer Türliste stammen) | Druck und Anlage |
 
@@ -72,7 +72,7 @@ Zeichen:
 | # | Bisher | Neu | Plan |
 |---|---|---|---|
 | V1 | Versand & Rücklauf: links die LVs (Anzahl Positionen, Summe), Termine Abgabe/Rückmeldung, Zähler (angeschrieben, abgegeben, wollen abgeben, geben nicht ab, offen) | ✓ | Layout wie bisher |
-| V2 | Unterlagen für Bieter:innen: LV-PDF ohne Preise (immer dabei), GAEB X83, Pläne & Dateien, Dateien vom Rechner. Status „noch nicht verschickt“. | ◐ (LV-PDF, X83 – entstehen beim Versand aus dem aktuellen Stand; Pläne & Dateien und Dateien vom Rechner fehlen noch) | Unterlagen-Karte (Versand selbst später über die zentrale Versandstelle) |
+| V2 | Unterlagen für Bieter:innen: LV-PDF ohne Preise (immer dabei), GAEB X83, Pläne & Dateien, Dateien vom Rechner. Status „noch nicht verschickt“. | ✓ (06.12. nachgeprüft: Unterlagen-Karte mit Dateien aus dem Projektordner und vom Rechner, Stand je Datei) | Unterlagen-Karte (Versand selbst später über die zentrale Versandstelle) |
 | V3 | Bieter:innen suchen und mehrere anhaken, passendes Gewerk zuerst, neue Firma direkt anlegen | ✓ | Wahltabelle mit Stellschraube „neu“ (06.12.2026) |
 | V4 | Je Bieter:in ein Verlauf: angeschrieben · nachgesandt · nachgefragt (Telefonnotiz, höchstens 10) · nächster Anruf (To-do) · Rückmeldung · Angebot eingegangen. Entfernen (🗑, Entf). | ✓ (Verlauf je Bieter:in mit Telefonnotiz und nächstem Anruf – Stand 06.12.) | |
 | V5 | Senden (Mail mit Vorlagen je LV/Firma, Erinnerung, Nachsenden), mehrere LVs in einem Versand | ✓ (27.11.: An Bieter:innen senden · Erinnern · Nachversand über die zentrale Versandstelle, Texte wie bisher, Empfänger:innen anhakbar, „angeschrieben am“ im selben Schritt; mehrere LVs in einer Mail fehlt noch) | Später über die zentrale Versandstelle (Entscheidung 26.11.) |
@@ -84,7 +84,7 @@ Zeichen:
 | V11 | Angebot einlesen: X84 ✓, Excel ✗, PDF/Scan ⊘ | ✓ X84 und Excel/CSV (27.11.: „Import → Excel-Angebot“ im Preisspiegel, EP je OZ, ein Rückgängig); PDF/Scan ⊘ | Excel |
 | V12 | Vergeben …, Vergabe aufheben (mit Rechnungen erst nach Rückfrage), Nicht vergeben (zählt nicht mehr für Budget und To-dos) | ✓ | Aufheben, Nicht vergeben |
 | V13 | Klärungspunkte je Angebot: EP mehr als 30 % vom Mittel, Bedarfs-/Wahlpositionen. Sie gehen ins Protokoll. | ✓ (Klärungspunkte ins Protokoll, 27.11.) | |
-| V14 | Angebotsbesprechung: Auswahlfelder mit üblichen Antworten, Abschließen (Angaben in Adressen/Auftragsdaten übernehmen, mit Haken), unterschriebene Fassung hinterlegen | ◐ (27.11.: Abschließen mit Haken – Rechtsform, Sitz, Handelsregister, Mitarbeiter:innen in die Adressen, nach der Vergabe die Ausführungszeit ins LV, ein Rückgängig; unterschriebene Fassung hinterlegen fehlt) | Abschließen, Hinterlegen |
+| V14 | Angebotsbesprechung: Auswahlfelder mit üblichen Antworten, Abschließen (Angaben in Adressen/Auftragsdaten übernehmen, mit Haken), unterschriebene Fassung hinterlegen | ✓ (06.12. nachgeprüft: unterschriebenes Blatt einlesen oder im Ordner suchen) | Abschließen, Hinterlegen |
 
 ## Prüfung und Abrechnung
 
@@ -92,7 +92,7 @@ Zeichen:
 |---|---|---|---|
 | A1 | Aufträge als Baum über alle LVs. Spalten: Bezeichnung, Menge, EH, Art, KG, EP Auftrag, EP Schätz., GP, Prognose, abgerechnet. Sortieren je Ebene, Spaltenwahl. | ✓ | Baum wie im LV |
 | A2 | Nachtrag: Gliederungspunkt/Position, Eingabezeile wie Excel (auch aus der Zwischenablage), Nachtragsangebot einlesen, aus Position ableiten (Mehrmenge / geänderte Leistung), ans Ende/an OZ, verschieben | ◐ (Gliederung, Position, Mehrmenge aus dem Aufmaß) | |
-| A3 | Stände des Nachtrags (angemeldet · angeboten · geprüft · beauftragt · abgelehnt), Nachtragsakte mit Prüfablauf (je Projekt oder ab Auftragssumme) | ◐ (Stände) | Stände; Prüfablauf später |
+| A3 | Stände des Nachtrags (angemeldet · angeboten · geprüft · beauftragt · abgelehnt), Nachtragsakte mit Prüfablauf (je Projekt oder ab Auftragssumme) | ✓ (06.12. nachgeprüft: Stände und Nachtragsakte mit Prüfablauf und Fristen) | Stände; Prüfablauf später |
 | A4 | Auftrag ohne LV („Zettelwirtschaft“: Firma, Summe, KG) | ✓ (27.11.) | |
 | A5 | Vertrag: Bauvertrag, Auftragsschreiben, Vergabe aufheben | ✓ (27.11.: Auftragsschreiben als zweiter Ausdruck desselben Vertrags – Brief mit Anrede, Abschnitten ohne §, Bitte um Bestätigung) | Auftragsschreiben |
 | A6 | Auftragskarte rechts: Konditionen (Nachlass, Skonto) mit Hinweis bei Abweichung vom Angebot, Bedingungen, Sicherheiten | ✓ (27.11.: Konditionen stehen nur einmal – am beauftragten Angebot –, daher kann keine Abweichung entstehen; Skontofrist zählbar in Kalender-, Werk-, Arbeitstagen oder Wochen wie bisher) | |
@@ -111,7 +111,7 @@ Zeichen:
 |---|---|---|---|
 | E1 | Schema für Vergabe- und Auftragsnummern | ✓ (Büro → Ausschreibung, Vorschlag an der LV-Karte – 27.11.) | Verwaltung |
 | E2 | Abrechnung: welche Nachträge als Leistung zählen | ✓ (27.11.: Verwaltung → Büro → Abrechnung: angemeldete und beauftragte oder nur beauftragte Nachträge; abgelehnte zählen nie – vorher zählten sie mit; Mehrmenge gelb/rot ab einstellbarem %) | Verwaltung |
-| E3 | Nachtragsabwicklung einfach oder mit Prüfablauf | ✗ | Später |
+| E3 | Nachtragsabwicklung einfach oder mit Prüfablauf | ✓ (06.12. nachgeprüft: Nachtragsakte mit Prüfablauf) | Später |
 | E4 | Ausschreibungsdaten in drei Ebenen Büro → Projekt → LV (Vergabeart, Abgabe, Aufforderung, Austauschformat, Vereinbarungen, Vertragsbedingungen) mit üblichen Werten zur Auswahl | ✓ (27.11.: Feld „erbt“ im Kern, kern/erben.ts; Projektdaten „Ausschreibung (alle LVs)“, Büro „Vorgaben für Ausschreibungen“; am LV „vom Projekt/vom Büro“, ↺, „↑ fürs Projekt“; LV-Druck mit Deckblatt) | Vorschläge (Kostenansatz aus der Schätzung, Bindefrist +Wochen, Ausführung aus dem Bauzeitenplan) folgen mit den Projektdaten |
 
 ## Reihenfolge
