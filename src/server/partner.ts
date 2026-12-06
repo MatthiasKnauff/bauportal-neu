@@ -20,6 +20,7 @@ import { freigabeDateien, freigabeOptionen, planFuerPartner, tabellenstand, type
 import { dateiZiel } from '../kern/skizze';
 import { bildAufPlan, stricheAuf, strichVonDraussen } from './skizzen';
 import { createReadStream, readFileSync, existsSync } from 'node:fs';
+import type { Readable } from 'node:stream';
 import { netzDatei } from './netz';
 import path from 'node:path';
 import { tabelle, type Db } from './db';
@@ -85,6 +86,12 @@ async function plandaten(db: Db, register: Modulregister, g: Gefunden): Promise<
     zeilen: plan.zeilen, links: plan.links, kal: plan.kal, ende: plan.erg.endeDatum, heute };
 }
 const OPTIONEN = { ...STANDARD, format: 'A3', quer: true, pfeile: 'keine' as const };
+/** Der Bauzeitenplan einer Freigabe als Druckseite (für das PDF, das das Bauportal dem eigenen Server des Partnerportals schickt). */
+export async function bauzeitenplanSeite(db: Db, register: Modulregister, schluessel: string): Promise<string | null> {
+  const g = await freigabeZu(db, register, schluessel);
+  const d = g && g.f.inhalt === 'bauzeitenplan' ? await plandaten(db, register, g) : null;
+  return d ? planDruck(d, OPTIONEN).html : null;
+}
 
 export const seite = (titel: string, innen: string) => `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; frame-src 'self'"><title>${sicher(titel)}</title>
@@ -134,8 +141,29 @@ const INHALTSART: Record<string, string> = { pdf: 'application/pdf', jpg: 'image
 async function dateiDer(db: Db, register: Modulregister, s: string, i: string) {
   const g = await freigabeZu(db, register, s);
   if (!g || g.f.inhalt === 'bauzeitenplan' || g.f.inhalt === 'gebaeude' || g.f.inhalt === 'kosten' || g.f.inhalt === 'tagesbericht' || !/^\d{1,4}$/.test(i)) return null;
-  const d = freigabeDateien(g.f)[Number(i)], ordner = d ? await ordnerDesProjekts(db, g.projektdaten) : null;
-  return d && ordner ? { g, d, ordner } : null;
+  const d = freigabeDateien(g.f)[Number(i)];
+  return d ? { g, d } : null;
+}
+
+/** Woher die Partnerseiten Dateien nehmen: im Bauportal aus der Ablage (und dem Druckdienst), auf dem eigenen Server des Partnerportals
+ *  aus dem, was das Bauportal dorthin geschickt hat (server/partnerspiegel.ts). Wirft Dienstfehler, wenn es die Datei nicht gibt. */
+export interface Partnerdateien {
+  original(projekt: string, projektdaten: Projektdaten, pfad: string): Promise<Readable>;
+  vorschau(projekt: string, projektdaten: Projektdaten, pfad: string): Promise<Buffer>;
+  /** das gepackte 3D-Netz einer Version (Pfad), null: keins da */
+  netz(version: string): string | null;
+  /** der Bauzeitenplan einer Freigabe als PDF (html: die Seite, wie sie gerade aussieht) */
+  planPdf(freigabe: string, html: string): Promise<Buffer>;
+}
+const KEIN_ORDNER = 'Für dieses Projekt ist kein Projektordner eingetragen';
+export function dateienAusDerAblage(db: Db): Partnerdateien {
+  const ordner = async (p: Projektdaten) => { const o = await ordnerDesProjekts(db, p); if (!o) throw new Dienstfehler(KEIN_ORDNER, 404); return o; };
+  return {
+    original: async (projekt, projektdaten, pfad) => originalLesen(db, { projekt, projektdaten: { ordner: await ordner(projektdaten) }, ort: 'ablage', pfad }),
+    vorschau: async (_projekt, projektdaten, pfad) => vorschauAusAblage(db, await ordner(projektdaten), pfad, 400),
+    netz: (version) => (existsSync(netzDatei(version)) ? netzDatei(version) : null),
+    planPdf: (_freigabe, html) => pdfAus(html),
+  };
 }
 
 /** Was eine Partner:in schicken darf (je Link eingeschaltet) – Dateien wie bisher nur PDF und Bilder. */
@@ -169,7 +197,7 @@ async function anDasBuero(db: Db, g: Gefunden, s: string, meldung: string): Prom
     ${geschickt.length ? `<details><summary>Bisher geschickt (${geschickt.length})</summary><ul>${geschickt.join('')}</ul></details>` : ''}</section>`;
 }
 
-export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; umgebung: string; eingang: Eingangsstelle; uiVerzeichnis?: string }): void {
+export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; eingang: Eingangsstelle; dateien: Partnerdateien; uiVerzeichnis?: string }): void {
   const { db, register } = e;
   // Nachricht und Datei an das Büro: Formulare ohne Skript (die Seite erlaubt keins) – urlencoded bzw. multipart, nur hier
   app.register(async (inner) => {
@@ -224,9 +252,10 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
   app.get('/partner/:s/netz', async (req, reply) => {
     const g = await freigabeZu(db, register, (req.params as { s: string }).s);
     const v = g && g.f.inhalt === 'gebaeude' ? await gebaeudeVersion(db, g) : null;
-    if (!v || !existsSync(netzDatei(v.id))) return reply.code(404).send({ fehler: 'Für dieses Gebäude gibt es noch keine 3D-Ansicht' });
+    const netz = v ? e.dateien.netz(v.id) : null;
+    if (!netz) return reply.code(404).send({ fehler: 'Für dieses Gebäude gibt es noch keine 3D-Ansicht' });
     return reply.header('content-type', 'application/json').header('content-encoding', 'gzip').header('cache-control', 'no-store').header('x-content-type-options', 'nosniff')
-      .send(createReadStream(netzDatei(v.id)));
+      .send(createReadStream(netz));
   });
   app.get('/partner/:s/striche/:i', async (req, reply) => {
     const q = req.params as { s: string; i: string }, x = await scribbeln(q.s, q.i);
@@ -295,7 +324,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
       const gs = v ? (await db.query('select id, name, ebene, hoehe, flaeche from o_geschoss where version = $1 and not geloescht order by ebene', [v.id])).rows as { id: string; name: string | null; ebene: number | null; hoehe: number | null; flaeche: number | null }[] : [];
       const rs = v ? (await db.query('select r.geschoss, r.nummer, r.name, r.flaeche from o_raum r where r.version = $1 and not r.geloescht', [v.id])).rows as { geschoss: string | null; nummer: string | null; name: string | null; flaeche: number | null }[] : [];
       const zahl = (x: number | null, e: string) => (x == null ? '' : `${Number(x).toLocaleString('de-DE', { maximumFractionDigits: 2 })} ${e}`);
-      const da = !!v && existsSync(netzDatei(v.id));
+      const da = !!v && !!e.dateien.netz(v.id);
       return antwort(reply, 200, seite(`Gebäude ${g.projektName}`, `${kopf}<main><h2>Gebäude${v?.name ? ` <small>· ${sicher(v.name)}</small>` : ''}</h2>
         ${!v ? '<p>Noch kein Gebäudemodell.</p>' : da ? `<p><a class="knopf" href="/partner/${s}/gebaeude">3D-Ansicht öffnen</a></p>` : '<p>Die 3D-Ansicht entsteht aus dem Plan des Büros – sie ist noch nicht da.</p>'}
         ${gs.length ? `<h3>Geschosse</h3><table class="kosten"><thead><tr><th>Geschoss</th><th class="r">Höhe</th><th class="r">Fläche</th></tr></thead><tbody>${gs.map((x) => `<tr><td>${sicher(x.name ?? '')}</td><td class="r">${zahl(x.hoehe, 'm')}</td><td class="r">${zahl(x.flaeche, 'm²')}</td></tr>`).join('')}</tbody></table>` : ''}
@@ -320,7 +349,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     const q = req.params as { s: string; i: string }, x = await dateiDer(db, register, q.s, q.i);
     if (!x) return antwort(reply, 404, UNGUELTIG);
     try {
-      const strom = await originalLesen(db, { projekt: String(x.g.f.projekt), projektdaten: { ordner: x.ordner }, ort: 'ablage', pfad: x.d.pfad });
+      const strom = await e.dateien.original(String(x.g.f.projekt), x.g.projektdaten, x.d.pfad);
       const art = INHALTSART[endung(x.d.name)], laden = (req.query as { laden?: string }).laden;
       return reply.header('content-type', art ?? 'application/octet-stream').header('content-disposition', `${art && !laden ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(x.d.name)}`)
         .header('cache-control', 'no-store').header('x-content-type-options', 'nosniff').header('x-robots-tag', 'noindex, nofollow').send(strom);
@@ -329,7 +358,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
   app.get('/partner/:s/vorschau/:i', async (req, reply) => {
     const q = req.params as { s: string; i: string }, x = await dateiDer(db, register, q.s, q.i);
     if (!x || !BILD.test(x.d.name)) return reply.code(404).send();
-    try { return reply.header('content-type', 'image/jpeg').header('cache-control', 'no-store').header('x-content-type-options', 'nosniff').send(await vorschauAusAblage(db, x.ordner, x.d.pfad, 400)); }
+    try { return reply.header('content-type', 'image/jpeg').header('cache-control', 'no-store').header('x-content-type-options', 'nosniff').send(await e.dateien.vorschau(String(x.g.f.projekt), x.g.projektdaten, x.d.pfad)); }
     catch { return reply.code(404).send(); }
   });
   app.get('/partner/:s/plan', async (req, reply) => {
@@ -342,7 +371,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     const g = await freigabeZu(db, register, (req.params as { s: string }).s);
     const d = g && g.f.inhalt === 'bauzeitenplan' ? await plandaten(db, register, g) : null;
     if (!d) return antwort(reply, 404, UNGUELTIG);
-    const pdf = await pdfAus(planDruck(d, OPTIONEN).html);
+    const pdf = await e.dateien.planPdf(g!.id, planDruck(d, OPTIONEN).html);
     const name = `Bauzeitenplan ${g!.projektName} ${heuteIso()}.pdf`.replace(/[\\/:*?"<>|]+/g, '-');
     return reply.header('content-type', 'application/pdf').header('cache-control', 'no-store').header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(name)}`).send(pdf);
   });

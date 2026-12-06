@@ -69,6 +69,31 @@ export async function kontoDerSitzung(db: Db, req: FastifyRequest): Promise<Kont
 const adresseVon = (req: FastifyRequest) => process.env.BAUPORTAL_URL?.replace(/\/$/, '') || `${String(req.headers['x-forwarded-proto'] ?? req.protocol)}://${String(req.headers['x-forwarded-host'] ?? req.headers.host)}`;
 const bueroName = async (db: Db) => String((await db.query('select name from o_buero where id = $1', [BUERO_ID])).rows[0]?.name ?? 'Bauportal');
 
+// ---------- Was das Büro an einem Zugang tut ----------
+/** Die Stelle für die Zugänge: hier (das Partnerportal läuft im Bauportal mit) oder beim eigenen Server des Partnerportals
+ *  (server/partnerabgleich.ts schickt dorthin einen Auftrag). Kennwörter, Sitzungen und zweite Faktoren liegen nur dort. */
+export interface Kontostelle {
+  /** einen Anmeldelink (7 Tage, einmal) anlegen – die Adresse für die Mail */
+  zugang(konto: string, basis: string): Promise<string>;
+  stand(konto: string): Promise<{ kennwort: boolean; geraete: number }>;
+  abmelden(konto: string): Promise<void>;
+  /** zweiten Faktor zurücksetzen (meldet auch überall ab) */
+  zweiterFaktorAus(konto: string): Promise<void>;
+}
+export function kontostelleHier(db: Db): Kontostelle {
+  return {
+    zugang: async (konto, basis) => `${basis}/partner/anmelden/${await linkAnlegen(db, 'zugang', konto)}`,
+    stand: async (konto) => ({
+      kennwort: !!(await db.query('select 1 from kern_partner_kennwort where konto = $1', [konto])).rowCount,
+      geraete: Number((await db.query('select count(*)::int as n from kern_partner_sitzung where konto = $1 and zuletzt > now() - make_interval(days => $2)', [konto, SITZUNG_TAGE])).rows[0].n) }),
+    abmelden: async (konto) => { await db.query('delete from kern_partner_sitzung where konto = $1', [konto]); },
+    zweiterFaktorAus: async (konto) => {
+      await db.query('delete from kern_partner_sitzung where konto = $1', [konto]);
+      await geheimnisLoeschen(db, geheimName(konto)); await geheimnisLoeschen(db, geheimName(konto, true));
+    },
+  };
+}
+
 // ---------- Begrenzung (je Konto bzw. Adresse und Viertelstunde) ----------
 const versuche = new Map<string, number[]>();
 const zuOft = (schluessel: string, hoechstens: number, minuten = 15) => {
@@ -142,8 +167,8 @@ async function kontoseite(db: Db, k: Konto, req: FastifyRequest): Promise<string
 <form class="k" method="post" action="/partner/abmelden/andere"><button type="submit" class="still">Alle anderen Geräte abmelden</button></form></div>`;
 }
 
-export function partnerkontoRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nachBefehlen: () => void; eingang: Eingangsstelle; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
-  const { db, register } = e;
+export function partnerkontoRouten(app: FastifyInstance, e: { db: Db; eingang: Eingangsstelle }): void {
+  const { db } = e;
   // Eine Freigabe mit Konto öffnet sich nur angemeldet – und nur für dieses Konto (alle Seiten und Dateien unter /partner/<Schlüssel>)
   app.addHook('onRequest', async (req, reply) => {
     const m = /^\/partner\/([A-Za-z0-9_-]{24,64})(?:[/?]|$)/.exec(req.url);
@@ -229,7 +254,8 @@ export function partnerkontoRouten(app: FastifyInstance, e: { db: Db; register: 
       if (!k) return zurueck(reply, '/partner');
       const g = await geheimnisLesen(db, geheimName(k.id));
       if (!g || !codeStimmt(g, b.get('code'))) return zurueck(reply, '/partner/konto', 'code');
-      await zweiterFaktorAus(k.id);
+      await geheimnisLoeschen(db, geheimName(k.id)); await geheimnisLoeschen(db, geheimName(k.id, true));
+      await e.eingang({ art: 'konto', konto: k.id, werte: { zweiter_faktor: false } });
       return zurueck(reply, '/partner/konto', 'zfaus');
     });
     // QR am Rechner: das angemeldete Handy erlaubt
@@ -241,11 +267,6 @@ export function partnerkontoRouten(app: FastifyInstance, e: { db: Db; register: 
     });
   });
 
-  const zweiterFaktorAus = async (konto: string) => {
-    await geheimnisLoeschen(db, geheimName(konto)); await geheimnisLoeschen(db, geheimName(konto, true));
-    await vorgangAusfuehren(db, register, SYSTEM, [{ id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'partner_konto', art: 'aendern', objektId: konto, werte: { zweiter_faktor: false } }]);
-    e.nachBefehlen();
-  };
   const codeForm = (t: string) => `<div class="box"><h2>Code aus der App</h2><form class="an" method="post" action="/partner/anmelden/code"><input type="hidden" name="t" value="${sicher(t)}">
 <label for="pc">Code (6 Ziffern)</label><input id="pc" name="code" inputmode="numeric" autocomplete="one-time-code" required autofocus><button type="submit">Anmelden</button></form></div>`;
 
@@ -309,43 +330,36 @@ export function partnerkontoRouten(app: FastifyInstance, e: { db: Db; register: 
   });
 
   // ---------- im Bauportal (Verwaltung → Partner:innen) ----------
-  app.post('/api/partner/zugang', { preHandler: e.nurAngemeldet }, async (req) => {
+}
+
+/** Büro-Seite der Zugänge (nur im Bauportal): Zugang senden, Stand, überall abmelden, zweiten Faktor zurücksetzen. */
+export function partnerkontoBueroRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nachBefehlen: () => void; kontostelle: () => Promise<Kontostelle>; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
+  const { db, register } = e;
+  // Büro-Seite (nur im Bauportal): die Stelle ist hier oder beim eigenen Server des Partnerportals
+  const konto = async (req: FastifyRequest, recht: 'lesen' | 'schreiben') => {
     const id = String(((req.body ?? {}) as { konto?: unknown }).konto ?? '');
     if (!istKennung(id)) throw new Ablehnung('Konto fehlt');
-    await pruefeSchreiben(req, id);
-    const k = await kontoZu(db, { id });
+    await pruefe(req, id, recht);
+    return id;
+  };
+  app.post('/api/partner/zugang', { preHandler: e.nurAngemeldet }, async (req) => {
+    const k = await kontoZu(db, { id: await konto(req, 'schreiben') });
     if (!k) throw new Ablehnung('Das Konto gibt es nicht oder es ist gesperrt');
     // nur den Link anlegen – die Mail schreibt das Büro im Mail-Dialog (keine Mail ohne Blick aus dem Büro)
-    return { an: k.email, adresse: `${adresseVon(req)}/partner/anmelden/${await linkAnlegen(db, 'zugang', k.id)}` };
+    return { an: k.email, adresse: await (await e.kontostelle()).zugang(k.id, adresseVon(req)) };
   });
-  app.post('/api/partner/stand', { preHandler: e.nurAngemeldet }, async (req) => {
-    const id = String(((req.body ?? {}) as { konto?: unknown }).konto ?? '');
-    if (!istKennung(id)) throw new Ablehnung('Konto fehlt');
-    await pruefeLesen(req, id);
-    const kennwort = !!(await db.query('select 1 from kern_partner_kennwort where konto = $1', [id])).rowCount;
-    const geraete = Number((await db.query('select count(*)::int as n from kern_partner_sitzung where konto = $1 and zuletzt > now() - make_interval(days => $2)', [id, SITZUNG_TAGE])).rows[0].n);
-    return { kennwort, geraete };
-  });
-  app.post('/api/partner/abmelden', { preHandler: e.nurAngemeldet }, async (req) => {
-    const id = String(((req.body ?? {}) as { konto?: unknown }).konto ?? '');
-    if (!istKennung(id)) throw new Ablehnung('Konto fehlt');
-    await pruefeSchreiben(req, id);
-    await db.query('delete from kern_partner_sitzung where konto = $1', [id]);
-    return { ok: true };
-  });
+  app.post('/api/partner/stand', { preHandler: e.nurAngemeldet }, async (req) => (await e.kontostelle()).stand(await konto(req, 'lesen')));
+  app.post('/api/partner/abmelden', { preHandler: e.nurAngemeldet }, async (req) => { await (await e.kontostelle()).abmelden(await konto(req, 'schreiben')); return { ok: true }; });
   // Handy verloren: zweiten Faktor zurücksetzen (meldet überall ab; die Partner:in richtet ihn nach dem nächsten Anmeldelink neu ein)
   app.post('/api/partner/zweiter-faktor-aus', { preHandler: e.nurAngemeldet }, async (req) => {
-    const id = String(((req.body ?? {}) as { konto?: unknown }).konto ?? '');
-    if (!istKennung(id)) throw new Ablehnung('Konto fehlt');
-    await pruefeSchreiben(req, id);
-    await db.query('delete from kern_partner_sitzung where konto = $1', [id]);
-    await zweiterFaktorAus(id);
+    const id = await konto(req, 'schreiben');
+    await (await e.kontostelle()).zweiterFaktorAus(id);
+    await vorgangAusfuehren(db, register, SYSTEM, [{ id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'partner_konto', art: 'aendern', objektId: id, werte: { zweiter_faktor: false } }]);
+    e.nachBefehlen();
     return { ok: true };
   });
   const pruefe = async (req: FastifyRequest, id: string, recht: 'lesen' | 'schreiben') => {
     if (!(await darf(db, req.benutzer!, 'partner_konto', recht))) throw new Ablehnung('Dazu fehlt dir das Recht');
     if (!(await db.query('select 1 from o_partner_konto where id = $1 and not geloescht', [id])).rowCount) throw new Ablehnung('Das Konto gibt es nicht');
   };
-  const pruefeSchreiben = (req: FastifyRequest, id: string) => pruefe(req, id, 'schreiben');
-  const pruefeLesen = (req: FastifyRequest, id: string) => pruefe(req, id, 'lesen');
 }

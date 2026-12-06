@@ -47,7 +47,7 @@ import { updateRouten } from './updates';
 import { sicherungRouten } from './sicherung';
 import { onedriveRouten } from './onedrive';
 import { wikiAblageStarten } from './wikiablage';
-import { partnerkontoRouten } from './partnerkonto';
+import { kontostelleHier, partnerkontoBueroRouten, partnerkontoRouten } from './partnerkonto';
 import { ablagepruefungRouten } from './ablagepruefung';
 import { nachschlagRouten } from './nachschlagen';
 import { allplanRouten, baudatenImportRouten } from './baudatenimport';
@@ -74,7 +74,8 @@ import { abmeldenRouten } from './abmelden';
 import { rundmailRouten } from './rundmail';
 import { planErinnerungRouten } from './planerinnerung';
 import { eingangsstelle } from './partnereingang';
-import { partnerRouten } from './partner';
+import { kontostelleDort, partnerAbgleichen, partnerportalAdresse } from './partnerabgleich';
+import { dateienAusDerAblage, partnerRouten } from './partner';
 import { pdfeditorRouten } from './pdfeditor';
 import { orteRouten } from './orte';
 import { webpushRouten } from './webpush';
@@ -321,8 +322,34 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   widgetRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   offenMeldenStarten(app, { db, register, umgebung: e.umgebung, nachBefehlen: () => void verteilen(), nurAngemeldet });
   const partnerEingang = eingangsstelle(db, register, e.umgebung, () => void verteilen(), false, (err) => app.log.warn({ err }, 'Partnerportal: Eingang nicht verarbeitet'));
-  partnerkontoRouten(app, { db, register, nachBefehlen: () => void verteilen(), eingang: partnerEingang, nurAngemeldet });   // vor den Seiten der Freigaben: deren Anmeldepflicht
-  partnerRouten(app, { db, register, umgebung: e.umgebung, eingang: partnerEingang, uiVerzeichnis: e.uiVerzeichnis });
+  // eigener Server des Partnerportals eingetragen: Partnerseiten dort (alte Links leiten weiter), Zugänge dort, Abgleich alle 30 s
+  let partnerDort: string | null = null;
+  const partnerStand = async () => { partnerDort = await partnerportalAdresse(db).catch(() => null); return partnerDort; };
+  await partnerStand();
+  app.addHook('onRequest', async (req, reply) => { if (partnerDort && (req.url === '/partner' || req.url.startsWith('/partner/') || req.url.startsWith('/partner?'))) return reply.redirect(`${partnerDort}${req.url}`, 307); });
+  const partnerLog = (err: unknown) => app.log.warn({ err }, 'Partnerportal: Abgleich');
+  let partnerLaeuft = false;
+  const partnerJetzt = async () => {
+    if (partnerLaeuft || !(await partnerStand())) return null;
+    partnerLaeuft = true;
+    try { return await partnerAbgleichen(db, register, e.umgebung, () => void verteilen(), partnerLog); }
+    catch (err) {
+      partnerLog(err);
+      await db.query("insert into kern_meta (schluessel, wert) values ('partnerportal.abgleich', $1) on conflict (schluessel) do update set wert = excluded.wert",
+        [JSON.stringify({ zeit: new Date().toISOString(), fehler: String((err as Error).message ?? err).slice(0, 300) })]);
+      return null;
+    } finally { partnerLaeuft = false; }
+  };
+  const partnerTakt = setInterval(() => void partnerJetzt(), 30_000);
+  app.addHook('onClose', async () => clearInterval(partnerTakt));
+  app.get('/api/partner/abgleich', { preHandler: nurAngemeldet }, async () => {
+    const r = (await db.query("select wert from kern_meta where schluessel = 'partnerportal.abgleich'")).rows[0];
+    return { adresse: await partnerStand(), schluessel: (process.env.PARTNERPORTAL_SCHLUESSEL ?? '').length >= 24, letzter: r ? JSON.parse(String(r.wert)) : null };
+  });
+  app.post('/api/partner/abgleich', { preHandler: nurAngemeldet }, async () => ({ ergebnis: await partnerJetzt() }));
+  partnerkontoRouten(app, { db, eingang: partnerEingang });
+  partnerkontoBueroRouten(app, { db, register, nachBefehlen: () => void verteilen(), kontostelle: async () => { const a = await partnerStand(); return a ? kontostelleDort(a) : kontostelleHier(db); }, nurAngemeldet });   // vor den Seiten der Freigaben: deren Anmeldepflicht
+  partnerRouten(app, { db, register, eingang: partnerEingang, dateien: dateienAusDerAblage(db), uiVerzeichnis: e.uiVerzeichnis });
   pdfeditorRouten(app, { db, register, umgebung: e.umgebung, nachBefehlen: () => void verteilen(), nurAngemeldet, officeOeffnen });
   postfachRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
   ifcRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });

@@ -141,6 +141,15 @@ export const sicherungsziel: ObjektModell = {
 /** Datensicherung zusätzlich auf OneDrive (Entscheidung 06.12.2026): jede neue Sicherung verschlüsselt (AES-256, Kennwort des Büros) in den
  *  OneDrive eines Kontos des Büros – über die App des Büros in Microsoft 365 (Anwendungsberechtigung „Files.ReadWrite.All“). */
 export const SICHERUNG_ONEDRIVE_ID = '00000000-0000-4000-8000-00000005c4e2';
+export const PARTNERPORTAL_ID = '00000000-0000-4000-8000-00000005c4e3';
+/** Eigener Server des Partnerportals (06.12.2026): Adresse hier, der Schlüssel für den Abgleich im Stack (PARTNERPORTAL_SCHLUESSEL). */
+export const partnerportal: ObjektModell = {
+  name: 'partnerportal', titel: 'Partnerportal', titelMehrzahl: 'Partnerportal', anzeigeFeld: 'adresse', einzeln: PARTNERPORTAL_ID,
+  rechte: { lesen: [], schreiben: [], loeschen: [] },
+  felder: [
+    { name: 'adresse', titel: 'Adresse des eigenen Servers (z. B. https://partnerportal.ihr-buero.de) – leer: läuft im Bauportal mit', art: 'text', gruppe: 'Partnerportal' },
+  ],
+};
 export const sicherungOnedrive: ObjektModell = {
   name: 'sicherung_onedrive', titel: 'Datensicherung auf OneDrive', titelMehrzahl: 'Datensicherung auf OneDrive', anzeigeFeld: 'konto', einzeln: SICHERUNG_ONEDRIVE_ID,
   rechte: { lesen: [], schreiben: [], loeschen: [] },
@@ -519,7 +528,7 @@ export const verwaltung: Beipackzettel = {
   beschreibung: 'Benutzer, Rollen und Rechte, Bürodaten, Ablage, KI, Updates, Aufbau und Prüf-KI.',
   braucht: [],
   ausdrucke: [kiVerfahren],
-  objekte: [rolle, benutzer, recht, buero, ablage, sicherungsziel, sicherungOnedrive, mailserver, postfach, nachricht, rundmail, meldung, druckeinstellung, drucklayout, druckvariable, textvorlage, stempel, ki_anbindung, pruefzugang, pruefrat, design, designWahl],
+  objekte: [rolle, benutzer, recht, buero, ablage, sicherungsziel, sicherungOnedrive, partnerportal, mailserver, postfach, nachricht, rundmail, meldung, druckeinstellung, drucklayout, druckvariable, textvorlage, stempel, ki_anbindung, pruefzugang, pruefrat, design, designWahl],
   abgesetzt: ['Für mich'],   // wie im bisherigen Bauportal: „Für mich – <Name>“ farbig abgesetzt
   // Bereiche der Verwaltung (wie bisher je Rolle „– · sehen · ändern“, Entscheidung 28.11.2026); ab Werk nur Administrator:innen
   bereiche: [
@@ -547,6 +556,8 @@ export const verwaltung: Beipackzettel = {
       hilfe: 'Teams mit Leitung und Mitgliedern. Wer in einem Team ist, ist an allen Projekten des Teams beteiligt: sieht sie und bekommt ihre Benachrichtigungen. Projekte ordnest du hier zu oder in der Projektkarte unter „Wer arbeitet mit“.' },
     { id: 'benutzer', titel: 'Benutzer', abschnitt: 'Einstellungen', zeichen: 'personen', objekt: 'benutzer', baum: ['rolle'], bereich: 'mitarbeiter' },
     { id: 'rechte', titel: 'Rollen & Rechte', abschnitt: 'Einstellungen', zeichen: 'schluessel', bereich: 'mitarbeiter', hilfe: 'Wer darf was: je Rolle und App „an · nur lesen · aus“, aufklappbar je Art von Eintrag sehen, ändern, löschen. Unter „Wer darf was?“ Ausnahmen für einzelne Personen (＋ zusätzlich, − entzogen). Unter „Verwaltung“ je Rolle, welche Bereiche der Verwaltung sie sehen oder ändern darf. Rollen lassen sich anlegen (als Kopie einer vorhandenen), umbenennen und löschen, solange niemand sie hat.' },
+    { id: 'partnerportal', titel: 'Partnerportal', abschnitt: 'Einstellungen', zeichen: 'personen', einstellungen: 'partnerportal',
+      hilfe: 'Das Partnerportal läuft im Bauportal mit – oder auf einem eigenen Server mit eigener Adresse (z. B. partnerportal.ihr-buero.de). Dann schickt das Bauportal alle 30 Sekunden, was freigegeben ist, und holt Nachrichten, Dateien und Striche ab; der Server des Partnerportals kann das Bauportal selbst nie erreichen. Der Schlüssel für den Abgleich steht nicht hier, sondern im Stack beider Server (PARTNERPORTAL_SCHLUESSEL, mindestens 24 Zeichen).' },
     { id: 'ablage', titel: 'Ablage & Server', abschnitt: 'Einstellungen', zeichen: 'dateien', bereich: 'ablage', einstellungen: 'ablage', hilfe: 'Verbindung zum Dateiserver (Freigabe, Benutzer, Kennwort) für Pläne & Dateien und die Projektordner.' },
     { id: 'mail', titel: 'Mail & Versand', abschnitt: 'Einstellungen', zeichen: 'senden', bereich: 'mail', einstellungen: 'mailserver', hilfe: 'Die zentrale Versandstelle: Mailserver (SMTP, Kennwort) und Absender. Notbremse und Bündeln der Erinnerungen stehen unter Meldungen.' },
     { id: 'vorlagen', titel: 'Vorlagen', abschnitt: 'Büro', zeichen: 'drucken', objekt: 'drucklayout', baum: ['ausdruck'], bereich: 'buero',

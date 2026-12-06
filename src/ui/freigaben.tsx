@@ -12,7 +12,7 @@ import { ausfuehren, lebende, sicht, verweisname } from './unterbau/abgleich';
 import { darf, neueKennung, ruf } from './unterbau/api';
 import { fehlerMelden, hinweis } from './unterbau/meldungen';
 import { mailSchreiben } from './versand';
-import { BUERO_ID } from '../module/verwaltung/beipackzettel';
+import { BUERO_ID, PARTNERPORTAL_ID } from '../module/verwaltung/beipackzettel';
 import { datumText as datum, heuteIso } from '../kern/datum';
 
 export type FreigebenAuftrag = {
@@ -35,7 +35,9 @@ export type FreigebenAuftrag = {
 const [auftrag, setAuftrag] = createSignal<FreigebenAuftrag | null>(null);
 /** Das Fenster „Freigeben“ öffnen (z. B. aus dem Bauzeitenplan). */
 export const freigeben = (a: FreigebenAuftrag) => setAuftrag(a);
-export const partnerLink = (schluessel: string) => `${location.origin}/partner/${schluessel}`;
+/** Wo das Partnerportal läuft: der eigene Server (Verwaltung → Partnerportal) oder hier im Bauportal. */
+export const partnerAdresse = () => String(sicht.partnerportal?.[PARTNERPORTAL_ID]?.werte.adresse ?? '').trim().replace(/\/+$/, '') || location.origin;
+export const partnerLink = (schluessel: string) => `${partnerAdresse()}/partner/${schluessel}`;
 
 const plus = (monate: number) => { const d = new Date(); d.setMonth(d.getMonth() + monate); return d.toLocaleDateString('sv'); };
 
@@ -190,6 +192,28 @@ export function PartnerKontoZusatz(p: { zeile: Zeile }): JSX.Element {
           </Show>
         </div>
       </Show>
+    </div>
+  );
+}
+
+/** Unter der Einstellung „Partnerportal“: Stand des Abgleichs mit dem eigenen Server und „Jetzt abgleichen“. */
+export function PartnerportalStand(): JSX.Element {
+  const [stand, { refetch }] = createResource(() => ruf<{ adresse: string | null; schluessel: boolean; letzter: { zeit: string; eingaenge?: number; dateien?: number; fehler: string | null } | null }>('/api/partner/abgleich'));
+  const [laeuft, setLaeuft] = createSignal(false);
+  const jetzt = () => { setLaeuft(true); void ruf('/api/partner/abgleich', {}).then(() => refetch(), fehlerMelden).finally(() => setLaeuft(false)); };
+  const zeit = (iso: string) => new Date(iso).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'medium' });
+  return (
+    <div class="partner-konto">
+      <Show when={stand()} fallback={<p class="still-text klein-text">Stand wird geladen …</p>}>{(s) => (
+        <>
+          <p class="still-text klein-text">{!s().schluessel ? 'Läuft im Bauportal mit – für einen eigenen Server fehlt der Schlüssel im Stack (PARTNERPORTAL_SCHLUESSEL).'
+            : !s().adresse ? 'Läuft im Bauportal mit (keine Adresse eingetragen).'
+            : !s().letzter ? `Eigener Server: ${s().adresse} – noch nicht abgeglichen.`
+            : s().letzter!.fehler ? `Eigener Server: ${s().adresse} – letzter Abgleich ${zeit(s().letzter!.zeit)} ging nicht: ${s().letzter!.fehler}`
+            : `Eigener Server: ${s().adresse} – zuletzt abgeglichen ${zeit(s().letzter!.zeit)} (alle 30 Sekunden).`}</p>
+          <Show when={s().adresse}><div class="knopf-reihe"><button type="button" class="knopf klein" disabled={laeuft()} onClick={jetzt}>{laeuft() ? 'Gleicht ab …' : 'Jetzt abgleichen'}</button></div></Show>
+        </>
+      )}</Show>
     </div>
   );
 }

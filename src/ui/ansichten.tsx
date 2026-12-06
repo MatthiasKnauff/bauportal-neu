@@ -133,7 +133,7 @@ import { AblageVerbindung, Angemeldet, Darstellung, KontoAnmeldung, MeinKonto, m
 import { freigeben } from './freigaben';
 import { LeereSeite } from './baukasten/leereseite';
 import { nummerUndName } from '../kern/werttext';
-import { PartnerKontoZusatz } from './freigaben';
+import { PartnerKontoZusatz, PartnerportalStand } from './freigaben';
 
 const rolle = (id: unknown) => sicht.rolle?.[String(id ?? '')]?.werte;
 
@@ -440,6 +440,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
   ...PERSONAL_KARTE,
   zeit_einstellung: { kartenZusatz: (z) => <ArbeitszeitTabelle zeile={z} objekt="zeit_einstellung" /> },
   partner_konto: { kartenZusatz: (z) => <PartnerKontoZusatz zeile={z} /> },
+  partnerportal: { kartenZusatz: () => <PartnerportalStand /> },
   zeit_person: { kartenZusatz: (z) => <ArbeitszeitTabelle zeile={z} objekt="zeit_person" /> },
   // Baudaten: eigene Preise unter jeder Position (Positionsdatenbank und eigene)
   position: { kartenZusatz: (z) => <EigenePreise zeile={z} katalog /> },
