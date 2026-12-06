@@ -4,8 +4,24 @@
 import type { Beipackzettel } from '../../kern/modul';
 import type { ObjektModell } from '../../kern/modell';
 import { NUR_BUEROLEITUNG } from '../../kern/rechte';
+import { ordnerName } from '../../kern/ablageordner';
 
 export const AKQUISE_STAENDE: [string, string][] = [['anfrage', 'Anfrage'], ['angebot', 'Angebot abgegeben'], ['zusage', 'Zusage'], ['absage', 'Absage']];
+
+/** Einstellungen der App (wie bisher Verwaltung → Einstellungen → Akquise): in welchem Ordner der Ablage die Akquisen liegen und wie ihr
+ *  Archiv darin heißt – leer: „Akquise“ und „_Archiv“. Schon angelegte Ordner bleiben, wo sie sind. */
+export const AKQUISE_EINSTELLUNG_ID = '00000000-0000-4000-8000-0000000a7015';
+export const AKQUISE_AB_WERK = { ordner: 'Akquise', archiv: '_Archiv' };
+export const akquiseEinstellung: ObjektModell = {
+  name: 'akquise_einstellung', titel: 'Einstellungen Akquise', titelMehrzahl: 'Einstellungen Akquise', anzeigeFeld: 'ordner', einzeln: AKQUISE_EINSTELLUNG_ID, rechte: NUR_BUEROLEITUNG,
+  felder: [
+    { name: 'ordner', titel: 'Ordner der Akquisen in der Ablage (leer: Akquise)', art: 'text', gruppe: 'Ordner' },
+    { name: 'archiv', titel: 'Ordner des Archivs darin (leer: _Archiv)', art: 'text', gruppe: 'Ordner' },
+  ],
+};
+/** Ordner aus den Einstellungen – leere gelten wie ab Werk */
+export const akquiseOrdnerNamen = (w: Record<string, unknown> | undefined) => ({
+  ordner: ordnerName(String(w?.ordner ?? '')) || AKQUISE_AB_WERK.ordner, archiv: ordnerName(String(w?.archiv ?? '')) || AKQUISE_AB_WERK.archiv });
 
 export const akquise: ObjektModell = {
   name: 'akquise', titel: 'Akquise', titelMehrzahl: 'Akquisen', anzeigeFeld: 'name', sortierFeld: 'wiedervorlage', rechte: NUR_BUEROLEITUNG,
@@ -56,7 +72,7 @@ export const akquiseModul: Beipackzettel = {
   beschreibung: 'Anfragen ohne Projekt – Bauherr:in, Stand, Wiedervorlage, Honorar-Überschläge; „In ein Projekt umwandeln“ legt das Projekt an.',
   braucht: ['projekte', 'adressen', 'honorar'],
   handy: 'lesen',   // wie bisher (Handyansicht je App, 22.11.2026): am Handy nur ansehen
-  objekte: [akquise],
+  objekte: [akquise, akquiseEinstellung],
   ansichten: [
     { id: 'akquisen', titel: 'Akquisen', abschnitt: 'Akquise', zeichen: 'telefon', objekt: 'akquise', filter: { archiviert: false },
       hilfe: 'Anfragen ohne Projekt: Bauherr:in (aus den Adressen oder nur als Text), Stand (Anfrage, Angebot abgegeben, Zusage, Absage), Wiedervorlage und Notizen. Eine fällige Wiedervorlage steht in „Alles offen“.\n\nHonorar-Überschläge („Honorar überschlagen“ in der App Honorar) lassen sich an eine Akquise hängen. „In ein Projekt umwandeln …“ legt das Projekt mit der nächsten freien Nummer an; die Überschläge werden seine Honoraraufträge (Stand Angebot).' },

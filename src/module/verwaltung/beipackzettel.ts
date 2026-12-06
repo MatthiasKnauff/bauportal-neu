@@ -525,6 +525,8 @@ export const verwaltung: Beipackzettel = {
       hilfe: 'Stundensatz des Büros (für die Kosten der Zeiten, wenn bei der Person keiner steht), Muster der Rechnungsnummer und Zahlungsziel, Angaben zum Vertrag und das Kennwort der PDFs im Projektordner (Verträge und Rechnungen).' },
     { id: 'app_zeiten', titel: 'Zeiten', abschnitt: 'Apps', zeichen: 'uhr', objekt: 'zeit_einstellung', einstellungen: 'zeit_einstellung', appEinstellungen: 'zeiten',
       hilfe: 'Takt (auf so viele Minuten werden alle Zeiten gerundet) und die Arbeitszeit des Büros je Wochentag mit Pause – sie gilt, wenn bei einer Person nichts eigenes steht, und ist die Vorgabe für Kommen und Gehen.' },
+    { id: 'app_akquise', titel: 'Akquise', abschnitt: 'Apps', zeichen: 'telefon', objekt: 'akquise_einstellung', einstellungen: 'akquise_einstellung', appEinstellungen: 'akquise',
+      hilfe: 'Wie bisher: in welchem Ordner der Ablage die Akquisen liegen (ab Werk „Akquise“) und wie ihr Archiv darin heißt (ab Werk „_Archiv“). Schon angelegte Ordner bleiben, wo sie sind.' },
     { id: 'app_personal', titel: 'Personal', abschnitt: 'Apps', zeichen: 'personen', objekt: 'personal_einstellung', einstellungen: 'personal_einstellung', appEinstellungen: 'personal',
       hilfe: 'Wie bisher: woraus der Kostensatz je Stunde aus dem Gehalt rechnet – Monatsbrutto × 12 mit Arbeitgeberanteil, geteilt durch die Stunden im Jahr ohne Urlaub, Feiertage und Ausfall. Er steht dann im Arbeitszeitmodell der Person als Stundensatz (Kosten der Zeiten im Honorar). Leere Felder gelten wie ab Werk.' },
     { id: 'app_karte', titel: 'Karte', abschnitt: 'Apps', zeichen: 'zielen', einstellungen: 'buero', appEinstellungen: 'karte', gruppen: ['Kartendienste'],

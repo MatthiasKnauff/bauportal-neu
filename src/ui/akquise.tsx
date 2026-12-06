@@ -5,7 +5,7 @@ import { For, Show, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import type { Vorlage } from '../kern/befehl';
 import { heuteIso } from '../kern/datum';
-import { NUMMER, adresseTeilen, naechsteNummer } from '../module/akquise/beipackzettel';
+import { AKQUISE_EINSTELLUNG_ID, NUMMER, adresseTeilen, akquiseOrdnerNamen, naechsteNummer } from '../module/akquise/beipackzettel';
 import { auftragAus, rechne } from '../module/honorar/rechnen';
 import type { Anpassung } from './baukasten/anpassung';
 import { Dialog } from './baukasten/dialog';
@@ -58,6 +58,8 @@ function Umwandeln(p: { z: Zeile; onZu: () => void }) {
 }
 
 // Ordner der Akquise (wie bisher fest, sobald die Dateien das erste Mal geöffnet werden): aus dem Namen, unter den Akquisen eindeutig
+/** Ordner der Akquisen und ihres Archivs (Einstellungen Akquise, leer wie ab Werk) */
+const namen = () => akquiseOrdnerNamen(sicht.akquise_einstellung?.[AKQUISE_EINSTELLUNG_ID]?.werte);
 const ordnerVon = (z: Zeile) => String(z.werte.ordner || ordnerName(String(z.werte.name ?? '')) || 'Akquise');
 const [offen, setOffen] = createSignal<Zeile | null>(null);
 function dateienOeffnen(z: Zeile) {
@@ -75,7 +77,7 @@ async function insProjekt(z: Zeile) {
 }
 export const AkquiseDateien = () => (
   <Show when={offen()} keyed fallback={<Rahmen schluessel="akquise.dateien" inhalt={<Mittetext text="Die Dateien öffnest du in der Karte einer Akquise." />} />}>
-    {(z) => <AlleDateien ort={{ pid: `akquise:${z.id}`, titel: `Akquise/${ordnerVon(sicht.akquise?.[z.id] ?? z)}`, schluessel: 'akquise.dateien' }} />}
+    {(z) => <AlleDateien ort={{ pid: `akquise:${z.id}`, titel: `${namen().ordner}/${ordnerVon(sicht.akquise?.[z.id] ?? z)}`, schluessel: 'akquise.dateien' }} />}
   </Show>
 );
 
@@ -101,7 +103,7 @@ function AkquiseKarte(p: { z: Zeile }) {
       </Show>
       <h4>Dateien</h4>
       <p><button type="button" class="knopf klein" onClick={() => dateienOeffnen(p.z)}>Dateien öffnen …</button>
-        <span class="still-text klein-text"> auf dem Dateiserver unter „Akquise/{ordnerVon(p.z)}“</span></p>
+        <span class="still-text klein-text"> auf dem Dateiserver unter „{namen().ordner}/{ordnerVon(p.z)}“</span></p>
       <Show when={p.z.werte.projekt && p.z.werte.ordner && darf('dokument', 'schreiben')}>
         <p><button type="button" class="knopf klein" onClick={() => void insProjekt(p.z)}>Dateien ins Projekt verschieben …</button></p>
       </Show>
@@ -110,7 +112,7 @@ function AkquiseKarte(p: { z: Zeile }) {
       </Show>
       <Show when={darf('akquise', 'schreiben')}>
         <p><button type="button" class="knopf klein" onClick={() => void archivieren(p.z, p.z.werte.archiviert !== true)}>{p.z.werte.archiviert === true ? 'Aus dem Archiv holen' : 'Archivieren'}</button>
-          <span class="still-text klein-text"> {p.z.werte.archiviert === true ? 'zurück unter „Akquisen“ – der Ordner wieder nach „Akquise/“' : 'z. B. nach einer Absage – der Ordner wandert nach „Akquise/_Archiv“'}</span></p>
+          <span class="still-text klein-text"> {p.z.werte.archiviert === true ? `zurück unter „Akquisen“ – der Ordner wieder nach „${namen().ordner}/“` : `z. B. nach einer Absage – der Ordner wandert nach „${namen().ordner}/${namen().archiv}“`}</span></p>
       </Show>
       <Show when={um()}><Umwandeln z={p.z} onZu={() => setUm(false)} /></Show>
     </div>

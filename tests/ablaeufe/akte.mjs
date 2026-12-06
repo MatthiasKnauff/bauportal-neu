@@ -71,5 +71,11 @@ ok((await ruf('/api/schnappschuss')).d.objekte.akquise.find((x) => x.werte.name 
   ok(await aq() === true && existsSync(`${SMB}/Akquise/_Archiv/Archivtest/a.txt`) && !existsSync(`${SMB}/Akquise/Archivtest`), 'Archivieren: Haken und Ordner nach „Akquise/_Archiv“');
   await a.getByRole('button', { name: /Zurück/ }).first().click(); await a.waitForTimeout(2500);
   ok(await aq() === false && existsSync(`${SMB}/Akquise/Archivtest/a.txt`), 'Rückgängig: wieder unter Akquisen, Ordner zurück'); }
+// Einstellungen Akquise (wie bisher): eigener Ordner der Akquisen in der Ablage
+{ rmSync(`${SMB}/Akquisen GK3`, { recursive: true, force: true });
+  await bef({ objekt: 'akquise_einstellung', art: 'aendern', objektId: '00000000-0000-4000-8000-0000000a7015', werte: { ordner: 'Akquisen GK3' } });
+  const id = randomUUID(); await bef({ objekt: 'akquise', art: 'anlegen', objektId: id, werte: { name: 'Carport Weber', ordner: 'Carport Weber', stand: 'anfrage', archiviert: false } });
+  ok((await ruf(`/api/ablage/alle?projekt=akquise:${id}`)).status === 200 && existsSync(`${SMB}/Akquisen GK3/Carport Weber`), 'Ordner der Akquisen aus den Einstellungen: „Akquisen GK3/Carport Weber“');
+  rmSync(`${SMB}/Akquisen GK3`, { recursive: true, force: true }); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

@@ -19,6 +19,7 @@ import type { Benutzer } from './anmeldung';
 import { heuteIso } from '../kern/datum';
 import { gleicherInhalt, summeEintragen, summeVon } from './dateisummen';
 import { nummerUndName } from '../kern/werttext';
+import { AKQUISE_EINSTELLUNG_ID, akquiseOrdnerNamen } from '../module/akquise/beipackzettel';
 
 // ---------- Geheimnisse: verschlüsselt in der Datenbank, der Schlüssel liegt im Daten-Volume ----------
 let schluessel: Buffer | undefined;
@@ -234,12 +235,15 @@ export interface Ort { zugang: Zugang; ordner: string; eigen?: boolean; akte?: s
 /** Personalakte (wie bisher): „Büro/Personal/<Name>“ in der Ablage, darin die Ordner des Büros (beim ersten Öffnen angelegt). Sehen und
  *  ändern nur, wer Personal pflegt; jedes Öffnen steht im Einsichtsprotokoll (kern_personal_einsicht). */
 export const AKTE_WURZEL = 'Büro/Personal';
-export const AKQUISE_WURZEL = 'Akquise';
 /** Dateien zu Wiki-Einträgen (wie bisher „02 Wiki“ der Freigabe „Bauportal“): „Büro/Wiki/<Ordner>“ in der Ablage, Ordner aus dem Titel,
  *  beim ersten Öffnen am Eintrag festgehalten (wie bei der Akquise) */
 export const WIKI_WURZEL = 'Büro/Wiki';
-/** Ordner einer Akquise (wie bisher): „Akquise/<Ordner>“, archiviert „Akquise/_Archiv/<Ordner>“ – Archivieren verschiebt den Ordner mit */
-export const akquiseOrdner = (a: { name: string; ordner: string; archiviert?: boolean }) => sauber(AKQUISE_WURZEL, a.archiviert ? '_Archiv' : '', ordnerName(String(a.ordner || a.name || '')) || 'Akquise');
+/** Ordner einer Akquise (wie bisher): „Akquise/<Ordner>“, archiviert „Akquise/_Archiv/<Ordner>“ – Archivieren verschiebt den Ordner mit.
+ *  Wie die beiden heißen, steht in den Einstellungen Akquise (Verwaltung → Apps → Akquise). */
+export const akquiseOrdner = async (db: Db, a: { name: string; ordner: string; archiviert?: boolean }) => {
+  const n = akquiseOrdnerNamen((await db.query('select ordner, archiv from o_akquise_einstellung where id = $1', [AKQUISE_EINSTELLUNG_ID])).rows[0]);
+  return sauber(n.ordner, a.archiviert ? n.archiv : '', ordnerName(String(a.ordner || a.name || '')) || 'Akquise');
+};
 export const MEIN = 'ich';
 /** Wurzel der Benutzerordner (wie bisher „ordner_benutzer“, GO 19.11.2026): „\\Server\Freigabe[\Pfad]“ = eigene Freigabe, sonst ein
  *  Pfad in der Ablage; leer = Freigabe „Benutzer“ auf dem Server der Ablage. Angemeldet wird mit den Zugangsdaten der Ablage. */
@@ -277,7 +281,7 @@ export async function ortVon(db: Db, wer: Absender, projekt: unknown): Promise<O
   if (typeof projekt === 'string' && projekt.startsWith('akquise:')) {   // Akquise (wie bisher): Dateien unter „Akquise/<Ordner>“, kein Projekt
     const a = await alsBenutzer(db, wer, async (c) => (await c.query('select name, ordner, archiviert from "o_akquise" where id = $1 and not geloescht', [istKennung(projekt.slice(8)) ? projekt.slice(8) : null])).rows[0]) as { name: string; ordner: string; archiviert: boolean } | undefined;
     if (!a) throw new Dienstfehler('Die Akquise gibt es nicht oder du darfst sie nicht sehen', 404);
-    return { zugang: await zugang(db), ordner: akquiseOrdner(a), eigen: true };
+    return { zugang: await zugang(db), ordner: await akquiseOrdner(db, a), eigen: true };
   }
   return { zugang: await zugang(db), ordner: await projektordnerVon(db, wer, projekt) };
 }
@@ -549,7 +553,7 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     if (!a) throw new Ablehnung('Die Akquise gibt es nicht');
     if (!!a.archiviert === an) return { ok: true };
     if (!nurLesen) {
-      const z = await zugang(db), von = akquiseOrdner(a), nach = akquiseOrdner({ ...a, archiviert: an });
+      const z = await zugang(db), von = await akquiseOrdner(db, a), nach = await akquiseOrdner(db, { ...a, archiviert: an });
       if (await ordnerIn(z, von)) await dienst('/aktion', { zugang: z, art: 'verschieben', pfade: [von], ziel: nach.split('/').slice(0, -1).join('/') });
     }
     await vorgangAusfuehren(db, e.register, wer, [{ id: randomUUID(), objekt: 'akquise', art: 'aendern', objektId: String(b.id), werte: { archiviert: an }, gesehen: ALLES_GESEHEN }]);
