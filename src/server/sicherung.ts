@@ -85,7 +85,7 @@ export function sicherungRouten(app: FastifyInstance, e: { db: Db; umgebung: str
   const { db } = e;
   // alle zehn Minuten: eine neue Sicherung (nachts oder von Hand) außer Haus ablegen, wenn das eingeschaltet ist
   let laeuft = false;
-  const takt = setInterval(() => { if (laeuft) return; laeuft = true; void aussen(db, e.umgebung, 'neu').catch(() => undefined).finally(() => { laeuft = false; }); }, 10 * 60_000);
+  const takt = setInterval(() => { if (laeuft) return; laeuft = true; void aussen(db, e.umgebung, 'neu').catch((err) => console.error('Datensicherung außer Haus:', (err as Error).message)).finally(() => { laeuft = false; }); }, 10 * 60_000);
   app.addHook('onClose', async () => clearInterval(takt));
   app.get('/api/sicherung/aussen', { preHandler: e.nurAngemeldet }, async (req) => { nurAdmin(req); return aussen(db, e.umgebung, 'lesen'); });
   app.post('/api/sicherung/aussen', { preHandler: e.nurAngemeldet }, async (req) => {
