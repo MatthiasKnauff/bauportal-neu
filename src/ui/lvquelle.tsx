@@ -3,7 +3,7 @@
 // Über dem LV zeigt die Leiste, welche Quellen es speisen und ob es auf ihrem Stand ist.
 import { For, Show, createMemo } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
-import type { Werte } from '../kern/modell';
+import { naechsteLaufnummer, type Werte } from '../kern/modell';
 import { lvZeilen, maskeLesen, nummerieren, type LvZeile } from '../module/ava/lvbaum';
 import { abgleichen, quelleVon, standVon, teilplan, type Abgleich, type LvZeilePlan } from '../module/ava/lvplan';
 import { MODELL, bauteileInsLv, modellCodes, gliederungLesen } from '../module/ava/modellplan';
@@ -83,7 +83,8 @@ function lvBefehle(lv: Zeile, a: Abgleich): Vorlage[] {
 
 /** Ein neues LV (noch nicht angelegt – der Befehl läuft mit dem Abgleich in einem Vorgang). */
 export function neuesLv(projekt: string, name: string): Zeile {
-  const nr = String(lebende('lv').filter((l) => l.werte.projekt === projekt).length + 1).padStart(2, '0');
+  // die nächste freie Nummer (wie bisher, nicht „Anzahl + 1“ – das ergab doppelte; doppelte lehnt der Server ab)
+  const nr = naechsteLaufnummer(lebende('lv').filter((l) => l.werte.projekt === projekt).map((l) => l.werte.nummer));
   return { id: neueKennung(), werte: { projekt, nummer: nr, name, status: 'bearbeitung' } } as unknown as Zeile;
 }
 
