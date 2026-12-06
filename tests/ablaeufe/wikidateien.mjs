@@ -31,5 +31,11 @@ await a.evaluate(() => { const dt = new DataTransfer(); dt.items.add(new File(['
 await a.waitForTimeout(2500);
 ok(existsSync(`${WO}/Kehle.txt`) && await a.getByRole('row', { name: /Kehle\.txt/ }).count() === 1, 'hineingezogen: im Ordner des Eintrags abgelegt und gleich in der Liste');
 ok((await ruf('/api/schnappschuss')).d.objekte.wiki_eintrag.find((x) => x.id === id)?.werte.ordner === 'Abdichtung Kellerwand', 'Ordner am Eintrag festgehalten (Umbenennen des Titels trennt die Dateien nicht)');
+// wie bisher: Einträge per Drag & Drop in ein anderes Kapitel ziehen
+await bef({ objekt: 'wiki_eintrag', art: 'anlegen', objektId: randomUUID(), werte: { kapitel: 'Ausbau', titel: 'Estrich Randstreifen', text: 'Randstreifen erst nach dem Belag abschneiden.' } });
+await a.goto(B + '/?app=wiki&ansicht=eintraege'); await a.waitForTimeout(1500);
+await a.locator('.platz-mitte tbody tr:not([aria-hidden])', { hasText: 'Abdichtung Kellerwand' }).dragTo(a.locator('.platz-links').getByText('Ausbau', { exact: true }));
+await a.waitForTimeout(800);
+ok((await ruf('/api/schnappschuss')).d.objekte.wiki_eintrag.find((x) => x.id === id)?.werte.kapitel === 'Ausbau', 'auf das Kapitel „Ausbau“ gezogen: Kapitel geändert');
 ok(fehler.length === 0, 'keine Seitenfehler ' + fehler.join(' | '));
 await br.close();

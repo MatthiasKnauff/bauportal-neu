@@ -55,8 +55,8 @@ export const wiki: Beipackzettel = {
   handy: 'ansicht',   // wie bisher: ansehen und Handgriffe, Neues am Rechner
   objekte: [wikiEintrag, wikiPruefung],
   ansichten: [
-    { id: 'eintraege', titel: 'Wiki', abschnitt: 'Wiki', zeichen: 'wiki', objekt: 'wiki_eintrag', baum: ['kapitel'],
-      hilfe: 'Was das Büro auf Baustellen und beim Planen gelernt hat – nach Kapiteln. Neue Erkenntnisse kommen aus jeder App über „?“ → „Erkenntnis fürs Wiki“ oder hier über „Neu“.\n\nEin Eintrag ist „zu prüfen“, bis ihn jemand mit Prüfrecht (ab Werk die Büroleitung) in seiner Karte fachlich prüft. Ändert sich danach Titel oder Text, ist er wieder zu prüfen.' },
+    { id: 'eintraege', titel: 'Wiki', abschnitt: 'Wiki', zeichen: 'wiki', objekt: 'wiki_eintrag', baum: ['kapitel'], baumZiehen: true,   // wie bisher: Einträge in ein anderes Kapitel ziehen
+      hilfe: 'Was das Büro auf Baustellen und beim Planen gelernt hat – nach Kapiteln. Neue Erkenntnisse kommen aus jeder App über „?“ → „Erkenntnis fürs Wiki“ oder hier über „Neu“. In ein anderes Kapitel: Einträge per Drag & Drop auf das Kapitel links ziehen.\n\nEin Eintrag ist „zu prüfen“, bis ihn jemand mit Prüfrecht (ab Werk die Büroleitung) in seiner Karte fachlich prüft. Ändert sich danach Titel oder Text, ist er wieder zu prüfen.' },
     // Dateien eines Eintrags (wie bisher): auf dem Dateiserver unter „Büro/Wiki/<Ordner>“ – geöffnet aus der Karte
     { id: 'dateien', titel: 'Dateien des Eintrags', abschnitt: 'Wiki', zeichen: 'dateien', imMenue: false,
       hilfe: 'Fotos, Skizzen und Unterlagen zu einem Wiki-Eintrag – auf dem Dateiserver unter „Büro/Wiki/<Titel>“. Dokumente hineinziehen legt sie ab.' },

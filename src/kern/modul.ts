@@ -96,6 +96,7 @@ export interface Ansicht {
   titel: string;
   objekt?: string;            // Liste dieses Objekts; ohne Angabe bringt die Oberfläche eine eigene Ansicht mit
   baum?: string[];            // Felder, nach denen der Baum links gliedert
+  baumZiehen?: boolean;       // Einträge per Drag & Drop auf einen Ast ziehen setzt dessen Werte (z. B. Wiki: in ein anderes Kapitel)
   brauchtProjekt?: boolean;   // zeigt nur die Einträge des oben gewählten Projekts
   /** öffnet ein Fenster über der gerade gezeigten Ansicht, statt zu ihr zu wechseln (wie bisher z. B. „Arbeitszeit & Feiertage“) –
    *  das Fenster bringt die Oberfläche mit (ansichten.tsx, FENSTER) */

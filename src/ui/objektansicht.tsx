@@ -13,7 +13,7 @@ import { objektFilter } from './baukasten/objektfilter';
 import { projektId } from './projekt';
 import { Filterkaesten, Filtersuche } from './baukasten/filterkaesten';
 import type { Vorlage, Zeile } from '../kern/befehl';
-import { ausfuehrenMehrere, geaendert, lebende, objektname, rueckgaengig, sicht } from './unterbau/abgleich';
+import { ausfuehrenMehrere, geaendert, lebende, objektname, rueckgaengig, sicht, verweisname } from './unterbau/abgleich';
 import { ausdrucke, darf, neueKennung, zustand } from './unterbau/api';
 import { druckOeffnen, verzeichnisDrucken } from './druck';
 import type { Anpassung } from './baukasten/anpassung';
@@ -44,6 +44,7 @@ const TRENNER = '\u0001';
 
 export function ObjektAnsicht(p: {
   schluessel: string; modell: ObjektModell; baum?: string[]; anpassung?: Anpassung;
+  baumZiehen?: boolean;          // Stellschraube: Zeilen auf einen Ast des Baums ziehen setzt dessen Werte (wie bisher im Wiki: Kapitel)
   linksFilter?: LinksFilter[];   // links Filter in Abschnitten statt des Baums
   suchArten?: { titel: string; felder: string[] }[];   // weitere Arten der Filterbedingung, nur über das Suchfeld
   fest?: () => Werte;            // Zusammenhang: nur Einträge mit diesen Werten (Projekt, Version); neue bekommen sie
@@ -91,10 +92,24 @@ export function ObjektAnsicht(p: {
     return untrack(() => Object.values(sicht[m.name] ?? {}).filter((z) => { const r = roh(z); return !r.geloescht && f.every(([k, w]) => (r.werte[k] ?? null) === w); }));   // null = leer (auch, wenn das Feld fehlt)
   });
   // Neu im gewählten Ast des Baums: bekommt dessen Werte (z. B. eine neue Position im gewählten LV) – abgelesen an einem Eintrag dort
-  const ausAst = (): Werte => {
-    if (!ast()) return {};
-    const soll = ast().slice(2), tiefe = soll.split(TRENNER).length, z = lebend().find((x) => pfad(x, tiefe) === soll);
+  const werteDesAsts = (id: string): Werte => {
+    if (!id) return {};
+    const soll = id.slice(2), tiefe = soll.split(TRENNER).length, z = lebend().find((x) => pfad(x, tiefe) === soll);
     return z ? Object.fromEntries(baumFelder.slice(0, tiefe).map((f) => [f.name, roh(z).werte[f.name] ?? null])) : {};
+  };
+  const ausAst = (): Werte => werteDesAsts(ast());
+  // Drag & Drop in den Baum (Stellschraube baumZiehen): die gezogenen Zeilen (die markierten, sonst die eine) bekommen die Werte des Asts
+  const baumZiehen = !!p.baumZiehen && baumFelder.length > 0 && darf(m.name, 'schreiben');
+  let gezogen: string[] = [];
+  const zeileZiehen = (z: Zeile, e: DragEvent) => {
+    gezogen = auswahl?.hat(z.id) ? [...auswahl.ids()] : [z.id];
+    e.dataTransfer?.setData('text/plain', gezogen.map((id) => verweisname(m.name, id)).join('\n')); if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+    addEventListener('dragend', () => { gezogen = []; }, { once: true });
+  };
+  const inAstLegen = (id: string) => {
+    const w = werteDesAsts(id), ids = gezogen.filter((x) => baumFelder.some((f) => (sicht[m.name]?.[x]?.werte[f.name] ?? null) !== (w[f.name] ?? null)));
+    gezogen = [];
+    if (ids.length) ausfuehrenMehrere(ids.map((x) => ({ objekt: m.name, art: 'aendern' as const, objektId: x, werte: w })), `${ids.length === 1 ? verweisname(m.name, ids[0]!) : `${ids.length} ${m.titelMehrzahl}`} → ${Object.values(w).map((v) => String(v ?? '–')).join(' · ')}`);
   };
   // Neue Einträge übernehmen auch den Filter links, wo er genau einen Wert hat (wie im bisherigen Bauportal: Art und Gewerk vorbelegt)
   const ausFilter = (): Werte => Object.fromEntries(lfs.flatMap((lf, nr) => { const w = lf.feld ? werteIn(bed(), `l${nr}`) : []; return w.length === 1 ? [[lf.feld!, w[0]!]] : []; }));
@@ -319,7 +334,8 @@ export function ObjektAnsicht(p: {
         baumZuerst={a.linksZuerst}
         // links über der Gliederung immer die Filterkästen: Filter links, aus dem Suchfeld und aus den Spaltenköpfen – verknüpfbar
         baum={a.links ? a.links(mitteP) : lfs.length ? <><div class="filter-dazu"><Filtersuche text={dazuText()} onText={setDazuText} arten={arten()} ids={() => lebend().map((z) => z.id)} onNehmen={nimm} onEnthaelt={(art, t) => setBed(enthaeltDazu(bed(), art, t))} onWeiter={() => undefined} platzhalter={`Filter hinzufügen: ${arten().filter((x) => x.vorschlagen !== false).slice(0, 3).map((x) => x.titel).join(', ')} …`} name="Filter hinzufügen" /></div><Filterkaesten bedingung={bed()} arten={arten()} onAendern={setBed} /><Show when={baumFelder.length}><Baum titel={`Gliederung ${m.titelMehrzahl}`} knoten={knoten()} gewaehlt={ast()} onWahl={setAst} symbol={a.baumSymbol} knotenMenue={knotenMenue} /></Show><Seitenliste art="filter" name="Filter" abschnitte={linksAbschnitte()} aktiv={linksAn} nicht={linksNicht} onWahl={linksWahl} /></>
-          : baumFelder.length ? <><Filterkaesten bedingung={bed()} arten={arten()} onAendern={setBed} /><Baum titel={`Gliederung ${m.titelMehrzahl}`} knoten={knoten()} gewaehlt={ast()} onWahl={setAst} symbol={a.baumSymbol} knotenMenue={knotenMenue} /></>
+          : baumFelder.length ? <><Filterkaesten bedingung={bed()} arten={arten()} onAendern={setBed} /><Baum titel={`Gliederung ${m.titelMehrzahl}`} knoten={knoten()} gewaehlt={ast()} onWahl={setAst} symbol={a.baumSymbol} knotenMenue={knotenMenue}
+            ablegen={baumZiehen ? { darf: (id) => !!id && gezogen.length > 0, fallen: (id) => inAstLegen(id) } : undefined} /></>
           : bed().gruppen.length ? <Filterkaesten bedingung={bed()} arten={arten()} onAendern={setBed} /> : undefined}
         inhalt={a.mitte ? a.mitte(mitteP) : a.leer && !lebend().length ? a.leer(fest(), () => neuStart()) : alsKarten() ?
           <div class="kachel-flaeche">
@@ -340,7 +356,7 @@ export function ObjektAnsicht(p: {
             </div>
           </Show>
           <Show when={spSatz()?.id ?? '-'} keyed>{(_satz) =>
-          <Tabelle modell={m} zeilen={zeilen()} sort={sort} onSort={setSort} onReihe={setReihe} gewaehlt={gewaehlt()} leer={leer()} steuer={(s) => (tabelle = s)} zelle={a.zelle}
+          <Tabelle ziehen={baumZiehen ? zeileZiehen : undefined} modell={m} zeilen={zeilen()} sort={sort} onSort={setSort} onReihe={setReihe} gewaehlt={gewaehlt()} leer={leer()} steuer={(s) => (tabelle = s)} zelle={a.zelle}
             spaltenSatz={spSatz()} excel={excelBedienung()} gruppenKopf={a.tabelle?.gruppenKopf} zeilenNummern={a.tabelle?.zeilenNummern} festeSpalten={a.tabelle?.festeSpalten}
             filter={a.tabelle?.ohneFilterzeile ? undefined : entwurf()} onFilter={a.tabelle?.ohneFilterzeile ? undefined : (feld, text) => setEntwurf({ ...entwurf(), [feld]: text })} onFilterFest={spalteFest} filterWerte={(f) => lebend().map((z) => anzeige(f, roh(z).werte[f.name]))}
             onZelle={darf(m.name, 'schreiben') ? (z, f, w) => feldAendern(m, z, f, w) : undefined}

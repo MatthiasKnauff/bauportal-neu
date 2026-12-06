@@ -803,7 +803,7 @@ function ProjektAnsicht(p: { modul: Beipackzettel; ansicht: Ansicht }) {
     <Show when={projekt()} fallback={<Rahmen schluessel={schluessel} linksOben={umfangMoeglich ? umfangLeiste : undefined} inhalt={<ProjektFehlt />} />}>
       <Show when={!bereich || aktiv()} fallback={<Rahmen schluessel={schluessel} unterMenue={versionen_!.Dialoge()} linksOben={linksOben}
         inhalt={leerAnlegen()} />}>
-        <ObjektAnsicht schluessel={schluessel} modell={m} baum={p.ansicht.baum} linksFilter={p.ansicht.linksFilter} suchArten={p.ansicht.suchArten} anpassung={anpassung(m.name, schluessel)} unterMenue={bereich ? versionen_!.Dialoge() : undefined} linksOben={appOben || versionen_ || umfangMoeglich ? () => <>{linksOben()}{umfangMoeglich ? umfangLeiste() : null}</> : undefined}
+        <ObjektAnsicht schluessel={schluessel} modell={m} baum={p.ansicht.baum} baumZiehen={p.ansicht.baumZiehen} linksFilter={p.ansicht.linksFilter} suchArten={p.ansicht.suchArten} anpassung={anpassung(m.name, schluessel)} unterMenue={bereich ? versionen_!.Dialoge() : undefined} linksOben={appOben || versionen_ || umfangMoeglich ? () => <>{linksOben()}{umfangMoeglich ? umfangLeiste() : null}</> : undefined}
           fest={() => ({ [m.projektFeld!]: projekt()!.id, ...(bereich ? { version: aktiv()!.id } : {}), ...p.ansicht.filter })} />
       </Show>
     </Show>
@@ -835,7 +835,7 @@ export function AnsichtZeigen(p: { modul: Beipackzettel; ansicht: Ansicht }) {
         zelle: (f: Feld, z: Zeile) => (f.name === 'ep_mittel' ? <span class="zahl">{preisHeute(z.werte)}</span> : undefined) } : {})}
       zusatz={verbund ? (z) => <EigenePreise zeile={z} katalog={!String(z.id).startsWith('eigene_position:')} ohneHeute /> : mitKorb ? (z) => <><KorbKnopf quelle={nn} zeile={z} />{zusatz?.(z)}</> : zusatz} {...(mitKorb ? korbStellschrauben(nn) : {})} />;
   }
-  return <ObjektAnsicht schluessel={`${p.modul.id}.${p.ansicht.id}`} modell={modell(p.ansicht.objekt!)} baum={p.ansicht.baum} linksFilter={p.ansicht.linksFilter} suchArten={p.ansicht.suchArten} anpassung={anpassung(p.ansicht.objekt!, `${p.modul.id}.${p.ansicht.id}`)} fest={p.ansicht.filter ? () => p.ansicht.filter! : undefined} />;
+  return <ObjektAnsicht schluessel={`${p.modul.id}.${p.ansicht.id}`} modell={modell(p.ansicht.objekt!)} baum={p.ansicht.baum} baumZiehen={p.ansicht.baumZiehen} linksFilter={p.ansicht.linksFilter} suchArten={p.ansicht.suchArten} anpassung={anpassung(p.ansicht.objekt!, `${p.modul.id}.${p.ansicht.id}`)} fest={p.ansicht.filter ? () => p.ansicht.filter! : undefined} />;
 }
 
 /** Ansichten mit „fenster“ (Beipackzettel): sie öffnen ein Fenster über der gerade gezeigten Ansicht – wie bisher. */

@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-06-wiki-ziehen', zeit: '2026-12-06T13:10', stand: 'NEU', app: 'wiki', ansicht: 'eintraege', titel: 'Wiki: Einträge in ein anderes Kapitel ziehen', text: 'Wie bisher: Einträge (auch mehrere markierte) per Drag & Drop links auf ein Kapitel ziehen – sie stehen danach dort. Ein Schritt, Rückgängig wie immer.' },
   { id: '2026-12-06-partner-gross', zeit: '2026-12-06T12:00', stand: 'NEU', app: 'projekte', titel: 'Partnerportal: Dateien bis 50 MB', text: 'Wie im bisherigen Bauherrenportal: Partner:innen schicken Dateien bis 50 MB (vorher 40 MB) und Nachrichten bis 5000 Zeichen. Ist eine Datei größer, sagt die Seite das – statt eines Fehlers im Browser.' },
   { id: '2026-12-06-wiki-dateien', zeit: '2026-12-06T10:45', stand: 'NEU', app: 'wiki', ansicht: 'eintraege', titel: 'Wiki: Dateien zum Eintrag', text: 'Wie bisher: In der Karte eines Wiki-Eintrags „Dateien …“ öffnet seinen Ordner auf dem Dateiserver unter „Büro/Wiki/<Titel>“ – beim ersten Öffnen angelegt. Fotos und Unterlagen per Drag & Drop hineinziehen. Der Ordner bleibt am Eintrag, auch wenn sich der Titel ändert.' },
   { id: '2026-12-06-partner-gebaeude', zeit: '2026-12-06T10:10', stand: 'NEU', app: 'gebaeudemodell', titel: 'Gebäude im Partnerportal', text: 'Wie im bisherigen Bauherrenportal: im Gebäudemodell „Freigeben“ – der Link zeigt Geschosse und Räume und öffnet das Gebäude als 3D-Ansicht. Mitlaufend immer die gültige Version, als fester Stand genau diese.' },
