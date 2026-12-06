@@ -50,7 +50,7 @@ Zeichen:
 | L15 | GAEB-Prüfhinweis: Positionen außerhalb der häufigsten Titeltiefe, übersprungene Ebene, mehr als 4 Ebenen | ✓ (27.11.) | Hinweis in der Leiste |
 | L16 | Sperre nach Vergabe 🔒/🔓, Warnung vor der ersten Änderung, beauftragte Nachträge einzeln gesperrt | ✓ (🔒 nach Vergabe, beauftragte Nachträge einzeln gesperrt – 27.11.) | |
 | L17 | Kontextmenü: Position/Gliederungspunkt darin bzw. darunter, Hinweistext darunter, Eigenschaften, Langtext, Kopieren/Ausschneiden/Einfügen, Art setzen, Bietertextergänzung, Nachtrag aus dieser Position, In der Aufmaßprüfung zeigen, Umbenennen, Löschen | ✓ (06.12. nachgeprüft: höchstens 9 Punkte, Neu/Art als Untermenü, Nachtrag aus Position, Aufmaßprüfung) | Ergänzen (höchstens 6 Punkte, Rest unter „Weitere“) |
-| L18 | Doppelklick auf das LV öffnet die LV- & Auftragsdaten. Diese haben drei Ebenen (Projekt → LV → Auftrag) mit Schildern für geerbte und eigene Werte. | ◐ | Doppelklick; Vererbung später |
+| L18 | Doppelklick auf das LV öffnet die LV- & Auftragsdaten. Diese haben drei Ebenen (Projekt → LV → Auftrag) mit Schildern für geerbte und eigene Werte. | ✓ (06.12. nachgeprüft: Doppelklick öffnet die Daten; Erben Büro → Projekt → LV mit Herkunft je Feld, kern/erben.ts) | Doppelklick; Vererbung später |
 | L19 | Export GAEB X83/X86, Excel, PDF (Druck mit Layout). Import GAEB, Excel/Tabelle. | ✓ (Excel aus und ein, 27.11.) | Excel aus und ein |
 | L20 | LV löschen: Kette zeigen (Angebote, Auftrag, Rechnungen), zwei Warnungen, Papierkorb, wiederherstellen | ✓ (Kette, zweite Bestätigung, ein Rückgängig – 27.11.) | |
 | L21 | Bietertextergänzung (GAEB), nur über das Kontextmenü | ✓ | |
