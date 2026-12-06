@@ -26,6 +26,8 @@ export const wikiEintrag: ObjektModell = {
     { name: 'quelle', titel: 'Woher (App, Bericht, Mail …)', art: 'text', spalte: true, breite: 200, gruppe: 'Herkunft' },
     { name: 'von', titel: 'Festgehalten von', art: 'verweis', ziel: 'benutzer', spalte: true, breite: 160, gruppe: 'Herkunft' },
     { name: 'am', titel: 'Festgehalten am', art: 'datum', spalte: true, breite: 110, gruppe: 'Herkunft' },
+    // Ordner der Dateien (wie bisher): „Büro/Wiki/<Ordner>“ – beim ersten Öffnen der Dateien aus dem Titel festgelegt, danach fest
+    { name: 'ordner', titel: 'Ordner der Dateien', art: 'text', verborgen: true },
   ],
 };
 
@@ -55,6 +57,9 @@ export const wiki: Beipackzettel = {
   ansichten: [
     { id: 'eintraege', titel: 'Wiki', abschnitt: 'Wiki', zeichen: 'wiki', objekt: 'wiki_eintrag', baum: ['kapitel'],
       hilfe: 'Was das Büro auf Baustellen und beim Planen gelernt hat – nach Kapiteln. Neue Erkenntnisse kommen aus jeder App über „?“ → „Erkenntnis fürs Wiki“ oder hier über „Neu“.\n\nEin Eintrag ist „zu prüfen“, bis ihn jemand mit Prüfrecht (ab Werk die Büroleitung) in seiner Karte fachlich prüft. Ändert sich danach Titel oder Text, ist er wieder zu prüfen.' },
+    // Dateien eines Eintrags (wie bisher): auf dem Dateiserver unter „Büro/Wiki/<Ordner>“ – geöffnet aus der Karte
+    { id: 'dateien', titel: 'Dateien des Eintrags', abschnitt: 'Wiki', zeichen: 'dateien', imMenue: false,
+      hilfe: 'Fotos, Skizzen und Unterlagen zu einem Wiki-Eintrag – auf dem Dateiserver unter „Büro/Wiki/<Titel>“. Dokumente hineinziehen legt sie ab.' },
   ],
   ausdrucke: [{
     // das ganze Wiki (bzw. die gefilterte Liste) zum Weitergeben

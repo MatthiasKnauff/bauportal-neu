@@ -227,6 +227,9 @@ export interface Ort { zugang: Zugang; ordner: string; eigen?: boolean; akte?: s
  *  ändern nur, wer Personal pflegt; jedes Öffnen steht im Einsichtsprotokoll (kern_personal_einsicht). */
 export const AKTE_WURZEL = 'Büro/Personal';
 export const AKQUISE_WURZEL = 'Akquise';
+/** Dateien zu Wiki-Einträgen (wie bisher „02 Wiki“ der Freigabe „Bauportal“): „Büro/Wiki/<Ordner>“ in der Ablage, Ordner aus dem Titel,
+ *  beim ersten Öffnen am Eintrag festgehalten (wie bei der Akquise) */
+export const WIKI_WURZEL = 'Büro/Wiki';
 /** Ordner einer Akquise (wie bisher): „Akquise/<Ordner>“, archiviert „Akquise/_Archiv/<Ordner>“ – Archivieren verschiebt den Ordner mit */
 export const akquiseOrdner = (a: { name: string; ordner: string; archiviert?: boolean }) => sauber(AKQUISE_WURZEL, a.archiviert ? '_Archiv' : '', ordnerName(String(a.ordner || a.name || '')) || 'Akquise');
 export const MEIN = 'ich';
@@ -257,6 +260,11 @@ export async function ortVon(db: Db, wer: Absender, projekt: unknown): Promise<O
     const n = ordnerName(String((await db.query('select name from "o_benutzer" where id = $1', [istKennung(uid) ? uid : null])).rows[0]?.name ?? ''));
     if (!n) throw new Dienstfehler('Die Person gibt es nicht', 404);
     return { zugang: await zugang(db), ordner: sauber(AKTE_WURZEL, n), eigen: true, akte: uid };
+  }
+  if (typeof projekt === 'string' && projekt.startsWith('wiki:')) {   // Wiki: Dateien unter „Büro/Wiki/<Ordner>“, kein Projekt
+    const w = await alsBenutzer(db, wer, async (c) => (await c.query('select titel, text, ordner from "o_wiki_eintrag" where id = $1 and not geloescht', [istKennung(projekt.slice(5)) ? projekt.slice(5) : null])).rows[0]) as { titel: string | null; text: string | null; ordner: string | null } | undefined;
+    if (!w) throw new Dienstfehler('Den Wiki-Eintrag gibt es nicht oder du darfst ihn nicht sehen', 404);
+    return { zugang: await zugang(db), ordner: sauber(WIKI_WURZEL, ordnerName(String(w.ordner || w.titel || w.text || '').slice(0, 80)) || 'Eintrag'), eigen: true };
   }
   if (typeof projekt === 'string' && projekt.startsWith('akquise:')) {   // Akquise (wie bisher): Dateien unter „Akquise/<Ordner>“, kein Projekt
     const a = await alsBenutzer(db, wer, async (c) => (await c.query('select name, ordner, archiviert from "o_akquise" where id = $1 and not geloescht', [istKennung(projekt.slice(8)) ? projekt.slice(8) : null])).rows[0]) as { name: string; ordner: string; archiviert: boolean } | undefined;
@@ -450,7 +458,7 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     try {
       const o = await ortHolen(req.benutzer!, q.projekt);
       // Mein Ordner: immer frisch gelesen (die gespeicherte Liste gilt den Projektordnern der Ablage)
-      if (!o.akte && String(q.projekt ?? '').startsWith('akquise:') && !nurLesen) await dienst('/aktion', { zugang: o.zugang, art: 'pfad', ziel: o.ordner });   // Ordner der Akquise anlegen
+      if (!o.akte && /^(akquise|wiki):/.test(String(q.projekt ?? '')) && !nurLesen) await dienst('/aktion', { zugang: o.zugang, art: 'pfad', ziel: o.ordner });   // Ordner der Akquise anlegen
       if (o.akte) {   // Ordner der Akte beim ersten Öffnen anlegen (nicht am Testserver – der liest nur)
         if (!nurLesen) for (const x of AKTE_ORDNER) await dienst('/aktion', { zugang: o.zugang, art: 'pfad', ziel: sauber(o.ordner, x) });
         await akteProtokoll(db, req.benutzer!, o, 'Akte geöffnet');
@@ -585,7 +593,7 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     try {
       if (nurLesen) throw new Ablehnung('Der Testserver darf den Dateiserver nur lesen – Ablegen geht auf dem Produktivserver');
       const pr = String(b.projekt ?? '');
-      if (pr.startsWith('akquise:') ? !(await darf(db, req.benutzer!, 'akquise', 'schreiben')) : pr !== MEIN && !pr.startsWith('akte:') && !(await darf(db, req.benutzer!, 'dokument', 'schreiben'))) throw new Ablehnung('Ablegen darf, wer Dokumente bzw. die Akquise schreiben darf');
+      if (pr.startsWith('akquise:') ? !(await darf(db, req.benutzer!, 'akquise', 'schreiben')) : pr.startsWith('wiki:') ? !(await darf(db, req.benutzer!, 'wiki_eintrag', 'schreiben')) : pr !== MEIN && !pr.startsWith('akte:') && !(await darf(db, req.benutzer!, 'dokument', 'schreiben'))) throw new Ablehnung('Ablegen darf, wer Dokumente bzw. die Akquise schreiben darf');
       const o = await ortHolen(req.benutzer!, b.projekt), name = String(b.name ?? '').replace(/[\\/:*?"<>|\x00-\x1f]+/g, '-').trim();
       if (!name) throw new Ablehnung('Dateiname fehlt');
       const r = (await (await dienst('/schreiben', { zugang: o.zugang, pfad: sauber(o.ordner, b.ordner ?? ''), name, inhalt: String(b.inhalt ?? '') }, 300000)).json()) as { name: string };

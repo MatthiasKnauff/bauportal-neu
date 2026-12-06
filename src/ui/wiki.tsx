@@ -13,6 +13,10 @@ import { hinweis } from './unterbau/meldungen';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { datumText as tag, heuteIso } from '../kern/datum';
+import { ordnerName } from '../kern/ablageordner';
+import { AlleDateien } from './dateien';
+import { Rahmen } from './baukasten/rahmen';
+import { appOeffnen } from './sprung';
 
 
 /** Unter der Karte: geprüft (von, am) oder zu prüfen – und für Prüfer:innen „Fachlich geprüft – ins Wiki“. */
@@ -28,9 +32,28 @@ export function WikiPruefung(p: { z: Zeile }): JSX.Element {
       </>}>
         <span class="wiki-stand gut">Geprüft{stand().von ? ` von ${verweisname('benutzer', stand().von!)}` : ''}{stand().am ? ` am ${tag(stand().am)}` : ''}</span>
       </Show>
+      <button type="button" class="knopf klein" title={`Fotos und Unterlagen auf dem Dateiserver unter „Büro/Wiki/${wikiOrdner(p.z)}“`} onClick={() => wikiDateienOeffnen(p.z)}>Dateien …</button>
     </div>
   );
 }
+
+// ---------- Dateien eines Eintrags (wie bisher): „Büro/Wiki/<Ordner>“ in der Ablage, wie die Dateien einer Akquise ----------
+const wikiOrdner = (z: Zeile) => String(z.werte.ordner || ordnerName(String(z.werte.titel || titelAus(String(z.werte.text ?? ''))).slice(0, 80)) || 'Eintrag');
+const [wikiOffen, setWikiOffen] = createSignal<Zeile | null>(null);
+function wikiDateienOeffnen(z: Zeile) {
+  // der Ordner bleibt fest, sobald die Dateien das erste Mal geöffnet werden – eindeutig unter den Einträgen
+  if (!z.werte.ordner && darf('wiki_eintrag', 'schreiben')) {
+    const basis = wikiOrdner(z), belegt = new Set(lebende('wiki_eintrag').filter((x) => x.id !== z.id).map((x) => String(x.werte.ordner ?? '').toLowerCase()));
+    let o = basis; for (let n = 2; belegt.has(o.toLowerCase()); n++) o = `${basis} (${n})`;
+    ausfuehren({ objekt: 'wiki_eintrag', art: 'aendern', objektId: z.id, werte: { ordner: o } }, `Ordner des Wiki-Eintrags „${o}“`);
+  }
+  setWikiOffen(z); appOeffnen('wiki', 'dateien');
+}
+export const WikiDateien = () => (
+  <Show when={wikiOffen()} keyed fallback={<Rahmen schluessel="wiki.dateien" inhalt={<div class="mitte"><p class="still-text">Die Dateien öffnest du in der Karte eines Wiki-Eintrags.</p></div>} />}>
+    {(z) => <AlleDateien ort={{ pid: `wiki:${z.id}`, titel: `Büro/Wiki/${wikiOrdner(sicht.wiki_eintrag?.[z.id] ?? z)}`, schluessel: 'wiki.dateien' }} />}
+  </Show>
+);
 
 /** In der Liste: der Titel mit „zu prüfen“ davor, solange der Eintrag nicht geprüft ist. */
 export function WikiTitel(p: { z: Zeile }): JSX.Element {
