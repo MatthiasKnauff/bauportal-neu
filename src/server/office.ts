@@ -45,8 +45,9 @@ async function pruefen(db: Db, token: string, f: string): Promise<Schluessel | n
 let disco: { zeit: number; x: ReturnType<typeof discoveryLesen> } = { zeit: 0, x: {} };
 async function discovery() {
   if (Date.now() - disco.zeit < 3600_000 && Object.keys(disco.x).length) return disco.x;
-  const r = await fetch(`${INTERN}${PFAD}/hosting/discovery`, { signal: AbortSignal.timeout(10000) }).catch(() => null);
-  if (!r?.ok) throw new Dienstfehler('Bauportal Office antwortet gerade nicht', 424);
+  const r = await fetch(`${INTERN}${PFAD}/hosting/discovery`, { signal: AbortSignal.timeout(10000) })
+    .catch((err: Error) => { throw new Dienstfehler(`Bauportal Office antwortet gerade nicht (${err.cause instanceof Error ? err.cause.message : err.message})`, 424); });
+  if (!r.ok) throw new Dienstfehler(`Bauportal Office antwortet gerade nicht (${r.status})`, 424);
   disco = { zeit: Date.now(), x: discoveryLesen(await r.text()) };
   return disco.x;
 }

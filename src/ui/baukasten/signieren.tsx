@@ -20,14 +20,15 @@ export const signaturText = (s: Signatur) => `${s.qualifiziert ? 'qualifiziert '
 
 /** Ein zurückgegebenes PDF mit seinen Unterschriften (gelesen, wenn es gezeigt wird). */
 export function SignaturZeile(p: { dok: Zeile; extra?: JSX.Element }): JSX.Element {
-  const [s] = createResource(() => p.dok.id, (id) => ruf<{ signaturen: Signatur[] }>(`/api/dokument/signaturen/${id}`).catch(() => null));
+  const [s] = createResource(() => p.dok.id, (id) => ruf<{ signaturen: Signatur[] }>(`/api/dokument/signaturen/${id}`));
   const mangel = (g: Signatur) => (!g.gueltig ? ` – ungültig: ${g.fehler}` : !g.ganz ? ' – danach wurde das PDF noch geändert' : '');
   return (
     <div class="signiert">
       <a href={`/api/dokument/original/${p.dok.id}`} target="_blank" rel="noopener">📄 {String(p.dok.werte.name ?? '')}</a>
       <small class="still-text"> · zurück am {datumText(String(p.dok.werte.eingang ?? ''))}</small> {p.extra}
+      <Show when={!s.error} fallback={<small class="feld-fehler"> · Unterschriften nicht lesbar: {(s.error as Error).message}</small>}>
       <Show when={s()} fallback={<small class="still-text"> · Unterschriften werden gelesen …</small>}>{(x) => (
-        <ul><For each={x().signaturen}>{(g) => <li classList={{ 'feld-fehler': !!mangel(g) }}>✍ {signaturText(g)}{mangel(g)}</li>}</For></ul>)}</Show>
+        <ul><For each={x().signaturen}>{(g) => <li classList={{ 'feld-fehler': !!mangel(g) }}>✍ {signaturText(g)}{mangel(g)}</li>}</For></ul>)}</Show></Show>
     </div>
   );
 }

@@ -67,7 +67,7 @@ export function MeldenFenster(p: { art: 'fehler' | 'frage' | 'live'; app: string
   };
   const [fragen] = createResource(() => p.art === 'frage', async (an) => (an ? meineFragen() : []));
   // gezeigte Antworten gelten als gelesen
-  const gelesen = (f: MeineFrage) => { if (f.antwort && !f.gelesen) void ruf(`/api/meldung/${f.id}/gelesen`, {}).then(() => p.onGelesen?.()).catch(() => undefined); return true; };
+  const gelesen = (f: MeineFrage) => { if (f.antwort && !f.gelesen) void ruf(`/api/meldung/${f.id}/gelesen`, {}).then(() => p.onGelesen?.()).catch((e: Error) => hinweis(`Als gelesen merken ging nicht: ${e.message}`, { art: 'fehler' })); return true; };
   return (
     <Dialog titel={p.art === 'frage' ? 'Frage stellen' : p.art === 'live' ? 'Live-Hilfe' : 'Fehler melden'} breite={600} onAbbrechen={p.onZu} geaendert={() => !!text().trim() || !!bild()}
       knoepfe={<><button class="knopf" onClick={p.onZu}>Abbrechen</button><button class="knopf haupt" disabled={laeuft()} onClick={() => void senden()}>{laeuft() ? 'wird gesendet …' : p.art === 'frage' ? 'Frage senden' : p.art === 'live' ? 'Bildschirm teilen' : 'Melden'}</button></>}>

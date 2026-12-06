@@ -89,7 +89,7 @@ export function dokumentRouten(app: FastifyInstance, e: { db: Db; register: Modu
       const projektordner = await ordnerDesProjekts(db, ordner);
       if (!projektordner) throw new Ablehnung('Auf dem Dateiserver gibt es keinen Ordner, der mit der Projektnummer beginnt – bitte unter Projekte einen Ordner wählen');
       const name = pfad.split('/').pop()!;
-      const bild = ARTEN[endung(name)] ? await vorschauAusAblage(db, projektordner, pfad).catch(() => null) : null;
+      const bild = ARTEN[endung(name)] ? await vorschauAusAblage(db, projektordner, pfad).catch((err) => { console.error('Vorschau aus der Ablage:', pfad, err); return null; }) : null;   // ohne Vorschau abgelegt – der Grund steht im Protokoll des Servers
       if (bild) await db.query('insert into kern_vorschau (id, bild) values ($1, $2) on conflict (id) do nothing', [id, bild]);
       await befehlAusfuehren(db, e.register, req.benutzer!, { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'dokument', art: 'anlegen', objektId: id,
         werte: { projekt, name, art: String(b.art ?? '').slice(0, 120), eingang: heuteIso(), ort: 'ablage', pfad, groesse: Number(b.groesse) > 0 ? Math.round(Number(b.groesse)) : null, bezug_objekt: b.bezug_objekt || null, bezug: b.bezug || null } });

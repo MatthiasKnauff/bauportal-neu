@@ -2,6 +2,7 @@
 // nachschlagen muss, wird nach einer Weile noch einmal gefragt. Gefragt wird nur, wenn ein Umkreis-Filter gerechnet wird.
 import { createSignal } from 'solid-js';
 import { ruf } from './api';
+import { hinweis } from './meldungen';
 
 type Punkt = { lat: number; lon: number };
 const [orte, setOrte] = createSignal(new Map<string, Punkt | null>());
@@ -9,8 +10,9 @@ const gefragt = new Set<string>();
 let sammel: Set<string> | null = null;
 
 async function fragen(keys: string[], runde = 0): Promise<void> {
-  const r = await ruf<{ orte: Record<string, [number, number] | null>; wartend: number }>('/api/orte', { orte: keys }).catch(() => null);
-  if (!r) return;
+  let r: { orte: Record<string, [number, number] | null>; wartend: number };
+  // geht die Frage schief, steht das da – und die Orte werden beim nächsten Umkreis-Filter wieder gefragt
+  try { r = await ruf('/api/orte', { orte: keys }); } catch (e) { for (const k of keys) gefragt.delete(k); hinweis(`Umkreis: Orte ließen sich nicht nachschlagen (${(e as Error).message})`, { art: 'fehler' }); return; }
   const neu = new Map(orte());
   for (const [k, p] of Object.entries(r.orte)) neu.set(k, p ? { lat: p[0], lon: p[1] } : null);
   setOrte(neu);
