@@ -58,6 +58,13 @@ console.log('     ' + fuss.replace(/\s+/g, ' '));
 ok(/2\.220,00/.test(fuss) && /2\.360,00/.test(fuss), 'Summen: Kunz 2.220, Abel 2.360');
 ok(/Rang 1/.test(fuss) && /Rang 2/.test(fuss), 'Rang');
 ok(await a.locator('.lvt-zelle.guenstig').count() === 2, 'je Position das günstigste markiert');
+// fehlende Angaben der Bieter:innen (Fabrikat ohne Vorschlag des Büros): unter dem Preisspiegel, vor der Vergabe nachfordern
+{ const o = (await (await fetch(B + '/api/schnappschuss', { headers: { cookie } })).json()).objekte, q = o.lv_position.find((x) => x.werte.oz === '01.0010' && !x.geloescht);
+  await fetch(B + '/api/befehle', { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ befehle: [
+    { id: crypto.randomUUID(), gesehen: 0, objekt: 'lv_position', art: 'aendern', objektId: q.id, werte: { langtext: `${q.werte.langtext ?? ''} [[Bieter: Fabrikat]]` } }] }) });
+  await a.waitForTimeout(800);
+  const z = a.locator('.lvt-fuss .lvt-zeile', { hasText: 'Fehlende Angaben' });
+  ok(await z.count() === 1 && (await z.locator('.ps-fehlt').count()) === 2 && /01\.0010 Fabrikat/.test(await z.locator('.ps-fehlt').first().getAttribute('title')), 'Fehlende Angaben: je Bieter:in 1 Position (01.0010 Fabrikat)'); }
 const vNr = await spalteNr('Maler Kunz');
 await a.locator('.lvt-fuss .lvt-zeile').last().locator('.lvt-zelle').nth(vNr).getByRole('button', { name: 'Vergeben …' }).click();
 await a.getByRole('dialog', { name: 'Vergeben' }).getByRole('button', { name: 'Vergeben' }).click();

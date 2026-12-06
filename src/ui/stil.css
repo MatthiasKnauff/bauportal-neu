@@ -3005,3 +3005,4 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .ba-trenner-nr { font-weight: 600; white-space: nowrap; }
 .ba-trenner-titel { flex: 1; min-width: 0; }
 .ba-trenner-titel.eigen { background: var(--warn-hell); }
+.ps-fehlt { color: var(--warn); font-weight: 600; cursor: help; }

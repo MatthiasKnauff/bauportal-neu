@@ -20,6 +20,7 @@ import { projektId } from './projekt';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { NICHT_GRUENDE } from '../module/ava/beipackzettel';
 import { ergaenzungen } from '../kern/textergaenzung';
+import { fehlendeAngaben, fehlendeText } from '../module/ava/bieterangaben';
 import { ausfuehren, ausfuehrenMehrere, lebende } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { verweisNeu } from './baukasten/feld';
@@ -58,6 +59,10 @@ export function Preisspiegel(m: Mitte): JSX.Element {
     if (alt) ausfuehren({ objekt: 'angebot_preis', art: 'aendern', objektId: alt.id, werte: { ep: n } }, `Preis ${name(a.werte.bieter)}`);
     else if (n != null) ausfuehren({ objekt: 'angebot_preis', art: 'anlegen', objektId: neueKennung(), werte: { projekt: lv()!.werte.projekt ?? null, angebot: a.id, position: q.id, ep: n } }, `Preis ${name(a.werte.bieter)}`);
   };
+  // fehlende Angaben der Bieter:in (Fabrikat, Typ … ohne Vorschlag des Büros) – vor der Vergabe nachfordern (module/ava/bieterangaben.ts)
+  const fehlendeVon = (a: Zeile, pos: Zeile[]) => fehlendeAngaben(pos.map((q) => ({ id: q.id, oz: String(q.werte.oz ?? ''), langtext: String(q.werte.langtext ?? '') })),
+    (id) => { const x = preise().get(`${a.id}:${id}`)?.werte.angaben; return x == null ? undefined : String(x); }, (id) => preis(a.id, id) != null);
+  const fragtNachAngaben = createMemo(() => positionen().some((q) => ergaenzungen(String(q.werte.langtext ?? '')).some((e) => e.art === 'bieter' && !e.wert.trim())));
   const bieterSpalte = (a: Zeile): BaumSpalte => ({
     id: `a:${a.id}`, titel: name(a.werte.bieter), breite: 108, rechts: true, frei: true,
     kopf: () => <span class="ps-kopf-bieter" classList={{ aus: a.werte.ausgeschlossen === true, gewaehlt: psAngebot() === a.id }} role="button" tabIndex={0} title={a.werte.ausgeschlossen === true ? 'ausgeschlossen – nicht gewertet' : 'Klick: Angaben zum Angebot rechts'}
@@ -66,6 +71,7 @@ export function Preisspiegel(m: Mitte): JSX.Element {
     // Bieterangaben (wie bisher): die Angabe der Bieter:in – fehlt sie, gilt der Vorschlag des Büros als angeboten (VHB 213 Nr. 8)
     hinweis: (q) => {
       const x = preise().get(`${a.id}:${q.id}`)?.werte.angaben; if (x) return `Angaben der Bieter:in – ${String(x)}`;
+      const f = fehlendeVon(a, [q])[0]; if (f) return `Angabe fehlt: ${f.fragen.join(', ')} – vor der Vergabe nachfordern`;
       const v = ergaenzungen(String(q.werte.langtext ?? '')).filter((e) => e.art === 'bieter' && e.wert).map((e) => `${e.frage}: ${e.wert}`);
       return v.length && preis(a.id, q.id) != null ? `Keine Angabe der Bieter:in – der Vorschlag gilt als angeboten: ${v.join(' · ')}` : undefined;
     },
@@ -87,6 +93,8 @@ export function Preisspiegel(m: Mitte): JSX.Element {
   );
   const fuss = (): FussZeile[] => !ang().length ? [] : [
     { titel: 'Summe netto', wert: (s, pos) => { const a = angebotVon(s); if (s.id === 'schaetzung') return eur(s.summe!(pos) ?? 0); if (!a) return ''; const x = wVon(a); return <>{eur(x?.netto ?? 0)}<Show when={x?.fehlend}><br /><small class="still-text">{x!.fehlend} {x!.fehlend === 1 ? 'Preis fehlt' : 'Preise fehlen'}</small></Show></>; } },
+    ...(fragtNachAngaben() ? [{ titel: 'Fehlende Angaben', wert: (s: BaumSpalte, pos: Zeile[]) => { const a = angebotVon(s); if (!a) return ''; const l = fehlendeVon(a, pos);
+      return l.length ? <span class="ps-fehlt" title={`Vor der Vergabe nachfordern: ${fehlendeText(l)}`}>{l.length} {l.length === 1 ? 'Position' : 'Positionen'}</span> : <span class="still-text">–</span>; } }] : []),
     { titel: 'Nachlass in % und/oder €', wert: (s) => { const a = angebotVon(s); return a ? <span class="ps-felder">{feld(a, 'nachlass', '%', 'Nachlass in %')}{feld(a, 'nachlass_eur', '€', 'Nachlass in €')}</span> : ''; } },
     { titel: 'Skonto % innerhalb von … Tagen', wert: (s) => { const a = angebotVon(s); return a ? <span class="ps-felder">{feld(a, 'skonto', '%', 'Skonto in %')}{feld(a, 'skonto_tage', 'Tage', 'Skonto Tage')}</span> : ''; } },
     { titel: 'Wertung netto', klasse: 'stark', wert: (s) => { const a = angebotVon(s); if (!a) return ''; const x = wVon(a); return <>{a.werte.ausgeschlossen === true ? <small class="still-text">ausgeschlossen</small> : eur(x?.nachLass ?? 0)}<Show when={x?.rang}><br /><span class="pille" classList={{ gut: x!.rang === 1 }}>Rang {x!.rang}</span></Show></>; } },
