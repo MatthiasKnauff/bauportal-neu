@@ -1,6 +1,7 @@
 // Rüge aus dem Suchfeld (wie bisher): Strg+K „mängelrüge Riss <Firma>“ → unter „Erledigen“ der Vorschlag; Enter legt die Rüge als
 // Entwurf an (Firma, passender Mangel im Sachverhalt), verschickt nichts. Läuft nach f2.mjs
 import { chromium } from 'playwright';
+import { PDFDocument } from 'pdf-lib';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
 const a = await (await br.newContext({ viewport: { width: 1500, height: 950 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
@@ -26,8 +27,12 @@ ok(((await S()).nachricht ?? []).filter((x) => !x.geloescht).length === 0, 'nich
 ok(await a.locator('.platz-rechts').getByLabel('Betreff').count() === 1, 'die Rüge steht in ihrer Karte');
 // wie bisher: ohne Mangel aus dem Schriftverkehr – Satz „bereits hingewiesen“ in der Einleitung, die PDFs des Vorgangs als Anlage
 const vg = crypto.randomUUID();
-await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('postvorgang', 'anlegen', vg, { projekt: pr.id, art: 'gespraech', firma: firma.id, datum: '2026-11-20', betreff: 'Fenster im Bad undicht', text: 'Am Fenster im Bad läuft Wasser herein.' }),
-  befehl('dokument', 'anlegen', crypto.randomUUID(), { projekt: pr.id, name: 'Aktennotiz Fenster.pdf', ort: 'ablage', pfad: 'Aktennotiz Fenster.pdf', bezug_objekt: 'postvorgang', bezug: vg })] } });
+await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('postvorgang', 'anlegen', vg, { projekt: pr.id, art: 'gespraech', firma: firma.id, datum: '2026-11-20', betreff: 'Fenster im Bad undicht', text: 'Am Fenster im Bad läuft Wasser herein.' })] } });
+const pdf = await PDFDocument.create(); pdf.addPage(); pdf.addPage();
+const JPG = await a.evaluate(() => { const c = document.createElement('canvas'); c.width = 40; c.height = 30; c.getContext('2d').fillRect(5, 5, 20, 10); return c.toDataURL('image/jpeg').split(',')[1]; });
+for (const [name, inhalt] of [['Aktennotiz Fenster.pdf', Buffer.from(await pdf.save()).toString('base64')], ['Foto Fenster.jpg', JPG]]) {
+  const x = await a.request.post(B + '/api/dokument/ablegen', { data: { id: crypto.randomUUID(), projekt: pr.id, art: 'Schriftverkehr', name, inhalt, vorschau: JPG, bezug_objekt: 'postvorgang', bezug: vg } });
+  if (!x.ok()) console.log('ablegen:', x.status(), await x.text()); }
 await a.waitForTimeout(600);
 await a.keyboard.press('Control+k'); await d.waitFor();
 await d.getByLabel('Suchen in allen Apps').fill(`mängelrüge fenster ${wort}`); await a.waitForTimeout(500);
@@ -40,8 +45,13 @@ ok(await k2.getByRole('button', { name: /Satz zur Art einsetzen/ }).count() === 
 await k2.getByRole('button', { name: /Drucken \/ PDF/ }).click();
 const pv = a.getByRole('dialog', { name: /Druckvorschau/ }); await pv.waitFor(); await a.waitForTimeout(400);
 const html = await a.evaluate(() => document.querySelector('.druck-blatt-wurzel')?.shadowRoot?.innerHTML ?? '');
-ok(/Anlage: Schriftverkehr, auf den wir uns beziehen – Aktennotiz Fenster\.pdf/.test(html), 'Druck: das PDF am Vorgang als Anlage');
+ok(/Anlage: Schriftverkehr, auf den wir uns beziehen – Aktennotiz Fenster\.pdf, Foto Fenster\.jpg/.test(html), 'Druck: PDF und Foto am Vorgang als Anlage');
 await pv.getByRole('button', { name: 'Schließen' }).click();
+{ const ohne = await a.request.post(B + '/api/druck/pdf', { data: { ausdruck: 'post.vorgang', objekt: r2.id, ohne: ['Schriftverkehr, auf den wir uns beziehen'] } });
+  const mit = await a.request.post(B + '/api/druck/pdf', { data: { ausdruck: 'post.vorgang', objekt: r2.id } });
+  const n = async (x) => (x.ok() ? (await PDFDocument.load(await x.body())).getPageCount() : -1);
+  const [o2, m2] = [await n(ohne), await n(mit)];
+  ok(o2 > 0 && m2 === o2 + 3, `PDF der Rüge: hinten die zwei Seiten des Schreibens und eine Seite fürs Foto (${o2} → ${m2})`); }
 await a.keyboard.press('Control+k'); await d.waitFor();
 await d.getByLabel('Suchen in allen Apps').fill(`${wort}`); await a.waitForTimeout(300);
 ok(!(await d.locator('li[role=option]').first().innerText()).includes('Erledigen'), 'ohne Befehlswort kein Vorschlag');

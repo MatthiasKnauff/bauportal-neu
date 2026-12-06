@@ -130,7 +130,7 @@ export function ruegeText(v: RuegeVorschlag): string {
   return z.map((t, i) => `${i + 1}. ${t}`).join('\n');
 }
 
-/** Anlage im Ausdruck der Rüge (wie bisher): die PDFs am Vorgang, auf den sie sich bezieht – das frühere Schreiben, Scans, Mails. */
+/** Anlage im Ausdruck der Rüge (wie bisher): die PDFs und Bilder am Vorgang, auf den sie sich bezieht – das frühere Schreiben, Scans, Fotos. */
 export const ANLAGEN: Record<string, Anlagequelle> = {
-  'post.bezug': { bezug: 'postvorgang', ueber: 'bezug_auf', alle: true, braucht: [], marken: () => [] },
+  'post.bezug': { bezug: 'postvorgang', ueber: 'bezug_auf', alle: true, bilder: true, braucht: [], marken: () => [] },
 };

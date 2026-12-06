@@ -6,7 +6,7 @@ import { uebertragSetzen } from '../kern/uebertrag';
 import { seitenSetzen } from './seiten';
 import { For, Show, createEffect, createMemo, createResource, createSignal, onCleanup, onMount } from 'solid-js';
 import { ANLAGEN, DRUCKQUELLEN } from '../module/druckquellen';
-import { ANLAGEN_HOECHSTENS, anlageBezug, BRIEFBOGEN_WAHL, CSS, bloeckeUeber, FORMATE, briefbogenArt, LAYOUT, SCHRIFT, layoutAus, papier, uebertragMasse, papierNachInhalt, alleBloecke, dateiname, druckInhalt, ohneTeile, passt, vorlageVon, fusszeile, listenfolge, platzhalter, schriftgroesse, spaltenFeld, verweisSpalten, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
+import { ANLAGEN_HOECHSTENS, alsAnlage, anlageBezug, BRIEFBOGEN_WAHL, CSS, bloeckeUeber, FORMATE, briefbogenArt, LAYOUT, SCHRIFT, layoutAus, papier, uebertragMasse, papierNachInhalt, alleBloecke, dateiname, druckInhalt, ohneTeile, passt, vorlageVon, fusszeile, listenfolge, platzhalter, schriftgroesse, spaltenFeld, verweisSpalten, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
 import type { Feld, ObjektModell, Wert } from '../kern/modell';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { bueroDateiAdresse } from './buerodatei';
@@ -157,7 +157,7 @@ function objektDaten(a: Ausdruck, m: ObjektModell, objekt: string): Druckdaten |
     anlage: (blockId) => { const b = alleBloecke(a).find((x) => x.id === blockId); const q = b?.art === 'anlage' ? ANLAGEN[b.quelle] : undefined;
       const bezug = q ? anlageBezug(q, { id: z.id, werte: z.werte }) : '';
       if (!q || !bezug) return undefined;
-      const D = lebende('dokument').filter((d) => d.werte.bezug_objekt === q.bezug && d.werte.bezug === bezug && /\.pdf$/i.test(String(d.werte.name ?? '')))
+      const D = lebende('dokument').filter((d) => d.werte.bezug_objekt === q.bezug && d.werte.bezug === bezug && alsAnlage(q, d.werte.name))
         .sort((x, y) => String(x.werte.eingang ?? '').localeCompare(String(y.werte.eingang ?? '')));
       return (q.alle ? D.slice(0, ANLAGEN_HOECHSTENS) : D.slice(-1)).map((d) => String(d.werte.name ?? '')).join(', ') || undefined; } };
 }

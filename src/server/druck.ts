@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import { angeheftet, druckZiel } from '../kern/skizze';
 import { bilderDaten } from './bild';
-import { type Marke, ANLAGEN_HOECHSTENS, anlageBezug, LAYOUT, bloeckeUeber, briefbogenArt, briefbogenUnterlegt, layoutAus, papierNachInhalt, alleBloecke, ohneTeile, dateiname, druckSeite, kartenFlaeche, druckSeiten, listenfolge, passt, uebertragMasse, uebertragSkript, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
+import { type Marke, ANLAGEN_HOECHSTENS, ANLAGE_BILD, anlageBezug, bildAnlageHtml, LAYOUT, bloeckeUeber, briefbogenArt, briefbogenUnterlegt, layoutAus, papierNachInhalt, alleBloecke, ohneTeile, dateiname, druckSeite, kartenFlaeche, druckSeiten, listenfolge, passt, uebertragMasse, uebertragSkript, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
 import { Eingabefehler, KENNUNG, type ObjektModell, type Werte } from '../kern/modell';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { alsBenutzer, darf, spalte, tabelle, type Absender, type Db, type Verbindung } from './db';
@@ -143,7 +143,7 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
     for (const b of alleBloecke(a)) if (b.art === 'anlage' && ANLAGEN[b.quelle] && e[`${b.id}.aus`] !== 'ja') {
       const q = ANLAGEN[b.quelle]!, bezug = anlageBezug(q, { id: objektId, werte });
       if (!bezug) continue;
-      const D = (await c.query(`select projekt, ort, pfad, name from o_dokument where bezug_objekt = $1 and bezug = $2 and not geloescht and lower(name) like '%.pdf' ${q.alle ? 'order by eingang nulls last, id' : 'order by eingang desc nulls last, id desc'} limit $3`,
+      const D = (await c.query(`select projekt, ort, pfad, name from o_dokument where bezug_objekt = $1 and bezug = $2 and not geloescht and ${q.bilder ? "lower(name) ~ '\\.(pdf|jpe?g|png)$'" : "lower(name) like '%.pdf'"} ${q.alle ? 'order by eingang nulls last, id' : 'order by eingang desc nulls last, id desc'} limit $3`,
         [q.bezug, bezug, q.alle ? ANLAGEN_HOECHSTENS : 1])).rows;
       if (D.length) anlagen.set(b.id, D);
     }
@@ -173,7 +173,9 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
     for (const x of t.anlagen.get(b.id) ?? []) {
       const teile: Buffer[] = [];
       for await (const s of await originalLesen(db, { projekt: x.projekt, projektdaten: t.projektdaten, ort: x.ort, pfad: x.pfad })) teile.push(Buffer.from(s as Uint8Array));
-      anlagen.push({ daten: Buffer.concat(teile), marken: ANLAGEN[b.quelle]!.marken((o, f, w) => t.geholt.get(`${o}|${f}|${w}`) ?? [], { id: objektId, werte: t.werte }) });
+      const roh = Buffer.concat(teile);   // ein Bild wird eine Seite mit seinem Namen (wie bisher)
+      const daten = ANLAGE_BILD.test(x.name) ? await pdfAus(bildAnlageHtml(x.name, `data:image/${/\.png$/i.test(x.name) ? 'png' : 'jpeg'};base64,${roh.toString('base64')}`)) : roh;
+      anlagen.push({ daten, marken: ANLAGEN[b.quelle]!.marken((o, f, w) => t.geholt.get(`${o}|${f}|${w}`) ?? [], { id: objektId, werte: t.werte }) });
     }
   }
   d.papier = papierNachInhalt(a, t.e, d, DRUCKQUELLEN);   // z. B. Preisspiegel ab 7 Bieter:innen A3 quer

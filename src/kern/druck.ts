@@ -72,9 +72,16 @@ export type Druckblock =
 export interface Marke { seite: number; art: 'text' | 'strich' | 'haken' | 'kreuz' | 'rahmen' | 'notiz'; x0: number; y0: number; x1: number; y1: number; text?: string; farbe: string; gross?: boolean }
 /** Anlagequelle eines Moduls: welches Dokument (Dokumente mit diesem bezug_objekt am Eintrag), was sie braucht und welche Anmerkungen sie rechnet.
  *  ueber: Feld des Eintrags, auf dessen Wert die Dokumente zeigen (sonst der Eintrag selbst) – z. B. der Schriftverkehr, auf den sich eine Rüge
- *  bezieht; alle: alle PDFs dieses Bezugs (älteste zuerst, höchstens ANLAGEN_HOECHSTENS) statt nur das jüngste. */
-export interface Anlagequelle { bezug: string; ueber?: string; alle?: boolean; braucht: Druckquelle['braucht']; marken: (hole: Hole, eintrag: { id: string; werte: Werte }) => Marke[] }
+ *  bezieht; alle: alle PDFs dieses Bezugs (älteste zuerst, höchstens ANLAGEN_HOECHSTENS) statt nur das jüngste; bilder: auch Fotos und
+ *  Bilder (je eine Seite mit dem Dateinamen, wie bisher). */
+export interface Anlagequelle { bezug: string; ueber?: string; alle?: boolean; bilder?: boolean; braucht: Druckquelle['braucht']; marken: (hole: Hole, eintrag: { id: string; werte: Werte }) => Marke[] }
 export const ANLAGEN_HOECHSTENS = 12;
+/** Welche Dateien eine Anlagequelle anhängt: PDFs, mit „bilder“ auch JPEG/PNG. */
+export const ANLAGE_BILD = /\.(jpe?g|png)$/i;
+export const alsAnlage = (q: Anlagequelle, name: unknown): boolean => /\.pdf$/i.test(String(name ?? '')) || (!!q.bilder && ANLAGE_BILD.test(String(name ?? '')));
+/** Eine Seite für ein Bild als Anlage: oben der Dateiname, darunter das Bild so groß es passt (A4 hoch). */
+export const bildAnlageHtml = (name: string, src: string): string =>
+  `<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:18mm 20mm}body{font:11pt Helvetica,Arial,sans-serif;margin:0}h1{font-size:11pt;margin:0 0 6mm}img{display:block;max-width:100%;max-height:240mm;object-fit:contain}</style></head><body><h1>Anlage – ${name.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)}</h1><img src="${src}" alt=""></body></html>`;
 /** Worauf die Dokumente einer Anlagequelle zeigen: der Eintrag selbst oder der Wert seines Felds „ueber“ (leer: keine Anlage). */
 export const anlageBezug = (q: Anlagequelle, eintrag: { id: string; werte: Werte }): string => (q.ueber ? String(eintrag.werte[q.ueber] ?? '') : eintrag.id);
 
