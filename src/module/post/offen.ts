@@ -56,6 +56,7 @@ export interface OffenQuellen {
   nachtraege?: Z[];     // Nachträge (nur wer sie bearbeiten darf)
   wiki?: { id: string; titel: string }[];
   vordrucke?: { id: string; titel: string; abgleich: string }[];   // neue oder geänderte amtliche Vordrucke (bis „gesehen“)
+  akteFristJahre?: number;   // Aufbewahrung der Personalakte (Einstellungen Personal), ab Werk AKTE_FRIST_JAHRE
   personalFristen?: Z[];   // Fristen je Person (nur, wer Personal sieht)
   personen?: Z[];       // Personal (nur, wer Personal sieht): Akten Ausgeschiedener nach der Aufbewahrungsfrist
   urlaubOffen?: { id: string; name: string; von: string; bis: string; art: string; tage: number; vertretung: string; rueckzug: boolean }[];   // für wer Urlaub entscheidet (vom Server)
@@ -193,10 +194,10 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
     aus.push({ key: `pf:${f.id}`, art: 'personal', titel: `${String(f.werte.titel ?? 'Frist')}: ${q.name('benutzer', String(f.werte.benutzer ?? ''))}`, projekt: '', faellig: String(f.werte.bis),
       text: Number(f.werte.intervall) ? `alle ${String(f.werte.intervall)} Monate` : 'einmalig', ziel: { objekt: 'personal_frist', id: f.id }, haken: { objekt: 'personal_frist', id: f.id }, regel: 'personal' });
   }
-  // Personalakte löschen (wie bisher): nach der Aufbewahrungsfrist (3 Jahre nach dem Austritt) – gelöscht wird von Hand, abhaken vermerkt es
+  // Personalakte löschen (wie bisher): nach der Aufbewahrungsfrist (ab Werk 3 Jahre nach dem Austritt, Einstellungen Personal) – gelöscht wird von Hand, abhaken vermerkt es
   for (const p of q.personen ?? []) {
     const a = String(p.werte.austritt ?? ''); if (!a || p.werte.akte_geloescht) continue;
-    const bis = `${Number(a.slice(0, 4)) + AKTE_FRIST_JAHRE}${a.slice(4, 10)}`;
+    const bis = `${Number(a.slice(0, 4)) + (q.akteFristJahre ?? AKTE_FRIST_JAHRE)}${a.slice(4, 10)}`;
     if (bis > q.heute) continue;
     aus.push({ key: `pa:${p.id}`, art: 'personal', titel: `Personalakte löschen: ${q.name('benutzer', String(p.werte.benutzer ?? ''))}`, projekt: '', faellig: bis,
       text: `ausgeschieden ${datumText(a)} – Aufbewahrungsfrist abgelaufen`, ziel: { objekt: 'personal_person', id: p.id }, haken: { objekt: 'personal_person', id: p.id, werte: { akte_geloescht: q.heute } }, regel: 'personal' });

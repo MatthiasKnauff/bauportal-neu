@@ -24,7 +24,7 @@ import { pushAn, pushSenden } from './webpush';
 
 type Z = { id: string; werte: Werte };
 const OBJEKTE = ['zutun_regel', 'zutun_eigen', 'zutun_zustand', 'zutun_projekt', 'projektteam', 'benutzer', 'projekt', 'projekt_mitglied', 'tagesbericht', 'aufgabe', 'bericht_eintrag',
-  'postvorgang', 'nachricht', 'rechnung', 'nachtrag', 'angebot', 'lv', 'akquise', 'honorar_ueberschlag', 'personal_frist', 'personal_person', 'zeit_antrag', 'honorar_auftrag', 'honorar_rechnung', 'eingang',
+  'postvorgang', 'nachricht', 'rechnung', 'nachtrag', 'angebot', 'lv', 'akquise', 'honorar_ueberschlag', 'personal_frist', 'personal_person', 'personal_einstellung', 'zeit_antrag', 'honorar_auftrag', 'honorar_rechnung', 'eingang',
   'vordruck', 'wiki_eintrag', 'wiki_pruefung', 'version', 'kontakt', 'plan_projekt', 'planversand', 'bauvorlage'];
 const RECHTE = ['rechnung:schreiben', 'nachtrag:schreiben', 'angebot:lesen', 'lv:lesen', 'akquise:lesen', 'honorar_ueberschlag:lesen', 'personal_frist:lesen', 'personal_person:lesen', 'honorar_auftrag:lesen',
   'honorar_rechnung:lesen', 'vordruck:schreiben', 'wiki_pruefung:schreiben', 'vorgang:lesen', 'planversand:lesen', 'bauvorlage:lesen', 'lv:lesen', 'kostenermittlung:lesen'];

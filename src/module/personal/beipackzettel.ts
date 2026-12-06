@@ -16,6 +16,7 @@ export const personalEinstellung: ObjektModell = {
     { name: 'ag_pct', titel: 'Arbeitgeberanteil (Sozialversicherung, Umlagen …) in % (leer: 21)', art: 'zahl', gruppe: 'Kostensatz aus dem Gehalt' },
     { name: 'ausfall_pct', titel: 'Ausfall (Krankheit, Fortbildung, Büroarbeit ohne Projekt) in % (leer: 5)', art: 'zahl', gruppe: 'Kostensatz aus dem Gehalt' },
     { name: 'feiertage', titel: 'Feiertage im Jahr (leer: 10)', art: 'zahl', gruppe: 'Kostensatz aus dem Gehalt' },
+    { name: 'frist_jahre', titel: 'Personalakte aufbewahren: Jahre nach dem Austritt (1–30, leer: 3)', art: 'zahl', gruppe: 'Personalakte' },
   ],
 };
 

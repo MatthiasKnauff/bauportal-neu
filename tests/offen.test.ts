@@ -232,3 +232,12 @@ test('Alles offen: Honorar-Überschläge ohne Akquise zum Zuordnen (wie bisher)'
   assert.equal(u[0]!.titel, 'Honorar-Überschlag zuordnen: EFH Schmidt'); assert.equal(u[1]!.titel, 'Honorar-Überschlag zuordnen: ohne Angabe');
   assert.equal(u[0]!.regel, 'akquise');
 });
+
+test('Alles offen: Personalakte löschen nach der eingestellten Aufbewahrungsfrist', async () => {
+  const { akteFrist } = await import('../src/module/personal/kostensatz');
+  const q = { ich: { id: 'ich', email: '' }, heute: '2026-12-06', aufgaben: [], eintraege: [], berichte: {}, vorgaenge: [], verzug: [], nachrichten: [], name: (_o: string, id: string) => id,
+    personen: [z('p1', { benutzer: 'b1', austritt: '2024-06-30' })] };
+  assert.equal(allesOffen(q).filter((x) => x.key === 'pa:p1').length, 0);   // ab Werk 3 Jahre: erst 2027
+  assert.equal(allesOffen({ ...q, akteFristJahre: akteFrist({ frist_jahre: 2 }) }).filter((x) => x.key === 'pa:p1').length, 1);
+  assert.equal(akteFrist({ frist_jahre: '' }), undefined); assert.equal(akteFrist({ frist_jahre: 99 }), 30);
+});

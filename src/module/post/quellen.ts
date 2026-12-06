@@ -11,6 +11,7 @@ import { planStandLesen } from '../dateien/planname';
 import { BAUVORLAGEN, nachFrist } from '../bauantrag/antrag';
 import { lvZahlenAus } from '../ava/zahlen';
 import { einstellungen, kostenzeilen, rechnen, standLesen, type Ansatz } from '../baukosten/rechnen';
+import { akteFrist } from '../personal/kostensatz';
 
 type Z = { id: string; werte: Werte };
 export interface OffenDaten {
@@ -92,6 +93,7 @@ export function offenFuer(d: OffenDaten, dazu: Partial<OffenQuellen>, o: { proje
     ueberschlaege: d.darf('akquise', 'lesen') && d.darf('honorar_ueberschlag', 'lesen') ? d.lebende('honorar_ueberschlag') : [],
     personalFristen: d.darf('personal_frist', 'lesen') ? d.lebende('personal_frist') : [],
     personen: d.darf('personal_person', 'lesen') ? d.lebende('personal_person') : [],
+    akteFristJahre: akteFrist(d.lebende('personal_einstellung')[0]?.werte),
     eigeneAntraege: d.lebende('zeit_antrag').filter((a) => a.werte.benutzer === d.ich),
     honorar: d.darf('honorar_auftrag', 'lesen') ? im(d.lebende('honorar_auftrag')) : [],
     honorarRechnungen: d.darf('honorar_rechnung', 'lesen') ? im(d.lebende('honorar_rechnung')).map((z) => ({ z, ziel: d.honorarZiel })) : [],
