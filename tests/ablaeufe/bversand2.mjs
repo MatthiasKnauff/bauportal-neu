@@ -38,7 +38,8 @@ S = await snap(); const N = S.telefonnotiz.filter((x) => x.werte.angebot === ang
 ok(N.length === 2 && N.some((x) => x.werte.text === 'angerufen') && N.every((x) => x.werte.wer && /T\d\d:\d\d$/.test(x.werte.zeit)), `Telefonnotizen mit Zeit und Name (${N.length})`);
 ok(/☎/.test(await zeile.innerText()), 'zuletzt: ☎');
 // einzeln senden: Dialog nur für diese Firma, an die Ansprechperson, mit ihrer Anrede
-await det.getByRole('button', { name: /jetzt senden/ }).click();
+ok(/✉ senden/.test(await zeile.innerText()) && (await zeile.evaluate((e) => e.getBoundingClientRect().height)) < 60, 'Zeile einzeilig, mit „✉ senden“');
+await zeile.getByRole('button', { name: '✉ senden' }).click();
 const d = a.getByRole('dialog').filter({ hasText: 'Angebotsanfrage' }).last(); await d.waitFor();
 const dt = await d.innerText();
 ok(/Sehr geehrte Frau Kalk,/.test(dt) && !/bieter1@/.test(dt), 'Einzeln senden: nur diese Firma, Anrede der Ansprechperson');
@@ -47,6 +48,11 @@ await d.getByRole('button', { name: /In den Postausgang/ }).click(); await a.wai
 S = await snap();
 const m = S.nachricht.filter((x) => !x.geloescht && x.werte.quelle === `angebot|${ang[0].id}`);
 ok(m.length === 1 && m[0].werte.an === 'kalk@beispiel.de' && /^Sehr geehrte Frau Kalk,/.test(m[0].werte.text), 'Mail an die Ansprechperson');
+ok(/✉ erneut/.test(await zeile.innerText()), 'nach dem Senden: „✉ erneut“');
+await a.getByRole('button', { name: /Alle erneut senden/ }).click();
+{ const d2 = a.getByRole('dialog').filter({ hasText: 'Angebotsanfrage' }).last(); await d2.waitFor();
+  ok(await d2.locator('.mail-an input[type=checkbox]:checked').count() >= 2, 'Alle erneut senden: alle Bieter:innen angehakt');
+  await d2.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300); const j = a.getByRole('button', { name: /Verwerfen|Ja/ }); if (await j.count()) await j.first().click(); }
 const lv1 = S.lv.find((x) => x.id === lv.id);
 ok(/Wir freuen uns/.test(lv1.werte.versand_texte || '') && /\{abgabe\}/.test(lv1.werte.versand_texte || ''), 'Text für dieses LV gemerkt (mit Platzhaltern)');
 ok(S.angebot.find((x) => x.id === ang[0].id).werte.angeschrieben, 'angeschrieben am gesetzt');

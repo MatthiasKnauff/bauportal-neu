@@ -1905,7 +1905,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 /* Versand und Kostenkontrolle: Köpfe und Namen brechen um – kein waagerechtes Rollen in Standardbreite */
 .preisspiegel.versand th, .preisspiegel.versand td, .preisspiegel.kostenkontrolle th { white-space: normal; } .preisspiegel.versand td .knopf, .preisspiegel.versand td .auswahlliste-knopf { white-space: nowrap; }
 .preisspiegel.versand td:first-child { min-width: calc(120 * var(--px)); } .preisspiegel.versand td .feld input[type=date] { max-width: calc(140 * var(--px)); }
-.vr-name { display: flex; align-items: flex-start; justify-content: space-between; gap: calc(4 * var(--px)); } .vr-weg { flex: none; min-height: calc(22 * var(--px)); padding: 0 calc(4 * var(--px)); } .preisspiegel.versand th, .preisspiegel.versand td { padding: calc(5 * var(--px)) calc(6 * var(--px)); }
+.vr-name { display: flex; align-items: center; justify-content: space-between; gap: calc(4 * var(--px)); } .vr-weg { flex: none; min-height: calc(22 * var(--px)); padding: 0 calc(4 * var(--px)); } .preisspiegel.versand th, .preisspiegel.versand td { padding: calc(5 * var(--px)) calc(6 * var(--px)); }
 .preisspiegel.kostenkontrolle td:not(.zahl) { white-space: normal; } .preisspiegel.kostenkontrolle th, .preisspiegel.kostenkontrolle td { padding: calc(5 * var(--px)) calc(4 * var(--px)); }
 .bsp-rueckweg { list-style: none; padding: 0; margin: calc(8 * var(--px)) 0; display: grid; gap: calc(6 * var(--px)); } .bsp-rueckweg label { display: flex; gap: calc(8 * var(--px)); align-items: flex-start; }
 .lvt-zelle.mit-hinweis { position: relative; } .lvt-zelle.mit-hinweis::after { content: ""; position: absolute; top: 2px; right: 2px; border: calc(4 * var(--px)) solid transparent; border-top-color: var(--akzent); border-right-color: var(--akzent); }
@@ -3017,3 +3017,8 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .dw-liste label { display: flex; align-items: center; gap: calc(10 * var(--px)); padding: calc(6 * var(--px)) calc(12 * var(--px)); cursor: pointer; } .dw-liste label:hover { background: var(--still-hell); } .dw-liste label.an { background: var(--akzent-hell); }
 .dw-liste label > span { display: flex; flex-direction: column; min-width: 0; } .dw-liste small { color: var(--text-still); overflow-wrap: anywhere; }
 .dw-fuss { margin: calc(6 * var(--px)) 0 0; }
+/* Bieter:innen einzeilig (06.12.2026): Name · Telefon in einer Zeile, Name links neben dem Aufklapp-Pfeil */
+.vr-name > .vr-firma { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.preisspiegel.versand.vr-fest { table-layout: fixed; width: 100%; } .preisspiegel.versand td { vertical-align: middle; }
+.vr-kurz { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vr-kopfzeile { display: flex; align-items: center; justify-content: space-between; gap: calc(10 * var(--px)); }

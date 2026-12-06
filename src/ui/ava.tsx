@@ -4,7 +4,7 @@ import { dateiZeigen } from './baukasten/ansehen';
 import { gewerkPasst } from '../module/ava/gewerkpasst';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
-import { nachfassenFaellig, ruecklaufZaehlen, nachtragNetto, ozVergleich, wertung, zaehlt, zahl, gewaehrleistungBis, sicherheitStand } from '../module/ava/rechnung';
+import { nachfassenFaellig, ruecklaufVon, ruecklaufZaehlen, nachtragNetto, ozVergleich, wertung, zaehlt, zahl, gewaehrleistungBis, sicherheitStand } from '../module/ava/rechnung';
 import type { Feld, ObjektModell, Werte } from '../kern/modell';
 import { Tabelle } from './baukasten/tabelle';
 import { auswahlAnlegen } from './baukasten/auswahl';
@@ -652,7 +652,10 @@ export function Versand(p: Mitte): JSX.Element {
             <small> {nochNicht().slice(0, 4).map((a) => name(a.werte.bieter)).join(', ')}{nochNicht().length > 4 ? ' …' : ''}</small></span>
             <button type="button" class="knopf haupt" title="Mail-Dialog öffnen – gesendet wird erst dort" onClick={() => anBieter('versand')}>✉ An {nochNicht().length} senden …</button></div>
         </Show>
-        <h3 class="vr-titel">Bieter:innen</h3>
+        <div class="vr-kopfzeile"><h3 class="vr-titel">Bieter:innen</h3>
+          <Show when={darf('nachricht', 'schreiben') && bieter().some((a) => a.werte.angeschrieben)}>
+            <button type="button" class="knopf klein" title="Die Anfrage noch einmal an alle Bieter:innen (außer „gibt nicht ab“) – im Mail-Dialog, gesendet wird erst dort"
+              onClick={() => anBieter('versand', bieter().filter((a) => adresseVon(a).includes('@') && ruecklaufVon(a) !== 'gibt_nicht_ab'))}>✉ Alle erneut senden …</button></Show></div>
         <Show when={bieter().length} fallback={<Show when={!dazu()}><p class="hinweis-kasten">Noch keine Bieter:innen – oben „Bieter:in“: Firmen aus den Adressen wählen (mit passendem Gewerk zuerst). Wer im Preisspiegel ein Angebot hat, steht hier von selbst.</p></Show>}>
           <BieterTabelle bieter={bieter()} onEinzeln={(a) => anBieter('versand', [a])} onBitteNichtBeachten={(a) => bitteNichtBeachten(lv()!, a)} />
           <BisherVerschickt bieter={bieter()} />

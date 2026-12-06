@@ -67,6 +67,9 @@ export function bieterEntfernen(e: MouseEvent, a: Zeile, bitteNichtBeachten: (a:
     { titel: 'Entfernen und „Bitte nicht beachten“ senden …', gefahr: true, tun: () => { bitteNichtBeachten(a); weg(); } }]);
 }
 
+/** Spaltenbreiten ab Werk (die Tabelle ist fest eingeteilt, damit jede Firma einzeilig bleibt und nichts waagerecht rollt) */
+const BREITE: Record<string, string> = { bieter: '34%', an: '24%', stand: '9.5rem', zuletzt: '5.5rem', senden: '6rem', angeschrieben: '6.5rem', nachfassen: '9rem', eingang: '7rem' };
+
 export function BieterTabelle(p: { bieter: Zeile[]; mitLv?: boolean; onLv?: (lv: string) => void; onEinzeln?: (a: Zeile) => void; onBitteNichtBeachten?: (a: Zeile) => void;
   onErinnern?: (a: Zeile) => void;   // Nachverfolgen: je Firma „📞 angerufen“ und „✉ erinnern“ (nur diese Firma)
   speicher?: string }): JSX.Element {
@@ -81,11 +84,11 @@ export function BieterTabelle(p: { bieter: Zeile[]; mitLv?: boolean; onLv?: (lv:
     ...(p.mitLv ? [{ name: 'lv', titel: 'LV', zelle: (a: Zeile) => <button type="button" class="link-knopf" onClick={() => p.onLv?.(String(a.werte.lv))}>{lvName(a.werte.lv)}</button> },
       { name: 'abgabe', titel: 'Abgabe', zelle: (a: Zeile) => <>{datum(sicht.lv?.[String(a.werte.lv)]?.werte.abgabe)}</> }] : []),
     { name: 'bieter', titel: 'Bieter:in · Telefon', fest: true, zelle: (a) => <>
-      <span class="vr-name"><button type="button" class="vr-auf" aria-expanded={auf().has(a.id)} title="Einzelheiten: Ansprechperson, Anrede, Telefonnotizen" onClick={() => umschalten(a.id)}>{auf().has(a.id) ? '▾' : '▸'}</button>{name(a.werte.bieter)}
+      <span class="vr-name"><button type="button" class="vr-auf" aria-expanded={auf().has(a.id)} title="Einzelheiten: Ansprechperson, Anrede, Telefonnotizen" onClick={() => umschalten(a.id)}>{auf().has(a.id) ? '▾' : '▸'}</button>
+        <span class="vr-firma"><span>{name(a.werte.bieter)}</span><Show when={telefon(a)}> · <a class="klein-text" href={`tel:${telefon(a).replace(/[^+\d]/g, '')}`}>{telefon(a)}</a></Show></span>
         <Show when={!p.mitLv && !p.onErinnern && darf('angebot', 'loeschen')}><button type="button" class="knopf klein still vr-weg" title="Aus der Bieterliste nehmen – mit Angebot und Preisen in den Papierkorb (in den Adressen bleibt die Firma)" aria-label={`${name(a.werte.bieter)} entfernen`}
-          onClick={(e) => bieterEntfernen(e, a, (x) => p.onBitteNichtBeachten?.(x))}><Zeichen name="loeschen" groesse={14} /></button></Show></span>
-      <Show when={telefon(a)}><br /><a class="klein-text" href={`tel:${telefon(a).replace(/[^+\d]/g, '')}`}>{telefon(a)}</a></Show></> },
-    { name: 'an', titel: 'An', zelle: (a) => <Show when={adresseVon(a)} fallback={<span class="gefahr-text klein-text">keine E-Mail</span>}><span class="klein-text">{adresseVon(a)}</span></Show> },
+          onClick={(e) => bieterEntfernen(e, a, (x) => p.onBitteNichtBeachten?.(x))}><Zeichen name="loeschen" groesse={14} /></button></Show></span></> },
+    { name: 'an', titel: 'An', zelle: (a) => <Show when={adresseVon(a)} fallback={<span class="gefahr-text klein-text">keine E-Mail</span>}><span class="klein-text vr-kurz" title={adresseVon(a)}>{adresseVon(a)}</span></Show> },
     { name: 'angeschrieben', titel: 'ange­schrieben', zelle: (a) => <>{datum(a.werte.angeschrieben)}</> },
     // änderbar, auch „abgegeben“ lässt sich zurücknehmen (Wunsch 04.12.2026) – die Rückmeldung gilt dann wieder, der Eingang ist weg
     { name: 'stand', titel: 'Stand', zelle: (a) => { const st = ruecklaufVon(a); return <><Show when={schreiben()} fallback={<b class={`vr-${st}`}>{STAND_RUECKLAUF[st]}</b>}>
@@ -98,21 +101,26 @@ export function BieterTabelle(p: { bieter: Zeile[]; mitLv?: boolean; onLv?: (lv:
       <Show when={nachfassenFaellig(a, heute())}><small class="gefahr-text"> fällig</small></Show></Show>; } },
     { name: 'eingang', titel: 'Angebot', zelle: (a) => <Show when={a.werte.eingang} fallback={<Show when={schreiben() && ruecklaufVon(a) !== 'gibt_nicht_ab'}><button type="button" class="knopf klein" onClick={() => aendern(a, { eingang: heute() }, 'Angebot eingegangen')}>eingegangen</button></Show>}>
       {datum(a.werte.eingang)}</Show> },
+    // Versand: je Firma senden bzw. erneut senden (Wunsch 06.12.2026) – Mail-Dialog nur für diese Firma, gesendet wird erst dort
+    ...(p.onEinzeln && !p.onErinnern ? [{ name: 'senden', titel: '', zelle: (a: Zeile) => <Show when={darf('nachricht', 'schreiben') && adresseVon(a).includes('@') && ruecklaufVon(a) !== 'gibt_nicht_ab'}>
+      <button type="button" class="knopf klein" title={a.werte.angeschrieben ? 'Die Anfrage noch einmal an diese Firma – im Mail-Dialog, gesendet wird erst dort' : 'Anfrage nur an diese Firma – im Mail-Dialog, gesendet wird erst dort'}
+        onClick={() => p.onEinzeln!(a)}>{a.werte.angeschrieben ? '✉ erneut' : '✉ senden'}</button></Show> }] : []),
     ...(p.onErinnern ? [{ name: 'tun', titel: '', zelle: (a: Zeile) => <Show when={schreiben() && ruecklaufVon(a) !== 'abgegeben' && ruecklaufVon(a) !== 'gibt_nicht_ab'}><span class="vr-tun">
       <Show when={darf('telefonnotiz', 'schreiben')}><button type="button" class="knopf klein" title="Telefonnotiz „angerufen“ mit jetzt" onClick={() => notizAnlegen(a, 'angerufen')}>📞 angerufen</button></Show>
       <Show when={a.werte.angeschrieben && darf('nachricht', 'schreiben')}><button type="button" class="knopf klein" title="Erinnerung nur an diese Firma – im Mail-Dialog, gesendet wird erst dort" onClick={() => p.onErinnern!(a)}>✉ erinnern</button></Show></span></Show> }] : []),
   ];
   // ab Werk wie bisher: Versand – Firma, An, Stand, zuletzt; Nachverfolgen – Firma, Stand, zuletzt, nächster Anruf, angerufen/erinnern (der Rest in der Spaltenwahl)
-  const abWerk = (n: string) => (p.mitLv ? n !== 'an' : p.onErinnern ? ['bieter', 'stand', 'zuletzt', 'nachfassen', 'tun'].includes(n) : ['bieter', 'an', 'stand', 'zuletzt'].includes(n));
-  const spw = spaltenwahl(p.speicher ?? (p.mitLv ? 'bp_spalten_nachverfolgen2' : 'bp_spalten_versand2'), SPALTEN.map((x) => ({ name: x.name, titel: x.titel.replace('­', ''), inListe: abWerk(x.name), fest: x.fest })));
+  const abWerk = (n: string) => (p.mitLv ? n !== 'an' : p.onErinnern ? ['bieter', 'stand', 'zuletzt', 'nachfassen', 'tun'].includes(n) : ['bieter', 'an', 'stand', 'zuletzt', 'senden'].includes(n));
+  const spw = spaltenwahl(p.speicher ?? (p.mitLv ? 'bp_spalten_nachverfolgen2' : 'bp_spalten_versand3'), SPALTEN.map((x) => ({ name: x.name, titel: x.titel.replace('­', ''), inListe: abWerk(x.name), fest: x.fest })));
   const [feld, setFeld] = createSignal<{ x: number; y: number } | null>(null);
   const sichtbar = () => spw.sichtbare().map((x) => SPALTEN.find((y) => y.name === x.name)!);
   let tab!: HTMLTableElement;
+  const fest = !p.mitLv && !p.onErinnern;   // Versand & Rücklauf: fest eingeteilt, jede Firma einzeilig
   return (
     <div class="ps-rollen">
-      <table class="preisspiegel versand" ref={tab} style={spw.tabellenStil()}>
+      <table class="preisspiegel versand" classList={{ 'vr-fest': fest }} ref={tab} style={spw.tabellenStil()}>
         <thead><tr title="Rechtsklick: Spalten wählen und ordnen" onContextMenu={(e) => { e.preventDefault(); setFeld({ x: e.clientX, y: e.clientY }); }}>
-          <For each={sichtbar()}>{(x) => <th style={{ width: spw.kopfBreite(x.name) }} {...spw.ziehbar(x.name)}>{x.titel}<i class="griff" {...spw.griff(x.name, { vorher: () => spw.festhaltenAus(tab), passend: () => spw.passendAus(tab) })} /></th>}</For></tr></thead>
+          <For each={sichtbar()}>{(x) => <th style={{ width: spw.kopfBreite(x.name, fest ? BREITE[x.name] : undefined) }} {...spw.ziehbar(x.name)}>{x.titel}<i class="griff" {...spw.griff(x.name, { vorher: () => spw.festhaltenAus(tab), passend: () => spw.passendAus(tab) })} /></th>}</For></tr></thead>
         <tbody>
           <For each={p.bieter}>{(a) => (<>
             <tr classList={{ 'vr-faellig': nachfassenFaellig(a, heute()), 'vr-ab': ruecklaufVon(a) === 'gibt_nicht_ab', 'vr-offen': auf().has(a.id) }}>
@@ -162,7 +170,7 @@ function BieterEinzelheiten(p: { a: Zeile; onEinzeln?: (a: Zeile) => void }): JS
               hinweis(`${name(kontakt())} steht jetzt auch bei ${andereLvs().find((x) => x.wert === w)?.titel ?? 'dem LV'} – angeschrieben wird dort.`); }} /></div>
         </Show>
         <p class="still-text klein-text">{a().werte.angeschrieben ? `angeschrieben am ${datum(a().werte.angeschrieben)}` : 'noch nicht angeschrieben'}
-          <Show when={!a().werte.angeschrieben && p.onEinzeln && mails().length && st() !== 'gibt_nicht_ab'}> <button type="button" class="knopf klein haupt" title="Mail-Dialog nur für diese Firma – gesendet wird erst dort" onClick={() => p.onEinzeln!(a())}>✉ jetzt senden …</button></Show></p>
+          </p>
       </div>
       <div class="vr-einzel-stand">
         <Show when={st() === 'will_abgeben'}><FeldEingabe feld={{ name: 'zusage_bis', titel: 'Abgabe zugesagt bis', art: 'datum' }} gesperrt={!schreiben()} wert={a().werte.zusage_bis ?? null} onWert={(w) => aendern(a(), { zusage_bis: w || null }, 'zugesagt bis')} /></Show>
