@@ -282,7 +282,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .feld.quer { flex-direction: row; align-items: center; justify-content: space-between; gap: calc(12 * var(--px)); }
 .feld input[readonly], .feld textarea[readonly] { background: var(--still-hell); color: var(--text-still); }
 .schalter:disabled, .auswahl button:disabled { opacity: .5; cursor: default; }
-.reihe { display: flex; justify-content: space-between; gap: calc(8 * var(--px)); } .reihe > :only-child { margin-left: auto; }
+.reihe { display: flex; flex-wrap: wrap; justify-content: space-between; gap: calc(8 * var(--px)); } .reihe > :only-child { margin-left: auto; }
 .schritte { display: flex; align-items: center; gap: calc(6 * var(--px)); font-size: calc(13 * var(--px)); color: var(--text-still); }
 .schritte i { width: calc(28 * var(--px)); height: calc(4 * var(--px)); border-radius: calc(2px * var(--rund)); background: var(--rand-stark); } .schritte i.an { background: var(--akzent); }
 .schritte span { margin-left: calc(6 * var(--px)); }
@@ -2960,11 +2960,11 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 
 /* Verwaltung → Datensicherung */
 .sicherung-liste { list-style: none; margin: 0; padding: 0; }
+.sicherung-liste li { display: grid; grid-template-columns: 1fr 10rem 6rem auto auto auto; gap: calc(10 * var(--px)); align-items: center; padding: calc(5 * var(--px)) 0; border-bottom: 1px solid var(--rand); }
 .sicherung-aussen { margin: calc(8 * var(--px)) 0; }
 .sicherung-aussen summary { cursor: pointer; }
 .sicherung-aussen .sicherung-liste li { grid-template-columns: 1fr 10rem 6rem auto; }
-@media (max-width: 640px) { .sicherung-liste li { grid-template-columns: 1fr auto; } }
-.sicherung-liste li { display: grid; grid-template-columns: 1fr 10rem 6rem auto auto auto; gap: calc(10 * var(--px)); align-items: center; padding: calc(5 * var(--px)) 0; border-bottom: 1px solid var(--rand); }
+@media (max-width: 640px) { .sicherung-liste li, .sicherung-aussen .sicherung-liste li { display: flex; flex-wrap: wrap; } }
 .startkennwort { font-family: ui-monospace, monospace; font-size: calc(22 * var(--px)); letter-spacing: .05em; padding: calc(10 * var(--px)); background: var(--still); border-radius: calc(8 * var(--px)); text-align: center; user-select: all; }
 /* Alles offen (05.12.2026): „Erledigte“ unten – durchgestrichen und blass; „Nach Projekten“ – To-dos in Kästen je Projekt, Vorschläge kompakt */
 .ao-gruppe.erledigt { color: var(--ok, #2e7d32); border-top: 1px dashed var(--rand); padding-top: calc(6 * var(--px)); }
