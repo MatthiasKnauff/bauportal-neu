@@ -52,3 +52,22 @@ export function tabellenstand(f: Werte): Tabellenstand | null {
       fotos: (Array.isArray(d.fotos) ? d.fotos : []).filter((x) => x && typeof x.id === 'string').map((x) => ({ id: x.id, text: String(x.text ?? '') })) } : null;
   } catch { return null; }
 }
+
+/** Neuer Plan-Index (wie bisher geplant: „auch für Bauherr:in?“): Links, die noch einen älteren Stand dieses Plans zeigen (und nicht den
+ *  neuesten) – mit der Liste, in der der alte Stand durch den neuesten ersetzt ist. staende: neuester zuerst. Nur gültige Links. */
+export function aeltererStandFreigegeben(freigaben: { id: string; werte: Werte }[], staende: { index: string; pfad: string }[], heute: string):
+  { id: string; name: string; index: string; ziel: string }[] {
+  const neu = staende[0]; if (!neu) return [];
+  const aus: { id: string; name: string; index: string; ziel: string }[] = [];
+  for (const f of freigaben) {
+    const w = f.werte;
+    if (!['plaene', 'dokumente'].includes(String(w.inhalt)) || w.zurueckgezogen === true || (w.gueltig_bis && String(w.gueltig_bis).slice(0, 10) < heute)) continue;
+    const L = freigabeDateien(w);
+    if (L.some((d) => d.pfad === neu.pfad)) continue;
+    const alt = staende.slice(1).find((s) => L.some((d) => d.pfad === s.pfad));
+    if (!alt) continue;
+    const name = neu.pfad.split('/').pop() ?? neu.pfad;
+    aus.push({ id: f.id, name: String(w.name ?? ''), index: alt.index, ziel: JSON.stringify(L.map((d) => (d.pfad === alt.pfad ? { pfad: neu.pfad, name } : d))) });
+  }
+  return aus;
+}

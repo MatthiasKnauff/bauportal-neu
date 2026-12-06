@@ -67,6 +67,17 @@ await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name
 R = await reihen();
 ok(R.filter((t) => /Grundriss EG/.test(t)).length === 3 && R.some((t) => /älterer Stand/.test(t)), 'Ältere Stände zeigen: Index A und Ursprungsplan dazu');
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Ältere Stände' }).click(); await a.waitForTimeout(300);
+// neuer Index (wie bisher geplant „auch für Bauherr:in?“): ein Link zeigt noch Index A – auf Knopfdruck den neuesten Stand
+{ const fg = crypto.randomUUID();
+  await bef([{ objekt: 'freigabe', art: 'anlegen', objektId: fg, werte: { projekt: pr.id, name: 'Bauherr Test', inhalt: 'plaene', ziel: JSON.stringify([{ pfad: '9. Pläne/überholt/A526 5.1.1.2 INDEX A Grundriss EG.pdf', name: 'A526 5.1.1.2 INDEX A Grundriss EG.pdf' }]),
+    gueltig_bis: '2099-01-01', zurueckgezogen: false, schluessel: crypto.randomUUID().replace(/-/g, ''), erstellt: new Date().toISOString() } }]);
+  await a.waitForTimeout(500);
+  await mitte.locator('tbody tr:not([aria-hidden])', { hasText: 'Grundriss EG' }).first().locator('td').nth(2).click(); await a.waitForTimeout(600);
+  const w = a.locator('.platz-rechts .warn-kasten', { hasText: 'Bauherr Test' });
+  ok(/zeigt noch Index A/.test(await w.innerText().catch(() => '')), 'Plan mit neuem Index: der Link für Bauherr Test zeigt noch Index A');
+  await w.getByRole('button', { name: 'Neuen Stand freigeben' }).click(); await a.waitForTimeout(600);
+  const z = JSON.parse((await snap()).freigabe.find((x) => x.id === fg).werte.ziel);
+  ok(z.length === 1 && z[0].pfad === '9. Pläne/A526 5.1.1.2 INDEX B Grundriss EG.pdf' && await a.locator('.platz-rechts .warn-kasten', { hasText: 'Bauherr Test' }).count() === 0, 'derselbe Link zeigt jetzt Index B'); }
 // markiert (wie bisher „📌 markiert“): wer auf dem Plan skizziert hat – Spalte, Filter und Protokoll in der Karte
 await bef([{ objekt: 'skizzenstrich', art: 'anlegen', objektId: crypto.randomUUID(), werte: { projekt: pr.id, ziel: 'datei:9. Pläne/A526 5.1.3.1 Schnitt A-A.pdf', anker: 'ziel:seite:1', form: 'wolke', farbe: '#1f9d55',
   punkte: '[[100,100],[300,200]]', von: (S.benutzer.find((x) => x.werte.anmeldename === 'mk')).id, zeit: new Date().toISOString() } }]);

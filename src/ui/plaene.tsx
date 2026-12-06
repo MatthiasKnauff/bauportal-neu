@@ -14,6 +14,7 @@ import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { LEER, artWeg, enthaeltDazu, erfuellt, umschalten, type Bedingung } from '../kern/filterbedingung';
 import { PLAN_EINSTELLUNG_ID } from '../module/dateien/beipackzettel';
+import { aeltererStandFreigegeben } from '../module/projekte/freigabe';
 import { PLANVERSAND_VORLAGE, PLOT_AB_WERK, firmaPasst, ohnePlaene, planOrdner, type PlotOptionen, ordnen, planEinstellung, planStaende, planStandText, planzeile, plotText, versandplan, type Datei, type Plan, type Stand } from '../module/dateien/planname';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { FilterLinks, Filtersuche, type FilterArt } from './baukasten/filterkaesten';
@@ -328,6 +329,12 @@ export function PlaeneAnsicht(): JSX.Element {
               <ul class="pl-staende"><For each={z()!.p.staende.filter((s) => s.pdf)}>{(s) => <li><b>{s.index || 'ohne Index'}</b> {datum(s.pdf!.geaendert)}{versendet(s).length ? ` · versendet ${datumText(versendet(s)[0]!.datum)}` : ''}</li>}</For></ul></Show>
             <Show when={markiert(z()!.s).length}><h4>Markiert</h4>
               <ul class="pl-staende"><For each={markiert(z()!.s)}>{(m) => <li>{m.name}: {m.anzahl} {m.anzahl === 1 ? 'Markierung' : 'Markierungen'}, zuletzt {zeit(m.zuletzt)}</li>}</For></ul></Show>
+            {/* neuer Index (wie bisher geplant „auch für Bauherr:in?“): ein Partner-Link zeigt noch einen älteren Stand – auf Knopfdruck den neuesten */}
+            <For each={!z()!.p.frei && z()!.s === z()!.p.staende.find((x) => x.pdf) ? aeltererStandFreigegeben(lebende('freigabe').filter((f) => f.werte.projekt === projekt()!.id),
+              z()!.p.staende.filter((x) => x.pdf).map((x) => ({ index: x.index || 'ohne Index', pfad: x.pdf!.pfad })), heuteIso()) : []}>{(f) => (
+              <p class="warn-kasten klein-text">Der Link für {f.name} zeigt noch {f.index === 'ohne Index' ? 'den Ursprungsplan' : `Index ${f.index}`}.
+                <Show when={darf('freigabe', 'schreiben')}> <button type="button" class="knopf klein" onClick={() => ausfuehren({ objekt: 'freigabe', art: 'aendern', objektId: f.id, werte: { ziel: f.ziel } },
+                  `Neuer Index auch für ${f.name}`)}>Neuen Stand freigeben</button></Show></p>)}</For>
             <Show when={versendet(z()!.s).length}><h4>Versendet</h4>
               <ul class="pl-staende"><For each={versendet(z()!.s)}>{(v) => <li>{datumText(v.datum)} an {v.an}</li>}</For></ul></Show>
           </>} />
