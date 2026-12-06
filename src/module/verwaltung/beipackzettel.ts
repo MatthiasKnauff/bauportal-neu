@@ -1,6 +1,7 @@
 // Modul Verwaltung: Benutzer, Rechte, Bürodaten, Ablage, Druckeinstellungen, KI-Anbindungen, Updates, Aufbau.
 import type { Beipackzettel } from '../../kern/modul';
 import type { Feld, ObjektModell } from '../../kern/modell';
+import type { Ausdruck } from '../../kern/druck';
 import { ALLE, OHNE_GAST } from '../../kern/rechte';
 import { STIL } from '../../kern/design';
 
@@ -482,6 +483,32 @@ export const designWahl: ObjektModell = {
   ],
 };
 
+/** Verfahrensbeschreibung der Anonymisierung (wie bisher, Verwaltung → KI): zum Vorzeigen gegenüber Bauherrschaft, Datenschutzbeauftragten oder
+ *  bei einer Prüfung – beschreibt, was der KI-Ausgang tut (server/ki.ts, kern/anonym.ts), darunter die Anbindungen, wie sie gerade eingestellt sind. */
+const kiVerfahren: Ausdruck = {
+  id: 'ki.verfahren', titel: 'Verfahrensbeschreibung Anonymisierung', objekt: 'ki_anbindung', verzeichnis: true,
+  dateiname: 'Verfahrensbeschreibung Anonymisierung {datum}', fuss: '{buero} · Verfahrensbeschreibung Anonymisierung bei KI-Anfragen · {datum}',
+  bloecke: [
+    { id: 'kopf', art: 'briefkopf' },
+    { id: 'titel', art: 'titel', text: 'Verfahrensbeschreibung: Anonymisierung bei KI-Anfragen', unter: '{buero} · Stand {datum}' },
+    { id: 'k1', art: 'kapitel', text: 'Zweck' },
+    { id: 'a1', art: 'absatz', text: 'Das Bauportal kann Texte mit künstlicher Intelligenz (KI) bearbeiten lassen, z. B. Stichworte ausformulieren, ein Diktat ordnen oder ein Leistungsverzeichnis aus einem Dokument lesen. Die KI macht nur Vorschläge – übernommen wird erst, wenn ein Mensch bestätigt. Dieses Blatt beschreibt, wie dabei personenbezogene Daten geschützt werden.' },
+    { id: 'k2', art: 'kapitel', text: 'Eine Stelle für alle Anfragen' },
+    { id: 'a2', art: 'absatz', text: 'Jede Anfrage an eine KI läuft im Bauportal durch dieselbe Stelle, den KI-Ausgang – keine App kann daran vorbei. Welche KI-Dienste es gibt, steht unten; nur eingeschaltete werden genutzt. Für Dienste außerhalb des Büros gilt je Monat ein Kostendeckel, wenn einer eingetragen ist.' },
+    { id: 'k3', art: 'kapitel', text: 'KI im Büro' },
+    { id: 'a3', art: 'absatz', text: 'Die KI im Büro (Ollama) läuft auf eigenen Servern. Anfragen dorthin verlassen das Büro nicht und werden nicht anonymisiert, aber ebenso protokolliert.' },
+    { id: 'k4', art: 'kapitel', text: 'KI außerhalb des Büros' },
+    { id: 'a4', art: 'absatz', text: 'Vor dem Senden an einen Dienst außerhalb des Büros werden ersetzt: Namen und Anschriften aus den Kontakten, Ansprechpartner:innen, Projektnamen, Benutzer:innen und das Büro selbst; dazu nach Mustern E-Mail-Adressen, Telefonnummern und Bankverbindungen (IBAN). Bei Personen zählen auch die einzelnen Namensteile. Jeder Begriff wird durch eine zufällige zwölfstellige Nummer ersetzt, je Anfrage neu ausgewürfelt. Fachbegriffe (Maler, Erdgeschoss, Abnahme) bleiben stehen, damit die Antwort brauchbar ist. Die Antwort wird im Büro zurückübersetzt; die Zuordnung von Nummer und Klartext verlässt das Büro nie.' },
+    { id: 'k5', art: 'kapitel', text: 'Vorgabe der Bauherrschaft' },
+    { id: 'a5', art: 'absatz', text: 'Je Projekt lässt sich externe KI abschalten („Keine externe KI“). Dann lehnt der KI-Ausgang jede Anfrage an einen Dienst außerhalb des Büros für dieses Projekt ab, bevor etwas hinausgeht.' },
+    { id: 'k6', art: 'kapitel', text: 'Grenzen' },
+    { id: 'a6', art: 'absatz', text: 'Was in keiner Liste steht und keinem Muster folgt (z. B. ein Spitzname im Diktat), kann durchrutschen. Deshalb gilt: Die KI schlägt vor, der Mensch prüft.' },
+    { id: 'k7', art: 'kapitel', text: 'Protokoll' },
+    { id: 'a7', art: 'absatz', text: 'Jede Anfrage wird festgehalten: Zeit, wer, welcher Dienst und welches Modell, welche Aufgabe, ob außerhalb des Büros, wie lang der Text war, wie viele Begriffe ersetzt wurden und der Verbrauch. Der Text selbst wird nicht gespeichert. Einsehen in der Verwaltung unter KI.' },
+    { id: 'liste', art: 'verzeichnis', titel: 'KI-Dienste', spalten: ['name', 'art', 'modell', 'aktiv', 'deckel'] },
+  ],
+};
+
 export const verwaltung: Beipackzettel = {
   id: 'verwaltung',
   handy: 'keine',
@@ -491,6 +518,7 @@ export const verwaltung: Beipackzettel = {
   version: '0.1.0',
   beschreibung: 'Benutzer, Rollen und Rechte, Bürodaten, Ablage, KI, Updates, Aufbau und Prüf-KI.',
   braucht: [],
+  ausdrucke: [kiVerfahren],
   objekte: [rolle, benutzer, recht, buero, ablage, sicherungsziel, sicherungOnedrive, mailserver, postfach, nachricht, rundmail, meldung, druckeinstellung, drucklayout, druckvariable, textvorlage, stempel, ki_anbindung, pruefzugang, pruefrat, design, designWahl],
   abgesetzt: ['Für mich'],   // wie im bisherigen Bauportal: „Für mich – <Name>“ farbig abgesetzt
   // Bereiche der Verwaltung (wie bisher je Rolle „– · sehen · ändern“, Entscheidung 28.11.2026); ab Werk nur Administrator:innen

@@ -348,7 +348,8 @@ const WOCHENTAGE = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', '
  * [ … ] fällt weg, wenn ein Platzhalter darin leer ist (z. B. „[ (bis {frist})]“). werte: ab Werk die des gedruckten Objekts.
  */
 /** marke: jeden eingesetzten Wert aus den Daten kennzeichnen (Vorschau – „direkt im Ausdruck bearbeiten“ wie bisher), siehe wertMarken. */
-export function einsetzen(vorlage: string, m: ObjektModell, d: Druckdaten, werte: Werte = d.werte, marke = false): string {
+/** zeilen: Zeilenumbrüche bleiben (Absätze eines Briefs, Kapitel) – sonst wird alles eine Zeile (Titel, Dateiname, Zellen). */
+export function einsetzen(vorlage: string, m: ObjektModell, d: Druckdaten, werte: Werte = d.werte, marke = false, zeilen = false): string {
   const eins = (k: string): string => {
     const [name, form] = k.split(':') as [string, string | undefined];
     if (name === 'buero') return String(d.buero.name ?? '');
@@ -361,7 +362,7 @@ export function einsetzen(vorlage: string, m: ObjektModell, d: Druckdaten, werte
     const ref = ebene && ebene !== 'projekt' && ebene !== 'eigen' ? m.felder.find((x) => x.name === ebene && x.art === 'verweis' && x.ziel) : undefined;
     if (ref) { const id = werte[ref.name], zm = d.modell(ref.ziel!), zf = zm?.felder.find((x) => x.name === feldname), zw = id ? d.zielwerte?.(ref.ziel!, String(id)) : undefined;
       return zf && zw && zw[feldname] != null && zw[feldname] !== '' ? feldtext(zf, zw[feldname], d.verweis) : ''; }
-    if (ebene === 'eigen') return einsetzen(d.variablen?.[feldname] ?? '', m, { ...d, variablen: {} }, werte);   // eine Ebene tief – keine Schleifen
+    if (ebene === 'eigen') return einsetzen(d.variablen?.[feldname] ?? '', m, { ...d, variablen: {} }, werte, false, zeilen);   // eine Ebene tief – keine Schleifen
     const mm = ebene === 'projekt' ? d.modell('projekt') : m, ww = ebene === 'projekt' ? d.projektwerte ?? {} : werte;
     const f = mm?.felder.find((x) => x.name === feldname);
     if (!f) return '';
@@ -374,8 +375,9 @@ export function einsetzen(vorlage: string, m: ObjektModell, d: Druckdaten, werte
   // gekennzeichnet wird, was aus einem Feld kommt (Objekt, Projekt, Büro, verwiesener Eintrag) – der erste Platzhalter mit Wert
   const markiert = (k: string) => { const n = k.split('|').find((x) => eins(x) !== ''); const name = n?.split(':')[0] ?? '';
     const v = n ? eins(n) : ''; return v && name && name !== 'buero' && name !== 'projekt' && name !== 'heute' && !name.startsWith('eigen.') && !(d.extra && name in d.extra) ? `${MARKE[0]}${name}${MARKE[1]}${v}${MARKE[2]}` : v; };
-  return vorlage.replace(/\[([^\[\]]*\{[^\[\]]*)\]/g, (_g, innen: string) => ([...innen.matchAll(/\{([a-z0-9_.:|]+)\}/g)].every((x) => wert(x[1]!) !== '') ? innen : ''))
-    .replace(/\{([a-z0-9_.:|]+)\}/g, (_g, k: string) => (marke ? markiert(k) : wert(k))).replace(/\s+/g, ' ').trim();
+  const fertig = vorlage.replace(/\[([^\[\]]*\{[^\[\]]*)\]/g, (_g, innen: string) => ([...innen.matchAll(/\{([a-z0-9_.:|]+)\}/g)].every((x) => wert(x[1]!) !== '') ? innen : ''))
+    .replace(/\{([a-z0-9_.:|]+)\}/g, (_g, k: string) => (marke ? markiert(k) : wert(k)));
+  return (zeilen ? fertig.replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n') : fertig.replace(/\s+/g, ' ')).trim();
 }
 
 /** Zeichen, die einen eingesetzten Wert umschließen (Name, Wert) – nach dem Maskieren zu <span class="wert" data-wert="…"> (wertMarken). */
@@ -540,7 +542,7 @@ export const CSS = (schrift: number) => `${KARTE_CSS}
 /** werte: Werte aus den Daten direkt bearbeitbar kennzeichnen (Vorschau, Art „Bearbeiten“). */
 export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Einstellungen, bearbeiten = false, marken = false): string {
   // Werte aus den Daten (Vorschau): anklickbar – geändert wird dort, wo sie herkommen
-  const ein = (t: string) => einsetzen(t, m, d, d.werte, marken);
+  const ein = (t: string, zeilen = false) => einsetzen(t, m, d, d.werte, marken, zeilen);
   const wertHuelle = (name: string, innen: string, tag = 'span') => (marken ? `<${tag} class="wert" data-wert="${name}">${innen}</${tag}>` : innen);
   // ein leerer Wert lässt sich auch anklicken (wie bisher): der erste Platzhalter aus den Daten im Text
   const leerHuelle = (vorlage: string, leer: string) => { const k = marken ? [...vorlage.matchAll(/\{([a-z0-9_.:|]+)\}/g)].flatMap((x) => x[1]!.split('|')).map((x) => x.split(':')[0]!)
@@ -647,7 +649,7 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
       return huelle(b.id, `bilder${bilder.length ? '' : ' leer'}${spalten === '1' ? ' eins' : spalten === '3' ? ' drei' : ''}${b.neueSeite ? ' neueseite' : ''}`, `<h2>${sicher(e[`${b.id}.titel`] || b.titel)}</h2>${unter ? `<div class="unter bildunter">${sicher(unter)}</div>` : ''}<div class="bildraster">${
         bilder.map((z, i) => `<figure data-ziel="${b.objekt}:${z.id}"><img src="${sicher(d.bild(z.id))}" alt=""><figcaption>${b.nummern ? `<b>Foto ${i + 1}</b> ` : ''}${sicher(String(z.werte[b.beschriftung] ?? ''))}</figcaption></figure>`).join('') || '–'}</div>`);
     }
-    if (b.art === 'absatz') { const t = ein(e[`${b.id}.text`] || b.text); return t.trim() || bearbeiten ? huelle(b.id, `absatz${b.strich ? ' strich' : ''}${b.kapitel ? ' textblock kapitel' : ''}`, b.kapitel ? kapitelHtml(t) : `<p>${sicher(t)}</p>`) : ''; }
+    if (b.art === 'absatz') { const t = ein(e[`${b.id}.text`] || b.text, true); return t.trim() || bearbeiten ? huelle(b.id, `absatz${b.strich ? ' strich' : ''}${b.kapitel ? ' textblock kapitel' : ''}`, b.kapitel ? kapitelHtml(t) : `<p>${sicher(t)}</p>`) : ''; }
     if (b.art === 'kapitel') return huelle(b.id, 'kapitel', `<h2>${sicher(ein(e[`${b.id}.text`] || b.text))}</h2>`);
     if (b.art === 'umbruch') return huelle(b.id, 'umbruch', '');
     if (b.art === 'angaben') {

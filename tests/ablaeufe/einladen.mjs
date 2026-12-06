@@ -25,7 +25,7 @@ ok(await petra.count() === 1, 'Kolleg:innen zur Wahl');
 ok(await e.getByRole('checkbox', { name: /zusätzlich per E-Mail/ }).isChecked(), 'zusätzlich per E-Mail: ab Werk an');
 await petra.click(); await e.getByRole('button', { name: 'Einladen', exact: true }).click();
 const m = a.getByRole('dialog', { name: 'Zum gemeinsamen Skizzieren einladen' }); await m.waitFor();
-ok(/petra@buero\.de/.test(await m.innerText()) && /skizze=druck/.test(await m.getByLabel('Text').inputValue()), 'Mail-Dialog: Adresse der Kollegin, Text mit Link');
+ok(/petra@buero\.de/.test(await m.innerText()) && /skizze=druck/.test(await m.getByLabel('Text', { exact: true }).inputValue()), 'Mail-Dialog: Adresse der Kollegin, Text mit Link');
 await m.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300);
 { const v = a.getByRole('dialog').filter({ hasText: 'verwerfen' }); if (await v.count()) await v.getByRole('button', { name: /Verwerfen/ }).click(); }
 // der Link: öffnet die Druckvorschau beim Skizzieren
