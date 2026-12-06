@@ -175,6 +175,8 @@ export function perMailSenden(ausdruckId: string, objekt: string, ohne: string[]
   const pid = m.projektFeld === 'id' ? objekt : m.projektFeld ? String(sicht[a.objekt]?.[objekt]?.werte[m.projektFeld] ?? '') : '';
   const ids = [...new Set(lebende('projekt_kontakt').filter((z) => z.werte.projekt === pid).map((z) => String(z.werte.kontakt ?? '')).filter(Boolean))];
   mailSchreiben({ titel: `${a.titel} per Mail senden`, projekt: pid || undefined, ids, vorab: [], betreff: datei.replace(/\.pdf$/, ''),
+    // wie bisher: die Mail sagt, dass das Schreiben qualifiziert elektronisch unterschrieben ist
+    ...(signiert ? { text: `{anrede}\n\nanbei erhalten Sie unser Schreiben – qualifiziert elektronisch unterschrieben (sign-me).\n\nMit freundlichen Grüßen\n${String(sicht.buero?.[BUERO_ID]?.werte.name ?? '')}` } : {}),
     // elektronisch unterschrieben (sign-me): genau das zurückgegebene PDF – nicht neu erzeugt, sonst wäre die Unterschrift weg
     anhaenge: [signiert ? { titel: String(signiert.werte.name ?? datei), anhang: { art: 'dokument', id: signiert.id } }
       : { titel: datei, anhang: { art: 'druck', ausdruck: a.id, id: objekt, ...(ohne.length ? { ohne } : {}), ...(karte ? { karte: JSON.stringify(karte) } : {}) } }],

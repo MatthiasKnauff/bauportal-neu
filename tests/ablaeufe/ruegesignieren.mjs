@@ -52,5 +52,6 @@ ok(/elektronisch unterschrieben/.test(s.postvorgang.find((x) => x.id === r.id).w
 await sd.getByRole('button', { name: 'Per Mail senden …' }).click();
 const md = a.getByRole('dialog', { name: /per Mail senden/ }); await md.waitFor();
 ok(/\(signiert\)\.pdf/.test(await md.innerText()), 'Mail: genau das unterschriebene PDF als Anhang');
+ok(/qualifiziert elektronisch unterschrieben/.test(await md.locator('textarea').first().inputValue().catch(() => '')), 'Mail-Text: qualifiziert elektronisch unterschrieben');
 ok(!fehler.length, 'keine Fehler in der Seite ' + fehler.join(' | '));
 await br.close();
