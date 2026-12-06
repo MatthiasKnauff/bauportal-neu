@@ -9,6 +9,7 @@ import type { Db } from './db';
 import { dienst, meldeDienstfehler, ordnerDesProjekts, sauber, zugang } from './ablage';
 import { auswerten, gleicheGroesse, mitzaehlen, type Datei, type Ergebnis } from '../module/dateien/ablagepruefung';
 import { vorlageFinden } from '../module/projekte/projektordner';
+import { ordnerInDerAblage } from './sicherung';
 
 interface Stand { laeuft: boolean; start: string; prozent: number; text: string; dateien: number; fehler: string; halt: boolean }
 
@@ -68,7 +69,7 @@ async function durchfuehren(db: Db, wer: string, projekt: string | null): Promis
   }
   const angehalten = stand.halt;
   const a = angehalten ? auswerten({ dateien: [], ordner: [], summen: new Map(), projekte: [], vorlage: [] })
-    : auswerten({ dateien, ordner, summen, vorlage, nurEiner: !!projekt, projekte: projekte.map((p) => ({ nummer: p.nummer ?? '', name: p.name, archiviert: p.status === 'archiviert', ordner: p.ordner ?? '' })) });
+    : auswerten({ dateien, ordner, summen, vorlage, eigene: [await ordnerInDerAblage(db)].filter((x): x is string => !!x), nurEiner: !!projekt, projekte: projekte.map((p) => ({ nummer: p.nummer ?? '', name: p.name, archiviert: p.status === 'archiviert', ordner: p.ordner ?? '' })) });
   const e: Ergebnis = { ...a, zeit: new Date().toISOString(), wer, bereich: projekt ? 'projekt' : 'alles', ordner: ziele.length, dateien: dateien.length,
     bytes: dateien.reduce((s, d) => s + d.groesse, 0), dauer: Math.round((Date.now() - t0) / 1000), fehlt, angehalten };
   await setze(db, ERGEBNIS, e);

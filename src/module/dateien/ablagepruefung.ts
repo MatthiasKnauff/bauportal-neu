@@ -82,6 +82,8 @@ export interface Pruefdaten {
   projekte: { nummer: string; name: string; archiviert?: boolean; ordner?: string }[];
   /** Namen der Ordner in der Projektvorlage – leer sind die gewollt */
   vorlage: string[];
+  /** Ordner der ersten Ebene, die das Bauportal selbst anlegt (z. B. die Datensicherung) – kein Fund */
+  eigene?: string[];
   /** nur ein Projektordner untersucht: keine Aussagen über die erste Ebene (verwaist, ohne Nummer) */
   nurEiner?: boolean;
 }
@@ -93,7 +95,8 @@ export function auswerten(q: Pruefdaten): Auswertung {
     anzahl[art]++;
     if (funde[art].length < HOECHSTENS) funde[art].push({ schluessel: schluessel(art, zeilen.length ? zeilen.map((z) => z.pfad) : [titel]), titel, text, zeilen });
   };
-  const dateien = q.dateien.filter((d) => mitzaehlen(d.pfad)), ordner = q.ordner.filter((o) => o && mitzaehlen(o) && !/projektvorlage/i.test(o.split('/')[0]!));
+  const eigen = new Set(q.eigene ?? []), fremd = (pfad: string) => !eigen.has(pfad.split('/')[0]!);   // Ordner des Bauportals selbst: nicht untersuchen
+  const dateien = q.dateien.filter((d) => mitzaehlen(d.pfad) && fremd(d.pfad)), ordner = q.ordner.filter((o) => o && mitzaehlen(o) && fremd(o) && !/projektvorlage/i.test(o.split('/')[0]!));
   const zeile = (d: Datei, hinweis = ''): Fundzeile => ({ pfad: d.pfad, groesse: d.groesse, geaendert: d.geaendert, hinweis });
 
   // Dateien darunter (gesamt) und je Ordner ein Fingerabdruck seines Inhalts (Pfad darin und Größe, Reihenfolge egal)

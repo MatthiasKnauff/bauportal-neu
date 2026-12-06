@@ -46,4 +46,8 @@ test('Ablage aufräumen: alle Arten von Funden', () => {
   assert.ok(!mitOrdner.funde.verwaist.some((f) => /B1/.test(f.titel)), 'Projekt mit eingetragenem Ordner hat einen');
   const nur = auswerten({ dateien, ordner, summen, vorlage: [], projekte: [], nurEiner: true });
   assert.equal(nur.anzahl.verwaist + nur.anzahl.ohne_nr, 0, 'nur ein Projekt: keine Aussagen über die erste Ebene');
+  const S = '_Bauportal Datensicherung';
+  const mitSicherung = auswerten({ dateien: [...dateien, { pfad: `${S}/bauportal-1.zip`, groesse: 5, geaendert: '' }, { pfad: `${S}/bauportal-2.zip`, groesse: 5, geaendert: '' }],
+    ordner: [...ordner, S], summen: new Map([...summen, [`${S}/bauportal-1.zip`, 'x'], [`${S}/bauportal-2.zip`, 'x']]), vorlage: [], projekte: [], eigene: [S] });
+  assert.ok(!JSON.stringify(mitSicherung.funde).includes(S), 'Ordner der Datensicherung: kein Fund (06.12.2026)');
 });

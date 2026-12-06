@@ -52,6 +52,13 @@ async function ziel(db: Db): Promise<{ z: Zugang; ordner: string; behalten: numb
   return { z, ordner, behalten: Math.max(3, Math.min(100, Number(w.behalten) || 14)), text: `${z.freigabe}\\${ordner.replace(/\//g, '\\')}` };
 }
 
+/** Der Ordner der ersten Ebene, den die Sicherung in der Ablage selbst belegt (null: aus oder eigene Freigabe). */
+export async function ordnerInDerAblage(db: Db): Promise<string | null> {
+  const w = (await db.query('select an, freigabe, ordner from o_sicherungsziel where id = $1', [SICHERUNGSZIEL_ID])).rows[0] as { an: boolean | null; freigabe: string | null; ordner: string | null } | undefined;
+  if (!w?.an || w.freigabe?.trim()) return null;
+  return (w.ordner?.trim() || ZIELORDNER).replace(/\\/g, '/').split('/').filter(Boolean)[0] ?? null;
+}
+
 const lies = async (db: Db): Promise<{ name: string; zeit: string; fehler: string }> => {
   const r = (await db.query("select wert from kern_meta where schluessel = 'sicherung.aussen'")).rows[0] as { wert: string } | undefined;
   try { return { name: '', zeit: '', fehler: '', ...(r ? JSON.parse(r.wert) : {}) }; } catch { return { name: '', zeit: '', fehler: '' }; }
