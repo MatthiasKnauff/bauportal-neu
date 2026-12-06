@@ -216,6 +216,8 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
       create table if not exists kern_partner_sitzung (token_hash text primary key, konto uuid not null, geraet text not null default '', erstellt timestamptz not null default now(), zuletzt timestamptz not null default now());
       create table if not exists kern_partner_link (token_hash text primary key, konto uuid, zweck text not null, bis timestamptz not null, benutzt boolean not null default false,
         geheimnis_hash text, erlaubt uuid, erstellt timestamptz not null default now());
+      create table if not exists kern_partner_eingang (id uuid primary key, zeit timestamptz not null default now(), art text not null, freigabe uuid, konto uuid,
+        daten jsonb not null, datei bytea, verarbeitet timestamptz, fehler text);
       create table if not exists kern_personal_einsicht (zeit timestamptz not null default now(), wer uuid not null, wen uuid not null, feld text not null, was text not null);
       create table if not exists kern_ki_ausgang (
         id bigserial primary key, zeit timestamptz not null default now(), benutzer_id uuid not null, benutzer_name text not null,

@@ -20,6 +20,7 @@ import { SYSTEM, darf, type Db } from './db';
 import { geraetName, hash, passt, tokenHash } from './anmeldung';
 import { geheimnisLesen, geheimnisLoeschen, geheimnisSetzen } from './ablage';
 import { Ablehnung, ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
+import type { Eingangsstelle } from './partnereingang';
 import { logoDaten } from './buerodatei';
 import { antwort, seite } from './partner';
 import { codeStimmt, neuesGeheimnis, otpauth } from './totp';
@@ -52,13 +53,11 @@ async function einloesen(db: Db, t: string, zweck: Zweck | Zweck[]): Promise<{ k
     [tokenHash(t), [zweck].flat()])).rows[0];
   return z ? { konto: z.konto ? String(z.konto) : null, erlaubt: z.erlaubt ? String(z.erlaubt) : null, geheimnis_hash: z.geheimnis_hash ? String(z.geheimnis_hash) : null } : null;
 }
-async function sitzungAnlegen(db: Db, register: Modulregister, req: FastifyRequest, reply: FastifyReply, k: Konto, nachBefehlen: () => void): Promise<void> {
+async function sitzungAnlegen(db: Db, eingang: Eingangsstelle, req: FastifyRequest, reply: FastifyReply, k: Konto): Promise<void> {
   const t = randomBytes(32).toString('base64url');
   await db.query('insert into kern_partner_sitzung (token_hash, konto, geraet) values ($1, $2, $3)', [tokenHash(t), k.id, geraetName(String(req.headers['user-agent'] ?? ''))]);
   reply.setCookie(COOKIE, t, { path: '/partner', httpOnly: true, sameSite: 'lax', secure: req.protocol === 'https', maxAge: SITZUNG_TAGE * 86400 });
-  await vorgangAusfuehren(db, register, SYSTEM, [{ id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'partner_konto', art: 'aendern', objektId: k.id,
-    werte: { angemeldet: new Date().toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'short', timeStyle: 'short' }) } }]);
-  nachBefehlen();
+  await eingang({ art: 'konto', konto: k.id, werte: { angemeldet: new Date().toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'short', timeStyle: 'short' }) } });
 }
 /** Das Konto der Sitzung dieses Browsers (gesperrte oder gelöschte Konten sind sofort draußen) */
 export async function kontoDerSitzung(db: Db, req: FastifyRequest): Promise<Konto | null> {
@@ -69,16 +68,6 @@ export async function kontoDerSitzung(db: Db, req: FastifyRequest): Promise<Kont
 }
 const adresseVon = (req: FastifyRequest) => process.env.BAUPORTAL_URL?.replace(/\/$/, '') || `${String(req.headers['x-forwarded-proto'] ?? req.protocol)}://${String(req.headers['x-forwarded-host'] ?? req.headers.host)}`;
 const bueroName = async (db: Db) => String((await db.query('select name from o_buero where id = $1', [BUERO_ID])).rows[0]?.name ?? 'Bauportal');
-
-/** Anmeldelink, den die Partner:in selbst anfordert: geht gleich über die zentrale Versandstelle – die einzige Mail ohne Blick aus dem
- *  Büro (Entscheidung 06.12.2026: nur an die hinterlegte Adresse, die Mail enthält nur den Link). Den Zugang schickt das Büro über den Mail-Dialog. */
-async function anmeldelinkSenden(db: Db, register: Modulregister, req: FastifyRequest, k: Konto, nachBefehlen: () => void): Promise<void> {
-  const t = await linkAnlegen(db, 'anmelden', k.id), buero = await bueroName(db), adresse = `${adresseVon(req)}/partner/anmelden/${t}`;
-  await vorgangAusfuehren(db, register, SYSTEM, [{ id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'nachricht', art: 'anlegen', objektId: randomUUID(), werte: {
-    an: k.email, betreff: `Anmelden im Partnerportal von ${buero}`, art: 'mitteilung', stand: 'wartet', quelle: `partner_konto|${k.id}`,
-    text: `Guten Tag ${k.name},\n\nmit diesem Link melden Sie sich an (einmal gültig, 30 Minuten):\n${adresse}\n\nHaben Sie den Link nicht angefordert, können Sie diese Mail einfach löschen.\n\nMit freundlichen Grüßen\n${buero}` } }]);
-  nachBefehlen();
-}
 
 // ---------- Begrenzung (je Konto bzw. Adresse und Viertelstunde) ----------
 const versuche = new Map<string, number[]>();
@@ -153,7 +142,7 @@ async function kontoseite(db: Db, k: Konto, req: FastifyRequest): Promise<string
 <form class="k" method="post" action="/partner/abmelden/andere"><button type="submit" class="still">Alle anderen Geräte abmelden</button></form></div>`;
 }
 
-export function partnerkontoRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nachBefehlen: () => void; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
+export function partnerkontoRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nachBefehlen: () => void; eingang: Eingangsstelle; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
   const { db, register } = e;
   // Eine Freigabe mit Konto öffnet sich nur angemeldet – und nur für dieses Konto (alle Seiten und Dateien unter /partner/<Schlüssel>)
   app.addHook('onRequest', async (req, reply) => {
@@ -180,7 +169,7 @@ export function partnerkontoRouten(app: FastifyInstance, e: { db: Db; register: 
       const b = form(req), email = String(b.get('email') ?? '').trim().slice(0, 200);
       if (zuOft(`ip|${req.ip}`, 10) || zuOft(`link|${email.toLowerCase()}`, 3)) return zurueck(reply, '/partner', 'oft');
       const k = email.includes('@') ? await kontoZu(db, { email }) : null;
-      if (k) await anmeldelinkSenden(db, register, req, k, e.nachBefehlen);
+      if (k) await e.eingang({ art: 'anmeldelink', konto: k.id, adresse: `${adresseVon(req)}/partner/anmelden/${await linkAnlegen(db, 'anmelden', k.id)}` });
       return zurueck(reply, '/partner', 'link');
     });
     inner.post('/partner/anmelden/kennwort', async (req, reply) => {
@@ -192,7 +181,7 @@ export function partnerkontoRouten(app: FastifyInstance, e: { db: Db; register: 
       const ok = await passt(String(b.get('kennwort') ?? ''), kw ?? 'scrypt$AAAAAAAAAAAAAAAAAAAAAA==$' + 'A'.repeat(86) + '==');
       if (!k || !kw || !ok) return zurueck(reply, '/partner', 'falsch');
       if (k.zweiterFaktor) { const g = await geheimnisLesen(db, geheimName(k.id)); if (!g || !codeStimmt(g, b.get('code'))) return zurueck(reply, '/partner', 'falsch'); }
-      await sitzungAnlegen(db, register, req, reply, k, e.nachBefehlen);
+      await sitzungAnlegen(db, e.eingang, req, reply, k);
       return zurueck(reply, weiter);
     });
     // nach dem Anmeldelink mit zweitem Faktor: der Code
@@ -203,7 +192,7 @@ export function partnerkontoRouten(app: FastifyInstance, e: { db: Db; register: 
       if (!k) return zurueck(reply, '/partner', 'abgelaufen');
       const g = await geheimnisLesen(db, geheimName(k.id));
       if (!g || !codeStimmt(g, b.get('code'))) { const neu = await linkAnlegen(db, 'code', k.id); return antwort(reply, 200, await rahmen(db, 'Code', meldung('code') + codeForm(neu))); }
-      await sitzungAnlegen(db, register, req, reply, k, e.nachBefehlen);
+      await sitzungAnlegen(db, e.eingang, req, reply, k);
       return zurueck(reply, '/partner');
     });
     inner.post('/partner/abmelden', async (req, reply) => {
@@ -232,8 +221,7 @@ export function partnerkontoRouten(app: FastifyInstance, e: { db: Db; register: 
       const g = await geheimnisLesen(db, geheimName(k.id, true));
       if (!g || !codeStimmt(g, b.get('code'))) return zurueck(reply, '/partner/konto/zf', 'code');
       await geheimnisSetzen(db, geheimName(k.id), g); await geheimnisLoeschen(db, geheimName(k.id, true));
-      await vorgangAusfuehren(db, register, SYSTEM, [{ id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'partner_konto', art: 'aendern', objektId: k.id, werte: { zweiter_faktor: true } }]);
-      e.nachBefehlen();
+      await e.eingang({ art: 'konto', konto: k.id, werte: { zweiter_faktor: true } });
       return zurueck(reply, '/partner/konto', 'zf');
     });
     inner.post('/partner/konto/zf/aus', async (req, reply) => {
@@ -266,7 +254,7 @@ export function partnerkontoRouten(app: FastifyInstance, e: { db: Db; register: 
     const l = await einloesen(db, (req.params as { t: string }).t, ['anmelden', 'zugang']), k = l?.konto ? await kontoZu(db, { id: l.konto }) : null;
     if (!k) return zurueck(reply, '/partner', 'abgelaufen');
     if (k.zweiterFaktor) return antwort(reply, 200, await rahmen(db, 'Code', codeForm(await linkAnlegen(db, 'code', k.id))));
-    await sitzungAnlegen(db, register, req, reply, k, e.nachBefehlen);
+    await sitzungAnlegen(db, e.eingang, req, reply, k);
     return zurueck(reply, '/partner');
   });
   app.get('/partner/konto', async (req, reply) => {
@@ -288,7 +276,7 @@ export function partnerkontoRouten(app: FastifyInstance, e: { db: Db; register: 
   app.get('/partner/k/:t', async (req, reply) => {
     const l = await einloesen(db, (req.params as { t: string }).t, 'koppeln'), k = l?.konto ? await kontoZu(db, { id: l.konto }) : null;
     if (!k) return zurueck(reply, '/partner', 'abgelaufen');
-    await sitzungAnlegen(db, register, req, reply, k, e.nachBefehlen);
+    await sitzungAnlegen(db, e.eingang, req, reply, k);
     return zurueck(reply, '/partner');
   });
   // Rechner mit dem Handy anmelden: der Rechner zeigt einen QR-Code und wartet (Neuladen alle 3 Sekunden); nur dieser Browser kann ihn einlösen
@@ -306,7 +294,7 @@ export function partnerkontoRouten(app: FastifyInstance, e: { db: Db; register: 
       const l = await einloesen(db, t, 'qr'), k = l?.erlaubt ? await kontoZu(db, { id: l.erlaubt }) : null;
       if (!k) return zurueck(reply, '/partner', 'abgelaufen');
       reply.clearCookie(QR_COOKIE, { path: '/partner' });
-      await sitzungAnlegen(db, register, req, reply, k, e.nachBefehlen);
+      await sitzungAnlegen(db, e.eingang, req, reply, k);
       return zurueck(reply, '/partner', 'gekoppelt');
     }
     const qr = await QRCode.toDataURL(`${adresseVon(req)}/partner/q/${t}`, { margin: 1, width: 220 });

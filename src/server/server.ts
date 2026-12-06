@@ -73,6 +73,7 @@ import { versandRouten } from './versand';
 import { abmeldenRouten } from './abmelden';
 import { rundmailRouten } from './rundmail';
 import { planErinnerungRouten } from './planerinnerung';
+import { eingangsstelle } from './partnereingang';
 import { partnerRouten } from './partner';
 import { pdfeditorRouten } from './pdfeditor';
 import { orteRouten } from './orte';
@@ -319,8 +320,9 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   planErinnerungRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   widgetRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   offenMeldenStarten(app, { db, register, umgebung: e.umgebung, nachBefehlen: () => void verteilen(), nurAngemeldet });
-  partnerkontoRouten(app, { db, register, nachBefehlen: () => void verteilen(), nurAngemeldet });   // vor den Seiten der Freigaben: deren Anmeldepflicht
-  partnerRouten(app, { db, register, umgebung: e.umgebung, nachBefehlen: () => void verteilen(), uiVerzeichnis: e.uiVerzeichnis });
+  const partnerEingang = eingangsstelle(db, register, e.umgebung, () => void verteilen(), false, (err) => app.log.warn({ err }, 'Partnerportal: Eingang nicht verarbeitet'));
+  partnerkontoRouten(app, { db, register, nachBefehlen: () => void verteilen(), eingang: partnerEingang, nurAngemeldet });   // vor den Seiten der Freigaben: deren Anmeldepflicht
+  partnerRouten(app, { db, register, umgebung: e.umgebung, eingang: partnerEingang, uiVerzeichnis: e.uiVerzeichnis });
   pdfeditorRouten(app, { db, register, umgebung: e.umgebung, nachBefehlen: () => void verteilen(), nurAngemeldet, officeOeffnen });
   postfachRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
   ifcRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });

@@ -26,12 +26,10 @@ export async function stricheAuf(db: Db, register: Modulregister, projekt: strin
 
 /** Ein Strich, wie er von außen kommt (PDF-Editor, Partnerportal): geprüft; Foto, Stempel oder Unterschrift kommen als PNG (Base64) mit
  *  und liegen wie eine Unterschrift in kern_bild. → die Werte des Strichs, oder null (lässt sich nicht speichern). */
-export async function strichVonDraussen(db: Db, b: Record<string, unknown>, von: string): Promise<Record<string, unknown> | null> {
-  const png = b.form === 'bild' ? bildPruefen(Buffer.from(String(b.png ?? ''), 'base64')) : null, bild = png ? randomUUID() : undefined;
-  const st = strichVonAussen(b, bild);
-  if (!st) return null;
-  if (png) await db.query('insert into kern_bild (id, von, bild) values ($1, $2, $3)', [bild, von, png]);
-  return st;
+export function strichVonDraussen(b: Record<string, unknown>): { werte: Record<string, unknown>; png: Buffer | null } | null {
+  const png = b.form === 'bild' ? bildPruefen(Buffer.from(String(b.png ?? ''), 'base64')) : null;
+  const werte = strichVonAussen(b, png ? randomUUID() : undefined);
+  return werte ? { werte, png } : null;
 }
 
 /** Ein Bild (Unterschrift, Stempel) auf einem Plan senden – nur, wenn ein Strich dieses Plans darauf zeigt. */

@@ -243,11 +243,12 @@ export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Mod
     const d = await schluessel(req);
     if (!d) return nicht(reply);
     // Foto, Stempel, Unterschrift aus dem Editor (04.12.2026): das PNG kommt als Base64 mit und liegt wie eine Unterschrift in kern_bild
-    const st = await strichVonDraussen(db, (req.body ?? {}) as Record<string, unknown>, d.u);
+    const st = strichVonDraussen((req.body ?? {}) as Record<string, unknown>);
     if (!st) return reply.code(400).send({ fehler: 'Dieser Strich lässt sich nicht speichern' });
+    if (st.png) await db.query('insert into kern_bild (id, von, bild) values ($1, $2, $3)', [st.werte.bild, d.u, st.png]);
     const id = randomUUID();
     await befehlAusfuehren(db, register, { id: d.u, name: d.n }, { id: randomUUID(), herkunft: 'pdfeditor', objekt: 'skizzenstrich', art: 'anlegen', objektId: id,
-      werte: { projekt: d.p, ziel: ziel(d), ...st, von: d.u, zeit: new Date().toISOString() } });
+      werte: { projekt: d.p, ziel: ziel(d), ...st.werte, von: d.u, zeit: new Date().toISOString() } });
     e.nachBefehlen();
     return { id };
   });

@@ -22,13 +22,12 @@ import { bildAufPlan, stricheAuf, strichVonDraussen } from './skizzen';
 import { createReadStream, readFileSync, existsSync } from 'node:fs';
 import { netzDatei } from './netz';
 import path from 'node:path';
-import { SYSTEM, tabelle, type Db } from './db';
+import { tabelle, type Db } from './db';
 import { pdfAus, werteAus } from './druck';
-import { Dienstfehler, dateiLesen, ordnerDesProjekts, originalLesen, vorschauAusAblage, type Projektdaten } from './ablage';
-import { dokumentAblegen } from './dokument';
+import { Dienstfehler, ordnerDesProjekts, originalLesen, vorschauAusAblage, type Projektdaten } from './ablage';
 import { formteile, grenzeAus } from '../kern/mehrteilig';
 import { logoDaten } from './buerodatei';
-import { ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
+import { DATEI_GRENZE, heuteGeschickt, type Eingangsstelle } from './partnereingang';
 
 import { datumText as datum, heuteIso } from '../kern/datum';
 import { endungVon as endung } from '../kern/ablageordner';
@@ -52,12 +51,12 @@ async function freigabeZu(db: Db, register: Modulregister, s: string): Promise<G
   return { id: String(z.id), f, projektName: [p.nummer, p.name].filter(Boolean).join(' · '), buero, projektdaten: p };
 }
 
-/** Geöffnet: höchstens stündlich ein Befehl „zuletzt geöffnet“ (im Protokoll vom System). */
-async function geoeffnet(db: Db, register: Modulregister, g: Gefunden, nachBefehlen: () => void): Promise<void> {
+/** Geöffnet: höchstens stündlich ein Eingang „zuletzt geöffnet“ (wird im Bauportal ein Befehl vom System). */
+async function geoeffnet(db: Db, g: Gefunden, eingang: Eingangsstelle): Promise<void> {
   const jetzt = new Date();
   if (g.f.geoeffnet && jetzt.getTime() - new Date(String(g.f.geoeffnet)).getTime() < 3600_000) return;
-  await vorgangAusfuehren(db, register, SYSTEM, [{ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'partner', objekt: 'freigabe', art: 'aendern', objektId: g.id, werte: { geoeffnet: jetzt.toISOString() } }]);
-  nachBefehlen();
+  if ((await db.query("select 1 from kern_partner_eingang where freigabe = $1 and art = 'geoeffnet' and zeit > now() - interval '1 hour'", [g.id])).rows.length) return;
+  await eingang({ art: 'geoeffnet', freigabe: g.id, zeit: jetzt.toISOString() });
 }
 
 /** Die Daten des Bauzeitenplans: fester Stand aus der Freigabe, sonst die genannte (oder die gültige) Version, wie sie jetzt ist. */
@@ -148,10 +147,7 @@ const SCHICKBAR: Record<string, (b: Buffer) => boolean> = {
   // Word und Excel wie bisher im Bauherrenportal: neu ein ZIP-Paket, alt ein OLE-Container
   docx: (b) => b.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04])), xlsx: (b) => b.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04])),
   doc: (b) => b.subarray(0, 8).equals(OLE), xls: (b) => b.subarray(0, 8).equals(OLE) };
-/** Mit Vorschaubild abgelegt (PDF, Bilder) – Word und Excel kommen im Original ohne Vorschau. */
-const MIT_VORSCHAU = new Set(['pdf', 'jpg', 'jpeg', 'png', 'webp']);
-const DATEI_GRENZE = 50 * 1024 * 1024,   // wie bisher im Bauherrenportal je Datei bis 50 MB
-  TEXT_GRENZE = 5000;   // Nachricht wie bisher im Bauherrenportal bis 5000 Zeichen
+const TEXT_GRENZE = 5000;   // Nachricht wie bisher im Bauherrenportal bis 5000 Zeichen
 /** Je Link und Tag höchstens so viele Nachrichten und Dateien – jede wird ein To-do (nie zu viele Meldungen). */
 export const JE_TAG = 20;
 /** Rückmeldung nach dem Abschicken – nur feste Texte (die Kennung steht in der Adresse, ein freier Text ließe sich unterschieben). */
@@ -159,12 +155,6 @@ const MELDUNGEN: Record<string, string> = { gesendet: 'Danke – Ihre Nachricht 
   leer: 'Bitte eine Nachricht eintragen.', ohne: 'Bitte eine Datei wählen.', gross: 'Die Datei ist größer als 50 MB.', art: 'Bitte nur PDF, Bilder (JPG, PNG, WebP) oder Word- und Excel-Dateien schicken.',
   fehler: 'Die Datei ließ sich gerade nicht ablegen – bitte später noch einmal oder per Mail an das Büro.',
   genug: `Heute sind schon ${JE_TAG} Nachrichten und Dateien angekommen – bitte morgen wieder oder per Mail an das Büro.` };
-
-/** Wer den Link angelegt hat (aus dem Protokoll) – an sie gehen Nachrichten und Dateien als To-do. */
-async function ansprechpartner(db: Db, freigabe: string): Promise<string | null> {
-  const id = (await db.query("select benutzer_id from kern_befehl where objekt = 'freigabe' and art = 'anlegen' and objekt_id = $1 order by seq limit 1", [freigabe])).rows[0]?.benutzer_id;
-  return id && id !== SYSTEM.id ? String(id) : null;
-}
 
 /** Unter jeder Partnerseite: an das Büro schreiben und Dateien schicken (wenn der Link es erlaubt), darunter das bisher Geschickte. */
 async function anDasBuero(db: Db, g: Gefunden, s: string, meldung: string): Promise<string> {
@@ -179,7 +169,7 @@ async function anDasBuero(db: Db, g: Gefunden, s: string, meldung: string): Prom
     ${geschickt.length ? `<details><summary>Bisher geschickt (${geschickt.length})</summary><ul>${geschickt.join('')}</ul></details>` : ''}</section>`;
 }
 
-export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; umgebung: string; nachBefehlen: () => void; uiVerzeichnis?: string }): void {
+export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; umgebung: string; eingang: Eingangsstelle; uiVerzeichnis?: string }): void {
   const { db, register } = e;
   // Nachricht und Datei an das Büro: Formulare ohne Skript (die Seite erlaubt keins) – urlencoded bzw. multipart, nur hier
   app.register(async (inner) => {
@@ -192,21 +182,14 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
       if (err.code === 'FST_ERR_CTP_BODY_TOO_LARGE') return zurueck(reply, (req.params as { s: string }).s, 'gross');
       throw err;
     });
-    const heuteSchon = async (g: Gefunden) => Number((await db.query("select count(*)::int as n from o_aufgabe where partner = $1 and faellig = $2", [g.id, heuteIso()])).rows[0].n) >= JE_TAG;
-    const todo = async (g: Gefunden, titel: string, notiz: string) => {
-      const wer = await ansprechpartner(db, g.id);
-      await vorgangAusfuehren(db, register, SYSTEM, [{ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'partner', objekt: 'aufgabe', art: 'anlegen', objektId: randomUUID(), werte: {
-        titel: titel.slice(0, 200), notiz, faellig: heuteIso(), erledigt: false, projekt: String(g.f.projekt), personen: wer, von: null, partner: g.id } }]);
-    };
+    const heuteSchon = async (g: Gefunden) => (await heuteGeschickt(db, g.id)) >= JE_TAG;
     inner.post('/partner/:s/nachricht', async (req, reply) => {
       const s = (req.params as { s: string }).s, g = await freigabeZu(db, register, s);
       if (!g || g.f.nachrichten !== true) return antwort(reply, 404, UNGUELTIG);
       const text = (req.body instanceof URLSearchParams ? req.body.get('text') ?? '' : '').replace(/\r\n/g, '\n').trim().slice(0, TEXT_GRENZE);
       if (!text) return zurueck(reply, s, 'leer');
       if (await heuteSchon(g)) return zurueck(reply, s, 'genug');
-      await todo(g, `Nachricht von ${g.f.name}: ${text.split('\n')[0]!.slice(0, 80)}`, text);
-      e.nachBefehlen();
-      return zurueck(reply, s, 'gesendet');
+      return zurueck(reply, s, (await e.eingang({ art: 'nachricht', freigabe: g.id, text })) ? 'gesendet' : 'fehler');
     });
     inner.post('/partner/:s/datei', async (req, reply) => {
       const s = (req.params as { s: string }).s, g = await freigabeZu(db, register, s);
@@ -218,16 +201,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
       if (await heuteSchon(g)) return zurueck(reply, s, 'genug');
       if (d.daten.length > DATEI_GRENZE) return zurueck(reply, s, 'gross');
       if (!SCHICKBAR[art] || !SCHICKBAR[art]!(d.daten)) return zurueck(reply, s, 'art');
-      try {
-        const vorschau = MIT_VORSCHAU.has(art) ? Buffer.from((await dateiLesen(d.name!, d.daten)).vorschau, 'base64') : Buffer.alloc(0);
-        const r = await dokumentAblegen(db, register, e.umgebung, SYSTEM, { id: randomUUID(), projekt: String(g.f.projekt), art: 'Partnerportal', name: d.name!, unterordner: `Partnerportal/${String(g.f.name)}`,
-          daten: d.daten, vorschau, bezugObjekt: 'freigabe', bezug: g.id, grenze: DATEI_GRENZE });
-        await todo(g, `Datei von ${g.f.name}: ${r.name}`, text ? `${text}\n\nDatei: ${r.name}` : `Datei: ${r.name}`);
-      } catch (err) {
-        req.log.warn({ err }, 'Partnerportal: Datei nicht abgelegt');
-        return zurueck(reply, s, 'fehler');
-      }
-      e.nachBefehlen();
+      if (!(await e.eingang({ art: 'datei', freigabe: g.id, name: d.name!, text }, d.daten))) return zurueck(reply, s, 'fehler');
       return zurueck(reply, s, 'datei');
     });
   });
@@ -264,12 +238,11 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     const q = req.params as { s: string; i: string }, x = await scribbeln(q.s, q.i);
     if (!x) return reply.code(404).send({ fehler: 'Dieser Link gilt nicht (mehr)' });
     // Foto, Stempel, Unterschrift aus dem PDF-Editor einer Partner:in – wie beim Editor des Büros (pdfeditor.ts)
-    const st = await strichVonDraussen(db, (req.body ?? {}) as Record<string, unknown>, SYSTEM.id);
+    const b = (req.body ?? {}) as Record<string, unknown>, st = strichVonDraussen(b);
     if (!st) return reply.code(400).send({ fehler: 'Dieser Strich lässt sich nicht speichern' });
     const id = randomUUID();
-    await vorgangAusfuehren(db, register, SYSTEM, [{ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'partner', objekt: 'skizzenstrich', art: 'anlegen', objektId: id, werte: {
-      projekt: String(x.g.f.projekt), ziel: dateiZiel(x.d.pfad), ...st, von: null, partner: x.g.id, zeit: new Date().toISOString() } }]);
-    e.nachBefehlen();
+    if (!(await e.eingang({ art: 'strich', freigabe: x.g.id, id, werte: { ziel: dateiZiel(x.d.pfad), ...st.werte, zeit: new Date().toISOString() }, ...(st.png ? { png: st.png.toString('base64') } : {}) })))
+      return reply.code(503).send({ fehler: 'Der Strich ließ sich gerade nicht speichern' });
     return { id };
   });
   app.delete('/partner/:s/striche/:i/:id', async (req, reply) => {
@@ -277,8 +250,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     if (!x || !istKennung(q.id)) return reply.code(404).send({ fehler: 'Dieser Link gilt nicht (mehr)' });
     const z = (await db.query('select partner from o_skizzenstrich where id = $1 and not geloescht', [q.id])).rows[0];
     if (!z || z.partner !== x.g.id) return reply.code(403).send({ fehler: 'Nur eigene Striche lassen sich löschen' });
-    await vorgangAusfuehren(db, register, SYSTEM, [{ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'partner', objekt: 'skizzenstrich', art: 'loeschen', objektId: q.id }]);
-    e.nachBefehlen();
+    if (!(await e.eingang({ art: 'strich_weg', freigabe: x.g.id, id: q.id }))) return reply.code(503).send({ fehler: 'Der Strich ließ sich gerade nicht löschen' });
     return { ok: true };
   });
   // Für den PDF-Editor (Knopf „Im PDF-Editor öffnen“): wo Plan, Striche und Bilder liegen – dieselben Adressen wie oben
@@ -305,7 +277,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
   app.get('/partner/:s', async (req, reply) => {
     const g = await freigabeZu(db, register, (req.params as { s: string }).s);
     if (!g) return antwort(reply, 404, UNGUELTIG);
-    await geoeffnet(db, register, g, e.nachBefehlen);
+    await geoeffnet(db, g, e.eingang);
     const logo = await logoDaten(db), s = sicher((req.params as { s: string }).s);
     const buero = await anDasBuero(db, g, s, String((req.query as { m?: string }).m ?? ''));
     const kopf = `<header>${logo ? `<img src="${sicher(logo)}" alt="">` : ''}<div><b>${sicher(g.buero)}</b><small>${sicher(g.projektName)}${g.f.gueltig_bis ? ` · gültig bis ${datum(String(g.f.gueltig_bis))}` : ''}</small></div></header>`;
