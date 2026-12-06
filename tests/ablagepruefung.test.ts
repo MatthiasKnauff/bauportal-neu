@@ -41,6 +41,9 @@ test('Ablage aufräumen: alle Arten von Funden', () => {
   assert.equal(a.funde.ohne_nr[0]!.text, 'vermutlich A300 Muster Wohnhaus');
   assert.equal(a.funde.alt[0]!.titel, 'Bericht_old1.pdf');
   assert.deepEqual(a.funde.leer.map((f) => f.zeilen[0]!.pfad), ['A100 Haus/Leer', 'A100 Haus/Pläne', 'A100 Haus/Unterlagen/Unterlagen'], 'nur der oberste leere („Tiefer“ nicht), Ordner der Vorlage („9. Abrechnung“) nicht');
+  const mitOrdner = auswerten({ dateien, ordner, summen, vorlage: [], projekte: [{ nummer: 'B1', name: 'Anderes', ordner: 'A999 Alt' }] });
+  assert.ok(!mitOrdner.funde.verwaist.some((f) => f.titel === 'A999 Alt'), 'am Projekt eingetragener Ordner ist nicht verwaist');
+  assert.ok(!mitOrdner.funde.verwaist.some((f) => /B1/.test(f.titel)), 'Projekt mit eingetragenem Ordner hat einen');
   const nur = auswerten({ dateien, ordner, summen, vorlage: [], projekte: [], nurEiner: true });
   assert.equal(nur.anzahl.verwaist + nur.anzahl.ohne_nr, 0, 'nur ein Projekt: keine Aussagen über die erste Ebene');
 });

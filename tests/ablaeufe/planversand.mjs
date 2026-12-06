@@ -85,7 +85,7 @@ await a.locator('.pl-wahl').getByRole('button', { name: 'Versenden …' }).click
 const d = a.getByRole('dialog', { name: /Pläne versenden/ }); await d.waitFor();
 const an = d.locator('.mail-an');
 ok(await an.getByLabel(/Elektro Blitz/).isChecked() && !(await an.getByLabel(/Rohbau Stein/).isChecked()), 'Elektrofirma vorgewählt (passendes Gewerk), Rohbau nicht');
-const text = await d.getByLabel('Text').inputValue();
+const text = await d.getByLabel('Text', { exact: true }).inputValue();
 ok(/A526 ELT 5\.1\.1\.3 Elektro OG\.pdf/.test(text) && !/\{planliste\}/.test(text), 'Planliste steht im Text');
 await d.getByRole('button', { name: /In den Postausgang/ }).click(); await a.waitForTimeout(800);
 S = await snap();
@@ -114,7 +114,7 @@ await po.getByLabel('Sätze').fill('2'); await po.getByRole('radio', { name: 'Sc
 ok(await po.getByLabel('Adresse der Baustelle').count() === 1, 'Plotauftrag: Adresse nur bei Lieferung an die Baustelle');
 await po.getByLabel('Adresse der Baustelle').fill('Musterweg 1'); await a.screenshot({ path: '/tmp/pruef/plotoptionen.png' }); await po.getByRole('button', { name: 'Weiter zur Mail' }).click(); await a.waitForTimeout(500);
 const pd = a.getByRole('dialog', { name: /Plotauftrag/ }); await pd.waitFor();
-ok(await pd.locator('.mail-an').getByLabel(/Plotshop Essen/).isChecked() && /Ausführung: 2 Sätze, schwarz-weiß und gefaltet\./.test(await pd.getByLabel('Text').inputValue()) && /an die Baustelle \(Musterweg 1\)/.test(await pd.getByLabel('Text').inputValue()), 'Plotauftrag: Plotdienst vorgewählt, gewählte Ausführung im Text');
+ok(await pd.locator('.mail-an').getByLabel(/Plotshop Essen/).isChecked() && /Ausführung: 2 Sätze, schwarz-weiß und gefaltet\./.test(await pd.getByLabel('Text', { exact: true }).inputValue()) && /an die Baustelle \(Musterweg 1\)/.test(await pd.getByLabel('Text', { exact: true }).inputValue()), 'Plotauftrag: Plotdienst vorgewählt, gewählte Ausführung im Text');
 await a.screenshot({ path: '/tmp/pruef/plotauftrag.png' });
 await pd.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300);
 { const x = a.getByRole('dialog').filter({ hasText: 'verwerfen' }); if (await x.count()) await x.getByRole('button', { name: /Verwerfen/ }).click(); }

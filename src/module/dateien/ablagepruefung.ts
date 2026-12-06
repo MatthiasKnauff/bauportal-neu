@@ -78,8 +78,8 @@ export interface Pruefdaten {
   ordner: string[];
   /** Prüfsumme je Pfad (nur für Dateien gleicher Größe) */
   summen: Map<string, string>;
-  /** Projekte des Bauportals: Nummer, Name, archiviert */
-  projekte: { nummer: string; name: string; archiviert?: boolean }[];
+  /** Projekte des Bauportals: Nummer, Name, archiviert, der eingetragene Ordner (falls einer gewählt ist) */
+  projekte: { nummer: string; name: string; archiviert?: boolean; ordner?: string }[];
   /** Namen der Ordner in der Projektvorlage – leer sind die gewollt */
   vorlage: string[];
   /** nur ein Projektordner untersucht: keine Aussagen über die erste Ebene (verwaist, ohne Nummer) */
@@ -144,7 +144,9 @@ export function auswerten(q: Pruefdaten): Auswertung {
   if (!q.nurEiner) {
     const codes = new Set(q.projekte.map((p) => haupt(p.nummer)).filter(Boolean));
     const oben = ordner.filter((o) => !o.includes('/')).sort((a, b) => a.localeCompare(b, 'de'));
+    const eingetragen = new Set(q.projekte.map((p) => (p.ordner ?? '').split('/')[0]!).filter(Boolean));   // am Projekt gewählter Ordner gehört dazu
     for (const o of oben) {
+      if (eingetragen.has(o)) continue;
       const k = haupt(o);
       if (k && !codes.has(k)) fund('verwaist', o, 'Projektordner ohne Projekt im Bauportal', [ordnerzeile(o)]);
       else if (!k) {
@@ -155,7 +157,7 @@ export function auswerten(q: Pruefdaten): Auswertung {
     const da = new Set(oben.map(haupt));
     for (const p of q.projekte) {
       const k = haupt(p.nummer);
-      if (k && !p.archiviert && !da.has(k)) fund('verwaist', [p.nummer, p.name].filter(Boolean).join(' '), 'Projekt im Bauportal ohne Ordner auf dem Dateiserver', [{ pfad: [p.nummer, p.name].filter(Boolean).join(' '), groesse: 0, geaendert: '', hinweis: 'Ordner fehlt' }]);
+      if (k && !p.archiviert && !da.has(k) && !p.ordner) fund('verwaist', [p.nummer, p.name].filter(Boolean).join(' '), 'Projekt im Bauportal ohne Ordner auf dem Dateiserver', [{ pfad: [p.nummer, p.name].filter(Boolean).join(' '), groesse: 0, geaendert: '', hinweis: 'Ordner fehlt' }]);
     }
   }
 
