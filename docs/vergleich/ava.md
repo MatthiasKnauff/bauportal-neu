@@ -22,7 +22,7 @@ Zeichen:
 | R4 | Kennzahlen in der Menüleiste: Schätzung, bestes Angebot, Auftrag, Nachträge beauftragt, Leistungsstand, abgerechnet. Je Bereich passend, Reihenfolge ziehbar. | ✓ | Baustein „Kennzahl“ in der Menüleiste |
 | R5 | Volltextsuche links oben mit Bereich „dieses LV · Projekt · alle Projekte“. Sie durchsucht Kurz- und Langtext, OZ, Titel, Nachträge, Bieter:innen, Aufmaß, Rechnungen und Türliste. | ✓ (27.11.: links oben in allen Ansichten der Ausschreibung, Bereich „dieses LV · Projekt · alle Projekte“; Treffer bei Positionen, Firmen und Türliste, der LV-Baum blendet aus – Entscheidung Matthias; Aufmaß/Rechnungen fehlen noch) | Suchfeld links mit den drei Bereichen |
 | R6 | Rechte Seite mit Reitern je Bereich: LV (Details, Baudaten, Bauteile, Planung, Baukasten, Fragen & Antworten), Aufträge (Position, Auftrag), Aufmaß/Rechnungen (PDF, Dokument, Abzüge) | ◐ (Details · Dokument · Baudaten · Bauteile · Planung; Baukasten und Fragen & Antworten später, 01.12.) | Reiter über den Baustein Detailkarte (kartenReiter) |
-| R7 | Datei: Import · Export · Drucken und Löschen je Bereich (immer an derselben Stelle) | ◐ | Gruppe „Datei“ je Bereich |
+| R7 | Datei: Import · Export · Drucken und Löschen je Bereich (immer an derselben Stelle) | ✓ (06.12. nachgeprüft: Gruppe „Datei“ rechts in der Menüleiste – Import, Export, Drucken je Bereich) | Gruppe „Datei“ je Bereich |
 | R8 | Ablagefeld „Datei ablegen“ mit Zolli | ⊘ | Gestrichen (Entscheidung 26.11.) |
 | R9 | Eingangsordner (Scans vom Kopierer) | ✓ (06.12. nachgeprüft: Eingangsordner beim Ablegen von Dokumenten) | Später mit der Rechnungsprüfung |
 | R10 | Versionen der AVA (Startversion …) | ⊘ | Entscheidung 36: Die AVA folgt der Abfolge |
