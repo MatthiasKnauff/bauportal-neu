@@ -60,12 +60,13 @@ ok(g.umbenannt.some((x) => x.von === 'Pläne/Schnitt.pdf' && x.nach === 'Neu/Sch
 S = await snap();
 ok(S.dokument.find((x) => x.id === dok)?.werte.pfad === 'Neu/Schnitt 2026.pdf', 'der Eintrag folgt der Datei');
 // am Portal vorbei geändert
-fs.writeFileSync(`${wurzel}/Pläne/Grundriss.pdf`, 'grundriss-inhalt-5678'); await new Promise((f) => setTimeout(f, 1100));
+fs.writeFileSync(`${wurzel}/Pläne/Grundriss.pdf`, 'grundriss-inhalt-56789');   // andere Größe: erkannt ohne auf die Änderungszeit des Dateiservers (Sekunden) zu warten
 g = await ab(); u = await (await a.request.get(`${B}/api/datei/uebersicht?projekt=${pr.id}`)).json();
 ok(u.geaendert.some((x) => x.pfad === 'Pläne/Grundriss.pdf') && !u.doppelt.some((x) => x.dateien.some((y) => y.pfad === 'Pläne/Grundriss.pdf')), 'geändert am Portal vorbei gemeldet, nicht mehr doppelt');
 // die Ansicht
 await a.goto(B + '/?app=dateien&ansicht=doppelt'); await a.locator('.platz-mitte').first().waitFor({ timeout: 30000 }); await a.waitForTimeout(800);
 if (!(await a.locator('.dd').count())) { await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click(); await a.waitForTimeout(1200); }
+await a.locator('.dd .dd-zeile', { hasText: 'Grundriss.pdf' }).waitFor({ timeout: 10000 }).catch(() => undefined);
 ok(/Am Portal vorbei geändert/.test(await a.locator('.dd').innerText()) && await a.locator('.dd-zeile', { hasText: 'Grundriss.pdf' }).count() === 1, 'Ansicht „Doppelte Dateien“ zeigt die Listen');
 await a.locator('.dd-zeile', { hasText: 'Grundriss.pdf' }).getByRole('button', { name: 'Gesehen' }).click(); await a.waitForTimeout(500);
 ok(await a.locator('.dd-zeile').count() === 0, '„Gesehen“ nimmt sie aus der Liste');
