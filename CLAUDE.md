@@ -11,6 +11,7 @@ Diese Datei gilt für jede Sitzung und jedes Werkzeug, das an diesem Code arbeit
 - **Bedienregeln:** OK speichert und schließt, Abbrechen verwirft mit Rückfrage, links Abbrechen/rechts Hauptknopf · Dialoge nur über Knöpfe schließen · keine Systemdialoge (eigene Auswahl statt nativer Listen) · Kontextmenü höchstens 9 Punkte (27.11.2026, vorher 6) · kein horizontaler Scrollbalken in der Standardbreite (Ausnahme 27.11.2026: Tabellen mit einer Spalte je Bieter:in, z. B. Preisspiegel – die LV-Spalten bleiben dabei links stehen) · Spaltenauswahl und -reihenfolge in allen Tabellen · Dinge direkt verschiebbar ohne Bearbeiten-Modus · Warte-Hinweis ab 1,5 s · Elemente springen beim Eintragen nicht.
 - **Geschwindigkeit:** höchstens 50 ms je Klick – als Grenze in den Tests.
 - **Nie zu viele Meldungen:** Erinnerungen und Systemmails laufen über die eine zentrale Stelle, gebündelt und zurückhaltend voreingestellt.
+- **Keine Mail ohne Blick aus dem Büro** (06.12.2026): Das Bauportal verschickt nie selbst eine Mail, die nicht vorher eine Büromitarbeiter:in gesehen hat. Gilt für alles.
 - **Datenschutz zuerst:** Alles, was an eine KI geht, läuft über den KI-Ausgang (Anonymisierung, Protokoll, Kostendeckel). KI schlägt vor, der Mensch bestätigt.
 - **Dateiablage:** Originale bleiben im Dateisystem, in der Datenbank höchstens Vorschaubilder. Der Testserver darf die Ablage nur lesen.
 - **Mocks/Entwürfe hell**; offene Entscheidungen rot, entschiedene grün.
