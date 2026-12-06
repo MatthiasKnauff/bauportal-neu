@@ -91,7 +91,7 @@ Zeichen:
 | # | Bisher | Neu | Plan |
 |---|---|---|---|
 | A1 | Aufträge als Baum über alle LVs. Spalten: Bezeichnung, Menge, EH, Art, KG, EP Auftrag, EP Schätz., GP, Prognose, abgerechnet. Sortieren je Ebene, Spaltenwahl. | ✓ | Baum wie im LV |
-| A2 | Nachtrag: Gliederungspunkt/Position, Eingabezeile wie Excel (auch aus der Zwischenablage), Nachtragsangebot einlesen, aus Position ableiten (Mehrmenge / geänderte Leistung), ans Ende/an OZ, verschieben | ◐ (Gliederung, Position, Mehrmenge aus dem Aufmaß) | |
+| A2 | Nachtrag: Gliederungspunkt/Position, Eingabezeile wie Excel (auch aus der Zwischenablage), Nachtragsangebot einlesen, aus Position ableiten (Mehrmenge / geänderte Leistung), ans Ende/an OZ, verschieben | ✓ (06.12. nachgeprüft: Nachtragsangebot einlesen – X84/X86, Excel/CSV; Zwischenablage Strg+C/X/V; Mehrmenge aus dem Aufmaß) | |
 | A3 | Stände des Nachtrags (angemeldet · angeboten · geprüft · beauftragt · abgelehnt), Nachtragsakte mit Prüfablauf (je Projekt oder ab Auftragssumme) | ✓ (06.12. nachgeprüft: Stände und Nachtragsakte mit Prüfablauf und Fristen) | Stände; Prüfablauf später |
 | A4 | Auftrag ohne LV („Zettelwirtschaft“: Firma, Summe, KG) | ✓ (27.11.) | |
 | A5 | Vertrag: Bauvertrag, Auftragsschreiben, Vergabe aufheben | ✓ (27.11.: Auftragsschreiben als zweiter Ausdruck desselben Vertrags – Brief mit Anrede, Abschnitten ohne §, Bitte um Bestätigung) | Auftragsschreiben |
