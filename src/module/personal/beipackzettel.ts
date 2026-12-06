@@ -13,6 +13,7 @@ export const PERSONAL_EINSTELLUNG_ID = '00000000-0000-4000-8000-0000000a5e11';
 export const personalEinstellung: ObjektModell = {
   name: 'personal_einstellung', titel: 'Einstellungen Personal', titelMehrzahl: 'Einstellungen Personal', anzeigeFeld: 'ag_pct', einzeln: PERSONAL_EINSTELLUNG_ID, rechte: NUR_BUEROLEITUNG,
   felder: [
+    { name: 'gehalt_feld', titel: 'Gehalt als Feld in den Daten (sehen nur, wer Personal pflegt) – sonst nur als Dokument in der Akte', art: 'ja_nein', gruppe: 'Gehalt' },
     { name: 'ag_pct', titel: 'Arbeitgeberanteil (Sozialversicherung, Umlagen …) in % (leer: 21)', art: 'zahl', gruppe: 'Kostensatz aus dem Gehalt' },
     { name: 'ausfall_pct', titel: 'Ausfall (Krankheit, Fortbildung, Büroarbeit ohne Projekt) in % (leer: 5)', art: 'zahl', gruppe: 'Kostensatz aus dem Gehalt' },
     { name: 'feiertage', titel: 'Feiertage im Jahr (leer: 10)', art: 'zahl', gruppe: 'Kostensatz aus dem Gehalt' },
@@ -47,8 +48,9 @@ export const personalPerson: ObjektModell = {
     { name: 'tel_privat', titel: 'Telefon privat', art: 'telefon', gruppe: 'Person' },
     { name: 'mail_privat', titel: 'E-Mail privat', art: 'email', gruppe: 'Person' },
     { name: 'notfall', titel: 'Notfallkontakt', art: 'text', gruppe: 'Person', kartenBreite: 6 },
-    { name: 'gehalt', titel: 'Gehalt (brutto/Monat, €)', art: 'zahl', gruppe: 'Vergütung' },
-    { name: 'gehalt_ab', titel: 'Gehalt gültig ab', art: 'datum', gruppe: 'Vergütung' },
+    // wie bisher nur mit dem Schalter „Gehalt als Feld“ (Einstellungen Personal) – sonst liegt das Gehalt als Dokument in der Akte
+    { name: 'gehalt', titel: 'Gehalt (brutto/Monat, €)', art: 'zahl', gruppe: 'Vergütung', nurMit: 'gehalt_feld' },
+    { name: 'gehalt_ab', titel: 'Gehalt gültig ab', art: 'datum', gruppe: 'Vergütung', nurMit: 'gehalt_feld' },
     { name: 'steuerklasse', titel: 'Steuerklasse', art: 'text', gruppe: 'Vergütung', kartenBreite: 2 },
     { name: 'krankenkasse', titel: 'Krankenkasse', art: 'text', gruppe: 'Vergütung' },
     { name: 'kontoinhaber', titel: 'Kontoinhaber:in', art: 'text', gruppe: 'Vergütung' },

@@ -3,9 +3,10 @@
 import { datumText } from '../kern/datum';
 import { For, Show, createResource, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
-import { GEHEIM } from '../module/personal/beipackzettel';
+import { GEHEIM, PERSONAL_EINSTELLUNG_ID } from '../module/personal/beipackzettel';
+import { merkmalSetzen } from '../kern/modell';
 import type { Anpassung } from './baukasten/anpassung';
-import { lebende } from './unterbau/abgleich';
+import { lebende, sicht } from './unterbau/abgleich';
 import { darf, ruf } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { Antraege, Team } from './zeiten';
@@ -13,6 +14,9 @@ import { AlleDateien } from './dateien';
 import { Rahmen } from './baukasten/rahmen';
 import { appOeffnen } from './sprung';
 import { Mittetext } from './baukasten/leereseite';
+
+// Gehalt als Feld (wie bisher nur mit dem Schalter in Verwaltung → Apps → Personal) – Felder mit nurMit „gehalt_feld“
+merkmalSetzen('gehalt_feld', () => sicht.personal_einstellung?.[PERSONAL_EINSTELLUNG_ID]?.werte.gehalt_feld === true);
 
 // welche Akte die Ansicht „Personalakte“ zeigt – gesetzt aus der Karte der Person
 const [akteFuer, setAkteFuer] = createSignal<{ benutzer: string; name: string } | null>(null);

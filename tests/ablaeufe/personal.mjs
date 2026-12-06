@@ -56,6 +56,11 @@ ok(/Offen/.test(await a.locator('.platz-mitte').innerText()), 'Überblick → Ur
 { let zp = (await S()).zeit_person.find((x) => !x.geloescht && x.werte.benutzer === mk.id);
   if (!zp) { await bef([{ objekt: 'zeit_person', art: 'anlegen', objektId: crypto.randomUUID(), werte: { benutzer: mk.id, soll_woche: 40, tage: '0,1,2,3,4', urlaub: 30 } }]); }
   else await bef([{ objekt: 'zeit_person', art: 'aendern', objektId: zp.id, werte: { soll_woche: 40, tage: '0,1,2,3,4', urlaub: 30 } }]);
+  ok(/Gehalt als Feld/.test((await (await bef([{ objekt: 'personal_person', art: 'aendern', objektId: pid, werte: { gehalt: 3800 } }])).json()).ergebnis?.[0]?.fehler ?? ''), 'ohne „Gehalt als Feld“: kein Gehalt (wie bisher, Dokument in der Akte)');
+  await a.goto(B + '/?app=personal&ansicht=personen'); await a.waitForTimeout(1200); await a.locator('.platz-mitte tbody tr:not([aria-hidden])').first().click(); await a.waitForTimeout(600);
+  ok(!(await a.locator('.platz-rechts').getByLabel('Gehalt (brutto/Monat, €)').count()), 'ohne Schalter kein Feld Gehalt in der Karte');
+  await bef([{ objekt: 'personal_einstellung', art: 'aendern', objektId: '00000000-0000-4000-8000-0000000a5e11', werte: { gehalt_feld: true } }]); await a.waitForTimeout(1200);
+  ok(await a.locator('.platz-rechts').getByLabel('Gehalt (brutto/Monat, €)').count() === 1, 'mit Schalter: Feld Gehalt in der Karte');
   await bef([{ objekt: 'personal_person', art: 'aendern', objektId: pid, werte: { gehalt: 3800 } }]);
   zp = (await S()).zeit_person.find((x) => !x.geloescht && x.werte.benutzer === mk.id);
   ok(Number(zp?.werte.satz) === 33, `Gehalt 3800 €, 40 h, 30 Tage Urlaub → Stundensatz 33,00 € (${zp?.werte.satz})`);
