@@ -3,7 +3,7 @@
 # Die Datenbank ist nur für die App erreichbar (kein Port nach außen).
 services:
   app:
-    image: ghcr.io/matthiasknauff/bauportal-neu:v0.1.107
+    image: ghcr.io/matthiasknauff/bauportal-neu:v0.1.108
     container_name: bauportal
     restart: unless-stopped
     depends_on:
@@ -29,7 +29,7 @@ services:
 
   # Dateidienst: spricht mit dem Dateiserver. Nur für die App erreichbar (kein Port nach außen), merkt sich nichts.
   dateidienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-dateidienst:v0.1.107
+    image: ghcr.io/matthiasknauff/bauportal-neu-dateidienst:v0.1.108
     container_name: bauportal-dateidienst
     restart: unless-stopped
     environment:
@@ -76,7 +76,24 @@ services:
         # pg_dump dieses Containers (gleiche Fassung wie der Server) ins Daten-Volume, Ordner „sicherung“ – die App liest ihn unter
         # /data/sicherung (Verwaltung → Datensicherung). Je Art bleiben die letzten 30.
         S=/daten/sicherung; mkdir -p $$S; chmod 777 $$S
+        # Zurückspielen (wie bisher aus der Verwaltung): die App legt den Namen in .zurueck – vorher eine Sicherung „vor“, dann pg_restore
+        # in einem Zug, danach eine neue Kennung der Datenbank (jedes Gerät lädt neu); Ergebnis in .zurueck-ok bzw. .zurueck-fehler.
         (while sleep 60; do
+          if [ -e $$S/.zurueck ]; then
+            z=$$(cat $$S/.zurueck); v=$$S/bauportal-$$(date +%Y%m%d-%H%M%S)-vor.dump
+            if ! echo "$$z" | grep -Eq '^bauportal-[0-9]{8}-[0-9]{6}-(auto|manuell|vor)\.dump$$' || [ ! -f "$$S/$$z" ]; then echo "Die Sicherung $$z gibt es nicht" > $$S/.zurueck-fehler
+            elif ! pg_restore --list "$$S/$$z" >/dev/null 2>$$S/.zurueck-fehler; then echo "Die Sicherung $$z ist beschädigt: $$(head -c 300 $$S/.zurueck-fehler)" > $$S/.zurueck-fehler
+            elif ! pg_dump -U bauportal -d bauportal -Fc -f $$v.part 2>$$S/.zurueck-fehler; then rm -f $$v.part; echo "Die Sicherung vor dem Zurückspielen ging nicht: $$(head -c 300 $$S/.zurueck-fehler)" > $$S/.zurueck-fehler
+            else mv $$v.part $$v; chmod 644 $$v
+              if pg_restore --clean --if-exists --no-owner --single-transaction -U bauportal -d bauportal "$$S/$$z" 2>$$S/.zurueck-fehler \
+                && psql -U bauportal -d bauportal -qc "update kern_meta set wert = gen_random_uuid()::text where schluessel = 'kennung'" 2>>$$S/.zurueck-fehler; then
+                rm -f $$S/.zurueck-fehler; echo "$$z" > $$S/.zurueck-ok; chmod 644 $$S/.zurueck-ok
+              else echo "Zurückspielen fehlgeschlagen: $$(head -c 300 $$S/.zurueck-fehler)" > $$S/.zurueck-fehler; fi
+            fi
+            chmod 644 $$S/.zurueck-fehler 2>/dev/null; rm -f $$S/.zurueck
+            ls -1 $$S/bauportal-*-vor.dump 2>/dev/null | sort -r | tail -n +11 | xargs -r rm -f
+            continue
+          fi
           art=""; [ -e $$S/.jetzt ] && art=manuell
           if [ -z "$$art" ] && [ "$$(date +%H%M)" -ge 230 ] && ! ls $$S/bauportal-$$(date +%Y%m%d)-*-auto.dump >/dev/null 2>&1; then art=auto; fi
           [ -z "$$art" ] && continue
@@ -104,7 +121,7 @@ services:
 
   # IFC-Dienst: liest IFC-Dateien für das Gebäudemodell. Nur für die App erreichbar, merkt sich nichts.
   ifcdienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-ifcdienst:v0.1.107
+    image: ghcr.io/matthiasknauff/bauportal-neu-ifcdienst:v0.1.108
     container_name: bauportal-ifcdienst
     restart: unless-stopped
     environment:
@@ -113,7 +130,7 @@ services:
 
   # Druckdienst: macht aus der fertigen Seite das PDF (Chromium ohne Fenster). Nur für die App erreichbar, merkt sich nichts.
   druckdienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-druckdienst:v0.1.107
+    image: ghcr.io/matthiasknauff/bauportal-neu-druckdienst:v0.1.108
     container_name: bauportal-druckdienst
     restart: unless-stopped
     environment:
@@ -123,7 +140,7 @@ services:
   # KI-Ausgang: die eine Stelle, die mit einer KI spricht (Ollama im Büro oder Anbieter außerhalb). Nur für die App
   # erreichbar, merkt sich nichts. Ohne eingerichtete KI-Anbindung (Verwaltung → KI) geht hier nichts hinaus.
   kidienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-kidienst:v0.1.107
+    image: ghcr.io/matthiasknauff/bauportal-neu-kidienst:v0.1.108
     container_name: bauportal-kidienst
     restart: unless-stopped
     environment:
