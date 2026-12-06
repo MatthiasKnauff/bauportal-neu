@@ -130,15 +130,22 @@ async function dateiDer(db: Db, register: Modulregister, s: string, i: string) {
 }
 
 /** Was eine Partner:in schicken darf (je Link eingeschaltet) – Dateien wie bisher nur PDF und Bilder. */
+const OLE = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
 const SCHICKBAR: Record<string, (b: Buffer) => boolean> = {
   pdf: (b) => b.subarray(0, 5).toString('latin1') === '%PDF-', jpg: (b) => b[0] === 0xff && b[1] === 0xd8, jpeg: (b) => b[0] === 0xff && b[1] === 0xd8,
-  png: (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) };
+  png: (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
+  webp: (b) => b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP',
+  // Word und Excel wie bisher im Bauherrenportal: neu ein ZIP-Paket, alt ein OLE-Container
+  docx: (b) => b.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04])), xlsx: (b) => b.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04])),
+  doc: (b) => b.subarray(0, 8).equals(OLE), xls: (b) => b.subarray(0, 8).equals(OLE) };
+/** Mit Vorschaubild abgelegt (PDF, Bilder) – Word und Excel kommen im Original ohne Vorschau. */
+const MIT_VORSCHAU = new Set(['pdf', 'jpg', 'jpeg', 'png', 'webp']);
 const DATEI_GRENZE = 40 * 1024 * 1024, TEXT_GRENZE = 4000;
 /** Je Link und Tag höchstens so viele Nachrichten und Dateien – jede wird ein To-do (nie zu viele Meldungen). */
 export const JE_TAG = 20;
 /** Rückmeldung nach dem Abschicken – nur feste Texte (die Kennung steht in der Adresse, ein freier Text ließe sich unterschieben). */
 const MELDUNGEN: Record<string, string> = { gesendet: 'Danke – Ihre Nachricht ist beim Büro angekommen.', datei: 'Danke – Ihre Datei ist beim Büro angekommen.',
-  leer: 'Bitte eine Nachricht eintragen.', ohne: 'Bitte eine Datei wählen.', gross: 'Die Datei ist größer als 40 MB.', art: 'Bitte nur PDF, JPG oder PNG schicken.',
+  leer: 'Bitte eine Nachricht eintragen.', ohne: 'Bitte eine Datei wählen.', gross: 'Die Datei ist größer als 40 MB.', art: 'Bitte nur PDF, Bilder (JPG, PNG, WebP) oder Word- und Excel-Dateien schicken.',
   fehler: 'Die Datei ließ sich gerade nicht ablegen – bitte später noch einmal oder per Mail an das Büro.',
   genug: `Heute sind schon ${JE_TAG} Nachrichten und Dateien angekommen – bitte morgen wieder oder per Mail an das Büro.` };
 
@@ -157,7 +164,7 @@ async function anDasBuero(db: Db, g: Gefunden, s: string, meldung: string): Prom
   const t = MELDUNGEN[meldung], m = t ? `<p class="${meldung === 'gesendet' || meldung === 'datei' ? 'ok' : 'fehler'}">${t}</p>` : '';
   return `<section class="buero" id="buero"><h2>An das Büro</h2>${m}
     ${g.f.nachrichten === true ? `<form method="post" action="/partner/${s}/nachricht"><label for="pn-text">Nachricht</label><textarea id="pn-text" name="text" maxlength="${TEXT_GRENZE}" required></textarea><button type="submit">Nachricht senden</button></form>` : ''}
-    ${g.f.hochladen === true ? `<form method="post" action="/partner/${s}/datei" enctype="multipart/form-data"><label for="pn-datei">Datei wählen (PDF, JPG oder PNG, bis 40 MB)</label><input id="pn-datei" type="file" name="datei" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required><input type="text" name="text" maxlength="300" placeholder="Worum geht es? (freiwillig)" aria-label="Worum geht es?"><button type="submit">Datei schicken</button></form>` : ''}
+    ${g.f.hochladen === true ? `<form method="post" action="/partner/${s}/datei" enctype="multipart/form-data"><label for="pn-datei">Datei wählen (PDF, Bild, Word oder Excel, bis 40 MB)</label><input id="pn-datei" type="file" name="datei" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx" required><input type="text" name="text" maxlength="300" placeholder="Worum geht es? (freiwillig)" aria-label="Worum geht es?"><button type="submit">Datei schicken</button></form>` : ''}
     ${geschickt.length ? `<details><summary>Bisher geschickt (${geschickt.length})</summary><ul>${geschickt.join('')}</ul></details>` : ''}</section>`;
 }
 
@@ -198,7 +205,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
       if (d.daten.length > DATEI_GRENZE) return zurueck(reply, s, 'gross');
       if (!SCHICKBAR[art] || !SCHICKBAR[art]!(d.daten)) return zurueck(reply, s, 'art');
       try {
-        const vorschau = Buffer.from((await dateiLesen(d.name!, d.daten)).vorschau, 'base64');
+        const vorschau = MIT_VORSCHAU.has(art) ? Buffer.from((await dateiLesen(d.name!, d.daten)).vorschau, 'base64') : Buffer.alloc(0);
         const r = await dokumentAblegen(db, register, e.umgebung, SYSTEM, { id: randomUUID(), projekt: String(g.f.projekt), art: 'Partnerportal', name: d.name!, unterordner: `Partnerportal/${String(g.f.name)}`,
           daten: d.daten, vorschau, bezugObjekt: 'freigabe', bezug: g.id });
         await todo(g, `Datei von ${g.f.name}: ${r.name}`, text ? `${text}\n\nDatei: ${r.name}` : `Datei: ${r.name}`);

@@ -94,7 +94,7 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
               <FeldEingabe feld={{ name: 'bis', titel: 'Gültig bis', art: 'datum', datumVorschlaege: [{ titel: '1 Monat', monate: 1 }, { titel: '3 Monate', monate: 3 }, { titel: '6 Monate', monate: 6 }] }}
                 wert={bis()} onWert={(w) => setBis(w ? String(w) : '')} />
               <FeldEingabe feld={{ name: 'nachrichten', titel: 'Darf Nachrichten an das Büro schreiben', art: 'ja_nein' }} wert={nachrichten()} onWert={(w) => setNachrichten(!!w)} />
-              <FeldEingabe feld={{ name: 'hochladen', titel: 'Darf Dateien schicken (PDF, Fotos)', art: 'ja_nein' }} wert={hochladen()} onWert={(w) => setHochladen(!!w)} />
+              <FeldEingabe feld={{ name: 'hochladen', titel: 'Darf Dateien schicken (PDF, Fotos, Word, Excel)', art: 'ja_nein' }} wert={hochladen()} onWert={(w) => setHochladen(!!w)} />
               <Show when={plan}>{(pl) => <>
                 <FeldEingabe feld={{ name: 'art', titel: 'Stand', art: 'auswahl', optionen: [{ wert: 'mitlaufend', titel: 'mitlaufend' }, { wert: 'fest', titel: 'fester Stand' }] }}
                   wert={art()} onWert={(w) => setArt(w === 'fest' ? 'fest' : 'mitlaufend')} />
