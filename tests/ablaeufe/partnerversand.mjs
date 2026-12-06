@@ -25,7 +25,7 @@ ok(/direkt online abgeben/.test(text) && text.includes('{link}') && text.include
 await d.getByRole('button', { name: /In den Postausgang/ }).click(); await a.waitForTimeout(1200);
 const s1 = await S();
 const fr = s1.freigabe.filter((x) => !x.geloescht && x.werte.inhalt === 'angebot' && ang.some((g) => g.id === x.werte.ziel));
-ok(fr.length === ang.length && fr.every((x) => x.werte.gueltig_bis === '2099-12-10' && x.werte.nachrichten === true), `je Firma eine Freigabe „angebot“ (${fr.length}/${ang.length}), gültig bis zur Abgabe`);
+ok(fr.length === ang.length && fr.every((x) => x.werte.gueltig_bis === '2099-12-10'), `je Firma eine Freigabe „angebot“ (${fr.length}/${ang.length}), gültig bis zur Abgabe`);
 const mails = s1.nachricht.filter((x) => /Angebotsanfrage/.test(String(x.werte.betreff ?? '')) && /@beispiel\.de/.test(String(x.werte.an ?? '')));
 ok(mails.length === ang.length && mails.every((m) => fr.some((f) => String(m.werte.text).includes(`/partner/${f.werte.schluessel}`))), 'jede Mail mit dem eigenen Link');
 const g = await (await br.newContext()).newPage();

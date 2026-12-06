@@ -3,7 +3,6 @@
 // Die Dateien bleiben auf dem Dateiserver und werden nicht ins Gerät geholt – diese Ansicht braucht Verbindung.
 import { alleDateienLaden, type Gelistet } from './alledateien';
 import { ProjektFehlt } from './projektwahl';
-import { freigeben } from './freigaben';
 import { DETAILS_ALLEIN, FensterKnopf, Kartenrahmen } from './baukasten/kartenrahmen';
 import { detailsEmpfangen, detailsSenden } from './unterbau/fensterabgleich';
 import { dateiZeigen } from './baukasten/ansehen';
@@ -153,8 +152,6 @@ export function DateienAnsicht() {
     : dateiZeigen((ordner[pfad()] ?? []).filter((x) => !x.ordner && !imOffice(x.name)).map((x) => ({ name: x.name, url: adresse(x.name), laden: adresse(x.name, true), skizze: skizze(x.name) })), name));
   const [neu, setNeu] = createSignal(false);
 
-  // Partnerportal: diese Datei (weitere lassen sich im Fenster dazunehmen) per persönlichem Link freigeben
-  const dateiFreigeben = (name: string) => freigeben({ projekt: projekt()!.id, inhalt: 'dokumente', titel: 'Dokumente und Fotos', dateien: [{ pfad: pfad() ? `${pfad()}/${name}` : name, name }] });
   const krumen = () => pfad().split('/').filter(Boolean);
 
   return (
@@ -182,7 +179,6 @@ export function DateienAnsicht() {
               zeilenMenue={(z) => (z.werte.art === 'Ordner' ? [{ titel: 'Öffnen', tun: () => oeffne(z) }] : [
                 { titel: 'Öffnen', tun: () => oeffne(z) },
                 { titel: 'Herunterladen', tun: () => { location.href = adresse(z.id, true); } },
-                ...(darf('freigabe', 'schreiben') ? [{ titel: 'Freigeben …', tun: () => dateiFreigeben(z.id) }] : []),
               ])} />
             </Show>
           </Show>
@@ -190,7 +186,6 @@ export function DateienAnsicht() {
         detailsTitel={datei()?.name}
         details={datei() ? <DateiKarte name={datei()!.name} groesse={datei()!.groesse} geaendert={datei()!.geaendert} ordner={pfad()} adresse={(laden) => adresse(datei()!.name, laden)} fenster={rahmen?.detailsFenster ? () => rahmen.detailsFenster!(null) : undefined}
           vorschau={vorschauAdresse(projekt()!.id, pfad() ? `${pfad()}/${datei()!.name}` : datei()!.name, datei()!.geaendert, 640)}
-          freigeben={darf('freigabe', 'schreiben') ? () => dateiFreigeben(datei()!.name) : undefined}
           office={{ projekt: projekt()!.id, pfad: pfad() ? `${pfad()}/${datei()!.name}` : datei()!.name, nachher: () => void hole(pfad(), true) }}
           onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} /> : undefined} />
       <Show when={neu()}><OfficeNeu projekt={projekt()!.id} ordner={pfad()} onZu={() => setNeu(false)}
@@ -200,7 +195,7 @@ export function DateienAnsicht() {
 }
 
 /** Karte einer Datei rechts: Vorschau bei Bildern, Angaben, Öffnen und Herunterladen – in beiden Ansichten gleich. */
-export function DateiKarte(p: { name: string; groesse: number; geaendert: string; ordner: string; adresse: (laden?: boolean) => string; vorschau?: string /* ohne: kein Vorschaubild (z. B. Personalakte) */; onZu: () => void; heftzwecke: JSX.Element; freigeben?: () => void;
+export function DateiKarte(p: { name: string; groesse: number; geaendert: string; ordner: string; adresse: (laden?: boolean) => string; vorschau?: string /* ohne: kein Vorschaubild (z. B. Personalakte) */; onZu: () => void; heftzwecke: JSX.Element;
   /** Stellschraube: Bauportal Office – Bearbeiten im Editor und frühere Fassungen (Datei im Projektordner) */
   office?: { projekt: string; pfad: string; nachher: () => void };
   /** Stellschraube: beim Ansehen skizzieren (Plan in der Planliste) – worauf die Striche liegen */
@@ -230,7 +225,6 @@ export function DateiKarte(p: { name: string; groesse: number; geaendert: string
             <button type="button" class="knopf haupt" onClick={() => void officeOeffnen(p.office!.projekt, p.office!.pfad, p.office!.nachher)}>Bearbeiten</button>
           </Show>
           <a class="knopf" href={p.adresse(true)}>Herunterladen</a>
-          <Show when={p.freigeben}><button type="button" class="knopf" onClick={() => p.freigeben!()}>Freigeben …</button></Show>
         </div>
         <Show when={p.office && imOffice(p.name)}><OfficeFassungen projekt={p.office!.projekt} pfad={p.office!.pfad} nachher={p.office!.nachher} /></Show>
         <Show when={p.info}>{(i) => <DateiInfo projekt={i().projekt} pfad={i().pfad} basis={i().basis} stand={p.geaendert} />}</Show>

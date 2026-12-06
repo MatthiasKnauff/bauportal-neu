@@ -1,14 +1,8 @@
-// Partnerportal (entschieden 30.11.2026): Freigaben für Bauherr:innen, Fachplaner:innen und Firmen – je Person ein persönlicher Link
-// ohne Anmeldung (/partner/<Schlüssel>), mit Ablaufdatum und jederzeit zurückziehbar. Streng getrennt vom übrigen Programm: kein
-// Cookie, keine Sitzung, nur Lesen – der Link zeigt genau das, was seine Freigabe nennt. Ausnahme (06.12.2026): eine Freigabe mit Konto öffnet
-// sich nur mit der Anmeldung dieses Kontos (server/partnerkonto.ts). Gelesen wird als System; ob jemand die
-// Freigabe anlegen durfte, entschied die Datenbank beim Anlegen (Rechte am Objekt „freigabe“).
-// Wie im bisherigen Bauherrenportal (entschieden 06.12.2026) darf ein Link auch an das Büro schreiben und Dateien schicken (je Link
-// eingeschaltet): beides kommt als To-do an die Person, die den Link angelegt hat; Dateien landen im Projektordner unter „Partnerportal“.
-// Bauzeitenplan (mitlaufend oder fester Stand, Fortschritt, Meilensteine, nur ein Gewerk) – als Seite und als PDF; Pläne, Dokumente
-// und Fotos: ausgewählte Dateien aus dem Projektordner zum Ansehen und Herunterladen (Stufe 2).
+// Partnerportal (Neuanfang 06.12.2026): je Person ein persönlicher Link (/partner/<Schlüssel>) ohne Anmeldung, mit Ablaufdatum und
+// jederzeit zurückziehbar – nur zwei Inhalte: der Terminplan (Bauzeitenplan) für die Bauherr:in und das Online-Angebot für die Bieter:innen
+// (server/partnerangebot.ts). Läuft im Bauportal mit oder auf dem eigenen Server (server/partnerportal.ts); was die Partner:in tut, wird
+// ein Eingang (server/partnereingang.ts). Gelesen wird als System; ob jemand die Freigabe anlegen durfte, entschied die Datenbank.
 import type { FastifyInstance, FastifyReply } from 'fastify';
-import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import type { Werte } from '../kern/modell';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
@@ -16,25 +10,17 @@ import { STANDARD, planDruck, type Plandaten } from '../module/bauzeitenplan/dru
 import { planAus } from '../module/bauzeitenplan/plan';
 import { planJetzt } from '../module/bauzeitenplan/jetzt';
 import type { Druckzeile } from '../module/bauzeitenplan/druck';
-import { freigabeDateien, freigabeOptionen, planFuerPartner, tabellenstand, type Planquelle, type Tabellenstand } from '../module/projekte/freigabe';
-import { dateiZiel } from '../kern/skizze';
-import { bildAufPlan, stricheAuf, strichVonDraussen } from './skizzen';
-import { createReadStream, readFileSync, existsSync } from 'node:fs';
-import type { Readable } from 'node:stream';
-import { netzDatei } from './netz';
-import path from 'node:path';
+import { freigabeOptionen, planFuerPartner, type Planquelle } from '../module/projekte/freigabe';
 import { tabelle, type Db } from './db';
 import { pdfAus, werteAus } from './druck';
-import { Dienstfehler, ordnerDesProjekts, originalLesen, vorschauAusAblage, type Projektdaten } from './ablage';
+import type { Projektdaten } from './ablage';
 import { formteile, grenzeAus } from '../kern/mehrteilig';
 import { logoDaten } from './buerodatei';
-import { DATEI_GRENZE, heuteGeschickt, type Eingangsstelle } from './partnereingang';
+import { heuteGeschickt, type Eingangsstelle } from './partnereingang';
 import { angebotHtml, angebotLage, entwurfAusFormular, entwurfAusGaeb, entwurfSpeichern, fehlt, quittungHtml, type Entwurf } from './partnerangebot';
-
 import { datumText as datum, heuteIso } from '../kern/datum';
 import { endungVon as endung } from '../kern/ablageordner';
 import { htmlText as sicher } from '../kern/xml';
-import { istKennung } from '../kern/modell';
 
 const SCHLUESSEL = /^[A-Za-z0-9_-]{24,64}$/;
 
@@ -68,14 +54,6 @@ async function planquelle(db: Db, register: Modulregister, g: Gefunden): Promise
   if (!v) return null;
   const lies = async (o: string) => (await db.query(`select * from ${tabelle(o)} where version = $1 and projekt = $2 and not geloescht`, [v, g.f.projekt])).rows.map((z) => ({ id: z.id as string, werte: werteAus(register.modell(o)!, z) }));
   return { vorgaenge: await lies('vorgang'), links: await lies('verknuepfung'), zeitplan: (await lies('zeitplan'))[0]?.werte ?? {}, frei: await lies('freier_tag') };
-}
-
-/** Gebäude (wie im bisherigen Bauherrenportal): fest die freigegebene Version des Gebäudemodells, mitlaufend die gültige. */
-async function gebaeudeVersion(db: Db, g: Gefunden): Promise<{ id: string; name: string } | null> {
-  const fest = g.f.art === 'fest' && !!g.f.ziel;
-  const r = (await db.query(`select id, name from o_version where projekt = $1 and bereich = 'gebaeudemodell' and not geloescht and ${fest ? 'id = $2' : 'gueltig'}`,
-    fest ? [g.f.projekt, g.f.ziel] : [g.f.projekt])).rows[0] as { id: string; name: string | null } | undefined;
-  return r ? { id: r.id, name: String(r.name ?? '') } : null;
 }
 
 async function plandaten(db: Db, register: Modulregister, g: Gefunden): Promise<Plandaten | null> {
@@ -136,108 +114,26 @@ export function antwort(reply: FastifyReply, code: number, html: string, art = '
 }
 export const UNGUELTIG = seite('Link gilt nicht', '<p class="leer"><b>Dieser Link gilt nicht (mehr).</b><br>Bitte beim Büro nachfragen – vielleicht ist er abgelaufen oder wurde zurückgezogen.</p>');
 
-const BILD = /\.(pdf|jpe?g|png|webp|gif|tiff?)$/i, ZEIGBAR = /\.(pdf|jpe?g|png|webp|gif)$/i;
-const INHALTSART: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
-
-/** Die i-te freigegebene Datei – nur, was die Freigabe nennt, nur aus dem Projektordner. */
-async function dateiDer(db: Db, register: Modulregister, s: string, i: string) {
-  const g = await freigabeZu(db, register, s);
-  if (!g || !(g.f.inhalt === 'plaene' || g.f.inhalt === 'dokumente') || !/^\d{1,4}$/.test(i)) return null;
-  const d = freigabeDateien(g.f)[Number(i)];
-  return d ? { g, d } : null;
-}
-
-/** Woher die Partnerseiten Dateien nehmen: im Bauportal aus der Ablage (und dem Druckdienst), auf dem eigenen Server des Partnerportals
- *  aus dem, was das Bauportal dorthin geschickt hat (server/partnerspiegel.ts). Wirft Dienstfehler, wenn es die Datei nicht gibt. */
+/** Woher die Partnerseiten ihre PDFs nehmen: im Bauportal vom Druckdienst, auf dem eigenen Server des Partnerportals den Bauzeitenplan
+ *  aus dem, was das Bauportal dorthin geschickt hat (server/partnerspiegel.ts), die Quittung vom Druckdienst dort. */
 export interface Partnerdateien {
-  original(projekt: string, projektdaten: Projektdaten, pfad: string): Promise<Readable>;
-  vorschau(projekt: string, projektdaten: Projektdaten, pfad: string): Promise<Buffer>;
-  /** das gepackte 3D-Netz einer Version (Pfad), null: keins da */
-  netz(version: string): string | null;
   /** der Bauzeitenplan einer Freigabe als PDF (html: die Seite, wie sie gerade aussieht) */
   planPdf(freigabe: string, html: string): Promise<Buffer>;
   /** eine Druckseite als PDF (Quittung des Online-Angebots) */
   pdf(html: string): Promise<Buffer>;
 }
-const KEIN_ORDNER = 'Für dieses Projekt ist kein Projektordner eingetragen';
-export function dateienAusDerAblage(db: Db): Partnerdateien {
-  const ordner = async (p: Projektdaten) => { const o = await ordnerDesProjekts(db, p); if (!o) throw new Dienstfehler(KEIN_ORDNER, 404); return o; };
-  return {
-    original: async (projekt, projektdaten, pfad) => originalLesen(db, { projekt, projektdaten: { ordner: await ordner(projektdaten) }, ort: 'ablage', pfad }),
-    vorschau: async (_projekt, projektdaten, pfad) => vorschauAusAblage(db, await ordner(projektdaten), pfad, 400),
-    netz: (version) => (existsSync(netzDatei(version)) ? netzDatei(version) : null),
-    planPdf: (_freigabe, html) => pdfAus(html),
-    pdf: (html) => pdfAus(html),
-  };
+export function dateienHier(): Partnerdateien {
+  return { planPdf: (_freigabe, html) => pdfAus(html), pdf: (html) => pdfAus(html) };
 }
 
-/** Was eine Partner:in schicken darf (je Link eingeschaltet) – Dateien wie bisher nur PDF und Bilder. */
-const OLE = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
-const SCHICKBAR: Record<string, (b: Buffer) => boolean> = {
+/** Unterschriebene Seite des Online-Angebots: PDF oder Foto, bis 20 MB, je Link und Tag höchstens JE_TAG. */
+const UNTERSCHRIFT: Record<string, (b: Buffer) => boolean> = {
   pdf: (b) => b.subarray(0, 5).toString('latin1') === '%PDF-', jpg: (b) => b[0] === 0xff && b[1] === 0xd8, jpeg: (b) => b[0] === 0xff && b[1] === 0xd8,
-  png: (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
-  webp: (b) => b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP',
-  // Word und Excel wie bisher im Bauherrenportal: neu ein ZIP-Paket, alt ein OLE-Container
-  docx: (b) => b.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04])), xlsx: (b) => b.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04])),
-  doc: (b) => b.subarray(0, 8).equals(OLE), xls: (b) => b.subarray(0, 8).equals(OLE) };
-const TEXT_GRENZE = 5000;   // Nachricht wie bisher im Bauherrenportal bis 5000 Zeichen
-/** Je Link und Tag höchstens so viele Nachrichten und Dateien – jede wird ein To-do (nie zu viele Meldungen). */
+  png: (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) };
 export const JE_TAG = 20;
-/** Rückmeldung nach dem Abschicken – nur feste Texte (die Kennung steht in der Adresse, ein freier Text ließe sich unterschieben). */
-const MELDUNGEN: Record<string, string> = { gesendet: 'Danke – Ihre Nachricht ist beim Büro angekommen.', datei: 'Danke – Ihre Datei ist beim Büro angekommen.',
-  leer: 'Bitte eine Nachricht eintragen.', ohne: 'Bitte eine Datei wählen.', gross: 'Die Datei ist größer als 50 MB.', art: 'Bitte nur PDF, Bilder (JPG, PNG, WebP) oder Word- und Excel-Dateien schicken.',
-  fehler: 'Die Datei ließ sich gerade nicht ablegen – bitte später noch einmal oder per Mail an das Büro.',
-  genug: `Heute sind schon ${JE_TAG} Nachrichten und Dateien angekommen – bitte morgen wieder oder per Mail an das Büro.` };
 
-/** Unter jeder Partnerseite: an das Büro schreiben und Dateien schicken (wenn der Link es erlaubt), darunter das bisher Geschickte. */
-async function anDasBuero(db: Db, g: Gefunden, s: string, meldung: string): Promise<string> {
-  if (g.f.nachrichten !== true && g.f.hochladen !== true) return '';
-  const N = (await db.query("select titel, notiz, faellig from o_aufgabe where partner = $1 and not geloescht order by faellig desc nulls last, id desc limit 30", [g.id])).rows;
-  // je Nachricht und je Datei ein To-do – die Liste zeigt sie (ohne den Namen, an den es ging)
-  const geschickt = N.map((n) => `<li>${datum(String(n.faellig ?? ''))}: ${sicher(String(n.notiz ?? n.titel ?? '').split('\n')[0]!.slice(0, 120))}</li>`);
-  const t = MELDUNGEN[meldung], m = t ? `<p class="${meldung === 'gesendet' || meldung === 'datei' ? 'ok' : 'fehler'}">${t}</p>` : '';
-  return `<section class="buero" id="buero"><h2>An das Büro</h2>${m}
-    ${g.f.nachrichten === true ? `<form method="post" action="/partner/${s}/nachricht"><label for="pn-text">Nachricht</label><textarea id="pn-text" name="text" maxlength="${TEXT_GRENZE}" required></textarea><button type="submit">Nachricht senden</button></form>` : ''}
-    ${g.f.hochladen === true ? `<form method="post" action="/partner/${s}/datei" enctype="multipart/form-data"><label for="pn-datei">Datei wählen (PDF, Bild, Word oder Excel, bis 50 MB)</label><input id="pn-datei" type="file" name="datei" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx" required><input type="text" name="text" maxlength="300" placeholder="Worum geht es? (freiwillig)" aria-label="Worum geht es?"><button type="submit">Datei schicken</button></form>` : ''}
-    ${geschickt.length ? `<details><summary>Bisher geschickt (${geschickt.length})</summary><ul>${geschickt.join('')}</ul></details>` : ''}</section>`;
-}
-
-export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; eingang: Eingangsstelle; dateien: Partnerdateien; uiVerzeichnis?: string }): void {
+export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; eingang: Eingangsstelle; dateien: Partnerdateien }): void {
   const { db, register } = e;
-  // Nachricht und Datei an das Büro: Formulare ohne Skript (die Seite erlaubt keins) – urlencoded bzw. multipart, nur hier
-  app.register(async (inner) => {
-    inner.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string', bodyLimit: 64 * 1024 }, (_req, body, fertig) => fertig(null, new URLSearchParams(String(body))));
-    // bis zum Doppelten ganz lesen: dann sagt die Seite „größer als 50 MB“ (bricht der Server früher ab, zeigt der Browser nur einen Verbindungsfehler)
-    inner.addContentTypeParser('multipart/form-data', { parseAs: 'buffer', bodyLimit: 2 * DATEI_GRENZE }, (_req, body, fertig) => fertig(null, body));
-    const zurueck = (reply: FastifyReply, s: string, meldung: string) => reply.code(303).header('location', `/partner/${encodeURIComponent(s)}?m=${encodeURIComponent(meldung)}#buero`).send();
-    // Datei zu groß: die Seite sagt es mit ihrem festen Text (statt einer nackten Fehlerantwort des Servers) – alles andere wie überall
-    inner.setErrorHandler((err: Error & { code?: string }, req, reply) => {
-      if (err.code === 'FST_ERR_CTP_BODY_TOO_LARGE') return zurueck(reply, (req.params as { s: string }).s, 'gross');
-      throw err;
-    });
-    const heuteSchon = async (g: Gefunden) => (await heuteGeschickt(db, g.id)) >= JE_TAG;
-    inner.post('/partner/:s/nachricht', async (req, reply) => {
-      const s = (req.params as { s: string }).s, g = await freigabeZu(db, register, s);
-      if (!g || g.f.nachrichten !== true) return antwort(reply, 404, UNGUELTIG);
-      const text = (req.body instanceof URLSearchParams ? req.body.get('text') ?? '' : '').replace(/\r\n/g, '\n').trim().slice(0, TEXT_GRENZE);
-      if (!text) return zurueck(reply, s, 'leer');
-      if (await heuteSchon(g)) return zurueck(reply, s, 'genug');
-      return zurueck(reply, s, (await e.eingang({ art: 'nachricht', freigabe: g.id, text })) ? 'gesendet' : 'fehler');
-    });
-    inner.post('/partner/:s/datei', async (req, reply) => {
-      const s = (req.params as { s: string }).s, g = await freigabeZu(db, register, s);
-      if (!g || g.f.hochladen !== true) return antwort(reply, 404, UNGUELTIG);
-      const grenze = grenzeAus(req.headers['content-type']), T = grenze && Buffer.isBuffer(req.body) ? formteile(req.body, grenze) : [];
-      const d = T.find((t) => t.feld === 'datei' && t.name), text = (T.find((t) => t.feld === 'text')?.daten.toString('utf8') ?? '').trim().slice(0, 300);
-      const art = d?.name ? endung(d.name).toLowerCase() : '';
-      if (!d || !d.daten.length) return zurueck(reply, s, 'ohne');
-      if (await heuteSchon(g)) return zurueck(reply, s, 'genug');
-      if (d.daten.length > DATEI_GRENZE) return zurueck(reply, s, 'gross');
-      if (!SCHICKBAR[art] || !SCHICKBAR[art]!(d.daten)) return zurueck(reply, s, 'art');
-      if (!(await e.eingang({ art: 'datei', freigabe: g.id, name: d.name!, text }, d.daten))) return zurueck(reply, s, 'fehler');
-      return zurueck(reply, s, 'datei');
-    });
-  });
   // Online-Angebot: speichern, „Jetzt bin ich fertig“, um Verlängerung bitten, GAEB-Datei einlesen – jeder Stand wird ein Eingang
   app.register(async (inner) => {
     inner.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string', bodyLimit: 2 * 1024 * 1024 }, (_req, body, fertig) => fertig(null, new URLSearchParams(String(body))));
@@ -273,6 +169,17 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
         return hin(reply, s, 'gaeb');
       } catch { return hin(reply, s, 'gaeb_fehler'); }
     });
+    // die unterschriebene erste oder letzte Seite (PDF oder Foto) – kommt im Bauportal in den Projektordner unter „Partnerportal“
+    inner.post('/partner/:s/unterschrift', async (req, reply) => {
+      const s = (req.params as { s: string }).s, x = await lage(s);
+      if (!x) return antwort(reply, 404, UNGUELTIG);
+      const grenze = grenzeAus(req.headers['content-type']), T = grenze && Buffer.isBuffer(req.body) ? formteile(req.body, grenze) : [];
+      const d = T.find((t) => t.feld === 'datei' && t.name), art = d?.name ? endung(d.name).toLowerCase() : '';
+      if (!d || !d.daten.length || !UNTERSCHRIFT[art] || !UNTERSCHRIFT[art]!(d.daten)) return hin(reply, s, 'unterschrift_art');
+      if ((await heuteGeschickt(db, x.g.id)) >= JE_TAG) return hin(reply, s, 'genug');
+      await e.eingang({ art: 'datei', freigabe: x.g.id, name: d.name!, text: 'Unterschriebene Seite des Online-Angebots' }, d.daten);
+      return hin(reply, s, 'unterschrift');
+    });
   });
   app.get('/partner/:s/quittung', async (req, reply) => {
     const g = await freigabeZu(db, register, (req.params as { s: string }).s);
@@ -282,138 +189,23 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     const name = `Angebot ${String(l.lv.nummer ?? '')} ${String(l.lv.name ?? '')} ${heuteIso()}.pdf`.replace(/[\\/:*?"<>|]+/g, '-');
     return reply.header('content-type', 'application/pdf').header('cache-control', 'no-store').header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(name)}`).send(pdf);
   });
-  // Pläne zum Scribbeln (Stufe 3): eine eigene kleine Seite (ui: partner.html) mit dem PDF und der Skizze – Striche der Partner:in
-  // tragen die Freigabe als Absender; sie sieht auch die Striche des Büros auf diesem Plan.
-  const scribbeln = async (s: string, i: string) => { const x = await dateiDer(db, register, s, i); return x && x.g.f.inhalt === 'plaene' && /\.pdf$/i.test(x.d.name) ? x : null; };
-  app.get('/partner/:s/skizze/:i', async (req, reply) => {
-    const q = req.params as { s: string; i: string }, x = await scribbeln(q.s, q.i);
-    const seiteHtml = e.uiVerzeichnis ? path.join(e.uiVerzeichnis, 'partner.html') : '';
-    if (!x || !seiteHtml || !existsSync(seiteHtml)) return antwort(reply, 404, UNGUELTIG);
-    return antwort(reply, 200, readFileSync(seiteHtml, 'utf8'));
-  });
-  // Gebäude in 3D: dieselbe kleine Seite (partner.html) zeigt das Netz der Version – nur lesen
-  app.get('/partner/:s/gebaeude', async (req, reply) => {
-    const g = await freigabeZu(db, register, (req.params as { s: string }).s);
-    const seiteHtml = e.uiVerzeichnis ? path.join(e.uiVerzeichnis, 'partner.html') : '';
-    if (!g || g.f.inhalt !== 'gebaeude' || !seiteHtml || !existsSync(seiteHtml)) return antwort(reply, 404, UNGUELTIG);
-    return antwort(reply, 200, readFileSync(seiteHtml, 'utf8'));
-  });
-  app.get('/partner/:s/netz', async (req, reply) => {
-    const g = await freigabeZu(db, register, (req.params as { s: string }).s);
-    const v = g && g.f.inhalt === 'gebaeude' ? await gebaeudeVersion(db, g) : null;
-    const netz = v ? e.dateien.netz(v.id) : null;
-    if (!netz) return reply.code(404).send({ fehler: 'Für dieses Gebäude gibt es noch keine 3D-Ansicht' });
-    return reply.header('content-type', 'application/json').header('content-encoding', 'gzip').header('cache-control', 'no-store').header('x-content-type-options', 'nosniff')
-      .send(createReadStream(netz));
-  });
-  app.get('/partner/:s/striche/:i', async (req, reply) => {
-    const q = req.params as { s: string; i: string }, x = await scribbeln(q.s, q.i);
-    if (!x) return reply.code(404).send({ fehler: 'Dieser Link gilt nicht (mehr)' });
-    const striche = await stricheAuf(db, register, String(x.g.f.projekt), dateiZiel(x.d.pfad), (w) => w.partner === x.g.id);
-    return reply.header('cache-control', 'no-store').send({ name: x.d.name, wer: String(x.g.f.name ?? ''), striche });
-  });
-  app.post('/partner/:s/striche/:i', { bodyLimit: 700 * 1024 }, async (req, reply) => {
-    const q = req.params as { s: string; i: string }, x = await scribbeln(q.s, q.i);
-    if (!x) return reply.code(404).send({ fehler: 'Dieser Link gilt nicht (mehr)' });
-    // Foto, Stempel, Unterschrift aus dem PDF-Editor einer Partner:in – wie beim Editor des Büros (pdfeditor.ts)
-    const b = (req.body ?? {}) as Record<string, unknown>, st = strichVonDraussen(b);
-    if (!st) return reply.code(400).send({ fehler: 'Dieser Strich lässt sich nicht speichern' });
-    const id = randomUUID();
-    if (!(await e.eingang({ art: 'strich', freigabe: x.g.id, id, werte: { ziel: dateiZiel(x.d.pfad), ...st.werte, zeit: new Date().toISOString() }, ...(st.png ? { png: st.png.toString('base64') } : {}) })))
-      return reply.code(503).send({ fehler: 'Der Strich ließ sich gerade nicht speichern' });
-    return { id };
-  });
-  app.delete('/partner/:s/striche/:i/:id', async (req, reply) => {
-    const q = req.params as { s: string; i: string; id: string }, x = await scribbeln(q.s, q.i);
-    if (!x || !istKennung(q.id)) return reply.code(404).send({ fehler: 'Dieser Link gilt nicht (mehr)' });
-    const z = (await db.query('select partner from o_skizzenstrich where id = $1 and not geloescht', [q.id])).rows[0];
-    if (!z || z.partner !== x.g.id) return reply.code(403).send({ fehler: 'Nur eigene Striche lassen sich löschen' });
-    if (!(await e.eingang({ art: 'strich_weg', freigabe: x.g.id, id: q.id }))) return reply.code(503).send({ fehler: 'Der Strich ließ sich gerade nicht löschen' });
-    return { ok: true };
-  });
-  // Für den PDF-Editor (Knopf „Im PDF-Editor öffnen“): wo Plan, Striche und Bilder liegen – dieselben Adressen wie oben
-  app.get('/partner/:s/editor/:i', async (req, reply) => {
-    const q = req.params as { s: string; i: string }, x = await scribbeln(q.s, q.i);
-    if (!x) return reply.code(404).send({ fehler: 'Dieser Link gilt nicht (mehr)' });
-    const b = `/partner/${encodeURIComponent(q.s)}`;
-    return reply.header('cache-control', 'no-store').send({ name: x.d.name, wer: String(x.g.f.name ?? ''), pdf: `${b}/datei/${q.i}`, striche: `${b}/striche/${q.i}`, bild: `${b}/bild/${q.i}` });
-  });
-  // Bilder (Unterschriften, Stempel) auf diesem Plan – nur, wenn ein Strich des Plans darauf zeigt
-  app.get('/partner/:s/bild/:i/:id', async (req, reply) => {
-    const q = req.params as { s: string; i: string; id: string }, x = await scribbeln(q.s, q.i);
-    if (!x || !istKennung(q.id)) return reply.code(404).send();
-    return bildAufPlan(db, reply, q.id, x.g.f.projekt, dateiZiel(x.d.pfad));
-  });
-  // Tagesbericht: Vorschaubild eines freigegebenen Fotos – nur, wenn es im festen Stand steht und es das Foto noch gibt
-  app.get('/partner/:s/foto/:id', async (req, reply) => {
-    const q = req.params as { s: string; id: string }, g = await freigabeZu(db, register, q.s);
-    if (!g || g.f.inhalt !== 'tagesbericht' || !istKennung(q.id) || !tabellenstand(g.f)?.fotos?.some((f) => f.id === q.id)) return reply.code(404).send();
-    const r = (await db.query('select v.bild from kern_vorschau v join o_foto f on f.id = v.id where v.id = $1 and not f.geloescht and f.projekt = $2', [q.id, g.f.projekt])).rows[0];
-    if (!r) return reply.code(404).send();
-    return reply.header('content-type', 'image/jpeg').header('cache-control', 'no-store').header('x-content-type-options', 'nosniff').send(r.bild as Buffer);
-  });
   app.get('/partner/:s', async (req, reply) => {
     const g = await freigabeZu(db, register, (req.params as { s: string }).s);
     if (!g) return antwort(reply, 404, UNGUELTIG);
     await geoeffnet(db, g, e.eingang);
     const logo = await logoDaten(db), s = sicher((req.params as { s: string }).s);
-    const buero = await anDasBuero(db, g, s, String((req.query as { m?: string }).m ?? ''));
     const kopf = `<header>${logo ? `<img src="${sicher(logo)}" alt="">` : ''}<div><b>${sicher(g.buero)}</b><small>${sicher(g.projektName)}${g.f.gueltig_bis ? ` · gültig bis ${datum(String(g.f.gueltig_bis))}` : ''}</small></div></header>`;
-    if (g.f.inhalt === 'kosten' || g.f.inhalt === 'tagesbericht') {   // fester Stand beim Freigeben: Kosten (Zusammenfassung, DIN 276) bzw. die gewählten Teile des Tagesberichts
-      const k = tabellenstand(g.f);
-      const tab = (t: Tabellenstand['tabellen'][number]) => `${t.titel ? `<h3>${sicher(t.titel)}</h3>` : ''}<table class="kosten"><thead><tr>${t.spalten.map((c) => `<th${c.rechts ? ' class="r"' : ''}>${sicher(c.titel)}</th>`).join('')}</tr></thead>
-        <tbody>${t.zeilen.map((z) => `<tr${/^Summe/.test(z.zellen.find((x) => x) ?? '') ? ' class="s"' : ''}>${z.zellen.map((c, i) => `<td${t.spalten[i]?.rechts ? ' class="r"' : ''}>${sicher(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-      const was = g.f.inhalt === 'kosten' ? 'Kostenermittlung' : 'Tagesbericht';
-      const fotos = k?.fotos?.length ? `<h3>Fotos</h3><div class="dateien">${k.fotos.map((f) => `<div class="datei"><div class="bild"><img src="/partner/${s}/foto/${sicher(f.id)}" alt="" loading="lazy"></div>${f.text ? `<b>${sicher(f.text)}</b>` : ''}</div>`).join('')}</div>` : '';
-      return antwort(reply, 200, seite(`${was} ${g.projektName}`, `${kopf}<main><h2>${sicher(k?.titel || was)}</h2>${k?.unter ? `<p>${sicher(k.unter)}</p>` : ''}
-        ${k?.tabellen.length ? k.tabellen.map(tab).join('') : fotos ? '' : '<p>Nichts freigegeben.</p>'}${fotos}<p class="h">Stand vom ${datum(String(g.f.erstellt ?? '').slice(0, 10))} – spätere Änderungen sind hier nicht enthalten.</p>${buero}</main>`));
-    }
     if (g.f.inhalt === 'angebot') {   // Online-Angebot: Preise eintragen, GAEB einlesen, Quittung, „Jetzt bin ich fertig“
       const l = await angebotLage(db, register, g);
       if (!l) return antwort(reply, 404, UNGUELTIG);
-      return antwort(reply, 200, seite(`Angebot ${g.projektName}`, `${kopf}<main>${angebotHtml(l, s, g.f, String((req.query as { m?: string }).m ?? ''))}${buero}</main>`));
+      return antwort(reply, 200, seite(`Angebot ${g.projektName}`, `${kopf}<main>${angebotHtml(l, s, g.f, String((req.query as { m?: string }).m ?? ''))}</main>`));
     }
-    if (g.f.inhalt === 'gebaeude') {   // Gebäude: die Geschosse und die 3D-Ansicht (eigene kleine Seite, wie das Einzeichnen)
-      const v = await gebaeudeVersion(db, g);
-      const gs = v ? (await db.query('select id, name, ebene, hoehe, flaeche from o_geschoss where version = $1 and not geloescht order by ebene', [v.id])).rows as { id: string; name: string | null; ebene: number | null; hoehe: number | null; flaeche: number | null }[] : [];
-      const rs = v ? (await db.query('select r.geschoss, r.nummer, r.name, r.flaeche from o_raum r where r.version = $1 and not r.geloescht', [v.id])).rows as { geschoss: string | null; nummer: string | null; name: string | null; flaeche: number | null }[] : [];
-      const zahl = (x: number | null, e: string) => (x == null ? '' : `${Number(x).toLocaleString('de-DE', { maximumFractionDigits: 2 })} ${e}`);
-      const da = !!v && !!e.dateien.netz(v.id);
-      return antwort(reply, 200, seite(`Gebäude ${g.projektName}`, `${kopf}<main><h2>Gebäude${v?.name ? ` <small>· ${sicher(v.name)}</small>` : ''}</h2>
-        ${!v ? '<p>Noch kein Gebäudemodell.</p>' : da ? `<p><a class="knopf" href="/partner/${s}/gebaeude">3D-Ansicht öffnen</a></p>` : '<p>Die 3D-Ansicht entsteht aus dem Plan des Büros – sie ist noch nicht da.</p>'}
-        ${gs.length ? `<h3>Geschosse</h3><table class="kosten"><thead><tr><th>Geschoss</th><th class="r">Höhe</th><th class="r">Fläche</th></tr></thead><tbody>${gs.map((x) => `<tr><td>${sicher(x.name ?? '')}</td><td class="r">${zahl(x.hoehe, 'm')}</td><td class="r">${zahl(x.flaeche, 'm²')}</td></tr>`).join('')}</tbody></table>` : ''}
-        ${rs.length ? `<h3>Räume</h3><table class="kosten"><thead><tr><th>Geschoss</th><th>Nr.</th><th>Raum</th><th class="r">Fläche</th></tr></thead><tbody>${[...rs]
-          .sort((a, b) => (gs.findIndex((x) => x.id === a.geschoss) - gs.findIndex((x) => x.id === b.geschoss)) || String(a.nummer ?? '').localeCompare(String(b.nummer ?? ''), 'de', { numeric: true }))
-          .map((x) => `<tr><td>${sicher(gs.find((y) => y.id === x.geschoss)?.name ?? '')}</td><td>${sicher(x.nummer ?? '')}</td><td>${sicher(x.name ?? '')}</td><td class="r">${zahl(x.flaeche, 'm²')}</td></tr>`).join('')}</tbody></table>` : ''}
-        ${g.f.art === 'fest' ? `<p class="h">Fester Stand vom ${datum(String(g.f.erstellt ?? '').slice(0, 10))} – spätere Versionen sind hier nicht enthalten.</p>` : ''}${buero}</main>`));
-    }
-    if (g.f.inhalt !== 'bauzeitenplan') {   // Pläne, Dokumente und Fotos: die freigegebenen Dateien aus dem Projektordner
-      const L = freigabeDateien(g.f);
-      const karten = L.map((d, i) => `<div class="datei"><div class="bild">${BILD.test(d.name) ? `<img src="/partner/${s}/vorschau/${i}" alt="" loading="lazy">` : sicher(endung(d.name).toUpperCase() || 'Datei')}</div>
-        <b>${sicher(d.name)}</b><div class="k">${g.f.inhalt === 'plaene' && /\.pdf$/i.test(d.name) ? `<a class="knopf" href="/partner/${s}/skizze/${i}">Ansehen &amp; einzeichnen</a>` : ZEIGBAR.test(d.name) ? `<a class="knopf" href="/partner/${s}/datei/${i}" target="_blank" rel="noopener">Ansehen</a>` : ''}<a class="knopf" href="/partner/${s}/datei/${i}?laden=1">Herunterladen</a></div></div>`).join('');
-      return antwort(reply, 200, seite(g.projektName, `${kopf}<main><h2>${g.f.inhalt === 'plaene' ? 'Pläne' : 'Dokumente und Fotos'}</h2>${L.length ? `<div class="dateien">${karten}</div>` : '<p>Keine Dateien.</p>'}${buero}</main>`));
-    }
+    if (g.f.inhalt !== 'bauzeitenplan') return antwort(reply, 404, UNGUELTIG);   // nur Terminplan und Online-Angebot (Neuanfang 06.12.2026)
     // am Handy wie im Bauportal „Jetzt“ (module/bauzeitenplan/jetzt.ts), am großen Bildschirm der Plan
     const d = await plandaten(db, register, g);
     return antwort(reply, 200, seite(`Bauzeitenplan ${g.projektName}`, `${kopf}<main><a class="knopf" href="/partner/${s}/pdf">PDF herunterladen</a>
       <div class="nur-gross"><iframe src="/partner/${s}/plan" title="Bauzeitenplan" loading="lazy"></iframe></div>
-      <div class="nur-klein jetzt">${d ? jetztHtml(d.zeilen, d.ende, d.heute, freigabeOptionen(g.f).fortschritt) : '<p>Noch kein Bauzeitenplan.</p>'}</div>${buero}</main>`));
-  });
-  app.get('/partner/:s/datei/:i', async (req, reply) => {
-    const q = req.params as { s: string; i: string }, x = await dateiDer(db, register, q.s, q.i);
-    if (!x) return antwort(reply, 404, UNGUELTIG);
-    try {
-      const strom = await e.dateien.original(String(x.g.f.projekt), x.g.projektdaten, x.d.pfad);
-      const art = INHALTSART[endung(x.d.name)], laden = (req.query as { laden?: string }).laden;
-      return reply.header('content-type', art ?? 'application/octet-stream').header('content-disposition', `${art && !laden ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(x.d.name)}`)
-        .header('cache-control', 'no-store').header('x-content-type-options', 'nosniff').header('x-robots-tag', 'noindex, nofollow').send(strom);
-    } catch (err) { if (err instanceof Dienstfehler) return antwort(reply, err.status, UNGUELTIG); throw err; }
-  });
-  app.get('/partner/:s/vorschau/:i', async (req, reply) => {
-    const q = req.params as { s: string; i: string }, x = await dateiDer(db, register, q.s, q.i);
-    if (!x || !BILD.test(x.d.name)) return reply.code(404).send();
-    try { return reply.header('content-type', 'image/jpeg').header('cache-control', 'no-store').header('x-content-type-options', 'nosniff').send(await e.dateien.vorschau(String(x.g.f.projekt), x.g.projektdaten, x.d.pfad)); }
-    catch { return reply.code(404).send(); }
+      <div class="nur-klein jetzt">${d ? jetztHtml(d.zeilen, d.ende, d.heute, freigabeOptionen(g.f).fortschritt) : '<p>Noch kein Bauzeitenplan.</p>'}</div></main>`));
   });
   app.get('/partner/:s/plan', async (req, reply) => {
     const g = await freigabeZu(db, register, (req.params as { s: string }).s);

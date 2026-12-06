@@ -1,34 +1,25 @@
 // Partnerportal auf dem eigenen Server (Entscheidung 06.12.2026): dasselbe Programm, gestartet mit BAUPORTAL_ROLLE=partnerportal.
 // Es hat nur die Partnerseiten und einen Spiegel: Was freigegeben ist, schickt das Bauportal hierher (Zeilen der Freigaben, Projekte,
-// Zugänge, Bauzeitenpläne, Gebäude, Striche … und die freigegebenen Dateien); Eingänge (server/partnereingang.ts) holt es ab.
+// Bauzeitenpläne, LVs der Online-Angebote und die Bauzeitenpläne als PDF); Eingänge (server/partnereingang.ts) holt es ab.
 // Dieser Server ruft das Bauportal nie selbst auf – er antwortet nur, und nur mit dem Schlüssel (PARTNERPORTAL_SCHLUESSEL).
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { createHash, timingSafeEqual } from 'node:crypto';
-import { createReadStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { timingSafeEqual } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { Readable } from 'node:stream';
 import type { Db } from './db';
 import { Dienstfehler } from './ablage';
 import { pdfAus } from './druck';
 import type { Partnerdateien } from './partner';
-import type { Kontostelle } from './partnerkonto';
 
 /** Was gespiegelt wird – Tabelle → Schlüsselspalte. Andere Tabellen nimmt der Spiegel nicht an. */
 export const SPIEGEL: Record<string, string> = {
-  o_buero: 'id', kern_buerodatei: 'name', o_projekt: 'id', o_partner_konto: 'id', o_freigabe: 'id', o_aufgabe: 'id', o_benutzer: 'id',
-  o_version: 'id', o_vorgang: 'id', o_verknuepfung: 'id', o_zeitplan: 'id', o_freier_tag: 'id', o_geschoss: 'id', o_raum: 'id',
-  o_foto: 'id', kern_vorschau: 'id', o_skizzenstrich: 'id', kern_bild: 'id', o_lv: 'id', o_lv_position: 'id', o_angebot: 'id',
+  o_buero: 'id', kern_buerodatei: 'name', o_projekt: 'id', o_freigabe: 'id',
+  o_version: 'id', o_vorgang: 'id', o_verknuepfung: 'id', o_zeitplan: 'id', o_freier_tag: 'id', o_lv: 'id', o_lv_position: 'id', o_angebot: 'id',
 };
 
-/** Schlüssel der Dateien im Spiegel: Original und Vorschau je Projekt und Pfad, 3D-Netz je Version, Bauzeitenplan-PDF je Freigabe. */
-const h = (projekt: string, pfad: string) => createHash('sha256').update(`${projekt}|${pfad}`).digest('hex').slice(0, 40);
-export const dateiSchluessel = {
-  original: (projekt: string, pfad: string) => `o${h(projekt, pfad)}`,
-  vorschau: (projekt: string, pfad: string) => `v${h(projekt, pfad)}`,
-  netz: (version: string) => `n${version}`,
-  plan: (freigabe: string) => `p${freigabe}`,
-};
-const SCHLUESSEL = /^[onvp][0-9a-f-]{32,40}$/;
+/** Schlüssel der Dateien im Spiegel: der Bauzeitenplan als PDF je Freigabe. */
+export const dateiSchluessel = { plan: (freigabe: string) => `p${freigabe}` };
+const SCHLUESSEL = /^p[0-9a-f-]{36}$/;
 
 const ordner = () => path.join(process.env.DATEN_PFAD ?? '/data', 'partnerportal');
 const datei = (s: string) => path.join(ordner(), s);
@@ -37,9 +28,6 @@ const datei = (s: string) => path.join(ordner(), s);
 export function dateienAusDemSpiegel(): Partnerdateien {
   const da = (s: string) => { if (!existsSync(datei(s))) throw new Dienstfehler('Diese Datei ist (noch) nicht hier', 404); return datei(s); };
   return {
-    original: async (projekt, _p, pfad) => createReadStream(da(dateiSchluessel.original(projekt, pfad))) as Readable,
-    vorschau: async (projekt, _p, pfad) => readFileSync(da(dateiSchluessel.vorschau(projekt, pfad))),
-    netz: (version) => (existsSync(datei(dateiSchluessel.netz(version))) ? datei(dateiSchluessel.netz(version)) : null),
     planPdf: async (freigabe) => readFileSync(da(dateiSchluessel.plan(freigabe))),
     pdf: (html) => pdfAus(html),   // der Druckdienst läuft im Stack des Partnerportals mit
   };
@@ -58,7 +46,7 @@ async function ersetzen(db: Db, tabelle: string, zeilen: Record<string, unknown>
     on conflict (${q(pk)}) do update set ${spalten.filter((x) => x !== pk).map((x) => `${q(x)} = excluded.${q(x)}`).join(', ')}`, [JSON.stringify(zeilen)]);
 }
 
-export function partnerspiegelRouten(app: FastifyInstance, e: { db: Db; kontostelle: Kontostelle; adresse: (req: FastifyRequest) => string }): void {
+export function partnerspiegelRouten(app: FastifyInstance, e: { db: Db }): void {
   const { db } = e;
   mkdirSync(ordner(), { recursive: true });
   const schluessel = process.env.PARTNERPORTAL_SCHLUESSEL ?? '';
@@ -113,19 +101,6 @@ export function partnerspiegelRouten(app: FastifyInstance, e: { db: Db; kontoste
       const ids = (((req.body ?? {}) as { ids?: string[] }).ids ?? []).filter((x) => /^[0-9a-f-]{36}$/.test(x));
       await db.query('update kern_partner_eingang set verarbeitet = now(), datei = null where id = any($1::uuid[])', [ids]);
       return { ok: true };
-    });
-    /** Aufträge des Büros an einen Zugang (Kennwörter, Sitzungen und zweite Faktoren liegen nur hier) */
-    inner.post('/abgleich/auftrag', async (req, reply) => {
-      const b = (req.body ?? {}) as { art?: string; konto?: string };
-      const konto = String(b.konto ?? '');
-      if (!/^[0-9a-f-]{36}$/.test(konto)) return reply.code(400).send({ fehler: 'Konto fehlt' });
-      switch (b.art) {
-        case 'zugang': return { adresse: await e.kontostelle.zugang(konto, e.adresse(req)) };
-        case 'stand': return e.kontostelle.stand(konto);
-        case 'abmelden': await e.kontostelle.abmelden(konto); return { ok: true };
-        case 'zweiter_faktor_aus': await e.kontostelle.zweiterFaktorAus(konto); return { ok: true };
-        default: return reply.code(400).send({ fehler: 'Unbekannter Auftrag' });
-      }
     });
   });
 }

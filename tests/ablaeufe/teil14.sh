@@ -17,7 +17,6 @@ lauf; timeout 300 node bautagebuch.mjs >/dev/null 2>&1; r=$(timeout 300 node abn
 lauf; timeout 300 node ava.mjs >/dev/null 2>&1; r=$(timeout 300 node dateiversand.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo "dateiversand: $n"; [ $n != 0 ] && echo "$r" | grep -v "^\s*at " | grep -E "^FEHLT|Error|waiting for" | head -3
 lauf; r=$(timeout 300 node planerinnerung.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo "planerinnerung: $n"; [ $n != 0 ] && echo "$r" | grep -v "^\s*at " | grep -E "^FEHLT|Error|waiting for" | head -3
 lauf; r=$(timeout 300 node partner.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo "partner: $n"; [ $n != 0 ] && echo "$r" | grep -v "^\s*at " | grep -E "^FEHLT|Error|waiting for" | head -3
-bash frisch.sh >/dev/null 2>&1; r=$(timeout 300 node partnerdateien.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo "partnerdateien: $n"; [ $n != 0 ] && echo "$r" | grep -v "^\s*at " | grep -E "^FEHLT|Error|waiting for" | head -3
 lauf; r=$(timeout 300 node erinnerung.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo "erinnerung: $n"; [ $n != 0 ] && echo "$r" | grep -v "^\s*at " | grep -E "^FEHLT|Error|waiting for" | head -3
 lauf; r=$(timeout 300 node adrneu.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo "adrneu: $n"
 lauf; timeout 300 node ava.mjs >/dev/null 2>&1; r=$(timeout 400 node lvneu.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo "lvneu: $n"; [ $n != 0 ] && echo "$r" | grep -E "^FEHLT|Error" | head -3

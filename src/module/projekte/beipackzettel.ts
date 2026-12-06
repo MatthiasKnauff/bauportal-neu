@@ -165,7 +165,8 @@ export const version: ObjektModell = {
 // ohne Anmeldung, mit Ablaufdatum, jederzeit zurückziehbar; läuft im selben Programm unter /partner, streng getrennt: der Link zeigt
 // nur, was diese Freigabe nennt (server/partner.ts). Inhalt: Bauzeitenplan (mitlaufend oder fester Stand), Pläne, Dokumente und Fotos.
 // Kostenermittlung und Tagesbericht (Entscheidung 04.12.2026, Tagesbericht wie bisher „Für Bauherr:in“ mit gewählten Teilen): je Stand freigeben – immer ein fester Stand (Zusammenfassung und Kosten nach DIN 276).
-export const FREIGABE_INHALTE = [{ wert: 'bauzeitenplan', titel: 'Bauzeitenplan' }, { wert: 'plaene', titel: 'Pläne' }, { wert: 'dokumente', titel: 'Dokumente und Fotos' }, { wert: 'kosten', titel: 'Kostenermittlung' }, { wert: 'tagesbericht', titel: 'Tagesbericht' }, { wert: 'gebaeude', titel: 'Gebäude (3D)' }, { wert: 'angebot', titel: 'Online-Angebot' }];
+/** Partnerportal (Neuanfang 06.12.2026): nur der Terminplan für die Bauherr:in und das Online-Angebot für Bieter:innen. */
+export const FREIGABE_INHALTE = [{ wert: 'bauzeitenplan', titel: 'Terminplan' }, { wert: 'angebot', titel: 'Online-Angebot' }];
 export const freigabe: ObjektModell = {
   name: 'freigabe', titel: 'Freigabe', titelMehrzahl: 'Freigaben', anzeigeFeld: 'name', projektFeld: 'projekt', sortierFeld: 'erstellt',
   rechte: { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung'] },
@@ -173,8 +174,6 @@ export const freigabe: ObjektModell = {
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
     { name: 'name', titel: 'Für wen', art: 'text', pflicht: true, inListe: true, breite: 220 },
     { name: 'kontakt', titel: 'Kontakt', art: 'verweis', ziel: 'kontakt', inListe: true, breite: 200 },
-    // dauerhafte Partner:in mit Anmeldung (Entscheidung 06.12.2026): die Freigabe steht in ihrer Übersicht und öffnet sich nur angemeldet
-    { name: 'konto', titel: 'Konto im Partnerportal (mit Anmeldung)', art: 'verweis', ziel: 'partner_konto', inListe: true, breite: 200 },
     { name: 'inhalt', titel: 'Was', art: 'auswahl', optionen: FREIGABE_INHALTE, pflicht: true, inListe: true, breite: 150 },
     { name: 'ziel', titel: 'Welcher Stand / welche Dateien', art: 'text', verborgen: true },   // Bauzeitenplan: Version; Pläne/Dokumente: Kennungen „a,b“
     { name: 'art', titel: 'Art', art: 'auswahl', optionen: [{ wert: 'mitlaufend', titel: 'mitlaufend (immer der aktuelle Stand)' }, { wert: 'fest', titel: 'fester Stand (wie beim Freigeben)' }] },
@@ -185,27 +184,9 @@ export const freigabe: ObjektModell = {
     { name: 'schluessel', titel: 'Schlüssel des Links', art: 'text', verborgen: true, eindeutig: true },
     { name: 'erstellt', titel: 'Erstellt', art: 'text', verborgen: true },
     { name: 'geoeffnet', titel: 'Zuletzt geöffnet', art: 'text', verborgen: true },           // setzt der Server (höchstens stündlich)
-    // wie im bisherigen Bauherrenportal: an das Büro schreiben und Dateien schicken (Vorgabe aus) – kommt als To-do an die Person, die den Link anlegte
-    { name: 'nachrichten', titel: 'Darf Nachrichten schreiben', art: 'ja_nein' },
-    { name: 'hochladen', titel: 'Darf Dateien schicken', art: 'ja_nein' },
   ],
 };
 
-/** Konto im Partnerportal (Entscheidung 06.12.2026, wie bisher das Bauherrenportal mit Anmeldung): für dauerhafte Partner:innen – Anmeldung
- *  per Link an die Adresse, wahlweise Kennwort mit zweitem Faktor, Handy per QR-Code koppeln (server/partnerkonto.ts). Nach der Anmeldung
- *  sieht sie alle Freigaben, die ihrem Konto zugeordnet sind. Kennwort, zweiter Faktor und Sitzungen liegen außerhalb der Einträge. */
-export const partnerKonto: ObjektModell = {
-  name: 'partner_konto', titel: 'Partner:in', titelMehrzahl: 'Partner:innen', anzeigeFeld: 'name', sortierFeld: 'name',
-  rechte: { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung'] },
-  felder: [
-    { name: 'name', titel: 'Name', art: 'text', pflicht: true, inListe: true, breite: 220 },
-    { name: 'email', titel: 'E-Mail (meldet sich damit an)', art: 'email', pflicht: true, eindeutig: true, inListe: true, breite: 240 },
-    { name: 'kontakt', titel: 'Kontakt', art: 'verweis', ziel: 'kontakt', inListe: true, breite: 200 },
-    { name: 'gesperrt', titel: 'Gesperrt (kann sich nicht mehr anmelden)', art: 'ja_nein', inListe: true, breite: 100 },
-    { name: 'zweiter_faktor', titel: 'Zweiter Faktor eingerichtet', art: 'ja_nein', nurLesen: true, inListe: true, breite: 100 },   // setzt der Server
-    { name: 'angemeldet', titel: 'Zuletzt angemeldet', art: 'text', nurLesen: true, inListe: true, breite: 150 },                // setzt der Server
-  ],
-};
 
 export const projekte: Beipackzettel = {
   id: 'projekte',
@@ -215,6 +196,6 @@ export const projekte: Beipackzettel = {
   version: '0.1.0',
   beschreibung: 'Projekte und wer daran mitarbeitet. Daran hängen später Bautagebuch, Termine und Kosten.',
   braucht: ['verwaltung', 'adressen'],
-  objekte: [projekt, projektMitglied, projektteam, projektKontakt, projektMerker, version, freigabe, partnerKonto],
+  objekte: [projekt, projektMitglied, projektteam, projektKontakt, projektMerker, version, freigabe],
   ansichten: [],   // Projekte stehen wie im bisherigen Bauportal in der Verwaltung (Büro → Projekte), gewählt wird oben in der Kopfleiste
 };

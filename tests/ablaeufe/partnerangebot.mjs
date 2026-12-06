@@ -21,7 +21,7 @@ for (const [k, w] of [['t', { oz: '01', art: 'titel', kurztext: 'Dach' }], ['n',
 }
 await bef('kontakt', 'anlegen', firma, { art: 'firma', name: 'Dach Meier GmbH', email: 'dach@example.org' });
 await bef('angebot', 'anlegen', ang, { projekt: p.id, lv, bieter: firma });
-await bef('freigabe', 'anlegen', fid, { projekt: p.id, name: 'Dach Meier GmbH', kontakt: firma, inhalt: 'angebot', ziel: ang, gueltig_bis: '2099-01-29', zurueckgezogen: false, nachrichten: true, hochladen: true, schluessel: s, erstellt: new Date().toISOString() });
+await bef('freigabe', 'anlegen', fid, { projekt: p.id, name: 'Dach Meier GmbH', kontakt: firma, inhalt: 'angebot', ziel: ang, gueltig_bis: '2099-01-29', zurueckgezogen: false, schluessel: s, erstellt: new Date().toISOString() });
 
 const g = await (await br.newContext()).newPage(); g.on('pageerror', (e) => fehler.push(e.message));
 await g.goto(`${B}/partner/${s}`);
@@ -57,6 +57,13 @@ ok(preise.length === 2, 'Bauportal: zwei Preise (Bedarf ohne Preis bleibt leer)'
 const nochmal = await g.request.post(`${B}/partner/${s}/angebot`, { form: { aktion: 'speichern', [`ep_${pos.n}`]: '1' }, maxRedirects: 0 });
 ok(/m=zu/.test(nochmal.headers().location ?? ''), 'nach „Fertig“ nimmt die Seite nichts mehr an');
 
+// unterschriebene Seite: kommt als Datei in den Projektordner und als To-do
+const pdf = (await import('node:fs')).readFileSync(new URL('../daten/anlage_i_2.pdf', import.meta.url));
+await g.goto(`${B}/partner/${s}`);
+await g.setInputFiles('#pa-u', { name: 'Unterschrift.pdf', mimeType: 'application/pdf', buffer: pdf }); await g.getByRole('button', { name: 'Schicken' }).click();
+ok(/unterschriebene Seite ist beim Büro angekommen/.test(await text()), 'unterschriebene Seite angekommen');
+ok((await S()).aufgabe.some((x) => /Unterschriebene Seite/.test(String(x.werte.titel ?? ''))), 'Bauportal: To-do mit der unterschriebenen Seite');
+
 // Quittung als PDF
 const q = await g.request.get(`${B}/partner/${s}/quittung`);
 ok(q.status() === 200 && /pdf/.test(q.headers()['content-type'] ?? ''), 'PDF-Quittung');
@@ -66,7 +73,7 @@ const lv2 = crypto.randomUUID(), ang2 = crypto.randomUUID(), fid2 = crypto.rando
 await bef('lv', 'anlegen', lv2, { projekt: p.id, name: 'Rohbau', online_angebot: true, vergabeart: 'Öffentliche Ausschreibung', eroeffnung: '2099-02-01', abgabe: '2099-01-29' });
 const p2 = crypto.randomUUID(); await bef('lv_position', 'anlegen', p2, { projekt: p.id, lv: lv2, reihe: 1, oz: '01', art: 'normal', kurztext: 'Mauerwerk', menge: 50, einheit: 'm2' });
 await bef('angebot', 'anlegen', ang2, { projekt: p.id, lv: lv2, bieter: firma });
-await bef('freigabe', 'anlegen', fid2, { projekt: p.id, name: 'Dach Meier GmbH', kontakt: firma, inhalt: 'angebot', ziel: ang2, gueltig_bis: '2099-01-29', zurueckgezogen: false, nachrichten: true, hochladen: true, schluessel: s2, erstellt: new Date().toISOString() });
+await bef('freigabe', 'anlegen', fid2, { projekt: p.id, name: 'Dach Meier GmbH', kontakt: firma, inhalt: 'angebot', ziel: ang2, gueltig_bis: '2099-01-29', zurueckgezogen: false, schluessel: s2, erstellt: new Date().toISOString() });
 await g.goto(`${B}/partner/${s2}`);
 await g.getByRole('button', { name: 'Um Verlängerung bitten' }).click();
 ok(/Verlängerung ist angekommen/.test(await text()) && /Abgabe bis 05\.02\.2099/.test(await text()), 'erste Verlängerung: eine Woche automatisch');

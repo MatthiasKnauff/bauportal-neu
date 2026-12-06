@@ -49,7 +49,6 @@ export const lv: ObjektModell = {
     { name: 'versand_ohne_x83', titel: 'GAEB-Datei nicht mitschicken', art: 'ja_nein', verborgen: true },
     // Gliederung aus Gebäudemodell bzw. Kostenermittlung (modellplan.ts gliederungText) – der Abgleich nimmt dieselbe
     { name: 'kosten_gliederung', titel: 'Gliederung aus den Bauteilen', art: 'text', verborgen: true },
-    { name: 'versand_ohne', titel: 'Unterlagen, die nicht mitgehen', art: 'text', verborgen: true },   // Kennungen der Dokumente „a,b“
     { name: 'versand_texte', titel: 'Eigene Versandtexte (je Lauf)', art: 'langtext', verborgen: true },   // JSON {lauf: {betreff, text}} – „Text für dieses LV merken“
     { name: 'nicht_vergeben_am', titel: 'am', art: 'datum', kartenBreite: 2, gruppe: 'Leistungsverzeichnis', wenn: { status: ['aufgehoben'] } },
     { name: 'archiviert', titel: 'Im Archiv (aus den Listen genommen, alles bleibt erhalten)', art: 'ja_nein', gruppe: 'Leistungsverzeichnis' },

@@ -14,7 +14,7 @@ await schemaAnlegen(db, register);
 // eigener Server des Partnerportals: nur Partnerseiten und Spiegel – keine Grundausstattung (die Zeilen kommen vom Bauportal)
 const partnerportal = process.env.BAUPORTAL_ROLLE === 'partnerportal';
 if (!partnerportal) await grundausstattung(db, register);
-const app = partnerportal ? await bauePartnerportal({ db, register, version: process.env.APP_VERSION ?? 'dev', umgebung: process.env.APP_ENV ?? 'dev', uiVerzeichnis: process.env.UI_DIR ?? path.join(hier, 'ui') }) : await baueServer({
+const app = partnerportal ? await bauePartnerportal({ db, register, version: process.env.APP_VERSION ?? 'dev', umgebung: process.env.APP_ENV ?? 'dev' }) : await baueServer({
   db,
   register,
   version: process.env.APP_VERSION ?? 'dev',

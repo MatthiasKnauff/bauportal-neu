@@ -9,6 +9,7 @@ import { ANTRAG_FELDER, BAUVORLAGEN, HAUPTSCHRITTE, SCHRITTE, hauptschrittVon, Z
 import { BAUANTRAG_EINSTELLUNG_ID, BV_STAENDE, WEGE } from '../module/bauantrag/beipackzettel';
 import { PLATZ_FELDER, vordruckQuellen, anlageFuer, ausfuellen, falt, kreuze, platzText, schluessel, texte, zuordnung, type Antragswerte, type Formularfeld, type Platzierung } from '../module/bauantrag/formular';
 import { wertAusText } from '../kern/werttext';
+import { ProjektDateiWahl, type Gewaehlt } from './projektdateiwahl';
 import { Dialog } from './baukasten/dialog';
 import { datenVon, kostenVersionen } from './baukosten';
 import { PdfAnsicht } from './baukasten/pdfansicht';
@@ -36,7 +37,7 @@ import { Reihenliste } from './baukasten/reihenliste';
 import { FRAGEN, RAUMZAHLEN, SCHLUESSEL as ST_SCHLUESSEL, altNeuLesen, antwortText, geltende, kiFrage, raeumeLesen, raeumeText, vorschlaege as statVorschlaege, type Antworten, type StatFrage } from '../module/bauantrag/statistik';
 import { kiAnbindungen } from './baukasten/ki';
 import { dokumenteAblegen } from './dokumentablage';
-import { OrdnerFenster } from './ordnerfenster';
+
 import { dateiZeigen } from './baukasten/ansehen';
 import { appOeffnen } from './sprung';
 import { neueVersionOeffnen } from './baukasten/versionen';
@@ -254,15 +255,17 @@ function Bauvorlagen(p: Mitte): JSX.Element {
   const vomRechner = (b: { schluessel: string; titel: string; eintrag?: Zeile }, f: File[]) =>
     dokumenteAblegen(f, { zu: { objekt: 'bauvorlage', id: eintragFuer(b), titel: `Bauvorlage ${b.titel}`, art: 'bauvorlage' } });
   const [ausOrdner, setAusOrdner] = createSignal<{ schluessel: string; titel: string; eintrag?: Zeile } | null>(null);
-  const gewaehlt = async (pfad: string, bytes: number) => {
+  const gewaehlt = async (liste: Gewaehlt[]) => {
     const b = ausOrdner()!; setAusOrdner(null);
-    try { await ruf('/api/dokument/verweis', { id: neueKennung(), projekt: projektId(), pfad, groesse: bytes, art: `Bauvorlage ${b.titel}`, bezug_objekt: 'bauvorlage', bezug: eintragFuer(b) }); hinweis(`„${pfad.split('/').pop()}“ gehört jetzt zu „${b.titel}“.`); }
-    catch (e) { fehlerMelden(e); }
+    for (const { pfad, groesse: bytes } of liste) {
+      try { await ruf('/api/dokument/verweis', { id: neueKennung(), projekt: projektId(), pfad, groesse: bytes, art: `Bauvorlage ${b.titel}`, bezug_objekt: 'bauvorlage', bezug: eintragFuer(b) }); hinweis(`„${pfad.split('/').pop()}“ gehört jetzt zu „${b.titel}“.`); }
+      catch (e) { fehlerMelden(e); }
+    }
   };
   const loesen = (x: Datei, b: { titel: string }) => ausfuehren({ objekt: 'dokument', art: 'loeschen', objektId: x.dok! }, `„${x.name ?? x.pfad}“ nicht mehr bei „${b.titel}“`);
   return (
     <div class="blatt ba-vorlagen">
-      <Show when={ausOrdner()}><OrdnerFenster start="" datei={{ projekt: projektId()!, onDatei: (x, n) => void gewaehlt(x, n) }} onWahl={() => setAusOrdner(null)} onZu={() => setAusOrdner(null)} /></Show>
+      <Show when={ausOrdner()}><ProjektDateiWahl projekt={projektId()!} titel={`Aus dem Projektordner: ${ausOrdner()!.titel}`} onWahl={(l) => void gewaehlt(l)} onZu={() => setAusOrdner(null)} /></Show>
       <Show when={dateien.loading}><p class="still-text klein-text">Projektordner wird gelesen …</p></Show>
       <Show when={dateienFehler()}><p class="feld-fehler">Projektordner nicht lesbar: {dateienFehler()}</p></Show>
       <Show when={!mitProjektordner(projektId() ?? '')}><p class="still-text klein-text">{OHNE_ORDNER}</p></Show>

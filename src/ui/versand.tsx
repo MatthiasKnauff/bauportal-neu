@@ -9,6 +9,7 @@ import { alsVorlage, anhaengeVon, anhangText, anredeVon, vorlageEinsetzen, type 
 import { Detailkarte } from './baukasten/detailkarte';
 import { FeldEingabe } from './baukasten/feld';
 import { gilt, type Werte } from '../kern/modell';
+import { ProjektDateiWahl, type Gewaehlt } from './projektdateiwahl';
 import { Dialog } from './baukasten/dialog';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Formular } from './baukasten/formular';
@@ -17,7 +18,7 @@ import { ausfuehren, ausfuehrenMehrere, lebende, sicht, verweisname } from './un
 import { darf, ich, modell, neueKennung, ruf, zustand } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { appOeffnen, springeZu } from './sprung';
-import { OrdnerFenster } from './ordnerfenster';
+
 import { dateiWaehlen } from './baukasten/dateiwahl';
 import { base64 } from './baukasten/dateiwahl';
 import { datumPlus, datumText, heuteIso } from '../kern/datum';
@@ -172,10 +173,12 @@ function MailDialog(p: { a: MailAuftrag; onZu: () => void }) {
   // Stellschraube dateien: gewählte Dateien sind Dokumente des Projekts (Projektordner: Verweis; vom Gerät: abgelegt)
   const [dateien, setDateien] = createSignal<{ titel: string; anhang: Anhang }[]>([]), [ordner, setOrdner] = createSignal(false), [legt, setLegt] = createSignal('');
   const dazuNehmen = (id: string, titel: string) => setDateien((l) => [...l, { titel, anhang: { art: 'dokument', id } }]);
-  const ausOrdner = async (pfad: string, bytes: number) => {
+  const ausOrdner = async (liste: Gewaehlt[]) => {
     setOrdner(false);
-    const r = await ruf<{ id: string; name: string }>('/api/dokument/verweis', { id: neueKennung(), projekt: a.projekt!, pfad, groesse: bytes, art: 'Versandte Datei' }).catch((e: Error) => { fehlerMelden(e); return null; });
-    if (r) dazuNehmen(r.id, r.name);
+    for (const { pfad, groesse: bytes } of liste) {
+      const r = await ruf<{ id: string; name: string }>('/api/dokument/verweis', { id: neueKennung(), projekt: a.projekt!, pfad, groesse: bytes, art: 'Versandte Datei' }).catch((e: Error) => { fehlerMelden(e); return null; });
+      if (r) dazuNehmen(r.id, r.name);
+    }
   };
   const vomGeraet = async (d: File) => {
     setLegt(d.name);
@@ -276,7 +279,7 @@ function MailDialog(p: { a: MailAuftrag; onZu: () => void }) {
             </div>
             <p class="still-text klein-text">Die Dateien gehen im Original mit und stehen danach beim Projekt (vom Gerät im Projektordner unter „Post“).</p>
           </fieldset>
-          <Show when={ordner()}><OrdnerFenster start="" datei={{ projekt: a.projekt!, onDatei: (x, n) => void ausOrdner(x, n) }} onWahl={() => setOrdner(false)} onZu={() => setOrdner(false)} /></Show>
+          <Show when={ordner()}><ProjektDateiWahl projekt={a.projekt!} titel="Anhänge aus dem Projektordner" onWahl={(l) => void ausOrdner(l)} onZu={() => setOrdner(false)} /></Show>
         </Show>
         <Show when={a.anhaenge?.length}><p class="still-text klein-text">Anhänge (entstehen beim Versand aus dem dann aktuellen Stand): <b>{a.anhaenge!.map((x) => x.titel).join(' · ')}</b></p></Show>
         <Show when={a.anhaengeJe && mit().length}><p class="still-text klein-text">Anhänge je Firma (entstehen beim Versand): <For each={mit().slice(0, 6)}>{(k, i) => <>{i() ? ' · ' : ''}<b>{String(k.werte.name ?? '')}</b>: {a.anhaengeJe!(k.id).length} Dateien</>}</For>{mit().length > 6 ? ' …' : ''}</p></Show>

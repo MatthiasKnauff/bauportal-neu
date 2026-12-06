@@ -1,5 +1,5 @@
-// Eingänge aus dem Partnerportal (06.12.2026): Alles, was eine Partner:in tut – Nachricht, Datei, Strich auf einem Plan, „geöffnet“,
-// Anmeldung und zweiter Faktor ihres Zugangs, einen Anmeldelink anfordern – wird zuerst ein Eingang (kern_partner_eingang).
+// Eingänge aus dem Partnerportal (06.12.2026): Alles, was eine Partner:in tut – „geöffnet“, ein Stand des Online-Angebots, die Bitte um
+// Verlängerung, die unterschriebene Seite – wird zuerst ein Eingang (kern_partner_eingang).
 // Ein Befehl im Bauportal wird daraus erst hier, beim Verarbeiten. So läuft dasselbe, ob das Partnerportal im Bauportal mitläuft
 // oder auf seinem eigenen Server: dort sammeln sich die Eingänge, und das Bauportal holt sie ab (server/partnerabgleich.ts) –
 // der Server des Partnerportals schreibt nie selbst ins Bauportal.
@@ -16,13 +16,8 @@ import { dateiLesen } from './ablage';
 import { endungVon as endung } from '../kern/ablageordner';
 
 export type Eingang =
-  | { art: 'nachricht'; freigabe: string; text: string }
   | { art: 'datei'; freigabe: string; name: string; text: string }
-  | { art: 'strich'; freigabe: string; id: string; werte: Record<string, unknown>; png?: string }
-  | { art: 'strich_weg'; freigabe: string; id: string }
   | { art: 'geoeffnet'; freigabe: string; zeit: string }
-  | { art: 'konto'; konto: string; werte: { zweiter_faktor?: boolean; angemeldet?: string } }
-  | { art: 'anmeldelink'; konto: string; adresse: string }
   | { art: 'angebot'; freigabe: string; daten: Record<string, unknown> }
   | { art: 'verlaengerung'; freigabe: string };
 
@@ -50,8 +45,6 @@ async function ansprechpartner(db: Db, freigabe: string): Promise<string | null>
   return id && id !== SYSTEM.id ? String(id) : null;
 }
 
-const bueroName = async (db: Db) => String((await db.query("select name from o_buero where not geloescht limit 1")).rows[0]?.name ?? 'Bauportal');
-
 /** Einen Eingang im Bauportal verarbeiten: daraus werden Befehle (vom System, Herkunft „partner“). */
 /** false: noch nicht (Angebot einer öffentlichen Ausschreibung vor der Eröffnung) – der Eingang bleibt liegen. */
 async function verarbeiten(db: Db, register: Modulregister, umgebung: string, e: Eingang, datei: Buffer | null): Promise<boolean> {
@@ -62,7 +55,6 @@ async function verarbeiten(db: Db, register: Modulregister, umgebung: string, e:
   const todo = async (titel: string, notiz: string) => befehl('aufgabe', 'anlegen', randomUUID(), {
     titel: titel.slice(0, 200), notiz, faellig: heuteIso(), erledigt: false, projekt: String(freigabe.projekt), personen: await ansprechpartner(db, String(freigabe.id)), von: null, partner: String(freigabe.id) });
   switch (e.art) {
-    case 'nachricht': await todo(`Nachricht von ${freigabe.name}: ${e.text.split('\n')[0]!.slice(0, 80)}`, e.text); return true;
     case 'angebot': return angebotUebernehmen(db, register, befehl, String(freigabe.ziel ?? ''), e.daten as unknown as Entwurf);
     case 'verlaengerung': {
       // die erste Bitte: eine Woche ohne Weiteres (nur für diese Bieter:in); jede weitere entscheidet der Bauleiter
@@ -80,35 +72,10 @@ async function verarbeiten(db: Db, register: Modulregister, umgebung: string, e:
       const vorschau = MIT_VORSCHAU.has(art) ? Buffer.from((await dateiLesen(e.name, datei)).vorschau, 'base64') : Buffer.alloc(0);
       const r = await dokumentAblegen(db, register, umgebung, SYSTEM, { id: randomUUID(), projekt: String(freigabe.projekt), art: 'Partnerportal', name: e.name,
         unterordner: `Partnerportal/${String(freigabe.name)}`, daten: datei, vorschau, bezugObjekt: 'freigabe', bezug: String(freigabe.id), grenze: DATEI_GRENZE });
-      await todo(`Datei von ${freigabe.name}: ${r.name}`, e.text ? `${e.text}\n\nDatei: ${r.name}` : `Datei: ${r.name}`);
-      return true;
-    }
-    case 'strich': {
-      if ((await db.query('select 1 from o_skizzenstrich where id = $1', [e.id])).rows.length) return true;   // schon da (doppelt abgeholt)
-      if (e.png && e.werte.bild) await db.query('insert into kern_bild (id, von, bild) values ($1, $2, $3) on conflict (id) do nothing', [e.werte.bild, SYSTEM.id, Buffer.from(e.png, 'base64')]);
-      await befehl('skizzenstrich', 'anlegen', e.id, { ...e.werte, projekt: String(freigabe.projekt), von: null, partner: String(freigabe.id) });
-      return true;
-    }
-    case 'strich_weg': {
-      const z = (await db.query('select partner from o_skizzenstrich where id = $1 and not geloescht', [e.id])).rows[0];
-      if (z && z.partner === freigabe.id) await befehl('skizzenstrich', 'loeschen', e.id);   // nur eigene Striche
+      await todo(`${e.text} von ${freigabe.name}: ${r.name}`, `${e.text}\n\nDatei: ${r.name}`);
       return true;
     }
     case 'geoeffnet': await befehl('freigabe', 'aendern', String(freigabe.id), { geoeffnet: e.zeit }); return true;
-    case 'konto': {
-      if ((await db.query('select 1 from o_partner_konto where id = $1 and not geloescht', [e.konto])).rows.length) await befehl('partner_konto', 'aendern', e.konto, e.werte);
-      return true;
-    }
-    case 'anmeldelink': {
-      // die eine Mail ohne Blick aus dem Büro (Entscheidung 06.12.2026): nur an die hinterlegte Adresse, sie enthält nur den Link
-      const k = (await db.query('select name, email from o_partner_konto where id = $1 and not geloescht and not coalesce(gesperrt, false)', [e.konto])).rows[0];
-      if (!k?.email) return true;
-      const buero = await bueroName(db);
-      await vorgangAusfuehren(db, register, SYSTEM, [{ id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'nachricht', art: 'anlegen', objektId: randomUUID(), werte: {
-        an: String(k.email), betreff: `Anmelden im Partnerportal von ${buero}`, art: 'mitteilung', stand: 'wartet', quelle: `partner_konto|${e.konto}`,
-        text: `Guten Tag ${String(k.name ?? '')},\n\nmit diesem Link melden Sie sich an (einmal gültig, 30 Minuten):\n${e.adresse}\n\nHaben Sie den Link nicht angefordert, können Sie diese Mail einfach löschen.\n\nMit freundlichen Grüßen\n${buero}` } }]);
-      return true;
-    }
   }
 }
 

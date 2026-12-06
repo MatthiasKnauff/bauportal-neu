@@ -3,6 +3,7 @@
 // Pläne anhaken → Versenden an die Firmen des Projekts (passendes Gewerk vorgewählt) oder Plotauftrag an einen Plotdienst – über den
 // Mail-Baustein und die zentrale Versandstelle; jeder Versand steht in der Planversandliste (Objekt „planversand“).
 import { alleDateienLaden } from './alledateien';
+import { projektPlaene } from './planliste';
 import { DETAILS_ALLEIN } from './baukasten/kartenrahmen';
 import { detailsEmpfangen, detailsSenden } from './unterbau/fensterabgleich';
 import { ProjektFehlt } from './projektwahl';
@@ -14,8 +15,7 @@ import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { LEER, artWeg, enthaeltDazu, erfuellt, umschalten, type Bedingung } from '../kern/filterbedingung';
 import { PLAN_EINSTELLUNG_ID } from '../module/dateien/beipackzettel';
-import { aeltererStandFreigegeben } from '../module/projekte/freigabe';
-import { PLANVERSAND_VORLAGE, PLOT_AB_WERK, firmaPasst, ohnePlaene, planOrdner, type PlotOptionen, ordnen, planEinstellung, planStaende, planStandText, planzeile, plotText, versandplan, type Datei, type Plan, type Stand } from '../module/dateien/planname';
+import { PLANVERSAND_VORLAGE, PLOT_AB_WERK, firmaPasst, ohnePlaene, planOrdner, type PlotOptionen, planStaende, planStandText, planzeile, plotText, versandplan, type Datei, type Plan, type Stand } from '../module/dateien/planname';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { FilterLinks, Filtersuche, type FilterArt } from './baukasten/filterkaesten';
 import { Rahmen, type RahmenSteuer } from './baukasten/rahmen';
@@ -31,7 +31,6 @@ import { gewaehltesProjekt } from './projekt';
 import { mailSchreiben } from './versand';
 import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
 import { darf, ich, neueKennung } from './unterbau/api';
-import { freigeben } from './freigaben';
 import { dokumenteAblegen } from './dokumentablage';
 import { hinweis } from './unterbau/meldungen';
 import { holen, merken } from './unterbau/speicher';
@@ -98,12 +97,7 @@ export function PlaeneAnsicht(): JSX.Element {
   if (DETAILS_ALLEIN) detailsEmpfangen('dateien.plaene', (x) => setGewaehlt(x.gewaehlt));
   else detailsSenden('dateien.plaene', () => ({ gewaehlt: gewaehlt(), reiter: null }), (offen) => rahmen?.detailsAbgedockt(offen));
   createEffect(on(() => [projekt()?.id, projekt()?.werte.ordner], () => { setGewaehlt(null); setBed(LEER); auswahl.leeren(); void laden(); }));
-  const E = createMemo(() => planEinstellung(sicht.plan_einstellung?.[PLAN_EINSTELLUNG_ID]?.werte));
-  const zuordnung = createMemo(() => Object.fromEntries(lebende('plan_gewerk').filter((z) => z.werte.projekt === projekt()?.id).map((z) => [String(z.werte.plan), String(z.werte.gewerk ?? '')])));
-  // Ordner ohne Pläne (wie bisher je Projekt wählbar, ab Werk Fotos und Bautagebuch)
-  const pp = () => lebende('plan_projekt').find((s) => s.werte.projekt === projekt()?.id);
-  const ausEigen = () => pp()?.werte.aus_eigen === true, aus = () => String(pp()?.werte.aus ?? '').split('\n').filter(Boolean);
-  const plaene = createMemo(() => ordnen((daten()?.dateien ?? []).filter((d) => !ohnePlaene(d.pfad, ausEigen(), aus())), E(), zuordnung()));
+  const { E, zuordnung, pp, ausEigen, aus, plaene } = projektPlaene(() => projekt()?.id, () => daten()?.dateien ?? []);
   createEffect(() => { if (daten()) anzahlMelden('dateien.plaene', plaene().length); });   // „Pläne 42“ links wie bisher
   // Stand der Pläne für „Pläne nicht versendet“ (wie bisher bei jeder Einlesung gemerkt) – nur wenn er sich geändert hat, ohne Rückgängig-Schritt
   createEffect(() => {
@@ -268,9 +262,6 @@ export function PlaeneAnsicht(): JSX.Element {
       <Rahmen schluessel="dateien.plaene" steuer={(x) => (rahmen = x)}
         knoepfe={[
           { titel: 'Versenden …', zeichen: 'senden', gruppe: 'Versand', haupt: true, gesperrt: !auswahl.anzahl() || !darf('nachricht', 'schreiben'), tun: () => senden('plaene') },
-          // wie bisher „Für Bauherr:in …“: die gewählten Pläne (dieser Index) als PDF freigeben – über das Partnerportal (Link je Person)
-          { titel: 'Für Bauherr:in …', zeichen: 'personen', gruppe: 'Versand', gesperrt: !auswahl.anzahl() || !darf('freigabe', 'schreiben'),
-            tun: () => freigeben({ projekt: projekt()!.id, inhalt: 'plaene', titel: 'Pläne', dateien: gewaehlte().filter((z) => z.s.pdf).map((z) => ({ pfad: z.s.pdf!.pfad, name: name(z.s.pdf!.pfad) })) }) },
           { titel: 'Plotauftrag …', zeichen: 'drucken', gruppe: 'Versand', gesperrt: !auswahl.anzahl() || !darf('nachricht', 'schreiben'), tun: () => senden('plot') },
           { titel: 'Ältere Stände', zeichen: 'version', gruppe: 'Ansicht', an: aeltere(), tun: () => { setAeltere(!aeltere()); merken('plaene.aeltere', aeltere()); } },
           { titel: 'Neu einlesen', zeichen: 'aktualisieren', gruppe: 'Ansicht', tun: () => void laden(true) },
@@ -330,12 +321,6 @@ export function PlaeneAnsicht(): JSX.Element {
               <ul class="pl-staende"><For each={z()!.p.staende.filter((s) => s.pdf)}>{(s) => <li><b>{s.index || 'ohne Index'}</b> {datum(s.pdf!.geaendert)}{versendet(s).length ? ` · versendet ${datumText(versendet(s)[0]!.datum)}` : ''}</li>}</For></ul></Show>
             <Show when={markiert(z()!.s).length}><h4>Markiert</h4>
               <ul class="pl-staende"><For each={markiert(z()!.s)}>{(m) => <li>{m.name}: {m.anzahl} {m.anzahl === 1 ? 'Markierung' : 'Markierungen'}, zuletzt {zeit(m.zuletzt)}</li>}</For></ul></Show>
-            {/* neuer Index (wie bisher geplant „auch für Bauherr:in?“): ein Partner-Link zeigt noch einen älteren Stand – auf Knopfdruck den neuesten */}
-            <For each={!z()!.p.frei && z()!.s === z()!.p.staende.find((x) => x.pdf) ? aeltererStandFreigegeben(lebende('freigabe').filter((f) => f.werte.projekt === projekt()!.id),
-              z()!.p.staende.filter((x) => x.pdf).map((x) => ({ index: x.index || 'ohne Index', pfad: x.pdf!.pfad })), heuteIso()) : []}>{(f) => (
-              <p class="warn-kasten klein-text">Der Link für {f.name} zeigt noch {f.index === 'ohne Index' ? 'den Ursprungsplan' : `Index ${f.index}`}.
-                <Show when={darf('freigabe', 'schreiben')}> <button type="button" class="knopf klein" onClick={() => ausfuehren({ objekt: 'freigabe', art: 'aendern', objektId: f.id, werte: { ziel: f.ziel } },
-                  `Neuer Index auch für ${f.name}`)}>Neuen Stand freigeben</button></Show></p>)}</For>
             <Show when={versendet(z()!.s).length}><h4>Versendet</h4>
               <ul class="pl-staende"><For each={versendet(z()!.s)}>{(v) => <li>{datumText(v.datum)} an {v.an}</li>}</For></ul></Show>
           </>} />

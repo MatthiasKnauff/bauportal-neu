@@ -29,7 +29,6 @@ ok(fest?.werte.art === 'fest' && JSON.parse(fest.werte.stand).vorgaenge.length =
 const elektro = await neu('Elektro Kunz', async () => { await d.locator('.auswahlliste-knopf').last().click(); await a.getByRole('option', { name: 'Elektro' }).click(); });
 ok(JSON.parse(elektro?.werte.optionen ?? '{}').gewerk === 'Elektro', 'nur ein Gewerk');
 ok((await d.locator('.freigabe-link').count()) === 3, 'Liste der Links');
-ok(await d.getByText('Darf Nachrichten an das Büro schreiben').count() === 1 && await d.getByText('Darf Dateien schicken (PDF, Fotos, Word, Excel)').count() === 1, 'wie im Bauherrenportal: schreiben und Dateien schicken je Link');
 
 // ohne Anmeldung: eigener Browser ohne Sitzung
 const gast = await (await br.newContext()).newPage();

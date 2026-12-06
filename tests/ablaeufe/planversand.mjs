@@ -52,12 +52,6 @@ await mitte.locator('tbody tr:not([aria-hidden])', { hasText: 'Schnitt' }).evalu
 { const d = a.getByRole('dialog', { name: /Ablegen – Nachtrag\.pdf/ }); await d.getByLabel('Ordner im Projektordner').waitFor({ timeout: 15000 }).catch(() => {});
   ok(await d.count() === 1 && /9\. Pläne$/.test(await d.getByLabel('Ordner im Projektordner').inputValue()), 'auf den Plan gezogen: Ablegen mit dem Ordner des Plans – ' + (await d.count() ? await d.getByLabel('Ordner im Projektordner').inputValue() : 'kein Dialog'));
   if (await d.count()) { await d.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300); const j = a.getByRole('button', { name: /Verwerfen|Ja/ }); if (await j.count()) await j.first().click(); } }
-// „Für Bauherr:in …“ (wie bisher): gewählte Pläne über das Partnerportal freigeben – das Fenster „Pläne freigeben“ nennt den Plan
-await mitte.locator('tbody tr:not([aria-hidden])', { hasText: 'Schnitt' }).locator('.haken-zelle input, .haken-zelle [role=checkbox]').first().click();
-await a.getByRole('button', { name: /Für Bauherr:in/ }).click(); await a.waitForTimeout(600);
-{ const d = a.getByRole('dialog', { name: /Pläne freigeben/ }); ok(await d.count() === 1 && /Schnitt A-A\.pdf/.test(await d.innerText()), 'Für Bauherr:in: Fenster „Pläne freigeben“ mit dem gewählten Plan');
-  if (await d.count()) await d.getByRole('button', { name: 'Schließen' }).click(); }
-await mitte.locator('tbody tr:not([aria-hidden])', { hasText: 'Schnitt' }).locator('.haken-zelle input, .haken-zelle [role=checkbox]').first().click();
 // Filter im Spaltenkopf (wie in jeder Tabelle)
 { const f = mitte.getByLabel('Titel filtern'); await f.fill('grundriss'); await a.waitForTimeout(300);
   ok((await reihen()).length === 1, 'Spaltenfilter Titel „grundriss“: ein Plan');
@@ -67,17 +61,6 @@ await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name
 R = await reihen();
 ok(R.filter((t) => /Grundriss EG/.test(t)).length === 3 && R.some((t) => /älterer Stand/.test(t)), 'Ältere Stände zeigen: Index A und Ursprungsplan dazu');
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Ältere Stände' }).click(); await a.waitForTimeout(300);
-// neuer Index (wie bisher geplant „auch für Bauherr:in?“): ein Link zeigt noch Index A – auf Knopfdruck den neuesten Stand
-{ const fg = crypto.randomUUID();
-  await bef([{ objekt: 'freigabe', art: 'anlegen', objektId: fg, werte: { projekt: pr.id, name: 'Bauherr Test', inhalt: 'plaene', ziel: JSON.stringify([{ pfad: '9. Pläne/überholt/A526 5.1.1.2 INDEX A Grundriss EG.pdf', name: 'A526 5.1.1.2 INDEX A Grundriss EG.pdf' }]),
-    gueltig_bis: '2099-01-01', zurueckgezogen: false, schluessel: crypto.randomUUID().replace(/-/g, ''), erstellt: new Date().toISOString() } }]);
-  await a.waitForTimeout(500);
-  await mitte.locator('tbody tr:not([aria-hidden])', { hasText: 'Grundriss EG' }).first().locator('td').nth(2).click(); await a.waitForTimeout(600);
-  const w = a.locator('.platz-rechts .warn-kasten', { hasText: 'Bauherr Test' });
-  ok(/zeigt noch Index A/.test(await w.innerText().catch(() => '')), 'Plan mit neuem Index: der Link für Bauherr Test zeigt noch Index A');
-  await w.getByRole('button', { name: 'Neuen Stand freigeben' }).click(); await a.waitForTimeout(600);
-  const z = JSON.parse((await snap()).freigabe.find((x) => x.id === fg).werte.ziel);
-  ok(z.length === 1 && z[0].pfad === '9. Pläne/A526 5.1.1.2 INDEX B Grundriss EG.pdf' && await a.locator('.platz-rechts .warn-kasten', { hasText: 'Bauherr Test' }).count() === 0, 'derselbe Link zeigt jetzt Index B'); }
 // markiert (wie bisher „📌 markiert“): wer auf dem Plan skizziert hat – Spalte, Filter und Protokoll in der Karte
 await bef([{ objekt: 'skizzenstrich', art: 'anlegen', objektId: crypto.randomUUID(), werte: { projekt: pr.id, ziel: 'datei:9. Pläne/A526 5.1.3.1 Schnitt A-A.pdf', anker: 'ziel:seite:1', form: 'wolke', farbe: '#1f9d55',
   punkte: '[[100,100],[300,200]]', von: (S.benutzer.find((x) => x.werte.anmeldename === 'mk')).id, zeit: new Date().toISOString() } }]);
@@ -152,6 +135,26 @@ ok(!(await reihen()).some((t) => /Foto als PDF/.test(t)), 'Ordnerwahl: ab Werk w
 // Einstellungen: Verwaltung → Apps → Pläne & Dateien (ab Werk ausgefüllt)
 await a.goto(B + '/?app=verwaltung&ansicht=app_dateien'); await a.waitForTimeout(1200);
 ok(/Phasen/.test(await a.locator('.platz-mitte').innerText()) && /5 = Ausführungsplan/.test((await snap()).plan_einstellung?.[0]?.werte.phasen ?? ''), 'Einstellungen Planversand: Phasen ab Werk ausgefüllt');
+{ // Aus dem Projektordner (06.12.2026): Pläne oder alle Dateien, mit Suche, mehrere anhaken
+{ const lvId = crypto.randomUUID(); await bef([{ objekt: 'lv', art: 'anlegen', objektId: lvId, werte: { projekt: pr.id, nummer: '01', name: 'Fenster' } }]); }
+await a.goto(B + '/?app=ava'); await a.waitForTimeout(1500);
+await a.getByRole('tab', { name: 'Versand & Rücklauf' }).click(); await a.waitForTimeout(500);
+await a.locator('.lv-liste-lv', { hasText: 'Fenster' }).first().click(); await a.waitForTimeout(300);
+const d = a.locator('.vr-unterlagen');
+await d.getByRole('button', { name: 'Aus dem Projektordner …' }).click();
+{ const w = a.getByRole('dialog', { name: /Unterlagen für die Bieter:innen/ }); await w.waitFor(); await w.locator('.dw-liste li').first().waitFor({ timeout: 15000 });
+  if (await w.getByRole('radio', { name: 'Pläne' }).getAttribute('aria-checked') !== 'true') await w.getByRole('radio', { name: 'Pläne' }).click();
+  ok(await w.locator('.dw-liste label').count() === 4, `Planwahl: je Plan der neueste Stand (${await w.locator('.dw-liste label').count()})`);
+  await w.getByLabel('Suchen').fill('schnitt'); await a.waitForTimeout(200);
+  ok(await w.locator('.dw-liste label').count() === 1, 'Suche „schnitt“: ein Plan');
+  await w.locator('.dw-liste label').first().click();
+  await w.getByRole('radio', { name: 'Alle Dateien' }).click(); await w.getByLabel('Suchen').fill('foto'); await a.waitForTimeout(200);
+  ok(await w.locator('.dw-liste label').count() === 1, 'Alle Dateien: auch außerhalb der Pläne (Fotos), Suche im Ordner');
+  await w.locator('.dw-liste label').first().click();
+  await w.getByRole('button', { name: '2 Dateien nehmen' }).click(); await a.waitForTimeout(1500);
+  const t2 = await d.innerText();
+  ok(/Schnitt A-A\.pdf/.test(t2) && /Foto als PDF\.pdf/.test(t2), 'beide Dateien stehen bei den Unterlagen'); }
+}
 fs.rmSync(w, { recursive: true, force: true });
 ok(!fehler.length, 'keine JS-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
 await br.close();

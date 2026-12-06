@@ -1,4 +1,4 @@
-// Versand: Unterlagen wie bisher – vom Rechner dazu, je Datei „mitschicken“, GAEB an/aus; die Mail nimmt genau diese mit – läuft nach ava.mjs
+// Versand: Unterlagen wie bisher – vom Rechner dazu, je Datei „Entfernen“, GAEB an/aus; die Mail nimmt genau diese mit – läuft nach ava.mjs
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 const B = 'http://localhost:8000';
@@ -37,9 +37,16 @@ await a.evaluate(async (b64) => {
 const d2 = a.getByRole('dialog').filter({ hasText: 'Ablegen' }).last(); await d2.getByText('gehört zu: LV').waitFor({ timeout: 20000 });
 await d2.getByRole('button', { name: 'Ablegen', exact: true }).click(); await a.waitForTimeout(1200);
 ok(/4 Dateien/.test(await u.locator('h3').innerText()) && /Gezogen/.test(await u.innerText()), 'hineingezogen: Unterlage des LV');
-await u.locator('.vr-datei', { hasText: 'Gezogen' }).getByRole('checkbox').uncheck(); await a.waitForTimeout(300);
+ok(await u.locator('.vr-datei', { hasText: 'Gezogen' }).getByRole('checkbox').count() === 0, 'angehängte Datei: kein „mitschicken“ (nur bei der GAEB-Datei)');
+await u.locator('.vr-datei', { hasText: 'Gezogen' }).getByRole('button', { name: 'Entfernen' }).click(); await a.waitForTimeout(400);
+ok(/3 Dateien/.test(await u.locator('h3').innerText()) && !/Gezogen/.test(await u.innerText()), 'Entfernen: nicht mehr bei den Unterlagen');
 await u.locator('.vr-datei', { hasText: '.x83' }).getByRole('checkbox').uncheck(); await a.waitForTimeout(300);
 ok(/2 Dateien/.test(await u.locator('h3').innerText()), 'GAEB aus');
+// Online-Angebot hier sichtbar und schaltbar (06.12.2026) – zählt nicht als Datei
+{ const z = u.locator('.vr-datei', { hasText: 'Online-Angebot' }); ok(await z.count() === 1 && /wie bisher/.test(await z.innerText()), 'Online-Angebot: Zeile im Unterlagen-Kasten, aus');
+  await z.getByRole('checkbox').check(); await a.waitForTimeout(400);
+  ok((await snap()).lv.find((x) => x.id === lv.id).werte.online_angebot === true && /eigenen Link/.test(await z.innerText()), 'eingeschaltet: am LV gespeichert');
+  await z.getByRole('checkbox').uncheck(); await a.waitForTimeout(400); }
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'An Bieter:innen senden' }).click();
 const m = a.getByRole('dialog', { name: 'Angebotsanfrage an Bieter:innen' }); await m.waitFor();
 const t = await m.innerText();

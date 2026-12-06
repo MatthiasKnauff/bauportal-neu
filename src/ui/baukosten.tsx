@@ -29,9 +29,6 @@ import { spaltenZiehbar } from './baukasten/spalten';
 import { neueVersionOeffnen } from './baukasten/versionen';
 import { appOeffnen } from './sprung';
 import { druckOeffnen } from './druck';
-import { DRUCKQUELLEN as KOSTEN_DRUCK } from '../module/baukosten/druck';
-import { freigeben } from './freigaben';
-import type { Tabellenstand } from '../module/projekte/freigabe';
 import { kostenTabelle } from '../module/baukosten/excel';
 import { xlsxSchreiben } from '../kern/xlsx';
 import { herunterladen } from './baukasten/herunterladen';
@@ -500,25 +497,11 @@ export function BaukostenHandy() {
   );
 }
 
-/** Kostenermittlung für die Bauherr:in freigeben (Entscheidung 04.12.2026: je Stand, im Partnerportal): der Stand von jetzt –
- *  Zusammenfassung und Kosten nach DIN 276, gerechnet mit denselben Druckquellen wie der Ausdruck. */
-function kostenFreigeben(projekt: string, version: string) {
-  const ke = lebende('kostenermittlung').find((k) => k.werte.version === version);
-  if (!ke) { hinweis('Für diese Version gibt es noch keine Kostenermittlung.', { art: 'fehler' }); return; }
-  const hole = (o: string, f: string, w: string) => lebende(o).filter((x) => String(f === 'id' ? x.id : x.werte[f] ?? '') === w);
-  const v = sicht.version?.[version], st = STUFEN.find((x) => x.wert === einstellungen(ke.werte).stufe)?.titel ?? '';
-  freigeben({ projekt, inhalt: 'kosten', titel: 'Kostenermittlung', version,
-    stand: (): Tabellenstand => ({ titel: [st || 'Kostenermittlung', String(v?.werte.name ?? '')].filter(Boolean).join(' – '), unter: `Stand vom ${datumText(new Date().toISOString().slice(0, 10))}`,
-      tabellen: [...KOSTEN_DRUCK['baukosten.zusammenfassung']!.tabellen(hole, ke).map((t) => ({ ...t, titel: 'Zusammenfassung' })), ...KOSTEN_DRUCK['baukosten.din']!.tabellen(hole, ke).map((t) => ({ ...t, titel: 'Kosten nach DIN 276' }))] }) });
-}
-
-/** Menüleiste wie bisher: Neu → Version (Kopie der Kostenermittlung), Aus Excel …; kein Suchfeld. Dazu „Für Bauherr:in …“ (Partnerportal). */
+/** Menüleiste wie bisher: Neu → Version (Kopie der Kostenermittlung), Aus Excel …; kein Suchfeld. */
 const knoepfe = (z: Record<string, string | number | boolean | null> = {}) => [
   ...(darf('version', 'schreiben') ? [{ titel: 'Version', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => neueVersionOeffnen() },
     { titel: 'Aus Excel …', zeichen: 'import', gruppe: 'Neu', tun: excelEinlesen }] : []),
   { titel: 'Bauteile im Modell', zeichen: 'gebaeude', gruppe: 'Modell', tun: () => appOeffnen('gebaeudemodell', 'bauteile') },
-  ...(darf('freigabe', 'schreiben') ? [{ titel: 'Für Bauherr:in …', zeichen: 'personen', gruppe: 'Versand', rechts: true, gesperrt: !z.version,
-    tun: () => kostenFreigeben(String(z.projekt ?? projektId() ?? ''), String(z.version ?? '')) }] : []),
 ];
 /** Rechts wie bisher: Reiter „Bauteile“ (die Bauteile des Gebäudemodells – Name, Menge, Aufbau, Kostengruppe; neue von Hand) und
  *  „Planung“ (Planungsassistent mit dem gültigen Bauzeitenplan) – dieselben Bausteine wie im Gebäudemodell und im LV. */

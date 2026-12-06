@@ -133,6 +133,8 @@ const MELDUNG: Record<string, [string, boolean]> = {
   gaeb_leer: ['In der Datei waren keine Preise zu Positionen dieses LV.', false], gaeb_fehler: ['Die Datei ließ sich nicht als GAEB lesen (X84, X83 oder D84).', false],
   verlaengerung: ['Ihre Bitte um Verlängerung ist angekommen. Eine Woche wird ohne Weiteres gewährt; das neue Datum steht gleich oben.', true],
   zu: ['Das Angebot ist abgegeben – ändern geht nicht mehr.', false],
+  unterschrift: ['Danke – die unterschriebene Seite ist beim Büro angekommen.', true], unterschrift_art: ['Bitte die Seite als PDF oder Foto (JPG, PNG) schicken.', false],
+  genug: ['Heute sind schon genug Dateien angekommen – bitte morgen wieder oder per Mail an das Büro.', false],
 };
 
 /** Die Seite des Online-Angebots (Formular oder, nach „Fertig“, nur lesen). */
@@ -168,8 +170,9 @@ export function angebotHtml(l: Lage, s: string, f: Werte, meldung: string): stri
     ${zu ? (l.entwurf.bemerkung ? `<p>Bemerkung: ${sicher(l.entwurf.bemerkung)}</p>` : '') : `<label for="pa-bem">Bemerkung zum Angebot</label><textarea id="pa-bem" name="bemerkung" maxlength="3000">${sicher(l.entwurf.bemerkung)}</textarea>`}
     <p class="summe">Summe netto: <b>${geld(sm.netto)} €</b>${l.entwurf.nachlass ? ` · nach Nachlass: <b>${geld(sm.nachNachlass)} €</b>` : ''}</p>
     ${zu ? '' : `<p class="knoepfe"><button type="submit" name="aktion" value="speichern" class="zweit">Speichern</button> <button type="submit" name="aktion" value="fertig">Jetzt bin ich fertig – Angebot abgeben</button></p>
-      <p class="h">Nach „Jetzt bin ich fertig“ ist das Angebot abgegeben und lässt sich nicht mehr ändern. Unterschrieben schicken Sie es unten unter „An das Büro“ (unterschriebene erste oder letzte Seite der Quittung als PDF oder Foto).</p>`}
+      <p class="h">Nach „Jetzt bin ich fertig“ ist das Angebot abgegeben und lässt sich nicht mehr ändern.</p>`}
     </form>
+    <form method="post" action="/partner/${s}/unterschrift" enctype="multipart/form-data" class="gaeb"><label for="pa-u">Unterschriebene erste oder letzte Seite der Quittung (PDF oder Foto)</label> <input id="pa-u" type="file" name="datei" accept=".pdf,.jpg,.jpeg,.png" required> <button type="submit">Schicken</button></form>
     ${zu ? '' : `<form method="post" action="/partner/${s}/angebot"><input type="hidden" name="aktion" value="verlaengerung"><p class="h">Reicht die Zeit nicht? <button type="submit" class="zweit">Um Verlängerung bitten</button></p></form>`}`;
 }
 

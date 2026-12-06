@@ -22,8 +22,6 @@ import { geprueft, signieren } from './signatur';
 import { befehlAusfuehren } from './protokoll';
 import { bildAufPlan, stricheAuf, strichVonDraussen } from './skizzen';
 import { dabeiAuf, dabeiMelden, einladen } from './skizze';
-import { freigabeDateien, neuerSchluessel } from '../module/projekte/freigabe';
-import { heuteIso } from '../kern/datum';
 import { dokumentAblegen } from './dokument';
 import { gleicherInhalt, summeVon } from './dateisummen';
 import type { Db } from './db';
@@ -298,42 +296,9 @@ export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Mod
       .concat(gaeste.map((g, i) => ({ ...g, stand: 'war dabei' as const, ich: false, farbe: FARBEN[(ids.length + i) % FARBEN.length]!, gast: true, besitzer: false })))
       .sort((a, b) => Number(b.ich) - Number(a.ich) || rang[a.stand] - rang[b.stand] || a.name.localeCompare(b.name));
     const link = `${herkunft(req)}/?skizze=${encodeURIComponent(z)}&projekt=${encodeURIComponent(d.p)}&name=${encodeURIComponent(name(d))}`;
-    return { leute, link, ...(DOKUMENT.test(d.f) ? {} : { freie: await freieLinks(req, d) }) };
+    return { leute, link };
   };
-  // Link für Partner:innen (04.12.2026, wie im alten Bauportal): ein Link des Partnerportals nur für diesen Plan – derselbe Befehl
-  // wie „Externe einladen“ auf der Webseite (Objekt „freigabe“, Pläne zum Einzeichnen); ob die Person das darf, sagt die Datenbank.
-  // Nur für Pläne aus dem Projektordner – dort liest das Partnerportal die Datei.
-  const freieLinks = async (req: FastifyRequest, d: Schluessel) => {
-    const heute = heuteIso();
-    const z = (await db.query("select id, name, ziel, gueltig_bis, schluessel from o_freigabe where projekt = $1 and inhalt = 'plaene' and not geloescht and zurueckgezogen is not true", [d.p])).rows;
-    const von = new Map((await db.query("select distinct on (objekt_id) objekt_id, benutzer_name from kern_befehl where objekt = 'freigabe' and art = 'anlegen' and objekt_id = any($1::uuid[]) order by objekt_id, zeit", [z.map((x) => x.id)])).rows
-      .map((x) => [String(x.objekt_id), String(x.benutzer_name ?? '')]));
-    return z.filter((x) => (!x.gueltig_bis || String(x.gueltig_bis).slice(0, 10) >= heute) && freigabeDateien({ ziel: x.ziel }).length === 1 && freigabeDateien({ ziel: x.ziel })[0]!.pfad === d.f)
-      .map((x) => ({ id: String(x.id), ablauf: x.gueltig_bis ? String(x.gueltig_bis).slice(0, 10) : '', von: von.get(String(x.id)) || String(x.name ?? ''),
-        link: `${herkunft(req)}/partner/${String(x.schluessel)}/skizze/0` }))
-      .sort((a, b) => a.ablauf.localeCompare(b.ablauf));
-  };
-  app.post(`${PFAD}/runde`, async (req, reply) => {
-    const d = await schluessel(req);
-    if (!d) return nicht(reply);
-    if (DOKUMENT.test(d.f)) return reply.code(409).send({ fehler: 'Links für Partner:innen gibt es nur für Pläne aus dem Projektordner' });
-    const tage = Math.min(30, Math.max(1, Math.round(Number((req.body as { tage?: unknown } | null)?.tage) || 7)));
-    const b = new Date(); b.setDate(b.getDate() + tage);
-    const bis = b.toLocaleDateString('sv'), id = randomUUID(), s = neuerSchluessel();
-    await befehlAusfuehren(db, register, { id: d.u, name: d.n }, { id: randomUUID(), herkunft: 'pdfeditor', objekt: 'freigabe', art: 'anlegen', objektId: id,
-      werte: { projekt: d.p, name: 'Partner:innen (Link aus dem PDF-Editor)', kontakt: null, inhalt: 'plaene', ziel: JSON.stringify([{ pfad: d.f, name: name(d) }]), stand: null, optionen: null,
-        gueltig_bis: bis, zurueckgezogen: false, schluessel: s, erstellt: new Date().toISOString() } });
-    e.nachBefehlen();
-    return reply.header('cache-control', 'no-store').send({ neu: { id, link: `${herkunft(req)}/partner/${s}/skizze/0`, bis }, ...(await rundeJetzt(req, d)) });
-  });
-  app.delete(`${PFAD}/runde`, async (req, reply) => {
-    const d = await schluessel(req), id = String((req.body as { id?: unknown } | null)?.id ?? '');
-    if (!d) return nicht(reply);
-    if (!(await freieLinks(req, d)).some((f) => f.id === id)) return reply.code(404).send({ fehler: 'Diesen Link gibt es nicht (mehr)' });
-    await befehlAusfuehren(db, register, { id: d.u, name: d.n }, { id: randomUUID(), herkunft: 'pdfeditor', objekt: 'freigabe', art: 'aendern', objektId: id, werte: { zurueckgezogen: true } });
-    e.nachBefehlen();
-    return reply.header('cache-control', 'no-store').send(await rundeJetzt(req, d));
-  });
+  // Link für Partner:innen aus dem PDF-Editor: gestrichen beim Neuanfang des Partnerportals (06.12.2026)
   // Bilder (Unterschriften, Stempel) auf diesem Plan – nur, wenn ein Strich des Plans darauf zeigt
   app.get(`${PFAD}/bild/:id`, async (req, reply) => {
     const d = await schluessel(req), id = (req.params as { id: string }).id;

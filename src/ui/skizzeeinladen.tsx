@@ -1,20 +1,15 @@
 // Gemeinsam skizzieren – einladen (wie bisher „Gemeinsam markieren“ im alten Bauportal): Kolleg:innen antippen und einladen – sie sehen
 // in jeder App gleich einen Hinweis „Mitmachen · Später“; auf Wunsch zusätzlich per Mail (über den einen Mail-Dialog, d. h. die zentrale
 // Versandstelle). Oder den Link kopieren bzw. per WhatsApp schicken. Wer den Link öffnet,
-// ist dabei: dieselben Striche, die Zeiger der anderen. Externe ohne Anmeldung: im selben Fenster wie bisher (Partnerportal-Link mit
-// Ablauf und Skizzieren) – ein Ausdruck aus dem Bauportal lässt sich so nicht freigeben, das steht dann da.
+// ist dabei: dieselben Striche, die Zeiger der anderen. (Externe über das Partnerportal: gestrichen beim Neuanfang am 06.12.2026.)
 import { For, Show, createMemo, createResource, createSignal } from 'solid-js';
 import { Dialog } from './baukasten/dialog';
-import { ausfuehren, ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgleich';
+import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
 import { ich, ruf } from './unterbau/api';
 import { ansehen } from './baukasten/ansehen';
 import { druckOeffnen } from './druck';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { mailSchreiben } from './versand';
-import { freigabeSenden, partnerLink, planLinkAnlegen } from './freigaben';
-import { freigabeDateien } from '../module/projekte/freigabe';
-import { FeldEingabe } from './baukasten/feld';
-import { datumText, heuteIso } from '../kern/datum';
 import { setEinladenBeimSkizzieren } from './baukasten/ansehen';
 
 export interface Einladung { ziel: string; projekt: string; name: string;
@@ -58,53 +53,6 @@ export function SkizzeEinladenFenster() {
   return <Show when={offen()} keyed>{(e) => <Fenster e={e} onZu={() => setOffen(null)} />}</Show>;
 }
 
-/** Externe ohne Anmeldung (wie bisher im selben Fenster): je Person ein eigener, befristeter Link nur für diese Datei – über das
- *  Partnerportal (derselbe Befehl wie „Freigeben“, Pläne zum Einzeichnen). Per E-Mail einladen (über den einen Mail-Dialog) oder nur den
- *  Link erzeugen; darunter die gültigen Links, einzeln oder alle zurückziehbar. */
-const GUELTIG = [1, 7, 30];
-function Externe(p: { projekt: string; pfad: string; name: string }) {
-  const [kontakt, setKontakt] = createSignal<string | null>(null), [frei, setFrei] = createSignal(''), [tage, setTage] = createSignal(7);
-  const [neu, setNeu] = createSignal<{ url: string; bis: string } | null>(null);
-  const bis = () => { const d = new Date(); d.setDate(d.getDate() + tage()); return d.toLocaleDateString('sv'); };
-  const mail = () => (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(frei().trim()) ? frei().trim() : '');
-  const wer = () => (kontakt() ? verweisname('kontakt', kontakt()!) : '') || frei().trim();
-  const links = () => lebende('freigabe').filter((f) => f.werte.projekt === p.projekt && f.werte.inhalt === 'plaene' && f.werte.zurueckgezogen !== true
-    && (!f.werte.gueltig_bis || String(f.werte.gueltig_bis).slice(0, 10) >= heuteIso()) && freigabeDateien(f.werte).some((d) => d.pfad === p.pfad));
-  const anlegen = (perMail: boolean) => {
-    if (!wer()) { hinweis('Bitte aus den Adressen wählen oder Name bzw. E-Mail eintragen.', { art: 'fehler' }); return; }
-    if (perMail && !kontakt() && !mail()) { hinweis('Für die Einladung per E-Mail bitte eine gültige E-Mail-Adresse eintragen oder aus den Adressen wählen.', { art: 'fehler' }); return; }
-    const w = planLinkAnlegen({ projekt: p.projekt, wer: wer(), kontakt: kontakt(), dateien: [{ pfad: p.pfad, name: p.pfad.split('/').pop()! }], bis: bis() });
-    if (perMail) freigabeSenden({ werte: w }, `Plan „${p.name}“`, p.projekt, mail() ? [mail()] : []);
-    else setNeu({ url: partnerLink(String(w.schluessel)), bis: bis() });
-    setKontakt(null); setFrei('');
-  };
-  const zurueck = (ids: string[]) => ausfuehrenMehrere(ids.map((id) => ({ objekt: 'freigabe', art: 'aendern' as const, objektId: id, werte: { zurueckgezogen: true } })), ids.length === 1 ? 'Link zurückgezogen' : 'Alle Links zurückgezogen');
-  return <div class="einladen-extern">
-    <p class="still-text klein-text">Ein eigener, befristeter Link nur für diese Datei – z. B. für Fachplaner:in oder Bauherr:in. Externe sehen nichts anderes, skizzieren mit und löschen nur ihre eigenen Striche. Zurückziehen geht jederzeit.</p>
-    <div class="raster">
-      <FeldEingabe feld={{ name: 'kontakt', titel: 'Aus den Adressen', art: 'verweis', ziel: 'kontakt' }} wert={kontakt()} onWert={(w) => setKontakt(w ? String(w) : null)} />
-      <Show when={!kontakt()}><FeldEingabe feld={{ name: 'frei', titel: 'oder E-Mail / Name', art: 'text' }} wert={frei()} sofort onWert={(w) => setFrei(String(w ?? ''))} /></Show>
-    </div>
-    <div class="einladen-wege">
-      <For each={GUELTIG}>{(t) => <button type="button" class="chip" classList={{ aktiv: tage() === t }} aria-pressed={tage() === t} onClick={() => setTage(t)}>{t === 1 ? '1 Tag' : `${t} Tage`} gültig</button>}</For>
-    </div>
-    <div class="einladen-wege">
-      <button type="button" class="knopf klein haupt" onClick={() => anlegen(true)}>✉ Per E-Mail einladen</button>
-      <button type="button" class="knopf klein" onClick={() => anlegen(false)}>🔗 Nur Link erzeugen</button>
-    </div>
-    <Show when={neu()}>{(n) => <div class="einladen-neu">
-      <input readOnly value={n().url} aria-label="Link für Externe" onFocus={(e) => e.currentTarget.select()} />
-      <button type="button" class="knopf klein" onClick={() => void navigator.clipboard.writeText(n().url).then(() => hinweis('Link kopiert.'), () => hinweis(n().url))}>Kopieren</button>
-      <small class="still-text">Den Link nur an die vorgesehenen Personen schicken – wer ihn hat, kommt bis zum {datumText(n().bis)} auf diesen Plan.</small>
-    </div>}</Show>
-    <Show when={links().length}>
-      <p class="still-text klein-text einladen-links">Gültige Links: <For each={links()}>{(f) => <span class="chip">bis {datumText(f.werte.gueltig_bis)} · {String(f.werte.name ?? '')}
-        <button type="button" class="knopf mini still" title="Link zurückziehen – er funktioniert dann sofort nicht mehr" aria-label={`Link für ${String(f.werte.name ?? '')} zurückziehen`} onClick={() => zurueck([f.id])}>✕</button></span>}</For>
-        <Show when={links().length > 1}><button type="button" class="knopf klein" onClick={() => zurueck(links().map((f) => f.id))}>alle zurückziehen</button></Show></p>
-    </Show>
-  </div>;
-}
-
 function Fenster(p: { e: Einladung; onZu: () => void }) {
   const link = skizzeLink(p.e);
   const kolleg = () => lebende('benutzer').filter((b) => b.id !== ich().id && b.werte.gesperrt !== true)
@@ -140,10 +88,6 @@ function Fenster(p: { e: Einladung; onZu: () => void }) {
           <a class="knopf klein" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener">Per WhatsApp</a>
           <a class="knopf klein" href={`mailto:?subject=${encodeURIComponent(`Gemeinsam skizzieren: ${p.e.name}`)}&body=${encodeURIComponent(text)}`}>Mailprogramm</a>
         </div>
-        <h3>Externe ohne Anmeldung</h3>
-        <Show when={p.e.pfad && p.e.projekt} fallback={<p class="still-text klein-text">Für Externe (z. B. Fachplaner:in, Bauherr:in) eine Datei aus „Pläne und Dateien“ freigeben – dort mit eigenem, befristetem Link und Skizzieren. Ein Ausdruck aus dem Bauportal lässt sich vorher als PDF im Projektordner ablegen.</p>}>
-          <Externe projekt={p.e.projekt} pfad={p.e.pfad!} name={p.e.name} />
-        </Show>
       </div>
     </Dialog>
   );
