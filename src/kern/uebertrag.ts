@@ -1,4 +1,3 @@
-import { geld } from './werttext';
 // Übertrag auf Folgeseiten (Layouteditor L3, entschieden 29.11.2026): Bricht ein Leistungsverzeichnis auf die nächste Seite um, steht unten
 // „Übertrag“ mit der laufenden Summe des Titels und oben auf der nächsten Seite noch einmal; die Kopfzeile der Tabelle wiederholt sich
 // (thead). „Neue Seite davor/dahinter“ an einer Position bricht dort um – auch mit Übertrag.
@@ -14,6 +13,8 @@ export interface UebertragMasse {
 
 export function uebertragSetzen(wurzel: ParentNode, o: UebertragMasse): void {
   const px = 96 / 25.4, H = (o.hoeheMm - 4) * px, H1 = ((o.ersteHoeheMm ?? o.hoeheMm) - 4) * px, S = o.streifenMm * px;   // 4 mm Luft: lieber etwas früher umbrechen als zu spät
+  // eigene Zeile: die Funktion wird als Text ins PDF eingebettet und darf nichts einbinden
+  const geld = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   for (const tabelle of Array.from(wurzel.querySelectorAll<HTMLTableElement>('table.lv-tabelle'))) {
     const seite = tabelle.closest('.seite') as HTMLElement | null;
     if (!seite || tabelle.dataset.uebertrag === 'fertig') continue;
