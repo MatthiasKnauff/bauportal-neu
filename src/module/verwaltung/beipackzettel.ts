@@ -120,6 +120,21 @@ export const buero: ObjektModell = {
 // Verbindung zur Ablage auf dem Dateiserver. Das Kennwort steht nicht hier (und nie im Protokoll),
 // sondern verschlüsselt in der Datenbank; der Schlüssel dazu liegt im Daten-Volume.
 export const ABLAGE_ID = '00000000-0000-4000-8000-0000000ab1a6';
+/** Datensicherung außer Haus (Stufe 2, 06.12.2026): wohin die nächtliche Sicherung zusätzlich kopiert wird – eine Freigabe auf einem anderen
+ *  Dateiserver (z. B. NAS); leer: die Freigabe der Ablage. Das Kennwort steht für sich (Zugänge), nie in den Feldern. */
+export const SICHERUNGSZIEL_ID = '00000000-0000-4000-8000-00000005c4e1';
+export const sicherungsziel: ObjektModell = {
+  name: 'sicherungsziel', titel: 'Datensicherung außer Haus', titelMehrzahl: 'Datensicherung außer Haus', anzeigeFeld: 'freigabe', einzeln: SICHERUNGSZIEL_ID,
+  rechte: { lesen: [], schreiben: [], loeschen: [] },
+  felder: [
+    { name: 'an', titel: 'Jede Sicherung auch außer Haus ablegen', art: 'ja_nein', gruppe: 'Außer Haus' },
+    { name: 'freigabe', titel: 'Freigabe, z. B. \\\\nas\\sicherung (leer: die Freigabe der Ablage)', art: 'text', gruppe: 'Außer Haus' },
+    { name: 'ordner', titel: 'Ordner darin (leer: „_Bauportal Datensicherung“)', art: 'text', gruppe: 'Außer Haus' },
+    { name: 'benutzer', titel: 'Benutzer (nur mit eigener Freigabe)', art: 'text', gruppe: 'Außer Haus' },
+    { name: 'domaene', titel: 'Domäne (meist leer)', art: 'text', gruppe: 'Außer Haus' },
+    { name: 'behalten', titel: 'Wie viele dort bleiben (ab Werk 14)', art: 'zahl', gruppe: 'Außer Haus' },
+  ],
+};
 export const ablage: ObjektModell = {
   name: 'ablage',
   titel: 'Ablage',
@@ -461,7 +476,7 @@ export const verwaltung: Beipackzettel = {
   version: '0.1.0',
   beschreibung: 'Benutzer, Rollen und Rechte, Bürodaten, Ablage, KI, Updates, Aufbau und Prüf-KI.',
   braucht: [],
-  objekte: [rolle, benutzer, recht, buero, ablage, mailserver, postfach, nachricht, rundmail, meldung, druckeinstellung, drucklayout, druckvariable, textvorlage, stempel, ki_anbindung, pruefzugang, pruefrat, design, designWahl],
+  objekte: [rolle, benutzer, recht, buero, ablage, sicherungsziel, mailserver, postfach, nachricht, rundmail, meldung, druckeinstellung, drucklayout, druckvariable, textvorlage, stempel, ki_anbindung, pruefzugang, pruefrat, design, designWahl],
   abgesetzt: ['Für mich'],   // wie im bisherigen Bauportal: „Für mich – <Name>“ farbig abgesetzt
   // Bereiche der Verwaltung (wie bisher je Rolle „– · sehen · ändern“, Entscheidung 28.11.2026); ab Werk nur Administrator:innen
   bereiche: [
@@ -472,7 +487,7 @@ export const verwaltung: Beipackzettel = {
     { id: 'postausgang', titel: 'Postausgang', erklaerung: 'alle Mails des Bauportals ansehen', stufen: 2 },
     { id: 'ki', titel: 'KI', erklaerung: 'KI-Anbindungen an/aus, Modell, Kostendeckel – die Schlüssel setzt, wer „Zugänge“ hat', stufen: 3, objekte: ['ki_anbindung'] },
     { id: 'pruefung', titel: 'Prüfung', erklaerung: 'Ratschläge und Zugänge der Prüf-KI', stufen: 3, objekte: ['pruefrat', 'pruefzugang'] },
-    { id: 'system', titel: 'System', erklaerung: 'Datensicherung, Updates, Aufbau, Übernahme aus dem alten Bauportal, Fehler & Fragen – ändern nur Administrator:innen', stufen: 2, objekte: ['meldung'] },
+    { id: 'system', titel: 'System', erklaerung: 'Datensicherung, Updates, Aufbau, Übernahme aus dem alten Bauportal, Fehler & Fragen – ändern nur Administrator:innen', stufen: 2, objekte: ['meldung', 'sicherungsziel'] },
     { id: 'zugaenge', titel: 'Zugänge: Schlüssel & Kennwörter', erklaerung: 'Kennwörter von Dateiserver und Mailserver, KI-Schlüssel neu setzen – den Wert sieht niemand', stufen: 1 },
   ],
   kacheln: [{ ansicht: 'papierkorb', titel: 'Papierkorb', beschreibung: 'Gelöschtes aus allen Apps wiederherstellen', zeichen: 'loeschen' }],   // wie bisher eigene Kachel im Apps-Menü

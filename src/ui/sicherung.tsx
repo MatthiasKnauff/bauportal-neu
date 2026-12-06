@@ -1,6 +1,14 @@
 // Verwaltung → Datensicherung (wie bisher): die Momentaufnahmen der Datenbank – jede Nacht um 2:30 Uhr von selbst, „Jetzt sichern“
 // zusätzlich. Herunterladen zum Aufheben außer Haus. Server: src/server/sicherung.ts, gemacht im Container der Datenbank.
-import { For, Show, createResource, onCleanup } from 'solid-js';
+// Stufe 2 (06.12.2026): jede neue Sicherung von selbst außer Haus ablegen – Ziel, Kennwort und Stand in der Karte „Außer Haus“.
+import { For, Show, createResource, createSignal, onCleanup } from 'solid-js';
+import { Detailkarte } from './baukasten/detailkarte';
+import { Dialog } from './baukasten/dialog';
+import { Formular } from './baukasten/formular';
+import { hinweis } from './unterbau/meldungen';
+import { modell } from './unterbau/api';
+import { sicht } from './unterbau/abgleich';
+import { SICHERUNGSZIEL_ID } from '../module/verwaltung/beipackzettel';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { Rahmen } from './baukasten/rahmen';
 import { ruf } from './unterbau/api';
@@ -8,6 +16,7 @@ import { groesse } from './ordnerfenster';
 
 interface Sicherung { name: string; zeit: string; art: 'auto' | 'manuell'; groesse: number }
 interface Stand { liste: Sicherung[]; wartet: boolean; fehler: string; ordner: boolean }
+interface Aussen { an: boolean; name: string; zeit: string; fehler: string; ziel: string; testserver: boolean }
 const zeitText = (z: string) => new Date(z).toLocaleString('de', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 export function Datensicherung() {
@@ -28,6 +37,7 @@ export function Datensicherung() {
             <button type="button" class="knopf haupt" disabled={!st().ordner || st().wartet} onClick={() => void jetzt()}>{st().wartet ? 'Sicherung läuft gleich an …' : 'Jetzt sichern'}</button>
           </div>
         </Kartenrahmen>
+        <AusserHaus />
         <Kartenrahmen label="Sicherungen" titel={`Sicherungen (${st().liste.length})`}>
           <Show when={st().liste.length} fallback={<p class="still-text">Noch keine Sicherung.</p>}>
             <ul class="sicherung-liste"><For each={st().liste}>{(x) => (
@@ -39,5 +49,42 @@ export function Datensicherung() {
         </Kartenrahmen>
       </>)}</Show>
     </section>} />
+  );
+}
+
+/** Außer Haus (Stufe 2): Ziel einstellen, Kennwort setzen, Stand ansehen, von Hand ablegen. */
+function AusserHaus() {
+  const z = () => sicht.sicherungsziel?.[SICHERUNGSZIEL_ID];
+  // der Stand richtet sich nach der Einstellung: an/aus, Freigabe und Ordner – geändert, wird er neu gelesen
+  const [a, { mutate }] = createResource(() => ['an', 'freigabe', 'ordner'].map((f) => String(z()?.werte[f] ?? '')).join('|'), () => ruf<Aussen>('/api/sicherung/aussen'));
+  const [kennwort, setKennwort] = createSignal(false), [laeuft, setLaeuft] = createSignal(false);
+  const jetzt = async () => {
+    setLaeuft(true);
+    try { const x = await ruf<Aussen>('/api/sicherung/aussen', {}); mutate(x); hinweis(x.fehler ? `Nicht abgelegt: ${x.fehler}` : 'Außer Haus abgelegt.', x.fehler ? { art: 'fehler' } : undefined); }
+    catch (e) { hinweis((e as Error).message, { art: 'fehler' }); } finally { setLaeuft(false); }
+  };
+  return (
+    <Kartenrahmen label="Außer Haus" titel="Außer Haus">
+      <p class="still-text">Jede neue Sicherung wird von selbst zusätzlich auf einem anderen Dateiserver abgelegt (z. B. einem NAS), dort bleiben die letzten 14.
+        Ohne eigene Freigabe kommt sie in die Freigabe der Ablage, Ordner „_Bauportal Datensicherung“.</p>
+      <Show when={z()}>{(zeile) => <Detailkarte modell={modell('sicherungsziel')} zeile={zeile()} />}</Show>
+      <Show when={a()}>{(x) => <>
+        <Show when={x().testserver}><p class="hinweis-kasten">Testserver: Hier wird nichts außer Haus abgelegt – das macht der Produktivserver.</p></Show>
+        <Show when={x().an} fallback={<p class="still-text">Zurzeit aus.</p>}>
+          <p classList={{ 'feld-fehler': !!x().fehler, 'still-text': !x().fehler }} role={x().fehler ? 'alert' : undefined}>
+            {x().fehler ? `Zuletzt nicht abgelegt: ${x().fehler}` : x().name ? `Zuletzt abgelegt: ${x().name} am ${zeitText(x().zeit)}` : 'Noch nichts abgelegt.'}
+            {x().ziel ? ` · Ziel: ${x().ziel}` : ''}</p>
+        </Show>
+        <div class="reihe">
+          <button type="button" class="knopf" onClick={() => setKennwort(true)}>Kennwort der eigenen Freigabe …</button>
+          <button type="button" class="knopf" disabled={!x().an || x().testserver || laeuft()} onClick={() => void jetzt()}>{laeuft() ? 'Wird abgelegt …' : 'Neueste jetzt außer Haus ablegen'}</button>
+        </div></>}</Show>
+      <Show when={kennwort()}>
+        <Dialog titel="Kennwort für die Datensicherung außer Haus" onAbbrechen={() => setKennwort(false)} knoepfe={<button class="knopf" onClick={() => setKennwort(false)}>Abbrechen</button>}>
+          <Formular knopf="Speichern" pfad="/api/sicherung/kennwort" felder={[{ name: 'kennwort', titel: 'Kennwort des Benutzers auf diesem Dateiserver', typ: 'password', auto: 'new-password' }]}
+            onFertig={() => { setKennwort(false); hinweis('Kennwort gespeichert.'); }} />
+        </Dialog>
+      </Show>
+    </Kartenrahmen>
   );
 }

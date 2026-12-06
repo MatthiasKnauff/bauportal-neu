@@ -73,6 +73,18 @@ def main() -> None:
         import hashlib
         r = c.post("/pruefsummen", json={"zugang": z, "pfad": "2026-01 Haus A", "pfade": ["Notiz.txt", "gibt es nicht.pdf"]}, headers=k).json()
         assert r["summen"] == {"Notiz.txt": hashlib.sha256(b"Hallo").hexdigest()}, r
+        # Datensicherung außer Haus: als Strom, fertig umbenannt, nur die letzten „behalten“ bleiben
+        import base64 as b64, json as js
+        kz = {**k, "X-Zugang": b64.b64encode(js.dumps(z).encode()).decode(), "content-type": "application/octet-stream"}
+        for i in range(4):
+            r = c.post("/sicherung/ablegen", params={"pfad": "_Sicherung/Bauportal", "name": f"bauportal-2026120{i + 1}-023000-auto.dump", "behalten": 3},
+                       content=b"PGDMP" + bytes([i]) * 200_000, headers=kz)
+            assert r.status_code == 200 and r.json()["groesse"] == 200_005, r.text
+        assert r.json()["geloescht"] == ["bauportal-20261201-023000-auto.dump"], r.json()
+        assert sorted(os.listdir(f"{ordner}/_Sicherung/Bauportal")) == [f"bauportal-2026120{i}-023000-auto.dump" for i in (2, 3, 4)]
+        assert open(f"{ordner}/_Sicherung/Bauportal/bauportal-20261204-023000-auto.dump", "rb").read()[:6] == b"PGDMP\x03"
+        assert c.post("/sicherung/ablegen", params={"name": "../boese.dump"}, content=b"x", headers=kz).status_code == 400, "nur Namen einer Sicherung"
+        assert c.post("/sicherung/ablegen", params={"name": "bauportal-20261201-023000-auto.dump"}, content=b"x", headers={**k, "content-type": "application/octet-stream"}).status_code == 400, "ohne Zugang nichts"
         assert c.post("/pruefsummen", json={"zugang": z, "pfad": "", "pfade": ["x"] * 201}, headers=k).status_code == 400
         r = c.post("/liste", json={"zugang": z, "pfad": "gibt/es/nicht"}, headers=k)
         assert r.status_code == 404, (r.status_code, r.text)

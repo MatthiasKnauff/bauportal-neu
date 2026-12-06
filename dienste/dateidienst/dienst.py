@@ -17,7 +17,7 @@ import weakref
 
 import smbclient
 import smbclient.path
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel
 from smbprotocol.exceptions import SMBException, SMBOSError
@@ -860,6 +860,54 @@ def schreiben(a: Ablegen, x_schluessel: str | None = Header(default=None)):
                 if e.errno != 2 and "NO_SUCH_FILE" not in str(e) and "OBJECT_NAME_NOT_FOUND" not in str(e):
                     raise
         return {"name": _neu_schreiben(v, ordner, a.name, daten), "groesse": len(daten)}
+    except Fehler:
+        raise
+    except Exception as e:  # noqa: BLE001
+        raise _deute(e) from e
+
+
+# ---------- Datensicherung außer Haus (Stufe 2, 06.12.2026) ----------
+SICHERUNG = re.compile(r"bauportal-\d{8}-\d{6}-(auto|manuell)\.dump")
+
+
+@app.post("/sicherung/ablegen")
+async def sicherung_ablegen(request: Request, pfad: str = "", name: str = "", behalten: int = 14,
+                            x_schluessel: str | None = Header(default=None), x_zugang: str | None = Header(default=None)):
+    """Eine Momentaufnahme der Datenbank auf einen anderen Dateiserver (Strom, beliebig groß) – bricht es ab, wird die halbe Datei
+    wieder gelöscht; danach bleiben dort nur die letzten „behalten“ Sicherungen (nur Dateien mit dem Namen einer Sicherung, sonst nichts)."""
+    _pruefe(x_schluessel)
+    if not SICHERUNG.fullmatch(name):
+        raise Fehler("Ungültiger Name einer Sicherung")
+    try:
+        z = Zugang.model_validate_json(base64.b64decode(x_zugang or "", validate=True))
+    except Exception:  # noqa: BLE001
+        raise Fehler("Zugang fehlt") from None
+    behalten = max(3, min(100, behalten))
+    try:
+        v, wurzel = _ziel(z)
+        ordner = _pfad(wurzel, pfad)
+        _ordner_anlegen(v, wurzel, pfad)
+        ziel, groesse = f"{ordner}\\{name}", 0
+        try:
+            smbclient.remove(ziel, **v)   # dieselbe Sicherung noch einmal: die neue gilt
+        except SMBOSError:
+            pass
+        try:
+            with smbclient.open_file(ziel, mode="xb", **v) as f:
+                async for stueck in request.stream():
+                    f.write(stueck)
+                    groesse += len(stueck)
+        except BaseException:
+            try:
+                smbclient.remove(ziel, **v)   # keine halbe Sicherung liegen lassen
+            except SMBOSError:
+                pass
+            raise
+        alle = sorted(n for n in smbclient.listdir(ordner, **v) if SICHERUNG.fullmatch(n))
+        weg = alle[:-behalten] if len(alle) > behalten else []
+        for n in weg:
+            smbclient.remove(f"{ordner}\\{n}", **v)
+        return {"name": name, "groesse": groesse, "geloescht": weg}
     except Fehler:
         raise
     except Exception as e:  # noqa: BLE001
