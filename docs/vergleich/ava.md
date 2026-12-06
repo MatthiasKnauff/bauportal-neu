@@ -55,7 +55,7 @@ Zeichen:
 | L20 | LV löschen: Kette zeigen (Angebote, Auftrag, Rechnungen), zwei Warnungen, Papierkorb, wiederherstellen | ✓ (Kette, zweite Bestätigung, ein Rückgängig – 27.11.) | |
 | L21 | Bietertextergänzung (GAEB), nur über das Kontextmenü | ✓ | |
 | L22 | ✨ Langtext vorschlagen (KI) | ⊘ | KI vorerst raus (Entscheidung 26.11.) |
-| L23 | Aus Baukosten | ⊘ | Kommt mit der App Baukosten |
+| L23 | Aus Baukosten | ✓ (06.12. geprüft: Neues LV → aus der Kostenermittlung, mit Gliederung nach DIN 276) | |
 | L24 | Dokument ablegen (LV als PDF/Scan lesen) | ⊘ | Gestrichen |
 
 ## Fenster- & Türliste
