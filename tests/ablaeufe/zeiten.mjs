@@ -7,6 +7,13 @@ const a = await (await br.newContext({ viewport: { width: 1500, height: 900 } })
 a.on('pageerror', (e) => fehler.push('JS: ' + e.message));
 await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor();
+// Standardvertretung in der Personalakte (07.12.2026): bei jeder Abwesenheit vorgeschlagen
+const S0 = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte;
+const ichId = S0.benutzer.find((b) => b.werte.anmeldename === 'mk').id, andere = S0.benutzer.find((b) => !b.geloescht && b.werte.anmeldename !== 'mk');
+const akte = S0.personal_person.find((p) => p.werte.benutzer === ichId);
+ok(!!akte && !!andere, 'Personalakte und eine zweite Person da');
+await a.request.post('http://localhost:8000/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'personal_person', art: 'aendern', objektId: akte.id, werte: { vertretung: andere.id } }] } });
+await a.reload(); await a.locator('.st-raster').waitFor();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Zeiten$/ }) }).click();
 const M = a.locator('.platz-mitte');
 await M.locator('.zt-zahlen').waitFor();
@@ -52,6 +59,7 @@ const zelle = (n) => M.locator('.zt-zelle').filter({ has: a.locator('b', { hasTe
 await zelle(21).click(); await zelle(23).click({ modifiers: ['Shift'] });
 await M.getByRole('button', { name: 'Beantragen …' }).click();
 { const d = a.getByRole('dialog', { name: 'Abwesenheit beantragen' }); ok(/3 Arbeitstage/.test(await d.innerText()), 'Antrag: 3 Arbeitstage');
+  ok(await d.getByLabel('Vertretung').inputValue() === andere.werte.name, 'Vertretung vorgeschlagen: die Standardvertretung aus der Personalakte (' + await d.getByLabel('Vertretung').inputValue() + ')');
   await d.getByLabel('Vertretung').fill('Kollegin'); await d.getByLabel('Vertretung').press('Tab'); await d.getByRole('button', { name: 'Beantragen' }).click(); await a.waitForTimeout(300); }
 ok(/beantragt/.test(await zelle(22).innerText()) && /Meine Anträge/.test(await M.innerText()), 'beantragt: im Kalender und unter „Meine Anträge“');
 // Büroleitung entscheidet

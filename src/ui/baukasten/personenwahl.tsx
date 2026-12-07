@@ -1,6 +1,6 @@
 // Personen wählen („Für wen“, Bauleitung vor Ort, Mitglieder … – jedes Feld „mehrfach“ auf Benutzer, Wunsch 05.12.2026): auch für 100 Leute.
 // Wenige (bis 12): alle als Knöpfe wie bisher, dazu „＋ Team“. Viele: nur die gewählten als Knöpfe (Klick nimmt heraus) und „＋ Person oder
-// Team …“ mit Suche – oben Teams (ein Klick setzt Leitung und Mitglieder ein), Meine Leute (Mein Konto), am Projekt beteiligt, oft gewählt
+// Team …“ mit Suche – oben Teams (ein Klick setzt Leitung und Mitglieder ein), am Projekt beteiligt, oft gewählt („Meine Leute“ entfernt 07.12.2026)
 // (je Gerät gemerkt), dann alle. Jede Person steht nur im ersten passenden Abschnitt.
 // Stellschraube teams (Feld „teams“, z. B. „Für wen“): ein Team bleibt als Team stehen – wer später dazukommt, ist dabei; seine Leute stehen
 // darunter, ein Klick nimmt eine Person aus (durchgestrichen wie bei den Filtern), noch einer nimmt sie wieder auf. Ohne: das Team setzt seine Leute ein.
@@ -8,8 +8,7 @@
 // wechselt ein Klick: nicht gewählt → gewählt → nicht (durchgestrichen) → nicht gewählt.
 import { For, Show, createMemo, type JSX } from 'solid-js';
 import { Auswahlliste, type Option } from './auswahlliste';
-import { lebende, sicht, verweisname } from '../unterbau/abgleich';
-import { ich } from '../unterbau/api';
+import { lebende, verweisname } from '../unterbau/abgleich';
 import { holen, merken } from '../unterbau/speicher';
 import type { Werte } from '../../kern/modell';
 import { OHNE, TEAM, personenTeile, teamLeute } from '../../kern/personen';
@@ -55,16 +54,15 @@ export function PersonenWahl(p: { id: string; titel: string; wert: string; gespe
       title={istNicht ? 'NICHT – Klick: wieder gemeint' : 'Klick: NICHT (durchgestrichen)'} onClick={() => nicht(x)}>{titel}</button>
     <button type="button" class="personenwahl-weg" disabled={p.gesperrt} aria-label={`${titel} herausnehmen`} title="Herausnehmen" onClick={() => weg(istNicht ? OHNE + x : x)}>✕</button>
   </span>;
-  // Abschnitte: Teams · Meine Leute · Am Projekt beteiligt · Oft gewählt · Alle (wer schon gewählt ist, fehlt)
+  // Abschnitte: Teams · Am Projekt beteiligt · Oft gewählt · Alle (wer schon gewählt ist, fehlt)
   const optionen = createMemo((): Option[] => {
     const frei = leute().filter((b) => !drin().has(b.wert) && !teile().ohne.includes(b.wert)), schon = new Set<string>(), aus = (gruppe: string, ids: string[]) => {
       const s = new Set(ids); const r = frei.filter((b) => s.has(b.wert) && !schon.has(b.wert)).map((b) => ({ ...b, gruppe })); r.forEach((b) => schon.add(b.wert)); return r; };
-    const meine = kennungen(sicht.benutzer?.[ich().id]?.werte.meine_leute);
     const projekt = String(p.zusammenhang?.projekt ?? '');
     const beteiligt = projekt ? lebende('projekt_mitglied').filter((m) => m.werte.projekt === projekt).map((m) => String(m.werte.benutzer)) : [];
     const oft = Object.entries(holen<Record<string, number>>(OFT, {})).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([i]) => i);
     return [...teams().filter((t) => (p.teams ? !teile().teams.includes(t.id) && !teile().ohneTeams.includes(t.id) : t.leute.some((i) => !drin().has(i)))).map((t) => ({ wert: `team:${t.id}`, titel: `${t.titel} (${t.leute.length})`, gruppe: p.teams ? 'Teams' : 'Teams – alle einsetzen' })),
-      ...aus('Meine Leute', meine), ...aus('Am Projekt beteiligt', beteiligt), ...aus('Oft gewählt', oft), ...aus('Alle', frei.map((b) => b.wert))];
+      ...aus('Am Projekt beteiligt', beteiligt), ...aus('Oft gewählt', oft), ...aus('Alle', frei.map((b) => b.wert))];
   });
   const viele = () => leute().length > PERSONEN_VIELE;
   return (

@@ -144,13 +144,13 @@ export const bauantragModul: Beipackzettel = {
   // Datei zu einer Bauvorlage (wie bisher „📎 ablegen / hochladen“): ins Projektordner zur Baugenehmigung, an der Bauvorlage nur der Verweis
   dokumentarten: [{ art: 'bauvorlage', titel: 'Bauvorlage', rolle: 'baugenehmigung', merkmale: [] },   // nur über die Zeile der Bauvorlage
     { art: 'bauantrag_unterlage', titel: 'Eigene Unterlage zum Bauantrag', rolle: 'baugenehmigung', merkmale: [] }],   // nur über „Eigene Unterlagen“ (Schritt 1)
-  // Bauvorlageberechtigung (wie bisher Mein Konto bzw. das Büro) und Netto-Raumfläche am Projekt
+  // Bauvorlageberechtigung (wie bisher Mein Konto bzw. das Büro; an der Karte in der Verwaltung nicht – 07.12.2026) und Netto-Raumfläche am Projekt
   ergaenzt: [
     { objekt: 'benutzer', felder: [
-      { name: 'bauvorlage', titel: 'bauvorlageberechtigt', art: 'ja_nein', gruppe: 'Bauvorlage' },
-      { name: 'beruf', titel: 'Berufsbezeichnung', art: 'text', gruppe: 'Bauvorlage' },
-      { name: 'kammer', titel: 'Kammer', art: 'text', gruppe: 'Bauvorlage' },
-      { name: 'kammernr', titel: 'Mitgliedsnummer', art: 'text', gruppe: 'Bauvorlage' }] },
+      { name: 'bauvorlage', titel: 'bauvorlageberechtigt', art: 'ja_nein', gruppe: 'Bauvorlage', verborgen: true },
+      { name: 'beruf', titel: 'Berufsbezeichnung', art: 'text', gruppe: 'Bauvorlage', verborgen: true },
+      { name: 'kammer', titel: 'Kammer', art: 'text', gruppe: 'Bauvorlage', verborgen: true },
+      { name: 'kammernr', titel: 'Mitgliedsnummer', art: 'text', gruppe: 'Bauvorlage', verborgen: true }] },
     { objekt: 'buero', felder: [{ name: 'bauvorlage_von', titel: 'Bauvorlageberechtigte:r des Büros', art: 'verweis', ziel: 'benutzer', gruppe: 'Bauantrag' }] },
     { objekt: 'projekt', felder: [{ name: 'nrf', titel: 'Netto-Raumfläche NRF in m²', art: 'zahl', kartenBreite: 2, gruppe: 'Bauantrag' }] },
   ],

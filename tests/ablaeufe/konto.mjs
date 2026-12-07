@@ -31,6 +31,18 @@ ok(sz.length === 1 && sz[0].geraet !== undefined && !JSON.stringify(sz).includes
 ok((await ruf('/api/sitzungen/beenden', { benutzer: carla })).status === 200 && (await ruf('/api/schnappschuss', undefined, ck)).status === 401, 'Überall abmelden: Carla ist abgemeldet');
 ok((await ruf('/api/sitzungen', undefined, await anmelden('carla', 'carla-kennwort-1'))).d.sitzungen.every((x) => x.benutzer === carla), 'jede:r sieht nur die eigenen Anmeldungen');
 
+// Vorgesetzt steht in der Personalakte (07.12.2026): dann entscheidet nur diese Person über Carlas Urlaub, nicht mehr jede:r mit dem Recht
+{ const ck2 = await anmelden('carla', 'carla-kennwort-1');
+  const dora = randomUUID(); await bef({ objekt: 'benutzer', art: 'anlegen', objektId: dora, werte: { name: 'Dora', anmeldename: 'dora', rolle: await rolle('Büroleitung') } });
+  const akteC = (await S()).personal_person.find((p) => p.werte.benutzer === carla);
+  ok((await ruf('/api/schnappschuss')).d.objekte.benutzer.find((b) => b.id === carla).werte.vorgesetzt === undefined, 'am Konto kein „Vorgesetzt“ mehr');
+  const r0 = await ruf('/api/zeiten/abwesenheit/eintragen', { von: '2027-03-01', bis: '2027-03-02', art: 'urlaub', vertretung: 'Dora' }, ck2);
+  const liste0 = (await ruf('/api/zeiten/antraege')).d.antraege, vorher = liste0.some((x) => x.benutzer === carla);
+  ok(liste0.some((x) => x.benutzer === carla && x.vertretung === 'Dora'), 'Vertretung steht am Antrag');
+  await bef({ objekt: 'personal_person', art: 'aendern', objektId: akteC.id, werte: { vorgesetzt: dora } });
+  const nachher = (await ruf('/api/zeiten/antraege')).d.antraege.some((x) => x.benutzer === carla);
+  ok(r0.status === 200 && r0.d.beantragt && vorher && !nachher, `Vorgesetzt in der Personalakte: vorher entscheidet mk mit, danach nur noch Dora (${vorher}/${nachher})`);  }
+
 // Datenschutzhinweise: gedruckt → „Einwilligung offen“ in Alles offen; zurück → weg
 const pc = s.personal_person.find((p) => p.werte.benutzer === carla);
 await bef({ objekt: 'personal_person', art: 'aendern', objektId: pc.id, werte: { einw_gedruckt: 'Datenschutzhinweise.pdf · 01.12.2026, 10:00' } });

@@ -159,4 +159,14 @@ export async function personalAbgleichen(db: Db, register: Modulregister): Promi
   const fehlt = (await db.query(`select b.id from o_benutzer b where not b.geloescht and not coalesce(b.kein_personal, false)
     and not exists (select 1 from o_personal_person p where p.benutzer::text = b.id::text and not p.geloescht)`)).rows;
   for (const z of fehlt) await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'personal_person', art: 'anlegen', objektId: randomUUID(), werte: { benutzer: String(z.id) }, gesehen: ALLES_GESEHEN });
+  // Vorgesetzt stand bis 07.12.2026 am Benutzerkonto, jetzt in der Personalakte – einmal hinübertragen
+  const MERK = 'personal.vorgesetzt_in_akte';
+  if (!(await db.query('select 1 from kern_meta where schluessel = $1', [MERK])).rowCount) {
+    if ((await db.query("select 1 from information_schema.columns where table_name = 'o_benutzer' and column_name = 'vorgesetzt'")).rowCount) {
+      const alt = (await db.query(`select p.id, b.vorgesetzt::text as v from o_benutzer b join o_personal_person p on p.benutzer::text = b.id::text and not p.geloescht
+        where b.vorgesetzt is not null and p.vorgesetzt is null`)).rows as { id: string; v: string }[];
+      for (const z of alt) await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'personal_person', art: 'aendern', objektId: z.id, werte: { vorgesetzt: z.v }, gesehen: ALLES_GESEHEN });
+    }
+    await db.query("insert into kern_meta (schluessel, wert) values ($1, 'ja') on conflict do nothing", [MERK]);
+  }
 }

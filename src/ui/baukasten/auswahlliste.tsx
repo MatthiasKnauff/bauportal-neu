@@ -4,7 +4,7 @@
 import { For, Show, createMemo, createSignal, onCleanup } from 'solid-js';
 import { Portal } from 'solid-js/web';
 
-/** anzahl: rechts neben dem Titel (z. B. Treffer eines Filterwerts) · gruppe: Abschnitt – wechselt sie, steht eine Zwischenzeile (z. B. „Teams“, „Meine Leute“) */
+/** anzahl: rechts neben dem Titel (z. B. Treffer eines Filterwerts) · gruppe: Abschnitt – wechselt sie, steht eine Zwischenzeile (z. B. „Teams“, „Am Projekt beteiligt“) */
 export interface Option { wert: string; titel: string; anzahl?: number; gruppe?: string }
 
 /** Stellschraube „neu“: Steht das Gesuchte nicht in der Liste, bietet die Liste „＋ „…“ neu anlegen“ an (z. B. eine neue Firma) – mit dem getippten Text. */

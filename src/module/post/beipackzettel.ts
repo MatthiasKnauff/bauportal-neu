@@ -199,11 +199,12 @@ export const post: Beipackzettel = {
   braucht: ['projekte', 'adressen', 'dateien'],
   handy: 'voll',
   objekte: [aufgabe, postvorgang, abnahme, abnahme_mangel, postEinstellung, eingang, zutunRegel, zutunEigen, zutunZustand, zutunProjekt],
-  // Posteingang je Person (Mein Konto): wann abgerufen wird, wie lange eine Mail in „Alles offen“ steht; der Stand setzt der Abruf
+  // Posteingang je Person: wann abgerufen wird, wie lange eine Mail in „Alles offen“ steht; der Stand setzt der Abruf.
+  // Nur unter Mein Konto beim eigenen Postfach (Entscheidung 07.12.2026) – an der Karte des Benutzerkontos in der Verwaltung nicht
   ergaenzt: [{ objekt: 'benutzer', felder: [
-    { name: 'eingang_rhythmus', titel: 'Postfach lesen', art: 'auswahl', alsListe: true, optionen: RHYTHMEN, gruppe: 'Posteingang' },
-    { name: 'eingang_uhrzeit', titel: 'Uhrzeit (hh:mm)', art: 'text', gruppe: 'Posteingang' },
-    { name: 'eingang_tage', titel: 'Tage in „Alles offen“ (ohne Wochenende)', art: 'zahl', gruppe: 'Posteingang' },
+    { name: 'eingang_rhythmus', titel: 'Postfach lesen', art: 'auswahl', alsListe: true, optionen: RHYTHMEN, gruppe: 'Posteingang', verborgen: true },
+    { name: 'eingang_uhrzeit', titel: 'Uhrzeit (hh:mm)', art: 'text', gruppe: 'Posteingang', verborgen: true },
+    { name: 'eingang_tage', titel: 'Tage in „Alles offen“ (ohne Wochenende)', art: 'zahl', gruppe: 'Posteingang', verborgen: true },
     { name: 'eingang_stand', titel: 'Zuletzt gelesen', art: 'text', verborgen: true },
   ] }, { objekt: 'mailserver', felder: [
     { name: 'eingang_fuer', titel: 'Posteingang des Büro-Postfachs sehen', art: 'mehrfach', ziel: 'benutzer', gruppe: 'Posteingang' },

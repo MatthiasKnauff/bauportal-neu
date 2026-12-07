@@ -85,9 +85,12 @@ export const abwesenheitEintragen = (benutzer: string, name: string, von: string
 export function EintragenFenster(p: { arten: { wert: string; titel: string }[]; ich: string }) {
   return <Show when={neu()} keyed>{(o) => {
     const [art, setArt] = createSignal(p.arten[0]?.wert ?? 'urlaub'), [von, setVon] = createSignal(o.von), [bis, setBis] = createSignal(o.bis), [notiz, setNotiz] = createSignal('');
+    // Vertretung: bei jeder Abwesenheit gefragt, vorgeschlagen die Standardvertretung der Person (Personalakte, 07.12.2026)
+    const [vertretung, setVertretung] = createSignal('');
+    void ruf<{ vertretung: string }>(`/api/zeiten/vertretung?benutzer=${encodeURIComponent(o.benutzer)}`).then((r) => { if (!vertretung()) setVertretung(r.vertretung); }, fehlerMelden);
     const zu = () => setNeu(null);
     const ok = async () => {
-      const b = { benutzer: o.benutzer, von: von(), bis: bis() < von() ? von() : bis(), art: art(), notiz: notiz() };
+      const b = { benutzer: o.benutzer, von: von(), bis: bis() < von() ? von() : bis(), art: art(), notiz: notiz(), vertretung: vertretung() };
       try {
         const r = await ruf<{ beantragt: boolean; tage: number; rueck: unknown }>('/api/zeiten/abwesenheit/eintragen', b);
         zu(); o.nachher();
@@ -105,7 +108,8 @@ export function EintragenFenster(p: { arten: { wert: string; titel: string }[]; 
       <FeldEingabe feld={{ name: 'art', titel: 'Art', art: 'auswahl', alsListe: true, optionen: p.arten }} wert={art()} onWert={(w: Wert) => setArt(String(w ?? ''))} />
       <FeldEingabe feld={{ name: 'von', titel: 'von', art: 'datum' }} wert={von()} onWert={(w: Wert) => setVon(String(w ?? o.von))} />
       <FeldEingabe feld={{ name: 'bis', titel: 'bis', art: 'datum' }} wert={bis()} onWert={(w: Wert) => setBis(String(w ?? o.bis))} />
-      <FeldEingabe feld={{ name: 'notiz', titel: 'Notiz / Vertretung (nie eine Diagnose)', art: 'text' }} wert={notiz()} onWert={(w: Wert) => setNotiz(String(w ?? ''))} sofort />
+      <FeldEingabe feld={{ name: 'vertretung', titel: 'Vertretung', art: 'text' }} wert={vertretung() || null} onWert={(w: Wert) => setVertretung(String(w ?? ''))} sofort />
+      <FeldEingabe feld={{ name: 'notiz', titel: 'Notiz (nie eine Diagnose)', art: 'text' }} wert={notiz()} onWert={(w: Wert) => setNotiz(String(w ?? ''))} sofort />
     </Dialog>;
   }}</Show>;
 }

@@ -32,7 +32,9 @@ import { nummerUndName } from '../kern/werttext';
 const [tag, setTag] = createSignal(heuteIso());
 const verschoben = (t: string, n: number) => new Date((tagAus(t) + n) * 864e5).toISOString().slice(0, 10);
 // das eigene Arbeitszeitmodell – erst, wenn jemand angemeldet ist (je Anmeldung neu)
-const [ich_, { refetch: ichNeu }] = createResource(() => zustand()?.benutzer?.id, () => ruf<{ person: Record<string, unknown> | null; land: string }>('/api/zeiten/ich').catch(() => ({ person: null, land: 'NW' })));
+const [ich_, { refetch: ichNeu }] = createResource(() => zustand()?.benutzer?.id, () => ruf<{ person: Record<string, unknown> | null; land: string; vertretung?: string }>('/api/zeiten/ich').catch(() => ({ person: null, land: 'NW', vertretung: '' })));
+/** Standardvertretung (Personalakte) – bei jeder Abwesenheit vorgeschlagen (Entscheidung 07.12.2026) */
+const standardVertretung = () => ich_()?.vertretung ?? '';
 const person = () => personAus(ich_()?.person ?? undefined);
 const land = () => ich_()?.land ?? 'NW';
 const einst = () => sicht.zeit_einstellung?.[ZEIT_EINSTELLUNG_ID]?.werte;
@@ -230,7 +232,9 @@ function MeinTag(_: Mitte) {
         <label>Pause <FeldEingabe feld={ZAHL} ohneBeschriftung gesperrt={fest()} wert={r().pauseAuto ? null : r().pause} erbe={{ wert: r().pause, von: 'aus den Zeiten, mindestens gesetzlich' }}
           onWert={(w) => tagSetzen(tag(), { pause: w }, 'Pause eingetragen')} /> min</label>
         <label>Abwesenheit <Auswahlliste titel="Abwesenheit" gesperrt={fest()} wert={r().abw} optionen={[{ wert: '', titel: '–' }, ...ABW.map(([wert, titel]) => ({ wert, titel }))]}
-          onWert={(w) => tagSetzen(tag(), { abw: w }, w ? `${abwName[w]} eingetragen` : 'Abwesenheit entfernt')} /></label>
+          onWert={(w) => tagSetzen(tag(), { abw: w, ...(w && !tagZeile(tag())?.werte.vertretung && standardVertretung() ? { vertretung: standardVertretung() } : {}) }, w ? `${abwName[w]} eingetragen` : 'Abwesenheit entfernt')} /></label>
+        <label>Vertretung <FeldEingabe feld={ANTRAG_FELDER.vertretung!} ohneBeschriftung gesperrt={fest() || !r().abw} wert={(tagZeile(tag())?.werte.vertretung as string) || null}
+          onWert={(w) => tagSetzen(tag(), { vertretung: String(w ?? '') }, 'Vertretung eingetragen')} /></label>
       </div>
       <table class="kos-zeilen zt-zeiten" ref={spaltenZiehbar('zeiten.tag')} aria-label="Zeiten">
         <thead><tr><th data-spalte="von">Von</th><th data-spalte="bis">Bis</th><th data-spalte="projekt">Projekt</th><th data-spalte="art">Tätigkeit</th><th data-spalte="notiz">Notiz</th><th data-spalte="dauer" class="z">Dauer</th><th data-spalte="weg" /></tr></thead>
@@ -324,7 +328,7 @@ const statusText = (a: Zeile) => (a.werte.rueckzug ? 'Zurückziehen erbeten' : A
 const ANTRAG_FELDER: Record<string, Feld> = { notiz: { name: 'notiz', titel: 'Notiz', art: 'text' }, vertretung: { name: 'vertretung', titel: 'Vertretung', art: 'text' } };
 /** Urlaub beantragen (wie bisher): Zeitraum aus der Auswahl, Art, Notiz, Vertretung – Arbeitstage gezählt. */
 function AntragDialog(p: { von: string; bis: string; art: string; onZu: () => void }) {
-  const [art, setArt] = createSignal(p.art), [notiz, setNotiz] = createSignal(''), [vertretung, setVertretung] = createSignal('');
+  const [art, setArt] = createSignal(p.art), [notiz, setNotiz] = createSignal(''), [vertretung, setVertretung] = createSignal(standardVertretung());
   const n = () => tage(p.von, p.bis).filter((t) => sollMin(person(), t, land()) > 0).length * (art() === 'urlaub_halb' ? 0.5 : 1);
   const ok = () => {
     if (!n()) { hinweis('Im Zeitraum gibt es keinen Arbeitstag.', { art: 'fehler' }); return; }

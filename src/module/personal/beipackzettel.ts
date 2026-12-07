@@ -42,6 +42,9 @@ export const personalPerson: ObjektModell = {
     { name: 'austritt_grund', titel: 'Austrittsgrund', art: 'text', gruppe: 'Vertrag' },
     // nach der Aufbewahrungsfrist (wie bisher ab Werk 3 Jahre nach dem Austritt) erinnert „Alles offen“; gelöscht wird auf dem Dateiserver von Hand
     { name: 'akte_geloescht', titel: 'Akte auf dem Dateiserver gelöscht am', art: 'datum', gruppe: 'Vertrag' },
+    // vom Benutzerkonto hierher (Entscheidung 07.12.2026): wer über Urlaub entscheidet, wer standardmäßig vertritt (bei jeder Abwesenheit vorgeschlagen)
+    { name: 'vorgesetzt', titel: 'Vorgesetzt (entscheidet Urlaub)', art: 'verweis', ziel: 'benutzer', gruppe: 'Urlaub & Vertretung' },
+    { name: 'vertretung', titel: 'Standardvertretung', art: 'verweis', ziel: 'benutzer', gruppe: 'Urlaub & Vertretung' },
     { name: 'personalnr', titel: 'Personalnummer (Lohn)', art: 'text', gruppe: 'Person' },
     { name: 'geburt', titel: 'Geburtsdatum', art: 'datum', gruppe: 'Person' },
     { name: 'anschrift', titel: 'Anschrift', art: 'text', gruppe: 'Person', kartenBreite: 6 },

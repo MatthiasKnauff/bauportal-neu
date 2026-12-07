@@ -35,24 +35,22 @@ export const benutzer: ObjektModell = {
     { name: 'gesperrt', titel: 'Gesperrt (kann sich nicht anmelden)', art: 'ja_nein', inListe: true, breite: 110, gruppe: 'Benutzer' },
     { name: 'handy_anmeldung', titel: 'Handy-Anmeldung außerhalb des Büronetzes', art: 'auswahl', gruppe: 'Anmeldung', optionen: [{ wert: 'rolle', titel: 'wie bei der Rolle eingestellt' }, { wert: 'an', titel: 'immer (auch wenn die Rolle sie nicht verlangt)' }, { wert: 'aus', titel: 'nie (nur Kennwort)' }] },
     { name: 'email', titel: 'E-Mail (z. B. für „Kopie an mich“)', art: 'email', spalte: true, breite: 220, gruppe: 'Benutzer' },
-    // wie bisher am Benutzerkonto (Entscheidung 05.12.2026: ein Mensch = ein Konto): gehört zum Personal, wer nicht ausgenommen ist;
-    // Vorgesetzte:r entscheidet über die Urlaubsanträge der Person (sonst alle, die Urlaub entscheiden – nie über den eigenen)
+    // wie bisher am Benutzerkonto (Entscheidung 05.12.2026: ein Mensch = ein Konto): gehört zum Personal, wer nicht ausgenommen ist.
+    // Vorgesetzt und Standardvertretung stehen seit 07.12.2026 in der Personalakte (personal_person)
     { name: 'kein_personal', titel: 'Nicht im Personal (z. B. Externe)', art: 'ja_nein', gruppe: 'Personal' },
-    { name: 'vorgesetzt', titel: 'Vorgesetzt (entscheidet Urlaub)', art: 'verweis', ziel: 'benutzer', gruppe: 'Personal' },
     // wie bisher je Benutzer:in (Mein Konto): wer an Fristen erinnert wird, die man selbst setzt
-    // Meine Leute (05.12.2026): stehen in jeder Personenwahl oben – Mein Konto
-    { name: 'meine_leute', titel: 'Meine Leute (oben in jeder Personenwahl)', art: 'mehrfach', ziel: 'benutzer', gruppe: 'Benutzer' },
-    { name: 'erinnerung', titel: 'Erinnerungen zur Frist', art: 'auswahl', alsListe: true, gruppe: 'Benutzer',
+    // Erinnerungen und Mails stellt jede:r unter Mein Konto → Meldungen ein – an der Karte in der Verwaltung nicht (Entscheidung 07.12.2026)
+    { name: 'erinnerung', titel: 'Erinnerungen zur Frist', art: 'auswahl', alsListe: true, gruppe: 'Benutzer', verborgen: true,
       optionen: [{ wert: '', titel: 'nur an mich' }, { wert: 'bauleitung', titel: 'an mich und die Bauleitung des Projekts' }] },
     // Mails an mich (wie bisher „Keine Mails an mich“): Benachrichtigungen (Erinnerungen, automatische Mitteilungen) – was jemand selbst abschickt, kommt immer
-    { name: 'mails', titel: 'Benachrichtigungen per Mail', art: 'auswahl', alsKnoepfe: true, gruppe: 'Benutzer', optionen: [{ wert: '', titel: 'an' }, { wert: 'aus', titel: 'aus' }] },
-    { name: 'mails_bis', titel: 'aus bis einschließlich (leer: bis ich sie wieder anschalte)', art: 'datum', gruppe: 'Benutzer', wenn: { mails: ['aus'] } },
+    { name: 'mails', titel: 'Benachrichtigungen per Mail', art: 'auswahl', alsKnoepfe: true, gruppe: 'Benutzer', verborgen: true, optionen: [{ wert: '', titel: 'an' }, { wert: 'aus', titel: 'aus' }] },
+    { name: 'mails_bis', titel: 'aus bis einschließlich (leer: bis ich sie wieder anschalte)', art: 'datum', gruppe: 'Benutzer', verborgen: true, wenn: { mails: ['aus'] } },
     { name: 'schritte_aus', titel: 'Bei „Schritt für Schritt“ ausgelassen', art: 'text', verborgen: true },   // je Benutzer:in (wie bisher), „Wetter,Bilder“
     { name: 'neu_gesehen', titel: '„Was ist neu“ gesehen bis', art: 'text', verborgen: true },   // Zeit des neuesten gesehenen Eintrags (kern/neuigkeiten)
   ],
 };
 /** Was jede:r am eigenen Konto selbst einstellt (server: /api/konto/einstellung) – sonst ändert Benutzer nur die Verwaltung. */
-export const KONTO_FELDER = ['meine_leute', 'erinnerung', 'mails', 'mails_bis', 'schritte_aus', 'neu_gesehen', 'bauvorlage', 'beruf', 'kammer', 'kammernr', 'eingang_rhythmus', 'eingang_uhrzeit', 'eingang_tage'];   // Bauvorlage: App Bauantrag · Posteingang: Post & Vorgänge   // Bauvorlage: Felder der App Bauantrag
+export const KONTO_FELDER = ['erinnerung', 'mails', 'mails_bis', 'schritte_aus', 'neu_gesehen', 'bauvorlage', 'beruf', 'kammer', 'kammernr', 'eingang_rhythmus', 'eingang_uhrzeit', 'eingang_tage'];   // Bauvorlage: App Bauantrag · Posteingang: Post & Vorgänge   // Bauvorlage: Felder der App Bauantrag
 
 export const recht: ObjektModell = {
   name: 'recht',

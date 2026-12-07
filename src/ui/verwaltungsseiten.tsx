@@ -212,17 +212,7 @@ export function MeinKonto() {
     </Show>
   </Kartenrahmen>
     <Kartenrahmen label="Wo ich angemeldet bin" titel="Wo ich angemeldet bin"><Sitzungen benutzer={ich().id} /></Kartenrahmen>
-    <Kartenrahmen label="Meine Leute" titel="Meine Leute">
-      <p class="still-text klein-text">Mit wem du oft zu tun hast – sie stehen in jeder Personenwahl („Für wen“, Bauleitung vor Ort …) ganz oben.</p>
-      <FeldEingabe ohneBeschriftung feld={modell('benutzer').felder.find((f) => f.name === 'meine_leute')!} wert={sicht.benutzer?.[ich().id]?.werte.meine_leute ?? ''}
-        onWert={(w) => void ruf('/api/konto/einstellung', { feld: 'meine_leute', wert: w ?? '' }).then(() => hinweis('Gespeichert.'), fehlerMelden)} />
-    </Kartenrahmen>
     <MeineMeldungen />
-    <Kartenrahmen label="Posteingang" titel="Posteingang">
-    <p class="still-text klein-text">Mails zu deinen Projekten aus deinem Postfach (unten „Postfach“) – als Übersicht in „Alles offen“; Rechnungen, Nachträge, Angebote und Pläne gleich als Aufgabe mit Frist. Gelesen wird nur, nichts im Postfach geändert.</p>
-    <For each={['eingang_rhythmus', 'eingang_uhrzeit', 'eingang_tage']}>{(n) => <FeldEingabe feld={modell('benutzer').felder.find((f) => f.name === n)!} wert={sicht.benutzer?.[ich().id]?.werte[n] ?? (n === 'eingang_rhythmus' ? 'tag' : n === 'eingang_uhrzeit' ? '08:00' : 1)}
-      onWert={(w) => void ruf('/api/konto/einstellung', { feld: n, wert: w ?? '' }).then(() => hinweis('Gespeichert.'), fehlerMelden)} />}</For>
-    </Kartenrahmen>
     <MeinOrdnerWahl />
     <Kartenrahmen label="Bauvorlage" titel="Bauvorlage">
     <p class="still-text klein-text">Für Bauanträge: bist du bauvorlageberechtigt, schlägt der Antrag dich als Entwurfsverfasser:in vor.</p>
@@ -233,6 +223,11 @@ export function MeinKonto() {
     <VorOrtErkennen />
     <MeineUnterschrift />
     <MeinPostfach />
+    <Kartenrahmen label="Posteingang" titel="Posteingang">
+    <p class="still-text klein-text">Mails zu deinen Projekten aus deinem Postfach (oben „Postfach“) – als Übersicht in „Alles offen“; Rechnungen, Nachträge, Angebote und Pläne gleich als Aufgabe mit Frist. Gelesen wird nur, nichts im Postfach geändert.</p>
+    <For each={['eingang_rhythmus', 'eingang_uhrzeit', 'eingang_tage']}>{(n) => <FeldEingabe feld={modell('benutzer').felder.find((f) => f.name === n)!} wert={sicht.benutzer?.[ich().id]?.werte[n] ?? (n === 'eingang_rhythmus' ? 'tag' : n === 'eingang_uhrzeit' ? '08:00' : 1)}
+      onWert={(w) => void ruf('/api/konto/einstellung', { feld: n, wert: w ?? '' }).then(() => hinweis('Gespeichert.'), fehlerMelden)} />}</For>
+    </Kartenrahmen>
   </section>} />;
 }
 export function Darstellung() {

@@ -21,20 +21,33 @@ const arbeitstage = (p: ReturnType<typeof personAus>, l: string, von: string, bi
 const heute = () => minuteBerlin(new Date()).slice(0, 10);
 /** Wer entscheidet: wer die Arbeitszeitmodelle pflegen darf (ab Werk die Büroleitung) – Rechte wie überall aus der Datenbank. */
 const entscheidet = (db: Db, wer: Absender) => darf(db, wer, 'zeit_person', 'schreiben');
-/** Je Antragsteller:in, wer entscheidet (Vorgesetzte:r am Benutzerkonto, sonst alle mit dem Recht – nie über den eigenen Antrag). */
+/** Je Antragsteller:in, wer entscheidet (Vorgesetzte:r in der Personalakte, sonst alle mit dem Recht – nie über den eigenen Antrag). */
 async function entscheiderFuer(db: Db): Promise<(antragsteller: string) => string[]> {
-  const B = (await db.query('select id, name, vorgesetzt from o_benutzer where not geloescht and not coalesce(gesperrt, false)')).rows as { id: string; name: string; vorgesetzt: string | null }[];
+  const B = (await db.query(`select b.id, b.name, p.vorgesetzt::text as vorgesetzt from o_benutzer b
+    left join o_personal_person p on p.benutzer::text = b.id::text and not p.geloescht where not b.geloescht and not coalesce(b.gesperrt, false)`)).rows as { id: string; name: string; vorgesetzt: string | null }[];
   const mitRecht: string[] = [];
   for (const b of B) if (await entscheidet(db, { id: b.id, name: b.name })) mitRecht.push(b.id);
   const vor = new Map(B.map((b) => [b.id, b.vorgesetzt]));
   return (id) => entscheider(id, vor.get(id) ?? null, mitRecht);
 }
 
+/** Standardvertretung einer Person (Personalakte) – ihr Name, bei jeder Abwesenheit vorgeschlagen (Entscheidung 07.12.2026). */
+async function standardVertretung(db: Db, benutzer: string): Promise<string> {
+  return String((await db.query(`select v.name from o_personal_person p join o_benutzer v on v.id::text = p.vertretung::text and not v.geloescht
+    where p.benutzer::text = $1 and not p.geloescht limit 1`, [benutzer])).rows[0]?.name ?? '');
+}
+
 export function zeitenRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>; nachBefehlen: () => void }): void {
   app.get('/api/zeiten/ich', { preHandler: e.nurAngemeldet }, async (req) => {
     const p = (await e.db.query('select soll_woche, tage, arbeitszeit, urlaub, uebertrag, saldo_start, ab, aus from "o_zeit_person" where benutzer = $1 and not geloescht limit 1', [req.benutzer!.id])).rows[0] ?? null;
     const land = (await e.db.query('select bundesland from "o_buero" where id = $1', [BUERO_ID])).rows[0]?.bundesland ?? 'NW';
-    return { person: p, land: land || 'NW' };
+    return { person: p, land: land || 'NW', vertretung: await standardVertretung(e.db, req.benutzer!.id) };
+  });
+  // Standardvertretung einer anderen Person (Abwesenheit eintragen im Kalender) – nur für wer Urlaub entscheidet
+  app.get('/api/zeiten/vertretung', { preHandler: e.nurAngemeldet }, async (req) => {
+    const benutzer = String((req.query as { benutzer?: string }).benutzer ?? '');
+    if (benutzer !== req.benutzer!.id && !(await entscheidet(e.db, req.benutzer!))) throw new Ablehnung('Nur für die eigene Abwesenheit');
+    return { vertretung: await standardVertretung(e.db, benutzer) };
   });
   app.post('/api/zeiten/puls', { preHandler: e.nurAngemeldet }, async (req) => {
     const b = (req.body ?? {}) as { app?: string; ansicht?: string; projekt?: string };
@@ -227,8 +240,9 @@ export function zeitenRouten(app: FastifyInstance, e: { db: Db; register: Modulr
   // Eintragen aus dem Kalender (wie bisher in Personal: in der Zeile einer Person von Tag zu Tag ziehen): für sich selbst wird beantragt,
   // was beantragt werden muss (Urlaub, Frei, Fortbildung …), Krank gleich eingetragen; wer Urlaub entscheidet, trägt für andere direkt ein.
   app.post('/api/zeiten/abwesenheit/eintragen', { preHandler: e.nurAngemeldet }, async (req) => {
-    const b = (req.body ?? {}) as { benutzer?: string; von?: string; bis?: string; art?: string; notiz?: string }, wer = req.benutzer!;
+    const b = (req.body ?? {}) as { benutzer?: string; von?: string; bis?: string; art?: string; notiz?: string; vertretung?: string }, wer = req.benutzer!;
     const benutzer = String(b.benutzer || wer.id), von = String(b.von ?? ''), bis = String(b.bis ?? '') || von, art = String(b.art ?? ''), notiz = String(b.notiz ?? '').trim().slice(0, 300);
+    const vertretung = String(b.vertretung ?? '').trim().slice(0, 120);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(von) || !/^\d{4}-\d{2}-\d{2}$/.test(bis) || bis < von) throw new Ablehnung('Zeitraum fehlt');
     if (!ABW.some(([w]) => w === art)) throw new Ablehnung('Art fehlt');
     const alles = await entscheidet(e.db, wer);
@@ -240,16 +254,16 @@ export function zeitenRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     if (benutzer === wer.id && !alles && pflicht && ANTRAG_ARTEN.includes(art)) {
       if ((await e.db.query(`select 1 from "o_zeit_antrag" where benutzer = $1 and not geloescht and status in ('offen', 'genehmigt') and von <= $3 and bis >= $2`, [benutzer, von, bis])).rowCount) throw new Ablehnung('Für diesen Zeitraum gibt es schon einen Antrag');
       const id = randomUUID();
-      await vorgangAusfuehren(e.db, e.register, wer, [bef('zeit_antrag', 'anlegen', id, { benutzer, von, bis, art, tage: tage.length * (art === 'urlaub_halb' ? 0.5 : 1), notiz, vertretung: '', status: 'offen' })]);
+      await vorgangAusfuehren(e.db, e.register, wer, [bef('zeit_antrag', 'anlegen', id, { benutzer, von, bis, art, tage: tage.length * (art === 'urlaub_halb' ? 0.5 : 1), notiz, vertretung, status: 'offen' })]);
       e.nachBefehlen();
       return { beantragt: true, tage: tage.length, rueck: { benutzer, schritte: [{ objekt: 'zeit_antrag', id, art: 'loeschen' }] } };
     }
-    const T = new Map(((await e.db.query('select id, tag, abw from "o_zeit_tag" where benutzer = $1 and not geloescht and tag >= $2 and tag <= $3', [benutzer, von, bis])).rows as { id: string; tag: string; abw: string }[]).map((t) => [t.tag, t]));
+    const T = new Map(((await e.db.query('select id, tag, abw, vertretung from "o_zeit_tag" where benutzer = $1 and not geloescht and tag >= $2 and tag <= $3', [benutzer, von, bis])).rows as { id: string; tag: string; abw: string; vertretung: string | null }[]).map((t) => [t.tag, t]));
     const befehle: Befehl[] = [], rueck: Rueck[] = [];
     for (const t of tage) {
       const z = T.get(t);
-      if (z) { befehle.push(bef('zeit_tag', 'aendern', z.id, { abw: art })); rueck.push({ objekt: 'zeit_tag', id: z.id, art: 'aendern', werte: { abw: z.abw ?? '' } }); }
-      else { const id = randomUUID(); befehle.push(bef('zeit_tag', 'anlegen', id, { benutzer, tag: t, abw: art, ...(notiz ? { notiz } : {}) })); rueck.push({ objekt: 'zeit_tag', id, art: 'loeschen' }); }
+      if (z) { befehle.push(bef('zeit_tag', 'aendern', z.id, { abw: art, vertretung })); rueck.push({ objekt: 'zeit_tag', id: z.id, art: 'aendern', werte: { abw: z.abw ?? '', vertretung: z.vertretung ?? '' } }); }
+      else { const id = randomUUID(); befehle.push(bef('zeit_tag', 'anlegen', id, { benutzer, tag: t, abw: art, vertretung, ...(notiz ? { notiz } : {}) })); rueck.push({ objekt: 'zeit_tag', id, art: 'loeschen' }); }
     }
     await vorgangAusfuehren(e.db, e.register, { ...SYSTEM, name: `${wer.name} (Abwesenheit)` }, befehle);
     e.nachBefehlen();
@@ -263,7 +277,7 @@ export function zeitenRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     for (const s of b.schritte ?? []) {
       const tabelle = s.objekt === 'zeit_tag' ? 'o_zeit_tag' : s.objekt === 'zeit_antrag' ? 'o_zeit_antrag' : null;
       if (!tabelle || !(await e.db.query(`select 1 from "${tabelle}" where id = $1 and benutzer = $2`, [s.id, benutzer])).rowCount) throw new Ablehnung('Das lässt sich nicht zurücknehmen');
-      const erlaubt = s.objekt === 'zeit_tag' ? ['abw'] : ['status', 'notiz'], w = Object.fromEntries(Object.entries(s.werte ?? {}).filter(([k]) => erlaubt.includes(k)));
+      const erlaubt = s.objekt === 'zeit_tag' ? ['abw', 'vertretung'] : ['status', 'notiz'], w = Object.fromEntries(Object.entries(s.werte ?? {}).filter(([k]) => erlaubt.includes(k)));
       if (('abw' in w && w.abw !== '' && !ABW.some(([x]) => x === w.abw)) || ('status' in w && !['offen', 'genehmigt'].includes(String(w.status)))) throw new Ablehnung('Das lässt sich nicht zurücknehmen');
       if (s.art === 'loeschen') befehle.push({ id: randomUUID(), objekt: s.objekt, art: 'loeschen', objektId: s.id, gesehen: ALLES_GESEHEN });
       else if (s.art === 'wiederherstellen' && s.objekt === 'zeit_antrag') befehle.push({ id: randomUUID(), objekt: s.objekt, art: 'wiederherstellen', objektId: s.id, gesehen: ALLES_GESEHEN });
