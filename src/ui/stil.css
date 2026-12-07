@@ -165,8 +165,15 @@ main { flex: 1; min-height: 0; display: flex; }
 .karte .feld:is([data-art=email]) > :not(label), .karte .feld[data-art=auswahl] > :not(label, .auswahl, .auswahl-kacheln) { max-width: calc(320 * var(--px)); }
 @container (min-width: 1000px) {
   .karte-gruppen { max-width: calc(1500 * var(--px)); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: calc(32 * var(--px)); align-items: start; }
-  .karte-gruppen > .fensterbau { grid-column: 1 / -1; }
-  .karten-seite .karte-gruppen { display: block; max-width: none; }
+  .karten-seite .karte-gruppen, .karte-mit-seite .karte-gruppen { display: block; max-width: none; }
+}
+/* Karte mit Ergebnis (Stellschraube seite, z. B. Ansicht des Fensters – Entscheidung 07.12.2026): ab 900 px links das Ergebnis, beim Rollen stehend,
+   rechts die Gruppen; schmaler steht das Ergebnis darüber */
+.karte-mit-seite { display: flex; flex-direction: column; gap: calc(14 * var(--px)); }
+.karte-mit-seite .karte-gruppen { max-width: none; }
+@container (min-width: 900px) {
+  .karte-mit-seite { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(calc(360 * var(--px)), 1fr); column-gap: calc(24 * var(--px)); align-items: start; }
+  .karte-seite { position: sticky; top: 0; }
 }
 .karten-seite .karte-gruppen { max-width: none; }
 .karte legend, .schritt-inhalt legend { font-size: calc(12 * var(--px)); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-still); padding: 0; margin-bottom: calc(8 * var(--px)); }
@@ -3043,8 +3050,10 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .vr-kopfzeile { display: flex; align-items: center; justify-content: space-between; gap: calc(10 * var(--px)); }
 /* Fensterbau (06.12.2026): Ansicht von innen, Felder anklickbar, Pfosten ziehbar */
 .fensterbau { display: flex; flex-direction: column; gap: calc(8 * var(--px)); margin-top: calc(8 * var(--px)); container-type: inline-size; }
-.fb-haupt { display: flex; flex-direction: column; gap: calc(8 * var(--px)); } .fb-links { min-width: 0; }
-@container (min-width: 600px) { .fb-haupt { display: grid; grid-template-columns: minmax(0, 1fr) minmax(calc(280 * var(--px)), 1fr); align-items: start; } }   /* eigenes Fenster: Ansicht links, Feld rechts (Wunsch 07.12.2026) */
+.fb-ergebnis { display: flex; flex-direction: column; gap: calc(8 * var(--px)); } .fb-ergebnis .fb-ansicht { max-height: 70vh; }
+.fb-kennzahlen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(6 * var(--px)); }
+.fb-kennzahlen div { background: var(--still-hell); border-radius: calc(calc(8 * var(--px)) * var(--rund)); padding: calc(6 * var(--px)) calc(8 * var(--px)); display: flex; flex-direction: column; font-size: calc(12 * var(--px)); color: var(--text-still); min-width: 0; }
+.fb-kennzahlen b { font-size: calc(13 * var(--px)); color: var(--text); overflow-wrap: anywhere; }
 .fb-ansicht-platz { position: relative; }
 .fb-ansicht text.fb-masszahl { pointer-events: auto; cursor: pointer; } .fb-ansicht text.fb-masszahl:hover { fill: var(--akzent); text-decoration: underline; }
 .fb-masseingabe { position: absolute; transform: translate(-50%, -50%); z-index: 2; }

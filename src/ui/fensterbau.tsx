@@ -57,13 +57,23 @@ function Wahl<T extends string>(p: { titel: string; werte: [T, string][]; wert: 
   );
 }
 
-export function Fensterbau(p: { zeile: Zeile }): JSX.Element {
+/** Gewähltes Feld und Entwurf beim Ziehen je Element – gemeinsam für die Ansicht (links neben den Angaben) und die Werkzeuge (bei den Maßen). */
+const zustaende = new Map<string, { sel: () => string | null; setSel: (v: string | null) => void; entwurf: () => Aufbau | null; setEntwurf: (v: Aufbau | null) => void }>();
+function zustand(id: string) {
+  let x = zustaende.get(id);
+  if (!x) { const [sel, setSel] = createSignal<string | null>(null), [entwurf, setEntwurf] = createSignal<Aufbau | null>(null); x = { sel, setSel, entwurf, setEntwurf }; zustaende.set(id, x); }
+  return x;
+}
+
+/** Rechenweg eines Elements – einmal für Ansicht und Werkzeuge. */
+function fensterLogik(p: { zeile: Zeile }) {
   const darfIch = () => darf('tuer', 'schreiben');
   const gespeichert = createMemo(() => aufbauVon(p.zeile.werte));
-  const [entwurf, setEntwurf] = createSignal<Aufbau | null>(null);   // während des Ziehens: erst beim Loslassen gespeichert
+  const zu = createMemo(() => zustand(p.zeile.id));
+  const entwurf = () => zu().entwurf(), setEntwurf = (v: Aufbau | null) => zu().setEntwurf(v);   // während des Ziehens: erst beim Loslassen gespeichert
   const a = () => entwurf() ?? gespeichert();
   const b = () => inMm(p.zeile.werte.b) || 1230, h = () => inMm(p.zeile.werte.h) || 1480;
-  const [sel, setSel] = createSignal<string | null>(null);
+  const sel = () => zu().sel(), setSel = (v: string | null) => zu().setSel(v);
   const bauarten = () => { const l = typenZurArt(p.zeile.werte.art); return l.includes(a().typ) ? l : [...l, a().typ]; };
   const z = createMemo(() => zeichne(a(), b(), h(), 420, 380, true));
   const fsel = () => { const L = blaetter(a().feld); return L.find((x) => x.id === sel())?.id ?? L[0]!.id; };
@@ -96,6 +106,30 @@ export function Fensterbau(p: { zeile: Zeile }): JSX.Element {
     const los = () => { window.removeEventListener('pointermove', weiter); window.removeEventListener('pointerup', los); const n = entwurf(); setEntwurf(null); if (n) speichern(n, 'Pfosten verschoben'); };
     window.addEventListener('pointermove', weiter); window.addEventListener('pointerup', los);
   };
+  return { darfIch, a, b, h, sel, setSel, bauarten, z, fsel, fund, blatt, speichern, vorlageAn, mass, massSetzen, massAendern, ziehen };
+}
+
+/** Ergebnis links neben den Angaben (Entscheidung 07.12.2026): Ansicht mit Maßkette, darunter die Kennzahlen; Felder anklicken wählt das Feld für die Werkzeuge. */
+export function FensterErgebnis(p: { zeile: Zeile }): JSX.Element {
+  const l = fensterLogik(p);
+  const oeffnungen = () => [...new Set(blaetter(l.a().feld).map((k) => ARTEN[k.art]))].join(' / ');
+  const flaeche = () => (l.b() * l.h() / 1e6).toLocaleString('de-DE', { maximumFractionDigits: 2 });
+  return (
+    <section class="fb-ergebnis" aria-label="Ansicht des Elements">
+      <FensterAnsicht z={l.z()} kennung={`g${p.zeile.id}`} gewaehlt={l.fsel()} onFeld={l.setSel} onZiehen={l.darfIch() ? l.ziehen : undefined} onMass={l.darfIch() ? l.massAendern : undefined} titel={`Ansicht ${String(p.zeile.werte.nr ?? '')} von innen`} />
+      <div class="fb-kennzahlen">
+        <div><span>Breite × Höhe</span><b>{l.b().toLocaleString('de-DE')} × {l.h().toLocaleString('de-DE')} mm</b></div>
+        <div><span>Öffnung</span><b>{oeffnungen()}</b></div>
+        <div><span>Fläche</span><b>{flaeche()} m²</b></div>
+      </div>
+      <p class="still-text klein-text">Feld anklicken zum Bearbeiten; Pfosten und Kämpfer mit der Maus ziehen, Maße der Kette anklicken und eintippen. Spitze des Öffnungszeichens zur Griffseite, „+“ = Festverglasung.</p>
+    </section>
+  );
+}
+
+/** Werkzeuge bei den Maßen: Bauart, Form, Teilung und das gewählte Feld. */
+export function Fensterbau(p: { zeile: Zeile }): JSX.Element {
+  const { darfIch, a, b, h, setSel, bauarten, z, fsel, fund, blatt, speichern, vorlageAn, mass, massSetzen } = fensterLogik(p);
   return (
     <section class="fensterbau" aria-label="Fensterbau">
       <h3 class="fb-kopf">Ansicht und Teilung <small class="still-text">von innen gesehen</small></h3>
@@ -116,12 +150,6 @@ export function Fensterbau(p: { zeile: Zeile }): JSX.Element {
               onClick={() => { setSel(null); speichern({ ...a(), feld: v.bau(a().typ, h()) }, `Teilung ${v.titel}`); }}>
               <FensterAnsicht z={bild} kennung={`v${v.k}`} hoehe={40} titel={v.titel} /><span>{v.titel}</span></button>; }}</For>
         </div>
-      </div>
-      {/* breit genug (eigenes Fenster): Ansicht links, Feld rechts – sonst untereinander */}
-      <div class="fb-haupt">
-      <div class="fb-links">
-      <FensterAnsicht z={z()} kennung={`g${p.zeile.id}`} gewaehlt={fsel()} onFeld={setSel} onZiehen={darfIch() ? ziehen : undefined} onMass={darfIch() ? massAendern : undefined} titel={`Ansicht ${String(p.zeile.werte.nr ?? '')} von innen`} />
-      <p class="still-text klein-text">Feld anklicken zum Bearbeiten; Pfosten und Kämpfer mit der Maus ziehen, Maße der Kette anklicken und eintippen. Spitze des Öffnungszeichens zur Griffseite, „+“ = Festverglasung.</p>
       </div>
       <Show when={blatt()}>{(k) => (
         <div class="fb-feldkarte">
@@ -147,7 +175,6 @@ export function Fensterbau(p: { zeile: Zeile }): JSX.Element {
                 <span class="still-text">mm – der Nachbar gleicht aus</span></div>)}</Show>
           </Show>
         </div>)}</Show>
-      </div>
       <Show when={!p.zeile.werte.art || istFensterArt(p.zeile.werte.art)}><ElementZubehoer zeile={p.zeile} /></Show>   {/* Fensterbank, Rollladen … nur bei Fenstern */}
     </section>
   );

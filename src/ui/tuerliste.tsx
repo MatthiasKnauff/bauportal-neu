@@ -115,6 +115,11 @@ export const tuerKnoepfe = (projekt: string) => [
   ...(darf('tuer', 'schreiben') && gewaehlteListe(projekt) ? [{ titel: 'Aus den Räumen …', zeichen: 'haus', gruppe: 'Einlesen', tun: () => setRaeumeOffen(true) }] : []),
   ...(gewaehlteListe(projekt) && tuerenVon(gewaehlteListe(projekt)!).length ? [{ titel: warnungenVon(gewaehlteListe(projekt)) ? `${warnungenVon(gewaehlteListe(projekt))} prüfen` : 'Prüfen', zeichen: 'haken', gruppe: 'Prüfen', tun: () => setPruefOffen(true) }] : []),
   ...(gewaehlteListe(projekt) && tuerenVon(gewaehlteListe(projekt)!).length && darf('lv_position', 'schreiben') ? [{ titel: 'In LV übernehmen …', zeichen: 'tabelle', gruppe: 'LV', haupt: true, tun: () => setInsLvOffen(true) }] : []),
+  // Stand der verbundenen LVs in der Gruppe „LV“ statt einer Zeile über der Tabelle (Wunsch 07.12.2026: die Zeile ließ das Layout springen) –
+  // „abgleichen (n)“ nur, solange Änderungen aus der Liste fehlen; ohne den Knopf ist das LV auf dem Stand der Liste
+  ...(gewaehlteListe(projekt) ? lvStand(projekt, gewaehlteListe(projekt)!).flatMap((s) => [
+    ...(s.offen && darf('lv_position', 'schreiben') ? [{ titel: `LV ${lvName(s.lv)} abgleichen (${s.offen})`, zeichen: 'aktualisieren', gruppe: 'LV', tun: () => lvAbgleichen(s.lv, quelle(gewaehlteListe(projekt)!)) }] : []),
+    { titel: `Zum LV ${lvName(s.lv)}`, zeichen: 'tabelle', gruppe: 'LV', tun: () => springeZu('lv', s.lv.id, { modul: 'ava', ansicht: 'lv' }) }]) : []),
   // Import wie bisher: Excel/CSV mit Spaltenzuordnung in die gewählte Liste (Baustein „Tabelle einlesen“)
   ...(darf('tuer', 'schreiben') && gewaehlteListe(projekt) ? [{ titel: 'Import', zeichen: 'import', gruppe: 'Datei', rechts: true,
     tun: () => tabelleEinlesen({ modell: modell('tuer'), felder: TUER_SAETZE.at(-1)!.spalten.map((n) => modell('tuer').felder.find((f) => f.name === n)!).filter(Boolean), fest: { projekt, liste: gewaehlteListe(projekt)! },
@@ -128,11 +133,9 @@ const listeLoeschen = (projekt: string) => {
   hinweis(`„${String(l.werte.name)}“ mit ${zeilen.length} ${zeilen.length === 1 ? 'Zeile' : 'Zeilen'} gelöscht – Rückgängig holt sie zurück. Positionen im LV bleiben.`);
 };
 
-/** Über der Tabelle nur noch, was gerade zu tun ist: ob die LVs aus der Liste auf dem Stand sind (Abgleichen), dazu die Fenster der
- *  Menüleiste (Liste wählen und verwalten, Aus den Räumen, Prüfen, In LV übernehmen) – Wunsch 06.12.2026: keine Zeile, die alles verschiebt. */
+/** Die Fenster der Menüleiste (Liste wählen und verwalten, Aus den Räumen, Prüfen, In LV übernehmen) – Wunsch 06.12.2026: keine Zeile, die alles verschiebt. */
 export function TuerlisteOben(p: { projekt: string }) {
   const liste = () => gewaehlteListe(p.projekt);
-  const stand = createMemo(() => (liste() ? lvStand(p.projekt, liste()!) : []));
   const zeilen = () => (liste() ? tuerenVon(liste()!) : []);
   const befunde = createMemo(() => befundeVon(liste()));
   const warnungen = () => warnungenVon(liste());
@@ -154,14 +157,6 @@ export function TuerlisteOben(p: { projekt: string }) {
     <Show when={umbenennen() && liste()}><Schwebefenster titel="Liste umbenennen" ohneKreuz onZu={() => setUmbenennen(false)}>
       <Detailkarte modell={modell('tuerliste')} zeile={sicht.tuerliste![liste()!]!} ohneKopf ohneRahmen bestaetigen onZu={() => setUmbenennen(false)} verborgen={['projekt']} />
     </Schwebefenster></Show>
-    <Show when={stand().length}>
-      <div class="hinweis-leiste">
-        <For each={stand()}>{(s) => (
-          <span>LV {lvName(s.lv)}: {s.offen ? `${s.offen} ${s.offen === 1 ? 'Änderung' : 'Änderungen'} aus der Liste noch nicht im LV` : 'auf dem Stand der Liste'}
-            <Show when={s.offen && darf('lv_position', 'schreiben')}> <button type="button" class="knopf klein" onClick={() => lvAbgleichen(s.lv, quelle(liste()!))}>Abgleichen</button></Show>
-            {' '}<button type="button" class="knopf klein still" onClick={() => springeZu('lv', s.lv.id, { modul: 'ava', ansicht: 'lv' })}>Zum LV</button></span>)}</For>
-      </div>
-    </Show>
   </>);
 }
 

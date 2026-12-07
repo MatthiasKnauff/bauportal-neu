@@ -311,7 +311,7 @@ export function ObjektAnsicht(p: {
   else detailsSenden(p.schluessel, () => ({ gewaehlt: gewaehlt(), reiter: reiterRechts?.wahl() ?? null, extra: a.fensterStand?.lesen() }), (offen) => rahmen.detailsAbgedockt(offen));
   const hinweisMitReitern = () => <ReiterOhneWahl hinweis={hinweisRechts} r={reiterRechts!} heftzwecke={rahmen.heftzweckeRechts()} schmal={handy()} fenster={rahmen.detailsFenster} />;
   // die Karte, die rechts steht (eine Ansicht mit eigenen Details kann sie mitbenutzen)
-  const standardKarte = () => <Show when={karte()}>{(z) => <Detailkarte modell={m} zeile={z()} blaettern={blaettern()} onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} zusatz={a.kartenZusatz} oben={a.kartenOben} einschub={a.kartenEinschub} reiter={reiterRechts ? (z) => [...(a.kartenReiter?.(z) ?? []), ...reiterRechts.reiter] : a.kartenReiter}
+  const standardKarte = () => <Show when={karte()}>{(z) => <Detailkarte modell={m} zeile={z()} blaettern={blaettern()} onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} zusatz={a.kartenZusatz} oben={a.kartenOben} seite={a.kartenSeite} einschub={a.kartenEinschub} reiter={reiterRechts ? (z) => [...(a.kartenReiter?.(z) ?? []), ...reiterRechts.reiter] : a.kartenReiter}
     reiterGewaehlt={reiterRechts?.wahl()} onReiterGewaehlt={reiterRechts?.onWahl} symbole={a.kartenSymbole} verborgen={Object.keys(fest())} />}</Show>;
   return (
     <div class="ansicht" ref={wurzel} onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented && (e.target as HTMLElement).closest('.karte')) { e.preventDefault(); tabelle?.fokus(); } }}>
@@ -374,7 +374,7 @@ export function ObjektAnsicht(p: {
         details={a.ohneDetails ? undefined : karte() ? (a.details ? a.details(karte()!, () => rahmen.heftzweckeRechts(), standardKarte) : standardKarte())
           : a.detailsOhneWahl?.(() => rahmen.heftzweckeRechts()) ?? (reiterRechts && (!handy() || reiterRechts.wahl()) ? hinweisMitReitern() : undefined)} />
       <Show when={schwebZeile()}>{(z) => <Schwebefenster titel={objektname(m, z().werte) || m.titel} onZu={() => { setSchwebend(null); tabelle?.fokus(); }}>
-        <Detailkarte modell={m} zeile={z()} ohneKopf ohneRahmen onZu={() => setSchwebend(null)} zusatz={a.kartenZusatz} oben={a.kartenOben} einschub={a.kartenEinschub} reiter={a.kartenReiter} symbole={a.kartenSymbole} verborgen={Object.keys(fest())} />
+        <Detailkarte modell={m} zeile={z()} ohneKopf ohneRahmen onZu={() => setSchwebend(null)} zusatz={a.kartenZusatz} oben={a.kartenOben} seite={a.kartenSeite} einschub={a.kartenEinschub} reiter={a.kartenReiter} symbole={a.kartenSymbole} verborgen={Object.keys(fest())} />
       </Schwebefenster>}</Show>
       <Show when={auswahl}>{(aw) => <Auswahlleiste auswahl={aw()} reihe={reiheJetzt} befehle={auswahlBefehle().filter((x) => !x.nurMenue)} />}</Show>
       <Show when={wegFrage()}>{(w) => (

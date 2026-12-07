@@ -197,6 +197,7 @@ export const tuerliste: ObjektModell = {
 const tw = (name: string, titel: string, gruppe: string, breite = 110, inListe = false) => ({ name, titel, art: 'auswahl' as const, optionen: TUER_WERTE[name]!, eigeneWerte: true, inListe, spalte: true, breite, gruppe });   // in der Türliste ist jedes Merkmal eine Spalte (wie bisher)
 export const tuer: ObjektModell = {
   name: 'tuer', titel: 'Tür / Fenster', titelMehrzahl: 'Türen und Fenster', anzeigeFeld: 'nr', ersatzName: ['raumname', 'art'], sortierFeld: 'nr',
+  eingeklappt: ['Ausführung', 'Hinweis'],   // selten Gebrauchtes zu (Entscheidung 07.12.2026)
   projektFeld: 'projekt', rechte,
   felder: [
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },

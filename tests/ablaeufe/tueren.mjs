@@ -35,9 +35,10 @@ ok(/Systembeschreibung Innentüren/.test(lvText) && /Innentür gemäß vorangega
 // eine Tür dazu → oben: Abgleich
 await a.getByRole('tab', { name: 'Fenster- & Türliste', exact: true }).click(); await a.waitForTimeout(300);
 await neu('T03', 'Innentür', 'DIN L');
-ok(/1 Änderung aus der Liste noch nicht im LV/.test(await a.locator('.hinweis-leiste').innerText()), 'oben: das LV ist nicht auf dem Stand');
-await a.locator('.hinweis-leiste').getByRole('button', { name: 'Abgleichen' }).click(); await a.waitForTimeout(400);
-ok(/auf dem Stand der Liste/.test(await a.locator('.hinweis-leiste').innerText()), 'nach „Abgleichen“ auf dem Stand');
+const menue = a.getByRole('toolbar', { name: 'Menüleiste' });   // Stand der LVs in der Gruppe „LV“, keine Zeile über der Tabelle (07.12.2026)
+ok(await a.locator('.hinweis-leiste').count() === 0 && await menue.getByRole('button', { name: /abgleichen \(1\)/ }).count() === 1, 'Menüleiste: das LV ist nicht auf dem Stand (1)');
+await menue.getByRole('button', { name: /abgleichen \(1\)/ }).click(); await a.waitForTimeout(400);
+ok(await menue.getByRole('button', { name: /abgleichen/ }).count() === 0 && await menue.getByRole('button', { name: /^Zum LV/ }).count() >= 1, 'nach „Abgleichen“ auf dem Stand');
 await a.screenshot({ path: '/tmp/pruef/tueren.png' });
 // Fenster- & Türliste drucken (Verzeichnis quer)
 await a.getByRole('tab', { name: 'Fenster- & Türliste', exact: true }).click(); await a.waitForTimeout(400);

@@ -47,7 +47,7 @@ import { hinweis } from './unterbau/meldungen';
 import type { Anpassung } from './baukasten/anpassung';
 import { AVA_OBEN, AvaProjektKopf, ausschreibungsdatenOeffnen, lvBefehle, lvReiter, lvVon, setLvReiter } from './avakopf';
 import { KatasterHolen } from './kataster';
-import { Fensterbau } from './fensterbau';
+import { FensterErgebnis, Fensterbau } from './fensterbau';
 import { TUER_SAETZE, TuerlisteOben, ersteListe, gewaehlteListe, neueZeileVorgabe, tuerKnoepfe } from './tuerliste';
 import { AUSSTATTUNG } from '../module/ava/tueren';
 import { Detailkarte, inEigenemFenster } from './baukasten/detailkarte';
@@ -441,7 +441,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
   zeit_einstellung: { kartenZusatz: (z) => <ArbeitszeitTabelle zeile={z} objekt="zeit_einstellung" /> },
   partnerportal: { kartenZusatz: () => <PartnerportalStand /> },
   // Fenster- & Türliste: jedes Element bauen wie in Schüco Polyplan (Typ, Form, Teilung, Öffnung je Feld) – Entscheidung 06.12.2026
-  tuer: { kartenEinschub: { 'Maße': (z) => <Fensterbau zeile={z} /> } },   // gleich nach den Maßen
+  tuer: { kartenSeite: (z) => <FensterErgebnis zeile={z} />, kartenEinschub: { 'Maße': (z) => <Fensterbau zeile={z} /> } },   // Ansicht neben den Angaben, Werkzeuge gleich nach den Maßen
   zeit_person: { kartenZusatz: (z) => <ArbeitszeitTabelle zeile={z} objekt="zeit_person" /> },
   // Baudaten: eigene Preise unter jeder Position (Positionsdatenbank und eigene)
   position: { kartenZusatz: (z) => <EigenePreise zeile={z} katalog /> },
@@ -601,7 +601,7 @@ export function KarteImFensterZeigen() {
     const tabs = (z: Zeile) => (k.nurGruppen || k.nurFelder ? undefined : a.fensterReiter?.(z));
     const titel = () => k.titelVon?.(id()) ?? k.titel;
     const karte = (mitBlaettern: boolean, ohneKi = false) => <Show when={zeile()} fallback={<p class="still-text">Nicht (mehr) vorhanden.</p>}>{(z) =>
-      <Detailkarte modell={m} zeile={z()} ohneKopf ohneRahmen zusatz={k.nurGruppen || k.nurFelder || tabs(z()) ? undefined : a.kartenZusatz} oben={k.ohneOben || k.nurGruppen || k.nurFelder || tabs(z()) ? undefined : a.kartenOben} einschub={tabs(z()) ? a.fensterEinschub ?? a.kartenEinschub : a.kartenEinschub}
+      <Detailkarte modell={m} zeile={z()} ohneKopf ohneRahmen zusatz={k.nurGruppen || k.nurFelder || tabs(z()) ? undefined : a.kartenZusatz} oben={k.ohneOben || k.nurGruppen || k.nurFelder || tabs(z()) ? undefined : a.kartenOben} seite={k.nurGruppen || k.nurFelder || tabs(z()) ? undefined : a.kartenSeite} einschub={tabs(z()) ? a.fensterEinschub ?? a.kartenEinschub : a.kartenEinschub}
         abschnitte={k.abschnitte} angabenReiter={k.nurGruppen || k.nurFelder ? undefined : a.fensterReiter} reiterGewaehlt={fensterReiterWahl()[k.objekt] ?? null} onReiterGewaehlt={(t) => setFensterReiterWahl({ ...fensterReiterWahl(), [k.objekt]: t })} feldKontext={a.kartenFeldKontext} reiter={k.nurGruppen || k.nurFelder ? undefined : a.kartenReiter} nurGruppen={k.nurGruppen} nurFelder={k.nurFelder} blaettern={mitBlaettern ? blaettern() : undefined} verborgen={k.verborgen} ohneKi={ohneKi} />}</Show>;
     if (k.schwebend) {
       // solange das Fenster offen ist, gehören hineingezogene Dateien (Drag & Drop) zum Eintrag im Fenster
@@ -730,7 +730,7 @@ const lvRechtsReiter = (lv: () => Zeile | undefined): KartenReiter[] => [
     version={lebende('version').find((v) => v.werte.projekt === l().werte.projekt && v.werte.bereich === 'bauzeitenplan' && v.werte.gueltig)?.id} />}</Show> }];
 /** Felder der Details rechts im LV (wie bisher) */
 const LV_DETAILS_FELDER = ['kurztext', 'menge', 'einheit', 'ep', 'art', 'kostengruppe', 'langtext'];
-export const karteVon = (objekt: string) => ({ zusatz: kartenZusatz(objekt), oben: ANPASSUNG[objekt]?.kartenOben, einschub: ANPASSUNG[objekt]?.kartenEinschub, reiter: ANPASSUNG[objekt]?.kartenReiter, feldKontext: ANPASSUNG[objekt]?.kartenFeldKontext });
+export const karteVon = (objekt: string) => ({ zusatz: kartenZusatz(objekt), oben: ANPASSUNG[objekt]?.kartenOben, seite: ANPASSUNG[objekt]?.kartenSeite, einschub: ANPASSUNG[objekt]?.kartenEinschub, reiter: ANPASSUNG[objekt]?.kartenReiter, feldKontext: ANPASSUNG[objekt]?.kartenFeldKontext });
 
 export function sichtbar(a: Ansicht): boolean {
   if (a.bereich && !darfBereich(a.bereich)) return false;

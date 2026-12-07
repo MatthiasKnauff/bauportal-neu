@@ -13,7 +13,7 @@ const snap = async () => (await (await a.request.get(B + '/api/schnappschuss')).
 const f01 = () => snap().then((S) => S.tuer.find((x) => !x.geloescht && x.werte.nr === 'F01'));
 await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'tuer', art: 'aendern', objektId: (await f01()).id, werte: { b: 1230, h: 1480 } }] } });
 await a.locator('.platz-mitte tbody tr', { hasText: 'F01' }).first().locator('td').nth(2).click(); await a.waitForTimeout(500);
-const fb = a.locator('.platz-rechts .fensterbau');
+const fb = a.locator('.platz-rechts .fensterbau'); const ans = a.locator('.platz-rechts .fb-ergebnis');   // Ansicht neben den Angaben (Entscheidung 07.12.2026)
 ok(await fb.count() === 1, 'Karte des Fensters: Abschnitt „Ansicht und Teilung“');
 // Wunsch 07.12.2026: nur die zur Art passenden Angaben – beim Fenster keine Zarge, kein Türblatt, kein Schloss; Bauart nur Fenster-Bauarten
 { const k = a.locator('.platz-rechts'), lab = async (t) => k.locator('label', { hasText: new RegExp(`^${t}`) }).count();
@@ -25,9 +25,9 @@ ok(await fb.count() === 1, 'Karte des Fensters: Abschnitt „Ansicht und Teilung
 await fb.getByRole('button', { name: 'Teilung mit Oberlicht' }).click(); await a.waitForTimeout(400);
 let au = JSON.parse((await f01()).werte.aufbau);
 ok(au.feld.t === 'h' && au.feld.teile[0].k.art === 'k', 'Vorlage „mit Oberlicht“: Kipp oben, darunter Dreh-Kipp');
-ok(await fb.locator('.fb-ansicht .fb-feld').count() === 2 && await fb.locator('.fb-ansicht .fb-pfosten').count() === 1, 'Ansicht: zwei Felder, ein Kämpfer');
+ok(await ans.locator('.fb-ansicht .fb-feld').count() === 2 && await ans.locator('.fb-ansicht .fb-pfosten').count() === 1, 'Ansicht: zwei Felder, ein Kämpfer');
 // unteres Feld anklicken → Öffnungsart, dann senkrecht teilen
-await fb.locator('.fb-ansicht .fb-feld').nth(1).click(); await a.waitForTimeout(200);
+await ans.locator('.fb-ansicht .fb-feld').nth(1).click(); await a.waitForTimeout(200);
 ok(/Feld 2/.test(await fb.locator('.fb-feldkarte').innerText()), 'Feld 2 gewählt');
 await fb.getByRole('radio', { name: 'Dreh, Band rechts' }).click(); await a.waitForTimeout(300);
 await fb.getByRole('button', { name: 'Senkrecht teilen' }).click(); await a.waitForTimeout(300);
@@ -36,13 +36,13 @@ ok(au.feld.teile[1].k.t === 'v' && au.feld.teile[1].k.teile[0].k.art === 'd_r', 
 await fb.getByRole('button', { name: 'Stulp (ohne Pfosten)' }).count().then(async (n) => { ok(n === 0, 'neben Festverglasung kein Stulp'); });
 // Sprossen ins gewählte Feld, Paneel ins neue Feld
 await fb.getByRole('radio', { name: 'Kreuz' }).click(); await a.waitForTimeout(300);
-await fb.locator('.fb-ansicht .fb-feld').nth(2).click(); await a.waitForTimeout(200); await fb.getByRole('radio', { name: 'Paneel' }).click(); await a.waitForTimeout(300);
+await ans.locator('.fb-ansicht .fb-feld').nth(2).click(); await a.waitForTimeout(200); await fb.getByRole('radio', { name: 'Paneel' }).click(); await a.waitForTimeout(300);
 au = JSON.parse((await f01()).werte.aufbau);
 ok(au.feld.teile[1].k.teile[0].k.sprossen === '1x1' && au.feld.teile[1].k.teile[1].k.fuell === 'paneel', 'Sprossen und Paneel je Feld');
 // Kämpfer ziehen: Oberlicht wird höher
 const vorher = au.feld.teile[0].g;
-await fb.locator('.fb-ansicht .fb-pfosten').first().evaluate((e) => e.scrollIntoView({ block: 'center' })); await a.waitForTimeout(200);
-const k = await fb.locator('.fb-ansicht .fb-pfosten').first().boundingBox();
+await ans.locator('.fb-ansicht .fb-pfosten').first().evaluate((e) => e.scrollIntoView({ block: 'center' })); await a.waitForTimeout(200);
+const k = await ans.locator('.fb-ansicht .fb-pfosten').first().boundingBox();
 await a.mouse.move(k.x + k.width / 2, k.y + k.height / 2); await a.mouse.down(); await a.mouse.move(k.x + k.width / 2, k.y + k.height / 2 + 30, { steps: 5 }); await a.mouse.up(); await a.waitForTimeout(400);
 au = JSON.parse((await f01()).werte.aufbau);
 ok(au.feld.teile[0].g > vorher + 50, `Kämpfer gezogen: Oberlicht ${Math.round(vorher)} → ${Math.round(au.feld.teile[0].g)} mm`);
@@ -65,13 +65,14 @@ const pos = S.lv_position.filter((x) => !x.geloescht && String(x.werte.skizze ??
 ok(pos.length >= 1 && /Ausführung nach Ansicht/.test(pos[0].werte.langtext), 'LV-Position mit Ansicht und „Ausführung nach Ansicht“');
 ok(S.lv_position.some((x) => !x.geloescht && /Fensterbank innen gemäß Vorbemerkung/.test(String(x.werte.kurztext)) && Number(x.werte.menge) === 1.28 && x.werte.einheit === 'm'), 'LV: Fensterbank innen 1,28 m (1230 + 50 mm)');
 ok(S.lv_position.some((x) => !x.geloescht && /Rohbaumaße \(Maueröffnung\)/.test(String(x.werte.langtext ?? ''))), 'Rohbaumaße einmal in der Systembeschreibung');
-// eigenes Fenster (Wunsch 07.12.2026): breit genug → Ansicht links, Feld rechts; Maße der Kette direkt eintippen
+// eigenes Fenster (Entscheidung 07.12.2026): ab 900 px Ansicht links stehend, alle Angaben rechts; Maße der Kette direkt eintippen
 { const id = (await f01()).id; const w = await a.context().newPage(); w.on('pageerror', (e) => fehler.push(e.message)); await w.setViewportSize({ width: 1400, height: 1000 });
-  await w.goto(`${B}/?karte=tuer:${id}`); const fb2 = w.locator('.fensterbau'); await fb2.waitFor(); await w.waitForTimeout(500);
-  ok(await fb2.locator('.fb-haupt').evaluate((e) => getComputedStyle(e).display) === 'grid', 'eigenes Fenster: zwei Spalten');
-  const zahl = fb2.locator('text.fb-masszahl', { hasText: /^1\.230/ }); ok(await zahl.count() === 1, 'Breite 1.230 in der Kette anklickbar');
-  await zahl.click(); const ein = fb2.locator('.fb-masseingabe'); await ein.waitFor(); await ein.fill('1250'); await ein.press('Enter'); await w.waitForTimeout(500);
-  ok(Number((await f01()).werte.b) === 1250 && await fb2.locator('text.fb-masszahl', { hasText: /^1\.250/ }).count() === 1, 'Breite in der Kette geändert: 1.250');
+  await w.goto(`${B}/?karte=tuer:${id}`); const fb2 = w.locator('.fensterbau'), an2 = w.locator('.fb-ergebnis'); await fb2.waitFor(); await w.waitForTimeout(500);
+  ok(await w.locator('.karte-mit-seite').evaluate((e) => getComputedStyle(e).display) === 'grid' && await w.locator('.karte-seite').evaluate((e) => getComputedStyle(e).position) === 'sticky', 'eigenes Fenster: Ansicht links (stehend), Angaben rechts');
+  ok(await w.locator('details.feldgruppe[data-gruppe="Ausführung"]').evaluate((e) => !e.open), 'Ausführung anfangs zugeklappt');
+  const zahl = an2.locator('text.fb-masszahl', { hasText: /^1\.230/ }); ok(await zahl.count() === 1, 'Breite 1.230 in der Kette anklickbar');
+  await zahl.click(); const ein = an2.locator('.fb-masseingabe'); await ein.waitFor(); await ein.fill('1250'); await ein.press('Enter'); await w.waitForTimeout(500);
+  ok(Number((await f01()).werte.b) === 1250 && await an2.locator('text.fb-masszahl', { hasText: /^1\.250/ }).count() === 1, 'Breite in der Kette geändert: 1.250');
   // Rückgängig im eigenen Fenster (Wunsch 07.12.2026): Knopf „Zurück“ und Strg+Z
   await w.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Zurück' }).click(); await w.waitForTimeout(500);
   ok(Number((await f01()).werte.b) === 1230, 'eigenes Fenster: „Zurück“ nimmt die Breite zurück');
@@ -80,10 +81,10 @@ ok(S.lv_position.some((x) => !x.geloescht && /Rohbaumaße \(Maueröffnung\)/.tes
   ok((await f01()).werte.aufbau !== vorher, 'Öffnungsart geändert'); await w.locator('.karte-kopf').first().click(); await w.keyboard.press('Control+z'); await w.waitForTimeout(500);
   ok((await f01()).werte.aufbau === vorher, 'eigenes Fenster: Strg+Z nimmt die Öffnungsart zurück');
   await w.screenshot({ path: '/tmp/pruef/fensterbau-fenster.png' }); await w.close(); }
-// gelöstes Detailfenster (Wunsch 07.12.2026): geht breit genug auf – Ansicht und Felder nebeneinander
+// gelöstes Detailfenster: unter 900 px stehen Ansicht und Angaben übereinander (Entscheidung 07.12.2026)
 await a.getByRole('button', { name: 'Als bewegliches Fenster lösen' }).first().click(); await a.waitForTimeout(600);
-{ const sf = a.locator('.schwebefenster .fb-haupt'); await sf.waitFor();
-  ok(await sf.evaluate((e) => getComputedStyle(e).display) === 'grid', 'gelöstes Detailfenster: zwei Spalten');
+{ const sf = a.locator('.schwebefenster .karte-mit-seite'); await sf.waitFor();
+  ok(await sf.evaluate((e) => getComputedStyle(e).display) === 'flex', 'gelöstes Detailfenster (unter 900 px): Ansicht über den Angaben');
   await a.getByRole('button', { name: 'Wieder rechts andocken' }).first().click(); await a.waitForTimeout(400); }
 await a.screenshot({ path: '/tmp/pruef/fensterbau.png' });
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));

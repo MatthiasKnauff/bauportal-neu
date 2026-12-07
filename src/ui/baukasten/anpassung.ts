@@ -40,6 +40,7 @@ export interface Anpassung {
   nachNeu?: (id: string) => void;
   /** Über den Angaben der Karte (z. B. Anrufen, E-Mail, Route) und nach einer Gruppe eingeschoben (z. B. weitere Kontaktwege nach „Kontakt“). */
   kartenOben?: (z: Zeile) => JSX.Element;
+  kartenSeite?: (z: Zeile) => JSX.Element;   // Ergebnis neben den Angaben (z. B. Ansicht des Fensters), im breiten Fenster links und stehend
   /** Kacheln statt Tabelle als erste Form (z. B. Fotos als Vorschaubilder) und ihre Mindestbreite in px. */
   kachelnZuerst?: boolean; kachelBreite?: number;
   kartenEinschub?: Record<string, (z: Zeile) => JSX.Element>;

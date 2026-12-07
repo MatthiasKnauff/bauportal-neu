@@ -245,7 +245,7 @@ export function Rahmen(p: {
             <div class="platz-rechts">{rechtsInhalt()}</div>
           </Show>
           <Show when={rechtsFrei() && !schmal()}>
-            {/* gelöst mindestens 660 px breit (Wunsch 07.12.2026): Karten mit zwei Spalten (z. B. Fensterbau) stehen so gleich nebeneinander; an der Ecke gezogen gilt die eigene Größe */}
+            {/* gelöst mindestens 660 px breit (Wunsch 07.12.2026): die Felder einer Karte haben Platz; ab 900 px (an der Ecke gezogen) steht ein Ergebnis wie die Fensteransicht links daneben */}
             <Schwebefenster titel={p.detailsTitel ?? 'Details'} kopfAusInhalt schluessel="details" breite={Math.max(rechtsBreite(), 660)} hoehe={560} onZu={() => setRechtsFrei(false)}>
               <div class="details-frei">{rechtsInhalt()}</div>
             </Schwebefenster>

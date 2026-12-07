@@ -68,6 +68,8 @@ export function Detailkarte(p: {
   symbole?: Partial<Record<'schliessen' | 'zuklappen' | 'fenster', string>>;
   verborgen?: string[];                    // Felder, die der Zusammenhang schon festlegt (Projekt, Version)
   oben?: (z: Zeile) => JSX.Element;        // über den Angaben (z. B. Anrufen, E-Mail, Route beim Kontakt)
+  /** Ergebnis neben den Angaben (z. B. Ansicht des Fensters): im breiten Fenster links und beim Rollen stehend, die Gruppen rechts; schmaler darüber (Entscheidung 07.12.2026) */
+  seite?: (z: Zeile) => JSX.Element;
   einschub?: Record<string, (z: Zeile) => JSX.Element>;
   feldKontext?: Record<string, (z: Zeile, e: MouseEvent, el: HTMLTextAreaElement) => void>;   // eigenes Kontextmenü an einem langen Text (Feldname)   // nach dieser Gruppe (Titel) oder diesem Feld (Name), über die ganze Breite (z. B. weitere Nummern unter Telefon/Mobil)
   blaettern?: { nr: number; anzahl: number; onSchritt: (schritt: -1 | 1) => void };   // „3 von 42“ mit ‹ › durch die gezeigten Einträge
@@ -164,6 +166,9 @@ export function Detailkarte(p: {
     }
     return g.felder.filter((f) => !leerWert(p.zeile.werte[f.name]) && f.art !== 'ja_nein' && f.art !== 'langtext').slice(0, 2).map((f) => anzeige(f, p.zeile.werte[f.name] as Wert)).filter(Boolean).join(' · ').slice(0, 60);
   };
+  // eingeklappte Gruppen (modell.eingeklappt): aufgeklappt bleibt aufgeklappt – je Objektart gemerkt
+  const gruppenSchluessel = (t: string) => `bp.klapp.${p.modell.name}:${t}`;
+  const gruppeOffen = (t: string) => { try { return localStorage.getItem(gruppenSchluessel(t)) === '1'; } catch { return false; } };
   const klappSchluessel = (t: string) => `bp.klapp.${p.abschnitte!.schluessel}:${t}`;
   const offen = (t: string, i: number) => { try { const v = localStorage.getItem(klappSchluessel(t)); return v == null ? i === 0 : v === '1'; } catch { return i === 0; } };
   // nach Titel gezeichnet, die Felder als Teile des Modells: eine Änderung zeichnet nichts neu (Fokus und offene Abschnitte bleiben)
@@ -178,15 +183,15 @@ export function Detailkarte(p: {
   const angaben = () => <>
     {p.oben?.(p.zeile)}
     {/* die Gruppen in einem Kasten: im breiten Fenster zwei Spalten, die Felder wachsen nicht endlos mit (Wunsch 07.12.2026, stil.css .karte-gruppen) */}
-    <Show when={!p.abschnitte}><div class="karte-gruppen"><For each={gruppenTitel()}>{(titel) => {
+    <Show when={!p.abschnitte}><div classList={{ 'karte-mit-seite': !!p.seite }}><Show when={p.seite}><div class="karte-seite">{p.seite!(p.zeile)}</div></Show><div class="karte-gruppen"><For each={gruppenTitel()}>{(titel) => {
       const g = { titel, get felder() { return gruppenListe().find((x) => x.titel === titel)?.felder ?? []; } };
       const felder = () => <For each={g.felder}>{(f) => feldZeile(f)}</For>;
       return <>{p.modell.eingeklappt?.includes(g.titel) && !p.gruppenAlsKarten
-        ? <details class="feldgruppe" data-gruppe={g.titel} open={p.gruppe === g.titel || undefined}><summary>{g.titel}</summary><div class="feldgruppe-inhalt">{felder()}</div></details>
+        ? <details class="feldgruppe" data-gruppe={g.titel} open={p.gruppe === g.titel || untrack(() => gruppeOffen(g.titel)) || undefined} onToggle={(e) => { try { localStorage.setItem(gruppenSchluessel(g.titel), e.currentTarget.open ? '1' : '0'); } catch { /* ohne Speicher */ } }}><summary>{g.titel}</summary><div class="feldgruppe-inhalt">{felder()}</div></details>
         : p.gruppenAlsKarten
           ? <Kartenrahmen label={g.titel || p.modell.titel} titel={g.titel === p.modell.titel || !g.titel ? p.kopfTitel?.(p.zeile) || p.modell.titel : g.titel}><fieldset data-gruppe={g.titel}>{felder()}</fieldset>{p.einschub?.[g.titel]?.(p.zeile)}</Kartenrahmen>
           : <fieldset data-gruppe={g.titel}><Show when={g.titel}><legend>{g.titel === p.modell.titel ? artTitelVon(p.modell, p.zeile.werte) : g.titel}</legend></Show>{felder()}</fieldset>}{p.gruppenAlsKarten ? null : p.einschub?.[g.titel]?.(p.zeile)}</>;
-    }}</For></div></Show>
+    }}</For></div></div></Show>
     <Show when={p.abschnitte}>{abschnitte()}</Show>
     {p.zusatz?.(p.zeile)}
     {/* Felder „nur lesen“ (z. B. Angelegt von) als schlichter Vermerk, kein Eingabefeld (05.12.2026) */}
