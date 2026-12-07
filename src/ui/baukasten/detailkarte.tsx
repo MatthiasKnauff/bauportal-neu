@@ -11,7 +11,7 @@ import { feldtext } from '../../kern/druck';
 import { aehnlicheEintraege } from '../../kern/aehnlich';
 import { karteOeffnen } from '../unterbau/kartendialog';
 import { geerbt, wirksam } from '../../kern/erben';
-import { darf, modell, neueKennung } from '../unterbau/api';
+import { darf, modell, neueKennung, rufOhneUhr } from '../unterbau/api';
 import { Dialog, VerwerfenFrage } from './dialog';
 import { FeldEingabe, anzeige } from './feld';
 import { hinweis } from '../unterbau/meldungen';
@@ -33,10 +33,26 @@ export function gruppen(m: ObjektModell, werte: Werte, verborgen: string[] = [])
 export function feldAendern(m: ObjektModell, z: Zeile, f: Feld, w: Wert, herkunft?: string): string | undefined {
   try {
     const sauber = pruefeWerte(m, { [f.name]: w }, false);
-    if (sauber[f.name] !== z.werte[f.name]) ausfuehren({ objekt: m.name, art: 'aendern', objektId: z.id, werte: sauber, ...(herkunft ? { herkunft } : {}) }, `${f.titel} von „${objektname(m, z.werte)}“ ändern`);
+    if (sauber[f.name] !== z.werte[f.name]) { ausfuehren({ objekt: m.name, art: 'aendern', objektId: z.id, werte: sauber, ...(herkunft ? { herkunft } : {}) }, `${f.titel} von „${objektname(m, z.werte)}“ ändern`); plzErgaenzen(m, z.id, f.name); }
     return undefined;
   } catch (e) {
     if (e instanceof Eingabefehler) return e.felder[f.name]; throw e;
+  }
+}
+
+/** Stellschraube plzAus (Wunsch 07.12.2026): nach Straße oder Ort die leere PLZ ergänzen, wenn sie sich eindeutig ergibt – im Hintergrund,
+ *  ein Befehl mit der Herkunft „aus dem Netz“ (rückgängig wie jede Änderung); nicht eindeutig oder nicht gefunden: bleibt leer. */
+function plzErgaenzen(m: ObjektModell, id: string, geaendert: string): void {
+  for (const g of m.felder) {
+    if (!g.plzAus?.includes(geaendert)) continue;
+    const w = () => sicht[m.name]?.[id]?.werte ?? {};
+    const [st, o] = g.plzAus.map((n) => String(w()[n] ?? '').trim());
+    if (String(w()[g.name] ?? '') || !st || !o) continue;
+    void rufOhneUhr<{ plz: string }>('/api/plz', { strasse: st, ort: o }).then(({ plz }) => {
+      const z = sicht[m.name]?.[id];
+      if (!plz || !z || String(z.werte[g.name] ?? '') || String(z.werte[g.plzAus![0]] ?? '').trim() !== st || String(z.werte[g.plzAus![1]] ?? '').trim() !== o) return;
+      ausfuehren({ objekt: m.name, art: 'aendern', objektId: id, werte: { [g.name]: plz }, herkunft: 'netz' }, `PLZ von „${objektname(m, z.werte)}“ ergänzt`);
+    }).catch(() => { /* Kartendienst nicht erreichbar: die PLZ bleibt leer, wie ohne Ergänzung */ });
   }
 }
 

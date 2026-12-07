@@ -38,7 +38,7 @@ export const kontakt: ObjektModell = {
     { name: 'email', titel: 'E-Mail', art: 'email', inListe: true, breite: 230, gruppe: 'Erreichbarkeit' },
     { name: 'web', spalte: true, titel: 'Internet', art: 'text', gruppe: 'Erreichbarkeit' },
     { name: 'strasse', spalte: true, titel: 'Straße, Nr.', art: 'text', gruppe: 'Anschrift' },
-    { name: 'plz', spalte: true, titel: 'PLZ', art: 'text', gruppe: 'Anschrift' },
+    { name: 'plz', spalte: true, titel: 'PLZ', art: 'text', gruppe: 'Anschrift', plzAus: ['strasse', 'ort'] },
     { name: 'ort', titel: 'Ort', art: 'text', vorschlagen: true, inListe: true, breite: 150, gruppe: 'Anschrift', umkreis: 'plz' },
     { name: 'stichworte', spalte: true, titel: 'Stichwörter', art: 'schlagworte', gruppe: 'Einordnung' },   // was die Firma kann – zum Finden
     { name: 'tags', spalte: true, titel: 'Tags', art: 'schlagworte', gruppe: 'Einordnung' },                                        // eure Einschätzung (z. B. Stammfirma)
@@ -77,7 +77,7 @@ export const kontaktweg: ObjektModell = {
     { name: 'telefon', kartenBreite: 3, titel: 'Telefon', art: 'telefon', wenn: { art: ['person'] } },
     { name: 'email', kartenBreite: 3, titel: 'E-Mail (leer = die der Firma)', art: 'email', wenn: { art: ['person'] } },
     { name: 'strasse', kartenBreite: 3, titel: 'Straße, Nr.', art: 'text', wenn: { art: ['anschrift'] } },
-    { name: 'plz', kartenBreite: 1, titel: 'PLZ', art: 'text', wenn: { art: ['anschrift'] } },
+    { name: 'plz', kartenBreite: 1, titel: 'PLZ', art: 'text', wenn: { art: ['anschrift'] }, plzAus: ['strasse', 'ort'] },
     { name: 'ort', kartenBreite: 2, titel: 'Ort', art: 'text', vorschlagen: true, wenn: { art: ['anschrift'] } },
     { name: 'reihe', titel: 'Reihenfolge', art: 'zahl', verborgen: true },
   ],

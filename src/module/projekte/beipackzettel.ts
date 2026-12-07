@@ -41,7 +41,7 @@ export const projekt: ObjektModell = {
       ['bauleitung', 'Bauleiter:in (nach Landesbauordnung)'], ['nw_waerme', 'Wärmeschutz- / Energienachweis (GModG)'], ['nw_schall', 'Schallschutznachweis'], ['nw_brand', 'Brandschutznachweis']] as const)
       .map(([name, titel]) => ({ name, titel, art: 'verweis' as const, ziel: 'kontakt', neuAnlegen: {}, gruppe: 'Beteiligte' })),
     { name: 'strasse', spalte: true, titel: 'Straße und Hausnummer', art: 'text', gruppe: 'Baustelle' },
-    { name: 'plz', spalte: true, titel: 'PLZ', art: 'text', kartenBreite: 2, gruppe: 'Baustelle' },
+    { name: 'plz', spalte: true, titel: 'PLZ', art: 'text', kartenBreite: 2, gruppe: 'Baustelle', plzAus: ['strasse', 'ort'] },
     { name: 'ort', titel: 'Ort', art: 'text', inListe: true, breite: 150, kartenBreite: 4, gruppe: 'Baustelle' },
     // Grundstück: „Aus dem Kataster holen“ (ALKIS und Geländemodell von Geobasis NRW) oder von Hand
     { name: 'gemarkung', spalte: true, titel: 'Gemarkung', art: 'text', kartenBreite: 2, gruppe: 'Grundstück' },

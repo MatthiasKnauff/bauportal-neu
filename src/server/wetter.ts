@@ -89,6 +89,19 @@ export async function netzVorschlaege(name: string, ort: string): Promise<NetzVo
     .filter((v, i, l) => l.findIndex((w) => w.name === v.name && w.strasse === v.strasse) === i);
 }
 
+/** PLZ zu Straße und Ort (Wunsch 07.12.2026: „bei Eindeutigkeit wird PLZ ergänzt“) – nur wenn alle Treffer dieselbe PLZ haben, sonst leer.
+ *  Hinaus geht nur Straße und Ort, kein Name; einmal je Anschrift gefragt, dann gemerkt. */
+const plzGemerkt = new Map<string, string>();
+export async function plzSuchen(strasse: string, ort: string): Promise<string> {
+  const k = `${strasse}|${ort}`.toLowerCase();
+  if (plzGemerkt.has(k)) return plzGemerkt.get(k)!;
+  const t = await holen<{ address?: Record<string, string> }[]>(`${geo()}/search?format=jsonv2&limit=10&addressdetails=1&countrycodes=de,at,ch,lu&street=${encodeURIComponent(strasse)}&city=${encodeURIComponent(ort)}`, 'Die Kartensuche (OpenStreetMap)');
+  const plz = new Set(t.map((x) => x.address?.postcode ?? '').filter((x) => /^\d{4,5}$/.test(x)));
+  const r = plz.size === 1 ? [...plz][0]! : '';
+  plzGemerkt.set(k, r);
+  return r;
+}
+
 export function wetterRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
   app.post('/api/kontakt/netz', { preHandler: e.nurAngemeldet }, async (req) => {
     const b = (req.body ?? {}) as { name?: unknown; ort?: unknown };
@@ -97,6 +110,12 @@ export function wetterRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: (
     return { vorschlaege: await netzVorschlaege(name, String(b.ort ?? '').trim().slice(0, 80)) };
   });
 
+  app.post('/api/plz', { preHandler: e.nurAngemeldet }, async (req) => {
+    const b = (req.body ?? {}) as { strasse?: unknown; ort?: unknown };
+    const strasse = String(b.strasse ?? '').trim().slice(0, 120), ort = String(b.ort ?? '').trim().slice(0, 80);
+    if (!strasse || !ort) return { plz: '' };
+    return { plz: await plzSuchen(strasse, ort) };
+  });
   // Bundesland der Baustelle – für die Feiertage im Bauzeitenplan
   app.post('/api/projekt/land', { preHandler: e.nurAngemeldet }, async (req) => {
     const id = String((req.body as { projekt?: string } | undefined)?.projekt ?? '');

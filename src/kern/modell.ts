@@ -45,6 +45,8 @@ export interface Feld {
   eindeutig?: true | { je: string[]; fortlaufend?: number };
   klein?: boolean;         // Text wird in Kleinbuchstaben gespeichert (z. B. Anmeldename)
   nichtKopieren?: boolean; // beim Duplizieren nicht mitgenommen – es gilt die Vorgabe für Neues (z. B. Datum, Erledigt, das abgelegte PDF)
+  /** bei PLZ: [Straße, Ort] – ist die PLZ leer und ergibt sich aus beiden eindeutig (OpenStreetMap), wird sie ergänzt (Wunsch 07.12.2026) */
+  plzAus?: [string, string];
   umkreis?: string;        // bei Ort: das Feld mit der PLZ – dann lässt sich „im Umkreis von 30 km um die Baustelle“ filtern
   grenze?: number;         // höchstens so viele Zeichen (ab Werk Text 300, langer Text 20000) – mehr nur für Daten, die das Programm selbst führt (z. B. Formularfelder eines Vordrucks)
   nurLesen?: boolean;      // steht in der Karte, lässt sich aber nicht ändern (z. B. „Angelegt von“ – wer es angelegt hat, 05.12.2026)
