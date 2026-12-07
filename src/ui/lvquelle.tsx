@@ -15,6 +15,8 @@ import { geltendeVersion } from './projekt';
 import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+/** Warum ein LV nicht mehr geändert wird – nach seinem Stand (Wunsch 07.12.2026: nicht immer „vergeben“) */
+const GESPERRT_WEIL: Record<string, string> = { versendet: 'Das LV ist versandt', angebote: 'Zum LV liegen schon Angebote vor', vergeben: 'Das LV ist vergeben', aufgehoben: 'Die Ausschreibung ist aufgehoben' };
 
 /** Eine Quelle: `teil` – das LV gleicht nur ab, was es von ihr übernommen hat (das Modell geht auf mehrere LVs). */
 /** `bereit`: alles Nötige ist geholt (z. B. die Positionen der Aufbauten aus dem Baukasten) – vorher wird nicht abgeglichen. */
@@ -103,7 +105,7 @@ export const lvName = (lv: Zeile) => [lv.werte.nummer, lv.werte.name].filter(Boo
 /** Ein LV auf den Stand der Quelle bringen (mit `gewaehlt` kommen diese Zeilen dazu) – nur, solange es nicht versandt ist (danach: Nachtrag).
  *  `davor`: Befehle, die im selben Vorgang vorher laufen (z. B. das neue LV anlegen). */
 export function lvAbgleichen(lv: Zeile, q: LvQuelle, gewaehlt?: Set<string>, davor: Vorlage[] = []): boolean {
-  if (String(lv.werte.status ?? 'bearbeitung') !== 'bearbeitung') { hinweis(`Das LV ist ${lv.werte.status === 'versendet' ? 'versandt' : 'vergeben'} – Änderungen nach dem Versand gehen über einen Nachtrag.`, { art: 'fehler' }); return false; }
+  if (String(lv.werte.status ?? 'bearbeitung') !== 'bearbeitung') { hinweis(`${GESPERRT_WEIL[String(lv.werte.status)] ?? 'Das LV ist versandt'} – Änderungen nach dem Versand gehen über einen Nachtrag.`, { art: 'fehler' }); return false; }
   if (q.bereit && !q.bereit()) { hinweis('Die Positionen aus der Positionsdatenbank werden noch geholt – bitte gleich noch einmal.'); return false; }
   const { abgleich: a, befehle: b } = lvAbgleichBefehle(lv, q, gewaehlt);
   if (!b.length && !davor.length) { hinweis(`Das LV ist schon auf dem Stand ${q.titel}.`); return false; }
