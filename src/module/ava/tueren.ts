@@ -16,9 +16,6 @@ const o = (...w: string[]) => [{ wert: '', titel: '–' }, ...w.map((x) => ({ we
 export const TUER_WERTE: Record<string, { wert: string; titel: string }[]> = {
   art: o('Innentür', 'Fenster', 'Fenstertür', 'Nebeneingangstür', 'Haustür', 'Außentür', 'Wohnungseingangstür', 'Funktionstür', 'Brandschutztür', 'Rauchschutztür', 'Schallschutztür', 'Schiebetür', 'Ganzglastür', 'Stahltür', 'Tor'),
   flg: o('1-flg.', '2-flg.', '2-flg. ungleich', 'Schiebetür', 'Pendeltür'), din: o('DIN L', 'DIN R', 'oben'),
-  oeffnung: o('fest', 'festverglast', 'dreh', 'drehkipp', 'kipp', 'schiebe', 'Stulp drehkipp/dreh'),
-  fb_innen: o('gefliest (bauseits)', 'Werkstein', 'Holz', 'keine'), fb_aussen: o('Aluminium', 'gefliest (bauseits)', 'keine (wandbündig)'),
-  rollo: o('nein', 'ja', 'ja, mit Handkurbel (2. Rettungsweg)'),
   brand: o('T30', 'T30-RS', 'T90', 'T90-RS', 'RS', 'EI2 30', 'EI2 90', 'G30'), schall: o('27 dB', '32 dB', '37 dB', '42 dB', '47 dB'), rc: o('RC2', 'RC3', 'RC4'), klima: o('I', 'II', 'III'),
   zarge: o('Stahl-Umfassungszarge', 'Stahl-Eckzarge', 'Stahl-Blockzarge', 'Holz-Umfassungszarge', 'Holz-Blockzarge', 'Alu-Rahmen', 'Ganzglas-Beschläge', 'zargenlos (flächenbündig)'),
   blatt: o('Röhrenspan', 'Vollspan', 'Stahl doppelwandig', 'Alu-Rahmen mit Füllung', 'Ganzglas ESG', 'Holz massiv', 'Brandschutzeinlage'),
@@ -35,8 +32,8 @@ export const AUSSTATTUNG: { wert: string; titel: string }[] = [['licht', 'Lichta
 /** Wo die Tür sitzt – gehört nicht zur Ausführung (zwei Türen mit gleicher Ausführung an verschiedenen Orten sind eine Position). */
 const ORT = new Set(['nr', 'geschoss', 'raum', 'raumname', 'zu', 'bem', 'anzahl', 'liste', 'projekt', 'bauteil', 'reihe', 'aufbau', 'zubehoer']);   // Zubehör: eigene Positionen, nicht Teil der Ausführung
 /** Merkmale in der Reihenfolge der LV-Texte. */
-const MERKMALE: [string, string][] = [['art', 'Typ'], ['flg', 'Flügel'], ['din', 'Öffnungsrichtung'], ['oeffnung', 'Öffnungsart'], ['bruestung', 'Brüstungshöhe'],
-  ['fb_innen', 'Innenfensterbank'], ['fb_aussen', 'Außenfensterbank'], ['rollo', 'Rollo'], ['wand', 'Wanddicke'], ['zarge', 'Zarge'], ['blatt', 'Türblatt'],
+const MERKMALE: [string, string][] = [['art', 'Typ'], ['flg', 'Flügel'], ['din', 'Öffnungsrichtung'], ['bruestung', 'Brüstungshöhe'],
+  ['wand', 'Wanddicke'], ['zarge', 'Zarge'], ['blatt', 'Türblatt'],
   ['oberfl', 'Oberfläche'], ['farbe', 'Farbe'], ['glas', 'Verglasung'], ['brand', 'Ausführung'], ['schall', 'Schallschutz'], ['rc', 'Einbruchhemmung'],
   ['klima', 'Klimaklasse'], ['schloss', 'Schloss'], ['beschlag', 'Beschlag']];
 /** Im LV immer mit ja/nein genannt (wie bisher), sonst nur, wenn angehakt. */

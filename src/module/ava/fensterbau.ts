@@ -57,23 +57,20 @@ export function typAusArt(art: unknown): Typ {
   if (a.includes('fenster')) return 'fenster';
   return 'tuer';
 }
-/** Öffnungsart aus den Angaben der Liste (oeffnung, din) – für die Vorgabe eines neuen Aufbaus. */
+/** Öffnungsart aus den Angaben der Liste (Anschlag DIN L/R) – für die Vorgabe eines neuen Aufbaus. */
 function artAus(w: Record<string, unknown>, typ: Typ): Art {
-  const o = String(w.oeffnung ?? '').toLowerCase(), din = String(w.din ?? ''), r = din === 'DIN R';
+  const din = String(w.din ?? ''), r = din === 'DIN R';
   if (typ === 'tuer') return r ? 'tuer_r' : 'tuer_l';
   if (typ === 'hst') return 'hs_r';
   if (typ === 'schiebe') return 's_r';
-  if (o.startsWith('fest')) return 'fest';
-  if (o === 'kipp') return 'k';
-  if (o === 'dreh') return r ? 'd_r' : 'd_l';
   return r ? 'dk_r' : 'dk_l';
 }
 
-/** Der Aufbau einer Zeile der Fenster- & Türliste: gespeichert (Feld „aufbau“) oder aus Art, Flügel und Öffnung vorgeschlagen. */
+/** Der Aufbau einer Zeile der Fenster- & Türliste: gespeichert (Feld „aufbau“) oder aus Art, Flügel und Anschlag vorgeschlagen. */
 export function aufbauVon(w: Record<string, unknown>): Aufbau {
   try { const a = JSON.parse(String(w.aufbau ?? '')) as Aufbau; if (a && a.feld && a.typ && a.form) return a; } catch { /* noch keiner gebaut */ }
   const typ = typAusArt(w.art), art = artAus(w, typ), flg = String(w.flg ?? '');
-  const zwei = flg.startsWith('2-flg') || String(w.oeffnung ?? '').toLowerCase().startsWith('stulp');
+  const zwei = flg.startsWith('2-flg');
   const feld = zwei ? (typ === 'tuer' ? T('v', [[1, B('tuer_l')], [1, B('tuer_r')]], true) : T('v', [[1, B('d_l')], [1, B('dk_r')]], true)) : B(art);
   return { typ, form: 'rechteck', feld };
 }

@@ -8,7 +8,7 @@ const vorlage = (k: string, typ: Aufbau['typ'] = 'fenster', h = 1480): Aufbau =>
 
 test('Fensterbau: Vorschlag aus der Liste, Vorlagen und Kurztext', () => {
   assert.equal(inMm('1,23'), 1230); assert.equal(inMm(1480), 1480); assert.equal(inMm(''), 0);
-  assert.equal(teilungText(aufbauVon({ art: 'Fenster', oeffnung: 'drehkipp', din: 'DIN R' }).feld), 'DK r');
+  assert.equal(teilungText(aufbauVon({ art: 'Fenster', din: 'DIN R' }).feld), 'DK r');
   assert.equal(teilungText(aufbauVon({ art: 'Fenster', flg: '2-flg.' }).feld), 'Stulp: D l | DK r');
   assert.equal(aufbauVon({ art: 'Haustür', din: 'DIN L' }).typ, 'tuer');
   assert.equal(teilungText(vorlage('stulp4').feld), '(Stulp: D l | DK r) / (F | F)');

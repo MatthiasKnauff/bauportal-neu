@@ -3,6 +3,8 @@
 // (ℹ: bitte ansehen, etwa fehlende Öffnungsrichtung). Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 import type { Werte } from '../../kern/modell';
 import { TUER_WERTE } from './tueren';
+import { aufbauVon, blaetter } from './fensterbau';
+import { zubehoerDesFensters } from './fensterzubehoer';
 
 export interface Befund { stufe: 'warnung' | 'hinweis'; text: string }
 
@@ -16,7 +18,9 @@ export function tuerPruefen(t: Werte, alle: Werte[]): Befund[] {
   const s = (n: string) => String(t[n] ?? '').trim();
   const art = s('art').toLowerCase(), text = `${s('art')} ${s('bem')}`.toLowerCase(), hat = new Set(s('ausstattung').split(',').filter(Boolean));
   const fenster = /fenster/.test(art) && !/fenstert(ü|ue)r/.test(art), tuer = !fenster && (/t(ü|ue)r|tor/.test(art) || (!art && meter(t.bruestung) === null));
-  const b = meter(t.b), h = meter(t.h), br = meter(t.bruestung), rettung = /rettungsweg/.test(text) || /handkurbel/i.test(s('rollo'));
+  const b = meter(t.b), h = meter(t.h), br = meter(t.bruestung), rettung = /rettungsweg/.test(text);
+  // Öffnung und Zubehör aus dem Fensterbau (06.12.2026) – die Spalten Öffnungsart, Fensterbänke, Rollo gibt es nicht mehr
+  const zub = zubehoerDesFensters(t), alleFest = !!t.aufbau && blaetter(aufbauVon(t).feld).every((x) => x.art === 'fest');
   if (!s('nr')) w('Nr. fehlt'); else if (alle.filter((x) => String(x.nr ?? '').trim() === s('nr')).length > 1) w(`Nr. ${s('nr')} kommt mehrfach vor`);
   if (!s('art')) i('Art fehlt (Fenster, Innentür …)');
   else if (/^[\d.,\s]+$/.test(s('art'))) w(`Art „${s('art')}“ ist eine Zahl – verrutschte Spalte?`);
@@ -38,16 +42,14 @@ export function tuerPruefen(t: Werte, alle: Werte[]): Befund[] {
     if (b !== null && h !== null && (b < 0.9 || h < 1.2)) w(`2. Rettungsweg: ${m2(b)} × ${m2(h)} m – lichte Öffnung mindestens 0,90 × 1,20 m`);
     else if (b !== null && h !== null) i('2. Rettungsweg: lichte Öffnung (nicht Rohbaumaß) mindestens 0,90 × 1,20 m prüfen');
     if (br !== null && br > 1.2) w(`2. Rettungsweg: Brüstung ${m2(br)} m – höchstens 1,20 m`);
-    if (/^ja/i.test(s('rollo')) && !/kurbel|notöffn|notoeffn/i.test(`${s('rollo')} ${s('bem')}`)) w('2. Rettungsweg mit Rollladen: von innen ohne Strom zu öffnen (Handkurbel)?');
-    if (/fest/.test(s('oeffnung'))) w('2. Rettungsweg, aber festverglast');
+    if (zub.rollo !== undefined && !/kurbel|notöffn|notoeffn/i.test(s('bem'))) w('2. Rettungsweg mit Rollladen: von innen ohne Strom zu öffnen (Handkurbel)?');
+    if (alleFest) w('2. Rettungsweg, aber festverglast');
   }
-  const fest = /^fest/.test(s('oeffnung'));
-  if (!fest && (tuer || (fenster && s('oeffnung'))) && !s('din')) i('Öffnungsrichtung (DIN L/R) fehlt');
-  if (fest && /din [lr]/i.test(s('din'))) i('festverglast, aber mit Öffnungsrichtung');
+  if (tuer && !t.aufbau && !s('din')) i('Öffnungsrichtung (DIN L/R) fehlt');   // mit Aufbau steht der Anschlag im Fensterbau
   if (s('brand') && tuer && !hat.has('otsch')) w(`${s('brand')}: Brand-/Rauchschutztür muss selbstschließend sein – Obentürschließer fehlt`);
   if (s('brand') && tuer && hat.has('licht') && !/brandschutz/i.test(s('glas'))) i(`${s('brand')} mit Lichtausschnitt – Brandschutzverglasung angeben`);
   if (tuer && /\bwc\b|dusch|bad\b|umkleide/i.test(s('raumname')) && !hat.has('lueft')) i('WC/Bad/Dusche: Lüftungsöffnung (Überströmung)?');
-  if (tuer && /innent/.test(art) && ((s('rollo') && s('rollo') !== 'nein') || s('fb_innen') || s('fb_aussen'))) i('Innentür mit Rollladen/Fensterbank?');
+  if (tuer && /innent/.test(art) && Object.keys(zub).length) i('Innentür mit Zubehör (Rollladen, Fensterbank …)?');
   for (const [k, v] of Object.entries(t)) if (typeof v === 'string' && /^\?+$/.test(v.trim())) i(`${k}: noch offen („?“)`);
   return aus;
 }

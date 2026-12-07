@@ -213,7 +213,6 @@ export const tuer: ObjektModell = {
     { name: 'h', kurz: 'Höhe', titel: 'Höhe (m oder mm)', art: 'zahl', inListe: true, breite: 80, kartenBreite: 2, gruppe: 'Maße' },
     { name: 'wand', kurz: 'Wand', titel: 'Wanddicke', art: 'zahl', inListe: false, breite: 80, kartenBreite: 2, gruppe: 'Maße' },
     { name: 'bruestung', kurz: 'Brüstung', titel: 'Brüstungshöhe', art: 'zahl', inListe: false, breite: 80, kartenBreite: 2, gruppe: 'Maße' },
-    { ...tw('oeffnung', 'Öffnungsart', 'Fenster', 110, false), kurz: 'Öffnung' }, { ...tw('fb_innen', 'Innenfensterbank', 'Fenster', 120, false), kurz: 'Fensterbank innen' }, { ...tw('fb_aussen', 'Außenfensterbank', 'Fenster', 120, false), kurz: 'Fensterbank außen' }, tw('rollo', 'Rollo', 'Fenster', 90, false),
     tw('zarge', 'Zarge', 'Ausführung', 150), tw('blatt', 'Türblatt', 'Ausführung', 130), { ...tw('oberfl', 'Oberfläche', 'Ausführung', 110), kurz: 'Oberfläche' },
     { name: 'farbe', kurz: 'Farbe/RAL', titel: 'Farbe / RAL', art: 'text', vorschlagen: true, inListe: false, breite: 90, gruppe: 'Ausführung' }, tw('glas', 'Verglasung', 'Ausführung', 110, false),
     { ...tw('brand', 'Brandschutz', 'Anforderungen', 90, true), kurz: 'Brand' }, { ...tw('schall', 'Schallschutz', 'Anforderungen', 90, false), kurz: 'Schall' }, { ...tw('rc', 'Einbruch (RC)', 'Anforderungen', 70, false), kurz: 'RC' }, { ...tw('klima', 'Klimaklasse', 'Anforderungen', 70, false), kurz: 'Klima' },

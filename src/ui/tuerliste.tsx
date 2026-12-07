@@ -60,10 +60,10 @@ export const lvStand = (projekt: string, liste: string): { lv: Zeile; offen: num
 /** Die Reiter über der Tabelle wie bisher (Übersicht, Maße & Fenster, Ausführung, Anforderungen & Beschlag, Alle Spalten). */
 export const TUER_SAETZE = [
   { id: 'uebersicht', titel: 'Übersicht', spalten: ['nr', 'geschoss', 'raum', 'raumname', 'art', 'anzahl', 'flg', 'din', 'b', 'h', 'wand', 'brand', 'schall', 'ausstattung', 'bem'] },
-  { id: 'masse', titel: 'Maße & Fenster', spalten: ['nr', 'geschoss', 'raum', 'typ', 'art', 'anzahl', 'b', 'h', 'wand', 'bruestung', 'oeffnung', 'fb_innen', 'fb_aussen', 'rollo', 'glas'] },
+  { id: 'masse', titel: 'Maße & Fenster', spalten: ['nr', 'geschoss', 'raum', 'typ', 'art', 'anzahl', 'b', 'h', 'wand', 'bruestung', 'glas'] },
   { id: 'ausfuehrung', titel: 'Ausführung', spalten: ['nr', 'geschoss', 'raum', 'art', 'zarge', 'blatt', 'oberfl', 'farbe', 'glas', 'ausstattung'] },
   { id: 'anforderungen', titel: 'Anforderungen & Beschlag', spalten: ['nr', 'geschoss', 'raum', 'art', 'brand', 'schall', 'rc', 'klima', 'schloss', 'beschlag', 'ausstattung'] },
-  { id: 'alle', titel: 'Alle Spalten', spalten: ['nr', 'geschoss', 'raum', 'raumname', 'zu', 'typ', 'anzahl', 'art', 'flg', 'din', 'b', 'h', 'wand', 'bruestung', 'oeffnung', 'fb_innen', 'fb_aussen', 'rollo',
+  { id: 'alle', titel: 'Alle Spalten', spalten: ['nr', 'geschoss', 'raum', 'raumname', 'zu', 'typ', 'anzahl', 'art', 'flg', 'din', 'b', 'h', 'wand', 'bruestung',
     'zarge', 'blatt', 'oberfl', 'farbe', 'glas', 'brand', 'schall', 'rc', 'klima', 'schloss', 'beschlag', 'ausstattung', 'bem'] },
 ];
 const [insLvOffen, setInsLvOffen] = createSignal(false);
