@@ -44,9 +44,10 @@ await g.waitForTimeout(600);
 ok((await g.request.post(`${B}/partner/${s}/vergabe`, { form: { aktion: 'frage', text: 'noch was' }, maxRedirects: 0 })).status() === 303 && !(await S()).aufgabe.some((x) => x.werte.notiz === 'noch was'), 'nach der Freigabe nichts mehr');
 
 // im Bauportal: Knopf „Freigabe Bauherr:in“ in Angebote & Preisspiegel, Fenster mit dem Link und „freigegeben“
-await a.goto(`${B}/#ava/preisspiegel`); await a.reload();
-await a.getByRole('button', { name: 'Freigabe Bauherr:in' }).waitFor({ timeout: 8000 }).catch(() => {});
-if (!(await a.getByRole('button', { name: 'Freigabe Bauherr:in' }).count())) { await a.getByText('Estricharbeiten', { exact: false }).first().click().catch(() => {}); }
+await a.reload(); await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click(); await a.waitForTimeout(600);
+await a.getByRole('tab', { name: 'Angebote & Preisspiegel' }).click(); await a.waitForTimeout(500);
+{ const r = a.locator('.lvt-lv:not(.offen)', { hasText: 'Estricharbeiten' }); if (await r.count()) await r.first().click(); await a.waitForTimeout(500); }
 const knopf = a.getByRole('button', { name: 'Freigabe Bauherr:in' });
 ok(await knopf.count() === 1, 'Knopf „Freigabe Bauherr:in“');
 if (await knopf.count()) { await knopf.click();
@@ -55,10 +56,11 @@ if (await knopf.count()) { await knopf.click();
   await d.getByLabel('oder Name').fill('Karl Mitbauherr'); await a.getByRole('button', { name: 'Link anlegen' }).click(); await a.waitForTimeout(400);
   const f = (await S()).freigabe.find((x) => x.werte.name === 'Karl Mitbauherr');
   ok(f && f.werte.inhalt === 'vergabe' && f.werte.ziel === lv && /Estricharbeiten/.test(f.werte.stand), 'neuer Link: Vergabevorschlag dieses LV');
-  await a.getByRole('button', { name: 'Schließen' }).click(); }
+  await a.getByRole('dialog').getByRole('button', { name: 'Schließen', exact: true }).last().click(); }
 // Sicherheiten und Gewährleistung (08.12.2026): Abnahme eingetragen → Erinnerung zur Begehung drei Monate vor Ende der Verjährung;
 // Bürgschaft eingegangen → Erinnerung zur Rückgabe, fällt weg, sobald sie zurück ist
-{ const r1 = await bef('lv', 'aendern', lv, { abnahme: '2026-06-15', gewaehrleistung_jahre: 5, ma_form: 'buergschaft', ma_eingang: '2026-07-01' });
+{ const ich = (await S()).benutzer.find((x) => x.werte.anmeldename === 'mk' || x.werte.name === 'mk') ?? (await S()).benutzer[0]; await bef('benutzer', 'aendern', ich.id, { email: 'mk@buero.example' });
+  const r1 = await bef('lv', 'aendern', lv, { abnahme: '2026-06-15', gewaehrleistung_jahre: 5, ma_form: 'buergschaft', ma_eingang: '2026-07-01' });
   ok(r1.ok(), 'Abnahme und Bürgschaft am LV eintragen ' + (r1.ok() ? '' : await r1.text()));
   const q = async (was) => (await S()).nachricht.filter((x) => !x.geloescht && x.werte.quelle === `lv|${lv}|${was}` && x.werte.stand === 'wartet');
   const bg = await q('begehung'), ma = await q('ma');

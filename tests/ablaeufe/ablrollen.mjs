@@ -8,7 +8,7 @@ await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('m
 await a.locator('.st-raster').waitFor();
 await zu(a, 'Verwaltung'); await a.getByRole('tab', { name: 'Ablage & Server' }).click();
 const t = a.locator('aside.karte[aria-label="Ablage je Dokumentart"]').locator('table.ablagerollen'); await t.waitFor();
-{ const n = await t.locator('tbody tr').count(); ok(n === 18, 'alle Rollen (mit Kostenermittlungen, Honorar, Eingang): ' + n); }
+{ const n = await t.locator('tbody tr').count(); ok(n === 23, 'alle Rollen (mit Kostenermittlungen, Honorar, Eingang, Fotos, Skizzen): ' + n); }
 ok(/Abschlagsrechnung.*Rechnungsfreigabe \(Ausdruck\)/s.test(await t.locator('tr', { hasText: 'Rechnungsprüfung je Firma' }).innerText()), 'Arten und Ausdrucke je Rolle');
 await a.getByLabel('Ordner für Protokolle').fill('{projekt} 5. Protokolle/Baubesprechungen'); await a.getByLabel('Ordner für Protokolle').press('Tab');
 await a.getByLabel('Protokolle fest').check();

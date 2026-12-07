@@ -155,7 +155,8 @@ async function verarbeiten(db: Db, register: Modulregister, umgebung: string, e:
       if (!lv) return true;
       const was = [lv.nummer, lv.name].filter(Boolean).join(' '), wann = new Date(e.zeit).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Berlin' });
       if (e.frei) {
-        await befehl('lv', 'aendern', String(lv.id), { vergabe_frei_am: e.zeit.slice(0, 10), vergabe_frei_durch: `${e.name} (online, ${wann})` });
+        await befehl('lv', 'aendern', String(lv.id), { vergabe_frei_am: new Date(e.zeit).toLocaleDateString('sv', { timeZone: 'Europe/Berlin' }),   // der Tag hier, nicht der in UTC (kurz nach Mitternacht)
+           vergabe_frei_durch: `${e.name} (online, ${wann})` });
         await todo(`Vergabe freigegeben: ${was}`, `${e.name} hat die Vergabe am ${wann} online freigegeben – jetzt kann beauftragt werden.`);
       } else await todo(`Rückfrage zum Vergabevorschlag ${was} von ${freigabe.name}`, e.text);
       return true;
