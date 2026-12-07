@@ -3,11 +3,11 @@
 # die Fassung des Bauportals desselben Servers. Portainer: Stack partnerportal-test/-prod aus bauportal-neu, Datei partnerportal.yml.
 # Das Partnerportal ist dasselbe Programm wie das Bauportal (Image bauportal-neu), gestartet mit BAUPORTAL_ROLLE=partnerportal:
 # nur die Partnerseiten und der Spiegel – das Bauportal schickt, was freigegeben ist, und holt die Eingänge ab.
-# Image (immer dieselbe Fassung wie das Bauportal desselben Servers) trägt die Pipeline ein; HOST_PORT, VOLUME_NAME und
-# PARTNERPORTAL_SCHLUESSEL kommen aus dem Portainer-Stack. Die Datenbank ist nur für die App erreichbar (kein Port nach außen).
+# Image (immer dieselbe Fassung wie das Bauportal desselben Servers) trägt die Pipeline ein; HOST_PORT und VOLUME_NAME kommen aus dem
+# Portainer-Stack. Verbunden wird im Bauportal (Verwaltung → Partnerportal → Verbinden). Die Datenbank ist nur für die App erreichbar (kein Port nach außen).
 services:
   app:
-    image: ghcr.io/matthiasknauff/bauportal-neu:test-6251364
+    image: ghcr.io/matthiasknauff/bauportal-neu:test-4e0cc72
     container_name: partnerportal-test
     restart: unless-stopped
     depends_on:
@@ -21,7 +21,6 @@ services:
       BAUPORTAL_URL: ${ADRESSE:-https://partnerportal-test.knauff.info}   # eigene Adresse für Anmelde- und Koppel-Links
       TZ: Europe/Berlin
       DATABASE_URL: postgres://partnerportal:${DB_PASSWORT:-partnerportal}@db:5432/partnerportal
-      PARTNERPORTAL_SCHLUESSEL: ${PARTNERPORTAL_SCHLUESSEL:-}   # derselbe wie im Stack des Bauportals, mind. 24 Zeichen
       DRUCKDIENST_URL: http://druckdienst:8000   # PDF-Quittung des Online-Angebots, Terminplan als PDF
       DIENST_SCHLUESSEL: ${DB_PASSWORT:-partnerportal}
     volumes:
@@ -29,7 +28,7 @@ services:
 
   # Druckdienst: macht aus der fertigen Seite das PDF (Chromium ohne Fenster). Nur für die App erreichbar, merkt sich nichts.
   druckdienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-druckdienst:test-6251364
+    image: ghcr.io/matthiasknauff/bauportal-neu-druckdienst:test-4e0cc72
     container_name: partnerportal-test-druckdienst
     restart: unless-stopped
     environment:
