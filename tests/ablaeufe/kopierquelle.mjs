@@ -3,7 +3,11 @@ import { chromium } from 'playwright';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
 const a = await (await br.newContext({ viewport: { width: 1600, height: 900 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
 await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
-await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+await a.locator('.st-raster').waitFor();
+// zwei eigene Positionen (Katalog „Eigene Positionen des Büros“) – für den Katalogbaum unten
+for (const [code, kurz, bereich] of [['E-001', 'Innenputz Q2', 'Putz'], ['E-002', 'Innenputz Q3', 'Putz']])
+  await a.request.post('http://localhost:8000/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'eigene_position', art: 'anlegen', objektId: crypto.randomUUID(), werte: { code, kurz, bereich, einheit: 'm²' } }] } });
+await a.reload(); await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click();
 await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click(); await a.waitForTimeout(300);
 { const r = a.locator('.lvt-lv:not(.offen)', { hasText: 'Maler aus GAEB' }); if (await r.count()) await r.first().click(); await a.waitForTimeout(400); }
@@ -40,9 +44,16 @@ await a.keyboard.press('Control+z'); await a.waitForTimeout(400);
   await a.mouse.up(); await a.waitForTimeout(500); }
 { const t = await a.locator('.lvt-zeile[data-id]').allInnerTexts(), i = t.findIndex((x) => /Decken streichen/.test(x));
   ok(t.length === vorher + 1 && /Wände streichen/.test(t[i + 1] ?? ''), 'gezogen: unter „Decken streichen“ eingefügt'); }
-// Positionsdatenbank
-await kq.locator('.auswahlliste-knopf').first().click(); await a.getByRole('option', { name: /Positionsdatenbank/ }).click();
-ok(await kq.getByRole('searchbox').count() === 1, 'Positionsdatenbank: Suchfeld');
+// ein Katalog als Baum (wie bisher in den Baudaten)
+await kq.locator('.auswahlliste-knopf').first().click(); await a.getByRole('option', { name: /Eigene Positionen/ }).click();
+ok(await kq.getByRole('searchbox').count() === 1 && await kq.locator('.katalogbaum').count() === 1 && /Gliederung/.test(await kq.locator('.kb-kopf').first().innerText()), 'Katalog als Baum (wie bisher): Gliederung, Suchfeld');
+ok(JSON.stringify(await kq.getByRole('radiogroup', { name: 'Neubau oder Altbau' }).getByRole('radio').allInnerTexts()) === '["Alle","Neubau","Altbau"]', 'Alle · Neubau · Altbau');
+{ const gw = kq.locator('.kb-gewerk'); ok(await gw.count() === 1, 'ein Gewerk (Putz)');
+  if (await gw.count()) { await gw.first().click(); await kq.locator('.kb-pos input').first().waitFor({ timeout: 8000 });
+    const pfeil = await gw.first().locator('.klappe').boundingBox(), haken = await kq.locator('.kb-pos input').first().boundingBox();
+    ok(haken.x > pfeil.x + pfeil.width / 2, `Positionen eingerückt hinter die Pfeilspitze (${Math.round(pfeil.x)} → ${Math.round(haken.x)})`);
+    await kq.locator('.kb-pos input').first().check();
+    ok(/1 Position/.test(await kq.locator('.kq-fuss').innerText()), 'angehakt: 1 Position gewählt'); } }
 await a.locator('.platz-rechts').getByRole('tab', { name: 'Details' }).click(); ok(await kq.count() === 0, 'Reiter „Details“ zeigt wieder die Zeile');
 await a.screenshot({ path: '/tmp/pruef/kopierquelle.png' });
 // Reiter rechts wie bisher: Details · Baudaten · Bauteile · Planung; Kontextmenü „Aus dem Gebäudemodell …“ öffnet „Bauteile“

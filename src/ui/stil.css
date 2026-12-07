@@ -2026,6 +2026,21 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .kq-suche { width: 100%; }
 .kq-optionen { display: flex; gap: calc(14 * var(--px)); font-size: calc(13 * var(--px)); color: var(--text-still); }
 .kq-optionen label { display: inline-flex; gap: calc(5 * var(--px)); align-items: center; }
+/* Baudaten im LV als Katalogbaum (wie bisher, 07.12.2026): Gewerke mit Pfeil, Positionen eingerückt hinter der Pfeilspitze */
+.katalogbaum { display: flex; flex-direction: column; gap: calc(6 * var(--px)); min-height: 0; flex: 1; }
+.kb-kopf { display: flex; gap: calc(8 * var(--px)); align-items: center; flex-wrap: wrap; } .kb-kopf .kq-suche { flex: 1 1 calc(200 * var(--px)); }
+.kb-oft { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); align-items: center; }
+.kb-liste { flex: 1; min-height: 0; overflow: auto; border-top: 1px solid var(--rand); }
+.kb-bereich { font-size: calc(11 * var(--px)); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-still); padding: calc(8 * var(--px)) calc(6 * var(--px)) calc(2 * var(--px)); }
+.kb-gewerk { display: flex; align-items: center; gap: calc(6 * var(--px)); padding: calc(6 * var(--px)) calc(6 * var(--px)); border-bottom: 1px solid var(--rand); cursor: pointer; background: var(--still-hell); }
+.kb-gewerk:hover { background: var(--akzent-hell); } .kb-gewerk .kb-text { flex: 1; min-width: 0; }
+.kb-zahl { color: var(--text-still); font-variant-numeric: tabular-nums; font-size: calc(12 * var(--px)); }
+/* Positionen: eingerückt hinter die Pfeilspitze des Gewerks (Pfeil 18 px + Abstand) */
+.kb-pos { display: grid; grid-template-columns: auto minmax(calc(70 * var(--px)), auto) minmax(0, 1fr) calc(40 * var(--px)) calc(70 * var(--px)); gap: calc(6 * var(--px)); align-items: start;
+  padding: calc(5 * var(--px)) calc(6 * var(--px)) calc(5 * var(--px)) calc(6px + var(--tiefe, 0) * 24 * var(--px)); border-bottom: 1px solid var(--rand); cursor: pointer; font-size: calc(13 * var(--px)); }
+.kb-pos:hover { background: var(--still-hell); } .kb-pos.an { background: var(--akzent-hell); }
+.kb-oz { color: var(--text-still); font-variant-numeric: tabular-nums; } .kb-text { display: flex; flex-direction: column; min-width: 0; } .kb-text small { color: var(--text-still); }
+.kb-eh { color: var(--text-still); } .kb-ep { text-align: right; font-variant-numeric: tabular-nums; } .kb-mehr { margin: calc(6 * var(--px)) 0 calc(6 * var(--px)) calc(30 * var(--px)); }
 .kq-liste { flex: 1; min-height: 0; overflow: auto; padding: calc(4 * var(--px)) 0; }
 .kq-zeile { display: flex; align-items: center; gap: calc(5 * var(--px)); padding: calc(4 * var(--px)) calc(6 * var(--px)); border-bottom: 1px solid var(--rand); font-size: calc(13 * var(--px)); cursor: pointer; }
 .kq-zeile:hover { background: var(--still-hell); } .kq-zeile.an { background: var(--akzent-hell); }

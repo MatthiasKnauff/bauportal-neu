@@ -203,11 +203,12 @@ export function angebotHtml(l: Lage, s: string, f: Werte, meldung: string, handy
 export function zeichnenHtml(s: string, t: string, stand: '' | 'leer' | 'genug' | 'danke'): string {
   if (stand === 'danke') return '<main class="angebot"><section class="block"><h3>Danke – Ihre Unterschrift ist beim Büro angekommen.</h3><p>Sie können dieses Fenster schließen.</p></section></main>';
   const m = stand === 'leer' ? '<p class="fehler">Bitte unterschreiben und den Namen eintragen.</p>' : stand === 'genug' ? '<p class="fehler">Heute sind schon genug Dateien angekommen – bitte morgen wieder.</p>' : '';
-  return `<main class="angebot"><section class="block"><h3>Unterschrift zum Online-Angebot</h3>${m}
-    <form method="post" action="/partner/${s}/zeichnen/${t}" class="zeichnen-form"><p class="h">Mit dem Finger unterschreiben:</p>
-    <canvas class="zeichnen" aria-label="Feld zum Unterschreiben"></canvas><input type="hidden" name="bild">
-    <p><label>Name der unterschreibenden Person <input type="text" name="name" required maxlength="120" style="width:100%;box-sizing:border-box;font:inherit;padding:8px;border:1px solid #cfcfc8;border-radius:8px"></label></p>
-    <p class="knoepfe"><button type="button" class="zweit" data-loeschen>Zurücksetzen</button> <button type="submit">Unterschrift schicken</button></p></form></section></main>`;
+  // wie bisher am Handy (07.12.2026): die Zeichenfläche füllt den Bildschirm – quer gehalten noch breiter; Name und Knöpfe darunter
+  return `<form method="post" action="/partner/${s}/zeichnen/${t}" class="zeichnen-form zeichnen-voll">
+    <p class="h"><b>Unterschrift zum Online-Angebot</b> – mit dem Finger auf die Linie. <span class="nur-hoch">Quer gehalten ist mehr Platz.</span></p>${m}
+    <div class="zeichnen-platz"><canvas class="zeichnen" aria-label="Feld zum Unterschreiben"></canvas><i class="zeichnen-linie" aria-hidden="true"></i></div><input type="hidden" name="bild">
+    <div class="zeichnen-unten knoepfe"><input type="text" name="name" required maxlength="120" placeholder="Name der unterschreibenden Person" aria-label="Name der unterschreibenden Person">
+    <button type="button" class="zweit" data-loeschen>Zurücksetzen</button> <button type="submit">Schicken</button></div></form>`;
 }
 
 /** Das einzige Skript der Partnerseiten (mit Nonce): Unterschrift zeichnen und als Bild mitschicken; gewählte oder hineingezogene Dateien nennen. */

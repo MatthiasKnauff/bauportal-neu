@@ -100,6 +100,11 @@ table.lv td{vertical-align:top}table.lv tr.titel{cursor:pointer}table.lv .klapp{
 .angebot .kond label{display:flex;flex-direction:column;gap:3px;font-size:14px}.zwei{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media (max-width:760px){.zwei{grid-template-columns:1fr}}
 .ablage{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:110px;border:2px dashed #b9c9bd;border-radius:10px;background:#f7faf7;text-align:center;padding:12px;color:#555}
 .ablage:focus-within,.ablage.drueber{border-color:#2f6f4f;background:#eef6ef}.ablage input{position:absolute;inset:0;opacity:0;cursor:pointer}.ablage b{color:#1e1e1e}.ablage .gewaehlt{font-size:13px;color:#2f6f4f}
+.zeichnen-voll{position:fixed;inset:0;display:flex;flex-direction:column;gap:8px;padding:calc(8px + env(safe-area-inset-top,0px)) calc(10px + env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) calc(10px + env(safe-area-inset-left,0px));background:#f6f6f3;box-sizing:border-box}
+.zeichnen-voll .h{margin:0;font-size:14px}.zeichnen-platz{flex:1;min-height:140px;position:relative}.zeichnen-voll canvas.zeichnen{position:absolute;inset:0;width:100%;height:100%}
+.zeichnen-linie{position:absolute;left:8%;right:8%;bottom:26%;border-bottom:1px dashed #9aa;pointer-events:none}
+.zeichnen-unten{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.zeichnen-unten input{flex:1 1 180px;font:inherit;padding:10px;border:1px solid #cfcfc8;border-radius:8px}
+@media (orientation:landscape){.nur-hoch{display:none}}
 canvas.zeichnen{display:block;width:100%;height:170px;border:1px solid #cfcfc8;border-radius:10px;background:#fff;touch-action:none}.handyqr{display:flex;gap:12px;align-items:center}.handyqr svg{width:120px;height:120px;flex:none}
 .summe{font-size:16px}</style>${nonce ? `<script nonce="${nonce}">${skript}</script>` : ''}</head><body>${innen}</body></html>`; };
 
