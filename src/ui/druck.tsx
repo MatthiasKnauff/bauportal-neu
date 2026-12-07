@@ -119,6 +119,7 @@ function stellschrauben(a: Ausdruck, m: ObjektModell, stelle: string): { titel: 
     { name: 'kurz', titel: 'Nur Kurztexte (ohne Langtexte)', art: 'ja_nein', stelle: `${b.id}.kurz` }] };
   if (b.art === 'berechnet') { const q = DRUCKQUELLEN[b.quelle]?.papier; return { titel: b.titel, felder: [
     { name: 'titel', titel: 'Überschrift des Abschnitts', art: 'text', stelle: `${b.id}.titel`, vorgabe: b.titel }, zeigen(b.id),
+    ...(DRUCKQUELLEN[b.quelle]?.schalter ?? []).map((s) => ({ name: s.name, titel: s.titel, art: 'ja_nein' as const, stelle: `${b.id}.${s.name}` })),
     ...(q ? [{ name: 'papier', titel: q.titel, art: 'ja_nein' as const, stelle: `${b.id}.papier.aus` }] : [])] }; }
   if (b.art === 'liste' || b.art === 'verzeichnis') return { titel: b.titel, felder: [
     { name: 'titel', titel: 'Überschrift des Abschnitts', art: 'text', stelle: `${b.id}.titel`, vorgabe: b.titel }, zeigen(b.id),
@@ -153,8 +154,8 @@ function objektDaten(a: Ausdruck, m: ObjektModell, objekt: string): Druckdaten |
       const ueber = new Set(bloeckeUeber(b, objekt, z.werte));
       return Object.values(sicht[b.objekt] ?? {}).filter((k) => !k.geloescht && ueber.has(String(k.werte[b.ueber] ?? '')) && (b.art !== 'lv' || !b.ohne || k.werte[b.ohne] == null || k.werte[b.ohne] === '') && passt(b, k.werte)).sort(listenfolge).map((k) => ({ id: k.id, werte: { ...k.werte } })); },
     bild: (id, objekt = 'foto') => (objekt === 'bild' ? `/api/bild/${id}` : `/api/${objekt}/vorschau/${id}`),
-    berechnet: (blockId) => { const b = alleBloecke(a).find((x) => x.id === blockId); const q = b?.art === 'berechnet' ? DRUCKQUELLEN[b.quelle] : undefined;
-      return q ? q.tabellen((o, f, w) => lebende(o).filter((k) => (f === 'id' ? k.id : String(k.werte[f] ?? '')) === w), { id: z.id, werte: { ...z.werte } }) : []; },
+    berechnet: (blockId, wahl) => { const b = alleBloecke(a).find((x) => x.id === blockId); const q = b?.art === 'berechnet' ? DRUCKQUELLEN[b.quelle] : undefined;
+      return q ? q.tabellen((o, f, w) => lebende(o).filter((k) => (f === 'id' ? k.id : String(k.werte[f] ?? '')) === w), { id: z.id, werte: { ...z.werte } }, wahl) : []; },
     // Anlage: das jüngste PDF mit dem Bezug der Anlagequelle (bzw. alle) – angehängt wird im PDF vom Server, dieselbe Auswahl
     anlage: (blockId) => { const b = alleBloecke(a).find((x) => x.id === blockId); const q = b?.art === 'anlage' ? ANLAGEN[b.quelle] : undefined;
       const bezug = q ? anlageBezug(q, { id: z.id, werte: z.werte }) : '';

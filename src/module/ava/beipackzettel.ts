@@ -641,6 +641,15 @@ export const ava: Beipackzettel = {
       { id: 'preise', art: 'berechnet', quelle: 'ava.preisspiegel', titel: 'Einheitspreise der Bieter:innen (◆ günstigster)' },
     ],
   }, {
+    // Angebots-LV (Wunsch 07.12.2026): das LV mit den Preisen einer Bieter:in, wahlweise mit Langtexten
+    id: 'ava.angebot_lv', titel: 'Angebots-LV', objekt: 'angebot',
+    dateiname: 'Angebots-LV {lv} {bieter}', fuss: '{buero} · Angebots-LV {lv} · {bieter}', rolle: 'lv',
+    bloecke: [
+      { id: 'kopf', art: 'briefkopf' },
+      { id: 'titel', art: 'titel', text: 'Angebots-LV', unter: '{lv} · {bieter}[ · eingegangen am {eingang}]' },
+      { id: 'positionen', art: 'berechnet', quelle: 'ava.angebot_lv', titel: 'Leistungen mit den angebotenen Preisen' },
+    ],
+  }, {
     // Massenermittlung des ganzen LV (wie bisher): alle Aufmaßzeilen je Position mit Rechenweg und Summe
     id: 'ava.massenermittlung', titel: 'Massenermittlung', objekt: 'lv',
     dateiname: 'Massenermittlung {nummer} {name}', fuss: '{buero} · Massenermittlung {nummer} {name}', rolle: 'lv',

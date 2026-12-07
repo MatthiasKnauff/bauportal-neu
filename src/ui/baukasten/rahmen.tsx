@@ -48,25 +48,27 @@ function verlassen(e: MouseEvent, zu: () => void): void {
 }
 
 /** Griff ⋮ zwischen zwei Plätzen: ziehen ändert die Breite, Pfeiltasten in Schritten, Doppelklick setzt zurück.
- *  Stellschraube dezent: zwischen zwei Teilen einer Seite (z. B. Vorschläge und To-dos) – schmaler und leiser als zwischen den drei Plätzen. */
-export function Griff(p: { titel: string; wert: number; min: number; max: number; werk: number; richtung: 1 | -1; onWert: (w: number) => void; onFertig: (w: number) => void; dezent?: boolean }) {
+ *  Stellschraube dezent: zwischen zwei Teilen einer Seite (z. B. Vorschläge und To-dos) – schmaler und leiser als zwischen den drei Plätzen.
+ *  Stellschraube waagerecht: der Griff liegt quer und ändert eine Höhe (z. B. die Summen unter dem Preisspiegel). */
+export function Griff(p: { titel: string; wert: number; min: number; max: number; werk: number; richtung: 1 | -1; onWert: (w: number) => void; onFertig: (w: number) => void; dezent?: boolean; waagerecht?: boolean }) {
   const klemmen = (w: number) => Math.max(p.min, Math.min(p.max, w));
   const ziehen = (e: PointerEvent) => {
     e.preventDefault();
-    const start = e.clientX, w0 = p.wert, el = e.currentTarget as HTMLElement;
+    const pos = (m: PointerEvent) => (p.waagerecht ? m.clientY : m.clientX);
+    const start = pos(e), w0 = p.wert, el = e.currentTarget as HTMLElement;
     el.setPointerCapture(e.pointerId); el.classList.add('zieht');
-    const bewegen = (m: PointerEvent) => p.onWert(klemmen(w0 + (m.clientX - start) * p.richtung));
+    const bewegen = (m: PointerEvent) => p.onWert(klemmen(w0 + (pos(m) - start) * p.richtung));
     const los = () => { el.removeEventListener('pointermove', bewegen); el.removeEventListener('pointerup', los); el.classList.remove('zieht'); p.onFertig(p.wert); };
     el.addEventListener('pointermove', bewegen); el.addEventListener('pointerup', los);
   };
   const taste = (e: KeyboardEvent) => {
-    const d = e.key === 'ArrowLeft' ? -16 : e.key === 'ArrowRight' ? 16 : 0;
+    const d = e.key === (p.waagerecht ? 'ArrowUp' : 'ArrowLeft') ? -16 : e.key === (p.waagerecht ? 'ArrowDown' : 'ArrowRight') ? 16 : 0;
     if (!d) return;
     e.preventDefault(); const w = klemmen(p.wert + d * p.richtung); p.onWert(w); p.onFertig(w);
   };
   return (
-    <div class="griff-trenner" classList={{ dezent: !!p.dezent }} role="separator" aria-orientation="vertical" aria-label={p.titel} aria-valuenow={p.wert} aria-valuemin={p.min} aria-valuemax={p.max} tabindex="0"
-      title="Ziehen ändert die Breite · Doppelklick: wie ab Werk" onPointerDown={ziehen} onKeyDown={taste} onDblClick={() => { p.onWert(p.werk); p.onFertig(p.werk); }}><span>⋮</span></div>
+    <div class="griff-trenner" classList={{ dezent: !!p.dezent, waagerecht: !!p.waagerecht }} role="separator" aria-orientation={p.waagerecht ? 'horizontal' : 'vertical'} aria-label={p.titel} aria-valuenow={p.wert} aria-valuemin={p.min} aria-valuemax={p.max} tabindex="0"
+      title={`Ziehen ändert die ${p.waagerecht ? 'Höhe' : 'Breite'} · Doppelklick: wie ab Werk`} onPointerDown={ziehen} onKeyDown={taste} onDblClick={() => { p.onWert(p.werk); p.onFertig(p.werk); }}><span>{p.waagerecht ? '⋯' : '⋮'}</span></div>
   );
 }
 

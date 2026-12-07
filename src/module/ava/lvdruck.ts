@@ -1,4 +1,4 @@
-// Ausdrucke eines ganzen LV außer dem LV selbst (wie bisher „Drucken ▾“): Preisspiegel und Massenermittlung (alle Aufmaßzeilen);
+// Ausdrucke eines ganzen LV außer dem LV selbst (wie bisher „Drucken ▾“): Preisspiegel, Angebots-LV einer Bieter:in und Massenermittlung (alle Aufmaßzeilen);
 // dazu die Leistungen eines Nachtrags mit Preisen für die Nachtragsempfehlung.
 // Reine Rechnung als Druckquellen – im Browser aus der Sicht, auf dem Server aus der Datenbank.
 import type { Werte } from '../../kern/modell';
@@ -12,7 +12,8 @@ type E = { id: string; werte: Werte };
 const zt = (n: number | null | undefined) => (n == null ? '' : n.toLocaleString('de-DE', { maximumFractionDigits: 3 }));
 
 /** Preisspiegel: je Position die EP der Bieter:innen nebeneinander (der günstigste mit ◆), unten Summe, nach Nachlass und Rang. */
-export function preisspiegelTabelle(positionen: E[], angebote: E[], preise: E[], firma: (kontakt: string) => string): DruckTabelle[] {
+/** mitLang: der Langtext je Position in einer Zeile darunter (Schalter „Mit Langtexten“, Wunsch 07.12.2026). */
+export function preisspiegelTabelle(positionen: E[], angebote: E[], preise: E[], firma: (kontakt: string) => string, mitLang = false): DruckTabelle[] {
   const P = nachOz(positionen.filter((q) => !q.werte.nachtrag));
   const A = [...angebote].sort((a, b) => firma(String(a.werte.bieter)).localeCompare(firma(String(b.werte.bieter)), 'de'));
   if (!A.length) return [];
@@ -26,6 +27,7 @@ export function preisspiegelTabelle(positionen: E[], angebote: E[], preise: E[],
     const e = A.map((a) => preis(a.id, q.id)), min = Math.min(...e.filter((x): x is number => x != null));
     zeilen.push({ zellen: [String(q.werte.oz ?? ''), String(q.werte.kurztext ?? ''), zt(zahl(q.werte.menge)), String(q.werte.einheit ?? ''),
       ...e.map((x) => (x == null ? '–' : `${x === min && A.length > 1 ? '◆ ' : ''}${eur(x)}`))], art: zaehlt(q) ? undefined : 'hinweis' });
+    if (mitLang) langZeile(zeilen, q, 4 + A.length);
   }
   const leer = ['', '', ''];
   zeilen.push({ zellen: [...leer, 'Summe netto', ...A.map((a) => eur(w.get(a.id)?.netto ?? 0))], art: 'summe' });
@@ -33,6 +35,34 @@ export function preisspiegelTabelle(positionen: E[], angebote: E[], preise: E[],
   zeilen.push({ zellen: [...leer, 'Rang', ...A.map((a) => { const x = w.get(a.id); return x?.rang ? String(x.rang) : ''; })] });
   if (A.some((a) => w.get(a.id)?.fehlend)) zeilen.push({ zellen: [...leer, 'Positionen ohne Preis', ...A.map((a) => String(w.get(a.id)?.fehlend || ''))], art: 'hinweis' });
   return [{ spalten: [{ titel: 'OZ' }, { titel: 'Kurztext' }, { titel: 'Menge', rechts: true }, { titel: 'EH' }, ...A.map((a) => ({ titel: `EP ${firma(String(a.werte.bieter))}`, rechts: true }))], zeilen }];
+}
+
+/** Langtext einer Position als eigene Zeile unter ihr (zweite Spalte), wenn sie einen hat. */
+function langZeile(zeilen: DruckTabelle['zeilen'], q: E, spalten: number) {
+  const t = String(q.werte.langtext ?? '').trim();
+  if (t) zeilen.push({ zellen: ['', t, ...Array.from({ length: spalten - 2 }, () => '')], art: 'lang' });
+}
+
+/** Angebots-LV (Wunsch 07.12.2026): das LV mit den Preisen einer Bieter:in – EP, GP, Titelsummen und unten Summe, Nachlass und Wertung. */
+export function angebotsLvTabelle(positionen: E[], angebot: E, preise: E[], mitLang = false): DruckTabelle[] {
+  const P = nachOz(positionen.filter((q) => !q.werte.nachtrag));
+  if (!P.length) return [];
+  const ep = new Map(preise.map((x) => [String(x.werte.position), x.werte.ep == null || x.werte.ep === '' ? null : zahl(x.werte.ep)]));
+  const preis = (_a: string, q: string) => ep.get(q) ?? null;
+  const w = wertung(P, [angebot], preis)[0];
+  const zeilen: DruckTabelle['zeilen'] = [];
+  for (const q of P) {
+    if (q.werte.art === 'titel') { zeilen.push({ zellen: [String(q.werte.oz ?? ''), String(q.werte.kurztext ?? ''), '', '', '', ''], art: 'titel' }); continue; }
+    if (istText(q.werte.art)) { zeilen.push({ zellen: [String(q.werte.oz ?? ''), String(q.werte.kurztext ?? ''), '', '', '', ''], art: 'hinweis' }); if (mitLang) langZeile(zeilen, q, 6); continue; }
+    const e = preis('', q.id), m = zahl(q.werte.menge), g = e == null ? null : Math.round(m * e * 100) / 100;
+    zeilen.push({ zellen: [String(q.werte.oz ?? ''), String(q.werte.kurztext ?? ''), zt(m), String(q.werte.einheit ?? ''), e == null ? '–' : eur(e), g == null || !zaehlt(q) ? '' : eur(g)], art: zaehlt(q) ? undefined : 'hinweis' });
+    if (mitLang) langZeile(zeilen, q, 6);
+  }
+  const leer = ['', '', '', ''];
+  zeilen.push({ zellen: [...leer, 'Summe netto', eur(w?.netto ?? 0)], art: 'summe' });
+  if ((w?.nachLass ?? 0) !== (w?.netto ?? 0)) zeilen.push({ zellen: [...leer, 'nach Nachlass', eur(w?.nachLass ?? 0)] });
+  if (w?.fehlend) zeilen.push({ zellen: [...leer, 'Positionen ohne Preis', String(w.fehlend)], art: 'hinweis' });
+  return [{ spalten: [{ titel: 'OZ' }, { titel: 'Leistung' }, { titel: 'Menge', rechts: true }, { titel: 'EH' }, { titel: 'EP €', rechts: true }, { titel: 'GP €', rechts: true }], zeilen }];
 }
 
 /** Massenermittlung des ganzen LV: alle Aufmaßzeilen nach OZ, mit Rechenweg und Menge; je Position die Summe. */
@@ -66,10 +96,14 @@ const firmaVon = (hole: Hole) => (k: string) => String(hole('kontakt', 'id', k)[
 export const DRUCKQUELLEN: Record<string, Druckquelle> = {
   'ava.preisspiegel': { braucht: [{ objekt: 'lv_position', feld: 'lv', wert: 'id' }, { objekt: 'angebot', feld: 'lv', wert: 'id' }, { objekt: 'angebot_preis', feld: 'projekt', wert: 'projekt' },
     { objekt: 'kontakt', feld: 'id', aus: { objekt: 'angebot', feld: 'bieter' } }],
-  tabellen: (hole, lv) => { const A = hole('angebot', 'lv', lv.id), ids = new Set(A.map((a) => a.id));
-    return preisspiegelTabelle(hole('lv_position', 'lv', lv.id), A, hole('angebot_preis', 'projekt', String(lv.werte.projekt ?? '')).filter((x) => ids.has(String(x.werte.angebot))), firmaVon(hole)); },
+  tabellen: (hole, lv, wahl) => { const A = hole('angebot', 'lv', lv.id), ids = new Set(A.map((a) => a.id));
+    return preisspiegelTabelle(hole('lv_position', 'lv', lv.id), A, hole('angebot_preis', 'projekt', String(lv.werte.projekt ?? '')).filter((x) => ids.has(String(x.werte.angebot))), firmaVon(hole), !!wahl?.('lang')); },
+  schalter: [{ name: 'lang', titel: 'Mit Langtexten' }],
     // wie bisher: ab 7 Bieter:innen A3 quer (vier feste Spalten, dann eine je Bieter:in)
     papier: { titel: 'Ab 7 Bieter:innen auf A3 quer', wenn: (t) => ((t[0]?.spalten.length ?? 0) - 4 >= 7 ? 'a3quer' : undefined) } },
+  'ava.angebot_lv': { braucht: [{ objekt: 'lv_position', feld: 'lv', wert: 'lv' }, { objekt: 'angebot_preis', feld: 'angebot', wert: 'id' }],
+    tabellen: (hole, a, wahl) => angebotsLvTabelle(hole('lv_position', 'lv', String(a.werte.lv ?? '')), a, hole('angebot_preis', 'angebot', a.id), !!wahl?.('lang')),
+    schalter: [{ name: 'lang', titel: 'Mit Langtexten' }] },
   'ava.massenermittlung': { braucht: [{ objekt: 'lv_position', feld: 'lv', wert: 'id' }, { objekt: 'aufmass', feld: 'lv', wert: 'id' }],
     tabellen: (hole, lv) => massenTabelle(hole('lv_position', 'lv', lv.id), hole('aufmass', 'lv', lv.id)) },
   'ava.nachtragspositionen': { braucht: [{ objekt: 'lv_position', feld: 'nachtrag', wert: 'id' }], tabellen: (hole, nt) => nachtragsTabelle(hole('lv_position', 'nachtrag', nt.id)) },

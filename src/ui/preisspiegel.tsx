@@ -19,6 +19,7 @@ import { angebotEinlesenOeffnen } from './angeboteinlesen';
 import { lvWaehlen } from './avakopf';
 import { projektId } from './projekt';
 import { zeigeMenue } from './baukasten/kontextmenue';
+import { druckOeffnen } from './druck';
 import { NICHT_GRUENDE } from '../module/ava/beipackzettel';
 import { ergaenzungen } from '../kern/textergaenzung';
 import { fehlendeAngaben, fehlendeText } from '../module/ava/bieterangaben';
@@ -122,6 +123,12 @@ export function Preisspiegel(m: Mitte): JSX.Element {
     ...(lv() && darf('lv', 'schreiben') && !vergeben() ? [lv()!.werte.status === 'aufgehoben'
       ? { titel: 'Nicht vergeben', zeichen: 'schliessen', gruppe: 'Vergabe', an: true, tun: nichtVergebenZurueck }
       : { titel: 'Nicht vergeben', zeichen: 'schliessen', gruppe: 'Vergabe', tun: (e: MouseEvent) => zeigeMenue(e, NICHT_GRUENDE.map((g) => ({ titel: g.wert ? g.titel : 'ohne Angabe eines Grunds', tun: () => nichtVergeben(g.wert) }))) }] : []),
+    // Drucken (Wunsch 07.12.2026): Preisspiegel, das Angebots-LV einer Bieter:in und das LV – in der Vorschau jeweils „Mit Langtexten“
+    ...(lv() ? [{ titel: 'Drucken', zeichen: 'drucken', gruppe: 'Datei', rechts: true, tun: (e: MouseEvent) => zeigeMenue(e, [
+      { titel: 'Preisspiegel …', hinweis: ang().length ? undefined : 'erst mit Angeboten', gesperrt: !ang().length, tun: () => druckOeffnen('ava.preisspiegel', lv()!.id) },
+      { titel: 'Angebots-LV', hinweis: ang().length ? undefined : 'erst mit Angeboten', gesperrt: !ang().length,
+        unter: ang().map((a) => ({ titel: `${name(a.werte.bieter)} …`, tun: () => druckOeffnen('ava.angebot_lv', a.id) })) },
+      { titel: 'LV …', tun: () => druckOeffnen('ava.lv', lv()!.id) }]) }] : []),
     ...((lv() || projektId()) && darf('angebot', 'schreiben') ? [{ titel: 'Import', zeichen: 'import', gruppe: 'Datei', rechts: true, tun: (e: MouseEvent) => zeigeMenue(e, [
       { titel: 'GAEB-Angebot (X84) …', gesperrt: !lv(), tun: () => gaebEinlesen(String(lv()!.werte.projekt), lv()!.id) },
       { titel: 'Angebot aus PDF, Scan, Foto, Word oder Excel …', gesperrt: !!lv() && !darfPreise(), tun: einlesen }]) }] : []),

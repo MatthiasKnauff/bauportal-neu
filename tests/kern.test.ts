@@ -1817,6 +1817,16 @@ test('Ausdrucke des LV: Preisspiegel, Massenermittlung, Leistungen eines Nachtra
   assert.deepEqual(m.zeilen.filter((z) => z.art === 'summe').map((z) => z.zellen[4]), ['10']);
   const n = d.nachtragsTabelle(pos.filter((q) => q.werte.nachtrag === 'nt'))[0]!;
   assert.deepEqual(n.zeilen.map((z) => z.zellen[5]), ['20,00', '20,00']);
+  // mit Langtexten (Schalter „lang“): eine Zeile darunter, nur bei Positionen mit Langtext
+  const posL = pos.map((q) => (q.id === 'a' ? { ...q, werte: { ...q.werte, langtext: 'Lang a' } } : q));
+  const tl = d.preisspiegelTabelle(posL, ang, pr, () => 'X', true)[0]!;
+  assert.deepEqual(tl.zeilen.filter((z) => z.art === 'lang').map((z) => z.zellen[1]), ['Lang a']);
+  assert.equal(tl.zeilen.findIndex((z) => z.art === 'lang'), tl.zeilen.findIndex((z) => z.zellen[0] === '01.0010') + 1);
+  // Angebots-LV einer Bieter:in: EP, GP, Summe nach Nachlass
+  const al = d.angebotsLvTabelle(posL, ang[1]!, pr.filter((x) => x.werte.angebot === 'B'), true)[0]!;
+  assert.deepEqual(al.zeilen.find((z) => z.zellen[0] === '01.0020')!.zellen.slice(4), ['4,00', '40,00']);
+  assert.deepEqual([al.zeilen.find((z) => z.zellen[4] === 'Summe netto')!.zellen[5], al.zeilen.find((z) => z.zellen[4] === 'nach Nachlass')!.zellen[5]], ['50,00', '45,00']);
+  assert.ok(!al.zeilen.some((z) => z.zellen[0] === 'N1.0010') && al.zeilen.some((z) => z.art === 'lang'));
 });
 
 test('LV: Zeilen an eine andere Stelle ziehen', async () => {

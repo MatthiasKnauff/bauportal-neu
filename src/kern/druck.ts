@@ -97,14 +97,18 @@ export interface Kopfzeile { links: string; rechts: string }
 export interface Rand { oben: number; links: number; rechts: number; unten: number }
 
 /** Eine berechnete Tabelle: Spalten und Zeilen als fertiger Text (summe fett mit Linie, hinweis kursiv, titel als Zwischenzeile). */
-export interface DruckTabelle { titel?: string; fliesstext?: boolean /* Zeilen als Absätze, ohne Linien (z. B. ein Brief) */; spalten: { titel: string; rechts?: boolean }[]; zeilen: { zellen: string[]; art?: 'summe' | 'hinweis' | 'titel' }[] }
+export interface DruckTabelle { titel?: string; fliesstext?: boolean /* Zeilen als Absätze, ohne Linien (z. B. ein Brief) */; spalten: { titel: string; rechts?: boolean }[]; zeilen: { zellen: string[]; art?: 'summe' | 'hinweis' | 'titel' | 'lang' /* Langtext unter der Zeile darüber */ }[] }
 /** Einträge eines Objekts, deren Feld (oder „id“) den Wert hat. */
 export type Hole = (objekt: string, feld: string, wert: string) => { id: string; werte: Werte }[];
 /** Druckquelle eines Moduls: was sie braucht (Objekt, Feld, und welches Feld des gedruckten Eintrags den Wert liefert – „id“ für ihn
  *  selbst; „fest“: ein fester Wert, z. B. die Kennung des Büros; „aus“: die Werte eines Felds der schon geholten Einträge eines
  *  anderen Objekts, z. B. die Firmen der Angebote) und wie sie daraus rechnet. */
 export interface Druckquelle { braucht: ({ objekt: string; feld: string; wert: string; fest?: never; aus?: never } | { objekt: string; feld: string; fest: string; wert?: never; aus?: never }
-  | { objekt: string; feld: string; aus: { objekt: string; feld: string }; wert?: never; fest?: never })[]; tabellen: (hole: Hole, eintrag: { id: string; werte: Werte }) => DruckTabelle[];
+  | { objekt: string; feld: string; aus: { objekt: string; feld: string }; wert?: never; fest?: never })[];
+  /** wahl: ob ein Schalter der Quelle (unten) in der Druckvorschau eingeschaltet ist */
+  tabellen: (hole: Hole, eintrag: { id: string; werte: Werte }, wahl?: (schalter: string) => boolean) => DruckTabelle[];
+  /** Schalter in der Druckvorschau (z. B. „Mit Langtexten“) – gespeichert unter „<block>.<name>“ */
+  schalter?: { name: string; titel: string }[];
   /** Papier nach dem Inhalt (wie bisher „Ab 7 Bieter:innen auf A3 quer“) – abschaltbar je Ausdruck unter „<block>.papier.aus“ */
   papier?: { titel: string; wenn: (t: DruckTabelle[]) => Format | undefined } }
 
@@ -259,7 +263,7 @@ export const papier = (a: Ausdruck, e: Einstellungen, d?: Druckdaten) =>
 export function papierNachInhalt(a: Ausdruck, e: Einstellungen, d: Druckdaten, quellen: Record<string, Druckquelle>): Format | undefined {
   for (const b of vorlageVon(a, e, d.layout).bloecke) {
     const q = b.art === 'berechnet' ? quellen[b.quelle]?.papier : undefined;
-    if (q && e[`${b.id}.papier.aus`] !== 'ja') { const f = q.wenn(d.berechnet?.(b.id) ?? []); if (f) return f; }
+    if (q && e[`${b.id}.papier.aus`] !== 'ja') { const f = q.wenn(d.berechnet?.(b.id, (n) => e[`${b.id}.${n}`] === 'ja') ?? []); if (f) return f; }
   }
   return undefined;
 }
@@ -299,7 +303,7 @@ export interface Druckdaten {
   modell: (objekt: string) => ObjektModell;        // Modell der Einträge
   extra?: Record<string, string>;                  // weitere Platzhalter (Verzeichnis: anzahl, filter, datum)
   projektwerte?: Werte;                            // das Projekt des Objekts (Platzhalter {projekt.feld})
-  berechnet?: (blockId: string) => DruckTabelle[];  // die Tabellen eines berechneten Blocks
+  berechnet?: (blockId: string, wahl?: (schalter: string) => boolean) => DruckTabelle[];  // die Tabellen eines berechneten Blocks
   anlage?: (blockId: string) => string | undefined; // Name des Dokuments, das als Anlage angehängt wird (ohne: keine Anlage)
   papier?: Format;                                 // Papier nach dem Inhalt (Druckquelle), wenn das Büro keins fest eingestellt hat
   layout?: Layout;                                 // das Layout des Büros, wenn „seite.vorlage“ eines wählt
@@ -531,6 +535,7 @@ export const CSS = (schrift: number) => `${KARTE_CSS}
   .berechnet .rechts { text-align: right; white-space: nowrap; }
   .berechnet table.fliess td { border: 0; padding: .7mm 0; }
   .berechnet tr.summe td { font-weight: 700; border-bottom: .4mm solid #111; }
+  .berechnet tr.lang td { white-space: pre-line; font-size: .9em; color: #333; padding-top: 0; }
   .berechnet tr.hinweis td { font-style: italic; color: #444; }
   .berechnet tr.titel td { font-weight: 700; padding-top: 2mm; }
 `;
@@ -628,7 +633,7 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
     }
     if (b.art === 'lv') return huelle(b.id, 'lv', lvTabelle(b, d.kinder(b.id), e, b.bilder ? bilderJe(d.kinder(`${b.id}.bilder`), b.bilder, d) : undefined));
     if (b.art === 'berechnet') {
-      const T = d.berechnet?.(b.id) ?? [];
+      const T = d.berechnet?.(b.id, (n) => e[`${b.id}.${n}`] === 'ja') ?? [];
       if (!T.length && !bearbeiten) return '';
       return huelle(b.id, `berechnet${T.length ? '' : ' leer'}`, `<h2>${sicher(e[`${b.id}.titel`] || b.titel)}</h2>${T.map((t) => `${t.titel ? `<h3>${sicher(t.titel)}</h3>` : ''}<table${t.fliesstext ? ' class="fliess"' : ''}>${t.spalten.some((x) => x.titel) ? `<thead><tr>${t.spalten.map((x) => `<th class="${x.rechts ? 'rechts' : ''}">${sicher(x.titel)}</th>`).join('')}</tr></thead>` : ''}<tbody>${
         t.zeilen.map((z) => `<tr class="${z.art ?? ''}">${z.zellen.map((c, i) => `<td class="${t.spalten[i]?.rechts ? 'rechts' : ''}">${sicher(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('') || '<p>–</p>'}`);

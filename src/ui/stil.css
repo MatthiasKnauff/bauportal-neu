@@ -451,6 +451,7 @@ th[data-spalte] > .griff:hover, th[data-spalte] > .griff:active { background: va
 
 .griff-trenner { flex: none; width: calc(12 * var(--px)); display: flex; align-items: center; justify-content: center; cursor: col-resize; color: var(--text-still); user-select: none; touch-action: none; border-radius: calc(calc(6 * var(--px)) * var(--rund)); }
 .griff-trenner:hover, .griff-trenner:focus-visible, .griff-trenner.zieht { color: var(--akzent); background: var(--akzent-hell); outline: none; }
+.griff-trenner.waagerecht { width: auto; height: calc(10 * var(--px)); cursor: row-resize; line-height: 1; }
 .platz-links { flex: none; width: var(--links-breite, calc(230 * var(--px))); display: flex; flex-direction: column; background: var(--flaeche); border: 1px solid var(--rand); border-radius: calc(calc(12 * var(--px)) * var(--rund)); overflow: hidden; }
 /* Der Rand der Mitte (03.12.2026: „überall immer gleich“): eine Stelle, der Rahmen gibt ihn vor – die Seiten darin haben keinen eigenen äußeren Abstand */
 :root { --mitte-rand: calc(16 * var(--px));
@@ -1835,7 +1836,11 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .lvt-projekt, .lvt-lv { cursor: pointer; } .lvt-projekt { font-weight: 600; } .lvt-lv.offen { background: color-mix(in srgb, var(--still) 70%, transparent); }
 .lvt-lv:not(.offen):hover { background: var(--still-hell); }
 .lvt-sperre { border: 0; background: none; cursor: pointer; padding: 0 calc(4 * var(--px)); font-size: calc(13 * var(--px)); }
-.lvt-fuss { position: sticky; bottom: calc(-20 * var(--px)); background: var(--flaeche); border-top: 1px solid var(--rand-stark); } .lvt-fuss .lvt-zeile:first-child { font-weight: 600; } .lvt-fuss .lvt-zeile.stark { font-weight: 700; }
+.lvt-fuss { position: sticky; bottom: calc(-20 * var(--px)); background: var(--flaeche); border-top: 1px solid var(--rand-stark); }
+/* Zeichen „Foto/Dokument an der Position“ im LV-Baum */
+.lvt-anhang { display: inline-flex; margin-left: calc(4 * var(--px)); color: var(--text-still); vertical-align: middle; }
+/* Summen unter der Tabelle: Höhe am Trenner ziehen (Wunsch 07.12.2026) – was nicht passt, rollt im Fuß */
+.lvt-fuss-zeilen { overflow-y: auto; } .lvt-fuss > .griff-trenner { position: sticky; top: 0; } .lvt-fuss .lvt-zeile:first-child { font-weight: 600; } .lvt-fuss .lvt-zeile.stark { font-weight: 700; }
 .lvt-fuss .lvt-zeile { height: auto; } .lvt-fuss .lvt-zelle { height: auto; min-height: calc(30 * var(--px)); line-height: 1.3; padding-top: calc(6 * var(--px)); padding-bottom: calc(6 * var(--px)); white-space: normal; }
 .lvt-zelle.geerbt { color: var(--text-still); font-style: italic; }
 .lvt-zelle:not(.ed):not(:first-child) { color: color-mix(in srgb, var(--text) 82%, var(--flaeche)); }

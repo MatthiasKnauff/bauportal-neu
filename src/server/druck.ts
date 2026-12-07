@@ -158,8 +158,8 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
   const imBlock = alleBloecke(a).flatMap((b) => (b.art === 'unterschriften' ? b.parteien.flatMap((x) => (typeof x !== 'string' && x.bild && t.werte[x.bild] ? [String(t.werte[x.bild])] : [])) : []));
   const unterschriften = await bilderDaten(db, [...t.skizze.flatMap((x) => (x.strich.bild ? [x.strich.bild] : [])), ...imBlock]);
   const d: Druckdaten = { ...t.lay, werte: t.werte, buero: t.buero, logo: await logoDaten(db), projekt: t.projekt, projektwerte: t.projektwerte, verweis: (ziel, id) => t.namen.get(`${ziel}:${id}`) ?? '', zielwerte: (ziel, id) => t.ziele.get(`${ziel}:${id}`), kinder: (id) => t.kinder.get(id) ?? [], modell: (o) => register.modell(o)!, bild: (id, objekt) => (objekt === 'bild' ? unterschriften.get(id) : bilder.get(id)) ?? '',
-    berechnet: (blockId) => { const b = alleBloecke(a).find((x) => x.id === blockId); const q = b?.art === 'berechnet' ? DRUCKQUELLEN[b.quelle] : undefined;
-      return q ? q.tabellen((o, f, w) => t.geholt.get(`${o}|${f}|${w}`) ?? [], { id: objektId, werte: t.werte }) : []; } };
+    berechnet: (blockId, wahl) => { const b = alleBloecke(a).find((x) => x.id === blockId); const q = b?.art === 'berechnet' ? DRUCKQUELLEN[b.quelle] : undefined;
+      return q ? q.tabellen((o, f, w) => t.geholt.get(`${o}|${f}|${w}`) ?? [], { id: objektId, werte: t.werte }, wahl) : []; } };
   d.anlage = (blockId) => t.anlagen.get(blockId)?.map((x) => x.name).join(', ');
   // Karte: Bilder, Legenden und Angaben für den Platz auf dem Blatt – als Bilder im PDF (kataster.ts)
   const karten = new Map<string, KartenDruck>();

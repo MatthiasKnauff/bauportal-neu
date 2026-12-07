@@ -18,7 +18,7 @@ pruef(await a.locator('.ansichten-nav').first().getByRole('button', { name: /^Ko
   await k.click(); await a.waitForTimeout(600); pruef(/Baukosten/.test(await a.locator('.kopf').innerText()), 'führt in die App Baukosten');
   await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click();
   await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click(); await zeilen.first().waitFor(); await a.waitForTimeout(600); }
-await zeilen.filter({ hasText: 'Maler aus GAEB' }).first().locator('.lvt-zelle').first().click(); await a.waitForTimeout(500);
+await zeilen.filter({ hasText: 'Maler aus GAEB' }).first().locator('.lvt-zelle').first().click(); await a.locator('.platz-rechts').getByRole('button', { name: 'Eigenschaften …' }).waitFor({ timeout: 5000 }).catch(() => {});
 pruef(await a.locator('.platz-rechts').getByRole('button', { name: 'Eigenschaften …' }).count() === 1 && await a.locator('.platz-rechts input').count() === 0, 'LV-Zeile wie bisher: nur der Überblick, „Eigenschaften …“');
 await zeilen.filter({ hasText: 'Innenwände' }).first().click(); await a.waitForTimeout(500);
 let r = await rechts();
@@ -50,6 +50,10 @@ const pdf = async (aus, id, datei) => { const r = await a.request.post('http://l
   execFileSync('pdftoppm', ['-png', '-r', '60', '-f', '1', '-l', '1', `/tmp/pruef/${datei}.pdf`, `/tmp/vergleich/${datei}`]); return execFileSync('pdftotext', ['-layout', `/tmp/pruef/${datei}.pdf`, '-']).toString(); };
 let t = await pdf('ava.preisspiegel', lv034.id, 'neu-preisspiegel');
 pruef(/Preisspiegel/.test(t) && /Rang/.test(t) && /Maler Kunz/.test(t) && /Pinsel/.test(t), 'Preisspiegel-Ausdruck mit Rang und Firmennamen');
+{ const an = S.angebot.find((x) => !x.geloescht && x.werte.lv === lv034.id);   // Angebots-LV einer Bieter:in (07.12.2026)
+  const r = await a.request.post('http://localhost:8000/api/druck/pdf', { data: { ausdruck: 'ava.angebot_lv', objekt: an.id } }); fs.writeFileSync('/tmp/pruef/neu-angebotlv.pdf', await r.body());
+  const ta = execFileSync('pdftotext', ['-layout', '/tmp/pruef/neu-angebotlv.pdf', '-']).toString();
+  pruef(/Angebots-LV/.test(ta) && /Summe netto/.test(ta) && /Wände streichen/.test(ta), 'Angebots-LV mit Preisen der Bieter:in'); }
 t = await pdf('ava.massenermittlung', lv034.id, 'neu-massen');
 pruef(/Massenermittlung/.test(t) && /Summe 01\.0010/.test(t), 'Massenermittlung des LV');
 t = await pdf('ava.nachtragsempfehlung', nt.id, 'neu-ntempf');
