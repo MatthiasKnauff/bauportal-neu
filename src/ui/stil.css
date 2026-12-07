@@ -3046,12 +3046,34 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .fortschritt-spur { height: calc(8 * var(--px)); border-radius: 999px; background: var(--rand); overflow: hidden; }
 .fortschritt-spur > i { display: block; height: 100%; background: var(--akzent); transition: width .4s; }
 /* Ablage aufräumen (ablagepruefung.tsx) */
-.ab-zahlen { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(130 * var(--px)), 1fr)); gap: calc(6 * var(--px)); margin: calc(8 * var(--px)) 0; }
-.ab-zahl { display: grid; text-align: left; padding: calc(6 * var(--px)) calc(10 * var(--px)); border: 1px solid var(--rand); border-radius: calc(8 * var(--px) * var(--rund)); background: none; cursor: pointer; color: inherit; font: inherit; }
-.ab-zahl b { font-size: 1.3em; } .ab-zahl.an { border-color: var(--akzent); background: var(--akzent-hell); }
-.ab-fund { border-top: 1px solid var(--rand); padding: calc(6 * var(--px)) 0; } .ab-fund.ok { opacity: .55; }
-.ab-fund-kopf { display: flex; align-items: center; gap: calc(6 * var(--px)); } .ab-fund-kopf .knopf { margin-left: auto; }
-.ab-zeile { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: calc(8 * var(--px)); font-size: .92em; padding-left: calc(12 * var(--px)); }
+.ab-seite { max-width: calc(880 * var(--px)); margin-inline: auto; }
+.ab-gruppe { display: grid; gap: calc(6 * var(--px)); margin-top: calc(12 * var(--px)); }
+.ab-label { font-size: .8em; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-still); }
+.ab-chip { border-radius: 999px; }
+.ab-reihe { display: flex; flex-wrap: wrap; align-items: center; gap: calc(8 * var(--px)); }
+.ab-schalter { display: flex; align-items: flex-start; gap: calc(10 * var(--px)); margin-top: calc(12 * var(--px)); line-height: 1.5; }
+.ab-schalter input { margin-top: calc(4 * var(--px)); }
+.ab-los { justify-content: space-between; margin-top: calc(14 * var(--px)); padding-top: calc(12 * var(--px)); border-top: 1px solid var(--rand); }
+.ab-kopf { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: calc(8 * var(--px)); margin: calc(18 * var(--px)) 0 calc(8 * var(--px)); }
+.ab-kopf h2 { margin: 0; font-size: 1.15em; }
+.ab-ordner { flex: none; border: 1px solid var(--rand); border-radius: calc(10 * var(--px) * var(--rund)); overflow: hidden; background: var(--flaeche); }
+.ab-ordnerzeile { display: flex; align-items: center; gap: calc(12 * var(--px)); width: 100%; padding: calc(10 * var(--px)) calc(14 * var(--px)); border: 0; border-top: 1px solid var(--rand); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ab-ordnerzeile:first-child { border-top: 0; } .ab-ordnerzeile.an { background: var(--akzent-hell); }
+.ab-ordnerzeile > span:first-child { flex: 1; min-width: 0; display: grid; } .ab-ordnerzeile small { color: var(--text-still); }
+.ab-zahl-pille { font-size: .8em; font-weight: 600; padding: calc(3 * var(--px)) calc(10 * var(--px)); border-radius: 999px; white-space: nowrap; background: var(--rand); }
+.ab-zahl-pille.rot, .ab-art.rot { background: var(--gefahr-hell); color: var(--gefahr); }
+.ab-zahl-pille.gut { background: var(--gut-hell); color: var(--gut); }
+.ab-fund { flex: none; border: 1px solid var(--rand); border-radius: calc(10 * var(--px) * var(--rund)); padding: calc(12 * var(--px)) calc(14 * var(--px)); margin-bottom: calc(8 * var(--px)); background: var(--flaeche); display: grid; gap: calc(8 * var(--px)); }
+.ab-fund.ok, .ab-fund.erledigt { opacity: .55; }
+.ab-fund-kopf { display: flex; align-items: center; gap: calc(8 * var(--px)); flex-wrap: wrap; } .ab-wann { margin-left: auto; }
+.ab-art { font-size: .8em; font-weight: 600; padding: calc(2 * var(--px)) calc(10 * var(--px)); border-radius: 999px; background: var(--rand); }
+.ab-art.gelb { background: var(--warn-hell); color: var(--warn); }
+.ab-tief { font-size: .8em; padding: calc(2 * var(--px)) calc(8 * var(--px)); border-radius: 999px; background: var(--akzent-hell); color: var(--akzent); }
+.ab-pfade { background: var(--grund); border-radius: calc(8 * var(--px) * var(--rund)); padding: calc(6 * var(--px)) calc(10 * var(--px)); font-family: ui-monospace, Menlo, monospace; font-size: .85em; }
+.ab-zeile { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: calc(8 * var(--px)); }
+.ab-rat { display: flex; align-items: center; gap: calc(8 * var(--px)); flex-wrap: wrap; }
+.ab-empfehlung { flex: 1; min-width: calc(220 * var(--px)); } .ab-empfehlung b { color: var(--gut); } .ab-erledigt { color: var(--gut); font-weight: 600; }
+.ab-hinweis.gut { color: var(--gut); }
 .ab-pfad { overflow-wrap: anywhere; cursor: copy; } .ab-hinweis.gut { color: var(--gut); }
 /* Antragspaket: Reihenfolge mit Trennblättern (bauantrag.tsx Paket) */
 .ba-paket-reihe { margin: calc(10 * var(--px)) 0 calc(4 * var(--px)); font-size: .95em; }

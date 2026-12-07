@@ -88,6 +88,16 @@ await a.getByRole('button', { name: 'Als bewegliches Fenster lösen' }).first().
 { const sf = a.locator('.schwebefenster .karte-mit-seite'); await sf.waitFor();
   ok(await sf.evaluate((e) => getComputedStyle(e).display) === 'flex', 'gelöstes Detailfenster (unter 900 px): Ansicht über den Angaben');
   await a.getByRole('button', { name: 'Wieder rechts andocken' }).first().click(); await a.waitForTimeout(400); }
+// abgedocktes eigenes Fenster folgt der Wahl in der Fensterliste (Wunsch 07.12.2026)
+{ const f = await f01(), f02 = crypto.randomUUID();
+  await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'tuer', art: 'anlegen', objektId: f02, werte: { projekt: f.werte.projekt, liste: f.werte.liste, nr: 'F02', art: f.werte.art, b: 885, h: 1010 } }] } });
+  await a.locator('.platz-mitte tbody tr', { hasText: 'F01' }).first().locator('td').nth(2).click(); await a.waitForTimeout(400);
+  const [w] = await Promise.all([a.context().waitForEvent('page'), a.locator('.platz-rechts .karte').getByRole('button', { name: 'In eigenem Fenster öffnen' }).first().click()]);
+  w.on('pageerror', (e) => fehler.push('Fenster: ' + e.message)); await w.locator('.fensterbau').waitFor(); await w.waitForTimeout(600);
+  ok(/F01/.test(await w.locator('.karte-kopf').innerText()), 'eigenes Fenster zeigt F01');
+  await a.locator('.platz-mitte tbody tr', { hasText: 'F02' }).first().locator('td').nth(2).click(); await w.waitForTimeout(800);
+  ok(/F02/.test(await w.locator('.karte-kopf').innerText()) && await w.locator('.fb-ergebnis text.fb-masszahl', { hasText: /^885/ }).count() === 1, 'F02 in der Liste gewählt: das eigene Fenster zeigt F02 mit seiner Ansicht');
+  await w.close(); }
 await a.screenshot({ path: '/tmp/pruef/fensterbau.png' });
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

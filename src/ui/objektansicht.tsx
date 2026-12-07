@@ -311,7 +311,7 @@ export function ObjektAnsicht(p: {
   else detailsSenden(p.schluessel, () => ({ gewaehlt: gewaehlt(), reiter: reiterRechts?.wahl() ?? null, extra: a.fensterStand?.lesen() }), (offen) => rahmen.detailsAbgedockt(offen));
   const hinweisMitReitern = () => <ReiterOhneWahl hinweis={hinweisRechts} r={reiterRechts!} heftzwecke={rahmen.heftzweckeRechts()} schmal={handy()} fenster={rahmen.detailsFenster} />;
   // die Karte, die rechts steht (eine Ansicht mit eigenen Details kann sie mitbenutzen)
-  const standardKarte = () => <Show when={karte()}>{(z) => <Detailkarte modell={m} zeile={z()} blaettern={blaettern()} onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} zusatz={a.kartenZusatz} oben={a.kartenOben} seite={a.kartenSeite} einschub={a.kartenEinschub} reiter={reiterRechts ? (z) => [...(a.kartenReiter?.(z) ?? []), ...reiterRechts.reiter] : a.kartenReiter}
+  const standardKarte = () => <Show when={karte()}>{(z) => <Detailkarte modell={m} zeile={z()} blaettern={blaettern()} onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} fensterFolgt={DETAILS_ALLEIN ? undefined : p.schluessel} zusatz={a.kartenZusatz} oben={a.kartenOben} seite={a.kartenSeite} einschub={a.kartenEinschub} reiter={reiterRechts ? (z) => [...(a.kartenReiter?.(z) ?? []), ...reiterRechts.reiter] : a.kartenReiter}
     reiterGewaehlt={reiterRechts?.wahl()} onReiterGewaehlt={reiterRechts?.onWahl} symbole={a.kartenSymbole} verborgen={Object.keys(fest())} />}</Show>;
   return (
     <div class="ansicht" ref={wurzel} onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented && (e.target as HTMLElement).closest('.karte')) { e.preventDefault(); tabelle?.fokus(); } }}>

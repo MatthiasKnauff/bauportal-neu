@@ -317,7 +317,12 @@ export function dateipfad(p: unknown): string {
 
 const ARTEN: Record<string, string> = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', txt: 'text/plain; charset=utf-8' };
 
-export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; umgebung: string; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>; nachBefehlen: () => void }): void {
+/** Ein Schritt in der Ablage (Pläne & Dateien, Rückgängig, Ablage aufräumen): Pfade relativ zum Ordner des Projekts. */
+export type Schritt = { art: 'verschieben' | 'kopieren' | 'umbenennen' | 'ordner' | 'loeschen' | 'wiederherstellen'; projekt: string; pfade?: string[]; ziel?: string; zielProjekt?: string; name?: string };
+/** Schritte nacheinander ausführen – zurück kommen ihre Gegenschritte (in umgekehrter Reihenfolge), für Rückgängig. */
+export type SchritteAusfuehren = (wer: Benutzer, liste: Schritt[]) => Promise<{ neu: string[]; zurueck: Schritt[] }>;
+
+export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; umgebung: string; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>; nachBefehlen: () => void }): SchritteAusfuehren {
   const { db } = e;
   const nurLesen = e.umgebung === 'test';   // der Testserver verändert die Ablage nie
   const projektordner = (wer: Benutzer, projekt: unknown) => projektordnerVon(db, wer, projekt);
@@ -508,7 +513,6 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
   // Dateien ändern wie bisher in „Alle Dateien“: Kopieren, Verschieben (auch in ein anderes Projekt), Umbenennen, Neuer Ordner, Löschen in
   // den Papierkorb (30 Tage), Wiederherstellen. Jede Aktion gibt die Schritte zurück, mit denen Rückgängig sie umkehrt. Der Testserver
   // ändert die Ablage nie.
-  type Schritt = { art: 'verschieben' | 'kopieren' | 'umbenennen' | 'ordner' | 'loeschen' | 'wiederherstellen'; projekt: string; pfade?: string[]; ziel?: string; zielProjekt?: string; name?: string };
   const ordnerVon = (pf: string) => pf.split('/').slice(0, -1).join('/');
   /** Die Dokumente im Bauportal folgen ihrer Datei (Wunsch 07.12.2026): wird eine Datei im Projektordner verschoben, umbenannt, in den
    *  Papierkorb gelegt oder wiederhergestellt, zeigt das Dokument danach auf den neuen Pfad – an der LV-Position verschwindet es mit dem
@@ -590,12 +594,15 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     await akteProtokoll(db, req.benutzer!, o, `Dokument abgelegt: ${sauber(b.ordner ?? '', r.name)}`);
     return { pfad: sauber(b.ordner ?? '', r.name) };
   });
+  const schritteAusfuehren: SchritteAusfuehren = async (wer, liste) => {
+    const neu: string[] = [], zurueck: Schritt[] = [];
+    for (const s of liste) { const r = await ausfuehrenAktion(wer, s); neu.push(...r.neu); zurueck.unshift(...r.zurueck); }
+    return { neu, zurueck };
+  };
   app.post('/api/ablage/aktion', { preHandler: e.nurAngemeldet }, async (req) => {
     const b = (req.body ?? {}) as { schritte?: Schritt[] } & Partial<Schritt>;
-    // Rückgängig/Wiederholen: mehrere Schritte nacheinander, zurück kommen ihre Gegenschritte (in umgekehrter Reihenfolge)
-    const liste = b.schritte ?? [b as Schritt], neu: string[] = [], zurueck: Schritt[] = [];
-    for (const s of liste) { const r = await ausfuehrenAktion(req.benutzer!, s); neu.push(...r.neu); zurueck.unshift(...r.zurueck); }
-    return { neu, zurueck };
+    // Rückgängig/Wiederholen: mehrere Schritte nacheinander
+    return schritteAusfuehren(req.benutzer!, b.schritte ?? [b as Schritt]);
   });
 
   app.get('/api/ablage/datei', { preHandler: e.nurAngemeldet }, async (req, reply) => {
@@ -610,4 +617,5 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
       .header('Cache-Control', 'private, no-store').header('X-Content-Type-Options', 'nosniff');   // im Browser gezeigt werden nur PDF, Bilder und reiner Text
     return reply.send(Readable.fromWeb(r.body as never));
   });
+  return schritteAusfuehren;
 }

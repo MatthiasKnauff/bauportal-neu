@@ -31,3 +31,31 @@ ok(e.funde.leer.some((f) => f.zeilen[0].pfad.endsWith('/Leer')), 'leerer Ordner 
 ok(e.anzahl.verwaist === 0 && e.anzahl.ohne_nr === 0, 'nur ein Projekt: nichts über die erste Ebene');
 const k = e.funde.doppelt[0].schluessel;
 ok((await ruf('/api/ablagepruefung/ok', { schluessel: k, an: true })).d.ok.includes(k), '„Kein Problem“ gemerkt');
+await ruf('/api/ablagepruefung/ok', { schluessel: k, an: false });
+
+// neu nach Mock (07.12.2026): ausgewählte Projekte, nur geänderte Ordner, tiefe Suche, Empfehlung ausführen und zurück
+import { existsSync } from 'node:fs';
+writeFileSync(`${SMB}/${ordner}/Pläne/Notiz.txt`, 'Abschlagsrechnung Nr. 4 – Rechnungsnummer 4711');
+mkdirSync(`${SMB}/${ordner}/2. Ausschreibung`, { recursive: true }); mkdirSync(`${SMB}/${ordner}/4. Rechnungen`, { recursive: true });
+writeFileSync(`${SMB}/${ordner}/2. Ausschreibung/AR-4.txt`, 'Dach Meier\nAbschlagsrechnung Nr. 4\nRechnungsnummer 4711');
+await ruf('/api/ablagepruefung/start', { projekte: [projekt], zeitraum: 'tag', nurGeaendert: true, tief: true });
+for (let i = 0; i < 60; i++) { await new Promise((r) => setTimeout(r, 1000)); d = (await ruf('/api/ablagepruefung')).d; if (!d.stand.laeuft) break; }
+const n = d.ergebnis;
+ok(n.nurGeaendert && n.tief && n.geaendert.some((g) => g.ordner === ordner && g.dateien >= 5), 'geänderter Ordner mit Anzahl der Dateien: ' + JSON.stringify(n.geaendert));
+const r4 = n.funde.inhalt.find((f) => f.titel === 'AR-4.txt');
+ok(r4 && r4.tief && r4.aktion?.ziel === '4. Rechnungen', 'tiefe Suche: Rechnung im Ordner der Ausschreibung → „4. Rechnungen“');
+const dp = n.funde.doppelt.find((f) => f.aktion);
+ok(dp && dp.aktion.art === 'loeschen' && /Papierkorb/.test(dp.rat), 'Empfehlung mit Schritt: Kopie in den Papierkorb');
+const weg = `${SMB}/${ordner}/${dp.aktion.pfade[0]}`;
+const x = await ruf('/api/ablagepruefung/ausfuehren', { schluessel: [dp.schluessel, r4.schluessel] });
+ok(x.status === 200 && x.d.erledigt.includes(dp.schluessel) && x.d.zurueck === 2, 'ausgeführt: ' + JSON.stringify(x.d).slice(0, 160));
+ok(!existsSync(weg) && existsSync(`${SMB}/${ordner}/_Papierkorb/${dp.aktion.pfade[0]}`) && existsSync(`${SMB}/${ordner}/4. Rechnungen/AR-4.txt`), 'Kopie im Papierkorb, Rechnung verschoben');
+const z = await ruf('/api/ablagepruefung/zurueck', {});
+ok(z.status === 200 && existsSync(weg) && existsSync(`${SMB}/${ordner}/2. Ausschreibung/AR-4.txt`) && !z.d.erledigt.length, '„Zurück“ holt beides wieder');
+// „Kein Problem“ gilt, bis sich die Datei ändert
+const ka = n.funde.alt[0].schluessel;
+ok((await ruf('/api/ablagepruefung/ok', { schluessel: ka, an: true })).d.ok.includes(ka), '„Kein Problem“ am alten Stand');
+await new Promise((r) => setTimeout(r, 1100)); writeFileSync(`${SMB}/${ordner}/Bautagebuch/Bericht_old1.pdf`, 'geändert');
+await ruf('/api/ablagepruefung/start', { projekte: [projekt], zeitraum: 'tag' });
+for (let i = 0; i < 60; i++) { await new Promise((r) => setTimeout(r, 1000)); d = (await ruf('/api/ablagepruefung')).d; if (!d.stand.laeuft) break; }
+ok(d.ergebnis.funde.alt.some((f) => f.schluessel === ka) && !d.ok.includes(ka), 'Datei geändert: der Fund ist wieder da');

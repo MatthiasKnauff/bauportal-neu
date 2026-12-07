@@ -135,6 +135,10 @@ def main() -> None:
         import hashlib
         r = c.post("/pruefsummen", json={"zugang": z, "pfad": "2026-01 Haus A", "pfade": ["Notiz.txt", "gibt es nicht.pdf"]}, headers=k).json()
         assert r["summen"] == {"Notiz.txt": hashlib.sha256(b"Hallo").hexdigest()}, r
+        # Texte für die tiefe Suche: nur lesbare Arten, was fehlt, steht nicht im Ergebnis
+        r = c.post("/texte", json={"zugang": z, "pfad": "2026-01 Haus A", "pfade": ["Notiz.txt", "Pläne/Grundriss EG.pdf", "gibt es nicht.txt"]}, headers=k).json()
+        assert r["texte"].get("Notiz.txt") == "Hallo" and "gibt es nicht.txt" not in r["texte"], r
+        assert c.post("/texte", json={"zugang": z, "pfad": "", "pfade": ["x"] * 51}, headers=k).status_code == 400
         # Datensicherung außer Haus: als Strom, fertig umbenannt, nur die letzten „behalten“ bleiben
         import base64 as b64, json as js
         kz = {**k, "X-Zugang": b64.b64encode(js.dumps(z).encode()).decode(), "content-type": "application/octet-stream"}

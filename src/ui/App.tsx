@@ -29,6 +29,7 @@ import { Scheinwerfer, type Schritt } from './baukasten/scheinwerfer';
 import { Verlauf } from './baukasten/verlauf';
 import { WerDarfHier } from './rechte';
 import { DETAILS_ALLEIN } from './baukasten/kartenrahmen';
+import { detailsEmpfangen } from './unterbau/fensterabgleich';
 import { AnsichtZeigen, FENSTER, HANDY_APPS, KarteImFensterZeigen, karteVon, kartenZusatz, sichtbar } from './ansichten';
 import { Kontextmenue, type Menuepunkt } from './baukasten/kontextmenue';
 import { Detailkarte } from './baukasten/detailkarte';
@@ -270,7 +271,7 @@ function rueckgaengigTasten(suche?: () => void): void {
 }
 
 // Eine Karte im eigenen Browserfenster (?karte=objekt:kennung) – z. B. für den zweiten Bildschirm.
-const einzelkarte = new URLSearchParams(location.search).get('karte')?.split(':') ?? null;
+const einzelkarte = new URLSearchParams(location.search).get('karte')?.split(':') ?? null, FOLGT = new URLSearchParams(location.search).get('folgt');
 /** kleines Fenster „Zu tun“ / „Meine To-dos“ (Widget, 05.12.2026) */
 const miniLink = ((m) => (m === 'zutun' || m === 'todos' ? m : null))(new URLSearchParams(location.search).get('mini'));
 const druckLink = new URLSearchParams(location.search).get('druck');   // Druckvorschau im eigenen Browserfenster (druck.tsx)
@@ -309,8 +310,10 @@ function DetailsFenster(p: { schluessel: string }) {
 }
 
 function Kartenfenster(p: { objekt: string; id: string }) {
-  const m = modell(p.objekt);
-  const z = () => { const x = m && sicht[p.objekt]?.[p.id]; return x && !x.geloescht ? x : undefined; };
+  const m = modell(p.objekt), [id, setId] = createSignal(p.id);
+  const z = () => { const x = m && sicht[p.objekt]?.[id()]; return x && !x.geloescht ? x : undefined; };
+  // aus einer Ansicht geöffnet (?folgt=<Ansicht>): wie die rechte Seite im eigenen Fenster – immer der dort gewählte Eintrag (Wunsch 07.12.2026)
+  if (FOLGT) detailsEmpfangen(FOLGT, (s) => { if (s.gewaehlt && sicht[p.objekt]?.[s.gewaehlt]) setId(s.gewaehlt); });
   createEffect(() => { document.title = `${z()?.werte[m?.anzeigeFeld ?? ''] ?? 'Bauportal'}`; });
   // Farbe wie die Karte in ihrer App (und wie im beweglichen Fenster): die App-Farbe des Moduls, zu dem der Eintrag gehört
   createEffect(() => { const f = zustand()?.module.find((mo) => mo.objekte.some((o) => o.name === p.objekt))?.farbe; if (f) document.documentElement.style.setProperty('--app', f); });
@@ -331,8 +334,8 @@ function Kartenfenster(p: { objekt: string; id: string }) {
   return (
     <div class="kartenfenster">
       <Menueleiste rueckgaengig={RUECKGAENGIG} knoepfe={[]} />
-      <Show when={z()} fallback={<Mittetext text="Diesen Eintrag gibt es nicht (mehr) oder du darfst ihn nicht sehen." />}>
-        {(zeile) => <Detailkarte modell={m} zeile={zeile()} {...karteVon(p.objekt)} />}
+      <Show when={z()} keyed fallback={<Mittetext text="Diesen Eintrag gibt es nicht (mehr) oder du darfst ihn nicht sehen." />}>
+        {(zeile) => <Detailkarte modell={m} zeile={zeile} {...karteVon(p.objekt)} />}
       </Show>
       <div class="status" classList={{ getrennt: lage() === 'getrennt', wartet: wartendAnzahl() > 0 }}><i />{speicherStand()}</div>
     </div>

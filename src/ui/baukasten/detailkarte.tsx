@@ -51,8 +51,11 @@ export function loesche(m: ObjektModell, z: Zeile): void {
   hinweis(`„${name}“ gelöscht.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
 }
 
-/** Den Eintrag in einem eigenen Browserfenster (?karte=objekt:kennung) – in der Nähe dessen, was angeklickt wurde (fensterNebenan). */
-export function inEigenemFenster(m: ObjektModell, id: string): void { fensterNebenan(`${location.pathname}?karte=${m.name}:${id}`, `bp-${id}`); }
+/** Den Eintrag in einem eigenen Browserfenster (?karte=objekt:kennung) – in der Nähe dessen, was angeklickt wurde (fensterNebenan).
+ *  folgt: Schlüssel der Ansicht, deren Wahl das Fenster folgt (es zeigt dann immer den links gewählten Eintrag, Wunsch 07.12.2026). */
+export function inEigenemFenster(m: ObjektModell, id: string, folgt?: string): void {
+  fensterNebenan(`${location.pathname}?karte=${m.name}:${id}${folgt ? `&folgt=${encodeURIComponent(folgt)}` : ''}`, folgt ? `bp-folgt-${folgt}` : `bp-${id}`);
+}
 
 export interface AngabenReiter { titel: string; felder: string[]; dazu?: (z: Zeile) => JSX.Element;
   tabelle?: { titel?: string; kopf: [string, string]; zeilen: { text: string; feld: string }[] };
@@ -62,6 +65,9 @@ export function Detailkarte(p: {
   modell: ObjektModell; zeile: Zeile;
   onZu?: () => void;
   heftzwecke?: JSX.Element;   // Heftzwecke der Seitenleiste (vom Rahmen) – mit ihr auch „In eigenem Fenster“
+  /** Stellschraube: Schlüssel der Ansicht – „In eigenem Fenster“ folgt dann ihrer Wahl (Wunsch 07.12.2026: abgedockter Fensterbau
+   *  zeigt immer das in der Fensterliste gewählte Fenster). Ohne: das Fenster bleibt bei diesem Eintrag. */
+  fensterFolgt?: string;
   zusatz?: (z: Zeile) => JSX.Element;
   reiter?: (z: Zeile) => { titel: string; inhalt: () => JSX.Element }[];   // weitere Reiter neben den Angaben (z. B. Projekte eines Kontakts)
   reiterGewaehlt?: string | null; onReiterGewaehlt?: (titel: string | null) => void;   // von außen: welcher Reiter gilt (Titel; null = die Angaben)
@@ -213,7 +219,7 @@ export function Detailkarte(p: {
   return (
     <Kartenrahmen label={`${p.modell.titel} ${titel()}`} ref={(el) => (karte = el)} titel={p.kopfTitel?.(p.zeile) || titel() || p.modell.titel} onZu={p.bestaetigen ? undefined : p.onZu} heftzwecke={p.heftzwecke}
       ohneKopf={p.ohneKopf || p.gruppenAlsKarten} ohneRahmen={p.ohneRahmen || p.gruppenAlsKarten} ohneInhaltRand={p.gruppenAlsKarten} klasse={p.gruppenAlsKarten ? 'karten-seite' : undefined} schliessenZeichen={p.symbole?.schliessen}
-      knoepfe={<Show when={p.heftzwecke}><FensterKnopf zeichen={p.symbole?.fenster} onClick={() => inEigenemFenster(p.modell, p.zeile.id)} /></Show>}
+      knoepfe={<Show when={p.heftzwecke}><FensterKnopf zeichen={p.symbole?.fenster} onClick={() => inEigenemFenster(p.modell, p.zeile.id, p.fensterFolgt)} /></Show>}
       unterKopf={<Show when={p.blaettern && p.blaettern.anzahl > 1}>{(_) => { const b = () => p.blaettern!; return (
         <div class="karte-blaettern">
           <button class="knopf klein still" aria-label="Voriger Eintrag" disabled={b().nr <= 1} onClick={() => b().onSchritt(-1)}>‹</button>

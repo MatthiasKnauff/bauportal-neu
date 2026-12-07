@@ -5,25 +5,35 @@
 // („…_old1“) und leere Ordner (ohne die Ordner der Projektvorlage). „Kein Problem“ merkt sich ein Fund an seinem Schlüssel.
 // Zeitraum (06.12.2026): nur Funde, in denen seit dann etwas geändert oder hineinkopiert wurde (Datei: jüngeres aus Änderung und
 // Erstellung; Ordner: das jüngste von ihm und den Dateien darunter); verglichen werden nur Größen mit einer jüngeren Datei.
+// Neu nach Mock (entschieden 07.12.2026): „Nur in Ordnern mit Änderungen“ (Projektordner ohne Änderung im Zeitraum werden übersprungen,
+// die geänderten stehen mit Anzahl und letzter Änderung in der Liste), je Fund eine Empfehlung und – wo es sicher geht – ein Schritt
+// zum Ausführen (Pläne & Dateien: verschieben, in den Papierkorb; nur Administrator:innen, nie am Testserver), tiefe Suche über den
+// Text der Dateien (PDF, Word, Excel, Mail – ohne Texterkennung): Projektnummer im Dokument passt nicht, Rechnung im Ausschreibungsordner.
 import { ohneUmlaute, nummerUndName } from '../../kern/werttext';
 import { PAPIERKORB } from '../../kern/ablageordner';
 import { FASSUNGEN } from './office';
 import { stamm, unwichtig } from '../projekte/projektordner';
 
-export type FundArt = 'doppelt' | 'ordner' | 'ort' | 'verwaist' | 'ohne_nr' | 'alt' | 'leer';
+export type FundArt = 'doppelt' | 'ordner' | 'ort' | 'inhalt' | 'verwaist' | 'ohne_nr' | 'alt' | 'leer';
 export const FUND_ARTEN: Record<FundArt, string> = {
-  doppelt: 'Doppelte Dateien', ordner: 'Doppelte Ordner', ort: 'Am falschen Ort', verwaist: 'Verwaist', ohne_nr: 'Ohne Projektnummer', alt: 'Alte Stände (_old)', leer: 'Leere Ordner',
+  doppelt: 'Doppelte Datei', ordner: 'Doppelter Ordner', ort: 'Am falschen Ort', inhalt: 'Inhalt passt nicht', verwaist: 'Verwaist', ohne_nr: 'Ohne Projektnummer', alt: 'Alter Stand', leer: 'Leerer Ordner',
 };
+/** Endungen, deren Text die tiefe Suche liest (wie der Dateidienst /texte). */
+export const TEXT_ARTEN = /\.(pdf|docx|xlsx|eml|txt)$/i;
 /** So viele Funde je Art werden gespeichert und gezeigt – gezählt wird alles. */
 export const HOECHSTENS = 3000;
 
 /** erstellt: Erstellzeit auf dem Dateiserver – eine Kopie behält das Änderungsdatum des Originals, bekommt aber eine neue Erstellzeit */
 export interface Datei { pfad: string; groesse: number; geaendert: string; erstellt?: string }
 export interface Fundzeile { pfad: string; groesse: number; geaendert: string; hinweis: string }
-export interface Fund { schluessel: string; titel: string; text: string; zeilen: Fundzeile[] }
-export interface Auswertung { funde: Record<FundArt, Fund[]>; anzahl: Record<FundArt, number> }
+/** Ein Schritt in Pläne & Dateien (Pfade relativ zum Projektordner) – wie server/ablage.ts Schritt. */
+export interface Ablageschritt { art: 'verschieben' | 'loeschen'; projekt: string; pfade: string[]; ziel?: string; zielProjekt?: string }
+export interface Fund { schluessel: string; titel: string; text: string; zeilen: Fundzeile[]; art?: FundArt; rat?: string; aktion?: Ablageschritt; tief?: boolean }
+/** Ein Projektordner mit Änderungen im Zeitraum: wie viele Dateien neu oder geändert, wann zuletzt, wie viele Funde. */
+export interface Geaendert { ordner: string; dateien: number; zuletzt: string; funde: number }
+export interface Auswertung { funde: Record<FundArt, Fund[]>; anzahl: Record<FundArt, number>; geaendert: Geaendert[]; uebersprungen: number }
 /** Was eine Untersuchung gespeichert hat (Verwaltung → Ablage aufräumen). */
-export interface Ergebnis extends Auswertung { zeit: string; wer: string; bereich: 'alles' | 'projekt'; seit?: string; ordner: number; dateien: number; bytes: number; dauer: number; fehlt: string[]; angehalten: boolean }
+export interface Ergebnis extends Auswertung { zeit: string; wer: string; bereich: 'alles' | 'projekt' | 'auswahl'; seit?: string; ordner: number; dateien: number; bytes: number; dauer: number; fehlt: string[]; angehalten: boolean; nurGeaendert?: boolean; tief?: boolean }
 
 /** Ordner, die nie mitzählen (Papierkörbe, frühere Fassungen, Systemordner). */
 const AUSSEN = new Set(['$recycle.bin', '#recycle', '@eadir', '.snapshot', 'system volume information', PAPIERKORB.toLowerCase(), FASSUNGEN.toLowerCase(), 'papierkorb']);
@@ -107,6 +117,12 @@ export interface Pruefdaten {
   ordnerzeit?: Record<string, string>;
   /** Zeitraum: nur Funde mit einer Änderung seit dann (ISO); leer = alles */
   seit?: string;
+  /** nur Projektordner (erste Ebene) mit einer Änderung im Zeitraum untersuchen */
+  nurGeaendert?: boolean;
+  /** Projekt (Kennung) je Ordner der ersten Ebene – nur dort gibt es Schritte zum Ausführen */
+  ordnerProjekt?: Record<string, string>;
+  /** tiefe Suche: Text je Datei */
+  texte?: Map<string, string>;
 }
 
 const iso = (ms: number) => (ms ? new Date(ms).toISOString() : '');
@@ -114,13 +130,32 @@ const iso = (ms: number) => (ms ? new Date(ms).toISOString() : '');
 export function auswerten(q: Pruefdaten): Auswertung {
   const funde = Object.fromEntries(Object.keys(FUND_ARTEN).map((k) => [k, [] as Fund[]])) as Record<FundArt, Fund[]>, ab = q.seit ? Date.parse(q.seit) : 0;
   const anzahl = Object.fromEntries(Object.keys(FUND_ARTEN).map((k) => [k, 0])) as Record<FundArt, number>;
-  const fund = (art: FundArt, titel: string, text: string, zeilen: Fundzeile[]) => {
+  const fund = (art: FundArt, titel: string, text: string, zeilen: Fundzeile[], rat?: string, aktion?: Ablageschritt, tief?: boolean) => {
     if (ab && !zeilen.some((z) => (Date.parse(z.geaendert) || 0) >= ab)) return;   // Zeitraum: nichts seit dann geändert
     anzahl[art]++;
-    if (funde[art].length < HOECHSTENS) funde[art].push({ schluessel: schluessel(art, zeilen.length ? zeilen.map((z) => z.pfad) : [titel]), titel, text, zeilen });
+    if (funde[art].length < HOECHSTENS) funde[art].push({ schluessel: schluessel(art, zeilen.length ? zeilen.map((z) => z.pfad) : [titel]), titel, text, zeilen, art,
+      ...(rat ? { rat } : {}), ...(aktion ? { aktion } : {}), ...(tief ? { tief } : {}) });
   };
   const eigen = new Set(q.eigene ?? []), fremd = (pfad: string) => !eigen.has(pfad.split('/')[0]!);   // Ordner des Bauportals selbst: nicht untersuchen
-  const dateien = q.dateien.filter((d) => mitzaehlen(d.pfad) && fremd(d.pfad)), ordner = q.ordner.filter((o) => o && mitzaehlen(o) && fremd(o) && !/projektvorlage/i.test(o.split('/')[0]!));
+  const alleDateien = q.dateien.filter((d) => mitzaehlen(d.pfad) && fremd(d.pfad)), alleOrdner = q.ordner.filter((o) => o && mitzaehlen(o) && fremd(o) && !/projektvorlage/i.test(o.split('/')[0]!));
+  // Projektordner mit Änderungen im Zeitraum (Dateien neu oder geändert); „nur in Ordnern mit Änderungen“: die anderen übersprungen
+  const top = (p: string) => p.split('/')[0]!, geaendertJe = new Map<string, { dateien: number; zuletzt: number }>();
+  for (const d of alleDateien) {
+    const z = zeitVon(d); if (!d.pfad.includes('/') || (ab && z < ab)) continue;
+    const t = top(d.pfad), x = geaendertJe.get(t) ?? { dateien: 0, zuletzt: 0 }; x.dateien++; x.zuletzt = Math.max(x.zuletzt, z); geaendertJe.set(t, x);
+  }
+  const imBereich = (p: string) => !q.nurGeaendert || !ab || geaendertJe.has(top(p));
+  const dateien = alleDateien.filter((d) => imBereich(d.pfad)), ordner = alleOrdner.filter(imBereich);
+  const tops = [...new Set(alleOrdner.filter((o) => !o.includes('/')))];
+  const projektVon = (p: string) => q.ordnerProjekt?.[top(p)];
+  const rel = (p: string) => p.slice(top(p).length + 1);
+  const ordnerDa = new Set(alleOrdner);
+  /** Ordner eines anderen Projekts für einen Pfad: derselbe Unterordner dort, falls es ihn gibt */
+  const zielBei = (kuerzel: string, p: string) => {
+    const t = tops.find((o) => haupt(o) === kuerzel); if (!t) return null;
+    const unter = eltern(rel(p)), ziel = unter && ordnerDa.has(`${t}/${unter}`) ? unter : '';
+    return { top: t, ziel, projekt: q.ordnerProjekt?.[t] };
+  };
   const zeile = (d: Datei, hinweis = ''): Fundzeile => ({ pfad: d.pfad, groesse: d.groesse, geaendert: iso(zeitVon(d)), hinweis });
 
   // Dateien darunter (gesamt) und je Ordner ein Fingerabdruck seines Inhalts (Pfad darin und Größe, Reihenfolge egal)
@@ -141,8 +176,11 @@ export function auswerten(q: Pruefdaten): Auswertung {
   const je = new Map<string, Datei[]>();
   for (const d of dateien) { const s = q.summen.get(d.pfad); if (s) je.set(s, [...(je.get(s) ?? []), d]); }
   for (const g of [...je.values()].filter((g) => g.length > 1).sort((a, b) => b[0]!.groesse * (b.length - 1) - a[0]!.groesse * (a.length - 1))) {
-    const r = richtigZuerst(g);
-    fund('doppelt', `${name(r[0]!.pfad)} · ${r.length} Kopien`, '', [zeile(r[0]!, 'vermutlich richtig'), ...r.slice(1).map((d) => zeile(d, wieAnders(r[0]!.pfad, d.pfad)))]);
+    const r = richtigZuerst(g), kopien = r.slice(1).filter((d) => top(d.pfad) === top(r[0]!.pfad)), pr = projektVon(r[0]!.pfad);
+    const z = [zeile(r[0]!, 'vermutlich richtig'), ...r.slice(1).map((d) => zeile(d, wieAnders(r[0]!.pfad, d.pfad)))];
+    if (kopien.length === r.length - 1 && pr) fund('doppelt', `${name(r[0]!.pfad)} · ${r.length} Kopien`, '', z, `${kopien.length === 1 ? 'die Kopie' : `die ${kopien.length} Kopien`} in den Papierkorb, „${name(r[0]!.pfad)}“ bleibt`,
+      { art: 'loeschen', projekt: pr, pfade: kopien.map((d) => rel(d.pfad)) });
+    else fund('doppelt', `${name(r[0]!.pfad)} · ${r.length} Kopien`, '', z, 'prüfen, welche Fassung gilt – Kopien in anderen Projekten von Hand entfernen');
   }
 
   // doppelte Ordner: Geschwister mit gleichem Namen bis auf Kürzel und Schreibweise, Ordner im gleichnamigen Ordner, gleicher Inhalt
@@ -150,23 +188,51 @@ export function auswerten(q: Pruefdaten): Auswertung {
   for (const o of ordner) { const k = norm(name(o)); if (k.length >= 3) { const s = `${eltern(o)}\n${k}`; geschwister.set(s, [...(geschwister.get(s) ?? []), o]); } }
   for (const gl of geschwister.values()) if (gl.length > 1) {
     const s = [...gl].sort();
-    fund('ordner', s.map(name).join(' · '), 'gleicher Name bis auf Kürzel und Schreibweise', s.map(ordnerzeile)); s.forEach((o) => gemeldet.add(o));
+    fund('ordner', s.map(name).join(' · '), 'gleicher Name bis auf Kürzel und Schreibweise', s.map(ordnerzeile), 'von Hand zusammenführen: den Inhalt in einen Ordner, den anderen danach löschen'); s.forEach((o) => gemeldet.add(o));
   }
   for (const o of ordner) {
     const v = eltern(o);
-    if (v && !gemeldet.has(o) && norm(name(o)) && norm(name(o)) === norm(name(v))) { fund('ordner', `${name(o)} im gleichnamigen Ordner`, 'Ordner im Ordner mit demselben Namen', [ordnerzeile(o)]); gemeldet.add(o); }
+    if (v && !gemeldet.has(o) && norm(name(o)) && norm(name(o)) === norm(name(v))) { fund('ordner', `${name(o)} im gleichnamigen Ordner`, 'Ordner im Ordner mit demselben Namen', [ordnerzeile(o)], 'den Inhalt eine Ebene höher legen, den leeren Ordner löschen'); gemeldet.add(o); }
   }
   const inhalt = new Map<string, string[]>();
   for (const [o, h] of abdruck) if ((unter.get(o) ?? 0) >= 3) { const k = `${unter.get(o)}:${h}`; inhalt.set(k, [...(inhalt.get(k) ?? []), o]); }
   for (const roh of inhalt.values()) {
     const gl = roh.sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b)).filter((o, _, alle) => !alle.some((x) => x !== o && o.startsWith(`${x}/`)));
-    if (gl.length > 1 && !gl.every((o) => gemeldet.has(o))) fund('ordner', `${name(gl[0]!)} · gleicher Inhalt an ${gl.length} Stellen`, `${unter.get(gl[0]!)} gleiche Dateien`, gl.map(ordnerzeile));
+    if (gl.length > 1 && !gl.every((o) => gemeldet.has(o))) fund('ordner', `${name(gl[0]!)} · gleicher Inhalt an ${gl.length} Stellen`, `${unter.get(gl[0]!)} gleiche Dateien`, gl.map(ordnerzeile), 'eine Stelle behalten, die anderen von Hand löschen');
   }
 
+  // Empfehlung „zum Projekt mit dem Kürzel“: derselbe Unterordner dort, sonst dessen Projektordner
+  const rueber = (p: string, k: string): [string, Ablageschritt?] => {
+    const z = zielBei(k, p), pr = projektVon(p);
+    if (!z) return [`in den Ordner von ${k} verschieben (dort gibt es keinen Projektordner)`];
+    const wohin = z.ziel ? `${z.top}/${z.ziel}` : z.top;
+    return [`nach „${wohin}“ verschieben`, pr && z.projekt ? { art: 'verschieben', projekt: pr, pfade: [rel(p)], ziel: z.ziel, zielProjekt: z.projekt } : undefined];
+  };
   // am falschen Ort: fremdes Projektkürzel im Dateinamen
   for (const d of dateien) {
     const k = haupt(name(d.pfad)), o = kuerzelDarueber(d.pfad);
-    if (k && o && k !== o) fund('ort', name(d.pfad), `Kürzel ${k} im Namen, liegt bei ${o}`, [zeile(d, `gehört vermutlich zu ${k}`)]);
+    if (k && o && k !== o) fund('ort', name(d.pfad), `Kürzel ${k} im Namen, liegt bei ${o}`, [zeile(d, `gehört vermutlich zu ${k}`)], ...rueber(d.pfad, k));
+  }
+
+  // tiefe Suche: was im Text steht – fremde Projektnummer (mindestens zweimal, die eigene gar nicht), Rechnung im Ausschreibungsordner
+  if (q.texte) {
+    const codes = new Set(q.projekte.map((p) => haupt(p.nummer)).filter(Boolean));
+    for (const d of dateien) {
+      const t = q.texte.get(d.pfad); if (!t) continue;
+      const eigen = kuerzelDarueber(d.pfad), zahl = new Map<string, number>();
+      for (const m of t.matchAll(/\b([A-Z]{1,3}\d{2,5})\b/g)) if (codes.has(m[1]!)) zahl.set(m[1]!, (zahl.get(m[1]!) ?? 0) + 1);
+      const [fremdK, n] = [...zahl].filter(([k]) => k !== eigen).sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
+      if (eigen && fremdK && n >= 2 && !zahl.get(eigen) && haupt(name(d.pfad)) !== fremdK) {
+        fund('inhalt', name(d.pfad), `Im Dokument steht ${n}× ${fremdK}, liegt bei ${eigen}`, [zeile(d, `gehört vermutlich zu ${fremdK}`)], ...rueber(d.pfad, fremdK), true);
+        continue;
+      }
+      const kopf = t.slice(0, 1500);
+      if (/ausschreibung|angebot/i.test(eltern(d.pfad)) && /(abschlags|schluss|teilschluss)rechnung|rechnungs-?\s?(nr|nummer)/i.test(kopf) && !/\bangebot\b/i.test(kopf.slice(0, 400))) {
+        const ziel = ordner.filter((o) => top(o) === top(d.pfad) && /rechnung/.test(norm(name(o)))).sort((a, b) => a.length - b.length)[0], pr = projektVon(d.pfad);
+        fund('inhalt', name(d.pfad), 'Rechnung im Ordner der Ausschreibung', [zeile(d, 'eine Rechnung')], ziel ? `nach „${ziel}“ verschieben` : 'in den Ordner der Rechnungsprüfung verschieben',
+          ziel && pr ? { art: 'verschieben', projekt: pr, pfade: [rel(d.pfad)], ziel: rel(ziel) } : undefined, true);
+      }
+    }
   }
 
   // erste Ebene: verwaiste Projektordner, Ordner ohne Projektnummer, Projekte ohne Ordner
@@ -177,27 +243,35 @@ export function auswerten(q: Pruefdaten): Auswertung {
     for (const o of oben) {
       if (eingetragen.has(o)) continue;
       const k = haupt(o);
-      if (k && !codes.has(k)) fund('verwaist', o, 'Projektordner ohne Projekt im Bauportal', [ordnerzeile(o)]);
+      if (k && !codes.has(k)) fund('verwaist', o, 'Projektordner ohne Projekt im Bauportal', [ordnerzeile(o)], 'Projekt im Bauportal anlegen oder den Ordner ins Archiv legen');
       else if (!k) {
         const n = norm(o), best = q.projekte.map((p) => ({ p, r: aehnlich(n, norm(p.name)) })).sort((a, b) => b.r - a.r)[0];
-        fund('ohne_nr', o, best && best.r >= 0.6 ? `vermutlich ${nummerUndName(best.p)}` : 'kein passendes Projekt gefunden', [ordnerzeile(o)]);
+        fund('ohne_nr', o, best && best.r >= 0.6 ? `vermutlich ${nummerUndName(best.p)}` : 'kein passendes Projekt gefunden', [ordnerzeile(o)],
+          best && best.r >= 0.6 ? `auf dem Dateiserver in „${haupt(best.p.nummer)} ${o}“ umbenennen` : 'Projektnummer voranstellen oder ins Archiv legen');
       }
     }
     const da = new Set(oben.map(haupt));
     for (const p of q.projekte) {
       const k = haupt(p.nummer);
-      if (k && !p.archiviert && !da.has(k) && !p.ordner) fund('verwaist', nummerUndName(p), 'Projekt im Bauportal ohne Ordner auf dem Dateiserver', [{ pfad: nummerUndName(p), groesse: 0, geaendert: '', hinweis: 'Ordner fehlt' }]);
+      if (k && !p.archiviert && !da.has(k) && !p.ordner) fund('verwaist', nummerUndName(p), 'Projekt im Bauportal ohne Ordner auf dem Dateiserver', [{ pfad: nummerUndName(p), groesse: 0, geaendert: '', hinweis: 'Ordner fehlt' }], 'am Projekt den Ordner wählen oder anlegen');
     }
   }
 
   // alte Stände (Bautagebuch „…_old1.pdf“, alte Fototag-Ordner „…_old2“)
   const ALT = /_old\d*$/i;
-  for (const d of dateien) { const n = name(d.pfad); if (/\.pdf$/i.test(n) && ALT.test(n.slice(0, -4))) fund('alt', n, 'alter Stand des Bautagebuchs', [zeile(d)]); }
-  for (const o of ordner) if (ALT.test(name(o))) fund('alt', name(o), 'alter Fototag-Ordner', [ordnerzeile(o)]);
+  const weg = (p: string): Ablageschritt | undefined => { const pr = projektVon(p); return pr && p.includes('/') ? { art: 'loeschen', projekt: pr, pfade: [rel(p)] } : undefined; };
+  for (const d of dateien) { const n = name(d.pfad); if (/\.pdf$/i.test(n) && ALT.test(n.slice(0, -4))) fund('alt', n, 'alter Stand des Bautagebuchs', [zeile(d)], 'in den Papierkorb', weg(d.pfad)); }
+  for (const o of ordner) if (ALT.test(name(o))) fund('alt', name(o), 'alter Fototag-Ordner', [ordnerzeile(o)], 'in den Papierkorb', weg(o));
 
   // leere Ordner: nur der oberste, ohne die Ordner der Projektvorlage
   const gewollt = new Set(q.vorlage.map((v) => norm(name(v))).filter(Boolean));
   const leer = new Set(ordner.filter((o) => o.includes('/') && !unter.get(o) && !gewollt.has(norm(name(o)))));
-  for (const o of [...leer].sort()) if (!leer.has(eltern(o))) fund('leer', name(o), '', [{ pfad: o, groesse: 0, geaendert: iso(neu.get(o) ?? 0), hinweis: 'leer' }]);
-  return { funde, anzahl };
+  for (const o of [...leer].sort()) if (!leer.has(eltern(o))) fund('leer', name(o), 'nicht aus der Projektvorlage', [{ pfad: o, groesse: 0, geaendert: iso(neu.get(o) ?? 0), hinweis: 'leer' }], 'in den Papierkorb', weg(o));
+
+  // geänderte Projektordner mit der Zahl ihrer Funde, das Neueste zuerst
+  const fundeJe = new Map<string, number>();
+  for (const l of Object.values(funde)) for (const f of l) for (const t of new Set(f.zeilen.map((z) => top(z.pfad)))) fundeJe.set(t, (fundeJe.get(t) ?? 0) + 1);
+  const geaendert = [...geaendertJe].map(([o, x]) => ({ ordner: o, dateien: x.dateien, zuletzt: iso(x.zuletzt), funde: fundeJe.get(o) ?? 0 })).sort((a, b) => b.zuletzt.localeCompare(a.zuletzt));
+  const uebersprungen = q.nurGeaendert && ab ? tops.filter((t) => !geaendertJe.has(t)).length : 0;
+  return { funde, anzahl, geaendert, uebersprungen };
 }

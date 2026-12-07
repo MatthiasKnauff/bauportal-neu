@@ -226,6 +226,80 @@ def pruefsummen(a: Pruefsummen, x_schluessel: str | None = Header(default=None))
     return {"summen": summen}
 
 
+class Texte(Anfrage):
+    """pfad = Ordner, pfade = Dateien darunter (relativ) – höchstens 50 je Anfrage."""
+    pfade: list[str]
+
+
+_TEXT_ARTEN = {"pdf", "docx", "xlsx", "eml", "txt"}
+_TEXT_ZEICHEN = 6000   # je Datei: reicht für Kopf, Betreff und Projektangaben
+
+
+def _inhaltstext(daten: bytes, endung: str) -> str:
+    """Text einer Datei ohne Texterkennung (Entscheidung 07.12.2026, tiefe Suche in „Ablage aufräumen“): PDF mit Textebene
+    (erste 5 Seiten), Word, Excel, Mail, Text. Scans ohne Textebene bleiben leer."""
+    if endung == "pdf":
+        import pypdfium2 as pdfium
+        pdf = pdfium.PdfDocument(daten)
+        try:
+            return "\n".join(pdf[i].get_textpage().get_text_range() for i in range(min(5, len(pdf))))
+        finally:
+            pdf.close()
+    if endung == "docx":
+        import zipfile
+        with zipfile.ZipFile(io.BytesIO(daten)) as z:
+            xml = z.read("word/document.xml").decode("utf-8", "replace")
+        return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", xml.replace("</w:p>", "\n")))
+    if endung == "xlsx":
+        import openpyxl
+        wb = openpyxl.load_workbook(io.BytesIO(daten), read_only=True, data_only=True)
+        teile: list[str] = []
+        try:
+            for ws in wb.worksheets[:3]:
+                for zeile in ws.iter_rows(max_row=200, values_only=True):
+                    teile.extend(str(v) for v in zeile if v not in (None, ""))
+                    if sum(len(t) for t in teile) > _TEXT_ZEICHEN:
+                        return " ".join(teile)
+        finally:
+            wb.close()
+        return " ".join(teile)
+    if endung == "eml":
+        import email
+        from email import policy
+        m = email.message_from_bytes(daten, policy=policy.default)
+        teil = m.get_body(preferencelist=("plain", "html"))
+        rumpf = teil.get_content() if teil else ""
+        return f"{m.get('subject', '')}\n{re.sub(r'<[^>]+>', ' ', rumpf)}"
+    return daten.decode("utf-8", "replace")
+
+
+@app.post("/texte")
+def texte(a: Texte, x_schluessel: str | None = Header(default=None)):
+    """Text je Datei für die tiefe Suche – nur lesen. Was fehlt, gesperrt, zu groß (über 30 MB) oder nicht lesbar ist,
+    steht nicht im Ergebnis."""
+    _pruefe(x_schluessel)
+    if len(a.pfade) > 50:
+        raise Fehler("Höchstens 50 Dateien je Anfrage")
+    try:
+        v, wurzel = _ziel(a.zugang)
+    except Exception as e:  # noqa: BLE001
+        raise _deute(e) from e
+    aus = {}
+    for rel in a.pfade:
+        endung = rel.rsplit(".", 1)[-1].lower() if "." in rel else ""
+        if endung not in _TEXT_ARTEN:
+            continue
+        try:
+            pfad = _pfad(wurzel, "/".join(t for t in (a.pfad, rel) if t))
+            if smbclient.stat(pfad, **v).st_size > 30 * 1024 * 1024:
+                continue
+            with smbclient.open_file(pfad, mode="rb", share_access="rwd", **v) as f:
+                aus[rel] = _inhaltstext(f.read(), endung)[:_TEXT_ZEICHEN]
+        except Exception:  # noqa: BLE001 – fehlt, gesperrt oder kaputt: diese Datei ohne Text
+            continue
+    return {"texte": aus}
+
+
 @app.post("/datei")
 def datei(a: Anfrage, x_schluessel: str | None = Header(default=None)):
     """Inhalt einer Datei, stückweise durchgereicht."""

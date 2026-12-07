@@ -317,7 +317,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
     return { versionId: p.objektId, seq: p.seq };
   });
 
-  ablageRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
+  const ablageSchritte = ablageRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
   const office = officeRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet });
   versandRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
   webpushRouten(app, { db, nurAngemeldet });
@@ -409,7 +409,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   projektpaketRouten(app, { db, register, nurAngemeldet, rechteVerteilen: () => void verteilen(true) });
   onedriveRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet });
   wikiAblageStarten(app, { db, register, umgebung: e.umgebung, nurAngemeldet });
-  ablagepruefungRouten(app, db, { nurAngemeldet });
+  ablagepruefungRouten(app, db, { nurAngemeldet, umgebung: e.umgebung, schritte: ablageSchritte });
   nachschlagRouten(app, { db, register, nurAngemeldet });
   uebernahmeRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
 

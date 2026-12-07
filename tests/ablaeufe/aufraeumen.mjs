@@ -7,12 +7,20 @@ const a = await (await br.newContext({ viewport: { width: 1500, height: 900 } })
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click(); await a.locator('.st-raster').waitFor();
 await a.locator('.kopf .marke').click(); await a.locator('.kachel', { has: a.locator('strong', { hasText: /^Verwaltung$/ }) }).click();
 await a.getByRole('tab', { name: 'Ablage aufräumen' }).click();
-await a.getByText('Noch nicht untersucht.').waitFor();
+await a.getByText('Noch nicht gesucht.').waitFor();
 ok(true, 'Seite „Ablage aufräumen“ unter System');
-await a.getByRole('button', { name: 'Untersuchen', exact: true }).click(); await a.waitForTimeout(800);
+// neu nach Mock (07.12.2026): schmal, Zeitraum, Projekte (alle oder Auswahl mit Häkchen), zwei Schalter
+ok(await a.locator('.ab-seite').evaluate((e) => e.getBoundingClientRect().width) <= 900, 'schmal (höchstens ~880 px)');
+ok(await a.getByLabel(/Nur in Ordnern mit Änderungen/).isChecked() && !(await a.getByLabel(/Tiefe Suche/).isChecked()), 'Schalter: nur geänderte Ordner an, tiefe Suche aus');
+await a.getByRole('button', { name: /Projekte wählen/ }).click();
+const haken = a.locator('.auswahlliste-fenster .auswahlliste-haken').first(); await haken.click(); await a.keyboard.press('Escape');
+ok(/1 Projekt gewählt/.test(await a.locator('.ab-seite').innerText()) && /1 Projekt · geändert/.test(await a.locator('.ab-los').innerText()), 'Auswahl mit Häkchen: 1 Projekt');
+await a.getByRole('button', { name: 'Alle Projekte' }).click();
+ok(/Alle Projekte · geändert seit 1 Monat · nur Ordner mit Änderungen/.test(await a.locator('.ab-los').innerText()), 'Zusammenfassung über „Suchen“');
+await a.locator('.ab-los').getByRole('button', { name: 'Suchen', exact: true }).click(); await a.waitForTimeout(800);
 ok(/Ablage|Dateidienst|Dateiserver/.test(await a.getByText('Die Ablage ist noch nicht eingerichtet').count() ? 'Ablage' : ''), 'ohne Ablage: verständliche Meldung');
 const r = await a.request.post(B + '/api/ablagepruefung/ok', { data: { schluessel: 'doppelt:0123456789abcdef', an: true } });
-ok((await r.json()).ok.includes('doppelt:0123456789abcdef'), '„Kein Problem“ gemerkt');
+ok(r.status() === 200, '„Kein Problem“ angenommen (gezeigt wird es an den Funden – aufraeumensmb.mjs)');
 await a.request.post(B + '/api/ablagepruefung/ok', { data: { schluessel: 'doppelt:0123456789abcdef', an: false } });
 ok(fehler.length === 0, 'keine Fehler auf der Seite: ' + fehler.join(' | '));
 await br.close();

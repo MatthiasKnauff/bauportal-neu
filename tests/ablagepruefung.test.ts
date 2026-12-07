@@ -72,3 +72,39 @@ test('Ablage aufräumen: Zeitraum (06.12.2026)', async () => {
   assert.equal(a.anzahl.verwaist, 0, 'Projekt ohne Ordner hat kein Datum');
   assert.equal(auswerten({ dateien, ordner: ['A1 X'], summen, vorlage: [], projekte: [] }).anzahl.doppelt, 2, 'ohne Zeitraum alles');
 });
+
+test('Ablage aufräumen neu (Mock 07.12.2026): nur geänderte Ordner, Empfehlungen mit Schritten, tiefe Suche', () => {
+  const alt = '2025-01-01T00:00:00Z', neu = '2026-12-06T10:00:00Z', seit = '2026-12-01T00:00:00Z';
+  const dateien = [
+    d('A100 Haus/Pläne/GR.pdf', 50, alt), d('A100 Haus/Pläne/Kopie von GR.pdf', 50, neu),   // doppelt im selben Projekt
+    d('A100 Haus/Protokolle/BB 14.pdf', 9, neu),   // tiefe Suche: gehört zu A200
+    d('A100 Haus/2. Ausschreibung/Angebote/AR-3 Dach.pdf', 8, neu),   // tiefe Suche: Rechnung
+    d('A100 Haus/8. Bautagebuch/Bericht_old1.pdf', 7, neu),
+    d('A200 Halle/Pläne/x.pdf', 3, alt), d('A200 Halle/Leer/.keep', 0, alt),
+  ];
+  const ordner = ['A100 Haus', 'A100 Haus/Pläne', 'A100 Haus/Protokolle', 'A100 Haus/2. Ausschreibung', 'A100 Haus/2. Ausschreibung/Angebote', 'A100 Haus/4. Durchführung',
+    'A100 Haus/4. Durchführung/Rechnungsprüfung', 'A100 Haus/8. Bautagebuch', 'A100 Haus/Neu leer', 'A200 Halle', 'A200 Halle/Pläne', 'A200 Halle/Protokolle', 'A200 Halle/Alt leer'];
+  const summen = new Map([['A100 Haus/Pläne/GR.pdf', 's'], ['A100 Haus/Pläne/Kopie von GR.pdf', 's']]);
+  const texte = new Map([['A100 Haus/Protokolle/BB 14.pdf', 'Protokoll Baubesprechung A200 Halle … A200 Halle, Seite 2'],
+    ['A100 Haus/2. Ausschreibung/Angebote/AR-3 Dach.pdf', 'Dach Meier GmbH\nAbschlagsrechnung Nr. 3\nRechnungsnummer AR-3']]);
+  const projekte = [{ nummer: 'A100', name: 'Haus' }, { nummer: 'A200', name: 'Halle' }];
+  const a = auswerten({ dateien, ordner, summen, vorlage: [], projekte, seit, nurGeaendert: true, ordnerProjekt: { 'A100 Haus': 'p100', 'A200 Halle': 'p200' }, texte,
+    ordnerzeit: { 'A100 Haus/Neu leer': neu, 'A200 Halle/Alt leer': neu } });
+  assert.deepEqual(a.geaendert.map((g) => [g.ordner, g.dateien]), [['A100 Haus', 4]], 'nur A100 geändert');
+  assert.equal(a.uebersprungen, 1, 'A200 übersprungen');
+  assert.ok(!JSON.stringify(a.funde.leer).includes('A200'), 'im übersprungenen Ordner nichts gesucht');
+  const dop = a.funde.doppelt[0]!;
+  assert.deepEqual(dop.aktion, { art: 'loeschen', projekt: 'p100', pfade: ['Pläne/Kopie von GR.pdf'] }, 'Kopie in den Papierkorb');
+  assert.match(dop.rat!, /Papierkorb.*GR\.pdf/);
+  const fremd = a.funde.inhalt.find((f) => f.titel === 'BB 14.pdf')!;
+  assert.ok(fremd.tief && /2× A200/.test(fremd.text), 'tiefe Suche: Projektnummer im Text');
+  assert.deepEqual(fremd.aktion, { art: 'verschieben', projekt: 'p100', pfade: ['Protokolle/BB 14.pdf'], ziel: 'Protokolle', zielProjekt: 'p200' }, 'in denselben Unterordner bei A200');
+  const re = a.funde.inhalt.find((f) => f.titel === 'AR-3 Dach.pdf')!;
+  assert.deepEqual(re.aktion, { art: 'verschieben', projekt: 'p100', pfade: ['2. Ausschreibung/Angebote/AR-3 Dach.pdf'], ziel: '4. Durchführung/Rechnungsprüfung' }, 'Rechnung zur Rechnungsprüfung');
+  assert.deepEqual(a.funde.alt[0]!.aktion, { art: 'loeschen', projekt: 'p100', pfade: ['8. Bautagebuch/Bericht_old1.pdf'] });
+  assert.deepEqual(a.funde.leer.map((f) => f.aktion), [{ art: 'loeschen', projekt: 'p100', pfade: ['Neu leer'] }], 'leerer Ordner in den Papierkorb');
+  assert.equal(a.geaendert[0]!.funde, a.funde.doppelt.length + a.funde.inhalt.length + a.funde.alt.length + a.funde.leer.length + a.funde.ordner.length + a.funde.ort.length, 'Funde je Ordner gezählt');
+  const ohne = auswerten({ dateien, ordner, summen, vorlage: [], projekte, seit, nurGeaendert: false, ordnerzeit: { 'A100 Haus/Neu leer': neu, 'A200 Halle/Alt leer': neu } });
+  assert.ok(ohne.funde.leer.some((f) => f.zeilen[0]!.pfad === 'A200 Halle/Alt leer'), 'ohne „nur geänderte“: auch A200 durchsucht');
+  assert.ok(!ohne.funde.doppelt[0]!.aktion, 'ohne Projekt zum Ordner: kein Schritt, nur die Empfehlung');
+});

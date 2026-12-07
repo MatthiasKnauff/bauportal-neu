@@ -4,18 +4,24 @@
 // Ergebnis und „Kein Problem“ liegen in kern_meta; der Fortschritt im Speicher (die Seite fragt alle 3 s).
 // Zeitraum (06.12.2026): 1 Tag · 1 Woche · 1 Monat · 1 Jahr · frei ab Datum · alles – gelesen wird alles, verglichen und gemeldet nur,
 // was seit dann geändert oder hineinkopiert wurde.
+// Neu nach Mock (07.12.2026): Auswahl mehrerer Projekte, „nur in Ordnern mit Änderungen“, tiefe Suche (Text über den Dateidienst /texte,
+// nur geänderte Dateien), Ausführen der Empfehlungen über die Schritte von Pläne & Dateien (server/ablage.ts – Papierkorb statt löschen,
+// die Dokumente gehen mit) und „Zurück“; nur Administrator:innen, nie am Testserver. „Kein Problem“ gilt, bis sich etwas am Fund ändert.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { nurAdmin } from './bereich';
 import { Ablehnung } from './protokoll';
 import type { Db } from './db';
 import { dienst, ordnerDesProjekts, sauber, zugang } from './ablage';
-import { auswerten, gleicheGroesse, mitzaehlen, seitAus, type Datei, type Ergebnis } from '../module/dateien/ablagepruefung';
+import { TEXT_ARTEN, auswerten, gleicheGroesse, haupt, mitzaehlen, seitAus, zeitVon, type Datei, type Ergebnis, type Fund } from '../module/dateien/ablagepruefung';
+import type { Schritt, SchritteAusfuehren } from './ablage';
 import { vorlageFinden } from '../module/projekte/projektordner';
 import { ordnerInDerAblage } from './sicherung';
 
 interface Stand { laeuft: boolean; start: string; prozent: number; text: string; dateien: number; fehler: string; halt: boolean }
 
-const ERGEBNIS = 'ablagepruefung.ergebnis', OK = 'ablagepruefung.ok';
+const ERGEBNIS = 'ablagepruefung.ergebnis', OK = 'ablagepruefung.ok', ERLEDIGT = 'ablagepruefung.erledigt', ZURUECK = 'ablagepruefung.zurueck';
+/** „Kein Problem“: Schlüssel → jüngste Änderung des Funds beim Abhaken (danach geändert: der Fund kommt wieder; leer: für immer, wie bisher) */
+type Ok = Record<string, string>;
 let stand: Stand = { laeuft: false, start: '', prozent: 0, text: '', dateien: 0, fehler: '', halt: false };
 const PAUSE = 50;   // ms nach jedem Ordner der ersten Ebene – der Dateiserver bleibt für alle anderen schnell
 const warte = (ms: number) => new Promise((r) => setTimeout(r, ms).unref?.());
@@ -30,18 +36,28 @@ interface Liste { dateien: Datei[]; ordner: string[]; ordnerzeit?: Record<string
 const alle = async (z: unknown, pfad: string) => (await (await dienst('/alle', { zugang: z, pfad }, 300000)).json()) as Liste;
 
 /** Die Untersuchung selbst (läuft im Hintergrund weiter, auch wenn die Seite zu ist). */
-async function durchfuehren(db: Db, wer: string, projekt: string | null, seit: string): Promise<void> {
+interface Auftrag { projekte: string[]; seit: string; nurGeaendert: boolean; tief: boolean }
+async function durchfuehren(db: Db, wer: string, auf: Auftrag): Promise<void> {
+  const { seit } = auf;
   const t0 = Date.now(), z = await zugang(db);
   const dateien: Datei[] = [], ordner: string[] = [], fehlt: string[] = [], ordnerzeit: Record<string, string> = {};
   const projekte = (await db.query("select id, nummer, name, ordner, status from o_projekt where not geloescht")).rows as { id: string; nummer: string | null; name: string; ordner: string | null; status: string | null }[];
   // was untersucht wird: die erste Ebene der Freigabe – oder nur der Ordner des gewählten Projekts
   const oben = ((await (await dienst('/liste', { zugang: z, pfad: '' })).json()) as { eintraege: { name: string; ordner: boolean; groesse: number; geaendert: string }[] }).eintraege;
   let ziele = oben.filter((e) => e.ordner).map((e) => e.name);
-  if (projekt) {
-    const p = projekte.find((x) => x.id === projekt);
-    const o = p ? await ordnerDesProjekts(db, p) : null;
-    if (!o) throw new Ablehnung('Das Projekt hat keinen Ordner auf dem Dateiserver');
-    ziele = [sauber(o)];
+  // Projekt je Ordner der ersten Ebene: der am Projekt gewählte Ordner, sonst der mit seiner Nummer
+  const ordnerProjekt: Record<string, string> = {};
+  for (const p of projekte) {
+    const t = (p.ordner ?? '').split('/')[0] || ziele.find((o) => haupt(o) && haupt(o) === haupt(p.nummer ?? ''));
+    if (t && !ordnerProjekt[t]) ordnerProjekt[t] = p.id;
+  }
+  if (auf.projekte.length) {
+    ziele = [];
+    for (const id of auf.projekte) {
+      const p = projekte.find((x) => x.id === id), o = p ? await ordnerDesProjekts(db, p) : null;
+      if (o) ziele.push(sauber(o)); else fehlt.push(`${p?.nummer ?? ''} ${p?.name ?? 'unbekanntes Projekt'} (kein Ordner auf dem Dateiserver)`.trim());
+    }
+    if (!ziele.length) throw new Ablehnung('Die gewählten Projekte haben keinen Ordner auf dem Dateiserver');
   } else for (const e of oben) { if (!e.ordner) dateien.push({ pfad: e.name, groesse: e.groesse, geaendert: e.geaendert }); else ordnerzeit[e.name] = e.geaendert; }
   // Ordner der Projektvorlage: ihre leeren Ordner sind gewollt
   const vorlageOrdner = vorlageFinden(oben.filter((e) => e.ordner).map((e) => e.name));
@@ -70,26 +86,55 @@ async function durchfuehren(db: Db, wer: string, projekt: string | null, seit: s
     } catch (e) { fehlt.push(`Prüfsummen (${(e as Error).message})`); }
     await warte(PAUSE);
   }
+  // tiefe Suche: der Text der Dateien, die im Zeitraum geändert wurden (nur lesbare Arten, höchstens 5000), 50 je Anfrage
+  const texte = new Map<string, string>();
+  if (auf.tief && !stand.halt) {
+    const ab = seit ? Date.parse(seit) : 0, lesen = dateien.filter((d) => TEXT_ARTEN.test(d.pfad) && mitzaehlen(d.pfad) && (!ab || zeitVon(d) >= ab)).slice(0, 5000);
+    for (let i = 0; i < lesen.length && !stand.halt; i += 50) {
+      stand = { ...stand, prozent: 70 + Math.round((14 * i) / lesen.length), text: `Lese Inhalte (${i.toLocaleString('de')} von ${lesen.length.toLocaleString('de')})` };
+      try {
+        const r = (await (await dienst('/texte', { zugang: z, pfad: '', pfade: lesen.slice(i, i + 50).map((d) => d.pfad) }, 600000)).json()) as { texte: Record<string, string> };
+        for (const [k, v] of Object.entries(r.texte)) texte.set(k, v);
+      } catch (e) { fehlt.push(`Inhalte (${(e as Error).message})`); }
+      await warte(PAUSE);
+    }
+  }
   const angehalten = stand.halt;
   const a = angehalten ? auswerten({ dateien: [], ordner: [], summen: new Map(), projekte: [], vorlage: [] })
-    : auswerten({ dateien, ordner, summen, vorlage, ordnerzeit, seit, eigene: [await ordnerInDerAblage(db)].filter((x): x is string => !!x), nurEiner: !!projekt, projekte: projekte.map((p) => ({ nummer: p.nummer ?? '', name: p.name, archiviert: p.status === 'archiviert', ordner: p.ordner ?? '' })) });
-  const e: Ergebnis = { ...a, zeit: new Date().toISOString(), wer, bereich: projekt ? 'projekt' : 'alles', seit, ordner: ziele.length, dateien: dateien.length,
+    : auswerten({ dateien, ordner, summen, vorlage, ordnerzeit, seit, eigene: [await ordnerInDerAblage(db)].filter((x): x is string => !!x), nurEiner: auf.projekte.length > 0,
+      nurGeaendert: auf.nurGeaendert, ordnerProjekt, texte: auf.tief ? texte : undefined, projekte: projekte.map((p) => ({ nummer: p.nummer ?? '', name: p.name, archiviert: p.status === 'archiviert', ordner: p.ordner ?? '' })) });
+  const e: Ergebnis = { ...a, zeit: new Date().toISOString(), wer, bereich: auf.projekte.length === 1 ? 'projekt' : auf.projekte.length ? 'auswahl' : 'alles', seit, nurGeaendert: auf.nurGeaendert, tief: auf.tief, ordner: ziele.length, dateien: dateien.length,
     bytes: dateien.reduce((s, d) => s + d.groesse, 0), dauer: Math.round((Date.now() - t0) / 1000), fehlt, angehalten };
   await setze(db, ERGEBNIS, e);
+  await setze(db, ERLEDIGT, []);
 }
 
-export function ablagepruefungRouten(app: FastifyInstance, db: Db, e: { nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
-  const antwort = async () => ({ stand, ergebnis: await lies<Ergebnis | null>(db, ERGEBNIS, null), ok: await lies<string[]>(db, OK, []) });
+/** Die jüngste Änderung eines Funds (für „Kein Problem bis zur nächsten Änderung“). */
+const juengste = (f: Fund) => f.zeilen.reduce((m, z) => (z.geaendert > m ? z.geaendert : m), '');
+async function okLesen(db: Db): Promise<Ok> {
+  const roh = await lies<Ok | string[]>(db, OK, {});
+  return Array.isArray(roh) ? Object.fromEntries(roh.map((k) => [k, ''])) : roh;   // bisher eine Liste: gilt weiter für immer
+}
+/** Ausgeblendet: abgehakt und seitdem nichts geändert. */
+export const istOk = (ok: Ok, f: Fund) => f.schluessel in ok && (!ok[f.schluessel] || juengste(f) <= ok[f.schluessel]!);
+
+export function ablagepruefungRouten(app: FastifyInstance, db: Db, e: { nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>; umgebung: string; schritte: SchritteAusfuehren }): void {
+  const antwort = async () => {
+    const ergebnis = await lies<Ergebnis | null>(db, ERGEBNIS, null), ok = await okLesen(db);
+    const aus = ergebnis ? Object.values(ergebnis.funde).flat().filter((f) => istOk(ok, f)).map((f) => f.schluessel) : [];
+    return { stand, ergebnis, ok: aus, erledigt: await lies<string[]>(db, ERLEDIGT, []), zurueck: (await lies<{ schritte: Schritt[] }>(db, ZURUECK, { schritte: [] })).schritte.length, ausfuehren: e.umgebung !== 'test' };
+  };
   app.get('/api/ablagepruefung', { preHandler: e.nurAngemeldet }, async (req) => { nurAdmin(req); return antwort(); });
   app.post('/api/ablagepruefung/start', { preHandler: e.nurAngemeldet }, async (req) => {
     nurAdmin(req);
     if (stand.laeuft) throw new Ablehnung('Die Untersuchung läuft schon');
-    const b = (req.body ?? {}) as { projekt?: unknown; zeitraum?: unknown; ab?: unknown }, p = b.projekt;
+    const b = (req.body ?? {}) as { projekt?: unknown; projekte?: unknown; zeitraum?: unknown; ab?: unknown; nurGeaendert?: unknown; tief?: unknown };
+    const projekte = (Array.isArray(b.projekte) ? b.projekte : typeof b.projekt === 'string' && b.projekt ? [b.projekt] : []).filter((x): x is string => typeof x === 'string' && /^[0-9a-f-]{36}$/.test(x));
     const seit = seitAus(b.zeitraum ?? 'alles', b.ab);
     if (seit === null) throw new Ablehnung('Bitte ein Datum wählen, ab dem untersucht werden soll');
     await zugang(db);   // Ablage nicht eingerichtet: gleich sagen, nicht erst im Hintergrund
     stand = { laeuft: true, start: new Date().toISOString(), prozent: 0, text: 'Beginne …', dateien: 0, fehler: '', halt: false };
-    void durchfuehren(db, req.benutzer!.name ?? '', typeof p === 'string' && p ? p : null, seit)
+    void durchfuehren(db, req.benutzer!.name ?? '', { projekte, seit, nurGeaendert: b.nurGeaendert !== false, tief: b.tief === true })
       .then(() => { stand = { ...stand, laeuft: false, prozent: 100, text: '' }; }, (x: Error) => { stand = { ...stand, laeuft: false, fehler: x.message }; });
     return antwort();
   });
@@ -98,9 +143,37 @@ export function ablagepruefungRouten(app: FastifyInstance, db: Db, e: { nurAngem
     nurAdmin(req);
     const b = (req.body ?? {}) as { schluessel?: unknown; an?: unknown };
     if (typeof b.schluessel !== 'string' || !/^[a-z_]+:[0-9a-f]{16}$/.test(b.schluessel)) throw new Ablehnung('Unbekannter Fund');
-    const ok = new Set(await lies<string[]>(db, OK, []));
-    if (b.an) ok.add(b.schluessel); else ok.delete(b.schluessel);
-    await setze(db, OK, [...ok]);
+    const ok = await okLesen(db), f = Object.values((await lies<Ergebnis | null>(db, ERGEBNIS, null))?.funde ?? {}).flat().find((x) => x.schluessel === b.schluessel);
+    if (b.an) ok[b.schluessel] = f ? juengste(f) || new Date().toISOString() : new Date().toISOString(); else delete ok[b.schluessel];
+    await setze(db, OK, ok);
+    return antwort();
+  });
+  // Empfehlungen ausführen (Entscheidung 07.12.2026): nur Administrator:innen, nie am Testserver; die Schritte von Pläne & Dateien
+  // (Löschen = Papierkorb, die Dokumente gehen mit) – die Gegenschritte bleiben für „Zurück“
+  app.post('/api/ablagepruefung/ausfuehren', { preHandler: e.nurAngemeldet }, async (req) => {
+    nurAdmin(req);
+    if (e.umgebung === 'test') throw new Ablehnung('Der Testserver darf den Dateiserver nur lesen – ausführen geht auf dem Produktivserver');
+    const b = (req.body ?? {}) as { schluessel?: unknown }, wahl = new Set(Array.isArray(b.schluessel) ? b.schluessel.map(String) : []);
+    const erledigt = new Set(await lies<string[]>(db, ERLEDIGT, []));
+    const funde = Object.values((await lies<Ergebnis | null>(db, ERGEBNIS, null))?.funde ?? {}).flat().filter((f) => wahl.has(f.schluessel) && f.aktion && !erledigt.has(f.schluessel));
+    if (!funde.length) throw new Ablehnung('Nichts auszuführen');
+    const zurueck: Schritt[] = [];
+    for (const f of funde) {
+      const r = await e.schritte(req.benutzer!, [f.aktion! as Schritt]);
+      zurueck.unshift(...r.zurueck); erledigt.add(f.schluessel);
+    }
+    await setze(db, ERLEDIGT, [...erledigt]);
+    await setze(db, ZURUECK, { schritte: zurueck, schluessel: funde.map((f) => f.schluessel) });   // „Zurück“ nimmt den letzten Auftrag zurück
+    return antwort();
+  });
+  app.post('/api/ablagepruefung/zurueck', { preHandler: e.nurAngemeldet }, async (req) => {
+    nurAdmin(req);
+    const z = await lies<{ schritte: Schritt[]; schluessel: string[] }>(db, ZURUECK, { schritte: [], schluessel: [] });
+    if (!z.schritte.length) throw new Ablehnung('Nichts zurückzunehmen');
+    await e.schritte(req.benutzer!, z.schritte);
+    const zuruecknehmen = new Set(z.schluessel);
+    await setze(db, ZURUECK, { schritte: [], schluessel: [] });
+    await setze(db, ERLEDIGT, (await lies<string[]>(db, ERLEDIGT, [])).filter((k) => !zuruecknehmen.has(k)));
     return antwort();
   });
 }
