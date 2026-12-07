@@ -3,6 +3,7 @@
 // (mit Pfosten bzw. Kämpfer, oder als Stulp ohne Pfosten). Daraus entstehen die Ansicht von innen (Öffnungszeichen mit der Spitze zur
 // Griffseite, „+“ = Festverglasung), die Kurzbeschreibung für die Liste und der Text der LV-Position.
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
+import { htmlText } from '../../kern/xml';
 
 export type Art = 'fest' | 'dk_l' | 'dk_r' | 'd_l' | 'd_r' | 'k' | 'klapp' | 's_l' | 's_r' | 'hs_l' | 'hs_r' | 'tuer_l' | 'tuer_r';
 export type Typ = 'fenster' | 'schwelle' | 'tuer' | 'hst' | 'schiebe';
@@ -230,7 +231,6 @@ export function zeichne(a: Aufbau, bMm: number, hMm: number, platzB: number, pla
   return z;
 }
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 /** Die Ansicht als eigenständiges SVG (LV-Position, Druck, Fensterliste mit Ansichten). */
 export function alsSvg(a: Aufbau, bMm: number, hMm: number, platz: number, mitMass = false, kennung = 'a'): string {
   const z = zeichne(a, bMm, hMm, platz, platz, mitMass), clip = `fb${kennung.replace(/[^A-Za-z0-9_-]/g, '')}`;
@@ -239,7 +239,7 @@ export function alsSvg(a: Aufbau, bMm: number, hMm: number, platz: number, mitMa
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${z.breite} ${z.hoehe}" width="${z.breite}" height="${z.hoehe}" font-family="Arial, sans-serif">`
     + `<defs><clipPath id="${clip}"><path d="${z.innen}"/></clipPath></defs>${z.rahmen.map(p).join('')}<g clip-path="url(#${clip})">${z.flaechen.map(p).join('')}`
     + `${z.symbole.map((x) => l(x, x.farbe)).join('')}</g>${z.linien.map((x) => l(x)).join('')}`
-    + `${z.texte.map((t) => `<text x="${t.x}" y="${t.y}" font-size="${t.size}" text-anchor="middle"${t.drehen ? ` transform="${t.drehen}"` : ''} font-weight="${t.gewicht}">${esc(t.t)}</text>`).join('')}</svg>`;
+    + `${z.texte.map((t) => `<text x="${t.x}" y="${t.y}" font-size="${t.size}" text-anchor="middle"${t.drehen ? ` transform="${t.drehen}"` : ''} font-weight="${t.gewicht}">${htmlText(t.t)}</text>`).join('')}</svg>`;
 }
 
 // ---------------------------------------------------------------- Ändern (gibt einen neuen Aufbau zurück)

@@ -6,7 +6,7 @@
 import type { Werte } from '../../kern/modell';
 import { abdruck, type LvZeilePlan } from './lvplan';
 import { alsSvg, aufbauSchluessel, aufbauText, aufbauVon, inMm } from './fensterbau';
-import { zubehoerDerListe, zubehoerPositionen, zubehoerVorbemerkung, type ZubehoerArt } from './fensterzubehoer';
+import { zubehoerDerListe, zubehoerPositionen, zubehoerVorbemerkung, type Gebaeudedaten, type ZubehoerArt } from './fensterzubehoer';
 
 type E = { id: string; werte: Werte };
 // erste Wahl leer – sonst stünde in jeder neuen Tür schon der erste Vorschlag
@@ -89,10 +89,11 @@ function positionsText(liste: E[], gemeinsam: Werte, gruppe: string): string {
 
 /** Türen → Zeilen fürs LV, je Gruppe: Titel, Systembeschreibung (Hinweistext), Positionen „… gemäß vorangegangener Systembeschreibung“. */
 /** Wie die Liste ins LV geht (Felder der Türliste, Gruppe „Ins LV“): links/rechts getrennt, Textform, Obertitel über den Gruppen. */
-export interface InsLvArt { dinTrennen?: boolean; lang?: boolean; obertitel?: string; zubehoer?: ZubehoerArt[] }
-export const insLvArt = (liste: Werte): InsLvArt => ({ dinTrennen: !liste.din_zusammen, lang: liste.lv_text === 'lang', obertitel: String(liste.obertitel ?? '').trim() || undefined, zubehoer: zubehoerDerListe(liste) });
+export interface InsLvArt { dinTrennen?: boolean; lang?: boolean; obertitel?: string; zubehoer?: ZubehoerArt[]; gebaeude?: Gebaeudedaten }
+/** gebaeude: Daten des Gebäudes (Traufhöhe) – für die Varianten des Zubehörs aus den Baudaten. */
+export const insLvArt = (liste: Werte, gebaeude?: Gebaeudedaten): InsLvArt => ({ dinTrennen: !liste.din_zusammen, lang: liste.lv_text === 'lang', obertitel: String(liste.obertitel ?? '').trim() || undefined, zubehoer: zubehoerDerListe(liste), gebaeude });
 export function tuerenInsLv(tueren: E[], listeId: string, art: InsLvArt | boolean = true): LvZeilePlan[] {
-  const { dinTrennen = true, lang = false, obertitel, zubehoer = [] } = typeof art === 'boolean' ? { dinTrennen: art } : art;
+  const { dinTrennen = true, lang = false, obertitel, zubehoer = [], gebaeude = {} } = typeof art === 'boolean' ? { dinTrennen: art } : art;
   const aus: LvZeilePlan[] = [];
   // Obertitel: Schlüssel = die Liste selbst – die Gruppen-Titel („Liste|Fenster“) stehen dann darunter
   if (obertitel && tueren.length) aus.push({ schluessel: listeId, art: 'titel', kurztext: obertitel, langtext: '', menge: null, einheit: '', herkunft: [] });
@@ -112,7 +113,7 @@ export function tuerenInsLv(tueren: E[], listeId: string, art: InsLvArt | boolea
       }
     }
     aus.push({ schluessel: `${listeId}|${gruppe}`, art: 'titel', kurztext: gruppe, langtext: '', menge: null, einheit: '', herkunft: [] });
-    const zv = gruppe === 'Fenster' ? zubehoerVorbemerkung(zubehoer, T) : [];
+    const zv = gruppe === 'Fenster' ? zubehoerVorbemerkung(zubehoer, T, gebaeude) : [];
     if (!lang) aus.push({ schluessel: `${listeId}|${gruppe}|system`, art: 'hinweis', kurztext: `Systembeschreibung ${gruppe}`, langtext: systemText(gruppe, gemeinsam, zv), menge: null, einheit: '', herkunft: [] });
     else if (gruppe === 'Fenster') aus.push({ schluessel: `${listeId}|${gruppe}|vorbemerkung`, art: 'hinweis', kurztext: 'Vorbemerkung Fenster', langtext: [ROHBAU, ...zv].join('\n'), menge: null, einheit: '', herkunft: [] });
     for (const [k, zeilen] of je) {
@@ -128,7 +129,7 @@ export function tuerenInsLv(tueren: E[], listeId: string, art: InsLvArt | boolea
       });
     }
     // Zubehör je Ausführung (Fensterbänke, Rollläden …): Menge aus den Fenstern, Nummer und Preis aus den Baudaten
-    if (gruppe === 'Fenster') for (const z of zubehoerPositionen(zubehoer, T)) aus.push({ schluessel: `${listeId}|${gruppe}|zub|${z.k}|${z.j}`, art: 'normal', kurztext: z.kurztext,
+    if (gruppe === 'Fenster') for (const z of zubehoerPositionen(zubehoer, T, gebaeude)) aus.push({ schluessel: `${listeId}|${gruppe}|zub|${z.k}|${z.j}`, art: 'normal', kurztext: z.kurztext,
       langtext: `Einbauposition: ${z.herkunft.map((id) => t(T.find((x) => x.id === id)!.werte, 'nr') || '?').join(', ')}`, menge: z.menge, einheit: z.einheit, herkunft: z.herkunft,
       ...(z.code ? { katalog: z.code } : {}), ...(z.ep != null ? { ep: z.ep } : {}) });
   }

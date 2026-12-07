@@ -84,3 +84,36 @@ test('Zubehör der Fenster: Vorbemerkung je Liste, Auswahl je Fenster, Positione
   assert.match(plan.find((z) => z.art === 'hinweis')!.langtext, /Innenfensterbänke: Innenfensterbank/);
   assert.equal(plan.filter((z) => z.art === 'normal' && !z.schluessel.includes('|zub|')).length, 3, 'das Zubehör trennt die Fenster nicht in mehr Positionen (F1 und F3 nur wegen der Maße)');
 });
+
+test('Zubehör: Variante aus den Baudaten wird aus Wanddicke und Traufhöhe vorgeschlagen (wie im Mock 06.12.2026)', async () => {
+  const { varianteVorschlag, wirksam, wandMm, fensterbankTiefe } = await import('../src/module/ava/fensterzubehoer');
+  const { traufhoehe } = await import('../src/module/gebaeudemodell/schaetzung');
+  const fbi = [
+    { code: '014.01.001.01001', kurz: 'Innenfensterbank Granit, d = 2 cm, Tiefe bis 25 cm', ep: 87.9 },
+    { code: '014.01.001.01003', kurz: 'Innenfensterbank Granit, d = 2 cm, Tiefe bis 25 cm, Kante gerundet', ep: 104 },
+    { code: '014.01.001.02001', kurz: 'Innenfensterbank Granit, d = 2 cm, Tiefe bis 35 cm', ep: 107 },
+    { code: '014.01.001.02003', kurz: 'Innenfensterbank Granit, d = 2 cm, Tiefe bis 35 cm, Kante gerundet', ep: 123 }];
+  assert.equal(wandMm('36,5'), 365); assert.equal(wandMm(0.365), 365); assert.equal(wandMm(365), 365);
+  assert.equal(fensterbankTiefe('fbi', 365), 168); assert.equal(fensterbankTiefe('fba', 365), 188); assert.equal(fensterbankTiefe('rollo', 365), null);
+  // Vorgabe des Büros (Kante gerundet) bleibt, Tiefe kommt aus der Wand
+  const x = { name: 'Standard', code: fbi[3]!.code, kurz: fbi[3]!.kurz, varianten: fbi };
+  assert.equal(varianteVorschlag(x, { tiefe: 168 })?.v.code, '014.01.001.01003');
+  assert.equal(varianteVorschlag(x, { tiefe: 300 })?.v.code, '014.01.001.02003');
+  assert.equal(varianteVorschlag(x, { tiefe: 500 })?.v.code, '014.01.001.02003', 'reicht keine: die größte');
+  assert.equal(varianteVorschlag(x, {}), null, 'ohne Angaben kein Vorschlag');
+  const fba = [
+    { code: '022.03.001.01001', kurz: 'Außenfensterbank Aluminium, Ausladung bis 200 mm', ep: 72.1 },
+    { code: '022.03.001.01005', kurz: 'Außenfensterbank Aluminium, Ausladung bis 200 mm, TH≤12m', ep: 74.3 },
+    { code: '022.03.001.02001', kurz: 'Außenfensterbank Aluminium, Ausladung bis 300 mm', ep: 86.6 }];
+  const y = { name: 'Standard', code: fba[0]!.code, kurz: fba[0]!.kurz, varianten: fba };
+  const v = varianteVorschlag(y, { tiefe: 188, traufhoehe: 6.4 });
+  assert.equal(v?.v.code, '022.03.001.01005'); assert.match(v!.grund, /Traufhöhe 6,4 m → TH≤12m/);
+  assert.equal(varianteVorschlag(y, { tiefe: 188, traufhoehe: 14 })?.v.code, '022.03.001.01001', 'über 12 m: ohne TH≤12m');
+  // wirksam: größte nötige Tiefe der Fenster; von Hand gewählt bleibt
+  const art = { k: 'fbi', titel: 'Fensterbank innen', mehr: 'Innenfensterbänke', eh: 'm' as const, ausf: [x] };
+  assert.equal(wirksam(art, x, [{ werte: { wand: 24 } }, { werte: { wand: 69 } }]).code, '014.01.001.02003', 'die dickste Wand zählt');
+  assert.equal(wirksam(art, { ...x, hand: true }, [{ werte: { wand: 24 } }]).code, fbi[3]!.code);
+  // Traufhöhe: Geschosse ab EG, ausgebautes Dach (über der Geschosszahl) zählt nicht
+  assert.equal(traufhoehe([{ ebene: -1, hoehe: 2.6 }, { ebene: 0, hoehe: 2.9 }, { ebene: 1, hoehe: 2.9 }, { ebene: 2, hoehe: 2.7 }], 2), 5.8);
+  assert.equal(traufhoehe([], 2), null);
+});

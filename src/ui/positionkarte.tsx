@@ -10,8 +10,8 @@ import { KorbKnopf } from './korb';
 import { alsEigenePosition } from './eigenepreise';
 import { darf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { euro } from '../kern/werttext';
 
-const geld = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? '–' : `${n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`);
 const zahl = (v: unknown, n = 2) => (v == null || v === '' ? '' : Number(v).toLocaleString('de-DE', { maximumFractionDigits: n }));
 const GENAUIGKEIT: Record<string, string> = { A: 'Standardleistung (−15 % / +20 %)', B: 'mit Produkt-/Mengeneinfluss (−22 % / +30 %)', C: 'stark produkt-/orts-/mengenabhängig (−32 % / +50 %)' };
 /** Zuschlag auf Stoff und Gerät in der Kalkulation der Positionsdatenbank (wie bisher). */
@@ -24,7 +24,7 @@ export function PositionKarte(p: { zeile: Zeile; quelle: string; favorit?: { an:
   const lang = () => [w().grundtext, w().langtext].map((t) => String(t ?? '').trim()).filter(Boolean).join('\n');
   const eigen = () => String(p.zeile.id).startsWith('eigene_position:');
   const kopieren = async () => {
-    const t = [`${String(w().code ?? '')} ${String(w().kurz ?? '')}`.trim(), lang(), `Einheit: ${String(w().einheit ?? '')}`, heute('ep_mittel') != null ? `EP: ${geld(heute('ep_mittel'))}` : ''].filter(Boolean).join('\n\n');
+    const t = [`${String(w().code ?? '')} ${String(w().kurz ?? '')}`.trim(), lang(), `Einheit: ${String(w().einheit ?? '')}`, heute('ep_mittel') != null ? `EP: ${euro(heute('ep_mittel'))}` : ''].filter(Boolean).join('\n\n');
     try { await navigator.clipboard.writeText(t); hinweis('In die Zwischenablage kopiert.'); } catch { hinweis('Kopieren nicht möglich.', { art: 'fehler' }); }
   };
   const stunden = () => (w().stunden == null || w().stunden === '' ? null : Number(w().stunden));
@@ -39,9 +39,9 @@ export function PositionKarte(p: { zeile: Zeile; quelle: string; favorit?: { an:
         <Show when={w().bau}> · {String(w().bau)}</Show>
         <Show when={w().stichworte}> · {String(w().stichworte)}</Show></div>
       <div class="pos-preise" title={u().text ? `Katalog ${String(w().preisstand ?? '')} umgerechnet: ${u().text}` : 'Preise netto'}>
-        <div><small>tief</small><b>{geld(heute('ep_von'))}</b></div>
-        <div class="mittel"><small>mittel</small><b>{geld(heute('ep_mittel'))}</b></div>
-        <div><small>hoch</small><b>{geld(heute('ep_bis'))}</b></div>
+        <div><small>tief</small><b>{euro(heute('ep_von'))}</b></div>
+        <div class="mittel"><small>mittel</small><b>{euro(heute('ep_mittel'))}</b></div>
+        <div><small>hoch</small><b>{euro(heute('ep_bis'))}</b></div>
       </div>
       <Show when={lang()}><pre class="pos-lang">{lang()}</pre></Show>
       <Show when={w().hinweis}><p class="still-text klein-text">Hinweis: {String(w().hinweis)}</p></Show>
@@ -57,12 +57,12 @@ export function PositionKarte(p: { zeile: Zeile; quelle: string; favorit?: { an:
         <table class="pos-tabelle"><tbody>
           <Show when={stunden() != null}><tr><td>Zeitansatz</td><td>{zahl(stunden(), 3)} h/{String(w().einheit ?? '')}</td></tr></Show>
           <Show when={w().gewerk && Number(stunden()) > 0}><tr><td>Verrechnungslohn {String(w().gewerk)}</td><td>{loehne()[String(w().gewerk)]
-            ? <>{geld(loehne()[String(w().gewerk)]!)}/h <span class="still-text">(Büro; Katalog {geld(katalogLohn(w()))}/h)</span></>
-            : <>{geld(katalogLohn(w()))}/h <span class="still-text">(Katalog)</span></>}</td></tr></Show>
-          <tr><td>Stoff + Gerät (+ {ZUSCHLAG * 100} %)</td><td>{geld(stoffGeraet() * (1 + ZUSCHLAG))}</td></tr>
-          <tr><td><b>EP zum Preisstand</b></td><td><b>{geld(w().ep_mittel == null || w().ep_mittel === '' ? null : Number(w().ep_mittel))}</b></td></tr>
+            ? <>{euro(loehne()[String(w().gewerk)]!)}/h <span class="still-text">(Büro; Katalog {euro(katalogLohn(w()))}/h)</span></>
+            : <>{euro(katalogLohn(w()))}/h <span class="still-text">(Katalog)</span></>}</td></tr></Show>
+          <tr><td>Stoff + Gerät (+ {ZUSCHLAG * 100} %)</td><td>{euro(stoffGeraet() * (1 + ZUSCHLAG))}</td></tr>
+          <tr><td><b>EP zum Preisstand</b></td><td><b>{euro(w().ep_mittel == null || w().ep_mittel === '' ? null : Number(w().ep_mittel))}</b></td></tr>
           <tr><td>{loehne()[String(w().gewerk ?? '')] && stunden() ? 'Stoff + Gerät auf heute (Index × Faktor)' : 'Umrechnung auf heute (Index × Faktor)'}</td><td>× {zahl(u().faktor, 4)}</td></tr>
-          <tr><td><b>EP heute</b></td><td><b>{geld(heute('ep_mittel'))}</b></td></tr>
+          <tr><td><b>EP heute</b></td><td><b>{euro(heute('ep_mittel'))}</b></td></tr>
         </tbody></table>
       </Show>
     </div>
@@ -70,4 +70,4 @@ export function PositionKarte(p: { zeile: Zeile; quelle: string; favorit?: { an:
 }
 
 /** Mittlerer Preis heute als Text für die Liste („11,80 €“, „–“ ohne Preis). */
-export const preisHeute = (w: Zeile['werte']): string => geld(katalogPreis(w));
+export const preisHeute = (w: Zeile['werte']): string => euro(katalogPreis(w));

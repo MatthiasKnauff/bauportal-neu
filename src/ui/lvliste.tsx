@@ -10,28 +10,25 @@ import { projektId } from './projekt';
 import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
 import { darf } from './unterbau/api';
 import { istText } from '../kern/lvarten';
-import { nummerUndName } from '../kern/werttext';
+import { nummerUndName, geld } from '../kern/werttext';
+import { positionenVon } from './lvquelle';
 
-const geld = (n: number) => (n ? n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '');
-const positionen = (lv: string) => lebende('lv_position').filter((q) => q.werte.lv === lv && !q.werte.nachtrag);
 
-/** haken: Häkchen an den LVs (wie bisher nur im Versand – mehrere LVs auf einmal verschicken). */
-export function LvListe(p: { m: Mitte; zusatz?: (lv: Zeile) => string; haken?: { an: (id: string) => boolean; onHaken: (id: string, an: boolean) => void }; children: JSX.Element }): JSX.Element {
+export function LvListe(p: { m: Mitte; zusatz?: (lv: Zeile) => string; children: JSX.Element }): JSX.Element {
   const lvs = () => lebende('lv').filter((l) => l.werte.projekt === projektId() && !l.werte.archiviert).sort(lvFolge);
   const projekt = () => sicht.projekt?.[projektId() ?? '']?.werte;
-  const summe = (l: Zeile) => summeGeschaetzt(positionen(l.id));
+  const summe = (l: Zeile) => summeGeschaetzt(positionenVon(l.id));
   const [zu, setZu] = createSignal(false);   // Baum wie bisher: das Projekt klappt seine LVs auf und zu
   return (
     <div class="lv-geteilt">
       <nav class="lv-liste" aria-label="Leistungsverzeichnisse">
         <div class="lv-liste-projekt"><Klappe zu={zu()} titel={zu() ? 'LVs zeigen' : 'LVs zuklappen'} onKlick={() => setZu(!zu())} /><Ordner offen={!zu()} /><b>{nummerUndName(projekt())}</b><span>{geld(lvs().reduce((s, l) => s + summe(l), 0))}</span></div>
         <Show when={!zu()}><For each={lvs()}>{(l) => (
-          <div class="lv-liste-reihe"><Show when={p.haken}><input type="checkbox" class="lv-liste-haken auswahl-haken" checked={p.haken!.an(l.id)} aria-label={`${nummerUndName(l.werte)} mitverschicken`}
-            title="Mehrere LVs auf einmal verschicken – eine Mail je Firma" onChange={(e) => p.haken!.onHaken(l.id, e.currentTarget.checked)} /></Show>
+          <div class="lv-liste-reihe">
           <button type="button" class="lv-liste-lv" classList={{ an: lvVon(p.m)?.id === l.id }} aria-current={lvVon(p.m)?.id === l.id ? 'true' : undefined} onClick={() => lvWaehlen(p.m, l.id)}>
             <i class="klappe-platz" /><Ordner /><span class="lv-liste-text"><b>{nummerUndName(l.werte)}</b>
-              <small>{[`${positionen(l.id).filter((q) => !istText(q.werte.art)).length} Pos.`, p.zusatz?.(l) ?? ''].filter(Boolean).join(' · ')}</small></span>
-            <span class="lv-liste-summe">{geld(summe(l))}</span>
+              <small>{[`${positionenVon(l.id).filter((q) => !istText(q.werte.art)).length} Pos.`, p.zusatz?.(l) ?? ''].filter(Boolean).join(' · ')}</small></span>
+            <span class="lv-liste-summe">{geld(summe(l) || null)}</span>
           </button></div>)}</For></Show>
         <LvArchiv m={p.m} />
       </nav>

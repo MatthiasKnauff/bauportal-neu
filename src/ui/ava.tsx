@@ -11,7 +11,7 @@ import { auswahlAnlegen } from './baukasten/auswahl';
 import { NACHTRAGSSTAENDE, RUECKMELDUNGEN } from '../module/ava/beipackzettel';
 import type { Mitte } from './baukasten/anpassung';
 import { Auswahlliste } from './baukasten/auswahlliste';
-import { lvBefehle, lvFolge, lvVon, projektdatenOeffnen } from './avakopf';
+import { lvBefehle, lvFolge, lvVon, lvWaehlen, projektdatenOeffnen } from './avakopf';
 import { appOeffnen, springeZu } from './sprung';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht, wirksameWerte } from './unterbau/abgleich';
 import { appErlaubt, darf, ich, modell, neueKennung, ruf, zustand } from './unterbau/api';
@@ -24,7 +24,6 @@ import { FeldEingabe } from './baukasten/feld';
 import { Wahltabelle } from './baukasten/wahltabelle';
 import { Zeichen } from './baukasten/zeichen';
 import { druckOeffnen, verzeichnisDrucken } from './druck';
-import { LvListe } from './lvliste';
 import { allePositionenVon, angeboteVon, aufmassStand, bedingungenVon, epVon, gaebAusgeben, gpMit, lvZahlen, nachtragNeu, name, positionenVon, preiseVon } from './avadaten';
 import { ergaenzungEinfuegen } from './textergaenzung';
 import { rechenweg } from '../kern/rechenweg';
@@ -633,19 +632,25 @@ export function Versand(p: Mitte): JSX.Element {
     } }] : []),
   ]));
   return (
-    <LvListe m={p} haken={darf('nachricht', 'schreiben') ? haken : undefined} zusatz={(l) => { const n = angeboteVon(l.id).length; return n ? `${n} ${n === 1 ? 'Bieter:in' : 'Bieter:innen'}` : ''; }}>
-      <Show when={mehr().length < 2} fallback={<MehrereVersand ids={mehr()} onAufheben={() => setMehr([])} />}>
-      <Show when={lv()} fallback={<LvFehlt />}>
-        <div class="vr-kopf">
+    <div class="vr-seite"><div class="vr-inhalt">
+      <div class="vr-kopf">
+        {/* Wunsch 07.12.2026: das LV oben als Auswahl (statt der Liste links), mit Häkchen vorne – mehrere LVs zusammen verschicken */}
+        <div class="vr-lvwahl"><Auswahlliste titel="LV" aussehen="kapsel" wert={lv()?.id ?? null} platzhalter="LV wählen …"
+          optionen={lebende('lv').filter((l) => l.werte.projekt === projektId() && !l.werte.archiviert).sort(lvFolge).map((l) => { const n = angeboteVon(l.id).length; return { wert: l.id, titel: `${nummerUndName(l.werte)}${n ? ` · ${n} ${n === 1 ? 'Bieter:in' : 'Bieter:innen'}` : ''}` }; })}
+          onWert={(w) => lvWaehlen(p, w)} haken={darf('nachricht', 'schreiben') ? { titel: 'mitverschicken (mehrere LVs, eine Mail je Firma)', an: haken.an, onHaken: haken.onHaken } : undefined} /></div>
+      <Show when={mehr().length < 2 && lv()}>
           <div class="vr-termine">
-            <FeldEingabe feld={feld('abgabe')} wert={lv()!.werte.abgabe ?? null} gesperrt={!darf('lv', 'schreiben')} onWert={(w) => ausfuehren({ objekt: 'lv', art: 'aendern', objektId: lv()!.id, werte: { abgabe: w } }, 'Abgabe der Angebote')} />
-            <FeldEingabe feld={feld('rueckmeldung_bis')} wert={lv()!.werte.rueckmeldung_bis ?? null} gesperrt={!darf('lv', 'schreiben')} onWert={(w) => ausfuehren({ objekt: 'lv', art: 'aendern', objektId: lv()!.id, werte: { rueckmeldung_bis: w } }, 'Rückmeldung bis')} />
+            <FeldEingabe kurz klein feld={feld('abgabe')} wert={lv()!.werte.abgabe ?? null} gesperrt={!darf('lv', 'schreiben')} onWert={(w) => ausfuehren({ objekt: 'lv', art: 'aendern', objektId: lv()!.id, werte: { abgabe: w } }, 'Abgabe der Angebote')} />
+            <FeldEingabe kurz klein feld={feld('rueckmeldung_bis')} wert={lv()!.werte.rueckmeldung_bis ?? null} gesperrt={!darf('lv', 'schreiben')} onWert={(w) => ausfuehren({ objekt: 'lv', art: 'aendern', objektId: lv()!.id, werte: { rueckmeldung_bis: w } }, 'Rückmeldung bis')} />
           </div>
           <div class="vr-zahlen">
             <span>angeschrieben <b>{z().angeschrieben}</b> von {bieter().length}</span><span class="vr-abgegeben">abgegeben <b>{z().abgegeben}</b></span>
             <span>wollen abgeben <b>{z().will_abgeben}</b></span><span class="vr-nicht">geben nicht ab <b>{z().gibt_nicht_ab}</b></span><span>offen <b>{z().offen}</b></span>
           </div>
-        </div>
+      </Show>
+      </div>
+      <Show when={mehr().length < 2} fallback={<MehrereVersand ids={mehr()} onAufheben={() => setMehr([])} />}>
+      <Show when={lv()} fallback={<LvFehlt />}>
         <Unterlagen lv={lv()!} stand={unterlagenStand()} />
         <Show when={nochNicht().length && darf('nachricht', 'schreiben')}>
           <div class="hinweis-kasten vr-jetzt"><span><b>{nochNicht().length} {nochNicht().length === 1 ? 'Bieter:in' : 'Bieter:innen'} noch nicht angeschrieben</b>
@@ -664,7 +669,7 @@ export function Versand(p: Mitte): JSX.Element {
         <Show when={dazu()}><BieterWahl lv={lv()!} onZu={() => setDazu(false)} /></Show>
       </Show>
       </Show>
-    </LvListe>
+    </div></div>
   );
 }
 

@@ -6,6 +6,7 @@ import { datumText } from './datum';
 import type { Ausschnitt } from './grundstueckskarte';
 import type { Flurstueck } from './kataster';
 import type { Richtwert } from './grundstueckskarte';
+import { htmlText } from './xml';
 
 /** Was der Druckauftrag mitbringt: Ort und Ausschnitt der Karte zum Zeitpunkt von „Drucken“ */
 export interface KartenAuftrag {
@@ -96,19 +97,18 @@ export function markeIn(a: Ausschnitt, p?: { e: number; n: number }): { x: numbe
   return { x: ((p.e - a[0]) / (a[2] - a[0])) * 100, y: ((a[3] - p.n) / (a[3] - a[1])) * 100 };
 }
 
-const sicher = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 /** Der Block im Ausdruck: Karte links, rechts die Angaben (und die Legende), sonst die Legende unten */
 export function karteHtml(id: string, k: KartenDruck | undefined, e: Record<string, string>, mm: { breite: number; hoehe: number }, huelle: (stelle: string, klasse: string, innen: string) => string): string {
   if (!k) return `<div class="karte-warten">Karte wird geladen …</div>`;
   const a = druckAusschnitt(k.auftrag, mm), mk = markeIn(a, k.auftrag.punkt ?? k.auftrag.wo?.punkt);
   const lw = legendeWo(e, id), rechts = angabenAn(e, id);
-  const legende = k.legenden.filter((l) => l.bilder.length || l.zeichen?.length).map((l) => `<div class="kl"><b>${sicher(l.titel)}</b>${l.bilder.map((b) => `<img src="${sicher(b)}" alt="">`).join('')}${(l.zeichen ?? []).map((z) => `<div class="kz"><span${z.linie ? ` style="border:0.5mm solid ${sicher(z.linie)}"` : ''}>${z.zahl ? '123' : ''}</span>${sicher(z.text)}</div>`).join('')}</div>`).join('');
-  const angaben = k.angaben.length ? `<table class="ka">${k.angaben.map(([t, w]) => `<tr><td>${sicher(t)}</td><td>${sicher(w)}</td></tr>`).join('')}</table>` : '';
-  const bild = `<div class="kbild" data-karte="${id}" style="width:${mm.breite}mm;height:${mm.hoehe}mm">${k.bilder.map((b) => `<img src="${sicher(b.src)}" alt=""${b.deckkraft < 100 ? ` style="opacity:${b.deckkraft / 100}"` : ''}>`).join('')}${mk ? `<span class="km" style="left:${mk.x.toFixed(2)}%;top:${mk.y.toFixed(2)}%"></span>` : ''}<span class="kmass">1 : ${k.auftrag.massstab.toLocaleString('de-DE')}</span></div>`;
+  const legende = k.legenden.filter((l) => l.bilder.length || l.zeichen?.length).map((l) => `<div class="kl"><b>${htmlText(l.titel)}</b>${l.bilder.map((b) => `<img src="${htmlText(b)}" alt="">`).join('')}${(l.zeichen ?? []).map((z) => `<div class="kz"><span${z.linie ? ` style="border:0.5mm solid ${htmlText(z.linie)}"` : ''}>${z.zahl ? '123' : ''}</span>${htmlText(z.text)}</div>`).join('')}</div>`).join('');
+  const angaben = k.angaben.length ? `<table class="ka">${k.angaben.map(([t, w]) => `<tr><td>${htmlText(t)}</td><td>${htmlText(w)}</td></tr>`).join('')}</table>` : '';
+  const bild = `<div class="kbild" data-karte="${id}" style="width:${mm.breite}mm;height:${mm.hoehe}mm">${k.bilder.map((b) => `<img src="${htmlText(b.src)}" alt=""${b.deckkraft < 100 ? ` style="opacity:${b.deckkraft / 100}"` : ''}>`).join('')}${mk ? `<span class="km" style="left:${mk.x.toFixed(2)}%;top:${mk.y.toFixed(2)}%"></span>` : ''}<span class="kmass">1 : ${k.auftrag.massstab.toLocaleString('de-DE')}</span></div>`;
   const spalte = rechts || lw === 'rechts'
-    ? `<div class="kspalte">${huelle(`${id}.angaben`, 'kangaben', angaben)}${lw === 'rechts' ? huelle(`${id}.legende`, 'klegende', legende) : ''}<p class="kq">${sicher(k.quellen)}</p></div>` : '';
-  return `<div class="karte">${bild}${spalte}</div>${lw === 'unten' ? huelle(`${id}.legende`, 'klegende unten', legende) : ''}${spalte ? '' : `<p class="kq">${sicher(k.quellen)}</p>`}`;
+    ? `<div class="kspalte">${huelle(`${id}.angaben`, 'kangaben', angaben)}${lw === 'rechts' ? huelle(`${id}.legende`, 'klegende', legende) : ''}<p class="kq">${htmlText(k.quellen)}</p></div>` : '';
+  return `<div class="karte">${bild}${spalte}</div>${lw === 'unten' ? huelle(`${id}.legende`, 'klegende unten', legende) : ''}${spalte ? '' : `<p class="kq">${htmlText(k.quellen)}</p>`}`;
 }
 
 export const KARTE_CSS = `

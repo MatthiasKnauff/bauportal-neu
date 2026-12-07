@@ -22,6 +22,7 @@ import { datumText as datum, heuteIso } from '../kern/datum';
 import { endungVon as endung } from '../kern/ablageordner';
 import { htmlText as sicher } from '../kern/xml';
 import { festlegen, passwortPruefen, zugang, zugangHtml, zuruecksetzenAnfordern, zuruecksetzenGilt } from './partnerpasswort';
+import { jsonAus } from '../kern/werttext';
 
 const SCHLUESSEL = /^[A-Za-z0-9_-]{24,64}$/;
 
@@ -50,7 +51,7 @@ async function geoeffnet(db: Db, g: Gefunden, eingang: Eingangsstelle): Promise<
 
 /** Die Daten des Bauzeitenplans: fester Stand aus der Freigabe, sonst die genannte (oder die gültige) Version, wie sie jetzt ist. */
 async function planquelle(db: Db, register: Modulregister, g: Gefunden): Promise<Planquelle | null> {
-  if (g.f.art === 'fest' && g.f.stand) { try { return JSON.parse(String(g.f.stand)) as Planquelle; } catch { return null; } }
+  if (g.f.art === 'fest' && g.f.stand) return jsonAus<Planquelle | null>(g.f.stand, null);
   const v = String(g.f.ziel || '') || String((await db.query("select id from o_version where projekt = $1 and bereich = 'bauzeitenplan' and gueltig and not geloescht", [g.f.projekt])).rows[0]?.id ?? '');
   if (!v) return null;
   const lies = async (o: string) => (await db.query(`select * from ${tabelle(o)} where version = $1 and projekt = $2 and not geloescht`, [v, g.f.projekt])).rows.map((z) => ({ id: z.id as string, werte: werteAus(register.modell(o)!, z) }));

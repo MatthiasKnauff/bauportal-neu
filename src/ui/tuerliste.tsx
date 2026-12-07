@@ -75,6 +75,8 @@ const [zubehoerOffen, setZubehoerOffen] = createSignal(false);
 const [listeWahl, setListeWahl] = createSignal<Record<string, string>>(holen<Record<string, string>>('bp_tuerliste_wahl', {}));
 export const gewaehlteListe = (projekt: string): string | undefined => { const l = listenVon(projekt); return l.find((x) => x.id === listeWahl()[projekt])?.id ?? l[0]?.id; };
 const listeWaehlen = (projekt: string, id: string) => { const n = { ...listeWahl(), [projekt]: id }; setListeWahl(n); merken('bp_tuerliste_wahl', n); };
+/** Vor dem ersten Eintrag: gibt es im Projekt noch keine Liste, wird sie angelegt (Wunsch 07.12.2026) – sonst hätte „Liste“ keine Wahl. */
+export const ersteListe = (projekt: string | null | undefined) => { if (projekt && !listenVon(projekt).length && darf('tuerliste', 'schreiben')) listeNeu(projekt); };
 const listeNeu = (projekt: string) => {
   const id = neueKennung(), n = listenVon(projekt).length;
   ausfuehrenMehrere([{ objekt: 'tuerliste', art: 'anlegen', objektId: id, werte: { projekt, name: n ? `Türliste ${n + 1}` : 'Fenster- & Türliste' } }], 'Neue Türliste');

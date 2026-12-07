@@ -15,7 +15,7 @@ await a.locator('.platz-rechts .feld', { has: a.locator('label', { hasText: /Im 
 S = await snap(); const arch = S.lv.filter((x) => !x.geloescht && x.werte.archiviert);
 ok(arch.length === 1, 'Archivieren setzt „Im Archiv“');
 
-await a.getByRole('tab', { name: 'Versand & Rücklauf' }).click(); await a.waitForTimeout(500);
+await a.getByRole('tab', { name: 'Rechnungen', exact: true }).click(); await a.waitForTimeout(500);   // der LV-Baum mit „Archiv n“ steht in Rechnungen (Versand wählt das LV oben)
 ok(await a.locator('.lv-liste-lv', { hasText: arch[0].werte.name }).count() === 0, 'archiviertes LV nicht mehr in der Liste');
 const kopf = a.locator('.lv-archiv-kopf'); ok(/Archiv\s*1/.test(await kopf.innerText()), '„Archiv 1“ unten im Baum');
 await kopf.click(); await a.waitForTimeout(200);

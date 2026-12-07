@@ -48,7 +48,7 @@ import type { Anpassung } from './baukasten/anpassung';
 import { AVA_OBEN, AvaProjektKopf, ausschreibungsdatenOeffnen, lvBefehle, lvReiter, lvVon, setLvReiter } from './avakopf';
 import { KatasterHolen } from './kataster';
 import { Fensterbau } from './fensterbau';
-import { TUER_SAETZE, TuerlisteOben, gewaehlteListe, neueZeileVorgabe, tuerKnoepfe } from './tuerliste';
+import { TUER_SAETZE, TuerlisteOben, ersteListe, gewaehlteListe, neueZeileVorgabe, tuerKnoepfe } from './tuerliste';
 import { AUSSTATTUNG } from '../module/ava/tueren';
 import { Detailkarte, inEigenemFenster } from './baukasten/detailkarte';
 import { Rahmen } from './baukasten/rahmen';
@@ -704,7 +704,7 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
   // Maße & Fenster …), Gruppen über den Spaltenköpfen, Zeilennummern, Nr./Geschoss/Raum bleiben stehen, Ausstattung als Marken
   'ava.tueren': { kopf: () => <AvaProjektKopf />, menueMitte: undefined, neuTitel: 'Tür / Fenster', knoepfe: (z) => tuerKnoepfe(String(z.projekt)), oben: (z) => <TuerlisteOben projekt={String(z.projekt)} />,
     fest: (): Record<string, string> => { const l = projektId() ? gewaehlteListe(projektId()!) : undefined; return l ? { liste: l } : {}; },
-    neuVorgabe: (vorhandene) => neueZeileVorgabe(vorhandene),
+    neuVorgabe: (vorhandene) => neueZeileVorgabe(vorhandene), vorNeu: () => ersteListe(projektId()),
     zelle: (f, z) => (f.name === 'ausstattung' ? <span class="marken">{String(z.werte.ausstattung ?? '').split(',').filter(Boolean).map((w) => <span class="marke">{AUSSTATTUNG.find((o) => o.wert === w)?.titel ?? w}</span>)}</span> : undefined),
     tabelle: { saetze: TUER_SAETZE, excel: true, gruppenKopf: true, zeilenNummern: true, festeSpalten: ['nr', 'geschoss', 'raum'],
       hinweis: 'Wie in Excel: klicken/ziehen markiert (Umschalt erweitert, Zeilennummer markiert ganze Zeilen), Tippen oder Doppelklick schreibt, Entf löscht, Strg+C / Strg+X / Strg+V kopiert und fügt ein – auch aus Excel –, Strg+D füllt nach unten, Strg+R nach rechts, das Kästchen unten rechts an der Markierung zieht eine Reihe (Nummern zählen hoch), Strg+Z macht rückgängig. Rechtsklick: Menü wie in Excel. Spalten wählen: Rechtsklick auf den Tabellenkopf; Klick auf eine Gruppe über den Spalten klappt sie zu.' },

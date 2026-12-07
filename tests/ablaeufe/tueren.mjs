@@ -9,14 +9,16 @@ await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has
 await a.getByRole('tab', { name: 'Fenster- & Türliste', exact: true }).click(); await a.waitForTimeout(300);
 const leiste = a.getByRole('toolbar').first();
 ok(await a.locator('.tl-listen, .tl-leiste').count() === 0, 'keine Zeile über der Tabelle (Wunsch 06.12.: verschiebt alles)');
-await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Liste', exact: true }).click(); await a.getByRole('menuitem', { name: /Neue Liste/ }).click(); await a.waitForTimeout(300);
+// Wunsch 07.12.2026: noch keine Liste – „＋ Tür / Fenster“ legt sie selbst an (sonst hätte „Liste“ im Dialog keine Wahl)
+const listen = async () => (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte.tuerliste.filter((x) => !x.geloescht).length;
+ok(await listen() === 0, 'vorher keine Liste');
 // drei Türen über „+ Tür / Fenster“
 const neu = async (nr, art, din) => {
   await leiste.getByRole('button', { name: /Tür \/ Fenster/ }).click();
   const d = a.getByRole('dialog'); await d.waitFor();
   await d.getByLabel('Einbaupos. / Tür-Nr.').fill(nr);
   const wahl = async (titel, wert) => { await d.getByRole('button', { name: new RegExp(`^${titel}`) }).first().click(); await a.getByRole('option', { name: wert, exact: true }).click(); };
-  if (await d.getByRole('button', { name: /^Liste/ }).count()) await wahl('Liste', 'Fenster- & Türliste');
+  ok(await listen() === 1, 'die erste Liste ist angelegt'); if (await d.getByRole('button', { name: /^Liste/ }).count()) ok(/Fenster- & Türliste/.test(await d.getByRole('button', { name: /^Liste/ }).first().innerText()), 'im Dialog gewählt');
   await wahl('Art', art); if (din) await wahl('Öffnungsrichtung', din);
   await d.getByRole('button', { name: /^(OK|Anlegen|Speichern)$/ }).last().click(); await a.waitForTimeout(300);
 };

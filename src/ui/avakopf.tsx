@@ -2,7 +2,7 @@
 // Bezeichnung, Stand, an wen vergeben, Eckdaten; darunter der Ablauf (Abfolge-Leiste), wie weit das LV ist. Wie im bisherigen Bauportal.
 import { datumText } from '../kern/datum';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, useContext, type JSX } from 'solid-js';
-import { angeboteVon, lvZahlen, positionenVon } from './avadaten';
+import { angeboteVon, lvName, lvZahlen, positionenVon } from './avadaten';
 import { istZuschlag, zaehlt } from '../module/ava/rechnung';
 import { AppUmgebung } from './baukasten/rahmen';
 import type { Zeile } from '../kern/befehl';
@@ -66,7 +66,7 @@ export function lvVon(p: Mitte): Zeile | undefined {
 export const lvWaehlen = (p: Mitte, id: string) => { setAktivesLv(id); if (p.alle().some((z) => z.id === id)) p.onWahl(id); };
 const lvListe = () => lebende('lv').filter((z) => z.werte.projekt === projektId())
   .sort(lvFolge)
-  .map((z) => ({ wert: z.id, titel: `${[z.werte.nummer, z.werte.name].filter(Boolean).join(' · ')}${z.werte.archiviert ? ' (Archiv)' : ''}` }));
+  .map((z) => ({ wert: z.id, titel: `${lvName(z.id)}${z.werte.archiviert ? ' (Archiv)' : ''}` }));
 
 
 function AvaKopf(p: Mitte): JSX.Element {

@@ -7,7 +7,7 @@ await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('m
 await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click(); await a.waitForTimeout(600);
 await a.getByRole('tab', { name: 'Versand & Rücklauf' }).click(); await a.waitForTimeout(500);
-await a.locator('.lv-liste-lv', { hasText: 'Maler aus GAEB' }).first().click(); await a.waitForTimeout(300);
+await a.locator('.vr-lvwahl .auswahlliste-knopf').click(); await a.getByRole('option', { name: /Maler aus GAEB/ }).first().click(); await a.waitForTimeout(300);
 const zahl = async () => Number((/von (\d+)/.exec(await a.locator('.vr-zahlen').innerText()) ?? [])[1] ?? 0);
 const vorher = await zahl();
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Bieter:in' }).click();

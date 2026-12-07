@@ -23,9 +23,8 @@ import { Formular } from './baukasten/formular';
 import { ausfuehren, ausfuehrenMehrere, lebende } from './unterbau/abgleich';
 import { darf, modell, ruf } from './unterbau/api';
 import { Detailkarte } from './baukasten/detailkarte';
-import { euro0, nummerUndName } from '../kern/werttext';
+import { euro0, nummerUndName, euro } from '../kern/werttext';
 
-const eur = (x: number) => `${x.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 const h = (min: number) => (min ? `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} h` : '–');
 const STUFEN = STATUS.filter(([k]) => k !== 'abgelehnt');
 /** „Weiter ›“ je Stufe (wie bisher) – setzt die nächste Stufe und trägt das Datum dazu ein, wenn es noch fehlt. */
@@ -168,7 +167,7 @@ function RechnungenAmAuftrag(p: { z: Zeile; zeiten: () => Record<string, Zeitsum
     <div class="ho-rechnungen">
       <h4>Rechnungen</h4>
       <Show when={l().length} fallback={<p class="still-text klein-text">Noch keine Rechnung.</p>}>
-        <ul><For each={l()}>{(r) => <li classList={{ 'still-text': r.werte.status === 'storniert' }}>{String(r.werte.titel ?? '')} {String(r.werte.nr ?? '')} · {String(r.werte.status ?? '')} · {eur(zahl(r.werte.betrag))} netto</li>}</For></ul>
+        <ul><For each={l()}>{(r) => <li classList={{ 'still-text': r.werte.status === 'storniert' }}>{String(r.werte.titel ?? '')} {String(r.werte.nr ?? '')} · {String(r.werte.status ?? '')} · {euro(zahl(r.werte.betrag))} netto</li>}</For></ul>
       </Show>
       <Show when={darf('honorar_rechnung', 'schreiben') && p.z.werte.status !== 'anfrage' && p.z.werte.status !== 'abgelehnt'}>
         <div class="reihe"><button type="button" class="knopf klein" onClick={() => rechnungAnlegen(p.z, 'abschlag', p.zeiten())}>Abschlag anlegen</button>
@@ -203,10 +202,10 @@ function RechnungKarte(p: { r: Zeile }) {
   return (
     <div class="ho-re">
       <Show when={s()}>{(x) => <dl class="ho-summen">
-        <dt>Leistung kumuliert</dt><dd>{eur(x().kum)}</dd>
-        <Show when={x().bisher}><dt>bisherige Rechnungen</dt><dd>− {eur(x().bisher)}</dd></Show>
-        <dt class="ho-netto">Rechnungsbetrag netto</dt><dd class="ho-netto">{eur(x().betrag)}</dd>
-        <dt>MwSt. {x().mwst_p} %</dt><dd>{eur(x().mwst)}</dd><dt>brutto</dt><dd>{eur(x().brutto)}</dd>
+        <dt>Leistung kumuliert</dt><dd>{euro(x().kum)}</dd>
+        <Show when={x().bisher}><dt>bisherige Rechnungen</dt><dd>− {euro(x().bisher)}</dd></Show>
+        <dt class="ho-netto">Rechnungsbetrag netto</dt><dd class="ho-netto">{euro(x().betrag)}</dd>
+        <dt>MwSt. {x().mwst_p} %</dt><dd>{euro(x().mwst)}</dd><dt>brutto</dt><dd>{euro(x().brutto)}</dd>
       </dl>}</Show>
       <Show when={!String(sicht.buero?.[BUERO_ID]?.werte.steuernummer ?? '').trim()}><p class="hinweis-kasten klein-text">Auf die Rechnung gehört die Steuernummer oder USt-IdNr. des Büros (§ 14 Abs. 4 UStG) – bitte unter Verwaltung → Büro eintragen.</p></Show>
       <Show when={veraltet()}><p class="hinweis-kasten klein-text">Der Leistungsstand des Auftrags hat sich geändert. <button type="button" class="knopf klein" onClick={() => { const n = neu(); if (n) auf(betraege(n), 'Rechnung neu rechnen'); }}>Neu rechnen</button></p></Show>
@@ -247,7 +246,7 @@ function Berechnung(p: { z: Zeile }) {
     <div class="ho-rechnung">
       <Show when={a().art === 'hoai'}>
         <KostenAusBaukosten z={p.z} />
-        <p class="still-text klein-text">{k().spanne ? `Honorartafel § 35, Zone ${['I', 'II', 'III', 'IV', 'V'][a().zone - 1]}: ${eur(k().spanne![0])} bis ${eur(k().spanne![1])} · ${satzText(a().satz)} → Grundhonorar ${eur(k().grund)}` : 'Anrechenbare Kosten eintragen (25.000 € bis 25 Mio. €).'}</p>
+        <p class="still-text klein-text">{k().spanne ? `Honorartafel § 35, Zone ${['I', 'II', 'III', 'IV', 'V'][a().zone - 1]}: ${euro(k().spanne![0])} bis ${euro(k().spanne![1])} · ${satzText(a().satz)} → Grundhonorar ${euro(k().grund)}` : 'Anrechenbare Kosten eintragen (25.000 € bis 25 Mio. €).'}</p>
         <table class="ho-phasen">
           <colgroup><col /><col class="ho-sp-p" /><col class="ho-sp-eur" /><col class="ho-sp-p" /><col class="ho-sp-eur" /></colgroup>
           <thead><tr><th>Leistungsphase</th><th class="zahl" title="Anteil laut Vertrag (Vorgabe § 34 Abs. 3)">%</th><th class="zahl">Honorar</th><th class="zahl" title="erbracht in % der Phase (für Abschläge)">erbr. %</th><th class="zahl" title="Aufwand laut Zeiterfassung">Aufwand</th></tr></thead>
@@ -264,14 +263,14 @@ function Berechnung(p: { z: Zeile }) {
         </table>
       </Show>
       <dl class="ho-summen">
-        <dt>{a().art === 'hoai' ? `Leistungsphasen (${a().art === 'hoai' ? k().phasen.filter((x) => x.an).reduce((s, x) => s + x.p, 0).toLocaleString('de-DE') : ''} %)` : a().art === 'pauschal' ? 'Pauschalhonorar' : 'nach Aufwand (abgerechnete Zeiten)'}</dt><dd>{eur(k().summeLph)}</dd>
-        <Show when={k().umbau}><dt>Umbauzuschlag {a().umbau.toLocaleString('de-DE')} %</dt><dd>{eur(k().umbau)}</dd></Show>
-        <dt>Nebenkosten {a().nk_art === 'pauschal' ? `${a().nk_p.toLocaleString('de-DE')} %` : 'nach Aufwand'}</dt><dd>{eur(k().nk)}</dd>
-        <dt class="ho-netto">Honorar netto</dt><dd class="ho-netto">{eur(k().netto)}</dd>
-        <dt>MwSt. 19 %</dt><dd>{eur(k().mwst)}</dd>
-        <dt>brutto</dt><dd>{eur(k().brutto)}</dd>
-        <Show when={a().art === 'hoai' && k().erbracht}><dt>erbracht (für Abschläge)</dt><dd>{eur(k().erbracht)}</dd></Show>
-        <dt>Zeiterfassung</dt><dd>{h(k().istMin)}{k().istKosten ? ` · ${eur(k().istKosten)}` : ''}</dd>
+        <dt>{a().art === 'hoai' ? `Leistungsphasen (${a().art === 'hoai' ? k().phasen.filter((x) => x.an).reduce((s, x) => s + x.p, 0).toLocaleString('de-DE') : ''} %)` : a().art === 'pauschal' ? 'Pauschalhonorar' : 'nach Aufwand (abgerechnete Zeiten)'}</dt><dd>{euro(k().summeLph)}</dd>
+        <Show when={k().umbau}><dt>Umbauzuschlag {a().umbau.toLocaleString('de-DE')} %</dt><dd>{euro(k().umbau)}</dd></Show>
+        <dt>Nebenkosten {a().nk_art === 'pauschal' ? `${a().nk_p.toLocaleString('de-DE')} %` : 'nach Aufwand'}</dt><dd>{euro(k().nk)}</dd>
+        <dt class="ho-netto">Honorar netto</dt><dd class="ho-netto">{euro(k().netto)}</dd>
+        <dt>MwSt. 19 %</dt><dd>{euro(k().mwst)}</dd>
+        <dt>brutto</dt><dd>{euro(k().brutto)}</dd>
+        <Show when={a().art === 'hoai' && k().erbracht}><dt>erbracht (für Abschläge)</dt><dd>{euro(k().erbracht)}</dd></Show>
+        <dt>Zeiterfassung</dt><dd>{h(k().istMin)}{k().istKosten ? ` · ${euro(k().istKosten)}` : ''}</dd>
       </dl>
       <Show when={zeiten()?.personen.length}><p class="still-text klein-text">Zeiten im Projekt: {zeiten()!.personen.map((x) => `${x.name} ${h(x.min)}`).join(' · ')}</p></Show>
       <Show when={k().warnungen.length}><ul class="ho-warnungen"><For each={k().warnungen}>{(w) => <li>{w}</li>}</For></ul></Show>
@@ -324,7 +323,7 @@ function VersionenAmAuftrag(p: { z: Zeile; netto: () => number }) {
             <td><input class="ho-vname" value={v.name} disabled={!schreiben()} aria-label="Name der Version"
               onChange={(e) => { const n = e.currentTarget.value.trim(); if (n && n !== v.name) ausfuehrenMehrere(setzeAlle(v, { name: n }), 'Version umbenannt'); }} /></td>
             <td class="still-text klein-text">{datumText(v.datum)}</td>
-            <td class="zahl">{eur(v.netto)}<Show when={je() === 'projekt'}><span class="still-text klein-text"> · {v.glieder.length} {v.glieder.length === 1 ? 'Auftrag' : 'Aufträge'}</span></Show></td>
+            <td class="zahl">{euro(v.netto)}<Show when={je() === 'projekt'}><span class="still-text klein-text"> · {v.glieder.length} {v.glieder.length === 1 ? 'Auftrag' : 'Aufträge'}</span></Show></td>
             <td class="ho-va">
               <button type="button" class="knopf klein" classList={{ an: v.gilt }} disabled={!schreiben()} title={v.gilt ? 'gilt nicht mehr' : 'Diese Version gilt (z. B. beauftragt)'} onClick={() => gilt(v, !v.gilt)}>{v.gilt ? '✓ gilt' : 'gilt'}</button>
               <button type="button" class="knopf klein" disabled={!meins(v)} title={meins(v) ? 'Angebot dieses Auftrags aus der Version' : 'Diesen Auftrag gab es in der Version noch nicht'} onClick={() => druckOeffnen('honorar.angebot_version', meins(v)!.id)}>PDF</button>
@@ -352,12 +351,12 @@ function Ueberschlag(p: { z: Zeile }) {
   };
   return (
     <div class="ho-rechnung">
-      <p class="still-text klein-text">{k().spanne ? `Honorartafel § 35: ${eur(k().spanne![0])} bis ${eur(k().spanne![1])} · ${satzText(a().satz)} → Grundhonorar ${eur(k().grund)}` : 'Anrechenbare Kosten eintragen (25.000 € bis 25 Mio. €).'}</p>
+      <p class="still-text klein-text">{k().spanne ? `Honorartafel § 35: ${euro(k().spanne![0])} bis ${euro(k().spanne![1])} · ${satzText(a().satz)} → Grundhonorar ${euro(k().grund)}` : 'Anrechenbare Kosten eintragen (25.000 € bis 25 Mio. €).'}</p>
       <dl class="ho-summen">
-        <dt>Leistungsphasen ({k().phasen.filter((x) => x.an).reduce((s, x) => s + x.p, 0).toLocaleString('de-DE')} %)</dt><dd>{eur(k().summeLph)}</dd>
-        <Show when={k().umbau}><dt>Umbauzuschlag</dt><dd>{eur(k().umbau)}</dd></Show>
-        <dt>Nebenkosten {a().nk_p.toLocaleString('de-DE')} %</dt><dd>{eur(k().nk)}</dd>
-        <dt class="ho-netto">Honorar netto</dt><dd class="ho-netto">{eur(k().netto)}</dd><dt>brutto</dt><dd>{eur(k().brutto)}</dd>
+        <dt>Leistungsphasen ({k().phasen.filter((x) => x.an).reduce((s, x) => s + x.p, 0).toLocaleString('de-DE')} %)</dt><dd>{euro(k().summeLph)}</dd>
+        <Show when={k().umbau}><dt>Umbauzuschlag</dt><dd>{euro(k().umbau)}</dd></Show>
+        <dt>Nebenkosten {a().nk_p.toLocaleString('de-DE')} %</dt><dd>{euro(k().nk)}</dd>
+        <dt class="ho-netto">Honorar netto</dt><dd class="ho-netto">{euro(k().netto)}</dd><dt>brutto</dt><dd>{euro(k().brutto)}</dd>
       </dl>
       {/* wie bisher „＋ Neue Akquise daraus“: eine Akquise mit dem Namen des Überschlags, der Überschlag hängt daran (sichtbar in der App Akquise) */}
       <Show when={!p.z.werte.akquise && darf('akquise', 'schreiben') && darf('honorar_ueberschlag', 'schreiben')}>

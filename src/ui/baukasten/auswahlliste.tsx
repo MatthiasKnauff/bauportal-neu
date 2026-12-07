@@ -22,7 +22,9 @@ export function Auswahlliste(p: { id?: string; optionen: Option[]; wert: string 
   aktionen?: { titel: string; tun: () => void; gesperrt?: boolean; gefahr?: boolean; hilfe?: string }[];
   /** Rechtsklick auf einen Eintrag (oder auf den Knopf: der gewählte) – z. B. ein Kontextmenü mit Befehlen zu diesem Eintrag */
   kontext?: (e: MouseEvent, wert: string) => void;
-  weitere?: { titel: string; optionen: Option[] } }) {
+  weitere?: { titel: string; optionen: Option[] };
+  /** Stellschraube „haken“: vor jedem Eintrag ein Häkchen, das die Liste offen lässt (z. B. mehrere LVs zusammen verschicken) – ein Klick auf den Text wählt wie immer */
+  haken?: { an: (w: string) => boolean; onHaken: (w: string, an: boolean) => void; titel: string } }) {
   const [offen, setOffen] = createSignal(false);
   const [suche, setSuche] = createSignal('');
   const [zeiger, setZeiger] = createSignal(0);
@@ -86,7 +88,7 @@ export function Auswahlliste(p: { id?: string; optionen: Option[]; wert: string 
               <Show when={i() === nahe().length && p.weitere}><div class="auswahlliste-trenner" role="presentation">{p.weitere!.titel}</div></Show>
               <Show when={o.gruppe && o.gruppe !== treffer()[i() - 1]?.gruppe}><div class="auswahlliste-trenner" role="presentation">{o.gruppe}</div></Show>
               <div role="option" aria-selected={o.wert === p.wert || !!p.gewaehlt?.(o.wert)} classList={{ zeiger: zeiger() === i(), gewaehlt: o.wert === p.wert || !!p.gewaehlt?.(o.wert) }}
-                onMouseEnter={() => setZeiger(i())} onClick={() => nimm(o)} onContextMenu={(e) => { if (p.kontext) { e.preventDefault(); zu(); p.kontext(e, o.wert); } }}>{o.titel}<Show when={o.anzahl !== undefined}><span class="auswahlliste-anzahl">{o.anzahl}</span></Show></div>
+                onMouseEnter={() => setZeiger(i())} onClick={() => nimm(o)} onContextMenu={(e) => { if (p.kontext) { e.preventDefault(); zu(); p.kontext(e, o.wert); } }}><Show when={p.haken}><input type="checkbox" class="auswahl-haken auswahlliste-haken" checked={p.haken!.an(o.wert)} aria-label={`${o.titel}: ${p.haken!.titel}`} title={p.haken!.titel} onClick={(e) => e.stopPropagation()} onChange={(e) => p.haken!.onHaken(o.wert, e.currentTarget.checked)} /></Show>{o.titel}<Show when={o.anzahl !== undefined}><span class="auswahlliste-anzahl">{o.anzahl}</span></Show></div>
             </>)}</For>
             <Show when={neuText()}><div role="option" aria-selected="false" class="auswahlliste-neu" onClick={neuNehmen}>＋ „{neuText()}“ {p.neu!.titel}</div></Show>
             <Show when={!treffer().length && !neuText()}><div class="auswahlliste-leer">{p.weitere && !suche() ? `Noch keine – unten suchen` : 'Kein Treffer'}</div></Show>

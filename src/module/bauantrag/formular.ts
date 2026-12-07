@@ -3,7 +3,7 @@
 // Vordrucke haben sprechende Beschriftungen), welche Kästchen angekreuzt werden und welche Felder als „Angabe“ übrig bleiben.
 import { datumText as datum } from '../../kern/datum';
 import { xmlText as html } from '../../kern/xml';
-import { ohneUmlaute } from '../../kern/werttext';
+import { ohneUmlaute, euro } from '../../kern/werttext';
 
 export interface Formularfeld { name: string; tu: string; typ: 'text' | 'kreuz' | 'wahl'; an: string; zustaende: string[]; radio: boolean; seite?: number;
   /** wo das Feld auf dem Blatt steht (Anteil der Seite, y von oben; an: Zustand dieses Kästchens) – für „Im PDF ausfüllen“ */
@@ -41,7 +41,6 @@ export function nrRaten(...texte: unknown[]): string {
 export const anlageFuer = (verfahren: string, sonderbau: string, verfahrensart: string): string =>
   (verfahren === 'freistellung' ? 'I/3' : sonderbau === 'ja' || verfahrensart === 'sonderbau' ? 'I/1' : 'I/2');
 
-const eur = (v: number | null) => (v == null || !Number.isFinite(v) ? '' : `${v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`);
 
 /** Die Texte je Schlüssel (wie bisher werte_v). */
 export function texte(W: Antragswerte): Record<string, string> {
@@ -52,7 +51,7 @@ export function texte(W: Antragswerte): Record<string, string> {
     ev_name: W.ev_name, ev_bv: W.ev_name, ev_strasse: W.ev_strasse, ev_plzort: `${W.ev_plz} ${W.ev_ort}`.trim(), ev_kammernr: [W.ev_kammer, W.ev_kammernr].filter(Boolean).join(' '),
     ev_tel: W.ev_tel, ev_mail: W.ev_mail,
     gs_strasse: hnr ? hnr[1]! : W.gs_strasse, gs_hausnr: hnr ? hnr[2]! : '', gs_ort: W.gs_ort, gs_adresse: [`${W.gs_plz} ${W.gs_ort}`.trim(), W.gs_strasse].filter(Boolean).join(', '),
-    gemarkung: W.gemarkung, flur: W.flur, flurstueck: W.flurstueck, bezeichnung: W.bezeichnung, rohbau: eur(W.rohbau), herstellung: eur(W.herstellung),
+    gemarkung: W.gemarkung, flur: W.flur, flurstueck: W.flurstueck, bezeichnung: W.bezeichnung, rohbau: euro(W.rohbau, ''), herstellung: euro(W.herstellung, ''),
     ort_datum_ev: [W.ev_ort, datum(W.heute)].filter(Boolean).join(', '),
   };
 }

@@ -139,7 +139,7 @@ ok(/Phasen/.test(await a.locator('.platz-mitte').innerText()) && /5 = Ausführun
 { const lvId = crypto.randomUUID(); await bef([{ objekt: 'lv', art: 'anlegen', objektId: lvId, werte: { projekt: pr.id, nummer: '01', name: 'Fenster' } }]); }
 await a.goto(B + '/?app=ava'); await a.waitForTimeout(1500);
 await a.getByRole('tab', { name: 'Versand & Rücklauf' }).click(); await a.waitForTimeout(500);
-await a.locator('.lv-liste-lv', { hasText: 'Fenster' }).first().click(); await a.waitForTimeout(300);
+await a.locator('.vr-lvwahl .auswahlliste-knopf').click(); await a.getByRole('option', { name: /Fenster/ }).first().click(); await a.waitForTimeout(300);
 const d = a.locator('.vr-unterlagen');
 await d.getByRole('button', { name: 'Aus dem Projektordner …' }).click();
 { const w = a.getByRole('dialog', { name: /Unterlagen für die Bieter:innen/ }); await w.waitFor(); await w.locator('.dw-liste li').first().waitFor({ timeout: 15000 });

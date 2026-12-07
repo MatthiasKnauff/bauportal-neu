@@ -5,9 +5,9 @@ import type { Modulregister } from '../kern/modul';
 import { heuteIso } from '../kern/datum';
 import type { Db } from './db';
 import { lvEinstellung, type Entwurf } from './partnerangebot';
+import { euro } from '../kern/werttext';
 
 type Befehl = (objekt: string, art: 'anlegen' | 'aendern' | 'loeschen', objektId: string, werte?: Record<string, unknown>) => Promise<unknown>;
-const geld = (n: number | null | undefined) => (n == null ? '–' : `${n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`);
 
 /** false: noch nicht (öffentliche Ausschreibung vor der Eröffnung) – der Eingang bleibt liegen und kommt beim nächsten Mal wieder dran. */
 export async function angebotUebernehmen(db: Db, register: Modulregister, befehl: Befehl, angebotId: string, e: Entwurf): Promise<boolean> {
@@ -28,7 +28,7 @@ export async function angebotUebernehmen(db: Db, register: Modulregister, befehl
     else if (ep != null) await befehl('angebot_preis', 'anlegen', crypto.randomUUID(), { projekt: String(a.projekt), angebot: String(a.id), position: pos, ep, angaben });
   }
   const zeit = (iso: string) => new Date(iso).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'short', timeStyle: 'short' });
-  const zusatz = [...(e.zusatz ?? []).map((z) => `${z.kurztext} – ${z.menge ?? 1} ${z.einheit || 'psch'} à ${geld(z.ep)}`), ...(e.bemerkung ? [`Bemerkung: ${e.bemerkung}`] : [])].join('\n');
+  const zusatz = [...(e.zusatz ?? []).map((z) => `${z.kurztext} – ${z.menge ?? 1} ${z.einheit || 'psch'} à ${euro(z.ep)}`), ...(e.bemerkung ? [`Bemerkung: ${e.bemerkung}`] : [])].join('\n');
   await befehl('angebot', 'aendern', String(a.id), {
     online: e.fertig ? `abgegeben am ${zeit(e.fertig)}` : `in Arbeit – zuletzt gespeichert ${zeit(e.geaendert ?? new Date().toISOString())}`,
     online_zusatz: zusatz || null, nachlass: e.nachlass ?? null, skonto: e.skonto ?? null, skonto_tage: e.skonto_tage ?? null,

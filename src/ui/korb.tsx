@@ -13,6 +13,7 @@ import type { Knopf } from './baukasten/menueleiste';
 import { karteOeffnen } from './kartendialog';
 import { darf } from './unterbau/api';
 import type { KartenReiter } from './baukasten/kartenrahmen';
+import { jsonAus } from '../kern/werttext';
 
 /** Kataloge, aus denen gesammelt wird (Nachschlagen der Baudaten). */
 export const KORB_QUELLEN = ['position', 'importposition', 'katalogposition'] as const;
@@ -21,7 +22,7 @@ export const KORB_QUELLEN = ['position', 'importposition', 'katalogposition'] as
 export const korb = (): Zeile[] => lebende('korb_position').filter((x) => x.werte.benutzer === ich().id).sort((a, b) => Number(a.werte.reihe ?? 0) - Number(b.werte.reihe ?? 0));
 const eintrag = (quelle: string, schluessel: string) => korb().find((x) => x.werte.quelle === quelle && x.werte.schluessel === schluessel);
 /** Die Position, wie sie beim Sammeln war (alle Felder des Katalogs) – so geht sie ins LV wie aus dem Katalog selbst. */
-export const korbWerte = (z: Zeile): Werte => { try { return JSON.parse(String(z.werte.werte ?? '{}')) as Werte; } catch { return {}; } };
+export const korbWerte = (z: Zeile): Werte => jsonAus<Werte>(z.werte.werte, {});
 
 export function inKorb(quelle: string, zeilen: Zeile[]): void {
   const neu = zeilen.filter((z) => !eintrag(quelle, z.id));

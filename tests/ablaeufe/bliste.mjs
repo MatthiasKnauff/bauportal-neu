@@ -7,7 +7,7 @@ await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabe
 await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click(); await a.waitForTimeout(600);
 await a.getByRole('tab', { name: 'Versand & Rücklauf' }).click(); await a.waitForTimeout(500);
-const r = a.locator('.lv-liste-lv', { hasText: 'Malerarbeiten' }); if (await r.count()) await r.first().click(); await a.waitForTimeout(300);
+await a.locator('.vr-lvwahl .auswahlliste-knopf').click(); await a.getByRole('option', { name: /Malerarbeiten/ }).first().click(); await a.waitForTimeout(300);
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Bieterliste' }).click(); await a.locator('.kontextmenue').getByRole('menuitem', { name: /Drucken/ }).click();
 const d = a.getByRole('dialog', { name: /Bieterliste/ }); await d.waitFor(); await a.waitForTimeout(500);
 const bogen = () => d.locator('.druck-blatt-wurzel').evaluate((el) => el.shadowRoot?.textContent ?? '');

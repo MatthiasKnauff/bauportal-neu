@@ -15,6 +15,7 @@ import { DOKUMENTE, vorschlagAus } from './dateilesen';
 import { ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgleich';
 import { modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { lvName } from './avadaten';
 
 interface Auftrag { projekt: string; lv: string | null; bieter: string | null; onFertig?: (lv: string) => void }
 const [offen, setOffen] = createSignal<Auftrag | null>(null);
@@ -25,7 +26,6 @@ export function AngebotEinlesenFenster(): JSX.Element {
   return <Show when={offen()} keyed>{(a) => <Fenster a={a} onZu={() => setOffen(null)} />}</Show>;
 }
 
-const lvName = (id: string) => { const l = sicht.lv?.[id]; return l ? [l.werte.nummer, l.werte.name].filter(Boolean).join(' · ') : ''; };
 const NEU = 'neu';
 
 function Fenster(p: { a: Auftrag; onZu: () => void }): JSX.Element {

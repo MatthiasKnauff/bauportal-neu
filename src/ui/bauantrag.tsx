@@ -8,7 +8,7 @@ import { gilt, type Feld, type Wert } from '../kern/modell';
 import { ANTRAG_FELDER, BAUVORLAGEN, HAUPTSCHRITTE, SCHRITTE, hauptschrittVon, ZIEL_OBJEKT, bvStand, erkennen, fehlt, giltFeld, nachFrist, vorschlaege, type AntragFeld, type Datei, type SchrittId, type Ziel } from '../module/bauantrag/antrag';
 import { BAUANTRAG_EINSTELLUNG_ID, BV_STAENDE, WEGE } from '../module/bauantrag/beipackzettel';
 import { PLATZ_FELDER, vordruckQuellen, anlageFuer, ausfuellen, falt, kreuze, platzText, schluessel, texte, zuordnung, type Antragswerte, type Formularfeld, type Platzierung } from '../module/bauantrag/formular';
-import { wertAusText } from '../kern/werttext';
+import { wertAusText, jsonAus } from '../kern/werttext';
 import { ProjektDateiWahl, type Gewaehlt } from './projektdateiwahl';
 import { Dialog } from './baukasten/dialog';
 import { datenVon, kostenVersionen } from './baukosten';
@@ -348,8 +348,8 @@ function antragswerte(d: ReturnType<typeof antragDaten>, bv: string[]): Antragsw
     bauvorlagen: bv, heute: heuteIso(),
   };
 }
-const felderVon = (v: Zeile): Formularfeld[] => { try { return JSON.parse(String(v.werte.felder ?? '[]')) as Formularfeld[]; } catch { return []; } };
-const platzierungenVon = (v: Zeile): Platzierung[] => { try { return JSON.parse(String(v.werte.platzierungen ?? '[]')) as Platzierung[]; } catch { return []; } };
+const felderVon = (v: Zeile): Formularfeld[] => jsonAus<Formularfeld[]>(v.werte.felder, []);
+const platzierungenVon = (v: Zeile): Platzierung[] => jsonAus<Platzierung[]>(v.werte.platzierungen, []);
 
 /** Platzieren (wie bisher): Werte auf einen Vordruck ohne Formularfelder setzen – wählen, was, dann auf die Stelle klicken; ✕ nimmt es weg.
  *  Gilt für den Vordruck (in jedem Antrag); gedruckt wird der jeweilige Wert des Antrags. */

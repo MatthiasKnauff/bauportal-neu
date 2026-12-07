@@ -198,7 +198,7 @@ await a.getByRole('tab', { name: 'Aufträge' }).click(); await a.locator('.lvt-t
 await a.screenshot({ path: '/tmp/pruef/auftraege.png' });
 // Versand & Rücklauf: Abel und Kunz haben abgegeben (im Preisspiegel eingetragen), Pinsel & Co kam per X84 – noch offen
 await a.getByRole('tab', { name: 'Versand & Rücklauf' }).click();
-await a.locator('.lv-liste-lv', { hasText: 'Malerarbeiten' }).click();
+await a.locator('.vr-lvwahl .auswahlliste-knopf').click(); await a.getByRole('option', { name: /Malerarbeiten/ }).first().click();
 await a.locator('table.versand').waitFor();
 let vz = await a.locator('.vr-zahlen').innerText();
 ok(/abgegeben 2/.test(vz) && /offen 1/.test(vz), 'Zähler: 2 abgegeben, 1 offen – ' + vz.replace(/\s+/g, ' '));

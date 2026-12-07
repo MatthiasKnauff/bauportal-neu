@@ -6,8 +6,9 @@ import { ausfuehren, sicht } from './abgleich';
 import { ich, neueKennung } from './api';
 import type { Werte } from '../../kern/modell';
 import type { Zeile } from '../../kern/befehl';
+import { jsonAus } from '../../kern/werttext';
 
-const json = (w: unknown) => { try { return JSON.parse(String(w || '{}')) as Record<string, string>; } catch { return {}; } };
+const json = (w: unknown) => jsonAus<Record<string, string>>(w, {});
 // gelöschte Designs gelten nicht mehr – wer eins gewählt hatte, sieht wieder den Standard
 export const designAus = (z: Zeile | undefined): Design | null => (z && !z.geloescht ? { hell: json(z.werte.hell), dunkel: json(z.werte.dunkel) } : null);
 export const meineWahl = () => Object.values(sicht.design_wahl ?? {}).find((z) => !z.geloescht && z.werte.benutzer === ich()?.id);

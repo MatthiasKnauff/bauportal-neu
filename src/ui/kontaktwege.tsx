@@ -134,7 +134,7 @@ export function Kontaktwege(p: { kontakt: Zeile; art: keyof typeof ARTEN }) {
             </div>
             <div class="kw-felder">
               <For each={felder(z)}>{(f) => (
-                <div style={{ 'grid-column': `span ${f.kartenBreite ?? 3}` }}>
+                <div style={{ '--breite': String(f.kartenBreite ?? 3) }}>
                   <FeldEingabe feld={f} wert={z.werte[f.name] ?? null} gesperrt={!schreiben()} objekt="kontaktweg" zusammenhang={z.werte} onWert={(w) => feldAendern(m(), z, f, w)} />
                 </div>
               )}</For>

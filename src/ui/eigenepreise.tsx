@@ -14,8 +14,8 @@ import { darf, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { heuteIso as tag } from '../kern/datum';
 import { spaltenZiehbar } from './baukasten/spalten';
+import { euro } from '../kern/werttext';
 
-const geld = (n: number | null) => (n == null ? '–' : `${n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`);
 const ART = { auftrag: 'Auftrag', median: 'Median Angebote', hand: 'notiert' } as const;
 const name = (objekt: string, id: string | null, felder: string[]) => { const w = id ? sicht[objekt]?.[id]?.werte : undefined; return w ? felder.map((f) => w[f]).filter(Boolean).join(' ') : ''; };
 
@@ -45,19 +45,19 @@ export function EigenePreise(p: { zeile: Zeile; katalog?: boolean; ohneHeute?: b
     <Show when={code() && darf('erfahrungspreis', 'lesen')}>
       <Show when={!p.ohneHeute && u().text && p.zeile.werte.ep_mittel != null && p.zeile.werte.ep_mittel !== ''}>
         <fieldset class="preis-heute"><legend>Preis heute</legend>
-          <p class="zahl-zeile"><Show when={heute('ep_von') != null && heute('ep_bis') != null} fallback={<b>{geld(heute('ep_mittel'))}</b>}>{geld(heute('ep_von'))} – <b>{geld(heute('ep_mittel'))}</b> – {geld(heute('ep_bis'))}</Show></p>
+          <p class="zahl-zeile"><Show when={heute('ep_von') != null && heute('ep_bis') != null} fallback={<b>{euro(heute('ep_mittel'))}</b>}>{euro(heute('ep_von'))} – <b>{euro(heute('ep_mittel'))}</b> – {euro(heute('ep_bis'))}</Show></p>
           <p class="still-text klein-text">Katalog {String(p.zeile.werte.preisstand ?? '')} umgerechnet: {u().text}</p>
         </fieldset>
       </Show>
       <fieldset class="eigene-preise"><legend>Eigene Preise (letzte {JAHRE} Jahre)</legend>
         <Show when={liste().length} fallback={<p class="still-text">Noch keine – Preise aus beauftragten Angeboten kommen von selbst dazu, sobald die Position aus den Baudaten ins LV übernommen wurde.</p>}>
-          <p>Median {geld(eigenerMedian(liste()) ?? median(liste().map((e) => e.ep)))} aus {liste().length} {liste().length === 1 ? 'Preis' : 'Preisen'}</p>
+          <p>Median {euro(eigenerMedian(liste()) ?? median(liste().map((e) => e.ep)))} aus {liste().length} {liste().length === 1 ? 'Preis' : 'Preisen'}</p>
           <table ref={spaltenZiehbar('eigenepreise')} class="eigene-preise-tabelle">
             <tbody><For each={liste()}>{(e) => (
               <tr classList={{ notiert: !!e.id }} onClick={() => e.id && karteOeffnen({ objekt: 'erfahrungspreis', id: e.id, titel: `Eigener Preis · ${code()}` })}>
                 <td>{e.datum ? new Date(e.datum).toLocaleDateString('de-DE') : ''}</td><td>{ART[e.art]}</td>
                 <td>{e.firma ? name('kontakt', e.firma, ['name']) : ''}{e.projekt ? <span class="still-text"> · {name('projekt', e.projekt, ['nummer'])}</span> : ''}</td>
-                <td class="zahl">{geld(e.ep)}</td></tr>)}</For></tbody>
+                <td class="zahl">{euro(e.ep)}</td></tr>)}</For></tbody>
           </table>
         </Show>
         <div class="ep-fuss">

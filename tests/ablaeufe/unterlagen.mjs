@@ -18,7 +18,7 @@ await a.request.post(B + '/api/befehle', { data: { befehle: [
 fs.copyFileSync('/tmp/pruef/skizze.png', '/tmp/pruef/Detail Sockel.png');
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click(); await a.waitForTimeout(600);
 await a.getByRole('tab', { name: 'Versand & Rücklauf' }).click(); await a.waitForTimeout(500);
-await a.locator('.lv-liste-lv', { hasText: 'Malerarbeiten' }).first().click(); await a.waitForTimeout(300);
+await a.locator('.vr-lvwahl .auswahlliste-knopf').click(); await a.getByRole('option', { name: /Malerarbeiten/ }).first().click(); await a.waitForTimeout(300);
 const u = a.locator('.vr-unterlagen');
 ok(/2 Dateien/.test(await u.locator('h3').innerText()), 'ab Werk: PDF und X83');
 await u.locator('input[type=file]').setInputFiles('/tmp/pruef/Detail Sockel.png');

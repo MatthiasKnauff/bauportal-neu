@@ -13,6 +13,7 @@ import { gaebDekodieren, gaebLesen } from '../module/ava/gaeb';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import type { Db } from './db';
 import { werteAus } from './druck';
+import { geld } from '../kern/werttext';
 
 /** Vergabearten der VOB/A (öffentliche Auftraggeber): Angebote sieht das Büro erst bei der Eröffnung. */
 export const OEFFENTLICH = new Set(['Öffentliche Ausschreibung', 'Beschränkte Ausschreibung', 'Freihändige Vergabe / Verhandlungsvergabe']);
@@ -41,7 +42,6 @@ export function zahlAus(s: string | null | undefined): number | null {
   const n = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : /^-?\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t);
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
 }
-const geld = (n: number | null | undefined) => (n == null ? '' : n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 const menge = (n: unknown) => (n == null || n === '' ? '' : Number(n).toLocaleString('de-DE', { maximumFractionDigits: 3 }));
 
 /** Alles, was die Seite braucht: LV (mit den geerbten Einstellungen), Positionen, Stand der Bieter:in. */

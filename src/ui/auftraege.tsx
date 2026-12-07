@@ -9,7 +9,8 @@ import { istZuschlag, lvMenge, naechsteOz, zaehlt, zahl } from '../module/ava/re
 import { angeboteVon, gpMit, lvZahlen, nachtragAnlegen, preiseVon } from './avadaten';
 import { lvVon } from './avakopf';
 import type { Mitte } from './baukasten/anpassung';
-import { LV_SPALTEN, LvBaum, lvDateiKnoepfe, lvSpalteLesen, eur, lvZeiger, setLvZeiger, zahlAus, zahlText, type BaumSpalte, type FussZeile } from './lvbearbeiten';
+import { LV_SPALTEN, LvBaum, lvDateiKnoepfe, lvSpalteLesen, lvZeiger, setLvZeiger, zahlAus, zahlText, type BaumSpalte, type FussZeile } from './lvbearbeiten';
+import { geld as eur } from '../kern/werttext';
 import { bauvertragOeffnen, bauvertragVon, besprechungOeffnen } from './besprechung';
 import { vergabeAufheben } from './preisspiegel';
 import { druckOeffnen } from './druck';

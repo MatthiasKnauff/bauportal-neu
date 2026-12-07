@@ -3,6 +3,7 @@
 // [[Bieter: Frage]] bzw. [[Bieter: Frage | Vorschlag]] – die Bieter:in füllt es im Angebot aus (z. B. angebotenes Fabrikat).
 // Mit Vorschlag erscheint er „oder gleichwertig“; lässt die Bieter:in das Feld leer, gilt der Vorschlag als angeboten.
 // Ergänzungen des Büros ([[Büro: Frage = Wert]]) legt man nicht mehr an – aus Vorlagen und GAEB bleiben sie lesbar.
+import { xmlText } from './xml';
 
 export interface Ergaenzung { anfang: number; ende: number; art: 'bieter' | 'buero'; frage: string; wert: string }
 const MUSTER = /\[\[(Bieter|Büro|Buero):\s*([^\]|=]*?)\s*(?:([|=])\s*([^\]]*?)\s*)?\]\]/g;
@@ -30,8 +31,7 @@ export function zumDrucken(text: string, linie = LUECKE): string {
 }
 
 // ---------- GAEB DA XML: <TextComplement Kind="Owner"|"Bidder"> mit <ComplCaption> (Ansprechtext) und <ComplBody> (Inhalt) ----------
-const xml = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const span = (t: string) => (t ? `<span>${xml(t)}</span>` : '');
+const span = (t: string) => (t ? `<span>${xmlText(t)}</span>` : '');
 /** Langtext → Inhalt von <Text>: je Zeile ein Absatz, Felder als TextComplement. Ein Bieter-Feld mit Vorschlag wird – wie
  *  üblich – ein Feld des Büros mit dem Vorschlag „… oder gleichwertig“ und dahinter das Feld der Bieter:in „Angeboten:“. */
 export function gaebText(lang: string, antworten: string[] = []): string {

@@ -9,16 +9,16 @@ import { positionsBefehle } from '../module/ava/angebotimport';
 import { lvAlsTabelle, lvAusTabelle, type LvEinlesung } from '../module/ava/lvexcel';
 import { Dialog } from './baukasten/dialog';
 import { herunterladen } from './baukasten/herunterladen';
-import { ausfuehrenMehrere, lebende } from './unterbau/abgleich';
+import { ausfuehrenMehrere } from './unterbau/abgleich';
 import { neueKennung } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { nummerUndName } from '../kern/werttext';
+import { positionenVon } from './lvquelle';
 
 const lvName = (lv: Zeile) => nummerUndName(lv.werte) || 'LV';
-const positionen = (lv: string) => lebende('lv_position').filter((q) => q.werte.lv === lv && !q.werte.nachtrag);
 
 export function lvExcelAusgeben(lv: Zeile): void {
-  herunterladen(new Blob([xlsxSchreiben(lvAlsTabelle(positionen(lv.id)), 'LV')], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `LV ${lvName(lv)}.xlsx`);
+  herunterladen(new Blob([xlsxSchreiben(lvAlsTabelle(positionenVon(lv.id)), 'LV')], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `LV ${lvName(lv)}.xlsx`);
 }
 
 const [einlesen, setEinlesen] = createSignal<{ lv: Zeile; datei: string; e: LvEinlesung; nachher?: () => void } | null>(null);
@@ -28,7 +28,7 @@ export async function lvExcelDatei(lv: Zeile, d: File): Promise<void> {
 }
 /** Eine Tabelle (Excel, CSV – oder der Vorschlag aus einem Dokument, ui/lvausdatei) ins LV: erst zeigen, was kommt, dann übernehmen. */
 export function lvTabelleEinlesen(lv: Zeile, datei: string, zeilen: string[][], nachher?: () => void): void {   // nachher: nach dem Übernehmen (z. B. die Datei ablegen)
-  try { setEinlesen({ lv, datei, e: lvAusTabelle(zeilen, positionen(lv.id)), nachher }); } catch (e) { fehlerMelden(e); }
+  try { setEinlesen({ lv, datei, e: lvAusTabelle(zeilen, positionenVon(lv.id)), nachher }); } catch (e) { fehlerMelden(e); }
 }
 
 export function LvExcelFenster(): JSX.Element {

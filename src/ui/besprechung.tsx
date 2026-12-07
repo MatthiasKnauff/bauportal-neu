@@ -24,6 +24,7 @@ import { dateiZeigen } from './baukasten/ansehen';
 import { dokumenteAblegen } from './dokumentablage';
 import { datumKurz as kurz, heuteIso } from '../kern/datum';
 import { mitProjektordner } from './projekt';
+import { jsonAus } from '../kern/werttext';
 
 
 /** Die Quellen eines Angebots: Projekt, Büro, Bieter:in, Angebot, LV und die Termine des Gewerks im Bauzeitenplan. */
@@ -110,7 +111,7 @@ export function BesprechungAbgleich(p: { z: Zeile }) {
   const titel = (f: string) => m.felder.find((x) => x.name === f)?.titel ?? f;
   const schreiben = () => darf('besprechung', 'schreiben');
   const entwurf = () => p.z.werte.stand !== 'abgeschlossen';
-  const stand = (): Werte => { try { return JSON.parse(String(p.z.werte.quellen || '{}')) as Werte; } catch { return {}; } };
+  const stand = (): Werte => jsonAus<Werte>(p.z.werte.quellen, {});
   const daten = createMemo(() => { const a = sicht.angebot?.[String(p.z.werte.angebot)]; return a ? ausDenDaten(quellen(a.werte)) : null; });
   const vergleich = createMemo(() => (daten() ? abgleich(p.z.werte, p.z.herkunft, daten()!, stand()) : { folgen: {}, hinweise: [] }));
   const n = () => Object.keys(vergleich().folgen).length;

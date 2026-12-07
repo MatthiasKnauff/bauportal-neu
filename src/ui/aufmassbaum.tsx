@@ -10,7 +10,8 @@ import { istZuschlag, lvMenge, zaehlt, zahl } from '../module/ava/rechnung';
 import { istHinweis } from '../kern/lvarten';
 import { allePositionenVon, gpMit } from './avadaten';
 import { Klappe, Ordner } from './baukasten/baum';
-import { eur, zahlText } from './lvbearbeiten';
+import { zahlText } from './lvbearbeiten';
+import { geld as eur } from '../kern/werttext';
 import { holen, merken } from './unterbau/speicher';
 import type { aufmassVon } from './rechnungpruefen';
 

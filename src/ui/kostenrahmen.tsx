@@ -4,8 +4,8 @@ import { Show, createMemo } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { kostenrahmen, type Indexwert, type Kennwert } from '../module/gebaeudemodell/kosten';
 import { lebende } from './unterbau/abgleich';
+import { euro0 } from '../kern/werttext';
 
-const euro = (n: number) => `${n.toLocaleString('de-DE')} €`;
 const zahl = (w: unknown) => (w == null || w === '' ? null : Number(w));
 
 const INDEX = () => lebende('baupreisindex').map((x): Indexwert => ({ jahr: Number(x.werte.jahr), quartal: String(x.werte.quartal ?? ''), wohn: Number(x.werte.wohn), buero: Number(x.werte.buero), gewerbe: Number(x.werte.gewerbe) }));
@@ -24,8 +24,8 @@ export function Kostenrahmen(p: { gebaeude: Zeile }) {
       <h4>Kostenrahmen <span class="still-text klein-text">Bauwerk KG 300 + 400, brutto, mit Baunebenkosten</span></h4>
       <Show when={'von' in ergebnis() ? ergebnis() as Exclude<ReturnType<typeof ergebnis>, { fehlt: string }> : undefined}
         fallback={<p class="still-text klein-text">{(ergebnis() as { fehlt: string }).fehlt}</p>}>{(k) => (<>
-        <p class="kostenrahmen-summe">{euro(k().summeVon)} – {euro(k().summeBis)}</p>
-        <p class="klein-text">{euro(k().von)} – {euro(k().bis)} je m² · {k().bgf.toLocaleString('de-DE')} m² BGF</p>
+        <p class="kostenrahmen-summe">{euro0(k().summeVon)} – {euro0(k().summeBis)}</p>
+        <p class="klein-text">{euro0(k().von)} – {euro0(k().bis)} je m² · {k().bgf.toLocaleString('de-DE')} m² BGF</p>
         <p class="still-text klein-text">NHK 2010 Nr. {k().kennwert.nummer} {k().kennwert.gebaeudeart}{k().kennwert.ausfuehrung ? ` (${k().kennwert.ausfuehrung})` : ''}, Standardstufe 3 bis 4,
           × {k().faktor.toLocaleString('de-DE', { maximumFractionDigits: 2 })} Baupreisindex {k().stand}.{k().annahmen.length ? ` Angenommen: ${k().annahmen.join('; ')}.` : ''}</p>
       </>)}</Show>

@@ -14,6 +14,9 @@ import { ausfuehrenMehrere, lebende, sicht, wirksameWerte } from './unterbau/abg
 import { heuteIso } from '../kern/datum';
 import { nummerUndName } from '../kern/werttext';
 
+/** „034 · Malerarbeiten“ eines LV (sonst leer) – einmal hier (Prüfung 07.12.2026). */
+export const lvName = (id: unknown): string => { const l = sicht.lv?.[String(id ?? '')]?.werte; return l ? [l.nummer, l.name].filter(Boolean).join(' · ') : ''; };
+
 export const name = (kontakt: unknown) => String(sicht.kontakt?.[String(kontakt ?? '')]?.werte.name ?? 'Bieter:in');
 /** Positionen der Ausschreibung (ohne Nachträge) – Preisspiegel, Summen, GAEB. */
 export const positionenVon = (lv: string) => nachOz(lebende('lv_position').filter((p) => p.werte.lv === lv && ausgeschrieben(p)));

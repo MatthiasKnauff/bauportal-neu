@@ -13,12 +13,12 @@ import { ausfuehrenMehrere, lebende } from './unterbau/abgleich';
 import { neueKennung } from './unterbau/api';
 import { waehleVersion } from './unterbau/versionswahl';
 import { projektId } from './projekt';
+import { euro } from '../kern/werttext';
 
 /** Schild je Art des Befunds (wie bisher); „umgesetzt“ steht an der Zeile als „war …“. */
 export const BEFUND: Record<BefundArt, [string, '' | 'gefahr' | 'warn']> = { rechenfehler: ['Rechenfehler', 'gefahr'], gefahr: ['doppelt?', 'gefahr'], pruefen: ['prüfen', 'warn'],
   luecke: ['Lücke', 'warn'], ohne_aufteilung: ['aus anderer Datei', ''], umgesetzt: ['umgesetzt', ''] };
 const REIHE: BefundArt[] = ['rechenfehler', 'gefahr', 'pruefen', 'luecke', 'ohne_aufteilung', 'umgesetzt'];
-const euro2 = (v: number) => `${v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 /** Name einer Kostengruppe (DIN 276) zur Nummer – leer, wenn es sie nicht gibt */
 export const kgName = (nr: string) => String(lebende('kostengruppe').find((k) => k.werte.nummer === nr)?.werte.name ?? '');
 
@@ -59,8 +59,8 @@ export function ExcelVorschau() {
     return <Dialog titel="Kostenberechnung aus Excel" onAbbrechen={() => setVorschau(null)} breite={640}
       knoepfe={<><button type="button" class="knopf" onClick={() => setVorschau(null)}>Abbrechen</button><button type="button" class="knopf haupt" onClick={ok}>Als neue Kostenermittlung übernehmen</button></>}>
       <div class="formular">
-        <p class="still-text">{s().datei} · {s().zeilen.length} Beträge · Summe netto <b>{euro2(s().summe)}</b> – die Datei wird nur gelesen, nicht gespeichert.</p>
-        <table class="kos-summen klein"><tbody><For each={je1()}>{([k, v]) => <tr><td>{k} {kgName(k)}</td><td class="z">{euro2(v)}</td></tr>}</For></tbody></table>
+        <p class="still-text">{s().datei} · {s().zeilen.length} Beträge · Summe netto <b>{euro(s().summe)}</b> – die Datei wird nur gelesen, nicht gespeichert.</p>
+        <table class="kos-summen klein"><tbody><For each={je1()}>{([k, v]) => <tr><td>{k} {kgName(k)}</td><td class="z">{euro(v)}</td></tr>}</For></tbody></table>
         <Show when={hinweise().length} fallback={<p class="still-text">Keine Auffälligkeiten.</p>}>
           <div class="kos-befunde-rahmen"><Befunde befunde={hinweise()} onNach={(b) => setVorschau(vorschlagNehmen(s(), b))} /></div>
         </Show>

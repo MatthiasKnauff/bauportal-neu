@@ -5,13 +5,14 @@ import { Kalender } from './kalender';
 import { abschnitteLesen, rechnen, type Art, type Ergebnis } from './rechnung';
 import { vorgaengerSchreiben } from './schreibweise';
 import type { Druckzeile } from './druck';
+import { jsonAus } from '../../kern/werttext';
 
 type Eintrag = { id: string; werte: Werte };
 const FARBEN = ['#5b8def', '#e8a33d', '#4caf7a', '#d9645b', '#8d6fd1', '#3fb5c4', '#c27c4e', '#7c8b99', '#d4b13f', '#5fa35a', '#c85b9a', '#4d7fa8'];
 /** Farbe eines Gewerks – fest aus dem Namen, damit sie auf jedem Gerät und im Druck gleich ist. */
 export const GEWERKFARBEN = FARBEN;
 /** Farben, die im Plan je Gewerk gewählt sind (am Kalender der Version gespeichert: „Gewerke & Farben“). */
-export const gewerkFarbenAus = (zp: Werte | undefined): Record<string, string> => { try { return JSON.parse(String(zp?.gewerkfarben || '{}')) as Record<string, string>; } catch { return {}; } };
+export const gewerkFarbenAus = (zp: Werte | undefined): Record<string, string> => jsonAus<Record<string, string>>(zp?.gewerkfarben, {});
 export const gewerkFarbe = (g: string, farben: Record<string, string> = {}): string => { if (farben[g]) return farben[g]!; let h = 0; for (const c of g) h = (h * 31 + c.charCodeAt(0)) >>> 0; return g ? FARBEN[h % FARBEN.length]! : '#8aa1b8'; };
 export const balkenFarbe = (w: Werte, farben: Record<string, string> = {}): string => String(w.farbe || '') || gewerkFarbe(String(w.gewerk ?? ''), farben);
 

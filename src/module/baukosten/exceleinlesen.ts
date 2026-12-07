@@ -5,6 +5,7 @@
 // Daraus wird ein Stand der Kostenermittlung (Zeilen wie Bauteile: 1 psch × Betrag). Reine Rechnung: im Browser und in den Tests gleich.
 import { spaltenName, zelleBei, type Zellen } from '../../kern/tabellendatei';
 import type { Basiszeile } from './rechnen';
+import { euro } from '../../kern/werttext';
 
 /** DIN 276-1:2008-12 → DIN 276:2018-12 (3. Ebene; nur, was sich geändert hat). 700er nach Inhalt (Objektplanung, Fachplanung, Allgemeine
  *  Baunebenkosten 2018), Finanzierung 760 → KG 800. Jede Umsetzung wird gemeldet. */
@@ -35,7 +36,6 @@ export interface Befund { art: BefundArt; kg: string; text: string; nach?: strin
 export interface ExcelZeile { id: string; kg: string; kgAlt: string; name: string; nameAlt: string; betrag: number; nr: number; extern: boolean }
 export interface ExcelStand { datei: string; zeilen: ExcelZeile[]; befunde: Befund[]; summe: number; liste: string[]; namenAlt: Record<string, string> }
 
-const eur = (v: number) => `${v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 /** Zahl aus einer Zelle (Zahl oder Text „1.234,56“), sonst null. */
 function zahl(v: unknown): number | null {
   if (typeof v === 'number') return Number.isFinite(v) ? v : null;
@@ -77,7 +77,7 @@ export function excelLesen(datei: string, Z: Zellen): ExcelStand {
     (teile && teile.length > 1 ? teile : [betrag]).forEach((b, k, a) => {
       zeilen.push({ id: `xl:${++nr}`, kg: neu, kgAlt: kg, nameAlt: nm, name: a.length > 1 ? `Betrag ${k + 1}` : nm, betrag: Math.round(b * 100) / 100, nr: k + 1, extern });
     });
-    if (extern) befunde.push({ art: 'ohne_aufteilung', kg: neu, text: `${kg} ${nm}: der Betrag (${eur(betrag)}) kommt aus einer anderen Datei, die nicht dabei war – nur die Summe wird übernommen` });
+    if (extern) befunde.push({ art: 'ohne_aufteilung', kg: neu, text: `${kg} ${nm}: der Betrag (${euro(betrag)}) kommt aus einer anderen Datei, die nicht dabei war – nur die Summe wird übernommen` });
     if (neu !== kg) befunde.push({ art: 'umgesetzt', kg: neu, text: `${kg} „${nm}“ → ${neu} (DIN 276:2018)` });
   }
   // Kostengruppen mit Betrag, die in keiner Summe der Liste stehen
@@ -88,8 +88,8 @@ export function excelLesen(datei: string, Z: Zellen): ExcelStand {
   for (const [kg, r] of kgZeile) if (kg[2] === '0' && kg[1] !== '0' && zelleBei(Z, r, spBrutto)?.formel && [...kgZeile.keys()].some((k) => k.slice(0, 2) === kg.slice(0, 2) && k !== kg))
     befunde.push({ art: 'gefahr', kg: UM[kg] ?? kg, text: `${kg}: die Überschrift rechnet selbst mit – ein Betrag hier und darunter zählte doppelt` });
   const hat = new Set(zeilen.map((z) => z.kg)), summe = (k: string) => zeilen.filter((z) => z.kg === k).reduce((s, z) => s + z.betrag, 0);
-  if (summe('441')) befunde.push({ art: 'pruefen', kg: '441', nach: '444', text: `441 Hoch- und Mittelspannungsanlagen (${eur(summe('441'))}) – bei Wohn- und kleinen Gebäuden ist das meist 444 Niederspannungsinstallation` });
-  if (summe('429') && !['421', '422', '423'].some((k) => hat.has(k))) befunde.push({ art: 'pruefen', kg: '429', text: `429 Wärmeversorgung, sonstiges (${eur(summe('429'))}) – üblich ist die Aufteilung auf 421 Wärmeerzeugung, 422 Verteilung, 423 Heizflächen` });
+  if (summe('441')) befunde.push({ art: 'pruefen', kg: '441', nach: '444', text: `441 Hoch- und Mittelspannungsanlagen (${euro(summe('441'))}) – bei Wohn- und kleinen Gebäuden ist das meist 444 Niederspannungsinstallation` });
+  if (summe('429') && !['421', '422', '423'].some((k) => hat.has(k))) befunde.push({ art: 'pruefen', kg: '429', text: `429 Wärmeversorgung, sonstiges (${euro(summe('429'))}) – üblich ist die Aufteilung auf 421 Wärmeerzeugung, 422 Verteilung, 423 Heizflächen` });
   if (zeilen.some((z) => z.kg[0] === '3' || z.kg[0] === '4')) for (const [k, t] of LUECKEN) if (!hat.has(k)) befunde.push({ art: 'luecke', kg: k, text: `${k} ${t}: 0 € – beim Bauen meist nötig` });
   return { datei: datei.slice(0, 200), zeilen, befunde, summe: Math.round(zeilen.reduce((s, z) => s + z.betrag, 0) * 100) / 100,
     liste: [...new Set([...kgZeile.keys()].map((k) => UM[k] ?? k))].sort(), namenAlt };

@@ -17,7 +17,7 @@ await a.request.post(B + '/api/befehle', { data: { befehle: [
 await a.waitForTimeout(800);
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click(); await a.waitForTimeout(600);
 await a.getByRole('tab', { name: 'Versand & Rücklauf' }).click(); await a.waitForTimeout(500);
-await a.locator('.lv-liste-lv', { hasText: 'Malerarbeiten' }).first().click(); await a.waitForTimeout(300);
+await a.locator('.vr-lvwahl .auswahlliste-knopf').click(); await a.getByRole('option', { name: /Malerarbeiten/ }).first().click(); await a.waitForTimeout(300);
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'An Bieter:innen senden' }).click();
 const d = a.getByRole('dialog', { name: 'Angebotsanfrage an Bieter:innen' }); await d.waitFor();
 const text = await d.getByLabel('Text', { exact: true }).inputValue();

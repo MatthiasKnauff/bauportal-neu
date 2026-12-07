@@ -22,7 +22,7 @@ import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abglei
 import { darf, ich, modell, neueKennung, ruf, zustand } from './unterbau/api';
 import { feldAendern } from './baukasten/detailkarte';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
-import { projektId } from './projekt';
+import { projektId, projektName } from './projekt';
 import { appOeffnen } from './sprung';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { holen, merken, vergessen } from './unterbau/speicher';
@@ -111,7 +111,6 @@ const appName = (id: string) => zustand()?.module.find((m) => m.id === id)?.name
 const woher = (v: Vorschlag) => (v.quelle === 'vorort' ? '📍 vor Ort (Baustelle)' : v.quelle === 'fahrt' ? '≈🚗 Fahrt (geschätzt)' : `🖥 ${v.apps.map(appName).join(', ')} (${v.aktiv} Min. aktiv)`);
 const verworfenLesen = (t: string): [number, number][] => { try { const v = JSON.parse(String(tagZeile(t)?.werte.verworfen || '[]')) as [number, number][]; return Array.isArray(v) ? v : []; } catch { return []; } };
 
-const projektName = (id: string) => nummerUndName(sicht.projekt?.[id]?.werte) || 'Projekt';
 const artName = (a: string) => ARTEN.find(([k]) => k === a)?.[1].replace(/^LPh (\d) .*/, 'LPh $1') ?? a;
 /** Kärtchen zum Hineinziehen (wie bisher): das gewählte und die Projekte der letzten zwei Wochen zuerst, dann Büro. */
 const karten = createMemo((): Karte[] => {
@@ -277,7 +276,7 @@ function Woche(_: Mitte) {
     for (const t of tage(montag(), verschoben(montag(), 6))) for (const e of zeitenAm(t).map(alsEintrag)) m.set(e.projekt, (m.get(e.projekt) ?? 0) + Math.max(0, (minuten(e.bis) ?? 0) - (minuten(e.von) ?? 0)));
     return [...m].sort((a, b) => b[1] - a[1]);
   });
-  const pName = (id: string) => (id ? nummerUndName(sicht.projekt?.[id]?.werte) || 'Projekt' : 'ohne Projekt');
+  const pName = (id: string) => (id ? projektName(id) : 'ohne Projekt');
   return (
     <div class="zt-seite">
       <div class="zt-leiste">

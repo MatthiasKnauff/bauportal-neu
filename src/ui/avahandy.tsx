@@ -17,9 +17,9 @@ import { leistungJetzt, rechnungenVon } from './rechnungpruefen';
 import { lebende, sicht } from './unterbau/abgleich';
 import { istHinweis, istText } from '../kern/lvarten';
 import { lvName } from './lvquelle';
+import { euro } from '../kern/werttext';
 
 const eur0 = (n: number) => `${Math.round(n).toLocaleString('de-DE')} €`;
-const eur = (n: number) => `${n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 const zt = (n: unknown) => (n == null || n === '' ? '' : zahl(n).toLocaleString('de-DE', { maximumFractionDigits: 3 }));
 const pct = (a: number, b: number) => (b ? Math.max(0, Math.min(100, Math.round(a / b * 100))) : 0);
 const NT: Record<string, string> = Object.fromEntries(NACHTRAGSSTAENDE.map((x) => [x.wert, x.titel]));
@@ -136,14 +136,14 @@ function LvPositionen(p: { lv: Zeile; lang: string | null; setLang: (id: string 
             <div class="mv-pos" classList={{ still: !zaehlt(q) && !istHinweis(q.werte.art), hinweis: istHinweis(q.werte.art) }} data-mp={q.id} onClick={() => p.setLang(p.lang === q.id ? null : q.id)}>
               <small>{String(q.werte.oz ?? '')}<Show when={nt(q)}> · <b class="mv-nt">{String(nt(q)!.werte.nummer ?? '')} {NT[String(nt(q)!.werte.stand ?? '')] ?? ''}</b></Show>{!zaehlt(q) && !istHinweis(q.werte.art) ? ' · ohne GB' : ''}</small>
               <span class="mv-text">{String(q.werte.kurztext ?? '')}</span>
-              <Show when={!istHinweis(q.werte.art)}><span class="mv-zeile"><span>{zt(q.werte.menge)} {String(q.werte.einheit ?? '')}{ep()(q) != null ? ` × ${eur(ep()(q)!)}` : ''}</span><b>{ep()(q) != null && zaehlt(q) ? eur(gpMit(q, lvMenge, ep())) : ''}</b></span></Show>
+              <Show when={!istHinweis(q.werte.art)}><span class="mv-zeile"><span>{zt(q.werte.menge)} {String(q.werte.einheit ?? '')}{ep()(q) != null ? ` × ${euro(ep()(q)!)}` : ''}</span><b>{ep()(q) != null && zaehlt(q) ? euro(gpMit(q, lvMenge, ep())) : ''}</b></span></Show>
               <Show when={p.lang === q.id && q.werte.langtext}><p class="mv-lang">{String(q.werte.langtext)}</p></Show>
             </div>}>
             <h3 class="mv-gliederung" style={{ 'padding-left': `calc(${(String(q.werte.oz ?? '').split('.').length - 1) * 12} * var(--px))` }} onClick={() => klappe(q.id)}>
               <span class="klappe" classList={{ zu: p.zu.has(q.id) }} aria-hidden="true" />{String(q.werte.oz ?? '')} {String(q.werte.kurztext ?? '')}<span class="mv-summe">{(() => { const s = summe(unter(q)); return s ? eur0(s) : ''; })()}</span></h3>
           </Show>
         </Show>)}</For>
-      <p class="mv-zeile mv-gesamt"><span>Summe netto</span><b>{eur(summe(alle()))}</b></p>
+      <p class="mv-zeile mv-gesamt"><span>Summe netto</span><b>{euro(summe(alle()))}</b></p>
     </div>
   );
 }
@@ -187,9 +187,9 @@ function Rechnungen(p: { lvs: Zeile[] }): JSX.Element {
           <div class="mv-karte" classList={{ gut: g, warn: !g }}>
             <span class="mv-kopf"><b>{rechnungTitel(r, R)}</b><span class="pille" classList={{ gut: g }}>{g ? 'geprüft' : 'in Prüfung'}</span></span>
             <small>{[r.werte.nummer ? `Nr. ${String(r.werte.nummer)}` : '', name(r.werte.firma), r.werte.eingang ? `Eingang ${datumText(String(r.werte.eingang))}` : ''].filter(Boolean).join(' · ')}</small>
-            <Show when={zahl(r.werte.betrag)}><span class="mv-zeile"><span>gefordert</span>{eur(zahl(r.werte.betrag))}</span></Show>
-            <span class="mv-zeile"><span>Leistungsstand {g ? 'geprüft' : '(Prüfung)'}</span>{eur(g ? zahl(r.werte.geprueft) : leistungJetzt(r))}</span>
-            <span class="mv-zeile"><span>Zahlbetrag netto · brutto</span><b>{eur(zb.netto)} · {eur(zb.brutto)}</b></span>
+            <Show when={zahl(r.werte.betrag)}><span class="mv-zeile"><span>gefordert</span>{euro(zahl(r.werte.betrag))}</span></Show>
+            <span class="mv-zeile"><span>Leistungsstand {g ? 'geprüft' : '(Prüfung)'}</span>{euro(g ? zahl(r.werte.geprueft) : leistungJetzt(r))}</span>
+            <span class="mv-zeile"><span>Zahlbetrag netto · brutto</span><b>{euro(zb.netto)} · {euro(zb.brutto)}</b></span>
           </div>); }}</For>
       </>)}</For>
     </Show>

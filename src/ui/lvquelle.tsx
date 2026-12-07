@@ -9,6 +9,8 @@ import { abgleichen, quelleVon, standVon, teilplan, type Abgleich, type LvZeileP
 import { MODELL, bauteileInsLv, modellCodes, gliederungLesen } from '../module/ava/modellplan';
 import { positionenGeholt, positionenZu } from './positionen';
 import { insLvArt, tuerenInsLv } from '../module/ava/tueren';
+import type { Gebaeudedaten } from '../module/ava/fensterzubehoer';
+import { traufhoehe } from '../module/gebaeudemodell/schaetzung';
 import { geltendeVersion } from './projekt';
 import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, neueKennung } from './unterbau/api';
@@ -38,9 +40,16 @@ export const modellQuelle = (projekt: string): LvQuelle => ({
   },
   bereit: () => positionenGeholt(modellCodes(modellBauteile(projekt), sicht.aufbau ?? {}, lebende('aufbau_schicht'))),
 });
+/** Was die Fensterliste vom Gebäude braucht: die Traufhöhe aus der Version des Gebäudemodells (höchstes Gebäude). */
+export function gebaeudedaten(projekt: string): Gebaeudedaten {
+  const v = modellVersion(projekt), inV = (z: Zeile) => z.werte.projekt === projekt && (!v || z.werte.version === v.id);
+  const th = lebende('gebaeude').filter(inV).map((g) => traufhoehe(lebende('geschoss').filter((x) => inV(x) && x.werte.gebaeude === g.id)
+    .map((x) => ({ ebene: Number(x.werte.ebene ?? 0), hoehe: Number(x.werte.hoehe) || 0 })), Number(g.werte.geschosszahl) || null)).filter((x): x is number => x !== null);
+  return { traufhoehe: th.length ? Math.max(...th) : null };
+}
 export const tuerQuelle = (liste: Zeile): LvQuelle => ({
   id: liste.id, titel: `der ${String(liste.werte.name ?? 'Türliste')}`,
-  plan: () => tuerenInsLv(lebende('tuer').filter((z) => z.werte.liste === liste.id), liste.id, insLvArt(sicht.tuerliste?.[liste.id]?.werte ?? liste.werte)),
+  plan: () => tuerenInsLv(lebende('tuer').filter((z) => z.werte.liste === liste.id), liste.id, insLvArt(sicht.tuerliste?.[liste.id]?.werte ?? liste.werte, gebaeudedaten(String(liste.werte.projekt ?? '')))),
 });
 /** Alle Quellen, die ein LV des Projekts speisen können. */
 export const quellenVon = (projekt: string): LvQuelle[] => [modellQuelle(projekt), ...lebende('tuerliste').filter((l) => l.werte.projekt === projekt).map(tuerQuelle)];

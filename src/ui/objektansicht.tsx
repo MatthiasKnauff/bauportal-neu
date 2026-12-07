@@ -113,7 +113,7 @@ export function ObjektAnsicht(p: {
   };
   // Neue Einträge übernehmen auch den Filter links, wo er genau einen Wert hat (wie im bisherigen Bauportal: Art und Gewerk vorbelegt)
   const ausFilter = (): Werte => Object.fromEntries(lfs.flatMap((lf, nr) => { const w = lf.feld ? werteIn(bed(), `l${nr}`) : []; return w.length === 1 ? [[lf.feld!, w[0]!]] : []; }));
-  const neuStart = (werte: Werte = {}) => { const da = { ...ausFilter(), ...ausAst(), ...werte, ...fest() }; setNeu({ ...(a.neuVorgabe?.(lebend(), da) ?? {}), ...da }); };
+  const neuStart = (werte: Werte = {}) => { a.vorNeu?.(); const da = { ...ausFilter(), ...ausAst(), ...werte, ...fest() }; setNeu({ ...(a.neuVorgabe?.(lebend(), da) ?? {}), ...da }); };
   const pfad = (z: Zeile, tiefe: number) => baumFelder.slice(0, tiefe).map((f) => anzeige(f, roh(z).werte[f.name])).join(TRENNER);
   // Baum: Gliederung nach den Feldern, die der Beipackzettel nennt – mit Anzahl je Knoten.
   const knoten = createMemo((): Knoten[] => {
@@ -178,11 +178,13 @@ export function ObjektAnsicht(p: {
       if (falsch.size) hinweis(`Nicht übernommen, weil der Wert nicht passt: ${[...falsch].join(', ')}.`, { art: 'fehler' });
     },
     onNeueZeilen: (zeilen) => {
+      a.vorNeu?.();
       const befehle: Vorlage[] = [];
       for (const texte of zeilen) { const r = ausTexten(texte); befehle.push({ objekt: m.name, art: 'anlegen', objektId: neueKennung(), werte: { ...r.werte, ...fest() } }); }
       ausfuehrenMehrere(befehle, `${befehle.length} ${befehle.length === 1 ? 'Zeile' : 'Zeilen'} eingefügt`);
     },
     onZeileEinfuegen: (nach) => {
+      a.vorNeu?.();
       const id = neueKennung(), da = { ...fest() };
       ausfuehrenMehrere([{ objekt: m.name, art: 'anlegen', objektId: id, werte: { ...(a.neuVorgabe?.(nach ? [nach] : lebend(), da) ?? {}), ...da } }], `${m.titel} einfügen`);
       setGewaehlt(id);

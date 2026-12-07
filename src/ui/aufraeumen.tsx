@@ -10,6 +10,7 @@ import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { holenText, merkenText } from './unterbau/speicher';
 import { vorschauZeigen, type Vorschau } from './uebernahme';
+import { jsonAus } from '../kern/werttext';
 
 interface Gruppe { ids: string[]; grund: string[] }
 interface Wahl { behalten: string; mit: Record<string, boolean> }
@@ -90,7 +91,7 @@ function WerteFenster(p: { feld: 'gewerk' | 'stichworte' | 'tags'; titel: string
   const kontakte = () => lebende('kontakt');
   const werte = createMemo(() => werteZaehlen(kontakte(), p.feld));
   // „Nicht ähnlich“ (wie bisher): für das ganze Büro gemerkt – diese Werte kommen nicht wieder als Gruppe
-  const gemerkt = (): Record<string, string[]> => { try { return JSON.parse(String(sicht.buero?.[BUERO_ID]?.werte.nicht_aehnlich || '{}')) as Record<string, string[]>; } catch { return {}; } };
+  const gemerkt = (): Record<string, string[]> => jsonAus<Record<string, string[]>>(sicht.buero?.[BUERO_ID]?.werte.nicht_aehnlich, {});
   const gruppen = createMemo(() => aehnlicheGruppen(werte(), new Set(gemerkt()[p.feld] ?? [])));
   const nichtAehnlich = (g: string[]) => { const alt = gemerkt();
     ausfuehren({ objekt: 'buero', art: 'aendern', objektId: BUERO_ID, werte: { nicht_aehnlich: JSON.stringify({ ...alt, [p.feld]: [...new Set([...(alt[p.feld] ?? []), ...paareDer(g)])] }) } }, `${p.titel}: „${g.join('“, „')}“ nicht ähnlich`); };

@@ -6,12 +6,11 @@ import { For, Show, createMemo, createResource } from 'solid-js';
 import { VORORT_AB_WERK } from '../module/zeiten/beipackzettel';
 import { tagname } from '../module/bauzeitenplan/kalender';
 import { Detailkarte } from './baukasten/detailkarte';
-import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
+import { ausfuehren, lebende } from './unterbau/abgleich';
 import { ich, modell, neueKennung, ruf } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
-import { nummerUndName } from '../kern/werttext';
+import { projektName } from './projekt';
 
-const projektName = (id: string) => nummerUndName(sicht.projekt?.[id]?.werte) || 'Projekt';
 
 export function VorOrtErkennen() {
   const [ich_, { mutate }] = createResource(() => ruf<{ schluessel: string }>('/api/vorort/ich'));

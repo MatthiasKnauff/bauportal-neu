@@ -78,8 +78,17 @@ export const vergleich = new Intl.Collator('de', { numeric: true, sensitivity: '
 export const nummerUndName = (w: { nummer?: unknown; name?: unknown } | null | undefined): string => [w?.nummer, w?.name].filter(Boolean).join(' ');
 export const textVon = (w: unknown): string => (w == null ? '' : String(w)).trim();
 /** ganze Euro mit Tausenderpunkt: „12.500 €“ */
-export const euro0 = (n: number): string => `${Math.round(n).toLocaleString('de-DE')} €`;
-export const geld = (n: number): string => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const euro0 = (n: number | null | undefined, leer = '–'): string => (n == null || !Number.isFinite(n) ? leer : `${Math.round(n).toLocaleString('de-DE')} €`);
+/** Betrag mit Cent: „1.234,50“ – ohne Betrag „leer“ */
+export const geld = (n: number | null | undefined, leer = ''): string => (n == null || !Number.isFinite(n) ? leer : n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+/** Betrag mit Cent und €: „1.234,50 €“ – ohne Betrag „leer“ (ab Werk „–“). Einmal hier statt je Datei (Prüfung 07.12.2026). */
+export const euro = (n: number | null | undefined, leer = '–'): string => (n == null || !Number.isFinite(n) ? leer : `${geld(n)} €`);
+
+/** JSON aus einem Textfeld (Listen, Einstellungen in einem Feld): leer oder unlesbar → „sonst“. Einmal hier statt je Datei (Prüfung 07.12.2026). */
+export function jsonAus<T>(roh: unknown, sonst: T): T {
+  if (roh === null || roh === undefined || roh === '') return sonst;
+  try { const x = JSON.parse(String(roh)) as T | null; return x ?? sonst; } catch { return sonst; }
+}
 
 /** Klein und ohne Umlaute (ä → ae, ß → ss) – zum Vergleichen und Suchen von Namen. */
 export const ohneUmlaute = (t: unknown): string => String(t ?? '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');

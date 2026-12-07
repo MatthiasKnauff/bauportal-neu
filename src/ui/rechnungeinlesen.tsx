@@ -26,6 +26,8 @@ import { ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgle
 import { modell, neueKennung, ruf } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { spaltenZiehbar } from './baukasten/spalten';
+import { euro } from '../kern/werttext';
+import { lvName } from './avadaten';
 
 const [offen, setOffen] = createSignal<{ projekt: string; lv: string | null } | null>(null);
 /** Öffnet das Einlesen – lv: der gewählte Auftrag (sonst wird er nach der Firma vorgeschlagen). */
@@ -33,9 +35,7 @@ export function rechnungEinlesen(projekt: string, lv: string | null = null): voi
 
 export interface Quelle { name: string; r: ERechnung; titel: Vorschlag[]; auslese?: Auslese; datei?: File; text: string; erechnung: boolean }
 const NEU = 'neu';
-const lvName = (id: string) => { const l = sicht.lv?.[id]; return l ? [l.werte.nummer, l.werte.name].filter(Boolean).join(' · ') : ''; };
 const auftragVon = (lv: string) => lebende('angebot').find((a) => a.werte.lv === lv && a.werte.beauftragt === true);
-const eur = (n: number | null) => (n == null ? '–' : `${n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`);
 
 /** Eine Datei lesen: E-Rechnung (Daten der Firma) und – bei PDF, Scan, Foto, Word – Text und Stellen über den Dateidienst. */
 export async function lesen(f: File): Promise<Quelle | null> {
@@ -160,9 +160,9 @@ function Fenster(p: { projekt: string; lv: string | null; onZu: () => void }) {
           </div>
           <Show when={doppelt()}><p class="feld-fehler">Die Rechnung {nummer()} ist schon eingelesen.</p></Show>
           <table ref={spaltenZiehbar('rechnung.einlesen')} class="einlesen-tabelle re-summen"><tbody>
-            <tr><td>Leistungsstand netto (Summe der Positionen)</td><td class="zahl">{eur(q()!.r.netto)}</td></tr>
-            <For each={q()!.r.abzuege}>{(x) => <tr><td>{x.text}</td><td class="zahl">{eur(x.betrag)}</td></tr>}</For>
-            <tr><td>Umsatzsteuer · brutto</td><td class="zahl">{eur(q()!.r.ust)} · {eur(q()!.r.brutto)}</td></tr>
+            <tr><td>Leistungsstand netto (Summe der Positionen)</td><td class="zahl">{euro(q()!.r.netto)}</td></tr>
+            <For each={q()!.r.abzuege}>{(x) => <tr><td>{x.text}</td><td class="zahl">{euro(x.betrag)}</td></tr>}</For>
+            <tr><td>Umsatzsteuer · brutto</td><td class="zahl">{euro(q()!.r.ust)} · {euro(q()!.r.brutto)}</td></tr>
           </tbody></table>
           <Show when={!lvNeu() && lv() && q()!.r.zeilen.some((z) => z.oz)}>
             <h3>Mengen ins Aufmaß („Menge laut Firma“)</h3>

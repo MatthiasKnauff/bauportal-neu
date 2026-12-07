@@ -6,6 +6,7 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Db } from './db';
+import { htmlText } from '../kern/xml';
 
 export const MINDESTLAENGE = 10, FEHLVERSUCHE = 5, SPERRE_MIN = 15, RUECKSETZEN_MIN = 60, SITZUNG_TAGE = 30;   // Tabellen: server/db.ts
 const sha = (x: string) => createHash('sha256').update(x).digest('hex');
@@ -80,17 +81,16 @@ const MELDUNG: Record<string, string> = { kurz: `Das Passwort braucht mindestens
   schon: 'Für diesen Link ist schon ein Passwort festgelegt – bitte anmelden.', falsch: 'Das Passwort stimmt nicht.',
   gesperrt: `Zu viele Fehlversuche – der Zugang ist ${SPERRE_MIN} Minuten gesperrt. Oder „Passwort vergessen“.`, vergessen: 'Wenn eine E-Mail-Adresse hinterlegt ist, kommt gleich ein Link zum Neusetzen (eine Stunde gültig).',
   abgelaufen: 'Dieser Link zum Neusetzen gilt nicht mehr – bitte noch einmal „Passwort vergessen“.' };
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 /** Die Seiten dazu (im Rahmen der Partnerseiten): festlegen, anmelden, neu setzen. */
 export function zugangHtml(art: 'festlegen' | 'anmelden' | 'neu', s: string, meldung: string, zurueck = ''): string {
-  const m = MELDUNG[meldung] ? `<p class="hinweis">${esc(MELDUNG[meldung]!)}</p>` : '';
+  const m = MELDUNG[meldung] ? `<p class="hinweis">${htmlText(MELDUNG[meldung]!)}</p>` : '';
   const pfad = `/partner/${encodeURIComponent(s)}`;
   if (art === 'anmelden') return `<section class="zugang"><h1>Anmelden</h1>${m}<form method="post" action="${pfad}/anmelden">
     <label>Passwort <input type="password" name="passwort" autocomplete="current-password" required autofocus></label><button class="knopf haupt">Anmelden</button></form>
     <form method="post" action="${pfad}/vergessen"><button class="knopf-link">Passwort vergessen</button></form></section>`;
   return `<section class="zugang"><h1>${art === 'festlegen' ? 'Passwort festlegen' : 'Neues Passwort'}</h1>
     <p>${art === 'festlegen' ? 'Dieser Link gilt nur für Sie. Legen Sie beim ersten Aufruf ein Passwort fest – danach öffnen Sie die Seite immer mit diesem Link und Ihrem Passwort.' : 'Legen Sie ein neues Passwort fest. Danach öffnen Sie die Seite wie bisher mit dem ursprünglichen Link.'}</p>${m}
-    <form method="post" action="${pfad}/passwort">${zurueck ? `<input type="hidden" name="zurueck" value="${esc(zurueck)}">` : ''}
+    <form method="post" action="${pfad}/passwort">${zurueck ? `<input type="hidden" name="zurueck" value="${htmlText(zurueck)}">` : ''}
     <label>Passwort (mindestens ${MINDESTLAENGE} Zeichen) <input type="password" name="passwort" autocomplete="new-password" minlength="${MINDESTLAENGE}" required autofocus></label>
     <label>Noch einmal <input type="password" name="wiederholen" autocomplete="new-password" minlength="${MINDESTLAENGE}" required></label><button class="knopf haupt">Festlegen</button></form></section>`;
 }

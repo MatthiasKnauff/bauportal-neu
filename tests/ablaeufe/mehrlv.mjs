@@ -26,8 +26,12 @@ await a.waitForTimeout(800);
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click(); await a.waitForTimeout(600);
 await a.getByRole('tab', { name: 'Versand & Rücklauf' }).click(); await a.waitForTimeout(500);
 const name = (l) => [l.werte.nummer, l.werte.name].filter(Boolean).join(' ');
-await a.getByRole('checkbox', { name: `${name(l1)} mitverschicken` }).check();
-await a.getByRole('checkbox', { name: `${name(l2)} mitverschicken` }).check(); await a.waitForTimeout(400);
+await a.locator('.vr-lvwahl .auswahlliste-knopf').click();   // LV-Auswahl oben als Dropdown, vorne Häkchen zum Mitverschicken
+await a.getByRole('checkbox', { name: new RegExp(`^${name(l1).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}.*mitverschicken`) }).check();
+await a.getByRole('checkbox', { name: new RegExp(`^${name(l2).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}.*mitverschicken`) }).check();
+ok(await a.locator('.auswahlliste-fenster').count() === 1, 'Häkchen lassen das Dropdown offen');
+await a.keyboard.press('Escape'); await a.waitForTimeout(400);
+{ const l = await a.locator('.vr-lvwahl').boundingBox(); ok(!!l && l.x < 500, 'LV-Auswahl oben links im Kopf'); }
 ok(/Gemeinsamer Versand · 2 LVs/.test(await a.locator('.vm').innerText()), 'zwei Häkchen: gemeinsamer Versand');
 { const w = await a.locator('.vm .ps-rollen, .vm table').first().evaluate((e) => (e.closest('[class*=rollen]') ?? e.parentElement).scrollWidth - (e.closest('[class*=rollen]') ?? e.parentElement).clientWidth); ok(w <= 1, `ohne waagerechtes Rollen (${w} px)`); }
 await a.screenshot({ path: '/tmp/pruef/mehrlv.png' });

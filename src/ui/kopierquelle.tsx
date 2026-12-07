@@ -18,6 +18,7 @@ import { zeilenZiehen } from './baukasten/zeilenzug';
 import { merken as speichern, holen } from './unterbau/speicher';
 import { Dialog } from './baukasten/dialog';
 import { ausKorb, korb, korbLeeren, korbWerte } from './korb';
+import { geld } from '../kern/werttext';
 
 /** Wohin gezogene Zeilen fallen: „LV bearbeiten“ meldet sich hier an (Einfügelinie unter der Maus, Einfügen an der Stelle). */
 export interface LvZielfeld { ziel: (ev: PointerEvent) => { nach: string | null; y: number } | null; zug: (z: { nach: string | null; y: number } | null) => void; ablegen: (a: Ablage, nach: string | null) => void; rollen: () => HTMLElement }
@@ -30,7 +31,6 @@ const importName = (q: string) => (q.startsWith(IMPORT) ? q.slice(IMPORT.length)
 const MERKER = 'bp.kopierquelle';
 const merken = (w: Record<string, unknown>) => speichern(MERKER, { ...gemerkt(), ...w });
 const gemerkt = (): { quelle?: string; lv?: string; mengen?: boolean; preise?: boolean } => holen(MERKER, {});
-const geld = (n: unknown) => (n == null || n === '' ? '' : Number(n).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
 // Frage nach dem Übernehmen aus dem Korb – außerhalb der Kopierquelle gemerkt: das Einfügen zeichnet die rechte Seite neu
 const [korbFrage, setKorbFrage] = createSignal<string[] | null>(null);
@@ -121,7 +121,7 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
                 <input type="checkbox" checked={gewaehlt().has(z.id)} aria-label={z.titel ? 'Titel mit allem darunter wählen' : 'Position wählen'} onClick={(e) => e.stopPropagation()} onChange={() => umschalten(z.id)} />
                 <Show when={z.titel} fallback={<i class="klappe-platz" />}><Klappe zu={zu().has(z.id)} onKlick={(e) => setZu(astKlappen(zu(), klappknoten(), z.id, e.altKey))} /><Ordner offen={!zu().has(z.id)} /></Show>
                 <span class="kq-oz">{z.oz}</span><span class="kq-text" title={String(q().langtext ?? '')}>{String(q().kurztext ?? '')}</span>
-                <Show when={!z.titel && !istText(q().art)}><span class="kq-menge">{q().menge == null ? '' : `${String(q().menge).replace('.', ',')} ${String(q().einheit ?? '')}`}</span><span class="kq-ep">{geld(q().ep)}</span></Show>
+                <Show when={!z.titel && !istText(q().art)}><span class="kq-menge">{q().menge == null ? '' : `${String(q().menge).replace('.', ',')} ${String(q().einheit ?? '')}`}</span><span class="kq-ep">{geld(q().ep == null || q().ep === '' ? null : Number(q().ep))}</span></Show>
               </div>;
             }}</For>
           </Show>}>

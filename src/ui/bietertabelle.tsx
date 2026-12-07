@@ -13,7 +13,7 @@ import { zeigeMenue } from './baukasten/kontextmenue';
 import { spaltenwahl } from './baukasten/spalten';
 import { Spaltenfeld } from './baukasten/spaltenfeld';
 import { Zeichen } from './baukasten/zeichen';
-import { name } from './avadaten';
+import { name, lvName } from './avadaten';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, ich, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
@@ -75,7 +75,6 @@ export function BieterTabelle(p: { bieter: Zeile[]; mitLv?: boolean; onLv?: (lv:
   speicher?: string }): JSX.Element {
   const schreiben = () => darf('angebot', 'schreiben');
   const telefon = (a: Zeile) => { const k = sicht.kontakt?.[String(a.werte.bieter ?? '')]?.werte; return String(k?.telefon || k?.mobil || ''); };
-  const lvName = (id: unknown) => { const l = sicht.lv?.[String(id ?? '')]?.werte; return l ? [l.nummer, l.name].filter(Boolean).join(' · ') : ''; };
   const [auf, setAuf] = createSignal<Set<string>>(new Set());
   const umschalten = (id: string) => setAuf((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   // Spalten wählen und ordnen (Baustein Spaltenwahl, Rechtsklick auf den Kopf) – Bieter:in bleibt immer
