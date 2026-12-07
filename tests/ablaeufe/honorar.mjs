@@ -140,5 +140,10 @@ await uk.getByRole('button', { name: '＋ Neue Akquise daraus' }).click(); await
 { const s = await S(), aq = (s.akquise ?? []).find((x) => x.werte.name === 'Anbau Garage'); ok(!!aq && s.honorar_ueberschlag.find((x) => !x.geloescht).werte.akquise === aq.id, '＋ Neue Akquise daraus: Akquise „Anbau Garage“, der Überschlag hängt daran'); }
 await uk.getByRole('button', { name: /In ein Projekt übernehmen|Projekt wählen/ }).first().click(); await a.getByRole('option', { name: /Musterprojekt/ }).click(); await a.waitForTimeout(600);
 { const s = await S(); ok(s.honorar_auftrag.some((x) => x.werte.name === 'Anbau Garage' && x.werte.status === 'angebot' && x.werte.kosten === 100000) && !(s.honorar_ueberschlag ?? []).some((x) => !x.geloescht), 'übernommen: Auftrag im Stand Angebot, Überschlag weg'); }
+// Zahlungserinnerung (08.12.2026): Ausdruck zu einer Honorarrechnung
+{ const re = ((await S()).honorar_rechnung ?? []).find((x) => !x.geloescht);
+  if (re) { const r = await a.request.post(B + '/api/druck/pdf', { data: { ausdruck: 'honorar.mahnung', objekt: re.id } });
+    ok(r.status() === 200 && (await r.body()).subarray(0, 5).toString() === '%PDF-', 'Zahlungserinnerung als PDF ' + (r.status() === 200 ? '' : (await r.text()).slice(0, 200))); }
+  else ok(false, 'keine Honorarrechnung für die Zahlungserinnerung'); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

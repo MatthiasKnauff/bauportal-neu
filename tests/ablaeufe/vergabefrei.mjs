@@ -57,6 +57,25 @@ if (await knopf.count()) { await knopf.click();
   const f = (await S()).freigabe.find((x) => x.werte.name === 'Karl Mitbauherr');
   ok(f && f.werte.inhalt === 'vergabe' && f.werte.ziel === lv && /Estricharbeiten/.test(f.werte.stand), 'neuer Link: Vergabevorschlag dieses LV');
   await a.getByRole('dialog').getByRole('button', { name: 'Schließen', exact: true }).last().click(); }
+// Ausdrucke: Vergabevorschlag und Eröffnungsprotokoll als PDF
+for (const aus of ['ava.vergabevorschlag', 'ava.eroeffnung']) { const r = await a.request.post(B + '/api/druck/pdf', { data: { ausdruck: aus, objekt: lv } });
+  ok(r.status() === 200 && (await r.body()).subarray(0, 5).toString() === '%PDF-', `${aus} als PDF`); }
+// Bieterfragen: beantwortete Frage geht über „Bieterfragen beantworten“ an alle angeschriebenen – ohne die Firma, danach „verschickt am“
+{ const fr = crypto.randomUUID(), k2 = crypto.randomUUID();
+  await bef('kontakt', 'aendern', firma, { email: 'estrich@example.org' }); await bef('angebot', 'aendern', ang, { angeschrieben: '2026-12-01' });
+  await bef('bieterfrage', 'anlegen', fr, { projekt: p.id, lv, angebot: ang, eingang: '2026-12-02', frage: 'Welche Estrichgüte ist gemeint?', antwort: 'CT-C25-F4 nach DIN EN 13813.' });
+  await bef('bieterfrage', 'anlegen', k2, { projekt: p.id, lv, eingang: '2026-12-03', frage: 'Gibt es Baustrom?' });
+  await a.getByRole('tab', { name: 'Versand & Rücklauf' }).click(); await a.waitForTimeout(600);
+  { const r = a.locator('.lvt-lv:not(.offen)', { hasText: 'Estricharbeiten' }); if (await r.count()) await r.first().click(); await a.waitForTimeout(400); }
+  const kn = a.getByRole('button', { name: 'Bieterfragen beantworten' });
+  ok(await kn.count() === 1 && await kn.isEnabled(), 'Knopf „Bieterfragen beantworten“ (eine Antwort offen)');
+  if (await kn.count() && await kn.isEnabled()) { await kn.click();
+    const d = a.getByRole('dialog').filter({ hasText: 'Antworten auf Bieterfragen' }).last(); await d.waitFor();
+    const t = await d.locator('textarea').last().inputValue();
+    ok(/Frage 1: Welche Estrichgüte ist gemeint\?\nAntwort: CT-C25-F4/.test(t) && !/Baustrom/.test(t) && !/Schulte/.test(t), 'Text der Mail: Frage und Antwort, ohne die unbeantwortete, ohne die Firma');
+    await d.getByRole('button', { name: /In den Postausgang/ }).click(); await a.waitForTimeout(900);
+    const z = (await S()).bieterfrage;
+    ok(!!z.find((x) => x.id === fr).werte.verschickt_am && !z.find((x) => x.id === k2).werte.verschickt_am, 'nach dem Versand: „an alle verschickt am“ an der beantworteten Frage'); } }
 // Sicherheiten und Gewährleistung (08.12.2026): Abnahme eingetragen → Erinnerung zur Begehung drei Monate vor Ende der Verjährung;
 // Bürgschaft eingegangen → Erinnerung zur Rückgabe, fällt weg, sobald sie zurück ist
 { const ich = (await S()).benutzer.find((x) => x.werte.anmeldename === 'mk' || x.werte.name === 'mk') ?? (await S()).benutzer[0]; await bef('benutzer', 'aendern', ich.id, { email: 'mk@buero.example' });
