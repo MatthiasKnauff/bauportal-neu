@@ -605,8 +605,9 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
       <Show when={p.struktur}><div class="lvt-zelle lvt-aktionen" style={{ width: `${aktBreite()}px` }} /></Show>
     </div>
   );
+  // ein anderes LV anklicken: rechts sein Überblick – auch wenn vorher die Projektzeile gewählt war (Fehler 07.12.2026)
   const LvOrdner = (l: Zeile) => (
-    <OrdnerZeile ebene={1} offen={false} klasse="lvt-lv" lv={l.id} klick={() => { wahl.setMarkiert(null); setLvZeiger(null); lvWaehlen(p.m, l.id); setLvZu(false); }}
+    <OrdnerZeile ebene={1} offen={false} klasse="lvt-lv" lv={l.id} klick={() => { wahl.setMarkiert(null); setLvZeiger(null); setProjektKarte(false); lvWaehlen(p.m, l.id); setLvZu(false); }}
       text={<><b>{lvTitel(l)}</b><span class="lvt-still">{lvHinweis(l)}</span></>} summe={(s) => summeText(s, positionenDes(l.id, !!p.mitNachtraegen))} />
   );
   // ---------- Rechte Spalte (wie bisher): Gliederungspunkt NT · ⇤ · ⇥ · Löschen; Position Eigenschaften · ¶ · Löschen ----------
