@@ -1,5 +1,6 @@
 // Suche der Ausschreibung links oben (wie im bisherigen Bauportal): eine für alle Ansichten, mit „dieses LV · Projekt · alle Projekte“.
 // Im geöffneten LV blendet der LV-Baum aus, was nicht passt; hier links stehen die Treffer in anderen LVs, bei Firmen und in der Türliste.
+import { gattungVon } from '../module/ava/tueren';
 import { For, Show, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
 import { SUCHBEREICHE, firmaPasst, suchworte, trefferJeLv, type SuchBereich } from '../module/ava/suche';
 import { gewaehltesLv, lvFolge, setAktivesLv } from './avakopf';
@@ -50,7 +51,7 @@ export function AvaSuche() {
             <b>{lvName(t.lv)}</b><span class="pille">{t.anzahl}</span><small>{t.erste.map((q) => `${String(q.werte.oz ?? '')} ${String(q.werte.kurztext ?? '')}`.trim()).join(' · ')}</small></button>}</For>
           <For each={firmen()}>{(a) => <button type="button" role="listitem" onClick={() => oeffne(String(a.werte.lv), 'preisspiegel')}>
             <b>{name(a.werte.bieter)}</b><small>Angebot · {lvName(a.werte.lv)}</small></button>}</For>
-          <For each={tueren()}>{(t) => <button type="button" role="listitem" onClick={() => springeZu('tuer', t.id, { modul: 'ava', ansicht: 'tueren', projekt: String(t.werte.projekt ?? '') || null })}>
+          <For each={tueren()}>{(t) => <button type="button" role="listitem" onClick={() => springeZu('tuer', t.id, { modul: 'ava', ansicht: gattungVon(t.werte) === 'fenster' ? 'fenster' : 'tueren', projekt: String(t.werte.projekt ?? '') || null })}>
             <b>{String(t.werte.nr ?? '')} {String(t.werte.raumname ?? '')}</b><small>Fenster- & Türliste</small></button>}</For>
           <For each={aufmass()}>{(x) => { const q = sicht.lv_position?.[String(x.werte.position ?? '')]; return <button type="button" role="listitem" onClick={() => { setAktivesLv(String(x.werte.lv)); positionZeigen(String(x.werte.position), 'aufmass'); }}>
             <b>{String(q?.werte.oz ?? '')} {String(q?.werte.kurztext ?? '')}</b><small>Aufmaß · {String(x.werte.ort ?? '') || String(x.werte.rechenweg ?? '')} · {lvName(x.werte.lv)}</small></button>; }}</For>

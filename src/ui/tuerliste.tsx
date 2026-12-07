@@ -11,6 +11,7 @@ import { lvAbgleichen, lvName, modellBauteile, neuesLv, offenIm, positionenVon, 
 import { springeZu } from './sprung';
 import { RaumWahl, raeumeVon } from './raumwahl';
 import { tuerPruefen } from '../module/ava/tuerpruefung';
+import { gattungVon, quellenId, type Gattung } from '../module/ava/tueren';
 import { tabelleEinlesen } from './baukasten/tabelleeinlesen';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { ZubehoerDialog } from './fensterzubehoer';
@@ -20,9 +21,12 @@ import { hinweis } from './unterbau/meldungen';
 import { holen, merken } from './unterbau/speicher';
 
 const listenVon = (projekt: string) => lebende('tuerliste').filter((z) => z.werte.projekt === projekt).sort((a, b) => String(a.werte.name).localeCompare(String(b.werte.name), 'de'));
-const tuerenVon = (liste: string) => lebende('tuer').filter((z) => z.werte.liste === liste);
-/** LVs, in denen schon Zeilen aus dieser Liste stehen. */
-const verbundeneLvs = (projekt: string, liste: string) => lebende('lv').filter((l) => l.werte.projekt === projekt && positionenVon(l.id).some((p) => quelleVon(p) === liste));
+/** Einträge einer Liste – mit Gattung nur die Fenster bzw. nur die Türen (Fensterliste und Türliste getrennt, Entscheidung 07.12.2026). */
+const tuerenVon = (liste: string, g?: Gattung) => lebende('tuer').filter((z) => z.werte.liste === liste && (!g || gattungVon(z.werte) === g));
+/** Fenster- bzw. Türliste: Name der Gattung für Texte */
+const NAME: Record<Gattung, { liste: string; eintraege: string; lv: string }> = { fenster: { liste: 'Fensterliste', eintraege: 'Fenster', lv: 'Fenster' }, tuer: { liste: 'Türliste', eintraege: 'Türen', lv: 'Türen' } };
+/** LVs, in denen schon Zeilen aus den Fenstern bzw. Türen dieser Liste stehen. */
+const verbundeneLvs = (projekt: string, liste: string, g: Gattung) => lebende('lv').filter((l) => l.werte.projekt === projekt && positionenVon(l.id).some((p) => quelleVon(p) === quellenId(liste, g)));
 
 /** „1,26 × 1,38 m, Brüstung 0,9 m“ → Breite, Höhe, Brüstung in m. */
 function masse(t: unknown): { b?: number; h?: number; bruestung?: number } {
@@ -31,16 +35,16 @@ function masse(t: unknown): { b?: number; h?: number; bruestung?: number } {
 }
 
 /** Türen und Fenster des Gebäudemodells (gewählte Version) in die Liste – nur die, die noch nicht drinstehen. */
-export function ausDemModell(projekt: string, listeGewaehlt?: string): void {
-  const bauteile = modellBauteile(projekt).filter((b) => b.werte.art === 'tuer' || b.werte.art === 'fenster');
-  if (!bauteile.length) { hinweis('Im Gebäudemodell gibt es keine Türen und Fenster (IFC einlesen oder Bauteile anlegen).', { art: 'fehler' }); return; }
+export function ausDemModell(projekt: string, listeGewaehlt: string | undefined, g: Gattung): void {
+  const bauteile = modellBauteile(projekt).filter((b) => b.werte.art === (g === 'fenster' ? 'fenster' : 'tuer'));
+  if (!bauteile.length) { hinweis(`Im Gebäudemodell gibt es keine ${NAME[g].eintraege} (IFC einlesen oder Bauteile anlegen).`, { art: 'fehler' }); return; }
   const befehle: Vorlage[] = [];
   let liste = listeGewaehlt ?? listenVon(projekt)[0]?.id;
   if (!liste) { liste = neueKennung(); befehle.push({ objekt: 'tuerliste', art: 'anlegen', objektId: liste, werte: { projekt, name: 'Fenster- & Türliste' } }); }
   const schon = new Set(lebende('tuer').filter((t) => t.werte.liste === liste).map((t) => t.werte.bauteil));
   const geschoss = (id: unknown) => String(sicht.geschoss?.[String(id ?? '')]?.werte.name ?? '');
   const neu = bauteile.filter((b) => !schon.has(b.id)).sort((a, b) => geschoss(a.werte.geschoss).localeCompare(geschoss(b.werte.geschoss), 'de', { numeric: true }) || String(a.werte.name).localeCompare(String(b.werte.name), 'de'));
-  if (!neu.length) { hinweis('Alle Türen und Fenster des Gebäudemodells stehen schon in der Liste.'); return; }
+  if (!neu.length) { hinweis(`Alle ${NAME[g].eintraege} des Gebäudemodells stehen schon in der Liste.`); return; }
   const zaehler = { F: tuerenVon(liste).filter((t) => /^F/i.test(String(t.werte.nr ?? ''))).length, T: tuerenVon(liste).filter((t) => /^T/i.test(String(t.werte.nr ?? ''))).length };
   for (const b of neu) {
     const fenster = b.werte.art === 'fenster', k = fenster ? 'F' : 'T';
@@ -49,25 +53,32 @@ export function ausDemModell(projekt: string, listeGewaehlt?: string): void {
       art: fenster ? 'Fenster' : b.werte.lage === 'aussen' ? 'Außentür' : 'Innentür', ...masse(b.werte.abmessung),
     } });
   }
-  ausfuehrenMehrere(befehle, `${neu.length} Türen/Fenster aus dem Gebäudemodell`);
-  hinweis(`${neu.length} ${neu.length === 1 ? 'Tür/Fenster' : 'Türen und Fenster'} aus dem Gebäudemodell übernommen – Ausführung jetzt in der Liste ergänzen.`);
+  ausfuehrenMehrere(befehle, `${neu.length} ${NAME[g].eintraege} aus dem Gebäudemodell`);
+  hinweis(`${neu.length} ${neu.length === 1 ? (g === 'fenster' ? 'Fenster' : 'Tür') : NAME[g].eintraege} aus dem Gebäudemodell übernommen – Ausführung jetzt in der Liste ergänzen.`);
 }
 
-const quelle = (liste: string) => tuerQuelle(sicht.tuerliste![liste]!);
-/** Wie weit die verbundenen LVs vom Stand der Liste abweichen (für den Hinweis über der Liste). */
-export const lvStand = (projekt: string, liste: string): { lv: Zeile; offen: number }[] => verbundeneLvs(projekt, liste).map((lv) => ({ lv, offen: offenIm(lv, quelle(liste)) }));
+const quelle = (liste: string, g: Gattung) => tuerQuelle(sicht.tuerliste![liste]!, g);
+/** Wie weit die verbundenen LVs vom Stand der Fenster bzw. Türen der Liste abweichen (Menüleiste, Gruppe „LV“). */
+export const lvStand = (projekt: string, liste: string, g: Gattung): { lv: Zeile; offen: number }[] => verbundeneLvs(projekt, liste, g).map((lv) => ({ lv, offen: offenIm(lv, quelle(liste, g)) }));
 
 /** Die Reiter über der Tabelle wie bisher (Übersicht, Maße & Fenster, Ausführung, Anforderungen & Beschlag, Alle Spalten). */
+/** Spaltensätze wie bisher (Übersicht, Ausführung …) – je Liste die passenden: Türliste mit Zarge, Blatt, Beschlag; Fensterliste mit Brüstung, Glas, RC. */
 export const TUER_SAETZE = [
   { id: 'uebersicht', titel: 'Übersicht', spalten: ['nr', 'geschoss', 'raum', 'raumname', 'art', 'anzahl', 'flg', 'din', 'b', 'h', 'wand', 'brand', 'schall', 'ausstattung', 'bem'] },
-  { id: 'masse', titel: 'Maße & Fenster', spalten: ['nr', 'geschoss', 'raum', 'typ', 'art', 'anzahl', 'b', 'h', 'wand', 'bruestung', 'glas'] },
+  { id: 'masse', titel: 'Maße', spalten: ['nr', 'geschoss', 'raum', 'typ', 'art', 'anzahl', 'flg', 'din', 'b', 'h', 'wand'] },
   { id: 'ausfuehrung', titel: 'Ausführung', spalten: ['nr', 'geschoss', 'raum', 'art', 'zarge', 'blatt', 'oberfl', 'farbe', 'glas', 'ausstattung'] },
   { id: 'anforderungen', titel: 'Anforderungen & Beschlag', spalten: ['nr', 'geschoss', 'raum', 'art', 'brand', 'schall', 'rc', 'klima', 'schloss', 'beschlag', 'ausstattung'] },
-  { id: 'alle', titel: 'Alle Spalten', spalten: ['nr', 'geschoss', 'raum', 'raumname', 'zu', 'typ', 'anzahl', 'art', 'flg', 'din', 'b', 'h', 'wand', 'bruestung',
+  { id: 'alle', titel: 'Alle Spalten', spalten: ['nr', 'geschoss', 'raum', 'raumname', 'zu', 'typ', 'anzahl', 'art', 'flg', 'din', 'b', 'h', 'wand',
     'zarge', 'blatt', 'oberfl', 'farbe', 'glas', 'brand', 'schall', 'rc', 'klima', 'schloss', 'beschlag', 'ausstattung', 'bem'] },
 ];
-const [insLvOffen, setInsLvOffen] = createSignal(false);
-const [pruefOffen, setPruefOffen] = createSignal(false);
+export const FENSTER_SAETZE = [
+  { id: 'uebersicht', titel: 'Übersicht', spalten: ['nr', 'geschoss', 'raum', 'raumname', 'art', 'anzahl', 'b', 'h', 'bruestung', 'wand', 'glas', 'schall', 'rc', 'bem'] },
+  { id: 'ausfuehrung', titel: 'Ausführung & Anforderungen', spalten: ['nr', 'geschoss', 'raum', 'typ', 'art', 'oberfl', 'farbe', 'glas', 'brand', 'schall', 'rc', 'klima'] },
+  { id: 'alle', titel: 'Alle Spalten', spalten: ['nr', 'geschoss', 'raum', 'raumname', 'zu', 'typ', 'anzahl', 'art', 'b', 'h', 'wand', 'bruestung',
+    'oberfl', 'farbe', 'glas', 'brand', 'schall', 'rc', 'klima', 'bem'] },
+];
+const [insLvOffen, setInsLvOffen] = createSignal<Gattung | null>(null);
+const [pruefOffen, setPruefOffen] = createSignal<Gattung | null>(null);
 const [raeumeOffen, setRaeumeOffen] = createSignal(false);
 const [umbenennen, setUmbenennen] = createSignal(false);
 const [zubehoerOffen, setZubehoerOffen] = createSignal(false);
@@ -85,9 +96,9 @@ const listeNeu = (projekt: string) => {
 /** Nr. hochzählen wie bisher: „T 07“ → „T 08“, „F01a“ bleibt ohne Zahl am Ende leer. */
 export const naechsteNr = (nr: unknown) => { const m = /^(.*?)(\d+)(\D*)$/.exec(String(nr ?? '')); return m ? m[1]! + String(Number(m[2]) + 1).padStart(m[2]!.length, '0') + m[3]! : ''; };
 /** Neue Zeile wie bisher: die Ausführung der letzten Zeile, Nr. hochgezählt, Raum und Bemerkung leer. */
-export const neueZeileVorgabe = (vorhandene: Zeile[]): Record<string, string | number | boolean | null> => {
-  const letzte = [...vorhandene].sort((a, b) => String(a.werte.nr ?? '').localeCompare(String(b.werte.nr ?? ''), 'de', { numeric: true })).at(-1);
-  if (!letzte) return { anzahl: 1 };
+export const neueZeileVorgabe = (vorhandene: Zeile[], g: Gattung): Record<string, string | number | boolean | null> => {
+  const letzte = [...vorhandene].filter((z) => gattungVon(z.werte) === g).sort((a, b) => String(a.werte.nr ?? '').localeCompare(String(b.werte.nr ?? ''), 'de', { numeric: true })).at(-1);
+  if (!letzte) return { anzahl: 1, art: g === 'fenster' ? 'Fenster' : 'Innentür', nr: g === 'fenster' ? 'F01' : 'T01' };
   const { nr, raum: _r, raumname: _n, zu: _z, bem: _b, bauteil: _t, projekt: _p, liste: _l, ...ausfuehrung } = letzte.werte;
   return { ...(ausfuehrung as Record<string, string | number | boolean | null>), nr: naechsteNr(nr) };
 };
@@ -96,33 +107,33 @@ const stueck = (zeilen: Zeile[]) => zeilen.reduce((s, z) => s + Math.max(1, Numb
 
 /** Die Knöpfe der Ansicht (Menüleiste) – wie bisher rechts die Liste selbst löschen. */
 /** Befunde der Plausibilität einer Liste, nach Nr. */
-const befundeVon = (liste: string | undefined) => { const zeilen = liste ? tuerenVon(liste) : [], alle = zeilen.map((z) => z.werte);
+const befundeVon = (liste: string | undefined, g: Gattung) => { const zeilen = liste ? tuerenVon(liste, g) : [], alle = zeilen.map((z) => z.werte);
   return zeilen.map((z) => ({ z, b: tuerPruefen(z.werte, alle) })).filter((x) => x.b.length).sort((a, b) => String(a.z.werte.nr ?? '').localeCompare(String(b.z.werte.nr ?? ''), 'de', { numeric: true })); };
-const warnungenVon = (liste: string | undefined) => befundeVon(liste).reduce((n, x) => n + x.b.filter((y) => y.stufe === 'warnung').length, 0);
+const warnungenVon = (liste: string | undefined, g: Gattung) => befundeVon(liste, g).reduce((n, x) => n + x.b.filter((y) => y.stufe === 'warnung').length, 0);
 /** Die Liste wählen und verwalten (wie bisher die Reiter „Liste 1 · Liste 2 · ＋ Liste“) – als Menü am Knopf, damit über der Tabelle nichts springt. */
-const listenMenue = (e: MouseEvent, projekt: string) => zeigeMenue(e, [
-  ...listenVon(projekt).map((l) => ({ titel: `${l.id === gewaehlteListe(projekt) ? '● ' : ''}${String(l.werte.name)} · ${tuerenVon(l.id).length} ${tuerenVon(l.id).length === 1 ? 'Zeile' : 'Zeilen'}, ${stueck(tuerenVon(l.id))} Stück`, tun: () => listeWaehlen(projekt, l.id) })),
+const listenMenue = (e: MouseEvent, projekt: string, g: Gattung) => zeigeMenue(e, [
+  ...listenVon(projekt).map((l) => ({ titel: `${l.id === gewaehlteListe(projekt) ? '● ' : ''}${String(l.werte.name)} · ${tuerenVon(l.id, g).length} ${tuerenVon(l.id, g).length === 1 ? 'Zeile' : 'Zeilen'}, ${stueck(tuerenVon(l.id, g))} Stück`, tun: () => listeWaehlen(projekt, l.id) })),
   ...(darf('tuerliste', 'schreiben') ? [{ titel: 'Neue Liste (z. B. je Bauteil oder Stand)', tun: () => listeNeu(projekt) }] : []),
   ...(darf('tuerliste', 'schreiben') && gewaehlteListe(projekt) ? [{ titel: 'Umbenennen …', tun: () => setUmbenennen(true) }] : []),
-  ...(gewaehlteListe(projekt) ? [{ titel: 'Zubehör (Vorbemerkung) …', tun: () => setZubehoerOffen(true) }] : []),
+  ...(g === 'fenster' && gewaehlteListe(projekt) ? [{ titel: 'Zubehör (Vorbemerkung) …', tun: () => setZubehoerOffen(true) }] : []),
   ...(darf('tuerliste', 'loeschen') && gewaehlteListe(projekt) ? [{ titel: 'Liste löschen', gefahr: true, tun: () => listeLoeschen(projekt) }] : []),
 ]);
 
-export const tuerKnoepfe = (projekt: string) => [
-  { titel: gewaehlteListe(projekt) ? String(sicht.tuerliste?.[gewaehlteListe(projekt)!]?.werte.name ?? 'Liste') : 'Liste', zeichen: 'liste', gruppe: 'Liste', tun: (e: MouseEvent) => listenMenue(e, projekt) },
+export const tuerKnoepfe = (projekt: string, g: Gattung) => [
+  { titel: gewaehlteListe(projekt) ? String(sicht.tuerliste?.[gewaehlteListe(projekt)!]?.werte.name ?? 'Liste') : 'Liste', zeichen: 'liste', gruppe: 'Liste', tun: (e: MouseEvent) => listenMenue(e, projekt, g) },
   // legt die Liste selbst an, wenn es noch keine gibt
-  ...(darf('tuer', 'schreiben') ? [{ titel: 'Aus dem Gebäudemodell', zeichen: 'gebaeude', gruppe: 'Einlesen', tun: () => ausDemModell(projekt, gewaehlteListe(projekt)) }] : []),
-  ...(darf('tuer', 'schreiben') && gewaehlteListe(projekt) ? [{ titel: 'Aus den Räumen …', zeichen: 'haus', gruppe: 'Einlesen', tun: () => setRaeumeOffen(true) }] : []),
-  ...(gewaehlteListe(projekt) && tuerenVon(gewaehlteListe(projekt)!).length ? [{ titel: warnungenVon(gewaehlteListe(projekt)) ? `${warnungenVon(gewaehlteListe(projekt))} prüfen` : 'Prüfen', zeichen: 'haken', gruppe: 'Prüfen', tun: () => setPruefOffen(true) }] : []),
-  ...(gewaehlteListe(projekt) && tuerenVon(gewaehlteListe(projekt)!).length && darf('lv_position', 'schreiben') ? [{ titel: 'In LV übernehmen …', zeichen: 'tabelle', gruppe: 'LV', haupt: true, tun: () => setInsLvOffen(true) }] : []),
+  ...(darf('tuer', 'schreiben') ? [{ titel: 'Aus dem Gebäudemodell', zeichen: 'gebaeude', gruppe: 'Einlesen', tun: () => ausDemModell(projekt, gewaehlteListe(projekt), g) }] : []),
+  ...(g === 'tuer' && darf('tuer', 'schreiben') && gewaehlteListe(projekt) ? [{ titel: 'Aus den Räumen …', zeichen: 'haus', gruppe: 'Einlesen', tun: () => setRaeumeOffen(true) }] : []),
+  ...(gewaehlteListe(projekt) && tuerenVon(gewaehlteListe(projekt)!, g).length ? [{ titel: warnungenVon(gewaehlteListe(projekt), g) ? `${warnungenVon(gewaehlteListe(projekt), g)} prüfen` : 'Prüfen', zeichen: 'haken', gruppe: 'Prüfen', tun: () => setPruefOffen(g) }] : []),
+  ...(gewaehlteListe(projekt) && tuerenVon(gewaehlteListe(projekt)!, g).length && darf('lv_position', 'schreiben') ? [{ titel: 'In LV übernehmen …', zeichen: 'tabelle', gruppe: 'LV', haupt: true, tun: () => setInsLvOffen(g) }] : []),
   // Stand der verbundenen LVs in der Gruppe „LV“ statt einer Zeile über der Tabelle (Wunsch 07.12.2026: die Zeile ließ das Layout springen) –
   // „abgleichen (n)“ nur, solange Änderungen aus der Liste fehlen; ohne den Knopf ist das LV auf dem Stand der Liste
-  ...(gewaehlteListe(projekt) ? lvStand(projekt, gewaehlteListe(projekt)!).flatMap((s) => [
-    ...(s.offen && darf('lv_position', 'schreiben') ? [{ titel: `LV ${lvName(s.lv)} abgleichen (${s.offen})`, zeichen: 'aktualisieren', gruppe: 'LV', tun: () => lvAbgleichen(s.lv, quelle(gewaehlteListe(projekt)!)) }] : []),
+  ...(gewaehlteListe(projekt) ? lvStand(projekt, gewaehlteListe(projekt)!, g).flatMap((s) => [
+    ...(s.offen && darf('lv_position', 'schreiben') ? [{ titel: `LV ${lvName(s.lv)} abgleichen (${s.offen})`, zeichen: 'aktualisieren', gruppe: 'LV', tun: () => lvAbgleichen(s.lv, quelle(gewaehlteListe(projekt)!, g)) }] : []),
     { titel: `Zum LV ${lvName(s.lv)}`, zeichen: 'tabelle', gruppe: 'LV', tun: () => springeZu('lv', s.lv.id, { modul: 'ava', ansicht: 'lv' }) }]) : []),
   // Import wie bisher: Excel/CSV mit Spaltenzuordnung in die gewählte Liste (Baustein „Tabelle einlesen“)
   ...(darf('tuer', 'schreiben') && gewaehlteListe(projekt) ? [{ titel: 'Import', zeichen: 'import', gruppe: 'Datei', rechts: true,
-    tun: () => tabelleEinlesen({ modell: modell('tuer'), felder: TUER_SAETZE.at(-1)!.spalten.map((n) => modell('tuer').felder.find((f) => f.name === n)!).filter(Boolean), fest: { projekt, liste: gewaehlteListe(projekt)! },
+    tun: () => tabelleEinlesen({ modell: modell('tuer'), felder: (g === 'fenster' ? FENSTER_SAETZE : TUER_SAETZE).at(-1)!.spalten.map((n) => modell('tuer').felder.find((f) => f.name === n)!).filter(Boolean), fest: { projekt, liste: gewaehlteListe(projekt)! },
       vorschau: ['nr', 'geschoss', 'raumname', 'art', 'anzahl', 'b', 'h', 'brand'] }) }] : []),
 ];
 const listeLoeschen = (projekt: string) => {
@@ -134,25 +145,26 @@ const listeLoeschen = (projekt: string) => {
 };
 
 /** Die Fenster der Menüleiste (Liste wählen und verwalten, Aus den Räumen, Prüfen, In LV übernehmen) – Wunsch 06.12.2026: keine Zeile, die alles verschiebt. */
-export function TuerlisteOben(p: { projekt: string }) {
+export function TuerlisteOben(p: { projekt: string; gattung: Gattung }) {
   const liste = () => gewaehlteListe(p.projekt);
-  const zeilen = () => (liste() ? tuerenVon(liste()!) : []);
-  const befunde = createMemo(() => befundeVon(liste()));
-  const warnungen = () => warnungenVon(liste());
+  const g = () => pruefOffen() ?? p.gattung;
+  const zeilen = () => (liste() ? tuerenVon(liste()!, g()) : []);
+  const befunde = createMemo(() => befundeVon(liste(), g()));
+  const warnungen = () => warnungenVon(liste(), g());
   return (<>
     <Show when={raeumeOffen() && liste()}><AusRaeumen projekt={p.projekt} liste={liste()!} zu={() => setRaeumeOffen(false)} /></Show>
     <Show when={pruefOffen()}>
-      <Dialog titel="Plausibilität der Fenster- & Türliste" onAbbrechen={() => setPruefOffen(false)} knoepfe={<button class="knopf" onClick={() => setPruefOffen(false)}>Schließen</button>}>
+      <Dialog titel={`Plausibilität der ${NAME[g()].liste}`} onAbbrechen={() => setPruefOffen(null)} knoepfe={<button class="knopf" onClick={() => setPruefOffen(null)}>Schließen</button>}>
         <p class="still-text">{befunde().length ? `${befunde().length} von ${zeilen().length} Zeilen mit Hinweisen${warnungen() ? `, davon ${warnungen()} Warnungen` : ''}. Zeile anklicken springt in die Liste.` : `Alle ${zeilen().length} Zeilen sind plausibel.`}</p>
         <div class="tl-pruefung">
-          <For each={befunde()}>{(x) => <button type="button" class="tl-befund" onClick={() => { setPruefOffen(false); springeZu('tuer', x.z.id, { modul: 'ava', ansicht: 'tueren' }); }}>
+          <For each={befunde()}>{(x) => <button type="button" class="tl-befund" onClick={() => { setPruefOffen(null); springeZu('tuer', x.z.id, { modul: 'ava', ansicht: g() === 'fenster' ? 'fenster' : 'tueren' }); }}>
             <b>{String(x.z.werte.nr || '–')}</b> <span class="still-text">{[x.z.werte.geschoss, x.z.werte.raumname || x.z.werte.raum, x.z.werte.art].filter(Boolean).join(' · ')}</span>
             <For each={x.b}>{(y) => <span classList={{ warnung: y.stufe === 'warnung', hinweis: y.stufe === 'hinweis' }}>{y.stufe === 'warnung' ? '⚠' : 'ℹ'} {y.text}</span>}</For>
           </button>}</For>
         </div>
       </Dialog>
     </Show>
-    <Show when={insLvOffen()}><InsLv projekt={p.projekt} liste={liste()} zu={() => setInsLvOffen(false)} /></Show>
+    <Show when={insLvOffen()} keyed>{(gi) => <InsLv projekt={p.projekt} liste={liste()} gattung={gi} zu={() => setInsLvOffen(null)} />}</Show>
     <Show when={zubehoerOffen() && liste()}><ZubehoerDialog liste={liste()!} zu={() => setZubehoerOffen(false)} /></Show>
     <Show when={umbenennen() && liste()}><Schwebefenster titel="Liste umbenennen" ohneKreuz onZu={() => setUmbenennen(false)}>
       <Detailkarte modell={modell('tuerliste')} zeile={sicht.tuerliste![liste()!]!} ohneKopf ohneRahmen bestaetigen onZu={() => setUmbenennen(false)} verborgen={['projekt']} />
@@ -180,33 +192,34 @@ function AusRaeumen(p: { projekt: string; liste: string; zu: () => void }) {
 }
 
 /** „Ins LV“: an ein LV anhängen (oder es angleichen, wenn es schon Positionen aus der Liste hat) oder ein neues LV anlegen. */
-export function InsLv(p: { projekt: string; liste?: string; zu: () => void }) {
+export function InsLv(p: { projekt: string; liste?: string; gattung: Gattung; zu: () => void }) {
+  const n = NAME[p.gattung];
   const listen = () => listenVon(p.projekt);
   const [liste, setListe] = createSignal(p.liste ?? listen()[0]?.id ?? '');
   const lvs = () => lebende('lv').filter((l) => l.werte.projekt === p.projekt && String(l.werte.status ?? 'bearbeitung') === 'bearbeitung');
-  const [ziel, setZiel] = createSignal<string>(verbundeneLvs(p.projekt, liste())[0]?.id ?? '');
-  const tueren = () => tuerenVon(liste());
-  const plan = createMemo(() => (liste() ? quelle(liste()).plan() : []));
+  const [ziel, setZiel] = createSignal<string>(verbundeneLvs(p.projekt, liste(), p.gattung)[0]?.id ?? '');
+  const tueren = () => tuerenVon(liste(), p.gattung);
+  const plan = createMemo(() => (liste() ? quelle(liste(), p.gattung).plan() : []));
   // die Optionen (Felder der Liste) ändern sich sofort – Abbrechen nimmt sie zurück
   const start = verlauf().zurueck, schritte = () => Math.max(0, verlauf().zurueck - start);
   const abbrechen = () => { for (let i = schritte(); i > 0; i--) rueckgaengig(); p.zu(); };
   const ok = () => {
-    if (!tueren().length) { hinweis('In der Liste stehen noch keine Türen.', { art: 'fehler' }); return; }
+    if (!tueren().length) { hinweis(`In der Liste stehen noch keine ${n.eintraege}.`, { art: 'fehler' }); return; }
     p.zu();
-    if (ziel()) { lvAbgleichen(sicht.lv![ziel()]!, quelle(liste())); return; }
-    const lv = neuesLv(p.projekt, 'Fenster und Türen');
-    lvAbgleichen(lv, quelle(liste()), undefined, [{ objekt: 'lv', art: 'anlegen', objektId: lv.id, werte: lv.werte }]);
+    if (ziel()) { lvAbgleichen(sicht.lv![ziel()]!, quelle(liste(), p.gattung)); return; }
+    const lv = neuesLv(p.projekt, n.lv);
+    lvAbgleichen(lv, quelle(liste(), p.gattung), undefined, [{ objekt: 'lv', art: 'anlegen', objektId: lv.id, werte: lv.werte }]);
     springeZu('lv', lv.id, { modul: 'ava', ansicht: 'lv' });
   };
   return (
     <Dialog titel="Ins LV übernehmen" onAbbrechen={abbrechen} geaendert={() => schritte() > 0}
       knoepfe={<><button class="knopf" data-abbrechen onClick={abbrechen}>Abbrechen</button><button class="knopf haupt" disabled={!tueren().length} onClick={ok}>Übernehmen</button></>}>
       <div class="formular">
-        <Show when={listen().length > 1}><Auswahlliste titel="Liste" wert={liste()} optionen={listen().map((l) => ({ wert: l.id, titel: String(l.werte.name) }))} onWert={(w) => { setListe(w); setZiel(verbundeneLvs(p.projekt, w)[0]?.id ?? ''); }} /></Show>
+        <Show when={listen().length > 1}><Auswahlliste titel="Liste" wert={liste()} optionen={listen().map((l) => ({ wert: l.id, titel: String(l.werte.name) }))} onWert={(w) => { setListe(w); setZiel(verbundeneLvs(p.projekt, w, p.gattung)[0]?.id ?? ''); }} /></Show>
         <Auswahlliste titel="Ziel" wert={ziel()} onWert={setZiel}
-          optionen={[{ wert: '', titel: 'Neues LV „Fenster und Türen“ anlegen' }, ...lvs().map((l) => ({ wert: l.id, titel: `${verbundeneLvs(p.projekt, liste()).some((x) => x.id === l.id) ? 'angleichen' : 'anhängen an'}: LV ${[l.werte.nummer, l.werte.name].filter(Boolean).join(' · ')}` }))]} />
+          optionen={[{ wert: '', titel: `Neues LV „${n.lv}“ anlegen` }, ...lvs().map((l) => ({ wert: l.id, titel: `${verbundeneLvs(p.projekt, liste(), p.gattung).some((x) => x.id === l.id) ? 'angleichen' : 'anhängen an'}: LV ${[l.werte.nummer, l.werte.name].filter(Boolean).join(' · ')}` }))]} />
         <Show when={sicht.tuerliste?.[liste()]}>{(l) => <Detailkarte modell={modell('tuerliste')} zeile={l()} ohneKopf ohneRahmen nurGruppen={['Ins LV']} />}</Show>
-        <p class="still-text">{tueren().length} Türen/Fenster → {plan().filter((z) => z.art === 'normal').length} Positionen. Gleiche Ausführung wird eine Position (Menge = Stückzahl); je Gruppe (Fenster, Außentüren, Innentüren) ein Titel mit Systembeschreibung. Angleichen: geänderte Mengen und Texte werden angepasst, neue Ausführungen kommen dazu, weggefallene bekommen Menge 0 – OZ, Preise und Vergabe bleiben.</p>
+        <p class="still-text">{tueren().length} {n.eintraege} → {plan().filter((z) => z.art === 'normal').length} Positionen. Gleiche Ausführung wird eine Position (Menge = Stückzahl); je Gruppe (Fenster, Außentüren, Innentüren) ein Titel mit Systembeschreibung. Angleichen: geänderte Mengen und Texte werden angepasst, neue Ausführungen kommen dazu, weggefallene bekommen Menge 0 – OZ, Preise und Vergabe bleiben.</p>
       </div>
     </Dialog>
   );

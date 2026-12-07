@@ -1,4 +1,4 @@
-// AVA: Fenster- & Türliste – Liste anlegen, Türen eintragen, ins LV (gleiche Ausführung = eine Position), Abgleich
+// AVA: Türliste und Fensterliste (getrennt, 07.12.2026) – Liste anlegen, Türen eintragen, ins LV (gleiche Ausführung = eine Position), Abgleich; Fenster für sich ins LV
 import { chromium } from 'playwright';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
 const a = await (await br.newContext({ viewport: { width: 1600, height: 900 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
@@ -6,15 +6,15 @@ await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('m
 await a.locator('.st-raster').waitFor();
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click();
-await a.getByRole('tab', { name: 'Fenster- & Türliste', exact: true }).click(); await a.waitForTimeout(300);
+await a.getByRole('tab', { name: 'Türliste', exact: true }).click(); await a.waitForTimeout(300);
 const leiste = a.getByRole('toolbar').first();
 ok(await a.locator('.tl-listen, .tl-leiste').count() === 0, 'keine Zeile über der Tabelle (Wunsch 06.12.: verschiebt alles)');
 // Wunsch 07.12.2026: noch keine Liste – „＋ Tür / Fenster“ legt sie selbst an (sonst hätte „Liste“ im Dialog keine Wahl)
 const listen = async () => (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte.tuerliste.filter((x) => !x.geloescht).length;
 ok(await listen() === 0, 'vorher keine Liste');
 // drei Türen über „+ Tür / Fenster“
-const neu = async (nr, art, din) => {
-  await leiste.getByRole('button', { name: /Tür \/ Fenster/ }).click();
+const neu = async (nr, art, din, knopf = 'Tür') => {
+  await leiste.getByRole('button', { name: knopf, exact: true }).click();
   const d = a.getByRole('dialog'); await d.waitFor();
   await d.getByLabel('Einbaupos. / Tür-Nr.').fill(nr);
   const wahl = async (titel, wert) => { await d.getByRole('button', { name: new RegExp(`^${titel}`) }).first().click(); await a.getByRole('option', { name: wert, exact: true }).click(); };
@@ -23,17 +23,17 @@ const neu = async (nr, art, din) => {
   await d.getByRole('button', { name: /^(OK|Anlegen|Speichern)$/ }).last().click(); await a.waitForTimeout(300);
 };
 await a.screenshot({ path: '/tmp/pruef/tueren0.png' });
-await neu('T01', 'Innentür', 'DIN L'); await neu('T02', 'Innentür', 'DIN L'); await neu('F01', 'Fenster');
-ok(await a.locator('.platz-mitte tbody tr').count() >= 3, 'drei Zeilen in der Liste');
+await neu('T01', 'Innentür', 'DIN L'); await neu('T02', 'Innentür', 'DIN L'); await neu('T04', 'Haustür');
+ok(await a.locator('.platz-mitte tbody tr').count() >= 3, 'drei Zeilen in der Türliste');
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'In LV übernehmen …' }).click();
 const d = a.getByRole('dialog', { name: 'Ins LV übernehmen' });
-ok(/3 Türen\/Fenster → 2 Positionen/.test(await d.innerText()), 'gleiche Ausführung zusammengefasst: 3 → 2 Positionen');
+ok(/3 Türen → 2 Positionen/.test(await d.innerText()), 'gleiche Ausführung zusammengefasst: 3 → 2 Positionen');
 await d.getByRole('button', { name: 'Übernehmen' }).click(); await a.waitForTimeout(800);
 ok(await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true, selected: true }).count() === 1 || /LV bearbeiten/.test(await a.locator('[role="tab"][aria-selected="true"]').first().innerText()), 'danach das neue LV');
 const lvText = await a.locator('.platz-mitte').innerText();
 ok(/Systembeschreibung Innentüren/.test(lvText) && /Innentür gemäß vorangegangener Systembeschreibung/.test(lvText), 'LV: Titel, Systembeschreibung, Position');
 // eine Tür dazu → oben: Abgleich
-await a.getByRole('tab', { name: 'Fenster- & Türliste', exact: true }).click(); await a.waitForTimeout(300);
+await a.getByRole('tab', { name: 'Türliste', exact: true }).click(); await a.waitForTimeout(300);
 await neu('T03', 'Innentür', 'DIN L');
 const menue = a.getByRole('toolbar', { name: 'Menüleiste' });   // Stand der LVs in der Gruppe „LV“, keine Zeile über der Tabelle (07.12.2026)
 ok(await a.locator('.hinweis-leiste').count() === 0 && await menue.getByRole('button', { name: /abgleichen \(1\)/ }).count() === 1, 'Menüleiste: das LV ist nicht auf dem Stand (1)');
@@ -41,9 +41,9 @@ await menue.getByRole('button', { name: /abgleichen \(1\)/ }).click(); await a.w
 ok(await menue.getByRole('button', { name: /abgleichen/ }).count() === 0 && await menue.getByRole('button', { name: /^Zum LV/ }).count() >= 1, 'nach „Abgleichen“ auf dem Stand');
 await a.screenshot({ path: '/tmp/pruef/tueren.png' });
 // Fenster- & Türliste drucken (Verzeichnis quer)
-await a.getByRole('tab', { name: 'Fenster- & Türliste', exact: true }).click(); await a.waitForTimeout(400);
+await a.getByRole('tab', { name: 'Türliste', exact: true }).click(); await a.waitForTimeout(400);
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Drucken' }).click();
-{ const dv = a.locator('.fenster').filter({ hasText: 'Fenster- & Türliste' }); await dv.waitFor(); await a.waitForTimeout(500);
+{ const dv = a.locator('.fenster').filter({ hasText: /Türliste/ }); await dv.waitFor(); await a.waitForTimeout(500);
   const t = await dv.locator('.bogen').innerText().catch(() => '');
   ok(/Türen und Fenster/.test(t) && /Einbaupos/.test(t), 'Türliste drucken: Verzeichnis – ' + t.replace(/\s+/g, ' ').slice(0, 160));
   await dv.getByRole('button', { name: 'Schließen' }).click(); }
@@ -52,7 +52,21 @@ await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click();
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Drucken' }).click(); await a.locator('.kontextmenue').getByText('LV drucken …').click();
 { const dl = a.getByRole('dialog', { name: /Leistungsverzeichnis/ }); await dl.waitFor(); await a.waitForTimeout(500);
   const t = await dl.locator('.bogen').innerText().catch(() => '');
-  ok(/Anlage: Fenster- & Türliste/.test(t) && /T03/.test(t) && /B × H/.test(t), 'LV-Druck: Türliste als Anlage – ' + t.replace(/\s+/g, ' ').slice(-160));
+  ok(/Anlage: Fenster- & Türliste/.test(t) && /T03/.test(t) && /B × H/.test(t) && !/F01/.test(t), 'LV-Druck: Türliste als Anlage (nur die Türen) – ' + t.replace(/\s+/g, ' ').slice(-160));
   await dl.getByRole('button', { name: 'Schließen' }).click(); }
+// Fensterliste: dieselben Listen, nur die Fenster; eigenes „In LV übernehmen“ (neues LV „Fenster“)
+await a.getByRole('tab', { name: 'Fensterliste', exact: true }).click(); await a.waitForTimeout(300);
+ok(await a.locator('.platz-mitte tbody tr').filter({ hasText: /T0\d/ }).count() === 0, 'Fensterliste zeigt keine Türen');
+await neu('F01', 'Fenster', undefined, 'Fenster');
+ok(await a.locator('.platz-mitte tbody tr').filter({ hasText: 'F01' }).count() === 1, 'F01 in der Fensterliste');
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'In LV übernehmen …' }).click();
+{ const df = a.getByRole('dialog', { name: 'Ins LV übernehmen' }); await df.waitFor();
+  ok(/1 Fenster →/.test(await df.innerText()) && /Neues LV „Fenster“/.test(await df.innerText()), 'Fenster für sich: 1 Fenster, neues LV „Fenster“');
+  await df.getByRole('button', { name: 'Übernehmen' }).click(); await a.waitForTimeout(800); }
+{ const S = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte;
+  const lvF = S.lv.find((x) => !x.geloescht && x.werte.name === 'Fenster'), lvT = S.lv.find((x) => !x.geloescht && x.werte.name === 'Türen');
+  const von = (lv) => S.lv_position.filter((q) => !q.geloescht && q.werte.lv === lv?.id).map((q) => String(q.werte.kurztext));
+  ok(lvF && von(lvF).some((k) => /Fenster/.test(k)) && !von(lvF).some((k) => /Innentür/.test(k)), 'LV „Fenster“ nur mit Fenstern');
+  ok(lvT && !von(lvT).some((k) => /^Fenster/.test(k)), 'LV „Türen“ bleibt ohne Fenster'); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

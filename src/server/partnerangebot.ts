@@ -144,12 +144,13 @@ export function angebotHtml(l: Lage, s: string, f: Werte, meldung: string, handy
   const m = MELDUNG[meldung], sm = summe(l);
   const zeile = (p: { id: string; w: Werte }) => {
     const art = String(p.w.art || 'normal'), oz = sicher(String(p.w.oz ?? ''));
-    if (art === 'titel') return `<tr class="titel"><td>${oz}</td><td colspan="5"><b>${sicher(String(p.w.kurztext ?? ''))}</b></td></tr>`;
-    if (!MIT_PREIS.has(art)) return `<tr class="text"><td>${oz}</td><td colspan="5"><div class="kt">${sicher(String(p.w.kurztext ?? ''))}</div><p class="lt">${sicher(String(p.w.langtext ?? '')).replace(/\n/g, '<br>')}</p></td></tr>`;
+    // Gliederung auf- und zuklappen (Wunsch 07.12.2026): Klick auf einen Titel blendet alles darunter aus (data-oz, ANGEBOT_SKRIPT)
+    if (art === 'titel') return `<tr class="titel" data-oz="${oz}" tabindex="0" aria-expanded="true"><td><span class="klapp" aria-hidden="true">▾</span> ${oz}</td><td colspan="5"><b>${sicher(String(p.w.kurztext ?? ''))}</b></td></tr>`;
+    if (!MIT_PREIS.has(art)) return `<tr class="text" data-oz="${oz}"><td>${oz}</td><td colspan="5"><div class="kt">${sicher(String(p.w.kurztext ?? ''))}</div><p class="lt">${sicher(String(p.w.langtext ?? '')).replace(/\n/g, '<br>')}</p></td></tr>`;
     const ep = l.entwurf.ep[p.id], gp = ep == null ? null : (art === 'pauschal' ? 1 : Number(p.w.menge ?? 0)) * ep;
     const zusatzArt = art === 'bedarf' ? ' <small>(Bedarf)</small>' : art === 'alternativ' ? ' <small>(Alternative)</small>' : art === 'zuschlag' ? ' <small>(Zuschlag in %)</small>' : '';
-    return `<tr${rot.has(p.id) ? ' class="rot"' : ''}><td>${oz}</td><td><div class="kt">${sicher(String(p.w.kurztext ?? ''))}${zusatzArt}${pflicht(p, l.einstellung.bedarf) ? '' : ' <small>– freiwillig</small>'}</div><p class="lt">${sicher(String(p.w.langtext ?? '')).replace(/\n/g, '<br>')}</p>
-      ${zu ? (l.entwurf.angaben[p.id] ? `<p>Angaben: ${sicher(l.entwurf.angaben[p.id]!)}</p>` : '') : `<label>Angaben (Fabrikat, Typ …) <input type="text" name="ag_${p.id}" value="${sicher(l.entwurf.angaben[p.id] ?? '')}" maxlength="500"></label>`}</details></td>
+    return `<tr${rot.has(p.id) ? ' class="rot"' : ''} data-oz="${oz}"><td>${oz}</td><td><div class="kt">${sicher(String(p.w.kurztext ?? ''))}${zusatzArt}${pflicht(p, l.einstellung.bedarf) ? '' : ' <small>– freiwillig</small>'}</div><p class="lt">${sicher(String(p.w.langtext ?? '')).replace(/\n/g, '<br>')}</p>
+      ${zu ? (l.entwurf.angaben[p.id] ? `<p>Angaben: ${sicher(l.entwurf.angaben[p.id]!)}</p>` : '') : `<label>Angaben (Fabrikat, Typ …) <input type="text" name="ag_${p.id}" value="${sicher(l.entwurf.angaben[p.id] ?? '')}" maxlength="500"></label>`}</td>
       <td class="r">${menge(p.w.menge)} ${sicher(String(p.w.einheit ?? ''))}</td>
       <td class="r">${zu ? geld(ep) : `<input class="z" type="text" inputmode="decimal" name="ep_${p.id}" value="${geld(ep)}" aria-label="Einheitspreis ${oz}">`}</td><td class="r">${geld(gp)}</td></tr>`;
   };
@@ -188,7 +189,7 @@ export function angebotHtml(l: Lage, s: string, f: Werte, meldung: string, handy
         ${handy ? `<form method="post" action="/partner/${s}/zeichnen/${handy.t}" class="zeichnen-form"><p class="h">Mit Finger, Stift oder Maus unterschreiben:</p>
           <canvas class="zeichnen" aria-label="Feld zum Unterschreiben"></canvas><input type="hidden" name="bild">
           <p><label>Name der unterschreibenden Person <input type="text" name="name" required maxlength="120" style="width:100%;box-sizing:border-box;font:inherit;padding:6px 8px;border:1px solid #cfcfc8;border-radius:8px"></label></p>
-          <p class="knoepfe"><button type="button" class="zweit" data-loeschen>Neu</button> <button type="submit">Unterschrift schicken</button></p></form>
+          <p class="knoepfe"><button type="button" class="zweit" data-loeschen>Zurücksetzen</button> <button type="submit">Unterschrift schicken</button></p></form>
           <div class="handyqr nur-gross">${handy.qr}<p class="h">Lieber am Handy unterschreiben? Den Code mit der Handykamera scannen – der Link gilt 30 Minuten.</p></div>` : ''}
         <details><summary>Oder die unterschriebene Seite der Quittung schicken</summary>${ablage('unterschrift', 'Unterschriebene Seite hierher ziehen', 'PDF oder Foto der ersten oder letzten Seite', false)}</details>
       </section>
@@ -204,11 +205,14 @@ export function zeichnenHtml(s: string, t: string, stand: '' | 'leer' | 'genug' 
     <form method="post" action="/partner/${s}/zeichnen/${t}" class="zeichnen-form"><p class="h">Mit dem Finger unterschreiben:</p>
     <canvas class="zeichnen" aria-label="Feld zum Unterschreiben"></canvas><input type="hidden" name="bild">
     <p><label>Name der unterschreibenden Person <input type="text" name="name" required maxlength="120" style="width:100%;box-sizing:border-box;font:inherit;padding:8px;border:1px solid #cfcfc8;border-radius:8px"></label></p>
-    <p class="knoepfe"><button type="button" class="zweit" data-loeschen>Neu</button> <button type="submit">Unterschrift schicken</button></p></form></section></main>`;
+    <p class="knoepfe"><button type="button" class="zweit" data-loeschen>Zurücksetzen</button> <button type="submit">Unterschrift schicken</button></p></form></section></main>`;
 }
 
 /** Das einzige Skript der Partnerseiten (mit Nonce): Unterschrift zeichnen und als Bild mitschicken; gewählte oder hineingezogene Dateien nennen. */
 export const ANGEBOT_SKRIPT = `document.addEventListener('DOMContentLoaded',function(){
+document.querySelectorAll('table.lv tr.titel').forEach(function(t){function um(){var oz=t.getAttribute('data-oz')+'.',auf=t.getAttribute('aria-expanded')!=='true';t.setAttribute('aria-expanded',auf?'true':'false');t.querySelector('.klapp').textContent=auf?'▾':'▸';
+var r=t.nextElementSibling;while(r&&(r.getAttribute('data-oz')||'').indexOf(oz)===0){if(auf){r.hidden=false;if(r.classList.contains('titel')){r.setAttribute('aria-expanded','true');r.querySelector('.klapp').textContent='▾';}}else r.hidden=true;r=r.nextElementSibling;}}
+t.addEventListener('click',function(e){if(e.target.closest('input,a,button'))return;um();});t.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();um();}});});
 document.querySelectorAll('.zeichnen-form').forEach(function(f){var c=f.querySelector('canvas'),x=c.getContext('2d'),zug=false,leer=true;
 function gross(){var r=c.getBoundingClientRect(),d=window.devicePixelRatio||1;c.width=r.width*d;c.height=r.height*d;x.scale(d,d);x.lineWidth=2.2;x.lineCap='round';x.lineJoin='round';x.strokeStyle='#1a2a6c';leer=true;}
 gross();function pkt(e){var r=c.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top];}

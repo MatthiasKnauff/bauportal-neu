@@ -29,6 +29,14 @@ export const TUER_ARTEN = TUER_WERTE.art!.map((o) => o.wert).filter((w) => w && 
 /** Feld nur bei Fenstern bzw. nur bei Türen – ohne Art (leer) steht alles da. */
 export const NUR_FENSTER = { art: ['', ...FENSTER_ARTEN] }, NUR_TUER = { art: ['', ...TUER_ARTEN, 'eigen'] };
 export const istFensterArt = (art: unknown) => FENSTER_ARTEN.includes(String(art ?? ''));
+/** Fenster- und Türliste getrennt (Entscheidung 07.12.2026): zwei Ansichten über denselben Listen – Fenster ist, was im LV unter
+ *  „Fenster“ steht (Fenster, Fenstertür, Hebeschiebetür …), alles andere ist Tür. Jede Gattung geht für sich ins LV: ihre Quelle heißt
+ *  „<Liste>#fenster“ bzw. „<Liste>#tuer“. */
+export type Gattung = 'fenster' | 'tuer';
+export const gattungVon = (w: Werte): Gattung => (tuerGruppe(w) === 'Fenster' ? 'fenster' : 'tuer');
+export const quellenId = (liste: string, g: Gattung) => `${liste}#${g}`;
+/** Liste und Gattung einer Quelle („<Liste>#fenster“); ältere Quellen ohne Gattung stehen für beide. */
+export const quelleLesen = (q: string): { liste: string; gattung?: Gattung } => { const [liste, g] = q.split('#'); return { liste: liste!, ...(g === 'fenster' || g === 'tuer' ? { gattung: g } : {}) }; };
 /** Ausstattung (angehakt oder nicht). */
 export const AUSSTATTUNG: { wert: string; titel: string }[] = [['licht', 'Lichtausschnitt'], ['umfz', 'Umfassungszarge'], ['lueft', 'Lüftungsöffnung'], ['otsch', 'Obentürschließer'],
   ['frl', 'Feststellanlage'], ['oberlicht', 'Oberlicht'], ['seitenteil', 'Seitenteil'], ['bodend', 'Bodendichtung'], ['schwelle', 'schwellenlos'], ['bf', 'barrierefrei'],

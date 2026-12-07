@@ -102,6 +102,12 @@ const ul = (await S()).aufgabe.filter((x) => /^Unterlagen zum Online-Angebot/.te
 ok(ul.length === 1 && /Datenblatt/.test(String(ul[0].werte.notiz)) && /Foto/.test(String(ul[0].werte.notiz)), `Bauportal: ein To-do für beide Unterlagen (${ul.length})`);
 // Unterschrift zeichnen (auf der Seite; am Handy dieselbe Seite über den QR-Code)
 ok(await g.locator('.handyqr svg').count() === 1, 'QR-Code zum Unterschreiben am Handy');
+{ const qrSvg = await g.locator('.handyqr').innerHTML(); ok(qrSvg.length > 100, 'QR-Code als Bild');   // Link: dieselbe Adresse wie die Seite (07.12.2026)
+  const ti = g.locator('table.lv tr.titel').first();
+  if (await ti.count()) { const oz = await ti.getAttribute('data-oz'), unter = g.locator(`table.lv tr[data-oz^="${oz}."]`);
+    await ti.click(); ok(await unter.count() > 0 && await unter.first().isHidden(), 'Titel zugeklappt: Positionen darunter ausgeblendet');
+    await ti.click(); ok(await unter.first().isVisible(), 'wieder aufgeklappt'); }
+  ok(await g.locator('.zeichnen-form').getByRole('button', { name: 'Zurücksetzen' }).count() === 1, 'Unterschrift zurücksetzen'); }
 await g.locator('canvas.zeichnen').first().scrollIntoViewIfNeeded(); const cv = await g.locator('canvas.zeichnen').first().boundingBox();
 await g.mouse.move(cv.x + 20, cv.y + 40); await g.mouse.down(); await g.mouse.move(cv.x + 120, cv.y + 90, { steps: 8 }); await g.mouse.move(cv.x + 200, cv.y + 50, { steps: 8 }); await g.mouse.up();
 await g.locator('.zeichnen-form').getByLabel('Name der unterschreibenden Person').fill('Erika Muster');

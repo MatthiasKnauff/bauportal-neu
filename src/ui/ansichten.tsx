@@ -48,8 +48,8 @@ import type { Anpassung } from './baukasten/anpassung';
 import { AVA_OBEN, AvaProjektKopf, ausschreibungsdatenOeffnen, lvBefehle, lvReiter, lvVon, setLvReiter } from './avakopf';
 import { KatasterHolen } from './kataster';
 import { FensterErgebnis, Fensterbau } from './fensterbau';
-import { TUER_SAETZE, TuerlisteOben, ersteListe, gewaehlteListe, neueZeileVorgabe, tuerKnoepfe } from './tuerliste';
-import { AUSSTATTUNG } from '../module/ava/tueren';
+import { FENSTER_SAETZE, TUER_SAETZE, TuerlisteOben, ersteListe, gewaehlteListe, neueZeileVorgabe, tuerKnoepfe } from './tuerliste';
+import { AUSSTATTUNG, gattungVon, type Gattung } from '../module/ava/tueren';
 import { Detailkarte, inEigenemFenster } from './baukasten/detailkarte';
 import { Rahmen } from './baukasten/rahmen';
 import { ObjektAnsicht } from './objektansicht';
@@ -630,6 +630,16 @@ export function KarteImFensterZeigen() {
     </Dialog>;
   }}</Show>;
 }
+/** Fenster- bzw. Türliste: dieselbe Tabelle über den Listen des Projekts, nur die Einträge der Gattung (Entscheidung 07.12.2026). */
+const tuerAnsicht = (g: Gattung): Anpassung => ({ kopf: () => <AvaProjektKopf />, menueMitte: undefined, neuTitel: g === 'fenster' ? 'Fenster' : 'Tür',
+  knoepfe: (z) => tuerKnoepfe(String(z.projekt), g), oben: (z) => <TuerlisteOben projekt={String(z.projekt)} gattung={g} />,
+  fest: (): Record<string, string> => { const l = projektId() ? gewaehlteListe(projektId()!) : undefined; return l ? { liste: l } : {}; },
+  nur: (w) => gattungVon(w) === g,
+  neuVorgabe: (vorhandene) => neueZeileVorgabe(vorhandene, g), vorNeu: () => ersteListe(projektId()),
+  zelle: (f, z) => (f.name === 'ausstattung' ? <span class="marken">{String(z.werte.ausstattung ?? '').split(',').filter(Boolean).map((w) => <span class="marke">{AUSSTATTUNG.find((o) => o.wert === w)?.titel ?? w}</span>)}</span> : undefined),
+  tabelle: { saetze: g === 'fenster' ? FENSTER_SAETZE : TUER_SAETZE, excel: true, gruppenKopf: true, zeilenNummern: true, festeSpalten: ['nr', 'geschoss', 'raum'],
+    hinweis: 'Wie in Excel: klicken/ziehen markiert (Umschalt erweitert, Zeilennummer markiert ganze Zeilen), Tippen oder Doppelklick schreibt, Entf löscht, Strg+C / Strg+X / Strg+V kopiert und fügt ein – auch aus Excel –, Strg+D füllt nach unten, Strg+R nach rechts, das Kästchen unten rechts an der Markierung zieht eine Reihe (Nummern zählen hoch), Strg+Z macht rückgängig. Rechtsklick: Menü wie in Excel. Spalten wählen: Rechtsklick auf den Tabellenkopf; Klick auf eine Gruppe über den Spalten klappt sie zu.' },
+  detailsHinweis: 'Zeile anklicken – hier stehen dann alle ihre Felder. Mehrere Zeilen markieren: Änderungen gelten für alle.' });
 const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
   'dateien.planversand': { anzahlLinks: true },
   // Allplan-Kundenkataloge aus dem Baukasten (wie bisher „Allplan-Katalog“) – Ordner kukat1–5 für den Bürostandard
@@ -700,15 +710,10 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
   'ava.aufmass': { mitte: (m) => <Aufmasspruefung {...m} />, ohneNeu: true,
     detailsHinweis: 'Eine Position anklicken – hier stehen dann ihre Aufmaßzeilen (Datum, Ort, Rechenweg).',
     details: (_, heftzwecke, standard) => { const q = lvZeiger() ? sicht.lv_position?.[lvZeiger()!] : undefined; return q && !q.geloescht && q.werte.art !== 'titel' ? <AufmassKarte position={q} heftzwecke={heftzwecke()} /> : standard(); } },
-  // Fenster- & Türliste wie bisher: Kopf fürs ganze Projekt, Listen als Reiter, Spaltensätze als Reiter über der Tabelle (Übersicht,
-  // Maße & Fenster …), Gruppen über den Spaltenköpfen, Zeilennummern, Nr./Geschoss/Raum bleiben stehen, Ausstattung als Marken
-  'ava.tueren': { kopf: () => <AvaProjektKopf />, menueMitte: undefined, neuTitel: 'Tür / Fenster', knoepfe: (z) => tuerKnoepfe(String(z.projekt)), oben: (z) => <TuerlisteOben projekt={String(z.projekt)} />,
-    fest: (): Record<string, string> => { const l = projektId() ? gewaehlteListe(projektId()!) : undefined; return l ? { liste: l } : {}; },
-    neuVorgabe: (vorhandene) => neueZeileVorgabe(vorhandene), vorNeu: () => ersteListe(projektId()),
-    zelle: (f, z) => (f.name === 'ausstattung' ? <span class="marken">{String(z.werte.ausstattung ?? '').split(',').filter(Boolean).map((w) => <span class="marke">{AUSSTATTUNG.find((o) => o.wert === w)?.titel ?? w}</span>)}</span> : undefined),
-    tabelle: { saetze: TUER_SAETZE, excel: true, gruppenKopf: true, zeilenNummern: true, festeSpalten: ['nr', 'geschoss', 'raum'],
-      hinweis: 'Wie in Excel: klicken/ziehen markiert (Umschalt erweitert, Zeilennummer markiert ganze Zeilen), Tippen oder Doppelklick schreibt, Entf löscht, Strg+C / Strg+X / Strg+V kopiert und fügt ein – auch aus Excel –, Strg+D füllt nach unten, Strg+R nach rechts, das Kästchen unten rechts an der Markierung zieht eine Reihe (Nummern zählen hoch), Strg+Z macht rückgängig. Rechtsklick: Menü wie in Excel. Spalten wählen: Rechtsklick auf den Tabellenkopf; Klick auf eine Gruppe über den Spalten klappt sie zu.' },
-    detailsHinweis: 'Zeile anklicken – hier stehen dann alle ihre Felder. Mehrere Zeilen markieren: Änderungen gelten für alle.' },
+  // Fensterliste und Türliste (getrennt, Entscheidung 07.12.2026) über denselben Listen: Kopf fürs ganze Projekt, Listen im Menü,
+  // Spaltensätze als Reiter über der Tabelle, Gruppen über den Spaltenköpfen, Zeilennummern, Nr./Geschoss/Raum bleiben stehen, Ausstattung als Marken
+  'ava.tueren': tuerAnsicht('tuer'),
+  'ava.fenster': tuerAnsicht('fenster'),
   'gebaeudemodell.grundriss': { mitte: (m) => <Grundriss {...m} />, ohneNeu: true, detailsHinweis: 'Einen Raum im Grundriss anklicken – hier steht dann seine Karte, direkt änderbar.' },
   'gebaeudemodell.modell3d': { mitte: (m) => <Gebaeude3d {...m} />, detailsHinweis: 'Ein Bauteil in der 3D-Ansicht anklicken – hier steht dann seine Karte, direkt änderbar.' },
 };

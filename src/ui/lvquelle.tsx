@@ -8,7 +8,7 @@ import { lvZeilen, maskeLesen, nummerieren, type LvZeile } from '../module/ava/l
 import { abgleichen, quelleVon, standVon, teilplan, type Abgleich, type LvZeilePlan } from '../module/ava/lvplan';
 import { MODELL, bauteileInsLv, modellCodes, gliederungLesen } from '../module/ava/modellplan';
 import { positionenGeholt, positionenZu } from './positionen';
-import { insLvArt, tuerenInsLv } from '../module/ava/tueren';
+import { gattungVon, insLvArt, quellenId, tuerenInsLv, type Gattung } from '../module/ava/tueren';
 import type { Gebaeudedaten } from '../module/ava/fensterzubehoer';
 import { traufhoehe } from '../module/gebaeudemodell/schaetzung';
 import { geltendeVersion } from './projekt';
@@ -47,12 +47,13 @@ export function gebaeudedaten(projekt: string): Gebaeudedaten {
     .map((x) => ({ ebene: Number(x.werte.ebene ?? 0), hoehe: Number(x.werte.hoehe) || 0 })), Number(g.werte.geschosszahl) || null)).filter((x): x is number => x !== null);
   return { traufhoehe: th.length ? Math.max(...th) : null };
 }
-export const tuerQuelle = (liste: Zeile): LvQuelle => ({
-  id: liste.id, titel: `der ${String(liste.werte.name ?? 'Türliste')}`,
-  plan: () => tuerenInsLv(lebende('tuer').filter((z) => z.werte.liste === liste.id), liste.id, insLvArt(sicht.tuerliste?.[liste.id]?.werte ?? liste.werte, gebaeudedaten(String(liste.werte.projekt ?? '')))),
+/** Fenster bzw. Türen einer Liste als Quelle (getrennt, Entscheidung 07.12.2026). */
+export const tuerQuelle = (liste: Zeile, g: Gattung): LvQuelle => ({
+  id: quellenId(liste.id, g), titel: `${g === 'fenster' ? 'den Fenstern' : 'den Türen'} der ${String(liste.werte.name ?? 'Liste')}`,
+  plan: () => tuerenInsLv(lebende('tuer').filter((z) => z.werte.liste === liste.id && gattungVon(z.werte) === g), quellenId(liste.id, g), insLvArt(sicht.tuerliste?.[liste.id]?.werte ?? liste.werte, gebaeudedaten(String(liste.werte.projekt ?? '')))),
 });
 /** Alle Quellen, die ein LV des Projekts speisen können. */
-export const quellenVon = (projekt: string): LvQuelle[] => [modellQuelle(projekt), ...lebende('tuerliste').filter((l) => l.werte.projekt === projekt).map(tuerQuelle)];
+export const quellenVon = (projekt: string): LvQuelle[] => [modellQuelle(projekt), ...lebende('tuerliste').filter((l) => l.werte.projekt === projekt).flatMap((l) => [tuerQuelle(l, 'fenster'), tuerQuelle(l, 'tuer')])];
 
 const planFuer = (lv: Zeile, q: LvQuelle, gewaehlt?: Set<string>) => (q.teil ? teilplan(q.plan(lv), positionenVon(lv.id), q.id, gewaehlt) : q.plan(lv));
 export const lvAbgleich = (lv: Zeile, q: LvQuelle, gewaehlt?: Set<string>): Abgleich => abgleichen(planFuer(lv, q, gewaehlt), positionenVon(lv.id), q.id);

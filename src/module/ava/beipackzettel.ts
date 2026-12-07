@@ -740,8 +740,11 @@ export const ava: Beipackzettel = {
   ansichten: [
     { id: 'lv', titel: 'Leistungsverzeichnis', abschnitt: 'Ausschreibung', zeichen: 'ausschreibung', objekt: 'lv', brauchtProjekt: true,
       hilfe: 'Links ein LV wählen: Titel und Positionen als Baum. Zelle anklicken und lostippen oder doppelklicken; Enter eine Zeile tiefer, Tab zur nächsten Spalte. Art: N Normal · E Bedarf · A Wahl · P Pauschal · S Stundenlohn · H Hinweistext. ¶ klappt den Langtext auf. Einfg legt eine Position unter der markierten an (Alt+Einfg einen Titel), Entf löscht. „Nummerieren“ vergibt die OZ neu. Nach der Vergabe gesperrt – 🔒 schaltet frei.' },
-    { id: 'tueren', titel: 'Fenster- & Türliste', abschnitt: 'Ausschreibung', zeichen: 'tuer', objekt: 'tuer', baum: ['liste', 'geschoss'], brauchtProjekt: true,
-      hilfe: 'Je Tür bzw. Fenster eine Zeile – direkt in der Tabelle bearbeiten. „Aus dem Gebäudemodell“ legt die Türen und Fenster des Modells an; „Ins LV“ macht aus gleicher Ausführung eine Position (Menge = Stückzahl) mit Systembeschreibung je Gruppe und gleicht ein LV mit Positionen aus dieser Liste ab.' },
+    // Fensterliste und Türliste getrennt (Entscheidung 07.12.2026): zwei Ansichten über denselben Listen, je eigenes „In LV übernehmen“
+    { id: 'fenster', titel: 'Fensterliste', abschnitt: 'Ausschreibung', zeichen: 'tuer', objekt: 'tuer', baum: ['liste', 'geschoss'], brauchtProjekt: true,
+      hilfe: 'Je Fenster (auch Fenster- und Hebeschiebetür) eine Zeile – direkt in der Tabelle bearbeiten, in der Karte rechts mit Ansicht und Teilung. „Aus dem Gebäudemodell“ legt die Fenster des Modells an; „In LV übernehmen“ macht aus gleicher Ausführung eine Position (Menge = Stückzahl) mit Systembeschreibung und Zubehör und gleicht ein LV mit Fenstern aus dieser Liste ab.' },
+    { id: 'tueren', titel: 'Türliste', abschnitt: 'Ausschreibung', zeichen: 'tuer', objekt: 'tuer', baum: ['liste', 'geschoss'], brauchtProjekt: true,
+      hilfe: 'Je Tür eine Zeile – direkt in der Tabelle bearbeiten. „Aus dem Gebäudemodell“ legt die Türen des Modells an, „Aus den Räumen“ je Raum eine Tür; „In LV übernehmen“ macht aus gleicher Ausführung eine Position (Menge = Stückzahl) mit Systembeschreibung je Gruppe (Außentüren, Innentüren) und gleicht ein LV mit Türen aus dieser Liste ab.' },
     { id: 'versand', titel: 'Versand & Rücklauf', abschnitt: 'Vergabe', zeichen: 'senden', objekt: 'lv', brauchtProjekt: true,
       hilfe: 'Links ein LV wählen: die angeschriebenen Bieter:innen mit Rückmeldung (will abgeben · gibt nicht ab), Nachfassen und Eingang des Angebots; oben Fristen und Zähler, die Unterlagen (LV als GAEB X83).' },
     { id: 'nachverfolgen', titel: 'Nachverfolgen', abschnitt: 'Vergabe', zeichen: 'telefon', objekt: 'lv', brauchtProjekt: false,

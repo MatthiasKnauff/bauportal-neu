@@ -9,7 +9,7 @@ import type { Spaltensatz } from './spalten';
 export interface AuswahlHilfen { excel: (ids: string[]) => void; drucken?: (ids: string[]) => void; aendern: (ids: string[]) => void }
 import type { JSX } from 'solid-js';
 import type { Zeile } from '../../kern/befehl';
-import type { Feld } from '../../kern/modell';
+import type { Feld, Werte } from '../../kern/modell';
 import type { Menuepunkt } from './kontextmenue';
 import type { Knoten } from './baum';
 import type { Knopf } from './menueleiste';
@@ -70,6 +70,8 @@ export interface Anpassung {
   abfolge?: (p: Mitte, ansicht: string) => { schritte: Schritt[]; stand: string; hier?: string } | undefined;
   /** Zusammenhang der Ansicht, zusätzlich zu Projekt und Version: nur Einträge mit diesen Werten, neue bekommen sie (z. B. das gewählte LV). */
   fest?: () => Record<string, string>;
+  /** Nur Einträge, auf die das zutrifft – für eine Unterscheidung, die kein einzelner Wert ist (z. B. Fensterliste: alle Fensterarten). */
+  nur?: (w: Werte) => boolean;
   // --- Oben (unter der Menüleiste) ---
   /** Einstellungen, die für alle Einträge der Ansicht gelten (z. B. Arbeitszeit des Plans). Bekommt den Zusammenhang (Projekt, Version). */
   oben?: (zusammenhang: Record<string, string | number | boolean | null>) => JSX.Element;

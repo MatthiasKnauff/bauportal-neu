@@ -23,7 +23,7 @@ export function vorOrt(besuche: Besuch[], echteFahrt: (projekt: string, richtung
 
 /** App (und Ansicht) → Leistungsphase (wie bisher); ohne Projekt immer „Büro“. */
 const APP_ART: Record<string, string> = {
-  ava: 'lph6', 'ava:lv': 'lph6', 'ava:lvs': 'lph6', 'ava:positionen': 'lph6', 'ava:tueren': 'lph5', 'ava:versand': 'lph7', 'ava:nachverfolgen': 'lph7', 'ava:angebote': 'lph7',
+  ava: 'lph6', 'ava:lv': 'lph6', 'ava:lvs': 'lph6', 'ava:positionen': 'lph6', 'ava:tueren': 'lph5', 'ava:fenster': 'lph5', 'ava:versand': 'lph7', 'ava:nachverfolgen': 'lph7', 'ava:angebote': 'lph7',
   'ava:preisspiegel': 'lph7', 'ava:besprechungen': 'lph7', 'ava:auftraege': 'lph8', 'ava:bauvertraege': 'lph8', 'ava:aufmass': 'lph8', 'ava:rechnungen': 'lph8',
   'ava:nachtraege': 'lph8', 'ava:kostenkontrolle': 'lph8', bautagebuch: 'lph8', bauzeitenplan: 'lph8', post: 'lph8', dateien: 'lph5', 'dateien:plaene': 'lph5',
   baukosten: 'lph3', gebaeudemodell: 'lph3', waermeschutz: 'lph4', bauantrag: 'lph4', kataloge: 'lph6',

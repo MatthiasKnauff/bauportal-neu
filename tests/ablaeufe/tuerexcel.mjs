@@ -5,7 +5,7 @@ const c = await br.newContext({ viewport: { width: 1568, height: 800 }, permissi
 await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click();
-await a.getByRole('tab', { name: 'Fenster- & Türliste', exact: true }).click(); await a.waitForTimeout(500);
+await a.getByRole('tab', { name: 'Türliste', exact: true }).click(); await a.waitForTimeout(500);
 await a.getByRole('tab', { name: /^Übersicht/ }).click(); await a.waitForTimeout(300);
 const zeilen = a.locator('.platz-mitte tbody tr:not([aria-hidden])');
 const spalte = async (titel) => (await a.locator('.platz-mitte thead tr:not(.gruppenkopf):not(.filterzeile) th').allInnerTexts()).findIndex((t) => t.trim().replace(/[▲▼]/, '').trim() === titel);
@@ -22,8 +22,8 @@ await a.keyboard.press('Control+z'); await a.waitForTimeout(300);
 ok(await text(1, 'Raum') === '' && await text(0, 'Raum') === 'Flur', 'ein Rückgängig nimmt das Ausfüllen ganz zurück');
 // Einfügen aus Excel: zwei Zeilen × zwei Spalten (Raum, Art) ab Zeile 2
 await (await raum(1)).click();
-await a.evaluate(() => { const d = new DataTransfer(); d.setData('text/plain', 'Bad\tFenster\nKüche\tInnentür'); document.querySelector('.tabelle-rollen').dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true })); }); await a.waitForTimeout(300);
-ok(await text(1, 'Raum') === 'Bad' && await text(1, 'Art') === 'Fenster' && await text(2, 'Raum') === 'Küche', 'aus Excel eingefügt (2 × 2)');
+await a.evaluate(() => { const d = new DataTransfer(); d.setData('text/plain', 'Bad\tHaustür\nKüche\tInnentür'); document.querySelector('.tabelle-rollen').dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true })); }); await a.waitForTimeout(300);
+ok(await text(1, 'Raum') === 'Bad' && await text(1, 'Art') === 'Haustür' && await text(2, 'Raum') === 'Küche', 'aus Excel eingefügt (2 × 2)');
 const vorher = await zeilen.count();
 await (await raum(vorher - 1)).click();
 await a.evaluate(() => { const d = new DataTransfer(); d.setData('text/plain', 'WC\nAbstell'); document.querySelector('.tabelle-rollen').dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true })); }); await a.waitForTimeout(400);

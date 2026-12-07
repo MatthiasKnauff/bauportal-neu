@@ -8,7 +8,7 @@ await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabe
 await a.locator('.st-raster').waitFor();
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click();
-await a.getByRole('tab', { name: 'Fenster- & Türliste', exact: true }).click(); await a.waitForTimeout(400);
+await a.getByRole('tab', { name: 'Fensterliste', exact: true }).click(); await a.waitForTimeout(400);
 const snap = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
 const f01 = () => snap().then((S) => S.tuer.find((x) => !x.geloescht && x.werte.nr === 'F01'));
 await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'tuer', art: 'aendern', objektId: (await f01()).id, werte: { b: 1230, h: 1480 } }] } });
@@ -19,8 +19,10 @@ ok(await fb.count() === 1, 'Karte des Fensters: Abschnitt „Ansicht und Teilung
 { const k = a.locator('.platz-rechts'), lab = async (t) => k.locator('label', { hasText: new RegExp(`^${t}`) }).count();
   ok(await lab('Zarge') === 0 && await lab('Türblatt') === 0 && await lab('Schloss') === 0 && await lab('Flügel') === 0 && await lab('Brüstungshöhe') === 1, 'Fenster: keine Tür-Angaben, aber Brüstungshöhe');
   ok((await fb.getByRole('radiogroup', { name: 'Bauart' }).getByRole('radio').allInnerTexts()).join('|') === 'Fenster / Fenstertür|Schiebefenster', 'Bauart: nur die zum Fenster passenden');
+  await a.getByRole('tab', { name: 'Türliste', exact: true }).click(); await a.waitForTimeout(400);   // Türen stehen in der Türliste (getrennt, 07.12.2026)
   await a.locator('.platz-mitte tbody tr', { hasText: 'T01' }).first().locator('td').nth(2).click(); await a.waitForTimeout(500);
   ok(await lab('Zarge') === 1 && await lab('Brüstungshöhe') === 0 && await k.locator('.fb-zubehoer').count() === 0 && await fb.getByRole('radiogroup', { name: 'Bauart' }).count() === 0, 'Innentür: Zarge ja, Brüstung, Zubehör und Bauart nein');
+  await a.getByRole('tab', { name: 'Fensterliste', exact: true }).click(); await a.waitForTimeout(400);
   await a.locator('.platz-mitte tbody tr', { hasText: 'F01' }).first().locator('td').nth(2).click(); await a.waitForTimeout(500); }
 await fb.getByRole('button', { name: 'Teilung mit Oberlicht' }).click(); await a.waitForTimeout(400);
 let au = JSON.parse((await f01()).werte.aufbau);
