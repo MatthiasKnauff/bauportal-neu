@@ -7,7 +7,7 @@
 # Portainer-Stack. Verbunden wird im Bauportal (Verwaltung → Partnerportal → Verbinden). Die Datenbank ist nur für die App erreichbar (kein Port nach außen).
 services:
   app:
-    image: ghcr.io/matthiasknauff/bauportal-neu:v0.1.117
+    image: ghcr.io/matthiasknauff/bauportal-neu:v0.1.118
     container_name: partnerportal-prod
     restart: unless-stopped
     depends_on:
@@ -18,7 +18,7 @@ services:
     environment:
       BAUPORTAL_ROLLE: partnerportal
       APP_ENV: prod
-      BAUPORTAL_URL: ${ADRESSE:-https://partnerportal.knauff.info}   # eigene Adresse für Anmelde- und Koppel-Links
+      BAUPORTAL_URL: ${ADRESSE:-https://partnerportal.gk3-architektur.de}   # eigene Adresse für Anmelde- und Koppel-Links
       TZ: Europe/Berlin
       DATABASE_URL: postgres://partnerportal:${DB_PASSWORT:-partnerportal}@db:5432/partnerportal
       DRUCKDIENST_URL: http://druckdienst:8000   # PDF-Quittung des Online-Angebots, Terminplan als PDF
@@ -28,7 +28,7 @@ services:
 
   # Druckdienst: macht aus der fertigen Seite das PDF (Chromium ohne Fenster). Nur für die App erreichbar, merkt sich nichts.
   druckdienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-druckdienst:v0.1.117
+    image: ghcr.io/matthiasknauff/bauportal-neu-druckdienst:v0.1.118
     container_name: partnerportal-prod-druckdienst
     restart: unless-stopped
     environment:
