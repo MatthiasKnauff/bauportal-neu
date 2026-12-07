@@ -898,6 +898,8 @@ td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb,
 .ansichten-nav button { display: flex; align-items: center; gap: calc(9 * var(--px)); border: 0; background: transparent; padding: calc(5 * var(--px)) calc(8 * var(--px)); border-radius: calc(calc(8 * var(--px)) * var(--rund-bedien)); font: inherit; text-align: left; cursor: pointer; }
 .ansichten-nav button:hover { background: var(--still); }
 .ansichten-nav button.aktiv { background: var(--akzent-hell); font-weight: 600; }
+/* der fette Titel des gewählten Eintrags braucht mehr Platz – den hält jeder Eintrag schon vor, sonst bricht er beim Wählen um und die Liste springt (07.12.2026) */
+.ansichten-nav .seitenliste-titel { display: inline-grid; } .ansichten-nav .seitenliste-titel::after { content: attr(data-titel); font-weight: 600; height: 0; visibility: hidden; overflow: hidden; }
 .ansichten-nav .seitenliste-titel { flex: 1; min-width: 0; overflow-wrap: break-word; hyphens: auto; } .ansichten-nav .seitenliste-anzahl { flex: 0 1 auto; max-width: 45%; text-align: right; color: var(--text-still); font-variant-numeric: tabular-nums; font-weight: 400; } .ansichten-nav .seitenliste-anzahl.offen { color: #b3261e; }   /* Anzahl rechtsbündig wie im bisherigen Bauportal */
 .ansichten-zeichen { width: calc(28 * var(--px)); height: calc(28 * var(--px)); flex: none; border-radius: calc(calc(8 * var(--px)) * var(--rund)); display: inline-flex; align-items: center; justify-content: center; color: var(--text-still); font-weight: 700; }
 @media (max-width: 820px) { .ansichten-nav:not(.seitenliste-filter) { display: none; } }

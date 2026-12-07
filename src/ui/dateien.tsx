@@ -325,7 +325,7 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
     : ZEITEN.filter(([, , tage]) => Date.now() - new Date(d.geaendert).getTime() <= tage * 86400000).map(([k]) => k));
   const TITEL: Record<string, string> = { art: 'Art', zeit: 'Geändert', ordner: 'Ordner' };
   const wertTitel: Record<string, (w: string) => string> = { art: (w) => ARTEN.find((a) => a[0] === w)?.[1] ?? 'Sonstige', zeit: (w) => ZEITEN.find((z) => z[0] === w)?.[1] ?? w };
-  const arten = createMemo((): FilterArt[] => ['art', 'zeit', 'ordner'].map((k) => ({ key: k, titel: TITEL[k]!, wertTitel: wertTitel[k], werte: (id) => { const d = nachPfad().get(id); return d ? werteVon(d, k) : []; } })));
+  const arten = createMemo((): FilterArt[] => ['art', 'zeit', 'ordner'].map((k) => ({ key: k, titel: TITEL[k]!, wertTitel: wertTitel[k], eineWahl: k === 'zeit', werte: (id) => { const d = nachPfad().get(id); return d ? werteVon(d, k) : []; } })));
   const imOrdner = (d: D) => imPk(d.pfad) === imPk(ordner()) && (!ordner() || d.ordner === ordner() || (unter() && d.ordner.startsWith(`${ordner()}/`)));
   const passt = (d: D, b: Bedingung) => {
     if (!imOrdner(d)) return false;
