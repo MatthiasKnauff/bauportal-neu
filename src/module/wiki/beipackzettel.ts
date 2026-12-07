@@ -28,6 +28,7 @@ export const wikiEintrag: ObjektModell = {
     { name: 'am', titel: 'Festgehalten am', art: 'datum', spalte: true, breite: 110, gruppe: 'Herkunft' },
     // Ordner der Dateien (wie bisher): „Büro/Wiki/<Ordner>“ – beim ersten Öffnen der Dateien aus dem Titel festgelegt, danach fest
     { name: 'ordner', titel: 'Ordner der Dateien', art: 'text', verborgen: true },
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
 };
 
@@ -39,6 +40,7 @@ export const wikiPruefung: ObjektModell = {
   felder: [
     { name: 'eintrag', titel: 'Eintrag', art: 'verweis', ziel: 'wiki_eintrag', pflicht: true, inListe: true, breite: 300 },
     { name: 'fassung', titel: 'Geprüfte Fassung', art: 'text', verborgen: true },
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
     { name: 'von', titel: 'Geprüft von', art: 'verweis', ziel: 'benutzer', inListe: true, breite: 160 },
     { name: 'am', titel: 'Geprüft am', art: 'datum', inListe: true, breite: 110 },
   ],

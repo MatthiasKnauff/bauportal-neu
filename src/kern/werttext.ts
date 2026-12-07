@@ -87,6 +87,7 @@ export const euro = (n: number | null | undefined, leer = '–'): string => (n =
 /** JSON aus einem Textfeld (Listen, Einstellungen in einem Feld): leer oder unlesbar → „sonst“. Einmal hier statt je Datei (Prüfung 07.12.2026). */
 export function jsonAus<T>(roh: unknown, sonst: T): T {
   if (roh === null || roh === undefined || roh === '') return sonst;
+  if (typeof roh === 'object') return roh as T;   // schon gelesen (z. B. jsonb aus der Datenbank)
   try { const x = JSON.parse(String(roh)) as T | null; return x ?? sonst; } catch { return sonst; }
 }
 

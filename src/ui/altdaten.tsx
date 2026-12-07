@@ -47,6 +47,16 @@ export function Altdaten() {
     hinweis(`${l.length - fehler} von ${l.length} Bauzeitenplänen übernommen.`);
     void plaeneHolen();
   };
+  // 5. Datenbank des alten Bauportals (07.12.2026): AVA, Pläne, To-dos … direkt aus der alten Datenbank, nur lesend
+  type Zugang = { host: string; port: number; datenbank: string; benutzer: string; kennwortGesetzt: boolean; bereiche: { id: string; titel: string }[] };
+  const [zugang, zugangNeu] = createResource(() => ruf<Zugang>('/api/altdb/zugang'));
+  const [dbVerbindung, setDbVerbindung] = createSignal(false);
+  const [zahlen, setZahlen] = createSignal<Record<string, number> | null>(null);
+  const [dbLage, setDbLage] = createSignal('');
+  const dbBereit = () => !!(zugang()?.host && zugang()?.benutzer && zugang()?.kennwortGesetzt);
+  const pruefen = async () => { setDbLage('Verbindung wird geprüft …'); try { setZahlen((await ruf<{ je: Record<string, number> }>('/api/altdb/pruefen', {})).je); } catch (e) { fehlerMelden(e); } finally { setDbLage(''); } };
+  const bereich = (b: { id: string; titel: string }) => void vorschauZeigen({ titel: `Aus der alten Datenbank: ${b.titel}`, wartetext: 'Die alte Datenbank wird gelesen und mit dem Bauportal verglichen …', fertig: `${b.titel}: übernommen.` },
+    () => ruf<Vorschau>(`/api/altdb/bereich/${b.id}`, {}));
   const fotosHolen = async () => { try { await ruf('/api/altdaten/fotos-holen', {}); void refetch(); } catch (e) { fehlerMelden(e); } };
   const [lage, setLage] = createSignal('');
   let exportWahl!: HTMLInputElement, fotoWahl!: HTMLInputElement;
@@ -138,6 +148,30 @@ export function Altdaten() {
         <Show when={verbunden()} fallback={<p class="still-text">Mit der Verbindung aus Schritt 1 übernimmt das Bauportal die Benutzer: Name, Rolle, Kennwort und Darstellung.</p>}>
           <p class="still-text">Wer hier noch fehlt, wird angelegt (Rolle wie bisher; gesperrt, wenn dort nicht mehr aktiv). Alle melden sich mit ihrem bisherigen Kennwort an – übernommen wird nur sein Prüfwert, nie das Kennwort selbst; wer hier schon ein Kennwort hat, behält es. Dazu je Person Farbschema, Akzent, Schrift, Größe und Stil – jede:r kann das danach unter „Darstellung“ ändern.</p>
           <div class="reihe"><button class="knopf haupt" onClick={darstellung}>Benutzer übernehmen</button></div>
+        </Show>
+      </div>
+      <div class="update-kasten">
+        <h3>5. Weitere Daten aus der Datenbank</h3>
+        <p class="still-text">AVA, Pläne, To-dos, Wiki, Baukosten, Honorar und Zeiten liest das Bauportal direkt aus der Datenbank des bisherigen Bauportals – mit einem Benutzer, der dort nur lesen darf. Erst die Daten aus Schritt 1 übernehmen (Projekte und Adressen), dann diese. Wiederholbar wie alles hier.</p>
+        <p class="still-text">{dbBereit() ? <>Verbindung: <strong>{zugang()!.host}:{zugang()!.port}</strong>, Datenbank {zugang()!.datenbank}, Benutzer {zugang()!.benutzer}.</> : 'Noch keine Verbindung eingetragen.'}</p>
+        <div class="reihe">
+          <Show when={dbBereit()}><button class="knopf" disabled={!!dbLage()} onClick={() => void pruefen()}>{dbLage() || 'Verbindung prüfen'}</button></Show>
+          <button class="knopf" classList={{ haupt: !dbBereit() }} onClick={() => setDbVerbindung(true)}>{dbBereit() ? 'Verbindung ändern …' : 'Verbindung eintragen …'}</button>
+        </div>
+        <Show when={dbBereit() && zugang()?.bereiche.length}>
+          <ul class="planliste">
+            <For each={zugang()!.bereiche}>{(b) => (
+              <li><span><strong>{b.titel}</strong><Show when={zahlen()}> <span class="still-text">· {zahlen()![b.id] ?? 0} Zeilen in der alten Datenbank</span></Show></span>
+                <button class="knopf klein" onClick={() => bereich(b)}>Übernehmen …</button></li>)}</For>
+          </ul>
+        </Show>
+        <Show when={dbVerbindung()}>
+          <Dialog titel="Verbindung zur alten Datenbank" onAbbrechen={() => setDbVerbindung(false)} knoepfe={<button class="knopf" onClick={() => setDbVerbindung(false)}>Abbrechen</button>}>
+            <Formular knopf="Speichern" pfad="/api/altdb/zugang" vorgaben={{ host: zugang()?.host ?? '', port: String(zugang()?.port ?? 5432), datenbank: zugang()?.datenbank ?? 'bautagebuch', benutzer: zugang()?.benutzer ?? '' }}
+              text={`Nur lesen: Im alten Stack einen Benutzer anlegen, der nur SELECT darf, und den Port der Datenbank im LAN freigeben. Das Kennwort wird verschlüsselt gespeichert. ${zugang()?.kennwortGesetzt ? 'Es ist schon eines hinterlegt – leer lassen, um es zu behalten.' : ''}`}
+              felder={[{ name: 'host', titel: 'Rechner (z. B. 192.168.233.22)' }, { name: 'port', titel: 'Port (z. B. 5433)' }, { name: 'datenbank', titel: 'Datenbank (bisher: bautagebuch)' }, { name: 'benutzer', titel: 'Benutzer (nur lesen)', auto: 'username' }, { name: 'kennwort', titel: 'Kennwort', typ: 'password', auto: 'current-password' }]}
+              onFertig={() => { setDbVerbindung(false); hinweis('Verbindung gespeichert.'); void zugangNeu.refetch(); }} />
+          </Dialog>
         </Show>
       </div>
       </Kartenrahmen>

@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import type { Modulregister } from '../kern/modul';
 import type { Befehl } from '../kern/befehl';
-import type { Werte } from '../kern/modell';
+import { pruefeFeld, type Werte } from '../kern/modell';
 import { spalte, tabelle, type Db } from './db';
 import { Ablehnung, vorgangAusfuehren, ALLES_GESEHEN } from './protokoll';
 
@@ -70,10 +70,16 @@ export function abgleicher(c: PoolClient, register: Modulregister, ziel: Werte, 
       const stand = alt._stand as Record<string, { herkunft?: string }>;
       const aendern: Werte = {};
       let behalten = false;
-      for (const [k, w] of Object.entries(werte)) {
+      for (const [k, roh] of Object.entries(werte)) {
+        const f = m.felder.find((x) => x.name === k);
+        if (!f) continue;
+        // verglichen wird in der gespeicherten Form (Stichwörter vereinheitlicht, Leerraum, Kennungen klein …) – sonst gälte
+        // bei jeder Wiederholung als geändert, was nur anders geschrieben ist. Ungültiges bleibt roh und scheitert beim Ausführen.
+        let w = roh;
+        try { w = pruefeFeld(f, roh); } catch { /* Meldung kommt beim Ausführen des Befehls */ }
         const jetzt = alt[k] ?? null;
         const gleich = jetzt === w || (jetzt === '' && w === null) || (typeof w === 'number' && jetzt !== null && Number(jetzt) === w);
-        if (gleich || !m.felder.some((f) => f.name === k)) continue;
+        if (gleich) continue;
         // Von Hand eingetragen (keine überschreibbare Marke) und nicht leer: bleibt, auch wenn die Quelle jetzt anderes sagt.
         if (!ueberschreibbar.includes(stand[k]?.herkunft ?? '') && jetzt !== '' && jetzt !== null) behalten = true; else aendern[k] = w;
       }

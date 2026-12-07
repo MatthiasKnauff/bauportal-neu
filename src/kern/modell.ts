@@ -177,7 +177,7 @@ export function leerwert(f: Feld): Wert {
   return '';
 }
 
-function pruefeFeld(f: Feld, roh: unknown): Wert {
+export function pruefeFeld(f: Feld, roh: unknown): Wert {
   if (f.erbt && (roh === null || roh === undefined || roh === '')) return null;   // zurück auf den geerbten Wert
   switch (f.art) {
     case 'zahl': {

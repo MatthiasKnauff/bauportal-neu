@@ -67,6 +67,9 @@ import { m365BenutzerRouten } from './m365benutzer';
 import { dokumentRouten } from './dokument';
 import { aufbauRouten, type Langsam } from './aufbau';
 import { altdatenRouten } from './altdaten';
+import { altdbRouten } from './altdb';
+import './altava';
+import './altbuero';
 import { handbuchRouten } from './handbuch';
 import { versandRouten } from './versand';
 import { abmeldenRouten } from './abmelden';
@@ -399,6 +402,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   handbuchRouten(app, { db, register, version: e.version, routen, nurAngemeldet });
   prueferRouten(app, { db, register, routen, version: e.version, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
   altdatenRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
+  altdbRouten(app, { db, register, nurAngemeldet });
   updateRouten(app, { db, register, version: e.version, umgebung: e.umgebung, nurAngemeldet });
   sicherungRouten(app, { db, umgebung: e.umgebung, nurAngemeldet });
   onedriveRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet });

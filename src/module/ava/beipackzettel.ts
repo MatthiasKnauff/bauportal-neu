@@ -318,6 +318,7 @@ export const nachtrag: ObjektModell = {
     { name: 'frist_pruefung', spalte: true, titel: 'Frist Prüfung', art: 'datum', kartenBreite: 2, gruppe: 'Fristen' },
     { name: 'frist_bauherr', spalte: true, titel: 'Frist Entscheidung Bauherr:in', art: 'datum', kartenBreite: 2, gruppe: 'Fristen' },
     { name: 'erinnern', titel: 'Erinnert wird', art: 'verweis', ziel: 'benutzer', verborgen: true },
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
 };
 

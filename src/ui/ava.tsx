@@ -755,6 +755,7 @@ const NV_STAND: Record<NvStand, string> = { laufend: 'laufend', frist: 'Frist vo
 const [nvAlle, setNvAlle] = createSignal(holen<boolean>('nv:alle', false));
 const [nvStand, setNvStand] = createSignal<NvStand>(holen<NvStand>('nv:stand', 'laufend'));
 const [nvZu, setNvZu] = createSignal<Set<string>>(new Set(holen<string[]>('nv:zu', [])));
+const [nvOhneAbsage, setNvOhneAbsage] = createSignal(holen<boolean>('nv:ohneabsage', false));
 export function Nachverfolgen(_p: Mitte): JSX.Element {
   const [nurFaellig, setNurFaellig] = createSignal(false), [such, setSuch] = createSignal('');
   const meine = createMemo(() => new Set(lebende('projekt_mitglied').filter((m) => m.werte.benutzer === ich().id).map((m) => String(m.werte.projekt))));
@@ -787,6 +788,7 @@ export function Nachverfolgen(_p: Mitte): JSX.Element {
           <For each={Object.keys(NV_STAND) as NvStand[]}>{(s) => <button type="button" role="radio" aria-checked={nvStand() === s} classList={{ aktiv: nvStand() === s }} onClick={() => { setNvStand(s); merken('nv:stand', s); }}>
             {NV_STAND[s]} {lvs().filter((x) => s === 'alle' || x.stand === s).length}</button>}</For></div>
         <label class="vr-nur"><input type="checkbox" checked={nurFaellig()} onChange={(e) => setNurFaellig(e.currentTarget.checked)} /> nur fällige Anrufe</label>
+        <label class="vr-nur"><input type="checkbox" checked={nvOhneAbsage()} onChange={(e) => { setNvOhneAbsage(e.currentTarget.checked); merken('nv:ohneabsage', e.currentTarget.checked); }} /> ohne Absagen</label>
         <input type="search" class="nv-such" placeholder="Firma, LV, Gewerk …" aria-label="Suchen" value={such()} onInput={(e) => setSuch(e.currentTarget.value)} />
       </div>
       <div class="vr-zahlen">
@@ -806,7 +808,7 @@ export function Nachverfolgen(_p: Mitte): JSX.Element {
               <span class="still-text">{[x.z.abgegeben && `${x.z.abgegeben} abgegeben`, x.z.will_abgeben && `${x.z.will_abgeben} will abgeben`, x.z.gibt_nicht_ab && `${x.z.gibt_nicht_ab} gibt nicht ab`, x.z.offen && `${x.z.offen} offen`].filter(Boolean).join(' · ')}</span>
               <Show when={x.stand !== 'laufend'}><button type="button" class="knopf klein" onClick={() => zeigen(x.l, 'preisspiegel')}>→ Preisspiegel</button></Show>
             </div>
-            <Show when={offen()}><BieterTabelle speicher="bp_spalten_nachverfolgen3" bieter={nurFaellig() ? x.b.filter((a) => nachfassenFaellig(a, heute())) : x.b} onErinnern={(a) => versandOeffnen(x.l, 'erinnerung', [a])} /></Show>
+            <Show when={offen()}><BieterTabelle speicher="bp_spalten_nachverfolgen3" bieter={x.b.filter((a) => (!nurFaellig() || nachfassenFaellig(a, heute())) && (!nvOhneAbsage() || ruecklaufVon(a) !== 'gibt_nicht_ab'))} onErinnern={(a) => versandOeffnen(x.l, 'erinnerung', [a])} /></Show>
           </section>; }}</For>
       </Show>
       <p class="still-text klein-text">Dieselben Daten wie im Versand – nur über alle LVs. Klick auf ein LV öffnet seinen Versand.</p>

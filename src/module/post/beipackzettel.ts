@@ -158,6 +158,7 @@ export const aufgabe: ObjektModell = {
     { name: 'zurueckgelegt', titel: 'Zurück bei den Vorschlägen', art: 'ja_nein', verborgen: true },
     // aus dem Partnerportal (Nachricht oder Datei über einen Link): die Partner:in sieht dort, was sie geschickt hat
     { name: 'partner', titel: 'Aus dem Partnerportal', art: 'verweis', ziel: 'freigabe', verborgen: true },
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
 };
 
