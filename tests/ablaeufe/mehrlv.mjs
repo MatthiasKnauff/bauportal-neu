@@ -55,6 +55,7 @@ ok(mail.length === 1, `eine Mail für die Firma in beiden LVs (${mail.length})`)
 const m = mail[0]?.werte ?? {};
 ok(String(m.anhaenge).includes(`x83|${l1.id}`) && String(m.anhaenge).includes(`x83|${l2.id}`), 'mit beiden LVs im Anhang');
 ok([`LV ${name(l1)} und LV ${name(l2)}`, `LV ${name(l2)} und LV ${name(l1)}`].some((t) => m.text?.includes(t)) && /10\.12\.2026 \(LV /.test(m.text) && /14\.12\.2026 \(LV /.test(m.text) && !/\{/.test(m.text), 'Text: beide LVs, Abgabe je LV, keine Platzhalter übrig');
+ok(!/\{/.test(String(m.betreff)) && String(m.betreff).includes(`LV ${name(l1)}`) && String(m.betreff).includes(`LV ${name(l2)}`), 'Betreff ohne {lv} – mit beiden LVs: ' + m.betreff);
 ok(S.angebot.filter((x) => !x.geloescht && x.werte.bieter === beide && [l1.id, l2.id].includes(x.werte.lv)).every((x) => x.werte.angeschrieben), 'angeschrieben je LV');
 // Kopie an mich: E-Mail in Verwaltung → Benutzer
 const ich = S.benutzer.find((x) => x.werte.anmeldename === 'mk');

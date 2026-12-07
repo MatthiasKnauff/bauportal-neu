@@ -218,12 +218,12 @@ function MailDialog(p: { a: MailAuftrag; onZu: () => void }) {
     const fuellen = (t: string, k?: Zeile) => Object.entries(k ? a.platzhalter?.(k.id) ?? {} : {}).reduce((x, [n, w]) => x.replaceAll(`{${n}}`, w), t.replaceAll('{anrede}', k ? anrede(k) : 'Sehr geehrte Damen und Herren,').replaceAll('{firma}', k ? String(k.werte.name ?? '') : ''));
     const namen = [...mit().map((k) => String(k.werte.name ?? '')), ...freie()];
     const erste = mit()[0], pf = vonMir() ? meinPostfach()!.id : null;
-    ausfuehrenMehrere([...mit().map((k) => ({ objekt: 'nachricht', art: 'anlegen' as const, objektId: neueKennung(), werte: { an: adresse(k), kontakt: k.id, betreff: betreff().trim(), postfach: pf,
+    ausfuehrenMehrere([...mit().map((k) => ({ objekt: 'nachricht', art: 'anlegen' as const, objektId: neueKennung(), werte: { an: adresse(k), kontakt: k.id, betreff: fuellen(betreff().trim(), k), postfach: pf,
       text: fuellen(text(), k), art: 'mitteilung', stand: 'wartet', projekt: a.projekt ?? null, quelle: a.quelle?.(k.id) ?? `kontakt|${k.id}`, anhaenge: anhaengeFuer(k) } })),
-    ...freie().map((x) => ({ objekt: 'nachricht', art: 'anlegen' as const, objektId: neueKennung(), werte: { an: x, kontakt: null, betreff: betreff().trim(), postfach: pf,
+    ...freie().map((x) => ({ objekt: 'nachricht', art: 'anlegen' as const, objektId: neueKennung(), werte: { an: x, kontakt: null, betreff: fuellen(betreff().trim()), postfach: pf,
       text: fuellen(text()), art: 'mitteilung', stand: 'wartet', projekt: a.projekt ?? null, quelle: `adresse|${x}`, anhaenge: [...(a.anhaenge ?? []), ...dateien()].map((y) => anhangText(y.anhang)).join('\n') || null } })),
     // Kopie an mich (wie bisher): eine Mail wie die erste, ohne Anhänge
-    ...(kopie() && namen.length && meineMail().includes('@') ? [{ objekt: 'nachricht', art: 'anlegen' as const, objektId: neueKennung(), werte: { an: meineMail(), betreff: `Kopie: ${betreff().trim()}`, postfach: pf,
+    ...(kopie() && namen.length && meineMail().includes('@') ? [{ objekt: 'nachricht', art: 'anlegen' as const, objektId: neueKennung(), werte: { an: meineMail(), betreff: `Kopie: ${fuellen(betreff().trim(), erste)}`, postfach: pf,
       text: `Kopie der Mail an ${namen.length} ${namen.length === 1 ? 'Empfänger:in' : 'Empfänger:innen'} (${namen.join(', ')}):\n\n${fuellen(text(), erste)}`, art: 'mitteilung', stand: 'wartet', projekt: a.projekt ?? null, quelle: 'kopie' } }] : []),
     ...(a.merken && merk() && (betreff() !== (a.betreff ?? '') || text() !== (a.text ?? '')) ? a.merken.tun(betreff(), text()) : []),
     ...(a.dazu?.(mit().map((k) => k.id)) ?? [])], `${a.titel}: ${anzahl()} Mails`);
