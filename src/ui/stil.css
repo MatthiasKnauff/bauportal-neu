@@ -2040,12 +2040,15 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .kb-pos { display: grid; grid-template-columns: auto minmax(calc(70 * var(--px)), auto) minmax(0, 1fr) calc(40 * var(--px)) calc(70 * var(--px)); gap: calc(6 * var(--px)); align-items: start;
   padding: calc(5 * var(--px)) calc(6 * var(--px)) calc(5 * var(--px)) calc(var(--tiefe, 0) * 32 * var(--px) + 4 * var(--px)); border-bottom: 1px solid var(--rand); cursor: pointer; font-size: calc(13 * var(--px)); }
 .kb-pos:hover { background: var(--still-hell); } .kb-pos.an { background: var(--akzent-hell); }
+/* Tabellenkopf über dem Baum (wie bisher OZ · Kurztext · EH · EP), bleibt beim Rollen stehen */
+.kb-spalten { position: sticky; top: 0; z-index: 1; background: var(--flaeche); cursor: default; font-size: calc(12 * var(--px)); color: var(--text-still); font-weight: 600; } .kb-spalten:hover { background: var(--flaeche); }
 .kb-oz { color: var(--text-still); font-variant-numeric: tabular-nums; } .kb-text { display: flex; flex-direction: column; min-width: 0; } .kb-text small { color: var(--text-still); }
 .kb-eh { color: var(--text-still); } .kb-ep { text-align: right; font-variant-numeric: tabular-nums; } .kb-mehr { margin: calc(6 * var(--px)) 0 calc(6 * var(--px)) calc(30 * var(--px)); }
 .kq-liste { flex: 1; min-height: 0; overflow: auto; padding: calc(4 * var(--px)) 0; }
 .kq-zeile { display: flex; align-items: center; gap: calc(5 * var(--px)); padding: calc(4 * var(--px)) calc(6 * var(--px)); border-bottom: 1px solid var(--rand); font-size: calc(13 * var(--px)); cursor: pointer; }
 .kq-zeile:hover { background: var(--still-hell); } .kq-zeile.an { background: var(--akzent-hell); }
 .kq-zeile.titel { font-weight: 600; }
+.kq-spalten { display: flex; align-items: center; gap: calc(5 * var(--px)); padding: calc(4 * var(--px)) calc(6 * var(--px)) calc(4 * var(--px)) calc(26 * var(--px)); border-bottom: 1px solid var(--rand); position: sticky; top: 0; z-index: 1; background: var(--flaeche); cursor: default; font-size: calc(12 * var(--px)); font-weight: 600; color: var(--text-still); } .kq-spalten:hover { background: var(--flaeche); }
 .kq-oz { flex: none; color: var(--text-still); font-variant-numeric: tabular-nums; }
 .kq-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .kq-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -58,6 +58,7 @@ await a.keyboard.press('Control+z'); await a.waitForTimeout(400);
 await kq.locator('.auswahlliste-knopf').first().click(); await a.getByRole('option', { name: /Eigene Positionen/ }).click();
 ok(await kq.getByRole('searchbox').count() === 1 && await kq.locator('.katalogbaum').count() === 1 && /Gliederung/.test(await kq.locator('.kb-kopf').first().innerText()), 'Katalog als Baum (wie bisher): Gliederung, Suchfeld');
 ok(JSON.stringify(await kq.getByRole('radiogroup', { name: 'Neubau oder Altbau' }).getByRole('radio').allInnerTexts()) === '["Alle","Neubau","Altbau"]', 'Alle · Neubau · Altbau');
+ok(/OZ\s*Kurztext\s*EH\s*EP/.test(await kq.locator('.kb-spalten').innerText()) && /überall/.test(await kq.locator('.kb-kopf').nth(1).innerText()), 'Tabellenkopf OZ · Kurztext · EH · EP und „Suchen in: überall“ wie bisher');
 { const gw = kq.locator('.kb-gewerk'); ok(await gw.count() === 1, 'ein Gewerk (Putz)');
   if (await gw.count()) { await gw.first().click(); await kq.locator('.kb-pos input').first().waitFor({ timeout: 8000 });
     const pfeil = await gw.first().locator('.klappe').boundingBox(), haken = await kq.locator('.kb-pos input').first().boundingBox();

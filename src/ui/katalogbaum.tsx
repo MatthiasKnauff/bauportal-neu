@@ -42,6 +42,8 @@ export function KatalogBaum(p: { katalog: string; auswahl: Auswahl; reihe: () =>
   const [auf, setAuf] = createSignal(new Set(g.auf ?? []));
   const [oft, setOft] = createSignal<Record<string, number>>(g.oft ?? {});
   const [bau, setBau] = createSignal(g.bau ?? '');
+  // wo gesucht wird (wie bisher): überall im Katalog oder nur in einem Gewerk
+  const [wo, setWo] = createSignal('');
   const [suche, setSuche] = createSignal(''), [treffer, setTreffer] = createSignal<Katalogzeile[] | null>(null), [gesamt, setGesamt] = createSignal(0);
   const [inhalt, setInhalt] = createSignal<Record<string, { zeilen: Katalogzeile[]; gesamt: number } | 'laedt'>>({});
   const merke = () => merken(merker, { auf: [...auf()].slice(-40), oft: oft(), bau: bau() });
@@ -79,7 +81,8 @@ export function KatalogBaum(p: { katalog: string; auswahl: Auswahl; reihe: () =>
     setSuche(t);
     if (!t.trim()) { setTreffer(null); return; }
     try {
-      const r = await holen<{ gesamt: number; zeilen: Katalogzeile[] }>(anfrage({ pfad: JSON.stringify([p.katalog]), suche: t, von: '0', anzahl: String(SEITE) }));
+      const ast = gewerke().find((a) => schluessel(a.pfad) === wo());
+      const r = await holen<{ gesamt: number; zeilen: Katalogzeile[] }>(anfrage({ pfad: JSON.stringify(ast ? ast.pfad : [p.katalog]), suche: t, von: '0', anzahl: String(SEITE) }));
       p.onGeladen(r.zeilen); setTreffer(r.zeilen); setGesamt(r.gesamt);
     } catch { hinweis('Der Katalog ließ sich nicht durchsuchen – keine Verbindung zum Server?', { art: 'fehler' }); }
   };
@@ -105,6 +108,8 @@ export function KatalogBaum(p: { katalog: string; auswahl: Auswahl; reihe: () =>
       <div class="kb-kopf">
         <input type="search" class="kq-suche" placeholder="Suchen – z. B. Kalksandstein 17,5 (Enter)" aria-label={`${p.katalog} durchsuchen`} value={suche()}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void suchen(e.currentTarget.value); } }} onInput={(e) => { if (!e.currentTarget.value) void suchen(''); }} />
+        <Auswahlliste titel="Suchen in" wert={wo()} optionen={[{ wert: '', titel: 'überall' }, ...gewerke().map((a) => ({ wert: schluessel(a.pfad), titel: `nur ${titelVon(a)}` }))]}
+          onWert={(w) => { setWo(w); if (suche()) void suchen(suche()); }} />
         <div class="auswahl segment klein" role="radiogroup" aria-label="Neubau oder Altbau">
           <For each={[['', 'Alle'], ['neubau', 'Neubau'], ['altbau', 'Altbau']] as const}>{([w, t]) =>
             <button type="button" role="radio" aria-checked={bau() === w} classList={{ aktiv: bau() === w }} onClick={() => { setBau(w); merke(); }}>{t}</button>}</For>
@@ -118,6 +123,8 @@ export function KatalogBaum(p: { katalog: string; auswahl: Auswahl; reihe: () =>
         </div>
       </Show>
       <div class="kb-liste" role="list" aria-label={`Katalog ${p.katalog}`} ref={liste}>
+        {/* Tabellenkopf wie bisher */}
+        <div class="kb-pos kb-spalten" aria-hidden="true" style={{ '--tiefe': treffer() ? 0 : 1 }}><span /><span>OZ</span><span>Kurztext</span><span>EH</span><span class="kb-ep">EP</span></div>
         <Show when={treffer()} fallback={
           <For each={bereiche()}>{(b) => <>
             <Show when={bereiche().length > 1}><div class="kb-bereich">{b}</div></Show>
