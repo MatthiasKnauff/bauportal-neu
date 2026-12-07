@@ -56,5 +56,15 @@ if (await knopf.count()) { await knopf.click();
   const f = (await S()).freigabe.find((x) => x.werte.name === 'Karl Mitbauherr');
   ok(f && f.werte.inhalt === 'vergabe' && f.werte.ziel === lv && /Estricharbeiten/.test(f.werte.stand), 'neuer Link: Vergabevorschlag dieses LV');
   await a.getByRole('button', { name: 'Schließen' }).click(); }
+// Sicherheiten und Gewährleistung (08.12.2026): Abnahme eingetragen → Erinnerung zur Begehung drei Monate vor Ende der Verjährung;
+// Bürgschaft eingegangen → Erinnerung zur Rückgabe, fällt weg, sobald sie zurück ist
+{ const r1 = await bef('lv', 'aendern', lv, { abnahme: '2026-06-15', gewaehrleistung_jahre: 5, ma_form: 'buergschaft', ma_eingang: '2026-07-01' });
+  ok(r1.ok(), 'Abnahme und Bürgschaft am LV eintragen ' + (r1.ok() ? '' : await r1.text()));
+  const q = async (was) => (await S()).nachricht.filter((x) => !x.geloescht && x.werte.quelle === `lv|${lv}|${was}` && x.werte.stand === 'wartet');
+  const bg = await q('begehung'), ma = await q('ma');
+  ok(bg.length >= 1 && bg[0].werte.faellig === '2031-03-15' && /Gewährleistung endet am 15\.06\.2031/.test(bg[0].werte.betreff), 'Erinnerung „Gewährleistung endet“ drei Monate vorher');
+  ok(ma.length >= 1 && ma[0].werte.faellig === '2031-06-15' && (await q('ve')).length === 0, 'Erinnerung „Bürgschaft Mängelansprüche zurückgeben“ zum Ende der Verjährung');
+  await bef('lv', 'aendern', lv, { ma_rueckgabe: '2031-06-20' });
+  ok((await q('ma')).length === 0 && (await q('begehung')).length === bg.length, 'Bürgschaft zurück: die Erinnerung fällt weg, die Begehung bleibt'); }
 ok(fehler.length === 0, 'keine Fehler auf den Seiten ' + fehler.join(' | '));
 await br.close();

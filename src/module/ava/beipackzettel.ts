@@ -181,27 +181,6 @@ export const bieterfrage: ObjektModell = {
   ],
 };
 
-// Bürgschaft (Ablauf Abrechnung, 07.12.2026): Sicherheit einer Firma als Urkunde – Eingang, Rückgabe fällig, zurückgegeben am.
-// Die Bedingungen (Vertragserfüllung, Mängelansprüche in %) stehen am LV; hier liegt, was tatsächlich da ist.
-export const buergschaft: ObjektModell = {
-  name: 'buergschaft', titel: 'Bürgschaft', titelMehrzahl: 'Bürgschaften', anzeigeFeld: 'buerge', sortierFeld: 'rueckgabe_faellig',
-  projektFeld: 'projekt', rechte,
-  felder: [
-    { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true, verborgen: true },
-    { name: 'lv', titel: 'LV / Auftrag', art: 'verweis', ziel: 'lv', gleich: ['projekt'], inListe: true, breite: 200, gruppe: 'Bürgschaft' },
-    { name: 'art', titel: 'Art', art: 'auswahl', inListe: true, breite: 170, gruppe: 'Bürgschaft', optionen: [{ wert: 'vertragserfuellung', titel: 'Vertragserfüllung' }, { wert: 'maengel', titel: 'Mängelansprüche (Gewährleistung)' }, { wert: 'vorauszahlung', titel: 'Vorauszahlung' }] },
-    { name: 'buerge', titel: 'Bürge (Bank, Versicherung)', art: 'text', pflicht: true, vorschlagen: true, inListe: true, breite: 200, gruppe: 'Bürgschaft' },
-    { name: 'nummer', titel: 'Nummer der Urkunde', art: 'text', kartenBreite: 3, gruppe: 'Bürgschaft' },
-    { name: 'betrag', titel: 'Betrag in €', art: 'zahl', inListe: true, breite: 110, kartenBreite: 3, gruppe: 'Bürgschaft' },
-    { name: 'eingang', titel: 'Urkunde eingegangen am', art: 'datum', inListe: true, breite: 110, kartenBreite: 2, gruppe: 'Verlauf' },
-    { name: 'gueltig_bis', titel: 'befristet bis (leer: unbefristet)', art: 'datum', kartenBreite: 2, gruppe: 'Verlauf' },
-    { name: 'rueckgabe_faellig', titel: 'Rückgabe fällig am', art: 'datum', inListe: true, breite: 120, kartenBreite: 2, gruppe: 'Verlauf' },
-    { name: 'zurueck_am', titel: 'zurückgegeben am', art: 'datum', inListe: true, breite: 120, kartenBreite: 2, gruppe: 'Verlauf' },
-    { name: 'verwahrt', titel: 'Urkunde liegt bei', art: 'text', vorschlagen: true, kartenBreite: 4, gruppe: 'Verlauf' },
-    { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Verlauf' },
-  ],
-};
-
 // Telefonnotiz zu einer Bieter:in (wie bisher höchstens 10 je Firma): wann, wer, was – „📞 angerufen“ legt eine mit jetzt an
 export const telefonnotiz: ObjektModell = {
   name: 'telefonnotiz', titel: 'Telefonnotiz', titelMehrzahl: 'Telefonnotizen', anzeigeFeld: 'text', sortierFeld: 'zeit',
@@ -548,7 +527,7 @@ export const ava: Beipackzettel = {
   version: '0.1.0',
   beschreibung: 'Leistungsverzeichnisse je Projekt, Angebote mit Preisspiegel und Vergabe, Rechnungen je Auftrag.',
   braucht: ['projekte', 'adressen', 'kataloge'],
-  objekte: [lv, lvPosition, tuerliste, tuer, angebot, angebotPreis, telefonnotiz, nachtrag, aufmass, rechnungsmenge, rechnung, rechnungszeile, rechnungNotiz, besprechung, bauvertrag, buergschaft, bieterfrage],
+  objekte: [lv, lvPosition, tuerliste, tuer, angebot, angebotPreis, telefonnotiz, nachtrag, aufmass, rechnungsmenge, rechnung, rechnungszeile, rechnungNotiz, besprechung, bauvertrag, bieterfrage],
   // Ausschreibungsdaten in drei Ebenen (wie bisher): am Projekt für alle seine LVs, im Büro als Vorgabe – das LV erbt (kern/erben.ts)
   ergaenzt: [
     // nur unter „Ausschreibungsdaten“ in der Ausschreibung – nicht noch einmal in den Projektdaten
@@ -843,8 +822,6 @@ export const ava: Beipackzettel = {
       hilfe: 'Bauvertrag je Auftrag – anlegen an der Karte des beauftragten Angebots. Er entsteht einmal aus Auftrag und Protokoll der Angebotsbesprechung (alle Regelungen ausgeschrieben) und lässt sich danach ändern. Drucken als PDF zum Unterschreiben.' },
     { id: 'bieterfragen', titel: 'Bieterfragen', abschnitt: 'Vergabe', zeichen: 'telefon', objekt: 'bieterfrage', baum: ['lv'], brauchtProjekt: true,
       hilfe: 'Fragen der Firmen zur Ausschreibung und die Antworten des Büros. Beantwortete Fragen gehen über Versand → „Bieterfragen beantworten“ an alle angeschriebenen Bieter:innen – ohne zu nennen, wer gefragt hat.' },
-    { id: 'buergschaften', titel: 'Bürgschaften', abschnitt: 'Prüfung und Abrechnung', zeichen: 'vertrag', objekt: 'buergschaft', baum: ['lv'], brauchtProjekt: true,
-      hilfe: 'Die Bürgschaften der Firmen als Urkunden: Art, Bürge, Betrag, wann eingegangen, wann die Rückgabe fällig ist und wann zurückgegeben. Die Bedingungen der Sicherheit (Prozent, Form) stehen in den Vertragsbedingungen des LV.' },
     { id: 'nachtraege', imMenue: false, titel: 'Nachträge', abschnitt: 'Prüfung und Abrechnung', zeichen: 'nachtrag', objekt: 'nachtrag', baum: ['lv', 'stand'], brauchtProjekt: true },
   ],
 };

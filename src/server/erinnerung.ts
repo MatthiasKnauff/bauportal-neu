@@ -7,6 +7,7 @@ import type { Befehl } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
 import { erinnerungFuer } from '../module/bautagebuch/erinnerung';
 import { NT_FRISTEN, nachtragsErinnerung } from '../module/ava/nachtragsablauf';
+import { SICHERHEITS_ERINNERUNGEN, SICHERHEITS_FELDER, sicherheitsErinnerung } from '../module/ava/rechnung';
 import { regelAnmelden } from './protokoll';
 import { VORORT_AB_WERK } from '../module/zeiten/beipackzettel';
 import { aufgabeErinnerung, aufgabeFuer, aufgabeMitteilung } from '../module/post/aufgabe';
@@ -37,6 +38,22 @@ export function erinnerungsregelnAnmelden(): void {
         const soll = an.length && b.art !== 'loeschen' ? nachtragsErinnerung(e, f.feld, nummerUndName(pr), nummerUndName(lv)) : null;
         aus.push(...await abgleichen(c, b, `nachtrag|${b.objektId}|${f.feld}`, soll, an, b.art === 'anlegen' || f.feld in (werte ?? {}) || 'erinnern' in (werte ?? {}), e.projekt ?? null));
       }
+      return aus;
+    },
+  });
+  // Sicherheiten und Gewährleistung am Auftrag (08.12.2026): Begehung drei Monate vor Ende der Verjährung, Bürgschaften zurückgeben –
+  // an die Person, die Abnahme oder Bürgschaft eingetragen hat. Form und Jahre erbt das LV von Projekt und Büro (kern/erben.ts).
+  regelAnmelden('lv', 'sicherheiten', {
+    async nach(c, b, vorher, werte) {
+      if (b.art !== 'loeschen' && !SICHERHEITS_FELDER.some((f) => f in (werte ?? {}))) return [];
+      const e = { ...(vorher as Werte | undefined), ...werte } as Werte, aus: Befehl[] = [];
+      const z = e.projekt ? (await c.query(`select p.nummer, p.name, ${['ve_form', 'ma_form', 'gewaehrleistung_jahre'].map((f) => `coalesce(nullif(p.lv_${f}::text, ''), nullif(b.lv_${f}::text, '')) as ${f}`).join(', ')}
+        from o_projekt p left join o_buero b on true where p.id = $1 limit 1`, [e.projekt])).rows[0] : undefined;
+      for (const f of ['ve_form', 'ma_form', 'gewaehrleistung_jahre']) if (e[f] == null || e[f] === '') e[f] = z?.[f] ?? null;
+      const ich = String((await c.query('select bp_ich() as ich')).rows[0].ich ?? '') || null;
+      const an = b.art === 'loeschen' ? [] : await empfaenger(c, ich, e.projekt);
+      for (const was of SICHERHEITS_ERINNERUNGEN)
+        aus.push(...await abgleichen(c, b, `lv|${b.objektId}|${was}`, an.length ? sicherheitsErinnerung(was, e, nummerUndName(z)) : null, an, true, e.projekt ?? null));
       return aus;
     },
   });
