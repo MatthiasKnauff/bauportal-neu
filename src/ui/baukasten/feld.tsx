@@ -213,7 +213,8 @@ export function FeldEingabe(p: {
         </Match>
         <Match when={p.feld.art === 'mehrfach'}>
           <div class="auswahl" classList={{ klein: !!p.knoepfeKlein }} role="group" id={id} aria-label={p.feld.titel}>
-            <For each={mehrfachOptionen(p.feld, text())}>{(o) => {
+            {/* nichts zur Wahl (z. B. noch keine Projektteams, 07.12.2026): sagen, statt nur die Überschrift zu zeigen */}
+            <For each={mehrfachOptionen(p.feld, text())} fallback={<span class="still-text klein-text">Noch keine {p.feld.ziel ? modell(p.feld.ziel).titelMehrzahl : 'Werte'} angelegt.</span>}>{(o) => {
               const an = () => text().split(',').includes(o.wert);
               return <button type="button" role="checkbox" aria-checked={an()} classList={{ aktiv: an() }} disabled={p.gesperrt}
                 onClick={() => p.onWert(mehrfachOptionen(p.feld, text()).filter((x) => (x.wert === o.wert) !== text().split(',').includes(x.wert)).map((x) => x.wert).join(','))}>{o.titel}</button>;

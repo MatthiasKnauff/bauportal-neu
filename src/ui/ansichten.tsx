@@ -110,7 +110,7 @@ import { MehrfachHinweis, katalogAusProjekten } from './katalogausprojekten';
 import { DauerGelernt, VorgaengerGelernt } from './dauergelernt';
 import { tabelleEinlesen } from './baukasten/tabelleeinlesen';
 import { GewerkeFirmen } from './gewerke';
-import { springeZu } from './sprung';
+import { appOeffnen, springeZu } from './sprung';
 import { ArbeitszeitFenster, ProjektinfoFenster } from './arbeitszeit';
 import { BerichtDetails, BerichtLinks, Berichtsseite, berichtDetailsDa } from './bautagebuch';
 import { neuerBericht } from '../module/bautagebuch/beipackzettel';
@@ -169,6 +169,7 @@ function Mitglieder(p: { projekt: Zeile }) {
       <legend>Wer arbeitet mit</legend>
       <p class="still-text klein-text">Mitglieder sehen dieses Projekt und alles, was daran hängt – einzeln oder über ein Projektteam.</p>
       <FeldEingabe feld={{ name: 'teams', titel: 'Teams', art: 'mehrfach', ziel: 'projektteam' }} wert={teamsHier()} gesperrt={!darf('projektteam', 'schreiben')} onWert={teamsSetzen} />
+      <Show when={darf('projektteam', 'schreiben')}><p class="still-text klein-text"><button type="button" class="knopf klein still" onClick={() => appOeffnen('verwaltung', 'projektteams')}>Projektteams anlegen und ändern …</button></p></Show>
       <Show when={darf('zutun_projekt', 'schreiben')}>
         <FeldEingabe feld={modell('zutun_projekt').felder.find((f) => f.name === 'stufe')!} wert={String(stufe()?.werte.stufe ?? '')} onWert={stufeSetzen} />
         <p class="still-text klein-text">lauter: was in der Liste steht, kommt mindestens als Meldung · leiser: höchstens in der Liste · aus: nichts aus diesem Projekt (die eigenen To-dos bleiben).</p>
@@ -720,7 +721,7 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
 /** Unter der Karte: was das Modul dort ergänzt, und – für alles, was sich drucken lässt – der Weg zum Ausdruck. */
 export const kartenZusatz = (objekt: string) => (z: Zeile): JSX.Element => <>
   {ANPASSUNG[objekt]?.kartenZusatz?.(z)}
-  <For each={ausdrucke(objekt).filter((a) => !a.verzeichnis)}>{(a) => <div class="karte-fuss"><button class="knopf" onClick={() => druckOeffnen(a.id, z.id)}>⎙ Drucken / PDF{ausdrucke(objekt).filter((a) => !a.verzeichnis).length > 1 ? ` – ${a.titel}` : ''}</button></div>}</For>
+  <For each={ausdrucke(objekt).filter((a) => !a.verzeichnis && !a.ohneKarte)}>{(a) => <div class="karte-fuss"><button class="knopf" onClick={() => druckOeffnen(a.id, z.id)}>⎙ Drucken / PDF{ausdrucke(objekt).filter((a) => !a.verzeichnis && !a.ohneKarte).length > 1 ? ` – ${a.titel}` : ''}</button></div>}</For>
 </>;
 
 /** Alles, was ein Modul der Karte eines Objekts mitgibt – auch für die Karte im eigenen Fenster. */

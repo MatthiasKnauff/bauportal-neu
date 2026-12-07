@@ -543,7 +543,7 @@ export const ava: Beipackzettel = {
   ],
   ausdrucke: [{
     // Kostenkontrolle wie bisher („Drucken“): je LV des Projekts eine Zeile mit Schätzung, bestem Angebot, Auftrag, Nachträgen, Abrechnung
-    id: 'ava.kostenkontrolle', titel: 'Kostenkontrolle', objekt: 'projekt', format: 'quer',
+    id: 'ava.kostenkontrolle', titel: 'Kostenkontrolle', objekt: 'projekt', format: 'quer', ohneKarte: true,
     dateiname: 'Kostenkontrolle {name} {heute}', fuss: '{buero} · Kostenkontrolle vom {heute}', rolle: 'ausschreibung',
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },

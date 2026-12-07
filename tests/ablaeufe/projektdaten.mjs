@@ -17,6 +17,9 @@ ok(await d.locator('details.abschnitt').count() >= 4 && await d.locator('details
 ok(!/[0-9a-f]{8}-[0-9a-f]{4}-/.test(await d.locator('details.abschnitt summary').allInnerTexts().then((l) => l.join(' '))), 'Kopfzeilen zeigen Namen, keine Kennungen');
 const i = (s) => t.toUpperCase().indexOf(s);
 ok(i('BETEILIGTE') >= 0 && i('BETEILIGTE') < i('NOTIZ') && i('NOTIZ') < i('WER ARBEITET MIT'), 'Reihenfolge: Beteiligte · Notiz · Wer arbeitet mit');
+// 07.12.2026: keine Druckknöpfe (Kostenkontrolle, Grundstückskarte) an der Projektkarte; Teams wählbar oder Hinweis, dazu der Weg zu den Projektteams
+ok(!/Drucken \/ PDF/.test(t), 'keine Druckknöpfe an der Projektkarte');
+ok(/Noch keine Projektteams angelegt|Teams/.test(t) && await d.getByRole('button', { name: 'Projektteams anlegen und ändern …' }).count() === 1, 'Teams: Auswahl bzw. Hinweis und „Projektteams anlegen und ändern …“');
 await d.getByRole('button', { name: 'Abbrechen' }).click();
 await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Verwaltung$/ }) }).click(); await a.waitForTimeout(600);
 await a.getByText('Ablage & Server', { exact: true }).first().click(); await a.waitForTimeout(800);

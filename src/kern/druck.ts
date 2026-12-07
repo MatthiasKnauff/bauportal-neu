@@ -142,6 +142,8 @@ export interface Ausdruck {
   /** Verzeichnis statt eines einzelnen Eintrags: gedruckt werden viele Einträge (die gefilterte Liste oder die Auswahl).
    *  Platzhalter dann: {anzahl}, {filter}, {datum}, {buero}. */
   verzeichnis?: boolean;
+  /** kein Knopf „Drucken / PDF“ unter der Karte des Objekts – gedruckt wird aus der eigenen App (z. B. Kostenkontrolle, Grundstückskarte am Projekt, 07.12.2026) */
+  ohneKarte?: boolean;
   /** Hoch- oder Querformat ab Werk (einstellbar: Stelle „seite.format“). */
   format?: Format;
   /** Weitere Vorlagen zur Wahl (Stelle „seite.vorlage“); ab Werk gilt die des Ausdrucks selbst (bloecke, fuss, stil, rand) mit dem Namen vorlageTitel. */
