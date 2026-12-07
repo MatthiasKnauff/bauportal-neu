@@ -25,7 +25,9 @@ import { endungVon } from '../kern/ablageordner';
 import { istKennung } from '../kern/modell';
 
 const INTERN = (process.env.OFFICE_INTERN_URL ?? '').replace(/\/$/, '');
-const PFAD = '/office';
+/** Pfad, unter dem Collabora läuft (sein Schlüssel schützt ihn – nicht unser Anmelde-Cookie) */
+export const OFFICE_PFAD = '/office';
+const PFAD = OFFICE_PFAD;
 const WOPI = `${(process.env.OFFICE_WOPI_URL ?? 'http://app:8000').replace(/\/$/, '')}/wopi/files/`;
 const DAUER = 10 * 3600;   // Sekunden, die ein Schlüssel gilt (ein Arbeitstag)
 const GRENZE = 300 * 1024 * 1024;

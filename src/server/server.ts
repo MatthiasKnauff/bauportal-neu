@@ -1,5 +1,5 @@
 // Der Server: ein Programm für Oberfläche, Anmeldung, Befehle und Abgleich.
-import { officeRouten } from './office';
+import { OFFICE_PFAD, officeRouten } from './office';
 import { erinnerungsregelnAnmelden } from './erinnerung';
 import { postfachRouten, postfachregelnAnmelden } from './postfach';
 import { nurAdmin, rollenregelnAnmelden } from './bereich';
@@ -166,9 +166,11 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   // ---------- Sitzung ----------
   app.decorateRequest('benutzer', null);
   app.addHook('onRequest', async (req, reply) => {
-    // Schreibende Aufrufe nur von der eigenen Seite – überall, auch im Partnerportal
+    // Schreibende Aufrufe nur von der eigenen Seite – überall, auch im Partnerportal. Ausgenommen ist Bauportal Office: dort antwortet
+    // Collabora, das seinen eigenen Schlüssel prüft; der PDF-Editor öffnet es aus seiner Seite (tauri.localhost) – 07.12.2026
     const herkunft = req.headers.origin;
-    if (req.method !== 'GET' && herkunft && new URL(herkunft).host !== req.host) {
+    const office = req.url === OFFICE_PFAD || req.url.startsWith(`${OFFICE_PFAD}/`);
+    if (req.method !== 'GET' && herkunft && !office && new URL(herkunft).host !== req.host) {
       return reply.code(403).send({ fehler: 'Aufruf von fremder Seite abgelehnt' });
     }
     if (!req.url.startsWith('/api/')) return;

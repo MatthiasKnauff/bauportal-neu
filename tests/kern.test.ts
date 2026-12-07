@@ -851,6 +851,10 @@ test('Server: Einrichtungsassistent, Anmeldung, Kennwort, Befehle, gefilterter L
   try {
     // lange Platzhalter (z. B. Kennung einer Datei für Bauportal Office, Projekt + Pfad in Base64): die Route wird gefunden (05.12.2026)
     assert.equal((await app.inject({ method: 'GET', url: '/api/bild/' + 'x'.repeat(600) })).statusCode, 401, 'lange Kennung trifft die Route');
+    // „von fremder Seite“: unsere Aufrufe ja – Bauportal Office nein (Collabora prüft seinen Schlüssel; der PDF-Editor öffnet es aus tauri.localhost)
+    const fremd = { origin: 'http://tauri.localhost' };
+    assert.equal((await app.inject({ method: 'POST', url: '/api/abmelden', headers: fremd })).statusCode, 403);
+    assert.notEqual((await app.inject({ method: 'POST', url: '/office/browser/x/cool.html', headers: fremd })).statusCode, 403, 'Office aus dem PDF-Editor');
     const adresse = await app.listen({ host: '127.0.0.1', port: 0 });
     const ruf = async (pfad: string, o: { body?: unknown; cookie?: string } = {}) => {
       const r = await fetch(adresse + pfad, {
