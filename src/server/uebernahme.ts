@@ -10,8 +10,8 @@ import { pruefeFeld, type Werte } from '../kern/modell';
 import { spalte, tabelle, type Db } from './db';
 import { Ablehnung, vorgangAusfuehren, ALLES_GESEHEN } from './protokoll';
 
-export type Zahl = { neu: number; geaendert: number; entfernt: number; unveraendert: number; behalten: number };
-export interface Vorschau { token: string; je: Record<string, Zahl>; hinweise: string[]; befehle: number; eintraege: number /* ohne Befehle eingespielt (Nachschlag) */ }
+import type { Vorschau, Zahl } from '../kern/antworten';
+export type { Vorschau, Zahl };
 /** werte als Funktion: wird erst ausgewertet, wenn alle Einträge derselben Art ihre Kennung haben (Bauteil verweist auf Bauteil). */
 export interface Eintrag { kennung: string; werte: Werte | (() => Werte) }
 type Vorhanden = Record<string, unknown>;

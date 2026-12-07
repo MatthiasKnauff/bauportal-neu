@@ -189,6 +189,8 @@ export function zeichnenLink(freigabe: string, s: string): string {
 }
 export const JE_TAG = 20;
 
+/** Ein PDF zum Herunterladen – nie zwischengespeichert. */
+const pdfSenden = (reply: FastifyReply, name: string, pdf: Buffer) => reply.header('content-type', 'application/pdf').header('cache-control', 'no-store').header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(name)}`).send(pdf);
 export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; eingang: Eingangsstelle; dateien: Partnerdateien }): void {
   const { db, register } = e;
   // Online-Angebot: speichern, „Jetzt bin ich fertig“, um Verlängerung bitten, GAEB-Datei einlesen – jeder Stand wird ein Eingang
@@ -322,7 +324,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     const pdf = angebot && await istBeauftragt(db, angebot) ? await e.dateien.unterlage(g!.id, angebot, u!.art) : null;
     if (!pdf) return antwort(reply, 404, UNGUELTIG);
     const name = `${u!.titel} ${g!.projektName}.pdf`.replace(/[\\/:*?"<>|]+/g, '-');
-    return reply.header('content-type', 'application/pdf').header('cache-control', 'no-store').header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(name)}`).send(pdf);
+    return pdfSenden(reply, name, pdf);
   });
   app.get('/partner/:s/quittung', async (req, reply) => {
     const g = await freigabeZu(db, register, (req.params as { s: string }).s);
@@ -330,7 +332,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     if (!g || !l) return antwort(reply, 404, UNGUELTIG);
     const pdf = await e.dateien.pdf(quittungHtml(l, String(g.f.name ?? ''), g.buero));
     const name = `Angebot ${String(l.lv.nummer ?? '')} ${String(l.lv.name ?? '')} ${heuteIso()}.pdf`.replace(/[\\/:*?"<>|]+/g, '-');
-    return reply.header('content-type', 'application/pdf').header('cache-control', 'no-store').header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(name)}`).send(pdf);
+    return pdfSenden(reply, name, pdf);
   });
   app.get('/partner/:s', async (req, reply) => {
     const g = await freigabeZu(db, register, (req.params as { s: string }).s);
@@ -388,6 +390,6 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     if (!d) return antwort(reply, 404, UNGUELTIG);
     const pdf = await e.dateien.planPdf(g!.id, planDruck(d, OPTIONEN).html);
     const name = `Bauzeitenplan ${g!.projektName} ${heuteIso()}.pdf`.replace(/[\\/:*?"<>|]+/g, '-');
-    return reply.header('content-type', 'application/pdf').header('cache-control', 'no-store').header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(name)}`).send(pdf);
+    return pdfSenden(reply, name, pdf);
   });
 }

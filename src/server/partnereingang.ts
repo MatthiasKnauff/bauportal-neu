@@ -17,7 +17,7 @@ import { naechsterNachtrag } from '../module/ava/rechnung';
 import { SYSTEM, alsBenutzer, type Db } from './db';
 import { ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
 import { dokumentAblegen } from './dokument';
-import { dateiLesen, dienst, originalLesen, ordnerZurRolle, platzhalterAus } from './ablage';
+import { dateiLesen, dienst, originalGanz, ordnerZurRolle, platzhalterAus } from './ablage';
 import { rolleVon } from './foto';
 import { endungVon as endung } from '../kern/ablageordner';
 
@@ -79,9 +79,7 @@ async function verarbeiten(db: Db, register: Modulregister, umgebung: string, e:
       [String(freigabe.id)])).rows as { projekt: string; ort: string; pfad: string; name: string; ordner: string | null }[];
     const bilder: string[] = [], pdfs: Buffer[] = [];
     for (const d of docs) {
-      const teile: Buffer[] = [];
-      for await (const t of await originalLesen(db, { projekt: d.projekt, projektdaten: d, ort: d.ort, pfad: d.pfad })) teile.push(Buffer.from(t as Uint8Array));
-      const art = endung(d.name).toLowerCase(), b = Buffer.concat(teile);
+      const art = endung(d.name).toLowerCase(), b = await originalGanz(db, { projekt: d.projekt, projektdaten: d, ort: d.ort, pfad: d.pfad });
       if (art === 'pdf') pdfs.push(b);
       else if (['jpg', 'jpeg', 'png', 'webp'].includes(art)) bilder.push(`<section style="page-break-before:always"><p style="font:9pt Arial">${d.name.replace(/[<&>]/g, '')}</p><img src="data:image/${art === 'jpg' ? 'jpeg' : art};base64,${b.toString('base64')}" style="max-width:100%;max-height:250mm"></section>`);
     }

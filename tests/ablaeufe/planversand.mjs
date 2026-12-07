@@ -28,7 +28,7 @@ const elt = crypto.randomUUID(), roh = crypto.randomUUID(), plot = crypto.random
 await bef([{ objekt: 'projekt', art: 'aendern', objektId: pr.id, werte: { ordner } },
   { objekt: 'kontakt', art: 'anlegen', objektId: elt, werte: { name: 'Elektro Blitz GmbH', art: 'firma', gewerk: 'Elektro', email: 'info@blitz.example' } },
   { objekt: 'kontakt', art: 'anlegen', objektId: roh, werte: { name: 'Rohbau Stein KG', art: 'firma', gewerk: 'Rohbau', email: 'info@stein.example' } },
-  { objekt: 'kontakt', art: 'anlegen', objektId: plot, werte: { name: 'Plotshop Essen', art: 'plotdienst', email: 'auftrag@plot.example' } },
+  { objekt: 'kontakt', art: 'anlegen', objektId: plot, werte: { name: 'Plotshop Essen', art: 'firma', gewerk: 'Plotdienst', email: 'auftrag@plot.example' } },
   { objekt: 'projekt_kontakt', art: 'anlegen', objektId: crypto.randomUUID(), werte: { projekt: pr.id, kontakt: elt } },
   { objekt: 'projekt_kontakt', art: 'anlegen', objektId: crypto.randomUUID(), werte: { projekt: pr.id, kontakt: roh } }]);
 await a.goto(B + '/?app=dateien&ansicht=plaene'); await a.waitForTimeout(1500);
@@ -98,6 +98,14 @@ await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name
 ok(/Planversandliste/.test(await a.locator('.druck-vorschau, .druck, [role=dialog]').first().innerText().catch(() => '')), 'Planversandliste drucken (wie bisher als PDF)');
 await a.keyboard.press('Escape'); await a.waitForTimeout(300);
 { const x = a.getByRole('dialog').filter({ hasText: 'verwerfen' }); if (await x.count()) await x.getByRole('button', { name: /Verwerfen/ }).click(); }
+// Sortieren im Spaltenkopf (Wunsch 07.12.2026): auf, ab, beim dritten Klick wieder die gegebene Reihenfolge
+await a.getByRole('tab', { name: /^Pläne( \d+)?$/ }).click(); await mitte.locator('tbody tr:not([aria-hidden])').first().waitFor();
+{ const titel = async () => (await mitte.locator('tbody tr:not([aria-hidden])').allInnerTexts()).map((t) => t.split('\n').map((x) => x.trim()).filter(Boolean)[1] ?? '');
+  const kopf = mitte.locator('thead th', { hasText: 'Titel' }).getByRole('button').first();
+  const vor = await titel(); await kopf.click(); await a.waitForTimeout(300); const auf = await titel();
+  await kopf.click(); await a.waitForTimeout(300); const ab = await titel(); await kopf.click(); await a.waitForTimeout(300);
+  ok(vor.length > 1 && JSON.stringify(auf) === JSON.stringify([...auf].sort((x, y) => x.localeCompare(y, 'de', { numeric: true }))) && JSON.stringify(ab) === JSON.stringify([...auf].reverse()) && JSON.stringify(await titel()) === JSON.stringify(vor),
+    'Planliste: Klick auf „Titel“ sortiert auf, ab und wieder wie gegeben – ' + auf.join(' | ')); }
 // Plotauftrag: Plotdienst vorgewählt, Ausführung im Text
 await a.getByRole('tab', { name: /^Pläne( \d+)?$/ }).click(); await mitte.locator('tbody tr:not([aria-hidden])').first().waitFor();
 await mitte.locator('tbody tr', { hasText: 'Grundriss EG' }).locator('input[type=checkbox]').first().check();

@@ -21,3 +21,9 @@ test('Mail als HTML: an der Stelle der Text-Signatur die HTML-Signatur', () => {
   assert.equal(mailHtml('Hallo\n\nMatthias Knauff', b, buero), '<div style="font-family: Arial, sans-serif; font-size: 14px">Hallo<br><br><b>Matthias Knauff</b></div>');
   assert.equal(mailHtml('Hallo', { name: 'X' }, buero), null);
 });
+
+import { istPlotdienst } from '../src/module/adressen/plotdienst';
+test('Plotdienst wie bisher: Art „Plot…“ oder Gewerk „Plotdienst“', () => {
+  assert.ok(istPlotdienst({ art: 'plotdienst' })); assert.ok(istPlotdienst({ art: 'Plotservice' }));
+  assert.ok(istPlotdienst({ art: 'firma', gewerk: 'Druck, Plotdienst' })); assert.ok(!istPlotdienst({ art: 'firma', gewerk: 'Maler' }));
+});

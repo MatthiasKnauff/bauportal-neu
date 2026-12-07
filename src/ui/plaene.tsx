@@ -37,6 +37,7 @@ import { heuteIso, datumText } from '../kern/datum';
 import { Mittetext } from './baukasten/leereseite';
 import { nummerUndName } from '../kern/werttext';
 import { meineSignatur } from './versand';
+import { istPlotdienst } from '../module/adressen/plotdienst';
 
 /** Ordner, die nie Pläne enthalten (wie bisher): Fotos, Bautagebuch, Papierkorb. */
 const name = (pfad: string) => pfad.split('/').pop()!;
@@ -236,8 +237,8 @@ export function PlaeneAnsicht(): JSX.Element {
     const cad = art === 'plaene' && mitCad(), vp = g.map((z) => versandplan(z.p, z.s, cad)), liste = vp.map(planzeile).join('\n');
     const anhaenge = g.flatMap((z) => [z.s.pdf!, ...(cad ? z.s.cad : [])]).map((d) => ({ titel: name(d.pfad), anhang: { art: 'datei' as const, projekt: pr.id, pfad: d.pfad } }));
     const firmen = firmenDes(pr.id);
-    const plotdienste = lebende('kontakt').filter((k) => k.werte.art === 'plotdienst');
-    if (art === 'plot' && !plotdienste.length) { hinweis('Noch kein Plotdienst: in den Adressen einen Kontakt mit der Art „Plotdienst“ anlegen.', { art: 'fehler' }); return; }
+    const plotdienste = lebende('kontakt').filter((k) => istPlotdienst(k.werte));
+    if (art === 'plot' && !plotdienste.length) { hinweis('Noch kein Plotdienst: in den Adressen einen Kontakt mit der Art oder dem Gewerk „Plotdienst“ anlegen.', { art: 'fehler' }); return; }
     const ids = art === 'plot' ? plotdienste.map((k) => k.id) : [...firmen.keys()];
     const vorab = art === 'plot' ? ids.slice(0, 1) : ids.filter((k) => g.some((z) => firmaPasst(z.p.gewerk, firmen.get(k) ?? [])));
     const v = sicht.plan_einstellung?.[PLAN_EINSTELLUNG_ID]?.werte;

@@ -16,7 +16,7 @@ import { ausfuehrenMehrere, gemerkt, lebende, sicht } from './unterbau/abgleich'
 import { istAdmin, modell, neueKennung, zustand } from './unterbau/api';
 import { Dialog } from './baukasten/dialog';
 import { Auswahlliste } from './baukasten/auswahlliste';
-import { inEigenemFenster } from './baukasten/detailkarte';
+import { karteOeffnen } from './unterbau/kartendialog';
 import { FeldEingabe } from './baukasten/feld';
 import { spaltenZiehbar } from './baukasten/spalten';
 
@@ -168,7 +168,7 @@ export function Rechte() {
         <table ref={spaltenZiehbar('rechte.matrix')} class="matrix rechte">
           <thead><tr><th>{sichtArt() === 'verwaltung' ? 'Bereich' : 'Recht'}</th><For each={spalten()}>{(s) => (
             <th><Show when={!person() && istAdmin()} fallback={<span>{s.titel}</span>}>
-              <button type="button" class="verweis-knopf" title="Rolle bearbeiten" onClick={() => inEigenemFenster(modell('rolle'), s.id)}>{s.titel}</button>
+              <button type="button" class="verweis-knopf" title="Rolle bearbeiten" onClick={() => karteOeffnen({ objekt: 'rolle', id: s.id, titel: `Rolle: ${s.titel}`, okAbbrechen: true })}>{s.titel}</button>
               <Show when={sicht.rolle?.[s.id] && loeschbar(sicht.rolle[s.id]!)}><button type="button" class="knopf klein still" aria-label={`Rolle „${s.titel}“ löschen`} title="Rolle löschen (niemand hat sie)" onClick={() => loeschen(sicht.rolle![s.id]!)}>×</button></Show>
             </Show><small>{s.unter}</small></th>)}</For></tr></thead>
           <tbody>

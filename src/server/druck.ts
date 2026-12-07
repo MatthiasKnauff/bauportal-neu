@@ -16,7 +16,7 @@ import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { alsBenutzer, darf, spalte, tabelle, type Absender, type Db, type Verbindung } from './db';
 import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
 import { briefbogenRaender, buerodatei, logoDaten } from './buerodatei';
-import { ablageHindernis, ablegen, dienst, originalLesen, geheimnisLesen, geheimnisLoeschen, geheimnisSetzen, ordnerZurRolle, platzhalterAus, type Projektdaten } from './ablage';
+import { ablageHindernis, ablegen, dienst, originalGanz, geheimnisLesen, geheimnisLoeschen, geheimnisSetzen, ordnerZurRolle, platzhalterAus, type Projektdaten } from './ablage';
 import type { Benutzer } from './anmeldung';
 import { unterschriebenAblegen } from './signieren';
 import { kartenDruckDaten } from './kataster';
@@ -174,9 +174,7 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
   for (const b of alleBloecke(a)) {
     if (b.art !== 'anlage') continue;
     for (const x of t.anlagen.get(b.id) ?? []) {
-      const teile: Buffer[] = [];
-      for await (const s of await originalLesen(db, { projekt: x.projekt, projektdaten: t.projektdaten, ort: x.ort, pfad: x.pfad })) teile.push(Buffer.from(s as Uint8Array));
-      const roh = Buffer.concat(teile);   // ein Bild wird eine Seite mit seinem Namen (wie bisher)
+      const roh = await originalGanz(db, { projekt: x.projekt, projektdaten: t.projektdaten, ort: x.ort, pfad: x.pfad });   // ein Bild wird eine Seite mit seinem Namen (wie bisher)
       const daten = ANLAGE_BILD.test(x.name) ? await pdfAus(bildAnlageHtml(x.name, `data:image/${/\.png$/i.test(x.name) ? 'png' : 'jpeg'};base64,${roh.toString('base64')}`)) : roh;
       anlagen.push({ daten, marken: ANLAGEN[b.quelle]!.marken((o, f, w) => t.geholt.get(`${o}|${f}|${w}`) ?? [], { id: objektId, werte: t.werte }) });
     }

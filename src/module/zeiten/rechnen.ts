@@ -5,6 +5,13 @@
 import { datumText } from '../../kern/datum';
 import { feiertage, tagAus, wochentag } from '../bauzeitenplan/kalender';
 
+/** Aus einer Spanne [von, bis] herausnehmen, was belegt ist – übrig bleiben die freien Stücke. */
+export function ohneBelegt(spanne: [number, number], belegt: Iterable<[number, number]>): [number, number][] {
+  let teile: [number, number][] = [spanne];
+  for (const [v, z] of belegt) teile = teile.flatMap(([a, e]): [number, number][] => (z <= a || v >= e ? [[a, e]] : [...(v > a ? [[a, v] as [number, number]] : []), ...(z < e ? [[z, e] as [number, number]] : [])]));
+  return teile;
+}
+
 export const ARTEN: [string, string][] = [['lph1', 'LPh 1 Grundlagenermittlung'], ['lph2', 'LPh 2 Vorplanung'], ['lph3', 'LPh 3 Entwurfsplanung'],
   ['lph4', 'LPh 4 Genehmigungsplanung'], ['lph5', 'LPh 5 Ausführungsplanung'], ['lph6', 'LPh 6 Vorbereitung der Vergabe'], ['lph7', 'LPh 7 Mitwirkung bei der Vergabe'],
   ['lph8', 'LPh 8 Objektüberwachung'], ['lph9', 'LPh 9 Objektbetreuung'], ['fahrt', 'Fahrt'], ['buero', 'Büro / Organisation'], ['sonst', 'Sonstiges']];
@@ -94,8 +101,7 @@ export function ordnen(E: Eintrag[], t: number, vorrang?: string): { zeiten: Ein
   items.sort((x, y) => Number(y.e.id === vorrang && !!vorrang) - Number(x.e.id === vorrang && !!vorrang) || y.i - x.i);   // Geändertes zuerst, dann das Spätere
   const belegt: [number, number][] = [], aus: { e: Eintrag; a: number; b: number; teil: number }[] = [], weg: string[] = [];
   for (const x of items) {
-    let teile: [number, number][] = [x.r];
-    for (const [v, z] of belegt) teile = teile.flatMap(([a, e]): [number, number][] => (z <= a || v >= e ? [[a, e]] : [...(v > a ? [[a, v] as [number, number]] : []), ...(z < e ? [[z, e] as [number, number]] : [])]));
+    let teile = ohneBelegt(x.r, belegt);
     teile = teile.filter(([a, e]) => e - a >= t);
     if (!teile.length) { if (x.e.id) weg.push(x.e.id); continue; }
     teile.forEach(([a, e], k) => { aus.push({ e: x.e, a, b: e, teil: k }); belegt.push([a, e]); });
@@ -131,9 +137,7 @@ export interface Tagesrechnung {
 /** Bereiche herausschneiden; Reste unter mindestens Minuten fallen weg. */
 export function ohne(L: [number, number][], belegt: [number, number][], mindestens = 1): [number, number][] {
   return L.flatMap((b) => {
-    let teile: [number, number][] = [b];
-    for (const [v, z] of belegt) teile = teile.flatMap(([a, e]): [number, number][] => (z <= a || v >= e ? [[a, e]] : [...(v > a ? [[a, v] as [number, number]] : []), ...(z < e ? [[z, e] as [number, number]] : [])]));
-    return teile.filter(([a, e]) => e - a >= mindestens);
+    return ohneBelegt(b, belegt).filter(([a, e]) => e - a >= mindestens);
   });
 }
 /** Ein Tag: Kommen und Gehen (eingetragen, sonst aus den Zeiten), Pause (eingetragen, sonst Lücken bzw. gesetzlich), Arbeit, Ist mit

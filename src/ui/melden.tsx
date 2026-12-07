@@ -16,7 +16,8 @@ if (typeof window !== 'undefined') {
   window.addEventListener('unhandledrejection', (e) => { FEHLER.push(`${new Date().toLocaleTimeString('de-DE')} ${String((e.reason as Error)?.message ?? e.reason)}`); FEHLER.splice(0, Math.max(0, FEHLER.length - 20)); });
 }
 
-export interface MeineFrage { id: string; kurz: string; text: string; zeit: string; stand: string; antwort: string; gelesen: boolean }
+import type { MeineFrage } from '../kern/antworten';
+export type { MeineFrage };
 /** Ungelesene Antworten auf eigene Fragen (Zusatz am „?“-Menü). */
 export async function meineFragen(): Promise<MeineFrage[]> { return ruf<MeineFrage[]>('/api/meldung/meine'); }
 

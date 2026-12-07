@@ -14,7 +14,8 @@ import { Ablehnung, befehlAusfuehren, regelAnmelden, ALLES_GESEHEN } from './pro
 const JPEG = 'data:image/jpeg;base64,';
 const BILD_HOECHSTENS = 1024 * 1024;
 
-export interface MeineFrage { id: string; kurz: string; text: string; zeit: string; stand: string; antwort: string; gelesen: boolean }
+import type { MeineFrage } from '../kern/antworten';
+export type { MeineFrage };
 
 export function meldungRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>; nachBefehlen: () => void }): void {
   app.post('/api/meldung', { preHandler: e.nurAngemeldet, bodyLimit: 2 * BILD_HOECHSTENS }, async (req) => {

@@ -113,6 +113,7 @@ export function Tabelle(p: {
   fuss?: JSX.Element;                           // z. B. Summenzeile
   steuer?: (s: TabellenSteuer) => void;
   sort?: () => Sortierung; onSort?: (s: Sortierung) => void;   // Sortierung von außen (sonst eigene)
+  // Wunsch 07.12.2026: auch dann sortiert ein Klick auf den Spaltenkopf – auf, ab, beim dritten Klick wieder die gegebene Reihenfolge
   reihenfolgeFest?: boolean;                    // Zeilen bleiben in der gegebenen Reihenfolge (z. B. vom Server sortiert und seitenweise geladen) – mit onSort sortiert der Kopf trotzdem: außen (am Server)
   onEnde?: () => void;                          // die letzten Zeilen kommen in Sicht – z. B. um die nächste Seite zu holen
   auswahl?: Auswahl;                            // mehrere wählen: Haken vorn, Strg/Umschalt+Klick, Strg+A (Baustein Auswahl)
@@ -230,7 +231,14 @@ export function Tabelle(p: {
   const kopfHoehe = () => (p.onFilter ? 71 : 35) + (p.gruppenKopf ? 24 : 0);
   let kasten!: HTMLDivElement;
 
-  const sortiert = createMemo(() => (p.reihenfolgeFest ? p.zeilen : sortieren(p.zeilen, m, sort())));
+  // feste Reihenfolge: gilt, bis im Kopf sortiert wird (ohne onSort – mit onSort sortiert außen, z. B. der Server)
+  const [kopfSort, setKopfSort] = createSignal<Sortierung | null>(null);
+  const zeigt = (): Sortierung | null => (p.reihenfolgeFest ? (p.onSort ? null : kopfSort()) : sort());
+  const kopfKlick = (feld: string) => {
+    if (!p.reihenfolgeFest || p.onSort) { setSort((s) => ({ feld, ab: s.feld === feld ? !s.ab : false })); return; }
+    const k = kopfSort(); setKopfSort(k?.feld !== feld ? { feld, ab: false } : k.ab ? null : { feld, ab: true });
+  };
+  const sortiert = createMemo(() => (p.reihenfolgeFest ? (kopfSort() && !p.onSort ? sortieren(p.zeilen, m, kopfSort()!) : p.zeilen) : sortieren(p.zeilen, m, sort())));
   createEffect(() => p.onReihe?.(sortiert().map((z) => z.id)));
   const fenster = createMemo(() => {
     const von = Math.max(0, Math.floor(rollen().oben / ZEILENHOEHE()) - 8);
@@ -386,9 +394,9 @@ export function Tabelle(p: {
             <Show when={p.auswahl}>{(a) => <th class="haken-zelle" rowSpan={p.onFilter ? 2 : 1}><KopfHaken auswahl={a()} reihe={reihe} /></th>}</Show>
             <Show when={p.zeilenNummern}><th class="nummer-zelle" rowSpan={p.onFilter ? 2 : 1} /></Show>
             <For each={gezeigt()}>{(f) => istStreifen(f) ? <th class="streifen" /> : (
-              <th style={fest(f)} classList={{ zahl: f.art === 'zahl', 'feste-spalte': links()[f.name] !== undefined, 'feste-letzte': f.name === letzteFeste() }} aria-sort={!p.reihenfolgeFest && sort().feld === f.name ? (sort().ab ? 'descending' : 'ascending') : 'none'} {...spalten.ziehbar(f.name)}>
-                <button onClick={() => { if (!p.reihenfolgeFest || p.onSort) setSort((s) => ({ feld: f.name, ab: s.feld === f.name ? !s.ab : false })); }}>
-                  <span title={f.kurz ? f.titel : undefined}>{f.kurz ?? f.titel}</span><span class="pfeil">{!p.reihenfolgeFest && sort().feld === f.name ? (sort().ab ? '▼' : '▲') : ''}</span>
+              <th style={fest(f)} classList={{ zahl: f.art === 'zahl', 'feste-spalte': links()[f.name] !== undefined, 'feste-letzte': f.name === letzteFeste() }} aria-sort={zeigt()?.feld === f.name ? (zeigt()!.ab ? 'descending' : 'ascending') : 'none'} {...spalten.ziehbar(f.name)}>
+                <button onClick={() => kopfKlick(f.name)}>
+                  <span title={f.kurz ? f.titel : undefined}>{f.kurz ?? f.titel}</span><span class="pfeil">{zeigt()?.feld === f.name ? (zeigt()!.ab ? '▼' : '▲') : ''}</span>
                 </button>
                 <i class="griff" {...spalten.griff(f.name, { vorher: festhalten, passend })} />
               </th>

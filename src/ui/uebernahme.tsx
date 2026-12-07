@@ -13,8 +13,8 @@ import { hinweis } from './unterbau/meldungen';
 import { dateiWaehlen } from './baukasten/dateiwahl';
 import { spaltenZiehbar } from './baukasten/spalten';
 
-type Zahl = { neu: number; geaendert: number; entfernt: number; unveraendert: number; behalten: number };
-export interface Vorschau { token: string; je: Record<string, Zahl>; hinweise: string[]; befehle: number; eintraege: number /* ohne Befehle eingespielt (Nachschlag) */ }
+import type { Vorschau } from '../kern/antworten';
+export type { Vorschau };
 
 interface Quelle { titel: string; wartetext: string; fertig: string; zurueck?: () => void; danach?: () => void }
 type Lage = { art: 'liest' } | { art: 'vorschau'; v: Vorschau } | { art: 'uebernimmt' } | { art: 'fehler'; text: string };

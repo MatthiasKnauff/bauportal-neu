@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import { Eingabefehler, KENNUNG } from '../kern/modell';
 import { alsBenutzer, type Absender, type Db } from './db';
-import { ablegen, dateiLesen, dienst, ordnerDesProjekts, originalLesen, originalSenden, type Projektdaten, vorschauAusAblage, vorschauSenden, woerterLesen } from './ablage';
+import { ablegen, dateiLesen, dienst, ordnerDesProjekts, originalGanz, originalSenden, type Projektdaten, vorschauAusAblage, vorschauSenden, woerterLesen } from './ablage';
 import { lvAusZeilen, zeilenAus } from '../module/ava/lvlesen';
 import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
 import type { Benutzer } from './anmeldung';
@@ -136,8 +136,6 @@ export function dokumentRouten(app: FastifyInstance, e: { db: Db; register: Modu
   app.get('/api/dokument/signaturen/:id', { preHandler: e.nurAngemeldet }, async (req) => {
     const d = await dokument(req.benutzer!, (req.params as { id: string }).id);
     if (!d || !/\.pdf$/i.test(d.name)) return { signaturen: [] };
-    const teile: Buffer[] = [];
-    for await (const x of await originalLesen(db, { projekt: d.projekt, projektdaten: { nummer: d.nummer, ordner: d.ordner }, ort: d.ort, pfad: d.pfad })) teile.push(Buffer.from(x as Uint8Array));
-    return await (await dienst('/pdf/signaturen', { inhalt: Buffer.concat(teile).toString('base64') }, 120000)).json();
+    return await (await dienst('/pdf/signaturen', { inhalt: (await originalGanz(db, { projekt: d.projekt, projektdaten: { nummer: d.nummer, ordner: d.ordner }, ort: d.ort, pfad: d.pfad })).toString('base64') }, 120000)).json();
   });
 }

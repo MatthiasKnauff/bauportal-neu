@@ -197,6 +197,8 @@ export function KontoAnmeldung(p: { benutzer: Zeile }) {
 }
 
 
+/** Was jede:r am eigenen Konto selbst einstellt (KONTO_FELDER) – speichern und melden. */
+const kontoEinstellung = (feld: string, wert: unknown) => ruf('/api/konto/einstellung', { feld, wert: wert ?? '' }).then(() => hinweis('Gespeichert.'), fehlerMelden);
 export function MeinKonto() {
   const rolle = () => String(sicht.rolle?.[ich().rolle]?.werte.titel ?? '');
   const [kennwort, setKennwort] = createSignal(false);   // Kennwort ändern erst über den Knopf (Wunsch 01.12.2026), nicht offen oben auf der Seite
@@ -222,7 +224,7 @@ export function MeinKonto() {
     <Kartenrahmen label="Bauvorlage" titel="Bauvorlage">
     <p class="still-text klein-text">Für Bauanträge: bist du bauvorlageberechtigt, schlägt der Antrag dich als Entwurfsverfasser:in vor.</p>
     <For each={['bauvorlage', 'beruf', 'kammer', 'kammernr']}>{(n) => <FeldEingabe feld={modell('benutzer').felder.find((f) => f.name === n)!} wert={sicht.benutzer?.[ich().id]?.werte[n] ?? null}
-      onWert={(w) => void ruf('/api/konto/einstellung', { feld: n, wert: w ?? '' }).then(() => hinweis('Gespeichert.'), fehlerMelden)} />}</For>
+      onWert={(w) => void kontoEinstellung(n, w)} />}</For>
     </Kartenrahmen>
     <Kartenrahmen label="Geräte" titel="Geräte"><HandyGeraete einrichten /></Kartenrahmen>
     <VorOrtErkennen />
@@ -232,14 +234,14 @@ export function MeinKonto() {
     <Kartenrahmen label="Posteingang" titel="Posteingang">
     <p class="still-text klein-text">Mails zu deinen Projekten aus deinem Postfach (oben „Postfach“) – als Übersicht in „Alles offen“; Rechnungen, Nachträge, Angebote und Pläne gleich als Aufgabe mit Frist. Gelesen wird nur, nichts im Postfach geändert.</p>
     <For each={['eingang_rhythmus', 'eingang_uhrzeit', 'eingang_tage']}>{(n) => <FeldEingabe feld={modell('benutzer').felder.find((f) => f.name === n)!} wert={sicht.benutzer?.[ich().id]?.werte[n] ?? (n === 'eingang_rhythmus' ? 'tag' : n === 'eingang_uhrzeit' ? '08:00' : 1)}
-      onWert={(w) => void ruf('/api/konto/einstellung', { feld: n, wert: w ?? '' }).then(() => hinweis('Gespeichert.'), fehlerMelden)} />}</For>
+      onWert={(w) => void kontoEinstellung(n, w)} />}</For>
     </Kartenrahmen>
   </section>} />;
 }
 /** Mein Konto → E-Mail-Signatur (wie bisher): eigene als Text mit Platzhaltern, wahlweise als HTML aus Outlook/Word eingefügt (hat Vorrang in der Mail). */
 function MeineSignatur() {
   const w = () => sicht.benutzer?.[ich().id]?.werte;
-  const speichern = (n: string, v: unknown) => ruf('/api/konto/einstellung', { feld: n, wert: v ?? '' }).then(() => hinweis('Gespeichert.'), fehlerMelden);
+  const speichern = kontoEinstellung;
   const html = () => signaturHtml(w(), sicht.buero?.[BUERO_ID]?.werte);
   // Einfügen: das HTML aus der Zwischenablage, bereinigt – nichts tippt sich in das Feld (es zeigt nur, was gilt)
   const einfuegen = (e: ClipboardEvent) => { e.preventDefault(); const roh = e.clipboardData?.getData('text/html') || textZuHtml(e.clipboardData?.getData('text/plain') ?? '');

@@ -55,6 +55,10 @@ ok(await t.locator('.ausnahme').count() >= 1, 'Ausnahme für Anna markiert');
 // „Wer darf hier hinein?“ auf der Seite Ablage & Server
 await a.getByRole('tab', { name: 'Ablage & Server' }).click();
 ok(await a.locator('details.wer-darf').count() === 1, '„Wer darf hier hinein?“ oben auf der Seite');
+// Klick auf den Namen einer Rolle (Wunsch 07.12.2026): Popup über der Seite, kein eigenes Browserfenster
+{ await verwaltung(a, 'Rollen & Rechte'); await a.waitForTimeout(600); const seiten = a.context().pages().length; await a.getByRole('button', { name: 'Gast (extern)' }).first().click(); const d = a.getByRole('dialog', { name: /Rolle: Gast/ }); await d.waitFor();
+  ok(a.context().pages().length === seiten && await d.getByLabel(/Name der Rolle/).count() === 1, 'Rolle bearbeiten als Popup');
+  await d.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300); }
 // Anna sieht jetzt Ablage & Server (nur sehen), aber nicht Rollen & Rechte, und kann Kontakte nicht ändern
 const an = await neu('anna', 'anna-kennwort-1');
 await verwaltung(an);

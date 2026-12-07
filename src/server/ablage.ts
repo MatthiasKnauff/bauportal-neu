@@ -183,6 +183,12 @@ export async function vorschauAusAblage(db: Db, projektordner: string, pfad: str
   return Buffer.from(await (await dienst('/vorschau', { zugang: await zugang(db), pfad: sauber(projektordner, pfad), breite }, 60000)).arrayBuffer());
 }
 
+/** Das Original als Ganzes (für Anhänge, Druck, Prüfungen) – ein Baustein statt der Schleife an jeder Stelle. */
+export async function originalGanz(db: Db, e: { projekt: string; projektdaten: Projektdaten | undefined; ort: string; pfad: string }): Promise<Buffer> {
+  const teile: Buffer[] = [];
+  for await (const t of await originalLesen(db, e)) teile.push(Buffer.from(t as Uint8Array));
+  return Buffer.concat(teile);
+}
 /** Das Original wieder holen – als Strom, von dort, wo es abgelegt wurde. */
 export async function originalLesen(db: Db, e: { projekt: string; projektdaten: Projektdaten | undefined; ort: string; pfad: string }): Promise<Readable> {
   if (e.ort === 'ablage') {

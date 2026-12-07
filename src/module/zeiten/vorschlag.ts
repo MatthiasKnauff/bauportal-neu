@@ -2,7 +2,7 @@
 // Oberfläche App, Ansicht und Projekt. Daraus werden ruhige Blöcke – je Viertelstunde zählt, woran am meisten gearbeitet wurde, gleiche
 // Viertelstunden hintereinander werden ein Block, Blöcke unter 30 Minuten gehen im Nachbarn auf. Aus App und Ansicht folgt die Tätigkeit
 // (Leistungsphase); ohne Projekt „Büro“. Nichts davon zählt, bevor die Person es übernimmt oder den Tag bestätigt. Reine Rechnung.
-import { hm, runden, type Eintrag } from './rechnen';
+import { hm, ohneBelegt, runden, type Eintrag } from './rechnen';
 
 export interface Puls { m: number; app: string; ansicht: string; projekt: string }
 export interface Vorschlag { von: string; bis: string; projekt: string; art: string; quelle: 'puls' | 'vorort' | 'fahrt'; apps: string[]; aktiv: number }
@@ -72,9 +72,7 @@ export function bloecke(pulse: Puls[]): { von: number; bis: number; projekt: str
 /** Bereiche herausschneiden (belegt: schon erfasste Zeiten, Verworfenes, Pausen); Reste unter einem Takt fallen weg. */
 function minus<T extends { von: number; bis: number }>(L: T[], belegt: [number, number][], t: number): T[] {
   return L.flatMap((b) => {
-    let teile: [number, number][] = [[b.von, b.bis]];
-    for (const [v, z] of belegt) teile = teile.flatMap(([a, e]): [number, number][] => (z <= a || v >= e ? [[a, e]] : [...(v > a ? [[a, v] as [number, number]] : []), ...(z < e ? [[z, e] as [number, number]] : [])]));
-    return teile.filter(([a, e]) => e - a >= t).map(([a, e]) => ({ ...b, von: a, bis: e }));
+    return ohneBelegt([b.von, b.bis], belegt).filter(([a, e]) => e - a >= t).map(([a, e]) => ({ ...b, von: a, bis: e }));
   });
 }
 const min = (s: string) => { const m = /^(\d\d):(\d\d)$/.exec(s); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };

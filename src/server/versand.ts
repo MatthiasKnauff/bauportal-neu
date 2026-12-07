@@ -8,7 +8,7 @@ import { BUERO_ID, MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
 import type { Werte } from '../kern/modell';
 import { ortszeit, pakete, stumm, zurueckhalten, type Anhang } from '../module/verwaltung/versand';
 import { lvAlsX83 } from '../module/ava/gaeb';
-import { originalLesen, projektdateiLesen } from './ablage';
+import { originalGanz, projektdateiLesen } from './ablage';
 import { BUERO, sender, type Sender } from './postfach';
 import { SYSTEM, alsBenutzer, tabelle, type Absender, type Db } from './db';
 import { pdfAus, pdfVon, seiteBauen, vermerkBefehl, werteAus } from './druck';
@@ -77,9 +77,7 @@ export async function anhaengeBauen(db: Db, register: Modulregister, wer: Absend
       const d = await alsBenutzer(db, wer, async (c) => (await c.query('select d.projekt, d.ort, d.pfad, d.name, p.nummer, p.ordner from o_dokument d join o_projekt p on p.id = d.projekt where d.id = $1 and not d.geloescht', [a.id])).rows[0] as
         { projekt: string; ort: string; pfad: string; name: string; ordner: string | null } | undefined);
       if (!d) throw new Ablehnung('Ein Dokument für den Anhang gibt es nicht (mehr)');
-      const teile: Buffer[] = [];
-      for await (const t of await originalLesen(db, { projekt: d.projekt, projektdaten: d, ort: d.ort, pfad: d.pfad })) teile.push(Buffer.from(t as Uint8Array));
-      aus.push({ filename: d.name, content: Buffer.concat(teile), contentType: DATEIART[d.name.split('.').pop()!.toLowerCase()] ?? 'application/octet-stream' });
+      aus.push({ filename: d.name, content: await originalGanz(db, { projekt: d.projekt, projektdaten: d, ort: d.ort, pfad: d.pfad }), contentType: DATEIART[d.name.split('.').pop()!.toLowerCase()] ?? 'application/octet-stream' });
       continue;
     }
     if (a.art === 'datei') {   // eine Datei aus dem Projektordner im Original (Planversand) – nur, wenn die Person das Projekt sehen darf
