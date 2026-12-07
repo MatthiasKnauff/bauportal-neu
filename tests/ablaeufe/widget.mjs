@@ -24,6 +24,20 @@ const w = await (await br.newContext({ viewport: { width: 380, height: 620 }, st
 await w.goto(B + '/?mini=todos'); await w.locator('.mini-liste').waitFor();
 ok(/Meine To-dos/.test(await w.locator('.mini-liste h2').innerText()) && await w.locator('.kopf').count() === 0, 'kleines Fenster ?mini=todos: nur „Meine To-dos“, ohne Kopfleiste');
 ok(await w.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'kleines Fenster: nichts rutscht seitlich');
+// Startseite (Wunsch 07.12.2026): − an einer übernommenen To-do wie in „Alles offen“ – zurück zu den Vorschlägen
+{ const tb = crypto.randomUUID(), me = crypto.randomUUID(), gestern = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+  await a.request.post(B + '/api/befehle', { data: { befehle: [
+    { id: crypto.randomUUID(), gesehen: 0, objekt: 'tagesbericht', art: 'anlegen', objektId: tb, werte: { projekt: pr.id, datum: gestern } },
+    { id: crypto.randomUUID(), gesehen: 0, objekt: 'bericht_eintrag', art: 'anlegen', objektId: me, werte: { projekt: pr.id, bericht: tb, art: 'mangel', text: 'Riss im Putz Flur', frist: gestern } }] } });
+  await a.waitForTimeout(1500); }
+{ const zt = a.locator('.st-teil[data-id="w:zutun"]'), hol = zt.getByRole('button', { name: /^In meine To-dos: / });
+  ok(await hol.count() > 0, 'Startseite „Zu tun“: Vorschläge mit →');
+  const titel = (await hol.first().getAttribute('aria-label')).replace('In meine To-dos: ', '');
+  await hol.first().click(); await a.waitForTimeout(500);
+  const weg = zt.getByRole('button', { name: `Zurück zu den Vorschlägen: ${titel}` });
+  ok(await weg.count() === 1, 'übernommene To-do hat − auf der Startseite');
+  await weg.click(); await a.waitForTimeout(500);
+  ok(await weg.count() === 0 && await zt.getByRole('button', { name: `In meine To-dos: ${titel}` }).count() === 1, '− legt sie zurück zu den Vorschlägen'); }
 // Startseite: ⧉ am Widget „Zu tun“ bietet das kleine Fenster an
 await a.locator('.st-teil[data-id="w:zutun"]').getByRole('button', { name: 'Als kleines Fenster' }).click();
 ok(await a.getByRole('menuitem', { name: /Meine To-dos“ als kleines Fenster/ }).count() === 1, 'Startseite: ⧉ an „Zu tun“ – „Zu tun“ / „Meine To-dos“ als kleines Fenster');

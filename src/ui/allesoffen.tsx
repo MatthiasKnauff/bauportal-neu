@@ -485,7 +485,8 @@ export function ZuTun(p: { onAlle: () => void; oben?: JSX.Element; nurTodos?: bo
           {/* ＋ wie in „Alles offen“ (05.12.2026): kleines Fenster mit Projektwahl, das aktuelle vorgewählt */}
           <h3 class="ao-gruppe"><Show when={!p.nurTodos}>Meine To-dos · {geteilt().todos.length} </Show><Show when={darf('aufgabe', 'schreiben')}><button type="button" class="ao-plus" title="Neue To-do" aria-label="Neue To-do"
             onPointerDown={(e) => e.stopPropagation()} onClick={() => neueTodoOeffnen(projektId() ?? null)}><Zeichen name="neu" /></button></Show></h3>
-          <For each={naechste(geteilt().todos, heute(), n())} fallback={<p class="still-text">Keine – einen Vorschlag mit → oder per Drag & Drop hierher holen.</p>}>{(x) => <OffenZeile x={x} mitProjekt onKlick={() => auf(x)} />}</For>
+          <For each={naechste(geteilt().todos, heute(), n())} fallback={<p class="still-text">Keine – einen Vorschlag mit → oder per Drag & Drop hierher holen.</p>}>{(x) => <OffenZeile x={x} mitProjekt onKlick={() => auf(x)}
+            onZurueck={darf('aufgabe', 'schreiben') && ausVorschlag(x) ? () => zuDenVorschlaegen(x.ziel.id) : undefined} />}</For>   {/* − wie in „Alles offen“ (Wunsch 07.12.2026) */}
         </div>
         <Show when={!p.nurTodos && geteilt().vorschlaege.length}>
           <div class="ao-liste" role="list" aria-label="Vorschläge">
