@@ -472,15 +472,17 @@ const ANPASSUNG: Record<string, Anpassung> = {
     // mehrere wählen und gemeinsam ändern (ein Feld für alle setzen), Excel der Auswahl
     // die Gebäudekarte: Assistent, Kostenrahmen und weitere Gebäudeteile
     ...(o === 'gebaeude' ? {
+      // von Hand: nur Bezeichnung und Gebäudeart – Größe und Bauweise fragt der Assistent (sonst sähen beide Wege gleich aus, 07.12.2026)
+      neuNur: ['name', 'nutzung'],
       kartenZusatz: (z: Zeile) => <><Kostenrahmen gebaeude={z} /><GebaeudeTeile gebaeude={z} /></>,
       // ohne Gebäude: wie im bisherigen Bauportal fragen, wie man beginnen will
       leer: (z: Record<string, string | number | boolean | null>, neu: () => void) => (
         <LeereSeite mitte titel="Noch kein Gebäude in diesem Projekt">
-          <p class="still-text">Wie willst du beginnen? Am genauesten mit dem Plan aus dem CAD-Programm (IFC). Ohne Plan schätzt der Assistent aus wenigen Angaben ein erstes Modell – der Plan ersetzt es später.</p>
+          <p class="still-text">Wie willst du beginnen? Am genauesten mit dem Plan aus dem CAD-Programm (IFC). Ohne Plan schätzt der Assistent aus wenigen Angaben ein erstes Modell – der Plan ersetzt es später. Von Hand entsteht ein leeres Gebäude, in das du Geschosse, Räume und Bauteile selbst einträgst.</p>
           <Show when={darf('bauteil', 'schreiben')}><div class="reihe">
             <button class="knopf haupt" onClick={() => ifcEinlesen(String(z.projekt), String(z.version))}>Plan einlesen (IFC) …</button>
             <button class="knopf" onClick={() => assistentStarten(String(z.projekt), String(z.version))}>Mit dem Assistenten …</button>
-            <button class="knopf" onClick={neu}>Von Hand anlegen</button>
+            <button class="knopf" onClick={neu} title="Nur Bezeichnung und Gebäudeart – Geschosse, Räume und Bauteile legst du danach selbst an">Von Hand anlegen</button>
           </div></Show>
         </LeereSeite>
       ),

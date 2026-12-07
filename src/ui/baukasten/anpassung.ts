@@ -122,6 +122,8 @@ export interface Anpassung {
   baumSymbol?: (k: Knoten) => string | undefined;
   // --- Anlegen ---
   /** Vorbelegung für einen neuen Eintrag (z. B. nächste Nummer, heutiges Datum). Bekommt die Einträge, die gerade zur Auswahl gehören. */
+  /** Stellschraube: im Fenster „Neu“ nur diese Felder – alles Weitere steht danach in der Karte (z. B. ein Gebäude von Hand: nur Bezeichnung und Art; die Fragen zur Schätzung stellt der Assistent) */
+  neuNur?: string[];
   neuVorgabe?: (vorhandene: Zeile[], schon: Record<string, unknown>) => Record<string, string | number | boolean | null>;   // schon: was der neue Eintrag ohnehin bekommt (Zusammenhang, Ast des Baums)
   /** Vor jedem Anlegen in der Ansicht (Neu, Zeile einfügen, Zeilen aus Excel): anlegen, was der Eintrag braucht und noch fehlt –
    *  z. B. die erste Fenster- & Türliste (Wunsch 07.12.2026). Danach wird „fest“ neu gelesen. */

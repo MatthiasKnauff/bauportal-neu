@@ -20,6 +20,8 @@ ok((await S()).vorbemerkung?.filter((x) => !x.geloescht).length === 70, '70 Vorb
 // im LV
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 await zu(a, 'Ausschreibung & Abrechnung'); await a.waitForTimeout(800);
+// das LV in Bearbeitung (das erste ist nach ava.mjs vergeben und gesperrt)
+{ const r = a.locator('.lvt-lv:not(.offen)', { hasText: 'Maler aus GAEB' }); if (await r.count()) await r.first().click(); await a.waitForTimeout(400); }
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Vorbemerkungen' }).click();
 const vb = a.locator('.lvt-vorbem'); await vb.waitFor();
 const vorher = await vb.locator('textarea').inputValue();
