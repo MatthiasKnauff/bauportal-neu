@@ -64,7 +64,7 @@ export function Dialog(p: { titel: string; children: JSX.Element; knoepfe: JSX.E
     <Portal>
       <div class="fenster-hinter" classList={{ 'ueber-ansehen': ueberAnsehen, vollbild: p.vollbild }}>
         <div class="fenster" classList={{ breit: p.breit, gross: p.gross, vollbild: p.vollbild }} role="dialog" aria-modal="true" aria-label={p.titel} tabindex="-1" ref={kasten}
-          style={{ translate: `${versatz().x}px ${versatz().y}px`, ...(p.breite ? { 'max-width': `min(calc(${p.breite} * var(--px)), 100%)` } : {}) }}>
+          style={{ ...(p.vollbild ? {} : { translate: `${versatz().x}px ${versatz().y}px` }), ...(p.breite ? { 'max-width': `min(calc(${p.breite} * var(--px)), 100%)` } : {}) }}>
           <h2 class="fenster-titel" onPointerDown={ziehen} title="Zum Verschieben ziehen">{p.titel}<Show when={p.unter}><span class="fenster-unter">{p.unter}</span></Show></h2>
           <div class="fenster-inhalt">{p.children}</div>
           {/* Die Knöpfe bleiben im Fenster (nur verdeckt), damit „Verwerfen“ den gedrückten Knopf danach wirklich auslöst */}

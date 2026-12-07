@@ -57,6 +57,9 @@ export function schriftUndStil(w: Record<string, unknown>, ziel: HTMLElement = d
   ziel.style.setProperty('--px', `${schriftmass(w.schriftmass) / 100}px`);   // Maßstab aller Maße (stil.css: calc(N * var(--px))), kein zoom
   if (ziel === document.documentElement) setMass(schriftmass(w.schriftmass) / 100);
   for (const x of STIL) { const v = String(w[x.feld] ?? ''); if (v) ziel.dataset[x.feld] = v; else delete ziel.dataset[x.feld]; }
+  // Stil „kantig“ und „Schatten aus“ setzen die Variablen selbst (statt sie in stil.css mit !important zu übersteuern) – nach anwenden()
+  if (w.rahmen === 'kantig') ziel.style.setProperty('--rund', '0');
+  if (w.schatten === 'aus') ziel.style.setProperty('--schatten', 'none');
 }
 
 /** Maßstab der Oberfläche für Maße, die im Code stehen und zu CSS-Maßen passen müssen (Zeilenhöhen, Symbolgrößen): masz(30) = 30 × Maßstab. */
