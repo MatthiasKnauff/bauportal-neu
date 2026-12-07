@@ -182,7 +182,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   const lv = () => lvVon(p.m);
   // Positionen mit Fotos, Dokumenten oder einer Ansicht (Wunsch 07.12.2026): ein kleines Zeichen im Baum
   const mitAnhang = createMemo(() => new Set(lebende('dokument').map((d) => String(d.werte.bezug ?? '')).filter(Boolean)));
-  // Höhe der Summen unter der Tabelle (Trenner) – null: so hoch wie nötig
+  // Höhe der Summen unter der Tabelle (Trenner, Wunsch 07.12.2026): nach oben ziehen macht sie höher, nach unten kleiner – null: so hoch wie nötig
   let fussEl: HTMLDivElement | undefined;
   const [fussHoehe, setFussHoehe] = createSignal<number | null>((() => { try { const v = Number(localStorage.getItem(`bp.lvfuss.${p.speicher}`)); return v > 0 ? v : null; } catch { return null; } })());
   const positionen = createMemo(() => {
@@ -729,9 +729,9 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
           </div>
           <Show when={p.fuss?.length}><div class="lvt-fuss">
             {/* Trenner an der Oberkante (Wunsch 07.12.2026): die Summen kleiner ziehen, damit mehr Positionen zu sehen sind – gemerkt je Ansicht */}
-            <Griff waagerecht titel="Höhe der Summen" wert={fussHoehe() ?? fussEl?.offsetHeight ?? 200} min={30} max={600} werk={600} richtung={-1}
+            <Griff waagerecht titel="Höhe der Summen" wert={fussHoehe() ?? fussEl?.offsetHeight ?? 200} min={30} max={Math.round(window.innerHeight * 0.7)} werk={fussEl?.scrollHeight ?? 200} richtung={-1}
               onWert={setFussHoehe} onFertig={(w) => { try { localStorage.setItem(`bp.lvfuss.${p.speicher}`, String(w)); } catch { /* ohne Speicher */ } }} />
-            <div class="lvt-fuss-zeilen" ref={fussEl} style={fussHoehe() != null ? { 'max-height': `${fussHoehe()}px` } : undefined}>
+            <div class="lvt-fuss-zeilen" ref={fussEl} style={fussHoehe() != null ? { height: `${fussHoehe()}px` } : undefined}>
             <For each={p.fuss ?? []}>{(f) => (
               <div class={`lvt-zeile ${f.klasse ?? ''}`} role="row">
                 <For each={spalten()}>{(s, i) => <div class="lvt-zelle" classList={{ rechts: true }} style={{ width: `${s.breite}px` }} data-spalte={s.id}>{i() === 0 ? f.titel : f.wert(s, positionen())}</div>}</For>

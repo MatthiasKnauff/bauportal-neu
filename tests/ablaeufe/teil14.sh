@@ -20,6 +20,7 @@ lauf; r=$(timeout 300 node partner.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|E
 lauf; r=$(timeout 300 node erinnerung.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo "erinnerung: $n"; [ $n != 0 ] && echo "$r" | grep -v "^\s*at " | grep -E "^FEHLT|Error|waiting for" | head -3
 lauf; r=$(timeout 300 node adrneu.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo "adrneu: $n"
 lauf; timeout 300 node ava.mjs >/dev/null 2>&1; r=$(timeout 400 node lvneu.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo "lvneu: $n"; [ $n != 0 ] && echo "$r" | grep -E "^FEHLT|Error" | head -3
+lauf; timeout 300 node ava.mjs >/dev/null 2>&1; r=$(timeout 400 node lvfuss.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo "lvfuss: $n"; [ $n != 0 ] && echo "$r" | grep -E "^FEHLT|Error" | head -3
 lauf; timeout 300 node ava.mjs >/dev/null 2>&1; r=$(timeout 300 node vorbem.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo "vorbem: $n"; [ $n != 0 ] && echo "$r" | grep -v "^\s*at " | grep -E "^FEHLT|Error|waiting for" | head -3
 lauf; timeout 250 node bzp.mjs >/dev/null 2>&1; r=$(timeout 300 node bzppfeil.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo "bzppfeil: $n"
 lauf; r=$(timeout 300 node planung.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo "planung: $n"; [ $n != 0 ] && echo "$r" | grep -v "^\s*at " | grep -E "^FEHLT|Error|waiting for" | head -3
