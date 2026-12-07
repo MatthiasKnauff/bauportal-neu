@@ -9,6 +9,7 @@ import type { Werte } from '../kern/modell';
 import { datumPlus, datumText, heuteIso } from '../kern/datum';
 import { angebotUebernehmen } from './partnerangebotbuero';
 import type { Entwurf } from './partnerangebot';
+import type { Eingereicht } from './partnerrechnung';
 import { SYSTEM, alsBenutzer, type Db } from './db';
 import { ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
 import { dokumentAblegen } from './dokument';
@@ -17,7 +18,8 @@ import { rolleVon } from './foto';
 import { endungVon as endung } from '../kern/ablageordner';
 
 export type Eingang =
-  | { art: 'datei'; freigabe: string; name: string; text: string; sammeln?: boolean }   // sammeln: Unterlagen – ein offenes To-do je Link, weitere Dateien kommen dazu
+  | { art: 'datei'; freigabe: string; name: string; text: string; sammeln?: boolean; rechnung?: string }   // sammeln: Unterlagen – ein offenes To-do je Link, weitere Dateien kommen dazu; rechnung: Anlage einer eingereichten Rechnung
+  | { art: 'rechnung'; freigabe: string; rechnung: Omit<Eingereicht, 'anlagen'> }   // Rechnung der beauftragten Firma (server/partnerrechnung.ts)
   | { art: 'geoeffnet'; freigabe: string; zeit: string }
   | { art: 'angebot'; freigabe: string; daten: Record<string, unknown> }
   | { art: 'verlaengerung'; freigabe: string }
@@ -56,7 +58,24 @@ async function verarbeiten(db: Db, register: Modulregister, umgebung: string, e:
   if ('freigabe' in e && !freigabe) return true;   // die Freigabe gibt es nicht mehr – nichts zu tun
   const todo = async (titel: string, notiz: string) => befehl('aufgabe', 'anlegen', randomUUID(), {
     titel: titel.slice(0, 200), notiz, faellig: heuteIso(), erledigt: false, projekt: String(freigabe.projekt), personen: await ansprechpartner(db, String(freigabe.id)), von: null, partner: String(freigabe.id) });
+  const ordnerDerFirma = (rolle: string) => alsBenutzer(db, SYSTEM, async (c) => {
+    const ang = (await c.query('select id, lv, bieter from o_angebot where id::text = $1', [String(freigabe.ziel ?? '')])).rows[0] as { id: string; lv: string | null; bieter: string | null } | undefined;
+    const nummer = String((await c.query('select nummer from o_projekt where id = $1', [freigabe.projekt])).rows[0]?.nummer ?? '');
+    const platz = ang ? await platzhalterAus(c, register, 'angebot', ang.id, { lv: ang.lv, bieter: ang.bieter }, nummer) : { projekt: nummer, firma: String(freigabe.name ?? '') };
+    return ordnerZurRolle(c, rolleVon(rolle), { projekt: String(freigabe.projekt) }, platz);
+  });
   switch (e.art) {
+    case 'rechnung': {
+      // Rechnung der Firma: im Bauportal die Rechnung (offen, nach Aufmaß) mit ihren Mengen zum Prüfen, dazu ein To-do für die Bauleitung
+      const ang = (await db.query('select lv, bieter from o_angebot where id::text = $1 and not geloescht', [String(freigabe.ziel ?? '')])).rows[0];
+      if (!ang) return true;
+      const r = e.rechnung, titel = r.art === 'schluss' ? 'Schlussrechnung' : 'Abschlagsrechnung';
+      await befehl('rechnung', 'anlegen', r.id, { projekt: String(freigabe.projekt), lv: ang.lv, firma: ang.bieter, art: r.art, nummer: r.nummer, datum: r.datum, eingang: heuteIso(),
+        betrag: r.betrag, pruefweg: 'aufmass', status: 'offen' });
+      for (const [position, menge] of Object.entries(r.mengen)) await befehl('rechnungsmenge', 'anlegen', randomUUID(), { projekt: String(freigabe.projekt), rechnung: r.id, position, menge });
+      await todo(`${titel} ${r.nummer} von ${freigabe.name} prüfen`, `Im Partnerportal eingereicht: ${titel} ${r.nummer} vom ${datumText(r.datum)}, Leistungsstand netto ${r.betrag.toLocaleString('de-DE', { minimumFractionDigits: 2 })} €. Die Mengen laut Firma stehen schon an der Rechnung; Anlagen folgen an der Rechnung.`);
+      return true;
+    }
     case 'angebot': return angebotUebernehmen(db, register, befehl, String(freigabe.ziel ?? ''), e.daten as unknown as Entwurf);
     case 'verlaengerung': {
       // die erste Bitte: eine Woche ohne Weiteres (nur für diese Bieter:in); jede weitere entscheidet der Bauleiter
@@ -72,15 +91,11 @@ async function verarbeiten(db: Db, register: Modulregister, umgebung: string, e:
       if (!datei) return true;
       const art = endung(e.name).toLowerCase();
       const vorschau = MIT_VORSCHAU.has(art) ? Buffer.from((await dateiLesen(e.name, datei)).vorschau, 'base64') : Buffer.alloc(0);
-      // Ordner nach den Ablageregeln (Entscheidung 07.12.2026): zum Angebot der Firma – Gewerk aus dem LV, Firma aus dem Angebot
-      const unterordner = await alsBenutzer(db, SYSTEM, async (c) => {
-        const ang = (await c.query('select id, lv, bieter from o_angebot where id::text = $1', [String(freigabe.ziel ?? '')])).rows[0] as { id: string; lv: string | null; bieter: string | null } | undefined;
-        const nummer = String((await c.query('select nummer from o_projekt where id = $1', [freigabe.projekt])).rows[0]?.nummer ?? '');
-        const platz = ang ? await platzhalterAus(c, register, 'angebot', ang.id, { lv: ang.lv, bieter: ang.bieter }, nummer) : { projekt: nummer, firma: String(freigabe.name ?? '') };
-        return ordnerZurRolle(c, rolleVon('angebot_unterlagen'), { projekt: String(freigabe.projekt) }, platz);
-      });
-      const r = await dokumentAblegen(db, register, umgebung, SYSTEM, { id: randomUUID(), projekt: String(freigabe.projekt), art: 'Partnerportal', name: e.name,
-        unterordner, daten: datei, vorschau, bezugObjekt: 'freigabe', bezug: String(freigabe.id), grenze: DATEI_GRENZE });
+      // Ordner nach den Ablageregeln (Entscheidung 07.12.2026): zum Angebot der Firma – Gewerk aus dem LV, Firma aus dem Angebot;
+      // Anlagen einer Rechnung zur Rechnungsprüfung der Firma, an der Rechnung
+      const unterordner = await ordnerDerFirma(e.rechnung ? 'rechnungspruefung' : 'angebot_unterlagen');
+      const r = await dokumentAblegen(db, register, umgebung, SYSTEM, { id: randomUUID(), projekt: String(freigabe.projekt), art: e.rechnung ? 'rechnung' : 'Partnerportal', name: e.name,
+        unterordner, daten: datei, vorschau, bezugObjekt: e.rechnung ? 'rechnung' : 'freigabe', bezug: e.rechnung ?? String(freigabe.id), grenze: DATEI_GRENZE });
       // Unterlagen (mehrere auf einmal): nicht je Datei ein To-do (nie zu viele Meldungen) – das offene To-do dieses Links bekommt die Datei dazu
       const offen = e.sammeln ? (await db.query("select id, notiz from o_aufgabe where partner = $1 and not erledigt and not geloescht and titel = $2 limit 1",
         [String(freigabe.id), `${e.text} von ${freigabe.name}`])).rows[0] : null;

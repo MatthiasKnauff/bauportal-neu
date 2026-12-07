@@ -67,6 +67,11 @@ await bef('angebot', 'aendern', ang, { beauftragt: true }); await abgleichen();
 await g.goto(`${P}/partner/${sa}`);
 ok(/Ihr Auftrag: .*Fliesen/.test(await g.locator('main').innerText()), 'beauftragt: Seite des Auftrags auf dem eigenen Server');
 { const u = await g.request.get(`${P}/partner/${sa}/unterlage/lv`); ok(u.status() === 200 && /pdf/.test(u.headers()['content-type'] ?? ''), 'Auftrags-LV aus dem Spiegel ' + u.status()); }
+// Rechnung auf dem eigenen Server: vereinbarter Preis aus dem Spiegel, eingereicht kommt sie beim Abgleich ins Bauportal
+await g.getByLabel('Rechnungsnummer').fill('R-7'); await g.getByLabel('Rechnungsdatum').fill('2026-12-07'); await g.getByLabel('Menge bisher 01').fill('10');
+ok(/649,00 €/.test(await g.locator('.rsumme').innerText()), 'Preis aus dem Spiegel: 10 × 64,90');
+await g.getByRole('button', { name: 'Rechnung einreichen' }).click(); await abgleichen();
+ok((await S()).rechnung.some((x) => x.werte.nummer === 'R-7' && x.werte.betrag === 649), 'nach dem Abgleich: Rechnung im Bauportal');
 
 // zurückziehen: nach dem Abgleich ist die Seite dort weg
 await bef('freigabe', 'aendern', fid2, { zurueckgezogen: true });

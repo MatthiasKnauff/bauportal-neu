@@ -15,7 +15,7 @@ import { UNTERLAGEN, type Partnerdateien, type Unterlage } from './partner';
 /** Was gespiegelt wird – Tabelle → Schlüsselspalte. Andere Tabellen nimmt der Spiegel nicht an. */
 export const SPIEGEL: Record<string, string> = {
   o_buero: 'id', kern_buerodatei: 'name', o_projekt: 'id', o_freigabe: 'id',
-  o_version: 'id', o_vorgang: 'id', o_verknuepfung: 'id', o_zeitplan: 'id', o_freier_tag: 'id', o_lv: 'id', o_lv_position: 'id', o_angebot: 'id',
+  o_version: 'id', o_vorgang: 'id', o_verknuepfung: 'id', o_zeitplan: 'id', o_freier_tag: 'id', o_lv: 'id', o_lv_position: 'id', o_angebot: 'id', o_angebot_preis: 'id',
 };
 
 /** Schlüssel der Dateien im Spiegel: der Bauzeitenplan als PDF je Freigabe, die Unterlagen des Auftrags je Angebot. */

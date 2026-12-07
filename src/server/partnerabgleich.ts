@@ -87,6 +87,8 @@ async function sammeln(db: Db, register: Modulregister): Promise<{ tabellen: Rec
     o_angebot: await zeilen(db, 'select * from o_angebot where not geloescht and id::text = any($1::text[])', [angebote]),
     o_lv: await zeilen(db, 'select * from o_lv where not geloescht and id::text = any($1::text[])', [lvs]),
     o_lv_position: await zeilen(db, 'select * from o_lv_position where not geloescht and lv::text = any($1::text[])', [lvs]),
+    // die vereinbarten Preise – nur beauftragter Angebote (für die Rechnung der Firma)
+    o_angebot_preis: await zeilen(db, 'select * from o_angebot_preis where not geloescht and angebot::text = any($1::text[])', [angebote.filter((a) => beauftragt.has(a))]),
   };
   const dateien: Datei[] = [];
   for (const z of gelten) {

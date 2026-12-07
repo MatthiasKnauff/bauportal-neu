@@ -135,6 +135,21 @@ await g.goto(`${B}/partner/${s}`);
 { const u = await g.request.get(`${B}/partner/${s}/unterlage/lv`); ok(u.status() === 200 && /pdf/.test(u.headers()['content-type'] ?? ''), 'Auftrags-LV als PDF');
   ok((await g.request.get(`${B}/partner/${s}/unterlage/vertrag`)).status() === 404, 'Bauvertrag erst, wenn es ihn gibt'); }
 { const fremd = await (await br.newContext()).newPage(); ok((await fremd.request.get(`${B}/partner/${s}/unterlage/lv`)).status() === 404, 'Unterlage nur angemeldet'); await fremd.close(); }
+// Abschlagsrechnung: Leistungsstand je Position (Pauschale in %), Rechnung als PDF – im Bauportal Rechnung mit Mengen laut Firma und To-do
+await g.getByLabel('Rechnungsnummer').fill('AR-1'); await g.getByLabel('Rechnungsdatum').fill('2026-12-07');
+await g.getByLabel('Menge bisher 01.0010').fill('60'); await g.getByLabel('Anteil in % 01.0030').fill('50');
+ok(/2\.274,00 €/.test(await g.locator('.rsumme').innerText()), 'Leistungsstand rechnet mit (60 × 25,40 + 50 % von 1.500)');
+await g.setInputFiles('input[aria-label="Rechnung, Aufmaß und Fotos"]', [{ name: 'AR-1.pdf', mimeType: 'application/pdf', buffer: pdf }, { name: 'Aufmass.png', mimeType: 'image/png', buffer: bild }]);
+await g.getByRole('button', { name: 'Rechnung einreichen' }).click();
+ok(/Rechnung ist eingereicht/.test(await text()), 'Rechnung eingereicht');
+{ const o = await S(), re = o.rechnung.find((x) => x.werte.nummer === 'AR-1' && x.werte.lv === lv);
+  ok(!!re && re.werte.art === 'abschlag' && re.werte.betrag === 2274 && re.werte.status === 'offen' && re.werte.firma === firma, 'Bauportal: Abschlagsrechnung angelegt (offen, 2.274 €)');
+  const mg = o.rechnungsmenge.filter((x) => x.werte.rechnung === re?.id);
+  ok(mg.length === 2 && mg.some((x) => x.werte.position === pos.n && x.werte.menge === 60) && mg.some((x) => x.werte.position === pos.p && x.werte.menge === 0.5), 'Bauportal: Mengen laut Firma an der Rechnung');
+  ok(o.aufgabe.some((x) => /Abschlagsrechnung AR-1 von .* prüfen/.test(String(x.werte.titel))), 'Bauportal: To-do „Rechnung prüfen“');
+  ok(o.dokument.filter((x) => x.werte.bezug === re?.id && x.werte.bezug_objekt === 'rechnung').length === 2, 'Bauportal: Rechnung und Aufmaß hängen an der Rechnung'); }
+await g.reload();
+ok(/Bisher eingereicht[\s\S]*AR-1/.test(await text()) && await g.getByLabel('Menge bisher 01.0010').inputValue() === '60', 'nächste Rechnung setzt auf dem letzten Stand auf');
 
 // Verlängerung: die erste eine Woche automatisch, die zweite geht an den Bauleiter
 const lv2 = crypto.randomUUID(), ang2 = crypto.randomUUID(), fid2 = crypto.randomUUID(), s2 = crypto.randomUUID().replace(/-/g, '');

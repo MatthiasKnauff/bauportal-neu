@@ -134,6 +134,8 @@ const MELDUNG: Record<string, [string, boolean]> = {
   gaeb_leer: ['In der Datei waren keine Preise zu Positionen dieses LV.', false], gaeb_fehler: ['Die Datei ließ sich nicht als GAEB lesen (X84, X83 oder D84).', false],
   verlaengerung: ['Ihre Bitte um Verlängerung ist angekommen. Eine Woche wird ohne Weiteres gewährt; das neue Datum steht gleich oben.', true],
   zu: ['Das Angebot ist abgegeben – ändern geht nicht mehr.', false],
+  rechnung: ['Danke – Ihre Rechnung ist eingereicht. Die Bauleitung prüft sie.', true], rechnung_nummer: ['Bitte die Rechnungsnummer eintragen.', false],
+  rechnung_datum: ['Bitte das Rechnungsdatum eintragen.', false], rechnung_mengen: ['Bitte bei mindestens einer Position den Leistungsstand eintragen.', false],
   unterschrift: ['Danke – die unterschriebene Seite ist beim Büro angekommen.', true], datei_art: ['Bitte als PDF oder Foto (JPG, PNG) schicken.', false],
   unterlagen: ['Danke – Ihre Unterlagen sind beim Büro angekommen.', true],
   genug: ['Heute sind schon genug Dateien angekommen – bitte morgen wieder oder per Mail an das Büro.', false],
@@ -201,7 +203,7 @@ export function angebotHtml(l: Lage, s: string, f: Werte, meldung: string, handy
 
 /** Seite der beauftragten Firma nach dem Zuschlag (Wunsch: Bieter-Seite nach dem Zuschlag): die Unterlagen des Auftrags als PDF
  *  und Dateien an die Bauleitung schicken. unterlagen: welche es gibt (art, titel). */
-export function auftragHtml(l: Lage, s: string, unterlagen: { art: string; titel: string }[], meldung: string): string {
+export function auftragHtml(l: Lage, s: string, unterlagen: { art: string; titel: string }[], meldung: string, rechnung = ''): string {
   const m = MELDUNG[meldung];
   const ablage = `<form method="post" action="/partner/${s}/datei" enctype="multipart/form-data">
     <input type="hidden" name="zweck" value="unterlage"><label class="ablage"><b>Dateien hierher ziehen</b><span>oder klicken zum Auswählen – auch mehrere</span><span class="gewaehlt"></span>
@@ -212,6 +214,7 @@ export function auftragHtml(l: Lage, s: string, unterlagen: { art: string; titel
     <section class="block"><h3>Unterlagen zum Auftrag</h3>
     ${unterlagen.length ? `<ul class="unterlagen">${unterlagen.map((u) => `<li><a class="knopf zweit" href="/partner/${s}/unterlage/${u.art}">${sicher(u.titel)} (PDF)</a></li>`).join('')}</ul>`
       : '<p class="h">Die Unterlagen stehen hier, sobald das Büro sie fertig hat.</p>'}</section>
+    ${rechnung}
     <section class="block"><h3>Dateien an die Bauleitung</h3><p class="h">Nachweise, Fotos, Lieferscheine … als PDF oder Foto.</p>${ablage}</section></div>`;
 }
 
@@ -229,6 +232,10 @@ export function zeichnenHtml(s: string, t: string, stand: '' | 'leer' | 'genug' 
 
 /** Das einzige Skript der Partnerseiten (mit Nonce): Unterschrift zeichnen und als Bild mitschicken; gewählte oder hineingezogene Dateien nennen. */
 export const ANGEBOT_SKRIPT = `document.addEventListener('DOMContentLoaded',function(){
+document.querySelectorAll('.rechnung form').forEach(function(f){function z(v){v=String(v||'').trim().replace(/\s|€/g,'');if(!v)return 0;v=v.indexOf(',')>=0?v.replace(/\./g,'').replace(',','.'):v;var n=Number(v);return isFinite(n)?n:0;}
+function g(n){return n.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function neu(){var s=0;f.querySelectorAll('tr[data-ep]').forEach(function(r){var i=r.querySelector('input'),b=z(i&&i.value)*Number(r.getAttribute('data-f'))*Number(r.getAttribute('data-ep'));s+=b;r.querySelector('.gp').textContent=i&&i.value?g(b):'';});f.querySelector('.rsumme').textContent=g(s)+' €';}
+f.addEventListener('input',neu);neu();});
 document.querySelectorAll('table.lv tr.titel').forEach(function(t){function um(){var oz=t.getAttribute('data-oz')+'.',auf=t.getAttribute('aria-expanded')!=='true';t.setAttribute('aria-expanded',auf?'true':'false');t.querySelector('.klapp').textContent=auf?'▾':'▸';
 var r=t.nextElementSibling;while(r&&(r.getAttribute('data-oz')||'').indexOf(oz)===0){if(auf){r.hidden=false;if(r.classList.contains('titel')){r.setAttribute('aria-expanded','true');r.querySelector('.klapp').textContent='▾';}}else r.hidden=true;r=r.nextElementSibling;}}
 t.addEventListener('click',function(e){if(e.target.closest('input,a,button'))return;um();});t.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();um();}});});
