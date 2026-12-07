@@ -20,7 +20,19 @@ ok(i('BETEILIGTE') >= 0 && i('BETEILIGTE') < i('NOTIZ') && i('NOTIZ') < i('WER A
 // 07.12.2026: keine Druckknöpfe (Kostenkontrolle, Grundstückskarte) an der Projektkarte; Teams wählbar oder Hinweis, dazu der Weg zu den Projektteams
 ok(!/Drucken \/ PDF/.test(t), 'keine Druckknöpfe an der Projektkarte');
 ok(/Noch keine Projektteams angelegt|Teams/.test(t) && await d.getByRole('button', { name: 'Projektteams anlegen und ändern …' }).count() === 1, 'Teams: Auswahl bzw. Hinweis und „Projektteams anlegen und ändern …“');
+// 07.12.2026: nicht gefundener Kontakt → „＋ … als Kontakt anlegen …“ öffnet das Fenster mit Prüfung auf Vorhandenes; „Nehmen“ wählt den vorhandenen
+{ const ab = d.locator('details.abschnitt', { has: a.locator('summary', { hasText: /Bauherr:in/ }) }).first();
+  if (await ab.getAttribute('open') === null) await ab.locator('summary').click();
+  const bh = d.locator('.feld', { has: a.locator('label', { hasText: /^Bauherr:in$/ }) }).locator('.auswahlliste-knopf');
+  await bh.click(); const f = a.locator('.auswahlliste-fenster'); await f.locator('input').last().fill('Dachdeckerei Beispiel Essen');
+  ok(/als Kontakt anlegen/.test(await a.locator('.auswahlliste-neu').innerText()), 'Bauherr:in: „＋ … als Kontakt anlegen …“');
+  await a.locator('.auswahlliste-neu').click();
+  const n = a.getByRole('dialog', { name: 'Kontakt anlegen' }); await n.waitFor();
+  ok(/Schon vorhanden/.test(await n.innerText()) && await n.getByRole('button', { name: 'Nehmen' }).count() >= 1, 'Fenster „Kontakt anlegen“: schon vorhanden – „Nehmen“');
+  await n.getByRole('button', { name: 'Nehmen' }).first().click(); await a.waitForTimeout(400);
+  ok(/Dachdeckerei Beispiel/.test(await bh.innerText()), 'der vorhandene ist gewählt, kein neuer Kontakt: ' + await bh.innerText()); }
 await d.getByRole('button', { name: 'Abbrechen' }).click();
+if (await a.getByRole('alertdialog').count()) { await a.getByRole('alertdialog').getByRole('button', { name: 'Verwerfen' }).click(); await a.waitForTimeout(300); }   // die gewählte Bauherr:in von oben
 await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Verwaltung$/ }) }).click(); await a.waitForTimeout(600);
 await a.getByText('Ablage & Server', { exact: true }).first().click(); await a.waitForTimeout(800);
 const f = a.locator('aside.karte[aria-label="Projektordner"]');

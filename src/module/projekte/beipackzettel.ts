@@ -32,13 +32,14 @@ export const projekt: ObjektModell = {
     { name: 'kostenrahmen', titel: 'Kostenrahmen brutto in €', art: 'zahl', kartenBreite: 3, gruppe: 'Projekt' },
     { name: 'ki_extern_aus', titel: 'Keine externe KI (Vorgabe der Bauherrschaft)', art: 'ja_nein', kartenBreite: 3, gruppe: 'Projekt', nurMit: 'ki_extern' },   // erst, wenn eine externe KI eingerichtet ist
     // Bauherr:in und Beteiligte (wie bisher): Kontakte aus den Adressen – keine Rollen an der Beteiligtenliste
-    { name: 'bauherrschaft', titel: 'Bauherr:in', art: 'verweis', ziel: 'kontakt', inListe: true, breite: 200, gruppe: 'Bauherr:in' },
-    { name: 'bh_vertreter', titel: 'Vertreten durch (z. B. Hausverwaltung, Geschäftsführung)', art: 'verweis', ziel: 'kontakt', gruppe: 'Bauherr:in' },
-    { name: 'bh_ansprech', titel: 'Ansprechpartner:in', art: 'verweis', ziel: 'kontakt', gruppe: 'Bauherr:in' },
+    // nicht gefunden → „＋ … als Kontakt anlegen …“ (Fenster mit Prüfung auf Vorhandenes, 07.12.2026)
+    { name: 'bauherrschaft', titel: 'Bauherr:in', art: 'verweis', ziel: 'kontakt', neuAnlegen: {}, inListe: true, breite: 200, gruppe: 'Bauherr:in' },
+    { name: 'bh_vertreter', titel: 'Vertreten durch (z. B. Hausverwaltung, Geschäftsführung)', art: 'verweis', ziel: 'kontakt', neuAnlegen: {}, gruppe: 'Bauherr:in' },
+    { name: 'bh_ansprech', titel: 'Ansprechpartner:in', art: 'verweis', ziel: 'kontakt', neuAnlegen: {}, gruppe: 'Bauherr:in' },
     { name: 'bauherr', titel: 'Bauherr:in (Text aus der Übernahme)', art: 'text', verborgen: true },   // wird einmal einem Kontakt zugeordnet (server/grundausstattung)
     ...([['projektsteuerung', 'Projektsteuerung'], ['objektplanung', 'Objektplanung / Architekt:in'], ['tragwerk', 'Tragwerksplanung'], ['sigeko', 'SiGeKo'],
       ['bauleitung', 'Bauleiter:in (nach Landesbauordnung)'], ['nw_waerme', 'Wärmeschutz- / Energienachweis (GModG)'], ['nw_schall', 'Schallschutznachweis'], ['nw_brand', 'Brandschutznachweis']] as const)
-      .map(([name, titel]) => ({ name, titel, art: 'verweis' as const, ziel: 'kontakt', gruppe: 'Beteiligte' })),
+      .map(([name, titel]) => ({ name, titel, art: 'verweis' as const, ziel: 'kontakt', neuAnlegen: {}, gruppe: 'Beteiligte' })),
     { name: 'strasse', spalte: true, titel: 'Straße und Hausnummer', art: 'text', gruppe: 'Baustelle' },
     { name: 'plz', spalte: true, titel: 'PLZ', art: 'text', kartenBreite: 2, gruppe: 'Baustelle' },
     { name: 'ort', titel: 'Ort', art: 'text', inListe: true, breite: 150, kartenBreite: 4, gruppe: 'Baustelle' },
@@ -49,7 +50,7 @@ export const projekt: ObjektModell = {
     { name: 'flaeche', titel: 'Grundstücksfläche in m²', art: 'zahl', kartenBreite: 3, gruppe: 'Grundstück' },
     { name: 'hoehe_nhn', titel: 'Geländehöhe in m über NHN', art: 'zahl', kartenBreite: 3, gruppe: 'Grundstück' },
     // Bauantrag (wie bisher: gilt für alle Anträge des Projekts)
-    { name: 'behoerde', titel: 'Untere Bauaufsichtsbehörde', art: 'verweis', ziel: 'kontakt', gruppe: 'Bauantrag' },
+    { name: 'behoerde', titel: 'Untere Bauaufsichtsbehörde', art: 'verweis', ziel: 'kontakt', neuAnlegen: {}, gruppe: 'Bauantrag' },
     { name: 'genehmigung_az', spalte: true, titel: 'Baugenehmigung – Aktenzeichen', art: 'text', kartenBreite: 3, gruppe: 'Bauantrag' },
     { name: 'genehmigung_datum', spalte: true, titel: 'Baugenehmigung vom', art: 'datum', kartenBreite: 3, gruppe: 'Bauantrag' },
     { name: 'bplan', titel: 'Bebauungsplan (leer: Innenbereich)', art: 'text', gruppe: 'Bauantrag' },

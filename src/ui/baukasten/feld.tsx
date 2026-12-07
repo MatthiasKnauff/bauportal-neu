@@ -4,8 +4,8 @@ import { For, Match, Show, Switch, createMemo, createSignal, createUniqueId, typ
 import type { Feld, Wert, Werte } from '../../kern/modell';
 import { HERKUNFT } from '../../kern/befehl';
 import { feldtext } from '../../kern/druck';
-import { ausfuehren, feldWerte, gemerkt, lebende, objektname, sicht, verweisname } from '../unterbau/abgleich';
-import { darf, modell, neueKennung } from '../unterbau/api';
+import { feldWerte, gemerkt, lebende, objektname, sicht, verweisname } from '../unterbau/abgleich';
+import { darf, modell } from '../unterbau/api';
 import { Auswahlliste } from './auswahlliste';
 import { PersonenWahl } from './personenwahl';
 import { Datumsfeld } from './datum';
@@ -13,6 +13,7 @@ import { geltendeVersion } from '../unterbau/versionswahl';
 import { hinweis } from '../unterbau/meldungen';
 import { vorschlagsliste } from './vorschlagsliste';
 import { kiAnbindungen, kiOeffnen } from './ki';
+import { setNeuAuftrag } from './neuimfenster';
 
 // Auswahl mit eigenen Werten (wie die Kontaktart im bisherigen Bauportal): die festen Optionen, dann die eigenen, die es
 // schon gibt, zuletzt „eigene … “ – das öffnet an derselben Stelle ein Eingabefeld (kein Systemdialog).
@@ -241,17 +242,11 @@ export function FeldEingabe(p: {
   );
 }
 
-/** Stellschraube „neuAnlegen“ für die Auswahlliste: „＋ … anlegen“ unter den Treffern, wenn man darf – danach gewählt. */
+/** Stellschraube „neuAnlegen“ für die Auswahlliste: „＋ … anlegen“ unter den Treffern, wenn man darf – öffnet das Fenster zum Anlegen,
+ *  vorbelegt mit dem Getippten, mit der Prüfung auf Vorhandenes (07.12.2026); angelegt oder genommen wird der Eintrag gewählt. */
 export function verweisNeu(f: Feld, onId: (id: string) => void): { titel: string; tun: (text: string) => void } | undefined {
-  return f.neuAnlegen && darf(f.ziel!, 'schreiben') ? { titel: `als ${modell(f.ziel!).titel} anlegen`, tun: (text) => onId(zielAnlegen(f, text)) } : undefined;
-}
-
-/** Stellschraube „neuAnlegen“: das Getippte als neues Ziel anlegen (ein Befehl, rückgängig zu machen) – gibt seine Kennung. */
-function zielAnlegen(f: Feld, text: string): string {
-  const m = modell(f.ziel!), id = neueKennung();
-  ausfuehren({ objekt: m.name, art: 'anlegen', objektId: id, werte: { ...f.neuAnlegen, [m.anzeigeFeld]: text } }, `„${text}“ als ${m.titel} anlegen`);
-  hinweis(`„${text}“ wurde ${m.titelMehrzahl === 'Kontakte' ? 'zu den Kontakten' : `als ${m.titel}`} hinzugefügt.`);
-  return id;
+  return f.neuAnlegen && darf(f.ziel!, 'schreiben') ? { titel: `als ${modell(f.ziel!).titel} anlegen …`,
+    tun: (text) => setNeuAuftrag({ objekt: f.ziel!, start: { ...f.neuAnlegen, [modell(f.ziel!).anzeigeFeld]: text }, onId }) } : undefined;
 }
 
 /** Stellschraube „imProjekt“: zur Wahl stehen erst die Ziele, die im Projekt schon vorkommen – in diesem Feld früherer Einträge

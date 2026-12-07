@@ -29,6 +29,7 @@ import { Scheinwerfer, type Schritt } from './baukasten/scheinwerfer';
 import { Verlauf } from './baukasten/verlauf';
 import { WerDarfHier } from './rechte';
 import { DETAILS_ALLEIN } from './baukasten/kartenrahmen';
+import { NeuImFensterZeigen } from './baukasten/detailkarte';
 import { adresseLesen, offenerEintrag, ortMelden, setKarteSchliessen, verlaufBeobachten, type Ort } from './adresse';
 import { detailsEmpfangen } from './unterbau/fensterabgleich';
 import { AnsichtZeigen, FENSTER, HANDY_APPS, KarteImFensterZeigen, karteVon, kartenZusatz, sichtbar } from './ansichten';
@@ -141,6 +142,7 @@ export function App() {
       <Show when={bereit() && !einzelkarte && !miniLink && !druckLink && !grundstueckLink && !DETAILS_ALLEIN}><SkizzeEinladungen /></Show>
       <Show when={bereit() && !einzelkarte && !miniLink && !druckLink && !grundstueckLink && !DETAILS_ALLEIN && darf('aufgabe', 'lesen')}><Benachrichtigungen /></Show>
       <KarteImFensterZeigen />
+      <NeuImFensterZeigen />
       <Druck />
       <NeuWahl /><NeueTodoFenster /><KatalogEinlesen /><ProjektordnerFenster /><OfficeFenster /><ErinnerungFenster /><FreigebenFenster /><M365Fenster /><ErkenntnisFenster /><WikiWarnung />
       <AbnahmeVorOrt />

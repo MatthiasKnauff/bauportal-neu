@@ -27,7 +27,11 @@ if (aussen) { await a.getByLabel('Firma hinzufügen suchen').fill(aussen.werte.n
 await a.getByLabel('Firma hinzufügen suchen').fill('Gerüstbau Neumann');
 const neu = a.locator('.auswahlliste-neu');
 ok(/＋ „Gerüstbau Neumann“ als Kontakt anlegen/.test(await neu.innerText()), 'unbekannt: „＋ … als Kontakt anlegen“');
-await neu.click(); await a.waitForTimeout(500);
+await neu.click();
+// 07.12.2026: erst das Fenster zum Anlegen (mit Prüfung auf Vorhandenes), vorbelegt mit dem Getippten
+{ const d = a.getByRole('dialog', { name: 'Kontakt anlegen' }); await d.waitFor();
+  ok(await d.getByLabel(/^Firma \/ Name/).first().inputValue() === 'Gerüstbau Neumann', 'Fenster „Kontakt anlegen“ mit dem Namen vorbelegt');
+  await d.getByRole('button', { name: 'Anlegen' }).click(); await a.waitForTimeout(600); }
 const s = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte;
 const k = s.kontakt.find((x) => !x.geloescht && x.werte.name === 'Gerüstbau Neumann');
 ok(k && k.werte.art === 'firma', 'Kontakt angelegt (Firma)');

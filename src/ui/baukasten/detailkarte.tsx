@@ -1,6 +1,7 @@
 // Baustein „Detailkarte“ (Platz rechts): alle Felder eines Objekts, erzeugt aus dem Datenmodell.
 // Jede Änderung eines Feldes ist ein Befehl – sofort wirksam, mit Rückgängig.
 import { FensterKnopf, Kartenrahmen, fensterNebenan } from './kartenrahmen';
+import { neuAuftrag, setNeuAuftrag } from './neuimfenster';
 import { For, Show, createEffect, createMemo, createSignal, untrack, type JSX } from 'solid-js';
 import { createStore } from 'solid-js/store';
 import { Eingabefehler, artTitelVon, gilt, leerwert, pruefeWerte, type Feld, type ObjektModell, type Wert, type Werte } from '../../kern/modell';
@@ -238,7 +239,9 @@ export function Detailkarte(p: {
  *  Einträge desselben Zusammenhangs (Wunsch 04.12.2026) mit „Öffnen“ und „Ergänzen“ – dann gibt onZu den vorhandenen mit neu = false. */
 export function NeuFenster(p: { modell: ObjektModell; start: Werte; verborgen?: string[]; onZu: (id?: string, neu?: boolean) => void;
   /** Zeile unter dem Titel (z. B. „Erkannt aus dem Bildschirm – bitte prüfen“) und ein weiterer Knopf vor „Anlegen“ */
-  unter?: string; knopf?: JSX.Element }) {
+  unter?: string; knopf?: JSX.Element;
+  /** Stellschraube: an einem ähnlichen vorhandenen „Nehmen“ statt „Öffnen“ – onZu gibt ihn mit neu = false (Auswahl eines Verweis-Felds) */
+  nehmen?: boolean }) {
   // Verweise (Projekt, Version) kommen aus dem Zusammenhang über „start“ und stehen nicht im Fenster.
   const start: Werte = {};
   for (const f of p.modell.felder) start[f.name] = p.start[f.name] ?? leerwert(f);
@@ -275,7 +278,7 @@ export function NeuFenster(p: { modell: ObjektModell; start: Werte; verborgen?: 
     <strong>Schon vorhanden – ähnlich:</strong>
     <ul><For each={aehnlich()}>{(a) => <li>
       <span class="neu-aehnlich-name">{objektname(p.modell, a.zeile.werte) || p.modell.titel}</span><small class="still-text">{a.grund}</small>
-      <button type="button" class="knopf klein" title="Diesen Eintrag nehmen statt einen neuen anzulegen" onClick={() => imFenster(a.id)}>Öffnen</button>
+      <button type="button" class="knopf klein" title="Diesen Eintrag nehmen statt einen neuen anzulegen" onClick={() => (p.nehmen ? p.onZu(a.id, false) : imFenster(a.id))}>{p.nehmen ? 'Nehmen' : 'Öffnen'}</button>
       <Show when={darf(p.modell.name, 'schreiben')}><button type="button" class="knopf klein" title="Die Angaben von hier in die leeren Felder des vorhandenen übernehmen" onClick={() => ergaenzen(a.zeile)}>Ergänzen</button></Show>
     </li>}</For></ul>
   </div>;
@@ -307,4 +310,10 @@ export function NeuFenster(p: { modell: ObjektModell; start: Werte; verborgen?: 
       </form>
     </Dialog>
   );
+}
+
+/** Das Fenster zum Anlegen aus einem Verweis-Feld (Stellschraube „neuAnlegen“, baukasten/neuimfenster.ts) – einmal in der Oberfläche. */
+export function NeuImFensterZeigen() {
+  return <Show when={neuAuftrag()} keyed>{(a) => <NeuFenster modell={modell(a.objekt)} start={a.start} nehmen
+    onZu={(id) => { setNeuAuftrag(null); if (id) a.onId(id); }} />}</Show>;
 }

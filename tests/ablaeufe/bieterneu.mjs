@@ -12,6 +12,7 @@ await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name
 const d = a.getByRole('dialog', { name: 'Bieter:in hinzufügen' }); await d.locator('.auswahlliste-knopf').click();
 await a.keyboard.type('Neubieter Prüfbau GmbH'); await a.waitForTimeout(200);
 await a.locator('.auswahlliste-neu').click(); await a.waitForTimeout(300);
+{ const n = a.getByRole('dialog', { name: /anlegen$/ }); await n.waitFor(); await n.getByRole('button', { name: 'Anlegen' }).click(); await a.waitForTimeout(400); }   // 07.12.2026: erst das Fenster zum Anlegen
 await d.getByRole('button', { name: 'Hinzufügen' }).click(); await a.waitForTimeout(500);
 ok(await a.locator('.lvt-kopf .ps-kopf-bieter', { hasText: 'Neubieter Prüfbau' }).count() === 1, 'neue Firma angelegt und als Bieter:in im Preisspiegel');
 const S = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
