@@ -18,7 +18,7 @@ export function Kopfleiste(p: {
   /** Das gewählte Projekt (Name, darunter die Anschrift) – links nach dem Ort, Klick öffnet die Projektwahl. */
   projekt?: JSX.Element;
   onSuche?: () => void;                                   // Suche über alles (Strg+K)
-  apps?: { id: string; titel: string; zeichen?: string; ansicht?: string }[]; onApp?: (id: string, ansicht?: string) => void;   // App-Wechsler
+  apps?: { id: string; titel: string; kurz?: string; zeichen?: string; ansicht?: string }[]; onApp?: (id: string, ansicht?: string) => void;   // App-Wechsler
   /** wie bisher: das Eck oben rechts an jeder App öffnet sie in einem neuen Tab – die Adresse dazu */
   appAdresse?: (id: string, ansicht?: string) => string;
   aktuellAnsicht?: string;
@@ -64,10 +64,10 @@ export function Kopfleiste(p: {
             <div class="menue-liste apps-liste" role="menu" onClick={() => setApps(false)}>
               <div class="apps-kopf">Apps<Show when={p.projektName}> · Projekt <b>{p.projektName}</b> bleibt gewählt</Show></div>
               <div class="apps-raster">
-                <div class="apps-zelle"><button role="menuitem" class="apps-eintrag" classList={{ an: !p.aktuellId }} aria-current={!p.aktuellId ? 'page' : undefined} onClick={() => p.onStart?.()}><AppSymbol id="start" zeichen="start" groesse={22} /><span>Startseite</span></button>
+                <div class="apps-zelle"><button role="menuitem" class="apps-eintrag" classList={{ an: !p.aktuellId }} aria-current={!p.aktuellId ? 'page' : undefined} title="Startseite" onClick={() => p.onStart?.()}><AppSymbol id="start" zeichen="start" groesse={16} /><span>Start</span></button>
                   <Show when={p.appAdresse}><a class="apps-tab" href={p.appAdresse!('')} target="_blank" rel="noopener" title="In neuem Tab öffnen" aria-label="Startseite in neuem Tab öffnen" onClick={(e) => e.stopPropagation()} /></Show></div>
                 <For each={p.apps}>{(a) => { const an = () => p.aktuellId === a.id && (!a.ansicht || p.aktuellAnsicht === a.ansicht) && !(!a.ansicht && p.apps!.some((x) => x.id === a.id && x.ansicht && x.ansicht === p.aktuellAnsicht));
-                  return <div class="apps-zelle"><button role="menuitem" class="apps-eintrag" classList={{ an: an() }} aria-current={an() ? 'page' : undefined} onClick={() => p.onApp?.(a.id, a.ansicht)}><AppSymbol id={a.id} zeichen={a.zeichen} groesse={22} /><span>{a.titel}</span></button>
+                  return <div class="apps-zelle"><button role="menuitem" class="apps-eintrag" classList={{ an: an() }} aria-current={an() ? 'page' : undefined} title={a.titel} onClick={() => p.onApp?.(a.id, a.ansicht)}><AppSymbol id={a.id} zeichen={a.zeichen} groesse={16} /><span>{a.kurz ?? a.titel}</span></button>
                     <Show when={p.appAdresse}><a class="apps-tab" href={p.appAdresse!(a.id, a.ansicht)} target="_blank" rel="noopener" title="In neuem Tab öffnen" aria-label={`${a.titel} in neuem Tab öffnen`} onClick={(e) => e.stopPropagation()} /></Show></div>; }}</For>
               </div>
             </div>

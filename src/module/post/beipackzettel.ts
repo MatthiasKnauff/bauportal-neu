@@ -193,6 +193,7 @@ export const post: Beipackzettel = {
   zeichen: 'post',
   farbe: '#c2185b',
   name: 'Post & Vorgänge',
+  kurzname: 'Post',
   version: '0.1.0',
   beschreibung: 'Vorgänge auf der Baustelle festhalten (Telefonat, Gespräch, Anordnung, Behinderung, Bedenken, Begehung …), als PDF an die Firma und im Verlauf je Projekt und Kontakt.',
   braucht: ['projekte', 'adressen', 'dateien'],

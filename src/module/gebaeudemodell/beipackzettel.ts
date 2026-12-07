@@ -238,6 +238,7 @@ export const gebaeudemodell: Beipackzettel = {
   zeichen: 'gebaeude',
   farbe: '#0b7285',
   name: 'Gebäudemodell',
+  kurzname: 'Modell',
   version: '0.1.0',
   beschreibung: 'Der Kern: Gebäude, Geschosse, Räume und Bauteile eines Projekts – mit Herkunft je Wert, in Versionen.',
   braucht: ['projekte', 'kataloge'],

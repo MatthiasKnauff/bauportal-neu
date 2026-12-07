@@ -157,6 +157,7 @@ export const bauzeitenplan: Beipackzettel = {
   zeichen: 'plan',
   farbe: '#2f9e44',
   name: 'Bauzeitenplan',
+  kurzname: 'Bauzeiten',
   version: '0.2.0',
   beschreibung: 'Balkenplan eines Projekts: Leistungen mit Dauer in Arbeitstagen, Verknüpfungen, Gruppen, Unterbrechungen, Arbeitskalender mit Feiertagen, kritischer Weg – in benannten Versionen.',
   braucht: ['projekte', 'kataloge', 'adressen'],

@@ -399,10 +399,10 @@ function Portal() {
   const oeffne = (id: string, ansichtId = '') => { setModulId(id); setAnsichtId(ansichtId); };
   // Apps-Menü in der Reihenfolge wie bisher; was es nur hier gibt, danach; „LV-Nachverfolgung“ als eigener Eintrag (Ausschreibung → Nachverfolgen)
   const appsReihe = () => {
-    const m = module().map((x) => ({ id: x.modul.id, titel: x.modul.name, zeichen: x.modul.zeichen, ansicht: undefined as string | undefined }));
+    const m = module().map((x) => ({ id: x.modul.id, titel: x.modul.name, kurz: x.modul.kurzname, zeichen: x.modul.zeichen, ansicht: undefined as string | undefined }));
     const rang = (id: string) => { const i = APPS_REIHE.indexOf(id); return i < 0 ? APPS_REIHE.length : i; };
     const ava = m.find((x) => x.id === 'ava');
-    return [...m.sort((a, b) => rang(a.id) - rang(b.id)), ...(ava ? [{ ...ava, titel: 'LV-Nachverfolgung', ansicht: 'nachverfolgen' }] : [])];
+    return [...m.sort((a, b) => rang(a.id) - rang(b.id)), ...(ava ? [{ ...ava, titel: 'LV-Nachverfolgung', kurz: 'LV-Stand', ansicht: 'nachverfolgen' }] : [])];
   };
   // Knopf „Im Bauportal ansehen“ der Neuigkeiten-Mail (kern/rundmail.ts): ?neu=<Neuigkeit> zeigt sie an ihrer Stelle, ?app=…&ansicht=… öffnet die App;
   // danach steht die Adresse wieder ohne diese Angaben da (Neuladen springt nicht noch einmal)

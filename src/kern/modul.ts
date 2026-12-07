@@ -11,6 +11,7 @@ export interface Beipackzettel {
   version: string;
   beschreibung: string;
   zeichen?: string;           // Symbol der App (Apps-Menü, Startseite) – Name aus ui/baukasten/zeichen
+  kurzname?: string;          // kurzer Name im Apps-Menü der Kopfleiste (Entscheidung 07.12.2026); der volle steht im Tooltip
   farbe?: string;             // App-Farbe (#rrggbb) wie im bisherigen Bauportal – für Verlauf und Strich der Flächen (Darstellung)
   braucht: string[];          // Module, ohne die dieses nicht läuft
   objekte: ObjektModell[];    // Objekte, die das Modul mitbringt

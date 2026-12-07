@@ -83,6 +83,7 @@ export const waermeschutz: Beipackzettel = {
   zeichen: 'waermeschutz',
   farbe: '#c2410c',
   name: 'Wärmeschutz',
+  kurzname: 'Wärme',
   version: '0.1.0',
   beschreibung: 'Bauteilnachweis: U-Wert mit Gefachen, Tauwasser (Glaser), Mindestwärmeschutz, sommerlicher Wärmeschutz und Nachweis nach GModG Anlage 7 – auf den Aufbauten des Gebäudemodells.',
   braucht: ['projekte', 'gebaeudemodell', 'kataloge'],

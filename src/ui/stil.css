@@ -699,7 +699,7 @@ td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb,
 .kopf-suche { flex: none; display: inline-flex; align-items: center; gap: calc(8 * var(--px)); min-height: calc(34 * var(--px)); padding: 0 calc(10 * var(--px)); border: 1px solid rgba(255,255,255,.2); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: rgba(255,255,255,.08); color: var(--auf-kopf-still); cursor: pointer; font-size: calc(14 * var(--px)); }
 .kopf-suche kbd { font-family: var(--schrift-mono); line-height: 1;   /* wie bisher gezeigt: Schrift der Umgebung in Festbreite (die alte Kurzschreibung mit inherit galt nie) */ padding: calc(3 * var(--px)) calc(5 * var(--px)); border: 1px solid rgba(255,255,255,.3); border-radius: calc(calc(4 * var(--px)) * var(--rund)); color: var(--auf-kopf-still); }
 .kopf-rund { flex: none; display: inline-flex; align-items: center; justify-content: center; width: calc(34 * var(--px)); height: calc(34 * var(--px)); border-radius: 50%; border: 1px solid rgba(255,255,255,.25); background: transparent; color: var(--auf-kopf); cursor: pointer; font-weight: 700; }
-.apps-liste { right: 0; min-width: 0; width: min(calc(440 * var(--px)), 92vw); max-height: 70vh; overflow: auto; padding: calc(10 * var(--px)); }
+.apps-liste { right: 0; min-width: 0; width: min(calc(340 * var(--px)), 92vw); max-height: 70vh; overflow: auto; padding: calc(8 * var(--px)); border-radius: calc(14 * var(--px)); }   /* kompakt (Entscheidung 07.12.2026, Variante A) */
 .suche-alles { max-width: none; width: 100%; font-size: calc(16 * var(--px)); min-height: calc(42 * var(--px)); }
 .suche-treffer { list-style: none; margin: calc(10 * var(--px)) 0 0; padding: 0; max-height: 55vh; overflow: auto; }
 .suche-treffer li { display: flex; flex-direction: column; gap: 2px; padding: calc(8 * var(--px)) calc(10 * var(--px)); border-radius: calc(calc(8 * var(--px)) * var(--rund-bedien)); cursor: pointer; }
@@ -718,7 +718,7 @@ td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb,
   .kopf .kopf-undo { display: inline-flex; }
   .st-handy .st-rund { display: none; }   /* Startseite: ↶ ↷ stehen am Handy oben im Kopf */
   .apps-liste { position: fixed; left: calc(8 * var(--px)); right: calc(8 * var(--px)); width: auto; top: calc(var(--kopf-h, calc(52 * var(--px))) + calc(4 * var(--px))); }
-  .apps-liste .apps-raster { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; }   /* am Handy kompakt: vier je Zeile */
+  .apps-liste .apps-raster { gap: 0; }
   .kopf-rund { width: calc(32 * var(--px)); height: calc(32 * var(--px)); }
   .handyleiste { display: grid; flex: none; border-top: 1px solid var(--rand); background: var(--flaeche); padding-bottom: env(safe-area-inset-bottom); }
   .handyleiste button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: calc(6 * var(--px)) 2px; border: 0; background: none; font-size: calc(11 * var(--px)); color: var(--text-still); cursor: pointer; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1075,10 +1075,11 @@ details.feldgruppe > summary { cursor: pointer; font-weight: 600; padding: calc(
 .st-geraete { position: absolute; left: calc(8 * var(--px)); bottom: calc(4 * var(--px)); display: flex; gap: calc(8 * var(--px)); font-size: calc(11.5 * var(--px)); background: color-mix(in srgb, var(--flaeche) 85%, transparent); padding: 1px calc(6 * var(--px)); border-radius: 6px; z-index: 2; }
 .st-geraete label { display: inline-flex; align-items: center; gap: 3px; cursor: pointer; }
 .st-ecke { position: absolute; right: 2px; bottom: 0; font-size: calc(14 * var(--px)); line-height: 1; padding: 2px 4px; cursor: nwse-resize; color: var(--text-still); z-index: 2; }
-.apps-kopf { font-size: calc(12 * var(--px)); color: var(--text-still); padding: 2px calc(6 * var(--px)) calc(8 * var(--px)); }
-.apps-raster { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(4 * var(--px)); }
-.menue-liste .apps-eintrag { display: flex; flex-direction: column; align-items: center; gap: calc(6 * var(--px)); padding: calc(10 * var(--px)) calc(4 * var(--px)); text-align: center; font-size: calc(12.5 * var(--px)); line-height: 1.2; border-radius: calc(calc(10 * var(--px)) * var(--rund)); }
-.apps-eintrag .app-symbol { width: calc(44 * var(--px)); height: calc(44 * var(--px)); }
+.apps-kopf { font-size: calc(11.5 * var(--px)); color: var(--text-still); padding: 2px calc(6 * var(--px)) calc(6 * var(--px)); }
+.apps-raster { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: calc(2 * var(--px)); }
+.menue-liste .apps-eintrag { display: flex; flex-direction: column; align-items: center; gap: calc(4 * var(--px)); padding: calc(6 * var(--px)) calc(2 * var(--px)); text-align: center; font-size: calc(10.5 * var(--px)); line-height: 1.2; border-radius: calc(calc(10 * var(--px)) * var(--rund)); }
+.menue-liste .apps-eintrag span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.apps-eintrag .app-symbol { width: calc(30 * var(--px)); height: calc(30 * var(--px)); border-radius: calc(9 * var(--px)); }
 /* Apps-Menü wie bisher (03.12.2026): dunkle Fläche wie die Kopfleiste, die offene App hervorgehoben, rechts oben an jeder App das Eck
    „In neuem Tab öffnen“; die Symbole bleiben die neuen */
 .menue-liste.apps-liste { background: color-mix(in srgb, var(--kopf) 94%, transparent); color: var(--auf-kopf); border-color: color-mix(in srgb, var(--auf-kopf) 14%, transparent); backdrop-filter: blur(calc(14 * var(--px))); }
@@ -1088,12 +1089,10 @@ details.feldgruppe > summary { cursor: pointer; font-weight: 600; padding: calc(
 .menue-liste .apps-zelle .apps-eintrag:hover, .menue-liste .apps-zelle .apps-eintrag:focus-visible { background: color-mix(in srgb, var(--auf-kopf) 10%, transparent); }
 .menue-liste .apps-zelle .apps-eintrag.an { background: color-mix(in srgb, var(--auf-kopf) 16%, transparent); color: var(--auf-kopf); font-weight: 600; }
 .menue-liste .apps-zelle .apps-eintrag.an span { color: color-mix(in srgb, var(--akzent) 45%, var(--auf-kopf)); }
-.apps-tab { position: absolute; top: calc(4 * var(--px)); right: calc(4 * var(--px)); width: calc(14 * var(--px)); height: calc(14 * var(--px)); clip-path: polygon(0 0, 100% 0, 100% 100%); background: color-mix(in srgb, var(--auf-kopf) 35%, transparent); border-radius: 0 calc(4 * var(--px)) 0 0; }
+.apps-tab { position: absolute; top: calc(3 * var(--px)); right: calc(3 * var(--px)); width: calc(10 * var(--px)); height: calc(10 * var(--px)); clip-path: polygon(0 0, 100% 0, 100% 100%); background: color-mix(in srgb, var(--auf-kopf) 35%, transparent); border-radius: 0 calc(4 * var(--px)) 0 0; }
 .apps-tab:hover, .apps-tab:focus-visible { background: var(--akzent); outline: none; }
 .apps-zelle .apps-eintrag.an + .apps-tab { background: var(--akzent); }
-@media (max-width: 820px) {   /* App-Raster am Handy kompakt (Wunsch 04.12.2026): vier je Zeile, kleinere Symbole */
-  .menue-liste .apps-eintrag { padding: calc(6 * var(--px)) 1px; gap: calc(4 * var(--px)); font-size: calc(11 * var(--px)); }
-  .apps-eintrag .app-symbol { width: calc(38 * var(--px)); height: calc(38 * var(--px)); }
+@media (max-width: 820px) {   /* am Handy wie am Rechner kompakt (07.12.2026), nur ohne „in neuem Tab“ */
   .apps-tab { display: none; }   /* „in neuem Tab“ gibt es am Handy nicht */
 }
 .schwebefenster .pw { flex: 1; min-width: 0; padding: calc(12 * var(--px)); min-height: 0; }

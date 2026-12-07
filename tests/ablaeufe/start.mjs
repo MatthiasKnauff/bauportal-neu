@@ -126,12 +126,12 @@ ok(await blatt.locator('.undo-schritt').count() > 0, 'Handy: Schritte als Liste'
 await blatt.getByRole('button', { name: '↶ Letzten Schritt zurück' }).click(); await h.waitForTimeout(500);
 ok(!(await raster('start_handy'))?.items.find((x) => x.i === 'a:adressen')?.gr, 'Handy: letzter Schritt zurückgenommen');
 if (await blatt.count()) await blatt.getByRole('button', { name: /Schließen|Abbrechen|✕/ }).first().click();
-// Apps-Menü am Handy ganz im Bild, vier Spalten (kompakt, Wunsch 04.12.2026), dunkel wie die Kopfleiste
+// Apps-Menü am Handy ganz im Bild, fünf Spalten (kompakt, 07.12.2026), dunkel wie die Kopfleiste
 await h.locator('.kopf').getByRole('button', { name: 'Apps' }).click();
 const al = await h.locator('.apps-liste').boundingBox();
 ok(al.x >= 0 && al.x + al.width <= 390, 'Handy: Apps-Menü ganz im Bild');
-const e = await h.locator('.apps-eintrag').nth(1).boundingBox(), e4 = await h.locator('.apps-eintrag').nth(4).boundingBox();
-ok(Math.abs(e4.x - (await h.locator('.apps-eintrag').nth(0).boundingBox()).x) < 2 && e.x > 50, 'Handy: Apps in vier Spalten');
+const e = await h.locator('.apps-eintrag').nth(1).boundingBox(), e5 = await h.locator('.apps-eintrag').nth(5).boundingBox();
+ok(Math.abs(e5.x - (await h.locator('.apps-eintrag').nth(0).boundingBox()).x) < 2 && e.x > 50, 'Handy: Apps in fünf Spalten (kompakt, 07.12.2026)');
 { const hg = await h.locator('.apps-liste').evaluate((x) => getComputedStyle(x).backgroundColor); const z = hg.match(/[\d.]+/g).map(Number), k = /^color\(/.test(hg) ? 255 : 1, [r, g, b] = z.slice(0, 3).map((x) => x * k);
   ok(r + g + b < 200, 'Handy: App-Auswahl dunkel (' + hg + ')'); }
 await h.screenshot({ path: '/tmp/pruef/apps-handy.png' });

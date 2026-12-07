@@ -171,6 +171,7 @@ export const dateien: Beipackzettel = {
   zeichen: 'dateien',
   farbe: '#0c9c8c',
   name: 'Pläne und Dateien',
+  kurzname: 'Pläne',
   version: '0.1.0',
   beschreibung: 'Der Projektordner auf dem Dateiserver: durchblättern, ansehen, herunterladen.',
   braucht: ['projekte'],

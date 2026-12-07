@@ -134,6 +134,7 @@ export const bautagebuch: Beipackzettel = {
   zeichen: 'bericht',
   farbe: '#1c7ed6',
   name: 'Bautagebuch',
+  kurzname: 'Tagebuch',
   version: '0.2.0',
   beschreibung: 'Nummerierte Tagesberichte je Projekt: Wetter, Anwesende, Notizen, Mängel, Aufgaben, Weisungen – mit Ausdruck.',
   braucht: ['projekte', 'adressen'],

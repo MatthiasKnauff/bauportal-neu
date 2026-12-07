@@ -497,6 +497,7 @@ export const ava: Beipackzettel = {
   spruenge: [{ titel: 'Kostenberechnung', modul: 'baukosten' }],   // wie bisher oben links: Kostenermittlung nach DIN 276 in der App Baukosten
   farbe: '#f08c00',
   name: 'Ausschreibung & Abrechnung',   // wie bisher (Wunsch 05.12.2026)
+  kurzname: 'AVA',
   version: '0.1.0',
   beschreibung: 'Leistungsverzeichnisse je Projekt, Angebote mit Preisspiegel und Vergabe, Rechnungen je Auftrag.',
   braucht: ['projekte', 'adressen', 'kataloge'],
