@@ -42,7 +42,7 @@ h1 { font-size: calc(24 * var(--px)); margin: 0; } h2 { font-size: calc(18 * var
 :focus-visible { outline: 2px solid var(--akzent); outline-offset: 1px; }
 
 .formular { width: 100%; max-width: calc(400 * var(--px)); background: var(--flaeche); border: 1px solid var(--rand); border-radius: calc(calc(12 * var(--px)) * var(--rund)); padding: calc(24 * var(--px)); display: flex; flex-direction: column; gap: calc(14 * var(--px)); }
-.fenster .formular { max-width: none; border: 0; padding: 0; }
+.fenster .formular { max-width: none; border: 0; padding: 0; background: none; }   /* im Fenster keine zweite Fläche (07.12.2026: innere Schattierung) */
 .feld { display: flex; flex-direction: column; gap: calc(4 * var(--px)); min-width: 0; }
 .feld label { font-size: calc(13 * var(--px)); color: var(--text-still); }
 .feld input, .feld textarea { width: 100%; min-height: calc(36 * var(--px)); padding: calc(6 * var(--px)) calc(10 * var(--px)); border: 1px solid var(--rand-stark); border-radius: calc(calc(8 * var(--px)) * var(--rund-bedien)); background: var(--flaeche); }
@@ -2933,6 +2933,9 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .form-tabelle th { text-align: left; font-weight: 500; white-space: nowrap; padding: calc(3 * var(--px)) calc(12 * var(--px)) calc(3 * var(--px)) 0; width: 1%; }
 .form-tabelle td { padding: calc(3 * var(--px)) calc(12 * var(--px)) calc(3 * var(--px)) 0; }
 .form-tabelle .zahl { text-align: right; font-variant-numeric: tabular-nums; }
+/* Gebäudemodell auf mehrere LVs: feste Spalten – lange LV-Namen kürzen statt seitlich zu rollen (07.12.2026) */
+.mau-tabelle { table-layout: fixed; } .mau-tabelle th { width: auto; white-space: normal; } .mau-lb { width: 36%; } .mau-zahl { width: calc(84 * var(--px)); } .mau-schon { width: 18%; }
+.mau-tabelle td { vertical-align: middle; }
 /* Verwaltung → Office: Platzhalter als eine durchsuchbare Liste */
 .office-platzhalter { display: flex; flex-direction: column; height: calc(460 * var(--px)); margin-top: calc(6 * var(--px)); }   /* Tabelle wie überall (05.12.2026) – rollt in sich */
 

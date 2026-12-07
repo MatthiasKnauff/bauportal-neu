@@ -97,6 +97,12 @@ await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name
   const reihen = nd.locator('.modell-aufteilen tbody tr'); await reihen.first().waitFor();
   const n = await reihen.count(), texte = (await reihen.allInnerTexts()).map((t) => t.split('\t')[0]);
   ok(n >= 2, `je Leistungsbereich eine Zeile: ${texte.join(' · ')}`);
+  // 07.12.2026: kein seitliches Rollen im Fenster, keine zweite Fläche (innere Schattierung)
+  for (const r of ['', 'glas', 'verlauf']) { await a.evaluate((r) => document.documentElement.setAttribute('data-rahmen', r), r);
+    const m = await nd.evaluate((d) => { const f = d.querySelector('.formular'), roll = [...d.querySelectorAll('*')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible' && getComputedStyle(e).overflowX !== 'hidden');
+      return { bg: getComputedStyle(f).backgroundColor, roll: roll.map((e) => e.className).join(',') }; });
+    ok(m.bg === 'rgba(0, 0, 0, 0)' && !m.roll, `Rahmen „${r || 'ab Werk'}“: keine innere Fläche, nichts rollt seitlich (${m.bg} ${m.roll})`); }
+  await a.evaluate(() => document.documentElement.removeAttribute('data-rahmen'));
   const lvVor = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte.lv?.filter((x) => !x.geloescht).length ?? 0;
   await nd.getByRole('button', { name: 'Aufteilen' }).click(); await nd.waitFor({ state: 'detached' }); await a.waitForTimeout(600);
   const o = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte;

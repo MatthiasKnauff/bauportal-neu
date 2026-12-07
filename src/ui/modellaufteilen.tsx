@@ -89,7 +89,8 @@ export function ModellAufteilen(p: { a: Aufteilen; projekt: string }) {
       <Show when={p.a.gruppen().length} fallback={<p class="still-text">Im Gebäudemodell gibt es noch keine Bauteile mit Aufbau – Aufbauten unter Gebäudemodell → Aufbauten anlegen und den Bauteilen zuweisen.</p>}>
         <p class="still-text">Je Leistungsbereich ein LV ist vorgeschlagen; ein vorhandenes LV mit passendem Gewerk oder Namen wird ergänzt. Was schon in einem LV steht, bleibt dort.
           Später fließen Änderungen im Modell über „Abgleichen“ über dem LV nach; Änderungen im LV bleiben im LV, bis du sie mit ↩ ins Modell zurückgibst.</p>
-        <table class="form-tabelle">
+        <table class="form-tabelle mau-tabelle">
+          <colgroup><col class="mau-lb" /><col class="mau-zahl" /><col class="mau-schon" /><col /></colgroup>
           <thead><tr><th>Leistungsbereich</th><th class="zahl">Positionen</th><th>schon in</th><th>ins LV</th></tr></thead>
           <tbody>
             <For each={p.a.gruppen()}>{(g) => <tr>
