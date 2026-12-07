@@ -25,8 +25,14 @@ export interface Entwurf {
   zusatz: { kurztext: string; langtext?: string; menge: number | null; einheit: string; ep: number | null }[];   // langtext: Wunsch 07.12.2026
   nachlass: number | null; skonto: number | null; skonto_tage: number | null; bemerkung: string;
   fertig: string | null; geaendert: string | null;
+  /** gezeichnete Unterschrift (hier oder am Handy, Wunsch 07.12.2026): steht in der Karte, geht aber erst mit „Jetzt bin ich fertig“ ins Angebots-PDF */
+  unterschrift?: Unterschrift | null;
 }
-const LEER: Entwurf = { ep: {}, angaben: {}, zusatz: [], nachlass: null, skonto: null, skonto_tage: null, bemerkung: '', fertig: null, geaendert: null };
+export interface Unterschrift { bild: string /* PNG, Base64 */; name: string; zeit: string }
+const LEER: Entwurf = { ep: {}, angaben: {}, zusatz: [], nachlass: null, skonto: null, skonto_tage: null, bemerkung: '', fertig: null, geaendert: null, unterschrift: null };
+const amUm = (iso: string) => new Date(iso).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'short', timeStyle: 'short' });
+/** Die Unterschrift als Bild mit Name und Zeit (Karte und Angebots-PDF). */
+const unterschriftHtml = (u: Unterschrift) => `<img class="unterschrift-bild" src="data:image/png;base64,${u.bild.replace(/[^A-Za-z0-9+/=]/g, '')}" alt="Unterschrift von ${sicher(u.name)}"><div class="unterschrift-name">${sicher(u.name)} · ${sicher(amUm(u.zeit))}</div>`;
 
 export interface Lage {
   lv: Werte; lvId: string; angebot: string; positionen: { id: string; w: Werte }[];
@@ -137,7 +143,7 @@ const MELDUNG: Record<string, [string, boolean]> = {
   rechnung: ['Danke – Ihre Rechnung ist eingereicht. Die Bauleitung prüft sie.', true], rechnung_nummer: ['Bitte die Rechnungsnummer eintragen.', false],
   rechnung_datum: ['Bitte das Rechnungsdatum eintragen.', false], nachtrag: ['Danke – Ihr Nachtrag ist eingereicht. Die Bauleitung prüft ihn.', true],
   nachtrag_name: ['Bitte eine Bezeichnung für den Nachtrag eintragen.', false], nachtrag_positionen: ['Bitte mindestens eine Position mit Kurztext, Menge und EP eintragen.', false], rechnung_mengen: ['Bitte bei mindestens einer Position den Leistungsstand eintragen.', false],
-  unterschrift: ['Danke – die unterschriebene Seite ist beim Büro angekommen.', true], datei_art: ['Bitte als PDF oder Foto (JPG, PNG) schicken.', false],
+  unterschrift: ['Die Unterschrift steht jetzt unten in der Karte „Unterschrift“ – mit „Jetzt bin ich fertig“ geht sie mit dem Angebot an das Büro.', true], datei_art: ['Bitte als PDF oder Foto (JPG, PNG) schicken.', false],
   unterlagen: ['Danke – Ihre Unterlagen sind beim Büro angekommen.', true],
   genug: ['Heute sind schon genug Dateien angekommen – bitte morgen wieder oder per Mail an das Büro.', false],
 };
@@ -188,15 +194,18 @@ export function angebotHtml(l: Lage, s: string, f: Werte, meldung: string, handy
       <p class="h">Nach „Jetzt bin ich fertig“ ist das Angebot abgegeben und lässt sich nicht mehr ändern.</p>`}</section>
     </form>
     <div class="zwei">
-      <section class="block"><h3>Unterlagen</h3><p class="h">Datenblätter, Nachweise, Zertifikate … als PDF oder Foto.</p>
+      <section class="block"><h3>Unterlagen</h3><p class="h">Datenblätter, Nachweise, Zertifikate … als PDF oder Foto – hier geht auch die unterschriebene Seite der Quittung.
+        Mit „Jetzt bin ich fertig“ kommen alle Unterlagen zusammen mit dem Angebot und der Unterschrift in ein PDF für die Ablage des Büros.</p>
         ${ablage('unterlage', 'Dateien hierher ziehen', 'oder klicken zum Auswählen – auch mehrere', true)}</section>
       <section class="block"><h3>Unterschrift</h3>
-        ${handy ? `<form method="post" action="/partner/${s}/zeichnen/${handy.t}" class="zeichnen-form"><p class="h">Mit Finger, Stift oder Maus unterschreiben:</p>
+        ${l.entwurf.unterschrift ? `<div class="unterschrift">${unterschriftHtml(l.entwurf.unterschrift)}</div>
+          <p class="h">${zu ? 'Teil des abgegebenen Angebots.' : 'Kommt mit „Jetzt bin ich fertig – Angebot abgeben“ in das Angebots-PDF. Noch einmal zeichnen ersetzt sie.'}</p>` : ''}
+        ${handy && !zu ? `<form method="post" action="/partner/${s}/zeichnen/${handy.t}" class="zeichnen-form"><input type="hidden" name="zurueck" value="1"><p class="h">${l.entwurf.unterschrift ? 'Neu unterschreiben' : 'Mit Finger, Stift oder Maus unterschreiben'}:</p>
           <canvas class="zeichnen" aria-label="Feld zum Unterschreiben"></canvas><input type="hidden" name="bild">
           <p><label>Name der unterschreibenden Person <input type="text" name="name" required maxlength="120" style="width:100%;box-sizing:border-box;font:inherit;padding:6px 8px;border:1px solid #cfcfc8;border-radius:8px"></label></p>
           <p class="knoepfe"><button type="button" class="zweit" data-loeschen>Zurücksetzen</button> <button type="submit">Unterschrift schicken</button></p></form>
           <div class="handyqr nur-gross">${handy.qr}<p class="h">Lieber am Handy unterschreiben? Den Code mit der Handykamera scannen – der Link gilt 30 Minuten.</p></div>` : ''}
-        <details><summary>Oder die unterschriebene Seite der Quittung schicken</summary>${ablage('unterschrift', 'Unterschriebene Seite hierher ziehen', 'PDF oder Foto der ersten oder letzten Seite', false)}</details>
+        ${zu ? '' : '<p class="h">Oder: die PDF-Quittung drucken, unterschreiben und die Seite links unter „Unterlagen“ hochladen.</p>'}
       </section>
     </div>
     ${zu ? '' : `<form method="post" action="/partner/${s}/angebot"><input type="hidden" name="aktion" value="verlaengerung"><p class="h">Reicht die Zeit nicht? <button type="submit" class="zweit">Um Verlängerung bitten</button></p></form>`}</div>`;
@@ -221,7 +230,7 @@ export function auftragHtml(l: Lage, s: string, unterlagen: { art: string; titel
 
 /** Seite zum Unterschreiben am Handy (aus dem QR-Code). stand: '' Formular, 'leer' ohne Unterschrift/Name, 'genug', 'danke'. */
 export function zeichnenHtml(s: string, t: string, stand: '' | 'leer' | 'genug' | 'danke'): string {
-  if (stand === 'danke') return '<main class="angebot"><section class="block"><h3>Danke – Ihre Unterschrift ist beim Büro angekommen.</h3><p>Sie können dieses Fenster schließen.</p></section></main>';
+  if (stand === 'danke') return '<main class="angebot"><section class="block"><h3>Danke – Ihre Unterschrift steht jetzt im Angebot.</h3><p>Am Rechner die Angebotsseite neu laden; mit „Jetzt bin ich fertig“ geht sie mit dem Angebot an das Büro. Sie können dieses Fenster schließen.</p></section></main>';
   const m = stand === 'leer' ? '<p class="fehler">Bitte unterschreiben und den Namen eintragen.</p>' : stand === 'genug' ? '<p class="fehler">Heute sind schon genug Dateien angekommen – bitte morgen wieder.</p>' : '';
   // wie bisher am Handy (07.12.2026): die Zeichenfläche füllt den Bildschirm – quer gehalten noch breiter; Name und Knöpfe darunter
   return `<form method="post" action="/partner/${s}/zeichnen/${t}" class="zeichnen-form zeichnen-voll">
@@ -258,7 +267,7 @@ i.addEventListener('change',function(){g.textContent=Array.prototype.map.call(i.
 /** Die Quittung als Druckseite (für das PDF). */
 export function quittungHtml(l: Lage, bieter: string, buero: string): string {
   const sm = summe(l), zeilen = l.positionen.filter((p) => MIT_PREIS.has(String(p.w.art || 'normal')) || p.w.art === 'titel');
-  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><style>.lt{font-size:8.5pt;color:#333;margin-top:1mm}body{font:10pt Arial,sans-serif;margin:18mm 16mm}h1{font-size:14pt;margin:0 0 4mm}table{width:100%;border-collapse:collapse}th,td{padding:2px 4px;border-bottom:0.3pt solid #bbb;text-align:left;vertical-align:top}.r{text-align:right;white-space:nowrap}tr.t td{font-weight:bold;background:#f2f2f2}.s{margin-top:4mm;font-size:11pt}.u{margin-top:18mm;display:flex;gap:20mm}.u div{flex:1;border-top:0.5pt solid #000;padding-top:1mm;font-size:8pt}</style></head><body>
+  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><style>.lt{font-size:8.5pt;color:#333;margin-top:1mm}body{font:10pt Arial,sans-serif;margin:18mm 16mm}h1{font-size:14pt;margin:0 0 4mm}table{width:100%;border-collapse:collapse}th,td{padding:2px 4px;border-bottom:0.3pt solid #bbb;text-align:left;vertical-align:top}.r{text-align:right;white-space:nowrap}tr.t td{font-weight:bold;background:#f2f2f2}.s{margin-top:4mm;font-size:11pt}.u{margin-top:18mm;display:flex;gap:20mm}.u div{flex:1;border-top:0.5pt solid #000;padding-top:1mm;font-size:8pt}.usig{margin:12mm 0 -17mm calc(50% + 10mm)}.usig img{max-height:16mm;max-width:70mm;display:block}.usig .unterschrift-name{font-size:8pt}</style></head><body>
     <h1>Angebot ${sicher(String(l.lv.nummer ?? ''))} ${sicher(String(l.lv.name ?? ''))}</h1>
     <p>Bieter:in: <b>${sicher(bieter)}</b> · an: ${sicher(buero)}<br>${l.entwurf.fertig ? `Abgegeben am ${sicher(new Date(l.entwurf.fertig).toLocaleString('de-DE', { timeZone: 'Europe/Berlin' }))}` : `Stand (noch nicht abgegeben): ${sicher(new Date().toLocaleString('de-DE', { timeZone: 'Europe/Berlin' }))}`}</p>
     <table><thead><tr><th>OZ</th><th>Leistung</th><th class="r">Menge</th><th class="r">EP €</th><th class="r">GP €</th></tr></thead><tbody>
@@ -268,5 +277,6 @@ export function quittungHtml(l: Lage, bieter: string, buero: string): string {
     </tbody></table>
     <p class="s">Summe netto: <b>${geld(sm.netto)} €</b>${l.entwurf.nachlass ? ` · Nachlass ${geld(l.entwurf.nachlass)} %: <b>${geld(sm.nachNachlass)} €</b>` : ''}${l.entwurf.skonto ? ` · Skonto ${geld(l.entwurf.skonto)} % binnen ${menge(l.entwurf.skonto_tage)} Tagen` : ''}</p>
     ${l.entwurf.bemerkung ? `<p>Bemerkung: ${sicher(l.entwurf.bemerkung)}</p>` : ''}
+    ${l.entwurf.unterschrift ? `<div class="usig">${unterschriftHtml(l.entwurf.unterschrift)}</div>` : ''}
     <div class="u"><div>Ort, Datum</div><div>Unterschrift und Stempel der Bieter:in</div></div></body></html>`;
 }

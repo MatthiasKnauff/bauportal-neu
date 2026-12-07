@@ -67,31 +67,12 @@ ok(/in Arbeit/.test(String((await S()).angebot.find((x) => x.id === ang)?.werte.
 await g.getByRole('button', { name: /Jetzt bin ich fertig/ }).click();
 ok(/es fehlen Preise/.test(await text()) && await g.locator('tr.rot').count() === 1, 'Pflichtposition fehlt: nicht abgegeben, rot');
 
-// zusätzliche Position, Nachlass, dann fertig
-await g.getByLabel('Einheitspreis 01.0030').fill('1.500');
-await g.getByLabel('Kurztext zusätzliche Position 1').fill('Schneefanggitter'); await g.getByLabel('Langtext zusätzliche Position 1').fill('verzinkt, mit Halterungen'); await g.getByLabel('Menge', { exact: true }).first().fill('12'); await g.getByLabel('Einheit', { exact: true }).first().fill('m'); await g.getByLabel('EP', { exact: true }).first().fill('30');
-await g.getByLabel('Nachlass in %').fill('2');
-ok(/Summe netto/.test(await text()), 'Summe steht da');
-await g.getByRole('button', { name: /Jetzt bin ich fertig/ }).click();
-ok(/ist abgegeben/.test(await text()) && await g.getByLabel('Einheitspreis 01.0010').count() === 0, 'abgegeben: nur noch lesen');
-ok(/Schneefanggitter/.test(await text()) && /4\.908,00/.test(await text()), 'zusätzliche Position und Summe (120 × 25,40 + 1.500 + 12 × 30)');
-const an = (await S()).angebot.find((x) => x.id === ang)?.werte;
-ok(/abgegeben am/.test(String(an?.online ?? '')) && !!an?.eingang && an?.nachlass === 2, 'Bauportal: abgegeben, Eingang, Nachlass');
-ok(/Schneefanggitter/.test(String(an?.online_zusatz ?? '')) && /verzinkt, mit Halterungen/.test(String(an?.online_zusatz ?? '')), 'Bauportal: zusätzliche Position mit Langtext am Angebot');
-preise = (await S()).angebot_preis.filter((x) => x.werte.angebot === ang);
-ok(preise.length === 2, 'Bauportal: zwei Preise (Bedarf ohne Preis bleibt leer)');
-const nochmal = await g.request.post(`${B}/partner/${s}/angebot`, { form: { aktion: 'speichern', [`ep_${pos.n}`]: '1' }, maxRedirects: 0 });
-ok(/m=zu/.test(nochmal.headers().location ?? ''), 'nach „Fertig“ nimmt die Seite nichts mehr an');
-
 // unterschriebene Seite: kommt als Datei in den Projektordner und als To-do
 const pdf = (await import('node:fs')).readFileSync(new URL('../daten/anlage_i_2.pdf', import.meta.url));
 await g.goto(`${B}/partner/${s}`);
 ok(await g.locator('.angebot .block').count() >= 4 && (await g.locator('.angebot').boundingBox()).x > 40, 'Seite: Blöcke, mittig statt am linken Rand');
-await g.getByText('Oder die unterschriebene Seite der Quittung schicken').click();
-await g.setInputFiles('input[aria-label="Unterschriebene Seite hierher ziehen"]', { name: 'Unterschrift.pdf', mimeType: 'application/pdf', buffer: pdf });
-await g.locator('form', { has: g.locator('input[aria-label="Unterschriebene Seite hierher ziehen"]') }).getByRole('button', { name: 'Schicken' }).click();
-ok(/unterschriebene Seite ist beim Büro angekommen/.test(await text()), 'unterschriebene Seite angekommen');
-ok((await S()).aufgabe.some((x) => /Unterschriebene Seite/.test(String(x.werte.titel ?? ''))), 'Bauportal: To-do mit der unterschriebenen Seite');
+// 07.12.2026: die unterschriebene Seite geht unter „Unterlagen“ – das steht dort und unter „Unterschrift“
+ok(/unterschriebene Seite der Quittung/.test(await g.locator('.block', { has: g.locator('h3', { hasText: 'Unterlagen' }) }).innerText()) && /unter „Unterlagen“ hochladen/.test(await g.locator('.block', { has: g.locator('h3', { hasText: 'Unterschrift' }) }).innerText()), 'Hinweis: unterschriebene Seite unter „Unterlagen“');
 // Unterlagen per Drag & Drop-Fläche, mehrere auf einmal: ein To-do für alle
 const bild = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 await g.setInputFiles('input[aria-label="Dateien hierher ziehen"]', [{ name: 'Datenblatt.pdf', mimeType: 'application/pdf', buffer: pdf }, { name: 'Foto.png', mimeType: 'image/png', buffer: bild }]);
@@ -119,8 +100,29 @@ await g.locator('canvas.zeichnen').first().scrollIntoViewIfNeeded(); const cv = 
 await g.mouse.move(cv.x + 20, cv.y + 40); await g.mouse.down(); await g.mouse.move(cv.x + 120, cv.y + 90, { steps: 8 }); await g.mouse.move(cv.x + 200, cv.y + 50, { steps: 8 }); await g.mouse.up();
 await g.locator('.zeichnen-form').getByLabel('Name der unterschreibenden Person').fill('Erika Muster');
 await g.locator('.zeichnen-form').getByRole('button', { name: 'Unterschrift schicken' }).click();
-{ const t = await text(); ok(/Ihre Unterschrift ist beim Büro angekommen/.test(t), 'gezeichnete Unterschrift angekommen – ' + t.replace(/\s+/g, ' ').slice(0, 160)); }
-ok((await S()).aufgabe.some((x) => /gezeichnet von Erika Muster/.test(String(x.werte.titel ?? ''))), 'Bauportal: To-do mit der gezeichneten Unterschrift');
+// 07.12.2026: die Unterschrift steht in der Karte, ans Büro geht sie erst mit „Jetzt bin ich fertig“
+ok(/steht jetzt unten in der Karte/.test(await text()) && await g.locator('.unterschrift img.unterschrift-bild').count() === 1 && /Erika Muster/.test(await g.locator('.unterschrift').innerText()), 'Unterschrift in der Karte „Unterschrift“');
+ok(!(await S()).aufgabe.some((x) => /Erika Muster/.test(String(x.werte.titel ?? ''))) && !(await S()).dokument?.some((x) => /Unterschrift/.test(String(x.werte.name ?? ''))), 'noch nicht beim Büro');
+
+// zusätzliche Position, Nachlass, dann fertig
+await g.getByLabel('Einheitspreis 01.0030').fill('1.500');
+await g.getByLabel('Kurztext zusätzliche Position 1').fill('Schneefanggitter'); await g.getByLabel('Langtext zusätzliche Position 1').fill('verzinkt, mit Halterungen'); await g.getByLabel('Menge', { exact: true }).first().fill('12'); await g.getByLabel('Einheit', { exact: true }).first().fill('m'); await g.getByLabel('EP', { exact: true }).first().fill('30');
+await g.getByLabel('Nachlass in %').fill('2');
+ok(/Summe netto/.test(await text()), 'Summe steht da');
+await g.getByRole('button', { name: /Jetzt bin ich fertig/ }).click();
+ok(/ist abgegeben/.test(await text()) && await g.getByLabel('Einheitspreis 01.0010').count() === 0, 'abgegeben: nur noch lesen');
+ok(/Schneefanggitter/.test(await text()) && /4\.908,00/.test(await text()), 'zusätzliche Position und Summe (120 × 25,40 + 1.500 + 12 × 30)');
+const an = (await S()).angebot.find((x) => x.id === ang)?.werte;
+ok(/abgegeben am/.test(String(an?.online ?? '')) && !!an?.eingang && an?.nachlass === 2, 'Bauportal: abgegeben, Eingang, Nachlass');
+ok(/Schneefanggitter/.test(String(an?.online_zusatz ?? '')) && /verzinkt, mit Halterungen/.test(String(an?.online_zusatz ?? '')), 'Bauportal: zusätzliche Position mit Langtext am Angebot');
+// Angebots-PDF (Wunsch 07.12.2026): Quittung mit Unterschrift und alle Unterlagen in einem PDF im Angebotsordner
+{ const d = (await S()).dokument?.filter((x) => !x.geloescht && /online abgegeben\)\.pdf$/.test(String(x.werte.name ?? ''))) ?? [];
+  ok(d.length === 1 && d[0].werte.bezug === ang && d[0].werte.art === 'Angebot' && Number(d[0].werte.groesse) > 20000, 'Angebots-PDF abgelegt (mit den Unterlagen): ' + (d[0] ? `${d[0].werte.name} · ${d[0].werte.groesse} Byte` : 'fehlt – ' + ((await S()).dokument ?? []).map((x) => x.werte.name).join(' | '))); }
+ok(/Teil des abgegebenen Angebots/.test(await g.locator('.block', { has: g.locator('h3', { hasText: 'Unterschrift' }) }).innerText()) && await g.locator('.zeichnen-form').count() === 0, 'abgegeben: Unterschrift bleibt, kein Zeichnen mehr');
+preise = (await S()).angebot_preis.filter((x) => x.werte.angebot === ang);
+ok(preise.length === 2, 'Bauportal: zwei Preise (Bedarf ohne Preis bleibt leer)');
+const nochmal = await g.request.post(`${B}/partner/${s}/angebot`, { form: { aktion: 'speichern', [`ep_${pos.n}`]: '1' }, maxRedirects: 0 });
+ok(/m=zu/.test(nochmal.headers().location ?? ''), 'nach „Fertig“ nimmt die Seite nichts mehr an');
 
 // Quittung als PDF
 const q = await g.request.get(`${B}/partner/${s}/quittung`);

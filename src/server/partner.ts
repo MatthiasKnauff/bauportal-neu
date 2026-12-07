@@ -105,7 +105,7 @@ table.lv td{vertical-align:top}table.lv tr.titel{cursor:pointer}table.lv .klapp{
 .ablage{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:110px;border:2px dashed #b9c9bd;border-radius:10px;background:#f7faf7;text-align:center;padding:12px;color:#555}
 .ablage:focus-within,.ablage.drueber{border-color:#2f6f4f;background:#eef6ef}.ablage input{position:absolute;inset:0;opacity:0;cursor:pointer}.ablage b{color:#1e1e1e}.ablage .gewaehlt{font-size:13px;color:#2f6f4f}
 .zeichnen-voll{position:fixed;inset:0;display:flex;flex-direction:column;gap:8px;padding:calc(8px + env(safe-area-inset-top,0px)) calc(10px + env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) calc(10px + env(safe-area-inset-left,0px));background:#f6f6f3;box-sizing:border-box}
-.zeichnen-voll .h{margin:0;font-size:14px}.zeichnen-platz{flex:1;min-height:140px;position:relative}.zeichnen-voll canvas.zeichnen{position:absolute;inset:0;width:100%;height:100%}
+.zeichnen-voll .h{margin:0;font-size:14px}.zeichnen-platz{flex:1;min-height:140px;position:relative}.zeichnen-voll .unterschrift{border:1px solid #cfcfc8;border-radius:10px;padding:8px 10px;background:#fff;margin-bottom:6px}.unterschrift-bild{max-width:100%;max-height:120px;display:block}.unterschrift-name{font-size:13px;color:#555}canvas.zeichnen{position:absolute;inset:0;width:100%;height:100%}
 .zeichnen-linie{position:absolute;left:8%;right:8%;bottom:26%;border-bottom:1px dashed #9aa;pointer-events:none}
 .zeichnen-unten{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.zeichnen-unten input{flex:1 1 180px;font:inherit;padding:10px;border:1px solid #cfcfc8;border-radius:8px}
 @media (orientation:landscape){.nur-hoch{display:none}}
@@ -222,7 +222,9 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
       if (t) await e.eingang({ art: 'zuruecksetzen', freigabe: g.id, link: `${basis}/partner/${encodeURIComponent(s)}/neu/${t}` });
       return hin(reply, s, 'vergessen');
     });
-    const melden = async (g: Gefunden, e2: Entwurf) => { await entwurfSpeichern(db, g.id, e2); await e.eingang({ art: 'angebot', freigabe: g.id, daten: e2 as unknown as Record<string, unknown> }); };
+    // die Unterschrift geht erst mit „Jetzt bin ich fertig“ an das Büro (Wunsch 07.12.2026) – vorher bleibt sie hier am Entwurf
+    const melden = async (g: Gefunden, e2: Entwurf) => { await entwurfSpeichern(db, g.id, e2);
+      await e.eingang({ art: 'angebot', freigabe: g.id, daten: (e2.fertig ? e2 : { ...e2, unterschrift: null }) as unknown as Record<string, unknown> }); };
     inner.post('/partner/:s/angebot', async (req, reply) => {
       const s = (req.params as { s: string }).s, x = await lage(req, s);
       if (!x) return hin(reply, s, '');
@@ -303,8 +305,13 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
       const bild = feld(req, 'bild').replace(/^data:image\/png;base64,/, ''), name = feld(req, 'name').trim().slice(0, 120), b = Buffer.from(bild, 'base64');
       if (!ERLAUBT.png!(b) || b.length > 2 * 1024 * 1024 || !name) return antwort(reply, 400, seite('Unterschrift', zeichnenHtml(sicher(s), sicher(t), 'leer'), ANGEBOT_SKRIPT));
       if ((await heuteGeschickt(db, g.id)) >= JE_TAG) return antwort(reply, 429, seite('Unterschrift', zeichnenHtml(sicher(s), sicher(t), 'genug'), ANGEBOT_SKRIPT));
+      // an den Entwurf (hier oder am Handy gezeichnet) – sichtbar in der Karte „Unterschrift“, ins Angebots-PDF erst mit „Jetzt bin ich fertig“
+      const l = await angebotLage(db, register, g);
+      if (!l || l.entwurf.fertig) return antwort(reply, 410, seite('Unterschrift', '<main class="angebot"><section class="block"><h3>Das Angebot ist schon abgegeben.</h3></section></main>'));
       ZEICHNEN.delete(t);
-      await e.eingang({ art: 'datei', freigabe: g.id, name: `Unterschrift ${name}.png`.replace(/[\\/:*?"<>|]+/g, '-'), text: `Unterschrift zum Online-Angebot, gezeichnet von ${name}` }, b);
+      await entwurfSpeichern(db, g.id, { ...l.entwurf, unterschrift: { bild: b.toString('base64'), name, zeit: new Date().toISOString() } });
+      // auf der Angebotsseite gezeichnet: zurück dorthin, die Unterschrift steht dann in der Karte; am Handy: „Danke“
+      if (feld(req, 'zurueck') === '1') return hin(reply, s, 'unterschrift');
       return antwort(reply, 200, seite('Unterschrift', zeichnenHtml(s, '', 'danke')));
     });
   });

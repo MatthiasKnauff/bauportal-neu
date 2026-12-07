@@ -72,7 +72,16 @@ ok(/OZ\s*Kurztext\s*EH\s*EP/.test(await kq.locator('.kb-spalten').innerText()) &
       await pos.nth(0).locator('.kb-text').click({ modifiers: ['Control'] }); ok(/2 Positionen/.test(await kq.locator('.kq-hinweis').innerText()), 'Strg+Klick wählt dazu'); }
     await pos.first().locator('.kb-text').dblclick(); const dk = a.getByRole('dialog').last(); await dk.waitFor();
     ok(await dk.locator('.pos-karte').count() === 1, 'Doppelklick: Karte der Position im Fenster');
-    await dk.getByRole('button', { name: 'Schließen' }).click(); await a.waitForTimeout(200); } }
+    await dk.getByRole('button', { name: 'Schließen' }).click(); await a.waitForTimeout(200);
+    // Drag & Drop aus dem Katalog ins LV (Fehler 07.12.2026: ging nicht)
+    { const n0 = await a.locator('.lvt-zeile[data-id]').count(), z = a.locator('.lvt-zeile', { hasText: 'Decken streichen' }).first();
+      const bq = await pos.first().boundingBox(), bz = await z.boundingBox();
+      await a.mouse.move(bq.x + 150, bq.y + bq.height / 2); await a.mouse.down(); await a.mouse.move(bq.x + 130, bq.y + 30, { steps: 4 });
+      await a.mouse.move(bz.x + 200, bz.y + bz.height * 0.75, { steps: 8 }); await a.waitForTimeout(100);
+      ok(await a.locator('.lvt-ziel').count() === 1, 'Katalog: beim Ziehen Einfügelinie im LV');
+      await a.mouse.up(); await a.waitForTimeout(500);
+      ok(await a.locator('.lvt-zeile[data-id]').count() === n0 + 1, `Katalog: Position ins LV gezogen (${n0} → ${await a.locator('.lvt-zeile[data-id]').count()})`);
+      await a.keyboard.press('Control+z'); await a.waitForTimeout(400); await a.locator('.lvt-zeile', { hasText: 'Decken streichen' }).first().click(); await a.waitForTimeout(200); } } }
 await a.locator('.platz-rechts').getByRole('tab', { name: 'Details' }).click(); ok(await kq.count() === 0, 'Reiter „Details“ zeigt wieder die Zeile');
 await a.screenshot({ path: '/tmp/pruef/kopierquelle.png' });
 // Reiter rechts wie bisher: Details · Kataloge · Bauteile (ohne Planung, 07.12.2026); Kontextmenü „Aus dem Gebäudemodell …“ öffnet „Bauteile“

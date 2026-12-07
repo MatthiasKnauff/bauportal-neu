@@ -8,13 +8,16 @@ import type { Modulregister } from '../kern/modul';
 import type { Werte } from '../kern/modell';
 import { datumPlus, datumText, heuteIso } from '../kern/datum';
 import { angebotUebernehmen } from './partnerangebotbuero';
+import { angebotLage, quittungHtml } from './partnerangebot';
+import { pdfAus } from './druck';
+import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import type { Entwurf } from './partnerangebot';
 import type { Eingereicht, NachtragEingereicht } from './partnerauftrag';
 import { naechsterNachtrag } from '../module/ava/rechnung';
 import { SYSTEM, alsBenutzer, type Db } from './db';
 import { ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
 import { dokumentAblegen } from './dokument';
-import { dateiLesen, ordnerZurRolle, platzhalterAus } from './ablage';
+import { dateiLesen, dienst, originalLesen, ordnerZurRolle, platzhalterAus } from './ablage';
 import { rolleVon } from './foto';
 import { endungVon as endung } from '../kern/ablageordner';
 
@@ -66,6 +69,29 @@ async function verarbeiten(db: Db, register: Modulregister, umgebung: string, e:
     const platz = ang ? await platzhalterAus(c, register, 'angebot', ang.id, { lv: ang.lv, bieter: ang.bieter }, nummer) : { projekt: nummer, firma: String(freigabe.name ?? '') };
     return ordnerZurRolle(c, rolleVon(rolle), { projekt: String(freigabe.projekt) }, platz);
   });
+  /** Das Angebots-PDF: die Quittung des abgegebenen Angebots (mit Unterschrift) und dahinter die Unterlagen dieses Links – PDFs im Original,
+   *  Fotos je auf einer Seite. Die Unterlagen kommen aus dem Projektordner, wo sie beim Eingang abgelegt wurden. */
+  const angebotsPdfAblegen = async (ent: Entwurf, unterordner: string) => {
+    const l = await angebotLage(db, register, { id: String(freigabe.id), f: { ziel: freigabe.ziel } });
+    if (!l) return;
+    const buero = String((await db.query('select name from o_buero where id = $1', [BUERO_ID])).rows[0]?.name ?? '');
+    const docs = (await db.query("select d.projekt, d.ort, d.pfad, d.name, p.nummer, p.ordner from o_dokument d join o_projekt p on p.id = d.projekt where d.bezug_objekt = 'freigabe' and d.bezug = $1 and not d.geloescht order by d.eingang, d.name",
+      [String(freigabe.id)])).rows as { projekt: string; ort: string; pfad: string; name: string; ordner: string | null }[];
+    const bilder: string[] = [], pdfs: Buffer[] = [];
+    for (const d of docs) {
+      const teile: Buffer[] = [];
+      for await (const t of await originalLesen(db, { projekt: d.projekt, projektdaten: d, ort: d.ort, pfad: d.pfad })) teile.push(Buffer.from(t as Uint8Array));
+      const art = endung(d.name).toLowerCase(), b = Buffer.concat(teile);
+      if (art === 'pdf') pdfs.push(b);
+      else if (['jpg', 'jpeg', 'png', 'webp'].includes(art)) bilder.push(`<section style="page-break-before:always"><p style="font:9pt Arial">${d.name.replace(/[<&>]/g, '')}</p><img src="data:image/${art === 'jpg' ? 'jpeg' : art};base64,${b.toString('base64')}" style="max-width:100%;max-height:250mm"></section>`);
+    }
+    const html = quittungHtml({ ...l, entwurf: { ...l.entwurf, ...ent } }, String(freigabe.name ?? ''), buero).replace('</body>', `${bilder.join('')}</body>`);
+    const vorne = await pdfAus(html);
+    const pdf = pdfs.length ? Buffer.from(await (await dienst('/pdf/zusammen', { teile: [vorne, ...pdfs].map((x) => x.toString('base64')) }, 180000)).arrayBuffer()) : vorne;
+    const name = `Angebot ${String(freigabe.name ?? '')} ${datumText(ent.fertig!.slice(0, 10))} (online abgegeben).pdf`.replace(/[\\/:*?"<>|]+/g, '-');
+    await dokumentAblegen(db, register, umgebung, SYSTEM, { id: randomUUID(), projekt: String(freigabe.projekt), art: 'Angebot', name, unterordner, daten: pdf,
+      vorschau: Buffer.from((await dateiLesen(name, pdf)).vorschau, 'base64'), bezugObjekt: 'angebot', bezug: String(freigabe.ziel), grenze: DATEI_GRENZE });
+  };
   switch (e.art) {
     case 'rechnung': {
       // Rechnung der Firma: im Bauportal die Rechnung (offen, nach Aufmaß) mit ihren Mengen zum Prüfen, dazu ein To-do für die Bauleitung
@@ -91,7 +117,13 @@ async function verarbeiten(db: Db, register: Modulregister, umgebung: string, e:
       await todo(`Nachtrag ${nummer} „${n.name}“ von ${freigabe.name} prüfen`, `Im Partnerportal eingereicht, angeboten netto ${n.betrag.toLocaleString('de-DE', { minimumFractionDigits: 2 })} €.${n.begruendung ? `\n\nBegründung: ${n.begruendung}` : ''}`);
       return true;
     }
-    case 'angebot': return angebotUebernehmen(db, register, befehl, String(freigabe.ziel ?? ''), e.daten as unknown as Entwurf);
+    case 'angebot': {
+      const ent = e.daten as unknown as Entwurf;
+      if (!(await angebotUebernehmen(db, register, befehl, String(freigabe.ziel ?? ''), ent))) return false;
+      // abgegeben (Wunsch 07.12.2026): Angebot mit Unterschrift und allen Unterlagen als ein PDF in den Angebotsordner – zur Dokumentation
+      if (ent.fertig) await angebotsPdfAblegen(ent, await ordnerDerFirma('angebote'));
+      return true;
+    }
     case 'verlaengerung': {
       // die erste Bitte: eine Woche ohne Weiteres (nur für diese Bieter:in); jede weitere entscheidet der Bauleiter
       const schon = Number((await db.query("select count(*)::int as n from kern_partner_eingang where freigabe = $1 and art = 'verlaengerung' and verarbeitet is not null", [freigabe.id])).rows[0].n);
