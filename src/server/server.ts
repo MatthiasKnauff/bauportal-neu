@@ -1,4 +1,5 @@
 // Der Server: ein Programm für Oberfläche, Anmeldung, Befehle und Abgleich.
+import { nummerRouten } from './nummer';
 import { projektpaketRouten } from './projektpaket';
 import { OFFICE_PFAD, officeRouten } from './office';
 import { erinnerungsregelnAnmelden } from './erinnerung';
@@ -410,6 +411,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   onedriveRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet });
   wikiAblageStarten(app, { db, register, umgebung: e.umgebung, nurAngemeldet });
   ablagepruefungRouten(app, db, { nurAngemeldet, umgebung: e.umgebung, schritte: ablageSchritte });
+  nummerRouten(app, { db, nurAngemeldet });
   nachschlagRouten(app, { db, register, nurAngemeldet });
   uebernahmeRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
 

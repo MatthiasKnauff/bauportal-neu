@@ -4,7 +4,7 @@
 // und, wo es sicher geht, ein Knopf zum Ausführen (nur Administrator:innen, nie am Testserver; Löschen = Papierkorb, „Zurück“ holt es wieder).
 // Läuft im Hintergrund weiter, auch wenn die Seite zu ist. Bericht als Excel. Server: src/server/ablagepruefung.ts, Auswertung:
 // module/dateien/ablagepruefung.ts. Die Einstellungen der Suche merkt sich der Browser.
-import { For, Show, createMemo, createResource, createSignal, onCleanup } from 'solid-js';
+import { For, Show, createEffect, createMemo, createResource, createSignal, on, onCleanup } from 'solid-js';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { Rahmen } from './baukasten/rahmen';
 import { Fortschritt } from './baukasten/fortschritt';
@@ -53,16 +53,22 @@ export function AblageAufraeumen() {
     + `${nurGeaendert() ? ' · nur Ordner mit Änderungen' : ' · alle Ordner'}${tief() ? ' · mit Inhalten' : ''}`;
   const starten = () => void tun('/api/ablagepruefung/start', { zeitraum: zr(), ab: ab(), projekte: alle() ? [] : gewaehlt(), nurGeaendert: nurGeaendert(), tief: tief() });
 
-  const ok = () => new Set(d()?.ok ?? []), erledigt = () => new Set(d()?.erledigt ?? []);
-  const alleFunde = () => ARTEN.flatMap((a) => (d()?.ergebnis?.funde[a] ?? []).map((f) => ({ ...f, art: f.art ?? a })));
+  // einmal je Antwort gerechnet (bei Tausenden Funden fror die Seite ein, 07.12.2026): Funde, „Kein Problem“, ausgeführt, je Ordner
+  const ok = createMemo(() => new Set(d()?.ok ?? [])), erledigt = createMemo(() => new Set(d()?.erledigt ?? []));
+  const alleFunde = createMemo(() => ARTEN.flatMap((a) => (d()?.ergebnis?.funde[a] ?? []).map((f) => ({ ...f, art: f.art ?? a }))));
   const oben = (p: string) => p.split('/')[0]!;
   // Funde des gewählten Ordners (ohne Wahl: der erste mit Funden); Funde der ersten Ebene (verwaist, ohne Nummer) unter „Erste Ebene“
   const geaendert = () => d()?.ergebnis?.geaendert ?? [];
   const ERSTE = '\u0000erste';
   const zumOrdner = (f: Fund) => (f.art === 'verwaist' || f.art === 'ohne_nr' ? ERSTE : oben(f.zeilen[0]?.pfad ?? ''));
-  const hatErste = () => alleFunde().some((f) => zumOrdner(f) === ERSTE);
+  const jeOrdner = createMemo(() => { const m = new Map<string, Fund[]>(); for (const f of alleFunde()) { const k = zumOrdner(f); m.set(k, [...(m.get(k) ?? []), f]); } return m; });
+  const hatErste = () => jeOrdner().has(ERSTE);
   const aktiv = () => ordner() || geaendert().find((g) => g.funde)?.ordner || (hatErste() ? ERSTE : geaendert()[0]?.ordner) || '';
-  const funde = () => alleFunde().filter((f) => zumOrdner(f) === aktiv() && (mitOk() || !ok().has(f.schluessel)));
+  const funde = createMemo(() => (jeOrdner().get(aktiv()) ?? []).filter((f) => mitOk() || !ok().has(f.schluessel)));
+  // gezeigt werden je 100 – „weitere zeigen“ hängt unten an (nichts springt)
+  const SEITE = 100;
+  const [anzahl, setAnzahl] = createSignal(SEITE);
+  createEffect(on(aktiv, () => setAnzahl(SEITE), { defer: true }));
   const ausfuehrbar = () => funde().filter((f) => f.aktion && !erledigt().has(f.schluessel) && !ok().has(f.schluessel));
   const darfAusfuehren = () => !!d()?.ausfuehren;
 
@@ -155,7 +161,7 @@ export function AblageAufraeumen() {
           <div class="ab-ordner" role="listbox" aria-label="Geänderte Ordner">
             <Show when={hatErste()}><button type="button" role="option" aria-selected={aktiv() === ERSTE} class="ab-ordnerzeile" classList={{ an: aktiv() === ERSTE }} onClick={() => setOrdner(ERSTE)}>
               <span><b>Erste Ebene</b><small>Ordner ohne Projekt oder ohne Projektnummer</small></span>
-              <span class="ab-zahl-pille rot">{alleFunde().filter((f) => zumOrdner(f) === ERSTE).length} Funde</span></button></Show>
+              <span class="ab-zahl-pille rot">{jeOrdner().get(ERSTE)?.length ?? 0} Funde</span></button></Show>
             <For each={e().geaendert} fallback={<p class="still-text">Im Zeitraum wurde nichts geändert.</p>}>{(g) => (
               <button type="button" role="option" aria-selected={aktiv() === g.ordner} class="ab-ordnerzeile" classList={{ an: aktiv() === g.ordner }} onClick={() => setOrdner(g.ordner)}>
                 <span><b>{g.ordner}</b><small>{g.dateien.toLocaleString('de')} {g.dateien === 1 ? 'Datei' : 'Dateien'} neu oder geändert · zuletzt {zeitText(g.zuletzt)}</small></span>
@@ -174,7 +180,9 @@ export function AblageAufraeumen() {
             </div>
           </div>
           <Show when={!darfAusfuehren()}><p class="still-text klein-text">Der Testserver darf den Dateiserver nur lesen – ausführen geht auf dem Produktivserver.</p></Show>
-          <For each={funde()} fallback={<p class="still-text">Keine Funde.</p>}>{(f) => FundKarte(f)}</For>
+          <For each={funde().slice(0, anzahl())} fallback={<p class="still-text">Keine Funde.</p>}>{(f) => FundKarte(f)}</For>
+          <Show when={funde().length > anzahl()}><p class="reihe"><span class="still-text">{anzahl()} von {funde().length.toLocaleString('de')} gezeigt</span>
+            <button type="button" class="knopf" onClick={() => setAnzahl(anzahl() + SEITE)}>Weitere {Math.min(SEITE, funde().length - anzahl())} zeigen</button></p></Show>
         </>}</Show>
       </>)}</Show>
     </section>} />

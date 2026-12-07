@@ -4,6 +4,7 @@ import { herunterladen } from './baukasten/herunterladen';
 import { anzahlMelden } from './ansichtanzahl';
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, untrack, useContext, type JSX } from 'solid-js';
 import { sprungAbholen } from './sprung';
+import { karteSchliessen, setOffenerEintrag } from './adresse';
 import { unwrap } from 'solid-js/store';
 import { detailsEmpfangen, detailsSenden } from './unterbau/fensterabgleich';
 import { DETAILS_ALLEIN, ReiterOhneWahl } from './baukasten/kartenrahmen';
@@ -146,6 +147,12 @@ export function ObjektAnsicht(p: {
   // Stellschraube anzahlLinks: die Zahl der Einträge hinter der Ansicht in der Liste links (wie bisher „Planversandliste 7“)
   if (a.anzahlLinks) createEffect(() => anzahlMelden(p.schluessel.replace(/\.alle$/, ''), lebend().length));
   createEffect(() => { const id = sprungAbholen(m.name); if (id) { setGewaehlt(id); queueMicrotask(() => rahmen.detailsZeigen()); } });
+  // Browser-Zurück (07.12.2026): der offene Eintrag ist ein Schritt im Verlauf; zurück zu „ohne Eintrag“ schließt die Karte
+  if (!DETAILS_ALLEIN) {
+    createEffect(() => { const id = gewaehlt(); setOffenerEintrag(id ? { objekt: m.name, id } : null); });
+    createEffect(on(karteSchliessen, () => setGewaehlt(null), { defer: true }));
+    onCleanup(() => setOffenerEintrag(null));
+  }
   // Doppelklick wie im bisherigen Bauportal: der Eintrag öffnet sich im frei beweglichen Fenster
   const [schwebend, setSchwebend] = createSignal<string | null>(null);
   const schwebZeile = createMemo(() => { const id = schwebend(); return id ? lebend().find((z) => z.id === id) : undefined; });

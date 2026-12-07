@@ -120,7 +120,8 @@ export const istOk = (ok: Ok, f: Fund) => f.schluessel in ok && (!ok[f.schluesse
 
 export function ablagepruefungRouten(app: FastifyInstance, db: Db, e: { nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>; umgebung: string; schritte: SchritteAusfuehren }): void {
   const antwort = async () => {
-    const ergebnis = await lies<Ergebnis | null>(db, ERGEBNIS, null), ok = await okLesen(db);
+    // ein Ergebnis von vor dem Umbau (07.12.2026, ohne „geänderte Ordner“) passt nicht mehr zur Seite – dann neu suchen
+    const roh = await lies<Ergebnis | null>(db, ERGEBNIS, null), ergebnis = roh && Array.isArray(roh.geaendert) ? roh : null, ok = await okLesen(db);
     const aus = ergebnis ? Object.values(ergebnis.funde).flat().filter((f) => istOk(ok, f)).map((f) => f.schluessel) : [];
     return { stand, ergebnis, ok: aus, erledigt: await lies<string[]>(db, ERLEDIGT, []), zurueck: (await lies<{ schritte: Schritt[] }>(db, ZURUECK, { schritte: [] })).schritte.length, ausfuehren: e.umgebung !== 'test' };
   };

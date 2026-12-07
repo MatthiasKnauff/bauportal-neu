@@ -29,6 +29,7 @@ import { Scheinwerfer, type Schritt } from './baukasten/scheinwerfer';
 import { Verlauf } from './baukasten/verlauf';
 import { WerDarfHier } from './rechte';
 import { DETAILS_ALLEIN } from './baukasten/kartenrahmen';
+import { adresseLesen, offenerEintrag, ortMelden, setKarteSchliessen, verlaufBeobachten, type Ort } from './adresse';
 import { detailsEmpfangen } from './unterbau/fensterabgleich';
 import { AnsichtZeigen, FENSTER, HANDY_APPS, KarteImFensterZeigen, karteVon, kartenZusatz, sichtbar } from './ansichten';
 import { Kontextmenue, type Menuepunkt } from './baukasten/kontextmenue';
@@ -43,7 +44,7 @@ import { ErkenntnisFenster, WikiWarnung, erkenntnisFesthalten } from './wiki';
 import { ruegeAusSuche } from './post';
 import { setSprung, springeZu, sprung } from './sprung';
 import { AppUmgebung } from './baukasten/rahmen';
-import { projektId } from './projekt';
+import { projektId, setProjektId } from './projekt';
 import { Uebernahmefenster } from './uebernahme';
 import { Aufraeumen } from './aufraeumen';
 import { TabelleEinlesen } from './baukasten/tabelleeinlesen';
@@ -65,7 +66,7 @@ import { GrundstueckAllein, Grundstueckskarte } from './grundstueckskarte';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Formular } from './baukasten/formular';
 import { Hinweise } from './baukasten/hinweise';
-import { hinweis } from './unterbau/meldungen';
+import { fehlerMelden, hinweis } from './unterbau/meldungen';
 import { BUNDESLAENDER } from '../module/verwaltung/beipackzettel';
 import { MailAnAlleFenster } from './versand';
 import { holen, vergessen } from './unterbau/speicher';
@@ -397,6 +398,22 @@ function Portal() {
     setWasNeu(true);
   });
   const oeffne = (id: string, ansichtId = '') => { setModulId(id); setAnsichtId(ansichtId); };
+  // Browser-Zurück (Entscheidung 07.12.2026, ui/adresse.ts): ein Schritt je Wechsel von App/Ansicht, Projekt oder offenem Eintrag –
+  // gesammelt am Ende des Takts, damit ein Wechsel, der mehreres auf einmal ändert, ein Schritt bleibt
+  let gemeldet = false;
+  createEffect(() => {
+    modulId(); ansicht(); projektId(); offenerEintrag();
+    if (gemeldet) return;
+    gemeldet = true;
+    queueMicrotask(() => { gemeldet = false; untrack(() => { const e = offenerEintrag();
+      ortMelden({ app: modulId(), ansicht: modulId() ? ansicht()?.id ?? '' : '', projekt: projektId() ?? null, objekt: e?.objekt ?? null, id: e?.id ?? null }); }); });
+  });
+  const ortAnwenden = (o: Ort) => {
+    if (o.projekt && o.projekt !== projektId()) setProjektId(o.projekt);
+    if (o.objekt && o.id) springeZu(o.objekt, o.id, { projekt: o.projekt, modul: o.app || undefined, ansicht: o.ansicht || undefined });
+    else { oeffne(o.app, o.ansicht); setKarteSchliessen((n) => n + 1); }
+  };
+  onMount(() => onCleanup(verlaufBeobachten(ortAnwenden)));
   // Apps-Menü in der Reihenfolge wie bisher; was es nur hier gibt, danach; „LV-Nachverfolgung“ als eigener Eintrag (Ausschreibung → Nachverfolgen)
   const appsReihe = () => {
     const m = module().map((x) => ({ id: x.modul.id, titel: x.modul.name, kurz: x.modul.kurzname, zeichen: x.modul.zeichen, ansicht: undefined as string | undefined }));
@@ -418,6 +435,10 @@ function Portal() {
       return;
     }
     if (!nid && !app) return;
+    if (!nid) {   // Adresse mit Stand (Browser-Zurück, Lesezeichen, Neuladen): App, Ansicht, Projekt und Eintrag wiederherstellen
+      void adresseLesen().then((o) => { if (o) ortAnwenden(o); }, fehlerMelden);
+      return;
+    }
     for (const k of ['neu', 'app', 'ansicht']) q.delete(k);
     history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : '') + location.hash);
     const n = nid ? NEUIGKEITEN.find((x) => x.id === nid) : undefined;

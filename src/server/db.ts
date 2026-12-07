@@ -212,6 +212,8 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
       create table if not exists kern_zeitpuls (benutzer uuid not null, ts text not null, app text not null default '', ansicht text not null default '', projekt text not null default '', primary key (benutzer, ts));
       create table if not exists kern_geheimnis (name text primary key, wert text not null, geaendert timestamptz not null default now());
       -- Partnerportal mit Anmeldung (06.12.2026): Kennwort, Sitzungen und einmalige Links (Anmelden, Code, Handy koppeln, QR) – nur Prüfsummen der Schlüssel
+      -- Nummern für die Adresse im Browser (07.12.2026, server/nummer.ts): je Eintrag einmal, fortlaufend
+      create table if not exists kern_nummer (nr bigserial primary key, objekt text not null, kennung uuid not null unique);
       create table if not exists kern_partner_angebot (freigabe uuid primary key, daten jsonb not null, geaendert timestamptz not null default now());
       -- Rechnungen und Nachträge der beauftragten Firma (07.12.2026, server/partnerauftrag.ts): was sie eingereicht hat (die Rechnung als Stand für die nächste)
       create table if not exists kern_partner_eingereicht (id uuid primary key, freigabe uuid not null, art text not null, zeit timestamptz not null default now(), daten jsonb not null);
