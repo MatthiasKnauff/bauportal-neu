@@ -44,6 +44,16 @@ await a.keyboard.press('Control+z'); await a.waitForTimeout(400);
   await a.mouse.up(); await a.waitForTimeout(500); }
 { const t = await a.locator('.lvt-zeile[data-id]').allInnerTexts(), i = t.findIndex((x) => /Decken streichen/.test(x));
   ok(t.length === vorher + 1 && /Wände streichen/.test(t[i + 1] ?? ''), 'gezogen: unter „Decken streichen“ eingefügt'); }
+// mehrere ziehen (wie bisher, Wunsch 07.12.2026): Klick und Strg+Klick wählen zwei, Ziehen an einer gewählten nimmt beide mit
+{ const q = kq.locator('.kq-zeile:not(.titel)'), n0 = await a.locator('.lvt-zeile[data-id]').count(), z = a.locator('.lvt-zeile', { hasText: 'Decken streichen' }).first();
+  await q.nth(0).locator('.kq-text').click(); await q.nth(1).locator('.kq-text').click({ modifiers: ['Control'] });
+  ok(/2 Positionen/.test(await kq.locator('.kq-hinweis').innerText()), 'Klick und Strg+Klick: 2 gewählt');
+  const bq = await q.nth(1).boundingBox(), bz = await z.boundingBox();
+  await a.mouse.move(bq.x + 120, bq.y + bq.height / 2); await a.mouse.down(); await a.mouse.move(bq.x + 100, bq.y + 30, { steps: 4 });
+  await a.mouse.move(bz.x + 200, bz.y + bz.height * 0.75, { steps: 8 }); await a.waitForTimeout(100); await a.mouse.up(); await a.waitForTimeout(500);
+  ok(await a.locator('.lvt-zeile[data-id]').count() === n0 + 2, `zwei auf einmal gezogen: ${n0} → ${await a.locator('.lvt-zeile[data-id]').count()}`);
+  await a.keyboard.press('Control+z'); await a.waitForTimeout(400);
+  await a.locator('.lvt-zeile', { hasText: 'Decken streichen' }).first().click(); await a.waitForTimeout(200); }
 // ein Katalog als Baum (wie bisher in den Katalogen)
 await kq.locator('.auswahlliste-knopf').first().click(); await a.getByRole('option', { name: /Eigene Positionen/ }).click();
 ok(await kq.getByRole('searchbox').count() === 1 && await kq.locator('.katalogbaum').count() === 1 && /Gliederung/.test(await kq.locator('.kb-kopf').first().innerText()), 'Katalog als Baum (wie bisher): Gliederung, Suchfeld');

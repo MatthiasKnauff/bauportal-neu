@@ -19,6 +19,10 @@ type Ast = { pfad: string[]; anzahl: number };
 const N = 'katalogposition', SEITE = 200;
 const holen = async <T,>(adresse: string): Promise<T> => { const r = await fetch(adresse, { credentials: 'same-origin' }); if (!r.ok) throw new Error(String(r.status)); return (await r.json()) as T; };
 const schluessel = (pfad: string[]) => pfad.join('\u001f');
+/** Zwischenspeicher je Gewerk (wie bisher): einmal geladen, öffnet es danach sofort – solange die Seite offen ist, auch nach dem Wechsel der Quelle.
+ *  Die am häufigsten geöffneten Gewerke eines Katalogs lädt der Baum still vorab (Wunsch 07.12.2026, „schnelles Öffnen durch Vorladen“). */
+const vorrat = new Map<string, Promise<{ gesamt: number; zeilen: Katalogzeile[] }>>();
+const VORLADEN = 5;
 
 /** Die Kataloge des Verbunds (oberste Ebene der Gliederung) – für die Wahl der Quelle. */
 export const [katalogAeste, setKatalogAeste] = createSignal<Ast[] | null>(null);
@@ -49,11 +53,15 @@ export function KatalogBaum(p: { katalog: string; auswahl: Auswahl; reihe: () =>
   const bedingung = (): Bedingung => (bau() === 'neubau' ? umschalten(umschalten(LEER, 'f:bau', 'Neubau'), 'f:bau', 'Neubau und Altbau')
     : bau() === 'altbau' ? umschalten(umschalten(LEER, 'f:bau', 'Altbau'), 'f:bau', 'Neubau und Altbau') : LEER);
   const anfrage = (q: Record<string, string>) => { const u = new URLSearchParams(q); if (bau()) u.set('bed', JSON.stringify(bedingung())); return `/api/nachschlagen/${N}?${u}`; };
+  // erste Seite eines Gewerks aus dem Vorrat (oder einmal holen und merken)
+  const ersteSeite = (a: Ast) => { const v = `${bau()}|${schluessel(a.pfad)}`;
+    if (!vorrat.has(v)) vorrat.set(v, holen<{ gesamt: number; zeilen: Katalogzeile[] }>(anfrage({ pfad: JSON.stringify(a.pfad), von: '0', anzahl: String(SEITE) })).catch((x: Error) => { vorrat.delete(v); throw x; }));
+    return vorrat.get(v)!; };
   const laden = async (a: Ast, von = 0) => {
     const k = schluessel(a.pfad), da = inhalt()[k];
     if (!von) setInhalt({ ...inhalt(), [k]: 'laedt' });
     try {
-      const r = await holen<{ gesamt: number; zeilen: Katalogzeile[] }>(anfrage({ pfad: JSON.stringify(a.pfad), von: String(von), anzahl: String(SEITE) }));
+      const r = von ? await holen<{ gesamt: number; zeilen: Katalogzeile[] }>(anfrage({ pfad: JSON.stringify(a.pfad), von: String(von), anzahl: String(SEITE) })) : await ersteSeite(a);
       p.onGeladen(r.zeilen);
       setInhalt({ ...inhalt(), [k]: { zeilen: [...(von && da && da !== 'laedt' ? da.zeilen : []), ...r.zeilen], gesamt: r.gesamt } });
     } catch { hinweis('Die Positionen ließen sich nicht laden – keine Verbindung zum Server?', { art: 'fehler' }); setInhalt({ ...inhalt(), [k]: { zeilen: [], gesamt: 0 } }); }
@@ -64,7 +72,9 @@ export function KatalogBaum(p: { katalog: string; auswahl: Auswahl; reihe: () =>
     setAuf(n); merke();
   };
   // beim Start: die zuletzt aufgeklappten wieder laden; Neubau/Altbau gewechselt: alles neu
-  createEffect(on([gewerke, bau], () => { setInhalt({}); for (const a of gewerke()) if (auf().has(schluessel(a.pfad))) void laden(a); if (suche()) void suchen(suche()); }));
+  createEffect(on([gewerke, bau], () => { setInhalt({}); for (const a of gewerke()) if (auf().has(schluessel(a.pfad))) void laden(a); if (suche()) void suchen(suche());
+    // still vorladen: die am häufigsten geöffneten, eins nach dem anderen
+    void (async () => { for (const a of [...gewerke()].filter((x) => oft()[schluessel(x.pfad)]).sort((x, y) => oft()[schluessel(y.pfad)]! - oft()[schluessel(x.pfad)]!).slice(0, VORLADEN)) await ersteSeite(a).catch(() => undefined); })(); }));
   const suchen = async (t: string) => {
     setSuche(t);
     if (!t.trim()) { setTreffer(null); return; }

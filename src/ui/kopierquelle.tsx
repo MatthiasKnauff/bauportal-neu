@@ -89,7 +89,8 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
   const ziehen = (e: PointerEvent, id: string) => {
     const f = lvZielfeld(); if (e.button !== 0 || !f || (e.target as Element).closest('input, button, .klappe')) return;
     zeilenZiehen<{ nach: string | null; y: number }>({ start: e, rollen: f.rollen(),
-      ids: () => { if (!gewaehlt().has(id)) setGewaehlt(new Set([...gewaehlt(), id])); return [...gewaehlt()]; },
+      // wie bisher: eine gewählte Zeile nimmt alle gewählten mit, eine nicht gewählte nur sich selbst
+      ids: () => { if (!gewaehlt().has(id)) setGewaehlt(new Set([id])); return [...gewaehlt()]; },
       ziel: (ev) => f.ziel(ev), onZug: (z) => f.zug(z?.ziel ?? null),
       onAblegen: (z) => { const a = ablage(); if (a.length) { const ids = [...gewaehlt()]; f.ablegen(a, z.ziel.nach); setGewaehlt(new Set<string>()); nachKorb(ids); } } });
   };
