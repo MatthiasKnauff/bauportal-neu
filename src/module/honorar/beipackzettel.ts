@@ -123,6 +123,9 @@ export const honorarRechnung: ObjektModell = {
     { name: 'mwst', titel: 'MwSt.', art: 'zahl' },
     { name: 'brutto', titel: 'brutto', art: 'zahl', inListe: true, breite: 110 },
     { name: 'text', titel: 'Text unter der Rechnung', art: 'langtext' },
+    // Zahlungserinnerung (Ablauf Honorar, 07.12.2026): wann erinnert wurde und bis wann zu zahlen ist – steht im Ausdruck „Zahlungserinnerung“
+    { name: 'mahnung_am', spalte: true, titel: 'Zahlungserinnerung vom', art: 'datum', kartenBreite: 3, wenn: { status: ['gestellt'] } },
+    { name: 'mahnung_frist', titel: 'Zahlung erbeten bis', art: 'datum', kartenBreite: 3, wenn: { status: ['gestellt'] } },
     { name: 'bezahlt_am', titel: 'bezahlt am', art: 'datum', gruppe: 'Zahlung' },
     { name: 'bezahlt', titel: 'bezahlt (€)', art: 'zahl', gruppe: 'Zahlung' },
     { name: 'stand', titel: 'Berechnung', art: 'langtext', verborgen: true, grenze: 200_000 },
@@ -275,6 +278,18 @@ export const honorar: Beipackzettel = {
       { id: 'umbruch', art: 'umbruch' },
       { id: 'erlaeuterung_titel', art: 'titel', text: 'Erläuterung zur {titel} Nr. {nr}', unter: '{projekt}' },
       { id: 'erlaeuterung', art: 'berechnet', quelle: 'honorar.erlaeuterung', titel: '' },
+    ],
+  }, {
+    // Zahlungserinnerung zu einer gestellten Rechnung – höflich, mit Betrag und neuer Frist; verschickt wird sie wie jeder Ausdruck über das Mail-Fenster
+    id: 'honorar.mahnung', titel: 'Zahlungserinnerung', objekt: 'honorar_rechnung', rolle: 'honorar', kennwort: 'honorar_einstellung', briefbogen: 'erste',
+    dateiname: 'Zahlungserinnerung {nr} {projekt}', fuss: '{buero} · {projekt} · Zahlungserinnerung zu {titel} {nr}',
+    bloecke: [
+      { id: 'kopf', art: 'briefkopf' },
+      { id: 'an', art: 'berechnet', quelle: 'honorar.empfaenger', titel: '' },
+      { id: 'titel', art: 'titel', text: 'Zahlungserinnerung', unter: '{titel} Nr. {nr} vom {datum} · {projekt}' },
+      { id: 'anrede', art: 'absatz', text: 'Sehr geehrte Damen und Herren,\n\nzu unserer {titel} Nr. {nr} vom {datum} konnten wir bisher keinen Zahlungseingang feststellen. Sicher ist das nur übersehen worden.' },
+      { id: 'betrag', art: 'berechnet', quelle: 'honorar.betrag', titel: '' },
+      { id: 'frist', art: 'absatz', text: 'Wir bitten Sie, den offenen Betrag[ bis zum {mahnung_frist}] zu überweisen. Sollte sich Ihre Zahlung mit diesem Schreiben überschnitten haben, betrachten Sie es bitte als gegenstandslos.\n\nMit freundlichen Grüßen' },
     ],
   }],
   ansichten: [
