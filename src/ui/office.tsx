@@ -15,7 +15,7 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { ruf } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { holen, merken } from './unterbau/speicher';
-import { OFFICE_NEU, bearbeitbar } from '../module/dateien/office';
+import { BUERO_DOKUMENTE, OFFICE_NEU, bearbeitbar } from '../module/dateien/office';
 
 const [an, setAn] = createSignal<boolean | null>(null);
 /** Ist Bauportal Office eingerichtet? (einmal beim Server gefragt) */
@@ -91,29 +91,41 @@ function Editor(p: { o: Offen }) {
 export function OfficeNeu(p: { projekt: string; ordner: string; onZu: () => void; onFertig: (pfad: string) => void }) {
   const [art, setArt] = createSignal('docx');
   const [vorlage, setVorlage] = createSignal('');
+  // Vorlagen im Stil des Büros (Wunsch 07.12.2026): Brief, Protokoll, Aktennotiz … – Briefpapier hinterlegt oder nur seine Ränder
+  const [buero, setBuero] = createSignal('');
+  const [unterlegt, setUnterlegt] = createSignal(true);
+  const bd = () => BUERO_DOKUMENTE.find((x) => x.id === buero());
   const [name, setName] = createSignal('');
   const [laeuft, setLaeuft] = createSignal(false);
   const [vorlagen] = createResource(() => ruf<{ ordner: string; vorlagen: { name: string; art: string }[] }>('/api/office/vorlagen').catch(() => ({ ordner: '', vorlagen: [] })));
   const anlegen = async () => {
     setLaeuft(true);
     try {
-      const r = await ruf<{ pfad: string; testserver: boolean }>('/api/office/neu', { projekt: p.projekt, ordner: p.ordner, name: name(), art: art(), vorlage: vorlage() || undefined });
+      const r = await ruf<{ pfad: string; testserver: boolean }>('/api/office/neu', { projekt: p.projekt, ordner: p.ordner, name: name(), art: art(), vorlage: vorlage() || undefined,
+        ...(bd() ? { buero: buero(), unterlegt: unterlegt() } : {}) });
       if (r.testserver) { hinweis('Testserver: Die Ablage wird nur gelesen – die Datei wurde nicht angelegt.'); p.onZu(); return; }
       p.onFertig(r.pfad);
     } catch (e) { fehlerMelden(e); } finally { setLaeuft(false); }
   };
   return (
-    <Dialog titel="Neue Datei" onAbbrechen={p.onZu} geaendert={() => !!name() || !!vorlage()}
+    <Dialog titel="Neue Datei" onAbbrechen={p.onZu} geaendert={() => !!name() || !!vorlage() || !!buero()}
       knoepfe={<><button type="button" class="knopf" data-abbrechen onClick={p.onZu}>Abbrechen</button><button type="button" class="knopf haupt" disabled={laeuft()} onClick={() => void anlegen()}>{laeuft() ? 'legt an …' : 'Anlegen'}</button></>}>
       <div class="raster">
-        <div class="feld breit"><span>Was</span><div class="auswahl">
-          <For each={OFFICE_NEU}>{(x) => <button type="button" classList={{ an: !vorlage() && art() === x.art }} onClick={() => { setArt(x.art); setVorlage(''); }}>{x.titel}</button>}</For>
+        <div class="feld breit"><span>Leer</span><div class="auswahl">
+          <For each={OFFICE_NEU}>{(x) => <button type="button" classList={{ an: !vorlage() && !buero() && art() === x.art }} onClick={() => { setArt(x.art); setVorlage(''); setBuero(''); }}>{x.titel}</button>}</For>
         </div></div>
+        <div class="feld breit"><span>Im Stil des Büros</span><div class="auswahl">
+          <For each={BUERO_DOKUMENTE}>{(x) => <button type="button" classList={{ an: buero() === x.id }} onClick={() => { setBuero(x.id); setArt(x.art); setVorlage(''); }}>{x.titel}</button>}</For>
+        </div></div>
+        <Show when={bd()?.briefpapier}>
+          <label class="haken-zeile breit"><input type="checkbox" checked={unterlegt()} onChange={(e) => setUnterlegt(e.currentTarget.checked)} /> Briefpapier hinterlegen
+            <span class="still-text"> – ohne: nur die Ränder des Briefbogens, zum Drucken auf vorgedrucktes Briefpapier</span></label>
+        </Show>
         <Show when={vorlagen()?.vorlagen.length}>
           <label class="feld breit"><span>oder aus einer Büro-Vorlage</span>
-            <Auswahlliste titel="Büro-Vorlage" platzhalter="keine Vorlage" optionen={[{ wert: '', titel: 'keine Vorlage' }, ...vorlagen()!.vorlagen.map((v) => ({ wert: v.name, titel: `${v.name} · ${v.art}` }))]} wert={vorlage()} onWert={(w) => setVorlage(w ?? '')} /></label>
+            <Auswahlliste titel="Büro-Vorlage" platzhalter="keine Vorlage" optionen={[{ wert: '', titel: 'keine Vorlage' }, ...vorlagen()!.vorlagen.map((v) => ({ wert: v.name, titel: `${v.name} · ${v.art}` }))]} wert={vorlage()} onWert={(w) => { setVorlage(w ?? ''); if (w) setBuero(''); }} /></label>
         </Show>
-        <label class="feld breit"><span>Name (leer: {vorlage() ? 'wie die Vorlage' : OFFICE_NEU.find((x) => x.art === art())!.name})</span><input type="text" value={name()} onInput={(e) => setName(e.currentTarget.value)} /></label>
+        <label class="feld breit"><span>Name (leer: {bd() ? bd()!.name : vorlage() ? 'wie die Vorlage' : OFFICE_NEU.find((x) => x.art === art())!.name})</span><input type="text" value={name()} onInput={(e) => setName(e.currentTarget.value)} /></label>
       </div>
       <p class="still-text">Ort: {p.ordner || '(oberste Ebene des Projektordners)'} – gibt es den Namen schon, bekommt die neue Datei „ (2)“.</p>
     </Dialog>

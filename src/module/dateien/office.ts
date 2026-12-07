@@ -10,6 +10,17 @@ export const OFFICE_NEU: { art: string; titel: string; name: string }[] = [
   { art: 'docx', titel: 'Dokument', name: 'Neues Dokument' }, { art: 'xlsx', titel: 'Tabelle', name: 'Neue Tabelle' },
   { art: 'pptx', titel: 'Präsentation', name: 'Neue Präsentation' }, { art: 'odg', titel: 'Zeichnung', name: 'Neue Zeichnung' },
 ];
+/** Vorlagen des Büros zum Neu-Erstellen (Wunsch 07.12.2026): im Stil des Büros erzeugt (Dateidienst /buerodokument), Projekt, Datum
+ *  und Verfasser:in über Platzhalter schon eingesetzt. briefpapier: auf dem Briefbogen des Büros – hinterlegt oder nur mit seinen Rändern
+ *  für den Druck auf vorgedrucktes Briefpapier (Kontrollkästchen). */
+export const BUERO_DOKUMENTE: { id: string; art: string; titel: string; name: string; briefpapier?: boolean }[] = [
+  { id: 'brief', art: 'docx', titel: 'Brief nach DIN 5008', name: 'Brief', briefpapier: true },
+  { id: 'protokoll', art: 'docx', titel: 'Protokoll', name: 'Protokoll', briefpapier: true },
+  { id: 'aktennotiz', art: 'docx', titel: 'Aktennotiz', name: 'Aktennotiz', briefpapier: true },
+  { id: 'kopfbogen', art: 'docx', titel: 'Leeres Blatt (Briefbogen)', name: 'Dokument', briefpapier: true },
+  { id: 'tabelle', art: 'xlsx', titel: 'Tabelle im Bürostil', name: 'Tabelle' },
+  { id: 'praesentation', art: 'pptx', titel: 'Präsentation im Bürostil', name: 'Präsentation' },
+];
 export const FASSUNGEN = '_Fassungen';
 
 export const bearbeitbar = (name: string) => endungVon(name) in OFFICE_ENDUNGEN && !/^[~.]/.test(name.split('/').at(-1) ?? '');

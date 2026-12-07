@@ -1131,25 +1131,17 @@ def _brief_inhalt(oben: int, kopf_mm: float, absender: str) -> str:
     return "".join(absatz)
 
 
-def briefbogen_docx(daten: bytes, absender: str = "") -> tuple[bytes, bytes, bytes]:
-    """Word-Vorlagen aus einem Briefbogen-PDF: Seite 1 als Bild hinter dem Text der ersten Seite, Seite 2 (wenn da) hinter den
-    Folgeseiten. Ränder nach DIN 5008 (links 25 mm, rechts 20 mm), oben und unten so, dass der Text Kopf und Fuß nicht berührt.
-    Zwei Vorlagen: der leere Kopfbogen und der Geschäftsbrief (DIN 5008 Form B, _brief_inhalt). Dazu ein kleines Vorschaubild.
-    Gespeichert wird hier nichts."""
+def _docx_paket(seiten: list, inhalt: str, unterlegt: bool = True) -> bytes:
+    """Ein Word-Dokument auf dem Briefbogen: seiten = Seiten des Briefbogens (PNG, Kopf, Fuß – _briefbogen_seite), Seite 1 hinter der
+    ersten Seite, Seite 2 (wenn da) hinter den Folgeseiten. Ränder nach DIN 5008 (links 25 mm, rechts 20 mm), oben und unten so, dass
+    der Text Kopf und Fuß nicht berührt. unterlegt=False: dieselben Ränder ohne Bild – zum Drucken auf vorgedrucktes Briefpapier.
+    Ohne Briefbogen: oben 45 mm, unten 20 mm."""
     import zipfile
-    import pypdfium2 as pdfium
-    from PIL import Image
-    pdf = pdfium.PdfDocument(daten)
-    try:
-        if len(pdf) < 1:
-            raise Fehler("Das PDF hat keine Seite", 422)
-        seiten = [_briefbogen_seite(pdf[i]) for i in range(min(2, len(pdf)))]
-    finally:
-        pdf.close()
     mm = 56.7   # Twips je mm
     def raender(kopf: float, fuss: float) -> tuple[int, int]:
         return round(max(45, kopf * 297 + 12) * mm), round(max(20, (1 - fuss) * 297 + 12) * mm)   # 12 mm Abstand zu Kopf und Fuß
-    oben, unten = raender(seiten[0][1], seiten[0][2])
+    oben, unten = raender(seiten[0][1], seiten[0][2]) if seiten else (round(45 * mm), round(20 * mm))
+    bilder = seiten if unterlegt else []
     w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
     r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
     def kopfteil(nr: int) -> str:
@@ -1165,45 +1157,224 @@ def briefbogen_docx(daten: bytes, absender: str = "") -> tuple[bytes, bytes, byt
                 '<pic:blipFill><a:blip r:embed="rIdBild"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
                 '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="7560000" cy="10692000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'
                 '</pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p></w:hdr>')
-    zwei = len(seiten) > 1
-    def paket(inhalt: str) -> bytes:
-      aus = io.BytesIO()
-      with zipfile.ZipFile(aus, "w", zipfile.ZIP_DEFLATED) as z:
-          z.writestr("[Content_Types].xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
-                     '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
-                     '<Default Extension="png" ContentType="image/png"/>'
-                     '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
-                     '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
-                     + "".join(f'<Override PartName="/word/header{i}.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>' for i in range(1, len(seiten) + 1))
-                     + '</Types>')
-          z.writestr("_rels/.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-                     '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')
-          z.writestr("word/_rels/document.xml.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-                     '<Relationship Id="rIdStile" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
-                     + "".join(f'<Relationship Id="rIdKopf{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header{i}.xml"/>' for i in range(1, len(seiten) + 1))
-                     + '</Relationships>')
-          z.writestr("word/styles.xml", f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="{w}"><w:docDefaults><w:rPrDefault><w:rPr>'
-                     '<w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:sz w:val="22"/><w:lang w:val="de-DE"/></w:rPr></w:rPrDefault>'
-                     '<w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>'
-                     '<w:style w:type="paragraph" w:default="1" w:styleId="Standard"><w:name w:val="Normal"/></w:style></w:styles>')
-          for i, (png, _k, _f) in enumerate(seiten, 1):
-              z.writestr(f"word/header{i}.xml", kopfteil(i))
-              z.writestr(f"word/_rels/header{i}.xml.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-                         f'<Relationship Id="rIdBild" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/briefbogen{i}.png"/></Relationships>')
-              z.writestr(f"word/media/briefbogen{i}.png", png)
-          kopf = (f'<w:headerReference w:type="first" r:id="rIdKopf1"/><w:headerReference w:type="default" r:id="rIdKopf2"/>' if zwei
-                  else '<w:headerReference w:type="default" r:id="rIdKopf1"/>')
-          z.writestr("word/document.xml", f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="{w}" xmlns:r="{r}"><w:body>{inhalt}<w:sectPr>'
-                     f'{kopf}<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="{oben}" w:right="{round(20 * mm)}" w:bottom="{unten}" w:left="{round(25 * mm)}" '
-                     f'w:header="0" w:footer="0" w:gutter="0"/>{"<w:titlePg/>" if zwei else ""}</w:sectPr></w:body></w:document>')
-      return aus.getvalue()
-    kopfbogen = paket("<w:p/>")
-    brief = paket(_brief_inhalt(oben, seiten[0][1] * 297, absender))
+    zwei = len(bilder) > 1
+    aus = io.BytesIO()
+    with zipfile.ZipFile(aus, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                   '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
+                   '<Default Extension="png" ContentType="image/png"/>'
+                   '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                   '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
+                   + "".join(f'<Override PartName="/word/header{i}.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>' for i in range(1, len(bilder) + 1))
+                   + '</Types>')
+        z.writestr("_rels/.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                   '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')
+        z.writestr("word/_rels/document.xml.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                   '<Relationship Id="rIdStile" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+                   + "".join(f'<Relationship Id="rIdKopf{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header{i}.xml"/>' for i in range(1, len(bilder) + 1))
+                   + '</Relationships>')
+        z.writestr("word/styles.xml", f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="{w}"><w:docDefaults><w:rPrDefault><w:rPr>'
+                   '<w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:sz w:val="22"/><w:lang w:val="de-DE"/></w:rPr></w:rPrDefault>'
+                   '<w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>'
+                   '<w:style w:type="paragraph" w:default="1" w:styleId="Standard"><w:name w:val="Normal"/></w:style>'
+                   '<w:style w:type="table" w:styleId="Tabelle"><w:name w:val="Table Grid"/><w:tblPr><w:tblBorders>'
+                   + "".join(f'<w:{k} w:val="single" w:sz="4" w:space="0" w:color="A0A0A0"/>' for k in ("top", "left", "bottom", "right", "insideH", "insideV"))
+                   + '</w:tblBorders><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style></w:styles>')
+        for i, (png, _k, _f) in enumerate(bilder, 1):
+            z.writestr(f"word/header{i}.xml", kopfteil(i))
+            z.writestr(f"word/_rels/header{i}.xml.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                       f'<Relationship Id="rIdBild" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/briefbogen{i}.png"/></Relationships>')
+            z.writestr(f"word/media/briefbogen{i}.png", png)
+        kopf = (f'<w:headerReference w:type="first" r:id="rIdKopf1"/><w:headerReference w:type="default" r:id="rIdKopf2"/>' if zwei
+                else '<w:headerReference w:type="default" r:id="rIdKopf1"/>' if bilder else '')
+        z.writestr("word/document.xml", f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="{w}" xmlns:r="{r}"><w:body>{inhalt}<w:sectPr>'
+                   f'{kopf}<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="{oben}" w:right="{round(20 * mm)}" w:bottom="{unten}" w:left="{round(25 * mm)}" '
+                   f'w:header="0" w:footer="0" w:gutter="0"/>{"<w:titlePg/>" if zwei else ""}</w:sectPr></w:body></w:document>')
+    return aus.getvalue()
+
+
+def _briefbogen_seiten(daten: bytes) -> list:
+    import pypdfium2 as pdfium
+    pdf = pdfium.PdfDocument(daten)
+    try:
+        if len(pdf) < 1:
+            raise Fehler("Das PDF hat keine Seite", 422)
+        return [_briefbogen_seite(pdf[i]) for i in range(min(2, len(pdf)))]
+    finally:
+        pdf.close()
+
+
+def briefbogen_docx(daten: bytes, absender: str = "") -> tuple[bytes, bytes, bytes]:
+    """Word-Vorlagen aus einem Briefbogen-PDF (_docx_paket): der leere Kopfbogen und der Geschäftsbrief (DIN 5008 Form B, _brief_inhalt).
+    Dazu ein kleines Vorschaubild. Gespeichert wird hier nichts."""
+    from PIL import Image
+    seiten = _briefbogen_seiten(daten)
+    mm = 56.7
+    oben = round(max(45, seiten[0][1] * 297 + 12) * mm)
+    kopfbogen = _docx_paket(seiten, "<w:p/>")
+    brief = _docx_paket(seiten, _brief_inhalt(oben, seiten[0][1] * 297, absender))
     klein = Image.open(io.BytesIO(seiten[0][0]))
     klein.thumbnail((600, 900))
     v = io.BytesIO()
     klein.save(v, "PNG", optimize=True)
     return kopfbogen, brief, v.getvalue()
+
+
+def _absaetze(zeilen: list) -> str:
+    """Absätze für Word: Text oder (Text, Größe in halben Punkt, fett, Abstand danach in Twips) – {Platzhalter} setzt das Bauportal
+    ein, [Lücken] stehen grau zum Ausfüllen."""
+    import re
+    from xml.sax.saxutils import escape
+    def lauf(t: str, gross: int, fett: bool) -> str:
+        grau = '<w:color w:val="808080"/>'
+        return "".join(f'<w:r><w:rPr><w:sz w:val="{gross}"/>{"<w:b/>" if fett else ""}{grau if x.startswith("[") else ""}</w:rPr>'
+                       f'<w:t xml:space="preserve">{escape(x)}</w:t></w:r>' for x in re.split(r"(\[[^\]]*\])", t) if x)
+    aus = []
+    for z in zeilen:
+        t, gross, fett, nach = (z, 22, False, 0) if isinstance(z, str) else z
+        aus.append(f'<w:p><w:pPr><w:spacing w:after="{nach}"/></w:pPr>{lauf(t, gross, fett)}</w:p>')
+    return "".join(aus)
+
+
+def _tabelle(kopf: list[str], breiten: list[int], zeilen: int) -> str:
+    """Eine Tabelle mit Kopfzeile (fett, grau hinterlegt) und leeren Zeilen – Breiten in mm."""
+    from xml.sax.saxutils import escape
+    mm = 56.7
+    def zelle(t: str, b: int, k: bool) -> str:
+        return (f'<w:tc><w:tcPr><w:tcW w:w="{round(b * mm)}" w:type="dxa"/>{"<w:shd w:val=\"clear\" w:fill=\"E8E8E4\"/>" if k else ""}</w:tcPr>'
+                f'<w:p><w:r><w:rPr><w:sz w:val="20"/>{"<w:b/>" if k else ""}</w:rPr><w:t xml:space="preserve">{escape(t)}</w:t></w:r></w:p></w:tc>')
+    reihe = lambda w, k: f'<w:tr>{"".join(zelle(t, b, k) for t, b in zip(w, breiten))}</w:tr>'
+    return (f'<w:tbl><w:tblPr><w:tblStyle w:val="Tabelle"/><w:tblW w:w="{round(sum(breiten) * mm)}" w:type="dxa"/></w:tblPr>'
+            f'<w:tblGrid>{"".join(f"<w:gridCol w:w=\"{round(b * mm)}\"/>" for b in breiten)}</w:tblGrid>'
+            + reihe(kopf, True) + "".join(reihe([""] * len(kopf), False) for _ in range(zeilen)) + '</w:tbl><w:p/>')
+
+
+def _protokoll_inhalt() -> str:
+    """Protokoll einer Besprechung: Kopf mit Projekt, Datum, Ort, Teilnehmenden; Punkte als Tabelle (Nr., Gegenstand, Wer, Bis)."""
+    return _absaetze([("Protokoll", 32, True, 160), ("[Anlass, z. B. Baubesprechung Nr. ]", 24, True, 200),
+                      "Projekt: {projekt.nummer} {projekt.name}", "Datum: {heute}", "Ort: [ ]", "Teilnehmer:innen: [ ]", "Verteiler: Teilnehmer:innen, [ ]",
+                      ("Verfasst von: {ich}", 22, False, 240)]) + _tabelle(["Nr.", "Gegenstand / Festlegung", "Wer", "Bis"], [12, 108, 25, 20], 8) + _absaetze([
+                      ("Einwände gegen dieses Protokoll bitte innerhalb von 5 Werktagen nach Erhalt schriftlich – danach gilt es als anerkannt.", 18, False, 0)])
+
+
+def _aktennotiz_inhalt() -> str:
+    """Aktennotiz: Projekt, Datum, Verfasser:in, Betreff, Beteiligte, Inhalt."""
+    return _absaetze([("Aktennotiz", 32, True, 200), "Projekt: {projekt.nummer} {projekt.name}", "Datum: {heute}", "Verfasst von: {ich}",
+                      "Gesprächspartner:innen: [ ]", ("Art: [Telefonat / Ortstermin / Gespräch]", 22, False, 240), ("Betreff: [ ]", 22, True, 200),
+                      "[Inhalt]", "", "", ("Verteiler: [ ]", 20, False, 0)])
+
+
+def _xlsx_buero(farbe: str, logo: bytes | None) -> bytes:
+    """Tabelle im Stil des Büros: oben Logo und Büro, Projekt und Stand, darunter eine Tabelle mit Kopfzeile in der Farbe des Büros."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+    wb = Workbook(); ws = wb.active; ws.title = "Tabelle"
+    f = (farbe or "#2f6f4f").lstrip("#").upper()
+    ws["A1"] = "{buero.name}"; ws["A1"].font = Font(bold=True, size=14, color=f)
+    ws["A2"] = "{projekt.nummer} {projekt.name}"; ws["A2"].font = Font(size=11)
+    ws["A3"] = "Stand: {heute}"; ws["A3"].font = Font(size=9, color="707070")
+    if logo:
+        from openpyxl.drawing.image import Image as XImage
+        from PIL import Image
+        b = Image.open(io.BytesIO(logo)); b.thumbnail((220, 60)); t = io.BytesIO(); b.save(t, "PNG")
+        bild = XImage(t); ws.add_image(bild, "F1")
+    kopf = ["Nr.", "Bezeichnung", "Menge", "Einheit", "Einzelpreis €", "Gesamt €", "Bemerkung"]
+    rand = Side(style="thin", color="B0B0B0")
+    for i, t in enumerate(kopf, 1):
+        c = ws.cell(row=5, column=i, value=t)
+        c.font = Font(bold=True, color="FFFFFF"); c.fill = PatternFill("solid", fgColor=f); c.alignment = Alignment(vertical="center")
+        c.border = Border(top=rand, bottom=rand, left=rand, right=rand)
+    for r in range(6, 26):
+        for i in range(1, len(kopf) + 1):
+            ws.cell(row=r, column=i).border = Border(top=rand, bottom=rand, left=rand, right=rand)
+        ws.cell(row=r, column=6, value=f"=IF(C{r}*E{r}=0,\"\",C{r}*E{r})").number_format = "#,##0.00"
+        ws.cell(row=r, column=5).number_format = "#,##0.00"
+    ws.cell(row=26, column=5, value="Summe").font = Font(bold=True)
+    ws.cell(row=26, column=6, value="=SUM(F6:F25)").font = Font(bold=True); ws.cell(row=26, column=6).number_format = "#,##0.00"
+    for k, b in zip("ABCDEFG", [8, 44, 10, 9, 14, 14, 28]):
+        ws.column_dimensions[k].width = b
+    ws.freeze_panes = "A6"
+    ws.page_setup.orientation = "landscape"; ws.page_setup.fitToWidth = 1; ws.sheet_properties.pageSetUpPr.fitToPage = True
+    ws.oddFooter.left.text = "{buero.name}"; ws.oddFooter.right.text = "Seite &P von &N"
+    aus = io.BytesIO(); wb.save(aus); return aus.getvalue()
+
+
+def _pptx_buero(farbe: str, logo: bytes | None) -> bytes:
+    """Präsentation im Stil des Büros (16:9): Titelfolie mit Logo, Projekt und Datum, dazu eine Inhaltsfolie – Farbe des Büros als Band."""
+    from pptx import Presentation
+    from pptx.dml.color import RGBColor
+    from pptx.util import Emu, Pt
+    f = RGBColor.from_string((farbe or "#2f6f4f").lstrip("#").upper())
+    pr = Presentation(); pr.slide_width, pr.slide_height = Emu(12192000), Emu(6858000)
+    W, H = pr.slide_width, pr.slide_height
+    def band(folie, hoch):
+        s = folie.shapes.add_shape(1, 0, 0, W, hoch); s.fill.solid(); s.fill.fore_color.rgb = f; s.line.fill.background()
+    def text(folie, x, y, b, h, t, gross, fett=False, weiss=False):
+        tf = folie.shapes.add_textbox(x, y, b, h).text_frame; tf.word_wrap = True
+        p = tf.paragraphs[0]; p.text = t; p.font.size = Pt(gross); p.font.bold = fett
+        if weiss: p.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+    def bild(folie):
+        if logo:
+            folie.shapes.add_picture(io.BytesIO(logo), W - Emu(2600000), Emu(300000), height=Emu(700000))
+    t = pr.slides.add_slide(pr.slide_layouts[6])
+    band(t, Emu(1800000)); bild(t)
+    text(t, Emu(700000), Emu(2400000), W - Emu(1400000), Emu(1200000), "[Titel der Präsentation]", 40, True)
+    text(t, Emu(700000), Emu(3600000), W - Emu(1400000), Emu(600000), "{projekt.nummer} {projekt.name}", 22)
+    text(t, Emu(700000), Emu(4300000), W - Emu(1400000), Emu(600000), "{buero.name} · {heute}", 16)
+    i = pr.slides.add_slide(pr.slide_layouts[6])
+    band(i, Emu(250000)); bild(i)
+    text(i, Emu(700000), Emu(450000), W - Emu(3600000), Emu(900000), "[Überschrift]", 30, True)
+    text(i, Emu(700000), Emu(1500000), W - Emu(1400000), Emu(4200000), "[Inhalt]", 20)
+    text(i, Emu(700000), H - Emu(600000), W - Emu(1400000), Emu(400000), "{buero.name} · {projekt.name}", 11)
+    pr.core_properties.title = pr.core_properties.author = pr.core_properties.last_modified_by = ""
+    aus = io.BytesIO(); pr.save(aus); return aus.getvalue()
+
+
+def _farbe_aus_logo(logo: bytes) -> str:
+    """Die Farbe des Büros aus dem Logo: der häufigste kräftige, nicht zu helle Farbton – sonst ein ruhiges Grün."""
+    from PIL import Image
+    b = Image.open(io.BytesIO(logo)).convert("RGBA"); b.thumbnail((120, 120))   # das Logo ist beim Hochladen schon als Bild geprüft
+    zahl: dict = {}
+    for r, g, bl, al in b.getdata():
+        if al < 200 or max(r, g, bl) > 225 or max(r, g, bl) - min(r, g, bl) < 40:
+            continue
+        k = (r // 16 * 16, g // 16 * 16, bl // 16 * 16); zahl[k] = zahl.get(k, 0) + 1
+    if not zahl:
+        return "#2f6f4f"
+    r, g, bl = max(zahl, key=zahl.get)
+    return f"#{r:02x}{g:02x}{bl:02x}"
+
+
+class Buerodokument(BaseModel):
+    art: str                     # brief · protokoll · aktennotiz · kopfbogen (Word) · tabelle (Excel) · praesentation (PowerPoint)
+    briefbogen: str | None = None  # PDF des Briefbogens als Base64 (Word)
+    unterlegt: bool = True       # Briefbogen hinterlegen – sonst nur seine Ränder (Druck auf Briefpapier)
+    absender: str = ""
+    farbe: str = ""              # #rrggbb (Excel, PowerPoint)
+    logo: str | None = None      # PNG als Base64 (Excel, PowerPoint)
+
+
+@app.post("/buerodokument")
+def buerodokument(a: Buerodokument, x_schluessel: str | None = Header(default=None)):
+    """Vorlagen des Büros zum Neu-Erstellen (Wunsch 07.12.2026): Brief nach DIN 5008, Protokoll, Aktennotiz, leerer Kopfbogen – auf dem
+    Briefbogen hinterlegt oder nur mit seinen Rändern für den Druck auf Briefpapier; Tabelle und Präsentation im Stil des Büros.
+    {Platzhalter} setzt das Bauportal danach ein (/platzhalter). Gespeichert wird hier nichts."""
+    _pruefe(x_schluessel)
+    logo = base64.b64decode(a.logo) if a.logo else None
+    farbe = a.farbe or (_farbe_aus_logo(logo) if logo else "")
+    if a.art == "tabelle":
+        return Response(_xlsx_buero(farbe, logo), media_type="application/octet-stream")
+    if a.art == "praesentation":
+        return Response(_pptx_buero(farbe, logo), media_type="application/octet-stream")
+    seiten = _briefbogen_seiten(_formular_pdf(a.briefbogen)) if a.briefbogen else []
+    mm = 56.7
+    kopf_mm = seiten[0][1] * 297 if seiten else 0
+    oben = round(max(45, kopf_mm + 12) * mm)
+    inhalt = {"brief": lambda: _brief_inhalt(oben, kopf_mm, a.absender), "protokoll": _protokoll_inhalt, "aktennotiz": _aktennotiz_inhalt,
+              "kopfbogen": lambda: "<w:p/>"}.get(a.art)
+    if not inhalt:
+        raise Fehler("Diese Vorlage gibt es nicht", 400)
+    return Response(_docx_paket(seiten, inhalt(), a.unterlegt), media_type="application/octet-stream")
 
 
 class Briefbogen(BaseModel):

@@ -254,6 +254,15 @@ def main() -> None:
         doc = wz.read("word/document.xml").decode()
         assert "word/media/briefbogen1.png" in wz.namelist() and 'behindDoc="1"' in wz.read("word/header1.xml").decode() and 'w:top="2552"' in doc, doc
         assert c.post("/briefbogen", json={"inhalt": base64.b64encode(b"kein pdf").decode()}, headers=k).status_code == 415
+        # Vorlagen im Stil des Büros (07.12.2026): Protokoll auf dem Briefbogen bzw. nur mit seinen Rändern, Tabelle, Präsentation
+        bb = base64.b64encode(text_pdf([], "BT /F1 20 Tf 430 790 Td (Kopf) Tj ET BT /F1 7 Tf 60 40 Td (Fuss) Tj ET")).decode()
+        for unterlegt in (True, False):
+            r = c.post("/buerodokument", json={"art": "protokoll", "briefbogen": bb, "unterlegt": unterlegt}, headers=k)
+            dz = zipfile.ZipFile(io.BytesIO(r.content)); doc = dz.read("word/document.xml").decode()
+            assert r.status_code == 200 and "Protokoll" in doc and ("headerReference" in doc) == unterlegt and 'w:top="2552"' in doc, doc[:300]
+        assert "xl/worksheets/sheet1.xml" in zipfile.ZipFile(io.BytesIO(c.post("/buerodokument", json={"art": "tabelle"}, headers=k).content)).namelist()
+        assert "ppt/slides/slide2.xml" in zipfile.ZipFile(io.BytesIO(c.post("/buerodokument", json={"art": "praesentation"}, headers=k).content)).namelist()
+        assert c.post("/buerodokument", json={"art": "gibtsnicht"}, headers=k).status_code == 400
         # Briefbogen unter einen Ausdruck legen: Ränder, Seite 1 auf dem Briefbogen, Folgeseiten ohne
         bb = base64.b64encode(text_pdf([], "BT /F1 20 Tf 430 790 Td (Kopf) Tj ET BT /F1 7 Tf 60 40 Td (Fuss) Tj ET")).decode()
         r = c.post("/briefbogen/unterlegen", json={"briefbogen": bb}, headers=k)

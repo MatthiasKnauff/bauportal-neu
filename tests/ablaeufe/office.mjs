@@ -76,6 +76,18 @@ ok(nb.pfad === 'Schriftverkehr/Brief Bauamt.docx' && fs.readFileSync(`${SMB}/202
 { const { execFileSync } = await import('node:child_process'); fs.writeFileSync('/tmp/pruef/brief.docx', brief); const x = execFileSync('unzip', ['-p', '/tmp/pruef/brief.docx', 'word/document.xml']).toString();
   ok(/w:framePr[^>]*w:y="2552"/.test(x) && /\[Betreff\]/.test(x) && /Mit freundlichen Grüßen/.test(x) && /Datum:/.test(x), 'Geschäftsbrief nach DIN 5008: Anschriftfeld ab 45 mm, Informationsblock, Betreff, Gruß'); }
 
+// Vorlagen im Stil des Büros (Wunsch 07.12.2026): Protokoll auf dem Briefbogen bzw. nur mit seinen Rändern, Tabelle und Präsentation
+{ const { execFileSync } = await import('node:child_process');
+  const neu = async (buero, unterlegt, name) => (await (await a.request.post(B + '/api/office/neu', { data: { projekt: p, ordner: 'Schriftverkehr', buero, unterlegt, name } })).json()).pfad;
+  const xml = (pfad, teil) => { fs.writeFileSync('/tmp/pruef/bd.zip', fs.readFileSync(`${SMB}/2026-01 Office/${pfad}`)); return execFileSync('unzip', ['-p', '/tmp/pruef/bd.zip', teil]).toString(); };
+  const p1 = await neu('protokoll', true, 'Protokoll 1'), p2 = await neu('protokoll', false, 'Protokoll 2');
+  const d1 = xml(p1, 'word/document.xml'), d2 = xml(p2, 'word/document.xml');
+  ok(/Protokoll/.test(d1) && /Musterprojekt/.test(d1) && !/\{projekt\.name\}/.test(d1) && /headerReference/.test(d1), 'Protokoll auf dem Briefbogen, Projekt eingesetzt');
+  ok(!/headerReference/.test(d2) && /w:pgMar w:top="2552"/.test(d2), 'Protokoll für Druck auf Briefpapier: ohne Bild, mit den Rändern des Briefbogens');
+  ok(/Aktennotiz/.test(xml(await neu('aktennotiz', true, 'Notiz'), 'word/document.xml')), 'Aktennotiz');
+  ok(/Bezeichnung/.test(xml(await neu('tabelle', true, 'Kosten'), 'xl/worksheets/sheet1.xml')), 'Tabelle im Bürostil (Excel)');
+  ok(/Titel der Präsentation/.test(xml(await neu('praesentation', true, 'Vortrag'), 'ppt/slides/slide1.xml')), 'Präsentation im Bürostil'); }
+
 // Platzhalter in Vorlagen (Wunsch 01.12.2026): {projekt.name}, {heute}, {ich} – auch über mehrere Läufe verteilt („{pro“ „jekt.name}“)
 { const { execFileSync } = await import('node:child_process');
   fs.mkdirSync(`${SMB}/Büro/Vorlagen`, { recursive: true });
@@ -99,6 +111,9 @@ await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Pläne
 await a.getByText('Schriftverkehr').first().dblclick();
 await a.getByRole('button', { name: 'Neu', exact: true }).click();
 const d = a.getByRole('dialog', { name: 'Neue Datei' });
+ok(await d.getByRole('button', { name: 'Protokoll' }).count() === 1 && await d.getByRole('button', { name: 'Präsentation im Bürostil' }).count() === 1, 'Neue Datei: Vorlagen im Stil des Büros');
+await d.getByRole('button', { name: 'Protokoll' }).click(); ok(await d.getByLabel('Briefpapier hinterlegen').isChecked(), 'Kontrollkästchen „Briefpapier hinterlegen“');
+await d.getByRole('button', { name: 'Dokument', exact: true }).click();
 await d.getByLabel(/^Name/).fill('Brief an Bauherrn');
 await d.getByRole('button', { name: 'Anlegen' }).click();
 const ed = a.locator('.office-fenster');

@@ -11,7 +11,7 @@ import http from 'node:http';
 import net from 'node:net';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { ABLAGE_ID } from '../module/verwaltung/beipackzettel';
-import { FASSUNGEN, OFFICE_ENDUNGEN, OFFICE_NEU, ausDateiKennung, bearbeitbar, dateiKennung, discoveryLesen, editorAdresse, fassungsZiel, neuerName } from '../module/dateien/office';
+import { BUERO_DOKUMENTE, FASSUNGEN, OFFICE_ENDUNGEN, OFFICE_NEU, ausDateiKennung, bearbeitbar, dateiKennung, discoveryLesen, editorAdresse, fassungsZiel, neuerName } from '../module/dateien/office';
 import type { Benutzer } from './anmeldung';
 import { Dienstfehler, dateipfad, dienst, ordnerDesProjekts, projektordnerVon, sauber, zugang, type Eintrag } from './ablage';
 import { alsBenutzer, darf, tabelle, type Db } from './db';
@@ -68,7 +68,7 @@ async function ersetzen(db: Db, ordner: string, pfad: string, daten: Buffer, fas
 
 /** Was officeRouten anderen Stellen gibt: Schlüssel und Adresse des Editors für eine Datei (auch für den PDF-Editor) */
 export type OfficeOeffnen = (req: FastifyRequest, wer: Benutzer, projekt: unknown, pfad: unknown) => Promise<{ url: string; token: string; ttl: number; schreiben: boolean; herkunft: string }>;
-export interface OfficeNeu { projekt?: string; ordner?: string; name?: string; art?: string; vorlage?: string }
+export interface OfficeNeu { projekt?: string; ordner?: string; name?: string; art?: string; vorlage?: string; /** BUERO_DOKUMENTE */ buero?: string; unterlegt?: boolean }
 /** was der PDF-Editor von Bauportal Office braucht – dieselben Wege wie „Dateien“ (Öffnen, ＋ Neu mit Vorlagen) */
 export interface Office {
   oeffnen: OfficeOeffnen;
@@ -165,7 +165,16 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     const ziel = sauber(String(b.ordner ?? ''));
     if ([FASSUNGEN, '_Papierkorb'].includes(ziel.split('/')[0] ?? '')) throw new Dienstfehler('Bitte einen normalen Ordner wählen', 400);
     let daten: Buffer, art: string;
-    if (b.vorlage) {
+    const bd = BUERO_DOKUMENTE.find((x) => x.id === b.buero);
+    if (bd) {   // Vorlage im Stil des Büros: Briefbogen (hinterlegt oder nur seine Ränder), Logo, Absender – dann die Platzhalter
+      const bogen = bd.briefpapier ? await buerodatei(db, 'briefbogen') : null, logo = await buerodatei(db, 'logo');
+      const bw = (await db.query(`select * from ${tabelle('buero')} where id = $1`, [BUERO_ID])).rows[0] as Record<string, unknown> | undefined;
+      const absender = [bw?.name, bw?.strasse, [bw?.plz, bw?.ort].filter(Boolean).join(' ')].map((x) => String(x ?? '').trim()).filter(Boolean).join(' · ');
+      daten = Buffer.from(await (await dienst('/buerodokument', { art: bd.id, unterlegt: b.unterlegt !== false, absender,
+        ...(bogen ? { briefbogen: bogen.toString('base64') } : {}), ...(logo ? { logo: logo.toString('base64') } : {}) }, 120000)).arrayBuffer());
+      art = bd.art;
+      daten = await platzhalterEinsetzen(wer, String(b.projekt ?? ''), daten, art);
+    } else if (b.vorlage) {
       const v = await vorlagen(), x = v.liste.find((y) => y.name === b.vorlage);
       const bv = x ? undefined : BUERO_VORLAGEN.find((y) => y.name === b.vorlage), bp = bv ? await buerodatei(db, bv.datei) : null;
       if (!x && !bp) throw new Dienstfehler('Diese Vorlage gibt es nicht mehr', 404);
@@ -175,7 +184,7 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; register: Modulr
       art = OFFICE_NEU.some((x) => x.art === b.art) ? String(b.art) : 'docx';
       daten = Buffer.from(await (await dienst('/leer', { art })).arrayBuffer());
     }
-    const name = neuerName(String(b.name ?? (b.vorlage ? b.vorlage.replace(/\.[^.]+$/, '') : '')), art);
+    const name = neuerName(String(b.name || (bd ? bd.name : b.vorlage ? b.vorlage.replace(/\.[^.]+$/, '') : '')), art);
     if (nurLesen) return { pfad: sauber(ziel, name), testserver: true };
     const r = (await (await dienst('/schreiben', { zugang: await zugang(db), pfad: sauber(ordner, ziel), name, inhalt: daten.toString('base64') })).json()) as { name: string };
     return { pfad: sauber(ziel, r.name), testserver: false };   // gleicher Name: die neue Datei bekommt „ (2)“ – überschrieben wird nie
