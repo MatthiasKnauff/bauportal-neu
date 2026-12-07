@@ -102,13 +102,15 @@ const zusatz = (x: Blatt) => (x.fuell === 'paneel' ? ' mit Paneel' : x.sprossen 
 const hatStulp = (k: Feld): boolean => !istBlatt(k) && (!!k.stulp || k.teile.some((x) => hatStulp(x.k)));
 
 // ---------------------------------------------------------------- Zeichnen
+/** Ein Maß der Maßkette, das sich ändern lässt: Breite/Höhe des Elements oder ein Teil der obersten Teilung (bis Mitte Pfosten; rand = Rahmen bzw. halber Pfosten, die zum Feld dazukommen). */
+export type Massziel = { art: 'b' | 'h'; mm: number } | { art: 'teil'; mm: number; teilung: string; i: number; rand: number; laenge: number };
 export interface Zeichnung {
   breite: number; hoehe: number;
   rahmen: { d: string; fill: string; sw: number }[];   // Blendrahmen (außen, innen)
   flaechen: { d: string; fill: string; sw: number }[];  // Flügel, Glas, Paneel, Pfosten, Sprossen
   symbole: { x1: number; y1: number; x2: number; y2: number; sw: number; farbe: string }[];
   linien: { x1: number; y1: number; x2: number; y2: number; sw: number }[];   // Gehrungen, Stulp, Maßketten
-  texte: { x: number; y: number; t: string; size: number; drehen: string; gewicht: number }[];
+  texte: { x: number; y: number; t: string; size: number; drehen: string; gewicht: number; mass?: Massziel }[];
   felder: { id: string; nr: number; x: number; y: number; w: number; h: number }[];   // anklickbar
   pfosten: { teilung: string; i: number; richtung: 'v' | 'h'; x: number; y: number; w: number; h: number }[];   // ziehbar
   innen: string;   // Umriss innen (Beschnitt der Felder)
@@ -121,7 +123,7 @@ const zahl = (x: number) => Math.round(x).toLocaleString('de-DE');
 /** Die Ansicht von innen in einen Platz von platzB × platzH Bildpunkten; mitMass: Maßketten und Feldnummern. */
 export function zeichne(a: Aufbau, bMm: number, hMm: number, platzB: number, platzH: number, mitMass = false): Zeichnung {
   const b = Math.max(bMm || 1000, 200), h = Math.max(hMm || 1200, 200);
-  const rand = mitMass ? 66 : 2, x0 = 4;
+  const rand = mitMass ? 80 : 2, x0 = 4;
   const s = Math.min((platzB - rand - 8) / b, (platzH - rand - 8) / h);
   const P = (mm: number) => r1(x0 + mm * s), L = (mm: number) => mm * s;
   const sw = mitMass ? 1 : 0.7;
@@ -203,27 +205,30 @@ export function zeichne(a: Aufbau, bMm: number, hMm: number, platzB: number, pla
   };
   baum(a.feld, RAHMEN, RAHMEN, b - 2 * RAHMEN, h - 2 * RAHMEN - (schwelle ? SCHWELLE : 0));
   if (mitMass) {
-    const yM = P(h) + 26, xM = P(b) + 26, tick = 5;
-    const kette = (p1: number, p2: number, y: number, text: string) => {
+    // Maßketten außen: zuerst die Teilung, dann das Gesamtmaß – die Zahl steht jeweils außen neben ihrer Linie, also nie über der Nachbarlinie (Wunsch 07.12.2026)
+    const k = a.feld, teil = !istBlatt(k) && oben.length > 1, ABST = 16, SCHRITT = 26, tick = 5;
+    const yT = P(h) + ABST, xT = P(b) + ABST;
+    const yM = teil && k.t === 'v' ? yT + SCHRITT : yT, xM = teil && k.t === 'h' ? xT + SCHRITT : xT;
+    const kette = (p1: number, p2: number, y: number, mm: number, ziel: Massziel) => {
       z.linien.push({ x1: r1(p1), y1: r1(y), x2: r1(p2), y2: r1(y), sw: 0.8 });
       for (const x of [p1, p2]) z.linien.push({ x1: r1(x - tick / 2), y1: r1(y + tick / 2), x2: r1(x + tick / 2), y2: r1(y - tick / 2), sw: 1 }, { x1: r1(x), y1: r1(y - 9), x2: r1(x), y2: r1(y + 4), sw: 0.5 });
-      z.texte.push({ x: r1((p1 + p2) / 2), y: r1(y - 4), t: text, size: 12, drehen: '', gewicht: 600 });
+      z.texte.push({ x: r1((p1 + p2) / 2), y: r1(y + 15), t: zahl(mm), size: 12, drehen: '', gewicht: 600, mass: ziel });
     };
-    const ketteH = (p1: number, p2: number, x: number, text: string) => {
+    const ketteH = (p1: number, p2: number, x: number, mm: number, ziel: Massziel) => {
       z.linien.push({ x1: r1(x), y1: r1(p1), x2: r1(x), y2: r1(p2), sw: 0.8 });
       for (const y of [p1, p2]) z.linien.push({ x1: r1(x - tick / 2), y1: r1(y + tick / 2), x2: r1(x + tick / 2), y2: r1(y - tick / 2), sw: 1 }, { x1: r1(x - 4), y1: r1(y), x2: r1(x + 9), y2: r1(y), sw: 0.5 });
-      const ty = (p1 + p2) / 2, tx = x - 4;
-      z.texte.push({ x: r1(tx), y: r1(ty), t: text, size: 12, drehen: `rotate(-90 ${r1(tx)} ${r1(ty)})`, gewicht: 600 });
+      const ty = (p1 + p2) / 2, tx = x + 15;   // gedreht: die Schrift liegt links ihrer Grundlinie – also rechts neben der Maßlinie
+      z.texte.push({ x: r1(tx), y: r1(ty), t: zahl(mm), size: 12, drehen: `rotate(-90 ${r1(tx)} ${r1(ty)})`, gewicht: 600, mass: ziel });
     };
-    z.texte.push({ x: r1(P(b / 2)), y: r1(yM + 18), t: 'Rohbaumaße', size: 11, drehen: '', gewicht: 400 });
-    kette(P(0), P(b), yM, zahl(b));
-    ketteH(P(0), P(h), xM, zahl(h));
-    const k = a.feld;
-    if (!istBlatt(k) && oben.length > 1) {   // Teilungsmaße der obersten Teilung (bis Mitte Pfosten)
+    kette(P(0), P(b), yM, b, { art: 'b', mm: b });
+    ketteH(P(0), P(h), xM, h, { art: 'h', mm: h });
+    z.texte.push({ x: r1(P(b / 2)), y: r1(yM + 32), t: 'Rohbaumaße', size: 11, drehen: '', gewicht: 400 });
+    if (teil) {   // Teilungsmaße der obersten Teilung (bis Mitte Pfosten)
       const steg = k.stulp ? 0 : PFOSTEN; let p = 0;
       oben.forEach((m, i) => {
-        const mm = m + (i === 0 ? RAHMEN : steg / 2) + (i === oben.length - 1 ? RAHMEN : steg / 2);
-        if (k.t === 'v') kette(P(p), P(p + mm), yM - 17, zahl(mm)); else ketteH(P(p), P(p + mm), xM - 17, zahl(mm));
+        const rnd = (i === 0 ? RAHMEN : steg / 2) + (i === oben.length - 1 ? RAHMEN : steg / 2), mm = m + rnd;
+        const ziel: Massziel = { art: 'teil', mm, teilung: k.id, i, rand: rnd, laenge: z.laengen[k.id] ?? 0 };
+        if (k.t === 'v') kette(P(p), P(p + mm), yT, mm, ziel); else ketteH(P(p), P(p + mm), xT, mm, ziel);
         p += mm;
       });
     }

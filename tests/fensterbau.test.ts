@@ -117,3 +117,26 @@ test('Zubehör: Variante aus den Baudaten wird aus Wanddicke und Traufhöhe vorg
   assert.equal(traufhoehe([{ ebene: -1, hoehe: 2.6 }, { ebene: 0, hoehe: 2.9 }, { ebene: 1, hoehe: 2.9 }, { ebene: 2, hoehe: 2.7 }], 2), 5.8);
   assert.equal(traufhoehe([], 2), null);
 });
+
+test('Fensterbau: Maßzahlen stehen nie über einer Nachbar-Maßlinie und sind als Maßziel änderbar (Wunsch 07.12.2026)', () => {
+  for (const [k, typ] of [['3x1', 'fenster'], ['ober', 'fenster'], ['ein', 'fenster'], ['1x2', 'fenster']] as const) {
+    const v = VORLAGEN.find((x) => x.k === k) ?? VORLAGEN[0]!;
+    const z = zeichne({ typ, form: 'rechteck', feld: v.bau(typ, 1480) }, 1230, 1480, 420, 380, true);
+    const ketten = z.linien.filter((l) => l.sw === 0.8);
+    const senk = ketten.filter((l) => l.x1 === l.x2).map((l) => l.x1), waag = ketten.filter((l) => l.y1 === l.y2).map((l) => l.y1);
+    for (const t of z.texte.filter((x) => x.mass)) {
+      if (t.drehen) assert.ok(senk.every((x) => x < t.x - 13 || x > t.x), `${k}: senkrechte Zahl ${t.t} bei x=${t.x} liegt über einer Linie (${senk})`);
+      else assert.ok(waag.every((y) => y < t.y - 12 || y > t.y), `${k}: waagerechte Zahl ${t.t} bei y=${t.y} liegt über einer Linie (${waag})`);
+    }
+    assert.ok(z.texte.some((t) => t.mass?.art === 'b' && t.t === '1.230') && z.texte.some((t) => t.mass?.art === 'h'), 'Gesamtmaße änderbar');
+    assert.ok(z.texte.every((t) => t.drehen === '' || t.x < z.breite) && z.texte.every((t) => t.y < z.hoehe), 'alles im Bild');
+  }
+  const auf: Aufbau = { typ: 'fenster', form: 'rechteck', feld: VORLAGEN.find((x) => x.k === 'ober')!.bau('fenster', 1480) };
+  const z = zeichne(auf, 1230, 1480, 420, 380, true);
+  const teil = z.texte.filter((t) => t.mass?.art === 'teil');
+  assert.equal(teil.length, 2, 'zwei Teilungsmaße');
+  const m = teil[0]!.mass as { art: 'teil'; mm: number; teilung: string; i: number; rand: number; laenge: number };
+  const n = feldMass(auf, m.teilung, m.i, 600 - m.rand, m.laenge);
+  const z2 = zeichne(n, 1230, 1480, 420, 380, true);
+  assert.equal(z2.texte.filter((t) => t.mass?.art === 'teil')[0]!.t, '600', 'eingetipptes Kettenmaß kommt so wieder heraus');
+});

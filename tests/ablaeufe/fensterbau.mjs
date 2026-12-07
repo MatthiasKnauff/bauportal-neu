@@ -58,6 +58,14 @@ const pos = S.lv_position.filter((x) => !x.geloescht && String(x.werte.skizze ??
 ok(pos.length >= 1 && /Ausführung nach Ansicht/.test(pos[0].werte.langtext), 'LV-Position mit Ansicht und „Ausführung nach Ansicht“');
 ok(S.lv_position.some((x) => !x.geloescht && /Fensterbank innen gemäß Vorbemerkung/.test(String(x.werte.kurztext)) && Number(x.werte.menge) === 1.28 && x.werte.einheit === 'm'), 'LV: Fensterbank innen 1,28 m (1230 + 50 mm)');
 ok(S.lv_position.some((x) => !x.geloescht && /Rohbaumaße \(Maueröffnung\)/.test(String(x.werte.langtext ?? ''))), 'Rohbaumaße einmal in der Systembeschreibung');
+// eigenes Fenster (Wunsch 07.12.2026): breit genug → Ansicht links, Feld rechts; Maße der Kette direkt eintippen
+{ const id = (await f01()).id; const w = await a.context().newPage(); w.on('pageerror', (e) => fehler.push(e.message)); await w.setViewportSize({ width: 1400, height: 1000 });
+  await w.goto(`${B}/?karte=tuer:${id}`); const fb2 = w.locator('.fensterbau'); await fb2.waitFor(); await w.waitForTimeout(500);
+  ok(await fb2.locator('.fb-haupt').evaluate((e) => getComputedStyle(e).display) === 'grid', 'eigenes Fenster: zwei Spalten');
+  const zahl = fb2.locator('text.fb-masszahl', { hasText: /^1\.230/ }); ok(await zahl.count() === 1, 'Breite 1.230 in der Kette anklickbar');
+  await zahl.click(); const ein = fb2.locator('.fb-masseingabe'); await ein.waitFor(); await ein.fill('1250'); await ein.press('Enter'); await w.waitForTimeout(500);
+  ok(Number((await f01()).werte.b) === 1250 && await fb2.locator('text.fb-masszahl', { hasText: /^1\.250/ }).count() === 1, 'Breite in der Kette geändert: 1.250');
+  await w.screenshot({ path: '/tmp/pruef/fensterbau-fenster.png' }); await w.close(); }
 await a.screenshot({ path: '/tmp/pruef/fensterbau.png' });
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

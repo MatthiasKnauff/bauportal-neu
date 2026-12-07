@@ -4,30 +4,45 @@
 import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { ARTEN, ARTEN_JE_TYP, FORMEN, SPROSSEN, TYPEN, VORLAGEN, aufbauVon, aufheben, blattAendern, blaetter, feldMass, finde, inMm, istBlatt, ohneIds, stulpMoeglich,
-  stulpUm, teilen, typSetzen, zeichne, type Art, type Aufbau, type Form, type Typ, type Zeichnung } from '../module/ava/fensterbau';
+  stulpUm, teilen, typSetzen, zeichne, type Art, type Aufbau, type Form, type Massziel, type Typ, type Zeichnung } from '../module/ava/fensterbau';
 import { ausfuehren } from './unterbau/abgleich';
 import { ElementZubehoer } from './fensterzubehoer';
 import { darf } from './unterbau/api';
 
 /** Die Zeichnung als SVG-Elemente; mit felder/pfosten anklickbar bzw. ziehbar. */
 export function FensterAnsicht(p: { z: Zeichnung; kennung: string; hoehe?: number; gewaehlt?: string; onFeld?: (id: string) => void;
-  onZiehen?: (e: PointerEvent, x: Zeichnung['pfosten'][number]) => void; titel: string }): JSX.Element {
+  onZiehen?: (e: PointerEvent, x: Zeichnung['pfosten'][number]) => void; onMass?: (ziel: Massziel, mm: number) => void; titel: string }): JSX.Element {
   const clip = () => `fb-${p.kennung}`;
+  let platz!: HTMLDivElement;
+  // Maß der Kette direkt ändern (Wunsch 07.12.2026): Klick auf die Zahl → Eingabe an ihrer Stelle; Enter oder Verlassen übernimmt, Esc verwirft
+  const [bearb, setBearb] = createSignal<{ ziel: Massziel; x: number; y: number } | null>(null);
+  const oeffnen = (e: MouseEvent, ziel: Massziel) => { const r = (e.currentTarget as SVGTextElement).getBoundingClientRect(), o = platz.getBoundingClientRect();
+    setBearb({ ziel, x: r.left + r.width / 2 - o.left, y: r.top + r.height / 2 - o.top }); };
+  const fertig = (el: HTMLInputElement, uebernehmen: boolean) => { const b = bearb(); if (!b) return; setBearb(null);
+    const v = Math.round(Number(el.value.replace(',', '.'))); if (uebernehmen && v > 0 && v !== Math.round(b.ziel.mm)) p.onMass!(b.ziel, v); };
   return (
-    <svg viewBox={`0 0 ${p.z.breite} ${p.z.hoehe}`} width="100%" height={p.hoehe ?? p.z.hoehe} role="img" aria-label={p.titel} class="fb-ansicht">
-      <defs><clipPath id={clip()}><path d={p.z.innen} /></clipPath></defs>
-      <For each={p.z.rahmen}>{(x) => <path d={x.d} fill={x.fill} stroke="#333" stroke-width={x.sw} />}</For>
-      <g clip-path={`url(#${clip()})`}>
-        <For each={p.z.flaechen}>{(x) => <path d={x.d} fill={x.fill} stroke="#333" stroke-width={x.sw} />}</For>
-        <For each={p.z.symbole}>{(l) => <line x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} stroke={l.farbe} stroke-width={l.sw} />}</For>
-        <Show when={p.onFeld}><For each={p.z.felder}>{(f) => <rect x={f.x} y={f.y} width={f.w} height={f.h} class="fb-feld" classList={{ an: p.gewaehlt === f.id }}
-          onClick={() => p.onFeld!(f.id)}><title>{`Feld ${f.nr}`}</title></rect>}</For></Show>
-      </g>
-      <For each={p.z.linien}>{(l) => <line x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} stroke="#333" stroke-width={l.sw} />}</For>
-      <For each={p.z.texte}>{(t) => <text x={t.x} y={t.y} font-size={String(t.size)} text-anchor="middle" transform={t.drehen || undefined} font-weight={String(t.gewicht)} fill="#1e1e1e">{t.t}</text>}</For>
-      <Show when={p.onZiehen}><For each={p.z.pfosten}>{(x) => <rect x={x.x} y={x.y} width={x.w} height={x.h} class="fb-pfosten" classList={{ senkrecht: x.richtung === 'v' }}
-        onPointerDown={(e) => p.onZiehen!(e, x)}><title>Ziehen: Pfosten verschieben</title></rect>}</For></Show>
-    </svg>
+    <div class="fb-ansicht-platz" ref={platz}>
+      <svg viewBox={`0 0 ${p.z.breite} ${p.z.hoehe}`} width="100%" height={p.hoehe ?? p.z.hoehe} role="img" aria-label={p.titel} class="fb-ansicht">
+        <defs><clipPath id={clip()}><path d={p.z.innen} /></clipPath></defs>
+        <For each={p.z.rahmen}>{(x) => <path d={x.d} fill={x.fill} stroke="#333" stroke-width={x.sw} />}</For>
+        <g clip-path={`url(#${clip()})`}>
+          <For each={p.z.flaechen}>{(x) => <path d={x.d} fill={x.fill} stroke="#333" stroke-width={x.sw} />}</For>
+          <For each={p.z.symbole}>{(l) => <line x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} stroke={l.farbe} stroke-width={l.sw} />}</For>
+          <Show when={p.onFeld}><For each={p.z.felder}>{(f) => <rect x={f.x} y={f.y} width={f.w} height={f.h} class="fb-feld" classList={{ an: p.gewaehlt === f.id }}
+            onClick={() => p.onFeld!(f.id)}><title>{`Feld ${f.nr}`}</title></rect>}</For></Show>
+        </g>
+        <For each={p.z.linien}>{(l) => <line x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} stroke="#333" stroke-width={l.sw} />}</For>
+        <For each={p.z.texte}>{(t) => <text x={t.x} y={t.y} font-size={String(t.size)} text-anchor="middle" transform={t.drehen || undefined} font-weight={String(t.gewicht)} fill="#1e1e1e"
+          class={p.onMass && t.mass ? 'fb-masszahl' : undefined} onClick={p.onMass && t.mass ? (e) => oeffnen(e, t.mass!) : undefined}>{t.t}<Show when={p.onMass && t.mass}><title>Klicken: Maß ändern</title></Show></text>}</For>
+        <Show when={p.onZiehen}><For each={p.z.pfosten}>{(x) => <rect x={x.x} y={x.y} width={x.w} height={x.h} class="fb-pfosten" classList={{ senkrecht: x.richtung === 'v' }}
+          onPointerDown={(e) => p.onZiehen!(e, x)}><title>Ziehen: Pfosten verschieben</title></rect>}</For></Show>
+      </svg>
+      <Show when={bearb()}>{(b) => (
+        <input type="number" step="10" class="fb-zahl fb-masseingabe" aria-label="Maß in mm" style={{ left: `${b().x}px`, top: `${b().y}px` }} value={Math.round(b().ziel.mm)}
+          ref={(el) => queueMicrotask(() => { el.focus(); el.select(); })}
+          onKeyDown={(e) => { if (e.key === 'Enter') fertig(e.currentTarget, true); else if (e.key === 'Escape') { e.stopPropagation(); fertig(e.currentTarget, false); } }}
+          onBlur={(e) => fertig(e.currentTarget, true)} />)}</Show>
+    </div>
   );
 }
 
@@ -61,6 +76,12 @@ export function Fensterbau(p: { zeile: Zeile }): JSX.Element {
     return { e, i, laenge, mm: Math.round(laenge * e.teile[i]!.g / s), titel: e.t === 'v' ? 'Breite des Felds' : 'Höhe des Felds' };
   };
   const massSetzen = (mm: number) => { const m = mass(); if (m && mm > 0) speichern(feldMass(a(), m.e.id, m.i, mm, m.laenge), 'Feldmaß'); };
+  /** Maß aus der Maßkette: Breite/Höhe des Elements oder ein Teil der obersten Teilung (ohne Rahmen bzw. halben Pfosten = Feldmaß). */
+  const massAendern = (ziel: Massziel, mm: number) => {
+    if (!darfIch()) return;
+    if (ziel.art === 'teil') speichern(feldMass(a(), ziel.teilung, ziel.i, mm - ziel.rand, ziel.laenge), 'Maß der Teilung');
+    else ausfuehren({ objekt: 'tuer', art: 'aendern', objektId: p.zeile.id, werte: { [ziel.art]: mm } }, `${String(p.zeile.werte.nr || 'Element')}: ${ziel.art === 'b' ? 'Breite' : 'Höhe'}`);
+  };
   // Pfosten ziehen: der Nachbar gleicht aus; ein Befehl beim Loslassen
   const ziehen = (e: PointerEvent, x: Zeichnung['pfosten'][number]) => {
     if (!darfIch()) return;
@@ -91,8 +112,12 @@ export function Fensterbau(p: { zeile: Zeile }): JSX.Element {
               <FensterAnsicht z={bild} kennung={`v${v.k}`} hoehe={40} titel={v.titel} /><span>{v.titel}</span></button>; }}</For>
         </div>
       </div>
-      <FensterAnsicht z={z()} kennung={`g${p.zeile.id}`} gewaehlt={fsel()} onFeld={setSel} onZiehen={darfIch() ? ziehen : undefined} titel={`Ansicht ${String(p.zeile.werte.nr ?? '')} von innen`} />
-      <p class="still-text klein-text">Feld anklicken zum Bearbeiten; Pfosten und Kämpfer mit der Maus ziehen. Spitze des Öffnungszeichens zur Griffseite, „+“ = Festverglasung.</p>
+      {/* breit genug (eigenes Fenster): Ansicht links, Feld rechts – sonst untereinander */}
+      <div class="fb-haupt">
+      <div class="fb-links">
+      <FensterAnsicht z={z()} kennung={`g${p.zeile.id}`} gewaehlt={fsel()} onFeld={setSel} onZiehen={darfIch() ? ziehen : undefined} onMass={darfIch() ? massAendern : undefined} titel={`Ansicht ${String(p.zeile.werte.nr ?? '')} von innen`} />
+      <p class="still-text klein-text">Feld anklicken zum Bearbeiten; Pfosten und Kämpfer mit der Maus ziehen, Maße der Kette anklicken und eintippen. Spitze des Öffnungszeichens zur Griffseite, „+“ = Festverglasung.</p>
+      </div>
       <Show when={blatt()}>{(k) => (
         <div class="fb-feldkarte">
           <b>Feld {z().felder.find((f) => f.id === fsel())?.nr ?? 1}</b>
@@ -102,7 +127,7 @@ export function Fensterbau(p: { zeile: Zeile }): JSX.Element {
             <Wahl titel="Sprossen" werte={SPROSSEN as [string, string][]} wert={k().sprossen ?? ''} gesperrt={!darfIch()} onWert={(w) => speichern(blattAendern(a(), k().id, { sprossen: w || undefined }), 'Sprossen')} />
           </Show>
           <Show when={darfIch()}>
-            <div class="reihe fb-knoepfe">
+            <div class="fb-knoepfe">
               <button type="button" class="knopf klein" onClick={() => speichern(teilen(a(), k().id, 'v'), 'Feld senkrecht geteilt')}>Senkrecht teilen</button>
               <button type="button" class="knopf klein" onClick={() => speichern(teilen(a(), k().id, 'h'), 'Feld waagerecht geteilt')}>Waagerecht teilen</button>
               <Show when={fund()?.eltern}><button type="button" class="knopf klein" onClick={() => { setSel(null); speichern(aufheben(a(), k().id), 'Teilung aufgehoben'); }}>Teilung aufheben</button></Show>
@@ -110,13 +135,14 @@ export function Fensterbau(p: { zeile: Zeile }): JSX.Element {
                 onClick={() => speichern(stulpUm(a(), k().id), 'Stulp')}>Stulp (ohne Pfosten)</button></Show>
             </div>
             <Show when={mass()}>{(m) => (
-              <div class="reihe fb-mass"><span>{m().titel}</span>
+              <div class="fb-mass"><span>{m().titel}</span>
                 <button type="button" class="knopf klein" aria-label="50 mm weniger" onClick={() => massSetzen(m().mm - 50)}>−</button>
                 <input type="number" step="10" class="fb-zahl" aria-label={m().titel} value={m().mm} onChange={(e) => massSetzen(Number(e.currentTarget.value))} />
                 <button type="button" class="knopf klein" aria-label="50 mm mehr" onClick={() => massSetzen(m().mm + 50)}>+</button>
                 <span class="still-text">mm – der Nachbar gleicht aus</span></div>)}</Show>
           </Show>
         </div>)}</Show>
+      </div>
       <ElementZubehoer zeile={p.zeile} />
     </section>
   );
