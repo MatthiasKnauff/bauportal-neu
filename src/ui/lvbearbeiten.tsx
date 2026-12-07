@@ -349,7 +349,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     hinweis(n.size ? `${n.size} Ordnungszahl${n.size === 1 ? '' : 'en'} neu vergeben.` : 'OZ-Maske gemerkt – die Ordnungszahlen passen schon.');
   };
   const [vorbem, setVorbem] = createSignal(false);
-  // Vorbemerkung aus den Baudaten (wie bisher): Titel und Text ans Ende, dann ans Projekt anpassen (Angaben in [eckigen Klammern])
+  // Vorbemerkung aus den Katalogen (wie bisher): Titel und Text ans Ende, dann ans Projekt anpassen (Angaben in [eckigen Klammern])
   let vbWahl: HTMLSpanElement | undefined;
   const vorbemerkungAnhaengen = (id: string) => {
     const v = sicht.vorbemerkung?.[id], l = lv(); if (!v || !l) return;
@@ -450,7 +450,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     ...(p.struktur && darf('lv_position', 'schreiben') && lv() ? [{ titel: 'Gliederung', zeichen: 'gruppe_neu', gruppe: 'Neu', gesperrt: gesperrt(), tun: gliederung },
       { titel: 'Position', zeichen: 'neu', gruppe: 'Neu', gesperrt: gesperrt(), tun: () => neu(false) },
       { titel: 'Nummerieren', zeichen: 'liste', gruppe: 'Bearbeiten', gesperrt: gesperrt() || !zeilen().length, tun: () => setNumFenster(true) }] : []),
-    ...(p.struktur && lv() ? [{ titel: 'Baudaten', zeichen: 'kopieren', gruppe: 'Bearbeiten', an: lvReiter() === 'Baudaten', tun: () => setLvReiter(lvReiter() === 'Baudaten' ? null : 'Baudaten') },
+    ...(p.struktur && lv() ? [{ titel: 'Kataloge', zeichen: 'kopieren', gruppe: 'Bearbeiten', an: lvReiter() === 'Kataloge', tun: () => setLvReiter(lvReiter() === 'Kataloge' ? null : 'Kataloge') },
       // wie bisher: Bauteile mit Mengen und Schätzpreisen aus einer Kostenermittlung (App Baukosten)
       { titel: 'Aus Baukosten', zeichen: 'kosten', gruppe: 'Bearbeiten', gesperrt: gesperrt(), tun: () => setAusBaukosten(true) },
       ...(darf('dokument', 'schreiben') ? [{ titel: 'Dokument ablegen', zeichen: 'datei_hoch', gruppe: 'Bearbeiten',
@@ -458,7 +458,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
         tun: () => dateiWaehlen('.pdf,.jpg,.jpeg,.png,.webp,.tif,.tiff', (d) => dokumenteAblegen([d], { zu: { objekt: 'lv', id: lv()!.id, titel: `LV ${nummerUndName(lv()!.werte)}`, art: 'lv' } }), { mehrere: true }) }] : [])] : []),
     ...(p.knoepfe?.() ?? []),
     ...(lv() ? [{ titel: 'Langtexte', zeichen: 'notiz', gruppe: 'Ansicht', an: lang().size > 0, tun: () => setLang(lang().size ? new Set<string>() : new Set(zeilen().filter((z) => !z.titel).map((z) => z.id))) }] : []),
-    // Vorbemerkungen bleiben in der Leiste: hier werden sie auch angelegt (mit Auswahl aus den Baudaten) – im alten Portal kamen sie als Katalogzeilen
+    // Vorbemerkungen bleiben in der Leiste: hier werden sie auch angelegt (mit Auswahl aus den Katalogen) – im alten Portal kamen sie als Katalogzeilen
     ...(p.struktur && lv() ? [{ titel: 'Vorbemerkungen', zeichen: 'bericht', gruppe: 'Ansicht', an: vorbem(), tun: () => setVorbem(!vorbem()) }] : []),
     ...(p.struktur && lv() ? [
       ...(darf('lv_position', 'schreiben') ? [{ titel: 'Import', zeichen: 'import', gruppe: 'Datei', rechts: true, tun: () => lvImport(lv()!) }] : []),
@@ -670,11 +670,11 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
         <Show when={p.struktur && vorbem()}>
           <div class="lvt-vorbem"><div class="reihe"><label for="lvt-vorbem">Vorbemerkungen</label>
             <Show when={darf('lv', 'schreiben') && !gesperrt() && lebende('vorbemerkung').length}>
-              <span ref={vbWahl} class="lvt-vbwahl"><Auswahlliste titel="Vorbemerkung aus den Baudaten" platzhalter="+ aus den Baudaten einfügen …" wert={null}
+              <span ref={vbWahl} class="lvt-vbwahl"><Auswahlliste titel="Vorbemerkung aus den Katalogen" platzhalter="+ aus den Katalogen einfügen …" wert={null}
                 optionen={lebende('vorbemerkung').sort((x, y) => Number(x.werte.reihe ?? 0) - Number(y.werte.reihe ?? 0)).map((v) => ({ wert: v.id, titel: [v.werte.nummer, v.werte.titel].filter(Boolean).join(' ') }))}
                 onWert={(id) => vorbemerkungAnhaengen(id)} /></span></Show></div>
             <textarea id="lvt-vorbem" rows={6} value={String(lv()!.werte.vorbemerkungen ?? '')} readOnly={!darf('lv', 'schreiben') || gesperrt()} placeholder="Vorbemerkungen zum LV – gelten für alle Positionen (Baustelle, Ausführung, Abrechnung …)"
-              onContextMenu={(e) => { if (darf('lv', 'schreiben') && !gesperrt() && vbWahl) zeigeMenue(e, [{ titel: 'Vorbemerkung aus den Baudaten …', tun: () => vbWahl!.querySelector('button')?.click() }]); }}
+              onContextMenu={(e) => { if (darf('lv', 'schreiben') && !gesperrt() && vbWahl) zeigeMenue(e, [{ titel: 'Vorbemerkung aus den Katalogen …', tun: () => vbWahl!.querySelector('button')?.click() }]); }}
               onChange={(e) => ausfuehren({ objekt: 'lv', art: 'aendern', objektId: lv()!.id, werte: { vorbemerkungen: e.currentTarget.value } }, 'Vorbemerkungen')} /></div>
         </Show>
         <Show when={treffer()}><p class="still-text klein-text lvt-treffer">{[...treffer()!].filter((id) => !zeilen().find((z) => z.id === id)?.titel).length} Treffer für „{suche().trim()}“ in diesem LV</p></Show>

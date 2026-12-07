@@ -1,5 +1,5 @@
 // Kostenrahmen in der Gebäudekarte: Brutto-Grundfläche × Gebäudekennwert, auf heute hochgerechnet (Rechnung in
-// module/gebaeudemodell/kosten.ts, Kennwerte und Index aus den Baudaten). Zeigt die Spanne Standardstufe 3 bis 4.
+// module/gebaeudemodell/kosten.ts, Kennwerte und Index aus den Katalogen). Zeigt die Spanne Standardstufe 3 bis 4.
 import { Show, createMemo } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { kostenrahmen, type Indexwert, type Kennwert } from '../module/gebaeudemodell/kosten';
@@ -11,7 +11,7 @@ const zahl = (w: unknown) => (w == null || w === '' ? null : Number(w));
 const INDEX = () => lebende('baupreisindex').map((x): Indexwert => ({ jahr: Number(x.werte.jahr), quartal: String(x.werte.quartal ?? ''), wohn: Number(x.werte.wohn), buero: Number(x.werte.buero), gewerbe: Number(x.werte.gewerbe) }));
 /** Brutto-Grundfläche eines Gebäudes: eingetragen, sonst die Summe seiner Geschosse. */
 export const bgfVon = (g: Zeile) => zahl(g.werte.bgf) ?? lebende('geschoss').filter((x) => x.werte.gebaeude === g.id).reduce((s, x) => s + (zahl(x.werte.flaeche) ?? 0), 0);
-/** Kostenrahmen eines Gebäudes aus den Gebäudekennwerten der Baudaten und dem Baupreisindex (Rechnung: module/gebaeudemodell/kosten.ts). */
+/** Kostenrahmen eines Gebäudes aus den Gebäudekennwerten der Kataloge und dem Baupreisindex (Rechnung: module/gebaeudemodell/kosten.ts). */
 export const rahmenVon = (g: Zeile) => kostenrahmen(g.werte, bgfVon(g),
   lebende('gebaeudekennwert').map((k): Kennwert => ({ nummer: String(k.werte.nummer ?? ''), gebaeudeart: String(k.werte.gebaeudeart ?? ''), ausfuehrung: String(k.werte.ausfuehrung ?? ''),
     stufen: [1, 2, 3, 4, 5].map((n) => zahl(k.werte[`stufe${n}`])), kostenstand: Number(k.werte.kostenstand ?? 2010), index: String(k.werte.index ?? 'wohn') })),

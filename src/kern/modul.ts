@@ -72,7 +72,7 @@ export interface Nachschlag {
   felder: Feld[];
   gliederung: string[];       // Felder für den Baum links (z. B. Leistungsbereich, Gruppe)
   suche: string[];            // Felder, in denen die Suche sucht (Volltext, deutsch)
-  /** Verbund (wie bisher die Baudaten: alle Kataloge in einer Liste): die Einträge dieser Kataloge zusammen, in dieser Reihenfolge –
+  /** Verbund (wie bisher die Kataloge: alle Kataloge in einer Liste): die Einträge dieser Kataloge zusammen, in dieser Reihenfolge –
    *  die erste Ebene der Gliederung ist dann der Katalog. objekt: dazu die Einträge eines Objekts mit gleichen Feldern (z. B. die
    *  eigenen Positionen des Büros) unter dem Katalognamen „titel“, gegliedert nach „bereich“ – nur für wer das Objekt lesen darf. */
   verbund?: { kataloge: string[]; objekt?: { name: string; titel: string; bereich: string };
@@ -80,7 +80,7 @@ export interface Nachschlag {
     namen?: Record<string, string> };
   /** Favoriten: Objekt mit nachschlag/schluessel (z. B. baudaten_favorit) – jeder Eintrag bekommt „favorit“, Favoriten stehen zuerst */
   favoriten?: string;
-  /** Feld mit Stichworten: daraus „bau“ = Neubau · Altbau (Altbau oder Denkmal) · Neubau und Altbau (wie bisher in den Baudaten) */
+  /** Feld mit Stichworten: daraus „bau“ = Neubau · Altbau (Altbau oder Denkmal) · Neubau und Altbau (wie bisher in den Katalogen) */
   neubauAltbau?: string;
 }
 

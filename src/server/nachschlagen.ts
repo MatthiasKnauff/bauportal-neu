@@ -26,7 +26,7 @@ export function nachschlagRouten(app: FastifyInstance, e: { db: Db; register: Mo
   /** Woher die Einträge kommen: ein Katalog oder ein Verbund (mehrere Kataloge, dazu ein Objekt wie die eigenen Positionen) – als Abfrage
    *  mit denselben Spalten (q: Reihenfolge der Kataloge, id: eindeutig über alle). */
   const quelle = async (n: Nachschlag, wer: Absender, werte: unknown[]): Promise<string> => roh(n, wer, werte);
-  /** Abgeleitet je Eintrag (wie bisher in den Baudaten): „favorit“ – Favorit des Büros – und „bau“ – Neubau/Altbau aus den Stichworten.
+  /** Abgeleitet je Eintrag (wie bisher in den Katalogen): „favorit“ – Favorit des Büros – und „bau“ – Neubau/Altbau aus den Stichworten.
    *  Als Ausdrücke dort, wo sie gebraucht werden (Filter, Reihenfolge, Ausgabe der gezeigten Einträge) – keine Spalten in der Abfrage,
    *  sonst rechnet die Datenbank sie für alle Einträge. Die Favoriten kommen vorher als (kurze) Liste in die Parameter. */
   const abgeleitetVon = async (n: Nachschlag) => {
@@ -108,7 +108,7 @@ export function nachschlagRouten(app: FastifyInstance, e: { db: Db; register: Mo
     return { gesamt: gesamt.rows[0].n as number, zeilen: zeilen.rows.map((r: { id: string; werte: Werte }) => ({ id: r.id, werte: r.werte })) };
   });
 
-  // Alles, was Suche, Filter und Ast gerade zeigen (wie bisher der Export der Baudaten) – höchstens EXPORT Einträge
+  // Alles, was Suche, Filter und Ast gerade zeigen (wie bisher der Export der Kataloge) – höchstens EXPORT Einträge
   app.get('/api/nachschlagen/:name/alle', { preHandler: e.nurAngemeldet }, async (req) => {
     const a = await abfrage(req);
     const r = await e.db.query(`select ${ausgabe(a.x)} as werte from (select * from ${a.von} where ${a.wo} order by ${a.reihe} limit ${EXPORT + 1}) k order by ${a.reihe}`, a.werte);

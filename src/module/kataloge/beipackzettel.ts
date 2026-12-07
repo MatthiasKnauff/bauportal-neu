@@ -1,4 +1,4 @@
-// Modul Baudaten (früher „Kataloge“, wie im bisherigen Bauportal): Nachschlagelisten aus dem Katalog-Kanal –
+// Modul Kataloge (früher „Kataloge“, wie im bisherigen Bauportal): Nachschlagelisten aus dem Katalog-Kanal –
 // Gewerke nach VOB/C, Kostengruppen nach DIN 276, später die Positionsdatenbank.
 import type { Beipackzettel, Nachschlag } from '../../kern/modul';
 import type { Feld, ObjektModell } from '../../kern/modell';
@@ -114,7 +114,7 @@ export const baupreisindex: ObjektModell = {
   ],
 };
 
-// Vorbemerkungen (wie bisher „Vorbemerkung aus den Baudaten“): kompakte Mustertexte – Allgemeine Vorbemerkungen, Baubeschreibung,
+// Vorbemerkungen (wie bisher „Vorbemerkung aus den Katalogen“): kompakte Mustertexte – Allgemeine Vorbemerkungen, Baubeschreibung,
 // Vertragsbedingungen und je Leistungsbereich die technischen Vorbemerkungen; im LV angehängt und dort ans Projekt angepasst
 // (Angaben in [eckigen Klammern]). Eigene Texte des Bauportals; das Büro kann sie ändern und eigene anlegen.
 export const vorbemerkung: ObjektModell = {
@@ -237,7 +237,7 @@ export const importposition: Nachschlag = {
   ],
 };
 
-// Alle Kataloge in einer Liste (wie bisher die Baudaten): Positionsdatenbank, eingelesene Kataloge und die eigenen Positionen des Büros –
+// Alle Kataloge in einer Liste (wie bisher die Kataloge): Positionsdatenbank, eingelesene Kataloge und die eigenen Positionen des Büros –
 // gegliedert nach Katalog, Leistungsbereich, Gruppe. Felder wie die Positionsdatenbank, so geht jede Position gleich ins LV.
 export const katalogposition: Nachschlag = {
   name: 'katalogposition', titel: 'Position', titelMehrzahl: 'Positionen', anzeigeFeld: 'kurz',
@@ -295,9 +295,9 @@ Grenzen: Die NHK sind Durchschnittswerte für die Wertermittlung, keine Ausschre
 
 Werte, die das Büro ändert, bleiben bei einer Aktualisierung des Katalogs erhalten. Eigene Kennwerte lassen sich mit „Neu“ anlegen.`;
 
-// Korb (wie bisher): je Person gesammelte Positionen aus den Baudaten – in der Ausschreibung unter Kopierquelle „Baudaten-Korb“.
+// Korb (wie bisher): je Person gesammelte Positionen aus den Katalogen – in der Ausschreibung unter Kopierquelle „Katalog-Korb“.
 // Die Position steht als Abzug darin (werte: alle Felder als JSON), so lässt sie sich überall ohne Nachfrage beim Server zeigen und übernehmen.
-/** Favoriten der Baudaten (wie bisher ★ an der Position, fürs ganze Büro): eine Zeile je Eintrag eines Nachschlagekatalogs –
+/** Favoriten der Kataloge (wie bisher ★ an der Position, fürs ganze Büro): eine Zeile je Eintrag eines Nachschlagekatalogs –
  *  der Katalog selbst bleibt unverändert (er kommt über die Updates). In der Liste zuerst, links „★ Favoriten“. */
 export const baudatenFavorit: ObjektModell = {
   name: 'baudaten_favorit', titel: 'Favorit', titelMehrzahl: 'Favoriten', anzeigeFeld: 'schluessel',
@@ -327,18 +327,18 @@ export const kataloge: Beipackzettel = {
   id: 'kataloge',
   zeichen: 'baudaten',
   farbe: '#5c6bc0',
-  name: 'Baudaten',
+  name: 'Kataloge',
   version: '0.1.0',
   beschreibung: 'Gewerke nach VOB/C, Kostengruppen nach DIN 276, Gebäudekennwerte mit Baupreisindex und später die Positionsdatenbank – Nachschlagelisten für alle Apps, auf Knopfdruck aktualisierbar.',
   braucht: [],
   objekte: [gewerk, kostengruppe, gebaeudekennwert, baupreisindex, baustoff, vorbemerkung, eigenePosition, erfahrungspreis, importkatalog, korbPosition, baudatenFavorit],
   nachschlagen: [position, bauteilvorlage, importposition, katalogposition],
   ansichten: [
-    { id: 'positionen', titel: 'Positionen', abschnitt: 'Baudaten', zeichen: 'liste', nachschlag: 'katalogposition', hilfe: 'Alle Kataloge in einer Liste wie bisher: die Positionsdatenbank des Bauportals, eingelesene Kataloge (GAEB, sirAdos, LV) und die eigenen Positionen des Büros – mit Kurz- und Langtext, Einheit, Kostengruppe und Preisspanne (netto, auf heute umgerechnet). Links nach Katalog, Leistungsbereich und Gruppe; oben suchen, in der Filterzeile der Tabelle filtern (Enter macht den Filter fest, links lässt er sich mit UND, ODER, NICHT verknüpfen). Mit „＋ In den Korb“ gesammelt, steht eine Position in der Ausschreibung unter Kopierquelle „Baudaten-Korb“.' },
-    { id: 'eigene', titel: 'Eigene Positionen', abschnitt: 'Baudaten', zeichen: 'liste', objekt: 'eigene_position', baum: ['bereich'], hilfe: 'Positionen des Büros: aus der Positionsdatenbank übernommen („In eigene Positionen übernehmen“ in der Karte einer Position) und angepasst, von Hand angelegt oder aus GAEB-Dateien und LVs eingelesen. Im LV über die Kopierquelle „Eigene Positionen“. Rechts in der Karte die eigenen Preise: Aufträge und der Median der Angebote aus den Vergaben (letzte 5 Jahre) und von Hand notierte.' },
-    { id: 'preise', titel: 'Eigene Preise', abschnitt: 'Baudaten', zeichen: 'liste', objekt: 'erfahrungspreis', hilfe: 'Von Hand notierte Preise je Position (Nr.). Die Preise aus den Vergaben rechnen sich selbst aus den beauftragten Angeboten und stehen in der Karte der Position.' },
+    { id: 'positionen', titel: 'Positionen', abschnitt: 'Kataloge', zeichen: 'liste', nachschlag: 'katalogposition', hilfe: 'Alle Kataloge in einer Liste wie bisher: die Positionsdatenbank des Bauportals, eingelesene Kataloge (GAEB, sirAdos, LV) und die eigenen Positionen des Büros – mit Kurz- und Langtext, Einheit, Kostengruppe und Preisspanne (netto, auf heute umgerechnet). Links nach Katalog, Leistungsbereich und Gruppe; oben suchen, in der Filterzeile der Tabelle filtern (Enter macht den Filter fest, links lässt er sich mit UND, ODER, NICHT verknüpfen). Mit „＋ In den Korb“ gesammelt, steht eine Position in der Ausschreibung unter Kopierquelle „Katalog-Korb“.' },
+    { id: 'eigene', titel: 'Eigene Positionen', abschnitt: 'Kataloge', zeichen: 'liste', objekt: 'eigene_position', baum: ['bereich'], hilfe: 'Positionen des Büros: aus der Positionsdatenbank übernommen („In eigene Positionen übernehmen“ in der Karte einer Position) und angepasst, von Hand angelegt oder aus GAEB-Dateien und LVs eingelesen. Im LV über die Kopierquelle „Eigene Positionen“. Rechts in der Karte die eigenen Preise: Aufträge und der Median der Angebote aus den Vergaben (letzte 5 Jahre) und von Hand notierte.' },
+    { id: 'preise', titel: 'Eigene Preise', abschnitt: 'Kataloge', zeichen: 'liste', objekt: 'erfahrungspreis', hilfe: 'Von Hand notierte Preise je Position (Nr.). Die Preise aus den Vergaben rechnen sich selbst aus den beauftragten Angeboten und stehen in der Karte der Position.' },
     { id: 'vorbemerkungen', titel: 'Vorbemerkungen', abschnitt: 'Werkzeuge', zeichen: 'bericht', objekt: 'vorbemerkung',
-      hilfe: 'Kompakte Mustertexte für Leistungsverzeichnisse: Allgemeine Vorbemerkungen, Baubeschreibung, Vertragsbedingungen und je Leistungsbereich die technischen Vorbemerkungen. Im LV unter „Vorbemerkungen“ mit „aus den Baudaten einfügen“ angehängt und dort ans Projekt angepasst (Angaben in [eckigen Klammern]). Was das Büro ändert, bleibt bei einer Aktualisierung des Katalogs erhalten.' },
+      hilfe: 'Kompakte Mustertexte für Leistungsverzeichnisse: Allgemeine Vorbemerkungen, Baubeschreibung, Vertragsbedingungen und je Leistungsbereich die technischen Vorbemerkungen. Im LV unter „Vorbemerkungen“ mit „aus den Katalogen einfügen“ angehängt und dort ans Projekt angepasst (Angaben in [eckigen Klammern]). Was das Büro ändert, bleibt bei einer Aktualisierung des Katalogs erhalten.' },
     { id: 'baupreisindex', titel: 'Baupreisindex', abschnitt: 'Werkzeuge', zeichen: 'baudaten', objekt: 'baupreisindex', hilfe: 'Baupreisindex des Statistischen Bundesamts für den Neubau (einschließlich Umsatzsteuer), Basis 2021 = 100. Damit rechnet das Bauportal Kennwerte von ihrem Kostenstand auf heute hoch: Kennwert × Index heute ÷ Index im Jahr des Kostenstands. Neue Quartalswerte kommen über den Katalog-Kanal; ein Büro kann sie auch selbst eintragen.' },
     { id: 'importe', titel: 'Import', abschnitt: 'Werkzeuge', zeichen: 'liste', objekt: 'importkatalog', hilfe: 'Welche Kataloge eingelesen sind – mit Herkunft, Preisstand und Lizenz. „Katalog einlesen …“ oben liest eine GAEB-Datei, eine sirAdos-Datei (*.ava) oder ein LV ein; mit demselben Namen ersetzt es den Katalog.' },
     { id: 'gewerke', titel: 'Gewerke', abschnitt: 'Kataloge', zeichen: 'katalog', objekt: 'gewerk', baum: ['bereich'] },

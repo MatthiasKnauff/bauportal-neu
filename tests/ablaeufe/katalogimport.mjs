@@ -1,4 +1,4 @@
-// Baudaten → Import: eine GAEB-Datei als Katalog des Büros, unter Positionen (alle Kataloge) blättern, neu einlesen ersetzt, löschen
+// Kataloge → Import: eine GAEB-Datei als Katalog des Büros, unter Positionen (alle Kataloge) blättern, neu einlesen ersetzt, löschen
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -18,7 +18,7 @@ await zu(a, 'Verwaltung'); await a.getByRole('tab', { name: 'Updates', exact: tr
   await kasten.getByRole('button', { name: 'Einspielen' }).click();
   const d = a.getByRole('dialog'); await d.getByRole('button', { name: 'Übernehmen' }).and(a.locator(':not([disabled])')).waitFor({ timeout: 120000 });
   await d.getByRole('button', { name: 'Übernehmen' }).click(); await d.waitFor({ state: 'detached', timeout: 120000 }); }
-await zu(a, 'Baudaten'); await a.getByRole('tab', { name: 'Import', exact: true }).click();
+await zu(a, 'Kataloge'); await a.getByRole('tab', { name: 'Import', exact: true }).click();
 const einlesen = async (neu) => {
   const d = a.getByRole('dialog');
   const [w] = await Promise.all([a.waitForEvent('filechooser'), d.getByRole('button', { name: 'Datei wählen …' }).click()]); await w.setFiles('/tmp/pruef/Muster_Katalog_07-19.X84');

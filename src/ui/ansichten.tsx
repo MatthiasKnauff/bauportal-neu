@@ -426,7 +426,7 @@ function Einstellungsseite(p: { objekt: string; schluessel: string; gruppen?: st
 }
 // Büro & Standort: nur, was fürs ganze Büro gilt – was eine App betrifft, steht unter Verwaltung → Apps (Entscheidung 05.12.2026)
 const Buero = () => <Einstellungsseite objekt="buero" schluessel="verwaltung.buero" gruppen={['Büro', 'Anmeldung', 'Anschrift', 'Papierkorb', 'Entwicklung']} zusatz={() => <><BueroDatei name="logo" /><BueroDatei name="briefbogen" /><BueroStempel /></>} />;
-/** Was eine App-Einstellungsseite unter der Karte zusätzlich bringt (z. B. bei den Baudaten die Verrechnungslöhne). */
+/** Was eine App-Einstellungsseite unter der Karte zusätzlich bringt (z. B. bei den Katalogen die Verrechnungslöhne). */
 const EINSTELLUNG_ZUSATZ: Record<string, () => JSX.Element> = { 'verwaltung.app_kataloge': () => <VerrechnungsloehneKnopf /> };
 
 // Für mich: eigenes Konto (Kennwort) und Darstellung (Design) – für jede:n, wie im bisherigen Bauportal
@@ -444,7 +444,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
   // Fenster- & Türliste: jedes Element bauen wie in Schüco Polyplan (Typ, Form, Teilung, Öffnung je Feld) – Entscheidung 06.12.2026
   tuer: { kartenSeite: (z) => <FensterErgebnis zeile={z} />, kartenEinschub: { 'Maße': (z) => <Fensterbau zeile={z} /> } },   // Ansicht neben den Angaben, Werkzeuge gleich nach den Maßen
   zeit_person: { kartenZusatz: (z) => <ArbeitszeitTabelle zeile={z} objekt="zeit_person" /> },
-  // Baudaten: eigene Preise unter jeder Position (Positionsdatenbank und eigene)
+  // Kataloge: eigene Preise unter jeder Position (Positionsdatenbank und eigene)
   position: { kartenZusatz: (z) => <EigenePreise zeile={z} katalog /> },
   eigene_position: { kartenZusatz: (z) => <EigenePreise zeile={z} /> },
   importposition: { kartenZusatz: (z) => <EigenePreise zeile={z} katalog /> },
@@ -671,7 +671,7 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
   'bauzeitenplan.beteiligte': { mitte: (m) => <GewerkeFirmen {...m} />, menueMitte: () => <></>, neuTitel: 'Gewerk', detailsHinweis: 'Eine Zeile mit Firma anklicken – hier steht dann der Eintrag der Projektbeteiligten. Firma, Vergabe und Notiz direkt in der Tabelle.' },
   'ava.lv': { mitte: (m) => <LvBearbeiten {...m} />, neuTitel: 'LV',
     detailsHinweis: 'Eine Zeile anklicken – hier stehen dann alle Angaben der Position (Kurz- und Langtext, Menge, Einheit, Preis), direkt änderbar.',
-    // rechts wie bisher: Reiter Details · Baudaten · Bauteile · Planung; „Details“ zeigt die markierte Zeile des LV
+    // rechts wie bisher: Reiter Details · Kataloge · Bauteile; „Details“ zeigt die markierte Zeile des LV
     detailsReiter: (m) => ({ reiter: lvRechtsReiter(() => lvVon(m)), wahl: lvReiter, onWahl: setLvReiter }),
     details: (lv, heftzwecke, standard) => {
       const rechts = { heftzwecke: heftzwecke(), reiter: () => lvRechtsReiter(() => lv), reiterGewaehlt: lvReiter(), onReiterGewaehlt: setLvReiter, angabenTitel: 'Details' };
@@ -725,15 +725,13 @@ export const kartenZusatz = (objekt: string) => (z: Zeile): JSX.Element => <>
 </>;
 
 /** Alles, was ein Modul der Karte eines Objekts mitgibt – auch für die Karte im eigenen Fenster. */
-/** Reiter rechts im LV neben „Details“ (wie bisher): Baudaten (Kopierquelle), Bauteile (aus dem Gebäudemodell), Planung (Planungsassistent mit
- *  dem gültigen Bauzeitenplan) – für das gewählte LV. */
+/** Reiter rechts im LV neben „Details“ (wie bisher): Kataloge (Kopierquelle), Bauteile (aus dem Gebäudemodell) – für das gewählte LV.
+ *  „Planung“ gehört nicht hierher (Wunsch 07.12.2026). */
 const lvRechtsReiter = (lv: () => Zeile | undefined): KartenReiter[] => [
-  // wie bisher: Details · Dokument (nur wenn beim LV eins liegt) · Baudaten · Bauteile · Planung
+  // wie bisher: Details · Dokument (nur wenn beim LV eins liegt) · Kataloge · Bauteile
   ...(lv() && lvDokumente(lv()!.id).length ? [{ titel: 'Dokument', inhalt: () => <Show when={lv()}>{(l) => <LvDokument lv={l()} />}</Show> }] : []),
-  { titel: 'Baudaten', inhalt: () => <Show when={lv()}>{(l) => <Kopierquelle ziel={l()} />}</Show> },
-  { titel: 'Bauteile', inhalt: () => <Show when={lv()}>{(l) => <ModellInsLv lv={l()} />}</Show> },
-  { titel: 'Planung', inhalt: () => <Show when={lv()}>{(l) => <Planung projekt={String(l().werte.projekt ?? '')}
-    version={lebende('version').find((v) => v.werte.projekt === l().werte.projekt && v.werte.bereich === 'bauzeitenplan' && v.werte.gueltig)?.id} />}</Show> }];
+  { titel: 'Kataloge', inhalt: () => <Show when={lv()}>{(l) => <Kopierquelle ziel={l()} />}</Show> },
+  { titel: 'Bauteile', inhalt: () => <Show when={lv()}>{(l) => <ModellInsLv lv={l()} />}</Show> }];
 /** Felder der Details rechts im LV (wie bisher) */
 const LV_DETAILS_FELDER = ['kurztext', 'menge', 'einheit', 'ep', 'art', 'kostengruppe', 'langtext'];
 export const karteVon = (objekt: string) => ({ zusatz: kartenZusatz(objekt), oben: ANPASSUNG[objekt]?.kartenOben, seite: ANPASSUNG[objekt]?.kartenSeite, einschub: ANPASSUNG[objekt]?.kartenEinschub, reiter: ANPASSUNG[objekt]?.kartenReiter, feldKontext: ANPASSUNG[objekt]?.kartenFeldKontext });
@@ -831,7 +829,7 @@ export function AnsichtZeigen(p: { modul: Beipackzettel; ansicht: Ansicht }) {
   if (p.ansicht.nachschlag) {
     // Positionen der Kataloge lassen sich im Korb sammeln (wie bisher): Knopf an der Karte, rechte Maustaste, Reiter „Korb“ rechts
     const nn = p.ansicht.nachschlag, zusatz = kartenZusatz(nn), mitKorb = (KORB_QUELLEN as readonly string[]).includes(nn);
-    // alle Kataloge in einer Liste (wie bisher die Baudaten): links „Kataloge“, Filter wie in jeder Liste, oben ＋ Eigene Position und Korb
+    // alle Kataloge in einer Liste (wie bisher die Kataloge): links „Kataloge“, Filter wie in jeder Liste, oben ＋ Eigene Position und Korb
     const verbund = !!p.modul.nachschlagen!.find((n) => n.name === nn)?.verbund;
     return <Nachschlagen schluessel={`${p.modul.id}.${p.ansicht.id}`} nachschlag={p.modul.nachschlagen!.find((n) => n.name === nn)!}
       knoepfe={[...(verbund ? baudatenKnoepfe(nn) : []), ...(ANSICHT_ANPASSUNG[`${p.modul.id}.${p.ansicht.id}`]?.knoepfe?.({}) ?? [])]}

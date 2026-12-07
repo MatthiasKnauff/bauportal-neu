@@ -98,16 +98,16 @@ export const buero: ObjektModell = {
     // Debugging-Modus (Entscheidung 25.11.2026): nur diese Rollen sehen in Verwaltung → Aufbau den Quelltext eines Bausteins
     // Ausschreibung (bisher AVA → Einstellungen → Vergabe- und Auftragsnummern): Vorschlag an der LV-Karte
     { name: 'vergabenummer_schema', titel: 'Schema der Vergabenummer ({projekt} {lv} {jahr} {gewerk}; leer: {projekt}-{lv}-{jahr})', art: 'text', gruppe: 'Ausschreibung' },
-    // Baudaten (bisher Baudaten → Einstellungen „Faktor“): Katalogpreise × Baupreisindex heute ÷ Index zum Preisstand × Regionalfaktor
+    // Kataloge (bisher Kataloge → Einstellungen „Faktor“): Katalogpreise × Baupreisindex heute ÷ Index zum Preisstand × Regionalfaktor
     // Papierkorb (Entscheidung 04.12.2026): nach so vielen Tagen endgültig löschen – Vorgabe 30 wie bisher, 0 = nie
     // Elektronisch unterschreiben (wie bisher Büro-Einstellung „sign-me“): Schreiben und Bauantrag qualifiziert bei sign-me (D-Trust) unterschreiben
     { name: 'signme', titel: 'Mit sign-me elektronisch unterschreiben (Rügen und andere Schreiben, Bauantrag)', art: 'ja_nein', gruppe: 'Unterschreiben' },
     { name: 'papierkorb_tage', titel: 'Papierkorb: endgültig löschen nach … Tagen (leer: 30, 0: nie)', art: 'zahl', kartenBreite: 3, gruppe: 'Papierkorb' },
     // Karte (Entscheidung 04.12.2026): Bebauungspläne gibt es nur je Stadt – hier die Kartendienste, je Zeile „Stadt | https://…WMS-Adresse | Layer“
     { name: 'bplan_dienste', titel: 'Kartendienste der Städte (je Zeile: Stadt | https://…WMS-Adresse | Layer, für Denkmäler dahinter „| Denkmal“; ohne eigene Bebauungspläne: Übersicht Metropole Ruhr des RVR)', art: 'langtext', gruppe: 'Kartendienste' },
-    { name: 'regionalfaktor', titel: 'Regionalfaktor für Katalogpreise (1 = Bundesdurchschnitt)', art: 'zahl', kartenBreite: 3, gruppe: 'Baudaten' },
-    { name: 'regionalfaktor_name', titel: 'Region (z. B. Ruhrgebiet)', art: 'text', kartenBreite: 3, gruppe: 'Baudaten' },
-    { name: 'verrechnungsloehne', titel: 'Verrechnungslöhne je Gewerk (€/h)', art: 'langtext', verborgen: true, gruppe: 'Baudaten' },   // JSON { gewerk: €/h } – eingetragen in den Baudaten unter „Verrechnungslöhne …“ (Entscheidung 05.12.2026)
+    { name: 'regionalfaktor', titel: 'Regionalfaktor für Katalogpreise (1 = Bundesdurchschnitt)', art: 'zahl', kartenBreite: 3, gruppe: 'Kataloge' },
+    { name: 'regionalfaktor_name', titel: 'Region (z. B. Ruhrgebiet)', art: 'text', kartenBreite: 3, gruppe: 'Kataloge' },
+    { name: 'verrechnungsloehne', titel: 'Verrechnungslöhne je Gewerk (€/h)', art: 'langtext', verborgen: true, gruppe: 'Kataloge' },   // JSON { gewerk: €/h } – eingetragen in den Katalogen unter „Verrechnungslöhne …“ (Entscheidung 05.12.2026)
     // Abrechnung (bisher AVA → Einstellungen → Abrechnung): gilt für alle Rechnungsprüfungen und das Aufmaß
     { name: 'nachtraege_leistung', titel: 'Nachträge in der Rechnungsprüfung', art: 'auswahl', gruppe: 'Abrechnung', optionen: [
       { wert: 'alle', titel: 'Angemeldete und beauftragte zählen als Leistung' }, { wert: 'beauftragt', titel: 'Nur beauftragte zählen als Leistung' }] },
@@ -569,7 +569,7 @@ export const verwaltung: Beipackzettel = {
     { id: 'app_ava', titel: 'Ausschreibung & Abrechnung', abschnitt: 'Apps', zeichen: 'ausschreibung', einstellungen: 'buero', appEinstellungen: 'ava',
       gruppen: ['Ausschreibung', 'Vorgaben für Ausschreibungen', 'Vorgaben für Angebotsbesprechungen', 'Abrechnung'],
       hilfe: 'Fürs ganze Büro: das Schema der Vergabenummer, die Vorgaben, die jedes neue LV erbt (Vertragsbedingungen, Fristen, Nachträge mit Prüfablauf), die Grundlagen der Angebotsbesprechung und die Regeln der Abrechnung (Nachträge in der Rechnungsprüfung, Hinweis bei Mengenüberschreitung).' },
-    { id: 'app_kataloge', titel: 'Baudaten', abschnitt: 'Apps', zeichen: 'baudaten', einstellungen: 'buero', appEinstellungen: 'kataloge', gruppen: ['Baudaten'],
+    { id: 'app_kataloge', titel: 'Kataloge', abschnitt: 'Apps', zeichen: 'baudaten', einstellungen: 'buero', appEinstellungen: 'kataloge', gruppen: ['Kataloge'],
       hilfe: 'Womit die Katalogpreise umgerechnet werden: Regionalfaktor und Region, dazu die Verrechnungslöhne des Büros je Gewerk.' },
     { id: 'app_honorar', titel: 'Honorar', abschnitt: 'Apps', zeichen: 'euro', objekt: 'honorar_einstellung', einstellungen: 'honorar_einstellung', appEinstellungen: 'honorar',
       hilfe: 'Stundensatz des Büros (für die Kosten der Zeiten, wenn bei der Person keiner steht), Muster der Rechnungsnummer und Zahlungsziel, Angaben zum Vertrag und das Kennwort der PDFs im Projektordner (Verträge und Rechnungen).' },

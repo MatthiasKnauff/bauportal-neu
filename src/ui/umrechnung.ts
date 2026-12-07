@@ -1,5 +1,5 @@
-// Katalogpreise auf heute und die Region (module/kataloge/umrechnung.ts) – mit dem Baupreisindex aus den Baudaten und dem
-// Regionalfaktor des Büros (Verwaltung → Apps → Baudaten). Gilt überall, wo Katalogpreise gezeigt oder übernommen werden.
+// Katalogpreise auf heute und die Region (module/kataloge/umrechnung.ts) – mit dem Baupreisindex aus den Katalogen und dem
+// Regionalfaktor des Büros (Verwaltung → Apps → Kataloge). Gilt überall, wo Katalogpreise gezeigt oder übernommen werden.
 import type { Werte } from '../kern/modell';
 import type { Indexwert } from '../module/gebaeudemodell/kosten';
 import { loehneLesen, preisMitLohn, umrechnung, type Umrechnung } from '../module/kataloge/umrechnung';
@@ -13,7 +13,7 @@ export function umrechnungFuer(stand: unknown): Umrechnung {
   const b = sicht.buero?.[BUERO_ID]?.werte;
   return umrechnung(reihe(), String(stand ?? ''), Number(b?.regionalfaktor) || 1, String(b?.regionalfaktor_name ?? ''));
 }
-/** Verrechnungslöhne des Büros je Gewerk (Baudaten → Verrechnungslöhne …) – reaktiv. */
+/** Verrechnungslöhne des Büros je Gewerk (Kataloge → Verrechnungslöhne …) – reaktiv. */
 export const loehne = (): Record<string, number> => loehneLesen(sicht.buero?.[BUERO_ID]?.werte.verrechnungsloehne);
 /** Preis einer Katalogposition heute (Feld ep_von / ep_mittel / ep_bis): mit dem Lohn des Büros, Index und Regionalfaktor. */
 export const katalogPreis = (w: Werte, feld = 'ep_mittel'): number | null => preisMitLohn(w, feld, umrechnungFuer(w.preisstand), loehne());

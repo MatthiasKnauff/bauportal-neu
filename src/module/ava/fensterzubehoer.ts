@@ -1,15 +1,15 @@
 // Zubehör der Fenster (Entscheidung 06.12.2026): Was ein Fenster haben kann (Fensterbank innen/außen, Rollladen, Sonnenschutz, frei
 // erweiterbar), steht einmal je Liste als Zeilen der Vorbemerkung – je Art eine oder mehrere Ausführungen, frei geschrieben oder aus den
-// Baudaten (Nummer, Kurztext, Einheit, Preis). Je Fenster wird nur gewählt: nein oder welche Ausführung. Daraus entstehen im LV die
+// Kataloge (Nummer, Kurztext, Einheit, Preis). Je Fenster wird nur gewählt: nein oder welche Ausführung. Daraus entstehen im LV die
 // Zeilen der Systembeschreibung und je Ausführung eine Position mit der Menge aus den Fenstern (Meter aus den Breiten oder Stück).
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 import type { Werte } from '../../kern/modell';
 import { inMm } from './fensterbau';
 import { jsonAus } from '../../kern/werttext';
 
-/** Eine Position der Baudaten; die Geschwister derselben Grundposition sind ihre Varianten (Tiefe, Ausladung, „TH≤12m“ …). */
+/** Eine Position der Kataloge; die Geschwister derselben Grundposition sind ihre Varianten (Tiefe, Ausladung, „TH≤12m“ …). */
 export interface Variante { code: string; kurz: string; einheit?: string; ep?: number | null }
-/** Ausführung: freier Text oder Position der Baudaten. Mit „varianten“ wählt das Bauportal die passende Variante aus den Baudaten des
+/** Ausführung: freier Text oder Position der Kataloge. Mit „varianten“ wählt das Bauportal die passende Variante aus den Katalogen des
  *  Gebäudes (Wanddicke der Fenster, Traufhöhe) – als Vorschlag; „hand“: von Hand gewählt, dann bleibt es dabei (Entscheidung 07.12.2026). */
 export interface Ausfuehrung { name: string; frei?: string; code?: string; kurz?: string; einheit?: string; ep?: number | null; varianten?: Variante[]; hand?: boolean }
 /** Was vom Gebäude bekannt ist (Traufhöhe in m aus dem Gebäudemodell). */
@@ -78,7 +78,7 @@ export function wirksam(a: ZubehoerArt, x: Ausfuehrung, fenster: { werte: Werte 
   return vor ? { ...x, code: vor.v.code, kurz: vor.v.kurz, einheit: vor.v.einheit ?? x.einheit, ep: vor.v.ep ?? null, grund: vor.grund } : x;
 }
 
-/** Text der Ausführung (aus den Baudaten der Kurztext mit Nummer, sonst der freie Text). */
+/** Text der Ausführung (aus den Katalogen der Kurztext mit Nummer, sonst der freie Text). */
 export const ausfuehrungText = (a: Ausfuehrung) => (a.code ? `${a.kurz ?? ''} (${a.code})` : a.frei ?? '').trim();
 
 /** Zeilen der Systembeschreibung: je verwendeter Ausführung „Innenfensterbänke: …“. */

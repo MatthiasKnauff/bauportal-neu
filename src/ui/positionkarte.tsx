@@ -1,4 +1,4 @@
-// Karte einer Position in den Baudaten wie bisher: oben Katalog · Nr. · Leistungsbereich › Gruppe (die Bezeichnung steht im Kopf der Karte), Einheit · KG ·
+// Karte einer Position in den Katalogen wie bisher: oben Katalog · Nr. · Leistungsbereich › Gruppe (die Bezeichnung steht im Kopf der Karte), Einheit · KG ·
 // Genauigkeit, die Preisspanne heute als drei Kacheln (tief · mittel · hoch), der Langtext, die Knöpfe (In den Korb, Text kopieren, Favorit,
 // Als eigene Position), darunter die Kalkulation (Zeitansatz, Stoff, Gerät, EP zum Preisstand, Umrechnung auf heute). Nur lesen –
 // die Felder der Karte bleiben dafür aus (Stellschraube nurFelder), die eigenen Preise folgen darunter.

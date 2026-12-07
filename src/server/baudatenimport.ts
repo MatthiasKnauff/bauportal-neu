@@ -1,4 +1,4 @@
-// Baudaten → Kataloge einlesen (wie bisher „Import“): GAEB-Datei (X81–X86), sirAdos-Katalogdatei (*.ava, Access – gelesen vom
+// Kataloge → Einlesen (wie bisher „Import“): GAEB-Datei (X81–X86), sirAdos-Katalogdatei (*.ava, Access – gelesen vom
 // Dateidienst) oder ein LV der Ausschreibung werden ein Katalog des Büros. Die Positionen liegen nur am Server (Nachschlag
 // „importposition“), der Katalog selbst ist ein Eintrag „importkatalog“ (Befehl). Rechnung in module/kataloge/importieren.ts.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';

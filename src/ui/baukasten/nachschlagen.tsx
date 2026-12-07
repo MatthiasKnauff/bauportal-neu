@@ -40,16 +40,16 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zu
   zeilenMenue?: (z: Zeile) => Menuepunkt[]; zeilenKlasse?: (z: Zeile) => Record<string, boolean>;
   detailsReiter?: { reiter: KartenReiter[]; wahl: () => string | null; onWahl: (titel: string | null) => void };
   /** filtern: Filter wie in jeder Liste (Filterzeile im Spaltenkopf, Enter macht den Filter fest – links als Kasten, UND/ODER/NICHT), am Server
-   *  gerechnet; baumTitel/alleTitel: Beschriftung links (z. B. „Kataloge“ und „Alle Kataloge“ wie bisher in den Baudaten) */
+   *  gerechnet; baumTitel/alleTitel: Beschriftung links (z. B. „Kataloge“ und „Alle Kataloge“ wie bisher in den Katalogen) */
   filtern?: boolean; baumTitel?: string; alleTitel?: string;
-  /** Stellschraube „karte“: die Karte eines Eintrags selbst zeigen statt seiner Felder (z. B. eine Position wie bisher in den Baudaten) –
+  /** Stellschraube „karte“: die Karte eines Eintrags selbst zeigen statt seiner Felder (z. B. eine Position wie bisher in den Katalogen) –
    *  mit dem Favoriten des Eintrags (an, umschalten, wenn man darf); die Felder der Karte bleiben dann aus, zusatz folgt darunter. */
   karte?: (z: Zeile, favorit: { an: boolean; umschalten?: () => void }) => JSX.Element;
   /** Stellschraube „zelle“: eine Zelle selbst zeigen wie in jeder Tabelle (z. B. den Preis umgerechnet auf heute) – sonst wie gehabt */
   zelle?: (f: Feld, z: Zeile) => JSX.Element | undefined;
-  /** unter dem Baum links (z. B. der Stand der Preise wie bisher in den Baudaten) */
+  /** unter dem Baum links (z. B. der Stand der Preise wie bisher in den Katalogen) */
   linksUnten?: JSX.Element;
-  /** links zuerst die Gliederung, darunter die Ansichten der App (wie bisher die Kataloge über den Werkzeugen der Baudaten) */
+  /** links zuerst die Gliederung, darunter die Ansichten der App (wie bisher die Kataloge über den Werkzeugen der Kataloge) */
   linksZuerst?: boolean;
   /** Stellschraube „auswahl“: mehrere Einträge wählen (Baustein Auswahl) mit diesen Befehlen in der Leiste – zeilen holt die gewählten */
   auswahlBefehle?: (zeilen: (ids: string[]) => Zeile[]) => AuswahlBefehl[];
@@ -57,7 +57,7 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zu
   ziehen?: (zeilen: Zeile[], e: DragEvent) => void;
   /** Hinweis im Suchfeld (sonst „… durchsuchen (Nummer oder Text)“) */
   suchHinweis?: string;
-  /** Stellschraube „zuletzt“ (wie bisher in den Baudaten): die zuletzt gesuchten Begriffe unter dem Suchfeld (je Gerät, höchstens 8) und
+  /** Stellschraube „zuletzt“ (wie bisher in den Katalogen): die zuletzt gesuchten Begriffe unter dem Suchfeld (je Gerät, höchstens 8) und
    *  die Suchwörter in der Bezeichnung markiert */
   zuletzt?: boolean }) {
   const n = p.nachschlag;
@@ -68,7 +68,7 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zu
   const [zeilen, setZeilen] = createSignal<Zeile[]>([]);
   const [gesamt, setGesamt] = createSignal<number | null>(null);
   const [gewaehlt, setGewaehlt] = createSignal<string | null>(null);
-  let rahmen: RahmenSteuer | undefined;   // Doppelklick (wie bisher in den Baudaten): Reiter „Position“ nach vorn, rechts aufklappen
+  let rahmen: RahmenSteuer | undefined;   // Doppelklick (wie bisher in den Katalogen): Reiter „Position“ nach vorn, rechts aufklappen
   const [fehler, setFehler] = createSignal('');
   // gewählt bleibt gewählt, auch wenn der Filter die Zeile gerade nicht zeigt – darum jede je geladene Zeile merken
   const auswahl = p.auswahlBefehle ? auswahlAnlegen() : undefined;
@@ -78,7 +78,7 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zu
   const befehle = () => p.auswahlBefehle?.(gewaehlte) ?? [];
   const ziehen = p.ziehen ? (z: Zeile, e: DragEvent) => p.ziehen!(auswahl?.hat(z.id) ? gewaehlte([...auswahl.ids()]) : [z], e) : undefined;
   const [aeste, setAeste] = createSignal<{ pfad: string[]; anzahl: number }[]>([]);
-  // wie bisher in den Baudaten: ★ Favoriten (des Büros, zuerst in der Liste) und Neubau/Altbau links; Sortieren am Spaltenkopf (am Server)
+  // wie bisher in den Katalogen: ★ Favoriten (des Büros, zuerst in der Liste) und Neubau/Altbau links; Sortieren am Spaltenkopf (am Server)
   const [nurFav, setNurFav] = createSignal(false);
   const [zahlen, setZahlen] = createSignal<{ favoriten?: number; bau?: Record<string, number> }>({});
   const [sortierung, setSortierung] = createSignal<Sortierung | null>(null);
@@ -142,7 +142,7 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zu
   const weiter = () => { if (!laedt && gesamt() !== null && zeilen().length < gesamt()!) void seite(zeilen().length); };
 
   const zeile = () => zeilen().find((z) => z.id === gewaehlt());
-  // Excel (wie bisher der Export der Baudaten): alles, was Suche und Ast gerade zeigen, mit allen Angaben
+  // Excel (wie bisher der Export der Kataloge): alles, was Suche und Ast gerade zeigen, mit allen Angaben
   const excel = async () => {
     const q = mitFilter(new URLSearchParams({ suche: suche() }));
     if (ast()) q.set('pfad', JSON.stringify(ast().split(TRENNER)));

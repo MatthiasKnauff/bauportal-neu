@@ -1,4 +1,4 @@
-// Baudaten: Positionsdatenbank über den Katalog-Kanal einspielen, nachschlagen (Baum, Suche, Blättern), Gebäudekennwerte und Kostenrahmen
+// Kataloge: Positionsdatenbank über den Katalog-Kanal einspielen, nachschlagen (Baum, Suche, Blättern), Gebäudekennwerte und Kostenrahmen
 import { chromium } from 'playwright';
 const zu = async (s, n) => { await s.locator('.kopf .marke').click(); await s.locator('.kachel').filter({ has: s.locator('strong', { hasText: new RegExp('^' + n + '$') }) }).click(); };
 const br = await chromium.launch(); const fehler = [];
@@ -19,7 +19,7 @@ for (const titel of ['Positionsdatenbank', 'Gebäudekennwerte (NHK 2010)', 'Baup
   console.log(`     ${titel}: eingespielt in ${Date.now() - t0} ms`);
 }
 // Nachschlagen
-await zu(a, 'Baudaten'); await a.getByRole('tab', { name: 'Positionen', exact: true }).click();
+await zu(a, 'Kataloge'); await a.getByRole('tab', { name: 'Positionen', exact: true }).click();
 await a.getByText(/70\.780 Positionen/).waitFor({ timeout: 30000 });
 ok(true, 'Positionen: alle 70.780 da, ohne sie aufs Gerät zu laden');
 const Z = 'tbody tr:not([aria-hidden])';

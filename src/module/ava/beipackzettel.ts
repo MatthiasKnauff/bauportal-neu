@@ -128,7 +128,7 @@ export const lvPosition: ObjektModell = {
   artTitel: { feld: 'art', titel: { titel: 'Gliederungspunkt', hinweis: 'Hinweistext', vorbemerkung: 'Vorbemerkung' } },
   projektFeld: 'projekt', rechte,
   felder: [
-    { name: 'katalog', titel: 'aus den Baudaten (Nr. der Position)', art: 'text', verborgen: true },   // für die eigenen Preise aus Vergaben
+    { name: 'katalog', titel: 'aus den Katalogen (Nr. der Position)', art: 'text', verborgen: true },   // für die eigenen Preise aus Vergaben
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
     { name: 'lv', titel: 'Leistungsverzeichnis', art: 'verweis', ziel: 'lv', pflicht: true, breite: 200 },
     { name: 'oz', titel: 'OZ', art: 'text', inListe: true, breite: 100, kartenBreite: 2, gruppe: 'Position' },
@@ -190,7 +190,7 @@ export const tuerliste: ObjektModell = {
       { wert: '', titel: 'Systembeschreibung je Titel + Positionen „… gemäß vorangegangener Systembeschreibung“' }, { wert: 'lang', titel: 'ausführlicher Langtext je Position' }] },
     { name: 'din_zusammen', titel: 'Links und rechts angeschlagene zusammen (eine Position)', art: 'ja_nein', gruppe: 'Ins LV' },
     { name: 'obertitel', titel: 'Obertitel (leer: Titel Fenster / Außentüren / Innentüren direkt)', art: 'text', gruppe: 'Ins LV' },
-    // Zeilen der Vorbemerkung (Fensterbänke, Rollläden, Sonnenschutz …) mit Ausführungen aus den Baudaten – Fenster „Zubehör“ der Liste
+    // Zeilen der Vorbemerkung (Fensterbänke, Rollläden, Sonnenschutz …) mit Ausführungen aus den Katalogen – Fenster „Zubehör“ der Liste
     { name: 'zubehoer', titel: 'Zubehör (Vorbemerkung)', art: 'text', verborgen: true, grenze: 20000 },
   ],
 };

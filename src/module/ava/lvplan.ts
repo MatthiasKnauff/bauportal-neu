@@ -7,7 +7,7 @@ import { istText } from '../../kern/lvarten';
 type E = { id: string; werte: Werte };
 
 /** Eine geplante LV-Zeile. `herkunft`: Kennungen der Einträge in der Quelle, aus denen sie entsteht. */
-/** katalog: Nr. der Position in den Baudaten (für die eigenen Preise aus Vergaben) */
+/** katalog: Nr. der Position in den Katalogen (für die eigenen Preise aus Vergaben) */
 /** aufteilung: wohin die Zeile beim Aufteilen auf mehrere LVs gehört (Gebäudemodell: Leistungsbereich, sonst Kostengruppe) */
 export interface LvZeilePlan { schluessel: string; art: 'titel' | 'hinweis' | 'normal'; kurztext: string; langtext: string; menge: number | null; einheit: string; herkunft: string[]; katalog?: string; ep?: number | null; aufteilung?: string; skizze?: string }   // skizze: Ansicht (SVG) aus der Fenster- & Türliste   // ep: Schätzpreis (nur beim Anlegen, z. B. aus der Kostenermittlung)
 

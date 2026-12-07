@@ -20,6 +20,9 @@ import { ordnerInDerAblage } from './sicherung';
 interface Stand { laeuft: boolean; start: string; prozent: number; text: string; dateien: number; fehler: string; halt: boolean }
 
 const ERGEBNIS = 'ablagepruefung.ergebnis', OK = 'ablagepruefung.ok', ERLEDIGT = 'ablagepruefung.erledigt', ZURUECK = 'ablagepruefung.zurueck';
+/** Die laufende Suche (Auftrag und wer) – sie überlebt einen Neustart des Servers (Update) und läuft danach von vorn weiter (07.12.2026:
+ *  „Ablage aufräumen ist wieder tot“ – der Fortschritt lag nur im Speicher, ein Neustart nahm die Suche still mit). */
+const LAUF = 'ablagepruefung.lauf';
 /** „Kein Problem“: Schlüssel → jüngste Änderung des Funds beim Abhaken (danach geändert: der Fund kommt wieder; leer: für immer, wie bisher) */
 type Ok = Record<string, string>;
 let stand: Stand = { laeuft: false, start: '', prozent: 0, text: '', dateien: 0, fehler: '', halt: false };
@@ -125,6 +128,16 @@ export function ablagepruefungRouten(app: FastifyInstance, db: Db, e: { nurAngem
     const aus = ergebnis ? Object.values(ergebnis.funde).flat().filter((f) => istOk(ok, f)).map((f) => f.schluessel) : [];
     return { stand, ergebnis, ok: aus, erledigt: await lies<string[]>(db, ERLEDIGT, []), zurueck: (await lies<{ schritte: Schritt[] }>(db, ZURUECK, { schritte: [] })).schritte.length, ausfuehren: e.umgebung !== 'test' };
   };
+  const starten = async (wer: string, auf: Auftrag, text = 'Beginne …') => {
+    stand = { laeuft: true, start: new Date().toISOString(), prozent: 0, text, dateien: 0, fehler: '', halt: false };
+    await setze(db, LAUF, { wer, auf });
+    void durchfuehren(db, wer, auf)
+      .then(() => { stand = { ...stand, laeuft: false, prozent: 100, text: '' }; }, (x: Error) => { stand = { ...stand, laeuft: false, fehler: x.message }; })
+      .finally(() => db.query('delete from kern_meta where schluessel = $1', [LAUF]).catch((x: Error) => console.error('Ablage aufräumen:', x)));
+  };
+  // nach einem Neustart: die unterbrochene Suche wieder aufnehmen
+  setTimeout(() => void lies<{ wer: string; auf: Auftrag } | null>(db, LAUF, null).then((l) => (l && !stand.laeuft ? starten(l.wer, l.auf, 'Nach dem Neustart des Servers fortgesetzt …') : undefined))
+    .catch((x: Error) => console.error('Ablage aufräumen:', x)), 3000).unref?.();
   app.get('/api/ablagepruefung', { preHandler: e.nurAngemeldet }, async (req) => { nurAdmin(req); return antwort(); });
   app.post('/api/ablagepruefung/start', { preHandler: e.nurAngemeldet }, async (req) => {
     nurAdmin(req);
@@ -134,9 +147,7 @@ export function ablagepruefungRouten(app: FastifyInstance, db: Db, e: { nurAngem
     const seit = seitAus(b.zeitraum ?? 'alles', b.ab);
     if (seit === null) throw new Ablehnung('Bitte ein Datum wählen, ab dem untersucht werden soll');
     await zugang(db);   // Ablage nicht eingerichtet: gleich sagen, nicht erst im Hintergrund
-    stand = { laeuft: true, start: new Date().toISOString(), prozent: 0, text: 'Beginne …', dateien: 0, fehler: '', halt: false };
-    void durchfuehren(db, req.benutzer!.name ?? '', { projekte, seit, nurGeaendert: b.nurGeaendert !== false, tief: b.tief === true })
-      .then(() => { stand = { ...stand, laeuft: false, prozent: 100, text: '' }; }, (x: Error) => { stand = { ...stand, laeuft: false, fehler: x.message }; });
+    await starten(req.benutzer!.name ?? '', { projekte, seit, nurGeaendert: b.nurGeaendert !== false, tief: b.tief === true });
     return antwort();
   });
   app.post('/api/ablagepruefung/halt', { preHandler: e.nurAngemeldet }, async (req) => { nurAdmin(req); if (stand.laeuft) stand.halt = true; return antwort(); });

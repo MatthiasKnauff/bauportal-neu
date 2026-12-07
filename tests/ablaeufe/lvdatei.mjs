@@ -63,7 +63,7 @@ ok(S.dokument.some((x) => !x.geloescht && x.werte.bezug === lv2), 'Dokument lieg
 // wie bisher: rechts der Reiter „Dokument“ – das Dokument selbst, „Erkannte übernehmen …“ liest es im selben Fenster (ohne es noch einmal abzulegen)
 { const r = a.locator('.platz-rechts');
   await r.getByRole('tab', { name: 'Dokument' }).click(); await r.locator('.pdf-ansicht canvas').first().waitFor({ timeout: 15000 });
-  ok(JSON.stringify(await r.getByRole('tab').allInnerTexts()).startsWith('["Details","Dokument","Baudaten"'), 'Reiter rechts: ' + (await r.getByRole('tab').allInnerTexts()).join(' · '));
+  ok(JSON.stringify(await r.getByRole('tab').allInnerTexts()).startsWith('["Details","Dokument","Kataloge"'), 'Reiter rechts: ' + (await r.getByRole('tab').allInnerTexts()).join(' · '));
   await r.getByRole('button', { name: 'Erkannte übernehmen …' }).click();
   const f = a.getByRole('dialog', { name: /^LV aus dem Dokument/ }); await f.waitFor({ timeout: 20000 });
   ok(await f.getByText('Datei beim LV ablegen').count() === 0, 'Erkannte übernehmen: Vorschlag aus dem Dokument, ohne erneutes Ablegen');

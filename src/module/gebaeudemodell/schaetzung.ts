@@ -96,7 +96,7 @@ export function schaetzen(a: Werte): Schaetzung | { fehlt: string } {
   return { geschosse, bauteile, bgf: rund(bgf), annahmen };
 }
 
-/** Traufhöhe näherungsweise (für die Wahl von Baudaten-Varianten wie „TH≤12m“): Summe der Geschosshöhen ab dem Erdgeschoss, bei bekannter
+/** Traufhöhe näherungsweise (für die Wahl von Katalog-Varianten wie „TH≤12m“): Summe der Geschosshöhen ab dem Erdgeschoss, bei bekannter
  *  Geschosszahl (ohne Keller und Dach) nur so viele – ein ausgebautes Dach liegt über der Traufe. Ohne Geschosse: null. */
 export function traufhoehe(geschosse: { ebene: number; hoehe: number }[], geschosszahl?: number | null): number | null {
   const ueber = geschosse.filter((g) => g.ebene >= 0 && g.hoehe > 0).sort((a, b) => a.ebene - b.ebene);

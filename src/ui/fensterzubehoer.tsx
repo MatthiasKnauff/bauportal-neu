@@ -1,4 +1,4 @@
-// Zubehör der Fenster (06.12.2026): das Fenster „Zubehör der Liste“ (Zeilen der Vorbemerkung mit Ausführungen – frei oder aus den Baudaten)
+// Zubehör der Fenster (06.12.2026): das Fenster „Zubehör der Liste“ (Zeilen der Vorbemerkung mit Ausführungen – frei oder aus den Katalogen)
 // und je Element „Das Element hat …“ in der Karte. Die Rechnung steht in module/ava/fensterzubehoer.ts.
 import { For, Show, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
@@ -39,7 +39,7 @@ export function ElementZubehoer(p: { zeile: Zeile }): JSX.Element {
 type Treffer = Variante & { einheit: string; ep: number | null };
 async function baudatenSuchen(text: string, anzahl = 25): Promise<Treffer[]> {
   const r = await fetch(`/api/nachschlagen/position?${new URLSearchParams({ suche: text, anzahl: String(anzahl) })}`, { credentials: 'same-origin' });
-  if (!r.ok) throw new Error(`Baudaten: Fehler ${r.status}`);
+  if (!r.ok) throw new Error(`Kataloge: Fehler ${r.status}`);
   const d = (await r.json()) as { zeilen: { werte: Werte }[] };
   return d.zeilen.map((z) => ({ code: String(z.werte.code ?? ''), kurz: String(z.werte.kurz ?? ''), einheit: String(z.werte.einheit ?? ''), ep: z.werte.ep_mittel == null ? null : Number(z.werte.ep_mittel) }));
 }
@@ -62,7 +62,7 @@ export function ZubehoerDialog(p: { liste: string; zu: () => void }): JSX.Elemen
   const listeW = () => sicht.tuerliste?.[p.liste]?.werte;
   const gebaeude = () => gebaeudedaten(String(listeW()?.projekt ?? ''));
   const fensterMit = (k: string, j: number) => lebende('tuer').filter((f) => f.werte.liste === p.liste && zubehoerDesFensters(f.werte)[k] === j);
-  /** Position aus den Baudaten übernehmen: mit ihren Varianten – das Bauportal schlägt dann die passende vor (bis „von Hand“ gewählt wird). */
+  /** Position aus den Katalogen übernehmen: mit ihren Varianten – das Bauportal schlägt dann die passende vor (bis „von Hand“ gewählt wird). */
   const nehmen = (i: number, j: number, t: Treffer) => {
     ausf(i, j, { code: t.code, kurz: t.kurz, einheit: t.einheit, ep: t.ep, varianten: undefined, hand: undefined }); setSuche(null);
     variantenVon(t.code).then((v) => { if (v.length > 1) aendern((l) => { const x = l[i]?.ausf[j]; if (x?.code === t.code) Object.assign(x, { varianten: v, hand: false }); }); }, fehlerMelden);
@@ -88,7 +88,7 @@ export function ZubehoerDialog(p: { liste: string; zu: () => void }): JSX.Elemen
                 <input class="zb-name" aria-label="Name der Ausführung" value={x.name} onChange={(e) => ausf(i(), j(), { name: e.currentTarget.value })} />
                 <Show when={x.code} fallback={<textarea aria-label="Text der Vorbemerkung" rows={2} value={x.frei ?? ''} onChange={(e) => ausf(i(), j(), { frei: e.currentTarget.value })} />}>
                   <div class="zb-bd"><span><b>{x.code}</b> {x.kurz} <span class="still-text">{x.einheit} {euro(x.ep)}</span>
-                    <button type="button" class="knopf klein still" title="Die Verknüpfung mit den Baudaten lösen – dann freier Text" onClick={() => ausf(i(), j(), { code: undefined, kurz: undefined, einheit: undefined, ep: undefined, varianten: undefined, hand: undefined, frei: x.kurz })}>lösen</button></span>
+                    <button type="button" class="knopf klein still" title="Die Verknüpfung mit den Katalogen lösen – dann freier Text" onClick={() => ausf(i(), j(), { code: undefined, kurz: undefined, einheit: undefined, ep: undefined, varianten: undefined, hand: undefined, frei: x.kurz })}>lösen</button></span>
                   <Show when={x.varianten?.length}>{(() => {
                     const w = () => wirksam(a, x, fensterMit(a.k, j()), gebaeude());
                     return <div class="zb-variante">
@@ -98,11 +98,11 @@ export function ZubehoerDialog(p: { liste: string; zu: () => void }): JSX.Elemen
                     </div>;
                   })()}</Show></div>
                 </Show>
-                <button type="button" class="knopf klein" onClick={() => suchen(i(), j(), a.titel)}>Aus den Baudaten …</button>
+                <button type="button" class="knopf klein" onClick={() => suchen(i(), j(), a.titel)}>Aus den Katalogen …</button>
                 <Show when={a.ausf.length > 1}><button type="button" class="knopf klein still" aria-label="Ausführung entfernen" onClick={() => aendern((l) => { l[i()]!.ausf.splice(j(), 1); })}>✕</button></Show>
                 <Show when={suche() && suche()!.i === i() && suche()!.j === j()}>
                   <div class="zb-suche">
-                    <input aria-label="In den Baudaten suchen" value={suche()!.text} onKeyDown={(e) => { if (e.key === 'Enter') suchen(i(), j(), e.currentTarget.value); }} />
+                    <input aria-label="In den Katalogen suchen" value={suche()!.text} onKeyDown={(e) => { if (e.key === 'Enter') suchen(i(), j(), e.currentTarget.value); }} />
                     <Show when={suche()!.treffer} fallback={<p class="still-text klein-text">Suche läuft …</p>}>
                       <ul class="zb-treffer">
                         <For each={suche()!.treffer!}>{(t) => <li><button type="button" onClick={() => nehmen(i(), j(), t)}>

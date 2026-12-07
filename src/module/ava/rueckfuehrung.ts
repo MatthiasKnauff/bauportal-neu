@@ -1,8 +1,8 @@
 // LV → Gebäudemodell zurück (Wunsch 05.12.2026): Änderungen im LV bleiben im LV. Der Pfeil ↩ am Ende einer Zeile gibt sie gezielt
 // ins Modell zurück – nur an die eine Schicht, aus der die Zeile kommt (ein Schichtbauteil geht oft auf mehrere Gewerke):
-// · Schicht ohne Baudaten-Position: Kurztext „Material, d = 17,5 cm“ → Material und Dicke der Schicht (damit rechnen Wärmeschutz und Kosten neu)
+// · Schicht ohne Katalog-Position: Kurztext „Material, d = 17,5 cm“ → Material und Dicke der Schicht (damit rechnen Wärmeschutz und Kosten neu)
 // · Aufbau ohne Schichten: Kurztext → Bezeichnung des Aufbaus
-// · Position aus den Baudaten durch eine andere ersetzt: die Nummer in der Schicht (bzw. im Aufbau) tauschen
+// · Position aus den Katalogen durch eine andere ersetzt: die Nummer in der Schicht (bzw. im Aufbau) tauschen
 // Mengen gehen nicht zurück – sie sind die Summe der Bauteile (dort ändern). Reine Rechnung, ohne Oberfläche.
 import type { Werte } from '../../kern/modell';
 import { teileLesen } from '../gebaeudemodell/baukasten';
@@ -28,7 +28,7 @@ export function rueckgabe(p: E, herkunft: string[], geaendert: string[], bauteil
   if (k[1] !== 'L' && k.length >= 5) {
     const aid = k[2]!, sid = k[3]!, code = k.length >= 6 ? k[4]! : '';
     if (code) {
-      if (!neuCode || neuCode === code) return null;   // Text einer Baudaten-Position: bleibt im LV
+      if (!neuCode || neuCode === code) return null;   // Text einer Katalog-Position: bleibt im LV
       const ziel = sid === 'fest' ? aufbauten[aid] : schichten.find((s) => s.id === sid);
       if (!ziel) return null;
       befehle.push({ objekt: sid === 'fest' ? 'aufbau' : 'aufbau_schicht', art: 'aendern', objektId: ziel.id, werte: { teile: tausche(ziel.werte.teile, code, neuCode) } });

@@ -1,4 +1,4 @@
-// LV: „Vorbemerkung aus den Baudaten“ (wie bisher) – Katalog „Vorbemerkungen (Muster)“ über den Kanal einspielen, im LV unter
+// LV: „Vorbemerkung aus den Katalogen“ (wie bisher) – Katalog „Vorbemerkungen (Muster)“ über den Kanal einspielen, im LV unter
 // Vorbemerkungen einfügen (Auswahl und Kontextmenü), ein Rückgängig – läuft nach ava.mjs
 import { chromium } from 'playwright';
 const B = 'http://localhost:8000';
@@ -24,15 +24,15 @@ await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name
 const vb = a.locator('.lvt-vorbem'); await vb.waitFor();
 const vorher = await vb.locator('textarea').inputValue();
 await vb.locator('.lvt-vbwahl button').click();
-await a.getByRole('listbox', { name: 'Vorbemerkung aus den Baudaten' }).getByRole('option', { name: /^AVB Allgemeine Vorbemerkungen/ }).click();
+await a.getByRole('listbox', { name: 'Vorbemerkung aus den Katalogen' }).getByRole('option', { name: /^AVB Allgemeine Vorbemerkungen/ }).click();
 await a.waitForTimeout(500);
 const nach = await vb.locator('textarea').inputValue();
 ok(nach.startsWith(vorher.trim()) && nach.includes('Allgemeine Vorbemerkungen') && nach.length > vorher.length + 200, 'AVB angehängt');
 ok(/eckigen Klammern/.test(await a.locator('body').innerText()), 'Hinweis: ans Projekt anpassen');
 // Kontextmenü im Feld
 await vb.locator('textarea').click({ button: 'right' });
-await a.getByRole('menuitem', { name: 'Vorbemerkung aus den Baudaten …' }).click();
-await a.getByRole('listbox', { name: 'Vorbemerkung aus den Baudaten' }).getByRole('option', { name: /^000 / }).click(); await a.waitForTimeout(500);
+await a.getByRole('menuitem', { name: 'Vorbemerkung aus den Katalogen …' }).click();
+await a.getByRole('listbox', { name: 'Vorbemerkung aus den Katalogen' }).getByRole('option', { name: /^000 / }).click(); await a.waitForTimeout(500);
 ok((await vb.locator('textarea').inputValue()).includes('Baustelleneinrichtung'), 'Kontextmenü: 000 Baustelleneinrichtung angehängt');
 await a.keyboard.press('Control+z'); await a.waitForTimeout(300); await a.keyboard.press('Control+z'); await a.waitForTimeout(500);
 ok((await vb.locator('textarea').inputValue()) === vorher, 'Rückgängig: wie vorher');

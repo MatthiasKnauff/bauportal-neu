@@ -1,4 +1,4 @@
-// Kataloge einlesen (wie bisher in den Baudaten „Import“): eine GAEB-Datei (X81–X86, z. B. ein sirAdos-Export), ein LV der
+// Kataloge einlesen (wie bisher in den Katalogen „Import“): eine GAEB-Datei (X81–X86, z. B. ein sirAdos-Export), ein LV der
 // Ausschreibung oder eine sirAdos-Katalogdatei (*.ava) wird ein eigener Katalog des Büros – je Katalog ein Name, darunter
 // Leistungsbereich (oberster Titel) und Gruppe (die Titel darunter). Die Einträge liegen wie die Positionsdatenbank nur am Server
 // (Nachschlag „importposition“) und gehen über die Kopierquelle ins LV. Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.

@@ -1,4 +1,4 @@
-// Karte einer Position in den Baudaten (Positionsdatenbank und eigene Positionen): darunter die eigenen Preise wie bisher –
+// Karte einer Position in den Katalogen (Positionsdatenbank und eigene Positionen): darunter die eigenen Preise wie bisher –
 // Aufträge und Median der Angebote aus den Vergaben, von Hand notierte – und „In eigene Positionen übernehmen“.
 // Rechnung in module/kataloge/erfahrung.ts; notiert wird über die normale Karte des Preises (Baustein Detailkarte im Fenster).
 import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
@@ -31,7 +31,7 @@ export function alsEigenePosition(z: Zeile): void {
 }
 
 /** Eigene Preise einer Position (Nr.); `katalog`: die Position kommt aus der Positionsdatenbank (dann „übernehmen“);
- *  `ohneHeute`: den Preis heute zeigt schon die Karte darüber (Baudaten). */
+ *  `ohneHeute`: den Preis heute zeigt schon die Karte darüber (Kataloge). */
 export function EigenePreise(p: { zeile: Zeile; katalog?: boolean; ohneHeute?: boolean }): JSX.Element {
   const code = () => String(p.zeile.werte.kennung ?? p.zeile.werte.code ?? '').trim();   // eingelesene: „Katalog:Nr.“
   const u = () => umrechnungFuer(p.zeile.werte.preisstand);
@@ -50,7 +50,7 @@ export function EigenePreise(p: { zeile: Zeile; katalog?: boolean; ohneHeute?: b
         </fieldset>
       </Show>
       <fieldset class="eigene-preise"><legend>Eigene Preise (letzte {JAHRE} Jahre)</legend>
-        <Show when={liste().length} fallback={<p class="still-text">Noch keine – Preise aus beauftragten Angeboten kommen von selbst dazu, sobald die Position aus den Baudaten ins LV übernommen wurde.</p>}>
+        <Show when={liste().length} fallback={<p class="still-text">Noch keine – Preise aus beauftragten Angeboten kommen von selbst dazu, sobald die Position aus den Katalogen ins LV übernommen wurde.</p>}>
           <p>Median {euro(eigenerMedian(liste()) ?? median(liste().map((e) => e.ep)))} aus {liste().length} {liste().length === 1 ? 'Preis' : 'Preisen'}</p>
           <table ref={spaltenZiehbar('eigenepreise')} class="eigene-preise-tabelle">
             <tbody><For each={liste()}>{(e) => (

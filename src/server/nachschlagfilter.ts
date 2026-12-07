@@ -6,7 +6,7 @@ const muster = (t: string) => `%${t.replace(/[\\%_]/g, (x) => `\\${x}`)}%`;
 
 /** SQL-Bedingung (ohne „and“ davor) oder '' ohne Filter. werte: die Parameter der Abfrage, an die angehängt wird. */
 export function filterSql(b: Bedingung, felder: Set<string>, werte: unknown[], spalte = 'werte',
-  /** abgeleitete Felder, die nicht in den Werten stehen (z. B. „bau“ der Baudaten): SQL-Ausdruck statt werte->>feld */
+  /** abgeleitete Felder, die nicht in den Werten stehen (z. B. „bau“ der Kataloge): SQL-Ausdruck statt werte->>feld */
   eigen?: (feld: string) => string | undefined): string {
   const teile: { sql: string; op: 'und' | 'oder' }[] = [];
   b.gruppen.slice(0, 20).forEach((g, i) => {

@@ -14,14 +14,14 @@ await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click();
 const zeilen = a.locator('.lvt-lv.offen ~ .lvt-zeilen .lvt-zeile[data-id], .lvt-zeilen .lvt-zeile[data-id]');
 const vorher = await a.locator('.lvt-zeile[data-id]').count();
 await a.locator('.lvt-zeile', { hasText: 'Wände streichen' }).first().click(); await a.waitForTimeout(200);
-await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Baudaten' }).click();
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Kataloge' }).click();
 const kq = a.locator('.kopierquelle'); await kq.waitFor();
 ok(/dieses Projekt/.test(await kq.locator('.auswahlliste-knopf').first().innerText()), 'Quelle: dieses Projekt vorgewählt');
 await kq.locator('.auswahlliste-knopf').nth(1).click(); await a.getByRole('option', { name: /Malerarbeiten/ }).first().click(); await a.waitForTimeout(300);
 const n = await kq.locator('.kq-zeile').count();
 ok(n > 1, `Zeilen des anderen LV: ${n}`);
 await kq.locator('.kq-zeile:not(.titel)').nth(2).locator('input').check();
-const gew = Number((/(\d+) Position/.exec(await kq.locator('.kq-fuss').innerText()) ?? [])[1]);
+const gew = Number((/(\d+) Position/.exec(await kq.locator('.kq-hinweis').innerText()) ?? [])[1]);
 ok(gew === 1, `eine Position gewählt: ${gew}`);
 await kq.getByRole('button', { name: '← Übernehmen' }).click(); await a.waitForTimeout(600);
 const nachher = await a.locator('.lvt-zeile[data-id]').count();
@@ -44,7 +44,7 @@ await a.keyboard.press('Control+z'); await a.waitForTimeout(400);
   await a.mouse.up(); await a.waitForTimeout(500); }
 { const t = await a.locator('.lvt-zeile[data-id]').allInnerTexts(), i = t.findIndex((x) => /Decken streichen/.test(x));
   ok(t.length === vorher + 1 && /Wände streichen/.test(t[i + 1] ?? ''), 'gezogen: unter „Decken streichen“ eingefügt'); }
-// ein Katalog als Baum (wie bisher in den Baudaten)
+// ein Katalog als Baum (wie bisher in den Katalogen)
 await kq.locator('.auswahlliste-knopf').first().click(); await a.getByRole('option', { name: /Eigene Positionen/ }).click();
 ok(await kq.getByRole('searchbox').count() === 1 && await kq.locator('.katalogbaum').count() === 1 && /Gliederung/.test(await kq.locator('.kb-kopf').first().innerText()), 'Katalog als Baum (wie bisher): Gliederung, Suchfeld');
 ok(JSON.stringify(await kq.getByRole('radiogroup', { name: 'Neubau oder Altbau' }).getByRole('radio').allInnerTexts()) === '["Alle","Neubau","Altbau"]', 'Alle · Neubau · Altbau');
@@ -53,18 +53,25 @@ ok(JSON.stringify(await kq.getByRole('radiogroup', { name: 'Neubau oder Altbau' 
     const pfeil = await gw.first().locator('.klappe').boundingBox(), haken = await kq.locator('.kb-pos input').first().boundingBox();
     ok(haken.x > pfeil.x + pfeil.width / 2, `Positionen eingerückt hinter die Pfeilspitze (${Math.round(pfeil.x)} → ${Math.round(haken.x)})`);
     await kq.locator('.kb-pos input').first().check();
-    ok(/1 Position/.test(await kq.locator('.kq-fuss').innerText()), 'angehakt: 1 Position gewählt'); } }
+    ok(/1 Position/.test(await kq.locator('.kq-hinweis').innerText()), 'angehakt: 1 Position gewählt');
+    // wie bisher (07.12.2026): Klick wählt nur diese, Strg+Klick dazu, Doppelklick zeigt die Karte der Position
+    const pos = kq.locator('.kb-pos[data-qid]');
+    if (await pos.count() >= 2) {
+      await pos.nth(1).locator('.kb-text').click(); ok(/1 Position/.test(await kq.locator('.kq-hinweis').innerText()) && await pos.nth(1).evaluate((x) => x.classList.contains('an')), 'Klick wählt nur diese');
+      await pos.nth(0).locator('.kb-text').click({ modifiers: ['Control'] }); ok(/2 Positionen/.test(await kq.locator('.kq-hinweis').innerText()), 'Strg+Klick wählt dazu'); }
+    await pos.first().locator('.kb-text').dblclick(); const dk = a.getByRole('dialog').last(); await dk.waitFor();
+    ok(await dk.locator('.pos-karte').count() === 1, 'Doppelklick: Karte der Position im Fenster');
+    await dk.getByRole('button', { name: 'Schließen' }).click(); await a.waitForTimeout(200); } }
 await a.locator('.platz-rechts').getByRole('tab', { name: 'Details' }).click(); ok(await kq.count() === 0, 'Reiter „Details“ zeigt wieder die Zeile');
 await a.screenshot({ path: '/tmp/pruef/kopierquelle.png' });
-// Reiter rechts wie bisher: Details · Baudaten · Bauteile · Planung; Kontextmenü „Aus dem Gebäudemodell …“ öffnet „Bauteile“
+// Reiter rechts wie bisher: Details · Kataloge · Bauteile (ohne Planung, 07.12.2026); Kontextmenü „Aus dem Gebäudemodell …“ öffnet „Bauteile“
 { const r = a.locator('.platz-rechts');
-  ok(JSON.stringify(await r.getByRole('tab').allInnerTexts()) === JSON.stringify(['Details', 'Baudaten', 'Bauteile', 'Planung']), 'Reiter rechts: ' + (await r.getByRole('tab').allInnerTexts()).join(' · '));
+  ok(JSON.stringify(await r.getByRole('tab').allInnerTexts()) === JSON.stringify(['Details', 'Kataloge', 'Bauteile']), 'Reiter rechts: ' + (await r.getByRole('tab').allInnerTexts()).join(' · '));
   await a.locator('.lvt-zeilen .lvt-zeile.titel[data-id]').first().click({ button: 'right' }); await a.waitForTimeout(200);
   const m = a.getByRole('menuitem', { name: 'Aus dem Gebäudemodell …' });
   if (await m.count()) { await m.click(); await a.waitForTimeout(300); ok(await r.getByRole('tab', { name: 'Bauteile' }).getAttribute('aria-selected') === 'true' && await r.getByRole('button', { name: '← Übernehmen' }).count() === 1, 'Kontextmenü „Aus dem Gebäudemodell …“ öffnet den Reiter „Bauteile“'); }
   else { const unter = a.getByRole('menuitem', { name: /Neu/ }); await unter.first().hover(); await a.waitForTimeout(200); ok(false, 'Kontextmenü: ' + (await a.locator('.kontextmenue').innerText()).replace(/\s+/g, ' ')); }
   await a.keyboard.press('Escape');
-  await r.getByRole('tab', { name: 'Planung' }).click(); await a.waitForTimeout(400);
-  ok(await r.locator('.pa [data-pa-sec="gebaeude"]').count() === 1, 'Reiter „Planung“: der Planungsassistent'); }
+  }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

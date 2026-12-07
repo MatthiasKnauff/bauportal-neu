@@ -1,4 +1,4 @@
-// Baudaten → Kataloge einlesen (wie bisher „Import“): GAEB-Datei (X81–X86), sirAdos-Katalogdatei (*.ava) oder ein LV der
+// Kataloge → Einlesen (wie bisher „Import“): GAEB-Datei (X81–X86), sirAdos-Katalogdatei (*.ava) oder ein LV der
 // Ausschreibung als Katalog des Büros. Gelesen wird am Server (server/baudatenimport.ts); gleicher Name ersetzt den Katalog.
 import { Show, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
@@ -36,7 +36,7 @@ function Einlesen(p: { katalog?: Zeile }) {
       const f = datei();
       const r = await ruf<{ anzahl: number; ersetzt: boolean }>('/api/baudaten/import', { name: name(), art: art(), lv: art() === 'lv' ? lv() : undefined,
         inhalt: art() !== 'lv' && f ? await base64(f) : undefined, dateiname: f?.name, preisstand: stand() || undefined, lizenz: lizenz() || undefined });
-      hinweis(`${r.anzahl.toLocaleString('de-DE')} Positionen in „${name()}“ eingelesen${r.ersetzt ? ' – der bisherige Stand ist ersetzt' : ''}. Zu finden unter Baudaten → Eingelesene Kataloge und in der Kopierquelle.`);
+      hinweis(`${r.anzahl.toLocaleString('de-DE')} Positionen in „${name()}“ eingelesen${r.ersetzt ? ' – der bisherige Stand ist ersetzt' : ''}. Zu finden unter Kataloge → Eingelesene Kataloge und in der Kopierquelle.`);
       setEinlesenOffen(null);
     } catch (e) { fehlerMelden(e); } finally { setLaeuft(false); }
   };

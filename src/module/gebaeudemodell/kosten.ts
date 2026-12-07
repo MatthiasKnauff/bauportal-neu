@@ -57,7 +57,7 @@ export function kostenrahmen(g: Werte, bgf: number, kennwerte: Kennwert[], reihe
   const annahmen: string[] = [];
   const nr = nhkNummer(g, annahmen);
   const kennwert = nr ? kennwerte.find((k) => k.nummer === nr) : undefined;
-  if (!kennwert) return { fehlt: 'Für diese Gebäudeart gibt es noch keinen Kennwert (Baudaten → Gebäudekennwerte).' };
+  if (!kennwert) return { fehlt: 'Für diese Gebäudeart gibt es noch keinen Kennwert (Kataloge → Gebäudekennwerte).' };
   const s3 = kennwert.stufen[2], s4 = kennwert.stufen[3];
   if (s3 == null || s4 == null) return { fehlt: 'Der Kennwert hat keine Werte für die Stufen 3 und 4.' };
   const ix = index(reihe, kennwert.kostenstand);

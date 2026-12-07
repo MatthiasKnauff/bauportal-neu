@@ -1,5 +1,5 @@
-// Korb (wie im bisherigen Bauportal): in den Baudaten Positionen sammeln – je Person, auf allen Geräten gleich (Objekt korb_position,
-// jede Änderung ein Befehl mit Rückgängig). In der Ausschreibung steht er in der Kopierquelle als „Baudaten-Korb“; nach dem Übernehmen
+// Korb (wie im bisherigen Bauportal): in den Katalogen Positionen sammeln – je Person, auf allen Geräten gleich (Objekt korb_position,
+// jede Änderung ein Befehl mit Rückgängig). In der Ausschreibung steht er in der Kopierquelle als „Katalog-Korb“; nach dem Übernehmen
 // fragt sie, ob er geleert werden soll. Hier: Knopf an der Karte, Kontextmenü der Liste, Reiter „Korb“ rechts.
 import { For, Show, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
@@ -15,7 +15,7 @@ import { darf } from './unterbau/api';
 import type { KartenReiter } from './baukasten/kartenrahmen';
 import { jsonAus } from '../kern/werttext';
 
-/** Kataloge, aus denen gesammelt wird (Nachschlagen der Baudaten). */
+/** Kataloge, aus denen gesammelt wird (Nachschlagen der Kataloge). */
 export const KORB_QUELLEN = ['position', 'importposition', 'katalogposition'] as const;
 
 /** Meine Positionen im Korb, in der Reihenfolge, in der sie dazukamen. */
@@ -43,20 +43,20 @@ export const korbLeeren = () => ausKorb(korb().map((x) => x.id), 'Korb geleert')
 /** Stellschraube „nurKnopf“: nur der Knopf, ohne eigene Zeile – für eine Knopfreihe (z. B. die Karte einer Position). */
 export function KorbKnopf(p: { quelle: string; zeile: Zeile; nurKnopf?: boolean }): JSX.Element {
   const e = () => eintrag(p.quelle, p.zeile.id);
-  const knopf = <button type="button" class="knopf klein" classList={{ haupt: !!e() }} title={e() ? 'Aus dem Korb nehmen' : 'Sammeln – in der Ausschreibung unter Kopierquelle „Baudaten-Korb“'}
+  const knopf = <button type="button" class="knopf klein" classList={{ haupt: !!e() }} title={e() ? 'Aus dem Korb nehmen' : 'Sammeln – in der Ausschreibung unter Kopierquelle „Katalog-Korb“'}
     onClick={() => (e() ? ausKorb([e()!.id]) : inKorb(p.quelle, [p.zeile]))}>{e() ? '✓ Im Korb' : '＋ In den Korb'}</button>;
   return p.nurKnopf ? knopf : <div class="reihe korb-knopf">{knopf}</div>;
 }
 
-// was gerade per Drag & Drop aus einer Liste der Baudaten kommt
+// was gerade per Drag & Drop aus einer Liste der Kataloge kommt
 let zug: { quelle: string; zeilen: Zeile[] } | null = null;
 
-/** Reiter „Korb“ rechts in den Baudaten (wie bisher): was gesammelt ist, einzeln herausnehmen oder leeren. */
+/** Reiter „Korb“ rechts in den Katalogen (wie bisher): was gesammelt ist, einzeln herausnehmen oder leeren. */
 export function KorbListe(): JSX.Element {
   const [ziel, setZiel] = createSignal(false);
   return <div class="korb-liste" classList={{ ziel: ziel() }} onDragOver={(e) => { if (zug) { e.preventDefault(); setZiel(true); } }} onDragLeave={() => setZiel(false)}
     onDrop={(e) => { e.preventDefault(); setZiel(false); if (zug) inKorb(zug.quelle, zug.zeilen); zug = null; }}>
-    <p class="still-text klein-text">{korb().length} {korb().length === 1 ? 'Position' : 'Positionen'} – in der Ausschreibung unter Kopierquelle „Baudaten-Korb“ übernehmen.</p>
+    <p class="still-text klein-text">{korb().length} {korb().length === 1 ? 'Position' : 'Positionen'} – in der Ausschreibung unter Kopierquelle „Katalog-Korb“ übernehmen.</p>
     <Show when={korb().length} fallback={<p class="still-text">Der Korb ist leer. Positionen mit „＋ In den Korb“ an der Karte, über die rechte Maustaste, mehrere mit Haken oder per Drag & Drop hierher sammeln.</p>}>
       <ul role="list" aria-label="Positionen im Korb">
         <For each={korb()}>{(x) => <li class="korb-zeile">
@@ -89,14 +89,14 @@ export function korbStellschrauben(quelle: string): { zeilenMenue: (z: Zeile) =>
   };
 }
 
-/** ＋ Eigene Position (wie bisher oben in den Baudaten): legt sie an und öffnet ihre Karte – Kurztext und alles Weitere dort. */
+/** ＋ Eigene Position (wie bisher oben in den Katalogen): legt sie an und öffnet ihre Karte – Kurztext und alles Weitere dort. */
 function eigeneNeu(): void {
   const id = neueKennung();
   ausfuehrenMehrere([{ objekt: 'eigene_position', art: 'anlegen', objektId: id, werte: { kurz: 'Neue eigene Position' } }], 'Eigene Position anlegen');
   karteOeffnen({ objekt: 'eigene_position', id, titel: 'Eigene Position' });
 }
 
-/** Oben in den Baudaten (wie bisher): ＋ Eigene Position und der Korb mit Anzahl (zeigt rechts den Reiter „Korb“). */
+/** Oben in den Katalogen (wie bisher): ＋ Eigene Position und der Korb mit Anzahl (zeigt rechts den Reiter „Korb“). */
 export function baudatenKnoepfe(_quelle: string): Knopf[] {
   return [
     ...(darf('eigene_position', 'schreiben') ? [{ titel: 'Eigene Position', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => eigeneNeu() }] : []),

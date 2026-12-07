@@ -1,4 +1,4 @@
-// Baudaten: Bauteil-Baukasten über den Katalog-Kanal, im Gebäudemodell ein Aufbau aus einer Vorlage mit Preis aus den Positionen
+// Kataloge: Bauteil-Baukasten über den Katalog-Kanal, im Gebäudemodell ein Aufbau aus einer Vorlage mit Preis aus den Positionen
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
 const zu = async (s, n) => { await s.locator('.kopf .marke').click(); await s.locator('.kachel').filter({ has: s.locator('strong', { hasText: new RegExp('^' + n + '$') }) }).click(); };
@@ -18,9 +18,9 @@ for (const titel of ['Positionsdatenbank', 'Bauteil-Baukasten']) {
   await d.getByRole('button', { name: 'Übernehmen' }).click();
   await d.waitFor({ state: 'detached', timeout: 120000 });
 }
-await zu(a, 'Baudaten'); await a.getByRole('tab', { name: 'Bauteil-Baukasten', exact: true }).click();
+await zu(a, 'Kataloge'); await a.getByRole('tab', { name: 'Bauteil-Baukasten', exact: true }).click();
 await a.getByText(/489 Bauteilvorlagen/).waitFor({ timeout: 20000 });
-ok(true, 'Baudaten → Bauteil-Baukasten: 489 Vorlagen');
+ok(true, 'Kataloge → Bauteil-Baukasten: 489 Vorlagen');
 await a.locator('tbody tr:not([aria-hidden])').first().click();
 await a.locator('.karte').getByText(/Schichten zur Auswahl/).first().waitFor();
 ok(true, 'Karte zeigt die Schichten mit ihren Optionen');
@@ -61,7 +61,7 @@ ok(/Aus dem Baukasten \(Vorlage 331\.02\)/.test(await a.locator('.bk-preis').inn
 ok(/Kosten ≈ [\d.]+ € netto/.test(await a.locator('.bk-preis').innerText()), 'Kosten aus Preis × Menge der Bauteile');
 await a.screenshot({ path: '/tmp/pruef/baukasten.png' });
 // Allplan: Kundenkataloge aus dem Baukasten herunterladen; ein Plan mit Code am Material bekommt genau diesen Aufbau
-await zu(a, 'Baudaten'); await a.getByRole('tab', { name: 'Bauteil-Baukasten', exact: true }).click();
+await zu(a, 'Kataloge'); await a.getByRole('tab', { name: 'Bauteil-Baukasten', exact: true }).click();
 { const [dl] = await Promise.all([a.waitForEvent('download'), a.getByRole('button', { name: 'Allplan-Katalog' }).click()]);
   const pfad = await dl.path(); const { execFileSync } = await import('node:child_process');
   const liste = execFileSync('python3', ['-c', 'import sys,zipfile;z=zipfile.ZipFile(sys.argv[1]);n=z.namelist();print(len(n));print(z.read("kukat1/k33102.kat").decode("cp1252").splitlines()[3])', pfad], { encoding: 'utf8' }).trim().split('\n');
@@ -109,7 +109,7 @@ await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name
   const neu = (o.lv ?? []).filter((x) => !x.geloescht).length - lvVor, pos = (o.lv_position ?? []).filter((x) => !x.geloescht && String(x.werte.quelle ?? '').startsWith('modell|') && x.werte.art === 'normal');
   ok(neu === n && pos.length >= n, `${neu} LVs angelegt, ${pos.length} Positionen aus dem Modell`);
   ok(new Set(pos.map((x) => x.werte.lv)).size === n, 'jede Position in genau einem LV ihres Leistungsbereichs'); }
-// ↩ ins Gebäudemodell (Wunsch 05.12.2026): im LV eine andere Baudaten-Position eingesetzt – der Pfeil gibt sie an die Schicht zurück
+// ↩ ins Gebäudemodell (Wunsch 05.12.2026): im LV eine andere Katalog-Position eingesetzt – der Pfeil gibt sie an die Schicht zurück
 { let o = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte;
   const offen = await a.locator('.lvt-zeile[data-id]:not(.titel)').first().getAttribute('data-id');
   const pz = o.lv_position.find((x) => x.id === offen), teile = String(pz.werte.quelle).split('|'), alt = teile[teile.length - 2];

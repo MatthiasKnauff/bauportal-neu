@@ -1,6 +1,6 @@
-// Eigene Preise einer Position (wie bisher in den Baudaten „Eigene Preise“): aus den Vergaben des Büros – der Auftragspreis der
+// Eigene Preise einer Position (wie bisher in den Katalogen „Eigene Preise“): aus den Vergaben des Büros – der Auftragspreis der
 // beauftragten Bieter:in und der Median aller gewerteten Angebote (ab zwei) – und von Hand notierte Preise. Die Vergabepreise
-// werden nicht abgelegt, sondern aus den LVs gerechnet: Positionen mit „katalog“ (Nr. aus den Baudaten), Angebotspreise mit Nachlass.
+// werden nicht abgelegt, sondern aus den LVs gerechnet: Positionen mit „katalog“ (Nr. aus den Katalogen), Angebotspreise mit Nachlass.
 // Es zählen die letzten 5 Jahre; Preise außerhalb von 0,3- bis 3-fach des Katalogpreises gelten als Ausreißer (wie bisher).
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 import type { Werte } from '../../kern/modell';

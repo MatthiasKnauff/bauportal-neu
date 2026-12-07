@@ -2018,25 +2018,27 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .nummerieren-beispiel .oz { font-family: var(--schrift-mono); font-size: calc(20 * var(--px)); letter-spacing: 0.02em; }
 .nummerieren-beispiel .oz-titel { color: var(--text-still); }
 .nummerieren-beispiel .oz-pos { font-weight: 700; }
-/* Reiter „Baudaten“ und „Bauteile“ rechts im LV: oben die Wahl, die Liste rollt, unten „← Übernehmen“ */
+/* Reiter „Kataloge“ und „Bauteile“ rechts im LV: oben die Wahl, die Liste rollt, unten „← Übernehmen“ */
 .lv-quelle { display: flex; flex-direction: column; min-height: 0; height: 100%; }
 .lv-quelle > .modell-lv { flex: 1; min-height: 0; overflow: auto; }
 .kq-kopf { display: flex; flex-direction: column; gap: calc(6 * var(--px)); padding-bottom: calc(8 * var(--px)); border-bottom: 1px solid var(--rand); }
 .kq-suche { width: 100%; }
 .kq-optionen { display: flex; gap: calc(14 * var(--px)); font-size: calc(13 * var(--px)); color: var(--text-still); }
 .kq-optionen label { display: inline-flex; gap: calc(5 * var(--px)); align-items: center; }
-/* Baudaten im LV als Katalogbaum (wie bisher, 07.12.2026): Gewerke mit Pfeil, Positionen eingerückt hinter der Pfeilspitze */
+/* wie bisher (07.12.2026): Hinweis zum Wählen und „← Übernehmen“ in der Zeile der Optionen */
+.kq-optionen { align-items: center; } .kq-hinweis { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+/* Kataloge im LV als Katalogbaum (wie bisher, 07.12.2026): Gewerke mit Pfeil, Positionen eingerückt hinter der Pfeilspitze */
 .katalogbaum { display: flex; flex-direction: column; gap: calc(6 * var(--px)); min-height: 0; flex: 1; }
 .kb-kopf { display: flex; gap: calc(8 * var(--px)); align-items: center; flex-wrap: wrap; } .kb-kopf .kq-suche { flex: 1 1 calc(200 * var(--px)); }
 .kb-oft { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); align-items: center; }
 .kb-liste { flex: 1; min-height: 0; overflow: auto; border-top: 1px solid var(--rand); }
 .kb-bereich { font-size: calc(11 * var(--px)); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-still); padding: calc(8 * var(--px)) calc(6 * var(--px)) calc(2 * var(--px)); }
-.kb-gewerk { display: flex; align-items: center; gap: calc(6 * var(--px)); padding: calc(6 * var(--px)) calc(6 * var(--px)); border-bottom: 1px solid var(--rand); cursor: pointer; background: var(--still-hell); }
+.kb-gewerk { display: flex; align-items: center; gap: calc(6 * var(--px)); padding: calc(6 * var(--px)) calc(6 * var(--px)) calc(6 * var(--px)) calc(1 * var(--px)); border-bottom: 1px solid var(--rand); cursor: pointer; background: var(--still-hell); }
 .kb-gewerk:hover { background: var(--akzent-hell); } .kb-gewerk .kb-text { flex: 1; min-width: 0; }
 .kb-zahl { color: var(--text-still); font-variant-numeric: tabular-nums; font-size: calc(12 * var(--px)); }
-/* Positionen: eingerückt hinter die Pfeilspitze des Gewerks (Pfeil 18 px + Abstand) */
+/* Positionen: der Haken deutlich rechts der Pfeile des Baums (Wunsch 07.12.2026: Baum weiter links, Positionen weiter rechts) */
 .kb-pos { display: grid; grid-template-columns: auto minmax(calc(70 * var(--px)), auto) minmax(0, 1fr) calc(40 * var(--px)) calc(70 * var(--px)); gap: calc(6 * var(--px)); align-items: start;
-  padding: calc(5 * var(--px)) calc(6 * var(--px)) calc(5 * var(--px)) calc(6px + var(--tiefe, 0) * 24 * var(--px)); border-bottom: 1px solid var(--rand); cursor: pointer; font-size: calc(13 * var(--px)); }
+  padding: calc(5 * var(--px)) calc(6 * var(--px)) calc(5 * var(--px)) calc(var(--tiefe, 0) * 32 * var(--px) + 4 * var(--px)); border-bottom: 1px solid var(--rand); cursor: pointer; font-size: calc(13 * var(--px)); }
 .kb-pos:hover { background: var(--still-hell); } .kb-pos.an { background: var(--akzent-hell); }
 .kb-oz { color: var(--text-still); font-variant-numeric: tabular-nums; } .kb-text { display: flex; flex-direction: column; min-width: 0; } .kb-text small { color: var(--text-still); }
 .kb-eh { color: var(--text-still); } .kb-ep { text-align: right; font-variant-numeric: tabular-nums; } .kb-mehr { margin: calc(6 * var(--px)) 0 calc(6 * var(--px)) calc(30 * var(--px)); }
@@ -2045,7 +2047,11 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .kq-zeile:hover { background: var(--still-hell); } .kq-zeile.an { background: var(--akzent-hell); }
 .kq-zeile.titel { font-weight: 600; }
 .kq-oz { flex: none; color: var(--text-still); font-variant-numeric: tabular-nums; }
-.kq-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kq-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.kq-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Langtext wie bisher zwei Zeilen; Doppelklick zeigt ihn ganz */
+.kq-text > small { color: var(--text-still); font-weight: 400; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
+.kq-text > small.voll { display: block; }
 .kq-menge, .kq-ep { flex: none; color: var(--text-still); font-variant-numeric: tabular-nums; text-align: right; }
 .kq-ep { min-width: calc(64 * var(--px)); }
 .kq-fuss { display: flex; align-items: center; justify-content: space-between; gap: calc(8 * var(--px)); padding-top: calc(8 * var(--px)); border-top: 1px solid var(--rand); }
@@ -2472,7 +2478,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .bk-schichten { display: grid; gap: calc(6 * var(--px)); }
 .bk-schicht { display: grid; grid-template-columns: calc(170 * var(--px)) 1fr; gap: calc(8 * var(--px)); align-items: center; }
 .bk-preis { font-variant-numeric: tabular-nums; }
-/* Baudaten: eigene Preise in der Karte einer Position */
+/* Kataloge: eigene Preise in der Karte einer Position */
 .eigene-preise-tabelle { width: 100%; border-collapse: collapse; font-size: calc(13 * var(--px)); }
 .eigene-preise-tabelle td { padding: calc(3 * var(--px)) calc(4 * var(--px)); border-bottom: 1px solid var(--rand); }
 .eigene-preise-tabelle td.zahl { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -2629,7 +2635,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .ws-klein { font-size: 10px; fill: var(--text-still); }
 .neues-lv-gliederung { display: grid; gap: calc(6 * var(--px)); margin-top: calc(10 * var(--px)); }
 .neues-lv-kgs { display: flex; flex-wrap: wrap; gap: calc(4 * var(--px)) calc(16 * var(--px)); }
-/* Korb der Baudaten (wie bisher): gesammelte Positionen – Zeile in der Liste gekennzeichnet, Reiter „Korb“ rechts */
+/* Korb der Kataloge (wie bisher): gesammelte Positionen – Zeile in der Liste gekennzeichnet, Reiter „Korb“ rechts */
 tr.im-korb > td:first-child { box-shadow: inset calc(3 * var(--px)) 0 0 var(--akzent); }
 .korb-knopf { margin-bottom: calc(8 * var(--px)); }
 .korb-liste ul { list-style: none; margin: calc(6 * var(--px)) 0; padding: 0; }
@@ -2637,7 +2643,7 @@ tr.im-korb > td:first-child { box-shadow: inset calc(3 * var(--px)) 0 0 var(--ak
 .korb-nr { color: var(--text-still); font-variant-numeric: tabular-nums; }
 .korb-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .korb-eh { color: var(--text-still); }
-/* Baudaten links unter den Katalogen (wie bisher „Preise“) */
+/* Kataloge links unter den Katalogen (wie bisher „Preise“) */
 .preise-links { padding: calc(10 * var(--px)) calc(12 * var(--px)); }
 .preise-links h3 { margin: 0 0 calc(4 * var(--px)); font-size: calc(14 * var(--px)); }
 .preise-links p { margin: 0; line-height: 1.45; }
@@ -2651,7 +2657,7 @@ tr.im-korb > td:first-child { box-shadow: inset calc(3 * var(--px)) 0 0 var(--ak
 .dd-gruppe { display: flex; flex-direction: column; gap: calc(2 * var(--px)); padding: calc(8 * var(--px)) calc(10 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); margin-bottom: calc(8 * var(--px)); }
 .dd-datei { text-align: left; overflow-wrap: anywhere; }
 .dd-zeile { display: flex; gap: calc(10 * var(--px)); align-items: center; justify-content: space-between; padding: calc(4 * var(--px)) 0; border-bottom: 1px solid var(--rand); }
-/* ★ Favorit in der Liste der Baudaten (Klick schaltet) */
+/* ★ Favorit in der Liste der Kataloge (Klick schaltet) */
 .fav-stern { border: 0; background: none; padding: 0; font-size: calc(15 * var(--px)); line-height: 1; color: var(--text-still); cursor: pointer; }
 .fav-stern.an { color: #d4a017; }
 .fav-stern:disabled { cursor: default; }
@@ -2964,7 +2970,7 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .gr-flaeche.weg path { fill: color-mix(in srgb, #8a8780 10%, transparent); stroke: #8a8780; }
 .gr-flaeche.an path { stroke: #7b4fd6; stroke-width: .07; }
 .gr-flaeche text { fill: #8a6a12; pointer-events: none; } .gr-flaeche.weg text { fill: var(--text-still); }
-/* Position in den Baudaten (wie bisher): Katalog-Marke, Titel, Preiskacheln tief · mittel · hoch, Langtext, Kalkulation */
+/* Position in den Katalogen (wie bisher): Katalog-Marke, Titel, Preiskacheln tief · mittel · hoch, Langtext, Kalkulation */
 .pos-karte { display: flex; flex-direction: column; gap: calc(6 * var(--px)); }
 .pos-marke { display: inline-block; font-size: .85em; border: 1px solid var(--rand); border-radius: calc(999 * var(--px)); padding: 0 calc(7 * var(--px)); margin-right: calc(5 * var(--px)); }
 .pos-preise { display: flex; gap: calc(8 * var(--px)); margin: calc(4 * var(--px)) 0; }
@@ -3001,10 +3007,10 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .gk-hoehe { stroke: hsl(220 40% 35%); stroke-width: 0.8; fill-opacity: .75; }
 .gk-hoehe-text { font-size: calc(11 * var(--px)); text-anchor: middle; dominant-baseline: middle; fill: var(--text); paint-order: stroke; stroke: #fff; stroke-width: 3px; }
 .gk-hoehen-schalter { display: flex; gap: calc(6 * var(--px)); align-items: center; font-size: calc(13 * var(--px)); margin: calc(4 * var(--px)) 0 calc(8 * var(--px)); }
-/* Nachschlagen (Baudaten): „zuletzt gesucht“ unter dem Suchfeld, Suchwörter markiert */
+/* Nachschlagen (Kataloge): „zuletzt gesucht“ unter dem Suchfeld, Suchwörter markiert */
 .filter-vorschlaege li.filter-vorschlaege-kopf { font-size: calc(11 * var(--px)); color: var(--text-still); text-transform: uppercase; letter-spacing: .04em; pointer-events: none; }
 .filter-vorschlaege li.filter-vorschlaege-kopf:hover { background: none; }
-/* Suchwörter markiert – überall gleich (Bautagebuch-Suche, Baudaten) */
+/* Suchwörter markiert – überall gleich (Bautagebuch-Suche, Kataloge) */
 mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
 .mitte-3d-hinweis { margin: 0 0 calc(6 * var(--px)); }
 
@@ -3113,7 +3119,7 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .fb-pfosten { fill: color-mix(in srgb, var(--akzent) 8%, transparent); cursor: ns-resize; touch-action: none; } .fb-pfosten.senkrecht { cursor: ew-resize; } .fb-pfosten:hover { fill: color-mix(in srgb, var(--akzent) 25%, transparent); }
 .fb-feldkarte { display: flex; flex-direction: column; gap: calc(8 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(10 * var(--px)) * var(--rund)); padding: calc(10 * var(--px)) calc(12 * var(--px)); background: var(--still-hell); }
 .fb-knoepfe, .fb-mass { display: flex; gap: calc(6 * var(--px)); flex-wrap: wrap; align-items: center; } .fb-zahl { width: calc(90 * var(--px)); text-align: right; }
-/* Zubehör der Fenster (06.12.2026): je Element nein/Ausführung, das Fenster „Zubehör der Liste“ mit Baudaten-Suche */
+/* Zubehör der Fenster (06.12.2026): je Element nein/Ausführung, das Fenster „Zubehör der Liste“ mit Katalogsuche */
 .fb-zubehoer { display: flex; flex-direction: column; gap: calc(6 * var(--px)); border-top: 1px solid var(--rand); padding-top: calc(8 * var(--px)); }
 .fb-zubehoer small { color: var(--text-still); font-size: calc(11 * var(--px)); }
 .fb-zub-zeile { display: flex; align-items: center; gap: calc(8 * var(--px)); flex-wrap: wrap; } .fb-zub-zeile > span { flex: 0 0 calc(130 * var(--px)); font-size: calc(13 * var(--px)); }

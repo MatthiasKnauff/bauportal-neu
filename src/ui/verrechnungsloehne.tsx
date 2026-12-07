@@ -1,4 +1,4 @@
-// Verrechnungslöhne des Büros (Entscheidung 05.12.2026, wie bisher „Preise & Faktoren …“ in den Baudaten): je Gewerk der
+// Verrechnungslöhne des Büros (Entscheidung 05.12.2026, wie bisher „Preise & Faktoren …“ in den Katalogen): je Gewerk der
 // Positionsdatenbank der Lohn in €/h. Damit rechnet das Bauportal die Katalogpreise: Zeitansatz × Lohn des Büros + Stoff und Gerät
 // (über Index und Regionalfaktor) – in der Liste, an der Karte, im Korb, im LV und in den Kosten (src/ui/umrechnung.ts). Leer = der Lohn
 // des Katalogs. Gespeichert am Büro (Feld verrechnungsloehne), geändert mit einem Befehl.

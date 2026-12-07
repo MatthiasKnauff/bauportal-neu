@@ -1,4 +1,4 @@
-// Baudaten wie bisher: ★ Favoriten (des Büros, zuerst in der Liste, links „★ Favoriten“), Neubau/Altbau aus den Stichworten und
+// Kataloge wie bisher: ★ Favoriten (des Büros, zuerst in der Liste, links „★ Favoriten“), Neubau/Altbau aus den Stichworten und
 // Sortieren am Spaltenkopf – am Server, weil die Liste seitenweise kommt (02.12.2026). Läuft nach positionen.mjs
 import { chromium } from 'playwright';
 const zu = async (s, n) => { await s.locator('.kopf .marke').click(); await s.locator('.kachel').filter({ has: s.locator('strong', { hasText: new RegExp('^' + n + '$') }) }).click(); };
@@ -7,7 +7,7 @@ const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) proces
 const a = await (await br.newContext({ viewport: { width: 1500, height: 950 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
 await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor();
-await zu(a, 'Baudaten'); await a.getByRole('tab', { name: 'Positionen', exact: true }).click();
+await zu(a, 'Kataloge'); await a.getByRole('tab', { name: 'Positionen', exact: true }).click();
 const zahl = async () => Number((await a.locator('.zaehler').innerText()).split(' ')[0].replace(/\./g, ''));
 await a.waitForFunction(() => /^\d/.test(document.querySelector('.zaehler')?.textContent ?? ''), null, { timeout: 30000 });
 const alle = await zahl();

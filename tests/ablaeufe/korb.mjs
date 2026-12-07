@@ -1,5 +1,5 @@
-// Korb (wie bisher): in den Baudaten Positionen sammeln – an der Karte „＋ In den Korb“, rechte Maustaste, Reiter „Korb“ rechts (✕, leeren);
-// in der Ausschreibung Kopierquelle „Baudaten-Korb“: übernehmen, danach „Korb leeren?“. Läuft nach f2.mjs, ava.mjs und positionen.mjs
+// Korb (wie bisher): in den Katalogen Positionen sammeln – an der Karte „＋ In den Korb“, rechte Maustaste, Reiter „Korb“ rechts (✕, leeren);
+// in der Ausschreibung Kopierquelle „Katalog-Korb“: übernehmen, danach „Korb leeren?“. Läuft nach f2.mjs, ava.mjs und positionen.mjs
 import { chromium } from 'playwright';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
@@ -8,7 +8,7 @@ const zu = async (n) => { await a.locator('.kopf .marke').click(); await a.locat
 const imKorb = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.korb_position?.filter((x) => !x.geloescht) ?? [];
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
-await zu('Baudaten'); await a.getByRole('tab', { name: 'Positionen', exact: true }).click();
+await zu('Kataloge'); await a.getByRole('tab', { name: 'Positionen', exact: true }).click();
 await a.getByRole('searchbox', { name: 'Suchen' }).fill('kalksandstein 17,5'); await a.waitForTimeout(1500);
 const Z = a.locator('tbody tr:not([aria-hidden])');
 // an der Karte
@@ -29,15 +29,15 @@ await rechts.getByRole('tab', { name: 'Korb' }).click();
 ok((await imKorb()).length === 1, '✕ nimmt eine heraus');
 await a.getByRole('button', { name: 'Rückgängig' }).first().click(); await a.waitForTimeout(500);
 ok((await imKorb()).length === 2, 'Rückgängig legt sie zurück');
-// Ausschreibung: Kopierquelle „Baudaten-Korb“
+// Ausschreibung: Kopierquelle „Katalog-Korb“
 await zu('Ausschreibung & Abrechnung'); await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click(); await a.waitForTimeout(300);
 { const r = a.locator('.lvt-lv:not(.offen)', { hasText: 'Maler aus GAEB' }); if (await r.count()) await r.first().click(); await a.waitForTimeout(400); }
 await a.locator('.lvt-zeile', { hasText: 'Wände streichen' }).first().click(); await a.waitForTimeout(200);
 const posZahl = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.lv_position.filter((x) => !x.geloescht).length;
 const vorher = await posZahl();
-await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Baudaten' }).click();
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Kataloge' }).click();
 const kq = a.locator('.kopierquelle'); await kq.waitFor();
-await kq.locator('.auswahlliste-knopf').first().click(); await a.getByRole('option', { name: /Baudaten-Korb \(2\)/ }).click(); await a.waitForTimeout(300);
+await kq.locator('.auswahlliste-knopf').first().click(); await a.getByRole('option', { name: /^Katalog-Korb\D*2/ }).click(); await a.waitForTimeout(300);
 ok(await kq.locator('.kq-zeile').count() === 2, 'Kopierquelle: der Korb mit beiden Positionen');
 await kq.locator('.kq-zeile').first().locator('input').check();
 await kq.getByRole('button', { name: '← Übernehmen' }).click(); await a.waitForTimeout(600);

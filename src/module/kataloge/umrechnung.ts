@@ -1,5 +1,5 @@
-// Preise auf heute und auf die Region umrechnen (wie bisher in den Baudaten „Index“ und „Faktor“): Katalogpreis × Baupreisindex heute ÷
-// Baupreisindex zum Preisstand des Katalogs × Regionalfaktor des Büros. Index: Wohngebäude (Destatis, Basis 2021 = 100) aus den Baudaten.
+// Preise auf heute und auf die Region umrechnen (wie bisher in den Katalogen „Index“ und „Faktor“): Katalogpreis × Baupreisindex heute ÷
+// Baupreisindex zum Preisstand des Katalogs × Regionalfaktor des Büros. Index: Wohngebäude (Destatis, Basis 2021 = 100) aus den Katalogen.
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 import type { Indexwert } from '../gebaeudemodell/kosten';
 

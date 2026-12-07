@@ -104,7 +104,7 @@ function positionsText(liste: E[], gemeinsam: Werte, gruppe: string): string {
 /** Türen → Zeilen fürs LV, je Gruppe: Titel, Systembeschreibung (Hinweistext), Positionen „… gemäß vorangegangener Systembeschreibung“. */
 /** Wie die Liste ins LV geht (Felder der Türliste, Gruppe „Ins LV“): links/rechts getrennt, Textform, Obertitel über den Gruppen. */
 export interface InsLvArt { dinTrennen?: boolean; lang?: boolean; obertitel?: string; zubehoer?: ZubehoerArt[]; gebaeude?: Gebaeudedaten }
-/** gebaeude: Daten des Gebäudes (Traufhöhe) – für die Varianten des Zubehörs aus den Baudaten. */
+/** gebaeude: Daten des Gebäudes (Traufhöhe) – für die Varianten des Zubehörs aus den Katalogen. */
 export const insLvArt = (liste: Werte, gebaeude?: Gebaeudedaten): InsLvArt => ({ dinTrennen: !liste.din_zusammen, lang: liste.lv_text === 'lang', obertitel: String(liste.obertitel ?? '').trim() || undefined, zubehoer: zubehoerDerListe(liste), gebaeude });
 export function tuerenInsLv(tueren: E[], listeId: string, art: InsLvArt | boolean = true): LvZeilePlan[] {
   const { dinTrennen = true, lang = false, obertitel, zubehoer = [], gebaeude = {} } = typeof art === 'boolean' ? { dinTrennen: art } : art;
@@ -142,7 +142,7 @@ export function tuerenInsLv(tueren: E[], listeId: string, art: InsLvArt | boolea
         ...(w.aufbau ? { skizze: alsSvg(aufbauVon(w), inMm(w.b), inMm(w.h), 220, false, `p${abdruck(k)}`) } : {}),
       });
     }
-    // Zubehör je Ausführung (Fensterbänke, Rollläden …): Menge aus den Fenstern, Nummer und Preis aus den Baudaten
+    // Zubehör je Ausführung (Fensterbänke, Rollläden …): Menge aus den Fenstern, Nummer und Preis aus den Katalogen
     if (gruppe === 'Fenster') for (const z of zubehoerPositionen(zubehoer, T, gebaeude)) aus.push({ schluessel: `${listeId}|${gruppe}|zub|${z.k}|${z.j}`, art: 'normal', kurztext: z.kurztext,
       langtext: `Einbauposition: ${z.herkunft.map((id) => t(T.find((x) => x.id === id)!.werte, 'nr') || '?').join(', ')}`, menge: z.menge, einheit: z.einheit, herkunft: z.herkunft,
       ...(z.code ? { katalog: z.code } : {}), ...(z.ep != null ? { ep: z.ep } : {}) });

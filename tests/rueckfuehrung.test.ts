@@ -36,7 +36,7 @@ test('↩ ins Gebäudemodell: nur die eine Schicht, Nummern tauschen, Mengen ble
   const r2 = rueckgabe(p('modell|330|a1|s2|012.0100|m2', { katalog: '012.0300' }), ['b1'], [], bauteile, aufbauten, schichten)!;
   assert.deepEqual(JSON.parse(String(r2.befehle[0]!.werte.teile)), [['012.0300', 1], ['012.0200', 0.5]]);
   assert.equal(r2.befehle[1]!.werte.quelle, 'modell|330|a1|s2|012.0300|m2', 'die Zeile behält ihre Verbindung zum Modell');
-  assert.equal(rueckgabe(p('modell|330|a1|s2|012.0100|m2', { katalog: '012.0100', kurztext: 'anders' }), ['b1'], ['kurztext'], bauteile, aufbauten, schichten), null, 'Text einer Baudaten-Position bleibt im LV');
+  assert.equal(rueckgabe(p('modell|330|a1|s2|012.0100|m2', { katalog: '012.0100', kurztext: 'anders' }), ['b1'], ['kurztext'], bauteile, aufbauten, schichten), null, 'Text einer Katalog-Position bleibt im LV');
   // je Leistung: in allen Aufbauten der Bauteile
   const r3 = rueckgabe(p('modell|L|330|Mauerwerk|012.0200|m2', { katalog: '012.0900' }), ['b1'], [], bauteile, aufbauten, schichten)!;
   assert.deepEqual(r3.befehle.map((b) => b.objektId), ['a1', 's2', 'p']);
