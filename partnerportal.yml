@@ -7,7 +7,7 @@
 # Portainer-Stack. Verbunden wird im Bauportal (Verwaltung → Partnerportal → Verbinden). Die Datenbank ist nur für die App erreichbar (kein Port nach außen).
 services:
   app:
-    image: ghcr.io/matthiasknauff/bauportal-neu:v0.1.115
+    image: ghcr.io/matthiasknauff/bauportal-neu:v0.1.116
     container_name: partnerportal-prod
     restart: unless-stopped
     depends_on:
@@ -28,7 +28,7 @@ services:
 
   # Druckdienst: macht aus der fertigen Seite das PDF (Chromium ohne Fenster). Nur für die App erreichbar, merkt sich nichts.
   druckdienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-druckdienst:v0.1.115
+    image: ghcr.io/matthiasknauff/bauportal-neu-druckdienst:v0.1.116
     container_name: partnerportal-prod-druckdienst
     restart: unless-stopped
     environment:
