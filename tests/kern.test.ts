@@ -1809,10 +1809,12 @@ test('Ausdrucke des LV: Preisspiegel, Massenermittlung, Leistungen eines Nachtra
   const ang = [{ id: 'A', werte: { bieter: 'k1' } as Werte }, { id: 'B', werte: { bieter: 'k2', nachlass: 10 } as Werte }];
   const pr = [['A', 'a', 2], ['A', 'b', 3], ['B', 'a', 1], ['B', 'b', 4]].map(([an, q, ep], i) => ({ id: `p${i}`, werte: { angebot: an, position: q, ep } as Werte }));
   const t = d.preisspiegelTabelle(pos, ang, pr, (k) => ({ k1: 'Abel', k2: 'Bau' } as Record<string, string>)[k]!)[0]!;
-  assert.deepEqual(t.spalten.slice(4).map((x) => x.titel), ['EP Abel', 'EP Bau']);
-  assert.deepEqual(t.zeilen.find((z) => z.zellen[0] === '01.0010')!.zellen.slice(4), ['2,00', '◆ 1,00']);   // der günstigste markiert
+  assert.deepEqual(t.gruppen!.slice(1).map((g) => g.titel), ['Abel', 'Bau']);                                  // je Bieter:in EP und GP (07.12.2026)
+  assert.deepEqual(t.spalten.slice(4).map((x) => x.titel), ['EP', 'GP', 'EP', 'GP']);
+  assert.ok(t.eng && t.spalten[1]!.zweizeilig && Math.round(t.spalten.reduce((x, y) => x + (y.breite ?? 0), 0)) === 100, 'schmal, Breiten zusammen 100 %');
+  assert.deepEqual(t.zeilen.find((z) => z.zellen[0] === '01.0010')!.zellen.slice(4), ['2,00', '20,00', '◆ 1,00', '10,00']);   // der günstigste markiert
   assert.ok(!t.zeilen.some((z) => z.zellen[0] === 'N1.0010'), 'Nachträge nicht im Preisspiegel');
-  assert.deepEqual(t.zeilen.find((z) => z.zellen[3] === 'Rang')!.zellen.slice(4), ['2', '1']);              // beide 50 €, Bau nach 10 % Nachlass 45 €
+  assert.deepEqual(t.zeilen.find((z) => z.zellen[1] === 'Rang')!.zellen.slice(4), ['', '2', '', '1']);      // beide 50 €, Bau nach 10 % Nachlass 45 €
   const m = d.massenTabelle(pos, [{ id: 'z1', werte: { position: 'a', datum: '2026-11-02', ort: 'EG', rechenweg: '2*3' } }, { id: 'z2', werte: { position: 'a', datum: '2026-11-03', ort: 'OG', rechenweg: '+ 4' } }])[0]!;
   assert.deepEqual(m.zeilen.filter((z) => z.art === 'summe').map((z) => z.zellen[4]), ['10']);
   const n = d.nachtragsTabelle(pos.filter((q) => q.werte.nachtrag === 'nt'))[0]!;
@@ -3260,16 +3262,16 @@ test('Skizze auf PDF-Seiten: Punkte der Anzeige auf die (auch gedrehte) Seite, F
   assert.equal(strichLinien({ form: 'haken', farbe: '#111111', punkte: [[5, 5]] }, 1)[0]!.length, 3);
 });
 
-test('Druckwerk: Papier A4/A3 hoch/quer – eingestellt, nach dem Inhalt (Preisspiegel ab 7 Bieter:innen) oder ab Werk', async () => {
+test('Druckwerk: Papier A4/A3 hoch/quer – eingestellt, nach dem Inhalt (Preisspiegel immer quer, ab 5 Bieter:innen A3) oder ab Werk', async () => {
   const { papier, papierNachInhalt } = await import('../src/kern/druck');
   const { DRUCKQUELLEN } = await import('../src/module/druckquellen');
   const a = { id: 'x', titel: 'Preisspiegel', objekt: 'lv', dateiname: '', fuss: '', bloecke: [{ id: 'p', art: 'berechnet', quelle: 'ava.preisspiegel', titel: 'P' }] } as never;
-  const tab = (n: number) => [{ spalten: Array.from({ length: 4 + n }, () => ({ titel: '' })), zeilen: [] }];
+  const tab = (n: number) => [{ spalten: Array.from({ length: 4 + 2 * n }, () => ({ titel: '' })), zeilen: [] }];   // je Bieter:in EP und GP
   const d = (n: number) => ({ berechnet: () => tab(n) }) as never;
   assert.equal(papier(a, {}).titel, 'A4 hoch');
-  assert.equal(papierNachInhalt(a, {}, d(6), DRUCKQUELLEN), undefined);
-  assert.equal(papierNachInhalt(a, {}, d(7), DRUCKQUELLEN), 'a3quer');
-  assert.equal(papierNachInhalt(a, { 'p.papier.aus': 'ja' }, d(7), DRUCKQUELLEN), undefined, 'abgeschaltet');
+  assert.equal(papierNachInhalt(a, {}, d(4), DRUCKQUELLEN), 'quer');
+  assert.equal(papierNachInhalt(a, {}, d(5), DRUCKQUELLEN), 'a3quer');
+  assert.equal(papierNachInhalt(a, { 'p.papier.aus': 'ja' }, d(5), DRUCKQUELLEN), undefined, 'abgeschaltet');
   assert.equal(papier(a, {}, { papier: 'a3quer' } as never).breite, 420);
   assert.equal(papier(a, { 'seite.format': 'quer' }, { papier: 'a3quer' } as never).titel, 'A4 quer', 'eingestellt geht vor');
 });

@@ -12,7 +12,9 @@ type E = { id: string; werte: Werte };
 const zt = (n: number | null | undefined) => (n == null ? '' : n.toLocaleString('de-DE', { maximumFractionDigits: 3 }));
 
 /** Preisspiegel: je Position die EP der Bieter:innen nebeneinander (der günstigste mit ◆), unten Summe, nach Nachlass und Rang. */
-/** mitLang: der Langtext je Position in einer Zeile darunter (Schalter „Mit Langtexten“, Wunsch 07.12.2026). */
+/** Preisspiegel (Wunsch 07.12.2026): je Position EP und GP jeder Bieter:in nebeneinander (günstigster EP mit ◆), unten Summe, nach Nachlass
+ *  und Rang. Je mehr Bieter:innen, desto schmaler die Spalten; der Positionstext steht schmal auf höchstens zwei Zeilen.
+ *  mitLang: der Langtext je Position in einer Zeile darunter (Schalter „Mit Langtexten“). */
 export function preisspiegelTabelle(positionen: E[], angebote: E[], preise: E[], firma: (kontakt: string) => string, mitLang = false): DruckTabelle[] {
   const P = nachOz(positionen.filter((q) => !q.werte.nachtrag));
   const A = [...angebote].sort((a, b) => firma(String(a.werte.bieter)).localeCompare(firma(String(b.werte.bieter)), 'de'));
@@ -20,21 +22,26 @@ export function preisspiegelTabelle(positionen: E[], angebote: E[], preise: E[],
   const ep = new Map(preise.map((x) => [`${x.werte.angebot}:${x.werte.position}`, x.werte.ep == null || x.werte.ep === '' ? null : zahl(x.werte.ep)]));
   const preis = (a: string, q: string) => ep.get(`${a}:${q}`) ?? null;
   const w = new Map(wertung(P, A, preis).map((x) => [x.angebot, x]));
+  const n = 4 + 2 * A.length, leer = (k: number) => Array.from({ length: k }, () => '');
   const zeilen: DruckTabelle['zeilen'] = [];
   for (const q of P) {
-    if (q.werte.art === 'titel') { zeilen.push({ zellen: [String(q.werte.oz ?? ''), String(q.werte.kurztext ?? ''), '', '', ...A.map(() => '')], art: 'titel' }); continue; }
+    if (q.werte.art === 'titel') { zeilen.push({ zellen: [String(q.werte.oz ?? ''), String(q.werte.kurztext ?? ''), ...leer(n - 2)], art: 'titel' }); continue; }
     if (istText(q.werte.art)) continue;
-    const e = A.map((a) => preis(a.id, q.id)), min = Math.min(...e.filter((x): x is number => x != null));
-    zeilen.push({ zellen: [String(q.werte.oz ?? ''), String(q.werte.kurztext ?? ''), zt(zahl(q.werte.menge)), String(q.werte.einheit ?? ''),
-      ...e.map((x) => (x == null ? '–' : `${x === min && A.length > 1 ? '◆ ' : ''}${eur(x)}`))], art: zaehlt(q) ? undefined : 'hinweis' });
-    if (mitLang) langZeile(zeilen, q, 4 + A.length);
+    const e = A.map((a) => preis(a.id, q.id)), min = Math.min(...e.filter((x): x is number => x != null)), m = zahl(q.werte.menge);
+    zeilen.push({ zellen: [String(q.werte.oz ?? ''), String(q.werte.kurztext ?? ''), zt(m), String(q.werte.einheit ?? ''),
+      ...e.flatMap((x) => (x == null ? ['–', ''] : [`${x === min && A.length > 1 ? '◆ ' : ''}${eur(x)}`, zaehlt(q) ? eur(Math.round(m * x * 100) / 100) : '']))], art: zaehlt(q) ? undefined : 'hinweis' });
+    if (mitLang) langZeile(zeilen, q, n);
   }
-  const leer = ['', '', ''];
-  zeilen.push({ zellen: [...leer, 'Summe netto', ...A.map((a) => eur(w.get(a.id)?.netto ?? 0))], art: 'summe' });
-  zeilen.push({ zellen: [...leer, 'nach Nachlass', ...A.map((a) => (a.werte.ausgeschlossen === true ? 'ausgeschlossen' : eur(w.get(a.id)?.nachLass ?? 0)))] });
-  zeilen.push({ zellen: [...leer, 'Rang', ...A.map((a) => { const x = w.get(a.id); return x?.rang ? String(x.rang) : ''; })] });
-  if (A.some((a) => w.get(a.id)?.fehlend)) zeilen.push({ zellen: [...leer, 'Positionen ohne Preis', ...A.map((a) => String(w.get(a.id)?.fehlend || ''))], art: 'hinweis' });
-  return [{ spalten: [{ titel: 'OZ' }, { titel: 'Kurztext' }, { titel: 'Menge', rechts: true }, { titel: 'EH' }, ...A.map((a) => ({ titel: `EP ${firma(String(a.werte.bieter))}`, rechts: true }))], zeilen }];
+  const unten = (titel: string, wert: (a: E) => string, art?: 'summe' | 'hinweis') => zeilen.push({ zellen: ['', titel, '', '', ...A.flatMap((a) => ['', wert(a)])], ...(art ? { art } : {}) });
+  unten('Summe netto', (a) => eur(w.get(a.id)?.netto ?? 0), 'summe');
+  unten('nach Nachlass', (a) => (a.werte.ausgeschlossen === true ? 'ausgeschlossen' : eur(w.get(a.id)?.nachLass ?? 0)));
+  unten('Rang', (a) => { const x = w.get(a.id); return x?.rang ? String(x.rang) : ''; });
+  if (A.some((a) => w.get(a.id)?.fehlend)) unten('Positionen ohne Preis', (a) => String(w.get(a.id)?.fehlend || ''), 'hinweis');
+  // Breiten in %: OZ, Menge, EH fest; der Text wird mit jeder Bieter:in schmaler, der Rest teilt sich gleich auf EP und GP
+  const text = Math.max(14, 34 - 3 * A.length), je = (100 - 7 - 5 - 4 - text) / (2 * A.length);
+  return [{ eng: true, gruppen: [{ titel: '', spalten: 4 }, ...A.map((a) => ({ titel: firma(String(a.werte.bieter)), spalten: 2 }))],
+    spalten: [{ titel: 'OZ', breite: 7 }, { titel: 'Leistung', breite: text, zweizeilig: true }, { titel: 'Menge', rechts: true, breite: 5 }, { titel: 'EH', breite: 4 },
+      ...A.flatMap(() => [{ titel: 'EP', rechts: true, breite: je }, { titel: 'GP', rechts: true, breite: je }])], zeilen }];
 }
 
 /** Langtext einer Position als eigene Zeile unter ihr (zweite Spalte), wenn sie einen hat. */
@@ -99,8 +106,8 @@ export const DRUCKQUELLEN: Record<string, Druckquelle> = {
   tabellen: (hole, lv, wahl) => { const A = hole('angebot', 'lv', lv.id).filter((a) => !wahl?.ohne(`angebot:${a.id}`)), ids = new Set(A.map((a) => a.id));   // die vor dem Druck gewählten Bieter:innen
     return preisspiegelTabelle(hole('lv_position', 'lv', lv.id), A, hole('angebot_preis', 'projekt', String(lv.werte.projekt ?? '')).filter((x) => ids.has(String(x.werte.angebot))), firmaVon(hole), !!wahl?.an('lang')); },
   schalter: [{ name: 'lang', titel: 'Mit Langtexten' }],
-    // wie bisher: ab 7 Bieter:innen A3 quer (vier feste Spalten, dann eine je Bieter:in)
-    papier: { titel: 'Ab 7 Bieter:innen auf A3 quer', wenn: (t) => ((t[0]?.spalten.length ?? 0) - 4 >= 7 ? 'a3quer' : undefined) } },
+    // Wunsch 07.12.2026: immer quer – A4, ab 5 Bieter:innen A3 (vier feste Spalten, dann EP und GP je Bieter:in)
+    papier: { titel: 'Quer: A4, ab 5 Bieter:innen A3', wenn: (t) => ((t[0]?.spalten.length ?? 0) - 4 >= 10 ? 'a3quer' : 'quer') } },
   'ava.angebot_lv': { braucht: [{ objekt: 'lv_position', feld: 'lv', wert: 'lv' }, { objekt: 'angebot_preis', feld: 'angebot', wert: 'id' }],
     tabellen: (hole, a, wahl) => angebotsLvTabelle(hole('lv_position', 'lv', String(a.werte.lv ?? '')), a, hole('angebot_preis', 'angebot', a.id), !!wahl?.an('lang')),
     schalter: [{ name: 'lang', titel: 'Mit Langtexten' }] },

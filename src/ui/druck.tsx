@@ -34,7 +34,8 @@ import { Skizzenwerkzeug, WERKZEUG_AB_WERK, auswahl, gemeinsam, nachStrich, Skiz
 /** Das Büro-Logo in der Vorschau – die Adresse ändert sich mit seinem Stand (dann lädt der Browser es neu). */
 export const logoAdresse = (): string => bueroDateiAdresse('logo');
 export interface Umfang { titel: string; ids: string[]; filter: string }
-type Druckauftrag = { ausdruck: string; objekt: string; umfaenge?: Umfang[]; mehrere?: string[]; unterschreiben?: string[]; layout?: string; modus?: 'ansehen' | 'skizzieren' | 'layout'; vollbild?: boolean; karte?: KartenAuftrag };
+type Druckauftrag = { ausdruck: string; objekt: string; umfaenge?: Umfang[]; mehrere?: string[]; unterschreiben?: string[]; layout?: string; modus?: 'ansehen' | 'skizzieren' | 'layout'; vollbild?: boolean; karte?: KartenAuftrag;
+  /** von Anfang an weggelassen (z. B. „angebot:<Kennung>“: vor dem Druck abgewählte Bieter:innen im Preisspiegel) */ ohne?: string[] };
 const [offen, setOffen] = createSignal<Druckauftrag | null>(null);
 /** Die Druckvorschau in einem eigenen Browserfenster (wie die Karte „in eigenem Fenster“): der Auftrag geht über den Speicher des
  *  Browsers ans neue Fenster (?druck=<Schlüssel>), das ihn einmal liest; hier schließt sich die Vorschau. */
@@ -52,7 +53,7 @@ export function druckAusFenster(k: string): boolean {
   return !!o;
 }
 /** Einen Eintrag drucken – oder mehrere (mehrere: alle Kennungen) nacheinander in einem PDF; die Vorschau zeigt den ersten. */
-export const druckOeffnen = (ausdruck: string, objekt: string, mehrere?: string[], modus?: Druckauftrag['modus']) => setOffen({ ausdruck, objekt, mehrere: mehrere && mehrere.length > 1 ? mehrere : undefined, modus });
+export const druckOeffnen = (ausdruck: string, objekt: string, mehrere?: string[], modus?: Druckauftrag['modus'], ohne?: string[]) => setOffen({ ausdruck, objekt, mehrere: mehrere && mehrere.length > 1 ? mehrere : undefined, modus, ...(ohne?.length ? { ohne } : {}) });
 /** Digital unterschreiben (wie bisher): die Vorschau öffnet im Skizzieren und fragt der Reihe nach die Unterschriften ab – '' heißt ich,
  *  sonst der Name einer anderen Person am Gerät (z. B. die Bieter:in). */
 export const unterschreibenOeffnen = (ausdruck: string, objekt: string, reihe: string[]) => setOffen({ ausdruck, objekt, unterschreiben: reihe });
@@ -186,7 +187,7 @@ export function perMailSenden(ausdruckId: string, objekt: string, ohne: string[]
 
 /** eingebettet: nur das Blatt (z. B. als Reiter „PDF“ in einer Karte, wie bisher die Vorschau rechts) – ohne Fenster, Leiste und Einstellungen;
  *  es zeichnet sich bei jeder Änderung neu, ein Klick auf einen Wert öffnet ihn wie in der Druckvorschau. */
-function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang[]; mehrere?: string[]; unterschreiben?: string[]; layout?: string; modus?: 'ansehen' | 'skizzieren' | 'layout'; vollbild?: boolean; eingebettet?: boolean; karte?: KartenAuftrag }) {
+function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang[]; mehrere?: string[]; unterschreiben?: string[]; layout?: string; modus?: 'ansehen' | 'skizzieren' | 'layout'; vollbild?: boolean; eingebettet?: boolean; karte?: KartenAuftrag; ohne?: string[] }) {
   const a = p.ausdruck;
   const [umfangNr, setUmfangNr] = createSignal(0);
   const umfang = () => p.umfaenge?.[umfangNr()];
@@ -227,7 +228,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   const schliessen = () => { setOffen(null); if (p.vollbild) window.close(); };
   const e = createMemo((): Einstellungen => (bearbeitet() && modus() === 'layout' ? { ...buero(), 'seite.vorlage': LAYOUT + bearbeitet() } : buero()));
   // „Was mitdrucken?“ (wie bisher „mit Fotos“): gilt nur für diesen Ausdruck, die Einstellungen des Büros bleiben
-  const [ohne, setOhne] = createSignal<string[]>([]);
+  const [ohne, setOhne] = createSignal<string[]>(p.ohne ?? []);
   const umschalten = (t: string) => setOhne((o) => (o.includes(t) ? o.filter((x) => x !== t) : [...o, t]));
   const mitTeilen = createMemo((): Einstellungen => ({ ...e(), ...ohneTeile(a, ohne()) }));
   // Karte (Grundstückskarte): der Ausschnitt gilt nur für diesen Ausdruck – in der Vorschau verschieben (ziehen) und zoomen (Rad, ＋/−)
@@ -497,5 +498,5 @@ export function DruckBlatt(p: { ausdruck: string; objekt: string }) {
 export function Druck() {
   // je geöffnetem Auftrag ein eigenes Fenster (keyed): beim Schließen liest nichts mehr den leeren Auftrag
   const finden = (id: string) => zustand()!.module.flatMap((x) => x.ausdrucke ?? []).find((x) => x.id === id);
-  return <Show when={offen()} keyed>{(o) => <Show when={finden(o.ausdruck)}>{(a) => <Druckfenster ausdruck={a()} objekt={o.objekt} umfaenge={o.umfaenge} mehrere={o.mehrere} unterschreiben={o.unterschreiben} layout={o.layout} modus={o.modus} vollbild={o.vollbild} karte={o.karte} />}</Show>}</Show>;
+  return <Show when={offen()} keyed>{(o) => <Show when={finden(o.ausdruck)}>{(a) => <Druckfenster ausdruck={a()} objekt={o.objekt} umfaenge={o.umfaenge} mehrere={o.mehrere} unterschreiben={o.unterschreiben} layout={o.layout} modus={o.modus} vollbild={o.vollbild} karte={o.karte} ohne={o.ohne} />}</Show>}</Show>;
 }

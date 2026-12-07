@@ -2,7 +2,7 @@
 // EP direkt eintragen, je Titel und LV die Summe je Bieter:in, der günstigste Preis grün, mehr als 30 % vom Mittel orange, dazu das
 // Mittel. Unten Summe, Nachlass (% und/oder €), Skonto, Wertung mit Rang und „Vergeben …“. Oben: Bieter:in hinzufügen,
 // Vergabe aufheben, Nicht vergeben. Hinweistexte und Nachträge stehen nicht im Preisspiegel.
-import { Show, createMemo, createSignal, type JSX } from 'solid-js';
+import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { istZuschlag, lvMenge, wertung, zaehlt, zahl } from '../module/ava/rechnung';
 import { angeboteVon, gpMit, name, preiseVon } from './avadaten';
@@ -109,6 +109,8 @@ export function Preisspiegel(m: Mitte): JSX.Element {
   // ---------- Vergabe ----------
   const [vergabe, setVergabe] = createSignal<Zeile | null>(null);
   const [bieterOffen, setBieterOffen] = createSignal(false);
+  // vor dem Druck die Bieter:innen wählen (Wunsch 07.12.2026): Preisspiegel nur mit diesen Spalten, Angebots-LV je gewählter Bieter:in eine Seite
+  const [bieterDruck, setBieterDruck] = createSignal<'preisspiegel' | 'angebot_lv' | null>(null);
   const aufheben = () => { if (lv()) vergabeAufheben(lv()!); };
   // Nicht vergeben (wie bisher mit Grund und Tag) – noch einmal: zurücknehmen, das LV steht wieder in der Vergabe
   const nichtVergeben = (grund: string) => { if (lv()) ausfuehren({ objekt: 'lv', art: 'aendern', objektId: lv()!.id, werte: { status: 'aufgehoben', nicht_vergeben_grund: grund, nicht_vergeben_am: heute() } }, 'Nicht vergeben'); hinweis('Das LV wird nicht vergeben – es zählt nicht mehr für Budget, Prognose und To-dos. Die Angebote bleiben erhalten.'); };
@@ -125,9 +127,8 @@ export function Preisspiegel(m: Mitte): JSX.Element {
       : { titel: 'Nicht vergeben', zeichen: 'schliessen', gruppe: 'Vergabe', tun: (e: MouseEvent) => zeigeMenue(e, NICHT_GRUENDE.map((g) => ({ titel: g.wert ? g.titel : 'ohne Angabe eines Grunds', tun: () => nichtVergeben(g.wert) }))) }] : []),
     // Drucken (Wunsch 07.12.2026): Preisspiegel, das Angebots-LV einer Bieter:in und das LV – in der Vorschau jeweils „Mit Langtexten“
     ...(lv() ? [{ titel: 'Drucken', zeichen: 'drucken', gruppe: 'Datei', rechts: true, tun: (e: MouseEvent) => zeigeMenue(e, [
-      { titel: 'Preisspiegel …', hinweis: ang().length ? undefined : 'erst mit Angeboten', gesperrt: !ang().length, tun: () => druckOeffnen('ava.preisspiegel', lv()!.id) },
-      { titel: 'Angebots-LV', hinweis: ang().length ? undefined : 'erst mit Angeboten', gesperrt: !ang().length,
-        unter: ang().map((a) => ({ titel: `${name(a.werte.bieter)} …`, tun: () => druckOeffnen('ava.angebot_lv', a.id) })) },
+      { titel: 'Preisspiegel …', hinweis: ang().length ? undefined : 'erst mit Angeboten', gesperrt: !ang().length, tun: () => setBieterDruck('preisspiegel') },
+      { titel: 'Angebots-LV …', hinweis: ang().length ? undefined : 'erst mit Angeboten', gesperrt: !ang().length, tun: () => setBieterDruck('angebot_lv') },
       { titel: 'LV …', tun: () => druckOeffnen('ava.lv', lv()!.id) }]) }] : []),
     ...((lv() || projektId()) && darf('angebot', 'schreiben') ? [{ titel: 'Import', zeichen: 'import', gruppe: 'Datei', rechts: true, tun: (e: MouseEvent) => zeigeMenue(e, [
       { titel: 'GAEB-Angebot (X84) …', gesperrt: !lv(), tun: () => gaebEinlesen(String(lv()!.werte.projekt), lv()!.id) },
@@ -137,6 +138,7 @@ export function Preisspiegel(m: Mitte): JSX.Element {
     <LvBaum m={m} spalten={spalten} speicher="bp_spalten_ps" ohneHinweise knoepfe={knoepfe} fuss={fuss()}
       oben={() => <Show when={!ang().length}><p class="hinweis-kasten lvt-hinweis-oben">Noch keine Angebote. Mit „Angebot“ das Angebot einer Firma einlesen (PDF, Scan, Foto, Word, Excel), mit „Bieter:in“ eine Firma hinzufügen und Preise eintragen – oder ihre GAEB-Datei (X84) unter „Import“.</p></Show>} />
     <Show when={bieterOffen() && lv()}><BieterDazu lv={lv()!} onZu={() => setBieterOffen(false)} /></Show>
+    <Show when={bieterDruck() && lv()}><BieterDruckWahl art={bieterDruck()!} lv={lv()!} angebote={ang()} onZu={() => setBieterDruck(null)} /></Show>
     <Show when={vergabe()} keyed>{(a) => <VergabeFenster lv={lv()!} angebot={a} summe={wVon(a)?.nachLass ?? 0} onZu={() => setVergabe(null)} />}</Show>
   </>);
 }
@@ -182,3 +184,25 @@ function VergabeFenster(p: { lv: Zeile; angebot: Zeile; summe: number; onZu: () 
   );
 }
 
+
+/** Vor dem Druck (Wunsch 07.12.2026): welche Bieter:innen in den Preisspiegel bzw. ins Angebots-LV kommen – ab Werk alle, ausgeschlossene nicht. */
+function BieterDruckWahl(p: { art: 'preisspiegel' | 'angebot_lv'; lv: Zeile; angebote: Zeile[]; onZu: () => void }) {
+  const [gewaehlt, setGewaehlt] = createSignal(new Set(p.angebote.filter((a) => a.werte.ausgeschlossen !== true).map((a) => a.id)));
+  const schalten = (id: string) => { const n = new Set(gewaehlt()); if (n.has(id)) n.delete(id); else n.add(id); setGewaehlt(n); };
+  const drucken = () => {
+    // erst alles lesen, dann schließen – danach gibt es p nicht mehr (die Wahl hängt am Signal, das onZu leert)
+    const art = p.art, lv = p.lv.id, ids = p.angebote.filter((a) => gewaehlt().has(a.id)).map((a) => a.id), ohne = p.angebote.filter((a) => !gewaehlt().has(a.id)).map((a) => `angebot:${a.id}`);
+    p.onZu();
+    if (art === 'preisspiegel') druckOeffnen('ava.preisspiegel', lv, undefined, undefined, ohne);
+    else druckOeffnen('ava.angebot_lv', ids[0]!, ids);
+  };
+  return (
+    <Dialog titel={p.art === 'preisspiegel' ? 'Preisspiegel drucken' : 'Angebots-LV drucken'} onAbbrechen={p.onZu}
+      knoepfe={<><button type="button" class="knopf" onClick={p.onZu}>Abbrechen</button><button type="button" class="knopf haupt" disabled={!gewaehlt().size} onClick={drucken}>Weiter zur Vorschau</button></>}>
+      <p class="still-text">{p.art === 'preisspiegel' ? 'Diese Bieter:innen stehen im Preisspiegel nebeneinander:' : 'Für jede gewählte Bieter:in ihr LV mit den angebotenen Preisen – nacheinander in einem PDF:'}</p>
+      <label class="haken-zeile"><input type="checkbox" checked={gewaehlt().size === p.angebote.length} onChange={(e) => setGewaehlt(new Set(e.currentTarget.checked ? p.angebote.map((a) => a.id) : []))} /> alle</label>
+      <For each={p.angebote}>{(a) => <label class="haken-zeile"><input type="checkbox" checked={gewaehlt().has(a.id)} onChange={() => schalten(a.id)} /> {name(a.werte.bieter)}
+        <Show when={a.werte.ausgeschlossen === true}> <span class="still-text">(ausgeschlossen)</span></Show></label>}</For>
+    </Dialog>
+  );
+}
