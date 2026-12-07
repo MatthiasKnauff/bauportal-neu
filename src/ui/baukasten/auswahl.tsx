@@ -25,7 +25,8 @@ export interface Auswahl {
 export function auswahlAnlegen(): Auswahl {
   const [ids, setIds] = createSignal<Set<string>>(new Set());
   let anker: string | null = null;
-  const setzen = (f: (s: Set<string>) => void) => { const s = new Set(ids()); f(s); setIds(s); };
+  // nur bei echter Änderung neu setzen – sonst stößt jede leere Änderung alle Abhängigen erneut an (Endlosschleife im gemeinsamen Versand, 07.12.2026)
+  const setzen = (f: (s: Set<string>) => void) => { const alt = ids(), s = new Set(alt); f(s); if (s.size !== alt.size || [...s].some((x) => !alt.has(x))) setIds(s); };
   return {
     ids, anzahl: () => ids().size, hat: (id) => ids().has(id),
     umschalten: (id) => { setzen((s) => (s.has(id) ? s.delete(id) : s.add(id))); anker = id; },

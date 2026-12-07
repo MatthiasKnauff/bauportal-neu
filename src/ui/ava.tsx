@@ -604,7 +604,8 @@ export function Versand(p: Mitte): JSX.Element {
   /** Häkchen an den LVs im Baum (wie bisher): ab zwei die Bieter:innen aller zusammen – eine Mail je Firma. Das erste Häkchen nimmt das offene LV mit. */
   const [mehr, setMehr] = createSignal<string[]>([]);
   const haken = { an: (id: string) => mehr().includes(id), onHaken: (id: string, an: boolean) => setMehr((m) => {
-    const n = m.filter((x) => x !== id); if (!an) return n;
+    const n = m.filter((x) => x !== id);
+    if (!an) { if (n.length === 1) { lvWaehlen(p, n[0]!); return []; } return n; }   // bleibt eins übrig: das ist dann das LV der Seite
     return [...(n.length === 0 && lv() && lv()!.id !== id ? [lv()!.id] : n), id].slice(0, 12);
   }) };
   const feld = (n: string) => modell('lv').felder.find((f) => f.name === n)!;

@@ -67,5 +67,14 @@ ok(/mk@beispiel\.de/.test(await d2.getByRole('checkbox', { name: 'Kopie an mich'
 await d2.getByRole('button', { name: 'Abbrechen' }).click();
 await a.locator('.vm').getByRole('button', { name: 'Auswahl aufheben' }).click(); await a.waitForTimeout(300);
 ok(await a.locator('.vm').count() === 0, 'Auswahl aufheben: zurück zum einzelnen LV');
+// Häkchen wieder weg (Wunsch 07.12.2026): bleibt ein LV übrig, ist es das LV der Seite – auch wenn alle schon angeschrieben sind (keine Schleife)
+await a.locator('.vr-lvwahl .auswahlliste-knopf').click(); await a.waitForTimeout(200);
+const zweite = (await a.getByRole('option').nth(1).innerText()).split(' · ')[0].trim();
+await a.locator('.auswahlliste-haken').nth(0).check(); await a.locator('.auswahlliste-haken').nth(1).check(); await a.waitForTimeout(400);
+ok(await a.locator('.vm').count() === 1, 'zwei Häkchen: gemeinsamer Versand');
+await a.locator('.auswahlliste-haken').nth(0).uncheck(); await a.waitForTimeout(400);
+ok(await a.locator('.vm').count() === 0 && await a.locator('.auswahlliste-haken:checked').count() === 0, 'Häkchen des ersten LV entfernt: wieder ein LV');
+await a.keyboard.press('Escape');
+ok((await a.locator('.vr-lvwahl .auswahlliste-knopf').innerText()).includes(zweite), 'das übrige LV ist jetzt gewählt: ' + zweite);
 ok(!fehler.length, 'keine Fehler ' + fehler.join(' | '));
 await br.close();
