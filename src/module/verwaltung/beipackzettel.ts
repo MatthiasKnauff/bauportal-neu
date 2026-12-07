@@ -571,6 +571,10 @@ export const verwaltung: Beipackzettel = {
     { id: 'postausgang', titel: 'Postausgang', abschnitt: 'Büro', zeichen: 'senden', objekt: 'nachricht', baum: ['stand'], bereich: 'postausgang', hilfe: 'Alle Mails des Bauportals – was wartet, was verschickt ist, was nicht ging. Nichts verlässt das Bauportal an dieser Stelle vorbei.' },
     // Einstellungen der Apps (wie bisher Verwaltung → Apps): fürs ganze Büro – ⚙ in einer App führt direkt zu ihrer Seite
     // Entscheidung 05.12.2026 („alle umziehen“): was nur eine App betrifft, steht hier – auch Gruppen am Büro und die Einstellungen von Honorar und Zeiten
+    { id: 'app_bautagebuch', titel: 'Bautagebuch', abschnitt: 'Apps', zeichen: 'bericht', appEinstellungen: 'bautagebuch',
+      hilfe: 'Wie bisher: der Bericht-Assistent „Schritt für Schritt“ – welche Schritte er dir zeigt (für dich, auf allen Geräten) – und wo die Ordner für Berichte und Fotos eingestellt werden.' },
+    { id: 'app_bauzeitenplan', titel: 'Bauzeitenplan', abschnitt: 'Apps', zeichen: 'plan', appEinstellungen: 'bauzeitenplan',
+      hilfe: 'Wie bisher: beim Löschen von Leistungen fragen und neue Leistungen automatisch mit der vorherigen verknüpfen – gilt auf diesem Gerät.' },
     { id: 'app_ava', titel: 'Ausschreibung & Abrechnung', abschnitt: 'Apps', zeichen: 'ausschreibung', einstellungen: 'buero', appEinstellungen: 'ava',
       gruppen: ['Ausschreibung', 'Vorgaben für Ausschreibungen', 'Vorgaben für Angebotsbesprechungen', 'Abrechnung'],
       hilfe: 'Fürs ganze Büro: das Schema der Vergabenummer, die Vorgaben, die jedes neue LV erbt (Vertragsbedingungen, Fristen, Nachträge mit Prüfablauf), die Grundlagen der Angebotsbesprechung und die Regeln der Abrechnung (Nachträge in der Rechnungsprüfung, Hinweis bei Mengenüberschreitung).' },

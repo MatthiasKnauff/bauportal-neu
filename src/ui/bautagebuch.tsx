@@ -386,6 +386,8 @@ function wetterAutomatisch(b: () => Zeile) {
   }));
 }
 
+/** Die Schritte von „Schritt für Schritt“ – auch für Verwaltung → Apps → Bautagebuch (welche ich auslasse). */
+export const SCHRITT_TITEL = ['Wetter', ...ABSCHNITTE.map((x) => x.titel), 'Kontrollen'];
 /** „Schritt für Schritt“ durch einen Bericht – am Handy auf der Baustelle. */
 function Schritte(p: { bericht: Zeile; steuer?: (oeffnen: () => void, waehlen: () => void) => void }) {
   const m = modell('tagesbericht');

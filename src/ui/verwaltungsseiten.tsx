@@ -24,6 +24,9 @@ import { spaltenZiehbar } from './baukasten/spalten';
 import { pruefzeile } from './baukasten/pruefzeile';
 import { SIGNATUR_PLATZHALTER, SIGNATUR_STANDARD, htmlBereinigen, htmlHatInhalt, signaturHtml, signaturText, textZuHtml } from '../kern/signatur';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
+import { SCHRITT_TITEL } from './bautagebuch';
+import { holen, merken } from './unterbau/speicher';
+import { appOeffnen } from './sprung';
 
 
 // ---------- Verwaltung → Ablage & Server: Projektordner je Projekt (leer: gefunden nach der Projektnummer) ----------
@@ -254,6 +257,31 @@ function MeineSignatur() {
     <div class="signatur-html" tabindex="0" role="textbox" aria-label="HTML-Signatur hier einfügen" onPaste={einfuegen} ref={vorschau} data-leer={html() ? undefined : 'Hier klicken und Strg+V'} />
     <Show when={w()?.mailsignatur_html}><p><button type="button" class="knopf klein" onClick={() => void speichern('mailsignatur_html', '')}>HTML-Signatur entfernen</button></p></Show>
   </Kartenrahmen>;
+}
+/** Verwaltung → Apps → Bautagebuch (wie bisher ⚙ im Bautagebuch): der Bericht-Assistent „Schritt für Schritt“ – welche Schritte ich auslasse
+ *  (je Benutzer:in, auf allen Geräten; dieselbe Wahl wie im Assistenten selbst). Die Ordner für Berichte und Fotos stehen bei den Ablageregeln. */
+export function AppBautagebuch() {
+  const aus = () => String(sicht.benutzer?.[ich().id]?.werte.schritte_aus ?? '').split(',').filter(Boolean);
+  const setzen = (t: string, an: boolean) => void ruf('/api/konto/einstellung', { feld: 'schritte_aus', wert: (an ? aus().filter((x) => x !== t) : [...aus(), t]).join(',') }).catch(fehlerMelden);
+  return <Rahmen schluessel="verwaltung.app_bautagebuch" inhalt={<section class="blatt frei"><Kartenrahmen label="Bautagebuch" titel="Bautagebuch">
+    <p><b>Bericht-Assistent</b> <span class="still-text">– „Schritt für Schritt“ auf Knopfdruck im Bericht. Diese Schritte zeigt er dir (gilt für dich, auf allen Geräten):</span></p>
+    <For each={SCHRITT_TITEL}>{(t) => <label class="haken-zeile"><input type="checkbox" checked={!aus().includes(t)} onChange={(e) => setzen(t, e.currentTarget.checked)} /> {t}</label>}</For>
+    <p class="still-text klein-text">Diktieren: das Diktat steht nach dem Sprechen zum Prüfen da – übernommen wird erst mit „Übernehmen“, am Handy oder später am Rechner.</p>
+    <p class="still-text klein-text">Wohin Berichte und Fotos im Projektordner kommen, steht unter Ablage &amp; Server → Ablageregeln.
+      <button type="button" class="knopf klein" onClick={() => appOeffnen('verwaltung', 'ablage')}>Ablage &amp; Server öffnen</button></p>
+  </Kartenrahmen></section>} />;
+}
+/** Verwaltung → Apps → Bauzeitenplan (wie bisher): Bearbeiten – gilt auf diesem Gerät, dieselben Schalter wie im Plan unter „Ansicht“. */
+export function AppBauzeitenplan() {
+  const [fragen, setFragen] = createSignal<boolean>(holen('bzp.loeschfragen', true)), [autom, setAutom] = createSignal<boolean>(holen('bzp.autom', true));
+  return <Rahmen schluessel="verwaltung.app_bauzeitenplan" inhalt={<section class="blatt frei"><Kartenrahmen label="Bauzeitenplan" titel="Bauzeitenplan">
+    <p><b>Bearbeiten</b></p>
+    <label class="haken-zeile"><input type="checkbox" checked={fragen()} onChange={(e) => { setFragen(e.currentTarget.checked); merken('bzp.loeschfragen', e.currentTarget.checked); }} /> Beim Löschen von Leistungen fragen</label>
+    <label class="haken-zeile"><input type="checkbox" checked={autom()} onChange={(e) => { setAutom(e.currentTarget.checked); merken('bzp.autom', e.currentTarget.checked); }} /> Neue Leistungen automatisch mit der vorherigen verknüpfen</label>
+    <p class="still-text klein-text">Gilt auf diesem Gerät. Beides lässt sich auch im Plan umschalten.</p>
+    <p><b>Kataloge, Phasen, Firmen und Vorlagen</b></p>
+    <p class="still-text klein-text">Leistungskatalog und Vorlagen pflegst du im Bauzeitenplan unter „Leistungskatalog“, die Angaben zum Gebäude im Reiter „Planung“.</p>
+  </Kartenrahmen></section>} />;
 }
 export function Darstellung() {
   return <Rahmen schluessel="verwaltung.darstellung" inhalt={<Darstellungsseite />} />;
