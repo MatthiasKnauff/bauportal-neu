@@ -501,7 +501,7 @@ export function versandOeffnen(l: Zeile, lauf: Lauf, nur?: Zeile[]): void {
   const t = laufText(lauf, l.werte, pw, bw);
   const von = (k: string) => b.find((a) => a.werte.bieter === k);
   // Online-Angebot (06.12.2026): je Bieter:in ein eigener Link ins Partnerportal, gültig bis zur Angebotsabgabe – {link} je Firma
-  const lw = wirksameWerte(modell('lv'), l.werte), online = lw.online_angebot === true && lauf !== 'nachversand';
+  const lw = wirksameWerte(modell('lv'), l.werte), online = lw.online_angebot === true && lauf !== 'nachversand' && lauf !== 'absage';
   const links = new Map<string, { id: string; schluessel: string; neu: boolean }>();
   if (online) {
     for (const a of b) {
@@ -520,6 +520,7 @@ export function versandOeffnen(l: Zeile, lauf: Lauf, nur?: Zeile[]): void {
     platzhalter: online ? (k) => { const a = von(k), x = a ? links.get(a.id) : undefined; return { link: x ? partnerLink(x.schluessel) : '' }; } : undefined,
     dazu: (ks) => [
       ...(lauf === 'versand' ? b.filter((a) => ks.includes(String(a.werte.bieter)) && !a.werte.angeschrieben).map((a) => ({ objekt: 'angebot', art: 'aendern' as const, objektId: a.id, werte: { angeschrieben: heute() } })) : []),
+      ...(lauf === 'absage' ? b.filter((a) => ks.includes(String(a.werte.bieter)) && !a.werte.abgesagt).map((a) => ({ objekt: 'angebot', art: 'aendern' as const, objektId: a.id, werte: { abgesagt: heute() } })) : []),
       // die Links der angeschriebenen Firmen, die noch keinen haben
       ...b.filter((a) => ks.includes(String(a.werte.bieter)) && links.get(a.id)?.neu).map((a) => ({ objekt: 'freigabe', art: 'anlegen' as const, objektId: links.get(a.id)!.id, werte: {
         projekt: String(l.werte.projekt), name: name(a.werte.bieter), kontakt: String(a.werte.bieter), inhalt: 'angebot', ziel: a.id, stand: null, optionen: null,
@@ -632,8 +633,9 @@ export function Versand(p: Mitte): JSX.Element {
   const nochNicht = () => bieter().filter((a) => !a.werte.angeschrieben && adresseVon(a).includes('@') && a.werte.rueckmeldung !== 'gibt_nicht_ab');
   createEffect(() => p.setKnoepfe([
     ...(lv() && darf('angebot', 'schreiben') ? [{ titel: 'Bieter:in', zeichen: 'person_neu', gruppe: 'Neu', tun: () => setDazu(true) }] : []),
-    ...(lv() && bieter().length ? (['versand', 'erinnerung', 'nachversand'] as Lauf[]).map((l) => ({ titel: LAEUFE[l].knopf, zeichen: l === 'erinnerung' ? 'glocke' : 'senden', gruppe: 'Versand',
-      gesperrt: !darf('nachricht', 'schreiben') || (l !== 'versand' && !bieter().some((a) => a.werte.angeschrieben)), tun: () => anBieter(l) })) : []),
+    ...(lv() && bieter().length ? (['versand', 'erinnerung', 'nachversand', 'absage'] as Lauf[]).map((l) => ({ titel: LAEUFE[l].knopf, zeichen: l === 'erinnerung' ? 'glocke' : 'senden', gruppe: 'Versand',
+      // Absagen erst nach der Vergabe: wenn ein Angebot beauftragt ist und es unterlegene mit Angebot gibt
+      gesperrt: !darf('nachricht', 'schreiben') || (l === 'absage' ? !bieter().some((a) => a.werte.beauftragt === true) || !vorab('absage', bieter()).length : l !== 'versand' && !bieter().some((a) => a.werte.angeschrieben)), tun: () => anBieter(l) })) : []),
     { titel: 'Nachverfolgen', zeichen: 'telefon', gruppe: 'Nachverfolgen', tun: () => springeZu('lv', lv()?.id ?? '', { modul: 'ava', ansicht: 'nachverfolgen' }) },
     ...(lv() && bieter().length ? [{ titel: 'Bieterliste', zeichen: 'drucken', gruppe: 'Datei', rechts: true, tun: (e: MouseEvent) => {
       const l = lv()!, lvText = `LV ${String(l.werte.nummer ?? '')} ${String(l.werte.name ?? '')}`.trim();

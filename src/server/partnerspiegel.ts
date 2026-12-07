@@ -4,13 +4,13 @@
 // Dieser Server ruft das Bauportal nie selbst auf – er antwortet nur, und nur mit dem Schlüssel, den das Bauportal beim Verbinden übergeben hat.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { timingSafeEqual } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readdirSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Db } from './db';
 import { MINDESTLAENGE, schluesselHier, schluesselSetzen } from './partnerschluessel';
 import { Dienstfehler } from './ablage';
 import { pdfAus } from './druck';
-import { UNTERLAGEN, type Partnerdateien, type Unterlage } from './partner';
+import { UNTERLAGEN, type Partnerdateien, type Unterlage, FOTO_SCHLUESSEL } from './partner';
 
 /** Was gespiegelt wird – Tabelle → Schlüsselspalte. Andere Tabellen nimmt der Spiegel nicht an. */
 export const SPIEGEL: Record<string, string> = {
@@ -20,7 +20,7 @@ export const SPIEGEL: Record<string, string> = {
 
 /** Schlüssel der Dateien im Spiegel: der Bauzeitenplan als PDF je Freigabe, die Unterlagen des Auftrags je Angebot. */
 export const dateiSchluessel = { plan: (freigabe: string) => `p${freigabe}`, unterlage: (art: Unterlage, angebot: string) => `u${art}-${angebot}` };
-const SCHLUESSEL = new RegExp(`^(p|u(${UNTERLAGEN.map((u) => u.art).join('|')})-)[0-9a-f-]{36}$`);
+const SCHLUESSEL = new RegExp(`^((p|u(${UNTERLAGEN.map((u) => u.art).join('|')})-)[0-9a-f-]{36}|f[0-9a-f-]{36}-[0-9a-f-]{36})$`);
 
 const ordner = () => path.join(process.env.DATEN_PFAD ?? '/data', 'partnerportal');
 const datei = (s: string) => path.join(ordner(), s);
@@ -33,6 +33,10 @@ export function dateienAusDemSpiegel(): Partnerdateien {
     pdf: (html) => pdfAus(html),   // der Druckdienst läuft im Stack des Partnerportals mit
     unterlage: async (_f, angebot, art) => existsSync(datei(dateiSchluessel.unterlage(art, angebot))) ? readFileSync(datei(dateiSchluessel.unterlage(art, angebot))) : null,
     unterlagen: async (_f, angebot) => UNTERLAGEN.map((u) => u.art).filter((a) => existsSync(datei(dateiSchluessel.unterlage(a, angebot)))),
+    fotos: async (positionen) => { const p = new Set(positionen), aus: Record<string, string[]> = {};
+      for (const n of existsSync(ordner()) ? readdirSync(ordner()) : []) { const m = FOTO_SCHLUESSEL.exec(n); if (m && p.has(m[1]!)) (aus[m[1]!] ??= []).push(n); }
+      return aus; },
+    foto: async (k) => (FOTO_SCHLUESSEL.test(k) && existsSync(datei(k)) ? readFileSync(datei(k)) : null),
   };
 }
 

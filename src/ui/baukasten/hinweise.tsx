@@ -2,6 +2,7 @@
 // Gemeldet wird mit hinweis() aus dem Unterbau (unterbau/meldungen.ts).
 import { For } from 'solid-js';
 import { meldungSchliessen, meldungen } from '../unterbau/meldungen';
+import { Kreuz } from './kreuz';
 
 export function Hinweise() {
   return (
@@ -10,7 +11,7 @@ export function Hinweise() {
         <div class="hinweis" classList={{ fehler: h.art === 'fehler' }}>
           <span>{h.text}</span>
           {h.aktion && <button class="knopf klein auf-dunkel" onClick={() => { h.aktion!.tun(); meldungSchliessen(h.nr); }}>{h.aktion.titel}</button>}
-          <button class="knopf klein still auf-dunkel" aria-label="Hinweis schließen" onClick={() => meldungSchliessen(h.nr)}>×</button>
+          <Kreuz titel="Hinweis schließen" aufDunkel onZu={() => meldungSchliessen(h.nr)} />
         </div>
       )}</For>
     </div>

@@ -116,6 +116,7 @@ export function lvDateiKnoepfe(l: Zeile): Knopf[] {
     { titel: 'Drucken', zeichen: 'drucken', gruppe: 'Datei', rechts: true, tun: (e: MouseEvent) => zeigeMenue(e, [
       { titel: 'LV drucken …', tun: () => druckOeffnen('ava.lv', l.id) },
       { titel: 'Preisspiegel …', hinweis: angebote ? undefined : 'erst mit Angeboten', gesperrt: !angebote, tun: () => druckOeffnen('ava.preisspiegel', l.id) },
+      { titel: 'Vergabevorschlag …', hinweis: angebote ? undefined : 'erst mit Angeboten', gesperrt: !angebote, tun: () => druckOeffnen('ava.vergabevorschlag', l.id) },
       { titel: 'Massenermittlung …', hinweis: aufmass ? undefined : 'erst mit Aufmaß', gesperrt: !aufmass, tun: () => druckOeffnen('ava.massenermittlung', l.id) }]) },
   ];
 }
@@ -711,7 +712,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
                           <Klappe zu={zu().has(z().id)} onKlick={(e) => umschalten(z().id, e.altKey)} /></Show>
                         <Show when={z().titel} fallback={Art(nachId(id))}><Zeichen name="gliederung" groesse={14} /></Show>
                         <span class="lvt-oz" title={p.struktur ? 'Zum Verschieben die Zeile greifen und ziehen (Strg: kopieren)' : undefined}>{z().oz}</span>
-                        <span class="lvt-text">{wert(z(), s)}</span><Show when={!z().titel && (mitAnhang().has(id) || !!nachId(id)?.werte.skizze)}><span class="lvt-anhang" title="Fotos oder Dokumente an dieser Position"><Zeichen name="foto" groesse={12} /></span></Show><Show when={!z().titel && nachId(id)?.werte.schwerpunkt === true}><span class="lvt-marke" title="Schwerpunktposition">S</span></Show></span> : wert(z(), s)}>
+                        <span class="lvt-text">{wert(z(), s)}</span><Show when={!z().titel && (mitAnhang().has(id) || !!nachId(id)?.werte.skizze)}><span class="lvt-anhang" title="Fotos oder Dokumente an dieser Position"><Zeichen name="foto" groesse={17} /></span></Show><Show when={!z().titel && nachId(id)?.werte.schwerpunkt === true}><span class="lvt-marke" title="Schwerpunktposition">S</span></Show></span> : wert(z(), s)}>
                       <input class="lvt-edit" value={edit()!.text} aria-label={edit()!.spalte === 'oz' ? 'OZ' : s.titel} ref={(el) => queueMicrotask(() => { el.focus(); if (edit()?.alles) el.select(); else el.setSelectionRange(el.value.length, el.value.length); })}
                         onInput={(e) => setEdit({ ...edit()!, text: e.currentTarget.value })} onKeyDown={(e) => editTaste(e, z())} onBlur={() => { const e = edit(); if (e && e.id === id) uebernehmen(); }} />
                     </Show>

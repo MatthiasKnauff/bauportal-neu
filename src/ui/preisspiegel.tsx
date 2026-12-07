@@ -129,6 +129,8 @@ export function Preisspiegel(m: Mitte): JSX.Element {
     ...(lv() ? [{ titel: 'Drucken', zeichen: 'drucken', gruppe: 'Datei', rechts: true, tun: (e: MouseEvent) => zeigeMenue(e, [
       { titel: 'Preisspiegel …', hinweis: ang().length ? undefined : 'erst mit Angeboten', gesperrt: !ang().length, tun: () => setBieterDruck('preisspiegel') },
       { titel: 'Angebots-LV …', hinweis: ang().length ? undefined : 'erst mit Angeboten', gesperrt: !ang().length, tun: () => setBieterDruck('angebot_lv') },
+      { titel: 'Eröffnungsprotokoll …', hinweis: ang().length ? undefined : 'erst mit Angeboten', gesperrt: !ang().length, tun: () => druckOeffnen('ava.eroeffnung', lv()!.id) },
+      { titel: 'Vergabevorschlag …', hinweis: ang().length ? undefined : 'erst mit Angeboten', gesperrt: !ang().length, tun: () => druckOeffnen('ava.vergabevorschlag', lv()!.id) },
       { titel: 'LV …', tun: () => druckOeffnen('ava.lv', lv()!.id) }]) }] : []),
     ...((lv() || projektId()) && darf('angebot', 'schreiben') ? [{ titel: 'Import', zeichen: 'import', gruppe: 'Datei', rechts: true, tun: (e: MouseEvent) => zeigeMenue(e, [
       { titel: 'GAEB-Angebot (X84) …', gesperrt: !lv(), tun: () => gaebEinlesen(String(lv()!.werte.projekt), lv()!.id) },

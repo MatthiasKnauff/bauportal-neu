@@ -18,6 +18,7 @@ import { AlleDateien, ordnerFestlegen } from './dateien';
 import { Rahmen } from './baukasten/rahmen';
 import { appOeffnen } from './sprung';
 import { Mittetext } from './baukasten/leereseite';
+import { Kreuz } from './baukasten/kreuz';
 
 
 /** Unter der Karte: geprüft (von, am) oder zu prüfen – und für Prüfer:innen „Fachlich geprüft – ins Wiki“. */
@@ -135,7 +136,7 @@ export function WikiWarnung(): JSX.Element {
   return (
     <Show when={warnung()}>{(w) => (
       <div class="wiki-warnung" role="status">
-        <div class="wiki-warnung-kopf"><b>⚠ Aufpassen bei „{w().text.slice(0, 60)}“</b><button type="button" class="knopf klein still" aria-label="Schließen" onClick={() => setWarnung(null)}>✕</button></div>
+        <div class="wiki-warnung-kopf"><b>⚠ Aufpassen bei „{w().text.slice(0, 60)}“</b><Kreuz titel="Schließen" onZu={() => setWarnung(null)} /></div>
         <Show when={w().wiki.length}><small>Aus dem Wiki</small>
           <For each={w().wiki}>{(x) => <button type="button" class="verweis" title={x.kurz} onClick={() => zeigeEintrag(x.id)}>{x.titel}</button>}</For></Show>
         <Show when={w().maengel.length}><small>Frühere Mängel</small>

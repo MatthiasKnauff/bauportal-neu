@@ -5,6 +5,7 @@
 import { Show, onCleanup, onMount, type JSX } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { merken } from '../unterbau/speicher';
+import { Kreuz } from './kreuz';
 
 /** hg: Höhe, an der Ecke gezogen (05.12.2026 – vorher „h“, gemerkt auch ohne Ziehen; das alte gilt nicht mehr) */
 interface Lage { x: number; y: number; b?: number; hg?: number }
@@ -84,7 +85,7 @@ export function Schwebefenster(p: { titel: string; onZu: () => void; children: J
         <Show when={p.blaettern}>{(b) => <>
           <button type="button" class="knopf blaetter-pfeil" aria-label="Voriger Eintrag" title="vorheriger Eintrag (↑ oder Bild↑)" disabled={!b().vor} onClick={() => b().schritt(-1)}>↑</button>
           <button type="button" class="knopf blaetter-pfeil" aria-label="Nächster Eintrag" title="nächster Eintrag (↓ oder Bild↓)" disabled={!b().nach} onClick={() => b().schritt(1)}>↓</button></>}</Show>
-        <Show when={!p.ohneKreuz}><button type="button" class="knopf still" aria-label="Fenster schließen" title="Schließen (Esc)" onClick={p.onZu}>×</button></Show>
+        <Show when={!p.ohneKreuz}><Kreuz titel="Fenster schließen" hinweis="Schließen (Esc)" onZu={p.onZu} /></Show>
       </div></Show>
       <div class="schwebefenster-inhalt">{p.children}</div>
       <Show when={p.fuss}><div class="schwebefenster-fuss">{p.fuss}</div></Show>

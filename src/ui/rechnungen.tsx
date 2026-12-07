@@ -29,6 +29,7 @@ import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abglei
 import { darf, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { datumText, heuteIso as heute } from '../kern/datum';
+import { Kreuz } from './baukasten/kreuz';
 
 const feld = (n: string) => modell('rechnung').felder.find((f) => f.name === n)!;
 const darfSchreiben = (r: Zeile) => darf('rechnung', 'schreiben') && !istGeprueft(r);
@@ -258,7 +259,7 @@ function SchrittFenster(): JSX.Element {
               <Show when={nachAufmass(z()) && lv()} fallback={<><h3>Leistung</h3><Leistung r={z()} /></>}>
                 <div class="re-aufmass">
                   <div class="re-aufmass-baum"><div class="re-aufmass-knoepfe"><For each={knoepfe()}>{(k) => <button type="button" class="knopf klein" disabled={k.gesperrt} onClick={(e) => k.tun(e)}>{k.titel}</button>}</For></div><Aufmasspruefung {...mitte()} /></div>
-                  <Show when={lvZeiger() && sicht.lv_position?.[lvZeiger()!]}><div class="re-aufmass-karte"><AufmassKarte position={sicht.lv_position![lvZeiger()!]!} heftzwecke={<button type="button" class="knopf klein still" aria-label="Schließen" onClick={() => setLvZeiger(null)}>✕</button>} /></div></Show>
+                  <Show when={lvZeiger() && sicht.lv_position?.[lvZeiger()!]}><div class="re-aufmass-karte"><AufmassKarte position={sicht.lv_position![lvZeiger()!]!} heftzwecke={<Kreuz titel="Schließen" onZu={() => setLvZeiger(null)} />} /></div></Show>
                 </div>
               </Show>
             </Show>

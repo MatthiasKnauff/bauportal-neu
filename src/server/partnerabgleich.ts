@@ -9,7 +9,7 @@ import { PARTNERPORTAL_ID } from '../module/verwaltung/beipackzettel';
 import { type Db } from './db';
 import { werteAus } from './druck';
 import { pdfAus, pdfVon } from './druck';
-import { bauzeitenplanSeite, UNTERLAGEN, unterlageSeite } from './partner';
+import { bauzeitenplanSeite, UNTERLAGEN, unterlageSeite, fotoSchluessel, positionsFotos } from './partner';
 import { eingaengeVerarbeiten } from './partnereingang';
 import { dateiSchluessel } from './partnerspiegel';
 import { MINDESTLAENGE, neuerAbgleichSchluessel, schluesselHier, schluesselSetzen } from './partnerschluessel';
@@ -101,6 +101,9 @@ async function sammeln(db: Db, register: Modulregister): Promise<{ tabellen: Rec
     const s = await unterlageSeite(db, register, u.art, a);
     if (s) dateien.push({ schluessel: dateiSchluessel.unterlage(u.art, a), signatur: sha(s.html), holen: () => pdfVon(s) });
   }
+  // Fotos an den Positionen der ausgeschriebenen LVs (nicht beauftragte Angebote: die Bieter:in soll sehen, was gemeint ist)
+  const pos = tabellen.o_lv_position!.map((z) => String(z.id));
+  for (const f of await positionsFotos(db, pos)) dateien.push({ schluessel: fotoSchluessel(f.position, f.id), signatur: sha(`${f.id}|${f.groesse}`), holen: f.holen });
   return { tabellen, dateien };
 }
 

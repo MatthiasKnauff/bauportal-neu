@@ -65,6 +65,10 @@ export const lv: ObjektModell = {
     { name: 'abgabe', spalte: true, kurz: 'Abgabe bis', titel: 'Angebotsabgabe bis', art: 'datum', datumVorschlaege: [{ titel: '+2 Wochen', wochen: 2 }, { titel: '+3 Wochen', wochen: 3 }, { titel: '+4 Wochen', wochen: 4 }], kartenBreite: 3, gruppe: 'Ausschreibung' },
     { name: 'abgabe_zeit', titel: 'Uhrzeit', art: 'auswahl', optionen: UHRZEITEN, eigeneWerte: true, erbt: true, kartenBreite: 3, gruppe: 'Ausschreibung' },
     { name: 'abgabeort', titel: 'Abgabeort', art: 'auswahl', optionen: ABGABEORTE, eigeneWerte: true, erbt: true, gruppe: 'Ausschreibung' },
+    // Vergabe (Wunsch 07.12.2026): Begründung des Vergabevorschlags und die Freigabe durch die Bauherr:in – analog (Unterschrift auf dem Vergabevorschlag, hier vermerkt)
+    { name: 'vergabe_begruendung', titel: 'Begründung des Vergabevorschlags', art: 'langtext', gruppe: 'Vergabe' },
+    { name: 'vergabe_frei_am', spalte: true, titel: 'Vergabe freigegeben am', art: 'datum', kartenBreite: 2, gruppe: 'Vergabe' },
+    { name: 'vergabe_frei_durch', spalte: true, titel: 'freigegeben durch (Bauherr:in)', art: 'text', kartenBreite: 4, gruppe: 'Vergabe' },
     { name: 'eroeffnung', spalte: true, titel: 'Eröffnungstermin (Submission)', art: 'datum', datumVorschlaege: [{ titel: 'am Abgabetag', tage: 0, ab: 'abgabe' }, { titel: '+1 Tag nach Abgabe', tage: 1, ab: 'abgabe' }, { titel: '+1 Woche nach Abgabe', wochen: 1, ab: 'abgabe' }], kartenBreite: 3, gruppe: 'Ausschreibung' },
     { name: 'bindefrist', spalte: true, titel: 'Zuschlags- und Bindefrist bis', art: 'datum', datumVorschlaege: [{ titel: '4 Wochen nach Abgabe', wochen: 4, ab: 'abgabe' }, { titel: '6 Wochen nach Abgabe', wochen: 6, ab: 'abgabe' }, { titel: '8 Wochen nach Abgabe', wochen: 8, ab: 'abgabe' }], kartenBreite: 3, gruppe: 'Ausschreibung' },
     { name: 'zuschlag', spalte: true, titel: 'Zuschlag erteilt am', art: 'datum', kartenBreite: 3, gruppe: 'Ausschreibung' },
@@ -237,6 +241,7 @@ export const angebot: ObjektModell = {
     { name: 'lv', titel: 'Leistungsverzeichnis', art: 'verweis', ziel: 'lv', pflicht: true, inListe: true, breite: 220, gruppe: 'Angebot' },
     { name: 'bieter', titel: 'Bieter:in', art: 'verweis', ziel: 'kontakt', pflicht: true, inListe: true, breite: 220, gruppe: 'Angebot', neuAnlegen: { art: 'firma' } },   // nicht in den Adressen: gleich als Firma anlegen (02.12.2026)
     { name: 'angeschrieben', spalte: true, titel: 'Angeschrieben am', art: 'datum', gruppe: 'Versand' },
+    { name: 'abgesagt', spalte: true, titel: 'Absage verschickt am', art: 'datum', gruppe: 'Versand' },   // Absage des Büros nach der Vergabe (Lauf „Absagen“)
     { name: 'rueckmeldung', titel: 'Rückmeldung', art: 'auswahl', optionen: RUECKMELDUNGEN, inListe: true, breite: 140, gruppe: 'Versand' },
     { name: 'zusage_bis', spalte: true, titel: 'Abgabe zugesagt bis', art: 'datum', kartenBreite: 3, gruppe: 'Versand', wenn: { rueckmeldung: ['will_abgeben'] } },
     { name: 'absage_grund', titel: 'Grund der Absage', art: 'text', vorschlagen: true, kartenBreite: 3, gruppe: 'Versand', wenn: { rueckmeldung: ['gibt_nicht_ab'] } },
@@ -253,6 +258,11 @@ export const angebot: ObjektModell = {
     { name: 'nebenangebote', titel: 'enthält Nebenangebote', art: 'ja_nein', kartenBreite: 3, gruppe: 'Angebot' },
     { name: 'rechnerisch_geprueft', titel: 'rechnerisch geprüft', art: 'ja_nein', kartenBreite: 3, gruppe: 'Angebot' },
     { name: 'vorbehalte', titel: 'Vorbehalte / Abweichungen', art: 'langtext', gruppe: 'Angebot' },
+    // Eröffnung und formale Prüfung (Ablauf Vergabe, 07.12.2026): steht im Eröffnungsprotokoll
+    { name: 'verspaetet', titel: 'verspätet eingegangen', art: 'ja_nein', kartenBreite: 3, gruppe: 'Formale Prüfung' },
+    { name: 'unterschrieben', titel: 'unterschrieben', art: 'ja_nein', kartenBreite: 3, gruppe: 'Formale Prüfung' },
+    { name: 'vollstaendig', titel: 'vollständig (alle Preise, Erklärungen)', art: 'ja_nein', kartenBreite: 3, gruppe: 'Formale Prüfung' },
+    { name: 'nachweise', titel: 'Nachweise liegen vor (Eignung)', art: 'ja_nein', kartenBreite: 3, gruppe: 'Formale Prüfung' },
     { name: 'nachlass', titel: 'Nachlass in %', art: 'zahl', inListe: true, breite: 100, kartenBreite: 2, gruppe: 'Konditionen' },
     { name: 'nachlass_eur', titel: 'und/oder Nachlass in €', art: 'zahl', spalte: true, kartenBreite: 2, gruppe: 'Konditionen' },
     { name: 'skonto', spalte: true, titel: 'Skonto in %', art: 'zahl', kartenBreite: 2, gruppe: 'Konditionen' },
@@ -634,6 +644,31 @@ export const ava: Beipackzettel = {
     ],
   }, {
     // Preisspiegel (wie bisher unter „Drucken ▾“): die EP aller Bieter:innen nebeneinander, unten Summe, nach Nachlass, Rang
+    // Eröffnungsprotokoll (Submission): wer hat wann abgegeben, verspätet, Summe laut Angebot, formale Prüfung – mit Unterschriften
+    id: 'ava.eroeffnung', titel: 'Eröffnungsprotokoll', objekt: 'lv',
+    dateiname: 'Eröffnungsprotokoll {nummer} {name}', fuss: '{buero} · Eröffnungsprotokoll {nummer} {name}', rolle: 'lv',
+    bloecke: [
+      { id: 'kopf', art: 'briefkopf' },
+      { id: 'titel', art: 'titel', text: 'Protokoll der Angebotseröffnung', unter: '{nummer} {name}' },
+      { id: 'termine', art: 'felder', felder: ['vergabeart', 'abgabe', 'eroeffnung'] },
+      { id: 'angebote', art: 'berechnet', quelle: 'ava.eroeffnung', titel: 'Eingegangene Angebote' },
+      { id: 'unterschriften', art: 'unterschriften', parteien: ['Verhandlungsleitung', 'Schriftführung'] },
+    ],
+  }, {
+    // Vergabevorschlag an die Bauherr:in (wie im bisherigen Bauportal entschieden, Wunsch 07.12.2026): Angebote nach Rang, Vorschlag mit
+    // Begründung, darunter die Freigabe der Vergabe mit Datum und Unterschrift
+    id: 'ava.vergabevorschlag', titel: 'Vergabevorschlag', objekt: 'lv',
+    dateiname: 'Vergabevorschlag {nummer} {name}', fuss: '{buero} · Vergabevorschlag {nummer} {name}', rolle: 'lv',
+    bloecke: [
+      { id: 'kopf', art: 'briefkopf' },
+      { id: 'titel', art: 'titel', text: 'Vergabevorschlag', unter: '{nummer} {name}' },
+      { id: 'einleitung', art: 'absatz', text: 'Die eingegangenen Angebote wurden rechnerisch, technisch und wirtschaftlich geprüft. Wir schlagen vor, den Auftrag an die mit ◆ gekennzeichnete Firma zu vergeben.' },
+      { id: 'angebote', art: 'berechnet', quelle: 'ava.vergabevorschlag', titel: 'Angebote nach Rang (netto, nach Nachlass)' },
+      { id: 'begruendung', art: 'text', feld: 'vergabe_begruendung', titel: 'Begründung' },
+      { id: 'freigabe', art: 'absatz', text: 'Freigabe der Vergabe: Mit der Unterschrift stimmt die Bauherr:in der Vergabe an die vorgeschlagene Firma zu.' },
+      { id: 'unterschriften', art: 'unterschriften', parteien: ['Architekt:in (Vorschlag)', 'Bauherr:in (Freigabe, Datum)'] },
+    ],
+  }, {
     id: 'ava.preisspiegel', titel: 'Preisspiegel', objekt: 'lv',
     dateiname: 'Preisspiegel {nummer} {name}', fuss: '{buero} · Preisspiegel {nummer} {name}', rolle: 'lv',
     bloecke: [

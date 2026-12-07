@@ -42,6 +42,12 @@ export const kontakt: ObjektModell = {
     { name: 'ort', titel: 'Ort', art: 'text', vorschlagen: true, inListe: true, breite: 150, gruppe: 'Anschrift', umkreis: 'plz' },
     { name: 'stichworte', spalte: true, titel: 'Stichwörter', art: 'schlagworte', gruppe: 'Einordnung' },   // was die Firma kann – zum Finden
     { name: 'tags', spalte: true, titel: 'Tags', art: 'schlagworte', gruppe: 'Einordnung' },                                        // eure Einschätzung (z. B. Stammfirma)
+    // Eignung als Bieter:in (Ablauf Vergabe, 07.12.2026): Nachweise mit Ablaufdatum – abgelaufene zeigt die Bieterwahl
+    { name: 'freistellung_bis', spalte: true, titel: 'Freistellungsbescheinigung (§ 48b EStG) gültig bis', art: 'datum', kartenBreite: 3, gruppe: 'Eignung', wenn: { art: ['firma'] } },
+    { name: 'versicherung_bis', spalte: true, titel: 'Betriebshaftpflicht nachgewiesen bis', art: 'datum', kartenBreite: 3, gruppe: 'Eignung', wenn: { art: ['firma'] } },
+    { name: 'unbedenklichkeit_bis', spalte: true, titel: 'Unbedenklichkeit (BG, Krankenkasse) gültig bis', art: 'datum', kartenBreite: 3, gruppe: 'Eignung', wenn: { art: ['firma'] } },
+    { name: 'praequalifikation', titel: 'Präqualifikation (PQ-Nummer)', art: 'text', kartenBreite: 3, gruppe: 'Eignung', wenn: { art: ['firma'] } },
+    { name: 'referenzen', titel: 'Referenzen', art: 'langtext', gruppe: 'Eignung', wenn: { art: ['firma'] } },
     { name: 'rechtsform', titel: 'Rechtsform', art: 'text', vorschlagen: true, gruppe: 'Firma / Rechnung', wenn: { art: ['firma', 'bauherr', 'plotdienst'] } },
     { name: 'sitz', titel: 'Sitz / Registergericht', art: 'text', vorschlagen: true, gruppe: 'Firma / Rechnung', wenn: { art: ['firma', 'bauherr', 'plotdienst'] } },
     { name: 'hrb', titel: 'Handelsregister', art: 'text', gruppe: 'Firma / Rechnung', wenn: { art: ['firma', 'bauherr', 'plotdienst'] } },

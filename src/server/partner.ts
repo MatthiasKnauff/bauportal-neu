@@ -16,7 +16,7 @@ import type { Druckzeile } from '../module/bauzeitenplan/druck';
 import { freigabeOptionen, planFuerPartner, type Planquelle } from '../module/projekte/freigabe';
 import { tabelle, type Db, SYSTEM } from './db';
 import { pdfAus, werteAus } from './druck';
-import type { Projektdaten } from './ablage';
+import { originalGanz, type Projektdaten } from './ablage';
 import { formteile, grenzeAus } from '../kern/mehrteilig';
 import { logoDaten } from './buerodatei';
 import { heuteGeschickt, type Eingangsstelle } from './partnereingang';
@@ -95,7 +95,7 @@ iframe{width:100%;height:calc(100vh - 140px);border:1px solid #e2e2dc;background
 table.kosten{width:100%;max-width:760px;border-collapse:collapse;background:#fff;border:1px solid #e2e2dc;margin:0 0 16px}table.kosten th,table.kosten td{padding:6px 10px;border-bottom:1px solid #eee;text-align:left}table.kosten .r{text-align:right;white-space:nowrap}table.kosten tr.s td{font-weight:700}.h{color:#666;font-size:13px}
 .ok{color:#2f6f4f;font-weight:600}.fehler{color:#a33;font-weight:600}
 .zugang{max-width:420px;margin:30px auto;background:#fff;border:1px solid #e2e2dc;border-radius:10px;padding:16px 18px}.zugang h1{margin:0 0 10px;font-size:20px}.zugang form{display:flex;flex-direction:column;gap:10px;margin:0 0 10px}.zugang label{display:flex;flex-direction:column;gap:4px;font-size:14px}.zugang input{font:inherit;padding:8px 10px;border:1px solid #cfcfc8;border-radius:8px}.zugang .haupt{align-self:flex-start;font:inherit;padding:7px 16px;border:1px solid #2f6f4f;border-radius:999px;background:#2f6f4f;color:#fff;cursor:pointer}.zugang .hinweis{background:#fff4d6;color:#5b4300;padding:8px 10px;border-radius:8px}.knopf-link{border:0;background:none;color:#2f6f4f;text-decoration:underline;cursor:pointer;font:inherit;padding:0}
-table.lv td{vertical-align:top}table.lv tr.titel{cursor:pointer}table.lv .klapp{display:inline-block;width:1em;color:#666}table.lv .kt{font-weight:600}table.kosten textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit;font-size:13px;padding:4px 6px;border:1px solid #cfcfc8;border-radius:6px}table.kosten .lt{margin:4px 0 0;font-size:13px;color:#444}table.lv .lt{margin:4px 0 0;font-size:13px;color:#444;line-height:1.4}table.lv .lt:empty{display:none}table.lv tr.titel td{background:#f3f3f0}table.lv tr.rot td{background:#fbebeb}input.z{width:96px;text-align:right;font:inherit;padding:4px 6px;border:1px solid #cfcfc8;border-radius:6px}input.e{width:60px;font:inherit;padding:4px 6px;border:1px solid #cfcfc8;border-radius:6px}table.lv input[type=text]:not(.z){width:100%;font:inherit;padding:4px 6px;border:1px solid #cfcfc8;border-radius:6px;box-sizing:border-box}.kond{display:flex;gap:16px;flex-wrap:wrap}.summe{font-size:16px}.knoepfe button,form.gaeb button,button.zweit{font:inherit;padding:8px 16px;border:1px solid #2f6f4f;border-radius:999px;background:#2f6f4f;color:#fff;cursor:pointer}button.zweit{background:#fff;color:#2f6f4f}textarea#pa-bem{display:block;width:100%;max-width:760px;min-height:70px;font:inherit;padding:8px;border:1px solid #cfcfc8;border-radius:8px;box-sizing:border-box}
+table.lv td{vertical-align:top}.pfotos{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}.pfotos img{height:90px;max-width:160px;object-fit:cover;border:1px solid #cfcfc8;border-radius:6px;display:block}table.lv tr.titel{cursor:pointer}table.lv .klapp{display:inline-block;width:1em;color:#666}table.lv .kt{font-weight:600}table.kosten textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit;font-size:13px;padding:4px 6px;border:1px solid #cfcfc8;border-radius:6px}table.kosten .lt{margin:4px 0 0;font-size:13px;color:#444}table.lv .lt{margin:4px 0 0;font-size:13px;color:#444;line-height:1.4}table.lv .lt:empty{display:none}table.lv tr.titel td{background:#f3f3f0}table.lv tr.rot td{background:#fbebeb}input.z{width:96px;text-align:right;font:inherit;padding:4px 6px;border:1px solid #cfcfc8;border-radius:6px}input.e{width:60px;font:inherit;padding:4px 6px;border:1px solid #cfcfc8;border-radius:6px}table.lv input[type=text]:not(.z){width:100%;font:inherit;padding:4px 6px;border:1px solid #cfcfc8;border-radius:6px;box-sizing:border-box}.kond{display:flex;gap:16px;flex-wrap:wrap}.summe{font-size:16px}.knoepfe button,form.gaeb button,button.zweit{font:inherit;padding:8px 16px;border:1px solid #2f6f4f;border-radius:999px;background:#2f6f4f;color:#fff;cursor:pointer}button.zweit{background:#fff;color:#2f6f4f}textarea#pa-bem{display:block;width:100%;max-width:760px;min-height:70px;font:inherit;padding:8px;border:1px solid #cfcfc8;border-radius:8px;box-sizing:border-box}
 @media (max-width:760px){.nur-gross{display:none}}@media (min-width:761px){.nur-klein{display:none}}
 .angebot{max-width:1080px;margin:0 auto}.angebot h2{margin:6px 0 2px;font-size:21px}.block{background:#fff;border:1px solid #e2e2dc;border-radius:12px;padding:14px 16px;margin:0 0 14px}
 .block h3{margin:0 0 8px;font-size:16px}.angebot table.kosten.lv{max-width:none;border:0;margin:0}.angebot .knoepfe{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
@@ -166,11 +166,29 @@ export interface Partnerdateien {
   unterlagen(freigabe: string, angebot: string): Promise<Unterlage[]>;
   /** eine Druckseite als PDF (Quittung des Online-Angebots) */
   pdf(html: string): Promise<Buffer>;
+  /** Fotos an den Positionen eines LV (Wunsch 07.12.2026: auch im Online-Angebot): je Position die Schlüssel ihrer Bilder */
+  fotos(positionen: string[]): Promise<Record<string, string[]>>;
+  /** ein Foto (JPG, PNG, WebP) – null: gibt es nicht */
+  foto(schluessel: string): Promise<Buffer | null>;
+}
+/** Foto an einer LV-Position (Online-Angebot): Position und Dokument stehen im Schlüssel – so findet die Seite sie ohne eigene Tabelle */
+export const FOTO_SCHLUESSEL = /^f([0-9a-f-]{36})-([0-9a-f-]{36})$/;
+export const fotoSchluessel = (position: string, dokument: string) => `f${position}-${dokument}`;
+/** Die Fotos an LV-Positionen: abgelegte Bilder (Dokumente mit Bezug zur Position), nichts aus dem Papierkorb. */
+export async function positionsFotos(db: Db, positionen: string[]): Promise<{ id: string; position: string; groesse: number; holen: () => Promise<Buffer> }[]> {
+  if (!positionen.length) return [];
+  const z = (await db.query("select d.id, d.bezug, d.projekt, d.ort, d.pfad, d.name, d.groesse, p.nummer, p.ordner from o_dokument d join o_projekt p on p.id = d.projekt where d.bezug_objekt = 'lv_position' and d.bezug::text = any($1::text[]) and not d.geloescht and lower(d.name) ~ '\\.(jpe?g|png|webp)$' order by d.eingang, d.name", [positionen])).rows as
+    { id: string; bezug: string; projekt: string; ort: string; pfad: string; name: string; groesse: number; nummer: string | null; ordner: string | null }[];
+  return z.map((d) => ({ id: String(d.id), position: String(d.bezug), groesse: Number(d.groesse ?? 0), holen: () => originalGanz(db, { projekt: d.projekt, projektdaten: d, ort: d.ort, pfad: d.pfad }) }));
 }
 export function dateienHier(db: Db, register: Modulregister): Partnerdateien {
   return { planPdf: (_freigabe, html) => pdfAus(html), pdf: (html) => pdfAus(html),
     unterlage: async (_f, angebot, art) => { const s = await unterlageSeite(db, register, art, angebot); return s ? pdfVon(s) : null; },
-    unterlagen: async (_f, angebot) => { const aus: Unterlage[] = []; for (const u of UNTERLAGEN) if (await unterlageZiel(db, u.art, angebot)) aus.push(u.art); return aus; } };
+    unterlagen: async (_f, angebot) => { const aus: Unterlage[] = []; for (const u of UNTERLAGEN) if (await unterlageZiel(db, u.art, angebot)) aus.push(u.art); return aus; },
+    fotos: async (positionen) => { const aus: Record<string, string[]> = {};
+      for (const d of await positionsFotos(db, positionen)) (aus[d.position] ??= []).push(fotoSchluessel(d.position, d.id));
+      return aus; },
+    foto: async (k) => { const m = FOTO_SCHLUESSEL.exec(k), d = m ? (await positionsFotos(db, [m[1]!])).find((x) => x.id === m[2]) : undefined; return d ? d.holen() : null; } };
 }
 
 /** Dateien zum Online-Angebot (unterschriebene Seite, Unterlagen wie Datenblätter): PDF oder Foto, bis 20 MB je Sendung,
@@ -326,6 +344,15 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     const name = `${u!.titel} ${g!.projektName}.pdf`.replace(/[\\/:*?"<>|]+/g, '-');
     return pdfSenden(reply, name, pdf);
   });
+  // Foto an einer Position des LV – nur angemeldet am Link, und nur Fotos dieses LV
+  app.get('/partner/:s/foto/:k', async (req, reply) => {
+    const { s, k } = req.params as { s: string; k: string }, m = FOTO_SCHLUESSEL.exec(k), g = m ? await freigabeZu(db, register, s) : null;
+    const l = g && g.f.inhalt === 'angebot' && (await zugang(db, req, g.id)) === 'drin' ? await angebotLage(db, register, g) : null;
+    const bild = l && l.positionen.some((p) => p.id === m![1]) ? await e.dateien.foto(k) : null;
+    if (!bild) return antwort(reply, 404, UNGUELTIG);
+    const art = bild[0] === 0xff ? 'image/jpeg' : bild[0] === 0x89 ? 'image/png' : 'image/webp';
+    return reply.header('content-type', art).header('cache-control', 'private, max-age=3600').header('x-content-type-options', 'nosniff').send(bild);
+  });
   app.get('/partner/:s/quittung', async (req, reply) => {
     const g = await freigabeZu(db, register, (req.params as { s: string }).s);
     const l = g && g.f.inhalt === 'angebot' && (await zugang(db, req, g.id)) === 'drin' ? await angebotLage(db, register, g) : null;
@@ -356,7 +383,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
       // Adresse des Portals, die z. B. vor dem Umzug noch auf eine Adresse zeigt, die es noch nicht gibt (Fehler 07.12.2026)
       const t = zeichnenLink(g.id, (req.params as { s: string }).s), basis = `${req.protocol}://${req.host}`;
       const qr = await QRCode.toString(`${basis}/partner/${s}/zeichnen/${t}`, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
-      return antwort(reply, 200, seite(`Angebot ${g.projektName}`, `${kopf}<main>${angebotHtml(l, s, g.f, String((req.query as { m?: string }).m ?? ''), { t, qr })}</main>`, ANGEBOT_SKRIPT));
+      return antwort(reply, 200, seite(`Angebot ${g.projektName}`, `${kopf}<main>${angebotHtml(l, s, g.f, String((req.query as { m?: string }).m ?? ''), { t, qr }, await e.dateien.fotos(l.positionen.map((p) => p.id)))}</main>`, ANGEBOT_SKRIPT));
     }
     if (g.f.inhalt !== 'bauzeitenplan') return antwort(reply, 404, UNGUELTIG);   // nur Terminplan und Online-Angebot (Neuanfang 06.12.2026)
     // am Handy wie im Bauportal „Jetzt“ (module/bauzeitenplan/jetzt.ts), am großen Bildschirm der Plan

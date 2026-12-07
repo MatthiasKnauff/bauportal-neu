@@ -6,7 +6,7 @@ import { datumText } from '../../kern/datum';
 import { nummerUndName } from '../../kern/werttext';
 
 type E = { id: string; werte: Werte };
-export type Lauf = 'versand' | 'erinnerung' | 'nachversand';
+export type Lauf = 'versand' | 'erinnerung' | 'nachversand' | 'absage';
 
 export const LAEUFE: Record<Lauf, { titel: string; knopf: string; betreff: string; text: string; unterlagen: boolean }> = {
   versand: { titel: 'Angebotsanfrage an Bieter:innen', knopf: 'An Bieter:innen senden', unterlagen: true,
@@ -21,6 +21,12 @@ export const LAEUFE: Record<Lauf, { titel: string; knopf: string; betreff: strin
     betreff: 'Geänderte Unterlagen: {lv} – {projekt}',
     text: '{anrede}\n\nzu unserer Anfrage {lv} für das Bauvorhaben {bauvorhaben} haben sich die Unterlagen geändert. Anbei der aktuelle Stand – bitte legen Sie ihn Ihrem Angebot zugrunde.\n\n'
       + 'Abgabe des Angebots bis {abgabe}.\n\nMit freundlichen Grüßen\n\n{signatur}' },
+  // Absage an die unterlegenen Bieter:innen nach der Vergabe (Wunsch von Matthias, 07.12.2026 nachgeholt) – wie jeder Lauf über den Mail-Dialog
+  absage: { titel: 'Absage an die übrigen Bieter:innen', knopf: 'Absagen', unterlagen: false,
+    betreff: 'Ihr Angebot {lv} – {projekt}',
+    text: '{anrede}\n\nvielen Dank für Ihr Angebot zu {lv} für das Bauvorhaben {bauvorhaben} und die Mühe, die Sie sich damit gemacht haben.\n\n'
+      + 'Der Auftrag wurde inzwischen vergeben. Ihr Angebot konnten wir dabei leider nicht berücksichtigen.\n\n'
+      + 'Wir würden uns freuen, Sie bei künftigen Ausschreibungen wieder anfragen zu dürfen.\n\nMit freundlichen Grüßen\n\n{signatur}' },
 };
 
 const tag = (iso: unknown) => datumText(iso) || '…';
@@ -68,6 +74,8 @@ export function anredeFuer(p: Person | undefined): string {
 export function vorab(lauf: Lauf, angebote: E[]): E[] {
   return angebote.filter((a) => {
     if (a.werte.rueckmeldung === 'gibt_nicht_ab') return false;
+    // Absage: wer ein Angebot abgegeben hat, nicht beauftragt ist und noch keine Absage bekommen hat
+    if (lauf === 'absage') return !!a.werte.eingang && a.werte.beauftragt !== true && !a.werte.abgesagt;
     if (lauf === 'versand') return !a.werte.angeschrieben;
     if (lauf === 'erinnerung') return !!a.werte.angeschrieben && !a.werte.eingang && a.werte.rueckmeldung !== 'will_abgeben';
     return !!a.werte.angeschrieben;

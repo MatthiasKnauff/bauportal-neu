@@ -7,6 +7,7 @@ import { istText } from '../../kern/lvarten';
 import { beitrag } from './aufmass';
 import { nachOz, wertung, zaehlt, zahl } from './rechnung';
 import { geld as eur } from '../../kern/werttext';
+import { datumText } from '../../kern/datum';
 
 type E = { id: string; werte: Werte };
 const zt = (n: number | null | undefined) => (n == null ? '' : n.toLocaleString('de-DE', { maximumFractionDigits: 3 }));
@@ -100,7 +101,36 @@ export function nachtragsTabelle(positionen: E[]): DruckTabelle[] {
 }
 
 const firmaVon = (hole: Hole) => (k: string) => String(hole('kontakt', 'id', k)[0]?.werte.name ?? 'Bieter:in');
+/** Vergabevorschlag: die Angebote nach Rang – vorgeschlagen (◆) ist das beauftragte, sonst das auf Rang 1. */
+export function vergabeTabelle(positionen: E[], angebote: E[], preise: E[], firma: (k: string) => string): DruckTabelle[] {
+  const ep = new Map(preise.map((x) => [`${String(x.werte.angebot)}|${String(x.werte.position)}`, x.werte.ep == null ? null : Number(x.werte.ep)]));
+  const w = wertung(positionen, angebote, (a, p) => ep.get(`${a}|${p}`) ?? null), nachId = new Map(angebote.map((a) => [a.id, a]));
+  const vor = angebote.find((a) => a.werte.beauftragt === true)?.id ?? w.find((x) => x.rang === 1)?.angebot;
+  const zeilen = [...w].sort((a, b) => (a.rang ?? 999) - (b.rang ?? 999)).map((x) => { const a = nachId.get(x.angebot)!;
+    const hinweis = [a.werte.ausgeschlossen === true ? 'ausgeschlossen' : '', x.fehlend ? `${x.fehlend} ${x.fehlend === 1 ? 'Preis fehlt' : 'Preise fehlen'}` : '', a.werte.skonto ? `Skonto ${zt(zahl(a.werte.skonto))} %` : ''].filter(Boolean).join(' · ');
+    return { zellen: [x.angebot === vor ? '◆' : '', x.rang == null ? '–' : String(x.rang), firma(String(a.werte.bieter ?? '')), eur(x.netto), zahl(a.werte.nachlass) ? `${zt(zahl(a.werte.nachlass))} %` : '', eur(x.nachLass), hinweis] }; });
+  return [{ spalten: [{ titel: '' }, { titel: 'Rang' }, { titel: 'Firma' }, { titel: 'Summe netto €', rechts: true }, { titel: 'Nachlass', rechts: true }, { titel: 'nach Nachlass €', rechts: true }, { titel: 'Hinweis' }], zeilen }];
+}
+
+/** Eröffnungsprotokoll: jedes eingegangene Angebot in der Reihenfolge des Eingangs. */
+export function eroeffnungTabelle(positionen: E[], angebote: E[], preise: E[], firma: (k: string) => string): DruckTabelle[] {
+  const ep = new Map(preise.map((x) => [`${String(x.werte.angebot)}|${String(x.werte.position)}`, x.werte.ep == null ? null : Number(x.werte.ep)]));
+  const w = new Map(wertung(positionen, angebote, (a, p) => ep.get(`${a}|${p}`) ?? null).map((x) => [x.angebot, x]));
+  const ja = (v: unknown) => (v === true ? 'ja' : v === false ? 'nein' : '');
+  const zeilen = [...angebote].sort((a, b) => String(a.werte.eingang ?? '').localeCompare(String(b.werte.eingang ?? ''))).map((a, i) => ({ zellen: [String(i + 1), firma(String(a.werte.bieter ?? '')),
+    datumText(a.werte.eingang) + (a.werte.verspaetet === true ? ' – verspätet' : ''), eur(w.get(a.id)?.netto ?? null), zahl(a.werte.nachlass) ? `${zt(zahl(a.werte.nachlass))} %` : '', ja(a.werte.unterschrieben), ja(a.werte.vollstaendig), a.werte.nebenangebote === true ? 'ja' : ''] }));
+  return [{ spalten: [{ titel: 'Nr.' }, { titel: 'Firma' }, { titel: 'Eingang' }, { titel: 'Summe netto €', rechts: true }, { titel: 'Nachlass', rechts: true }, { titel: 'unterschrieben' }, { titel: 'vollständig' }, { titel: 'Nebenangebote' }], zeilen }];
+}
+
 export const DRUCKQUELLEN: Record<string, Druckquelle> = {
+  'ava.eroeffnung': { braucht: [{ objekt: 'lv_position', feld: 'lv', wert: 'id' }, { objekt: 'angebot', feld: 'lv', wert: 'id' }, { objekt: 'angebot_preis', feld: 'projekt', wert: 'projekt' },
+    { objekt: 'kontakt', feld: 'id', aus: { objekt: 'angebot', feld: 'bieter' } }],
+  tabellen: (hole, lv) => { const A = hole('angebot', 'lv', lv.id).filter((a) => !!a.werte.eingang), ids = new Set(A.map((a) => a.id));
+    return eroeffnungTabelle(hole('lv_position', 'lv', lv.id).filter((p) => !p.werte.nachtrag), A, hole('angebot_preis', 'projekt', String(lv.werte.projekt ?? '')).filter((x) => ids.has(String(x.werte.angebot))), firmaVon(hole)); } },
+  'ava.vergabevorschlag': { braucht: [{ objekt: 'lv_position', feld: 'lv', wert: 'id' }, { objekt: 'angebot', feld: 'lv', wert: 'id' }, { objekt: 'angebot_preis', feld: 'projekt', wert: 'projekt' },
+    { objekt: 'kontakt', feld: 'id', aus: { objekt: 'angebot', feld: 'bieter' } }],
+  tabellen: (hole, lv) => { const A = hole('angebot', 'lv', lv.id).filter((a) => !!a.werte.eingang || a.werte.beauftragt === true), ids = new Set(A.map((a) => a.id));
+    return vergabeTabelle(hole('lv_position', 'lv', lv.id).filter((p) => !p.werte.nachtrag), A, hole('angebot_preis', 'projekt', String(lv.werte.projekt ?? '')).filter((x) => ids.has(String(x.werte.angebot))), firmaVon(hole)); } },
   'ava.preisspiegel': { braucht: [{ objekt: 'lv_position', feld: 'lv', wert: 'id' }, { objekt: 'angebot', feld: 'lv', wert: 'id' }, { objekt: 'angebot_preis', feld: 'projekt', wert: 'projekt' },
     { objekt: 'kontakt', feld: 'id', aus: { objekt: 'angebot', feld: 'bieter' } }],
   tabellen: (hole, lv, wahl) => { const A = hole('angebot', 'lv', lv.id).filter((a) => !wahl?.ohne(`angebot:${a.id}`)), ids = new Set(A.map((a) => a.id));   // die vor dem Druck gewählten Bieter:innen

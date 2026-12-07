@@ -27,3 +27,19 @@ test('Plotdienst wie bisher: Art „Plot…“ oder Gewerk „Plotdienst“', ()
   assert.ok(istPlotdienst({ art: 'plotdienst' })); assert.ok(istPlotdienst({ art: 'Plotservice' }));
   assert.ok(istPlotdienst({ art: 'firma', gewerk: 'Druck, Plotdienst' })); assert.ok(!istPlotdienst({ art: 'firma', gewerk: 'Maler' }));
 });
+
+import { vergabeTabelle } from '../src/module/ava/lvdruck';
+import { vorab } from '../src/module/ava/bieterversand';
+test('Vergabevorschlag: Angebote nach Rang, ◆ am beauftragten bzw. am günstigsten', () => {
+  const P = [{ id: 'p1', werte: { art: 'normal', menge: 10, oz: '01' } }];
+  const A: { id: string; werte: Record<string, string | number | boolean | null> }[] = [{ id: 'a', werte: { bieter: 'k1', eingang: '2026-12-01' } }, { id: 'b', werte: { bieter: 'k2', eingang: '2026-12-01', nachlass: 10 } }];
+  const E = [{ id: '1', werte: { angebot: 'a', position: 'p1', ep: 100 } }, { id: '2', werte: { angebot: 'b', position: 'p1', ep: 105 } }];
+  const t = vergabeTabelle(P, A, E, (k) => k)[0]!.zeilen.map((z) => z.zellen);
+  assert.deepEqual(t.map((z) => [z[0], z[1], z[2]]), [['◆', '1', 'k2'], ['', '2', 'k1']]);
+  const t2 = vergabeTabelle(P, [{ ...A[0]!, werte: { ...A[0]!.werte, beauftragt: true } }, A[1]!], E, (k) => k)[0]!.zeilen.map((z) => z.zellen);
+  assert.equal(t2.find((z) => z[2] === 'k1')![0], '◆');
+});
+test('Absage: nur wer ein Angebot abgegeben hat, nicht beauftragt ist und noch keine Absage hat', () => {
+  const A: { id: string; werte: Record<string, string | number | boolean | null> }[] = [{ id: '1', werte: { eingang: '2026-12-01', beauftragt: true } }, { id: '2', werte: { eingang: '2026-12-01' } }, { id: '3', werte: {} }, { id: '4', werte: { eingang: '2026-12-01', abgesagt: '2026-12-05' } }];
+  assert.deepEqual(vorab('absage', A).map((a) => a.id), ['2']);
+});

@@ -1842,7 +1842,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .lvt-sperre { border: 0; background: none; cursor: pointer; padding: 0 calc(4 * var(--px)); font-size: calc(13 * var(--px)); }
 .lvt-fuss { position: sticky; bottom: calc(-20 * var(--px)); background: var(--flaeche); border-top: 1px solid var(--rand-stark); }
 /* Zeichen „Foto/Dokument an der Position“ im LV-Baum */
-.lvt-anhang { display: inline-flex; margin-left: calc(4 * var(--px)); color: var(--text-still); vertical-align: middle; }
+.lvt-anhang { display: inline-flex; margin-left: calc(6 * var(--px)); color: var(--akzent); vertical-align: middle; }
 /* Summen unter der Tabelle: Höhe am Trenner ziehen (Wunsch 07.12.2026) – was nicht passt, rollt im Fuß */
 .lvt-fuss-zeilen { overflow-y: auto; } .lvt-fuss > .griff-trenner { position: sticky; top: 0; } .lvt-fuss .lvt-zeile:first-child { font-weight: 600; } .lvt-fuss .lvt-zeile.stark { font-weight: 700; }
 .lvt-fuss .lvt-zeile { height: auto; } .lvt-fuss .lvt-zelle { height: auto; min-height: calc(30 * var(--px)); line-height: 1.3; padding-top: calc(6 * var(--px)); padding-bottom: calc(6 * var(--px)); white-space: normal; }
@@ -3144,3 +3144,8 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .signatur-html { min-height: calc(70 * var(--px)); border: 1px dashed var(--rand-stark); border-radius: calc(6 * var(--px)); padding: calc(8 * var(--px)); background: var(--flaeche); overflow: auto; }
 .signatur-html:empty::before { content: attr(data-leer); color: var(--text-still); }
 .signatur-html:focus { outline: 2px solid var(--akzent); }
+
+/* Baustein Kreuz (07.12.2026): ✕ zum Schließen, überall gleich – 30 px Fläche, deutliches Zeichen */
+.kreuz { flex: none; width: calc(30 * var(--px)); height: calc(30 * var(--px)); display: inline-grid; place-items: center; border: 1px solid transparent; border-radius: calc(8 * var(--px)); background: transparent; color: var(--text-still); font-size: calc(17 * var(--px)); line-height: 1; cursor: pointer; }
+.kreuz:hover { background: var(--still); color: var(--text); border-color: var(--rand); }
+.kreuz.auf-dunkel { color: #fff; border-color: rgba(255, 255, 255, .35); } .kreuz.auf-dunkel:hover { background: rgba(255, 255, 255, .15); color: #fff; }

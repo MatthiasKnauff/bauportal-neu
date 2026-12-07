@@ -3,6 +3,7 @@
 import { For, onCleanup, onMount } from 'solid-js';
 import type { Spaltenwahl } from './spalten';
 import { fixLage } from '../unterbau/design';
+import { Kreuz } from './kreuz';
 
 /** Das kleine Feld „Spalten“: Häkchen zum Zeigen, Griff ⋮⋮ zum Verschieben (oder Alt+↑/↓), „Standard“ – wie im bisherigen Bauportal. */
 export function Spaltenfeld(p: { spalten: Spaltenwahl; ort: { x: number; y: number }; onZu: () => void }) {
@@ -17,7 +18,7 @@ export function Spaltenfeld(p: { spalten: Spaltenwahl; ort: { x: number; y: numb
   onCleanup(() => { document.removeEventListener('pointerdown', draussen, true); document.removeEventListener('keydown', taste, true); });
   return (
     <div class="spaltenfeld" ref={feld} role="dialog" aria-label="Spalten">
-      <div class="spaltenfeld-kopf"><strong>Spalten</strong><button class="knopf klein still" aria-label="Spalten schließen" onClick={p.onZu}>×</button></div>
+      <div class="spaltenfeld-kopf"><strong>Spalten</strong><Kreuz titel="Spalten schließen" onZu={p.onZu} /></div>
       <SpaltenListe spalten={p.spalten} />
       <div class="spaltenfeld-fuss"><button class="verweis" onClick={p.spalten.zuruecksetzen}>Standard</button><span class="still-text klein-text">Ziehen am ⋮⋮ ändert die Reihenfolge</span></div>
     </div>

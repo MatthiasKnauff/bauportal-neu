@@ -149,17 +149,22 @@ const MELDUNG: Record<string, [string, boolean]> = {
 };
 
 /** Die Seite des Online-Angebots (Formular oder, nach „Fertig“, nur lesen). */
-export function angebotHtml(l: Lage, s: string, f: Werte, meldung: string, handy?: { t: string; qr: string }): string {
+export function angebotHtml(l: Lage, s: string, f: Werte, meldung: string, handy?: { t: string; qr: string }, fotos: Record<string, string[]> = {}): string {
+  // zugeklappt beginnen (Wunsch 07.12.2026): nur die obersten Titel – außer es fehlen Preise (dann stehen die roten Zeilen offen da)
+  const offen = meldung === 'fehlt', titelOz = l.positionen.filter((p) => p.w.art === 'titel').map((p) => String(p.w.oz ?? '')).filter(Boolean);
+  const unterTitel = (oz: string) => titelOz.some((t) => t !== oz && oz.startsWith(`${t}.`));
+  const weg = (oz: string) => (!offen && unterTitel(oz) ? ' hidden' : '');
+  const bilder = (id: string) => (fotos[id]?.length ? `<div class="pfotos">${fotos[id]!.map((k) => `<a href="/partner/${s}/foto/${k}" target="_blank" rel="noopener"><img loading="lazy" src="/partner/${s}/foto/${k}" alt="Foto zur Position"></a>`).join('')}</div>` : '');
   const zu = !!l.entwurf.fertig, rot = new Set(meldung === 'fehlt' ? l.positionen.filter((p) => pflicht(p, l.einstellung.bedarf) && l.entwurf.ep[p.id] == null).map((p) => p.id) : []);
   const m = MELDUNG[meldung], sm = summe(l);
   const zeile = (p: { id: string; w: Werte }) => {
     const art = String(p.w.art || 'normal'), oz = sicher(String(p.w.oz ?? ''));
     // Gliederung auf- und zuklappen (Wunsch 07.12.2026): Klick auf einen Titel blendet alles darunter aus (data-oz, ANGEBOT_SKRIPT)
-    if (art === 'titel') return `<tr class="titel" data-oz="${oz}" tabindex="0" aria-expanded="true"><td><span class="klapp" aria-hidden="true">▾</span> ${oz}</td><td colspan="5"><b>${sicher(String(p.w.kurztext ?? ''))}</b></td></tr>`;
-    if (!MIT_PREIS.has(art)) return `<tr class="text" data-oz="${oz}"><td>${oz}</td><td colspan="5"><div class="kt">${sicher(String(p.w.kurztext ?? ''))}</div><p class="lt">${sicher(String(p.w.langtext ?? '')).replace(/\n/g, '<br>')}</p></td></tr>`;
+    if (art === 'titel') return `<tr class="titel" data-oz="${oz}" tabindex="0" aria-expanded="${offen ? 'true' : 'false'}"${weg(oz)}><td><span class="klapp" aria-hidden="true">${offen ? '▾' : '▸'}</span> ${oz}</td><td colspan="5"><b>${sicher(String(p.w.kurztext ?? ''))}</b></td></tr>`;
+    if (!MIT_PREIS.has(art)) return `<tr class="text" data-oz="${oz}"${weg(oz)}><td>${oz}</td><td colspan="5"><div class="kt">${sicher(String(p.w.kurztext ?? ''))}</div><p class="lt">${sicher(String(p.w.langtext ?? '')).replace(/\n/g, '<br>')}</p>${bilder(p.id)}</td></tr>`;
     const ep = l.entwurf.ep[p.id], gp = ep == null ? null : (art === 'pauschal' ? 1 : Number(p.w.menge ?? 0)) * ep;
     const zusatzArt = art === 'bedarf' ? ' <small>(Bedarf)</small>' : art === 'alternativ' ? ' <small>(Alternative)</small>' : art === 'zuschlag' ? ' <small>(Zuschlag in %)</small>' : '';
-    return `<tr${rot.has(p.id) ? ' class="rot"' : ''} data-oz="${oz}"><td>${oz}</td><td><div class="kt">${sicher(String(p.w.kurztext ?? ''))}${zusatzArt}${pflicht(p, l.einstellung.bedarf) ? '' : ' <small>– freiwillig</small>'}</div><p class="lt">${sicher(String(p.w.langtext ?? '')).replace(/\n/g, '<br>')}</p>
+    return `<tr${rot.has(p.id) ? ' class="rot"' : ''} data-oz="${oz}"${weg(oz)}><td>${oz}</td><td><div class="kt">${sicher(String(p.w.kurztext ?? ''))}${zusatzArt}${pflicht(p, l.einstellung.bedarf) ? '' : ' <small>– freiwillig</small>'}</div><p class="lt">${sicher(String(p.w.langtext ?? '')).replace(/\n/g, '<br>')}</p>${bilder(p.id)}
       ${zu ? (l.entwurf.angaben[p.id] ? `<p>Angaben: ${sicher(l.entwurf.angaben[p.id]!)}</p>` : '') : `<label>Angaben (Fabrikat, Typ …) <input type="text" name="ag_${p.id}" value="${sicher(l.entwurf.angaben[p.id] ?? '')}" maxlength="500"></label>`}</td>
       <td class="r">${menge(p.w.menge)} ${sicher(String(p.w.einheit ?? ''))}</td>
       <td class="r">${zu ? geld(ep) : `<input class="z" type="text" inputmode="decimal" name="ep_${p.id}" value="${geld(ep)}" aria-label="Einheitspreis ${oz}">`}</td><td class="r">${geld(gp)}</td></tr>`;
@@ -248,7 +253,9 @@ function neu(){var s=0;f.querySelectorAll('tr[data-ep]').forEach(function(r){var
 f.addEventListener('input',neu);neu();});
 document.querySelectorAll('table.lv tr.titel').forEach(function(t){function um(){var oz=t.getAttribute('data-oz')+'.',auf=t.getAttribute('aria-expanded')!=='true';t.setAttribute('aria-expanded',auf?'true':'false');t.querySelector('.klapp').textContent=auf?'▾':'▸';
 var r=t.nextElementSibling;while(r&&(r.getAttribute('data-oz')||'').indexOf(oz)===0){if(auf){r.hidden=false;if(r.classList.contains('titel')){r.setAttribute('aria-expanded','true');r.querySelector('.klapp').textContent='▾';}}else r.hidden=true;r=r.nextElementSibling;}}
-t.addEventListener('click',function(e){if(e.target.closest('input,a,button'))return;um();});t.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();um();}});});
+function merk(){try{var l=[];document.querySelectorAll('table.lv tr.titel[aria-expanded="true"]').forEach(function(x){l.push(x.getAttribute('data-oz'));});sessionStorage.setItem('pa-auf',JSON.stringify(l));}catch(e){}}
+try{if(t.getAttribute('aria-expanded')!=='true'&&!t.hidden&&JSON.parse(sessionStorage.getItem('pa-auf')||'[]').indexOf(t.getAttribute('data-oz'))>=0)um();}catch(e){}
+t.addEventListener('click',function(e){if(e.target.closest('input,a,button'))return;um();merk();});t.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();um();merk();}});});
 document.querySelectorAll('.zeichnen-form').forEach(function(f){var c=f.querySelector('canvas'),x=c.getContext('2d'),zug=false,leer=true;
 function gross(){var r=c.getBoundingClientRect(),d=window.devicePixelRatio||1;c.width=Math.round(r.width*d);c.height=Math.round(r.height*d);x.scale(d,d);x.lineWidth=2.2;x.lineCap='round';x.lineJoin='round';x.strokeStyle='#1a2a6c';leer=true;}
 function stimmt(){var r=c.getBoundingClientRect(),d=window.devicePixelRatio||1;return c.width===Math.round(r.width*d)&&c.height===Math.round(r.height*d);}

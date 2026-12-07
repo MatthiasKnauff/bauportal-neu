@@ -54,6 +54,22 @@ await g.getByLabel(/^Passwort/).fill('dach-meier-2026'); await g.getByLabel('Noc
 await g.reload(); if (/Anmelden/.test(await text())) { await g.getByLabel('Passwort').fill('neues-passwort-1'); await g.getByRole('button', { name: 'Anmelden' }).click(); }
 ok(/Angebot: .*Dachdeckung/.test(await text()) && /Abgabe bis 29\.01\.2099/.test(await text()), 'Seite des Online-Angebots mit Frist');
 ok(await g.getByLabel('Einheitspreis 01.0010').count() === 1 && await g.getByLabel('Einheitspreis 01.0020').count() === 1, 'Preisfelder je Position (auch Bedarf)');
+// zugeklappt beginnen (Wunsch 07.12.2026): unter den Titeln ist alles ausgeblendet; aufgeklappt bleibt es auch nach dem Speichern (je Fenster gemerkt)
+{ const ti = g.locator('table.lv tr.titel');
+  if (await ti.count()) { ok(await ti.first().getAttribute('aria-expanded') === 'false' && await g.getByLabel('Einheitspreis 01.0010').isHidden(), 'LV beginnt zugeklappt');
+    for (const t of await g.locator('table.lv tr.titel[aria-expanded="false"]').all()) if (await t.isVisible()) await t.click();
+    ok(await g.getByLabel('Einheitspreis 01.0010').isVisible(), 'aufgeklappt: Preisfelder sichtbar'); } }
+// Foto an einer Position (Wunsch 07.12.2026): im Bauportal an die Position gelegt, steht es auch im Online-Angebot
+{ const jpg = '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=';
+  const erste = (await S()).lv_position.find((x) => !x.geloescht && x.werte.lv === lv && x.werte.oz === '01.0010');
+  const r = await a.request.post(B + '/api/dokument/ablegen', { data: { id: crypto.randomUUID(), projekt: p.id, art: 'Foto', name: 'Dachrand.jpg', unterordner: 'Fotos', inhalt: jpg, vorschau: jpg, bezug_objekt: 'lv_position', bezug: erste.id } });
+  ok(r.ok(), 'Foto an die Position gelegt ' + (r.ok() ? '' : await r.text()));
+  await g.reload(); const bild = g.locator('table.lv .pfotos img').first();
+  ok(await g.locator('table.lv .pfotos img').count() === 1 && await g.getByLabel('Einheitspreis 01.0010').isVisible(), 'Online-Angebot: Foto an der Position, LV bleibt aufgeklappt');
+  const f = await g.request.get(new URL(await bild.getAttribute('src'), B).toString());
+  ok(f.ok() && /image\/jpeg/.test(f.headers()['content-type'] ?? ''), 'das Foto wird ausgeliefert');
+  const fremd = await (await br.newContext()).request.get(new URL(await bild.getAttribute('src'), B).toString());
+  ok(fremd.status() === 404, 'ohne Anmeldung am Link kein Foto'); }
 
 // speichern: Preise kommen ans Angebot im Bauportal
 await g.getByLabel('Einheitspreis 01.0010').fill('25,40');
