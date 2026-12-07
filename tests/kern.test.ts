@@ -15,7 +15,7 @@ import { anwenden, gegenbefehl, type Befehl, type Zeile } from '../src/kern/befe
 import { SYSTEM, alsBenutzer, schemaAnlegen, verbinden, type Absender, type Db } from '../src/server/db';
 import { Ablehnung, befehlAusfuehren, befehleSeit, schnappschuss } from '../src/server/protokoll';
 import { festeKennung, grundausstattung } from '../src/server/grundausstattung';
-import { kennwortSetzen, pruefwertUebernehmen } from '../src/server/anmeldung';
+import { anmelden, ersteinrichtung, kennwortSetzen, notfallzugang, pruefwertUebernehmen } from '../src/server/anmeldung';
 import { baueServer } from '../src/server/server';
 import { versionKopieren, versionsregelnAnmelden } from '../src/server/versionen';
 import { gebaeudemodellRegelnAnmelden } from '../src/server/gebaeudemodell';
@@ -3722,5 +3722,21 @@ test('Rüge: die Fotos der übernommenen Mängel als Anlage im Ausdruck (wie bis
     assert.ok(s.html.includes('Anlage – Fotos zu den Mängeln') && s.html.includes('Riss an der Ecke') && !s.html.includes('Gehört nicht dazu'), 'nur die Fotos der Mängel der Rüge');
     const ohne = await seiteBauen(db, register, wer, 'post.vorgang', v, ['Fotos zu den Mängeln']);
     assert.ok(!ohne.html.includes('Riss an der Ecke'), 'Teil „Fotos zu den Mängeln“ abgewählt');
+  } finally { await weg(); }
+});
+
+test('Notfallzugang: Kennwort aus dem Stack (NOTFALL_ANMELDENAME / NOTFALL_KENNWORT)', async () => {
+  const { db, weg } = await frischeDb();
+  try {
+    await ersteinrichtung(db, register, { name: 'Erika', anmeldename: 'erika', kennwort: 'altes-kennwort-123' });
+    assert.equal(await notfallzugang(db, register, undefined, undefined), null, 'ohne Variablen passiert nichts');
+    assert.match(String(await notfallzugang(db, register, undefined, 'neues-kennwort-123')), /gesetzt/);
+    assert.ok(await anmelden(db, 'erika', 'neues-kennwort-123'), 'die einzige Administrator:in mit neuem Kennwort');
+    assert.equal(await anmelden(db, 'erika', 'altes-kennwort-123'), null);
+    await notfallzugang(db, register, 'Notfall', 'noch-ein-kennwort-1');
+    const n = await anmelden(db, 'notfall', 'noch-ein-kennwort-1');
+    assert.ok(n?.admin, 'neues Konto als Administrator:in');
+    assert.match(String(await notfallzugang(db, register, undefined, 'drittes-kennwort-1')), /mehrere/, 'zwei Administrator:innen: Name nötig');
+    await assert.rejects(notfallzugang(db, register, 'notfall', 'kurz'), 'zu kurzes Kennwort wird abgelehnt');
   } finally { await weg(); }
 });

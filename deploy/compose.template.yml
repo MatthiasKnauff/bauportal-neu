@@ -24,6 +24,9 @@ services:
       OFFICE_INTERN_URL: http://office:9980   # Bauportal Office (Collabora) – leer: aus
       OFFICE_WOPI_URL: http://app:8000
       DIENST_SCHLUESSEL: ${DB_PASSWORT:-bauportal}
+      # Notfallzugang (Kennwort vergessen): setzt die Deploy-Automatik über „Zugang setzen“ nur für einen Neustart
+      NOTFALL_ANMELDENAME: ${NOTFALL_ANMELDENAME:-}
+      NOTFALL_KENNWORT: ${NOTFALL_KENNWORT:-}
     volumes:
       - daten:/data
 

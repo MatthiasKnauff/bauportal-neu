@@ -127,6 +127,35 @@ export async function sitzungAnlegen(db: Db, benutzerId: string, wo: { geraet?: 
   return token;
 }
 
+/**
+ * Notfallzugang über Umgebungsvariablen (NOTFALL_ANMELDENAME, NOTFALL_KENNWORT) – für vergessene Zugangsdaten, gesetzt von der
+ * Deploy-Automatik („Zugang setzen“) nur für einen Neustart. Mit Anmeldenamen: dieses Konto bekommt das Kennwort, wird entsperrt und
+ * Administrator:in – fehlt es, wird es angelegt. Ohne Anmeldenamen: die einzige Administrator:in. Gibt die Meldung fürs Protokoll zurück.
+ */
+export async function notfallzugang(db: Db, register: Modulregister, anmeldename: string | undefined, kennwort: string | undefined): Promise<string | null> {
+  if (!kennwort) return null;
+  const k = pruefeKennwort(kennwort);
+  const name = String(anmeldename ?? '').trim().toLowerCase();
+  const r = name
+    ? await db.query('select id, rolle, gesperrt from o_benutzer where anmeldename = $1 and not geloescht', [name])
+    : await db.query(`select id, rolle, gesperrt from o_benutzer where rolle = '${ADMIN_ROLLE}' and not geloescht`);
+  if (!name && r.rows.length > 1) return 'Notfallzugang: mehrere Administrator-Konten – NOTFALL_ANMELDENAME angeben';
+  let id = r.rows[0]?.id as string | undefined;
+  if (!id) {
+    if (!name) return 'Notfallzugang: kein Konto gefunden – NOTFALL_ANMELDENAME angeben, dann wird es angelegt';
+    id = randomUUID();
+    await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'benutzer', art: 'anlegen', objektId: id, gesehen: ALLES_GESEHEN,
+      werte: { name, anmeldename: name, rolle: ADMIN_ROLLE } });
+  } else {
+    const aenderung: Record<string, unknown> = {};
+    if (r.rows[0].rolle !== ADMIN_ROLLE) aenderung.rolle = ADMIN_ROLLE;
+    if (r.rows[0].gesperrt) aenderung.gesperrt = false;
+    if (Object.keys(aenderung).length) await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'benutzer', art: 'aendern', objektId: id, werte: aenderung, gesehen: ALLES_GESEHEN });
+  }
+  await kennwortSetzen(db, id, k);
+  return `Notfallzugang: Kennwort für ${name || 'die Administrator:in'} gesetzt – NOTFALL_KENNWORT jetzt wieder aus dem Stack entfernen`;
+}
+
 /** Anmeldename und Kennwort prüfen – die Sitzung legt der Aufrufer an (außerhalb des Büronetzes erst nach der Bestätigung am Handy). */
 export async function anmelden(db: Db, anmeldename: unknown, kennwort: unknown): Promise<Benutzer | null> {
   const r = await db.query(
