@@ -3,7 +3,8 @@
 //    einen Arbeitstag, als Parameter ?t= – für einen Pfadteil ist er zu lang) und öffnet den Link pdfeditor://open?u=<Adresse>. Der Editor sieht nie die Sitzung oder Zugangsdaten.
 //  – Unter der Adresse liegen Plan, Striche und Bilder – gleiche Form wie im Partnerportal (/partner/:s/editor/:i), so kann der
 //    Editor beide gleich behandeln. Striche legt der Editor als die Person an (Rechte der Datenbank), löschen nur eigene.
-import type { OfficeOeffnen } from './office';
+import type { Office, OfficeNeu } from './office';
+import { OFFICE_NEU } from '../module/dateien/office';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Modulregister } from '../kern/modul';
@@ -37,7 +38,7 @@ const VERBINDEN = new Map<string, { bis: number; pruefzahl: string; name: string
 /** a: Name der Datei, wenn f ein Dokument ist (sonst der letzte Teil des Pfads) */
 interface Schluessel { u: string; n: string; p: string; f: string; e: number; s: string; a?: string }
 
-export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; umgebung: string; nachBefehlen: () => void; officeOeffnen: OfficeOeffnen; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
+export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; umgebung: string; nachBefehlen: () => void; office: Office; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
   const { db, register } = e;
   const herkunft = (req: FastifyRequest) => `${req.protocol}://${req.host}`;
   const nicht = (reply: FastifyReply) => reply.code(404).send({ fehler: 'Dieser Link gilt nicht (mehr) – bitte im Bauportal neu öffnen' });
@@ -156,7 +157,14 @@ export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Mod
   app.post(`${PFAD}/konto/office`, { preHandler: nurEditor }, async (req) => {
     const b = (req.body ?? {}) as { projekt?: unknown; pfad?: unknown };
     if (!istKennung(b.projekt)) throw new Dienstfehler('Projekt fehlt', 400);
-    return await e.officeOeffnen(req, req.benutzer!, b.projekt, b.pfad);
+    return await e.office.oeffnen(req, req.benutzer!, b.projekt, b.pfad);
+  });
+  // Neue Office-Datei (Wunsch 07.12.2026): leer oder aus einer Vorlage des Büros, im gewählten Ordner – wie „＋ Neu“ in „Dateien“
+  app.get(`${PFAD}/konto/office/vorlagen`, { preHandler: nurEditor }, async () => ({ arten: OFFICE_NEU, ...await e.office.vorlagen() }));
+  app.post(`${PFAD}/konto/office/neu`, { preHandler: nurEditor }, async (req) => {
+    const b = (req.body ?? {}) as OfficeNeu;
+    if (!istKennung(b.projekt)) throw new Dienstfehler('Projekt fehlt', 400);
+    return await e.office.neu(req.benutzer!, b);
   });
   // Datei vom Rechner teilen (Wunsch 04.12.2026): wer eine eigene Datei im Editor offen hat und einlädt, legt sie als Dokument
   // im Projekt ab (Projektordner „Skizzen“, auf dem Testserver im Speicher des Bauportals) – dieselbe Datei sehen dann alle.

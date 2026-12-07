@@ -68,8 +68,15 @@ async function ersetzen(db: Db, ordner: string, pfad: string, daten: Buffer, fas
 
 /** Was officeRouten anderen Stellen gibt: Schlüssel und Adresse des Editors für eine Datei (auch für den PDF-Editor) */
 export type OfficeOeffnen = (req: FastifyRequest, wer: Benutzer, projekt: unknown, pfad: unknown) => Promise<{ url: string; token: string; ttl: number; schreiben: boolean; herkunft: string }>;
+export interface OfficeNeu { projekt?: string; ordner?: string; name?: string; art?: string; vorlage?: string }
+/** was der PDF-Editor von Bauportal Office braucht – dieselben Wege wie „Dateien“ (Öffnen, ＋ Neu mit Vorlagen) */
+export interface Office {
+  oeffnen: OfficeOeffnen;
+  vorlagen: () => Promise<{ ordner: string; vorlagen: { name: string; art: string }[] }>;
+  neu: (wer: Benutzer, b: OfficeNeu) => Promise<{ pfad: string; testserver: boolean }>;
+}
 
-export function officeRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; umgebung: string; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): OfficeOeffnen {
+export function officeRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; umgebung: string; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): Office {
   const { db } = e;
   const nurLesen = e.umgebung === 'test';
   const sitzungen = new Map<string, number>();   // erste Speicherung je Öffnen → eine Fassung (nicht je automatischem Speichern)
@@ -147,13 +154,14 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     const da = new Set((await db.query('select name from kern_buerodatei where name = any($1)', [BUERO_VORLAGEN.map((x) => x.datei)])).rows.map((x) => String(x.name)));
     return BUERO_VORLAGEN.filter((v) => da.has(v.datei) && !liste.some((x) => x.name === v.name)).map((v) => ({ name: v.name, art: 'docx' }));
   };
-  app.get('/api/office/vorlagen', { preHandler: e.nurAngemeldet }, async (_req) => {
+  const vorlagenListe: Office['vorlagen'] = async () => {
     const v = await vorlagen(); return { ordner: v.ordner, vorlagen: [...await bueroVorlagen(v.liste), ...v.liste.map((x) => ({ name: x.name, art: OFFICE_ENDUNGEN[endungVon(x.name)] ?? '' }))] };
-  });
-  app.post('/api/office/neu', { preHandler: e.nurAngemeldet }, async (req) => {
-    const b = (req.body ?? {}) as { projekt?: string; ordner?: string; name?: string; art?: string; vorlage?: string };
-    const ordner = await ordnerFuer(req.benutzer!, b.projekt);
-    if (!(await darfSchreiben(req.benutzer!))) throw new Dienstfehler('Dazu fehlt dir das Recht', 403);
+  };
+  app.get('/api/office/vorlagen', { preHandler: e.nurAngemeldet }, async () => await vorlagenListe());
+  app.post('/api/office/neu', { preHandler: e.nurAngemeldet }, async (req) => await neu(req.benutzer!, (req.body ?? {}) as OfficeNeu));
+  const neu: Office['neu'] = async (wer, b) => {
+    const ordner = await ordnerFuer(wer, b.projekt);
+    if (!(await darfSchreiben(wer))) throw new Dienstfehler('Dazu fehlt dir das Recht', 403);
     const ziel = sauber(String(b.ordner ?? ''));
     if ([FASSUNGEN, '_Papierkorb'].includes(ziel.split('/')[0] ?? '')) throw new Dienstfehler('Bitte einen normalen Ordner wählen', 400);
     let daten: Buffer, art: string;
@@ -162,7 +170,7 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; register: Modulr
       const bv = x ? undefined : BUERO_VORLAGEN.find((y) => y.name === b.vorlage), bp = bv ? await buerodatei(db, bv.datei) : null;
       if (!x && !bp) throw new Dienstfehler('Diese Vorlage gibt es nicht mehr', 404);
       daten = bp ?? await lesen(db, v.ordner, x!.name); art = bp ? 'docx' : endungVon(x!.name);
-      daten = await platzhalterEinsetzen(req.benutzer!, String(b.projekt ?? ''), daten, art);
+      daten = await platzhalterEinsetzen(wer, String(b.projekt ?? ''), daten, art);
     } else {
       art = OFFICE_NEU.some((x) => x.art === b.art) ? String(b.art) : 'docx';
       daten = Buffer.from(await (await dienst('/leer', { art })).arrayBuffer());
@@ -171,7 +179,7 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     if (nurLesen) return { pfad: sauber(ziel, name), testserver: true };
     const r = (await (await dienst('/schreiben', { zugang: await zugang(db), pfad: sauber(ordner, ziel), name, inhalt: daten.toString('base64') })).json()) as { name: string };
     return { pfad: sauber(ziel, r.name), testserver: false };   // gleicher Name: die neue Datei bekommt „ (2)“ – überschrieben wird nie
-  });
+  };
   // Platzhalter in Vorlagen (Wunsch 01.12.2026): {projekt.name}, {projekt.ort}, {bauherr.name}, {buero.ort}, {heute}, {ich}, {eigen.gruss} … –
   // dieselbe Schreibweise und dieselbe Rechnung wie in den Ausdrucken (kern/druck einsetzen), hier für das Projekt, in dem die Datei entsteht
   const platzhalterEinsetzen = async (wer: Benutzer, projekt: string, daten: Buffer, art: string): Promise<Buffer> => {
@@ -232,7 +240,8 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; register: Modulr
   });
 
   // ---------- der Editor selbst: /office an den Container weiterreichen (Seiten und WebSocket) ----------
-  if (!officeAn()) return oeffnen;
+  const office: Office = { oeffnen, vorlagen: vorlagenListe, neu };
+  if (!officeAn()) return office;
   const ziel = new URL(INTERN);
   app.addHook('onRequest', async (req, reply) => {
     if (req.url !== PFAD && !req.url.startsWith(`${PFAD}/`)) return;
@@ -256,5 +265,5 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     const zu = () => { z.destroy(); socket.destroy(); };
     z.on('error', zu); socket.on('error', zu);
   });
-  return oeffnen;
+  return office;
 }

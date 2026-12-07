@@ -3580,6 +3580,13 @@ test('PDF-Editor verbinden: Prüfzahl, Schlüssel genau einmal, nur Editor-Wege,
     const of = await app.inject({ method: 'POST', url: '/pdfeditor/konto/office', headers: auth, payload: { projekt: p, pfad: 'Pläne/Kosten.xlsx' } });
     assert.equal(of.statusCode, 409, of.body); assert.match(of.json().fehler, /nicht eingerichtet/);
     assert.equal((await app.inject({ method: 'POST', url: '/pdfeditor/konto/office', payload: { projekt: p, pfad: 'Pläne/Kosten.xlsx' } })).statusCode, 401, 'nur mit dem Schlüssel des Editors');
+    // ＋ Neu (07.12.2026): derselbe Weg wie in „Dateien“ – hier ohne Dateidienst, also bis zur Ablage; ohne Schlüssel des Editors nichts
+    for (const [m, u, payload] of [['GET', '/pdfeditor/konto/office/vorlagen', undefined], ['POST', '/pdfeditor/konto/office/neu', { projekt: p, ordner: 'Pläne', art: 'xlsx', name: 'Mengen' }]] as const) {
+      const r = await app.inject({ method: m, url: u, headers: auth, payload });
+      assert.equal(r.statusCode, 424, r.body); assert.match(r.json().fehler, /Dateidienst/);
+      assert.equal((await app.inject({ method: m, url: u, payload })).statusCode, 401, u);
+    }
+    assert.equal((await app.inject({ method: 'POST', url: '/pdfeditor/konto/office/neu', headers: auth, payload: { art: 'xlsx' } })).statusCode, 400, 'ohne Projekt');
     // Plan öffnen: dieselbe Adresse wie beim Knopf, Striche kommen unter der Person an
     const o = (await app.inject({ method: 'POST', url: '/pdfeditor/konto/oeffnen', headers: auth, payload: { projekt: p, pfad: 'Pläne/Ansicht Nord.pdf' } })).json() as { adresse: string };
     const a = new URL(o.adresse), d = (await app.inject({ method: 'GET', url: a.pathname + a.search })).json() as { name: string; striche: string };
