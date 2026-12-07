@@ -25,6 +25,7 @@ import { ergaenzungen } from '../kern/textergaenzung';
 import { fehlendeAngaben, fehlendeText } from '../module/ava/bieterangaben';
 import { ausfuehren, ausfuehrenMehrere, lebende } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
+import { freigeben } from './freigaben';
 import { verweisNeu } from './baukasten/feld';
 import { hinweis } from './unterbau/meldungen';
 import { datumText, heuteIso as heute } from '../kern/datum';
@@ -121,6 +122,9 @@ export function Preisspiegel(m: Mitte): JSX.Element {
     ...(darf('angebot', 'schreiben') && (lv() ? !vergeben() : !!projektId()) ? [{ titel: 'Angebot', zeichen: 'import', gruppe: 'Neu', tun: einlesen }] : []),
     ...(darf('angebot', 'schreiben') && lv() && !vergeben() ? [{ titel: 'Bieter:in', zeichen: 'person_neu', gruppe: 'Neu', tun: () => setBieterOffen(true) }] : []),
     ...(lv() ? [{ titel: 'Besprechung', zeichen: 'vertrag', gruppe: 'Vergabe', gesperrt: !ang().length, tun: () => { const a = ang().find((x) => x.id === psAngebot()) ?? ang().find((x) => x.werte.beauftragt === true) ?? ang().find((x) => wVon(x)?.rang === 1); if (a) besprechungOeffnen(a); } }] : []),
+    // Freigabe der Vergabe durch die Bauherr:in online (08.12.2026): Link über das Partnerportal; auf Papier über Drucken → Vergabevorschlag
+    ...(lv() && darf('freigabe', 'schreiben') ? [{ titel: 'Freigabe Bauherr:in', zeichen: 'senden', gruppe: 'Vergabe', gesperrt: !ang().length, hinweis: ang().length ? 'Den Vergabevorschlag online freigeben lassen' : 'erst mit Angeboten',
+      tun: () => freigeben({ projekt: String(lv()!.werte.projekt), inhalt: 'vergabe', titel: 'Vergabevorschlag', lv: lv()!.id, lvTitel: [lv()!.werte.nummer, lv()!.werte.name].filter(Boolean).join(' ') }) }] : []),
     ...(lv() && darf('lv', 'schreiben') && vergeben() ? [{ titel: 'Vergabe aufheben', zeichen: 'zurueck', gruppe: 'Vergabe', tun: aufheben }] : []),
     ...(lv() && darf('lv', 'schreiben') && !vergeben() ? [lv()!.werte.status === 'aufgehoben'
       ? { titel: 'Nicht vergeben', zeichen: 'schliessen', gruppe: 'Vergabe', an: true, tun: nichtVergebenZurueck }

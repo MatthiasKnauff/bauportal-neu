@@ -6,7 +6,7 @@ import { datumText } from '../../kern/datum';
 import { nummerUndName } from '../../kern/werttext';
 
 type E = { id: string; werte: Werte };
-export type Lauf = 'versand' | 'erinnerung' | 'nachversand' | 'absage';
+export type Lauf = 'versand' | 'erinnerung' | 'nachversand' | 'absage' | 'antworten';
 
 export const LAEUFE: Record<Lauf, { titel: string; knopf: string; betreff: string; text: string; unterlagen: boolean }> = {
   versand: { titel: 'Angebotsanfrage an Bieter:innen', knopf: 'An Bieter:innen senden', unterlagen: true,
@@ -27,7 +27,18 @@ export const LAEUFE: Record<Lauf, { titel: string; knopf: string; betreff: strin
     text: '{anrede}\n\nvielen Dank für Ihr Angebot zu {lv} für das Bauvorhaben {bauvorhaben} und die Mühe, die Sie sich damit gemacht haben.\n\n'
       + 'Der Auftrag wurde inzwischen vergeben. Ihr Angebot konnten wir dabei leider nicht berücksichtigen.\n\n'
       + 'Wir würden uns freuen, Sie bei künftigen Ausschreibungen wieder anfragen zu dürfen.\n\nMit freundlichen Grüßen\n\n{signatur}' },
+  // Bieterfragen (08.12.2026): die Antworten gehen an alle angeschriebenen Bieter:innen gleich – ohne zu nennen, wer gefragt hat
+  antworten: { titel: 'Antworten auf Bieterfragen an alle', knopf: 'Bieterfragen beantworten', unterlagen: false,
+    betreff: 'Antworten auf Bieterfragen: {lv} – {projekt}',
+    text: '{anrede}\n\nzu unserer Anfrage {lv} für das Bauvorhaben {bauvorhaben} haben uns Fragen erreicht. Damit alle denselben Stand haben, erhalten Sie die Fragen und unsere Antworten:\n\n{fragen}\n\n'
+      + 'Bitte legen Sie die Antworten Ihrem Angebot zugrunde. Abgabe des Angebots bis {abgabe}.\n\nMit freundlichen Grüßen\n\n{signatur}' },
 };
+
+/** Die Bieterfragen, die beantwortet, aber noch nicht an alle verschickt sind – in der Reihenfolge des Eingangs. */
+export const offeneAntworten = (fragen: E[]): E[] => fragen.filter((f) => String(f.werte.antwort ?? '').trim() && !f.werte.verschickt_am)
+  .sort((a, b) => String(a.werte.eingang ?? '').localeCompare(String(b.werte.eingang ?? '')));
+/** {fragen} im Text der Mail: nummeriert, je Frage und Antwort – ohne die Firma. */
+export const fragenText = (fragen: E[]): string => fragen.map((f, i) => `Frage ${i + 1}: ${String(f.werte.frage ?? '').trim()}\nAntwort: ${String(f.werte.antwort ?? '').trim()}`).join('\n\n');
 
 const tag = (iso: unknown) => datumText(iso) || '…';
 
@@ -42,15 +53,15 @@ export function eigeneTexte(lv: Werte): Partial<Record<Lauf, { betreff: string; 
 
 /** Betreff und Text eines Laufs mit den Angaben des LV – {anrede} bleibt für den Mail-Dialog stehen. Der für das LV gemerkte Text
  *  geht der Vorlage vor (vorlage: true – immer die Vorlage, für „↺ Text der Vorlage“). */
-export function laufText(lauf: Lauf, lv: Werte, projekt: Werte | undefined, buero: Werte | undefined, vorlage = false): { betreff: string; text: string } {
-  const v = werteFuer(lv, projekt, buero), q = (!vorlage && eigeneTexte(lv)[lauf]) || LAEUFE[lauf];
+export function laufText(lauf: Lauf, lv: Werte, projekt: Werte | undefined, buero: Werte | undefined, vorlage = false, mehr: Record<string, string> = {}): { betreff: string; text: string } {
+  const v = { ...werteFuer(lv, projekt, buero), ...mehr }, q = (!vorlage && eigeneTexte(lv)[lauf]) || LAEUFE[lauf];
   const fuell = (s: string) => s.replace(/\{(\w+)\}/g, (g, n: string) => (n in v ? v[n]! : g));
   return { betreff: fuell(q.betreff).replace(/ – $/, ''), text: fuell(q.text) };
 }
 
 /** Zum Merken: was im Text für das LV steht, wird wieder Platzhalter – so stimmen Fristen und Namen auch nach einer Änderung am LV. */
-export function textMerken(lauf: Lauf, lv: Werte, projekt: Werte | undefined, buero: Werte | undefined, betreff: string, text: string): string {
-  const v = Object.entries(werteFuer(lv, projekt, buero)).filter(([, w]) => w && w !== '…').sort((a, b) => b[1].length - a[1].length);
+export function textMerken(lauf: Lauf, lv: Werte, projekt: Werte | undefined, buero: Werte | undefined, betreff: string, text: string, mehr: Record<string, string> = {}): string {
+  const v = Object.entries({ ...werteFuer(lv, projekt, buero), ...mehr }).filter(([, w]) => w && w !== '…').sort((a, b) => b[1].length - a[1].length);
   const zurueck = (s: string) => v.reduce((t, [n, w]) => t.split(w).join(`{${n}}`), s);
   return JSON.stringify({ ...eigeneTexte(lv), [lauf]: { betreff: zurueck(betreff), text: zurueck(text) } });
 }
@@ -77,6 +88,7 @@ export function vorab(lauf: Lauf, angebote: E[]): E[] {
     // Absage: wer ein Angebot abgegeben hat, nicht beauftragt ist und noch keine Absage bekommen hat
     if (lauf === 'absage') return !!a.werte.eingang && a.werte.beauftragt !== true && !a.werte.abgesagt;
     if (lauf === 'versand') return !a.werte.angeschrieben;
+    if (lauf === 'antworten') return !!a.werte.angeschrieben && a.werte.beauftragt !== true && !a.werte.abgesagt;
     if (lauf === 'erinnerung') return !!a.werte.angeschrieben && !a.werte.eingang && a.werte.rueckmeldung !== 'will_abgeben';
     return !!a.werte.angeschrieben;
   });

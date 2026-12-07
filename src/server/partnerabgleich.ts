@@ -9,7 +9,7 @@ import { PARTNERPORTAL_ID } from '../module/verwaltung/beipackzettel';
 import { type Db } from './db';
 import { werteAus } from './druck';
 import { pdfAus, pdfVon } from './druck';
-import { bauzeitenplanSeite, UNTERLAGEN, unterlageSeite, fotoSchluessel, positionsFotos } from './partner';
+import { bauzeitenplanSeite, UNTERLAGEN, unterlageSeite, fotoSchluessel, positionsFotos, vergabeSeite } from './partner';
 import { eingaengeVerarbeiten } from './partnereingang';
 import { dateiSchluessel } from './partnerspiegel';
 import { MINDESTLAENGE, neuerAbgleichSchluessel, schluesselHier, schluesselSetzen } from './partnerschluessel';
@@ -59,7 +59,7 @@ const sha = (x: string | Buffer) => createHash('sha256').update(x).digest('hex')
 /** Was der Spiegel bekommt: die Zeilen (nur, was die gültigen Freigaben brauchen) und die Bauzeitenpläne als PDF. */
 async function sammeln(db: Db, register: Modulregister): Promise<{ tabellen: Record<string, Record<string, unknown>[]>; dateien: Datei[] }> {
   const heute = heuteIso(), m = register.modell('freigabe')!;
-  const alle = (await db.query("select f.* from o_freigabe f join o_projekt p on p.id = f.projekt and not p.geloescht and coalesce(p.status, '') <> 'archiviert' where not f.geloescht and f.inhalt in ('bauzeitenplan', 'angebot')")).rows;
+  const alle = (await db.query("select f.* from o_freigabe f join o_projekt p on p.id = f.projekt and not p.geloescht and coalesce(p.status, '') <> 'archiviert' where not f.geloescht and f.inhalt in ('bauzeitenplan', 'angebot', 'vergabe')")).rows;
   // wie freigabeZu: die Frist gilt nicht mehr, wenn das Angebot beauftragt ist
   const beauftragt = new Set((await db.query('select id::text as id from o_angebot where not geloescht and beauftragt')).rows.map((r) => String(r.id)));
   const gelten = alle.filter((z) => { const w = werteAus(m, z); return w.zurueckgezogen !== true && (beauftragt.has(String(w.ziel ?? '')) || !(w.gueltig_bis && String(w.gueltig_bis).slice(0, 10) < heute)); });
@@ -95,6 +95,12 @@ async function sammeln(db: Db, register: Modulregister): Promise<{ tabellen: Rec
     if (w(z).inhalt !== 'bauzeitenplan') continue;
     const html = await bauzeitenplanSeite(db, register, String(z.schluessel));
     if (html) dateien.push({ schluessel: dateiSchluessel.plan(String(z.id)), signatur: sha(html), holen: () => pdfAus(html) });
+  }
+  // Vergabevorschlag zur Freigabe durch die Bauherr:in: das PDF, wie es jetzt ist
+  for (const z of gelten) {
+    if (w(z).inhalt !== 'vergabe') continue;
+    const s = await vergabeSeite(db, register, String(w(z).ziel ?? ''));
+    if (s) dateien.push({ schluessel: dateiSchluessel.vergabe(String(z.id)), signatur: sha(s.html), holen: () => pdfVon(s) });
   }
   // Unterlagen des Auftrags für beauftragte Angebote
   for (const a of angebote.filter((x) => beauftragt.has(x))) for (const u of UNTERLAGEN) {

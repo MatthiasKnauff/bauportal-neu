@@ -28,6 +28,7 @@ export type Eingang =
   | { art: 'geoeffnet'; freigabe: string; zeit: string }
   | { art: 'angebot'; freigabe: string; daten: Record<string, unknown> }
   | { art: 'verlaengerung'; freigabe: string }
+  | { art: 'vergabe'; freigabe: string; name: string; frei: boolean; text: string; zeit: string }   // Bauherr:in zum Vergabevorschlag: freigegeben oder Rückfrage
   | { art: 'zuruecksetzen'; freigabe: string; link: string };   // „Passwort vergessen“ am Bieter-Link: Mail mit dem Link zum Neusetzen
 
 /** Mit Vorschaubild abgelegt (PDF, Bilder) – Word und Excel kommen im Original ohne Vorschau. */
@@ -59,7 +60,7 @@ async function ansprechpartner(db: Db, freigabe: string): Promise<string | null>
 async function verarbeiten(db: Db, register: Modulregister, umgebung: string, e: Eingang, datei: Buffer | null): Promise<boolean> {
   const befehl = (objekt: string, art: 'anlegen' | 'aendern' | 'loeschen', objektId: string, werte?: Record<string, unknown>) =>
     vorgangAusfuehren(db, register, SYSTEM, [{ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'partner', objekt, art, objektId, ...(werte ? { werte: werte as Werte } : {}) }]);
-  const freigabe = 'freigabe' in e ? (await db.query('select id, projekt, name, ziel, gueltig_bis from o_freigabe where id = $1 and not geloescht', [e.freigabe])).rows[0] : null;
+  const freigabe = 'freigabe' in e ? (await db.query('select id, projekt, name, ziel, gueltig_bis, inhalt, kontakt from o_freigabe where id = $1 and not geloescht', [e.freigabe])).rows[0] : null;
   if ('freigabe' in e && !freigabe) return true;   // die Freigabe gibt es nicht mehr – nichts zu tun
   const todo = async (titel: string, notiz: string) => befehl('aufgabe', 'anlegen', randomUUID(), {
     titel: titel.slice(0, 200), notiz, faellig: heuteIso(), erledigt: false, projekt: String(freigabe.projekt), personen: await ansprechpartner(db, String(freigabe.id)), von: null, partner: String(freigabe.id) });
@@ -148,13 +149,25 @@ async function verarbeiten(db: Db, register: Modulregister, umgebung: string, e:
       else await todo(e.sammeln ? `${e.text} von ${freigabe.name}` : `${e.text} von ${freigabe.name}: ${r.name}`, `${e.text}\n\nDatei: ${r.name}`);
       return true;
     }
+    case 'vergabe': {
+      // Freigabe der Vergabe online: Datum und Name an das LV (wie die Freigabe auf Papier), dazu ein To-do; Rückfrage: nur das To-do
+      const lv = (await db.query('select id, nummer, name from o_lv where id::text = $1 and not geloescht', [String(freigabe.ziel ?? '')])).rows[0];
+      if (!lv) return true;
+      const was = [lv.nummer, lv.name].filter(Boolean).join(' '), wann = new Date(e.zeit).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Berlin' });
+      if (e.frei) {
+        await befehl('lv', 'aendern', String(lv.id), { vergabe_frei_am: e.zeit.slice(0, 10), vergabe_frei_durch: `${e.name} (online, ${wann})` });
+        await todo(`Vergabe freigegeben: ${was}`, `${e.name} hat die Vergabe am ${wann} online freigegeben – jetzt kann beauftragt werden.`);
+      } else await todo(`Rückfrage zum Vergabevorschlag ${was} von ${freigabe.name}`, e.text);
+      return true;
+    }
     case 'geoeffnet': await befehl('freigabe', 'aendern', String(freigabe.id), { geoeffnet: e.zeit }); return true;
     case 'zuruecksetzen': {
       // Ausnahme der Regel „keine Mail ohne Blick aus dem Büro“ (06.12.2026): geht gleich hinaus, nur an die hinterlegte Adresse der Bieter:in
-      const a = (await db.query('select bieter, an_email, projekt from o_angebot where id::text = $1 and not geloescht', [String(freigabe.ziel ?? '')])).rows[0];
-      const an = String(a?.an_email || (a ? (await db.query('select email from o_kontakt where id = $1', [a.bieter])).rows[0]?.email : '') || '').trim();
+      const vergabe = freigabe.inhalt === 'vergabe';   // dort ist es die Adresse des Kontakts am Link (Bauherr:in)
+      const a = vergabe ? { bieter: freigabe.kontakt, an_email: '', projekt: freigabe.projekt } : (await db.query('select bieter, an_email, projekt from o_angebot where id::text = $1 and not geloescht', [String(freigabe.ziel ?? '')])).rows[0];
+      const an = String(a?.an_email || (a?.bieter ? (await db.query('select email from o_kontakt where id = $1', [a.bieter])).rows[0]?.email : '') || '').trim();
       if (!an.includes('@') || !/^https?:\/\//.test(e.link)) return true;
-      await befehl('nachricht', 'anlegen', randomUUID(), { an, betreff: 'Neues Passwort für Ihr Online-Angebot', projekt: a?.projekt ?? null, art: 'mitteilung', automatisch: true, stand: 'wartet', quelle: `angebot|${String(freigabe.ziel)}`,
+      await befehl('nachricht', 'anlegen', randomUUID(), { an, betreff: vergabe ? 'Neues Passwort für Ihren Link zum Vergabevorschlag' : 'Neues Passwort für Ihr Online-Angebot', projekt: a?.projekt ?? null, art: 'mitteilung', automatisch: true, stand: 'wartet', quelle: `${vergabe ? 'lv' : 'angebot'}|${String(freigabe.ziel)}`,
         text: `Guten Tag,\n\nüber den folgenden Link legen Sie ein neues Passwort fest – er gilt eine Stunde:\n${e.link}\n\nDanach öffnen Sie die Seite wie bisher mit Ihrem ursprünglichen Link.\nHaben Sie das nicht angefordert, können Sie diese Mail einfach löschen.` });
       return true;
     }

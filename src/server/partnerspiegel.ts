@@ -19,8 +19,8 @@ export const SPIEGEL: Record<string, string> = {
 };
 
 /** Schlüssel der Dateien im Spiegel: der Bauzeitenplan als PDF je Freigabe, die Unterlagen des Auftrags je Angebot. */
-export const dateiSchluessel = { plan: (freigabe: string) => `p${freigabe}`, unterlage: (art: Unterlage, angebot: string) => `u${art}-${angebot}` };
-const SCHLUESSEL = new RegExp(`^((p|u(${UNTERLAGEN.map((u) => u.art).join('|')})-)[0-9a-f-]{36}|f[0-9a-f-]{36}-[0-9a-f-]{36})$`);
+export const dateiSchluessel = { plan: (freigabe: string) => `p${freigabe}`, vergabe: (freigabe: string) => `v${freigabe}`, unterlage: (art: Unterlage, angebot: string) => `u${art}-${angebot}` };
+const SCHLUESSEL = new RegExp(`^((p|v|u(${UNTERLAGEN.map((u) => u.art).join('|')})-)[0-9a-f-]{36}|f[0-9a-f-]{36}-[0-9a-f-]{36})$`);
 
 const ordner = () => path.join(process.env.DATEN_PFAD ?? '/data', 'partnerportal');
 const datei = (s: string) => path.join(ordner(), s);
@@ -31,6 +31,7 @@ export function dateienAusDemSpiegel(): Partnerdateien {
   return {
     planPdf: async (freigabe) => readFileSync(da(dateiSchluessel.plan(freigabe))),
     pdf: (html) => pdfAus(html),   // der Druckdienst läuft im Stack des Partnerportals mit
+    vergabe: async (freigabe) => (existsSync(datei(dateiSchluessel.vergabe(freigabe))) ? readFileSync(datei(dateiSchluessel.vergabe(freigabe))) : null),
     unterlage: async (_f, angebot, art) => existsSync(datei(dateiSchluessel.unterlage(art, angebot))) ? readFileSync(datei(dateiSchluessel.unterlage(art, angebot))) : null,
     unterlagen: async (_f, angebot) => UNTERLAGEN.map((u) => u.art).filter((a) => existsSync(datei(dateiSchluessel.unterlage(a, angebot)))),
     fotos: async (positionen) => { const p = new Set(positionen), aus: Record<string, string[]> = {};

@@ -29,6 +29,7 @@ import { festlegen, passwortPruefen, zugang, zugangHtml, zuruecksetzenAnfordern,
 import { jsonAus } from '../kern/werttext';
 
 const SCHLUESSEL = /^[A-Za-z0-9_-]{24,64}$/;
+const MIT_PASSWORT = new Set(['angebot', 'vergabe']);
 
 interface Gefunden { id: string; f: Werte; projektName: string; buero: string; projektdaten: Projektdaten }
 
@@ -153,6 +154,36 @@ export async function unterlageSeite(db: Db, register: Modulregister, art: Unter
   const ziel = await unterlageZiel(db, art, angebot);
   return ziel ? seiteBauen(db, register, SYSTEM, UNTERLAGEN.find((u) => u.art === art)!.ausdruck, ziel) : null;
 }
+/** Der Vergabevorschlag eines LV als fertige Druckseite (Freigabe durch die Bauherr:in, 08.12.2026) – null: das LV gibt es nicht. */
+export async function vergabeSeite(db: Db, register: Modulregister, lv: string): Promise<Awaited<ReturnType<typeof seiteBauen>> | null> {
+  if (!(await db.query('select 1 from o_lv where id::text = $1 and not geloescht', [lv])).rows.length) return null;
+  return seiteBauen(db, register, SYSTEM, 'ava.vergabevorschlag', lv);
+}
+/** Was die Bauherr:in zum Vergabevorschlag zuletzt gesagt hat (freigegeben oder Rückfrage) – aus den Eingängen dieses Links. */
+interface Vergabeantwort { name: string; frei: boolean; text: string; zeit: string }
+async function vergabeAntwort(db: Db, freigabe: string): Promise<Vergabeantwort | null> {
+  return ((await db.query("select daten from kern_partner_eingang where freigabe = $1 and art = 'vergabe' order by zeit desc limit 1", [freigabe])).rows[0]?.daten as Vergabeantwort | undefined) ?? null;
+}
+const zeitText = (iso: string) => new Date(iso).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Berlin' });
+/** Die Seite „Vergabevorschlag freigeben“: PDF ansehen, mit Namen freigeben oder eine Rückfrage stellen; danach steht dort, was gesagt wurde. */
+function vergabeHtml(s: string, f: Werte, a: Vergabeantwort | null, m: string): string {
+  const titel = sicher(String((jsonAus<{ titel?: string }>(f.stand, {})).titel ?? ''));
+  const stand = a?.frei ? `<p class="hinweis"><b>Freigegeben am ${sicher(zeitText(a.zeit))} durch ${sicher(a.name)}.</b> Vielen Dank – das Büro ist benachrichtigt.</p>`
+    : a ? `<p class="hinweis">Ihre Rückfrage vom ${sicher(zeitText(a.zeit))} ist beim Büro angekommen. Sie können die Vergabe weiterhin freigeben.</p>` : '';
+  const fehlt = m === 'name' ? '<p class="hinweis">Bitte Ihren Namen eintragen und das Häkchen setzen.</p>' : m === 'text' ? '<p class="hinweis">Bitte die Rückfrage eintragen.</p>' : '';
+  return `<div class="angebot"><h2>Vergabevorschlag${titel ? ` · ${titel}` : ''}</h2>
+    <section class="block"><h3>Der Vorschlag des Büros</h3><p>Im PDF stehen die eingegangenen Angebote nach Rang, die vorgeschlagene Firma und die Begründung.</p>
+      <div class="knoepfe"><a class="knopf" href="/partner/${s}/vergabe.pdf">Vergabevorschlag ansehen (PDF)</a></div></section>
+    ${stand}${fehlt}${a?.frei ? '' : `<section class="block"><h3>Vergabe freigeben</h3>
+      <form method="post" action="/partner/${s}/vergabe"><input type="hidden" name="aktion" value="frei">
+        <p><label for="vg-name">Ihr Name</label><br><input id="vg-name" name="name" maxlength="120" value="${sicher(String(f.name ?? ''))}" required></p>
+        <p><label><input type="checkbox" name="ja" value="1" required> Ich habe den Vergabevorschlag gelesen und gebe die Vergabe wie vorgeschlagen frei.</label></p>
+        <div class="knoepfe"><button class="knopf haupt">Vergabe freigeben</button></div></form></section>
+    <section class="block"><h3>Rückfrage statt Freigabe</h3>
+      <form method="post" action="/partner/${s}/vergabe"><input type="hidden" name="aktion" value="frage">
+        <p><label for="vg-text">Was möchten Sie vorher klären?</label><textarea id="vg-text" name="text" maxlength="4000" required></textarea></p>
+        <div class="knoepfe"><button class="knopf">Rückfrage senden</button></div></form></section>`}</div>`;
+}
 /** Ist das Angebot beauftragt? (Dann zeigt die Seite den Auftrag, und die Angebotsfrist gilt nicht mehr.) */
 export async function istBeauftragt(db: Db, angebot: string): Promise<boolean> {
   return !!(await db.query('select 1 from o_angebot where id::text = $1 and not geloescht and beauftragt', [angebot])).rows.length;
@@ -164,6 +195,8 @@ export interface Partnerdateien {
   unterlage(freigabe: string, angebot: string, art: Unterlage): Promise<Buffer | null>;
   /** welche Unterlagen es gibt */
   unterlagen(freigabe: string, angebot: string): Promise<Unterlage[]>;
+  /** der Vergabevorschlag einer Freigabe als PDF (null: gibt es nicht) */
+  vergabe(freigabe: string, lv: string): Promise<Buffer | null>;
   /** eine Druckseite als PDF (Quittung des Online-Angebots) */
   pdf(html: string): Promise<Buffer>;
   /** Fotos an den Positionen eines LV (Wunsch 07.12.2026: auch im Online-Angebot): je Position die Schlüssel ihrer Bilder */
@@ -183,6 +216,7 @@ export async function positionsFotos(db: Db, positionen: string[]): Promise<{ id
 }
 export function dateienHier(db: Db, register: Modulregister): Partnerdateien {
   return { planPdf: (_freigabe, html) => pdfAus(html), pdf: (html) => pdfAus(html),
+    vergabe: async (_f, lv) => { const s = await vergabeSeite(db, register, lv); return s ? pdfVon(s) : null; },
     unterlage: async (_f, angebot, art) => { const s = await unterlageSeite(db, register, art, angebot); return s ? pdfVon(s) : null; },
     unterlagen: async (_f, angebot) => { const aus: Unterlage[] = []; for (const u of UNTERLAGEN) if (await unterlageZiel(db, u.art, angebot)) aus.push(u.art); return aus; },
     fotos: async (positionen) => { const aus: Record<string, string[]> = {};
@@ -219,7 +253,8 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     // Online-Angebot nur nach Anmeldung mit dem Passwort des Links (06.12.2026) – sonst zurück auf die Seite (Passwort festlegen / anmelden)
     const lage = async (req: FastifyRequest, s: string) => { const g = await freigabeZu(db, register, s); if (!g || g.f.inhalt !== 'angebot' || (await zugang(db, req, g.id)) !== 'drin') return null;
       const l = await angebotLage(db, register, g); return l ? { g, l } : null; };
-    const angebotLink = async (s: string) => { const g = await freigabeZu(db, register, s); return g && g.f.inhalt === 'angebot' ? g : null; };
+    // mit Passwort: das Online-Angebot und die Freigabe der Vergabe durch die Bauherr:in
+    const angebotLink = async (s: string) => { const g = await freigabeZu(db, register, s); return g && MIT_PASSWORT.has(String(g.f.inhalt)) ? g : null; };
     const feld = (req: FastifyRequest, n: string) => (req.body instanceof URLSearchParams ? req.body.get(n) ?? '' : '');
     inner.post('/partner/:s/passwort', async (req, reply) => {
       const s = (req.params as { s: string }).s, g = await angebotLink(s);
@@ -258,6 +293,17 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
       }
       await melden(x.g, neu);
       return hin(reply, s, aktion === 'fertig' ? 'fertig' : 'gespeichert');
+    });
+    // Vergabevorschlag: freigeben (mit Namen und Häkchen) oder Rückfrage – beides ein Eingang, im Bauportal Freigabe am LV bzw. To-do
+    inner.post('/partner/:s/vergabe', async (req, reply) => {
+      const s = (req.params as { s: string }).s, g = await freigabeZu(db, register, s);
+      if (!g || g.f.inhalt !== 'vergabe' || (await zugang(db, req, g.id)) !== 'drin') return hin(reply, s, '');
+      if ((await vergabeAntwort(db, g.id))?.frei) return hin(reply, s, '');
+      const frei = feld(req, 'aktion') === 'frei', name = feld(req, 'name').trim().slice(0, 120), text = feld(req, 'text').trim().slice(0, 4000);
+      if (frei && (!name || feld(req, 'ja') !== '1')) return hin(reply, s, 'name');
+      if (!frei && !text) return hin(reply, s, 'text');
+      await e.eingang({ art: 'vergabe', freigabe: g.id, name: frei ? name : String(g.f.name ?? ''), frei, text, zeit: new Date().toISOString() });
+      return hin(reply, s, '');
     });
     inner.post('/partner/:s/angebot/gaeb', async (req, reply) => {
       const s = (req.params as { s: string }).s, x = await lage(req, s);
@@ -385,6 +431,10 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
       const qr = await QRCode.toString(`${basis}/partner/${s}/zeichnen/${t}`, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
       return antwort(reply, 200, seite(`Angebot ${g.projektName}`, `${kopf}<main>${angebotHtml(l, s, g.f, String((req.query as { m?: string }).m ?? ''), { t, qr }, await e.dateien.fotos(l.positionen.map((p) => p.id)))}</main>`, ANGEBOT_SKRIPT));
     }
+    if (g.f.inhalt === 'vergabe') {   // Freigabe der Vergabe durch die Bauherr:in – wie das Online-Angebot nur mit dem Passwort des Links
+      const z = await zugang(db, req, g.id), m = String((req.query as { m?: string }).m ?? '');
+      return antwort(reply, 200, seite(`Vergabevorschlag ${g.projektName}`, `${kopf}<main>${z !== 'drin' ? zugangHtml(z, (req.params as { s: string }).s, m) : vergabeHtml(s, g.f, await vergabeAntwort(db, g.id), m)}</main>`));
+    }
     if (g.f.inhalt !== 'bauzeitenplan') return antwort(reply, 404, UNGUELTIG);   // nur Terminplan und Online-Angebot (Neuanfang 06.12.2026)
     // am Handy wie im Bauportal „Jetzt“ (module/bauzeitenplan/jetzt.ts), am großen Bildschirm der Plan
     const d = await plandaten(db, register, g);
@@ -404,6 +454,13 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     if (!g || g.f.inhalt !== 'angebot') return antwort(reply, 404, UNGUELTIG);
     const gilt = await zuruecksetzenGilt(db, g.id, t);
     return antwort(reply, 200, seite(`Angebot ${g.projektName}`, `<main>${gilt ? zugangHtml('neu', s, String((req.query as { m?: string }).m ?? ''), t) : zugangHtml('anmelden', s, 'abgelaufen')}</main>`));
+  });
+  app.get('/partner/:s/vergabe.pdf', async (req, reply) => {
+    const g = await freigabeZu(db, register, (req.params as { s: string }).s);
+    if (!g || g.f.inhalt !== 'vergabe' || (await zugang(db, req, g.id)) !== 'drin') return antwort(reply, 404, UNGUELTIG);
+    const pdf = await e.dateien.vergabe(g.id, String(g.f.ziel ?? ''));
+    if (!pdf) return antwort(reply, 404, UNGUELTIG);
+    return pdfSenden(reply, `Vergabevorschlag ${g.projektName}.pdf`.replace(/[\\/:*?"<>|]+/g, '-'), pdf);
   });
   app.get('/partner/:s/plan', async (req, reply) => {
     const g = await freigabeZu(db, register, (req.params as { s: string }).s);

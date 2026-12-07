@@ -13,7 +13,7 @@ import { mailSchreiben } from './versand';
 import { BUERO_ID, PARTNERPORTAL_ID } from '../module/verwaltung/beipackzettel';
 import { datumText as datum, heuteIso } from '../kern/datum';
 
-export type FreigebenAuftrag = {
+export type FreigebenAuftrag = { projekt: string; inhalt: 'vergabe'; titel: string; lv: string; lvTitel: string } | {   // Vergabevorschlag: die Bauherr:in gibt online frei (08.12.2026)
   projekt: string; inhalt: 'bauzeitenplan'; titel: string;
   version: string;                 // die Version, aus der ein fester Stand kommt (mitlaufend zeigt immer die gültige)
   gewerke: string[];               // zur Wahl „nur Gewerk“
@@ -35,7 +35,8 @@ const plus = (monate: number) => { const d = new Date(); d.setMonth(d.getMonth()
 /** Einen Link per Mail schicken – über den einen Mail-Dialog (zentrale Versandstelle). */
 const freigabeSenden = (f: { werte: Record<string, Wert> }, titel: string, projekt: string) => mailSchreiben({ titel: `${titel} senden`, projekt, ids: f.werte.kontakt ? [String(f.werte.kontakt)] : [],
   betreff: `${titel} ${verweisname('projekt', projekt)}`,
-  text: `{anrede}\n\nüber diesen Link sehen Sie den ${titel} – ohne Anmeldung, ${f.werte.art === 'fest' ? 'im Stand vom ' + datum(f.werte.erstellt) : 'immer im aktuellen Stand'}${f.werte.gueltig_bis ? `, gültig bis ${datum(f.werte.gueltig_bis)}` : ''}:\n\n${partnerLink(String(f.werte.schluessel))}\n\nMit freundlichen Grüßen\n${String(sicht.buero?.[BUERO_ID]?.werte.name ?? '')}` });
+  text: f.werte.inhalt === 'vergabe' ? `{anrede}\n\nüber diesen Link sehen Sie unseren Vergabevorschlag und können die Vergabe dort freigeben oder eine Rückfrage stellen. Beim ersten Aufruf legen Sie ein Passwort fest${f.werte.gueltig_bis ? `; der Link gilt bis ${datum(f.werte.gueltig_bis)}` : ''}:\n\n${partnerLink(String(f.werte.schluessel))}\n\nMit freundlichen Grüßen\n{signatur}`
+  : `{anrede}\n\nüber diesen Link sehen Sie den ${titel} – ohne Anmeldung, ${f.werte.art === 'fest' ? 'im Stand vom ' + datum(f.werte.erstellt) : 'immer im aktuellen Stand'}${f.werte.gueltig_bis ? `, gültig bis ${datum(f.werte.gueltig_bis)}` : ''}:\n\n${partnerLink(String(f.werte.schluessel))}\n\nMit freundlichen Grüßen\n${String(sicht.buero?.[BUERO_ID]?.werte.name ?? '')}` });
 
 export function FreigebenFenster() {
   return <Show when={auftrag()} keyed>{(a) => <Freigeben a={a} onZu={() => setAuftrag(null)} />}</Show>;
@@ -44,18 +45,21 @@ export function FreigebenFenster() {
 function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
   const a = p.a;
   const [kontakt, setKontakt] = createSignal<string | null>(null), [name, setName] = createSignal('');
-  const [bis, setBis] = createSignal(plus(3)), [art, setArt] = createSignal<'mitlaufend' | 'fest'>('mitlaufend');
+  const [bis, setBis] = createSignal(plus(a.inhalt === 'vergabe' ? 1 : 3)), [art, setArt] = createSignal<'mitlaufend' | 'fest'>('mitlaufend');
   const [o, setO] = createSignal<Freigabeoptionen>({ ...OPTIONEN_AB_WERK });
   const schreiben = () => darf('freigabe', 'schreiben');
-  const liste = () => lebende('freigabe').filter((f) => f.werte.projekt === a.projekt && f.werte.inhalt === 'bauzeitenplan').sort((x, y) => String(y.werte.erstellt ?? '').localeCompare(String(x.werte.erstellt ?? '')));
+  const liste = () => lebende('freigabe').filter((f) => f.werte.projekt === a.projekt && f.werte.inhalt === a.inhalt && (a.inhalt !== 'vergabe' || f.werte.ziel === a.lv)).sort((x, y) => String(y.werte.erstellt ?? '').localeCompare(String(x.werte.erstellt ?? '')));
   const anlegen = () => {
     const wer = (kontakt() ? verweisname('kontakt', kontakt()!) : '') || name().trim();
     if (!wer) { hinweis('Bitte wählen oder eintragen, für wen der Link ist.', { art: 'fehler' }); return; }
-    const fest = art() === 'fest';
+    if (a.inhalt === 'vergabe') ausfuehren({ objekt: 'freigabe', art: 'anlegen', objektId: neueKennung(), werte: {
+      projekt: a.projekt, name: wer, kontakt: kontakt(), inhalt: 'vergabe', art: null, ziel: a.lv, stand: JSON.stringify({ titel: a.lvTitel }), optionen: null,
+      gueltig_bis: bis() || null, zurueckgezogen: false, schluessel: neuerSchluessel(), erstellt: new Date().toISOString() } }, `Freigabe für ${wer}`);
+    else { const fest = art() === 'fest';
     ausfuehren({ objekt: 'freigabe', art: 'anlegen', objektId: neueKennung(), werte: {
       projekt: a.projekt, name: wer, kontakt: kontakt(), inhalt: 'bauzeitenplan', art: art(), ziel: fest ? a.version : null,
       stand: fest ? JSON.stringify(a.stand()) : null, optionen: JSON.stringify(o()), gueltig_bis: bis() || null, zurueckgezogen: false,
-      schluessel: neuerSchluessel(), erstellt: new Date().toISOString() } }, `Freigabe für ${wer}`);
+      schluessel: neuerSchluessel(), erstellt: new Date().toISOString() } }, `Freigabe für ${wer}`); }
     setKontakt(null); setName('');
     hinweis(`Link für ${wer} angelegt – jetzt kopieren oder senden.`);
   };
@@ -63,7 +67,7 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
   return (
     <Dialog titel={`${a.titel} freigeben`} breit onAbbrechen={p.onZu} knoepfe={<button type="button" class="knopf" onClick={p.onZu}>Schließen</button>}>
       <div class="freigeben">
-        <p class="still-text klein-text">Ein persönlicher Link je Person über das Partnerportal – ohne Anmeldung, zum Ansehen, mit Ablaufdatum und jederzeit zurückziehbar.</p>
+        <p class="still-text klein-text">{a.inhalt === 'vergabe' ? 'Ein persönlicher Link für die Bauherr:in über das Partnerportal – mit eigenem Passwort. Dort sieht sie den Vergabevorschlag als PDF und gibt die Vergabe frei oder stellt eine Rückfrage. Die Freigabe steht danach am LV, dazu kommt ein To-do.' : 'Ein persönlicher Link je Person über das Partnerportal – ohne Anmeldung, zum Ansehen, mit Ablaufdatum und jederzeit zurückziehbar.'}</p>
         <Show when={schreiben()}>
           <fieldset class="freigeben-neu"><legend>Neuer Link</legend>
             <div class="raster">
@@ -71,6 +75,7 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
               <Show when={!kontakt()}><FeldEingabe feld={{ name: 'name', titel: 'oder Name', art: 'text' }} wert={name()} sofort onWert={(w) => setName(String(w ?? ''))} /></Show>
               <FeldEingabe feld={{ name: 'bis', titel: 'Gültig bis', art: 'datum', datumVorschlaege: [{ titel: '1 Monat', monate: 1 }, { titel: '3 Monate', monate: 3 }, { titel: '6 Monate', monate: 6 }] }}
                 wert={bis()} onWert={(w) => setBis(w ? String(w) : '')} />
+              <Show when={a.inhalt === 'bauzeitenplan' && a} keyed>{(a) => <>
               <FeldEingabe feld={{ name: 'art', titel: 'Stand', art: 'auswahl', optionen: [{ wert: 'mitlaufend', titel: 'mitlaufend' }, { wert: 'fest', titel: 'fester Stand' }] }}
                 wert={art()} onWert={(w) => setArt(w === 'fest' ? 'fest' : 'mitlaufend')} />
               <FeldEingabe feld={{ name: 'fortschritt', titel: 'Fortschritt zeigen', art: 'ja_nein' }} wert={o().fortschritt} onWert={(w) => setO({ ...o(), fortschritt: !!w })} />
@@ -79,18 +84,21 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
                 <FeldEingabe feld={{ name: 'gewerk', titel: 'Nur ein Gewerk', art: 'auswahl', alsListe: true, optionen: [{ wert: '', titel: 'alle Gewerke' }, ...a.gewerke.map((g) => ({ wert: g, titel: g }))] }}
                   wert={o().gewerk} onWert={(w) => setO({ ...o(), gewerk: String(w ?? '') })} />
               </Show>
+              </>}</Show>
             </div>
-            <p class="still-text klein-text">{art() === 'fest' ? 'Fester Stand: zeigt genau den Plan von jetzt – spätere Änderungen sieht die Bauherr:in nicht.' : 'Mitlaufend: zeigt immer die gültige Version im aktuellen Stand.'}</p>
+            <p class="still-text klein-text">{a.inhalt === 'vergabe' ? 'Zeigt den Vergabevorschlag im aktuellen Stand.' : art() === 'fest' ? 'Fester Stand: zeigt genau den Plan von jetzt – spätere Änderungen sieht die Bauherr:in nicht.' : 'Mitlaufend: zeigt immer die gültige Version im aktuellen Stand.'}</p>
             <div class="knopf-reihe"><button type="button" class="knopf haupt" onClick={anlegen}>Link anlegen</button></div>
           </fieldset>
         </Show>
+        <Show when={a.inhalt === 'vergabe' && sicht.lv?.[a.lv]?.werte.vergabe_frei_am ? sicht.lv[a.lv]!.werte : null}>{(w) =>
+          <p><span class="pille gut">freigegeben</span> am {datum(w().vergabe_frei_am)}{w().vergabe_frei_durch ? ` durch ${String(w().vergabe_frei_durch)}` : ''}</p>}</Show>
         <h3>Links ({liste().length})</h3>
         <Show when={liste().length} fallback={<p class="still-text">Noch keine Links.</p>}>
           <For each={liste()}>{(f) => {
             const aus = () => f.werte.zurueckgezogen === true || (!!f.werte.gueltig_bis && String(f.werte.gueltig_bis).slice(0, 10) < heuteIso());
             return <div class="freigabe-link" classList={{ aus: aus() }}>
               <div class="freigabe-kopf"><b>{String(f.werte.name ?? '')}</b>
-                <span class="pille">{f.werte.art === 'fest' ? `fest · ${datum(f.werte.erstellt)}` : 'mitlaufend'}</span>
+                <span class="pille">{a.inhalt === 'vergabe' ? 'mit Passwort' : f.werte.art === 'fest' ? `fest · ${datum(f.werte.erstellt)}` : 'mitlaufend'}</span>
                 <span class="still-text klein-text">{f.werte.zurueckgezogen === true ? 'zurückgezogen' : aus() ? `abgelaufen am ${datum(f.werte.gueltig_bis)}` : f.werte.gueltig_bis ? `gültig bis ${datum(f.werte.gueltig_bis)}` : 'ohne Ablauf'}
                   {f.werte.geoeffnet ? ` · zuletzt geöffnet ${datum(f.werte.geoeffnet)}` : ' · noch nicht geöffnet'}</span></div>
               <div class="knopf-reihe">

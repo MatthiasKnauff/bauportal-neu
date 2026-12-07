@@ -165,6 +165,22 @@ export const lvPosition: ObjektModell = {
   ],
 };
 
+// Bieterfrage (08.12.2026): Frage einer Firma zur Ausschreibung und die Antwort des Büros – die Antwort geht an alle angeschriebenen
+// Bieter:innen gleich (Versand → „Bieterfragen beantworten“), ohne zu nennen, wer gefragt hat.
+export const bieterfrage: ObjektModell = {
+  name: 'bieterfrage', titel: 'Bieterfrage', titelMehrzahl: 'Bieterfragen', anzeigeFeld: 'frage', sortierFeld: 'eingang',
+  projektFeld: 'projekt', rechte,
+  felder: [
+    { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true, verborgen: true },
+    { name: 'lv', titel: 'Leistungsverzeichnis', art: 'verweis', ziel: 'lv', pflicht: true, gleich: ['projekt'], inListe: true, breite: 200, gruppe: 'Frage' },
+    { name: 'angebot', titel: 'Gefragt hat (Bieter:in)', art: 'verweis', ziel: 'angebot', gleich: ['lv'], inListe: true, breite: 200, gruppe: 'Frage' },
+    { name: 'eingang', titel: 'Eingegangen am', art: 'datum', inListe: true, breite: 110, kartenBreite: 2, gruppe: 'Frage' },
+    { name: 'frage', titel: 'Frage', art: 'langtext', pflicht: true, inListe: true, breite: 320, gruppe: 'Frage' },
+    { name: 'antwort', titel: 'Antwort (geht an alle Bieter:innen)', art: 'langtext', inListe: true, breite: 320, gruppe: 'Antwort' },
+    { name: 'verschickt_am', titel: 'an alle verschickt am', art: 'datum', inListe: true, breite: 130, kartenBreite: 2, gruppe: 'Antwort' },
+  ],
+};
+
 // Bürgschaft (Ablauf Abrechnung, 07.12.2026): Sicherheit einer Firma als Urkunde – Eingang, Rückgabe fällig, zurückgegeben am.
 // Die Bedingungen (Vertragserfüllung, Mängelansprüche in %) stehen am LV; hier liegt, was tatsächlich da ist.
 export const buergschaft: ObjektModell = {
@@ -532,7 +548,7 @@ export const ava: Beipackzettel = {
   version: '0.1.0',
   beschreibung: 'Leistungsverzeichnisse je Projekt, Angebote mit Preisspiegel und Vergabe, Rechnungen je Auftrag.',
   braucht: ['projekte', 'adressen', 'kataloge'],
-  objekte: [lv, lvPosition, tuerliste, tuer, angebot, angebotPreis, telefonnotiz, nachtrag, aufmass, rechnungsmenge, rechnung, rechnungszeile, rechnungNotiz, besprechung, bauvertrag, buergschaft],
+  objekte: [lv, lvPosition, tuerliste, tuer, angebot, angebotPreis, telefonnotiz, nachtrag, aufmass, rechnungsmenge, rechnung, rechnungszeile, rechnungNotiz, besprechung, bauvertrag, buergschaft, bieterfrage],
   // Ausschreibungsdaten in drei Ebenen (wie bisher): am Projekt für alle seine LVs, im Büro als Vorgabe – das LV erbt (kern/erben.ts)
   ergaenzt: [
     // nur unter „Ausschreibungsdaten“ in der Ausschreibung – nicht noch einmal in den Projektdaten
@@ -825,6 +841,8 @@ export const ava: Beipackzettel = {
     { id: 'angebote', imMenue: false, titel: 'Angebote', abschnitt: 'Vergabe', zeichen: 'personen', objekt: 'angebot', baum: ['lv'], brauchtProjekt: true },
     { id: 'bauvertraege', imMenue: false, titel: 'Bauverträge', abschnitt: 'Vergabe', zeichen: 'vertrag', objekt: 'bauvertrag', baum: ['lv'], brauchtProjekt: true,
       hilfe: 'Bauvertrag je Auftrag – anlegen an der Karte des beauftragten Angebots. Er entsteht einmal aus Auftrag und Protokoll der Angebotsbesprechung (alle Regelungen ausgeschrieben) und lässt sich danach ändern. Drucken als PDF zum Unterschreiben.' },
+    { id: 'bieterfragen', titel: 'Bieterfragen', abschnitt: 'Vergabe', zeichen: 'telefon', objekt: 'bieterfrage', baum: ['lv'], brauchtProjekt: true,
+      hilfe: 'Fragen der Firmen zur Ausschreibung und die Antworten des Büros. Beantwortete Fragen gehen über Versand → „Bieterfragen beantworten“ an alle angeschriebenen Bieter:innen – ohne zu nennen, wer gefragt hat.' },
     { id: 'buergschaften', titel: 'Bürgschaften', abschnitt: 'Prüfung und Abrechnung', zeichen: 'vertrag', objekt: 'buergschaft', baum: ['lv'], brauchtProjekt: true,
       hilfe: 'Die Bürgschaften der Firmen als Urkunden: Art, Bürge, Betrag, wann eingegangen, wann die Rückgabe fällig ist und wann zurückgegeben. Die Bedingungen der Sicherheit (Prozent, Form) stehen in den Vertragsbedingungen des LV.' },
     { id: 'nachtraege', imMenue: false, titel: 'Nachträge', abschnitt: 'Prüfung und Abrechnung', zeichen: 'nachtrag', objekt: 'nachtrag', baum: ['lv', 'stand'], brauchtProjekt: true },

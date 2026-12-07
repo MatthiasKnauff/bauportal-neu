@@ -29,7 +29,7 @@ test('Plotdienst wie bisher: Art „Plot…“ oder Gewerk „Plotdienst“', ()
 });
 
 import { vergabeTabelle } from '../src/module/ava/lvdruck';
-import { vorab } from '../src/module/ava/bieterversand';
+import { vorab, fragenText, laufText, offeneAntworten } from '../src/module/ava/bieterversand';
 test('Vergabevorschlag: Angebote nach Rang, ◆ am beauftragten bzw. am günstigsten', () => {
   const P = [{ id: 'p1', werte: { art: 'normal', menge: 10, oz: '01' } }];
   const A: { id: string; werte: Record<string, string | number | boolean | null> }[] = [{ id: 'a', werte: { bieter: 'k1', eingang: '2026-12-01' } }, { id: 'b', werte: { bieter: 'k2', eingang: '2026-12-01', nachlass: 10 } }];
@@ -42,4 +42,14 @@ test('Vergabevorschlag: Angebote nach Rang, ◆ am beauftragten bzw. am günstig
 test('Absage: nur wer ein Angebot abgegeben hat, nicht beauftragt ist und noch keine Absage hat', () => {
   const A: { id: string; werte: Record<string, string | number | boolean | null> }[] = [{ id: '1', werte: { eingang: '2026-12-01', beauftragt: true } }, { id: '2', werte: { eingang: '2026-12-01' } }, { id: '3', werte: {} }, { id: '4', werte: { eingang: '2026-12-01', abgesagt: '2026-12-05' } }];
   assert.deepEqual(vorab('absage', A).map((a) => a.id), ['2']);
+});
+test('Bieterfragen: nur beantwortete, noch nicht verschickte – im Text ohne die Firma, an alle Angeschriebenen', () => {
+  const F = [{ id: 'a', werte: { frage: 'Welche Estrichgüte?', antwort: 'CT-C25-F4', eingang: '2026-12-03', angebot: 'x' } }, { id: 'b', werte: { frage: 'Gerüst bauseits?', antwort: ' ', eingang: '2026-12-01' } },
+    { id: 'c', werte: { frage: 'Baustrom?', antwort: 'bauseits', eingang: '2026-12-02', verschickt_am: '2026-12-02' } }, { id: 'd', werte: { frage: 'Zufahrt?', antwort: 'über den Hof', eingang: '2026-12-02' } }];
+  assert.deepEqual(offeneAntworten(F).map((f) => f.id), ['d', 'a']);
+  assert.equal(fragenText(offeneAntworten(F)), 'Frage 1: Zufahrt?\nAntwort: über den Hof\n\nFrage 2: Welche Estrichgüte?\nAntwort: CT-C25-F4');
+  const t = laufText('antworten', { nummer: '07', name: 'Estrich', abgabe: '2026-12-20' }, { name: 'Haus' }, undefined, false, { fragen: fragenText(offeneAntworten(F)) });
+  assert.match(t.text, /Frage 1: Zufahrt\?/); assert.match(t.betreff, /^Antworten auf Bieterfragen: LV 07 Estrich/);
+  const A = [{ id: '1', werte: { angeschrieben: '2026-12-01' } }, { id: '2', werte: {} }, { id: '3', werte: { angeschrieben: '2026-12-01', rueckmeldung: 'gibt_nicht_ab' } }];
+  assert.deepEqual(vorab('antworten', A).map((a) => a.id), ['1']);
 });

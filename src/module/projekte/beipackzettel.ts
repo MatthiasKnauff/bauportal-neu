@@ -167,7 +167,8 @@ export const version: ObjektModell = {
 // nur, was diese Freigabe nennt (server/partner.ts). Inhalt: Bauzeitenplan (mitlaufend oder fester Stand), Pläne, Dokumente und Fotos.
 // Kostenermittlung und Tagesbericht (Entscheidung 04.12.2026, Tagesbericht wie bisher „Für Bauherr:in“ mit gewählten Teilen): je Stand freigeben – immer ein fester Stand (Zusammenfassung und Kosten nach DIN 276).
 /** Partnerportal (Neuanfang 06.12.2026): nur der Terminplan für die Bauherr:in und das Online-Angebot für Bieter:innen. */
-export const FREIGABE_INHALTE = [{ wert: 'bauzeitenplan', titel: 'Terminplan' }, { wert: 'angebot', titel: 'Online-Angebot' }];
+export const FREIGABE_INHALTE = [{ wert: 'bauzeitenplan', titel: 'Terminplan' }, { wert: 'angebot', titel: 'Online-Angebot' },
+  { wert: 'vergabe', titel: 'Vergabevorschlag zur Freigabe' }];   // 08.12.2026: die Bauherr:in gibt die Vergabe online frei (ziel: das LV)
 export const freigabe: ObjektModell = {
   name: 'freigabe', titel: 'Freigabe', titelMehrzahl: 'Freigaben', anzeigeFeld: 'name', projektFeld: 'projekt', sortierFeld: 'erstellt',
   rechte: { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung'] },
