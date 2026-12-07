@@ -184,8 +184,9 @@ function MailDialog(p: { a: MailAuftrag; onZu: () => void }) {
     setLegt(d.name);
     try {
       // PDF und Bilder bekommen ein Vorschaubild (gelesen vom Dateidienst), Word, Excel und Text gehen ohne
-      const inhalt = await base64(d), g = /\.(pdf|jpe?g|png|webp|tiff?)$/i.test(d.name) ? await ruf<{ vorschau: string }>('/api/dokument/lesen', { name: d.name, inhalt }) : { vorschau: '' };
-      const r = await ruf<{ id: string; name: string }>('/api/dokument/ablegen', { id: neueKennung(), projekt: a.projekt!, art: 'Versandte Datei', name: d.name, unterordner: 'Post', inhalt, vorschau: g.vorschau, eingang: heuteIso() });
+      const inhalt = await base64(d), g = /\.(pdf|jpe?g|png|webp|tiff?)$/i.test(d.name) ? await ruf<{ vorschau: string; seiten: string[] }>('/api/dokument/lesen', { name: d.name, inhalt }) : { vorschau: '', seiten: [] };
+      // Ordner wie beim Ablegen nach der erkannten Art, sonst „Eingang“ (Entscheidung 07.12.2026) – rechnet der Server aus dem gelesenen Text
+      const r = await ruf<{ id: string; name: string }>('/api/dokument/ablegen', { id: neueKennung(), projekt: a.projekt!, art: 'Versandte Datei', name: d.name, ordner_erkennen: 'ja', text: g.seiten.join('\n').slice(0, 100000), inhalt, vorschau: g.vorschau, eingang: heuteIso() });
       dazuNehmen(r.id, r.name);
     } finally { setLegt(''); }
   };

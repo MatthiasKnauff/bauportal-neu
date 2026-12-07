@@ -17,3 +17,12 @@ test('Ablageordner umbenannt: der vorhandene Ordner in den Projekten lässt sich
   assert.deepEqual(ordnerUmbenennung('{projekt} 5. Protokolle', '{projekt} 5. Besprechungen', { projekt: 'A481' }), { von: 'A481 5. Protokolle', name: 'A481 5. Besprechungen' });
   assert.equal(ordnerUmbenennung('{projekt} 5. Protokolle', '{projekt} 5. Besprechungen'), null, 'ohne Projektnummer: kein fester Teil');
 });
+
+test('Vorhandene Ordner wiederfinden: Projektnummer vorn, Groß/klein und Satzzeichen zählen nicht; Neues erst darunter', async () => {
+  const { vorhandenenOrdnerFinden: f } = await import('../src/kern/ablageordner');
+  const da = ['A481 2. Ausschreibung', 'A481 2. Ausschreibung/A481 Angebote', 'A481 2. Ausschreibung/A481 Angebote/A481 Angebote Aussenanlagen', 'A481 8. Fotos + Bautagebuch'];
+  assert.equal(f('A481 2. Ausschreibung/Angebote/Angebote Außenanlagen/Göntgen', da, 'A481'), 'A481 2. Ausschreibung/A481 Angebote/A481 Angebote Aussenanlagen/Göntgen');
+  assert.equal(f('A481 8. Fotos + Bautagebuch/Fotos/2026-12-07 Bericht 3', da, 'A481'), 'A481 8. Fotos + Bautagebuch/Fotos/2026-12-07 Bericht 3');
+  assert.equal(f('A481 2. ausschreibung', da, 'A481'), 'A481 2. Ausschreibung');
+  assert.equal(f('Eingang', da, 'A481'), 'Eingang');
+});

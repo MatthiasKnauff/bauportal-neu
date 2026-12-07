@@ -14,7 +14,8 @@ import type { Benutzer } from './anmeldung';
 import { editorBenutzer, editorTrennen, editorVerbinden, istAktiv } from './anmeldung';
 import { geraeteRecht } from './handy';
 import { alsBenutzer } from './db';
-import { Dienstfehler, dateipfad, dienst, originalLesen, ordnerListe, ortVon, projektordnerVon, sauber, type Eintrag } from './ablage';
+import { Dienstfehler, dateipfad, dienst, originalLesen, ordnerListe, ordnerZurRolle, ortVon, projektordnerVon, sauber, type Eintrag } from './ablage';
+import { rolleVon } from './foto';
 import { ohnePlaene, ordnen, planEinstellung, type Datei as PlanDatei } from '../module/dateien/planname';
 import { PLAN_EINSTELLUNG_ID } from '../module/dateien/beipackzettel';
 import { werteAus } from './druck';
@@ -179,7 +180,10 @@ export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Mod
     const vorh = da ? await alsBenutzer(db, req.benutzer!, async (c) => (await c.query('select id from o_dokument where projekt = $1 and ort = $2 and pfad = $3 and not geloescht limit 1', [b.projekt, da.ort, da.pfad])).rows[0]) : undefined;
     let id = vorh ? String(vorh.id) : '';
     if (!id) {
-      id = (await dokumentAblegen(db, register, e.umgebung, req.benutzer!, { id: randomUUID(), projekt: String(b.projekt ?? ''), art: 'Skizze', name, unterordner: 'Skizzen',
+      // Ordner nach den Ablageregeln (Entscheidung 07.12.2026): liegt das Original nicht im Projekt (sonst nähme er oben dieses), dann zu den Skizzen
+      const unterordner = await alsBenutzer(db, req.benutzer!, async (c) => ordnerZurRolle(c, rolleVon('skizzen'), { projekt: String(b.projekt ?? '') },
+        { projekt: String((await c.query('select nummer from o_projekt where id = $1', [String(b.projekt ?? '')])).rows[0]?.nummer ?? ''), datum: new Date().toISOString().slice(0, 10) }));
+      id = (await dokumentAblegen(db, register, e.umgebung, req.benutzer!, { id: randomUUID(), projekt: String(b.projekt ?? ''), art: 'Skizze', name, unterordner,
         daten, vorschau: Buffer.from(String(b.vorschau ?? ''), 'base64'), quelle: 'Bauportal PDF-Editor' })).id;
       e.nachBefehlen();
     }

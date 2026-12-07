@@ -9,10 +9,11 @@ import type { Werte } from '../kern/modell';
 import { datumPlus, datumText, heuteIso } from '../kern/datum';
 import { angebotUebernehmen } from './partnerangebotbuero';
 import type { Entwurf } from './partnerangebot';
-import { SYSTEM, type Db } from './db';
+import { SYSTEM, alsBenutzer, type Db } from './db';
 import { ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
 import { dokumentAblegen } from './dokument';
-import { dateiLesen } from './ablage';
+import { dateiLesen, ordnerZurRolle, platzhalterAus } from './ablage';
+import { rolleVon } from './foto';
 import { endungVon as endung } from '../kern/ablageordner';
 
 export type Eingang =
@@ -71,8 +72,15 @@ async function verarbeiten(db: Db, register: Modulregister, umgebung: string, e:
       if (!datei) return true;
       const art = endung(e.name).toLowerCase();
       const vorschau = MIT_VORSCHAU.has(art) ? Buffer.from((await dateiLesen(e.name, datei)).vorschau, 'base64') : Buffer.alloc(0);
+      // Ordner nach den Ablageregeln (Entscheidung 07.12.2026): zum Angebot der Firma – Gewerk aus dem LV, Firma aus dem Angebot
+      const unterordner = await alsBenutzer(db, SYSTEM, async (c) => {
+        const ang = (await c.query('select id, lv, bieter from o_angebot where id::text = $1', [String(freigabe.ziel ?? '')])).rows[0] as { id: string; lv: string | null; bieter: string | null } | undefined;
+        const nummer = String((await c.query('select nummer from o_projekt where id = $1', [freigabe.projekt])).rows[0]?.nummer ?? '');
+        const platz = ang ? await platzhalterAus(c, register, 'angebot', ang.id, { lv: ang.lv, bieter: ang.bieter }, nummer) : { projekt: nummer, firma: String(freigabe.name ?? '') };
+        return ordnerZurRolle(c, rolleVon('angebot_unterlagen'), { projekt: String(freigabe.projekt) }, platz);
+      });
       const r = await dokumentAblegen(db, register, umgebung, SYSTEM, { id: randomUUID(), projekt: String(freigabe.projekt), art: 'Partnerportal', name: e.name,
-        unterordner: `Partnerportal/${String(freigabe.name)}`, daten: datei, vorschau, bezugObjekt: 'freigabe', bezug: String(freigabe.id), grenze: DATEI_GRENZE });
+        unterordner, daten: datei, vorschau, bezugObjekt: 'freigabe', bezug: String(freigabe.id), grenze: DATEI_GRENZE });
       // Unterlagen (mehrere auf einmal): nicht je Datei ein To-do (nie zu viele Meldungen) – das offene To-do dieses Links bekommt die Datei dazu
       const offen = e.sammeln ? (await db.query("select id, notiz from o_aufgabe where partner = $1 and not erledigt and not geloescht and titel = $2 limit 1",
         [String(freigabe.id), `${e.text} von ${freigabe.name}`])).rows[0] : null;

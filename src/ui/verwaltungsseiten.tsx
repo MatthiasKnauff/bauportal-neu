@@ -110,7 +110,7 @@ function AblageRollen() {
   };
   return (
     <Kartenrahmen label="Ablage je Dokumentart" titel="Ablage je Dokumentart">
-      <p class="still-text klein-text">Beim Ablegen wird der Ordner nur vorgeschlagen; eine andere Wahl merkt sich das Projekt. Leer: Vorschlag wie im Projektordner A481. „fest“: Es wird immer dieser Ordner genommen. Platzhalter: {'{projekt} {lv} {gewerk} {firma} {datum}'}.</p>
+      <p class="still-text klein-text">Beim Ablegen wird der Ordner nur vorgeschlagen; eine andere Wahl merkt sich das Projekt. Leer: Vorschlag wie im Projektordner A481. „fest“: Es wird immer dieser Ordner genommen. Platzhalter: {'{projekt} {lv} {gewerk} {firma} {datum} {art} {nr}'}.</p>
       <table ref={spaltenZiehbar('ablagerollen')} class="ablagerollen">
         <thead><tr><th>Rolle</th><th>Ordner im Projektordner</th><th>fest</th></tr></thead>
         <tbody>

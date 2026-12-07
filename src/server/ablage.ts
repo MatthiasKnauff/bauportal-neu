@@ -5,7 +5,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID }
 import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import { PAPIERKORB, ablageordner, wahlBezug, type Ablagerolle, type Platzhalter, ordnerName, endungVon } from '../kern/ablageordner';
+import { PAPIERKORB, ablageordner, vorhandenenOrdnerFinden, wahlBezug, type Ablagerolle, type Platzhalter, ordnerName, endungVon } from '../kern/ablageordner';
 import { Eingabefehler, istKennung } from '../kern/modell';
 import { einsortieren, kuerzel, projektPfad, vorlageFinden, vorlagePlan, type Baumeintrag } from '../module/projekte/projektordner';
 import { ABLAGE_ID } from '../module/verwaltung/beipackzettel';
@@ -120,10 +120,13 @@ export async function ablegen(db: Db, e: { umgebung: string; projekt: string; pr
 async function schreiben(db: Db, e: { umgebung: string; projekt: string; projektdaten: Projektdaten | undefined; unterordner: string; name: string; daten: Buffer; ersetzen?: boolean }): Promise<{ ort: 'ablage' | 'bauportal'; pfad: string }> {
   const projektordner = e.umgebung === 'test' ? null : await ordnerDesProjekts(db, e.projektdaten);
   if (projektordner) {
+    // vorhandene Ordner wiederfinden (Wunsch 07.12.2026): „Angebote“ ist „A481 Angebote“ – neu angelegt wird nur, was es so nicht gibt
+    const liste = await ordnerListe(db, projektordner);
+    const unterordner = vorhandenenOrdnerFinden(e.unterordner, (liste as { ordner?: string[] }).ordner ?? [], String(e.projektdaten?.nummer ?? ''));
     // ersetzen (Entscheidung E3, 27.11.2026): eine gleichnamige ältere Fassung wandert in den Papierkorb des Projektordners
-    const r = (await (await dienst('/schreiben', { zugang: await zugang(db), pfad: sauber(projektordner, e.unterordner), name: e.name, inhalt: e.daten.toString('base64'),
+    const r = (await (await dienst('/schreiben', { zugang: await zugang(db), pfad: sauber(projektordner, unterordner), name: e.name, inhalt: e.daten.toString('base64'),
       ...(e.ersetzen ? { papierkorb: sauber(projektordner, PAPIERKORB) } : {}) }, 300000)).json()) as { name: string };
-    return { ort: 'ablage', pfad: sauber(e.unterordner, r.name) };
+    return { ort: 'ablage', pfad: sauber(unterordner, r.name) };
   }
   const ordner = path.join(process.env.DATEN_PFAD ?? '/data', 'originale', e.projekt);
   mkdirSync(ordner, { recursive: true });

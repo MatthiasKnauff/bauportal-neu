@@ -100,7 +100,9 @@ await a.keyboard.press('Escape'); await a.waitForTimeout(200);
   // wie bisher: hängt sofort an der Position im Fenster – ohne Ablage-Fenster
   let dok = null; for (let n = 0; n < 40 && !dok; n++) { await a.waitForTimeout(500); dok = (await snap()).dokument?.find((x) => !x.geloescht && x.werte.bezug && x.werte.name && /foto/i.test(String(x.werte.name))); }
   const pos = (await snap()).lv_position.find((x) => x.id === dok?.werte.bezug);
-  ok(!!dok && !(await a.getByRole('dialog').filter({ hasText: 'foto.png' }).count()) && vor.includes(String(pos?.werte.kurztext ?? '§')), 'Drag & Drop: Foto ins Fenster gezogen – hängt ohne Ablage-Fenster an dieser Position'); }
+  ok(!!dok && !(await a.getByRole('dialog').filter({ hasText: 'foto.png' }).count()) && vor.includes(String(pos?.werte.kurztext ?? '§')), 'Drag & Drop: Foto ins Fenster gezogen – hängt ohne Ablage-Fenster an dieser Position');
+  // Ordner nach der Ablageregel „Fotos an LV-Positionen“ (Entscheidung 07.12.2026): neben das LV des Gewerks, Unterordner Fotos – nie „Positionen/Fotos“
+  ok(dok?.werte.ort !== 'ablage' || /Leistungsverzeichnisse\/LV [^/]*\/Fotos\//.test(String(dok?.werte.pfad)), 'LV-Foto im Ordner des LV: ' + dok?.werte.ort + ' ' + dok?.werte.pfad); }
 await reiter('Foto');
 ok(await karte.getByText(/Foto/).count() > 0, 'Reiter Foto: Fotos und Skizzen');
 // „Neu“ im Fenster: neue Position darunter, das Fenster zeigt sie

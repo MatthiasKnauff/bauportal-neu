@@ -13,6 +13,25 @@ import { lvAusZeilen, zeilenAus } from '../module/ava/lvlesen';
 import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
 import type { Benutzer } from './anmeldung';
 import { heuteIso } from '../kern/datum';
+import { dokumentErkennen } from '../kern/dokumenterkennung';
+import { ABLAGEROLLEN, } from '../module/dateien/beipackzettel';
+import { BUERO_ID } from '../module/verwaltung/beipackzettel';
+import { ordnerZurRolle } from './ablage';
+import type { PoolClient } from 'pg';
+
+/** Der Ablageordner zu einem Text nach der erkannten Art (wie im Ablegen-Dialog): Rolle der Art, Firma und Gewerk aus den Adressen –
+ *  ohne erkannte Art „Eingang“. Gelesen als der Benutzer. */
+export async function ordnerNachArt(c: PoolClient, register: Modulregister, projekt: string, text: string): Promise<string> {
+  const arten = register.module.flatMap((m) => m.dokumentarten ?? []);
+  const p = (await c.query('select id, nummer, name, strasse from o_projekt where id = $1', [projekt])).rows[0] as { id: string; nummer: string | null; name: string | null; strasse: string | null } | undefined;
+  const kontakte = (await c.query('select id, name, gewerk from o_kontakt where not geloescht')).rows as { id: string; name: string; gewerk: string | null }[];
+  const buero = String((await c.query('select name from o_buero where id = $1', [BUERO_ID])).rows[0]?.name ?? '');
+  const e = text.trim() ? dokumentErkennen(text, { arten, projekte: p ? [p] : [], kontakte, ausser: buero ? [buero] : [] }) : null;
+  const art = arten.find((a) => a.art === e?.art), firma = kontakte.find((k) => k.id === e?.firma);
+  const rolle = ABLAGEROLLEN.find((r) => r.id === art?.rolle) ?? ABLAGEROLLEN.find((r) => r.id === 'eingang')!;
+  return ordnerZurRolle(c, rolle, { projekt, art: art?.art, firma: firma?.id ?? null, gewerk: firma?.gewerk ?? null },
+    { projekt: String(p?.nummer ?? ''), firma: firma?.name ?? '', gewerk: String(firma?.gewerk ?? ''), datum: e?.datum || heuteIso() });
+}
 import { endungVon as endung } from '../kern/ablageordner';
 
 const MB = 1024 * 1024, GRENZE = 40 * MB;
@@ -98,8 +117,11 @@ export function dokumentRouten(app: FastifyInstance, e: { db: Db; register: Modu
 
   app.post('/api/dokument/ablegen', { preHandler: e.nurAngemeldet, bodyLimit: 60 * 1024 * 1024 }, async (req) => {
     const b = (req.body ?? {}) as Record<string, string | undefined>;
+    // ordner_erkennen (z. B. Versand vom Gerät, Entscheidung 07.12.2026): der Ordner nach der erkannten Art wie beim Ablegen, sonst „Eingang“
+    const unterordner = b.ordner_erkennen === 'ja' ? await alsBenutzer(db, req.benutzer!, (c) => ordnerNachArt(c, e.register, String(b.projekt ?? ''), String(b.text ?? '')))
+      : String(b.unterordner ?? '');
     const r = await dokumentAblegen(db, e.register, e.umgebung, req.benutzer!, { id: String(b.id ?? ''), projekt: String(b.projekt ?? ''), art: String(b.art ?? ''), name: String(b.name ?? ''),
-      unterordner: String(b.unterordner ?? ''), daten: Buffer.from(String(b.inhalt ?? ''), 'base64'), vorschau: Buffer.from(String(b.vorschau ?? ''), 'base64'),
+      unterordner, daten: Buffer.from(String(b.inhalt ?? ''), 'base64'), vorschau: Buffer.from(String(b.vorschau ?? ''), 'base64'),
       bezugObjekt: b.bezug_objekt || undefined, bezug: b.bezug || undefined, eingang: /^\d{4}-\d{2}-\d{2}$/.test(String(b.eingang ?? '')) ? b.eingang : undefined, quelle: b.quelle || undefined, zweiteKopie: b.zweite_kopie === 'ja' });
     e.nachBefehlen();
     return r;

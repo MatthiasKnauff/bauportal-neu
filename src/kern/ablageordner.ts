@@ -7,15 +7,39 @@
 export interface Ablagerolle { id: string; titel: string; ordner: string }
 /** Was die Verwaltung zu einer Rolle eingestellt hat: eigener Ordner, auf Wunsch fest (dann wird nicht mehr gefragt). */
 export interface Ablageregel { ordner: string; fest: boolean }
-export type Platzhalter = Partial<Record<'projekt' | 'lv' | 'firma' | 'gewerk' | 'datum', string>>;
+/** art: Art des Eintrags (z. B. „Mängel“ bei Fotos), nr: Nummer (z. B. des Tagesberichts) – seit 07.12.2026 */
+export type Platzhalter = Partial<Record<'projekt' | 'lv' | 'firma' | 'gewerk' | 'datum' | 'art' | 'nr', string>>;
 export type Ablageherkunft = 'fest' | 'projekt' | 'buero' | 'werk';
 
-const PLATZ = /\{(projekt|lv|firma|gewerk|datum)\}/g;
+const PLATZ = /\{(projekt|lv|firma|gewerk|datum|art|nr)\}/g;
 
 /** Der Ordner mit eingesetzten Platzhaltern – was fehlt, fällt samt Leerzeichen weg; Zeichen, die Windows nicht mag, werden „-“. */
 export function ordnerEinsetzen(muster: string, p: Platzhalter): string {
   return muster.replace(PLATZ, (_, k: keyof Platzhalter) => (p[k] ?? '').replace(/[\\/:*?"<>|]+/g, '-'))
     .split('/').map((t) => t.replace(/\s+/g, ' ').trim()).filter(Boolean).join('/');
+}
+
+/** Vorhandene Ordner wiederfinden (Wunsch 07.12.2026: das Bauportal legte neben „A481 Angebote“ ein neues „Angebote“ an): Ebene für Ebene
+ *  zählt ein vorhandener Ordner als derselbe, wenn er bis auf Groß-/Kleinschreibung, Umlaute, Satzzeichen und die Projektnummer vorn gleich
+ *  heißt. Erst was es so nicht gibt, wird neu angelegt – mit dem Namen aus der Regel. vorhanden: alle Ordner relativ zum Projektordner. */
+export function vorhandenenOrdnerFinden(unterordner: string, vorhanden: string[], projektnummer: string): string {
+  const nr = projektnummer.trim().toLowerCase();
+  const schluessel = (t: string) => {
+    let k = t.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').trim();
+    if (nr && k.startsWith(nr)) k = k.slice(nr.length);
+    return k.replace(/[^a-z0-9]+/g, '');
+  };
+  const kinder = new Map<string, string[]>();
+  for (const o of vorhanden) { const i = o.lastIndexOf('/'), oben = i < 0 ? '' : o.slice(0, i); kinder.set(oben, [...(kinder.get(oben) ?? []), o.slice(i + 1)]); }
+  const aus: string[] = [];
+  let gefunden = true;
+  for (const teil of unterordner.split('/').filter(Boolean)) {
+    const da = gefunden ? (kinder.get(aus.join('/')) ?? []) : [];
+    const treffer = da.find((x) => x === teil) ?? da.find((x) => schluessel(x) === schluessel(teil));
+    if (!treffer) gefunden = false;
+    aus.push(treffer ?? teil);
+  }
+  return aus.join('/');
 }
 
 /** Woran sich das Projekt eine andere Wahl merkt: je Firma, sonst je Gewerk, wenn der Ordner danach unterscheidet. */

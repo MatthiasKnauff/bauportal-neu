@@ -158,6 +158,11 @@ main { flex: 1; min-height: 0; display: flex; }
 /* Gruppen der Karte (Wunsch 07.12.2026): im breiten Fenster wachsen die Felder nicht endlos mit – bis 1000 px eine Spalte (höchstens 760 px breit),
    darüber zwei Spalten nebeneinander; was selbst zweispaltig ist (Fensterbau), geht über die ganze Breite */
 .karte-gruppen { max-width: calc(760 * var(--px)); }
+/* Eingaben so breit wie ihr Inhalt braucht (Wunsch 07.12.2026: „Textfelder breiter als notwendig“) – die Feldart legt die Höchstbreite fest,
+   die Spalte des Rasters bleibt; lange Texte, Listen und Knöpfe behalten die volle Breite */
+.karte .feld[data-art=zahl] > :not(label), .karte .feld[data-art=datum] > :not(label) { max-width: calc(150 * var(--px)); }
+.karte .feld:is([data-art=text], [data-art=telefon], [data-art=verweis]) > :not(label) { max-width: calc(280 * var(--px)); }
+.karte .feld:is([data-art=email]) > :not(label), .karte .feld[data-art=auswahl] > :not(label, .auswahl, .auswahl-kacheln) { max-width: calc(320 * var(--px)); }
 @container (min-width: 1000px) {
   .karte-gruppen { max-width: calc(1500 * var(--px)); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: calc(32 * var(--px)); align-items: start; }
   .karte-gruppen > .fensterbau { grid-column: 1 / -1; }

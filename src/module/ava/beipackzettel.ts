@@ -535,7 +535,7 @@ export const ava: Beipackzettel = {
       merkmale: ['fachunternehmerbescheinigung', 'übereinstimmungserklärung', 'übereinstimmungsbestätigung', 'brandschutz', 'feuerschutz', 'rauchschutz'] },
     { art: 'bauvertrag', titel: 'Auftrag / Bauvertrag (unterschrieben)', rolle: 'vertraege', merkmale: ['auftragsbestätigung', 'bauvertrag', 'auftragsschreiben', 'unterschrift', 'vertragsbestandteil'] },
     { art: 'kva', titel: 'Kostenvoranschlag', rolle: 'angebote', merkmale: ['kostenvoranschlag', '\\bkva\\b', 'unverbindlich'] },
-    { art: 'lvbild', titel: 'Foto / Skizze zur Position', rolle: 'lv', merkmale: [] },
+    { art: 'lvbild', titel: 'Foto / Skizze zur Position', rolle: 'fotos_lv', merkmale: [] },   // neben das LV des Gewerks, Unterordner Fotos (Entscheidung 07.12.2026)
     { art: 'unterlage', titel: 'Unterlage für die Bieter:innen', rolle: 'ausschreibung', merkmale: [] },   // nur über „Versand & Rücklauf → Unterlagen“   // nur über die Karte einer Position (im LV-Ausdruck unter dem Langtext)
     { art: 'lv', titel: 'Leistungsverzeichnis', rolle: 'lv', ansichten: ['lvs', 'positionen'], merkmale: ['leistungsverzeichnis', 'leistungsbeschreibung', 'vorbemerkungen'] },
   ],
