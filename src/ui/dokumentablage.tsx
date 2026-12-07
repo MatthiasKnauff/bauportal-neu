@@ -270,10 +270,11 @@ reiterFuerAlle.push((m, z) => {
   return d.length ? { titel: `Dokumente (${d.length})`, inhalt: () => <DokumentListe dokumente={d} /> } : undefined;
 });
 
-export function DokumentListe(p: { dokumente: Zeile[] }) {
+/** Stellschraube loeschen: je Kachel ein ×, das das Dokument entfernt (z. B. an der LV-Position – Wunsch 07.12.2026). */
+export function DokumentListe(p: { dokumente: Zeile[]; loeschen?: (d: Zeile) => void }) {
   return (
     <div class="dok-liste">
-      <For each={p.dokumente}>{(d) => (
+      <For each={p.dokumente}>{(d) => (<div class="dok-kachel-platz">
         <a class="dok-kachel" href={`/api/dokument/original/${d.id}`} title="Ansehen" onClick={(e) => { e.preventDefault();
           const l = p.dokumente.map((x) => ({ name: String(x.werte.name ?? 'Dokument'), url: `/api/dokument/original/${x.id}`, laden: `/api/dokument/original/${x.id}`,
             // Skizze (E3): liegt das Original im Projektordner, dieselbe Ebene wie unter „Pläne und Dateien“
@@ -281,7 +282,8 @@ export function DokumentListe(p: { dokumente: Zeile[] }) {
           dateiZeigen(l, String(d.werte.name ?? 'Dokument')); }}>
           <img src={`/api/dokument/vorschau/${d.id}`} alt="" loading="lazy" /><span>{String(d.werte.name ?? '')}</span>
         </a>
-      )}</For>
+        <Show when={p.loeschen}><button type="button" class="dok-weg" title="Löschen" aria-label={`${String(d.werte.name ?? 'Dokument')} löschen`} onClick={() => p.loeschen!(d)}>×</button></Show>
+      </div>)}</For>
     </div>
   );
 }

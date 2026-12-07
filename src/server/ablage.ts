@@ -510,6 +510,17 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
   // ändert die Ablage nie.
   type Schritt = { art: 'verschieben' | 'kopieren' | 'umbenennen' | 'ordner' | 'loeschen' | 'wiederherstellen'; projekt: string; pfade?: string[]; ziel?: string; zielProjekt?: string; name?: string };
   const ordnerVon = (pf: string) => pf.split('/').slice(0, -1).join('/');
+  /** Die Dokumente im Bauportal folgen ihrer Datei (Wunsch 07.12.2026): wird eine Datei im Projektordner verschoben, umbenannt, in den
+   *  Papierkorb gelegt oder wiederhergestellt, zeigt das Dokument danach auf den neuen Pfad – an der LV-Position verschwindet es mit dem
+   *  Papierkorb und kommt mit Rückgängig zurück. Auch ein ganzer Ordner nimmt die Dokumente darin mit. */
+  const dokumenteNachziehen = async (wer: Benutzer, projekt: string, paare: [string, string][]) => {
+    if (!istKennung(projekt) || !paare.length) return;
+    const alt = paare.map(([a]) => a);
+    const treffer = await alsBenutzer(db, wer, async (c) => (await c.query(`select id, pfad from "o_dokument" where projekt = $1 and ort = 'ablage' and not geloescht
+      and (pfad = any($2) or exists (select 1 from unnest($2::text[]) o where pfad like o || '/%'))`, [projekt, alt])).rows) as { id: string; pfad: string }[];
+    const befehle = treffer.flatMap((d) => { const p = paare.find(([a]) => d.pfad === a || d.pfad.startsWith(`${a}/`)); return p ? [{ id: randomUUID(), objekt: 'dokument', art: 'aendern' as const, objektId: d.id, werte: { pfad: p[1] + d.pfad.slice(p[0].length) }, gesehen: ALLES_GESEHEN }] : []; });
+    if (befehle.length) { await vorgangAusfuehren(db, e.register, wer, befehle); e.nachBefehlen(); }
+  };
   const ausfuehrenAktion = async (wer: Benutzer, s: Schritt): Promise<{ neu: string[]; zurueck: Schritt[] }> => {
     if (nurLesen) throw new Ablehnung('Der Testserver darf den Dateiserver nur lesen – Dateien ändern geht auf dem Produktivserver');
     const zielP = s.zielProjekt || s.projekt;
@@ -525,16 +536,19 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
       const neu: string[] = [];
       for (const x of pfade) neu.push(...(await los({ art: 'verschieben', pfade: [voll(quelle, x)], ziel: voll(quelle, [PAPIERKORB, ordnerVon(x)].filter(Boolean).join('/')) })));
       const rel = neu.map((n) => n.slice(sauber(quelle, '').length + 1));
+      await dokumenteNachziehen(wer, s.projekt, rel.map((n, i) => [pfade[i]!, n]));
       return { neu: rel, zurueck: rel.map((n, i) => ({ art: 'verschieben', projekt: s.projekt, pfade: [n], ziel: ordnerVon(pfade[i]!) })) };
     }
     if (s.art === 'wiederherstellen') {
       const neu: string[] = [];
       for (const x of pfade) neu.push(...(await los({ art: 'verschieben', pfade: [voll(quelle, x)], ziel: voll(quelle, ordnerVon(x.slice(PAPIERKORB.length + 1))) })));
       const rel = neu.map((n) => n.slice(sauber(quelle, '').length + 1));
+      await dokumenteNachziehen(wer, s.projekt, rel.map((n, i) => [pfade[i]!, n]));
       return { neu: rel, zurueck: rel.map((n) => ({ art: 'loeschen', projekt: s.projekt, pfade: [n] })) };
     }
     if (s.art === 'umbenennen') {
       const neu = (await los({ art: 'umbenennen', pfade: [voll(quelle, pfade[0]!)], name: s.name ?? '' })).map((n) => n.slice(sauber(quelle, '').length + 1));
+      if (neu[0]) await dokumenteNachziehen(wer, s.projekt, [[pfade[0]!, neu[0]]]);
       return { neu, zurueck: [{ art: 'umbenennen', projekt: s.projekt, pfade: neu, name: pfade[0]!.split('/').pop() }] };
     }
     if (s.art === 'ordner') {
@@ -544,6 +558,7 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     // zwischen zwei Freigaben (Mein Ordner ↔ Projekt): die Freigabe des Ziels geht mit, der Pfad am Ziel gilt in ihr
     const andere = zo.zugang.freigabe !== q.zugang.freigabe ? { zielFreigabe: zo.zugang.freigabe } : {};
     const neu = (await los({ art: s.art, pfade: pfade.map((x) => voll(quelle, x)), ziel: voll(ziel, s.ziel ?? ''), ...andere })).map(relZiel);
+    if (s.art === 'verschieben' && zielP === s.projekt) await dokumenteNachziehen(wer, s.projekt, neu.map((n, i) => [pfade[i]!, n]));
     return { neu, zurueck: s.art === 'kopieren' ? [{ art: 'loeschen', projekt: zielP, pfade: neu }]
       : neu.map((n, i) => ({ art: 'verschieben', projekt: zielP, pfade: [n], ziel: ordnerVon(pfade[i]!), zielProjekt: s.projekt })) };
   };

@@ -5,6 +5,7 @@
 // aus der Summe der Spalte. Bearbeiten in der Zelle (Enter eine Zeile tiefer, Tab zur nächsten Spalte), Auswahl wie in Windows,
 // Spalten wählen/ordnen/passend machen. Mit „struktur“ (LV bearbeiten) dazu: neue Zeilen, Gliederung, Nummerieren, Ziehen an der OZ,
 // Kopieren/Einfügen, Langtext, Löschen. Nach der Vergabe ist das LV gesperrt – 🔒 schaltet es bis zum Neuladen frei.
+import { imPapierkorbAbgelegt } from '../kern/ablageordner';
 import { ausschreibungsdatenOeffnen } from './avakopf';
 import { Spaltenfeld } from './baukasten/spaltenfeld';
 import { zeilenZiehen } from './baukasten/zeilenzug';
@@ -181,7 +182,7 @@ export const LvBearbeiten = (m: Mitte) => <LvBaum m={m} spalten={() => LV_SPALTE
 export function LvBaum(p: LvBaumProps): JSX.Element {
   const lv = () => lvVon(p.m);
   // Positionen mit Fotos, Dokumenten oder einer Ansicht (Wunsch 07.12.2026): ein kleines Zeichen im Baum
-  const mitAnhang = createMemo(() => new Set(lebende('dokument').map((d) => String(d.werte.bezug ?? '')).filter(Boolean)));
+  const mitAnhang = createMemo(() => new Set(lebende('dokument').filter((d) => !imPapierkorbAbgelegt(d.werte)).map((d) => String(d.werte.bezug ?? '')).filter(Boolean)));
   // Höhe der Summen unter der Tabelle (Trenner, Wunsch 07.12.2026): nach oben ziehen macht sie höher, nach unten kleiner – null: so hoch wie nötig
   let fussEl: HTMLDivElement | undefined;
   const [fussHoehe, setFussHoehe] = createSignal<number | null>((() => { try { const v = Number(localStorage.getItem(`bp.lvfuss.${p.speicher}`)); return v > 0 ? v : null; } catch { return null; } })());

@@ -1,6 +1,7 @@
 // Druckwerk auf dem Server: baut die Seite aus denselben Bausteinen wie die Vorschau (kern/druck.ts) und lässt den
 // Druckdienst (Hilfscontainer mit Chromium) daraus das PDF machen. Gelesen wird als der Benutzer – wer ein Objekt
 // nicht sehen darf, bekommt auch keinen Ausdruck davon.
+import { imPapierkorbAbgelegt } from '../kern/ablageordner';
 import { createHash } from 'node:crypto';
 import { ANLAGEN, DRUCKQUELLEN } from '../module/druckquellen';
 import { wirksam } from '../kern/erben';
@@ -84,7 +85,7 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
       if (b.art === 'lv') {   // Reihenfolge nach OZ, keine Verweise; Bilder je Position (Skizzen, Fotos) – nur die, die der Benutzer sehen darf
         if (b.bilder && zeilen.length) {
           const q = register.modell(b.bilder.objekt)!;
-          const bz = (await c.query(`select * from ${tabelle(q.name)} where ${spalte(b.bilder.bezug)} = any($1) and not geloescht order by id`, [zeilen.map((z) => z.id)])).rows.map((z) => ({ id: z.id as string, werte: werteAus(q, z) }));
+          const bz = (await c.query(`select * from ${tabelle(q.name)} where ${spalte(b.bilder.bezug)} = any($1) and not geloescht order by id`, [zeilen.map((z) => z.id)])).rows.map((z) => ({ id: z.id as string, werte: werteAus(q, z) })).filter((z) => !imPapierkorbAbgelegt(z.werte));   // im Papierkorb: hängt nicht mehr
           kinder.set(`${b.id}.bilder`, bz); bildIds.push(...bz.map((z) => z.id));
         }
         continue;

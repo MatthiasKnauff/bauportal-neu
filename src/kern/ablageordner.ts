@@ -69,6 +69,9 @@ export const ordnerName = (t: string): string => (t ?? '').replace(/[<>:"/\\|?*\
 
 /** Ordner im Projektordner, in den Gelöschtes und ersetzte Fassungen wandern (30 Tage, wie bisher) */
 export const PAPIERKORB = '_Papierkorb';
+/** Ein Dokument, dessen Original im Projektordner in den Papierkorb gelegt ist (in „Pläne und Dateien“ oder an der Position gelöscht) –
+ *  es hängt nirgends mehr; Wiederherstellen bzw. Rückgängig holt es zurück (der Pfad des Dokuments folgt der Datei, server/ablage.ts). */
+export const imPapierkorbAbgelegt = (w: { ort?: unknown; pfad?: unknown }) => w.ort === 'ablage' && (String(w.pfad ?? '') === PAPIERKORB || String(w.pfad ?? '').startsWith(`${PAPIERKORB}/`));
 
 /** Der feste Teil eines Ordnermusters: die Ordner vor dem ersten mit Platzhalter („07 Rechnungen/{firma}“ → „07 Rechnungen“). */
 export const festerTeil = (muster: string): string => {

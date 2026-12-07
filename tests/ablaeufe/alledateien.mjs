@@ -91,5 +91,14 @@ await a.locator('.kachelliste-eintrag', { hasText: 'Alt.jpg' }).dragTo(baum.loca
 ok(/Leer\s*0/.test(await baum.innerText()) && /Pläne\s*2/.test(await baum.innerText()), 'Kachel auf „Pläne“ gezogen: verschoben – ' + (await baum.innerText()).replace(/\s+/g, ' ').slice(0, 120));
 await a.getByRole('button', { name: /Zurück/ }).first().click(); await a.waitForTimeout(2500);
 ok(/Leer\s*1/.test(await baum.innerText()), 'Rückgängig: wieder in „Leer“');
+// Dokumente folgen ihrer Datei (Wunsch 07.12.2026): Datei in den Papierkorb → das Dokument (z. B. Foto an einer LV-Position) zeigt dorthin,
+// Rückgängig (Gegenschritt) → wieder zurück
+{ const did = randomUUID();
+  await bef({ objekt: 'dokument', art: 'anlegen', objektId: did, werte: { projekt, name: 'Alt.jpg', ort: 'ablage', pfad: 'Fotos/Alt.jpg', art: 'Foto' } });
+  const r = await ruf('/api/ablage/aktion', { art: 'loeschen', projekt, pfade: ['Fotos/Alt.jpg'] });
+  const pf = async () => (await ruf('/api/schnappschuss')).d.objekte.dokument.find((d) => d.id === did)?.werte.pfad;
+  ok(r.status === 200 && /^_Papierkorb\/Fotos\/Alt/.test(await pf()), 'Datei gelöscht: Dokument zeigt in den Papierkorb – ' + await pf());
+  await ruf('/api/ablage/aktion', { schritte: r.d.zurueck });
+  ok(await pf() === 'Fotos/Alt.jpg', 'Rückgängig: Dokument wieder am alten Ort – ' + await pf()); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

@@ -1,5 +1,7 @@
 // Ausschreibung in der Oberfläche: Summen in den Karten (LV, Position) und der Preisspiegel – Positionen mit den Preisen
 // aller Bieter:innen nebeneinander, das günstigste je Position markiert, unten Summe, Nachlass, Rang und „Vergeben an …“.
+import { imPapierkorbAbgelegt } from '../kern/ablageordner';
+import { loeschen as dateienLoeschen } from './dateiaktionen';
 import { dateiZeigen } from './baukasten/ansehen';
 import { gewerkPasst } from '../module/ava/gewerkpasst';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
@@ -227,17 +229,24 @@ export function PositionSumme(p: { pos: Zeile; nur?: 'auftrag' | 'aufmass' }): J
 /** Unter dem Langtext einer Position (wie bisher Reiter „Grafik“): Fotos und Skizzen – im LV-Ausdruck stehen sie unter dem Langtext. */
 /** offen: ohne Aufklappen (im Fenster „Eigenschaften“, Reiter „Foto“ – Fotos dort auch per Drag & Drop ins Fenster) */
 export function PositionBilder(p: { pos: Zeile; offen?: boolean }): JSX.Element {
-  const bilder = () => lebende('dokument').filter((d) => d.werte.bezug === p.pos.id);
+  // im Papierkorb des Projektordners: hängt nicht mehr an der Position (Rückgängig holt es zurück)
+  const bilder = () => lebende('dokument').filter((d) => d.werte.bezug === p.pos.id && !imPapierkorbAbgelegt(d.werte));
+  /** Löschen (Wunsch 07.12.2026): liegt das Original im Projektordner, geht es dort in den Papierkorb – wie in „Pläne und Dateien“, mit
+   *  Rückgängig; sonst (im Bauportal gespeichert) wird das Dokument gelöscht. */
+  const weg = (d: Zeile) => {
+    if (d.werte.ort === 'ablage' && d.werte.pfad) dateienLoeschen({ projekt: String(d.werte.projekt ?? ''), nachher: () => undefined }, [String(d.werte.pfad)]);
+    else ausfuehren({ objekt: 'dokument', art: 'loeschen', objektId: d.id }, `„${String(d.werte.name ?? 'Dokument')}“ von der Position gelöscht`);
+  };
   let wahl!: HTMLInputElement;
   const titel = () => `Position ${String(p.pos.werte.oz ?? '')} ${String(p.pos.werte.kurztext ?? '')}`.trim();
   // zugeklappt wie die übrigen eingeklappten Abschnitte der Karte (feldgruppe) – ein Aussehen für alle
   return <Show when={!istText(p.pos.werte.art) || bilder().length}><details class="feldgruppe pos-bilder" classList={{ immer: !!p.offen }} open={p.offen || undefined}>
-    <Show when={!p.offen}><summary>Fotos &amp; Skizzen{bilder().length ? ` · ${bilder().length}` : ''}</summary></Show><div class="feldgruppe-inhalt">
-    <Show when={p.offen && !bilder().length}><p class="still-text">Noch keine Fotos – per Drag & Drop ins Fenster ziehen oder wählen. Sie stehen im Ausdruck unter dem Langtext.</p></Show>
-    <Show when={bilder().length}><DokumentListe dokumente={bilder()} /></Show>
+    <Show when={!p.offen}><summary>Fotos &amp; Dokumente{bilder().length ? ` · ${bilder().length}` : ''}</summary></Show><div class="feldgruppe-inhalt">
+    <Show when={p.offen && !bilder().length}><p class="still-text">Noch keine Fotos oder Dokumente – per Drag & Drop ins Fenster ziehen oder wählen. Fotos und Skizzen stehen im Ausdruck unter dem Langtext.</p></Show>
+    <Show when={bilder().length}><DokumentListe dokumente={bilder()} loeschen={darf('dokument', 'schreiben') ? weg : undefined} /></Show>
     <Show when={darf('dokument', 'schreiben')}>
-      <button type="button" class="knopf klein" title="Fotos oder Skizzen zur Position – sie stehen im Ausdruck unter dem Langtext" onClick={() => wahl.click()}><Zeichen name="foto" groesse={16} /> Foto oder Skizze …</button>
-      <input ref={wahl} type="file" accept="image/*,.pdf" multiple hidden onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; if (f.length) dokumenteAblegen(f, { zu: { objekt: 'lv_position', id: p.pos.id, titel: titel(), art: 'lvbild' }, direkt: !!p.offen }); }} />
+      <button type="button" class="knopf klein" title="Fotos, Skizzen oder Dokumente zur Position – Fotos und Skizzen stehen im Ausdruck unter dem Langtext" onClick={() => wahl.click()}><Zeichen name="foto" groesse={16} /> Foto oder Dokument …</button>
+      <input ref={wahl} type="file" multiple hidden onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; if (f.length) dokumenteAblegen(f, { zu: { objekt: 'lv_position', id: p.pos.id, titel: titel(), art: 'lvbild' }, direkt: !!p.offen }); }} />
     </Show>
   </div></details></Show>;
 }

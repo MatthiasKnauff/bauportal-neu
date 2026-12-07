@@ -519,7 +519,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
           // die Fassung von 1981 ist längst ersetzt – sie steht nur noch, wo sie aus alten Katalogen schon gesetzt ist
           ...(z.werte.kg_1981 ? [{ text: 'DIN 276 (1981)', feld: 'kg_1981' }] : []), { text: 'Leistungsbereiche', feld: 'leistungsbereich' }] } },
       { titel: 'Menge', felder: ['menge', 'mengen_rechenweg'], links: true, dazu: (q) => <PositionSumme pos={q} nur="aufmass" /> },
-      { titel: 'Foto', felder: [], dazu: (q) => <PositionBilder pos={q} offen /> }]),
+      { titel: 'Fotos & Dokumente', felder: [], dazu: (q) => <PositionBilder pos={q} offen /> }]),   // ein Register für alles an der Position (Wunsch 07.12.2026)
     fensterEinschub: { langtext: (z) => <BieterKnopf pos={z} />, art: (z) => <><ZuschlagAuf pos={z} /><PositionSchalter pos={z} /></>, bezug: (z) => <Quellverweis pos={z} />, mengen_rechenweg: (z) => <MengeAusRechenweg pos={z} /> },
     fensterDateien: (z) => { const t = `Position ${String(z.werte.oz ?? '')} ${String(z.werte.kurztext ?? '')}`.trim();
       return { titel: `Fotos und Skizzen zu ${t}`, dateien: (f) => dokumenteAblegen(f, { zu: { objekt: 'lv_position', id: z.id, titel: t, art: 'lvbild' }, direkt: true }) }; },

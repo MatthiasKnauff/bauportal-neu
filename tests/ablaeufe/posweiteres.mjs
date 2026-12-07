@@ -39,7 +39,7 @@ await eig('Wand 24'); await reiter('Allgemein');
 await okKlick();
 // wie bisher: Reiter Allgemein · Weiteres · Menge · Grafik, feste Größe; Felder wie in jeder Karte
 await eig('Wand 24');
-ok((await fenster.getByRole('tab').allInnerTexts()).join('|') === 'Allgemein|Weiteres|Menge|Foto', 'Fenster: Reiter Allgemein · Weiteres · Menge · Foto');
+ok((await fenster.getByRole('tab').allInnerTexts()).join('|') === 'Allgemein|Weiteres|Menge|Fotos & Dokumente', 'Fenster: Reiter Allgemein · Weiteres · Menge · Fotos & Dokumente');
 { const b = await fenster.boundingBox(); const l = await feld('Kurztext').locator('label').boundingBox(), i = await feld('Kurztext').locator('input').boundingBox();
   ok(Math.abs(b.width - 760) < 4 && Math.abs(b.height - 640) < 4, `Fenster wie bisher frei beweglich, 760 × 640 (${Math.round(b.width)} × ${Math.round(b.height)})`);
   ok(l.x + l.width <= i.x && Math.abs((l.y + l.height / 2) - (i.y + i.height / 2)) < 14, 'Beschriftung links neben dem Feld (wie bisher, entschieden)'); }
@@ -103,7 +103,7 @@ await a.keyboard.press('Escape'); await a.waitForTimeout(200);
   ok(!!dok && !(await a.getByRole('dialog').filter({ hasText: 'foto.png' }).count()) && vor.includes(String(pos?.werte.kurztext ?? '§')), 'Drag & Drop: Foto ins Fenster gezogen – hängt ohne Ablage-Fenster an dieser Position');
   // Ordner nach der Ablageregel „Fotos an LV-Positionen“ (Entscheidung 07.12.2026): neben das LV des Gewerks, Unterordner Fotos – nie „Positionen/Fotos“
   ok(dok?.werte.ort !== 'ablage' || /Leistungsverzeichnisse\/LV [^/]*\/Fotos\//.test(String(dok?.werte.pfad)), 'LV-Foto im Ordner des LV: ' + dok?.werte.ort + ' ' + dok?.werte.pfad); }
-await reiter('Foto');
+await reiter('Fotos & Dokumente');
 ok(await karte.getByText(/Foto/).count() > 0, 'Reiter Foto: Fotos und Skizzen');
 // „Neu“ im Fenster: neue Position darunter, das Fenster zeigt sie
 const vorNeu = (await snap()).lv_position.filter((x) => x.werte.lv === lv2 && !x.geloescht).length;
@@ -113,7 +113,7 @@ await a.screenshot({ path: '/tmp/pruef/posweiteres.png' });
 await okKlick();
 // Foto / Skizze zur Position: über die Karte, gehört zur Position, steht im Ausdruck unter dem Langtext
 await eig('Wand 24');
-await reiter('Foto');
+await reiter('Fotos & Dokumente');
 ok(!(await karte.locator('.pos-bilder > summary').count()) && await karte.locator('.pos-bilder input[type=file]').count() === 1, 'Reiter Foto: ohne Aufklappen');
 await karte.locator('.pos-bilder input[type=file]').setInputFiles('/tmp/pruef/skizze.png');
 for (let n = 0; n < 40 && !(await karte.locator('.pos-bilder .dok-kachel').count()); n++) await a.waitForTimeout(500);
@@ -131,5 +131,14 @@ fs.writeFileSync('/tmp/pruef/posweiteres.pdf', await r.body());
 const h = execFileSync('pdftotext', ['-layout', '/tmp/pruef/posweiteres.pdf', '-']).toString();
 execFileSync('pdfimages', ['-list', '/tmp/pruef/posweiteres.pdf']).toString().split('\n').length > 3 ? ok(true, 'Ausdruck: Bild der Position im PDF') : ok(false, 'Ausdruck: Bild der Position im PDF');
 ok(/Wand 24 \[S\]/.test(h) && /Position entfällt/.test(h) && /mit Gesamtpreis/.test(h), 'Ausdruck: [S], entfällt, mit Gesamtpreis');
+// Löschen an der Position (Wunsch 07.12.2026): × an der Kachel – liegt das Original im Projektordner, geht es dort in den Papierkorb
+await eig('Wand 24'); await reiter('Fotos & Dokumente');
+{ const n0 = await karte.locator('.pos-bilder .dok-kachel').count();
+  await karte.locator('.pos-bilder .dok-weg').first().click();
+  for (let n = 0; n < 20 && (await karte.locator('.pos-bilder .dok-kachel').count()) === n0; n++) await a.waitForTimeout(500);
+  ok(await karte.locator('.pos-bilder .dok-kachel').count() === n0 - 1, 'Foto an der Position gelöscht');
+  const d2 = (await snap()).dokument.find((d) => d.id === dk.id);
+  ok(d2 && (d2.geloescht || String(d2.werte.pfad ?? '').startsWith('_Papierkorb/')), 'Dokument gelöscht bzw. Original im Papierkorb: ' + (d2?.geloescht ? 'gelöscht' : d2?.werte.pfad));
+  await okKlick(); }
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

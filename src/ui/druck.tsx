@@ -1,6 +1,7 @@
 // Druckwerk in der Oberfläche: die Vorschau ist die Seite selbst (kern/druck.ts – dieselben Bausteine macht der
 // Server zum PDF). Wer die Druckeinstellungen des Büros ändern darf, klickt in der Vorschau an, was er ändern will.
 // Die Vorschau entsteht auf dem Gerät aus den Daten, die schon da sind – sofort und auch ohne Netz.
+import { imPapierkorbAbgelegt } from '../kern/ablageordner';
 import { skizzeEinladen } from './skizzeeinladen';
 import { uebertragSetzen } from '../kern/uebertrag';
 import { seitenSetzen } from './seiten';
@@ -150,7 +151,7 @@ function objektDaten(a: Ausdruck, m: ObjektModell, objekt: string): Druckdaten |
     kinder: (blockId) => {
       const lv = blockId.endsWith('.bilder') ? alleBloecke(a).find((x) => `${x.id}.bilder` === blockId) : undefined;
       if (lv?.art === 'lv' && lv.bilder) { const q = lv.bilder; const ids = new Set(Object.values(sicht[lv.objekt] ?? {}).filter((k) => !k.geloescht && k.werte[lv.ueber] === objekt).map((k) => k.id));
-        return lebende(q.objekt).filter((k) => ids.has(String(k.werte[q.bezug] ?? ''))).map((k) => ({ id: k.id, werte: { ...k.werte } })); }
+        return lebende(q.objekt).filter((k) => ids.has(String(k.werte[q.bezug] ?? '')) && !imPapierkorbAbgelegt(k.werte)).map((k) => ({ id: k.id, werte: { ...k.werte } })); }
       const b = alleBloecke(a).find((x) => x.id === blockId); if (b?.art !== 'liste' && b?.art !== 'bilder' && b?.art !== 'lv' && b?.art !== 'kasten') return [];
       const ueber = new Set(bloeckeUeber(b, objekt, z.werte));
       return Object.values(sicht[b.objekt] ?? {}).filter((k) => !k.geloescht && ueber.has(String(k.werte[b.ueber] ?? '')) && (b.art !== 'lv' || !b.ohne || k.werte[b.ohne] == null || k.werte[b.ohne] === '') && passt(b, k.werte)).sort(listenfolge).map((k) => ({ id: k.id, werte: { ...k.werte } })); },
