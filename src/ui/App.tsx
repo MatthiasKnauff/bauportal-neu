@@ -33,7 +33,7 @@ import { AnsichtZeigen, FENSTER, HANDY_APPS, KarteImFensterZeigen, karteVon, kar
 import { Kontextmenue, type Menuepunkt } from './baukasten/kontextmenue';
 import { Detailkarte } from './baukasten/detailkarte';
 import { Abfolgeleiste } from './baukasten/abfolgeleiste';
-import type { Rueckgaengig } from './baukasten/menueleiste';
+import { Menueleiste, type Rueckgaengig } from './baukasten/menueleiste';
 import { Kopfleiste } from './baukasten/kopfleiste';
 import { Suche, type Seite, type Treffer } from './suche';
 import { Hilfe } from './hilfe';
@@ -251,6 +251,22 @@ function Anmeldung(p: { hinweis: string }) {
   );
 }
 
+/** Rückgängig für alle Fenster des Bauportals – Hauptfenster, Karte und Details im eigenen Fenster (07.12.2026: dort fehlte es). */
+const RUECKGAENGIG: Rueckgaengig = { zurueck: () => verlauf().zurueck > 0, vor: () => verlauf().vor > 0, onZurueck: rueckgaengig, onVor: wiederholen, zahl: () => verlauf().zurueck, letzte: letzteSchritte, onBis: rueckgaengigBis };
+/** Strg+Z / Strg+Y (Strg+Umschalt+Z) – in Feldern gilt das Rückgängig des Browsers; suche: Strg+K (nur im Hauptfenster). */
+function rueckgaengigTasten(suche?: () => void): void {
+  const taste = (e: KeyboardEvent) => {
+    const ziel = e.target as HTMLElement;
+    if (suche && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); suche(); return; }   // Suche über alles – auch aus Feldern
+    if (!(e.ctrlKey || e.metaKey) || ziel.matches('input, textarea')) return;
+    const k = e.key.toLowerCase();
+    if (k === 'z' && !e.shiftKey) { e.preventDefault(); rueckgaengig(); }
+    else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); wiederholen(); }
+  };
+  onMount(() => document.addEventListener('keydown', taste));
+  onCleanup(() => document.removeEventListener('keydown', taste));
+}
+
 // Eine Karte im eigenen Browserfenster (?karte=objekt:kennung) – z. B. für den zweiten Bildschirm.
 const einzelkarte = new URLSearchParams(location.search).get('karte')?.split(':') ?? null;
 /** kleines Fenster „Zu tun“ / „Meine To-dos“ (Widget, 05.12.2026) */
@@ -277,9 +293,11 @@ function DetailsFenster(p: { schluessel: string }) {
   const [mid, aid] = p.schluessel.split('.');
   const modul = () => zustand()?.module.find((m) => m.id === mid && (m.id === 'verwaltung' || istAdmin() || darf(`app:${m.id}`, 'lesen')));
   const ansicht = () => modul()?.ansichten.find((a) => a.id === aid && sichtbar(a));
+  rueckgaengigTasten();
   createEffect(() => { document.title = `${ansicht()?.titel ?? 'Bauportal'} – Details`; const f = modul()?.farbe; if (f) document.documentElement.style.setProperty('--app', f); });
   return (
     <div class="kartenfenster">
+      <Menueleiste rueckgaengig={RUECKGAENGIG} knoepfe={[]} />
       <Show when={ansicht()} fallback={<Mittetext text="Diese Ansicht gibt es nicht (mehr) oder du darfst sie nicht sehen." />}>
         <AnsichtZeigen modul={modul()!} ansicht={ansicht()!} />
       </Show>
@@ -303,12 +321,14 @@ function Kartenfenster(p: { objekt: string; id: string }) {
     // was der Inhalt wirklich braucht (die Karte ist auf Fensterhöhe gestreckt): bis zum Ende des letzten Kinds, dazu der untere Rand
     const letztes = inhalt.lastElementChild as HTMLElement | null, oben = inhalt.getBoundingClientRect().top;
     const inhaltH = (letztes ? letztes.getBoundingClientRect().bottom - oben + inhalt.scrollTop : inhalt.scrollHeight) + parseFloat(getComputedStyle(inhalt).borderBottomWidth || '0') + 8;
-    const noetig = (kopf?.offsetHeight ?? 0) + inhaltH + (st?.offsetHeight ?? 0) + 4;
+    const noetig = (document.querySelector<HTMLElement>('.kartenfenster > .menueleiste')?.offsetHeight ?? 0) + (kopf?.offsetHeight ?? 0) + inhaltH + (st?.offsetHeight ?? 0) + 4;
     const ziel = Math.min(screen.availHeight - 20, noetig + (outerHeight - innerHeight));
     if (Math.abs(ziel - outerHeight) > 24) try { resizeTo(outerWidth, ziel); } catch { /* nicht von uns geöffnet: bleibt */ }
   })));
+  rueckgaengigTasten();
   return (
     <div class="kartenfenster">
+      <Menueleiste rueckgaengig={RUECKGAENGIG} knoepfe={[]} />
       <Show when={z()} fallback={<Mittetext text="Diesen Eintrag gibt es nicht (mehr) oder du darfst ihn nicht sehen." />}>
         {(zeile) => <Detailkarte modell={m} zeile={zeile()} {...karteVon(p.objekt)} />}
       </Show>
@@ -445,16 +465,7 @@ function Portal() {
   };
   const platzTitel = (k: string) => (k === 'start' ? 'Start' : k === 'suche' ? 'Suche' : (module().find((m) => m.modul.id === k)?.modul.name ?? k).replace(/ (und|&) .*$/, ''));   // „Post & Vorgänge“ → „Post“ wie bisher
 
-  const taste = (e: KeyboardEvent) => {
-    const ziel = e.target as HTMLElement;
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setSuche(true); return; }   // Suche über alles – auch aus Feldern
-    if (!(e.ctrlKey || e.metaKey) || ziel.matches('input, textarea')) return;   // in Feldern gilt das Rückgängig des Browsers
-    const k = e.key.toLowerCase();
-    if (k === 'z' && !e.shiftKey) { e.preventDefault(); rueckgaengig(); }
-    else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); wiederholen(); }
-  };
-  onMount(() => document.addEventListener('keydown', taste));
-  onCleanup(() => document.removeEventListener('keydown', taste));
+  rueckgaengigTasten(() => setSuche(true));
 
   const abmelden = async () => {
     if (wartendAnzahl() > 0) { hinweis('Es warten noch Änderungen auf den Server. Bitte erst abmelden, wenn die Verbindung wieder steht.', { art: 'fehler' }); return; }
@@ -470,8 +481,7 @@ function Portal() {
     oeffne('verwaltung', e?.id ?? 'darstellung');
   };
   /** Rückgängig für alle Ansichten (Menüleiste), am Handy oben im Kopf (wie bisher) */
-  const rg: Rueckgaengig = { zurueck: () => verlauf().zurueck > 0, vor: () => verlauf().vor > 0, onZurueck: rueckgaengig, onVor: wiederholen, zahl: () => verlauf().zurueck, letzte: letzteSchritte, onBis: rueckgaengigBis,
-    get aeltere() { const o = ansicht()?.objekt; return o ? () => setAeltere(o) : undefined; } };   // je Ansicht neu gelesen (Getter)
+  const rg: Rueckgaengig = { ...RUECKGAENGIG, get aeltere() { const o = ansicht()?.objekt; return o ? () => setAeltere(o) : undefined; } };   // je Ansicht neu gelesen (Getter)
 
   return (
     <div class="portal">

@@ -72,6 +72,13 @@ ok(S.lv_position.some((x) => !x.geloescht && /Rohbaumaße \(Maueröffnung\)/.tes
   const zahl = fb2.locator('text.fb-masszahl', { hasText: /^1\.230/ }); ok(await zahl.count() === 1, 'Breite 1.230 in der Kette anklickbar');
   await zahl.click(); const ein = fb2.locator('.fb-masseingabe'); await ein.waitFor(); await ein.fill('1250'); await ein.press('Enter'); await w.waitForTimeout(500);
   ok(Number((await f01()).werte.b) === 1250 && await fb2.locator('text.fb-masszahl', { hasText: /^1\.250/ }).count() === 1, 'Breite in der Kette geändert: 1.250');
+  // Rückgängig im eigenen Fenster (Wunsch 07.12.2026): Knopf „Zurück“ und Strg+Z
+  await w.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Zurück' }).click(); await w.waitForTimeout(500);
+  ok(Number((await f01()).werte.b) === 1230, 'eigenes Fenster: „Zurück“ nimmt die Breite zurück');
+  await w.locator('.fb-ansicht .fb-feld').first().click(); const vorher = (await f01()).werte.aufbau;
+  await fb2.getByRole('radiogroup', { name: 'Öffnungsart' }).locator('[role=radio][aria-checked=false]').first().click(); await w.waitForTimeout(400);
+  ok((await f01()).werte.aufbau !== vorher, 'Öffnungsart geändert'); await w.locator('.karte-kopf').first().click(); await w.keyboard.press('Control+z'); await w.waitForTimeout(500);
+  ok((await f01()).werte.aufbau === vorher, 'eigenes Fenster: Strg+Z nimmt die Öffnungsart zurück');
   await w.screenshot({ path: '/tmp/pruef/fensterbau-fenster.png' }); await w.close(); }
 await a.screenshot({ path: '/tmp/pruef/fensterbau.png' });
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
