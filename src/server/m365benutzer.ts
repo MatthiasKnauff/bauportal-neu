@@ -4,10 +4,8 @@
 // Nur Administrator:innen. Kennwörter kommen nie aus Microsoft: die Übernommenen bekommen wie alle ein Startkennwort.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Modulregister } from '../kern/modul';
-import { MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
 import type { Db } from './db';
-import { werteAus } from './druck';
-import { app as m365App, tokenHolen } from './postfach';
+import { graphToken } from './postfach';
 import { Ablehnung } from './protokoll';
 
 export interface M365Konto { id: string; name: string; email: string; anmeldename: string; titel: string; aktiv: boolean; da: string | null }
@@ -27,8 +25,7 @@ export function konten(roh: { id: string; displayName?: string | null; mail?: st
 }
 
 export async function m365Konten(db: Db, register: Modulregister, holen: typeof fetch = fetch): Promise<M365Konto[]> {
-  const buero = werteAus(register.modell('mailserver')!, (await db.query('select * from o_mailserver where id = $1', [MAILSERVER_ID])).rows[0] ?? {});
-  const t = await tokenHolen(await m365App(db, buero), { grant_type: 'client_credentials', scope: 'https://graph.microsoft.com/.default' }, holen);
+  const t = await graphToken(db, register, holen);
   const roh: Parameters<typeof konten>[0] = [];
   let url: string | undefined = 'https://graph.microsoft.com/v1.0/users?$select=id,displayName,mail,userPrincipalName,jobTitle,accountEnabled,userType&$top=999';
   for (let seite = 0; url && seite < 20; seite++) {

@@ -11,14 +11,13 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { join } from 'node:path';
 import type { Modulregister } from '../kern/modul';
-import { MAILSERVER_ID, SICHERUNG_ONEDRIVE_ID } from '../module/verwaltung/beipackzettel';
+import { SICHERUNG_ONEDRIVE_ID } from '../module/verwaltung/beipackzettel';
 import type { Db } from './db';
 import { geheimnisLesen, geheimnisSetzen, kennwortAus } from './ablage';
 import { nurAdmin, pruefeBereich } from './bereich';
 import { Ablehnung } from './protokoll';
 import { Eingabefehler } from '../kern/modell';
-import { werteAus } from './druck';
-import { app as m365App, tokenHolen } from './postfach';
+import { graphToken } from './postfach';
 import { NAME, ORDNER, stand } from './sicherung';
 
 export const GEHEIMNIS = 'sicherung.onedrive.kennwort';
@@ -92,8 +91,7 @@ const pfadTeile = (p: string) => p.split('/').map(encodeURIComponent).join('/');
 
 /** Mit der App des Büros bei Microsoft anmelden (als Anwendung) und Graph rufen; Fehler mit dem Hinweis auf die Berechtigung */
 async function graph(db: Db, register: Modulregister, holen: typeof fetch) {
-  const buero = werteAus(register.modell('mailserver')!, (await db.query('select * from o_mailserver where id = $1', [MAILSERVER_ID])).rows[0] ?? {});
-  const t = await tokenHolen(await m365App(db, buero), { grant_type: 'client_credentials', scope: 'https://graph.microsoft.com/.default' }, holen);
+  const t = await graphToken(db, register, holen);
   return async (pfad: string, o: RequestInit = {}) => {
     const r = await holen(pfad.startsWith('http') ? pfad : GRAPH + pfad, { ...o, headers: { authorization: `Bearer ${t.access_token}`, ...(o.body && typeof o.body === 'string' ? { 'content-type': 'application/json' } : {}), ...(o.headers ?? {}) } });
     if (r.status === 403 || r.status === 401) throw new Error('Microsoft 365 lässt nicht in den OneDrive – die App des Büros braucht in Entra die Anwendungsberechtigung „Files.ReadWrite.All“ (mit Zustimmung des Administrators)');

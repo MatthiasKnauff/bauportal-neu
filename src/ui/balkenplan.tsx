@@ -12,8 +12,7 @@ import { spaltenwahl, zusatzMessen, spaltenZiehbar } from './baukasten/spalten';
 import { zeilenwahl } from './baukasten/zeilenwahl';
 import { Ebenen, astKlappen, Klappe, Ordner } from './baukasten/baum';
 import { Spaltenfeld } from './baukasten/spaltenfeld';
-import { For, Show, createEffect, createMemo, createResource, createSelector, createSignal, on, onCleanup, onMount, untrack } from 'solid-js';
-import { unwrap } from 'solid-js/store';
+import { For, Show, createEffect, createMemo, createSelector, createSignal, on, onCleanup, onMount, untrack } from 'solid-js';
 import { karteImFenster, setKarteImFenster } from './unterbau/kartendialog';
 import type { Vorlage as KernVorlage, Zeile } from '../kern/befehl';
 import type { Wert } from '../kern/modell';
@@ -26,7 +25,7 @@ import { masterNachziehen } from '../module/bauzeitenplan/master';
 import { umlegen, umlegenVorschlag, teilAendern, ablageAus, gruppeUm, unterbrechen as unterbrechenAm, ueberfluessigeLinks, ablageEinfuegen, bloeckeVon, block, type GV, einfuegen, gliedern, loeschen, verschiebenAlle, verschiebenNach, vorgaengerSetzen, type Ablage, type L, type VM, type Vorlage } from '../module/bauzeitenplan/bearbeiten';
 import { DuplizierenFenster } from './duplizieren';
 import { GruppierenFenster } from './gruppieren';
-import { nachEigenemSchritt, ausfuehren, ausfuehrenMehrere, geaendert, sicht } from './unterbau/abgleich';
+import { nachEigenemSchritt, ausfuehren, ausfuehrenMehrere, sicht } from './unterbau/abgleich';
 import { Dialog } from './baukasten/dialog';
 import { feldSetzenOeffnen } from './baukasten/feldsetzen';
 import { PlanSatz } from './plansatz';
@@ -48,6 +47,7 @@ import { sollLesen, vergleichen, type SollZeile } from '../module/bauzeitenplan/
 import { handy as geraetHandy } from './unterbau/geraet';
 import { dateiWaehlen } from './baukasten/dateiwahl';
 import { heuteIso } from '../kern/datum';
+import { planGrundlage } from './plangrundlage';
 
 // Zeilen- und Kopfhöhe wie in stil.css (.bzp-zeile, .bzp-kopf) – mit dem Maßstab der Oberfläche (Schriftgröße · Dichte)
 const H = () => masz(30), KOPF = () => masz(46);
@@ -63,14 +63,9 @@ const naechsterMontag = () => montag(heuteIso());
 
 
 export function Balkenplan(p: Mitte) {
-  const z = () => p.fest() as Record<string, Wert> & { projekt: string; version: string };
-  const lebend = (o: string) => { geaendert(o); return untrack(() => Object.values(sicht[o] ?? {}).map((x) => unwrap(x)).filter((x) => !x.geloescht && x.werte.version === z().version)); };
+  const { z, lebend, vorgaenge, links, land } = planGrundlage(p);
   const schreiben = () => darf('vorgang', 'schreiben');
-  // Zeilen bleiben Teil des Speichers (nicht ausgepackt): so folgt jede Zelle ihren Feldern
-  const vorgaenge = createMemo(() => [...p.alle()].sort((a, b) => Number(a.werte.reihe ?? 0) - Number(b.werte.reihe ?? 0)));
-  const links = createMemo(() => lebend('verknuepfung'));
   const zp = createMemo(() => lebend('zeitplan')[0], undefined, { equals: false });   // dasselbe Objekt mit neuen Werten: trotzdem melden
-  const [land] = createResource(() => z().projekt, (id) => ruf<{ land: string }>('/api/projekt/land', { projekt: id }).then((r) => r.land, () => ''));
   const farben = createMemo(() => gewerkFarbenAus(zp()?.werte));   // „Gewerke & Farben“
   // Jede Version hat einen Kalender – fehlt er, legt ihn an, wer schreiben darf (einmal je Version)
   const angelegt = new Set<string>();

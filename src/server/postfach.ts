@@ -53,6 +53,11 @@ export async function tokenHolen(a: { mandant: string; id: string; geheimnis: st
   if (!r.ok || !j.access_token) throw new Ablehnung(`Microsoft hat die Anmeldung nicht angenommen: ${String(j.error_description ?? r.status).split('\n')[0]}`);
   return { access_token: j.access_token, refresh_token: j.refresh_token };
 }
+/** Als Anwendung des Büros bei Microsoft Graph anmelden (OneDrive-Sicherung, Konten aus Microsoft 365) – ein Baustein für beide. */
+export async function graphToken(db: Db, register: Modulregister, holen: typeof fetch = fetch): Promise<{ access_token: string }> {
+  const buero = werteAus(register.modell('mailserver')!, (await db.query('select * from o_mailserver where id = $1', [MAILSERVER_ID])).rows[0] ?? {});
+  return tokenHolen(await app(db, buero), { grant_type: 'client_credentials', scope: 'https://graph.microsoft.com/.default' }, holen);
+}
 /** Die Adresse, unter der man sich bei Microsoft anmeldet (Anmeldung im Browser, zurück an „zurueck“). */
 export const anmeldeAdresse = (a: { mandant: string; id: string }, zurueck: string, state: string) =>
   `https://login.microsoftonline.com/${encodeURIComponent(a.mandant)}/oauth2/v2.0/authorize?${new URLSearchParams({ client_id: a.id, response_type: 'code', redirect_uri: zurueck, response_mode: 'query', scope: SCOPE, state, prompt: 'select_account' })}`;

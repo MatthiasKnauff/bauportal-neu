@@ -2,26 +2,21 @@
 // auf welchen folgt (aus den Verknüpfungen zwischen ihren Leistungen). Vom Punkt rechts an einer Kiste auf eine andere ziehen
 // verknüpft die Teile (Ende → Anfang); Rechtsklick auf einen Pfeil löst ihn. Klick auf eine Kiste zeigt ihre erste Leistung
 // rechts in der Karte. Gibt es nur einen Teil, sagt die Seite, wie Teile entstehen (Assistent, Spalte „Gebäudeteil“).
-import { For, Show, createMemo, createResource, createSignal, untrack } from 'solid-js';
-import { unwrap } from 'solid-js/store';
+import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage } from '../kern/befehl';
-import type { Wert } from '../kern/modell';
 import { planAus } from '../module/bauzeitenplan/plan';
 import type { Mitte } from './baukasten/anpassung';
 import { zeigeMenue } from './baukasten/kontextmenue';
-import { ausfuehrenMehrere, geaendert, sicht } from './unterbau/abgleich';
-import { darf, neueKennung, ruf } from './unterbau/api';
+import { ausfuehrenMehrere } from './unterbau/abgleich';
+import { darf, neueKennung } from './unterbau/api';
 import { kurz as datum } from '../module/bauzeitenplan/kalender';
 import { heuteIso } from '../kern/datum';
+import { planGrundlage } from './plangrundlage';
 
 const B = 210, HK = 92, LUECKE_X = 70, LUECKE_Y = 30;
 
 export function PlanAblauf(p: Mitte) {
-  const z = () => p.fest() as Record<string, Wert> & { projekt: string; version: string };
-  const lebend = (o: string) => { geaendert(o); return untrack(() => Object.values(sicht[o] ?? {}).map((x) => unwrap(x)).filter((x) => !x.geloescht && x.werte.version === z().version)); };
-  const vorgaenge = createMemo(() => [...p.alle()].sort((a, b) => Number(a.werte.reihe ?? 0) - Number(b.werte.reihe ?? 0)));
-  const links = createMemo(() => lebend('verknuepfung'));
-  const [land] = createResource(() => z().projekt, (id) => ruf<{ land: string }>('/api/projekt/land', { projekt: id }).then((r) => r.land, () => ''));
+  const { z, lebend, vorgaenge, links, land } = planGrundlage(p);
   const plan = createMemo(() => planAus({ vorgaenge: vorgaenge(), links: links(), zeitplan: lebend('zeitplan')[0]?.werte, frei: lebend('freier_tag'), land: land() ?? '', heute: heuteIso() }));
   // Teile in der Reihenfolge des Plans; je Teil die Leistungen (ohne Gruppen) und der Zeitraum
   const teile = createMemo(() => {
