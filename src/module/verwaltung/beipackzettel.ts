@@ -47,10 +47,15 @@ export const benutzer: ObjektModell = {
     { name: 'mails_bis', titel: 'aus bis einschließlich (leer: bis ich sie wieder anschalte)', art: 'datum', gruppe: 'Benutzer', verborgen: true, wenn: { mails: ['aus'] } },
     { name: 'schritte_aus', titel: 'Bei „Schritt für Schritt“ ausgelassen', art: 'text', verborgen: true },   // je Benutzer:in (wie bisher), „Wetter,Bilder“
     { name: 'neu_gesehen', titel: '„Was ist neu“ gesehen bis', art: 'text', verborgen: true },   // Zeit des neuesten gesehenen Eintrags (kern/neuigkeiten)
+    // E-Mail-Signatur (wie bisher, kern/signatur.ts) – stellt jede:r unter Mein Konto selbst ein
+    { name: 'funktion', titel: 'Funktion (z. B. Bauleitung)', art: 'text', gruppe: 'Signatur', verborgen: true },
+    { name: 'telefon', titel: 'Telefon (leer: das des Büros)', art: 'telefon', gruppe: 'Signatur', verborgen: true },
+    { name: 'mailsignatur', titel: 'Eigene Signatur (leer: ab Werk)', art: 'langtext', grenze: 2000, gruppe: 'Signatur', verborgen: true },
+    { name: 'mailsignatur_html', titel: 'Signatur als HTML (aus Outlook oder Word eingefügt)', art: 'langtext', grenze: 400000, verborgen: true },
   ],
 };
 /** Was jede:r am eigenen Konto selbst einstellt (server: /api/konto/einstellung) – sonst ändert Benutzer nur die Verwaltung. */
-export const KONTO_FELDER = ['erinnerung', 'mails', 'mails_bis', 'schritte_aus', 'neu_gesehen', 'bauvorlage', 'beruf', 'kammer', 'kammernr', 'eingang_rhythmus', 'eingang_uhrzeit', 'eingang_tage'];   // Bauvorlage: App Bauantrag · Posteingang: Post & Vorgänge   // Bauvorlage: Felder der App Bauantrag
+export const KONTO_FELDER = ['funktion', 'telefon', 'mailsignatur', 'mailsignatur_html', 'erinnerung', 'mails', 'mails_bis', 'schritte_aus', 'neu_gesehen', 'bauvorlage', 'beruf', 'kammer', 'kammernr', 'eingang_rhythmus', 'eingang_uhrzeit', 'eingang_tage'];   // Bauvorlage: App Bauantrag · Posteingang: Post & Vorgänge   // Bauvorlage: Felder der App Bauantrag
 
 export const recht: ObjektModell = {
   name: 'recht',

@@ -7,7 +7,7 @@ import { HandyGeraete } from './handy';
 import { FeldEingabe } from './baukasten/feld';
 import { MeinPostfach } from './versand';
 import { Darstellungsseite } from './designwahl';
-import { For, Show, createResource, createSignal } from 'solid-js';
+import { For, Show, createEffect, createResource, createSignal } from 'solid-js';
 import { rolleId } from '../kern/rechte';
 import type { Zeile } from '../kern/befehl';
 import { ausfuehren, ausfuehrenMehrere, sicht, lebende } from './unterbau/abgleich';
@@ -22,6 +22,8 @@ import { MeinOrdnerWahl } from './dateien';
 import { OrdnerFenster } from './ordnerfenster';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { pruefzeile } from './baukasten/pruefzeile';
+import { SIGNATUR_PLATZHALTER, SIGNATUR_STANDARD, htmlBereinigen, htmlHatInhalt, signaturHtml, signaturText, textZuHtml } from '../kern/signatur';
+import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 
 
 // ---------- Verwaltung → Ablage & Server: Projektordner je Projekt (leer: gefunden nach der Projektnummer) ----------
@@ -222,6 +224,7 @@ export function MeinKonto() {
     <Kartenrahmen label="Geräte" titel="Geräte"><HandyGeraete einrichten /></Kartenrahmen>
     <VorOrtErkennen />
     <MeineUnterschrift />
+    <MeineSignatur />
     <MeinPostfach />
     <Kartenrahmen label="Posteingang" titel="Posteingang">
     <p class="still-text klein-text">Mails zu deinen Projekten aus deinem Postfach (oben „Postfach“) – als Übersicht in „Alles offen“; Rechnungen, Nachträge, Angebote und Pläne gleich als Aufgabe mit Frist. Gelesen wird nur, nichts im Postfach geändert.</p>
@@ -229,6 +232,28 @@ export function MeinKonto() {
       onWert={(w) => void ruf('/api/konto/einstellung', { feld: n, wert: w ?? '' }).then(() => hinweis('Gespeichert.'), fehlerMelden)} />}</For>
     </Kartenrahmen>
   </section>} />;
+}
+/** Mein Konto → E-Mail-Signatur (wie bisher): eigene als Text mit Platzhaltern, wahlweise als HTML aus Outlook/Word eingefügt (hat Vorrang in der Mail). */
+function MeineSignatur() {
+  const w = () => sicht.benutzer?.[ich().id]?.werte;
+  const speichern = (n: string, v: unknown) => ruf('/api/konto/einstellung', { feld: n, wert: v ?? '' }).then(() => hinweis('Gespeichert.'), fehlerMelden);
+  const html = () => signaturHtml(w(), sicht.buero?.[BUERO_ID]?.werte);
+  // Einfügen: das HTML aus der Zwischenablage, bereinigt – nichts tippt sich in das Feld (es zeigt nur, was gilt)
+  const einfuegen = (e: ClipboardEvent) => { e.preventDefault(); const roh = e.clipboardData?.getData('text/html') || textZuHtml(e.clipboardData?.getData('text/plain') ?? '');
+    const h = htmlBereinigen(roh); if (!htmlHatInhalt(h)) { hinweis('In der Zwischenablage war keine Signatur.', { art: 'fehler' }); return; } void speichern('mailsignatur_html', h); };
+  let vorschau!: HTMLDivElement;
+  createEffect(() => { vorschau.innerHTML = html(); });
+  return <Kartenrahmen label="E-Mail-Signatur" titel="E-Mail-Signatur">
+    <p class="still-text klein-text">Steht in jeder Mail, die du aus dem Bauportal schreibst, an der Stelle von {'{signatur}'}. Leer gilt die Signatur ab Werk.</p>
+    <For each={['funktion', 'telefon', 'mailsignatur']}>{(n) => <FeldEingabe feld={modell('benutzer').felder.find((f) => f.name === n)!} wert={w()?.[n] ?? null} onWert={(v) => void speichern(n, v)} />}</For>
+    <details class="klein-text"><summary>Platzhalter</summary><ul><For each={Object.entries(SIGNATUR_PLATZHALTER)}>{([k, t]) => <li><code>{`{${k}}`}</code> {t}</li>}</For></ul>
+      <p>Ab Werk: <code style={{ 'white-space': 'pre-line' }}>{SIGNATUR_STANDARD}</code></p></details>
+    <p class="still-text klein-text"><b>So sieht sie aus:</b></p>
+    <pre class="signatur-vorschau">{signaturText(w(), sicht.buero?.[BUERO_ID]?.werte)}</pre>
+    <p class="still-text klein-text"><b>Mit Logo und Formatierung:</b> die Signatur in Outlook oder Word markieren, kopieren und hier einfügen (Strg+V). Sie geht dann als HTML mit – die Platzhalter gelten auch darin.</p>
+    <div class="signatur-html" tabindex="0" role="textbox" aria-label="HTML-Signatur hier einfügen" onPaste={einfuegen} ref={vorschau} data-leer={html() ? undefined : 'Hier klicken und Strg+V'} />
+    <Show when={w()?.mailsignatur_html}><p><button type="button" class="knopf klein" onClick={() => void speichern('mailsignatur_html', '')}>HTML-Signatur entfernen</button></p></Show>
+  </Kartenrahmen>;
 }
 export function Darstellung() {
   return <Rahmen schluessel="verwaltung.darstellung" inhalt={<Darstellungsseite />} />;

@@ -27,7 +27,7 @@ const tag = (iso: unknown) => datumText(iso) || '…';
 
 const werteFuer = (lv: Werte, projekt: Werte | undefined, buero: Werte | undefined): Record<string, string> => ({
   lv: `LV ${nummerUndName(lv)}`.trim(), projekt: nummerUndName(projekt), bauvorhaben: String(projekt?.name ?? projekt?.nummer ?? ''),
-  abgabe: tag(lv.abgabe), rueckmeldung: tag(lv.rueckmeldung_bis), signatur: String(buero?.name ?? '') });
+  abgabe: tag(lv.abgabe), rueckmeldung: tag(lv.rueckmeldung_bis), signatur: '{signatur}' });   // {signatur}: die eigene, setzt das Mail-Fenster ein
 
 /** Die für dieses LV gemerkten Texte je Lauf (mit Platzhaltern) – „Text für dieses LV merken“ im Mail-Dialog. */
 export function eigeneTexte(lv: Werte): Partial<Record<Lauf, { betreff: string; text: string }>> {

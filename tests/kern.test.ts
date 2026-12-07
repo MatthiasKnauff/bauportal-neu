@@ -2660,7 +2660,7 @@ test('Versand an Bieter:innen: Texte, wer vorab angehakt ist, Anhänge und X83 o
   const { lvAlsX83 } = await import('../src/module/ava/gaeb');
   const t = b.laufText('versand', { nummer: '03', name: 'Rohbau', abgabe: '2026-12-10', rueckmeldung_bis: '2026-12-01' }, { nummer: '24-07', name: 'Tierheim' }, { name: 'GK3' });
   assert.equal(t.betreff, 'Angebotsanfrage LV 03 Rohbau – 24-07 Tierheim');
-  assert.ok(t.text.startsWith('{anrede}') && t.text.includes('bis 01.12.2026') && t.text.includes('bis 10.12.2026') && t.text.endsWith('GK3'));
+  assert.ok(t.text.startsWith('{anrede}') && t.text.includes('bis 01.12.2026') && t.text.includes('bis 10.12.2026') && t.text.endsWith('{signatur}'));
   const A: { id: string; werte: Record<string, string> }[] = [{ id: 'a', werte: {} }, { id: 'b', werte: { angeschrieben: '2026-11-20' } }, { id: 'c', werte: { angeschrieben: '2026-11-20', rueckmeldung: 'gibt_nicht_ab' } },
     { id: 'd', werte: { angeschrieben: '2026-11-20', eingang: '2026-11-25' } }, { id: 'e', werte: { angeschrieben: '2026-11-20', rueckmeldung: 'will_abgeben' } }];
   assert.deepEqual(b.vorab('versand', A).map((x) => x.id), ['a']);
@@ -3059,7 +3059,7 @@ test('Angebot einlesen als Kette: neues LV aus dem Angebot, fehlende Positionen 
 test('Ausschreibung: mehrere LVs in einer Mail ({lv}, Fristen je LV) und Protokoll im Ordner suchen', async () => {
   const { sammelText, sammelWerte } = await import('../src/module/ava/bieterversand');
   const t = sammelText({ nummer: 'M-1', name: 'Wohnhaus' }, { name: 'GK3' });
-  assert.match(t.text, /\{lv\}/); assert.match(t.text, /\{abgabe\}/); assert.match(t.text, /Wohnhaus/); assert.match(t.text, /GK3/);
+  assert.match(t.text, /\{lv\}/); assert.match(t.text, /\{abgabe\}/); assert.match(t.text, /Wohnhaus/); assert.match(t.text, /\{signatur\}/);
   const w = sammelWerte([{ nummer: '01', name: 'Rohbau', abgabe: '2026-12-10', rueckmeldung_bis: '2026-12-01' }, { nummer: '02', name: 'Abbruch', abgabe: '2026-12-14', rueckmeldung_bis: '2026-12-01' }]);
   assert.equal(w.lv, 'LV 01 Rohbau und LV 02 Abbruch');
   assert.equal(w.rueckmeldung, '01.12.2026');

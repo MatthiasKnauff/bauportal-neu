@@ -3137,3 +3137,9 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .zb-treffer small { color: var(--text-still); } .zb-dazu { gap: calc(8 * var(--px)); margin-top: calc(8 * var(--px)); }
 .zb-bd { display: flex; flex-direction: column; gap: calc(4 * var(--px)); }
 .zb-variante { display: flex; flex-wrap: wrap; align-items: center; gap: calc(4 * var(--px)) calc(8 * var(--px)); } .zb-variante small { font-size: calc(12 * var(--px)); } .zb-auto { color: var(--ok); }
+
+/* Mein Konto → E-Mail-Signatur (07.12.2026): Vorschau der Text-Signatur und Feld zum Einfügen der HTML-Signatur */
+.signatur-vorschau { font: inherit; font-size: calc(13 * var(--px)); white-space: pre-wrap; background: var(--still-hell); border: 1px solid var(--rand); border-radius: calc(6 * var(--px)); padding: calc(8 * var(--px)); margin: 0 0 calc(8 * var(--px)); }
+.signatur-html { min-height: calc(70 * var(--px)); border: 1px dashed var(--rand-stark); border-radius: calc(6 * var(--px)); padding: calc(8 * var(--px)); background: var(--flaeche); overflow: auto; }
+.signatur-html:empty::before { content: attr(data-leer); color: var(--text-still); }
+.signatur-html:focus { outline: 2px solid var(--akzent); }

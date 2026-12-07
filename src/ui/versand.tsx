@@ -24,6 +24,9 @@ import { base64 } from './baukasten/dateiwahl';
 import { datumPlus, datumText, heuteIso } from '../kern/datum';
 import { pruefzeile } from './baukasten/pruefzeile';
 import { nummerUndName } from '../kern/werttext';
+import { signaturText } from '../kern/signatur';
+/** Meine Signatur (Mein Konto → E-Mail-Signatur) – für {signatur} in jedem Mail-Fenster */
+export const meineSignatur = () => signaturText(sicht.benutzer?.[ich().id]?.werte, sicht.buero?.[BUERO_ID]?.werte);
 
 // ---------- Postfach einrichten (Büro in der Verwaltung, eigenes unter Mein Konto) ----------
 interface PostfachLage { buero: { kennwort: boolean; m365: boolean }; mein: { id: string; kennwort: boolean; m365: boolean } | null; appGeheimnis: boolean; nurTest: boolean }
@@ -152,7 +155,8 @@ export function MailAnAlleFenster() {
 function MailDialog(p: { a: MailAuftrag; onZu: () => void }) {
   const a = p.a;
   const [betreff, setBetreff] = createSignal(a.betreff ?? '');
-  const [text, setText] = createSignal(a.text ?? '{anrede}\n\n\n\nMit freundlichen Grüßen\n' + String(sicht.buero?.[BUERO_ID]?.werte.name ?? ''));
+  // {signatur} gleich sichtbar einsetzen (wie bisher): die eigene Signatur, ab Werk Name, Funktion und Büro
+  const [text, setText] = createSignal((a.text ?? '{anrede}\n\n\n\nMit freundlichen Grüßen\n\n{signatur}').replaceAll('{signatur}', meineSignatur()));
   // Empfänger: die übergebenen Kontakte und, wer im Fenster dazukommt (aus den Adressen gewählt) – wie bisher in jedem Mail-Fenster
   const [dazuIds, setDazuIds] = createSignal<string[]>([]);
   const kontakte = createMemo(() => [...a.ids, ...dazuIds().filter((id) => !a.ids.includes(id))].map((id) => sicht.kontakt?.[id]).filter((k): k is Zeile => !!k && !k.geloescht));

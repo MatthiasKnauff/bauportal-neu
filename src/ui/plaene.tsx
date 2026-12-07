@@ -16,7 +16,6 @@ import { FeldEingabe } from './baukasten/feld';
 import { LEER, artWeg, enthaeltDazu, erfuellt, umschalten, type Bedingung } from '../kern/filterbedingung';
 import { PLAN_EINSTELLUNG_ID } from '../module/dateien/beipackzettel';
 import { PLANVERSAND_VORLAGE, PLOT_AB_WERK, firmaPasst, ohnePlaene, planOrdner, type PlotOptionen, planStaende, planStandText, planzeile, plotText, versandplan, type Datei, type Plan, type Stand } from '../module/dateien/planname';
-import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { FilterLinks, Filtersuche, type FilterArt } from './baukasten/filterkaesten';
 import { Rahmen, type RahmenSteuer } from './baukasten/rahmen';
 import { Tabelle } from './baukasten/tabelle';
@@ -37,6 +36,7 @@ import { holen, merken } from './unterbau/speicher';
 import { heuteIso, datumText } from '../kern/datum';
 import { Mittetext } from './baukasten/leereseite';
 import { nummerUndName } from '../kern/werttext';
+import { meineSignatur } from './versand';
 
 /** Ordner, die nie Pläne enthalten (wie bisher): Fotos, Bautagebuch, Papierkorb. */
 const name = (pfad: string) => pfad.split('/').pop()!;
@@ -214,7 +214,7 @@ export function PlaeneAnsicht(): JSX.Element {
   // Versand über den Mail-Baustein: Anhänge im Original aus dem Projektordner, Planliste im Text, Eintrag in der Planversandliste im selben Schritt
   const bauvorhaben = () => String(projekt()?.werte.name ?? projekt()?.werte.nummer ?? '');
   const fuellen = (t: string, liste: string) => t.replaceAll('{planliste}', liste).replaceAll('{bauvorhaben}', bauvorhaben())
-    .replaceAll('{projekt}', nummerUndName(projekt()?.werte)).replaceAll('{signatur}', String(sicht.buero?.[BUERO_ID]?.werte.name ?? ''));
+    .replaceAll('{projekt}', nummerUndName(projekt()?.werte)).replaceAll('{signatur}', meineSignatur());
   // Ordnerwahl (wie bisher): angehakt = die Planliste liest dort; ab Werk ohne Fotos und Bautagebuch
   const [ordnerWahl, setOrdnerWahl] = createSignal<string[] | null>(null);
   const ordnerOeffnen = () => setOrdnerWahl(ausEigen() ? aus() : planOrdner(daten()?.dateien ?? []).map((o) => o.pfad).filter((o) => ohnePlaene(o, false, [])).filter((o, _i, l) => !l.some((x) => o.startsWith(`${x}/`))));

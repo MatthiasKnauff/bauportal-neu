@@ -4,7 +4,8 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
-import { MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
+import { BUERO_ID, MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
+import type { Werte } from '../kern/modell';
 import { ortszeit, pakete, stumm, zurueckhalten, type Anhang } from '../module/verwaltung/versand';
 import { lvAlsX83 } from '../module/ava/gaeb';
 import { originalLesen, projektdateiLesen } from './ablage';
@@ -20,6 +21,7 @@ import { abschaltTeile } from './abmelden';
 import { pushAn, pushSenden } from './webpush';
 import { Ablehnung, ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
 import { nummerUndName } from '../kern/werttext';
+import { mailHtml } from '../kern/signatur';
 
 
 
@@ -27,6 +29,16 @@ import { nummerUndName } from '../kern/werttext';
 export async function anlegerVon(db: Db, id: string): Promise<Absender | null> {
   const z = (await db.query("select benutzer_id, benutzer_name from kern_befehl where objekt = 'nachricht' and objekt_id = $1 and art = 'anlegen' order by seq limit 1", [id])).rows[0];
   return z ? { id: String(z.benutzer_id), name: String(z.benutzer_name ?? '') } : null;
+}
+
+/** HTML-Fassung mit der HTML-Signatur der Person, die die Nachricht angelegt hat – null, wenn sie keine hat (dann nur Text). */
+async function signaturMail(db: Db, nachricht: string, text: string): Promise<string | null> {
+  const wer = await anlegerVon(db, nachricht);
+  if (!wer) return null;
+  const b = (await db.query('select name, email, funktion, telefon, mailsignatur, mailsignatur_html from o_benutzer where id = $1', [wer.id])).rows[0] as Werte | undefined;
+  if (!b?.mailsignatur_html) return null;
+  const buero = (await db.query('select name, strasse, plz, ort, telefon, email, web from o_buero where id = $1', [BUERO_ID])).rows[0] as Werte | undefined;
+  return mailHtml(text, b, buero);
 }
 
 const DATEIART: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', dwg: 'application/acad', dxf: 'application/dxf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -132,7 +144,9 @@ export async function versandLauf(db: Db, register: Modulregister, umgebung: str
         // Benachrichtigung an eine Benutzer:in: unten der persönliche Link „abschalten · pausieren“ und List-Unsubscribe (wie bisher)
         const fuer = p.benachrichtigung ? (await db.query('select id from o_benutzer where lower(trim(email)) = $1 and not geloescht limit 1', [p.an.trim().toLowerCase()])).rows[0]?.id as string | undefined : undefined;
         const ab = fuer ? await abschaltTeile(db, fuer) : null;
-        await v.senden({ to: p.an, subject: p.betreff, text: p.text + (ab?.fuss ?? ''), attachments: [...attachments, ...(gestaltet?.anhaenge ?? [])], ...(gestaltet ? { html: gestaltet.html } : {}), ...(ab ? { headers: ab.headers } : {}) });
+        // HTML-Signatur der Person, die die Mail geschrieben hat (wie bisher): steht ihre Text-Signatur im Text, geht die Mail auch als HTML mit der HTML-Signatur
+        const html = gestaltet ? gestaltet.html : await signaturMail(db, p.ids[0]!, p.text);
+        await v.senden({ to: p.an, subject: p.betreff, text: p.text + (ab?.fuss ?? ''), attachments: [...attachments, ...(gestaltet?.anhaenge ?? [])], ...(html ? { html } : {}), ...(ab ? { headers: ab.headers } : {}) });
         befehle.push(...stand(p.ids, { stand: 'verschickt', verschickt_am: zeit, fehler: '' }));
         // zugleich als Windows-Meldung auf den Geräten der Benutzer:in (Web-Push, wenn im Büro eingeschaltet)
         if (fuer) push.push({ fuer, titel: p.betreff, text: p.text.split('\n').find((x) => x.trim()) ?? '' });

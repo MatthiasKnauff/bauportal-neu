@@ -58,5 +58,14 @@ ok(s.druckvariable.some((v) => v.werte.name === 'datenschutzhinweise' && /Wer ve
 // Verwaltung → System → Angemeldet
 await a.goto(B + '/?app=verwaltung&ansicht=angemeldet'); await a.waitForTimeout(1200);
 ok(await a.locator('table.sitzungen tbody tr').count() >= 2, 'Verwaltung → Angemeldet zeigt die Anmeldungen');
+// Mein Konto → E-Mail-Signatur (07.12.2026, wie bisher): Funktion eintragen, Vorschau; HTML aus der Zwischenablage einfügen – bereinigt
+await a.goto(B + '/?app=verwaltung&ansicht=konto'); await a.waitForTimeout(1200);
+{ const k = a.getByRole('complementary', { name: 'E-Mail-Signatur' }); await k.scrollIntoViewIfNeeded();
+  const f = k.locator('.feld', { has: a.locator('label', { hasText: /^Funktion/ }) }).locator('input'); await f.fill('Bauleitung'); await f.press('Tab'); await a.waitForTimeout(800);
+  ok(/Bauleitung/.test(await k.locator('.signatur-vorschau').innerText()), 'Vorschau der Signatur mit der Funktion: ' + (await k.locator('.signatur-vorschau').innerText()).replace(/\n/g, ' | '));
+  await k.locator('.signatur-html').evaluate((el) => { const d = new DataTransfer(); d.setData('text/html', '<p style="color: red">{name}</p><script>x()</script>'); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); });
+  await a.waitForTimeout(800);
+  const h = await k.locator('.signatur-html').innerHTML();
+  ok(/color: red/.test(h) && !/script/.test(h) && await k.getByRole('button', { name: 'HTML-Signatur entfernen' }).count() === 1, 'HTML-Signatur eingefügt, bereinigt: ' + h); }
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();
