@@ -1,8 +1,10 @@
-// Abschlags- und Schlussrechnung auf der Seite der beauftragten Firma (Wunsch: Bieter-Seite nach dem Zuschlag, 07.12.2026):
+// Seite der beauftragten Firma (Wunsch: Bieter-Seite nach dem Zuschlag, 07.12.2026) – Rechnung und Nachtrag einreichen.
+// Abschlags- und Schlussrechnung:
 // Die Firma trägt je Position den Leistungsstand (Menge bisher insgesamt, bei Pauschalen den Anteil in %) ein, hängt ihre Rechnung,
 // das Aufmaß und Fotos an und reicht ein. Im Bauportal entsteht daraus die Rechnung mit den „Mengen laut Firma“ zum Prüfen
-// (server/partnereingang.ts) und ein To-do für die Bauleitung. Was die Firma eingereicht hat, steht hier (kern_partner_rechnung),
+// (server/partnereingang.ts) und ein To-do für die Bauleitung. Was die Firma eingereicht hat, steht hier (kern_partner_eingereicht),
 // damit die nächste Rechnung auf dem letzten Stand aufsetzt – auch auf dem eigenen Server des Partnerportals.
+// Nachtrag: Bezeichnung, Grund, Begründung und die Positionen mit Preis; im Bauportal ein Nachtrag „Angebot liegt vor“ mit seinen Positionen.
 import { randomUUID } from 'node:crypto';
 import type { Db } from './db';
 import type { Lage } from './partnerangebot';
@@ -25,11 +27,56 @@ export async function auftragPreise(db: Db, angebot: string): Promise<Record<str
 
 /** Was die Firma bisher eingereicht hat, das Neueste zuerst. */
 export async function eingereicht(db: Db, freigabe: string): Promise<Eingereicht[]> {
-  return (await db.query('select daten from kern_partner_rechnung where freigabe = $1 order by zeit desc', [freigabe])).rows.map((r) => r.daten as Eingereicht);
+  return (await db.query("select daten from kern_partner_eingereicht where freigabe = $1 and art = 'rechnung' order by zeit desc", [freigabe])).rows.map((r) => r.daten as Eingereicht);
 }
-export async function einreichenMerken(db: Db, freigabe: string, r: Eingereicht): Promise<void> {
-  await db.query('insert into kern_partner_rechnung (id, freigabe, zeit, daten) values ($1, $2, $3, $4)', [r.id, freigabe, r.zeit, JSON.stringify(r)]);
+export async function einreichenMerken(db: Db, freigabe: string, art: 'rechnung' | 'nachtrag', r: Eingereicht | NachtragEingereicht): Promise<void> {
+  await db.query('insert into kern_partner_eingereicht (id, freigabe, art, zeit, daten) values ($1, $2, $3, $4, $5)', [r.id, freigabe, art, r.zeit, JSON.stringify(r)]);
 }
+
+export interface NachtragEingereicht {
+  id: string; name: string; grund: string; begruendung: string; zeit: string; betrag: number; anlagen: string[];
+  positionen: { kurztext: string; langtext: string; menge: number | null; einheit: string; ep: number | null }[];
+}
+/** Gründe, die die Firma wählen kann (Werte wie NACHTRAGSGRUENDE im Bauportal). */
+export const GRUENDE_FIRMA = [{ wert: 'zusaetzlich', titel: 'zusätzliche Leistung' }, { wert: 'geaendert', titel: 'geänderte Leistung' }, { wert: 'mengen', titel: 'Mengenänderung' },
+  { wert: 'stundenlohn', titel: 'Stundenlohnarbeiten' }, { wert: 'sonstiges', titel: 'sonstiges' }];
+export const NACHTRAG_ZEILEN = 5;
+export async function nachtraegeVon(db: Db, freigabe: string): Promise<NachtragEingereicht[]> {
+  return (await db.query("select daten from kern_partner_eingereicht where freigabe = $1 and art = 'nachtrag' order by zeit desc", [freigabe])).rows.map((r) => r.daten as NachtragEingereicht);
+}
+export function nachtragAusFormular(feld: (n: string) => string): { n: Omit<NachtragEingereicht, 'anlagen'>; fehler: string | null } {
+  const positionen: NachtragEingereicht['positionen'] = [];
+  for (let i = 0; i < NACHTRAG_ZEILEN; i++) {
+    const kurztext = feld(`nk_${i}`).trim().slice(0, 300);
+    if (kurztext) positionen.push({ kurztext, langtext: feld(`nl_${i}`).trim().slice(0, 4000), menge: zahlAus(feld(`nm_${i}`)), einheit: feld(`ne_${i}`).trim().slice(0, 20), ep: zahlAus(feld(`np_${i}`)) });
+  }
+  const name = feld('name').trim().slice(0, 200), grund = GRUENDE_FIRMA.some((g) => g.wert === feld('grund')) ? feld('grund') : 'sonstiges';
+  const betrag = Math.round(positionen.reduce((s, p) => s + (p.menge ?? 0) * (p.ep ?? 0), 0) * 100) / 100;
+  const n = { id: randomUUID(), name, grund, begruendung: feld('begruendung').trim().slice(0, 4000), zeit: new Date().toISOString(), betrag, positionen };
+  return { n, fehler: !name ? 'nachtrag_name' : !positionen.length || positionen.some((p) => p.menge == null || p.ep == null) ? 'nachtrag_positionen' : null };
+}
+
+/** Abschnitt „Nachtrag einreichen“ samt der bisher eingereichten. */
+export function nachtragHtml(s: string, bisher: NachtragEingereicht[]): string {
+  const zeilen = Array.from({ length: NACHTRAG_ZEILEN }, (_, i) => `<tr><td><input type="text" name="nk_${i}" maxlength="300" aria-label="Kurztext Position ${i + 1}">
+      <textarea name="nl_${i}" rows="2" maxlength="4000" placeholder="Langtext (optional)" aria-label="Langtext Position ${i + 1}"></textarea></td>
+      <td class="r"><input class="z" type="text" inputmode="decimal" name="nm_${i}" aria-label="Menge Position ${i + 1}"></td><td><input class="e" type="text" name="ne_${i}" aria-label="Einheit Position ${i + 1}"></td>
+      <td class="r"><input class="z" type="text" inputmode="decimal" name="np_${i}" aria-label="EP Position ${i + 1}"></td></tr>`).join('');
+  const liste = bisher.length ? `<h3>Bisher eingereicht</h3><table class="kosten"><thead><tr><th>Nachtrag</th><th class="r">netto €</th><th>eingereicht</th></tr></thead><tbody>${bisher.map((n) =>
+    `<tr><td>${sicher(n.name)}</td><td class="r">${geld(n.betrag)}</td><td>${sicher(new Date(n.zeit).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' }))}</td></tr>`).join('')}</tbody></table>` : '';
+  return `<section class="block nachtrag"><h3>Nachtrag einreichen</h3>
+    <p class="h">Für Leistungen, die nicht im Auftrag stehen oder sich geändert haben. Die Bauleitung prüft das Nachtragsangebot.</p>
+    <form method="post" action="/partner/${s}/nachtrag" enctype="multipart/form-data">
+      <div class="kond"><label>Bezeichnung <input type="text" name="name" required maxlength="200"></label>
+        <label>Grund <select name="grund">${GRUENDE_FIRMA.map((g) => `<option value="${g.wert}">${g.titel}</option>`).join('')}</select></label></div>
+      <p><label>Begründung <textarea name="begruendung" maxlength="4000" rows="3"></textarea></label></p>
+      <table class="kosten"><thead><tr><th>Leistung</th><th class="r">Menge</th><th>Einheit</th><th class="r">EP €</th></tr></thead><tbody>${zeilen}</tbody></table>
+      <label class="ablage"><b>Anlagen hierher ziehen</b><span>Kalkulation, Fotos, Pläne – PDF oder Foto, auch mehrere</span><span class="gewaehlt"></span>
+        <input type="file" name="datei" accept=".pdf,.jpg,.jpeg,.png" multiple aria-label="Anlagen zum Nachtrag"></label>
+      <p class="knoepfe"><button type="submit">Nachtrag einreichen</button></p>
+    </form>${liste}</section>`;
+}
+
 
 const ABGERECHNET = new Set(['normal', 'pauschal', 'zuschlag']);
 /** Positionen, die abgerechnet werden: keine Titel und Hinweise, Bedarfs- und Alternativpositionen nur mit vereinbartem Preis. */

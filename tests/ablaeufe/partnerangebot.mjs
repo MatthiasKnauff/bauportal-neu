@@ -150,6 +150,20 @@ ok(/Rechnung ist eingereicht/.test(await text()), 'Rechnung eingereicht');
   ok(o.dokument.filter((x) => x.werte.bezug === re?.id && x.werte.bezug_objekt === 'rechnung').length === 2, 'Bauportal: Rechnung und Aufmaß hängen an der Rechnung'); }
 await g.reload();
 ok(/Bisher eingereicht[\s\S]*AR-1/.test(await text()) && await g.getByLabel('Menge bisher 01.0010').inputValue() === '60', 'nächste Rechnung setzt auf dem letzten Stand auf');
+// Nachtrag: Positionen mit Preis und Anlage – im Bauportal Nachtrag N1 „Angebot liegt vor“ mit Positionen und To-do
+await g.locator('.nachtrag').getByRole('button', { name: 'Nachtrag einreichen' }).click();
+ok(await g.locator('.nachtrag input[name=name]:invalid').count() === 1, 'Nachtrag ohne Bezeichnung: nicht abgeschickt');
+await g.locator('.nachtrag').getByLabel('Bezeichnung').fill('Schneefanggitter'); await g.locator('.nachtrag').getByLabel('Begründung').fill('Auflage der Stadt');
+await g.getByLabel('Kurztext Position 1').fill('Schneefanggitter liefern und montieren'); await g.getByLabel('Langtext Position 1').fill('verzinkt, 2-reihig');
+await g.getByLabel('Menge Position 1').fill('24'); await g.getByLabel('Einheit Position 1').fill('m'); await g.getByLabel('EP Position 1').fill('38,50');
+await g.setInputFiles('input[aria-label="Anlagen zum Nachtrag"]', [{ name: 'Kalkulation.pdf', mimeType: 'application/pdf', buffer: pdf }]);
+await g.locator('.nachtrag').getByRole('button', { name: 'Nachtrag einreichen' }).click();
+ok(/Nachtrag ist eingereicht/.test(await text()) && /Schneefanggitter/.test(await g.locator('.nachtrag').innerText()), 'Nachtrag eingereicht und gelistet');
+{ const o = await S(), n = o.nachtrag.find((x) => x.werte.lv === lv && x.werte.name === 'Schneefanggitter');
+  ok(!!n && n.werte.nummer === 'N1' && n.werte.stand === 'angeboten' && n.werte.angeboten_betrag === 924 && n.werte.grund === 'zusaetzlich', 'Bauportal: Nachtrag N1, Angebot liegt vor, 924 €');
+  ok(o.lv_position.some((x) => x.werte.nachtrag === n?.id && x.werte.ep === 38.5 && x.werte.menge === 24 && /verzinkt/.test(String(x.werte.langtext))), 'Bauportal: Position des Nachtrags mit EP der Firma');
+  ok(o.aufgabe.some((x) => /Nachtrag N1 „Schneefanggitter“ .* prüfen/.test(String(x.werte.titel))), 'Bauportal: To-do „Nachtrag prüfen“');
+  ok(o.dokument.some((x) => x.werte.bezug === n?.id && x.werte.bezug_objekt === 'nachtrag'), 'Bauportal: Anlage am Nachtrag'); }
 
 // Verlängerung: die erste eine Woche automatisch, die zweite geht an den Bauleiter
 const lv2 = crypto.randomUUID(), ang2 = crypto.randomUUID(), fid2 = crypto.randomUUID(), s2 = crypto.randomUUID().replace(/-/g, '');

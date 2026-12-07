@@ -20,7 +20,7 @@ import type { Projektdaten } from './ablage';
 import { formteile, grenzeAus } from '../kern/mehrteilig';
 import { logoDaten } from './buerodatei';
 import { heuteGeschickt, type Eingangsstelle } from './partnereingang';
-import { auftragPreise, ausFormular, eingereicht, einreichenMerken, rechnungHtml } from './partnerrechnung';
+import { auftragPreise, ausFormular, eingereicht, einreichenMerken, nachtraegeVon, nachtragAusFormular, nachtragHtml, rechnungHtml } from './partnerauftrag';
 import { ANGEBOT_SKRIPT, auftragHtml, angebotHtml, angebotLage, entwurfAusFormular, entwurfAusGaeb, entwurfSpeichern, fehlt, quittungHtml, zeichnenHtml, type Entwurf } from './partnerangebot';
 import { datumText as datum, heuteIso } from '../kern/datum';
 import { endungVon as endung } from '../kern/ablageordner';
@@ -264,9 +264,24 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
       if ((await heuteGeschickt(db, x.g.id)) + d.length > JE_TAG) return hin(reply, s, 'genug');
       await e.eingang({ art: 'rechnung', freigabe: x.g.id, rechnung: r });
       const titel = `Anlagen zur ${r.art === 'schluss' ? 'Schlussrechnung' : 'Abschlagsrechnung'} ${r.nummer}`;
-      for (const t of d) await e.eingang({ art: 'datei', freigabe: x.g.id, name: t.name!, text: titel, sammeln: true, rechnung: r.id }, t.daten);
-      await einreichenMerken(db, x.g.id, { ...r, anlagen: d.map((t) => t.name!) });
+      for (const t of d) await e.eingang({ art: 'datei', freigabe: x.g.id, name: t.name!, text: titel, sammeln: true, zu: { objekt: 'rechnung', id: r.id } }, t.daten);
+      await einreichenMerken(db, x.g.id, 'rechnung', { ...r, anlagen: d.map((t) => t.name!) });
       return hin(reply, s, 'rechnung');
+    });
+    // Nachtrag der beauftragten Firma: Bezeichnung, Grund, Begründung, Positionen mit Preis, Anlagen
+    inner.post('/partner/:s/nachtrag', async (req, reply) => {
+      const s = (req.params as { s: string }).s, x = await lage(req, s);
+      if (!x || !(await istBeauftragt(db, x.l.angebot))) return hin(reply, s, '');
+      const grenze = grenzeAus(req.headers['content-type']), T = grenze && Buffer.isBuffer(req.body) ? formteile(req.body, grenze) : [];
+      const { n, fehler } = nachtragAusFormular((f) => T.find((t) => t.feld === f && !t.name)?.daten.toString('utf8') ?? '');
+      if (fehler) return hin(reply, s, fehler);
+      const d = T.filter((t) => t.feld === 'datei' && t.name && t.daten.length);
+      if (d.some((t) => !ERLAUBT[endung(t.name!).toLowerCase()]?.(t.daten))) return hin(reply, s, 'datei_art');
+      if ((await heuteGeschickt(db, x.g.id)) + d.length > JE_TAG) return hin(reply, s, 'genug');
+      await e.eingang({ art: 'nachtrag', freigabe: x.g.id, nachtrag: n });
+      for (const t of d) await e.eingang({ art: 'datei', freigabe: x.g.id, name: t.name!, text: `Anlagen zum Nachtrag „${n.name}“`, sammeln: true, zu: { objekt: 'nachtrag', id: n.id } }, t.daten);
+      await einreichenMerken(db, x.g.id, 'nachtrag', { ...n, anlagen: d.map((t) => t.name!) });
+      return hin(reply, s, 'nachtrag');
     });
     // Dateien: die unterschriebene erste oder letzte Seite oder Unterlagen (Datenblätter …) – kommen im Bauportal in den Projektordner unter „Partnerportal“
     inner.post('/partner/:s/datei', async (req, reply) => {
@@ -326,7 +341,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
         const da = new Set(await e.dateien.unterlagen(g.id, l.angebot));
         const kopfA = `<header>${logo ? `<img src="${sicher(logo)}" alt="">` : ''}<div><b>${sicher(g.buero)}</b><small>${sicher(g.projektName)}</small></div></header>`;
         const preise = await auftragPreise(db, l.angebot);
-        return antwort(reply, 200, seite(`Auftrag ${g.projektName}`, `${kopfA}<main>${auftragHtml(l, s, UNTERLAGEN.filter((u) => da.has(u.art)), m, rechnungHtml(l, s, preise, await eingereicht(db, g.id)))}</main>`, ANGEBOT_SKRIPT));
+        return antwort(reply, 200, seite(`Auftrag ${g.projektName}`, `${kopfA}<main>${auftragHtml(l, s, UNTERLAGEN.filter((u) => da.has(u.art)), m, rechnungHtml(l, s, preise, await eingereicht(db, g.id)) + nachtragHtml(s, await nachtraegeVon(db, g.id)))}</main>`, ANGEBOT_SKRIPT));
       }
       // QR-Code: dieselbe Adresse, über die die Seite gerade aufgerufen ist (hinter dem Proxy: trustProxy) – nicht die eingestellte
       // Adresse des Portals, die z. B. vor dem Umzug noch auf eine Adresse zeigt, die es noch nicht gibt (Fehler 07.12.2026)

@@ -9,7 +9,8 @@ import type { Werte } from '../kern/modell';
 import { datumPlus, datumText, heuteIso } from '../kern/datum';
 import { angebotUebernehmen } from './partnerangebotbuero';
 import type { Entwurf } from './partnerangebot';
-import type { Eingereicht } from './partnerrechnung';
+import type { Eingereicht, NachtragEingereicht } from './partnerauftrag';
+import { naechsterNachtrag } from '../module/ava/rechnung';
 import { SYSTEM, alsBenutzer, type Db } from './db';
 import { ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
 import { dokumentAblegen } from './dokument';
@@ -18,8 +19,9 @@ import { rolleVon } from './foto';
 import { endungVon as endung } from '../kern/ablageordner';
 
 export type Eingang =
-  | { art: 'datei'; freigabe: string; name: string; text: string; sammeln?: boolean; rechnung?: string }   // sammeln: Unterlagen – ein offenes To-do je Link, weitere Dateien kommen dazu; rechnung: Anlage einer eingereichten Rechnung
-  | { art: 'rechnung'; freigabe: string; rechnung: Omit<Eingereicht, 'anlagen'> }   // Rechnung der beauftragten Firma (server/partnerrechnung.ts)
+  | { art: 'datei'; freigabe: string; name: string; text: string; sammeln?: boolean; zu?: { objekt: 'rechnung' | 'nachtrag'; id: string } }   // sammeln: Unterlagen – ein offenes To-do je Link, weitere Dateien kommen dazu; zu: Anlage einer eingereichten Rechnung oder eines Nachtrags
+  | { art: 'rechnung'; freigabe: string; rechnung: Omit<Eingereicht, 'anlagen'> }   // Rechnung der beauftragten Firma (server/partnerauftrag.ts)
+  | { art: 'nachtrag'; freigabe: string; nachtrag: Omit<NachtragEingereicht, 'anlagen'> }   // Nachtrag der beauftragten Firma
   | { art: 'geoeffnet'; freigabe: string; zeit: string }
   | { art: 'angebot'; freigabe: string; daten: Record<string, unknown> }
   | { art: 'verlaengerung'; freigabe: string }
@@ -76,6 +78,19 @@ async function verarbeiten(db: Db, register: Modulregister, umgebung: string, e:
       await todo(`${titel} ${r.nummer} von ${freigabe.name} prüfen`, `Im Partnerportal eingereicht: ${titel} ${r.nummer} vom ${datumText(r.datum)}, Leistungsstand netto ${r.betrag.toLocaleString('de-DE', { minimumFractionDigits: 2 })} €. Die Mengen laut Firma stehen schon an der Rechnung; Anlagen folgen an der Rechnung.`);
       return true;
     }
+    case 'nachtrag': {
+      // Nachtrag der Firma: im Bauportal ein Nachtrag „Angebot liegt vor“ mit seinen Positionen (EP der Firma), dazu ein To-do
+      const ang = (await db.query('select lv from o_angebot where id::text = $1 and not geloescht', [String(freigabe.ziel ?? '')])).rows[0];
+      if (!ang) return true;
+      const n = e.nachtrag, nummer = naechsterNachtrag((await db.query('select nummer from o_nachtrag where lv = $1 and not geloescht', [ang.lv])).rows.map((z) => ({ id: '', werte: { nummer: z.nummer } })));
+      await befehl('nachtrag', 'anlegen', n.id, { projekt: String(freigabe.projekt), lv: ang.lv, nummer, name: n.name, grund: n.grund, stand: 'angeboten', angebot_vom: heuteIso(),
+        angeboten_betrag: n.betrag, begruendung: n.begruendung, anlass: `im Partnerportal eingereicht von ${freigabe.name}` });
+      let i = 0;
+      for (const p of n.positionen) await befehl('lv_position', 'anlegen', randomUUID(), { projekt: String(freigabe.projekt), lv: ang.lv, nachtrag: n.id, reihe: 100000 + ++i,
+        oz: `${nummer}.${String(i).padStart(2, '0')}`, art: 'normal', kurztext: p.kurztext, langtext: p.langtext, menge: p.menge, einheit: p.einheit, ep: p.ep });
+      await todo(`Nachtrag ${nummer} „${n.name}“ von ${freigabe.name} prüfen`, `Im Partnerportal eingereicht, angeboten netto ${n.betrag.toLocaleString('de-DE', { minimumFractionDigits: 2 })} €.${n.begruendung ? `\n\nBegründung: ${n.begruendung}` : ''}`);
+      return true;
+    }
     case 'angebot': return angebotUebernehmen(db, register, befehl, String(freigabe.ziel ?? ''), e.daten as unknown as Entwurf);
     case 'verlaengerung': {
       // die erste Bitte: eine Woche ohne Weiteres (nur für diese Bieter:in); jede weitere entscheidet der Bauleiter
@@ -92,10 +107,10 @@ async function verarbeiten(db: Db, register: Modulregister, umgebung: string, e:
       const art = endung(e.name).toLowerCase();
       const vorschau = MIT_VORSCHAU.has(art) ? Buffer.from((await dateiLesen(e.name, datei)).vorschau, 'base64') : Buffer.alloc(0);
       // Ordner nach den Ablageregeln (Entscheidung 07.12.2026): zum Angebot der Firma – Gewerk aus dem LV, Firma aus dem Angebot;
-      // Anlagen einer Rechnung zur Rechnungsprüfung der Firma, an der Rechnung
-      const unterordner = await ordnerDerFirma(e.rechnung ? 'rechnungspruefung' : 'angebot_unterlagen');
-      const r = await dokumentAblegen(db, register, umgebung, SYSTEM, { id: randomUUID(), projekt: String(freigabe.projekt), art: e.rechnung ? 'rechnung' : 'Partnerportal', name: e.name,
-        unterordner, daten: datei, vorschau, bezugObjekt: e.rechnung ? 'rechnung' : 'freigabe', bezug: e.rechnung ?? String(freigabe.id), grenze: DATEI_GRENZE });
+      // Anlagen einer Rechnung bzw. eines Nachtrags in die Rechnungsprüfung der Firma (Nachträge darunter), an Rechnung bzw. Nachtrag
+      const unterordner = await ordnerDerFirma(e.zu?.objekt === 'rechnung' ? 'rechnungspruefung' : e.zu?.objekt === 'nachtrag' ? 'nachtraege' : 'angebot_unterlagen');
+      const r = await dokumentAblegen(db, register, umgebung, SYSTEM, { id: randomUUID(), projekt: String(freigabe.projekt), art: e.zu?.objekt === 'rechnung' ? 'rechnung' : e.zu ? 'Nachtrag' : 'Partnerportal', name: e.name,
+        unterordner, daten: datei, vorschau, bezugObjekt: e.zu?.objekt ?? 'freigabe', bezug: e.zu?.id ?? String(freigabe.id), grenze: DATEI_GRENZE });
       // Unterlagen (mehrere auf einmal): nicht je Datei ein To-do (nie zu viele Meldungen) – das offene To-do dieses Links bekommt die Datei dazu
       const offen = e.sammeln ? (await db.query("select id, notiz from o_aufgabe where partner = $1 and not erledigt and not geloescht and titel = $2 limit 1",
         [String(freigabe.id), `${e.text} von ${freigabe.name}`])).rows[0] : null;
