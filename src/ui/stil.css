@@ -43,7 +43,13 @@ h1 { font-size: calc(24 * var(--px)); margin: 0; } h2 { font-size: calc(18 * var
 
 .formular { width: 100%; max-width: calc(400 * var(--px)); background: var(--flaeche); border: 1px solid var(--rand); border-radius: calc(calc(12 * var(--px)) * var(--rund)); padding: calc(24 * var(--px)); display: flex; flex-direction: column; gap: calc(14 * var(--px)); }
 .fenster .formular { max-width: none; border: 0; padding: 0; background: none; }   /* im Fenster keine zweite Fläche (07.12.2026: innere Schattierung) */
-.feld { display: flex; flex-direction: column; gap: calc(4 * var(--px)); min-width: 0; }
+.feld { display: flex; flex-direction: column; gap: calc(4 * var(--px)); min-width: 0; position: relative; }
+/* Blase an der Eingabe (Stellschraube „blase“): hängt unter dem Feld über dem Folgenden – schiebt beim Tippen nichts */
+.feld-blase { position: absolute; top: calc(100% + 6 * var(--px)); left: 0; z-index: 30; min-width: min(100%, calc(320 * var(--px))); max-width: calc(460 * var(--px));
+  padding: calc(8 * var(--px)) calc(10 * var(--px)); border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--flaeche)); border-radius: calc(8 * var(--px));
+  background: var(--warn-hell); box-shadow: 0 calc(4 * var(--px)) calc(14 * var(--px)) rgb(0 0 0 / 0.15); }
+.feld-blase::before { content: ''; position: absolute; top: calc(-6 * var(--px)); left: calc(18 * var(--px)); width: calc(10 * var(--px)); height: calc(10 * var(--px));
+  background: inherit; border-left: inherit; border-top: inherit; transform: rotate(45deg); }
 .feld label { font-size: calc(13 * var(--px)); color: var(--text-still); }
 .feld input, .feld textarea { width: 100%; min-height: calc(36 * var(--px)); padding: calc(6 * var(--px)) calc(10 * var(--px)); border: 1px solid var(--rand-stark); border-radius: calc(calc(8 * var(--px)) * var(--rund-bedien)); background: var(--flaeche); }
 .feld textarea { resize: vertical; line-height: 1.4; }
@@ -149,6 +155,15 @@ main { flex: 1; min-height: 0; display: flex; }
   /* alles, was kein Eingabefeld ist (Erklärtext, Listen, Knöpfe), steht über die ganze Breite – sonst fiele es in eine Sechstelspalte */
   .karte fieldset > :not(.feld), .karte .feldgruppe-inhalt > :not(.feld) { grid-column: 1 / -1; }
 }
+/* Gruppen der Karte (Wunsch 07.12.2026): im breiten Fenster wachsen die Felder nicht endlos mit – bis 1000 px eine Spalte (höchstens 760 px breit),
+   darüber zwei Spalten nebeneinander; was selbst zweispaltig ist (Fensterbau), geht über die ganze Breite */
+.karte-gruppen { max-width: calc(760 * var(--px)); }
+@container (min-width: 1000px) {
+  .karte-gruppen { max-width: calc(1500 * var(--px)); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: calc(32 * var(--px)); align-items: start; }
+  .karte-gruppen > .fensterbau { grid-column: 1 / -1; }
+  .karten-seite .karte-gruppen { display: block; max-width: none; }
+}
+.karten-seite .karte-gruppen { max-width: none; }
 .karte legend, .schritt-inhalt legend { font-size: calc(12 * var(--px)); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-still); padding: 0; margin-bottom: calc(8 * var(--px)); }
 .karte-fuss { margin-top: calc(22 * var(--px)); }
 .nur-schmal { display: none; }
@@ -2894,7 +2909,6 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .gk-legenden h4 { margin: calc(6 * var(--px)) 0 calc(2 * var(--px)); font-size: .85em; }
 .gk-legenden .gk-legende { padding-left: 0; }
 /* Neu: ähnliche vorhandene Einträge unter den Feldern (NeuFenster) */
-.neu-aehnlich { margin-top: calc(10 * var(--px)); padding: calc(8 * var(--px)) calc(10 * var(--px)); border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--flaeche)); border-radius: calc(8 * var(--px)); background: var(--warn-hell); }
 .neu-aehnlich ul { list-style: none; margin: calc(4 * var(--px)) 0 0; padding: 0; display: grid; gap: calc(4 * var(--px)); }
 .neu-aehnlich li { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--px)); }
 .neu-aehnlich-name { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
@@ -3025,7 +3039,7 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 /* Fensterbau (06.12.2026): Ansicht von innen, Felder anklickbar, Pfosten ziehbar */
 .fensterbau { display: flex; flex-direction: column; gap: calc(8 * var(--px)); margin-top: calc(8 * var(--px)); container-type: inline-size; }
 .fb-haupt { display: flex; flex-direction: column; gap: calc(8 * var(--px)); } .fb-links { min-width: 0; }
-@container (min-width: 760px) { .fb-haupt { display: grid; grid-template-columns: minmax(0, 1fr) minmax(calc(320 * var(--px)), 1fr); align-items: start; } }   /* eigenes Fenster: Ansicht links, Feld rechts (Wunsch 07.12.2026) */
+@container (min-width: 600px) { .fb-haupt { display: grid; grid-template-columns: minmax(0, 1fr) minmax(calc(280 * var(--px)), 1fr); align-items: start; } }   /* eigenes Fenster: Ansicht links, Feld rechts (Wunsch 07.12.2026) */
 .fb-ansicht-platz { position: relative; }
 .fb-ansicht text.fb-masszahl { pointer-events: auto; cursor: pointer; } .fb-ansicht text.fb-masszahl:hover { fill: var(--akzent); text-decoration: underline; }
 .fb-masseingabe { position: absolute; transform: translate(-50%, -50%); z-index: 2; }

@@ -24,7 +24,9 @@ export function nameSchluessel(n: string): string {
 /** Telefonnummer zum Vergleichen: nur Ziffern, +49 als 0; kürzer als 6 Ziffern zählt nicht. */
 export const ziffern = (t: unknown): string => { const d = String(t ?? '').replace(/^\+49/, '0').replace(/\D/g, ''); return d.length >= 6 ? d : ''; };
 
-export type Grund = 'gleicher Name' | 'ähnlicher Name' | 'Name mit Zusatz' | 'gleiche E-Mail' | 'gleiche Telefonnummer';
+export type Grund = 'gleicher Name' | 'ähnlicher Name' | 'Name mit Zusatz' | 'gleiche E-Mail' | 'gleiche Telefonnummer' | 'gleiches Wort im Namen';
+/** Wörter eines Namens zum Vergleichen: klein, Umlaute ausgeschrieben, ohne Rechtsform, ab 4 Zeichen (z. B. „Knauff“ aus „Matthias Knauff“). */
+export const namensWoerter = (n: string): string[] => ohneUmlaute(n).replace(/[.,&+()/'"-]/g, ' ').replace(RECHTSFORMEN, ' ').split(/\s+/).filter((w) => w.length >= 4);
 /** Wie zwei Namen zueinander stehen (Schlüssel wie nameSchluessel): gleich, ein Tippfehler (ab 8 Zeichen zwei) oder einer beginnt mit dem
  *  anderen (ab 5 Zeichen, nur wenn zusatz). Verglichen wird erst ab 3 bzw. 4 Zeichen. */
 export function namenVergleich(a: string, b: string, zusatz: boolean): Grund | null {
@@ -43,11 +45,14 @@ export interface Kandidat { id: string; name: string; emails?: string[]; telefon
 export function aehnlicheEintraege(neu: Omit<Kandidat, 'id'>, vorhanden: Kandidat[], max = 5): { id: string; grund: Grund }[] {
   const s = nameSchluessel(neu.name), mails = new Set((neu.emails ?? []).map((m) => m.trim().toLowerCase()).filter((m) => m.includes('@')));
   const tel = new Set((neu.telefone ?? []).map(ziffern).filter(Boolean));
-  const rang: Record<Grund, number> = { 'gleicher Name': 0, 'gleiche E-Mail': 1, 'gleiche Telefonnummer': 2, 'ähnlicher Name': 3, 'Name mit Zusatz': 4 };
+  const rang: Record<Grund, number> = { 'gleicher Name': 0, 'gleiche E-Mail': 1, 'gleiche Telefonnummer': 2, 'ähnlicher Name': 3, 'Name mit Zusatz': 4, 'gleiches Wort im Namen': 5 };
+  // schon nach dem ersten Wort: ein ganzes Wort des getippten Namens steht im vorhandenen (Wunsch 07.12.2026)
+  const woerter = new Set(namensWoerter(neu.name));
   const aus: { id: string; grund: Grund }[] = [];
   for (const k of vorhanden) {
     const grund = namenVergleich(s, nameSchluessel(k.name), true)
-      ?? ((k.emails ?? []).some((m) => mails.has(m.trim().toLowerCase())) ? 'gleiche E-Mail' : (k.telefone ?? []).some((t) => tel.has(ziffern(t))) ? 'gleiche Telefonnummer' : null);
+      ?? ((k.emails ?? []).some((m) => mails.has(m.trim().toLowerCase())) ? 'gleiche E-Mail' : (k.telefone ?? []).some((t) => tel.has(ziffern(t))) ? 'gleiche Telefonnummer'
+        : namensWoerter(k.name).some((w) => woerter.has(w)) ? 'gleiches Wort im Namen' : null);
     if (grund) aus.push({ id: k.id, grund });
   }
   return aus.sort((x, y) => rang[x.grund] - rang[y.grund]).slice(0, max);

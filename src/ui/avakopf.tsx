@@ -13,7 +13,7 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { anzeige } from './baukasten/feld';
 import { Zeichen } from './baukasten/zeichen';
 import { projektId, gewaehltesProjekt } from './projekt';
-import { karteOeffnen } from './kartendialog';
+import { karteOeffnen } from './unterbau/kartendialog';
 import { ausfuehren, ebenenWerte, lebende, sicht, wirksameWerte } from './unterbau/abgleich';
 import { geerbt, istLeer } from '../kern/erben';
 import type { Wert } from '../kern/modell';

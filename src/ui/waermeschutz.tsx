@@ -17,7 +17,7 @@ import { feldAendern } from './baukasten/detailkarte';
 import { Unterliste } from './baukasten/unterliste';
 import { neueVersionOeffnen } from './baukasten/versionen';
 import { hinweis } from './unterbau/meldungen';
-import { karteOeffnen } from './kartendialog';
+import { karteOeffnen } from './unterbau/kartendialog';
 import { druckOeffnen } from './druck';
 import { appOeffnen } from './sprung';
 import { modellBauteile, modellVersion } from './lvquelle';

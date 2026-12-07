@@ -219,7 +219,7 @@ export const tuer: ObjektModell = {
     { ...tw('schloss', 'Schloss', 'Beschlag', 80), wenn: NUR_TUER }, { ...tw('beschlag', 'Beschlag', 'Beschlag', 150, false), wenn: NUR_TUER },
     { name: 'ausstattung', titel: 'Ausstattung', art: 'mehrfach', optionen: AUSSTATTUNG, inListe: false, breite: 200, gruppe: 'Ausstattung', wenn: NUR_TUER },
     { name: 'bem', titel: 'Bemerkung', art: 'text', inListe: true, breite: 180, gruppe: 'Hinweis' },
-    { name: 'bauteil', titel: 'Bauteil im Gebäudemodell', art: 'verweis', ziel: 'bauteil', gruppe: 'Herkunft' },
+    { name: 'bauteil', titel: 'Bauteil im Gebäudemodell', art: 'verweis', ziel: 'bauteil', gruppe: 'Herkunft', nurLesen: true },   // kommt aus der Übernahme – nur als Vermerk (Wunsch 07.12.2026)
     // Fensterbau (06.12.2026): Elementtyp, Form und Teilung als JSON (module/ava/fensterbau.ts) – gebaut in der Karte, nicht als Spalte
     { name: 'aufbau', titel: 'Aufbau (Teilung und Öffnung)', art: 'text', verborgen: true, grenze: 20000 },
     // Zubehör (06.12.2026): je Zeile der Vorbemerkung der Liste die gewählte Ausführung (module/ava/fensterzubehoer.ts)

@@ -9,7 +9,7 @@ import type { Druckzeile } from '../module/bauzeitenplan/druck';
 import { isoAus, tagAus, wochentag } from '../module/bauzeitenplan/kalender';
 import { planJetzt } from '../module/bauzeitenplan/jetzt';
 import { Auswahlliste } from './baukasten/auswahlliste';
-import { karteOeffnen } from './kartendialog';
+import { karteOeffnen } from './unterbau/kartendialog';
 import { firmaDesGewerks } from './gewerke';
 import { aktuelleVersion, planDerVersion, planVersionen } from './plandaten';
 import { projektId, waehleVersion } from './projekt';

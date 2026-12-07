@@ -16,7 +16,7 @@ import type { Mitte } from './baukasten/anpassung';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { NachrichtAnhaenge, mailSchreiben } from './versand';
-import { karteOeffnen } from './kartendialog';
+import { karteOeffnen } from './unterbau/kartendialog';
 import { hinweis } from './unterbau/meldungen';
 import { springeZu } from './sprung';
 import { abnahmeNeu } from './abnahme';

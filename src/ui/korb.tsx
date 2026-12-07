@@ -10,7 +10,7 @@ import { hinweis } from './unterbau/meldungen';
 import type { Menuepunkt } from './baukasten/kontextmenue';
 import type { AuswahlBefehl } from './baukasten/auswahl';
 import type { Knopf } from './baukasten/menueleiste';
-import { karteOeffnen } from './kartendialog';
+import { karteOeffnen } from './unterbau/kartendialog';
 import { darf } from './unterbau/api';
 import type { KartenReiter } from './baukasten/kartenrahmen';
 import { jsonAus } from '../kern/werttext';

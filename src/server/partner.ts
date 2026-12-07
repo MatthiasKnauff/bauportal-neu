@@ -2,7 +2,9 @@
 // jederzeit zurückziehbar – nur zwei Inhalte: der Terminplan (Bauzeitenplan) für die Bauherr:in und das Online-Angebot für die Bieter:innen
 // (server/partnerangebot.ts). Läuft im Bauportal mit oder auf dem eigenen Server (server/partnerportal.ts); was die Partner:in tut, wird
 // ein Eingang (server/partnereingang.ts). Gelesen wird als System; ob jemand die Freigabe anlegen durfte, entschied die Datenbank.
+import { randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import QRCode from 'qrcode';
 import type { Modulregister } from '../kern/modul';
 import type { Werte } from '../kern/modell';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
@@ -17,7 +19,7 @@ import type { Projektdaten } from './ablage';
 import { formteile, grenzeAus } from '../kern/mehrteilig';
 import { logoDaten } from './buerodatei';
 import { heuteGeschickt, type Eingangsstelle } from './partnereingang';
-import { angebotHtml, angebotLage, entwurfAusFormular, entwurfAusGaeb, entwurfSpeichern, fehlt, quittungHtml, type Entwurf } from './partnerangebot';
+import { ANGEBOT_SKRIPT, angebotHtml, angebotLage, entwurfAusFormular, entwurfAusGaeb, entwurfSpeichern, fehlt, quittungHtml, zeichnenHtml, type Entwurf } from './partnerangebot';
 import { datumText as datum, heuteIso } from '../kern/datum';
 import { endungVon as endung } from '../kern/ablageordner';
 import { htmlText as sicher } from '../kern/xml';
@@ -74,8 +76,10 @@ export async function bauzeitenplanSeite(db: Db, register: Modulregister, schlue
   return d ? planDruck(d, OPTIONEN).html : null;
 }
 
-export const seite = (titel: string, innen: string) => `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; frame-src 'self'"><title>${sicher(titel)}</title>
+/** skript: ein kleines eigenes Skript (Unterschrift zeichnen, gewählte Dateien zeigen) – nur mit Nonce erlaubt, sonst bleibt die Seite ohne Skript. */
+export const seite = (titel: string, innen: string, skript = '') => { const nonce = skript ? randomBytes(16).toString('base64') : '';
+  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; frame-src 'self'${nonce ? `; script-src 'nonce-${nonce}'` : ''}"><title>${sicher(titel)}</title>
 <style>body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#1e1e1e;background:#f6f6f3}
 header{display:flex;gap:14px;align-items:center;padding:12px 18px;background:#fff;border-bottom:1px solid #e2e2dc}header img{max-height:38px;max-width:150px}
 header div{flex:1;min-width:0}header b{display:block;font-size:17px}header small{color:#666}
@@ -88,7 +92,16 @@ table.kosten{width:100%;max-width:760px;border-collapse:collapse;background:#fff
 .ok{color:#2f6f4f;font-weight:600}.fehler{color:#a33;font-weight:600}
 .zugang{max-width:420px;margin:30px auto;background:#fff;border:1px solid #e2e2dc;border-radius:10px;padding:16px 18px}.zugang h1{margin:0 0 10px;font-size:20px}.zugang form{display:flex;flex-direction:column;gap:10px;margin:0 0 10px}.zugang label{display:flex;flex-direction:column;gap:4px;font-size:14px}.zugang input{font:inherit;padding:8px 10px;border:1px solid #cfcfc8;border-radius:8px}.zugang .haupt{align-self:flex-start;font:inherit;padding:7px 16px;border:1px solid #2f6f4f;border-radius:999px;background:#2f6f4f;color:#fff;cursor:pointer}.zugang .hinweis{background:#fff4d6;color:#5b4300;padding:8px 10px;border-radius:8px}.knopf-link{border:0;background:none;color:#2f6f4f;text-decoration:underline;cursor:pointer;font:inherit;padding:0}
 table.lv td{vertical-align:top}table.lv summary{font-weight:400;margin:0}table.lv tr.titel td{background:#f3f3f0}table.lv tr.rot td{background:#fbebeb}input.z{width:96px;text-align:right;font:inherit;padding:4px 6px;border:1px solid #cfcfc8;border-radius:6px}input.e{width:60px;font:inherit;padding:4px 6px;border:1px solid #cfcfc8;border-radius:6px}table.lv input[type=text]:not(.z){width:100%;font:inherit;padding:4px 6px;border:1px solid #cfcfc8;border-radius:6px;box-sizing:border-box}.kond{display:flex;gap:16px;flex-wrap:wrap}.summe{font-size:16px}.knoepfe button,form.gaeb button,button.zweit{font:inherit;padding:8px 16px;border:1px solid #2f6f4f;border-radius:999px;background:#2f6f4f;color:#fff;cursor:pointer}button.zweit{background:#fff;color:#2f6f4f}textarea#pa-bem{display:block;width:100%;max-width:760px;min-height:70px;font:inherit;padding:8px;border:1px solid #cfcfc8;border-radius:8px;box-sizing:border-box}
-@media (max-width:760px){.nur-gross{display:none}}@media (min-width:761px){.nur-klein{display:none}}</style></head><body>${innen}</body></html>`;
+@media (max-width:760px){.nur-gross{display:none}}@media (min-width:761px){.nur-klein{display:none}}
+.angebot{max-width:1080px;margin:0 auto}.angebot h2{margin:6px 0 2px;font-size:21px}.block{background:#fff;border:1px solid #e2e2dc;border-radius:12px;padding:14px 16px;margin:0 0 14px}
+.block h3{margin:0 0 8px;font-size:16px}.angebot table.kosten.lv{max-width:none;border:0;margin:0}.angebot .knoepfe{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.angebot button{font:inherit;padding:8px 16px;border-radius:999px;border:1px solid #2f6f4f;background:#2f6f4f;color:#fff;cursor:pointer}.angebot button.zweit{background:#fff;color:inherit;border-color:#cfcfc8}
+.angebot textarea{width:100%;min-height:70px;box-sizing:border-box;font:inherit;padding:6px 8px;border:1px solid #cfcfc8;border-radius:8px}.angebot .kond{display:flex;flex-wrap:wrap;gap:8px 18px}
+.angebot .kond label{display:flex;flex-direction:column;gap:3px;font-size:14px}.zwei{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media (max-width:760px){.zwei{grid-template-columns:1fr}}
+.ablage{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:110px;border:2px dashed #b9c9bd;border-radius:10px;background:#f7faf7;text-align:center;padding:12px;color:#555}
+.ablage:focus-within,.ablage.drueber{border-color:#2f6f4f;background:#eef6ef}.ablage input{position:absolute;inset:0;opacity:0;cursor:pointer}.ablage b{color:#1e1e1e}.ablage .gewaehlt{font-size:13px;color:#2f6f4f}
+canvas.zeichnen{display:block;width:100%;height:170px;border:1px solid #cfcfc8;border-radius:10px;background:#fff;touch-action:none}.handyqr{display:flex;gap:12px;align-items:center}.handyqr svg{width:120px;height:120px;flex:none}
+.summe{font-size:16px}</style>${nonce ? `<script nonce="${nonce}">${skript}</script>` : ''}</head><body>${innen}</body></html>`; };
 
 const kurzTag = (iso: string) => `${['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][new Date(`${iso}T12:00:00`).getDay()]} ${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
 /** Partnerseite am Handy: der Plan als Liste wie im Bauportal am Handy („Jetzt“) – nur ansehen. */
@@ -124,10 +137,20 @@ export function dateienHier(): Partnerdateien {
   return { planPdf: (_freigabe, html) => pdfAus(html), pdf: (html) => pdfAus(html) };
 }
 
-/** Unterschriebene Seite des Online-Angebots: PDF oder Foto, bis 20 MB, je Link und Tag höchstens JE_TAG. */
-const UNTERSCHRIFT: Record<string, (b: Buffer) => boolean> = {
+/** Dateien zum Online-Angebot (unterschriebene Seite, Unterlagen wie Datenblätter): PDF oder Foto, bis 20 MB je Sendung,
+ *  je Link und Tag höchstens JE_TAG – erkannt am Inhalt, nicht nur an der Endung. */
+const ERLAUBT: Record<string, (b: Buffer) => boolean> = {
   pdf: (b) => b.subarray(0, 5).toString('latin1') === '%PDF-', jpg: (b) => b[0] === 0xff && b[1] === 0xd8, jpeg: (b) => b[0] === 0xff && b[1] === 0xd8,
   png: (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) };
+/** Unterschrift am Handy: der Link aus dem QR-Code gilt 30 Minuten und einmal – er ersetzt dort die Anmeldung mit dem Passwort. */
+const ZEICHNEN = new Map<string, { freigabe: string; s: string; bis: number }>();
+export function zeichnenLink(freigabe: string, s: string): string {
+  const jetzt = Date.now();
+  for (const [k, v] of ZEICHNEN) if (v.bis < jetzt) ZEICHNEN.delete(k);
+  const t = randomBytes(18).toString('base64url');
+  ZEICHNEN.set(t, { freigabe, s, bis: jetzt + 30 * 60000 });
+  return t;
+}
 export const JE_TAG = 20;
 
 export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; eingang: Eingangsstelle; dateien: Partnerdateien }): void {
@@ -192,16 +215,28 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
         return hin(reply, s, 'gaeb');
       } catch { return hin(reply, s, 'gaeb_fehler'); }
     });
-    // die unterschriebene erste oder letzte Seite (PDF oder Foto) – kommt im Bauportal in den Projektordner unter „Partnerportal“
-    inner.post('/partner/:s/unterschrift', async (req, reply) => {
+    // Dateien: die unterschriebene erste oder letzte Seite oder Unterlagen (Datenblätter …) – kommen im Bauportal in den Projektordner unter „Partnerportal“
+    inner.post('/partner/:s/datei', async (req, reply) => {
       const s = (req.params as { s: string }).s, x = await lage(req, s);
       if (!x) return hin(reply, s, '');
       const grenze = grenzeAus(req.headers['content-type']), T = grenze && Buffer.isBuffer(req.body) ? formteile(req.body, grenze) : [];
-      const d = T.find((t) => t.feld === 'datei' && t.name), art = d?.name ? endung(d.name).toLowerCase() : '';
-      if (!d || !d.daten.length || !UNTERSCHRIFT[art] || !UNTERSCHRIFT[art]!(d.daten)) return hin(reply, s, 'unterschrift_art');
-      if ((await heuteGeschickt(db, x.g.id)) >= JE_TAG) return hin(reply, s, 'genug');
-      await e.eingang({ art: 'datei', freigabe: x.g.id, name: d.name!, text: 'Unterschriebene Seite des Online-Angebots' }, d.daten);
-      return hin(reply, s, 'unterschrift');
+      const zweck = T.find((t) => t.feld === 'zweck')?.daten.toString('utf8') === 'unterschrift' ? 'unterschrift' : 'unterlage';
+      const d = T.filter((t) => t.feld === 'datei' && t.name && t.daten.length);
+      if (!d.length || d.some((t) => !ERLAUBT[endung(t.name!).toLowerCase()]?.(t.daten))) return hin(reply, s, 'datei_art');
+      if ((await heuteGeschickt(db, x.g.id)) + d.length > JE_TAG) return hin(reply, s, 'genug');
+      for (const t of d) await e.eingang({ art: 'datei', freigabe: x.g.id, name: t.name!, text: zweck === 'unterschrift' ? 'Unterschriebene Seite des Online-Angebots' : 'Unterlagen zum Online-Angebot', sammeln: zweck === 'unterlage' }, t.daten);
+      return hin(reply, s, zweck === 'unterschrift' ? 'unterschrift' : 'unterlagen');
+    });
+    // Unterschrift gezeichnet (am Handy über den QR-Code oder gleich auf der Seite): kommt als Bild wie eine unterschriebene Seite
+    inner.post('/partner/:s/zeichnen/:t', async (req, reply) => {
+      const { s, t } = req.params as { s: string; t: string }, z = ZEICHNEN.get(t), g = z && z.s === s && z.bis > Date.now() ? await freigabeZu(db, register, s) : null;
+      if (!g || g.id !== z!.freigabe) return antwort(reply, 410, seite('Link abgelaufen', '<main class="angebot"><section class="block"><h3>Dieser Link ist abgelaufen.</h3><p>Bitte auf der Angebotsseite einen neuen QR-Code öffnen.</p></section></main>'));
+      const bild = feld(req, 'bild').replace(/^data:image\/png;base64,/, ''), name = feld(req, 'name').trim().slice(0, 120), b = Buffer.from(bild, 'base64');
+      if (!ERLAUBT.png!(b) || b.length > 2 * 1024 * 1024 || !name) return antwort(reply, 400, seite('Unterschrift', zeichnenHtml(sicher(s), sicher(t), 'leer'), ANGEBOT_SKRIPT));
+      if ((await heuteGeschickt(db, g.id)) >= JE_TAG) return antwort(reply, 429, seite('Unterschrift', zeichnenHtml(sicher(s), sicher(t), 'genug'), ANGEBOT_SKRIPT));
+      ZEICHNEN.delete(t);
+      await e.eingang({ art: 'datei', freigabe: g.id, name: `Unterschrift ${name}.png`.replace(/[\\/:*?"<>|]+/g, '-'), text: `Unterschrift zum Online-Angebot, gezeichnet von ${name}` }, b);
+      return antwort(reply, 200, seite('Unterschrift', zeichnenHtml(s, '', 'danke')));
     });
   });
   app.get('/partner/:s/quittung', async (req, reply) => {
@@ -223,7 +258,9 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
       if (z !== 'drin') return antwort(reply, 200, seite(`Angebot ${g.projektName}`, `${kopf}<main>${zugangHtml(z, (req.params as { s: string }).s, m)}</main>`));
       const l = await angebotLage(db, register, g);
       if (!l) return antwort(reply, 404, UNGUELTIG);
-      return antwort(reply, 200, seite(`Angebot ${g.projektName}`, `${kopf}<main>${angebotHtml(l, s, g.f, String((req.query as { m?: string }).m ?? ''))}</main>`));
+      const t = zeichnenLink(g.id, (req.params as { s: string }).s), basis = (process.env.BAUPORTAL_URL || `${req.protocol}://${req.headers.host ?? ''}`).replace(/\/+$/, '');
+      const qr = await QRCode.toString(`${basis}/partner/${s}/zeichnen/${t}`, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
+      return antwort(reply, 200, seite(`Angebot ${g.projektName}`, `${kopf}<main>${angebotHtml(l, s, g.f, String((req.query as { m?: string }).m ?? ''), { t, qr })}</main>`, ANGEBOT_SKRIPT));
     }
     if (g.f.inhalt !== 'bauzeitenplan') return antwort(reply, 404, UNGUELTIG);   // nur Terminplan und Online-Angebot (Neuanfang 06.12.2026)
     // am Handy wie im Bauportal „Jetzt“ (module/bauzeitenplan/jetzt.ts), am großen Bildschirm der Plan
@@ -231,6 +268,12 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     return antwort(reply, 200, seite(`Bauzeitenplan ${g.projektName}`, `${kopf}<main><a class="knopf" href="/partner/${s}/pdf">PDF herunterladen</a>
       <div class="nur-gross"><iframe src="/partner/${s}/plan" title="Bauzeitenplan" loading="lazy"></iframe></div>
       <div class="nur-klein jetzt">${d ? jetztHtml(d.zeilen, d.ende, d.heute, freigabeOptionen(g.f).fortschritt) : '<p>Noch kein Bauzeitenplan.</p>'}</div></main>`));
+  });
+  // Unterschrift am Handy: Seite aus dem QR-Code (ohne Passwort – der Link gilt 30 Minuten und einmal)
+  app.get('/partner/:s/zeichnen/:t', async (req, reply) => {
+    const { s, t } = req.params as { s: string; t: string }, z = ZEICHNEN.get(t);
+    if (!z || z.s !== s || z.bis < Date.now()) return antwort(reply, 410, seite('Link abgelaufen', '<main class="angebot"><section class="block"><h3>Dieser Link ist abgelaufen.</h3><p>Bitte auf der Angebotsseite einen neuen QR-Code öffnen.</p></section></main>'));
+    return antwort(reply, 200, seite('Unterschrift', zeichnenHtml(sicher(s), sicher(t), ''), ANGEBOT_SKRIPT));
   });
   // Link zum Neusetzen des Passworts (aus der Mail „Passwort vergessen“, eine Stunde gültig)
   app.get('/partner/:s/neu/:t', async (req, reply) => {

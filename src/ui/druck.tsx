@@ -18,7 +18,7 @@ import { teilPdf } from '../kern/papierformat';
 import type { Formatgruppe } from '../kern/papierformat';
 import { Dialog } from './baukasten/dialog';
 import { Unterschreiben, alsAnfrage, type Signatur } from './baukasten/signieren';
-import { karteOeffnen, positionsfenster } from './kartendialog';
+import { karteOeffnen, positionsfenster } from './unterbau/kartendialog';
 import { FeldEingabe } from './baukasten/feld';
 import { SpaltenListe } from './baukasten/spaltenfeld';
 import type { Spaltenwahl } from './baukasten/spalten';

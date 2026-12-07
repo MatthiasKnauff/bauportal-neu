@@ -26,3 +26,14 @@ test('Mail-Signatur einer Privatperson in einer Zeile: Bauherr:in mit Anschrift'
   assert.equal(v.art, 'bauherr'); assert.equal(v.name, 'Anna Beispiel');
   assert.equal(v.strasse, 'Rosenweg 3'); assert.equal(v.plz, '45133'); assert.equal(v.ort, 'Essen'); assert.equal(v.email, 'anna@beispiel.de');
 });
+
+test('Signatur in Spalten und mit Trennzeichen: Fax nicht als Telefon, Handy ohne Kennwort, E-Mail mit (at), Web ohne www', () => {
+  const v = kontaktAusText('Dachbau Schmitz GmbH & Co. KG    Fax 0209 44 55 66\nAm Markt 7 · 45879 Gelsenkirchen\n0170 1234567 | info(at)dachbau-schmitz.de | https://dachbau-schmitz.de');
+  assert.deepEqual({ name: v.name, strasse: v.strasse, plz: v.plz, ort: v.ort, tel: v.telefon, mobil: v.mobil, email: v.email, web: v.web },
+    { name: 'Dachbau Schmitz GmbH & Co. KG', strasse: 'Am Markt 7', plz: '45879', ort: 'Gelsenkirchen', tel: '', mobil: '0170 1234567', email: 'info@dachbau-schmitz.de', web: 'https://dachbau-schmitz.de' });
+});
+
+test('Telefon und Handy in einer Zeile mit Kennwort „Tel.“: die Handynummer geht ins Mobil', () => {
+  const v = kontaktAusText('Bernd Muster\nTel. 0151 22334455\nTel. 0201 556677');
+  assert.equal(v.mobil, '0151 22334455'); assert.equal(v.telefon, '0201 556677');
+});

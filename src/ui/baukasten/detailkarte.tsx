@@ -5,9 +5,10 @@ import { For, Show, createEffect, createMemo, createSignal, untrack, type JSX } 
 import { createStore } from 'solid-js/store';
 import { Eingabefehler, artTitelVon, gilt, leerwert, pruefeWerte, type Feld, type ObjektModell, type Wert, type Werte } from '../../kern/modell';
 import type { Zeile } from '../../kern/befehl';
-import { ausfuehren, ausfuehrenMehrere, ebenenWerte, fest, lebende, objektname, rueckgaengig, verlauf, verweisname } from '../unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, ebenenWerte, fest, lebende, objektname, rueckgaengig, sicht, verlauf, verweisname } from '../unterbau/abgleich';
 import { feldtext } from '../../kern/druck';
 import { aehnlicheEintraege } from '../../kern/aehnlich';
+import { karteOeffnen } from '../unterbau/kartendialog';
 import { geerbt, wirksam } from '../../kern/erben';
 import { darf, modell, neueKennung } from '../unterbau/api';
 import { Dialog, VerwerfenFrage } from './dialog';
@@ -176,7 +177,8 @@ export function Detailkarte(p: {
   }}</For>;
   const angaben = () => <>
     {p.oben?.(p.zeile)}
-    <Show when={!p.abschnitte}><For each={gruppenTitel()}>{(titel) => {
+    {/* die Gruppen in einem Kasten: im breiten Fenster zwei Spalten, die Felder wachsen nicht endlos mit (Wunsch 07.12.2026, stil.css .karte-gruppen) */}
+    <Show when={!p.abschnitte}><div class="karte-gruppen"><For each={gruppenTitel()}>{(titel) => {
       const g = { titel, get felder() { return gruppenListe().find((x) => x.titel === titel)?.felder ?? []; } };
       const felder = () => <For each={g.felder}>{(f) => feldZeile(f)}</For>;
       return <>{p.modell.eingeklappt?.includes(g.titel) && !p.gruppenAlsKarten
@@ -184,7 +186,7 @@ export function Detailkarte(p: {
         : p.gruppenAlsKarten
           ? <Kartenrahmen label={g.titel || p.modell.titel} titel={g.titel === p.modell.titel || !g.titel ? p.kopfTitel?.(p.zeile) || p.modell.titel : g.titel}><fieldset data-gruppe={g.titel}>{felder()}</fieldset>{p.einschub?.[g.titel]?.(p.zeile)}</Kartenrahmen>
           : <fieldset data-gruppe={g.titel}><Show when={g.titel}><legend>{g.titel === p.modell.titel ? artTitelVon(p.modell, p.zeile.werte) : g.titel}</legend></Show>{felder()}</fieldset>}{p.gruppenAlsKarten ? null : p.einschub?.[g.titel]?.(p.zeile)}</>;
-    }}</For></Show>
+    }}</For></div></Show>
     <Show when={p.abschnitte}>{abschnitte()}</Show>
     {p.zusatz?.(p.zeile)}
     {/* Felder „nur lesen“ (z. B. Angelegt von) als schlichter Vermerk, kein Eingabefeld (05.12.2026) */}
@@ -254,15 +256,29 @@ export function NeuFenster(p: { modell: ObjektModell; start: Werte; verborgen?: 
     const nachId = new Map(imZusammenhang.map((z) => [z.id, z]));
     return aehnlicheEintraege(neu, imZusammenhang.map((z) => ({ id: z.id, ...kandidat(z.werte) }))).map((a) => ({ ...a, zeile: nachId.get(a.id)! }));
   });
+  // als Blase an der Eingabe, die zum Treffer geführt hat (Wunsch 07.12.2026): E-Mail bzw. Telefon, sonst der Name
+  const blaseAn = () => { const g = aehnlich()[0]?.grund; if (!g) return '';
+    const art = g === 'gleiche E-Mail' ? 'email' : g === 'gleiche Telefonnummer' ? 'telefon' : '';
+    return (art && p.modell.felder.find((f) => f.art === art && werte[f.name])?.name) || nameFeld?.name || ''; };
+  const schonDa = () => <div class="neu-aehnlich">
+    <strong>Schon vorhanden – ähnlich:</strong>
+    <ul><For each={aehnlich()}>{(a) => <li>
+      <span class="neu-aehnlich-name">{objektname(p.modell, a.zeile.werte) || p.modell.titel}</span><small class="still-text">{a.grund}</small>
+      <button type="button" class="knopf klein" title="Diesen Eintrag nehmen statt einen neuen anzulegen" onClick={() => imFenster(a.id)}>Öffnen</button>
+      <Show when={darf(p.modell.name, 'schreiben')}><button type="button" class="knopf klein" title="Die Angaben von hier in die leeren Felder des vorhandenen übernehmen" onClick={() => ergaenzen(a.zeile)}>Ergänzen</button></Show>
+    </li>}</For></ul>
+  </div>;
   const leer = (w: unknown) => w == null || w === '' || (Array.isArray(w) && !w.length);
+  // Öffnen und Ergänzen (Wunsch 07.12.2026): statt anzulegen den vorhandenen Eintrag als Popup über der Ansicht – man bleibt, wo man ist
+  const imFenster = (id: string) => { const z = sicht[p.modell.name]?.[id]; p.onZu(); karteOeffnen({ objekt: p.modell.name, id, titel: `${p.modell.titel}: ${z ? objektname(p.modell, z.werte) : ''}`, okAbbrechen: true }); };
   // Ergänzen: was hier eingetragen ist, kommt in die leeren Felder des vorhandenen – ein Befehl, rückgängig wie jede Änderung
   const ergaenzen = (z: Zeile) => {
     const dazu = Object.fromEntries(p.modell.felder.filter((f) => !p.verborgen?.includes(f.name) && !leer(werte[f.name]) && werte[f.name] !== start[f.name] && leer(z.werte[f.name])).map((f) => [f.name, werte[f.name]]));
-    if (!Object.keys(dazu).length) { hinweis(`„${objektname(p.modell, z.werte)}“ hat diese Angaben schon – nichts zu ergänzen.`); p.onZu(z.id, false); return; }
+    if (!Object.keys(dazu).length) { hinweis(`„${objektname(p.modell, z.werte)}“ hat diese Angaben schon – nichts zu ergänzen.`); imFenster(z.id); return; }
     try {
       const sauber = pruefeWerte(p.modell, { ...z.werte, ...dazu }, false);
       ausfuehren({ objekt: p.modell.name, art: 'aendern', objektId: z.id, werte: Object.fromEntries(Object.keys(dazu).map((k) => [k, sauber[k]!])) }, `„${objektname(p.modell, z.werte)}“ ergänzen`);
-      p.onZu(z.id, false);
+      imFenster(z.id);
     } catch (e) {
       if (!(e instanceof Eingabefehler)) throw e;
       for (const f of p.modell.felder) setFehler(f.name, e.felder[f.name]);
@@ -273,20 +289,11 @@ export function NeuFenster(p: { modell: ObjektModell; start: Werte; verborgen?: 
       knoepfe={<><button class="knopf" data-abbrechen onClick={() => p.onZu()}>Abbrechen</button>{p.knopf}<button class="knopf haupt" onClick={ok}>Anlegen</button></>}>
       <form class="raster" onSubmit={(e) => { e.preventDefault(); ok(); }}>
         <For each={p.modell.felder.filter((f) => (f.art !== 'langtext' || f.name === p.modell.anzeigeFeld) && !f.verborgen && !p.verborgen?.includes(f.name) && !(f.gruppe && p.modell.neuOhne?.includes(f.gruppe)) && gilt(f, werte, p.modell))}>{(f) => (
-          <FeldEingabe feld={f} wert={werte[f.name] ?? null} fehler={fehler[f.name]} sofort objekt={p.modell.name} zusammenhang={werte} onWert={(w) => setWerte(f.name, w)} />
+          <FeldEingabe feld={f} wert={werte[f.name] ?? null} fehler={fehler[f.name]} sofort objekt={p.modell.name} zusammenhang={werte} onWert={(w) => setWerte(f.name, w)}
+            blase={blaseAn() === f.name ? schonDa() : undefined} />
         )}</For>
         <button type="submit" hidden />
       </form>
-      <Show when={aehnlich().length}>
-        <div class="neu-aehnlich" role="status">
-          <strong>Schon vorhanden – ähnlich:</strong>
-          <ul><For each={aehnlich()}>{(a) => <li>
-            <span class="neu-aehnlich-name">{objektname(p.modell, a.zeile.werte) || p.modell.titel}</span><small class="still-text">{a.grund}</small>
-            <button type="button" class="knopf klein" title="Diesen Eintrag nehmen statt einen neuen anzulegen" onClick={() => p.onZu(a.id, false)}>Öffnen</button>
-            <Show when={darf(p.modell.name, 'schreiben')}><button type="button" class="knopf klein" title="Die Angaben von hier in die leeren Felder des vorhandenen übernehmen" onClick={() => ergaenzen(a.zeile)}>Ergänzen</button></Show>
-          </li>}</For></ul>
-        </div>
-      </Show>
     </Dialog>
   );
 }

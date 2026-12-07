@@ -80,6 +80,11 @@ ok(S.lv_position.some((x) => !x.geloescht && /Rohbaumaße \(Maueröffnung\)/.tes
   ok((await f01()).werte.aufbau !== vorher, 'Öffnungsart geändert'); await w.locator('.karte-kopf').first().click(); await w.keyboard.press('Control+z'); await w.waitForTimeout(500);
   ok((await f01()).werte.aufbau === vorher, 'eigenes Fenster: Strg+Z nimmt die Öffnungsart zurück');
   await w.screenshot({ path: '/tmp/pruef/fensterbau-fenster.png' }); await w.close(); }
+// gelöstes Detailfenster (Wunsch 07.12.2026): geht breit genug auf – Ansicht und Felder nebeneinander
+await a.getByRole('button', { name: 'Als bewegliches Fenster lösen' }).first().click(); await a.waitForTimeout(600);
+{ const sf = a.locator('.schwebefenster .fb-haupt'); await sf.waitFor();
+  ok(await sf.evaluate((e) => getComputedStyle(e).display) === 'grid', 'gelöstes Detailfenster: zwei Spalten');
+  await a.getByRole('button', { name: 'Wieder rechts andocken' }).first().click(); await a.waitForTimeout(400); }
 await a.screenshot({ path: '/tmp/pruef/fensterbau.png' });
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

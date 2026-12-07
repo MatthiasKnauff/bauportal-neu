@@ -15,7 +15,7 @@ import { LvBaum, lvSpalteLesen, setLvZeiger, zahlAus, zahlText, type BaumSpalte,
 import { geld as eur } from '../kern/werttext';
 import { besprechungOeffnen } from './besprechung';
 import { gaebEinlesen } from './uebernahme';
-import { AngebotEinlesenFenster, angebotEinlesenOeffnen } from './angeboteinlesen';
+import { angebotEinlesenOeffnen } from './angeboteinlesen';
 import { lvWaehlen } from './avakopf';
 import { projektId } from './projekt';
 import { zeigeMenue } from './baukasten/kontextmenue';
@@ -131,7 +131,6 @@ export function Preisspiegel(m: Mitte): JSX.Element {
       oben={() => <Show when={!ang().length}><p class="hinweis-kasten lvt-hinweis-oben">Noch keine Angebote. Mit „Angebot“ das Angebot einer Firma einlesen (PDF, Scan, Foto, Word, Excel), mit „Bieter:in“ eine Firma hinzufügen und Preise eintragen – oder ihre GAEB-Datei (X84) unter „Import“.</p></Show>} />
     <Show when={bieterOffen() && lv()}><BieterDazu lv={lv()!} onZu={() => setBieterOffen(false)} /></Show>
     <Show when={vergabe()} keyed>{(a) => <VergabeFenster lv={lv()!} angebot={a} summe={wVon(a)?.nachLass ?? 0} onZu={() => setVergabe(null)} />}</Show>
-    <AngebotEinlesenFenster />
   </>);
 }
 

@@ -20,3 +20,10 @@ test('Ähnliche beim Anlegen: gleiche E-Mail oder Telefonnummer auch bei anderem
   assert.deepEqual(aehnlicheEintraege({ name: 'Ba' }, da), []);
   assert.deepEqual(aehnlicheEintraege({ name: 'Elektro Berg' }, da), []);
 });
+
+test('Ähnliche beim Anlegen: schon nach dem ersten Wort – ein ganzes Wort des Namens (ab 4 Zeichen, ohne Rechtsform)', () => {
+  const p = [{ id: 'm', name: 'Matthias Knauff' }, { id: 'g', name: 'Knauff GmbH & Co. KG' }];
+  assert.deepEqual(aehnlicheEintraege({ name: 'Knauff' }, p), [{ id: 'g', grund: 'gleicher Name' }, { id: 'm', grund: 'gleiches Wort im Namen' }]);
+  assert.deepEqual(aehnlicheEintraege({ name: 'GmbH' }, p), []);
+  assert.deepEqual(aehnlicheEintraege({ name: 'Matt' }, p), []);
+});

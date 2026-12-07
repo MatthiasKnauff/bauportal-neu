@@ -116,7 +116,7 @@ import { BerichtDetails, BerichtLinks, Berichtsseite, berichtDetailsDa } from '.
 import { neuerBericht } from '../module/bautagebuch/beipackzettel';
 import { aufraeumenOeffnen } from './aufraeumen';
 import { adressenEinlesen } from './adresseneinlesen';
-import { kontaktVomBildschirm } from './bildschirmkontakt';
+import { kontaktAusKopiertemText, kontaktVomBildschirm } from './bildschirmkontakt';
 import { rechnungEinlesen } from './rechnungeinlesen';
 import { EingangAnsicht, ablageZiel, dokumenteAblegen, setAblageZiel } from './dokumentablage';
 import { kontaktAuswahl } from './kontaktauswahl';
@@ -126,7 +126,7 @@ import { AvaSuche } from './avasuche';
 import { RECHTE_KNOEPFE, Rechte } from './rechte';
 import { Schwebefenster } from './baukasten/schwebefenster';
 import { leistungReiter } from './leistungsfenster';
-import { karteImFenster, setKarteImFenster } from './kartendialog';
+import { karteImFenster, setKarteImFenster } from './unterbau/kartendialog';
 import { heuteIso, datumText } from '../kern/datum';
 import { holenText, merkenText } from './unterbau/speicher';
 import { langtextMenue } from './textergaenzung';
@@ -558,7 +558,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
     kartenEinschub: { 'Ansprechpartner:in': (z) => <Kontaktwege kontakt={z} art="person" />, mobil: (z) => <Kontaktwege kontakt={z} art="telefon" />, web: (z) => <Kontaktwege kontakt={z} art="email" />,
       Anschrift: (z) => <><Kontaktwege kontakt={z} art="anschrift" /><Show when={!mitAnsprechpartner(z)}><Kontaktwege kontakt={z} art="person" /></Show></> },
     kartenReiter: (z) => [{ titel: 'Projekte', inhalt: () => <KontaktProjekte kontakt={z} /> }, ...(darf('nachricht', 'lesen') ? [{ titel: 'Schriftverkehr', inhalt: () => <KontaktSchriftverkehr kontakt={z} /> }] : [])],
-    knoepfe: () => [...(darf('kontakt', 'schreiben') ? [{ titel: 'Vom Bildschirm …', zeichen: 'foto', gruppe: 'Neu', tun: () => void kontaktVomBildschirm() },
+    knoepfe: () => [...(darf('kontakt', 'schreiben') ? [{ titel: 'Vom Bildschirm …', zeichen: 'foto', gruppe: 'Neu', tun: () => void kontaktVomBildschirm() }, { titel: 'Aus kopiertem Text', zeichen: 'einfuegen', gruppe: 'Neu', tun: () => void kontaktAusKopiertemText() },
       { titel: 'Einlesen …', zeichen: 'datei_hoch', gruppe: 'Datei', rechts: true, tun: () => adressenEinlesen() }] : []), ...(darf('kontakt', 'loeschen') ? [{ titel: 'Aufräumen', zeichen: 'aufraeumen', gruppe: 'Liste', tun: () => aufraeumenOeffnen() }] : [])],
     auswahl: kontaktAuswahl,   // mehrere wählen: Projekt, Ändern, Ausgeben, Zusammenführen
   },

@@ -52,7 +52,7 @@ import { hinweis } from './unterbau/meldungen';
 import { istHinweis } from '../kern/lvarten';
 import { geld, nummerUndName } from '../kern/werttext';
 import { merken, holen } from './unterbau/speicher';
-import { positionsfenster } from './kartendialog';
+import { positionsfenster } from './unterbau/kartendialog';
 import { LeereSeite } from './baukasten/leereseite';
 
 /** Eine Spalte des LV-Baums (die erste, „Bezeichnung“, bringt der Baustein selbst mit). */

@@ -1,10 +1,10 @@
 // Baudaten → Import: eine GAEB-Datei als Katalog des Büros, unter Positionen (alle Kataloge) blättern, neu einlesen ersetzt, löschen
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 const zu = async (s, n) => { await s.locator('.kopf .marke').click(); await s.locator('.kachel').filter({ has: s.locator('strong', { hasText: new RegExp('^' + n + '$') }) }).click(); };
 // GAEB X84 mit dem Programm selbst schreiben (wie ein Export aus einem anderen AVA-Programm)
-const x84 = execFileSync('npx', ['tsx', '-e', `import { gaebSchreiben } from './src/module/ava/gaeb'; const p = [{ oz: '01', art: 'titel', kurztext: 'Mauerarbeiten', langtext: '', menge: null, einheit: '', ep: null }, { oz: '01.0010', art: 'normal', kurztext: 'KS-Mauerwerk 17,5', langtext: 'Kalksandstein', menge: 1, einheit: 'm2', ep: null }, { oz: '02', art: 'titel', kurztext: 'Putz', langtext: '', menge: null, einheit: '', ep: null }, { oz: '02.0010', art: 'normal', kurztext: 'Innenputz Gips', langtext: '', menge: 1, einheit: 'm2', ep: null }]; process.stdout.write(gaebSchreiben({ projekt: 'Muster', name: 'Rohbau', nummer: '1' }, p, '84', (oz) => ({ '01.0010': 62.5, '02.0010': 21 })[oz] ?? null));`], { encoding: 'utf8' });
+const x84 = execFileSync('npx', ['tsx', '-e', `import { gaebSchreiben } from './src/module/ava/gaeb'; const p = [{ oz: '01', art: 'titel', kurztext: 'Mauerarbeiten', langtext: '', menge: null, einheit: '', ep: null }, { oz: '01.0010', art: 'normal', kurztext: 'KS-Mauerwerk 17,5', langtext: 'Kalksandstein', menge: 1, einheit: 'm2', ep: null }, { oz: '02', art: 'titel', kurztext: 'Putz', langtext: '', menge: null, einheit: '', ep: null }, { oz: '02.0010', art: 'normal', kurztext: 'Innenputz Gips', langtext: '', menge: 1, einheit: 'm2', ep: null }]; process.stdout.write(gaebSchreiben({ projekt: 'Muster', name: 'Rohbau', nummer: '1' }, p, '84', (oz) => ({ '01.0010': 62.5, '02.0010': 21 })[oz] ?? null));`], { encoding: 'utf8', cwd: process.env.BP_REPO ?? readFileSync('/tmp/pruef/bp_repo.txt', 'utf8').trim() });
 writeFileSync('/tmp/pruef/Muster_Katalog_07-19.X84', x84);
 const br = await chromium.launch(); const fehler = [];
 const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
@@ -41,8 +41,10 @@ await a.getByRole('treeitem', { name: /Musterkatalog/ }).first().click();
 await a.getByText(/^2 Positionen$/).waitFor();
 ok(await a.getByRole('treeitem', { name: /Musterkatalog/ }).count() === 1, 'Baum: Katalog → Leistungsbereich');
 await a.locator('tbody tr:not([aria-hidden])', { hasText: 'KS-Mauerwerk' }).click();
-ok(/Preis heute/i.test(await a.locator('.platz-rechts').innerText()) && /Baupreisindex/.test(await a.locator('.platz-rechts').innerText()), 'Preisstand 2019-07: Karte rechnet auf heute um');
-ok(/62,5/.test(await a.locator('.platz-rechts').innerText()) || (await a.locator('.platz-rechts input').evaluateAll((l) => l.map((x) => x.value))).some((v) => /62[.,]5/.test(v)), 'Position mit Preis aus dem X84');
+// Preisstand 2019-07: die Karte zeigt den Preis heute (Baupreisindex und Regionalfaktor stehen links unter „Preise“)
+const mittel = /mittel\s*([\d.]+,\d{2})/.exec(await a.locator('.platz-rechts').innerText())?.[1];
+const wert = mittel ? Number(mittel.replace(/\./g, '').replace(',', '.')) : 0;
+ok(wert > 62.5 && /Baupreisindex/.test(await a.locator('.preise-links').innerText()), `Preisstand 2019-07: Karte rechnet 62,50 € auf heute um (${mittel})`);
 { const [dl] = await Promise.all([a.waitForEvent('download'), a.getByRole('button', { name: 'Excel', exact: true }).click()]);
   ok(/^Positionen \d{4}-\d\d-\d\d\.xlsx$/.test(dl.suggestedFilename()), 'Excel: alle gezeigten Positionen – ' + dl.suggestedFilename()); }
 await a.getByRole('tab', { name: 'Import', exact: true }).click();

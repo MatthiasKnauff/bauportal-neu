@@ -12,7 +12,7 @@ import type { AngabenReiter } from './baukasten/detailkarte';
 import { FeldEingabe } from './baukasten/feld';
 import { Prozent } from './baukasten/prozent';
 import { Auswahlliste } from './baukasten/auswahlliste';
-import { karteOeffnen } from './kartendialog';
+import { karteOeffnen } from './unterbau/kartendialog';
 import { planDerVersion } from './plandaten';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';

@@ -44,8 +44,9 @@ ok(/\?details=baukosten\.[\w]+&reiter=Planung$/.test(url), 'öffnet die rechte S
 await a.getByRole('button', { name: 'Wieder rechts andocken' }).first().click();
 const f = await a.context().newPage(); f.on('pageerror', (e) => fehler.push('Fenster: ' + e.message));
 await f.goto('http://localhost:8000' + url); await f.locator('.details-allein').waitFor({ timeout: 10000 });
-ok(await f.locator('.details-allein').getByRole('tab', { name: 'Planung', selected: true }).count() === 1 && await f.getByRole('toolbar', { name: 'Menüleiste' }).count() === 0
-  && await f.locator('.platz-mitte').count() === 0 && await f.locator('.heftzwecke').count() === 0, 'eigenes Fenster: nur die Details, Reiter Planung, keine Menüleiste, keine Heftzwecke');
+ok(await f.locator('.details-allein').getByRole('tab', { name: 'Planung', selected: true }).count() === 1 // seit 07.12.2026 mit Menüleiste nur für Zurück/Wieder (Rückgängig im eigenen Fenster)
+  && await f.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button').count() <= 3 && await f.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Zurück' }).count() === 1
+  && await f.locator('.platz-mitte').count() === 0 && await f.locator('.heftzwecke').count() === 0, 'eigenes Fenster: nur die Details, Reiter Planung, Menüleiste nur Zurück/Wieder, keine Heftzwecke');
 ok(/Details/.test(await f.title()), 'Titel: ' + await f.title());
 await f.screenshot({ path: '/tmp/pruef/details-fenster.png' });
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));

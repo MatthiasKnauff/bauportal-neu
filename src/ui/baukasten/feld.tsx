@@ -1,6 +1,6 @@
 // Baustein „Feld“: ein Eingabefeld, erzeugt aus der Feldbeschreibung im Datenmodell.
 import { Schlagworte, vorkommen } from './schlagworte';
-import { For, Match, Show, Switch, createMemo, createSignal, createUniqueId } from 'solid-js';
+import { For, Match, Show, Switch, createMemo, createSignal, createUniqueId, type JSX } from 'solid-js';
 import type { Feld, Wert, Werte } from '../../kern/modell';
 import { HERKUNFT } from '../../kern/befehl';
 import { feldtext } from '../../kern/druck';
@@ -116,6 +116,8 @@ export function FeldEingabe(p: {
   erbe?: { wert: Wert; von?: string; hoch?: () => void; hochTitel?: string };
   /** Stellschraube: eigenes Kontextmenü am langen Text (z. B. Bietertextergänzung im Langtext einer Position) */
   kontext?: (e: MouseEvent, el: HTMLTextAreaElement) => void;
+  /** Stellschraube: Blase direkt unter der Eingabe, über dem Folgenden – schiebt nichts (z. B. „Schon vorhanden“ beim Anlegen) */
+  blase?: JSX.Element;
 }) {
   const id = createUniqueId();
   const eigen = () => p.wert !== null && p.wert !== undefined && p.wert !== '';
@@ -233,6 +235,7 @@ export function FeldEingabe(p: {
         </Match>
       </Switch>
       <Show when={p.fehler}><div class="feld-fehler">{p.fehler}</div></Show>
+      <Show when={p.blase}><div class="feld-blase" role="status">{p.blase}</div></Show>
     </div>
   );
 }

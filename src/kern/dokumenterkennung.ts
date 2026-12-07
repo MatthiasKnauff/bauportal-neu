@@ -48,7 +48,8 @@ export function dokumentErkennen(roh: string, q: Erkennungsquellen): Erkennung {
   // Nummer: „Rechnungsnummer: 4711“, „Rechnung Nr. R-26/12“, sonst „Nr. …“
   const nw = art?.nummerWort;
   const nummer = (nw ? new RegExp(`${nw}s?[- ]?(?:nummer|nr\\.?)\\s*[:.]?\\s*([A-Za-z0-9][\\w\\-/.]{0,24})`, 'i').exec(text) : null)
-    ?? /\b(?:nummer|nr\.?)\s*[:.]?\s*([A-Za-z0-9][\w\-/.]{0,24}\d[\w\-/]*)/i.exec(text);
+    // … aber keine Telefon-, Fax-, Steuer-, Konto-, Register- oder LV-Nummer („Telefon-Nr. 0173/…“ ist keine Angebotsnummer)
+    ?? /\b(?<!(?:telefon|tel|telefax|fax|mobil|handy|steuer|ust|ust-id|ustid|kunden|konto|kto|iban|blz|hrb|hra|register|lv|lv-|leistungsverzeichnis|haus|tür)[\s.\-]*)(?:nummer|nr\.?)\s*[:.]?\s*([A-Za-z0-9][\w\-/.]{0,24}\d[\w\-/]*)/i.exec(text);
   // Datum: nach „…datum“ oder „Datum“, sonst das erste im Text
   const datum = /datum\s*[:.]?\s*(\d{1,2}\.\d{1,2}\.\d{2,4})/i.exec(text)?.[1] ?? /\b(\d{1,2}\.\d{1,2}\.\d{4})\b/.exec(text)?.[1] ?? '';
   // Betrag netto: der größte Betrag hinter „netto“ (Summe, Gesamtbetrag, Leistungsstand)

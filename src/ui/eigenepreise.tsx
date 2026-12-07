@@ -4,7 +4,7 @@
 import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { eigenerMedian, erfahrungspreise, JAHRE, median } from '../module/kataloge/erfahrung';
-import { karteOeffnen } from './kartendialog';
+import { karteOeffnen } from './unterbau/kartendialog';
 import { umrechnungFuer } from './umrechnung';
 import { umrechnen } from '../module/kataloge/umrechnung';
 import { NeuFenster } from './baukasten/detailkarte';

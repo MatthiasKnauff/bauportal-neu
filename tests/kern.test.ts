@@ -1593,6 +1593,9 @@ test('Dokument erkennen: Art nach Merkmalen, Projekt, Firma (nicht das eigene B�
   assert.deepEqual([sr.art, sr.nummer, sr.datum, sr.projekt], ['schlussrechnung', '88', '2026-12-01', 'p1']);
   const an = dokumentErkennen('Kunz Malerei\nAngebot Nr. 2026-311 vom 03.11.2026\nBindefrist 4 Wochen\nAngebotssumme netto 8.000,00', q);
   assert.deepEqual([an.art, an.firma, an.nummer, an.betrag], ['angebot', 'k3', '2026-311', 8000]);
+  // Telefon- und LV-Nummern sind keine Angebotsnummer (Göntgen, 07.12.2026: „Nr. 0173-5859887“ im Dateinamen)
+  const tel = dokumentErkennen('Kunz Malerei\nAngebot\nUnserZeichen TG\nTelefon-Nr. 0173/5859887\nLV-Nr. AT26001-07-0011\nAngebotssumme netto 8.000,00', q);
+  assert.equal(tel.nummer, '');
   assert.equal(dokumentErkennen('Hallo Welt', q).art, null);
   assert.equal(dokumentErkennen('Vertragserfüllungsbürgschaft der Sparkasse', q).art, 'buergschaft');
 });

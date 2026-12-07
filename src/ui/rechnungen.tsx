@@ -235,8 +235,11 @@ function SchrittFenster(): JSX.Element {
   const mitte = (): Mitte => ({ alle: () => [], zeilen: () => [], fest: () => ({}), gewaehlt: () => String(r()?.werte.lv ?? ''), onWahl: () => {}, onOeffnen: () => {}, setReihe: () => {}, setKnoepfe, setNeu: () => {} });
   createEffect(() => { if (schritt() && !r()) setSchritt(null); });
   return (
-    <Show when={r()}>{(z) => {
-      createEffect(() => setRechnungWahl(z().id));
+    // am Schlüssel der Rechnung (nicht an ihrem Wert): „Fertig“ wählt sie ab, während Teile des Fensters im selben Durchgang noch lesen –
+    // aus dem Datenbestand gelesen ist das harmlos, ein Zugriff über das Show-Argument wäre ein „Stale read“
+    <Show when={r()?.id} keyed>{(id) => {
+      const z = () => sicht.rechnung![id]!;
+      createEffect(() => setRechnungWahl(id));
       const lv = () => sicht.lv?.[String(z().werte.lv ?? '')];
       return (
         <Dialog titel={`Rechnung prüfen · ${name(z().werte.firma)} · ${rechnungTitel(z(), rechnungenVon(String(z().werte.lv ?? '')))}${z().werte.nummer ? ` Nr. ${String(z().werte.nummer)}` : ''}`} gross onAbbrechen={() => setSchritt(null)}

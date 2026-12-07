@@ -1,7 +1,7 @@
 // Eine Detailkarte als Fenster über der Ansicht (wie bisher „Projektdaten …“ und „Ausschreibungsdaten …“): man bleibt, wo man ist.
 // Hier nur der Auftrag; gezeigt wird das Fenster in ansichten.tsx (dort sitzen die Stellschrauben der Karten).
 import { createSignal } from 'solid-js';
-import { sicht } from './unterbau/abgleich';
+import { sicht } from './abgleich';
 
 export interface KartenAuftrag { objekt: string; id: string; titel: string; ohneOben?: boolean; nurGruppen?: string[] /* nur diese Abschnitte der Karte (z. B. die Ausschreibungsdaten des Projekts) */
   /** Stellschraube: ‹ › blättert durch diese Einträge (z. B. die Positionen eines LV, wie bisher „Eigenschaften“ ↑ ↓); titelVon: Titel je Eintrag */
@@ -18,7 +18,7 @@ export interface KartenAuftrag { objekt: string; id: string; titel: string; ohne
   /** schwebend wie bisher bei den Leistungsinformationen: unten Rückgängig · Abbrechen · OK (Abbrechen nimmt mit Rückfrage zurück, was im Fenster geändert wurde) */
   okAbbrechen?: boolean;
   /** wie bisher (Projektdaten, Ausschreibungsdaten): eine Seite mit einklappbaren Abschnitten – siehe Detailkarte „abschnitte“ */
-  abschnitte?: { schluessel: string; oben?: { titel: string; felder: string[]; kurz?: (z: import('../kern/befehl').Zeile) => string } };
+  abschnitte?: { schluessel: string; oben?: { titel: string; felder: string[]; kurz?: (z: import('../../kern/befehl').Zeile) => string } };
   /** neben dem Titel, still (z. B. das Projekt oder das LV) */
   unter?: string;
   /** nur diese Felder (wie bisher: ein Wert in der Druckvorschau angeklickt – nur dieses Feld, gespeichert, wo es herkommt) */

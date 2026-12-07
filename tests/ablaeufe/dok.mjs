@@ -80,5 +80,17 @@ ok(/mit Skizze\)\.pdf$/.test(lad.suggestedFilename()), 'PDF mit Skizze: ' + lad.
 const pf = await lad.path(); const inhalt = readFileSync(pf);
 ok(inhalt.subarray(0, 5).toString() === '%PDF-' && inhalt.length > readFileSync('/tmp/pruef/scan-rechnung.pdf').length, 'gültiges PDF, größer als das Original');
 await an.getByRole('button', { name: 'Schließen' }).click();
+// Angebot ohne passendes LV: „＋ Neues LV aus diesem Angebot“ öffnet „Angebot einlesen“ mit genau dieser Datei (Wunsch 07.12.2026)
+await a.getByRole('tab', { name: 'Angebote & Preisspiegel' }).click(); await a.waitForTimeout(300);
+await ziehen('/tmp/pruef/scan-rechnung.pdf', 'Angebot_Neu.pdf');
+const d3 = a.locator('.fenster').filter({ hasText: 'Ablegen – Angebot_Neu.pdf' }); await d3.locator('.dok-felder').waitFor({ timeout: 120000 });
+await d3.locator('.dok-feld', { hasText: 'Art' }).locator('.auswahlliste-knopf').click(); await a.getByRole('option', { name: 'Angebot', exact: true }).click();
+await d3.locator('.feld', { hasText: 'Leistungsverzeichnis' }).locator('.auswahlliste-knopf').click(); await a.getByRole('option', { name: '＋ Neues LV aus diesem Angebot' }).click();
+const ein = a.getByRole('dialog', { name: 'Angebot einlesen' }); await ein.waitFor();
+await ein.getByText('Angebot_Neu.pdf').waitFor({ timeout: 120000 });
+ok(await ein.getByText('Angebot_Neu.pdf').count() === 1, '„Neues LV aus diesem Angebot“: Angebot einlesen mit der Datei');
+await ein.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300);
+ok(await d3.count() === 1, 'die Ablage bleibt offen');
+await d3.getByRole('button', { name: 'Abbrechen' }).click();
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

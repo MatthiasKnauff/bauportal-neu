@@ -17,7 +17,8 @@ import { modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { lvName } from './avadaten';
 
-interface Auftrag { projekt: string; lv: string | null; bieter: string | null; onFertig?: (lv: string) => void }
+/** datei: gleich diese lesen (z. B. aus „Ablegen“ – „Neues LV aus diesem Angebot“) */
+interface Auftrag { projekt: string; lv: string | null; bieter: string | null; onFertig?: (lv: string) => void; datei?: File }
 const [offen, setOffen] = createSignal<Auftrag | null>(null);
 /** Öffnet das Einlesen – lv: das gewählte LV (sonst ein neues), bieter: die Firma, deren Spalte gerade gewählt ist. */
 export const angebotEinlesenOeffnen = (a: Auftrag) => setOffen(a);
@@ -43,7 +44,9 @@ function Fenster(p: { a: Auftrag; onZu: () => void }): JSX.Element {
 
   const lesen = (t: string[][], d: string) => { setTabelle(t); setDatei(d); if (!name()) setName(d.replace(/\.[^.]+$/, '')); };
   const excel = () => tabelleWaehlen((d, z) => lesen(z, d));
-  const dokument = () => dateiWaehlen(DOKUMENTE, async (f) => { setLiest(true); try { const g = await vorschlagAus(f); if (g) lesen(alsTabelle(g.vorschlag, { mengen: true, preise: true }), f.name); } finally { setLiest(false); } });
+  const ausDokument = async (f: File) => { setLiest(true); try { const g = await vorschlagAus(f); if (g) lesen(alsTabelle(g.vorschlag, { mengen: true, preise: true }), f.name); } finally { setLiest(false); } };
+  const dokument = () => dateiWaehlen(DOKUMENTE, ausDokument);
+  if (p.a.datei) void ausDokument(p.a.datei);
 
   const fehlt = (): string => {
     if (!tabelle()) return 'Bitte erst die Datei wählen.';

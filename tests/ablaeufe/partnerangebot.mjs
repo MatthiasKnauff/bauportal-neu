@@ -86,9 +86,28 @@ ok(/m=zu/.test(nochmal.headers().location ?? ''), 'nach „Fertig“ nimmt die S
 // unterschriebene Seite: kommt als Datei in den Projektordner und als To-do
 const pdf = (await import('node:fs')).readFileSync(new URL('../daten/anlage_i_2.pdf', import.meta.url));
 await g.goto(`${B}/partner/${s}`);
-await g.setInputFiles('#pa-u', { name: 'Unterschrift.pdf', mimeType: 'application/pdf', buffer: pdf }); await g.getByRole('button', { name: 'Schicken' }).click();
+ok(await g.locator('.angebot .block').count() >= 4 && (await g.locator('.angebot').boundingBox()).x > 40, 'Seite: Blöcke, mittig statt am linken Rand');
+await g.getByText('Oder die unterschriebene Seite der Quittung schicken').click();
+await g.setInputFiles('input[aria-label="Unterschriebene Seite hierher ziehen"]', { name: 'Unterschrift.pdf', mimeType: 'application/pdf', buffer: pdf });
+await g.locator('form', { has: g.locator('input[aria-label="Unterschriebene Seite hierher ziehen"]') }).getByRole('button', { name: 'Schicken' }).click();
 ok(/unterschriebene Seite ist beim Büro angekommen/.test(await text()), 'unterschriebene Seite angekommen');
 ok((await S()).aufgabe.some((x) => /Unterschriebene Seite/.test(String(x.werte.titel ?? ''))), 'Bauportal: To-do mit der unterschriebenen Seite');
+// Unterlagen per Drag & Drop-Fläche, mehrere auf einmal: ein To-do für alle
+const bild = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+await g.setInputFiles('input[aria-label="Dateien hierher ziehen"]', [{ name: 'Datenblatt.pdf', mimeType: 'application/pdf', buffer: pdf }, { name: 'Foto.png', mimeType: 'image/png', buffer: bild }]);
+ok(/Datenblatt\.pdf, Foto\.png/.test(await g.locator('.ablage', { has: g.locator('input[aria-label="Dateien hierher ziehen"]') }).innerText()), 'Ablagefläche nennt die gewählten Dateien');
+await g.locator('form', { has: g.locator('input[aria-label="Dateien hierher ziehen"]') }).getByRole('button', { name: 'Schicken' }).click();
+ok(/Unterlagen sind beim Büro angekommen/.test(await text()), 'Unterlagen angekommen');
+const ul = (await S()).aufgabe.filter((x) => /^Unterlagen zum Online-Angebot/.test(String(x.werte.titel ?? '')));
+ok(ul.length === 1 && /Datenblatt/.test(String(ul[0].werte.notiz)) && /Foto/.test(String(ul[0].werte.notiz)), `Bauportal: ein To-do für beide Unterlagen (${ul.length})`);
+// Unterschrift zeichnen (auf der Seite; am Handy dieselbe Seite über den QR-Code)
+ok(await g.locator('.handyqr svg').count() === 1, 'QR-Code zum Unterschreiben am Handy');
+await g.locator('canvas.zeichnen').first().scrollIntoViewIfNeeded(); const cv = await g.locator('canvas.zeichnen').first().boundingBox();
+await g.mouse.move(cv.x + 20, cv.y + 40); await g.mouse.down(); await g.mouse.move(cv.x + 120, cv.y + 90, { steps: 8 }); await g.mouse.move(cv.x + 200, cv.y + 50, { steps: 8 }); await g.mouse.up();
+await g.locator('.zeichnen-form').getByLabel('Name der unterschreibenden Person').fill('Erika Muster');
+await g.locator('.zeichnen-form').getByRole('button', { name: 'Unterschrift schicken' }).click();
+{ const t = await text(); ok(/Ihre Unterschrift ist beim Büro angekommen/.test(t), 'gezeichnete Unterschrift angekommen – ' + t.replace(/\s+/g, ' ').slice(0, 160)); }
+ok((await S()).aufgabe.some((x) => /gezeichnet von Erika Muster/.test(String(x.werte.titel ?? ''))), 'Bauportal: To-do mit der gezeichneten Unterschrift');
 
 // Quittung als PDF
 const q = await g.request.get(`${B}/partner/${s}/quittung`);

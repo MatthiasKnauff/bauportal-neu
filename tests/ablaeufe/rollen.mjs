@@ -12,7 +12,7 @@ await m.locator('.projektwahl-knopf').click(); await m.getByRole('option', { nam
 const app = async (n) => { await m.locator('.handyleiste button', { hasText: 'Start' }).click(); await m.locator('.kachel').filter({ has: m.locator('strong', { hasText: new RegExp('^' + n + '$') }) }).click(); await m.waitForTimeout(800); };
 const kaesten = () => m.evaluate(() => [...document.querySelectorAll('*')].filter((e) => { const s = getComputedStyle(e); return /(auto|scroll)/.test(s.overflowY) && e.scrollHeight > e.clientHeight + 4 && e.clientHeight > 100; }).map((e) => `${e.tagName.toLowerCase()}.${[...e.classList].join('.')} (${e.clientHeight}/${e.scrollHeight})`));
 const seite = () => m.evaluate(() => document.scrollingElement.scrollHeight > innerHeight + 4);
-for (const n of (process.argv[2] ?? 'Bautagebuch,Bauzeitenplan,Adressen,Ausschreibung,Pläne und Dateien').split(',')) {
+for (const n of (process.argv[2] ?? 'Bautagebuch,Bauzeitenplan,Adressen,Ausschreibung & Abrechnung,Pläne und Dateien').split(',')) {
   await app(n);
   const k = await kaesten();
   ok(!k.length, `${n}: ${await seite() ? 'Seite rollt' : 'Seite rollt nicht'}${k.length ? ' · rollende Kästen: ' + k.join(', ') : ''}`);

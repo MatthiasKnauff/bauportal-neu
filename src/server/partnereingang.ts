@@ -16,7 +16,7 @@ import { dateiLesen } from './ablage';
 import { endungVon as endung } from '../kern/ablageordner';
 
 export type Eingang =
-  | { art: 'datei'; freigabe: string; name: string; text: string }
+  | { art: 'datei'; freigabe: string; name: string; text: string; sammeln?: boolean }   // sammeln: Unterlagen – ein offenes To-do je Link, weitere Dateien kommen dazu
   | { art: 'geoeffnet'; freigabe: string; zeit: string }
   | { art: 'angebot'; freigabe: string; daten: Record<string, unknown> }
   | { art: 'verlaengerung'; freigabe: string }
@@ -73,7 +73,11 @@ async function verarbeiten(db: Db, register: Modulregister, umgebung: string, e:
       const vorschau = MIT_VORSCHAU.has(art) ? Buffer.from((await dateiLesen(e.name, datei)).vorschau, 'base64') : Buffer.alloc(0);
       const r = await dokumentAblegen(db, register, umgebung, SYSTEM, { id: randomUUID(), projekt: String(freigabe.projekt), art: 'Partnerportal', name: e.name,
         unterordner: `Partnerportal/${String(freigabe.name)}`, daten: datei, vorschau, bezugObjekt: 'freigabe', bezug: String(freigabe.id), grenze: DATEI_GRENZE });
-      await todo(`${e.text} von ${freigabe.name}: ${r.name}`, `${e.text}\n\nDatei: ${r.name}`);
+      // Unterlagen (mehrere auf einmal): nicht je Datei ein To-do (nie zu viele Meldungen) – das offene To-do dieses Links bekommt die Datei dazu
+      const offen = e.sammeln ? (await db.query("select id, notiz from o_aufgabe where partner = $1 and not erledigt and not geloescht and titel = $2 limit 1",
+        [String(freigabe.id), `${e.text} von ${freigabe.name}`])).rows[0] : null;
+      if (offen) await befehl('aufgabe', 'aendern', String(offen.id), { notiz: `${String(offen.notiz ?? '')}\nDatei: ${r.name}` });
+      else await todo(e.sammeln ? `${e.text} von ${freigabe.name}` : `${e.text} von ${freigabe.name}: ${r.name}`, `${e.text}\n\nDatei: ${r.name}`);
       return true;
     }
     case 'geoeffnet': await befehl('freigabe', 'aendern', String(freigabe.id), { geoeffnet: e.zeit }); return true;

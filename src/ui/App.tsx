@@ -47,6 +47,7 @@ import { Uebernahmefenster } from './uebernahme';
 import { Aufraeumen } from './aufraeumen';
 import { TabelleEinlesen } from './baukasten/tabelleeinlesen';
 import { KontaktVomBildschirm, setEinfuegenAn } from './bildschirmkontakt';
+import { AngebotEinlesenFenster } from './angeboteinlesen';
 import { sobaldDa } from './unterbau/sobald';
 import { KatalogAusProjekten } from './katalogausprojekten';
 import { RechnungEinlesen } from './rechnungeinlesen';
@@ -121,6 +122,7 @@ export function App() {
       <Aufraeumen />
       <TabelleEinlesen />
       <KontaktVomBildschirm />
+      <AngebotEinlesenFenster />
       <KatalogAusProjekten />
       <RechnungEinlesen />
       <ExcelVorschau />

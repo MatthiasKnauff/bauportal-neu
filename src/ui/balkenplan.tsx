@@ -14,7 +14,7 @@ import { Ebenen, astKlappen, Klappe, Ordner } from './baukasten/baum';
 import { Spaltenfeld } from './baukasten/spaltenfeld';
 import { For, Show, createEffect, createMemo, createResource, createSelector, createSignal, on, onCleanup, onMount, untrack } from 'solid-js';
 import { unwrap } from 'solid-js/store';
-import { karteImFenster, setKarteImFenster } from './kartendialog';
+import { karteImFenster, setKarteImFenster } from './unterbau/kartendialog';
 import type { Vorlage as KernVorlage, Zeile } from '../kern/befehl';
 import type { Wert } from '../kern/modell';
 import { BUNDESLAENDER, MONATE_KURZ as MONATE, datumLesen, isoAus, kurz, tagAus, tagname, wochentag } from '../module/bauzeitenplan/kalender';

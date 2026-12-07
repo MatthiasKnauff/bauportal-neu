@@ -3,6 +3,7 @@
 // ein Dialog zeigt alles zum Prüfen → „Ablegen“ legt das Original in den Projektordner und den Eintrag an (Rechnung, Angebot …).
 // Vorbelegt ist die Art der Seite, auf der man steht; erkennt der Text ausdrücklich etwas anderes (eine Rechnung, ein anderes
 // Projekt), steht das Erkannte drin und das Feld blinkt rot. Was es gibt, sagen die Beipackzettel (dokumentarten).
+import { angebotEinlesenOeffnen } from './angeboteinlesen';
 import { groesse } from './ordnerfenster';
 import { dateiZeigen } from './baukasten/ansehen';
 import { dateiZiel } from '../kern/skizze';
@@ -38,6 +39,7 @@ export interface Woher {
   /** Ordner, der vorgeschlagen wird – „hier“, wo hingezogen wurde (z. B. der Ordner eines Plans) */
   ordner?: string;
 }
+const NEUES_LV = 'neues-lv-aus-angebot';
 interface Offen { datei: File; woher: Woher; stand: () => { gelesen?: Gelesen; fehler?: string; summe?: string }; setStand: (s: { gelesen?: Gelesen; fehler?: string; summe?: string }) => void }
 const ENDUNGEN = /\.(pdf|jpe?g|png|webp|tiff?)$/i;
 
@@ -236,7 +238,10 @@ function Ablegen(p: { o: Offen; arten: Art[]; rollen: Ablagerolle[]; vor: Art; r
                 onWert={(w) => { setProjekt(w); setRot(new Set([...rot()].filter((x) => x !== 'projekt'))); setWerte({ ...werte(), lv: null }); }} /></div>)}
               <Show when={a().felder?.firma || muster().includes('{firma}')}><div class="feld"><label>{feld('firma')?.titel ?? 'Firma'}</label><Auswahlliste titel="Firma" wert={(werte().firma as string) ?? ''} optionen={[{ wert: '', titel: '– keine –' }, ...kontakte().map((k) => ({ wert: k.id, titel: String(k.werte.name ?? '') }))]}
                 onWert={(w) => { setze('firma', w || null); if (!werte().lv) setWerte({ ...werte(), lv: lvVorschlag(w || null) }); }} /></div></Show>
-              <Show when={a().felder?.lv || /\{(lv|gewerk)\}/.test(muster())}><div class="feld"><label>Leistungsverzeichnis</label><Auswahlliste titel="Leistungsverzeichnis" wert={(werte().lv as string) ?? ''} optionen={[{ wert: '', titel: '– keins –' }, ...lvs().map((l) => ({ wert: l.id, titel: lvName(l) }))]} onWert={(w) => setze('lv', w || null)} /></div></Show>
+              <Show when={a().felder?.lv || /\{(lv|gewerk)\}/.test(muster())}><div class="feld"><label>Leistungsverzeichnis</label><Auswahlliste titel="Leistungsverzeichnis" wert={(werte().lv as string) ?? ''} optionen={[{ wert: '', titel: '– keins –' }, ...lvs().map((l) => ({ wert: l.id, titel: lvName(l) })),
+                  // Angebot ohne passendes LV (Wunsch 07.12.2026): die Kette „Angebot einlesen“ legt LV und Angebot aus dieser Datei an, danach ist das LV hier gewählt
+                  ...(art() === 'angebot' && projekt() && darf('lv', 'schreiben') ? [{ wert: NEUES_LV, titel: '＋ Neues LV aus diesem Angebot' }] : [])]}
+                  onWert={(w) => { if (w === NEUES_LV) { angebotEinlesenOeffnen({ projekt: String(projekt()), lv: null, bieter: (werte().firma as string) || null, datei: p.o.datei, onFertig: (lv) => setze('lv', lv) }); return; } setze('lv', w || null); }} /></div></Show>
               <For each={(['nummer', 'datum', 'betrag'] as const).filter((k) => feld(k))}>{(k) => (
                 <FeldEingabe feld={feld(k)!} wert={werte()[k] ?? null} onWert={(w) => setze(k, w)} herkunft={vonHand().has(k) || werte()[k] == null ? undefined : 'dokument'} zusammenhang={zusammenhang()} />
               )}</For>

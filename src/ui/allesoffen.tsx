@@ -22,7 +22,7 @@ import { planDerVersion, planVersionen } from './plandaten';
 import { appOeffnen, springeZu } from './sprung';
 import { nachzureichen } from './bauantrag';
 import { inEigenemFenster, Detailkarte } from './baukasten/detailkarte';
-import { karteOeffnen } from './kartendialog';
+import { karteOeffnen } from './unterbau/kartendialog';
 import { neueTodoOeffnen } from './neuetodo';
 import { Griff } from './baukasten/rahmen';
 import { zeigeMenueUnter } from './baukasten/kontextmenue';

@@ -15,11 +15,14 @@ import { modell, ruf } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { bildschirmAufnehmen } from './unterbau/bildschirm';
 import { ziehenAmFenster } from './unterbau/ziehen';
+import { kiAnbindungen } from './baukasten/ki';
 
 type Rahmen = { x: number; y: number; b: number; h: number };
 const [bild, setBild] = createSignal<HTMLCanvasElement | null>(null);
 const [vorschlag, setVorschlag] = createSignal<KontaktVorschlag | null>(null);
 const [liest, setLiest] = createSignal(false);
+/** der gelesene Text – für „Mit der KI im Büro lesen“ */
+const [roh, setRoh] = createSignal('');
 /** Einfügen eines Bilds startet die Erkennung – nur in Adressen und mit Recht zum Anlegen (setzt das Portal). */
 export const [einfuegenAn, setEinfuegenAn] = createSignal(false);
 const WINDOWS = /Windows/i.test(navigator.userAgent);
@@ -34,12 +37,22 @@ async function lesen(c: HTMLCanvasElement, rahmen: Rahmen | null): Promise<void>
   try {
     const inhalt = aus.toDataURL('image/png').split(',')[1]!;
     const t = await ruf<{ seiten: string[] }>('/api/dokument/lesen', { name: 'Bildschirmausschnitt.png', inhalt });
-    const v = kontaktAusText(t.seiten.join('\n'));
-    if (!v.name && !v.email && !v.plz && !v.telefon) { hinweis('Im Ausschnitt habe ich keine Anschrift erkannt – Rahmen enger um die Anschrift ziehen.', { art: 'fehler' }); return; }
-    setVorschlag(v);
+    if (!ausText(t.seiten.join('\n'))) hinweis('Im Ausschnitt habe ich keine Anschrift erkannt – Rahmen enger um die Anschrift ziehen.', { art: 'fehler' });
   } catch (e) { fehlerMelden(e); } finally { setLiest(false); }
 }
 
+/** Aus Text (gelesen oder kopiert) den Vorschlag machen – false, wenn darin keine Anschrift steckt. */
+function ausText(text: string): boolean {
+  const v = kontaktAusText(text);
+  if (!v.name && !v.email && !v.plz && !v.telefon) return false;
+  setRoh(text); setVorschlag(v); return true;
+}
+/** Adressen → „Aus kopiertem Text“ (Wunsch 07.12.2026): Mail-Signatur, Impressum … mit Strg+C kopiert – ohne Bild, ohne Texterkennung. */
+export async function kontaktAusKopiertemText(): Promise<void> {
+  let t = '';
+  try { t = await navigator.clipboard.readText(); } catch { hinweis('Der Browser gibt die Zwischenablage nicht heraus – in Adressen einfach Strg+V drücken.', { art: 'fehler' }); return; }
+  if (!ausText(t)) hinweis('Im kopierten Text habe ich keine Anschrift erkannt.', { art: 'fehler' });
+}
 /** Ein ausgeschnittenes Bild (Zwischenablage, Einfügen): es ist schon der Ausschnitt – gleich lesen, das Bild bleibt für „Anderer Ausschnitt“. */
 export async function kontaktAusBild(b: Blob): Promise<void> {
   const i = await createImageBitmap(b), c = document.createElement('canvas'); c.width = i.width; c.height = i.height;
@@ -78,7 +91,22 @@ export async function kontaktVomBildschirm(): Promise<void> {
 /** Das Fenster dazu – einmal im Portal eingehängt (App.tsx). */
 export function KontaktVomBildschirm(): JSX.Element {
   const [rahmen, setRahmen] = createSignal<Rahmen | null>(null);
-  const zu = () => { setBild(null); setRahmen(null); setVorschlag(null); };
+  const zu = () => { setBild(null); setRahmen(null); setVorschlag(null); setRoh(''); };
+  // KI im Büro (Ollama): liest den Text noch einmal – nur als Vorschlag, die Vorschau baut sich damit neu auf
+  const buero = () => kiAnbindungen().find((z) => z.werte.art === 'ollama');
+  const [kiLaeuft, setKiLaeuft] = createSignal(false);
+  const mitKi = async () => {
+    const a = buero(); if (!a || !roh().trim()) return;
+    setKiLaeuft(true);
+    try {
+      const r = await ruf<{ vorschlag: string }>('/api/ki/text', { anbindung: a.id, aufgabe: 'kontakt_lesen', text: roh().slice(0, 4000) });
+      const j = JSON.parse(r.vorschlag.replace(/^```(json)?|```$/g, '')) as Partial<Record<keyof KontaktVorschlag, unknown>>;
+      const v = Object.fromEntries(Object.keys(vorschlag()!).map((k) => [k, String(j[k as keyof KontaktVorschlag] ?? '').trim()])) as unknown as KontaktVorschlag;
+      if (v.art !== 'firma' && v.art !== 'bauherr') v.art = 'firma';
+      setVorschlag(v); hinweis('Die KI im Büro hat die Anschrift gelesen – bitte prüfen.');
+    } catch (e) { hinweis(e instanceof SyntaxError ? 'Die Antwort der KI ließ sich nicht lesen.' : (e as Error).message, { art: 'fehler' }); }
+    finally { setKiLaeuft(false); }
+  };
   // Rahmen ziehen wie beim Bildschirmfoto – in Bildpunkten des aufgenommenen Bilds
   const ziehen = (e: PointerEvent, el: HTMLElement) => {
     if (e.button !== 0) return; e.preventDefault();
@@ -86,32 +114,37 @@ export function KontaktVomBildschirm(): JSX.Element {
     const p = (x: PointerEvent) => ({ x: Math.max(0, Math.min(c.width, (x.clientX - r.left) * f)), y: Math.max(0, Math.min(c.height, (x.clientY - r.top) * f)) });
     const a = p(e);
     const bewegt = (x: PointerEvent) => { const b = p(x); setRahmen({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), b: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) }); };
-    ziehenAmFenster(bewegt);
+    // beim Loslassen gleich lesen (Wunsch 07.12.2026) – kein zweiter Klick
+    ziehenAmFenster(bewegt, () => { const r = rahmen(); if (r && r.b > 20 && r.h > 10) void lesen(c, r); });
   };
   // ein Bild in Adressen einfügen (Strg+V) – außer in einem Eingabefeld
   const einfuegen = (e: ClipboardEvent) => {
     if (!einfuegenAn() || bild() || (e.target as HTMLElement | null)?.closest?.('input, textarea, [contenteditable]')) return;
     const f = [...(e.clipboardData?.items ?? [])].find((x) => x.type.startsWith('image/'))?.getAsFile();
-    if (f) { e.preventDefault(); void kontaktAusBild(f); }
+    if (f) { e.preventDefault(); void kontaktAusBild(f); return; }
+    // kopierter Text (Signatur, Impressum): gleich in die Vorschau, wenn eine Anschrift darin steckt
+    const t = e.clipboardData?.getData('text/plain') ?? '';
+    if (t.trim() && ausText(t)) e.preventDefault();
   };
   addEventListener('paste', einfuegen); onCleanup(() => removeEventListener('paste', einfuegen));
   return (
-    <Show when={bild()}>{(c) => (
-      <Show when={vorschlag()} fallback={
-        <Dialog titel="Kontakt vom Bildschirm" unter="Rahmen um die Anschrift ziehen" gross onAbbrechen={zu} knoepfe={<>
+    <Show when={vorschlag()} keyed fallback={<Show when={bild()}>{(c) => (
+        <Dialog titel="Kontakt vom Bildschirm" unter="Rahmen um die Anschrift ziehen – gelesen wird beim Loslassen" gross onAbbrechen={zu} knoepfe={<>
           <button type="button" class="knopf" data-abbrechen onClick={zu}>Abbrechen</button>
           <button type="button" class="knopf haupt" disabled={liest()} onClick={() => void lesen(c(), rahmen())}>{liest() ? 'Wird gelesen …' : rahmen() ? 'Ausschnitt lesen' : 'Alles lesen'}</button></>}>
           <div class="bk-bild" onPointerDown={(e) => ziehen(e, e.currentTarget)}>
             <img src={c().toDataURL('image/png')} alt="Aufgenommener Bildschirm" draggable={false} />
             <Show when={rahmen()}>{(r) => <div class="bk-rahmen" style={{ left: `${(r().x / c().width) * 100}%`, top: `${(r().y / c().height) * 100}%`, width: `${(r().b / c().width) * 100}%`, height: `${(r().h / c().height) * 100}%` }} />}</Show>
           </div>
-        </Dialog>}>
-        {(v) => (
-          // die Vorschau ist das übliche Anlegen-Fenster, vorbelegt mit dem Erkannten – mit dem Hinweis auf ähnliche vorhandene Kontakte
-          <NeuFenster modell={modell('kontakt')} start={Object.fromEntries(Object.entries(v()).map(([k, w]) => [k, String(w).trim()]).filter(([, w]) => w)) as Werte}
-            unter="Erkannt aus dem Bildschirm – bitte prüfen" knopf={<button type="button" class="knopf" onClick={() => setVorschlag(null)}>Anderer Ausschnitt</button>}
-            onZu={(id, neu) => { const name = v().name; zu(); if (!id) return; springeZu('kontakt', id, { modul: 'adressen' }); if (neu !== false) hinweis(`„${name}“ angelegt – rückgängig mit Strg+Z.`); }} />)}
-      </Show>)}
+        </Dialog>)}</Show>}>
+      {(v) => (
+        // die Vorschau ist das übliche Anlegen-Fenster, vorbelegt mit dem Erkannten – mit dem Hinweis auf ähnliche vorhandene Kontakte
+        <NeuFenster modell={modell('kontakt')} start={Object.fromEntries(Object.entries(v).map(([k, w]) => [k, String(w).trim()]).filter(([, w]) => w)) as Werte}
+          unter={bild() ? 'Erkannt aus dem Bildschirm – bitte prüfen' : 'Erkannt aus dem kopierten Text – bitte prüfen'}
+          knopf={<>
+            <Show when={buero()}><button type="button" class="knopf" disabled={kiLaeuft()} title="Die KI im Büro liest den Text noch einmal – nichts verlässt das Büro" onClick={() => void mitKi()}>{kiLaeuft() ? 'KI liest …' : 'Mit der KI im Büro lesen'}</button></Show>
+            <Show when={bild()}><button type="button" class="knopf" onClick={() => { setVorschlag(null); setRahmen(null); }}>Anderer Ausschnitt</button></Show></>}
+          onZu={(id, neu) => { const name = v.name; zu(); if (!id) return; springeZu('kontakt', id, { modul: 'adressen' }); if (neu !== false) hinweis(`„${name}“ angelegt – rückgängig mit Strg+Z.`); }} />)}
     </Show>
   );
 }

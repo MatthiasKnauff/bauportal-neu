@@ -12,7 +12,7 @@ import { Ablehnung } from './protokoll';
 import type { Benutzer } from './anmeldung';
 
 /** Was die KI mit einem Text tun kann – die Anweisungen stehen hier, nicht in der Oberfläche. */
-export const AUFGABEN: Record<string, { titel: string; anweisung: string; json?: boolean; eigen?: boolean /* nur, wo ein Feld sie verlangt (Stellschraube „ki“) */ }> = {
+export const AUFGABEN: Record<string, { titel: string; anweisung: string; json?: boolean; eigen?: boolean /* nur, wo ein Feld sie verlangt (Stellschraube „ki“) */; nurBuero?: boolean /* nur die KI im Büro – ohne Namen nach außen wäre sie nutzlos */ }> = {
   ausformulieren: { titel: 'Stichworte ausformulieren', anweisung: 'Formuliere die Stichworte zu einem sachlichen, knappen Text in ganzen Sätzen aus, wie er in einem Bautagebuch oder Protokoll eines Architekturbüros steht. Erfinde nichts dazu: keine Mengen, Namen, Termine oder Bewertungen, die nicht in den Stichworten stehen.' },
   glaetten: { titel: 'Text glätten', anweisung: 'Glätte den Text sprachlich: klare, sachliche Sätze, gleiche Zeitform, keine Wiederholungen. Der Inhalt bleibt vollständig und unverändert; füge nichts hinzu.' },
   rechtschreibung: { titel: 'Rechtschreibung prüfen', anweisung: 'Korrigiere nur Rechtschreibung, Grammatik und Zeichensetzung. Wortwahl, Satzbau und Inhalt bleiben, wie sie sind.' },
@@ -27,6 +27,13 @@ Antworte nur mit JSON in genau dieser Form:
 {"wetter": "", "temperatur": null, "anwesend": [{"firma": "", "personen": null, "taetigkeit": ""}], "notizen": [""], "maengel": [{"text": "", "firma": "", "frist": ""}], "aufgaben": [{"text": "", "frist": ""}], "weisungen": [{"text": "", "firma": ""}]}
 wetter: eines von sonnig, bewoelkt, regen, schnee, frost, sturm oder leer. temperatur: Zahl in °C oder null. frist: Datum als JJJJ-MM-TT oder leer.
 Übernimm nur, was im Text steht – erfinde keine Firmen, Mengen, Fristen oder Mängel. Was in keinen Bereich passt, kommt zu notizen. Schreib die Einträge als kurze, sachliche Sätze.` },
+  // Adressen → „Vom Bildschirm“ / kopierter Text (Wunsch 07.12.2026): Anschrift in Felder – nur im Büro, Namen sind hier der Inhalt
+  kontakt_lesen: { titel: 'Anschrift lesen', json: true, nurBuero: true, anweisung: `Der Text ist ein Ausschnitt mit einer Anschrift (Impressum, Mail-Signatur, Briefkopf, Visitenkarte; Texterkennung, Fehler möglich).
+Antworte nur mit JSON in genau dieser Form:
+{"name": "", "art": "firma", "anrede": "", "ansprechpartner": "", "funktion": "", "strasse": "", "plz": "", "ort": "", "telefon": "", "mobil": "", "email": "", "web": ""}
+name: die Firma, das Amt oder – bei einer Privatperson – deren Name. art: "firma" oder bei einer Privatperson "bauherr". anrede: "Herr", "Frau" oder leer.
+ansprechpartner: Vor- und Nachname einer genannten Person der Firma, funktion: ihre Rolle (z. B. Geschäftsführer). telefon: Festnetz, mobil: Handynummer (015…, 016…, 017…); Faxnummern weglassen.
+Übernimm nur, was im Text steht – erfinde nichts. Fehlendes bleibt leer.` },
   // LV oder Angebot aus einer Datei, wenn die Erkennung ohne KI zu wenig findet (wie bisher „KI liest das Dokument“)
   lv_lesen: { titel: 'LV aus dem Dokument', json: true, anweisung: `Der Text ist ein Leistungsverzeichnis, ein Angebot oder eine Leistungsliste (deutsches Bauwesen), Zeile für Zeile aus einer Datei gelesen.
 Übertrage ihn in ein LV. Antworte nur mit JSON in genau dieser Form: {"items": [{"typ": "titel", "oz": "01", "kurz": "Erdarbeiten"}, {"typ": "pos", "oz": "01.0010", "kurz": "Kurztext, höchstens 120 Zeichen", "lang": "Langtext", "menge": 12.5, "einheit": "m2", "ep": 45.0}]}
@@ -98,6 +105,7 @@ export async function kiText(db: Db, wer: Benutzer, anbindungId: string, aufgabe
   const a = await anbindung(db, wer, anbindungId);
   if (!a.aktiv) throw new Ablehnung('Diese KI-Anbindung ist ausgeschaltet');
   const extern = a.art !== 'ollama';
+  if (extern && auf.nurBuero) throw new Ablehnung(`„${auf.titel}“ geht nur mit der KI im Büro`);
   // Vorgabe der Bauherrschaft am Projekt: keine externe KI – dann geht dazu nichts hinaus, nur die KI im Büro
   if (extern && projekt && KENNUNG.test(projekt) && (await db.query('select ki_extern_aus from o_projekt where id = $1', [projekt])).rows[0]?.ki_extern_aus === true)
     throw new Ablehnung('Für dieses Projekt ist externe KI abgeschaltet (Vorgabe der Bauherrschaft) – bitte die KI im Büro nehmen');

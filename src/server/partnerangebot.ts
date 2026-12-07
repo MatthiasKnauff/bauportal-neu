@@ -133,12 +133,13 @@ const MELDUNG: Record<string, [string, boolean]> = {
   gaeb_leer: ['In der Datei waren keine Preise zu Positionen dieses LV.', false], gaeb_fehler: ['Die Datei ließ sich nicht als GAEB lesen (X84, X83 oder D84).', false],
   verlaengerung: ['Ihre Bitte um Verlängerung ist angekommen. Eine Woche wird ohne Weiteres gewährt; das neue Datum steht gleich oben.', true],
   zu: ['Das Angebot ist abgegeben – ändern geht nicht mehr.', false],
-  unterschrift: ['Danke – die unterschriebene Seite ist beim Büro angekommen.', true], unterschrift_art: ['Bitte die Seite als PDF oder Foto (JPG, PNG) schicken.', false],
+  unterschrift: ['Danke – die unterschriebene Seite ist beim Büro angekommen.', true], datei_art: ['Bitte als PDF oder Foto (JPG, PNG) schicken.', false],
+  unterlagen: ['Danke – Ihre Unterlagen sind beim Büro angekommen.', true],
   genug: ['Heute sind schon genug Dateien angekommen – bitte morgen wieder oder per Mail an das Büro.', false],
 };
 
 /** Die Seite des Online-Angebots (Formular oder, nach „Fertig“, nur lesen). */
-export function angebotHtml(l: Lage, s: string, f: Werte, meldung: string): string {
+export function angebotHtml(l: Lage, s: string, f: Werte, meldung: string, handy?: { t: string; qr: string }): string {
   const zu = !!l.entwurf.fertig, rot = new Set(meldung === 'fehlt' ? l.positionen.filter((p) => pflicht(p, l.einstellung.bedarf) && l.entwurf.ep[p.id] == null).map((p) => p.id) : []);
   const m = MELDUNG[meldung], sm = summe(l);
   const zeile = (p: { id: string; w: Werte }) => {
@@ -157,24 +158,69 @@ export function angebotHtml(l: Lage, s: string, f: Werte, meldung: string): stri
       ? `<tr><td>${sicher(z!.kurztext)}</td><td class="r">${menge(z!.menge)}</td><td>${sicher(z!.einheit)}</td><td class="r">${geld(z!.ep)}</td></tr>`
       : `<tr><td><input type="text" name="zk_${i}" value="${sicher(z?.kurztext ?? '')}" aria-label="Kurztext zusätzliche Position ${i + 1}"></td><td class="r"><input class="z" type="text" name="zm_${i}" value="${menge(z?.menge)}" aria-label="Menge"></td><td><input class="e" type="text" name="ze_${i}" value="${sicher(z?.einheit ?? '')}" aria-label="Einheit"></td><td class="r"><input class="z" type="text" name="zp_${i}" value="${geld(z?.ep)}" aria-label="EP"></td></tr>`).join('')}</tbody></table>` : '';
   const feld = (name: string, titel: string, wert: string) => (zu ? `<p>${titel}: ${wert || '–'}</p>` : `<label>${titel} <input class="z" type="text" name="${name}" value="${sicher(wert)}"></label>`);
-  return `<h2>Angebot: ${sicher(String(l.lv.nummer ?? ''))} ${sicher(String(l.lv.name ?? ''))}</h2>
+  // Dateien per Drag & Drop (das Dateifeld liegt unsichtbar über der Fläche – Ziehen und Klicken gehen ohne Skript)
+  const ablage = (zweck: string, titel: string, hinweis: string, mehrere: boolean) => `<form method="post" action="/partner/${s}/datei" enctype="multipart/form-data">
+    <input type="hidden" name="zweck" value="${zweck}"><label class="ablage"><b>${titel}</b><span>${hinweis}</span><span class="gewaehlt"></span>
+    <input type="file" name="datei" accept=".pdf,.jpg,.jpeg,.png"${mehrere ? ' multiple' : ''} required aria-label="${titel}"></label>
+    <p class="knoepfe"><button type="submit" class="zweit">Schicken</button></p></form>`;
+  return `<div class="angebot"><h2>Angebot: ${sicher(String(l.lv.nummer ?? ''))} ${sicher(String(l.lv.name ?? ''))}</h2>
     <p class="jkopf"><span>${zu ? `<b>Abgegeben am ${sicher(new Date(l.entwurf.fertig!).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'short', timeStyle: 'short' }))}</b>` : `Abgabe bis ${sicher(datum(String(f.gueltig_bis ?? '')))}${l.lv.abgabe_zeit ? `, ${sicher(String(l.lv.abgabe_zeit))}` : ''}`}</span>
     <span>${l.einstellung.aendern === 'frist' && !zu ? 'Sie können bis zur Frist ändern – es gilt der letzte gespeicherte Stand.' : zu ? '' : 'Bis Sie „Jetzt bin ich fertig“ sagen, können Sie ändern.'}</span></p>
     ${m ? `<p class="${m[1] ? 'ok' : 'fehler'}">${m[0]}</p>` : ''}
-    <p><a class="knopf" href="/partner/${s}/quittung">PDF-Quittung (Stand jetzt)</a></p>
-    ${zu ? '' : `<form method="post" action="/partner/${s}/angebot/gaeb" enctype="multipart/form-data" class="gaeb"><label for="pa-gaeb">Preise aus Ihrem Programm übernehmen (GAEB X84)</label> <input id="pa-gaeb" type="file" name="datei" accept=".x84,.x83,.d84,.x86,.xml"> <button type="submit">Einlesen</button></form>`}
+    <section class="block"><p class="knoepfe" style="margin:0"><a class="knopf" href="/partner/${s}/quittung">PDF-Quittung (Stand jetzt)</a></p>
+    ${zu ? '' : `<form method="post" action="/partner/${s}/angebot/gaeb" enctype="multipart/form-data" class="gaeb"><p class="h">Preise aus Ihrem Programm übernehmen (GAEB X84):</p>
+      <label class="ablage"><b>GAEB-Datei hierher ziehen</b><span>oder klicken zum Auswählen</span><span class="gewaehlt"></span><input id="pa-gaeb" type="file" name="datei" accept=".x84,.x83,.d84,.x86,.xml" aria-label="GAEB-Datei"></label>
+      <p class="knoepfe"><button type="submit" class="zweit">Einlesen</button></p></form>`}</section>
     <form method="post" action="/partner/${s}/angebot">
+    <section class="block"><h3>Leistungsverzeichnis</h3>
     <table class="kosten lv"><thead><tr><th>OZ</th><th>Leistung</th><th class="r">Menge</th><th class="r">EP €</th><th class="r">GP €</th></tr></thead><tbody>${l.positionen.map(zeile).join('')}</tbody></table>
-    ${zusatz}
-    <h3>Konditionen</h3><div class="kond">${feld('nachlass', 'Nachlass in %', geld(l.entwurf.nachlass))}${feld('skonto', 'Skonto in %', geld(l.entwurf.skonto))}${feld('skonto_tage', 'binnen Tagen', menge(l.entwurf.skonto_tage))}</div>
-    ${zu ? (l.entwurf.bemerkung ? `<p>Bemerkung: ${sicher(l.entwurf.bemerkung)}</p>` : '') : `<label for="pa-bem">Bemerkung zum Angebot</label><textarea id="pa-bem" name="bemerkung" maxlength="3000">${sicher(l.entwurf.bemerkung)}</textarea>`}
-    <p class="summe">Summe netto: <b>${geld(sm.netto)} €</b>${l.entwurf.nachlass ? ` · nach Nachlass: <b>${geld(sm.nachNachlass)} €</b>` : ''}</p>
+    <p class="summe">Summe netto: <b>${geld(sm.netto)} €</b>${l.entwurf.nachlass ? ` · nach Nachlass: <b>${geld(sm.nachNachlass)} €</b>` : ''}</p></section>
+    ${zusatz ? `<section class="block">${zusatz}</section>` : ''}
+    <section class="block"><h3>Konditionen</h3><div class="kond">${feld('nachlass', 'Nachlass in %', geld(l.entwurf.nachlass))}${feld('skonto', 'Skonto in %', geld(l.entwurf.skonto))}${feld('skonto_tage', 'binnen Tagen', menge(l.entwurf.skonto_tage))}</div>
+    ${zu ? (l.entwurf.bemerkung ? `<p>Bemerkung: ${sicher(l.entwurf.bemerkung)}</p>` : '') : `<p><label for="pa-bem">Bemerkung zum Angebot</label><textarea id="pa-bem" name="bemerkung" maxlength="3000">${sicher(l.entwurf.bemerkung)}</textarea></p>`}
     ${zu ? '' : `<p class="knoepfe"><button type="submit" name="aktion" value="speichern" class="zweit">Speichern</button> <button type="submit" name="aktion" value="fertig">Jetzt bin ich fertig – Angebot abgeben</button></p>
-      <p class="h">Nach „Jetzt bin ich fertig“ ist das Angebot abgegeben und lässt sich nicht mehr ändern.</p>`}
+      <p class="h">Nach „Jetzt bin ich fertig“ ist das Angebot abgegeben und lässt sich nicht mehr ändern.</p>`}</section>
     </form>
-    <form method="post" action="/partner/${s}/unterschrift" enctype="multipart/form-data" class="gaeb"><label for="pa-u">Unterschriebene erste oder letzte Seite der Quittung (PDF oder Foto)</label> <input id="pa-u" type="file" name="datei" accept=".pdf,.jpg,.jpeg,.png" required> <button type="submit">Schicken</button></form>
-    ${zu ? '' : `<form method="post" action="/partner/${s}/angebot"><input type="hidden" name="aktion" value="verlaengerung"><p class="h">Reicht die Zeit nicht? <button type="submit" class="zweit">Um Verlängerung bitten</button></p></form>`}`;
+    <div class="zwei">
+      <section class="block"><h3>Unterlagen</h3><p class="h">Datenblätter, Nachweise, Zertifikate … als PDF oder Foto.</p>
+        ${ablage('unterlage', 'Dateien hierher ziehen', 'oder klicken zum Auswählen – auch mehrere', true)}</section>
+      <section class="block"><h3>Unterschrift</h3>
+        ${handy ? `<form method="post" action="/partner/${s}/zeichnen/${handy.t}" class="zeichnen-form"><p class="h">Mit Finger, Stift oder Maus unterschreiben:</p>
+          <canvas class="zeichnen" aria-label="Feld zum Unterschreiben"></canvas><input type="hidden" name="bild">
+          <p><label>Name der unterschreibenden Person <input type="text" name="name" required maxlength="120" style="width:100%;box-sizing:border-box;font:inherit;padding:6px 8px;border:1px solid #cfcfc8;border-radius:8px"></label></p>
+          <p class="knoepfe"><button type="button" class="zweit" data-loeschen>Neu</button> <button type="submit">Unterschrift schicken</button></p></form>
+          <div class="handyqr nur-gross">${handy.qr}<p class="h">Lieber am Handy unterschreiben? Den Code mit der Handykamera scannen – der Link gilt 30 Minuten.</p></div>` : ''}
+        <details><summary>Oder die unterschriebene Seite der Quittung schicken</summary>${ablage('unterschrift', 'Unterschriebene Seite hierher ziehen', 'PDF oder Foto der ersten oder letzten Seite', false)}</details>
+      </section>
+    </div>
+    ${zu ? '' : `<form method="post" action="/partner/${s}/angebot"><input type="hidden" name="aktion" value="verlaengerung"><p class="h">Reicht die Zeit nicht? <button type="submit" class="zweit">Um Verlängerung bitten</button></p></form>`}</div>`;
 }
+
+/** Seite zum Unterschreiben am Handy (aus dem QR-Code). stand: '' Formular, 'leer' ohne Unterschrift/Name, 'genug', 'danke'. */
+export function zeichnenHtml(s: string, t: string, stand: '' | 'leer' | 'genug' | 'danke'): string {
+  if (stand === 'danke') return '<main class="angebot"><section class="block"><h3>Danke – Ihre Unterschrift ist beim Büro angekommen.</h3><p>Sie können dieses Fenster schließen.</p></section></main>';
+  const m = stand === 'leer' ? '<p class="fehler">Bitte unterschreiben und den Namen eintragen.</p>' : stand === 'genug' ? '<p class="fehler">Heute sind schon genug Dateien angekommen – bitte morgen wieder.</p>' : '';
+  return `<main class="angebot"><section class="block"><h3>Unterschrift zum Online-Angebot</h3>${m}
+    <form method="post" action="/partner/${s}/zeichnen/${t}" class="zeichnen-form"><p class="h">Mit dem Finger unterschreiben:</p>
+    <canvas class="zeichnen" aria-label="Feld zum Unterschreiben"></canvas><input type="hidden" name="bild">
+    <p><label>Name der unterschreibenden Person <input type="text" name="name" required maxlength="120" style="width:100%;box-sizing:border-box;font:inherit;padding:8px;border:1px solid #cfcfc8;border-radius:8px"></label></p>
+    <p class="knoepfe"><button type="button" class="zweit" data-loeschen>Neu</button> <button type="submit">Unterschrift schicken</button></p></form></section></main>`;
+}
+
+/** Das einzige Skript der Partnerseiten (mit Nonce): Unterschrift zeichnen und als Bild mitschicken; gewählte oder hineingezogene Dateien nennen. */
+export const ANGEBOT_SKRIPT = `document.addEventListener('DOMContentLoaded',function(){
+document.querySelectorAll('.zeichnen-form').forEach(function(f){var c=f.querySelector('canvas'),x=c.getContext('2d'),zug=false,leer=true;
+function gross(){var r=c.getBoundingClientRect(),d=window.devicePixelRatio||1;c.width=r.width*d;c.height=r.height*d;x.scale(d,d);x.lineWidth=2.2;x.lineCap='round';x.lineJoin='round';x.strokeStyle='#1a2a6c';leer=true;}
+gross();function pkt(e){var r=c.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top];}
+c.addEventListener('pointerdown',function(e){zug=true;leer=false;c.setPointerCapture(e.pointerId);var p=pkt(e);x.beginPath();x.moveTo(p[0],p[1]);});
+c.addEventListener('pointermove',function(e){if(!zug)return;var p=pkt(e);x.lineTo(p[0],p[1]);x.stroke();});
+c.addEventListener('pointerup',function(){zug=false;});
+f.querySelector('[data-loeschen]').addEventListener('click',function(){x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);gross();});
+f.addEventListener('submit',function(e){if(leer){e.preventDefault();c.style.borderColor='#a33';return;}f.querySelector('input[name=bild]').value=c.toDataURL('image/png');});});
+document.querySelectorAll('.ablage').forEach(function(a){var i=a.querySelector('input[type=file]'),g=a.querySelector('.gewaehlt');
+i.addEventListener('change',function(){g.textContent=Array.prototype.map.call(i.files,function(d){return d.name;}).join(', ');});
+['dragenter','dragover'].forEach(function(n){a.addEventListener(n,function(){a.classList.add('drueber');});});
+['dragleave','drop'].forEach(function(n){a.addEventListener(n,function(){a.classList.remove('drueber');});});});});`;
 
 /** Die Quittung als Druckseite (für das PDF). */
 export function quittungHtml(l: Lage, bieter: string, buero: string): string {
