@@ -23,6 +23,12 @@ export const TUER_WERTE: Record<string, { wert: string; titel: string }[]> = {
   glas: o('Klarglas VSG', 'Satinato ESG', 'Brandschutzglas', 'Drahtglas'),
   schloss: o('BB', 'PZ', 'WC', 'Panik', 'Motorschloss', 'ohne'), beschlag: o('Drücker/Drücker Edelstahl', 'Drücker/Knauf', 'Stoßgriff', 'Muschelgriff', 'Drücker/Drücker Alu'),
 };
+/** Welche Arten Fenster sind (Fensterbau, Zubehör, Brüstung) – alle anderen und eigene Arten sind Türen (Zarge, Türblatt, Schloss …). Wunsch 07.12.2026: nur passende Angaben zeigen. */
+export const FENSTER_ARTEN = ['Fenster', 'Fenstertür'];
+export const TUER_ARTEN = TUER_WERTE.art!.map((o) => o.wert).filter((w) => w && !FENSTER_ARTEN.includes(w));
+/** Feld nur bei Fenstern bzw. nur bei Türen – ohne Art (leer) steht alles da. */
+export const NUR_FENSTER = { art: ['', ...FENSTER_ARTEN] }, NUR_TUER = { art: ['', ...TUER_ARTEN, 'eigen'] };
+export const istFensterArt = (art: unknown) => FENSTER_ARTEN.includes(String(art ?? ''));
 /** Ausstattung (angehakt oder nicht). */
 export const AUSSTATTUNG: { wert: string; titel: string }[] = [['licht', 'Lichtausschnitt'], ['umfz', 'Umfassungszarge'], ['lueft', 'Lüftungsöffnung'], ['otsch', 'Obentürschließer'],
   ['frl', 'Feststellanlage'], ['oberlicht', 'Oberlicht'], ['seitenteil', 'Seitenteil'], ['bodend', 'Bodendichtung'], ['schwelle', 'schwellenlos'], ['bf', 'barrierefrei'],

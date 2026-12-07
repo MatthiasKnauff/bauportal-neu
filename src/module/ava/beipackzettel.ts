@@ -1,7 +1,7 @@
 // Modul Ausschreibung (AVA): Leistungsverzeichnisse je Projekt mit Positionen, Angebote der Bieter:innen mit Preisen
 // (Preisspiegel, Vergabe), Rechnungen je Auftrag. Fachlich wie im bisherigen Bauportal: ein LV ist eine Vergabeeinheit
 // (Gewerk), die Positionen sind nach Ordnungszahl (OZ) gegliedert – Titel enthalten Positionen.
-import { AUSSTATTUNG, TUER_WERTE } from './tueren';
+import { AUSSTATTUNG, NUR_FENSTER, NUR_TUER, TUER_WERTE } from './tueren';
 import type { Beipackzettel } from '../../kern/modul';
 import type { ObjektModell } from '../../kern/modell';
 import { PROJEKTARBEIT } from '../../kern/rechte';
@@ -208,16 +208,16 @@ export const tuer: ObjektModell = {
     { name: 'zu', kurz: 'zu Raum', titel: 'zu Raum', art: 'text', inListe: false, breite: 100, gruppe: 'Lage' },
     { name: 'typ', titel: 'Typ', art: 'text', vorschlagen: true, inListe: true, breite: 60, kartenBreite: 1, gruppe: 'Element' },
     { name: 'anzahl', kurz: 'Anz.', titel: 'Anzahl', art: 'zahl', inListe: true, breite: 60, kartenBreite: 1, gruppe: 'Element' },
-    tw('art', 'Art', 'Element', 130, true), tw('flg', 'Flügel', 'Element', 90), { ...tw('din', 'Öffnungsrichtung (DIN)', 'Element', 80, true), kurz: 'DIN' },
+    tw('art', 'Art', 'Element', 130, true), { ...tw('flg', 'Flügel', 'Element', 90), wenn: NUR_TUER }, { ...tw('din', 'Öffnungsrichtung (DIN)', 'Element', 80, true), kurz: 'DIN', wenn: NUR_TUER },   // Fenster: Flügel und Öffnung im Fensterbau
     { name: 'b', kurz: 'Breite', titel: 'Breite (m oder mm)', art: 'zahl', inListe: true, breite: 80, kartenBreite: 2, gruppe: 'Maße' },
     { name: 'h', kurz: 'Höhe', titel: 'Höhe (m oder mm)', art: 'zahl', inListe: true, breite: 80, kartenBreite: 2, gruppe: 'Maße' },
     { name: 'wand', kurz: 'Wand', titel: 'Wanddicke', art: 'zahl', inListe: false, breite: 80, kartenBreite: 2, gruppe: 'Maße' },
-    { name: 'bruestung', kurz: 'Brüstung', titel: 'Brüstungshöhe', art: 'zahl', inListe: false, breite: 80, kartenBreite: 2, gruppe: 'Maße' },
-    tw('zarge', 'Zarge', 'Ausführung', 150), tw('blatt', 'Türblatt', 'Ausführung', 130), { ...tw('oberfl', 'Oberfläche', 'Ausführung', 110), kurz: 'Oberfläche' },
+    { name: 'bruestung', kurz: 'Brüstung', titel: 'Brüstungshöhe', art: 'zahl', inListe: false, breite: 80, kartenBreite: 2, gruppe: 'Maße', wenn: NUR_FENSTER },
+    { ...tw('zarge', 'Zarge', 'Ausführung', 150), wenn: NUR_TUER }, { ...tw('blatt', 'Türblatt', 'Ausführung', 130), wenn: NUR_TUER }, { ...tw('oberfl', 'Oberfläche', 'Ausführung', 110), kurz: 'Oberfläche' },
     { name: 'farbe', kurz: 'Farbe/RAL', titel: 'Farbe / RAL', art: 'text', vorschlagen: true, inListe: false, breite: 90, gruppe: 'Ausführung' }, tw('glas', 'Verglasung', 'Ausführung', 110, false),
-    { ...tw('brand', 'Brandschutz', 'Anforderungen', 90, true), kurz: 'Brand' }, { ...tw('schall', 'Schallschutz', 'Anforderungen', 90, false), kurz: 'Schall' }, { ...tw('rc', 'Einbruch (RC)', 'Anforderungen', 70, false), kurz: 'RC' }, { ...tw('klima', 'Klimaklasse', 'Anforderungen', 70, false), kurz: 'Klima' },
-    tw('schloss', 'Schloss', 'Beschlag', 80), tw('beschlag', 'Beschlag', 'Beschlag', 150, false),
-    { name: 'ausstattung', titel: 'Ausstattung', art: 'mehrfach', optionen: AUSSTATTUNG, inListe: false, breite: 200, gruppe: 'Ausstattung' },
+    { ...tw('brand', 'Brandschutz', 'Anforderungen', 90, true), kurz: 'Brand' }, { ...tw('schall', 'Schallschutz', 'Anforderungen', 90, false), kurz: 'Schall' }, { ...tw('rc', 'Einbruch (RC)', 'Anforderungen', 70, false), kurz: 'RC' }, { ...tw('klima', 'Klimaklasse', 'Anforderungen', 70, false), kurz: 'Klima', wenn: NUR_TUER },
+    { ...tw('schloss', 'Schloss', 'Beschlag', 80), wenn: NUR_TUER }, { ...tw('beschlag', 'Beschlag', 'Beschlag', 150, false), wenn: NUR_TUER },
+    { name: 'ausstattung', titel: 'Ausstattung', art: 'mehrfach', optionen: AUSSTATTUNG, inListe: false, breite: 200, gruppe: 'Ausstattung', wenn: NUR_TUER },
     { name: 'bem', titel: 'Bemerkung', art: 'text', inListe: true, breite: 180, gruppe: 'Hinweis' },
     { name: 'bauteil', titel: 'Bauteil im Gebäudemodell', art: 'verweis', ziel: 'bauteil', gruppe: 'Herkunft' },
     // Fensterbau (06.12.2026): Elementtyp, Form und Teilung als JSON (module/ava/fensterbau.ts) – gebaut in der Karte, nicht als Spalte

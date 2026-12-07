@@ -4,9 +4,10 @@
 import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { ARTEN, ARTEN_JE_TYP, FORMEN, SPROSSEN, TYPEN, VORLAGEN, aufbauVon, aufheben, blattAendern, blaetter, feldMass, finde, inMm, istBlatt, ohneIds, stulpMoeglich,
-  stulpUm, teilen, typSetzen, zeichne, type Art, type Aufbau, type Form, type Massziel, type Typ, type Zeichnung } from '../module/ava/fensterbau';
+  stulpUm, teilen, typSetzen, typenZurArt, zeichne, type Art, type Aufbau, type Form, type Massziel, type Typ, type Zeichnung } from '../module/ava/fensterbau';
 import { ausfuehren } from './unterbau/abgleich';
 import { ElementZubehoer } from './fensterzubehoer';
+import { istFensterArt } from '../module/ava/tueren';
 import { darf } from './unterbau/api';
 
 /** Die Zeichnung als SVG-Elemente; mit felder/pfosten anklickbar bzw. ziehbar. */
@@ -63,6 +64,7 @@ export function Fensterbau(p: { zeile: Zeile }): JSX.Element {
   const a = () => entwurf() ?? gespeichert();
   const b = () => inMm(p.zeile.werte.b) || 1230, h = () => inMm(p.zeile.werte.h) || 1480;
   const [sel, setSel] = createSignal<string | null>(null);
+  const bauarten = () => { const l = typenZurArt(p.zeile.werte.art); return l.includes(a().typ) ? l : [...l, a().typ]; };
   const z = createMemo(() => zeichne(a(), b(), h(), 420, 380, true));
   const fsel = () => { const L = blaetter(a().feld); return L.find((x) => x.id === sel())?.id ?? L[0]!.id; };
   const fund = () => finde(a().feld, fsel());
@@ -97,7 +99,10 @@ export function Fensterbau(p: { zeile: Zeile }): JSX.Element {
   return (
     <section class="fensterbau" aria-label="Fensterbau">
       <h3 class="fb-kopf">Ansicht und Teilung <small class="still-text">von innen gesehen</small></h3>
-      <Wahl titel="Elementtyp" werte={Object.entries(TYPEN) as [Typ, string][]} wert={a().typ} gesperrt={!darfIch()} onWert={(t) => speichern(typSetzen(a(), t), 'Elementtyp')} />
+      {/* Bauart nur, wenn zur Art mehrere passen (Wunsch 07.12.2026) – eine früher gewählte, unpassende bleibt sichtbar */}
+      <Show when={bauarten().length > 1}>
+        <Wahl titel="Bauart" werte={bauarten().map((t) => [t, TYPEN[t]] as [Typ, string])} wert={a().typ} gesperrt={!darfIch()} onWert={(t) => speichern(typSetzen(a(), t), 'Bauart')} />
+      </Show>
       <Wahl titel="Form" werte={Object.entries(FORMEN) as [Form, string][]} wert={a().form} gesperrt={!darfIch()} onWert={(f) => speichern({ ...a(), form: f, fm: undefined }, 'Form')} />
       <Show when={a().form === 'schraeg' || a().form === 'segment'}>
         <label class="fb-zeile"><span class="fb-titel">{a().form === 'schraeg' ? 'Höhe links (mm)' : 'Stichhöhe (mm)'}</span>
@@ -143,7 +148,7 @@ export function Fensterbau(p: { zeile: Zeile }): JSX.Element {
           </Show>
         </div>)}</Show>
       </div>
-      <ElementZubehoer zeile={p.zeile} />
+      <Show when={!p.zeile.werte.art || istFensterArt(p.zeile.werte.art)}><ElementZubehoer zeile={p.zeile} /></Show>   {/* Fensterbank, Rollladen … nur bei Fenstern */}
     </section>
   );
 }

@@ -15,6 +15,13 @@ await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.random
 await a.locator('.platz-mitte tbody tr', { hasText: 'F01' }).first().locator('td').nth(2).click(); await a.waitForTimeout(500);
 const fb = a.locator('.platz-rechts .fensterbau');
 ok(await fb.count() === 1, 'Karte des Fensters: Abschnitt „Ansicht und Teilung“');
+// Wunsch 07.12.2026: nur die zur Art passenden Angaben – beim Fenster keine Zarge, kein Türblatt, kein Schloss; Bauart nur Fenster-Bauarten
+{ const k = a.locator('.platz-rechts'), lab = async (t) => k.locator('label', { hasText: new RegExp(`^${t}`) }).count();
+  ok(await lab('Zarge') === 0 && await lab('Türblatt') === 0 && await lab('Schloss') === 0 && await lab('Flügel') === 0 && await lab('Brüstungshöhe') === 1, 'Fenster: keine Tür-Angaben, aber Brüstungshöhe');
+  ok((await fb.getByRole('radiogroup', { name: 'Bauart' }).getByRole('radio').allInnerTexts()).join('|') === 'Fenster / Fenstertür|Schiebefenster', 'Bauart: nur die zum Fenster passenden');
+  await a.locator('.platz-mitte tbody tr', { hasText: 'T01' }).first().locator('td').nth(2).click(); await a.waitForTimeout(500);
+  ok(await lab('Zarge') === 1 && await lab('Brüstungshöhe') === 0 && await k.locator('.fb-zubehoer').count() === 0 && await fb.getByRole('radiogroup', { name: 'Bauart' }).count() === 0, 'Innentür: Zarge ja, Brüstung, Zubehör und Bauart nein');
+  await a.locator('.platz-mitte tbody tr', { hasText: 'F01' }).first().locator('td').nth(2).click(); await a.waitForTimeout(500); }
 await fb.getByRole('button', { name: 'Teilung mit Oberlicht' }).click(); await a.waitForTimeout(400);
 let au = JSON.parse((await f01()).werte.aufbau);
 ok(au.feld.t === 'h' && au.feld.teile[0].k.art === 'k', 'Vorlage „mit Oberlicht“: Kipp oben, darunter Dreh-Kipp');

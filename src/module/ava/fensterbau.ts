@@ -49,6 +49,14 @@ export const VORLAGEN: { k: string; titel: string; bau: (typ: Typ, h: number) =>
 /** Maß in m oder mm → mm (wie in der Türliste: bis 20 sind es Meter). */
 export const inMm = (v: unknown): number => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) && n > 0 ? (n > 20 ? n : n * 1000) : 0; };
 
+/** Welche Bauarten zur Art der Liste passen (Wunsch 07.12.2026: nur Passendes zur Wahl) – ohne Art alle. */
+export function typenZurArt(art: unknown): Typ[] {
+  const a = String(art ?? '').toLowerCase();
+  if (!a) return Object.keys(TYPEN) as Typ[];
+  if (a.includes('fenstertür')) return ['fenster', 'schwelle', 'hst'];
+  if (a.includes('fenster')) return ['fenster', 'schiebe'];
+  return ['tuer'];
+}
 /** Elementtyp aus der Art der Türliste (Vorgabe, solange nichts gebaut ist). */
 export function typAusArt(art: unknown): Typ {
   const a = String(art ?? '').toLowerCase();
