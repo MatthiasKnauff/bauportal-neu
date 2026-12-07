@@ -126,6 +126,16 @@ ok((await S()).aufgabe.some((x) => /gezeichnet von Erika Muster/.test(String(x.w
 const q = await g.request.get(`${B}/partner/${s}/quittung`);
 ok(q.status() === 200 && /pdf/.test(q.headers()['content-type'] ?? ''), 'PDF-Quittung');
 
+// nach dem Zuschlag (Wunsch: Bieter-Seite nach dem Zuschlag): die Seite zeigt den Auftrag mit seinen Unterlagen – auch nach der Angebotsfrist
+await bef('angebot', 'aendern', ang, { beauftragt: true });
+await bef('freigabe', 'aendern', fid, { gueltig_bis: '2020-01-01' });
+await g.goto(`${B}/partner/${s}`);
+{ const t = await text(); ok(/Ihr Auftrag: .*Dachdeckung/.test(t), 'beauftragt: Seite des Auftrags trotz abgelaufener Frist – ' + t.replace(/\s+/g, ' ').slice(0, 120));
+  ok(!/Jetzt bin ich fertig/.test(t) && /Auftrags-LV \(PDF\)/.test(t), 'beauftragt: kein Angebotsformular, Auftrags-LV als Unterlage'); }
+{ const u = await g.request.get(`${B}/partner/${s}/unterlage/lv`); ok(u.status() === 200 && /pdf/.test(u.headers()['content-type'] ?? ''), 'Auftrags-LV als PDF');
+  ok((await g.request.get(`${B}/partner/${s}/unterlage/vertrag`)).status() === 404, 'Bauvertrag erst, wenn es ihn gibt'); }
+{ const fremd = await (await br.newContext()).newPage(); ok((await fremd.request.get(`${B}/partner/${s}/unterlage/lv`)).status() === 404, 'Unterlage nur angemeldet'); await fremd.close(); }
+
 // Verlängerung: die erste eine Woche automatisch, die zweite geht an den Bauleiter
 const lv2 = crypto.randomUUID(), ang2 = crypto.randomUUID(), fid2 = crypto.randomUUID(), s2 = crypto.randomUUID().replace(/-/g, '');
 await bef('lv', 'anlegen', lv2, { projekt: p.id, name: 'Rohbau', online_angebot: true, vergabeart: 'Öffentliche Ausschreibung', eroeffnung: '2099-02-01', abgabe: '2099-01-29' });

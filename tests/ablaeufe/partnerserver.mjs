@@ -62,6 +62,11 @@ const q = await g.request.get(`${P}/partner/${sa}/quittung`);
 ok(q.status() === 200 && /pdf/.test(q.headers()['content-type'] ?? ''), 'PDF-Quittung vom eigenen Server ' + (q.status() === 200 ? '' : q.status()));
 await abgleichen();
 ok((await S()).angebot_preis.some((x) => x.werte.angebot === ang && x.werte.ep === 64.9) && /abgegeben/.test(String((await S()).angebot.find((x) => x.id === ang)?.werte.online ?? '')), 'nach dem Abgleich: Preis und „abgegeben“ im Bauportal');
+// beauftragt: der Spiegel zeigt den Auftrag, das Auftrags-LV kommt als PDF mit
+await bef('angebot', 'aendern', ang, { beauftragt: true }); await abgleichen();
+await g.goto(`${P}/partner/${sa}`);
+ok(/Ihr Auftrag: .*Fliesen/.test(await g.locator('main').innerText()), 'beauftragt: Seite des Auftrags auf dem eigenen Server');
+{ const u = await g.request.get(`${P}/partner/${sa}/unterlage/lv`); ok(u.status() === 200 && /pdf/.test(u.headers()['content-type'] ?? ''), 'Auftrags-LV aus dem Spiegel ' + u.status()); }
 
 // zurückziehen: nach dem Abgleich ist die Seite dort weg
 await bef('freigabe', 'aendern', fid2, { zurueckgezogen: true });

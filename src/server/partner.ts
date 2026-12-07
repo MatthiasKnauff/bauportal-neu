@@ -2,6 +2,7 @@
 // jederzeit zurückziehbar – nur zwei Inhalte: der Terminplan (Bauzeitenplan) für die Bauherr:in und das Online-Angebot für die Bieter:innen
 // (server/partnerangebot.ts). Läuft im Bauportal mit oder auf dem eigenen Server (server/partnerportal.ts); was die Partner:in tut, wird
 // ein Eingang (server/partnereingang.ts). Gelesen wird als System; ob jemand die Freigabe anlegen durfte, entschied die Datenbank.
+import { pdfVon, seiteBauen } from './druck';
 import { randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import QRCode from 'qrcode';
@@ -13,13 +14,13 @@ import { planAus } from '../module/bauzeitenplan/plan';
 import { planJetzt } from '../module/bauzeitenplan/jetzt';
 import type { Druckzeile } from '../module/bauzeitenplan/druck';
 import { freigabeOptionen, planFuerPartner, type Planquelle } from '../module/projekte/freigabe';
-import { tabelle, type Db } from './db';
+import { tabelle, type Db, SYSTEM } from './db';
 import { pdfAus, werteAus } from './druck';
 import type { Projektdaten } from './ablage';
 import { formteile, grenzeAus } from '../kern/mehrteilig';
 import { logoDaten } from './buerodatei';
 import { heuteGeschickt, type Eingangsstelle } from './partnereingang';
-import { ANGEBOT_SKRIPT, angebotHtml, angebotLage, entwurfAusFormular, entwurfAusGaeb, entwurfSpeichern, fehlt, quittungHtml, zeichnenHtml, type Entwurf } from './partnerangebot';
+import { ANGEBOT_SKRIPT, auftragHtml, angebotHtml, angebotLage, entwurfAusFormular, entwurfAusGaeb, entwurfSpeichern, fehlt, quittungHtml, zeichnenHtml, type Entwurf } from './partnerangebot';
 import { datumText as datum, heuteIso } from '../kern/datum';
 import { endungVon as endung } from '../kern/ablageordner';
 import { htmlText as sicher } from '../kern/xml';
@@ -36,7 +37,9 @@ async function freigabeZu(db: Db, register: Modulregister, s: string): Promise<G
   const z = (await db.query('select * from o_freigabe where schluessel = $1 and not geloescht', [s])).rows[0];
   if (!z) return null;
   const f = werteAus(register.modell('freigabe')!, z), heute = heuteIso();
-  if (f.zurueckgezogen === true || (f.gueltig_bis && String(f.gueltig_bis).slice(0, 10) < heute)) return null;
+  // nach dem Zuschlag gilt der Link der beauftragten Firma weiter (Unterlagen des Auftrags) – „gültig bis“ war die Angebotsfrist
+  const beauftragt = f.inhalt === 'angebot' && await istBeauftragt(db, String(f.ziel ?? ''));
+  if (f.zurueckgezogen === true || (!beauftragt && f.gueltig_bis && String(f.gueltig_bis).slice(0, 10) < heute)) return null;
   const p = (await db.query("select nummer, name, ordner from o_projekt where id = $1 and not geloescht and coalesce(status, '') <> 'archiviert'", [f.projekt])).rows[0];
   if (!p) return null;
   const buero = String((await db.query('select name from o_buero where id = $1', [BUERO_ID])).rows[0]?.name ?? '');
@@ -132,14 +135,41 @@ export const UNGUELTIG = seite('Link gilt nicht', '<p class="leer"><b>Dieser Lin
 
 /** Woher die Partnerseiten ihre PDFs nehmen: im Bauportal vom Druckdienst, auf dem eigenen Server des Partnerportals den Bauzeitenplan
  *  aus dem, was das Bauportal dorthin geschickt hat (server/partnerspiegel.ts), die Quittung vom Druckdienst dort. */
+/** Unterlagen des Auftrags auf der Seite der beauftragten Firma (Wunsch: Bieter-Seite nach dem Zuschlag) */
+export const UNTERLAGEN = [{ art: 'lv', titel: 'Auftrags-LV', ausdruck: 'ava.angebot_lv' }, { art: 'besprechung', titel: 'Protokoll der Angebotsbesprechung', ausdruck: 'ava.besprechung' },
+  { art: 'vertrag', titel: 'Bauvertrag', ausdruck: 'ava.bauvertrag' }] as const;
+export type Unterlage = (typeof UNTERLAGEN)[number]['art'];
+/** Der Eintrag, aus dem eine Unterlage gedruckt wird: das Angebot selbst, seine Angebotsbesprechung, sein Bauvertrag (null: gibt es nicht). */
+export async function unterlageZiel(db: Db, art: Unterlage, angebot: string): Promise<string | null> {
+  if (art === 'lv') return angebot;
+  // Angebotsbesprechung hängt am Angebot, der Bauvertrag am Auftrag (LV) des Angebots
+  const sql = art === 'besprechung' ? 'select id from o_besprechung where angebot::text = $1 and not geloescht order by datum desc nulls last, id limit 1'
+    : 'select v.id from o_bauvertrag v join o_angebot a on a.lv = v.lv where a.id::text = $1 and not v.geloescht order by v.datum desc nulls last, v.id limit 1';
+  return (await db.query(sql, [angebot])).rows[0]?.id ?? null;
+}
+/** Die Unterlage als fertige Druckseite (null: gibt es nicht) – PDF daraus mit pdfVon. */
+export async function unterlageSeite(db: Db, register: Modulregister, art: Unterlage, angebot: string): Promise<Awaited<ReturnType<typeof seiteBauen>> | null> {
+  const ziel = await unterlageZiel(db, art, angebot);
+  return ziel ? seiteBauen(db, register, SYSTEM, UNTERLAGEN.find((u) => u.art === art)!.ausdruck, ziel) : null;
+}
+/** Ist das Angebot beauftragt? (Dann zeigt die Seite den Auftrag, und die Angebotsfrist gilt nicht mehr.) */
+export async function istBeauftragt(db: Db, angebot: string): Promise<boolean> {
+  return !!(await db.query('select 1 from o_angebot where id::text = $1 and not geloescht and beauftragt', [angebot])).rows.length;
+}
 export interface Partnerdateien {
   /** der Bauzeitenplan einer Freigabe als PDF (html: die Seite, wie sie gerade aussieht) */
   planPdf(freigabe: string, html: string): Promise<Buffer>;
+  /** eine Unterlage des Auftrags als PDF (null: gibt es nicht) */
+  unterlage(freigabe: string, angebot: string, art: Unterlage): Promise<Buffer | null>;
+  /** welche Unterlagen es gibt */
+  unterlagen(freigabe: string, angebot: string): Promise<Unterlage[]>;
   /** eine Druckseite als PDF (Quittung des Online-Angebots) */
   pdf(html: string): Promise<Buffer>;
 }
-export function dateienHier(): Partnerdateien {
-  return { planPdf: (_freigabe, html) => pdfAus(html), pdf: (html) => pdfAus(html) };
+export function dateienHier(db: Db, register: Modulregister): Partnerdateien {
+  return { planPdf: (_freigabe, html) => pdfAus(html), pdf: (html) => pdfAus(html),
+    unterlage: async (_f, angebot, art) => { const s = await unterlageSeite(db, register, art, angebot); return s ? pdfVon(s) : null; },
+    unterlagen: async (_f, angebot) => { const aus: Unterlage[] = []; for (const u of UNTERLAGEN) if (await unterlageZiel(db, u.art, angebot)) aus.push(u.art); return aus; } };
 }
 
 /** Dateien zum Online-Angebot (unterschriebene Seite, Unterlagen wie Datenblätter): PDF oder Foto, bis 20 MB je Sendung,
@@ -244,6 +274,15 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
       return antwort(reply, 200, seite('Unterschrift', zeichnenHtml(s, '', 'danke')));
     });
   });
+  app.get('/partner/:s/unterlage/:art', async (req, reply) => {
+    const { s, art } = req.params as { s: string; art: string }, u = UNTERLAGEN.find((x) => x.art === art);
+    const g = u ? await freigabeZu(db, register, s) : null;
+    const angebot = g && g.f.inhalt === 'angebot' && (await zugang(db, req, g.id)) === 'drin' ? String(g.f.ziel ?? '') : '';
+    const pdf = angebot && await istBeauftragt(db, angebot) ? await e.dateien.unterlage(g!.id, angebot, u!.art) : null;
+    if (!pdf) return antwort(reply, 404, UNGUELTIG);
+    const name = `${u!.titel} ${g!.projektName}.pdf`.replace(/[\\/:*?"<>|]+/g, '-');
+    return reply.header('content-type', 'application/pdf').header('cache-control', 'no-store').header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(name)}`).send(pdf);
+  });
   app.get('/partner/:s/quittung', async (req, reply) => {
     const g = await freigabeZu(db, register, (req.params as { s: string }).s);
     const l = g && g.f.inhalt === 'angebot' && (await zugang(db, req, g.id)) === 'drin' ? await angebotLage(db, register, g) : null;
@@ -263,6 +302,12 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
       if (z !== 'drin') return antwort(reply, 200, seite(`Angebot ${g.projektName}`, `${kopf}<main>${zugangHtml(z, (req.params as { s: string }).s, m)}</main>`));
       const l = await angebotLage(db, register, g);
       if (!l) return antwort(reply, 404, UNGUELTIG);
+      // nach dem Zuschlag: die Seite des Auftrags statt des Angebots
+      if (await istBeauftragt(db, l.angebot)) {
+        const da = new Set(await e.dateien.unterlagen(g.id, l.angebot));
+        const kopfA = `<header>${logo ? `<img src="${sicher(logo)}" alt="">` : ''}<div><b>${sicher(g.buero)}</b><small>${sicher(g.projektName)}</small></div></header>`;
+        return antwort(reply, 200, seite(`Auftrag ${g.projektName}`, `${kopfA}<main>${auftragHtml(l, s, UNTERLAGEN.filter((u) => da.has(u.art)), m)}</main>`, ANGEBOT_SKRIPT));
+      }
       // QR-Code: dieselbe Adresse, über die die Seite gerade aufgerufen ist (hinter dem Proxy: trustProxy) – nicht die eingestellte
       // Adresse des Portals, die z. B. vor dem Umzug noch auf eine Adresse zeigt, die es noch nicht gibt (Fehler 07.12.2026)
       const t = zeichnenLink(g.id, (req.params as { s: string }).s), basis = `${req.protocol}://${req.host}`;

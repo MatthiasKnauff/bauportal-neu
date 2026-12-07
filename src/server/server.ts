@@ -359,7 +359,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   app.post('/api/partner/verbinden', { preHandler: nurAngemeldet }, async (req) => { nurAdmin(req); await partnerVerbinden(db); await partnerStand(); return { ok: true }; });
   app.post('/api/partner/trennen', { preHandler: nurAngemeldet }, async (req) => { nurAdmin(req); await partnerTrennen(db); await partnerStand(); return { ok: true }; });
   app.post('/api/partner/abgleich', { preHandler: nurAngemeldet }, async () => ({ ergebnis: await partnerJetzt() }));
-  partnerRouten(app, { db, register, eingang: partnerEingang, dateien: dateienHier() });
+  partnerRouten(app, { db, register, eingang: partnerEingang, dateien: dateienHier(db, register) });
   pdfeditorRouten(app, { db, register, umgebung: e.umgebung, nachBefehlen: () => void verteilen(), nurAngemeldet, office });
   postfachRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
   ifcRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });

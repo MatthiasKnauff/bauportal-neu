@@ -199,6 +199,22 @@ export function angebotHtml(l: Lage, s: string, f: Werte, meldung: string, handy
     ${zu ? '' : `<form method="post" action="/partner/${s}/angebot"><input type="hidden" name="aktion" value="verlaengerung"><p class="h">Reicht die Zeit nicht? <button type="submit" class="zweit">Um Verlängerung bitten</button></p></form>`}</div>`;
 }
 
+/** Seite der beauftragten Firma nach dem Zuschlag (Wunsch: Bieter-Seite nach dem Zuschlag): die Unterlagen des Auftrags als PDF
+ *  und Dateien an die Bauleitung schicken. unterlagen: welche es gibt (art, titel). */
+export function auftragHtml(l: Lage, s: string, unterlagen: { art: string; titel: string }[], meldung: string): string {
+  const m = MELDUNG[meldung];
+  const ablage = `<form method="post" action="/partner/${s}/datei" enctype="multipart/form-data">
+    <input type="hidden" name="zweck" value="unterlage"><label class="ablage"><b>Dateien hierher ziehen</b><span>oder klicken zum Auswählen – auch mehrere</span><span class="gewaehlt"></span>
+    <input type="file" name="datei" accept=".pdf,.jpg,.jpeg,.png" multiple required aria-label="Dateien an die Bauleitung"></label>
+    <p class="knoepfe"><button type="submit" class="zweit">Schicken</button></p></form>`;
+  return `<div class="angebot"><h2>Ihr Auftrag: ${sicher(String(l.lv.nummer ?? ''))} ${sicher(String(l.lv.name ?? ''))}</h2>
+    ${m ? `<p class="${m[1] ? 'ok' : 'fehler'}">${m[0]}</p>` : ''}
+    <section class="block"><h3>Unterlagen zum Auftrag</h3>
+    ${unterlagen.length ? `<ul class="unterlagen">${unterlagen.map((u) => `<li><a class="knopf zweit" href="/partner/${s}/unterlage/${u.art}">${sicher(u.titel)} (PDF)</a></li>`).join('')}</ul>`
+      : '<p class="h">Die Unterlagen stehen hier, sobald das Büro sie fertig hat.</p>'}</section>
+    <section class="block"><h3>Dateien an die Bauleitung</h3><p class="h">Nachweise, Fotos, Lieferscheine … als PDF oder Foto.</p>${ablage}</section></div>`;
+}
+
 /** Seite zum Unterschreiben am Handy (aus dem QR-Code). stand: '' Formular, 'leer' ohne Unterschrift/Name, 'genug', 'danke'. */
 export function zeichnenHtml(s: string, t: string, stand: '' | 'leer' | 'genug' | 'danke'): string {
   if (stand === 'danke') return '<main class="angebot"><section class="block"><h3>Danke – Ihre Unterschrift ist beim Büro angekommen.</h3><p>Sie können dieses Fenster schließen.</p></section></main>';

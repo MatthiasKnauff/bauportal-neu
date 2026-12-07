@@ -10,7 +10,7 @@ import type { Db } from './db';
 import { MINDESTLAENGE, schluesselHier, schluesselSetzen } from './partnerschluessel';
 import { Dienstfehler } from './ablage';
 import { pdfAus } from './druck';
-import type { Partnerdateien } from './partner';
+import { UNTERLAGEN, type Partnerdateien, type Unterlage } from './partner';
 
 /** Was gespiegelt wird – Tabelle → Schlüsselspalte. Andere Tabellen nimmt der Spiegel nicht an. */
 export const SPIEGEL: Record<string, string> = {
@@ -18,9 +18,9 @@ export const SPIEGEL: Record<string, string> = {
   o_version: 'id', o_vorgang: 'id', o_verknuepfung: 'id', o_zeitplan: 'id', o_freier_tag: 'id', o_lv: 'id', o_lv_position: 'id', o_angebot: 'id',
 };
 
-/** Schlüssel der Dateien im Spiegel: der Bauzeitenplan als PDF je Freigabe. */
-export const dateiSchluessel = { plan: (freigabe: string) => `p${freigabe}` };
-const SCHLUESSEL = /^p[0-9a-f-]{36}$/;
+/** Schlüssel der Dateien im Spiegel: der Bauzeitenplan als PDF je Freigabe, die Unterlagen des Auftrags je Angebot. */
+export const dateiSchluessel = { plan: (freigabe: string) => `p${freigabe}`, unterlage: (art: Unterlage, angebot: string) => `u${art}-${angebot}` };
+const SCHLUESSEL = new RegExp(`^(p|u(${UNTERLAGEN.map((u) => u.art).join('|')})-)[0-9a-f-]{36}$`);
 
 const ordner = () => path.join(process.env.DATEN_PFAD ?? '/data', 'partnerportal');
 const datei = (s: string) => path.join(ordner(), s);
@@ -31,6 +31,8 @@ export function dateienAusDemSpiegel(): Partnerdateien {
   return {
     planPdf: async (freigabe) => readFileSync(da(dateiSchluessel.plan(freigabe))),
     pdf: (html) => pdfAus(html),   // der Druckdienst läuft im Stack des Partnerportals mit
+    unterlage: async (_f, angebot, art) => existsSync(datei(dateiSchluessel.unterlage(art, angebot))) ? readFileSync(datei(dateiSchluessel.unterlage(art, angebot))) : null,
+    unterlagen: async (_f, angebot) => UNTERLAGEN.map((u) => u.art).filter((a) => existsSync(datei(dateiSchluessel.unterlage(a, angebot)))),
   };
 }
 

@@ -8,8 +8,8 @@ import { heuteIso } from '../kern/datum';
 import { PARTNERPORTAL_ID } from '../module/verwaltung/beipackzettel';
 import { type Db } from './db';
 import { werteAus } from './druck';
-import { pdfAus } from './druck';
-import { bauzeitenplanSeite } from './partner';
+import { pdfAus, pdfVon } from './druck';
+import { bauzeitenplanSeite, UNTERLAGEN, unterlageSeite } from './partner';
 import { eingaengeVerarbeiten } from './partnereingang';
 import { dateiSchluessel } from './partnerspiegel';
 import { MINDESTLAENGE, neuerAbgleichSchluessel, schluesselHier, schluesselSetzen } from './partnerschluessel';
@@ -60,7 +60,9 @@ const sha = (x: string | Buffer) => createHash('sha256').update(x).digest('hex')
 async function sammeln(db: Db, register: Modulregister): Promise<{ tabellen: Record<string, Record<string, unknown>[]>; dateien: Datei[] }> {
   const heute = heuteIso(), m = register.modell('freigabe')!;
   const alle = (await db.query("select f.* from o_freigabe f join o_projekt p on p.id = f.projekt and not p.geloescht and coalesce(p.status, '') <> 'archiviert' where not f.geloescht and f.inhalt in ('bauzeitenplan', 'angebot')")).rows;
-  const gelten = alle.filter((z) => { const w = werteAus(m, z); return w.zurueckgezogen !== true && !(w.gueltig_bis && String(w.gueltig_bis).slice(0, 10) < heute); });
+  // wie freigabeZu: die Frist gilt nicht mehr, wenn das Angebot beauftragt ist
+  const beauftragt = new Set((await db.query('select id::text as id from o_angebot where not geloescht and beauftragt')).rows.map((r) => String(r.id)));
+  const gelten = alle.filter((z) => { const w = werteAus(m, z); return w.zurueckgezogen !== true && (beauftragt.has(String(w.ziel ?? '')) || !(w.gueltig_bis && String(w.gueltig_bis).slice(0, 10) < heute)); });
   const ids = gelten.map((z) => String(z.id)), projekte = [...new Set(gelten.map((z) => String(z.projekt)))];
   const w = (z: Record<string, unknown>) => werteAus(m, z);
   // Terminplan mitlaufend: die genannte oder die gültige Version (fest: der Stand steht in der Freigabe)
@@ -91,6 +93,11 @@ async function sammeln(db: Db, register: Modulregister): Promise<{ tabellen: Rec
     if (w(z).inhalt !== 'bauzeitenplan') continue;
     const html = await bauzeitenplanSeite(db, register, String(z.schluessel));
     if (html) dateien.push({ schluessel: dateiSchluessel.plan(String(z.id)), signatur: sha(html), holen: () => pdfAus(html) });
+  }
+  // Unterlagen des Auftrags für beauftragte Angebote
+  for (const a of angebote.filter((x) => beauftragt.has(x))) for (const u of UNTERLAGEN) {
+    const s = await unterlageSeite(db, register, u.art, a);
+    if (s) dateien.push({ schluessel: dateiSchluessel.unterlage(u.art, a), signatur: sha(s.html), holen: () => pdfVon(s) });
   }
   return { tabellen, dateien };
 }
