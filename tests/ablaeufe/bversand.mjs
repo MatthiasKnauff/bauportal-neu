@@ -20,6 +20,7 @@ await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Aussch
 await a.getByRole('tab', { name: 'Versand & Rücklauf' }).click(); await a.waitForTimeout(500);
 await a.locator('.vr-lvwahl .auswahlliste-knopf').click(); await a.getByRole('option', { name: /Malerarbeiten/ }).first().click(); await a.waitForTimeout(300);
 { const l = await a.locator('.vr-lvwahl').boundingBox(), t = await a.locator('.vr-termine').boundingBox(); ok(!!l && !!t && t.x > l.x + l.width && Math.abs(t.y - l.y) < 30, 'LV-Auswahl oben, beide Daten rechts daneben'); }
+ok(await a.locator('.ansicht-kopf .kopf-lv').count() === 0, 'keine zweite LV-Wahl im Kopf (Entscheidung 07.12.2026)');
 const leiste = a.getByRole('toolbar', { name: 'Menüleiste' });
 ok(await leiste.getByRole('button', { name: 'Erinnern' }).isDisabled(), 'Erinnern gesperrt, solange niemand angeschrieben ist');
 await leiste.getByRole('button', { name: 'An Bieter:innen senden' }).click();

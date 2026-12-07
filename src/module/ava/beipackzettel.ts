@@ -206,7 +206,7 @@ export const tuer: ObjektModell = {
     { name: 'raum', kurz: 'Raum-Nr.', spalte: true, titel: 'Raum-Nr.', art: 'text', inListe: false, breite: 80, kartenBreite: 1, gruppe: 'Lage' },
     { name: 'raumname', kurz: 'Raum', titel: 'Raum', art: 'text', vorschlagen: true, inListe: true, breite: 140, kartenBreite: 2, gruppe: 'Lage' },
     { name: 'zu', kurz: 'zu Raum', titel: 'zu Raum', art: 'text', inListe: false, breite: 100, gruppe: 'Lage' },
-    { name: 'typ', titel: 'Typ', art: 'text', vorschlagen: true, inListe: true, breite: 60, kartenBreite: 1, gruppe: 'Element' },
+    { name: 'typ', kurz: 'Typ', titel: 'Typ aus dem Plan', art: 'text', vorschlagen: true, inListe: true, breite: 60, kartenBreite: 1, gruppe: 'Element' },   // Typbezeichnung des Elements im CAD/IFC (wie bisher)
     { name: 'anzahl', kurz: 'Anz.', titel: 'Anzahl', art: 'zahl', inListe: true, breite: 60, kartenBreite: 1, gruppe: 'Element' },
     tw('art', 'Art', 'Element', 130, true), { ...tw('flg', 'Flügel', 'Element', 90), wenn: NUR_TUER }, { ...tw('din', 'Öffnungsrichtung (DIN)', 'Element', 80, true), kurz: 'DIN', wenn: NUR_TUER },   // Fenster: Flügel und Öffnung im Fensterbau
     { name: 'b', kurz: 'Breite', titel: 'Breite (m oder mm)', art: 'zahl', inListe: true, breite: 80, kartenBreite: 2, gruppe: 'Maße' },

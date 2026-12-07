@@ -69,6 +69,7 @@ const lvListe = () => lebende('lv').filter((z) => z.werte.projekt === projektId(
   .map((z) => ({ wert: z.id, titel: `${lvName(z.id)}${z.werte.archiviert ? ' (Archiv)' : ''}` }));
 
 
+const EIGENE_LVWAHL = new Set(['versand']);
 function AvaKopf(p: Mitte): JSX.Element {
   // in Ansichten, die LVs zeigen, gilt das dort gewählte für die ganze App
   createEffect(() => { const id = p.gewaehlt(); if (id && sicht.lv?.[id]) setAktivesLv(id); });
@@ -94,12 +95,14 @@ function AvaKopf(p: Mitte): JSX.Element {
   const datenOeffnen = () => { const z = lv(); if (z) ausschreibungsdatenOeffnen(z); };
   const app = useContext(AppUmgebung);
   const ansichtTitel = () => app?.reiter().find((r) => r.id === app.aktiv())?.titel ?? 'Ausschreibung';
+  /** Ansichten mit eigener LV-Wahl im Inhalt (Versand: Dropdown mit Häkchen, Entscheidung 07.12.2026) – dort keine zweite im Kopf */
+  const eigeneWahl = () => EIGENE_LVWAHL.has((app?.aktiv() ?? '').replace(/^ava\./, ''));
   return (
     <Show when={lv()}>{(z) => (
       <div class="ansicht-kopf" aria-label="Leistungsverzeichnis">
         {/* wie im bisherigen Bauportal: oben das LV wählen – gilt dann in allen Ansichten der AVA */}
-        <div class="kopf-titel"><span class="kopf-ansicht">{ansichtTitel()}:</span>
-          <span class="kopf-lv"><Auswahlliste titel="Leistungsverzeichnis" aussehen="titel" wert={z().id} optionen={lvListe()} onWert={(id) => lvWaehlen(p, id)} /></span>
+        <div class="kopf-titel"><span class="kopf-ansicht">{ansichtTitel()}{eigeneWahl() ? '' : ':'}</span>
+          <Show when={!eigeneWahl()}><span class="kopf-lv"><Auswahlliste titel="Leistungsverzeichnis" aussehen="titel" wert={z().id} optionen={lvListe()} onWert={(id) => lvWaehlen(p, id)} /></span></Show>
           <Auswahlliste titel="Stand" aussehen="kapsel" vorsatz="Stand:" wert={String(z().werte.status ?? 'bearbeitung')} optionen={LV_STATUS} gesperrt={!darf('lv', 'schreiben')}
             onWert={(w) => ausfuehren({ objekt: 'lv', art: 'aendern', objektId: z().id, werte: { status: w } }, 'Stand des LV')} /></div>
         <span class="kopf-rechts">
