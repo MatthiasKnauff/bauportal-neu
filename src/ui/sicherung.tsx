@@ -9,7 +9,8 @@ import { Dialog } from './baukasten/dialog';
 import { Formular } from './baukasten/formular';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { modell } from './unterbau/api';
-import { sicht } from './unterbau/abgleich';
+import { lebende, sicht } from './unterbau/abgleich';
+import { Auswahlliste } from './baukasten/auswahlliste';
 import { SICHERUNGSZIEL_ID, SICHERUNG_ONEDRIVE_ID } from '../module/verwaltung/beipackzettel';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { Rahmen } from './baukasten/rahmen';
@@ -48,6 +49,7 @@ export function Datensicherung() {
             <button type="button" class="knopf haupt" disabled={!st().ordner || st().wartet} onClick={() => void jetzt()}>{st().wartet ? 'Sicherung läuft gleich an …' : 'Jetzt sichern'}</button>
           </div>
         </Kartenrahmen>
+        <Projektpaket />
         <AusserHaus />
         <AufOnedrive />
         <Kartenrahmen label="Sicherungen" titel={`Sicherungen (${st().liste.length})`}>
@@ -189,5 +191,53 @@ function Zurueckspielen(p: { x: Sicherung; von: Von; onFertig: (neu?: Stand) => 
         mit ihr lässt sich das wieder rückgängig machen. Dateien auf dem Dateiserver bleiben, wie sie sind.</p>
       <p class="still-text">Das Bauportal startet danach neu; wer gerade arbeitet, sieht kurz „getrennt“, dann lädt die Seite neu.</p>
     </Dialog>
+  );
+}
+
+/** Ein einzelnes Projekt sichern, endgültig löschen und später wieder einspielen (Entscheidung 07.12.2026, nur Administrator:innen):
+ *  Löschen geht erst, wenn das Paket nach der letzten Änderung heruntergeladen wurde. Dateien im Projektordner bleiben. */
+function Projektpaket() {
+  const projekte = () => lebende('projekt').sort((a, b) => String(a.werte.nummer ?? '').localeCompare(String(b.werte.nummer ?? ''), 'de', { numeric: true }));
+  const [wahl, setWahl] = createSignal<string | null>(null);
+  const [stand, { refetch }] = createResource(wahl, (id) => ruf<{ paket: { zeit: string; von: string } | null; aktuell: boolean }>(`/api/projektpaket/${id}/stand`));
+  const [frage, setFrage] = createSignal(false), [laeuft, setLaeuft] = createSignal(false);
+  const projekt = () => (wahl() ? sicht.projekt?.[wahl()!] : undefined);
+  const titel = () => [projekt()?.werte.nummer, projekt()?.werte.name].filter(Boolean).join(' ');
+  let datei!: HTMLInputElement;
+  const herunterladen = () => { const a = document.createElement('a'); a.href = `/api/projektpaket/${wahl()}`; a.download = ''; a.click(); setTimeout(() => void refetch(), 1500); };
+  const loeschen = async () => {
+    setLaeuft(true);
+    try { const r = await ruf<{ eintraege: number }>(`/api/projektpaket/${wahl()}/loeschen`, {}); hinweis(`„${titel()}“ endgültig gelöscht (${r.eintraege} Einträge) – das Paket holt es zurück.`); setFrage(false); setWahl(null); }
+    catch (e) { fehlerMelden(e); } finally { setLaeuft(false); }
+  };
+  const einspielen = async (f: File) => {
+    try {
+      const r = await fetch('/api/projektpaket/einspielen', { method: 'POST', headers: { 'content-type': 'application/gzip' }, body: f, credentials: 'same-origin' });
+      const d = await r.json() as { eintraege?: number; projekt?: { nummer: string; name: string }; fehler?: string };
+      if (!r.ok) throw new Error(d.fehler ?? 'Das Paket ließ sich nicht einspielen');
+      hinweis(`„${[d.projekt?.nummer, d.projekt?.name].filter(Boolean).join(' ')}“ eingespielt (${d.eintraege} Einträge).`);
+    } catch (e) { fehlerMelden(e); }
+  };
+  return (
+    <Kartenrahmen label="Einzelnes Projekt" titel="Einzelnes Projekt">
+      <p class="still-text">Ein Projekt als Paket sichern (alle Einträge und sein Protokoll), danach aus der Datenbank endgültig löschen und später wieder einspielen.
+        Die Dateien im Projektordner bleiben, wo sie sind.</p>
+      <div class="reihe">
+        <Auswahlliste titel="Projekt" platzhalter="Projekt wählen" optionen={projekte().map((x) => ({ wert: x.id, titel: [x.werte.nummer, x.werte.name].filter(Boolean).join(' ') }))} wert={wahl()} onWert={setWahl} />
+        <button type="button" class="knopf" disabled={!wahl()} onClick={herunterladen}>Paket herunterladen</button>
+        <button type="button" class="knopf gefahr" disabled={!wahl() || !stand()?.aktuell} title={stand()?.aktuell ? 'Endgültig aus der Datenbank löschen' : 'Erst das Paket herunterladen'} onClick={() => setFrage(true)}>Endgültig löschen …</button>
+        <button type="button" class="knopf" onClick={() => datei.click()}>Paket einspielen …</button>
+        <input ref={datei} type="file" accept=".bauportal" hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (f) void einspielen(f); }} />
+      </div>
+      <Show when={wahl() ? stand() : undefined}>{(s) => <p class="still-text klein-text">{s().paket ? `Paket vom ${zeitText(s().paket!.zeit)} (${s().paket!.von})${s().aktuell ? ' – aktuell' : ' – danach geändert, für das Löschen neu herunterladen'}` : 'Noch kein Paket heruntergeladen.'}</p>}</Show>
+      <Show when={frage()}>
+        <Dialog titel="Projekt endgültig löschen" onAbbrechen={() => setFrage(false)} knoepfe={<>
+          <button class="knopf" disabled={laeuft()} onClick={() => setFrage(false)}>Abbrechen</button>
+          <button class="knopf gefahr" disabled={laeuft()} onClick={() => void loeschen()}>{laeuft() ? 'löscht …' : 'Endgültig löschen'}</button></>}>
+          <p>„<b>{titel()}</b>“ mit allen Einträgen und seinem Protokoll aus der Datenbank löschen?</p>
+          <p class="warn-kasten">Das lässt sich nur mit dem heruntergeladenen Paket rückgängig machen („Paket einspielen …“). Die Dateien im Projektordner bleiben.</p>
+        </Dialog>
+      </Show>
+    </Kartenrahmen>
   );
 }

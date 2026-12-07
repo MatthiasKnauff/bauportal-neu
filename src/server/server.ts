@@ -1,4 +1,5 @@
 // Der Server: ein Programm für Oberfläche, Anmeldung, Befehle und Abgleich.
+import { projektpaketRouten } from './projektpaket';
 import { OFFICE_PFAD, officeRouten } from './office';
 import { erinnerungsregelnAnmelden } from './erinnerung';
 import { postfachRouten, postfachregelnAnmelden } from './postfach';
@@ -405,6 +406,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   altdbRouten(app, { db, register, nurAngemeldet });
   updateRouten(app, { db, register, version: e.version, umgebung: e.umgebung, nurAngemeldet });
   sicherungRouten(app, { db, umgebung: e.umgebung, nurAngemeldet });
+  projektpaketRouten(app, { db, register, nurAngemeldet, rechteVerteilen: () => void verteilen(true) });
   onedriveRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet });
   wikiAblageStarten(app, { db, register, umgebung: e.umgebung, nurAngemeldet });
   ablagepruefungRouten(app, db, { nurAngemeldet });
