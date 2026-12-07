@@ -103,10 +103,12 @@ export type Hole = (objekt: string, feld: string, wert: string) => { id: string;
 /** Druckquelle eines Moduls: was sie braucht (Objekt, Feld, und welches Feld des gedruckten Eintrags den Wert liefert – „id“ für ihn
  *  selbst; „fest“: ein fester Wert, z. B. die Kennung des Büros; „aus“: die Werte eines Felds der schon geholten Einträge eines
  *  anderen Objekts, z. B. die Firmen der Angebote) und wie sie daraus rechnet. */
+export interface Wahl { an: (schalter: string) => boolean; ohne: (eintrag: string) => boolean }
 export interface Druckquelle { braucht: ({ objekt: string; feld: string; wert: string; fest?: never; aus?: never } | { objekt: string; feld: string; fest: string; wert?: never; aus?: never }
   | { objekt: string; feld: string; aus: { objekt: string; feld: string }; wert?: never; fest?: never })[];
-  /** wahl: ob ein Schalter der Quelle (unten) in der Druckvorschau eingeschaltet ist */
-  tabellen: (hole: Hole, eintrag: { id: string; werte: Werte }, wahl?: (schalter: string) => boolean) => DruckTabelle[];
+  /** wahl.an: ob ein Schalter der Quelle (unten) in der Druckvorschau eingeschaltet ist; wahl.ohne: ob ein Eintrag für diesen Ausdruck
+   *  weggelassen ist (z. B. „angebot:<Kennung>“, gewählt vor dem Druck) */
+  tabellen: (hole: Hole, eintrag: { id: string; werte: Werte }, wahl?: Wahl) => DruckTabelle[];
   /** Schalter in der Druckvorschau (z. B. „Mit Langtexten“) – gespeichert unter „<block>.<name>“ */
   schalter?: { name: string; titel: string }[];
   /** Papier nach dem Inhalt (wie bisher „Ab 7 Bieter:innen auf A3 quer“) – abschaltbar je Ausdruck unter „<block>.papier.aus“ */
@@ -151,8 +153,12 @@ export interface Ausdruck {
 }
 
 /** Einstellungen für diesen einen Ausdruck: die weggelassenen Teile aus (das Büro behält seine Einstellungen). */
+/** Schalter und weggelassene Einträge eines berechneten Blocks aus den Einstellungen dieses Ausdrucks. */
+export const wahlVon = (e: Einstellungen, block: string): Wahl => ({ an: (n) => e[`${block}.${n}`] === 'ja', ohne: (k) => e[`ohne.${k}`] === 'ja' });
 export function ohneTeile(a: Ausdruck, ohne: string[]): Einstellungen {
-  return Object.fromEntries((a.teile ?? []).filter((t) => ohne.includes(t.titel)).flatMap((t) => t.bloecke.map((b) => [`${b}.aus`, 'ja'])));
+  return { ...Object.fromEntries((a.teile ?? []).filter((t) => ohne.includes(t.titel)).flatMap((t) => t.bloecke.map((b) => [`${b}.aus`, 'ja']))),
+    // weggelassene Einträge (z. B. „angebot:<Kennung>“: diese Bieter:in nicht im Preisspiegel) – die Druckquelle fragt sie mit wahl.ohne ab
+    ...Object.fromEntries(ohne.filter((o) => /^[a-z_]+:[\w-]+$/.test(o)).map((o) => [`ohne.${o}`, 'ja'])) };
 }
 
 // Layouts des Büros (Layouteditor, entschieden 29.11.2026): je Ausdruck benannte Layouts auf Grundlage einer Vorlage – Felder der
@@ -263,7 +269,7 @@ export const papier = (a: Ausdruck, e: Einstellungen, d?: Druckdaten) =>
 export function papierNachInhalt(a: Ausdruck, e: Einstellungen, d: Druckdaten, quellen: Record<string, Druckquelle>): Format | undefined {
   for (const b of vorlageVon(a, e, d.layout).bloecke) {
     const q = b.art === 'berechnet' ? quellen[b.quelle]?.papier : undefined;
-    if (q && e[`${b.id}.papier.aus`] !== 'ja') { const f = q.wenn(d.berechnet?.(b.id, (n) => e[`${b.id}.${n}`] === 'ja') ?? []); if (f) return f; }
+    if (q && e[`${b.id}.papier.aus`] !== 'ja') { const f = q.wenn(d.berechnet?.(b.id, wahlVon(e, b.id)) ?? []); if (f) return f; }
   }
   return undefined;
 }
@@ -303,7 +309,7 @@ export interface Druckdaten {
   modell: (objekt: string) => ObjektModell;        // Modell der Einträge
   extra?: Record<string, string>;                  // weitere Platzhalter (Verzeichnis: anzahl, filter, datum)
   projektwerte?: Werte;                            // das Projekt des Objekts (Platzhalter {projekt.feld})
-  berechnet?: (blockId: string, wahl?: (schalter: string) => boolean) => DruckTabelle[];  // die Tabellen eines berechneten Blocks
+  berechnet?: (blockId: string, wahl?: Wahl) => DruckTabelle[];  // die Tabellen eines berechneten Blocks
   anlage?: (blockId: string) => string | undefined; // Name des Dokuments, das als Anlage angehängt wird (ohne: keine Anlage)
   papier?: Format;                                 // Papier nach dem Inhalt (Druckquelle), wenn das Büro keins fest eingestellt hat
   layout?: Layout;                                 // das Layout des Büros, wenn „seite.vorlage“ eines wählt
@@ -633,7 +639,7 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
     }
     if (b.art === 'lv') return huelle(b.id, 'lv', lvTabelle(b, d.kinder(b.id), e, b.bilder ? bilderJe(d.kinder(`${b.id}.bilder`), b.bilder, d) : undefined));
     if (b.art === 'berechnet') {
-      const T = d.berechnet?.(b.id, (n) => e[`${b.id}.${n}`] === 'ja') ?? [];
+      const T = d.berechnet?.(b.id, wahlVon(e, b.id)) ?? [];
       if (!T.length && !bearbeiten) return '';
       return huelle(b.id, `berechnet${T.length ? '' : ' leer'}`, `<h2>${sicher(e[`${b.id}.titel`] || b.titel)}</h2>${T.map((t) => `${t.titel ? `<h3>${sicher(t.titel)}</h3>` : ''}<table${t.fliesstext ? ' class="fliess"' : ''}>${t.spalten.some((x) => x.titel) ? `<thead><tr>${t.spalten.map((x) => `<th class="${x.rechts ? 'rechts' : ''}">${sicher(x.titel)}</th>`).join('')}</tr></thead>` : ''}<tbody>${
         t.zeilen.map((z) => `<tr class="${z.art ?? ''}">${z.zellen.map((c, i) => `<td class="${t.spalten[i]?.rechts ? 'rechts' : ''}">${sicher(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('') || '<p>–</p>'}`);

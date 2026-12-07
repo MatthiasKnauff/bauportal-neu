@@ -22,7 +22,7 @@ const IN_SUMME = new Set(['normal', 'pauschal', 'stundenlohn']);
 
 export interface Entwurf {
   ep: Record<string, number | null>; angaben: Record<string, string>;
-  zusatz: { kurztext: string; menge: number | null; einheit: string; ep: number | null }[];
+  zusatz: { kurztext: string; langtext?: string; menge: number | null; einheit: string; ep: number | null }[];   // langtext: Wunsch 07.12.2026
   nachlass: number | null; skonto: number | null; skonto_tage: number | null; bemerkung: string;
   fertig: string | null; geaendert: string | null;
 }
@@ -100,7 +100,8 @@ export function entwurfAusFormular(l: Lage, b: URLSearchParams): Entwurf {
     const z: Entwurf['zusatz'] = [];
     for (let i = 0; i < 60; i++) {
       const k = String(b.get(`zk_${i}`) ?? '').trim().slice(0, 300);
-      if (k) z.push({ kurztext: k, menge: zahlAus(b.get(`zm_${i}`)), einheit: String(b.get(`ze_${i}`) ?? '').trim().slice(0, 20), ep: zahlAus(b.get(`zp_${i}`)) });
+      const lt = String(b.get(`zl_${i}`) ?? '').trim().slice(0, 4000);
+      if (k) z.push({ kurztext: k, ...(lt ? { langtext: lt } : {}), menge: zahlAus(b.get(`zm_${i}`)), einheit: String(b.get(`ze_${i}`) ?? '').trim().slice(0, 20), ep: zahlAus(b.get(`zp_${i}`)) });
     }
     e.zusatz = z;
   }
@@ -156,8 +157,9 @@ export function angebotHtml(l: Lage, s: string, f: Werte, meldung: string, handy
   };
   const zusatz = l.einstellung.zusatz ? `<h3>Zusätzliche Positionen</h3><p class="h">Was Sie zusätzlich anbieten möchten (z. B. eine nötige Leistung, die im LV fehlt).</p>
     <table class="kosten"><thead><tr><th>Kurztext</th><th class="r">Menge</th><th>Einheit</th><th class="r">EP €</th></tr></thead><tbody>${[...l.entwurf.zusatz, ...(zu ? [] : [null, null, null])].map((z, i) => zu
-      ? `<tr><td>${sicher(z!.kurztext)}</td><td class="r">${menge(z!.menge)}</td><td>${sicher(z!.einheit)}</td><td class="r">${geld(z!.ep)}</td></tr>`
-      : `<tr><td><input type="text" name="zk_${i}" value="${sicher(z?.kurztext ?? '')}" aria-label="Kurztext zusätzliche Position ${i + 1}"></td><td class="r"><input class="z" type="text" name="zm_${i}" value="${menge(z?.menge)}" aria-label="Menge"></td><td><input class="e" type="text" name="ze_${i}" value="${sicher(z?.einheit ?? '')}" aria-label="Einheit"></td><td class="r"><input class="z" type="text" name="zp_${i}" value="${geld(z?.ep)}" aria-label="EP"></td></tr>`).join('')}</tbody></table>` : '';
+      ? `<tr><td><div class="kt">${sicher(z!.kurztext)}</div>${z!.langtext ? `<p class="lt">${sicher(z!.langtext).replace(/\n/g, '<br>')}</p>` : ''}</td><td class="r">${menge(z!.menge)}</td><td>${sicher(z!.einheit)}</td><td class="r">${geld(z!.ep)}</td></tr>`
+      : `<tr><td><input type="text" name="zk_${i}" value="${sicher(z?.kurztext ?? '')}" aria-label="Kurztext zusätzliche Position ${i + 1}">
+          <textarea name="zl_${i}" rows="2" maxlength="4000" placeholder="Langtext (optional)" aria-label="Langtext zusätzliche Position ${i + 1}">${sicher(z?.langtext ?? '')}</textarea></td><td class="r"><input class="z" type="text" name="zm_${i}" value="${menge(z?.menge)}" aria-label="Menge"></td><td><input class="e" type="text" name="ze_${i}" value="${sicher(z?.einheit ?? '')}" aria-label="Einheit"></td><td class="r"><input class="z" type="text" name="zp_${i}" value="${geld(z?.ep)}" aria-label="EP"></td></tr>`).join('')}</tbody></table>` : '';
   const feld = (name: string, titel: string, wert: string) => (zu ? `<p>${titel}: ${wert || '–'}</p>` : `<label>${titel} <input class="z" type="text" name="${name}" value="${sicher(wert)}"></label>`);
   // Dateien per Drag & Drop (das Dateifeld liegt unsichtbar über der Fläche – Ziehen und Klicken gehen ohne Skript)
   const ablage = (zweck: string, titel: string, hinweis: string, mehrere: boolean) => `<form method="post" action="/partner/${s}/datei" enctype="multipart/form-data">
@@ -214,9 +216,11 @@ document.querySelectorAll('table.lv tr.titel').forEach(function(t){function um()
 var r=t.nextElementSibling;while(r&&(r.getAttribute('data-oz')||'').indexOf(oz)===0){if(auf){r.hidden=false;if(r.classList.contains('titel')){r.setAttribute('aria-expanded','true');r.querySelector('.klapp').textContent='▾';}}else r.hidden=true;r=r.nextElementSibling;}}
 t.addEventListener('click',function(e){if(e.target.closest('input,a,button'))return;um();});t.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();um();}});});
 document.querySelectorAll('.zeichnen-form').forEach(function(f){var c=f.querySelector('canvas'),x=c.getContext('2d'),zug=false,leer=true;
-function gross(){var r=c.getBoundingClientRect(),d=window.devicePixelRatio||1;c.width=r.width*d;c.height=r.height*d;x.scale(d,d);x.lineWidth=2.2;x.lineCap='round';x.lineJoin='round';x.strokeStyle='#1a2a6c';leer=true;}
+function gross(){var r=c.getBoundingClientRect(),d=window.devicePixelRatio||1;c.width=Math.round(r.width*d);c.height=Math.round(r.height*d);x.scale(d,d);x.lineWidth=2.2;x.lineCap='round';x.lineJoin='round';x.strokeStyle='#1a2a6c';leer=true;}
+function stimmt(){var r=c.getBoundingClientRect(),d=window.devicePixelRatio||1;return c.width===Math.round(r.width*d)&&c.height===Math.round(r.height*d);}
 gross();function pkt(e){var r=c.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top];}
-c.addEventListener('pointerdown',function(e){zug=true;leer=false;c.setPointerCapture(e.pointerId);var p=pkt(e);x.beginPath();x.moveTo(p[0],p[1]);});
+if(window.ResizeObserver)new ResizeObserver(function(){if(leer&&!stimmt())gross();}).observe(c);
+c.addEventListener('pointerdown',function(e){if(leer&&!stimmt())gross();zug=true;leer=false;c.setPointerCapture(e.pointerId);var p=pkt(e);x.beginPath();x.moveTo(p[0],p[1]);});
 c.addEventListener('pointermove',function(e){if(!zug)return;var p=pkt(e);x.lineTo(p[0],p[1]);x.stroke();});
 c.addEventListener('pointerup',function(){zug=false;});
 f.querySelector('[data-loeschen]').addEventListener('click',function(){x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);gross();});
@@ -235,7 +239,7 @@ export function quittungHtml(l: Lage, bieter: string, buero: string): string {
     <table><thead><tr><th>OZ</th><th>Leistung</th><th class="r">Menge</th><th class="r">EP €</th><th class="r">GP €</th></tr></thead><tbody>
     ${zeilen.map((p) => p.w.art === 'titel' ? `<tr class="t"><td>${sicher(String(p.w.oz ?? ''))}</td><td colspan="4">${sicher(String(p.w.kurztext ?? ''))}</td></tr>`
       : `<tr><td>${sicher(String(p.w.oz ?? ''))}</td><td>${sicher(String(p.w.kurztext ?? ''))}${String(p.w.langtext ?? '').trim() ? `<div class="lt">${sicher(String(p.w.langtext).trim()).replace(/\n/g, '<br>')}</div>` : ''}${l.entwurf.angaben[p.id] ? `<br><i>${sicher(l.entwurf.angaben[p.id]!)}</i>` : ''}</td><td class="r">${menge(p.w.menge)} ${sicher(String(p.w.einheit ?? ''))}</td><td class="r">${geld(l.entwurf.ep[p.id])}</td><td class="r">${l.entwurf.ep[p.id] == null ? '' : geld((p.w.art === 'pauschal' ? 1 : Number(p.w.menge ?? 0)) * l.entwurf.ep[p.id]!)}</td></tr>`).join('')}
-    ${l.entwurf.zusatz.map((z) => `<tr><td>+</td><td>${sicher(z.kurztext)}</td><td class="r">${menge(z.menge)} ${sicher(z.einheit)}</td><td class="r">${geld(z.ep)}</td><td class="r">${z.ep == null ? '' : geld((z.menge ?? 1) * z.ep)}</td></tr>`).join('')}
+    ${l.entwurf.zusatz.map((z) => `<tr><td>+</td><td>${sicher(z.kurztext)}${z.langtext ? `<div class="lt">${sicher(z.langtext).replace(/\n/g, '<br>')}</div>` : ''}</td><td class="r">${menge(z.menge)} ${sicher(z.einheit)}</td><td class="r">${geld(z.ep)}</td><td class="r">${z.ep == null ? '' : geld((z.menge ?? 1) * z.ep)}</td></tr>`).join('')}
     </tbody></table>
     <p class="s">Summe netto: <b>${geld(sm.netto)} €</b>${l.entwurf.nachlass ? ` · Nachlass ${geld(l.entwurf.nachlass)} %: <b>${geld(sm.nachNachlass)} €</b>` : ''}${l.entwurf.skonto ? ` · Skonto ${geld(l.entwurf.skonto)} % binnen ${menge(l.entwurf.skonto_tage)} Tagen` : ''}</p>
     ${l.entwurf.bemerkung ? `<p>Bemerkung: ${sicher(l.entwurf.bemerkung)}</p>` : ''}

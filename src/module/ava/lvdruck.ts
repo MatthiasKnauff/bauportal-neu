@@ -96,13 +96,13 @@ const firmaVon = (hole: Hole) => (k: string) => String(hole('kontakt', 'id', k)[
 export const DRUCKQUELLEN: Record<string, Druckquelle> = {
   'ava.preisspiegel': { braucht: [{ objekt: 'lv_position', feld: 'lv', wert: 'id' }, { objekt: 'angebot', feld: 'lv', wert: 'id' }, { objekt: 'angebot_preis', feld: 'projekt', wert: 'projekt' },
     { objekt: 'kontakt', feld: 'id', aus: { objekt: 'angebot', feld: 'bieter' } }],
-  tabellen: (hole, lv, wahl) => { const A = hole('angebot', 'lv', lv.id), ids = new Set(A.map((a) => a.id));
-    return preisspiegelTabelle(hole('lv_position', 'lv', lv.id), A, hole('angebot_preis', 'projekt', String(lv.werte.projekt ?? '')).filter((x) => ids.has(String(x.werte.angebot))), firmaVon(hole), !!wahl?.('lang')); },
+  tabellen: (hole, lv, wahl) => { const A = hole('angebot', 'lv', lv.id).filter((a) => !wahl?.ohne(`angebot:${a.id}`)), ids = new Set(A.map((a) => a.id));   // die vor dem Druck gewählten Bieter:innen
+    return preisspiegelTabelle(hole('lv_position', 'lv', lv.id), A, hole('angebot_preis', 'projekt', String(lv.werte.projekt ?? '')).filter((x) => ids.has(String(x.werte.angebot))), firmaVon(hole), !!wahl?.an('lang')); },
   schalter: [{ name: 'lang', titel: 'Mit Langtexten' }],
     // wie bisher: ab 7 Bieter:innen A3 quer (vier feste Spalten, dann eine je Bieter:in)
     papier: { titel: 'Ab 7 Bieter:innen auf A3 quer', wenn: (t) => ((t[0]?.spalten.length ?? 0) - 4 >= 7 ? 'a3quer' : undefined) } },
   'ava.angebot_lv': { braucht: [{ objekt: 'lv_position', feld: 'lv', wert: 'lv' }, { objekt: 'angebot_preis', feld: 'angebot', wert: 'id' }],
-    tabellen: (hole, a, wahl) => angebotsLvTabelle(hole('lv_position', 'lv', String(a.werte.lv ?? '')), a, hole('angebot_preis', 'angebot', a.id), !!wahl?.('lang')),
+    tabellen: (hole, a, wahl) => angebotsLvTabelle(hole('lv_position', 'lv', String(a.werte.lv ?? '')), a, hole('angebot_preis', 'angebot', a.id), !!wahl?.an('lang')),
     schalter: [{ name: 'lang', titel: 'Mit Langtexten' }] },
   'ava.massenermittlung': { braucht: [{ objekt: 'lv_position', feld: 'lv', wert: 'id' }, { objekt: 'aufmass', feld: 'lv', wert: 'id' }],
     tabellen: (hole, lv) => massenTabelle(hole('lv_position', 'lv', lv.id), hole('aufmass', 'lv', lv.id)) },

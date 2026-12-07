@@ -69,7 +69,7 @@ ok(/es fehlen Preise/.test(await text()) && await g.locator('tr.rot').count() ==
 
 // zusätzliche Position, Nachlass, dann fertig
 await g.getByLabel('Einheitspreis 01.0030').fill('1.500');
-await g.getByLabel('Kurztext zusätzliche Position 1').fill('Schneefanggitter'); await g.getByLabel('Menge', { exact: true }).first().fill('12'); await g.getByLabel('Einheit', { exact: true }).first().fill('m'); await g.getByLabel('EP', { exact: true }).first().fill('30');
+await g.getByLabel('Kurztext zusätzliche Position 1').fill('Schneefanggitter'); await g.getByLabel('Langtext zusätzliche Position 1').fill('verzinkt, mit Halterungen'); await g.getByLabel('Menge', { exact: true }).first().fill('12'); await g.getByLabel('Einheit', { exact: true }).first().fill('m'); await g.getByLabel('EP', { exact: true }).first().fill('30');
 await g.getByLabel('Nachlass in %').fill('2');
 ok(/Summe netto/.test(await text()), 'Summe steht da');
 await g.getByRole('button', { name: /Jetzt bin ich fertig/ }).click();
@@ -77,7 +77,7 @@ ok(/ist abgegeben/.test(await text()) && await g.getByLabel('Einheitspreis 01.00
 ok(/Schneefanggitter/.test(await text()) && /4\.908,00/.test(await text()), 'zusätzliche Position und Summe (120 × 25,40 + 1.500 + 12 × 30)');
 const an = (await S()).angebot.find((x) => x.id === ang)?.werte;
 ok(/abgegeben am/.test(String(an?.online ?? '')) && !!an?.eingang && an?.nachlass === 2, 'Bauportal: abgegeben, Eingang, Nachlass');
-ok(/Schneefanggitter/.test(String(an?.online_zusatz ?? '')), 'Bauportal: zusätzliche Position am Angebot');
+ok(/Schneefanggitter/.test(String(an?.online_zusatz ?? '')) && /verzinkt, mit Halterungen/.test(String(an?.online_zusatz ?? '')), 'Bauportal: zusätzliche Position mit Langtext am Angebot');
 preise = (await S()).angebot_preis.filter((x) => x.werte.angebot === ang);
 ok(preise.length === 2, 'Bauportal: zwei Preise (Bedarf ohne Preis bleibt leer)');
 const nochmal = await g.request.post(`${B}/partner/${s}/angebot`, { form: { aktion: 'speichern', [`ep_${pos.n}`]: '1' }, maxRedirects: 0 });
@@ -108,6 +108,13 @@ ok(await g.locator('.handyqr svg').count() === 1, 'QR-Code zum Unterschreiben am
     await ti.click(); ok(await unter.count() > 0 && await unter.first().isHidden(), 'Titel zugeklappt: Positionen darunter ausgeblendet');
     await ti.click(); ok(await unter.first().isVisible(), 'wieder aufgeklappt'); }
   ok(await g.locator('.zeichnen-form').getByRole('button', { name: 'Zurücksetzen' }).count() === 1, 'Unterschrift zurücksetzen'); }
+// iPhone (Fehler 07.12.2026): ändert sich die Breite nach dem Laden, muss der Strich trotzdem unter dem Finger liegen
+{ const vp = g.viewportSize(); await g.setViewportSize({ width: Math.round(vp.width * 0.6), height: vp.height }); await g.waitForTimeout(300);
+  const c0 = g.locator('canvas.zeichnen').first(); await c0.scrollIntoViewIfNeeded(); const b = await c0.boundingBox();
+  await g.mouse.move(b.x + b.width * 0.7, b.y + 60); await g.mouse.down(); await g.mouse.move(b.x + b.width * 0.7 + 30, b.y + 90, { steps: 5 }); await g.mouse.up();
+  const dunkel = await c0.evaluate((c, p) => { const d = c.width / c.getBoundingClientRect().width, px = c.getContext('2d').getImageData(Math.round(p.x * d), Math.round(p.y * d), 1, 1).data; return px[3] > 0; }, { x: b.width * 0.7 + 15, y: 75 });
+  ok(dunkel, 'Strich liegt unter dem Finger, auch nach geänderter Breite');
+  await g.locator('.zeichnen-form').getByRole('button', { name: 'Zurücksetzen' }).click(); await g.setViewportSize(vp); await g.waitForTimeout(300); }
 await g.locator('canvas.zeichnen').first().scrollIntoViewIfNeeded(); const cv = await g.locator('canvas.zeichnen').first().boundingBox();
 await g.mouse.move(cv.x + 20, cv.y + 40); await g.mouse.down(); await g.mouse.move(cv.x + 120, cv.y + 90, { steps: 8 }); await g.mouse.move(cv.x + 200, cv.y + 50, { steps: 8 }); await g.mouse.up();
 await g.locator('.zeichnen-form').getByLabel('Name der unterschreibenden Person').fill('Erika Muster');
